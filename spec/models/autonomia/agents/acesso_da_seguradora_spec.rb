@@ -42,6 +42,26 @@ RSpec.describe Autonomia::Agents::AcessoDaSeguradora do
     expect(described_class.new(account: account, agent: agente, motivo: 'pedido_invalido')).to be_valid
   end
 
+  # #3273: os códigos de `motivo` são os do fornecedor do acesso (`Seguradoras::Fornecedores`), não sempre os da Universal.
+  it 'motivo de outro fornecedor é inválido' do
+    do_registro = { campos: [], codigos: %w[codigo_do_teste], conferencia: 'Object' }
+    stub_const('Autonomia::Seguradoras::Fornecedores::CATALOGO',
+               Autonomia::Seguradoras::Fornecedores::CATALOGO.merge('teste' => do_registro))
+
+    do_teste = described_class.new(account: account, agent: agente, seguradora: 'teste', motivo: 'pedido_invalido')
+    expect(do_teste).not_to be_valid
+    expect(do_teste.errors.of_kind?(:motivo, :inclusion)).to be(true)
+    expect(described_class.new(account: account, agent: agente, seguradora: 'teste', motivo: 'codigo_do_teste')).to be_valid
+    expect(described_class.new(account: account, agent: agente, motivo: 'codigo_do_teste')).not_to be_valid
+  end
+
+  it 'fornecedor fora do registro é inválido' do
+    acesso = described_class.new(account: account, agent: agente, seguradora: 'outra', motivo: 'pedido_invalido')
+    expect(acesso).not_to be_valid
+    expect(acesso.errors.of_kind?(:seguradora, :inclusion)).to be(true)
+    expect(acesso.errors.of_kind?(:motivo, :inclusion)).to be(false)
+  end
+
   it 'tarifa de acordo pela nossa chave' do
     expect(described_class.new(capacidades: { 'tarifa_acordo' => true }).tarifa_acordo?).to be(true)
     expect(described_class.new(capacidades: {}).tarifa_acordo?).to be(false)

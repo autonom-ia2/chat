@@ -94,6 +94,18 @@ RSpec.describe 'Autonomia agente contratado: acesso à seguradora', type: :reque
       expect(response.parsed_body).to include('estado' => 'ok', 'login_dica' => 'co•••te', 'motivo' => nil)
     end
 
+    # #3273: os campos saem do fornecedor do modelo (`Seguradoras::Fornecedores`); campo de outro fornecedor não chega à
+    # conferência.
+    it 'só os campos do fornecedor do modelo passam: broker_id é ignorado para a Universal' do
+      expect(Autonomia::Agents::Contratados::ConferirAcesso).to receive(:new)
+        .with(agent: agente, login: 'corretor.teste', senha: 's3nha-teste').and_call_original
+
+      post acesso_url, params: credenciais.merge(broker_id: '123'), headers: admin.create_new_auth_token, as: :json
+
+      expect(response).to have_http_status(:ok)
+      expect(response.parsed_body).to include('estado' => 'ok', 'seguradora' => 'universal')
+    end
+
     it 'login ou senha em branco: 422 sem chamar a seguradora nem gravar' do
       post acesso_url, params: { login: 'corretor.teste', senha: ' ' }, headers: admin.create_new_auth_token, as: :json
 

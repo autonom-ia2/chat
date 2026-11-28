@@ -32,7 +32,6 @@ class Autonomia::Agents::AcessoDaSeguradora < ApplicationRecord
   self.table_name = 'autonomia_acessos_da_seguradora'
 
   ESTADOS = %w[nao_conferido ok recusado].freeze
-  SEGURADORAS = %w[universal].freeze
   PONTOS_DA_DICA = '•••'.freeze
   LOGIN_CURTO = 4
   # O Guia nunca grava o login: a senha digitada na conversa ficaria no histórico e nos registros dela. Só na tela
@@ -49,9 +48,10 @@ class Autonomia::Agents::AcessoDaSeguradora < ApplicationRecord
   encrypts :senha
 
   validates :estado, inclusion: { in: ESTADOS }
-  validates :seguradora, inclusion: { in: SEGURADORAS }
+  # Os fornecedores e os códigos de `motivo` de cada um vêm de `Seguradoras::Fornecedores` (#3273), lidos na validação.
+  validates :seguradora, inclusion: { in: ->(_acesso) { Autonomia::Seguradoras::Fornecedores.chaves } }
   validates :autonomia_agent_id, uniqueness: true
-  validates :motivo, inclusion: { in: Autonomia::Seguradoras::Universal::Codigos::TODOS }, allow_nil: true
+  validate :motivo_do_fornecedor
   validate :credenciais_exigem_cofre
 
   before_validation :derivar_login_dica, if: :login_changed?
@@ -76,6 +76,14 @@ class Autonomia::Agents::AcessoDaSeguradora < ApplicationRecord
     return if Chatwoot.encryption_configured?
 
     errors.add(:base, I18n.t('autonomia.insurance.errors.encryption_unavailable'))
+  end
+
+  # O `motivo` é um dos códigos do fornecedor deste acesso. Fornecedor fora da lista já é recusado acima.
+  def motivo_do_fornecedor
+    return if motivo.nil? || Autonomia::Seguradoras::Fornecedores.chaves.exclude?(seguradora)
+    return if Autonomia::Seguradoras::Fornecedores.codigos(seguradora).include?(motivo)
+
+    errors.add(:motivo, :inclusion, value: motivo)
   end
 
   def derivar_login_dica
