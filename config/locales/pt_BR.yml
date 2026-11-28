@@ -2235,6 +2235,9 @@ pt_BR:
       instrucao_mantida: "Este agente já vem pronto: a instrução dele é mantida pela Autonom.ia e não se edita por aqui. Só o nome do agente e os dados da corretora podem ser trocados."
       dados_incompletos: "Este agente não conseguiu montar a instrução: falta '%{campo}' nos dados da corretora. Preencha os dados da corretora do agente."
       acesso_incompleto: "Preencha o login e a senha da seguradora."
+      errors:
+        # #3273: os dados pessoais da cotação (CPF, placa, CEPs) só se guardam cifrados.
+        cofre_dos_dados_pessoais: "O cofre de credenciais (ACTIVE_RECORD_ENCRYPTION) não está configurado nesta instalação; os dados pessoais da cotação (CPF, placa, CEPs) não podem ser guardados."
       # #3270: a nota privada à equipe quando o agente contratado está pausado (dias grátis acabaram, conta sem liberação).
       pausado:
         nota: "Os dias grátis acabaram. O agente está pausado e não responde aos clientes. A conversa veio para a equipe: responda por aqui. Para liberar o agente, fale com a Hub2You."

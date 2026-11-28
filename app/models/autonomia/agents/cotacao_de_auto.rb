@@ -51,6 +51,7 @@ class Autonomia::Agents::CotacaoDeAuto < ApplicationRecord
   encrypts :dados_pessoais
 
   validate :dados_exigem_cofre
+  validate :mesma_conta
 
   # A última cotação DESTE agente na conversa: a de outro agente (outra corretora, outro acesso) não vira simulação nem
   # proposta com o acesso deste.
@@ -77,6 +78,13 @@ class Autonomia::Agents::CotacaoDeAuto < ApplicationRecord
     return if dados_pessoais.blank?
     return if Chatwoot.encryption_configured?
 
-    errors.add(:base, I18n.t('autonomia.insurance.errors.encryption_unavailable'))
+    errors.add(:base, I18n.t('autonomia.contratados.errors.cofre_dos_dados_pessoais'))
+  end
+
+  # A linha guarda CPF e placa: conversa e agente têm de ser da conta da linha, para que um erro de quem grava não
+  # ponha o dado pessoal de uma conta sob outra.
+  def mesma_conta
+    errors.add(:conversation, :invalid) if conversation && conversation.account_id != account_id
+    errors.add(:agent, :invalid) if agent && agent.account_id != account_id
   end
 end

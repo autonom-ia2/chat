@@ -787,9 +787,9 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_28_200204) do
     t.datetime "expira_em"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
-    t.index ["conversation_id", "chave_do_pedido"], name: "idx_autonomia_cotacoes_de_auto_pedido"
     t.index ["account_id"], name: "index_autonomia_cotacoes_de_auto_on_account_id"
     t.index ["autonomia_agent_id"], name: "index_autonomia_cotacoes_de_auto_on_autonomia_agent_id"
+    t.index ["conversation_id", "chave_do_pedido"], name: "idx_autonomia_cotacoes_de_auto_pedido"
     t.index ["conversation_id", "id"], name: "index_autonomia_cotacoes_de_auto_on_conversation_id_and_id"
   end
 

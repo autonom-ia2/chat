@@ -1140,6 +1140,9 @@ en:
       instrucao_mantida: "This agent comes ready-made: its instruction is maintained by Autonom.ia and cannot be edited here. Only the agent's name and the brokerage details can be changed."
       dados_incompletos: "This agent could not build its instruction: '%{campo}' is missing from the brokerage details. Fill in the agent's brokerage details."
       acesso_incompleto: 'Fill in the insurer login and password.'
+      errors:
+        # #3273: the quote's personal data (CPF, plate, ZIP codes) is only saved encrypted.
+        cofre_dos_dados_pessoais: "The credentials vault (ACTIVE_RECORD_ENCRYPTION) is not configured on this installation; the quote's personal data (CPF, plate, ZIP codes) cannot be saved."
       # #3270: the private note to the team when the hired agent is paused (free days over, account not released).
       pausado:
         nota: 'The free days are over. The agent is paused and does not answer customers. The conversation came to the team: answer it here. To release the agent, talk to Hub2You.'

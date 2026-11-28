@@ -17,7 +17,7 @@ RSpec.describe Autonomia::Agents::CotacaoDeAuto do
     cotacao = criar_cotacao(dados_pessoais: { 'cpf' => cpf, 'placa' => 'ABC1D23', 'nome' => 'JOANA EXEMPLO' })
 
     cru = ActiveRecord::Base.connection.select_value("SELECT dados_pessoais FROM autonomia_cotacoes_de_auto WHERE id = #{cotacao.id}")
-    expect(cru).to be_present
+    expect(JSON.parse(cru).keys).to include('p', 'h')
     expect(cru).not_to include(cpf)
     expect(cru).not_to include('ABC1D23')
     expect(cru).not_to include('JOANA')
@@ -36,6 +36,24 @@ RSpec.describe Autonomia::Agents::CotacaoDeAuto do
     allow(Chatwoot).to receive(:encryption_configured?).and_return(false)
 
     expect { criar_cotacao(dados_pessoais: { 'cpf' => cpf }) }.to raise_error(ActiveRecord::RecordInvalid)
+  end
+
+  def nova_cotacao(**atributos)
+    described_class.new({ account: account, conversation: conversa, agent: agente, quote_id: 'q', chave_do_pedido: 'c' }.merge(atributos))
+  end
+
+  it 'recusa conversa de outra conta' do
+    expect(nova_cotacao(conversation: create(:conversation)).tap(&:valid?).errors.of_kind?(:conversation, :invalid)).to be(true)
+  end
+
+  it 'recusa agente de outra conta' do
+    alheio = Autonomia::Agents::Agent.create!(account: create(:account), name: 'Alheio', agent_type: 'custom')
+
+    expect(nova_cotacao(agent: alheio).tap(&:valid?).errors.of_kind?(:agent, :invalid)).to be(true)
+  end
+
+  it 'aceita conversa e agente da conta da linha' do
+    expect(nova_cotacao).to be_valid
   end
 
   it 'nasce com os jsonb vazios' do
