@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_11_25_094247) do
+ActiveRecord::Schema[8.0].define(version: 2026_11_28_200204) do
   # These extensions should be enabled to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_stat_statements"
@@ -379,6 +379,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_25_094247) do
     t.jsonb "capacidades", default: {}, null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.integer "comissao_percentual", limit: 2
     t.index ["account_id"], name: "index_autonomia_acessos_da_seguradora_on_account_id"
     t.index ["autonomia_agent_id"], name: "index_autonomia_acessos_da_seguradora_on_autonomia_agent_id", unique: true
   end
@@ -767,6 +768,29 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_25_094247) do
     t.index ["account_id", "ativa"], name: "idx_autonomia_automacoes_ligadas"
     t.index ["ligada_por_id"], name: "index_autonomia_automacoes_on_ligada_por_id"
     t.index ["versao_ativa_id"], name: "index_autonomia_automacoes_on_versao_ativa_id"
+  end
+
+  create_table "autonomia_cotacoes_de_auto", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.bigint "conversation_id", null: false
+    t.bigint "autonomia_agent_id", null: false
+    t.string "quote_id", null: false
+    t.string "chave_do_pedido", null: false
+    t.text "dados_pessoais"
+    t.jsonb "veiculo", default: {}, null: false
+    t.jsonb "condicoes", default: {}, null: false
+    t.jsonb "opcoes", default: {}, null: false
+    t.jsonb "planos", default: [], null: false
+    t.jsonb "gravado", default: {}, null: false
+    t.jsonb "pdf", default: {}, null: false
+    t.jsonb "proposta"
+    t.datetime "expira_em"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["conversation_id", "chave_do_pedido"], name: "idx_autonomia_cotacoes_de_auto_pedido"
+    t.index ["account_id"], name: "index_autonomia_cotacoes_de_auto_on_account_id"
+    t.index ["autonomia_agent_id"], name: "index_autonomia_cotacoes_de_auto_on_autonomia_agent_id"
+    t.index ["conversation_id", "id"], name: "index_autonomia_cotacoes_de_auto_on_conversation_id_and_id"
   end
 
   create_table "autonomia_cotacoes_de_viagem", force: :cascade do |t|
@@ -5707,6 +5731,9 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_25_094247) do
   add_foreign_key "autonomia_automacoes", "accounts"
   add_foreign_key "autonomia_automacoes", "autonomia_automacao_versoes", column: "versao_ativa_id", on_delete: :nullify
   add_foreign_key "autonomia_automacoes", "users", column: "ligada_por_id", on_delete: :nullify
+  add_foreign_key "autonomia_cotacoes_de_auto", "accounts"
+  add_foreign_key "autonomia_cotacoes_de_auto", "autonomia_agents", on_delete: :cascade
+  add_foreign_key "autonomia_cotacoes_de_auto", "conversations", on_delete: :cascade
   add_foreign_key "autonomia_cotacoes_de_viagem", "accounts"
   add_foreign_key "autonomia_cotacoes_de_viagem", "autonomia_agents", on_delete: :cascade
   add_foreign_key "autonomia_cotacoes_de_viagem", "conversations", on_delete: :cascade

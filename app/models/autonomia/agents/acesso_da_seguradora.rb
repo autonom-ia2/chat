@@ -2,19 +2,20 @@
 #
 # Table name: autonomia_acessos_da_seguradora
 #
-#  id                 :bigint           not null, primary key
-#  capacidades        :jsonb            not null
-#  conferido_em       :datetime
-#  estado             :string           default("nao_conferido"), not null
-#  login              :text
-#  login_dica         :string
-#  motivo             :string
-#  seguradora         :string           default("universal"), not null
-#  senha              :text
-#  created_at         :datetime         not null
-#  updated_at         :datetime         not null
-#  account_id         :bigint           not null
-#  autonomia_agent_id :bigint           not null
+#  id                  :bigint           not null, primary key
+#  capacidades         :jsonb            not null
+#  comissao_percentual :integer
+#  conferido_em        :datetime
+#  estado              :string           default("nao_conferido"), not null
+#  login               :text
+#  login_dica          :string
+#  motivo              :string
+#  seguradora          :string           default("universal"), not null
+#  senha               :text
+#  created_at          :datetime         not null
+#  updated_at          :datetime         not null
+#  account_id          :bigint           not null
+#  autonomia_agent_id  :bigint           not null
 #
 # Indexes
 #
@@ -51,7 +52,10 @@ class Autonomia::Agents::AcessoDaSeguradora < ApplicationRecord
   # Os fornecedores e os códigos de `motivo` de cada um vêm de `Seguradoras::Fornecedores` (#3273), lidos na validação.
   validates :seguradora, inclusion: { in: ->(_acesso) { Autonomia::Seguradoras::Fornecedores.chaves } }
   validates :autonomia_agent_id, uniqueness: true
+  # A comissão (#3273): pontos percentuais inteiros, na faixa do fornecedor; nula = o padrão dele (`comissao_efetiva`).
+  validates :comissao_percentual, numericality: { only_integer: true }, allow_nil: true
   validate :motivo_do_fornecedor
+  validate :comissao_do_fornecedor
   validate :credenciais_exigem_cofre
 
   before_validation :derivar_login_dica, if: :login_changed?
@@ -62,6 +66,15 @@ class Autonomia::Agents::AcessoDaSeguradora < ApplicationRecord
 
   def tarifa_acordo?
     capacidades.to_h['tarifa_acordo'] == true
+  end
+
+  # A comissão que vai na cotação: a escolhida pela corretora ou o padrão do fornecedor; nil no fornecedor sem comissão
+  # (a Universal).
+  def comissao_efetiva
+    regra = regra_da_comissao
+    return if regra.nil?
+
+    comissao_percentual || regra[:padrao]
   end
 
   def payload_publico
@@ -84,6 +97,25 @@ class Autonomia::Agents::AcessoDaSeguradora < ApplicationRecord
     return if Autonomia::Seguradoras::Fornecedores.codigos(seguradora).include?(motivo)
 
     errors.add(:motivo, :inclusion, value: motivo)
+  end
+
+  # A comissão só existe no fornecedor que tem `comissao` em `Seguradoras::Fornecedores` e fica dentro da faixa dele. No
+  # fornecedor sem comissão (a Universal) ela fica nula.
+  def comissao_do_fornecedor
+    return if comissao_percentual.nil? || errors.include?(:comissao_percentual)
+    return if Autonomia::Seguradoras::Fornecedores.chaves.exclude?(seguradora)
+
+    regra = regra_da_comissao
+    return errors.add(:comissao_percentual, :present) if regra.nil?
+    return if regra[:faixa].cover?(comissao_percentual)
+
+    errors.add(:comissao_percentual, :inclusion, value: comissao_percentual)
+  end
+
+  def regra_da_comissao
+    return if Autonomia::Seguradoras::Fornecedores.chaves.exclude?(seguradora)
+
+    Autonomia::Seguradoras::Fornecedores.comissao(seguradora)
   end
 
   def derivar_login_dica
