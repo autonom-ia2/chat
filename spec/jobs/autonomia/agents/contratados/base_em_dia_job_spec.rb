@@ -75,6 +75,9 @@ RSpec.describe Autonomia::Agents::Contratados::BaseEmDiaJob do
   it 'confere a aptidão por conta e por modelo, não só por conta' do
     modelos = Autonomia::Agents::Contratados::MODELOS
     stub_const('Autonomia::Agents::Contratados::MODELOS', modelos.merge('outro_modelo' => modelos.fetch('seguro_viagem_universal')))
+    # `Base::VERSOES` é calculado na carga e não tem o modelo injetado aqui.
+    allow(Autonomia::Agents::Contratados::Base).to receive(:versao).and_call_original
+    allow(Autonomia::Agents::Contratados::Base).to receive(:versao).with('outro_modelo').and_return('x')
     primeiro = contratado(nil)
     segundo = contratado(nil)
     consultados = []

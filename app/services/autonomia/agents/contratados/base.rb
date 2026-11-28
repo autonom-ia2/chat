@@ -41,11 +41,9 @@ module Autonomia::Agents::Contratados::Base
     Autonomia::Agents::Contratados::MODELOS.fetch(chave)[:pasta].join('base')
   end
 
-  # A versão do deploy para o modelo, calculada na carga (`VERSOES`). Um modelo que entrou no catálogo depois da carga
-  # (só acontece em spec, com `stub_const` de `MODELOS`) tem a versão lida da pasta dele, pela mesma conta; um modelo
-  # que o catálogo não tem levanta `KeyError` em `pasta`.
+  # A versão do deploy para o modelo, calculada na carga (`VERSOES`). Modelo fora do catálogo levanta `KeyError`.
   def versao(chave)
-    VERSOES.fetch(chave) { versao_de(pasta(chave)) }
+    VERSOES.fetch(chave)
   end
 
   # -> a chave do modelo na marca do agente, ou nil.
@@ -134,7 +132,7 @@ module Autonomia::Agents::Contratados::Base
 
   # Fonte de SISTEMA (conteúdo nosso): direto a `ready` e `accepted`, como a do Guia. O Retriever ignora `needs_review`.
   def criar_fonte!(agent)
-    referencia = Autonomia::Agents::Contratados::MODELOS.fetch(modelo_do(agent))[:referencia_da_base]
+    referencia = Autonomia::Agents::Contratados::MODELOS.fetch(modelo_do(agent)).fetch(:referencia_da_base)
     agent.sources.create!(account_id: agent.account_id, source_type: 'md', kind: :knowledge, reference: referencia,
                           metadata: { MARCA_DA_FONTE => true }, status: :ready, review_status: 'accepted')
   end

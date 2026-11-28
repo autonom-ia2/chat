@@ -50,6 +50,18 @@ RSpec.describe Autonomia::Agents::Contratados::Base do
     Autonomia::Agents::Contratados::BaseEmDiaJob.perform_now
   end
 
+  # O embedding é dublado: um vetor na dimensão da coluna do modelo ativo para cada trecho.
+  def dublar_o_embedding
+    coluna = Autonomia::Agents::Config.embedding_column(Autonomia::Agents::Config.active_embedding_model)
+    dimensao = coluna == Autonomia::Agents::Config::EMBEDDING_LARGE_COLUMN ? 3072 : 1536
+    allow(embedder).to receive(:embed_batch) { |textos| textos.map { Array.new(dimensao, 0.01) } }
+    allow(Autonomia::Agents::EmbeddingService).to receive(:new).and_return(embedder)
+  end
+
+  def conteudos(fonte)
+    Autonomia::Agents::KnowledgeEntry.where(source_id: fonte.id).order(:chunk_index).pluck(:content)
+  end
+
   it 'versão da Universal é a do arquivo e não mudou neste épico' do
     expect(described_class.versao(universal)).to eq(versao_dourada_da_universal)
     expect(described_class.versao_de(described_class.pasta(universal))).to eq(versao_dourada_da_universal)
@@ -75,20 +87,32 @@ RSpec.describe Autonomia::Agents::Contratados::Base do
   end
 
   it 'semear! do agente de outro modelo usa a pasta e a referência dele' do
-    coluna = Autonomia::Agents::Config.embedding_column(Autonomia::Agents::Config.active_embedding_model)
-    dimensao = coluna == Autonomia::Agents::Config::EMBEDDING_LARGE_COLUMN ? 3072 : 1536
-    allow(embedder).to receive(:embed_batch) { |textos| textos.map { Array.new(dimensao, 0.01) } }
-    allow(Autonomia::Agents::EmbeddingService).to receive(:new).and_return(embedder)
+    dublar_o_embedding
     agente = contratado('modelo_teste', nil)
 
     expect(described_class.semear!(agente)).to be(true)
 
     fonte = described_class.fontes(agente).sole
     expect(fonte.reference).to eq('Base de teste')
-    expect(Autonomia::Agents::KnowledgeEntry.where(source_id: fonte.id).order(:chunk_index).pluck(:content))
-      .to eq(["### Bloco de teste 1\nTexto um.", "### Bloco de teste 2\nTexto dois."])
+    expect(conteudos(fonte)).to eq(["### Bloco de teste 1\nTexto um.", "### Bloco de teste 2\nTexto dois."])
     expect(agente.reload.config['contratado_base_versao']).to eq(described_class.versao('modelo_teste'))
     expect(described_class.em_dia?(agente)).to be(true)
+  end
+
+  # O caminho de produção (Contratar ou cron, depois `SemearBaseJob`, depois `semear_se_preciso!`). Semeado com a pasta
+  # de outro modelo, a versão gravada nunca bateria com a do modelo do agente, e o cron pagaria o embedding toda hora.
+  it 'semear_se_preciso! do agente de outro modelo semeia a base dele uma vez só' do
+    dublar_o_embedding
+    agente = contratado('modelo_teste', nil)
+
+    expect(described_class.semear_se_preciso!(agente)).to be(true)
+
+    fonte = described_class.fontes(agente).sole
+    expect(fonte.reference).to eq('Base de teste')
+    expect(conteudos(fonte)).to eq(["### Bloco de teste 1\nTexto um.", "### Bloco de teste 2\nTexto dois."])
+    expect(agente.reload.config['contratado_base_versao']).to eq(described_class.versao('modelo_teste'))
+    expect(described_class.semear_se_preciso!(agente.reload)).to be(false)
+    expect(embedder).to have_received(:embed_batch).once
   end
 
   it 'parcial contada por versão do modelo do agente' do
