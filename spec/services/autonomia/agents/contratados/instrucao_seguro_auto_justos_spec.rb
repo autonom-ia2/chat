@@ -82,4 +82,14 @@ RSpec.describe Autonomia::Agents::Contratados::Instrucao do
                              'e `cliente_confirmou_resumo: true` (o resumo já foi confirmado antes)',
                              'ela devolve `proposta_ja_gerada`')
   end
+
+  # Lição D3-21 da Bia: a porta tira as ferramentas quando o acesso não está ok; a instrução não pode prometer cotação.
+  # E depois da proposta gerada nenhuma recusa nem troca de plano volta a cotar, mandar resumo ou gravar outro plano.
+  it 'sem ferramenta passa para a equipe e, com a proposta gerada, recusa e troca de plano viram passagem' do
+    expect(texto).to include('Sem as ferramentas de cotação no seu turno, passe para a equipe (9.2) em vez de cotar ou pedir dado pessoal.',
+                             'as ferramentas de cotação não estão no seu turno (1.2)',
+                             'Com a proposta já gerada para este carro, qualquer recusa diferente de `proposta_ja_gerada`',
+                             'Com a proposta gerada para este carro, não chame `escolher_plano_seguro_auto` nem `simular_seguro_auto`.',
+                             'e a mensagem do botão com os avisos (7.15)')
+  end
 end
