@@ -6,12 +6,14 @@ import ContratadosAPI from 'dashboard/api/autonomia/contratados';
 import AgenteGaveta from '../AgenteGaveta.vue';
 import AgenteBotao from '../AgenteBotao.vue';
 import DadosDaCorretoraForm from '../DadosDaCorretoraForm.vue';
-import AcessoDaSeguradoraForm from './AcessoDaSeguradoraForm.vue';
+import { FORMULARIOS_DO_ACESSO } from './formulariosDoAcesso';
+import { descritorDe } from '../../constants/contratados';
 import { erroDoContratado } from '../../utils/contratado';
 
 // #3211 (Tarefa 28) — a gaveta do agente contratado (GAVETA.CONTRATADO), com uma de duas partes:
-// - `acesso`: o login e a senha do portal da seguradora (AcessoDaSeguradoraForm, passo 2), a que abre por
-//   `?gaveta=contratado` logo depois do Contratar;
+// - `acesso`: o acesso ao fornecedor (passo 2), a que abre por `?gaveta=contratado` logo depois do Contratar. #3273: o
+//   formulário vem do jeito de acesso do descritor do modelo (FORMULARIOS_DO_ACESSO; a Universal é o login e a senha
+//   do portal, AcessoDaSeguradoraForm);
 // - `corretora`: o nome e a apresentação da corretora (mockup aprovado, estado 15, com só o "Salvar" `xl bloco`). O
 //   nome do agente fica na gaveta de foto e nome; o servidor confere as três chaves juntas, então ele vai como está.
 // `atualizado` pede à página que releia o agente (o bloco "Corretora e acesso" e o estado do acesso).
@@ -34,6 +36,9 @@ const salvando = ref(false);
 const erro = ref(null);
 
 const dados = computed(() => props.agente.contratado || {});
+const formularioDoAcesso = computed(
+  () => FORMULARIOS_DO_ACESSO[descritorDe(dados.value.modelo)?.acesso]
+);
 const inicial = computed(() => ({
   nomeCorretora: dados.value.nome_corretora || '',
   sobreCorretora: dados.value.sobre_corretora || '',
@@ -64,7 +69,8 @@ const podeFechar = () => !salvando.value && !formulario.value?.temMudanca();
 </script>
 
 <template>
-  <AcessoDaSeguradoraForm
+  <component
+    :is="formularioDoAcesso"
     v-if="parte === 'acesso'"
     :agente="agente"
     :nome="nome"

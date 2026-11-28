@@ -10,7 +10,7 @@ import AgenteErro from '../components/AgenteErro.vue';
 import AgenteGaveta from '../components/AgenteGaveta.vue';
 import CelularConversa from '../components/CelularConversa.vue';
 import DadosDaCorretoraForm from '../components/DadosDaCorretoraForm.vue';
-import { MODELOS_CONTRATADOS } from '../constants/contratados';
+import { MODELOS_CONTRATADOS, descritorDe } from '../constants/contratados';
 import { erroDoContratado } from '../utils/contratado';
 import { iconeDoPreco, linhaDoPreco } from '../utils/planoDoContratado';
 import { GAVETA } from '../utils/pagina';
@@ -27,6 +27,8 @@ import { GAVETA } from '../utils/pagina';
 // Enquanto lê, uma linha de esqueleto no lugar do preço. Se a leitura falha, ou volta sem o plano deste modelo, a linha
 // diz que o preço não apareceu e "Contratar" fica desabilitado, como sem a chave de IA: ninguém contrata sem ver quanto
 // vai pagar.
+// #3273: os textos do modelo (`MODELO.*`) vêm do prefixo do descritor dele, com os mesmos sufixos para todo modelo. Só o
+// "Voltar" fica fixo, porque aparece também para o modelo que a tela não conhece (sem descritor).
 const props = defineProps({
   modelo: { type: String, required: true },
 });
@@ -36,6 +38,9 @@ const router = useRouter();
 const { isAdmin } = useAdmin();
 
 const conhecido = computed(() => MODELOS_CONTRATADOS.includes(props.modelo));
+const prefixo = computed(() => descritorDe(props.modelo)?.prefixo);
+const tModelo = (chave, ...valores) =>
+  t(`${prefixo.value}.MODELO.${chave}`, ...valores);
 const aberto = ref(false);
 const enviando = ref(false);
 const erro = ref(null);
@@ -68,28 +73,24 @@ const naoPodeContratar = computed(
 const abrirIntegracoes = () => router.push({ name: 'settings_applications' });
 
 const itensFaz = computed(() => [
-  t('AGENTS.CONTRATADOS.MODELO.FAZ.DUVIDAS'),
-  t('AGENTS.CONTRATADOS.MODELO.FAZ.COTA'),
-  t('AGENTS.CONTRATADOS.MODELO.FAZ.ESCOLHE'),
-  t('AGENTS.CONTRATADOS.MODELO.FAZ.PROPOSTA'),
+  tModelo('FAZ.DUVIDAS'),
+  tModelo('FAZ.COTA'),
+  tModelo('FAZ.ESCOLHE'),
+  tModelo('FAZ.PROPOSTA'),
 ]);
 
 const itensPrecisa = computed(() => [
-  { texto: t('AGENTS.CONTRATADOS.MODELO.PRECISA.DADOS') },
+  { texto: tModelo('PRECISA.DADOS') },
   {
-    texto: t('AGENTS.CONTRATADOS.MODELO.PRECISA.LOGIN'),
-    detalhe: t('AGENTS.CONTRATADOS.MODELO.PRECISA.LOGIN_DETALHE'),
+    texto: tModelo('PRECISA.LOGIN'),
+    detalhe: tModelo('PRECISA.LOGIN_DETALHE'),
   },
-  { texto: t('AGENTS.CONTRATADOS.MODELO.PRECISA.CANAL') },
+  { texto: tModelo('PRECISA.CANAL') },
 ]);
 
 // A conversa de exemplo usa um agente e uma corretora inventados (o nome de verdade é cada corretora que dá).
-const nomeDoExemplo = computed(() =>
-  t('AGENTS.CONTRATADOS.MODELO.EXEMPLO_NOME')
-);
-const corretoraDoExemplo = computed(() =>
-  t('AGENTS.CONTRATADOS.MODELO.EXEMPLO_CORRETORA')
-);
+const nomeDoExemplo = computed(() => tModelo('EXEMPLO_NOME'));
+const corretoraDoExemplo = computed(() => tModelo('EXEMPLO_CORRETORA'));
 const conversa = computed(() => {
   const doExemplo = {
     nome: nomeDoExemplo.value,
@@ -98,42 +99,42 @@ const conversa = computed(() => {
   return [
     {
       de: 'cliente',
-      texto: t('AGENTS.CONTRATADOS.MODELO.CONVERSA.CLIENTE_1'),
+      texto: tModelo('CONVERSA.CLIENTE_1'),
       hora: '19:20',
     },
     {
       de: 'agente',
-      texto: t('AGENTS.CONTRATADOS.MODELO.CONVERSA.AGENTE_1', doExemplo),
+      texto: tModelo('CONVERSA.AGENTE_1', doExemplo),
       hora: '19:20',
     },
     {
       de: 'cliente',
-      texto: t('AGENTS.CONTRATADOS.MODELO.CONVERSA.CLIENTE_2'),
+      texto: tModelo('CONVERSA.CLIENTE_2'),
       hora: '19:21',
     },
     {
       de: 'agente',
-      texto: t('AGENTS.CONTRATADOS.MODELO.CONVERSA.AGENTE_2'),
+      texto: tModelo('CONVERSA.AGENTE_2'),
       hora: '19:21',
     },
     {
       de: 'cliente',
-      texto: t('AGENTS.CONTRATADOS.MODELO.CONVERSA.CLIENTE_3'),
+      texto: tModelo('CONVERSA.CLIENTE_3'),
       hora: '19:22',
     },
     {
       de: 'agente',
-      texto: t('AGENTS.CONTRATADOS.MODELO.CONVERSA.AGENTE_3'),
+      texto: tModelo('CONVERSA.AGENTE_3'),
       hora: '19:22',
     },
     {
       de: 'cliente',
-      texto: t('AGENTS.CONTRATADOS.MODELO.CONVERSA.CLIENTE_4'),
+      texto: tModelo('CONVERSA.CLIENTE_4'),
       hora: '19:24',
     },
     {
       de: 'agente',
-      texto: t('AGENTS.CONTRATADOS.MODELO.CONVERSA.AGENTE_4'),
+      texto: tModelo('CONVERSA.AGENTE_4'),
       hora: '19:25',
     },
   ];
@@ -206,22 +207,17 @@ const contratar = async campos => {
           v-if="faltaChaveDeIa"
           data-falta-chave-de-ia
           tom="ambar"
-          :titulo="t('AGENTS.CONTRATADOS.MODELO.SEM_CHAVE_DE_IA.TITULO')"
+          :titulo="tModelo('SEM_CHAVE_DE_IA.TITULO')"
           :garantia="
             isAdmin
-              ? t('AGENTS.CONTRATADOS.MODELO.SEM_CHAVE_DE_IA.TEXTO')
-              : t('AGENTS.CONTRATADOS.MODELO.SEM_CHAVE_DE_IA.TEXTO_SEM_ADMIN')
+              ? tModelo('SEM_CHAVE_DE_IA.TEXTO')
+              : tModelo('SEM_CHAVE_DE_IA.TEXTO_SEM_ADMIN')
           "
-          :acao="
-            isAdmin ? t('AGENTS.CONTRATADOS.MODELO.SEM_CHAVE_DE_IA.ACAO') : ''
-          "
+          :acao="isAdmin ? tModelo('SEM_CHAVE_DE_IA.ACAO') : ''"
           icone-acao="i-lucide-arrow-right"
           @acao="abrirIntegracoes"
         />
-        <AgentesHeroi
-          :titulo="t('AGENTS.CONTRATADOS.MODELO.TITULO')"
-          :texto="t('AGENTS.CONTRATADOS.MODELO.TEXTO')"
-        >
+        <AgentesHeroi :titulo="tModelo('TITULO')" :texto="tModelo('TEXTO')">
           <template #detalhe>
             <span
               v-if="lendo"
@@ -267,7 +263,7 @@ const contratar = async campos => {
               :desabilitado="naoPodeContratar"
               @click="abrir"
             >
-              {{ t('AGENTS.CONTRATADOS.MODELO.CONTRATAR') }}
+              {{ tModelo('CONTRATAR') }}
             </AgenteBotao>
           </template>
         </AgentesHeroi>
@@ -278,7 +274,7 @@ const contratar = async campos => {
               class="flex flex-col gap-4 p-5 shadow-sm rounded-2xl bg-n-solid-1 ring-1 ring-inset ring-n-weak md:p-6"
             >
               <h2 class="m-0 text-lg font-semibold text-n-slate-12">
-                {{ t('AGENTS.CONTRATADOS.MODELO.FAZ_TITULO') }}
+                {{ tModelo('FAZ_TITULO') }}
               </h2>
               <ul class="flex flex-col gap-3 p-0 m-0 list-none">
                 <li
@@ -298,7 +294,7 @@ const contratar = async campos => {
               class="flex flex-col gap-4 p-5 shadow-sm rounded-2xl bg-n-solid-1 ring-1 ring-inset ring-n-weak md:p-6"
             >
               <h2 class="m-0 text-lg font-semibold text-n-slate-12">
-                {{ t('AGENTS.CONTRATADOS.MODELO.PRECISA_TITULO') }}
+                {{ tModelo('PRECISA_TITULO') }}
               </h2>
               <ol class="flex flex-col gap-3 p-0 m-0 list-none">
                 <li
@@ -327,19 +323,19 @@ const contratar = async campos => {
                   class="i-lucide-sparkles mt-0.5 size-4 shrink-0 text-n-slate-11"
                   aria-hidden="true"
                 />
-                {{ t('AGENTS.CONTRATADOS.MODELO.PRONTO') }}
+                {{ tModelo('PRONTO') }}
               </p>
             </section>
           </div>
           <section class="flex flex-col gap-3">
             <h2 class="m-0 text-lg font-semibold text-n-slate-12">
-              {{ t('AGENTS.CONTRATADOS.MODELO.EXEMPLO_TITULO') }}
+              {{ tModelo('EXEMPLO_TITULO') }}
             </h2>
             <CelularConversa
               :mensagens="conversa"
               :nome="nomeDoExemplo"
               :estado="corretoraDoExemplo"
-              :rotulo-sr="t('AGENTS.CONTRATADOS.MODELO.EXEMPLO_SR')"
+              :rotulo-sr="tModelo('EXEMPLO_SR')"
             />
           </section>
         </div>
@@ -351,7 +347,7 @@ const contratar = async campos => {
           :desabilitado="naoPodeContratar"
           @click="abrir"
         >
-          {{ t('AGENTS.CONTRATADOS.MODELO.CONTRATAR') }}
+          {{ tModelo('CONTRATAR') }}
         </AgenteBotao>
       </template>
     </div>

@@ -6,6 +6,7 @@ import AgenteBotao from '../AgenteBotao.vue';
 import AgenteErro from '../AgenteErro.vue';
 import FaixaDoPlano from './FaixaDoPlano.vue';
 import { mostraFaixa } from '../../utils/planoDoContratado';
+import { descritorDe } from '../../constants/contratados';
 
 // #3211 (Tarefa 28) — o que só o agente contratado tem na página (mockup aprovado, estados 13, 14 e 16):
 // - #3270: a faixa do período grátis (FaixaDoPlano), primeiro: quantos dias faltam, ou que o agente está pausado;
@@ -16,6 +17,8 @@ import { mostraFaixa } from '../../utils/planoDoContratado';
 // Quem só vê lê tudo, sem os botões. O acesso ao portal é só do administrador (Tarefa 21): quem gerencia sem ser
 // administrador não ganha "Cadastrar a senha nova" nem "Alterar" do acesso (abririam uma gaveta sem saída), e lê
 // no lugar que só o administrador cadastra o login e a senha.
+// #3273: o que nomeia o fornecedor (o portal, o aviso de recusa, quem cadastra o acesso) e o "O que {nome} faz" vêm do
+// prefixo do descritor do modelo (`PAGINA.*` do portal, `ACESSO.SO_ADMIN`, `MODELO.FAZ.*`); o resto do bloco é genérico.
 const props = defineProps({
   agente: { type: Object, required: true },
   nome: { type: String, required: true },
@@ -31,6 +34,9 @@ const mudaAcesso = computed(() => props.podeGerenciar && isAdmin.value);
 const soAdmin = computed(() => props.podeGerenciar && !isAdmin.value);
 
 const dados = computed(() => props.agente.contratado || {});
+const prefixo = computed(() => descritorDe(dados.value.modelo)?.prefixo);
+const tDoModelo = (chave, ...valores) =>
+  t(`${prefixo.value}.${chave}`, ...valores);
 const acesso = computed(() => dados.value.acesso || null);
 const recusado = computed(() => acesso.value?.estado === 'recusado');
 const conferido = computed(() => acesso.value?.estado === 'ok');
@@ -38,10 +44,10 @@ const conferido = computed(() => acesso.value?.estado === 'ok');
 const cadastrado = computed(() => Boolean(acesso.value?.login_dica));
 
 const itensFaz = computed(() => [
-  { chave: 'duvidas', texto: t('AGENTS.CONTRATADOS.MODELO.FAZ.DUVIDAS') },
-  { chave: 'cota', texto: t('AGENTS.CONTRATADOS.MODELO.FAZ.COTA') },
-  { chave: 'escolhe', texto: t('AGENTS.CONTRATADOS.MODELO.FAZ.ESCOLHE') },
-  { chave: 'proposta', texto: t('AGENTS.CONTRATADOS.MODELO.FAZ.PROPOSTA') },
+  { chave: 'duvidas', texto: tDoModelo('MODELO.FAZ.DUVIDAS') },
+  { chave: 'cota', texto: tDoModelo('MODELO.FAZ.COTA') },
+  { chave: 'escolhe', texto: tDoModelo('MODELO.FAZ.ESCOLHE') },
+  { chave: 'proposta', texto: tDoModelo('MODELO.FAZ.PROPOSTA') },
 ]);
 </script>
 
@@ -62,9 +68,9 @@ const itensFaz = computed(() => [
   <AgenteErro
     v-if="recusado"
     data-aviso-recusado
-    :titulo="t('AGENTS.CONTRATADOS.PAGINA.AVISO_RECUSADO.TITULO', { nome })"
-    :garantia="t('AGENTS.CONTRATADOS.PAGINA.AVISO_RECUSADO.GARANTIA')"
-    :acao="mudaAcesso ? t('AGENTS.CONTRATADOS.PAGINA.AVISO_RECUSADO.ACAO') : ''"
+    :titulo="tDoModelo('PAGINA.AVISO_RECUSADO.TITULO', { nome })"
+    :garantia="tDoModelo('PAGINA.AVISO_RECUSADO.GARANTIA')"
+    :acao="mudaAcesso ? tDoModelo('PAGINA.AVISO_RECUSADO.ACAO') : ''"
     icone-acao="i-lucide-key-round"
     @acao="emit('alterarAcesso')"
   />
@@ -103,7 +109,7 @@ const itensFaz = computed(() => [
       <li class="flex items-center justify-between gap-3 py-3">
         <span class="flex flex-col min-w-0 gap-0.5">
           <span class="text-sm text-n-slate-11">
-            {{ t('AGENTS.CONTRATADOS.PAGINA.PORTAL') }}
+            {{ tDoModelo('PAGINA.PORTAL') }}
           </span>
           <span
             v-if="recusado"
@@ -140,7 +146,7 @@ const itensFaz = computed(() => [
             data-so-admin-pagina
             class="text-sm text-n-slate-11"
           >
-            {{ t('AGENTS.CONTRATADOS.ACESSO.SO_ADMIN') }}
+            {{ tDoModelo('ACESSO.SO_ADMIN') }}
           </span>
         </span>
         <AgenteBotao
@@ -149,8 +155,8 @@ const itensFaz = computed(() => [
           variante="contorno"
           :aria-label="
             cadastrado
-              ? t('AGENTS.CONTRATADOS.PAGINA.ALTERAR_ACESSO_ARIA')
-              : t('AGENTS.CONTRATADOS.PAGINA.CADASTRAR_ACESSO_ARIA')
+              ? tDoModelo('PAGINA.ALTERAR_ACESSO_ARIA')
+              : tDoModelo('PAGINA.CADASTRAR_ACESSO_ARIA')
           "
           @click="emit('alterarAcesso')"
         >
