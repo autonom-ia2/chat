@@ -389,8 +389,10 @@ RSpec.describe Account do
         feature_shopify_custom_apps: 288_230_376_151_711_744, feature_captain_mcp_servers: 576_460_752_303_423_488,
         # #3211: agente_seguro_viagem_universal depois dela, 61 (1 << 60), no fim da ext_2.
         feature_agente_seguro_viagem_universal: 1_152_921_504_606_846_976,
-        # #3225: agente_le_no_meio_do_turno depois dela, 62 (1 << 61); sobra a 63.
-        feature_agente_le_no_meio_do_turno: 2_305_843_009_213_693_952
+        # #3225: agente_le_no_meio_do_turno depois dela, 62 (1 << 61).
+        feature_agente_le_no_meio_do_turno: 2_305_843_009_213_693_952,
+        # #3273: agente_seguro_auto_justos depois dela, 63 (1 << 62); a ext_2 fica cheia.
+        feature_agente_seguro_auto_justos: 4_611_686_018_427_387_904
       )
     end
 

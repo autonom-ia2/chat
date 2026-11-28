@@ -23,6 +23,8 @@ module Autonomia::Agents::Contratados
   #   duas flags delas para ser liberado (`prontas_ligadas?`). Ausente quebra a liberação e o `Contratar`, de propósito.
   # - `seguradora` (obrigatória): o fornecedor do modelo, uma das chaves de `Seguradoras::Fornecedores`.
   # - `rele_anexos` (opcional; ausente = false; chega no PR2, T15): o agente relê os anexos anteriores da conversa.
+  # - `rodadas` (opcional; ausente = as rodadas de sempre): quantas idas ao modelo o turno do contratado pode fazer, com
+  #   uma escrita por turno (`Contratados.rodadas`, lido por `RodadasDoTurno`).
   MODELOS = {
     'seguro_viagem_universal' => {
       flag: 'agente_seguro_viagem_universal',
@@ -40,6 +42,25 @@ module Autonomia::Agents::Contratados
       conversa: CONVERSA_DO_PR1.merge('humanize_delivery' => true, 'voice_reply' => true),
       # O preço (#3270): os dias grátis contam da primeira contratação do modelo na conta (`Contratados::Gratis`); depois,
       # o valor mensal vai na fatura da Hub2You. O único lugar desses números: a tela os recebe da API.
+      dias_gratis: 7,
+      preco_mensal_centavos: 19_700,
+      moeda: 'BRL'
+    }.freeze,
+    # Seguro Auto Justos (#3273): seguro auto ANUAL pela Justos. Não usa as prontas (CPF e placa vêm da própria Justos)
+    # e o turno tem 3 rodadas com uma escrita, para cotar e gravar o plano na mesma resposta.
+    'seguro_auto_justos' => {
+      flag: 'agente_seguro_auto_justos',
+      agent_type: 'sdr',
+      pasta: Pathname.new(__dir__).join('contratados', 'seguro_auto_justos'),
+      arquivo: 'instrucao.md',
+      referencia_da_base: 'Base oficial Justos',
+      ferramentas_nativas: %w[cotar_seguro_auto simular_seguro_auto escolher_plano_seguro_auto gerar_proposta_seguro_auto],
+      prontas: [],
+      seguradora: 'justos',
+      rele_anexos: true,
+      rodadas: 3,
+      segmento: { nicho: Autonomia::Agents::Nicho::SEGUROS, perfil: 'corretora' }.freeze,
+      conversa: CONVERSA_DO_PR1.merge('humanize_delivery' => true, 'voice_reply' => true),
       dias_gratis: 7,
       preco_mensal_centavos: 19_700,
       moeda: 'BRL'
@@ -98,6 +119,15 @@ module Autonomia::Agents::Contratados
   # por áudio com a chave da conta; a da instalação nunca paga o atendimento de um cliente (regra do Rodrigo, #3204).
   def disponivel?(account, chave)
     liberado?(account, chave) && Autonomia::Agents::Contratados::Base.chave_da_conta(account).present?
+  end
+
+  # As rodadas do turno do contratado cujo modelo as diz (`rodadas`), com uma escrita por turno
+  # (`Tools::UmaEscritaPorTurno`) e o prazo das prontas. -> kwargs para o `Answerer`, ou nil (vale a regra de sempre).
+  def rodadas(agent)
+    rodadas = modelo(agent)&.dig(:rodadas)
+    return nil if rodadas.nil?
+
+    { max_rodadas: rodadas, max_segundos: Autonomia::FerramentasProntas::PRAZO_DAS_RODADAS, uma_escrita_por_turno: true }
   end
 
   # -> os slugs das ferramentas nativas do modelo; nil para quem não é contratado.

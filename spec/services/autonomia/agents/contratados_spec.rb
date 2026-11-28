@@ -120,6 +120,81 @@ RSpec.describe Autonomia::Agents::Contratados do
     end
   end
 
+  # #3273: a carga do `Base` confere `referencia_da_base` em todas as entradas; a semeadura também a lê antes do
+  # embedding pago. Uma entrada sem ela (ou em branco) levanta, e o erro sai na CI.
+  it 'conferir_referencias! levanta para entrada sem referencia_da_base ou com ela em branco', :aggregate_failures do
+    base = Autonomia::Agents::Contratados::Base
+    universal = described_class::MODELOS.fetch('seguro_viagem_universal')
+
+    expect { base.conferir_referencias!(described_class::MODELOS) }.not_to raise_error
+    expect { base.conferir_referencias!({ 'sem' => universal.except(:referencia_da_base) }) }.to raise_error(KeyError)
+    expect { base.conferir_referencias!({ 'branco' => universal.merge(referencia_da_base: '  ') }) }
+      .to raise_error(KeyError, 'referencia_da_base em branco no modelo branco')
+    expect(base.referencia('seguro_auto_justos')).to eq('Base oficial Justos')
+  end
+
+  describe 'Seguro Auto Justos (#3273)' do
+    let(:justos) { 'seguro_auto_justos' }
+
+    def chave_de_ia_da_conta!
+      allow(Integrations::Openai::KeyValidator).to receive(:valid?).and_return(true)
+      create(:integrations_hook, account: account, app_id: 'crm_kanban_ai', hook_type: :account,
+                                 settings: { 'api_key' => 'chave-da-conta-teste' })
+    end
+
+    it 'seguro_auto_justos liberado só para seguros/corretora com a flag e o cofre, sem exigir as prontas', :aggregate_failures do
+      marcar_corretora!(account)
+      expect(described_class.liberado?(account, justos)).to be(false)
+
+      account.enable_features!('agente_seguro_auto_justos')
+      expect(Autonomia::FerramentasProntas.ligada?(account)).to be(false)
+      expect(described_class.liberado?(account, justos)).to be(true)
+      expect(described_class.disponiveis(account)).to eq([justos])
+
+      allow(Chatwoot).to receive(:encryption_configured?).and_return(false)
+      expect(described_class.liberado?(account, justos)).to be(false)
+    end
+
+    it 'seguro_auto_justos recusa a conta fora de seguros/corretora', :aggregate_failures do
+      account.enable_features!('agente_seguro_auto_justos')
+      marcar_corretora!(account, perfil: 'seguradora')
+      expect(described_class.liberado?(account, justos)).to be(false)
+
+      Autonomia::Agents::Nicho.atribuir(account, nicho: Autonomia::Agents::Nicho::GERAL, perfil: nil)
+      account.save!
+      expect(described_class.liberado?(account, justos)).to be(false)
+    end
+
+    it 'disponivel? exige chave de IA da conta', :aggregate_failures do
+      marcar_corretora!(account)
+      account.enable_features!('agente_seguro_auto_justos')
+      create(:installation_config, name: 'CAPTAIN_OPEN_AI_API_KEY', value: 'chave-da-instalacao-teste')
+      expect(described_class.disponivel?(account, justos)).to be(false)
+
+      chave_de_ia_da_conta!
+      expect(described_class.disponivel?(account, justos)).to be(true)
+    end
+
+    it 'Gratis.para_tela do Justos: 7 dias, 19700 BRL' do
+      expect(Autonomia::Agents::Contratados::Gratis.para_tela(account, justos)).to eq(
+        'dias_gratis' => 7, 'preco_mensal_centavos' => 19_700, 'moeda' => 'BRL', 'situacao' => 'gratis', 'dias_restantes' => 7
+      )
+    end
+
+    it 'o modelo é da Justos, sem prontas, com 3 rodadas, relê anexos e tem as 4 ferramentas', :aggregate_failures do
+      modelo = described_class::MODELOS.fetch(justos)
+
+      expect(Autonomia::Seguradoras::Fornecedores.do_modelo(justos)).to eq('justos')
+      expect(modelo.slice(:flag, :agent_type, :prontas, :rele_anexos, :rodadas)).to eq(
+        flag: 'agente_seguro_auto_justos', agent_type: 'sdr', prontas: [], rele_anexos: true, rodadas: 3
+      )
+      expect(modelo[:ferramentas_nativas]).to eq(
+        %w[cotar_seguro_auto simular_seguro_auto escolher_plano_seguro_auto gerar_proposta_seguro_auto]
+      )
+      expect(modelo[:pasta].join(modelo[:arquivo])).to be_file
+    end
+  end
+
   it 'os slugs do catálogo existem no Registry' do
     slugs = described_class::MODELOS.values.flat_map { |m| m[:ferramentas_nativas] }
     expect(slugs - Autonomia::Agents::Tools::Registry.slugs).to eq([])
