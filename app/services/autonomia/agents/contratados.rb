@@ -18,8 +18,8 @@ module Autonomia::Agents::Contratados
 
   # Chaves de cada entrada que pedem explicação (#3273):
   # - `referencia_da_base`: a `reference` da fonte de sistema da base oficial do modelo (`Contratados::Base`).
-  # - `prontas`: as ferramentas prontas que o modelo usa. Lista vazia ou ausente: o modelo não exige as duas flags das
-  #   prontas para ser liberado (`prontas_ligadas?`).
+  # - `prontas` (obrigatória): as ferramentas prontas que o modelo usa; `[]` = o modelo não usa prontas e não exige as
+  #   duas flags delas para ser liberado (`prontas_ligadas?`). Ausente quebra a liberação e o `Contratar`, de propósito.
   # - `rele_anexos` (opcional; ausente = false): o agente relê os anexos anteriores da conversa
   #   (`Contratados::AnexosAnteriores`).
   MODELOS = {
@@ -87,7 +87,7 @@ module Autonomia::Agents::Contratados
   # As duas flags das prontas só contam para o modelo que usa prontas (`modelo[:prontas]`); a Universal usa, e segue
   # exigindo as duas. Modelo sem prontas não depende delas (#3273).
   def prontas_ligadas?(account, modelo)
-    return true if modelo[:prontas].blank?
+    return true if modelo.fetch(:prontas).empty?
 
     Autonomia::FerramentasProntas.ligada?(account) &&
       account.feature_enabled?(Autonomia::FerramentasProntas::FLAG_CONSULTAS)

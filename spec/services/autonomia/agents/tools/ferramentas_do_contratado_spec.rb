@@ -54,6 +54,22 @@ RSpec.describe Autonomia::Agents::Tools::Registry do # rubocop:disable RSpec/Spe
     expect(described_class.for_agent(contratado).map(&:slug)).to eq(slugs)
   end
 
+  # #3273 — a porta é genérica: a ferramenta de um modelo não liga no contratado de outro modelo, e vice-versa.
+  it 'contratado de outro modelo recebe só as ferramentas do próprio modelo', :aggregate_failures do
+    modelos = Autonomia::Agents::Contratados::MODELOS
+    teste = modelos.fetch('seguro_viagem_universal').merge(ferramentas_nativas: %w[coberturas_dos_planos])
+    stub_const('Autonomia::Agents::Contratados::MODELOS', modelos.merge('modelo_teste' => teste))
+    outro = Autonomia::Agents::Agent.create!(account: account, name: 'Teo', agent_type: 'sdr', instruction: 'retrato',
+                                             config: { 'contratado' => marca.merge('modelo' => 'modelo_teste') })
+    Autonomia::Agents::AcessoDaSeguradora.create!(account: account, agent: outro, login: 'corretor.teste',
+                                                  senha: 's3nha-teste', estado: 'ok')
+    acesso_ok!
+
+    expect(Autonomia::Agents::Tools::Native::CotarSeguroViagem.available_for?(outro)).to be(false)
+    expect(described_class.for_agent(outro).map(&:slug)).to eq(%w[coberturas_dos_planos])
+    expect(described_class.for_agent(contratado).map(&:slug)).to eq(slugs)
+  end
+
   it 'modelo desligado na conta: nenhuma, mesmo com o acesso ok' do
     acesso_ok!
     account.disable_features!('agente_seguro_viagem_universal')

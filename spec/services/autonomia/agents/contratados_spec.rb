@@ -69,15 +69,12 @@ RSpec.describe Autonomia::Agents::Contratados do
       stub_const('Autonomia::Agents::Contratados::MODELOS', modelos.merge('modelo_teste' => entrada))
     end
 
-    { 'lista vazia' => ->(entrada) { entrada.merge(prontas: []) },
-      'chave ausente' => ->(entrada) { entrada.except(:prontas) } }.each do |caso, montar|
-      it "modelo sem prontas (#{caso}) não exige as flags das prontas", :aggregate_failures do
-        com_modelo_de_teste(montar.call(described_class::MODELOS.fetch(universal)))
+    it 'modelo sem prontas (prontas: []) não exige as flags das prontas', :aggregate_failures do
+      com_modelo_de_teste(described_class::MODELOS.fetch(universal).merge(prontas: []))
 
-        expect(described_class.liberado?(account, 'modelo_teste')).to be(true)
-        expect(described_class.liberado?(account, universal)).to be(false)
-        expect(described_class.disponiveis(account)).to eq(['modelo_teste'])
-      end
+      expect(described_class.liberado?(account, 'modelo_teste')).to be(true)
+      expect(described_class.liberado?(account, universal)).to be(false)
+      expect(described_class.disponiveis(account)).to eq(['modelo_teste'])
     end
 
     it 'modelo com prontas continua exigindo agente_ferramentas_prontas e as consultas', :aggregate_failures do
