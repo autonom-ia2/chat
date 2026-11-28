@@ -42,21 +42,12 @@ module Autonomia::Agents::Contratados::Base
   end
 
   # A `reference` da fonte de sistema do modelo. Sem ela (ou em branco) levanta `KeyError`: a semeadura a lê ANTES do
-  # embedding pago, e a carga do módulo confere o catálogo inteiro (`conferir_referencias!`, no fim do módulo).
+  # embedding pago. O catálogo inteiro é conferido na CI ('toda entrada de MODELOS tem o que o núcleo lê').
   def referencia(chave)
-    referencia_do(chave, Autonomia::Agents::Contratados::MODELOS.fetch(chave))
-  end
-
-  def referencia_do(chave, modelo)
-    valor = modelo.fetch(:referencia_da_base)
+    valor = Autonomia::Agents::Contratados::MODELOS.fetch(chave).fetch(:referencia_da_base)
     raise KeyError, "referencia_da_base em branco no modelo #{chave}" if valor.to_s.strip.empty?
 
     valor
-  end
-
-  # Confere `referencia_da_base` em todas as entradas: o erro sai na carga (e na CI), nunca depois de pagar.
-  def conferir_referencias!(modelos)
-    modelos.each { |chave, modelo| referencia_do(chave, modelo) }
   end
 
   # A versão do deploy para o modelo, calculada na carga (`VERSOES`). Modelo fora do catálogo levanta `KeyError`.
@@ -209,5 +200,4 @@ module Autonomia::Agents::Contratados::Base
   end
 
   VERSOES = Autonomia::Agents::Contratados::MODELOS.keys.index_with { |chave| versao_de(pasta(chave)) }.freeze
-  conferir_referencias!(Autonomia::Agents::Contratados::MODELOS)
 end

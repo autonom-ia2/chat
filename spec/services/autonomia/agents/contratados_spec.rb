@@ -120,19 +120,6 @@ RSpec.describe Autonomia::Agents::Contratados do
     end
   end
 
-  # #3273: a carga do `Base` confere `referencia_da_base` em todas as entradas; a semeadura também a lê antes do
-  # embedding pago. Uma entrada sem ela (ou em branco) levanta, e o erro sai na CI.
-  it 'conferir_referencias! levanta para entrada sem referencia_da_base ou com ela em branco', :aggregate_failures do
-    base = Autonomia::Agents::Contratados::Base
-    universal = described_class::MODELOS.fetch('seguro_viagem_universal')
-
-    expect { base.conferir_referencias!(described_class::MODELOS) }.not_to raise_error
-    expect { base.conferir_referencias!({ 'sem' => universal.except(:referencia_da_base) }) }.to raise_error(KeyError)
-    expect { base.conferir_referencias!({ 'branco' => universal.merge(referencia_da_base: '  ') }) }
-      .to raise_error(KeyError, 'referencia_da_base em branco no modelo branco')
-    expect(base.referencia('seguro_auto_justos')).to eq('Base oficial Justos')
-  end
-
   describe 'Seguro Auto Justos (#3273)' do
     let(:justos) { 'seguro_auto_justos' }
 

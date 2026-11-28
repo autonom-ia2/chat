@@ -11,11 +11,11 @@ RSpec.describe Autonomia::Agents::RodadasDoTurno do
 
   around { |example| with_modified_env(AUTONOMIA_AGENTS_ENABLED: 'true', INSURANCE_QUOTING_ENABLED: 'true') { example.run } }
 
-  def contratado(modelo, nome)
+  def contratado(modelo, nome, **extras)
     marca = { 'modelo' => modelo, 'nome_agente' => nome, 'nome_corretora' => 'Corretora Exemplo',
               'sobre_corretora' => 'Corretora de seguros desde 2010.' }
-    Autonomia::Agents::Agent.create!(account: account, name: nome, agent_type: 'sdr', instruction: 'retrato',
-                                     config: { 'contratado' => marca })
+    Autonomia::Agents::Agent.create!({ account: account, name: nome, agent_type: 'sdr', instruction: 'retrato',
+                                       config: { 'contratado' => marca } }.merge(extras))
   end
 
   it 'contratado Justos: 3 rodadas e uma escrita por turno', :aggregate_failures do
@@ -23,6 +23,20 @@ RSpec.describe Autonomia::Agents::RodadasDoTurno do
 
     expect(described_class.para(justos)).to eq(tres_com_uma_escrita)
     expect(Autonomia::Agents::Contratados.rodadas(justos)).to eq(tres_com_uma_escrita)
+  end
+
+  # Nada barra o ajudante no contratado (ele é `sdr`). Sem esta regra, o ajudante vinha antes e o turno do Justos
+  # perdia a trava: a mesma escrita na Justos (PUT, convert) podia rodar várias vezes no turno.
+  it 'Justos com ajudante ligado: as rodadas do ajudante, mas mantém uma escrita por turno', :aggregate_failures do
+    account.update!(internal_attributes: account.internal_attributes.merge('autonomia_agents_fase2' => true))
+    justos = contratado('seguro_auto_justos', 'Ana', status: :active, enabled: true)
+    vincular(justos, criar_ajudante(account))
+    comum = criar_principal(account, nome: 'Bot', agent_type: 'sdr')
+    vincular(comum, criar_ajudante(account, nome: 'Outro ajudante'))
+
+    expect(Autonomia::Agents::Ajudantes.rodadas(justos)).to eq(max_rodadas: 6, max_segundos: 900)
+    expect(described_class.para(justos)).to eq(max_rodadas: 6, max_segundos: 900, uma_escrita_por_turno: true)
+    expect(described_class.para(comum)).to eq(max_rodadas: 6, max_segundos: 900)
   end
 
   it 'Bia (com prontas) continua com as rodadas das prontas', :aggregate_failures do

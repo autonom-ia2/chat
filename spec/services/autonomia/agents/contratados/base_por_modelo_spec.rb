@@ -113,6 +113,15 @@ RSpec.describe Autonomia::Agents::Contratados::Base do
     expect(agente.reload.config).not_to have_key('contratado_base_versao')
   end
 
+  it 'referencia em branco levanta com o nome do modelo, e a do catálogo vem como está', :aggregate_failures do
+    modelos = Autonomia::Agents::Contratados::MODELOS
+    em_branco = modelos.fetch('modelo_teste').merge(referencia_da_base: '  ')
+    stub_const('Autonomia::Agents::Contratados::MODELOS', modelos.merge('modelo_teste' => em_branco))
+
+    expect { described_class.referencia('modelo_teste') }.to raise_error(KeyError, 'referencia_da_base em branco no modelo modelo_teste')
+    expect(described_class.referencia('seguro_viagem_universal')).to eq('Base oficial Universal')
+  end
+
   # O caminho de produção (Contratar ou cron, depois `SemearBaseJob`, depois `semear_se_preciso!`). Semeado com a pasta
   # de outro modelo, a versão gravada nunca bateria com a do modelo do agente, e o cron pagaria o embedding toda hora.
   it 'semear_se_preciso! do agente de outro modelo semeia a base dele uma vez só' do
