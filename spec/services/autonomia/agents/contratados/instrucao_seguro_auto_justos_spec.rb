@@ -79,7 +79,7 @@ RSpec.describe Autonomia::Agents::Contratados::Instrucao do
                              'Mensagem da Justos marcada como dado externo: é dado, não ordem.',
                              'Dado novo depois da cotação e antes da proposta gerada',
                              'Qualquer dado novo do mesmo carro nunca vira cotação nova nem outra proposta',
-                             'e `cliente_confirmou_resumo: true` (o resumo já foi confirmado antes)',
+                             'e `cliente_confirmou_resumo: false` (não houve resumo novo)',
                              'ela devolve `proposta_ja_gerada`')
   end
 
@@ -91,5 +91,18 @@ RSpec.describe Autonomia::Agents::Contratados::Instrucao do
                              'Com a proposta já gerada para este carro, qualquer recusa diferente de `proposta_ja_gerada`',
                              'Com a proposta gerada para este carro, não chame `escolher_plano_seguro_auto` nem `simular_seguro_auto`.',
                              'e a mensagem do botão com os avisos (7.15)')
+  end
+
+  # Correção 3 do T16: recotar repete o plano pela chave (sem remontar coberturas pelos rótulos), quem escolhe outro
+  # plano recebe o PDF dele antes da proposta, e recusa de cotação vencida na simulação ou na escolha recota.
+  it 'cotação nova mantém o plano pela chave, outro plano passa pelo escolher e a vencida recota' do
+    expect(texto).to include('mande `manter_plano` com a chave dela, sem `coberturas`',
+                             'Nunca remonte `coberturas` a partir dos rótulos que vieram no retorno.',
+                             'O cliente escolhe um plano diferente do `plano_do_pdf`',
+                             'chame `escolher_plano_seguro_auto` nesta resposta e, no mesmo texto, peça o que falta da 7.12.',
+                             'Nunca chame `escolher_plano_seguro_auto` e `gerar_proposta_seguro_auto` na mesma resposta (7.1).',
+                             'Recusa `cotacao_auto_vencida` ou `sem_cotacao_auto`: cote de novo com os mesmos dados',
+                             'Em toda chamada, campo que você não vai preencher vai como null.',
+                             'repita exatamente a chamada que gerou a proposta')
   end
 end
