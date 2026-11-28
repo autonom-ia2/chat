@@ -23,8 +23,8 @@ class Autonomia::Seguradoras::Universal::Conferencia
     setup = Autonomia::Seguradoras::Universal::Cliente.new(login: @login, senha: @senha).setup
     { estado: 'ok', motivo: nil, capacidades: capacidades_de(setup) }
   rescue Autonomia::Seguradoras::Universal::Cliente::Erro => e
-    { estado: ESTADO_POR_CODIGO.fetch(e.codigo, Autonomia::Agents::Contratados::ConferirAcesso::ESTADO_PADRAO),
-      motivo: e.codigo, capacidades: {} }
+    { estado: ESTADO_POR_CODIGO.fetch(e.codigo, Autonomia::Seguradoras::Fornecedores::NAO_CONFERIDO), motivo: e.codigo,
+      capacidades: {} }
   end
 
   private

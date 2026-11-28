@@ -105,6 +105,21 @@ RSpec.describe Autonomia::Agents::Contratados do
     expect(described_class.disponivel?(account, 'seguro_viagem_universal')).to be(true)
   end
 
+  # #3273: o núcleo lê estas chaves com `fetch` só em segundo plano (a semeadura, a liberação); um modelo novo sem uma
+  # delas quebraria no Sidekiq, sem CI vermelha.
+  it 'toda entrada de MODELOS tem o que o núcleo lê' do
+    described_class::MODELOS.each do |chave, modelo|
+      aggregate_failures(chave) do
+        expect(modelo[:referencia_da_base]).to be_a(String)
+        expect(modelo[:referencia_da_base].to_s.strip).not_to be_empty
+        expect(modelo[:prontas]).to be_a(Array)
+        expect(Autonomia::Seguradoras::Fornecedores.chaves).to include(modelo[:seguradora])
+        expect(modelo[:pasta].join('base')).to be_directory
+        expect(Autonomia::Agents::Contratados::Base::VERSOES).to have_key(chave)
+      end
+    end
+  end
+
   it 'os slugs do catálogo existem no Registry' do
     slugs = described_class::MODELOS.values.flat_map { |m| m[:ferramentas_nativas] }
     expect(slugs - Autonomia::Agents::Tools::Registry.slugs).to eq([])

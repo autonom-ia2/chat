@@ -7,7 +7,9 @@
 # gravado nenhuma linha nasce. É o que a tela promete ("Nada foi guardado"): uma tentativa errada ao trocar o login não
 # derruba o agente que já atende com o login antigo.
 class Autonomia::Agents::Contratados::ConferirAcesso
-  ESTADO_PADRAO = 'nao_conferido'.freeze
+  # O estado de quem não tem acesso conferido (o `show` do controller o devolve sem linha): o do contrato dos
+  # fornecedores.
+  ESTADO_PADRAO = Autonomia::Seguradoras::Fornecedores::NAO_CONFERIDO
 
   # `credenciais`: os campos do fornecedor (`Fornecedores.campos`), por nome (`login:`, `senha:` na Universal).
   # `comissao_percentual`: gravada só quando vem (a coluna nasce com o fornecedor que a usa).

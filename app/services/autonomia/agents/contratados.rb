@@ -16,12 +16,13 @@ module Autonomia::Agents::Contratados
     'conversa_ritmo_do_canal' => true
   }.freeze
 
-  # Chaves de cada entrada que pedem explicação (#3273):
-  # - `referencia_da_base`: a `reference` da fonte de sistema da base oficial do modelo (`Contratados::Base`).
+  # Chaves de cada entrada que pedem explicação (#3273); o `contratados_spec` confere as obrigatórias em toda entrada:
+  # - `referencia_da_base` (obrigatória): a `reference` da fonte de sistema da base oficial do modelo
+  #   (`Contratados::Base`), que também exige a pasta `base/` do modelo. Ausente quebra a semeadura.
   # - `prontas` (obrigatória): as ferramentas prontas que o modelo usa; `[]` = o modelo não usa prontas e não exige as
   #   duas flags delas para ser liberado (`prontas_ligadas?`). Ausente quebra a liberação e o `Contratar`, de propósito.
-  # - `rele_anexos` (opcional; ausente = false): o agente relê os anexos anteriores da conversa
-  #   (`Contratados::AnexosAnteriores`).
+  # - `seguradora` (obrigatória): o fornecedor do modelo, uma das chaves de `Seguradoras::Fornecedores`.
+  # - `rele_anexos` (opcional; ausente = false; chega no PR2, T15): o agente relê os anexos anteriores da conversa.
   MODELOS = {
     'seguro_viagem_universal' => {
       flag: 'agente_seguro_viagem_universal',

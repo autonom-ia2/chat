@@ -6,8 +6,12 @@
 #   o resto sem os espaços das pontas;
 # - `codigos`: os valores aceitos em `motivo` do acesso (os códigos de erro do cliente HTTP do fornecedor);
 # - `conferencia`: a classe que confere as credenciais na hora (`.new(credenciais).call -> { estado:, motivo:,
-#   capacidades: }`, com `credenciais` em chave string), pelo nome, para o registro não carregar o cliente HTTP.
+#   capacidades: }`, com `credenciais` em chave string), pelo nome, para o registro não carregar o cliente HTTP. O
+#   `estado` é `ok`, `recusado` ou `NAO_CONFERIDO` (o fornecedor não julgou o acesso: sem resposta ou pedido que ele não
+#   aceitou); o vocabulário é deste contrato, e a conferência de cada fornecedor o lê daqui.
 module Autonomia::Seguradoras::Fornecedores
+  NAO_CONFERIDO = 'nao_conferido'.freeze
+
   CATALOGO = {
     'universal' => {
       campos: [{ nome: 'login', coluna: :login }.freeze, { nome: 'senha', coluna: :senha, segredo: true }.freeze].freeze,

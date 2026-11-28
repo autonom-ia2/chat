@@ -106,6 +106,63 @@ RSpec.describe 'Autonomia agente contratado: acesso à seguradora', type: :reque
       expect(response.parsed_body).to include('estado' => 'ok', 'seguradora' => 'universal')
     end
 
+    # #3273: um 2º fornecedor de teste, com campos que não são login/senha, prova que o controller pede os campos do
+    # fornecedor do modelo e que a conferência é a dele (nunca a Universal). O modelo de teste copia a entrada da
+    # Universal (mesma flag e segmento) e muda só o fornecedor.
+    describe 'modelo de outro fornecedor' do
+      let(:conferencia_de_teste) do
+        Class.new do
+          def initialize(credenciais)
+            @credenciais = credenciais
+          end
+
+          def call
+            { estado: 'ok', motivo: nil, capacidades: {} }
+          end
+        end
+      end
+      let(:agente) do
+        Autonomia::Agents::Agent.create!(account: account, name: 'Teste', agent_type: 'sdr', instruction: 'retrato do nascimento',
+                                         config: { 'contratado' => marca.merge('modelo' => 'modelo_teste') })
+      end
+
+      before do
+        stub_const('ConferenciaDoFornecedorDeTeste', conferencia_de_teste)
+        campos = [{ nome: 'chave', coluna: :login }, { nome: 'token', coluna: :senha, segredo: true }]
+        fornecedores = Autonomia::Seguradoras::Fornecedores::CATALOGO
+        stub_const('Autonomia::Seguradoras::Fornecedores::CATALOGO',
+                   fornecedores.merge('teste' => { campos: campos, codigos: [], conferencia: 'ConferenciaDoFornecedorDeTeste' }))
+        modelos = Autonomia::Agents::Contratados::MODELOS
+        stub_const('Autonomia::Agents::Contratados::MODELOS',
+                   modelos.merge('modelo_teste' => modelos.fetch('seguro_viagem_universal').merge(seguradora: 'teste')))
+      end
+
+      it 'sem um campo do fornecedor: 422 nomeando o campo dele, sem conferir nem gravar' do
+        expect(ConferenciaDoFornecedorDeTeste).not_to receive(:new)
+
+        post acesso_url, params: credenciais.merge(token: 'token-teste'), headers: admin.create_new_auth_token, as: :json
+
+        expect(response).to have_http_status(:unprocessable_entity)
+        expect(response.parsed_body).to include('code' => 'acesso_incompleto', 'campo' => 'chave')
+        expect(Autonomia::Agents::AcessoDaSeguradora.count).to eq(0)
+      end
+
+      it 'com os campos do fornecedor: confere na conferência dele e grava cada campo na coluna do mapa' do
+        expect(ConferenciaDoFornecedorDeTeste).to receive(:new)
+          .with({ 'chave' => 'chave-teste', 'token' => ' token-teste ' }).and_call_original
+
+        post acesso_url, params: { chave: ' chave-teste ', token: ' token-teste ', login: 'corretor.teste' },
+                         headers: admin.create_new_auth_token, as: :json
+
+        expect(response).to have_http_status(:ok)
+        expect(response.parsed_body).to include('estado' => 'ok', 'seguradora' => 'teste', 'login_dica' => 'ch•••te')
+        expect(response.body).not_to include('token-teste')
+        expect(agente.reload.acesso_da_seguradora)
+          .to have_attributes(login: 'chave-teste', senha: ' token-teste ', seguradora: 'teste', estado: 'ok')
+        expect(a_request(:get, setup_url)).not_to have_been_made
+      end
+    end
+
     it 'login ou senha em branco: 422 sem chamar a seguradora nem gravar' do
       post acesso_url, params: { login: 'corretor.teste', senha: ' ' }, headers: admin.create_new_auth_token, as: :json
 

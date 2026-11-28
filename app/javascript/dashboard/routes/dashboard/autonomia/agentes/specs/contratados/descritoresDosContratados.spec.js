@@ -1,4 +1,5 @@
 import { createMemoryHistory, createRouter } from 'vue-router';
+import { FEATURE_FLAGS } from 'dashboard/featureFlags';
 import en from 'dashboard/i18n/locale/en/agents.json';
 import ptBR from 'dashboard/i18n/locale/pt_BR/agents.json';
 import { routes } from '../../../autonomia.routes';
@@ -113,6 +114,16 @@ describe('descritores dos agentes contratados (#3273)', () => {
       expect(resolvida.matched.length).toBeGreaterThan(0);
 
       expect(Object.keys(FORMULARIOS_DO_ACESSO)).toContain(descritor.acesso);
+    });
+
+    // A rota genérica da página do modelo só abre com a flag da Universal: outro modelo que a reaproveite mandaria para
+    // fora a conta que tem a flag dele e não a da Bia. Cada modelo navega para uma rota com a própria flag (R-P30).
+    it('só a Universal navega para uma rota guardada pela flag da Universal', () => {
+      const { name } = descritor.destino(modelo);
+      const rota = routes.find(r => r.name === name);
+      expect(
+        rota.meta.featureFlag === FEATURE_FLAGS.AGENTE_SEGURO_VIAGEM_UNIVERSAL
+      ).toBe(modelo === MODELO_UNIVERSAL);
     });
 
     it.each(Object.keys(CATALOGOS))(
