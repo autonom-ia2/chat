@@ -54,6 +54,46 @@ RSpec.describe Autonomia::Agents::Contratados do
     expect(described_class.disponiveis(account)).to eq([])
   end
 
+  # #3273: as duas flags das prontas só contam para o modelo que usa prontas. O modelo de teste copia a entrada da
+  # Universal (mesma flag e segmento) e muda só as prontas.
+  describe 'flags das prontas por modelo (#3273)' do
+    let(:universal) { 'seguro_viagem_universal' }
+
+    before do
+      marcar_corretora!(account)
+      account.enable_features!('agente_seguro_viagem_universal')
+    end
+
+    def com_modelo_de_teste(entrada)
+      modelos = described_class::MODELOS
+      stub_const('Autonomia::Agents::Contratados::MODELOS', modelos.merge('modelo_teste' => entrada))
+    end
+
+    { 'lista vazia' => ->(entrada) { entrada.merge(prontas: []) },
+      'chave ausente' => ->(entrada) { entrada.except(:prontas) } }.each do |caso, montar|
+      it "modelo sem prontas (#{caso}) não exige as flags das prontas", :aggregate_failures do
+        com_modelo_de_teste(montar.call(described_class::MODELOS.fetch(universal)))
+
+        expect(described_class.liberado?(account, 'modelo_teste')).to be(true)
+        expect(described_class.liberado?(account, universal)).to be(false)
+        expect(described_class.disponiveis(account)).to eq(['modelo_teste'])
+      end
+    end
+
+    it 'modelo com prontas continua exigindo agente_ferramentas_prontas e as consultas', :aggregate_failures do
+      expect(described_class.liberado?(account, universal)).to be(false)
+
+      account.enable_features!('agente_ferramentas_prontas')
+      expect(described_class.liberado?(account, universal)).to be(false)
+
+      account.enable_features!('agente_ferramentas_prontas_consultas')
+      expect(described_class.liberado?(account, universal)).to be(true)
+
+      account.disable_features!('agente_ferramentas_prontas')
+      expect(described_class.liberado?(account, universal)).to be(false)
+    end
+  end
+
   it 'disponível exige a chave de IA da própria conta; liberado não (a da instalação não conta)' do
     marcar_corretora!(account)
     account.enable_features!('agente_seguro_viagem_universal', 'agente_ferramentas_prontas',

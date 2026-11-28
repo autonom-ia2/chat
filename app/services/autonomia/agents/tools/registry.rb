@@ -67,7 +67,7 @@ module Autonomia::Agents::Tools::Registry
   DO_CONTRATADO = [
     # #3211 — o agente contratado Seguro Viagem Universal. Fora de `DE_ATENDIMENTO` de propósito: aquela lista é o
     # catálogo que a API aceita gravar em `native_tool_slugs`, e estas nunca aparecem para agente comum. Quem as recebe
-    # é só o contratado com acesso conferido (`available_for?`, `Tools::Native::SeguroViagem::PortaDoContratado`).
+    # é só o contratado com acesso conferido (`available_for?`, `Tools::Native::PortaDoContratado`).
     Autonomia::Agents::Tools::Native::CotarSeguroViagem,
     Autonomia::Agents::Tools::Native::DetalhesDaCotacao,
     Autonomia::Agents::Tools::Native::GerarPropostaSeguroViagem,

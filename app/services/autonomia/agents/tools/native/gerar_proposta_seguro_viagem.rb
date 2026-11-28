@@ -77,7 +77,7 @@ class Autonomia::Agents::Tools::Native::GerarPropostaSeguroViagem < Autonomia::A
   ].freeze
 
   class << self
-    include SeguroViagem::PortaDoContratado
+    include Autonomia::Agents::Tools::Native::PortaDoContratado
 
     # ESCREVE: cria a compra na seguradora e grava a proposta na cotação.
     def escreve? = true

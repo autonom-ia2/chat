@@ -27,7 +27,7 @@ class Autonomia::Agents::Tools::Native::CotarSeguroViagem < Autonomia::Agents::T
                 'frase.'.freeze
 
   class << self
-    include SeguroViagem::PortaDoContratado
+    include Autonomia::Agents::Tools::Native::PortaDoContratado
 
     # ESCREVE: abre cotação na seguradora, grava a cotação e manda o PDF ao cliente.
     def escreve? = true
