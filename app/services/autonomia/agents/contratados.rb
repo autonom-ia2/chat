@@ -22,6 +22,8 @@ module Autonomia::Agents::Contratados
       agent_type: 'sdr',
       pasta: Pathname.new(__dir__).join('contratados', 'seguro_viagem_universal'),
       arquivo: 'instrucao.md',
+      # A `reference` da fonte de sistema da base oficial (`Contratados::Base`).
+      referencia_da_base: 'Base oficial Universal',
       ferramentas_nativas: %w[cotar_seguro_viagem detalhes_da_cotacao gerar_proposta_seguro_viagem situacao_do_pagamento
                               segunda_via_do_voucher coberturas_dos_planos],
       prontas: %w[cep cpf],

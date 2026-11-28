@@ -34,7 +34,7 @@ RSpec.describe Autonomia::Agents::Contratados::BaseEmDiaJob do
   it 'enfileira só os contratados com a base de outra versão (ou nunca semeada)' do
     velho = contratado('0000000000000000')
     nunca = contratado(nil)
-    em_dia = contratado(Autonomia::Agents::Contratados::Base::VERSAO)
+    em_dia = contratado(Autonomia::Agents::Contratados::Base.versao('seguro_viagem_universal'))
     apagado = contratado(nil)
     apagado.update_columns(deleted_at: Time.current) # rubocop:disable Rails/SkipsModelValidations
     comum = Autonomia::Agents::Agent.create!(account: account, name: 'Ana', agent_type: 'sdr')
@@ -94,20 +94,20 @@ RSpec.describe Autonomia::Agents::Contratados::BaseEmDiaJob do
     base = Autonomia::Agents::Contratados::Base
     esgotado = contratado(nil)
     outro = contratado(nil)
-    base::TETO_DE_PARCIAIS.times { base.anotar_parcial!(esgotado.id) }
+    base::TETO_DE_PARCIAIS.times { base.anotar_parcial!(esgotado) }
 
     expect { described_class.perform_now }.to have_enqueued_job(semear).exactly(1)
     expect(semear).to have_been_enqueued.with(outro.id)
   ensure
-    Redis::Alfred.delete(Autonomia::Agents::Contratados::Base.chave_das_parciais(esgotado.id)) if esgotado
+    Redis::Alfred.delete(Autonomia::Agents::Contratados::Base.chave_das_parciais(esgotado)) if esgotado
   end
 
   it 'a contagem é da versão: com outra versão da base, o agente volta para a fila' do
     base = Autonomia::Agents::Contratados::Base
     agente = contratado(nil)
-    base::TETO_DE_PARCIAIS.times { base.anotar_parcial!(agente.id) }
-    chave_antiga = base.chave_das_parciais(agente.id)
-    stub_const('Autonomia::Agents::Contratados::Base::VERSAO', 'versao-nova-teste')
+    base::TETO_DE_PARCIAIS.times { base.anotar_parcial!(agente) }
+    chave_antiga = base.chave_das_parciais(agente)
+    allow(base).to receive(:versao).and_return('versao-nova-teste')
 
     expect { described_class.perform_now }.to have_enqueued_job(semear).with(agente.id)
   ensure
