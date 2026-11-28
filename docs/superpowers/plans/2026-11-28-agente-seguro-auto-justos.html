@@ -1,0 +1,455 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plano Seguro Auto Justos</title>
+<style>
+:root{--bg:#f7f7f5;--card:#fff;--ink:#1d1d1f;--mute:#5f6368;--line:#e3e3df;--accent:#1f6f4a;--accent-soft:#e6f2ec;--warn:#9a5b00;--warn-soft:#fff4e0;--bad:#a1262c;--bad-soft:#fde9ea;--bot:#e6f2ec;--cli:#ffffff;--code:#f0f0ec}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#121314;--card:#1c1d1f;--ink:#ececec;--mute:#a3a7ab;--line:#2e3033;--accent:#5fc493;--accent-soft:#1d3329;--warn:#f0b35a;--warn-soft:#33281a;--bad:#f08b8f;--bad-soft:#3a2224;--bot:#1d3329;--cli:#26282b;--code:#26282b}}
+:root[data-theme="dark"]{--bg:#121314;--card:#1c1d1f;--ink:#ececec;--mute:#a3a7ab;--line:#2e3033;--accent:#5fc493;--accent-soft:#1d3329;--warn:#f0b35a;--warn-soft:#33281a;--bad:#f08b8f;--bad-soft:#3a2224;--bot:#1d3329;--cli:#26282b;--code:#26282b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+main{max-width:980px;margin:0 auto;padding:32px 16px 80px}
+h1{font-size:30px;line-height:1.2;margin:0 0 6px}
+h2{font-size:22px;margin:44px 0 12px;padding-top:12px;border-top:1px solid var(--line)}
+h3{font-size:18px;margin:26px 0 8px}
+p,li{max-width:76ch}
+.meta{color:var(--mute);font-size:14px}
+.pill{display:inline-block;padding:2px 10px;border-radius:999px;font-size:13px;font-weight:600;background:var(--warn-soft);color:var(--warn)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin:12px 0}
+.ok{background:var(--accent-soft);border-color:transparent}
+.warn{background:var(--warn-soft);border-color:transparent}
+.bad{background:var(--bad-soft);border-color:transparent}
+table{width:100%;border-collapse:collapse;font-size:14px;margin:10px 0}
+th,td{text-align:left;vertical-align:top;padding:8px 10px;border-bottom:1px solid var(--line)}
+th{color:var(--mute);font-weight:600}
+.tw{overflow-x:auto}
+code{background:var(--code);padding:1px 5px;border-radius:5px;font-size:13px}
+nav ol{columns:2;column-gap:28px;padding-left:20px;font-size:15px}
+@media (max-width:640px){nav ol{columns:1}}
+a{color:var(--accent)}
+.chat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+.chat .t{font-weight:700;margin-bottom:8px}
+.m{max-width:82%;padding:8px 12px;border-radius:12px;margin:6px 0;font-size:15px}
+.c{background:var(--cli);border:1px solid var(--line);margin-right:auto}
+.b{background:var(--bot);margin-left:auto}
+.s{font-size:13px;color:var(--mute);text-align:center;margin:8px 0;font-style:italic}
+.m small{display:block;color:var(--mute);font-size:12px}
+.check li{list-style:none;margin:6px 0}
+.check li::before{content:"☐ ";color:var(--accent)}
+.sig{display:flex;gap:24px;flex-wrap:wrap;margin-top:18px}
+.sig div{flex:1;min-width:220px;border-top:1px solid var(--ink);padding-top:6px;color:var(--mute);font-size:14px}
+</style>
+</head>
+<body>
+<main>
+
+<h1>Plano: agente contratado Seguro Auto Justos (anual)</h1>
+<p class="meta">Épico do chat2you · versão 8 do plano · 28/11/2026 · preparado pelo Claude para o Rodrigo · <span class="pill">Aguardando aceite</span></p>
+
+<div class="card ok">
+<strong>Em uma frase:</strong> um agente pronto, igual à Bia, que cota e faz a proposta do Seguro Auto Justos <strong>só no plano anual</strong>, pelo WhatsApp. Ele usa as mesmas consultas que o n8n já faz e a API v2 da Justos. A corretora contrata em "Prontos para contratar" por R$ 197/mês, com 7 dias grátis. O n8n não é mexido.
+</div>
+
+<nav class="card"><strong>Sumário</strong><ol>
+<li><a href="#decisoes">Decisões já tomadas</a></li>
+<li><a href="#provas">O que já foi testado na Justos</a></li>
+<li><a href="#lia">O que aprendi com a Lia</a></li>
+<li><a href="#regras">Regras do produto (Condições Gerais)</a></li>
+<li><a href="#fases">As duas fases: cotação e proposta</a></li>
+<li><a href="#padrao">Proposta padrão e cotação personalizada</a></li>
+<li><a href="#api">A API da Justos é fraca?</a></li>
+<li><a href="#dados">De onde vem cada dado</a></li>
+<li><a href="#jornada">Jornada completa com exemplos</a></li>
+<li><a href="#base">Base de conhecimento do agente</a></li>
+<li><a href="#tecnico">De/para técnico (n8n → v2)</a></li>
+<li><a href="#entregas">Entregas e cronograma</a></li>
+<li><a href="#testes">Testes</a></li>
+<li><a href="#riscos">Riscos e pontos em aberto</a></li>
+<li><a href="#fora">Fora do escopo</a></li>
+<li><a href="#aceite">Termos de aceite</a></li>
+</ol></nav>
+
+<h2 id="decisoes">1. Decisões já tomadas (Rodrigo, 28/11)</h2>
+<div class="tw"><table>
+<tr><th>Tema</th><th>Decisão</th></tr>
+<tr><td>Produto</td><td>Só o seguro <strong>anual</strong>. Mensal não é oferecido.</td></tr>
+<tr><td>Chamadas</td><td>As mesmas do n8n: token do parceiro pelo serviço que o n8n já usa (o mesmo emissor para todas as contas); consulta de placa ou chassi; dados pelo CPF. Muda por conta só o <code>brokerId</code> e o CNPJ da corretora. A cotação e a proposta passam para a API v2.</td></tr>
+<tr><td>Preço do agente</td><td>R$ 197/mês na fatura da Hub2You, com 7 dias grátis, igual à Bia. Só contas seguros/corretora veem o agente.</td></tr>
+<tr><td>Comissão</td><td>Campo editável na página do agente, de 10% a 25%, padrão 10%.</td></tr>
+<tr><td>CPF</td><td>Não pede confirmação. O nome correto que a Justos acha pelo CPF vai na cotação e na proposta da Justos (PDF por e-mail), como na Lia. Na conversa, o agente trata o cliente pelo nome do contato do WhatsApp e <strong>nunca diz o nome achado pelo CPF</strong>: quem digitasse o CPF de outra pessoa descobriria o nome dela. <em>Ponto para você confirmar no aceite.</em></td></tr>
+<tr><td>Apólice anterior</td><td>Pedida em foto ou PDF como alternativa a digitar os dados. Na renovação vinda de outra seguradora, é ela que traz o código CI e o bônus; sem ela, cota como seguro novo.</td></tr>
+<tr><td>Condutor com menos de 24 anos</td><td><strong>Não é perguntado</strong> (como a Lia, que não pergunta). Sai da idade do segurado (nascimento achado pelo CPF): 24 anos ou mais, marca "não"; menos de 24, marca "sim". Se o cliente contar que outra pessoa com menos de 24 dirige, marca "sim". O agente sabe que essa marcação muda o preço. No resumo da proposta, o cliente confirma a declaração "ninguém com menos de 24 anos dirige o carro". <em>Atenção: a documentação v2 descreve <code>under_24</code> como "outro condutor com menos de 24 anos", e a idade do segurado já vai na data de nascimento. Antes do PR 2, vou confirmar com um teste e com a Justos se marcar o próprio segurado jovem não cobra o risco duas vezes.</em></td></tr>
+<tr><td>Dados extras</td><td>Tudo o que o cliente mandar a mais é usado e não volta a ser perguntado, como na Lia.</td></tr>
+<tr><td>n8n</td><td>Não é mexido. Não há troca de caixas.</td></tr>
+</table></div>
+
+<h2 id="provas">2. O que já foi testado na Justos (produção, 28/11)</h2>
+<p>Foram cerca de 35 chamadas, com 4 segundos entre cada uma. Os dados de teste vieram da última execução da cotação no n8n e dos seus próprios dados.</p>
+<div class="tw"><table>
+<tr><th>Passo</th><th>Resultado</th></tr>
+<tr><td>Token do parceiro e login da corretora (v2, corpo JSON)</td><td>✅ funciona</td></tr>
+<tr><td>Consulta de placa</td><td>✅ marca, modelo, ano e versões FIPE. Não precisa dos cabeçalhos de navegador do n8n.</td></tr>
+<tr><td>Dados pelo CPF</td><td>✅ nome, nascimento e sexo</td></tr>
+<tr><td>Cotação v2</td><td>✅ mesmos preços da v1. Leva de 3,7 a 5 s e já devolve 3 planos prontos.</td></tr>
+<tr><td>Preço anual (simulação)</td><td>✅ total anual, à vista com cerca de 10% de desconto, 2 a 4x com cerca de 5%, até 10x. A API devolve os totais; o agente mostra esses totais, sem calcular.</td></tr>
+<tr><td>Gravação como anual</td><td>✅ volta <code>policy_type: annual</code></td></tr>
+<tr><td>Proposta anual (à vista)</td><td>✅ a Justos mandou o PDF por e-mail com <strong>R$ 2.029,80 à vista</strong>, o mesmo valor da simulação. Proposta parcelada (ex.: 10x) ainda não testada: será validada com uma proposta real, com OK, antes do teste ao vivo.</td></tr>
+<tr><td>Link do app</td><td>✅ <code>justos.app.link</code></td></tr>
+<tr><td>PDF da cotação (o mesmo que o n8n já baixa)</td><td>✅ sai já anual, com à vista e a tabela de 1x a 10x, mas com <strong>um plano só</strong>: o último gravado. Gravar outro plano na mesma cotação e pedir de novo gera o PDF do plano novo, sem cotar de novo (testado com Roubo e Furto, Completo e um personalizado com danos materiais R$ 250 mil e carro reserva de 30 dias). Sem plano gravado, a Justos devolve erro 500.</td></tr>
+</table></div>
+<div class="card warn"><strong>Pegadinhas que o teste mostrou, cada uma travada por teste automático:</strong>
+<ul>
+<li>O "preço anual" que vem dentro dos planos é o mensal vezes 12, não o preço real. O preço sempre vem da simulação.</li>
+<li>A Justos começa tudo como mensal. Sem marcar "anual" na gravação e na proposta, a venda sai mensal sem aviso.</li>
+<li>A data de nascimento vem como dd/mm/aaaa e a cotação exige aaaa-mm-dd. Sem a conversão, a cotação é recusada.</li>
+<li>O n8n manda a placa no lugar do código FIPE. O agente novo usa o código da consulta de placa.</li>
+</ul></div>
+
+<h2 id="lia">3. O que aprendi com a Lia e vou aplicar</h2>
+<p>Li o código e a instrução da Lia. Nada nela é alterado; as regras abaixo são copiadas para os arquivos do agente Justos.</p>
+<div class="tw"><table>
+<tr><th>Regra da Lia</th><th>Como fica no agente Justos</th></tr>
+<tr><td><strong>Nunca pedir de novo o que já está na conversa.</strong> "Nunca descarte o que foi oferecido."</td><td>Se o cliente manda CPF, CEP e placa junto com e-mail, data de início, condutor jovem ou uso do carro, o agente usa tudo. Cada ferramenta aceita esses campos opcionais, e o agente só pergunta o que falta.</td></tr>
+<tr><td><strong>Mínimo primeiro, padrão em silêncio.</strong> A Lia cota com 4 dados (novo ou renovação, placa, CEP de pernoite, CPF) e não pergunta garagem, rastreador nem quilometragem.</td><td>O mínimo é CPF, CEP de pernoite e placa ou chassi. O resto (uso particular, sem leilão, sem modificação) é o padrão e só vira pergunta quando o cliente toca no assunto. A exceção é "já tem seguro hoje?", pergunta curta e obrigatória, porque muda o bônus, o código CI e o teste de direção. "Condutor com menos de 24 anos" não é perguntado: sai da idade do segurado, como na Lia.</td></tr>
+<tr><td><strong>Cotar sem pedir licença.</strong> Com o mínimo, a Lia cota na hora, sem resumo antes e sem "aguarde".</td><td>Igual. Não há confirmação de nome: o nome achado pelo CPF vai direto para a cotação na Justos.</td></tr>
+<tr><td><strong>Não devolver os dados como recibo</strong> quando a cotação abre.</td><td>Igual. O agente mostra os planos, sem repetir CPF, placa e CEP.</td></tr>
+<tr><td><strong>Placa consultada, portal vence o palpite.</strong> Se o ano é o atual ou o seguinte, a Lia pergunta se o carro é 0 km.</td><td>Igual. O código FIPE e o ano saem da consulta, nunca do modelo de IA. Com mais de uma versão FIPE, o cliente escolhe a dele.</td></tr>
+<tr><td><strong>Renovação só com a apólice.</strong></td><td>A renovação vinda de outra seguradora precisa da apólice anterior (foto ou PDF), porque a proposta da Justos exige o código CI (<code>ci_code</code>) e a cotação usa a seguradora anterior (<code>insurer_code</code>) e a classe de bônus que estão nela. Sem a apólice, o agente cota como seguro novo e avisa uma vez que, com a apólice, entra o bônus. O bônus nunca é calculado pelo modelo.</td></tr>
+<tr><td><strong>O que a busca pelo CPF acha não volta ao modelo</strong> (LGPD); só volta o que faltou.</td><td>Nome, nascimento e sexo vão direto da consulta para a cotação, no servidor. O modelo não recebe nenhum deles, só o aviso do que faltou.</td></tr>
+</table></div>
+<div class="card"><strong>Lê PDF? Sim, a Bia e o agente novo leem.</strong>
+<ul>
+<li><strong>Foto</strong> vai para a visão do modelo: até 5 MB e 4 fotos por mensagem.</li>
+<li><strong>PDF com texto</strong> tem o texto extraído: até 5 MB, 2 por mensagem e 40 mil caracteres.</li>
+<li><strong>PDF escaneado</strong> (imagem dentro do PDF) não é lido, porque o OCR está desligado na conversa. O agente pede uma foto da apólice.</li>
+<li><strong>Áudio</strong> é transcrito.</li>
+<li><strong>Limite:</strong> o agente contratado só vê o anexo no turno em que ele chega; a Lia tem um jeito de reler PDFs antigos. O PR 2 copia esse mecanismo para o agente Justos, em arquivo próprio. Assim, a apólice mandada no começo continua disponível na hora da cotação e da proposta.</li>
+</ul></div>
+
+<h2 id="regras">4. Regras do produto que o agente precisa saber</h2>
+<p>Fonte: Condições Gerais do Seguro Automóvel Individual <strong>Anual</strong>, Justos Seguros S.A., versão 4 de agosto de 2026 (vigente desde 06/08/2026, processo SUSEP 15414.629101/2025-39), e os 155 artigos da central de ajuda oficial.</p>
+<div class="tw"><table>
+<tr><th>Tema</th><th>Regra (anual)</th><th>O que o agente faz</th></tr>
+<tr><td>Quem pode</td><td>Carro de uso particular, até 20 anos de fabricação, FIPE até R$ 250 mil. Fora: aplicativo e táxi, elétrico, blindado, GNV, pessoa politicamente exposta. Leilão ou perda total anterior entra, com indenização integral limitada a 70% da FIPE.</td><td>FIPE acima de R$ 250 mil e carro com mais de 20 anos são barrados <strong>no servidor</strong>, pela consulta de placa (<code>fipe_price</code>, <code>manufacturing_year</code>). Aplicativo, elétrico, blindado ou GNV: se o cliente disser, o agente explica em uma frase e passa para a equipe. Leilão: avisa o limite de 70%.</td></tr>
+<tr><td>App e telemetria</td><td>O app com telemetria é obrigatório para o condutor principal. Desligar o app ou as permissões pode levar à perda da indenização. A Justos pode cancelar com aviso se a direção mostrar risco maior.</td><td>Diz isso <strong>antes</strong> de fechar, em linguagem simples.</td></tr>
+<tr><td>Teste de direção</td><td>Quem contrata pela primeira vez roda 80 km e precisa de nota 70 ou mais em 24 dias, com cobertura provisória nesse período. Nota abaixo de 70 recusa a proposta, devolve o valor e impede cotar de novo. Prazo vencido sem concluir o teste: a proposta é refeita. Quem vem de outra seguradora, com a renovação confirmada pela Justos, não faz o teste.</td><td>Explica na fase de proposta. Na renovação vinda de outra seguradora, diz que fica dispensado do teste se a Justos confirmar a renovação.</td></tr>
+<tr><td>Desconto por dirigir bem</td><td>No anual <strong>não reduz o preço</strong>; o cliente ganha pontos trocáveis por vouchers. O desconto de até 30% é do mensal.</td><td>Nunca promete desconto por direção. Se perguntarem, fala dos pontos.</td></tr>
+<tr><td>Pagamento</td><td>Cartão, sem usar o limite, até 10x. Cerca de 10% de desconto à vista, desconto menor até 4x, sem desconto de 5x a 10x. Pix Automático para apólices novas desde 25/08/2026 (não vale em renovação, apólice agendada nem para quem tem mais de 1 carro). O pagamento é feito no app.</td><td>Mostra à vista e parcelado com os totais da simulação. Não diz a forma de pagamento: ela é escolhida no app. Nunca pede dados de cartão.</td></tr>
+<tr><td>Cancelamento</td><td>Até 7 dias, devolução de 100%, se nada foi usado. Depois, a Justos retém parte pela tabela de prazo curto (ex.: 20% com 30 dias, 40% com 90 dias). O pedido é feito no app e formalizado pelo corretor.</td><td>Explica se perguntarem. Não cancela nada; passa para a equipe.</td></tr>
+<tr><td>Assistências</td><td>Guincho com km ilimitado até a oficina mais próxima; 12 acionamentos da assistência 24h por ano; tetos em reais por serviço; buracos e lataria 1 vez por ano; vidros 2 vezes por ano.</td><td>Responde pelo texto da base (12 por ano, sem limite mensal), <strong>não</strong> pela descrição da cotação, que nasce mensal e diz "1 por mês".</td></tr>
+</table></div>
+
+<h2 id="fases">5. As duas fases: cotação e proposta</h2>
+<p>Sim, são duas fases, como na Bia.</p>
+<div class="tw"><table>
+<tr><th></th><th>Fase 1 — Cotação</th><th>Fase 2 — Proposta</th></tr>
+<tr><td>Começa quando</td><td>O agente tem CPF, CEP de pernoite e placa ou chassi.</td><td>O cliente escolhe o plano e diz que quer seguir.</td></tr>
+<tr><td>Pede</td><td>Só o que falta desse mínimo, mais "já tem seguro hoje?". Na renovação, a apólice anterior. Se o cliente já pediu coberturas específicas, a cotação sai com elas.</td><td>Parcelas, e-mail e início da vigência. O telefone é o do WhatsApp, a menos que o cliente dê outro. O agente pergunta só o que ainda não veio na conversa.</td></tr>
+<tr><td>Faz na Justos</td><td>Consulta da placa, dados pelo CPF, cotação v2, 3 simulações anuais em paralelo, gravação do plano do PDF como anual e o PDF da cotação.</td><td>Gravação como anual, proposta anual com as parcelas e link do app.</td></tr>
+<tr><td>Entrega ao cliente</td><td>Primeiro o PDF da cotação da Justos, do plano Completo, ou do Personalizado quando o cliente pediu coberturas. Logo depois, a mensagem com os 3 planos e o preço anual, à vista e parcelado.</td><td>Resumo com as declarações (uso particular, sem leilão, sem modificação, quem mais dirige, ninguém com menos de 24 anos dirige), OK do cliente e link do app como botão, mais os avisos: e-mail da Justos, app com telemetria, vistoria em até 72 h após pagar (exceto 0 km), rastreador quando pedido, teste de 80 km.</td></tr>
+<tr><td>Ajustes</td><td>Troca de franquia, carro reserva ou terceiros passa pela simulação, sem nova cotação. Quando o cliente escolhe outro plano ("quero esse") ou fecha um ajuste, o agente grava esse plano e manda o PDF dele.</td><td>Dado corrigido depois da proposta vai para a equipe com nota, porque a Justos não cancela proposta pela API.</td></tr>
+</table></div>
+
+<h2 id="padrao">5a. Proposta padrão e cotação personalizada</h2>
+<p><strong>Proposta padrão:</strong> quando o cliente não pede nada específico, o agente apresenta os <strong>3 planos que a própria Justos monta</strong> na cotação, com preço anual. As coberturas abaixo são as que a Justos devolveu no teste de 28/11.</p>
+<div class="tw"><table>
+<tr><th>Cobertura</th><th>Roubo e Furto</th><th>+ Terceiros</th><th>Completo</th></tr>
+<tr><td>Roubo e furto (100% da FIPE)</td><td>✅</td><td>✅</td><td>✅</td></tr>
+<tr><td>Assistência 24h</td><td>✅</td><td>✅</td><td>✅</td></tr>
+<tr><td>Danos materiais a terceiros</td><td>—</td><td>R$ 100 mil</td><td>R$ 100 mil</td></tr>
+<tr><td>Danos corporais a terceiros</td><td>—</td><td>R$ 100 mil</td><td>R$ 100 mil</td></tr>
+<tr><td>Danos morais</td><td>—</td><td>R$ 10 mil</td><td>R$ 10 mil</td></tr>
+<tr><td>Morte e invalidez de passageiros (APP)</td><td>—</td><td>R$ 5 mil</td><td>R$ 5 mil</td></tr>
+<tr><td>Colisão e desastres naturais</td><td>—</td><td>—</td><td>Perda total e parcial, franquia reduzida</td></tr>
+<tr><td>Incêndio</td><td>—</td><td>—</td><td>Perda total e parcial</td></tr>
+<tr><td>Carro reserva</td><td>—</td><td>—</td><td>7 dias</td></tr>
+<tr><td>Vidros, faróis, lanternas e retrovisores</td><td>—</td><td>—</td><td>✅</td></tr>
+<tr><td><strong>Preço anual no teste</strong> (à vista)</td><td>R$ 1.172,28 (R$ 1.058,64)</td><td>R$ 2.257,20 (R$ 2.037,84)</td><td>R$ 3.454,08 (R$ 3.118,92)</td></tr>
+</table></div>
+<p>Opcionais que existem e não entram em nenhum plano: lataria e pintura, assistência contra buracos e assistência residencial.</p>
+<div class="card"><strong>PDF da cotação (testado em 28/11).</strong> A Justos gera o PDF de um plano por vez, o último gravado na cotação. Por isso:
+<ul>
+<li>na cotação, o agente grava o Completo (ou o Personalizado, quando o cliente pediu coberturas) e manda o PDF dele, seguido da mensagem com as 3 opções;</li>
+<li>quando o cliente escolhe outra opção, o agente grava essa opção e manda o PDF dela, na mesma cotação, sem cotar de novo;</li>
+<li>o plano gravado por último é o que vai para a proposta, então antes da proposta o agente sempre grava o plano escolhido;</li>
+<li>se o PDF falhar, o agente segue só com o texto e a venda não para.</li>
+</ul>
+O PDF traz o nome que a Justos achou pelo CPF. É documento da Justos para o próprio cliente, como na Lia; na conversa o nome continua sem ser dito.</div>
+
+<h3>Todas as opções que a Justos oferece (para cotar o que o cliente pedir)</h3>
+<div class="tw"><table>
+<tr><th>Cobertura</th><th>Opções</th><th>Máximo</th></tr>
+<tr><td>Danos materiais</td><td>50, 100, 150, 200, 250 mil</td><td><strong>R$ 250 mil</strong></td></tr>
+<tr><td>Danos corporais</td><td>50, 100, 150, 200, 250 mil</td><td>R$ 250 mil</td></tr>
+<tr><td>Danos morais</td><td>3, 5, 10, 15, 20 mil</td><td>R$ 20 mil</td></tr>
+<tr><td>Morte e invalidez (APP)</td><td>5, 10, 15, 20 mil</td><td>R$ 20 mil</td></tr>
+<tr><td>Colisão</td><td>só perda total; ou perda total + parcial com franquia majorada, básica ou <strong>reduzida</strong> (o valor da franquia em reais vem na cotação de cada carro; a reduzida usa só peças novas e originais)</td><td>franquia reduzida</td></tr>
+<tr><td>Carro reserva</td><td>7, 21, 30 dias</td><td><strong>30 dias</strong></td></tr>
+<tr><td>Vidros</td><td>uma opção (incluso ou não)</td><td>—</td></tr>
+<tr><td>Incêndio</td><td>perda total; ou total + parcial</td><td>total + parcial</td></tr>
+<tr><td>Assistência 24h, lataria, buracos, residencial</td><td>uma opção cada (incluso ou não)</td><td>—</td></tr>
+</table></div>
+<div class="card"><strong>Como o agente cota o que o cliente pediu.</strong> A ferramenta de cotar recebe os pedidos em campos estruturados: valor de danos materiais, tipo de franquia, dias de carro reserva, "o máximo", com ou sem vidros, e assim por diante. O modelo preenche esses campos a partir da conversa. O servidor escolhe a opção disponível mais próxima: o valor pedido ou, se ele não existir, o maior abaixo dele; pedido abaixo da menor opção usa a menor; "o máximo" vira a maior opção. A resposta diz o que foi ajustado. Não há lista de palavras nem regex: quem entende o pedido é o modelo, e quem conhece as opções é o servidor. Pedido de cobertura sem plano pronto gera um 4º preço, "Personalizado", ao lado dos 3 planos, ou só ele quando o cliente pediu algo bem definido.</div>
+<h2 id="api">5b. A API da Justos é fraca?</h2>
+<p><strong>Para vender, não: ela é boa e, em parte, melhor que a da Universal.</strong> Para o pós-venda, é bem mais fraca.</p>
+<div class="tw"><table>
+<tr><th>O que precisamos</th><th>Universal (Bia)</th><th>Justos</th></tr>
+<tr><td>Cotar</td><td>✅</td><td>✅ e já devolve 3 planos prontos</td></tr>
+<tr><td>Simular outra combinação sem cotar de novo</td><td>❌ (cota de novo)</td><td>✅ simulação grátis e repetível, menos de 1,1 s</td></tr>
+<tr><td>Consultar veículo pela placa e dados pelo CPF</td><td>—</td><td>✅</td></tr>
+<tr><td>Gerar proposta e link</td><td>✅ link de pagamento</td><td>✅ link do app (o pagamento é feito no app)</td></tr>
+<tr><td>Saber se o cliente pagou</td><td>✅ status do pagamento por carrinho</td><td>❌ não existe por cotação; só uma lista de apólices já em vigor</td></tr>
+<tr><td>Cancelar uma proposta não paga</td><td>✅</td><td>❌</td></tr>
+<tr><td>Documento depois de pago</td><td>✅ voucher em PDF</td><td>⚠️ só pela lista de apólices (link de 15 minutos)</td></tr>
+<tr><td>Aviso automático (webhook)</td><td>❌</td><td>❌</td></tr>
+</table></div>
+<p class="meta">Fonte da coluna Universal: o cliente da Universal no código (status do pagamento, cancelamento e voucher).</p>
+<p>Consequência: o agente vende do começo ao fim, mas não acompanha o pagamento nem cancela. Isso não afeta este épico, porque o pós-venda já estava fora. Vale levar à Justos o pedido de status por cotação e de cancelamento.</p>
+<h2 id="dados">6. De onde vem cada dado</h2>
+<div class="tw"><table>
+<tr><th>Dado na Justos</th><th>De onde vem</th><th>Quando o agente pergunta</th></tr>
+<tr><td>Placa ou chassi</td><td>Cliente, ou apólice anterior</td><td>Se não veio</td></tr>
+<tr><td>Código FIPE e ano-modelo</td><td>Consulta de placa (o servidor resolve)</td><td>Nunca. Com mais de uma versão, o cliente escolhe numa lista curta.</td></tr>
+<tr><td>0 km</td><td>Consulta de placa (ano atual ou seguinte) ou cliente</td><td>Só se o ano indicar</td></tr>
+<tr><td>CPF</td><td>Cliente, ou apólice anterior</td><td>Se não veio</td></tr>
+<tr><td>Nome, nascimento, sexo</td><td>Consulta pelo CPF na Justos (vão do servidor para a cotação; o modelo não vê)</td><td>Só se a Justos não achar</td></tr>
+<tr><td>CEP do segurado e CEP de pernoite</td><td>Cliente; o pernoite vale como CEP da casa, salvo se ele disser outro</td><td>Se não veio</td></tr>
+<tr><td>Condutor com menos de 24 anos</td><td>Idade do segurado (nascimento achado pelo CPF), calculada no servidor; ou o cliente, se contar que alguém mais novo dirige</td><td>Nunca. Muda o preço: menos de 24 anos encarece.</td></tr>
+<tr><td>Uso, leilão, modificação</td><td>Padrão: particular, não, não</td><td>Não vira pergunta solta; o cliente confirma na linha de declarações do resumo da proposta</td></tr>
+<tr><td>Condutor principal (<code>main_driver</code>)</td><td>Padrão: o próprio segurado</td><td>Se o cliente disser que outra pessoa dirige mais, o agente pede CPF e parentesco dela</td></tr>
+<tr><td>Já tem seguro hoje?</td><td>Cliente</td><td>Sempre, uma pergunta curta</td></tr>
+<tr><td>Seguradora anterior (<code>insurer_code</code>), classe de bônus, código CI (<code>ci_code</code>)</td><td>Apólice anterior (lida pelo agente)</td><td>Na renovação; sem apólice, cota como novo</td></tr>
+<tr><td>Comissão</td><td>Campo da página do agente (padrão 10%)</td><td>Nunca. Não vai ao cliente nem ao modelo.</td></tr>
+<tr><td>Parcelas</td><td>Cliente, entre as opções da simulação</td><td>Na proposta</td></tr>
+<tr><td>E-mail</td><td>Cliente</td><td>Na proposta, se não veio</td></tr>
+<tr><td>Telefone</td><td>WhatsApp da conversa</td><td>Só se o cliente quiser outro</td></tr>
+<tr><td>Início da vigência</td><td>Padrão: imediato após o pagamento</td><td>Uma pergunta curta na proposta</td></tr>
+</table></div>
+
+<h2 id="jornada">7. Jornada completa com exemplos</h2>
+<p>Os exemplos mostram a ordem e o conteúdo, não frases obrigatórias: a instrução direciona sem molde. Nomes e dados são inventados. Os valores vêm de um teste real de 28/11 e são ilustrativos. "Duda" é o nome de exemplo do agente; cada conta escolhe o seu.</p>
+
+<div class="chat"><div class="t">Exemplo 1 — Cliente novo que manda tudo de uma vez</div>
+<div class="m c">Oi, quero cotar seguro pro meu carro. Placa ABC1D23, CPF 123.***.***-00, moro no CEP 30110-000. Meu e-mail é joana@exemplo.com</div>
+<div class="m b">Oi! Sou a Duda, da Corretora Exemplo. Só uma coisa antes de cotar: o carro já tem seguro hoje?</div>
+<div class="m c">Não tem</div>
+<div class="s">Fase 1: consulta da placa (1 versão FIPE), dados pelo CPF (a segurada tem 41 anos: "menos de 24" fica "não"), cotação v2, 3 simulações anuais, gravação do Completo e PDF. Cerca de 8 segundos.</div>
+<div class="m b">[PDF: Cotação Seguro Auto Justos, plano Completo, anual]</div>
+<div class="m b">Joana, cotei seu Onix 2019 no seguro anual da Justos. São 3 opções:<br>• <strong>Roubo e Furto</strong>: R$ 1.172,28 por ano, ou R$ 1.058,64 à vista<br>• <strong>Roubo e Furto + Terceiros</strong>: R$ 2.257,20, ou R$ 2.037,84 à vista<br>• <strong>Completo</strong> (batida, roubo, terceiros, vidros, carro reserva): R$ 3.454,08, ou R$ 3.118,92 à vista<br>Dá para parcelar em até 10x. Qual faz mais sentido para você?</div>
+<div class="m c">O completo. Em quantas vezes fica?</div>
+<div class="m b">No Completo: à vista R$ 3.118,92; de 2 a 4x, R$ 3.286,92 no total; de 5 a 10x, R$ 3.454,08 no total (10x de cerca de R$ 345). Como prefere?</div>
+<div class="m c">10x</div>
+<div class="s">Fase 2. O e-mail já veio e o telefone é o do WhatsApp: o agente pergunta só a vigência.</div>
+<div class="m b">Combinado. Quer que o seguro comece assim que o pagamento for confirmado, ou numa data específica?</div>
+<div class="m c">Assim que pagar</div>
+<div class="m b">Resumo: Completo anual em 10x (R$ 3.454,08 no total), começando após o pagamento. A proposta vai para joana@exemplo.com. Confirmo também: carro de uso particular, sem leilão e sem modificação, é você quem mais dirige e ninguém com menos de 24 anos dirige o carro. Está certo? Posso gerar?</div>
+<div class="m c">Pode</div>
+<div class="s">Gravação como anual, proposta anual com 10 parcelas e link do app.</div>
+<div class="m b">Pronto! A Justos vai mandar a proposta no seu e-mail. Para contratar, toque no botão, baixe o app da Justos e pague por lá; a forma de pagamento você escolhe no app.<br><small>[botão: Contratar no app]</small></div>
+<div class="m b">Pontos importantes: o app precisa ficar instalado no celular de quem dirige, com a localização ligada. Depois de pagar, a vistoria pelo app começa em até 72 horas. A Justos pode pedir rastreador em até 7 dias; sem ele não há cobertura de roubo. E nos primeiros 24 dias você roda 80 km para o teste de direção, com nota mínima 70; se não passar, a Justos devolve o que foi pago.</div>
+</div>
+
+<div class="chat"><div class="t">Exemplo 2 — Renovação com a apólice anterior em PDF</div>
+<div class="m c">Meu seguro da Porto vence mês que vem, quero ver o da Justos</div>
+<div class="m b">Consigo sim. Se tiver a apólice atual, pode me mandar. Ou me diga a placa, o CPF e o CEP onde o carro dorme.</div>
+<div class="m c">[PDF da apólice]</div>
+<div class="s">PDF com texto: o agente lê placa, CPF, CEP, seguradora atual, classe de bônus e código CI. Tem tudo: cota na hora, sem perguntar nada.</div>
+<div class="m c">Ah, meu filho de 19 também dirige às vezes</div>
+<div class="s">Dado extra: marca "menos de 24 = sim". O preço muda; o agente cota (ou recota) com a marcação.</div>
+<div class="m b">Cotei com o seu bônus da Porto. [3 planos com o preço anual]. Uma vantagem: se a Justos confirmar a renovação da sua apólice da Porto, você fica dispensado do teste de direção.</div>
+</div>
+
+<div class="chat"><div class="t">Exemplo 3 — Cliente que manda aos poucos</div>
+<div class="m c">quanto fica o seguro de um hb20</div>
+<div class="m b">Consigo cotar agora. Me passa a placa do carro?</div>
+<div class="m c">QWE2R34</div>
+<div class="m b">Achei: HB20 1.0 Sense, 2022. Agora o seu CPF e o CEP onde o carro dorme.</div>
+<div class="m c">123.***.***-00</div>
+<div class="m b">E o CEP?</div>
+<div class="m c">30140-071</div>
+<div class="m b">Último: o carro já tem seguro hoje?</div>
+<div class="m c">não</div>
+<div class="s">Cotação. A apresentação segue como no exemplo 1.</div>
+</div>
+
+<div class="chat"><div class="t">Exemplo 4 — Mais de uma versão FIPE</div>
+<div class="m b">Para essa placa aparecem duas versões: Corolla XEi 2.0 ou Corolla Altis 2.0. Qual é o seu?</div>
+<div class="m c">Altis</div>
+<div class="s">A ferramenta recebe o número da versão escolhida; o código FIPE fica no servidor.</div>
+</div>
+
+<div class="chat"><div class="t">Exemplo 5 — Ajuste de cobertura sem nova cotação</div>
+<div class="m c">E se eu colocar carro reserva de 30 dias no Completo?</div>
+<div class="s">Só a simulação de preço; nenhuma cotação nova na Justos.</div>
+<div class="m b">Com carro reserva de 30 dias, o Completo fica [total anual da simulação] por ano, ou [à vista da simulação] à vista. Quer seguir com esse?</div>
+</div>
+
+<div class="chat"><div class="t">Exemplo 6 — Fora do perfil</div>
+<div class="m c">Eu rodo de Uber com o carro, dá pra fazer?</div>
+<div class="m b">Para quem usa o carro em aplicativo a Justos não oferece este seguro. Vou chamar alguém da equipe para ver outra opção para você.</div>
+<div class="s">Passagem para a equipe pela Atribuição, com uma nota: "fora do perfil Justos: uso por aplicativo".</div>
+</div>
+
+<div class="chat"><div class="t">Exemplo 7 — Desconto por dirigir bem</div>
+<div class="m c">Vi que a Justos dá desconto se eu dirigir bem, é verdade?</div>
+<div class="m b">No plano mensal, sim. No anual, que é o que eu cotei, o preço fica fixo; dirigindo bem você junta pontos no app e troca por vouchers (combustível, Uber e outros). Em compensação, o anual tem cerca de 10% de desconto à vista.</div>
+</div>
+
+<div class="chat"><div class="t">Exemplo 8 — Apólice escaneada e CPF não encontrado</div>
+<div class="m c">[PDF escaneado]</div>
+<div class="m b">Não consegui ler esse arquivo. Pode mandar uma foto da primeira página da apólice?</div>
+<div class="s">Se a consulta pelo CPF não acha nome ou nascimento, a ferramenta devolve o que faltou.</div>
+<div class="m b">Para fechar a cotação, me diga sua data de nascimento.</div>
+</div>
+
+<div class="chat"><div class="t">Exemplo 9 — Recusa da Justos</div>
+<div class="s">A proposta volta recusada pela análise de risco, ou a cotação acusa que o cliente já tem apólice ativa na Justos.</div>
+<div class="m b">A Justos não aprovou a proposta com esses dados. Vou passar para a equipe da corretora, que te ajuda a ver o motivo e outras opções.</div>
+<div class="s">Nota privada para a equipe com o código da recusa, sem dado pessoal. Atribuição de sempre.</div>
+</div>
+
+
+<div class="chat"><div class="t">Exemplo 10 — Cliente que já chega pedindo coberturas (testado na Justos em 28/11)</div>
+<div class="m c">Oi, quero cotar o seguro do meu carro. Placa ABC1D23, CPF 123.***.***-00, CEP 30110-000. Quero com 300 mil de danos materiais, franquia reduzida, vidros, o máximo que tiver, e carro reserva o máximo que tiver.</div>
+<div class="m b">Oi! Sou a Duda, da Corretora Exemplo. Só uma coisa antes de cotar: o carro já tem seguro hoje?</div>
+<div class="m c">Não</div>
+<div class="s">A ferramenta recebe: danos materiais 300 mil, franquia reduzida, vidros sim, carro reserva "máximo". O servidor ajusta: 300 mil não existe, então usa 250 mil (o máximo); franquia reduzida (a menor); vidros incluso; carro reserva 30 dias. O resto segue o plano Completo. Uma simulação: 0,5 s.</div>
+<div class="m b">[PDF: Cotação Seguro Auto Justos, plano Personalizado, anual]</div>
+<div class="m b">Cotei do jeito que você pediu, no seguro anual da Justos. Um ajuste: o máximo de danos materiais na Justos é R$ 250 mil, então usei esse valor.<br>• Danos materiais R$ 250 mil, corporais R$ 100 mil, morais R$ 10 mil<br>• Colisão com franquia reduzida, roubo e furto, incêndio<br>• Vidros incluso e carro reserva de 30 dias (o máximo)<br><strong>R$ 4.119,60 por ano</strong>: à vista R$ 3.720,24, de 2 a 4x R$ 3.920,52 no total, ou até 10x de cerca de R$ 412.<br>Quer subir também os danos corporais e morais, ou seguimos assim?</div>
+</div>
+<div class="chat"><div class="t">Exemplo 11 — Cliente que escolhe outra opção depois do PDF (testado na Justos em 28/11)</div>
+<div class="s">Continuação do exemplo 1: o cliente recebeu o PDF do Completo e a mensagem com as 3 opções.</div>
+<div class="m c">Achei caro. Me manda o de roubo e furto</div>
+<div class="s">O agente grava Roubo e Furto como anual na mesma cotação e pede o PDF de novo. Cerca de 2 segundos, sem nova cotação.</div>
+<div class="m b">[PDF: Cotação Seguro Auto Justos, plano Roubo e Furto, anual]</div>
+<div class="m b">Aqui está o Roubo e Furto: R$ 1.172,28 por ano, ou R$ 1.058,64 à vista. Ele cobre roubo e furto pela tabela FIPE e assistência 24h, mas não cobre batida nem danos a terceiros. Se quiser proteger também quem você atingir numa batida, o de Terceiros fica R$ 2.037,84 à vista. Qual prefere?</div>
+</div>
+
+<h2 id="base">8. Base de conhecimento do agente</h2>
+<p>A base é o que o agente consulta para responder dúvidas. Os textos ficam em <code>contratados/seguro_auto_justos/base/</code>, um assunto por bloco, cada um com a fonte na primeira linha, no mesmo formato da Bia.</p>
+<div class="tw"><table>
+<tr><th>Arquivo</th><th>Conteúdo</th><th>Fonte</th></tr>
+<tr><td><code>condicoes_gerais.md</code></td><td>Coberturas, franquias, exclusões, telemetria, teste de direção, vigência, cancelamento, sinistro, assistências</td><td>CG Seguro Automóvel Individual Anual v4, agosto/2026, Justos Seguros S.A. (SUSEP 02241, CNPJ 45.865.343/0001-57)</td></tr>
+<tr><td><code>como_funciona.md</code></td><td>App, telemetria, pontos e vouchers, pagamento, Pix Automático, cancelamento pelo app</td><td>Central de ajuda oficial (155 artigos)</td></tr>
+<tr><td><code>material_de_venda.md</code></td><td>Quem pode contratar, vantagens do anual, objeções com respostas honestas (privacidade, "e se eu dirigir mal", preço), reputação (Reclame Aqui RA1000, nota 8,3)</td><td>Pesquisa com fonte por afirmação</td></tr>
+</table></div>
+<div class="card warn"><strong>Custo:</strong> a base é semeada com IA paga da chave de cada conta, como na Bia (cerca de US$ 0,002 a 0,016 por agente). Cada PR que mexe em <code>base/</code> precisa do seu OK de gasto.<br>
+<strong>Conflitos encontrados nas fontes oficiais</strong>, que ficam fora da base até a Justos esclarecer: dois números de SAC diferentes; a página de termos ainda cita o nome antigo da seguradora; o texto da assistência 24h na CG diz "um por mês", "12 por ano" e "uma vez por vigência". O agente não informa SAC: manda para o app. Assistência 24h: entra na base o texto da central de ajuda de 13/03/2026 (12 acionamentos por ano, sem limite mensal para contratos novos; guincho com km ilimitado até a oficina mais próxima); o trecho ambíguo da CG fica fora.</div>
+
+<h2 id="tecnico">9. De/para técnico (n8n → v2)</h2>
+<div class="tw"><table>
+<tr><th>Passo</th><th>n8n hoje</th><th>Agente novo</th></tr>
+<tr><td>Token</td><td>serviço de token do parceiro que o n8n já usa</td><td>igual (endereço só em variável de ambiente, nunca no código)</td></tr>
+<tr><td>Login</td><td><code>POST /brokers/auth/api-token</code>, form, com <code>brokerId</code> e CNPJ fixos</td><td>JSON, com <code>brokerId</code> e CNPJ da conta; token guardado no Redis por 50 min, fora de log</td></tr>
+<tr><td>Veículo</td><td><code>GET /brokers/vehicle/plate|chassis/{x}</code> com cabeçalhos de navegador</td><td>só com o Bearer; usa <code>fipes_info[]</code> e <code>model_year</code></td></tr>
+<tr><td>CPF</td><td><code>GET /brokers/user/personal-information/{cpf}</code></td><td>igual; o nascimento é convertido para aaaa-mm-dd</td></tr>
+<tr><td>Cotação</td><td><code>POST /brokers/quote</code> com <code>user{…}</code></td><td>corpo v2: <code>insured{…}</code>, <code>vehicle_overnight_cep</code>, <code>vehicle_use</code>, <code>car_modifications</code>, <code>is_auction</code>, <code>broker_commission_percentage</code> da página do agente</td></tr>
+<tr><td>Preço anual</td><td>não existe</td><td><code>POST /brokers/quote/{id}/pricing</code>, em paralelo, para os 3 <code>plans</code></td></tr>
+<tr><td>Gravar</td><td><code>PUT …/coverages</code> com preço somado</td><td><code>PUT …/coverages</code> com <code>policy_type: "annual"</code></td></tr>
+<tr><td>Proposta</td><td><code>POST …/convert-formal-quote</code></td><td>o mesmo, mais <code>policy_type: "annual"</code>, <code>installments</code> e, na renovação, <code>ci_code</code></td></tr>
+<tr><td>Link</td><td><code>GET …/checkout-link</code></td><td>igual (<code>app_download_url</code>)</td></tr>
+<tr><td>PDF da cotação</td><td><code>GET corretor-pdfCotacao?id={quote_id}</code> (função da Justos, com o Bearer), plano mensal</td><td>igual, depois de gravar o plano como anual; de novo a cada troca de plano. Endereço em variável de ambiente; o arquivo vai como anexo da mensagem pela porta do turno e nunca para log</td></tr>
+</table></div>
+
+<h2 id="entregas">10. Entregas e cronograma</h2>
+<div class="tw"><table>
+<tr><th>Etapa</th><th>Conteúdo</th><th>Prazo</th></tr>
+<tr><td>Issue do épico</td><td>Aberta em <code>autonom-ia2/chat</code>, com este plano e os critérios de aceite</td><td>dia 1</td></tr>
+<tr><td><strong>PR 1</strong></td><td>Abre o núcleo dos agentes contratados para um segundo modelo: base, acesso e telas por modelo. A Bia não muda, e um teste garante que a base dela não é semeada de novo.</td><td>dia 1</td></tr>
+<tr><td><strong>PR 2</strong></td><td>O agente Justos:
+<ul>
+<li>cliente da API com as chamadas acima;</li>
+<li>acesso da corretora (<code>brokerId</code> + CNPJ, conferido por login real);</li>
+<li>comissão editável na página do agente;</li>
+<li>ferramentas <code>cotar_seguro_auto</code>, <code>simular_seguro_auto</code> e <code>gerar_proposta_seguro_auto</code>, com trava e idempotência como na Bia;</li>
+<li>PDF da cotação: a ferramenta que grava o plano (na cotação e na escolha de outro plano) busca o PDF e marca o anexo; o turno posta o PDF antes do texto;</li>
+<li>releitura da apólice enviada;</li>
+<li>instrução, base, cartão "Prontos para contratar", Guia e Central de Ajuda.</li>
+</ul></td><td>dias 1 a 3</td></tr>
+<tr><td>Instrução e mockup</td><td>Você aprova a instrução e as telas antes do código de tela</td><td>dia 2</td></tr>
+<tr><td>Revisão</td><td>Revisor independente, diretor de arte com prints reais e CI verde</td><td>dia 3</td></tr>
+<tr><td>Merge e deploy</td><td>Pela Orquestração, com o seu OK direto (venda e dinheiro)</td><td>dia 3</td></tr>
+<tr><td>Teste ao vivo</td><td>Conta interna, roteiro fechado com os exemplos 1 a 7, 10 e 11 e mais casos difíceis, teto de IA paga a definir com você (estimativa US$ 3 a 5)</td><td>dia 4</td></tr>
+<tr><td>Correções</td><td>Um PR por defeito encontrado</td><td>dias 4 e 5</td></tr>
+</table></div>
+
+<h2 id="testes">11. Testes</h2>
+<ul>
+<li><strong>Automáticos, na CI:</strong> toda chamada à Justos é simulada; nenhum teste chama a Justos de verdade. Travas:
+  <ul>
+  <li>"anual" obrigatório na gravação e na proposta;</li>
+  <li>parcelas obrigatórias na proposta;</li>
+  <li>preço sempre da simulação;</li>
+  <li>código FIPE nunca vindo do modelo;</li>
+  <li>comissão fora do que o modelo e o cliente veem;</li>
+  <li>nascimento convertido;</li>
+  <li>cotação repetida que não duplica;</li>
+  <li>PDF pedido só depois de gravar o plano, e o PDF enviado é o do plano escolhido;</li>
+  <li>falha no PDF não impede a mensagem com os preços.</li>
+  </ul></li>
+<li><strong>Ao vivo:</strong> roteiro com resultado PASS ou FAIL, sem "parcial", executado pela Orquestração numa conta interna. Cada FAIL vira correção com a causa medida antes.</li>
+<li><strong>Proposta real:</strong> uma à vista já feita em 28/11. Uma parcelada, para validar o 10x, com o seu OK.</li>
+</ul>
+
+<h2 id="riscos">12. Riscos e pontos em aberto</h2>
+<div class="tw"><table>
+<tr><th>Risco</th><th>Como fica</th></tr>
+<tr><td>Venda sair mensal por engano</td><td>Trava no código, teste automático e conferência no teste ao vivo</td></tr>
+<tr><td>A Justos não tem cancelamento nem status de pagamento pela API</td><td>O agente não promete acompanhar o pagamento. Correção depois da proposta vai para a equipe.</td></tr>
+<tr><td>Venda da Justos para a Loovi (assinada em 16/11, aguarda a SUSEP)</td><td>A posição oficial é que nada muda até a aprovação. Acompanhar.</td></tr>
+<tr><td>Dependência do serviço de token do parceiro</td><td>É o mesmo serviço que o n8n usa hoje; o endereço fica em variável de ambiente. <strong>Decisão sua:</strong> quem é o dono desse serviço e se a proteção dele entra como pré-requisito do PR 2 (recomendo que sim). Alternativa: o próprio chat2you assinar o token, com a chave guardada como segredo de produção. Se ele cair, o agente para de cotar: a ferramenta avisa e passa para a equipe.</td></tr>
+<tr><td>Proposta de teste de 28/11 pendente na Justos (número na conversa)</td><td>Se quiser, peça à Justos para descartar.</td></tr>
+<tr><td>Dados pessoais</td><td>CPF e dados do condutor só cifrados, nunca em log nem no repositório</td></tr>
+</table></div>
+
+<h2 id="fora">13. Fora do escopo</h2>
+<ul>
+<li>Plano mensal.</li>
+<li>Alterações no n8n.</li>
+<li>Aviso automático de apólice emitida (pós-venda) e PDF comparativo próprio, que podem ser feitos depois.</li>
+<li>Uso por aplicativo, pessoa jurídica e frota.</li>
+<li>Os problemas do n8n de hoje que relatei na conversa de 28/11. Viram Issues próprias, fora do repositório público, quando você pedir.</li>
+</ul>
+
+<h2 id="aceite">14. Termos de aceite</h2>
+<div class="card">
+<p><strong>Aceite do plano.</strong> Ao aceitar este documento, o Rodrigo concorda que:</p>
+<ul class="check">
+<li>o escopo é o descrito nas seções 1, 5, 6 e 9, e o que está na seção 13 fica de fora;</li>
+<li>a jornada da seção 7 é a referência de comportamento, sem frases obrigatórias;</li>
+<li>a base da seção 8 usa as fontes listadas, e cada PR que mexer nela pede OK de gasto;</li>
+<li>o cronograma da seção 10 vale a partir do aceite e depende da CI e da fila de merge.</li>
+</ul>
+<p><strong>A entrega será considerada pronta quando todos os itens abaixo estiverem cumpridos:</strong></p>
+<ul class="check">
+<li>PR 1 e PR 2 mesclados e no ar, com o SHA conferido em produção ("ok SHA");</li>
+<li>o agente aparece em "Prontos para contratar" só para contas seguros/corretora, com 7 dias grátis e R$ 197/mês depois;</li>
+<li>a corretora informa <code>brokerId</code> e CNPJ, a conferência faz um login real, e a comissão é editável de 10% a 25% (padrão 10%);</li>
+<li>a marcação "menos de 24 anos" sai da idade do segurado (ou do que o cliente contar) e nunca vira pergunta;</li>
+<li>a cotação personalizada do exemplo 10 sai com as coberturas pedidas, ajustando ao máximo disponível e dizendo isso ao cliente;</li>
+<li>no teste ao vivo, um roteiro fechado (aprovado por você antes) com os exemplos 1 a 7, 10 e 11 da seção 7 passa com PASS; os exemplos 8 e 9 (CPF não achado e recusa) passam em teste automático simulado; o número de propostas reais do roteiro é aprovado por você antes;</li>
+<li>toda proposta gerada pelo agente sai anual, conferida no PDF que a Justos envia por e-mail;</li>
+<li>o preço mostrado ao cliente bate com o da simulação, com o do PDF da cotação e com o do PDF da proposta;</li>
+<li>na cotação o cliente recebe o PDF do Completo (ou do Personalizado) seguido das 3 opções, e ao escolher outra opção recebe o PDF dela sem nova cotação;</li>
+<li>em nenhum cenário do roteiro o cliente recebe pergunta repetida sobre um dado que já mandou;</li>
+<li>apólice anterior em foto ou PDF com texto é lida e usada;</li>
+<li>antes do link, o agente avisa sobre o app com telemetria, a vistoria, o rastreador e o teste de direção, e o cliente confirma as declarações no resumo;</li>
+<li>um teste automático garante que o retorno das ferramentas ao modelo não traz nome, nascimento nem sexo achados pelo CPF;</li>
+<li>renovação com apólice envia <code>insurer_code</code>, bônus e <code>ci_code</code>; sem apólice, cota como seguro novo;</li>
+<li>CI verde, revisor independente aprovou, Guia e Central atualizados;</li>
+<li>worktrees, branches e snapshots da entrega removidos.</li>
+</ul>
+<p><strong>O que continua exigindo OK do Rodrigo a cada vez:</strong> gasto de IA paga (teste ao vivo e base), merge e deploy, qualquer escrita em produção e qualquer nova proposta real na Justos.</p>
+<div class="sig">
+<div>Aceito por: Rodrigo Victor Silva</div>
+<div>Data: ____/____/2026</div>
+<div>Ressalvas: ______________________</div>
+</div>
+</div>
+
+<p class="meta">Arquivos de apoio desta versão: o levantamento da API v2, a leitura dos fluxos n8n, o estudo da Lia e a pesquisa das CG ficaram na pasta temporária da sessão. As decisões estão registradas na memória do projeto.</p>
+</main>
+</body>
+</html>
