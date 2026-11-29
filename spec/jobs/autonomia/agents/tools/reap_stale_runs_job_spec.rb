@@ -267,6 +267,25 @@ RSpec.describe Autonomia::Agents::Tools::ReapStaleRunsJob, type: :job do
       expect(ActiveStorage::Blob.where(id: [recente.id, anexado.id]).count).to eq(2)
     end
 
+    # T11 correção 1: a tabela de blobs não tem índice em `created_at`; o voucher e o PDF da cotação de auto saem numa
+    # leitura só (IN nas finalidades), não numa varredura por finalidade.
+    it 'voucher e PDF da cotação de auto sem mensagem: uma leitura só, e os dois são purgados' do
+      voucher = Autonomia::Agents::Tools::Native::SeguroViagem::EntregaDoVoucher::FINALIDADE
+      auto = Autonomia::Agents::Tools::Native::SeguroAuto::EntregaDaCotacao::FINALIDADE
+      velhos = [voucher, auto].map do |finalidade|
+        blob(criado_ha: 31.minutes, metadata: Autonomia::Agents::Tools::EntregaDeArquivo.marca(run_id: nil, finalidade: finalidade))
+      end
+      leituras = []
+      contar = ->(*, dados) { leituras << dados[:sql] if dados[:sql].include?(voucher) }
+
+      ActiveSupport::Notifications.subscribed(contar, 'sql.active_record') { described_class.new.perform }
+
+      expect(leituras.size).to eq(1)
+      expect(leituras.sole).to include(auto)
+      perform_enqueued_jobs(only: ActiveStorage::PurgeJob)
+      expect(ActiveStorage::Blob.where(id: velhos.map(&:id))).not_to exist
+    end
+
     # A limpeza é cortesia (rodadas 4 e 5): o Redis fora no agendamento fica registrado, com o id do
     # blob, e não derruba o resto da varredura.
     it 'registra o blob que a fila nao aceitou, sem derrubar a varredura' do

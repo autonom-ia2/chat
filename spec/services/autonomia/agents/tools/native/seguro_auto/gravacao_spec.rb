@@ -1,7 +1,8 @@
 require 'rails_helper'
 
-# #3273 (T11): a gravação anual de um plano na Justos e o PDF da cotação logo depois. Só WebMock, a fixture anonimizada do
-# PUT e um PDF fictício: nenhum exemplo chama a Justos.
+# #3273 (T11, correção 1): a gravação anual de um plano na Justos e o PDF da cotação logo depois, com a rede fora de
+# transação e a escrita por compare-and-set na gravação. Só WebMock, a fixture anonimizada do PUT e um PDF fictício:
+# nenhum exemplo chama a Justos.
 RSpec.describe Autonomia::Agents::Tools::Native::SeguroAuto::Gravacao do
   let(:api) { 'https://api.justos.com.br' }
   let(:token_url) { 'https://parceiro.exemplo.test/token' }
@@ -38,17 +39,19 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroAuto::Gravacao do
     stub_request(:post, "#{api}/brokers/auth/api-token").to_return(status: 200, body: { 'token' => 'bearer-teste' }.to_json)
   end
 
-  def stub_put(selecao)
+  # `durante`: o que acontece no banco enquanto o PUT está na rede (outra gravação, para o conflito).
+  def stub_put(selecao, durante: nil)
     stub_request(:put, coverages_url).with(body: { 'coverages_selected' => selecao, 'policy_type' => 'annual' })
                                      .to_return do
-      ordem << :put
+      ordem << [:put, ActiveRecord::Base.connection.open_transactions]
+      durante&.call
       { status: 200, body: file_fixture('justos/put_coverages_annual.json').read }
     end
   end
 
   def stub_pdf(**resposta)
     stub_request(:get, pdf_url).with(query: { 'id' => quote_id }).to_return do
-      ordem << :pdf
+      ordem << [:pdf, ActiveRecord::Base.connection.open_transactions]
       { status: 200, body: pdf, headers: { 'Content-Type' => 'application/pdf' } }.merge(resposta)
     end
   end
@@ -64,8 +67,18 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroAuto::Gravacao do
     resultado = gravar
 
     expect(put).to have_been_requested.once
-    expect(ordem).to eq(%i[put pdf])
+    expect(ordem.map(&:first)).to eq(%i[put pdf])
     expect(resultado).to include(gravado: true, pdf: true)
+  end
+
+  it 'a rede fica fora de transação: o PUT e o PDF rodam sem transação aberta pela gravação' do
+    stub_put(selecao_completo)
+    stub_pdf
+    sem_gravacao = ActiveRecord::Base.connection.open_transactions
+
+    gravar
+
+    expect(ordem.map(&:last)).to eq([sem_gravacao, sem_gravacao])
   end
 
   it 'gravacao sobe a cada PUT, e o PDF guardado aponta a gravação dele' do
@@ -130,6 +143,57 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroAuto::Gravacao do
     expect(pdf_pedido).not_to have_been_requested
   end
 
+  # R-T11-2: cotar g1 e escolher g2 no mesmo turno, com o PDF de g2 falhando: o PDF de g1 não vale mais.
+  it 'gravação sem PDF novo esvazia o PDF anterior' do
+    stub_put(selecao_completo)
+    stub_put(selecao_roubo)
+    stub_request(:get, pdf_url).with(query: { 'id' => quote_id })
+                               .to_return({ status: 200, body: pdf, headers: { 'Content-Type' => 'application/pdf' } }, { status: 500, body: 'erro' })
+
+    expect(gravar[:cotacao].pdf['gravacao']).to eq(1)
+    segunda = gravar(chave_do_plano: 'roubo_e_furto')
+
+    expect(segunda).to include(gravado: true, pdf: false)
+    expect(segunda[:cotacao].gravado).to include('chave' => 'roubo_e_furto', 'gravacao' => 2)
+    expect(cotacao.reload.pdf).to eq({})
+  end
+
+  it 'outra gravação entrou enquanto o PUT estava na rede: nada vale, o PDF baixado é apagado e a escrita é indisponível' do
+    outra = -> { Autonomia::Agents::CotacaoDeAuto.find(cotacao.id).update!(gravado: { 'chave' => 'roubo_e_furto', 'gravacao' => 5 }) }
+    stub_put(selecao_completo, durante: outra)
+    stub_pdf
+
+    expect { gravar }.to raise_error(Autonomia::Seguradoras::Justos::Cliente::Erro) { |erro| expect(erro.codigo).to eq('indisponivel') }
+    expect(cotacao.reload.gravado).to include('gravacao' => 6, 'incerto' => true)
+    expect(cotacao.gravado).not_to have_key('chave')
+    expect(cotacao.pdf).to eq({})
+    expect(ActiveStorage::PurgeJob).to have_been_enqueued.once
+  end
+
+  it 'o lock curto não veio a tempo: indisponível, nada gravado e o PDF baixado vai para a limpeza' do
+    stub_put(selecao_completo)
+    stub_pdf
+    allow(Autonomia::Agents::CotacaoDeAuto).to receive(:find).and_wrap_original do |original, *args|
+      original.call(*args).tap { |registro| allow(registro).to receive(:lock!).and_raise(ActiveRecord::LockWaitTimeout) }
+    end
+
+    expect { gravar }.to raise_error(Autonomia::Seguradoras::Justos::Cliente::Erro) { |erro| expect(erro.codigo).to eq('indisponivel') }
+    expect(cotacao.reload.gravado).to eq({})
+    expect(ActiveStorage::PurgeJob).to have_been_enqueued.once
+  end
+
+  it 'a subida do arquivo falhou: a linha do blob vai para a limpeza, e o plano segue gravado sem PDF' do
+    stub_put(selecao_completo)
+    stub_pdf
+    allow(ActiveStorage::Blob).to receive(:build_after_unfurling).and_wrap_original do |original, **kwargs|
+      original.call(**kwargs).tap { |blob| allow(blob).to receive(:upload_without_unfurling).and_raise(ActiveStorage::IntegrityError) }
+    end
+
+    expect(gravar).to include(gravado: true, pdf: false)
+    expect(cotacao.reload.pdf).to eq({})
+    expect(ActiveStorage::PurgeJob).to have_been_enqueued.once
+  end
+
   it 'trava uma cópia lida do banco: a cotação suja de quem chama não levanta e não é a devolvida' do
     stub_put(selecao_completo)
     stub_pdf
@@ -139,14 +203,6 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroAuto::Gravacao do
 
     expect(resultado[:cotacao]).not_to equal(suja)
     expect(resultado[:cotacao].id).to eq(suja.id)
-  end
-
-  it 'dentro do lock da mesma linha (a proposta): reentrante' do
-    stub_put(selecao_completo)
-
-    resultado = Autonomia::Agents::CotacaoDeAuto.find(cotacao.id).with_lock { gravar(com_pdf: false) }
-
-    expect(resultado[:cotacao].gravado['gravacao']).to eq(1)
   end
 
   it 'plano que não existe na cotação é erro de programação, sem chamar a Justos' do

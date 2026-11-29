@@ -30,10 +30,14 @@ class Autonomia::Agents::Tools::ReapStaleRunsJob < ApplicationJob
   # mensagem, fora de uma execução (`EntregaDoVoucher::FINALIDADE`). A Universal e o download somam até ~35 s; meia hora
   # é folga para nunca apagar um voucher que ainda vai ser anexado.
   VOUCHER_SEM_MENSAGEM_IDADE = 30.minutes
-  # O PDF DA COTAÇÃO DE AUTO SEM MENSAGEM (#3273, T11): leva o nome achado pelo CPF e é gravado na ferramenta, antes da
-  # resposta (`SeguroAuto::EntregaDaCotacao::FINALIDADE`); o turno descartado o deixa sem mensagem. O turno inteiro cabe
-  # em poucos minutos: meia hora é folga para nunca apagar um PDF que ainda vai sair.
-  COTACAO_AUTO_SEM_MENSAGEM_IDADE = 30.minutes
+  # O PDF DA COTAÇÃO DE AUTO SEM MENSAGEM (#3273, T11) segue a mesma idade: leva o nome achado pelo CPF e é gravado na
+  # ferramenta, antes da resposta (`SeguroAuto::EntregaDaCotacao::FINALIDADE`); o turno descartado o deixa sem mensagem.
+  # Os dois saem numa leitura só (T11 correção 1): a tabela de blobs não tem índice em `created_at`, e cada finalidade
+  # a mais seria outra varredura dela. A finalidade -> o contexto do log de limpeza.
+  PDFS_SEM_MENSAGEM = {
+    ::Autonomia::Agents::Tools::Native::SeguroViagem::EntregaDoVoucher::FINALIDADE => 'varredor_voucher',
+    ::Autonomia::Agents::Tools::Native::SeguroAuto::EntregaDaCotacao::FINALIDADE => 'varredor_cotacao_auto'
+  }.freeze
   # A pendência de envio (rodada 9) é procurada nas mensagens dos últimos dois dias: a marca nasce
   # segundos depois da mensagem, e o varredor passa a cada 10 min — dois dias é folga para um Redis
   # que ficou fora um fim de semana, e é o que mantém a leitura pelo índice de `created_at` curta.
@@ -44,8 +48,7 @@ class Autonomia::Agents::Tools::ReapStaleRunsJob < ApplicationJob
     reap_running
     reap_pending
     recolher_blobs_sem_dono
-    recolher_vouchers_sem_mensagem
-    recolher_cotacoes_de_auto_sem_mensagem
+    recolher_pdfs_sem_mensagem
     retomar_envios_pendentes
   end
 
@@ -86,19 +89,16 @@ class Autonomia::Agents::Tools::ReapStaleRunsJob < ApplicationJob
       .each { |blob| ::Autonomia::Agents::Tools::EntregaDeArquivo.agendar_limpeza(blob, contexto: 'varredor') }
   end
 
-  # Só os blobs com a finalidade do voucher (`EntregaDoVoucher.blobs_sem_mensagem`); os de execução seguem por
-  # `recolher_blobs_sem_dono`, e nada sem marca é tocado.
-  def recolher_vouchers_sem_mensagem
-    ::Autonomia::Agents::Tools::Native::SeguroViagem::EntregaDoVoucher
-      .blobs_sem_mensagem(antes_de: VOUCHER_SEM_MENSAGEM_IDADE.ago, limite: BATCH_LIMIT)
-      .each { |blob| ::Autonomia::Agents::Tools::EntregaDeArquivo.agendar_limpeza(blob, contexto: 'varredor_voucher') }
-  end
-
-  # Só os blobs com a finalidade do PDF da cotação de auto (`EntregaDaCotacao.blobs_sem_mensagem`).
-  def recolher_cotacoes_de_auto_sem_mensagem
-    ::Autonomia::Agents::Tools::Native::SeguroAuto::EntregaDaCotacao
-      .blobs_sem_mensagem(antes_de: COTACAO_AUTO_SEM_MENSAGEM_IDADE.ago, limite: BATCH_LIMIT)
-      .each { |blob| ::Autonomia::Agents::Tools::EntregaDeArquivo.agendar_limpeza(blob, contexto: 'varredor_cotacao_auto') }
+  # Só os blobs com a finalidade do voucher ou do PDF da cotação de auto (`PDFS_SEM_MENSAGEM`), sem anexo e mais velhos que
+  # a idade; os de execução seguem por `recolher_blobs_sem_dono`, e nada sem marca é tocado. A finalidade é lida como
+  # JSON, no nível superior do `metadata` (`EntregaDeArquivo::METADATA_JSON_SQL`), como `EntregaDoVoucher.blobs_sem_mensagem`.
+  def recolher_pdfs_sem_mensagem
+    arquivo = ::Autonomia::Agents::Tools::EntregaDeArquivo
+    ActiveStorage::Blob.unattached.where(created_at: ...VOUCHER_SEM_MENSAGEM_IDADE.ago)
+                       .where("#{arquivo::METADATA_JSON_SQL} ->> :chave IN (:finalidades)", chave: arquivo::FINALIDADE_CHAVE,
+                                                                                            finalidades: PDFS_SEM_MENSAGEM.keys)
+                       .order(:created_at).limit(BATCH_LIMIT)
+                       .each { |blob| arquivo.agendar_limpeza(blob, contexto: PDFS_SEM_MENSAGEM[blob.metadata[arquivo::FINALIDADE_CHAVE]]) }
   end
 
   def reap_running

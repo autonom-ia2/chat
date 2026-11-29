@@ -1,6 +1,7 @@
 require 'rails_helper'
 
-# #3273 (T11): o PDF da cotação de auto como cartão "antes da fala". PDF fictício, sem dado pessoal.
+# #3273 (T11, correção 1): o PDF da cotação de auto como cartão "antes da fala". Sai só o PDF da gravação do cartão, que
+# tem de ser a do último PUT e a do PDF guardado. PDF fictício, sem dado pessoal.
 RSpec.describe Autonomia::Agents::Tools::Native::SeguroAuto::EntregaDaCotacao do
   let(:account) { create(:account) }
   let(:inbox) { create(:inbox, account: account) }
@@ -13,15 +14,15 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroAuto::EntregaDaCotacao do
   let(:marca) { Autonomia::Agents::Tools::EntregaDeArquivo.marca(run_id: nil, finalidade: described_class::FINALIDADE) }
   let(:cotacao) do
     Autonomia::Agents::CotacaoDeAuto.create!(account: account, conversation: conversa, agent: agent, quote_id: 'q-teste',
-                                             chave_do_pedido: 'chave-teste', pdf: { 'blob_id' => blob.id, 'gravacao' => 3 })
+                                             chave_do_pedido: 'chave-teste', pdf: { 'blob_id' => blob.id, 'gravacao' => 3 },
+                                             gravado: { 'chave' => 'completo', 'gravacao' => 3 })
   end
   let(:blob) { novo_blob }
   let(:atributos) { { 'autonomia_agent_id' => agent.id, 'autonomia_cartao_token' => 'mensagem:1:cartao:cotacao_auto:1:3' } }
 
-  def novo_blob(metadata: marca, criado_ha: nil)
+  def novo_blob
     ActiveStorage::Blob.create_and_upload!(io: StringIO.new("%PDF-1.4\n%%EOF\n"), filename: 'cotacao-seguro-auto.pdf',
-                                           content_type: 'application/pdf', identify: false, metadata: metadata)
-                       .tap { |novo| novo.update!(created_at: criado_ha.ago) if criado_ha }
+                                           content_type: 'application/pdf', identify: false, metadata: marca)
   end
 
   def entrega(conversation: conversa)
@@ -45,7 +46,15 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroAuto::EntregaDaCotacao do
 
     it 'cartão com gravacao antiga não posta (plano_mudou)' do
       cartao = described_class.cartao(cotacao)
-      cotacao.update!(pdf: { 'blob_id' => novo_blob.id, 'gravacao' => 4 })
+      cotacao.update!(gravado: { 'chave' => 'basico', 'gravacao' => 4 }, pdf: { 'blob_id' => novo_blob.id, 'gravacao' => 4 })
+
+      expect(described_class.motivo_para_nao_postar(cartao, conversa)).to eq('plano_mudou')
+    end
+
+    # R-T11-2: cotar g1 (com PDF) e escolher g2 no mesmo turno, com o PDF de g2 falhando. O PDF de g1 não pode sair.
+    it 'outro plano gravado sem PDF novo: o PDF guardado não vale mais (plano_mudou)' do
+      cartao = described_class.cartao(cotacao)
+      cotacao.update!(gravado: { 'chave' => 'basico', 'gravacao' => 4 })
 
       expect(described_class.motivo_para_nao_postar(cartao, conversa)).to eq('plano_mudou')
     end
@@ -73,7 +82,7 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroAuto::EntregaDaCotacao do
       expect(mensagem.content).to be_nil
       expect(mensagem.private).to be(false)
       expect(mensagem.attachments.sole.file.blob).to eq(blob)
-      expect(mensagem.content_attributes).to include(atributos.merge(described_class::CHAVE => cotacao.id))
+      expect(mensagem.content_attributes).to include(atributos.merge(described_class::CHAVE => cotacao.id, described_class::CHAVE_DA_GRAVACAO => 3))
     end
 
     it 'com responsável na conversa vira nota privada' do
@@ -83,15 +92,33 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroAuto::EntregaDaCotacao do
     end
   end
 
-  describe '.blobs_sem_mensagem' do
-    it 'só os blobs da finalidade dele, sem anexo e mais velhos que o corte' do
-      velho = novo_blob(criado_ha: 31.minutes)
-      novo_blob(criado_ha: 10.minutes)
-      anexado = novo_blob(criado_ha: 31.minutes)
-      entrega.criar(anexado)
-      novo_blob(criado_ha: 31.minutes, metadata: Autonomia::Agents::Tools::EntregaDeArquivo.marca(run_id: nil, finalidade: 'voucher_do_turno'))
+  # R-T11-4: o contrato com o T12 e o T13, que marcam o cartão de novo quando o PDF da gravação atual não saiu.
+  describe '.saiu?' do
+    it 'o PDF da gravação atual postado: true' do
+      entrega.postar!
 
-      expect(described_class.blobs_sem_mensagem(antes_de: 30.minutes.ago, limite: 10)).to contain_exactly(velho)
+      expect(described_class.saiu?(cotacao)).to be(true)
+    end
+
+    it 'nada postado, ou postado e falhou no canal: false' do
+      expect(described_class.saiu?(cotacao)).to be(false)
+
+      entrega.postar!.update!(status: :failed)
+      expect(described_class.saiu?(cotacao)).to be(false)
+    end
+
+    it 'postado o PDF de uma gravação anterior: false' do
+      entrega.postar!
+      cotacao.update!(gravado: { 'chave' => 'basico', 'gravacao' => 4 }, pdf: { 'blob_id' => novo_blob.id, 'gravacao' => 4 })
+
+      expect(described_class.saiu?(cotacao)).to be(false)
+    end
+
+    it 'sem PDF guardado (a última gravação não baixou o PDF): false' do
+      entrega.postar!
+      cotacao.update!(gravado: { 'chave' => 'basico', 'gravacao' => 4 }, pdf: {})
+
+      expect(described_class.saiu?(cotacao)).to be(false)
     end
   end
 end

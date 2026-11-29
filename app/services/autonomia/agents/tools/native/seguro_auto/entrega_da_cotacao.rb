@@ -1,19 +1,24 @@
 # O PDF DA COTAÇÃO DE AUTO COMO CARTÃO "ANTES DA FALA" (#3273, T11). As ferramentas do Seguro Auto não postam nada: a
 # `Gravacao` baixa o PDF da Justos logo depois do PUT anual e o guarda como blob (finalidade `FINALIDADE`); a ferramenta
-# marca o cartão (`cartao`, `posicao: 'antes'`), e o `Operate::CartoesAntesDaFala` o posta sob o lock da conversa, logo
-# antes da 1ª mensagem da resposta do turno (aceite: "o PDF, seguido das opções"). Turno que não responde não posta.
+# marca o cartão (`cartao`, `posicao: 'antes'`), e o `Operate::CartoesAntesDaFala` o posta sob o lock da conversa, antes
+# da 1ª mensagem da resposta do turno, que só sai depois que o PDF saiu para o canal (aceite: "o PDF, seguido das
+# opções"; a ordem está no `CartoesAntesDaFala`). Turno que não responde não posta.
 #
-# A CHAVE DO CARTÃO É A COTAÇÃO E A GRAVAÇÃO (`"<id>:<gravacao>"`): se outro PUT gravou outro plano depois deste cartão
-# (o `pdf` da cotação aponta outra gravação), o cartão não sai (`plano_mudou`): o cliente nunca recebe o PDF de um plano
-# que não é o último gravado.
+# A CHAVE DO CARTÃO É A COTAÇÃO E A GRAVAÇÃO (`"<id>:<gravacao>"`). O cartão só sai quando as três gravações batem: a
+# da cotação (`gravado`, o último PUT), a do PDF guardado (`pdf`) e a do cartão (T11 correção 1). Se outro PUT gravou
+# outro plano depois deste cartão, com ou sem PDF novo (a `Gravacao` esvazia o `pdf` quando grava sem PDF), o cartão não
+# sai (`plano_mudou`): o cliente nunca recebe o PDF de um plano que não é o último gravado.
+#
+# A MENSAGEM GRAVA A COTAÇÃO E A GRAVAÇÃO (`CHAVE`, `CHAVE_DA_GRAVACAO`): é por elas que `saiu?` diz se o PDF da gravação
+# atual já está na conversa (contrato com o T12 e o T13, que marcam o cartão de novo quando não está).
 #
 # O BLOB LEVA DADO PESSOAL (o nome achado pelo CPF, exceção aceita pelo produto, R-P18): vai só como anexo da mensagem do
-# próprio cliente, sem legenda; o que não virou mensagem é apagado pelo varredor em 30 min (`blobs_sem_mensagem`,
+# próprio cliente, sem legenda; o que não virou mensagem é apagado pelo varredor em 30 min (`FINALIDADE`,
 # `ReapStaleRunsJob`). Com responsável na conversa vira nota privada, como o comparativo e o voucher da Bia.
 class Autonomia::Agents::Tools::Native::SeguroAuto::EntregaDaCotacao
-  Arquivo = Autonomia::Agents::Tools::EntregaDeArquivo
   TIPO_DO_CARTAO = 'cotacao_auto'.freeze
   CHAVE = 'autonomia_cotacao_auto'.freeze
+  CHAVE_DA_GRAVACAO = 'autonomia_cotacao_auto_gravacao'.freeze
   POSICAO = 'antes'.freeze
   FINALIDADE = 'cotacao_auto_do_turno'.freeze
   NOME_DO_ARQUIVO = 'cotacao-seguro-auto.pdf'.freeze
@@ -35,22 +40,33 @@ class Autonomia::Agents::Tools::Native::SeguroAuto::EntregaDaCotacao
       Autonomia::Agents::CotacaoDeAuto.find_by(id: partes(cartao).first.to_i, conversation_id: conversation.id)
     end
 
-    # -> nil quando o cartão pode sair; senão o motivo do descarte.
+    # -> nil quando o cartão pode sair; senão o motivo do descarte. Sai só o PDF da gravação do cartão, que tem de ser a
+    # do último PUT (`gravado`) e a do PDF guardado (`pdf`).
     def motivo_para_nao_postar(cartao, conversation)
       cotacao = cotacao_do(cartao, conversation)
       return 'cotacao_sumiu' if cotacao.nil?
-      return 'plano_mudou' if cotacao.pdf.to_h['gravacao'].to_s != partes(cartao).last.to_s
+      return 'plano_mudou' unless da_gravacao_atual?(cotacao, partes(cartao).last)
 
       'pdf_sumiu' unless ActiveStorage::Blob.exists?(id: cotacao.pdf.to_h['blob_id'])
     end
 
-    # Os blobs do PDF da cotação sem mensagem, criados antes de `antes_de` (o turno foi descartado, ou o processo morreu
-    # entre o blob e a mensagem). A finalidade é lida como JSON, no nível superior do `metadata`, como o voucher.
-    def blobs_sem_mensagem(antes_de:, limite:)
-      ActiveStorage::Blob.unattached.where(created_at: ...antes_de)
-                         .where("#{Arquivo::METADATA_JSON_SQL} ->> :chave = :finalidade", chave: Arquivo::FINALIDADE_CHAVE,
-                                                                                          finalidade: FINALIDADE)
-                         .order(:created_at).limit(limite)
+    def da_gravacao_atual?(cotacao, gravacao)
+      [cotacao.gravado.to_h['gravacao'], cotacao.pdf.to_h['gravacao']].all? { |atual| atual.to_s == gravacao.to_s }
+    end
+
+    # O PDF da gravação atual já está na conversa (postado e não falhou)? false sem PDF guardado. O `LIKE` é a peneira
+    # (`content_attributes` em produção é JSON dentro de texto); quem decide são os atributos.
+    def saiu?(cotacao)
+      gravacao = cotacao.pdf.to_h['gravacao']
+      return false unless gravacao && da_gravacao_atual?(cotacao, gravacao)
+
+      cotacao.conversation.messages.outgoing.where(sender_type: 'AgentBot').where('content_attributes::text LIKE ?', "%#{CHAVE}%")
+             .any? { |message| !message.failed? && da_mensagem?(message, cotacao.id, gravacao) }
+    end
+
+    def da_mensagem?(message, cotacao_id, gravacao)
+      atributos = message.content_attributes.to_h
+      atributos[CHAVE].to_s == cotacao_id.to_s && atributos[CHAVE_DA_GRAVACAO].to_s == gravacao.to_s
     end
 
     private
@@ -80,7 +96,7 @@ class Autonomia::Agents::Tools::Native::SeguroAuto::EntregaDaCotacao
       ActionController::Parameters.new(
         content: nil, attachments: [blob.signed_id], message_type: 'outgoing', sender_type: 'AgentBot',
         sender_id: @sender_id, private: @conversation.assignee_id.present?,
-        content_attributes: @atributos.merge(CHAVE => @cotacao.id)
+        content_attributes: @atributos.merge(CHAVE => @cotacao.id, CHAVE_DA_GRAVACAO => @cotacao.pdf.to_h['gravacao'])
       )
     ).perform
   end
