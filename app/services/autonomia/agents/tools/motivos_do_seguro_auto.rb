@@ -31,6 +31,9 @@ module Autonomia::Agents::Tools::MotivosDoSeguroAuto
     'proposta_recusada' => 'a Justos recusou a proposta depois do resumo confirmado; nada foi emitido e a equipe confere',
     'proposta_auto_incerta' => 'o convert da proposta falhou sem resposta certa da Justos (rede, tempo ou 5xx); a proposta ' \
                                'pode ter saído, nada foi repetido e a equipe confere no portal',
-    'proposta_auto_em_andamento' => 'outra chamada está gerando a proposta desta cotação de auto e a espera pelo lock passou do tempo'
+    'proposta_ativa_na_justos' => 'a Justos já tem proposta ativa para este carro, feita por outro caminho; nada foi criado e só ' \
+                                  'a equipe cancela a outra pelo portal',
+    'proposta_auto_em_andamento' => 'outra chamada está gerando a proposta deste carro agora (reserva ou convert em curso, ou a ' \
+                                    'espera pela trava passou do tempo); nada foi enviado e nenhum plano foi trocado'
   }.freeze
 end

@@ -351,6 +351,18 @@ RSpec.describe Autonomia::Seguradoras::Justos::Cliente do
       end
     end
 
+    it '4xx: o campo error vai em erro_da_seguradora, e o context do corpo (chassi, carro) não fica no erro (T14 correção 1)' do
+      corpo = { 'error' => 'proposal_already_exists_for_chassis', 'context' => { 'chassi' => '9BWZZZ377VT004251' } }
+      stub_request(:post, "#{api}/brokers/quote").to_return(status: 400, body: corpo.to_json)
+      erro = erro_levantado { cliente.cotar(pedido) }
+
+      expect(erro.erro_da_seguradora).to eq('proposal_already_exists_for_chassis')
+      expect([erro.message, erro.mensagem_da_seguradora, erro.erro_da_seguradora].join(' ')).not_to include('9BWZZZ377VT004251')
+
+      stub_request(:post, "#{api}/brokers/quote").to_return(status: 422, body: { 'error' => { 'detalhe' => 'objeto' } }.to_json)
+      expect(erro_levantado { cliente.cotar(pedido) }.erro_da_seguradora).to be_nil
+    end
+
     it 'queda de conexão, timeout e 500: indisponivel' do
       [Errno::ECONNRESET, Net::ReadTimeout, OpenSSL::SSL::SSLError].each do |falha|
         stub_request(:post, "#{api}/brokers/quote").to_raise(falha)

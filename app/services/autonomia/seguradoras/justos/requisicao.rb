@@ -136,7 +136,7 @@ class Autonomia::Seguradoras::Justos::Requisicao
     raise erro(Codigos::ACESSO_RECUSADO) if STATUS_RECUSADO.include?(status)
     raise erro(Codigos::NAO_ENCONTRADO) if nao_encontrado && status == STATUS_NAO_ENCONTRADO
     raise erro(Codigos::VEICULO_MODIFICADO) if status == STATUS_MODIFICADO
-    raise erro(Codigos::PEDIDO_INVALIDO, mensagem_do(resposta.body), status) if STATUS_INVALIDO.include?(status)
+    raise invalido(resposta.body, status) if STATUS_INVALIDO.include?(status)
 
     raise erro(Codigos::INDISPONIVEL)
   end
@@ -145,20 +145,35 @@ class Autonomia::Seguradoras::Justos::Requisicao
     Autonomia::Seguradoras::Justos::Cliente::Erro.new(codigo, mensagem_da_seguradora: mensagem, status: status)
   end
 
+  # O 4xx de pedido inválido: a mensagem curta e o código de máquina (`error`), só os dois campos do corpo.
+  def invalido(texto, status)
+    corpo = corpo_do(texto)
+    Autonomia::Seguradoras::Justos::Cliente::Erro.new(
+      Codigos::PEDIDO_INVALIDO, mensagem_da_seguradora: mensagem_do(corpo), status: status, erro_da_seguradora: texto_curto(corpo['error'])
+    )
+  end
+
   def lido(texto)
     JSON.parse(texto.to_s)
   rescue JSON::ParserError
     raise erro(Codigos::INDISPONIVEL)
   end
 
-  # A mensagem curta da Justos no 4xx (`message` ou `error`), para quem chama decidir se ela vai ao modelo.
-  def mensagem_do(texto)
+  # O corpo do 4xx como Hash; vazio quando não é JSON de objeto.
+  def corpo_do(texto)
     corpo = JSON.parse(texto.to_s)
-    return nil unless corpo.is_a?(Hash)
-
-    [corpo['message'], corpo['error']].find { |valor| valor.is_a?(String) && valor.present? }&.first(MENSAGEM_MAXIMA)
+    corpo.is_a?(Hash) ? corpo : {}
   rescue JSON::ParserError
-    nil
+    {}
+  end
+
+  # A mensagem curta da Justos no 4xx (`message` ou `error`), para quem chama decidir se ela vai ao modelo.
+  def mensagem_do(corpo)
+    texto_curto(corpo['message']) || texto_curto(corpo['error'])
+  end
+
+  def texto_curto(valor)
+    valor.first(MENSAGEM_MAXIMA) if valor.is_a?(String) && valor.present?
   end
 
   def anotar(nome, status, inicio)

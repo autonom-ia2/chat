@@ -27,15 +27,18 @@ class Autonomia::Seguradoras::Justos::Cliente
   INICIO_DO_PDF = '%PDF-'.b.freeze
 
   # `status`: o status HTTP da resposta recusada (só no 4xx de pedido inválido), o código que a nota da equipe pode levar
-  # sem dado pessoal; nil quando o pedido nem saiu ou a falha é de rede.
+  # sem dado pessoal; nil quando o pedido nem saiu ou a falha é de rede. `erro_da_seguradora`: o campo `error` do corpo
+  # do mesmo 4xx, o código de máquina da Justos (`proposal_already_exists_for_chassis`), lido pelo campo e nunca pelo
+  # texto; o `context` do corpo (traz chassi e dados do carro) nunca é guardado.
   class Erro < StandardError
-    attr_reader :codigo, :mensagem_da_seguradora, :status
+    attr_reader :codigo, :mensagem_da_seguradora, :status, :erro_da_seguradora
 
-    def initialize(codigo, mensagem_da_seguradora: nil, status: nil)
+    def initialize(codigo, mensagem_da_seguradora: nil, status: nil, erro_da_seguradora: nil)
       super(codigo)
       @codigo = codigo
       @mensagem_da_seguradora = mensagem_da_seguradora
       @status = status
+      @erro_da_seguradora = erro_da_seguradora
     end
   end
 

@@ -40,12 +40,22 @@ module Autonomia::Agents::Tools::Native::SeguroAuto::FalhasDoAuto
   TEXTO_PROPOSTA_RECUSADA = 'A Justos recusou a proposta, e ela não saiu. O cliente já confirmou o resumo: não peça para ' \
                             'ele corrigir dados e não tente de novo. Diga em uma frase que a Justos não aprovou a proposta ' \
                             'com esses dados e passe a conversa para a equipe, sem mostrar o erro.'.freeze
+  TEXTO_PROPOSTA_ATIVA = 'A Justos já tem uma proposta ativa para este carro, feita antes por outro caminho, e não criou ' \
+                         'outra. Não tente de novo e não diga que gerou. Diga em uma frase que já existe uma proposta ' \
+                         'deste carro na Justos e que a equipe vai ver com ele, e passe a conversa para a equipe, sem ' \
+                         'mostrar o erro.'.freeze
   TEXTO_PROPOSTA_INCERTA = 'O sistema da Justos não confirmou a proposta, e ela pode ter saído assim mesmo. Não tente de ' \
                            'novo. Diga em uma frase que a equipe vai conferir a proposta e passe a conversa para a equipe, ' \
                            'sem mostrar o erro.'.freeze
   # As falhas do convert em que a Justos respondeu que NÃO aceitou (a proposta certamente não saiu). Qualquer outra
   # (`indisponivel`: rede, tempo de leitura, 5xx, resposta ilegível, token do parceiro fora) é incerta.
   SEM_PROPOSTA = [Codigos::ACESSO_RECUSADO, Codigos::VEICULO_MODIFICADO].freeze
+  # O 409 do convert (T14 correção 1): num convert, conflito costuma dizer que a cotação já foi convertida. É incerto, e
+  # só no convert; nas outras chamadas o 409 segue como pedido inválido (`Justos::Requisicao`).
+  CONFLITO_NO_CONVERT = 409
+  # O 400 do convert quando a Justos já tem proposta ativa para o chassi (medido em 29/11): esta chamada não criou nada,
+  # mas o carro já tem proposta lá (outro canal, outra conversa, o portal), e só a equipe cancela pelo portal.
+  PROPOSTA_ATIVA_NA_JUSTOS = 'proposal_already_exists_for_chassis'.freeze
 
   module_function
 
@@ -59,19 +69,27 @@ module Autonomia::Agents::Tools::Native::SeguroAuto::FalhasDoAuto
     end
   end
 
-  # A falha do CONVERT, e só dele (a falha do PUT antes e a do link depois passam por `tratar`): o 4xx vira
+  # A falha do CONVERT, e só dele (a falha do PUT antes e a do link depois passam por `tratar`): o 4xx (menos o 409) vira
   # `proposta_recusada` (nota com o código da recusa, que é o status HTTP guardado no `Cliente::Erro`, sem a mensagem da
   # Justos, e passar); o acesso recusado e o carro modificado, como em `tratar`; o resto, `proposta_auto_incerta`.
   # `cotacao_id` é obrigatório e entra na chave da nota: a recusa de uma cotação nova da mesma conversa (o cliente cotou
   # de novo) tem nota nova, como na compra do Seguro Viagem (#3268).
   def tratar_proposta(erro, acao:, agent:, conversation:, cotacao_id:)
     raise ArgumentError, 'cotacao_id é obrigatório na falha da proposta' if cotacao_id.nil?
+    return proposta_incerta(acao, agent, conversation, cotacao_id) unless proposta_nao_saiu?(erro)
+
+    return proposta_ativa(erro, acao, agent, conversation, cotacao_id) if erro.erro_da_seguradora == PROPOSTA_ATIVA_NA_JUSTOS
 
     case erro.codigo
     when Codigos::PEDIDO_INVALIDO then proposta_recusada(erro, acao, agent, conversation, cotacao_id)
-    when *SEM_PROPOSTA then tratar(erro, acao: acao, agent: agent, conversation: conversation)
-    else proposta_incerta(acao, agent, conversation, cotacao_id)
+    else tratar(erro, acao: acao, agent: agent, conversation: conversation)
     end
+  end
+
+  # A falha do convert em que a Justos respondeu que NÃO aceitou (a proposta certamente não saiu): o 4xx, menos o 409, e
+  # `SEM_PROPOSTA`. A mesma regra decide a nota e o texto aqui e o que a `EnvioDaPropostaAuto` faz com a proposta.
+  def proposta_nao_saiu?(erro)
+    erro.status != CONFLITO_NO_CONVERT && (erro.codigo == Codigos::PEDIDO_INVALIDO || SEM_PROPOSTA.include?(erro.codigo))
   end
 
   # O 4xx de qualquer chamada que não seja a cotação (`POST /brokers/quote`; o preço, o PUT, o PDF, as consultas) não é
@@ -134,6 +152,16 @@ module Autonomia::Agents::Tools::Native::SeguroAuto::FalhasDoAuto
     TEXTO_PROPOSTA_RECUSADA
   end
 
+  # A proposta ativa de outro caminho: não é recusa do risco (`proposta_recusada`) nem proposta desta conversa
+  # (`proposta_ja_gerada`); a nota diz que só a equipe cancela a outra pelo portal. Uma nota por cotação.
+  def proposta_ativa(erro, acao, agent, conversation, cotacao_id)
+    chave = ['justos', 'proposta_ativa_na_justos', acao, conversation&.id, cotacao_id].compact.join(':')
+    Autonomia::Insurance::NotaNaHora.postar(conversation, I18n.t("#{NOTAS}.proposta_ativa_na_justos"), chave: chave)
+    Autonomia::Agents::Tools::Recusa.registrar('proposta_ativa_na_justos', slug: acao, agente: agent, conversa: conversation&.id,
+                                                                           detalhe: erro.status&.to_s)
+    TEXTO_PROPOSTA_ATIVA
+  end
+
   # O convert pode ter criado a proposta na Justos sem que a resposta chegasse. Nada foi guardado do nosso lado, e um
   # segundo convert pode duplicar a proposta: a equipe confere no portal antes de refazer. Uma nota por cotação.
   def proposta_incerta(acao, agent, conversation, cotacao_id)
@@ -163,6 +191,6 @@ module Autonomia::Agents::Tools::Native::SeguroAuto::FalhasDoAuto
                                             chave: "justos:#{falha}:#{acao}:#{conversation&.id}")
   end
 
-  private_class_method :recusado, :indisponivel, :invalido, :modificado, :proposta_recusada, :proposta_incerta,
+  private_class_method :recusado, :indisponivel, :invalido, :modificado, :proposta_recusada, :proposta_ativa, :proposta_incerta,
                        :marcar_recusado, :nota
 end

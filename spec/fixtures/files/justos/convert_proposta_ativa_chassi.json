@@ -1,0 +1,7 @@
+{
+ "error": "proposal_already_exists_for_chassis",
+ "context": {
+  "title": "Já existe uma proposta ativa para este chassi",
+  "description": "Cancele a outra proposta ativa e tente novamente."
+ }
+}

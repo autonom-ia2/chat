@@ -68,6 +68,6 @@ module Autonomia::Agents::Tools::Native::SeguroAuto::ParametrosDaCotacaoAuto
                                        'ou ajuste_N).'),
     opcional('email', 'string', 'E-mail do cliente, se ele já deu (fica guardado para a proposta).'),
     opcional('telefone', 'string', 'Telefone com DDD, se ele já deu (fica guardado para a proposta).'),
-    opcional('inicio_vigencia', 'string', 'Início do seguro, AAAA-MM-DD, se ele já disse (fica guardado para a proposta).')
+    opcional('inicio_vigencia', 'string', 'Início do seguro, AAAA-MM-DD, se ele já disse.')
   ].freeze
 end

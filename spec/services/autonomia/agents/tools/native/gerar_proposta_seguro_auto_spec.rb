@@ -234,12 +234,12 @@ RSpec.describe Autonomia::Agents::Tools::Native::GerarPropostaSeguroAuto do
       expect(cotacao.reload.proposta).to be_nil
     end
 
-    it 'convert com timeout: proposta_auto_incerta, o marcador fica e a repetição não chama o convert' do
+    it 'convert com timeout: proposta_auto_incerta, a marca vira incerta e a repetição não chama o convert' do
       cotacao = primeira_cotacao
       stub_request(:post, convert_url).to_timeout
 
       expect(propor).to eq(falhas::TEXTO_PROPOSTA_INCERTA)
-      expect(cotacao.reload.proposta).to include('estado' => 'enviando')
+      expect(cotacao.reload.proposta).to include('estado' => 'incerta')
 
       expect(propor(no_turno: novo_turno)).to eq(falhas::TEXTO_PROPOSTA_INCERTA)
       expect(propor(email: 'outro@exemplo.test', cliente_confirmou_resumo: false)).to eq(falhas::TEXTO_PROPOSTA_INCERTA)
@@ -247,7 +247,7 @@ RSpec.describe Autonomia::Agents::Tools::Native::GerarPropostaSeguroAuto do
       expect(notas).to eq([nota('proposta_incerta')])
     end
 
-    it 'PUT falha antes do convert: indisponível pelas falhas, sem marcador nem convert' do
+    it 'PUT falha antes do convert: indisponível pelas falhas, a reserva sai e nada de convert' do
       cotacao = primeira_cotacao
       stub_request(:put, put_url).to_return(status: 500)
 
@@ -354,14 +354,12 @@ RSpec.describe Autonomia::Agents::Tools::Native::GerarPropostaSeguroAuto do
       expect(ordem).to eq([])
     end
 
-    it 'espera pelo lock da cotação passou do tempo: proposta_auto_em_andamento, sem convert' do
-      cotacao = primeira_cotacao
-      allow(Autonomia::Agents::Tools::Native::SeguroAuto::Gravacao).to receive(:gravar!)
-        .and_return({ cotacao: cotacao, gravado: true, pdf: false })
-      allow_any_instance_of(Autonomia::Agents::CotacaoDeAuto).to receive(:with_lock).and_raise(ActiveRecord::LockWaitTimeout) # rubocop:disable RSpec/AnyInstance
+    it 'espera pela trava da proposta passou do tempo: proposta_auto_em_andamento, sem PUT nem convert' do
+      primeira_cotacao
+      allow(Autonomia::Agents::Tools::Native::SeguroAuto::TravaDaProposta).to receive(:com_trava).and_raise(ActiveRecord::LockWaitTimeout)
 
       expect(propor).to eq(described_class::TEXTO_EM_ANDAMENTO)
-      expect(a_request(:post, convert_url)).not_to have_been_made
+      expect(ordem).to eq([])
     end
   end
 end

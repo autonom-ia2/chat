@@ -178,6 +178,16 @@ RSpec.describe Autonomia::Agents::Tools::Native::EscolherPlanoSeguroAuto do
       expect(notas).to eq([nota_da_proposta])
     end
 
+    it 'reserva recente da proposta noutra cotação do mesmo carro: proposta_auto_em_andamento, nenhum PUT nem nota (T14 correção 1)' do
+      primeira = primeira_cotacao
+      primeira.update!(proposta: { 'chave' => 'k', 'estado' => 'reservada', 'tentada_em' => Time.current.iso8601 })
+      segunda_cotacao(primeira, placa: JustosCotacaoAuto::PLACA)
+
+      expect(escolher('terceiros')).to eq(described_class::TEXTO_EM_CURSO)
+      expect(ordem).to eq([])
+      expect(notas).to be_empty
+    end
+
     it 'noutra cotação deste agente do mesmo carro: proposta_ja_gerada, nenhum PUT nem PDF' do
       primeira = primeira_cotacao
       primeira.update!(proposta: { 'chave' => 'k', 'estado' => 'gerada', 'plano' => 'completo' })

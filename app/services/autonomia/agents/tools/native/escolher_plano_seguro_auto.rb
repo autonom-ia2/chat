@@ -3,9 +3,10 @@
 # (exemplo 11 do HTML, aceite 9: "ao escolher outra opção recebe o PDF dela"); o PDF sai como cartão antes da fala. É
 # também o passo antes do resumo quando o plano a fechar não é o do último PDF (R-C4). A ferramenta não posta nada.
 #
-# ORDEM: sem cotação deste agente na conversa recusa; proposta já feita nesta cotação ou noutra deste agente na conversa
-# do mesmo carro (`PropostaNoMesmoCarro`, contrato T13 do ledger) recusa `proposta_ja_gerada` com a nota à equipe, sem
-# PUT nem PDF (a Justos não cancela proposta pela API; vem antes da validade, como no T14); cotação vencida recusa;
+# ORDEM: sem cotação deste agente na conversa recusa; proposta sendo gerada agora para este carro (reserva ou convert
+# em curso, T14 correção 1) recusa `proposta_auto_em_andamento`; proposta já feita nesta cotação ou noutra deste agente
+# na conversa do mesmo carro (`PropostaNoMesmoCarro`, contrato T13 do ledger) recusa `proposta_ja_gerada` com a nota à
+# equipe, sem PUT nem PDF (a Justos não cancela proposta pela API; vem antes da validade, como no T14); cotação vencida recusa;
 # plano que a cotação não tem recusa com as chaves (`LeituraDaCotacaoAuto`). Depois a `EntregaDoPlanoAuto`, a mesma
 # peça da cotação: o mesmo plano já gravado e com o PDF entregue não grava de novo (`ja_enviado`); com o PDF guardado que
 # ainda vale (marcado neste turno, ou não saiu), só remarca o cartão; senão grava com PDF (R-P23, T11 correção 3).
@@ -21,6 +22,9 @@ class Autonomia::Agents::Tools::Native::EscolherPlanoSeguroAuto < Autonomia::Age
   TEXTO_PROPOSTA = 'A proposta deste carro já foi gerada, e a Justos não cancela proposta pela API: o plano NÃO foi ' \
                    'trocado. Não chame de novo. Diga ao cliente em uma frase que a equipe vai ver a troca com ele e passe ' \
                    'a conversa para a equipe. A nota para a equipe já foi deixada.'.freeze
+  TEXTO_EM_CURSO = 'A proposta deste carro está sendo gerada agora: o plano NÃO foi trocado. Não chame de novo nesta ' \
+                   'resposta. Diga ao cliente em uma frase que a proposta está saindo e, se ele ainda quiser outro plano, ' \
+                   'que a equipe vai ver com ele.'.freeze
 
   class << self
     include Autonomia::Agents::Tools::Native::PortaDoContratado
@@ -58,8 +62,8 @@ class Autonomia::Agents::Tools::Native::EscolherPlanoSeguroAuto < Autonomia::Age
     cotacao = ultima_cotacao_auto
     return recusa_sem_cotacao_auto if cotacao.nil?
 
-    com_proposta = SeguroAuto::PropostaNoMesmoCarro.da(cotacao)
-    return proposta_ja_gerada(com_proposta) if com_proposta
+    da_proposta = recusa_da_proposta(cotacao)
+    return da_proposta if da_proposta
     return recusa_da_cotacao_vencida if cotacao.vencida?
     return recusa_do_plano_inexistente(cotacao, 'plano') if cotacao.plano(chave).nil?
 
@@ -69,6 +73,20 @@ class Autonomia::Agents::Tools::Native::EscolherPlanoSeguroAuto < Autonomia::Age
   end
 
   private
+
+  # A proposta deste carro, em curso ou feita, impede o PUT. -> o texto da recusa, ou nil.
+  def recusa_da_proposta(cotacao)
+    com_proposta = SeguroAuto::PropostaNoMesmoCarro.da(cotacao)
+    return if com_proposta.nil?
+    return proposta_em_curso if SeguroAuto::PropostaNoMesmoCarro.situacao(com_proposta.proposta) == :em_curso
+
+    proposta_ja_gerada(com_proposta)
+  end
+
+  # A proposta deste carro está sendo gerada agora (reserva ou convert de outra chamada, T14 correção 1): nenhum PUT.
+  def proposta_em_curso
+    recusar('proposta_auto_em_andamento', TEXTO_EM_CURSO)
+  end
 
   def proposta_ja_gerada(com_proposta)
     SeguroAuto::PropostaNoMesmoCarro.avisar_equipe(conversation: conversa, com_proposta: com_proposta)

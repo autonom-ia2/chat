@@ -926,6 +926,16 @@ onde=#{e[:onde]} motivo=#{motivo} faltando=#{campos} detalhe=#{Regexp.escape(e[:
             .tratar_proposta(erro, acao: 'gerar_proposta_seguro_auto', agent: agent, conversation: conversation, cotacao_id: 1)
         }
       },
+      # T14 correção 1: o 400 do convert com proposta ativa para o chassi na Justos (feita por outro caminho).
+      'falhas_do_auto.rb#proposta_ativa#1' => {
+        espera: { motivo: 'proposta_ativa_na_justos', slug: 'gerar_proposta_seguro_auto', detalhe: '400' },
+        dispara: lambda {
+          erro = Autonomia::Seguradoras::Justos::Cliente::Erro.new('pedido_invalido', status: 400,
+                                                                                      erro_da_seguradora: 'proposal_already_exists_for_chassis')
+          Autonomia::Agents::Tools::Native::SeguroAuto::FalhasDoAuto
+            .tratar_proposta(erro, acao: 'gerar_proposta_seguro_auto', agent: agent, conversation: conversation, cotacao_id: 1)
+        }
+      },
       # #3273 (T12): as recusas da cotação do Seguro Auto Justos, pelo `Bound` e com a Justos por WebMock. A `Falta` das
       # peças vira recusa por código literal, uma saída por motivo (T10 correção 2).
       'cotar_seguro_auto.rb#call#1' => {
@@ -1011,53 +1021,58 @@ onde=#{e[:onde]} motivo=#{motivo} faltando=#{campos} detalhe=#{Regexp.escape(e[:
         }
       },
       # #3273 (T14): as recusas da proposta do Seguro Auto Justos, uma saída por motivo; nenhuma chega ao convert.
-      'gerar_proposta_seguro_auto.rb#sem_resumo_confirmado#1' => {
+      'recusas_da_proposta_auto.rb#sem_resumo_confirmado#1' => {
         espera: { motivo: 'resumo_nao_confirmado', slug: 'gerar_proposta_seguro_auto' },
         dispara: -> { depois_da_cotacao_auto(proposta_do_auto, proposta_auto(cliente_confirmou_resumo: false)) }
       },
-      'gerar_proposta_seguro_auto.rb#parcelas_fora_da_faixa#1' => {
+      'recusas_da_proposta_auto.rb#parcelas_fora_da_faixa#1' => {
         espera: { motivo: 'parcelas_invalidas', slug: 'gerar_proposta_seguro_auto', faltando: 'parcelas' },
         dispara: lambda {
           cotacao_de_auto
           depois_da_cotacao_auto(proposta_do_auto, proposta_auto(parcelas: 11))
         }
       },
-      'gerar_proposta_seguro_auto.rb#contato_invalido#1' => {
+      'recusas_da_proposta_auto.rb#contato_invalido#1' => {
         espera: { motivo: 'dados_da_cotacao_auto', slug: 'gerar_proposta_seguro_auto', faltando: 'email' },
         dispara: lambda {
           cotacao_de_auto
           depois_da_cotacao_auto(proposta_do_auto, proposta_auto(email: 'sem-arroba'))
         }
       },
-      'gerar_proposta_seguro_auto.rb#sem_codigo_ci#1' => {
+      'recusas_da_proposta_auto.rb#sem_codigo_ci#1' => {
         espera: { motivo: 'falta_codigo_ci', slug: 'gerar_proposta_seguro_auto', faltando: 'codigo_ci' },
         dispara: lambda {
           cotacao_de_auto.update!(condicoes: { 'renovacao' => true })
           depois_da_cotacao_auto(proposta_do_auto, proposta_auto)
         }
       },
-      'gerar_proposta_seguro_auto.rb#ja_gerada#1' => {
+      'recusas_da_proposta_auto.rb#ja_gerada#1' => {
         espera: { motivo: 'proposta_ja_gerada', slug: 'gerar_proposta_seguro_auto' },
         dispara: lambda {
           cotacao_de_auto(proposta: { 'chave' => 'outra', 'estado' => 'gerada', 'plano' => 'completo', 'parcelas' => 1 })
           depois_da_cotacao_auto(proposta_do_auto, proposta_auto)
         }
       },
-      'gerar_proposta_seguro_auto.rb#convert_ja_tentado#1' => {
+      'recusas_da_proposta_auto.rb#convert_ja_tentado#1' => {
         espera: { motivo: 'proposta_auto_incerta', slug: 'gerar_proposta_seguro_auto' },
         dispara: lambda {
           cotacao_de_auto(proposta: { 'chave' => 'k', 'estado' => 'enviando', 'tentada_em' => Time.current.iso8601 })
           depois_da_cotacao_auto(proposta_do_auto, proposta_auto)
         }
       },
-      'gerar_proposta_seguro_auto.rb#em_andamento#1' => {
+      'recusas_da_proposta_auto.rb#em_andamento#1' => {
         espera: { motivo: 'proposta_auto_em_andamento', slug: 'gerar_proposta_seguro_auto' },
         dispara: lambda {
-          cotada = cotacao_de_auto
-          allow(Autonomia::Agents::Tools::Native::SeguroAuto::Gravacao).to receive(:gravar!)
-            .and_return({ cotacao: cotada, gravado: true, pdf: false })
-          allow_any_instance_of(Autonomia::Agents::CotacaoDeAuto).to receive(:with_lock).and_raise(ActiveRecord::LockWaitTimeout) # rubocop:disable RSpec/AnyInstance
+          cotacao_de_auto(proposta: { 'chave' => 'k', 'estado' => 'reservada', 'tentada_em' => Time.current.iso8601 })
           depois_da_cotacao_auto(proposta_do_auto, proposta_auto)
+        }
+      },
+      # T14 correção 1: a escolha do plano com a proposta deste carro sendo gerada agora (reserva de outra chamada).
+      'escolher_plano_seguro_auto.rb#proposta_em_curso#1' => {
+        espera: { motivo: 'proposta_auto_em_andamento', slug: 'escolher_plano_seguro_auto' },
+        dispara: lambda {
+          cotacao_de_auto(proposta: { 'chave' => 'k', 'estado' => 'enviando', 'tentada_em' => Time.current.iso8601 })
+          depois_da_cotacao_auto(Autonomia::Agents::Tools::Native::EscolherPlanoSeguroAuto, { 'plano' => 'completo' })
         }
       },
       # #3211: as recusas da cotação do Seguro Viagem, antes e depois da chamada à Universal.

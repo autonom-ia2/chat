@@ -12,12 +12,41 @@
 #
 # `dados_pessoais` é cifrado: a comparação é em Ruby, sobre as cotações com proposta da conversa (poucas). Nada aqui vai
 # a log nem ao modelo.
+#
+# A SITUAÇÃO DA PROPOSTA (T14 correção 1). `proposta` passa por quatro estados: `reservada` (a conferência passou e o PUT
+# vai sair), `enviando` (o convert vai sair ou está saindo), `incerta` (o convert falhou sem resposta certa: pode ter
+# saído) e `gerada`. Reserva ou `enviando` com `tentada_em` há menos de `EM_CURSO` é proposta EM CURSO (outra chamada
+# trabalhando: esperar); mais velha que isso, a chamada que a deixou morreu no meio e ela vale como `incerta` (a equipe
+# confere). Nenhuma das duas é devolvida como proposta guardada, e nenhuma deixa outra chamada fazer PUT ou convert.
+# `EM_CURSO` cobre a chamada mais lenta de cada etapa: o convert lê por até 30 s, e antes dele podem vir a abertura e a
+# entrada (token e login, até 11 s, `Justos::Requisicao`); o PUT, menos.
 module Autonomia::Agents::Tools::Native::SeguroAuto::PropostaNoMesmoCarro
   NOTAS = Autonomia::Agents::Tools::Native::SeguroAuto::FalhasDoAuto::NOTAS
   Ficha = Autonomia::Agents::Tools::Native::SeguroAuto::FichaDaCotacaoAuto
   CAMPOS = { 'placa' => ['placa', Ficha::PLACA_DA_JUSTOS], 'chassi' => ['chassi', Ficha::CHASSI_DA_JUSTOS] }.freeze
+  EM_CURSO = 60.seconds
+  RESERVADA = 'reservada'.freeze
+  ENVIANDO = 'enviando'.freeze
+  INCERTA = 'incerta'.freeze
+  GERADA = 'gerada'.freeze
 
   module_function
+
+  # -> :em_curso, :incerta ou :gerada (a proposta guardada, com ou sem link).
+  def situacao(proposta, agora = Time.current)
+    estado = proposta.to_h['estado']
+    return :gerada unless [RESERVADA, ENVIANDO, INCERTA].include?(estado)
+    return :incerta if estado == INCERTA
+
+    recente?(proposta.to_h['tentada_em'], agora) ? :em_curso : :incerta
+  end
+
+  def recente?(tentada_em, agora)
+    momento = Time.iso8601(tentada_em.to_s)
+    momento > agora - EM_CURSO
+  rescue ArgumentError
+    false
+  end
 
   # -> a cotação com a proposta deste carro (a própria, ou a mais antiga das outras), ou nil.
   def da(cotacao)

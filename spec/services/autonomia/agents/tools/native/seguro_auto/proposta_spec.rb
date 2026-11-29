@@ -97,4 +97,15 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroAuto::Proposta do
     expect(proposta.marcador).to include('estado' => 'enviando', 'chave' => proposta.chave)
     expect(proposta.gerada).to include('estado' => 'gerada', 'plano' => 'completo', 'parcelas' => 1, 'link' => nil)
   end
+
+  it 'a reserva leva a chave, o estado e a hora, sem dado pessoal; o contato vai à ficha na forma canônica (T14 correção 1)' do
+    travel_to Time.utc(2026, 11, 29, 15, 0, 0) do
+      expect(proposta.reserva).to eq('chave' => proposta.chave, 'estado' => 'reservada', 'tentada_em' => Time.current.iso8601)
+    end
+    expect(proposta.reserva.to_json).not_to include('guardado@exemplo.test', '31977776666')
+
+    cotacao.dados_pessoais = {}
+    expect(proposta(email: ' joana@exemplo.test ', telefone: '+55 (31) 99999-0000').contato)
+      .to eq('email' => 'joana@exemplo.test', 'telefone' => '31999990000')
+  end
 end

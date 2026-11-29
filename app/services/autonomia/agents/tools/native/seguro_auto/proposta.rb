@@ -78,15 +78,26 @@ class Autonomia::Agents::Tools::Native::SeguroAuto::Proposta
     cotacao.renovacao? ? corpo.merge('ci_code' => ci.to_s.strip) : corpo
   end
 
-  # O marcador do convert, gravado e commitado antes de a chamada sair (contrato T14, T10 correção 3). Sem dado pessoal.
+  # A reserva, gravada sob a trava antes do PUT, e o marcador do convert, gravado sob a trava antes de o convert sair
+  # (contrato T14, T10 correção 3; T14 correção 1). Sem dado pessoal.
+  def reserva
+    { 'chave' => chave, 'estado' => SeguroAuto::PropostaNoMesmoCarro::RESERVADA, 'tentada_em' => Time.current.iso8601 }
+  end
+
   def marcador
-    { 'chave' => chave, 'estado' => 'enviando', 'tentada_em' => Time.current.iso8601 }
+    { 'chave' => chave, 'estado' => SeguroAuto::PropostaNoMesmoCarro::ENVIANDO, 'tentada_em' => Time.current.iso8601 }
   end
 
   # A proposta gerada, ainda sem o link (ele vem depois, `link_do_app`). Sem dado pessoal.
   def gerada
-    { 'chave' => chave, 'estado' => 'gerada', 'plano' => plano, 'parcelas' => parcelas, 'gerada_em' => Time.current.iso8601,
-      'link' => nil }
+    { 'chave' => chave, 'estado' => SeguroAuto::PropostaNoMesmoCarro::GERADA, 'plano' => plano, 'parcelas' => parcelas,
+      'gerada_em' => Time.current.iso8601, 'link' => nil }
+  end
+
+  # O e-mail e o telefone usados nesta proposta, para a cotação guardar os que ela ainda não tem (T14 correção 1): a
+  # repetição que os omite cai neles e tem a mesma chave. Sem nunca trocar um valor já guardado (quem grava confere).
+  def contato
+    { 'email' => email.to_s.strip, 'telefone' => SeguroAuto::Chaves.telefone_canonico(telefone) }
   end
 
   private
