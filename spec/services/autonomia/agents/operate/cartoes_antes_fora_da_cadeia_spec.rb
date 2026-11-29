@@ -10,7 +10,11 @@ RSpec.describe 'Cartão antes da fala fora da cadeia de pedaços' do # rubocop:d
   let(:cloud) { create(:channel_whatsapp, account: account, provider: 'whatsapp_cloud', sync_templates: false, validate_provider_config: false) }
   let(:inbox) { cloud.inbox }
   let(:contact_inbox) { create(:contact_inbox, inbox: inbox, source_id: '5511900000000') }
-  let(:conversation) { create(:conversation, account: account, inbox: inbox, contact_inbox: contact_inbox, assignee: nil) }
+  # Lida do banco, como o Responder a recebe em produção (o job a busca): o `display_id` vem de um gatilho do banco e o
+  # `Conversation#load_attributes_created_by_db_triggers` o grava no objeto recém-criado, que fica sujo, e o `with_lock`
+  # recusa registro com mudança não salva (CI 226bb57acb). Nos outros specs do Responder a conversa é salva antes (a
+  # mensagem do cliente criada no `let!` a atualiza) ou relida (`reload`).
+  let(:conversation) { create(:conversation, account: account, inbox: inbox, contact_inbox: contact_inbox, assignee: nil).reload }
   let(:agent_bot) { create(:agent_bot, account: account) }
   let(:agent) { criar_principal(account) }
   let(:agent_inbox) { Autonomia::Agents::AgentInbox.create!(agent: agent, inbox: inbox, account: account, agent_bot: agent_bot) }
