@@ -4291,7 +4291,7 @@
             "ROTULO": "CNPJ da corretora",
             "AJUDA": "Pode escrever só os números ou com pontos, barra e traço.",
             "ERRO": "Escreva o CNPJ da corretora.",
-            "INCOMPLETO": "O CNPJ tem 14 números (nos CNPJs novos, números e letras). Confira e escreva de novo.",
+            "INCOMPLETO": "Falta ou sobra algum número no CNPJ. Confira e escreva de novo.",
             "GUARDADO": "CNPJ guardado com segurança"
           },
           "COMISSAO": {
@@ -4302,6 +4302,7 @@
             "SALVANDO": "Salvando a comissão…",
             "SALVA": "Comissão salva: {percentual}%.",
             "MENOR": "Preço mais baixo para o cliente",
+            "MAIOR": "Preço mais alto para o cliente",
             "NAO_CONFIRMOU": "Não deu para confirmar a troca agora. A comissão mostrada é a que está guardada.",
             "CONFIRA": "Não deu para confirmar a troca agora. Feche e abra de novo para conferir a comissão guardada."
           },

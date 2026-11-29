@@ -122,15 +122,15 @@ RSpec.describe 'Autonomia agente contratado: acesso da corretora na Justos e com
     # A Receita emite CNPJ com letras desde julho de 2026 (a Justos ainda precisa confirmar que aceita).
     it 'CNPJ com letras: vai à Justos e é gravado em maiúsculas, sem pontos, barra e traço', :aggregate_failures do
       login_com_letras = stub_request(:post, login_url)
-                         .with(body: { 'token' => 'jwt-teste', 'brokerId' => 'corretora-teste', 'cpf_cnpj' => 'AB12CD34000184' })
+                         .with(body: { 'token' => 'jwt-teste', 'brokerId' => 'corretora-teste', 'cpf_cnpj' => 'AAAAAAAAAAAA11' })
                          .to_return(status: 200, body: { 'token' => 'bearer-teste' }.to_json)
 
-      post acesso_url, params: { broker_id: 'corretora-teste', cnpj: 'ab.12c.d34/0001-84' }, headers: admin.create_new_auth_token,
+      post acesso_url, params: { broker_id: 'corretora-teste', cnpj: 'aa.aaa.aaa/aaaa-11' }, headers: admin.create_new_auth_token,
                        as: :json
 
       expect(response).to have_http_status(:ok)
       expect(login_com_letras).to have_been_requested.once
-      expect(agente.reload.acesso_da_seguradora.senha).to eq('AB12CD34000184')
+      expect(agente.reload.acesso_da_seguradora.senha).to eq('AAAAAAAAAAAA11')
     end
 
     it 'login recusado pela Justos: 200 recusado, sem comissão na resposta e nada gravado' do

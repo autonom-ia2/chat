@@ -35,10 +35,10 @@ RSpec.describe Autonomia::Seguradoras::Justos::Conferencia do
 
   it 'CNPJ com letras (Receita, desde julho de 2026): vai à Justos em maiúsculas, sem pontuação' do
     login = stub_request(:post, login_url)
-            .with(body: { 'token' => 'jwt-teste', 'brokerId' => 'corretora-teste', 'cpf_cnpj' => 'AB12CD34000184' })
+            .with(body: { 'token' => 'jwt-teste', 'brokerId' => 'corretora-teste', 'cpf_cnpj' => 'AAAAAAAAAAAA11' })
             .to_return(status: 200, body: { 'token' => 'bearer-teste' }.to_json)
 
-    resultado = described_class.new({ 'broker_id' => 'corretora-teste', 'cnpj' => 'ab.12c.d34/0001-84' }).call
+    resultado = described_class.new({ 'broker_id' => 'corretora-teste', 'cnpj' => 'aa.aaa.aaa/aaaa-11' }).call
 
     expect(resultado).to eq(estado: 'ok', motivo: nil, capacidades: {})
     expect(login).to have_been_requested.once

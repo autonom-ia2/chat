@@ -4291,7 +4291,7 @@
             "ROTULO": "Brokerage CNPJ",
             "AJUDA": "You can write only the digits or with dots, slash and dash.",
             "ERRO": "Write the brokerage CNPJ.",
-            "INCOMPLETO": "The CNPJ has 14 digits (new CNPJs have digits and letters). Check it and write it again.",
+            "INCOMPLETO": "A digit is missing or extra in the CNPJ. Check it and write it again.",
             "GUARDADO": "CNPJ stored securely"
           },
           "COMISSAO": {
@@ -4302,6 +4302,7 @@
             "SALVANDO": "Saving the commission…",
             "SALVA": "Commission saved: {percentual}%.",
             "MENOR": "Lowest price for the customer",
+            "MAIOR": "Highest price for the customer",
             "NAO_CONFIRMOU": "The change could not be confirmed right now. The commission shown is the stored one.",
             "CONFIRA": "The change could not be confirmed right now. Close and open again to check the stored commission."
           },

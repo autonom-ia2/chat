@@ -36,17 +36,19 @@ export const erroDoContratado = (t, erro) => {
 };
 
 // #3273 — as opções da comissão da corretora (ChoiceSelect, nunca <select>): um ponto percentual inteiro por opção, da
-// mínima à máxima da faixa, com o rótulo do i18n do modelo ("10%"). A mínima leva a dica `dicaDaMenor` (a comissão entra
-// no preço: a menor é o seguro mais barato para o cliente).
+// mínima à máxima da faixa, com o rótulo do i18n do modelo ("10%"). A mínima leva a dica `dicaDaMenor` e a máxima a
+// `dicaDaMaior` (a comissão entra no preço: a menor é o seguro mais barato para o cliente, a maior o mais caro).
 export const opcoesDaComissao = (
   t,
-  { rotulo, dicaDaMenor },
+  { rotulo, dicaDaMenor, dicaDaMaior },
   { minima, maxima }
 ) =>
   Array.from({ length: maxima - minima + 1 }, (_, indice) => {
     const percentual = minima + indice;
     const opcao = { value: percentual, label: t(rotulo, { percentual }) };
-    return percentual === minima ? { ...opcao, hint: t(dicaDaMenor) } : opcao;
+    if (percentual === minima) return { ...opcao, hint: t(dicaDaMenor) };
+    if (percentual === maxima) return { ...opcao, hint: t(dicaDaMaior) };
+    return opcao;
   });
 
 // #3273 — o CNPJ como o servidor o guarda: só letras maiúsculas e dígitos, sem pontos, barra e traço (desde julho de

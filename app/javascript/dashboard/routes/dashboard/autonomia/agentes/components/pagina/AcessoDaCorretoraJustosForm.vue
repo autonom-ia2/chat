@@ -82,6 +82,7 @@ const opcoesComissao = computed(() =>
     {
       rotulo: `${prefixo}.ACESSO.COMISSAO.OPCAO`,
       dicaDaMenor: `${prefixo}.ACESSO.COMISSAO.MENOR`,
+      dicaDaMaior: `${prefixo}.ACESSO.COMISSAO.MAIOR`,
     },
     COMISSAO_DA_JUSTOS
   )

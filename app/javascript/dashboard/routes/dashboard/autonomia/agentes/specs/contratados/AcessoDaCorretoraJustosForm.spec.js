@@ -24,12 +24,12 @@ const api = vi.hoisted(() => ({
 vi.mock('dashboard/api/autonomia/contratados', () => ({ default: api }));
 
 const P = 'AGENTS.CONTRATADOS.JUSTOS.ACESSO';
-// Dados inventados (o repositório é público): ID fictício; CNPJs gerados aqui, com dígito verificador válido e sem
-// empresa conhecida por trás (um só de números e um com letras, o formato novo da Receita).
+// Dados inventados (o repositório é público): ID fictício e CNPJs claramente falsos, um só de números e um com letras
+// (o formato novo da Receita). A tela confere só o tamanho, não o dígito verificador.
 const BROKER = '000123';
-const CNPJ_COM_PONTOS = '24.713.568/0001-18';
-const CNPJ = '24713568000118';
-const CNPJ_COM_LETRAS = 'ab.12c.d34/0001-84';
+const CNPJ_COM_PONTOS = '11.111.111/1111-11';
+const CNPJ = '11111111111111';
+const CNPJ_COM_LETRAS = 'aa.aaa.aaa/aaaa-11';
 
 const OK = {
   seguradora: 'justos',
@@ -120,10 +120,11 @@ describe('AcessoDaCorretoraJustosForm (#3273)', () => {
     expect(escolha.props('options').map(opcao => opcao.value)).toEqual([
       10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25,
     ]);
-    // A comissão entra no preço: só a menor leva a dica de preço mais baixo.
+    // A comissão entra no preço: a menor leva a dica de preço mais baixo, a maior a de preço mais alto.
     const comDica = escolha.props('options').filter(opcao => opcao.hint);
     expect(comDica).toEqual([
       expect.objectContaining({ value: 10, hint: `${P}.COMISSAO.MENOR` }),
+      expect.objectContaining({ value: 25, hint: `${P}.COMISSAO.MAIOR` }),
     ]);
     expect(escolha.props('variante')).toBe('campo');
     wrapper.unmount();
@@ -184,7 +185,7 @@ describe('AcessoDaCorretoraJustosForm (#3273)', () => {
 
     expect(api.conferirAcesso).toHaveBeenCalledWith(9, {
       broker_id: BROKER,
-      cnpj: 'AB12CD34000184',
+      cnpj: 'AAAAAAAAAAAA11',
       comissao_percentual: 10,
     });
     wrapper.unmount();
@@ -192,7 +193,7 @@ describe('AcessoDaCorretoraJustosForm (#3273)', () => {
 
   it('ID vazio e CNPJ sem os 14 números não chamam o servidor', async () => {
     const wrapper = montar();
-    await digitar('[data-acesso-cnpj]', '00.000.000/0001');
+    await digitar('[data-acesso-cnpj]', '11.111.111/1111');
     await conferir();
 
     expect(api.conferirAcesso).not.toHaveBeenCalled();

@@ -38,6 +38,7 @@ const opcoes = computed(() =>
     {
       rotulo: `${props.prefixo}.ACESSO.COMISSAO.OPCAO`,
       dicaDaMenor: `${props.prefixo}.ACESSO.COMISSAO.MENOR`,
+      dicaDaMaior: `${props.prefixo}.ACESSO.COMISSAO.MAIOR`,
     },
     props.faixa
   )
