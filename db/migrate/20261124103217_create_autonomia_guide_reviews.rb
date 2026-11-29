@@ -6,7 +6,9 @@
 # ler agora (300, mais 300 a cada "ler as que faltam"); `resultados` guarda, por conversa lida, só o id, o número,
 # o motivo e a categoria. O texto das mensagens não fica aqui.
 class CreateAutonomiaGuideReviews < ActiveRecord::Migration[7.2]
-  ANDANDO = "status IN ('na_fila', 'rodando')".freeze
+  # Escrito na forma em que o Postgres devolve o predicado. Com `status IN (...)`, o banco das migrations e o banco
+  # carregado do schema.rb guardam textos diferentes, e o "Migrations do lote" acusa estrutura diferente.
+  ANDANDO = "((status)::text = ANY (ARRAY[('na_fila'::character varying)::text, ('rodando'::character varying)::text]))".freeze
 
   def change
     create_table :autonomia_guide_reviews do |t|
