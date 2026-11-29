@@ -3508,6 +3508,28 @@
      ],
      "revisar": false,
      "nota": "#3211. requer = portão da tela em GUIDE_ROUTE_FEATURES. A rota do modelo leva :modelo, então o Me leve até lá abre Criar agente."
+    },
+    {
+     "id": "11.16",
+     "titulo": "Contratar o agente pronto que vende seguro auto",
+     "para_que_serve": "Contratar o agente que vende o seguro auto anual da Justos sozinho: os dados da corretora, o ID e o CNPJ na Justos, a comissão e o canal.",
+     "publico": "admin",
+     "prioridade": "P2",
+     "assuntos": [],
+     "rotas": [
+      "autonomia_contratado_justos"
+     ],
+     "me_leve_ate_la": {
+      "rota": "autonomia_contratado_justos",
+      "destaque": null
+     },
+     "requer": "agente_seguro_auto_justos",
+     "prints": [],
+     "fontes": [
+      "porques: Contratar o agente pronto de Seguro Auto Justos"
+     ],
+     "revisar": false,
+     "nota": "#3273. requer = portão da tela em GUIDE_ROUTE_FEATURES. A rota do Justos é fixa (sem :modelo), então o Me leve até lá abre a página do modelo."
     }
    ]
   },
