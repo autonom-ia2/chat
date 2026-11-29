@@ -25,8 +25,11 @@ module Autonomia::Agents::Tools::Native::SeguroAuto::Segurado
   # O prefixo dos nomes de parâmetro em `faltando` e de quem é o dado, no texto ao modelo.
   PAPEIS = { segurado: { prefixo: '', de_quem: 'do segurado' },
              condutor_principal: { prefixo: 'condutor_principal.', de_quem: 'do condutor principal' } }.freeze
-  NOMES_DOS_CAMPOS = { 'nome' => 'nome completo', 'data_nascimento' => 'data de nascimento (AAAA-MM-DD)',
-                       'sexo' => 'sexo como está no documento (M ou F)' }.freeze
+  # O que pedir ao cliente, em palavra de gente; o formato vai só junto do nome do parâmetro (`FORMATOS`), para o modelo
+  # não repetir "AAAA-MM-DD" ou "M ou F" na pergunta ao cliente leigo.
+  NOMES_DOS_CAMPOS = { 'nome' => 'nome completo', 'data_nascimento' => 'data de nascimento', 'sexo' => 'sexo' }.freeze
+  FORMATOS = { 'nome' => '', 'data_nascimento' => ' em AAAA-MM-DD', 'sexo' => ' como M ou F, como está no documento' }.freeze
+  FORMATO_DA_DATA = '%Y-%m-%d'.freeze
 
   module_function
 
@@ -66,11 +69,20 @@ module Autonomia::Agents::Tools::Native::SeguroAuto::Segurado
       'sexo' => achado['sexo'] || sexo_digitado(digitados['sexo']) }
   end
 
-  # AAAA-MM-DD de verdade e não no futuro; outra coisa é como não ter dito. `ArgumentError` cobre o `Date::Error` (que
-  # herda dele) e o texto acima de 128 caracteres, que o `Date.iso8601` recusa com `ArgumentError` puro.
+  # AAAA-MM-DD de verdade e não no futuro; outra coisa é como não ter dito. A comparação com `hoje` fica fora do
+  # `rescue`: `hoje` nulo é erro de programação e tem de subir, não virar "data faltando" em laço.
   def data_digitada(texto, hoje)
-    data = Date.iso8601(texto.to_s.strip)
-    data <= hoje ? data : nil
+    data = data_iso(texto.to_s.strip)
+    data if data && data <= hoje
+  end
+
+  # Só a forma completa AAAA-MM-DD. O `Date.iso8601` aceitaria as formas reduzidas do ISO 8601 ('--03-15' com o ano do
+  # relógio do servidor, '2004-336', '20041201'): o nascimento cairia no ano corrente, a idade sairia 0 e o `under_24`
+  # e o preço errados, sem erro nenhum. A volta ao texto (`iso8601 == texto`) recusa '2004-1-5' e '+2004-12-01', que o
+  # `strptime` aceita. `ArgumentError` cobre o `Date::Error` (que herda dele).
+  def data_iso(texto)
+    data = Date.strptime(texto, FORMATO_DA_DATA)
+    data.iso8601 == texto ? data : nil
   rescue ArgumentError
     nil
   end
@@ -89,8 +101,9 @@ module Autonomia::Agents::Tools::Native::SeguroAuto::Segurado
   def falta(faltando, papel)
     nomes = faltando.map { |campo| NOMES_DOS_CAMPOS.fetch(campo) }.join(', ')
     parametros = faltando.map { |campo| "#{papel[:prefixo]}#{campo}" }
-    texto = "A Justos não achou pelo CPF #{papel[:de_quem]}: #{nomes}. Peça ao cliente só isso, sem dizer o que foi " \
-            "achado, e chame de novo com #{parametros.map { |campo| "`#{campo}`" }.join(', ')}."
+    com_formato = faltando.map { |campo| "`#{papel[:prefixo]}#{campo}`#{FORMATOS.fetch(campo)}" }.join(', ')
+    texto = "A Justos não achou pelo CPF #{papel[:de_quem]}: #{nomes}. Peça ao cliente só isso, do jeito que ele quiser " \
+            "dizer e sem dizer o que foi achado, e chame de novo com #{com_formato}."
     SeguroAuto::Falta.new(codigo: 'dados_do_segurado', texto: texto, faltando: parametros)
   end
 

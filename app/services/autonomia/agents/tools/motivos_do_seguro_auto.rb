@@ -14,19 +14,23 @@ module Autonomia::Agents::Tools::MotivosDoSeguroAuto
                            'o modelo pede só o que faltou',
     'fora_do_perfil' => 'o carro ou o uso está fora do perfil da Justos (FIPE, idade, aplicativo, modificação e afins); nota à equipe',
     'veiculo_nao_encontrado' => 'a Justos não achou o carro pela placa ou pelo chassi informado; o modelo pede para conferir',
-    'veiculo_sem_fipe' => 'a Justos achou o carro, mas sem versão FIPE com preço; nada foi cotado e o agente passa a conversa',
+    'veiculo_sem_fipe' => 'a Justos achou o carro, mas sem versão FIPE com preço ou sem o ano do modelo; nada foi cotado e o ' \
+                          'agente passa a conversa',
     'veiculo_modificado' => 'a Justos recusou a cotação porque o carro tem modificação; nota à equipe e o agente passa a conversa',
     # As recusas de `simular_seguro_auto`, `escolher_plano_seguro_auto` e `gerar_proposta_seguro_auto`, que leem a
     # última cotação de auto deste agente na conversa.
     'sem_cotacao_auto' => 'a conversa ainda não tem cotação de auto deste agente; o modelo cota primeiro',
     'plano_auto_inexistente' => 'o modelo pediu uma chave de plano que a última cotação de auto da conversa não tem',
     'cotacao_auto_vencida' => 'a cotação de auto da conversa passou da validade da Justos; o modelo cota de novo',
-    # As recusas de `gerar_proposta_seguro_auto`; em todas, nenhuma proposta foi enviada à Justos.
+    # As recusas de `gerar_proposta_seguro_auto`; em todas, nenhuma proposta foi enviada à Justos, menos na
+    # `proposta_auto_incerta`, em que ela pode ter saído.
     'parcelas_invalidas' => 'o número de parcelas da proposta está fora do que o plano aceita',
     'falta_codigo_ci' => 'a proposta de renovação veio sem o código CI da apólice anterior; o modelo pede a apólice',
     'resumo_nao_confirmado' => 'o modelo pediu a proposta sem o cliente ter confirmado o resumo; nada foi enviado à Justos',
     'proposta_ja_gerada' => 'a proposta desta cotação já foi gerada com outros dados; a Justos não cancela pela API e a equipe confere',
     'proposta_recusada' => 'a Justos recusou a proposta depois do resumo confirmado; nada foi emitido e a equipe confere',
+    'proposta_auto_incerta' => 'o convert da proposta falhou sem resposta certa da Justos (rede, tempo ou 5xx); a proposta ' \
+                               'pode ter saído, nada foi repetido e a equipe confere no portal',
     'proposta_auto_em_andamento' => 'outra chamada está gerando a proposta desta cotação de auto e a espera pelo lock passou do tempo'
   }.freeze
 end

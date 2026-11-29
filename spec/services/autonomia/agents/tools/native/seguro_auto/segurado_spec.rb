@@ -108,9 +108,27 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroAuto::Segurado do
 
     expect(montar(digitados: { 'data_nascimento' => '15/03/1985' }).last.faltando).to eq(%w[data_nascimento])
     expect(montar(digitados: { 'data_nascimento' => '2027-01-01' }).last.faltando).to eq(%w[data_nascimento])
-    # Acima de 128 caracteres o `Date.iso8601` levanta `ArgumentError` puro, não `Date::Error`.
     expect(montar(digitados: { 'data_nascimento' => "nasci em 15 de março de 1985 #{'x' * 200}" }).last.faltando)
       .to eq(%w[data_nascimento])
+    # Formas reduzidas do ISO 8601 ('--03-15' pegaria o ano do relógio do servidor) e AAAA-MM-DD sem os zeros.
+    ['--03-15', '20041201', '2004-336', '2004-1-5', '+2004-12-01', '2004-02-30'].each do |data|
+      expect(montar(digitados: { 'data_nascimento' => data }).last.faltando).to eq(%w[data_nascimento])
+    end
+  end
+
+  it 'hoje nulo é erro de programação e sobe, não vira data faltando' do
+    responder_cpf(achado.except('birthday'))
+
+    expect { montar(hoje: nil, digitados: { 'data_nascimento' => '1990-01-02' }) }.to raise_error(ArgumentError)
+  end
+
+  it 'a falta separa o que pedir ao cliente do formato do parâmetro' do
+    responder_cpf({ 'message' => 'not found' }, status: 404)
+
+    texto = montar.last.texto
+
+    expect(texto).to include('nome completo, data de nascimento, sexo. Peça ao cliente só isso, do jeito que ele quiser dizer')
+    expect(texto).to include('`data_nascimento` em AAAA-MM-DD', '`sexo` como M ou F')
   end
 
   it 'CPF ausente, vazio, só pontuação, sem 11 dígitos ou com verificador errado: falta o cpf, sem chamar a Justos' do

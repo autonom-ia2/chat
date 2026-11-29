@@ -152,11 +152,35 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroAuto::FalhasDoAuto do
       expect(notas.count).to eq(2)
     end
 
-    it 'as outras falhas do convert seguem como em tratar' do
-      expect(propor('indisponivel')).to eq(described_class::TEXTO_INDISPONIVEL)
+    it 'acesso recusado e carro modificado no convert seguem como em tratar (a Justos disse que não aceitou)' do
       expect(propor('acesso_recusado')).to eq(described_class::TEXTO_PASSAR)
-      expect(notas.pluck(:content)).to contain_exactly(I18n.t('autonomia.contratados.justos.notas.indisponivel'),
-                                                       I18n.t('autonomia.contratados.justos.notas.acesso_recusado'))
+      expect(propor('veiculo_modificado')).to eq(described_class::TEXTO_MODIFICADO)
+      expect(acesso.reload.estado).to eq('recusado')
+    end
+
+    it 'convert com timeout: nota, sem texto de tentar de novo' do
+      expect(Autonomia::Agents::Tools::Recusa).to receive(:registrar)
+        .with('proposta_auto_incerta', hash_including(slug: 'gerar_proposta_seguro_auto', conversa: conversa.id)).twice
+
+      textos = Array.new(2) { propor('indisponivel') }
+
+      expect(textos.uniq).to eq([described_class::TEXTO_PROPOSTA_INCERTA])
+      expect(textos.first).not_to include(described_class::TEXTO_INDISPONIVEL, 'Tente')
+      expect(textos.first).to include('Não tente de novo')
+      expect(notas.pluck(:content)).to eq([I18n.t('autonomia.contratados.justos.notas.proposta_incerta')])
+      expect(acesso.reload.estado).to eq('ok')
+    end
+
+    it 'convert incerto em outra cotação da conversa vira outra nota' do
+      propor('indisponivel')
+      propor('indisponivel', cotacao_id: 12)
+
+      expect(notas.count).to eq(2)
+    end
+
+    it 'sem cotacao_id é erro de programação' do
+      expect { propor('pedido_invalido', cotacao_id: nil) }.to raise_error(ArgumentError)
+      expect(notas.count).to eq(0)
     end
   end
 

@@ -2284,6 +2284,7 @@ pt_BR:
           indisponivel: "O sistema da Justos não respondeu e o agente não conseguiu concluir esta etapa. Assuma esta conversa ou tente de novo mais tarde."
           proposta_recusada: "A Justos recusou a proposta do seguro auto depois que o cliente confirmou o resumo, e nada foi emitido. Código da recusa: %{codigo}. Confira no portal da Justos e assuma esta conversa."
           sem_codigo: "pedido não enviado à Justos"
+          proposta_incerta: "A Justos não confirmou a proposta do seguro auto (sem resposta ou erro do sistema depois do envio), e ela pode ter sido criada assim mesmo. O agente não tentou de novo. Confira no portal da Justos antes de refazer e assuma esta conversa."
           proposta_ja_gerada: "O cliente pediu para mudar dados depois que a proposta do seguro auto já tinha sido gerada. A Justos não cancela proposta pela API, então uma nova NÃO foi gerada. Confira no portal da Justos e assuma esta conversa."
           fora_do_perfil: "Fora do perfil Justos: %{motivo}. O agente não cotou e passou a conversa para a equipe."
         # Os motivos que a nota acima diz.

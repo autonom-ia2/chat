@@ -10,7 +10,9 @@
 #
 # Placa ou chassi que a Justos não acha volta como `Falta('veiculo_nao_encontrado')` (R-P17); com os dois na chamada, a
 # placa não achada ainda tenta o chassi (o cliente não repete o que já deu). Carro achado sem nenhuma versão FIPE com
-# preço é `Falta('veiculo_sem_fipe')`, que manda passar para a equipe: outra conduta, outro código. As outras falhas da
+# preço, ou sem o ano do modelo, é `Falta('veiculo_sem_fipe')`, que manda passar para a equipe: outra conduta, outro
+# código. Sem o ano do modelo a cotação iria sem `vehicle_model_year` e voltaria 400 genérico, e o modelo pediria para
+# conferir placa, CPF e CEP, que não são o problema; e o 0 km nunca seria perguntado. As outras falhas da
 # Justos sobem como `Justos::Cliente::Erro`, para a ferramenta tratar (`FalhasDoAuto`). O carro devolvido não tem placa
 # nem chassi (a coluna `veiculo` da cotação não leva dado pessoal).
 module Autonomia::Agents::Tools::Native::SeguroAuto::VeiculoDoAuto
@@ -32,6 +34,8 @@ module Autonomia::Agents::Tools::Native::SeguroAuto::VeiculoDoAuto
                              'dois no documento do carro e chame de novo.',
     sem_versao: 'A Justos achou o carro, mas sem versão FIPE com preço, e não dá para cotar por aqui. Passe a conversa ' \
                 'para a equipe, sem mostrar o erro.',
+    sem_ano: 'A Justos achou o carro, mas sem o ano do modelo, e não dá para cotar por aqui. Passe a conversa para a ' \
+             'equipe, sem mostrar o erro.',
     versao_fipe: 'Esta placa tem mais de uma versão. Mostre a lista curta de `versoes` ao cliente, pergunte qual é a dele ' \
                  'e chame de novo com o número escolhido em `versao_fipe`.',
     zero_km: 'O carro é do ano atual ou do próximo. Pergunte só se ele é 0 km e chame de novo com `zero_km`.',
@@ -51,7 +55,7 @@ module Autonomia::Agents::Tools::Native::SeguroAuto::VeiculoDoAuto
     return [nil, falta] if falta
 
     versoes = com_preco(dados['fipes_info'])
-    falta = barreira_da_idade(dados, hoje) || barreira_das_versoes(versoes)
+    falta = barreira_da_idade(dados, hoje) || barreira_do_ano(dados) || barreira_das_versoes(versoes)
     return [nil, falta] if falta
 
     escolher(dados, versoes, versao_fipe, zero_km, hoje)
@@ -93,6 +97,13 @@ module Autonomia::Agents::Tools::Native::SeguroAuto::VeiculoDoAuto
     fora_do_perfil('idade')
   end
 
+  # Depois da idade (a fabricação acima de 20 anos já diz "fora do perfil", com nota): sem ano do modelo inteiro e
+  # positivo não há cotação.
+  def barreira_do_ano(dados)
+    ano_modelo = inteiro(dados['model_year'])
+    falta('veiculo_sem_fipe', :sem_ano) unless ano_modelo&.positive?
+  end
+
   def barreira_das_versoes(versoes)
     return falta('veiculo_sem_fipe', :sem_versao) if versoes.empty?
 
@@ -131,8 +142,9 @@ module Autonomia::Agents::Tools::Native::SeguroAuto::VeiculoDoAuto
   end
 
   # Carro de ano anterior ao atual nunca é 0 km; do ano atual ou do próximo, só o cliente diz (nil = ainda não disse).
+  # O ano do modelo já foi conferido (`barreira_do_ano`).
   def zero_km_de(ano_modelo, zero_km, hoje)
-    return false if ano_modelo.nil? || ano_modelo < hoje.year
+    return false if ano_modelo < hoje.year
     return true if SIM.include?(zero_km)
 
     false if NAO.include?(zero_km)

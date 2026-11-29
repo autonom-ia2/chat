@@ -40,6 +40,9 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroAuto::Chaves do
 
     expect(described_class.da_proposta(**com_ci, telefone: '+55 (31) 99999-0000')).to eq(base)
     expect(described_class.da_proposta(**com_ci, telefone: '5531999990000')).to eq(base)
+    # Zero de operadora e prefixo internacional: nenhum DDD começa com 0.
+    expect(described_class.da_proposta(**com_ci, telefone: '031 99999-0000')).to eq(base)
+    expect(described_class.da_proposta(**com_ci, telefone: '0055 31 99999-0000')).to eq(base)
     expect(described_class.da_proposta(**com_ci, parcelas: '10')).to eq(base)
     expect(described_class.da_proposta(**com_ci, ci: ' CI-1 ')).to eq(base)
     expect(described_class.da_proposta(**com_ci, ci: 'ci-1')).to eq(base)

@@ -913,7 +913,15 @@ onde=#{e[:onde]} motivo=#{motivo} faltando=#{campos} detalhe=#{Regexp.escape(e[:
         dispara: lambda {
           erro = Autonomia::Seguradoras::Justos::Cliente::Erro.new('pedido_invalido', mensagem_da_seguradora: 'recusada', status: 422)
           Autonomia::Agents::Tools::Native::SeguroAuto::FalhasDoAuto
-            .tratar_proposta(erro, acao: 'gerar_proposta_seguro_auto', agent: agent, conversation: conversation)
+            .tratar_proposta(erro, acao: 'gerar_proposta_seguro_auto', agent: agent, conversation: conversation, cotacao_id: 1)
+        }
+      },
+      'falhas_do_auto.rb#proposta_incerta#1' => {
+        espera: { motivo: 'proposta_auto_incerta', slug: 'gerar_proposta_seguro_auto' },
+        dispara: lambda {
+          erro = Autonomia::Seguradoras::Justos::Cliente::Erro.new('indisponivel')
+          Autonomia::Agents::Tools::Native::SeguroAuto::FalhasDoAuto
+            .tratar_proposta(erro, acao: 'gerar_proposta_seguro_auto', agent: agent, conversation: conversation, cotacao_id: 1)
         }
       },
       # #3211: as recusas da cotação do Seguro Viagem, antes e depois da chamada à Universal.

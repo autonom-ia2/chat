@@ -213,6 +213,25 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroAuto::VeiculoDoAuto do
     expect(falta.texto).to include('Passe a conversa para a equipe')
   end
 
+  it 'consulta sem model_year: passa para a equipe, sem cotar' do
+    [consulta.except('model_year'), consulta.merge('model_year' => ''), consulta.merge('model_year' => 0),
+     consulta.except('model_year', 'manufacturing_year')].each do |corpo|
+      responder_placa(corpo)
+
+      veiculo, falta = resolver(zero_km: false)
+
+      expect(veiculo).to be_nil
+      expect(falta).to have_attributes(codigo: 'veiculo_sem_fipe', faltando: [])
+      expect(falta.texto).to include('sem o ano do modelo', 'Passe a conversa para a equipe')
+    end
+  end
+
+  it 'sem model_year mas fabricado há 21 anos: fora_do_perfil vem antes' do
+    responder_placa(consulta.except('model_year').merge('manufacturing_year' => hoje.year - 21))
+
+    expect(resolver.last).to have_attributes(codigo: 'fora_do_perfil', extra: { 'motivo' => 'idade' })
+  end
+
   it 'versão sem fipe_price não passa a barreira' do
     caras = [{ 'fipe_code' => '009999-0', 'description' => 'Importado V8', 'fipe_price' => nil },
              { 'fipe_code' => '009998-0', 'description' => 'Importado V12', 'fipe_price' => 'consulte' }]

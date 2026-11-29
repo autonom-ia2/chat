@@ -4,8 +4,9 @@
 # (uma por conversa e ação, pela chave da nota), registra a recusa em `Tools::Recusa` e devolve ao modelo o texto que
 # ele deve seguir. Tudo chega por argumento; não é incluído nas ferramentas.
 #
-# NUNCA LEVANTA por causa da nota ou do registro (`NotaNaHora` e `Recusa` já não levantam). A única exceção é erro de
-# programação: `nota_fora_do_perfil` com motivo fora de `MOTIVOS_DO_PERFIL`. O valor que vem do modelo (o parâmetro
+# NUNCA LEVANTA por causa da nota ou do registro (`NotaNaHora` e `Recusa` já não levantam). As únicas exceções são erro
+# de programação: `nota_fora_do_perfil` com motivo fora de `MOTIVOS_DO_PERFIL` e `tratar_proposta` sem `cotacao_id`
+# (sem ele a nota da recusa de uma cotação nova da conversa não sairia). O valor que vem do modelo (o parâmetro
 # `fora_do_perfil`) é conferido antes pela ferramenta (`PedidoDoAuto`, T12) e nunca chega cru aqui. A gravação do acesso
 # recusado é de melhor esforço e resgata só `ActiveRecord::ActiveRecordError` (R-P18). A mensagem curta da Justos
 # (`pedido_invalido`) vai só ao modelo, rotulada como dado externo: nunca a log nem à nota. O texto ao modelo não traz
@@ -13,7 +14,9 @@
 #
 # Placa, chassi ou CPF que a Justos não acha (`nao_encontrado`) não chegam aqui: `VeiculoDoAuto` e `Segurado` os
 # devolvem como `Falta` (R-P17). O 4xx da proposta (`tratar_proposta`) vem depois do resumo confirmado: vira
-# `proposta_recusada` com nota e não pede correção de dado.
+# `proposta_recusada` com nota e não pede correção de dado. A falha do convert sem resposta certa (rede, 5xx, tempo de
+# leitura) vira `proposta_auto_incerta`: a proposta pode ter saído na Justos, que não cancela nem consulta pela API, e
+# por isso o texto nunca manda tentar de novo.
 module Autonomia::Agents::Tools::Native::SeguroAuto::FalhasDoAuto
   Codigos = Autonomia::Seguradoras::Justos::Codigos
   NOTAS = 'autonomia.contratados.justos.notas'.freeze
@@ -37,6 +40,12 @@ module Autonomia::Agents::Tools::Native::SeguroAuto::FalhasDoAuto
   TEXTO_PROPOSTA_RECUSADA = 'A Justos recusou a proposta, e ela não saiu. O cliente já confirmou o resumo: não peça para ' \
                             'ele corrigir dados e não tente de novo. Diga em uma frase que a Justos não aprovou a proposta ' \
                             'com esses dados e passe a conversa para a equipe, sem mostrar o erro.'.freeze
+  TEXTO_PROPOSTA_INCERTA = 'O sistema da Justos não confirmou a proposta, e ela pode ter saído assim mesmo. Não tente de ' \
+                           'novo. Diga em uma frase que a equipe vai conferir a proposta e passe a conversa para a equipe, ' \
+                           'sem mostrar o erro.'.freeze
+  # As falhas do convert em que a Justos respondeu que NÃO aceitou (a proposta certamente não saiu). Qualquer outra
+  # (`indisponivel`: rede, tempo de leitura, 5xx, resposta ilegível, token do parceiro fora) é incerta.
+  SEM_PROPOSTA = [Codigos::ACESSO_RECUSADO, Codigos::VEICULO_MODIFICADO].freeze
 
   module_function
 
@@ -50,14 +59,19 @@ module Autonomia::Agents::Tools::Native::SeguroAuto::FalhasDoAuto
     end
   end
 
-  # A falha do convert: o 4xx vira `proposta_recusada` (nota com o código da recusa, que é o status HTTP guardado no
-  # `Cliente::Erro`, sem a mensagem da Justos, e passar); as outras, como em `tratar`. `cotacao_id` entra na chave da
-  # nota: a recusa de uma cotação nova da mesma conversa (o cliente cotou de novo) tem nota nova, como na compra do
-  # Seguro Viagem (#3268).
-  def tratar_proposta(erro, acao:, agent:, conversation:, cotacao_id: nil)
-    return tratar(erro, acao: acao, agent: agent, conversation: conversation) unless erro.codigo == Codigos::PEDIDO_INVALIDO
+  # A falha do CONVERT, e só dele (a falha do PUT antes e a do link depois passam por `tratar`): o 4xx vira
+  # `proposta_recusada` (nota com o código da recusa, que é o status HTTP guardado no `Cliente::Erro`, sem a mensagem da
+  # Justos, e passar); o acesso recusado e o carro modificado, como em `tratar`; o resto, `proposta_auto_incerta`.
+  # `cotacao_id` é obrigatório e entra na chave da nota: a recusa de uma cotação nova da mesma conversa (o cliente cotou
+  # de novo) tem nota nova, como na compra do Seguro Viagem (#3268).
+  def tratar_proposta(erro, acao:, agent:, conversation:, cotacao_id:)
+    raise ArgumentError, 'cotacao_id é obrigatório na falha da proposta' if cotacao_id.nil?
 
-    proposta_recusada(erro, acao, agent, conversation, cotacao_id)
+    case erro.codigo
+    when Codigos::PEDIDO_INVALIDO then proposta_recusada(erro, acao, agent, conversation, cotacao_id)
+    when *SEM_PROPOSTA then tratar(erro, acao: acao, agent: agent, conversation: conversation)
+    else proposta_incerta(acao, agent, conversation, cotacao_id)
+    end
   end
 
   # A nota "fora do perfil Justos: <motivo>", uma por conversa, qualquer que seja a ação ou o motivo: a conversa já foi
@@ -110,6 +124,15 @@ module Autonomia::Agents::Tools::Native::SeguroAuto::FalhasDoAuto
     TEXTO_PROPOSTA_RECUSADA
   end
 
+  # O convert pode ter criado a proposta na Justos sem que a resposta chegasse. Nada foi guardado do nosso lado, e um
+  # segundo convert pode duplicar a proposta: a equipe confere no portal antes de refazer. Uma nota por cotação.
+  def proposta_incerta(acao, agent, conversation, cotacao_id)
+    chave = ['justos', 'proposta_incerta', acao, conversation&.id, cotacao_id].compact.join(':')
+    Autonomia::Insurance::NotaNaHora.postar(conversation, I18n.t("#{NOTAS}.proposta_incerta"), chave: chave)
+    Autonomia::Agents::Tools::Recusa.registrar('proposta_auto_incerta', slug: acao, agente: agent, conversa: conversation&.id)
+    TEXTO_PROPOSTA_INCERTA
+  end
+
   # Como na conferência recusada: o login recusado não guarda o que ele podia antes. Melhor esforço dentro de uma
   # falha (R-P18): só o erro do banco é resgatado, com a classe no log.
   def marcar_recusado(agent, conversation)
@@ -124,5 +147,6 @@ module Autonomia::Agents::Tools::Native::SeguroAuto::FalhasDoAuto
                                             chave: "justos:#{falha}:#{acao}:#{conversation&.id}")
   end
 
-  private_class_method :recusado, :indisponivel, :invalido, :modificado, :proposta_recusada, :marcar_recusado, :nota
+  private_class_method :recusado, :indisponivel, :invalido, :modificado, :proposta_recusada, :proposta_incerta,
+                       :marcar_recusado, :nota
 end
