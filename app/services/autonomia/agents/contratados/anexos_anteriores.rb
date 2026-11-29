@@ -6,7 +6,8 @@
 # tocada. Só mensagens PÚBLICAS do CLIENTE (`incoming`) anteriores à que abriu o turno, nunca nota privada nem outra
 # conversa, sob o MESMO desligamento de mídia do turno (`Config.operate_media_enabled?`):
 # - PDFs: até MAX_DOCUMENTOS legíveis em até TENTATIVAS extrações, sem repetir o conteúdo que o turno já leu, cada um com
-#   a data em que o cliente o mandou (`enviado_em`);
+#   a data em que o cliente o mandou (`enviado_em`), somando no máximo TETO_DE_CARACTERES. Antes E depois da cotação: a
+#   apólice segue valendo para recotar e para responder sobre a cobertura anterior;
 # - fotos: até MAX_FOTOS, só enquanto a conversa não tem cotação de auto DESTE agente. Depois da cotação, o que a foto da
 #   apólice trouxe está no estado (`CotacaoDeAuto`), e reenviar a imagem a cada turno só custaria tokens.
 # As transcrições passam como vieram: a resposta por voz depende só do áudio deste turno.
@@ -17,6 +18,10 @@ class Autonomia::Agents::Contratados::AnexosAnteriores
   # Cada tentativa baixa e lê um PDF: é o teto da espera do cliente quando os mais recentes são escaneados sem texto.
   TENTATIVAS = 6
   MAX_FOTOS = 2
+  # Os PDFs anteriores entram em TODA ida ao modelo pelo resto da conversa (até 3 rodadas por turno), pagos com a chave da
+  # conta: o texto somado deles tem teto (o de um documento do turno, `Config::MAX_DOCUMENT_CHARS`). O que passa corta o
+  # último documento; os seguintes não entram.
+  TETO_DE_CARACTERES = 40_000
   # O que a busca dos anexos e a leitura dos blobs podem levantar. O extrator (`MessageMedia`) já trata as falhas dele.
   FALHAS_DA_LEITURA = [ActiveRecord::ActiveRecordError, ActiveStorage::FileNotFoundError, ActiveStorage::IntegrityError].freeze
 
@@ -34,14 +39,14 @@ class Autonomia::Agents::Contratados::AnexosAnteriores
 
   def completar
     conversation = @delivery&.conversation
-    return @resultado if conversation.nil? || !Autonomia::Agents::Config.operate_media_enabled?(@agent)
+    return @resultado unless ler?(conversation)
 
     anexos = anteriores(conversation)
     return @resultado if anexos.empty?
 
     Autonomia::Agents::Operate::MessageMedia::Result.new(images: @resultado.images + fotos(conversation, anexos),
                                                          transcripts: @resultado.transcripts,
-                                                         documents: @resultado.documents + documentos(anexos))
+                                                         documents: @resultado.documents + no_teto(documentos(anexos)))
   rescue *FALHAS_DA_LEITURA => e
     Rails.logger.warn("[autonomia][contratados] anexos_anteriores_falharam agent=#{@agent&.id} #{e.class}")
     @resultado
@@ -49,11 +54,16 @@ class Autonomia::Agents::Contratados::AnexosAnteriores
 
   private
 
+  # Mídia ligada e turno aberto por uma mensagem do cliente: turno de evento ou de passagem (sem `origin_message_id`) não
+  # tem "antes" a reler, e não varre os últimos anexos da conversa.
+  def ler?(conversation)
+    conversation.present? && @delivery.origin_message_id.present? && Autonomia::Agents::Config.operate_media_enabled?(@agent)
+  end
+
   # Os anexos das mensagens públicas do cliente anteriores à que abriu o turno, do mais recente ao mais antigo, um por
   # CONTEÚDO (o checksum do upload): a mesma apólice mandada duas vezes é uma; dois "documento.pdf" diferentes são dois.
   def anteriores(conversation)
-    do_cliente = conversation.messages.chat.incoming
-    do_cliente = do_cliente.where(id: ...@delivery.origin_message_id) if @delivery.origin_message_id
+    do_cliente = conversation.messages.chat.incoming.where(id: ...@delivery.origin_message_id)
     ::Attachment.where(account_id: conversation.account_id, message_id: do_cliente.select(:id))
                 .includes(:message, file_attachment: :blob)
                 .order(message_id: :desc, id: :asc).limit(JANELA).to_a
@@ -71,16 +81,30 @@ class Autonomia::Agents::Contratados::AnexosAnteriores
   end
 
   # Fotos anteriores só antes da cotação deste agente. Uma foto da rajada deste turno que veio antes da mensagem que o
-  # abriu já está em `@resultado.images` (mesmo data-url): não entra duas vezes nem ocupa vaga. Por isso a busca leva
-  # uma foto a mais por imagem do turno (o extrator ainda capa em `Config::MAX_IMAGES_PER_MESSAGE`).
+  # abriu já está em `@resultado.images` (mesmo data-url, que é tudo o que o resultado guarda dela): não entra duas vezes
+  # nem ocupa vaga. Uma extração POR ANEXO, preguiçosa, até achar MAX_FOTOS novas: o teto por chamada do extrator
+  # (`Config::MAX_IMAGES_PER_MESSAGE`) nunca come as vagas, e no pior caso são baixadas as fotos do turno que estão na
+  # janela (até `@resultado.images.size`) mais as MAX_FOTOS.
   def fotos(conversation, anexos)
     return [] if Autonomia::Agents::CotacaoDeAuto.exists?(conversation_id: conversation.id, autonomia_agent_id: @agent.id)
 
-    so_imagens = anexos.select { |anexo| anexo.file_type.to_s == 'image' }.first(MAX_FOTOS + @resultado.images.size)
-    return [] if so_imagens.empty?
+    anexos.select { |anexo| anexo.file_type.to_s == 'image' }.first(MAX_FOTOS + @resultado.images.size).lazy
+          .flat_map { |anexo| Autonomia::Agents::Operate::MessageMedia.new(attachments: [anexo], agent: @agent).extract.images }
+          .reject { |imagem| @resultado.images.include?(imagem) }
+          .first(MAX_FOTOS)
+  end
 
-    lidas = Autonomia::Agents::Operate::MessageMedia.new(attachments: so_imagens, agent: @agent).extract.images
-    (lidas - @resultado.images).first(MAX_FOTOS)
+  # Os documentos na ordem dada até somar TETO_DE_CARACTERES: o que passa corta o último (com a marca de corte do turno,
+  # `Config.truncate_text`) e os seguintes ficam de fora.
+  def no_teto(docs)
+    restante = TETO_DE_CARACTERES
+    docs.each_with_object([]) do |doc, cabem|
+      break cabem unless restante.positive?
+
+      texto = Autonomia::Agents::Config.truncate_text(doc[:text], restante)
+      restante -= texto.length
+      cabem << doc.merge(text: texto)
+    end
   end
 
   # Cada documento anterior com a data da mensagem em que o cliente o mandou. O extrator só lê anexo com blob, e o

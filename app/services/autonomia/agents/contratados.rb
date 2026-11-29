@@ -22,7 +22,8 @@ module Autonomia::Agents::Contratados
   # - `prontas` (obrigatória): as ferramentas prontas que o modelo usa; `[]` = o modelo não usa prontas e não exige as
   #   duas flags delas para ser liberado (`prontas_ligadas?`). Ausente quebra a liberação e o `Contratar`, de propósito.
   # - `seguradora` (obrigatória): o fornecedor do modelo, uma das chaves de `Seguradoras::Fornecedores`.
-  # - `rele_anexos` (opcional; ausente = false; chega no PR2, T15): o agente relê os anexos anteriores da conversa.
+  # - `rele_anexos` (opcional; ausente = false): o agente relê os anexos anteriores da conversa; lido por
+  #   `Operate::Responder#media`, que chama `Contratados::AnexosAnteriores`.
   # - `rodadas` (opcional; ausente = as rodadas de sempre): quantas idas ao modelo o turno do contratado pode fazer, com
   #   uma escrita por turno (`Contratados.rodadas`, lido por `RodadasDoTurno`).
   MODELOS = {

@@ -90,12 +90,40 @@ RSpec.describe Autonomia::Agents::Contratados::AnexosAnteriores do
     end
 
     it 'PDF escaneado não ocupa vaga' do
-      anexar('apolice.pdf')
+      %w[apolice crlv cnh].each_with_index { |nome, i| anexar("#{nome}.pdf", variante: i.to_s) }
       anexar('vazio-1.pdf', variante: 'v1')
       anexar('vazio-2.pdf', variante: 'v2') # os dois mais recentes são escaneados sem texto
 
-      expect(nomes(completar)).to eq(['apolice.pdf'])
-      expect(processor).to have_received(:new).exactly(3).times
+      expect(nomes(completar)).to eq(%w[cnh.pdf crlv.pdf apolice.pdf])
+      expect(processor).to have_received(:new).exactly(5).times
+    end
+
+    it 'enviado_em no fuso da conta' do
+      account.update!(reporting_timezone: 'America/Sao_Paulo')
+      anexar('apolice.pdf').message.update!(created_at: Time.utc(2026, 11, 21, 1, 0))
+
+      expect(completar.documents.sole[:enviado_em]).to eq('20/11/2026')
+    end
+
+    it 'os anteriores somados têm teto de caracteres: corta o último que passa e deixa os seguintes de fora' do
+      stub_const("#{described_class}::TETO_DE_CARACTERES", 20)
+      %w[a b c].each_with_index { |nome, i| anexar("#{nome}.pdf", variante: i.to_s) }
+      turno = Autonomia::Agents::Operate::MessageMedia::Result.new(images: [], transcripts: [],
+                                                                   documents: [{ name: 'deste-turno.pdf', text: 'x' * 50 }])
+
+      resultado = completar(turno)
+
+      expect(nomes(resultado)).to eq(%w[deste-turno.pdf c.pdf b.pdf])
+      # 14 + 6 = 20: o do turno não conta nem é cortado; o 2º anterior sai com a marca de corte; o 3º não entra
+      expect(resultado.documents.pluck(:text)).to eq(['x' * 50, 'texto de c.pdf', 'texto…'])
+    end
+
+    it 'turno sem mensagem do cliente (sem origin_message_id): nada' do
+      anexar('apolice.pdf')
+      delivery = Autonomia::Agents::Tools::Delivery.new(conversation: conversation, agent_inbox: nil, origin_message_id: nil)
+
+      expect(described_class.completar(vazio, agent: agent, delivery: delivery)).to equal(vazio)
+      expect(processor).not_to have_received(:new)
     end
 
     it 'no máximo 3, do mais recente ao mais antigo, em até 6 extrações' do
@@ -150,6 +178,18 @@ RSpec.describe Autonomia::Agents::Contratados::AnexosAnteriores do
       expect(resultado.images.first).to eq(turno.images.sole)
       expect(resultado.images).not_to include(do_turno(mais_velha).images.sole)
     end
+
+    it 'com 4 fotos no turno, as 2 anteriores mais antigas ainda entram' do
+      velhas = [foto('velha-1.png', variante: 'a'), foto('velha-2.png', variante: 'b')]
+      fotos_do_turno = Array.new(4) { |i| foto("turno-#{i}.png", variante: "t#{i}") } # rajada, antes da que abriu
+      turno = do_turno(*fotos_do_turno)
+
+      resultado = completar(turno)
+
+      expect(turno.images.size).to eq(4)
+      expect(resultado.images.first(4)).to eq(turno.images)
+      expect(resultado.images.last(2)).to eq(velhas.reverse.map { |velha| do_turno(velha).images.sole })
+    end
   end
 
   describe 'o resultado do turno' do
@@ -199,7 +239,7 @@ RSpec.describe Autonomia::Agents::Contratados::AnexosAnteriores do
       foto('apolice.png')
       mensagem('Recebi, obrigado.', incoming: false) # fecha a rajada: os anexos são de um turno anterior
       abriu = mensagem('cota aí')
-      allow(described_class).to receive(:completar)
+      allow(described_class).to receive(:completar).and_call_original
 
       media = Autonomia::Agents::Operate::Responder.new(conversation: conversation, agent_inbox: agent_inbox,
                                                         reply_to_message_id: abriu.id).send(:media)

@@ -344,7 +344,7 @@ RSpec.describe Autonomia::Agents::Operate::Responder do
     end
 
     it 'agente sem rele_anexos não lê anexo anterior' do
-      allow(Autonomia::Agents::Contratados::AnexosAnteriores).to receive(:completar)
+      allow(Autonomia::Agents::Contratados::AnexosAnteriores).to receive(:completar).and_call_original
 
       media = turno_depois_de_um_pdf.send(:media)
 
@@ -352,14 +352,16 @@ RSpec.describe Autonomia::Agents::Operate::Responder do
       expect(Autonomia::Agents::Contratados::AnexosAnteriores).not_to have_received(:completar)
     end
 
-    it 'o contratado com rele_anexos completa a mídia do turno com o delivery do turno' do
+    it 'o contratado com rele_anexos lê o PDF do turno anterior, pelo delivery do turno' do
       justos = Autonomia::Agents::Agent.create!(account: account, name: 'Agente', agent_type: 'sdr', status: :active, enabled: true,
                                                 instruction: 'Atenda.', config: { 'contratado' => { 'modelo' => 'seguro_auto_justos' } })
-      completa = Autonomia::Agents::Operate::MessageMedia::Result.new(images: [], transcripts: [], documents: [{ name: 'x' }])
-      allow(Autonomia::Agents::Contratados::AnexosAnteriores).to receive(:completar).and_return(completa)
+      allow(Autonomia::Agents::Contratados::AnexosAnteriores).to receive(:completar).and_call_original
       responder = turno_depois_de_um_pdf(dono: justos)
 
-      expect(responder.send(:media)).to equal(completa)
+      documento = responder.send(:media).documents.sole
+      expect(documento[:name]).to eq('apolice.pdf')
+      expect(documento[:text]).to be_present
+      expect(documento[:enviado_em]).to be_present
       expect(Autonomia::Agents::Contratados::AnexosAnteriores).to have_received(:completar)
         .with(Autonomia::Agents::Operate::MessageMedia::EMPTY, agent: justos, delivery: responder.send(:delivery))
     end
