@@ -90,7 +90,7 @@ RSpec.describe Autonomia::Agents::Contratados::Instrucao do
                              'as ferramentas de cotação não estão no seu turno (1.2)',
                              'Com a proposta gerada, nenhuma resposta de ferramenta leva a cotar de novo, mandar resumo novo',
                              'Com a proposta gerada para este carro, não chame `escolher_plano_seguro_auto` nem `simular_seguro_auto`.',
-                             'e a mensagem do botão com os avisos (7.15)')
+                             'O cliente pede o botão de novo: repita exatamente a chamada que gerou a proposta')
   end
 
   # Correção 3 do T16: recotar repete o plano pela chave (sem remontar coberturas pelos rótulos), quem escolhe outro
