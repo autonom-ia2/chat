@@ -192,8 +192,9 @@ class Autonomia::Agents::Tools::Native::SeguroViagem::EntregaDoVoucher
   # -> nil. `falha` é um código curto e fechado (o do cliente HTTP ou o da entrega de arquivo), nunca a URL nem o corpo.
   def nao_saiu(falha)
     Rails.logger.warn("[autonomia][seguro_viagem] voucher_nao_saiu conv=#{@conversation.id} cotacao=#{@cotacao.id} falha=#{falha}")
-    Autonomia::Insurance::NotaNaHora.postar(@conversation, I18n.t(NOTA),
-                                            chave: "universal:voucher:#{@atributos['autonomia_cartao_token']}")
+    Autonomia::Insurance::NotaNaHora.postar(@conversation, chave: "universal:voucher:#{@atributos['autonomia_cartao_token']}") do
+      I18n.t(NOTA)
+    end
     nil
   end
 end

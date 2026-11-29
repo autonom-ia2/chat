@@ -26,6 +26,8 @@ module Autonomia::Agents::Contratados
   #   `Operate::Responder#media`, que chama `Contratados::AnexosAnteriores`.
   # - `rodadas` (opcional; ausente = as rodadas de sempre): quantas idas ao modelo o turno do contratado pode fazer, com
   #   uma escrita por turno (`Contratados.rodadas`, lido por `RodadasDoTurno`).
+  # - `sites_da_busca` (opcional; ausente = a busca na web sem limite): os únicos domínios em que a busca na web do
+  #   agente procura (`Contratados.sites_da_busca`, lido pelo `Answerer`). Fonte oficial do fornecedor e do regulador.
   MODELOS = {
     'seguro_viagem_universal' => {
       flag: 'agente_seguro_viagem_universal',
@@ -60,6 +62,8 @@ module Autonomia::Agents::Contratados
       seguradora: 'justos',
       rele_anexos: true,
       rodadas: 3,
+      # #3279: a busca sem limite trazia artigo do Portal do Corretor e matéria de imprensa para o cliente.
+      sites_da_busca: %w[justos.com.br susep.gov.br].freeze,
       segmento: { nicho: Autonomia::Agents::Nicho::SEGUROS, perfil: 'corretora' }.freeze,
       conversa: CONVERSA_DO_PR1.merge('humanize_delivery' => true, 'voice_reply' => true),
       dias_gratis: 7,
@@ -129,6 +133,11 @@ module Autonomia::Agents::Contratados
     return nil if rodadas.nil?
 
     { max_rodadas: rodadas, max_segundos: Autonomia::FerramentasProntas::PRAZO_DAS_RODADAS, uma_escrita_por_turno: true }
+  end
+
+  # -> os domínios a que a busca na web do contratado se limita, ou nil (sem limite, ou quem não é contratado).
+  def sites_da_busca(agent)
+    modelo(agent)&.dig(:sites_da_busca)
   end
 
   # -> os slugs das ferramentas nativas do modelo; nil para quem não é contratado.

@@ -29,8 +29,22 @@ RSpec.describe Autonomia::Agents::Answerer::LinkSemMarca do
   end
 
   it 'não leva a pontuação do texto para dentro da URL', :aggregate_failures do
-    expect(limpar('(https://exemplo.com/a?utm_source=openai)')).to eq('(https://exemplo.com/a)')
+    expect(limpar('Veja (https://exemplo.com/a?utm_source=openai), ok')).to eq('Veja https://exemplo.com/a, ok')
     expect(limpar('Acesse https://exemplo.com/a?utm_source=openai.')).to eq('Acesse https://exemplo.com/a.')
+  end
+
+  # #3279: a citação da busca chegava ao WhatsApp como "(https://...)" no fim da frase ou num balão sozinho.
+  it 'a citação da busca vira o endereço puro, sem os parênteses', :aggregate_failures do
+    citacao = 'Até 12 vezes por ano. ([justos.com.br](https://www.justos.com.br/seguro-anual?utm_source=openai))'
+
+    expect(limpar(citacao)).to eq('Até 12 vezes por ano. https://www.justos.com.br/seguro-anual')
+    expect(limpar('(https://atendimento.justos.com.br/hc/pt-br/articles/1-Como)')).to eq('https://atendimento.justos.com.br/hc/pt-br/articles/1-Como')
+    expect(limpar('Uma (https://a.com/x) e outra (https://b.com/y).')).to eq('Uma https://a.com/x e outra https://b.com/y.')
+  end
+
+  it 'mantém o parêntese que tem texto além do endereço', :aggregate_failures do
+    expect(limpar('Detalhes (veja https://a.com/x) aqui')).to eq('Detalhes (veja https://a.com/x) aqui')
+    expect(limpar('Sem fechar (https://a.com/x e segue')).to eq('Sem fechar (https://a.com/x e segue')
   end
 
   it 'deixa intacto o texto sem URL', :aggregate_failures do

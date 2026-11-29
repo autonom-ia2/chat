@@ -1,6 +1,10 @@
 # #3237: a busca na web da OpenAI devolve links com `utm_source=openai` e, às vezes, em markdown `[texto](url)`. Isso
 # chegava ao cliente no WhatsApp. Aqui sai só essa marca (os outros parâmetros ficam, na mesma ordem) e o link em markdown
 # vira o endereço puro. Sem regex novo: o ReplyChunker já sabe achar a URL no texto, e a URL é lida com o parser do Ruby.
+#
+# #3279: a citação da busca vem como `([site](url))`. Tirado o markdown, sobrava `(https://...)` no fim da frase ou num
+# balão sozinho, e o cliente via o endereço entre parênteses. O endereço que ocupa um par de parênteses inteiro sai sem
+# eles; parêntese com texto junto (`(veja https://...)`) fica como está.
 module Autonomia::Agents::Answerer::LinkSemMarca
   PARAMETRO = 'utm_source'.freeze
   VALOR = 'openai'.freeze
@@ -12,7 +16,28 @@ module Autonomia::Agents::Answerer::LinkSemMarca
   def limpar(texto)
     return texto unless texto.is_a?(String) && texto.include?('http')
 
-    sem_markdown(texto).gsub(Autonomia::Agents::Operate::ReplyChunker::URL_REGEX) { |achado| limpar_url(achado) }
+    limpo = sem_markdown(texto).gsub(Autonomia::Agents::Operate::ReplyChunker::URL_REGEX) { |achado| limpar_url(achado) }
+    sem_parenteses(limpo)
+  end
+
+  # `(https://...)` -> `https://...`, só quando o par de parênteses guarda o endereço e nada mais. Depois de `]` é o
+  # markdown incompleto que `sem_markdown` pulou: fica como veio.
+  def sem_parenteses(texto)
+    saida = texto.dup
+    desde = 0
+    while (abre = saida.index('(http', desde))
+      fecha = saida.index(')', abre)
+      break unless fecha
+
+      dentro = saida[(abre + 1)...fecha]
+      if dentro.split.size == 1 && (abre.zero? || saida[abre - 1] != ']')
+        saida[abre..fecha] = dentro
+        desde = abre + dentro.length
+      else
+        desde = abre + 1
+      end
+    end
+    saida
   end
 
   # `[texto](https://...)` -> `https://...`. O `[texto]` some; o `(` e o `)` que embrulham o endereço também.

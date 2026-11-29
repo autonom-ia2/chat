@@ -200,7 +200,7 @@ Fonte: CG, Condições Especiais da cobertura Assistência Residencial.
 
 Fonte: CG, Condições Especiais da cobertura Carro Reserva; central de ajuda, artigo 33399597284251 ("Quais as condições para utilizar o carro reserva?").
 
-- Planos na CG: 7 dias ou 21 dias seguidos. O plano contratado aparece na apólice.
+- Quantos dias: os que a cotação deste carro oferece. A CG cita planos de 7 e 21 dias seguidos, e a cotação pode trazer outros (como 30 dias). O plano contratado aparece na apólice.
 - É liberado em sinistro coberto de colisão, desastre natural, roubo, furto ou incêndio. Não é liberado por pane nem pelo uso das assistências.
 - Perda parcial: conta da aprovação do orçamento até o fim do conserto ou até acabar o plano. Perda total: conta da decretação da perda total até a programação do pagamento ou até acabar o plano.
 - Também vale quando o segurado é vítima de outro motorista, se o orçamento passar da franquia de casco e ele apresentar boletim de ocorrência, orçamento autorizado pela seguradora do terceiro e o aviso de sinistro nela.

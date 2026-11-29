@@ -49,7 +49,7 @@ module Autonomia::Agents::Tools::Native::SeguroAuto::FalhasDoConvert
 
   def proposta_sem_registro(acao:, agent:, conversation:, cotacao_id:)
     chave = ['justos', 'proposta_sem_registro', acao, conversation&.id, cotacao_id].compact.join(':')
-    Autonomia::Insurance::NotaNaHora.postar(conversation, I18n.t("#{NOTAS}.proposta_sem_registro"), chave: chave)
+    Autonomia::Insurance::NotaNaHora.postar(conversation, chave: chave) { I18n.t("#{NOTAS}.proposta_sem_registro") }
     Autonomia::Agents::Tools::Recusa.registrar('proposta_auto_sem_registro', slug: acao, agente: agent, conversa: conversation&.id)
     TEXTO_PROPOSTA_SEM_REGISTRO
   end

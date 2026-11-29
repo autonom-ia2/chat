@@ -439,7 +439,7 @@ module Autonomia
         return if @prova || FormatoDoComentario.comentario?(@formato)
 
         tools = []
-        tools.concat(Array(Crm::Ai::WebSearch.tools)) if web_search_permitida?
+        tools.concat(Array(Crm::Ai::WebSearch.tools(sites: Contratados.sites_da_busca(@agent)))) if web_search_permitida?
         tools.concat(enabled_agent_tools.map(&:openai_schema))
         tools.concat(enabled_specialists.map(&:openai_schema))
         tools.presence

@@ -309,5 +309,21 @@ RSpec.describe Autonomia::Agents::Answerer do
 
       expect(capturado[:tools].map { |tool| tool[:type] }).to include('web_search')
     end
+
+    # #3279: o contratado cujo modelo diz `sites_da_busca` recebe a busca limitada a eles; os outros, a de sempre.
+    it 'o agente com sites da busca recebe a busca limitada a eles' do
+      comum = Autonomia::Agents::Agent.create!(
+        account: account, name: 'Duda', agent_type: 'custom', status: :active, enabled: true,
+        instruction: 'Atenda o cliente.', config: { 'with_knowledge' => false }
+      )
+      allow(Autonomia::Agents::Contratados).to receive(:sites_da_busca).and_call_original
+      allow(Autonomia::Agents::Contratados).to receive(:sites_da_busca).with(comum).and_return(%w[justos.com.br susep.gov.br])
+      capturado = stub_do_modelo
+
+      described_class.new(agent: comum, query: duvida, trust_instruction: true).answer
+
+      busca = capturado[:tools].find { |tool| tool[:type] == 'web_search' }
+      expect(busca).to eq(type: 'web_search', filters: { allowed_domains: %w[justos.com.br susep.gov.br] })
+    end
   end
 end
