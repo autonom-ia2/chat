@@ -142,7 +142,9 @@ RSpec.describe Autonomia::Agents::Contratados::Instrucao do
                              'entrar com o e-mail [e-mail da proposta, escrito por extenso]',
                              'o pagamento é só no app, não vem boleto',
                              'Pix Automático', 'Já venceu: pergunte uma vez se ele tem seguro ativo hoje',
-                             'peça uma foto do documento do carro', 'que é a cotação, ainda não o seguro')
+                             'peça uma foto do documento do carro', 'que é a cotação, ainda não o seguro',
+                             'esse plano primeiro, e os outros numa linha só',
+                             'primeiro a parcela em 10x, depois o à vista', '`aviso_plano` no retorno')
     expect(texto).not_to include('Vou confirmar essa informação com a equipe')
   end
 

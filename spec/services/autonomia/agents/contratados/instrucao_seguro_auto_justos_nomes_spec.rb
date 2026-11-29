@@ -20,7 +20,8 @@ RSpec.describe Autonomia::Agents::Contratados::Instrucao do
 
   # As chaves que a COTAÇÃO devolve ao modelo saem do código: `ResumoDaCotacaoAuto.json` de uma cotação montada em
   # memória, com todos os campos opcionais ligados (o plano vem de `PlanosDoAuto.resumo_do_plano`, o mesmo do `simular`
-  # e do `escolher`; `proposta_do_carro` traz `situacao` e `instrucao`). Chave nova ou renomeada no código entra ou sai
+  # e do `escolher`, com `a_vista` e `parcelado` de `de`, `ate`, `total` e `parcela`; os avisos da `RespostaDaCotacaoAuto`
+  # vão em `extra`: `proposta_do_carro`, com `situacao` e `instrucao`, e `aviso_plano`). Chave nova ou renomeada no código entra ou sai
   # daqui sozinha.
   let(:cotacao_de_amostra) do
     precos = { 'total' => 100, 'a_vista' => 90, 'faixas' => [{ 'de' => 1, 'ate' => 10, 'total' => 100, 'parcela' => 10 }] }
@@ -32,9 +33,9 @@ RSpec.describe Autonomia::Agents::Contratados::Instrucao do
     )
   end
   let(:retorno_da_cotacao) do
-    carro = { situacao: 'em_curso', instrucao: 'x' }
+    extra = { proposta_do_carro: { situacao: 'em_curso', instrucao: 'x' }, aviso_plano: 'x' }
     json = Autonomia::Agents::Tools::Native::SeguroAuto::ResumoDaCotacaoAuto
-           .json(cotacao_de_amostra, pdf_vai_junto: true, ja_enviado: true, aviso_renovacao: true, proposta_do_carro: carro)
+           .json(cotacao_de_amostra, pdf_vai_junto: true, ja_enviado: true, aviso_renovacao: true, extra: extra)
     chaves_de(JSON.parse(json))
   end
   # O que não sai da cotação, escrito à mão com a origem: a proposta (`GerarPropostaSeguroAuto#resposta`, que precisa da
@@ -77,7 +78,8 @@ RSpec.describe Autonomia::Agents::Contratados::Instrucao do
   it 'o retorno da cotação traz as chaves que a instrução cita' do
     expect(retorno_da_cotacao).to include('veiculo', 'planos', 'ajustes', 'plano_do_pdf', 'pdf_vai_junto', 'renovacao',
                                           'condutor_jovem_no_preco', 'ja_enviado', 'aviso_renovacao', 'proposta_do_carro',
-                                          'situacao', 'personalizado', 'plano', 'parcelado', 'coberturas')
+                                          'situacao', 'aviso_plano', 'personalizado', 'plano', 'a_vista', 'parcelado',
+                                          'parcela', 'total', 'coberturas')
   end
 
   it 'os parâmetros da proposta que a instrução usa existem na ferramenta' do
