@@ -1,0 +1,71 @@
+# OS PLANOS de uma cotação do Seguro Auto Justos (#3273). Cada plano guardado na cotação (`CotacaoDeAuto#planos`) é
+# `{ 'chave', 'nome', 'selecao', 'precos', 'ajustes' }`; aqui nascem as chaves e o que o modelo lê de cada um.
+#
+# Chaves: os três planos prontos da Justos por igualdade exata do `name` (`roubo_e_furto`, `terceiros`, `completo`;
+# nome desconhecido vira `plano_N` pela posição), o `personalizado` (coberturas que o cliente pediu na cotação) e as
+# simulações `ajuste_1`, `ajuste_2`... (no máximo 10 guardadas; a mais velha sai, e o número nunca se repete).
+#
+# Dos `plans[]` da cotação só se leem `name` e `coverages_selected`: `price` e `annual_price` são o preço MENSAL (e o
+# mensal × 12). O preço de cada plano vem sempre de `Precos.de`.
+module Autonomia::Agents::Tools::Native::SeguroAuto::PlanosDoAuto
+  SeguroAuto = Autonomia::Agents::Tools::Native::SeguroAuto
+  SeguroViagem = Autonomia::Agents::Tools::Native::SeguroViagem
+
+  CHAVES = { 'Roubo e Furto' => 'roubo_e_furto', 'Roubo e Furto + Terceiros' => 'terceiros', 'Completo' => 'completo' }.freeze
+  COMPLETO = 'completo'.freeze
+  PERSONALIZADO = 'personalizado'.freeze
+  PREFIXO_DO_AJUSTE = 'ajuste_'.freeze
+  MAXIMO_DE_AJUSTES = 10
+
+  module_function
+
+  # -> [{ 'chave', 'nome', 'selecao' }] dos `plans` da resposta de `Justos::Cliente#cotar`, na ordem da Justos.
+  def prontos(cotacao_resposta)
+    Array(cotacao_resposta.to_h['plans']).each_with_index.map do |plano, indice|
+      plano = plano.to_h
+      { 'chave' => CHAVES.fetch(plano['name'], "plano_#{indice + 1}"), 'nome' => plano['name'],
+        'selecao' => plano['coverages_selected'].to_h.dup }
+    end
+  end
+
+  # O que vai ao modelo de cada plano guardado (sem a seleção crua nem o preço em número).
+  def resumo(planos, opcoes)
+    Array(planos).map { |plano| resumo_do_plano(plano, opcoes) }
+  end
+
+  # -> { 'plano', 'nome', 'preco_anual', 'a_vista', 'parcelado' => [{ 'de', 'ate', 'total', 'parcela' }], 'coberturas' }.
+  def resumo_do_plano(plano, opcoes)
+    precos = plano.fetch('precos')
+    { 'plano' => plano['chave'], 'nome' => plano['nome'], 'preco_anual' => SeguroViagem::Dinheiro.brl(precos.fetch('total')),
+      'a_vista' => SeguroViagem::Dinheiro.brl(precos.fetch('a_vista')), 'parcelado' => parcelado(precos),
+      'coberturas' => SeguroAuto::RotulosDoAuto.da_selecao(plano['selecao'], opcoes) }
+  end
+
+  def parcelado(precos)
+    precos.fetch('faixas').map do |faixa|
+      { 'de' => faixa['de'], 'ate' => faixa['ate'], 'total' => SeguroViagem::Dinheiro.brl(faixa.fetch('total')),
+        'parcela' => SeguroViagem::Dinheiro.brl(faixa.fetch('parcela')) }
+    end
+  end
+
+  # -> [planos novos, chave]: a simulação entra como `ajuste_N` (N = o maior número já usado + 1) e, passando de 10
+  # simulações, a mais velha sai. A lista recebida não muda.
+  def com_ajuste(planos, plano)
+    chave = "#{PREFIXO_DO_AJUSTE}#{numeros_de_ajuste(planos).max.to_i + 1}"
+    novos = Array(planos) + [plano.merge('chave' => chave)]
+    ajustes = novos.select { |guardado| ajuste?(guardado['chave']) }
+    excesso = ajustes.first([ajustes.size - MAXIMO_DE_AJUSTES, 0].max)
+    [novos - excesso, chave]
+  end
+
+  def ajuste?(chave)
+    chave.to_s.start_with?(PREFIXO_DO_AJUSTE)
+  end
+
+  def numeros_de_ajuste(planos)
+    Array(planos).filter_map do |plano|
+      chave = plano['chave'].to_s
+      Integer(chave.delete_prefix(PREFIXO_DO_AJUSTE), 10, exception: false) if ajuste?(chave)
+    end
+  end
+end
