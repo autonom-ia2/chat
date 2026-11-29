@@ -25,6 +25,9 @@ class Autonomia::Agents::Tools::Native::SeguroAuto::RespostaDaCotacaoAuto
                   'está saindo e espere a próxima mensagem dele.'
   }.freeze
   SITUACOES = { em_curso: 'em_curso', incerta: 'incerta', gerada: 'ja_gerada' }.freeze
+  # O plano pedido pelo nome (`plano`) que esta cotação não tem: a cotação parte do Completo, e o modelo diz isso.
+  AVISO_PLANO = 'o plano pedido em `plano` não veio nesta cotação; ela partiu do Completo (o PDF é o de `plano_do_pdf`). ' \
+                'Diga isso ao cliente e mostre os planos que vieram.'.freeze
 
   def initialize(cliente:, pedido:, delivery:, conversa:)
     @pedido = pedido
@@ -65,11 +68,18 @@ class Autonomia::Agents::Tools::Native::SeguroAuto::RespostaDaCotacaoAuto
   end
 
   def chave_inicial(cotacao)
-    SeguroAuto::Cotacao.chave_inicial(cotacao, @pedido.manter_plano)
+    SeguroAuto::Cotacao.chave_inicial(cotacao, @pedido.manter_plano, @pedido.plano)
+  end
+
+  # Só quando o pedido trouxe `plano` e a cotação não o tem como pronto.
+  def aviso_plano(cotacao)
+    AVISO_PLANO if @pedido.plano.present? && !SeguroAuto::Cotacao.pronto_da_cotacao?(cotacao, @pedido.plano)
   end
 
   def responder((entrega, proposta_do_carro))
     SeguroAuto::ResumoDaCotacaoAuto.json(entrega.cotacao, pdf_vai_junto: entrega.pdf_vai_junto, ja_enviado: entrega.ja_enviado,
-                                                          aviso_renovacao: @pedido.sem_apolice?, proposta_do_carro: proposta_do_carro)
+                                                          aviso_renovacao: @pedido.sem_apolice?,
+                                                          extra: { proposta_do_carro: proposta_do_carro,
+                                                                   aviso_plano: aviso_plano(entrega.cotacao) })
   end
 end

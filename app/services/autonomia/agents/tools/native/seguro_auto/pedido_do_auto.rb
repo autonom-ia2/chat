@@ -81,6 +81,8 @@ class Autonomia::Agents::Tools::Native::SeguroAuto::PedidoDoAuto
   def menor_de_24_contado? = SIM.include?(@params['alguem_menor_de_24_dirige'])
   def codigo_ci = texto('codigo_ci')
   def manter_plano = texto('manter_plano')
+  # O plano pronto pedido pelo nome já na primeira cotação (cru: quem confere se a cotação o tem é a `Cotacao`).
+  def plano = texto('plano')
   def coberturas = @params['coberturas'].is_a?(Hash) ? @params['coberturas'].compact : {}
 
   # Renovação = já tem seguro e deu algum dado da apólice (a classe de bônus ou a seguradora): então exige os dois.
@@ -113,13 +115,14 @@ class Autonomia::Agents::Tools::Native::SeguroAuto::PedidoDoAuto
   end
 
   # O pedido já conferido, para a chave de idempotência (`Chaves.do_pedido`): o que muda a cotação. O contato fica de
-  # fora (não muda o preço). `manter_plano` entra pela chave, como veio: a repetição idêntica acha a cotação feita.
+  # fora (não muda o preço). `manter_plano` e `plano` entram pela chave, como vieram: a repetição idêntica acha a
+  # cotação feita (e `plano` é a base do personalizado, que muda o preço).
   def canonico
     { 'placa' => placa, 'chassi' => chassi, 'cpf' => cpf, 'cep_pernoite' => cep_pernoite, 'cep_residencia' => cep_residencia,
       'ja_tem_seguro' => ja_tem_seguro?, 'classe_de_bonus' => classe_de_bonus, 'seguradora' => codigo_da_seguradora,
       'codigo_ci' => codigo_ci, 'versao_fipe' => inteiro(versao_fipe), 'zero_km' => booleano(zero_km), 'leilao' => leilao?,
       'menor_de_24' => menor_de_24_contado?, 'condutor' => condutor, 'digitados' => digitados,
-      'coberturas' => coberturas, 'manter_plano' => manter_plano }
+      'coberturas' => coberturas, 'manter_plano' => manter_plano, 'plano' => plano }
   end
 
   private

@@ -35,15 +35,30 @@ class Autonomia::Agents::Tools::Native::SeguroAuto::Cotacao
                         'novo.'.freeze
 
   # A chave do plano que a cotação grava primeiro (e regrava na repetição, R-P23): o personalizado, quando existe; senão
-  # o pronto que o cliente mandou manter; senão o Completo (ou, sem ele, o último pronto: nunca uma simulação `ajuste_N`,
-  # que a `simular_seguro_auto` acrescenta no fim dos planos, T13 correção 1). Sai só da cotação e do pedido, então é a
-  # mesma na primeira chamada e na repetição.
-  def self.chave_inicial(cotacao, manter_plano)
+  # o pronto que o cliente mandou manter; senão o pronto que ele pediu pelo nome (`plano`, quando a cotação o tem); senão
+  # o Completo (ou, sem ele, o último pronto: nunca uma simulação `ajuste_N`, que a `simular_seguro_auto` acrescenta no
+  # fim dos planos, T13 correção 1). Sai só da cotação e do pedido, então é a mesma na primeira chamada e na repetição.
+  def self.chave_inicial(cotacao, manter_plano, plano_pedido = nil)
     return Planos::PERSONALIZADO if cotacao.plano(Planos::PERSONALIZADO)
-    return manter_plano if manter_plano && cotacao.plano(manter_plano)
+
+    pedida = pedida_na_cotacao(cotacao, manter_plano, plano_pedido)
+    return pedida if pedida
     return Planos::COMPLETO if cotacao.plano(Planos::COMPLETO)
 
     cotacao.planos.reject { |plano| Planos.ajuste?(plano['chave']) }.last&.dig('chave')
+  end
+
+  # O plano que o cliente escolheu e a cotação tem: o mantido antes do pedido pelo nome; nil sem nenhum dos dois.
+  def self.pedida_na_cotacao(cotacao, manter_plano, plano_pedido)
+    return manter_plano if manter_plano && cotacao.plano(manter_plano)
+
+    plano_pedido if pronto_da_cotacao?(cotacao, plano_pedido)
+  end
+
+  # O plano pedido pelo nome é uma chave de pronto da Justos e esta cotação o tem (a Justos pode não montar um deles
+  # para algum carro).
+  def self.pronto_da_cotacao?(cotacao, plano_pedido)
+    SeguroAuto::PlanoMantido.pronto?(plano_pedido) && cotacao.plano(plano_pedido).present?
   end
 
   # O 4xx da cotação (`Justos::Cliente::Erro` com `PEDIDO_INVALIDO`), separado dos 4xx das outras chamadas.
@@ -164,12 +179,14 @@ class Autonomia::Agents::Tools::Native::SeguroAuto::Cotacao
                  'ajustes' => ajustes + pedidos }]
   end
 
-  # -> [seleção de partida, ajustes do plano mantido, chave do pronto ou nil].
+  # -> [seleção de partida, ajustes do plano mantido, chave do pronto ou nil]. Sem plano mantido, a partida é o pronto
+  # pedido pelo nome (`plano`), se a cotação o tem; senão o Completo.
   def partida(prontos, opcoes, mantido)
     return SeguroAuto::PlanoMantido.aplicar(mantido, opcoes: opcoes, prontos: prontos) if mantido
 
-    completo = prontos.find { |plano| plano['chave'] == Planos::COMPLETO } || prontos.last
-    [completo['selecao'], [], completo['chave']]
+    pedido = prontos.find { |plano| plano['chave'] == @pedido.plano } if SeguroAuto::PlanoMantido.pronto?(@pedido.plano)
+    base = pedido || prontos.find { |plano| plano['chave'] == Planos::COMPLETO } || prontos.last
+    [base['selecao'], [], base['chave']]
   end
 
   # -> o fim da validade; ausente, ilegível ou já vencida, log só com ids e `INDISPONIVEL` (nada foi gravado).

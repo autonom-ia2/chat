@@ -157,6 +157,42 @@ RSpec.describe Autonomia::Agents::Tools::Native::CotarSeguroAuto do
     expect(selecao_gravada['coverages_selected']).to include('danos-materiais' => 'material-250k', 'backup-car' => 'backup-car-7days')
   end
 
+  describe 'plano pronto pedido pelo nome já na primeira cotação (`plano`)' do
+    def selecao_do_pronto(nome)
+      justos_fixture('cotacao_v2')['plans'].find { |plano| plano['name'] == nome }['coverages_selected']
+    end
+
+    before { stub_justos(ordem: ordem) }
+
+    it '"só roubo e furto": grava o Roubo e Furto e manda o PDF dele, sem PUT do Completo' do
+      saida = JSON.parse(cotar(pedido_completo_auto(plano: 'roubo_e_furto')))
+
+      expect(saida).to include('plano_do_pdf' => 'roubo_e_furto', 'pdf_vai_junto' => true)
+      expect(saida['planos'].pluck('plano')).to eq(%w[roubo_e_furto terceiros completo])
+      expect(saida).not_to have_key('aviso_plano')
+      expect(ordem.count(:put)).to eq(1)
+      expect(selecao_gravada['coverages_selected']).to eq(selecao_do_pronto('Roubo e Furto'))
+      expect(Autonomia::Agents::CotacaoDeAuto.sole.gravado).to include('chave' => 'roubo_e_furto', 'gravacao' => 1)
+    end
+
+    it 'com coberturas: o personalizado parte do pronto pedido, não do Completo' do
+      saida = JSON.parse(cotar(pedido_completo_auto(plano: 'terceiros', coberturas: { 'danos_materiais' => '300' })))
+
+      expect(saida['plano_do_pdf']).to eq('personalizado')
+      gravada = selecao_gravada['coverages_selected']
+      expect(gravada).to include('danos-morais' => 'moral-10k', 'danos-materiais' => 'material-250k')
+      expect(gravada.keys).not_to include('backup-car', 'incendio', 'colisao-e-desastres-naturais')
+    end
+
+    it 'chave que não é plano pronto desta cotação: volta ao Completo, com aviso_plano' do
+      saida = JSON.parse(cotar(pedido_completo_auto(plano: 'ouro')))
+
+      expect(saida).to include('plano_do_pdf' => 'completo',
+                               'aviso_plano' => Autonomia::Agents::Tools::Native::SeguroAuto::RespostaDaCotacaoAuto::AVISO_PLANO)
+      expect(selecao_gravada['coverages_selected']).to eq(selecao_do_pronto('Completo'))
+    end
+  end
+
   describe 'condutor jovem (aceite 4, R-J6)' do
     it 'segurado de 22 anos: under_24 true no corpo e condutor_jovem_no_preco true' do
       stub_justos(pessoa: pessoa_nascida_em('10/05/2004'))

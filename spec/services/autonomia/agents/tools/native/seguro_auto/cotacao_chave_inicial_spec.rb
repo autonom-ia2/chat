@@ -19,4 +19,12 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroAuto::Cotacao do
   it 'o plano mantido, quando a cotação o tem, vem antes do Completo' do
     expect(described_class.chave_inicial(cotacao_com('terceiros', 'completo', 'ajuste_1'), 'ajuste_1')).to eq('ajuste_1')
   end
+
+  it 'o plano pronto pedido pelo nome vem antes do Completo; chave que a cotação não tem volta ao Completo' do
+    cotacao = cotacao_com('roubo_e_furto', 'terceiros', 'completo')
+
+    expect(described_class.chave_inicial(cotacao, nil, 'roubo_e_furto')).to eq('roubo_e_furto')
+    expect(described_class.chave_inicial(cotacao, nil, 'ouro')).to eq('completo')
+    expect(described_class.chave_inicial(cotacao_com('roubo_e_furto', 'completo'), nil, 'terceiros')).to eq('completo')
+  end
 end

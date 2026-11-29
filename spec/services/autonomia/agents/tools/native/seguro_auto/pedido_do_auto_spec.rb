@@ -138,9 +138,10 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroAuto::PedidoDoAuto do
       expect(pedido.canonico).to eq(pedido(placa: 'ABC1D23', cpf: '12345678909', cep_pernoite: '30110000').canonico)
     end
 
-    it 'o contato não muda o pedido; a cobertura pedida muda' do
+    it 'o contato não muda o pedido; a cobertura e o plano pronto pedidos mudam' do
       expect(pedido(email: 'a@exemplo.test').canonico).to eq(pedido.canonico)
       expect(pedido(coberturas: { 'carro_reserva' => '30' }).canonico).not_to eq(pedido.canonico)
+      expect(pedido(plano: 'roubo_e_furto').canonico).not_to eq(pedido.canonico)
     end
   end
 

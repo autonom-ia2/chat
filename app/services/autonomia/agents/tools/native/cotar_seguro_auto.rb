@@ -40,7 +40,7 @@ class Autonomia::Agents::Tools::Native::CotarSeguroAuto < Autonomia::Agents::Too
     end
 
     def args_registraveis
-      %w[ja_tem_seguro versao_fipe zero_km fora_do_perfil manter_plano]
+      %w[ja_tem_seguro versao_fipe zero_km fora_do_perfil plano manter_plano]
     end
 
     def params
