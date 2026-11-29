@@ -12,10 +12,15 @@
 # da corretora que caiu, e o acesso não é marcado como recusado (o modelo tenta uma vez de novo, com login novo se for o
 # caso). Escolhido por ser o caminho mais simples (sem recalcular em fila).
 #
-# FALHAS: o preço dos planos prontos é obrigatório: qualquer erro sobe (o `zip(...).value!` levanta o erro original do
-# futuro que falhou), antes de qualquer gravação, e plano sem preço nunca entra em `planos` (contrato T9). O 4xx no preço
-# do PERSONALIZADO (a combinação de coberturas não existe para este carro) só o tira da lista: os prontos seguem e quem
-# chama avisa o modelo.
+# FALHAS: o preço dos planos prontos é obrigatório: qualquer erro sobe antes de qualquer gravação, e plano sem preço
+# nunca entra em `planos` (contrato T9). O 4xx no preço do PERSONALIZADO (a combinação de coberturas não existe para
+# este carro) só o tira da lista: os prontos seguem e quem chama avisa o modelo.
+#
+# O ERRO QUE SOBE É O DO PRIMEIRO PLANO QUE FALHOU, como veio (CI de c4b35eee59): `zip(...).value!` embrulha as razões
+# em `Concurrent::MultipleErrors` quando mais de um futuro falha (o 401 ou o 4xx batem em todos os planos), e essa classe
+# escapava do `Justos::Cliente::Erro` que a ferramenta trata. Por isso espera todos (`zip(...).wait`, que não levanta;
+# nenhum futuro fica rodando depois da volta) e lê cada um em ordem (`value!` do futuro levanta a razão dele). Razão que
+# não é `Cliente::Erro` também sobe como veio (C9).
 module Autonomia::Agents::Tools::Native::SeguroAuto::PrecosEmParalelo
   Erro = Autonomia::Seguradoras::Justos::Cliente::Erro
   Codigos = Autonomia::Seguradoras::Justos::Codigos
@@ -27,10 +32,16 @@ module Autonomia::Agents::Tools::Native::SeguroAuto::PrecosEmParalelo
   def dos(cliente:, quote_id:, planos:)
     cliente.entrar
     futuros = planos.map { |plano| futuro(cliente, quote_id, plano) }
-    anuais = ActiveSupport::Dependencies.interlock.permit_concurrent_loads { Concurrent::Promises.zip(*futuros).value! }
+    anuais = ActiveSupport::Dependencies.interlock.permit_concurrent_loads { esperar(futuros) }
     planos.zip(anuais).filter_map do |plano, anual|
       plano.merge('precos' => Autonomia::Agents::Tools::Native::SeguroAuto::Precos.de(anual)) if anual
     end
+  end
+
+  # -> os anuais na ordem dos planos; o primeiro futuro que falhou levanta a razão dele.
+  def esperar(futuros)
+    Concurrent::Promises.zip(*futuros).wait
+    futuros.map(&:value!)
   end
 
   def futuro(cliente, quote_id, plano)
