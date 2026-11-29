@@ -1,6 +1,6 @@
 # OS CARTÕES DO ÚLTIMO PEDAÇO (#1479 F3), juntos: o descarte quando a cadeia para antes dele, o reenfileiramento no retry
 # do pedaço que já entrou e (#3258) o comparativo segurado quando o cliente escreveu no meio da fala
-# (`Operate::ComparativoSegurado`). T11 (#3273): e os cartões `antes` do 1º pedaço (`Operate::CartoesAntesDaFala`).
+# (`Operate::ComparativoSegurado`).
 module Autonomia::Agents::Operate::ChunkedDeliveryJob::CartoesDoPedaco
   private
 
@@ -40,26 +40,6 @@ module Autonomia::Agents::Operate::ChunkedDeliveryJob::CartoesDoPedaco
     return chunk if current_turn?(conversation, reply_to_message_id, meta, agent_inbox.agent)
 
     segurado.segurar(chunk)
-  end
-
-  # T11 (#3273): sob o lock do 1º pedaço, logo antes dele, saem os cartões `antes` cujas referências ele leva (o PDF da
-  # cotação de auto). Sem referência (todo agente que não é o contratado Justos), nada.
-  def postar_cartoes_antes(conversation, agent_inbox, reply_to_message_id, chunk)
-    cartoes = ::Autonomia::Agents::Operate::CartoesAntesDaFala.do_pedaco(chunk['marca'])
-    return if cartoes.empty?
-
-    ::Autonomia::Agents::Operate::CartoesAntesDaFala.postar!(conversation: conversation, cartoes: cartoes, agent_id: agent_inbox.agent.id,
-                                                             sender_id: agent_inbox.agent_bot_id, msg: reply_to_message_id)
-  end
-
-  # T11: a cadeia parou antes de postar o 1º pedaço: os cartões `antes` dele não saem. Registro com o motivo da parada,
-  # como os do último pedaço; o retry do pedaço já postado (`ja_postado`) e o fim da cadeia (`sem_pedaco`) não descartam.
-  def descartar_cartoes_antes(conversation, agent_inbox, reply_to_message_id, chunk, motivo)
-    return if %i[ja_postado sem_pedaco].include?(motivo)
-    return if ::Autonomia::Agents::Operate::CartoesAntesDaFala.do_pedaco(chunk.to_h['marca']).empty?
-
-    ::Autonomia::Agents::Operate::CartoesDoTurno.descartados(conversation_id: conversation.id, agent: agent_inbox.agent.id,
-                                                             msg: reply_to_message_id, motivo: motivo)
   end
 
   # #1479 F3: o último pedaço é a âncora dos cartões. #3258: a linha do comparativo que ele segurou.

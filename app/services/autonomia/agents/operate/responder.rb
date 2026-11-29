@@ -252,7 +252,10 @@ module Autonomia
         #      ligado -> responde EM ÁUDIO (TTS). Falha de síntese -> cai no texto (nunca fica mudo).
         #   2) ENTREGA HUMANIZADA (aditiva, kill-switch): quebra em pedaços com "digitando" + pausa.
         #   3) OFF (ENV/por-agente) -> caminho CLÁSSICO de 1 mensagem (ZERO mudança de comportamento).
+        # T11 (#3273): antes de todos, o turno com cartão `antes` (o PDF da cotação de auto) vai sempre em pedaços, com ou
+        # sem humanização e sem voz: só a cadeia espera o PDF sair para o canal antes do texto (`CartoesAntesDaFala`).
         def deliver(result)
+          return deliver_humanized(result) if cartoes_antes.any?
           return deliver_voice(result) if voice_reply_applies? && !resposta_com_link?(result)
           return deliver_humanized(result) if ::Autonomia::Agents::Config.humanize_delivery_enabled?(@agent)
 
@@ -301,14 +304,18 @@ module Autonomia
           post_reply!(result.reply, result.interacao, cartoes: marca_dos_cartoes)
         end
 
-        # T11 (#3273): os cartões `posicao: 'antes'` (o PDF da cotação de auto) saem sob o lock, logo antes da 1ª mensagem
-        # da resposta (`CartoesAntesDaFala`). Sem eles (todo agente que não é o contratado Justos), nada: nem consulta.
+        # T11 (#3273): no caminho clássico (o turno sem pedaço nenhum), o cartão `antes` sai sob o lock, logo antes do texto,
+        # sem garantia de ordem no canal (`CartoesAntesDaFala`). Sem ele (todo agente que não é o contratado Justos), nada.
         def postar_cartoes_antes!
-          antes = ::Autonomia::Agents::Operate::CartoesDoTurno.antes(@delivery)
-          return if antes.empty?
+          return if cartoes_antes.empty?
 
-          ::Autonomia::Agents::Operate::CartoesAntesDaFala.postar!(conversation: @conversation, cartoes: antes, agent_id: @agent.id,
+          ::Autonomia::Agents::Operate::CartoesAntesDaFala.postar!(conversation: @conversation, cartoes: cartoes_antes, agent_id: @agent.id,
                                                                    sender_id: @agent_inbox.agent_bot_id, msg: @reply_to_message_id)
+        end
+
+        # T11 (#3273): os cartões `posicao: 'antes'` do turno. [] para todo agente que não é o contratado Justos.
+        def cartoes_antes
+          @cartoes_antes ||= ::Autonomia::Agents::Operate::CartoesAntesDaFala.antes(@delivery)
         end
 
         # #1479 F3: os cartões marcados no turno, para a âncora gravar (`CartoesDoTurno.marca`). {} sem cartão.
@@ -329,12 +336,18 @@ module Autonomia
           return if @cadeia_agendada || (@ancora.nil? && outcome.message.present?)
 
           ancora = @ancora || ancora_do_retry
-          return descartar_cartoes('ja_respondido') unless ::Autonomia::Agents::Operate::CartoesDoTurno.algo_a_enviar?(ancora)
+          return retry_sem_nada_a_enviar unless ::Autonomia::Agents::Operate::CartoesDoTurno.algo_a_enviar?(ancora)
 
           ::Autonomia::Agents::Operate::CartoesDoTurno.job_da(ancora).perform_later(ancora.id)
           @cartoes_enfileirados = true
         rescue StandardError => e
           erro_ao_enfileirar(e, ancora)
+        end
+
+        # O retry cuja âncora não tem nada a enviar: o cartão marcado neste run não sai. T11 (#3273): o cartão `antes` fica
+        # fora da `marca` e não conta (o PDF já foi tratado pelo run que respondeu; `EntregaDaCotacao.saiu?`).
+        def retry_sem_nada_a_enviar
+          descartar_cartoes('ja_respondido') if marca_dos_cartoes.any?
         end
 
         # A âncora que um run anterior deste turno postou, ou nil. A busca (LIKE) só roda no retry ("já respondido").
@@ -400,12 +413,10 @@ module Autonomia
         end
 
         # Sem áudio (falha na síntese) -> o texto, que vira a âncora dos cartões. -> a mensagem de áudio ou a de texto.
-        # T11: o cartão `antes` sai antes de um ou de outro.
         def post_voz_ou_texto!(audio, result)
-          return post_texto!(result) if audio.blank?
+          return post_voz!(audio, result.interacao) if audio.present?
 
-          postar_cartoes_antes!
-          post_voz!(audio, result.interacao)
+          post_reply!(result.reply, result.interacao, cartoes: marca_dos_cartoes)
         end
 
         # -> bytes (opus) ou nil. NUNCA loga o texto. Fail-safe (qualquer erro -> nil -> fallback texto).
@@ -478,8 +489,7 @@ module Autonomia
           # nunca engole a resposta silenciosamente.
           return classic_deliver(result) if chunks.empty?
 
-          chunks = com_os_cartoes_antes_no_primeiro(com_os_cartoes_no_ultimo(chunks))
-          chunks = ::Autonomia::Agents::Operate::RitmoDoCanal.para(chunks, agent: @agent, conversation: @conversation)
+          chunks = ::Autonomia::Agents::Operate::RitmoDoCanal.para(com_os_cartoes_no_ultimo(chunks), agent: @agent, conversation: @conversation)
           # Quantos pedaços a cadeia vai postar. A entrega ASSÍNCRONA espera esse número aparecer
           # antes de publicar, para não se intercalar no meio da frase que o agente ainda está
           # "digitando" (a cadeia pode durar até 90s).
@@ -506,12 +516,6 @@ module Autonomia
           chunks[0...-1] + [ultimo.merge('marca' => ultimo['marca'].to_h.merge(referencias))]
         end
 
-        # T11 (#3273): as REFERÊNCIAS dos cartões `antes` (o PDF da cotação de auto) vão na `marca` do 1º pedaço; o
-        # ChunkedDeliveryJob os posta sob o lock dele, logo antes. Sem cartão `antes`, os pedaços como vieram.
-        def com_os_cartoes_antes_no_primeiro(chunks)
-          ::Autonomia::Agents::Operate::CartoesAntesDaFala.no_primeiro_pedaco(chunks, ::Autonomia::Agents::Operate::CartoesDoTurno.antes(@delivery))
-        end
-
         # #2154: a cadeia de pedaços assume a marca do turno (Operate::TurnoEmCurso), ANTES de ser agendada: renova com o
         # TTL da cadeia, só se a marca ainda é deste turno. Só com a marca ligada (`TurnoEmCurso.marcar?`).
         def passar_o_turno_a_cadeia
@@ -522,11 +526,13 @@ module Autonomia
         end
 
         # `used_entry_ids` viaja no meta (só ids) para o job registrar as fontes no evento replied. #2154: a marca do aviso.
+        # T11 (#3273): as referências dos cartões `antes` (tipo, chave, token), que o pedaço 0 posta e espera sair.
         def meta_dos_pedacos(result)
           {
             'confidence' => result.confidence, 'answered_from_knowledge' => result.answered_from_knowledge,
             'used_entry_ids' => ::Autonomia::Agents::Operate::EventLogger.used_entry_ids(result),
-            'posse' => @posse, **metadata_do_turno, **marca_do_aviso(result)
+            'posse' => @posse, **metadata_do_turno, **marca_do_aviso(result),
+            **::Autonomia::Agents::Operate::CartoesAntesDaFala.no_meta(cartoes_antes)
           }
         end
 

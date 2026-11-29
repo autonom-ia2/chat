@@ -1,8 +1,10 @@
 require 'rails_helper'
 
-# #3273 (T11): o PDF da cotação de auto é um cartão "antes da fala" (`posicao: 'antes'`). A ferramenta só o marca; ele sai
-# sob o lock da conversa, logo antes da 1ª mensagem da resposta, só quando ela sai, uma vez só. Cartão sem `posicao` (o
-# comparativo da Bia) e agente sem cartão seguem exatamente como antes. Nenhuma chamada à Justos: o PDF é um blob fictício.
+# #3273 (T11, correção 1): o PDF da cotação de auto é um cartão "antes da fala" (`posicao: 'antes'`). A ferramenta só o
+# marca; o turno com ele vai sempre pela cadeia de pedaços, o pedaço 0 posta o PDF e só posta o texto depois que o PDF
+# saiu para o canal (o `source_id` da Cloud). A prova é pelo estado do canal e da fila, não pelo id das mensagens.
+# Cartão sem `posicao` (o comparativo da Bia) e agente sem cartão seguem exatamente como antes. Nenhuma chamada à
+# Justos: o PDF é um blob fictício.
 RSpec.describe Autonomia::Agents::Operate::CartoesAntesDaFala do
   let(:account) { conta_da_fase2.tap { |conta| conta.disable_features!('agentes_enviar_local_e_contato') } }
   let(:cloud) { create(:channel_whatsapp, account: account, provider: 'whatsapp_cloud', sync_templates: false, validate_provider_config: false) }
@@ -16,6 +18,7 @@ RSpec.describe Autonomia::Agents::Operate::CartoesAntesDaFala do
   let(:comparativo) { Autonomia::Agents::Tools::Native::SeguroViagem::EntregaDoComparativo }
   let(:linhas) { [] }
   let(:nao_enviados) { [] }
+  let(:degradadas) { [] }
   let!(:pergunta) { mensagem_do_cliente('placa ABC1D23, quero cotar') }
 
   around do |example|
@@ -27,7 +30,10 @@ RSpec.describe Autonomia::Agents::Operate::CartoesAntesDaFala do
     allow(Rails.logger).to receive(:info).and_call_original
     allow(Rails.logger).to receive(:info).with(a_string_including('cartao_descartado')) { |linha| linhas << linha }
     allow(Rails.logger).to receive(:info).with(a_string_including('cartao_nao_enviado')) { |linha| nao_enviados << linha }
+    allow(Rails.logger).to receive(:info).with(a_string_including('fala_degradada')) { |linha| degradadas << linha }
     allow(described_class).to receive(:postar!).and_call_original
+    digitando = instance_double(Autonomia::Agents::Operate::TypingIndicator, on: nil, off: nil)
+    allow(Autonomia::Agents::Operate::TypingIndicator).to receive(:new).and_return(digitando)
   end
 
   def mensagem_do_cliente(texto)
@@ -92,6 +98,10 @@ RSpec.describe Autonomia::Agents::Operate::CartoesAntesDaFala do
     enviadas.select { |mensagem| mensagem.content_attributes.key?(entrega::CHAVE) }
   end
 
+  def pedacos_postados
+    enviadas.select { |mensagem| mensagem.content_attributes.key?('autonomia_chunk_index') }
+  end
+
   def token_de(cotacao, gravacao = 1)
     "mensagem:#{pergunta.id}:cartao:cotacao_auto:#{cotacao.id}:#{gravacao}"
   end
@@ -102,39 +112,57 @@ RSpec.describe Autonomia::Agents::Operate::CartoesAntesDaFala do
 
   def rodar_cartoes
     2.times do
-      enviadas.each { |mensagem| mensagem.update_column(:source_id, "wamid.#{mensagem.id}") if mensagem.source_id.blank? } # rubocop:disable Rails/SkipsModelValidations
+      enviadas.each { |mensagem| sair_para_o_canal(mensagem) if mensagem.source_id.blank? }
       jobs = jobs_dos_cartoes
       ActiveJob::Base.queue_adapter.enqueued_jobs.delete_if { |item| jobs.include?(item) }
       jobs.each { |item| item[:job].perform_now(*ActiveJob::Arguments.deserialize(item[:args])) }
     end
   end
 
-  describe 'entrega clássica' do
-    it 'o PDF é criado antes da resposta (id menor), como anexo sem texto' do
+  # O sinal da Cloud de que a mensagem saiu (`SaidaDaMensagem`): o `source_id` gravado depois da resposta da Meta.
+  def sair_para_o_canal(mensagem)
+    mensagem.update_column(:source_id, "wamid.#{mensagem.id}") # rubocop:disable Rails/SkipsModelValidations
+  end
+
+  def cadeia
+    Autonomia::Agents::Operate::ChunkedDeliveryJob
+  end
+
+  def jobs_da_cadeia
+    ActiveJob::Base.queue_adapter.enqueued_jobs.select { |item| item[:job] == cadeia }
+  end
+
+  def argumentos(item)
+    ActiveJob::Arguments.deserialize(item[:args])
+  end
+
+  # Roda o job da cadeia que está na fila (e o tira dela), como o Sidekiq faria na hora marcada.
+  def rodar_o_proximo
+    item = jobs_da_cadeia.sole
+    ActiveJob::Base.queue_adapter.enqueued_jobs.delete(item)
+    cadeia.new.perform(*argumentos(item))
+  end
+
+  # O turno do Justos respondido e o pedaço 0 rodado uma vez: o PDF postado, o canal ainda sem confirmar.
+  def pdf_postado_e_pendente
+    cotada = cotacao_de_auto
+    responde("Achei o seu carro.\n\nSeguem as 3 opções.", [entrega.cartao(cotada)])
+    perform
+    rodar_o_proximo
+    cotada
+  end
+
+  describe 'o Responder' do
+    it 'turno com o PDF vai pela cadeia mesmo sem humanização: nada sai na hora, e só as referências vão no meta' do
       cotada = cotacao_de_auto
-      responde('Achei o seu carro. Seguem as 3 opções: ...', [entrega.cartao(cotada)])
+      responde("Achei o seu carro.\n\nSeguem as 3 opções.", [entrega.cartao(cotada)])
       perform
 
-      pdf, resposta = enviadas
-      expect(enviadas.size).to eq(2)
-      expect(pdf).to eq(pdfs.sole)
-      expect(pdf.id).to be < resposta.id
-      expect(pdf.content).to be_blank
-      expect(pdf.private).to be(false)
-      expect(pdf.attachments.sole.file.blob.id).to eq(cotada.pdf['blob_id'])
-    end
-
-    it 'o PDF leva o token do turno e a cotação; a resposta não vira âncora de cartão' do
-      cotada = cotacao_de_auto
-      responde('Achei o seu carro. Seguem as 3 opções: ...', [entrega.cartao(cotada)])
-      perform
-
-      pdf, resposta = enviadas
-      expect(pdf.content_attributes).to include(entrega::CHAVE => cotada.id, 'autonomia_agent_id' => agent.id,
-                                                'autonomia_cartao_token' => token_de(cotada))
-      expect(resposta.content).to eq('Achei o seu carro. Seguem as 3 opções: ...')
-      expect(resposta.content_attributes.keys).not_to include('autonomia_cartoes')
-      expect(jobs_dos_cartoes).to be_empty
+      chunks, indice, meta = argumentos(jobs_da_cadeia.sole).values_at(3, 4, 5)
+      expect(enviadas).to be_empty
+      expect(indice).to eq(0)
+      expect(meta[described_class::NO_META]).to eq([{ 'tipo' => 'cotacao_auto', 'chave' => "#{cotada.id}:1", 'token' => token_de(cotada) }])
+      expect(chunks.map { |pedaco| pedaco['marca'].to_h.keys }.flatten).not_to include(described_class::NO_META, 'autonomia_cartoes')
     end
 
     it 'turno descartado (o cliente escreveu durante a IA): nem o PDF nem a resposta, e o descarte fica registrado' do
@@ -142,31 +170,104 @@ RSpec.describe Autonomia::Agents::Operate::CartoesAntesDaFala do
 
       expect(perform.status).to eq(:silenced)
       expect(enviadas).to be_empty
-      expect(described_class).not_to have_received(:postar!)
+      expect(jobs_da_cadeia).to be_empty
       expect(linhas.sole).to include("conv=#{conversation.id}", "msg=#{pergunta.id}", 'motivo=turno_superado')
     end
 
-    it 'perform repetido (retry): o PDF sai uma vez' do
-      responde('Seguem as opções.', [entrega.cartao(cotacao_de_auto)])
-      2.times { perform }
+    it 'retry de um turno já respondido com só o cartão antes: nenhum descarte ja_respondido' do
+      pdf_postado_e_pendente
+      sair_para_o_canal(pdfs.sole)
+      rodar_o_proximo while jobs_da_cadeia.any?
 
-      expect(pdfs.size).to eq(1)
-      expect(enviadas.size).to eq(2)
-    end
-
-    it 'outro plano gravado depois do cartão: o PDF velho não sai (plano_mudou), e a resposta sai' do
-      cotada = cotacao_de_auto(gravacao: 1)
-      cartao = entrega.cartao(cotada)
-      cotada.update!(pdf: cotada.pdf.merge('gravacao' => 2))
-      responde('Seguem as opções.', [cartao])
       perform
 
+      expect(pdfs.size).to eq(1)
+      expect(linhas).to be_empty
+    end
+  end
+
+  describe 'a cadeia: o texto espera o PDF sair para o canal' do
+    it 'PDF postado e ainda pendente no canal: o pedaço 0 não sai e se reagenda em ESPERA, só conferindo o canal' do
+      pdf_postado_e_pendente
+
+      reagendado = jobs_da_cadeia.sole
+      expect(enviadas).to eq([pdfs.sole])
+      expect(pedacos_postados).to be_empty
+      expect(argumentos(reagendado)[4]).to eq(0)
+      expect(argumentos(reagendado)[5]).to include(described_class::POSTADOS => true)
+      expect(reagendado[:at]).to be_within(1).of((Time.current + described_class::ESPERA).to_f)
+    end
+
+    it 'o pedaço 0 reagendado com o PDF ainda pendente se reagenda de novo, sem postar o PDF outra vez' do
+      pdf_postado_e_pendente
+      rodar_o_proximo
+
+      expect(enviadas).to eq([pdfs.sole])
+      expect(argumentos(jobs_da_cadeia.sole)[4]).to eq(0)
+    end
+
+    it 'o PDF saiu (source_id): o pedaço 0 sai no job seguinte, e o PDF continua um só' do
+      pdf_postado_e_pendente
+      sair_para_o_canal(pdfs.sole)
+      rodar_o_proximo
+
+      expect(pedacos_postados.map { |pedaco| pedaco.content_attributes['autonomia_chunk_index'] }).to eq([0])
+      expect(pdfs.size).to eq(1)
+      expect(degradadas).to be_empty
+    end
+
+    it 'no TETO com o PDF ainda pendente: o texto sai assim mesmo, degradado' do
+      pdf_postado_e_pendente
+      travel(described_class::TETO + 1.second)
+      rodar_o_proximo
+
+      expect(pedacos_postados.size).to eq(1)
+      expect(degradadas.sole).to include("conv=#{conversation.id}", "msg=#{pergunta.id}", 'motivo=anterior_pendente')
+    end
+
+    it 'o PDF falhou no canal: o texto sai assim mesmo, degradado' do
+      pdf_postado_e_pendente
+      pdfs.sole.update_column(:status, Message.statuses[:failed]) # rubocop:disable Rails/SkipsModelValidations
+      rodar_o_proximo
+
+      expect(pedacos_postados.size).to eq(1)
+      expect(degradadas.sole).to include('motivo=anterior_falhou')
+    end
+
+    it 'o turno mudou antes do pedaço 0: o PDF não sai, e o descarte fica registrado' do
+      responde("Achei o seu carro.\n\nSeguem as 3 opções.", [entrega.cartao(cotacao_de_auto)])
+      perform
+      superar(mensagem_do_cliente('é outro carro'))
+      rodar_o_proximo
+
+      expect(enviadas).to be_empty
+      expect(linhas.sole).to include("conv=#{conversation.id}", "msg=#{pergunta.id}", 'motivo=turno_mudou')
+    end
+
+    it 'o turno mudou durante a espera: o texto não sai, e o PDF que já saiu não vira descarte' do
+      pdf_postado_e_pendente
+      superar(mensagem_do_cliente('é outro carro'))
+      rodar_o_proximo
+
+      expect(enviadas).to eq([pdfs.sole])
+      expect(jobs_da_cadeia).to be_empty
+      expect(linhas).to be_empty
+    end
+
+    it 'outro plano gravado depois do cartão: o PDF velho não sai (plano_mudou), e o texto sai sem esperar' do
+      cotada = cotacao_de_auto(gravacao: 1)
+      cartao = entrega.cartao(cotada)
+      cotada.update!(gravado: cotada.gravado.merge('gravacao' => 2), pdf: {})
+      responde("Achei o seu carro.\n\nSeguem as 3 opções.", [cartao])
+      perform
+      rodar_o_proximo
+
       expect(pdfs).to be_empty
-      expect(enviadas.map(&:content)).to eq(['Seguem as opções.'])
+      expect(pedacos_postados.size).to eq(1)
       expect(linhas.sole).to include("conv=#{conversation.id}", 'motivo=plano_mudou')
     end
 
-    it 'falha ao postar o PDF não impede a resposta: o PDF volta, a resposta sai e o erro fica registrado' do
+    it 'falha ao postar o PDF não impede o texto: o PDF volta, o texto sai e o erro fica registrado' do
       allow(entrega).to receive(:new).and_wrap_original do |original, **kwargs|
         original.call(**kwargs).tap do |instancia|
           allow(instancia).to receive(:postar!).and_wrap_original do |postar|
@@ -175,21 +276,33 @@ RSpec.describe Autonomia::Agents::Operate::CartoesAntesDaFala do
           end
         end
       end
-      responde('Seguem as opções.', [entrega.cartao(cotacao_de_auto)])
+      responde("Achei o seu carro.\n\nSeguem as 3 opções.", [entrega.cartao(cotacao_de_auto)])
       perform
+      rodar_o_proximo
 
       expect(pdfs).to be_empty
-      expect(enviadas.map(&:content)).to eq(['Seguem as opções.'])
+      expect(pedacos_postados.size).to eq(1)
       expect(nao_enviados.sole).to include("conv=#{conversation.id}", "msg=#{pergunta.id}", 'motivo=erro_ao_postar')
+    end
+
+    it 'turno refeito pelo dono novo (@turno_segue): a parada no pedaço 0 não descarta o cartão' do
+      cotada = cotacao_de_auto
+      meta = described_class.no_meta([{ 'tipo' => 'cotacao_auto', 'chave' => "#{cotada.id}:1", 'token' => token_de(cotada) }])
+      job = cadeia.new.tap { |instancia| instancia.instance_variable_set(:@turno_segue, true) }
+
+      job.send(:descartar_cartoes_antes, conversation, agent_inbox, pergunta.id, meta, :dono_mudou)
+
+      expect(linhas).to be_empty
     end
   end
 
   describe 'agentes que não são o contratado Justos (R-P3)' do
-    it 'agente comum sem cartão: CartoesAntesDaFala não é chamado e a resposta sai como sempre' do
+    it 'agente comum sem cartão: o clássico de sempre, uma mensagem, sem cadeia e sem passar por aqui' do
       responde('Oi! Como posso ajudar?', [])
       perform
 
       expect(described_class).not_to have_received(:postar!)
+      expect(jobs_da_cadeia).to be_empty
       expect(enviadas.map(&:content)).to eq(['Oi! Como posso ajudar?'])
       expect(enviadas.sole.content_attributes.keys).not_to include('autonomia_cartoes', 'autonomia_cartao_token', entrega::CHAVE)
     end
@@ -209,64 +322,23 @@ RSpec.describe Autonomia::Agents::Operate::CartoesAntesDaFala do
       expect(enviadas.first).to eq(ancora)
       expect(enviadas.last.content_attributes[comparativo::CHAVE]).to eq(cotada.id)
     end
-  end
 
-  describe 'entrega em pedaços' do
-    around { |example| with_modified_env(AI_HUMANIZE_DELIVERY: 'true') { example.run } }
+    describe 'com a humanização ligada' do
+      around { |example| with_modified_env(AI_HUMANIZE_DELIVERY: 'true') { example.run } }
 
-    before do
-      digitando = instance_double(Autonomia::Agents::Operate::TypingIndicator, on: nil, off: nil)
-      allow(Autonomia::Agents::Operate::TypingIndicator).to receive(:new).and_return(digitando)
-    end
+      it 'agente sem cartão antes: o meta e os pedaços sem a chave, e cada pedaço sai sem espera nem consulta ao PDF' do
+        responde("Oi!\n\nComo posso ajudar?", [])
+        perform
+        chunks, meta = argumentos(jobs_da_cadeia.sole).values_at(3, 5)
+        expect(meta.keys).not_to include(described_class::NO_META, described_class::POSTADOS)
+        allow(described_class).to receive(:saida).and_call_original
 
-    def pedacos_agendados
-      job = ActiveJob::Base.queue_adapter.enqueued_jobs.reverse.find { |item| item[:job] == Autonomia::Agents::Operate::ChunkedDeliveryJob }
-      ActiveJob::Arguments.deserialize(job[:args])[3]
-    end
+        rodar_o_proximo while jobs_da_cadeia.any?
 
-    def entregar(pedacos, indice)
-      Autonomia::Agents::Operate::ChunkedDeliveryJob.new.perform(conversation.id, agent_inbox.id, pergunta.id, pedacos, indice, {})
-    end
-
-    it 'o Responder põe só as referências no 1º pedaço; o PDF sai antes do pedaço 0 e uma vez só no retry' do
-      cotada = cotacao_de_auto
-      responde("Achei o seu carro.\n\nSeguem as 3 opções.", [entrega.cartao(cotada)])
-      perform
-      pedacos = pedacos_agendados
-      expect(pedacos.first['marca'][described_class::NO_PRIMEIRO_PEDACO]).to eq(
-        [{ 'tipo' => 'cotacao_auto', 'chave' => "#{cotada.id}:1", 'token' => token_de(cotada) }]
-      )
-      expect(pedacos.drop(1).map { |pedaco| pedaco['marca'].to_h.key?(described_class::NO_PRIMEIRO_PEDACO) }).to all(be(false))
-      expect(enviadas).to be_empty
-
-      2.times { entregar(pedacos, 0) }
-      (1...pedacos.size).each { |indice| entregar(pedacos, indice) }
-
-      expect(enviadas.first).to eq(pdfs.sole)
-      expect(enviadas.size).to eq(pedacos.size + 1)
-      expect(enviadas.second.content_attributes.keys).not_to include(described_class::NO_PRIMEIRO_PEDACO)
-    end
-
-    it 'o turno mudou antes do 1º pedaço: o PDF não sai, e o descarte fica registrado' do
-      responde("Achei o seu carro.\n\nSeguem as 3 opções.", [entrega.cartao(cotacao_de_auto)])
-      perform
-      pedacos = pedacos_agendados
-      superar(mensagem_do_cliente('é outro carro'))
-      entregar(pedacos, 0)
-
-      expect(enviadas).to be_empty
-      expect(linhas.sole).to include("conv=#{conversation.id}", "msg=#{pergunta.id}", 'motivo=turno_mudou')
-    end
-
-    it 'agente sem cartão antes: os pedaços saem como sempre e CartoesAntesDaFala não é chamado' do
-      responde("Oi!\n\nComo posso ajudar?", [])
-      perform
-      pedacos = pedacos_agendados
-      expect(pedacos.map { |pedaco| pedaco['marca'].to_h.key?(described_class::NO_PRIMEIRO_PEDACO) }).to all(be(false))
-
-      pedacos.each_index { |indice| entregar(pedacos, indice) }
-      expect(described_class).not_to have_received(:postar!)
-      expect(enviadas.size).to eq(pedacos.size)
+        expect(described_class).not_to have_received(:postar!)
+        expect(described_class).not_to have_received(:saida)
+        expect(pedacos_postados.map { |pedaco| pedaco.content_attributes['autonomia_chunk_index'] }).to eq((0...chunks.size).to_a)
+      end
     end
   end
 

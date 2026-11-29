@@ -1,14 +1,21 @@
 # O CARTÃO "ANTES DA FALA" (#3273, T11): o PDF da cotação de auto (`SeguroAuto::EntregaDaCotacao`) sai ANTES da resposta
 # do turno (aceite do produto: "o PDF, seguido das opções"), e não depois da âncora como os outros cartões
-# (`CartoesDoTurno`). Só os cartões com `posicao: 'antes'` passam por aqui; nenhum cartão de hoje tem essa chave.
+# (`CartoesDoTurno`). Só os cartões com `posicao: 'antes'` passam por aqui (`antes`); nenhum outro cartão tem essa chave.
 #
-# QUANDO: sob o lock da conversa, logo antes de criar a 1ª mensagem da resposta, e só nesse momento. Então o PDF sai só
-# se a resposta sai: o turno superado, o silêncio ou a pessoa que respondeu param antes, e o cartão não sai. E sai na
-# mesma transação da resposta: se a resposta falha, os dois voltam juntos. Pontos de chamada:
-#   - clássico e voz: o `Responder`, dentro do lock, depois das guardas e antes de postar o texto ou o áudio;
-#   - em pedaços: o `Responder` põe só as REFERÊNCIAS (tipo, chave, token; os argumentos do job vão ao log) na marca do
-#     1º pedaço (`no_primeiro_pedaco`), e o `ChunkedDeliveryJob`, sob o lock do pedaço 0, os posta antes dele.
-# Sem cartão `antes` (todo agente que não é o contratado Justos), nenhum dos dois chama esta classe: nada muda.
+# A ORDEM É A DO CANAL, NÃO A DO BANCO (T11 correção 1): a mensagem com anexo vai ao canal com 2 s de espera
+# (`Message#send_reply`) e a de texto na hora, então postar o PDF antes do texto não basta. Como a interação depois do
+# áudio (#1479, `EnviarCartoesJob`), a resposta espera o PDF sair (`SaidaDaMensagem`):
+#   - o turno com cartão `antes` vai sempre pela entrega em pedaços (`Responder#deliver`), que já é encadeada por job;
+#     as REFERÊNCIAS dos cartões (tipo, chave, token; os argumentos do job vão ao log) vão no meta da cadeia (`no_meta`);
+#   - o pedaço 0 posta o PDF sob o lock da conversa, depois das guardas do pedaço (`postar!`), e só posta o texto quando o
+#     PDF saiu (`saida`): pendente, o pedaço 0 se reagenda em ESPERA, até o TETO contado do PDF; falhou ou passou do
+#     TETO, a resposta sai assim mesmo, com `fala_degradada` (o texto nunca se perde).
+#   - fora dos pedaços (o turno da passagem, `ResponderAPassagem`, e a resposta sem pedaço nenhum), o PDF sai sob o lock
+#     logo antes do texto, sem garantia de ordem no canal (limite conhecido, T11-report).
+# Sem cartão `antes` (todo agente que não é o contratado Justos), nada disto roda: nem consulta.
+#
+# QUANDO: só quando a resposta vai sair. O turno superado, o silêncio ou a pessoa que respondeu param antes, e o cartão
+# não sai (`cartao_descartado`).
 #
 # UMA VEZ SÓ: cada mensagem leva o token do cartão (`autonomia_cartao_token`, o mesmo formato do `CartoesDoTurno`), e o
 # cartão já postado não sai de novo (`postada?`), no retry do turno ou do pedaço. Cartão que não pode sair (a cotação
@@ -19,11 +26,38 @@ class Autonomia::Agents::Operate::CartoesAntesDaFala
   CartoesDoTurno = ::Autonomia::Agents::Operate::CartoesDoTurno
   # As entregas dos cartões `antes`, pelo tipo. Cartão `antes` de outro tipo é descartado (`tipo_desconhecido`).
   ENTREGAS = [::Autonomia::Agents::Tools::Native::SeguroAuto::EntregaDaCotacao].freeze
-  # A chave da marca do 1º pedaço com as referências dos cartões `antes`.
-  NO_PRIMEIRO_PEDACO = 'autonomia_cartoes_antes'.freeze
-  FALHAS_AO_POSTAR = [ActiveRecord::ActiveRecordError, ActiveStorage::FileNotFoundError].freeze
+  ANTES = 'antes'.freeze
+  # A chave do meta da cadeia de pedaços com as referências dos cartões `antes`, e a marca de que já foram postados
+  # (o pedaço 0 reagendado só espera o canal).
+  NO_META = 'autonomia_cartoes_antes'.freeze
+  POSTADOS = 'autonomia_cartoes_antes_postados'.freeze
+  # A espera do pedaço 0 pelo PDF: as mesmas da interação depois do áudio.
+  ESPERA = ::Autonomia::Agents::Operate::EnviarCartoesJob::ESPERA
+  TETO = ::Autonomia::Agents::Operate::EnviarCartoesJob::TETO
+  FALHAS_AO_POSTAR = [ActiveRecord::ActiveRecordError].freeze
 
   class << self
+    def antes?(cartao) = cartao.to_h['posicao'] == ANTES
+
+    # Só os cartões `antes` do turno, com o mesmo token da âncora. [] sem eles: quem chama não faz mais nada.
+    def antes(delivery)
+      Array(delivery&.cartoes).select { |cartao| antes?(cartao) }.map do |cartao|
+        cartao.slice(*CartoesDoTurno::CAMPOS, 'posicao').merge('token' => CartoesDoTurno.token(delivery.turno, cartao))
+      end
+    end
+
+    # O meta da cadeia com as referências dos cartões. {} sem cartão: o meta de sempre.
+    def no_meta(cartoes)
+      return {} if cartoes.empty?
+
+      { NO_META => cartoes.map { |cartao| cartao.slice(*CartoesDoTurno::REFERENCIA) } }
+    end
+
+    # As referências dos cartões `antes` no meta da cadeia. [] sem elas.
+    def do_meta(meta)
+      Array(meta.to_h[NO_META]).select { |cartao| cartao.is_a?(Hash) && cartao['token'].present? }
+    end
+
     # Posta cada cartão, na ordem. Quem chama tem o lock da conversa e só chama com cartão (`cartoes.any?`). -> nil.
     def postar!(conversation:, cartoes:, sender_id:, agent_id:, msg:)
       postador = new(conversation: conversation, sender_id: sender_id, agent_id: agent_id, msg: msg)
@@ -31,26 +65,28 @@ class Autonomia::Agents::Operate::CartoesAntesDaFala
       nil
     end
 
-    # Já há na conversa a mensagem deste cartão? O `LIKE` é a peneira (`content_attributes` em produção é JSON dentro de
-    # texto, e `->>` não o lê); quem decide é o atributo, como em `CartoesDoTurno#postada`.
+    # A resposta pode sair? Pelos PDFs já postados destes cartões (`SaidaDaMensagem`): -> :pode (todos saíram, ou nenhum
+    # foi postado), :esperar (algum pendente, dentro do TETO contado dele) ou o motivo da degradação, e a resposta sai
+    # assim mesmo (:anterior_falhou, :anterior_pendente).
+    def saida(conversation, cartoes)
+      pdfs = cartoes.filter_map { |cartao| mensagem(conversation, cartao['token']) }
+      estados = pdfs.group_by { |pdf| ::Autonomia::Agents::Operate::SaidaDaMensagem.estado(pdf) }
+      return :anterior_falhou if estados.key?(:falhou)
+      return :pode unless estados.key?(:pendente)
+
+      estados[:pendente].map(&:created_at).min > TETO.ago ? :esperar : :anterior_pendente
+    end
+
     def postada?(conversation, token)
+      mensagem(conversation, token).present?
+    end
+
+    # A mensagem deste cartão na conversa, ou nil. O `LIKE` é a peneira (`content_attributes` em produção é JSON dentro
+    # de texto, e `->>` não o lê); quem decide é o atributo, como em `CartoesDoTurno#postada`.
+    def mensagem(conversation, token)
       conversation.messages.outgoing.where(sender_type: 'AgentBot')
                   .where('content_attributes::text LIKE ?', "%#{ActiveRecord::Base.sanitize_sql_like(token.to_s)}%")
-                  .any? { |message| message.content_attributes.to_h[CartoesDoTurno::TOKEN].to_s == token.to_s }
-    end
-
-    # Os pedaços com as referências dos cartões `antes` na marca do 1º. Sem cartão, os pedaços como vieram.
-    def no_primeiro_pedaco(chunks, cartoes)
-      return chunks if cartoes.empty?
-
-      primeiro = chunks.first
-      referencias = cartoes.map { |cartao| cartao.slice(*CartoesDoTurno::REFERENCIA) }
-      [primeiro.merge('marca' => primeiro['marca'].to_h.merge(NO_PRIMEIRO_PEDACO => referencias))] + chunks.drop(1)
-    end
-
-    # As referências dos cartões `antes` na marca de um pedaço. [] sem elas.
-    def do_pedaco(marca)
-      Array(marca.to_h[NO_PRIMEIRO_PEDACO]).select { |cartao| cartao.is_a?(Hash) && cartao['token'].present? }
+                  .find { |message| message.content_attributes.to_h[CartoesDoTurno::TOKEN].to_s == token.to_s }
     end
   end
 

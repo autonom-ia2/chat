@@ -28,8 +28,8 @@
 # O conteúdo vai vazio (o formato da Meta não tem corpo); na caixa que não leva o formato (e-mail, chat do site), a
 # mesma regra da interação (`Interacao.sai_o_formato?`): sai a versão em texto, sem `rich_message`. O log leva só ids.
 # O CARTÃO "ANTES DA FALA" (#3273, T11: `posicao: 'antes'`, o PDF da cotação de auto) NÃO passa por aqui: fica fora da
-# `marca` da âncora e sai pelo `Operate::CartoesAntesDaFala`, sob o lock, logo antes da 1ª mensagem da resposta
-# (`antes`). Cartão sem `posicao` (todos os outros, os da Bia inclusive) segue exatamente o caminho de sempre.
+# `marca` da âncora e sai pelo `Operate::CartoesAntesDaFala`, antes da 1ª mensagem da resposta. Cartão sem `posicao`
+# (todos os outros, os da Bia inclusive) segue exatamente o caminho de sempre.
 class Autonomia::Agents::Operate::CartoesDoTurno
   TOKEN = 'autonomia_cartao_token'.freeze
   NA_ANCORA = 'autonomia_cartoes'.freeze
@@ -43,27 +43,16 @@ class Autonomia::Agents::Operate::CartoesDoTurno
   DO_SEGURO_VIAGEM = [COMPARATIVO, VOUCHER].freeze
   # #3258: o comparativo da fala em que o cliente escreveu no meio fica segurado até o fim do turno seguinte.
   SEGURADOS = ::Autonomia::Agents::Operate::ComparativoSegurado
-  # T11 (#3273): o cartão que sai antes da fala (`'posicao' => 'antes'`).
-  ANTES = 'antes'.freeze
 
   class << self
     # Os cartões marcados no turno, com o token, para gravar na âncora. {} sem cartão: a âncora fica como sempre. Os
-    # cartões `antes` ficam fora (`antes`).
+    # cartões `antes` ficam fora (`CartoesAntesDaFala.antes?`).
     def marca(delivery)
-      cartoes = Array(delivery&.cartoes).reject { |cartao| antes?(cartao) }
+      cartoes = Array(delivery&.cartoes).reject { |cartao| ::Autonomia::Agents::Operate::CartoesAntesDaFala.antes?(cartao) }
       return {} if cartoes.empty?
 
       { NA_ANCORA => cartoes.map { |cartao| cartao.slice(*CAMPOS).merge('token' => token(delivery.turno, cartao)) } }
     end
-
-    # T11 (#3273): só os cartões `antes` do turno, com o mesmo token da âncora. [] sem eles (todo agente que não é o
-    # contratado Justos): quem chama não faz mais nada.
-    def antes(delivery)
-      Array(delivery&.cartoes).select { |cartao| antes?(cartao) }
-                              .map { |cartao| cartao.slice(*CAMPOS, 'posicao').merge('token' => token(delivery.turno, cartao)) }
-    end
-
-    def antes?(cartao) = cartao.to_h['posicao'] == ANTES
 
     # A marca sem o dado do cartão, para os argumentos do job de pedaços. {} sem cartão.
     def referencias(marca)
