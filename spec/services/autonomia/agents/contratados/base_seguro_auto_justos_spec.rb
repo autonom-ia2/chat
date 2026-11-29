@@ -52,7 +52,9 @@ RSpec.describe Autonomia::Agents::Contratados::Base do
      'próxima renovação mensal'].each do |frase|
       expect(assistencia.none? { |bloco| bloco.downcase.include?(frase) }).to be(true), frase
     end
-    expect(blocos.none? { |bloco| bloco.downcase.include?('sem limite por mês') }).to be(true)
+    ['sem limite por mês', 'sem limite mensal'].each do |frase|
+      expect(blocos.none? { |bloco| bloco.downcase.include?(frase) }).to be(true), frase
+    end
     expect(base_inteira.downcase).not_to include('evento por mês')
   end
 

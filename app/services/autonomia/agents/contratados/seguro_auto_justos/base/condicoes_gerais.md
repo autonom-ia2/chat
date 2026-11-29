@@ -304,7 +304,7 @@ Fonte: CG, cláusulas I (itens 1, 2, 8 e 9), Q.1.t e R.2.5; central de ajuda, ar
 - É obrigatório só para alguns perfis de risco, definidos pela Justos. O cliente é avisado pelo app.
 - É cedido pela seguradora (comodato) e instalado em até 7 dias corridos, durante a análise da proposta. A empresa parceira entra em contato para agendar, em posto credenciado ou em casa.
 - Se for obrigatório e não for instalado, a proposta é recusada ou a apólice pode ser cancelada.
-- Se o rastreador exigido não estiver instalado, não for revisado no prazo ou não estiver funcionando por descuido do cliente, ele pode perder o direito à indenização (CG I.8 e Q.1.t).
+- Se o rastreador exigido não estiver ativo, não há cobertura e o cliente perde o direito à indenização (CG I.8). Em roubo ou furto, também perde se o rastreador não foi instalado ou revisado no prazo indicado ou não funciona por descuido dele (CG Q.1.t).
 - Em roubo ou furto, o cliente precisa avisar a Justos na hora; demorar e atrapalhar a localização do carro também pode tirar o direito à indenização (CG I.9).
 
 ### Resumo: pagamento do prêmio e atraso de parcela
@@ -316,7 +316,7 @@ Fonte: CG, cláusula J; central de ajuda, artigos 37518467370907, 37518868819611
 - Pix Automático existe para propostas novas; não vale para renovações nem apólices agendadas (veja o bloco sobre Pix Automático).
 - As parcelas futuras podem ser antecipadas a pedido.
 - Atraso da parcela única ou da primeira parcela: o contrato acaba, sem aviso.
-- Atraso de outra parcela: a seguradora avisa e dá 15 dias para pagar. Sem pagamento, a cobertura fica suspensa e, 30 dias depois, o contrato é cancelado. Sinistros a partir do vencimento da parcela não paga não são pagos se o atraso não for regularizado. Multa de 2% mais juros legais.
+- Atraso de outra parcela: a seguradora avisa e dá 15 dias para pagar. Sem pagamento, a cobertura fica suspensa e, 30 dias depois, o contrato é cancelado. Se o atraso não for regularizado, não são pagos os sinistros depois do fim do período proporcional ao que já foi pago (CG J.6.2.2). Multa de 2% mais juros legais.
 - Ressalva (CG J.6.2.2): a suspensão só começa depois de acabar o período de cobertura proporcional ao que já foi pago. O aviso de atraso informa até quando vai esse período, e os sinistros que acontecerem dentro dele são atendidos.
 - Pedir estorno (chargeback) de parcela no cartão conta como pedido de cancelamento.
 - Na perda total, as parcelas que faltam são descontadas da indenização. No conserto, as parcelas continuam devidas.
@@ -416,7 +416,7 @@ Fonte: CG, cláusulas D e E; central de ajuda, artigos 52799754169755, 528000385
 - Até o vencimento, mesmo CPF e carro e sem colisão nova: vistoria e teste de direção dispensados. Até 15 dias depois do vencimento ainda dá para renovar, com vistoria e sem cobertura retroativa.
 - Na renovação, as permissões de telemetria precisam estar ativas, senão a apólice não é emitida.
 - Não renova: parcelas atrasadas, cancelamento voluntário, uso comercial, modificações não homologadas, dados inconsistentes ou vistoria reprovada.
-- Bônus é um desconto por tempo sem sinistro indenizado, em classes de 1 (12 meses) a 10 (120 meses). Vale para casco e RCF, é pessoal e fica ligado ao CPF, não ao carro.
+- Bônus é um desconto por tempo sem sinistro (indenizado ou avisado em aberto), em classes de 1 (12 meses) a 10 (120 meses). Vale para casco e RCF, é pessoal e fica ligado ao CPF, não ao carro.
 - Cada sinistro avisado ou indenizado faz o bônus cair uma classe na próxima renovação (CG E.1 e E.5.b; central de ajuda, artigo 52800038598299). Cada 30 dias sem seguro também derruba uma classe.
 - Quem vem de outra seguradora informa a classe de bônus da apólice anterior. A Justos confere; se houver diferença, corrige e o preço pode mudar.
 
