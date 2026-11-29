@@ -397,11 +397,15 @@ module Autonomia
 
       # O texto do modelo como hash, ou nil se não for objeto JSON (ex.: "[]") -> handoff seguro, nunca 500.
       # #3237: a busca na web põe `utm_source=openai` nos links; sai aqui, antes de a resposta ir a qualquer caminho.
+      # #3279: o contratado com a busca limitada (`sites_da_busca`) tem na instrução onde e como o link vai; a citação
+      # automática da busca, no meio da frase, sai inteira.
       def resposta_do_modelo(texto)
         parsed = JSON.parse(texto)
         return nil unless parsed.is_a?(Hash)
 
-        parsed.slice('reply').transform_values { |reply| LinkSemMarca.limpar(reply) }.then { |limpo| parsed.merge(limpo) }
+        sem_citacao = Contratados.sites_da_busca(@agent).present?
+        parsed.slice('reply').transform_values { |reply| LinkSemMarca.limpar(reply, sem_citacao: sem_citacao) }
+              .then { |limpo| parsed.merge(limpo) }
       end
 
       # A entrada do PromptBuilder e, só na prova, o aviso de que é um teste sem ferramentas.

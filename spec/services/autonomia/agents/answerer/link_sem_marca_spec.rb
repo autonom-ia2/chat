@@ -42,9 +42,24 @@ RSpec.describe Autonomia::Agents::Answerer::LinkSemMarca do
     expect(limpar('Uma (https://a.com/x) e outra (https://b.com/y).')).to eq('Uma https://a.com/x e outra https://b.com/y.')
   end
 
+  # #3279: no contratado com a busca limitada, a instrução diz onde o link vai; a citação automática some inteira.
+  it 'com sem_citacao, a citação da busca some com o espaço antes, e o link escrito pelo agente fica', :aggregate_failures do
+    citacao = 'Até 12 vezes por ano. ([justos.com.br](https://www.justos.com.br/seguro-anual?utm_source=openai))'
+
+    expect(described_class.limpar(citacao, sem_citacao: true)).to eq('Até 12 vezes por ano.')
+    expect(described_class.limpar('Frase ([a.com](https://a.com/x)). Outra.', sem_citacao: true)).to eq('Frase. Outra.')
+    expect(described_class.limpar("Está aqui:\nhttps://www.justos.com.br/x", sem_citacao: true))
+      .to eq("Está aqui:\nhttps://www.justos.com.br/x")
+    expect(described_class.limpar('Nota [b](https://b.com/y?utm_source=openai) fim', sem_citacao: true)).to eq('Nota https://b.com/y fim')
+  end
+
   it 'mantém o parêntese que tem texto além do endereço', :aggregate_failures do
     expect(limpar('Detalhes (veja https://a.com/x) aqui')).to eq('Detalhes (veja https://a.com/x) aqui')
     expect(limpar('Sem fechar (https://a.com/x e segue')).to eq('Sem fechar (https://a.com/x e segue')
+    expect(limpar('site(https://a.com/x)texto')).to eq('site(https://a.com/x)texto')
+    expect(limpar('veja a](https://a.com/x) fim')).to eq('veja a](https://a.com/x) fim')
+    expect(limpar('(https://x.com/Foo_(bar) e mais)')).to eq('(https://x.com/Foo_(bar) e mais)')
+    expect(limpar('(https://x.com/Foo_(bar))')).to eq('(https://x.com/Foo_(bar))')
   end
 
   it 'deixa intacto o texto sem URL', :aggregate_failures do

@@ -10,18 +10,46 @@ module Autonomia::Agents::Answerer::LinkSemMarca
   VALOR = 'openai'.freeze
   # Pontuação do texto que a URL achada pode ter engolido no fim.
   PONTUACAO_FINAL = ').,;!?'.freeze
+  # O que pode ficar em volta de `(https://...)` para o par sair (`sem_parenteses`).
+  ANTES_DO_PAR = [' ', "\n"].freeze
+  DEPOIS_DO_PAR = [' ', "\n", '.', ',', ';', ':', '!', '?'].freeze
 
   module_function
 
-  def limpar(texto)
+  # `sem_citacao`: a citação da busca `([site](url))` some inteira, com o espaço antes, em vez de virar o endereço.
+  def limpar(texto, sem_citacao: false)
     return texto unless texto.is_a?(String) && texto.include?('http')
 
-    limpo = sem_markdown(texto).gsub(Autonomia::Agents::Operate::ReplyChunker::URL_REGEX) { |achado| limpar_url(achado) }
+    base = sem_citacao ? sem_citacoes(texto) : texto
+    limpo = sem_markdown(base).gsub(Autonomia::Agents::Operate::ReplyChunker::URL_REGEX) { |achado| limpar_url(achado) }
     sem_parenteses(limpo)
   end
 
-  # `(https://...)` -> `https://...`, só quando o par de parênteses guarda o endereço e nada mais. Depois de `]` é o
-  # markdown incompleto que `sem_markdown` pulou: fica como veio.
+  def sem_citacoes(texto)
+    saida = texto.dup
+    desde = 0
+    while (meio = saida.index('](http', desde))
+      abre, fecha = link_em(saida, meio)
+      if citacao?(saida, abre, fecha)
+        inicio = abre - 1
+        inicio -= 1 while inicio.positive? && saida[inicio - 1] == ' '
+        saida[inicio..(fecha + 1)] = ''
+        desde = inicio
+      else
+        desde = meio + 1
+      end
+    end
+    saida
+  end
+
+  # O link em markdown (`abre`..`fecha`) embrulhado num par de parênteses: `([site](url))`.
+  def citacao?(saida, abre, fecha)
+    abre.to_i.positive? && saida[abre - 1] == '(' && saida[fecha + 1] == ')'
+  end
+
+  # `(https://...)` -> `https://...`, só quando o par de parênteses guarda o endereço e nada mais, solto entre espaços
+  # ou pontuação. Fica como veio: depois de `]` (o markdown incompleto que `sem_markdown` pulou), colado em palavra
+  # (`site(https://...)texto`) e o endereço com parêntese no caminho, que não dá para separar do par de fora.
   def sem_parenteses(texto)
     saida = texto.dup
     desde = 0
@@ -30,7 +58,7 @@ module Autonomia::Agents::Answerer::LinkSemMarca
       break unless fecha
 
       dentro = saida[(abre + 1)...fecha]
-      if dentro.split.size == 1 && (abre.zero? || saida[abre - 1] != ']')
+      if so_o_endereco?(saida, abre, fecha, dentro)
         saida[abre..fecha] = dentro
         desde = abre + dentro.length
       else
@@ -67,6 +95,12 @@ module Autonomia::Agents::Answerer::LinkSemMarca
     return if saida[abre...meio].include?("\n") || saida[(meio + 2)...fecha].split.size != 1
 
     [abre, fecha]
+  end
+
+  def so_o_endereco?(saida, abre, fecha, dentro)
+    return false if dentro.split.size != 1 || dentro.include?('(')
+
+    (abre.zero? || ANTES_DO_PAR.include?(saida[abre - 1])) && (fecha + 1 == saida.length || DEPOIS_DO_PAR.include?(saida[fecha + 1]))
   end
 
   def limpar_url(achado)

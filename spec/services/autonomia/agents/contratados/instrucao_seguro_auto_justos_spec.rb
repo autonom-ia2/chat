@@ -153,13 +153,17 @@ RSpec.describe Autonomia::Agents::Contratados::Instrucao do
   # cobertura só pela simulação e o à vista junto do "dirigir bem não baixa o preço".
   it 'link cru no fim, faixas do parcelado, opção só pela simulação e o à vista no desconto por direção' do
     expect(texto).to include('Link sempre cru: nunca entre parênteses, nunca no meio da frase',
-                             'o link vem por último, numa linha só dele',
+                             'na linha de baixo, o link sozinho; por último, a pergunta do próximo passo',
                              'Nunca página feita para corretor (Portal do Corretor).',
                              'limitada ao site da Justos e ao da SUSEP',
-                             'as faixas do `parcelado` do plano, numa lista, uma por linha',
+                             'as faixas do `parcelado` do plano que ele está olhando',
                              'Nunca diga que uma opção não existe sem a simulação dizer (7.9).',
                              'mesmo que a base pareça dizer que a opção não existe: chame `simular_seguro_auto`',
-                             'pagar à vista, com cerca de 10% de desconto')
+                             'pagar à vista, com cerca de 10% de desconto',
+                             'a faixa de 1x é o próprio à vista, não a repita',
+                             'O mesmo link, uma vez por conversa.',
+                             'página do plano mensal (desconto por dirigir bem',
+                             'a opção existe para este carro, mesmo que a base cite outras')
     expect(texto).not_to include('Você não pesquisa na internet')
   end
 
