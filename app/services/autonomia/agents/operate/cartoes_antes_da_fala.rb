@@ -10,8 +10,13 @@
 #   - o pedaço 0 posta o PDF sob o lock da conversa, depois das guardas do pedaço (`postar!`), e só posta o texto quando o
 #     PDF saiu (`saida`): pendente, o pedaço 0 se reagenda em ESPERA, até o TETO contado do PDF; falhou ou passou do
 #     TETO, a resposta sai assim mesmo, com `fala_degradada` (o texto nunca se perde).
-#   - fora dos pedaços (o turno da passagem, `ResponderAPassagem`, e a resposta sem pedaço nenhum), o PDF sai sob o lock
-#     logo antes do texto, sem garantia de ordem no canal (limite conhecido, T11-report).
+#   - fora dos pedaços (o turno da passagem, `ResponderAPassagem`, que é o 1º turno quando a conversa chega ao agente; os
+#     turnos de evento, `ResponderAoEvento` e `ResponderAoEventoDaViagem`; e a resposta sem pedaço nenhum), a mesma
+#     garantia no próprio turno (T11 correção 2, `Responder#pdf_antes_no_canal`): o PDF sai sob o lock, com as guardas da
+#     hora de postar, e o turno espera aqui (`esperar_no_turno`), lendo só o estado do canal, até o PDF sair, falhar ou
+#     passar do TETO, como a `ConsultaNoTurno` espera a consulta. Só então o texto sai, sob o lock e com as guardas de
+#     novo, pelo `post_reply!` de cada classe (a chave da passagem, a marca do evento: nada muda nelas).
+#   - o PDF que virou nota privada (há responsável na conversa) não vai ao canal: conta como saído e não segura o texto.
 # Sem cartão `antes` (todo agente que não é o contratado Justos), nada disto roda: nem consulta.
 #
 # QUANDO: só quando a resposta vai sair. O turno superado, o silêncio ou a pessoa que respondeu param antes, e o cartão
@@ -34,6 +39,9 @@ class Autonomia::Agents::Operate::CartoesAntesDaFala
   # A espera do pedaço 0 pelo PDF: as mesmas da interação depois do áudio.
   ESPERA = ::Autonomia::Agents::Operate::EnviarCartoesJob::ESPERA
   TETO = ::Autonomia::Agents::Operate::EnviarCartoesJob::TETO
+  # A espera dentro do turno (fora da cadeia): uma leitura do canal por segundo, no máximo até o TETO.
+  PAUSA_NO_TURNO = 1
+  VOLTAS_NO_TURNO = (TETO.to_i / PAUSA_NO_TURNO) + 1
   FALHAS_AO_POSTAR = [ActiveRecord::ActiveRecordError].freeze
 
   class << self
@@ -70,11 +78,41 @@ class Autonomia::Agents::Operate::CartoesAntesDaFala
     # assim mesmo (:anterior_falhou, :anterior_pendente).
     def saida(conversation, cartoes)
       pdfs = cartoes.filter_map { |cartao| mensagem(conversation, cartao['token']) }
-      estados = pdfs.group_by { |pdf| ::Autonomia::Agents::Operate::SaidaDaMensagem.estado(pdf) }
+      estados = pdfs.group_by { |pdf| estado_do_pdf(pdf) }
       return :anterior_falhou if estados.key?(:falhou)
       return :pode unless estados.key?(:pendente)
 
       estados[:pendente].map(&:created_at).min > TETO.ago ? :esperar : :anterior_pendente
+    end
+
+    # A nota privada (há responsável na conversa) não vai ao canal: conta como saída e não segura o texto. Só aqui: a
+    # `SaidaDaMensagem` segue igual para os outros usos.
+    def estado_do_pdf(pdf)
+      pdf.private? ? :saiu : ::Autonomia::Agents::Operate::SaidaDaMensagem.estado(pdf)
+    end
+
+    # Fora da cadeia: o turno espera o PDF postado sair para o canal, lendo `saida` a cada PAUSA_NO_TURNO, sem lock. Falhou
+    # ou passou do TETO: `fala_degradada`, e o texto sai assim mesmo. -> nil.
+    def esperar_no_turno(conversation, cartoes, agent_id:, msg:)
+      VOLTAS_NO_TURNO.times do
+        saida = saida(conversation, cartoes)
+        return if saida == :pode
+        return degradada(conversation, agent_id, msg, saida) unless saida == :esperar
+
+        pausar(PAUSA_NO_TURNO)
+      end
+      degradada(conversation, agent_id, msg, :anterior_pendente)
+    end
+
+    def degradada(conversation, agent_id, msg, motivo)
+      ::Autonomia::Agents::Operate::TelemetriaDoTurno.registrar(:fala_degradada, conversation_id: conversation.id, agent: agent_id,
+                                                                                 msg: msg, motivo: motivo)
+      nil
+    end
+
+    # A pausa entre duas leituras, num método próprio para o spec dublar (como `ConsultaNoTurno.pausar`).
+    def pausar(segundos)
+      sleep(segundos)
     end
 
     def postada?(conversation, token)

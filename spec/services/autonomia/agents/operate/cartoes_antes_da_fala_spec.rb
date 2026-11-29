@@ -165,6 +165,29 @@ RSpec.describe Autonomia::Agents::Operate::CartoesAntesDaFala do
       expect(chunks.map { |pedaco| pedaco['marca'].to_h.keys }.flatten).not_to include(described_class::NO_META, 'autonomia_cartoes')
     end
 
+    describe 'com a voz ligada e áudio do cliente' do
+      before do
+        allow_any_instance_of(Autonomia::Agents::Operate::Responder).to receive(:voice_reply_applies?).and_return(true) # rubocop:disable RSpec/AnyInstance
+        allow_any_instance_of(Autonomia::Agents::Operate::Responder).to receive(:synthesize_audio).and_return('OggS-bytes') # rubocop:disable RSpec/AnyInstance
+      end
+
+      it 'o turno com o PDF vai pela cadeia: nada sai na hora, nenhum áudio' do
+        responde("Achei o seu carro.\n\nSeguem as 3 opções.", [entrega.cartao(cotacao_de_auto)])
+        perform
+
+        expect(enviadas).to be_empty
+        expect(argumentos(jobs_da_cadeia.sole)[5]).to have_key(described_class::NO_META)
+      end
+
+      it 'sem cartão antes, o mesmo turno responde em voz, como sempre' do
+        responde('Oi! Como posso ajudar?', [])
+        perform
+
+        expect(jobs_da_cadeia).to be_empty
+        expect(enviadas.sole.content_attributes['autonomia_voice']).to be(true)
+      end
+    end
+
     it 'turno descartado (o cliente escreveu durante a IA): nem o PDF nem a resposta, e o descarte fica registrado' do
       responde('Seguem as opções.', [entrega.cartao(cotacao_de_auto)], superada_por: mensagem_do_cliente('é outro carro'))
 

@@ -282,8 +282,9 @@ module Autonomia
         # não duplica). IMPORTANTE (Rails 7.1): NÃO usar return/break dentro do with_lock — dispararia
         # ROLLBACK e descartaria a mensagem recém-postada. Computa-se o Result numa variável.
         def classic_deliver(result)
-          outcome = @conversation.with_lock do
-            parada_na_hora_de_postar || Result.replied(post_texto!(result))
+          outcome = pdf_antes_no_canal # T11 (#3273): o PDF do cartão `antes` primeiro, no canal; sem ele, nil
+          outcome ||= @conversation.with_lock do
+            parada_na_hora_de_postar || Result.replied(post_reply!(result.reply, result.interacao, cartoes: marca_dos_cartoes))
           end
 
           # Fase F (ADITIVO/best-effort): só registra quando uma resposta NOVA foi postada
@@ -298,17 +299,25 @@ module Autonomia
           outcome
         end
 
-        # Sob o lock, depois das guardas: o cartão `antes` do turno (T11) e a resposta em texto.
-        def post_texto!(result)
-          postar_cartoes_antes!
-          post_reply!(result.reply, result.interacao, cartoes: marca_dos_cartoes)
-        end
-
-        # T11 (#3273): no caminho clássico (o turno sem pedaço nenhum), o cartão `antes` sai sob o lock, logo antes do texto,
-        # sem garantia de ordem no canal (`CartoesAntesDaFala`). Sem ele (todo agente que não é o contratado Justos), nada.
-        def postar_cartoes_antes!
+        # T11 (#3273) correção 2: no caminho clássico (o turno da passagem, os turnos de evento e a resposta sem pedaço), o
+        # cartão `antes` sai sob o lock, com as guardas da hora de postar, e o turno espera o PDF sair para o canal antes do
+        # texto (`CartoesAntesDaFala.esperar_no_turno`); o texto vem depois, sob o lock e com as guardas de novo, pelo
+        # `post_reply!` de cada classe. -> nil para postar o texto, ou o Result de quem não posta. Sem cartão `antes` (todo
+        # agente que não é o contratado Justos), nil na hora, sem consulta: o clássico de sempre.
+        def pdf_antes_no_canal
           return if cartoes_antes.empty?
 
+          parada = @conversation.with_lock { parada_na_hora_de_postar || postar_cartoes_antes! }
+          return parada if parada
+
+          @pdf_antes_tratado = true
+          ::Autonomia::Agents::Operate::CartoesAntesDaFala.esperar_no_turno(@conversation, cartoes_antes,
+                                                                            agent_id: @agent.id, msg: @reply_to_message_id)
+          nil
+        end
+
+        # -> nil (sempre: quem chama segue para o texto).
+        def postar_cartoes_antes!
           ::Autonomia::Agents::Operate::CartoesAntesDaFala.postar!(conversation: @conversation, cartoes: cartoes_antes, agent_id: @agent.id,
                                                                    sender_id: @agent_inbox.agent_bot_id, msg: @reply_to_message_id)
         end
@@ -373,6 +382,7 @@ module Autonomia
         # registro (só ids e o motivo), para não sumir calado.
         def descartar_cartoes(motivo)
           return if Array(@delivery&.cartoes).empty?
+          return if @pdf_antes_tratado && marca_dos_cartoes.empty? # T11: o cartão `antes` já saiu (ou já foi descartado)
 
           ::Autonomia::Agents::Operate::TelemetriaDoTurno.registrar(:cartao_descartado, conversation_id: @conversation.id,
                                                                                         agent: @agent.id, msg: @reply_to_message_id,
