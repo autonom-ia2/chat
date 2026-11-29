@@ -4,14 +4,17 @@ import en from 'dashboard/i18n/locale/en/agents.json';
 import ptBR from 'dashboard/i18n/locale/pt_BR/agents.json';
 import { routes } from '../../../autonomia.routes';
 import {
+  ACESSO_BROKER_E_CNPJ,
   ACESSO_USUARIO_E_SENHA,
   DESCRITORES,
+  MODELO_JUSTOS,
   MODELO_UNIVERSAL,
   MODELOS_CONTRATADOS,
   descritorDe,
 } from '../../constants/contratados';
 import { FORMULARIOS_DO_ACESSO } from '../../components/pagina/formulariosDoAcesso';
 import AcessoDaSeguradoraForm from '../../components/pagina/AcessoDaSeguradoraForm.vue';
+import AcessoDaCorretoraJustosForm from '../../components/pagina/AcessoDaCorretoraJustosForm.vue';
 
 // #3273 — cada agente pronto que a tela conhece tem um descritor (constants/contratados.js): o ícone, o prefixo dos
 // textos dele no i18n, o jeito de cadastrar o acesso e para onde a tela navega. Um modelo novo que esqueça uma peça
@@ -91,6 +94,28 @@ describe('descritores dos agentes contratados (#3273)', () => {
       name: 'autonomia_contratado_modelo',
       params: { modelo: MODELO_UNIVERSAL },
     });
+  });
+
+  // #3273 (T18) — o segundo modelo: rota própria, sem `:modelo` (R-P30), e o formulário do ID e do CNPJ.
+  it('Justos tem ícone, prefixo, rota e formulário', () => {
+    const justos = descritorDe(MODELO_JUSTOS);
+    expect(MODELOS_CONTRATADOS).toContain(MODELO_JUSTOS);
+    expect(justos).toEqual(
+      expect.objectContaining({
+        icone: 'i-lucide-car',
+        prefixo: 'AGENTS.CONTRATADOS.JUSTOS',
+        acesso: ACESSO_BROKER_E_CNPJ,
+      })
+    );
+    expect(justos.destino(MODELO_JUSTOS)).toEqual({
+      name: 'autonomia_contratado_justos',
+    });
+    expect(
+      roteador.resolve({ ...justos.destino(), params: { accountId: '9' } }).path
+    ).toBe('/app/accounts/9/agents/prontos/seguro_auto_justos');
+    expect(FORMULARIOS_DO_ACESSO[ACESSO_BROKER_E_CNPJ]).toBe(
+      AcessoDaCorretoraJustosForm
+    );
   });
 
   it('modelo que a tela não conhece não tem descritor', () => {

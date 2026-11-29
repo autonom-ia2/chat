@@ -4146,6 +4146,8 @@
         "NOME_CORRETORA": "Write the brokerage's name, up to {maximo} characters.",
         "SOBRE_CORRETORA": "The brokerage's introduction can have up to {maximo} characters.",
         "ACESSO_INCOMPLETO": "Fill in the insurer's login and password.",
+        "COMISSAO_FORA_DA_FAIXA": "Choose one of the commissions in the list.",
+        "ACESSO_PENDENTE": "Register and check the access first. Then you can change the commission.",
         "GENERICO": "That didn't work right now. Try again in a few minutes."
       },
       "ACESSO": {
@@ -4223,6 +4225,112 @@
         "CANCELAR": "Cancel",
         "SALVAR": "Save",
         "FEITO": "Done. {nome} already uses the brokerage's new details."
+      },
+      "JUSTOS": {
+        "CARTAO": {
+          "TITULO": "Justos Car Insurance",
+          "TEXTO": "Sells Justos annual car insurance from start to finish: quotes, writes the proposal and sends the link to sign up in the app.",
+          "PRECISA": "Needs the brokerage ID at Justos and the CNPJ."
+        },
+        "MODELO": {
+          "TITULO": "Justos Car Insurance",
+          "TEXTO": "An agent that sells Justos annual car insurance to car owners, from the first hello to the sign-up link.",
+          "CONTRATAR": "Hire",
+          "SEM_CHAVE_DE_IA": {
+            "TITULO": "Your account artificial intelligence is not turned on yet.",
+            "TEXTO": "It is what makes the agent talk to customers. Turn it on in Settings, under Integrations. Autonom.ia support can help if needed.",
+            "TEXTO_SEM_ADMIN": "It is what makes the agent talk to customers. The account administrators turn it on in Settings, under Integrations. Let them know.",
+            "ACAO": "Open Integrations"
+          },
+          "FAZ_TITULO": "What it does",
+          "FAZ": {
+            "DUVIDAS": "Answers the customer's questions with Justos official rules",
+            "COTA": "Quotes right away with the car plate, the CPF and the CEP",
+            "ESCOLHE": "Shows the options with the upfront and installment prices and helps choose",
+            "PROPOSTA": "Writes the proposal and sends the link to sign up in the Justos app"
+          },
+          "PRECISA_TITULO": "What you will need",
+          "PRECISA": {
+            "DADOS": "A name for the agent and a sentence about your brokerage",
+            "LOGIN": "Your brokerage ID at Justos and the brokerage's CNPJ",
+            "LOGIN_DETALHE": "You also choose your commission, from 10% to 25%.",
+            "CANAL": "A channel to answer on, like WhatsApp"
+          },
+          "PRONTO": "You write nothing: the way to answer comes ready and improves on its own.",
+          "EXEMPLO_TITULO": "Sample conversation",
+          "EXEMPLO_SR": "Sample conversation, not a real agent",
+          "EXEMPLO_NOME": "Duda",
+          "EXEMPLO_CORRETORA": "Example Brokerage",
+          "CONVERSA": {
+            "CLIENTE_1": "Hi, I want a quote for my car. Plate ABC1D23, CPF 000.000.000-00, CEP 30110-000.",
+            "AGENTE_1": "Hi! I'm {nome}, from {corretora}. Just one thing before quoting: is the car insured today?",
+            "CLIENTE_2": "No",
+            "AGENTE_2": "I quoted your 2019 Onix on the Justos annual insurance. The Complete plan (collision, theft, third parties, glass and rental car) is R$ 3,454.08 in up to 10 installments, or R$ 3,118.92 upfront. I sent its PDF. There are also 2 cheaper options, if you want to see them.",
+            "CLIENTE_3": "I want the Complete one, in 10 installments. It can start as soon as I pay.",
+            "AGENTE_3": "Deal. The proposal goes to the email you gave me. Shall I create it?",
+            "CLIENTE_4": "Yes",
+            "AGENTE_4": "Done! To sign up, tap Sign up in the app, download the Justos app and pay there."
+          }
+        },
+        "ACESSO": {
+          "TITULO": "Access to Justos",
+          "CRIADA": "The agent {nome} was created. It starts paused. It still needs the Justos access and the channel.",
+          "PASSO": "Step 2 of 3: Justos access.",
+          "EXPLICA": "{nome} signs in to Justos with your brokerage's ID and CNPJ to quote and write the proposal.",
+          "SO_ADMIN": "Only the account administrators register the brokerage's ID and CNPJ at Justos.",
+          "CONFERIDO": {
+            "TITULO": "Access checked",
+            "TEXTO": "{nome} can now quote and send the sign-up link."
+          },
+          "BROKER": {
+            "ROTULO": "Brokerage ID at Justos",
+            "AJUDA": "It is the number Justos gave your brokerage. Don't have one? Ask your Justos sales contact.",
+            "ERRO": "Write the brokerage ID."
+          },
+          "CNPJ": {
+            "ROTULO": "Brokerage CNPJ",
+            "AJUDA": "You can write it with or without dots.",
+            "ERRO": "Write the brokerage CNPJ.",
+            "INCOMPLETO": "The CNPJ has 14 digits. Check it and write it again.",
+            "GUARDADO": "CNPJ stored securely"
+          },
+          "COMISSAO": {
+            "ROTULO": "Your commission",
+            "AJUDA": "It is the brokerage's share of each policy sold. The customer does not see it. You can change it later.",
+            "AJUDA_DEPOIS": "The customer does not see it. The change applies to the next quotes.",
+            "OPCAO": "{percentual}%",
+            "SALVANDO": "Saving the commission…",
+            "SALVA": "Commission saved: {percentual}%."
+          },
+          "RECUSADO": {
+            "TITULO": "Justos did not accept this ID and CNPJ.",
+            "GARANTIA": "Check both and write them again. Nothing was stored."
+          },
+          "INDISPONIVEL": {
+            "TITULO": "Justos did not answer right now.",
+            "GARANTIA": "Nothing was stored. Wait a few minutes and press Check access again."
+          },
+          "PEDIDO_INVALIDO": {
+            "TITULO": "Justos did not accept the check right now.",
+            "GARANTIA": "Nothing was stored. Check the ID and the CNPJ and press Check access again. If it keeps happening, contact Autonom.ia support."
+          },
+          "CONFERIR": "Check access",
+          "CONFERINDO": "Checking with Justos…",
+          "ESCOLHER_CANAL": "Choose the channel",
+          "ULTIMO_PASSO": "Last step: where {nome} answers customers.",
+          "ALTERAR": "Change",
+          "ALTERAR_ARIA": "Change the brokerage's ID and CNPJ"
+        },
+        "PAGINA": {
+          "PORTAL": "Justos access",
+          "CADASTRAR_ACESSO_ARIA": "Register the Justos access",
+          "ALTERAR_ACESSO_ARIA": "Change the Justos access",
+          "AVISO_RECUSADO": {
+            "TITULO": "Justos refused the access of {nome}.",
+            "GARANTIA": "The ID or the CNPJ may have changed. Meanwhile, anyone who wants a quote goes to your team.",
+            "ACAO": "Register again"
+          }
+        }
       }
     }
   }

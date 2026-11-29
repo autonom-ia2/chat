@@ -14,6 +14,10 @@ const TEXTO_DO_CODIGO = {
   sobre_corretora: t =>
     t('AGENTS.CONTRATADOS.ERRO.SOBRE_CORRETORA', { maximo: MAX_SOBRE }),
   acesso_incompleto: t => t('AGENTS.CONTRATADOS.ERRO.ACESSO_INCOMPLETO'),
+  // #3273 — a comissão da corretora (só no fornecedor que tem comissão, a Justos).
+  comissao_fora_da_faixa: t =>
+    t('AGENTS.CONTRATADOS.ERRO.COMISSAO_FORA_DA_FAIXA'),
+  acesso_pendente: t => t('AGENTS.CONTRATADOS.ERRO.ACESSO_PENDENTE'),
 };
 
 const STATUS_RECUSA = 422;
@@ -30,3 +34,15 @@ export const erroDoContratado = (t, erro) => {
   const texto = doCodigo ? doCodigo(t) : error || generico;
   return { campo, texto, code };
 };
+
+// #3273 — as opções da comissão da corretora (ChoiceSelect, nunca <select>): um ponto percentual inteiro por opção, da
+// mínima à máxima da faixa, com o rótulo do i18n do modelo ("10%").
+export const opcoesDaComissao = (t, rotulo, { minima, maxima }) =>
+  Array.from({ length: maxima - minima + 1 }, (_, indice) => {
+    const percentual = minima + indice;
+    return { value: percentual, label: t(rotulo, { percentual }) };
+  });
+
+// #3273 — só os dígitos do que a pessoa escreveu (o CNPJ com ou sem pontos), sem regex.
+export const soDigitos = valor =>
+  [...valor].filter(caractere => caractere >= '0' && caractere <= '9').join('');

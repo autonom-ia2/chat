@@ -7,10 +7,13 @@
 // (`CONTRATAR.*`, `PLANO.*`, `ERRO.*`) ficam em AGENTS.CONTRATADOS. O prefixo da Universal é o de sempre: nenhuma chave
 // dela mudou de lugar.
 export const MODELO_UNIVERSAL = 'seguro_viagem_universal';
+export const MODELO_JUSTOS = 'seguro_auto_justos';
 
 // Login e senha do portal do fornecedor (AcessoDaSeguradoraForm). O formulário de cada jeito fica no mapa da gaveta
 // (components/pagina/formulariosDoAcesso.js).
 export const ACESSO_USUARIO_E_SENHA = 'usuario_e_senha';
+// O ID da corretora no fornecedor e o CNPJ dela, com a comissão escolhida (AcessoDaCorretoraJustosForm).
+export const ACESSO_BROKER_E_CNPJ = 'broker_e_cnpj';
 
 export const DESCRITORES = {
   [MODELO_UNIVERSAL]: {
@@ -22,11 +25,22 @@ export const DESCRITORES = {
       params: { modelo },
     }),
   },
+  // A rota do Justos é própria (sem `:modelo`), guardada pela flag dele (R-P30).
+  [MODELO_JUSTOS]: {
+    icone: 'i-lucide-car',
+    prefixo: 'AGENTS.CONTRATADOS.JUSTOS',
+    acesso: ACESSO_BROKER_E_CNPJ,
+    destino: () => ({ name: 'autonomia_contratado_justos' }),
+  },
 };
 
 export const MODELOS_CONTRATADOS = Object.keys(DESCRITORES);
 
 export const descritorDe = modelo => DESCRITORES[modelo] || null;
+
+// A comissão da corretora na Justos, em pontos percentuais inteiros: a mesma faixa e o mesmo padrão do servidor
+// (Seguradoras::Fornecedores::CATALOGO['justos'][:comissao]).
+export const COMISSAO_DA_JUSTOS = { minima: 10, maxima: 25, padrao: 10 };
 
 // Os mesmos limites do servidor (Contratados::Instrucao::MAX_NOME e MAX_SOBRE).
 export const MAX_NOME = 120;

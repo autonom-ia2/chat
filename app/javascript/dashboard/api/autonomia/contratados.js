@@ -9,6 +9,10 @@ import ApiClient from '../ApiClient';
 //   salvarDados    -> 200 o agente | 404 | 422 { error, code, campo }  (`campo` nulo = erro do formulário todo)
 //   acesso         -> { seguradora, login_dica, estado, motivo, conferido_em } ou { estado: 'nao_conferido' }
 //   conferirAcesso -> 200 o mesmo (também com o login recusado) | 422 { error, code: 'acesso_incompleto' | 'indisponivel', campo }
+//                     Os campos são os do fornecedor do modelo e vão como vieram: { login, senha } na Universal;
+//                     { broker_id, cnpj, comissao_percentual } na Justos (#3273).
+//   salvarComissao -> #3273: 200 o acesso com `comissao_percentual` | 422 { code: 'comissao_fora_da_faixa' |
+//                     'acesso_pendente' | 'indisponivel', campo }. Só administrador; não chama o fornecedor.
 // O servidor nunca devolve login nem senha, só `login_dica`. Este módulo também não guarda nada: a senha passa pelo
 // corpo do POST e não fica em propriedade nenhuma.
 const CAMPOS_DA_CORRETORA = {
@@ -54,10 +58,16 @@ class ContratadosAPI extends ApiClient {
     return axios.get(`${this.url}/agents/${agentId}/acesso_da_seguradora`);
   }
 
-  conferirAcesso(agentId, { login, senha }) {
-    return axios.post(`${this.url}/agents/${agentId}/acesso_da_seguradora`, {
-      login,
-      senha,
+  conferirAcesso(agentId, campos) {
+    return axios.post(
+      `${this.url}/agents/${agentId}/acesso_da_seguradora`,
+      campos
+    );
+  }
+
+  salvarComissao(agentId, percentual) {
+    return axios.patch(`${this.url}/agents/${agentId}/acesso_da_seguradora`, {
+      comissao_percentual: percentual,
     });
   }
 }

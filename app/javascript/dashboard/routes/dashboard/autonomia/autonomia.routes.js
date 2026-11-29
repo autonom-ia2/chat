@@ -169,6 +169,22 @@ export const routes = [
     props: route => ({ careId: route.params.careId }),
   },
   {
+    // #3273 — a página do Seguro Auto Justos: a mesma página do modelo, atrás da flag do Justos. Caminho fixo e ANTES de
+    // `prontos/:modelo`, que só abre com a flag da Universal (R-P30, R-P31).
+    path: frontendURL('accounts/:accountId/agents/prontos/seguro_auto_justos'),
+    name: 'autonomia_contratado_justos',
+    meta: {
+      ...agentsManageMeta,
+      featureFlag: FEATURE_FLAGS.AGENTE_SEGURO_AUTO_JUSTOS,
+    },
+    beforeEnter: [
+      ensureAutonomiaEnabled,
+      comFlags(FEATURE_FLAGS.AGENTE_SEGURO_AUTO_JUSTOS),
+    ],
+    component: ContratadoModeloPage,
+    props: { modelo: 'seguro_auto_justos' },
+  },
+  {
     // #3211 — atrás da flag agente_seguro_viagem_universal. Vem ANTES da página do agente: `prontos` não pode casar
     // como `:agentId`. Contratar é escrever: quem pode é quem gerencia os agentes (o servidor confere de novo).
     path: frontendURL('accounts/:accountId/agents/prontos/:modelo'),

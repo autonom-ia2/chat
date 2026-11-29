@@ -342,3 +342,87 @@ describe('página do modelo contratado (#3211)', () => {
     expect(chamadas).toEqual([[{ name: 'home', params: { accountId: '9' } }]]);
   });
 });
+
+// #3273 (T18) — a página do Seguro Auto Justos: caminho fixo antes de `prontos/:modelo` (que só abre com a flag da
+// Universal), guardado pela flag do Justos (R-P30, R-P31).
+describe('página do Seguro Auto Justos (#3273)', () => {
+  const FLAG = 'agente_seguro_auto_justos';
+  const ligadaNa = (_contaId, flag) => store.getters.flags.includes(flag);
+  // Roda os guardas da rota em fila, como o vue-router, parando no primeiro que desvia.
+  const entrarEmFila = async name => {
+    const guardas = [].concat(rota(name).beforeEnter);
+    const chamadas = [];
+    let desviou = false;
+    for (let i = 0; i < guardas.length && !desviou; i += 1) {
+      const next = vi.fn();
+      // eslint-disable-next-line no-await-in-loop
+      await guardas[i]({ params: { accountId: '9' } }, {}, next);
+      chamadas.push(next.mock.calls[0]);
+      desviou = next.mock.calls[0].length > 0;
+    }
+    return chamadas;
+  };
+
+  beforeEach(() => {
+    store.dispatch.mockReset();
+    window.globalConfig = { AUTONOMIA_AGENTS_ENABLED: 'true' };
+    store.getters.flags = [FLAG];
+    store.getters['accounts/isFeatureEnabledonAccount'] = ligadaNa;
+    store.getters['accounts/getAccount'] = () => ({
+      id: 9,
+      autonomia_agents_enabled: true,
+    });
+  });
+
+  it('tem o caminho fixo, o modelo pelo props e a chave de gerenciar com a flag do Justos', () => {
+    const justos = rota('autonomia_contratado_justos');
+    expect(justos.path).toBe(
+      '/app/accounts/:accountId/agents/prontos/seguro_auto_justos'
+    );
+    expect(justos.meta).toEqual({
+      permissions: ['administrator', 'autonomia_manage'],
+      featureFlag: FLAG,
+    });
+    expect(justos.props).toEqual({ modelo: 'seguro_auto_justos' });
+    const nomes = routes.map(route => route.name);
+    expect(nomes.indexOf('autonomia_contratado_justos')).toBeLessThan(
+      nomes.indexOf('autonomia_contratado_modelo')
+    );
+  });
+
+  it('prontos/seguro_auto_justos casa a rota do Justos, não :modelo', () => {
+    const roteador = createRouter({
+      history: createMemoryHistory(),
+      routes,
+    });
+    expect(
+      roteador.resolve('/app/accounts/9/agents/prontos/seguro_auto_justos').name
+    ).toBe('autonomia_contratado_justos');
+    expect(
+      roteador.resolve('/app/accounts/9/agents/prontos/seguro_viagem_universal')
+        .name
+    ).toBe('autonomia_contratado_modelo');
+  });
+
+  it('entra com Agentes ligado e a flag do Justos ligada na conta', async () => {
+    const chamadas = await entrarEmFila('autonomia_contratado_justos');
+    expect(chamadas).toEqual([[], []]);
+  });
+
+  it('sem a flag do Justos vai para home', async () => {
+    store.getters.flags = ['agente_seguro_viagem_universal'];
+    const chamadas = await entrarEmFila('autonomia_contratado_justos');
+    expect(chamadas.at(-1)).toEqual([
+      { name: 'home', params: { accountId: '9' } },
+    ]);
+  });
+
+  it('com Agentes desligado na conta vai para home, antes de olhar a flag', async () => {
+    store.getters['accounts/getAccount'] = () => ({
+      id: 9,
+      autonomia_agents_enabled: false,
+    });
+    const chamadas = await entrarEmFila('autonomia_contratado_justos');
+    expect(chamadas).toEqual([[{ name: 'home', params: { accountId: '9' } }]]);
+  });
+});
