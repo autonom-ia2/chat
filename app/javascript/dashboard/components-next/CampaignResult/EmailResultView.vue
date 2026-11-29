@@ -36,13 +36,19 @@ import ResultCrmBand from './ResultCrmBand.vue';
 import ResultVendas from './ResultVendas.vue';
 // #3099: duas versões da mensagem, logo abaixo dos números.
 import ResultDuasVersoesDaCampanha from './ResultDuasVersoesDaCampanha.vue';
+// #3101: a segunda mensagem do "Mandar de novo", logo abaixo das duas versões.
+import ResultSegundaMensagem from './ResultSegundaMensagem.vue';
 import ResultLinkClicks from './ResultLinkClicks.vue';
 import ResultRepliedList from './ResultRepliedList.vue';
 import EmailResultActions from './EmailResultActions.vue';
 import ResultEmailHealth from './ResultEmailHealth.vue';
 import ResultEmailRecipients from './ResultEmailRecipients.vue';
 import { useResultPolling } from './useResultPolling';
-import { journeyStatus, resultBalance } from './resultMetrics';
+import {
+  journeyStatus,
+  resultBalance,
+  segundaMensagemSaindo,
+} from './resultMetrics';
 
 const props = defineProps({
   campaignId: { type: [String, Number], required: true },
@@ -349,7 +355,8 @@ useResultPolling(
   refresh,
   () =>
     Boolean(result.value?.campaign?.processing) ||
-    hasActiveEmailWork(health.value)
+    hasActiveEmailWork(health.value) ||
+    segundaMensagemSaindo(result.value?.segunda_mensagem)
 );
 
 watch(
@@ -463,6 +470,11 @@ watch(
         :teste="result.duas_versoes"
         @escolhida="refresh"
         @recarregar="refresh"
+      />
+
+      <ResultSegundaMensagem
+        v-if="result.segunda_mensagem"
+        :segunda="result.segunda_mensagem"
       />
 
       <RecipientImportStatus :campaign="health" :can-recover="canManage" />

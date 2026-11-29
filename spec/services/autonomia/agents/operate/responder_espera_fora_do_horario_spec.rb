@@ -55,21 +55,26 @@ RSpec.describe Autonomia::Agents::Operate::Responder do
     described_class.new(conversation: conversation, agent_inbox: agent_inbox, reply_to_message_id: ultima.id).perform
   end
 
+  # Os itens `developer` do pedido SEM o "Agora: …" (#3211, P6), que entra em todo turno e não é o que estes casos medem.
+  # O item Agora em si é coberto em prompt_builder_agora_spec.
   def developer(input)
     input.select { |item| item[:role] == 'developer' }.flat_map { |item| item[:content] }.pluck(:text)
+         .reject { |texto| texto.start_with?('Agora:') }
   end
 
   def contexto_esperado
     Autonomia::Agents::Operate::EsperaForaDoHorario.new(conversation: conversation.reload).texto
   end
 
+  # Com a espera pela fala (#3211, ligada por padrão) a pergunta junta a rajada: aqui, ela desligada (a pergunta é a última).
   it 'esperando pessoa e fora do horário: o contexto vai como developer logo antes da pergunta, e a IA responde' do
+    desligar_paridade!(agent, 'conversa_espera_a_fala')
     espera_pessoa!
     escreve(:incoming, 'Oi')
     resultado = responder(escreve(:incoming, 'Alguém vai me atender?'))
 
     input = pedidos.sole
-    expect(input[-2]).to eq(role: 'developer', content: [{ type: 'input_text', text: contexto_esperado }])
+    expect(input[-3]).to eq(role: 'developer', content: [{ type: 'input_text', text: contexto_esperado }])
     expect(contexto_esperado).to include('A equipe volta amanhã (sexta-feira, 16/10) às 09:00.')
     expect(input.last[:content].first[:text]).to eq('Alguém vai me atender?')
     expect(instrucoes.sole).not_to include('esperando alguém da equipe')

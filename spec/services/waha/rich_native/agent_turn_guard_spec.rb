@@ -136,6 +136,24 @@ RSpec.describe Waha::RichNative::AgentTurnGuard, :um_turno do
       expect(consultas.sole[:history].pluck(:content)).not_to include('Você recebeu uma mensagem de visualização única.')
     end
 
+    # Revisão do #3218. Pega: com a espera pela fala (P1, ligada por padrão, #3211), o turno do guard fechar na mensagem
+    # automática do Chatwoot (template) que veio depois da bolha, ficar vazio e não calar: a IA seria chamada (paga) com a
+    # pergunta vazia.
+    it 'with the default P1, keeps the AI quiet on a bubbles-only burst followed by an automatic message', :aggregate_failures do
+      mensagem = sem_suporte
+      travel 1.second
+      create(:message, account: account, conversation: conversation, inbox: inbox, message_type: :template, sender: nil,
+                       content: 'Informe seu e-mail para receber a resposta.')
+      gatilho(mensagem)
+
+      rodar_turno!
+
+      expect(Autonomia::Agents::Answerer).not_to have_received(:new)
+      expect(respostas).to be_empty
+      expect(Autonomia::Agents::AgentEvent.skipped_mensagem_sem_suporte.where(conversation_id: conversation.id).pluck(:message_id))
+        .to eq([mensagem.id])
+    end
+
     it 'answers as in main without the flag' do
       account.disable_features!(Waha::RichNative::FLAG)
       gatilho(sem_suporte)
@@ -190,6 +208,59 @@ RSpec.describe Waha::RichNative::AgentTurnGuard, :um_turno do
       expect(consultas.sole[:query]).to include('Qual o preço?').and(not_include('Mensagem não suportada'))
       # A IA respondeu ao turno: não houve silêncio, e o card "Quando a IA ficou calada" não conta a bolha.
       expect(Autonomia::Agents::AgentEvent.skipped_mensagem_sem_suporte).to be_empty
+    end
+
+    # #3211 (P1, revisão final F8): com a pergunta feita da rajada inteira, a bolha sai dela pela mesma regra da última
+    # mensagem do guard.
+    it '[A, U] with conversa_espera_a_fala: the burst query leaves the bubble out' do
+      fala = Autonomia::Agents::Operate::FalaEmCurso
+      Redis::Alfred.delete(fala.chave_do_fim(conversation.id))
+      agente_da_porta.update!(config: agente_da_porta.config.to_h.merge('conversa_espera_a_fala' => true))
+      ouvir(cliente_escreve('Qual o preço?'))
+      travel 1.second
+      ouvir(bolha)
+      travel 1.second
+      ouvir(cliente_escreve('E o prazo?'))
+
+      rodar_tudo!
+
+      expect(consultas.sole[:query]).to include("Qual o preço?\nE o prazo?").and(not_include('Mensagem não suportada'))
+    ensure
+      Redis::Alfred.delete(fala.chave_do_fim(conversation.id))
+    end
+
+    # #3211 (revisão final F7): a bolha não é turno, e a marca do debounce de um turno ANTERIOR não mede a espera dela.
+    describe 'the wait of the trace job with a stale debounce mark' do
+      def marca_velha!(sem)
+        marca = { 'pending_message_id' => sem.id - 1, 'at' => Time.current.to_f, 'espera_ms' => 1000 }
+        conversation.update!(additional_attributes: { 'autonomia_debounce' => marca })
+      end
+
+      before { freeze_time }
+
+      # Sem a fila: com ela (o padrão, #3211), a janela ganha o teto da fila, e o exemplo mede só a espera pela fala.
+      it 'waits for the burst window of now, with conversa_espera_a_fala' do
+        desligar_paridade!(agente_da_porta, 'conversa_em_fila')
+        agente_da_porta.update!(config: agente_da_porta.config.to_h.merge('conversa_espera_a_fala' => true))
+        allow(Autonomia::Agents::Operate::FalaEmCurso).to receive(:fim_previsto).and_return(25.seconds.from_now)
+        sem = bolha
+        marca_velha!(sem)
+
+        Waha::RichNative::UnsupportedTurnJob.perform_now(conversation.id, sem.id)
+
+        expect(Waha::RichNative::UnsupportedTurnJob).to have_been_enqueued.with(conversation.id, sem.id, 'settle').at(25.seconds.from_now)
+      end
+
+      it 'waits for the usual debounce with the options turned off' do
+        desligar_paridade!(agente_da_porta)
+        sem = bolha
+        marca_velha!(sem)
+
+        Waha::RichNative::UnsupportedTurnJob.perform_now(conversation.id, sem.id)
+
+        espera = Autonomia::Agents::Config.debounce_seconds_for(agente_da_porta)
+        expect(Waha::RichNative::UnsupportedTurnJob).to have_been_enqueued.with(conversation.id, sem.id, 'settle').at(espera.from_now)
+      end
     end
 
     it '[U]: no turn, no answer, and the trace once per message' do

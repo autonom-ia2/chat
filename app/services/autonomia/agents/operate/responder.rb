@@ -19,6 +19,9 @@ module Autonomia
       # MessageListener a ignora. SEGURANÇA/IP: só o texto destinado ao cliente é postado; nunca
       # instruction/scaffold/prompt vai à mensagem/log/content_attributes — só o id do agente.
       class Responder
+        # #3225: a leitura da mensagem que o cliente manda no meio do turno (Operate::NoMeioDoTurno).
+        include ::Autonomia::Agents::Operate::NoMeioDoTurno
+
         # Sinal de silêncio padrão (a instrução emite isto em vez de uma resposta). Override por agente
         # via config['silence_tokens'] (lista). Match exato após normalizar (trim + minúsculas + markdown).
         SILENCE_TOKEN = 'conversation_closed_for_now'.freeze
@@ -105,6 +108,9 @@ module Autonomia
         # Quem abriu a marca (ReplyJob#settle) só a solta quando não segue.
         def turno_segue? = @turno_segue == true
 
+        # #3211: a entrega em pedaços foi agendada neste turno. A cadeia fica com a fala (FalaEmCurso) e a solta no fim.
+        def cadeia_agendada? = @cadeia_agendada == true
+
         # #2154: o turno desta mensagem já tem resposta do robô (a consulta de idempotência, already_replied?). O
         # ReplyJob#settle pergunta quando a posse do turno já foi tomada.
         def respondida? = already_replied?
@@ -168,7 +174,7 @@ module Autonomia
           passar_a_conversa(result)
         end
 
-        # O caminho de sempre do sinal (sem a flag `agente_so_informa`, e no evento da cotação): bot_handoff! sob lock.
+        # O caminho de sempre do sinal (sem a flag `agente_so_informa`): bot_handoff! sob lock.
         def passar_a_conversa(result)
           released = false
           @conversation.with_lock do
@@ -202,7 +208,7 @@ module Autonomia
           aviso.fala_terminou!(@conversation)
         end
 
-        # Lido pelo ResponderAoEvento, que fica fora do #2154.
+        # Vale para todo turno do agente, o do evento da cotação inclusive (ResponderAoEvento, #3221).
         def agente_so_informa?
           ::Autonomia::Agents::AgenteSoInforma.ligada?(@conversation.account)
         end
@@ -247,10 +253,21 @@ module Autonomia
         #   2) ENTREGA HUMANIZADA (aditiva, kill-switch): quebra em pedaços com "digitando" + pausa.
         #   3) OFF (ENV/por-agente) -> caminho CLÁSSICO de 1 mensagem (ZERO mudança de comportamento).
         def deliver(result)
-          return deliver_voice(result) if voice_reply_applies?
+          return deliver_voice(result) if voice_reply_applies? && !resposta_com_link?(result)
           return deliver_humanized(result) if ::Autonomia::Agents::Config.humanize_delivery_enabled?(@agent)
 
           classic_deliver(result)
+        end
+
+        # Link lido em voz não serve ao cliente (não dá para tocar nem copiar do áudio). Vale para TODA resposta em voz,
+        # com ou sem as opções de paridade: a resposta com link sai em texto, o caminho de fuga de sempre. A interação de
+        # link (`result.interacao`) não conta: ela já sai numa mensagem própria depois do áudio. Só método de string.
+        # Fora da Lia (`insurance_quote`): regra da casa, o comportamento dela não muda (o mesmo corte do item Agora).
+        def resposta_com_link?(result)
+          return false if @agent.agent_type == 'insurance_quote'
+
+          texto = result.reply.to_s.downcase
+          texto.include?('http://') || texto.include?('https://')
         end
 
         # Caminho CLÁSSICO: 1 mensagem única (comportamento original, intocado). Usado quando a
@@ -272,7 +289,7 @@ module Autonomia
           if outcome.status == :replied && outcome.message.present?
             ::Autonomia::Agents::Operate::EventLogger.replied(
               agent: @agent, conversation: @conversation, result: result, message: outcome.message,
-              metadata: metadata_da_memoria
+              metadata: metadata_do_turno
             )
           end
           outcome
@@ -286,8 +303,9 @@ module Autonomia
         # #1479 F3: depois do lock e do commit, o job que manda os cartões (e, na voz, a interação gravada no áudio) quando
         # a âncora sair. A âncora é a que este run postou ou, quando a guarda disse "já respondido" (retry), a que já
         # existe, com o que ELA gravou. Na entrega em pedaços agendada agora, quem enfileira é o ChunkedDeliveryJob, no
-        # último pedaço. A resposta nova sem nada a enviar nem consulta a âncora; o retry só a procura quando o turno pode
-        # ter cartão ou interação depois do áudio (`pode_ter_ancora?`). O retry cuja âncora não tem nada, com cartão
+        # último pedaço. A resposta nova sem nada a enviar nem consulta a âncora; o retry ("já respondido") sempre a procura
+        # (#3223): o comparativo do Seguro Viagem não depende de flag, e o retry não cota de novo, então nem a flag nem os
+        # cartões deste run dizem se a âncora tem o que enviar. O retry cuja âncora não tem nada, com cartão
         # marcado neste run: o cartão novo não sai (`cartao_descartado` motivo=ja_respondido). Erro ao enfileirar não muda
         # o turno, porque a resposta já saiu: log com os ids e a classe, tracker e `cartao_nao_enviado` (e, com a
         # interação gravada no áudio, `interacao_nao_enviada`) motivo=erro_ao_enfileirar.
@@ -303,18 +321,9 @@ module Autonomia
           erro_ao_enfileirar(e, ancora)
         end
 
-        # A âncora que um run anterior deste turno postou, ou nil. A busca (LIKE) só roda quando o turno pode tê-la.
+        # A âncora que um run anterior deste turno postou, ou nil. A busca (LIKE) só roda no retry ("já respondido").
         def ancora_do_retry
-          ::Autonomia::Agents::Operate::CartoesDoTurno.ancora_do_turno(@conversation, @reply_to_message_id) if pode_ter_ancora?
-        end
-
-        # #1479: o turno pode ter gravado cartões (a conta com o envio do mapa e do contato) ou a interação depois do
-        # áudio (a interação ligada: `InteracaoDepoisDoAudio.ligada?`, o mesmo gate de quem a posta). Não olha a voz do
-        # agente: ela pode ter sido desligada entre o áudio e o retry, e a pergunta gravada ficaria sem job. Fora disso, o
-        # retry não faz a busca (LIKE) da âncora.
-        def pode_ter_ancora?
-          ::Autonomia::Agents::Tools::Native::CartaoDaPagina.ligado?(@conversation.account) ||
-            ::Autonomia::Agents::Operate::InteracaoDepoisDoAudio.ligada?(@conversation.account)
+          ::Autonomia::Agents::Operate::CartoesDoTurno.ancora_do_turno(@conversation, @reply_to_message_id)
         end
 
         def erro_ao_enfileirar(error, ancora)
@@ -347,6 +356,7 @@ module Autonomia
         def parada_na_hora_de_postar
           return silencio_por_inelegibilidade unless still_eligible?
           return silencio_por_turno_superado if turno_superado?
+          return silencio_por_respondida_junto('na_entrega') if respondida_junto? # #3225: outro turno leu e respondeu esta
           return Result.replied(nil) if already_replied? # um settle anterior já entregou (retry): não é silêncio
 
           silencio_por_pessoa('na_entrega') if pessoa_respondeu?
@@ -368,7 +378,7 @@ module Autonomia
           end
           if outcome.status == :replied && outcome.message.present?
             ::Autonomia::Agents::Operate::EventLogger.replied(agent: @agent, conversation: @conversation, result: result,
-                                                              message: outcome.message, metadata: metadata_da_memoria)
+                                                              message: outcome.message, metadata: metadata_do_turno)
           end
           outcome
         end
@@ -415,7 +425,8 @@ module Autonomia
             sender_type: 'AgentBot',
             sender_id: @agent_inbox.agent_bot_id,
             content_attributes: {
-              autonomia_agent_id: @agent.id, autonomia_reply_to_message_id: @reply_to_message_id, autonomia_voice: true, **cartoes
+              autonomia_agent_id: @agent.id, autonomia_reply_to_message_id: @reply_to_message_id, autonomia_voice: true, **cartoes,
+              **marca_das_lidas
             }
           )
           # meta['is_voice_message']=true -> os provedores (WhatsApp Cloud etc.) enviam como ÁUDIO DE VOZ
@@ -449,16 +460,17 @@ module Autonomia
           # nunca engole a resposta silenciosamente.
           return classic_deliver(result) if chunks.empty?
 
-          chunks = com_os_cartoes_no_ultimo(chunks)
+          chunks = ::Autonomia::Agents::Operate::RitmoDoCanal.para(com_os_cartoes_no_ultimo(chunks), agent: @agent, conversation: @conversation)
           # Quantos pedaços a cadeia vai postar. A entrega ASSÍNCRONA espera esse número aparecer
           # antes de publicar, para não se intercalar no meio da frase que o agente ainda está
           # "digitando" (a cadeia pode durar até 90s).
           @expected_chunks = chunks.length
+          @duracao_da_fala_ms = ::Autonomia::Agents::Operate::FalaEmCurso.duracao_da_cadeia_ms(chunks) # #3235: o fim previsto
 
           passar_o_turno_a_cadeia
           ::Autonomia::Agents::Operate::TypingIndicator.new(conversation: @conversation, agent_inbox: @agent_inbox).on
           ::Autonomia::Agents::Operate::ChunkedDeliveryJob
-            .set(wait: (chunks.first['delay_ms'].to_i / 1000.0).clamp(0.1, 30.0).seconds)
+            .set(wait: ::Autonomia::Agents::Operate::FalaEmCurso.espera_do_pedaco(chunks.first).seconds)
             .perform_later(@conversation.id, @agent_inbox.id, @reply_to_message_id, chunks, 0, meta_dos_pedacos(result))
           @cadeia_agendada = true
           Result.replied(nil)
@@ -489,7 +501,7 @@ module Autonomia
           {
             'confidence' => result.confidence, 'answered_from_knowledge' => result.answered_from_knowledge,
             'used_entry_ids' => ::Autonomia::Agents::Operate::EventLogger.used_entry_ids(result),
-            'posse' => @posse, **metadata_da_memoria, **marca_do_aviso(result)
+            'posse' => @posse, **metadata_do_turno, **marca_do_aviso(result)
           }
         end
 
@@ -497,6 +509,7 @@ module Autonomia
         def parada_antes_dos_pedacos
           return Result.replied(nil) if already_replied? # um settle anterior já entregou
           return silencio_por_inelegibilidade unless still_eligible? # humano assumiu durante a IA -> não posta
+          return silencio_por_respondida_junto('antes_dos_pedacos') if respondida_junto? # #3225
 
           silencio_por_pessoa('na_entrega') if pessoa_respondeu? # a pessoa respondeu durante a IA; o job reconfere a cada pedaço
         end
@@ -508,13 +521,12 @@ module Autonomia
         def answer
           question = query
           turns = history
-          # Only retrieval excludes the pending incoming turn; the model still receives every message unchanged.
-          prior_turns = turns.first(turns.length - current_turn_incoming.length)
+          delivery.leitura = leitura # #3225: o leitor do meio do turno (nil sem a flag), que o Answerer passa ao laço
           ::Autonomia::Agents::Answerer.new(
             agent: @agent,
             query: question,
             history: turns,
-            retrieval_query: ::Autonomia::Agents::RetrievalQuery.new(query: question, history: prior_turns).call,
+            retrieval_query: ::Autonomia::Agents::RetrievalQuery.new(query: question, history: historico_da_busca(turns)).call,
             images: media.images,
             documents: media.documents,
             trust_instruction: true,
@@ -522,6 +534,16 @@ module Autonomia
             **rodadas_do_turno,
             **{ contexto_do_turno: contexto_do_turno_com_passagem, memoria: (memoria unless memoria.vazio?) }.compact
           ).answer
+        end
+
+        # Only retrieval excludes the pending incoming turn; the model still receives every message unchanged.
+        # #3211: tira as mensagens da rajada pelo id, não pela contagem. Com a P1, um pedaço de continuação pode ficar no
+        # meio da rajada, e ela nem sempre é a cauda da janela. Sem a P1 (a Lia), a rajada é a cauda e o resultado é o de
+        # antes. `history` tem um item por mensagem de `recent_messages`, na mesma ordem (os prepends que reescrevem item
+        # contam com o mesmo par).
+        def historico_da_busca(turns)
+          da_rajada = current_turn_incoming.to_set(&:id)
+          turns.zip(recent_messages).reject { |_item, message| da_rajada.include?(message&.id) }.map(&:first)
         end
 
         # A memória do turno (#1601/#1755): vazia sem a Fase 2 ou sem a flag `memoria_ia` (o pedido fica igual).
@@ -535,6 +557,12 @@ module Autonomia
         def metadata_da_memoria
           ids = @memoria&.ids.to_a
           ids.empty? ? {} : { 'memoria_fact_ids' => ids }
+        end
+
+        # O que vai ao evento `replied` (e ao meta dos pedaços): a memória e, com a leitura do meio do turno (#3225), as
+        # mensagens lidas e as voltas.
+        def metadata_do_turno
+          metadata_da_memoria.merge(metadata_da_leitura)
         end
 
         # As rodadas do turno (ajudante, Lia, pronta, padrão): a mesma função do Testar e do Copiloto (#2918).
@@ -574,6 +602,7 @@ module Autonomia
             refazer_pelo_dono_novo
           end
           dispatch_async(replied: false)
+          fim_do_turno_com_segurado if motivo == 'sinal' # #3258: calar é a resposta deste turno
           Result.silenced
         end
 
@@ -592,13 +621,12 @@ module Autonomia
         # #1606: uma mensagem mais nova do cliente abriu outro turno durante a IA (a marca do debounce aponta para ela).
         # A resposta deste turno ficou velha: é descartada, e o settle do turno novo responde, uma vez. Mesmo critério do
         # ChunkedDeliveryJob#current_turn? (sem marca, segue). Chamar só com estado fresco (depois de still_eligible?, que
-        # relê a conversa, dentro do lock). Só com a Fase 2; fora dela posta como sempre.
+        # relê a conversa, dentro do lock). Só com a Fase 2 ou com a fila do agente (#3211, `conversa_em_fila`); fora delas
+        # posta como sempre. O critério é o ReplyJob.turno_superado?, o mesmo da entrega da consulta em segundo plano.
+        # #3225: a mensagem mais nova que este turno leu no meio (Delivery#lidas_no_turno) não o supera.
         def turno_superado?
-          return false if @reply_to_message_id.blank? || !::Autonomia::Agents::Fase2.ligada?(@conversation.account)
-
-          stamp = @conversation.additional_attributes.to_h[::Autonomia::Agents::Operate::ReplyJob::DEBOUNCE_KEY]
-          pendente = stamp.is_a?(Hash) ? stamp['pending_message_id'] : nil
-          pendente.present? && pendente != @reply_to_message_id.to_i
+          ::Autonomia::Agents::Operate::ReplyJob.turno_superado?(@conversation, @reply_to_message_id, @agent,
+                                                                 lidas: @delivery&.lidas_no_turno.to_a)
         end
 
         def silencio_por_turno_superado
@@ -637,8 +665,21 @@ module Autonomia
           outcome.status == :replied ? enfileirar_cartoes(outcome) : descartar_cartoes(@ultimo_silencio || outcome.status)
           dispatch_async(replied: outcome.status == :replied || @calou_pela_pessoa.present?)
           @entrega = outcome # #2154: a fala que saiu, para o aviso (avisou_que_chama_alguem)
+          prever_o_fim_da_fala(outcome)
           handoff_if_signaled(result) unless @calou_pela_pessoa
           evento_da_pessoa
+          fim_do_turno_com_segurado if outcome.message.present? # #3258: a resposta inteira saiu agora (pedaços: a cadeia)
+        end
+
+        # #3211 (P1): grava quando a fala deve terminar, para a rajada seguinte esperar por ela. Só quando houve fala: a
+        # cadeia de pedaços foi agendada ou a mensagem saiu inteira. Silêncio não grava. Leva o turno: a cadeia que para,
+        # ou que posta o último pedaço, apaga o fim dele (ChunkedDeliveryJob). #3235: a duração é a da entrega agendada
+        # (a soma das esperas dos pedaços); a resposta que saiu inteira já saiu, duração 0.
+        def prever_o_fim_da_fala(outcome)
+          return unless ::Autonomia::Agents::ParidadeDaConversa.espera_a_fala?(@agent, @conversation.inbox)
+          return unless @cadeia_agendada || outcome.message.present?
+
+          ::Autonomia::Agents::Operate::FalaEmCurso.prever_fim!(@conversation.id, @reply_to_message_id, @duracao_da_fala_ms.to_i)
         end
 
         # #1669: se o modelo imitou a moldura da mensagem da equipe, ela sai da resposta antes de qualquer entrega. Só
@@ -688,9 +729,11 @@ module Autonomia
 
         # O único lugar que escreve a linha. Campos: dois ids nossos e um rótulo de lista fechada —
         # nada do que o cliente escreveu, nada do que o modelo respondeu.
+        # #3225: com a leitura do meio do turno, também as lidas e as voltas (LeituraNoTurno#no_silencio).
         def registrar_silencio(motivo)
           @ultimo_silencio = motivo
           Rails.logger.info("[autonomia][operate] silencio agent=#{@agent.id} conv=#{@conversation.id} motivo=#{motivo}")
+          @leitura&.no_silencio(motivo)
         end
 
         # CONTEXTO DE ENTREGA (#313). Só existe no atendimento — é o que autoriza uma ferramenta
@@ -765,13 +808,29 @@ module Autonomia
         def query
           message = last_incoming_message
           # #1807: e-mail recebido sem o histórico citado (flag `email_autoria`); o resto, o content de sempre.
-          base = message ? email_autoria.texto(message) : ''
-          transcribed = media.transcripts.map { |text| "[áudio do cliente, transcrito automaticamente]: #{text}" }
+          base = texto_base_da_pergunta(message)
+          transcribed = media.transcripts.map { |text| "#{AUDIO_TRANSCRITO}#{text}" }
           texto = [quoted_context(message), base.presence, *transcribed].compact.join("\n")
           # #1669: com a moldura da equipe, a chave dela escrita pelo cliente é neutralizada (segunda camada).
           # #1775: e, com a flag da prévia, a linha da prévia do link vai embaixo.
           pergunta = equipe.aplica? ? equipe.pergunta(texto, message) : texto
           message ? "#{email_autoria.aviso(message)}#{pergunta}" : pergunta
+        end
+
+        # #3211 (P1): com `conversa_espera_a_fala`, o texto é a rajada inteira do cliente desde a última fala do agente;
+        # com ela desligada (a Lia, ou `false` gravado no agente), a última mensagem, como sempre.
+        # Caixa de e-mail fica de fora (ParidadeDaConversa): cada e-mail é uma carta completa, com o próprio histórico
+        # citado, e juntar vários mistura remetentes (um terceiro em cópia entraria cru, sem o aviso da autoria). Lá a
+        # pergunta continua sendo só o último e-mail, como antes do #3211.
+        # Rajada vazia (a última saída veio depois da última mensagem do cliente: o turno da passagem depois de uma pessoa
+        # da equipe escrever, #1630) também cai na última mensagem do cliente, como antes do #3211.
+        def texto_base_da_pergunta(message)
+          if ::Autonomia::Agents::ParidadeDaConversa.espera_a_fala?(@agent, @conversation.inbox) && current_turn_incoming.any?
+            rajada = current_turn_incoming.select { |m| conta_na_pergunta?(m) }
+            return ::Autonomia::Agents::Operate::RajadaDoCliente.texto(rajada) { |m| email_autoria.texto(m) }
+          end
+
+          message ? email_autoria.texto(message) : ''
         end
 
         # Própria do turno, não da moldura da equipe (HistoricoDaEquipe): o e-mail vale com ou sem a Fase 2.
@@ -782,6 +841,10 @@ module Autonomia
         def last_incoming_message
           recent_messages.reverse.find(&:incoming?)
         end
+
+        # #3211 (P1): a mensagem do cliente entra na pergunta da rajada? Aqui, toda; o guard do WAHA
+        # (Waha::RichNative::AgentTurnGuard) tira o que não é pergunta, a mesma regra da última mensagem dele.
+        def conta_na_pergunta?(_message) = true
 
         # Contexto da mensagem referenciada via `in_reply_to` (reply citado OU reação entregue como texto
         # pelo canal, ex.: WAHA). Escopado à conversa, truncado, fail-safe. Sem referência -> nil (a query
@@ -847,6 +910,11 @@ module Autonomia
         # recente; se não houve saída ainda, todas as incoming da janela. É daí que a mídia é extraída
         # (cobre o caso "cliente manda a imagem e o texto em mensagens separadas" dentro do debounce).
         def current_turn_incoming
+          # #3211 (P1): com a opção, a rajada conta a fala, não o pedaço (pedaços intercalados não a fecham).
+          if ::Autonomia::Agents::ParidadeDaConversa.espera_a_fala?(@agent, @conversation.inbox)
+            return ::Autonomia::Agents::Operate::RajadaDoCliente.mensagens(recent_messages)
+          end
+
           msgs = recent_messages
           last_outgoing_index = msgs.rindex { |message| !message.incoming? }
           window = last_outgoing_index ? msgs[(last_outgoing_index + 1)..] : msgs
@@ -945,9 +1013,10 @@ module Autonomia
 
         # Mensagens públicas, não-activity, em ordem cronológica: das últimas `HISTORY_MAX_INTERACOES`
         # mensagens do cliente em diante (chat#625), com tudo o que o agente respondeu no meio, sob o teto
-        # `HISTORY_MAX_MESSAGES` (as mais recentes ficam).
+        # `HISTORY_MAX_MESSAGES` (as mais recentes ficam). Mensagens no mesmo instante (a automática da caixa e a do
+        # cliente) desempatam pelo id: sem isso a ordem dependia do banco.
         def recent_messages
-          @recent_messages ||= janela_do_historico.reorder(created_at: :desc)
+          @recent_messages ||= janela_do_historico.reorder(created_at: :desc, id: :desc)
                                                   .limit(::Autonomia::Agents::Config::HISTORY_MAX_MESSAGES)
                                                   .to_a
                                                   .reverse
@@ -955,7 +1024,7 @@ module Autonomia
 
         def janela_do_historico
           chat = @conversation.messages.chat
-          desde = chat.incoming.reorder(created_at: :desc)
+          desde = chat.incoming.reorder(created_at: :desc, id: :desc)
                       .offset(::Autonomia::Agents::Config::HISTORY_MAX_INTERACOES - 1)
                       .pick(:created_at)
           desde ? chat.where(created_at: desde..) : chat
@@ -980,7 +1049,7 @@ module Autonomia
               content_attributes: {
                 autonomia_agent_id: @agent.id,
                 autonomia_reply_to_message_id: @reply_to_message_id,
-                **formato, **cartoes
+                **formato, **cartoes, **marca_das_lidas # #3225: as mensagens lidas no meio do turno
               },
               **destinatarios_do_email
             )

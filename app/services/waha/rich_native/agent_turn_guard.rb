@@ -59,7 +59,24 @@ module Waha::RichNative::AgentTurnGuard
   def last_incoming_message
     return super unless c2y_waha_with_flag?
 
-    recent_messages.reverse.find { |message| message.incoming? && Waha::RichNative::TurnKinds.kind(message).nil? }
+    recent_messages.reverse.find { |message| message.incoming? && conta_na_pergunta?(message) }
+  end
+
+  # A mesma regra para a pergunta feita da rajada inteira (#3211, P1, `conversa_espera_a_fala`): sem a bolha, o aviso de
+  # visualização única e a apagada.
+  def conta_na_pergunta?(message)
+    return super unless c2y_waha_with_flag?
+
+    Waha::RichNative::TurnKinds.kind(message).nil?
+  end
+
+  # A mensagem que chega no meio do turno (#3225, Autonomia::Agents::Operate::NoMeioDoTurno) passa pelas mesmas regras: o
+  # que sai do histórico (a apagada, o voto retirado, o aviso de visualização única) e o que não é pergunta (a bolha "abra
+  # no celular") não é legível, e a leitura para nela.
+  def texto_no_meio_do_turno(message)
+    return if c2y_out_of_history?(message) || !conta_na_pergunta?(message)
+
+    super
   end
 
   # A janela do histórico (as últimas HISTORY_MAX_INTERACOES mensagens do cliente) conta só as interações reais: o voto
@@ -116,9 +133,17 @@ module Waha::RichNative::AgentTurnGuard
   end
 
   # As mensagens do cliente do turno, da janela crua (antes do filtro do histórico).
+  # #3211 (P1, `conversa_espera_a_fala`): o turno é a rajada do cliente (Autonomia::Agents::Operate::RajadaDoCliente), a
+  # mesma que vira a pergunta: mensagem automática do Chatwoot (template) e pedaço de continuação não a fecham. Sem isso,
+  # uma rajada só de bolhas seguida de uma delas deixava o turno do guard vazio, ele não calava e a IA era chamada com a
+  # pergunta vazia. Com a opção desligada (a Lia), o turno de sempre.
   def c2y_turn_incoming
     recent_messages
     messages = Array(@c2y_raw_messages)
+    if ::Autonomia::Agents::ParidadeDaConversa.espera_a_fala?(@agent, @conversation.inbox)
+      return ::Autonomia::Agents::Operate::RajadaDoCliente.mensagens(messages)
+    end
+
     last_reply = messages.rindex { |message| !message.incoming? }
     window = last_reply ? messages[(last_reply + 1)..] : messages
     Array(window).select(&:incoming?)

@@ -8,7 +8,10 @@ module Autonomia
       #
       # GUARDAS A CADA CHUNK (espelham o "Pre Text Gate Eval" do n8n):
       #   - TURN-TOKEN: se chegou uma mensagem NOVA do cliente durante a entrega (o stamp de debounce
-      #     do ReplyJob mudou), ABORTA o resto — o agente não "fala sozinho"; o novo settle responde.
+      #     do ReplyJob mudou), ABORTA o resto — o agente não "fala sozinho"; o novo settle responde. Com a opção
+      #     `conversa_entrega_inteira` (#3211, só com a fila), só o 1º pedaço confere o turno: depois que a fala começou,
+      #     mensagem nova não a corta (o turno novo espera na fila). #3258 (flag `agente_le_no_meio_do_turno`): o texto termina,
+      #     mas o comparativo do Seguro Viagem dessa fala fica segurado até o fim do turno novo (`ComparativoSegurado`).
       #   - ELEGIBILIDADE FRESCA: se um humano assumiu (deixou de pending/atribuiu), para e limpa typing.
       #   - IDEMPOTÊNCIA por (reply_to_message_id, chunk_index) via token composto em content_attributes:
       #     retry do Sidekiq nunca duplica um pedaço.
@@ -18,21 +21,38 @@ module Autonomia
         # MEDIUM, junto do `ReplyJob` (Rodrigo, 23/09/2026): a entrega em pedaços é a mesma resposta ao cliente,
         # e na `low` ela esperava atrás das consultas de cotação.
         queue_as :medium
+        FalaDaCadeia = ::Autonomia::Agents::Operate::FalaDaCadeia
+        # O turno ainda é este? (`current_turn?`, `bot_in_command?`, `respondida_junto?`)
+        include TurnoDoPedaco
+        # Os cartões do último pedaço: descarte, retry e o comparativo segurado (#3258).
+        include CartoesDoPedaco
 
         def perform(conversation_id, agent_inbox_id, reply_to_message_id, chunks, index = 0, meta = {})
+          @turno_segue = @fala_segue = false
           conversation = Conversation.find_by(id: conversation_id)
-          return if conversation.blank?
+          entregar(conversation, agent_inbox_id, reply_to_message_id, chunks, index, meta) if conversation.present?
+        ensure
+          # #3211: a cadeia é dona da marca da fala (o ReplyJob a deixa quando agenda pedaços). Solta em toda saída: parada
+          # por qualquer motivo (inclusive troca de dono, mesmo com o turno refeito: o settle refeito ocupa de novo e solta
+          # a sua), último pedaço, retorno antecipado e exceção. Só fica quando o próximo pedaço foi agendado
+          # (@fala_segue, renovada em schedule_next). Não depende da opção (ela pode ter sido desligada entre ocupar e
+          # soltar); só o próprio turno solta (compare-and-delete). Trade-off na exceção: soltar deixa um turno na fila falar
+          # enquanto o Sidekiq refaz o pedaço (janela estreita); não soltar prenderia a marca até o TTL se as tentativas
+          # acabarem, e todo turno novo esperaria até 150 s.
+          ::Autonomia::Agents::Operate::FalaEmCurso.soltar(conversation_id, reply_to_message_id) unless @fala_segue
+        end
+
+        private
+
+        def entregar(conversation, agent_inbox_id, reply_to_message_id, chunks, index, meta)
           return unless ::Autonomia::Agents::Config.enabled?(conversation.account)
 
           agent_inbox = ::Autonomia::Agents::AgentInbox.kept.find_by(id: agent_inbox_id)
           return if agent_inbox.blank? || agent_inbox.agent.blank?
 
-          @turno_segue = false
           deliver(conversation, agent_inbox, reply_to_message_id, Array(chunks), index.to_i, meta || {})
           soltar_o_turno(conversation, reply_to_message_id) unless @turno_segue
         end
-
-        private
 
         def deliver(conversation, agent_inbox, reply_to_message_id, chunks, index, meta)
           typing = ::Autonomia::Agents::Operate::TypingIndicator.new(conversation: conversation, agent_inbox: agent_inbox)
@@ -40,21 +60,21 @@ module Autonomia
 
           # Cliente mandou nova mensagem durante a entrega, ou um humano assumiu, ou acabaram os chunks:
           # limpa o "digitando" e encerra esta cadeia. (O novo settle do ReplyJob cuida da nova mensagem.)
-          motivo = chunk.blank? ? :sem_pedaco : motivo_da_parada(conversation, agent_inbox, reply_to_message_id, index)
+          motivo = chunk.blank? ? :sem_pedaco : motivo_da_parada(conversation, agent_inbox, reply_to_message_id, index, meta)
           typing.off # parando, ou a pausa ANTES deste pedaço já passou e estamos prestes a postar
-          posted, motivo = post_chunk!(conversation, agent_inbox, reply_to_message_id, index, chunk) if motivo.nil?
+          posted, motivo = post_chunk!(conversation, agent_inbox, reply_to_message_id, index, chunk, meta) if motivo.nil?
           # Não postou (re-check no lock reprovou: humano assumiu / agente desligado / turno mudou / já
           # postado): ENCERRA a cadeia — não agenda o próximo pedaço nem deixa "digitando" pendurado. Só a troca de
           # dono refaz o turno (nunca "já postado", o retry de um pedaço que entrou).
           if motivo
             descartar_cartoes(conversation, agent_inbox, reply_to_message_id, chunks, motivo)
-            reenfileirar_cartoes(conversation, reply_to_message_id, index, chunk) if motivo == :ja_postado
+            reenfileirar_cartoes(conversation, agent_inbox, reply_to_message_id, chunks, index) if motivo == :ja_postado
             return parou(conversation, agent_inbox, reply_to_message_id, index, meta, motivo)
           end
 
           # Fase F: registra "respondido" só uma vez, quando o 1º pedaço entra de fato (message_id = 1º pedaço).
           primeiro_pedaco(agent_inbox.agent, conversation, meta, posted) if index.zero?
-          ::Autonomia::Agents::Operate::CartoesDoTurno.enfileirar(posted) # #1479 F3: o último pedaço é a âncora dos cartões
+          enfileirar_os_cartoes(posted) # #1479 F3: o último pedaço é a âncora dos cartões
 
           schedule_next(conversation, agent_inbox, reply_to_message_id, chunks, index, meta, typing)
         end
@@ -62,11 +82,16 @@ module Autonomia
         # A cadeia parou (o pedaço não foi postado; `posted` só vem sem motivo). A troca de dono pode refazer o turno, a
         # pessoa que respondeu deixa o rastro e (#2154) o cliente que escreveu depois de algum pedaço de uma fala que
         # avisou que vai chamar alguém não impede a avaliação da Atribuição. Os outros motivos só encerram.
+        # #3211 (P1) e #3235: a cadeia parou, em qualquer pedaço; a fala acabou e o fim previsto deste turno sai (FalaDaCadeia.acabou).
         def parou(conversation, agent_inbox, reply_to_message_id, index, meta, motivo)
+          FalaDaCadeia.acabou(conversation, agent_inbox.agent, reply_to_message_id)
+          ::Autonomia::Agents::Operate::LeituraNoTurno.parou_nos_pedacos(conversation: conversation, msg: reply_to_message_id,
+                                                                         meta: meta, motivo: motivo, pedaco: index)
           case motivo
           when :dono_mudou then refazer_se_o_dono_mudou(conversation, agent_inbox, reply_to_message_id, index, meta)
           when :pessoa_respondeu then avisar_pessoa_respondeu(agent_inbox, conversation, reply_to_message_id, index)
           when :turno_mudou then pedir_avaliacao(conversation, meta) if index.positive?
+          when :respondida_junto then rastro_de_respondida_junto(conversation, reply_to_message_id)
           end
         end
 
@@ -90,10 +115,16 @@ module Autonomia
         # `ja_postado` vem antes de `pessoa_respondeu`: o retry de um pedaço que já entrou não é silêncio da pessoa.
         # `pessoa_respondeu` (#1669, só com a Fase 2): uma pessoa da equipe respondeu a mensagem do cliente antes deste
         # pedaço; o resto da cadeia não sai. A IA segue na conversa e responde a próxima mensagem do cliente.
-        def motivo_da_parada(conversation, agent_inbox, reply_to_message_id, index)
-          return :turno_mudou unless current_turn?(conversation, reply_to_message_id)
+        # #3211: o turno ainda é este? Do 2º pedaço em diante, com `conversa_entrega_inteira` (+ fila), a fala já começou e mensagem
+        # nova não a corta: vale sem olhar o stamp (FalaDaCadeia.comecada?). O 1º pedaço sempre confere. Elegibilidade,
+        # `ja_postado` e `pessoa_respondeu` seguem conferidos em todo pedaço.
+        # #3225: `respondida_junto` (1º pedaço, com a flag): o turno que estava falando leu esta mensagem e já respondeu.
+        def motivo_da_parada(conversation, agent_inbox, reply_to_message_id, index, meta = {})
+          comecada = FalaDaCadeia.comecada?(agent_inbox.agent, conversation.inbox, index)
+          return :turno_mudou unless comecada || current_turn?(conversation, reply_to_message_id, meta, agent_inbox.agent)
           return :dono_mudou unless bot_in_command?(conversation, agent_inbox)
           return :ja_postado if chunk_posted?(conversation, reply_to_message_id, index)
+          return :respondida_junto if respondida_junto?(conversation, agent_inbox, reply_to_message_id, index)
 
           :pessoa_respondeu if ::Autonomia::Agents::Operate::PessoaDaEquipe.respondeu_depois?(conversation, reply_to_message_id)
         end
@@ -115,38 +146,22 @@ module Autonomia
           fresh.present? && fresh.id != agent_inbox.id
         end
 
-        # #1479 F3: a cadeia parou antes de postar o pedaço que leva os cartões (o último): eles não saem. Registro com o
-        # motivo da parada, só quando o turno tinha cartão. O retry de um pedaço já postado (`ja_postado`) e o fim da cadeia
-        # (`sem_pedaco`) não descartam.
-        def descartar_cartoes(conversation, agent_inbox, reply_to_message_id, chunks, motivo)
-          return if %i[ja_postado sem_pedaco].include?(motivo)
-          return if Array(chunks.last.to_h.dig('marca', ::Autonomia::Agents::Operate::CartoesDoTurno::NA_ANCORA)).empty?
-
-          ::Autonomia::Agents::Operate::CartoesDoTurno.descartados(conversation_id: conversation.id, agent: agent_inbox.agent.id,
-                                                                   msg: reply_to_message_id, motivo: motivo)
-        end
-
-        # #1479 F3: o retry do pedaço que leva os cartões e já entrou (`ja_postado`). O job anterior pode ter morrido entre
-        # postar o pedaço e enfileirar os cartões: enfileira de novo para o pedaço gravado. O job dos cartões é idempotente
-        # (token e desistência gravada), então o cartão sai uma vez só.
-        def reenfileirar_cartoes(conversation, reply_to_message_id, index, chunk)
-          return if Array(chunk.to_h.dig('marca', ::Autonomia::Agents::Operate::CartoesDoTurno::NA_ANCORA)).empty?
-
-          ::Autonomia::Agents::Operate::CartoesDoTurno.enfileirar(chunk_message(conversation, reply_to_message_id, index))
-        end
-
         # Agenda o próximo pedaço após sua pausa, mostrando "digitando" durante a espera.
         def schedule_next(conversation, agent_inbox, reply_to_message_id, chunks, index, meta, typing)
           nxt = index + 1
           next_chunk = chunks[nxt]
           if next_chunk.blank?
             typing.off
-            return pedir_avaliacao(conversation, meta)
+            FalaDaCadeia.acabou(conversation, agent_inbox.agent, reply_to_message_id) # #3235: o último pedaço saiu
+            pedir_avaliacao(conversation, meta)
+            # #3258: o turno acabou de falar; o comparativo que uma fala anterior segurou sai ou é descartado (no job dele).
+            return ::Autonomia::Agents::Operate::ComparativoSegurado.decidir_depois(conversation, agent_inbox.agent, reply_to_message_id)
           end
 
           typing.on
-          wait_seconds = (next_chunk['delay_ms'].to_i / 1000.0).clamp(0.1, 30.0)
+          wait_seconds = ::Autonomia::Agents::Operate::FalaEmCurso.espera_do_pedaco(next_chunk)
           renovar_o_turno(conversation, reply_to_message_id)
+          FalaDaCadeia.renovar(conversation, agent_inbox.agent, reply_to_message_id) # #3211 (P2): a fala segue no próximo pedaço
           self.class.set(wait: wait_seconds.seconds)
               .perform_later(conversation.id, agent_inbox.id, reply_to_message_id, chunks, nxt, meta)
         end
@@ -174,7 +189,7 @@ module Autonomia
         # #2154 (flag `agente_so_informa`, Operate::TurnoEmCurso): o próximo pedaço vai sair; a marca do turno é renovada
         # ANTES de agendá-lo, só se ainda é deste turno (compare-and-expire), e o turno segue na cadeia.
         def renovar_o_turno(conversation, reply_to_message_id)
-          @turno_segue = true
+          @turno_segue = @fala_segue = true # só schedule_next chama: o próximo pedaço vai ser agendado, a marca fica com a cadeia
           return unless ::Autonomia::Agents::Operate::TurnoEmCurso.marcar?(conversation.account)
 
           ::Autonomia::Agents::Operate::TurnoEmCurso.renovar(conversation.id, reply_to_message_id)
@@ -190,15 +205,21 @@ module Autonomia
         # Posta UM pedaço como outgoing do AgentBot-espelho. Idempotente por token composto, dentro do
         # lock (NÃO usar return no bloco — dispararia rollback e descartaria a mensagem postada).
         # -> [a Message postada, nil] ou [nil, motivo] quando não postou (:turno_mudou, :dono_mudou, :ja_postado).
-        def post_chunk!(conversation, agent_inbox, reply_to_message_id, index, chunk)
+        # #3225: o 1º pedaço grava as mensagens que o turno leu no meio (as do meta), na mesma transação.
+        # #3258: e o pedaço do comparativo, o comparativo segurado (`com_o_comparativo_segurado`), também na mesma transação.
+        def post_chunk!(conversation, agent_inbox, reply_to_message_id, index, chunk, meta = {})
           posted = nil
           motivo = nil
           conversation.with_lock do
             # Revalidação AUTORITATIVA com estado fresco DENTRO do lock (fecha a corrida entre o check
             # do deliver e o post): turno ainda atual + contrato inteiro (sem responsável, agente
             # ligado/ativo/não-interno/não-sistema, mesma caixa, feature on, allowlist) + idempotência.
-            motivo = motivo_da_parada(conversation, agent_inbox, reply_to_message_id, index)
-            posted = build_message!(conversation, agent_inbox, reply_to_message_id, index, chunk) if motivo.nil?
+            motivo = motivo_da_parada(conversation, agent_inbox, reply_to_message_id, index, meta)
+            lidas = index.zero? ? Array(meta['lidas_no_turno']) : []
+            if motivo.nil?
+              pedaco = com_o_comparativo_segurado(conversation, agent_inbox, reply_to_message_id, chunk, meta)
+              posted = build_message!(conversation, agent_inbox, reply_to_message_id, index, pedaco, lidas)
+            end
           end
           [posted, motivo]
         end
@@ -206,7 +227,7 @@ module Autonomia
         # `rich_message` (#1479): só o último pedaço o traz, com a interação já decidida pelo Responder. Com ele, o conteúdo
         # é o `corpo`; o `text` desse pedaço é a versão em texto inteira, para o worker que ainda não conhece o formato.
         # #1479 F3: a marca dele traz só as referências dos cartões; a mensagem grava os cartões resolvidos pela página.
-        def build_message!(conversation, agent_inbox, reply_to_message_id, index, chunk)
+        def build_message!(conversation, agent_inbox, reply_to_message_id, index, chunk, lidas = [])
           Messages::MessageBuilder.new(
             nil, conversation,
             ActionController::Parameters.new(
@@ -221,7 +242,8 @@ module Autonomia
                 # #1479 F2: a marca do pedido de localização (`Interacao.nos_pedacos`); F3: os cartões, resolvidos agora.
                 **::Autonomia::Agents::Operate::CartoesDoTurno.marca_resolvida(
                   chunk['marca'].to_h, agent: agent_inbox.agent, conversation_id: conversation.id, msg: reply_to_message_id
-                )
+                ),
+                **::Autonomia::Agents::Operate::LeituraNoTurno.marca(lidas)
               }
             )
           ).perform
@@ -246,20 +268,6 @@ module Autonomia
           "#{reply_to_message_id}:#{index}"
         end
 
-        # Mesmo token-guard do ReplyJob: o último incoming da janela de debounce ainda é o nosso?
-        # Sem stamp (conversa sem debounce, ex.: caminho de teste) -> considera válido (não aborta).
-        def current_turn?(conversation, reply_to_message_id)
-          stamp = conversation.reload.additional_attributes.to_h[::Autonomia::Agents::Operate::ReplyJob::DEBOUNCE_KEY]
-          pending = stamp.is_a?(Hash) ? stamp['pending_message_id'] : nil
-          pending.blank? || pending == reply_to_message_id
-        end
-
-        def bot_in_command?(conversation, agent_inbox = nil)
-          # Revalida o CONTRATO INTEIRO com estado fresco, na MESMA caixa do agente (cada chunk):
-          # sem responsável + agente ligado/ativo/não-interno/não-sistema + feature on + allowlist.
-          ::Autonomia::Agents::Operate.no_comando?(conversation, agent_inbox)
-        end
-
         def log_replied(agent, conversation, meta, message)
           ::Autonomia::Agents::Operate::EventLogger.create!(
             agent: agent, conversation: conversation, event_type: :replied,
@@ -271,10 +279,11 @@ module Autonomia
           )
         end
 
-        # Os ids dos fatos de memória enviados ao modelo (#1755), quando houve memória no turno.
+        # Os ids dos fatos de memória enviados ao modelo (#1755), quando houve memória no turno. #3225: e as mensagens lidas
+        # no meio do turno, com as voltas.
         def memoria_do_meta(meta)
           ids = Array(meta['memoria_fact_ids']).select { |id| id.is_a?(Integer) }
-          ids.empty? ? {} : { 'memoria_fact_ids' => ids }
+          (ids.empty? ? {} : { 'memoria_fact_ids' => ids }).merge(::Autonomia::Agents::Operate::LeituraNoTurno.do_meta(meta))
         end
       end
     end
