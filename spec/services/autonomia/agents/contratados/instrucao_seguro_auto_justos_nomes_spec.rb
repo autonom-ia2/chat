@@ -20,9 +20,9 @@ RSpec.describe Autonomia::Agents::Contratados::Instrucao do
 
   # As chaves que a COTAÇÃO devolve ao modelo saem do código: `ResumoDaCotacaoAuto.json` de uma cotação montada em
   # memória, com todos os campos opcionais ligados (o plano vem de `PlanosDoAuto.resumo_do_plano`, o mesmo do `simular`
-  # e do `escolher`, com `a_vista` e `parcelado` de `de`, `ate`, `total` e `parcela`; os avisos da `RespostaDaCotacaoAuto`
-  # vão em `extra`: `proposta_do_carro`, com `situacao` e `instrucao`, e `aviso_plano`). Chave nova ou renomeada no código entra ou sai
-  # daqui sozinha.
+  # e do `escolher`, com `a_vista` e `parcelado` de `de`, `ate`, `total` e `parcela`; os avisos vão em `extra`, montado
+  # pela própria `RespostaDaCotacaoAuto.extra` e `.aviso_da_situacao`, as mesmas que o `responder` usa). Chave nova ou
+  # renomeada no código entra ou sai daqui sozinha.
   let(:cotacao_de_amostra) do
     precos = { 'total' => 100, 'a_vista' => 90, 'faixas' => [{ 'de' => 1, 'ate' => 10, 'total' => 100, 'parcela' => 10 }] }
     Autonomia::Agents::CotacaoDeAuto.new(
@@ -33,7 +33,9 @@ RSpec.describe Autonomia::Agents::Contratados::Instrucao do
     )
   end
   let(:retorno_da_cotacao) do
-    extra = { proposta_do_carro: { situacao: 'em_curso', instrucao: 'x' }, aviso_plano: 'x' }
+    resposta = Autonomia::Agents::Tools::Native::SeguroAuto::RespostaDaCotacaoAuto
+    extra = resposta.extra(proposta_do_carro: resposta.aviso_da_situacao(resposta::SITUACOES.fetch(:em_curso)),
+                           aviso_plano: resposta::AVISO_PLANO)
     json = Autonomia::Agents::Tools::Native::SeguroAuto::ResumoDaCotacaoAuto
            .json(cotacao_de_amostra, pdf_vai_junto: true, ja_enviado: true, aviso_renovacao: true, extra: extra)
     chaves_de(JSON.parse(json))

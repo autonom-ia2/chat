@@ -30,6 +30,17 @@ class Autonomia::Agents::Tools::Native::SeguroAuto::RespostaDaCotacaoAuto
   AVISO_PLANO = 'o plano pedido em `plano` não veio nesta cotação; ela foi pelo plano que está em `plano_do_pdf`, e o ' \
                 'PDF é dele. Diga isso ao cliente e mostre os planos que vieram.'.freeze
 
+  # Os avisos desta resposta que vão ao `ResumoDaCotacaoAuto.json` em `extra:`. Públicos para o spec dos nomes da
+  # instrução tirar as chaves daqui: renomear uma chave aqui quebra aquele spec.
+  def self.extra(proposta_do_carro:, aviso_plano:)
+    { proposta_do_carro: proposta_do_carro, aviso_plano: aviso_plano }
+  end
+
+  # O aviso `proposta_do_carro` de uma situação (`SITUACOES`).
+  def self.aviso_da_situacao(situacao)
+    { situacao: situacao, instrucao: INSTRUCOES_DA_PROPOSTA.fetch(situacao) }
+  end
+
   def initialize(cliente:, pedido:, delivery:, conversa:)
     @pedido = pedido
     @conversa = conversa
@@ -65,7 +76,7 @@ class Autonomia::Agents::Tools::Native::SeguroAuto::RespostaDaCotacaoAuto
   def aviso_da_proposta(com_proposta)
     situacao = SITUACOES.fetch(Carro.situacao(com_proposta.proposta))
     Carro.avisar_equipe(conversation: @conversa, com_proposta: com_proposta) if situacao == 'ja_gerada'
-    { situacao: situacao, instrucao: INSTRUCOES_DA_PROPOSTA.fetch(situacao) }
+    self.class.aviso_da_situacao(situacao)
   end
 
   def chave_inicial(cotacao)
@@ -80,7 +91,7 @@ class Autonomia::Agents::Tools::Native::SeguroAuto::RespostaDaCotacaoAuto
   def responder((entrega, proposta_do_carro))
     SeguroAuto::ResumoDaCotacaoAuto.json(entrega.cotacao, pdf_vai_junto: entrega.pdf_vai_junto, ja_enviado: entrega.ja_enviado,
                                                           aviso_renovacao: @pedido.sem_apolice?,
-                                                          extra: { proposta_do_carro: proposta_do_carro,
-                                                                   aviso_plano: aviso_plano(entrega.cotacao) })
+                                                          extra: self.class.extra(proposta_do_carro: proposta_do_carro,
+                                                                                  aviso_plano: aviso_plano(entrega.cotacao)))
   end
 end

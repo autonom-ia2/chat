@@ -63,7 +63,8 @@ module Autonomia::Agents::Tools::Native::SeguroAuto::ParametrosDaCotacaoAuto
     opcional('sexo', 'string', 'Só quando a ferramenta pediu: sexo do segurado, como no documento.', enum: %w[M F]),
     opcional('coberturas', 'object', 'Só o que o cliente pediu diferente do plano; o resto fica como está.',
              properties: COBERTURAS),
-    opcional('plano', 'string', 'Plano pronto que o cliente pediu pelo nome; com `coberturas`, o personalizado parte dele.',
+    opcional('plano', 'string', 'Plano pronto que o cliente pediu pelo nome, só na primeira cotação (depois, troque com ' \
+                                'escolher_plano_seguro_auto); com `coberturas`, o personalizado parte dele.',
              enum: Autonomia::Agents::Tools::Native::SeguroAuto::PlanosDoAuto::CHAVES.values),
     opcional('manter_plano', 'string', 'Ao cotar de novo (dado novo ou cotação vencida): a chave do plano que o cliente ' \
                                        'escolheu na cotação anterior (completo, terceiros, roubo_e_furto, personalizado ' \
