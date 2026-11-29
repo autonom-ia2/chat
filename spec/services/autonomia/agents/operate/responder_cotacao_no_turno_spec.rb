@@ -9,9 +9,11 @@ RSpec.describe Autonomia::Agents::Operate::Responder do
   end
   let(:conversation) { create(:conversation, account: account, inbox: inbox, assignee: nil) }
   let(:agent_bot) { create(:agent_bot, account: account) }
+  let(:agent_type) { 'custom' }
+  let(:config) { {} }
   let(:agent) do
-    Autonomia::Agents::Agent.create!(account: account, name: 'Clara', agent_type: 'custom', status: :active,
-                                     enabled: true, instruction: 'Atenda o cliente.')
+    Autonomia::Agents::Agent.create!(account: account, name: 'Clara', agent_type: agent_type, status: :active,
+                                     enabled: true, instruction: 'Atenda o cliente.', config: config)
   end
   let(:agent_inbox) do
     Autonomia::Agents::AgentInbox.create!(agent: agent, inbox: inbox, account: account, agent_bot: agent_bot)
@@ -39,13 +41,17 @@ RSpec.describe Autonomia::Agents::Operate::Responder do
     expect(Autonomia::Agents::Contratados).to have_received(:contexto_da_cotacao).with(agent, conversation)
   end
 
-  # De ponta a ponta, sem stub: agente Justos, cotação guardada e o Responder.
-  it 'agente Justos com cotação guardada: o contexto do turno leva a cotação' do
-    agent.update!(agent_type: 'sdr', config: { 'contratado' => { 'modelo' => 'seguro_auto_justos' } })
-    Autonomia::Agents::CotacaoDeAuto.create!(account: account, conversation: conversation, agent: agent, quote_id: 'q-teste',
-                                             chave_do_pedido: 'chave-teste', expira_em: 1.minute.ago)
+  # De ponta a ponta, sem stub: agente Justos (o tipo do contratado é fixo depois de criado), cotação guardada e o Responder.
+  describe 'com o agente Justos' do
+    let(:agent_type) { 'sdr' }
+    let(:config) { { 'contratado' => { 'modelo' => 'seguro_auto_justos' } } }
 
-    expect(contexto).to include(Autonomia::Agents::Tools::Native::SeguroAuto::CotacaoNoTurno::TEXTO_VENCIDA)
+    it 'a cotação guardada entra no contexto do turno' do
+      Autonomia::Agents::CotacaoDeAuto.create!(account: account, conversation: conversation, agent: agent, quote_id: 'q-teste',
+                                               chave_do_pedido: 'chave-teste', expira_em: 1.minute.ago)
+
+      expect(contexto).to include(Autonomia::Agents::Tools::Native::SeguroAuto::CotacaoNoTurno::TEXTO_VENCIDA)
+    end
   end
 
   it 'agente comum: o contexto do turno fica como antes' do
