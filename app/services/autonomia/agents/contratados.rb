@@ -28,6 +28,9 @@ module Autonomia::Agents::Contratados
   #   uma escrita por turno (`Contratados.rodadas`, lido por `RodadasDoTurno`).
   # - `sites_da_busca` (opcional; ausente = a busca na web sem limite): os únicos domínios em que a busca na web do
   #   agente procura (`Contratados.sites_da_busca`, lido pelo `Answerer`). Fonte oficial do fornecedor e do regulador.
+  # - `contexto_da_cotacao` (opcional; ausente = nada): o nome do módulo que devolve, em todo turno, a cotação em
+  #   andamento na conversa como dado do sistema (`texto(conversation:, agent:)`, nil sem cotação), porque o retorno das
+  #   ferramentas não volta ao modelo no turno seguinte (#3281). Lido por `Operate::Responder#contexto_do_turno_com_passagem`.
   MODELOS = {
     'seguro_viagem_universal' => {
       flag: 'agente_seguro_viagem_universal',
@@ -64,6 +67,7 @@ module Autonomia::Agents::Contratados
       rodadas: 3,
       # #3279: a busca sem limite trazia artigo do Portal do Corretor e matéria de imprensa para o cliente.
       sites_da_busca: %w[justos.com.br susep.gov.br].freeze,
+      contexto_da_cotacao: 'Autonomia::Agents::Tools::Native::SeguroAuto::CotacaoNoTurno',
       segmento: { nicho: Autonomia::Agents::Nicho::SEGUROS, perfil: 'corretora' }.freeze,
       conversa: CONVERSA_DO_PR1.merge('humanize_delivery' => true, 'voice_reply' => true),
       dias_gratis: 7,
@@ -138,6 +142,13 @@ module Autonomia::Agents::Contratados
   # -> os domínios a que a busca na web do contratado se limita, ou nil (sem limite, ou quem não é contratado).
   def sites_da_busca(agent)
     modelo(agent)&.dig(:sites_da_busca)
+  end
+
+  # -> a cotação em andamento na conversa, como texto do contexto do turno, ou nil (sem cotação, modelo sem a chave, ou
+  # quem não é contratado). #3281.
+  def contexto_da_cotacao(agent, conversation)
+    modulo = modelo(agent)&.dig(:contexto_da_cotacao)
+    modulo&.constantize&.texto(conversation: conversation, agent: agent)
   end
 
   # -> os slugs das ferramentas nativas do modelo; nil para quem não é contratado.
