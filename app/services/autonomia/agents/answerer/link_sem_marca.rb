@@ -46,11 +46,17 @@ module Autonomia::Agents::Answerer::LinkSemMarca
   # A citação que fecha a linha e está sozinha nela, ou logo depois de "...:", é o link da resposta: fica o endereço
   # (na linha de baixo, depois dos dois-pontos), para a frase não ficar sem o link. A colada em texto some.
   def troca_da_citacao(saida, inicio, fecha, url)
-    return '' unless [nil, "\n"].include?(saida[fecha + 2])
+    return '' unless fim_da_linha?(saida, fecha + 2)
     return url if inicio.zero? || saida[inicio - 1] == "\n"
     return "\n#{url}" if saida[inicio - 1] == ':'
 
     ''
+  end
+
+  # Depois de `depois`, até a quebra de linha, só espaço ou pontuação final.
+  def fim_da_linha?(saida, depois)
+    resto = saida[depois..].to_s.split("\n", 2).first.to_s
+    resto.each_char.all? { |caractere| caractere == ' ' || PONTUACAO_FINAL.include?(caractere) }
   end
 
   # O link em markdown (`abre`..`fecha`) embrulhado num par de parênteses: `([site](url))`.

@@ -65,6 +65,9 @@ RSpec.describe Autonomia::Agents::Answerer::LinkSemMarca do
     expect(described_class.limpar("Texto.\n\n([a](https://a.com/x?utm_source=openai))", sem_citacao: true))
       .to eq("Texto.\n\nhttps://a.com/x")
     expect(described_class.limpar('([a](https://a.com/x))', sem_citacao: true)).to eq('https://a.com/x')
+    expect(described_class.limpar('Leia em: ([a](https://a.com/x)).', sem_citacao: true)).to eq("Leia em:\nhttps://a.com/x.")
+    expect(described_class.limpar("Veja: ([a](https://a.com/x)) \nFim", sem_citacao: true)).to eq("Veja:\nhttps://a.com/x \nFim")
+    expect(described_class.limpar("Frase ([a](https://a.com/x))\nOutra", sem_citacao: true)).to eq("Frase\nOutra")
   end
 
   it 'mantém o parêntese que tem texto além do endereço', :aggregate_failures do
