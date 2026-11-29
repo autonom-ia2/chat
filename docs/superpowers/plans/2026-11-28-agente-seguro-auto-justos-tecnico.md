@@ -111,6 +111,23 @@ Uma linha por tarefa:
 
 ---
 
+### 0.9 Rulings da parada do T16 (coordenador, 28/11) — vencem o texto das tarefas
+
+Causa raiz da parada: a instrução foi escrita antes das ferramentas e virou alvo móvel. Por isso:
+
+- **R-C1:** a versão final do T16 roda **depois do T14**, contra as assinaturas, parâmetros e recusas reais do código.
+  O rascunho já commitado é o ponto de partida. Ordem nova do PR2: T8, T9, T10, T15, T17, T11, T12, T13, T14, T16, T18, T19.
+- **R-C2:** os blocos "Contrato T12/T14" do ledger (`.superpowers/sdd/justos/progress.md`), escritos nas rodadas do T16,
+  são requisito do T12 e do T14.
+- **R-C3:** `manter_plano` vale para **qualquer** plano escolhido pelo cliente (padrão, personalizado ou ajuste). Recotar
+  por dado novo ou cotação vencida grava e manda o PDF do plano escolhido, nunca volta ao Completo.
+- **R-C4:** para fechar um plano diferente do plano do último PDF, o agente chama `escolher_plano_seguro_auto` antes do
+  resumo (o cliente vê o PDF e o preço do que compra). `gerar_proposta_seguro_auto` continua gravando o plano escolhido
+  antes do convert.
+- **R-C5:** correção depois da proposta: `gerar_proposta_seguro_auto` detecta a proposta guardada com chave diferente e
+  devolve `proposta_ja_gerada` com nota e passagem pela Atribuição, qualquer que seja `cliente_confirmou_resumo`.
+- **R-C6:** "quanto fica por mês?" é pergunta de parcela (resposta: a parcela do anual em 10x), não pedido do mensal.
+
 ## 1. Global Constraints (valem para TODA tarefa; o revisor reprova o que violar)
 
 1. **Repo PÚBLICO.** Nada de dado pessoal real, credencial, endereço do serviço de token, broker_id ou CNPJ real em
