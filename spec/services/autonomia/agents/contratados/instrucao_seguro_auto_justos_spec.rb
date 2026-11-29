@@ -80,7 +80,7 @@ RSpec.describe Autonomia::Agents::Contratados::Instrucao do
                              'Dado novo depois da cotação e antes da proposta gerada',
                              'Qualquer dado novo do mesmo carro nunca vira cotação nova nem outra proposta',
                              'e `cliente_confirmou_resumo: false` (não houve resumo novo)',
-                             'ela devolve `proposta_ja_gerada`')
+                             'diz que a proposta já foi gerada e deixa a nota do pedido para a equipe')
   end
 
   # Lição D3-21 da Bia: a porta tira as ferramentas quando o acesso não está ok; a instrução não pode prometer cotação.
@@ -88,7 +88,7 @@ RSpec.describe Autonomia::Agents::Contratados::Instrucao do
   it 'sem ferramenta passa para a equipe e, com a proposta gerada, recusa e troca de plano viram passagem' do
     expect(texto).to include('Sem as ferramentas de cotação no seu turno, passe para a equipe (9.2) em vez de cotar ou pedir dado pessoal.',
                              'as ferramentas de cotação não estão no seu turno (1.2)',
-                             'Com a proposta já gerada para este carro, qualquer recusa diferente de `proposta_ja_gerada`',
+                             'Com a proposta gerada, nenhuma resposta de ferramenta leva a cotar de novo, mandar resumo novo',
                              'Com a proposta gerada para este carro, não chame `escolher_plano_seguro_auto` nem `simular_seguro_auto`.',
                              'e a mensagem do botão com os avisos (7.15)')
   end
@@ -96,13 +96,42 @@ RSpec.describe Autonomia::Agents::Contratados::Instrucao do
   # Correção 3 do T16: recotar repete o plano pela chave (sem remontar coberturas pelos rótulos), quem escolhe outro
   # plano recebe o PDF dele antes da proposta, e recusa de cotação vencida na simulação ou na escolha recota.
   it 'cotação nova mantém o plano pela chave, outro plano passa pelo escolher e a vencida recota' do
-    expect(texto).to include('mande `manter_plano` com a chave dela, sem `coberturas`',
+    expect(texto).to include('mande `manter_plano` com a chave do plano dele, sem `coberturas`',
                              'Nunca remonte `coberturas` a partir dos rótulos que vieram no retorno.',
-                             'O cliente escolhe um plano diferente do `plano_do_pdf`',
+                             'Para fechar um plano diferente do plano do último PDF (o `plano_do_pdf`',
                              'chame `escolher_plano_seguro_auto` nesta resposta e, no mesmo texto, peça o que falta da 7.12.',
                              'Nunca chame `escolher_plano_seguro_auto` e `gerar_proposta_seguro_auto` na mesma resposta (7.1).',
-                             'Recusa `cotacao_auto_vencida` ou `sem_cotacao_auto`: cote de novo com os mesmos dados',
+                             'Cotação vencida ou ainda sem cotação: cote de novo com os mesmos dados',
                              'Em toda chamada, campo que você não vai preencher vai como null.',
                              'repita exatamente a chamada que gerou a proposta')
+  end
+
+  # T16 final (R-C1): repasses das revisões de T13, T14, T15 e T17, escritos contra o retorno real das ferramentas.
+  it 'início repetido na proposta, plano mantido para qualquer plano e respostas da cotação, da simulação e da escolha' do
+    expect(texto).to include('repita a data que o cliente deu, mesmo que ela já tenha ido na cotação; null só para "assim que pagar"',
+                             'qualquer que seja: pronto, `personalizado` ou `ajuste_`',
+                             '`proposta_do_carro` no retorno: este carro já tem proposta.',
+                             'com `situacao` `em_curso`, diga que a proposta está saindo e espere a próxima mensagem',
+                             'Simulação que volta só com `aviso`',
+                             'a combinação ficou igual a ele, e o preço é o dele',
+                             'Com `ja_enviado: true`, o PDF desse plano já tinha ido antes: não diga que mandou de novo.')
+  end
+
+  it 'e-mail de outro CPF e versão que não confere voltam ao cliente; a proposta incerta ou sem registro vai à equipe' do
+    expect(texto).to include('E-mail já cadastrado na Justos com outro CPF',
+                             'só gere depois do "sim", com o e-mail novo em `email`',
+                             'Chame `cotar_seguro_auto` com os mesmos dados e `versao_fipe` null para receber a lista',
+                             'proposta que pode ter saído sem confirmação ou que saiu sem registro aqui')
+  end
+
+  it 'segue a base: 24h sem limite mensal afirmado, devolução descontados os dias cobertos e links só da Justos e da SUSEP' do
+    expect(texto).to include('até 12 utilizações por ano', 'não afirme que há nem que não há',
+                             'descontados os dias em que ele ficou coberto', 'justos.com.br', 'susep.gov.br',
+                             'Nunca mande link de imprensa, de Reclame Aqui ou de outro site, mesmo que ele apareça na base')
+    expect(texto).not_to include('sem limite por mês', 'o valor pago volta')
+  end
+
+  it 'a foto de antes chega sem marca, e o que o cliente disse depois vale mais' do
+    expect(texto).to include('Uma imagem no turno pode ser antiga', 'vale o que ele disse')
   end
 end

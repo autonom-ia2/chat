@@ -1,8 +1,10 @@
 require 'rails_helper'
 
-# #3273 (T14, critério de pronto do ledger, T16 correção 2): cada nome entre crases da instrução do Seguro Auto Justos é
-# um nome real das quatro ferramentas: um parâmetro (ou valor de enum) delas, uma chave do retorno, um motivo de recusa
-# do catálogo ou o slug de uma delas. Um nome trocado faria o modelo preencher um campo que não existe, com a CI verde.
+# #3273 (T14, critério de pronto do ledger, T16 correção 2; T16 final): cada nome entre crases da instrução do Seguro
+# Auto Justos é um nome real que o modelo VÊ: um parâmetro (ou valor de enum) das quatro ferramentas, uma chave do
+# retorno delas ou o slug de uma delas. Um nome trocado faria o modelo preencher um campo que não existe, com a CI verde.
+# O código de recusa NÃO conta: `recusar` registra o código e devolve ao modelo só o texto (`Native::Base#recusar`), então
+# a instrução que cita um código fala de algo que o modelo nunca lê; ela descreve a situação pelo que o texto diz.
 # Sem regex (regra de 20/09): o texto é cortado nas crases, e de `campo: true` vale o nome antes dos dois-pontos.
 RSpec.describe Autonomia::Agents::Contratados::Instrucao do
   let(:modelo) { Autonomia::Agents::Contratados::MODELOS.fetch('seguro_auto_justos') }
@@ -17,11 +19,14 @@ RSpec.describe Autonomia::Agents::Contratados::Instrucao do
   end
 
   # As chaves que as ferramentas devolvem ao modelo (o retorno não sai dos `params`): `cotar_seguro_auto`
-  # (`ResumoDaCotacaoAuto.json`, a `Falta` da versão FIPE e o ajuste de `CoberturasPedidas`), o plano
-  # (`PlanosDoAuto.resumo_do_plano`, também no `simular` e no `escolher`) e a proposta (`gerar_proposta_seguro_auto`).
+  # (`ResumoDaCotacaoAuto.json`, com `proposta_do_carro` = `{ situacao, instrucao }`, a situação lida de
+  # `RespostaDaCotacaoAuto::SITUACOES`; a `Falta` com `instrucao`, `faltando`, `versoes` e `seguradoras`; o ajuste de
+  # `CoberturasPedidas`), o plano (`PlanosDoAuto.resumo_do_plano`, também no `simular` e no `escolher`), o `aviso` da
+  # simulação sem combinação e a proposta (`gerar_proposta_seguro_auto`, `RecusasDaPropostaAuto` com `max_parcelas`).
   let(:retorno) do
     %w[veiculo planos ajustes plano_do_pdf pdf_vai_junto renovacao condutor_jovem_no_preco ja_enviado aviso_renovacao
-       faltando versoes usado plano nome preco_anual a_vista parcelado coberturas link_do_app parcelas total avisos max_parcelas]
+       faltando versoes usado plano nome preco_anual a_vista parcelado coberturas link_do_app parcelas total avisos max_parcelas
+       instrucao seguradoras aviso proposta_do_carro situacao]
   end
   # O que não é nome de campo: as chaves dos planos (dados de cada cotação), o campo `interacao` e o encerramento da
   # resposta do agente, o atalho "o `escolher`" e o `#` de um título.
@@ -35,9 +40,10 @@ RSpec.describe Autonomia::Agents::Contratados::Instrucao do
     lista.flat_map { |param| [param['name'], *Array(param['enum']).compact, *nomes_dos_params(Array(param['properties']))] }
   end
 
-  it 'cada nome entre crases é parâmetro, retorno, recusa ou ferramenta real do Seguro Auto Justos' do
-    reais = nomes_dos_params(ferramentas.flat_map(&:params)) + retorno + Autonomia::Agents::Tools::Recusa::MOTIVOS.keys +
-            modelo[:ferramentas_nativas] + Autonomia::Agents::Tools::Native::GerarPropostaSeguroAuto::AVISOS
+  it 'cada nome entre crases é parâmetro, retorno ou ferramenta real do Seguro Auto Justos, nunca código de recusa' do
+    reais = nomes_dos_params(ferramentas.flat_map(&:params)) + retorno + modelo[:ferramentas_nativas] +
+            Autonomia::Agents::Tools::Native::GerarPropostaSeguroAuto::AVISOS +
+            Autonomia::Agents::Tools::Native::SeguroAuto::RespostaDaCotacaoAuto::SITUACOES.values
 
     expect(ferramentas).to all(be_present)
     expect(entre_crases(texto) - reais - excecoes).to eq([])
