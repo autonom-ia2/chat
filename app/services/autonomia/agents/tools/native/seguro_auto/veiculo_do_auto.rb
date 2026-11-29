@@ -1,0 +1,138 @@
+# O VEÍCULO da cotação do Seguro Auto Justos (#3273): consulta a placa (ou o chassi) na Justos e devolve o carro que vai
+# para a cotação, ou o que falta para cotar (`Falta`). O código FIPE, o preço FIPE e os anos saem SEMPRE da consulta,
+# nunca do modelo de IA (R3); o modelo só manda o número da versão que o cliente escolheu na lista (`versao_fipe`) e,
+# quando perguntado, se o carro é 0 km.
+#
+# As barreiras do perfil ficam aqui, no servidor (condições gerais anuais v4): carro com mais de 20 anos de fabricação e
+# FIPE acima de R$ 250 mil são `fora_do_perfil`, com `extra['motivo']` (`idade` ou `fipe`) para a nota da equipe
+# (`FalhasDoAuto.nota_fora_do_perfil`, chamada pela ferramenta, que tem a conversa). Com várias versões, a versão
+# escolhida é que define o preço FIPE; se todas passam do teto, nem se pergunta a versão.
+#
+# Placa ou chassi que a Justos não acha volta como `Falta('veiculo_nao_encontrado')` (R-P17); as outras falhas da
+# Justos sobem como `Justos::Cliente::Erro`, para a ferramenta tratar (`FalhasDoAuto`). O carro devolvido não tem placa
+# nem chassi (a coluna `veiculo` da cotação não leva dado pessoal).
+module Autonomia::Agents::Tools::Native::SeguroAuto::VeiculoDoAuto
+  SeguroAuto = Autonomia::Agents::Tools::Native::SeguroAuto
+  Codigos = Autonomia::Seguradoras::Justos::Codigos
+
+  FIPE_MAXIMA = 250_000
+  IDADE_MAXIMA = 20
+  SIM = [true, 'true'].freeze
+  NAO = [false, 'false'].freeze
+
+  TEXTOS = {
+    sem_veiculo: 'Falta a placa ou o chassi do carro. Peça ao cliente e chame de novo.',
+    nao_encontrado: 'A Justos não achou o carro por esse dado. Peça ao cliente para conferir a placa ou mandar o chassi, ' \
+                    'que está no documento do carro, e chame de novo.',
+    sem_versao: 'A Justos achou o carro, mas sem a versão FIPE, e não dá para cotar por aqui. Passe a conversa para a ' \
+                'equipe, sem mostrar o erro.',
+    versao_fipe: 'Esta placa tem mais de uma versão. Mostre a lista curta de `versoes` ao cliente, pergunte qual é a dele ' \
+                 'e chame de novo com o número escolhido em `versao_fipe`.',
+    zero_km: 'O carro é do ano atual ou do próximo. Pergunte só se ele é 0 km e chame de novo com `zero_km`.',
+    fipe: "Este carro tem FIPE acima de R$ #{FIPE_MAXIMA / 1000} mil, fora do perfil da Justos. Diga ao cliente em uma " \
+          'frase que a Justos não oferece este seguro para esse carro e passe a conversa para a equipe.',
+    idade: "Este carro tem mais de #{IDADE_MAXIMA} anos de fabricação, fora do perfil da Justos. Diga ao cliente em uma " \
+           'frase que a Justos não oferece este seguro para esse carro e passe a conversa para a equipe.'
+  }.freeze
+
+  module_function
+
+  # -> [veiculo, nil] ou [nil, Falta]. `veiculo`: { 'marca', 'modelo', 'ano_modelo', 'ano_fabricacao', 'fipe_code',
+  # 'fipe_preco', 'zero_km' }. `versao_fipe`: o número (1, 2...) da versão na lista devolvida antes. `hoje`: a data da
+  # conta (o ano decide o 0 km e a idade do carro).
+  def resolver(cliente:, placa:, chassi:, versao_fipe:, zero_km:, hoje:) # rubocop:disable Metrics/ParameterLists
+    dados, falta = consultar(cliente, placa, chassi)
+    return [nil, falta] if falta
+
+    falta = barreira_da_idade(dados, hoje) || barreira_das_versoes(dados['fipes_info'])
+    return [nil, falta] if falta
+
+    escolher(dados, versao_fipe, zero_km, hoje)
+  end
+
+  def consultar(cliente, placa, chassi)
+    placa = so_letras_e_digitos(placa)
+    chassi = so_letras_e_digitos(chassi)
+    return [nil, falta('dados_da_cotacao_auto', :sem_veiculo, faltando: %w[placa])] if placa.empty? && chassi.empty?
+
+    [placa.empty? ? cliente.veiculo_por_chassi(chassi) : cliente.veiculo_por_placa(placa), nil]
+  rescue Autonomia::Seguradoras::Justos::Cliente::Erro => e
+    raise unless e.codigo == Codigos::NAO_ENCONTRADO
+
+    [nil, falta('veiculo_nao_encontrado', :nao_encontrado, faltando: [placa.empty? ? 'chassi' : 'placa'])]
+  end
+
+  # Antes de perguntar a versão: carro velho demais, nenhuma versão, ou todas as versões acima do teto.
+  def barreira_da_idade(dados, hoje)
+    fabricacao = inteiro(dados['manufacturing_year']) || inteiro(dados['model_year'])
+    return if fabricacao.nil? || hoje.year - fabricacao <= IDADE_MAXIMA
+
+    fora_do_perfil('idade')
+  end
+
+  def barreira_das_versoes(versoes)
+    return falta('veiculo_nao_encontrado', :sem_versao) if versoes.empty?
+
+    fora_do_perfil('fipe') if versoes.all? { |versao| acima_do_teto?(versao) }
+  end
+
+  def escolher(dados, versao_fipe, zero_km, hoje)
+    versoes = dados['fipes_info']
+    versao = versoes.one? ? versoes.first : da_lista(versoes, versao_fipe)
+    return [nil, lista_de_versoes(versoes)] if versao.nil?
+    return [nil, fora_do_perfil('fipe')] if acima_do_teto?(versao)
+
+    ano_modelo = inteiro(dados['model_year'])
+    zero = zero_km_de(ano_modelo, zero_km, hoje)
+    return [nil, falta('zero_km', :zero_km, faltando: %w[zero_km])] if zero.nil?
+
+    [veiculo(dados, versao, ano_modelo, zero), nil]
+  end
+
+  def veiculo(dados, versao, ano_modelo, zero)
+    { 'marca' => dados['brand'], 'modelo' => versao['description'].presence || dados['model'], 'ano_modelo' => ano_modelo,
+      'ano_fabricacao' => inteiro(dados['manufacturing_year']), 'fipe_code' => versao['fipe_code'],
+      'fipe_preco' => versao['fipe_price'], 'zero_km' => zero }
+  end
+
+  # O número da versão vem do modelo (inteiro ou texto com dígitos); fora da lista é como não ter escolhido.
+  def da_lista(versoes, versao_fipe)
+    indice = inteiro(versao_fipe)
+    return if indice.nil? || !indice.between?(1, versoes.size)
+
+    versoes[indice - 1]
+  end
+
+  def lista_de_versoes(versoes)
+    lista = versoes.each_with_index.map { |versao, posicao| { 'indice' => posicao + 1, 'descricao' => versao['description'] } }
+    falta('versao_fipe', :versao_fipe, faltando: %w[versao_fipe], extra: { 'versoes' => lista })
+  end
+
+  # Carro de ano anterior ao atual nunca é 0 km; do ano atual ou do próximo, só o cliente diz (nil = ainda não disse).
+  def zero_km_de(ano_modelo, zero_km, hoje)
+    return false if ano_modelo.nil? || ano_modelo < hoje.year
+    return true if SIM.include?(zero_km)
+
+    false if NAO.include?(zero_km)
+  end
+
+  def acima_do_teto?(versao)
+    versao['fipe_price'].to_d > FIPE_MAXIMA
+  end
+
+  def fora_do_perfil(motivo)
+    falta('fora_do_perfil', motivo.to_sym, extra: { 'motivo' => motivo })
+  end
+
+  def falta(codigo, texto, faltando: [], extra: {})
+    SeguroAuto::Falta.new(codigo: codigo, texto: TEXTOS.fetch(texto), faltando: faltando, extra: extra)
+  end
+
+  def so_letras_e_digitos(valor)
+    valor.to_s.upcase.delete('^A-Z0-9')
+  end
+
+  def inteiro(valor)
+    Integer(valor.to_s, 10, exception: false)
+  end
+end

@@ -1,0 +1,175 @@
+require 'rails_helper'
+
+# #3273 — as falhas da Justos nas ferramentas do Seguro Auto, no padrão das falhas do Seguro Viagem: nota privada uma
+# vez por conversa e ação, recusa registrada, acesso marcado quando é o acesso, e a mensagem da Justos só ao modelo.
+RSpec.describe Autonomia::Agents::Tools::Native::SeguroAuto::FalhasDoAuto do
+  let(:account) { create(:account) }
+  let(:inbox) { create(:inbox, account: account) }
+  let(:conversa) { create(:conversation, account: account, inbox: inbox) }
+  let(:contratado) { Autonomia::Agents::Agent.create!(account: account, name: 'Contratado', agent_type: 'custom') }
+  let!(:acesso) do
+    # O `let!` roda antes do `before`: login e senha são colunas cifradas, e a CI não tem as chaves do cofre.
+    enable_test_encryption!
+    Autonomia::Agents::AcessoDaSeguradora.create!(account: account, agent: contratado, seguradora: 'justos',
+                                                  login: 'corretora-teste', senha: '12345678000190', estado: 'ok')
+  end
+
+  def erro(codigo, mensagem = nil)
+    Autonomia::Seguradoras::Justos::Cliente::Erro.new(codigo, mensagem_da_seguradora: mensagem)
+  end
+
+  def tratar(codigo, mensagem = nil, acao: 'cotar_seguro_auto')
+    described_class.tratar(erro(codigo, mensagem), acao: acao, agent: contratado, conversation: conversa)
+  end
+
+  def propor(codigo, mensagem = nil, cotacao_id: 11)
+    described_class.tratar_proposta(erro(codigo, mensagem), acao: 'gerar_proposta_seguro_auto', agent: contratado,
+                                                            conversation: conversa, cotacao_id: cotacao_id)
+  end
+
+  def notas
+    conversa.messages.where(private: true)
+  end
+
+  describe 'tratar' do
+    it 'acesso recusado marca o acesso e deixa uma nota por conversa' do
+      expect(Autonomia::Agents::Tools::Recusa).to receive(:registrar)
+        .with('acesso_recusado', hash_including(slug: 'cotar_seguro_auto', conversa: conversa.id)).twice
+
+      2.times { tratar('acesso_recusado') }
+
+      expect(acesso.reload).to have_attributes(estado: 'recusado', motivo: 'acesso_recusado')
+      expect(notas.pluck(:content)).to eq([I18n.t('autonomia.contratados.justos.notas.acesso_recusado')])
+    end
+
+    it 'acesso recusado limpa as capacidades e manda passar para a equipe' do
+      acesso.update!(capacidades: { 'algo' => true })
+
+      expect(tratar('acesso_recusado')).to eq(described_class::TEXTO_PASSAR)
+      expect(acesso.reload.capacidades).to eq({})
+    end
+
+    it 'o texto e a nota não trazem a credencial nem o status' do
+      texto = tratar('acesso_recusado')
+
+      expect(texto).not_to include('401', 'corretora-teste', '12345678000190')
+      expect(notas.first.content).not_to include('corretora-teste', '12345678000190')
+    end
+
+    it 'acesso recusado sem acesso gravado não levanta e ainda devolve o texto' do
+      acesso.destroy!
+
+      expect(tratar('acesso_recusado')).to eq(described_class::TEXTO_PASSAR)
+      expect(notas.count).to eq(1)
+    end
+
+    it 'acesso que não grava: loga só a classe do erro e segue com o texto' do
+      allow(contratado).to receive(:acesso_da_seguradora).and_return(acesso)
+      allow(acesso).to receive(:update!).and_raise(ActiveRecord::RecordInvalid.new(acesso))
+      allow(Rails.logger).to receive(:warn).and_call_original
+
+      expect(tratar('acesso_recusado')).to eq(described_class::TEXTO_PASSAR)
+      expect(Rails.logger).to have_received(:warn).with(
+        "[autonomia][seguro_auto] acesso_nao_marcado agente=#{contratado.id} conv=#{conversa.id} ActiveRecord::RecordInvalid"
+      )
+    end
+
+    it 'indisponível: nota uma vez, não mexe no acesso, registra e manda tentar de novo' do
+      expect(Autonomia::Agents::Tools::Recusa).to receive(:registrar)
+        .with('indisponivel', hash_including(slug: 'cotar_seguro_auto', conversa: conversa.id)).twice
+
+      textos = Array.new(2) { tratar('indisponivel') }
+
+      expect(textos.uniq).to eq([described_class::TEXTO_INDISPONIVEL])
+      expect(acesso.reload.estado).to eq('ok')
+      expect(notas.pluck(:content)).to eq([I18n.t('autonomia.contratados.justos.notas.indisponivel')])
+    end
+
+    it 'a mesma falha em outra ação da mesma conversa vira outra nota' do
+      tratar('indisponivel')
+      tratar('indisponivel', acao: 'simular_seguro_auto')
+
+      expect(notas.count).to eq(2)
+    end
+
+    it 'pedido inválido não vai à nota: a mensagem da Justos vai só ao modelo, rotulada como dado' do
+      expect(Autonomia::Agents::Tools::Recusa).to receive(:registrar).with('pedido_invalido', hash_including(slug: 'cotar_seguro_auto'))
+
+      texto = tratar('pedido_invalido', 'CEP inválido')
+
+      expect(texto).to start_with(described_class::TEXTO_INVALIDO)
+      expect(texto).to include('"CEP inválido"', Autonomia::Agents::Tools::Recusa::AVISO_DE_DADO_EXTERNO)
+      expect(notas.count).to eq(0)
+      expect(acesso.reload.estado).to eq('ok')
+    end
+
+    it 'pedido inválido sem mensagem (nil ou só espaços): só o texto fixo' do
+      expect(tratar('pedido_invalido')).to eq(described_class::TEXTO_INVALIDO_SEM_RESPOSTA)
+      expect(tratar('pedido_invalido', '   ')).to eq(described_class::TEXTO_INVALIDO_SEM_RESPOSTA)
+    end
+
+    it 'carro modificado (450): nota do perfil uma vez, registra veiculo_modificado e manda passar' do
+      expect(Autonomia::Agents::Tools::Recusa).to receive(:registrar)
+        .with('veiculo_modificado', hash_including(slug: 'cotar_seguro_auto', conversa: conversa.id)).twice
+
+      textos = Array.new(2) { tratar('veiculo_modificado') }
+
+      expect(textos.uniq).to eq([described_class::TEXTO_MODIFICADO])
+      motivo = I18n.t('autonomia.contratados.justos.perfil.modificado')
+      expect(notas.pluck(:content)).to eq([I18n.t('autonomia.contratados.justos.notas.fora_do_perfil', motivo: motivo)])
+    end
+
+    it 'não encontrado que chega aqui é tratado como indisponível' do
+      expect(tratar('nao_encontrado')).to eq(described_class::TEXTO_INDISPONIVEL)
+    end
+  end
+
+  describe 'tratar_proposta' do
+    it '4xx do convert: proposta_recusada com nota sem a mensagem da Justos, sem pedir correção' do
+      expect(Autonomia::Agents::Tools::Recusa).to receive(:registrar)
+        .with('proposta_recusada', hash_including(slug: 'gerar_proposta_seguro_auto', conversa: conversa.id)).twice
+
+      textos = Array.new(2) { propor('pedido_invalido', 'risco recusado pela análise') }
+
+      expect(textos.uniq).to eq([described_class::TEXTO_PROPOSTA_RECUSADA])
+      expect(textos.first).not_to include('risco recusado', described_class::TEXTO_INVALIDO)
+      expect(notas.pluck(:content)).to eq([I18n.t('autonomia.contratados.justos.notas.proposta_recusada')])
+      expect(acesso.reload.estado).to eq('ok')
+    end
+
+    it 'a recusa em outra cotação da conversa (o cliente cotou de novo) vira outra nota' do
+      propor('pedido_invalido')
+      propor('pedido_invalido', cotacao_id: 12)
+
+      expect(notas.count).to eq(2)
+    end
+
+    it 'as outras falhas do convert seguem como em tratar' do
+      expect(propor('indisponivel')).to eq(described_class::TEXTO_INDISPONIVEL)
+      expect(propor('acesso_recusado')).to eq(described_class::TEXTO_PASSAR)
+      expect(notas.pluck(:content)).not_to include(I18n.t('autonomia.contratados.justos.notas.proposta_recusada'))
+    end
+  end
+
+  describe 'nota_fora_do_perfil' do
+    it 'diz o motivo e sai uma vez por conversa, qualquer que seja o motivo' do
+      described_class.nota_fora_do_perfil(conversation: conversa, motivo: 'aplicativo')
+      described_class.nota_fora_do_perfil(conversation: conversa, motivo: 'fipe')
+
+      motivo = I18n.t('autonomia.contratados.justos.perfil.aplicativo')
+      expect(notas.pluck(:content)).to eq([I18n.t('autonomia.contratados.justos.notas.fora_do_perfil', motivo: motivo)])
+    end
+
+    it 'todo motivo do perfil tem texto nos dois idiomas' do
+      %i[en pt_BR].each do |idioma|
+        described_class::MOTIVOS_DO_PERFIL.each do |motivo|
+          expect(I18n.t("autonomia.contratados.justos.perfil.#{motivo}", locale: idioma, raise: true)).to be_a(String)
+        end
+      end
+    end
+
+    it 'motivo desconhecido é erro de programação' do
+      expect { described_class.nota_fora_do_perfil(conversation: conversa, motivo: 'outro') }.to raise_error(ArgumentError)
+    end
+  end
+end

@@ -65,6 +65,12 @@ onde=#{e[:onde]} motivo=#{motivo} faltando=#{campos} detalhe=#{Regexp.escape(e[:
       .tratar(erro, acao: 'cotar_seguro_viagem', agent: agent, conversation: conversation)
   end
 
+  def falha_da_justos(codigo)
+    erro = Autonomia::Seguradoras::Justos::Cliente::Erro.new(codigo)
+    Autonomia::Agents::Tools::Native::SeguroAuto::FalhasDoAuto
+      .tratar(erro, acao: 'cotar_seguro_auto', agent: agent, conversation: conversation)
+  end
+
   def ready_connection
     record = Autonomia::Insurance::Connection.create!(account: account, username: 'c@x.com', password: 'segredo')
     record.update!(status: 'ready')
@@ -882,6 +888,32 @@ onde=#{e[:onde]} motivo=#{motivo} faltando=#{campos} detalhe=#{Regexp.escape(e[:
           stub_request(:post, "#{Autonomia::Seguradoras::Universal::Cliente.base_url}/v1/Compras")
             .to_return(status: 400, body: { 'status' => 400, 'message' => 'Recusado' }.to_json)
           propor_viagem(proposta_de_viagem, endereco: { 'cep' => '01310100', 'cidade' => 'São Paulo', 'uf' => 'SP' })
+        }
+      },
+      # #3273: as falhas da Justos nas ferramentas do Seguro Auto (os gatilhos das recusas próprias de cada
+      # ferramenta entram com elas).
+      'falhas_do_auto.rb#recusado#1' => {
+        espera: { motivo: 'acesso_recusado', slug: 'cotar_seguro_auto' },
+        dispara: -> { falha_da_justos('acesso_recusado') }
+      },
+      'falhas_do_auto.rb#indisponivel#1' => {
+        espera: { motivo: 'indisponivel', slug: 'cotar_seguro_auto' },
+        dispara: -> { falha_da_justos('indisponivel') }
+      },
+      'falhas_do_auto.rb#invalido#1' => {
+        espera: { motivo: 'pedido_invalido', slug: 'cotar_seguro_auto' },
+        dispara: -> { falha_da_justos('pedido_invalido') }
+      },
+      'falhas_do_auto.rb#modificado#1' => {
+        espera: { motivo: 'veiculo_modificado', slug: 'cotar_seguro_auto' },
+        dispara: -> { falha_da_justos('veiculo_modificado') }
+      },
+      'falhas_do_auto.rb#proposta_recusada#1' => {
+        espera: { motivo: 'proposta_recusada', slug: 'gerar_proposta_seguro_auto' },
+        dispara: lambda {
+          erro = Autonomia::Seguradoras::Justos::Cliente::Erro.new('pedido_invalido', mensagem_da_seguradora: 'recusada')
+          Autonomia::Agents::Tools::Native::SeguroAuto::FalhasDoAuto
+            .tratar_proposta(erro, acao: 'gerar_proposta_seguro_auto', agent: agent, conversation: conversation)
         }
       },
       # #3211: as recusas da cotação do Seguro Viagem, antes e depois da chamada à Universal.

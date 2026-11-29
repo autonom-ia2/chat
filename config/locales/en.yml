@@ -1182,6 +1182,25 @@ en:
               inelegivel: 'The AI did not remind the customer about the payment: a team member is handling the conversation, or the agent cannot reply right now.'
               silencio: 'The AI decided not to remind the customer about the payment now.'
               ia_falhou: 'The AI tried to remind the customer about the payment twice and failed. Nothing was sent to the customer.'
+      # #3273: the private notes to the team from the Justos auto insurance hired agent.
+      justos:
+        notas:
+          acesso_recusado: 'Justos refused the brokerage login, so the agent cannot quote or issue. Check the Justos access on the agent page and take over this conversation.'
+          indisponivel: 'The Justos system did not answer. The agent could not finish this step. Take over this conversation or try again later.'
+          proposta_recusada: 'Justos refused the auto insurance proposal after the customer confirmed the summary, so nothing was issued. Check it in the Justos portal and take over this conversation.'
+          proposta_ja_gerada: 'The customer asked to change data after the auto insurance proposal was already generated. Justos does not cancel a proposal through the API, so a new one was NOT created. Check it in the Justos portal and take over this conversation.'
+          fora_do_perfil: 'Outside the Justos profile: %{motivo}. The agent did not quote and handed the conversation to the team.'
+        # The reasons the note above names.
+        perfil:
+          aplicativo: 'car used for ride-hailing apps'
+          taxi: 'car used as a taxi'
+          eletrico: 'electric car'
+          blindado: 'armored car'
+          gnv: 'car with a natural gas kit'
+          pep: 'politically exposed person'
+          modificado: 'car with modifications'
+          fipe: 'FIPE value above R$ 250 thousand'
+          idade: 'car built more than 20 years ago'
     agents:
       modo_manual: 'This agent is in manual mode: its instruction was written by hand. Edit the instruction by hand or switch the agent back to guided mode to change it by chatting.'
       conflito_de_trava: 'The agent changed at the same time. Try again.'

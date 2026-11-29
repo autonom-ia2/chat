@@ -2277,6 +2277,25 @@ pt_BR:
               inelegivel: "A IA não lembrou o cliente do pagamento: a conversa está com um atendente, ou o agente não pode responder agora."
               silencio: "A IA decidiu não lembrar o cliente do pagamento agora."
               ia_falhou: "A IA tentou lembrar o cliente do pagamento duas vezes e não conseguiu. Nada foi enviado ao cliente."
+      # #3273: as notas privadas à equipe do agente contratado Seguro Auto Justos.
+      justos:
+        notas:
+          acesso_recusado: "A Justos recusou o login da corretora, então o agente não consegue cotar nem emitir. Confira o acesso à Justos na página do agente e assuma esta conversa."
+          indisponivel: "O sistema da Justos não respondeu e o agente não conseguiu concluir esta etapa. Assuma esta conversa ou tente de novo mais tarde."
+          proposta_recusada: "A Justos recusou a proposta do seguro auto depois que o cliente confirmou o resumo, e nada foi emitido. Confira no portal da Justos e assuma esta conversa."
+          proposta_ja_gerada: "O cliente pediu para mudar dados depois que a proposta do seguro auto já tinha sido gerada. A Justos não cancela proposta pela API, então uma nova NÃO foi gerada. Confira no portal da Justos e assuma esta conversa."
+          fora_do_perfil: "Fora do perfil Justos: %{motivo}. O agente não cotou e passou a conversa para a equipe."
+        # Os motivos que a nota acima diz.
+        perfil:
+          aplicativo: "uso por aplicativo"
+          taxi: "uso como táxi"
+          eletrico: "carro elétrico"
+          blindado: "carro blindado"
+          gnv: "carro com kit gás (GNV)"
+          pep: "pessoa politicamente exposta"
+          modificado: "carro com modificação"
+          fipe: "FIPE acima de R$ 250 mil"
+          idade: "carro com mais de 20 anos de fabricação"
     insurance:
       errors:
         encryption_unavailable: "O cofre de credenciais (ACTIVE_RECORD_ENCRYPTION) não está configurado nesta instalação; a senha do portal não pode ser guardada."
