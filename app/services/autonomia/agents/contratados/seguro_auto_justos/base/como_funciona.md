@@ -26,6 +26,7 @@ A apólice só é emitida quando o cliente cumpre todos os passos. Pendências p
 Fonte: central de ajuda, artigos 37519026294811 ("Minha proposta tem validade?"), 37519101032859, 37518895053979 ("O que acontece depois que eu faço o pagamento?"), 37520570951323 ("O que acontece se meu pagamento falhar...") e 37519325842587.
 
 - A proposta vale 24 dias corridos, contados da transmissão pelo corretor. Se alguma etapa (documentos, vistoria etc.) ficar pendente depois disso, a proposta expira sozinha.
+- São dois prazos de 24 dias diferentes: a validade da proposta conta da transmissão pelo corretor; o teste de direção de 80 km conta do início da proposta e da cobertura provisória (veja o bloco do teste de direção).
 - A análise da proposta só começa depois de o pagamento ser confirmado. Se o pagamento falhar, o cliente tenta de novo pelo app.
 - Depois do pagamento, o cliente já fica protegido enquanto a proposta é analisada (cobertura provisória).
 - Durante a análise, dá para usar serviços como o guincho, desde que a CNH e o CRLV tenham sido enviados pelo app e a propriedade do carro validada.
@@ -48,7 +49,6 @@ Fonte: central de ajuda, artigos 33438610913179 ("Por que preciso manter o app J
 - Não é preciso abrir o app toda vez que for dirigir. A avaliação é contínua.
 - Todos os clientes precisam manter o app instalado e com as permissões ativas para manter a cobertura, inclusive quem foi dispensado do teste de 80 km.
 - Se o cliente tiver dificuldade para ativar as permissões, a Central de Atendimento ao Cliente da Justos orienta a distância. Um print da tela mostra qual permissão está pendente.
-- Na renovação, sem as permissões de telemetria ativas a apólice não é emitida (artigo 52800271601947).
 
 ### O app não está registrando as viagens: o que fazer
 
@@ -69,7 +69,8 @@ Fonte: central de ajuda, artigos 33438578035227 ("O que é o Perfil de Direção
 - No seguro novo, o cliente dirige 80 km com o app ativo e precisa de nota 70 ou mais.
 - A nota avalia cinco pontos: frenagem, aceleração, velocidade, curvas bruscas e direção focada (sem celular).
 - No anual, o prazo é de 24 dias, contados do início da proposta e da cobertura provisória. Não há prorrogação. Quanto antes o cliente liberar as permissões, melhor.
-- Atingindo 70 ou mais, a proposta é efetivada e a apólice anual é ativada de vez. A partir daí o cliente pontua no Clube Justos.
+- Não confunda com a validade da proposta, que também é de 24 dias, mas conta da transmissão pelo corretor (veja o bloco da proposta).
+- Atingindo 70 ou mais, a proposta é efetivada e a apólice anual é ativada de vez. Os pontos do Clube Justos já contam desde o pagamento; a troca por vouchers fica liberada quando a apólice está ativa (artigo 37521610118683).
 - Nota abaixo de 70 depois dos 80 km: a proposta é recusada e não é possível fazer nova cotação para esse cliente.
 - Prazo vencido sem completar os 80 km: o corretor pode fazer uma proposta nova, e o teste começa do zero.
 - Vindo de outra seguradora (renovação congênere): o teste pode não ser obrigatório; a Justos analisa o caso para confirmar. O app continua obrigatório.
@@ -80,7 +81,7 @@ Fonte: central de ajuda, artigos 33438578035227 ("O que é o Perfil de Direção
 Fonte: central de ajuda, artigos 43694171303579 ("A Justos oferece desconto comercial?", 26/12/2025), 33438578035227, 37521560606619 e 33438615610395.
 
 - No plano anual, não. O preço do anual não cai pela nota de direção.
-- O desconto por dirigir bem é do plano mensal: no mensal, nota acima de 88 dá desconto na mensalidade seguinte, que pode chegar a 30%, e o preço inicial não sobe. Isso não vale para o anual.
+- O desconto por dirigir bem é do plano mensal e não vale no anual. Não cite as regras nem os percentuais do mensal: este agente vende só o anual.
 - No anual, o cliente acumula pontos do Clube Justos com base na direção e troca por vouchers.
 - A Justos não dá desconto comercial no preço da apólice.
 
@@ -159,11 +160,11 @@ Fonte: central de ajuda, artigos 33398951934107 ("Como faço para cancelar o seg
 
 ### Reembolso quando cancela o seguro anual
 
-Fonte: central de ajuda, artigos 43499475271963 ("Como funciona o reembolso de uma apólice cancelada?", 09/09/2026), 37521444903067 (19/10/2026) e 37521224836123.
+Fonte: Condições Gerais Anual v4, cláusulas R.1.1, R.1.2, R.1.4 e C.6; central de ajuda, artigos 43499475271963 ("Como funciona o reembolso de uma apólice cancelada?", 09/09/2026), 37521444903067 (19/10/2026) e 37521224836123.
 
-- Cancelamento antes da emissão: estorno de 100% no cartão cadastrado. O prazo para aparecer na fatura depende do cartão.
-- Até 7 dias: estorno de 100% do valor pago, e a cobertura acaba na hora.
-- Depois de 7 dias: reembolso proporcional pela tabela de prazo curto, se houver valor a devolver. A cobertura acaba na data do cancelamento.
+- Devolução de 100%: só na desistência em até 7 dias corridos do pagamento, se nenhum serviço ou cobertura foi usado (CG R.1.1 e R.1.2). A cobertura acaba na hora.
+- Depois disso (ou se algo foi usado): a seguradora retém uma parte do prêmio pela tabela de prazo curto e devolve o resto, se houver (CG R.1.4). A cobertura acaba na data do cancelamento.
+- Se a proposta for recusada pela seguradora, o valor pago é devolvido em até 10 dias, descontados os dias em que o cliente ficou coberto (CG C.6).
 - O reembolso é feito por Pix em até 7 dias úteis depois de coletados e validados os dados bancários. No cancelamento em até 7 dias sem uso, o estorno pode ir direto para o cartão.
 - Não dá para cancelar com sinistro em andamento. Só depois que o sinistro termina.
 - O cancelamento não tem volta: contratar de novo exige nova cotação e nova análise.
@@ -181,14 +182,22 @@ Fonte: central de ajuda, artigos 38837084066971 ("Como faço para abrir um sinis
 
 ### Documentos e prazo do sinistro
 
-Fonte: central de ajuda, artigos 38837253431963 ("Quais os documentos solicitados para análise de um sinistro?"), 38837214840091 ("Qual o prazo para análise de um sinistro?", 15/07/2025) e 38837654557723.
+Fonte: central de ajuda, artigos 38837253431963 ("Quais os documentos solicitados para análise de um sinistro?"), 38837214840091 ("Qual o prazo para análise de um sinistro?", 15/07/2025) e 38837654557723; Condições Gerais Anual v4, cláusulas T.3.1.1, T.3.1.2 e T.3.1.4.
 
 - Ao abrir o aviso de sinistro, a Justos já diz quais documentos básicos precisa, conforme o tipo de evento e a cobertura.
 - Os documentos são enviados pelo app, em qualquer formato. As fotos dos danos do carro não podem ser em PDF; qualquer formato de imagem serve.
 - A seguradora pode pedir informações ou documentos complementares.
-- O prazo de análise e conclusão é de até 30 dias, contados de quando toda a documentação for entregue. Ele pode parar se faltar documento.
+- Prazos: entregue toda a documentação, a seguradora tem até 30 dias para dizer se há cobertura e, reconhecida a cobertura, até 30 dias para pagar (CG T.3.1.1 e T.3.1.4). O prazo para uma vez se ela pedir documento complementar (CG T.3.1.2).
 - A Justos aceita assinatura digital pelo gov.br (conta nível prata ou ouro).
 - Dúvidas sobre sinistro: e-mail sinistro@justos.com.
+
+### Sinistro aberto por terceiro (a outra pessoa do acidente)
+
+Fonte: central de ajuda, artigo 34632799548187 ("Como posso abrir um sinistro para terceiros?", 14/03/2025).
+
+- Quem não é cliente da Justos e se envolveu num acidente com um carro segurado pela Justos abre o sinistro pelo portal do terceiro: https://justos.com.br/terceiros.
+- É tudo online. Ajuda ter em mãos: nome completo, CPF, telefone e e-mail, endereço com CEP, placa dos dois carros, um relato curto do que aconteceu, CRLV, CNH, boletim de ocorrência (se tiver) e fotos.
+- O cliente da Justos avisa o próprio sinistro pelo app (veja o bloco "Como abrir um sinistro pelo app").
 
 ### Oficina: credenciada ou de livre escolha
 
@@ -214,6 +223,7 @@ Fonte: central de ajuda, artigos 52799754169755 ("O que é a Renovação Anual? 
 - A renovação não é automática. O corretor é avisado do vencimento, transmite a proposta e o cliente confirma no app.
 - No app, na tela "Meu Seguro", o cliente revisa dados pessoais, do carro e de pagamento, confirma as declarações de risco e paga.
 - A nova apólice começa sempre no dia seguinte ao fim da atual; essa data não muda.
+- Na renovação, as permissões de telemetria do app precisam estar ativas; sem elas, a apólice não é emitida.
 - Pode haver pendência extra: troca de carro (vistoria, CRLV atualizado e talvez rastreador), modelo que passou a exigir rastreador, inclusão de colisão pela primeira vez (vistoria), renovação até 15 dias depois do vencimento (vistoria) ou telemetria desligada.
 - Se pagar com pendência, o cliente fica em cobertura provisória por até 24 dias. Resolvendo a tempo, a apólice sai sem intervalo. Se não, a proposta é recusada.
 - Não dá para passar de anual para mensal na renovação: isso exige cotação nova.
@@ -235,7 +245,7 @@ Fonte: central de ajuda, artigos 37518388530459, 42954836388763, 43499475271963,
 | Contrato | Apólice de 12 meses, pagamento único (à vista ou parcelado) | Cobrança todo mês, renovação mensal automática |
 | Quem vende | Corretor | App, site ou corretor |
 | Teste de direção | 80 km e nota 70 em 24 dias, sem prorrogação | 80 km e nota 70 em 30 dias, com prorrogação |
-| Desconto por dirigir bem | Não tem; ganha pontos do Clube Justos | Desconto na mensalidade (nota acima de 88) |
+| Desconto por dirigir bem | Não tem; ganha pontos do Clube Justos | Desconto na mensalidade pela nota de direção |
 | Cancelar depois de 7 dias | Reembolso pela tabela de prazo curto | Sem devolução; cobertura até o fim do mês pago |
 | Renovação | Não é automática; corretor transmite | Automática todo mês, com revisão anual |
 

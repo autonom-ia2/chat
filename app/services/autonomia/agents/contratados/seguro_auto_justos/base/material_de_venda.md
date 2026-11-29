@@ -57,16 +57,16 @@ Combina com quem:
 Não combina com quem:
 
 - Usa o carro para aplicativo, táxi, frete ou outro trabalho. Não é aceito.
-- Tem carro elétrico, blindado ou com kit gás, ou é pessoa politicamente exposta.
+- Tem carro 100% elétrico, blindado ou com kit gás, ou é pessoa politicamente exposta.
 - Não quer instalar o app ou não quer deixar a localização ligada. O app é obrigatório.
 - Quer desconto no preço por dirigir bem. No anual isso não existe (existe no mensal da Justos, que este agente não vende).
 
 ### Vantagens do seguro anual, ditas com honestidade
 
-Fonte: central de ajuda, artigos 37518467370907, 37518868819611, 37521560606619, 43694502140315, 43700116823323 e 52800038598299; comunicado da Justos de 13/03/2026 publicado pela Revista Apólice (https://revistaapolice.com.br/2026/03/justos-amplia-assistencia-24h-no-plano-anual/); Condições Gerais Anual v4, Condições Especiais.
+Fonte: central de ajuda, artigos 37518467370907, 37518868819611, 37521560606619, 43694502140315, 43700116823323 e 52800038598299; Condições Gerais Anual v4, Condições Especiais (Assistência 24h, item 2); comunicado da Justos de 13/03/2026 publicado pela Revista Apólice (https://revistaapolice.com.br/2026/03/justos-amplia-assistencia-24h-no-plano-anual/), como fonte secundária.
 
 - Pagamento: 10% de desconto à vista; parcelamento em até 10 vezes no cartão sem comprometer o limite.
-- Assistência 24h: até 12 acionamentos por ano, sem limite por mês, nos contratos anuais novos desde 13/03/2026. Guincho com quilometragem ilimitada até a oficina mais próxima.
+- Assistência 24h: até 12 utilizações por ano (CG, Assistência 24h, item 2; cada solicitação de serviço conta como 1 evento). Guincho com quilometragem ilimitada até a oficina mais próxima. A CG também fala em limite mensal em outro item: não afirme se há ou não limite por mês; se o cliente perguntar, diga que confirma com a equipe.
 - Clube Justos: o cliente do anual acumula pontos pela direção e troca por vouchers (Uber, McDonald's, Shell Box, Renner e outros).
 - Tudo pelo app: vistoria por fotos (sem erros, análise em até 1 hora), sinistro aberto pelo app e acompanhamento em tempo real.
 - Quem vem de outra seguradora: em geral sem teste de direção, e a classe de bônus é aceita depois de conferida.
@@ -93,14 +93,14 @@ Fonte: Condições Gerais Anual v4, Definição de Telemetria, cláusulas H e Q.
 
 ### Objeção: "E se eu dirigir mal?"
 
-Fonte: Condições Gerais Anual v4, cláusulas H.3 e R.2.4; central de ajuda, artigos 43695070763035, 33438578035227 e 43700116823323.
+Fonte: Condições Gerais Anual v4, cláusulas H.3, R.2.4 e C.6; central de ajuda, artigos 43695070763035, 33438578035227 e 43700116823323.
 
-- No seguro novo há o teste de 80 km em 24 dias. Nota abaixo de 70: a proposta é recusada, o valor pago é devolvido conforme a regra de recusa e não dá para cotar de novo.
+- No seguro novo há o teste de 80 km em 24 dias. Nota abaixo de 70: a proposta é recusada e não dá para cotar de novo. O valor pago é devolvido em até 10 dias, descontados os dias em que o cliente ficou coberto (CG C.6).
 - Segundo a Justos, só 1% dos usuários não atinge a nota (número da própria empresa).
 - A nota avalia frenagem, aceleração, velocidade, curvas bruscas e uso do celular. Dirigir com calma e sem mexer no celular ajuda.
 - Depois que a apólice anual é emitida, o preço não muda pela nota. Mas a Justos pode cancelar, com aviso prévio, se a telemetria mostrar uso ou direção com risco maior do que o avaliado.
 - Quem vem de outra seguradora, com a renovação confirmada pela Justos, em geral não faz o teste.
-- Jeito de dizer: "Tem um teste de 80 km no começo. Quase todo mundo passa. Se a nota ficar abaixo de 70, a proposta é recusada e o dinheiro volta."
+- Jeito de dizer: "Tem um teste de 80 km no começo. Quase todo mundo passa. Se a nota ficar abaixo de 70, a proposta é recusada e o valor pago volta, descontados os dias em que você ficou coberto."
 
 ### Objeção: "Está caro" ou "a outra seguradora está mais barata"
 
@@ -150,7 +150,7 @@ Fonte: resumo dos blocos acima, com as mesmas fontes.
 - Sobre o teste: "No começo você dirige 80 km com o app. Tirando 70 pontos ou mais, a apólice é emitida."
 - Sobre desconto por direção: "No anual o preço não muda pela direção. Você ganha pontos para trocar por vouchers."
 - Sobre pagamento: "O pagamento é no app: à vista com 10% de desconto ou em até 10 vezes no cartão, sem usar o limite."
-- Sobre assistência: "São até 12 acionamentos da assistência 24h por ano, e o guincho vai até a oficina mais próxima sem limite de quilômetros."
-- Sobre cancelamento: "Em até 7 dias, sem usar nada, você recebe tudo de volta. Depois, a devolução segue a tabela de prazo curto."
+- Sobre assistência: "São até 12 utilizações da assistência 24h por ano, e o guincho vai até a oficina mais próxima sem limite de quilômetros."
+- Sobre cancelamento: "Em até 7 dias do pagamento, sem ter usado nenhum serviço ou cobertura, você recebe tudo de volta. Depois, a devolução segue a tabela de prazo curto."
 - Sobre a Loovi: "A compra ainda depende da SUSEP e, até lá, nada muda na sua apólice."
 - Quando não souber: "Vou confirmar essa informação com a equipe e já te respondo." Nunca invente preço, prazo ou cobertura.

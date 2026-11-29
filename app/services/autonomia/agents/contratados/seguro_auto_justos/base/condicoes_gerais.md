@@ -43,13 +43,13 @@ Regras de combinação escritas na CG:
 
 ### Resumo: o que é indenização integral (perda total) e quanto a seguradora paga
 
-Fonte: CG, Definições (Indenização Integral, Fator de Ajuste, Valor de Mercado Referenciado, Valor Determinado), cláusulas S.2 e T.5.3, T.5.4.2.1, T.5.4.2.6 e T.5.4.2.7.
+Fonte: CG, Definições (Indenização Integral, Fator de Ajuste, Valor de Mercado Referenciado, Valor Determinado), cláusulas S.2 e T.5.3, T.5.4.2.1, T.5.4.2.6 e T.5.4.2.7; central de ajuda, artigo 33438526103963 ("O que é franquia e quando ela é cobrada?").
 
 - Indenização integral é o que o mercado chama de perda total. Acontece quando o prejuízo do carro chega a 75% ou mais do valor dele na data do sinistro.
 - No roubo ou furto, é indenização integral quando o carro não é localizado oficialmente até a data do pagamento.
 - Na modalidade Valor de Mercado Referenciado, o valor é o da tabela FIPE na data do sinistro, multiplicado pelo fator de ajuste contratado (o percentual que aparece na apólice). Se o carro não estiver na FIPE ou a tabela deixar de existir, usa-se a tabela Molicar com o mesmo fator.
 - Na modalidade Valor Determinado, a seguradora paga a quantia fixa escrita na apólice.
-- A franquia, se aplicável, é descontada.
+- Franquia: a central de ajuda da Justos diz que não cobra franquia em perda total ou roubo (artigo 33438526103963). A CG diz que a franquia, quando aplicável, é a que está na apólice: confira sempre a apólice do cliente.
 - Carro zero km: paga-se o valor de um zero km igual na data do sinistro, se todas estas condições forem cumpridas: a vigência começou no dia da saída da concessionária ou até 24 horas depois; o carro tem menos de 1.000 km; é o primeiro sinistro; a perda total aconteceu em até 90 dias da saída da concessionária.
 - Carro financiado (alienação fiduciária): a indenização vai primeiro para o banco. O que sobrar vai para o proprietário. Se a dívida for maior que a indenização, o segurado paga a diferença ao banco.
 - A indenização integral só é paga ao proprietário, com o carro livre de dívidas, multas e impostos.
@@ -58,13 +58,14 @@ Fonte: CG, Definições (Indenização Integral, Fator de Ajuste, Valor de Merca
 
 ### Resumo: o que é franquia e quando o cliente paga
 
-Fonte: CG, Definições (Franquia), cláusula N e Condições Especiais; central de ajuda, artigo 38837660751771 ("Posso escolher a oficina...").
+Fonte: CG, Definições (Franquia), cláusula N e Condições Especiais; central de ajuda, artigos 33438526103963 ("O que é franquia e quando ela é cobrada?") e 38837660751771 ("Posso escolher a oficina...").
 
 - Franquia é a parte do prejuízo que fica por conta do cliente em cada sinistro. A seguradora paga o que passar da franquia, até o limite da cobertura.
-- O valor e as regras de cada franquia ficam na apólice. O valor em reais aparece na cotação de cada carro.
+- Segundo a central de ajuda, a franquia vale só em algumas coberturas: colisão e os reparos de vidros, buracos, lataria e pintura. Em perda total ou roubo, a Justos diz que não cobra franquia.
+- O cliente escolhe o valor da franquia de colisão e desastres naturais na contratação. O valor em reais aparece na cotação de cada carro.
+- O valor e as regras de cada franquia ficam na apólice. Em dúvida, confira a apólice do cliente.
 - A franquia é descontada por evento. Se o cliente reclama vários eventos de uma vez, desconta-se uma franquia por evento.
 - Nas oficinas credenciadas da Justos, a central de ajuda diz que é possível parcelar a franquia.
-- O carro reserva só pode ser pedido, quando o cliente é vítima de um terceiro, se o orçamento do conserto passar da franquia de casco (casco é a cobertura do próprio carro).
 
 ### Resumo: cobertura de roubo e furto
 
@@ -134,9 +135,10 @@ Fonte: CG, Condições Especiais da cobertura APP; cláusula T.5.4.4; Anexo I.
 
 ### Resumo: assistência 24h, quantas vezes posso usar e qual o limite de cada serviço
 
-Fonte: comunicado da Justos de 13/03/2026 sobre a assistência do plano anual, publicado pela Revista Apólice (https://revistaapolice.com.br/2026/03/justos-amplia-assistencia-24h-no-plano-anual/); CG, Condições Especiais da cobertura Assistência 24h, itens 2, 3 e 5.
+Fonte: CG, Condições Especiais da cobertura Assistência 24h, itens 2, 3 e 5; comunicado da Justos de 13/03/2026 sobre a assistência do plano anual, publicado pela Revista Apólice (https://revistaapolice.com.br/2026/03/justos-amplia-assistencia-24h-no-plano-anual/), como fonte secundária.
 
-- Nos contratos anuais novos, desde 13/03/2026, são até 12 acionamentos da assistência 24h por ano, sem limite por mês. Cada pedido conta como 1 acionamento, seja qual for o serviço.
+- São até 12 utilizações por ano (CG, Assistência 24h, item 2; cada solicitação de serviço conta como 1 evento, seja qual for o serviço).
+- A CG também fala em limite mensal em outro item. Não afirme se há ou não limite por mês: se o cliente perguntar, diga que confirma com a equipe.
 - Guincho: quilometragem ilimitada até a oficina mais próxima do local. Se o cliente escolher uma oficina ou concessionária mais longe, paga a quilometragem a mais.
 - Precisa ser pedido pela central ou pelo app. Só a rede da Justos faz o serviço. Serviço contratado por conta própria não é reembolsado.
 - Só pode ser contratada junto com uma cobertura básica.
@@ -159,34 +161,40 @@ Limite de cada serviço (CG):
 
 Não cobre, entre outros: troca de bateria; carro com mais de 3,5 toneladas; carro de uso comercial; peças, conserto de pneu e combustível; panes repetidas por falta de manutenção; serviço feito sem autorização.
 
-### Resumo: assistências de vidros, buracos, lataria e residencial
+### Resumo: assistência de vidros, faróis, lanternas e retrovisores
 
-Fonte: CG, Condições Especiais das coberturas Assistência Vidros, Faróis, Lanternas e Retrovisores; Assistência Contra Buracos; Assistência Pequenos Reparos – Lataria e Pintura; Assistência Residencial.
-
-Vidros, faróis, lanternas e retrovisores:
+Fonte: CG, Condições Especiais da cobertura Assistência Vidros, Faróis, Lanternas e Retrovisores.
 
 - Reparo de para-brisa sem troca de peça: ilimitado.
 - Vidros (vigia, para-brisa e laterais): 2 usos por ano. Máquina de vidro: 1 por ano. Faróis e lanternas traseiras: 2 por ano. Retrovisores: 2 por ano.
 - A peça nova é do mesmo tipo e modelo, homologada pelo Inmetro, mas não precisa ser da marca original.
 - Não cobre roubo ou furto das peças, vandalismo, granizo e outros fenômenos da natureza, teto solar (sem contratação específica), película, retrovisor interno, entre outros.
+- É feita só pela rede da Justos e só pode ser contratada junto com uma cobertura básica.
 
-Assistência contra buracos:
+### Resumo: assistência contra buracos
+
+Fonte: CG, Condições Especiais da cobertura Assistência Contra Buracos.
 
 - Roda, pneu e peças de suspensão danificados por impacto em buraco, guia, pedra e similares.
 - 1 uso por vigência da apólice, com 1 peça de cada tipo por acionamento. Vistoria obrigatória e precisa mostrar a peça danificada.
+- É feita só pela rede da Justos e só pode ser contratada junto com uma cobertura básica.
 
-Pequenos reparos de lataria e pintura:
+### Resumo: assistência de pequenos reparos de lataria e pintura
+
+Fonte: CG, Condições Especiais da cobertura Assistência Pequenos Reparos – Lataria e Pintura.
 
 - Arranhões, martelinho, reparo rápido (até 60 cm) e lanternagem convencional, sem troca de peça.
 - Mão de obra até orçamento de R$ 1.000 por evento. Peça, se precisar, é comprada pelo cliente.
 - 1 uso por vigência da apólice.
+- É feita só pela rede da Justos e só pode ser contratada junto com uma cobertura básica.
 
-Assistência residencial:
+### Resumo: assistência residencial
+
+Fonte: CG, Condições Especiais da cobertura Assistência Residencial.
 
 - Chaveiro (R$ 150), mão de obra hidráulica (R$ 150), mão de obra elétrica (R$ 150) e vidraceiro (R$ 200), para a casa indicada na apólice. Não é seguro residencial.
 - A CG traz redações diferentes sobre quantas vezes ela pode ser usada. Não afirme um número: diga que a quantidade de usos é confirmada com a Justos pelo app ou pela equipe da corretora.
-
-Todas são feitas só pela rede da Justos e só podem ser contratadas junto com uma cobertura básica.
+- É feita só pela rede da Justos e só pode ser contratada junto com uma cobertura básica.
 
 ### Resumo: carro reserva
 
@@ -197,7 +205,7 @@ Fonte: CG, Condições Especiais da cobertura Carro Reserva; central de ajuda, a
 - Perda parcial: conta da aprovação do orçamento até o fim do conserto ou até acabar o plano. Perda total: conta da decretação da perda total até a programação do pagamento ou até acabar o plano.
 - Também vale quando o segurado é vítima de outro motorista, se o orçamento passar da franquia de casco e ele apresentar boletim de ocorrência, orçamento autorizado pela seguradora do terceiro e o aviso de sinistro nela.
 - Carro popular com ar-condicionado e quilometragem livre. A central de ajuda diz que é liberado 24 horas úteis depois de formalizado o aviso de sinistro.
-- Quem retira: segurado, pais, filhos ou cônjuge. Precisa ter mais de 18 anos, CNH válida e cartão de crédito com limite para a caução da locadora.
+- Quem retira: segurado, pais, filhos ou cônjuge. Precisa ter 18 anos ou mais, CNH válida e cartão de crédito com limite para a caução da locadora.
 - Combustível, multas, pedágio e franquia do carro alugado ficam por conta do segurado. O uso não pode ser dividido: devolveu antes, perde o resto.
 - A seguradora pode decidir oferecer, no lugar do carro, crédito em aplicativo de transporte (Uber) de R$ 60 por dia, pelo mesmo número de dias do plano.
 
@@ -279,24 +287,25 @@ Fonte: CG, Definições (Cobertura Provisória), cláusula C; central de ajuda, 
 - Ter cobertura provisória não obriga a seguradora a aceitar.
 - Na troca de seguradora, o início da vigência pode retroagir ao vencimento do seguro anterior, a pedido e com autorização da Justos.
 
-### Resumo: vistoria e rastreador
+### Resumo: vistoria do carro
 
-Fonte: CG, cláusulas O, I, Q.1.r, Q.1.t e R.2.5; central de ajuda, artigos 37519436043675, 37519541195419, 43694502140315, 40061216685979, 40060908695323, 37520101752219, 37520116262555, 37520145532827 e 40012372769819.
-
-Vistoria:
+Fonte: CG, cláusulas O e Q.1.r; central de ajuda, artigos 37519436043675, 37519541195419, 43694502140315, 40061216685979 e 40060908695323.
 
 - Para seguro novo, a vistoria é obrigatória, exceto para carro zero km. Na renovação vinda de outra seguradora, pode ser dispensada em alguns casos.
-- É feita pelo app, em até 72 horas depois de confirmado o pagamento. São 5 fotos (laterais, frente, traseira e painel com o carro ligado) e os documentos: CNH do condutor principal, CRLV atualizado e informação de quem é o dono.
+- É feita pelo app e precisa ser iniciada em até 72 horas depois de confirmado o pagamento. São 5 fotos (laterais, frente, traseira e painel com o carro ligado) e os documentos: CNH do condutor principal, CRLV atualizado e informação de quem é o dono.
 - Enviada sem erro, a análise sai em até 1 hora.
 - Danos que já existiam antes do seguro (avarias prévias) não são cobertos, exceto na perda total.
 - A seguradora pode pedir nova vistoria a qualquer momento. Não fazer a vistoria no prazo pode levar à recusa, ao cancelamento ou à perda do direito à indenização.
 
-Rastreador:
+### Resumo: rastreador
+
+Fonte: CG, cláusulas I (itens 1, 2, 8 e 9), Q.1.t e R.2.5; central de ajuda, artigos 37520101752219, 37520116262555, 37520145532827 e 40012372769819.
 
 - É obrigatório só para alguns perfis de risco, definidos pela Justos. O cliente é avisado pelo app.
 - É cedido pela seguradora (comodato) e instalado em até 7 dias corridos, durante a análise da proposta. A empresa parceira entra em contato para agendar, em posto credenciado ou em casa.
 - Se for obrigatório e não for instalado, a proposta é recusada ou a apólice pode ser cancelada.
-- Sem rastreador ativo, não há cobertura de roubo ou furto. Em roubo ou furto, o cliente precisa avisar a Justos na hora.
+- Se o rastreador exigido não estiver instalado, não for revisado no prazo ou não estiver funcionando por descuido do cliente, ele pode perder o direito à indenização (CG I.8 e Q.1.t).
+- Em roubo ou furto, o cliente precisa avisar a Justos na hora; demorar e atrapalhar a localização do carro também pode tirar o direito à indenização (CG I.9).
 
 ### Resumo: pagamento do prêmio e atraso de parcela
 
@@ -308,6 +317,7 @@ Fonte: CG, cláusula J; central de ajuda, artigos 37518467370907, 37518868819611
 - As parcelas futuras podem ser antecipadas a pedido.
 - Atraso da parcela única ou da primeira parcela: o contrato acaba, sem aviso.
 - Atraso de outra parcela: a seguradora avisa e dá 15 dias para pagar. Sem pagamento, a cobertura fica suspensa e, 30 dias depois, o contrato é cancelado. Sinistros a partir do vencimento da parcela não paga não são pagos se o atraso não for regularizado. Multa de 2% mais juros legais.
+- Ressalva (CG J.6.2.2): a suspensão só começa depois de acabar o período de cobertura proporcional ao que já foi pago. O aviso de atraso informa até quando vai esse período, e os sinistros que acontecerem dentro dele são atendidos.
 - Pedir estorno (chargeback) de parcela no cartão conta como pedido de cancelamento.
 - Na perda total, as parcelas que faltam são descontadas da indenização. No conserto, as parcelas continuam devidas.
 
@@ -407,7 +417,7 @@ Fonte: CG, cláusulas D e E; central de ajuda, artigos 52799754169755, 528000385
 - Na renovação, as permissões de telemetria precisam estar ativas, senão a apólice não é emitida.
 - Não renova: parcelas atrasadas, cancelamento voluntário, uso comercial, modificações não homologadas, dados inconsistentes ou vistoria reprovada.
 - Bônus é um desconto por tempo sem sinistro indenizado, em classes de 1 (12 meses) a 10 (120 meses). Vale para casco e RCF, é pessoal e fica ligado ao CPF, não ao carro.
-- Cada sinistro indenizado faz o bônus cair uma classe na próxima renovação. Cada 30 dias sem seguro também derruba uma classe.
+- Cada sinistro avisado ou indenizado faz o bônus cair uma classe na próxima renovação (CG E.1 e E.5.b; central de ajuda, artigo 52800038598299). Cada 30 dias sem seguro também derruba uma classe.
 - Quem vem de outra seguradora informa a classe de bônus da apólice anterior. A Justos confere; se houver diferença, corrige e o preço pode mudar.
 
 ### Texto da CG: disposições preliminares (aceitação depende de análise; registro na SUSEP)
@@ -1962,7 +1972,7 @@ p) Excedente de bagagem além do permitido pela empresa aérea, quando o meio de
 | Envio de acompanhante | R$ 300,00 (trezentos reais) |
 | Hospedagem de acompanhante | R$ 200,00 (duzentos reais)/dia - máximo de 4 (quatro) dias |
 
-Nota da base: o número de acionamentos por ano da assistência 24h está no bloco "Assistência 24h: quantas vezes posso usar e qual o limite de cada serviço". O trecho da CG sobre a quantidade de usos foi deixado fora por ter redações diferentes no mesmo capítulo.
+Nota da base: o número de utilizações por ano da assistência 24h está no bloco "Resumo: assistência 24h, quantas vezes posso usar e qual o limite de cada serviço". Os itens da CG sobre a quantidade de usos têm redações diferentes no mesmo capítulo, por isso o texto deles não está aqui.
 
 4. Franquia:
 
