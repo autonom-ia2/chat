@@ -1008,8 +1008,10 @@ module Autonomia
         # ainda não falou depois disso, o da passagem (AoReceberPassagem, com gate próprio e sem a Lia). nil sem nenhum.
         # #1479 PR-C: e, se o cliente tocou numa opção que este agente ofereceu, o dado do toque (`contexto_do_toque`).
         # #1479 F2: e, se o cliente mandou a localização que este agente pediu, o dado dela (`Interacao::LocalizacaoRecebida`).
+        # #3281: e, no contratado com cotação guardada nesta conversa, a cotação em andamento (`Contratados.contexto_da_cotacao`).
         def contexto_do_turno_com_passagem
-          [contexto_do_turno, contexto_da_passagem, contexto_do_toque, contexto_da_localizacao].compact.join("\n\n").presence
+          [contexto_do_turno, contexto_da_passagem, contexto_do_toque, contexto_da_localizacao,
+           ::Autonomia::Agents::Contratados.contexto_da_cotacao(@agent, @conversation)].compact.join("\n\n").presence
         end
 
         def contexto_da_localizacao

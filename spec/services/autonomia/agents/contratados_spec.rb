@@ -189,6 +189,21 @@ RSpec.describe Autonomia::Agents::Contratados do
       expect(described_class.sites_da_busca(agente.call('seguro_viagem_universal'))).to be_nil
       expect(described_class.sites_da_busca(Autonomia::Agents::Agent.new(account: account, config: {}))).to be_nil
     end
+
+    # #3281: só o Justos põe a cotação em andamento no turno; a Bia e o agente comum não chamam nada.
+    it 'a cotação no turno sai do módulo do Justos; a Bia e o agente comum ficam sem', :aggregate_failures do
+      agente = ->(modelo) { Autonomia::Agents::Agent.new(account: account, config: { 'contratado' => { 'modelo' => modelo } }) }
+      conversa = instance_double(Conversation)
+      modulo = Autonomia::Agents::Tools::Native::SeguroAuto::CotacaoNoTurno
+      justos_agente = agente.call(justos)
+      allow(modulo).to receive(:texto).and_return('a cotação')
+
+      expect(described_class.contexto_da_cotacao(justos_agente, conversa)).to eq('a cotação')
+      expect(modulo).to have_received(:texto).with(conversation: conversa, agent: justos_agente)
+      expect(described_class.contexto_da_cotacao(agente.call('seguro_viagem_universal'), conversa)).to be_nil
+      expect(described_class.contexto_da_cotacao(Autonomia::Agents::Agent.new(account: account, config: {}), conversa)).to be_nil
+      expect(modulo).to have_received(:texto).once
+    end
   end
 
   it 'os slugs do catálogo existem no Registry' do
