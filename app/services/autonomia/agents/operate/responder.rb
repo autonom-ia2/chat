@@ -759,10 +759,17 @@ module Autonomia
         # perform (roda FORA do lock, junto da chamada lenta de IA).
         def media
           @media ||= if ::Autonomia::Agents::Config.operate_media_enabled?(@agent)
-                       MessageMedia.new(messages: current_turn_incoming, agent: @agent).extract
+                       com_anexos_anteriores(MessageMedia.new(messages: current_turn_incoming, agent: @agent).extract)
                      else
                        MessageMedia::EMPTY
                      end
+        end
+
+        # #3273: o contratado que pede (`rele_anexos`) relê também os anexos anteriores; os outros, o turno como veio.
+        def com_anexos_anteriores(resultado)
+          return resultado unless ::Autonomia::Agents::Contratados.modelo(@agent)&.dig(:rele_anexos)
+
+          ::Autonomia::Agents::Contratados::AnexosAnteriores.completar(resultado, agent: @agent, delivery: delivery)
         end
 
         # Reavaliação FRESCA do CONTRATO INTEIRO (Operate.eligible_agent_inbox) dentro do lock, ainda
