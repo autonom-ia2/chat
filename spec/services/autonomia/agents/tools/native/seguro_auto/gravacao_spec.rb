@@ -173,12 +173,16 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroAuto::Gravacao do
   it 'o lock curto não veio a tempo: indisponível, nada gravado e o PDF baixado vai para a limpeza' do
     stub_put(selecao_completo)
     stub_pdf
-    allow(Autonomia::Agents::CotacaoDeAuto).to receive(:find).and_wrap_original do |original, *args|
-      original.call(*args).tap { |registro| allow(registro).to receive(:lock!).and_raise(ActiveRecord::LockWaitTimeout) }
+    travas = 0
+    allow(Autonomia::Agents::Tools::Native::SeguroAuto::TravaDaProposta).to receive(:com_cotacao).and_wrap_original do |original, *args, &bloco|
+      travas += 1
+      raise ActiveRecord::LockWaitTimeout if travas > 1
+
+      original.call(*args, &bloco)
     end
 
     expect { gravar }.to raise_error(Autonomia::Seguradoras::Justos::Cliente::Erro) { |erro| expect(erro.codigo).to eq('indisponivel') }
-    expect(cotacao.reload.gravado).to eq({})
+    expect(cotacao.reload.gravado.except('gravando')).to eq({})
     expect(ActiveStorage::PurgeJob).to have_been_enqueued.once
   end
 
@@ -246,6 +250,92 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroAuto::Gravacao do
 
     expect(resultado[:cotacao]).not_to equal(suja)
     expect(resultado[:cotacao].id).to eq(suja.id)
+  end
+
+  describe 'a reserva de gravação sob a trava da proposta (T14 correção 2)' do
+    impedida = Autonomia::Agents::Tools::Native::SeguroAuto::ReservaDaGravacao::Impedida
+
+    def com_gravando(dono, tentada_em)
+      cotacao.update!(gravado: { 'gravacao' => 1, 'chave' => 'completo', 'selecao' => selecao_completo,
+                                 'gravando' => { 'dono' => dono, 'tentada_em' => tentada_em.iso8601 } })
+    end
+
+    it 'a reserva fica commitada durante o PUT e sai com a escrita' do
+      durante_o_put = nil
+      stub_put(selecao_completo, durante: -> { durante_o_put = Autonomia::Agents::CotacaoDeAuto.find(cotacao.id).gravado['gravando'] })
+      stub_pdf
+
+      resultado = gravar
+
+      expect(durante_o_put).to include('dono' => be_present, 'tentada_em' => be_present)
+      expect(resultado[:cotacao].gravado).not_to have_key('gravando')
+      expect(cotacao.reload.gravado).not_to have_key('gravando')
+    end
+
+    it 'reserva recente de outra chamada (um PUT desta cotação na rede): indisponível, sem PUT, a reserva dela fica' do
+      put = stub_put(selecao_roubo)
+      com_gravando('outra-chamada', 10.seconds.ago)
+
+      expect { gravar(chave_do_plano: 'roubo_e_furto') }.to raise_error(Autonomia::Seguradoras::Justos::Cliente::Erro) do |erro|
+        expect(erro.codigo).to eq('indisponivel')
+      end
+      expect(put).not_to have_been_requested
+      expect(cotacao.reload.gravado.dig('gravando', 'dono')).to eq('outra-chamada')
+    end
+
+    it 'reserva mais velha que EM_CURSO é abandonada: substituída, o PUT sai e a gravação vale' do
+      put = stub_put(selecao_roubo)
+      stub_pdf
+      com_gravando('outra-chamada', (Autonomia::Agents::Tools::Native::SeguroAuto::PropostaNoMesmoCarro::EM_CURSO + 1.second).ago)
+
+      resultado = gravar(chave_do_plano: 'roubo_e_furto')
+
+      expect(put).to have_been_requested.once
+      expect(resultado[:cotacao].gravado).to include('chave' => 'roubo_e_furto', 'gravacao' => 2)
+      expect(cotacao.reload.gravado).not_to have_key('gravando')
+    end
+
+    it 'o dono substituído que chega à escrita: conflito, indisponível, e a reserva do dono novo fica' do
+      novo_dono = lambda do
+        linha = Autonomia::Agents::CotacaoDeAuto.find(cotacao.id)
+        linha.update!(gravado: linha.gravado.merge('gravando' => { 'dono' => 'dono-novo', 'tentada_em' => Time.current.iso8601 }))
+      end
+      stub_put(selecao_completo, durante: novo_dono)
+
+      expect { gravar(com_pdf: false) }.to raise_error(Autonomia::Seguradoras::Justos::Cliente::Erro) do |erro|
+        expect(erro.codigo).to eq('indisponivel')
+      end
+      expect(cotacao.reload.gravado).to include('incerto' => true, 'gravacao' => 1)
+      expect(cotacao.gravado.dig('gravando', 'dono')).to eq('dono-novo')
+    end
+
+    it 'exceção no PUT que não é do cliente: sobe, e a reserva sai (ensure)' do
+      allow(cliente).to receive(:gravar_anual).and_raise(RuntimeError, 'falha fictícia')
+
+      expect { gravar }.to raise_error(RuntimeError, 'falha fictícia')
+      expect(cotacao.reload.gravado).to eq({})
+    end
+
+    it 'a proposta deste carro impede o PUT antes da rede: Impedida, sem reserva' do
+      put = stub_put(selecao_completo)
+      cotacao.update!(proposta: { 'chave' => 'k', 'estado' => 'gerada', 'plano' => 'completo' })
+
+      expect { gravar }.to raise_error(impedida) { |erro| expect(erro.com_proposta.id).to eq(cotacao.id) }
+      expect(put).not_to have_been_requested
+      expect(cotacao.reload.gravado).to eq({})
+    end
+
+    it 'a reserva da própria proposta (a chave dela, reservada) deixa o PUT sair; outra chave não' do
+      put = stub_put(selecao_completo)
+      cotacao.update!(proposta: { 'chave' => 'k', 'estado' => 'reservada', 'tentada_em' => Time.current.iso8601 })
+      chamar = lambda do |chave|
+        described_class.gravar!(cliente: cliente, cotacao: cotacao, chave_do_plano: 'completo', com_pdf: false, reserva_da_proposta: chave)
+      end
+
+      expect { chamar.call('outra') }.to raise_error(impedida)
+      expect(chamar.call('k')).to include(gravado: true)
+      expect(put).to have_been_requested.once
+    end
   end
 
   it 'plano que não existe na cotação é erro de programação, sem chamar a Justos' do

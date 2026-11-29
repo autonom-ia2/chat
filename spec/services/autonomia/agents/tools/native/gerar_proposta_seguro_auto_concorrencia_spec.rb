@@ -113,6 +113,33 @@ RSpec.describe Autonomia::Agents::Tools::Native::GerarPropostaSeguroAuto do
     end
   end
 
+  describe 'a reserva de gravação de outra chamada (T14 correção 2)' do
+    def com_gravando(cotacao, tentada_em)
+      cotacao.update!(gravado: cotacao.gravado.merge('gravando' => { 'dono' => 'outra-chamada', 'tentada_em' => tentada_em.iso8601 }))
+    end
+
+    it 'recente (um PUT desta cotação na rede): proposta_auto_em_andamento, sem reserva, sem PUT nem convert' do
+      cotacao = primeira_cotacao
+      com_gravando(cotacao, 10.seconds.ago)
+
+      expect(propor).to eq(described_class::TEXTO_EM_ANDAMENTO)
+      expect(ordem).to eq([])
+      expect(cotacao.reload.proposta).to be_nil
+      expect(notas).to be_empty
+    end
+
+    it 'velha (abandonada): substituída; o PUT e o convert saem, e a reserva sai com a escrita' do
+      cotacao = primeira_cotacao
+      com_gravando(cotacao, 2.minutes.ago)
+
+      saida = JSON.parse(propor)
+
+      expect(ordem).to eq(%i[put propor link])
+      expect(saida['link_do_app']).to eq('https://justos.app.link/exemplo')
+      expect(cotacao.reload.gravado).not_to have_key('gravando')
+    end
+  end
+
   describe 'a proposta deixada por outra chamada (nenhuma converte)' do
     it 'reserva ou enviando recente: proposta_auto_em_andamento, sem nota' do
       cotacao = primeira_cotacao

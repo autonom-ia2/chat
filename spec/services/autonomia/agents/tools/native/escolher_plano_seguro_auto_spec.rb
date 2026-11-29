@@ -188,6 +188,20 @@ RSpec.describe Autonomia::Agents::Tools::Native::EscolherPlanoSeguroAuto do
       expect(notas).to be_empty
     end
 
+    it 'proposta reservada depois da conferência do escolher: a trava da gravação recusa antes do PUT (T14 correção 2)' do
+      primeira = primeira_cotacao
+      allow(Autonomia::Agents::Tools::Native::SeguroAuto::ReservaDaGravacao).to receive(:reservar!).and_wrap_original do |original, *argumentos|
+        Autonomia::Agents::CotacaoDeAuto.find(primeira.id)
+                                        .update!(proposta: { 'chave' => 'k', 'estado' => 'reservada', 'tentada_em' => Time.current.iso8601 })
+        original.call(*argumentos)
+      end
+
+      expect(escolher('terceiros')).to eq(described_class::TEXTO_EM_CURSO)
+      expect(ordem).to eq([])
+      expect(primeira.reload.gravado).not_to have_key('gravando')
+      expect(primeira.proposta).to include('estado' => 'reservada')
+    end
+
     it 'noutra cotação deste agente do mesmo carro: proposta_ja_gerada, nenhum PUT nem PDF' do
       primeira = primeira_cotacao
       primeira.update!(proposta: { 'chave' => 'k', 'estado' => 'gerada', 'plano' => 'completo' })

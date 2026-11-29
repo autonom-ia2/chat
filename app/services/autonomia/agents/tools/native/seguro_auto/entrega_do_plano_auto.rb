@@ -7,7 +7,8 @@
 # sem `incerto`): o PDF já chegou ao cliente → nada (nem PUT nem cartão, `ja_enviado`); o PDF guardado ainda vale e não
 # saiu (inclusive o que virou nota privada) → marca o cartão de novo, sem PUT. O PDF que não existe mais (varrido, ou
 # nunca baixado) ou outro plano → grava de novo com PDF. `gravar: false` (cotação com proposta ou com o marcador do
-# convert, contrato T13 do ledger): nunca outro PUT nem PDF novo, mas o cartão que ainda vale é remarcado.
+# convert, contrato T13 do ledger): nunca outro PUT nem PDF novo, mas o cartão que ainda vale é remarcado. A proposta
+# deste carro vista sob a trava, antes do PUT, sobe como `ReservaDaGravacao::Impedida` (T14 correção 2): quem chama decide.
 class Autonomia::Agents::Tools::Native::SeguroAuto::EntregaDoPlanoAuto
   SeguroAuto = Autonomia::Agents::Tools::Native::SeguroAuto
   Entrega = Autonomia::Agents::Tools::Native::SeguroAuto::EntregaDaCotacao

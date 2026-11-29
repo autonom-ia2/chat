@@ -4,8 +4,10 @@
 #
 # AS ETAPAS (quem chama faz o PUT entre a 1 e a 2):
 # 1. `reservar`, sob a `TravaDaProposta` (conversa + agente, comum a todas as cotações deste agente na conversa) e com a
-#    linha da cotação travada: a proposta deste carro (`PropostaNoMesmoCarro`, nesta cotação ou noutra) e, sem ela, a
-#    RESERVA `{ chave, estado: 'reservada', tentada_em }` e o e-mail e o telefone que a cotação ainda não tem. Commit.
+#    linha da cotação travada: a proposta deste carro (`PropostaNoMesmoCarro`, nesta cotação ou noutra), um PUT desta
+#    cotação na rede (a reserva de gravação recente de outra chamada, `ReservaDaGravacao`, correção 2: em andamento) e,
+#    sem os dois, a RESERVA `{ chave, estado: 'reservada', tentada_em }` e o e-mail e o telefone que a cotação ainda não
+#    tem. Commit. O PUT desta chamada passa pela mesma trava, com a chave da reserva (é a única proposta que o deixa sair).
 #    Outra chamada, nesta cotação ou noutra do mesmo carro, vê a reserva e para, sem PUT (`gerar_proposta` e `escolher`).
 # 2. `enviar`, de novo sob a trava e a linha: a reserva ainda é desta chamada e a gravação é a do PUT dela (R-C4; outra
 #    gravação no meio retira a reserva: indisponível, sem convert); troca para `enviando`. Commit. O convert sai fora de
@@ -70,14 +72,14 @@ class Autonomia::Agents::Tools::Native::SeguroAuto::EnvioDaPropostaAuto
 
   # O bloco recebe a cotação relida com a linha travada (`FOR UPDATE`, a mesma trava do `Gravacao`).
   def com_trava(cotacao, &)
-    SeguroAuto::TravaDaProposta.com_trava(conversation_id: cotacao.conversation_id, agent_id: cotacao.autonomia_agent_id) do
-      yield Autonomia::Agents::CotacaoDeAuto.lock.find(cotacao.id)
-    end
+    SeguroAuto::TravaDaProposta.com_cotacao(cotacao, &)
   end
 
+  # Um PUT desta cotação na rede agora (a reserva de gravação recente de outra chamada, correção 2): sem reserva, sem PUT.
   def reservar_sob_trava(travada, proposta)
     com_proposta = Carro.da(travada)
     return Resultado.new(estado: :ja_tinha, cotacao: travada, com_proposta: com_proposta) if com_proposta
+    return Resultado.new(estado: :em_andamento) if SeguroAuto::ReservaDaGravacao.ocupada?(travada)
 
     travada.update!(proposta: proposta.reserva, dados_pessoais: com_contato(travada.dados_pessoais.to_h, proposta.contato))
     nil

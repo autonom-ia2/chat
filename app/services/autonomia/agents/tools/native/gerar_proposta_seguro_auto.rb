@@ -81,6 +81,8 @@ class Autonomia::Agents::Tools::Native::GerarPropostaSeguroAuto < Autonomia::Age
     conferir_e_gerar(cotacao)
   rescue Justos::Cliente::Erro => e
     falhou(e)
+  rescue SeguroAuto::ReservaDaGravacao::Impedida => e
+    depois_da_proposta(e.cotacao, e.com_proposta)
   end
 
   private
@@ -111,7 +113,8 @@ class Autonomia::Agents::Tools::Native::GerarPropostaSeguroAuto < Autonomia::Age
 
   # O PUT que falhou não deixa a reserva: nada foi à Justos além dele, e a próxima chamada pode tentar de novo.
   def gravar_com_reserva(cotacao, proposta)
-    SeguroAuto::Gravacao.gravar!(cliente: cliente, cotacao: cotacao, chave_do_plano: proposta.plano, com_pdf: false)
+    SeguroAuto::Gravacao.gravar!(cliente: cliente, cotacao: cotacao, chave_do_plano: proposta.plano, com_pdf: false,
+                                 reserva_da_proposta: proposta.chave)
   rescue Justos::Cliente::Erro
     envio.retirar_reserva(cotacao, proposta)
     raise

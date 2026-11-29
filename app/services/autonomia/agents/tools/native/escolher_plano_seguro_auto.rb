@@ -70,14 +70,21 @@ class Autonomia::Agents::Tools::Native::EscolherPlanoSeguroAuto < Autonomia::Age
     responder(entrega.entregar(cotacao, chave))
   rescue Justos::Cliente::Erro => e
     falhou(e)
+  rescue SeguroAuto::ReservaDaGravacao::Impedida => e
+    recusa_pela(e.com_proposta)
   end
 
   private
 
-  # A proposta deste carro, em curso ou feita, impede o PUT. -> o texto da recusa, ou nil.
+  # A proposta deste carro, em curso ou feita, impede o PUT. -> o texto da recusa, ou nil. A mesma conferência roda de
+  # novo sob a trava, antes do PUT (`ReservaDaGravacao`, T14 correção 2): a proposta reservada depois desta leitura cai
+  # no `Impedida` e recusa igual.
   def recusa_da_proposta(cotacao)
     com_proposta = SeguroAuto::PropostaNoMesmoCarro.da(cotacao)
-    return if com_proposta.nil?
+    recusa_pela(com_proposta) if com_proposta
+  end
+
+  def recusa_pela(com_proposta)
     return proposta_em_curso if SeguroAuto::PropostaNoMesmoCarro.situacao(com_proposta.proposta) == :em_curso
 
     proposta_ja_gerada(com_proposta)

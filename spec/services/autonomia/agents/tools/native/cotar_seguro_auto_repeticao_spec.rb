@@ -146,6 +146,23 @@ RSpec.describe Autonomia::Agents::Tools::Native::CotarSeguroAuto do
     end
   end
 
+  # T14 correção 2: a conferência sob a trava da gravação vê a proposta noutra cotação do mesmo carro.
+  it 'regravação com a proposta deste carro noutra cotação: nenhum PUT nem PDF novo' do
+    cotacao = primeira_cotacao
+    cotacao.update!(gravado: { 'gravacao' => 2, 'incerto' => true }, pdf: {})
+    Autonomia::Agents::CotacaoDeAuto.create!(
+      account: account, conversation: conversa, agent: agente, quote_id: 'outra-cotacao', chave_do_pedido: 'outra-chave',
+      dados_pessoais: cotacao.dados_pessoais, veiculo: cotacao.veiculo, condicoes: cotacao.condicoes, opcoes: cotacao.opcoes,
+      planos: cotacao.planos, expira_em: cotacao.expira_em, proposta: { 'chave' => 'k', 'estado' => 'gerada', 'plano' => 'completo' }
+    )
+
+    saida = JSON.parse(cotar(turno: outro_turno))
+
+    expect(ordem).to eq([])
+    expect(saida['pdf_vai_junto']).to be(false)
+    expect(cotacao.reload.gravado).to eq('gravacao' => 2, 'incerto' => true)
+  end
+
   describe 'contato numa repetição idêntica (T12 correção 1)' do
     it 'grava só o contato que veio e estava vazio, sem chamar a Justos e sem trocar o que já havia' do
       cotacao = primeira_cotacao(pedido_completo_auto(email: 'cliente@exemplo.test'))

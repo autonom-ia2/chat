@@ -11,6 +11,11 @@
 # curto numa cópia lida do banco (lição D4-31: `lock!` em registro sujo levanta) relê a linha e só grava `gravado`/`pdf`
 # se a gravação não mudou desde a leitura (compare-and-set).
 #
+# A RESERVA DE GRAVAÇÃO (T14 correção 2, `ReservaDaGravacao`): antes da rede, sob a `TravaDaProposta` (conversa +
+# agente), a proposta deste carro impede o PUT e, sem ela, uma reserva curta (`gravado['gravando']`, com dono e hora) é
+# commitada; a escrita a tira, e o `ensure` a solta em qualquer falha antes. Nenhum PUT sai com a proposta reservada ou em
+# convert, a não ser o da própria proposta (`reserva_da_proposta`).
+#
 # POR QUE A GRAVAÇÃO: a Justos devolve o PDF do ÚLTIMO plano gravado na cotação. Se outro PUT desta cotação entrou entre
 # a leitura e a escrita daqui (conflito), não há como saber qual plano ficou por último na Justos, nem de qual plano é o
 # PDF baixado: a gravação sobe sem plano (`incerto`), o `pdf` fica vazio (nenhum cartão anterior sai, `EntregaDaCotacao`),
@@ -30,6 +35,8 @@
 # para o varredor). O lock curto que não vem a tempo (`QueryCanceled`, `LockWaitTimeout`) é indisponível, como o
 # conflito.
 module Autonomia::Agents::Tools::Native::SeguroAuto::Gravacao
+  SeguroAuto = Autonomia::Agents::Tools::Native::SeguroAuto
+  Reserva = Autonomia::Agents::Tools::Native::SeguroAuto::ReservaDaGravacao
   Cliente = Autonomia::Seguradoras::Justos::Cliente
   Entrega = Autonomia::Agents::Tools::Native::SeguroAuto::EntregaDaCotacao
   FALHAS_DO_PDF = [Cliente::Erro, ActiveStorage::Error].freeze
@@ -41,30 +48,46 @@ module Autonomia::Agents::Tools::Native::SeguroAuto::Gravacao
   # nova (baixado agora ou, sem `com_pdf`, o do mesmo plano). `chave_do_plano` tem de existir na cotação (quem chama
   # confere antes e recusa com `plano_auto_inexistente`): plano ausente aqui é erro de programação, como a chamada numa
   # transação. Conflito ou lock que não veio: `Justos::Cliente::Erro` com `INDISPONIVEL`.
-  def gravar!(cliente:, cotacao:, chave_do_plano:, com_pdf:)
+  # `reserva_da_proposta`: a chave da reserva da proposta que pede este PUT (só o `gerar_proposta_seguro_auto`); sem
+  # ela, a proposta deste carro impede o PUT (`ReservaDaGravacao::Impedida`, correção 2 da T14).
+  def gravar!(cliente:, cotacao:, chave_do_plano:, com_pdf:, reserva_da_proposta: nil)
     raise ArgumentError, 'Gravacao.gravar! roda fora de transação (R-P20)' if ActiveRecord::Base.connection.current_transaction.joinable?
 
-    lida = Autonomia::Agents::CotacaoDeAuto.find(cotacao.id)
-    plano = lida.plano(chave_do_plano) || raise(ArgumentError, "plano inexistente na cotação: #{chave_do_plano}")
-    base = gravacao_de(lida)
+    plano = Autonomia::Agents::CotacaoDeAuto.find(cotacao.id).plano(chave_do_plano) ||
+            raise(ArgumentError, "plano inexistente na cotação: #{chave_do_plano}")
+    dono = SecureRandom.uuid
+    lida = Reserva.reservar!(cotacao, dono, reserva_da_proposta)
+    gravar_reservada!(cliente, lida, plano, com_pdf, dono)
+  end
+
+  # A rede, com a reserva commitada. Qualquer falha antes da escrita (inclusive exceção que não é do cliente) solta a
+  # reserva no `ensure`; a escrita a tira junto com a gravação nova.
+  def gravar_reservada!(cliente, lida, plano, com_pdf, dono)
+    reservada = { lida: lida, base: gravacao_de(lida), dono: dono }
     cliente.gravar_anual(lida.quote_id, plano['selecao'])
     blob = com_pdf ? guardar_pdf(cliente, lida) : nil
-    gravada = escrever!(lida, base, plano, blob, com_pdf)
+    gravada = escrever!(reservada, plano, blob, com_pdf)
     { cotacao: gravada, gravado: true, pdf: gravada.pdf.present? }
+  ensure
+    Reserva.soltar(lida, dono) unless gravada
   end
 
   def gravacao_de(cotacao)
     cotacao.gravado.to_h['gravacao'].to_i
   end
 
-  # O lock curto, sem rede: relê a linha e grava se a gravação ainda é a `base`; senão marca o conflito. -> a cópia
-  # gravada. Conflito e lock que não veio: o PDF baixado vai para a limpeza e sobe `INDISPONIVEL`.
-  def escrever!(lida, base, plano, blob, com_pdf)
-    travada = Autonomia::Agents::CotacaoDeAuto.find(lida.id)
+  # O lock curto, sem rede, sob a `TravaDaProposta`: relê a linha e grava se a gravação ainda é a `base` e a reserva
+  # ainda é deste dono; senão marca o conflito. A reserva deste dono sai com a escrita; a de outro fica. -> a cópia
+  # gravada. Conflito e lock que não veio: o PDF baixado vai para a limpeza e sobe `INDISPONIVEL`. `reservada`: a cópia
+  # lida na reserva, a gravação dela (`base`) e o dono da reserva.
+  def escrever!(reservada, plano, blob, com_pdf)
+    lida, base, dono = reservada.values_at(:lida, :base, :dono)
     conflito = false
-    travada.with_lock do
-      conflito = gravacao_de(travada) != base
-      travada.update!(conflito ? incerto(travada) : { gravado: proximo_gravado(base, plano), pdf: pdf_de(travada, base, plano, blob, com_pdf) })
+    travada = SeguroAuto::TravaDaProposta.com_cotacao(lida) do |linha|
+      conflito = gravacao_de(linha) != base || !Reserva.minha?(linha, dono)
+      novo = conflito ? incerto(linha) : { gravado: proximo_gravado(base, plano), pdf: pdf_de(linha, base, plano, blob, com_pdf) }
+      linha.update!(novo.merge(gravado: Reserva.sem_a_minha(novo[:gravado], linha, dono)))
+      linha
     end
     conflito ? indisponivel!(lida, blob, 'conflito') : travada
   rescue *LOCK_NAO_VEIO
