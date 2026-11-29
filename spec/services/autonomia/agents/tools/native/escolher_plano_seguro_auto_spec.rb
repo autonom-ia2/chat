@@ -64,15 +64,16 @@ RSpec.describe Autonomia::Agents::Tools::Native::EscolherPlanoSeguroAuto do
   end
 
   # Uma cotação nova, de verdade, do mesmo carro achado pelo chassi (a placa não achada), num turno próprio.
+  # -> [a cotação, a resposta do `cotar_seguro_auto`].
   def segunda_pelo_chassi
     chassi = '9BWZZZ377VT004251'
     stub_request(:get, "#{JustosCotacaoAuto::API}/brokers/vehicle/plate/#{JustosCotacaoAuto::PLACA}").to_return(status: 404)
     stub_request(:get, "#{JustosCotacaoAuto::API}/brokers/vehicle/chassis/#{chassi}")
       .to_return(status: 200, body: justos_fixture('veiculo_placa').to_json)
     ferramenta = Autonomia::Agents::Tools::Native::CotarSeguroAuto
-    ferramenta.new(agent: agente, params: pedido_completo_auto(chassi: chassi), delivery: novo_turno).call
+    resposta = JSON.parse(ferramenta.new(agent: agente, params: pedido_completo_auto(chassi: chassi), delivery: novo_turno).call)
     ordem.clear
-    Autonomia::Agents::CotacaoDeAuto.order(:id).last
+    [Autonomia::Agents::CotacaoDeAuto.order(:id).last, resposta]
   end
 
   it 'troca para roubo_e_furto: PUT anual com a seleção dele e o PDF dele, sem cotação nova (exemplo 11, aceite 9, R7)' do
@@ -216,12 +217,15 @@ RSpec.describe Autonomia::Agents::Tools::Native::EscolherPlanoSeguroAuto do
     it 'a 1ª achada pela placa e a 2ª pelo chassi (o mesmo carro): proposta_ja_gerada, nenhum PUT nem PDF (T13 correção 1)' do
       primeira = primeira_cotacao
       primeira.update!(proposta: { 'chave' => 'k', 'estado' => 'gerada', 'plano' => 'completo' })
-      segunda = segunda_pelo_chassi
+      segunda, resposta = segunda_pelo_chassi
 
       expect(segunda.dados_pessoais).not_to have_key('placa')
+      # Desde a T14 correção 2, a cotação de um carro com proposta noutra cotação não faz PUT: sem gravação, com o aviso.
+      expect(segunda.gravado).not_to have_key('gravacao')
+      expect(resposta).to include('pdf_vai_junto' => false, 'proposta_do_carro' => include('situacao' => 'ja_gerada'))
       expect(escolher('terceiros')).to eq(described_class::TEXTO_PROPOSTA)
       expect(ordem).to eq([])
-      expect(segunda.reload.gravado['gravacao']).to eq(1)
+      expect(segunda.reload.gravado).not_to have_key('gravacao')
     end
 
     it 'a 1ª antiga, só com a placa dada, e a 2ª pelo chassi: a placa da consulta reconhece o carro (T13 correção 1)' do
