@@ -38,6 +38,9 @@ a{color:var(--accent)}
 .m small{display:block;color:var(--mute);font-size:12px}
 .check li{list-style:none;margin:6px 0}
 .check li::before{content:"☐ ";color:var(--accent)}
+.check li.ok::before{content:"☑ ";color:#1a7f37}
+.check li.pend::before{content:"⏳ ";color:#9a6700}
+.st{font-size:13px;color:var(--mute)}
 .sig{display:flex;gap:24px;flex-wrap:wrap;margin-top:18px}
 .sig div{flex:1;min-width:220px;border-top:1px solid var(--ink);padding-top:6px;color:var(--mute);font-size:14px}
 </style>
@@ -46,13 +49,14 @@ a{color:var(--accent)}
 <main>
 
 <h1>Plano: agente contratado Seguro Auto Justos (anual)</h1>
-<p class="meta">Épico do chat2you · versão 8 do plano · 28/11/2026 · preparado pelo Claude para o Rodrigo · <span class="pill">Aguardando aceite</span></p>
+<p class="meta">Épico do chat2you · versão 8 do plano · 28/11/2026 · preparado pelo Claude para o Rodrigo · <span class="pill">Aceito em 28/11 · implementado em 29/11 · aguardando OK de merge e deploy</span></p>
 
 <div class="card ok">
 <strong>Em uma frase:</strong> um agente pronto, igual à Bia, que cota e faz a proposta do Seguro Auto Justos <strong>só no plano anual</strong>, pelo WhatsApp. Ele usa as mesmas consultas que o n8n já faz e a API v2 da Justos. A corretora contrata em "Prontos para contratar" por R$ 197/mês, com 7 dias grátis. O n8n não é mexido.
 </div>
 
 <nav class="card"><strong>Sumário</strong><ol>
+<li><a href="#resumo">Resumo executivo da entrega (29/11)</a></li>
 <li><a href="#decisoes">Decisões já tomadas</a></li>
 <li><a href="#provas">O que já foi testado na Justos</a></li>
 <li><a href="#lia">O que aprendi com a Lia</a></li>
@@ -70,6 +74,24 @@ a{color:var(--accent)}
 <li><a href="#fora">Fora do escopo</a></li>
 <li><a href="#aceite">Termos de aceite</a></li>
 </ol></nav>
+
+<h2 id="resumo">Resumo executivo da entrega (29/11)</h2>
+<div class="card ok">
+<p><strong>O que ficou pronto.</strong> O agente Seguro Auto Justos cota, simula outra cobertura, troca de plano, gera a proposta anual e manda o link do app, tudo pelo WhatsApp. A corretora contrata em "Prontos para contratar", informa o ID na Justos, o CNPJ e a comissão de 10% a 25%. Guia e Central de Ajuda explicam o caminho.</p>
+<p><strong>Onde está.</strong> PR 1 <a href="https://github.com/autonom-ia2/chat/pull/3275">autonom-ia2/chat#3275</a> (núcleo dos agentes prontos; CI verde) e PR 2 <a href="https://github.com/autonom-ia2/chat/pull/3276">autonom-ia2/chat#3276</a> (o agente Justos). Os dois sem conflito com a main.</p>
+<p><strong>Provado na Justos de verdade (29/11, com o seu OK):</strong></p>
+<ul>
+<li>proposta parcelada em 10x com início marcado (06/12/2026): aceita, e você conferiu o PDF;</li>
+<li>a Justos não aceita uma segunda proposta para o mesmo carro enquanto a primeira está ativa;</li>
+<li>a Justos amarra o e-mail ao CPF: e-mail de outra pessoa é recusado, e o agente pede outro e refaz o resumo;</li>
+<li>a comissão entra no preço do cliente: 25% deixa o seguro cerca de 20% mais caro que 10%, e a tela avisa isso;</li>
+<li>versão do carro errada é recusada só na proposta: o agente refaz a cotação com a versão certa.</li>
+</ul>
+<p><strong>Proteções do caminho do dinheiro.</strong> Uma trava por conversa reserva a cotação antes de gravar o plano na Justos, e nenhum caminho gera duas propostas. Resposta duvidosa da Justos vira "proposta incerta" e vai para a equipe, nunca para uma segunda tentativa.</p>
+<p><strong>Revisões (mínimo 8,5, até 3 rodadas):</strong> ferramentas aprovadas com notas de 8,6 a 9,1; instrução 9,0 (técnico) e 9,0 (vendas, depois de 7,5 na 1ª rodada); telas 8,8 (diretor de arte) e 8,5 (código).</p>
+<p><strong>Você aprova no pedido de merge:</strong> a instrução do agente; as telas (prints em <code>docs/audit/2026-11-29-prints-3273/</code>); o gasto da base (cerca de US$ 0,002 por semeadura); a troca de "viajante" por "cliente" no texto comum com a Bia; e os riscos aceitos da seção 12.</p>
+<p><strong>Depois do merge:</strong> deploy pela Orquestração, "ok SHA" em produção, teste ao vivo com roteiro e teto de IA aprovados por você, e a limpeza de branches, worktrees e snapshots.</p>
+</div>
 
 <h2 id="decisoes">1. Decisões já tomadas (Rodrigo, 28/11)</h2>
 <div class="tw"><table>
@@ -390,7 +412,7 @@ O PDF traz o nome que a Justos achou pelo CPF. É documento da Justos para o pr�
   <li>falha no PDF não impede a mensagem com os preços.</li>
   </ul></li>
 <li><strong>Ao vivo:</strong> roteiro com resultado PASS ou FAIL, sem "parcial", executado pela Orquestração numa conta interna. Cada FAIL vira correção com a causa medida antes.</li>
-<li><strong>Proposta real:</strong> uma à vista já feita em 28/11. Uma parcelada, para validar o 10x, com o seu OK.</li>
+<li><strong>Proposta real:</strong> uma à vista em 28/11 e uma parcelada em 10x com início em 06/12/2026 em 29/11, conferida por você no PDF. ☑</li>
 </ul>
 
 <h2 id="riscos">12. Riscos e pontos em aberto</h2>
@@ -401,6 +423,9 @@ O PDF traz o nome que a Justos achou pelo CPF. É documento da Justos para o pr�
 <tr><td>Venda da Justos para a Loovi (assinada em 16/11, aguarda a SUSEP)</td><td>A posição oficial é que nada muda até a aprovação. Acompanhar.</td></tr>
 <tr><td>Dependência do serviço de token do parceiro</td><td>É o mesmo serviço que o n8n usa hoje; o endereço fica em variável de ambiente. <strong>Decisão sua:</strong> quem é o dono desse serviço e se a proteção dele entra como pré-requisito do PR 2 (recomendo que sim). Alternativa: o próprio chat2you assinar o token, com a chave guardada como segredo de produção. Se ele cair, o agente para de cotar: a ferramenta avisa e passa para a equipe.</td></tr>
 <tr><td>Proposta de teste de 28/11 pendente na Justos (número na conversa)</td><td>Se quiser, peça à Justos para descartar.</td></tr>
+<tr><td>Ainda sem prova real (29/11)</td><td>Carro achado só pelo chassi (inclui 0 km sem placa), renovação com <code>ci_code</code>, telefone amarrado ao CPF e CNPJ com letras na Justos. Se a Justos recusar, a conversa vai para a equipe. Risco aceito no merge.</td></tr>
+<tr><td>Limite mensal da assistência 24h</td><td>As CG v4 e o comunicado de março se contradizem. O agente não afirma nenhum dos dois. A Justos precisa confirmar.</td></tr>
+<tr><td>Dado de risco mudado depois da proposta</td><td>Vai para a equipe sem nota do que mudou. <strong>Decisão sua:</strong> aceitar assim ou a ferramenta ganhar um campo de correção.</td></tr>
 <tr><td>Dados pessoais</td><td>CPF e dados do condutor só cifrados, nunca em log nem no repositório</td></tr>
 </table></div>
 
@@ -417,34 +442,34 @@ O PDF traz o nome que a Justos achou pelo CPF. É documento da Justos para o pr�
 <div class="card">
 <p><strong>Aceite do plano.</strong> Ao aceitar este documento, o Rodrigo concorda que:</p>
 <ul class="check">
-<li>o escopo é o descrito nas seções 1, 5, 6 e 9, e o que está na seção 13 fica de fora;</li>
-<li>a jornada da seção 7 é a referência de comportamento, sem frases obrigatórias;</li>
-<li>a base da seção 8 usa as fontes listadas, e cada PR que mexer nela pede OK de gasto;</li>
-<li>o cronograma da seção 10 vale a partir do aceite e depende da CI e da fila de merge.</li>
+<li class="ok">o escopo é o descrito nas seções 1, 5, 6 e 9, e o que está na seção 13 fica de fora;</li>
+<li class="ok">a jornada da seção 7 é a referência de comportamento, sem frases obrigatórias;</li>
+<li class="ok">a base da seção 8 usa as fontes listadas, e cada PR que mexer nela pede OK de gasto;</li>
+<li class="ok">o cronograma da seção 10 vale a partir do aceite e depende da CI e da fila de merge.</li>
 </ul>
 <p><strong>A entrega será considerada pronta quando todos os itens abaixo estiverem cumpridos:</strong></p>
 <ul class="check">
-<li>PR 1 e PR 2 mesclados e no ar, com o SHA conferido em produção ("ok SHA");</li>
-<li>o agente aparece em "Prontos para contratar" só para contas seguros/corretora, com 7 dias grátis e R$ 197/mês depois;</li>
-<li>a corretora informa <code>brokerId</code> e CNPJ, a conferência faz um login real, e a comissão é editável de 10% a 25% (padrão 10%);</li>
-<li>a marcação "menos de 24 anos" sai da idade do segurado (ou do que o cliente contar) e nunca vira pergunta;</li>
-<li>a cotação personalizada do exemplo 10 sai com as coberturas pedidas, ajustando ao máximo disponível e dizendo isso ao cliente;</li>
-<li>no teste ao vivo, um roteiro fechado (aprovado por você antes) com os exemplos 1 a 7, 10 e 11 da seção 7 passa com PASS; os exemplos 8 e 9 (CPF não achado e recusa) passam em teste automático simulado; o número de propostas reais do roteiro é aprovado por você antes;</li>
-<li>toda proposta gerada pelo agente sai anual, conferida no PDF que a Justos envia por e-mail;</li>
-<li>o preço mostrado ao cliente bate com o da simulação, com o do PDF da cotação e com o do PDF da proposta;</li>
-<li>na cotação o cliente recebe o PDF do Completo (ou do Personalizado) seguido das 3 opções, e ao escolher outra opção recebe o PDF dela sem nova cotação;</li>
-<li>em nenhum cenário do roteiro o cliente recebe pergunta repetida sobre um dado que já mandou;</li>
-<li>apólice anterior em foto ou PDF com texto é lida e usada;</li>
-<li>antes do link, o agente avisa sobre o app com telemetria, a vistoria, o rastreador e o teste de direção, e o cliente confirma as declarações no resumo;</li>
-<li>um teste automático garante que o retorno das ferramentas ao modelo não traz nome, nascimento nem sexo achados pelo CPF;</li>
-<li>renovação com apólice envia <code>insurer_code</code>, bônus e <code>ci_code</code>; sem apólice, cota como seguro novo;</li>
-<li>CI verde, revisor independente aprovou, Guia e Central atualizados;</li>
-<li>worktrees, branches e snapshots da entrega removidos.</li>
+<li class="pend">PR 1 e PR 2 mesclados e no ar, com o SHA conferido em produção ("ok SHA"); <span class="st">— depois do OK de merge e do deploy pela Orquestração</span></li>
+<li class="ok">o agente aparece em "Prontos para contratar" só para contas seguros/corretora, com 7 dias grátis e R$ 197/mês depois; <span class="st">— catálogo com segmento seguros/corretora, 7 dias grátis e R$ 197/mês; conferir em produção</span></li>
+<li class="ok">a corretora informa <code>brokerId</code> e CNPJ, a conferência faz um login real, e a comissão é editável de 10% a 25% (padrão 10%); <span class="st">— telas aprovadas; comissão de 10% a 25% (padrão 10%), só o administrador muda</span></li>
+<li class="ok">a marcação "menos de 24 anos" sai da idade do segurado (ou do que o cliente contar) e nunca vira pergunta; <span class="st">— sai da idade do segurado ou do condutor; provado com cotação real de condutora de 20 anos</span></li>
+<li class="ok">a cotação personalizada do exemplo 10 sai com as coberturas pedidas, ajustando ao máximo disponível e dizendo isso ao cliente; <span class="st">— simulação e cotação com coberturas; ajuste ao máximo disponível com aviso</span></li>
+<li class="pend">no teste ao vivo, um roteiro fechado (aprovado por você antes) com os exemplos 1 a 7, 10 e 11 da seção 7 passa com PASS; os exemplos 8 e 9 (CPF não achado e recusa) passam em teste automático simulado; o número de propostas reais do roteiro é aprovado por você antes; <span class="st">— depois do deploy, com roteiro e teto de IA aprovados por você</span></li>
+<li class="ok">toda proposta gerada pelo agente sai anual, conferida no PDF que a Justos envia por e-mail; <span class="st">— trava no código; proposta real 10x conferida no PDF em 29/11; repetir no teste ao vivo</span></li>
+<li class="ok">o preço mostrado ao cliente bate com o da simulação, com o do PDF da cotação e com o do PDF da proposta; <span class="st">— preço só do pricing da Justos; proposta real bateu com a simulação; repetir no teste ao vivo</span></li>
+<li class="ok">na cotação o cliente recebe o PDF do Completo (ou do Personalizado) seguido das 3 opções, e ao escolher outra opção recebe o PDF dela sem nova cotação; <span class="st">— PDF antes da mensagem, confirmado pelo canal; outro plano manda o PDF dele sem nova cotação</span></li>
+<li class="pend">em nenhum cenário do roteiro o cliente recebe pergunta repetida sobre um dado que já mandou; <span class="st">— instrução com uma pergunta por vez e sem repetir dado; confirmar no teste ao vivo</span></li>
+<li class="ok">apólice anterior em foto ou PDF com texto é lida e usada; <span class="st">— releitura da apólice anexada (T15)</span></li>
+<li class="ok">antes do link, o agente avisa sobre o app com telemetria, a vistoria, o rastreador e o teste de direção, e o cliente confirma as declarações no resumo; <span class="st">— instrução 7.13 e 7.15, aprovada pelo revisor de vendas</span></li>
+<li class="ok">um teste automático garante que o retorno das ferramentas ao modelo não traz nome, nascimento nem sexo achados pelo CPF; <span class="st">— spec "retorno não contém nome, nascimento, sexo, CPF, placa, CEP nem comissão"</span></li>
+<li class="ok">renovação com apólice envia <code>insurer_code</code>, bônus e <code>ci_code</code>; sem apólice, cota como seguro novo; <span class="st">— no código e nos testes; sem prova real na Justos (risco aceito)</span></li>
+<li class="pend">CI verde, revisor independente aprovou, Guia e Central atualizados; <span class="st">— revisores aprovaram e Guia/Central atualizados; falta a CI final do PR 2 ficar verde</span></li>
+<li class="pend">worktrees, branches e snapshots da entrega removidos. <span class="st">— depois do deploy e do "ok SHA"</span></li>
 </ul>
 <p><strong>O que continua exigindo OK do Rodrigo a cada vez:</strong> gasto de IA paga (teste ao vivo e base), merge e deploy, qualquer escrita em produção e qualquer nova proposta real na Justos.</p>
 <div class="sig">
 <div>Aceito por: Rodrigo Victor Silva</div>
-<div>Data: ____/____/2026</div>
+<div>Data: 28/11/2026 (aprovado na conversa)</div>
 <div>Ressalvas: ______________________</div>
 </div>
 </div>
