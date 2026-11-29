@@ -983,6 +983,33 @@ onde=#{e[:onde]} motivo=#{motivo} faltando=#{campos} detalhe=#{Regexp.escape(e[:
         espera: { motivo: 'plano_auto_inexistente', slug: 'cotar_seguro_auto', faltando: 'manter_plano' },
         dispara: -> { cotar_auto(pedido_completo_auto(manter_plano: 'ajuste_9')) }
       },
+      # #3273 (T13): as recusas da simulação e da escolha do plano sobre a última cotação de auto da conversa
+      # (`LeituraDaCotacaoAuto`, uma saída por motivo); nenhuma chega à Justos.
+      'leitura_da_cotacao_auto.rb#recusa_sem_cotacao_auto#1' => {
+        espera: { motivo: 'sem_cotacao_auto', slug: 'simular_seguro_auto' },
+        dispara: -> { depois_da_cotacao_auto(Autonomia::Agents::Tools::Native::SimularSeguroAuto, simulacao_auto) }
+      },
+      'leitura_da_cotacao_auto.rb#recusa_da_cotacao_vencida#1' => {
+        espera: { motivo: 'cotacao_auto_vencida', slug: 'simular_seguro_auto' },
+        dispara: lambda {
+          cotacao_de_auto(expira_em: 1.hour.ago)
+          depois_da_cotacao_auto(Autonomia::Agents::Tools::Native::SimularSeguroAuto, simulacao_auto)
+        }
+      },
+      'leitura_da_cotacao_auto.rb#recusa_do_plano_inexistente#1' => {
+        espera: { motivo: 'plano_auto_inexistente', slug: 'simular_seguro_auto', faltando: 'plano_base' },
+        dispara: lambda {
+          cotacao_de_auto
+          depois_da_cotacao_auto(Autonomia::Agents::Tools::Native::SimularSeguroAuto, simulacao_auto('ajuste_9'))
+        }
+      },
+      'escolher_plano_seguro_auto.rb#proposta_ja_gerada#1' => {
+        espera: { motivo: 'proposta_ja_gerada', slug: 'escolher_plano_seguro_auto' },
+        dispara: lambda {
+          cotacao_de_auto(proposta: { 'estado' => 'gerada', 'plano' => 'completo' })
+          depois_da_cotacao_auto(Autonomia::Agents::Tools::Native::EscolherPlanoSeguroAuto, { 'plano' => 'completo' })
+        }
+      },
       # #3211: as recusas da cotação do Seguro Viagem, antes e depois da chamada à Universal.
       'cotar_seguro_viagem.rb#call#1' => {
         espera: { motivo: 'cotacao_sem_conversa', slug: 'cotar_seguro_viagem', conversa: '-' },
@@ -1180,6 +1207,23 @@ onde=#{e[:onde]} motivo=#{motivo} faltando=#{campos} detalhe=#{Regexp.escape(e[:
 
   def veiculo_auto(**troca)
     justos_fixture('veiculo_placa').merge(troca.transform_keys(&:to_s))
+  end
+
+  # #3273 (T13): uma cotação de auto deste agente na conversa, sem dado pessoal, para a simulação e a escolha do plano.
+  def cotacao_de_auto(expira_em: 1.day.from_now, proposta: nil)
+    plano = { 'chave' => 'completo', 'nome' => 'Completo', 'selecao' => { 'roubo-e-furto' => 'theft-total-loss' } }
+    Autonomia::Agents::CotacaoDeAuto.create!(account: account, conversation: conversation, agent: agent, quote_id: JustosCotacaoAuto::QUOTE_ID,
+                                             chave_do_pedido: 'pedido-teste', expira_em: expira_em, planos: [plano], proposta: proposta)
+  end
+
+  def simulacao_auto(plano_base = 'completo')
+    { 'plano_base' => plano_base, 'coberturas' => { 'carro_reserva' => '30' } }
+  end
+
+  # A simulação ou a escolha do plano pelo `Bound`, com o acesso à Justos conferido (nenhum gatilho chega à Justos).
+  def depois_da_cotacao_auto(ferramenta, argumentos, entrega: delivery)
+    acesso_justos(agent)
+    bound_para(ferramenta).execute({ 'name' => ferramenta.slug, 'arguments' => argumentos.to_json }, delivery: entrega)
   end
 
   # #3211: a cotação do Seguro Viagem pelo `Bound`, com o acesso conferido e a Universal respondendo pela fixture.

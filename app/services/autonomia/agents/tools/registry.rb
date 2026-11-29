@@ -76,8 +76,11 @@ module Autonomia::Agents::Tools::Registry
     Autonomia::Agents::Tools::Native::SegundaViaDoVoucher,
     # #3249 — as coberturas dos planos pelo catálogo, antes da cotação.
     Autonomia::Agents::Tools::Native::CoberturasDosPlanos,
-    # #3273 — o agente contratado Seguro Auto Justos: a cotação anual.
-    Autonomia::Agents::Tools::Native::CotarSeguroAuto
+    # #3273 — o agente contratado Seguro Auto Justos: a cotação anual, a simulação sobre um plano dela (só lê) e a
+    # escolha de outro plano (grava o anual e manda o PDF).
+    Autonomia::Agents::Tools::Native::CotarSeguroAuto,
+    Autonomia::Agents::Tools::Native::SimularSeguroAuto,
+    Autonomia::Agents::Tools::Native::EscolherPlanoSeguroAuto
   ].freeze
 
   TOOLS = (DE_ATENDIMENTO + DO_GUIA + DO_CONTRATADO).freeze

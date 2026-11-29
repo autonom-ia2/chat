@@ -6,7 +6,8 @@
 # carro modificado também é fora do perfil, sem chamar a Justos (R-P24). Depois o que falta (`faltando`): placa ou
 # chassi (e a forma de cada um que veio, `IdentificadorDoVeiculo`, T12 correção 2), CPF com 11 dígitos, CEP com 8,
 # `ja_tem_seguro` booleano e a forma dos opcionais que vieram. Texto vazio ("") vale como ausente: o modelo manda null
-# quando não sabe, e nunca inventa (T16 correção 1).
+# quando não sabe, e nunca inventa (T16 correção 1). Placa ou chassi fora da forma só falta quando o outro também não
+# serve: com um que serve, a consulta vai por ele e o fora da forma vale como "" (requisito do T12 aprovado, no T13).
 #
 # Nada aqui interpreta o que o cliente escreveu: o modelo preenche campos estruturados (enum, inteiro, booleano) e o
 # servidor só confere contra a lista. Dígitos com `delete('^0-9')`, sem regex.
@@ -30,6 +31,8 @@ class Autonomia::Agents::Tools::Native::SeguroAuto::PedidoDoAuto
   TEXTO_DOS_DADOS = 'Para cotar ainda falta, ou veio fora do formato: %<campos>s. Peça ao cliente só isso, sem repetir o ' \
                     'que ele já disse, e chame de novo com tudo o que já tem. Dado que o cliente não deu vai como null, ' \
                     'nunca inventado.'.freeze
+  TEXTO_DA_PLACA = ' A placa veio fora do formato: peça ao cliente para conferir a placa ou mandar o chassi, que está ' \
+                   'no documento do carro.'.freeze
 
   def initialize(params)
     @params = params.to_h
@@ -57,11 +60,14 @@ class Autonomia::Agents::Tools::Native::SeguroAuto::PedidoDoAuto
 
   def falta_dos_dados(campos = faltando)
     lista = campos.map { |campo| "`#{campo}`" }.join(', ')
-    SeguroAuto::Falta.new(codigo: 'dados_da_cotacao_auto', texto: format(TEXTO_DOS_DADOS, campos: lista), faltando: campos)
+    texto = format(TEXTO_DOS_DADOS, campos: lista)
+    texto += TEXTO_DA_PLACA if campos.include?('placa') && placa_crua.present?
+    SeguroAuto::Falta.new(codigo: 'dados_da_cotacao_auto', texto: texto, faltando: campos)
   end
 
-  def placa = SeguroAuto::VeiculoDoAuto.so_letras_e_digitos(@params['placa'])
-  def chassi = SeguroAuto::VeiculoDoAuto.so_letras_e_digitos(@params['chassi'])
+  # O identificador que vai à consulta: o que veio, menos o fora da forma quando o outro serve ("").
+  def placa = placa_serve? || !chassi_serve? ? placa_crua : ''
+  def chassi = chassi_serve? || !placa_serve? ? chassi_cru : ''
   def cpf = digitos('cpf')
   def cep_pernoite = digitos('cep_pernoite')
   # Sem o CEP de residência vale o do pernoite (plano T12).
@@ -118,14 +124,18 @@ class Autonomia::Agents::Tools::Native::SeguroAuto::PedidoDoAuto
 
   private
 
+  # Nada veio: placa. Um que serve: nada falta. Nenhum serve: os que vieram fora da forma.
   def falta_do_veiculo
-    return %w[placa] if placa.empty? && chassi.empty?
+    return %w[placa] if placa_crua.empty? && chassi_cru.empty?
+    return [] if placa_serve? || chassi_serve?
 
-    lista = []
-    lista << 'placa' if placa.present? && !SeguroAuto::IdentificadorDoVeiculo.placa?(placa)
-    lista << 'chassi' if chassi.present? && !SeguroAuto::IdentificadorDoVeiculo.chassi?(chassi)
-    lista
+    [('placa' if placa_crua.present?), ('chassi' if chassi_cru.present?)].compact
   end
+
+  def placa_crua = SeguroAuto::VeiculoDoAuto.so_letras_e_digitos(@params['placa'])
+  def chassi_cru = SeguroAuto::VeiculoDoAuto.so_letras_e_digitos(@params['chassi'])
+  def placa_serve? = SeguroAuto::IdentificadorDoVeiculo.placa?(placa_crua)
+  def chassi_serve? = SeguroAuto::IdentificadorDoVeiculo.chassi?(chassi_cru)
 
   def falta_da_pessoa
     lista = []

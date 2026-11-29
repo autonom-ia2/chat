@@ -9,7 +9,7 @@ RSpec.describe Autonomia::Agents::Tools::Native::Base do
     [nativas::InsuranceQuote, nativas::InsuranceQuoteProposal, nativas::AgendarReuniao, nativas::EnviarLocalizacao,
      nativas::EnviarContato, nativas::GuiaAcao, nativas::GuiaExecucao, nativas::GuiaLembrar, nativas::GuiaEsquecer,
      nativas::GuiaTarefa, nativas::CotarSeguroViagem, nativas::GerarPropostaSeguroViagem, nativas::SituacaoDoPagamento,
-     nativas::SegundaViaDoVoucher, nativas::CotarSeguroAuto]
+     nativas::SegundaViaDoVoucher, nativas::CotarSeguroAuto, nativas::EscolherPlanoSeguroAuto]
   end
 
   it 'toda nativa do catálogo declara escreve? na própria ferramenta' do
@@ -24,7 +24,8 @@ RSpec.describe Autonomia::Agents::Tools::Native::Base do
     catalogo = Autonomia::Agents::Tools::Registry::TOOLS
 
     expect(catalogo.select(&:escreve?)).to match_array(escrevem)
-    expect(catalogo.reject(&:escreve?)).to include(nativas::HorariosDisponiveis, nativas::CepLookup, nativas::GuiaLeitura)
+    expect(catalogo.reject(&:escreve?)).to include(nativas::HorariosDisponiveis, nativas::CepLookup, nativas::GuiaLeitura,
+                                                   nativas::SimularSeguroAuto)
   end
 
   it 'sem declaração, vale escrita (o lado seguro)' do

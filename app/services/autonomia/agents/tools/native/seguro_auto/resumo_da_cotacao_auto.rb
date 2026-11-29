@@ -45,11 +45,14 @@ module Autonomia::Agents::Tools::Native::SeguroAuto::ResumoDaCotacaoAuto
   end
 
   def rastrear_sem_rotulo(cotacao)
-    cotacao.planos.each do |plano|
-      SeguroAuto::RotulosDoAuto.sem_rotulo(plano['selecao'], cotacao.opcoes).each do |item|
-        Rails.logger.warn("[autonomia][seguro_auto] cobertura_sem_rotulo cotacao=#{cotacao.id} plano=#{plano['chave']} " \
-                          "peril=#{item['peril']} slug=#{item['slug']}")
-      end
+    cotacao.planos.each { |plano| rastrear_plano(cotacao, plano) }
+  end
+
+  # Um plano só (a simulação e a escolha do plano, T13, devolvem um plano).
+  def rastrear_plano(cotacao, plano)
+    SeguroAuto::RotulosDoAuto.sem_rotulo(plano['selecao'], cotacao.opcoes).each do |item|
+      Rails.logger.warn("[autonomia][seguro_auto] cobertura_sem_rotulo cotacao=#{cotacao.id} plano=#{plano['chave']} " \
+                        "peril=#{item['peril']} slug=#{item['slug']}")
     end
   end
 end

@@ -95,6 +95,19 @@ RSpec.describe Autonomia::Agents::Tools::Native::CotarSeguroAuto do
   describe 'placa ou chassi: só o identificador que achou o carro (T12 correção 1)' do
     let(:chassi) { '9BWZZZ377VT004251' }
 
+    it 'placa fora da forma e chassi válido: nenhuma consulta pela placa, o carro vem pelo chassi (requisito do T12)' do
+      stub_justos
+      stub_request(:get, "#{JustosCotacaoAuto::API}/brokers/vehicle/chassis/#{chassi}")
+        .to_return(status: 200, body: justos_fixture('veiculo_placa').to_json)
+
+      cotar(pedido_completo_auto(placa: 'ABC12', chassi: chassi))
+
+      expect(a_request(:get, "#{JustosCotacaoAuto::API}/brokers/vehicle/plate/ABC12")).not_to have_been_made
+      expect(a_request(:get, "#{JustosCotacaoAuto::API}/brokers/vehicle/plate/#{JustosCotacaoAuto::PLACA}")).not_to have_been_made
+      expect(corpo_da_cotacao).to include('plate' => '', 'chassis' => chassi)
+      expect(Autonomia::Agents::CotacaoDeAuto.sole.dados_pessoais).not_to have_key('placa')
+    end
+
     it 'placa não achada e chassi achado: o corpo manda só o chassi e a cotação guarda só o chassi' do
       stub_justos
       stub_request(:get, "#{JustosCotacaoAuto::API}/brokers/vehicle/plate/#{JustosCotacaoAuto::PLACA}").to_return(status: 404)

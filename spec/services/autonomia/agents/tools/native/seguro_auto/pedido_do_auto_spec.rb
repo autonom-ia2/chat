@@ -73,6 +73,28 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroAuto::PedidoDoAuto do
       end
     end
 
+    # Requisito do T12 aprovado (aplicado no T13): o fora da forma só falta quando o outro também não serve.
+    it 'placa fora da forma e chassi válido: consulta pelo chassi, com a placa vazia, e nada falta' do
+      dados = pedido(placa: 'ABC12', chassi: '9bwzzz377vt004251')
+
+      expect(dados).to have_attributes(faltando: [], veiculo?: true, placa: '', chassi: '9BWZZZ377VT004251')
+    end
+
+    it 'placa válida e chassi fora da forma: consulta pela placa, com o chassi vazio' do
+      expect(pedido(chassi: '9BWZZZ377VT00425')).to have_attributes(faltando: [], veiculo?: true, placa: 'ABC1D23', chassi: '')
+    end
+
+    it 'placa e chassi fora da forma: os dois em faltando, e o texto pede para conferir a placa ou mandar o chassi' do
+      dados = pedido(placa: 'ABC12', chassi: '9BWZZZ377VT00425')
+
+      expect(dados).to have_attributes(faltando: %w[placa chassi], veiculo?: false)
+      expect(dados.falta_dos_dados.texto).to include(described_class::TEXTO_DA_PLACA.strip)
+    end
+
+    it 'sem placa nem chassi: o texto não fala de placa fora do formato' do
+      expect(pedido(placa: nil).falta_dos_dados.texto).not_to include(described_class::TEXTO_DA_PLACA.strip)
+    end
+
     it 'CPF com dígito a menos e CEP de residência curto' do
       expect(pedido(cpf: '1234567890', cep_residencia: '3011').faltando).to eq(%w[cpf cep_residencia])
     end

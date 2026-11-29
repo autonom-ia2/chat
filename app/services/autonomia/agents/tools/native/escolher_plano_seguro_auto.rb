@@ -1,0 +1,93 @@
+# ESCOLHER PLANO SEGURO AUTO (#3273, T13): o cliente quer outro plano da última cotação de auto (um pronto, o
+# personalizado ou uma simulação `ajuste_N`). Grava o plano ANUAL na Justos e baixa o PDF dele, sem cotação nova
+# (exemplo 11 do HTML, aceite 9: "ao escolher outra opção recebe o PDF dela"); o PDF sai como cartão antes da fala. É
+# também o passo antes do resumo quando o plano a fechar não é o do último PDF (R-C4). A ferramenta não posta nada.
+#
+# ORDEM: sem cotação deste agente na conversa recusa; proposta já feita nesta cotação ou noutra deste agente na conversa
+# do mesmo carro (`PropostaNoMesmoCarro`, contrato T13 do ledger) recusa `proposta_ja_gerada` com a nota à equipe, sem
+# PUT nem PDF (a Justos não cancela proposta pela API; vem antes da validade, como no T14); cotação vencida recusa;
+# plano que a cotação não tem recusa com as chaves (`LeituraDaCotacaoAuto`). Depois a `EntregaDoPlanoAuto`, a mesma
+# peça da cotação: o mesmo plano já gravado e com o PDF entregue não grava de novo (`ja_enviado`); com o PDF guardado que
+# ainda vale (marcado neste turno, ou não saiu), só remarca o cartão; senão grava com PDF (R-P23, T11 correção 3).
+#
+# NUNCA LEVANTA com a Justos fora: o `Justos::Cliente::Erro` passa por `FalhasDoAuto` (o 4xx do PUT ou do PDF é
+# indisponível, `fora_da_cotacao`). O PDF que falhou não para a escolha: o plano fica gravado e `pdf_vai_junto` falso.
+# O modelo recebe só o resumo do plano: nunca dado pessoal nem comissão (R4, R5). Só anual (C18).
+class Autonomia::Agents::Tools::Native::EscolherPlanoSeguroAuto < Autonomia::Agents::Tools::Native::Base
+  include Autonomia::Agents::Tools::Native::SeguroAuto::LeituraDaCotacaoAuto
+
+  SeguroAuto = Autonomia::Agents::Tools::Native::SeguroAuto
+  Justos = Autonomia::Seguradoras::Justos
+  TEXTO_PROPOSTA = 'A proposta deste carro já foi gerada, e a Justos não cancela proposta pela API: o plano NÃO foi ' \
+                   'trocado. Não chame de novo. Diga ao cliente em uma frase que a equipe vai ver a troca com ele e passe ' \
+                   'a conversa para a equipe. A nota para a equipe já foi deixada.'.freeze
+
+  class << self
+    include Autonomia::Agents::Tools::Native::PortaDoContratado
+
+    # ESCREVE: grava o plano anual na Justos e manda o PDF dele ao cliente.
+    def escreve? = true
+
+    def slug
+      'escolher_plano_seguro_auto'
+    end
+
+    def tool_name
+      'Escolher plano do seguro auto'
+    end
+
+    def description
+      'Grava na Justos o plano ANUAL que o cliente escolheu na última cotação de auto (um pronto, o personalizado ou uma ' \
+        'simulação ajuste_N) e manda o PDF dele, que sai antes da sua resposta; devolve o preço anual, à vista e ' \
+        'parcelado. Chame quando o cliente quer outro plano, e antes do resumo da proposta quando o plano a fechar não é o ' \
+        'do último PDF. Não cota de novo.'
+    end
+
+    def args_registraveis
+      %w[plano]
+    end
+
+    def params
+      [{ 'name' => 'plano', 'type' => 'string', 'required' => true,
+         'description' => 'A chave do plano escolhido, como veio em `planos` (completo, terceiros, roubo_e_furto, ' \
+                          'personalizado ou ajuste_N).' }]
+    end
+  end
+
+  def call
+    cotacao = ultima_cotacao_auto
+    return recusa_sem_cotacao_auto if cotacao.nil?
+
+    com_proposta = SeguroAuto::PropostaNoMesmoCarro.da(cotacao)
+    return proposta_ja_gerada(com_proposta) if com_proposta
+    return recusa_da_cotacao_vencida if cotacao.vencida?
+    return recusa_do_plano_inexistente(cotacao, 'plano') if cotacao.plano(chave).nil?
+
+    responder(entrega.entregar(cotacao, chave))
+  rescue Justos::Cliente::Erro => e
+    falhou(e)
+  end
+
+  private
+
+  def proposta_ja_gerada(com_proposta)
+    SeguroAuto::PropostaNoMesmoCarro.avisar_equipe(conversation: conversa, com_proposta: com_proposta)
+    recusar('proposta_ja_gerada', TEXTO_PROPOSTA)
+  end
+
+  # Sempre a cópia que vale depois da entrega (a gravada, quando houve PUT).
+  def responder(entregue)
+    extra = { 'pdf_vai_junto' => entregue.pdf_vai_junto }
+    extra['ja_enviado'] = true if entregue.ja_enviado
+    json_do_plano(entregue.cotacao, entregue.cotacao.plano(chave), extra)
+  end
+
+  def entrega
+    SeguroAuto::EntregaDoPlanoAuto.new(cliente: cliente, delivery: delivery, conversa: conversa)
+  end
+
+  # Nunca `plano` nem `pedido` como nome de método: `plano` é o parâmetro; `pedido` é do `Native::Base` (T12 correção 2).
+  def chave
+    params['plano'].to_s.strip
+  end
+end
