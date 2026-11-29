@@ -14,8 +14,12 @@
 #     turnos de evento, `ResponderAoEvento` e `ResponderAoEventoDaViagem`; e a resposta sem pedaço nenhum), a mesma
 #     garantia no próprio turno (T11 correção 2, `Responder#pdf_antes_no_canal`): o PDF sai sob o lock, com as guardas da
 #     hora de postar, e o turno espera aqui (`esperar_no_turno`), lendo só o estado do canal, até o PDF sair, falhar ou
-#     passar do TETO, como a `ConsultaNoTurno` espera a consulta. Só então o texto sai, sob o lock e com as guardas de
-#     novo, pelo `post_reply!` de cada classe (a chave da passagem, a marca do evento: nada muda nelas).
+#     passar do TETO_NO_TURNO (20 s), como a `ConsultaNoTurno` espera a consulta: abaixo dos 25 s do desligamento do
+#     Sidekiq, e sem segurar a thread enquanto ela atrasa o próprio envio do PDF (T11 correção 3). Antes de cada pausa
+#     a conexão volta ao pool (`ConexaoDoBanco.soltar`). Só então o texto sai, sob o lock e com as guardas de novo, pelo
+#     `post_reply!` de cada classe (a chave da passagem, a marca do evento: nada muda nelas).
+#     LIMITE ACEITO (T11 correção 3, registrar no PR): o turno de evento não reconhece turno superado; o texto do evento
+#     pode sair depois do texto de um turno novo do cliente. A corrida já existia; a espera pelo PDF alarga a janela.
 #   - o PDF que virou nota privada (há responsável na conversa) não vai ao canal: conta como saído e não segura o texto.
 # Sem cartão `antes` (todo agente que não é o contratado Justos), nada disto roda: nem consulta.
 #
@@ -39,9 +43,11 @@ class Autonomia::Agents::Operate::CartoesAntesDaFala
   # A espera do pedaço 0 pelo PDF: as mesmas da interação depois do áudio.
   ESPERA = ::Autonomia::Agents::Operate::EnviarCartoesJob::ESPERA
   TETO = ::Autonomia::Agents::Operate::EnviarCartoesJob::TETO
-  # A espera dentro do turno (fora da cadeia): uma leitura do canal por segundo, no máximo até o TETO.
+  # A espera dentro do turno (fora da cadeia): uma leitura do canal por segundo, com teto próprio, menor que o da cadeia
+  # (abaixo dos 25 s do desligamento do Sidekiq; a thread presa atrasa o próprio SendReplyJob do PDF).
+  TETO_NO_TURNO = 20.seconds
   PAUSA_NO_TURNO = 1
-  VOLTAS_NO_TURNO = (TETO.to_i / PAUSA_NO_TURNO) + 1
+  VOLTAS_NO_TURNO = (TETO_NO_TURNO.to_i / PAUSA_NO_TURNO) + 1
   FALHAS_AO_POSTAR = [ActiveRecord::ActiveRecordError].freeze
 
   class << self
@@ -75,14 +81,14 @@ class Autonomia::Agents::Operate::CartoesAntesDaFala
 
     # A resposta pode sair? Pelos PDFs já postados destes cartões (`SaidaDaMensagem`): -> :pode (todos saíram, ou nenhum
     # foi postado), :esperar (algum pendente, dentro do TETO contado dele) ou o motivo da degradação, e a resposta sai
-    # assim mesmo (:anterior_falhou, :anterior_pendente).
-    def saida(conversation, cartoes)
+    # assim mesmo (:anterior_falhou, :anterior_pendente). `teto`: o da cadeia (TETO) ou o do turno (TETO_NO_TURNO).
+    def saida(conversation, cartoes, teto: TETO)
       pdfs = cartoes.filter_map { |cartao| mensagem(conversation, cartao['token']) }
       estados = pdfs.group_by { |pdf| estado_do_pdf(pdf) }
       return :anterior_falhou if estados.key?(:falhou)
       return :pode unless estados.key?(:pendente)
 
-      estados[:pendente].map(&:created_at).min > TETO.ago ? :esperar : :anterior_pendente
+      estados[:pendente].map(&:created_at).min > teto.ago ? :esperar : :anterior_pendente
     end
 
     # A nota privada (há responsável na conversa) não vai ao canal: conta como saída e não segura o texto. Só aqui: a
@@ -91,14 +97,16 @@ class Autonomia::Agents::Operate::CartoesAntesDaFala
       pdf.private? ? :saiu : ::Autonomia::Agents::Operate::SaidaDaMensagem.estado(pdf)
     end
 
-    # Fora da cadeia: o turno espera o PDF postado sair para o canal, lendo `saida` a cada PAUSA_NO_TURNO, sem lock. Falhou
-    # ou passou do TETO: `fala_degradada`, e o texto sai assim mesmo. -> nil.
+    # Fora da cadeia: o turno espera o PDF postado sair para o canal, lendo `saida` a cada PAUSA_NO_TURNO, sem lock e sem
+    # conexão presa na pausa (`ConexaoDoBanco.soltar`, como a `ConsultaNoTurno`). Falhou ou passou do TETO_NO_TURNO:
+    # `fala_degradada`, e o texto sai assim mesmo. -> nil.
     def esperar_no_turno(conversation, cartoes, agent_id:, msg:)
       VOLTAS_NO_TURNO.times do
-        saida = saida(conversation, cartoes)
+        saida = saida(conversation, cartoes, teto: TETO_NO_TURNO)
         return if saida == :pode
         return degradada(conversation, agent_id, msg, saida) unless saida == :esperar
 
+        ::Autonomia::Agents::Tools::ConexaoDoBanco.soltar
         pausar(PAUSA_NO_TURNO)
       end
       degradada(conversation, agent_id, msg, :anterior_pendente)

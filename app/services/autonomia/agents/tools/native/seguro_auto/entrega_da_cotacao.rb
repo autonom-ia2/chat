@@ -9,8 +9,10 @@
 # outro plano depois deste cartão, com ou sem PDF novo (a `Gravacao` esvazia o `pdf` quando grava sem PDF), o cartão não
 # sai (`plano_mudou`): o cliente nunca recebe o PDF de um plano que não é o último gravado.
 #
-# A MENSAGEM GRAVA A COTAÇÃO E A GRAVAÇÃO (`CHAVE`, `CHAVE_DA_GRAVACAO`): é por elas que `saiu?` diz se o PDF da gravação
-# atual já está na conversa (contrato com o T12 e o T13, que marcam o cartão de novo quando não está).
+# A MENSAGEM GRAVA A COTAÇÃO, O BLOB E A GRAVAÇÃO (`CHAVE`, `CHAVE_DO_BLOB`, `CHAVE_DA_GRAVACAO`). `saiu?` reconhece o
+# documento pelo BLOB, não pela gravação (T11 correção 3): a proposta do mesmo plano sem PDF novo sobe a gravação e mantém
+# o blob (`Gravacao#pdf_de`), e o PDF já entregue continua sendo o mesmo documento. Contrato com o T12, o T13 e o T14, que
+# marcam o cartão de novo só quando `saiu?` é false.
 #
 # O BLOB LEVA DADO PESSOAL (o nome achado pelo CPF, exceção aceita pelo produto, R-P18): vai só como anexo da mensagem do
 # próprio cliente, sem legenda; o que não virou mensagem é apagado pelo varredor em 30 min (`blobs_sem_mensagem`,
@@ -20,6 +22,7 @@ class Autonomia::Agents::Tools::Native::SeguroAuto::EntregaDaCotacao
   TIPO_DO_CARTAO = 'cotacao_auto'.freeze
   CHAVE = 'autonomia_cotacao_auto'.freeze
   CHAVE_DA_GRAVACAO = 'autonomia_cotacao_auto_gravacao'.freeze
+  CHAVE_DO_BLOB = 'autonomia_cotacao_auto_blob'.freeze
   POSICAO = 'antes'.freeze
   FINALIDADE = 'cotacao_auto_do_turno'.freeze
   NOME_DO_ARQUIVO = 'cotacao-seguro-auto.pdf'.freeze
@@ -55,19 +58,21 @@ class Autonomia::Agents::Tools::Native::SeguroAuto::EntregaDaCotacao
       [cotacao.gravado.to_h['gravacao'], cotacao.pdf.to_h['gravacao']].all? { |atual| atual.to_s == gravacao.to_s }
     end
 
-    # O PDF da gravação atual já está na conversa (postado e não falhou)? false sem PDF guardado. O `LIKE` é a peneira
-    # (`content_attributes` em produção é JSON dentro de texto); quem decide são os atributos.
+    # O PDF guardado, válido para a gravação atual, já está na conversa (postado e não falhou)? false sem PDF guardado.
+    # Reconhece pelo blob: o mesmo plano regravado sem PDF novo mantém o blob e o PDF entregue segue valendo; outro PDF
+    # (outro plano, ou PDF novo) é outro blob. O `LIKE` é a peneira (`content_attributes` em produção é JSON dentro de
+    # texto); quem decide são os atributos.
     def saiu?(cotacao)
-      gravacao = cotacao.pdf.to_h['gravacao']
-      return false unless gravacao && da_gravacao_atual?(cotacao, gravacao)
+      pdf = cotacao.pdf.to_h
+      return false unless pdf['blob_id'] && pdf['gravacao'] && da_gravacao_atual?(cotacao, pdf['gravacao'])
 
       cotacao.conversation.messages.outgoing.where(sender_type: 'AgentBot').where('content_attributes::text LIKE ?', "%#{CHAVE}%")
-             .any? { |message| !message.failed? && da_mensagem?(message, cotacao.id, gravacao) }
+             .any? { |message| !message.failed? && da_mensagem?(message, cotacao.id, pdf['blob_id']) }
     end
 
-    def da_mensagem?(message, cotacao_id, gravacao)
+    def da_mensagem?(message, cotacao_id, blob_id)
       atributos = message.content_attributes.to_h
-      atributos[CHAVE].to_s == cotacao_id.to_s && atributos[CHAVE_DA_GRAVACAO].to_s == gravacao.to_s
+      atributos[CHAVE].to_s == cotacao_id.to_s && atributos[CHAVE_DO_BLOB].to_s == blob_id.to_s
     end
 
     # Os blobs do PDF da cotação sem mensagem, criados antes de `antes_de` (o turno foi descartado, ou o processo morreu
@@ -106,7 +111,7 @@ class Autonomia::Agents::Tools::Native::SeguroAuto::EntregaDaCotacao
       ActionController::Parameters.new(
         content: nil, attachments: [blob.signed_id], message_type: 'outgoing', sender_type: 'AgentBot',
         sender_id: @sender_id, private: @conversation.assignee_id.present?,
-        content_attributes: @atributos.merge(CHAVE => @cotacao.id, CHAVE_DA_GRAVACAO => @cotacao.pdf.to_h['gravacao'])
+        content_attributes: @atributos.merge(CHAVE => @cotacao.id, CHAVE_DO_BLOB => blob.id, CHAVE_DA_GRAVACAO => @cotacao.pdf.to_h['gravacao'])
       )
     ).perform
   end

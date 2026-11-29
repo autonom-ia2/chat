@@ -83,7 +83,8 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroAuto::EntregaDaCotacao do
       expect(mensagem.content).to be_nil
       expect(mensagem.private).to be(false)
       expect(mensagem.attachments.sole.file.blob).to eq(blob)
-      expect(mensagem.content_attributes).to include(atributos.merge(described_class::CHAVE => cotacao.id, described_class::CHAVE_DA_GRAVACAO => 3))
+      gravados = { described_class::CHAVE => cotacao.id, described_class::CHAVE_DO_BLOB => blob.id, described_class::CHAVE_DA_GRAVACAO => 3 }
+      expect(mensagem.content_attributes).to include(atributos.merge(gravados))
     end
 
     it 'com responsável na conversa vira nota privada' do
@@ -120,7 +121,16 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroAuto::EntregaDaCotacao do
       expect(described_class.saiu?(cotacao)).to be(false)
     end
 
-    it 'postado o PDF de uma gravação anterior: false' do
+    # T11 correção 3: escolher g3 (PDF entregue) e gerar a proposta do mesmo plano em g4, sem PDF novo. A `Gravacao` mantém
+    # o blob com a gravação nova; o PDF entregue é o mesmo documento e não pode sair de novo.
+    it 'mesmo plano regravado sem PDF novo (o blob fica): true' do
+      entrega.postar!
+      cotacao.update!(gravado: { 'chave' => 'completo', 'gravacao' => 4 }, pdf: { 'blob_id' => blob.id, 'gravacao' => 4 })
+
+      expect(described_class.saiu?(cotacao)).to be(true)
+    end
+
+    it 'outro plano gravado com PDF novo (outro blob): false' do
       entrega.postar!
       cotacao.update!(gravado: { 'chave' => 'basico', 'gravacao' => 4 }, pdf: { 'blob_id' => novo_blob.id, 'gravacao' => 4 })
 

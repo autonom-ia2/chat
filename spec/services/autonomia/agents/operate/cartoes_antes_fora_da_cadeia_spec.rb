@@ -115,11 +115,16 @@ RSpec.describe 'Cartão antes da fala fora da cadeia de pedaços' do # rubocop:d
   describe 'turno da passagem (ResponderAPassagem)' do
     it_behaves_like 'o texto espera o PDF sair para o canal', :passagem, 'autonomia_passagem_id', 4242
 
-    it 'no TETO com o PDF ainda pendente: o texto sai assim mesmo, degradado' do
-      allow(antes).to receive(:pausar) { travel(antes::TETO + 1.second) }
+    # T11 correção 3: a espera no turno tem teto próprio (20 s, abaixo do desligamento do Sidekiq), menor que o da cadeia
+    # (60 s), e devolve a conexão ao pool antes de cada pausa (`ConexaoDoBanco.soltar`, como a `ConsultaNoTurno`).
+    it 'no TETO_NO_TURNO (antes do TETO da cadeia) com o PDF pendente: solta a conexão e o texto sai degradado' do
+      allow(Autonomia::Agents::Tools::ConexaoDoBanco).to receive(:soltar).and_call_original
+      allow(antes).to receive(:pausar) { travel(antes::TETO_NO_TURNO + 1.second) }
 
       entregar(passagem)
 
+      expect(antes::TETO_NO_TURNO).to be < antes::TETO
+      expect(Autonomia::Agents::Tools::ConexaoDoBanco).to have_received(:soltar).once
       expect(enviadas.size).to eq(2)
       expect(degradadas.sole).to include("conv=#{conversation.id}", 'motivo=anterior_pendente')
     end
