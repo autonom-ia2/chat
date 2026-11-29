@@ -122,6 +122,36 @@ RSpec.describe Autonomia::Seguradoras::Justos::Cliente do
       end
     end
 
+    # #3277: a Justos recusa o token do parceiro com 401 `invalid_partner`. É configuração nossa, não o ID da corretora.
+    it '401 invalid_partner no login: indisponivel, nunca acesso_recusado, com log só do código' do
+      stub_parceiro
+      stub_request(:post, login_url).to_return(status: 401, body: { 'error' => 'invalid_partner' }.to_json)
+      allow(Rails.logger).to receive(:warn).and_call_original
+
+      expect(codigo_do_erro { novo_cliente.entrar }).to eq('indisponivel')
+      expect(Rails.logger).to have_received(:warn).with('[autonomia][justos] parceiro_recusado erro=invalid_partner')
+    end
+
+    # #3277: o endereço do token gravado com `?iss=hub2you` virava `iss` duplicado, e a Justos recusava o login.
+    it 'endereço do token que já traz o iss: vai um iss só, e entra' do
+      login = stub_entrar
+      with_modified_env(JUSTOS_TOKEN_URL: "#{token_url}?iss=hub2you") { novo_cliente.entrar(cache: false) }
+
+      um_iss = a_request(:get, token_url).with(query: hash_including({})).with do |pedido|
+        URI.decode_www_form(pedido.uri.query.to_s) == [%w[iss hub2you]]
+      end
+      expect(um_iss).to have_been_made.once
+      expect(login).to have_been_requested.once
+    end
+
+    it 'com_consulta troca o parâmetro que a variável já traz e mantém os outros' do
+      uri = URI.parse('https://parceiro.exemplo.test/token?iss=outro&versao=2')
+
+      expect(Autonomia::Seguradoras::Justos::Requisicao.com_consulta(uri, iss: 'hub2you').query).to eq('versao=2&iss=hub2you')
+      expect(Autonomia::Seguradoras::Justos::Requisicao.com_consulta(URI.parse(pdf_url), id: quote_id).query)
+        .to eq("id=#{quote_id}")
+    end
+
     it 'recusa do serviço do parceiro é configuração nossa: indisponivel, sem login' do
       stub_request(:get, token_url).with(query: hash_including({})).to_return(status: 401, body: '')
       login = stub_request(:post, login_url)

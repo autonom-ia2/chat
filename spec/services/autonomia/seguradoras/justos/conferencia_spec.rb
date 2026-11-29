@@ -52,6 +52,14 @@ RSpec.describe Autonomia::Seguradoras::Justos::Conferencia do
     expect(login).to have_been_requested.twice
   end
 
+  # #3277: a recusa do token do parceiro não é o ID nem o CNPJ da corretora: a tela não pode dizer que eles estão errados.
+  it '401 invalid_partner no login: não conferido, nunca recusado' do
+    stub_request(:post, login_url).to_return(status: 401, body: { 'error' => 'invalid_partner' }.to_json)
+
+    expect(conferencia.call).to eq(estado: Autonomia::Seguradoras::Fornecedores::NAO_CONFERIDO, motivo: 'indisponivel',
+                                   capacidades: {})
+  end
+
   it '401 no login: recusado com acesso_recusado' do
     stub_request(:post, login_url).to_return(status: 401, body: '')
 
