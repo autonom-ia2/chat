@@ -132,16 +132,25 @@ RSpec.describe Autonomia::Seguradoras::Justos::Cliente do
       expect(Rails.logger).to have_received(:warn).with('[autonomia][justos] parceiro_recusado erro=invalid_partner')
     end
 
-    # #3277: o endereço do token gravado com `?iss=hub2you` virava `iss` duplicado, e a Justos recusava o login.
+    # #3277: o endereço do token gravado com `?iss=hub2you` virava `iss` duplicado, e a Justos recusava o login. Confere
+    # a query que sai do Net::HTTP, antes do WebMock (que normaliza a chave repetida e esconderia a duplicata).
     it 'endereço do token que já traz o iss: vai um iss só, e entra' do
       login = stub_entrar
+      allow(Net::HTTP::Get).to receive(:new).and_call_original
+
       with_modified_env(JUSTOS_TOKEN_URL: "#{token_url}?iss=hub2you") { novo_cliente.entrar(cache: false) }
 
-      um_iss = a_request(:get, token_url).with(query: hash_including({})).with do |pedido|
-        URI.decode_www_form(pedido.uri.query.to_s) == [%w[iss hub2you]]
-      end
-      expect(um_iss).to have_been_made.once
+      expect(Net::HTTP::Get).to have_received(:new).with(having_attributes(query: 'iss=hub2you')).once
       expect(login).to have_been_requested.once
+    end
+
+    it 'endereço do token com query malformada: indisponivel, sem chamar' do
+      parceiro = stub_request(:get, token_url).with(query: hash_including({}))
+
+      erro = with_modified_env(JUSTOS_TOKEN_URL: "#{token_url}?iss=%zz") { codigo_do_erro { novo_cliente.entrar } }
+
+      expect(erro).to eq('indisponivel')
+      expect(parceiro).not_to have_been_requested
     end
 
     it 'com_consulta troca o parâmetro que a variável já traz e mantém os outros' do

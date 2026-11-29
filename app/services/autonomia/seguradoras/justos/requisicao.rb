@@ -37,6 +37,7 @@ class Autonomia::Seguradoras::Justos::Requisicao
   end
 
   # O endereço de uma variável de ambiente obrigatória. Ausente ou que não é http(s): `INDISPONIVEL`, com log só do nome.
+  # Query malformada já cai no `URI::InvalidURIError` do parse (o `decode_www_form` do `com_consulta` não levanta depois).
   def self.variavel!(nome)
     uri = URI.parse(ENV.fetch(nome, '').strip)
     return uri if uri.is_a?(URI::HTTP) && uri.host.present?
