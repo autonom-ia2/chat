@@ -740,6 +740,8 @@ Rails.application.routes.draw do
               # #3211 — o agente contratado do catálogo: os dados da corretora e o login do corretor na seguradora.
               patch 'contratado', to: 'agents/contratado#update'
               resource :acesso_da_seguradora, only: [:show, :create], controller: 'agents/acesso_da_seguradora'
+              # #3273 — a comissão da corretora no acesso: só PATCH (um `resource ... :update` criaria também o PUT).
+              patch 'acesso_da_seguradora', to: 'agents/acesso_da_seguradora#update'
               resources :channels, only: [:index, :create, :destroy],
                                    controller: 'agents/channels', param: :inbox_id
               resources :tools, only: [:index, :show, :create, :update, :destroy],

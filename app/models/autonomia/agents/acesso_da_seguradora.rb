@@ -36,8 +36,12 @@ class Autonomia::Agents::AcessoDaSeguradora < ApplicationRecord
   PONTOS_DA_DICA = '•••'.freeze
   LOGIN_CURTO = 4
   # O Guia nunca grava o login: a senha digitada na conversa ficaria no histórico e nos registros dela. Só na tela
-  # (`Guide::Acoes::SO_NA_TELA`); ler o estado (`payload_publico`) segue aberto.
-  SO_NA_TELA_DO_GUIA = { 'POST autonomia/agents/:agent_id/acesso_da_seguradora' => 'acesso_da_seguradora' }.freeze
+  # (`Guide::Acoes::SO_NA_TELA`); ler o estado (`payload_publico`) segue aberto. A comissão (#3273, PATCH) também só na
+  # tela: é financeiro, e o administrador a troca na página do agente. A rota é só PATCH (sem PUT), então uma linha basta.
+  SO_NA_TELA_DO_GUIA = {
+    'POST autonomia/agents/:agent_id/acesso_da_seguradora' => 'acesso_da_seguradora',
+    'PATCH autonomia/agents/:agent_id/acesso_da_seguradora' => 'comissao_do_contratado'
+  }.freeze
 
   belongs_to :account
   belongs_to :agent, class_name: 'Autonomia::Agents::Agent', foreign_key: :autonomia_agent_id,
@@ -77,9 +81,14 @@ class Autonomia::Agents::AcessoDaSeguradora < ApplicationRecord
     comissao_percentual || regra[:padrao]
   end
 
-  def payload_publico
-    { seguradora: seguradora, login_dica: login_dica, estado: estado, motivo: motivo,
-      conferido_em: conferido_em }
+  # `administrador: true` (#3273): mais a comissão efetiva, só no fornecedor que tem comissão e só na linha gravada (a
+  # tentativa recusada não é gravada e não tem comissão sua). Comissão é financeiro: quem não administra a conta não a vê.
+  def payload_publico(administrador: false)
+    publico = { seguradora: seguradora, login_dica: login_dica, estado: estado, motivo: motivo,
+                conferido_em: conferido_em }
+    return publico unless administrador && persisted? && regra_da_comissao
+
+    publico.merge(comissao_percentual: comissao_efetiva)
   end
 
   private

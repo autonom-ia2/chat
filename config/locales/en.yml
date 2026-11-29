@@ -989,6 +989,7 @@ en:
         seguro_palavras: 'The policy in plain words is only written and sent to the client on screen: Relationships › Insurance › open the policy › Your policy in plain words.'
         seguro_proposta: 'The renewal proposal is only sent to the client on screen, with the Send button of the policy renewal.'
         acesso_da_seguradora: "The insurer login of a ready-made agent is only saved on screen, so the password never goes through this chat: Agents › open the agent › insurer login."
+        comissao_do_contratado: 'The commission of a ready-made agent is only changed on screen, by the account admin: Agents › open the agent › commission.'
       admin_only: 'Only an account admin can do this.'
       not_permitted: 'Your profile does not have permission for this. An account admin can do it or give you access.'
       card_funnel_required: 'You don’t handle this card’s pipeline. Ask an administrator to give you the pipeline in Channels per pipeline.'
@@ -1153,6 +1154,9 @@ en:
         nome_corretora: "Write the brokerage's name, up to %{maximo} characters."
         sobre_corretora: 'The brokerage introduction can have up to %{maximo} characters.'
         marcador: 'This text has a reserved code (a word starting with $). Remove it and try again.'
+        # #3273: the brokerage commission of the ready-made agent (only the account admin changes it, on screen).
+        acesso_pendente: 'Save the insurer access first. The commission can be changed once the access is checked.'
+        comissao_fora_da_faixa: 'Choose a commission within the range shown on screen, as a whole number.'
       universal:
         notas:
           acesso_recusado: 'The insurer refused the brokerage login, so the agent cannot quote or issue. Check the insurer login on the agent page and take over this conversation.'

@@ -107,6 +107,20 @@ RSpec.describe Autonomia::Agents::AcessoDaSeguradora do
                                        senha: '12345678000199', comissao_percentual: 20)
       expect(described_class.find(acesso.id).comissao_efetiva).to eq(20)
     end
+
+    # #3273 (T8): a comissão é financeiro: só o payload do administrador a traz, e só na linha gravada da Justos.
+    it 'payload público traz a comissão só para o administrador, só na Justos gravada', :aggregate_failures do
+      justos = described_class.create!(account: account, agent: agente, seguradora: 'justos', login: 'corretora-1',
+                                       senha: '12345678000190', estado: 'ok')
+      expect(justos.payload_publico).not_to have_key(:comissao_percentual)
+      expect(justos.payload_publico(administrador: true)).to include(comissao_percentual: 10)
+      expect(justos.payload_publico(administrador: true).to_json).not_to include('corretora-1', '12345678000190')
+      expect(acesso_da('justos', 15).payload_publico(administrador: true)).not_to have_key(:comissao_percentual)
+      outro = Autonomia::Agents::Agent.create!(account: account, name: 'Outro', agent_type: 'custom')
+      universal = described_class.create!(account: account, agent: outro, login: 'corretor.teste', senha: 'x1')
+      expect(universal.payload_publico(administrador: true).keys)
+        .to contain_exactly(:seguradora, :login_dica, :estado, :motivo, :conferido_em)
+    end
   end
 
   it 'tarifa de acordo pela nossa chave' do

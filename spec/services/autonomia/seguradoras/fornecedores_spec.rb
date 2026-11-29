@@ -24,9 +24,11 @@ RSpec.describe Autonomia::Seguradoras::Fornecedores do
     expect(described_class.chaves).to eq(%w[universal justos])
   end
 
-  # #3273: o broker_id e o CNPJ da corretora nas mesmas colunas cifradas; nenhum dos dois é segredo digitado.
-  it 'campos da Justos: broker_id em login e cnpj em senha, sem segredo' do
-    expect(described_class.campos('justos')).to eq([{ nome: 'broker_id', coluna: :login }, { nome: 'cnpj', coluna: :senha }])
+  # #3273: o broker_id e o CNPJ da corretora nas mesmas colunas cifradas; nenhum dos dois é segredo digitado, e o CNPJ
+  # vai só com os dígitos.
+  it 'campos da Justos: broker_id em login e cnpj em senha, sem segredo, o CNPJ só com os dígitos' do
+    expect(described_class.campos('justos')).to eq([{ nome: 'broker_id', coluna: :login },
+                                                    { nome: 'cnpj', coluna: :senha, so_digitos: true }])
   end
 
   it 'o modelo do Seguro Auto é da Justos, com os códigos e a conferência dela', :aggregate_failures do

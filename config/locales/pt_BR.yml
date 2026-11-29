@@ -1783,6 +1783,7 @@ pt_BR:
         seguro_palavras: 'O seguro em palavras simples só se escreve e se manda ao cliente na tela: Relacionamentos › Seguros › abra o seguro › Seu seguro em palavras simples.'
         seguro_proposta: 'A proposta de renovação só se manda ao cliente na tela, no botão Enviar da renovação do seguro.'
         acesso_da_seguradora: 'O login da seguradora de um agente pronto só se cadastra na tela, para a senha não passar por esta conversa: Agentes › abra o agente › login da seguradora.'
+        comissao_do_contratado: 'A comissão de um agente pronto só se troca na tela, por quem administra a conta: Agentes › abra o agente › comissão.'
       admin_only: 'Só quem administra a conta pode fazer isso.'
       not_permitted: 'O seu perfil não tem permissão para isso. Quem administra a conta pode fazer ou liberar para você.'
       card_funnel_required: 'Você não cuida do funil deste card. Peça a um administrador para liberar o funil para você em Canais de cada funil.'
@@ -2248,6 +2249,9 @@ pt_BR:
         nome_corretora: "Escreva o nome da corretora, com até %{maximo} caracteres."
         sobre_corretora: "A apresentação da corretora pode ter até %{maximo} caracteres."
         marcador: "Este texto tem um código reservado (uma palavra que começa com $). Tire esse trecho e tente de novo."
+        # #3273: a comissão da corretora no agente pronto (só quem administra a conta troca, na tela).
+        acesso_pendente: "Cadastre primeiro o acesso à seguradora. A comissão se troca depois que o acesso for conferido."
+        comissao_fora_da_faixa: "Escolha uma comissão dentro da faixa mostrada na tela, em número inteiro."
       universal:
         notas:
           acesso_recusado: "A seguradora recusou o login da corretora, então o agente não consegue cotar nem emitir. Confira o login da seguradora na página do agente e assuma esta conversa."
