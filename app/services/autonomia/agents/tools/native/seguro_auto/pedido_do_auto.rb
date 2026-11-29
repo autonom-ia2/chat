@@ -4,8 +4,9 @@
 # Ordem (plano T12, passo 2): primeiro o perfil (`perfil`): o `fora_do_perfil` que o cliente contou é conferido contra
 # o enum ANTES de qualquer coisa (valor fora da lista = dado fora do formato, nunca chega à nota; T10 correção 2) e o
 # carro modificado também é fora do perfil, sem chamar a Justos (R-P24). Depois o que falta (`faltando`): placa ou
-# chassi, CPF com 11 dígitos, CEP com 8, `ja_tem_seguro` booleano e a forma dos opcionais que vieram. Texto vazio
-# ("") vale como ausente: o modelo manda null quando não sabe, e nunca inventa (T16 correção 1).
+# chassi (e a forma de cada um que veio, `IdentificadorDoVeiculo`, T12 correção 2), CPF com 11 dígitos, CEP com 8,
+# `ja_tem_seguro` booleano e a forma dos opcionais que vieram. Texto vazio ("") vale como ausente: o modelo manda null
+# quando não sabe, e nunca inventa (T16 correção 1).
 #
 # Nada aqui interpreta o que o cliente escreveu: o modelo preenche campos estruturados (enum, inteiro, booleano) e o
 # servidor só confere contra a lista. Dígitos com `delete('^0-9')`, sem regex.
@@ -49,8 +50,9 @@ class Autonomia::Agents::Tools::Native::SeguroAuto::PedidoDoAuto
     [*falta_do_veiculo, *falta_da_pessoa, *falta_da_apolice, *falta_do_condutor]
   end
 
+  # Placa ou chassi que dá para consultar: algum veio e nenhum dos que vieram está fora da forma.
   def veiculo?
-    placa.present? || chassi.present?
+    falta_do_veiculo.empty?
   end
 
   def falta_dos_dados(campos = faltando)
@@ -117,7 +119,12 @@ class Autonomia::Agents::Tools::Native::SeguroAuto::PedidoDoAuto
   private
 
   def falta_do_veiculo
-    veiculo? ? [] : %w[placa]
+    return %w[placa] if placa.empty? && chassi.empty?
+
+    lista = []
+    lista << 'placa' if placa.present? && !SeguroAuto::IdentificadorDoVeiculo.placa?(placa)
+    lista << 'chassi' if chassi.present? && !SeguroAuto::IdentificadorDoVeiculo.chassi?(chassi)
+    lista
   end
 
   def falta_da_pessoa

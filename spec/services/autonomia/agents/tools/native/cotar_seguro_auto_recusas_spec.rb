@@ -108,6 +108,14 @@ RSpec.describe Autonomia::Agents::Tools::Native::CotarSeguroAuto do
       expect(ordem).to eq([])
     end
 
+    it 'placa fora da forma: dados_da_cotacao_auto com faltando placa, sem chamar a Justos (T12 correção 2)' do
+      saida = JSON.parse(cotar(pedido_completo_auto(placa: 'ABC12')))
+
+      expect(saida['faltando']).to eq(%w[placa])
+      expect(ordem).to eq([])
+      registrou('dados_da_cotacao_auto', faltando: %w[placa])
+    end
+
     it 'cpf nil: dados_da_cotacao_auto com faltando cpf, sem consultar CPF nem cotar' do
       saida = JSON.parse(cotar(pedido_completo_auto(cpf: nil)))
 
@@ -178,7 +186,7 @@ RSpec.describe Autonomia::Agents::Tools::Native::CotarSeguroAuto do
   it 'seguradora inválida: recusa seguradora_anterior com a lista, sem cotar' do
     stub_justos(ordem: ordem)
 
-    saida = JSON.parse(cotar(pedido_completo_auto(ja_tem_seguro: true, classe_de_bonus: 3, seguradora_anterior_codigo: 9999)))
+    saida = JSON.parse(cotar(pedido_completo_auto(ja_tem_seguro: true, classe_de_bonus: 3, seguradora_anterior_codigo: seguradora_ausente)))
 
     expect(saida['seguradoras']).to include({ 'codigo' => 5312, 'nome' => 'Bradesco Seguros' })
     expect(ordem).not_to include(:quote)

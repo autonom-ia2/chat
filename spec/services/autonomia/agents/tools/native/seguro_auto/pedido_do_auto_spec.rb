@@ -53,6 +53,26 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroAuto::PedidoDoAuto do
       expect(pedido(placa: '', chassi: nil).faltando).to eq(%w[placa])
     end
 
+    # T12 correção 2: a forma da placa e do chassi, sem chamar a Justos.
+    it 'placa antiga e Mercosul, com ou sem hífen, e chassi de 17: nada falta e dá para consultar o carro' do
+      ['ABC1234', 'abc-1d23', 'ABC 1D23'].each do |placa|
+        expect(pedido(placa: placa).faltando).to eq([])
+      end
+      expect(pedido(placa: nil, chassi: '9bwzzz377vt004251')).to have_attributes(faltando: [], veiculo?: true)
+    end
+
+    it 'placa fora da forma (tamanho ou posição): placa em faltando e nada para consultar' do
+      %w[ABC12 ABC12345 AB12345 ABCD123 ABC1DD3].each do |placa|
+        expect(pedido(placa: placa)).to have_attributes(faltando: %w[placa], veiculo?: false)
+      end
+    end
+
+    it 'chassi fora da forma (16 caracteres ou com O): chassi em faltando' do
+      %w[9BWZZZ377VT00425 9BWZZZ377VT0O4251].each do |chassi|
+        expect(pedido(placa: nil, chassi: chassi)).to have_attributes(faltando: %w[chassi], veiculo?: false)
+      end
+    end
+
     it 'CPF com dígito a menos e CEP de residência curto' do
       expect(pedido(cpf: '1234567890', cep_residencia: '3011').faltando).to eq(%w[cpf cep_residencia])
     end

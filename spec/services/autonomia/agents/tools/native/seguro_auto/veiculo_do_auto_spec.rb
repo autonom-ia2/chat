@@ -285,6 +285,15 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroAuto::VeiculoDoAuto do
                                      texto: described_class::TEXTOS[:chassi_nao_encontrado])
   end
 
+  it '4xx da Justos na consulta (o dado recusado): veiculo_nao_encontrado, como o 404 (T12 correção 2)' do
+    responder_placa({ 'message' => 'placa inválida' }, status: 422)
+
+    veiculo, falta = resolver
+
+    expect(veiculo).to be_nil
+    expect(falta).to have_attributes(codigo: 'veiculo_nao_encontrado', faltando: %w[placa])
+  end
+
   it 'outra falha da Justos sobe para a ferramenta tratar' do
     responder_placa({}, status: 500)
 

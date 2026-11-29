@@ -15,8 +15,9 @@
 # `POST /brokers/quote` sobe como `PedidoRecusado`: é o único pedido inválido cuja mensagem da Justos volta ao modelo
 # (R-P26); o de qualquer outra chamada é indisponível (T12 correção 1).
 #
-# VALIDADE (T12 correção 1): `expiration_date` com hora (ISO 8601) ou só a data (fim do dia no fuso da conta). Ausente
-# ou ilegível: log só com ids e indisponível ANTES dos preços e do `create!`; cotação sem validade nunca é gravada.
+# VALIDADE (T12 correções 1 e 2): `expiration_date` com hora (ISO 8601) ou só a data (fim do dia no fuso da conta).
+# Ausente, ilegível ou já vencida: log só com ids e indisponível ANTES dos preços e do `create!`; cotação sem validade
+# futura nunca é gravada.
 #
 # PERSONALIZADO (T12 correção 1): o preço dos prontos é obrigatório; o personalizado que a Justos recusa (4xx no preço:
 # essa combinação de coberturas não existe para este carro) fica fora dos planos, os prontos seguem e a cotação guarda
@@ -168,13 +169,13 @@ class Autonomia::Agents::Tools::Native::SeguroAuto::Cotacao
     [completo['selecao'], [], completo['chave']]
   end
 
-  # -> o fim da validade; ausente ou ilegível, log só com ids e `INDISPONIVEL` (nada foi gravado).
+  # -> o fim da validade; ausente, ilegível ou já vencida, log só com ids e `INDISPONIVEL` (nada foi gravado).
   def validade!(resposta)
     expira_em = expira_em(resposta['expiration_date'])
-    return expira_em if expira_em
+    return expira_em if expira_em && expira_em > Time.current
 
     Rails.logger.warn("[autonomia][seguro_auto] expiracao_ilegivel conv=#{conversa.id} agente=#{@contexto[:agent].id} " \
-                      "quote=#{resposta['quote_id']}")
+                      "quote=#{resposta['quote_id']} vencida=#{!expira_em.nil?}")
     Autonomia::Seguradoras::Justos::Recortes.indisponivel!
   end
 

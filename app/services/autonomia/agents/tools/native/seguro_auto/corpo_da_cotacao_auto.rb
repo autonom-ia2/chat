@@ -6,8 +6,10 @@
 # Sem IO.
 #
 # O CONDUTOR PRINCIPAL (`main_driver`): forma da documentação v2 da Justos (`.superpowers/sdd/justos/api-v2-mapa.md`,
-# seções 7 e 9: `main_driver{cpf, legal_name, social_name, gender, birth_date, relationship}`; a chamada real não a
-# provou, contrato T12 do ledger). Só vai quando outra pessoa dirige mais; sem ele a Justos usa o segurado.
+# seções 7 e 9: `main_driver{cpf, legal_name, social_name, gender, birth_date, relationship}`), provada em 29/11 com
+# `relationship` "other" (chamada real autorizada; `chamadas-testadas.md`, seção 29/11): a Justos aceitou (200), gravou o
+# `relationship` e montou o `user` a partir do condutor. Só vai quando outra pessoa dirige mais; sem ele a Justos usa o
+# segurado.
 module Autonomia::Agents::Tools::Native::SeguroAuto::CorpoDaCotacaoAuto
   Veiculo = Autonomia::Agents::Tools::Native::SeguroAuto::VeiculoDoAuto
   USO_PESSOAL = 'personal'.freeze

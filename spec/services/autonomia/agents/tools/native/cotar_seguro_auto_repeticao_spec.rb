@@ -157,6 +157,16 @@ RSpec.describe Autonomia::Agents::Tools::Native::CotarSeguroAuto do
       expect(Autonomia::Agents::CotacaoDeAuto.count).to eq(1)
     end
 
+    it 'início da vigência que veio e faltava vai para as condições; o que já havia não muda' do
+      cotacao = primeira_cotacao
+
+      cotar(pedido_completo_auto(inicio_vigencia: '2026-12-10'), turno: outro_turno)
+      cotar(pedido_completo_auto(inicio_vigencia: '2026-12-20'), turno: outro_turno)
+
+      expect(ordem).to eq([])
+      expect(cotacao.reload.condicoes['inicio_vigencia']).to eq('2026-12-10')
+    end
+
     it 'sem contato novo: a linha não é regravada' do
       cotacao = primeira_cotacao
       travel 1.minute

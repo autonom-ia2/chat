@@ -15,6 +15,11 @@ module JustosCotacaoAuto
     { 'placa' => PLACA, 'cpf' => CPF, 'cep_pernoite' => '30110000', 'ja_tem_seguro' => false }.merge(troca.transform_keys(&:to_s))
   end
 
+  # Um código de seguradora que a lista da fixture não tem (o 9999 tem: `insurers.json`).
+  def seguradora_ausente
+    justos_fixture('insurers').pluck('code').max + 1
+  end
+
   def justos_fixture(nome)
     JSON.parse(file_fixture("justos/#{nome}.json").read)
   end

@@ -24,6 +24,7 @@ module Autonomia::Agents::Tools::Native::SeguroAuto::VeiculoDoAuto
   IDADE_MAXIMA = 20
   SIM = [true, 'true'].freeze
   NAO = [false, 'false'].freeze
+  NAO_ACHADO = [Codigos::NAO_ENCONTRADO, Codigos::PEDIDO_INVALIDO].freeze
   ORIGEM_PLACA = 'placa'.freeze
   ORIGEM_CHASSI = 'chassi'.freeze
 
@@ -83,11 +84,12 @@ module Autonomia::Agents::Tools::Native::SeguroAuto::VeiculoDoAuto
     dados ? [dados.merge('origem' => ORIGEM_CHASSI), nil] : [nil, falta('veiculo_nao_encontrado', texto, faltando: faltando)]
   end
 
-  # O resultado da consulta, ou nil quando a Justos não acha; as outras falhas sobem.
+  # O resultado da consulta, ou nil quando a Justos não acha (404) ou recusa o dado da consulta (outro 4xx: o carro não
+  # foi achado por esse dado, T12 correção 2); as outras falhas sobem.
   def achado
     yield
   rescue Autonomia::Seguradoras::Justos::Cliente::Erro => e
-    raise unless e.codigo == Codigos::NAO_ENCONTRADO
+    raise unless NAO_ACHADO.include?(e.codigo)
 
     nil
   end

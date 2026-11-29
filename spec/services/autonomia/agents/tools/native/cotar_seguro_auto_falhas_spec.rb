@@ -107,8 +107,8 @@ RSpec.describe Autonomia::Agents::Tools::Native::CotarSeguroAuto do
       expect(Autonomia::Agents::CotacaoDeAuto.sole.expira_em).to eq(Time.iso8601('2026-12-29T02:59:59.999Z'))
     end
 
-    [nil, 'amanhã', '29/12/2026'].each do |validade|
-      it "ausente ou ilegível (#{validade.inspect}): indisponível antes dos preços, nada gravado, log só com ids" do
+    [nil, 'amanhã', '29/12/2026', '2026-11-28T10:00:00Z', '2026-11-28'].each do |validade|
+      it "ausente, ilegível ou vencida (#{validade.inspect}): indisponível antes dos preços, nada gravado, log só com ids" do
         stub_justos(ordem: ordem, cotacao: cotacao_com(expiration_date: validade))
         allow(Rails.logger).to receive(:warn).and_call_original
 

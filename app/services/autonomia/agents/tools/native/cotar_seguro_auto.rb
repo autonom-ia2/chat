@@ -55,7 +55,7 @@ class Autonomia::Agents::Tools::Native::CotarSeguroAuto < Autonomia::Agents::Too
     return recusar_falta(falta) if falta
     return recusar('turno_superado', TURNO_SUPERADO) if turno_superado?
 
-    pedido.faltando.any? ? carro_e_o_que_falta : cotar
+    pedido_do_auto.faltando.any? ? carro_e_o_que_falta : cotar
   rescue SeguroAuto::Cotacao::PedidoRecusado => e
     falhou(e.erro)
   rescue Justos::Cliente::Erro => e
@@ -66,19 +66,20 @@ class Autonomia::Agents::Tools::Native::CotarSeguroAuto < Autonomia::Agents::Too
 
   # O que recusa sem nenhuma chamada: o perfil e, sem placa nem chassi, o que falta.
   def falta_sem_chamada
-    perfil = pedido.perfil
+    perfil = pedido_do_auto.perfil
     return perfil if perfil
 
-    pedido.falta_dos_dados if pedido.faltando.any? && !pedido.veiculo?
+    pedido_do_auto.falta_dos_dados if pedido_do_auto.faltando.any? && !pedido_do_auto.veiculo?
   end
 
   # R-P25: o carro vem junto do pedido do que falta (ou a falta do próprio carro: versão, 0 km, perfil, não achado).
   def carro_e_o_que_falta
-    veiculo, falta = SeguroAuto::VeiculoDoAuto.resolver(cliente: cliente, placa: pedido.placa, chassi: pedido.chassi,
-                                                        versao_fipe: pedido.versao_fipe, zero_km: pedido.zero_km, hoje: hoje)
+    dados = pedido_do_auto
+    veiculo, falta = SeguroAuto::VeiculoDoAuto.resolver(cliente: cliente, placa: dados.placa, chassi: dados.chassi,
+                                                        versao_fipe: dados.versao_fipe, zero_km: dados.zero_km, hoje: hoje)
     return recusar_falta(falta) if falta
 
-    recusar_falta(pedido.falta_dos_dados, veiculo: SeguroAuto::ResumoDaCotacaoAuto.veiculo(veiculo))
+    recusar_falta(pedido_do_auto.falta_dos_dados, veiculo: SeguroAuto::ResumoDaCotacaoAuto.veiculo(veiculo))
   end
 
   def cotar
@@ -88,16 +89,16 @@ class Autonomia::Agents::Tools::Native::CotarSeguroAuto < Autonomia::Agents::Too
     mantido, falta = mantido_conferido
     return recusar_falta(falta) if falta
 
-    cotacao, falta = SeguroAuto::Cotacao.new(cliente: cliente, pedido: pedido, contexto: contexto).abrir(mantido)
+    cotacao, falta = SeguroAuto::Cotacao.new(cliente: cliente, pedido: pedido_do_auto, contexto: contexto).abrir(mantido)
     return recusar_falta(falta) if falta
 
     resposta.nova(cotacao)
   end
 
   def mantido_conferido
-    return [nil, nil] if pedido.manter_plano.nil?
+    return [nil, nil] if pedido_do_auto.manter_plano.nil?
 
-    SeguroAuto::PlanoMantido.buscar(conversation_id: conversa.id, agent_id: agent.id, chave: pedido.manter_plano)
+    SeguroAuto::PlanoMantido.buscar(conversation_id: conversa.id, agent_id: agent.id, chave: pedido_do_auto.manter_plano)
   end
 
   # A cotação deste mesmo pedido nesta conversa, ainda na validade (R6).
@@ -159,15 +160,16 @@ class Autonomia::Agents::Tools::Native::CotarSeguroAuto < Autonomia::Agents::Too
 
   # A gravação do plano, o cartão do PDF e o resumo ao modelo (R-P23 na repetição).
   def resposta
-    @resposta ||= SeguroAuto::RespostaDaCotacaoAuto.new(cliente: cliente, pedido: pedido, delivery: delivery, conversa: conversa)
+    @resposta ||= SeguroAuto::RespostaDaCotacaoAuto.new(cliente: cliente, pedido: pedido_do_auto, delivery: delivery, conversa: conversa)
   end
 
-  def pedido
-    @pedido ||= SeguroAuto::PedidoDoAuto.new(params)
+  # Nunca `pedido`: esse é o público do `Native::Base` (a identidade do pedido que o `Bound` compara; T12 correção 2).
+  def pedido_do_auto
+    @pedido_do_auto ||= SeguroAuto::PedidoDoAuto.new(params)
   end
 
   def chave
-    @chave ||= SeguroAuto::Chaves.do_pedido(conversation_id: conversa.id, corpo_canonico: pedido.canonico)
+    @chave ||= SeguroAuto::Chaves.do_pedido(conversation_id: conversa.id, corpo_canonico: pedido_do_auto.canonico)
   end
 
   def contexto

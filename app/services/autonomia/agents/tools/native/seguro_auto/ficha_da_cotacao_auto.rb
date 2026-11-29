@@ -7,6 +7,7 @@
 module Autonomia::Agents::Tools::Native::SeguroAuto::FichaDaCotacaoAuto
   Veiculo = Autonomia::Agents::Tools::Native::SeguroAuto::VeiculoDoAuto
   CONTATO = %w[email telefone].freeze
+  INICIO = 'inicio_vigencia'.freeze
 
   module_function
 
@@ -35,19 +36,27 @@ module Autonomia::Agents::Tools::Native::SeguroAuto::FichaDaCotacaoAuto
   def condicoes(pedido, renovacao, under_24, personalizado_recusado)
     { 'renovacao' => renovacao['renovacao'], 'insurer_code' => renovacao['insurer_code'],
       'classe_de_bonus' => renovacao['classe_de_bonus'], 'codigo_ci' => pedido.codigo_ci, 'under_24' => under_24,
-      'leilao' => pedido.leilao?, 'inicio_vigencia' => pedido.contato['inicio_vigencia'],
+      'leilao' => pedido.leilao?, INICIO => pedido.contato[INICIO],
       'personalizado_recusado' => personalizado_recusado }
   end
 
-  # O mesmo pedido de novo (mesma chave) com e-mail ou telefone que a cotação ainda não tem (T12 correção 1): grava só
-  # os campos de contato que vieram e estavam vazios, sem chamar a Justos e fora de transação (o `update!` abre a dele).
-  # Nunca troca um contato já guardado. -> a cotação (a mesma, ou a gravada).
+  # O mesmo pedido de novo (mesma chave) com e-mail, telefone ou início da vigência que a cotação ainda não tem (T12
+  # correções 1 e 2): grava só os campos que vieram e estavam vazios (o contato em `dados_pessoais`, o início em
+  # `condicoes`), sem chamar a Justos e fora de transação (o `update!` abre a dele). Nunca troca um valor já guardado.
+  # -> a cotação (a mesma, ou a gravada).
   def completar_contato!(cotacao, pedido)
-    guardados = cotacao.dados_pessoais.to_h
-    novos = pedido.contato.slice(*CONTATO).compact.reject { |campo, _valor| guardados[campo].present? }
-    return cotacao if novos.empty?
+    dados = cotacao.dados_pessoais.to_h
+    condicoes = cotacao.condicoes.to_h
+    contato = vazios(dados, pedido.contato.slice(*CONTATO))
+    inicio = vazios(condicoes, pedido.contato.slice(INICIO))
+    return cotacao if contato.empty? && inicio.empty?
 
-    cotacao.update!(dados_pessoais: guardados.merge(novos))
+    cotacao.update!(dados_pessoais: dados.merge(contato), condicoes: condicoes.merge(inicio))
     cotacao
+  end
+
+  # Os que vieram e não estão guardados.
+  def vazios(guardados, vindos)
+    vindos.compact.reject { |campo, _valor| guardados[campo].present? }
   end
 end

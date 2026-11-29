@@ -977,7 +977,7 @@ onde=#{e[:onde]} motivo=#{motivo} faltando=#{campos} detalhe=#{Regexp.escape(e[:
       },
       'cotar_seguro_auto.rb#recusar_falta_do_pedido#3' => {
         espera: { motivo: 'seguradora_anterior', slug: 'cotar_seguro_auto', faltando: 'seguradora_anterior_codigo' },
-        dispara: -> { cotar_auto(pedido_completo_auto(ja_tem_seguro: true, classe_de_bonus: 3, seguradora_anterior_codigo: 9999)) }
+        dispara: -> { cotar_auto(pedido_completo_auto(ja_tem_seguro: true, classe_de_bonus: 3, seguradora_anterior_codigo: seguradora_ausente)) }
       },
       'cotar_seguro_auto.rb#recusar_falta_do_pedido#4' => {
         espera: { motivo: 'plano_auto_inexistente', slug: 'cotar_seguro_auto', faltando: 'manter_plano' },
