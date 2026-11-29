@@ -36,13 +36,23 @@ export const erroDoContratado = (t, erro) => {
 };
 
 // #3273 — as opções da comissão da corretora (ChoiceSelect, nunca <select>): um ponto percentual inteiro por opção, da
-// mínima à máxima da faixa, com o rótulo do i18n do modelo ("10%").
-export const opcoesDaComissao = (t, rotulo, { minima, maxima }) =>
+// mínima à máxima da faixa, com o rótulo do i18n do modelo ("10%"). A mínima leva a dica `dicaDaMenor` (a comissão entra
+// no preço: a menor é o seguro mais barato para o cliente).
+export const opcoesDaComissao = (
+  t,
+  { rotulo, dicaDaMenor },
+  { minima, maxima }
+) =>
   Array.from({ length: maxima - minima + 1 }, (_, indice) => {
     const percentual = minima + indice;
-    return { value: percentual, label: t(rotulo, { percentual }) };
+    const opcao = { value: percentual, label: t(rotulo, { percentual }) };
+    return percentual === minima ? { ...opcao, hint: t(dicaDaMenor) } : opcao;
   });
 
-// #3273 — só os dígitos do que a pessoa escreveu (o CNPJ com ou sem pontos), sem regex.
-export const soDigitos = valor =>
-  [...valor].filter(caractere => caractere >= '0' && caractere <= '9').join('');
+// #3273 — o CNPJ como o servidor o guarda: só letras maiúsculas e dígitos, sem pontos, barra e traço (desde julho de
+// 2026 a Receita emite CNPJ com letras). Sem regex: um caractere por vez.
+const LETRA_OU_DIGITO = caractere =>
+  (caractere >= '0' && caractere <= '9') ||
+  (caractere >= 'A' && caractere <= 'Z');
+export const caracteresDoCnpj = valor =>
+  [...valor.toUpperCase()].filter(LETRA_OU_DIGITO).join('');

@@ -19,14 +19,17 @@ vi.mock('dashboard/composables/useAdmin', async () => {
 const api = vi.hoisted(() => ({
   conferirAcesso: vi.fn(),
   salvarComissao: vi.fn(),
+  acesso: vi.fn(),
 }));
 vi.mock('dashboard/api/autonomia/contratados', () => ({ default: api }));
 
 const P = 'AGENTS.CONTRATADOS.JUSTOS.ACESSO';
-// Dados inventados (o repositório é público): nenhum ID nem CNPJ de verdade.
+// Dados inventados (o repositório é público): ID fictício; CNPJs gerados aqui, com dígito verificador válido e sem
+// empresa conhecida por trás (um só de números e um com letras, o formato novo da Receita).
 const BROKER = '000123';
-const CNPJ_COM_PONTOS = '00.000.000/0001-91';
-const CNPJ = '00000000000191';
+const CNPJ_COM_PONTOS = '24.713.568/0001-18';
+const CNPJ = '24713568000118';
+const CNPJ_COM_LETRAS = 'ab.12c.d34/0001-84';
 
 const OK = {
   seguradora: 'justos',
@@ -107,12 +110,22 @@ describe('AcessoDaCorretoraJustosForm (#3273)', () => {
     expect(no('[data-passo]').textContent).toContain(`${P}.PASSO`);
     expect(texto()).toContain(`${P}.EXPLICA`);
     expect(no('[data-acesso-broker]').getAttribute('autocomplete')).toBe('off');
-    expect(no('[data-acesso-cnpj]').getAttribute('inputmode')).toBe('numeric');
+    // CNPJ novo tem letras: o teclado não pode ser só de números.
+    expect(no('[data-acesso-cnpj]').getAttribute('inputmode')).toBeNull();
+    expect(no('[data-acesso-cnpj]').getAttribute('autocapitalize')).toBe(
+      'characters'
+    );
     const escolha = wrapper.findComponent(ChoiceSelect);
     expect(escolha.props('modelValue')).toBe(10);
     expect(escolha.props('options').map(opcao => opcao.value)).toEqual([
       10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25,
     ]);
+    // A comissão entra no preço: só a menor leva a dica de preço mais baixo.
+    const comDica = escolha.props('options').filter(opcao => opcao.hint);
+    expect(comDica).toEqual([
+      expect.objectContaining({ value: 10, hint: `${P}.COMISSAO.MENOR` }),
+    ]);
+    expect(escolha.props('variante')).toBe('campo');
     wrapper.unmount();
   });
 
@@ -160,6 +173,20 @@ describe('AcessoDaCorretoraJustosForm (#3273)', () => {
 
     await digitar('[data-acesso-cnpj]', '1');
     expect(texto()).not.toContain(`${P}.CNPJ.ERRO`);
+    wrapper.unmount();
+  });
+
+  it('aceita o CNPJ novo, com letras: manda em maiúsculas, sem pontos, barra e traço', async () => {
+    const wrapper = montar();
+    await digitar('[data-acesso-broker]', BROKER);
+    await digitar('[data-acesso-cnpj]', CNPJ_COM_LETRAS);
+    await conferir();
+
+    expect(api.conferirAcesso).toHaveBeenCalledWith(9, {
+      broker_id: BROKER,
+      cnpj: 'AB12CD34000184',
+      comissao_percentual: 10,
+    });
     wrapper.unmount();
   });
 
@@ -263,6 +290,13 @@ describe('AcessoDaCorretoraJustosForm (#3273)', () => {
     expect(no('[data-conferir]')).not.toBeNull();
     expect(no('[data-ir-para-o-canal]')).toBeNull();
 
+    // Trocar a comissão não apaga o vermelho do ID e do CNPJ.
+    await escolher(wrapper.findComponent(ChoiceSelect), 12);
+    expect(no('[data-acesso-cnpj]').getAttribute('aria-invalid')).toBe('true');
+    expect(no('[data-acesso-broker]').getAttribute('aria-invalid')).toBe(
+      'true'
+    );
+
     await digitar('[data-acesso-cnpj]', CNPJ);
     expect(no('[data-acesso-cnpj]').getAttribute('aria-invalid')).toBe('false');
     wrapper.unmount();
@@ -356,6 +390,87 @@ describe('AcessoDaCorretoraJustosForm (#3273)', () => {
     expect(no('[data-acesso-broker]').value).toBe('');
     expect(document.activeElement).toBe(no('[data-acesso-broker]'));
     expect(wrapper.findComponent(ChoiceSelect).props('modelValue')).toBe(22);
+    wrapper.unmount();
+  });
+
+  it('dados novos recusados não apagam o acesso conferido: aviso de que o de antes continua, e Cancelar volta', async () => {
+    api.conferirAcesso.mockResolvedValue({
+      data: {
+        ...OK,
+        estado: 'recusado',
+        motivo: 'acesso_recusado',
+        login_dica: '99•••99',
+        comissao_percentual: undefined,
+      },
+    });
+    const wrapper = montar(
+      { ...OK, comissao_percentual: 18 },
+      { emConfiguracao: false }
+    );
+    no('[data-alterar-acesso]').click();
+    await flushPromises();
+    await preencher();
+    await conferir();
+
+    const erro = no('[data-acesso-erro]');
+    expect(erro.textContent).toContain(`${P}.RECUSADO.TITULO`);
+    expect(erro.textContent).toContain(`${P}.RECUSADO.GARANTIA_COM_ANTERIOR`);
+    expect(wrapper.emitted('conferido')).toBeUndefined();
+    expect(no('[data-acesso-cnpj]').value).toBe(CNPJ_COM_PONTOS);
+
+    no('[data-cancelar-alteracao]').click();
+    await flushPromises();
+    expect(no('[data-acesso-erro]')).toBeNull();
+    expect(no('[data-login-dica]').textContent).toContain('00•••23');
+    expect(wrapper.findComponent(ComissaoDaCorretora).props('percentual')).toBe(
+      18
+    );
+    wrapper.unmount();
+  });
+
+  it('Cancelar só aparece ao alterar um acesso já conferido', async () => {
+    const vazio = montar();
+    expect(no('[data-cancelar-alteracao]')).toBeNull();
+    vazio.unmount();
+
+    const conferido = montar(OK, { emConfiguracao: false });
+    expect(no('[data-cancelar-alteracao]')).toBeNull();
+    no('[data-alterar-acesso]').click();
+    await flushPromises();
+    expect(no('[data-cancelar-alteracao]').textContent).toContain(
+      `${P}.CANCELAR`
+    );
+    conferido.unmount();
+  });
+
+  it('comissão sem resposta do servidor relê o acesso e mostra a guardada, sem voltar em silêncio', async () => {
+    api.salvarComissao.mockRejectedValue(new Error('Network Error'));
+    api.acesso.mockResolvedValue({ data: { ...OK, comissao_percentual: 20 } });
+    const wrapper = montar(OK, { emConfiguracao: false });
+    const escolha = wrapper
+      .findComponent(ComissaoDaCorretora)
+      .findComponent(ChoiceSelect);
+
+    await escolher(escolha, 20);
+
+    expect(api.acesso).toHaveBeenCalledWith(9);
+    expect(escolha.props('modelValue')).toBe(20);
+    expect(texto()).toContain(`${P}.COMISSAO.NAO_CONFIRMOU`);
+    wrapper.unmount();
+  });
+
+  it('comissão sem resposta e sem releitura avisa para conferir, sem fingir que voltou', async () => {
+    api.salvarComissao.mockRejectedValue(new Error('Network Error'));
+    api.acesso.mockRejectedValue(new Error('Network Error'));
+    const wrapper = montar(OK, { emConfiguracao: false });
+    const escolha = wrapper
+      .findComponent(ComissaoDaCorretora)
+      .findComponent(ChoiceSelect);
+
+    await escolher(escolha, 24);
+
+    expect(escolha.props('modelValue')).toBe(24);
+    expect(texto()).toContain(`${P}.COMISSAO.CONFIRA`);
     wrapper.unmount();
   });
 });

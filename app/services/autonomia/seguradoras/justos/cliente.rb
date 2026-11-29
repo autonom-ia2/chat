@@ -57,7 +57,7 @@ class Autonomia::Seguradoras::Justos::Cliente
   def initialize(broker_id:, cnpj:, account_id: nil, leitura: Requisicao::LEITURA)
     @account_id = account_id
     @broker_id = broker_id.to_s
-    @cnpj = cnpj.to_s.delete('^0-9')
+    @cnpj = cnpj.to_s.upcase.delete('^A-Z0-9')
     @requisicao = Requisicao.new(leitura: leitura)
   end
 

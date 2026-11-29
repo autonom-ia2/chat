@@ -11,9 +11,9 @@ import CampoErro from '../CampoErro.vue';
 import ComissaoDaCorretora from './ComissaoDaCorretora.vue';
 import { COMISSAO_DA_JUSTOS, descritorDe } from '../../constants/contratados';
 import {
+  caracteresDoCnpj,
   erroDoContratado,
   opcoesDaComissao,
-  soDigitos,
 } from '../../utils/contratado';
 import { CLASSE_DO_CAMPO, anelDoCampo } from '../../utils/campo';
 
@@ -26,7 +26,10 @@ import { CLASSE_DO_CAMPO, anelDoCampo } from '../../utils/campo';
 //   administrador, `comissao_percentual`. A Justos sem resposta volta 200 com `nao_conferido`/`indisponivel`.
 // - Nenhum dos dois campos é senha: depois de uma recusa eles ficam escritos, para a pessoa corrigir. Saem quando o
 //   acesso é conferido.
-// - A comissão do acesso já conferido se troca sozinha (ComissaoDaCorretora, PATCH próprio, sem chamar a Justos).
+// - Dados novos recusados com um acesso já conferido: o servidor guarda o de antes, e a tela também (o aviso diz que ele
+//   continua funcionando; "Cancelar" volta para ele).
+// - A comissão do acesso já conferido se troca sozinha (ComissaoDaCorretora, PATCH próprio, sem chamar a Justos). A
+//   comissão entra no preço da cotação: a ajuda diz isso, sem números.
 const props = defineProps({
   agente: { type: Object, required: true },
   nome: { type: String, required: true },
@@ -35,10 +38,11 @@ const props = defineProps({
 
 const emit = defineEmits(['fechar', 'escolherCanal', 'conferido']);
 
-const DIGITOS_DO_CNPJ = 14;
+const CARACTERES_DO_CNPJ = 14;
 const CAMPOS = ['broker_id', 'cnpj'];
 
 const { t } = useI18n();
+// useAdmin, não useCanManage: credencial e comissão nunca se delegam por função personalizada.
 const { isAdmin } = useAdmin();
 const base = `justos-${useId()}`;
 const prefixo = descritorDe(props.agente.contratado?.modelo)?.prefixo;
@@ -52,12 +56,14 @@ const comissao = ref(
   acesso.value?.comissao_percentual ?? COMISSAO_DA_JUSTOS.padrao
 );
 const conferindo = ref(false);
-// A pessoa mexeu num campo depois da recusa: o anel vermelho sai.
+// A pessoa mexeu no ID ou no CNPJ depois da recusa: o anel vermelho sai.
 const mexeuDepoisDaRecusa = ref(false);
 // O erro de cada campo no último envio, antes de ir ao servidor ({ broker_id: texto, cnpj: texto }).
 const errosLocais = ref({});
 // A recusa do próprio envio (422 ou sem resposta): { campo, texto }.
 const erroDoEnvio = ref(null);
+// A conferência dos dados novos que não deu certo enquanto o acesso de antes (conferido) continua guardado.
+const tentativaSemTroca = ref(null);
 const comissaoSalva = ref(null);
 const campos = { broker_id: ref(null), cnpj: ref(null) };
 const campoBroker = campos.broker_id;
@@ -65,18 +71,28 @@ const campoCnpj = campos.cnpj;
 
 const conferido = computed(() => acesso.value?.estado === 'ok');
 const mostraConferido = computed(() => conferido.value && !editando.value);
+const podeCancelar = computed(() => conferido.value && editando.value);
 const recemCriado = computed(() => props.emConfiguracao && !acesso.value);
-const recusado = computed(() => acesso.value?.estado === 'recusado');
+// O que a tela julga agora: a tentativa recusada por cima do acesso guardado, ou o próprio acesso.
+const julgado = computed(() => tentativaSemTroca.value || acesso.value);
+const recusado = computed(() => julgado.value?.estado === 'recusado');
 const opcoesComissao = computed(() =>
-  opcoesDaComissao(t, `${prefixo}.ACESSO.COMISSAO.OPCAO`, COMISSAO_DA_JUSTOS)
+  opcoesDaComissao(
+    t,
+    {
+      rotulo: `${prefixo}.ACESSO.COMISSAO.OPCAO`,
+      dicaDaMenor: `${prefixo}.ACESSO.COMISSAO.MENOR`,
+    },
+    COMISSAO_DA_JUSTOS
+  )
 );
 const comissaoGravada = computed(() => acesso.value?.comissao_percentual);
 const mostraComissaoGravada = computed(
   () => isAdmin.value && Number.isInteger(comissaoGravada.value)
 );
 
-// O que a última conferência gravada diz quando não deu certo: o acesso recusado (a Justos julgou), a Justos fora do
-// ar ou o pedido que ela não aceitou (não julgou o acesso).
+// O que a última conferência diz quando não deu certo: o acesso recusado (a Justos julgou), a Justos fora do ar ou o
+// pedido que ela não aceitou (não julgou o acesso). Com o acesso de antes guardado, a garantia diz que ele segue.
 const FALHA_DO_MOTIVO = {
   indisponivel: 'INDISPONIVEL',
   pedido_invalido: 'PEDIDO_INVALIDO',
@@ -85,14 +101,17 @@ const falha = computed(() => {
   if (erroDoEnvio.value && !erroDoEnvio.value.campo) {
     return { titulo: erroDoEnvio.value.texto, garantia: '' };
   }
-  if (!acesso.value || conferido.value) return null;
+  if (!julgado.value || julgado.value.estado === 'ok') return null;
   const chave = recusado.value
     ? 'RECUSADO'
-    : FALHA_DO_MOTIVO[acesso.value.motivo];
+    : FALHA_DO_MOTIVO[julgado.value.motivo];
   if (!chave) return null;
+  const garantia = tentativaSemTroca.value
+    ? 'GARANTIA_COM_ANTERIOR'
+    : 'GARANTIA';
   return {
     titulo: tAcesso(`${chave}.TITULO`),
-    garantia: tAcesso(`${chave}.GARANTIA`),
+    garantia: tAcesso(`${chave}.${garantia}`),
   };
 });
 
@@ -111,8 +130,9 @@ const descricao = (campo, ajuda) =>
     .filter(Boolean)
     .join(' ');
 
+// Trocar a comissão não apaga o vermelho do ID e do CNPJ recusados.
 const mexeu = campo => {
-  mexeuDepoisDaRecusa.value = true;
+  if (CAMPOS.includes(campo)) mexeuDepoisDaRecusa.value = true;
   errosLocais.value = { ...errosLocais.value, [campo]: '' };
   if (erroDoEnvio.value?.campo === campo) erroDoEnvio.value = null;
 };
@@ -124,7 +144,7 @@ const conferirLocal = pedido => ({
   broker_id: pedido.broker_id ? '' : tAcesso('BROKER.ERRO'),
   cnpj: (() => {
     if (!pedido.cnpj) return tAcesso('CNPJ.ERRO');
-    if (pedido.cnpj.length !== DIGITOS_DO_CNPJ)
+    if (pedido.cnpj.length !== CARACTERES_DO_CNPJ)
       return tAcesso('CNPJ.INCOMPLETO');
     return '';
   })(),
@@ -140,25 +160,41 @@ const recusaDoEnvio = falhaDoEnvio => {
   return { ...erro, texto: tAcesso(chave) };
 };
 
-const alterar = async () => {
-  editando.value = true;
+const limparEdicao = () => {
   brokerId.value = '';
   cnpj.value = '';
-  comissao.value = comissaoGravada.value ?? COMISSAO_DA_JUSTOS.padrao;
   mexeuDepoisDaRecusa.value = false;
   errosLocais.value = {};
   erroDoEnvio.value = null;
+  tentativaSemTroca.value = null;
+};
+
+const alterar = async () => {
+  limparEdicao();
+  comissao.value = comissaoGravada.value ?? COMISSAO_DA_JUSTOS.padrao;
+  editando.value = true;
   await nextTick();
   focar('broker_id');
 };
 
-// -> true quando a conferência não deu certo: os campos ficam escritos, e o foco volta para o primeiro.
-const depoisDoEnvio = resposta => {
-  acesso.value = resposta;
+const cancelar = () => {
+  limparEdicao();
   editando.value = false;
+};
+
+// -> true quando a conferência não deu certo: os campos ficam escritos, e o foco volta para o primeiro. Com o acesso
+// de antes conferido, a recusa não o troca (o servidor também não): a edição continua aberta, com o aviso.
+const depoisDoEnvio = resposta => {
   mexeuDepoisDaRecusa.value = false;
+  if (resposta?.estado !== 'ok' && conferido.value) {
+    tentativaSemTroca.value = resposta;
+    return true;
+  }
+  tentativaSemTroca.value = null;
+  acesso.value = resposta;
   emit('conferido', resposta);
   if (resposta?.estado !== 'ok') return true;
+  editando.value = false;
   brokerId.value = '';
   cnpj.value = '';
   return false;
@@ -168,7 +204,7 @@ const conferir = async () => {
   if (conferindo.value) return;
   const pedido = {
     broker_id: brokerId.value.trim(),
-    cnpj: soDigitos(cnpj.value),
+    cnpj: caracteresDoCnpj(cnpj.value),
     comissao_percentual: comissao.value,
   };
   errosLocais.value = conferirLocal(pedido);
@@ -367,8 +403,9 @@ const anel = anelDoCampo;
               ref="campoCnpj"
               v-model="cnpj"
               data-acesso-cnpj
-              inputmode="numeric"
               autocomplete="off"
+              autocapitalize="characters"
+              autocorrect="off"
               spellcheck="false"
               :disabled="conferindo"
               :aria-invalid="invalido('cnpj') ? 'true' : 'false'"
@@ -395,6 +432,7 @@ const anel = anelDoCampo;
             </label>
             <ChoiceSelect
               v-model="comissao"
+              variante="campo"
               data-comissao
               :trigger-id="`${base}-comissao`"
               :aria-label="tAcesso('COMISSAO.ROTULO')"
@@ -463,6 +501,16 @@ const anel = anelDoCampo;
       >
         {{ tAcesso('CONFERIR') }}
       </AgenteBotao>
+      <button
+        v-if="podeCancelar"
+        type="button"
+        data-cancelar-alteracao
+        :disabled="conferindo"
+        class="self-center px-3 text-sm font-semibold rounded-lg min-h-11 text-n-blue-11 hover:underline disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+        @click="cancelar"
+      >
+        {{ tAcesso('CANCELAR') }}
+      </button>
     </template>
   </AgenteGaveta>
 </template>

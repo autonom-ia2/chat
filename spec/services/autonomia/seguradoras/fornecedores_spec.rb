@@ -28,7 +28,7 @@ RSpec.describe Autonomia::Seguradoras::Fornecedores do
   # vai só com os dígitos.
   it 'campos da Justos: broker_id em login e cnpj em senha, sem segredo, o CNPJ só com os dígitos' do
     expect(described_class.campos('justos')).to eq([{ nome: 'broker_id', coluna: :login },
-                                                    { nome: 'cnpj', coluna: :senha, so_digitos: true }])
+                                                    { nome: 'cnpj', coluna: :senha, alfanumerico: true }])
   end
 
   it 'o modelo do Seguro Auto é da Justos, com os códigos e a conferência dela', :aggregate_failures do

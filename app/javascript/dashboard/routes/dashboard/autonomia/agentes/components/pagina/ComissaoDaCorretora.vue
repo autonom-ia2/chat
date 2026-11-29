@@ -8,7 +8,8 @@ import { erroDoContratado, opcoesDaComissao } from '../../utils/contratado';
 
 // #3273 (T18) — a comissão da corretora depois do acesso conferido: só o administrador a vê e a troca (o servidor só
 // a devolve para ele). Escolher outra opção já grava (PATCH .../acesso_da_seguradora, sem chamar o fornecedor); deu
-// certo, uma linha diz o que ficou; deu errado, a escolha volta para a gravada e o motivo aparece embaixo.
+// certo, uma linha diz o que ficou; recusado (422), a escolha volta para a gravada e o motivo aparece embaixo; sem
+// resposta, relê o acesso (`sincronizar`).
 const props = defineProps({
   agenteId: { type: Number, required: true },
   // O percentual gravado (`comissao_percentual` do acesso).
@@ -32,8 +33,28 @@ const salva = ref(null);
 const erro = ref('');
 
 const opcoes = computed(() =>
-  opcoesDaComissao(t, `${props.prefixo}.ACESSO.COMISSAO.OPCAO`, props.faixa)
+  opcoesDaComissao(
+    t,
+    {
+      rotulo: `${props.prefixo}.ACESSO.COMISSAO.OPCAO`,
+      dicaDaMenor: `${props.prefixo}.ACESSO.COMISSAO.MENOR`,
+    },
+    props.faixa
+  )
 );
+
+// Sem resposta (rede, prazo), a troca pode ter sido gravada ou não: relê o acesso e mostra o que está guardado. Se nem a
+// releitura responde, a escolha fica como a pessoa deixou, com o aviso para conferir.
+const sincronizar = async () => {
+  try {
+    const { data } = await ContratadosAPI.acesso(props.agenteId);
+    escolhida.value = data.comissao_percentual;
+    emit('salva', data);
+    erro.value = tComissao('NAO_CONFIRMOU');
+  } catch {
+    erro.value = tComissao('CONFIRA');
+  }
+};
 
 const salvar = async () => {
   const anterior = props.percentual;
@@ -48,8 +69,12 @@ const salvar = async () => {
     salva.value = data.comissao_percentual;
     emit('salva', data);
   } catch (falha) {
-    escolhida.value = anterior;
-    erro.value = erroDoContratado(t, falha).texto;
+    if (falha?.response) {
+      escolhida.value = anterior;
+      erro.value = erroDoContratado(t, falha).texto;
+    } else {
+      await sincronizar();
+    }
   } finally {
     salvando.value = false;
   }
@@ -68,6 +93,7 @@ defineExpose({ salvando });
     </label>
     <ChoiceSelect
       v-model="escolhida"
+      variante="campo"
       data-comissao
       :trigger-id="`${base}-campo`"
       :aria-label="tComissao('ROTULO')"

@@ -3,7 +3,8 @@
 # fornecedor:
 # - `campos`: o que a tela pede, na ordem da tela. `nome` é o nome do parâmetro na API e na tela; `coluna` é a coluna
 #   cifrada do acesso (`AcessoDaSeguradora`) que o guarda; `segredo` vai como foi digitado (o espaço pode ser parte dele),
-#   o resto sem os espaços das pontas; `so_digitos` (#3273) guarda e confere só os dígitos (o CNPJ da Justos);
+#   o resto sem os espaços das pontas; `alfanumerico` (#3273) guarda e confere só letras maiúsculas e dígitos (o CNPJ
+#   da Justos: desde julho de 2026 a Receita emite CNPJ com letras);
 # - `codigos`: os valores aceitos em `motivo` do acesso (os códigos de erro do cliente HTTP do fornecedor);
 # - `conferencia`: a classe que confere as credenciais na hora (`.new(credenciais).call -> { estado:, motivo:,
 #   capacidades: }`, com `credenciais` em chave string), pelo nome, para o registro não carregar o cliente HTTP. O
@@ -21,9 +22,9 @@ module Autonomia::Seguradoras::Fornecedores
       conferencia: 'Autonomia::Seguradoras::Universal::Conferencia'
     }.freeze,
     # A Justos (#3273): o `broker_id` e o CNPJ da corretora nas mesmas colunas cifradas do acesso (nenhum dos dois é
-    # segredo digitado: o `broker_id` vai sem os espaços das pontas, o CNPJ só com os dígitos).
+    # segredo digitado: o `broker_id` vai sem os espaços das pontas, o CNPJ só com letras maiúsculas e dígitos).
     'justos' => {
-      campos: [{ nome: 'broker_id', coluna: :login }.freeze, { nome: 'cnpj', coluna: :senha, so_digitos: true }.freeze].freeze,
+      campos: [{ nome: 'broker_id', coluna: :login }.freeze, { nome: 'cnpj', coluna: :senha, alfanumerico: true }.freeze].freeze,
       codigos: Autonomia::Seguradoras::Justos::Codigos::TODOS,
       conferencia: 'Autonomia::Seguradoras::Justos::Conferencia',
       comissao: { faixa: 10..25, padrao: 10 }.freeze

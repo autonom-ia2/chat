@@ -4058,7 +4058,7 @@
     "CONTRATADOS": {
       "AREA": {
         "TITULO": "Vendem sozinhos",
-        "TEXTO": "Cotam, fazem a proposta e mandam o link de pagamento. Você só informa os dados da sua corretora."
+        "TEXTO": "Cotam, fazem a proposta e mandam o link para o cliente fechar. Você só informa os dados da sua corretora."
       },
       "PLANO": {
         "PRECO_COM_GRATIS": "1 dia grátis, depois {preco} por mês | {dias} dias grátis, depois {preco} por mês",
@@ -4124,7 +4124,7 @@
         "ENVIANDO": "Contratando…",
         "NOME": {
           "ROTULO": "Nome do agente",
-          "AJUDA": "É o nome que o viajante vê na conversa.",
+          "AJUDA": "É o nome que o cliente vê na conversa.",
           "ERRO": "Escreva o nome do agente."
         },
         "CORRETORA": {
@@ -4267,9 +4267,9 @@
             "CLIENTE_2": "Não tem",
             "AGENTE_2": "Cotei seu Onix 2019 no seguro anual da Justos. O Completo (batida, roubo, terceiros, vidros e carro reserva) sai R$ 3.454,08 em até 10x, ou R$ 3.118,92 à vista. Mandei o PDF dele. Tem também 2 opções mais em conta, se quiser ver.",
             "CLIENTE_3": "Quero o Completo, em 10x. Pode começar assim que eu pagar.",
-            "AGENTE_3": "Combinado. A proposta vai para o e-mail que você me passou. Posso gerar?",
+            "AGENTE_3": "Combinado. Posso gerar a proposta?",
             "CLIENTE_4": "Pode",
-            "AGENTE_4": "Pronto! Para contratar, toque em Contratar no app, baixe o app da Justos e pague por lá."
+            "AGENTE_4": "Pronto! Mandei o link. Ele abre o app da Justos: é só baixar e pagar por lá."
           }
         },
         "ACESSO": {
@@ -4277,7 +4277,7 @@
           "CRIADA": "O agente {nome} foi criado. Ele começa parado. Falta o acesso à Justos e o canal.",
           "PASSO": "Passo 2 de 3: acesso à Justos.",
           "EXPLICA": "{nome} entra na Justos com o ID e o CNPJ da sua corretora para cotar e fazer a proposta.",
-          "SO_ADMIN": "Só quem administra a conta cadastra o ID e o CNPJ da corretora na Justos.",
+          "SO_ADMIN": "Só quem administra a conta cadastra o ID e o CNPJ da corretora na Justos. Avise essa pessoa.",
           "CONFERIDO": {
             "TITULO": "Acesso conferido",
             "TEXTO": "{nome} já pode cotar e mandar o link para contratar."
@@ -4289,37 +4289,44 @@
           },
           "CNPJ": {
             "ROTULO": "CNPJ da corretora",
-            "AJUDA": "Pode escrever com ou sem pontos.",
+            "AJUDA": "Pode escrever só os números ou com pontos, barra e traço.",
             "ERRO": "Escreva o CNPJ da corretora.",
-            "INCOMPLETO": "O CNPJ tem 14 números. Confira e escreva de novo.",
+            "INCOMPLETO": "O CNPJ tem 14 números (nos CNPJs novos, números e letras). Confira e escreva de novo.",
             "GUARDADO": "CNPJ guardado com segurança"
           },
           "COMISSAO": {
             "ROTULO": "Sua comissão",
-            "AJUDA": "É a parte da corretora em cada seguro vendido. O cliente não vê. Dá para trocar depois.",
-            "AJUDA_DEPOIS": "O cliente não vê. A troca vale para as próximas cotações.",
+            "AJUDA": "É a parte da corretora em cada seguro vendido. Quanto maior, mais caro o seguro fica para o cliente. Ele vê só o preço final. Dá para trocar depois.",
+            "AJUDA_DEPOIS": "Quanto maior, mais caro o seguro para o cliente. A troca vale para as próximas cotações.",
             "OPCAO": "{percentual}%",
             "SALVANDO": "Salvando a comissão…",
-            "SALVA": "Comissão salva: {percentual}%."
+            "SALVA": "Comissão salva: {percentual}%.",
+            "MENOR": "Preço mais baixo para o cliente",
+            "NAO_CONFIRMOU": "Não deu para confirmar a troca agora. A comissão mostrada é a que está guardada.",
+            "CONFIRA": "Não deu para confirmar a troca agora. Feche e abra de novo para conferir a comissão guardada."
           },
           "RECUSADO": {
             "TITULO": "A Justos não aceitou esse ID e CNPJ.",
-            "GARANTIA": "Confira os dois e escreva de novo. Nada foi guardado."
+            "GARANTIA": "Confira os dois, corrija o que estiver errado e aperte Conferir acesso. Nada foi guardado. Se os dois estiverem certos, peça ajuda ao seu contato comercial na Justos.",
+            "GARANTIA_COM_ANTERIOR": "O acesso de antes continua funcionando. Confira os dois, corrija o que estiver errado e aperte Conferir acesso, ou aperte Cancelar."
           },
           "INDISPONIVEL": {
             "TITULO": "A Justos não respondeu agora.",
-            "GARANTIA": "Nada foi guardado. Espere alguns minutos e aperte Conferir acesso de novo."
+            "GARANTIA": "Nada foi guardado. Espere alguns minutos e aperte Conferir acesso de novo.",
+            "GARANTIA_COM_ANTERIOR": "O acesso de antes continua funcionando. Espere alguns minutos e aperte Conferir acesso de novo, ou aperte Cancelar."
           },
           "PEDIDO_INVALIDO": {
             "TITULO": "A Justos não aceitou a conferência agora.",
-            "GARANTIA": "Nada foi guardado. Confira o ID e o CNPJ e aperte Conferir acesso de novo. Se continuar, fale com o suporte da Autonom.ia."
+            "GARANTIA": "Nada foi guardado. Confira o ID e o CNPJ e aperte Conferir acesso de novo. Se continuar, fale com o suporte da Autonom.ia.",
+            "GARANTIA_COM_ANTERIOR": "O acesso de antes continua funcionando. Confira o ID e o CNPJ e aperte Conferir acesso de novo, ou aperte Cancelar."
           },
           "CONFERIR": "Conferir acesso",
           "CONFERINDO": "Conferindo com a Justos…",
           "ESCOLHER_CANAL": "Escolher o canal",
           "ULTIMO_PASSO": "Último passo: onde {nome} atende os clientes.",
           "ALTERAR": "Alterar",
-          "ALTERAR_ARIA": "Alterar o ID e o CNPJ da corretora"
+          "ALTERAR_ARIA": "Alterar o ID e o CNPJ da corretora",
+          "CANCELAR": "Cancelar"
         },
         "PAGINA": {
           "PORTAL": "Acesso à Justos",

@@ -9,7 +9,7 @@
 #                                                                     Os campos são os do fornecedor do modelo
 #                                                                     (`Seguradoras::Fornecedores.campos`; Universal:
 #                                                                     login e senha; Justos: broker_id e cnpj, este só
-#                                                                     com os dígitos); outro parâmetro é ignorado. No
+#                                                                     com letras maiúsculas e dígitos); outro parâmetro é ignorado. No
 #                                                                     fornecedor com comissão (a Justos, #3273), aceita
 #                                                                     `comissao_percentual` opcional, conferido na faixa
 #                                                                     ANTES de chamar o fornecedor.
@@ -89,7 +89,8 @@ class Api::V1::Accounts::Autonomia::Agents::AcessoDaSeguradoraController < Api::
   end
 
   # Só os campos do fornecedor, por nome: sem os espaços das pontas; o campo `segredo` como foi digitado (o espaço pode
-  # ser parte da senha); o campo `so_digitos` (o CNPJ da Justos) só com os dígitos, como a conferência o manda.
+  # ser parte da senha); o campo `alfanumerico` (o CNPJ da Justos) só com letras maiúsculas e dígitos, como a
+  # conferência o manda (`String#delete` com conjunto de caracteres, não regex).
   def credenciais
     @credenciais ||= begin
       permitidas = params.permit(*campos_do_fornecedor.pluck(:nome))
@@ -99,7 +100,7 @@ class Api::V1::Accounts::Autonomia::Agents::AcessoDaSeguradoraController < Api::
 
   def valor_do_campo(campo, valor)
     return valor if campo[:segredo]
-    return valor.delete('^0-9') if campo[:so_digitos]
+    return valor.upcase.delete('^A-Z0-9') if campo[:alfanumerico]
 
     valor.strip
   end

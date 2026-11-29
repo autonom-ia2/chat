@@ -4058,7 +4058,7 @@
     "CONTRATADOS": {
       "AREA": {
         "TITULO": "They sell on their own",
-        "TEXTO": "They quote, write the proposal and send the payment link. You only fill in your brokerage's details."
+        "TEXTO": "They quote, write the proposal and send the link for the customer to close. You only fill in your brokerage's details."
       },
       "PLANO": {
         "PRECO_COM_GRATIS": "1 free day, then {preco} per month | {dias} free days, then {preco} per month",
@@ -4124,7 +4124,7 @@
         "ENVIANDO": "Hiring…",
         "NOME": {
           "ROTULO": "Agent name",
-          "AJUDA": "It is the name the traveler sees in the conversation.",
+          "AJUDA": "It is the name the customer sees in the conversation.",
           "ERRO": "Write the agent's name."
         },
         "CORRETORA": {
@@ -4267,9 +4267,9 @@
             "CLIENTE_2": "No",
             "AGENTE_2": "I quoted your 2019 Onix on the Justos annual insurance. The Complete plan (collision, theft, third parties, glass and rental car) is R$ 3,454.08 in up to 10 installments, or R$ 3,118.92 upfront. I sent its PDF. There are also 2 cheaper options, if you want to see them.",
             "CLIENTE_3": "I want the Complete one, in 10 installments. It can start as soon as I pay.",
-            "AGENTE_3": "Deal. The proposal goes to the email you gave me. Shall I create it?",
+            "AGENTE_3": "Deal. Shall I create the proposal?",
             "CLIENTE_4": "Yes",
-            "AGENTE_4": "Done! To sign up, tap Sign up in the app, download the Justos app and pay there."
+            "AGENTE_4": "Done! I sent the link. It opens the Justos app: just download it and pay there."
           }
         },
         "ACESSO": {
@@ -4277,7 +4277,7 @@
           "CRIADA": "The agent {nome} was created. It starts paused. It still needs the Justos access and the channel.",
           "PASSO": "Step 2 of 3: Justos access.",
           "EXPLICA": "{nome} signs in to Justos with your brokerage's ID and CNPJ to quote and write the proposal.",
-          "SO_ADMIN": "Only the account administrators register the brokerage's ID and CNPJ at Justos.",
+          "SO_ADMIN": "Only the account administrators register the brokerage's ID and CNPJ at Justos. Let them know.",
           "CONFERIDO": {
             "TITULO": "Access checked",
             "TEXTO": "{nome} can now quote and send the sign-up link."
@@ -4289,37 +4289,44 @@
           },
           "CNPJ": {
             "ROTULO": "Brokerage CNPJ",
-            "AJUDA": "You can write it with or without dots.",
+            "AJUDA": "You can write only the digits or with dots, slash and dash.",
             "ERRO": "Write the brokerage CNPJ.",
-            "INCOMPLETO": "The CNPJ has 14 digits. Check it and write it again.",
+            "INCOMPLETO": "The CNPJ has 14 digits (new CNPJs have digits and letters). Check it and write it again.",
             "GUARDADO": "CNPJ stored securely"
           },
           "COMISSAO": {
             "ROTULO": "Your commission",
-            "AJUDA": "It is the brokerage's share of each policy sold. The customer does not see it. You can change it later.",
-            "AJUDA_DEPOIS": "The customer does not see it. The change applies to the next quotes.",
+            "AJUDA": "It is the brokerage's share of each policy sold. The higher it is, the more expensive the insurance is for the customer. They only see the final price. You can change it later.",
+            "AJUDA_DEPOIS": "The higher it is, the more expensive the insurance is for the customer. The change applies to the next quotes.",
             "OPCAO": "{percentual}%",
             "SALVANDO": "Saving the commission…",
-            "SALVA": "Commission saved: {percentual}%."
+            "SALVA": "Commission saved: {percentual}%.",
+            "MENOR": "Lowest price for the customer",
+            "NAO_CONFIRMOU": "The change could not be confirmed right now. The commission shown is the stored one.",
+            "CONFIRA": "The change could not be confirmed right now. Close and open again to check the stored commission."
           },
           "RECUSADO": {
             "TITULO": "Justos did not accept this ID and CNPJ.",
-            "GARANTIA": "Check both and write them again. Nothing was stored."
+            "GARANTIA": "Check both, fix what is wrong and press Check access. Nothing was stored. If both are right, ask your Justos sales contact for help.",
+            "GARANTIA_COM_ANTERIOR": "The previous access keeps working. Check both, fix what is wrong and press Check access, or press Cancel."
           },
           "INDISPONIVEL": {
             "TITULO": "Justos did not answer right now.",
-            "GARANTIA": "Nothing was stored. Wait a few minutes and press Check access again."
+            "GARANTIA": "Nothing was stored. Wait a few minutes and press Check access again.",
+            "GARANTIA_COM_ANTERIOR": "The previous access keeps working. Wait a few minutes and press Check access again, or press Cancel."
           },
           "PEDIDO_INVALIDO": {
             "TITULO": "Justos did not accept the check right now.",
-            "GARANTIA": "Nothing was stored. Check the ID and the CNPJ and press Check access again. If it keeps happening, contact Autonom.ia support."
+            "GARANTIA": "Nothing was stored. Check the ID and the CNPJ and press Check access again. If it keeps happening, contact Autonom.ia support.",
+            "GARANTIA_COM_ANTERIOR": "The previous access keeps working. Check the ID and the CNPJ and press Check access again, or press Cancel."
           },
           "CONFERIR": "Check access",
           "CONFERINDO": "Checking with Justos…",
           "ESCOLHER_CANAL": "Choose the channel",
           "ULTIMO_PASSO": "Last step: where {nome} answers customers.",
           "ALTERAR": "Change",
-          "ALTERAR_ARIA": "Change the brokerage's ID and CNPJ"
+          "ALTERAR_ARIA": "Change the brokerage's ID and CNPJ",
+          "CANCELAR": "Cancel"
         },
         "PAGINA": {
           "PORTAL": "Justos access",

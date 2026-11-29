@@ -5,17 +5,18 @@
 class Autonomia::Seguradoras::Justos::Conferencia
   Codigos = Autonomia::Seguradoras::Justos::Codigos
 
-  DIGITOS_DO_CNPJ = 14
+  # Letras maiúsculas e dígitos: o CNPJ com letras (Receita, desde julho de 2026) também tem 14 caracteres.
+  CARACTERES_DO_CNPJ = 14
   # Erro do cliente => estado do acesso. `pedido_invalido` e `indisponivel` não são recusa: o acesso não foi julgado.
   ESTADO_POR_CODIGO = { Codigos::ACESSO_RECUSADO => 'recusado' }.freeze
 
   # `credenciais`: `{ 'broker_id' => ..., 'cnpj' => ... }` (os campos de `Fornecedores.campos('justos')`).
   def initialize(credenciais)
     @broker_id = credenciais.fetch('broker_id').to_s
-    @cnpj = credenciais.fetch('cnpj').to_s.delete('^0-9')
+    @cnpj = credenciais.fetch('cnpj').to_s.upcase.delete('^A-Z0-9')
   end
 
-  # -> { estado:, motivo:, capacidades: }. CNPJ que não tem 14 dígitos (ou `broker_id` vazio) não chama a Justos.
+  # -> { estado:, motivo:, capacidades: }. CNPJ que não tem 14 caracteres (ou `broker_id` vazio) não chama a Justos.
   def call
     return resultado(Autonomia::Seguradoras::Fornecedores::NAO_CONFERIDO, Codigos::PEDIDO_INVALIDO) unless completas?
 
@@ -28,7 +29,7 @@ class Autonomia::Seguradoras::Justos::Conferencia
   private
 
   def completas?
-    @broker_id.strip.present? && @cnpj.length == DIGITOS_DO_CNPJ
+    @broker_id.strip.present? && @cnpj.length == CARACTERES_DO_CNPJ
   end
 
   def resultado(estado, motivo)
