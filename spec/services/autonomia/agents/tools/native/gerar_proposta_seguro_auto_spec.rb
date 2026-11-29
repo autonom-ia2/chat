@@ -32,10 +32,12 @@ RSpec.describe Autonomia::Agents::Tools::Native::GerarPropostaSeguroAuto do
     Autonomia::Agents::Tools::Delivery.new(conversation: conversa, agent_inbox: nil)
   end
 
-  # A cotação de partida (o Completo gravado, com o PDF marcado), num turno próprio; a ordem das chamadas recomeça.
+  # A cotação de partida (o Completo gravado, com o PDF marcado), num turno próprio; a ordem das chamadas recomeça, e as
+  # requisições já feitas pelo `cotar` (o PUT dele) são zeradas: cada `a_request` conta só o que a proposta faz.
   def primeira_cotacao(**troca)
     Autonomia::Agents::Tools::Native::CotarSeguroAuto.new(agent: agente, params: pedido_completo_auto(**troca), delivery: novo_turno).call
     ordem.clear
+    WebMock::RequestRegistry.instance.reset!
     Autonomia::Agents::CotacaoDeAuto.order(:id).last
   end
 
@@ -68,7 +70,7 @@ RSpec.describe Autonomia::Agents::Tools::Native::GerarPropostaSeguroAuto do
     saida = JSON.parse(propor)
 
     expect(ordem).to eq(%i[put propor link])
-    expect(a_request(:put, put_url).with(body: hash_including('policy_type' => 'annual'))).to have_been_made
+    expect(a_request(:put, put_url).with(body: hash_including('policy_type' => 'annual'))).to have_been_made.once
     expect(corpos_do_convert.sole).to eq('quote_uuid' => JustosCotacaoAuto::QUOTE_ID, 'email' => email,
                                          'given_phone_number' => '31988887777', 'policy_type' => 'annual',
                                          'installments' => 1, 'scheduling_date' => nil)

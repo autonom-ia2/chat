@@ -30,9 +30,11 @@ RSpec.describe Autonomia::Agents::Tools::Native::GerarPropostaSeguroAuto do
     Autonomia::Agents::Tools::Delivery.new(conversation: conversa, agent_inbox: nil)
   end
 
+  # A cotação de partida; as requisições do `cotar` (o PUT dele) são zeradas: cada `a_request` conta só a proposta.
   def primeira_cotacao
     Autonomia::Agents::Tools::Native::CotarSeguroAuto.new(agent: agente, params: pedido_completo_auto, delivery: turno).call
     ordem.clear
+    WebMock::RequestRegistry.instance.reset!
     Autonomia::Agents::CotacaoDeAuto.order(:id).last
   end
 
