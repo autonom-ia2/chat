@@ -18,19 +18,43 @@ RSpec.describe Autonomia::Agents::Contratados::Instrucao do
     modelo[:ferramentas_nativas].map { |slug| Autonomia::Agents::Tools::Registry.all.find { |ferramenta| ferramenta.slug == slug } }
   end
 
-  # As chaves que as ferramentas devolvem ao modelo (o retorno não sai dos `params`): `cotar_seguro_auto`
-  # (`ResumoDaCotacaoAuto.json`, com `proposta_do_carro` = `{ situacao, instrucao }`, a situação lida de
-  # `RespostaDaCotacaoAuto::SITUACOES`; a `Falta` com `instrucao`, `faltando`, `versoes` e `seguradoras`; o ajuste de
-  # `CoberturasPedidas`), o plano (`PlanosDoAuto.resumo_do_plano`, também no `simular` e no `escolher`), o `aviso` da
-  # simulação sem combinação e a proposta (`gerar_proposta_seguro_auto`, `RecusasDaPropostaAuto` com `max_parcelas`).
-  let(:retorno) do
-    %w[veiculo planos ajustes plano_do_pdf pdf_vai_junto renovacao condutor_jovem_no_preco ja_enviado aviso_renovacao
-       faltando versoes usado plano nome preco_anual a_vista parcelado coberturas link_do_app parcelas total avisos max_parcelas
-       instrucao seguradoras aviso proposta_do_carro situacao]
+  # As chaves que a COTAÇÃO devolve ao modelo saem do código: `ResumoDaCotacaoAuto.json` de uma cotação montada em
+  # memória, com todos os campos opcionais ligados (o plano vem de `PlanosDoAuto.resumo_do_plano`, o mesmo do `simular`
+  # e do `escolher`; `proposta_do_carro` traz `situacao` e `instrucao`). Chave nova ou renomeada no código entra ou sai
+  # daqui sozinha.
+  let(:cotacao_de_amostra) do
+    precos = { 'total' => 100, 'a_vista' => 90, 'faixas' => [{ 'de' => 1, 'ate' => 10, 'total' => 100, 'parcela' => 10 }] }
+    Autonomia::Agents::CotacaoDeAuto.new(
+      veiculo: { 'marca' => 'Marca', 'modelo' => 'Modelo', 'ano_modelo' => 2020 }, opcoes: {},
+      condicoes: { 'renovacao' => true, 'under_24' => true, 'personalizado_recusado' => true }, gravado: { 'chave' => 'completo' },
+      planos: [{ 'chave' => 'completo', 'nome' => 'Completo', 'selecao' => {}, 'precos' => precos },
+               { 'chave' => 'personalizado', 'nome' => 'Personalizado', 'selecao' => {}, 'precos' => precos }]
+    )
+  end
+  let(:retorno_da_cotacao) do
+    carro = { situacao: 'em_curso', instrucao: 'x' }
+    json = Autonomia::Agents::Tools::Native::SeguroAuto::ResumoDaCotacaoAuto
+           .json(cotacao_de_amostra, pdf_vai_junto: true, ja_enviado: true, aviso_renovacao: true, proposta_do_carro: carro)
+    chaves_de(JSON.parse(json))
+  end
+  # O que não sai da cotação, escrito à mão com a origem: a proposta (`GerarPropostaSeguroAuto#resposta`, que precisa da
+  # Justos para rodar), a `Falta` e as recusas em JSON (`instrucao`, `faltando`, `versoes`, `seguradoras`, `max_parcelas`)
+  # o `aviso` da simulação sem combinação (`SimularSeguroAuto#sem_combinacao`) e o `usado` de cada ajuste
+  # (`CoberturasPedidas`, que só nasce de um pedido de coberturas contra as opções da Justos).
+  let(:retorno_fora_da_cotacao) do
+    %w[link_do_app plano nome parcelas total avisos instrucao faltando versoes seguradoras max_parcelas aviso usado]
   end
   # O que não é nome de campo: as chaves dos planos (dados de cada cotação), o campo `interacao` e o encerramento da
-  # resposta do agente, o atalho "o `escolher`" e o `#` de um título.
-  let(:excecoes) { %w[roubo_e_furto terceiros completo personalizado ajuste_ interacao conversation_closed_for_now escolher #] }
+  # resposta do agente e o `#` de um título.
+  let(:excecoes) { %w[roubo_e_furto terceiros completo personalizado ajuste_ interacao conversation_closed_for_now #] }
+
+  def chaves_de(valor)
+    case valor
+    when Hash then valor.flat_map { |chave, dentro| [chave, *chaves_de(dentro)] }
+    when Array then valor.flat_map { |item| chaves_de(item) }
+    else []
+    end
+  end
 
   def entre_crases(texto)
     texto.split('`').each_slice(2).filter_map { |_fora, dentro| dentro&.split(':')&.first&.strip }.uniq
@@ -41,12 +65,19 @@ RSpec.describe Autonomia::Agents::Contratados::Instrucao do
   end
 
   it 'cada nome entre crases é parâmetro, retorno ou ferramenta real do Seguro Auto Justos, nunca código de recusa' do
-    reais = nomes_dos_params(ferramentas.flat_map(&:params)) + retorno + modelo[:ferramentas_nativas] +
+    reais = nomes_dos_params(ferramentas.flat_map(&:params)) + retorno_da_cotacao + retorno_fora_da_cotacao +
+            modelo[:ferramentas_nativas] +
             Autonomia::Agents::Tools::Native::GerarPropostaSeguroAuto::AVISOS +
             Autonomia::Agents::Tools::Native::SeguroAuto::RespostaDaCotacaoAuto::SITUACOES.values
 
     expect(ferramentas).to all(be_present)
     expect(entre_crases(texto) - reais - excecoes).to eq([])
+  end
+
+  it 'o retorno da cotação traz as chaves que a instrução cita' do
+    expect(retorno_da_cotacao).to include('veiculo', 'planos', 'ajustes', 'plano_do_pdf', 'pdf_vai_junto', 'renovacao',
+                                          'condutor_jovem_no_preco', 'ja_enviado', 'aviso_renovacao', 'proposta_do_carro',
+                                          'situacao', 'personalizado', 'plano', 'parcelado', 'coberturas')
   end
 
   it 'os parâmetros da proposta que a instrução usa existem na ferramenta' do

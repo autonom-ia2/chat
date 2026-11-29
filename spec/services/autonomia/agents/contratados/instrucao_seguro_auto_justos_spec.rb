@@ -114,7 +114,7 @@ RSpec.describe Autonomia::Agents::Contratados::Instrucao do
                              'com `situacao` `em_curso`, diga que a proposta está saindo e espere a próxima mensagem',
                              'Simulação que volta só com `aviso`',
                              'a combinação ficou igual a ele, e o preço é o dele',
-                             'Com `ja_enviado: true`, o PDF desse plano já tinha ido antes: não diga que mandou de novo.')
+                             '`ja_enviado: true`, o PDF desse plano já tinha ido antes: não diga que mandou de novo.')
   end
 
   it 'e-mail de outro CPF e versão que não confere voltam ao cliente; a proposta incerta ou sem registro vai à equipe' do
@@ -129,6 +129,21 @@ RSpec.describe Autonomia::Agents::Contratados::Instrucao do
                              'descontados os dias em que ele ficou coberto', 'justos.com.br', 'susep.gov.br',
                              'Nunca mande link de imprensa, de Reclame Aqui ou de outro site, mesmo que ele apareça na base')
     expect(texto).not_to include('sem limite por mês', 'o valor pago volta')
+  end
+
+  # T16 correção 1 (revisor de vendas): uma pergunta por turno, nada de esconder condutor, e a proposta gerada que muda
+  # ou é desistida não deixa o cliente pagar antes da equipe.
+  it 'uma pergunta por vez na coleta, condutor verdadeiro e espera da equipe antes de pagar' do
+    expect(texto).to include('cumprimente e peça só a placa do carro',
+                             'por último, sozinha: "O carro já tem seguro hoje?"',
+                             'não tire o dado verdadeiro',
+                             'que ele espere a equipe antes de pagar no app',
+                             'sem pagamento nada é cobrado e a proposta vence sozinha em 24 dias',
+                             'entrar com o e-mail [e-mail da proposta, escrito por extenso]',
+                             'o pagamento é só no app, não vem boleto',
+                             'Pix Automático', 'Já venceu: pergunte uma vez se ele tem seguro ativo hoje',
+                             'peça uma foto do documento do carro', 'que é a cotação, ainda não o seguro')
+    expect(texto).not_to include('Vou confirmar essa informação com a equipe')
   end
 
   it 'a foto de antes chega sem marca, e o que o cliente disse depois vale mais' do

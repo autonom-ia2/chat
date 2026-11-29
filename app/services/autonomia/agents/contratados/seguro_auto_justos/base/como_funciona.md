@@ -114,7 +114,7 @@ Fonte: central de ajuda, artigo 57324859758875 ("Como trocar a forma de pagament
 
 - A proposta do seguro anual (e a do mensal) pode ser paga por Pix Automático ou por cartão de crédito.
 - O Pix Automático não vale para renovações nem para apólices agendadas.
-- A central de ajuda não diz se o número de parcelas e o desconto do cartão valem igual no Pix Automático. Não prometa isso: as condições aparecem no app na hora de pagar, ou confirme com a equipe da corretora.
+- A central de ajuda não diz se o número de parcelas e o desconto do cartão valem igual no Pix Automático. Não prometa isso: as condições aparecem no app na hora de pagar; se o cliente perguntar antes, diga que não tem essa informação aqui.
 - Enquanto nenhum pagamento tiver sido confirmado na proposta, o corretor pode trocar a forma de pagamento (Pix Automático ou cartão) no Portal do Corretor, mesmo que o cliente já tenha gerado o QR do Pix ou tido o cartão recusado. Depois, basta o cliente reabrir o app.
 
 ### Vistoria pelo app

@@ -138,7 +138,7 @@ Fonte: CG, Condições Especiais da cobertura APP; cláusula T.5.4.4; Anexo I.
 Fonte: CG, Condições Especiais da cobertura Assistência 24h, itens 2, 3 e 5; comunicado da Justos de 13/03/2026 sobre a assistência do plano anual, publicado pela Revista Apólice (https://revistaapolice.com.br/2026/03/justos-amplia-assistencia-24h-no-plano-anual/), como fonte secundária.
 
 - São até 12 utilizações por ano (CG, Assistência 24h, item 2; cada solicitação de serviço conta como 1 evento, seja qual for o serviço).
-- A CG também fala em limite mensal em outro item. Não afirme se há ou não limite por mês: se o cliente perguntar, diga que confirma com a equipe.
+- A CG também fala em limite mensal em outro item. Não afirme se há ou não limite por mês: se o cliente perguntar, diga que não tem essa informação aqui.
 - Guincho: quilometragem ilimitada até a oficina mais próxima do local. Se o cliente escolher uma oficina ou concessionária mais longe, paga a quilometragem a mais.
 - Precisa ser pedido pela central ou pelo app. Só a rede da Justos faz o serviço. Serviço contratado por conta própria não é reembolsado.
 - Só pode ser contratada junto com uma cobertura básica.
@@ -193,7 +193,7 @@ Fonte: CG, Condições Especiais da cobertura Assistência Pequenos Reparos – 
 Fonte: CG, Condições Especiais da cobertura Assistência Residencial.
 
 - Chaveiro (R$ 150), mão de obra hidráulica (R$ 150), mão de obra elétrica (R$ 150) e vidraceiro (R$ 200), para a casa indicada na apólice. Não é seguro residencial.
-- A CG traz redações diferentes sobre quantas vezes ela pode ser usada. Não afirme um número: diga que a quantidade de usos é confirmada com a Justos pelo app ou pela equipe da corretora.
+- A CG traz redações diferentes sobre quantas vezes ela pode ser usada. Não afirme um número: se o cliente perguntar, diga que não tem essa informação aqui.
 - É feita só pela rede da Justos e só pode ser contratada junto com uma cobertura básica.
 
 ### Resumo: carro reserva
@@ -2110,7 +2110,7 @@ h) Serviços em locais altos, íngremes, escorregadios ou qualquer outro tipo de
 | Mão de obra elétrica | R$ 150,00 (cento e cinquenta reais) |
 | Vidraceiro | R$ 200,00 (duzentos reais) |
 
-Nota da base: a CG traz redações diferentes sobre quantas vezes a assistência residencial pode ser usada. Esse trecho ficou fora da base: confirme com a Justos pelo app ou com a equipe da corretora antes de afirmar um número.
+Nota da base: a CG traz redações diferentes sobre quantas vezes a assistência residencial pode ser usada. Esse trecho ficou fora da base: não afirme um número; se o cliente perguntar, diga que não tem essa informação aqui.
 
 7. Franquia:
 
