@@ -2,7 +2,8 @@
 # da `FalhasDoAuto` só pelo tamanho). Medidas na Justos em 29/11, com a cotação e o PUT em 200:
 #
 # - 400 `cpf_does_not_match`: o e-mail já é de um usuário da Justos com outro CPF (casal ou família com o mesmo e-mail).
-#   A proposta não saiu; o cliente dá outro e-mail, do próprio segurado. Sem nota. (O telefone pode ter regra igual na
+#   A proposta não saiu; o cliente dá outro e-mail, do próprio segurado, que passa pelo resumo e pelo "sim" de novo
+#   (a Justos manda a proposta com os dados do segurado para ele). Sem nota. (O telefone pode ter regra igual na
 #   Justos, mas não está provado: nada aqui supõe isso.)
 # - 404 `vehicle_not_found`: o código FIPE e o ano da cotação não conferem com a placa. A causa provável é a versão
 #   escolhida na lista; na primeira vez neste carro (`VersaoDoConvert`, decidido pela ferramenta) o cliente escolhe outra
@@ -22,9 +23,10 @@ module Autonomia::Agents::Tools::Native::SeguroAuto::FalhasDoConvert
                              'mesmos dados e `versao_fipe` null para receber a lista `versoes`, mostre a lista ao cliente e ' \
                              'cote de novo com o número que ele escolher em `versao_fipe` e `manter_plano` com a chave do ' \
                              'plano dele; depois, o resumo e a proposta de novo.'.freeze
+  # O e-mail novo recebe da Justos a proposta com os dados do segurado: passa pelo resumo e pelo "sim" antes do convert.
   TEXTO_EMAIL_DE_OUTRO_CPF = 'O e-mail informado já está cadastrado na Justos com outro CPF, e a proposta não saiu. Peça ao ' \
-                             'cliente outro e-mail, do próprio segurado, e chame de novo com ele em `email` (o resumo já ' \
-                             'confirmado vale; só o e-mail muda).'.freeze
+                             'cliente outro e-mail, do próprio segurado. Mande o resumo da proposta de novo com o e-mail ' \
+                             'novo e chame `gerar_proposta_seguro_auto` com ele em `email` só depois do "sim" do cliente.'.freeze
   TEXTO_PROPOSTA_SEM_REGISTRO = 'A Justos aceitou a proposta, mas o registro dela aqui falhou. Não chame de novo. Diga ao ' \
                                 'cliente em uma frase que a proposta saiu e que a equipe vai mandar o link para pagar, e ' \
                                 'passe a conversa para a equipe. A nota para a equipe já foi deixada.'.freeze

@@ -72,6 +72,15 @@ RSpec.describe Autonomia::Agents::Tools::Native::GerarPropostaSeguroAuto do
       expect(notas).to be_empty
     end
 
+    it 'o e-mail guardado na ficha, diferente do recusado, continua' do
+      cotacao = cotar
+      cotacao.update!(dados_pessoais: cotacao.dados_pessoais.merge('email' => 'guardado@exemplo.test'))
+      convert_com(400, 'convert_email_de_outro_cpf')
+
+      expect(propor(email: 'recusado@exemplo.test')).to eq(seguro_auto::FalhasDoConvert::TEXTO_EMAIL_DE_OUTRO_CPF)
+      expect(cotacao.reload.dados_pessoais['email']).to eq('guardado@exemplo.test')
+    end
+
     it 'com outro e-mail: a chave muda e a proposta sai (nada de proposta_ja_gerada); a repetição sem e-mail é a mesma' do
       cotacao = cotar
       convert_com(400, 'convert_email_de_outro_cpf')
@@ -105,10 +114,16 @@ RSpec.describe Autonomia::Agents::Tools::Native::GerarPropostaSeguroAuto do
       expect(notas).to be_empty
     end
 
-    it 'a nova cotação com outra versão também não confere: proposta_recusada com a nota' do
+    it 'a lista de versões de novo (versao_fipe null, sem PUT); a nova cotação com outra versão também não confere: recusada' do
       cotar(versao_fipe: 1)
       convert_com(404, 'convert_veiculo_nao_confere')
       propor
+
+      ordem.clear
+      cotar_sem_versao = Autonomia::Agents::Tools::Native::CotarSeguroAuto.new(agent: agente, params: pedido_completo_auto(versao_fipe: nil),
+                                                                               delivery: turno)
+      expect(JSON.parse(cotar_sem_versao.call)['versoes'].pluck('indice')).to eq([1, 2])
+      expect(ordem).not_to include(:put, :quote)
 
       nova = cotar(versao_fipe: 2, manter_plano: 'completo')
       convert_com(404, 'convert_veiculo_nao_confere')

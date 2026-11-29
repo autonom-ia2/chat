@@ -59,7 +59,7 @@ class Autonomia::Agents::Tools::Native::SeguroAuto::EnvioDaPropostaAuto
     return impedido if impedido
 
     erro = converter(proposta.corpo)
-    erro ? falhou(gravada, erro) : gerada(gravada, proposta)
+    erro ? falhou(gravada, erro, proposta) : gerada(gravada, proposta)
   end
 
   # O link do app guardado na proposta gerada (sem trava: só a chamada com a proposta gerada chega aqui). -> a cópia.
@@ -143,18 +143,23 @@ class Autonomia::Agents::Tools::Native::SeguroAuto::EnvioDaPropostaAuto
     Resultado.new(estado: :gerada_sem_registro, cotacao: gravada)
   end
 
-  def falhou(gravada, erro)
+  def falhou(gravada, erro, proposta)
     lida = Autonomia::Agents::CotacaoDeAuto.find(gravada.id)
     nao_saiu = SeguroAuto::FalhasDoAuto.proposta_nao_saiu?(erro)
-    lida.update!(proposta: nao_saiu ? nil : lida.proposta.to_h.merge('estado' => Carro::INCERTA), **sem_email_recusado(lida, erro))
+    lida.update!(proposta: nao_saiu ? nil : lida.proposta.to_h.merge('estado' => Carro::INCERTA),
+                 **sem_email_recusado(lida, erro, proposta.corpo['email']))
     Resultado.new(estado: :falhou, erro: erro)
   end
 
   # O e-mail que a Justos diz ser de outro CPF (correção 3) sai da ficha: guardado, ele voltaria numa chamada com
-  # `email: null`, e a chave da proposta gerada com o e-mail novo não seria a da repetição. -> os atributos a gravar.
-  def sem_email_recusado(lida, erro)
+  # `email: null`, e a chave da proposta gerada com o e-mail novo não seria a da repetição. Só sai se é o mesmo que foi
+  # no corpo do convert: um e-mail guardado diferente do recusado continua. -> os atributos a gravar.
+  def sem_email_recusado(lida, erro, recusado)
     return {} unless erro.erro_da_seguradora == SeguroAuto::FalhasDoConvert::EMAIL_DE_OUTRO_CPF
 
-    { dados_pessoais: lida.dados_pessoais.to_h.except('email') }
+    dados = lida.dados_pessoais.to_h
+    return {} unless dados['email'].to_s.strip.casecmp?(recusado.to_s.strip)
+
+    { dados_pessoais: dados.except('email') }
   end
 end
