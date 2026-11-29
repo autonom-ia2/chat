@@ -78,7 +78,7 @@ a{color:var(--accent)}
 <h2 id="resumo">Resumo executivo da entrega (29/11)</h2>
 <div class="card ok">
 <p><strong>O que ficou pronto.</strong> O agente Seguro Auto Justos cota, simula outra cobertura, troca de plano, gera a proposta anual e manda o link do app, tudo pelo WhatsApp. A corretora contrata em "Prontos para contratar", informa o ID na Justos, o CNPJ e a comissão de 10% a 25%. Guia e Central de Ajuda explicam o caminho.</p>
-<p><strong>Onde está.</strong> PR 1 <a href="https://github.com/autonom-ia2/chat/pull/3275">autonom-ia2/chat#3275</a> (núcleo dos agentes prontos; CI verde) e PR 2 <a href="https://github.com/autonom-ia2/chat/pull/3276">autonom-ia2/chat#3276</a> (o agente Justos). Os dois sem conflito com a main.</p>
+<p><strong>Onde está.</strong> PR 1 <a href="https://github.com/autonom-ia2/chat/pull/3275">autonom-ia2/chat#3275</a> (núcleo dos agentes prontos) e PR 2 <a href="https://github.com/autonom-ia2/chat/pull/3276">autonom-ia2/chat#3276</a> (o agente Justos). Os dois com CI verde e sem conflito com a main. Duas migrations, só tabela nova e coluna nula, sem trava; o agente nasce atrás da flag <code>agente_seguro_auto_justos</code>.</p>
 <p><strong>Provado na Justos de verdade (29/11, com o seu OK):</strong></p>
 <ul>
 <li>proposta parcelada em 10x com início marcado (06/12/2026): aceita, e você conferiu o PDF;</li>
@@ -463,7 +463,7 @@ O PDF traz o nome que a Justos achou pelo CPF. É documento da Justos para o pr�
 <li class="ok">antes do link, o agente avisa sobre o app com telemetria, a vistoria, o rastreador e o teste de direção, e o cliente confirma as declarações no resumo; <span class="st">— instrução 7.13 e 7.15, aprovada pelo revisor de vendas</span></li>
 <li class="ok">um teste automático garante que o retorno das ferramentas ao modelo não traz nome, nascimento nem sexo achados pelo CPF; <span class="st">— spec "retorno não contém nome, nascimento, sexo, CPF, placa, CEP nem comissão"</span></li>
 <li class="ok">renovação com apólice envia <code>insurer_code</code>, bônus e <code>ci_code</code>; sem apólice, cota como seguro novo; <span class="st">— no código e nos testes; sem prova real na Justos (risco aceito)</span></li>
-<li class="pend">CI verde, revisor independente aprovou, Guia e Central atualizados; <span class="st">— revisores aprovaram e Guia/Central atualizados; falta a CI final do PR 2 ficar verde</span></li>
+<li class="ok">CI verde, revisor independente aprovou, Guia e Central atualizados; <span class="st">— CI verde nos dois PRs em 29/11 (PR 2 no head f559a73efc); revisores aprovaram; Guia e Central atualizados</span></li>
 <li class="pend">worktrees, branches e snapshots da entrega removidos. <span class="st">— depois do deploy e do "ok SHA"</span></li>
 </ul>
 <p><strong>O que continua exigindo OK do Rodrigo a cada vez:</strong> gasto de IA paga (teste ao vivo e base), merge e deploy, qualquer escrita em produção e qualquer nova proposta real na Justos.</p>
