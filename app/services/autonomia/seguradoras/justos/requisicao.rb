@@ -17,6 +17,8 @@ class Autonomia::Seguradoras::Justos::Requisicao
   METODOS = { get: Net::HTTP::Get, post: Net::HTTP::Post, put: Net::HTTP::Put }.freeze
   MENSAGEM_MAXIMA = 200
   STATUS_RECUSADO = [401, 403].freeze
+  # O `error` do 401 quando a Justos recusa o token do parceiro (o nosso emissor), não o login da corretora (#3277).
+  ERRO_DO_PARCEIRO = 'invalid_partner'.freeze
   STATUS_INVALIDO = [400, 404, 409, 422].freeze
   # `vehicle_has_modifications`: a Justos não segura carro modificado.
   STATUS_MODIFICADO = 450
@@ -35,6 +37,7 @@ class Autonomia::Seguradoras::Justos::Requisicao
   end
 
   # O endereço de uma variável de ambiente obrigatória. Ausente ou que não é http(s): `INDISPONIVEL`, com log só do nome.
+  # Query malformada já cai no `URI::InvalidURIError` do parse (o `decode_www_form` do `com_consulta` não levanta depois).
   def self.variavel!(nome)
     uri = URI.parse(ENV.fetch(nome, '').strip)
     return uri if uri.is_a?(URI::HTTP) && uri.host.present?
@@ -58,9 +61,14 @@ class Autonomia::Seguradoras::Justos::Requisicao
     ENV.fetch('JUSTOS_ISS', '').strip.presence || ISS_PADRAO
   end
 
+  # A URI com os `parametros` na query. O parâmetro que a variável de ambiente já traz com o mesmo nome é trocado, nunca
+  # repetido (#3277): o endereço do token gravado com `?iss=hub2you` virava `iss` duplicado, e a Justos recusava o
+  # login com `invalid_partner`. Os outros parâmetros da variável ficam.
   def self.com_consulta(uri, parametros)
+    novos = parametros.to_h { |nome, valor| [nome.to_s, valor.to_s] }
+    mantidos = URI.decode_www_form(uri.query.to_s).reject { |nome, _valor| novos.key?(nome) }
     com = uri.dup
-    com.query = [com.query.presence, URI.encode_www_form(parametros)].compact.join('&')
+    com.query = URI.encode_www_form(mantidos + novos.to_a)
     com
   end
 
@@ -133,12 +141,21 @@ class Autonomia::Seguradoras::Justos::Requisicao
     status = resposta.code.to_i
     return if status.between?(200, 299)
 
-    raise erro(Codigos::ACESSO_RECUSADO) if STATUS_RECUSADO.include?(status)
+    raise recusado(resposta.body) if STATUS_RECUSADO.include?(status)
     raise erro(Codigos::NAO_ENCONTRADO) if nao_encontrado && status == STATUS_NAO_ENCONTRADO
     raise erro(Codigos::VEICULO_MODIFICADO) if status == STATUS_MODIFICADO
     raise invalido(resposta.body, status) if STATUS_INVALIDO.include?(status)
 
     raise erro(Codigos::INDISPONIVEL)
+  end
+
+  # O 401/403. Com `invalid_partner` a configuração é nossa (o token do parceiro): `INDISPONIVEL`, com log, para a tela
+  # nunca dizer à corretora que o ID e o CNPJ dela estão errados. Só o campo `error`, lido pelo nome.
+  def recusado(texto)
+    return erro(Codigos::ACESSO_RECUSADO) unless corpo_do(texto)['error'] == ERRO_DO_PARCEIRO
+
+    Rails.logger.warn("[autonomia][justos] parceiro_recusado erro=#{ERRO_DO_PARCEIRO}")
+    erro(Codigos::INDISPONIVEL)
   end
 
   def erro(codigo, mensagem = nil, status = nil)

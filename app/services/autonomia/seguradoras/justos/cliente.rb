@@ -166,7 +166,8 @@ class Autonomia::Seguradoras::Justos::Cliente
   end
 
   # A chamada com o Bearer. `destino`: caminho da API ou URI pronta. O 401/403 com o Bearer guardado entra de novo uma
-  # vez e repete; o segundo 401/403, ou o primeiro com Bearer novo, é `ACESSO_RECUSADO`.
+  # vez e repete; o segundo 401/403, ou o primeiro com Bearer novo, é `ACESSO_RECUSADO`. O 401/403 `invalid_partner` já
+  # sai como `INDISPONIVEL` (#3277) e não entra de novo: o token do parceiro só vale no login, que falharia igual.
   def autenticada(nome, metodo, destino, **opcoes)
     entrar if @bearer.nil?
     pedir_com_bearer(nome, metodo, destino, opcoes)
