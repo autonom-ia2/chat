@@ -22,7 +22,7 @@ module Autonomia::Agents::Tools::Native::SeguroAuto::CotacaoNoTurno
               'como retorno das ferramentas de cotação, e o retorno de uma ferramenta chamada neste turno prevalece).'.freeze
   TEXTO = "#{CABECALHO} Responda daqui o que o cliente perguntar sobre esta cotação: planos, preços, parcelas e " \
           'coberturas, inclusive a franquia. Para mudar algo, simule. Válida até %<validade>s: %<resumo>s'.freeze
-  # Qualquer `proposta` guardada (reservada, enviando, gerada ou incerta; a que não saiu volta a nil).
+  # Proposta guardada e não abandonada (`PropostaNoMesmoCarro.com_proposta?`, a mesma régua da ferramenta).
   TEXTO_COM_PROPOSTA = "#{CABECALHO} Esta conversa já tem proposta deste carro, gerada ou em andamento: siga a instrução " \
                        'de depois da proposta. Use estes dados só para responder sobre o plano: %<resumo>s'.freeze
   TEXTO_VENCIDA = 'A cotação de seguro auto desta conversa passou da validade da Justos e o preço dela não vale mais. Se o ' \
@@ -45,7 +45,7 @@ module Autonomia::Agents::Tools::Native::SeguroAuto::CotacaoNoTurno
   end
 
   def texto_da(cotacao, conversation)
-    return format(TEXTO_COM_PROPOSTA, resumo: resumo(cotacao)) if cotacao.proposta.present?
+    return format(TEXTO_COM_PROPOSTA, resumo: resumo(cotacao)) if SeguroAuto::PropostaNoMesmoCarro.com_proposta?(cotacao)
     return TEXTO_VENCIDA if cotacao.vencida?
 
     format(TEXTO, validade: validade(cotacao, conversation.account), resumo: resumo(cotacao))

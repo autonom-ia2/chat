@@ -64,13 +64,14 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroAuto::CotacaoNoTurno do
     expect(resumo['veiculo']).to eq('marca_modelo' => 'Marca - CARRO 1.0', 'ano_modelo' => 2020)
   end
 
+  # 20:00 UTC de 23/12 já é 24/12 em Tóquio: a data sai do fuso da conta, não do padrão.
   it 'a validade vai em data, no fuso da conta' do
-    cotacao!(expira_em: Time.zone.parse('2026-12-24 02:00:00 UTC'))
-    allow(Autonomia::FerramentasProntas).to receive(:fuso_da_conta).and_return(ActiveSupport::TimeZone['America/Sao_Paulo'])
+    account.update!(reporting_timezone: 'Asia/Tokyo')
+    cotacao!(expira_em: Time.zone.parse('2026-12-23 20:00:00 UTC'))
 
-    texto = described_class.texto(conversation: conversa, agent: agent)
+    texto = described_class.texto(conversation: conversa.reload, agent: agent)
 
-    expect(texto).to include('Válida até 23/12/2026:')
+    expect(texto).to include('Válida até 24/12/2026:')
   end
 
   it 'cotação vencida: só o aviso, sem preço' do
@@ -96,6 +97,13 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroAuto::CotacaoNoTurno do
     expect(texto).not_to include('simule')
     expect(texto).not_to include('cotar_seguro_auto')
     expect(resumo_do(texto)['plano_do_pdf']).to eq('completo')
+  end
+
+  # A reserva velha (abandonada) garante que nada saiu: vale como sem proposta, como na ferramenta.
+  it 'reserva abandonada: o texto de sempre, com a ordem de simular' do
+    cotacao!(proposta: { 'chave' => 'k', 'estado' => 'reservada', 'tentada_em' => 10.minutes.ago.iso8601 })
+
+    expect(described_class.texto(conversation: conversa, agent: agent)).to include('Para mudar algo, simule.')
   end
 
   # Pega: uma linha guardada incompleta calar o agente na conversa inteira (o erro derrubaria o turno).
