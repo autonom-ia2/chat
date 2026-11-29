@@ -3,7 +3,11 @@ require 'rails_helper'
 RSpec.describe Autonomia::Agents::Contratados::ConferirAcesso do
   let(:base) { 'https://api-br.universal-assistance.com' }
   let(:account) { create(:account) }
-  let(:contratado) { Autonomia::Agents::Agent.create!(account: account, name: 'Contratado', agent_type: 'custom') }
+  let(:contratado) do
+    Autonomia::Agents::Agent.create!(account: account, name: 'Contratado', agent_type: 'sdr',
+                                     config: { 'contratado' => { 'modelo' => 'seguro_viagem_universal', 'nome_agente' => 'Bia',
+                                                                 'nome_corretora' => 'Corretora Exemplo', 'sobre_corretora' => '' } })
+  end
 
   before do
     enable_test_encryption!

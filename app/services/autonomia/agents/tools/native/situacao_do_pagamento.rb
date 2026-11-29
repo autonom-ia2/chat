@@ -23,7 +23,7 @@ class Autonomia::Agents::Tools::Native::SituacaoDoPagamento < Autonomia::Agents:
                        'pagou por outro caminho, passe a conversa para a equipe.'.freeze
 
   class << self
-    include SeguroViagem::PortaDoContratado
+    include Autonomia::Agents::Tools::Native::PortaDoContratado
 
     def escreve? = true
 

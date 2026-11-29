@@ -124,13 +124,13 @@ RSpec.describe Autonomia::Agents::Contratados::Base do
   end
 
   it 'a versão do deploy é a dos arquivos de base/ do modelo' do
-    expect(described_class::VERSAO).to eq(described_class.versao_de(described_class::PASTA))
-    expect(described_class.arquivos(described_class::PASTA).map { |a| a.basename.to_s })
+    expect(described_class.versao('seguro_viagem_universal')).to eq(described_class.versao_de(described_class.pasta('seguro_viagem_universal')))
+    expect(described_class.arquivos(described_class.pasta('seguro_viagem_universal')).map { |a| a.basename.to_s })
       .to eq(%w[condicoes_gerais.md folheto_de_produtos.md material_de_venda.md])
   end
 
   it 'os arquivos de base/ viram um bloco por título ###' do
-    arquivos = described_class.arquivos(described_class::PASTA)
+    arquivos = described_class.arquivos(described_class.pasta('seguro_viagem_universal'))
     titulos = arquivos.sum { |arquivo| arquivo.read.each_line.count { |linha| linha.start_with?('### ') } }
     blocos = arquivos.flat_map { |arquivo| described_class.blocos(arquivo.read) }
     expect(blocos.size).to eq(titulos)
@@ -138,7 +138,7 @@ RSpec.describe Autonomia::Agents::Contratados::Base do
   end
 
   describe 'o material de venda não passa canal de venda da Universal (#3226)' do
-    let(:material) { described_class::PASTA.join('material_de_venda.md').read(encoding: 'UTF-8') }
+    let(:material) { described_class.pasta('seguro_viagem_universal').join('material_de_venda.md').read(encoding: 'UTF-8') }
     let(:caminhos_permitidos) do
       %w[app/ asistencia/ reembolso-requisitos reembolso-checklist condicoes-gerais]
         .map { |caminho| "https://www.universal-assistance.com/br/#{caminho}" }
@@ -176,7 +176,7 @@ RSpec.describe Autonomia::Agents::Contratados::Base do
   it 'em dia: versão do deploy e trechos prontos' do
     expect(described_class.em_dia?(agente)).to be(false)
     described_class.semear!(agente, pasta: pasta)
-    described_class.gravar_versao!(agente, described_class::VERSAO)
+    described_class.gravar_versao!(agente, described_class.versao('seguro_viagem_universal'))
     expect(described_class.em_dia?(agente.reload)).to be(true)
 
     entradas.delete_all
@@ -185,7 +185,7 @@ RSpec.describe Autonomia::Agents::Contratados::Base do
 
   it 'semear se preciso: em dia, não chama o embedding' do
     described_class.semear!(agente, pasta: pasta)
-    described_class.gravar_versao!(agente, described_class::VERSAO)
+    described_class.gravar_versao!(agente, described_class.versao('seguro_viagem_universal'))
 
     expect(described_class.semear_se_preciso!(agente.reload)).to be(false)
     expect(embedder).to have_received(:embed_batch).once

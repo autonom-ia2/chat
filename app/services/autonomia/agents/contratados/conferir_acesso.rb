@@ -1,30 +1,27 @@
-# Confere o login do corretor na Universal pelo Setup e grava no acesso do agente contratado (#3211) SÓ o login que a
-# Universal aceitou. Nunca levanta o erro do cliente: o que volta é o resultado da conferência.
+# Confere o acesso do corretor no fornecedor do modelo (#3211; por fornecedor desde o #3273: a conferência e os campos
+# saem de `Seguradoras::Fornecedores`) e grava no acesso do agente contratado SÓ o acesso que o fornecedor aceitou. Nunca
+# levanta o erro do cliente: o que volta é o resultado da conferência.
 #
-# A CONFERÊNCIA QUE NÃO DEU CERTO NÃO GRAVA NADA (recusada, sem resposta ou pedido que a Universal não aceitou): o
-# acesso que já funcionava (login, senha, estado, capacidades e a data da conferência) fica como estava, e sem acesso
+# A CONFERÊNCIA QUE NÃO DEU CERTO NÃO GRAVA NADA (recusada, sem resposta ou pedido que o fornecedor não aceitou): o
+# acesso que já funcionava (credenciais, estado, capacidades e a data da conferência) fica como estava, e sem acesso
 # gravado nenhuma linha nasce. É o que a tela promete ("Nada foi guardado"): uma tentativa errada ao trocar o login não
 # derruba o agente que já atende com o login antigo.
 class Autonomia::Agents::Contratados::ConferirAcesso
-  Codigos = Autonomia::Seguradoras::Universal::Codigos
+  # O estado de quem não tem acesso conferido (o `show` do controller o devolve sem linha): o do contrato dos
+  # fornecedores.
+  ESTADO_PADRAO = Autonomia::Seguradoras::Fornecedores::NAO_CONFERIDO
 
-  # Nome do campo no Setup da Universal => a nossa chave em `capacidades`. Só o que o código usa: a tarifa de acordo
-  # (`SeguroViagem::Pedido`). O `soCotacao` não é lido: todo login de corretora faz proposta (decisão do produto,
-  # 25/11). O nome da esquerda é o do levantamento de fatos; a Tarefa 0b o confere na resposta real.
-  CAPACIDADES = { 'tarifaAcordo' => 'tarifa_acordo' }.freeze
-
-  # Erro do cliente => estado do acesso. `pedido_invalido` no Setup não é recusa de acesso: o login não foi julgado.
-  ESTADO_POR_CODIGO = { Codigos::ACESSO_RECUSADO => 'recusado' }.freeze
-  ESTADO_PADRAO = 'nao_conferido'.freeze
-
-  def initialize(agent:, login:, senha:)
+  # `credenciais`: os campos do fornecedor (`Fornecedores.campos`), por nome (`login:`, `senha:` na Universal).
+  # `comissao_percentual`: gravada só quando vem (a coluna nasce com o fornecedor que a usa).
+  def initialize(agent:, comissao_percentual: nil, **credenciais)
     @agent = agent
-    @login = login
-    @senha = senha
+    @comissao_percentual = comissao_percentual
+    @credenciais = credenciais.transform_keys(&:to_s)
+    @fornecedor = Autonomia::Seguradoras::Fornecedores.do_modelo(Autonomia::Agents::Contratados.marca(agent)['modelo'])
   end
 
-  # -> AcessoDaSeguradora: a linha gravada, quando a Universal aceitou o login; senão, o resultado desta tentativa, sem
-  # gravar (e sem o login nem a senha dentro). A seguradora é chamada uma vez só.
+  # -> AcessoDaSeguradora: a linha gravada, quando o fornecedor aceitou o acesso; senão, o resultado desta tentativa, sem
+  # gravar (e sem as credenciais dentro). O fornecedor é chamado uma vez só.
   def call
     conferido = resultado
     return tentativa_sem_gravar(conferido) unless conferido[:estado] == 'ok'
@@ -48,28 +45,24 @@ class Autonomia::Agents::Contratados::ConferirAcesso
   end
 
   def tentativa_sem_gravar(conferido)
-    Autonomia::Agents::AcessoDaSeguradora.new(account_id: @agent.account_id, autonomia_agent_id: @agent.id, **conferido)
+    Autonomia::Agents::AcessoDaSeguradora.new(account_id: @agent.account_id, autonomia_agent_id: @agent.id, seguradora: @fornecedor, **conferido)
   end
 
   def gravar!(conferido)
     acesso = Autonomia::Agents::AcessoDaSeguradora.find_or_initialize_by(autonomia_agent_id: @agent.id)
     acesso.account_id = @agent.account_id
-    acesso.login = @login
-    acesso.senha = @senha
+    acesso.seguradora = @fornecedor
+    Autonomia::Seguradoras::Fornecedores.campos(@fornecedor).each do |campo|
+      acesso.public_send("#{campo[:coluna]}=", @credenciais.fetch(campo[:nome]))
+    end
+    acesso.comissao_percentual = @comissao_percentual if @comissao_percentual
     acesso.assign_attributes(conferido)
     acesso.save!
     acesso
   end
 
   def resultado
-    setup = Autonomia::Seguradoras::Universal::Cliente.new(login: @login, senha: @senha).setup
-    { estado: 'ok', motivo: nil, conferido_em: Time.current, capacidades: capacidades_de(setup) }
-  rescue Autonomia::Seguradoras::Universal::Cliente::Erro => e
-    { estado: ESTADO_POR_CODIGO.fetch(e.codigo, ESTADO_PADRAO), motivo: e.codigo, conferido_em: Time.current, capacidades: {} }
-  end
-
-  def capacidades_de(setup)
-    campos = setup.is_a?(Hash) ? setup : {}
-    CAPACIDADES.to_h { |deles, nossa| [nossa, campos[deles] == true] }
+    conferencia = Autonomia::Seguradoras::Fornecedores.conferencia(@fornecedor)
+    conferencia.new(@credenciais).call.merge(conferido_em: Time.current)
   end
 end

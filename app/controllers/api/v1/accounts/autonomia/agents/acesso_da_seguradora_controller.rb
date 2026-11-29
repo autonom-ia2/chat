@@ -2,10 +2,13 @@
 #
 # GET  .../agents/:agent_id/acesso_da_seguradora                   -> o `payload_publico`, ou { estado: 'nao_conferido' }
 #                                                                     enquanto ninguém gravou o login.
-# POST .../agents/:agent_id/acesso_da_seguradora { login, senha }   -> confere na hora pelo Setup da seguradora
+# POST .../agents/:agent_id/acesso_da_seguradora { login, senha }   -> confere na hora no fornecedor do modelo
 #                                                                     (`Contratados::ConferirAcesso`) e devolve o
 #                                                                     `payload_publico` (200 também com o login recusado,
 #                                                                     que não grava nada: o acesso anterior fica).
+#                                                                     Os campos são os do fornecedor do modelo
+#                                                                     (`Seguradoras::Fornecedores.campos`; Universal:
+#                                                                     login e senha); outro parâmetro é ignorado.
 # A resposta nunca traz a senha nem o login inteiro, só a dica (R5); os dois saem filtrados do log do Rails e do Sentry
 # (`filter_parameter_logging.rb`, `SentryHttpAuthScrubber`), e o Guia não grava o login (só na tela,
 # `AcessoDaSeguradora::SO_NA_TELA_DO_GUIA`). A conferência cabe no prazo da requisição (`Universal::Cliente::LEITURA`):
@@ -14,8 +17,6 @@
 # personalizadas): só o administrador, como as conexões e os tokens.
 class Api::V1::Accounts::Autonomia::Agents::AcessoDaSeguradoraController < Api::V1::Accounts::Autonomia::BaseController
   include ::Autonomia::DadosDoContratado
-
-  CREDENCIAIS = %i[login senha].freeze
 
   before_action :buscar_contratado
   before_action :somente_administrador, only: :create
@@ -26,10 +27,10 @@ class Api::V1::Accounts::Autonomia::Agents::AcessoDaSeguradoraController < Api::
 
   def create
     recusar_modelo_indisponivel!
-    login, senha = credenciais.values_at(:login, :senha)
-    return render_acesso_incompleto(login.blank? ? 'login' : 'senha') if login.blank? || senha.blank?
+    vazio = campos_do_fornecedor.find { |campo| credenciais[campo[:nome]].blank? }
+    return render_acesso_incompleto(vazio[:nome]) if vazio
 
-    acesso = ::Autonomia::Agents::Contratados::ConferirAcesso.new(agent: @agent, login: login, senha: senha).call
+    acesso = ::Autonomia::Agents::Contratados::ConferirAcesso.new(agent: @agent, **credenciais.transform_keys(&:to_sym)).call
     render json: acesso.payload_publico
   end
 
@@ -48,10 +49,22 @@ class Api::V1::Accounts::Autonomia::Agents::AcessoDaSeguradoraController < Api::
     raise Pundit::NotAuthorizedError unless Current.account_user&.administrator?
   end
 
-  # O login sem os espaços das pontas; a senha como foi digitada (o espaço pode ser parte dela).
+  def campos_do_fornecedor
+    @campos_do_fornecedor ||= ::Autonomia::Seguradoras::Fornecedores.campos(
+      ::Autonomia::Seguradoras::Fornecedores.do_modelo(::Autonomia::Agents::Contratados.marca(@agent)['modelo'])
+    )
+  end
+
+  # Só os campos do fornecedor, por nome: sem os espaços das pontas; o campo `segredo` como foi digitado (o espaço pode
+  # ser parte da senha).
   def credenciais
-    permitidas = params.permit(*CREDENCIAIS)
-    { login: permitidas[:login].to_s.strip, senha: permitidas[:senha].to_s }
+    @credenciais ||= begin
+      permitidas = params.permit(*campos_do_fornecedor.pluck(:nome))
+      campos_do_fornecedor.to_h do |campo|
+        valor = permitidas[campo[:nome]].to_s
+        [campo[:nome], campo[:segredo] ? valor : valor.strip]
+      end
+    end
   end
 
   def render_acesso_incompleto(campo)

@@ -1,0 +1,149 @@
+import { createMemoryHistory, createRouter } from 'vue-router';
+import { FEATURE_FLAGS } from 'dashboard/featureFlags';
+import en from 'dashboard/i18n/locale/en/agents.json';
+import ptBR from 'dashboard/i18n/locale/pt_BR/agents.json';
+import { routes } from '../../../autonomia.routes';
+import {
+  ACESSO_USUARIO_E_SENHA,
+  DESCRITORES,
+  MODELO_UNIVERSAL,
+  MODELOS_CONTRATADOS,
+  descritorDe,
+} from '../../constants/contratados';
+import { FORMULARIOS_DO_ACESSO } from '../../components/pagina/formulariosDoAcesso';
+import AcessoDaSeguradoraForm from '../../components/pagina/AcessoDaSeguradoraForm.vue';
+
+// #3273 — cada agente pronto que a tela conhece tem um descritor (constants/contratados.js): o ícone, o prefixo dos
+// textos dele no i18n, o jeito de cadastrar o acesso e para onde a tela navega. Um modelo novo que esqueça uma peça
+// quebra aqui, e não na tela de quem contrata.
+const store = vi.hoisted(() => ({ getters: {}, dispatch: vi.fn() }));
+vi.mock('dashboard/store', () => ({ default: store }));
+vi.mock('dashboard/api/autonomia/contratados', () => ({ default: {} }));
+
+// Os textos que a tela lê pelo prefixo do modelo: o cartão (ContratadoCartao), a página do modelo
+// (ContratadoModeloPage, menos o "Voltar", que é fixo) e o que nomeia o fornecedor no bloco da página do agente
+// (ContratadoNaPagina). O resto é genérico e mora em AGENTS.CONTRATADOS.
+const CHAVES_DO_MODELO = [
+  'CARTAO.TITULO',
+  'CARTAO.TEXTO',
+  'CARTAO.PRECISA',
+  'MODELO.TITULO',
+  'MODELO.TEXTO',
+  'MODELO.CONTRATAR',
+  'MODELO.SEM_CHAVE_DE_IA.TITULO',
+  'MODELO.SEM_CHAVE_DE_IA.TEXTO',
+  'MODELO.SEM_CHAVE_DE_IA.TEXTO_SEM_ADMIN',
+  'MODELO.SEM_CHAVE_DE_IA.ACAO',
+  'MODELO.FAZ_TITULO',
+  'MODELO.FAZ.DUVIDAS',
+  'MODELO.FAZ.COTA',
+  'MODELO.FAZ.ESCOLHE',
+  'MODELO.FAZ.PROPOSTA',
+  'MODELO.PRECISA_TITULO',
+  'MODELO.PRECISA.DADOS',
+  'MODELO.PRECISA.LOGIN',
+  'MODELO.PRECISA.LOGIN_DETALHE',
+  'MODELO.PRECISA.CANAL',
+  'MODELO.PRONTO',
+  'MODELO.EXEMPLO_TITULO',
+  'MODELO.EXEMPLO_SR',
+  'MODELO.EXEMPLO_NOME',
+  'MODELO.EXEMPLO_CORRETORA',
+  'MODELO.CONVERSA.CLIENTE_1',
+  'MODELO.CONVERSA.AGENTE_1',
+  'MODELO.CONVERSA.CLIENTE_2',
+  'MODELO.CONVERSA.AGENTE_2',
+  'MODELO.CONVERSA.CLIENTE_3',
+  'MODELO.CONVERSA.AGENTE_3',
+  'MODELO.CONVERSA.CLIENTE_4',
+  'MODELO.CONVERSA.AGENTE_4',
+  'PAGINA.PORTAL',
+  'PAGINA.ALTERAR_ACESSO_ARIA',
+  'PAGINA.CADASTRAR_ACESSO_ARIA',
+  'PAGINA.AVISO_RECUSADO.TITULO',
+  'PAGINA.AVISO_RECUSADO.GARANTIA',
+  'PAGINA.AVISO_RECUSADO.ACAO',
+  'ACESSO.SO_ADMIN',
+];
+
+const CATALOGOS = { en, pt_BR: ptBR };
+
+const textoDe = (catalogo, caminho) =>
+  caminho.split('.').reduce((no, parte) => no?.[parte], catalogo);
+
+const roteador = createRouter({ history: createMemoryHistory(), routes });
+
+describe('descritores dos agentes contratados (#3273)', () => {
+  it('a lista de modelos é a dos descritores, e a Universal está nela', () => {
+    expect(MODELOS_CONTRATADOS).toEqual(Object.keys(DESCRITORES));
+    expect(MODELOS_CONTRATADOS).toContain(MODELO_UNIVERSAL);
+  });
+
+  it('a Universal guarda o prefixo, o ícone e o acesso de sempre (nenhuma chave mudou de lugar)', () => {
+    expect(descritorDe(MODELO_UNIVERSAL)).toEqual(
+      expect.objectContaining({
+        icone: 'i-lucide-plane',
+        prefixo: 'AGENTS.CONTRATADOS',
+        acesso: ACESSO_USUARIO_E_SENHA,
+      })
+    );
+    expect(descritorDe(MODELO_UNIVERSAL).destino(MODELO_UNIVERSAL)).toEqual({
+      name: 'autonomia_contratado_modelo',
+      params: { modelo: MODELO_UNIVERSAL },
+    });
+  });
+
+  it('modelo que a tela não conhece não tem descritor', () => {
+    expect(descritorDe('modelo_que_nao_existe')).toBeNull();
+  });
+
+  describe.each(MODELOS_CONTRATADOS)('%s', modelo => {
+    const descritor = descritorDe(modelo);
+
+    it('todo modelo de MODELOS_CONTRATADOS tem ícone, prefixo, destino com nome de rota registrada e formulário de acesso conhecido', () => {
+      expect(descritor.icone.startsWith('i-lucide-')).toBe(true);
+      expect(descritor.prefixo.startsWith('AGENTS.')).toBe(true);
+
+      const { name, params = {} } = descritor.destino(modelo);
+      expect(routes.map(rota => rota.name)).toContain(name);
+      const resolvida = roteador.resolve({
+        name,
+        params: { accountId: '9', ...params },
+      });
+      expect(resolvida.name).toBe(name);
+      expect(resolvida.matched.length).toBeGreaterThan(0);
+
+      expect(Object.keys(FORMULARIOS_DO_ACESSO)).toContain(descritor.acesso);
+    });
+
+    // A rota genérica da página do modelo só abre com a flag da Universal: outro modelo que a reaproveite mandaria para
+    // fora a conta que tem a flag dele e não a da Bia. Cada modelo navega para uma rota com a própria flag (R-P30).
+    it('só a Universal navega para uma rota guardada pela flag da Universal', () => {
+      const { name } = descritor.destino(modelo);
+      const rota = routes.find(r => r.name === name);
+      expect(
+        rota.meta.featureFlag === FEATURE_FLAGS.AGENTE_SEGURO_VIAGEM_UNIVERSAL
+      ).toBe(modelo === MODELO_UNIVERSAL);
+    });
+
+    it.each(Object.keys(CATALOGOS))(
+      'tem em %s todo texto que a tela lê pelo prefixo',
+      locale => {
+        const faltando = CHAVES_DO_MODELO.filter(chave => {
+          const texto = textoDe(
+            CATALOGOS[locale],
+            `${descritor.prefixo}.${chave}`
+          );
+          return typeof texto !== 'string' || !texto.trim();
+        });
+        expect(faltando).toEqual([]);
+      }
+    );
+  });
+
+  it('o acesso de login e senha abre o formulário do portal (AcessoDaSeguradoraForm)', () => {
+    expect(FORMULARIOS_DO_ACESSO[ACESSO_USUARIO_E_SENHA]).toBe(
+      AcessoDaSeguradoraForm
+    );
+  });
+});

@@ -54,6 +54,43 @@ RSpec.describe Autonomia::Agents::Contratados do
     expect(described_class.disponiveis(account)).to eq([])
   end
 
+  # #3273: as duas flags das prontas só contam para o modelo que usa prontas. O modelo de teste copia a entrada da
+  # Universal (mesma flag e segmento) e muda só as prontas.
+  describe 'flags das prontas por modelo (#3273)' do
+    let(:universal) { 'seguro_viagem_universal' }
+
+    before do
+      marcar_corretora!(account)
+      account.enable_features!('agente_seguro_viagem_universal')
+    end
+
+    def com_modelo_de_teste(entrada)
+      modelos = described_class::MODELOS
+      stub_const('Autonomia::Agents::Contratados::MODELOS', modelos.merge('modelo_teste' => entrada))
+    end
+
+    it 'modelo sem prontas (prontas: []) não exige as flags das prontas', :aggregate_failures do
+      com_modelo_de_teste(described_class::MODELOS.fetch(universal).merge(prontas: []))
+
+      expect(described_class.liberado?(account, 'modelo_teste')).to be(true)
+      expect(described_class.liberado?(account, universal)).to be(false)
+      expect(described_class.disponiveis(account)).to eq(['modelo_teste'])
+    end
+
+    it 'modelo com prontas continua exigindo agente_ferramentas_prontas e as consultas', :aggregate_failures do
+      expect(described_class.liberado?(account, universal)).to be(false)
+
+      account.enable_features!('agente_ferramentas_prontas')
+      expect(described_class.liberado?(account, universal)).to be(false)
+
+      account.enable_features!('agente_ferramentas_prontas_consultas')
+      expect(described_class.liberado?(account, universal)).to be(true)
+
+      account.disable_features!('agente_ferramentas_prontas')
+      expect(described_class.liberado?(account, universal)).to be(false)
+    end
+  end
+
   it 'disponível exige a chave de IA da própria conta; liberado não (a da instalação não conta)' do
     marcar_corretora!(account)
     account.enable_features!('agente_seguro_viagem_universal', 'agente_ferramentas_prontas',
@@ -66,6 +103,21 @@ RSpec.describe Autonomia::Agents::Contratados do
     create(:integrations_hook, account: account, app_id: 'crm_kanban_ai', hook_type: :account,
                                settings: { 'api_key' => 'chave-da-conta-teste' })
     expect(described_class.disponivel?(account, 'seguro_viagem_universal')).to be(true)
+  end
+
+  # #3273: o núcleo lê estas chaves com `fetch` só em segundo plano (a semeadura, a liberação); um modelo novo sem uma
+  # delas quebraria no Sidekiq, sem CI vermelha.
+  it 'toda entrada de MODELOS tem o que o núcleo lê' do
+    described_class::MODELOS.each do |chave, modelo|
+      aggregate_failures(chave) do
+        expect(modelo[:referencia_da_base]).to be_a(String)
+        expect(modelo[:referencia_da_base].to_s.strip).not_to be_empty
+        expect(modelo[:prontas]).to be_a(Array)
+        expect(Autonomia::Seguradoras::Fornecedores.chaves).to include(modelo[:seguradora])
+        expect(modelo[:pasta].join('base')).to be_directory
+        expect(Autonomia::Agents::Contratados::Base::VERSOES).to have_key(chave)
+      end
+    end
   end
 
   it 'os slugs do catálogo existem no Registry' do

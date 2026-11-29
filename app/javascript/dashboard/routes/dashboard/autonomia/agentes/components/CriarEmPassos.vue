@@ -14,7 +14,7 @@ import { useAgenteIaPorCaixa } from '../composables/useAgenteIaPorCaixa';
 import { useRamosDeSeguro } from '../composables/useRamosDeSeguro';
 import { useContratados } from '../composables/useContratados';
 import { MODELOS } from '../constants/modelos';
-import { MODELOS_CONTRATADOS } from '../constants/contratados';
+import { MODELOS_CONTRATADOS, descritorDe } from '../constants/contratados';
 import { principaisPossiveis } from '../utils/ajudante';
 import {
   JEITO,
@@ -171,10 +171,9 @@ const trocar = () => {
   if (!comecando.value) router.push({ name: ROTA, query: {} });
 };
 
+// #3273: cada modelo diz para onde a tela navega (o destino do descritor); a rota de um modelo pode não ter `:modelo`.
 const abrirContratado = modelo => {
-  if (!comecando.value) {
-    router.push({ name: 'autonomia_contratado_modelo', params: { modelo } });
-  }
+  if (!comecando.value) router.push(descritorDe(modelo).destino(modelo));
 };
 const usarRamo = chave => abrir(chave, { ramo: chave });
 const usarModelo = chave => abrir(chave, { modelo: chave });

@@ -16,12 +16,21 @@ module Autonomia::Agents::Contratados
     'conversa_ritmo_do_canal' => true
   }.freeze
 
+  # Chaves de cada entrada que pedem explicação (#3273); o `contratados_spec` confere as obrigatórias em toda entrada:
+  # - `referencia_da_base` (obrigatória): a `reference` da fonte de sistema da base oficial do modelo
+  #   (`Contratados::Base`), que também exige a pasta `base/` do modelo. Ausente quebra a semeadura.
+  # - `prontas` (obrigatória): as ferramentas prontas que o modelo usa; `[]` = o modelo não usa prontas e não exige as
+  #   duas flags delas para ser liberado (`prontas_ligadas?`). Ausente quebra a liberação e o `Contratar`, de propósito.
+  # - `seguradora` (obrigatória): o fornecedor do modelo, uma das chaves de `Seguradoras::Fornecedores`.
+  # - `rele_anexos` (opcional; ausente = false; chega no PR2, T15): o agente relê os anexos anteriores da conversa.
   MODELOS = {
     'seguro_viagem_universal' => {
       flag: 'agente_seguro_viagem_universal',
       agent_type: 'sdr',
       pasta: Pathname.new(__dir__).join('contratados', 'seguro_viagem_universal'),
       arquivo: 'instrucao.md',
+      # A `reference` da fonte de sistema da base oficial (`Contratados::Base`).
+      referencia_da_base: 'Base oficial Universal',
       ferramentas_nativas: %w[cotar_seguro_viagem detalhes_da_cotacao gerar_proposta_seguro_viagem situacao_do_pagamento
                               segunda_via_do_voucher coberturas_dos_planos],
       prontas: %w[cep cpf],
@@ -65,16 +74,24 @@ module Autonomia::Agents::Contratados
     escolha.nicho == modelo[:segmento][:nicho] && escolha.perfil == modelo[:segmento][:perfil]
   end
 
-  # O segmento do modelo, a flag, as duas das prontas e o cofre: o modelo existe para esta conta.
+  # O segmento do modelo, a flag, as duas das prontas (se o modelo usa prontas) e o cofre: o modelo existe para a conta.
   def liberado?(account, chave)
     modelo = MODELOS[chave]
     return false if modelo.nil? || account.nil?
 
     segmento_certo?(account, modelo) &&
       account.feature_enabled?(modelo[:flag]) &&
-      Autonomia::FerramentasProntas.ligada?(account) &&
-      account.feature_enabled?(Autonomia::FerramentasProntas::FLAG_CONSULTAS) &&
+      prontas_ligadas?(account, modelo) &&
       Chatwoot.encryption_configured?
+  end
+
+  # As duas flags das prontas só contam para o modelo que usa prontas (`modelo[:prontas]`); a Universal usa, e segue
+  # exigindo as duas. Modelo sem prontas não depende delas (#3273).
+  def prontas_ligadas?(account, modelo)
+    return true if modelo.fetch(:prontas).empty?
+
+    Autonomia::FerramentasProntas.ligada?(account) &&
+      account.feature_enabled?(Autonomia::FerramentasProntas::FLAG_CONSULTAS)
   end
 
   # Liberado E com a chave de IA da PRÓPRIA conta (`Base.chave_da_conta`). O contratado conversa, busca na base e fala
