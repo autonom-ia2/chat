@@ -63,6 +63,23 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroAuto::VeiculoDoAuto do
     expect(identificadores).to eq('placa' => 'ABC1D23', 'chassi' => nil)
   end
 
+  it 'placa e chassi da consulta fora da forma ficam nil: um identificador genérico não casa com outro carro' do
+    responder_placa(consulta.merge('plate' => '0000000', 'chassi' => 'SEM CHASSI'))
+
+    _veiculo, falta, identificadores = resolver
+
+    expect(falta).to be_nil
+    expect(identificadores).to eq('placa' => nil, 'chassi' => nil)
+  end
+
+  it 'chassi da consulta na forma de chassi segue, só letras e dígitos' do
+    responder_placa(consulta.merge('plate' => nil, 'chassi' => '9bw zzz377vt004251'))
+
+    _veiculo, _falta, identificadores = resolver
+
+    expect(identificadores).to eq('placa' => nil, 'chassi' => '9BWZZZ377VT004251')
+  end
+
   it 'placa com hífen, espaço e minúscula: consulta só letras e dígitos' do
     pedido = responder_placa
 

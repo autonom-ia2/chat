@@ -69,10 +69,15 @@ module Autonomia::Agents::Tools::Native::SeguroAuto::VeiculoDoAuto
     falta ? [nil, falta] : [veiculo, nil, identificadores(dados)]
   end
 
-  # A placa e o chassi que a Justos devolveu, só letras e dígitos; o que não veio fica nil.
+  # A placa e o chassi que a Justos devolveu, só letras e dígitos; o que não veio, ou veio fora da forma de placa ou de
+  # chassi (`IdentificadorDoVeiculo`), fica nil. Um identificador genérico da Justos (um "0", um texto qualquer) nunca
+  # faz a `PropostaNoMesmoCarro` tomar outro carro pelo mesmo.
   def identificadores(dados)
     achados = dados[Autonomia::Seguradoras::Justos::Recortes::IDENTIFICADORES].to_h
-    { 'placa' => so_letras_e_digitos(achados['placa']).presence, 'chassi' => so_letras_e_digitos(achados['chassi']).presence }
+    placa = so_letras_e_digitos(achados['placa'])
+    chassi = so_letras_e_digitos(achados['chassi'])
+    { 'placa' => (placa if SeguroAuto::IdentificadorDoVeiculo.placa?(placa)),
+      'chassi' => (chassi if SeguroAuto::IdentificadorDoVeiculo.chassi?(chassi)) }
   end
 
   # A placa primeiro; o chassi quando não há placa ou quando a placa não foi achada. -> [dados, nil] ou [nil, Falta].
