@@ -137,10 +137,16 @@ module Autonomia::Agents::Tools::Native::SeguroAuto::FalhasDoAuto
   # O convert pode ter criado a proposta na Justos sem que a resposta chegasse. Nada foi guardado do nosso lado, e um
   # segundo convert pode duplicar a proposta: a equipe confere no portal antes de refazer. Uma nota por cotação.
   def proposta_incerta(acao, agent, conversation, cotacao_id)
-    chave = ['justos', 'proposta_incerta', acao, conversation&.id, cotacao_id].compact.join(':')
-    Autonomia::Insurance::NotaNaHora.postar(conversation, I18n.t("#{NOTAS}.proposta_incerta"), chave: chave)
+    avisar_proposta_incerta(acao: acao, conversation: conversation, cotacao_id: cotacao_id)
     Autonomia::Agents::Tools::Recusa.registrar('proposta_auto_incerta', slug: acao, agente: agent, conversa: conversation&.id)
     TEXTO_PROPOSTA_INCERTA
+  end
+
+  # A nota da proposta incerta, uma por cotação (a chave): a do convert que falhou e a da chamada seguinte que acha o
+  # marcador do convert (`gerar_proposta_seguro_auto`, T14) são a mesma nota.
+  def avisar_proposta_incerta(acao:, conversation:, cotacao_id:)
+    chave = ['justos', 'proposta_incerta', acao, conversation&.id, cotacao_id].compact.join(':')
+    Autonomia::Insurance::NotaNaHora.postar(conversation, I18n.t("#{NOTAS}.proposta_incerta"), chave: chave)
   end
 
   # Como na conferência recusada: o login recusado não guarda o que ele podia antes. Melhor esforço dentro de uma

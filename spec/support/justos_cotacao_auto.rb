@@ -61,6 +61,12 @@ module JustosCotacaoAuto
     stub_pdf_da_cotacao(ordem, pdf)
   end
 
+  # #3273 (T14): o convert da proposta e o link do app. `convert`/`link`: Hash = corpo JSON; Integer = só o status.
+  def stub_proposta_justos(ordem: [], convert: justos_fixture('convert_formal_quote'), link: justos_fixture('checkout_link'))
+    stub_rota(:post, "#{API}/brokers/quote/convert-formal-quote", :propor, ordem, convert)
+    stub_rota(:get, "#{API}/brokers/quote/#{QUOTE_ID}/checkout-link", :link, ordem, link)
+  end
+
   def stub_rota(metodo, url, nome, ordem, resposta)
     stub_request(metodo, url).to_return do
       ordem << nome

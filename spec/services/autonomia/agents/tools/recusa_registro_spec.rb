@@ -1010,6 +1010,56 @@ onde=#{e[:onde]} motivo=#{motivo} faltando=#{campos} detalhe=#{Regexp.escape(e[:
           depois_da_cotacao_auto(Autonomia::Agents::Tools::Native::EscolherPlanoSeguroAuto, { 'plano' => 'completo' })
         }
       },
+      # #3273 (T14): as recusas da proposta do Seguro Auto Justos, uma saída por motivo; nenhuma chega ao convert.
+      'gerar_proposta_seguro_auto.rb#sem_resumo_confirmado#1' => {
+        espera: { motivo: 'resumo_nao_confirmado', slug: 'gerar_proposta_seguro_auto' },
+        dispara: -> { depois_da_cotacao_auto(proposta_do_auto, proposta_auto(cliente_confirmou_resumo: false)) }
+      },
+      'gerar_proposta_seguro_auto.rb#parcelas_fora_da_faixa#1' => {
+        espera: { motivo: 'parcelas_invalidas', slug: 'gerar_proposta_seguro_auto', faltando: 'parcelas' },
+        dispara: lambda {
+          cotacao_de_auto
+          depois_da_cotacao_auto(proposta_do_auto, proposta_auto(parcelas: 11))
+        }
+      },
+      'gerar_proposta_seguro_auto.rb#contato_invalido#1' => {
+        espera: { motivo: 'dados_da_cotacao_auto', slug: 'gerar_proposta_seguro_auto', faltando: 'email' },
+        dispara: lambda {
+          cotacao_de_auto
+          depois_da_cotacao_auto(proposta_do_auto, proposta_auto(email: 'sem-arroba'))
+        }
+      },
+      'gerar_proposta_seguro_auto.rb#sem_codigo_ci#1' => {
+        espera: { motivo: 'falta_codigo_ci', slug: 'gerar_proposta_seguro_auto', faltando: 'codigo_ci' },
+        dispara: lambda {
+          cotacao_de_auto.update!(condicoes: { 'renovacao' => true })
+          depois_da_cotacao_auto(proposta_do_auto, proposta_auto)
+        }
+      },
+      'gerar_proposta_seguro_auto.rb#ja_gerada#1' => {
+        espera: { motivo: 'proposta_ja_gerada', slug: 'gerar_proposta_seguro_auto' },
+        dispara: lambda {
+          cotacao_de_auto(proposta: { 'chave' => 'outra', 'estado' => 'gerada', 'plano' => 'completo', 'parcelas' => 1 })
+          depois_da_cotacao_auto(proposta_do_auto, proposta_auto)
+        }
+      },
+      'gerar_proposta_seguro_auto.rb#convert_ja_tentado#1' => {
+        espera: { motivo: 'proposta_auto_incerta', slug: 'gerar_proposta_seguro_auto' },
+        dispara: lambda {
+          cotacao_de_auto(proposta: { 'chave' => 'k', 'estado' => 'enviando', 'tentada_em' => Time.current.iso8601 })
+          depois_da_cotacao_auto(proposta_do_auto, proposta_auto)
+        }
+      },
+      'gerar_proposta_seguro_auto.rb#em_andamento#1' => {
+        espera: { motivo: 'proposta_auto_em_andamento', slug: 'gerar_proposta_seguro_auto' },
+        dispara: lambda {
+          cotada = cotacao_de_auto
+          allow(Autonomia::Agents::Tools::Native::SeguroAuto::Gravacao).to receive(:gravar!)
+            .and_return({ cotacao: cotada, gravado: true, pdf: false })
+          allow_any_instance_of(Autonomia::Agents::CotacaoDeAuto).to receive(:with_lock).and_raise(ActiveRecord::LockWaitTimeout) # rubocop:disable RSpec/AnyInstance
+          depois_da_cotacao_auto(proposta_do_auto, proposta_auto)
+        }
+      },
       # #3211: as recusas da cotação do Seguro Viagem, antes e depois da chamada à Universal.
       'cotar_seguro_viagem.rb#call#1' => {
         espera: { motivo: 'cotacao_sem_conversa', slug: 'cotar_seguro_viagem', conversa: '-' },
@@ -1209,9 +1259,11 @@ onde=#{e[:onde]} motivo=#{motivo} faltando=#{campos} detalhe=#{Regexp.escape(e[:
     justos_fixture('veiculo_placa').merge(troca.transform_keys(&:to_s))
   end
 
-  # #3273 (T13): uma cotação de auto deste agente na conversa, sem dado pessoal, para a simulação e a escolha do plano.
+  # #3273 (T13): uma cotação de auto deste agente na conversa, sem dado pessoal, para a simulação, a escolha do plano e
+  # a proposta (T14: o plano parcela até 10 vezes).
   def cotacao_de_auto(expira_em: 1.day.from_now, proposta: nil)
-    plano = { 'chave' => 'completo', 'nome' => 'Completo', 'selecao' => { 'roubo-e-furto' => 'theft-total-loss' } }
+    precos = { 'faixas' => [{ 'de' => 1, 'ate' => 10, 'total' => '1000.00', 'parcela' => '100.00' }], 'max_parcelas' => 10 }
+    plano = { 'chave' => 'completo', 'nome' => 'Completo', 'selecao' => { 'roubo-e-furto' => 'theft-total-loss' }, 'precos' => precos }
     Autonomia::Agents::CotacaoDeAuto.create!(account: account, conversation: conversation, agent: agent, quote_id: JustosCotacaoAuto::QUOTE_ID,
                                              chave_do_pedido: 'pedido-teste', expira_em: expira_em, planos: [plano], proposta: proposta)
   end
@@ -1220,7 +1272,18 @@ onde=#{e[:onde]} motivo=#{motivo} faltando=#{campos} detalhe=#{Regexp.escape(e[:
     { 'plano_base' => plano_base, 'coberturas' => { 'carro_reserva' => '30' } }
   end
 
-  # A simulação ou a escolha do plano pelo `Bound`, com o acesso à Justos conferido (nenhum gatilho chega à Justos).
+  # #3273 (T14): a proposta com os dados de contato fictícios e o resumo confirmado.
+  def proposta_auto(**troca)
+    { 'plano' => 'completo', 'parcelas' => 1, 'email' => 'cliente@exemplo.test', 'telefone' => '31999990000',
+      'inicio_vigencia' => nil, 'cliente_confirmou_resumo' => true }.merge(troca.transform_keys(&:to_s))
+  end
+
+  def proposta_do_auto
+    Autonomia::Agents::Tools::Native::GerarPropostaSeguroAuto
+  end
+
+  # A simulação, a escolha do plano ou a proposta pelo `Bound`, com o acesso à Justos conferido (nenhum gatilho chega à
+  # Justos).
   def depois_da_cotacao_auto(ferramenta, argumentos, entrega: delivery)
     acesso_justos(agent)
     bound_para(ferramenta).execute({ 'name' => ferramenta.slug, 'arguments' => argumentos.to_json }, delivery: entrega)
