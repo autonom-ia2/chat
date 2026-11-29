@@ -188,13 +188,21 @@ RSpec.describe Autonomia::Agents::Operate::CartoesAntesDaFala do
       end
     end
 
+    # CI 226bb57acb: o turno com o PDF vai sempre pela cadeia (correção 1), e a entrega em pedaços deixa a guarda do turno
+    # superado para o pedaço (`ChunkedDeliveryJob#motivo_da_parada`), como em todo agente com humanização: o Responder
+    # agenda a cadeia (`:replied` sem mensagem) e o pedaço 0 para antes do PDF. O `:silenced` que este spec esperava era o
+    # do caminho clássico, de antes da correção 1.
     it 'turno descartado (o cliente escreveu durante a IA): nem o PDF nem a resposta, e o descarte fica registrado' do
       responde('Seguem as opções.', [entrega.cartao(cotacao_de_auto)], superada_por: mensagem_do_cliente('é outro carro'))
 
-      expect(perform.status).to eq(:silenced)
+      outcome = perform
+      expect(outcome.status).to eq(:replied)
+      expect(outcome.message).to be_nil
+      rodar_o_proximo
+
       expect(enviadas).to be_empty
       expect(jobs_da_cadeia).to be_empty
-      expect(linhas.sole).to include("conv=#{conversation.id}", "msg=#{pergunta.id}", 'motivo=turno_superado')
+      expect(linhas.sole).to include("conv=#{conversation.id}", "msg=#{pergunta.id}", 'motivo=turno_mudou')
     end
 
     it 'retry de um turno já respondido com só o cartão antes: nenhum descarte ja_respondido' do
