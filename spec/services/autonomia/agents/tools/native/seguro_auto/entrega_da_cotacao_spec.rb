@@ -143,5 +143,14 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroAuto::EntregaDaCotacao do
 
       expect(described_class.saiu?(cotacao)).to be(false)
     end
+
+    # Requisito do T11 aprovado (aplicado no T12): com responsável na conversa o PDF vira nota privada, que nunca chega ao
+    # cliente. A repetição da cotação tem de marcar o cartão de novo, e não responder "já enviado".
+    it 'postado como nota privada (conversa com responsável): false' do
+      conversa.update!(assignee: create(:user, account: account))
+
+      expect(entrega.postar!.private).to be(true)
+      expect(described_class.saiu?(cotacao)).to be(false)
+    end
   end
 end

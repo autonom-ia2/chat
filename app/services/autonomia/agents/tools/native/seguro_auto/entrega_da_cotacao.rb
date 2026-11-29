@@ -58,7 +58,8 @@ class Autonomia::Agents::Tools::Native::SeguroAuto::EntregaDaCotacao
       [cotacao.gravado.to_h['gravacao'], cotacao.pdf.to_h['gravacao']].all? { |atual| atual.to_s == gravacao.to_s }
     end
 
-    # O PDF guardado, válido para a gravação atual, já está na conversa (postado e não falhou)? false sem PDF guardado.
+    # O PDF guardado, válido para a gravação atual, já chegou ao cliente (postado, não falhou e não é nota privada: a nota
+    # privada nunca sai para ele; requisito do T11 aprovado, aplicado no T12)? false sem PDF guardado.
     # Reconhece pelo blob: o mesmo plano regravado sem PDF novo mantém o blob e o PDF entregue segue valendo; outro PDF
     # (outro plano, ou PDF novo) é outro blob. O `LIKE` é a peneira (`content_attributes` em produção é JSON dentro de
     # texto); quem decide são os atributos.
@@ -67,7 +68,7 @@ class Autonomia::Agents::Tools::Native::SeguroAuto::EntregaDaCotacao
       return false unless pdf['blob_id'] && pdf['gravacao'] && da_gravacao_atual?(cotacao, pdf['gravacao'])
 
       cotacao.conversation.messages.outgoing.where(sender_type: 'AgentBot').where('content_attributes::text LIKE ?', "%#{CHAVE}%")
-             .any? { |message| !message.failed? && da_mensagem?(message, cotacao.id, pdf['blob_id']) }
+             .any? { |message| !message.failed? && !message.private? && da_mensagem?(message, cotacao.id, pdf['blob_id']) }
     end
 
     def da_mensagem?(message, cotacao_id, blob_id)

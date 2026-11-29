@@ -75,7 +75,9 @@ module Autonomia::Agents::Tools::Registry
     Autonomia::Agents::Tools::Native::SituacaoDoPagamento,
     Autonomia::Agents::Tools::Native::SegundaViaDoVoucher,
     # #3249 — as coberturas dos planos pelo catálogo, antes da cotação.
-    Autonomia::Agents::Tools::Native::CoberturasDosPlanos
+    Autonomia::Agents::Tools::Native::CoberturasDosPlanos,
+    # #3273 — o agente contratado Seguro Auto Justos: a cotação anual.
+    Autonomia::Agents::Tools::Native::CotarSeguroAuto
   ].freeze
 
   TOOLS = (DE_ATENDIMENTO + DO_GUIA + DO_CONTRATADO).freeze

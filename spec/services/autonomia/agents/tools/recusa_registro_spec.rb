@@ -13,6 +13,8 @@ require 'rails_helper'
 # PROVA POR MUTAÇÃO (10/09/2026): `Rails.logger.debug` no lugar de `info` no registrador derruba
 # todos os exemplos; apagar uma entrada da tabela reprova "saída sem gatilho".
 RSpec.describe Autonomia::Agents::Tools::Recusa do
+  include JustosCotacaoAuto
+
   let(:account) do
     create(:account, internal_attributes: { 'autonomia_agents_enabled' => true, 'autonomia_insurance_enabled' => true })
   end
@@ -924,6 +926,63 @@ onde=#{e[:onde]} motivo=#{motivo} faltando=#{campos} detalhe=#{Regexp.escape(e[:
             .tratar_proposta(erro, acao: 'gerar_proposta_seguro_auto', agent: agent, conversation: conversation, cotacao_id: 1)
         }
       },
+      # #3273 (T12): as recusas da cotação do Seguro Auto Justos, pelo `Bound` e com a Justos por WebMock. A `Falta` das
+      # peças vira recusa por código literal, uma saída por motivo (T10 correção 2).
+      'cotar_seguro_auto.rb#call#1' => {
+        espera: { motivo: 'cotacao_auto_sem_conversa', slug: 'cotar_seguro_auto', conversa: '-' },
+        dispara: -> { cotar_auto(pedido_completo_auto, entrega: nil) }
+      },
+      'cotar_seguro_auto.rb#call#2' => {
+        espera: { motivo: 'turno_superado', slug: 'cotar_seguro_auto' },
+        dispara: lambda {
+          Autonomia::Agents::Fase2.ligar!(account)
+          conversation.update!(additional_attributes: { Autonomia::Agents::Operate::ReplyJob::DEBOUNCE_KEY => { 'pending_message_id' => 78 } })
+          cotar_auto(pedido_completo_auto)
+        }
+      },
+      'cotar_seguro_auto.rb#recusar_falta#1' => {
+        espera: { motivo: 'versao_fipe', slug: 'cotar_seguro_auto', faltando: 'versao_fipe' },
+        dispara: lambda {
+          versoes = [{ 'fipe_code' => '1', 'description' => 'Versão A', 'fipe_price' => 50_000 },
+                     { 'fipe_code' => '2', 'description' => 'Versão B', 'fipe_price' => 60_000 }]
+          cotar_auto(pedido_completo_auto, veiculo: veiculo_auto(fipes_info: versoes))
+        }
+      },
+      'cotar_seguro_auto.rb#recusar_falta#2' => {
+        espera: { motivo: 'zero_km', slug: 'cotar_seguro_auto', faltando: 'zero_km' },
+        dispara: lambda {
+          ano = Time.zone.today.year
+          cotar_auto(pedido_completo_auto, veiculo: veiculo_auto(model_year: ano, manufacturing_year: ano))
+        }
+      },
+      'cotar_seguro_auto.rb#recusar_falta#3' => {
+        espera: { motivo: 'veiculo_nao_encontrado', slug: 'cotar_seguro_auto', faltando: 'placa' },
+        dispara: -> { cotar_auto(pedido_completo_auto, veiculo: 404) }
+      },
+      'cotar_seguro_auto.rb#recusar_falta#4' => {
+        espera: { motivo: 'veiculo_sem_fipe', slug: 'cotar_seguro_auto' },
+        dispara: -> { cotar_auto(pedido_completo_auto, veiculo: veiculo_auto(fipes_info: [])) }
+      },
+      'cotar_seguro_auto.rb#recusar_falta#5' => {
+        espera: { motivo: 'fora_do_perfil', slug: 'cotar_seguro_auto' },
+        dispara: -> { cotar_auto(pedido_completo_auto(fora_do_perfil: 'aplicativo')) }
+      },
+      'cotar_seguro_auto.rb#recusar_falta_do_pedido#1' => {
+        espera: { motivo: 'dados_da_cotacao_auto', slug: 'cotar_seguro_auto', faltando: 'cpf' },
+        dispara: -> { cotar_auto(pedido_completo_auto(cpf: nil)) }
+      },
+      'cotar_seguro_auto.rb#recusar_falta_do_pedido#2' => {
+        espera: { motivo: 'dados_do_segurado', slug: 'cotar_seguro_auto', faltando: 'nome,data_nascimento,sexo' },
+        dispara: -> { cotar_auto(pedido_completo_auto, pessoa: 404) }
+      },
+      'cotar_seguro_auto.rb#recusar_falta_do_pedido#3' => {
+        espera: { motivo: 'seguradora_anterior', slug: 'cotar_seguro_auto', faltando: 'seguradora_anterior_codigo' },
+        dispara: -> { cotar_auto(pedido_completo_auto(ja_tem_seguro: true, classe_de_bonus: 3, seguradora_anterior_codigo: 9999)) }
+      },
+      'cotar_seguro_auto.rb#recusar_falta_do_pedido#4' => {
+        espera: { motivo: 'plano_auto_inexistente', slug: 'cotar_seguro_auto', faltando: 'manter_plano' },
+        dispara: -> { cotar_auto(pedido_completo_auto(manter_plano: 'ajuste_9')) }
+      },
       # #3211: as recusas da cotação do Seguro Viagem, antes e depois da chamada à Universal.
       'cotar_seguro_viagem.rb#call#1' => {
         espera: { motivo: 'cotacao_sem_conversa', slug: 'cotar_seguro_viagem', conversa: '-' },
@@ -1106,6 +1165,21 @@ onde=#{e[:onde]} motivo=#{motivo} faltando=#{campos} detalhe=#{Regexp.escape(e[:
     stub_request(:get, "#{Autonomia::Seguradoras::Universal::Cliente.base_url}/v1/StatusPagamento/987654")
       .to_return(status: 200, body: { 'statusPagamento' => status }.to_json)
     bound_para(ferramenta).execute({ 'name' => ferramenta.slug, 'arguments' => '{}' }, delivery: entrega)
+  end
+
+  # #3273 (T12): a cotação do Seguro Auto pelo `Bound`, com o acesso à Justos conferido e a Justos por WebMock
+  # (`JustosCotacaoAuto`; `respostas` troca a do veículo ou a da pessoa).
+  def cotar_auto(argumentos, entrega: delivery, **respostas)
+    acesso_justos(agent)
+    with_modified_env(JUSTOS_TOKEN_URL: JustosCotacaoAuto::TOKEN_URL, JUSTOS_PDF_COTACAO_URL: JustosCotacaoAuto::PDF_URL) do
+      stub_justos(**respostas)
+      bound_para(Autonomia::Agents::Tools::Native::CotarSeguroAuto)
+        .execute({ 'name' => 'cotar_seguro_auto', 'arguments' => argumentos.to_json }, delivery: entrega)
+    end
+  end
+
+  def veiculo_auto(**troca)
+    justos_fixture('veiculo_placa').merge(troca.transform_keys(&:to_s))
   end
 
   # #3211: a cotação do Seguro Viagem pelo `Bound`, com o acesso conferido e a Universal respondendo pela fixture.
