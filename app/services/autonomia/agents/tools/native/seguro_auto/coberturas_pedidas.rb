@@ -10,10 +10,13 @@
 #   abaixo, o menor disponível); `maximo` usa o de maior ordem;
 # - assistências: true põe a opção da cotação, false tira;
 # - roubo e furto e assistência 24h estão sempre (são a base de todos os planos);
-# - o que não foi pedido segue o plano base.
+# - o que não foi pedido segue o plano base;
+# - valor fora do formato (texto, negativo, acima de `MAXIMO_EM_MIL`/`MAXIMO_DE_DIAS`) e peril cujas opções nenhuma
+#   está nas nossas tabelas (opção nova da Justos: a cobertura existe, só não sabemos medi-la) mantêm o da base.
 #
 # Todo pedido que não saiu igual vira um ajuste `{ 'cobertura', 'pedido' (como veio), 'usado' (rótulo) }`, para o
-# agente dizer o que trocou. Opção que a cotação não tem: `usado` nil e `motivo`. `maximo` atendido não é ajuste.
+# agente dizer o que trocou. Opção que a cotação não tem, ou que ficou a da base: `usado` nil e `motivo`. `maximo`
+# atendido não é ajuste.
 # A seleção devolvida não tem peril sem opção (chave fora), na forma de `plans[].coverages_selected` da própria API.
 module Autonomia::Agents::Tools::Native::SeguroAuto::CoberturasPedidas
   SeguroAuto = Autonomia::Agents::Tools::Native::SeguroAuto
@@ -21,6 +24,10 @@ module Autonomia::Agents::Tools::Native::SeguroAuto::CoberturasPedidas
   VALORES = { 'danos_materiais' => 'danos-materiais', 'danos_corporais' => 'danos-corporais',
               'danos_morais' => 'danos-morais', 'morte_e_invalidez' => 'morte-e-invalidez' }.freeze
   MIL = 1000
+  # Teto do pedido em mil reais (R$ 10 milhões) e em dias: acima disso é campo preenchido na unidade errada ("100000"
+  # para 100 mil), não pedido de verdade; vira fora do formato em vez de escolher a maior opção.
+  MAXIMO_EM_MIL = 10_000
+  MAXIMO_DE_DIAS = 365
 
   PERIL_DA_COLISAO = 'colisao-e-desastres-naturais'.freeze
   COLISAO = { 'perda_total' => 'collision-total-loss', 'majorada' => 'franquia-10', 'basica' => 'franquia-7.5',
@@ -44,6 +51,7 @@ module Autonomia::Agents::Tools::Native::SeguroAuto::CoberturasPedidas
   NAO = [false, 'false'].freeze
   INDISPONIVEL = 'não disponível para este carro'.freeze
   FORA_DO_FORMATO = 'pedido fora do formato da ferramenta'.freeze
+  OPCAO_NOVA = 'opção nova da Justos, mantida a do plano'.freeze
 
   module_function
 
@@ -81,11 +89,12 @@ module Autonomia::Agents::Tools::Native::SeguroAuto::CoberturasPedidas
   # Um campo pedido contra as opções de um peril. Cada regra devolve `{ peril:, slug:, ajuste: }`.
   Pedido = Struct.new(:campo, :peril, :pedido, :opcoes, :da_base) do
     def por_valor
-      por_medida(opcoes, ->(opcao) { BigDecimal(opcao['coverage_amount'].to_s, exception: false) || 0 }) { quantidade_pedida(MIL) }
+      medida = ->(opcao) { BigDecimal(opcao['coverage_amount'].to_s, exception: false) || 0 }
+      por_medida(opcoes, medida) { quantidade_pedida(MIL, MAXIMO_EM_MIL) }
     end
 
     def por_dias
-      por_medida(opcoes.select { |opcao| DIAS.key?(opcao['slug']) }, ->(opcao) { DIAS.fetch(opcao['slug']) }) { quantidade_pedida(1) }
+      por_tabela(DIAS) { quantidade_pedida(1, MAXIMO_DE_DIAS) }
     end
 
     def por_colisao
@@ -120,16 +129,24 @@ module Autonomia::Agents::Tools::Native::SeguroAuto::CoberturasPedidas
       escolha(usada, ajustada: medida.call(usada) != alvo)
     end
 
-    # O pedido vem em mil reais (danos: `unidade` MIL) ou em dias (carro reserva: `unidade` 1).
-    def quantidade_pedida(unidade)
+    # O pedido vem em mil reais (danos: `unidade` MIL) ou em dias (carro reserva: `unidade` 1); acima do `maximo`, nil.
+    def quantidade_pedida(unidade, maximo)
       numero = Integer(pedido.to_s, 10, exception: false)
-      numero * unidade unless numero.nil? || numero.negative?
+      numero * unidade unless numero.nil? || numero.negative? || numero > maximo
     end
 
     # Colisão e incêndio: o pedido é uma chave da tabela (`perda_total`, `reduzida`...), medida pela ordem de cobertura.
     def por_ordem(slugs_pedidos, ordem)
-      disponiveis = opcoes.select { |opcao| ordem.key?(opcao['slug']) }
-      por_medida(disponiveis, ->(opcao) { ordem.fetch(opcao['slug']) }) { ordem[slugs_pedidos[pedido.to_s]] }
+      por_tabela(ordem) { ordem[slugs_pedidos[pedido.to_s]] }
+    end
+
+    # Só as opções cujo slug está na `tabela` (slug => medida). Peril com opções, mas nenhuma conhecida, é opção nova da
+    # Justos: fica a da base (a cobertura existe), nunca "não disponível".
+    def por_tabela(tabela, &)
+      disponiveis = opcoes.select { |opcao| tabela.key?(opcao['slug']) }
+      return fora_do_formato(OPCAO_NOVA) if disponiveis.empty? && opcoes.any?
+
+      por_medida(disponiveis, ->(opcao) { tabela.fetch(opcao['slug']) }, &)
     end
 
     def escolha(opcao, ajustada: false)
@@ -141,9 +158,10 @@ module Autonomia::Agents::Tools::Native::SeguroAuto::CoberturasPedidas
       { peril: peril, slug: nil, ajuste: { 'cobertura' => campo, 'pedido' => pedido, 'usado' => nil, 'motivo' => INDISPONIVEL } }
     end
 
-    # Valor que a ferramenta não aceita (o esquema da ferramenta já barra; aqui não some em silêncio): fica o da base.
-    def fora_do_formato
-      { peril: peril, slug: da_base, ajuste: { 'cobertura' => campo, 'pedido' => pedido, 'usado' => nil, 'motivo' => FORA_DO_FORMATO } }
+    # Valor que a ferramenta não aceita (o esquema da ferramenta já barra; aqui não some em silêncio) ou opção que não
+    # sabemos medir: fica o da base.
+    def fora_do_formato(motivo = FORA_DO_FORMATO)
+      { peril: peril, slug: da_base, ajuste: { 'cobertura' => campo, 'pedido' => pedido, 'usado' => nil, 'motivo' => motivo } }
     end
   end
 end

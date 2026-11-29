@@ -3,7 +3,8 @@
 #
 # Chaves: os três planos prontos da Justos por igualdade exata do `name` (`roubo_e_furto`, `terceiros`, `completo`;
 # nome desconhecido vira `plano_N` pela posição), o `personalizado` (coberturas que o cliente pediu na cotação) e as
-# simulações `ajuste_1`, `ajuste_2`... (no máximo 10 guardadas; a mais velha sai, e o número nunca se repete).
+# simulações `ajuste_1`, `ajuste_2`... (no máximo 10 guardadas; a mais velha sai, menos a gravada/escolhida pelo
+# cliente, e o número nunca se repete).
 #
 # Dos `plans[]` da cotação só se leem `name` e `coverages_selected`: `price` e `annual_price` são o preço MENSAL (e o
 # mensal × 12). O preço de cada plano vem sempre de `Precos.de`.
@@ -34,8 +35,11 @@ module Autonomia::Agents::Tools::Native::SeguroAuto::PlanosDoAuto
   end
 
   # -> { 'plano', 'nome', 'preco_anual', 'a_vista', 'parcelado' => [{ 'de', 'ate', 'total', 'parcela' }], 'coberturas' }.
+  # Plano sem preço é resposta incompleta (nunca "R$ 0,00" nem `KeyError`): `indisponivel`, como `Precos.de`.
   def resumo_do_plano(plano, opcoes)
-    precos = plano.fetch('precos')
+    precos = plano['precos']
+    Autonomia::Seguradoras::Justos::Recortes.indisponivel! unless precos.is_a?(Hash)
+
     { 'plano' => plano['chave'], 'nome' => plano['nome'], 'preco_anual' => SeguroViagem::Dinheiro.brl(precos.fetch('total')),
       'a_vista' => SeguroViagem::Dinheiro.brl(precos.fetch('a_vista')), 'parcelado' => parcelado(precos),
       'coberturas' => SeguroAuto::RotulosDoAuto.da_selecao(plano['selecao'], opcoes) }
@@ -49,12 +53,14 @@ module Autonomia::Agents::Tools::Native::SeguroAuto::PlanosDoAuto
   end
 
   # -> [planos novos, chave]: a simulação entra como `ajuste_N` (N = o maior número já usado + 1) e, passando de 10
-  # simulações, a mais velha sai. A lista recebida não muda.
-  def com_ajuste(planos, plano)
+  # simulações, a mais velha sai. `preservar` é a chave do plano gravado/escolhido (`cotacao.gravado['chave']`): esse
+  # nunca sai, para `manter_plano` e `escolher` acharem o plano do cliente. A lista recebida não muda.
+  def com_ajuste(planos, plano, preservar: nil)
     chave = "#{PREFIXO_DO_AJUSTE}#{numeros_de_ajuste(planos).max.to_i + 1}"
     novos = Array(planos) + [plano.merge('chave' => chave)]
     ajustes = novos.select { |guardado| ajuste?(guardado['chave']) }
-    excesso = ajustes.first([ajustes.size - MAXIMO_DE_AJUSTES, 0].max)
+    removiveis = ajustes.reject { |guardado| guardado['chave'] == preservar }
+    excesso = removiveis.first([ajustes.size - MAXIMO_DE_AJUSTES, 0].max)
     [novos - excesso, chave]
   end
 

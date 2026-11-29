@@ -27,14 +27,27 @@ module Autonomia::Agents::Tools::Native::SeguroAuto::RotulosDoAuto
   module_function
 
   # -> ['Roubo e furto', 'Colisão perda total e parcial, franquia reduzida de R$ 7.596,55', 'Danos materiais R$ 100 mil',
-  # ...] na `ORDEM`. Peril ou slug que não conhecemos fica de fora: nunca mostramos slug ao cliente.
+  # ...] na `ORDEM`. Peril ou slug que não conhecemos fica de fora: nunca mostramos slug ao cliente (ver `sem_rotulo`).
   def da_selecao(selecao, opcoes)
     ORDEM.filter_map do |peril|
       slug = selecao.to_h[peril]
-      next if slug.nil?
-
-      da_opcao(peril, Array(opcoes.to_h[peril]).find { |opcao| opcao['slug'] == slug })
+      rotulo(peril, slug, opcoes) unless slug.nil?
     end
+  end
+
+  # -> [{ 'peril', 'slug' }] do que está na seleção (e no preço) mas ficou fora de `da_selecao` (peril novo da Justos,
+  # slug fora das tabelas ou das opções). Puro: quem chama (T12/T13) rastreia pelo método local do R-P9, só com peril e
+  # slug, para a cobertura que falta na lista não sumir sem ninguém saber.
+  def sem_rotulo(selecao, opcoes)
+    selecao.to_h.filter_map do |peril, slug|
+      { 'peril' => peril, 'slug' => slug } unless slug.nil? || rotulo(peril, slug, opcoes)
+    end
+  end
+
+  def rotulo(peril, slug, opcoes)
+    return nil unless ORDEM.include?(peril)
+
+    da_opcao(peril, Array(opcoes.to_h[peril]).find { |opcao| opcao['slug'] == slug })
   end
 
   # O rótulo de uma opção (`{ 'slug', 'coverage_amount', 'deductible' }`) do peril; nil sem opção ou sem rótulo.

@@ -47,6 +47,19 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroAuto::Precos do
     expect(described_class.de(annual)['faixas'].map { |faixa| faixa.values_at('de', 'ate') }).to eq([[1, 1], [3, 3]])
   end
 
+  it 'mesmo mês com dois totais: indisponível' do
+    annual = { 'total' => '300', 'installments' => [{ 'months' => 1, 'amount' => 300, 'total_amount' => 300 },
+                                                    { 'months' => 1, 'amount' => 290, 'total_amount' => 290 }] }
+
+    expect(codigo_do_erro { described_class.de(annual) }).to eq('indisponivel')
+  end
+
+  it 'mesmo mês repetido com os mesmos valores conta uma vez' do
+    parcela = { 'months' => 1, 'amount' => 300, 'total_amount' => 300 }
+
+    expect(described_class.de({ 'total' => '300', 'installments' => [parcela, parcela.dup] })['faixas'].size).to eq(1)
+  end
+
   it 'sem a parcela de 1 mês: indisponível' do
     annual = { 'total' => '300', 'installments' => [{ 'months' => 2, 'amount' => 150, 'total_amount' => 300 }] }
 

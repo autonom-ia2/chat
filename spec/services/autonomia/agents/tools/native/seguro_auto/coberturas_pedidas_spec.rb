@@ -118,6 +118,32 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroAuto::CoberturasPedidas d
                              'motivo' => described_class::FORA_DO_FORMATO }])
   end
 
+  it 'danos_materiais "100000" fica o da base com motivo fora do formato' do
+    selecao, ajustes = aplicar({ 'danos_materiais' => '100000', 'carro_reserva' => '1000' })
+
+    expect(selecao.values_at('danos-materiais', 'backup-car')).to eq(completo.values_at('danos-materiais', 'backup-car'))
+    expect(ajustes).to eq([{ 'cobertura' => 'danos_materiais', 'pedido' => '100000', 'usado' => nil, 'motivo' => described_class::FORA_DO_FORMATO },
+                           { 'cobertura' => 'carro_reserva', 'pedido' => '1000', 'usado' => nil, 'motivo' => described_class::FORA_DO_FORMATO }])
+  end
+
+  it 'slug de carro reserva desconhecido: mantém o da base, ajuste com motivo' do
+    novas = opcoes.merge('backup-car' => [{ 'slug' => 'backup-car-15days', 'coverage_amount' => 15, 'deductible' => 0 }])
+
+    selecao, ajustes = aplicar({ 'carro_reserva' => '30' }, opcoes: novas, base: completo.merge('backup-car' => 'backup-car-15days'))
+
+    expect(selecao['backup-car']).to eq('backup-car-15days')
+    expect(ajustes).to eq([{ 'cobertura' => 'carro_reserva', 'pedido' => '30', 'usado' => nil, 'motivo' => described_class::OPCAO_NOVA }])
+  end
+
+  it 'franquia nova que não está na tabela: mantém a colisão da base' do
+    novas = opcoes.merge('colisao-e-desastres-naturais' => [{ 'slug' => 'franquia-2.5', 'coverage_amount' => 0, 'deductible' => 1000 }])
+
+    selecao, ajustes = aplicar({ 'colisao' => 'reduzida' }, opcoes: novas)
+
+    expect(selecao['colisao-e-desastres-naturais']).to eq(completo['colisao-e-desastres-naturais'])
+    expect(ajustes.pluck('motivo')).to eq([described_class::OPCAO_NOVA])
+  end
+
   it 'exemplo 10: só o ajuste de danos materiais é dito' do
     selecao, ajustes = aplicar({ 'danos_materiais' => '300', 'colisao' => 'reduzida', 'vidros' => true, 'carro_reserva' => 'maximo' })
 

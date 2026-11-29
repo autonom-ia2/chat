@@ -39,6 +39,19 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroAuto::RotulosDoAuto do
     expect(described_class.da_selecao(selecao, opcoes)).to eq(['Roubo e furto'])
   end
 
+  it 'sem_rotulo devolve peril e slug que ficaram fora da lista, para o chamador rastrear' do
+    com_15_dias = opcoes.merge('backup-car' => opcoes['backup-car'] + [{ 'slug' => 'backup-car-15days', 'coverage_amount' => 15 }])
+    selecao = { 'roubo-e-furto' => 'theft-total-loss', 'backup-car' => 'backup-car-15days', 'peril-novo' => 'opcao-nova',
+                'danos-materiais' => 'material-999k' }
+
+    expect(described_class.da_selecao(selecao, com_15_dias)).to eq(['Roubo e furto'])
+    expect(described_class.sem_rotulo(selecao, com_15_dias)).to eq(
+      [{ 'peril' => 'backup-car', 'slug' => 'backup-car-15days' }, { 'peril' => 'peril-novo', 'slug' => 'opcao-nova' },
+       { 'peril' => 'danos-materiais', 'slug' => 'material-999k' }]
+    )
+    expect(described_class.sem_rotulo(completo, opcoes)).to eq([])
+  end
+
   it 'valor que não fecha em mil sai em reais' do
     expect(described_class.da_opcao('danos-morais', { 'slug' => 'moral-2500', 'coverage_amount' => 2500 }))
       .to eq('Danos morais R$ 2.500,00')

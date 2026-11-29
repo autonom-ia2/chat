@@ -11,6 +11,13 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroAuto::PlanosDoAuto do
     )
   end
 
+  def codigo_do_erro
+    yield
+    nil
+  rescue Autonomia::Seguradoras::Justos::Cliente::Erro => e
+    e.codigo
+  end
+
   it 'três planos com as chaves roubo_e_furto, terceiros e completo' do
     planos = described_class.prontos(cotacao)
 
@@ -49,6 +56,12 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroAuto::PlanosDoAuto do
     expect(resumo['coberturas']).to include('Danos materiais R$ 100 mil', 'Carro reserva de 7 dias')
   end
 
+  it 'plano sem precos: indisponivel, não KeyError' do
+    completo = described_class.prontos(cotacao).last
+
+    expect(codigo_do_erro { described_class.resumo([completo], cotacao['opcoes']) }).to eq('indisponivel')
+  end
+
   it 'simulação entra como ajuste_N sem mudar a lista recebida' do
     planos = [{ 'chave' => 'completo' }].freeze
 
@@ -64,5 +77,12 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroAuto::PlanosDoAuto do
     12.times { planos, = described_class.com_ajuste(planos, { 'nome' => 'Completo' }) }
 
     expect(planos.pluck('chave')).to eq(['completo'] + (3..12).map { |numero| "ajuste_#{numero}" })
+  end
+
+  it 'ajuste gravado não sai ao passar de 10' do
+    planos = [{ 'chave' => 'completo' }]
+    11.times { planos, = described_class.com_ajuste(planos, { 'nome' => 'Completo' }, preservar: 'ajuste_1') }
+
+    expect(planos.pluck('chave')).to eq(%w[completo ajuste_1] + (3..11).map { |numero| "ajuste_#{numero}" })
   end
 end

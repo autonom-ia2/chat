@@ -23,15 +23,26 @@ module Autonomia::Agents::Tools::Native::SeguroAuto::Precos
   end
 
   # As parcelas por número de meses, cada valor já em centavos. Parcela com número que não se lê é resposta estranha.
+  # O mesmo número de meses duas vezes (a API manda `payment_method` em cada parcela; existem cartão e Pix) só conta se
+  # os valores forem iguais: com valor diferente não há como saber qual vale, e preço trocado é tão ruim quanto
+  # preço faltando.
   def parcelas_de(annual)
-    lidas = Array(annual.to_h['installments']).map do |parcela|
-      parcela = parcela.to_h
-      { meses: Integer(parcela['months'].to_s, 10, exception: false), parcela: centavos(parcela['amount']),
-        total: centavos(parcela['total_amount']) }
-    end
+    lidas = Array(annual.to_h['installments']).map { |parcela| lida(parcela.to_h) }
     indisponivel! if lidas.any? { |parcela| parcela.value?(nil) }
 
-    lidas.uniq { |parcela| parcela[:meses] }.sort_by { |parcela| parcela[:meses] }
+    uma_por_meses(lidas).sort_by { |parcela| parcela[:meses] }
+  end
+
+  def uma_por_meses(lidas)
+    por_meses = lidas.group_by { |parcela| parcela[:meses] }.values
+    indisponivel! if por_meses.any? { |mesmos_meses| mesmos_meses.uniq.size > 1 }
+
+    por_meses.map(&:first)
+  end
+
+  def lida(parcela)
+    { meses: Integer(parcela['months'].to_s, 10, exception: false), parcela: centavos(parcela['amount']),
+      total: centavos(parcela['total_amount']) }
   end
 
   def faixas(parcelas)
