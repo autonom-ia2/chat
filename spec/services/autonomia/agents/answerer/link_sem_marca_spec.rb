@@ -29,8 +29,54 @@ RSpec.describe Autonomia::Agents::Answerer::LinkSemMarca do
   end
 
   it 'não leva a pontuação do texto para dentro da URL', :aggregate_failures do
-    expect(limpar('(https://exemplo.com/a?utm_source=openai)')).to eq('(https://exemplo.com/a)')
+    expect(limpar('Veja (https://exemplo.com/a?utm_source=openai), ok')).to eq('Veja https://exemplo.com/a, ok')
     expect(limpar('Acesse https://exemplo.com/a?utm_source=openai.')).to eq('Acesse https://exemplo.com/a.')
+  end
+
+  # #3279: a citação da busca chegava ao WhatsApp como "(https://...)" no fim da frase ou num balão sozinho.
+  it 'a citação da busca vira o endereço puro, sem os parênteses', :aggregate_failures do
+    citacao = 'Até 12 vezes por ano. ([justos.com.br](https://www.justos.com.br/seguro-anual?utm_source=openai))'
+
+    expect(limpar(citacao)).to eq('Até 12 vezes por ano. https://www.justos.com.br/seguro-anual')
+    expect(limpar('(https://atendimento.justos.com.br/hc/pt-br/articles/1-Como)')).to eq('https://atendimento.justos.com.br/hc/pt-br/articles/1-Como')
+    expect(limpar('Uma (https://a.com/x) e outra (https://b.com/y).')).to eq('Uma https://a.com/x e outra https://b.com/y.')
+  end
+
+  # #3279: no contratado com a busca limitada, a instrução diz onde o link vai; a citação automática some inteira.
+  it 'com sem_citacao, a citação da busca some com o espaço antes, e o link escrito pelo agente fica', :aggregate_failures do
+    citacao = 'Até 12 vezes por ano. ([justos.com.br](https://www.justos.com.br/seguro-anual?utm_source=openai))'
+
+    expect(described_class.limpar(citacao, sem_citacao: true)).to eq('Até 12 vezes por ano.')
+    expect(described_class.limpar('Frase ([a.com](https://a.com/x)). Outra.', sem_citacao: true)).to eq('Frase. Outra.')
+    expect(described_class.limpar("Está aqui:\nhttps://www.justos.com.br/x", sem_citacao: true))
+      .to eq("Está aqui:\nhttps://www.justos.com.br/x")
+    expect(described_class.limpar('Nota [b](https://b.com/y?utm_source=openai) fim', sem_citacao: true)).to eq('Nota https://b.com/y fim')
+  end
+
+  it 'com sem_citacao, a citação que a frase anuncia com dois-pontos vira o link na linha de baixo', :aggregate_failures do
+    anunciada = 'Está na central de ajuda da Justos: ([justos.com.br](https://www.justos.com.br/x?utm_source=openai))'
+
+    expect(described_class.limpar(anunciada, sem_citacao: true)).to eq("Está na central de ajuda da Justos:\nhttps://www.justos.com.br/x")
+    expect(described_class.limpar("Veja: ([a](https://a.com/x))\n\nQuer seguir?", sem_citacao: true))
+      .to eq("Veja:\nhttps://a.com/x\n\nQuer seguir?")
+  end
+
+  it 'com sem_citacao, a citação sozinha na linha fica como o endereço puro', :aggregate_failures do
+    expect(described_class.limpar("Texto.\n\n([a](https://a.com/x?utm_source=openai))", sem_citacao: true))
+      .to eq("Texto.\n\nhttps://a.com/x")
+    expect(described_class.limpar('([a](https://a.com/x))', sem_citacao: true)).to eq('https://a.com/x')
+    expect(described_class.limpar('Leia em: ([a](https://a.com/x)).', sem_citacao: true)).to eq("Leia em:\nhttps://a.com/x.")
+    expect(described_class.limpar("Veja: ([a](https://a.com/x)) \nFim", sem_citacao: true)).to eq("Veja:\nhttps://a.com/x \nFim")
+    expect(described_class.limpar("Frase ([a](https://a.com/x))\nOutra", sem_citacao: true)).to eq("Frase\nOutra")
+  end
+
+  it 'mantém o parêntese que tem texto além do endereço', :aggregate_failures do
+    expect(limpar('Detalhes (veja https://a.com/x) aqui')).to eq('Detalhes (veja https://a.com/x) aqui')
+    expect(limpar('Sem fechar (https://a.com/x e segue')).to eq('Sem fechar (https://a.com/x e segue')
+    expect(limpar('site(https://a.com/x)texto')).to eq('site(https://a.com/x)texto')
+    expect(limpar('veja a](https://a.com/x) fim')).to eq('veja a](https://a.com/x) fim')
+    expect(limpar('(https://x.com/Foo_(bar) e mais)')).to eq('(https://x.com/Foo_(bar) e mais)')
+    expect(limpar('(https://x.com/Foo_(bar))')).to eq('(https://x.com/Foo_(bar))')
   end
 
   it 'deixa intacto o texto sem URL', :aggregate_failures do

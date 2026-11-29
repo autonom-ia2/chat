@@ -121,8 +121,9 @@ module Autonomia::Agents::Tools::Native::SeguroAuto::FalhasDoAuto
   def nota_fora_do_perfil(conversation:, motivo:)
     raise ArgumentError, "motivo fora do perfil desconhecido: #{motivo}" unless MOTIVOS_DO_PERFIL.include?(motivo)
 
-    texto = I18n.t("#{NOTAS}.fora_do_perfil", motivo: I18n.t("#{PERFIS}.#{motivo}"))
-    Autonomia::Insurance::NotaNaHora.postar(conversation, texto, chave: "justos:fora_do_perfil:#{conversation&.id}")
+    Autonomia::Insurance::NotaNaHora.postar(conversation, chave: "justos:fora_do_perfil:#{conversation&.id}") do
+      I18n.t("#{NOTAS}.fora_do_perfil", motivo: I18n.t("#{PERFIS}.#{motivo}"))
+    end
   end
 
   def recusado(acao, agent, conversation)
@@ -159,8 +160,9 @@ module Autonomia::Agents::Tools::Native::SeguroAuto::FalhasDoAuto
   # mensagem da Justos é texto livre e não vai à nota. Sem status (o pedido nem saiu), a nota diz isso.
   def proposta_recusada(erro, acao, agent, conversation, cotacao_id)
     chave = ['justos', 'proposta_recusada', acao, conversation&.id, cotacao_id].compact.join(':')
-    codigo = erro.status&.to_s || I18n.t("#{NOTAS}.sem_codigo")
-    Autonomia::Insurance::NotaNaHora.postar(conversation, I18n.t("#{NOTAS}.proposta_recusada", codigo: codigo), chave: chave)
+    Autonomia::Insurance::NotaNaHora.postar(conversation, chave: chave) do
+      I18n.t("#{NOTAS}.proposta_recusada", codigo: erro.status&.to_s || I18n.t("#{NOTAS}.sem_codigo"))
+    end
     Autonomia::Agents::Tools::Recusa.registrar('proposta_recusada', slug: acao, agente: agent, conversa: conversation&.id,
                                                                     detalhe: erro.status&.to_s)
     TEXTO_PROPOSTA_RECUSADA
@@ -170,7 +172,7 @@ module Autonomia::Agents::Tools::Native::SeguroAuto::FalhasDoAuto
   # (`proposta_ja_gerada`); a nota diz que só a equipe cancela a outra pelo portal. Uma nota por cotação.
   def proposta_ativa(erro, acao, agent, conversation, cotacao_id)
     chave = ['justos', 'proposta_ativa_na_justos', acao, conversation&.id, cotacao_id].compact.join(':')
-    Autonomia::Insurance::NotaNaHora.postar(conversation, I18n.t("#{NOTAS}.proposta_ativa_na_justos"), chave: chave)
+    Autonomia::Insurance::NotaNaHora.postar(conversation, chave: chave) { I18n.t("#{NOTAS}.proposta_ativa_na_justos") }
     Autonomia::Agents::Tools::Recusa.registrar('proposta_ativa_na_justos', slug: acao, agente: agent, conversa: conversation&.id,
                                                                            detalhe: erro.status&.to_s)
     TEXTO_PROPOSTA_ATIVA
@@ -188,7 +190,7 @@ module Autonomia::Agents::Tools::Native::SeguroAuto::FalhasDoAuto
   # marcador do convert (`gerar_proposta_seguro_auto`, T14) são a mesma nota.
   def avisar_proposta_incerta(acao:, conversation:, cotacao_id:)
     chave = ['justos', 'proposta_incerta', acao, conversation&.id, cotacao_id].compact.join(':')
-    Autonomia::Insurance::NotaNaHora.postar(conversation, I18n.t("#{NOTAS}.proposta_incerta"), chave: chave)
+    Autonomia::Insurance::NotaNaHora.postar(conversation, chave: chave) { I18n.t("#{NOTAS}.proposta_incerta") }
   end
 
   # Como na conferência recusada: o login recusado não guarda o que ele podia antes. Melhor esforço dentro de uma
@@ -201,8 +203,9 @@ module Autonomia::Agents::Tools::Native::SeguroAuto::FalhasDoAuto
 
   # Uma nota por conversa e ação: a mesma falha na mesma conversa vira uma só.
   def nota(conversation, falha, acao)
-    Autonomia::Insurance::NotaNaHora.postar(conversation, I18n.t("#{NOTAS}.#{falha}"),
-                                            chave: "justos:#{falha}:#{acao}:#{conversation&.id}")
+    Autonomia::Insurance::NotaNaHora.postar(conversation, chave: "justos:#{falha}:#{acao}:#{conversation&.id}") do
+      I18n.t("#{NOTAS}.#{falha}")
+    end
   end
 
   private_class_method :recusado, :indisponivel, :invalido, :modificado, :proposta_recusada, :proposta_ativa, :proposta_incerta,

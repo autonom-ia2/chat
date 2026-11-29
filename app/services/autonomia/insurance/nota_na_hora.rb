@@ -15,9 +15,14 @@ module Autonomia::Insurance::NotaNaHora
 
   module_function
 
-  # -> a nota criada, ou nil (sem texto, sem conversa, ou já postada).
-  def postar(conversation, texto, chave:)
-    return if texto.blank? || conversation.blank?
+  # -> a nota criada, ou nil (sem texto, sem conversa, ou já postada). Com bloco, o texto é o que o bloco devolve no
+  # idioma da conta (#3279): a nota roda em job, onde o `I18n.t` sozinho sai no idioma padrão (inglês), e a equipe da
+  # conta brasileira lia "Outside the Justos profile". Quem passa o texto pronto já o traduziu.
+  def postar(conversation, texto = nil, chave:, &no_idioma)
+    return if conversation.blank?
+
+    texto = texto_da_nota(conversation, texto, &no_idioma)
+    return if texto.blank?
 
     # O lock é numa cópia lida agora: a conversa do turno pode ter atributos alterados em memória, e o Rails recusa
     # travar registro com mudança não gravada.
@@ -29,6 +34,12 @@ module Autonomia::Insurance::NotaNaHora
   rescue StandardError => e
     Rails.logger.warn("[autonomia][insurance] nota_na_hora_falhou conv=#{conversation&.id} #{e.class}")
     nil
+  end
+
+  def texto_da_nota(conversation, texto, &no_idioma)
+    return texto unless no_idioma
+
+    I18n.with_locale(conversation.account&.locale.presence || I18n.default_locale, &no_idioma)
   end
 
   # O `content_attributes` é `store` (texto serializado): o `LIKE` é a peneira barata, e quem decide é a comparação
@@ -50,5 +61,5 @@ module Autonomia::Insurance::NotaNaHora
     ).perform
   end
 
-  private_class_method :postada?, :criar
+  private_class_method :texto_da_nota, :postada?, :criar
 end

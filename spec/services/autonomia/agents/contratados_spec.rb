@@ -180,6 +180,15 @@ RSpec.describe Autonomia::Agents::Contratados do
       )
       expect(modelo[:pasta].join(modelo[:arquivo])).to be_file
     end
+
+    # #3279: a busca sem limite trazia artigo do Portal do Corretor e matéria de imprensa ao cliente.
+    it 'a busca na web do Justos fica nos sites oficiais; a Bia e o agente comum seguem sem limite', :aggregate_failures do
+      agente = ->(modelo) { Autonomia::Agents::Agent.new(account: account, config: { 'contratado' => { 'modelo' => modelo } }) }
+
+      expect(described_class.sites_da_busca(agente.call(justos))).to eq(%w[justos.com.br susep.gov.br])
+      expect(described_class.sites_da_busca(agente.call('seguro_viagem_universal'))).to be_nil
+      expect(described_class.sites_da_busca(Autonomia::Agents::Agent.new(account: account, config: {}))).to be_nil
+    end
   end
 
   it 'os slugs do catálogo existem no Registry' do

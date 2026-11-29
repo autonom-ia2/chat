@@ -218,6 +218,15 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroAuto::FalhasDoAuto do
       end
     end
 
+    # #3279: a nota roda em job, onde o idioma é o padrão (inglês); a equipe da conta brasileira lia a nota em inglês.
+    it 'sai no idioma da conta, não no padrão do job' do
+      account.update!(locale: 'pt_BR')
+
+      I18n.with_locale(:en) { described_class.nota_fora_do_perfil(conversation: conversa, motivo: 'aplicativo') }
+
+      expect(notas.pluck(:content)).to eq(['Fora do perfil Justos: uso por aplicativo. O agente não cotou e passou a conversa para a equipe.'])
+    end
+
     it 'motivo desconhecido é erro de programação' do
       expect { described_class.nota_fora_do_perfil(conversation: conversa, motivo: 'outro') }.to raise_error(ArgumentError)
     end

@@ -111,12 +111,13 @@ module Autonomia::Agents::Tools::Native::SeguroViagem::Falhas
   # Uma por cotação (`onde`: ação, conversa e cotação): a mesma recusa repetida na mesma cotação não duplica; a cotação
   # nova (o cliente cotou de novo) tem nota nova.
   def nota_da_compra_recusada(conversation, carrinhos, onde)
-    texto = if carrinhos.empty?
-              I18n.t("#{NOTAS}.compra_recusada")
-            else
-              I18n.t("#{NOTAS}.compra_recusada_com_anterior", carrinhos: carrinhos.join(', '))
-            end
-    Autonomia::Insurance::NotaNaHora.postar(conversation, texto, chave: "universal:compra_recusada:#{onde}")
+    Autonomia::Insurance::NotaNaHora.postar(conversation, chave: "universal:compra_recusada:#{onde}") do
+      if carrinhos.empty?
+        I18n.t("#{NOTAS}.compra_recusada")
+      else
+        I18n.t("#{NOTAS}.compra_recusada_com_anterior", carrinhos: carrinhos.join(', '))
+      end
+    end
   end
 
   # Como na conferência recusada (`ConferirAcesso`): o login recusado não guarda o que ele podia antes.
@@ -128,8 +129,9 @@ module Autonomia::Agents::Tools::Native::SeguroViagem::Falhas
 
   # Uma nota por conversa e ação: a assinatura não tem o turno, então a mesma falha na mesma conversa vira uma só.
   def nota(conversation, falha, acao)
-    Autonomia::Insurance::NotaNaHora.postar(conversation, I18n.t("#{NOTAS}.#{falha}"),
-                                            chave: "universal:#{falha}:#{acao}:#{conversation&.id}")
+    Autonomia::Insurance::NotaNaHora.postar(conversation, chave: "universal:#{falha}:#{acao}:#{conversation&.id}") do
+      I18n.t("#{NOTAS}.#{falha}")
+    end
   end
 
   private_class_method :recusado, :indisponivel, :invalido, :compra_recusada, :nota_da_compra_recusada, :marcar_recusado, :nota

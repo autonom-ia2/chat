@@ -101,7 +101,8 @@ module Autonomia::Agents::Tools::Native::SeguroAuto::PropostaNoMesmoCarro
   # A nota "o cliente pediu mudança depois da proposta" (outro plano no `escolher`, outro dado na proposta: o texto serve
   # aos dois, T13 correção 1), uma por conversa e cotação com proposta (`NotaNaHora` não levanta).
   def avisar_equipe(conversation:, com_proposta:)
-    Autonomia::Insurance::NotaNaHora.postar(conversation, I18n.t("#{NOTAS}.proposta_ja_gerada"),
-                                            chave: "justos:proposta_ja_gerada:#{conversation.id}:#{com_proposta.id}")
+    Autonomia::Insurance::NotaNaHora.postar(conversation, chave: "justos:proposta_ja_gerada:#{conversation.id}:#{com_proposta.id}") do
+      I18n.t("#{NOTAS}.proposta_ja_gerada")
+    end
   end
 end
