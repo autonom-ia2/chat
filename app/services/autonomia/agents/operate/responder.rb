@@ -280,7 +280,7 @@ module Autonomia
         # ROLLBACK e descartaria a mensagem recém-postada. Computa-se o Result numa variável.
         def classic_deliver(result)
           outcome = @conversation.with_lock do
-            parada_na_hora_de_postar || Result.replied(post_reply!(result.reply, result.interacao, cartoes: marca_dos_cartoes))
+            parada_na_hora_de_postar || Result.replied(post_texto!(result))
           end
 
           # Fase F (ADITIVO/best-effort): só registra quando uma resposta NOVA foi postada
@@ -293,6 +293,22 @@ module Autonomia
             )
           end
           outcome
+        end
+
+        # Sob o lock, depois das guardas: o cartão `antes` do turno (T11) e a resposta em texto.
+        def post_texto!(result)
+          postar_cartoes_antes!
+          post_reply!(result.reply, result.interacao, cartoes: marca_dos_cartoes)
+        end
+
+        # T11 (#3273): os cartões `posicao: 'antes'` (o PDF da cotação de auto) saem sob o lock, logo antes da 1ª mensagem
+        # da resposta (`CartoesAntesDaFala`). Sem eles (todo agente que não é o contratado Justos), nada: nem consulta.
+        def postar_cartoes_antes!
+          antes = ::Autonomia::Agents::Operate::CartoesDoTurno.antes(@delivery)
+          return if antes.empty?
+
+          ::Autonomia::Agents::Operate::CartoesAntesDaFala.postar!(conversation: @conversation, cartoes: antes, agent_id: @agent.id,
+                                                                   sender_id: @agent_inbox.agent_bot_id, msg: @reply_to_message_id)
         end
 
         # #1479 F3: os cartões marcados no turno, para a âncora gravar (`CartoesDoTurno.marca`). {} sem cartão.
@@ -384,10 +400,12 @@ module Autonomia
         end
 
         # Sem áudio (falha na síntese) -> o texto, que vira a âncora dos cartões. -> a mensagem de áudio ou a de texto.
+        # T11: o cartão `antes` sai antes de um ou de outro.
         def post_voz_ou_texto!(audio, result)
-          return post_voz!(audio, result.interacao) if audio.present?
+          return post_texto!(result) if audio.blank?
 
-          post_reply!(result.reply, result.interacao, cartoes: marca_dos_cartoes)
+          postar_cartoes_antes!
+          post_voz!(audio, result.interacao)
         end
 
         # -> bytes (opus) ou nil. NUNCA loga o texto. Fail-safe (qualquer erro -> nil -> fallback texto).
@@ -460,7 +478,8 @@ module Autonomia
           # nunca engole a resposta silenciosamente.
           return classic_deliver(result) if chunks.empty?
 
-          chunks = ::Autonomia::Agents::Operate::RitmoDoCanal.para(com_os_cartoes_no_ultimo(chunks), agent: @agent, conversation: @conversation)
+          chunks = com_os_cartoes_antes_no_primeiro(com_os_cartoes_no_ultimo(chunks))
+          chunks = ::Autonomia::Agents::Operate::RitmoDoCanal.para(chunks, agent: @agent, conversation: @conversation)
           # Quantos pedaços a cadeia vai postar. A entrega ASSÍNCRONA espera esse número aparecer
           # antes de publicar, para não se intercalar no meio da frase que o agente ainda está
           # "digitando" (a cadeia pode durar até 90s).
@@ -485,6 +504,12 @@ module Autonomia
 
           ultimo = chunks.last
           chunks[0...-1] + [ultimo.merge('marca' => ultimo['marca'].to_h.merge(referencias))]
+        end
+
+        # T11 (#3273): as REFERÊNCIAS dos cartões `antes` (o PDF da cotação de auto) vão na `marca` do 1º pedaço; o
+        # ChunkedDeliveryJob os posta sob o lock dele, logo antes. Sem cartão `antes`, os pedaços como vieram.
+        def com_os_cartoes_antes_no_primeiro(chunks)
+          ::Autonomia::Agents::Operate::CartoesAntesDaFala.no_primeiro_pedaco(chunks, ::Autonomia::Agents::Operate::CartoesDoTurno.antes(@delivery))
         end
 
         # #2154: a cadeia de pedaços assume a marca do turno (Operate::TurnoEmCurso), ANTES de ser agendada: renova com o

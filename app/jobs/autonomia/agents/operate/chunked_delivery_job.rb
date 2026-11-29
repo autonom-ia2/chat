@@ -68,6 +68,7 @@ module Autonomia
           # dono refaz o turno (nunca "já postado", o retry de um pedaço que entrou).
           if motivo
             descartar_cartoes(conversation, agent_inbox, reply_to_message_id, chunks, motivo)
+            descartar_cartoes_antes(conversation, agent_inbox, reply_to_message_id, chunk, motivo) if index.zero? # T11
             reenfileirar_cartoes(conversation, agent_inbox, reply_to_message_id, chunks, index) if motivo == :ja_postado
             return parou(conversation, agent_inbox, reply_to_message_id, index, meta, motivo)
           end
@@ -207,6 +208,7 @@ module Autonomia
         # -> [a Message postada, nil] ou [nil, motivo] quando não postou (:turno_mudou, :dono_mudou, :ja_postado).
         # #3225: o 1º pedaço grava as mensagens que o turno leu no meio (as do meta), na mesma transação.
         # #3258: e o pedaço do comparativo, o comparativo segurado (`com_o_comparativo_segurado`), também na mesma transação.
+        # T11 (#3273): o 1º pedaço posta, logo antes dele e na mesma transação, os cartões `antes` cujas referências leva.
         def post_chunk!(conversation, agent_inbox, reply_to_message_id, index, chunk, meta = {})
           posted = nil
           motivo = nil
@@ -218,6 +220,7 @@ module Autonomia
             lidas = index.zero? ? Array(meta['lidas_no_turno']) : []
             if motivo.nil?
               pedaco = com_o_comparativo_segurado(conversation, agent_inbox, reply_to_message_id, chunk, meta)
+              postar_cartoes_antes(conversation, agent_inbox, reply_to_message_id, chunk) if index.zero? # T11: o PDF antes do 1º
               posted = build_message!(conversation, agent_inbox, reply_to_message_id, index, pedaco, lidas)
             end
           end
@@ -241,7 +244,8 @@ module Autonomia
                 **{ RichMessages::KEY => chunk['rich_message'] }.compact,
                 # #1479 F2: a marca do pedido de localização (`Interacao.nos_pedacos`); F3: os cartões, resolvidos agora.
                 **::Autonomia::Agents::Operate::CartoesDoTurno.marca_resolvida(
-                  chunk['marca'].to_h, agent: agent_inbox.agent, conversation_id: conversation.id, msg: reply_to_message_id
+                  chunk['marca'].to_h.except(::Autonomia::Agents::Operate::CartoesAntesDaFala::NO_PRIMEIRO_PEDACO),
+                  agent: agent_inbox.agent, conversation_id: conversation.id, msg: reply_to_message_id
                 ),
                 **::Autonomia::Agents::Operate::LeituraNoTurno.marca(lidas)
               }
