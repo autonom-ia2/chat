@@ -20,9 +20,10 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroAuto::EntregaDaCotacao do
   let(:blob) { novo_blob }
   let(:atributos) { { 'autonomia_agent_id' => agent.id, 'autonomia_cartao_token' => 'mensagem:1:cartao:cotacao_auto:1:3' } }
 
-  def novo_blob
+  def novo_blob(metadata: marca, criado_ha: nil)
     ActiveStorage::Blob.create_and_upload!(io: StringIO.new("%PDF-1.4\n%%EOF\n"), filename: 'cotacao-seguro-auto.pdf',
-                                           content_type: 'application/pdf', identify: false, metadata: marca)
+                                           content_type: 'application/pdf', identify: false, metadata: metadata)
+                       .tap { |novo| novo.update!(created_at: criado_ha.ago) if criado_ha }
   end
 
   def entrega(conversation: conversa)
@@ -89,6 +90,18 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroAuto::EntregaDaCotacao do
       conversa.update!(assignee: create(:user, account: account))
 
       expect(entrega.postar!.private).to be(true)
+    end
+  end
+
+  describe '.blobs_sem_mensagem' do
+    it 'só os blobs da finalidade dele, sem anexo e mais velhos que o corte' do
+      velho = novo_blob(criado_ha: 31.minutes)
+      novo_blob(criado_ha: 10.minutes)
+      anexado = novo_blob(criado_ha: 31.minutes)
+      entrega.criar(anexado)
+      novo_blob(criado_ha: 31.minutes, metadata: Autonomia::Agents::Tools::EntregaDeArquivo.marca(run_id: nil, finalidade: 'voucher_do_turno'))
+
+      expect(described_class.blobs_sem_mensagem(antes_de: 30.minutes.ago, limite: 10)).to contain_exactly(velho)
     end
   end
 

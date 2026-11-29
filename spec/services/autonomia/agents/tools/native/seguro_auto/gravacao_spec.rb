@@ -194,6 +194,49 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroAuto::Gravacao do
     expect(ActiveStorage::PurgeJob).to have_been_enqueued.once
   end
 
+  # Correção 2 (R2): escolher (com PDF) e gerar a proposta (sem PDF) do MESMO plano no mesmo turno: o PDF não some calado.
+  it 'gravação sem pedido de PDF do mesmo plano mantém o PDF da base, com a gravação nova' do
+    stub_put(selecao_completo)
+    stub_pdf
+
+    primeira = gravar[:cotacao]
+    segunda = gravar(com_pdf: false)
+
+    expect(segunda).to include(gravado: true, pdf: true)
+    expect(segunda[:cotacao].gravado['gravacao']).to eq(2)
+    expect(cotacao.reload.pdf).to eq('blob_id' => primeira.pdf['blob_id'], 'gravacao' => 2)
+  end
+
+  it 'gravação sem pedido de PDF de outro plano: o PDF da base não vale mais' do
+    stub_put(selecao_completo)
+    stub_put(selecao_roubo)
+    stub_pdf
+
+    gravar
+    segunda = gravar(chave_do_plano: 'roubo_e_furto', com_pdf: false)
+
+    expect(segunda).to include(gravado: true, pdf: false)
+    expect(cotacao.reload.pdf).to eq({})
+  end
+
+  it 'chamada dentro de uma transação: ArgumentError antes de qualquer rede' do
+    put = stub_put(selecao_completo)
+
+    expect { Autonomia::Agents::CotacaoDeAuto.transaction { gravar } }.to raise_error(ArgumentError)
+    expect(put).not_to have_been_requested
+  end
+
+  it 'erro de banco ao salvar a linha do blob sobe (C9), sem PDF guardado' do
+    stub_put(selecao_completo)
+    stub_pdf
+    allow(ActiveStorage::Blob).to receive(:build_after_unfurling).and_wrap_original do |original, **kwargs|
+      original.call(**kwargs).tap { |blob| allow(blob).to receive(:save!).and_raise(ActiveRecord::StatementInvalid, 'falha fictícia') }
+    end
+
+    expect { gravar }.to raise_error(ActiveRecord::StatementInvalid)
+    expect(cotacao.reload.pdf).to eq({})
+  end
+
   it 'trava uma cópia lida do banco: a cotação suja de quem chama não levanta e não é a devolvida' do
     stub_put(selecao_completo)
     stub_pdf

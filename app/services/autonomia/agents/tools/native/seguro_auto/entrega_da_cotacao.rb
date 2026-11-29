@@ -13,9 +13,10 @@
 # atual já está na conversa (contrato com o T12 e o T13, que marcam o cartão de novo quando não está).
 #
 # O BLOB LEVA DADO PESSOAL (o nome achado pelo CPF, exceção aceita pelo produto, R-P18): vai só como anexo da mensagem do
-# próprio cliente, sem legenda; o que não virou mensagem é apagado pelo varredor em 30 min (`FINALIDADE`,
+# próprio cliente, sem legenda; o que não virou mensagem é apagado pelo varredor em 30 min (`blobs_sem_mensagem`,
 # `ReapStaleRunsJob`). Com responsável na conversa vira nota privada, como o comparativo e o voucher da Bia.
 class Autonomia::Agents::Tools::Native::SeguroAuto::EntregaDaCotacao
+  Arquivo = Autonomia::Agents::Tools::EntregaDeArquivo
   TIPO_DO_CARTAO = 'cotacao_auto'.freeze
   CHAVE = 'autonomia_cotacao_auto'.freeze
   CHAVE_DA_GRAVACAO = 'autonomia_cotacao_auto_gravacao'.freeze
@@ -67,6 +68,15 @@ class Autonomia::Agents::Tools::Native::SeguroAuto::EntregaDaCotacao
     def da_mensagem?(message, cotacao_id, gravacao)
       atributos = message.content_attributes.to_h
       atributos[CHAVE].to_s == cotacao_id.to_s && atributos[CHAVE_DA_GRAVACAO].to_s == gravacao.to_s
+    end
+
+    # Os blobs do PDF da cotação sem mensagem, criados antes de `antes_de` (o turno foi descartado, ou o processo morreu
+    # entre o blob e a mensagem). A finalidade é lida como JSON, no nível superior do `metadata`, como o voucher.
+    def blobs_sem_mensagem(antes_de:, limite:)
+      ActiveStorage::Blob.unattached.where(created_at: ...antes_de)
+                         .where("#{Arquivo::METADATA_JSON_SQL} ->> :chave = :finalidade", chave: Arquivo::FINALIDADE_CHAVE,
+                                                                                          finalidade: FINALIDADE)
+                         .order(:created_at).limit(limite)
     end
 
     private

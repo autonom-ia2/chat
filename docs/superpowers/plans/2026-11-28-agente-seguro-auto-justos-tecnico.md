@@ -95,7 +95,7 @@ Uma linha por tarefa:
 | R-P20 | Todo `with_lock` em `CotacaoDeAuto` trava uma cópia lida do banco (`CotacaoDeAuto.find(cotacao.id)` e depois `with_lock`, lição D4-31). **T11 correção 1:** `Gravacao.gravar!` não roda dentro de transação: lê a linha, faz o PUT e o download sem lock, sobe o PDF em duas fases (linha do blob, depois o arquivo) e só então, num lock curto, relê e grava `gravado`/`pdf` se a gravação não mudou desde a leitura (compare-and-set). Conflito: gravação `incerto` (+1, sem plano), `pdf` vazio, PDF baixado apagado e `Justos::Cliente::Erro` `INDISPONIVEL`; `QueryCanceled`/`LockWaitTimeout` no lock curto: o mesmo `INDISPONIVEL`. O T14 chama `gravar!` ANTES do lock dele e, sob o lock, confere que `gravado['gravacao']` é a devolvida (senão recusa como indisponível). | `lock!` em registro sujo levanta; rede dentro de transação prende a conexão e a linha. | Proposta que não sai porque o lock levantou; um PUT concorrente vira "tente de novo". |
 | R-P21 | Catálogo do Justos ganha `rodadas: 3`; T5 muda `app/services/autonomia/agents/rodadas_do_turno.rb`: depois de `Ajudantes.rodadas` e `FerramentasProntas.rodadas`, `Contratados.rodadas(agent)` devolve `{ max_rodadas: modelo[:rodadas], max_segundos: FerramentasProntas::PRAZO_DAS_RODADAS, uma_escrita_por_turno: true }` quando o modelo tem `rodadas`; nil para todo o resto (Bia, comum, Lia: zero mudança). Assim vale `UmaEscritaPorTurno` e o R-J4 fica de pé. Instrução (T16): para fechar, chamar `gerar_proposta_seguro_auto` direto com o plano (ela grava); `escolher_plano_seguro_auto` só quando o cliente quer ver outro plano. | Exemplo 2 do HTML ("cota na hora, sem perguntar nada") pede 2 chamadas no turno; hoje seria 1. | Mais um arquivo de núcleo tocado; se o Rodrigo preferir 1 rodada, a renovação volta a perguntar ao cliente. |
 | R-P22 | T12: `cliente.entrar` antes dos futuros; cada futuro só faz HTTP (sem ActiveRecord nem `Rails.cache`) dentro de `Rails.application.executor.wrap`; quem espera chama `.value!` dentro de `ActiveSupport::Dependencies.interlock.permit_concurrent_loads`. | Guia de threads do Rails; primeiro `Concurrent::Promises` em `app/`. | Deadlock no dev/test; CI travada por timeout. |
-| R-P23 | T12: a idempotência só devolve o resumo guardado quando a cotação achada tem `gravado` preenchido; cotação sem `gravado` (o PUT falhou antes) roda só `Gravacao.gravar!` nela, sem cotar de novo. | Senão a repetição diria "já enviado" sem PDF nem plano gravado. | PDF que nunca sai. |
+| R-P23 | T12: a idempotência só devolve o resumo guardado quando a cotação achada tem `gravado` **com `chave` e sem `incerto`** (T11 correção 2: o conflito de gravação deixa `gravado` sem plano e com `incerto`); senão (o PUT falhou antes, ou a gravação ficou incerta) roda só `Gravacao.gravar!` nela, sem cotar de novo. Devolvendo o resumo guardado, se o PDF guardado é da gravação atual e `EntregaDaCotacao.saiu?` é false, marca o cartão de novo (R-T11-4). | Senão a repetição diria "já enviado" sem PDF nem plano gravado. | PDF que nunca sai. |
 | R-P24 | T12: parâmetro `fora_do_perfil` (enum `aplicativo`, `taxi`, `eletrico`, `blindado`, `gnv`, `pep`), preenchido pelo modelo só quando o cliente contou; conferido **antes** do que falta: recusa `fora_do_perfil` + nota "fora do perfil Justos: <motivo>" e texto de passar, sem chamar a Justos. | Exemplo 6 do HTML pede a nota; só ferramenta posta nota. O modelo interpreta, o servidor só registra. | Passagem sem nota no exemplo 6 (FAIL no ao vivo). |
 | R-P25 | T12: com placa ou chassi e algum outro dado faltando, a ferramenta resolve o veículo primeiro (`VeiculoDoAuto.resolver`) e a recusa `dados_da_cotacao_auto` leva também `veiculo: { marca_modelo, ano_modelo }`, ou já recusa `versao_fipe`/`zero_km`/`fora_do_perfil`. Sem CPF não cota. | Exemplos 3 ("Achei: HB20 1.0 Sense, 2022") e 4 do HTML. | Uma consulta de placa a mais por cotação picada. |
 | R-P26 | T12: 4xx da cotação (`PEDIDO_INVALIDO`) volta ao modelo com a mensagem da Justos marcada `Recusa::AVISO_DE_DADO_EXTERNO`, sem nota; a instrução (T16) diz: dado errado → pede ao cliente; recusa ou apólice ativa na Justos → passa para a equipe. Spec novo no T12. | Distinguir os dois exigiria interpretar o texto da Justos no servidor (regra de 20/09). | A variante "cotação recusada" do exemplo 9 passa sem nota. |
@@ -200,7 +200,7 @@ Causa raiz da parada: a instrução foi escrita antes das ferramentas e virou al
 | Estado da cotação | Tabela nova `autonomia_cotacoes_de_auto` (dado pessoal numa coluna cifrada `dados_pessoais`), com FK, índices e `ExclusaoDaConta`. |
 | Ferramentas | 4: `cotar_seguro_auto`, `simular_seguro_auto` (só lê na Justos, repetível), `escolher_plano_seguro_auto` (grava anual + PDF), `gerar_proposta_seguro_auto`. |
 | PDF da cotação | Baixado **dentro da ferramenta**, logo depois do PUT anual, gravado como blob com finalidade própria; o cartão do turno anexa esse blob. `pdf_vai_junto` é verdade. |
-| Ordem PDF × texto | Cartão com `posicao: 'antes'` (aceite: "PDF seguido das 3 opções"). A ordem é a do CANAL, garantida pela confirmação dele, nunca por espera fixa (precedente #1479: `SaidaDaMensagem`, `EnviarCartoesJob#depois_de`): o turno com cartão `antes` vai sempre pela cadeia de pedaços; o pedaço 0 posta o PDF sob o lock (com as guardas do pedaço) e só posta o texto quando `SaidaDaMensagem.estado(pdf)` é `:saiu`; pendente, reagenda o pedaço 0 em ESPERA (3 s) até o TETO (60 s) contado do PDF; `:falhou` ou passou do TETO, o texto sai assim mesmo com `fala_degradada`. Fora da cadeia (turno da passagem, resposta sem pedaço) o PDF sai sob o lock antes do texto, sem garantia no canal (limite conhecido). Cartões sem `posicao` seguem como hoje (Bia). (T11 correção 1) |
+| Ordem PDF × texto | Cartão com `posicao: 'antes'` (aceite: "PDF seguido das 3 opções"). A ordem é a do CANAL, garantida pela confirmação dele, nunca por espera fixa (precedente #1479: `SaidaDaMensagem`, `EnviarCartoesJob#depois_de`): o turno com cartão `antes` vai sempre pela cadeia de pedaços; o pedaço 0 posta o PDF sob o lock (com as guardas do pedaço) e só posta o texto quando `SaidaDaMensagem.estado(pdf)` é `:saiu`; pendente, reagenda o pedaço 0 em ESPERA (3 s) até o TETO (60 s) contado do PDF; `:falhou` ou passou do TETO, o texto sai assim mesmo com `fala_degradada`. Fora da cadeia (turno da passagem, que é o 1º turno quando a conversa chega ao agente; turnos de evento; resposta sem pedaço) a mesma garantia no próprio turno (correção 2): o PDF sai sob o lock com as guardas da hora de postar, o turno lê o estado do canal a cada 1 s até `:saiu`, `:falhou` ou o TETO (como a `ConsultaNoTurno`), e só então o texto sai pelo `post_reply!` da classe. PDF em nota privada conta como saído. Cartões sem `posicao` seguem como hoje (Bia). (T11 correções 1 e 2) |
 | Releitura da apólice | `Contratados::AnexosAnteriores` (arquivo próprio, desenho do `Specialists::Materia`): PDFs anteriores sempre (até 3); fotos anteriores (até 2) só enquanto a conversa não tem cotação de auto deste agente. Ligado por modelo (`rele_anexos: true`). |
 | Rota da tela | Rota nova `autonomia_contratado_justos` (`agents/prontos/seguro_auto_justos`) com a flag do Justos, antes da genérica. |
 
@@ -737,7 +737,7 @@ em `PONTOS`, linha 79: nenhum ponto novo). Texto pt novo com "ganh"/"perd" → `
 - Modificar `app/services/autonomia/agents/operate/cartoes_do_turno.rb` (só rejeitar os cartões `antes` na `marca`),
   `app/services/autonomia/agents/operate/responder.rb` (rota para a cadeia, meta, clássico), `app/jobs/autonomia/agents/operate/chunked_delivery_job.rb`
   (pedaço 0), `app/services/autonomia/agents/operate/telemetria_do_turno.rb` (evento `fala_degradada`),
-  `app/jobs/autonomia/agents/tools/reap_stale_runs_job.rb` (voucher e PDF da cotação numa leitura só).
+  `app/jobs/autonomia/agents/tools/reap_stale_runs_job.rb` (método próprio do PDF da cotação de auto).
 - Criar (correção 1) `app/jobs/autonomia/agents/operate/chunked_delivery_job/cartoes_antes_do_pedaco.rb` (o PDF e a espera
   do canal no pedaço 0).
 - Specs: `spec/services/autonomia/agents/tools/native/seguro_auto/gravacao_spec.rb`,
@@ -754,10 +754,12 @@ Gravacao.gravar!(cliente:, cotacao:, chave_do_plano:, com_pdf:)
 #  com_pdf: GET do PDF e blob em duas fases (linha salva, depois o arquivo; nenhum arquivo sem linha) com
 #  metadata EntregaDeArquivo.marca(run_id: nil, finalidade: EntregaDaCotacao::FINALIDADE). Depois, lock curto numa cópia
 #  lida do banco (D4-31): se a gravação ainda é a base, gravado = { chave, selecao, gravacao: base+1, gravado_em } e
-#  pdf = { blob_id, gravacao: base+1 } (ou {} quando não há PDF novo: o PDF de um plano anterior nunca vale).
+#  pdf = { blob_id, gravacao: base+1 } (ou {} quando não há PDF novo: o PDF de um plano anterior nunca vale; correção 2:
+#  com com_pdf false e o MESMO plano da base, chave e selecao iguais e sem incerto, o pdf da base com a gravação nova).
+#  Numa transação (joinable) levanta ArgumentError antes da rede. Erro de banco na linha do blob sobe (C9).
 #  Conflito (a gravação mudou): gravado = { gravacao: atual+1, incerto: true }, pdf = {}, o PDF baixado vai para a
 #  limpeza e sobe Justos::Cliente::Erro(INDISPONIVEL); QueryCanceled/LockWaitTimeout no lock curto: o mesmo.
-#  -> { cotacao:, gravado: true, pdf: true|false }. Erro do cliente no PUT sobe (quem chama trata em Falhas); erro no PDF
+#  -> { cotacao:, gravado: true, pdf: true|false (a cópia tem PDF da gravação nova) }. Erro do cliente no PUT sobe (quem chama trata em Falhas); erro no PDF
 #  (download, armazenamento, linha do blob): pdf false, log pelo método local de rastreio (não é recusa, R-P9), a venda
 #  segue (R7).
 EntregaDaCotacao.cartao(cotacao)  # { 'tipo' => 'cotacao_auto', 'chave' => "#{cotacao.id}:#{cotacao.pdf['gravacao']}", 'rich_message' => nil, 'posicao' => 'antes' }
@@ -782,13 +784,16 @@ não mudam):
    (renovando "digitando", a marca do turno e a da fala); `:pode` posta o pedaço; `:anterior_falhou`/`:anterior_pendente`
    (TETO) registra `fala_degradada` e posta. A cadeia que para antes do PDF descarta o cartão; a que para depois dele, ou
    o turno refeito pelo dono novo, não.
-3. Fora da cadeia (`ResponderAPassagem`, resposta sem pedaço): `Responder#post_texto!` posta o PDF sob o lock logo antes
-   do texto, sem garantia no canal (limite conhecido, T11-report).
+3. Fora da cadeia (`ResponderAPassagem`, `ResponderAoEvento`, `ResponderAoEventoDaViagem`, resposta sem pedaço; correção
+   2): `Responder#pdf_antes_no_canal`, no começo do `classic_deliver`, posta o PDF sob o lock com `parada_na_hora_de_postar`
+   e espera no turno (`CartoesAntesDaFala.esperar_no_turno`: lê `saida` a cada `PAUSA_NO_TURNO` = 1 s, até o TETO;
+   degradação em `fala_degradada`); o texto sai depois, sob o lock e com as guardas de novo, pelo `post_reply!` de cada
+   classe (chave da passagem, marca do evento). Sem cartão `antes`, `pdf_antes_no_canal` devolve nil sem consulta.
 4. Erro ao postar: savepoint por cartão, log com ids e classe + `cartao_nao_enviado` motivo=erro_ao_postar, e a resposta
    segue (rescue só de `ActiveRecord::ActiveRecordError`). **Zero mudança fora do Justos (ledger, R-P3):** sem cartão
    `antes`, nem o Responder nem o job consultam nada novo; meta e pedaços saem iguais.
-5. `ReapStaleRunsJob`: o voucher e o PDF da cotação de auto sem mensagem, com 30 min, numa leitura só (`IN` nas
-   finalidades; a tabela de blobs não tem índice em `created_at`).
+5. `ReapStaleRunsJob`: o PDF da cotação de auto sem mensagem, com 30 min, num método próprio
+   (`EntregaDaCotacao.blobs_sem_mensagem`); o do voucher da Bia fica como era (C14, construção aditiva; correção 2).
 
 **Specs**
 - gravação: `PUT sempre com policy_type annual antes do PDF` (ordem das requisições no WebMock) (R1, aceite 8);
@@ -802,7 +807,10 @@ não mudam):
   nenhum PDF`; `turno mudou na espera: PDF já saído não vira descarte`; `cartão sem posicao (comparativo da Bia) continua
   depois da âncora` (R9); `falha ao postar o PDF não impede a resposta` (aceite 9); `Bia e agente comum: sem cartão
   antes, CartoesAntesDaFala não é chamado, meta e mensagens iguais` (ledger, R-P3).
-- reaper: `blob da cotação de auto sem mensagem há 31 min é purgado; há 10 min fica`; `voucher e PDF numa leitura só`.
+- reaper: `blob da cotação de auto sem mensagem há 31 min é purgado; há 10 min fica`.
+- correção 2: por classe (passagem, evento, evento da viagem), `o texto espera o PDF sair para o canal`; `PDF privado não
+  segura`; `voz desligada no turno com cartão antes`; `gravação da proposta com o mesmo plano mantém o PDF`; `gravar! numa
+  transação: ArgumentError`.
 
 **Guardas B3:** `fluxo_assincrono_sem_texto_pronto_spec` (entrega só anexo), `sem_texto_fixo_ao_cliente_spec` (`PONTOS`:
 `'app/services/autonomia/agents/tools/native/seguro_auto/entrega_da_cotacao.rb::Autonomia::Agents::Tools::Native::SeguroAuto::EntregaDaCotacao#criar'`
@@ -939,9 +947,14 @@ Plano já gravado (`gravado['chave'] == plano`) e com cartão `cotacao_auto` da 
 5. `chave = Chaves.da_proposta(...)`. Proposta guardada com a mesma chave → devolve a guardada (se `link` nil, só
    `link_do_app`). Proposta guardada com **outra** chave → `proposta_ja_gerada` + nota à equipe ("a Justos não cancela
    proposta pela API"), sem segundo convert (R6, plano 5 "Ajustes").
-6. Sob o lock de uma cópia lida do banco (`CotacaoDeAuto.find(cotacao.id).with_lock`, D4-31, R-P20; espera de lock →
-   `proposta_auto_em_andamento`, como `ESPERA_DO_LOCK` da Bia, `gerar_proposta_seguro_viagem.rb:66`): relê a
-   proposta; `Gravacao.gravar!(com_pdf: false)` com o plano escolhido (**PUT anual sempre antes do convert**, R1/R7);
+6. **Primeiro, fora de qualquer transação** (T11 correção 2, R-P20; `gravar!` levanta `ArgumentError` dentro de uma):
+   `gravado = Gravacao.gravar!(com_pdf: false)` com o plano escolhido (**PUT anual sempre antes do convert**, R1/R7).
+   Com o mesmo plano já gravado (chave e selecao), o PDF guardado segue valendo com a gravação nova (`pdf: true`): trocar
+   o cartão por `EntregaDaCotacao.cartao(gravado[:cotacao])` só se `EntregaDaCotacao.saiu?` for false. **Depois**, sob o
+   lock de uma cópia lida do banco (`CotacaoDeAuto.find(cotacao.id).with_lock`, D4-31; espera de lock →
+   `proposta_auto_em_andamento`, como `ESPERA_DO_LOCK` da Bia, `gerar_proposta_seguro_viagem.rb:66`): relê a proposta;
+   confere `travada.gravado['gravacao'] == gravado[:cotacao].gravado['gravacao']` (outra gravação entrou entre o PUT e o
+   lock → `Justos::Cliente::Erro(INDISPONIVEL)` por `FalhasDoAuto.tratar`, sem convert);
    `cliente.propor({ 'quote_uuid' => quote_id, 'email' => ..., 'given_phone_number' => ..., 'policy_type' => 'annual', 'installments' => parcelas, 'scheduling_date' => inicio, 'ci_code' => ci })`
    (sem `ci_code` fora da renovação); grava `proposta` (sem link) **antes** de pedir o link; `cliente.link_do_app` e grava o link.
 7. 4xx no convert → `FalhasDoAuto.tratar_proposta` (`proposta_recusada`, nota com o código, passar); erro de rede →
