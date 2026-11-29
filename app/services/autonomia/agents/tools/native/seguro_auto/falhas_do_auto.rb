@@ -4,7 +4,9 @@
 # (uma por conversa e ação, pela chave da nota), registra a recusa em `Tools::Recusa` e devolve ao modelo o texto que
 # ele deve seguir. Tudo chega por argumento; não é incluído nas ferramentas.
 #
-# NUNCA LEVANTA por causa da nota ou do registro (`NotaNaHora` e `Recusa` já não levantam). A gravação do acesso
+# NUNCA LEVANTA por causa da nota ou do registro (`NotaNaHora` e `Recusa` já não levantam). A única exceção é erro de
+# programação: `nota_fora_do_perfil` com motivo fora de `MOTIVOS_DO_PERFIL`. O valor que vem do modelo (o parâmetro
+# `fora_do_perfil`) é conferido antes pela ferramenta (`PedidoDoAuto`, T12) e nunca chega cru aqui. A gravação do acesso
 # recusado é de melhor esforço e resgata só `ActiveRecord::ActiveRecordError` (R-P18). A mensagem curta da Justos
 # (`pedido_invalido`) vai só ao modelo, rotulada como dado externo: nunca a log nem à nota. O texto ao modelo não traz
 # status HTTP nem credencial.

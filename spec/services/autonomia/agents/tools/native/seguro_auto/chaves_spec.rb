@@ -34,6 +34,27 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroAuto::Chaves do
     expect(described_class.da_proposta(**proposta, telefone: '(31) 99999-0000')).to eq(base)
   end
 
+  it 'telefone com DDI 55, parcelas em texto, código CI com espaço ou minúscula = mesma chave' do
+    com_ci = proposta.merge(ci: 'CI-1')
+    base = described_class.da_proposta(**com_ci)
+
+    expect(described_class.da_proposta(**com_ci, telefone: '+55 (31) 99999-0000')).to eq(base)
+    expect(described_class.da_proposta(**com_ci, telefone: '5531999990000')).to eq(base)
+    expect(described_class.da_proposta(**com_ci, parcelas: '10')).to eq(base)
+    expect(described_class.da_proposta(**com_ci, ci: ' CI-1 ')).to eq(base)
+    expect(described_class.da_proposta(**com_ci, ci: 'ci-1')).to eq(base)
+  end
+
+  it 'telefone de DDD 55 sem DDI não perde o DDD' do
+    expect(described_class.da_proposta(**proposta, telefone: '55999990000'))
+      .not_to eq(described_class.da_proposta(**proposta, telefone: '999990000'))
+  end
+
+  it 'início ou código CI ausente e vazio = mesma chave' do
+    expect(described_class.da_proposta(**proposta, inicio: nil, ci: nil))
+      .to eq(described_class.da_proposta(**proposta, inicio: '', ci: ' '))
+  end
+
   it 'e-mail ou telefone ausente e vazio = mesma chave' do
     expect(described_class.da_proposta(**proposta, email: nil, telefone: nil))
       .to eq(described_class.da_proposta(**proposta, email: '', telefone: ''))

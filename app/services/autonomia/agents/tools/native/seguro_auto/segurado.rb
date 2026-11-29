@@ -7,7 +7,9 @@
 # Nome, nascimento e sexo achados pelo CPF vão DIRETO para o corpo, no servidor (LGPD): o retorno ao modelo nunca os
 # traz, nem na `Falta`, que diz só os NOMES dos campos que faltaram (R4). Prioridade: o que a Justos achou; o que o
 # cliente digitou (repassado pelo modelo quando a ferramenta pediu) só preenche o que faltou. CPF que a Justos não acha
-# é "nada achado" (R-P17): falta tudo, e o digitado completa. CPF sem 11 dígitos nem vai à Justos: falta o CPF.
+# é "nada achado" (R-P17): falta tudo, e o digitado completa. CPF sem 11 dígitos, ou com os dígitos verificadores
+# errados (um dígito trocado), nem vai à Justos: falta o CPF. Sem essa conta, o CPF errado voltaria 404, o modelo pediria
+# nome, nascimento e sexo em vez do CPF, e a cotação seguiria com o CPF errado até a proposta recusada.
 #
 # A Justos dá o nascimento em dd/mm/aaaa (o `Recortes` já o lê como Date) e a cotação exige aaaa-mm-dd (sem a
 # conversão, 400 `invalid_birth_date`). A idade sai na data `hoje` (a da conta) e decide o `under_24`.
@@ -15,6 +17,7 @@ module Autonomia::Agents::Tools::Native::SeguroAuto::Segurado
   SeguroAuto = Autonomia::Agents::Tools::Native::SeguroAuto
   SeguroViagem = Autonomia::Agents::Tools::Native::SeguroViagem
   Codigos = Autonomia::Seguradoras::Justos::Codigos
+  Cpf = Autonomia::FerramentasProntas::Fontes::Cpf
 
   SEXOS = %w[M F].freeze
   CPF_DIGITOS = 11
@@ -33,7 +36,7 @@ module Autonomia::Agents::Tools::Native::SeguroAuto::Segurado
   def montar(cliente:, cpf:, digitados:, cep:, hoje:, papel: :segurado) # rubocop:disable Metrics/ParameterLists
     papel = PAPEIS.fetch(papel)
     cpf = cpf.to_s.delete('^0-9')
-    return [nil, nil, falta_do_cpf(papel)] unless cpf.length == CPF_DIGITOS
+    return [nil, nil, falta_do_cpf(papel)] unless cpf_valido?(cpf)
 
     pessoa = completar(achado(cliente, cpf), digitados.to_h, hoje)
     faltando = CAMPOS.select { |campo| pessoa[campo].nil? }
@@ -41,6 +44,11 @@ module Autonomia::Agents::Tools::Native::SeguroAuto::Segurado
 
     nascimento = pessoa['data_nascimento']
     [insured(cpf, pessoa, cep), SeguroViagem::Faixas.idade_em(nascimento, hoje), nil]
+  end
+
+  # O tamanho vem antes: `Cpf.valido?` faz a conta só sobre os 11 primeiros dígitos e aceitaria um 12º a mais.
+  def cpf_valido?(cpf)
+    cpf.length == CPF_DIGITOS && Cpf.valido?(cpf)
   end
 
   def achado(cliente, cpf)
@@ -88,7 +96,8 @@ module Autonomia::Agents::Tools::Native::SeguroAuto::Segurado
 
   def falta_do_cpf(papel)
     parametro = "#{papel[:prefixo]}cpf"
-    texto = "Falta o CPF #{papel[:de_quem]}, com #{CPF_DIGITOS} dígitos. Peça ao cliente e chame de novo com `#{parametro}`."
+    texto = "O CPF #{papel[:de_quem]} falta ou não confere (os #{CPF_DIGITOS} dígitos não batem). Peça ao cliente para " \
+            "conferir o CPF no documento e chame de novo com `#{parametro}`."
     SeguroAuto::Falta.new(codigo: 'dados_da_cotacao_auto', texto: texto, faltando: [parametro])
   end
 end

@@ -26,6 +26,8 @@ module Autonomia::Agents::Tools::Native::SeguroAuto::VeiculoDoAuto
     sem_veiculo: 'Falta a placa ou o chassi do carro. Peça ao cliente e chame de novo.',
     nao_encontrado: 'A Justos não achou o carro por esse dado. Peça ao cliente para conferir a placa ou mandar o chassi, ' \
                     'que está no documento do carro, e chame de novo.',
+    chassi_nao_encontrado: 'A Justos não achou o carro por esse chassi. Peça ao cliente para conferir o chassi no ' \
+                           'documento ou mandar a placa, e chame de novo.',
     nao_encontrado_nos_dois: 'A Justos não achou o carro nem pela placa nem pelo chassi. Peça ao cliente para conferir os ' \
                              'dois no documento do carro e chame de novo.',
     sem_versao: 'A Justos achou o carro, mas sem versão FIPE com preço, e não dá para cotar por aqui. Passe a conversa ' \
@@ -60,7 +62,7 @@ module Autonomia::Agents::Tools::Native::SeguroAuto::VeiculoDoAuto
     placa = so_letras_e_digitos(placa)
     chassi = so_letras_e_digitos(chassi)
     return [nil, falta('dados_da_cotacao_auto', :sem_veiculo, faltando: %w[placa])] if placa.empty? && chassi.empty?
-    return pelo_chassi(cliente, chassi, faltando: %w[chassi], texto: :nao_encontrado) if placa.empty?
+    return pelo_chassi(cliente, chassi, faltando: %w[chassi], texto: :chassi_nao_encontrado) if placa.empty?
 
     dados = achado { cliente.veiculo_por_placa(placa) }
     return [dados, nil] if dados

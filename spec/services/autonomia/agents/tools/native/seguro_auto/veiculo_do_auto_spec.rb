@@ -261,7 +261,8 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroAuto::VeiculoDoAuto do
 
     _, falta = resolver(placa: nil, chassi: '9BWZZZ377VT004251')
 
-    expect(falta).to have_attributes(codigo: 'veiculo_nao_encontrado', faltando: %w[chassi])
+    expect(falta).to have_attributes(codigo: 'veiculo_nao_encontrado', faltando: %w[chassi],
+                                     texto: described_class::TEXTOS[:chassi_nao_encontrado])
   end
 
   it 'outra falha da Justos sobe para a ferramenta tratar' do

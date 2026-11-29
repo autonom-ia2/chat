@@ -113,8 +113,8 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroAuto::Segurado do
       .to eq(%w[data_nascimento])
   end
 
-  it 'CPF ausente, vazio, só pontuação ou sem 11 dígitos: falta o cpf, sem chamar a Justos' do
-    [nil, '', '...-', '123.456.789'].each do |cpf|
+  it 'CPF ausente, vazio, só pontuação, sem 11 dígitos ou com verificador errado: falta o cpf, sem chamar a Justos' do
+    [nil, '', '...-', '123.456.789', '123.456.789-00', '123.456.789-091'].each do |cpf|
       insured, idade, falta = montar(cpf: cpf)
 
       expect([insured, idade]).to eq([nil, nil])

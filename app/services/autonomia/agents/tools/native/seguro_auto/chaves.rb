@@ -8,6 +8,8 @@
 module Autonomia::Agents::Tools::Native::SeguroAuto::Chaves
   DOMINIO_DO_PEDIDO = 'seguro_auto/pedido'.freeze
   DOMINIO_DA_PROPOSTA = 'seguro_auto/proposta'.freeze
+  DDI = '55'.freeze
+  DIGITOS_COM_DDI = [12, 13].freeze
 
   module_function
 
@@ -20,12 +22,22 @@ module Autonomia::Agents::Tools::Native::SeguroAuto::Chaves
   # de início (Date, texto AAAA-MM-DD ou nil = assim que pagar); `ci` é nil fora da renovação. Um argumento por campo
   # que muda a proposta, nomeado, para nenhum ficar de fora da chave sem querer.
   #
-  # E-mail sem espaço nas pontas e em minúsculas, telefone só com os dígitos: o mesmo contato escrito de outro jeito
-  # ('Joana@Exemplo.com', '(31) 99999-0000') é a mesma proposta, e não vira `proposta_ja_gerada` (R-C5).
+  # Cada campo vai à chave numa forma só, para o mesmo dado escrito de outro jeito ser a mesma proposta e não virar
+  # `proposta_ja_gerada` (R-C5) num retry do modelo: e-mail sem espaço nas pontas e em minúsculas; telefone só com os
+  # dígitos e sem o DDI 55 ('+55 (31) 99999-0000' = '31999990000'); parcelas como número (10 = '10'); código CI sem
+  # espaço nas pontas e em maiúsculas; início em texto AAAA-MM-DD, com nil e '' iguais (assim que pagar).
   def da_proposta(cotacao_id:, plano:, selecao:, parcelas:, email:, telefone:, inicio:, ci:) # rubocop:disable Metrics/ParameterLists, Naming/MethodParameterName
-    dado = { 'cotacao' => cotacao_id, 'plano' => plano, 'selecao' => selecao, 'parcelas' => parcelas,
-             'email' => email.to_s.strip.downcase, 'telefone' => telefone.to_s.delete('^0-9'), 'inicio' => inicio&.to_s, 'ci' => ci }
+    dado = { 'cotacao' => cotacao_id, 'plano' => plano, 'selecao' => selecao, 'parcelas' => Integer(parcelas.to_s, 10, exception: false),
+             'email' => email.to_s.strip.downcase, 'telefone' => telefone_canonico(telefone), 'inicio' => inicio.to_s.presence,
+             'ci' => ci.to_s.strip.upcase.presence }
     hmac(DOMINIO_DA_PROPOSTA, dado)
+  end
+
+  # Com 12 ou 13 dígitos, os dois primeiros são o DDI 55 (DDD + 8 ou 9 dígitos têm 10 ou 11). Telefone de DDD 55 sem DDI
+  # tem 10 ou 11 dígitos e fica como está.
+  def telefone_canonico(telefone)
+    digitos = telefone.to_s.delete('^0-9')
+    DIGITOS_COM_DDI.include?(digitos.length) ? digitos.delete_prefix(DDI) : digitos
   end
 
   def hmac(dominio, dado)
