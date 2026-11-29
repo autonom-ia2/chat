@@ -304,6 +304,15 @@ RSpec.describe SentryHttpAuthScrubber do
     expect(filtered).to eq('login' => '[FILTERED]', 'senha' => '[FILTERED]', 'hidden' => true)
   end
 
+  # #3273 — o acesso da corretora na Justos (POST agents/:agent_id/acesso_da_seguradora): broker_id e CNPJ.
+  it 'filters the Justos brokerage access (broker_id, cnpj) from a JSON body' do
+    data = { body: JSON.generate(broker_id: 'corretora-teste', cnpj: '12.345.678/0001-90', comissao_percentual: 15) }
+
+    filtered = JSON.parse(described_class.scrub(data)[:body])
+
+    expect(filtered).to eq('broker_id' => '[FILTERED]', 'cnpj' => '[FILTERED]', 'comissao_percentual' => 15)
+  end
+
   %i[before_send before_send_transaction].each do |callback_name|
     it "preserves #{callback_name} behavior and sanitizes its returned event" do
       hint = { background: false }

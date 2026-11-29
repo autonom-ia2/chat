@@ -173,10 +173,15 @@ RSpec.describe Featurable do
         expect(account.feature_flags_ext_2).to eq(0)
       end
 
-      it 'sets selected_feature_flags (the Super Admin path) with ext_1 flags without touching feature_flags_ext_2' do
-        # O primeiro bit da ext_2 que ainda não tem flag: cada flag nova ocupa o próximo (#2202 tomou o valor 4).
-        bit_sem_flag = 1 << described_class::FEATURES_BY_COLUMN['feature_flags_ext_2'].keys.max
-        account.update_columns(feature_flags_ext_2: bit_sem_flag) # rubocop:disable Rails/SkipsModelValidations
+      it 'sets selected_feature_flags (the Super Admin path) with ext_1 flags without touching a bit with no flag' do
+        # O primeiro bit sem flag na primeira coluna de extensão que ainda tem lugar: cada flag nova ocupa o próximo, e a
+        # coluna cheia (63, `MAX_FEATURES_PER_COLUMN`) passa a vez à seguinte. A ext_2 encheu com a 63ª
+        # (agente_seguro_auto_justos, #3273; CI 226bb57acb): o "próximo bit" dela seria 1 << 63, fora do bigint.
+        coluna = (described_class::FEATURE_FLAG_COLUMNS - %w[feature_flags feature_flags_ext_1]).find do |nome|
+          described_class::FEATURES_BY_COLUMN[nome].size < described_class::MAX_FEATURES_PER_COLUMN
+        end
+        bit_sem_flag = 1 << described_class::FEATURES_BY_COLUMN[coluna].size
+        account.update_columns(coluna => bit_sem_flag) # rubocop:disable Rails/SkipsModelValidations
         account.reload
 
         account.selected_feature_flags = [:feature_data_import, :feature_audit_log_ip_address]
@@ -184,7 +189,7 @@ RSpec.describe Featurable do
         account.reload
 
         expect(account.selected_feature_flags).to contain_exactly(:feature_data_import, :feature_audit_log_ip_address)
-        expect(account.feature_flags_ext_2).to eq(bit_sem_flag)
+        expect(account[coluna]).to eq(bit_sem_flag)
       end
     end
 

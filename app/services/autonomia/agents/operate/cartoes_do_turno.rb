@@ -27,6 +27,9 @@
 # A mensagem do cartão NÃO leva `autonomia_reply_to_message_id`: o `already_replied?` continua olhando só a resposta.
 # O conteúdo vai vazio (o formato da Meta não tem corpo); na caixa que não leva o formato (e-mail, chat do site), a
 # mesma regra da interação (`Interacao.sai_o_formato?`): sai a versão em texto, sem `rich_message`. O log leva só ids.
+# O CARTÃO "ANTES DA FALA" (#3273, T11: `posicao: 'antes'`, o PDF da cotação de auto) NÃO passa por aqui: fica fora da
+# `marca` da âncora e sai pelo `Operate::CartoesAntesDaFala`, antes da 1ª mensagem da resposta. Cartão sem `posicao`
+# (todos os outros, os da Bia inclusive) segue exatamente o caminho de sempre.
 class Autonomia::Agents::Operate::CartoesDoTurno
   TOKEN = 'autonomia_cartao_token'.freeze
   NA_ANCORA = 'autonomia_cartoes'.freeze
@@ -42,9 +45,10 @@ class Autonomia::Agents::Operate::CartoesDoTurno
   SEGURADOS = ::Autonomia::Agents::Operate::ComparativoSegurado
 
   class << self
-    # Os cartões marcados no turno, com o token, para gravar na âncora. {} sem cartão: a âncora fica como sempre.
+    # Os cartões marcados no turno, com o token, para gravar na âncora. {} sem cartão: a âncora fica como sempre. Os
+    # cartões `antes` ficam fora (`CartoesAntesDaFala.antes?`).
     def marca(delivery)
-      cartoes = Array(delivery&.cartoes)
+      cartoes = Array(delivery&.cartoes).reject { |cartao| ::Autonomia::Agents::Operate::CartoesAntesDaFala.antes?(cartao) }
       return {} if cartoes.empty?
 
       { NA_ANCORA => cartoes.map { |cartao| cartao.slice(*CAMPOS).merge('token' => token(delivery.turno, cartao)) } }

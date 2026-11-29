@@ -83,7 +83,8 @@ module Autonomia
                      fixos: [], contexto_do_turno: nil, memoria: nil, prova: false, formato: FormatoDoComentario::CONVERSA,
                      care_id: nil, uma_escrita_por_turno: false)
         @agent = agent
-        # #2918: com as rodadas das prontas, a ferramenta que escreve roda uma vez por turno (`RodadasDoTurno`).
+        # #2918: nas rodadas das prontas e do contratado cujo modelo diz rodadas (`Contratados.rodadas`, #3273), a
+        # ferramenta que escreve roda uma vez por turno (`RodadasDoTurno`).
         @uma_escrita = Tools::UmaEscritaPorTurno.new(agente: agent, delivery: delivery) if uma_escrita_por_turno
         # #1428 (parte 3, entrega B): a PROVA DO AJUSTE. Nenhuma ferramenta vai ao modelo (nem a busca na web, nem
         # especialista ou ajudante): sem `tools`, o ResponsesClient faz uma chamada só e nada pode ser executado. Teto

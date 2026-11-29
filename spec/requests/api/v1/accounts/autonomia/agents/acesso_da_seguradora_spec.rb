@@ -95,10 +95,11 @@ RSpec.describe 'Autonomia agente contratado: acesso à seguradora', type: :reque
     end
 
     # #3273: os campos saem do fornecedor do modelo (`Seguradoras::Fornecedores`); campo de outro fornecedor não chega à
-    # conferência.
+    # conferência. Desde o T8 o controller passa também `comissao_percentual`, nil no fornecedor sem comissão (a
+    # Universal); sem ele aqui, o dublê recusava a chamada e o teste via 500 (CI 226bb57acb).
     it 'só os campos do fornecedor do modelo passam: broker_id é ignorado para a Universal' do
       expect(Autonomia::Agents::Contratados::ConferirAcesso).to receive(:new)
-        .with(agent: agente, login: 'corretor.teste', senha: 's3nha-teste').and_call_original
+        .with(agent: agente, comissao_percentual: nil, login: 'corretor.teste', senha: 's3nha-teste').and_call_original
 
       post acesso_url, params: credenciais.merge(broker_id: '123'), headers: admin.create_new_auth_token, as: :json
 

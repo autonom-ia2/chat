@@ -989,6 +989,7 @@ en:
         seguro_palavras: 'The policy in plain words is only written and sent to the client on screen: Relationships › Insurance › open the policy › Your policy in plain words.'
         seguro_proposta: 'The renewal proposal is only sent to the client on screen, with the Send button of the policy renewal.'
         acesso_da_seguradora: "The insurer login of a ready-made agent is only saved on screen, so the password never goes through this chat: Agents › open the agent › insurer login."
+        comissao_do_contratado: 'The commission of a ready-made agent is only changed on screen, by the account admin: Agents › open the agent › commission.'
       admin_only: 'Only an account admin can do this.'
       not_permitted: 'Your profile does not have permission for this. An account admin can do it or give you access.'
       card_funnel_required: 'You don’t handle this card’s pipeline. Ask an administrator to give you the pipeline in Channels per pipeline.'
@@ -1140,6 +1141,9 @@ en:
       instrucao_mantida: "This agent comes ready-made: its instruction is maintained by Autonom.ia and cannot be edited here. Only the agent's name and the brokerage details can be changed."
       dados_incompletos: "This agent could not build its instruction: '%{campo}' is missing from the brokerage details. Fill in the agent's brokerage details."
       acesso_incompleto: 'Fill in the insurer login and password.'
+      errors:
+        # #3273: the quote's personal data (CPF, plate, ZIP codes) is only saved encrypted.
+        cofre_dos_dados_pessoais: "The credentials vault (ACTIVE_RECORD_ENCRYPTION) is not configured on this installation; the quote's personal data (CPF, plate, ZIP codes) cannot be saved."
       # #3270: the private note to the team when the hired agent is paused (free days over, account not released).
       pausado:
         nota: 'The free days are over. The agent is paused and does not answer customers. The conversation came to the team: answer it here. To release the agent, talk to Hub2You.'
@@ -1150,6 +1154,9 @@ en:
         nome_corretora: "Write the brokerage's name, up to %{maximo} characters."
         sobre_corretora: 'The brokerage introduction can have up to %{maximo} characters.'
         marcador: 'This text has a reserved code (a word starting with $). Remove it and try again.'
+        # #3273: the brokerage commission of the ready-made agent (only the account admin changes it, on screen).
+        acesso_pendente: 'Save the insurer access first. The commission can be changed once the access is checked.'
+        comissao_fora_da_faixa: 'Choose a commission within the range shown on screen, as a whole number.'
       universal:
         notas:
           acesso_recusado: 'The insurer refused the brokerage login, so the agent cannot quote or issue. Check the insurer login on the agent page and take over this conversation.'
@@ -1175,6 +1182,29 @@ en:
               inelegivel: 'The AI did not remind the customer about the payment: a team member is handling the conversation, or the agent cannot reply right now.'
               silencio: 'The AI decided not to remind the customer about the payment now.'
               ia_falhou: 'The AI tried to remind the customer about the payment twice and failed. Nothing was sent to the customer.'
+      # #3273: the private notes to the team from the Justos auto insurance hired agent.
+      justos:
+        notas:
+          acesso_recusado: 'Justos refused the brokerage login, so the agent cannot quote or issue. Check the Justos access on the agent page and take over this conversation.'
+          indisponivel: 'The Justos system did not answer. The agent could not finish this step. Take over this conversation or try again later.'
+          proposta_recusada: 'Justos refused the auto insurance proposal after the customer confirmed the summary, so nothing was issued. Refusal code: %{codigo}. Check it in the Justos portal and take over this conversation.'
+          sem_codigo: 'request not sent to Justos'
+          proposta_ativa_na_justos: 'Justos already has an active proposal for this car (made in another channel, another conversation or the portal), so no new proposal was created. Only the team can cancel the other proposal in the Justos portal. Check it and take over this conversation.'
+          proposta_sem_registro: 'Justos accepted the auto insurance proposal, but it could not be saved here (database error), so the agent did not try again. Get the payment link in the Justos portal, send it to the customer and take over this conversation.'
+          proposta_incerta: 'Justos did not confirm the auto insurance proposal (no answer or a system error after it was sent), so it may have been created anyway. The agent did not try again. Check the Justos portal before creating a new one and take over this conversation.'
+          proposta_ja_gerada: 'The customer asked for a change (another plan or other data) after the auto insurance proposal was already generated. Justos does not cancel a proposal through the API, so nothing was changed and no new proposal was created. Check it in the Justos portal and take over this conversation.'
+          fora_do_perfil: 'Outside the Justos profile: %{motivo}. The agent did not quote and handed the conversation to the team.'
+        # The reasons the note above names.
+        perfil:
+          aplicativo: 'car used for ride-hailing apps'
+          taxi: 'car used as a taxi'
+          eletrico: 'electric car'
+          blindado: 'armored car'
+          gnv: 'car with a natural gas kit'
+          pep: 'politically exposed person'
+          modificado: 'car with modifications'
+          fipe: 'FIPE value above R$ 250 thousand'
+          idade: 'car built more than 20 years ago'
     agents:
       modo_manual: 'This agent is in manual mode: its instruction was written by hand. Edit the instruction by hand or switch the agent back to guided mode to change it by chatting.'
       conflito_de_trava: 'The agent changed at the same time. Try again.'

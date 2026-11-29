@@ -20,8 +20,27 @@ RSpec.describe Autonomia::Seguradoras::Fornecedores do
     expect(described_class.codigos('universal')).to eq(Autonomia::Seguradoras::Universal::Codigos::TODOS)
   end
 
-  it 'só a Universal por enquanto' do
-    expect(described_class.chaves).to eq(['universal'])
+  it 'a Universal e a Justos (#3273)' do
+    expect(described_class.chaves).to eq(%w[universal justos])
+  end
+
+  # #3273: o broker_id e o CNPJ da corretora nas mesmas colunas cifradas; nenhum dos dois é segredo digitado, e o CNPJ
+  # vai só com os dígitos.
+  it 'campos da Justos: broker_id em login e cnpj em senha, sem segredo, o CNPJ só com os dígitos' do
+    expect(described_class.campos('justos')).to eq([{ nome: 'broker_id', coluna: :login },
+                                                    { nome: 'cnpj', coluna: :senha, alfanumerico: true }])
+  end
+
+  it 'o modelo do Seguro Auto é da Justos, com os códigos e a conferência dela', :aggregate_failures do
+    expect(described_class.do_modelo('seguro_auto_justos')).to eq('justos')
+    expect(described_class.codigos('justos')).to eq(Autonomia::Seguradoras::Justos::Codigos::TODOS)
+    expect(described_class::CATALOGO.fetch('justos')[:conferencia]).to eq('Autonomia::Seguradoras::Justos::Conferencia')
+  end
+
+  it 'Fornecedores.comissao: 10 a 25 com padrão 10 na Justos e nil na Universal', :aggregate_failures do
+    expect(described_class.comissao('justos')).to eq(faixa: 10..25, padrao: 10)
+    expect(described_class.comissao('universal')).to be_nil
+    expect { described_class.comissao('outro') }.to raise_error(KeyError)
   end
 
   it 'fornecedor ou modelo desconhecido levanta, sem cair na Universal' do

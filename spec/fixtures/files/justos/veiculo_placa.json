@@ -1,0 +1,17 @@
+{
+ "manufacturing_year": 2012,
+ "model": "Nissan - MARCH S 1.6 16V Flex Fuel 5p",
+ "chassi": "9BWZZZ377VT004251",
+ "plate": "ABC1D23",
+ "model_year": 2013,
+ "type": "default",
+ "brand": "Nissan",
+ "fipes_info": [
+  {
+   "fipe_code": "023108-8",
+   "description": "Nissan - MARCH S 1.6 16V Flex Fuel 5p",
+   "fipe_price": 33198
+  }
+ ],
+ "vehicle_type": "06"
+}

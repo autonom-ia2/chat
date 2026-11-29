@@ -321,4 +321,49 @@ RSpec.describe Autonomia::Agents::Operate::Responder do
       expect(Autonomia::Agents::AgentEvent.skipped_audience.count).to eq(1)
     end
   end
+
+  # #3273 (T15): só o contratado com `rele_anexos` no catálogo relê os anexos de turnos anteriores.
+  describe 'anexos anteriores da conversa' do
+    let(:pdf) { Rails.root.join('spec/assets/sample.pdf') }
+
+    around { |example| with_modified_env(AI_AGENT_MEDIA: 'true') { example.run } }
+
+    def pdf_num_turno_anterior
+      anterior = create(:message, account: account, conversation: conversation, message_type: :incoming, content: 'segue a apólice')
+      anexo = anterior.attachments.new(account_id: account.id, file_type: :file)
+      anexo.file.attach(io: File.open(pdf), filename: 'apolice.pdf', content_type: 'application/pdf')
+      anexo.save!
+      create(:message, account: account, conversation: conversation, message_type: :outgoing, content: 'Recebi.')
+    end
+
+    def turno_depois_de_um_pdf(dono: agent)
+      vinculo = Autonomia::Agents::AgentInbox.create!(agent: dono, inbox: inbox, account: account, agent_bot: agent_bot)
+      pdf_num_turno_anterior
+      abriu = create(:message, account: account, conversation: conversation, message_type: :incoming, content: 'cota aí')
+      described_class.new(conversation: conversation, agent_inbox: vinculo, reply_to_message_id: abriu.id)
+    end
+
+    it 'agente sem rele_anexos não lê anexo anterior' do
+      allow(Autonomia::Agents::Contratados::AnexosAnteriores).to receive(:completar).and_call_original
+
+      media = turno_depois_de_um_pdf.send(:media)
+
+      expect(media.documents).to be_empty
+      expect(Autonomia::Agents::Contratados::AnexosAnteriores).not_to have_received(:completar)
+    end
+
+    it 'o contratado com rele_anexos lê o PDF do turno anterior, pelo delivery do turno' do
+      justos = Autonomia::Agents::Agent.create!(account: account, name: 'Agente', agent_type: 'sdr', status: :active, enabled: true,
+                                                instruction: 'Atenda.', config: { 'contratado' => { 'modelo' => 'seguro_auto_justos' } })
+      allow(Autonomia::Agents::Contratados::AnexosAnteriores).to receive(:completar).and_call_original
+      responder = turno_depois_de_um_pdf(dono: justos)
+
+      documento = responder.send(:media).documents.sole
+      expect(documento[:name]).to eq('apolice.pdf')
+      expect(documento[:text]).to be_present
+      expect(documento[:enviado_em]).to be_present
+      expect(Autonomia::Agents::Contratados::AnexosAnteriores).to have_received(:completar)
+        .with(Autonomia::Agents::Operate::MessageMedia::EMPTY, agent: justos, delivery: responder.send(:delivery))
+    end
+  end
 end

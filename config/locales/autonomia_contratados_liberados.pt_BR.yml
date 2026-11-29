@@ -11,3 +11,5 @@ pt_BR:
     modelos:
       seguro_viagem_universal:
         title: Seguro Viagem Universal
+      seguro_auto_justos:
+        title: Seguro Auto Justos

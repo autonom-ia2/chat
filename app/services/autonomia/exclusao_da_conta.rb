@@ -138,6 +138,8 @@ class Autonomia::ExclusaoDaConta # rubocop:disable Metrics/ClassLength
     ['Autonomia::Agents::BuildThread', :por_conta],
     # Seguro Viagem Universal (#3211): cotação e acesso apontam para o agente; ninguém aponta para eles.
     ['Autonomia::Agents::CotacaoDeViagem', :por_conta],
+    # Seguro Auto Justos (#3273): a cotação de auto aponta para o agente e a conversa; ninguém aponta para ela.
+    ['Autonomia::Agents::CotacaoDeAuto', :por_conta],
     ['Autonomia::Agents::AcessoDaSeguradora', :por_conta],
     ['Autonomia::Agents::AgentInbox', :por_conta],
     ['Autonomia::Agents::Agent', :por_conta],

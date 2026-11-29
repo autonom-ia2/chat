@@ -14,6 +14,10 @@ const TEXTO_DO_CODIGO = {
   sobre_corretora: t =>
     t('AGENTS.CONTRATADOS.ERRO.SOBRE_CORRETORA', { maximo: MAX_SOBRE }),
   acesso_incompleto: t => t('AGENTS.CONTRATADOS.ERRO.ACESSO_INCOMPLETO'),
+  // #3273 — a comissão da corretora (só no fornecedor que tem comissão, a Justos).
+  comissao_fora_da_faixa: t =>
+    t('AGENTS.CONTRATADOS.ERRO.COMISSAO_FORA_DA_FAIXA'),
+  acesso_pendente: t => t('AGENTS.CONTRATADOS.ERRO.ACESSO_PENDENTE'),
 };
 
 const STATUS_RECUSA = 422;
@@ -30,3 +34,27 @@ export const erroDoContratado = (t, erro) => {
   const texto = doCodigo ? doCodigo(t) : error || generico;
   return { campo, texto, code };
 };
+
+// #3273 — as opções da comissão da corretora (ChoiceSelect, nunca <select>): um ponto percentual inteiro por opção, da
+// mínima à máxima da faixa, com o rótulo do i18n do modelo ("10%"). A mínima leva a dica `dicaDaMenor` e a máxima a
+// `dicaDaMaior` (a comissão entra no preço: a menor é o seguro mais barato para o cliente, a maior o mais caro).
+export const opcoesDaComissao = (
+  t,
+  { rotulo, dicaDaMenor, dicaDaMaior },
+  { minima, maxima }
+) =>
+  Array.from({ length: maxima - minima + 1 }, (_, indice) => {
+    const percentual = minima + indice;
+    const opcao = { value: percentual, label: t(rotulo, { percentual }) };
+    if (percentual === minima) return { ...opcao, hint: t(dicaDaMenor) };
+    if (percentual === maxima) return { ...opcao, hint: t(dicaDaMaior) };
+    return opcao;
+  });
+
+// #3273 — o CNPJ como o servidor o guarda: só letras maiúsculas e dígitos, sem pontos, barra e traço (desde julho de
+// 2026 a Receita emite CNPJ com letras). Sem regex: um caractere por vez.
+const LETRA_OU_DIGITO = caractere =>
+  (caractere >= '0' && caractere <= '9') ||
+  (caractere >= 'A' && caractere <= 'Z');
+export const caracteresDoCnpj = valor =>
+  [...valor.toUpperCase()].filter(LETRA_OU_DIGITO).join('');

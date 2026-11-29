@@ -57,6 +57,16 @@ const props = defineProps({
   // "…", e a altura cresce com ele (#2754: a condição longa em 390 px). Sem a
   // prop, nada muda.
   wrapSelected: { type: Boolean, default: false },
+  // #3273 — `campo`: o botão com a cara do campo de texto dos formulários do
+  // agente contratado (dashboard/routes/dashboard/autonomia/agentes/utils/
+  // campo.js): 44 px, cantos xl, texto base, fundo sólido e o mesmo contorno.
+  // Sem a prop, nada muda (sem padrão declarado: os snapshots com o stub do
+  // componente continuam iguais).
+  variante: {
+    type: String,
+    default: undefined,
+    validator: v => v === 'campo',
+  },
 });
 
 // Como o @change do select nativo: só quando a escolha muda, já com o
@@ -91,6 +101,29 @@ const labelId = index => `${id}-label-${index}`;
 const root = useTemplateRef('root');
 const trigger = useTemplateRef('trigger');
 const list = useTemplateRef('list');
+
+const campo = computed(() => props.variante === 'campo');
+// Altura dos campos do design system (h-10; compacto h-8). O pseudo-elemento
+// leva a área de toque a 44 px nos dois.
+const classesPadrao = computed(() => [
+  'rounded-lg bg-n-alpha-black2 outline-1',
+  props.compact
+    ? 'h-8 px-3 text-sm before:-inset-y-1.5'
+    : [
+        'px-3 text-sm before:-inset-y-0.5',
+        props.wrapSelected ? 'min-h-10 py-2' : 'h-10',
+      ],
+  props.invalid
+    ? 'outline-n-ruby-9 focus-visible:outline-n-ruby-9'
+    : 'outline-n-weak hover:enabled:outline-n-slate-6 focus-visible:outline-n-brand',
+]);
+// Já tem 44 px: a área de toque é o próprio botão.
+const classesDoCampo = computed(() => [
+  'min-h-11 px-3 py-2 rounded-xl text-base bg-n-solid-1',
+  props.invalid
+    ? 'outline-2 outline-n-ruby-9 focus-visible:outline-n-ruby-9'
+    : 'outline-1 outline-n-slate-7 focus-visible:outline-n-brand',
+]);
 
 const isOpen = ref(false);
 const active = ref(-1);
@@ -401,20 +434,8 @@ defineExpose({ abrir });
       :aria-invalid="invalid || undefined"
       :aria-describedby="describedBy"
       :disabled="disabled"
-      class="relative flex items-center justify-between w-full gap-2 [grid-area:1/1] rounded-lg text-start font-normal bg-n-alpha-black2 text-n-slate-12 outline outline-1 -outline-offset-1 focus-visible:outline-2 disabled:cursor-not-allowed disabled:opacity-60 before:absolute before:inset-x-0"
-      :class="[
-        // Altura dos campos do design system (h-10; compacto h-8). O
-        // pseudo-elemento leva a área de toque a 44 px nos dois.
-        compact
-          ? 'h-8 px-3 text-sm before:-inset-y-1.5'
-          : [
-              'px-3 text-sm before:-inset-y-0.5',
-              wrapSelected ? 'min-h-10 py-2' : 'h-10',
-            ],
-        invalid
-          ? 'outline-n-ruby-9 focus-visible:outline-n-ruby-9'
-          : 'outline-n-weak hover:enabled:outline-n-slate-6 focus-visible:outline-n-brand',
-      ]"
+      class="relative flex items-center justify-between w-full gap-2 [grid-area:1/1] text-start font-normal text-n-slate-12 outline -outline-offset-1 focus-visible:outline-2 disabled:cursor-not-allowed disabled:opacity-60 before:absolute before:inset-x-0"
+      :class="campo ? classesDoCampo : classesPadrao"
       @click="toggle"
       @keydown="onKeydown"
       @blur="onBlur"

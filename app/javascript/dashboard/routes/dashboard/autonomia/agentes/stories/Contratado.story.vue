@@ -10,7 +10,8 @@ import OndeQuandoEscolha from '../components/OndeQuandoEscolha.vue';
 import ComoComecar from '../components/ComoComecar.vue';
 import PapelEscolhido from '../components/PapelEscolhido.vue';
 import PaginaHeroi from '../components/pagina/PaginaHeroi.vue';
-import { MODELO_UNIVERSAL } from '../constants/contratados';
+import AcessoDaCorretoraJustosForm from '../components/pagina/AcessoDaCorretoraJustosForm.vue';
+import { MODELO_JUSTOS, MODELO_UNIVERSAL } from '../constants/contratados';
 import { MODELOS_DE_RAMO } from '../constants/modelosDeRamo';
 import { ESTADO } from '../utils/estadoDoAgente';
 
@@ -32,6 +33,8 @@ if (!globais.$store) {
     getCurrentAccountId: 1,
     getCurrentUser: { id: 1, accounts: [{ id: 1, role: 'administrator' }] },
     getCurrentCustomRoleId: null,
+    // #3273: o formulário de verdade do Justos lê o papel (useAdmin).
+    getCurrentRole: 'administrator',
     'accounts/isRTL': false,
     'accounts/getAccount': () => ({ id: 1, features: {} }),
     'accounts/isFeatureEnabledonAccount': () => false,
@@ -132,6 +135,47 @@ const CANAIS = [
 ];
 const HORARIOS = { 11: 'seg. a sex., 9h às 18h', 12: null };
 
+// #3273 (T18) — o Seguro Auto Justos ("Duda", nome de exemplo). O passo 2 monta o formulário de verdade
+// (AcessoDaCorretoraJustosForm) com o acesso que o servidor devolveria; os estados que dependem de digitar (erro no
+// campo, conferindo) se veem apertando "Conferir acesso". Só dados inventados.
+const NOME_JUSTOS = 'Duda';
+const ACESSO_JUSTOS = {
+  conferido: {
+    seguradora: 'justos',
+    login_dica: '00•••23',
+    estado: 'ok',
+    motivo: null,
+    conferido_em: '2026-11-29T12:00:00Z',
+    comissao_percentual: 10,
+  },
+  recusado: {
+    seguradora: 'justos',
+    login_dica: '00•••23',
+    estado: 'recusado',
+    motivo: 'acesso_recusado',
+    conferido_em: '2026-11-29T12:00:00Z',
+  },
+  indisponivel: {
+    seguradora: 'justos',
+    login_dica: null,
+    estado: 'nao_conferido',
+    motivo: 'indisponivel',
+    conferido_em: '2026-11-29T12:00:00Z',
+  },
+};
+const agenteJustos = acesso => ({
+  id: 21,
+  name: NOME_JUSTOS,
+  status: 'draft',
+  contratado: {
+    modelo: MODELO_JUSTOS,
+    nome_agente: NOME_JUSTOS,
+    nome_corretora: CORRETORA,
+    sobre_corretora: '',
+    acesso: ACESSO_JUSTOS[acesso] || null,
+  },
+});
+
 // tela: area | modelo | agente.
 // modelo → dados: ok | erro. agente → acesso (gaveta do acesso), gaveta: onde | corretora, pagina: o aviso no topo.
 // `ligada`: a Bia já atende (depois do "Começar a atender").
@@ -214,6 +258,31 @@ const VARIANTES = [
     ligada: true,
     pagina: 'recusado',
   },
+  {
+    id: 'J1',
+    titulo: 'J1 · Justos: os dois prontos em Criar agente',
+    tela: 'area',
+    contratados: [MODELO_UNIVERSAL, MODELO_JUSTOS],
+  },
+  { id: 'J2', titulo: 'J2 · Justos: passo 2 vazio', tela: 'justos' },
+  {
+    id: 'J3',
+    titulo: 'J3 · Justos: passo 2 conferido, com a comissão',
+    tela: 'justos',
+    justos: 'conferido',
+  },
+  {
+    id: 'J4',
+    titulo: 'J4 · Justos: passo 2 recusado',
+    tela: 'justos',
+    justos: 'recusado',
+  },
+  {
+    id: 'J5',
+    titulo: 'J5 · Justos: passo 2 com a Justos fora do ar',
+    tela: 'justos',
+    justos: 'indisponivel',
+  },
 ];
 
 const CAMPO =
@@ -269,7 +338,7 @@ const naoPerderOQueDigitou = () => false;
             <ComoComecar
               papel="atender"
               :ramos="MODELOS_DE_RAMO"
-              :contratados="[MODELO_UNIVERSAL]"
+              :contratados="variante.contratados || [MODELO_UNIVERSAL]"
               pode-usar
             />
           </AgentesHeroi>
@@ -468,6 +537,25 @@ const naoPerderOQueDigitou = () => false;
               </AgenteBotao>
             </template>
           </AgenteGaveta>
+        </div>
+
+        <!-- J2 a J5 · Página da Duda (Justos) com o passo 2 de verdade por cima -->
+        <div
+          v-else-if="variante.tela === 'justos'"
+          class="flex flex-col w-full max-w-5xl gap-6 px-4 py-6 mx-auto md:px-6"
+        >
+          <PaginaHeroi
+            :nome="NOME_JUSTOS"
+            :estado="ESTADO.FALTA_TERMINAR"
+            :onde="t('AGENTS.JORNADA.PAGINA.NENHUM_CANAL')"
+            href-lista="#"
+            :pode-gerenciar="false"
+          />
+          <AcessoDaCorretoraJustosForm
+            :agente="agenteJustos(variante.justos)"
+            :nome="NOME_JUSTOS"
+            em-configuracao
+          />
         </div>
 
         <!-- 05 a 16 · Página da Bia: o acesso, o canal e o dia a dia -->

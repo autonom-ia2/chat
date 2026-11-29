@@ -252,7 +252,10 @@ module Autonomia
         #      ligado -> responde EM ÁUDIO (TTS). Falha de síntese -> cai no texto (nunca fica mudo).
         #   2) ENTREGA HUMANIZADA (aditiva, kill-switch): quebra em pedaços com "digitando" + pausa.
         #   3) OFF (ENV/por-agente) -> caminho CLÁSSICO de 1 mensagem (ZERO mudança de comportamento).
+        # T11 (#3273): antes de todos, o turno com cartão `antes` (o PDF da cotação de auto) vai sempre em pedaços, com ou
+        # sem humanização e sem voz: só a cadeia espera o PDF sair para o canal antes do texto (`CartoesAntesDaFala`).
         def deliver(result)
+          return deliver_humanized(result) if cartoes_antes.any?
           return deliver_voice(result) if voice_reply_applies? && !resposta_com_link?(result)
           return deliver_humanized(result) if ::Autonomia::Agents::Config.humanize_delivery_enabled?(@agent)
 
@@ -279,7 +282,8 @@ module Autonomia
         # não duplica). IMPORTANTE (Rails 7.1): NÃO usar return/break dentro do with_lock — dispararia
         # ROLLBACK e descartaria a mensagem recém-postada. Computa-se o Result numa variável.
         def classic_deliver(result)
-          outcome = @conversation.with_lock do
+          outcome = pdf_antes_no_canal # T11 (#3273): o PDF do cartão `antes` primeiro, no canal; sem ele, nil
+          outcome ||= @conversation.with_lock do
             parada_na_hora_de_postar || Result.replied(post_reply!(result.reply, result.interacao, cartoes: marca_dos_cartoes))
           end
 
@@ -293,6 +297,34 @@ module Autonomia
             )
           end
           outcome
+        end
+
+        # T11 (#3273) correção 2: no caminho clássico (o turno da passagem, os turnos de evento e a resposta sem pedaço), o
+        # cartão `antes` sai sob o lock, com as guardas da hora de postar, e o turno espera o PDF sair para o canal antes do
+        # texto (`CartoesAntesDaFala.esperar_no_turno`); o texto vem depois, sob o lock e com as guardas de novo, pelo
+        # `post_reply!` de cada classe. -> nil para postar o texto, ou o Result de quem não posta. Sem cartão `antes` (todo
+        # agente que não é o contratado Justos), nil na hora, sem consulta: o clássico de sempre.
+        def pdf_antes_no_canal
+          return if cartoes_antes.empty?
+
+          parada = @conversation.with_lock { parada_na_hora_de_postar || postar_cartoes_antes! }
+          return parada if parada
+
+          @pdf_antes_tratado = true
+          ::Autonomia::Agents::Operate::CartoesAntesDaFala.esperar_no_turno(@conversation, cartoes_antes,
+                                                                            agent_id: @agent.id, msg: @reply_to_message_id)
+          nil
+        end
+
+        # -> nil (sempre: quem chama segue para o texto).
+        def postar_cartoes_antes!
+          ::Autonomia::Agents::Operate::CartoesAntesDaFala.postar!(conversation: @conversation, cartoes: cartoes_antes, agent_id: @agent.id,
+                                                                   sender_id: @agent_inbox.agent_bot_id, msg: @reply_to_message_id)
+        end
+
+        # T11 (#3273): os cartões `posicao: 'antes'` do turno. [] para todo agente que não é o contratado Justos.
+        def cartoes_antes
+          @cartoes_antes ||= ::Autonomia::Agents::Operate::CartoesAntesDaFala.antes(@delivery)
         end
 
         # #1479 F3: os cartões marcados no turno, para a âncora gravar (`CartoesDoTurno.marca`). {} sem cartão.
@@ -313,12 +345,18 @@ module Autonomia
           return if @cadeia_agendada || (@ancora.nil? && outcome.message.present?)
 
           ancora = @ancora || ancora_do_retry
-          return descartar_cartoes('ja_respondido') unless ::Autonomia::Agents::Operate::CartoesDoTurno.algo_a_enviar?(ancora)
+          return retry_sem_nada_a_enviar unless ::Autonomia::Agents::Operate::CartoesDoTurno.algo_a_enviar?(ancora)
 
           ::Autonomia::Agents::Operate::CartoesDoTurno.job_da(ancora).perform_later(ancora.id)
           @cartoes_enfileirados = true
         rescue StandardError => e
           erro_ao_enfileirar(e, ancora)
+        end
+
+        # O retry cuja âncora não tem nada a enviar: o cartão marcado neste run não sai. T11 (#3273): o cartão `antes` fica
+        # fora da `marca` e não conta (o PDF já foi tratado pelo run que respondeu; `EntregaDaCotacao.saiu?`).
+        def retry_sem_nada_a_enviar
+          descartar_cartoes('ja_respondido') if marca_dos_cartoes.any?
         end
 
         # A âncora que um run anterior deste turno postou, ou nil. A busca (LIKE) só roda no retry ("já respondido").
@@ -344,6 +382,7 @@ module Autonomia
         # registro (só ids e o motivo), para não sumir calado.
         def descartar_cartoes(motivo)
           return if Array(@delivery&.cartoes).empty?
+          return if @pdf_antes_tratado && marca_dos_cartoes.empty? # T11: o cartão `antes` já saiu (ou já foi descartado)
 
           ::Autonomia::Agents::Operate::TelemetriaDoTurno.registrar(:cartao_descartado, conversation_id: @conversation.id,
                                                                                         agent: @agent.id, msg: @reply_to_message_id,
@@ -497,11 +536,13 @@ module Autonomia
         end
 
         # `used_entry_ids` viaja no meta (só ids) para o job registrar as fontes no evento replied. #2154: a marca do aviso.
+        # T11 (#3273): as referências dos cartões `antes` (tipo, chave, token), que o pedaço 0 posta e espera sair.
         def meta_dos_pedacos(result)
           {
             'confidence' => result.confidence, 'answered_from_knowledge' => result.answered_from_knowledge,
             'used_entry_ids' => ::Autonomia::Agents::Operate::EventLogger.used_entry_ids(result),
-            'posse' => @posse, **metadata_do_turno, **marca_do_aviso(result)
+            'posse' => @posse, **metadata_do_turno, **marca_do_aviso(result),
+            **::Autonomia::Agents::Operate::CartoesAntesDaFala.no_meta(cartoes_antes)
           }
         end
 
@@ -759,10 +800,17 @@ module Autonomia
         # perform (roda FORA do lock, junto da chamada lenta de IA).
         def media
           @media ||= if ::Autonomia::Agents::Config.operate_media_enabled?(@agent)
-                       MessageMedia.new(messages: current_turn_incoming, agent: @agent).extract
+                       com_anexos_anteriores(MessageMedia.new(messages: current_turn_incoming, agent: @agent).extract)
                      else
                        MessageMedia::EMPTY
                      end
+        end
+
+        # #3273: o contratado que pede (`rele_anexos`) relê também os anexos anteriores; os outros, o turno como veio.
+        def com_anexos_anteriores(resultado)
+          return resultado unless ::Autonomia::Agents::Contratados.modelo(@agent)&.dig(:rele_anexos)
+
+          ::Autonomia::Agents::Contratados::AnexosAnteriores.completar(resultado, agent: @agent, delivery: delivery)
         end
 
         # Reavaliação FRESCA do CONTRATO INTEIRO (Operate.eligible_agent_inbox) dentro do lock, ainda

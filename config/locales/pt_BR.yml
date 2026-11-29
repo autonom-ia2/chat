@@ -1783,6 +1783,7 @@ pt_BR:
         seguro_palavras: 'O seguro em palavras simples só se escreve e se manda ao cliente na tela: Relacionamentos › Seguros › abra o seguro › Seu seguro em palavras simples.'
         seguro_proposta: 'A proposta de renovação só se manda ao cliente na tela, no botão Enviar da renovação do seguro.'
         acesso_da_seguradora: 'O login da seguradora de um agente pronto só se cadastra na tela, para a senha não passar por esta conversa: Agentes › abra o agente › login da seguradora.'
+        comissao_do_contratado: 'A comissão de um agente pronto só se troca na tela, por quem administra a conta: Agentes › abra o agente › comissão.'
       admin_only: 'Só quem administra a conta pode fazer isso.'
       not_permitted: 'O seu perfil não tem permissão para isso. Quem administra a conta pode fazer ou liberar para você.'
       card_funnel_required: 'Você não cuida do funil deste card. Peça a um administrador para liberar o funil para você em Canais de cada funil.'
@@ -2235,6 +2236,9 @@ pt_BR:
       instrucao_mantida: "Este agente já vem pronto: a instrução dele é mantida pela Autonom.ia e não se edita por aqui. Só o nome do agente e os dados da corretora podem ser trocados."
       dados_incompletos: "Este agente não conseguiu montar a instrução: falta '%{campo}' nos dados da corretora. Preencha os dados da corretora do agente."
       acesso_incompleto: "Preencha o login e a senha da seguradora."
+      errors:
+        # #3273: os dados pessoais da cotação (CPF, placa, CEPs) só se guardam cifrados.
+        cofre_dos_dados_pessoais: "O cofre de credenciais (ACTIVE_RECORD_ENCRYPTION) não está configurado nesta instalação; os dados pessoais da cotação (CPF, placa, CEPs) não podem ser guardados."
       # #3270: a nota privada à equipe quando o agente contratado está pausado (dias grátis acabaram, conta sem liberação).
       pausado:
         nota: "Os dias grátis acabaram. O agente está pausado e não responde aos clientes. A conversa veio para a equipe: responda por aqui. Para liberar o agente, fale com a Hub2You."
@@ -2245,6 +2249,9 @@ pt_BR:
         nome_corretora: "Escreva o nome da corretora, com até %{maximo} caracteres."
         sobre_corretora: "A apresentação da corretora pode ter até %{maximo} caracteres."
         marcador: "Este texto tem um código reservado (uma palavra que começa com $). Tire esse trecho e tente de novo."
+        # #3273: a comissão da corretora no agente pronto (só quem administra a conta troca, na tela).
+        acesso_pendente: "Cadastre primeiro o acesso à seguradora. A comissão se troca depois que o acesso for conferido."
+        comissao_fora_da_faixa: "Escolha uma comissão dentro da faixa mostrada na tela, em número inteiro."
       universal:
         notas:
           acesso_recusado: "A seguradora recusou o login da corretora, então o agente não consegue cotar nem emitir. Confira o login da seguradora na página do agente e assuma esta conversa."
@@ -2270,6 +2277,29 @@ pt_BR:
               inelegivel: "A IA não lembrou o cliente do pagamento: a conversa está com um atendente, ou o agente não pode responder agora."
               silencio: "A IA decidiu não lembrar o cliente do pagamento agora."
               ia_falhou: "A IA tentou lembrar o cliente do pagamento duas vezes e não conseguiu. Nada foi enviado ao cliente."
+      # #3273: as notas privadas à equipe do agente contratado Seguro Auto Justos.
+      justos:
+        notas:
+          acesso_recusado: "A Justos recusou o login da corretora, então o agente não consegue cotar nem emitir. Confira o acesso à Justos na página do agente e assuma esta conversa."
+          indisponivel: "O sistema da Justos não respondeu e o agente não conseguiu concluir esta etapa. Assuma esta conversa ou tente de novo mais tarde."
+          proposta_recusada: "A Justos recusou a proposta do seguro auto depois que o cliente confirmou o resumo, e nada foi emitido. Código da recusa: %{codigo}. Confira no portal da Justos e assuma esta conversa."
+          sem_codigo: "pedido não enviado à Justos"
+          proposta_ativa_na_justos: "A Justos já tem proposta ativa para este carro (feita em outro canal, em outra conversa ou no portal), e nenhuma proposta nova foi criada. Só a equipe cancela a outra proposta pelo portal da Justos. Confira e assuma esta conversa."
+          proposta_sem_registro: "A Justos aceitou a proposta do seguro auto, mas ela não ficou registrada aqui (erro do banco), e o agente não tentou de novo. Pegue o link de pagamento no portal da Justos, mande ao cliente e assuma esta conversa."
+          proposta_incerta: "A Justos não confirmou a proposta do seguro auto (sem resposta ou erro do sistema depois do envio), e ela pode ter sido criada assim mesmo. O agente não tentou de novo. Confira no portal da Justos antes de refazer e assuma esta conversa."
+          proposta_ja_gerada: "O cliente pediu uma mudança (outro plano ou outro dado) depois que a proposta do seguro auto já tinha sido gerada. A Justos não cancela proposta pela API, então nada foi mudado e nenhuma proposta nova foi gerada. Confira no portal da Justos e assuma esta conversa."
+          fora_do_perfil: "Fora do perfil Justos: %{motivo}. O agente não cotou e passou a conversa para a equipe."
+        # Os motivos que a nota acima diz.
+        perfil:
+          aplicativo: "uso por aplicativo"
+          taxi: "uso como táxi"
+          eletrico: "carro elétrico"
+          blindado: "carro blindado"
+          gnv: "carro com kit gás (GNV)"
+          pep: "pessoa politicamente exposta"
+          modificado: "carro com modificação"
+          fipe: "FIPE acima de R$ 250 mil"
+          idade: "carro com mais de 20 anos de fabricação"
     insurance:
       errors:
         encryption_unavailable: "O cofre de credenciais (ACTIVE_RECORD_ENCRYPTION) não está configurado nesta instalação; a senha do portal não pode ser guardada."
