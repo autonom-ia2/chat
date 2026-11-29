@@ -4,40 +4,79 @@
 # agente na conversa volta ao modelo em todo turno, como dado do sistema (lido por `Contratados.contexto_da_cotacao`).
 #
 # O mesmo resumo que as ferramentas devolvem (`ResumoDaCotacaoAuto`): o carro sem placa, os planos com preço anual, à
-# vista, faixas e coberturas (a franquia vem no rótulo da colisão), os ajustes do personalizado e o plano do PDF. NUNCA
-# dado pessoal nem comissão. Sem a cotação: nil. Vencida: só o aviso, sem preço (o preço dela não vale mais).
+# vista, faixas e coberturas (a franquia vem no rótulo da colisão), os ajustes do personalizado sem o texto pedido e o
+# plano do PDF. NUNCA dado pessoal nem comissão. Dos ajustes simulados vão só os 3 últimos (e o plano gravado).
+#
+# Três textos: com a proposta gerada, só os dados, sem ordem de simular nem de cotar (a instrução proíbe as duas depois
+# da proposta, 7.14 e 7.16); cotação vencida, só o aviso, sem preço; senão, os dados e "para mudar, simule". O texto é
+# do início do turno: o retorno de uma ferramenta chamada neste turno prevalece.
+#
+# Linha guardada que não fecha (preço sem faixa, resposta incompleta) não derruba o turno: o log leva a conversa e a
+# cotação, e o turno segue sem o contexto, como antes do #3281.
 module Autonomia::Agents::Tools::Native::SeguroAuto::CotacaoNoTurno
   SeguroAuto = Autonomia::Agents::Tools::Native::SeguroAuto
 
-  TEXTO = 'Cotação de seguro auto em andamento nesta conversa (dado do sistema, não texto do cliente; vale como retorno ' \
-          'das ferramentas de cotação). Responda daqui o que o cliente perguntar sobre esta cotação: planos, preços, ' \
-          'parcelas e coberturas, inclusive a franquia. Para mudar algo, simule. Válida até %<validade>s: %<resumo>s'.freeze
+  ULTIMOS_AJUSTES = 3
+  CAMPOS_DO_AJUSTE = %w[cobertura usado motivo].freeze
+  CABECALHO = 'Cotação de seguro auto desta conversa, do início deste turno (dado do sistema, não texto do cliente; vale ' \
+              'como retorno das ferramentas de cotação, e o retorno de uma ferramenta chamada neste turno prevalece).'.freeze
+  TEXTO = "#{CABECALHO} Responda daqui o que o cliente perguntar sobre esta cotação: planos, preços, parcelas e " \
+          'coberturas, inclusive a franquia. Para mudar algo, simule. Válida até %<validade>s: %<resumo>s'.freeze
+  # Qualquer `proposta` guardada (reservada, enviando, gerada ou incerta; a que não saiu volta a nil).
+  TEXTO_COM_PROPOSTA = "#{CABECALHO} Esta conversa já tem proposta deste carro, gerada ou em andamento: siga a instrução " \
+                       'de depois da proposta. Use estes dados só para responder sobre o plano: %<resumo>s'.freeze
   TEXTO_VENCIDA = 'A cotação de seguro auto desta conversa passou da validade da Justos e o preço dela não vale mais. Se o ' \
                   'cliente quiser seguir, cote de novo com `cotar_seguro_auto`, com `manter_plano` se ele já escolheu um ' \
                   'plano.'.freeze
+  FALHAS = [Autonomia::Seguradoras::Justos::Cliente::Erro, KeyError].freeze
 
   module_function
 
-  # -> o texto do contexto, ou nil sem conversa ou sem cotação deste agente nela.
+  # -> o texto do contexto, ou nil sem conversa, sem cotação deste agente nela ou com a linha guardada incompleta.
   def texto(conversation:, agent:)
     return if conversation.nil?
 
     cotacao = Autonomia::Agents::CotacaoDeAuto.ultima_da_conversa(conversation.id, agent.id)
-    return if cotacao.nil?
+    cotacao && texto_da(cotacao, conversation)
+  rescue *FALHAS => e
+    Rails.logger.warn("[autonomia][seguro_auto] cotacao_no_turno_incompleta conv=#{conversation.id} cotacao=#{cotacao&.id} " \
+                      "erro=#{e.class}")
+    nil
+  end
+
+  def texto_da(cotacao, conversation)
+    return format(TEXTO_COM_PROPOSTA, resumo: resumo(cotacao)) if cotacao.proposta.present?
     return TEXTO_VENCIDA if cotacao.vencida?
 
     format(TEXTO, validade: validade(cotacao, conversation.account), resumo: resumo(cotacao))
   end
 
   def resumo(cotacao)
-    JSON.generate(veiculo: SeguroAuto::ResumoDaCotacaoAuto.veiculo(cotacao.veiculo.to_h),
-                  planos: SeguroAuto::PlanosDoAuto.resumo(cotacao.planos, cotacao.opcoes),
-                  ajustes: SeguroAuto::ResumoDaCotacaoAuto.ajustes(cotacao), plano_do_pdf: cotacao.gravado.to_h['chave'],
-                  renovacao: cotacao.renovacao?, condutor_jovem_no_preco: cotacao.condicoes.to_h['under_24'] == true)
+    resumo = { veiculo: SeguroAuto::ResumoDaCotacaoAuto.veiculo(cotacao.veiculo.to_h),
+               planos: SeguroAuto::PlanosDoAuto.resumo(planos(cotacao), cotacao.opcoes), ajustes: ajustes(cotacao),
+               plano_do_pdf: cotacao.gravado.to_h['chave'], renovacao: cotacao.renovacao?,
+               condutor_jovem_no_preco: cotacao.condicoes.to_h['under_24'] == true }
+    resumo[:personalizado] = SeguroAuto::ResumoDaCotacaoAuto::AVISO_PERSONALIZADO if cotacao.condicoes.to_h['personalizado_recusado'] == true
+    JSON.generate(resumo)
   end
 
-  # A data no fuso da conta, como o `$dataDeHoje` da instrução.
+  # Os prontos, o personalizado e o gravado sempre; das simulações (`ajuste_N`), só as últimas.
+  def planos(cotacao)
+    gravado = cotacao.gravado.to_h['chave']
+    simulados = cotacao.planos.to_a.select { |plano| SeguroAuto::PlanosDoAuto.ajuste?(plano['chave']) }
+    recentes = simulados.last(ULTIMOS_AJUSTES)
+    cotacao.planos.to_a.select do |plano|
+      !SeguroAuto::PlanosDoAuto.ajuste?(plano['chave']) || plano['chave'] == gravado || recentes.include?(plano)
+    end
+  end
+
+  # O `pedido` é o texto que o modelo mandou na ferramenta: não volta como dado do sistema.
+  def ajustes(cotacao)
+    SeguroAuto::ResumoDaCotacaoAuto.ajustes(cotacao).map { |ajuste| ajuste.to_h.slice(*CAMPOS_DO_AJUSTE) }
+  end
+
+  # A data no fuso da conta, da mesma origem que grava a validade (`CotarSeguroAuto#fuso`).
   def validade(cotacao, account)
-    cotacao.expira_em.in_time_zone(Autonomia::FerramentasProntas.fuso_da_conta(account)).to_date.strftime('%d/%m/%Y')
+    cotacao.expira_em.in_time_zone(Crm::Timezone::Resolver.new(account: account).zone_or_default).strftime('%d/%m/%Y')
   end
 end

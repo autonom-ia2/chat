@@ -39,6 +39,15 @@ RSpec.describe Autonomia::Agents::Operate::Responder do
     expect(Autonomia::Agents::Contratados).to have_received(:contexto_da_cotacao).with(agent, conversation)
   end
 
+  # De ponta a ponta, sem stub: agente Justos, cotação guardada e o Responder.
+  it 'agente Justos com cotação guardada: o contexto do turno leva a cotação' do
+    agent.update!(agent_type: 'sdr', config: { 'contratado' => { 'modelo' => 'seguro_auto_justos' } })
+    Autonomia::Agents::CotacaoDeAuto.create!(account: account, conversation: conversation, agent: agent, quote_id: 'q-teste',
+                                             chave_do_pedido: 'chave-teste', expira_em: 1.minute.ago)
+
+    expect(contexto).to include(Autonomia::Agents::Tools::Native::SeguroAuto::CotacaoNoTurno::TEXTO_VENCIDA)
+  end
+
   it 'agente comum: o contexto do turno fica como antes' do
     expect(Autonomia::Agents::Contratados.contexto_da_cotacao(agent, conversation)).to be_nil
     expect(contexto.to_s).not_to include('Cotação de seguro auto')
