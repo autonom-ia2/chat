@@ -161,7 +161,7 @@ RSpec.describe Autonomia::Agents::Contratados::Instrucao do
                              'mesmo que a base pareça dizer que a opção não existe: chame `simular_seguro_auto`',
                              'pagar à vista, com cerca de 10% de desconto',
                              'a faixa de 1x é o próprio à vista, não a repita',
-                             'O mesmo link, uma vez por conversa.',
+                             'O mesmo link, uma vez por conversa, fora o botão do app (7.15).',
                              'página do plano mensal (desconto por dirigir bem',
                              'a opção existe para este carro, mesmo que a base cite outras')
     expect(texto).not_to include('Você não pesquisa na internet')

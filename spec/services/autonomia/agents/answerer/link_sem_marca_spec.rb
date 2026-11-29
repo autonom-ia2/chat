@@ -53,6 +53,20 @@ RSpec.describe Autonomia::Agents::Answerer::LinkSemMarca do
     expect(described_class.limpar('Nota [b](https://b.com/y?utm_source=openai) fim', sem_citacao: true)).to eq('Nota https://b.com/y fim')
   end
 
+  it 'com sem_citacao, a citação que a frase anuncia com dois-pontos vira o link na linha de baixo', :aggregate_failures do
+    anunciada = 'Está na central de ajuda da Justos: ([justos.com.br](https://www.justos.com.br/x?utm_source=openai))'
+
+    expect(described_class.limpar(anunciada, sem_citacao: true)).to eq("Está na central de ajuda da Justos:\nhttps://www.justos.com.br/x")
+    expect(described_class.limpar("Veja: ([a](https://a.com/x))\n\nQuer seguir?", sem_citacao: true))
+      .to eq("Veja:\nhttps://a.com/x\n\nQuer seguir?")
+  end
+
+  it 'com sem_citacao, a citação sozinha na linha fica como o endereço puro', :aggregate_failures do
+    expect(described_class.limpar("Texto.\n\n([a](https://a.com/x?utm_source=openai))", sem_citacao: true))
+      .to eq("Texto.\n\nhttps://a.com/x")
+    expect(described_class.limpar('([a](https://a.com/x))', sem_citacao: true)).to eq('https://a.com/x')
+  end
+
   it 'mantém o parêntese que tem texto além do endereço', :aggregate_failures do
     expect(limpar('Detalhes (veja https://a.com/x) aqui')).to eq('Detalhes (veja https://a.com/x) aqui')
     expect(limpar('Sem fechar (https://a.com/x e segue')).to eq('Sem fechar (https://a.com/x e segue')

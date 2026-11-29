@@ -33,13 +33,24 @@ module Autonomia::Agents::Answerer::LinkSemMarca
       if citacao?(saida, abre, fecha)
         inicio = abre - 1
         inicio -= 1 while inicio.positive? && saida[inicio - 1] == ' '
-        saida[inicio..(fecha + 1)] = ''
-        desde = inicio
+        troca = troca_da_citacao(saida, inicio, fecha, saida[(meio + 2)...fecha])
+        saida[inicio..(fecha + 1)] = troca
+        desde = inicio + troca.length
       else
         desde = meio + 1
       end
     end
     saida
+  end
+
+  # A citação que fecha a linha e está sozinha nela, ou logo depois de "...:", é o link da resposta: fica o endereço
+  # (na linha de baixo, depois dos dois-pontos), para a frase não ficar sem o link. A colada em texto some.
+  def troca_da_citacao(saida, inicio, fecha, url)
+    return '' unless [nil, "\n"].include?(saida[fecha + 2])
+    return url if inicio.zero? || saida[inicio - 1] == "\n"
+    return "\n#{url}" if saida[inicio - 1] == ':'
+
+    ''
   end
 
   # O link em markdown (`abre`..`fecha`) embrulhado num par de parênteses: `([site](url))`.
