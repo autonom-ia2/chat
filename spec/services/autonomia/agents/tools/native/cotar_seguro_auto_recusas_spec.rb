@@ -32,6 +32,11 @@ RSpec.describe Autonomia::Agents::Tools::Native::CotarSeguroAuto do
     justos_fixture('veiculo_placa').merge(troca.transform_keys(&:to_s))
   end
 
+  # A suíte roda em `en`: a nota compara com o catálogo, nunca com o texto em pt-BR.
+  def nota_do_perfil(motivo)
+    I18n.t('autonomia.contratados.justos.notas.fora_do_perfil', motivo: I18n.t("autonomia.contratados.justos.perfil.#{motivo}"))
+  end
+
   def registrou(codigo, faltando: anything)
     expect(recusa).to have_received(:registrar).with(codigo, hash_including(slug: 'cotar_seguro_auto', faltando: faltando))
   end
@@ -51,7 +56,7 @@ RSpec.describe Autonomia::Agents::Tools::Native::CotarSeguroAuto do
                                  'fora_do_perfil' => 'aplicativo' }))
 
       expect(saida['instrucao']).to include('fora do perfil da Justos')
-      expect(notas).to eq(['Fora do perfil Justos: uso por aplicativo. O agente não cotou e passou a conversa para a equipe.'])
+      expect(notas).to eq([nota_do_perfil('aplicativo')])
       expect(ordem).to eq([])
       registrou('fora_do_perfil')
     end
@@ -59,7 +64,7 @@ RSpec.describe Autonomia::Agents::Tools::Native::CotarSeguroAuto do
     it 'carro modificado: fora_do_perfil com a nota da modificação, sem chamar a Justos' do
       cotar(pedido_completo_auto(modificado: true))
 
-      expect(notas.sole).to include('carro com modificação')
+      expect(notas).to eq([nota_do_perfil('modificado')])
       expect(ordem).to eq([])
     end
 
@@ -78,7 +83,7 @@ RSpec.describe Autonomia::Agents::Tools::Native::CotarSeguroAuto do
 
       cotar(pedido_completo_auto)
 
-      expect(notas.sole).to include('FIPE acima de R$ 250 mil')
+      expect(notas).to eq([nota_do_perfil('fipe')])
       expect(ordem).not_to include(:quote)
       registrou('fora_do_perfil')
     end

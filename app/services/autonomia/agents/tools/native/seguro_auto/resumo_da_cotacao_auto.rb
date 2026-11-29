@@ -1,7 +1,8 @@
 # O QUE O MODELO LÊ DE UMA COTAÇÃO do Seguro Auto Justos (#3273, T12; "Retorno ao modelo" dos contratos comuns do PR2):
 # o carro (marca e modelo, ano), os planos com preço anual, à vista e parcelado (sempre do pricing, R2), as coberturas
 # em rótulo, os ajustes do personalizado, a chave do plano gravado (o do PDF), se o PDF vai junto nesta resposta, se é
-# renovação e se o preço já tem o condutor jovem (R-J7).
+# renovação e se o preço já tem o condutor jovem (R-J7). Com o personalizado recusado pela Justos no preço, o aviso
+# `personalizado` (T12 correção 1).
 #
 # NUNCA dado pessoal (CPF, placa, chassi, nome, nascimento, sexo, e-mail, telefone) nem comissão (R4, R5): só lê o
 # carro sem placa (`veiculo`), as condições, os planos e o `gravado`, que não os guardam.
@@ -12,6 +13,9 @@
 module Autonomia::Agents::Tools::Native::SeguroAuto::ResumoDaCotacaoAuto
   SeguroAuto = Autonomia::Agents::Tools::Native::SeguroAuto
   AVISO_RENOVACAO = 'cotado como seguro novo; com a apólice entra o bônus'.freeze
+  # T12 correção 1: a Justos recusou o preço do personalizado; os prontos seguem.
+  AVISO_PERSONALIZADO = 'essa combinação de coberturas não existe para este carro; os planos prontos estão abaixo e o PDF ' \
+                        'é de um deles. Diga isso ao cliente e ofereça o plano pronto mais perto do que ele pediu.'.freeze
 
   module_function
 
@@ -24,6 +28,7 @@ module Autonomia::Agents::Tools::Native::SeguroAuto::ResumoDaCotacaoAuto
                renovacao: cotacao.renovacao?, condutor_jovem_no_preco: cotacao.condicoes.to_h['under_24'] == true }
     resumo[:ja_enviado] = true if ja_enviado
     resumo[:aviso_renovacao] = AVISO_RENOVACAO if aviso_renovacao
+    resumo[:personalizado] = AVISO_PERSONALIZADO if cotacao.condicoes.to_h['personalizado_recusado'] == true
     JSON.generate(resumo)
   end
 

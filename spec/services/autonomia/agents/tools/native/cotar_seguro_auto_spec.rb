@@ -1,7 +1,9 @@
 require 'rails_helper'
 
 # #3273 (T12): a cotação do Seguro Auto Justos, do pedido ao cartão do PDF. Só WebMock e as fixtures anonimizadas
-# (`JustosCotacaoAuto`); nenhum exemplo chama a Justos nem IA paga. As recusas estão em `cotar_seguro_auto_recusas_spec`.
+# (`JustosCotacaoAuto`); nenhum exemplo chama a Justos nem IA paga. As recusas estão em `cotar_seguro_auto_recusas_spec`,
+# a repetição em `cotar_seguro_auto_repeticao_spec` e as falhas da Justos depois da cotação em
+# `cotar_seguro_auto_falhas_spec`.
 RSpec.describe Autonomia::Agents::Tools::Native::CotarSeguroAuto do
   include JustosCotacaoAuto
 
@@ -82,12 +84,41 @@ RSpec.describe Autonomia::Agents::Tools::Native::CotarSeguroAuto do
     cotar
 
     expect(corpo_da_cotacao).to include(
-      'plate' => 'ABC1D23', 'vehicle_fipe_code' => '023108-8', 'vehicle_model_year' => 2013, 'is_zero_km' => false,
+      'plate' => 'ABC1D23', 'chassis' => '', 'vehicle_fipe_code' => '023108-8', 'vehicle_model_year' => 2013, 'is_zero_km' => false,
       'vehicle_use' => 'personal', 'car_modifications' => false, 'vehicle_overnight_cep' => '30110000',
       'broker_commission_percentage' => 15, 'under_24' => false, 'is_insured' => false, 'previous_bonus' => '0',
       'insured' => { 'cpf_cnpj' => JustosCotacaoAuto::CPF, 'legal_name' => 'Joana Exemplo', 'social_name' => '',
                      'gender' => 'F', 'birth_date' => '1985-03-15', 'cep' => '30110000' }
     )
+  end
+
+  describe 'placa ou chassi: só o identificador que achou o carro (T12 correção 1)' do
+    let(:chassi) { '9BWZZZ377VT004251' }
+
+    it 'placa não achada e chassi achado: o corpo manda só o chassi e a cotação guarda só o chassi' do
+      stub_justos
+      stub_request(:get, "#{JustosCotacaoAuto::API}/brokers/vehicle/plate/#{JustosCotacaoAuto::PLACA}").to_return(status: 404)
+      stub_request(:get, "#{JustosCotacaoAuto::API}/brokers/vehicle/chassis/#{chassi}")
+        .to_return(status: 200, body: justos_fixture('veiculo_placa').to_json)
+
+      cotar(pedido_completo_auto(chassi: chassi))
+
+      expect(corpo_da_cotacao).to include('plate' => '', 'chassis' => chassi)
+      dados = Autonomia::Agents::CotacaoDeAuto.sole.dados_pessoais
+      expect(dados).to include('chassi' => chassi)
+      expect(dados).not_to have_key('placa')
+    end
+
+    it 'placa achada com o chassi também informado: só a placa vai e só ela é guardada' do
+      stub_justos
+
+      cotar(pedido_completo_auto(chassi: chassi))
+
+      expect(corpo_da_cotacao).to include('plate' => JustosCotacaoAuto::PLACA, 'chassis' => '')
+      dados = Autonomia::Agents::CotacaoDeAuto.sole.dados_pessoais
+      expect(dados).to include('placa' => JustosCotacaoAuto::PLACA)
+      expect(dados).not_to have_key('chassi')
+    end
   end
 
   it 'retorno não contém nome, nascimento, sexo, CPF, placa, CEP nem comissão (R4, R5, aceite 13)' do
@@ -167,7 +198,7 @@ RSpec.describe Autonomia::Agents::Tools::Native::CotarSeguroAuto do
       saida = JSON.parse(cotar(pedido_completo_auto(ja_tem_seguro: true)))
 
       expect(corpo_da_cotacao).to include('is_insured' => false, 'previous_bonus' => '0', 'insurer_code' => nil)
-      expect(saida['aviso_renovacao']).to eq('cotado como seguro novo; com a apólice entra o bônus')
+      expect(saida['aviso_renovacao']).to eq(Autonomia::Agents::Tools::Native::SeguroAuto::ResumoDaCotacaoAuto::AVISO_RENOVACAO)
     end
   end
 
@@ -191,62 +222,6 @@ RSpec.describe Autonomia::Agents::Tools::Native::CotarSeguroAuto do
     cotar
 
     expect(Rails.logger).to have_received(:warn).with(a_string_including('cobertura_sem_rotulo', 'peril=peril-novo slug=opcao-nova'))
-  end
-
-  describe 'o mesmo pedido de novo (R6, R-P23)' do
-    before { stub_justos(ordem: ordem) }
-
-    it 'o PDF já saiu: nenhuma chamada nova à Justos, nada gravado nem marcado, ja_enviado' do
-      cotar
-      cotacao = Autonomia::Agents::CotacaoDeAuto.sole
-      entrega.new(conversation: conversa, cotacao: cotacao, sender_id: create(:agent_bot, account: account).id, atributos: {}).postar!
-      ordem.clear
-      outro_turno = Autonomia::Agents::Tools::Delivery.new(conversation: conversa, agent_inbox: nil)
-
-      saida = JSON.parse(described_class.new(agent: agente, params: pedido_completo_auto, delivery: outro_turno).call)
-
-      expect(ordem).to eq([])
-      expect(saida).to include('ja_enviado' => true, 'pdf_vai_junto' => false)
-      expect(outro_turno.cartoes).to be_empty
-      expect(cotacao.reload.gravado['gravacao']).to eq(1)
-    end
-
-    it 'o PDF guardado não saiu: marca o cartão de novo, sem chamada nem PUT' do
-      cotar
-      ordem.clear
-
-      saida = JSON.parse(cotar)
-
-      expect(ordem).to eq([])
-      expect(saida['pdf_vai_junto']).to be(true)
-      expect(delivery.cartoes).to eq([entrega.cartao(Autonomia::Agents::CotacaoDeAuto.sole)])
-    end
-
-    it 'o PDF guardado foi varrido: grava de novo com PDF, sem nova cotação (requisito do T11 aprovado)' do
-      cotar
-      cotacao = Autonomia::Agents::CotacaoDeAuto.sole
-      ActiveStorage::Blob.find(cotacao.pdf['blob_id']).purge
-      ordem.clear
-
-      saida = JSON.parse(cotar)
-
-      expect(ordem).to eq(%i[put pdf])
-      expect(saida['pdf_vai_junto']).to be(true)
-      expect(cotacao.reload.gravado['gravacao']).to eq(2)
-    end
-
-    it 'repetição depois do PUT que falhou: grava e baixa o PDF sem nova cotação (R-P23)' do
-      stub_request(:put, put_url).to_return(status: 500)
-      expect(cotar).to eq(Autonomia::Agents::Tools::Native::SeguroAuto::FalhasDoAuto::TEXTO_INDISPONIVEL)
-      stub_justos(ordem: ordem)
-      ordem.clear
-
-      saida = JSON.parse(cotar)
-
-      expect(ordem).to eq(%i[put pdf])
-      expect(saida).to include('plano_do_pdf' => 'completo', 'pdf_vai_junto' => true)
-      expect(Autonomia::Agents::CotacaoDeAuto.count).to eq(1)
-    end
   end
 
   describe 'manter_plano (R-C3, contrato T12 do ledger)' do
@@ -288,8 +263,8 @@ RSpec.describe Autonomia::Agents::Tools::Native::CotarSeguroAuto do
 
       saida = JSON.parse(cotar(pedido_completo_auto(manter_plano: 'ajuste_1')))
 
-      expect(saida['ajustes']).to eq([{ 'cobertura' => 'backup-car', 'pedido' => 'backup-car-60days', 'usado' => nil,
-                                        'motivo' => 'não disponível para este carro' }])
+      expect(saida['ajustes']).to eq([{ 'cobertura' => 'carro_reserva', 'pedido' => 'backup-car-60days', 'usado' => nil,
+                                        'motivo' => Autonomia::Agents::Tools::Native::SeguroAuto::CoberturasPedidas::INDISPONIVEL }])
       expect(selecao_gravada['coverages_selected']).not_to have_key('backup-car')
     end
   end
@@ -300,6 +275,18 @@ RSpec.describe Autonomia::Agents::Tools::Native::CotarSeguroAuto do
                                                config: { 'native_tool_slugs' => ['cotar_seguro_auto'] })
 
       expect(described_class.available_for?(comum)).to be(false)
+    end
+
+    it 'contratado da conta liberada recebe; o contratado de outra conta, sem o modelo liberado nela, não' do
+      marcar_corretora!(account)
+      account.enable_features!('agente_seguro_auto_justos')
+      allow(Integrations::Openai::KeyValidator).to receive(:valid?).and_return(true)
+      create(:integrations_hook, account: account, app_id: 'crm_kanban_ai', hook_type: :account,
+                                 settings: { 'api_key' => 'chave-da-conta-teste' })
+      de_outra_conta = agente_justos(create(:account))
+
+      expect(described_class.available_for?(agente)).to be(true)
+      expect(described_class.available_for?(de_outra_conta)).to be(false)
     end
 
     it 'contratado sem acesso conferido não recebe' do

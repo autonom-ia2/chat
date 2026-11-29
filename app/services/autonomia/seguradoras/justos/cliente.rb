@@ -102,9 +102,15 @@ class Autonomia::Seguradoras::Justos::Cliente
 
   # Só lê (a Justos não grava nada): -> o anual fatiado `{ 'total', 'installments' => [{ 'months', 'amount',
   # 'total_amount' }] }`. Quem chama monta o preço (`SeguroAuto::Precos.de`).
-  def precificar(quote_id, selecao)
-    Recortes.preco_anual(autenticada(:precificar, :post, "/brokers/quote/#{Requisicao.segmento!(quote_id)}/pricing",
-                                     corpo: { 'coverages_selected' => selecao }))
+  #
+  # `reentrar: false` (os preços em paralelo, R-P22; T12 correção 1): só usa o Bearer de quem já entrou, na thread que
+  # chamou `entrar`. Não apaga nem grava o guardado e não troca o Bearer deste cliente, então várias threads podem
+  # chamar ao mesmo tempo; o 401/403 sobe como `ACESSO_RECUSADO` para quem chama decidir. Sem ter entrado antes é erro
+  # de programação.
+  def precificar(quote_id, selecao, reentrar: true)
+    destino = "/brokers/quote/#{Requisicao.segmento!(quote_id)}/pricing"
+    opcoes = { corpo: { 'coverages_selected' => selecao } }
+    Recortes.preco_anual(reentrar ? autenticada(:precificar, :post, destino, **opcoes) : so_com_o_bearer(:precificar, :post, destino, opcoes))
   end
 
   # Grava o plano da cotação como ANUAL (sem `policy_type` a Justos grava mensal em silêncio). A resposta que não volta
@@ -165,6 +171,12 @@ class Autonomia::Seguradoras::Justos::Cliente
 
     Rails.cache.delete(chave_do_bearer)
     entrar
+    pedir_com_bearer(nome, metodo, destino, opcoes)
+  end
+
+  def so_com_o_bearer(nome, metodo, destino, opcoes)
+    raise ArgumentError, 'entre antes de chamar sem reentrar' if @bearer.nil?
+
     pedir_com_bearer(nome, metodo, destino, opcoes)
   end
 

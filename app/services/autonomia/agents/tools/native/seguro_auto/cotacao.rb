@@ -8,12 +8,23 @@
 # segurado e o condutor principal (`Segurado`), o `under_24`, a cotação (`Justos::Cliente#cotar`), os planos (os
 # prontos e, com `coberturas` ou `manter_plano`, o `personalizado`), os preços em paralelo e só então a linha.
 #
-# DADO PESSOAL (C8): CPF, placa, chassi, CEPs, nome, nascimento e sexo achados pelo CPF, o condutor, e-mail e telefone
-# vão só em `dados_pessoais` (coluna cifrada); as colunas jsonb levam o carro sem placa, as condições, as opções e os
-# planos. O erro da Justos (`Justos::Cliente::Erro`) sobe para a ferramenta tratar (`FalhasDoAuto`).
+# DADO PESSOAL (C8): só em `dados_pessoais` (coluna cifrada; o que entra lá é da `FichaDaCotacaoAuto`); as colunas
+# jsonb levam o carro sem placa, as condições, as opções e os planos.
+#
+# O erro da Justos (`Justos::Cliente::Erro`) sobe para a ferramenta tratar (`FalhasDoAuto`). Só o 4xx do
+# `POST /brokers/quote` sobe como `PedidoRecusado`: é o único pedido inválido cuja mensagem da Justos volta ao modelo
+# (R-P26); o de qualquer outra chamada é indisponível (T12 correção 1).
+#
+# VALIDADE (T12 correção 1): `expiration_date` com hora (ISO 8601) ou só a data (fim do dia no fuso da conta). Ausente
+# ou ilegível: log só com ids e indisponível ANTES dos preços e do `create!`; cotação sem validade nunca é gravada.
+#
+# PERSONALIZADO (T12 correção 1): o preço dos prontos é obrigatório; o personalizado que a Justos recusa (4xx no preço:
+# essa combinação de coberturas não existe para este carro) fica fora dos planos, os prontos seguem e a cotação guarda
+# `condicoes['personalizado_recusado']` para o resumo avisar o modelo.
 class Autonomia::Agents::Tools::Native::SeguroAuto::Cotacao
   SeguroAuto = Autonomia::Agents::Tools::Native::SeguroAuto
   Planos = Autonomia::Agents::Tools::Native::SeguroAuto::PlanosDoAuto
+  Ficha = Autonomia::Agents::Tools::Native::SeguroAuto::FichaDaCotacaoAuto
   IDADE_DO_CONDUTOR_JOVEM = 24
   NOME_DO_PERSONALIZADO = 'Personalizado'.freeze
   TEXTO_DA_SEGURADORA = 'Para a renovação falta a seguradora atual do cliente. Pergunte qual é, sem ler a lista inteira, e ' \
@@ -31,7 +42,17 @@ class Autonomia::Agents::Tools::Native::SeguroAuto::Cotacao
     cotacao.plano(Planos::COMPLETO) ? Planos::COMPLETO : cotacao.planos.last&.dig('chave')
   end
 
-  # `contexto`: { conversa:, agent:, chave_do_pedido:, hoje: }.
+  # O 4xx da cotação (`Justos::Cliente::Erro` com `PEDIDO_INVALIDO`), separado dos 4xx das outras chamadas.
+  class PedidoRecusado < StandardError
+    attr_reader :erro
+
+    def initialize(erro)
+      super(erro.codigo)
+      @erro = erro
+    end
+  end
+
+  # `contexto`: { conversa:, agent:, chave_do_pedido:, hoje:, fuso: }.
   def initialize(cliente:, pedido:, contexto:)
     @cliente = cliente
     @pedido = pedido
@@ -48,10 +69,18 @@ class Autonomia::Agents::Tools::Native::SeguroAuto::Cotacao
     corpo = SeguroAuto::CorpoDaCotacaoAuto.montar(pedido: @pedido, veiculo: veiculo, insured: pessoas[:insured],
                                                   condutor: pessoas[:condutor], renovacao: renovacao,
                                                   under_24: pessoas[:under_24], comissao: acesso.comissao_efetiva)
-    [guardar(@cliente.cotar(corpo), veiculo: veiculo, pessoas: pessoas, renovacao: renovacao, mantido: mantido), nil]
+    [guardar(cotar_na_justos(corpo), veiculo: veiculo, pessoas: pessoas, renovacao: renovacao, mantido: mantido), nil]
   end
 
   private
+
+  def cotar_na_justos(corpo)
+    @cliente.cotar(corpo)
+  rescue Autonomia::Seguradoras::Justos::Cliente::Erro => e
+    raise unless e.codigo == Autonomia::Seguradoras::Justos::Codigos::PEDIDO_INVALIDO
+
+    raise PedidoRecusado, e
+  end
 
   # -> [{ 'renovacao', 'insurer_code', 'classe_de_bonus' }, nil] ou [nil, Falta('seguradora_anterior')].
   def renovacao_conferida
@@ -100,14 +129,21 @@ class Autonomia::Agents::Tools::Native::SeguroAuto::Cotacao
   end
 
   def guardar(resposta, veiculo:, pessoas:, renovacao:, mantido:)
-    planos = SeguroAuto::PrecosEmParalelo.dos(cliente: @cliente, quote_id: resposta['quote_id'],
-                                              planos: planos_de(resposta, mantido))
+    expira_em = validade!(resposta)
+    pedidos = planos_de(resposta, mantido)
+    planos = SeguroAuto::PrecosEmParalelo.dos(cliente: @cliente, quote_id: resposta['quote_id'], planos: pedidos)
     Autonomia::Agents::CotacaoDeAuto.create!(
       account: conversa.account, conversation: conversa, agent: @contexto[:agent], quote_id: resposta['quote_id'],
-      chave_do_pedido: @contexto[:chave_do_pedido], dados_pessoais: dados_pessoais(pessoas), veiculo: veiculo,
-      condicoes: condicoes(renovacao, pessoas[:under_24]), opcoes: resposta['opcoes'], planos: planos,
-      expira_em: expira_em(resposta['expiration_date'])
+      chave_do_pedido: @contexto[:chave_do_pedido], dados_pessoais: Ficha.dados_pessoais(@pedido, pessoas, veiculo),
+      veiculo: veiculo, condicoes: Ficha.condicoes(@pedido, renovacao, pessoas[:under_24], recusado?(pedidos, planos)),
+      opcoes: resposta['opcoes'], planos: planos, expira_em: expira_em
     )
+  end
+
+  # O personalizado foi montado e não voltou com preço (4xx da Justos no preço dele).
+  def recusado?(pedidos, planos)
+    com = ->(lista) { lista.any? { |plano| plano['chave'] == Planos::PERSONALIZADO } }
+    com.call(pedidos) && !com.call(planos)
   end
 
   # Os prontos da Justos e, com `coberturas` ou com um plano mantido que não é pronto desta cotação, o personalizado:
@@ -132,31 +168,26 @@ class Autonomia::Agents::Tools::Native::SeguroAuto::Cotacao
     [completo['selecao'], [], completo['chave']]
   end
 
-  def dados_pessoais(pessoas)
-    insured = pessoas[:insured]
-    { 'cpf' => @pedido.cpf, 'placa' => @pedido.placa.presence, 'chassi' => @pedido.chassi.presence,
-      'cep_residencia' => @pedido.cep_residencia, 'cep_pernoite' => @pedido.cep_pernoite, 'nome' => insured['legal_name'],
-      'nascimento' => insured['birth_date'], 'sexo' => insured['gender'], 'condutor_principal' => condutor(pessoas[:condutor]),
-      'email' => @pedido.contato['email'], 'telefone' => @pedido.contato['telefone'] }.compact
+  # -> o fim da validade; ausente ou ilegível, log só com ids e `INDISPONIVEL` (nada foi gravado).
+  def validade!(resposta)
+    expira_em = expira_em(resposta['expiration_date'])
+    return expira_em if expira_em
+
+    Rails.logger.warn("[autonomia][seguro_auto] expiracao_ilegivel conv=#{conversa.id} agente=#{@contexto[:agent].id} " \
+                      "quote=#{resposta['quote_id']}")
+    Autonomia::Seguradoras::Justos::Recortes.indisponivel!
   end
 
-  def condutor(dados)
-    return if dados.nil?
-
-    pessoa = dados['pessoa']
-    { 'cpf' => pessoa['cpf_cnpj'], 'nome' => pessoa['legal_name'], 'nascimento' => pessoa['birth_date'],
-      'sexo' => pessoa['gender'], 'parentesco' => dados['parentesco'] }
-  end
-
-  def condicoes(renovacao, under_24)
-    { 'renovacao' => renovacao['renovacao'], 'insurer_code' => renovacao['insurer_code'],
-      'classe_de_bonus' => renovacao['classe_de_bonus'], 'codigo_ci' => @pedido.codigo_ci, 'under_24' => under_24,
-      'leilao' => @pedido.leilao?, 'inicio_vigencia' => @pedido.contato['inicio_vigencia'] }
-  end
-
-  # Sem `expiration_date` legível a cotação nasce vencida (`CotacaoDeAuto#vencida?`): preço sem validade não é garantido.
   def expira_em(texto)
     Time.iso8601(texto.to_s)
+  rescue ArgumentError
+    fim_do_dia(texto)
+  end
+
+  # Só a data: vale até o fim desse dia no fuso da conta.
+  def fim_do_dia(texto)
+    dia = Date.iso8601(texto.to_s)
+    @contexto[:fuso].local(dia.year, dia.month, dia.day).end_of_day
   rescue ArgumentError
     nil
   end

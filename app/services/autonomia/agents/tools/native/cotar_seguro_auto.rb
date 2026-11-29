@@ -1,6 +1,7 @@
 # COTAR SEGURO AUTO (#3273, T12): a ferramenta do contratado "Seguro Auto Justos". Confere o pedido sem IO
 # (`PedidoDoAuto`), cota (`SeguroAuto::Cotacao`: veículo, CPF, cotação, preços anuais), grava o plano ANUAL e baixa o PDF
-# (`Gravacao`) e marca o PDF como cartão "antes da fala" (`EntregaDaCotacao`). A ferramenta não posta nada.
+# (`Gravacao`) e marca o PDF como cartão "antes da fala" (`EntregaDaCotacao`), as duas pela `RespostaDaCotacaoAuto`.
+# A ferramenta não posta nada.
 #
 # ORDEM (plano T12): sem conversa recusa; o perfil primeiro (nota e passar, sem chamar a Justos, R-P24); sem placa nem
 # chassi, o que falta recusa logo; o turno superado não cota; com placa e outro dado faltando, o carro vem junto do que
@@ -8,9 +9,10 @@
 # A `Falta` vira recusa pelo CÓDIGO LITERAL, uma chamada por motivo (`recusar_falta`; T10 correção 2); código fora do
 # `case` é erro de programação e levanta.
 #
-# NUNCA LEVANTA com a Justos fora: o `Justos::Cliente::Erro` passa por `FalhasDoAuto` (o 4xx da cotação volta com a
-# mensagem da Justos marcada como dado externo e sem nota, R-P26). O modelo recebe só o resumo (`ResumoDaCotacaoAuto`):
-# nunca dado pessoal nem comissão (R4, R5). Só anual (C18).
+# NUNCA LEVANTA com a Justos fora: o `Justos::Cliente::Erro` passa por `FalhasDoAuto`. Só o 4xx da cotação
+# (`Cotacao::PedidoRecusado`) volta com a mensagem da Justos marcada como dado externo e sem nota (R-P26); o 4xx de
+# qualquer outra chamada vira indisponível (`FalhasDoAuto.fora_da_cotacao`, T12 correção 1). O modelo recebe só o
+# resumo (`ResumoDaCotacaoAuto`): nunca dado pessoal nem comissão (R4, R5). Só anual (C18).
 class Autonomia::Agents::Tools::Native::CotarSeguroAuto < Autonomia::Agents::Tools::Native::Base
   SeguroAuto = Autonomia::Agents::Tools::Native::SeguroAuto
   Justos = Autonomia::Seguradoras::Justos
@@ -54,8 +56,10 @@ class Autonomia::Agents::Tools::Native::CotarSeguroAuto < Autonomia::Agents::Too
     return recusar('turno_superado', TURNO_SUPERADO) if turno_superado?
 
     pedido.faltando.any? ? carro_e_o_que_falta : cotar
+  rescue SeguroAuto::Cotacao::PedidoRecusado => e
+    falhou(e.erro)
   rescue Justos::Cliente::Erro => e
-    SeguroAuto::FalhasDoAuto.tratar(e, acao: self.class.slug, agent: agent, conversation: conversa)
+    falhou(SeguroAuto::FalhasDoAuto.fora_da_cotacao(e))
   end
 
   private
@@ -79,7 +83,7 @@ class Autonomia::Agents::Tools::Native::CotarSeguroAuto < Autonomia::Agents::Too
 
   def cotar
     repetida = cotacao_do_mesmo_pedido
-    return repetir(repetida) if repetida
+    return resposta.repetida(repetida) if repetida
 
     mantido, falta = mantido_conferido
     return recusar_falta(falta) if falta
@@ -87,7 +91,7 @@ class Autonomia::Agents::Tools::Native::CotarSeguroAuto < Autonomia::Agents::Too
     cotacao, falta = SeguroAuto::Cotacao.new(cliente: cliente, pedido: pedido, contexto: contexto).abrir(mantido)
     return recusar_falta(falta) if falta
 
-    gravar_e_responder(cotacao)
+    resposta.nova(cotacao)
   end
 
   def mantido_conferido
@@ -102,36 +106,8 @@ class Autonomia::Agents::Tools::Native::CotarSeguroAuto < Autonomia::Agents::Too
                                     .where('expira_em > ?', Time.current).order(:id).last
   end
 
-  # R-P23 (T11 correções 2 e 3, requisitos do T11 aprovado). Plano gravado com chave e sem `incerto`: o PDF já saiu →
-  # o resumo guardado, sem gravar nem marcar; o PDF guardado ainda vale e não saiu → marca o cartão de novo; o PDF não
-  # existe mais (varrido, ou nunca baixado) → grava de novo com PDF. Sem plano gravado (o PUT falhou) ou com a gravação
-  # incerta (conflito): só a gravação, sem cotar de novo. Cotação que já tem proposta (ou o marcador do convert) nunca
-  # recebe outro PUT: o efeito na Justos de regravar uma cotação convertida é desconhecido (contrato T13 do ledger).
-  def repetir(cotacao)
-    gravado = cotacao.gravado.to_h
-    firme = gravado['chave'].present? && gravado['incerto'].blank?
-    return responder(cotacao, pdf_vai_junto: false, ja_enviado: true) if firme && SeguroAuto::EntregaDaCotacao.saiu?(cotacao)
-    return responder(cotacao, pdf_vai_junto: false) if cotacao.proposta.present?
-    return gravar_e_responder(cotacao) unless firme
-
-    cartao = SeguroAuto::EntregaDaCotacao.cartao(cotacao)
-    return gravar_e_responder(cotacao, gravado['chave']) if SeguroAuto::EntregaDaCotacao.motivo_para_nao_postar(cartao, conversa)
-
-    delivery.trocar_cartao(cartao)
-    responder(cotacao, pdf_vai_junto: true)
-  end
-
-  # O PUT anual do plano e o PDF dele, fora de transação (R-P20); com o PDF, o cartão "antes da fala" da cópia gravada.
-  def gravar_e_responder(cotacao, chave_do_plano = SeguroAuto::Cotacao.chave_inicial(cotacao, pedido.manter_plano))
-    resultado = SeguroAuto::Gravacao.gravar!(cliente: cliente, cotacao: cotacao, chave_do_plano: chave_do_plano, com_pdf: true)
-    gravada = resultado[:cotacao]
-    delivery.trocar_cartao(SeguroAuto::EntregaDaCotacao.cartao(gravada)) if resultado[:pdf]
-    responder(gravada, pdf_vai_junto: resultado[:pdf])
-  end
-
-  def responder(cotacao, pdf_vai_junto:, ja_enviado: false)
-    SeguroAuto::ResumoDaCotacaoAuto.json(cotacao, pdf_vai_junto: pdf_vai_junto, ja_enviado: ja_enviado,
-                                                  aviso_renovacao: pedido.sem_apolice?)
+  def falhou(erro)
+    SeguroAuto::FalhasDoAuto.tratar(erro, acao: self.class.slug, agent: agent, conversation: conversa)
   end
 
   # Uma chamada LITERAL por código de `Falta` (T10 correção 2). `veiculo`: o carro achado, junto do que falta (R-P25).
@@ -181,6 +157,11 @@ class Autonomia::Agents::Tools::Native::CotarSeguroAuto < Autonomia::Agents::Too
                                                            lidas: delivery.lidas_no_turno)
   end
 
+  # A gravação do plano, o cartão do PDF e o resumo ao modelo (R-P23 na repetição).
+  def resposta
+    @resposta ||= SeguroAuto::RespostaDaCotacaoAuto.new(cliente: cliente, pedido: pedido, delivery: delivery, conversa: conversa)
+  end
+
   def pedido
     @pedido ||= SeguroAuto::PedidoDoAuto.new(params)
   end
@@ -190,16 +171,20 @@ class Autonomia::Agents::Tools::Native::CotarSeguroAuto < Autonomia::Agents::Too
   end
 
   def contexto
-    { conversa: conversa, agent: agent, chave_do_pedido: chave, hoje: hoje }
+    { conversa: conversa, agent: agent, chave_do_pedido: chave, hoje: hoje, fuso: fuso }
   end
 
   def conversa
     delivery.try(:conversation)
   end
 
-  # O dia de hoje no fuso da conta: perto da meia-noite, o do servidor já seria amanhã.
+  # O fuso da conta e o dia de hoje nele: perto da meia-noite, o do servidor já seria amanhã.
+  def fuso
+    @fuso ||= Crm::Timezone::Resolver.new(account: account).zone_or_default
+  end
+
   def hoje
-    @hoje ||= Crm::Timezone::Resolver.new(account: account).zone_or_default.today
+    @hoje ||= fuso.today
   end
 
   # R-P13: o cliente do acesso gravado do agente, com a conta para guardar o Bearer.

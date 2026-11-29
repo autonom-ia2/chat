@@ -2,26 +2,48 @@
 # (0,5–1,1 s cada; em fila, os 4 planos somariam até 4 s no turno). O preço mostrado é sempre o anual do pricing
 # (`Precos.de`), nunca `plans[].price` nem `annual_price` (R2).
 #
-# THREADS (R-P22, guia de threads do Rails): o cliente já entrou ANTES dos futuros (o `Justos::Cliente` faz o login na
-# primeira chamada, a cotação, na thread do turno), então cada futuro só faz HTTP, sem ActiveRecord nem `Rails.cache`,
-# dentro de `Rails.application.executor.wrap`; quem espera chama `.value!` dentro de
-# `ActiveSupport::Dependencies.interlock.permit_concurrent_loads` (sem isso, um autoload na thread com o pai esperando
-# é deadlock no dev/test sem eager load). O `zip(...).value!` levanta o erro original do futuro que falhou (o
-# `Justos::Cliente::Erro`), antes de qualquer gravação: plano sem preço nunca entra em `planos` (contrato T9).
+# THREADS (R-P22, guia de threads do Rails; T12 correção 1): `dos` entra na Justos na thread do turno (`cliente.entrar`)
+# antes dos futuros, e cada futuro chama o preço com `reentrar: false`: só usa esse Bearer, sem `Rails.cache`, sem
+# trocar o Bearer do cliente e sem ActiveRecord, dentro de `Rails.application.executor.wrap`. Quem espera chama `.value!`
+# dentro de `ActiveSupport::Dependencies.interlock.permit_concurrent_loads` (sem isso, um autoload na thread com o pai
+# esperando é deadlock no dev/test sem eager load).
 #
-# Limite aceito: o 401 com o Bearer guardado faz o cliente apagar o guardado e entrar de novo de dentro do futuro (o
-# `Rails.cache` do Bearer, que é seguro entre threads); só acontece quando o Bearer venceu entre a cotação e o preço.
+# 401/403 NUM FUTURO vira `INDISPONIVEL`, nunca `ACESSO_RECUSADO`: o mesmo acesso acabou de cotar, então não é o login
+# da corretora que caiu, e o acesso não é marcado como recusado (o modelo tenta uma vez de novo, com login novo se for o
+# caso). Escolhido por ser o caminho mais simples (sem recalcular em fila).
+#
+# FALHAS: o preço dos planos prontos é obrigatório: qualquer erro sobe (o `zip(...).value!` levanta o erro original do
+# futuro que falhou), antes de qualquer gravação, e plano sem preço nunca entra em `planos` (contrato T9). O 4xx no preço
+# do PERSONALIZADO (a combinação de coberturas não existe para este carro) só o tira da lista: os prontos seguem e quem
+# chama avisa o modelo.
 module Autonomia::Agents::Tools::Native::SeguroAuto::PrecosEmParalelo
+  Erro = Autonomia::Seguradoras::Justos::Cliente::Erro
+  Codigos = Autonomia::Seguradoras::Justos::Codigos
+
   module_function
 
-  # -> os planos (`{ 'chave', 'nome', 'selecao', ... }`) com `'precos'`, na mesma ordem. Erro em qualquer preço sobe.
+  # -> os planos (`{ 'chave', 'nome', 'selecao', ... }`) com `'precos'`, na mesma ordem; o personalizado recusado fica de
+  # fora. Erro em qualquer preço de pronto sobe.
   def dos(cliente:, quote_id:, planos:)
-    futuros = planos.map do |plano|
-      Concurrent::Promises.future { Rails.application.executor.wrap { cliente.precificar(quote_id, plano['selecao']) } }
-    end
+    cliente.entrar
+    futuros = planos.map { |plano| futuro(cliente, quote_id, plano) }
     anuais = ActiveSupport::Dependencies.interlock.permit_concurrent_loads { Concurrent::Promises.zip(*futuros).value! }
-    planos.zip(anuais).map do |plano, anual|
-      plano.merge('precos' => Autonomia::Agents::Tools::Native::SeguroAuto::Precos.de(anual))
+    planos.zip(anuais).filter_map do |plano, anual|
+      plano.merge('precos' => Autonomia::Agents::Tools::Native::SeguroAuto::Precos.de(anual)) if anual
     end
+  end
+
+  def futuro(cliente, quote_id, plano)
+    Concurrent::Promises.future { Rails.application.executor.wrap { preco(cliente, quote_id, plano) } }
+  end
+
+  # -> o anual, ou nil para o personalizado que a Justos recusou.
+  def preco(cliente, quote_id, plano)
+    cliente.precificar(quote_id, plano['selecao'], reentrar: false)
+  rescue Erro => e
+    return if e.codigo == Codigos::PEDIDO_INVALIDO && plano['chave'] == Autonomia::Agents::Tools::Native::SeguroAuto::PlanosDoAuto::PERSONALIZADO
+    raise Erro, Codigos::INDISPONIVEL if e.codigo == Codigos::ACESSO_RECUSADO
+
+    raise
   end
 end

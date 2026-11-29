@@ -45,6 +45,10 @@ module Autonomia::Agents::Tools::Native::SeguroAuto::CoberturasPedidas
   ASSISTENCIAS = { 'vidros' => 'assistencia-vidros', 'lataria' => 'assistencia-lataria-e-pintura',
                    'buracos' => 'assistencia-contra-buracos', 'residencial' => 'home-assistance' }.freeze
   SEMPRE = %w[roubo-e-furto assistencia-24h].freeze
+  # O nome do campo da ferramenta (`coberturas.<campo>`) de cada peril que ela sabe pedir: o ajuste fala a língua do
+  # campo, nunca o peril da API (T12 correção 1, `PlanoMantido`).
+  CAMPOS = VALORES.merge('carro_reserva' => PERIL_DO_CARRO_RESERVA, 'colisao' => PERIL_DA_COLISAO,
+                         'incendio' => PERIL_DO_INCENDIO).merge(ASSISTENCIAS).invert.freeze
 
   MAXIMO = 'maximo'.freeze
   SIM = [true, 'true'].freeze

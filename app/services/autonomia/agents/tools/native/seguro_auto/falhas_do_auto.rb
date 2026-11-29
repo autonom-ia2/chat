@@ -74,6 +74,16 @@ module Autonomia::Agents::Tools::Native::SeguroAuto::FalhasDoAuto
     end
   end
 
+  # O 4xx de qualquer chamada que não seja a cotação (`POST /brokers/quote`; o preço, o PUT, o PDF, as consultas) não é
+  # sobre um dado que o cliente informou: vira `INDISPONIVEL`, para o texto ao modelo nunca mandar pedir dado ao cliente
+  # (T12 correção 1). A cotação traz o dela à parte (`SeguroAuto::Cotacao::PedidoRecusado`); a proposta usa
+  # `tratar_proposta`. -> o erro a tratar.
+  def fora_da_cotacao(erro)
+    return erro unless erro.codigo == Codigos::PEDIDO_INVALIDO
+
+    Autonomia::Seguradoras::Justos::Cliente::Erro.new(Codigos::INDISPONIVEL)
+  end
+
   # A nota "fora do perfil Justos: <motivo>", uma por conversa, qualquer que seja a ação ou o motivo: a conversa já foi
   # para a equipe na primeira. `motivo` é um de `MOTIVOS_DO_PERFIL`; outro valor é erro de programação.
   def nota_fora_do_perfil(conversation:, motivo:)

@@ -124,6 +124,23 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroAuto::FalhasDoAuto do
     end
   end
 
+  # T12 correção 1: o 4xx fora do `POST /brokers/quote` nunca manda pedir dado ao cliente.
+  describe 'fora_da_cotacao' do
+    it 'pedido inválido vira indisponível, sem a mensagem da Justos' do
+      convertido = described_class.fora_da_cotacao(erro('pedido_invalido', 'CPF inválido', status: 422))
+
+      expect(convertido).to have_attributes(codigo: 'indisponivel', mensagem_da_seguradora: nil)
+      expect(described_class.tratar(convertido, acao: 'cotar_seguro_auto', agent: contratado, conversation: conversa))
+        .to eq(described_class::TEXTO_INDISPONIVEL)
+    end
+
+    it 'os outros códigos passam iguais' do
+      original = erro('acesso_recusado')
+
+      expect(described_class.fora_da_cotacao(original)).to be(original)
+    end
+  end
+
   describe 'tratar_proposta' do
     it '4xx do convert: proposta_recusada com nota que leva o código da recusa e não a mensagem da Justos' do
       expect(Autonomia::Agents::Tools::Recusa).to receive(:registrar)

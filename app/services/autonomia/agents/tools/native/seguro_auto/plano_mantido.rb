@@ -50,8 +50,11 @@ module Autonomia::Agents::Tools::Native::SeguroAuto::PlanoMantido
     [ficam.to_h, saem.map { |peril, slug| sumiu(peril, slug, mantido['opcoes']) }]
   end
 
+  # A cobertura pelo nome do campo (`carro_reserva`, `colisao`...); peril que nenhum campo pede (opção nova da Justos)
+  # vai pelo próprio peril, que é o único nome que existe para ele.
   def sumiu(peril, slug, opcoes_anteriores)
-    { 'cobertura' => peril, 'pedido' => SeguroAuto::RotulosDoAuto.rotulo(peril, slug, opcoes_anteriores) || slug,
+    { 'cobertura' => SeguroAuto::CoberturasPedidas::CAMPOS.fetch(peril, peril),
+      'pedido' => SeguroAuto::RotulosDoAuto.rotulo(peril, slug, opcoes_anteriores) || slug,
       'usado' => nil, 'motivo' => SeguroAuto::CoberturasPedidas::INDISPONIVEL }
   end
 end

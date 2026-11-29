@@ -1,12 +1,15 @@
 # O CORPO V2 DE `POST /brokers/quote` do Seguro Auto Justos (#3273, T12), exatamente como `chamadas-testadas.md` passo 5
 # (provado em produção em 28/11): código FIPE e ano do modelo SEMPRE da consulta do veículo (R3), `birth_date` em
 # aaaa-mm-dd (já no `insured` do `Segurado`), uso pessoal, sem modificação (o carro modificado nem chega aqui, R-P24),
-# `previous_bonus` em texto e a comissão do acesso da corretora (`comissao_efetiva`, R5). Sem IO.
+# `previous_bonus` em texto e a comissão do acesso da corretora (`comissao_efetiva`, R5). Só o identificador pelo qual a
+# Justos achou o carro (`veiculo['origem']`) vai preenchido; o outro vai como "", como no corpo provado (T12 correção 1).
+# Sem IO.
 #
 # O CONDUTOR PRINCIPAL (`main_driver`): forma da documentação v2 da Justos (`.superpowers/sdd/justos/api-v2-mapa.md`,
 # seções 7 e 9: `main_driver{cpf, legal_name, social_name, gender, birth_date, relationship}`; a chamada real não a
 # provou, contrato T12 do ledger). Só vai quando outra pessoa dirige mais; sem ele a Justos usa o segurado.
 module Autonomia::Agents::Tools::Native::SeguroAuto::CorpoDaCotacaoAuto
+  Veiculo = Autonomia::Agents::Tools::Native::SeguroAuto::VeiculoDoAuto
   USO_PESSOAL = 'personal'.freeze
   SEM_BONUS = '0'.freeze
 
@@ -15,12 +18,19 @@ module Autonomia::Agents::Tools::Native::SeguroAuto::CorpoDaCotacaoAuto
   # `pedido`: o `PedidoDoAuto`; `veiculo`: o do `VeiculoDoAuto`; `insured`: o do `Segurado`; `condutor`: o hash do
   # `Segurado` do condutor com o `parentesco`, ou nil; `renovacao`: `{ 'renovacao', 'insurer_code', 'classe_de_bonus' }`.
   def montar(pedido:, veiculo:, insured:, condutor:, renovacao:, under_24:, comissao:) # rubocop:disable Metrics/ParameterLists
-    corpo = { 'plate' => pedido.placa, 'chassis' => pedido.chassi, 'vehicle_fipe_code' => veiculo['fipe_code'],
-              'vehicle_model_year' => veiculo['ano_modelo'], 'is_zero_km' => veiculo['zero_km'] == true,
+    corpo = { 'plate' => identificador(veiculo, Veiculo::ORIGEM_PLACA, pedido.placa),
+              'chassis' => identificador(veiculo, Veiculo::ORIGEM_CHASSI, pedido.chassi),
+              'vehicle_fipe_code' => veiculo['fipe_code'], 'vehicle_model_year' => veiculo['ano_modelo'],
+              'is_zero_km' => veiculo['zero_km'] == true,
               'is_auction' => pedido.leilao?, 'car_modifications' => false, 'insured' => insured,
               'vehicle_overnight_cep' => pedido.cep_pernoite, 'vehicle_use' => USO_PESSOAL, 'under_24' => under_24,
               'broker_commission_percentage' => comissao }.merge(apolice(renovacao))
     condutor ? corpo.merge('main_driver' => main_driver(condutor)) : corpo
+  end
+
+  # O identificador só quando foi por ele que o carro foi achado; senão "" (o corpo provado manda "" no que não vai).
+  def identificador(veiculo, origem, valor)
+    veiculo['origem'] == origem ? valor : ''
   end
 
   # Renovação: segurado, a classe de bônus como está na apólice e o código da seguradora da lista da Justos. Seguro novo

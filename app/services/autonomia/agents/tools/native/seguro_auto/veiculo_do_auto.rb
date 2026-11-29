@@ -14,7 +14,8 @@
 # código. Sem o ano do modelo a cotação iria sem `vehicle_model_year` e voltaria 400 genérico, e o modelo pediria para
 # conferir placa, CPF e CEP, que não são o problema; e o 0 km nunca seria perguntado. As outras falhas da
 # Justos sobem como `Justos::Cliente::Erro`, para a ferramenta tratar (`FalhasDoAuto`). O carro devolvido não tem placa
-# nem chassi (a coluna `veiculo` da cotação não leva dado pessoal).
+# nem chassi (a coluna `veiculo` da cotação não leva dado pessoal); leva só por onde foi achado (`origem`: `placa` ou
+# `chassi`, T12 correção 1): a cotação manda só esse identificador e guarda só ele.
 module Autonomia::Agents::Tools::Native::SeguroAuto::VeiculoDoAuto
   SeguroAuto = Autonomia::Agents::Tools::Native::SeguroAuto
   Codigos = Autonomia::Seguradoras::Justos::Codigos
@@ -23,6 +24,8 @@ module Autonomia::Agents::Tools::Native::SeguroAuto::VeiculoDoAuto
   IDADE_MAXIMA = 20
   SIM = [true, 'true'].freeze
   NAO = [false, 'false'].freeze
+  ORIGEM_PLACA = 'placa'.freeze
+  ORIGEM_CHASSI = 'chassi'.freeze
 
   TEXTOS = {
     sem_veiculo: 'Falta a placa ou o chassi do carro. Peça ao cliente e chame de novo.',
@@ -48,7 +51,7 @@ module Autonomia::Agents::Tools::Native::SeguroAuto::VeiculoDoAuto
   module_function
 
   # -> [veiculo, nil] ou [nil, Falta]. `veiculo`: { 'marca', 'modelo', 'ano_modelo', 'ano_fabricacao', 'fipe_code',
-  # 'fipe_preco', 'zero_km' }. `versao_fipe`: o número (1, 2...) da versão na lista devolvida antes. `hoje`: a data da
+  # 'fipe_preco', 'zero_km', 'origem' }. `versao_fipe`: o número (1, 2...) da versão na lista devolvida antes. `hoje`: a data da
   # conta (o ano decide o 0 km e a idade do carro).
   def resolver(cliente:, placa:, chassi:, versao_fipe:, zero_km:, hoje:) # rubocop:disable Metrics/ParameterLists
     dados, falta = consultar(cliente, placa, chassi)
@@ -69,7 +72,7 @@ module Autonomia::Agents::Tools::Native::SeguroAuto::VeiculoDoAuto
     return pelo_chassi(cliente, chassi, faltando: %w[chassi], texto: :chassi_nao_encontrado) if placa.empty?
 
     dados = achado { cliente.veiculo_por_placa(placa) }
-    return [dados, nil] if dados
+    return [dados.merge('origem' => ORIGEM_PLACA), nil] if dados
     return [nil, falta('veiculo_nao_encontrado', :nao_encontrado, faltando: %w[placa])] if chassi.empty?
 
     pelo_chassi(cliente, chassi, faltando: %w[placa chassi], texto: :nao_encontrado_nos_dois)
@@ -77,7 +80,7 @@ module Autonomia::Agents::Tools::Native::SeguroAuto::VeiculoDoAuto
 
   def pelo_chassi(cliente, chassi, faltando:, texto:)
     dados = achado { cliente.veiculo_por_chassi(chassi) }
-    dados ? [dados, nil] : [nil, falta('veiculo_nao_encontrado', texto, faltando: faltando)]
+    dados ? [dados.merge('origem' => ORIGEM_CHASSI), nil] : [nil, falta('veiculo_nao_encontrado', texto, faltando: faltando)]
   end
 
   # O resultado da consulta, ou nil quando a Justos não acha; as outras falhas sobem.
@@ -125,7 +128,7 @@ module Autonomia::Agents::Tools::Native::SeguroAuto::VeiculoDoAuto
   def veiculo(dados, versao, ano_modelo, zero)
     { 'marca' => dados['brand'], 'modelo' => versao['description'].presence || dados['model'], 'ano_modelo' => ano_modelo,
       'ano_fabricacao' => inteiro(dados['manufacturing_year']), 'fipe_code' => versao['fipe_code'],
-      'fipe_preco' => versao['fipe_price'], 'zero_km' => zero }
+      'fipe_preco' => versao['fipe_price'], 'zero_km' => zero, 'origem' => dados['origem'] }
   end
 
   # O número da versão vem do modelo (inteiro ou texto com dígitos); fora da lista é como não ter escolhido.

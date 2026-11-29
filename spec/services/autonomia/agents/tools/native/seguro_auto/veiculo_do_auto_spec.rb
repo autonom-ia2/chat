@@ -42,7 +42,8 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroAuto::VeiculoDoAuto do
 
     expect(falta).to be_nil
     expect(veiculo).to eq('marca' => 'Nissan', 'modelo' => 'Nissan - MARCH S 1.6 16V Flex Fuel 5p', 'ano_modelo' => 2013,
-                          'ano_fabricacao' => 2012, 'fipe_code' => '023108-8', 'fipe_preco' => 33_198, 'zero_km' => false)
+                          'ano_fabricacao' => 2012, 'fipe_code' => '023108-8', 'fipe_preco' => 33_198, 'zero_km' => false,
+                          'origem' => 'placa')
   end
 
   it 'o veículo devolvido não tem placa nem chassi' do
@@ -68,7 +69,7 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroAuto::VeiculoDoAuto do
     veiculo, = resolver(placa: nil, chassi: '9bwzzz377vt004251')
 
     expect(chassi).to have_been_requested.once
-    expect(veiculo['fipe_code']).to eq('023108-8')
+    expect(veiculo).to include('fipe_code' => '023108-8', 'origem' => 'chassi')
   end
 
   it 'sem placa e sem chassi: recusa dados_da_cotacao_auto sem consultar' do
@@ -263,7 +264,7 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroAuto::VeiculoDoAuto do
 
     expect(chassi).to have_been_requested.once
     expect(falta).to be_nil
-    expect(veiculo['fipe_code']).to eq('023108-8')
+    expect(veiculo).to include('fipe_code' => '023108-8', 'origem' => 'chassi')
   end
 
   it 'placa e chassi não achados: veiculo_nao_encontrado pedindo para conferir os dois' do

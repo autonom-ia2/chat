@@ -398,6 +398,23 @@ RSpec.describe Autonomia::Seguradoras::Justos::Cliente do
       stub_request(:post, "#{api}/brokers/quote/#{quote_id}/pricing").to_return(status: 200, body: { 'monthly' => {} }.to_json)
       expect(codigo_do_erro { cliente.precificar(quote_id, selecao) }).to eq('indisponivel')
     end
+
+    # #3273 T12 correção 1 (R-P22): o preço em paralelo só usa o Bearer de quem entrou; nada de cache nem login de novo.
+    it 'reentrar: false com o Bearer guardado: 401 sobe como acesso_recusado, sem apagar o guardado nem entrar de novo' do
+      novo_cliente.entrar
+      cliente.entrar
+      stub_request(:post, "#{api}/brokers/quote/#{quote_id}/pricing").to_return(status: 401, body: '')
+
+      expect(codigo_do_erro { cliente.precificar(quote_id, selecao, reentrar: false) }).to eq('acesso_recusado')
+      expect(a_request(:post, login_url)).to have_been_made.once
+      novo_cliente.entrar
+      expect(a_request(:post, login_url)).to have_been_made.once
+    end
+
+    it 'reentrar: false sem ter entrado antes: erro de programação, sem chamar' do
+      expect { cliente.precificar(quote_id, selecao, reentrar: false) }.to raise_error(ArgumentError)
+      expect(a_request(:post, "#{api}/brokers/quote/#{quote_id}/pricing")).not_to have_been_made
+    end
   end
 
   describe 'gravar_anual' do
