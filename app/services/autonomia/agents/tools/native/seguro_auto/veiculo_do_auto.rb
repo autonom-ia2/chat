@@ -8,7 +8,9 @@
 # (`FalhasDoAuto.nota_fora_do_perfil`, chamada pela ferramenta, que tem a conversa). Com várias versões, a versão
 # escolhida é que define o preço FIPE; se todas passam do teto, nem se pergunta a versão.
 #
-# Placa ou chassi que a Justos não acha volta como `Falta('veiculo_nao_encontrado')` (R-P17); as outras falhas da
+# Placa ou chassi que a Justos não acha volta como `Falta('veiculo_nao_encontrado')` (R-P17); com os dois na chamada, a
+# placa não achada ainda tenta o chassi (o cliente não repete o que já deu). Carro achado sem nenhuma versão FIPE com
+# preço é `Falta('veiculo_sem_fipe')`, que manda passar para a equipe: outra conduta, outro código. As outras falhas da
 # Justos sobem como `Justos::Cliente::Erro`, para a ferramenta tratar (`FalhasDoAuto`). O carro devolvido não tem placa
 # nem chassi (a coluna `veiculo` da cotação não leva dado pessoal).
 module Autonomia::Agents::Tools::Native::SeguroAuto::VeiculoDoAuto
@@ -24,8 +26,10 @@ module Autonomia::Agents::Tools::Native::SeguroAuto::VeiculoDoAuto
     sem_veiculo: 'Falta a placa ou o chassi do carro. Peça ao cliente e chame de novo.',
     nao_encontrado: 'A Justos não achou o carro por esse dado. Peça ao cliente para conferir a placa ou mandar o chassi, ' \
                     'que está no documento do carro, e chame de novo.',
-    sem_versao: 'A Justos achou o carro, mas sem a versão FIPE, e não dá para cotar por aqui. Passe a conversa para a ' \
-                'equipe, sem mostrar o erro.',
+    nao_encontrado_nos_dois: 'A Justos não achou o carro nem pela placa nem pelo chassi. Peça ao cliente para conferir os ' \
+                             'dois no documento do carro e chame de novo.',
+    sem_versao: 'A Justos achou o carro, mas sem versão FIPE com preço, e não dá para cotar por aqui. Passe a conversa ' \
+                'para a equipe, sem mostrar o erro.',
     versao_fipe: 'Esta placa tem mais de uma versão. Mostre a lista curta de `versoes` ao cliente, pergunte qual é a dele ' \
                  'e chame de novo com o número escolhido em `versao_fipe`.',
     zero_km: 'O carro é do ano atual ou do próximo. Pergunte só se ele é 0 km e chame de novo com `zero_km`.',
@@ -44,25 +48,42 @@ module Autonomia::Agents::Tools::Native::SeguroAuto::VeiculoDoAuto
     dados, falta = consultar(cliente, placa, chassi)
     return [nil, falta] if falta
 
-    falta = barreira_da_idade(dados, hoje) || barreira_das_versoes(dados['fipes_info'])
+    versoes = com_preco(dados['fipes_info'])
+    falta = barreira_da_idade(dados, hoje) || barreira_das_versoes(versoes)
     return [nil, falta] if falta
 
-    escolher(dados, versao_fipe, zero_km, hoje)
+    escolher(dados, versoes, versao_fipe, zero_km, hoje)
   end
 
+  # A placa primeiro; o chassi quando não há placa ou quando a placa não foi achada. -> [dados, nil] ou [nil, Falta].
   def consultar(cliente, placa, chassi)
     placa = so_letras_e_digitos(placa)
     chassi = so_letras_e_digitos(chassi)
     return [nil, falta('dados_da_cotacao_auto', :sem_veiculo, faltando: %w[placa])] if placa.empty? && chassi.empty?
+    return pelo_chassi(cliente, chassi, faltando: %w[chassi], texto: :nao_encontrado) if placa.empty?
 
-    [placa.empty? ? cliente.veiculo_por_chassi(chassi) : cliente.veiculo_por_placa(placa), nil]
+    dados = achado { cliente.veiculo_por_placa(placa) }
+    return [dados, nil] if dados
+    return [nil, falta('veiculo_nao_encontrado', :nao_encontrado, faltando: %w[placa])] if chassi.empty?
+
+    pelo_chassi(cliente, chassi, faltando: %w[placa chassi], texto: :nao_encontrado_nos_dois)
+  end
+
+  def pelo_chassi(cliente, chassi, faltando:, texto:)
+    dados = achado { cliente.veiculo_por_chassi(chassi) }
+    dados ? [dados, nil] : [nil, falta('veiculo_nao_encontrado', texto, faltando: faltando)]
+  end
+
+  # O resultado da consulta, ou nil quando a Justos não acha; as outras falhas sobem.
+  def achado
+    yield
   rescue Autonomia::Seguradoras::Justos::Cliente::Erro => e
     raise unless e.codigo == Codigos::NAO_ENCONTRADO
 
-    [nil, falta('veiculo_nao_encontrado', :nao_encontrado, faltando: [placa.empty? ? 'chassi' : 'placa'])]
+    nil
   end
 
-  # Antes de perguntar a versão: carro velho demais, nenhuma versão, ou todas as versões acima do teto.
+  # Antes de perguntar a versão: carro velho demais, nenhuma versão com preço, ou todas as versões acima do teto.
   def barreira_da_idade(dados, hoje)
     fabricacao = inteiro(dados['manufacturing_year']) || inteiro(dados['model_year'])
     return if fabricacao.nil? || hoje.year - fabricacao <= IDADE_MAXIMA
@@ -71,13 +92,12 @@ module Autonomia::Agents::Tools::Native::SeguroAuto::VeiculoDoAuto
   end
 
   def barreira_das_versoes(versoes)
-    return falta('veiculo_nao_encontrado', :sem_versao) if versoes.empty?
+    return falta('veiculo_sem_fipe', :sem_versao) if versoes.empty?
 
     fora_do_perfil('fipe') if versoes.all? { |versao| acima_do_teto?(versao) }
   end
 
-  def escolher(dados, versao_fipe, zero_km, hoje)
-    versoes = dados['fipes_info']
+  def escolher(dados, versoes, versao_fipe, zero_km, hoje)
     versao = versoes.one? ? versoes.first : da_lista(versoes, versao_fipe)
     return [nil, lista_de_versoes(versoes)] if versao.nil?
     return [nil, fora_do_perfil('fipe')] if acima_do_teto?(versao)
@@ -116,8 +136,18 @@ module Autonomia::Agents::Tools::Native::SeguroAuto::VeiculoDoAuto
     false if NAO.include?(zero_km)
   end
 
+  # Só a versão com preço FIPE numérico e positivo conta: sem preço, a barreira do teto passaria em silêncio (`nil.to_d`
+  # é zero) e a cotação seguiria sem FIPE. A lista é a mesma em toda chamada, então o número da versão não muda.
+  def com_preco(versoes)
+    versoes.select { |versao| preco_fipe(versao)&.positive? }
+  end
+
   def acima_do_teto?(versao)
-    versao['fipe_price'].to_d > FIPE_MAXIMA
+    preco_fipe(versao) > FIPE_MAXIMA
+  end
+
+  def preco_fipe(versao)
+    BigDecimal(versao['fipe_price'].to_s, exception: false)
   end
 
   def fora_do_perfil(motivo)

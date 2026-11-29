@@ -204,12 +204,64 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroAuto::VeiculoDoAuto do
     expect(falta).to have_attributes(codigo: 'veiculo_nao_encontrado', faltando: %w[placa])
   end
 
-  it 'consulta sem versão FIPE: veiculo_nao_encontrado' do
+  it 'consulta sem versão FIPE: veiculo_sem_fipe, que manda passar para a equipe' do
     responder_placa(consulta.merge('fipes_info' => []))
 
     _, falta = resolver
 
-    expect(falta.codigo).to eq('veiculo_nao_encontrado')
+    expect(falta).to have_attributes(codigo: 'veiculo_sem_fipe', faltando: [])
+    expect(falta.texto).to include('Passe a conversa para a equipe')
+  end
+
+  it 'versão sem fipe_price não passa a barreira' do
+    caras = [{ 'fipe_code' => '009999-0', 'description' => 'Importado V8', 'fipe_price' => nil },
+             { 'fipe_code' => '009998-0', 'description' => 'Importado V12', 'fipe_price' => 'consulte' }]
+    responder_placa(consulta.merge('fipes_info' => caras))
+
+    veiculo, falta = resolver(versao_fipe: 1)
+
+    expect(veiculo).to be_nil
+    expect(falta.codigo).to eq('veiculo_sem_fipe')
+  end
+
+  it 'versão sem preço sai da lista e não muda o número das outras' do
+    sem_preco = { 'fipe_code' => '009999-0', 'description' => 'Sem preço', 'fipe_price' => nil }
+    responder_placa(consulta.merge('fipes_info' => [sem_preco, *duas_versoes]))
+
+    _, falta = resolver
+    veiculo, = resolver(versao_fipe: 2)
+
+    expect(falta.extra['versoes'].pluck('descricao')).to eq(['Corolla XEi 2.0', 'Corolla Altis 2.0'])
+    expect(veiculo['fipe_code']).to eq('002222-0')
+  end
+
+  it 'placa não achada com o chassi na chamada: consulta o chassi antes de pedir de novo' do
+    responder_placa({ 'message' => 'not found' }, status: 404)
+    chassi = stub_request(:get, "#{api}/brokers/vehicle/chassis/9BWZZZ377VT004251")
+             .to_return(status: 200, body: consulta.to_json)
+
+    veiculo, falta = resolver(chassi: '9BWZZZ377VT004251')
+
+    expect(chassi).to have_been_requested.once
+    expect(falta).to be_nil
+    expect(veiculo['fipe_code']).to eq('023108-8')
+  end
+
+  it 'placa e chassi não achados: veiculo_nao_encontrado pedindo para conferir os dois' do
+    responder_placa({ 'message' => 'not found' }, status: 404)
+    stub_request(:get, "#{api}/brokers/vehicle/chassis/9BWZZZ377VT004251").to_return(status: 404, body: '{}')
+
+    _, falta = resolver(chassi: '9BWZZZ377VT004251')
+
+    expect(falta).to have_attributes(codigo: 'veiculo_nao_encontrado', faltando: %w[placa chassi])
+  end
+
+  it 'chassi não achado (sem placa): veiculo_nao_encontrado pedindo o chassi' do
+    stub_request(:get, "#{api}/brokers/vehicle/chassis/9BWZZZ377VT004251").to_return(status: 404, body: '{}')
+
+    _, falta = resolver(placa: nil, chassi: '9BWZZZ377VT004251')
+
+    expect(falta).to have_attributes(codigo: 'veiculo_nao_encontrado', faltando: %w[chassi])
   end
 
   it 'outra falha da Justos sobe para a ferramenta tratar' do

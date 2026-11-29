@@ -14,17 +14,17 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroAuto::FalhasDoAuto do
                                                   login: 'corretora-teste', senha: '12345678000190', estado: 'ok')
   end
 
-  def erro(codigo, mensagem = nil)
-    Autonomia::Seguradoras::Justos::Cliente::Erro.new(codigo, mensagem_da_seguradora: mensagem)
+  def erro(codigo, mensagem = nil, status: nil)
+    Autonomia::Seguradoras::Justos::Cliente::Erro.new(codigo, mensagem_da_seguradora: mensagem, status: status)
   end
 
   def tratar(codigo, mensagem = nil, acao: 'cotar_seguro_auto')
     described_class.tratar(erro(codigo, mensagem), acao: acao, agent: contratado, conversation: conversa)
   end
 
-  def propor(codigo, mensagem = nil, cotacao_id: 11)
-    described_class.tratar_proposta(erro(codigo, mensagem), acao: 'gerar_proposta_seguro_auto', agent: contratado,
-                                                            conversation: conversa, cotacao_id: cotacao_id)
+  def propor(codigo, mensagem = nil, cotacao_id: 11, status: nil)
+    described_class.tratar_proposta(erro(codigo, mensagem, status: status), acao: 'gerar_proposta_seguro_auto', agent: contratado,
+                                                                            conversation: conversa, cotacao_id: cotacao_id)
   end
 
   def notas
@@ -125,16 +125,24 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroAuto::FalhasDoAuto do
   end
 
   describe 'tratar_proposta' do
-    it '4xx do convert: proposta_recusada com nota sem a mensagem da Justos, sem pedir correção' do
+    it '4xx do convert: proposta_recusada com nota que leva o código da recusa e não a mensagem da Justos' do
       expect(Autonomia::Agents::Tools::Recusa).to receive(:registrar)
-        .with('proposta_recusada', hash_including(slug: 'gerar_proposta_seguro_auto', conversa: conversa.id)).twice
+        .with('proposta_recusada', hash_including(slug: 'gerar_proposta_seguro_auto', conversa: conversa.id, detalhe: '422')).twice
 
-      textos = Array.new(2) { propor('pedido_invalido', 'risco recusado pela análise') }
+      textos = Array.new(2) { propor('pedido_invalido', 'risco recusado pela análise', status: 422) }
 
       expect(textos.uniq).to eq([described_class::TEXTO_PROPOSTA_RECUSADA])
-      expect(textos.first).not_to include('risco recusado', described_class::TEXTO_INVALIDO)
-      expect(notas.pluck(:content)).to eq([I18n.t('autonomia.contratados.justos.notas.proposta_recusada')])
+      expect(textos.first).not_to include('risco recusado', described_class::TEXTO_INVALIDO, '422')
+      expect(notas.pluck(:content)).to eq([I18n.t('autonomia.contratados.justos.notas.proposta_recusada', codigo: '422')])
+      expect(notas.first.content).not_to include('risco recusado')
       expect(acesso.reload.estado).to eq('ok')
+    end
+
+    it 'recusa sem status (o pedido nem saiu): a nota diz que não foi enviado' do
+      propor('pedido_invalido')
+
+      sem_codigo = I18n.t('autonomia.contratados.justos.notas.sem_codigo')
+      expect(notas.pluck(:content)).to eq([I18n.t('autonomia.contratados.justos.notas.proposta_recusada', codigo: sem_codigo)])
     end
 
     it 'a recusa em outra cotação da conversa (o cliente cotou de novo) vira outra nota' do
@@ -147,7 +155,8 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroAuto::FalhasDoAuto do
     it 'as outras falhas do convert seguem como em tratar' do
       expect(propor('indisponivel')).to eq(described_class::TEXTO_INDISPONIVEL)
       expect(propor('acesso_recusado')).to eq(described_class::TEXTO_PASSAR)
-      expect(notas.pluck(:content)).not_to include(I18n.t('autonomia.contratados.justos.notas.proposta_recusada'))
+      expect(notas.pluck(:content)).to contain_exactly(I18n.t('autonomia.contratados.justos.notas.indisponivel'),
+                                                       I18n.t('autonomia.contratados.justos.notas.acesso_recusado'))
     end
   end
 

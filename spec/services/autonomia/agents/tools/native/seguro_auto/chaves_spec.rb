@@ -27,6 +27,18 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroAuto::Chaves do
     expect(described_class.da_proposta(**proposta, email: 'outro@exemplo.test')).not_to eq(described_class.da_proposta(**proposta))
   end
 
+  it 'e-mail com maiúscula ou espaço, ou telefone com máscara = mesma chave' do
+    base = described_class.da_proposta(**proposta)
+
+    expect(described_class.da_proposta(**proposta, email: ' Joana@Exemplo.TEST ')).to eq(base)
+    expect(described_class.da_proposta(**proposta, telefone: '(31) 99999-0000')).to eq(base)
+  end
+
+  it 'e-mail ou telefone ausente e vazio = mesma chave' do
+    expect(described_class.da_proposta(**proposta, email: nil, telefone: nil))
+      .to eq(described_class.da_proposta(**proposta, email: '', telefone: ''))
+  end
+
   it 'parcelas, plano, telefone, início ou código CI diferentes = outra chave' do
     base = described_class.da_proposta(**proposta)
     trocas = [{ parcelas: 1 }, { plano: 'roubo_e_furto' }, { telefone: '31988880000' }, { inicio: '2026-12-10' }, { ci: 'CI-1' }]

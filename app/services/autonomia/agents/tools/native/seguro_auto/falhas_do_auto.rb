@@ -48,13 +48,14 @@ module Autonomia::Agents::Tools::Native::SeguroAuto::FalhasDoAuto
     end
   end
 
-  # A falha do convert: o 4xx vira `proposta_recusada` (nota com o código, sem a mensagem da Justos, e passar); as
-  # outras, como em `tratar`. `cotacao_id` entra na chave da nota: a recusa de uma cotação nova da mesma conversa (o
-  # cliente cotou de novo) tem nota nova, como na compra do Seguro Viagem (#3268).
+  # A falha do convert: o 4xx vira `proposta_recusada` (nota com o código da recusa, que é o status HTTP guardado no
+  # `Cliente::Erro`, sem a mensagem da Justos, e passar); as outras, como em `tratar`. `cotacao_id` entra na chave da
+  # nota: a recusa de uma cotação nova da mesma conversa (o cliente cotou de novo) tem nota nova, como na compra do
+  # Seguro Viagem (#3268).
   def tratar_proposta(erro, acao:, agent:, conversation:, cotacao_id: nil)
     return tratar(erro, acao: acao, agent: agent, conversation: conversation) unless erro.codigo == Codigos::PEDIDO_INVALIDO
 
-    proposta_recusada(acao, agent, conversation, cotacao_id)
+    proposta_recusada(erro, acao, agent, conversation, cotacao_id)
   end
 
   # A nota "fora do perfil Justos: <motivo>", uma por conversa, qualquer que seja a ação ou o motivo: a conversa já foi
@@ -96,10 +97,14 @@ module Autonomia::Agents::Tools::Native::SeguroAuto::FalhasDoAuto
     TEXTO_MODIFICADO
   end
 
-  def proposta_recusada(acao, agent, conversation, cotacao_id)
+  # O código da recusa na nota é o status HTTP (exemplo 9 do HTML: "nota com o código da recusa, sem dado pessoal"); a
+  # mensagem da Justos é texto livre e não vai à nota. Sem status (o pedido nem saiu), a nota diz isso.
+  def proposta_recusada(erro, acao, agent, conversation, cotacao_id)
     chave = ['justos', 'proposta_recusada', acao, conversation&.id, cotacao_id].compact.join(':')
-    Autonomia::Insurance::NotaNaHora.postar(conversation, I18n.t("#{NOTAS}.proposta_recusada"), chave: chave)
-    Autonomia::Agents::Tools::Recusa.registrar('proposta_recusada', slug: acao, agente: agent, conversa: conversation&.id)
+    codigo = erro.status&.to_s || I18n.t("#{NOTAS}.sem_codigo")
+    Autonomia::Insurance::NotaNaHora.postar(conversation, I18n.t("#{NOTAS}.proposta_recusada", codigo: codigo), chave: chave)
+    Autonomia::Agents::Tools::Recusa.registrar('proposta_recusada', slug: acao, agente: agent, conversa: conversation&.id,
+                                                                    detalhe: erro.status&.to_s)
     TEXTO_PROPOSTA_RECUSADA
   end
 

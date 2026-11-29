@@ -26,8 +26,8 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroAuto::Segurado do
                                   .to_return(status: status, body: corpo.to_json)
   end
 
-  def montar(digitados: {}, cpf: '123.456.789-09', hoje: self.hoje)
-    described_class.montar(cliente: cliente, cpf: cpf, digitados: digitados, cep: '30110-000', hoje: hoje)
+  def montar(digitados: {}, cpf: '123.456.789-09', hoje: self.hoje, papel: :segurado, cep: '30110-000')
+    described_class.montar(cliente: cliente, cpf: cpf, digitados: digitados, cep: cep, hoje: hoje, papel: papel)
   end
 
   it 'nome, nascimento e sexo da Justos vão ao corpo e nunca ao retorno' do
@@ -103,11 +103,53 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroAuto::Segurado do
     expect(insured).to include('legal_name' => 'Joana Exemplo', 'gender' => 'F', 'birth_date' => '2004-12-01')
   end
 
-  it 'data digitada fora do formato ou no futuro continua faltando' do
+  it 'data digitada fora do formato, no futuro ou longa demais continua faltando' do
     responder_cpf(achado.except('birthday'))
 
     expect(montar(digitados: { 'data_nascimento' => '15/03/1985' }).last.faltando).to eq(%w[data_nascimento])
     expect(montar(digitados: { 'data_nascimento' => '2027-01-01' }).last.faltando).to eq(%w[data_nascimento])
+    # Acima de 128 caracteres o `Date.iso8601` levanta `ArgumentError` puro, não `Date::Error`.
+    expect(montar(digitados: { 'data_nascimento' => "nasci em 15 de março de 1985 #{'x' * 200}" }).last.faltando)
+      .to eq(%w[data_nascimento])
+  end
+
+  it 'CPF ausente, vazio, só pontuação ou sem 11 dígitos: falta o cpf, sem chamar a Justos' do
+    [nil, '', '...-', '123.456.789'].each do |cpf|
+      insured, idade, falta = montar(cpf: cpf)
+
+      expect([insured, idade]).to eq([nil, nil])
+      expect(falta).to have_attributes(codigo: 'dados_da_cotacao_auto', faltando: %w[cpf])
+    end
+    expect(a_request(:post, "#{api}/brokers/auth/api-token")).not_to have_been_made
+  end
+
+  it 'condutor não achado: falta com os campos do condutor, nunca os do segurado' do
+    responder_cpf({ 'message' => 'not found' }, status: 404)
+
+    insured, _, falta = montar(papel: :condutor_principal, cep: nil)
+
+    expect(insured).to be_nil
+    expect(falta).to have_attributes(
+      codigo: 'dados_do_segurado',
+      faltando: %w[condutor_principal.nome condutor_principal.data_nascimento condutor_principal.sexo]
+    )
+    expect(falta.texto).to include('do condutor principal', '`condutor_principal.data_nascimento`')
+    expect(falta.texto).not_to include('do segurado')
+  end
+
+  it 'condutor sem CPF: falta condutor_principal.cpf' do
+    expect(montar(cpf: nil, papel: :condutor_principal).last.faltando).to eq(%w[condutor_principal.cpf])
+  end
+
+  it 'condutor achado: a pessoa sem cep quando não há cep' do
+    responder_cpf
+
+    pessoa, idade, falta = montar(papel: :condutor_principal, cep: nil)
+
+    expect(falta).to be_nil
+    expect(idade).to eq(41)
+    expect(pessoa).to eq('cpf_cnpj' => '12345678909', 'legal_name' => 'Joana Exemplo', 'social_name' => '',
+                         'gender' => 'F', 'birth_date' => '1985-03-15')
   end
 
   it 'a idade conta o aniversário: um dia antes, um ano a menos' do

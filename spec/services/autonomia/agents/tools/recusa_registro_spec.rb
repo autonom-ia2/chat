@@ -909,9 +909,9 @@ onde=#{e[:onde]} motivo=#{motivo} faltando=#{campos} detalhe=#{Regexp.escape(e[:
         dispara: -> { falha_da_justos('veiculo_modificado') }
       },
       'falhas_do_auto.rb#proposta_recusada#1' => {
-        espera: { motivo: 'proposta_recusada', slug: 'gerar_proposta_seguro_auto' },
+        espera: { motivo: 'proposta_recusada', slug: 'gerar_proposta_seguro_auto', detalhe: '422' },
         dispara: lambda {
-          erro = Autonomia::Seguradoras::Justos::Cliente::Erro.new('pedido_invalido', mensagem_da_seguradora: 'recusada')
+          erro = Autonomia::Seguradoras::Justos::Cliente::Erro.new('pedido_invalido', mensagem_da_seguradora: 'recusada', status: 422)
           Autonomia::Agents::Tools::Native::SeguroAuto::FalhasDoAuto
             .tratar_proposta(erro, acao: 'gerar_proposta_seguro_auto', agent: agent, conversation: conversation)
         }

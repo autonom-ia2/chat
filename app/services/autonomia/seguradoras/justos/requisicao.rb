@@ -136,13 +136,13 @@ class Autonomia::Seguradoras::Justos::Requisicao
     raise erro(Codigos::ACESSO_RECUSADO) if STATUS_RECUSADO.include?(status)
     raise erro(Codigos::NAO_ENCONTRADO) if nao_encontrado && status == STATUS_NAO_ENCONTRADO
     raise erro(Codigos::VEICULO_MODIFICADO) if status == STATUS_MODIFICADO
-    raise erro(Codigos::PEDIDO_INVALIDO, mensagem_do(resposta.body)) if STATUS_INVALIDO.include?(status)
+    raise erro(Codigos::PEDIDO_INVALIDO, mensagem_do(resposta.body), status) if STATUS_INVALIDO.include?(status)
 
     raise erro(Codigos::INDISPONIVEL)
   end
 
-  def erro(codigo, mensagem = nil)
-    Autonomia::Seguradoras::Justos::Cliente::Erro.new(codigo, mensagem_da_seguradora: mensagem)
+  def erro(codigo, mensagem = nil, status = nil)
+    Autonomia::Seguradoras::Justos::Cliente::Erro.new(codigo, mensagem_da_seguradora: mensagem, status: status)
   end
 
   def lido(texto)

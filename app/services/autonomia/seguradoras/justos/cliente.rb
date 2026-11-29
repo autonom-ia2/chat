@@ -26,13 +26,16 @@ class Autonomia::Seguradoras::Justos::Cliente
   PDF_MAXIMO = 10.megabytes
   INICIO_DO_PDF = '%PDF-'.b.freeze
 
+  # `status`: o status HTTP da resposta recusada (só no 4xx de pedido inválido), o código que a nota da equipe pode levar
+  # sem dado pessoal; nil quando o pedido nem saiu ou a falha é de rede.
   class Erro < StandardError
-    attr_reader :codigo, :mensagem_da_seguradora
+    attr_reader :codigo, :mensagem_da_seguradora, :status
 
-    def initialize(codigo, mensagem_da_seguradora: nil)
+    def initialize(codigo, mensagem_da_seguradora: nil, status: nil)
       super(codigo)
       @codigo = codigo
       @mensagem_da_seguradora = mensagem_da_seguradora
+      @status = status
     end
   end
 

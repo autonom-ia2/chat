@@ -1187,7 +1187,8 @@ en:
         notas:
           acesso_recusado: 'Justos refused the brokerage login, so the agent cannot quote or issue. Check the Justos access on the agent page and take over this conversation.'
           indisponivel: 'The Justos system did not answer. The agent could not finish this step. Take over this conversation or try again later.'
-          proposta_recusada: 'Justos refused the auto insurance proposal after the customer confirmed the summary, so nothing was issued. Check it in the Justos portal and take over this conversation.'
+          proposta_recusada: 'Justos refused the auto insurance proposal after the customer confirmed the summary, so nothing was issued. Refusal code: %{codigo}. Check it in the Justos portal and take over this conversation.'
+          sem_codigo: 'request not sent to Justos'
           proposta_ja_gerada: 'The customer asked to change data after the auto insurance proposal was already generated. Justos does not cancel a proposal through the API, so a new one was NOT created. Check it in the Justos portal and take over this conversation.'
           fora_do_perfil: 'Outside the Justos profile: %{motivo}. The agent did not quote and handed the conversation to the team.'
         # The reasons the note above names.

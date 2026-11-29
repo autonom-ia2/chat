@@ -1,10 +1,13 @@
 # O SEGURADO da cotação do Seguro Auto Justos (#3273): consulta o CPF na Justos e monta o `insured` do corpo v2 da
-# cotação (`chamadas-testadas.md`, passo 5). Serve também para o condutor principal (`main_driver`).
+# cotação (`chamadas-testadas.md`, passo 5). Com `papel: :condutor_principal`, monta a pessoa do condutor principal: a
+# `Falta` dele diz "do condutor principal" e usa os nomes do parâmetro dele (`condutor_principal.data_nascimento`),
+# nunca os do segurado, para o modelo não pôr o nascimento de um no outro (o `under_24` e o preço sairiam errados).
+# A forma do `main_driver` no corpo NÃO está provada em `chamadas-testadas.md`: quem a monta (T12) confere antes.
 #
 # Nome, nascimento e sexo achados pelo CPF vão DIRETO para o corpo, no servidor (LGPD): o retorno ao modelo nunca os
 # traz, nem na `Falta`, que diz só os NOMES dos campos que faltaram (R4). Prioridade: o que a Justos achou; o que o
 # cliente digitou (repassado pelo modelo quando a ferramenta pediu) só preenche o que faltou. CPF que a Justos não acha
-# é "nada achado" (R-P17): falta tudo, e o digitado completa.
+# é "nada achado" (R-P17): falta tudo, e o digitado completa. CPF sem 11 dígitos nem vai à Justos: falta o CPF.
 #
 # A Justos dá o nascimento em dd/mm/aaaa (o `Recortes` já o lê como Date) e a cotação exige aaaa-mm-dd (sem a
 # conversão, 400 `invalid_birth_date`). A idade sai na data `hoje` (a da conta) e decide o `under_24`.
@@ -14,19 +17,27 @@ module Autonomia::Agents::Tools::Native::SeguroAuto::Segurado
   Codigos = Autonomia::Seguradoras::Justos::Codigos
 
   SEXOS = %w[M F].freeze
+  CPF_DIGITOS = 11
   CAMPOS = %w[nome data_nascimento sexo].freeze
+  # O prefixo dos nomes de parâmetro em `faltando` e de quem é o dado, no texto ao modelo.
+  PAPEIS = { segurado: { prefixo: '', de_quem: 'do segurado' },
+             condutor_principal: { prefixo: 'condutor_principal.', de_quem: 'do condutor principal' } }.freeze
   NOMES_DOS_CAMPOS = { 'nome' => 'nome completo', 'data_nascimento' => 'data de nascimento (AAAA-MM-DD)',
                        'sexo' => 'sexo como está no documento (M ou F)' }.freeze
 
   module_function
 
-  # -> [insured, idade, nil] ou [nil, nil, Falta('dados_do_segurado')]. `digitados`: { 'nome', 'data_nascimento',
-  # 'sexo' } (chaves em texto; ausente ou nil = o cliente não disse). `cep`: o CEP de residência.
-  def montar(cliente:, cpf:, digitados:, cep:, hoje:)
+  # -> [insured, idade, nil] ou [nil, nil, Falta]. `digitados`: { 'nome', 'data_nascimento', 'sexo' } da MESMA pessoa
+  # do `papel` (chaves em texto; ausente ou nil = o cliente não disse). `cep`: o CEP de residência (nil = sem `cep` no
+  # hash, como no condutor). `papel`: uma chave de `PAPEIS`.
+  def montar(cliente:, cpf:, digitados:, cep:, hoje:, papel: :segurado) # rubocop:disable Metrics/ParameterLists
+    papel = PAPEIS.fetch(papel)
     cpf = cpf.to_s.delete('^0-9')
+    return [nil, nil, falta_do_cpf(papel)] unless cpf.length == CPF_DIGITOS
+
     pessoa = completar(achado(cliente, cpf), digitados.to_h, hoje)
     faltando = CAMPOS.select { |campo| pessoa[campo].nil? }
-    return [nil, nil, falta(faltando)] if faltando.any?
+    return [nil, nil, falta(faltando, papel)] if faltando.any?
 
     nascimento = pessoa['data_nascimento']
     [insured(cpf, pessoa, cep), SeguroViagem::Faixas.idade_em(nascimento, hoje), nil]
@@ -47,11 +58,12 @@ module Autonomia::Agents::Tools::Native::SeguroAuto::Segurado
       'sexo' => achado['sexo'] || sexo_digitado(digitados['sexo']) }
   end
 
-  # AAAA-MM-DD de verdade e não no futuro; outra coisa é como não ter dito.
+  # AAAA-MM-DD de verdade e não no futuro; outra coisa é como não ter dito. `ArgumentError` cobre o `Date::Error` (que
+  # herda dele) e o texto acima de 128 caracteres, que o `Date.iso8601` recusa com `ArgumentError` puro.
   def data_digitada(texto, hoje)
     data = Date.iso8601(texto.to_s.strip)
     data <= hoje ? data : nil
-  rescue Date::Error
+  rescue ArgumentError
     nil
   end
 
@@ -61,14 +73,22 @@ module Autonomia::Agents::Tools::Native::SeguroAuto::Segurado
   end
 
   def insured(cpf, pessoa, cep)
-    { 'cpf_cnpj' => cpf, 'legal_name' => pessoa['nome'], 'social_name' => '', 'gender' => pessoa['sexo'],
-      'birth_date' => pessoa['data_nascimento'].iso8601, 'cep' => cep.to_s.delete('^0-9') }
+    corpo = { 'cpf_cnpj' => cpf, 'legal_name' => pessoa['nome'], 'social_name' => '', 'gender' => pessoa['sexo'],
+              'birth_date' => pessoa['data_nascimento'].iso8601 }
+    cep.nil? ? corpo : corpo.merge('cep' => cep.to_s.delete('^0-9'))
   end
 
-  def falta(faltando)
+  def falta(faltando, papel)
     nomes = faltando.map { |campo| NOMES_DOS_CAMPOS.fetch(campo) }.join(', ')
-    texto = "A Justos não achou pelo CPF: #{nomes}. Peça ao cliente só isso, sem dizer o que foi achado, e chame de " \
-            "novo com #{faltando.map { |campo| "`#{campo}`" }.join(', ')}."
-    SeguroAuto::Falta.new(codigo: 'dados_do_segurado', texto: texto, faltando: faltando)
+    parametros = faltando.map { |campo| "#{papel[:prefixo]}#{campo}" }
+    texto = "A Justos não achou pelo CPF #{papel[:de_quem]}: #{nomes}. Peça ao cliente só isso, sem dizer o que foi " \
+            "achado, e chame de novo com #{parametros.map { |campo| "`#{campo}`" }.join(', ')}."
+    SeguroAuto::Falta.new(codigo: 'dados_do_segurado', texto: texto, faltando: parametros)
+  end
+
+  def falta_do_cpf(papel)
+    parametro = "#{papel[:prefixo]}cpf"
+    texto = "Falta o CPF #{papel[:de_quem]}, com #{CPF_DIGITOS} dígitos. Peça ao cliente e chame de novo com `#{parametro}`."
+    SeguroAuto::Falta.new(codigo: 'dados_da_cotacao_auto', texto: texto, faltando: [parametro])
   end
 end

@@ -338,14 +338,14 @@ RSpec.describe Autonomia::Seguradoras::Justos::Cliente do
       expect(codigo_do_erro { cliente.cotar(pedido) }).to eq('veiculo_modificado')
     end
 
-    it '400, 404, 409 e 422: pedido_invalido com a mensagem curta da Justos (message ou error, até 200 caracteres)' do
+    it '400, 404, 409 e 422: pedido_invalido com a mensagem curta da Justos (message ou error, até 200 caracteres) e o status' do
       casos = [[400, { 'message' => 'invalid_birth_date' }, 'invalid_birth_date'],
                [404, { 'error' => 'informe placa ou chassi' }, 'informe placa ou chassi'],
                [409, { 'message' => 'x' * 300 }, 'x' * 200], [422, { 'error' => { 'detalhe' => 'objeto' } }, nil]]
       casos.each do |status, corpo, mensagem|
         stub_request(:post, "#{api}/brokers/quote").to_return(status: status, body: corpo.to_json)
         erro = erro_levantado { cliente.cotar(pedido) }
-        expect([erro.codigo, erro.mensagem_da_seguradora]).to eq(['pedido_invalido', mensagem])
+        expect([erro.codigo, erro.mensagem_da_seguradora, erro.status]).to eq(['pedido_invalido', mensagem, status])
       end
     end
 

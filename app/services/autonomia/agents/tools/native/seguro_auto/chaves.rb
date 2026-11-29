@@ -19,9 +19,12 @@ module Autonomia::Agents::Tools::Native::SeguroAuto::Chaves
   # Os valores já resolvidos pela ferramenta (e-mail e telefone ausentes trocados pelos guardados). `inicio` é a data
   # de início (Date, texto AAAA-MM-DD ou nil = assim que pagar); `ci` é nil fora da renovação. Um argumento por campo
   # que muda a proposta, nomeado, para nenhum ficar de fora da chave sem querer.
+  #
+  # E-mail sem espaço nas pontas e em minúsculas, telefone só com os dígitos: o mesmo contato escrito de outro jeito
+  # ('Joana@Exemplo.com', '(31) 99999-0000') é a mesma proposta, e não vira `proposta_ja_gerada` (R-C5).
   def da_proposta(cotacao_id:, plano:, selecao:, parcelas:, email:, telefone:, inicio:, ci:) # rubocop:disable Metrics/ParameterLists, Naming/MethodParameterName
-    dado = { 'cotacao' => cotacao_id, 'plano' => plano, 'selecao' => selecao, 'parcelas' => parcelas, 'email' => email,
-             'telefone' => telefone, 'inicio' => inicio&.to_s, 'ci' => ci }
+    dado = { 'cotacao' => cotacao_id, 'plano' => plano, 'selecao' => selecao, 'parcelas' => parcelas,
+             'email' => email.to_s.strip.downcase, 'telefone' => telefone.to_s.delete('^0-9'), 'inicio' => inicio&.to_s, 'ci' => ci }
     hmac(DOMINIO_DA_PROPOSTA, dado)
   end
 

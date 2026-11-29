@@ -10,9 +10,11 @@ module Autonomia::Agents::Tools::MotivosDoSeguroAuto
     'versao_fipe' => 'a placa tem mais de uma versão FIPE e o cliente ainda não escolheu a dele; o modelo mostra a lista',
     'zero_km' => 'o carro é do ano atual ou do próximo e o cliente ainda não disse se é 0 km',
     'seguradora_anterior' => 'a renovação veio sem a seguradora anterior da lista da Justos; o modelo escolhe na lista devolvida',
-    'dados_do_segurado' => 'a Justos não achou pelo CPF o nome, o nascimento ou o sexo do segurado; o modelo pede só o que faltou',
+    'dados_do_segurado' => 'a Justos não achou pelo CPF o nome, o nascimento ou o sexo do segurado ou do condutor principal; ' \
+                           'o modelo pede só o que faltou',
     'fora_do_perfil' => 'o carro ou o uso está fora do perfil da Justos (FIPE, idade, aplicativo, modificação e afins); nota à equipe',
-    'veiculo_nao_encontrado' => 'a Justos não achou o carro pela placa ou pelo chassi informado',
+    'veiculo_nao_encontrado' => 'a Justos não achou o carro pela placa ou pelo chassi informado; o modelo pede para conferir',
+    'veiculo_sem_fipe' => 'a Justos achou o carro, mas sem versão FIPE com preço; nada foi cotado e o agente passa a conversa',
     'veiculo_modificado' => 'a Justos recusou a cotação porque o carro tem modificação; nota à equipe e o agente passa a conversa',
     # As recusas de `simular_seguro_auto`, `escolher_plano_seguro_auto` e `gerar_proposta_seguro_auto`, que leem a
     # última cotação de auto deste agente na conversa.
