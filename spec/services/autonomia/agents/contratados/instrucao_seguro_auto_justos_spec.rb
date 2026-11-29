@@ -140,11 +140,12 @@ RSpec.describe Autonomia::Agents::Contratados::Instrucao do
                              'que ele espere a equipe antes de pagar no app',
                              'sem pagamento nada é cobrado e a proposta vence sozinha em 24 dias',
                              'entrar com o e-mail [e-mail da proposta, escrito por extenso]',
-                             'o pagamento é só no app, não vem boleto',
+                             'o pagamento é só no app, por cartão ou Pix',
                              'Pix Automático', 'Já venceu: pergunte uma vez se ele tem seguro ativo hoje',
                              'peça uma foto do documento do carro', 'que é a cotação, ainda não o seguro',
                              'esse plano primeiro, e os outros numa linha só',
-                             'primeiro a parcela em 10x, depois o à vista', '`aviso_plano` no retorno')
+                             'até [`ate` da última faixa]x de cerca de R$ [`parcela` dela]', 'primeiro essa parcela, depois o à vista',
+                             'só na primeira cotação', 'que partiu do plano do PDF', '`aviso_plano` no retorno')
     expect(texto).not_to include('Vou confirmar essa informação com a equipe')
   end
 
