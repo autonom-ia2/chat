@@ -24,8 +24,17 @@ module Autonomia::Agents::Tools::Native::SeguroAuto::PlanosDoAuto
   def prontos(cotacao_resposta)
     Array(cotacao_resposta.to_h['plans']).each_with_index.map do |plano, indice|
       plano = plano.to_h
-      { 'chave' => CHAVES.fetch(plano['name'], "plano_#{indice + 1}"), 'nome' => plano['name'],
+      { 'chave' => chave_do_pronto(plano['name'], indice), 'nome' => plano['name'],
         'selecao' => plano['coverages_selected'].to_h.dup }
+    end
+  end
+
+  # Nome que a Justos ainda não usava vira `plano_N` e fica no log (o nome do plano não é dado pessoal), para entrar em
+  # `CHAVES` depois.
+  def chave_do_pronto(nome, indice)
+    CHAVES.fetch(nome) do
+      Rails.logger.warn("[autonomia][seguro_auto] plano_pronto_desconhecido indice=#{indice} nome=#{nome}")
+      "plano_#{indice + 1}"
     end
   end
 

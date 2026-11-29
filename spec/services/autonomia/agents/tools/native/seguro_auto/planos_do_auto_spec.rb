@@ -41,6 +41,16 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroAuto::PlanosDoAuto do
     expect(described_class.prontos(resposta).pluck('chave')).to eq(%w[completo plano_2])
   end
 
+  it 'nome de plano desconhecido fica no log com o índice e o nome; o conhecido, não' do
+    allow(Rails.logger).to receive(:warn)
+    resposta = { 'plans' => [{ 'name' => 'Completo', 'coverages_selected' => {} }, { 'name' => 'Novo', 'coverages_selected' => {} }] }
+
+    described_class.prontos(resposta)
+
+    expect(Rails.logger).to have_received(:warn).with('[autonomia][seguro_auto] plano_pronto_desconhecido indice=1 nome=Novo').once
+    expect(Rails.logger).not_to have_received(:warn).with(a_string_including('nome=Completo'))
+  end
+
   it 'resumo ao modelo: preço do pricing em reais, faixas e rótulos, sem a seleção crua' do
     completo = described_class.prontos(cotacao).last.merge('precos' => precos)
 

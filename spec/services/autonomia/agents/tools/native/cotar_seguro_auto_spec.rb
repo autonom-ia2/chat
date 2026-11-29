@@ -189,6 +189,8 @@ RSpec.describe Autonomia::Agents::Tools::Native::CotarSeguroAuto do
 
       expect(saida).to include('plano_do_pdf' => 'completo',
                                'aviso_plano' => Autonomia::Agents::Tools::Native::SeguroAuto::RespostaDaCotacaoAuto::AVISO_PLANO)
+      expect(saida['aviso_plano']).to include('`plano_do_pdf`')
+      expect(saida['aviso_plano']).not_to include('Completo')
       expect(selecao_gravada['coverages_selected']).to eq(selecao_do_pronto('Completo'))
     end
   end

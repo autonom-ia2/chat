@@ -25,9 +25,10 @@ class Autonomia::Agents::Tools::Native::SeguroAuto::RespostaDaCotacaoAuto
                   'está saindo e espere a próxima mensagem dele.'
   }.freeze
   SITUACOES = { em_curso: 'em_curso', incerta: 'incerta', gerada: 'ja_gerada' }.freeze
-  # O plano pedido pelo nome (`plano`) que esta cotação não tem: a cotação parte do Completo, e o modelo diz isso.
-  AVISO_PLANO = 'o plano pedido em `plano` não veio nesta cotação; ela partiu do Completo (o PDF é o de `plano_do_pdf`). ' \
-                'Diga isso ao cliente e mostre os planos que vieram.'.freeze
+  # O plano pedido pelo nome (`plano`) que esta cotação não tem: a cotação vai pelo plano de `plano_do_pdf` (o Completo,
+  # ou o personalizado montado em cima dele), e o modelo diz isso.
+  AVISO_PLANO = 'o plano pedido em `plano` não veio nesta cotação; ela foi pelo plano que está em `plano_do_pdf`, e o ' \
+                'PDF é dele. Diga isso ao cliente e mostre os planos que vieram.'.freeze
 
   def initialize(cliente:, pedido:, delivery:, conversa:)
     @pedido = pedido
