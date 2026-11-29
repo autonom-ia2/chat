@@ -71,7 +71,8 @@ class Autonomia::Seguradoras::Justos::Cliente
   end
 
   # -> { 'manufacturing_year', 'model_year', 'brand', 'model', 'fipes_info' => [{ 'fipe_code', 'description',
-  # 'fipe_price' }] }. Placa ou chassi que a Justos não acha: `NAO_ENCONTRADO`.
+  # 'fipe_price' }], 'identificadores' => { 'placa', 'chassi' } } (os dois só para `dados_pessoais`, `Recortes.veiculo`).
+  # Placa ou chassi que a Justos não acha: `NAO_ENCONTRADO`.
   def veiculo_por_placa(placa)
     Recortes.veiculo(autenticada(:veiculo, :get, "/brokers/vehicle/plate/#{Requisicao.segmento!(placa)}", nao_encontrado: true))
   end

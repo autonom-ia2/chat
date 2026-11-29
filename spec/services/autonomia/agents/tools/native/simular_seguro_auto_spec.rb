@@ -91,6 +91,19 @@ RSpec.describe Autonomia::Agents::Tools::Native::SimularSeguroAuto do
     expect(cotacao.reload.planos.pluck('chave')).to eq(%w[roubo_e_furto terceiros completo ajuste_1 ajuste_2])
   end
 
+  it 'simulação repetida ou igual à base: devolve o plano que já existe, sem pricing nem ajuste novo (T13 correção 1)' do
+    cotacao = primeira_cotacao
+    simular(carro_reserva: '30')
+    ordem.clear
+
+    repetida = JSON.parse(simular(carro_reserva: '30'))
+    igual_a_base = JSON.parse(simular('ajuste_1'))
+
+    expect(ordem).to eq([])
+    expect([repetida['plano'], igual_a_base['plano']]).to eq(%w[ajuste_1 ajuste_1])
+    expect(cotacao.reload.planos.pluck('chave')).to eq(%w[roubo_e_furto terceiros completo ajuste_1])
+  end
+
   it 'ajuste guardado com a seleção, o preço anual e os ajustes; o plano gravado e o PDF não mudam' do
     cotacao = primeira_cotacao
     pdf = cotacao.pdf
@@ -120,12 +133,15 @@ RSpec.describe Autonomia::Agents::Tools::Native::SimularSeguroAuto do
     cotacao = primeira_cotacao
     stub_request(:post, pricing_url).to_return(status: 422, body: { 'message' => 'combinação inválida' }.to_json)
     allow(Autonomia::Agents::Tools::Recusa).to receive(:registrar).and_call_original
+    allow(Rails.logger).to receive(:info).and_call_original
 
     saida = JSON.parse(simular(carro_reserva: '30'))
 
     expect(saida).to eq('aviso' => described_class::TEXTO_SEM_COMBINACAO)
     expect(cotacao.reload.planos.pluck('chave')).to eq(%w[roubo_e_furto terceiros completo])
     expect(Autonomia::Agents::Tools::Recusa).not_to have_received(:registrar)
+    expect(Rails.logger).to have_received(:info)
+      .with("[autonomia][seguro_auto] simulacao_sem_combinacao conv=#{conversa.id} cotacao=#{cotacao.id}")
   end
 
   it 'Justos fora no preço: indisponível pelas falhas do auto, nada guardado' do

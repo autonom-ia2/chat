@@ -54,6 +54,15 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroAuto::VeiculoDoAuto do
     expect(veiculo.values.map(&:to_s)).not_to include('ABC1D23', '9BWZZZ377VT004251')
   end
 
+  it 'placa e chassi da consulta vêm à parte, no terceiro item, só letras e dígitos (T13 correção 1)' do
+    responder_placa(consulta.merge('plate' => 'abc-1d23', 'chassi' => nil))
+
+    _veiculo, falta, identificadores = resolver
+
+    expect(falta).to be_nil
+    expect(identificadores).to eq('placa' => 'ABC1D23', 'chassi' => nil)
+  end
+
   it 'placa com hífen, espaço e minúscula: consulta só letras e dígitos' do
     pedido = responder_placa
 

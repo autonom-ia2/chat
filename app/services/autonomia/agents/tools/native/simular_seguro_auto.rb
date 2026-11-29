@@ -71,9 +71,15 @@ class Autonomia::Agents::Tools::Native::SimularSeguroAuto < Autonomia::Agents::T
 
   def simular(cotacao, base)
     gravada, plano = SeguroAuto::SimulacaoDoAuto.new(cliente: cliente, cotacao: cotacao).simular(base, coberturas)
-    return JSON.generate({ 'aviso' => TEXTO_SEM_COMBINACAO }) if plano.nil?
+    return sem_combinacao(cotacao) if plano.nil?
 
     json_do_plano(gravada, plano, { 'ajustes' => Array(plano['ajustes']) })
+  end
+
+  # A Justos recusou a combinação: o modelo lê o aviso, sem recusa; o log leva só os ids (R-P9).
+  def sem_combinacao(cotacao)
+    Rails.logger.info("[autonomia][seguro_auto] simulacao_sem_combinacao conv=#{conversa.id} cotacao=#{cotacao.id}")
+    JSON.generate({ 'aviso' => TEXTO_SEM_COMBINACAO })
   end
 
   def plano_base

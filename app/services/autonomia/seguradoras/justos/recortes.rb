@@ -1,11 +1,13 @@
 # O que sai de cada resposta da Justos (#3273): `slice` explícito dos campos que o agente usa, nunca a resposta "como
 # veio". A cotação traz a comissão (`commission`, `price_breakdown`) e o nome do dono do CPF (`user`); o preço traz
-# `commission_amount` e `premium_amount`; a consulta do veículo traz placa e chassi. Nada disso passa daqui. Resposta
-# sem a forma esperada é `INDISPONIVEL`.
+# `commission_amount` e `premium_amount`; a consulta do veículo traz placa e chassi. Nada disso passa daqui, menos a
+# placa e o chassi do carro, que saem separados em `identificadores` (T13 correção 1: só para `dados_pessoais`, a coluna
+# cifrada, nunca para o carro da cotação nem para o modelo). Resposta sem a forma esperada é `INDISPONIVEL`.
 module Autonomia::Seguradoras::Justos::Recortes
   SEXOS = %w[M F].freeze
   CAMPOS_DO_VEICULO = %w[manufacturing_year model_year brand model].freeze
   CAMPOS_DA_FIPE = %w[fipe_code description fipe_price].freeze
+  IDENTIFICADORES = 'identificadores'.freeze
   CAMPOS_DA_OPCAO = %w[slug coverage_amount deductible].freeze
   # Só o que vira preço ao cliente: nunca `commission_amount`, `premium_amount` nem `discount`.
   CAMPOS_DA_PARCELA = %w[months amount total_amount].freeze
@@ -20,10 +22,12 @@ module Autonomia::Seguradoras::Justos::Recortes
     indisponivel!
   end
 
-  # Sem chassi nem placa (a consulta devolve os dois).
+  # Os campos do carro sem chassi nem placa; os dois (a consulta devolve ambos) vão à parte, em `identificadores`, para
+  # a cotação reconhecer o mesmo carro achado pela placa numa vez e pelo chassi em outra (T13 correção 1).
   def veiculo(corpo)
     corpo = hash!(corpo)
-    corpo.slice(*CAMPOS_DO_VEICULO).merge('fipes_info' => hashes(corpo['fipes_info']).map { |fipe| fipe.slice(*CAMPOS_DA_FIPE) })
+    corpo.slice(*CAMPOS_DO_VEICULO).merge('fipes_info' => hashes(corpo['fipes_info']).map { |fipe| fipe.slice(*CAMPOS_DA_FIPE) },
+                                          IDENTIFICADORES => { 'placa' => corpo['plate'], 'chassi' => corpo['chassi'] })
   end
 
   # -> { 'nome', 'nascimento' (Date ou nil), 'sexo' ('M', 'F' ou nil) }, sem o CPF.

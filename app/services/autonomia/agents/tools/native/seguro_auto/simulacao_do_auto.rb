@@ -3,6 +3,10 @@
 # simulação guardada como `ajuste_N` nos planos da cotação. Só lê na Justos: nenhum PUT, nenhum PDF (o plano escolhido
 # vai à Justos pela `escolher_plano_seguro_auto`). Repetível no turno (`escreve?` falso na ferramenta, R-P21).
 #
+# REPETIDA (T13 correção 1): a seleção que algum plano da cotação já tem (a mesma simulação de novo, ou coberturas que
+# não mudam a base) devolve esse plano, com os ajustes deste pedido, sem chamar a Justos nem criar `ajuste_N`: senão a
+# repetição empurraria as simulações úteis para fora do limite de 10.
+#
 # ORDEM (contrato T9): o preço primeiro, fora de transação; só com o preço a simulação entra nos planos, sob o lock de uma
 # cópia lida do banco (R-P20, lição D4-31), sem rede dentro. Plano sem preço nunca entra. Passando de 10 simulações a
 # mais velha sai, menos a do plano gravado (`PlanosDoAuto.com_ajuste(preservar:)`), para `escolher` e `manter_plano`
@@ -24,9 +28,13 @@ class Autonomia::Agents::Tools::Native::SeguroAuto::SimulacaoDoAuto
   end
 
   # -> [a cotação gravada, o plano guardado (`{ 'chave' => 'ajuste_N', 'nome', 'selecao', 'precos', 'ajustes' }`)], ou nil
-  # quando a Justos recusou a combinação. `base`: o plano da cotação; `pedidos`: o objeto `coberturas` da ferramenta.
+  # quando a Justos recusou a combinação. Com a seleção já num plano da cotação: [a cotação, esse plano]. `base`: o plano
+  # da cotação; `pedidos`: o objeto `coberturas` da ferramenta.
   def simular(base, pedidos)
     selecao, ajustes = SeguroAuto::CoberturasPedidas.aplicar(opcoes: @cotacao.opcoes, base: base['selecao'], pedidos: pedidos)
+    existente = @cotacao.planos.find { |plano| plano['selecao'] == selecao }
+    return [@cotacao, existente.merge('ajustes' => ajustes)] if existente
+
     precos = preco(selecao)
     return if precos.nil?
 

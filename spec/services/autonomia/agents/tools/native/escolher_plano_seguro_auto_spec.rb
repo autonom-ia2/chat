@@ -53,13 +53,26 @@ RSpec.describe Autonomia::Agents::Tools::Native::EscolherPlanoSeguroAuto do
     conversa.messages.where(private: true).pluck(:content)
   end
 
-  # Outra cotação deste agente na conversa, com `placa` no lugar da do pedido.
+  # Outra cotação deste agente na conversa, de um carro com `placa` (a dada e a da consulta), sem o chassi da primeira.
   def segunda_cotacao(primeira, placa:)
     Autonomia::Agents::CotacaoDeAuto.create!(
       account: account, conversation: conversa, agent: agente, quote_id: primeira.quote_id, chave_do_pedido: 'outra-chave',
-      dados_pessoais: primeira.dados_pessoais.merge('placa' => placa), veiculo: primeira.veiculo, condicoes: primeira.condicoes,
-      opcoes: primeira.opcoes, planos: primeira.planos, expira_em: primeira.expira_em
+      dados_pessoais: primeira.dados_pessoais.except('chassi_da_justos').merge('placa' => placa, 'placa_da_justos' => placa),
+      veiculo: primeira.veiculo, condicoes: primeira.condicoes, opcoes: primeira.opcoes, planos: primeira.planos,
+      expira_em: primeira.expira_em
     )
+  end
+
+  # Uma cotação nova, de verdade, do mesmo carro achado pelo chassi (a placa não achada), num turno próprio.
+  def segunda_pelo_chassi
+    chassi = '9BWZZZ377VT004251'
+    stub_request(:get, "#{JustosCotacaoAuto::API}/brokers/vehicle/plate/#{JustosCotacaoAuto::PLACA}").to_return(status: 404)
+    stub_request(:get, "#{JustosCotacaoAuto::API}/brokers/vehicle/chassis/#{chassi}")
+      .to_return(status: 200, body: justos_fixture('veiculo_placa').to_json)
+    ferramenta = Autonomia::Agents::Tools::Native::CotarSeguroAuto
+    ferramenta.new(agent: agente, params: pedido_completo_auto(chassi: chassi), delivery: novo_turno).call
+    ordem.clear
+    Autonomia::Agents::CotacaoDeAuto.order(:id).last
   end
 
   it 'troca para roubo_e_furto: PUT anual com a seleção dele e o PDF dele, sem cotação nova (exemplo 11, aceite 9, R7)' do
@@ -169,6 +182,27 @@ RSpec.describe Autonomia::Agents::Tools::Native::EscolherPlanoSeguroAuto do
       primeira = primeira_cotacao
       primeira.update!(proposta: { 'chave' => 'k', 'estado' => 'gerada', 'plano' => 'completo' })
       segunda_cotacao(primeira, placa: JustosCotacaoAuto::PLACA)
+
+      expect(escolher('terceiros')).to eq(described_class::TEXTO_PROPOSTA)
+      expect(ordem).to eq([])
+    end
+
+    it 'a 1ª achada pela placa e a 2ª pelo chassi (o mesmo carro): proposta_ja_gerada, nenhum PUT nem PDF (T13 correção 1)' do
+      primeira = primeira_cotacao
+      primeira.update!(proposta: { 'chave' => 'k', 'estado' => 'gerada', 'plano' => 'completo' })
+      segunda = segunda_pelo_chassi
+
+      expect(segunda.dados_pessoais).not_to have_key('placa')
+      expect(escolher('terceiros')).to eq(described_class::TEXTO_PROPOSTA)
+      expect(ordem).to eq([])
+      expect(segunda.reload.gravado['gravacao']).to eq(1)
+    end
+
+    it 'a 1ª antiga, só com a placa dada, e a 2ª pelo chassi: a placa da consulta reconhece o carro (T13 correção 1)' do
+      primeira = primeira_cotacao
+      primeira.update!(proposta: { 'chave' => 'k', 'estado' => 'gerada', 'plano' => 'completo' },
+                       dados_pessoais: primeira.dados_pessoais.except('placa_da_justos', 'chassi_da_justos'))
+      segunda_pelo_chassi
 
       expect(escolher('terceiros')).to eq(described_class::TEXTO_PROPOSTA)
       expect(ordem).to eq([])

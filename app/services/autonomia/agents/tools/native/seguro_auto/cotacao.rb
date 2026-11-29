@@ -8,8 +8,9 @@
 # segurado e o condutor principal (`Segurado`), o `under_24`, a cotação (`Justos::Cliente#cotar`), os planos (os
 # prontos e, com `coberturas` ou `manter_plano`, o `personalizado`), os preços em paralelo e só então a linha.
 #
-# DADO PESSOAL (C8): só em `dados_pessoais` (coluna cifrada; o que entra lá é da `FichaDaCotacaoAuto`); as colunas
-# jsonb levam o carro sem placa, as condições, as opções e os planos.
+# DADO PESSOAL (C8): só em `dados_pessoais` (coluna cifrada; o que entra lá é da `FichaDaCotacaoAuto`, inclusive a placa
+# e o chassi que a consulta do carro devolveu, `@identificadores`, T13 correção 1); as colunas jsonb levam o carro sem
+# placa, as condições, as opções e os planos.
 #
 # O erro da Justos (`Justos::Cliente::Erro`) sobe para a ferramenta tratar (`FalhasDoAuto`). Só o 4xx do
 # `POST /brokers/quote` sobe como `PedidoRecusado`: é o único pedido inválido cuja mensagem da Justos volta ao modelo
@@ -34,13 +35,15 @@ class Autonomia::Agents::Tools::Native::SeguroAuto::Cotacao
                         'novo.'.freeze
 
   # A chave do plano que a cotação grava primeiro (e regrava na repetição, R-P23): o personalizado, quando existe; senão
-  # o pronto que o cliente mandou manter; senão o Completo (ou, sem ele, o último pronto). Sai só da cotação e do
-  # pedido, então é a mesma na primeira chamada e na repetição.
+  # o pronto que o cliente mandou manter; senão o Completo (ou, sem ele, o último pronto: nunca uma simulação `ajuste_N`,
+  # que a `simular_seguro_auto` acrescenta no fim dos planos, T13 correção 1). Sai só da cotação e do pedido, então é a
+  # mesma na primeira chamada e na repetição.
   def self.chave_inicial(cotacao, manter_plano)
     return Planos::PERSONALIZADO if cotacao.plano(Planos::PERSONALIZADO)
     return manter_plano if manter_plano && cotacao.plano(manter_plano)
+    return Planos::COMPLETO if cotacao.plano(Planos::COMPLETO)
 
-    cotacao.plano(Planos::COMPLETO) ? Planos::COMPLETO : cotacao.planos.last&.dig('chave')
+    cotacao.planos.reject { |plano| Planos.ajuste?(plano['chave']) }.last&.dig('chave')
   end
 
   # O 4xx da cotação (`Justos::Cliente::Erro` com `PEDIDO_INVALIDO`), separado dos 4xx das outras chamadas.
@@ -63,7 +66,7 @@ class Autonomia::Agents::Tools::Native::SeguroAuto::Cotacao
   # -> [CotacaoDeAuto, nil] ou [nil, Falta]. `mantido`: o plano do `PlanoMantido.buscar`, ou nil.
   def abrir(mantido)
     renovacao, falta = renovacao_conferida
-    veiculo, falta = SeguroAuto::VeiculoDoAuto.resolver(**dados_do_veiculo) unless falta
+    veiculo, falta, @identificadores = SeguroAuto::VeiculoDoAuto.resolver(**dados_do_veiculo) unless falta
     pessoas, falta = pessoas_montadas unless falta
     return [nil, falta] if falta
 
@@ -135,7 +138,7 @@ class Autonomia::Agents::Tools::Native::SeguroAuto::Cotacao
     planos = SeguroAuto::PrecosEmParalelo.dos(cliente: @cliente, quote_id: resposta['quote_id'], planos: pedidos)
     Autonomia::Agents::CotacaoDeAuto.create!(
       account: conversa.account, conversation: conversa, agent: @contexto[:agent], quote_id: resposta['quote_id'],
-      chave_do_pedido: @contexto[:chave_do_pedido], dados_pessoais: Ficha.dados_pessoais(@pedido, pessoas, veiculo),
+      chave_do_pedido: @contexto[:chave_do_pedido], dados_pessoais: Ficha.dados_pessoais(@pedido, pessoas, veiculo, @identificadores),
       veiculo: veiculo, condicoes: Ficha.condicoes(@pedido, renovacao, pessoas[:under_24], recusado?(pedidos, planos)),
       opcoes: resposta['opcoes'], planos: planos, expira_em: expira_em
     )

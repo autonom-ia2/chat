@@ -4,15 +4,18 @@
 # vão à Justos; a equipe confere no portal.
 #
 # Conta a própria cotação com `proposta` preenchida (a gerada ou o marcador do convert, `estado: 'enviando'`) e outra
-# cotação DESTE agente na conversa com proposta e o mesmo carro: a mesma placa ou o mesmo chassi de `dados_pessoais`.
-# Outro carro é cotação nova e segue (7.16). Limite: a cotação achada pela placa e a achada pelo chassi do mesmo carro
-# não se reconhecem (`dados_pessoais` guarda só o identificador pelo qual a Justos achou o carro, T12 correção 1).
+# cotação DESTE agente na conversa com proposta e o mesmo carro: a mesma placa OU o mesmo chassi de `dados_pessoais`,
+# contando o que o cliente deu (`placa` ou `chassi`, T12 correção 1) e o que a consulta da Justos devolveu
+# (`placa_da_justos` e `chassi_da_justos`, T13 correção 1). Assim o carro achado pela placa numa cotação e pelo chassi
+# em outra é o mesmo; a cotação antiga, sem os da Justos, compara só o que o cliente deu. Outro carro é cotação nova e
+# segue (7.16).
 #
 # `dados_pessoais` é cifrado: a comparação é em Ruby, sobre as cotações com proposta da conversa (poucas). Nada aqui vai
 # a log nem ao modelo.
 module Autonomia::Agents::Tools::Native::SeguroAuto::PropostaNoMesmoCarro
   NOTAS = Autonomia::Agents::Tools::Native::SeguroAuto::FalhasDoAuto::NOTAS
-  IDENTIFICADORES = %w[placa chassi].freeze
+  Ficha = Autonomia::Agents::Tools::Native::SeguroAuto::FichaDaCotacaoAuto
+  CAMPOS = { 'placa' => ['placa', Ficha::PLACA_DA_JUSTOS], 'chassi' => ['chassi', Ficha::CHASSI_DA_JUSTOS] }.freeze
 
   module_function
 
@@ -21,21 +24,26 @@ module Autonomia::Agents::Tools::Native::SeguroAuto::PropostaNoMesmoCarro
     return cotacao if cotacao.proposta.present?
 
     carro = identificadores(cotacao)
-    return if carro.empty?
+    return if carro.values.all?(&:empty?)
 
     Autonomia::Agents::CotacaoDeAuto.where(conversation_id: cotacao.conversation_id, autonomia_agent_id: cotacao.autonomia_agent_id)
                                     .where.not(id: cotacao.id).where.not(proposta: nil).order(:id)
-                                    .find { |outra| outra.proposta.present? && identificadores(outra).intersect?(carro) }
+                                    .find { |outra| outra.proposta.present? && mesmo_carro?(identificadores(outra), carro) }
   end
 
-  # -> [['placa', 'ABC1D23']] ou [['chassi', '...']]: só os que a cotação guardou.
+  # -> { 'placa' => [...], 'chassi' => [...] }: as placas e os chassis que a cotação guardou, sem repetir.
   def identificadores(cotacao)
     dados = cotacao.dados_pessoais.to_h
-    IDENTIFICADORES.filter_map { |campo| [campo, dados[campo]] if dados[campo].present? }
+    CAMPOS.transform_values { |chaves| dados.values_at(*chaves).compact_blank.uniq }
   end
 
-  # A nota "o cliente pediu para mudar depois da proposta", uma por conversa e cotação com proposta (`NotaNaHora` não
-  # levanta).
+  # A mesma placa OU o mesmo chassi.
+  def mesmo_carro?(primeiro, segundo)
+    CAMPOS.keys.any? { |campo| primeiro[campo].intersect?(segundo[campo]) }
+  end
+
+  # A nota "o cliente pediu mudança depois da proposta" (outro plano no `escolher`, outro dado na proposta: o texto serve
+  # aos dois, T13 correção 1), uma por conversa e cotação com proposta (`NotaNaHora` não levanta).
   def avisar_equipe(conversation:, com_proposta:)
     Autonomia::Insurance::NotaNaHora.postar(conversation, I18n.t("#{NOTAS}.proposta_ja_gerada"),
                                             chave: "justos:proposta_ja_gerada:#{conversation.id}:#{com_proposta.id}")

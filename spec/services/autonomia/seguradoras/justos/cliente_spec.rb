@@ -212,21 +212,23 @@ RSpec.describe Autonomia::Seguradoras::Justos::Cliente do
   describe 'veículo' do
     before { stub_entrar }
 
-    it 'veiculo_por_placa devolve só os campos do slice (sem chassi nem placa)' do
+    it 'veiculo_por_placa devolve só os campos do slice, com placa e chassi à parte em identificadores (T13 correção 1)' do
       stub_com_bearer(:get, placa_url, status: 200, body: fixture('veiculo_placa'))
 
       expect(cliente.veiculo_por_placa('ABC1D23')).to eq(
         'manufacturing_year' => 2012, 'model_year' => 2013, 'brand' => 'Nissan',
         'model' => 'Nissan - MARCH S 1.6 16V Flex Fuel 5p',
         'fipes_info' => [{ 'fipe_code' => '023108-8', 'description' => 'Nissan - MARCH S 1.6 16V Flex Fuel 5p',
-                           'fipe_price' => 33_198 }]
+                           'fipe_price' => 33_198 }],
+        'identificadores' => { 'placa' => 'ABC1D23', 'chassi' => '9BWZZZ377VT004251' }
       )
     end
 
     it 'veiculo_por_chassi consulta pelo chassi, com o mesmo slice' do
       stub = stub_com_bearer(:get, "#{api}/brokers/vehicle/chassis/9BWZZZ377VT004251", status: 200, body: fixture('veiculo_placa'))
 
-      expect(cliente.veiculo_por_chassi('9BWZZZ377VT004251').keys).to eq(%w[manufacturing_year model_year brand model fipes_info])
+      expect(cliente.veiculo_por_chassi('9BWZZZ377VT004251').keys)
+        .to eq(%w[manufacturing_year model_year brand model fipes_info identificadores])
       expect(stub).to have_been_requested.once
     end
 

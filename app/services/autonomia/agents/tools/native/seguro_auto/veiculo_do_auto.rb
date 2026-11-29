@@ -15,7 +15,9 @@
 # conferir placa, CPF e CEP, que não são o problema; e o 0 km nunca seria perguntado. As outras falhas da
 # Justos sobem como `Justos::Cliente::Erro`, para a ferramenta tratar (`FalhasDoAuto`). O carro devolvido não tem placa
 # nem chassi (a coluna `veiculo` da cotação não leva dado pessoal); leva só por onde foi achado (`origem`: `placa` ou
-# `chassi`, T12 correção 1): a cotação manda só esse identificador e guarda só ele.
+# `chassi`, T12 correção 1): a cotação manda só esse identificador. A placa e o chassi que a Justos devolveu na consulta
+# vêm à parte, no terceiro item de `resolver`, só para `dados_pessoais` (T13 correção 1: o mesmo carro achado pela placa
+# numa cotação e pelo chassi em outra é reconhecido pela `PropostaNoMesmoCarro`).
 module Autonomia::Agents::Tools::Native::SeguroAuto::VeiculoDoAuto
   SeguroAuto = Autonomia::Agents::Tools::Native::SeguroAuto
   Codigos = Autonomia::Seguradoras::Justos::Codigos
@@ -51,8 +53,9 @@ module Autonomia::Agents::Tools::Native::SeguroAuto::VeiculoDoAuto
 
   module_function
 
-  # -> [veiculo, nil] ou [nil, Falta]. `veiculo`: { 'marca', 'modelo', 'ano_modelo', 'ano_fabricacao', 'fipe_code',
-  # 'fipe_preco', 'zero_km', 'origem' }. `versao_fipe`: o número (1, 2...) da versão na lista devolvida antes. `hoje`: a data da
+  # -> [veiculo, nil, identificadores] ou [nil, Falta]. `veiculo`: { 'marca', 'modelo', 'ano_modelo', 'ano_fabricacao',
+  # 'fipe_code', 'fipe_preco', 'zero_km', 'origem' }. `identificadores`: { 'placa', 'chassi' } da consulta (dado pessoal:
+  # só para `dados_pessoais`). `versao_fipe`: o número (1, 2...) da versão na lista devolvida antes. `hoje`: a data da
   # conta (o ano decide o 0 km e a idade do carro).
   def resolver(cliente:, placa:, chassi:, versao_fipe:, zero_km:, hoje:) # rubocop:disable Metrics/ParameterLists
     dados, falta = consultar(cliente, placa, chassi)
@@ -62,7 +65,14 @@ module Autonomia::Agents::Tools::Native::SeguroAuto::VeiculoDoAuto
     falta = barreira_da_idade(dados, hoje) || barreira_do_ano(dados) || barreira_das_versoes(versoes)
     return [nil, falta] if falta
 
-    escolher(dados, versoes, versao_fipe, zero_km, hoje)
+    veiculo, falta = escolher(dados, versoes, versao_fipe, zero_km, hoje)
+    falta ? [nil, falta] : [veiculo, nil, identificadores(dados)]
+  end
+
+  # A placa e o chassi que a Justos devolveu, só letras e dígitos; o que não veio fica nil.
+  def identificadores(dados)
+    achados = dados[Autonomia::Seguradoras::Justos::Recortes::IDENTIFICADORES].to_h
+    { 'placa' => so_letras_e_digitos(achados['placa']).presence, 'chassi' => so_letras_e_digitos(achados['chassi']).presence }
   end
 
   # A placa primeiro; o chassi quando não há placa ou quando a placa não foi achada. -> [dados, nil] ou [nil, Falta].

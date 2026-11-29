@@ -2,21 +2,27 @@
 # correção 1). Sem IO além do `update!` do contato.
 #
 # DADO PESSOAL (C8): CPF, o identificador do carro, CEPs, nome, nascimento e sexo achados pelo CPF, o condutor, e-mail e
-# telefone vão só em `dados_pessoais` (coluna cifrada). Da placa e do chassi, só o identificador pelo qual a Justos achou
-# o carro (`veiculo['origem']`, T12 correção 1). As condições (jsonb) não levam dado pessoal.
+# telefone vão só em `dados_pessoais` (coluna cifrada). Da placa e do chassi que o cliente deu, só o identificador pelo
+# qual a Justos achou o carro (`veiculo['origem']`, T12 correção 1); a placa e o chassi que a própria consulta devolveu
+# vão em `placa_da_justos` e `chassi_da_justos` (T13 correção 1), para a `PropostaNoMesmoCarro` reconhecer o carro achado
+# pela placa numa cotação e pelo chassi em outra. As condições (jsonb) não levam dado pessoal.
 module Autonomia::Agents::Tools::Native::SeguroAuto::FichaDaCotacaoAuto
   Veiculo = Autonomia::Agents::Tools::Native::SeguroAuto::VeiculoDoAuto
   CONTATO = %w[email telefone].freeze
   INICIO = 'inicio_vigencia'.freeze
+  PLACA_DA_JUSTOS = 'placa_da_justos'.freeze
+  CHASSI_DA_JUSTOS = 'chassi_da_justos'.freeze
 
   module_function
 
-  # `pedido`: o `PedidoDoAuto`; `pessoas`: `{ insured:, condutor: }` da `Cotacao`; `veiculo`: o do `VeiculoDoAuto`.
-  def dados_pessoais(pedido, pessoas, veiculo)
+  # `pedido`: o `PedidoDoAuto`; `pessoas`: `{ insured:, condutor: }` da `Cotacao`; `veiculo` e `identificadores`
+  # (`{ 'placa', 'chassi' }` da consulta): os do `VeiculoDoAuto.resolver`.
+  def dados_pessoais(pedido, pessoas, veiculo, identificadores)
     insured = pessoas[:insured]
     dados = { 'cpf' => pedido.cpf, veiculo['origem'] => identificador(pedido, veiculo), 'cep_residencia' => pedido.cep_residencia,
               'cep_pernoite' => pedido.cep_pernoite, 'nome' => insured['legal_name'], 'nascimento' => insured['birth_date'],
-              'sexo' => insured['gender'], 'condutor_principal' => condutor(pessoas[:condutor]) }
+              'sexo' => insured['gender'], 'condutor_principal' => condutor(pessoas[:condutor]),
+              PLACA_DA_JUSTOS => identificadores['placa'], CHASSI_DA_JUSTOS => identificadores['chassi'] }
     dados.merge(pedido.contato.slice(*CONTATO)).compact
   end
 
