@@ -12,6 +12,7 @@ RSpec.describe Autonomia::Agents::Tools::Native::CotarSeguroAuto do
   let(:entrega) { Autonomia::Agents::Tools::Native::SeguroAuto::EntregaDaCotacao }
   let(:outro_turno) { Autonomia::Agents::Tools::Delivery.new(conversation: conversa, agent_inbox: nil) }
   let(:put_url) { "#{JustosCotacaoAuto::API}/brokers/quote/#{JustosCotacaoAuto::QUOTE_ID}/coverages" }
+  let(:seguro_auto) { Autonomia::Agents::Tools::Native::SeguroAuto }
 
   around { |exemplo| no_ambiente_da_justos { exemplo.run } }
 
@@ -160,7 +161,27 @@ RSpec.describe Autonomia::Agents::Tools::Native::CotarSeguroAuto do
 
     expect(ordem).to eq([])
     expect(saida['pdf_vai_junto']).to be(false)
+    expect(saida['proposta_do_carro']).to eq('situacao' => 'ja_gerada',
+                                             'instrucao' => seguro_auto::RespostaDaCotacaoAuto::INSTRUCOES_DA_PROPOSTA['ja_gerada'])
     expect(cotacao.reload.gravado).to eq('gravacao' => 2, 'incerto' => true)
+  end
+
+  # T14 correção 3 (item 7): a cotação NOVA de um carro com proposta noutra cotação: sem PUT nem PDF, com o aviso.
+  it 'cotação nova de um carro com a proposta em curso noutra cotação: sem PUT nem PDF, com proposta_do_carro em_curso' do
+    Autonomia::Agents::CotacaoDeAuto.create!(
+      account: account, conversation: conversa, agent: agente, quote_id: 'outra-cotacao', chave_do_pedido: 'outra-chave',
+      dados_pessoais: { 'placa' => JustosCotacaoAuto::PLACA }, planos: [], expira_em: 1.day.from_now,
+      proposta: { 'chave' => 'k', 'estado' => 'enviando', 'tentada_em' => Time.current.iso8601 }
+    )
+
+    saida = JSON.parse(cotar(turno: outro_turno))
+
+    expect(ordem).not_to include(:put, :pdf)
+    expect(saida['pdf_vai_junto']).to be(false)
+    expect(saida['proposta_do_carro']).to eq('situacao' => 'em_curso',
+                                             'instrucao' => seguro_auto::RespostaDaCotacaoAuto::INSTRUCOES_DA_PROPOSTA['em_curso'])
+    expect(outro_turno.cartoes).to be_empty
+    expect(conversa.messages.where(private: true)).to be_empty
   end
 
   describe 'contato numa repetição idêntica (T12 correção 1)' do

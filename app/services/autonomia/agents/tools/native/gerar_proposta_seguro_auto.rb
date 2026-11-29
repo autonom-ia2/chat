@@ -14,8 +14,9 @@
 # DEPOIS (`EnvioDaPropostaAuto`, T14 correção 1): a reserva sob a trava da conversa e do agente, o PUT anual SEMPRE antes
 # do convert (R1, R7, R-C4; fora de transação, R-P20; falhou, a reserva sai), `enviando` sob a trava e o convert. A
 # falha do PUT e a do link vão a `FalhasDoAuto.tratar` (a proposta sem link fica guardada e a repetição só pede o link);
-# a do convert, e só ela, a `tratar_proposta`. O modelo
-# recebe só o link, o plano, as parcelas, o total da faixa e os avisos: nunca dado pessoal nem comissão (R4, R5).
+# a do convert, e só ela, a `tratar_proposta` (correção 3: e-mail de outro CPF e, na primeira vez no carro, versão FIPE
+# que não confere voltam ao cliente; o 2xx sem registro tem nota própria). O modelo recebe só o link, o plano, as
+# parcelas, o total da faixa e os avisos: nunca dado pessoal nem comissão (R4, R5).
 class Autonomia::Agents::Tools::Native::GerarPropostaSeguroAuto < Autonomia::Agents::Tools::Native::Base
   include Autonomia::Agents::Tools::Native::SeguroAuto::LeituraDaCotacaoAuto
   include Autonomia::Agents::Tools::Native::SeguroAuto::RecusasDaPropostaAuto
@@ -126,10 +127,23 @@ class Autonomia::Agents::Tools::Native::GerarPropostaSeguroAuto < Autonomia::Age
     when :ja_tinha then depois_da_proposta(resultado.cotacao, resultado.com_proposta)
     when :em_andamento then em_andamento
     when :gravacao_mudou then falhou(Justos::Cliente::Erro.new(Justos::Codigos::INDISPONIVEL))
-    when :gerada_sem_registro then convert_ja_tentado(cotacao)
-    else SeguroAuto::FalhasDoAuto.tratar_proposta(resultado.erro, acao: self.class.slug, agent: agent, conversation: conversa,
-                                                                  cotacao_id: cotacao.id)
+    when :gerada_sem_registro then sem_registro(cotacao)
+    else falhou_no_convert(resultado.erro, cotacao)
     end
+  end
+
+  # O 2xx com o banco falhando: a proposta saiu (nota própria, T14 correção 3).
+  def sem_registro(cotacao)
+    SeguroAuto::FalhasDoConvert.proposta_sem_registro(acao: self.class.slug, agent: agent, conversation: conversa, cotacao_id: cotacao.id)
+  end
+
+  # O "veículo não confere" troca a versão só na primeira vez neste carro (`VersaoDoConvert`, correção 3).
+  def falhou_no_convert(erro, cotacao)
+    if SeguroAuto::VersaoDoConvert.trocavel!(erro, cotacao)
+      return SeguroAuto::FalhasDoConvert.versao_nao_confere(erro, acao: self.class.slug, agent: agent, conversation: conversa)
+    end
+
+    SeguroAuto::FalhasDoAuto.tratar_proposta(erro, acao: self.class.slug, agent: agent, conversation: conversa, cotacao_id: cotacao.id)
   end
 
   # A proposta deste carro: em curso noutra chamada, incerta (a equipe confere), a mesma de novo ou outra.

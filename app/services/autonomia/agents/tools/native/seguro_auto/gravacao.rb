@@ -69,7 +69,7 @@ module Autonomia::Agents::Tools::Native::SeguroAuto::Gravacao
     gravada = escrever!(reservada, plano, blob, com_pdf)
     { cotacao: gravada, gravado: true, pdf: gravada.pdf.present? }
   ensure
-    Reserva.soltar(lida, dono) unless gravada
+    Reserva.soltar(lida, dono) unless gravada # `soltar` não levanta erro de banco: o erro original do PUT é o que sobe.
   end
 
   def gravacao_de(cotacao)

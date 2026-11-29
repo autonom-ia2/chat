@@ -169,13 +169,15 @@ RSpec.describe Autonomia::Agents::Tools::Native::EscolherPlanoSeguroAuto do
       expect(notas).to eq([nota_da_proposta])
     end
 
-    it 'o marcador do convert (enviando) também barra; a nota sai uma vez só' do
+    # T14 correção 3: o marcador do convert parado no meio (enviando velho) é proposta incerta: texto e nota da incerta,
+    # a mesma nota do `gerar_proposta_seguro_auto` (uma só).
+    it 'o marcador do convert (enviando velho) também barra, como incerta; a nota da incerta sai uma vez só' do
       cotacao = primeira_cotacao
-      cotacao.update!(proposta: { 'chave' => 'k', 'estado' => 'enviando', 'tentada_em' => Time.current.iso8601 })
+      cotacao.update!(proposta: { 'chave' => 'k', 'estado' => 'enviando', 'tentada_em' => 2.minutes.ago.iso8601 })
 
-      2.times { expect(escolher('terceiros', no_turno: novo_turno)).to eq(described_class::TEXTO_PROPOSTA) }
+      2.times { expect(escolher('terceiros', no_turno: novo_turno)).to eq(described_class::TEXTO_INCERTA) }
       expect(ordem).to eq([])
-      expect(notas).to eq([nota_da_proposta])
+      expect(notas).to eq([I18n.t('autonomia.contratados.justos.notas.proposta_incerta')])
     end
 
     it 'reserva recente da proposta noutra cotação do mesmo carro: proposta_auto_em_andamento, nenhum PUT nem nota (T14 correção 1)' do

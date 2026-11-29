@@ -15,9 +15,11 @@
 # conferir placa, CPF e CEP, que não são o problema; e o 0 km nunca seria perguntado. As outras falhas da
 # Justos sobem como `Justos::Cliente::Erro`, para a ferramenta tratar (`FalhasDoAuto`). O carro devolvido não tem placa
 # nem chassi (a coluna `veiculo` da cotação não leva dado pessoal); leva só por onde foi achado (`origem`: `placa` ou
-# `chassi`, T12 correção 1): a cotação manda só esse identificador. A placa e o chassi que a Justos devolveu na consulta
-# vêm à parte, no terceiro item de `resolver`, só para `dados_pessoais` (T13 correção 1: o mesmo carro achado pela placa
-# numa cotação e pelo chassi em outra é reconhecido pela `PropostaNoMesmoCarro`).
+# `chassi`, T12 correção 1): a cotação manda só esse identificador. Leva também quantas versões FIPE com preço a placa
+# tinha (`versoes`, T14 correção 3): com uma só, o "veículo não confere" do convert não se resolve trocando a versão. A
+# placa e o chassi que a Justos devolveu na consulta vêm à parte, no terceiro item de `resolver`, só para
+# `dados_pessoais` (T13 correção 1: o mesmo carro achado pela placa numa cotação e pelo chassi em outra é reconhecido
+# pela `PropostaNoMesmoCarro`).
 module Autonomia::Agents::Tools::Native::SeguroAuto::VeiculoDoAuto
   SeguroAuto = Autonomia::Agents::Tools::Native::SeguroAuto
   Codigos = Autonomia::Seguradoras::Justos::Codigos
@@ -139,7 +141,7 @@ module Autonomia::Agents::Tools::Native::SeguroAuto::VeiculoDoAuto
     zero = zero_km_de(ano_modelo, zero_km, hoje)
     return [nil, falta('zero_km', :zero_km, faltando: %w[zero_km])] if zero.nil?
 
-    [veiculo(dados, versao, ano_modelo, zero), nil]
+    [veiculo(dados, versao, ano_modelo, zero).merge('versoes' => versoes.size), nil]
   end
 
   def veiculo(dados, versao, ano_modelo, zero)

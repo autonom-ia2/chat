@@ -12,9 +12,23 @@
 # OUTRA cotação, ou a reservada no meio, impede o PUT sob a trava (T14 correção 2): o mesmo caminho, sem PUT nem PDF novo.
 class Autonomia::Agents::Tools::Native::SeguroAuto::RespostaDaCotacaoAuto
   SeguroAuto = Autonomia::Agents::Tools::Native::SeguroAuto
+  Carro = Autonomia::Agents::Tools::Native::SeguroAuto::PropostaNoMesmoCarro
+  # O aviso `proposta_do_carro` (T14 correção 3), pela situação da proposta que impediu o PUT: sem ele, o modelo
+  # ofereceria o plano e só tropeçaria na proposta.
+  INSTRUCOES_DA_PROPOSTA = {
+    'ja_gerada' => 'A proposta deste carro já foi gerada, e a Justos não troca nem cancela proposta pela API: não ofereça ' \
+                   'plano nem proposta. Diga ao cliente em uma frase que a equipe vai ver com ele e passe a conversa para ' \
+                   'a equipe. A nota para a equipe já foi deixada.',
+    'incerta' => 'A proposta deste carro pode ter saído na Justos, e a equipe confere no portal: não ofereça plano nem ' \
+                 'proposta. Diga ao cliente em uma frase que a equipe vai conferir e passe a conversa para a equipe.',
+    'em_curso' => 'A proposta deste carro está sendo gerada agora: não ofereça outra. Diga ao cliente em uma frase que ela ' \
+                  'está saindo e espere a próxima mensagem dele.'
+  }.freeze
+  SITUACOES = { em_curso: 'em_curso', incerta: 'incerta', gerada: 'ja_gerada' }.freeze
 
   def initialize(cliente:, pedido:, delivery:, conversa:)
     @pedido = pedido
+    @conversa = conversa
     @plano = SeguroAuto::EntregaDoPlanoAuto.new(cliente: cliente, delivery: delivery, conversa: conversa)
   end
 
@@ -28,25 +42,34 @@ class Autonomia::Agents::Tools::Native::SeguroAuto::RespostaDaCotacaoAuto
     cotacao = SeguroAuto::FichaDaCotacaoAuto.completar_contato!(cotacao, @pedido)
     gravado = cotacao.gravado.to_h
     chave = SeguroAuto::EntregaDoPlanoAuto.firme?(gravado) ? gravado['chave'] : chave_inicial(cotacao)
-    responder(entregue(cotacao, chave, gravar: cotacao.proposta.blank?))
+    responder(entregue(cotacao, chave, gravar: !Carro.com_proposta?(cotacao)))
   end
 
   private
 
   # A proposta deste carro (nesta cotação ou noutra) que impede o PUT sob a trava (`ReservaDaGravacao`, T14 correção 2):
-  # a cotação vai como a que já tem proposta, sem PUT nem PDF novo (o cartão que ainda vale é remarcado).
+  # a cotação vai como a que já tem proposta, sem PUT nem PDF novo (o cartão que ainda vale é remarcado), com o aviso
+  # `proposta_do_carro` (correção 3). -> [entrega, aviso ou nil].
   def entregue(cotacao, chave, gravar: true)
-    @plano.entregar(cotacao, chave, gravar: gravar)
-  rescue SeguroAuto::ReservaDaGravacao::Impedida
-    @plano.entregar(cotacao, chave, gravar: false)
+    [@plano.entregar(cotacao, chave, gravar: gravar), nil]
+  rescue SeguroAuto::ReservaDaGravacao::Impedida => e
+    [@plano.entregar(cotacao, chave, gravar: false), aviso_da_proposta(e.com_proposta)]
+  end
+
+  # A proposta gerada pede a nota "mudança depois da proposta" (uma por cotação com proposta); a incerta já tem a dela,
+  # do convert; a em curso não pede nota.
+  def aviso_da_proposta(com_proposta)
+    situacao = SITUACOES.fetch(Carro.situacao(com_proposta.proposta))
+    Carro.avisar_equipe(conversation: @conversa, com_proposta: com_proposta) if situacao == 'ja_gerada'
+    { situacao: situacao, instrucao: INSTRUCOES_DA_PROPOSTA.fetch(situacao) }
   end
 
   def chave_inicial(cotacao)
     SeguroAuto::Cotacao.chave_inicial(cotacao, @pedido.manter_plano)
   end
 
-  def responder(entrega)
+  def responder((entrega, proposta_do_carro))
     SeguroAuto::ResumoDaCotacaoAuto.json(entrega.cotacao, pdf_vai_junto: entrega.pdf_vai_junto, ja_enviado: entrega.ja_enviado,
-                                                          aviso_renovacao: @pedido.sem_apolice?)
+                                                          aviso_renovacao: @pedido.sem_apolice?, proposta_do_carro: proposta_do_carro)
   end
 end

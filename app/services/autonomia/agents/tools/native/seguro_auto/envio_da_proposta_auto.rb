@@ -14,7 +14,8 @@
 #    transação.
 # 3. O resultado, sem trava (enquanto a proposta está em `enviando` ninguém mais escreve nela): 2xx grava a gerada (sem
 #    link; o link vem depois). A Justos respondeu que não aceitou (4xx, menos o 409; acesso recusado; carro modificado):
-#    a proposta volta a nil. O resto (rede, tempo de leitura, 5xx, 409, token do parceiro fora) é incerto: `incerta`.
+#    a proposta volta a nil (no `cpf_does_not_match`, o e-mail recusado também sai da ficha, correção 3). O resto (rede,
+#    tempo de leitura, 5xx, 409, token do parceiro fora) é incerto: `incerta`.
 #
 # O 409 DO CONVERT É INCERTO (só aqui; nas outras chamadas segue pedido inválido): num convert, conflito costuma dizer
 # que a cotação já foi convertida. A falha de banco ao gravar a gerada depois do 2xx deixa `enviando` e devolve
@@ -77,12 +78,18 @@ class Autonomia::Agents::Tools::Native::SeguroAuto::EnvioDaPropostaAuto
 
   # Um PUT desta cotação na rede agora (a reserva de gravação recente de outra chamada, correção 2): sem reserva, sem PUT.
   def reservar_sob_trava(travada, proposta)
+    retirar_abandonadas(travada)
     com_proposta = Carro.da(travada)
     return Resultado.new(estado: :ja_tinha, cotacao: travada, com_proposta: com_proposta) if com_proposta
     return Resultado.new(estado: :em_andamento) if SeguroAuto::ReservaDaGravacao.ocupada?(travada)
 
     travada.update!(proposta: proposta.reserva, dados_pessoais: com_contato(travada.dados_pessoais.to_h, proposta.contato))
     nil
+  end
+
+  # A reserva velha deste carro (a chamada morreu antes do `enviando`; nada saiu, correção 3) sai sob a trava.
+  def retirar_abandonadas(travada)
+    Carro.abandonadas(travada).each { |abandonada| abandonada.update!(proposta: nil) }
   end
 
   # Como o `FichaDaCotacaoAuto.completar_contato!`: só os que a cotação ainda não tem; nunca troca um valor guardado.
@@ -139,7 +146,15 @@ class Autonomia::Agents::Tools::Native::SeguroAuto::EnvioDaPropostaAuto
   def falhou(gravada, erro)
     lida = Autonomia::Agents::CotacaoDeAuto.find(gravada.id)
     nao_saiu = SeguroAuto::FalhasDoAuto.proposta_nao_saiu?(erro)
-    lida.update!(proposta: nao_saiu ? nil : lida.proposta.to_h.merge('estado' => Carro::INCERTA))
+    lida.update!(proposta: nao_saiu ? nil : lida.proposta.to_h.merge('estado' => Carro::INCERTA), **sem_email_recusado(lida, erro))
     Resultado.new(estado: :falhou, erro: erro)
+  end
+
+  # O e-mail que a Justos diz ser de outro CPF (correção 3) sai da ficha: guardado, ele voltaria numa chamada com
+  # `email: null`, e a chave da proposta gerada com o e-mail novo não seria a da repetição. -> os atributos a gravar.
+  def sem_email_recusado(lida, erro)
+    return {} unless erro.erro_da_seguradora == SeguroAuto::FalhasDoConvert::EMAIL_DE_OUTRO_CPF
+
+    { dados_pessoais: lida.dados_pessoais.to_h.except('email') }
   end
 end

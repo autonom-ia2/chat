@@ -33,6 +33,12 @@ module Autonomia::Agents::Tools::MotivosDoSeguroAuto
                                'pode ter saído, nada foi repetido e a equipe confere no portal',
     'proposta_ativa_na_justos' => 'a Justos já tem proposta ativa para este carro, feita por outro caminho; nada foi criado e só ' \
                                   'a equipe cancela a outra pelo portal',
+    'versao_fipe_nao_confere' => 'a Justos disse no convert que a versão FIPE escolhida não confere com a placa (a primeira ' \
+                                 'vez neste carro); nada foi criado e o modelo mostra as versões e cota de novo',
+    'email_de_outro_cpf' => 'a Justos disse no convert que o e-mail já é de um usuário com outro CPF; nada foi criado e o ' \
+                            'modelo pede outro e-mail do próprio segurado',
+    'proposta_auto_sem_registro' => 'a Justos aceitou a proposta, mas o banco falhou ao registrá-la aqui; nada foi repetido ' \
+                                    'e a equipe pega o link no portal',
     'proposta_auto_em_andamento' => 'outra chamada está gerando a proposta deste carro agora (reserva ou convert em curso, ou a ' \
                                     'espera pela trava passou do tempo); nada foi enviado e nenhum plano foi trocado'
   }.freeze

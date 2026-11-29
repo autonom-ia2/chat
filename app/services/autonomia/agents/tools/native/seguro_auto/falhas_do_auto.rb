@@ -18,6 +18,7 @@
 # leitura) vira `proposta_auto_incerta`: a proposta pode ter saído na Justos, que não cancela nem consulta pela API, e
 # por isso o texto nunca manda tentar de novo.
 module Autonomia::Agents::Tools::Native::SeguroAuto::FalhasDoAuto
+  SeguroAuto = Autonomia::Agents::Tools::Native::SeguroAuto
   Codigos = Autonomia::Seguradoras::Justos::Codigos
   NOTAS = 'autonomia.contratados.justos.notas'.freeze
   PERFIS = 'autonomia.contratados.justos.perfil'.freeze
@@ -74,15 +75,28 @@ module Autonomia::Agents::Tools::Native::SeguroAuto::FalhasDoAuto
   # Justos, e passar); o acesso recusado e o carro modificado, como em `tratar`; o resto, `proposta_auto_incerta`.
   # `cotacao_id` é obrigatório e entra na chave da nota: a recusa de uma cotação nova da mesma conversa (o cliente cotou
   # de novo) tem nota nova, como na compra do Seguro Viagem (#3268).
+  #
+  # O código de máquina da Justos (`erro_da_seguradora`, lido pelo campo) separa a proposta ativa de outro caminho
+  # (correção 1) e o e-mail de outro CPF, que o cliente resolve (correção 3, `FalhasDoConvert`). A versão FIPE que não
+  # confere é decidida antes, pela ferramenta (`VersaoDoConvert`); aqui ela segue `proposta_recusada`, como o resto do 4xx.
   def tratar_proposta(erro, acao:, agent:, conversation:, cotacao_id:)
     raise ArgumentError, 'cotacao_id é obrigatório na falha da proposta' if cotacao_id.nil?
     return proposta_incerta(acao, agent, conversation, cotacao_id) unless proposta_nao_saiu?(erro)
 
-    return proposta_ativa(erro, acao, agent, conversation, cotacao_id) if erro.erro_da_seguradora == PROPOSTA_ATIVA_NA_JUSTOS
-
-    case erro.codigo
-    when Codigos::PEDIDO_INVALIDO then proposta_recusada(erro, acao, agent, conversation, cotacao_id)
+    case motivo_do_convert(erro)
+    when :proposta_ativa then proposta_ativa(erro, acao, agent, conversation, cotacao_id)
+    when :email_de_outro_cpf then SeguroAuto::FalhasDoConvert.email_de_outro_cpf(erro, acao: acao, agent: agent, conversation: conversation)
+    when :recusada then proposta_recusada(erro, acao, agent, conversation, cotacao_id)
     else tratar(erro, acao: acao, agent: agent, conversation: conversation)
+    end
+  end
+
+  # -> :proposta_ativa, :email_de_outro_cpf, :recusada (o resto do 4xx) ou nil (`SEM_PROPOSTA`).
+  def motivo_do_convert(erro)
+    case erro.erro_da_seguradora
+    when PROPOSTA_ATIVA_NA_JUSTOS then :proposta_ativa
+    when SeguroAuto::FalhasDoConvert::EMAIL_DE_OUTRO_CPF then :email_de_outro_cpf
+    else :recusada if erro.codigo == Codigos::PEDIDO_INVALIDO
     end
   end
 
@@ -192,5 +206,5 @@ module Autonomia::Agents::Tools::Native::SeguroAuto::FalhasDoAuto
   end
 
   private_class_method :recusado, :indisponivel, :invalido, :modificado, :proposta_recusada, :proposta_ativa, :proposta_incerta,
-                       :marcar_recusado, :nota
+                       :motivo_do_convert, :marcar_recusado, :nota
 end

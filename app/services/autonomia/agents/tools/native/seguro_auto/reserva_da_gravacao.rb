@@ -10,10 +10,11 @@
 # tentar de novo. Sem nada disso, grava a reserva `gravado['gravando'] = { dono, tentada_em }` e commita; o PUT sai depois.
 #
 # A RESERVA SAI na escrita da gravação (`Gravacao#escrever!`, de novo sob a trava) ou, em qualquer falha antes dela
-# (inclusive exceção que não é do cliente), no `ensure` do `Gravacao.gravar!` (`soltar`): nunca fica presa. A proposta,
+# (inclusive exceção que não é do cliente), no `ensure` do `Gravacao.gravar!` (`soltar`, que não levanta erro de banco
+# e não esconde o erro original): só fica até envelhecer se o banco falhar ao soltar. A proposta,
 # ao reservar, vê a reserva de gravação recente e responde em andamento, sem convert.
 #
-# RESERVA VELHA É ABANDONADA: mais velha que `EM_CURSO` (60 s), é substituída. Nenhum convert depende dela, só um PUT, e o
+# RESERVA VELHA É ABANDONADA: mais velha que `EM_CURSO` (90 s), é substituída. Nenhum convert depende dela, só um PUT, e o
 # PUT não passa desse tempo na nossa ponta (abertura 2 s, leitura 20 s, entrada até 11 s, `Justos::Requisicao`). Se o
 # dono antigo ainda chegar à escrita, ela não é mais dele: vale como conflito (gravação incerta, indisponível), e a reserva
 # do dono novo fica.
@@ -51,13 +52,15 @@ module Autonomia::Agents::Tools::Native::SeguroAuto::ReservaDaGravacao
     raise Justos::Cliente::Erro, Justos::Codigos::INDISPONIVEL
   end
 
-  # Tira a reserva, se ainda é deste dono. A trava que não vem a tempo deixa a reserva envelhecer (log só com ids).
+  # Tira a reserva, se ainda é deste dono. Roda no `ensure` do `Gravacao.gravar!`: nunca levanta erro de banco (trava que
+  # não vem, conexão caída), para o erro original do PUT subir; a reserva então envelhece (log só com ids e a classe).
   def soltar(cotacao, dono)
     SeguroAuto::TravaDaProposta.com_cotacao(cotacao) do |travada|
       travada.update!(gravado: travada.gravado.to_h.except(CHAVE)) if minha?(travada, dono)
     end
-  rescue *LOCK_NAO_VEIO
-    Rails.logger.warn("[autonomia][seguro_auto] reserva_de_gravacao_presa conv=#{cotacao.conversation_id} cotacao=#{cotacao.id}")
+  rescue ActiveRecord::ActiveRecordError => e
+    Rails.logger.warn("[autonomia][seguro_auto] reserva_de_gravacao_presa conv=#{cotacao.conversation_id} cotacao=#{cotacao.id} " \
+                      "#{e.class}")
   end
 
   # Um PUT desta cotação na rede agora: a reserva de gravação de quem quer que seja, ainda no prazo.

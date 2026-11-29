@@ -2285,6 +2285,7 @@ pt_BR:
           proposta_recusada: "A Justos recusou a proposta do seguro auto depois que o cliente confirmou o resumo, e nada foi emitido. Código da recusa: %{codigo}. Confira no portal da Justos e assuma esta conversa."
           sem_codigo: "pedido não enviado à Justos"
           proposta_ativa_na_justos: "A Justos já tem proposta ativa para este carro (feita em outro canal, em outra conversa ou no portal), e nenhuma proposta nova foi criada. Só a equipe cancela a outra proposta pelo portal da Justos. Confira e assuma esta conversa."
+          proposta_sem_registro: "A Justos aceitou a proposta do seguro auto, mas ela não ficou registrada aqui (erro do banco), e o agente não tentou de novo. Pegue o link de pagamento no portal da Justos, mande ao cliente e assuma esta conversa."
           proposta_incerta: "A Justos não confirmou a proposta do seguro auto (sem resposta ou erro do sistema depois do envio), e ela pode ter sido criada assim mesmo. O agente não tentou de novo. Confira no portal da Justos antes de refazer e assuma esta conversa."
           proposta_ja_gerada: "O cliente pediu uma mudança (outro plano ou outro dado) depois que a proposta do seguro auto já tinha sido gerada. A Justos não cancela proposta pela API, então nada foi mudado e nenhuma proposta nova foi gerada. Confira no portal da Justos e assuma esta conversa."
           fora_do_perfil: "Fora do perfil Justos: %{motivo}. O agente não cotou e passou a conversa para a equipe."

@@ -163,15 +163,36 @@ RSpec.describe Autonomia::Agents::Tools::Native::GerarPropostaSeguroAuto do
       expect(notas).to eq([nota('proposta_incerta')])
     end
 
-    it 'enviando ou reserva antiga (a chamada parou no meio): proposta_auto_incerta' do
-      cotacao = primeira_cotacao
+    it 'enviando antigo (a chamada parou no meio do convert): proposta_auto_incerta' do
+      com_proposta(primeira_cotacao, 'enviando', 2.minutes.ago)
 
-      com_proposta(cotacao, 'enviando', 2.minutes.ago)
       expect(propor).to eq(falhas::TEXTO_PROPOSTA_INCERTA)
-      com_proposta(cotacao, 'reservada', 61.seconds.ago)
-      expect(propor).to eq(falhas::TEXTO_PROPOSTA_INCERTA)
-
       expect(ordem).to eq([])
+    end
+
+    # T14 correção 3: o convert só sai depois do `enviando` commitado; a reserva velha garante que nada saiu.
+    it 'reserva antiga (abandonada): retirada sob a trava, e a proposta segue até o convert' do
+      cotacao = primeira_cotacao
+      com_proposta(cotacao, 'reservada', (seguro_auto::PropostaNoMesmoCarro::EM_CURSO + 1.second).ago)
+
+      saida = JSON.parse(propor)
+
+      expect(ordem).to eq(%i[put propor link])
+      expect(saida['link_do_app']).to eq('https://justos.app.link/exemplo')
+      expect(cotacao.reload.proposta).to include('estado' => 'gerada')
+      expect(notas).to be_empty
+    end
+
+    it 'reserva antiga noutra cotação do mesmo carro: retirada, e a proposta desta cotação sai' do
+      primeira = primeira_cotacao
+      com_proposta(primeira, 'reservada', 2.minutes.ago)
+      segunda = segunda_cotacao(primeira)
+
+      JSON.parse(propor)
+
+      expect(primeira.reload.proposta).to be_nil
+      expect(segunda.reload.proposta).to include('estado' => 'gerada')
+      expect(a_request(:post, convert_url)).to have_been_made.once
     end
   end
 
@@ -208,7 +229,7 @@ RSpec.describe Autonomia::Agents::Tools::Native::GerarPropostaSeguroAuto do
       expect([saida, *notas, *logs].join(' ')).not_to include('9BWZZZ377VT004251', 'MODELO EXEMPLO', 'vehiclesForFipeCode', '000000-0')
     end
 
-    it 'banco falha ao gravar a proposta depois do 2xx: a marca fica, a nota da incerta e proposta_auto_incerta' do
+    it 'banco falha ao gravar a proposta depois do 2xx: a marca fica, a nota da proposta sem registro (T14 correção 3)' do
       cotacao = primeira_cotacao
       allow_any_instance_of(Autonomia::Agents::CotacaoDeAuto).to receive(:update!).and_wrap_original do |original, *argumentos| # rubocop:disable RSpec/AnyInstance
         raise ActiveRecord::StatementInvalid, 'banco fora' if argumentos.first.to_h[:proposta].to_h['estado'] == 'gerada'
@@ -216,9 +237,9 @@ RSpec.describe Autonomia::Agents::Tools::Native::GerarPropostaSeguroAuto do
         original.call(*argumentos)
       end
 
-      expect(propor).to eq(falhas::TEXTO_PROPOSTA_INCERTA)
+      expect(propor).to eq(seguro_auto::FalhasDoConvert::TEXTO_PROPOSTA_SEM_REGISTRO)
       expect(cotacao.reload.proposta).to include('estado' => 'enviando')
-      expect(notas).to eq([nota('proposta_incerta')])
+      expect(notas).to eq([nota('proposta_sem_registro')])
       expect(a_request(:post, convert_url)).to have_been_made.once
     end
   end

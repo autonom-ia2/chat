@@ -316,6 +316,20 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroAuto::Gravacao do
       expect(cotacao.reload.gravado).to eq({})
     end
 
+    it 'o banco falha ao soltar a reserva: o erro original do PUT é o que sobe (T14 correção 3)' do
+      allow(cliente).to receive(:gravar_anual).and_raise(RuntimeError, 'falha fictícia')
+      travas = 0
+      allow(Autonomia::Agents::Tools::Native::SeguroAuto::TravaDaProposta).to receive(:com_cotacao).and_wrap_original do |original, *args, &bloco|
+        travas += 1
+        raise ActiveRecord::ConnectionNotEstablished, 'banco fora' if travas > 1
+
+        original.call(*args, &bloco)
+      end
+
+      expect { gravar }.to raise_error(RuntimeError, 'falha fictícia')
+      expect(cotacao.reload.gravado).to have_key('gravando')
+    end
+
     it 'a proposta deste carro impede o PUT antes da rede: Impedida, sem reserva' do
       put = stub_put(selecao_completo)
       cotacao.update!(proposta: { 'chave' => 'k', 'estado' => 'gerada', 'plano' => 'completo' })

@@ -1190,6 +1190,7 @@ en:
           proposta_recusada: 'Justos refused the auto insurance proposal after the customer confirmed the summary, so nothing was issued. Refusal code: %{codigo}. Check it in the Justos portal and take over this conversation.'
           sem_codigo: 'request not sent to Justos'
           proposta_ativa_na_justos: 'Justos already has an active proposal for this car (made in another channel, another conversation or the portal), so no new proposal was created. Only the team can cancel the other proposal in the Justos portal. Check it and take over this conversation.'
+          proposta_sem_registro: 'Justos accepted the auto insurance proposal, but it could not be saved here (database error), so the agent did not try again. Get the payment link in the Justos portal, send it to the customer and take over this conversation.'
           proposta_incerta: 'Justos did not confirm the auto insurance proposal (no answer or a system error after it was sent), so it may have been created anyway. The agent did not try again. Check the Justos portal before creating a new one and take over this conversation.'
           proposta_ja_gerada: 'The customer asked for a change (another plan or other data) after the auto insurance proposal was already generated. Justos does not cancel a proposal through the API, so nothing was changed and no new proposal was created. Check it in the Justos portal and take over this conversation.'
           fora_do_perfil: 'Outside the Justos profile: %{motivo}. The agent did not quote and handed the conversation to the team.'

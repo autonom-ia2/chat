@@ -20,14 +20,16 @@ module Autonomia::Agents::Tools::Native::SeguroAuto::ResumoDaCotacaoAuto
   module_function
 
   # -> o JSON ao modelo. `ja_enviado`: a mesma cotação já foi entregue antes com o PDF (repetição, R6);
-  # `aviso_renovacao`: o cliente tem seguro e não deu a apólice.
-  def json(cotacao, pdf_vai_junto:, ja_enviado: false, aviso_renovacao: false)
+  # `aviso_renovacao`: o cliente tem seguro e não deu a apólice; `proposta_do_carro`: `{ situacao, instrucao }` quando
+  # a proposta deste carro, noutra cotação ou reservada no meio, impediu o PUT (T14 correção 3).
+  def json(cotacao, pdf_vai_junto:, ja_enviado: false, aviso_renovacao: false, proposta_do_carro: nil)
     rastrear_sem_rotulo(cotacao)
     resumo = { veiculo: veiculo(cotacao.veiculo.to_h), planos: SeguroAuto::PlanosDoAuto.resumo(cotacao.planos, cotacao.opcoes),
                ajustes: ajustes(cotacao), plano_do_pdf: cotacao.gravado.to_h['chave'], pdf_vai_junto: pdf_vai_junto,
                renovacao: cotacao.renovacao?, condutor_jovem_no_preco: cotacao.condicoes.to_h['under_24'] == true }
     resumo[:ja_enviado] = true if ja_enviado
     resumo[:aviso_renovacao] = AVISO_RENOVACAO if aviso_renovacao
+    resumo[:proposta_do_carro] = proposta_do_carro if proposta_do_carro
     resumo[:personalizado] = AVISO_PERSONALIZADO if cotacao.condicoes.to_h['personalizado_recusado'] == true
     JSON.generate(resumo)
   end

@@ -936,6 +936,30 @@ onde=#{e[:onde]} motivo=#{motivo} faltando=#{campos} detalhe=#{Regexp.escape(e[:
             .tratar_proposta(erro, acao: 'gerar_proposta_seguro_auto', agent: agent, conversation: conversation, cotacao_id: 1)
         }
       },
+      # T14 correção 3: as falhas do convert que o cliente resolve e o 2xx sem registro.
+      'falhas_do_convert.rb#email_de_outro_cpf#1' => {
+        espera: { motivo: 'email_de_outro_cpf', slug: 'gerar_proposta_seguro_auto', detalhe: '400' },
+        dispara: lambda {
+          erro = Autonomia::Seguradoras::Justos::Cliente::Erro.new('pedido_invalido', status: 400, erro_da_seguradora: 'cpf_does_not_match')
+          Autonomia::Agents::Tools::Native::SeguroAuto::FalhasDoAuto
+            .tratar_proposta(erro, acao: 'gerar_proposta_seguro_auto', agent: agent, conversation: conversation, cotacao_id: 1)
+        }
+      },
+      'falhas_do_convert.rb#versao_nao_confere#1' => {
+        espera: { motivo: 'versao_fipe_nao_confere', slug: 'gerar_proposta_seguro_auto', detalhe: '404' },
+        dispara: lambda {
+          erro = Autonomia::Seguradoras::Justos::Cliente::Erro.new('pedido_invalido', status: 404, erro_da_seguradora: 'vehicle_not_found')
+          Autonomia::Agents::Tools::Native::SeguroAuto::FalhasDoConvert
+            .versao_nao_confere(erro, acao: 'gerar_proposta_seguro_auto', agent: agent, conversation: conversation)
+        }
+      },
+      'falhas_do_convert.rb#proposta_sem_registro#1' => {
+        espera: { motivo: 'proposta_auto_sem_registro', slug: 'gerar_proposta_seguro_auto' },
+        dispara: lambda {
+          Autonomia::Agents::Tools::Native::SeguroAuto::FalhasDoConvert
+            .proposta_sem_registro(acao: 'gerar_proposta_seguro_auto', agent: agent, conversation: conversation, cotacao_id: 1)
+        }
+      },
       # #3273 (T12): as recusas da cotação do Seguro Auto Justos, pelo `Bound` e com a Justos por WebMock. A `Falta` das
       # peças vira recusa por código literal, uma saída por motivo (T10 correção 2).
       'cotar_seguro_auto.rb#call#1' => {
@@ -1056,7 +1080,7 @@ onde=#{e[:onde]} motivo=#{motivo} faltando=#{campos} detalhe=#{Regexp.escape(e[:
       'recusas_da_proposta_auto.rb#convert_ja_tentado#1' => {
         espera: { motivo: 'proposta_auto_incerta', slug: 'gerar_proposta_seguro_auto' },
         dispara: lambda {
-          cotacao_de_auto(proposta: { 'chave' => 'k', 'estado' => 'enviando', 'tentada_em' => Time.current.iso8601 })
+          cotacao_de_auto(proposta: { 'chave' => 'k', 'estado' => 'incerta', 'tentada_em' => Time.current.iso8601 })
           depois_da_cotacao_auto(proposta_do_auto, proposta_auto)
         }
       },
@@ -1065,6 +1089,14 @@ onde=#{e[:onde]} motivo=#{motivo} faltando=#{campos} detalhe=#{Regexp.escape(e[:
         dispara: lambda {
           cotacao_de_auto(proposta: { 'chave' => 'k', 'estado' => 'reservada', 'tentada_em' => Time.current.iso8601 })
           depois_da_cotacao_auto(proposta_do_auto, proposta_auto)
+        }
+      },
+      # T14 correção 3: a escolha do plano com a proposta deste carro incerta (pode ter saído).
+      'escolher_plano_seguro_auto.rb#proposta_incerta#1' => {
+        espera: { motivo: 'proposta_auto_incerta', slug: 'escolher_plano_seguro_auto' },
+        dispara: lambda {
+          cotacao_de_auto(proposta: { 'chave' => 'k', 'estado' => 'incerta', 'tentada_em' => Time.current.iso8601 })
+          depois_da_cotacao_auto(Autonomia::Agents::Tools::Native::EscolherPlanoSeguroAuto, { 'plano' => 'completo' })
         }
       },
       # T14 correção 1: a escolha do plano com a proposta deste carro sendo gerada agora (reserva de outra chamada).
