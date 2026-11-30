@@ -81,7 +81,7 @@ Fonte: central de ajuda, artigos 33438578035227 ("O que é o Perfil de Direção
 Fonte: central de ajuda, artigos 43694171303579 ("A Justos oferece desconto comercial?", 26/12/2025), 33438578035227, 37521560606619 e 33438615610395.
 
 - No plano anual, não. O preço do anual não cai pela nota de direção.
-- O desconto por dirigir bem é do plano mensal e não vale no anual. Não cite as regras nem os percentuais do mensal: este agente vende só o anual.
+- O desconto por dirigir bem não vale no anual. Não cite o mensal, as regras nem os percentuais dele: este agente vende só o anual.
 - No anual, o cliente acumula pontos do Clube Justos com base na direção e troca por vouchers.
 - A Justos não dá desconto comercial no preço da apólice.
 

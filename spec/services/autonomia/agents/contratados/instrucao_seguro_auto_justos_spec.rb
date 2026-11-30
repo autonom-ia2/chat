@@ -167,6 +167,14 @@ RSpec.describe Autonomia::Agents::Contratados::Instrucao do
     expect(texto).not_to include('Você não pesquisa na internet')
   end
 
+  # #3283, teste ao vivo r2: "10%" seco, o mensal citado no desconto por direção e o "pelo app" sem o caminho.
+  it 'cerca de 10% sempre, sem o mensal no desconto por direção e o caminho do app para acionar' do
+    expect(texto).to include('se diz sempre "cerca de 10%", com o "cerca de", nunca "10%" seco',
+                             'não cite o plano mensal, nem para dizer que o desconto por direção é dele',
+                             'Escreva o caminho que a base dá (a tela, onde escolher a placa e o nome do botão), nunca só "pelo app"',
+                             'Vale também antes da contratação, quando ele pergunta como seria.')
+  end
+
   it 'a foto de antes chega sem marca, e o que o cliente disse depois vale mais' do
     expect(texto).to include('Uma imagem no turno pode ser antiga', 'vale o que ele disse')
   end

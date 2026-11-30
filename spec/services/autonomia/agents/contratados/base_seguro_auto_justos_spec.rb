@@ -58,6 +58,14 @@ RSpec.describe Autonomia::Agents::Contratados::Base do
     expect(base_inteira.downcase).not_to include('evento por mês')
   end
 
+  # #3283: a base dizia "10% de desconto" seco e que o desconto por dirigir bem "é do plano mensal"; o agente repetia os dois.
+  it 'o desconto do à vista é aproximado e a resposta sobre direção não aponta para o mensal', :aggregate_failures do
+    ['à vista (10%', 'sai 10% mais barato', 'com 10% de desconto', 'é do plano mensal', 'existe no mensal'].each do |frase|
+      expect(base_inteira).not_to include(frase)
+    end
+    expect(base_inteira).to include('cerca de 10% de desconto', 'número aproximado (o valor certo sai na cotação)')
+  end
+
   # Procurar qualquer sequência longa de dígitos pegaria os números de artigo da central (14 dígitos), o processo SUSEP
   # e datas; por isso a busca é pelos prefixos de central telefônica, pelo DDD entre parênteses e pelos números conhecidos.
   it 'sem telefone de SAC, ouvidoria ou central' do
