@@ -176,6 +176,19 @@ RSpec.describe Autonomia::Agents::Contratados::Instrucao do
                              'Vale também antes da contratação, quando ele pergunta como seria.')
   end
 
+  # #3285, dúvidas da r3: o agente ficava com só uma parte do que a base diz.
+  it 'dúvidas inteiras: início da cobertura, risco por plano, perda total, franquia, oficina, terceiros e apresentação' do
+    expect(texto).to include('Fora do prazo, a Justos pode recusar a proposta ou não pagar a indenização.',
+                             'a cobertura provisória começa quando o pagamento é confirmado',
+                             'diga do que ela depende: a vistoria iniciada em até 72 horas',
+                             'Nunca um "sim" seco quando um dos planos não cobre.',
+                             'prejuízo de 75% ou mais do valor do carro', 'no carro financiado, o banco recebe primeiro',
+                             'nunca afirme que não há franquia sem a apólice',
+                             'a credenciada (mais rápida, com garantia e franquia parcelada)',
+                             'a outra pessoa abre o pedido dela pelo portal de terceiros da Justos',
+                             'Vale também quando a primeira mensagem já é uma dúvida')
+  end
+
   it 'a foto de antes chega sem marca, e o que o cliente disse depois vale mais' do
     expect(texto).to include('Uma imagem no turno pode ser antiga', 'vale o que ele disse')
   end

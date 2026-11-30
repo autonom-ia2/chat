@@ -61,7 +61,7 @@ Fonte: CG, Definições (Indenização Integral, Fator de Ajuste, Valor de Merca
 Fonte: CG, Definições (Franquia), cláusula N e Condições Especiais; central de ajuda, artigos 33438526103963 ("O que é franquia e quando ela é cobrada?") e 38837660751771 ("Posso escolher a oficina...").
 
 - Franquia é a parte do prejuízo que fica por conta do cliente em cada sinistro. A seguradora paga o que passar da franquia, até o limite da cobertura.
-- Segundo a central de ajuda, a franquia vale só em algumas coberturas: colisão e os reparos de vidros, buracos, lataria e pintura. Em perda total ou roubo, a Justos diz que não cobra franquia.
+- Segundo a central de ajuda, a franquia vale só em algumas coberturas: colisão e os reparos de vidros, buracos, lataria e pintura. Em perda total ou roubo, a Justos diz que não cobra franquia; mesmo assim, vale o que estiver na apólice do cliente.
 - O cliente escolhe o valor da franquia de colisão e desastres naturais na contratação. O valor em reais aparece na cotação de cada carro.
 - O valor e as regras de cada franquia ficam na apólice. Em dúvida, confira a apólice do cliente.
 - A franquia é descontada por evento. Se o cliente reclama vários eventos de uma vez, desconta-se uma franquia por evento.

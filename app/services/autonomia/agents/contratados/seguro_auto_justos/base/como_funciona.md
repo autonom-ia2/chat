@@ -29,6 +29,7 @@ Fonte: central de ajuda, artigos 37519026294811 ("Minha proposta tem validade?")
 - São dois prazos de 24 dias diferentes: a validade da proposta conta da transmissão pelo corretor; o teste de direção de 80 km conta do início da proposta e da cobertura provisória (veja o bloco do teste de direção).
 - A análise da proposta só começa depois de o pagamento ser confirmado. Se o pagamento falhar, o cliente tenta de novo pelo app.
 - Depois do pagamento, o cliente já fica protegido enquanto a proposta é analisada (cobertura provisória).
+- Essa proteção depende de cumprir os passos no prazo: a vistoria precisa ser iniciada em até 72 horas depois do pagamento. Vistoria fora do prazo está entre os casos em que a Justos pode recusar a proposta ou não pagar a indenização (CG, perda de direitos). A apólice definitiva só sai depois da vistoria aprovada e, no seguro novo, do teste de direção.
 - Durante a análise, dá para usar serviços como o guincho, desde que a CNH e o CRLV tenham sido enviados pelo app e a propriedade do carro validada.
 
 ### O e-mail da proposta precisa ser o mesmo do app
