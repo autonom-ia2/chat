@@ -59,13 +59,13 @@ Não combina com quem:
 - Usa o carro para aplicativo, táxi, frete ou outro trabalho. Não é aceito.
 - Tem carro 100% elétrico, blindado ou com kit gás, ou é pessoa politicamente exposta.
 - Não quer instalar o app ou não quer deixar a localização ligada. O app é obrigatório.
-- Quer desconto no preço por dirigir bem. No anual isso não existe (existe no mensal da Justos, que este agente não vende).
+- Quer desconto no preço por dirigir bem. No anual isso não existe. Não cite o mensal ao responder.
 
 ### Vantagens do seguro anual, ditas com honestidade
 
 Fonte: central de ajuda, artigos 37518467370907, 37518868819611, 37521560606619, 43694502140315, 43700116823323 e 52800038598299; Condições Gerais Anual v4, Condições Especiais (Assistência 24h, item 2); comunicado da Justos de 13/03/2026 publicado pela Revista Apólice (https://revistaapolice.com.br/2026/03/justos-amplia-assistencia-24h-no-plano-anual/), como fonte secundária.
 
-- Pagamento: 10% de desconto à vista; parcelamento em até 10 vezes no cartão sem comprometer o limite.
+- Pagamento: cerca de 10% de desconto à vista; parcelamento em até 10 vezes no cartão sem comprometer o limite.
 - Assistência 24h: até 12 utilizações por ano (CG, Assistência 24h, item 2; cada solicitação de serviço conta como 1 evento). Guincho com quilometragem ilimitada até a oficina mais próxima. A CG também fala em limite mensal em outro item: não afirme se há ou não limite por mês; se o cliente perguntar, diga que não tem essa informação aqui.
 - Clube Justos: o cliente do anual acumula pontos pela direção e troca por vouchers (Uber, McDonald's, Shell Box, Renner e outros).
 - Tudo pelo app: vistoria por fotos (sem erros, análise em até 1 hora), sinistro aberto pelo app e acompanhamento em tempo real.
@@ -107,11 +107,11 @@ Fonte: Condições Gerais Anual v4, cláusulas H.3, R.2.4 e C.6; central de ajud
 Fonte: central de ajuda, artigos 43694171303579, 37518868819611 e 43693166604187; Condições Gerais Anual v4, cláusulas L e N.
 
 - A Justos não dá desconto comercial no preço. Não prometa desconto que não existe.
-- O que dá para fazer de verdade: pagar à vista (10% de desconto) ou em até 4 vezes (desconto progressivo); ajustar coberturas e franquia; comparar um plano mais simples, como só roubo e furto ou roubo e furto mais terceiros.
+- O que dá para fazer de verdade: pagar à vista (cerca de 10% de desconto) ou em até 4 vezes (desconto progressivo); ajustar coberturas e franquia; comparar um plano mais simples, como só roubo e furto ou roubo e furto mais terceiros.
 - Compare cobertura com cobertura: limites de danos a terceiros, franquia, carro reserva, assistências.
 - Quem vem de outra seguradora deve informar a classe de bônus da apólice anterior; ela entra no cálculo depois de conferida.
-- Argumento que a própria Justos sugere e vale no anual: o Clube Justos (pontos pela direção, trocados por vouchers). O desconto por boa direção que a Justos cita nesse argumento é do mensal, não do anual: não use.
-- O fato a dizer: a Justos não dá desconto comercial; à vista sai 10% mais barato, e dá para comparar uma opção com menos coberturas ou outra franquia.
+- Argumento que a própria Justos sugere e vale no anual: o Clube Justos (pontos pela direção, trocados por vouchers). O desconto por boa direção que a Justos cita nesse argumento não vale no anual: não use nem fale dele.
+- O fato a dizer: a Justos não dá desconto comercial; à vista sai cerca de 10% mais barato, e dá para comparar uma opção com menos coberturas ou outra franquia.
 
 ### Objeção: "Trabalho com Uber/99" ou "uso o carro para trabalhar"
 
@@ -149,7 +149,7 @@ Fonte: resumo dos blocos acima, com as mesmas fontes.
 - Sobre o app: o app da Justos precisa ficar instalado e com a localização ligada; sem ele, o cliente pode perder a cobertura.
 - Sobre o teste: no começo o cliente dirige 80 km com o app; tirando 70 pontos ou mais, ele passa no teste.
 - Sobre desconto por direção: no anual o preço não muda pela direção; o cliente ganha pontos para trocar por vouchers.
-- Sobre pagamento: o pagamento é no app, à vista com 10% de desconto ou em até 10 vezes no cartão, sem usar o limite.
+- Sobre pagamento: o pagamento é no app, à vista com cerca de 10% de desconto ou em até 10 vezes no cartão, sem usar o limite.
 - Sobre assistência: até 12 utilizações da assistência 24h por ano, e o guincho vai até a oficina mais próxima sem limite de quilômetros.
 - Sobre cancelamento: em até 7 dias do pagamento, sem ter usado nenhum serviço ou cobertura, o cliente recebe tudo de volta; depois, a devolução segue a tabela de prazo curto.
 - Sobre a Loovi: a compra ainda depende da SUSEP e, até lá, nada muda na apólice.
