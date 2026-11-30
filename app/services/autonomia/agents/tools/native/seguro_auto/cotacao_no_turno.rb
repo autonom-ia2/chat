@@ -11,6 +11,9 @@
 # da proposta, 7.14 e 7.16); cotação vencida, só o aviso, sem preço; senão, os dados e "para mudar, simule". O texto é
 # do início do turno: o retorno de uma ferramenta chamada neste turno prevalece.
 #
+# Renovação recusada por falta da seguradora e ainda sem cotação: vai também a lista de seguradoras da Justos
+# (`SeguradorasDaRenovacao`, #3289), que senão some com o turno da recusa.
+#
 # Linha guardada que não fecha (preço sem faixa, resposta incompleta) não derruba o turno: o log leva a conversa e a
 # cotação, e o turno segue sem o contexto, como antes do #3281.
 module Autonomia::Agents::Tools::Native::SeguroAuto::CotacaoNoTurno
@@ -32,16 +35,28 @@ module Autonomia::Agents::Tools::Native::SeguroAuto::CotacaoNoTurno
 
   module_function
 
-  # -> o texto do contexto, ou nil sem conversa, sem cotação deste agente nela ou com a linha guardada incompleta.
+  # -> o texto do contexto, ou nil sem conversa, sem cotação deste agente nela (nem renovação pendente) ou com a linha
+  # guardada incompleta.
   def texto(conversation:, agent:)
     return if conversation.nil?
 
     cotacao = Autonomia::Agents::CotacaoDeAuto.ultima_da_conversa(conversation.id, agent.id)
+    [texto_da_cotacao(cotacao, conversation), seguradoras(conversation, agent, cotacao)].compact.join("\n\n").presence
+  end
+
+  def texto_da_cotacao(cotacao, conversation)
     cotacao && texto_da(cotacao, conversation)
   rescue *FALHAS => e
-    Rails.logger.warn("[autonomia][seguro_auto] cotacao_no_turno_incompleta conv=#{conversation.id} cotacao=#{cotacao&.id} " \
+    Rails.logger.warn("[autonomia][seguro_auto] cotacao_no_turno_incompleta conv=#{conversation.id} cotacao=#{cotacao.id} " \
                       "erro=#{e.class}")
     nil
+  end
+
+  # Com a proposta guardada, a instrução proíbe cotar de novo (7.14 e 7.16): a lista da renovação não vai.
+  def seguradoras(conversation, agent, cotacao)
+    return if cotacao && SeguroAuto::PropostaNoMesmoCarro.com_proposta?(cotacao)
+
+    SeguroAuto::SeguradorasDaRenovacao.texto(conversation: conversation, agent: agent)
   end
 
   def texto_da(cotacao, conversation)

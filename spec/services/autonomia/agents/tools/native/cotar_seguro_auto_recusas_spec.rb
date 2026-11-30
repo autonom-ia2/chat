@@ -193,6 +193,21 @@ RSpec.describe Autonomia::Agents::Tools::Native::CotarSeguroAuto do
     registrou('seguradora_anterior', faltando: %w[seguradora_anterior_codigo])
   end
 
+  # #3289 (C10): o retorno da recusa não passa para o turno seguinte; a lista volta no contexto até sair a cotação.
+  it 'seguradora inválida: a lista fica no contexto dos próximos turnos e sai com a cotação da renovação', :aggregate_failures do
+    stub_justos(ordem: ordem)
+    no_turno = Autonomia::Agents::Tools::Native::SeguroAuto::CotacaoNoTurno
+
+    cotar(pedido_completo_auto(ja_tem_seguro: true, classe_de_bonus: 3, seguradora_anterior_codigo: seguradora_ausente))
+    pendente = no_turno.texto(conversation: conversa, agent: agente)
+    cotar(pedido_completo_auto(ja_tem_seguro: true, classe_de_bonus: 3, seguradora_anterior_codigo: 5312))
+    depois = no_turno.texto(conversation: conversa, agent: agente)
+
+    expect(pendente).to include('`seguradora_anterior_codigo`', '{"codigo":5312,"nome":"Bradesco Seguros"}')
+    expect(depois).to start_with(no_turno::CABECALHO)
+    expect(depois).not_to include('Bradesco Seguros')
+  end
+
   it 'manter_plano inexistente: plano_auto_inexistente com as chaves, sem chamar a Justos' do
     stub_justos(ordem: ordem)
 

@@ -84,7 +84,7 @@ class Autonomia::Agents::Tools::Native::CotarSeguroAuto < Autonomia::Agents::Too
 
   def cotar
     repetida = cotacao_do_mesmo_pedido
-    return resposta.repetida(repetida) if repetida
+    return cotada(resposta.repetida(repetida)) if repetida
 
     mantido, falta = mantido_conferido
     return recusar_falta(falta) if falta
@@ -92,7 +92,13 @@ class Autonomia::Agents::Tools::Native::CotarSeguroAuto < Autonomia::Agents::Too
     cotacao, falta = SeguroAuto::Cotacao.new(cliente: cliente, pedido: pedido_do_auto, contexto: contexto).abrir(mantido)
     return recusar_falta(falta) if falta
 
-    resposta.nova(cotacao)
+    cotada(resposta.nova(cotacao))
+  end
+
+  # Saiu a cotação (nova ou a repetida): a lista da renovação pendente não vai mais ao contexto (#3289).
+  def cotada(json)
+    SeguroAuto::SeguradorasDaRenovacao.encerrar(conversa: conversa, agent: agent)
+    json
   end
 
   def mantido_conferido

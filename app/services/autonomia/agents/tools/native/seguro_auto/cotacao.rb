@@ -112,7 +112,9 @@ class Autonomia::Agents::Tools::Native::SeguroAuto::Cotacao
     [{ 'renovacao' => true, 'insurer_code' => codigo, 'classe_de_bonus' => @pedido.classe_de_bonus }, nil]
   end
 
+  # A lista também fica guardada para os próximos turnos (#3289, `SeguradorasDaRenovacao`).
   def falta_da_seguradora(lista)
+    SeguroAuto::SeguradorasDaRenovacao.guardar(conversa: @contexto[:conversa], agent: @contexto[:agent], seguradoras: lista)
     SeguroAuto::Falta.new(codigo: 'seguradora_anterior', texto: TEXTO_DA_SEGURADORA, faltando: %w[seguradora_anterior_codigo],
                           extra: { 'seguradoras' => lista })
   end
