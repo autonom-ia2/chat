@@ -64,7 +64,7 @@ RSpec.describe Autonomia::Agents::Contratados::Base do
      'existe no mensal', 'Desconto na mensalidade pela nota'].each do |frase|
       expect(base_inteira).not_to include(frase)
     end
-    expect(base_inteira).to include('cerca de 10% de desconto', 'número aproximado (o valor certo sai na cotação)')
+    expect(base_inteira).to include('cerca de 10% de desconto', 'cerca de 10% de desconto à vista (o valor certo sai na cotação)')
   end
 
   # Procurar qualquer sequência longa de dígitos pegaria os números de artigo da central (14 dígitos), o processo SUSEP

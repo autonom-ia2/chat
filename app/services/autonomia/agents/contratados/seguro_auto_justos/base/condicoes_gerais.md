@@ -312,7 +312,7 @@ Fonte: CG, cláusulas I (itens 1, 2, 8 e 9), Q.1.t e R.2.5; central de ajuda, ar
 Fonte: CG, cláusula J; central de ajuda, artigos 37518467370907, 37518868819611 e 57324859758875.
 
 - Prêmio único, pago à vista ou em prestações mensais. Os impostos são somados ao prêmio.
-- A central de ajuda diz: cartão de crédito à vista ou em até 10 vezes, sem comprometer o limite do cartão; 10% de desconto à vista, número aproximado (o valor certo sai na cotação); desconto progressivo até 4 vezes; de 5 a 10 vezes, sem desconto. O pagamento é feito no app.
+- A central de ajuda diz: cartão de crédito à vista ou em até 10 vezes, sem comprometer o limite do cartão; cerca de 10% de desconto à vista (o valor certo sai na cotação); desconto progressivo até 4 vezes; de 5 a 10 vezes, sem desconto. O pagamento é feito no app.
 - Pix Automático existe para propostas novas; não vale para renovações nem apólices agendadas (veja o bloco sobre Pix Automático).
 - As parcelas futuras podem ser antecipadas a pedido.
 - Atraso da parcela única ou da primeira parcela: o contrato acaba, sem aviso.
