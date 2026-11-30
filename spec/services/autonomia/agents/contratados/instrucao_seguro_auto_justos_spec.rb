@@ -171,7 +171,8 @@ RSpec.describe Autonomia::Agents::Contratados::Instrucao do
   it 'cerca de 10% sempre, sem o mensal no desconto por direção e o caminho do app para acionar' do
     expect(texto).to include('se diz sempre "cerca de 10%", com o "cerca de", nunca "10%" seco',
                              'não cite o plano mensal, nem para dizer que o desconto por direção é dele',
-                             'Escreva o caminho que a base dá (a tela, onde escolher a placa e o nome do botão), nunca só "pelo app"',
+                             'Quando a base dá o caminho de telas (como no sinistro: a tela, onde escolher a placa e o nome do botão), escreva-o',
+                             'quando não dá, diga só o que ela diz, sem montar tela nem botão',
                              'Vale também antes da contratação, quando ele pergunta como seria.')
   end
 

@@ -65,7 +65,7 @@ Não combina com quem:
 
 Fonte: central de ajuda, artigos 37518467370907, 37518868819611, 37521560606619, 43694502140315, 43700116823323 e 52800038598299; Condições Gerais Anual v4, Condições Especiais (Assistência 24h, item 2); comunicado da Justos de 13/03/2026 publicado pela Revista Apólice (https://revistaapolice.com.br/2026/03/justos-amplia-assistencia-24h-no-plano-anual/), como fonte secundária.
 
-- Pagamento: 10% de desconto à vista; parcelamento em até 10 vezes no cartão sem comprometer o limite.
+- Pagamento: cerca de 10% de desconto à vista; parcelamento em até 10 vezes no cartão sem comprometer o limite.
 - Assistência 24h: até 12 utilizações por ano (CG, Assistência 24h, item 2; cada solicitação de serviço conta como 1 evento). Guincho com quilometragem ilimitada até a oficina mais próxima. A CG também fala em limite mensal em outro item: não afirme se há ou não limite por mês; se o cliente perguntar, diga que não tem essa informação aqui.
 - Clube Justos: o cliente do anual acumula pontos pela direção e troca por vouchers (Uber, McDonald's, Shell Box, Renner e outros).
 - Tudo pelo app: vistoria por fotos (sem erros, análise em até 1 hora), sinistro aberto pelo app e acompanhamento em tempo real.

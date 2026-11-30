@@ -102,7 +102,7 @@ Fonte: central de ajuda, artigos 37521560606619, 37521610118683 ("Posso trocar m
 Fonte: central de ajuda, artigos 37518467370907 ("Quais são as formas de pagamento aceitas para a apólice anual?", 07/10/2025), 37518868819611 ("Tenho algum desconto no pagamento da apólice anual...") e 37520746648987.
 
 - Cartão de crédito, à vista ou em até 10 vezes, sem comprometer o limite do cartão.
-- Desconto de 10% no pagamento à vista.
+- Desconto de cerca de 10% no pagamento à vista (o valor certo sai na cotação).
 - Parcelando em até 4 vezes, também há um desconto progressivo. De 5 a 10 vezes, sem desconto.
 - O pagamento é feito no app da Justos.
 - Alteração na apólice (endosso) que aumenta o valor é ajustada nas parcelas futuras do cartão; a que reduz o valor gera reembolso proporcional.
@@ -245,7 +245,7 @@ Fonte: central de ajuda, artigos 37518388530459, 42954836388763, 43499475271963,
 | Contrato | Apólice de 12 meses, pagamento único (à vista ou parcelado) | Cobrança todo mês, renovação mensal automática |
 | Quem vende | Corretor | App, site ou corretor |
 | Teste de direção | 80 km e nota 70 em 24 dias, sem prorrogação | 80 km e nota 70 em 30 dias, com prorrogação |
-| Desconto por dirigir bem | Não tem; ganha pontos do Clube Justos | Desconto na mensalidade pela nota de direção |
+| Desconto por dirigir bem | Não tem; ganha pontos do Clube Justos | Não cite: este agente vende só o anual |
 | Cancelar depois de 7 dias | Reembolso pela tabela de prazo curto | Sem devolução; cobertura até o fim do mês pago |
 | Renovação | Não é automática; corretor transmite | Automática todo mês, com revisão anual |
 

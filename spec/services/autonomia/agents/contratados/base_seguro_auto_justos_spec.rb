@@ -60,7 +60,8 @@ RSpec.describe Autonomia::Agents::Contratados::Base do
 
   # #3283: a base dizia "10% de desconto" seco e que o desconto por dirigir bem "é do plano mensal"; o agente repetia os dois.
   it 'o desconto do à vista é aproximado e a resposta sobre direção não aponta para o mensal', :aggregate_failures do
-    ['à vista (10%', 'sai 10% mais barato', 'com 10% de desconto', 'é do plano mensal', 'existe no mensal'].each do |frase|
+    ['à vista (10%', 'sai 10% mais barato', 'com 10% de desconto', 'Desconto de 10%', 'Pagamento: 10%', 'é do plano mensal',
+     'existe no mensal', 'Desconto na mensalidade pela nota'].each do |frase|
       expect(base_inteira).not_to include(frase)
     end
     expect(base_inteira).to include('cerca de 10% de desconto', 'número aproximado (o valor certo sai na cotação)')
