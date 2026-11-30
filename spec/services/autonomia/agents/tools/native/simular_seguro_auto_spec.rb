@@ -119,6 +119,19 @@ RSpec.describe Autonomia::Agents::Tools::Native::SimularSeguroAuto do
     expect(cotacao.pdf).to eq(pdf)
   end
 
+  # #3287: 15 dias não existe; o preço sai com 7 (o que o Completo já tem) e os 21 vão como opcao_acima na saída,
+  # para o agente perguntar, sem chamar a Justos.
+  it 'carro reserva de 15 dias no Completo: devolve o Completo com o ajuste e a opcao_acima' do
+    primeira_cotacao
+
+    saida = JSON.parse(simular(carro_reserva: '15'))
+
+    expect(saida['plano']).to eq('completo')
+    expect(saida['ajustes']).to eq([{ 'cobertura' => 'carro_reserva', 'pedido' => '15', 'usado' => 'Carro reserva de 7 dias',
+                                      'opcao_acima' => 'Carro reserva de 21 dias' }])
+    expect(ordem).to eq([])
+  end
+
   it 'simulação sobre um ajuste parte da seleção dele' do
     primeira_cotacao
     simular(carro_reserva: '30')

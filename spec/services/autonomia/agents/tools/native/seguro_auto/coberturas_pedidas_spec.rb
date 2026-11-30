@@ -57,6 +57,21 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroAuto::CoberturasPedidas d
     expect(aplicar({ 'danos_materiais' => '40' }).last.first).not_to have_key('opcao_acima')
   end
 
+  it 'carro reserva abaixo da menor (3 dias) vira 7, sem opcao_acima' do
+    selecao, ajustes = aplicar({ 'carro_reserva' => '3' })
+
+    expect(selecao['backup-car']).to eq('backup-car-7days')
+    expect(ajustes).to eq([{ 'cobertura' => 'carro_reserva', 'pedido' => '3', 'usado' => 'Carro reserva de 7 dias' }])
+  end
+
+  it 'colisão majorada sem a franquia-10: preço com a só perda total e a básica como opcao_acima' do
+    selecao, ajustes = aplicar({ 'colisao' => 'majorada' }, opcoes: sem_opcao('colisao-e-desastres-naturais', 'franquia-10'))
+
+    expect(selecao['colisao-e-desastres-naturais']).to eq('collision-total-loss')
+    expect(ajustes.first).to include('cobertura' => 'colisao', 'pedido' => 'majorada', 'usado' => 'Colisão só perda total')
+    expect(ajustes.first['opcao_acima']).to start_with('Colisão perda total e parcial, franquia básica')
+  end
+
   it 'franquia básica vira franquia-7.5 e majorada franquia-10' do
     expect(aplicar({ 'colisao' => 'basica' }).first['colisao-e-desastres-naturais']).to eq('franquia-7.5')
     expect(aplicar({ 'colisao' => 'majorada' }).first['colisao-e-desastres-naturais']).to eq('franquia-10')
