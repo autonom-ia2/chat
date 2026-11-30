@@ -180,12 +180,16 @@ RSpec.describe Autonomia::Agents::Contratados::Instrucao do
   it 'dúvidas inteiras: início da cobertura, risco por plano, perda total, franquia, oficina, terceiros e apresentação' do
     expect(texto).to include('Fora do prazo, a Justos pode recusar a proposta ou não pagar a indenização.',
                              'a cobertura provisória começa quando o pagamento é confirmado',
-                             'diga do que ela depende: a vistoria iniciada em até 72 horas',
+                             'diga do que ela depende: a vistoria, quando exigida, iniciada em até 72 horas',
+                             'inclusive o vencimento do seguro atual (7.12)',
                              'Nunca um "sim" seco quando um dos planos não cobre.',
-                             'prejuízo de 75% ou mais do valor do carro', 'no carro financiado, o banco recebe primeiro',
+                             'prejuízo de 75% ou mais do valor do carro', 'que o banco recebe primeiro', 'sem calcular valor',
                              'nunca afirme que não há franquia sem a apólice',
-                             'a credenciada (mais rápida, com garantia e franquia parcelada)',
+                             'a credenciada (mais rápida, com garantia e a possibilidade de parcelar a franquia)',
                              'a outra pessoa abre o pedido dela pelo portal de terceiros da Justos',
+                             'se o plano tiver danos a terceiros, a Justos paga até o limite da apólice, depois de confirmada a culpa dele',
+                             'a versão só de perda total não paga conserto',
+                             'No primeiro turno da conversa, a meia frase de apresentação (7.2) vem antes dela.',
                              'Vale também quando a primeira mensagem já é uma dúvida')
   end
 
