@@ -43,11 +43,33 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroAuto::CoberturasPedidas d
     expect(ajustes).to eq([])
   end
 
-  it 'carro reserva de 10 dias vira 7 com ajuste' do
-    selecao, ajustes = aplicar({ 'carro_reserva' => '10' })
+  # #3287: entre duas opções, o preço sai com a de baixo e a de cima vai junto para o agente perguntar.
+  it 'carro reserva de 15 dias (a apólice) vira 7 no preço, com os 21 como opcao_acima' do
+    selecao, ajustes = aplicar({ 'carro_reserva' => '15' })
 
     expect(selecao['backup-car']).to eq('backup-car-7days')
-    expect(ajustes).to eq([{ 'cobertura' => 'carro_reserva', 'pedido' => '10', 'usado' => 'Carro reserva de 7 dias' }])
+    expect(ajustes).to eq([{ 'cobertura' => 'carro_reserva', 'pedido' => '15', 'usado' => 'Carro reserva de 7 dias',
+                             'opcao_acima' => 'Carro reserva de 21 dias' }])
+  end
+
+  it 'sem opção acima (pedido além da maior) ou com a menor acima do pedido: sem opcao_acima', :aggregate_failures do
+    expect(aplicar({ 'carro_reserva' => '60' }).last.first).not_to have_key('opcao_acima')
+    expect(aplicar({ 'danos_materiais' => '40' }).last.first).not_to have_key('opcao_acima')
+  end
+
+  it 'carro reserva abaixo da menor (3 dias) vira 7, sem opcao_acima' do
+    selecao, ajustes = aplicar({ 'carro_reserva' => '3' })
+
+    expect(selecao['backup-car']).to eq('backup-car-7days')
+    expect(ajustes).to eq([{ 'cobertura' => 'carro_reserva', 'pedido' => '3', 'usado' => 'Carro reserva de 7 dias' }])
+  end
+
+  it 'colisão majorada sem a franquia-10: preço com a só perda total e a básica como opcao_acima' do
+    selecao, ajustes = aplicar({ 'colisao' => 'majorada' }, opcoes: sem_opcao('colisao-e-desastres-naturais', 'franquia-10'))
+
+    expect(selecao['colisao-e-desastres-naturais']).to eq('collision-total-loss')
+    expect(ajustes.first).to include('cobertura' => 'colisao', 'pedido' => 'majorada', 'usado' => 'Colisão só perda total')
+    expect(ajustes.first['opcao_acima']).to start_with('Colisão perda total e parcial, franquia básica')
   end
 
   it 'franquia básica vira franquia-7.5 e majorada franquia-10' do

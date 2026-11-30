@@ -40,12 +40,22 @@ RSpec.describe Autonomia::Agents::Contratados::Instrucao do
            .json(cotacao_de_amostra, pdf_vai_junto: true, ja_enviado: true, aviso_renovacao: true, extra: extra)
     chaves_de(JSON.parse(json))
   end
+  # As chaves de cada ajuste também saem do código: `CoberturasPedidas.aplicar` sobre as opções da cotação real anonimizada,
+  # com um pedido entre duas opções (`opcao_acima`, #3287) e um fora do formato (`motivo`). Chave nova no ajuste entra
+  # daqui sozinha.
+  let(:retorno_dos_ajustes) do
+    cotacao = Autonomia::Seguradoras::Justos::Recortes.cotacao(JSON.parse(file_fixture('justos/cotacao_v2.json').read))
+    completo = cotacao['plans'].find { |plano| plano['name'] == 'Completo' }['coverages_selected']
+    _selecao, ajustes = Autonomia::Agents::Tools::Native::SeguroAuto::CoberturasPedidas.aplicar(
+      opcoes: cotacao['opcoes'], base: completo, pedidos: { 'carro_reserva' => '15', 'danos_materiais' => '100000' }
+    )
+    chaves_de(ajustes)
+  end
   # O que não sai da cotação, escrito à mão com a origem: a proposta (`GerarPropostaSeguroAuto#resposta`, que precisa da
   # Justos para rodar), a `Falta` e as recusas em JSON (`instrucao`, `faltando`, `versoes`, `seguradoras`, `max_parcelas`)
-  # o `aviso` da simulação sem combinação (`SimularSeguroAuto#sem_combinacao`) e o `usado` de cada ajuste
-  # (`CoberturasPedidas`, que só nasce de um pedido de coberturas contra as opções da Justos).
+  # e o `aviso` da simulação sem combinação (`SimularSeguroAuto#sem_combinacao`).
   let(:retorno_fora_da_cotacao) do
-    %w[link_do_app plano nome parcelas total avisos instrucao faltando versoes seguradoras max_parcelas aviso usado]
+    %w[link_do_app plano nome parcelas total avisos instrucao faltando versoes seguradoras max_parcelas aviso]
   end
   # O que não é nome de campo: as chaves dos planos (dados de cada cotação), o campo `interacao` e o encerramento da
   # resposta do agente e o `#` de um título.
@@ -68,7 +78,7 @@ RSpec.describe Autonomia::Agents::Contratados::Instrucao do
   end
 
   it 'cada nome entre crases é parâmetro, retorno ou ferramenta real do Seguro Auto Justos, nunca código de recusa' do
-    reais = nomes_dos_params(ferramentas.flat_map(&:params)) + retorno_da_cotacao + retorno_fora_da_cotacao +
+    reais = nomes_dos_params(ferramentas.flat_map(&:params)) + retorno_da_cotacao + retorno_dos_ajustes + retorno_fora_da_cotacao +
             modelo[:ferramentas_nativas] +
             Autonomia::Agents::Tools::Native::GerarPropostaSeguroAuto::AVISOS +
             Autonomia::Agents::Tools::Native::SeguroAuto::RespostaDaCotacaoAuto::SITUACOES.values
@@ -82,6 +92,10 @@ RSpec.describe Autonomia::Agents::Contratados::Instrucao do
                                           'condutor_jovem_no_preco', 'ja_enviado', 'aviso_renovacao', 'proposta_do_carro',
                                           'situacao', 'aviso_plano', 'personalizado', 'plano', 'a_vista', 'parcelado',
                                           'parcela', 'total', 'coberturas')
+  end
+
+  it 'o ajuste traz as chaves que a instrução cita' do
+    expect(retorno_dos_ajustes).to include('cobertura', 'pedido', 'usado', 'opcao_acima', 'motivo')
   end
 
   it 'os parâmetros da proposta que a instrução usa existem na ferramenta' do
