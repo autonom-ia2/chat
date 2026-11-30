@@ -193,6 +193,12 @@ RSpec.describe Autonomia::Agents::Contratados::Instrucao do
                              'Vale também quando a primeira mensagem já é uma dúvida')
   end
 
+  # #3287, C10: a apólice tinha 15 dias de carro reserva, a Justos tem 7 e 21; o agente só avisou os 7.
+  it 'opção pedida que não existe: as duas e a pergunta, sem escolher por ele' do
+    expect(texto).to include('Ajuste com `opcao_acima`', 'Diga as duas, a de baixo e a de cima, e pergunte qual ele prefere',
+                             'Escolhida a de cima, simule com ela')
+  end
+
   it 'a foto de antes chega sem marca, e o que o cliente disse depois vale mais' do
     expect(texto).to include('Uma imagem no turno pode ser antiga', 'vale o que ele disse')
   end

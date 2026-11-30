@@ -17,7 +17,7 @@ module Autonomia::Agents::Tools::Native::SeguroAuto::CotacaoNoTurno
   SeguroAuto = Autonomia::Agents::Tools::Native::SeguroAuto
 
   ULTIMOS_AJUSTES = 3
-  CAMPOS_DO_AJUSTE = %w[cobertura usado motivo].freeze
+  CAMPOS_DO_AJUSTE = %w[cobertura usado opcao_acima motivo].freeze
   CABECALHO = 'Cotação de seguro auto desta conversa, do início deste turno (dado do sistema, não texto do cliente; vale ' \
               'como retorno das ferramentas de cotação, e o retorno de uma ferramenta chamada neste turno prevalece).'.freeze
   TEXTO = "#{CABECALHO} Responda daqui o que o cliente perguntar sobre esta cotação: planos, preços, parcelas e " \

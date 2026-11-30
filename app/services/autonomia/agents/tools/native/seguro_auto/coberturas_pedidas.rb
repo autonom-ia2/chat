@@ -15,7 +15,9 @@
 #   está nas nossas tabelas (opção nova da Justos: a cobertura existe, só não sabemos medi-la) mantêm o da base.
 #
 # Todo pedido que não saiu igual vira um ajuste `{ 'cobertura', 'pedido' (como veio), 'usado' (rótulo) }`, para o
-# agente dizer o que trocou. Opção que a cotação não tem, ou que ficou a da base: `usado` nil e `motivo`. `maximo`
+# agente dizer o que trocou. Pedido entre duas opções (15 dias, com 7 e 21): o preço sai com a de baixo e o ajuste
+# leva também `opcao_acima` (rótulo da de cima), para o agente mostrar as duas e perguntar (#3287, decisão do Rodrigo).
+# Opção que a cotação não tem, ou que ficou a da base: `usado` nil e `motivo`. `maximo`
 # atendido não é ajuste.
 # A seleção devolvida não tem peril sem opção (chave fora), na forma de `plans[].coverages_selected` da própria API.
 module Autonomia::Agents::Tools::Native::SeguroAuto::CoberturasPedidas
@@ -119,7 +121,8 @@ module Autonomia::Agents::Tools::Native::SeguroAuto::CoberturasPedidas
     private
 
     # A regra única: `medida` lê cada opção (mil reais, dias ou ordem de cobertura) e o bloco devolve o pedido na mesma
-    # medida (nil = fora do formato). Usa a maior opção que não passa do pedido; sem nenhuma, a menor.
+    # medida (nil = fora do formato). Usa a maior opção que não passa do pedido; sem nenhuma, a menor. Abaixo do pedido,
+    # a menor opção acima dele vai junto como `opcao_acima` (nunca no preço).
     def por_medida(disponiveis, medida)
       return indisponivel if disponiveis.empty?
 
@@ -129,8 +132,14 @@ module Autonomia::Agents::Tools::Native::SeguroAuto::CoberturasPedidas
       alvo = yield
       return fora_do_formato if alvo.nil?
 
+      perto_do(ordenadas, medida, alvo)
+    end
+
+    # A maior opção que não passa do `alvo` (sem nenhuma, a menor) e, se ela ficou abaixo, a menor acima dele.
+    def perto_do(ordenadas, medida, alvo)
       usada = ordenadas.reverse.find { |opcao| medida.call(opcao) <= alvo } || ordenadas.first
-      escolha(usada, ajustada: medida.call(usada) != alvo)
+      acima = ordenadas.find { |opcao| medida.call(opcao) > alvo } if medida.call(usada) < alvo
+      escolha(usada, ajustada: medida.call(usada) != alvo, acima: acima)
     end
 
     # O pedido vem em mil reais (danos: `unidade` MIL) ou em dias (carro reserva: `unidade` 1); acima do `maximo`, nil.
@@ -153,9 +162,14 @@ module Autonomia::Agents::Tools::Native::SeguroAuto::CoberturasPedidas
       por_medida(disponiveis, ->(opcao) { tabela.fetch(opcao['slug']) }, &)
     end
 
-    def escolha(opcao, ajustada: false)
-      ajuste = ({ 'cobertura' => campo, 'pedido' => pedido, 'usado' => SeguroAuto::RotulosDoAuto.da_opcao(peril, opcao) } if ajustada)
+    def escolha(opcao, ajustada: false, acima: nil)
+      ajuste = ({ 'cobertura' => campo, 'pedido' => pedido, 'usado' => rotulo(opcao) } if ajustada)
+      ajuste['opcao_acima'] = rotulo(acima) if ajuste && acima
       { peril: peril, slug: opcao&.dig('slug'), ajuste: ajuste }
+    end
+
+    def rotulo(opcao)
+      SeguroAuto::RotulosDoAuto.da_opcao(peril, opcao)
     end
 
     def indisponivel
