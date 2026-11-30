@@ -21,8 +21,8 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroAuto::SeguradorasDaRenova
                                      config: { 'contratado' => { 'modelo' => 'seguro_auto_justos' } })
   end
 
-  def texto(cotacao: nil, dono: agent)
-    described_class.texto(conversation: conversa, agent: dono, cotacao: cotacao)
+  def texto(dono: agent)
+    described_class.texto(conversation: conversa, agent: dono)
   end
 
   it 'sem recusa guardada: nada' do
@@ -42,13 +42,19 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroAuto::SeguradorasDaRenova
     expect(texto).to be_nil
   end
 
-  it 'cotação desde a recusa encerra a lista; cotação de antes não' do
-    antiga = instance_double(Autonomia::Agents::CotacaoDeAuto, created_at: 1.hour.ago)
+  it 'encerrar apaga a lista; sem conversa não levanta' do
     described_class.guardar(conversa: conversa, agent: agent, seguradoras: seguradoras)
-    nova = instance_double(Autonomia::Agents::CotacaoDeAuto, created_at: 1.minute.from_now)
 
-    expect(texto(cotacao: antiga)).to include('Zurich Minas Brasil')
-    expect(texto(cotacao: nova)).to be_nil
+    described_class.encerrar(conversa: conversa, agent: agent)
+
+    expect(texto).to be_nil
+    expect { described_class.encerrar(conversa: nil, agent: agent) }.not_to raise_error
+  end
+
+  it 'o texto diz para não ler a lista e como cotar sem a seguradora na lista' do
+    described_class.guardar(conversa: conversa, agent: agent, seguradoras: seguradoras)
+
+    expect(texto).to include('nunca leia a lista nem códigos ao cliente', '`ja_tem_seguro: true`, sem `classe_de_bonus`')
   end
 
   it 'vence em um dia' do

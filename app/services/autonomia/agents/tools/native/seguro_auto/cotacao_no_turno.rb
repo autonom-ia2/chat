@@ -41,12 +41,22 @@ module Autonomia::Agents::Tools::Native::SeguroAuto::CotacaoNoTurno
     return if conversation.nil?
 
     cotacao = Autonomia::Agents::CotacaoDeAuto.ultima_da_conversa(conversation.id, agent.id)
-    [cotacao && texto_da(cotacao, conversation),
-     SeguroAuto::SeguradorasDaRenovacao.texto(conversation: conversation, agent: agent, cotacao: cotacao)].compact.join("\n\n").presence
+    [texto_da_cotacao(cotacao, conversation), seguradoras(conversation, agent, cotacao)].compact.join("\n\n").presence
+  end
+
+  def texto_da_cotacao(cotacao, conversation)
+    cotacao && texto_da(cotacao, conversation)
   rescue *FALHAS => e
-    Rails.logger.warn("[autonomia][seguro_auto] cotacao_no_turno_incompleta conv=#{conversation.id} cotacao=#{cotacao&.id} " \
+    Rails.logger.warn("[autonomia][seguro_auto] cotacao_no_turno_incompleta conv=#{conversation.id} cotacao=#{cotacao.id} " \
                       "erro=#{e.class}")
     nil
+  end
+
+  # Com a proposta guardada, a instrução proíbe cotar de novo (7.14 e 7.16): a lista da renovação não vai.
+  def seguradoras(conversation, agent, cotacao)
+    return if cotacao && SeguroAuto::PropostaNoMesmoCarro.com_proposta?(cotacao)
+
+    SeguroAuto::SeguradorasDaRenovacao.texto(conversation: conversation, agent: agent)
   end
 
   def texto_da(cotacao, conversation)

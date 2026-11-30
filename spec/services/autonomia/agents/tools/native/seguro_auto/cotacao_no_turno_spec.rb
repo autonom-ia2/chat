@@ -106,6 +106,49 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroAuto::CotacaoNoTurno do
     expect(described_class.texto(conversation: conversa, agent: agent)).to include('Para mudar algo, simule.')
   end
 
+  # #3289: a lista da renovação pendente vai junto da cotação de antes; nunca com proposta; e a linha guardada
+  # incompleta não a leva junto.
+  describe 'renovação pendente (seguradoras)' do
+    let(:renovacao) { Autonomia::Agents::Tools::Native::SeguroAuto::SeguradorasDaRenovacao }
+    let(:seguradoras) { [{ 'codigo' => 5312, 'nome' => 'Bradesco Seguros' }] }
+
+    around do |exemplo|
+      original = Rails.cache
+      Rails.cache = ActiveSupport::Cache::MemoryStore.new
+      exemplo.run
+    ensure
+      Rails.cache = original
+    end
+
+    before { renovacao.guardar(conversa: conversa, agent: agent, seguradoras: seguradoras) }
+
+    it 'sem cotação: só a lista' do
+      expect(described_class.texto(conversation: conversa, agent: agent)).to start_with('Renovação em andamento nesta conversa')
+    end
+
+    it 'com a cotação de antes: os dois textos, a cotação primeiro', :aggregate_failures do
+      cotacao!
+
+      cotacao_texto, lista = described_class.texto(conversation: conversa, agent: agent).split("\n\n")
+
+      expect(cotacao_texto).to start_with(described_class::CABECALHO)
+      expect(lista).to include('Bradesco Seguros')
+    end
+
+    it 'com proposta guardada: sem a lista' do
+      cotacao!(proposta: { 'chave' => 'k', 'estado' => 'gerada', 'plano' => 'completo' })
+
+      expect(described_class.texto(conversation: conversa, agent: agent)).not_to include('Bradesco Seguros')
+    end
+
+    it 'linha guardada incompleta: a lista vai mesmo assim' do
+      cotacao!(planos: [planos.last.merge('precos' => { 'total' => '1', 'a_vista' => '1' })])
+      allow(Rails.logger).to receive(:warn)
+
+      expect(described_class.texto(conversation: conversa, agent: agent)).to start_with('Renovação em andamento nesta conversa')
+    end
+  end
+
   # Pega: uma linha guardada incompleta calar o agente na conversa inteira (o erro derrubaria o turno).
   it 'linha guardada incompleta: nil e log com a conversa e a cotação, sem derrubar o turno', :aggregate_failures do
     cotacao = cotacao!(planos: [planos.last.merge('precos' => { 'total' => '1', 'a_vista' => '1' })])
