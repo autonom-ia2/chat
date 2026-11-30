@@ -67,6 +67,13 @@ RSpec.describe Autonomia::Agents::Contratados::Base do
     expect(base_inteira).to include('cerca de 10% de desconto', 'cerca de 10% de desconto à vista (o valor certo sai na cotação)')
   end
 
+  # #3285: a franquia da perda total sem a apólice e a cobertura provisória sem a vistoria viravam meia resposta.
+  it 'a franquia da perda total remete à apólice e a cobertura provisória traz a vistoria no prazo', :aggregate_failures do
+    expect(base_inteira).not_to include('a Justos diz que não cobra franquia.')
+    expect(base_inteira).to include('a Justos diz que não cobra franquia; mesmo assim, vale o que estiver na apólice do cliente.',
+                                    'Essa proteção depende de cumprir os passos no prazo: a vistoria precisa ser iniciada em até 72 horas')
+  end
+
   # Procurar qualquer sequência longa de dígitos pegaria os números de artigo da central (14 dígitos), o processo SUSEP
   # e datas; por isso a busca é pelos prefixos de central telefônica, pelo DDD entre parênteses e pelos números conhecidos.
   it 'sem telefone de SAC, ouvidoria ou central' do
