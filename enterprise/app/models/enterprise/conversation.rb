@@ -20,6 +20,8 @@ module Enterprise::Conversation
   end
 
   def can_reply?
+    return false if inbox.nil?
+
     # Fork (upgrade 4.19.1, #3119): only Twilio inboxes have anonymous callers; checking the inbox type first keeps the
     # conversation list from loading every contact inbox.
     return false if inbox.channel_type == 'Channel::TwilioSms' && contact_inbox.anonymous_caller?
