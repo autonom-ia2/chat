@@ -6,8 +6,9 @@ class Api::V1::Accounts::Autonomia::Agents::PlaygroundController < Api::V1::Acco
   before_action :fetch_agent
 
   # POST .../agents/:id/test -> Playground (Testar)
-  # MULTIMODAL: aceita `images` (array de data-urls) anexadas à mensagem atual. Temporário — as
-  # imagens chegam inline em base64 (sem ActiveStorage); o modelo as lê como input_image neste turno.
+  # images: data-urls de fotos. documents: [{ name, data_url }] de PDFs, ate 2 e 5 MB no total.
+  # Ambos sao do turno: Redis temporario, sem ActiveStorage, fontes ou embeddings.
+  # PDFs sao lidos no worker, sem OCR, com teto de 20 paginas e texto limitado.
   # #1427 — na Fase 2 (fora da cotação) a foto do teste passa pelas conferências do material (FotoConferida): a recusada
   # responde 422 com o motivo, em vez de sumir calada. A foto vale só neste turno: não vira conversa, mensagem, anexo nem
   # material. Ela não é apagada na hora: fica no pedido temporário (Crm::Ai::InteractiveRequest, no Redis, até 30 min) e
@@ -18,9 +19,13 @@ class Api::V1::Accounts::Autonomia::Agents::PlaygroundController < Api::V1::Acco
     fotos = Autonomia::Agents::FotosDoTeste.new(params[:images]) if conferir_fotos?
     return render json: { error: fotos.recusa, code: 'foto_recusada' }, status: :unprocessable_entity if fotos&.recusa
 
+    documentos = Autonomia::Agents::DocumentosDoTeste.new(params[:documents])
+    return render json: { error: documentos.recusa, code: documentos.error }, status: :unprocessable_entity if documentos.recusa
+
     defer_interactive_ai('agent_test', {
                            agent_id: @agent.id, message: message_param, history: history_param,
-                           images: fotos ? fotos.data_urls : images_param
+                           images: fotos ? fotos.data_urls : images_param,
+                           documents: documentos.files
                          })
   end
 

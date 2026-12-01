@@ -1517,7 +1517,13 @@
               "C": "Quero falar com uma pessoa"
             }
           },
-          "ANEXAR": "Mandar foto ou arquivo",
+          "ANEXAR": "Mandar foto ou PDF",
+          "PDF": "Leia o PDF anexado a esta mensagem, por favor.",
+          "DOCUMENTO_TIPO": "Mande um arquivo PDF, não outro tipo de arquivo.",
+          "DOCUMENTO_TAMANHO": "Os PDFs enviados juntos devem somar no máximo 5 MB.",
+          "DOCUMENTO_MUITOS": "Mande até 2 PDFs por pergunta.",
+          "DOCUMENTO_PAGINAS": "Mande um PDF menor, com até 20 páginas.",
+          "DOCUMENTO_ILEGIVEL": "Não foi possível ler este PDF. Mande um PDF sem senha com texto selecionável, ou uma foto nítida.",
           "APRENDER": {
             "PERGUNTA": "Quer que {nome} aprenda com {arquivo}?",
             "TEXTO": "Se sim, {nome} lê, revisa e passa a usar com seus clientes. Se não, o arquivo não fica guardado.",
@@ -1536,7 +1542,7 @@
           "VAZIO": "{nome} sabe só o que você contou na conversa.",
           "MANDAR": "Mandar arquivo ou site",
           "ENVIAR_ARQUIVO": "Enviar um arquivo",
-          "ENVIAR_ARQUIVO_TEXTO": "Cardápio, tabela de preços, catálogo. Até 25 MB.",
+          "ENVIAR_ARQUIVO_TEXTO": "Cardápio, tabela de preços, catálogo. Até 25 MB. Comprovantes individuais e documentos de clientes pertencem à conversa, não ao conhecimento compartilhado.",
           "SITE": "Colar o endereço de um site",
           "SITE_ROTULO": "Endereço do site",
           "SITE_MANDAR": "Mandar",

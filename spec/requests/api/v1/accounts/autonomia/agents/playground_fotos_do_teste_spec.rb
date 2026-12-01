@@ -48,8 +48,9 @@ RSpec.describe 'Autonomia agent playground - foto do teste', type: :request do
     ['GIF89a', [1, 1].pack('vv'), "\x00\x00\x00", quadro, quadro, ';'].map(&:b).join
   end
 
-  def testar(images)
-    post url, params: { message: 'Quanto custa este?', images: images }, headers: administrator.create_new_auth_token, as: :json
+  def testar(images, documents: [])
+    post url, params: { message: 'Quanto custa este?', images: images, documents: documents },
+              headers: administrator.create_new_auth_token, as: :json
   end
 
   def pedido
@@ -113,13 +114,17 @@ RSpec.describe 'Autonomia agent playground - foto do teste', type: :request do
       expect_recusa('autonomia.source.foto_tipo')
     end
 
-    it 'answers about the photo without creating a conversation, message, attachment, material or knowledge entry' do
-      contagens = -> { [Conversation, Message, Attachment, Autonomia::Agents::Source, Autonomia::Agents::KnowledgeEntry].map(&:count) }
+    it 'answers about temporary photos and PDFs without creating conversation or knowledge records' do
+      contagens = lambda do
+        [Conversation, Message, Attachment, ActiveStorage::Attachment, ActiveStorage::Blob,
+         Autonomia::Agents::Source, Autonomia::Agents::KnowledgeEntry].map(&:count)
+      end
 
       administrator
       agent
       expect do
-        testar([data_url(png)])
+        pdf = Rails.root.join('spec/fixtures/files/sample.pdf').binread
+        testar([data_url(png)], documents: [{ name: 'example.pdf', data_url: data_url(pdf, tipo: 'application/pdf') }])
         Crm::Ai::InteractiveJob.perform_now(response.parsed_body['id'])
       end.not_to change(contagens, :call)
 
@@ -127,6 +132,7 @@ RSpec.describe 'Autonomia agent playground - foto do teste', type: :request do
       expect(pedido.dig('result', 'reply')).to eq('Pela foto, é o X-Salada.')
       expect(cliente_de_ia).to have_received(:create_with_tool_executor) do |**argumentos|
         expect(argumentos.to_json).to include(Base64.strict_encode64(png))
+        expect(argumentos.to_json).to include('example.pdf')
       end
     end
   end
@@ -150,7 +156,8 @@ RSpec.describe 'Autonomia agent playground - foto do teste', type: :request do
   it 'keeps the photos out of the Rails log' do
     filtro = ActiveSupport::ParameterFilter.new(Rails.application.config.filter_parameters)
 
-    expect(filtro.filter('message' => 'Oi', 'images' => [data_url(png)])).to eq('message' => 'Oi', 'images' => '[FILTERED]')
+    expect(filtro.filter('message' => 'Oi', 'images' => [data_url(png)], 'documents' => [{ 'name' => 'example.pdf' }]))
+      .to eq('message' => 'Oi', 'images' => '[FILTERED]', 'documents' => '[FILTERED]')
   end
 
   describe 'outside the Fase 2' do

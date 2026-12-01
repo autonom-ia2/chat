@@ -338,7 +338,7 @@ RSpec.describe Autonomia::Agents::Source do
       it 'keeps the index through the review and the check of the material' do
         stub_resumo { |fonte, _| fonte.resumo_por_secao = indice }
         parecer = { 'recommendation' => 'aceitar', 'confidence' => 'alta', 'label' => 'boa', 'quality_score' => 90,
-                    'summary' => 'Condições gerais.', 'reason' => 'ok' }
+                    'summary' => 'Condições gerais.', 'reason' => 'ok', 'knowledge_scope' => 'shared_knowledge' }
         allow_any_instance_of(Autonomia::Agents::Knowledge::Reviewer).to receive(:request_review).and_return(parecer) # rubocop:disable RSpec/AnyInstance
         allow_any_instance_of(Autonomia::Agents::Material::ConferenciaDoMaterial).to receive(:conferir) # rubocop:disable RSpec/AnyInstance
           .and_return('problema' => nil, 'amostra' => [])

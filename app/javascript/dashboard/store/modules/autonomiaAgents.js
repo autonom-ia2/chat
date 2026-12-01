@@ -80,11 +80,15 @@ export default createStore({
     // Sandbox test of a draft/live agent. Returns the full evaluation
     // ({ reply, confidence, handoff, used_knowledge }) for the Test tab to
     // render; it is transient (not persisted to the records list).
-    async test(_, { agentId, message, history = [], images = [] }) {
+    async test(
+      _,
+      { agentId, message, history = [], images = [], documents = [] }
+    ) {
       const { data } = await AutonomiaAgentsAPI.test(agentId, {
         message,
         history,
         images,
+        documents,
       });
       return data;
     },

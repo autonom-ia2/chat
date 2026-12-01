@@ -7,7 +7,6 @@ import AgenteBotao from '../AgenteBotao.vue';
 import AgenteErro from '../AgenteErro.vue';
 import RespostasRapidas from '../RespostasRapidas.vue';
 import CompositorAA from '../CompositorAA.vue';
-import AprenderComArquivo from './AprenderComArquivo.vue';
 import { AVISO_TESTE } from '../../composables/useTesteDoAgente';
 
 // #1181 PR3 (protótipo testPhone, T08 e a coluna de T11) — o celular de teste: perguntas prontas do
@@ -15,9 +14,7 @@ import { AVISO_TESTE } from '../../composables/useTesteDoAgente';
 // quem pode mudar, "Respondeu errado? Mudar conversando". Os erros seguem o padrão único (T17).
 // `teste` é o retorno do useTesteDoAgente de quem usa (a mesma conversa entre gaveta e página).
 // O cabeçalho do celular tem o nome da conta, como o cliente vê; "Atendido por {nome}" embaixo.
-// #1427 — o clipe (só no Testar da página, na Fase 2): `clipe` 'fotos' (quem só vê) ou 'tudo' (quem gerencia); vazio = sem
-// clipe, o campo de antes. A foto vai com a pergunta e é lida só neste teste; outro arquivo não é lido: vira a pergunta
-// "Quer que {nome} aprenda com isto?" (AprenderComArquivo), um por vez.
+// O clipe envia anexos temporarios. Ensinar fica separado em O que sabe.
 const props = defineProps({
   teste: { type: Object, required: true },
   nome: { type: String, required: true },
@@ -28,7 +25,6 @@ const props = defineProps({
     default: '',
     validator: v => ['', 'fotos', 'tudo'].includes(v),
   },
-  agenteId: { type: Number, default: 0 },
 });
 
 const emit = defineEmits(['errado', 'verSabe']);
@@ -38,7 +34,6 @@ const campoId = `teste-${useId()}`;
 const campo = ref(null);
 const compositor = ref(null);
 const texto = ref('');
-const paraAprender = ref([]);
 const conta = useMapGetter('getCurrentAccount');
 const nomeNoCelular = computed(() => conta.value?.name || props.nome);
 
@@ -72,7 +67,13 @@ const ultima = computed(() => props.teste.ultima.value);
 
 // #1427 — foto recusada (no navegador ou no servidor): o que a pessoa escreveu volta ao campo, para mandar com outra foto.
 watch(aviso, novo => {
-  if (novo?.tipo === AVISO_TESTE.FOTO_RECUSADA && novo.texto && !texto.value) {
+  if (
+    [AVISO_TESTE.FOTO_RECUSADA, AVISO_TESTE.DOCUMENTO_RECUSADO].includes(
+      novo?.tipo
+    ) &&
+    novo.texto &&
+    !texto.value
+  ) {
     texto.value = novo.texto;
   }
 });
@@ -92,19 +93,22 @@ const perguntar = pergunta => {
   focar();
 };
 
-// Com o clipe: as fotos vão com a pergunta; os outros arquivos esperam a resposta de "Quer que aprenda".
 const ehImagem = arquivo => (arquivo.type || '').startsWith('image/');
 const enviarComClipe = async ({ texto: escrito, anexos }) => {
   if (digitando.value) return;
   const fotos = anexos.filter(ehImagem);
-  const outros = anexos.filter(arquivo => !ehImagem(arquivo));
+  const documentos = anexos.filter(arquivo => !ehImagem(arquivo));
   texto.value = '';
-  if (outros.length) paraAprender.value = [...paraAprender.value, ...outros];
-  if (escrito || fotos.length) await props.teste.enviar(escrito, fotos);
+  if (escrito || anexos.length)
+    await props.teste.enviar(escrito, fotos, documentos);
 };
 
-const resolvido = arquivo => {
-  paraAprender.value = paraAprender.value.filter(item => item !== arquivo);
+const errosDocumento = {
+  documento_tipo: 'AGENTS.JORNADA.PAGINA.TESTE.DOCUMENTO_TIPO',
+  documento_tamanho: 'AGENTS.JORNADA.PAGINA.TESTE.DOCUMENTO_TAMANHO',
+  documento_muitos: 'AGENTS.JORNADA.PAGINA.TESTE.DOCUMENTO_MUITOS',
+  documento_paginas: 'AGENTS.JORNADA.PAGINA.TESTE.DOCUMENTO_PAGINAS',
+  documento_ilegivel: 'AGENTS.JORNADA.PAGINA.TESTE.DOCUMENTO_ILEGIVEL',
 };
 
 const aoTeclar = evento => {
@@ -115,7 +119,6 @@ const aoTeclar = evento => {
 
 const limpar = () => {
   props.teste.limpar();
-  paraAprender.value = [];
   focar();
 };
 defineExpose({ focar });
@@ -194,6 +197,12 @@ defineExpose({ focar });
       :titulo="t('AGENTS.JORNADA.PAGINA.TESTE.INCOMPLETO', { nome })"
     />
     <AgenteErro
+      v-else-if="aviso?.tipo === AVISO_TESTE.DOCUMENTO_RECUSADO"
+      data-aviso="documento-recusado"
+      tom="ambar"
+      :titulo="t(errosDocumento[aviso.motivo])"
+    />
+    <AgenteErro
       v-else-if="aviso?.tipo === AVISO_TESTE.FOTO_RECUSADA"
       data-aviso="foto-recusada"
       tom="ambar"
@@ -230,20 +239,22 @@ defineExpose({ focar });
       :desabilitado="digitando"
       @escolher="perguntar"
     />
-    <AprenderComArquivo
-      v-if="clipe === 'tudo' && agenteId"
-      :arquivos="paraAprender"
-      :agente-id="agenteId"
-      :nome="nome"
-      @resolvido="resolvido"
-      @ver-sabe="emit('verSabe')"
-    />
+    <button
+      v-if="clipe === 'tudo'"
+      type="button"
+      data-ver-sabe
+      class="self-start text-sm font-semibold underline min-h-11 text-n-blue-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+      @click="emit('verSabe')"
+    >
+      {{ t('AGENTS.JORNADA.PAGINA.SABE.TITULO', { nome }) }}
+    </button>
     <CompositorAA
       v-if="clipe"
       ref="compositor"
       v-model="texto"
       anexar
       :so-imagens="clipe === 'fotos'"
+      tipos-aceitos="image/*,application/pdf"
       :rotulo-anexar="
         clipe === 'tudo' ? t('AGENTS.JORNADA.PAGINA.TESTE.ANEXAR') : ''
       "

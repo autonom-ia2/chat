@@ -241,11 +241,11 @@ RSpec.describe SentryHttpAuthScrubber do
   # filter_parameters do Rails, então a chave sai aqui também.
   it 'filters the photos of the agent test (images) from a JSON body, keeping the question' do
     foto = "data:image/png;base64,#{Base64.strict_encode64('foto-de-teste')}"
-    data = { body: JSON.generate(message: 'Quanto custa este?', images: [foto]) }
+    data = { body: JSON.generate(message: 'Quanto custa este?', images: [foto], documents: [{ name: 'example.pdf', data_url: 'private' }]) }
 
     filtered = JSON.parse(described_class.scrub(data)[:body])
 
-    expect(filtered).to eq('message' => 'Quanto custa este?', 'images' => '[FILTERED]')
+    expect(filtered).to eq('message' => 'Quanto custa este?', 'images' => '[FILTERED]', 'documents' => '[FILTERED]')
   end
 
   # #2327 — a resposta a comentário e o texto de mensagem vão em `content`: o log do Rails filtra, e o Sentry, que lê o

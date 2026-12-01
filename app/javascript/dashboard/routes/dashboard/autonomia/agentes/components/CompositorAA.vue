@@ -13,6 +13,7 @@ const props = defineProps({
   placeholder: { type: String, default: '' },
   anexar: { type: Boolean, default: false },
   soImagens: { type: Boolean, default: false },
+  tiposAceitos: { type: String, default: '' },
   // #1427 — o rótulo do clipe quando não é o padrão (no Testar: foto ou arquivo, sem site).
   rotuloAnexar: { type: String, default: '' },
   enviando: { type: Boolean, default: false },
@@ -161,7 +162,7 @@ defineExpose({
           type="file"
           multiple
           class="hidden"
-          :accept="soImagens ? 'image/*' : undefined"
+          :accept="soImagens ? 'image/*' : tiposAceitos || undefined"
           @change="aoEscolher"
         />
       </template>

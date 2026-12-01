@@ -73,7 +73,12 @@ describe('Autonomia API clients', () => {
       agents.test(7, { message: 'oi', history: [{ role: 'user' }] });
       expect(axiosMock.post).toHaveBeenCalledWith(
         '/api/v1/accounts/85/autonomia/agents/7/test',
-        { message: 'oi', history: [{ role: 'user' }], images: [] }
+        {
+          message: 'oi',
+          history: [{ role: 'user' }],
+          images: [],
+          documents: [],
+        }
       );
 
       agents.suggest(7, { message: 'oi', history: [] });

@@ -1130,10 +1130,16 @@ en:
       foto_animada: 'Animated images do not work as material. Send a still photo.'
       lendo_ainda: 'This material is still being read. Wait for it to finish before reading it again.'
       file_invalid: 'Send the file itself.'
+      private_transaction: 'This file describes an individual transaction. Send it in the corresponding conversation, not as knowledge shared with other customers.'
     # #1427 — the photo sent in the agent Test (valid only in the test; never becomes material).
     teste:
       foto_animada: 'Send a still photo. An animated photo cannot be read.'
       foto_muitas: 'Send up to %{max} photos per question.'
+      documento_tipo: 'Send a PDF file, not a link or another file type.'
+      documento_tamanho: 'PDFs sent together must total no more than 5 MB.'
+      documento_muitos: 'Send up to %{max} PDFs per question.'
+      documento_paginas: 'Send a shorter PDF, with up to %{pages} pages.'
+      documento_ilegivel: 'This PDF could not be read. Send an unlocked PDF with selectable text, or a clear photo.'
     # #3211 — the ready-made agent hired from the catalog.
     contratados:
       acesso_pendente: 'This agent can only answer after its insurer login is checked. Save the insurer login on the agent page and wait for the check.'

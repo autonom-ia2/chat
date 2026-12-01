@@ -30,6 +30,7 @@ export const AVISO_TESTE = {
   // #1427 — a foto do teste não passou na conferência (Fase 2): `mensagem` é o motivo do servidor; `grande` quando
   // nem saiu do navegador (passa de 5 MB). Sem "Tentar de novo": mandar a mesma foto não adianta.
   FOTO_RECUSADA: 'foto_recusada',
+  DOCUMENTO_RECUSADO: 'documento_recusado',
 };
 
 export const ESPERA_MAXIMA_MS = 60000;
@@ -39,6 +40,15 @@ const TEMPO_ESGOTADO = 'ai_request_timeout';
 const SEM_REDE = 'ERR_NETWORK';
 const FONTE_DE_IMAGEM = 'imagem da mensagem';
 const FOTO_RECUSADA = 'foto_recusada';
+const ERROS_DOCUMENTO = new Set([
+  'documento_tipo',
+  'documento_tamanho',
+  'documento_muitos',
+  'documento_paginas',
+  'documento_ilegivel',
+]);
+const MAX_PDFS = 2;
+const MAX_PDFS_BYTES = 5 * 1024 * 1024;
 
 const esperar = ms =>
   new Promise(resolve => {
@@ -72,6 +82,14 @@ const tipoDoErro = erro => {
 // `texto`: o que a pessoa escreveu junto da foto recusada, para voltar ao campo (vazio quando mandou só a foto).
 const avisoDoErro = (erro, pergunta, texto) => {
   const dados = erro?.response?.data;
+  if (erro?.response?.status === 422 && ERROS_DOCUMENTO.has(dados?.code)) {
+    return {
+      tipo: AVISO_TESTE.DOCUMENTO_RECUSADO,
+      motivo: dados.code,
+      pergunta,
+      texto,
+    };
+  }
   if (erro?.response?.status === 422 && dados?.code === FOTO_RECUSADA) {
     return {
       tipo: AVISO_TESTE.FOTO_RECUSADA,
@@ -110,7 +128,7 @@ const partesDaResposta = dados => {
 // a Fase 2 da conta pode chegar à store depois do setup).
 export function useTesteDoAgente(
   agente,
-  { textoSoFoto = '', tetoDaFoto = 0 } = {}
+  { textoSoFoto = '', tetoDaFoto = 0, textoSoDocumento = '' } = {}
 ) {
   const store = useStore();
   const mensagens = ref([]);
@@ -139,6 +157,17 @@ export function useTesteDoAgente(
     }));
 
   const tocar = async (dados, minha, pergunta) => {
+    if (ERROS_DOCUMENTO.has(dados?.error)) {
+      aviso.value = {
+        tipo: AVISO_TESTE.DOCUMENTO_RECUSADO,
+        motivo: dados.error,
+        pergunta,
+        texto: pendente?.digitado,
+      };
+      mensagens.value = mensagens.value.slice(0, -1);
+      pendente = null;
+      return;
+    }
     const partes = partesDaResposta(dados);
     // Tema 6 (#1428): o Testar roda como o atendimento, sem a mensagem fixa no lugar da falha. Sem texto e sem passagem
     // (a IA falhou, com `error`, ou voltou vazia): é o aviso de falha (com "Tentar de novo"), nunca um balão vazio. A
@@ -174,7 +203,13 @@ export function useTesteDoAgente(
     };
   };
 
-  const executar = async ({ pergunta, fotos, anterior, digitado }) => {
+  const executar = async ({
+    pergunta,
+    fotos,
+    documentos,
+    anterior,
+    digitado,
+  }) => {
     sequencia += 1;
     const minha = sequencia;
     aviso.value = null;
@@ -194,6 +229,7 @@ export function useTesteDoAgente(
         message: pergunta,
         history: anterior,
         ...(fotos.length ? { images: fotos } : {}),
+        ...(documentos.length ? { documents: documentos } : {}),
       });
       if (minha !== sequencia) return;
       pararRelogio();
@@ -202,7 +238,11 @@ export function useTesteDoAgente(
       if (minha === sequencia) {
         aviso.value = avisoDoErro(erro, pergunta, digitado);
         // #1427 — a foto recusada não foi a lugar nenhum: o balão dela sai do celular e não há o que tentar de novo.
-        if (aviso.value.tipo === AVISO_TESTE.FOTO_RECUSADA) {
+        if (
+          [AVISO_TESTE.FOTO_RECUSADA, AVISO_TESTE.DOCUMENTO_RECUSADO].includes(
+            aviso.value.tipo
+          )
+        ) {
           mensagens.value = mensagens.value.slice(0, -1);
           pendente = null;
         }
@@ -234,11 +274,33 @@ export function useTesteDoAgente(
     }
   };
 
-  const enviar = async (texto, imagens = []) => {
+  const enviar = async (texto, imagens = [], arquivos = []) => {
     const digitado = (texto || '').trim();
-    const pergunta = digitado || (imagens.length ? toValue(textoSoFoto) : '');
+    const pergunta =
+      digitado ||
+      (arquivos.length ? toValue(textoSoDocumento) : '') ||
+      (imagens.length ? toValue(textoSoFoto) : '');
     const teto = toValue(tetoDaFoto);
     if (!pergunta || digitando.value || !agente.value?.id) return;
+    let motivo;
+    if (arquivos.some(arquivo => arquivo.type !== 'application/pdf'))
+      motivo = 'documento_tipo';
+    else if (arquivos.length > MAX_PDFS) motivo = 'documento_muitos';
+    else if (
+      arquivos.reduce((total, arquivo) => total + arquivo.size, 0) >
+      MAX_PDFS_BYTES
+    )
+      motivo = 'documento_tamanho';
+    if (motivo) {
+      ultima.value = null;
+      aviso.value = {
+        tipo: AVISO_TESTE.DOCUMENTO_RECUSADO,
+        motivo,
+        pergunta,
+        texto: digitado,
+      };
+      return;
+    }
     if (teto && imagens.some(imagem => imagem.size > teto)) {
       ultima.value = null;
       aviso.value = {
@@ -252,11 +314,20 @@ export function useTesteDoAgente(
     atualizado.value = false;
     const fotos = imagens.length ? await lerFotos(pergunta, imagens) : [];
     if (!fotos) return;
-    pendente = { pergunta, fotos, anterior: historico(), digitado };
+    const urls = arquivos.length ? await lerFotos(pergunta, arquivos) : [];
+    if (!urls) return;
+    const documentos = arquivos.map((arquivo, indice) => ({
+      name: arquivo.name,
+      data_url: urls[indice],
+    }));
+    pendente = { pergunta, fotos, documentos, anterior: historico(), digitado };
     acrescentar({
       de: 'cliente',
       texto: pergunta,
       ...(fotos.length ? { fotos } : {}),
+      ...(documentos.length
+        ? { documentos: documentos.map(documento => documento.name) }
+        : {}),
     });
 
     if (agente.value.has_instruction === false) {

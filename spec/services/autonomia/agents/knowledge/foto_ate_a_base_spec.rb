@@ -25,7 +25,7 @@ RSpec.describe 'Foto da criação até a base (#1426)' do # rubocop:disable RSpe
   let(:revisora) { instance_double(Crm::Ai::ResponsesClient) }
   let(:parecer) do
     { quality_score: 90, confidence: 'alta', label: 'boa', reason: 'Cardápio legível.', recommendation: 'aceitar',
-      summary: 'Cardápio com preços e horário.' }
+      knowledge_scope: 'shared_knowledge', summary: 'Cardápio com preços e horário.' }
   end
   let(:pedidos_a_revisora) { [] }
   let(:pedidos_a_conferencia) { [] }

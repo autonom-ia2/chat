@@ -9,8 +9,7 @@ import { ehCotacao, MAX_FOTO } from '../../utils/pagina';
 // #1181 PR3 (protótipo T08) — gaveta Testar: "Ninguém recebe estas mensagens", a faixa âmbar quando
 // o agente está parado e o celular de teste. A pergunta escrita no bloco Testar da página chega em
 // `pergunta` e já vai. "Respondeu errado?" leva ao Mudar conversando com a pergunta e a resposta.
-// #1427 — na Fase 2 o celular ganha o clipe: foto para todos (lida só neste teste), arquivo só para quem gerencia
-// ("Quer que aprenda com isto?"). A cotação (a Lia) fica sem clipe; fora da Fase 2, como na main.
+// Na Fase 2, fotos e PDFs do clipe pertencem apenas ao turno de teste.
 const props = defineProps({
   agente: { type: Object, required: true },
   nome: { type: String, required: true },
@@ -33,6 +32,7 @@ const teste = useTesteDoAgente(toRef(props, 'agente'), {
   textoSoFoto: () =>
     clipe.value ? t('AGENTS.JORNADA.CRIAR.CONFIRA.FOTO') : '',
   tetoDaFoto: () => (clipe.value ? MAX_FOTO : 0),
+  textoSoDocumento: () => t('AGENTS.JORNADA.PAGINA.TESTE.PDF'),
 });
 const celular = ref(null);
 
@@ -70,7 +70,6 @@ onBeforeUnmount(() => teste.parar());
       :tipo="agente.agent_type"
       :pode-mudar="podeMudar"
       :clipe="clipe"
-      :agente-id="agente.id"
       @errado="emit('errado', $event)"
       @ver-sabe="emit('verSabe')"
     />

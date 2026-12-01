@@ -11,12 +11,13 @@ class AutonomiaAgentsAPI extends ApiClient {
 
   // `images` (optional) are base64 data-urls read inline by the model in this
   // turn only (multimodal). Empty/absent → identical to the text-only request.
-  test(agentId, { message, history, images = [] }) {
+  test(agentId, { message, history, images = [], documents = [] }) {
     return pollAiRequest(
       axios.post(`${this.url}/${agentId}/test`, {
         message,
         history,
         images,
+        documents,
       })
     );
   }

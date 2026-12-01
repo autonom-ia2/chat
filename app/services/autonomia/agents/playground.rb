@@ -22,17 +22,25 @@ module Autonomia
         como_no_atendimento?(agent) ? RodadasDoTurno.para(agent) : {}
       end
 
-      def initialize(agent:, message:, history: [], images: [])
+      def initialize(agent:, message:, history: [], images: [], documents: [])
         @agent = agent
         @message = message
         @history = history
         @images = Array(images)
+        @documents = documents
       end
 
       # -> Autonomia::Agents::AnswerResult
       def run
+        attachments = DocumentosDoTeste.new(@documents)
+        documents = attachments.extract
+        if attachments.error
+          return AnswerResult.new(reply: '', confidence: 0, handoff: { should: false, reason: nil },
+                                  used_knowledge: [], answered_from_knowledge: false, error: attachments.error)
+        end
+
         # Tema 14 (#1434) e #2918: as mesmas rodadas da produção (ajudante, pronta).
-        Answerer.new(agent: @agent, query: @message, history: @history, images: @images, feature: USAGE_FEATURE,
+        Answerer.new(agent: @agent, query: @message, history: @history, images: @images, documents: documents, feature: USAGE_FEATURE,
                      trust_instruction: self.class.como_no_atendimento?(@agent),
                      **self.class.rodadas(@agent)).answer
       end

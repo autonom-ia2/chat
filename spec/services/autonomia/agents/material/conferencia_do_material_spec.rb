@@ -129,7 +129,8 @@ RSpec.describe Autonomia::Agents::Material::ConferenciaDoMaterial do
                                       sync_token: 'tok', source_type: 'xlsx')
     end
     let(:parecer) do
-      { quality_score: 85, confidence: 'alta', label: 'otima', reason: 'ok', recommendation: 'aceitar', summary: 'Preços.' }
+      { quality_score: 85, confidence: 'alta', label: 'otima', reason: 'ok', recommendation: 'aceitar',
+        knowledge_scope: 'shared_knowledge', summary: 'Preços.' }
     end
 
     before do
@@ -194,13 +195,15 @@ RSpec.describe Autonomia::Agents::Material::ConferenciaDoMaterial do
       expect(fonte.metadata['conferencia']).to eq('problema' => nil, 'amostra' => [])
     end
 
-    it 'parecer que já reprovou: sem a chamada da conferência (gasto sem efeito), com o resumo do texto', :aggregate_failures do
-      parecer[:recommendation] = 'reenviar'
+    it 'documento transacional: não aprova mesmo legível e sem gastar com a conferência', :aggregate_failures do
+      parecer[:knowledge_scope] = 'private_transaction'
 
       revisar
 
       expect(cliente).to have_received(:create).once
       expect(fonte.review_status).to eq('needs_resend')
+      expect(fonte.review_summary).to be_nil
+      expect(fonte.review_reason).to eq(I18n.t('autonomia.source.private_transaction'))
       expect(fonte.metadata).not_to include('conferencia')
       expect(fonte.metadata['hash_do_texto']).to eq(Digest::SHA256.hexdigest(amostra))
     end

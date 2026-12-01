@@ -2,9 +2,8 @@ import { DOMWrapper, mount, flushPromises } from '@vue/test-utils';
 import GavetaTestar from '../../components/pagina/GavetaTestar.vue';
 import MaterialLinha from '../../components/pagina/MaterialLinha.vue';
 
-// #1427 — o clipe no Testar da página do agente (mockup 15 a 19). Na Fase 2: foto para todos, lida só no teste; outro
-// arquivo só para quem gerencia, e não é lido: "Quer que aprenda com isto?". A cotação e as contas fora da Fase 2 ficam
-// como na main (sem clipe). E o "Lendo a página X de N…" da linha do material (mockup 02).
+// O clipe envia fotos e PDFs temporarios, sem criar materiais. A cotacao e as
+// contas fora da Fase 2 continuam sem clipe. Reutiliza os casos existentes.
 const store = vi.hoisted(() => ({ dispatch: vi.fn(), getters: {} }));
 vi.mock('dashboard/composables/store', async () => {
   const { computed } = await import('vue');
@@ -140,16 +139,16 @@ describe('Testar with the clip (Fase 2)', () => {
     wrapper.unmount();
   });
 
-  it('labels the clip "photo or file" for whoever manages', async () => {
+  it('limits the manager clip to photos and PDFs', async () => {
     const wrapper = montar({ fase2: true, podeGerenciar: true });
     await flushPromises();
 
     expect(corpo().get('[data-anexar]').attributes('aria-label')).toBe(
       'AGENTS.JORNADA.PAGINA.TESTE.ANEXAR'
     );
-    expect(
-      corpo().get('input[type="file"]').attributes('accept')
-    ).toBeUndefined();
+    expect(corpo().get('input[type="file"]').attributes('accept')).toBe(
+      'image/*,application/pdf'
+    );
     wrapper.unmount();
   });
 
@@ -222,101 +221,112 @@ describe('Testar with the clip (Fase 2)', () => {
     wrapper.unmount();
   });
 
-  it('does not read a file in the test: it asks whether the agent should learn from it', async () => {
+  it('reads the PDF only in the test without asking to learn from it', async () => {
+    store.dispatch.mockResolvedValue({ reply: 'Li o documento.' });
     const wrapper = montar({ fase2: true, podeGerenciar: true });
     await flushPromises();
 
     await anexar([pdf()]);
     await enviar();
 
-    expect(store.dispatch).not.toHaveBeenCalled();
-    expect(corpo().findAll('[data-balao]')).toHaveLength(0);
-    const cartao = corpo().get('[data-aprender]');
-    expect(cartao.text()).toContain(
-      'AGENTS.JORNADA.PAGINA.TESTE.APRENDER.PERGUNTA'
+    await vi.waitFor(() =>
+      expect(chamadasDe('autonomiaAgents/test')).toHaveLength(1)
     );
-    expect(cartao.text()).toContain('AGENTS.JORNADA.PAGINA.TESTE.APRENDER.SIM');
-    expect(cartao.text()).toContain('AGENTS.JORNADA.PAGINA.TESTE.APRENDER.NAO');
+    expect(chamadasDe('autonomiaAgents/test')[0][1].documents).toEqual([
+      {
+        name: 'cardapio-novo.pdf',
+        data_url: expect.stringContaining('data:application/pdf;base64,'),
+      },
+    ]);
+    expect(chamadasDe('autonomiaSources/create')).toHaveLength(0);
+    expect(corpo().find('[data-aprender]').exists()).toBe(false);
+    expect(corpo().get('[data-balao="cliente"]').text()).toContain(
+      'cardapio-novo.pdf'
+    );
     wrapper.unmount();
   });
 
-  it('"No, thanks" drops the file without keeping anything', async () => {
+  it('does not resend the temporary PDF with the next question', async () => {
+    store.dispatch.mockResolvedValue({ reply: 'Li o documento.' });
     const wrapper = montar({ fase2: true, podeGerenciar: true });
     await flushPromises();
     await anexar([pdf()]);
     await enviar();
 
-    await corpo().get('[data-nao]').trigger('click');
-    await flushPromises();
+    await vi.waitFor(() =>
+      expect(chamadasDe('autonomiaAgents/test')).toHaveLength(1)
+    );
+    await escrever('Obrigado');
+    await enviar();
 
     expect(corpo().find('[data-aprender]').exists()).toBe(false);
     expect(corpo().find('[data-aprendeu]').exists()).toBe(false);
-    expect(store.dispatch).not.toHaveBeenCalled();
+    expect(chamadasDe('autonomiaAgents/test')).toHaveLength(2);
+    expect(chamadasDe('autonomiaAgents/test')[1][1].documents).toBeUndefined();
+    expect(chamadasDe('autonomiaSources/create')).toHaveLength(0);
     wrapper.unmount();
   });
 
-  it('"Yes, learn" sends the file as material and links to what the agent knows', async () => {
-    store.dispatch.mockResolvedValue({ id: 50 });
+  it('opens the separate knowledge area without publishing the test attachment', async () => {
+    store.dispatch.mockResolvedValue({ reply: 'Li o documento.' });
     const wrapper = montar({ fase2: true, podeGerenciar: true });
     await flushPromises();
     const cardapio = pdf();
     await anexar([cardapio]);
     await enviar();
 
-    await corpo().get('[data-sim]').trigger('click');
-    await flushPromises();
-
-    expect(store.dispatch).toHaveBeenCalledWith('autonomiaSources/create', {
-      agentId: 7,
-      descriptor: { file: cardapio, kind: 'knowledge' },
-    });
-    expect(corpo().find('[data-aprender]').exists()).toBe(false);
-    expect(corpo().get('[data-aprendeu]').text()).toContain(
-      'AGENTS.JORNADA.PAGINA.TESTE.APRENDER.ENTROU'
+    await vi.waitFor(() =>
+      expect(chamadasDe('autonomiaAgents/test')).toHaveLength(1)
     );
+    expect(chamadasDe('autonomiaSources/create')).toHaveLength(0);
+    expect(corpo().find('[data-aprender]').exists()).toBe(false);
     await corpo().get('[data-ver-sabe]').trigger('click');
     expect(wrapper.emitted('verSabe')).toHaveLength(1);
     wrapper.unmount();
   });
 
-  it('shows the server refusal of the material and keeps the question', async () => {
+  it('shows the server refusal of the PDF and keeps the written question', async () => {
     store.dispatch.mockRejectedValueOnce(
-      Object.assign(new Error('Este agente já tem o máximo de 30 materiais.'), {
-        status: 422,
+      Object.assign(new Error('422'), {
+        response: { status: 422, data: { code: 'documento_tipo' } },
       })
     );
     const wrapper = montar({ fase2: true, podeGerenciar: true });
     await flushPromises();
+    await escrever('Leia este comprovante');
     await anexar([pdf()]);
     await enviar();
 
-    await corpo().get('[data-sim]').trigger('click');
-    await flushPromises();
-
-    expect(corpo().get('[data-aprender-erro="recusa"]').text()).toContain(
-      'Este agente já tem o máximo de 30 materiais.'
+    await vi.waitFor(() =>
+      expect(corpo().find('[data-aviso="documento-recusado"]').exists()).toBe(
+        true
+      )
     );
-    expect(corpo().find('[data-aprender]').exists()).toBe(true);
+    expect(corpo().get('[data-aviso="documento-recusado"]').text()).toContain(
+      'AGENTS.JORNADA.PAGINA.TESTE.DOCUMENTO_TIPO'
+    );
+    expect(corpo().get('form textarea').element.value).toBe(
+      'Leia este comprovante'
+    );
+    expect(corpo().findAll('[data-balao]')).toHaveLength(0);
+    expect(chamadasDe('autonomiaSources/create')).toHaveLength(0);
     wrapper.unmount();
   });
 
-  it('refuses a file above 25 MB before sending it', async () => {
+  it('refuses a PDF above 5 MB before sending it', async () => {
     const wrapper = montar({ fase2: true, podeGerenciar: true });
     await flushPromises();
-    await anexar([pdf('enorme.pdf', 25 * MB + 1)]);
+    await anexar([pdf('enorme.pdf', 5 * MB + 1)]);
     await enviar();
 
-    await corpo().get('[data-sim]').trigger('click');
-    await flushPromises();
-
     expect(store.dispatch).not.toHaveBeenCalled();
-    expect(corpo().get('[data-aprender-erro="recusa"]').text()).toContain(
-      'AGENTS.JORNADA.PAGINA.SABE.GRANDE'
+    expect(corpo().get('[data-aviso="documento-recusado"]').text()).toContain(
+      'AGENTS.JORNADA.PAGINA.TESTE.DOCUMENTO_TAMANHO'
     );
     wrapper.unmount();
   });
 
-  it('sends the written question and asks about the file, one file at a time', async () => {
+  it('sends both PDFs with the written question without creating shared knowledge', async () => {
     store.dispatch.mockResolvedValue({ reply: 'Abrimos sim.' });
     const wrapper = montar({ fase2: true, podeGerenciar: true });
     await flushPromises();
@@ -324,35 +334,37 @@ describe('Testar with the clip (Fase 2)', () => {
     await escrever('Vocês abrem no sábado?');
     await anexar([pdf('a.pdf'), pdf('b.pdf')]);
     await enviar();
-    await flushPromises();
+    await vi.waitFor(() =>
+      expect(chamadasDe('autonomiaAgents/test')).toHaveLength(1)
+    );
 
     expect(chamadasDe('autonomiaAgents/test')[0][1]).toEqual(
       expect.objectContaining({ message: 'Vocês abrem no sábado?' })
     );
     expect(chamadasDe('autonomiaAgents/test')[0][1].images).toBeUndefined();
-    expect(corpo().findAll('[data-aprender]')).toHaveLength(1);
-    await corpo().get('[data-nao]').trigger('click');
-    await flushPromises();
-    expect(corpo().findAll('[data-aprender]')).toHaveLength(1);
-    await corpo().get('[data-nao]').trigger('click');
-    await flushPromises();
+    expect(
+      chamadasDe('autonomiaAgents/test')[0][1].documents.map(item => item.name)
+    ).toEqual(['a.pdf', 'b.pdf']);
+    expect(chamadasDe('autonomiaSources/create')).toHaveLength(0);
     expect(corpo().find('[data-aprender]').exists()).toBe(false);
     wrapper.unmount();
   });
 
-  it('"Clear test" also drops the files waiting for an answer', async () => {
+  it('"Clear test" also drops the temporary attachment bubbles', async () => {
     store.dispatch.mockResolvedValue({ reply: 'Oi!' });
     const wrapper = montar({ fase2: true, podeGerenciar: true });
     await flushPromises();
     await escrever('Oi');
     await anexar([pdf()]);
     await enviar();
-    await flushPromises();
-
+    await vi.waitFor(() =>
+      expect(chamadasDe('autonomiaAgents/test')).toHaveLength(1)
+    );
     await corpo().get('[data-limpar]').trigger('click');
     await flushPromises();
 
     expect(corpo().find('[data-aprender]').exists()).toBe(false);
+    expect(corpo().find('[data-balao="cliente"]').exists()).toBe(false);
     wrapper.unmount();
   });
 });

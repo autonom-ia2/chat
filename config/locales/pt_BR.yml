@@ -2246,10 +2246,16 @@ pt_BR:
       foto_animada: "Imagem animada não serve como material. Mande uma foto parada."
       lendo_ainda: "Este material ainda está sendo lido. Espere terminar para ler de novo."
       file_invalid: "Mande o próprio arquivo."
+      private_transaction: "Este arquivo descreve uma transação individual. Envie-o na conversa correspondente, não como conhecimento compartilhado com outros clientes."
     # #1427 — a foto mandada no Testar do agente (vale só no teste; nunca vira material).
     teste:
       foto_animada: "Mande uma foto parada. Foto animada não dá para ler."
       foto_muitas: "Mande até %{max} fotos por pergunta."
+      documento_tipo: "Mande um arquivo PDF, não um link ou outro tipo de arquivo."
+      documento_tamanho: "Os PDFs enviados juntos devem somar no máximo 5 MB."
+      documento_muitos: "Mande até %{max} PDFs por pergunta."
+      documento_paginas: "Mande um PDF menor, com até %{pages} páginas."
+      documento_ilegivel: "Não foi possível ler este PDF. Mande um PDF sem senha e com texto selecionável, ou uma foto nítida."
     # #3211 — o agente pronto contratado do catálogo.
     contratados:
       acesso_pendente: "Este agente só atende depois que o login da seguradora for conferido. Cadastre o login da seguradora na página do agente e espere a conferência."

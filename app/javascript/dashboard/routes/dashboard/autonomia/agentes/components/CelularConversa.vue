@@ -115,6 +115,17 @@ const classeDoBalao = de =>
             />
             <span class="whitespace-pre-line">{{ mensagem.texto }}</span>
             <span
+              v-for="documento in mensagem.documentos || []"
+              :key="documento"
+              class="flex items-start gap-1 mt-1 text-xs [overflow-wrap:anywhere]"
+            >
+              <span
+                class="i-lucide-file-text size-4 shrink-0"
+                aria-hidden="true"
+              />
+              {{ documento }}
+            </span>
+            <span
               v-if="mensagem.hora"
               class="self-end text-[0.6875rem] text-n-slate-11"
             >

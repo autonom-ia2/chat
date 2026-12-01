@@ -1517,7 +1517,13 @@
               "C": "I want to talk to a person"
             }
           },
-          "ANEXAR": "Send a photo or file",
+          "ANEXAR": "Send a photo or PDF",
+          "PDF": "Please read the PDF attached to this message.",
+          "DOCUMENTO_TIPO": "Send a PDF file, not another file type.",
+          "DOCUMENTO_TAMANHO": "PDFs sent together must total no more than 5 MB.",
+          "DOCUMENTO_MUITOS": "Send up to 2 PDFs per question.",
+          "DOCUMENTO_PAGINAS": "Send a shorter PDF, with up to 20 pages.",
+          "DOCUMENTO_ILEGIVEL": "This PDF could not be read. Send an unlocked PDF with selectable text, or a clear photo.",
           "APRENDER": {
             "PERGUNTA": "Do you want {nome} to learn from {arquivo}?",
             "TEXTO": "If yes, {nome} reads it, reviews it and starts using it with your customers. If not, the file is not kept.",
@@ -1536,7 +1542,7 @@
           "VAZIO": "{nome} only knows what you told in the conversation.",
           "MANDAR": "Send a file or website",
           "ENVIAR_ARQUIVO": "Send a file",
-          "ENVIAR_ARQUIVO_TEXTO": "Menu, price list, catalog. Up to 25 MB.",
+          "ENVIAR_ARQUIVO_TEXTO": "Menu, price list, catalog. Up to 25 MB. Individual receipts and customer documents belong in the conversation, not in shared knowledge.",
           "SITE": "Paste a website address",
           "SITE_ROTULO": "Website address",
           "SITE_MANDAR": "Send",

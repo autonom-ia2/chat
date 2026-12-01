@@ -1473,7 +1473,7 @@ Cada bloco é um fluxo: intent (perguntas), onde fica, rota e gate (do código),
 - gate: papel `administrator` ou `autonomia_view` ou `autonomia_manage`
 - pre_requisitos: agente existente; para métricas, conversas/respostas já registradas.
 - passos: Use Testar para conversar e ver se o agente avisaria que chama alguém da equipe e as fontes usadas; use Desempenho para período 7d/30d, respostas, transferências e taxa de conhecimento; use Ajustar para primeira mensagem, mensagem quando não souber responder, tom, quando transferir para um humano e atuação; em modo guiado, use Ajustar com IA.
-- gotchas: testar agente não finalizado mostra aviso; histórico de teste fica em `sessionStorage` por agente; modo manual expõe instrução, mas não permite salvar instrução vazia; Performance pode ficar vazia até o agente operar de verdade.
+- gotchas: testar agente não finalizado mostra aviso; histórico de teste fica em `sessionStorage` por agente; modo manual expõe instrução, mas não permite salvar instrução vazia; Performance pode ficar vazia até o agente operar de verdade. Na Fase 2, fora da cotação, fotos do clipe valem só para o turno; quem gerencia também pode mandar até 2 PDFs, somando no máximo 5 MB, com até 20 páginas por arquivo. PDF escaneado ou protegido pede outro arquivo ou foto, sem OCR. O clipe nunca ensina: para ensinar, abra O que sabe. A revisão não aprova comprovantes e documentos de uma transação individual como conhecimento compartilhado; tabelas, políticas, formulários em branco e exemplos anonimizados continuam permitidos.
 - nav_target: `autonomia_agent_panel`
 
 ### Ver o desempenho do agente
