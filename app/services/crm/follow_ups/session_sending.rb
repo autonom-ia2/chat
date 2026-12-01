@@ -39,10 +39,14 @@ module Crm::FollowUps::SessionSending
     metadata['delivery_format'].present? ? { crm_follow_up_format: 'texto' } : {}
   end
 
-  # O formato que de fato saiu (#3298): se a janela fechou até o envio e saiu modelo, o toque não fica marcado como áudio.
+  # O formato que de fato saiu (#3298): se a janela fechou até o envio e saiu modelo, o toque não fica marcado como áudio,
+  # e o motivo passa a ser 'mudou_no_envio' (o da decisão falaria de áudio num envio de texto).
   def sent_format_metadata(message)
     return {} if metadata['delivery_format'].blank?
 
-    { 'delivery_format' => message.content_attributes.to_h['crm_follow_up_format'] || 'texto' }
+    sent = message.content_attributes.to_h['crm_follow_up_format'] || 'texto'
+    return { 'delivery_format' => sent } if sent == metadata['delivery_format']
+
+    { 'delivery_format' => sent, 'delivery_format_reason' => 'mudou_no_envio' }
   end
 end

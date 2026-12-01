@@ -56,4 +56,11 @@ RSpec.describe Crm::FollowUps::MessageSender do
     expect(result.status).not_to eq(:sent)
     expect(conversation.messages.outgoing.joins(:attachments)).to be_empty
   end
+
+  it 'records that a voice touch changed to text at sending time' do
+    message = described_class.new(follow_up: follow_up).perform.message
+
+    expect(message.content_attributes['crm_follow_up_format']).to eq('texto')
+    expect(follow_up.reload.metadata).to include('delivery_format' => 'texto', 'delivery_format_reason' => 'mudou_no_envio')
+  end
 end

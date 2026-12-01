@@ -15,7 +15,7 @@ const props = defineProps({
 const { t } = useI18n();
 const avisaEquipe = computed(() => props.retorno.mode === 'ai_reminder');
 // #3298 — "do jeito do cliente": a Ana de exemplo manda áudio e recebe áudio.
-const formato = computed(() => props.retorno.format || 'cliente');
+const formato = computed(() => props.retorno.format || 'texto');
 const anaEmAudio = computed(() => formato.value === 'cliente');
 const retornoEmAudio = computed(() => formato.value !== 'texto');
 

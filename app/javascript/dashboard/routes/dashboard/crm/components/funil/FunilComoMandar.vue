@@ -9,7 +9,7 @@ defineProps({
   vozPronta: { type: Boolean, default: true },
 });
 
-const formato = defineModel({ type: String, default: 'cliente' });
+const formato = defineModel({ type: String, default: 'texto' });
 
 const { t } = useI18n();
 const R = 'CRM_FUNIL.RETORNO.FORMATO';
