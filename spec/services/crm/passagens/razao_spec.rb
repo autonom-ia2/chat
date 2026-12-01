@@ -88,7 +88,8 @@ RSpec.describe Crm::Passagens::Razao do
     conversa = conversa_do_robo
     automacao = create(:autonomia_automacao, account: account, nome: 'Atribuir à dona', ligada_por: admin)
     versao = create(:autonomia_automacao_versao, automacao: automacao, numero: 1)
-    execucao = create(:autonomia_automacao_execucao, versao: versao, evento: 'card.etapa_mudou')
+    execucao = create(:autonomia_automacao_execucao, versao: versao, chave_gatilho: 'card.etapa_mudou',
+                                                     evento: 'card.etapa_mudou:42:2026-12-01T17:02:47Z')
     Current.user = admin
 
     Autonomia::Automacao::Ato.da(automacao.id, execucao_id: execucao.id) { atribuir(conversa, ana) }
