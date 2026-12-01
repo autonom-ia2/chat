@@ -111,11 +111,8 @@ class Autonomia::Agents::Tools::Native::InsuranceQuoteProposal < Autonomia::Agen
     conversa = delivery&.conversation
     return error(SEM_CONTEXTO) if conversa.nil?
 
-    escolha = Resultado.escolha(conversa.id, params, especialista, exigir: true)
-    return escolha.pergunta if escolha.pergunta
-
-    @resultado = Resultado.da_conversa(conversa.id, faixa: escolha.faixa)
-    return SEM_COTACAO if @resultado.nil?
+    sem_leitura = ler_a_cotacao(conversa)
+    return sem_leitura if sem_leitura
 
     codigos = @resultado.codigos_do_nome(params['seguradora'])
     return qual if codigos.empty?
@@ -124,6 +121,19 @@ class Autonomia::Agents::Tools::Native::InsuranceQuoteProposal < Autonomia::Agen
   end
 
   private
+
+  # Lê a cotação de que o modelo fala em `@resultado`. -> o texto ao modelo quando não há o que ler: a pergunta "de
+  # qual?", nenhuma cotação, ou a cotação de outro dia (chat#3294), cuja proposta leva um preço que já não vale. nil
+  # quando há.
+  def ler_a_cotacao(conversa)
+    escolha = Resultado.escolha(conversa.id, params, especialista, exigir: true)
+    return escolha.pergunta if escolha.pergunta
+
+    @resultado = Resultado.da_conversa(conversa.id, faixa: escolha.faixa)
+    return SEM_COTACAO if @resultado.nil?
+
+    @resultado.aviso_de_vencida(Resultado::SEM_PROPOSTA_VENCIDA) if @resultado.vencida?
+  end
 
   # DUAS SEGURADORAS COM O MESMO NOME NA COTAÇÃO (revisão da chat#718): a lista não as separa, e devolvê-la faria o
   # modelo chamar de novo com o mesmo nome até acabar as rodadas. Vale a que fez proposta, e se as duas fizeram, as

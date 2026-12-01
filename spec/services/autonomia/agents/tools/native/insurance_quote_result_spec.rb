@@ -21,6 +21,10 @@ RSpec.describe Autonomia::Agents::Tools::Native::InsuranceQuoteResult do
 
   around { |example| with_modified_env(INSURANCE_QUOTING_ENABLED: 'true') { example.run } }
 
+  # PREÇO SÓ VALE NO DIA (chat#3294): as cotações destes exemplos nascem minutos antes de agora, e perto da meia-noite
+  # cairiam no dia anterior. O relógio fica no meio do dia.
+  before { travel_to Time.zone.now.change(hour: 12) }
+
   def cotou(code, name, amount)
     { 'insurer' => { 'code' => code, 'name' => name }, 'status' => 'quoted',
       'premium' => { 'amount' => amount, 'currency' => 'BRL', 'basis' => 'total',
@@ -593,6 +597,31 @@ RSpec.describe Autonomia::Agents::Tools::Native::InsuranceQuoteResult do
       expect(schema.to_json).not_to include('anyOf')
       expect(schema[:strict]).to be(true)
       expect(schema[:parameters][:additionalProperties]).to be(false)
+    end
+  end
+
+  # PREÇO SÓ VALE NO DIA (chat#3294): no teste real da moto, o pedido repetido 27 dias depois foi respondido com os
+  # preços da cotação velha, como se fossem de hoje.
+  describe 'a cotação de outro dia' do
+    before { cotacao_com(status: 'done', criada: 2.days.ago) }
+
+    it 'não devolve preço nem seguradora, e manda cotar de novo' do
+      texto = ao_modelo
+
+      expect(texto).to include('preço de cotação só vale no dia em que saiu', 'cote de novo agora com cotar_seguro')
+      expect(texto).not_to include('Porto Seguro', 'Allianz', 'R$')
+      expect(delivery.resultado_do_turno.seguradoras).to be_empty
+      expect(Autonomia::Agents::ConferenciaDePrecos.valores(delivery.resultado_do_turno.texto)).to be_empty
+    end
+
+    it 'sai da referência da conferência da fala: valor dela escrito sem leitura não passa' do
+      expect(described_class.referencia_guardada(conversation.id, agent: agent)).to be_nil
+    end
+
+    it 'a cotação de hoje, ao lado dela, é a que se lê' do
+      cotacao_com(status: 'done', criada: 1.minute.ago)
+
+      expect(ao_modelo).to include('Porto Seguro fez proposta')
     end
   end
 end

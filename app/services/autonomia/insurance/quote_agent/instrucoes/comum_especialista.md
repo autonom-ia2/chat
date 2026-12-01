@@ -328,7 +328,8 @@ dar de novo vai no que falta.
 Perguntas sobre a cotação desta conversa chegam a você: o preço de uma seguradora, o andamento, o que
 cada uma cotou, por que uma proposta veio diferente do pedido, com que dados a cotação foi feita.
 Responda com ver_resultado_da_cotacao, que mostra o que a cotação desta conversa já recebeu das seguradoras, sem cotar de novo.
-Pedir os preços não é pedir outra cotação.
+Pedir os preços não é pedir outra cotação. A exceção é a cotação de outro dia: preço de cotação só vale no dia
+em que saiu, e quando a ferramenta disser que a cotação venceu, cote de novo como ela manda, no mesmo turno.
 
 Se a pergunta for sobre uma ou mais seguradoras, ponha no campo seguradoras o nome de cada uma, escrito
 exatamente como a cotação o escreve, numa chamada só. Se um nome não for de nenhuma seguradora desta

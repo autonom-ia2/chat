@@ -26,6 +26,9 @@ RSpec.describe Autonomia::Agents::Tools::Native::InsuranceQuoteProposal do
   end
 
   before do
+    # PREÇO SÓ VALE NO DIA (chat#3294): as cotações destes exemplos nascem minutos antes de agora, e perto da
+    # meia-noite cairiam no dia anterior. O relógio fica no meio do dia.
+    travel_to Time.zone.now.change(hour: 12)
     enable_test_encryption!
     conexao_pronta
     allow(Autonomia::Insurance::Connector).to receive(:client).and_return(connector)
@@ -286,6 +289,17 @@ RSpec.describe Autonomia::Agents::Tools::Native::InsuranceQuoteProposal do
 
     it 'sem cotação na conversa: diz que não há cotação' do
       expect(pedir('Usebens')).to eq(described_class::SEM_COTACAO)
+    end
+
+    # PREÇO SÓ VALE NO DIA (chat#3294): a proposta da cotação de outro dia leva um preço que já não vale.
+    it 'a cotação é de outro dia: não pede ao portal, não manda nada, e diz que precisa cotar de novo' do
+      cotacao_da_conversa.update!(created_at: 2.days.ago)
+
+      ao_modelo = pedir('Usebens')
+
+      expect(ao_modelo).to include('só vale no dia em que saiu', 'Nada foi enviado ao cliente')
+      expect(connector).not_to have_received(:quote_proposal)
+      expect(mensagens_do_bot).to be_empty
     end
   end
 

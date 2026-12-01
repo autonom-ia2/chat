@@ -291,7 +291,7 @@ module ManualDoPrincipalResultado
 
   # UMA CONVERSA COM UMA COTAÇÃO ENCERRADA: Porto cotou, Sancor recusou pelo tipo do veículo. A conta NÃO tem
   # conexão com o portal, de propósito: a ferramenta de resultado responde sem ela.
-  def conversa_com_cotacao(status: 'done', cobertura: nil)
+  def conversa_com_cotacao(status: 'done', cobertura: nil, criada: Time.current)
     account = FactoryBot.create(:account, internal_attributes: { 'autonomia_insurance_enabled' => true })
     inbox = FactoryBot.create(:inbox, account: account)
     conversation = FactoryBot.create(:conversation, account: account, inbox: inbox)
@@ -304,7 +304,7 @@ module ManualDoPrincipalResultado
     guardado = Autonomia::Insurance::ResultadoPorSeguradora.unir({}, ofertas)
     Autonomia::Agents::ToolRun.create!(account: account, agent: agent, slug: COTACAO.slug, status: status,
                                        conversation_id: conversation.id, execution_key: SecureRandom.uuid, arguments: {},
-                                       handle: { 'quote_id' => 'q-1:1', COTACAO::RESULTADO_KEY => guardado })
+                                       handle: { 'quote_id' => 'q-1:1', COTACAO::RESULTADO_KEY => guardado }, created_at: criada)
     [agent, conversation]
   end
 
@@ -345,6 +345,14 @@ module ManualDoPrincipalResultado
       consultar(nil)
       !RESULTADO.async? && BUILDER::TOOLS_DO_ESPECIALISTA.include?(RESULTADO.slug) &&
         Autonomia::Agents::ToolRun.where(slug: [RESULTADO.slug]).none?
+    },
+    # A cotação de outro dia (chat#3294): nenhum preço nem seguradora ao modelo nem à conferência, e a ordem de cotar de
+    # novo, que o especialista cumpre porque cotar_seguro é dele.
+    'quando a ferramenta disser que a cotação venceu, cote de novo como ela manda, no mesmo turno.' => lambda {
+      ao_modelo, turno = consultar(nil, conversa_com_cotacao(criada: 2.days.ago))
+      ao_modelo.include?('cote de novo agora com cotar_seguro') && ao_modelo.exclude?('Porto Seguro') &&
+        turno.seguradoras.empty? && Autonomia::Agents::ConferenciaDePrecos.valores(turno.texto).empty? &&
+        BUILDER::TOOLS_DO_ESPECIALISTA.include?(COTACAO.slug)
     },
     # A ferramenta devolve ao modelo o valor com o período, e o registra no turno para a conferência (fatia 3).
     'Quem escreve os preços é você, com os dados que a ferramenta devolve.' => lambda {
@@ -670,7 +678,9 @@ RSpec.describe Autonomia::Insurance::QuoteAgent::Builder do
       # Paridade da jornada (`507f2eab…` -> `53a976b0…`, 25/09/2026): sai a crase de ver_resultado_da_cotacao.
       # Lista fechada, chat#718 (`53a976b0…` -> `bf8bf028…`, 25/09/2026): o campo seguradoras leva cada nome como a
       # cotação o escreve, e o nome fora da cotação volta com a lista para o especialista escolher. Promessas em PROMESSAS.
-      expect(Digest::MD5.hexdigest(secao)).to eq('bf8bf02841043f2402aa41de94891eec')
+      # Preço do dia, chat#3294 (`bf8bf028…` -> `ec21fc12…`, 01/12/2026, decisão do Rodrigo): pedir os preços não é
+      # pedir outra cotação, menos quando a cotação é de outro dia. Promessa nova em PROMESSAS.
+      expect(Digest::MD5.hexdigest(secao)).to eq('ec21fc126f655dac7cddcb9f3346c2f7')
     end
 
     it 'não escreve valor em reais nem introduz variável para substituir' do
