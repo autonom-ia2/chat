@@ -102,8 +102,7 @@ module Crm::Ai::ClassifierPrompt
       Avalie somente a evidência MAIS RECENTE: se o gatilho já foi atendido antes e depois disso o
       atendimento seguiu normalmente, NÃO classifique "transferir" de novo pelo mesmo trecho antigo.
       Quando o gatilho estiver vazio, use "o cliente pediu explicitamente um atendente humano".
-      NESTE E SOMENTE NESTE caso, should_handoff=true e preencha "reason" numa frase curta: o que do gatilho foi
-      atendido e quem disse o quê (o cliente ou o atendente) que mostra isso.
+      NESTE E SOMENTE NESTE caso, should_handoff=true e preencha um motivo curto em "reason".
     - "consultar": o handoff_trigger NÃO foi atendido, mas o cliente tem uma dúvida pontual que poderia precisar
       de um especialista (segue conversando com você). should_handoff=false.
     - "continuar": o handoff_trigger NÃO foi atendido e o atendimento segue normal (padrão). should_handoff=false.
