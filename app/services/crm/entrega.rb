@@ -31,8 +31,9 @@ class Crm::Entrega
   PEDIDO_DO_ROBO = %w[robo_pediu n8n].freeze
 
   # `pedido`: o que a IA do CRM pediu, quando é ela que chama (`sugestao`: o nome que ela sugeriu, para a regra
-  # "direto"; `razao`: o motivo dela, para a linha do tempo do card). `quem_passou`: o robô que está passando, na
-  # passagem do robô (ConversationBotHandoff#bot_handoff!), que pode ser o da caixa quando a conversa não tinha robô.
+  # "direto"; `razao` e `gatilho`: o porquê, #3299, que atravessa a espera e vai para o card e a passagem,
+  # Crm::Passagens::Razao::Pedido). `quem_passou`: o robô que está passando, na passagem do robô
+  # (ConversationBotHandoff#bot_handoff!), que pode ser o da caixa quando a conversa não tinha robô.
   # `dono`: a pessoa a quem a conversa é dirigida (o dono do card, R13 do #1150), se está na fila de quem cuida (ver
   # #fila). Sem regra no funil, a conversa espera por ela (a marca guarda o dono para a próxima tentativa); com regra, ela
   # recebe (ou é convidada) quando está online, e nem o agente de IA da regra entra; offline, a regra decide, inclusive
@@ -50,7 +51,7 @@ class Crm::Entrega
     @origem = origem.to_s
     @card = card
     @sugestao = pedido[:sugestao]
-    @razao = pedido[:razao]
+    @porque = Crm::Passagens::Razao::Pedido.new(conversation.account, @motivo, pedido[:razao], pedido[:gatilho])
     @quem_passou = quem_passou
     @dono = Crm::Entrega::Dono.new(conversation: conversation, pessoa: dono, excluir: excluir)
   end
@@ -210,7 +211,7 @@ class Crm::Entrega
     anotar_passagem(plano)
     return resultado(:nada, nada('falhou_atribuir')) unless atribuir(plano.pessoa, gravar)
 
-    registro(plano)&.entregue!(plano.pessoa, razao: @razao)
+    registro(plano)&.entregue!(plano.pessoa, razao: @porque.razao)
     resultado(:entregue, plano)
   end
 
@@ -228,7 +229,7 @@ class Crm::Entrega
     vencido = Crm::Entrega::AvisoSemNinguem.vencido?(@conversation, plano)
     falha = vencido ? Crm::Entrega::AvisoSemNinguem::FALHA : plano.motivo
     Marca.marcar(@conversation, modo: Marca::SEGURANDO, motivo: @motivo, falha: falha, sugestao: @sugestao, dono: @dono.dirigido,
-                                card: (plano.card if @pelo_card))
+                                card: (plano.card if @pelo_card), **@porque.marca)
     Crm::Entrega::AvisoSemNinguem.new(conversation: @conversation, card: plano.card).avisar! if vencido
     @conversation.save! if gravar && @conversation.changed?
     Resultado.new(status: :segurando, motivo: falha, card: plano.card)
@@ -243,8 +244,8 @@ class Crm::Entrega
     return segurar(Plano.new(acao: :segurar, card: plano.card, settings: plano.settings, motivo: falha), gravar) if falha
 
     convite_como_passagem!(plano)
-    ate = Time.current + plano.settings[:invite_ttl_seconds].to_i.seconds
-    Marca.marcar(@conversation, modo: Marca::CONVITE, motivo: @motivo, ate: ate, convidado: plano.pessoa, card: (plano.card if @pelo_card))
+    Marca.marcar(@conversation, modo: Marca::CONVITE, motivo: @motivo, ate: Time.current + plano.settings[:invite_ttl_seconds].to_i.seconds,
+                                convidado: plano.pessoa, card: (plano.card if @pelo_card), **@porque.marca)
     @conversation.save! if gravar && @conversation.changed?
     resultado(:convidado, plano)
   end
@@ -260,7 +261,7 @@ class Crm::Entrega
       end
       raise ActiveRecord::Rollback unless Crm::Ai::HandoffInviter.new(conversation: @conversation, agent: plano.pessoa, idempotente: true).perform
 
-      registro.convidado!(plano.pessoa, razao: @razao)
+      registro.convidado!(plano.pessoa, razao: @porque.razao)
       falha = nil
     end
     falha
@@ -271,7 +272,7 @@ class Crm::Entrega
   # (ConversationBotHandoff#bot_handoff!). Quem pediu: o robô, quando foi ele (pediu a passagem, ou o agente externo pelo
   # toggle); senão a pessoa logada ou o sistema (a IA do CRM, a triagem, o robô desligado).
   def anotar_passagem(plano)
-    Crm::Passagens.anotar(card: plano.card, pedida_por: PEDIDO_DO_ROBO.include?(@motivo) ? @quem_atendia : nil)
+    Crm::Passagens.anotar(card: plano.card, pedida_por: PEDIDO_DO_ROBO.include?(@motivo) ? @quem_atendia : nil, **@porque.passagem)
   end
 
   # O convite não atribui (o listener não vê troca): é a única passagem para pessoa gravada aqui (#1606, aprovado pelo
@@ -279,7 +280,7 @@ class Crm::Entrega
   def convite_como_passagem!(plano)
     pediu = PEDIDO_DO_ROBO.include?(@motivo) ? @quem_atendia : nil
     Crm::Passagens.registrar!(conversation: @conversation, de: @quem_atendia, para: plano.pessoa, pedida_por: pediu,
-                              motivo: Crm::Passagens::CONVITE, card: plano.card)
+                              motivo: Crm::Passagens::CONVITE, card: plano.card, **@porque.passagem)
   rescue ActiveRecord::ActiveRecordError, ArgumentError => e
     Rails.logger.error("[crm][passagem] nao_registrada evento=convite conversa=#{@conversation.id} erro=#{e.class}")
   end

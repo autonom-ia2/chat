@@ -177,7 +177,7 @@ class Crm::Ai::HandoffDrainJob < ApplicationJob
     return if Crm::Entrega::ConviteVencido.espacar?(marca)
 
     card = Crm::Entrega::Marca.card(conversation)
-    Crm::Entrega.new(conversation: conversation, motivo: marca['motivo'], origem: 'fila', pedido: { sugestao: marca['sugestao'] },
+    Crm::Entrega.new(conversation: conversation, motivo: marca['motivo'], origem: 'fila', pedido: Crm::Entrega::Marca.pedido(marca),
                      dono: dono_da_marca(conversation, marca), card: card, pelo_card: card.present?, excluir: marca['venceram'])
                 .call.tap { |resultado| nota_do_aviso(conversation, marca, resultado) }
   end

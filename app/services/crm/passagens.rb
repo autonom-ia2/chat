@@ -40,7 +40,8 @@ module Crm::Passagens
 
   # A assinatura (de:, para:, oito palavras-chave) é o contrato fixado com o #1593 e o Agentes IA.
   # rubocop:disable Naming/MethodParameterName, Metrics/ParameterLists
-  def registrar!(conversation:, de:, para:, pedida_por:, motivo:, card: nil, message_id: nil, transfer_id: nil)
+  # #3299: `razao` e `detalhes`, o porquê (Crm::Passagens::Razao); sem frase de quem chama, a frase fixa do motivo.
+  def registrar!(conversation:, de:, para:, pedida_por:, motivo:, card: nil, message_id: nil, transfer_id: nil, razao: nil, detalhes: nil)
     destino = ponta(para, conversation.account)
     raise ArgumentError, 'passagem sem destino' if destino.nil?
 
@@ -48,7 +49,8 @@ module Crm::Passagens
     return if origem&.mesma?(destino)
 
     pedido = { motivo: motivo&.to_s, transfer_id: transfer_id&.to_s, message_id: message_id || ultima_do_cliente(conversation),
-               **colunas('pedida_por', ponta(pedida_por, conversation.account)) }
+               **colunas('pedida_por', ponta(pedida_por, conversation.account)),
+               **Crm::Passagens::Razao.colunas(conversation.account, motivo, razao, detalhes) }
     gravar!(conversation, origem, destino, card, pedido)
   end
   # rubocop:enable Naming/MethodParameterName, Metrics/ParameterLists
@@ -91,15 +93,18 @@ module Crm::Passagens
   # diz ao listener que o PassarParaIa já gravou a troca para a IA. pedida_por: só quando não é a pessoa logada (o robô
   # que pediu a passagem). Reentrante: o bloco de dentro vale até sair.
   def com_motivo(motivo, card: nil, pedida_por: nil, &)
-    Crm::Passagens::Contexto.set(motivo: motivo.to_s, card: card, pedida_por: pedida_por, &)
+    Crm::Passagens::Contexto.set(motivo: motivo.to_s, card: card, pedida_por: pedida_por, razao: nil, detalhes: nil, &)
   end
 
-  # A Entrega só sabe o card do assunto e quem pediu depois de planejar, já dentro do bloco (e antes de gravar).
-  def anotar(card:, pedida_por: nil)
+  # A Entrega só sabe o card do assunto e quem pediu depois de planejar, já dentro do bloco (e antes de gravar). #3299: e o
+  # porquê, quando o pedido trouxe um (o gatilho do funil atendido).
+  def anotar(card:, pedida_por: nil, razao: nil, detalhes: nil)
     return if Crm::Passagens::Contexto.motivo.blank?
 
     Crm::Passagens::Contexto.card = card
     Crm::Passagens::Contexto.pedida_por = pedida_por if pedida_por
+    Crm::Passagens::Contexto.razao = razao if razao.present?
+    Crm::Passagens::Contexto.detalhes = detalhes if detalhes.present?
   end
 
   def ultima_aberta(conversation)

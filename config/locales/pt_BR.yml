@@ -733,6 +733,27 @@ pt_BR:
       com_quem_ligou: 'Automação «%{nome}» · ligada por %{user_name}'
       sem_quem_ligou: 'Automação «%{nome}»'
   crm:
+    # #3299: o porquê interno de cada passagem para pessoa (registro de passagens e linha do tempo do card; nunca vai ao cliente).
+    passagens:
+      gatilho_vazio: 'O cliente pediu explicitamente um atendente (o funil não tem gatilho de passagem escrito)'
+      razoes:
+        robo_desligado: 'A agente de IA saiu da caixa e a conversa voltou para a equipe'
+        robo_pediu: 'A agente de IA pediu uma pessoa'
+        n8n: 'O robô externo passou a conversa para a equipe'
+        ia_crm: 'O gatilho de passagem do funil foi atendido'
+        triagem: 'A conversa saiu da triagem'
+        outro_canal: 'O cliente voltou por outro canal'
+        reabertura: 'O cliente reabriu a conversa'
+        assunto: 'A conversa mudou para um assunto de outra pessoa'
+        contratado_pausado: 'A agente contratada foi pausada'
+        comentario: 'Resposta a um comentário de anúncio'
+        recuperacao_falhou: 'A agente de IA não conseguiu ler uma mensagem do cliente'
+        recuperacao_tarde: 'Uma mensagem do cliente foi lida tarde demais'
+        rodizio: 'Rodízio da caixa'
+        escalada: 'Ninguém pegou o convite a tempo e a conversa foi escalada'
+        convite: 'O gatilho de passagem do funil foi atendido'
+        automacao: 'Automação "%{nome}"'
+        automacao_com_gatilho: 'Automação "%{nome}" (gatilho: %{gatilho})'
     # #2096: o card mantido sem dado pessoal depois que o contato foi excluído (LGPD), e os retornos e reuniões dele.
     cards:
       anonimizado:

@@ -116,7 +116,7 @@ module Autonomia::Automacao::Cobertura
       next unless ainda_com_a_ia?(cobertura, conversa)
       next fica_com_a_ia(cobertura, conversa, motivo) unless ve_a_conversa?(pessoa_id, conversa)
 
-      ::Autonomia::Automacao::Ato.da(cobertura.automacao_id) do
+      ::Autonomia::Automacao::Ato.da(cobertura.automacao_id, execucao_id: cobertura.execucao_id) do
         ::Conversations::AssignmentService.new(conversation: conversa, assignee_id: pessoa_id).perform
       end
       registrar(cobertura, 'ok', motivo, 'pessoa_id' => pessoa_id, 'conversa_id' => conversa.id)
