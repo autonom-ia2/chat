@@ -199,6 +199,20 @@ RSpec.describe 'CRM AI settings API', type: :request do
     end
   end
 
+  it 'starts new pipelines on the customer way and keeps pipelines from before the voice on text' do
+    account, admin = create_account_and_user
+    pipeline, = create_crm_pipeline(account: account, user: admin)
+    expect(Crm::Ai::Config.auto_followup_settings(pipeline)[:format]).to eq('cliente')
+
+    # Funil de antes do áudio: retorno já ligado, sem a escolha gravada.
+    pipeline.update!(metadata: { 'ai' => { 'auto_followup' => { 'enabled' => true, 'allowed_days' => [1, 2, 3, 4, 5] } } })
+    expect(Crm::Ai::Config.auto_followup_settings(pipeline)[:format]).to eq('texto')
+
+    path = "/api/v1/accounts/#{account.id}/crm/pipelines/#{pipeline.id}/ai_settings"
+    patch path, params: { ai_settings: { auto_followup: { enabled: false } } }, headers: auth_headers(admin), as: :json
+    expect(pipeline.reload.metadata.dig('ai', 'auto_followup', 'format')).to eq('texto')
+  end
+
   it 'preserves legacy all-week schedules and defaults new pipelines to weekdays' do
     account, admin = create_account_and_user
     pipeline, = create_crm_pipeline(account: account, user: admin)

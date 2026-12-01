@@ -20,6 +20,7 @@ const config = () => ({
     allowed_days: [1, 2, 3, 4, 5],
     quiet_hours: { start: 8, end: 20, tz: 'contact' },
     tone_instructions: 'Retome apenas pendências reais.',
+    format: 'cliente',
   },
 });
 const render = async (locale = 'en', detalhe = true, payload = config()) => {
@@ -109,7 +110,16 @@ describe('AI follow-up settings', () => {
   });
 
   // #3298 — como o retorno sai.
-  it('starts on the customer way, saves the chosen format and hides it in reminder mode', async () => {
+  it('shows the saved format, saves the chosen one and hides it in reminder mode', async () => {
+    const antigo = config();
+    delete antigo.auto_followup.format;
+    const semEscolha = await render('en', true, antigo);
+    // Funil de antes do áudio, sem escolha gravada: fica em texto.
+    expect(semEscolha.get('[data-formato="texto"] input').element.checked).toBe(
+      true
+    );
+    semEscolha.unmount();
+
     const wrapper = await render();
     expect(wrapper.get('[data-formato="cliente"] input').element.checked).toBe(
       true

@@ -48,10 +48,13 @@ module Crm
         'intervals_hours' => [20, 72, 168],
         'quiet_hours' => { 'start' => 8, 'end' => 20, 'tz' => 'contact' },
         'tone_instructions' => '',
-        # #3298 — como o retorno sai: 'cliente' (áudio para quem conversa por áudio), 'texto' ou 'audio'.
-        'format' => 'cliente'
+        # #3298 — como o retorno sai: 'cliente' (áudio para quem conversa por áudio), 'texto' ou 'audio'. Sem escolha
+        # gravada, texto: o funil que já mandava retorno antes do áudio continua como estava (decisão do Rodrigo, 01/12).
+        'format' => 'texto'
       }.freeze
       AUTO_FOLLOWUP_FORMATS = %w[cliente texto audio].freeze
+      # O funil criado depois do áudio já nasce "do jeito do cliente" (Crm::Pipeline#initialize_followup_days).
+      NEW_PIPELINE_FOLLOWUP_FORMAT = 'cliente'.freeze
 
       # DETECÇÃO DE RETORNO POR DATA ("me liga terça que vem") — o classificador (que já lê TODA
       # mensagem) também extrai um pedido de retorno com data/hora; quando concreto e confiável, cria um

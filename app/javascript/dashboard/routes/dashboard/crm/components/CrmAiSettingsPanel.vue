@@ -55,8 +55,8 @@ const form = reactive({
     intervalsHours: [20, 72, 168],
     quietHours: { start: 8, end: 20, tz: 'contact' },
     toneInstructions: '',
-    // #3298 — como sai: do jeito do cliente, sempre texto ou sempre áudio.
-    format: 'cliente',
+    // #3298 — como sai: do jeito do cliente, sempre texto ou sempre áudio. Funil sem escolha gravada fica em texto.
+    format: 'texto',
   },
 });
 
@@ -263,7 +263,7 @@ const loadSettings = async () => {
         tz: followup.quiet_hours?.tz || 'contact',
       },
       toneInstructions: followup.tone_instructions || '',
-      format: followup.format || 'cliente',
+      format: followup.format || 'texto',
     };
     voiceReady.value = payload.voice_ready !== false;
     syncIntervals();
