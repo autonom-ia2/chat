@@ -3,9 +3,10 @@ require 'rails_helper'
 RSpec.describe Conversation, type: :model do
   describe '#can_reply?' do
     it 'returns false for a conversation whose inbox was already removed' do
-      conversation = build(:conversation, inbox: nil)
+      conversation = create(:conversation)
+      conversation.inbox.delete
 
-      expect(conversation.can_reply?).to be(false)
+      expect(conversation.reload.can_reply?).to be(false)
     end
   end
 
