@@ -88,15 +88,16 @@ RSpec.describe Crm::Passagens::Razao do
     conversa = conversa_do_robo
     automacao = create(:autonomia_automacao, account: account, nome: 'Atribuir à dona', ligada_por: admin)
     versao = create(:autonomia_automacao_versao, automacao: automacao, numero: 1)
-    execucao = create(:autonomia_automacao_execucao, versao: versao, evento: 'card.etapa_mudou')
+    execucao = create(:autonomia_automacao_execucao, versao: versao, chave_gatilho: 'card.entrou_na_etapa',
+                                                     evento: 'card.entrou_na_etapa:42:2026-12-01T17:02:47Z')
     Current.user = admin
 
     Autonomia::Automacao::Ato.da(automacao.id, execucao_id: execucao.id) { atribuir(conversa, ana) }
 
     registro = passagem(conversa)
     expect(registro).to have_attributes(motivo: 'automacao', pedida_por_type: nil, pedida_por_id: nil)
-    expect(registro.razao).to eq(I18n.t('crm.passagens.razoes.automacao_com_gatilho', nome: 'Atribuir à dona', gatilho: 'card.etapa_mudou'))
-    expect(registro.detalhes).to include('automacao_id' => automacao.id, 'execucao_id' => execucao.id, 'gatilho' => 'card.etapa_mudou')
+    expect(registro.razao).to eq(I18n.t('crm.passagens.razoes.automacao_com_gatilho', nome: 'Atribuir à dona', gatilho: 'card.entrou_na_etapa'))
+    expect(registro.detalhes).to include('automacao_id' => automacao.id, 'execucao_id' => execucao.id, 'gatilho' => 'card.entrou_na_etapa')
   end
 
   it 'a automação antiga do Chatwoot: passagem da automação, com o nome da regra' do

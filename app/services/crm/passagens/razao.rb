@@ -83,7 +83,8 @@ module Crm::Passagens::Razao
 
   def automacao_nova(automacao_id, execucao_id)
     automacao = Autonomia::Automacao::Definicao.find_by(id: automacao_id)
-    gatilho = Autonomia::Automacao::Execucao.where(id: execucao_id).pick(:evento) if execucao_id
+    # O tipo do gatilho (`chave_gatilho`, ex.: 'conversa.criada'); `evento` é a chave de deduplicação (tipo:id:hora).
+    gatilho = Autonomia::Automacao::Execucao.where(id: execucao_id).pick(:chave_gatilho) if execucao_id
     { razao: frase_da_automacao(automacao&.nome, gatilho),
       detalhes: { 'automacao_id' => automacao_id, 'execucao_id' => execucao_id, 'gatilho' => gatilho }.compact }
   end
