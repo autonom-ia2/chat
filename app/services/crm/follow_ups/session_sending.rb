@@ -1,22 +1,12 @@
-# O que o MessageSender manda dentro da janela de conversa: o texto livre e, no retorno automático, a mensagem de voz
-# (#3298), cujos bytes chegam prontos do AutoFollowupRunner (VoiceDelivery).
+# As peças do que o MessageSender manda dentro da janela de conversa: o texto livre e, no retorno automático, a
+# mensagem de voz (#3298), cujos bytes chegam prontos do AutoFollowupRunner (VoiceDelivery). Os envios em si ficam no
+# MessageSender, junto da marca do follow-up.
 module Crm::FollowUps::SessionSending
   private
 
-  def create_session_message(conversation, sender)
-    Messages::MessageBuilder.new(
-      sender,
-      conversation,
-      ActionController::Parameters.new(
-        content: metadata['message_body'].to_s.strip,
-        private: false,
-        content_attributes: session_content_attributes
-      )
-    ).perform
-  end
-
-  def session_content_attributes
-    marks = follow_up_marks.merge(format_mark)
+  # As marcas do texto livre além da marca do follow-up (que o MessageSender põe, para a guarda #1669 enxergá-la).
+  def session_marks
+    marks = format_mark
     # Só marca o transporte quando o texto realmente depende do Híbrido (a janela oficial pode ter reaberto até o envio).
     return marks unless whatsapp_api_requested? && !whatsapp_window.can_send_session_message?
 
@@ -28,19 +18,13 @@ module Crm::FollowUps::SessionSending
     @voice.present? && whatsapp_window.can_send_session_message?
   end
 
-  # #3298: mensagem só de voz, com o mesmo remetente do texto. O anexo vai montado antes do save (o envio pelo canal
-  # dispara nos callbacks da Message outgoing); `is_voice_message` faz o provedor mandar como mensagem de voz, o mesmo
-  # contrato da resposta em voz do agente (Operate::Responder).
-  def create_voice_message(conversation, sender)
-    message = conversation.messages.new(
-      account_id: conversation.account_id, inbox_id: conversation.inbox_id, message_type: :outgoing,
-      sender: sender, content: '', private: false,
-      content_attributes: follow_up_marks.merge(crm_follow_up_format: 'audio')
-    )
-    message.attachments.new(account_id: conversation.account_id, file_type: :audio, meta: voice_meta).tap do |att|
+  # #3298: o anexo de voz, montado antes do save (o envio pelo canal dispara nos callbacks da Message outgoing).
+  # `is_voice_message` faz o provedor mandar como mensagem de voz, o mesmo contrato da resposta em voz do agente
+  # (Operate::Responder).
+  def attach_voice(message)
+    message.attachments.new(account_id: message.account_id, file_type: :audio, meta: voice_meta).tap do |att|
       att.file.attach(io: StringIO.new(@voice), filename: 'retorno.ogg', content_type: 'audio/ogg')
     end
-    message.save!
     message
   end
 

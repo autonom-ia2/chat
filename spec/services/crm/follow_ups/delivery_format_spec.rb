@@ -100,17 +100,18 @@ RSpec.describe Crm::FollowUps::DeliveryFormat do
   end
 
   it 'sends text when someone of the team is responsible for the conversation' do
+    # Antes do áudio: o anexo de teste não tem arquivo, e a atualização da conversa transmite as mensagens.
+    conversation.update!(assignee: user)
     agent_reply
     customer_audio
-    conversation.update!(assignee: user)
 
     expect(decide(setting: 'audio')).to have_attributes(format: 'texto', reason: 'pessoa_na_conversa')
   end
 
   it 'sends text while the conversation waits for someone of the team' do
+    conversation.update!(additional_attributes: { Conversation::BOT_HANDOFF_WAITING_SINCE_KEY => Time.current.iso8601 })
     agent_reply
     customer_audio
-    conversation.update!(additional_attributes: { Conversation::BOT_HANDOFF_WAITING_SINCE_KEY => Time.current.iso8601 })
 
     expect(decide(setting: 'audio')).to have_attributes(format: 'texto', reason: 'pessoa_na_conversa')
   end

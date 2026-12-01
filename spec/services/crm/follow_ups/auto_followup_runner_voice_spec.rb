@@ -69,7 +69,7 @@ RSpec.describe Crm::FollowUps::AutoFollowupRunner do
 
     expect(result.status).to eq(:sent)
     expect(speech).to have_received(:synthesize).with(composition['message_body'], voice: 'marin', instructions: kind_of(String))
-    message = follow_up.conversation.messages.outgoing.reorder(:created_at).last
+    message = follow_up.conversation.messages.outgoing.reorder(:created_at, :id).last
     expect(message.attachments.sole).to be_audio
     expect(message.attachments.sole.meta).to include('transcribed_text' => composition['message_body'])
     expect(message.content_attributes['crm_follow_up_format']).to eq('audio')
@@ -83,7 +83,7 @@ RSpec.describe Crm::FollowUps::AutoFollowupRunner do
     result = described_class.new(follow_up: follow_up, now: Time.current).perform
 
     expect(result.status).to eq(:sent)
-    message = follow_up.conversation.messages.outgoing.reorder(:created_at).last
+    message = follow_up.conversation.messages.outgoing.reorder(:created_at, :id).last
     expect(message.content).to eq(composition['message_body'])
     expect(message.attachments).to be_empty
     expect(follow_up.reload.metadata).to include('delivery_format' => 'texto', 'delivery_format_reason' => 'falha_no_audio')
