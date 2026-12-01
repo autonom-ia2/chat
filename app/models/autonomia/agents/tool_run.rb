@@ -102,11 +102,8 @@ class Autonomia::Agents::ToolRun < ApplicationRecord
   # #1430: a execução de uma consulta HTTP em segundo plano (a ferramenta da linha, a chave, o resultado e quem entrega).
   include ConsultaHttp
 
-  # Por quanto tempo uma consulta ENCERRADA com entrega ainda conta como "este pedido já foi feito".
-  # Depois disso, repetir os mesmos dados é um pedido novo (o preço muda; a cotação do portal vence).
-  # É decisão registrada, não medida: o plano fala em "última execução" sem prazo; sem prazo, dados
-  # idênticos ficariam barrados para sempre na conversa.
-  PEDIDO_VALE_POR = 24.hours
+  # Até quando o mesmo pedido vale, e o dia da abertura (chat#3294): `PEDIDO_VALE_POR` mora lá.
+  include ValidadeDoPedido
 
   # Abre uma execução para (conversa, ferramenta), substituindo a que estiver viva.
   #
@@ -169,7 +166,7 @@ class Autonomia::Agents::ToolRun < ApplicationRecord
 
   # A ÚLTIMA execução desta ferramenta na conversa, se ela AINDA CONTA como pedido feito e tem os
   # mesmos dados (entrega 10). Conta: a que está rodando; e a que encerrou com algo entregue ou com
-  # resultado guardado (`conta_como_pedido?`) há menos de `PEDIDO_VALE_POR`. NÃO conta: supersedida,
+  # resultado guardado (`conta_como_pedido?`) enquanto a ferramenta disser que o pedido vale. NÃO conta: supersedida,
   # descartada, bloqueada, falhada sem entrega e sem resultado guardado, nem
   # `pending` — repetir depois delas é tentar de novo, não duplicar. `pending` de propósito: uma
   # `pending` é uma aceitação que ainda não virou trabalho; quem chega depois com o mesmo pedido a
@@ -200,10 +197,12 @@ class Autonomia::Agents::ToolRun < ApplicationRecord
 
   # Encerrada com entrega aceita OU com resultado guardado (fatia 2 do #420), por união: a linha anterior
   # a esta versão, sem resultado guardado, continua contando pelo contador.
+  # Até quando vale é da ferramenta (`Native::Base.pedido_ainda_vale?`, chat#3294): a cotação de seguro conta só no dia
+  # em que foi aberta; as outras, `PEDIDO_VALE_POR` desde o encerramento.
   def conta_como_pedido?
     return true if running?
 
-    %w[done failed].include?(status) && (delivered_count.positive? || resultado_obtido?) && encerrada_em > PEDIDO_VALE_POR.ago
+    %w[done failed].include?(status) && (delivered_count.positive? || resultado_obtido?) && pedido_ainda_vale?
   end
 
   # -> a ferramenta desta execução diz que o handle tem resultado guardado (`Native::Base.resultado_guardado?`).

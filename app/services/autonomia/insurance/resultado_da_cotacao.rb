@@ -11,6 +11,15 @@ class Autonomia::Insurance::ResultadoDaCotacao
   # descartadas com o turno, barradas pelo operador, ou aceitas e ainda não despachadas.
   FORA = %w[superseded discarded blocked pending].freeze
   NENHUMA_AINDA = 'nenhuma até agora'.freeze
+  # A COTAÇÃO DE OUTRO DIA (chat#3294), ao modelo: o fato, e o que fazer, que muda com a ferramenta que leu. Quem lê o
+  # resultado é o especialista, que tem `cotar_seguro` e a entrada daquela cotação nas ÚLTIMAS COTAÇÕES; o cliente não
+  # precisa dizer nada de novo. A proposta não manda nada.
+  VENCIDA = 'A última cotação desta conversa é de %<data>s e venceu: preço de cotação só vale no dia em que saiu.'.freeze
+  COTE_DE_NOVO = 'Não use nenhum valor nem seguradora dela. Para dar preço, cote de novo agora com cotar_seguro, ' \
+                 'partindo da entrada dela e mudando só o que o cliente pediu, sem pedir de novo o que já está na ' \
+                 'conversa.'.freeze
+  SEM_PROPOSTA_VENCIDA = 'Nada foi enviado ao cliente. Para mandar a proposta com o preço de hoje, a cotação precisa ' \
+                         'ser feita de novo.'.freeze
   # O parâmetro das ferramentas que leem a cotação (`ver_resultado_da_cotacao`, `enviar_proposta_da_seguradora`): com
   # mais de um bem cotado na conversa (chat#612), é ele que diz de qual o cliente fala (`escolha`).
   PARAM_PRODUTO = { 'name' => 'produto', 'type' => 'string', 'required' => false,
@@ -149,6 +158,30 @@ class Autonomia::Insurance::ResultadoDaCotacao
   # não recebeu.
   def cotou?
     run.handle.to_h['quote_id'].present?
+  end
+
+  # PREÇO DE COTAÇÃO SÓ VALE NO DIA EM QUE SAIU (decisão do Rodrigo, 01/12/2026, chat#3294). No teste real da moto,
+  # a pessoa repetiu na mesma conversa o pedido de 27 dias antes, e a Lia respondeu com os preços daquela cotação
+  # como se fossem de hoje, sem cotar e sem comparativo. De outro dia (`ToolRun#do_dia?`, a mesma régua que deixa o
+  # mesmo pedido ser cotado de novo), ela não é lida como preço, e quem pediu cota de novo.
+  # A que ainda corre nunca vence, nem quando passa da meia-noite: o preço dela ainda está chegando. "Corre" aqui é a
+  # execução viva (`running?`), e não `correndo?`: a viva com o portal já fechado ainda conta como pedido feito
+  # (`ToolRun#conta_como_pedido?`), e se a leitura a desse como vencida, o especialista cotaria de novo e a cotação
+  # voltaria "este pedido já foi feito" até o `finish!` (revisão da chat#3294).
+  # -> a cotação encerrada é de outro dia, no fuso da conta?
+  def vencida?(agora = Time.current)
+    !run.running? && !run.do_dia?(agora)
+  end
+
+  # -> o aviso ao modelo de que a cotação venceu, com o dia dela no fuso da conta e o que fazer (`COTE_DE_NOVO`,
+  # `SEM_PROPOSTA_VENCIDA`).
+  def aviso_de_vencida(o_que_fazer)
+    "#{format(VENCIDA, data: run.dia_da_abertura.strftime('%d/%m/%Y'))} #{o_que_fazer}"
+  end
+
+  # -> os nomes que a fala pode citar: os da cotação, menos quando ela venceu (o aviso manda não usar nenhum).
+  def nomes_que_valem
+    vencida? ? [] : nomes
   end
 
   # -> a execução decidiu submeter e o número nunca chegou (`ToolRun#envio_incerto?`): a cotação pode existir

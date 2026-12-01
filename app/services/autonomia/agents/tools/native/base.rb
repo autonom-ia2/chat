@@ -136,6 +136,13 @@ class Autonomia::Agents::Tools::Native::Base
       false
     end
 
+    # ATÉ QUANDO UMA EXECUÇÃO ENCERRADA DESTA FERRAMENTA AINDA CONTA COMO "ESTE PEDIDO JÁ FOI FEITO" (entrega 10).
+    # Lido por `ToolRun#conta_como_pedido?`, sem instância. -> por padrão, encerrada há menos de
+    # `ToolRun::PEDIDO_VALE_POR`. A cotação de seguro responde pelo dia (chat#3294).
+    def pedido_ainda_vale?(run)
+      run.encerrada_em > ::Autonomia::Agents::ToolRun::PEDIDO_VALE_POR.ago
+    end
+
     # EM `strict: true` NÃO EXISTE CAMPO FORA DE `required`.
     #
     # A OpenAI recusa a chamada INTEIRA — não a ferramenta, a chamada — quando `required` não lista
