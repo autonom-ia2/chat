@@ -22,8 +22,8 @@ const config = () => ({
     tone_instructions: 'Retome apenas pendências reais.',
   },
 });
-const render = async (locale = 'en', detalhe = true) => {
-  CrmKanbanAPI.getAiSettings.mockResolvedValue({ data: { payload: config() } });
+const render = async (locale = 'en', detalhe = true, payload = config()) => {
+  CrmKanbanAPI.getAiSettings.mockResolvedValue({ data: { payload } });
   CrmKanbanAPI.updateAiSettings.mockImplementation(async (_id, body) => ({
     data: { payload: body.ai_settings },
   }));
@@ -105,6 +105,54 @@ describe('AI follow-up settings', () => {
     expect(pressedDays(wrapper)).toHaveLength(5);
     // #1384: sem aviso técnico nem selo por tentativa.
     expect(wrapper.text()).not.toContain('WhatsApp');
+    wrapper.unmount();
+  });
+
+  // #3298 — como o retorno sai.
+  it('starts on the customer way, saves the chosen format and hides it in reminder mode', async () => {
+    const wrapper = await render();
+    expect(wrapper.get('[data-formato="cliente"] input').element.checked).toBe(
+      true
+    );
+
+    await wrapper.get('[data-formato="audio"] input').setValue(true);
+    await wrapper.vm.saveSettings();
+    const [[, body]] = CrmKanbanAPI.updateAiSettings.mock.calls.slice(-1);
+    expect(body.ai_settings.auto_followup.format).toBe('audio');
+
+    await wrapper.get('input[value="ai_reminder"]').setValue(true);
+    expect(wrapper.find('[data-como-mandar]').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
+  it('warns that voice needs the account own AI key, and stays quiet on always-text', async () => {
+    const wrapper = await render('pt_BR', true, {
+      ...config(),
+      voice_ready: false,
+    });
+    expect(wrapper.get('[data-sem-chave]').text()).toContain(
+      'chave de IA da sua empresa'
+    );
+
+    await wrapper.get('[data-formato="texto"] input').setValue(true);
+    expect(wrapper.find('[data-sem-chave]').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
+  it('does not warn about the key when the account has its own', async () => {
+    const wrapper = await render('pt_BR', true, {
+      ...config(),
+      voice_ready: true,
+    });
+    expect(wrapper.find('[data-sem-chave]').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
+  it('says in the summary that the customer gets voice when they talk by voice', async () => {
+    const wrapper = await render('pt_BR', false);
+    expect(wrapper.get('[data-followup-como]').text()).toBe(
+      'Em áudio para quem manda áudio.'
+    );
     wrapper.unmount();
   });
 

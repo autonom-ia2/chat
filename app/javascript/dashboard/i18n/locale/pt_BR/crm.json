@@ -5860,7 +5860,32 @@
       "DEPOIS_EXEMPLO": "Ex.: “Pode me chamar na sexta?” vira um lembrete na sexta, às 9h.",
       "SEM_RESPOSTA_POR": "Sem resposta por",
       "DEPOIS_PEDIDO": "“Pode me chamar na sexta?”",
-      "TEXTO_ATENDER": "O cliente fica sabendo do andamento, e ninguém fica sem resposta."
+      "TEXTO_ATENDER": "O cliente fica sabendo do andamento, e ninguém fica sem resposta.",
+      "FORMATO": {
+        "TITULO": "Como mandar",
+        "RECOMENDADO": "Recomendado",
+        "OPCOES": {
+          "cliente": {
+            "TITULO": "Do jeito do cliente",
+            "TEXTO": "Áudio para quem manda áudio. Texto para quem escreve."
+          },
+          "texto": {
+            "TITULO": "Sempre texto",
+            "TEXTO": "Mensagem escrita para todos."
+          },
+          "audio": {
+            "TITULO": "Sempre áudio",
+            "TEXTO": "Mensagem de voz sempre que der, até para quem escreve."
+          }
+        },
+        "QUANDO_TEXTO": "Às vezes vai em texto mesmo assim: quando alguém da equipe está na conversa, quando o número não é o oficial, ou quando o cliente está há mais de um dia sem responder.",
+        "SEM_CHAVE": "Para mandar áudio, coloque a chave de IA da sua empresa em Integrações → CRM Kanban IA. Até lá, o retorno vai em texto.",
+        "RESUMO": {
+          "cliente": "Em áudio para quem manda áudio.",
+          "texto": "Sempre em texto.",
+          "audio": "Sempre em áudio."
+        }
+      }
     },
     "CAIXAS": {
       "ROTULO": "Caixas de entrada",
@@ -6003,7 +6028,10 @@
       "SELO_AGORA": "Agora",
       "META_PARTE": "{n}% da meta",
       "TAMBEM": "Também",
-      "CHEGOU_EM": "Quando chega em {nome}"
+      "CHEGOU_EM": "Quando chega em {nome}",
+      "AUDIO_DIZ": "O áudio diz: “{texto}”",
+      "SE_ESCREVESSE": "Se a Ana escrevesse, a mensagem iria em texto.",
+      "MESMO_ESCREVENDO": "Mesmo a Ana escrevendo, a mensagem vai em áudio."
     },
     "CARREGANDO": "Carregando…",
     "NOVO_TITULO": "Monte o caminho do cliente",

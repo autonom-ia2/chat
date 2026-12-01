@@ -6133,6 +6133,7 @@
             "tipo": "lista"
           },
           "enabled": {},
+          "format": {},
           "intervals_hours": {
             "tipo": "lista"
           },
@@ -27066,6 +27067,7 @@
             "tipo": "lista"
           },
           "enabled": {},
+          "format": {},
           "intervals_hours": {
             "tipo": "lista"
           },

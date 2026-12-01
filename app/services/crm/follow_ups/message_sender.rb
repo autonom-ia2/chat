@@ -1,4 +1,7 @@
 class Crm::FollowUps::MessageSender
+  # O que sai dentro da janela de conversa: texto livre ou, no retorno automático, mensagem de voz (#3298).
+  include Crm::FollowUps::SessionSending
+
   Result = Struct.new(:status, :message, :error, keyword_init: true) do
     def self.sent(message)
       new(status: :sent, message: message)
@@ -28,8 +31,10 @@ class Crm::FollowUps::MessageSender
   WHATSAPP_API_TRANSPORT = 'whatsapp_api'.freeze
   WHATSAPP_API_UNAVAILABLE = 'whatsapp_api_unavailable'.freeze
 
-  def initialize(follow_up:)
+  # `voice`: os bytes da mensagem de voz do retorno automático (#3298, VoiceDelivery). Só saem dentro da janela.
+  def initialize(follow_up:, voice: nil)
     @follow_up = follow_up
+    @voice = voice
   end
 
   def perform
@@ -67,6 +72,7 @@ class Crm::FollowUps::MessageSender
 
   def deliver_message!
     conversation = @follow_up.conversation
+    return create_voice_message(conversation, sender) if voice_message?
     return create_session_message(conversation, sender) if whatsapp_window.can_send_session_message? || whatsapp_api_requested?
 
     create_template_message(conversation, sender)
@@ -113,25 +119,6 @@ class Crm::FollowUps::MessageSender
   end
 
   private
-
-  def create_session_message(conversation, sender)
-    Messages::MessageBuilder.new(
-      sender,
-      conversation,
-      ActionController::Parameters.new(
-        content: metadata['message_body'].to_s.strip,
-        private: false,
-        content_attributes: session_content_attributes
-      )
-    ).perform
-  end
-
-  def session_content_attributes
-    # Só marca o transporte quando o texto realmente depende do Híbrido (a janela oficial pode ter reaberto até o envio).
-    return follow_up_marks unless whatsapp_api_requested? && !whatsapp_window.can_send_session_message?
-
-    follow_up_marks.merge(crm_follow_up_transport: WHATSAPP_API_TRANSPORT)
-  end
 
   def create_template_message(conversation, sender)
     inbox = conversation.inbox
@@ -236,7 +223,7 @@ class Crm::FollowUps::MessageSender
   end
 
   def persist_sent_message!(message)
-    updated_metadata = metadata.merge(
+    updated_metadata = metadata.merge(sent_format_metadata(message)).merge(
       'sent_message_id' => message.id,
       'sent_at' => Time.current.iso8601,
       'send_mode' => message.content_attributes.to_h['crm_follow_up_send_mode'] || 'session'

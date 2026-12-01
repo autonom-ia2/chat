@@ -30,6 +30,8 @@ module Crm
     class AutoFollowupRunner
       # Texto livre pelo WhatsApp API fora das 24h, depois do template (chat#1349).
       include Crm::FollowUps::HybridFreeForm
+      # Texto livre em mensagem de voz para quem conversa por áudio (#3298).
+      include Crm::FollowUps::VoiceDelivery
 
       # :sent        -> message delivered, follow_up should be marked done
       # :stopped     -> a hard auto-stop fired, cadence canceled, follow_up done
@@ -100,6 +102,7 @@ module Crm
 
         choose_delivery_mode
         composition = compose_with_hybrid_retry
+        prepare_voice(composition)
         apply_current_composition(composition)
       rescue Crm::Ai::ResponsesClient::Error, JSON::ParserError => e
         # Compose failure is not a delivery failure: keep the cadence intact and
@@ -119,6 +122,7 @@ module Crm
             refreshed_result = recheck_after_composition
             next refreshed_result if refreshed_result
 
+            revalidate_voice(composition)
             persist_decision(composition)
             apply_composition(composition)
           end
@@ -175,7 +179,7 @@ module Crm
       def persist_decision(composition)
         return if composition.blank?
 
-        @follow_up.update!(metadata: base_metadata.merge(decision_audit(composition)))
+        @follow_up.update!(metadata: without_delivery_format(base_metadata.merge(decision_audit(composition))))
       end
 
       def delivery_mode
@@ -210,7 +214,7 @@ module Crm
         prepare_send_metadata(composition)
         return reschedule_for_cap if capped?
 
-        handle_send_result(Crm::FollowUps::MessageSender.new(follow_up: @follow_up).perform)
+        handle_send_result(Crm::FollowUps::MessageSender.new(follow_up: @follow_up, voice: voice_for_sender).perform)
       end
 
       def reminder_mode?
@@ -478,10 +482,11 @@ module Crm
       end
 
       def prepare_send_metadata(composition)
-        metadata = base_metadata.merge(decision_audit(composition))
+        metadata = without_delivery_format(base_metadata.merge(decision_audit(composition)))
         clear_hybrid_free_form_metadata(metadata)
         if @send_mode == :free_form
           metadata['message_body'] = composition['message_body'].to_s.strip
+          metadata.merge!(delivery_format_metadata)
           metadata.delete('whatsapp_api_message_template_id')
           metadata.delete('template_name')
           metadata.delete('template_language')

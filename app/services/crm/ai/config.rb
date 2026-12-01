@@ -47,8 +47,11 @@ module Crm
         'max_touches' => 3,
         'intervals_hours' => [20, 72, 168],
         'quiet_hours' => { 'start' => 8, 'end' => 20, 'tz' => 'contact' },
-        'tone_instructions' => ''
+        'tone_instructions' => '',
+        # #3298 — como o retorno sai: 'cliente' (áudio para quem conversa por áudio), 'texto' ou 'audio'.
+        'format' => 'cliente'
       }.freeze
+      AUTO_FOLLOWUP_FORMATS = %w[cliente texto audio].freeze
 
       # DETECÇÃO DE RETORNO POR DATA ("me liga terça que vem") — o classificador (que já lê TODA
       # mensagem) também extrai um pedido de retorno com data/hora; quando concreto e confiável, cria um
@@ -242,6 +245,11 @@ module Crm
 
       def self.stage_ai_criteria(stage)
         (stage.metadata || {}).fetch('ai_criteria', '').to_s.strip
+      end
+
+      # #3298 — como o retorno sai. Valor fora da lista mantém o que já estava (fallback) ou, sem nada válido, o padrão.
+      def self.auto_followup_format(value, fallback = nil)
+        [value, fallback].map(&:to_s).find { |format| AUTO_FOLLOWUP_FORMATS.include?(format) } || DEFAULT_AUTO_FOLLOWUP['format']
       end
 
       # Effective AI auto follow-up config for a pipeline. Pipeline-level

@@ -5,6 +5,7 @@ import { useAlert } from 'dashboard/composables';
 import CrmKanbanAPI from 'dashboard/api/crmKanban';
 import Button from 'dashboard/components-next/button/Button.vue';
 import ChoiceSelect from 'dashboard/components-next/choice-select/ChoiceSelect.vue';
+import FunilComoMandar from './funil/FunilComoMandar.vue';
 import FunilInterruptor from './funil/FunilInterruptor.vue';
 import FunilLembretesAtender from './funil/FunilLembretesAtender.vue';
 import { diasEmFaixa, tempoAte } from './funil/funil';
@@ -33,6 +34,8 @@ const STALE_HOURS = 168;
 const isLoading = ref(false);
 const isSaving = ref(false);
 const loadFailed = ref(false);
+// #3298: a conta tem a própria chave de IA (sem ela o retorno não sai em áudio).
+const voiceReady = ref(true);
 const form = reactive({
   callbackMode: 'reminder',
   // #1498 — lembretes de Atender (metadata.ai.service_reminders).
@@ -52,6 +55,8 @@ const form = reactive({
     intervalsHours: [20, 72, 168],
     quietHours: { start: 8, end: 20, tz: 'contact' },
     toneInstructions: '',
+    // #3298 — como sai: do jeito do cliente, sempre texto ou sempre áudio.
+    format: 'cliente',
   },
 });
 
@@ -177,7 +182,8 @@ const dayName = day => t(`${UX}.DIA_NOME.${day}`);
 const followupSummary = computed(() => {
   const { enabled, maxTouches, intervalsHours, allowedDays, quietHours } =
     form.autoFollowup;
-  if (!enabled) return { quando: t(`${UX}.SUMIU_DESLIGADO`), onde: '' };
+  if (!enabled)
+    return { quando: t(`${UX}.SUMIU_DESLIGADO`), onde: '', como: '' };
   const tempos = listFormat(
     intervalsHours.map(hours => {
       const { chave, n } = tempoAte(hours);
@@ -200,6 +206,9 @@ const followupSummary = computed(() => {
       inicio: quietHours.start,
       fim: quietHours.end,
     }),
+    como: isReminder.value
+      ? ''
+      : t(`${UX}.FORMATO.RESUMO.${form.autoFollowup.format}`),
   };
 });
 
@@ -254,7 +263,9 @@ const loadSettings = async () => {
         tz: followup.quiet_hours?.tz || 'contact',
       },
       toneInstructions: followup.tone_instructions || '',
+      format: followup.format || 'cliente',
     };
+    voiceReady.value = payload.voice_ready !== false;
     syncIntervals();
   } catch {
     loadFailed.value = true;
@@ -298,6 +309,7 @@ const saveSettings = async ({ silent = false } = {}) => {
                 tz: form.autoFollowup.quietHours.tz,
               },
               tone_instructions: form.autoFollowup.toneInstructions,
+              format: form.autoFollowup.format,
             }
           : { enabled: false },
       },
@@ -424,6 +436,13 @@ watch(
             >
               {{ followupSummary.onde }}
             </span>
+            <span
+              v-if="followupSummary.como"
+              data-followup-como
+              class="text-[0.9375rem] text-n-slate-11"
+            >
+              {{ followupSummary.como }}
+            </span>
           </span>
           <FunilInterruptor v-model="form.autoFollowup.enabled" />
         </label>
@@ -489,6 +508,13 @@ watch(
           </span>
         </label>
       </div>
+
+      <FunilComoMandar
+        v-if="!isReminder"
+        v-model="form.autoFollowup.format"
+        :nome="`followup-formato-${pipelineId}`"
+        :voz-pronta="voiceReady"
+      />
 
       <section
         class="flex flex-col gap-4 rounded-2xl border border-n-weak bg-n-solid-1 p-4 sm:p-5"

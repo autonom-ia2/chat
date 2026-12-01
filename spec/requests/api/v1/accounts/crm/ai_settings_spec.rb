@@ -170,6 +170,23 @@ RSpec.describe 'CRM AI settings API', type: :request do
     expect(response.parsed_body.dig('payload', 'auto_followup', 'allowed_days')).to eq([1, 3, 5])
   end
 
+  it 'round-trips how the follow-up is sent and keeps the saved choice on an unknown value' do
+    account, admin = create_account_and_user
+    pipeline, = create_crm_pipeline(account: account, user: admin)
+    path = "/api/v1/accounts/#{account.id}/crm/pipelines/#{pipeline.id}/ai_settings"
+    get path, headers: auth_headers(admin)
+    expect(response.parsed_body.dig('payload', 'auto_followup', 'format')).to eq('cliente')
+    # Sem a chave de IA da própria conta o áudio não sai (#3204); a tela avisa.
+    expect(response.parsed_body.dig('payload', 'voice_ready')).to be(false)
+
+    patch path, params: { ai_settings: { auto_followup: { format: 'audio' } } }, headers: auth_headers(admin), as: :json
+    expect(response).to have_http_status(:ok)
+    expect(Crm::Ai::Config.auto_followup_settings(pipeline.reload)[:format]).to eq('audio')
+
+    patch path, params: { ai_settings: { auto_followup: { format: 'video' } } }, headers: auth_headers(admin), as: :json
+    expect(Crm::Ai::Config.auto_followup_settings(pipeline.reload)[:format]).to eq('audio')
+  end
+
   it 'rejects empty weekdays and unknown modes without changing the configuration' do
     account, admin = create_account_and_user
     pipeline, = create_crm_pipeline(account: account, user: admin)
