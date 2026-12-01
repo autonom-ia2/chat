@@ -3,7 +3,10 @@
 # (ConversationPassagem); o Crm::PassagensListener, que roda depois do commit, lê o que ficou preso nela. Assim o
 # motivo chega mesmo quando o commit é depois do fim do bloco (a passagem do robô dentro do SyncLock da triagem).
 #
+# #3299: `razao` e `detalhes`, o porquê da passagem (o gatilho do funil atendido, com o texto dele), quando quem atribui
+# o sabe.
+#
 # Zerado pelo Rails a cada requisição e a cada job.
 class Crm::Passagens::Contexto < ActiveSupport::CurrentAttributes
-  attribute :motivo, :card, :pedida_por
+  attribute :motivo, :card, :pedida_por, :razao, :detalhes
 end

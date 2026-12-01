@@ -20,6 +20,11 @@ module Crm::Entrega::Marca
     dados(conversation).present?
   end
 
+  # O que a IA da Atribuição pediu, guardado na marca, para a Entrega da fila: a sugestão e o porquê (#3299).
+  def pedido(marca)
+    { sugestao: marca['sugestao'], razao: marca['razao'], gatilho: marca['gatilho'] }
+  end
+
   def dados(conversation)
     atributos = conversation.additional_attributes
     valor = atributos.is_a?(Hash) ? atributos[CHAVE] : nil
@@ -34,7 +39,8 @@ module Crm::Entrega::Marca
   # foi convidado) e `venceram` (ids de quem deixou um convite desta espera vencer, #1694; sobrevive às novas
   # tentativas, como `desde`). `decidido_em`: com `venceram`, quando a regra decidiu por último (a fila espaça a espera sem ninguém); sem
   # ele, a marca não muda a cada tentativa. `card`: o card cuja regra vale, quando o pedido foi ligado a um assunto que
-  # não é o foco (#1693).
+  # não é o foco (#1693). `razao` e `gatilho` (#3299): o porquê do pedido da IA da Atribuição, para a passagem que a fila
+  # fizer depois (antes, a fila entregava sem ele).
   def marcar(conversation, modo:, motivo:, falha: nil, **detalhes)
     anterior = dados(conversation) || {}
     valor = {
@@ -44,13 +50,15 @@ module Crm::Entrega::Marca
       'desde' => desde_para(anterior, modo),
       'avisado_em' => anterior['avisado_em'].presence,
       'tentado_em' => anterior['tentado_em'].presence,
-      'sugestao' => detalhes[:sugestao].presence,
-      'dono_id' => detalhes[:dono]&.id,
-      'ate' => detalhes[:ate]&.iso8601,
-      'convidado_id' => detalhes[:convidado]&.id,
-      'card_id' => detalhes[:card]&.id
+      **do_pedido(detalhes)
     }.merge(vencimentos(anterior, detalhes[:venceram])).compact
     conversation.additional_attributes = (conversation.additional_attributes || {}).merge(CHAVE => valor)
+  end
+
+  def do_pedido(detalhes)
+    { 'sugestao' => detalhes[:sugestao].presence, 'dono_id' => detalhes[:dono]&.id, 'ate' => detalhes[:ate]&.iso8601,
+      'convidado_id' => detalhes[:convidado]&.id, 'card_id' => detalhes[:card]&.id, 'razao' => detalhes[:razao].presence,
+      'gatilho' => detalhes[:gatilho] }
   end
 
   # Quem deixou vencer (sobrevive às tentativas) e, com isso, quando a regra decidiu por último.

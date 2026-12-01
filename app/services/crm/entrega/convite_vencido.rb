@@ -54,7 +54,7 @@ class Crm::Entrega::ConviteVencido
 
     marca = Crm::Entrega::Marca.dados(@conversation)
     Crm::Entrega.new(conversation: @conversation, motivo: marca['motivo'], origem: 'fila', excluir: venceram, card: @card,
-                     pelo_card: @card.present?).call
+                     pelo_card: @card.present?, pedido: Crm::Entrega::Marca.pedido(marca).except(:sugestao)).call
   end
 
   private
@@ -81,7 +81,8 @@ class Crm::Entrega::ConviteVencido
     return if venceram.empty?
 
     Crm::Entrega::Marca.marcar(@conversation, modo: Crm::Entrega::Marca::SEGURANDO, motivo: motivo(marca),
-                                              falha: Crm::Entrega::AvisoSemNinguem::CONVITE_VENCIDO, venceram: venceram, card: @card)
+                                              falha: Crm::Entrega::AvisoSemNinguem::CONVITE_VENCIDO, venceram: venceram, card: @card,
+                                              razao: marca['razao'], gatilho: marca['gatilho'])
     venceram
   end
 

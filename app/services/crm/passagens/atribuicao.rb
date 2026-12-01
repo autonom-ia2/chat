@@ -40,7 +40,7 @@ module Crm::Passagens::Atribuicao
   def pessoa_entrou!(conversation, troca, pessoa)
     de = pessoa_da_conta(conversation, troca.pessoa_antes_id) || robo_antes(troca)
     Crm::Passagens.registrar!(conversation: conversation, de: de, para: pessoa, pedida_por: quem_pediu(conversation, troca),
-                              motivo: troca.motivo || ATRIBUICAO, card: troca.card)
+                              motivo: troca.motivo || ATRIBUICAO, card: troca.card, razao: troca.razao, detalhes: troca.detalhes)
   end
 
   def pessoa_saiu!(conversation, troca)

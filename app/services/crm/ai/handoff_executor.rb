@@ -58,7 +58,7 @@ module Crm
         registrar('desvio', motivo: 'pedido_card_fechado_foco') if @pelo_card && !Crm::Assunto.da_conversa?(@card, @conversation)
         motivo = promessa_a_cumprir? || depois_da_fala_do_agente? ? MOTIVO_DA_PROMESSA : MOTIVO_DA_ENTREGA
         entrega = Crm::Entrega.new(conversation: @conversation, card: @card, motivo: motivo, origem: @trigger, pelo_card: @pelo_card,
-                                   pedido: { sugestao: @handoff[:suggested_agent], razao: @handoff[:reason] }).call
+                                   pedido: { sugestao: @handoff[:suggested_agent], razao: @handoff[:reason], gatilho: settings[:trigger] }).call
         depois_da_entrega(entrega)
       end
 

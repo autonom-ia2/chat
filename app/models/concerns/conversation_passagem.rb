@@ -10,7 +10,8 @@
 module ConversationPassagem
   extend ActiveSupport::Concern
 
-  Troca = Struct.new(:pessoa_antes_id, :robo_antes_type, :robo_antes_id, :motivo, :card, :pedida_por, keyword_init: true)
+  Troca = Struct.new(:pessoa_antes_id, :robo_antes_type, :robo_antes_id, :motivo, :card, :pedida_por, :razao, :detalhes,
+                     keyword_init: true)
 
   included do
     before_save :prender_troca_da_passagem, if: :will_save_change_to_assignee_id?
@@ -37,10 +38,33 @@ module ConversationPassagem
     end
   end
 
+  # #3299: sem motivo de quem atribui e com uma automação agindo, a troca é da automação (Crm::Passagens::Razao.da_automacao),
+  # e não de quem a ligou: a automação nova age com o login dessa pessoa, e a passagem saía como se ela tivesse atribuído.
   def completar(troca, contexto)
+    automacao = automacao_agindo(troca, contexto)
+    return da_automacao(troca, contexto, automacao) if automacao
+
     troca.motivo ||= contexto.motivo.presence
     troca.card ||= contexto.card
     troca.pedida_por ||= contexto.pedida_por || Current.user
+    porque_do_contexto(troca, contexto)
+  end
+
+  def porque_do_contexto(troca, contexto)
+    troca.razao ||= contexto.razao.presence
+    troca.detalhes ||= contexto.detalhes.presence
+  end
+
+  def automacao_agindo(troca, contexto)
+    Crm::Passagens::Razao.da_automacao(account) if troca.motivo.nil? && contexto.motivo.blank?
+  end
+
+  # Quem pediu fica vazio (o sistema): quem ligou a automação não fez a troca.
+  def da_automacao(troca, contexto, automacao)
+    troca.motivo = Crm::Passagens::Razao::AUTOMACAO
+    troca.card ||= contexto.card
+    troca.razao = automacao[:razao]
+    troca.detalhes = automacao[:detalhes]
   end
 
   def antes_desta_troca
