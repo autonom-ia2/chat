@@ -140,12 +140,13 @@ module Waha
       @client.start_session(@phone) if START_AGAIN_STATUSES.include?(remote['status'])
     end
 
-    # Criada = o motor respondeu 2xx, ou não respondeu (pode ter criado). Recusa com status (4xx) não criou nada.
+    # Um 500 também pode vir depois de criar a sessão, se a instalação do conector falhar. Nesse caso ela precisa
+    # sair no rollback, assim como quando o motor não responde. Recusa com status 4xx não criou nada.
     def create_session(config, apps)
       @client.create_session(@phone, start: true, config: config, apps: apps)
       @remote_state = :created
     rescue Waha::Client::Error => e
-      @remote_state = :created if no_answer?(e)
+      @remote_state = :created if no_answer?(e) || e.status == 500
       raise
     end
 

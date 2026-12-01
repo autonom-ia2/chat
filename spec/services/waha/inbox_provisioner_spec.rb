@@ -233,6 +233,16 @@ RSpec.describe Waha::InboxProvisioner do
         expect(Inbox.count).to eq(0)
       end
 
+      it 'removes the partially created session and its apps when installing the connector returns 500' do
+        allow(client).to receive(:create_session).and_raise(Waha::Client::Error.new('WAHA POST -> 500', status: 500))
+
+        expect { provisioner.perform }.to raise_error(described_class::Error, 'remote_setup_failed')
+
+        expect(client).to have_received(:delete_session).with('5511999999999').once
+        expect(client).to have_received(:delete_app).twice
+        expect(Inbox.count).to eq(0)
+      end
+
       it 'deletes nothing remote when the engine refused the session (4xx)' do
         allow(client).to receive(:create_session).and_raise(Waha::Client::Error.new('WAHA POST -> 422', status: 422))
 
