@@ -62,6 +62,7 @@ module ConversationPassagem
   # Quem pediu fica vazio (o sistema): quem ligou a automação não fez a troca.
   def da_automacao(troca, contexto, automacao)
     troca.motivo = Crm::Passagens::Razao::AUTOMACAO
+    troca.pedida_por = nil
     troca.card ||= contexto.card
     troca.razao = automacao[:razao]
     troca.detalhes = automacao[:detalhes]

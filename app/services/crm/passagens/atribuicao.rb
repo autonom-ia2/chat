@@ -53,7 +53,7 @@ module Crm::Passagens::Atribuicao
     return if troca.motivo == PASSAR_PARA_IA
 
     Crm::Passagens.registrar!(conversation: conversation, de: antes, para: robo, pedida_por: pediu, motivo: troca.motivo || DEVOLUCAO,
-                              card: troca.card)
+                              card: troca.card, razao: troca.razao, detalhes: troca.detalhes)
   end
 
   # Quem pediu, só se é da conta: um User de fora (o super admin pela plataforma) vira o sistema.

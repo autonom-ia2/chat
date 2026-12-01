@@ -55,6 +55,22 @@ RSpec.describe Crm::Passagens::Razao do
       expect(described_class.fixa(account, 'atribuicao')).to be_nil
       expect(described_class.fixa(account, 'ficou_ao_enviar')).to be_nil
     end
+
+    # Pega: conta em 'pt' (o enum aceita) gravando a frase em inglês, porque o catálogo 'pt' não tem a chave.
+    it "conta em 'pt' recebe a frase em pt_BR" do
+      account.update!(locale: 'pt')
+
+      expect(described_class.fixa(account, 'rodizio')).to eq(I18n.t('crm.passagens.razoes.rodizio', locale: :pt_BR))
+    end
+  end
+
+  # A automação passando a conversa para um agente de IA grava a passagem sem frase (Autonomia::Agents::PassarParaIa).
+  it 'a passagem da automação sem frase lê a automação que está agindo' do
+    automacao = create(:autonomia_automacao, account: account, nome: 'Bia assume', ligada_por: admin)
+
+    colunas = Autonomia::Automacao::Ato.da(automacao.id) { described_class.colunas(account, 'automacao', nil, nil) }
+
+    expect(colunas).to eq(razao: I18n.t('crm.passagens.razoes.automacao', nome: 'Bia assume'), detalhes: { 'automacao_id' => automacao.id })
   end
 
   # Jeito 3: quem fez à mão sabe por quê; nada muda.

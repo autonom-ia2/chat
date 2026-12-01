@@ -24,9 +24,16 @@ module Crm::Passagens::Razao
 
   module_function
 
-  # As colunas da passagem: a frase de quem chama ou a fixa do motivo, e os detalhes.
+  # As colunas da passagem: a frase de quem chama ou a fixa do motivo, e os detalhes. A passagem da automação gravada sem
+  # frase (a automação passando para um agente de IA, Autonomia::Agents::PassarParaIa) lê a automação que está agindo.
   def colunas(conta, motivo, razao, detalhes)
+    return colunas(conta, nil, *da_automacao(conta).values_at(:razao, :detalhes)) if automacao_sem_frase?(conta, motivo, razao)
+
     { razao: (razao.presence || fixa(conta, motivo))&.to_s&.truncate(RAZAO_MAXIMA), detalhes: detalhes.presence || {} }
+  end
+
+  def automacao_sem_frase?(conta, motivo, razao)
+    motivo.to_s == AUTOMACAO && razao.blank? && da_automacao(conta).present?
   end
 
   # A frase fixa do motivo, no idioma da conta; nil para os motivos da pessoa.
@@ -36,8 +43,10 @@ module Crm::Passagens::Razao
     no_idioma(conta) { I18n.t("crm.passagens.razoes.#{motivo}") }
   end
 
+  # O idioma da conta como o resto do painel o lê ('pt' é pt_BR, LOCALE_PREFERENCE_ALIASES).
   def no_idioma(conta, &)
-    I18n.with_locale(conta&.locale.presence || I18n.default_locale, &)
+    idioma = conta&.locale.to_s.presence || I18n.default_locale.to_s
+    I18n.with_locale(LOCALE_PREFERENCE_ALIASES.fetch(idioma, idioma), &)
   end
 
   # O porquê que veio no pedido da Crm::Entrega (a IA da Atribuição: a explicação e o texto do gatilho que valia). Sem
