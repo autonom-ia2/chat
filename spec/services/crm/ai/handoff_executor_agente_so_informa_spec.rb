@@ -51,7 +51,7 @@ RSpec.describe Crm::Ai::HandoffExecutor do
 
       expect(entregar(trigger: depois_da_fala).status).to eq(:held_online)
       expect(Crm::Entrega::Marca.dados(conversation.reload)['motivo']).to eq(Crm::Ai::HandoffExecutor::MOTIVO_DA_PROMESSA)
-      expect(Crm::Ai::HandoffDrainJob.new.send(:da_ia_do_crm_com_agente_nosso?, conversation, Crm::Entrega::Marca.dados(conversation)))
+      expect(Crm::Ai::HandoffDrainJob.new.send(:espera_que_o_agente_retomou?, conversation, Crm::Entrega::Marca.dados(conversation)))
         .to be(false)
     end
 

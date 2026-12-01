@@ -26,6 +26,13 @@ class Crm::Ai::HandoffDrainJob < ApplicationJob
   LOCK_TIMEOUT = '5s'.freeze
   # Chave da trava de sessão (pg_try_advisory_lock) que impede duas rodadas ao mesmo tempo.
   TRAVA_DA_RODADA = 1_454_000_001
+  # Esperas que perdem o motivo quando um agente nosso passa a atender a conversa (claim da resposta):
+  # - #1673: a IA do CRM segurou a conversa sem robô;
+  # - o robô saiu da caixa (`bot_handoff!(keep_bot: false)`: troca de robô, agente desligado) sem ninguém online. Numa
+  #   conta piloto, a espera de uma troca de robô seguiu na conversa que a agente nova retomou dias depois, e a fila a
+  #   tirou dela no meio da venda quando a pessoa da caixa entrou.
+  # A espera que nasceu de um pedido do próprio agente (bot_handoff!, `robo_pediu`) tem outro motivo e segue para a entrega.
+  MOTIVOS_QUE_O_AGENTE_RETOMA = [Crm::Ai::HandoffExecutor::MOTIVO_DA_ENTREGA, 'robo_desligado'].freeze
   TENTADO_EM_SQL = "(conversations.additional_attributes -> 'crm_entrega' ->> 'tentado_em')".freeze
 
   def perform
@@ -166,7 +173,7 @@ class Crm::Ai::HandoffDrainJob < ApplicationJob
 
     marca = Crm::Entrega::Marca.dados(conversation)
     return unless marca && marca['modo'] == Crm::Entrega::Marca::SEGURANDO
-    return largar_para_o_agente(conversation) if da_ia_do_crm_com_agente_nosso?(conversation, marca)
+    return largar_para_o_agente(conversation) if espera_que_o_agente_retomou?(conversation, marca)
     return if Crm::Entrega::ConviteVencido.espacar?(marca)
 
     card = Crm::Entrega::Marca.card(conversation)
@@ -187,24 +194,23 @@ class Crm::Ai::HandoffDrainJob < ApplicationJob
     Autonomia::Agents::NotaDoEncaminhamento.postar(conversation)
   end
 
-  # #1673: a IA do CRM segurou a conversa sem robô e, na espera, um agente nosso passou a atender (claim da resposta).
-  # Ela não tira a conversa dele: a marca sai e o pedido de pessoa fica com a instrução do agente. A espera que nasceu
-  # de um pedido do próprio agente (bot_handoff!) tem outro motivo e segue para a entrega.
-  def da_ia_do_crm_com_agente_nosso?(conversation, marca)
-    marca['motivo'] == Crm::Ai::HandoffExecutor::MOTIVO_DA_ENTREGA && Autonomia::Agents::QuemResponde.dono_ativo(conversation).present?
+  # Espera de MOTIVOS_QUE_O_AGENTE_RETOMA com um agente nosso atendendo: a fila não tira a conversa dele. A marca sai e o
+  # pedido de pessoa fica com a instrução do agente.
+  def espera_que_o_agente_retomou?(conversation, marca)
+    MOTIVOS_QUE_O_AGENTE_RETOMA.include?(marca['motivo']) && Autonomia::Agents::QuemResponde.dono_ativo(conversation).present?
   end
 
   def largar_para_o_agente(conversation)
     # Reconfere sob a trava: um pedido novo do próprio agente nesse meio tempo regravou a marca e não pode sumir.
     conversation.with_lock do
       marca = Crm::Entrega::Marca.dados(conversation)
-      next unless marca && da_ia_do_crm_com_agente_nosso?(conversation, marca)
+      next unless marca && espera_que_o_agente_retomou?(conversation, marca)
 
       Crm::Entrega::Marca.tirar(conversation)
       conversation.save! if conversation.changed?
+      Rails.logger.info("[crm][handoff] conversa=#{conversation.id} gatilho=fila desfecho=skipped " \
+                        "motivo=#{Crm::Ai::HandoffExecutor::OWNED_BY_OUR_AGENT} espera=#{marca['motivo']}")
     end
-    Rails.logger.info("[crm][handoff] conversa=#{conversation.id} gatilho=fila desfecho=skipped " \
-                      "motivo=#{Crm::Ai::HandoffExecutor::OWNED_BY_OUR_AGENT}")
   end
 
   # A pessoa por quem a entrega espera (R13 do #1150), só se ainda é da conta da conversa; a Entrega confere se ela
