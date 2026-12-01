@@ -38,6 +38,26 @@ RSpec.describe Crm::Ai::HandoffDrainJob do
     expect(conversation.reload.assignee_id).to eq(pessoa.id)
   end
 
+  # O robô saiu da caixa (troca de robô, agente desligado) sem ninguém online, e a conversa ficou segurando. Depois, um
+  # agente nosso voltou a atender e respondeu nela: a espera perdeu o motivo e a fila não tira a conversa dele no meio.
+  it 'com um agente nosso atendendo, tira a espera de robô desligado e não entrega' do
+    segurar!('robo_desligado')
+
+    described_class.perform_now
+
+    expect(conversation.reload).to have_attributes(assignee_id: nil, ai_assignee: porta)
+    expect(Crm::Entrega::Marca.presente?(conversation)).to be(false)
+  end
+
+  it 'sem robô no nome, a espera de robô desligado segue para a entrega, como hoje' do
+    conversation.update!(ai_assignee: nil)
+    segurar!('robo_desligado')
+
+    described_class.perform_now
+
+    expect(conversation.reload.assignee_id).to eq(pessoa.id)
+  end
+
   it 'sem robô no nome, a espera da IA do CRM segue para a entrega, como hoje' do
     conversation.update!(ai_assignee: nil)
     segurar!(Crm::Ai::HandoffExecutor::MOTIVO_DA_ENTREGA)
