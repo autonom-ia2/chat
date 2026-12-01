@@ -58,6 +58,15 @@ RSpec.describe Crm::Ai::HandoffDrainJob do
     expect(conversation.reload.assignee_id).to eq(pessoa.id)
   end
 
+  it 'com o vínculo do agente arquivado, a espera de robô desligado segue para a entrega' do
+    Autonomia::Agents::AgentInbox.where(id: vinculo_da_porta.id).update_all(deleted_at: Time.current) # rubocop:disable Rails/SkipsModelValidations
+    segurar!('robo_desligado')
+
+    described_class.perform_now
+
+    expect(conversation.reload.assignee_id).to eq(pessoa.id)
+  end
+
   it 'sem robô no nome, a espera da IA do CRM segue para a entrega, como hoje' do
     conversation.update!(ai_assignee: nil)
     segurar!(Crm::Ai::HandoffExecutor::MOTIVO_DA_ENTREGA)

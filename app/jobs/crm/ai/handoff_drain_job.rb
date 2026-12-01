@@ -208,9 +208,9 @@ class Crm::Ai::HandoffDrainJob < ApplicationJob
 
       Crm::Entrega::Marca.tirar(conversation)
       conversation.save! if conversation.changed?
+      Rails.logger.info("[crm][handoff] conversa=#{conversation.id} gatilho=fila desfecho=skipped " \
+                        "motivo=#{Crm::Ai::HandoffExecutor::OWNED_BY_OUR_AGENT} espera=#{marca['motivo']}")
     end
-    Rails.logger.info("[crm][handoff] conversa=#{conversation.id} gatilho=fila desfecho=skipped " \
-                      "motivo=#{Crm::Ai::HandoffExecutor::OWNED_BY_OUR_AGENT}")
   end
 
   # A pessoa por quem a entrega espera (R13 do #1150), só se ainda é da conta da conversa; a Entrega confere se ela
