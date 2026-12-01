@@ -79,6 +79,15 @@ module FerramentasProntasHelper
   end
 end
 
+# A FIPE FORA DO AR, POR PADRÃO, em todo spec (chat#3292). A cotação de auto deduz o combustível pela FIPE a cada
+# placa lida (`Insurance::CombustivelPelaFipe`), e os specs da cotação não preparam a FIPE: sem isto a ida bateria no
+# `WebMock::NetConnectNotAllowedError`, que herda de `Exception` e passa por cima de qualquer `rescue`. O spec que
+# prepara a FIPE registra o stub dele depois deste, e o do spec vence.
+HOSTS_DA_FIPE = %w[brasilapi.com.br parallelum.com.br].freeze
+
 RSpec.configure do |config|
   config.include FerramentasProntasHelper
+  config.before do
+    stub_request(:get, ->(uri) { HOSTS_DA_FIPE.include?(uri.host) }).to_return(status: 503)
+  end
 end
