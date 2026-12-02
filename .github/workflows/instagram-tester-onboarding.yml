@@ -107,7 +107,8 @@ jobs:
   node-contracts:
     name: Node synthetic contracts
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    # Verde leva de 8 a 9 min (os testes de recuperação do deploy, sozinhos, 7): em runner lento, 10 cortava no fim.
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
