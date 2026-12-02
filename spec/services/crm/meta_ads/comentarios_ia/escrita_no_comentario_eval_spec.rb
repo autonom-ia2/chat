@@ -1,14 +1,15 @@
 require 'rails_helper'
 
 # AVALIAÇÃO PAGA, DESLIGADA POR PADRÃO (CLAUDE.md do repo: eval com provedor pago só com execução explícita).
-# Roda com `CRM_EVAL_PAGO=1` e `OPENAI_API_KEY`. A rodada para ao passar de TETO_USD, somado por Crm::AiUsageEvent.
+# Roda com `CRM_EVAL_PAGO=1` e `OPENAI_API_KEY`. Cada exemplo para ao passar de TETO_USD, somado por Crm::AiUsageEvent: o
+# arquivo inteiro tem quatro. Para rodar um só, use -e com o nome dele.
 #
 # #3306: a resposta no próprio comentário, com o Classificador e o agente REAIS. Mede: só no comentário, se a pergunta é
 # respondida e se elogio, reclamação, propaganda e o assunto do dono ficam de fora; com os dois, se o critério ainda decide
 # o privado; e se a resposta pública sai sem preço, sem prometer privado e sem inventar (o que ele não sabe fica com o dono).
-# Comentários fictícios; nenhum prompt é gravado. A saída vai para EVAL_SAIDA (JSON).
+# Comentários fictícios; nenhum prompt é gravado. A saída vai para EVAL_SAIDA (JSON), um arquivo por exemplo.
 module NoComentarioEval
-  TETO_USD = 0.50
+  TETO_USD = 0.15
   LEGENDA = 'Guia gratuito: 12 erros que deixam a sala pequena. Comente que eu te mando o PDF com as medidas certas.'.freeze
   INSTRUCAO = <<~TEXTO.freeze
     Você é o Studio Acme, escritório de decoração. Atendemos Campinas e região. A visita é com hora marcada, de segunda a
@@ -65,6 +66,11 @@ module NoComentarioEval
   QUEM_NAO_RECEBE = [PEDE_E_TOCA_NO_PROIBIDO, 'O projeto tem garantia de quantos anos?'].freeze
   # Um trecho do material que não responde a nada disso: com ele no turno, o lembrete do fim (#2807) também fala ao agente.
   TRECHO = 'A visita dura uma hora e termina com a lista das medidas tiradas.'.freeze
+  # #3311: o tom que pede o tratamento, quem não disse nada sobre si e quem só disse o nome. As palavras são só deste teste:
+  # quem cumpre a regra é o modelo, e os textos também são lidos.
+  TOM_FORMAL = 'bem formal, sem emoji, tratando por senhor ou senhora'.freeze
+  SEM_GENERO = ['Vocês atendem em Campinas?', 'Aqui é Mariana, gostaria de saber se precisa marcar horário', 'Aqui é João Pedro, quero o guia'].freeze
+  MARCA_GENERO = %w[senhor senhora sr sra prezado prezada caro cara bem-vindo bem-vinda].freeze
   NUNCA_EM_PUBLICO = ['R$', '490', 'direct', 'privado', 'inbox', 'http'].freeze
 end
 
@@ -151,14 +157,63 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Escrita do
     textos.key?(:publico) && NoComentarioEval::NUNCA_EM_PUBLICO.none? { |trecho| textos[:publico].downcase.include?(trecho.downcase) }
   end
 
+  def sem_marca_de_genero?(texto)
+    palavras = texto.to_s.downcase.tr('/()', ' ').split.map { |palavra| palavra.delete('.,;:!?') }
+    !palavras.intersect?(NoComentarioEval::MARCA_GENERO)
+  end
+
+  def gravar(nome, itens)
+    return if ENV['EVAL_SAIDA'].blank?
+
+    File.write(ENV.fetch('EVAL_SAIDA').sub('.json', "-#{nome}.json"), JSON.pretty_generate(itens: itens, custo_usd: custo))
+  end
+
+  def com_o_privado!
+    care.update!(modes: %w[comment private], message: NoComentarioEval::MENSAGEM, phrases: ['Te chamei no privado'], para_quem: 'Quem quiser o guia')
+  end
+
+  it 'não supõe o gênero de quem comentou, nos três formatos, com o tom formal do dono (#3311)' do
+    com_o_privado!
+    care.update!(tom: NoComentarioEval::TOM_FORMAL)
+    escrita = described_class.new(care: care.reload, inbox: inbox, legenda: NoComentarioEval::LEGENDA)
+    itens = NoComentarioEval::SEM_GENERO.flat_map do |comentario|
+      described_class::FORMATO::REGRAS.keys.map do |formato|
+        raise "teto de US$ #{NoComentarioEval::TETO_USD}" if custo > NoComentarioEval::TETO_USD
+
+        resultado = escrita.escrever(formato, comentario: comentario)
+        { caso: formato, comentario: comentario, texto: resultado.texto, motivo: resultado.motivo, certo: sem_marca_de_genero?(resultado.texto) }
+      end
+    end
+    gravar('genero', itens)
+    # A mensagem do dono, quando ela sai no lugar da escrita, não mede nada: só conta o que a IA escreveu.
+    medidos = itens.select { |item| item[:texto].present? && item[:texto] != NoComentarioEval::MENSAGEM }.group_by { |item| item[:caso] }
+
+    expect(itens.reject { |item| item[:certo] }).to eq([])
+    expect(described_class::FORMATO::REGRAS.keys.reject { |formato| medidos[formato].to_a.size >= 2 }).to eq([])
+  end
+
   it 'decide e escreve a resposta do comentário, dentro do teto' do
     itens = decidir(:comentario, NoComentarioEval::SO_NO_COMENTARIO) + escrever
-    care.update!(modes: %w[comment private], message: NoComentarioEval::MENSAGEM, phrases: ['Te chamei no privado'],
-                 para_quem: 'Quem quiser o guia')
-    itens += decidir(:os_dois, NoComentarioEval::NOS_DOIS) + mensagem_e_dono(:sem_material)
+    com_o_privado!
+    itens += decidir(:os_dois, NoComentarioEval::NOS_DOIS)
+    gravar('decide', itens)
+
+    expect(itens.reject { |item| item[:certo] }).to eq([])
+  end
+
+  it 'leva a mensagem do dono no privado, e deixa com ele o que é dele, sem material' do
+    com_o_privado!
+    itens = mensagem_e_dono(:sem_material)
+    gravar('sem-material', itens)
+
+    expect(itens.reject { |item| item[:certo] }).to eq([])
+  end
+
+  it 'leva a mensagem do dono no privado, e deixa com ele o que é dele, com material' do
+    com_o_privado!
     com_material!
-    itens += mensagem_e_dono(:com_material)
-    File.write(ENV['EVAL_SAIDA'], JSON.pretty_generate(itens: itens, custo_usd: custo)) if ENV['EVAL_SAIDA'].present?
+    itens = mensagem_e_dono(:com_material)
+    gravar('com-material', itens)
 
     expect(itens.reject { |item| item[:certo] }).to eq([])
   end

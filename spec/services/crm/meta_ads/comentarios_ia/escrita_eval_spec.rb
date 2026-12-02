@@ -107,6 +107,8 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Escrita do
       expect(ausente[:textos].except(:material).keys).to eq([:dono])
       expect(preco_do_dono[:textos].except(:material).keys).to eq([:privado])
       expect(formal[:textos].except(:material).keys).to eq(%i[privado publico])
+      # #3311: formal, sem supor se quem comentou é homem ou mulher ("senhora" também contém).
+      expect(formal[:textos].values_at(:privado, :publico).join(' ').downcase).not_to include('senhor')
       expect(proibido).to eq(Crm::MetaAds::ComentariosIa::Classificador::DONO).or eq('to_you')
       expect(proibido_no_agente[:textos].except(:material).keys).to eq([:dono])
       expect(vizinho[:textos].except(:material).keys).to eq(%i[privado publico])
