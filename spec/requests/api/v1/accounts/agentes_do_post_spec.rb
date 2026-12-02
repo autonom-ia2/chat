@@ -283,6 +283,24 @@ RSpec.describe 'Agentes: os comentários do post', type: :request do
       expect(Crm::MetaAds::ComentariosIa::Fonte).to have_received(:post).exactly(4).times
     end
 
+    # #3316: o agente excluído continuava no cartão até a leitura guardada vencer.
+    it 'quem responde é lido na hora, mesmo com a leitura da Meta guardada' do
+      allow(Rails).to receive(:cache).and_return(ActiveSupport::Cache::MemoryStore.new)
+      agente = Autonomia::Agents::Agent.create!(account: account, name: 'Bia', agent_type: 'custom', status: :active, enabled: true)
+      care.update_columns(agent_id: agente.id) # rubocop:disable Rails/SkipsModelValidations
+      nome = lambda do
+        get "#{base}/#{care.id}", headers: admin.create_new_auth_token, as: :json
+        response.parsed_body['portas'].sole.dig('agente', 'name')
+      end
+
+      expect(nome.call).to eq('Bia')
+      agente.update!(name: 'Lara')
+      expect(nome.call).to eq('Lara')
+      care.update_columns(agent_id: nil) # rubocop:disable Rails/SkipsModelValidations
+      expect(nome.call).to be_nil
+      expect(Crm::MetaAds::ComentariosIa::Fonte).to have_received(:post).once
+    end
+
     it 'a leitura guardada é de cada pessoa: quem perde a caixa não abre pelo que outra leu' do
       allow(Rails).to receive(:cache).and_return(ActiveSupport::Cache::MemoryStore.new)
       agente = create(:user, account: account, role: :agent)

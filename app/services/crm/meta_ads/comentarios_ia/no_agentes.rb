@@ -32,6 +32,17 @@ class Crm::MetaAds::ComentariosIa::NoAgentes
       perfil: (SeusPosts::Perfil.id_do(care.inbox.channel) if care.target_kind == 'post' && care.inbox) }
   end
 
+  # Quem responde em cada porta do detalhe, pela regra de agora (#3316): é só banco, e o agente trocado ou excluído aparece
+  # na hora, mesmo com o que veio da Meta guardado. `caixa`: o nome dela, para a tela dizer o motivo de verdade ("No
+  # Instagram, a caixa X não tem agente atendendo", #2487).
+  def self.com_quem_responde(care, detalhe)
+    detalhe.merge(portas: detalhe[:portas].map do |porta|
+      inbox = Inbox.find_by(id: porta[:inbox_id], account_id: care.account_id)
+      na_porta = Crm::MetaAds::ComentariosIa::Porta.new(care: care, inbox: inbox)
+      porta.merge(caixa: inbox&.name, motivo: na_porta.motivo, agente: na_porta.agente&.slice(:id, :name))
+    end)
+  end
+
   # care: o cuidado. alvo e fonte: os do Painel (Fonte.post ou Fonte.anuncio). painel: o Painel do mesmo alvo.
   # no_privado: a lista do grupo "no privado" (NoPrivado).
   def initialize(care:, fonte:, painel:, no_privado:)
@@ -41,6 +52,7 @@ class Crm::MetaAds::ComentariosIa::NoAgentes
     @no_privado = no_privado
   end
 
+  # As portas vêm sem quem responde: com_quem_responde completa.
   def detalhe
     self.class.item(@care).merge(legenda: @fonte.legenda, capa: @fonte.capa, foto: foto, nota: @care.note.to_s,
                                  portas: portas, comentarios: comentarios)
@@ -64,14 +76,7 @@ class Crm::MetaAds::ComentariosIa::NoAgentes
   private
 
   def portas
-    @fonte.redes.map do |network, rede|
-      inbox = caixa(rede[:inbox_id])
-      porta = Crm::MetaAds::ComentariosIa::Porta.new(care: @care, inbox: inbox)
-      agente = porta.agente
-      # #2487: o nome da caixa, para a tela dizer o motivo de verdade ("No Instagram, a caixa X não tem agente atendendo").
-      { network: network, inbox_id: rede[:inbox_id], caixa: inbox&.name, private: privado?(network), motivo: porta.motivo,
-        agente: agente && { id: agente.id, name: agente.name } }
-    end
+    @fonte.redes.map { |network, rede| { network: network, inbox_id: rede[:inbox_id], private: privado?(network) } }
   end
 
   def foto
@@ -113,14 +118,14 @@ class Crm::MetaAds::ComentariosIa::NoAgentes
     escrita = escrita(network, rede)
     textos = escrita.textos(decisao, comentario: pergunta)
     return { status: 'fica_com_o_dono', motivo: textos[:dono] } if textos.key?(:dono)
-    return frases_fixas(decisao, escrita.recuo) if textos.empty?
+    return frases_fixas(decisao, network, escrita.recuo) if textos.empty?
 
-    { status: 'escrito', privado: textos[:privado], publico: textos[:publico] || @care.price_reply.presence,
+    { status: 'escrito', privado: textos[:privado] || @care.primeiro_privado(network), publico: textos[:publico] || @care.price_reply.presence,
       material: textos[:material].presence }.compact
   end
 
-  def frases_fixas(decisao, motivo)
-    { status: 'frases_fixas', motivo: motivo, privado: @care.texto_do_privado, publico: @care.resposta_publica(decisao, 0) }
+  def frases_fixas(decisao, network, motivo)
+    { status: 'frases_fixas', motivo: motivo, privado: @care.primeiro_privado(network), publico: @care.resposta_publica(decisao, 0) }
   end
 
   def classificador(network, rede)

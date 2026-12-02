@@ -11,7 +11,7 @@
 #      comentarios { status, results, no_privado[], esperando[], nao_respondo[] }, lidos na Meta, sem IA. A leitura fica
 #      guardada DETALHE_TTL por pessoa (abrir Agentes com muitos posts cuidados não volta à Meta a cada vez, e não gasta o
 #      limite dela, que o motor usa na mesma conexão); pausar ou voltar muda o updated_at do cuidado e troca a chave. A
-#      versão da chave (v2, #2481) muda quando o detalhe ganha campo novo.
+#      versão da chave muda quando o detalhe muda de forma. Quem responde (portas[].agente e motivo) é lido na hora (#3316).
 # PUT  agentes_do_post/:id/estado  status ('on' | 'paused') → Pausar e Voltar a cuidar: só o estado (voltar recomeça a
 #      contar daqui), sem mexer no que o dono escreveu. Devolve o detalhe.
 # POST agentes_do_post/:id/testar  pergunta, network → { status: 'ready', decisao, motivo, escrita? } (#2510): o que o
@@ -83,7 +83,7 @@ class Api::V1::Accounts::AgentesDoPostController < Api::V1::Accounts::BaseContro
       load_alvo
       no_agentes.detalhe
     end
-    render json: lido.merge(can_manage: manage?)
+    render json: com_quem_responde(lido)
   end
 
   def estado
@@ -225,11 +225,16 @@ class Api::V1::Accounts::AgentesDoPostController < Api::V1::Accounts::BaseContro
   end
 
   def detalhe
-    no_agentes.detalhe.merge(can_manage: manage?)
+    com_quem_responde(no_agentes.detalhe)
+  end
+
+  # Fora do que fica guardado (#3316): quem responde é de agora.
+  def com_quem_responde(detalhe)
+    Crm::MetaAds::ComentariosIa::NoAgentes.com_quem_responde(@care, detalhe).merge(can_manage: manage?)
   end
 
   def chave_do_detalhe
-    ['agentes_do_post', 'v2', Current.account.id, @care.id, @care.updated_at.to_f, Current.user&.id].join(':')
+    ['agentes_do_post', 'v3', Current.account.id, @care.id, @care.updated_at.to_f, Current.user&.id].join(':')
   end
 
   # "Ver conversa" só para quem enxerga a conversa (em caixa com restrição, só as dela).
