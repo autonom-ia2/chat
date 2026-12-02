@@ -283,6 +283,7 @@
       "ONLY_PRIVATE": "Continue with DM only",
       "ASK": "Ask whoever manages the account.",
       "CREATED_STOPPED": "The agent you created isn't replying yet. Turn it on in its page and come back, or choose another one.",
+      "CHOSEN_STOPPED": "Your comments agent is off. Turn it on in its page and come back, or choose another one.",
       "ASK_ADMIN": "Ask whoever manages the account to connect it.",
       "CREATED_TITLE": "Agent created.",
       "COMO": {

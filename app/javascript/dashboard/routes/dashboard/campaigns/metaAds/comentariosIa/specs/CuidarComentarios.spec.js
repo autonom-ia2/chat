@@ -566,9 +566,20 @@ describe('CuidarComentarios (#2212)', () => {
       expect(wrapper.find('[data-ia-quem]').text()).toContain('Bia');
     });
 
-    it('quem criou e ligou em Agentes chega com o "Pronto", e o endereço perde a marca', async () => {
-      rota.query = { perfil: 'instagram-7', ligou: '1' };
+    it('quem traz um agente que já existe para um cuidado ligado abre na mudança, com ele escolhido', async () => {
+      rota.query = { agente: '7' };
       const wrapper = await ver();
+
+      expect(wrapper.find('[data-ia-dono]').exists()).toBe(true);
+      expect(wrapper.find('[data-ia-quem]').text()).toContain('Bia');
+      expect(wrapper.text()).not.toContain('Agente criado');
+    });
+
+    it('quem criou e ligou em Agentes chega com o "Pronto", e o endereço perde as marcas', async () => {
+      rota.query = { perfil: 'instagram-7', agente: '7', ligou: '1' };
+      const wrapper = await ver();
+
+      expect(wrapper.find('[data-ia-dono]').exists()).toBe(false);
 
       expect(wrapper.find('[data-ia-started]').text()).toContain(
         'Vou responder as perguntas no próprio comentário'

@@ -203,6 +203,48 @@ describe('CuidarDono (#2212)', () => {
     });
   });
 
+  describe('com um agente que já existe, vindo de Agentes (#3306)', () => {
+    it('começa no passo 1, com ele escolhido, sem dizer que foi criado', async () => {
+      rota.query = { agente: '7', modos: 'comment', perfil: 'instagram-7' };
+      const wrapper = montar({ data: painelDoCuidado() });
+
+      expect(replace).toHaveBeenCalledWith({
+        query: { perfil: 'instagram-7' },
+      });
+      expect(passo(wrapper)).toBe('1');
+      expect(wrapper.find('[data-ia-quem]').text()).toContain('Bia');
+      expect(wrapper.text()).not.toContain('Agente criado');
+      await proximo(wrapper).trigger('click');
+      await wrapper.find('[data-ia-dono-start]').trigger('click');
+      expect(wrapper.emitted('done')[0][0].quem).toEqual({
+        modes: ['comment'],
+        agent_id: BIA.id,
+      });
+    });
+
+    it('no post com privado, não pula o passo que mostra quem responde', () => {
+      rota.query = { agente: '7' };
+      const wrapper = montar({
+        data: painelDoCuidado({
+          modes: ['comment', 'private'],
+          message: 'Oi!',
+        }),
+      });
+
+      expect(passo(wrapper)).toBe('1');
+      expect(wrapper.find('[data-ia-dono-criado]').exists()).toBe(false);
+    });
+
+    it('parado: não é escolhido, e a tela diz sem chamar de criado', () => {
+      rota.query = { agente: '99' };
+      const wrapper = montar({ data: painelDoCuidado() });
+
+      expect(wrapper.find('[data-ia-dono-trazido-parado]').text()).toContain(
+        'Seu agente de comentários está parado'
+      );
+    });
+  });
+
   describe('o que não pode acontecer no passo 1 (#3306)', () => {
     const quemBotoes = wrapper =>
       wrapper
@@ -224,7 +266,9 @@ describe('CuidarDono (#2212)', () => {
       const wrapper = montar({ data: painelDoCuidado({ message: 'Oi!' }) });
 
       expect(passo(wrapper)).toBe('1');
-      expect(wrapper.find('[data-ia-dono-criado-parado]').exists()).toBe(true);
+      expect(wrapper.find('[data-ia-dono-trazido-parado]').text()).toContain(
+        'O agente que você criou'
+      );
       await proximo(wrapper).trigger('click');
       await proximo(wrapper).trigger('click');
       await wrapper.find('[data-ia-dono-start]').trigger('click');
