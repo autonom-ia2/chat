@@ -377,7 +377,6 @@ describe('CriarEmPassos (#3219)', () => {
           de: 'agentes',
           modos: 'comment',
           agente: 5,
-          novo: 1,
         },
       });
     });

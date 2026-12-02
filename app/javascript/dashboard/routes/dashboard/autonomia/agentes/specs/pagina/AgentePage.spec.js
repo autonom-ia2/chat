@@ -327,7 +327,6 @@ describe('AgentePage', () => {
           de: 'agentes',
           modos: 'comment',
           agente: 7,
-          novo: 1,
         },
       });
       wrapper.unmount();

@@ -37,7 +37,7 @@ export function useCuidarDoPost() {
         ...(perfil ? { perfil } : {}),
         de: 'agentes',
         ...(semCuidado ? { modos: SO_NO_COMENTARIO } : {}),
-        ...(agenteId ? { agente: agenteId, novo: 1 } : {}),
+        ...(agenteId ? { agente: agenteId } : {}),
       },
     };
   };
