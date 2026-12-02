@@ -1,7 +1,7 @@
 # IA cuida dos comentários (#2212): o cuidado de um post (Instagram ou Página do Facebook) ou de um anúncio (as duas
 # redes). Guarda o que a pessoa aprovou na tela: a ficha do que o post oferece, a correção dela, a mensagem do privado,
 # para quem ele vai (`para_quem`, nas palavras do dono: a IA decide comentário a comentário se é o caso), o botão do
-# WhatsApp, as frases públicas, a resposta do preço (nil: a chave do preço desligada) e quem continua a conversa quando
+# link, as frases públicas, a resposta do preço (nil: a chave do preço desligada) e quem continua a conversa quando
 # a pessoa responde. Os textos ficam como a tela mostrou, no idioma de quem aprovou: o servidor não
 # monta frase.
 #
@@ -12,7 +12,8 @@
 #
 # #3306: `modes` diz onde a IA responde ('comment': no próprio comentário; 'private': no privado), e `agent` é quem o dono
 # escolheu para responder neste post ou anúncio (nil: o agente que atende a caixa, ComentariosIa::Porta). A mensagem e as
-# frases públicas são do privado: quem só responde no comentário não precisa delas.
+# frases públicas são do privado: quem só responde no comentário não precisa delas. Como o privado chega (direto, com
+# convite para seguir ou só para quem segue), com o link e o arquivo, está em Crm::EntregaDoPrivado.
 #
 # O comentário não fica aqui (dado de terceiro, lido ao vivo); o que a IA fez com cada um fica nas ações do #2196.
 class Crm::MetaAdsCommentCare < ApplicationRecord
@@ -30,9 +31,6 @@ class Crm::MetaAdsCommentCare < ApplicationRecord
   NOTE_LIMIT = 500
   PHRASES = (1..3)
   PHRASE_LIMIT = 300
-  # O botão só abre conversa no WhatsApp: nenhum outro endereço sai na mensagem automática.
-  WHATSAPP_URL = 'https://wa.me/'.freeze
-  BUTTON_TITLE_LIMIT = 20
   # Os chips do passo 2 (#2458): perguntar o preço, pedir o link, pedir o catálogo, pedir o que o post oferece (#3306).
   TEMAS = %w[price link catalog offer].freeze
   NO_COMENTARIO = 'comment'.freeze
@@ -41,12 +39,16 @@ class Crm::MetaAdsCommentCare < ApplicationRecord
   # O assunto proibido e o tom: uma frase cada.
   FRASE_DO_DONO_LIMIT = 300
 
+  include Crm::EntregaDoPrivado
+
   belongs_to :account
   belongs_to :created_by, class_name: 'User', optional: true
   belongs_to :inbox, optional: true
   belongs_to :agent, class_name: 'Autonomia::Agents::Agent', optional: true, inverse_of: :cuidados_de_comentarios
   # #2487: o material só deste post ou anúncio. Sai com o cuidado, com os trechos e o arquivo (nunca fica solto).
   has_many :sources, class_name: 'Autonomia::Agents::Source', foreign_key: :care_id, inverse_of: :care, dependent: :destroy
+  # #3306: a linha não tem mais nada pendurado: sai de uma vez.
+  has_many :paths, class_name: 'Crm::MetaAdsCommentPath', foreign_key: :care_id, inverse_of: :care, dependent: :delete_all
 
   validates :target_kind, inclusion: { in: TARGET_KINDS }
   validates :target_id, presence: true, uniqueness: { scope: [:account_id, :target_kind] }
@@ -60,7 +62,6 @@ class Crm::MetaAdsCommentCare < ApplicationRecord
   validates :assunto_proibido, :tom, length: { maximum: FRASE_DO_DONO_LIMIT }
   validate :message_no_limite
   validate :phrases_validas
-  validate :botao_do_whatsapp
   validate :temas_validos
   validate :modes_validos
   validate :agente_pode_responder, if: :will_save_change_to_agent_id?
@@ -154,14 +155,5 @@ class Crm::MetaAdsCommentCare < ApplicationRecord
     return if agent_id.nil?
 
     errors.add(:agent, :invalid) unless agent && agent.account_id == account_id && agent.pode_responder_comentarios?
-  end
-
-  def botao_do_whatsapp
-    return if button.nil?
-
-    titulo = button.to_h['title'].to_s.strip
-    url = button.to_h['url'].to_s
-    valido = titulo.length.between?(1, BUTTON_TITLE_LIMIT) && url.start_with?(WHATSAPP_URL) && url.length > WHATSAPP_URL.length
-    errors.add(:button, :invalid) unless valido
   end
 end

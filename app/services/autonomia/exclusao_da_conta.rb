@@ -56,6 +56,7 @@ class Autonomia::ExclusaoDaConta # rubocop:disable Metrics/ClassLength
     ['Crm::MemoriaFato', :por_conta],
     ['Crm::MetaAdsCommentAction', :por_conta],
     ['Crm::MetaAdsCommentPerson', :por_conta],
+    ['Crm::MetaAdsCommentPath', :por_conta],
     ['Crm::MetaAdsCommentDraft', :por_conta],
     ['Crm::MetaAdsPostReading', :por_conta],
     ['Crm::MemoriaChave', :por_conta],

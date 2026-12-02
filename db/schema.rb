@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_12_02_164500) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_02_213000) do
   # These extensions should be enabled to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_stat_statements"
@@ -3692,6 +3692,9 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_02_164500) do
     t.bigint "agent_id"
     t.jsonb "modes", default: ["private"], null: false
     t.integer "public_answers_count", default: 0, null: false
+    t.string "delivery", default: "direct", null: false
+    t.text "invite_text"
+    t.jsonb "path_texts", default: {}, null: false
     t.index ["account_id", "target_kind", "target_id"], name: "idx_crm_meta_ads_comment_cares_target", unique: true
     t.index ["agent_id"], name: "index_crm_meta_ads_comment_cares_on_agent_id"
     t.index ["created_by_id"], name: "index_crm_meta_ads_comment_cares_on_created_by_id"
@@ -3709,6 +3712,31 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_02_164500) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["account_id", "target_kind", "target_id"], name: "idx_crm_meta_ads_comment_drafts_target", unique: true
+  end
+
+  create_table "crm_meta_ads_comment_paths", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.bigint "care_id", null: false
+    t.bigint "inbox_id", null: false
+    t.bigint "conversation_id"
+    t.string "comment_id", null: false
+    t.string "person_id"
+    t.datetime "asked_at"
+    t.boolean "without_button", default: false, null: false
+    t.datetime "tapped_at"
+    t.datetime "not_following_at"
+    t.datetime "reminded_at"
+    t.datetime "followed_at"
+    t.datetime "file_sent_at"
+    t.datetime "received_at"
+    t.datetime "failed_at"
+    t.datetime "working_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id", "comment_id"], name: "idx_crm_meta_ads_comment_paths_once", unique: true
+    t.index ["care_id"], name: "index_crm_meta_ads_comment_paths_on_care_id"
+    t.index ["conversation_id"], name: "index_crm_meta_ads_comment_paths_on_conversation_id"
+    t.index ["inbox_id", "person_id"], name: "idx_crm_meta_ads_comment_paths_person"
   end
 
   create_table "crm_meta_ads_comment_people", force: :cascade do |t|
@@ -5988,6 +6016,10 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_02_164500) do
   add_foreign_key "crm_meta_ads_comment_cares", "inboxes", on_delete: :cascade
   add_foreign_key "crm_meta_ads_comment_cares", "users", column: "created_by_id", on_delete: :nullify
   add_foreign_key "crm_meta_ads_comment_drafts", "accounts", on_delete: :cascade
+  add_foreign_key "crm_meta_ads_comment_paths", "accounts", on_delete: :cascade
+  add_foreign_key "crm_meta_ads_comment_paths", "conversations", on_delete: :nullify
+  add_foreign_key "crm_meta_ads_comment_paths", "crm_meta_ads_comment_cares", column: "care_id", on_delete: :cascade
+  add_foreign_key "crm_meta_ads_comment_paths", "inboxes", on_delete: :cascade
   add_foreign_key "crm_meta_ads_comment_people", "accounts", on_delete: :cascade
   add_foreign_key "crm_meta_ads_connections", "accounts", on_delete: :cascade
   add_foreign_key "crm_meta_ads_created_objects", "accounts", on_delete: :cascade
