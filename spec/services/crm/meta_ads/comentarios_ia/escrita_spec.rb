@@ -66,6 +66,31 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Escrita do
       expect(chamada[:contexto_do_turno]).not_to include('should_handoff')
     end
 
+    describe 'a mensagem que o dono escreveu (#3306)' do
+      before { care.update!(message: 'Aqui está o catálogo: studioacme.com.br/catalogo. Use o cupom POST10!') }
+
+      it 'vai ao agente só no privado: em público, o link e o preço dela não saem', :aggregate_failures do
+        escrita.textos('private', comentario: 'Quero o catálogo')
+
+        privado, publico = chamadas.pluck(:contexto_do_turno)
+        expect(privado).to include('«Aqui está o catálogo: studioacme.com.br/catalogo. Use o cupom POST10!»')
+        expect(publico).not_to include('studioacme.com.br/catalogo')
+      end
+
+      it 'com o link no texto do agente, sai o texto do agente' do
+        texto = 'Oi, Ana! O catálogo está em studioacme.com.br/catalogo e o cupom é POST10 😊'
+        allow(resultado).to receive(:reply).and_return(texto)
+
+        expect(escrita.escrever(formato::PRIVADO, comentario: 'Quero o catálogo').texto).to eq(texto)
+      end
+
+      it 'sem o link no texto do agente, sai a mensagem do dono como ela está' do
+        allow(resultado).to receive(:reply).and_return('Oi, Ana! Já te mando o catálogo.')
+
+        expect(escrita.escrever(formato::PRIVADO, comentario: 'Quero o catálogo').texto).to eq(care.message)
+      end
+    end
+
     it 'o assunto proibido também vai ao agente: se o Classificador errar, o agente passa em vez de falar dele' do
       care.update!(assunto_proibido: 'reembolso')
 

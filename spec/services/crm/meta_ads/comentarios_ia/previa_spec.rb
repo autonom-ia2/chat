@@ -130,6 +130,18 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Previa do
               inbox: inbox, legenda: 'Bolo de cenoura, receita no e-book', foto: nil)
     end
 
+    it 'a mensagem que o dono está escrevendo vale no lugar da gravada; sem ela, a gravada', :aggregate_failures do
+      allow(escrita).to receive(:textos).and_return({})
+      nova = described_class.new(account: account, fonte: fonte, para_quem: 'Quem pedir a receita', base: base, escrita: { message: 'Nova' })
+
+      [nova, previa].each(&:call)
+
+      [['Nova', nil], [base.message, 'reembolso']].each do |message, assunto|
+        expect(Crm::MetaAds::ComentariosIa::Escrita).to have_received(:new)
+          .with(hash_including(care: an_object_having_attributes(message: message, assunto_proibido: assunto)))
+      end
+    end
+
     it 'o agente não saberia: o exemplo diz que fica com o dono' do
       allow(escrita).to receive(:textos).and_return(dono: 'no_knowledge')
 

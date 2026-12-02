@@ -67,7 +67,8 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Escrita do
 
   def cuidado(caso)
     care = create(:crm_meta_ads_comment_care, account: account, inbox: inbox, network: caso[:network], target_kind: caso[:target_kind],
-                                              offer: nil, note: nil, price_reply: nil, para_quem: 'Quem perguntar')
+                                              offer: nil, note: nil, price_reply: nil, para_quem: 'Quem perguntar',
+                                              message: 'Oi! Me conta o que você precisa?')
     material(caso[:material], caso[:arquivo], care: care)
     care
   end

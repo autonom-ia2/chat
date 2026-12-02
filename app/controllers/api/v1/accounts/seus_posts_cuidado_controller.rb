@@ -101,7 +101,7 @@ class Api::V1::Accounts::SeusPostsCuidadoController < Api::V1::Accounts::SeusPos
     return render_error_code('invalid_para_quem') unless para_quem_da_previa?(para_quem)
 
     resultado = Crm::MetaAds::ComentariosIa::Previa.new(account: Current.account, fonte: fonte, para_quem: para_quem,
-                                                        base: painel.cuidado, escrita: escrita, quem: quem_responde).call
+                                                        base: painel.cuidado, escrita: escrita_da_previa, quem: quem_responde).call
     # A tela trata qualquer resposta de erro como "não deu para ler": só a prévia pronta vai como prévia.
     return render_error_code(resultado[:status]) unless resultado[:status] == 'ready'
 

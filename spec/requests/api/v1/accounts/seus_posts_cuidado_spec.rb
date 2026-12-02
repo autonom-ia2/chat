@@ -227,6 +227,21 @@ RSpec.describe 'Seus posts: IA cuida dos comentários do post', type: :request d
       expect(Crm::MetaAds::ComentariosIa::Previa).to have_received(:new)
         .with(hash_including(para_quem: 'Quem pedir o link', base: nil, escrita: { assunto_proibido: 'reembolso', tom: 'formal' }))
     end
+
+    it 'prévia: a mensagem que o dono está escrevendo também vai (#3306), e a longa demais é recusada', :aggregate_failures do
+      allow(Crm::MetaAds::ComentariosIa::Previa).to receive(:new)
+        .and_return(instance_double(Crm::MetaAds::ComentariosIa::Previa, call: { status: 'ready', recebe: { sample: true }, nao: nil }))
+      longa = 'a' * (Crm::MetaAdsCommentCare::MESSAGE_LIMIT + 1)
+
+      [['Aqui está: acme.com.br', :ok], [longa, :unprocessable_content]].each do |message, status|
+        post "#{base}/cuidado/previa", params: { perfil: perfil, para_quem: 'Quem pedir o link', message: message },
+                                       headers: admin.create_new_auth_token, as: :json
+
+        expect(response).to have_http_status(status)
+      end
+      expect(Crm::MetaAds::ComentariosIa::Previa).to have_received(:new).once
+                                                                        .with(hash_including(escrita: { message: 'Aqui está: acme.com.br' }))
+    end
   end
 
   it 'prévia: decide com o "para quem" do dono e a legenda do post (#2424)' do

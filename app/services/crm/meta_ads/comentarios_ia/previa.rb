@@ -33,15 +33,16 @@ class Crm::MetaAds::ComentariosIa::Previa
   PUBLICO = Crm::MetaAds::ComentariosIa::Classificador::NO_COMENTARIO
   ESCRITAS_DO_PUBLICO = 2
 
-  # base: o cuidado gravado (ou nil). escrita: { assunto_proibido:, tom: }, o que o dono escreveu agora no passo 2, só
-  # com a escrita. quem (#3306): { modes:, agent_id: } da tela, só os que vieram; o resto, do cuidado gravado.
+  # base: o cuidado gravado (ou nil). escrita: { assunto_proibido:, tom:, message: }, o que o dono escreveu agora na tela, só
+  # com a escrita (sem `message`, vale a gravada). quem (#3306): { modes:, agent_id: } da tela, só os que vieram; o resto,
+  # do cuidado gravado.
   def initialize(account:, fonte:, para_quem:, base: nil, escrita: {}, quem: {}) # rubocop:disable Metrics/ParameterLists -- o rascunho da tela inteiro
     @account = account
     @quem = quem
     @fonte = fonte
     @para_quem = para_quem.to_s.strip
     @base = base
-    @escrita = escrita.slice(:assunto_proibido, :tom).transform_values { |valor| valor.to_s.strip.presence }
+    @escrita = escrita.slice(:assunto_proibido, :tom, :message).transform_values { |valor| valor.to_s.strip.presence }
   end
 
   def call
@@ -168,6 +169,6 @@ class Crm::MetaAds::ComentariosIa::Previa
     return {} unless escreve?
 
     gravado = @base&.slice(:offer, :note, :message, :price_reply, :phrases).to_h.symbolize_keys
-    gravado.merge(assunto_proibido: @escrita[:assunto_proibido], tom: @escrita[:tom])
+    gravado.merge(assunto_proibido: nil, tom: nil, **@escrita)
   end
 end
