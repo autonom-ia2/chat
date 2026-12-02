@@ -24,6 +24,16 @@ RSpec.describe Autonomia::Agents::Answerer::FormatoDoComentario do
     expect(described_class.regra(:so_no_comentario)).to include('300 caracteres', 'não há mensagem privada', 'should_handoff=true')
   end
 
+  # #3306: o lembrete do trecho (#2807), que vem por último no pedido, cede à "regra de quando não souber". Sem esse nome,
+  # ele manda passar ao dono e segura o envio.
+  it 'a regra de quando não souber do público não passa ao dono; a do privado passa, salvo a exceção da mensagem', :aggregate_failures do
+    publico = described_class.regra(:comentario_publico)
+    privado = described_class.regra(:privado_do_comentario)
+
+    expect(publico).to include('REGRA DE QUANDO NÃO SOUBER', 'nem com um palpite', 'should_handoff=false')
+    expect(privado).to include('REGRA DE QUANDO NÃO SOUBER', 'should_handoff=true', 'única exceção')
+  end
+
   describe '.linha' do
     def json_da(linha)
       JSON.parse(linha.split(': ', 2).last)

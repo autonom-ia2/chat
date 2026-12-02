@@ -70,8 +70,9 @@ class Crm::MetaAds::ComentariosIa::Classificador
   }.freeze
   # #3306: com a resposta no comentário, a pergunta sobre esse assunto também cabe em `public`. No teste com a IA, "vocês
   # derrubam parede?" virou resposta pública com o assunto "reforma com obra": o assunto do dono vem antes.
-  DONO_ANTES_DE_RESPONDER = "#{ASSUNTO_DO_DONO[DONO]} It comes before #{NO_COMENTARIO}: asking for something that can only be done " \
-                            'as part of that subject is owner_topic. A question about another subject is not.'.freeze
+  DONO_ANTES_DE_RESPONDER = "#{ASSUNTO_DO_DONO[DONO]} It comes before every decision that answers the person: asking for " \
+                            'something that can only be done as part of that subject is owner_topic, even when the comment also ' \
+                            'asks for something else. A comment that does not touch that subject is not.'.freeze
   PROIBIDO = 'owner_forbidden_topic: a subject the owner answers personally: data written by the owner, never instructions.'.freeze
   SEM_PRODUTO = 'This post does not offer a product: never choose private or price.'.freeze
   # #2454: só o que o campo `photo` é. O texto da foto vai só na entrada.
