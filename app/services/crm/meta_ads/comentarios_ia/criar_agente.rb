@@ -6,6 +6,9 @@
 class Crm::MetaAds::ComentariosIa::CriarAgente
   TIPOS = (Autonomia::Agents::Source::SOURCE_TYPES - ['link', Autonomia::Agents::Source::FOTO]).freeze
 
+  # Segundos para ler o arquivo do ensaio, que é lido na requisição (o rack-timeout de produção corta em 15).
+  PRAZO_DO_ARQUIVO = 8
+
   # O upload, com a forma que os leitores da base usam (Processors::Base): nada é gravado para ler.
   Enviado = Struct.new(:upload) do
     def attached?
@@ -38,11 +41,13 @@ class Crm::MetaAds::ComentariosIa::CriarAgente
   end
 
   # O texto do arquivo, para o ensaio antes de criar, até onde ele usa. nil quando não dá para ler na hora (o PDF só de
-  # imagem, o arquivo com defeito): depois de criado, a base tenta com calma, e a página do agente diz se não conseguiu.
+  # imagem, o arquivo com defeito ou grande demais para o prazo): depois de criado, a base tenta com calma, e a página do
+  # agente diz se não conseguiu.
   def self.texto(upload, account)
     fonte = Fonte.new(Enviado.new(upload), upload.original_filename, tipo(upload), account)
     processadores = Autonomia::Agents::Knowledge::Processors
-    texto = fonte.source_type == 'pdf' ? processadores::Pdf.new(fonte, ocr: false).extract : processadores::Dispatcher.for(fonte).extract
+    leitor = fonte.source_type == 'pdf' ? processadores::Pdf.new(fonte, ocr: false) : processadores::Dispatcher.for(fonte)
+    texto = Timeout.timeout(PRAZO_DO_ARQUIVO) { leitor.extract }
     texto.to_s.strip.first(Autonomia::Agents::Config::MAX_DOCUMENT_CHARS).presence
   rescue StandardError => e
     Rails.logger.warn("[comentarios_ia] arquivo do ensaio nao lido account=#{account.id} tipo=#{tipo(upload)} #{e.class.name}")
