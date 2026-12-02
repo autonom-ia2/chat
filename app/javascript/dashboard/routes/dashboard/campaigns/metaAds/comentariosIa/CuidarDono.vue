@@ -72,22 +72,23 @@ const guardados = liberados(props.data.modes || []);
 const modos = ref(
   guardados.length ? guardados : liberados([NO_COMENTARIO, NO_PRIVADO])
 );
-// Quem responde: o escolhido pelo dono, ou ninguém (vale o agente da caixa). A criação de um agente só de comentários
-// acontece em Agentes e volta para cá (`novo`, `agente`, `modos`), com as marcas como estavam. O endereço vale uma vez só:
-// da próxima, vale o que foi gravado.
+// Quem responde: o escolhido pelo dono, ou ninguém (vale o agente da caixa). Agentes traz para cá com `agente` e `modos`:
+// quem pediu a um agente que já existe para cuidar deste post, ou quem acabou de criar um (`novo`). O endereço vale uma
+// vez só: da próxima, vale o que foi gravado.
 const route = useRoute();
 const router = useRouter();
 const { accountScopedRoute } = useAccount();
-const { agente: daCriacao, novo, modos: marcados, ...semVolta } = route.query;
-if (novo) router.replace({ query: semVolta });
-if (novo && marcados) modos.value = liberados(marcados.split(','));
-// O criado só é escolhido quando já pode responder: a lista do servidor diz quem pode.
-const agenteCriado = novo
-  ? props.data.agents?.find(agente => agente.id === Number(daCriacao))
-  : null;
-const criadoParado = Boolean(novo && !agenteCriado);
+const { agente: deAgentes, novo, modos: marcados, ...semVolta } = route.query;
+if (deAgentes) router.replace({ query: semVolta });
+if (deAgentes && marcados) modos.value = liberados(marcados.split(','));
+// Ele só é escolhido quando já pode responder: a lista do servidor diz quem pode.
+const agenteTrazido = props.data.agents?.find(
+  agente => agente.id === Number(deAgentes)
+);
+const agenteCriado = novo ? agenteTrazido : null;
+const trazidoParado = Boolean(deAgentes && !agenteTrazido);
 const agenteEscolhido = ref(
-  agenteCriado?.id ||
+  agenteTrazido?.id ||
     props.data.responders?.find(rede => rede.escolhido)?.agente?.id ||
     null
 );
@@ -378,16 +379,18 @@ const FIELD =
         </p>
       </div>
       <p
-        v-if="criadoParado"
+        v-if="trazidoParado"
         role="status"
-        data-ia-dono-criado-parado
+        data-ia-dono-trazido-parado
         class="m-0 flex items-start gap-2 rounded-xl bg-n-amber-2 px-4 py-3 text-sm leading-6 text-n-slate-12 ring-1 ring-inset ring-n-amber-6"
       >
         <span
           class="i-lucide-triangle-alert mt-1 size-4 shrink-0 text-n-amber-11"
           aria-hidden="true"
         />
-        {{ $t('META_ADS_COMMENTS_AI.QUEM.CREATED_STOPPED') }}
+        {{
+          $t(`META_ADS_COMMENTS_AI.QUEM.${novo ? 'CREATED' : 'CHOSEN'}_STOPPED`)
+        }}
       </p>
       <PassoModo
         v-model="modos"
@@ -800,7 +803,7 @@ const FIELD =
         v-else-if="changing"
         type="button"
         data-ia-dono-leave
-        class="ms-16 sm:ms-0"
+        class="order-first sm:order-none"
         :class="LINK"
         @click="emit('leave')"
       >
