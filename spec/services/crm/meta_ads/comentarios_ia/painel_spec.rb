@@ -29,6 +29,7 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Painel do
   end
 
   before do
+    allow(fonte).to receive(:redes).and_return({ 'instagram' => { inbox_id: inbox.id, post_id: '1790' } })
     allow(fonte).to receive(:ler).and_return({ status: 'ready', linhas: [linha('1'), linha('2'), linha('3'), linha('4'), linha('5', dias: 9)],
                                                escondidas: [linha('6'), linha('7')] })
   end
@@ -52,6 +53,66 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Painel do
                                private_available: true)
   end
 
+  # #3306: onde a IA responde e quem responde.
+  describe 'a resposta no próprio comentário (#3306)' do
+    def salvar(**dados)
+      painel.salvar!(message: '', para_quem: '', phrases: [], status: 'on', user: admin, **dados)
+    end
+
+    it 'diz que o servidor responde no comentário, onde responde hoje, quem responde e quantas respondeu', :aggregate_failures do
+      care.update!(modes: %w[comment private], public_answers_count: 4)
+
+      payload = painel.payload
+
+      expect(payload).to include(comment_available: true, modes: %w[comment private], agents: [])
+      expect(payload[:responders].sole).to include(network: 'instagram', caixa: inbox.name, escolhido: false)
+      expect(payload[:results]).to include(public: 4)
+    end
+
+    it 'antes de ligar, nenhum modo escolhido: a tela começa com a recomendação dela' do
+      care.destroy!
+
+      expect(painel.payload).to include(modes: [], comment_available: true)
+    end
+
+    it 'só no comentário, liga sem mensagem, sem frase e sem "para quem"' do
+      salvar(quem: { modes: ['comment'], agent_id: nil })
+
+      expect(care.reload).to have_attributes(status: 'on', modes: ['comment'], message: nil, phrases: [], agent_id: nil)
+    end
+
+    it 'com o privado, a mensagem e o "para quem" seguem obrigatórios', :aggregate_failures do
+      expect { salvar(quem: { modes: %w[comment private] }) }.to raise_error(described_class::Error, 'invalid_para_quem')
+      expect { salvar(para_quem: 'Quem pedir', phrases: ['Oi'], quem: { modes: ['private'] }) }
+        .to raise_error(described_class::Error, 'invalid_message')
+      expect { salvar(quem: { modes: ['outro'] }) }.to raise_error(described_class::Error, 'invalid_modes')
+    end
+
+    it 'sem os campos (pausar e retomar), o modo e o agente ficam como estavam' do
+      care.update!(modes: ['comment'])
+
+      salvar(status: 'paused')
+
+      expect(care.reload).to have_attributes(status: 'paused', modes: ['comment'])
+    end
+
+    it 'o agente de outra conta é recusado' do
+      de_fora = Autonomia::Agents::Agent.create!(account: create(:account), name: 'De fora', agent_type: 'custom')
+
+      expect { salvar(quem: { modes: ['comment'], agent_id: de_fora.id }) }.to raise_error(described_class::Error, 'invalid_agent')
+    end
+
+    it 'o que a IA deixou com o dono vem como `kept`; só no privado, segue `no_private`', :aggregate_failures do
+      acao('3', 'ai_seen')
+      acao('3', 'kept_for_owner')
+      expect(painel.payload[:to_see].find { |item| item[:id] == '3' }[:kind]).to eq('no_private')
+
+      care.update!(modes: ['comment'])
+      de_novo = described_class.new(account: account, alvo: alvo, fonte: fonte, conversation_access: ve_tudo, viewer: admin)
+      expect(de_novo.payload[:to_see].find { |item| item[:id] == '3' }[:kind]).to eq('kept')
+    end
+  end
+
   it 'sem cuidado gravado, care_id nulo: a tela do passo 1 só anexa depois de ligar (#2487)' do
     care.destroy!
 
@@ -64,7 +125,7 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Painel do
     conversa(private_reply: nil)
     acao('3', 'ai_seen')
 
-    expect(painel.payload[:results]).to eq(sent: 2, replied: 1, skipped: 1)
+    expect(painel.payload[:results]).to eq(sent: 2, replied: 1, public: 0, skipped: 1)
   end
 
   it 'a IA não cuidou (Meta ou IA fora do ar, teto, sem certeza): "não cuidei", não "não era o caso"' do
@@ -177,7 +238,7 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Painel do
 
     expect(consultas).to all(include('EXISTS'))
     expect(consultas.join).not_to include('IN (SELECT "messages"."conversation_id"')
-    expect(described_class.resultados(account, [care], admin)).to eq(care.id => { sent: 1, replied: 1 })
+    expect(described_class.resultados(account, [care], admin)).to eq(care.id => { sent: 1, replied: 1, public: 0 })
   end
 
   it 'vários cuidados em duas consultas (enviadas e respondidas), com zero para quem não tem nada' do
@@ -193,7 +254,7 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Painel do
       described_class.resultados(account, [care, outro], viewer)
     end
 
-    expect(resultado).to eq(care.id => { sent: 1, replied: 1 }, outro.id => { sent: 0, replied: 0 })
+    expect(resultado).to eq(care.id => { sent: 1, replied: 1, public: 0 }, outro.id => { sent: 0, replied: 0, public: 0 })
     expect(consultas.size).to eq(2)
   end
 
@@ -203,10 +264,10 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Painel do
     outra_caixa = create(:inbox, account: account)
     create(:inbox_member, user: agente, inbox: outra_caixa)
 
-    expect(described_class.resultados(account, [care], agente)).to eq(care.id => { sent: 0, replied: 0 })
+    expect(described_class.resultados(account, [care], agente)).to eq(care.id => { sent: 0, replied: 0, public: 0 })
 
     create(:inbox_member, user: agente, inbox: inbox)
-    expect(described_class.resultados(account, [care], agente)).to eq(care.id => { sent: 1, replied: 1 })
+    expect(described_class.resultados(account, [care], agente)).to eq(care.id => { sent: 1, replied: 1, public: 0 })
   end
 
   describe 'chegaram antes de ligar' do

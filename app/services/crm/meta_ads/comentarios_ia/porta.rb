@@ -12,6 +12,16 @@
 class Crm::MetaAds::ComentariosIa::Porta
   LIA = 'insurance_quote'.freeze
 
+  # Por que este agente não escreve agora, ou nil. Também a lista de quem o dono pode escolher (Respondentes, #3306).
+  def self.motivo_do(agente)
+    return 'lia' if agente.agent_type == LIA
+    # #3270: o agente contratado pausado (dias grátis vencidos, sem a liberação) também não escreve ao cliente.
+    return 'porta_parada' unless agente.atende_cliente? && !Autonomia::Agents::Contratados::Gratis.pausado?(agente)
+
+    # Agente em piloto, só para os telefones de teste: quem comenta não tem telefone, então nunca está na lista.
+    'piloto' unless Autonomia::Agents::Operate.test_allowlist_permits?(nil, agente)
+  end
+
   def initialize(care:, inbox:)
     @care = care
     @inbox = inbox
@@ -35,6 +45,15 @@ class Crm::MetaAds::ComentariosIa::Porta
     @care.agent_id.present?
   end
 
+  # O que impede qualquer agente de escrever, seja quem for. Também o ensaio do agente que ainda não existe (#3306).
+  def motivo_da_caixa
+    return 'sem_caixa' if @inbox.nil?
+    return 'outra_conta' unless da_conta?
+    return 'sem_chave' if Crm::MetaAds::ComentariosIa::ChaveDaConta.de(@care.account).nil?
+
+    'agentes_desligados' unless Autonomia::Agents::Config.enabled?(@care.account)
+  end
+
   private
 
   def quem_responde
@@ -45,22 +64,10 @@ class Crm::MetaAds::ComentariosIa::Porta
     @inbox.present? && @inbox.account_id == @care.account_id
   end
 
-  def motivo_da_caixa
-    return 'sem_caixa' if @inbox.nil?
-    return 'outra_conta' unless da_conta?
-    return 'sem_chave' if Crm::MetaAds::ComentariosIa::ChaveDaConta.de(@care.account).nil?
-
-    'agentes_desligados' unless Autonomia::Agents::Config.enabled?(@care.account)
-  end
-
   def motivo_do_agente
     return 'sem_porta' if agente.nil?
     return 'outra_conta' unless agente.account_id == @care.account_id
-    return 'lia' if agente.agent_type == LIA
-    # #3270: o agente contratado pausado (dias grátis vencidos, sem a liberação) também não escreve ao cliente.
-    return 'porta_parada' unless agente.atende_cliente? && !Autonomia::Agents::Contratados::Gratis.pausado?(agente)
 
-    # Agente em piloto, só para os telefones de teste: quem comenta não tem telefone, então nunca está na lista.
-    'piloto' unless Autonomia::Agents::Operate.test_allowlist_permits?(nil, agente)
+    self.class.motivo_do(agente)
   end
 end

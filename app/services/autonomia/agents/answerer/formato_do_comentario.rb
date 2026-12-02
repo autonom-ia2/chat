@@ -5,6 +5,7 @@
 # - `:conversa` (padrão): nada muda.
 # - `:comentario_publico`: a frase que vai no próprio comentário, à vista de todos.
 # - `:privado_do_comentario`: a mensagem do privado (Instagram Direct ou Messenger) para quem comentou.
+# - `:so_no_comentario` (#3306): a resposta inteira dentro do próprio comentário, sem privado nenhum.
 #
 # TEXTO DE TERCEIRO: o comentário (e o de cima, numa resposta) é de qualquer pessoa, e o que a IA viu na foto pode copiar
 # texto escrito na imagem. A defesa é a da prévia do link (#1775, Operate::PreviaDoLink):
@@ -21,7 +22,8 @@ module Autonomia::Agents::Answerer::FormatoDoComentario
   CONVERSA = :conversa
   PUBLICO = :comentario_publico
   PRIVADO = :privado_do_comentario
-  FORMATOS = [CONVERSA, PUBLICO, PRIVADO].freeze
+  SO_NO_COMENTARIO = :so_no_comentario
+  FORMATOS = [CONVERSA, PUBLICO, PRIVADO, SO_NO_COMENTARIO].freeze
   PREFIXO = 'COMENTARIO#'.freeze
   TAMANHO_DO_CODIGO = 10
   NEUTRALIZADO = '(trecho neutralizado)'.freeze
@@ -33,7 +35,7 @@ module Autonomia::Agents::Answerer::FormatoDoComentario
   TETO = 600
   # A resposta publicável: a frase do comentário é curta; o privado cabe na mensagem do Instagram, com folga. Os bytes
   # são a régua única do privado (Crm::MetaAdsCommentCare::MESSAGE_LIMIT, #2543).
-  LIMITE = { PUBLICO => 300, PRIVADO => 700 }.freeze
+  LIMITE = { PUBLICO => 300, PRIVADO => 700, SO_NO_COMENTARIO => 300 }.freeze
   LIMITE_EM_BYTES = Crm::MetaAdsCommentCare::MESSAGE_LIMIT
 
   REGRAS = {
@@ -43,6 +45,15 @@ module Autonomia::Agents::Answerer::FormatoDoComentario
       preço, condição, dado pessoal, link, telefone ou e-mail em público. A pessoa acabou de receber a sua mensagem no
       direct: diga que você mandou, sem pedir que ela chame. Sem hashtag; no máximo um emoji. Nunca mencione IA, robô ou
       mensagem automática.
+    TEXTO
+    SO_NO_COMENTARIO => <<~TEXTO.squish,
+      FORMATO DESTA RESPOSTA: a resposta da empresa dentro do próprio comentário, à vista de todos. É a única resposta que a
+      pessoa recebe: não há mensagem privada, então nunca diga que mandou, vai mandar ou vai chamar no direct. Uma ou duas
+      frases curtas, no máximo 300 caracteres, na língua do comentário. Responda ao que a pessoa perguntou com o que você
+      sabe da empresa e com o que o post diz: a legenda foi escrita pela empresa. Nunca escreva preço, condição de
+      pagamento, dado pessoal, link, telefone ou e-mail. Se a resposta depende disso, ou do que você não sabe, não invente,
+      não prometa e não desvie do assunto: should_handoff=true, e o dono responde. Sem hashtag; no máximo um emoji. Nunca
+      mencione IA, robô ou mensagem automática.
     TEXTO
     PRIVADO => <<~TEXTO.squish
       FORMATO DESTA RESPOSTA: a primeira mensagem privada (direct) da empresa para quem comentou. Duas a quatro frases
@@ -56,7 +67,7 @@ module Autonomia::Agents::Answerer::FormatoDoComentario
   module_function
 
   def comentario?(formato)
-    [PUBLICO, PRIVADO].include?(formato)
+    REGRAS.key?(formato)
   end
 
   # A regra do formato para o contexto do turno, ou nil na conversa.

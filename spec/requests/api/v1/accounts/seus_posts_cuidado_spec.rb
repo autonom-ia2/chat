@@ -245,6 +245,35 @@ RSpec.describe 'Seus posts: IA cuida dos comentários do post', type: :request d
     expect(Crm::MetaAds::ComentariosIa::Classificador).not_to have_received(:new)
   end
 
+  # #3306: só no comentário não há mensagem, frase nem "para quem".
+  it 'só no comentário: liga e mostra a prévia sem mensagem nem "para quem"', :aggregate_failures do
+    allow(Crm::MetaAds::ComentariosIa::Previa).to receive(:new)
+      .and_return(instance_double(Crm::MetaAds::ComentariosIa::Previa, call: { status: 'ready', recebe: nil, nao: nil, publico: nil }))
+
+    post "#{base}/cuidado/previa", params: { perfil: perfil, para_quem: '', modes: ['comment'], agent_id: nil },
+                                   headers: admin.create_new_auth_token, as: :json
+    expect(response).to have_http_status(:ok)
+    expect(Crm::MetaAds::ComentariosIa::Previa).to have_received(:new).with(hash_including(quem: { modes: ['comment'], agent_id: nil }))
+
+    put "#{base}/cuidado", params: { perfil: perfil, message: '', para_quem: '', phrases: [], status: 'on', modes: ['comment'] },
+                           headers: admin.create_new_auth_token, as: :json
+    expect(response).to have_http_status(:ok)
+    expect(response.parsed_body).to include('care' => 'on', 'modes' => ['comment'], 'comment_available' => true)
+    expect(response.parsed_body['responders'].sole).to include('network' => 'instagram', 'escolhido' => false)
+  end
+
+  it 'modo ou agente na forma errada: 422, sem gravar', :aggregate_failures do
+    [{ modes: 'comment' }, { modes: [] }, { modes: ['outro'] }].each do |errado|
+      put "#{base}/cuidado", params: corpo.merge(errado), headers: admin.create_new_auth_token, as: :json
+      expect(response.parsed_body).to eq('error' => 'invalid_modes')
+    end
+    [{ agent_id: { id: 1 } }, { agent_id: 0 }].each do |errado|
+      put "#{base}/cuidado", params: corpo.merge(errado), headers: admin.create_new_auth_token, as: :json
+      expect(response.parsed_body).to eq('error' => 'invalid_agent')
+    end
+    expect(Crm::MetaAdsCommentCare.count).to eq(0)
+  end
+
   it 'rascunho: o começo da mensagem sai da legenda do post lida na Meta, não do que a tela mandar' do
     allow(SeusPosts::Posts).to receive(:para).and_return(
       instance_double(SeusPosts::PostsInstagram, perform: { status: 'ok', normal: {},
@@ -367,10 +396,10 @@ RSpec.describe 'Seus posts: IA cuida dos comentários do post', type: :request d
     allow(Pundit).to receive(:policy!).with(anything, :seus_posts).and_return(instance_double(SeusPostsPolicy, index?: true, manage?: false))
 
     get "/api/v1/accounts/#{account.id}/seus_posts/cuidados", params: { perfil: perfil }, headers: agente.create_new_auth_token, as: :json
-    expect(response.parsed_body['cuidados'].sole['results']).to eq('sent' => 0, 'replied' => 0)
+    expect(response.parsed_body['cuidados'].sole['results']).to eq('sent' => 0, 'replied' => 0, 'public' => 0)
 
     get "/api/v1/accounts/#{account.id}/seus_posts/cuidados", params: { perfil: perfil }, headers: admin.create_new_auth_token, as: :json
-    expect(response.parsed_body['cuidados'].sole['results']).to eq('sent' => 1, 'replied' => 0)
+    expect(response.parsed_body['cuidados'].sole['results']).to eq('sent' => 1, 'replied' => 0, 'public' => 0)
   end
 
   it 'resumo: antes do clique, só o que o código conta, sem nenhuma IA (#2454)' do
@@ -392,7 +421,7 @@ RSpec.describe 'Seus posts: IA cuida dos comentários do post', type: :request d
     get "/api/v1/accounts/#{account.id}/seus_posts/cuidados", params: { perfil: perfil }, headers: admin.create_new_auth_token, as: :json
 
     expect(response.parsed_body['cuidados']).to eq([{ 'post_id' => post_id, 'care' => 'on', 'network' => 'instagram',
-                                                      'results' => { 'sent' => 0, 'replied' => 0 } }])
+                                                      'results' => { 'sent' => 0, 'replied' => 0, 'public' => 0 } }])
   end
 
   it 'a lista é só do perfil: o cuidado de outro perfil da conta não aparece nem é pausado' do

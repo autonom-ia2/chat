@@ -111,11 +111,42 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Escrita do
         .with("[comentarios_ia] fica com o dono motivo=agent_handoff formato=#{formato::PRIVADO} account=#{account.id} care=#{care.id}")
     end
 
+    it 'textos na pergunta respondida no comentário (#3306): só a resposta de lá, no formato sem privado', :aggregate_failures do
+      expect(escrita.textos('public', comentario: 'Cobre bagagem?')).to eq(publico: 'Te mandei no direct!', material: [])
+      expect(chamadas.pluck(:formato)).to eq([formato::SO_NO_COMENTARIO])
+    end
+
     it 'IA fora do ar: Indisponivel, para o job tentar de novo antes de qualquer envio' do
       allow(resultado).to receive(:error).and_return('timeout')
 
       expect { escrita.escrever(formato::PRIVADO, comentario: 'Quanto custa?') }
         .to raise_error(Crm::MetaAds::ComentariosIa::Classificador::Indisponivel)
+    end
+  end
+
+  it 'sem agente que escreva, a pergunta respondida no comentário (#3306) fica com o dono, nunca com a frase fixa', :aggregate_failures do
+    com_chave!
+
+    expect(escrita.textos('public', comentario: 'Cobre bagagem?')).to eq(dono: 'sem_porta')
+    expect(Autonomia::Agents::Answerer).not_to have_received(:new)
+  end
+
+  describe 'o ensaio do agente que ainda não existe (#3306)' do
+    let(:novo) { Autonomia::Agents::Agent.new(account: account, name: 'Bia', agent_type: 'custom', instruction: 'Atendemos Campinas.') }
+
+    def ensaiada
+      described_class.new(care: care, inbox: inbox, ensaio: { agente: novo, material: 'Visita com hora marcada' })
+    end
+
+    it 'escreve com ele, sem agente na porta, e com o arquivo do dono na regra do turno', :aggregate_failures do
+      com_chave!
+
+      expect(ensaiada.textos('public', comentario: 'Atendem em Campinas?')).to include(publico: 'Te mandei no direct!')
+      expect(chamadas.sole).to include(agent: novo, contexto_do_turno: include('Visita com hora marcada'))
+    end
+
+    it 'sem a chave da conta, o motivo é o dela' do
+      expect(ensaiada.recuo).to eq('sem_chave')
     end
   end
 

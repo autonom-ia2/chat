@@ -3,14 +3,17 @@
 #
 # GET  meta_ads_connection/cuidados                     → { cuidados: [{ ad_id, care }] }: o estado do cuidado de cada
 #      anúncio (só banco), para o selo "Cuidando" no detalhe do anúncio.
-# GET  meta_ads_connection/ads/:ad_id/cuidado           → o Painel (Crm::MetaAds::ComentariosIa::Painel) e `inbox_id`.
+# GET  meta_ads_connection/ads/:ad_id/cuidado           → o Painel (Crm::MetaAds::ComentariosIa::Painel), `inbox_id` e `ad`
+#      (#3306), o nome e a imagem do anúncio guardados no banco.
 # GET  meta_ads_connection/ads/:ad_id/resumo            → "O que tem nos comentários" (Resumo): só o que o código conta,
 #      sem IA (#2454): { status, waiting, private_window }.
 #      Ver: administrador ou `meta_ads_view`.
 # PUT  meta_ads_connection/ads/:ad_id/cuidado           message, para_quem, phrases[], status → o Painel.
-#      Com a IA escrevendo (#2458), também temas[], assunto_proibido e tom do passo 2.
+#      Com a IA escrevendo (#2458), também temas[], assunto_proibido e tom do passo 2. Onde e quem responde (#3306):
+#      modes[] ('comment', 'private') e agent_id (nulo: o agente da caixa); só no comentário, sem message nem para_quem.
 # POST meta_ads_connection/ads/:ad_id/cuidado/previa    para_quem → os exemplos do passo "como fica" (Previa).
-#      Com a escrita (#2458), também assunto_proibido e tom: o que a IA escreveria.
+#      Com a escrita (#2458), também assunto_proibido e tom: o que a IA escreveria. Com modes[] e agent_id (#3306), o
+#      exemplo da resposta no comentário (`publico`).
 # POST meta_ads_connection/ads/:ad_id/cuidado/foto      → "O que eu vi na foto" do passo 1 (#2454, flag
 #      meta_ads_comentarios_ia), do post do criativo; o mesmo contrato do post do Seus posts.
 # PUT  meta_ads_connection/ads/:ad_id/cuidado/foto      correction → a correção do dono. Sem a chave `correction`, 422
@@ -33,6 +36,8 @@
 # O texto do dono vai só em `message` e `para_quem`; o dos comentários só na resposta, nunca gravado. Ligar, pausar,
 # mudar e "Ler e mandar" ficam na Auditoria da conta, sem texto.
 class Api::V1::Accounts::Crm::MetaAdsCuidadoController < Api::V1::Accounts::Crm::BaseController
+  include QuemRespondeOsComentarios
+
   AUDIT_ACTION = 'meta_ads_comment_care'.freeze
   FLAGS = [Crm::MetaAds::ComentariosIa::Cuidar::FLAG].freeze
   REDE_FLAGS = Crm::MetaAds::ComentariosIa::Anuncio::FLAGS.values.freeze
@@ -61,17 +66,17 @@ class Api::V1::Accounts::Crm::MetaAdsCuidadoController < Api::V1::Accounts::Crm:
 
   def update
     painel.salvar!(message: texto(:message), para_quem: texto(:para_quem), phrases: frases,
-                   status: cuidado_params[:status].to_s, user: Current.user, escrita: escrita)
+                   status: cuidado_params[:status].to_s, user: Current.user, escrita: escrita, quem: quem_responde)
     audit_care!('save')
     render json: payload
   end
 
   def previa
     para_quem = texto(:para_quem)
-    return render_error_code('invalid_para_quem') if para_quem.strip.empty? || para_quem.strip.length > Crm::MetaAdsCommentCare::NOTE_LIMIT
+    return render_error_code('invalid_para_quem') unless para_quem_da_previa?(para_quem)
 
     resultado = Crm::MetaAds::ComentariosIa::Previa.new(account: Current.account, fonte: fonte, para_quem: para_quem,
-                                                        base: painel.cuidado, escrita: escrita).call
+                                                        base: painel.cuidado, escrita: escrita, quem: quem_responde).call
     # A tela trata qualquer resposta de erro como "não deu para ler": só a prévia pronta vai como prévia.
     return render_error_code(resultado[:status]) unless resultado[:status] == 'ready'
 
@@ -134,7 +139,12 @@ class Api::V1::Accounts::Crm::MetaAdsCuidadoController < Api::V1::Accounts::Crm:
   # O Painel e a caixa do "Ver na caixa": a do Instagram, por onde sai o privado, quando o anúncio roda nele.
   def payload
     rede = @anuncio.redes['instagram'] || @anuncio.redes.values.first
-    painel.payload.merge(inbox_id: rede[:inbox].id)
+    painel.payload.merge(inbox_id: rede[:inbox].id, ad: nome_e_imagem)
+  end
+
+  def nome_e_imagem
+    guardado = ::Crm::MetaAdObject.find_by(account_id: Current.account.id, meta_object_id: alvo['ad_id'])
+    guardado && { name: guardado.name, image_url: guardado.image_path || guardado.thumbnail_url }
   end
 
   def painel
@@ -156,7 +166,8 @@ class Api::V1::Accounts::Crm::MetaAdsCuidadoController < Api::V1::Accounts::Crm:
   end
 
   def cuidado_params
-    @cuidado_params ||= params.permit(:status, :message, :para_quem, :correction, :assunto_proibido, :tom, phrases: [], temas: [])
+    @cuidado_params ||= params.permit(:status, :message, :para_quem, :correction, :assunto_proibido, :tom, :agent_id,
+                                      phrases: [], temas: [], modes: [])
   end
 
   # Só texto: lista ou objeto virariam outro texto no `to_s` (#2327). O que chegou e os strong params tiraram veio

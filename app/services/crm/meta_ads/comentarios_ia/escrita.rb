@@ -46,10 +46,12 @@ class Crm::MetaAds::ComentariosIa::Escrita
   end
 
   # inbox: a caixa em que o comentário chegou. legenda: o texto do post, lido na Meta. foto: o que a foto do post mostra
-  # (Foto#texto_para_ia).
-  def initialize(care:, inbox:, legenda: nil, foto: nil)
+  # (Foto#texto_para_ia). ensaio (#3306): { agente:, material: } do agente que ainda não foi criado (Ensaio): ele escreve no
+  # lugar do da Porta, e o texto do arquivo do dono vai na regra do turno, porque a base ainda não existe.
+  def initialize(care:, inbox:, legenda: nil, foto: nil, ensaio: nil)
     @care = care
     @inbox = inbox
+    @ensaio = ensaio
     @legenda = legenda.to_s.strip.presence
     @foto = foto.to_s.strip.presence
   end
@@ -58,7 +60,10 @@ class Crm::MetaAds::ComentariosIa::Escrita
   # envio: { privado:, publico:, material: }; { dono: motivo } quando o agente não sabe; {} nas frases fixas. O preço
   # que o dono escreveu (`price_reply`) vale no lugar da frase pública: só o privado é escrito. `material` (#2487, o
   # Testar em Agentes): os arquivos só deste post de que as respostas saíram; o motor não o usa.
+  # Na decisão 'public' (#3306), só a resposta do próprio comentário (`no_comentario`).
   def textos(decisao, comentario:, pai: nil)
+    return no_comentario(comentario, pai) if decisao == Crm::MetaAds::ComentariosIa::Classificador::NO_COMENTARIO
+
     privado = escrever(FORMATO::PRIVADO, comentario: comentario, pai: pai)
     return {} if privado.status == :frases_fixas
     return { dono: privado.motivo } if privado.fica_com_o_dono?
@@ -78,7 +83,8 @@ class Crm::MetaAds::ComentariosIa::Escrita
     responder(formato, comentario, pai)
   end
 
-  # O motivo das frases fixas, ou nil quando o agente da porta escreve. Uma vez por cuidado neste objeto.
+  # O motivo das frases fixas (na resposta só no comentário não há frase fixa: fica com o dono), ou nil quando o agente da
+  # porta escreve. Uma vez por cuidado neste objeto.
   def recuo
     return @recuo if defined?(@recuo)
 
@@ -89,13 +95,20 @@ class Crm::MetaAds::ComentariosIa::Escrita
 
   private
 
+  # { publico:, material: } ou { dono: motivo }. Sem agente que escreva, também é do dono: a frase fixa diz "te chamei no
+  # privado", e aqui não há privado.
+  def no_comentario(comentario, pai)
+    publico = escrever(FORMATO::SO_NO_COMENTARIO, comentario: comentario, pai: pai)
+    publico.escrito? ? { publico: publico.texto, material: publico.material } : { dono: publico.motivo }
+  end
+
   # A regra de quem escreve é uma só, a da Porta (#2469): o motor e a tela de Agentes leem a mesma.
   def motivo_do_recuo
-    porta.motivo
+    @ensaio ? porta.motivo_da_caixa : porta.motivo
   end
 
   def agente
-    porta.agente
+    @ensaio ? @ensaio[:agente] : porta.agente
   end
 
   def porta
@@ -149,7 +162,7 @@ class Crm::MetaAds::ComentariosIa::Escrita
   # O que o dono escreveu na tela: a ficha, a nota, o tom e o assunto em que a IA não toca. Texto do dono, nunca do
   # comentário.
   def do_dono
-    partes = [ficha, nota, tom, proibido].compact
+    partes = [ficha, nota, tom, proibido, material_do_ensaio].compact
     return if partes.empty?
 
     "O QUE O DONO DO POST DISSE (vale como orientação dele): #{partes.join(' ')}"
@@ -165,6 +178,11 @@ class Crm::MetaAds::ComentariosIa::Escrita
 
   def nota
     "Nota do dono: #{@care.note}." if @care.note.present?
+  end
+
+  def material_do_ensaio
+    texto = @ensaio && @ensaio[:material].presence
+    "O arquivo que o dono deixou para você saber: #{texto.first(Autonomia::Agents::Config::MAX_DOCUMENT_CHARS)}" if texto
   end
 
   def tom

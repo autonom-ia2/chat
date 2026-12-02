@@ -20,6 +20,8 @@ RSpec.describe Autonomia::Agents::Answerer::FormatoDoComentario do
     expect(described_class.comentario?(:comentario_publico)).to be(true)
     expect(described_class.regra(:comentario_publico)).to include('300 caracteres')
     expect(described_class.regra(:privado_do_comentario)).to include('700 caracteres')
+    expect(described_class.comentario?(:so_no_comentario)).to be(true)
+    expect(described_class.regra(:so_no_comentario)).to include('300 caracteres', 'não há mensagem privada', 'should_handoff=true')
   end
 
   describe '.linha' do
