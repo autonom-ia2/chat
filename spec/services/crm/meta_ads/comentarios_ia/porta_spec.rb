@@ -64,6 +64,56 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Porta do
     end
   end
 
+  # #3306: o dono escolhe quem responde neste post ou anúncio.
+  describe 'agente escolhido no cuidado' do
+    let(:bia) do
+      Autonomia::Agents::Agent.create!(account: account, name: 'Bia', agent_type: 'custom', status: :active, enabled: true,
+                                       config: { 'papel' => 'comentarios' })
+    end
+
+    before { care.update!(agent: bia) }
+
+    it 'responde no lugar do agente da caixa, e também na caixa sem agente' do
+      expect(described_class.new(care: care, inbox: inbox)).to have_attributes(agente: bia, motivo: nil, escolhido?: true)
+
+      na_porta(inbox)
+      expect(described_class.new(care: care, inbox: inbox)).to have_attributes(agente: bia, motivo: nil)
+    end
+
+    it 'parado, não passa a vez ao da caixa: diz que está parado' do
+      na_porta(inbox)
+      bia.update!(status: :paused, enabled: false)
+
+      expect(described_class.new(care: care.reload, inbox: inbox)).to have_attributes(agente: bia, motivo: 'porta_parada')
+    end
+
+    it 'excluído, também não passa a vez' do
+      na_porta(inbox)
+      Autonomia::Agents::SoftDelete.new(agent: bia, actor: nil).perform
+
+      expect(described_class.new(care: care.reload, inbox: inbox)).to have_attributes(agente: bia, motivo: 'porta_parada')
+    end
+
+    it 'os motivos da conta e da caixa continuam valendo' do
+      outra = create(:inbox)
+
+      expect(described_class.new(care: care, inbox: nil)).to have_attributes(agente: nil, motivo: 'sem_caixa')
+      expect(described_class.new(care: care, inbox: outra)).to have_attributes(agente: nil, motivo: 'outra_conta')
+
+      allow(Autonomia::Agents::Config).to receive(:enabled?).with(account).and_return(false)
+      expect(described_class.new(care: care, inbox: inbox).motivo).to eq('agentes_desligados')
+
+      Integrations::Hook.where(account: account).destroy_all
+      expect(described_class.new(care: care.reload, inbox: inbox).motivo).to eq('sem_chave')
+    end
+  end
+
+  it 'sem escolha, é o agente da caixa' do
+    agente = na_porta(inbox)
+
+    expect(described_class.new(care: care, inbox: inbox)).to have_attributes(agente: agente, escolhido?: false)
+  end
+
   it 'caixa de outra conta: nenhum agente, nem o que está na porta dela' do
     outra = create(:inbox)
     na_porta(outra)

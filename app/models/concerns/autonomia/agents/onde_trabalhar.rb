@@ -7,6 +7,12 @@
 # - tem vínculo ativo numa caixa da conta, de porta ou de área (#1433). O `both` segue a regra do externo.
 # O ajudante (#1434) é um agente interno marcado pelo vínculo (`vinculos_de_ajudante`): já entra pelo primeiro "ou".
 #
+# #3306 — o agente SÓ DE COMENTÁRIOS (`so_comentarios?`) não tem caixa: trabalha nos posts e anúncios em que foi
+# escolhido (`cuidados_de_comentarios`), e `tem_onde_trabalhar?` é ter um deles ligado. Ele pode ficar ligado sem nenhum:
+# ninguém chega até ele por outro caminho, então não há cliente sem resposta (o que o #1366 evita). Por isso pausar o
+# último post não o para e voltar a cuidar não o liga: ele só para se o dono parar, e a tela mostra "parado" enquanto
+# `tem_onde_trabalhar?` for falso.
+#
 # Ativar sem onde trabalhar é recusado em toda atualização; na criação, só no contexto :ativacao (a API,
 # AgentsController#create, e o QuoteAgent::Builder, #1525). Os outros nascimentos não atendem: rascunho (Builder) e
 # interno (Guia). O Agente de Cotação nasce parado desde o #1525. Começar a atender num canal é o InboxConnector com
@@ -19,12 +25,22 @@ module Autonomia::Agents::OndeTrabalhar
   # A marca de origem do ajudante (tema 14), em `config['papel']`. Só nasce pelo início do Construtor com
   # `papel: 'ajudante'` (BuildThread); a API do agente não a aceita (`AgentsController::RESERVED_CONFIG_KEYS`).
   PAPEL_AJUDANTE = 'ajudante'.freeze
+  # #3306 — a marca do agente que só responde comentários, no mesmo `config['papel']`. Também só o servidor a grava.
+  PAPEL_COMENTARIOS = 'comentarios'.freeze
+  # Os papéis que nunca entram numa caixa.
+  PAPEIS_SEM_CAIXA = [PAPEL_AJUDANTE, PAPEL_COMENTARIOS].freeze
   # Tipos que nunca entram como agente da equipe (área). Vazio: a Lia (Agente de Cotação) PODE atender outras caixas
   # como área (decisão do Rodrigo em 15/10, "lia b pode atender outras caixas"). Pôr um tipo aqui o tira das duas regras.
   TIPOS_FORA_DA_EQUIPE = [].freeze
 
   included do
     validate :atender_exige_onde_trabalhar, on: %i[update ativacao], if: :passa_a_atender?
+    # #3306: não vira copiloto da equipe nem agente dos dois lados.
+    validates :actuation, inclusion: { in: %w[external] }, if: :so_comentarios?
+
+    # #3306 — os posts e anúncios em que o dono escolheu este agente para responder os comentários.
+    has_many :cuidados_de_comentarios, class_name: 'Crm::MetaAdsCommentCare', foreign_key: :agent_id,
+                                       inverse_of: :agent, dependent: :nullify
 
     # Tema 14 (#1434) — o AJUDANTE: um agente interno que outro agente consulta (o `Specialist` que aponta para ele).
     # Interno já tem onde trabalhar (`tem_onde_trabalhar?`), já não fala com cliente e já não aceita caixa. Só vira
@@ -49,7 +65,8 @@ module Autonomia::Agents::OndeTrabalhar
                                                 .where('autonomia_agent_inboxes.account_id = autonomia_agents.account_id')
       kept.where(account_id: account.id)
           .where.not(actuation: :internal).where.not(status: :draft).where.not(agent_type: TIPOS_FORA_DA_EQUIPE)
-          .where("NULLIF(config->>'system_key', '') IS NULL").where("config->>'papel' IS DISTINCT FROM ?", PAPEL_AJUDANTE)
+          .where("NULLIF(config->>'system_key', '') IS NULL")
+          .where("COALESCE(config->>'papel', '') NOT IN (?)", PAPEIS_SEM_CAIXA)
           .where("(autonomia_agents.status = :ativo AND autonomia_agents.enabled) OR NOT EXISTS (#{vinculos.to_sql})",
                  ativo: statuses[:active])
     }
@@ -77,6 +94,18 @@ module Autonomia::Agents::OndeTrabalhar
     config.to_h['papel'] == PAPEL_AJUDANTE
   end
 
+  # #3306 — só responde comentários de posts e anúncios: nunca entra numa caixa (InboxConnector, Areas, AgentInbox).
+  def so_comentarios?
+    config.to_h['papel'] == PAPEL_COMENTARIOS
+  end
+
+  # #3306 — pode ser escolhido para responder os comentários de um post: fala com cliente, não é de sistema, rascunho nem
+  # apagado, e não é a Lia. Parado pode: a tela avisa, e ele volta quando o dono ligar.
+  def pode_responder_comentarios?
+    !deleted? && !draft? && !actuation_internal? && config.to_h['system_key'].blank? &&
+      agent_type != Crm::MetaAds::ComentariosIa::Porta::LIA
+  end
+
   # #1433 — o PREDICADO ÚNICO de "pode ser oferecido como agente da equipe (área)". O escopo `podem_ser_area` é o mesmo
   # em SQL; o Areas.vincular! recusa quem não passa aqui.
   def pode_ser_area?
@@ -92,6 +121,8 @@ module Autonomia::Agents::OndeTrabalhar
   end
 
   def tem_onde_trabalhar?
+    return cuida_de_comentarios? if so_comentarios?
+
     actuation_internal? || vinculo_ativo_numa_caixa?
   end
 
@@ -123,7 +154,12 @@ module Autonomia::Agents::OndeTrabalhar
     return :interno if actuation_internal?
     return :sistema if config.to_h['system_key'].present?
 
-    :fora_da_equipe if deleted? || ajudante_de_origem? || TIPOS_FORA_DA_EQUIPE.include?(agent_type)
+    :fora_da_equipe if deleted? || PAPEIS_SEM_CAIXA.include?(config.to_h['papel']) || TIPOS_FORA_DA_EQUIPE.include?(agent_type)
+  end
+
+  # Lê os cuidados já carregados (a lista do index), como `vinculo_ativo_numa_caixa?`.
+  def cuida_de_comentarios?
+    cuidados_de_comentarios.loaded? ? cuidados_de_comentarios.any? { |care| care.status == 'on' } : cuidados_de_comentarios.on.exists?
   end
 
   # Como ele está: rascunho (só o pronto, e só com de_rascunho), atendendo, ou parado porque ficou sem onde trabalhar
@@ -160,6 +196,8 @@ module Autonomia::Agents::OndeTrabalhar
   end
 
   def atender_exige_onde_trabalhar
+    return if so_comentarios?
+
     agent_inboxes.reset # o vínculo pode ter nascido agora (InboxConnector com ativar): lê do banco
     errors.add(:base, I18n.t('autonomia.agents.sem_onde_trabalhar')) unless tem_onde_trabalhar?
   end

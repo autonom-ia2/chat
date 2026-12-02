@@ -58,6 +58,7 @@ RSpec.describe Autonomia::Agents::Agent do
       expect(agente('Guia', config: { 'system_key' => 'platform_guide' }).motivo_para_nao_ser_area).to eq(:sistema)
       expect(agente('Ajudante', actuation: :internal, config: { 'papel' => 'ajudante' }).pode_ser_area?).to be(false)
       expect(agente('Ajudante externo', config: { 'papel' => 'ajudante' }).motivo_para_nao_ser_area).to eq(:fora_da_equipe)
+      expect(agente('Só comentários', config: { 'papel' => 'comentarios' }).motivo_para_nao_ser_area).to eq(:fora_da_equipe)
       expect(apagado.motivo_para_nao_ser_area).to eq(:fora_da_equipe)
       expect(agente('Lia', agent_type: 'insurance_quote').pode_ser_area?).to be(true)
     end
@@ -74,6 +75,7 @@ RSpec.describe Autonomia::Agents::Agent do
       agente('Copiloto', actuation: :internal)
       agente('Guia', config: { 'system_key' => 'platform_guide' })
       agente('Ajudante externo', config: { 'papel' => 'ajudante' })
+      agente('Só comentários', config: { 'papel' => 'comentarios' })
       agente('Lia', agent_type: 'insurance_quote')
       agente('Apagado').update_columns(deleted_at: Time.current) # rubocop:disable Rails/SkipsModelValidations
 

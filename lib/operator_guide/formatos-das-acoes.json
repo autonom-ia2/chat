@@ -17164,7 +17164,7 @@
       },
       "correction": {},
       "message": {
-        "nao_pode_ficar_vazio": true,
+        "obrigatorio": "condicional",
         "tipo": "string"
       },
       "para_quem": {
@@ -21703,7 +21703,7 @@
       },
       "correction": {},
       "message": {
-        "nao_pode_ficar_vazio": true,
+        "obrigatorio": "condicional",
         "tipo": "string"
       },
       "para_quem": {
@@ -29629,7 +29629,7 @@
       },
       "correction": {},
       "message": {
-        "nao_pode_ficar_vazio": true,
+        "obrigatorio": "condicional",
         "tipo": "string"
       },
       "para_quem": {

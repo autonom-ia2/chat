@@ -1,6 +1,9 @@
 # IA cuida dos comentários (#2458; #2469, PR 3a do #2436): quem escreve as respostas de um cuidado numa caixa. É o agente
-# da porta da caixa (Autonomia::Agents::QuemResponde.porta_da_caixa), resolvido na hora: o cuidado guarda a caixa, não
-# o agente. Uma regra só para o motor (Escrita) e para a tela (o cartão do post em Agentes, o "O que sabe" e o Testar).
+# que o dono escolheu para o post ou anúncio (`care.agent`, #3306) ou, sem escolha, o agente da porta da caixa
+# (Autonomia::Agents::QuemResponde.porta_da_caixa), resolvido na hora. O escolhido que não pode escrever não passa a vez
+# ao da caixa: quem responde é quem o dono escolheu, e o motivo diz por que ele não responde.
+#
+# Uma regra só para o motor (Escrita) e para a tela (o cartão do post em Agentes, o "O que sabe" e o Testar).
 #
 # `motivo` é nil quando o agente escreve; senão, por que ficam as frases fixas: sem caixa, caixa ou agente de outra
 # conta, a conta sem a chave dela, agentes desligados na conta, sem agente na porta, a Lia (`insurance_quote` não fala em
@@ -20,14 +23,23 @@ class Crm::MetaAds::ComentariosIa::Porta
     @motivo = motivo_da_caixa || motivo_do_agente
   end
 
-  # O agente da porta, mesmo quando não pode escrever (a tela diz quem é e por que não escreve). nil sem caixa da conta.
+  # Quem responde, mesmo quando não pode escrever (a tela diz quem é e por que não escreve). nil sem caixa da conta.
   def agente
     return @agente if defined?(@agente)
 
-    @agente = (Autonomia::Agents::QuemResponde.porta_da_caixa(@inbox)&.agent if da_conta?)
+    @agente = (quem_responde if da_conta?)
+  end
+
+  # O dono escolheu quem responde (false: é o agente da caixa).
+  def escolhido?
+    @care.agent_id.present?
   end
 
   private
+
+  def quem_responde
+    escolhido? ? @care.agent : Autonomia::Agents::QuemResponde.porta_da_caixa(@inbox)&.agent
+  end
 
   def da_conta?
     @inbox.present? && @inbox.account_id == @care.account_id
