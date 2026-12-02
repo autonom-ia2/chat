@@ -17142,8 +17142,8 @@
     "completo": true,
     "controller": "api/v1/accounts/crm/meta_ads_cuidado#foto",
     "origem": [
-      "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb:81",
-      "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb:127"
+      "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb:86",
+      "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb:132"
     ],
     "sem_corpo": true
   },
@@ -17151,13 +17151,16 @@
     "completo": true,
     "controller": "api/v1/accounts/crm/meta_ads_cuidado#ler_antigos",
     "origem": [
-      "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb:95",
-      "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb:127"
+      "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb:100",
+      "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb:132"
     ],
     "sem_corpo": true
   },
   "POST crm/meta_ads_connection/ads/:ad_id/cuidado/previa": {
     "campos": {
+      "agent_id": {
+        "tipo": "inteiro"
+      },
       "assunto_proibido": {
         "max_caracteres": 300,
         "tipo": "string"
@@ -17166,6 +17169,9 @@
       "message": {
         "obrigatorio": "condicional",
         "tipo": "string"
+      },
+      "modes": {
+        "tipo": "lista"
       },
       "para_quem": {
         "max_caracteres": 500,
@@ -17194,11 +17200,14 @@
     "controller": "api/v1/accounts/crm/meta_ads_cuidado#previa",
     "modelo": "Crm::MetaAdsCommentCare",
     "origem": [
-      "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb:69",
-      "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb:159",
-      "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb:186",
-      "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb:183",
-      "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb:127"
+      "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb:74",
+      "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb:169",
+      "app/controllers/concerns/quem_responde_os_comentarios.rb:11",
+      "app/controllers/concerns/quem_responde_os_comentarios.rb:10",
+      "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb:197",
+      "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb:194",
+      "app/controllers/concerns/quem_responde_os_comentarios.rb:27",
+      "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb:132"
     ],
     "sem_corpo": false
   },
@@ -21661,7 +21670,7 @@
     "completo": true,
     "controller": "api/v1/accounts/seus_posts_cuidado#foto",
     "origem": [
-      "app/controllers/api/v1/accounts/seus_posts_cuidado_controller.rb:115",
+      "app/controllers/api/v1/accounts/seus_posts_cuidado_controller.rb:119",
       "app/controllers/api/v1/accounts/seus_posts_comentarios_controller.rb:191",
       "app/controllers/api/v1/accounts/seus_posts_comentarios_controller.rb:195",
       "app/controllers/api/v1/accounts/seus_posts_comentarios_controller.rb:122",
@@ -21683,7 +21692,7 @@
     "completo": true,
     "controller": "api/v1/accounts/seus_posts_cuidado#ler_antigos",
     "origem": [
-      "app/controllers/api/v1/accounts/seus_posts_cuidado_controller.rb:129",
+      "app/controllers/api/v1/accounts/seus_posts_cuidado_controller.rb:133",
       "app/controllers/api/v1/accounts/seus_posts_comentarios_controller.rb:191",
       "app/controllers/api/v1/accounts/seus_posts_comentarios_controller.rb:195",
       "app/controllers/api/v1/accounts/seus_posts_comentarios_controller.rb:122",
@@ -21693,6 +21702,9 @@
   },
   "POST seus_posts/posts/:post_id/cuidado/previa": {
     "campos": {
+      "agent_id": {
+        "tipo": "inteiro"
+      },
       "assunto_proibido": {
         "max_caracteres": 300,
         "tipo": "string"
@@ -21705,6 +21717,9 @@
       "message": {
         "obrigatorio": "condicional",
         "tipo": "string"
+      },
+      "modes": {
+        "tipo": "lista"
       },
       "para_quem": {
         "max_caracteres": 500,
@@ -21737,10 +21752,13 @@
     "controller": "api/v1/accounts/seus_posts_cuidado#previa",
     "modelo": "Crm::MetaAdsCommentCare",
     "origem": [
-      "app/controllers/api/v1/accounts/seus_posts_cuidado_controller.rb:95",
-      "app/controllers/api/v1/accounts/seus_posts_cuidado_controller.rb:173",
-      "app/controllers/api/v1/accounts/seus_posts_cuidado_controller.rb:200",
-      "app/controllers/api/v1/accounts/seus_posts_cuidado_controller.rb:197",
+      "app/controllers/api/v1/accounts/seus_posts_cuidado_controller.rb:99",
+      "app/controllers/api/v1/accounts/seus_posts_cuidado_controller.rb:177",
+      "app/controllers/concerns/quem_responde_os_comentarios.rb:11",
+      "app/controllers/concerns/quem_responde_os_comentarios.rb:10",
+      "app/controllers/api/v1/accounts/seus_posts_cuidado_controller.rb:205",
+      "app/controllers/api/v1/accounts/seus_posts_cuidado_controller.rb:202",
+      "app/controllers/concerns/quem_responde_os_comentarios.rb:27",
       "app/controllers/api/v1/accounts/seus_posts_comentarios_controller.rb:191",
       "app/controllers/api/v1/accounts/seus_posts_comentarios_controller.rb:195",
       "app/controllers/api/v1/accounts/seus_posts_comentarios_controller.rb:122",
@@ -21762,7 +21780,7 @@
     "completo": true,
     "controller": "api/v1/accounts/seus_posts_cuidado#rascunho",
     "origem": [
-      "app/controllers/api/v1/accounts/seus_posts_cuidado_controller.rb:107",
+      "app/controllers/api/v1/accounts/seus_posts_cuidado_controller.rb:111",
       "app/controllers/api/v1/accounts/seus_posts_comentarios_controller.rb:191",
       "app/controllers/api/v1/accounts/seus_posts_comentarios_controller.rb:195",
       "app/controllers/api/v1/accounts/seus_posts_comentarios_controller.rb:122",
@@ -26861,9 +26879,13 @@
   },
   "PUT crm/meta_ads_connection/ads/:ad_id/cuidado": {
     "campos": {
+      "agent_id": {},
       "assunto_proibido": {},
       "correction": {},
       "message": {},
+      "modes": {
+        "tipo": "lista"
+      },
       "para_quem": {},
       "phrases": {
         "tipo": "lista"
@@ -26876,23 +26898,30 @@
     },
     "completo": true,
     "controller": "api/v1/accounts/crm/meta_ads_cuidado#update",
+    "modelo": "Crm::MetaAdObject",
     "origem": [
-      "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb:62",
-      "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb:159",
-      "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb:186",
-      "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb:183",
-      "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb:127"
+      "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb:67",
+      "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb:169",
+      "app/controllers/concerns/quem_responde_os_comentarios.rb:11",
+      "app/controllers/concerns/quem_responde_os_comentarios.rb:10",
+      "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb:197",
+      "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb:194",
+      "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb:132"
     ],
     "sem_corpo": false
   },
   "PUT crm/meta_ads_connection/ads/:ad_id/cuidado/foto": {
     "campos": {
+      "agent_id": {},
       "assunto_proibido": {},
       "correction": {
         "max_caracteres": 1000,
         "tipo": "string"
       },
       "message": {},
+      "modes": {
+        "tipo": "lista"
+      },
       "para_quem": {},
       "phrases": {
         "tipo": "lista"
@@ -26907,10 +26936,10 @@
     "controller": "api/v1/accounts/crm/meta_ads_cuidado#corrigir_foto",
     "modelo": "Crm::MetaAdsPostReading",
     "origem": [
-      "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb:86",
-      "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb:159",
-      "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb:87",
-      "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb:127"
+      "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb:91",
+      "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb:169",
+      "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb:92",
+      "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb:132"
     ],
     "sem_corpo": false
   },
@@ -29623,6 +29652,9 @@
   },
   "PUT seus_posts/cuidados": {
     "campos": {
+      "agent_id": {
+        "tipo": "inteiro"
+      },
       "assunto_proibido": {
         "max_caracteres": 300,
         "tipo": "string"
@@ -29631,6 +29663,9 @@
       "message": {
         "obrigatorio": "condicional",
         "tipo": "string"
+      },
+      "modes": {
+        "tipo": "lista"
       },
       "para_quem": {
         "max_caracteres": 500,
@@ -29663,22 +29698,37 @@
     "controller": "api/v1/accounts/seus_posts_cuidado#mudar_todos",
     "modelo": "Crm::MetaAdsCommentCare",
     "origem": [
-      "app/controllers/api/v1/accounts/seus_posts_cuidado_controller.rb:69",
-      "app/controllers/api/v1/accounts/seus_posts_cuidado_controller.rb:173",
+      "app/controllers/api/v1/accounts/seus_posts_cuidado_controller.rb:73",
+      "app/controllers/api/v1/accounts/seus_posts_cuidado_controller.rb:177",
       "app/controllers/api/v1/accounts/seus_posts_comentarios_controller.rb:132"
     ],
     "sem_corpo": false
   },
   "PUT seus_posts/posts/:post_id/cuidado": {
     "campos": {
-      "assunto_proibido": {},
+      "agent_id": {
+        "tipo": "inteiro"
+      },
+      "assunto_proibido": {
+        "max_caracteres": 300,
+        "tipo": "string"
+      },
       "comment_id": {
         "tipo": "string",
         "tipo_pela_leitura": "uso"
       },
       "correction": {},
-      "message": {},
-      "para_quem": {},
+      "message": {
+        "obrigatorio": "condicional",
+        "tipo": "string"
+      },
+      "modes": {
+        "tipo": "lista"
+      },
+      "para_quem": {
+        "max_caracteres": 500,
+        "tipo": "string"
+      },
       "perfil": {
         "tipo": "string",
         "tipo_pela_leitura": "uso"
@@ -29686,20 +29736,33 @@
       "phrases": {
         "tipo": "lista"
       },
-      "status": {},
+      "status": {
+        "padrao": "on",
+        "tipo": "string",
+        "um_de": [
+          "on",
+          "paused"
+        ]
+      },
       "temas": {
         "tipo": "lista"
       },
-      "tom": {}
+      "tom": {
+        "max_caracteres": 300,
+        "tipo": "string"
+      }
     },
     "completo": true,
     "controller": "api/v1/accounts/seus_posts_cuidado#update",
+    "modelo": "Crm::MetaAdsCommentCare",
     "origem": [
-      "app/controllers/api/v1/accounts/seus_posts_cuidado_controller.rb:88",
-      "app/controllers/api/v1/accounts/seus_posts_cuidado_controller.rb:173",
+      "app/controllers/api/v1/accounts/seus_posts_cuidado_controller.rb:92",
+      "app/controllers/api/v1/accounts/seus_posts_cuidado_controller.rb:177",
       "app/controllers/api/v1/accounts/seus_posts_comentarios_controller.rb:191",
-      "app/controllers/api/v1/accounts/seus_posts_cuidado_controller.rb:200",
-      "app/controllers/api/v1/accounts/seus_posts_cuidado_controller.rb:197",
+      "app/controllers/concerns/quem_responde_os_comentarios.rb:11",
+      "app/controllers/concerns/quem_responde_os_comentarios.rb:10",
+      "app/controllers/api/v1/accounts/seus_posts_cuidado_controller.rb:205",
+      "app/controllers/api/v1/accounts/seus_posts_cuidado_controller.rb:202",
       "app/controllers/api/v1/accounts/seus_posts_comentarios_controller.rb:195",
       "app/controllers/api/v1/accounts/seus_posts_comentarios_controller.rb:122",
       "app/controllers/api/v1/accounts/seus_posts_comentarios_controller.rb:132"
@@ -29708,6 +29771,7 @@
   },
   "PUT seus_posts/posts/:post_id/cuidado/foto": {
     "campos": {
+      "agent_id": {},
       "assunto_proibido": {},
       "comment_id": {
         "tipo": "string",
@@ -29718,6 +29782,9 @@
         "tipo": "string"
       },
       "message": {},
+      "modes": {
+        "tipo": "lista"
+      },
       "para_quem": {},
       "perfil": {
         "tipo": "string",
@@ -29736,10 +29803,10 @@
     "controller": "api/v1/accounts/seus_posts_cuidado#corrigir_foto",
     "modelo": "Crm::MetaAdsPostReading",
     "origem": [
-      "app/controllers/api/v1/accounts/seus_posts_cuidado_controller.rb:120",
-      "app/controllers/api/v1/accounts/seus_posts_cuidado_controller.rb:173",
+      "app/controllers/api/v1/accounts/seus_posts_cuidado_controller.rb:124",
+      "app/controllers/api/v1/accounts/seus_posts_cuidado_controller.rb:177",
       "app/controllers/api/v1/accounts/seus_posts_comentarios_controller.rb:191",
-      "app/controllers/api/v1/accounts/seus_posts_cuidado_controller.rb:121",
+      "app/controllers/api/v1/accounts/seus_posts_cuidado_controller.rb:125",
       "app/controllers/api/v1/accounts/seus_posts_comentarios_controller.rb:195",
       "app/controllers/api/v1/accounts/seus_posts_comentarios_controller.rb:122",
       "app/controllers/api/v1/accounts/seus_posts_comentarios_controller.rb:132"
