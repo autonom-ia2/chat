@@ -278,6 +278,20 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Classificador do
       expect(pedido[:instructions]).to include(described_class::PROIBIDO, described_class::ASSUNTO_DO_DONO['owner_topic'])
     end
 
+    it 'com a resposta no comentário, o assunto do dono vem antes de responder' do
+      care.update!(modes: %w[comment private])
+
+      classificador.decidir!('E o meu reembolso?')
+
+      expect(pedido[:instructions]).to include(described_class::DONO_ANTES_DE_RESPONDER)
+    end
+
+    it 'só no privado, o texto do assunto é o de antes' do
+      classificador.decidir!('E o meu reembolso?')
+
+      expect(pedido[:instructions]).not_to include(described_class::DONO_ANTES_DE_RESPONDER)
+    end
+
     it 'sem o assunto escrito: o pedido fica o de antes, sem o assunto nem a decisão', :aggregate_failures do
       care.update!(assunto_proibido: nil)
       responde('private', 0.9)
