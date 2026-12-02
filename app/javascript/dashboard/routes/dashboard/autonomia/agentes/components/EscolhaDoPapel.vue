@@ -2,6 +2,7 @@
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import PapelCartao from './PapelCartao.vue';
+import { PAPEL } from '../constants/papeis';
 
 // #3219 — passo 1, dentro do herói navy: o primeiro papel (atender clientes) em destaque, sozinho na linha; os outros
 // embaixo, em cartões baixos. Quantos aparecem depende da conta (papeisDisponiveis): de 1 a 4 nos outros, e a grade
@@ -18,7 +19,13 @@ const emit = defineEmits(['escolher']);
 const { t } = useI18n();
 const NS = 'AGENTS.JORNADA.CRIAR_EM_PASSOS.PAPEL';
 const principal = computed(() => props.papeis[0]);
-const outros = computed(() => props.papeis.slice(1));
+// Falar com quem é de fora (atender e os comentários dos posts) vem primeiro; o resto, embaixo.
+const comentarios = computed(() =>
+  props.papeis.find(papel => papel.chave === PAPEL.COMENTARIOS)
+);
+const outros = computed(() =>
+  props.papeis.slice(1).filter(papel => papel !== comentarios.value)
+);
 const colunas = computed(() => {
   if (outros.value.length === 3) return 'md:grid-cols-3';
   return outros.value.length > 1 ? 'md:grid-cols-2' : '';
@@ -27,11 +34,21 @@ const colunas = computed(() => {
 
 <template>
   <div data-escolha-do-papel class="flex flex-col gap-6">
-    <ul :aria-label="t(`${NS}.ROTULO`)" class="flex flex-col p-0 m-0 list-none">
+    <ul
+      :aria-label="t(`${NS}.ROTULO`)"
+      class="flex flex-col gap-3 p-0 m-0 list-none"
+    >
       <PapelCartao
         :papel="principal"
         destaque
         :exemplo="exemplo"
+        :pode-usar="podeUsar"
+        @escolher="chave => emit('escolher', chave)"
+      />
+      <PapelCartao
+        v-if="comentarios"
+        :papel="comentarios"
+        largo
         :pode-usar="podeUsar"
         @escolher="chave => emit('escolher', chave)"
       />

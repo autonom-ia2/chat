@@ -1,9 +1,12 @@
 <script setup>
-import { computed, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useRouter } from 'vue-router';
 import SeusPostsAPI from 'dashboard/api/seusPosts';
 import AgentesDoPostAPI from 'dashboard/api/agentesDoPost';
+import { useCanManage } from 'dashboard/composables/useCanManage';
 import AgenteGaveta from '../AgenteGaveta.vue';
+import AgenteBotao from '../AgenteBotao.vue';
 import {
   ICONE_DA_REDE,
   tituloDaLegenda,
@@ -20,9 +23,16 @@ const props = defineProps({
   comPosts: { type: Boolean, default: true },
   comAnuncios: { type: Boolean, default: false },
 });
-const emit = defineEmits(['fechar', 'atender', 'post', 'anuncio']);
+const emit = defineEmits(['fechar', 'post', 'anuncio']);
 
 const { t } = useI18n();
+const router = useRouter();
+const podeConectar = useCanManage('inbox_manage');
+const conectar = rede =>
+  router.push({
+    name: 'settings_inboxes_page_channel',
+    params: { sub_page: rede },
+  });
 const KEY = 'AGENTS.AGENTE_DO_POST.CRIAR';
 const DIAS = 30;
 const ESCOLHA =
@@ -34,8 +44,6 @@ const chipClass = ativo =>
     ? 'bg-n-slate-12 text-n-solid-1'
     : 'bg-n-alpha-2 text-n-slate-12 hover:bg-n-alpha-1';
 
-// 'tipo' (as duas escolhas) ou 'post' (qual post ou anúncio).
-const etapa = ref('tipo');
 // 'posts' | 'anuncios': a lista do "Qual post?".
 const fonte = ref(props.comPosts ? 'posts' : 'anuncios');
 // 'lendo' | 'pronto' | 'erro' | 'acesso'
@@ -76,6 +84,13 @@ const posts = computed(() =>
   }))
 );
 
+const semRede = computed(
+  () =>
+    fonte.value === 'posts' &&
+    leitura.value === 'pronto' &&
+    !perfis.value.length
+);
+
 const lerPerfil = async id => {
   leitura.value = 'lendo';
   try {
@@ -93,295 +108,255 @@ const lerFonte = () => {
   if (fonte.value === 'anuncios' && !anuncios.value) lerAnuncios();
 };
 
-const escolherPost = () => {
-  etapa.value = 'post';
-  lerFonte();
-};
+onMounted(lerFonte);
 
 const trocarFonte = nova => {
   fonte.value = nova;
   lerFonte();
 };
 
-const titulo = computed(() => {
-  if (etapa.value === 'tipo') return t(`${KEY}.TITULO`);
-  return fonte.value === 'posts'
-    ? t(`${KEY}.QUAL_POST`)
-    : t(`${KEY}.ANUNCIOS.QUAL_ANUNCIO`);
-});
+const titulo = computed(() =>
+  t(
+    fonte.value === 'posts'
+      ? `${KEY}.QUAL_POST`
+      : `${KEY}.ANUNCIOS.QUAL_ANUNCIO`
+  )
+);
 </script>
 
 <template>
   <AgenteGaveta :titulo="titulo" @fechar="emit('fechar')">
-    <ul
-      v-if="etapa === 'tipo'"
-      data-criar-tipos
-      class="flex flex-col gap-3 p-0 m-0 list-none"
+    <p v-if="!semRede" class="m-0 text-sm leading-6 text-n-slate-11">
+      {{ t(`${KEY}.ESCOLHA_UM`) }}
+    </p>
+    <div
+      v-if="comPosts && comAnuncios && !semRede"
+      data-criar-fontes
+      role="group"
+      :aria-label="t(`${KEY}.ANUNCIOS.FONTE`)"
+      class="flex flex-wrap gap-2"
     >
-      <li>
-        <button
-          type="button"
-          data-criar-tipo="atender"
-          :class="ESCOLHA"
-          @click="emit('atender')"
-        >
-          <span
-            class="grid rounded-xl place-items-center size-12 shrink-0 bg-n-blue-3 text-n-blue-11"
-          >
-            <span class="i-lucide-messages-square size-6" aria-hidden="true" />
-          </span>
-          <span class="flex flex-col gap-1">
-            <span class="text-base font-semibold text-n-slate-12">
-              {{ t(`${KEY}.ATENDER.TITULO`) }}
-            </span>
-            <span class="text-sm leading-6 text-n-slate-11">
-              {{ t(`${KEY}.ATENDER.TEXTO`) }}
-            </span>
-          </span>
-        </button>
-      </li>
-      <li>
-        <button
-          type="button"
-          data-criar-tipo="post"
-          :class="ESCOLHA"
-          @click="escolherPost"
-        >
-          <span
-            class="grid rounded-xl place-items-center size-12 shrink-0 bg-n-violet-3 text-n-violet-11"
-          >
-            <span
-              class="i-lucide-message-circle-heart size-6"
-              aria-hidden="true"
-            />
-          </span>
-          <span class="flex flex-col gap-1">
-            <span class="text-base font-semibold text-n-slate-12">
-              {{ t(`${KEY}.POST.TITULO`) }}
-            </span>
-            <span class="text-sm leading-6 text-n-slate-11">
-              {{ t(`${KEY}.POST.TEXTO`) }}
-            </span>
-          </span>
-        </button>
-      </li>
-    </ul>
-
-    <template v-else>
       <button
+        v-for="item in ['posts', 'anuncios']"
+        :key="item"
         type="button"
-        data-criar-voltar
-        class="inline-flex items-center gap-1 px-0 text-sm font-semibold bg-transparent border-0 min-h-11 w-fit text-n-blue-11 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
-        @click="etapa = 'tipo'"
+        :data-criar-fonte="item"
+        :aria-pressed="fonte === item"
+        :class="[CHIP, chipClass(fonte === item)]"
+        @click="trocarFonte(item)"
       >
-        <span
-          class="i-lucide-arrow-left size-4 rtl:rotate-180"
-          aria-hidden="true"
-        />
-        {{ t(`${KEY}.VOLTAR`) }}
+        {{ t(`${KEY}.ANUNCIOS.CHIP.${item.toUpperCase()}`) }}
       </button>
+    </div>
+    <template v-if="fonte === 'posts'">
       <div
-        v-if="comPosts && comAnuncios"
-        data-criar-fontes
+        v-if="perfis.length > 1"
+        data-criar-perfis
         role="group"
-        :aria-label="t(`${KEY}.ANUNCIOS.FONTE`)"
+        :aria-label="t(`${KEY}.PERFIL`)"
         class="flex flex-wrap gap-2"
       >
         <button
-          v-for="item in ['posts', 'anuncios']"
-          :key="item"
+          v-for="item in perfis"
+          :key="item.id"
           type="button"
-          :data-criar-fonte="item"
-          :aria-pressed="fonte === item"
-          :class="[CHIP, chipClass(fonte === item)]"
-          @click="trocarFonte(item)"
+          :data-criar-perfil="item.id"
+          :aria-pressed="perfil?.id === item.id"
+          :class="[CHIP, chipClass(perfil?.id === item.id)]"
+          @click="lerPerfil(item.id)"
         >
-          {{ t(`${KEY}.ANUNCIOS.CHIP.${item.toUpperCase()}`) }}
+          <span class="size-4" :class="ICONE_DA_REDE[item.network]" />
+          {{
+            item.name ||
+            t(`AGENTS.AGENTE_DO_POST.REDE.${item.network.toUpperCase()}`)
+          }}
         </button>
       </div>
-      <template v-if="fonte === 'posts'">
-        <div
-          v-if="perfis.length > 1"
-          data-criar-perfis
-          role="group"
-          :aria-label="t(`${KEY}.PERFIL`)"
-          class="flex flex-wrap gap-2"
+      <p
+        v-if="leitura !== 'pronto'"
+        data-criar-leitura
+        class="m-0 text-sm leading-6 text-n-slate-11"
+        :role="leitura === 'lendo' ? 'status' : 'alert'"
+      >
+        {{
+          t(
+            `${KEY}.${{ lendo: 'LENDO', erro: 'ERRO', acesso: 'SEM_ACESSO' }[leitura]}`
+          )
+        }}
+      </p>
+      <div
+        v-else-if="semRede"
+        data-criar-sem-rede
+        class="flex flex-col items-start gap-4 p-5 rounded-2xl bg-n-alpha-1"
+      >
+        <span class="flex gap-2" aria-hidden="true">
+          <span class="size-8" :class="ICONE_DA_REDE.instagram" />
+          <span class="size-8" :class="ICONE_DA_REDE.facebook" />
+        </span>
+        <span class="flex flex-col gap-1">
+          <span class="text-base font-semibold text-n-slate-12">
+            {{ t(`${KEY}.SEM_REDE.TITULO`) }}
+          </span>
+          <span class="text-sm leading-6 text-n-slate-11">
+            {{ t(`${KEY}.SEM_REDE.${podeConectar ? 'TEXTO' : 'PECA'}`) }}
+          </span>
+        </span>
+        <span
+          v-if="podeConectar"
+          class="flex flex-col w-full gap-2 sm:flex-row"
         >
-          <button
-            v-for="item in perfis"
-            :key="item.id"
-            type="button"
-            :data-criar-perfil="item.id"
-            :aria-pressed="perfil?.id === item.id"
-            :class="[CHIP, chipClass(perfil?.id === item.id)]"
-            @click="lerPerfil(item.id)"
+          <AgenteBotao
+            v-for="item in ['instagram', 'facebook']"
+            :key="item"
+            :data-conectar="item"
+            :variante="item === 'instagram' ? 'primario' : 'contorno'"
+            tamanho="lg"
+            @click="conectar(item)"
           >
-            <span class="size-4" :class="ICONE_DA_REDE[item.network]" />
-            {{
-              item.name ||
-              t(`AGENTS.AGENTE_DO_POST.REDE.${item.network.toUpperCase()}`)
-            }}
-          </button>
-        </div>
-        <p
-          v-if="leitura !== 'pronto'"
-          data-criar-leitura
-          class="m-0 text-sm leading-6 text-n-slate-11"
-          :role="leitura === 'lendo' ? 'status' : 'alert'"
-        >
-          {{
-            t(
-              `${KEY}.${{ lendo: 'LENDO', erro: 'ERRO', acesso: 'SEM_ACESSO' }[leitura]}`
-            )
-          }}
-        </p>
-        <p
-          v-else-if="!posts.length"
-          data-criar-sem-posts
-          class="m-0 text-sm leading-6 text-n-slate-11"
-        >
-          {{ t(`${KEY}.SEM_POSTS`) }}
-        </p>
-        <ul
-          v-else
-          data-criar-posts
-          class="flex flex-col gap-3 p-0 m-0 list-none"
-        >
-          <li v-for="post in posts" :key="post.id">
-            <button
-              type="button"
-              :data-criar-post="post.id"
-              :class="ESCOLHA"
-              class="!items-center !p-3"
-              @click="emit('post', { id: post.id, perfil: perfil.id })"
-            >
-              <span class="relative shrink-0">
-                <img
-                  v-if="post.image_url"
-                  :src="post.image_url"
-                  alt=""
-                  class="object-cover rounded-xl size-16"
-                />
-                <span v-else class="block rounded-xl size-16 bg-n-alpha-2" />
-                <span
-                  class="absolute grid rounded-full -bottom-1 -end-1 place-items-center size-6 bg-n-solid-1 ring-1 ring-n-weak"
-                >
-                  <span
-                    :class="ICONE_DA_REDE[perfil.network]"
-                    class="size-4"
-                    role="img"
-                    :aria-label="
-                      t(
-                        `AGENTS.AGENTE_DO_POST.REDE.${perfil.network.toUpperCase()}`
-                      )
-                    "
-                  />
-                </span>
-              </span>
-              <span class="flex flex-col min-w-0 gap-1">
-                <span class="text-base font-semibold text-n-slate-12">
-                  {{ post.titulo }}
-                </span>
-                <span
-                  v-if="post.comments !== null && post.comments !== undefined"
-                  class="text-sm text-n-slate-11"
-                >
-                  {{
-                    t(`${KEY}.COMENTARIOS`, { n: post.comments }, post.comments)
-                  }}
-                </span>
-              </span>
-              <span
-                class="i-lucide-chevron-right size-5 ms-auto shrink-0 text-n-slate-11 rtl:rotate-180"
-                aria-hidden="true"
-              />
-            </button>
-          </li>
-        </ul>
-      </template>
-      <template v-else>
-        <p
-          v-if="leituraDosAnuncios !== 'pronto'"
-          data-criar-leitura-anuncios
-          class="m-0 text-sm leading-6 text-n-slate-11"
-          :role="leituraDosAnuncios === 'lendo' ? 'status' : 'alert'"
-        >
-          {{ t(`${KEY}.ANUNCIOS.${LEITURA_DOS_ANUNCIOS[leituraDosAnuncios]}`) }}
-        </p>
-        <p
-          v-else-if="!anuncios.length"
-          data-criar-sem-anuncios
-          class="m-0 text-sm leading-6 text-n-slate-11"
-        >
-          {{ t(`${KEY}.ANUNCIOS.SEM_ANUNCIOS`) }}
-        </p>
-        <ul
-          v-else
-          data-criar-anuncios
-          class="flex flex-col gap-3 p-0 m-0 list-none"
-        >
-          <li v-for="anuncio in anuncios" :key="anuncio.id">
-            <button
-              type="button"
-              :data-criar-anuncio="anuncio.id"
-              :class="ESCOLHA"
-              class="!items-center !p-3"
-              @click="emit('anuncio', { id: anuncio.id })"
-            >
+            {{ t(`${KEY}.SEM_REDE.${item.toUpperCase()}`) }}
+          </AgenteBotao>
+        </span>
+      </div>
+      <p
+        v-else-if="!posts.length"
+        data-criar-sem-posts
+        class="m-0 text-sm leading-6 text-n-slate-11"
+      >
+        {{ t(`${KEY}.SEM_POSTS`) }}
+      </p>
+      <ul v-else data-criar-posts class="flex flex-col gap-3 p-0 m-0 list-none">
+        <li v-for="post in posts" :key="post.id">
+          <button
+            type="button"
+            :data-criar-post="post.id"
+            :class="ESCOLHA"
+            class="!items-center !p-3"
+            @click="emit('post', { id: post.id, perfil: perfil.id })"
+          >
+            <span class="relative shrink-0">
               <img
-                v-if="anuncio.image_url"
-                :src="anuncio.image_url"
+                v-if="post.image_url"
+                :src="post.image_url"
                 alt=""
-                class="object-cover rounded-xl size-16 shrink-0"
+                class="object-cover rounded-xl size-16"
               />
+              <span v-else class="block rounded-xl size-16 bg-n-alpha-2" />
               <span
-                v-else
-                class="grid rounded-xl place-items-center size-16 shrink-0 bg-n-alpha-2 text-n-slate-11"
+                class="absolute grid rounded-full -bottom-1 -end-1 place-items-center size-6 bg-n-solid-1 ring-1 ring-n-weak"
               >
-                <span class="i-lucide-megaphone size-6" aria-hidden="true" />
-              </span>
-              <span class="flex flex-col min-w-0 gap-1">
                 <span
-                  class="text-base font-semibold break-words text-n-slate-12"
-                >
-                  {{
-                    anuncio.name ||
-                    t(`${KEY}.ANUNCIOS.SEM_NOME`, { id: anuncio.id })
-                  }}
-                </span>
-                <span
-                  v-if="ESTADO_DO_ANUNCIO[anuncio.care]"
-                  :data-criar-anuncio-estado="anuncio.care"
-                  class="text-sm text-n-slate-11"
-                >
-                  {{ t(`${KEY}.ANUNCIOS.${ESTADO_DO_ANUNCIO[anuncio.care]}`) }}
-                </span>
-                <span
-                  v-if="anuncio.waiting > 0"
-                  data-criar-anuncio-esperando
-                  class="inline-flex items-center gap-1.5 text-sm font-medium text-n-amber-11"
-                >
-                  <span
-                    class="i-lucide-hand size-4 shrink-0"
-                    aria-hidden="true"
-                  />
-                  {{
+                  :class="ICONE_DA_REDE[perfil.network]"
+                  class="size-4"
+                  role="img"
+                  :aria-label="
                     t(
-                      'AGENTS.AGENTE_DO_POST.CARTAO.ESPERANDO',
-                      { n: anuncio.waiting },
-                      anuncio.waiting
+                      `AGENTS.AGENTE_DO_POST.REDE.${perfil.network.toUpperCase()}`
                     )
-                  }}
-                </span>
+                  "
+                />
+              </span>
+            </span>
+            <span class="flex flex-col min-w-0 gap-1">
+              <span class="text-base font-semibold text-n-slate-12">
+                {{ post.titulo }}
               </span>
               <span
-                class="i-lucide-chevron-right size-5 ms-auto shrink-0 text-n-slate-11 rtl:rotate-180"
-                aria-hidden="true"
-              />
-            </button>
-          </li>
-        </ul>
-      </template>
+                v-if="post.comments !== null && post.comments !== undefined"
+                class="text-sm text-n-slate-11"
+              >
+                {{
+                  t(`${KEY}.COMENTARIOS`, { n: post.comments }, post.comments)
+                }}
+              </span>
+            </span>
+            <span
+              class="i-lucide-chevron-right size-5 ms-auto shrink-0 text-n-slate-11 rtl:rotate-180"
+              aria-hidden="true"
+            />
+          </button>
+        </li>
+      </ul>
+    </template>
+    <template v-else>
+      <p
+        v-if="leituraDosAnuncios !== 'pronto'"
+        data-criar-leitura-anuncios
+        class="m-0 text-sm leading-6 text-n-slate-11"
+        :role="leituraDosAnuncios === 'lendo' ? 'status' : 'alert'"
+      >
+        {{ t(`${KEY}.ANUNCIOS.${LEITURA_DOS_ANUNCIOS[leituraDosAnuncios]}`) }}
+      </p>
+      <p
+        v-else-if="!anuncios.length"
+        data-criar-sem-anuncios
+        class="m-0 text-sm leading-6 text-n-slate-11"
+      >
+        {{ t(`${KEY}.ANUNCIOS.SEM_ANUNCIOS`) }}
+      </p>
+      <ul
+        v-else
+        data-criar-anuncios
+        class="flex flex-col gap-3 p-0 m-0 list-none"
+      >
+        <li v-for="anuncio in anuncios" :key="anuncio.id">
+          <button
+            type="button"
+            :data-criar-anuncio="anuncio.id"
+            :class="ESCOLHA"
+            class="!items-center !p-3"
+            @click="emit('anuncio', { id: anuncio.id })"
+          >
+            <img
+              v-if="anuncio.image_url"
+              :src="anuncio.image_url"
+              alt=""
+              class="object-cover rounded-xl size-16 shrink-0"
+            />
+            <span
+              v-else
+              class="grid rounded-xl place-items-center size-16 shrink-0 bg-n-alpha-2 text-n-slate-11"
+            >
+              <span class="i-lucide-megaphone size-6" aria-hidden="true" />
+            </span>
+            <span class="flex flex-col min-w-0 gap-1">
+              <span class="text-base font-semibold break-words text-n-slate-12">
+                {{
+                  anuncio.name ||
+                  t(`${KEY}.ANUNCIOS.SEM_NOME`, { id: anuncio.id })
+                }}
+              </span>
+              <span
+                v-if="ESTADO_DO_ANUNCIO[anuncio.care]"
+                :data-criar-anuncio-estado="anuncio.care"
+                class="text-sm text-n-slate-11"
+              >
+                {{ t(`${KEY}.ANUNCIOS.${ESTADO_DO_ANUNCIO[anuncio.care]}`) }}
+              </span>
+              <span
+                v-if="anuncio.waiting > 0"
+                data-criar-anuncio-esperando
+                class="inline-flex items-center gap-1.5 text-sm font-medium text-n-amber-11"
+              >
+                <span
+                  class="i-lucide-hand size-4 shrink-0"
+                  aria-hidden="true"
+                />
+                {{
+                  t(
+                    'AGENTS.AGENTE_DO_POST.CARTAO.ESPERANDO',
+                    { n: anuncio.waiting },
+                    anuncio.waiting
+                  )
+                }}
+              </span>
+            </span>
+            <span
+              class="i-lucide-chevron-right size-5 ms-auto shrink-0 text-n-slate-11 rtl:rotate-180"
+              aria-hidden="true"
+            />
+          </button>
+        </li>
+      </ul>
     </template>
   </AgenteGaveta>
 </template>

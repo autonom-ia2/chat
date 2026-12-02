@@ -9,7 +9,10 @@ import CriarEmPassos from '../../components/CriarEmPassos.vue';
 const estado = vi.hoisted(() => ({ podeGerenciar: true }));
 vi.mock('dashboard/composables/useCanManage', async () => {
   const { computed } = await import('vue');
-  return { useCanManage: () => computed(() => estado.podeGerenciar) };
+  return {
+    useCanManage: () => computed(() => estado.podeGerenciar),
+    usePermissionGranted: () => computed(() => true),
+  };
 });
 const store = vi.hoisted(() => ({ dispatch: vi.fn(), state: null }));
 vi.mock('dashboard/composables/store', async () => {

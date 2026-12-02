@@ -19,6 +19,8 @@
 # PUT  meta_ads_connection/ads/:ad_id/cuidado/foto      correction → a correção do dono. Sem a chave `correction`, 422
 #      `missing_correction`; `correction: ""` volta para a leitura da IA.
 # POST meta_ads_connection/ads/:ad_id/cuidado/ler_antigos → "Ler e mandar" (uma vez por cuidado ligado).
+# POST meta_ads_connection/ads/:ad_id/cuidado/agente(/ensaio) → criar o agente que só responde comentários (#3306,
+#      CriaAgenteDeComentarios).
 #      Mudar: administrador ou `meta_ads_manage`.
 #
 # As guardas das abas de comentários do anúncio (#2196, #2197): a dos comentários de ao menos uma rede e
@@ -46,6 +48,9 @@ class Api::V1::Accounts::Crm::MetaAdsCuidadoController < Api::V1::Accounts::Crm:
   before_action :ensure_flags
   before_action :ensure_view
   before_action :ensure_manage, only: [:update, :previa, :foto, :corrigir_foto, :ler_antigos]
+  # Aqui, e não no topo: as guardas dela (a chave de criar agente e a de mudar) entram antes de ler o anúncio na Meta.
+  include CriaAgenteDeComentarios
+
   before_action :load_connection
   before_action :load_anuncio, except: [:cuidados]
 

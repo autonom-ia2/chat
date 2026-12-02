@@ -35,6 +35,10 @@ const AgenteConectarPage = defineAsyncComponent(
 const AgenteEscreverPage = defineAsyncComponent(
   () => import('../pages/AgenteEscreverPage.vue')
 );
+// `?comentarios=<post>`: criar o agente que só responde comentários, vindo do post.
+const AgenteDeComentariosPage = defineAsyncComponent(
+  () => import('../pages/AgenteDeComentariosPage.vue')
+);
 
 const jornadaAtiva = useJornadaAtiva();
 const porCaixa = useAgenteIaPorCaixaNaEntrada();
@@ -51,9 +55,13 @@ const semEscolha = query =>
   !papelDaCriacao(query) &&
   !query.ramo &&
   !query.escrever &&
+  !query.comentarios &&
   !(porCaixa && query.conectar);
 const conectando = computed(
   () => jornadaAtiva && porCaixa && route.query.conectar === 'outro'
+);
+const nosComentarios = computed(
+  () => jornadaAtiva && !!route.query.comentarios
 );
 const escrevendo = computed(() => jornadaAtiva && !!route.query.escrever);
 const papelDoEscrever = computed(() =>
@@ -66,7 +74,13 @@ const veioDaEscolha = ref(false);
 // ajudante no canto da bolinha do Guia: no celular ela some. Na escolha, no
 // conectar e no escrever (#3214) não há caixa, e a bolinha fica.
 useOcuparCantoDaBolinha(
-  computed(() => !conectando.value && !escolhendo.value && !escrevendo.value)
+  computed(
+    () =>
+      !conectando.value &&
+      !escolhendo.value &&
+      !escrevendo.value &&
+      !nosComentarios.value
+  )
 );
 
 // Os passos abrem a criação sozinhos (e mostram o erro se ela não abrir); aqui só fica a marca de que a pessoa veio
@@ -78,6 +92,7 @@ const aoEscolher = () => {
 
 <template>
   <AgenteConectarPage v-if="conectando" />
+  <AgenteDeComentariosPage v-else-if="nosComentarios" />
   <AgenteEscreverPage v-else-if="escrevendo" :papel="papelDoEscrever" />
   <AgenteCriarEmPassosPage v-else-if="escolhendo" @escolher="aoEscolher" />
   <AgenteCriarPage v-else-if="jornadaAtiva" :focar-titulo="veioDaEscolha" />

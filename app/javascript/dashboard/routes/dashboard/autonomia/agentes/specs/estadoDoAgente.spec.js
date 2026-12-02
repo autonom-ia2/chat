@@ -65,6 +65,23 @@ describe('estadoDoAgente', () => {
     );
   });
 
+  // #3306 — só responde comentários: trabalha nos posts em que foi escolhido.
+  it('says "nos comentários" for the comments agent, and "parado" without a post or with every post paused', () => {
+    const comentarios = extra =>
+      estadoDoAgente(
+        agente(1, {
+          so_comentarios: true,
+          tem_onde_trabalhar: true,
+          cuida: [{ id: 7, kind: 'post' }],
+          ...extra,
+        })
+      );
+    expect(comentarios()).toBe(ESTADO.NOS_COMENTARIOS);
+    expect(comentarios({ cuida: [] })).toBe(ESTADO.PARADO);
+    expect(comentarios({ tem_onde_trabalhar: false })).toBe(ESTADO.PARADO);
+    expect(comentarios({ status: 'paused' })).toBe(ESTADO.PARADO);
+  });
+
   it('sends the quote agent to its own module', () => {
     expect(estadoDoAgente(agente(1, { agent_type: 'insurance_quote' }))).toBe(
       ESTADO.COTACAO

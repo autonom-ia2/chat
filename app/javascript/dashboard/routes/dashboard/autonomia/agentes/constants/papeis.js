@@ -18,6 +18,7 @@ import {
 // `?papel=ajudante`). Conectar vai direto para a página de conectar (`?conectar=outro`).
 export const PAPEL = {
   ATENDER: 'atender',
+  COMENTARIOS: 'comentarios',
   COPILOTO: 'copiloto',
   EQUIPE: 'equipe',
   AJUDANTE: 'ajudante',
@@ -30,6 +31,11 @@ export const PAPEIS = [
     i18n: 'ATENDER',
     icone: 'i-lucide-messages-square',
     passo2: 'atender',
+  },
+  {
+    chave: PAPEL.COMENTARIOS,
+    i18n: 'COMENTARIOS',
+    icone: 'i-lucide-message-circle-heart',
   },
   {
     chave: PAPEL.COPILOTO,
@@ -61,6 +67,7 @@ export const PAPEIS = [
 ];
 
 const DISPONIVEL = {
+  [PAPEL.COMENTARIOS]: ({ comComentarios }) => comComentarios,
   [PAPEL.EQUIPE]: ({ fase2 }) => fase2,
   [PAPEL.AJUDANTE]: ({ fase2, temQuemAjudar }) => fase2 && temQuemAjudar,
   [PAPEL.CONECTAR]: ({ porCaixa }) => porCaixa,
@@ -71,10 +78,11 @@ export const papeisDisponiveis = ({
   fase2 = false,
   porCaixa = false,
   temQuemAjudar = false,
+  comComentarios = false,
 } = {}) =>
   PAPEIS.filter(papel => {
     const regra = DISPONIVEL[papel.chave];
-    return !regra || regra({ fase2, porCaixa, temQuemAjudar });
+    return !regra || regra({ fase2, porCaixa, temQuemAjudar, comComentarios });
   });
 
 export const papelPelaChave = chave =>

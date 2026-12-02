@@ -9,6 +9,7 @@ import FaqSuggestionsAPI from 'dashboard/api/autonomia/faqSuggestions';
 import AgenteErro from '../components/AgenteErro.vue';
 import PaginaHeroi from '../components/pagina/PaginaHeroi.vue';
 import PaginaBlocos from '../components/pagina/PaginaBlocos.vue';
+import PaginaSoComentarios from '../components/pagina/PaginaSoComentarios.vue';
 import AgenteSemana from '../components/pagina/AgenteSemana.vue';
 import AgenteSilencios from '../components/pagina/AgenteSilencios.vue';
 import RamoNaPagina from '../components/pagina/RamoNaPagina.vue';
@@ -172,9 +173,17 @@ const ATENDIMENTO = 'atendimento';
 const ajudante = computed(() => ehAjudante(agente.value));
 const ajudaDoAgente = useAjudaDoAgente();
 // Tema 14: ligar e parar o ajudante falam de ajudar outros agentes, nunca de atender nem de passar conversas
-// para a equipe. Os demais agentes seguem com os textos de sempre.
-const doInterruptor = (deSempre, doAjudante) =>
-  ajudante.value ? doAjudante : deSempre;
+// para a equipe. #3306: o que só responde comentários fala dos comentários. Os demais seguem com os textos de sempre.
+const soComentarios = computed(() => agente.value?.so_comentarios === true);
+const doInterruptor = (deSempre, chave) => {
+  const valores = { nome: nome.value };
+  if (ajudante.value) {
+    return t(`AGENTS.JORNADA.AJUDANTE.INTERRUPTOR.${chave}`, valores);
+  }
+  return soComentarios.value
+    ? t(`AGENTS.AGENTE_DO_POST.SO_COMENTARIOS.INTERRUPTOR.${chave}`, valores)
+    : deSempre;
+};
 const registros = useMapGetter('autonomiaAgents/getRecords');
 const leituraDosAgentes = ref('pronto');
 const passoDaAjuda = ref('quem');
@@ -200,7 +209,8 @@ const contratadoComecou = ref(false);
 const BASE = 'base';
 const baseDoAgente = useBaseDoAgente(idRef);
 const temBase = computed(
-  () => fase2.value && !cotacao.value && !contratado.value
+  () =>
+    fase2.value && !cotacao.value && !contratado.value && !soComentarios.value
 );
 const mostraBase = computed(
   () => temBase.value && baseDoAgente.temOQueMostrar.value
@@ -381,7 +391,7 @@ const itensMais = computed(() => {
     perigo: true,
     separar: true,
   };
-  if (contratado.value) return [fotoENome, excluirItem];
+  if (contratado.value || soComentarios.value) return [fotoENome, excluirItem];
   return [
     fotoENome,
     versoes,
@@ -496,7 +506,8 @@ const conferencias = useConferenciasDoMaterial({
   agentId: () => Number(props.agentId),
 });
 const comConferencias = computed(
-  () => fase2.value && !cotacao.value && !contratado.value
+  () =>
+    fase2.value && !cotacao.value && !contratado.value && !soComentarios.value
 );
 const lerConferencias = () => {
   if (comConferencias.value) conferencias.ler();
@@ -540,7 +551,14 @@ const lerFontes = async () => {
 
 // Perguntas de clientes para conferir: só para quem gerencia e nos agentes que aprendem pela base.
 const lerPerguntas = async () => {
-  if (!podeGerenciar.value || cotacao.value || contratado.value) return;
+  if (
+    !podeGerenciar.value ||
+    cotacao.value ||
+    contratado.value ||
+    soComentarios.value
+  ) {
+    return;
+  }
   try {
     const { data } = await FaqSuggestionsAPI.list(Number(props.agentId), {
       status: 'pending',
@@ -588,6 +606,13 @@ const mudar = (origem, inicial = null) => {
 // #1426 (4b) — "Escrever o que está nela" e "Explicar conversando", dos cartões do material, abrem o Mudar
 // conversando geral.
 const corrigirDoMaterial = () => mudar('geral');
+
+// #3306 — o agente que só responde comentários: cada post dele abre a página do cuidado daquele post.
+const abrirPost = cuidado =>
+  router.push({
+    name: 'autonomia_post_comments',
+    params: { careId: cuidado.id },
+  });
 
 // "Mudar conversando" da nota da gaveta Nome / Foto e nome: mesmo efeito do botão do herói.
 const mudarDaGaveta = () => {
@@ -645,14 +670,14 @@ const voltarInterno = async () => {
     useAlert(
       doInterruptor(
         t('AGENTS.JORNADA.PAGINA.VOLTAR_INTERNO.FEITO', { nome: nome.value }),
-        t('AGENTS.JORNADA.AJUDANTE.INTERRUPTOR.VOLTOU', { nome: nome.value })
+        'VOLTOU'
       )
     );
   } catch {
     useAlert(
       doInterruptor(
         t('AGENTS.JORNADA.PAGINA.VOLTAR_INTERNO.ERRO'),
-        t('AGENTS.JORNADA.AJUDANTE.INTERRUPTOR.VOLTAR_ERRO')
+        'VOLTAR_ERRO'
       )
     );
   } finally {
@@ -772,7 +797,7 @@ const alternar = ligar => {
     mudarAjuda('quem', { ligar: true });
     return;
   }
-  if (interno.value || naEquipe.value) {
+  if (interno.value || naEquipe.value || soComentarios.value) {
     voltarInterno();
     return;
   }
@@ -799,7 +824,7 @@ const parar = async () => {
   useAlert(
     doInterruptor(
       t('AGENTS.JORNADA.PAGINA.PARAR.FEITO', { nome: nome.value }),
-      t('AGENTS.JORNADA.AJUDANTE.INTERRUPTOR.PARAR_FEITO', { nome: nome.value })
+      'PARAR_FEITO'
     )
   );
 };
@@ -944,6 +969,23 @@ const tirarPergunta = id => {
         :teste-inicial="testeInicial"
         @sair="sairDoMudar"
         @voltar-nome="voltarNome"
+      />
+
+      <!-- #3306 -->
+      <PaginaSoComentarios
+        v-else-if="soComentarios"
+        :agente="agente"
+        :estado="estadoDaPagina"
+        :fontes="listaDeFontes"
+        :href-lista="hrefLista"
+        :pode-gerenciar="podeGerenciar"
+        :itens-mais="itensMais"
+        :alternando="alternando"
+        :ligar="voltarInterno"
+        @voltar-lista="irParaLista"
+        @alternar="alternar"
+        @mais="escolherMais"
+        @abrir-post="abrirPost"
       />
 
       <!-- T07 -->
@@ -1272,34 +1314,29 @@ const tirarPergunta = id => {
         :titulo="
           doInterruptor(
             t('AGENTS.JORNADA.PAGINA.PARAR.TITULO', { nome }),
-            t('AGENTS.JORNADA.AJUDANTE.INTERRUPTOR.PARAR_TITULO', { nome })
+            'PARAR_TITULO'
           )
         "
         :texto="
           doInterruptor(
             t('AGENTS.JORNADA.PAGINA.PARAR.TEXTO', { nome }),
-            t('AGENTS.JORNADA.AJUDANTE.INTERRUPTOR.PARAR_TEXTO', { nome })
+            'PARAR_TEXTO'
           )
         "
         :confirmar="
           doInterruptor(
             t('AGENTS.JORNADA.PAGINA.PARAR.CONFIRMAR'),
-            t('AGENTS.JORNADA.AJUDANTE.INTERRUPTOR.PARAR_CONFIRMAR')
+            'PARAR_CONFIRMAR'
           )
         "
         :rotulo-carregando="t('AGENTS.JORNADA.PAGINA.PARAR.PARANDO')"
         :erro-titulo="
-          doInterruptor(
-            t('AGENTS.JORNADA.PAGINA.PARAR.ERRO'),
-            t('AGENTS.JORNADA.AJUDANTE.INTERRUPTOR.PARAR_ERRO')
-          )
+          doInterruptor(t('AGENTS.JORNADA.PAGINA.PARAR.ERRO'), 'PARAR_ERRO')
         "
         :erro-garantia="
           doInterruptor(
             t('AGENTS.JORNADA.PAGINA.PARAR.ERRO_GARANTIA', { nome }),
-            t('AGENTS.JORNADA.AJUDANTE.INTERRUPTOR.PARAR_ERRO_GARANTIA', {
-              nome,
-            })
+            'PARAR_ERRO_GARANTIA'
           )
         "
         :executar="parar"
@@ -1307,7 +1344,11 @@ const tirarPergunta = id => {
       <DialogoAcao
         ref="dialogoExcluir"
         :titulo="t('AGENTS.JORNADA.PAGINA.EXCLUIR.TITULO', { nome })"
-        :texto="t('AGENTS.JORNADA.PAGINA.EXCLUIR.TEXTO', { nome })"
+        :texto="
+          soComentarios
+            ? t('AGENTS.AGENTE_DO_POST.SO_COMENTARIOS.PAGINA.EXCLUIR', { nome })
+            : t('AGENTS.JORNADA.PAGINA.EXCLUIR.TEXTO', { nome })
+        "
         :confirmar="t('AGENTS.JORNADA.PAGINA.EXCLUIR.CONFIRMAR')"
         :rotulo-carregando="t('AGENTS.JORNADA.PAGINA.EXCLUIR.EXCLUINDO')"
         variante="perigo"
@@ -1323,7 +1364,11 @@ const tirarPergunta = id => {
             class="inline-flex items-center font-semibold underline min-h-11 text-n-blue-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
             @click="pararEmVezDeExcluir"
           >
-            {{ t('AGENTS.JORNADA.PAGINA.EXCLUIR.EXTRA_ACAO') }}
+            {{
+              soComentarios
+                ? doInterruptor('', 'PARAR_CONFIRMAR')
+                : t('AGENTS.JORNADA.PAGINA.EXCLUIR.EXTRA_ACAO')
+            }}
           </button>
         </p>
       </DialogoAcao>

@@ -25,6 +25,8 @@
 # PUT  seus_posts/posts/:post_id/cuidado/foto           correction → a correção do dono, que vale no lugar da leitura.
 #      Sem a chave `correction`, 422 `missing_correction`; `correction: ""` volta para a leitura da IA.
 # POST seus_posts/posts/:post_id/cuidado/ler_antigos    → "Ler e mandar" (uma vez por cuidado ligado).
+# POST seus_posts/posts/:post_id/cuidado/agente(/ensaio) → criar o agente que só responde comentários (#3306,
+#      CriaAgenteDeComentarios).
 #      Mudar: administrador ou `posts_manage`.
 #
 # As mesmas guardas do post (SeusPostsComentariosController): ?perfil=, ver a caixa do perfil e o post ser do perfil
@@ -51,6 +53,9 @@ class Api::V1::Accounts::SeusPostsCuidadoController < Api::V1::Accounts::SeusPos
   before_action :ensure_flag_da_rede, unless: :pausando?
   before_action :ensure_inbox_member
   before_action :ensure_manage, only: [:update, :previa, :rascunho, :foto, :corrigir_foto, :ler_antigos, :mudar_todos]
+  # Aqui, e não no topo: as guardas dela (a chave de criar agente e a de mudar) entram antes de ler o post na Meta.
+  include CriaAgenteDeComentarios
+
   before_action :load_post, except: [:cuidados, :mudar_todos, :ler_post]
   skip_before_action :ensure_ids, only: [:cuidados, :mudar_todos]
 

@@ -79,11 +79,13 @@ const DO_CONTRATADO = [
 ];
 const DO_CONTRATADO_SO_LEITURA = [GAVETA.TESTAR, GAVETA.SABE];
 
+// #3306 — o agente que só responde comentários muda tudo na própria página; por gaveta, só o nome.
 export const gavetasPermitidas = (
   agente,
   podeGerenciar,
   { agendaNova = false, superAdmin = false, ferramentas: chave = false } = {}
 ) => {
+  if (agente?.so_comentarios) return podeGerenciar ? [GAVETA.FOTO] : [];
   if (ehContratado(agente)) {
     return podeGerenciar ? [...DO_CONTRATADO] : [...DO_CONTRATADO_SO_LEITURA];
   }
@@ -121,6 +123,16 @@ export const chaveDoQuando = janela =>
 // Arquivos e sites (protótipo T09): o limite de 25 MB bate com Source::MAX_FILE_BYTES.
 export const MAX_ARQUIVO = 25 * 1024 * 1024;
 export const MAX_FONTES = 30;
+// #3306 — o arquivo do agente que só responde comentários, conferido antes de mandar (bate com CriarAgente::TIPOS). Devolve
+// a chave do texto do erro, ou vazio.
+export const TIPOS_ARQUIVO = ['pdf', 'docx', 'xlsx', 'txt', 'md', 'json'];
+export const ACEITA_ARQUIVO = TIPOS_ARQUIVO.map(tipo => `.${tipo}`).join(',');
+export const erroDoArquivo = ({ name, size }) => {
+  if (!TIPOS_ARQUIVO.includes(name.split('.').pop().toLowerCase())) {
+    return 'AGENTS.AGENTE_DO_POST.SABE.MATERIAL.ERRO_ENVIO';
+  }
+  return size > MAX_ARQUIVO ? 'AGENTS.JORNADA.PAGINA.SABE.GRANDE' : '';
+};
 export const MAX_FOTO = 5 * 1024 * 1024;
 export const TIPOS_FOTO = ['image/png', 'image/jpeg'];
 // Bate com Autonomia::Agents::Agent::MAX_INSTRUCTION_LENGTH.

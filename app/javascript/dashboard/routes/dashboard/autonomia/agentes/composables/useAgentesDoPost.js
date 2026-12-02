@@ -142,11 +142,6 @@ export function useAgentesDoPost() {
     }
   };
 
-  const cuidando = computed(
-    () => cuidados.value.filter(cuidado => cuidado.status === 'on').length
-  );
-  const pausados = computed(() => cuidados.value.length - cuidando.value);
-
   // As flags da conta podem chegar depois da tela: a lista é lida de novo quando a flag liga.
   watch(ligada, (agora, antes) => {
     if (agora && !antes) carregar();
@@ -159,8 +154,6 @@ export function useAgentesDoPost() {
     cuidados,
     carregado,
     carregar,
-    cuidando,
-    pausados,
   };
 }
 
