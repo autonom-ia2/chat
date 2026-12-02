@@ -211,7 +211,10 @@ class Crm::MetaAds::ComentariosIa::Escrita
 
     "A mensagem que ele escreveu para quem recebe o privado: «#{@care.texto_do_privado}». É ela que a pessoa tem de receber: " \
       'entregue tudo o que ela oferece, com cada link, cupom, preço, prazo e contato copiado exatamente como está, sem tirar ' \
-      'nem inventar nada. O que está nela você sabe. Adapte só a saudação e o jeito de falar ao que a pessoa comentou.'
+      'nem inventar nada. O que está nela você sabe. Adapte só a saudação e o jeito de falar ao que a pessoa comentou. ' \
+      'Exceção à regra de quando não souber: quem pede o que a mensagem entrega e também pergunta algo que você não sabe ' \
+      'recebe a mensagem mesmo assim, com should_handoff=false, e você diz com franqueza que não sabe confirmar essa parte, ' \
+      'sem inventar nem prometer. Quem só pergunta o que você não sabe fica com o dono.'
   end
 
   def material_do_ensaio
@@ -229,6 +232,7 @@ class Crm::MetaAds::ComentariosIa::Escrita
     return if @care.assunto_proibido.blank?
 
     "Assunto em que o dono não quer resposta automática: #{@care.assunto_proibido}. Não fale disso. Se o comentário " \
-      'for sobre esse assunto, should_handoff=true, e o dono responde.'
+      'tocar nesse assunto, mesmo pedindo também outra coisa, should_handoff=true, e o dono responde. Isto vem antes de ' \
+      'qualquer outra regra.'
   end
 end
