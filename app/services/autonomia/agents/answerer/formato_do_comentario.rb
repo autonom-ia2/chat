@@ -39,6 +39,15 @@ module Autonomia::Agents::Answerer::FormatoDoComentario
   LIMITE_EM_BYTES = Crm::MetaAdsCommentCare::MESSAGE_LIMIT
   LIMITE = { PUBLICO => 300, PRIVADO => LIMITE_EM_BYTES, SO_NO_COMENTARIO => 300 }.freeze
 
+  # Vale nos três formatos e vem por último, depois do tom do dono: com "tratando por senhor ou senhora", a resposta pública
+  # saiu "Enviei ao senhor…" para quem não tinha dito nada sobre si (#3311).
+  TRATAMENTO = <<~TEXTO.squish.freeze
+    TRATAMENTO: você não sabe se quem comentou é homem ou mulher, e nome, @, foto e assunto não dizem isso. Escreva de um
+    jeito que sirva para qualquer pessoa, sem nada que marque o gênero dela, a menos que ela mesma tenha dito qual é. O tom
+    que o dono pediu continua valendo: se for formal, a formalidade vem das palavras e da construção da frase, sem chamar a
+    pessoa por um tratamento que dependa do gênero, nem oferecer as duas formas.
+  TEXTO
+
   REGRAS = {
     PUBLICO => <<~TEXTO.squish,
       FORMATO DESTA RESPOSTA: a frase que a empresa publica dentro do próprio comentário, à vista de todos. Uma ou duas
@@ -65,7 +74,7 @@ module Autonomia::Agents::Answerer::FormatoDoComentario
       should_handoff=true, e o dono responde. A única exceção é a que vier junto da mensagem que o dono escreveu. Termine
       com uma pergunta simples. Sem hashtag; no máximo um emoji. Nunca mencione IA, robô ou mensagem automática.
     TEXTO
-  }.freeze
+  }.transform_values { |regra| "#{regra} #{TRATAMENTO}" }.freeze
 
   module_function
 

@@ -34,6 +34,12 @@ RSpec.describe Autonomia::Agents::Answerer::FormatoDoComentario do
     expect(privado).to include('REGRA DE QUANDO NÃO SOUBER', 'should_handoff=true', 'única exceção')
   end
 
+  it 'nos três formatos do comentário, não supõe o gênero de quem comentou (#3311)' do
+    regras = %i[comentario_publico privado_do_comentario so_no_comentario].map { |formato| described_class.regra(formato) }
+
+    expect(regras).to all(end_with(described_class::TRATAMENTO))
+  end
+
   describe '.linha' do
     def json_da(linha)
       JSON.parse(linha.split(': ', 2).last)
