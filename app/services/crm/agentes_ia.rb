@@ -65,13 +65,13 @@ module Crm::AgentesIa
   end
 
   # Pode ser salvo em "A mesma pessoa" (pool_type 'ai_agent'): com a Fase 2, agente desta conta que fala com cliente.
-  # Parado pode: a tela avisa, e enquanto isso a conversa vai para alguém da equipe. Interno, de sistema, de outra conta
-  # ou inexistente, não.
+  # Parado pode: a tela avisa, e enquanto isso a conversa vai para alguém da equipe. Interno, de sistema, só de
+  # comentários (#3306: nunca tem caixa), de outra conta ou inexistente, não.
   def escolhivel?(account, agent_id)
     return false unless ligado?(account)
 
     agente = ::Autonomia::Agents::Agent.kept.find_by(account_id: account.id, id: agent_id)
-    agente.present? && !agente.actuation_internal? && agente.config&.dig('system_key').blank?
+    agente.present? && !agente.actuation_internal? && !agente.so_comentarios? && agente.config&.dig('system_key').blank?
   end
 
   # O agente cujo espelho é o dono (ai_assignee) da conversa, na caixa dela. Lê só a conta da conversa.

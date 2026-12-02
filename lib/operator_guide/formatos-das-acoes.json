@@ -133,8 +133,8 @@
     "completo": true,
     "controller": "api/v1/accounts/autonomia/agents#destroy",
     "origem": [
-      "app/controllers/api/v1/accounts/autonomia/agents_controller.rb:95",
-      "app/controllers/api/v1/accounts/autonomia/agents_controller.rb:135"
+      "app/controllers/api/v1/accounts/autonomia/agents_controller.rb:97",
+      "app/controllers/api/v1/accounts/autonomia/agents_controller.rb:137"
     ],
     "sem_corpo": true
   },
@@ -148,10 +148,10 @@
     "completo": true,
     "controller": "api/v1/accounts/autonomia/agents#avatar",
     "origem": [
-      "app/controllers/api/v1/accounts/autonomia/agents_controller.rb:100",
+      "app/controllers/api/v1/accounts/autonomia/agents_controller.rb:102",
+      "app/controllers/api/v1/accounts/autonomia/agents_controller.rb:114",
       "app/controllers/api/v1/accounts/autonomia/agents_controller.rb:112",
-      "app/controllers/api/v1/accounts/autonomia/agents_controller.rb:110",
-      "app/controllers/api/v1/accounts/autonomia/agents_controller.rb:135"
+      "app/controllers/api/v1/accounts/autonomia/agents_controller.rb:137"
     ],
     "sem_corpo": false
   },
@@ -3806,13 +3806,13 @@
     "envelope": "agent",
     "modelo": "Autonomia::Agents::Agent",
     "origem": [
-      "app/controllers/api/v1/accounts/autonomia/agents_controller.rb:81",
-      "app/controllers/api/v1/accounts/autonomia/agents_controller.rb:216",
+      "app/controllers/api/v1/accounts/autonomia/agents_controller.rb:83",
+      "app/controllers/api/v1/accounts/autonomia/agents_controller.rb:218",
       "app/controllers/concerns/autonomia/modo_do_agente.rb:30",
-      "app/controllers/api/v1/accounts/autonomia/agents_controller.rb:300",
-      "app/controllers/api/v1/accounts/autonomia/agents_controller.rb:252",
-      "app/controllers/api/v1/accounts/autonomia/agents_controller.rb:169",
-      "app/controllers/api/v1/accounts/autonomia/agents_controller.rb:135"
+      "app/controllers/api/v1/accounts/autonomia/agents_controller.rb:302",
+      "app/controllers/api/v1/accounts/autonomia/agents_controller.rb:254",
+      "app/controllers/api/v1/accounts/autonomia/agents_controller.rb:171",
+      "app/controllers/api/v1/accounts/autonomia/agents_controller.rb:137"
     ],
     "sem_corpo": false
   },
@@ -3826,10 +3826,10 @@
     "completo": true,
     "controller": "api/v1/accounts/autonomia/agents#avatar",
     "origem": [
-      "app/controllers/api/v1/accounts/autonomia/agents_controller.rb:100",
+      "app/controllers/api/v1/accounts/autonomia/agents_controller.rb:102",
+      "app/controllers/api/v1/accounts/autonomia/agents_controller.rb:114",
       "app/controllers/api/v1/accounts/autonomia/agents_controller.rb:112",
-      "app/controllers/api/v1/accounts/autonomia/agents_controller.rb:110",
-      "app/controllers/api/v1/accounts/autonomia/agents_controller.rb:135"
+      "app/controllers/api/v1/accounts/autonomia/agents_controller.rb:137"
     ],
     "sem_corpo": false
   },
@@ -11489,12 +11489,12 @@
     "envelope": "agent",
     "modelo": "Autonomia::Agents::Agent",
     "origem": [
-      "app/controllers/api/v1/accounts/autonomia/agents_controller.rb:44",
-      "app/controllers/api/v1/accounts/autonomia/agents_controller.rb:216",
-      "app/controllers/api/v1/accounts/autonomia/agents_controller.rb:300",
-      "app/controllers/api/v1/accounts/autonomia/agents_controller.rb:252",
+      "app/controllers/api/v1/accounts/autonomia/agents_controller.rb:46",
+      "app/controllers/api/v1/accounts/autonomia/agents_controller.rb:218",
+      "app/controllers/api/v1/accounts/autonomia/agents_controller.rb:302",
+      "app/controllers/api/v1/accounts/autonomia/agents_controller.rb:254",
       "app/controllers/concerns/autonomia/modo_do_agente.rb:30",
-      "app/controllers/api/v1/accounts/autonomia/agents_controller.rb:45"
+      "app/controllers/api/v1/accounts/autonomia/agents_controller.rb:47"
     ],
     "sem_corpo": false
   },
@@ -24828,13 +24828,13 @@
     "envelope": "agent",
     "modelo": "Autonomia::Agents::Agent",
     "origem": [
-      "app/controllers/api/v1/accounts/autonomia/agents_controller.rb:81",
-      "app/controllers/api/v1/accounts/autonomia/agents_controller.rb:216",
+      "app/controllers/api/v1/accounts/autonomia/agents_controller.rb:83",
+      "app/controllers/api/v1/accounts/autonomia/agents_controller.rb:218",
       "app/controllers/concerns/autonomia/modo_do_agente.rb:30",
-      "app/controllers/api/v1/accounts/autonomia/agents_controller.rb:300",
-      "app/controllers/api/v1/accounts/autonomia/agents_controller.rb:252",
-      "app/controllers/api/v1/accounts/autonomia/agents_controller.rb:169",
-      "app/controllers/api/v1/accounts/autonomia/agents_controller.rb:135"
+      "app/controllers/api/v1/accounts/autonomia/agents_controller.rb:302",
+      "app/controllers/api/v1/accounts/autonomia/agents_controller.rb:254",
+      "app/controllers/api/v1/accounts/autonomia/agents_controller.rb:171",
+      "app/controllers/api/v1/accounts/autonomia/agents_controller.rb:137"
     ],
     "sem_corpo": false
   },
