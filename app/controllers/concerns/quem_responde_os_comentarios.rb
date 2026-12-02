@@ -1,5 +1,6 @@
 # Cuidar dos comentários (#3306): onde a IA responde (`modes`) e quem responde (`agent_id`), lidos iguais no post
-# (SeusPostsCuidadoController) e no anúncio (Crm::MetaAdsCuidadoController). Quem inclui tem `cuidado_params` e `painel`.
+# (SeusPostsCuidadoController) e no anúncio (Crm::MetaAdsCuidadoController). Quem inclui tem
+# `cuidado_params`, `painel`, `texto` e `escrita`.
 module QuemRespondeOsComentarios
   private
 
@@ -19,6 +20,16 @@ module QuemRespondeOsComentarios
   # A lista de agentes da conta é de quem escolhe: quem só vê o cuidado recebe só quem responde.
   def para_quem_ve(payload, pode_mudar:)
     pode_mudar ? payload : payload.merge(agents: [])
+  end
+
+  # A mensagem que o dono está escrevendo, para a prévia mostrar o privado com ela. Sem o campo, vale a gravada.
+  def escrita_da_previa
+    return escrita unless params.key?(:message)
+
+    mensagem = texto(:message)
+    raise Crm::MetaAds::ComentariosIa::Painel::Error, 'invalid_message' if mensagem.strip.bytesize > Crm::MetaAdsCommentCare::MESSAGE_LIMIT
+
+    escrita.merge(message: mensagem)
   end
 
   # A prévia precisa do "para quem" só quando alguém vai receber o privado.

@@ -33,10 +33,11 @@ module Autonomia::Agents::Answerer::FormatoDoComentario
   QUEBRAS_UNICODE = "\u0085  ".freeze
   # Teto de cada texto de terceiro, em grafemas.
   TETO = 600
-  # A resposta publicável: a frase do comentário é curta; o privado cabe na mensagem do Instagram, com folga. Os bytes
-  # são a régua única do privado (Crm::MetaAdsCommentCare::MESSAGE_LIMIT, #2543).
-  LIMITE = { PUBLICO => 300, PRIVADO => 700, SO_NO_COMENTARIO => 300 }.freeze
+  # A resposta publicável: a frase do comentário é curta; o privado vai até o que a mensagem do Instagram aceita, porque leva
+  # a mensagem do dono, que pode ser longa. Os bytes são a régua única do privado
+  # (Crm::MetaAdsCommentCare::MESSAGE_LIMIT, #2543).
   LIMITE_EM_BYTES = Crm::MetaAdsCommentCare::MESSAGE_LIMIT
+  LIMITE = { PUBLICO => 300, PRIVADO => LIMITE_EM_BYTES, SO_NO_COMENTARIO => 300 }.freeze
 
   REGRAS = {
     PUBLICO => <<~TEXTO.squish,

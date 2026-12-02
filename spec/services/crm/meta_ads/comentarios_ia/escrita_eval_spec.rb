@@ -32,7 +32,7 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Escrita do
   let(:formato) { Autonomia::Agents::Answerer::FormatoDoComentario }
   let(:care) do
     create(:crm_meta_ads_comment_care, account: account, offer: nil, note: nil, para_quem: 'Quem perguntar o preço',
-                                       price_reply: nil, inbox: inbox)
+                                       price_reply: nil, inbox: inbox, message: 'Oi! Me conta o destino e as datas da viagem?')
   end
 
   before do
