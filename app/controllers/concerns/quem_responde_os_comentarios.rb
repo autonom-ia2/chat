@@ -6,10 +6,19 @@ module QuemRespondeOsComentarios
   # Só os campos que vieram: pausar e retomar não mexem neles. O que pode ser gravado, o cuidado valida.
   def quem_responde
     modos = cuidado_params[:modes]
-    raise Crm::MetaAds::ComentariosIa::Painel::Error, 'invalid_modes' if params.key?(:modes) && !(modos.is_a?(Array) && modos.any?)
+    raise Crm::MetaAds::ComentariosIa::Painel::Error, 'invalid_modes' if params.key?(:modes) && !modos_validos?(modos)
     raise Crm::MetaAds::ComentariosIa::Painel::Error, 'invalid_agent' if params.key?(:agent_id) && !cuidado_params.key?(:agent_id)
 
     cuidado_params.slice(:modes, :agent_id).to_h.symbolize_keys
+  end
+
+  def modos_validos?(modos)
+    modos.is_a?(Array) && modos.any? && (modos - Crm::MetaAdsCommentCare::MODES).empty?
+  end
+
+  # A lista de agentes da conta é de quem escolhe: quem só vê o cuidado recebe só quem responde.
+  def para_quem_ve(payload, pode_mudar:)
+    pode_mudar ? payload : payload.merge(agents: [])
   end
 
   # A prévia precisa do "para quem" só quando alguém vai receber o privado.

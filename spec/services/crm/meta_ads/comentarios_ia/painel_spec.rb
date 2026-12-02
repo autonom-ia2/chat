@@ -64,7 +64,7 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Painel do
 
       payload = painel.payload
 
-      expect(payload).to include(comment_available: true, modes: %w[comment private], agents: [])
+      expect(payload).to include(modes: %w[comment private], agents: [])
       expect(payload[:responders].sole).to include(network: 'instagram', caixa: inbox.name, escolhido: false)
       expect(payload[:results]).to include(public: 4)
     end
@@ -72,7 +72,7 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Painel do
     it 'antes de ligar, nenhum modo escolhido: a tela começa com a recomendação dela' do
       care.destroy!
 
-      expect(painel.payload).to include(modes: [], comment_available: true)
+      expect(painel.payload).to include(modes: [])
     end
 
     it 'só no comentário, liga sem mensagem, sem frase e sem "para quem"' do
@@ -97,7 +97,8 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Painel do
     end
 
     it 'o agente de outra conta é recusado' do
-      de_fora = Autonomia::Agents::Agent.create!(account: create(:account), name: 'De fora', agent_type: 'custom')
+      de_fora = Autonomia::Agents::Agent.create!(account: create(:account), name: 'De fora', agent_type: 'custom', status: :active,
+                                                 enabled: true)
 
       expect { salvar(quem: { modes: ['comment'], agent_id: de_fora.id }) }.to raise_error(described_class::Error, 'invalid_agent')
     end

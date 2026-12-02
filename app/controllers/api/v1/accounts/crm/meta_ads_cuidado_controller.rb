@@ -57,7 +57,7 @@ class Api::V1::Accounts::Crm::MetaAdsCuidadoController < Api::V1::Accounts::Crm:
   end
 
   def show
-    render json: payload
+    render json: para_quem_ve(payload, pode_mudar: policy.update?)
   end
 
   def resumo

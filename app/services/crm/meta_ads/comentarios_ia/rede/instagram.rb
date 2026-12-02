@@ -73,8 +73,15 @@ class Crm::MetaAds::ComentariosIa::Rede::Instagram
     resultado.ok ? Crm::MetaAds::ComentariosIa::Imagens.do_instagram(resultado.data.to_h) : []
   end
 
+  # O id da resposta fica gravado (`page_reply`), como na resposta da pessoa pelo painel (#2313): a Graph pode devolvê-la sem
+  # `from`, e sem a linha ela pareceria um comentário de cliente esperando resposta.
   def responder(texto)
-    acao('reply') { cliente.reply(@comentario.comment_id, texto) }
+    resultado = cliente.reply(@comentario.comment_id, texto)
+    if resultado.ok
+      Crm::MetaAdsCommentAction.record_reply(account: @inbox.account, ad_id: @comentario.ad_id, reply_id: resultado.data.to_h['id'],
+                                             actor: REGISTRO::ACTOR)
+    end
+    acao('reply') { resultado }
   end
 
   def esconder

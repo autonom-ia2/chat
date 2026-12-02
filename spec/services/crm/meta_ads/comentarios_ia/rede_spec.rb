@@ -348,7 +348,7 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Rede do
 
   describe 'Instagram' do
     let(:channel) { instance_double(Channel::Instagram) }
-    let(:inbox) { instance_double(Inbox, channel: channel) }
+    let(:inbox) { instance_double(Inbox, channel: channel, account: account) }
     let(:privado) { double }
     let(:cliente) { double }
     let(:rede) { described_class::Instagram.new(inbox, comentario) }
@@ -556,13 +556,15 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Rede do
     end
 
     it 'responde e esconde; só grava o que a Meta aceitou' do
-      allow(cliente).to receive_messages(reply: ok, hide: recusa)
+      allow(cliente).to receive_messages(reply: Meta::AdsGraphClient::Result.new(ok: true, data: { 'id' => '555_999' }), hide: recusa)
 
       expect(rede.responder('Te chamei no privado')).to be(true)
       expect(rede.esconder).to be(false)
       expect(cliente).to have_received(:hide).with('555_777', hidden: true)
       expect(registro).to have_received(:gravar!).with(anything, 'reply')
       expect(registro).not_to have_received(:gravar!).with(anything, 'hide')
+      # A resposta da IA fica marcada como da conta, para não voltar como comentário de cliente.
+      expect(Crm::MetaAdsCommentAction.find_by(action: 'page_reply')).to have_attributes(comment_id: '555_999', actor: 'ai')
     end
   end
 
