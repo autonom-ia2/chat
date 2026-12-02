@@ -194,15 +194,15 @@ RSpec.describe 'Criar o agente que só responde comentários', type: :request do
       stub_request(:get, %r{#{ig}/#{post_id}\?.*fields=caption}).to_return(status: 200, headers: json, body: { caption: 'Sala pequena' }.to_json)
     end
 
-    def pedir(extra = {}, pessoa: admin)
+    def pedir(pessoa: admin, **extra)
       dados = { perfil: perfil, texto: 'Atendemos Campinas.', perguntas: ['Vocês atendem onde?'] }.merge(extra)
       enviar(dados, pessoa: pessoa, para: "#{rota}/ensaio")
       response.parsed_body
     end
 
     # O pedido volta na hora; quem chama a IA é o job, e a tela lê o resultado.
-    def ensaiar(extra = {}, pessoa: admin)
-      pedido = pedir(extra, pessoa: pessoa)
+    def ensaiar(pessoa: admin, **extra)
+      pedido = pedir(pessoa: pessoa, **extra)
       expect(response).to have_http_status(:accepted)
       expect(corpos).to be_empty
       Crm::Ai::InteractiveJob.perform_now(pedido['id'])
