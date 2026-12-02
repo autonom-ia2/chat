@@ -87,7 +87,8 @@ const handle = item =>
 const quando = item => relativeTime(item.created_time, locale.value);
 // "Esperando você" sempre; "Escondi" só quando escondi algum. As perguntas que chegaram antes de ligar ficam num grupo
 // próprio, com "Ler e mandar": quem disse "Agora não" depois de ligar ainda pode voltar atrás. O que a IA já leu depois
-// de ligar e não era o caso (`skipped`) fica em "Esperando você": não é antigo nem volta para a fila.
+// de ligar e não era o caso (`skipped`) não é antigo nem volta para a fila: só com o privado, pode ser uma pergunta e
+// fica em "Esperando você"; com a resposta no comentário, não era pergunta (elogio, emoji) e vai para um grupo próprio.
 const BEFORE_KINDS = ['waiting', 'older'];
 // Pedem atenção do dono: a reclamação e o privado que pode ter saído (conferir no direct antes de responder).
 const ALERT_KINDS = ['complaint', 'unsure', 'not_caught'];
@@ -104,14 +105,22 @@ const before = computed(() =>
     ? toSee.value.filter(item => BEFORE_KINDS.includes(item.kind))
     : []
 );
+const deixados = computed(() =>
+  noComentario.value ? toSee.value.filter(item => item.kind === 'skipped') : []
+);
 const groups = computed(() => [
   {
     key: 'waiting',
     title: 'TO_SEE',
-    items: toSee.value.filter(item => !before.value.includes(item)),
+    items: toSee.value.filter(
+      item => !before.value.includes(item) && !deixados.value.includes(item)
+    ),
   },
   ...(before.value.length
     ? [{ key: 'before', title: 'BEFORE', items: before.value, read: true }]
+    : []),
+  ...(deixados.value.length
+    ? [{ key: 'left', title: 'LEFT', items: deixados.value }]
     : []),
   ...(hidden.value.length
     ? [{ key: 'hidden', title: 'HIDDEN', items: hidden.value }]
@@ -174,6 +183,14 @@ const startedText = computed(() => {
       >
         <span class="i-lucide-message-circle-reply size-4" aria-hidden="true" />
         {{ $t('META_ADS_COMMENTS_AI.MODO.BADGE_COMMENT') }}
+      </span>
+      <span
+        v-if="noComentario && noPrivado"
+        data-ia-badge-modo
+        class="inline-flex w-fit items-center gap-1.5 rounded-full bg-n-blue-3 px-3 py-1 text-sm font-semibold text-n-blue-11"
+      >
+        <span class="i-lucide-send size-4" aria-hidden="true" />
+        {{ $t('META_ADS_COMMENTS_AI.MODO.PRIVATE.TITLE') }}
       </span>
     </div>
     <div

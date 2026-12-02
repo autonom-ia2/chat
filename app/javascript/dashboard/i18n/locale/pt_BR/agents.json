@@ -3201,7 +3201,6 @@
           "SEM_AGENTE": "Sem agente na caixa, ninguém lê o arquivo. Crie um agente primeiro.",
           "ERRO_TIRAR": "Não consegui tirar o arquivo. Tente de novo.",
           "ERRO_LISTA": "Não consegui ver os arquivos deste post agora.",
-          "DEPOIS_DE_LIGAR": "Depois de ligar, você anexa aqui ou em Agentes → O que sabe.",
           "ANEXAR_AGORA": "Arquivo para eu ler"
         }
       },

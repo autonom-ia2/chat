@@ -2,38 +2,51 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { createI18n } from 'vue-i18n';
 import CuidarDono from '../CuidarDono.vue';
 import CuidarLigado from '../CuidarLigado.vue';
+import { painelDoCuidado } from './painelDoCuidado';
 import MaterialDoPost from 'dashboard/routes/dashboard/autonomia/agentes/components/doPost/MaterialDoPost.vue';
 import MaterialLinha from 'dashboard/routes/dashboard/autonomia/agentes/components/pagina/MaterialLinha.vue';
 
-// #2487 (PR 3b do #2436): o material só deste post ou anúncio na tela do cuidado. No passo 1, o anexo só aparece ao
-// editar um cuidado que já existe; no novo, a linha de "depois de ligar". Logo depois de ligar, "Anexar agora" em
-// destaque, com o aviso de que os primeiros comentários são respondidos sem ele.
+// #2487 (PR 3b do #2436): o material só deste post ou anúncio na tela do cuidado. O anexo só aparece ao mudar um cuidado que
+// já existe: junto da mensagem do privado ou, sem ela, na última tela. Depois de ligar não se pede mais nada (#3306).
 const api = vi.hoisted(() => ({
   materiais: vi.fn(),
   anexar: vi.fn(),
   tirar: vi.fn(),
 }));
 vi.mock('dashboard/api/agentesDoPost', () => ({ default: api }));
+const rota = { path: '/cuidar', params: {}, query: {} };
+vi.mock('vue-router', () => ({
+  useRouter: () => ({
+    push: vi.fn(),
+    replace: vi.fn(),
+    resolve: ({ path, query }) => ({
+      fullPath: `${path}?${new URLSearchParams(query)}`,
+    }),
+  }),
+  useRoute: () => rota,
+}));
+vi.mock('dashboard/composables/useAccount', () => ({
+  useAccount: () => ({
+    accountScopedRoute: (name, params, query) => ({ name, params, query }),
+  }),
+}));
+vi.mock('dashboard/composables/useAdmin', () => ({
+  useAdmin: () => ({ isAdmin: { value: true } }),
+}));
+vi.mock(
+  'dashboard/routes/dashboard/autonomia/agentes/composables/usePermissoesDaJornada',
+  () => ({
+    usePermissoesDaJornada: () => ({ podeConectarCanal: { value: true } }),
+  })
+);
 
-const painel = (extra = {}) => ({
-  network: 'instagram',
-  private_available: true,
-  care: 'off',
-  care_id: null,
-  message: 'Oi! O seguro sai a partir de R$ 39.',
-  para_quem: 'Quem perguntar o preço',
-  phrases: ['Te mandei no privado!'],
-  unanswered: 0,
-  read_old: false,
-  results: { sent: 0, replied: 0, skipped: 0 },
-  to_see: [],
-  hidden: [],
-  writes: true,
-  temas: [],
-  assunto_proibido: '',
-  tom: '',
-  ...extra,
-});
+const painel = (extra = {}) =>
+  painelDoCuidado({
+    modes: ['private'],
+    message: 'Oi! O seguro sai a partir de R$ 39.',
+    para_quem: 'Quem perguntar o preço',
+    ...extra,
+  });
 
 const i18n = () =>
   createI18n({ legacy: false, locale: 'pt_BR', missingWarn: false });
@@ -44,10 +57,15 @@ const montar = async (componente, props) => {
   await flushPromises();
   return wrapper;
 };
-const dono = data => montar(CuidarDono, { data, preview: vi.fn() });
-const ligado = (data, extra = {}) =>
-  montar(CuidarLigado, { data, canManage: true, ...extra });
-
+const dono = async data => {
+  const wrapper = await montar(CuidarDono, {
+    data,
+    preview: vi.fn().mockResolvedValue(null),
+  });
+  await wrapper.find('[data-ia-dono-next]').trigger('click');
+  await flushPromises();
+  return wrapper;
+};
 describe('#2487 · o material só do post na tela do cuidado', () => {
   beforeEach(() => {
     Object.values(api).forEach(fn => fn.mockReset());
@@ -57,17 +75,14 @@ describe('#2487 · o material só do post na tela do cuidado', () => {
     montadas.splice(0).forEach(wrapper => wrapper.unmount());
   });
 
-  it('passo 1 do cuidado novo: só a linha de depois de ligar, sem anexar', async () => {
+  it('cuidado novo: sem anexar', async () => {
     const wrapper = await dono(painel());
 
-    expect(wrapper.find('[data-ia-dono-material-depois]').text()).toContain(
-      'DEPOIS_DE_LIGAR'
-    );
     expect(wrapper.find('[data-anexar]').exists()).toBe(false);
     expect(api.materiais).not.toHaveBeenCalled();
   });
 
-  it('passo 1 de um cuidado que já existe: anexar ali mesmo', async () => {
+  it('cuidado que já existe: anexar junto da mensagem', async () => {
     const wrapper = await dono(painel({ care: 'on', care_id: 9 }));
 
     expect(wrapper.find('[data-anexar]').exists()).toBe(true);
@@ -77,34 +92,29 @@ describe('#2487 · o material só do post na tela do cuidado', () => {
     expect(api.materiais).toHaveBeenCalledWith(9);
   });
 
-  it('sem a IA escrevendo (sem `writes`), o passo 1 fica como antes', async () => {
+  it('só no comentário: anexar na última tela', async () => {
+    const wrapper = await dono(
+      painel({ care: 'on', care_id: 9, modes: ['comment'] })
+    );
+
+    expect(wrapper.find('[data-ia-dono-start]').exists()).toBe(true);
+    expect(wrapper.find('[data-anexar]').exists()).toBe(true);
+  });
+
+  it('sem a IA escrevendo (sem `writes`), sem o anexo', async () => {
     const wrapper = await dono(painel({ writes: undefined, care_id: 9 }));
 
     expect(wrapper.find('[data-ia-dono-material]').exists()).toBe(false);
   });
 
-  it('logo depois de ligar: "Anexar agora" em destaque, com o aviso', async () => {
-    const wrapper = await ligado(painel({ care: 'on', care_id: 9 }), {
+  it('logo depois de ligar, nada mais é pedido', async () => {
+    const wrapper = await montar(CuidarLigado, {
+      data: painel({ care: 'on', care_id: 9 }),
+      canManage: true,
       started: 'new',
     });
 
-    const destaque = wrapper.get('[data-ia-anexar-agora]');
-    expect(destaque.text()).toContain('ANEXAR_AGORA');
-    expect(destaque.text()).toContain('AVISO_AGORA');
-    expect(destaque.find('[data-anexar]').exists()).toBe(true);
-    // O aviso já explica: o texto do anexo não se repete logo abaixo dele.
-    expect(destaque.text()).not.toContain('MATERIAL.TEXTO');
-  });
-
-  it('ao abrir o cuidado ligado depois, ou para quem só vê, sem o destaque', async () => {
-    const depois = await ligado(painel({ care: 'on', care_id: 9 }));
-    const soVe = await ligado(painel({ care: 'on', care_id: 9 }), {
-      started: 'new',
-      canManage: false,
-    });
-
-    expect(depois.find('[data-ia-anexar-agora]').exists()).toBe(false);
-    expect(soVe.find('[data-ia-anexar-agora]').exists()).toBe(false);
+    expect(wrapper.find('[data-anexar]').exists()).toBe(false);
   });
 });
 

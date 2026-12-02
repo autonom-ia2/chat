@@ -220,6 +220,7 @@ describe('useCuidado (#2212)', () => {
       paraQuem: 'Quem perguntar o preço',
       phrases: ['Te mandei!'],
       status: 'on',
+      quem: { modes: ['private'], agent_id: 7 },
     });
 
     expect(valeu).toBe(true);
@@ -228,6 +229,7 @@ describe('useCuidado (#2212)', () => {
       paraQuem: 'Quem perguntar o preço',
       phrases: ['Te mandei!'],
       status: 'on',
+      quem: { modes: ['private'], agent_id: 7 },
     });
     expect(cuidado.painel.value.care).toBe('on');
     expect(cuidado.salvando.value).toBe(false);
@@ -274,9 +276,15 @@ describe('useCuidado (#2212)', () => {
     const cuidado = useCuidado(alvo);
     await flushPromises();
 
-    expect(await cuidado.previa('Quem pedir o link')).toEqual(exemplos);
+    const quem = { modes: ['comment'], agent_id: null };
+    const escrita = { assuntoProibido: '', tom: '' };
+    expect(await cuidado.previa('Quem pedir o link', escrita, quem)).toEqual(
+      exemplos
+    );
     expect(ComentariosIaAPI.previa).toHaveBeenCalledWith(alvo, {
       paraQuem: 'Quem pedir o link',
+      escrita,
+      quem,
     });
     expect(await cuidado.previa('Quem pedir o link')).toBeNull();
   });

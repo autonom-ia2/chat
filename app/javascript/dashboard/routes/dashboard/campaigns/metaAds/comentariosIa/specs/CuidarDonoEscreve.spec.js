@@ -2,23 +2,44 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { createI18n } from 'vue-i18n';
 import ptBR from 'dashboard/i18n/locale/pt_BR/metaAdsComentariosIa.json';
 import CuidarDono from '../CuidarDono.vue';
+import { painelDoCuidado } from './painelDoCuidado';
 
-// #2458 (PR 2 do #2436): com a IA escrevendo as respostas (Painel `writes`), o passo 2 soma temas e pede o assunto em
-// que a IA não toca; o passo 3 mostra o que a IA escreveria e aceita o pedido de tom; "Ligar" leva tudo em `escrita`.
-const painel = (extra = {}) => ({
-  network: 'instagram',
-  private_available: true,
-  care: 'off',
-  message: 'Oi! O seguro sai a partir de R$ 39.',
-  para_quem: '',
-  phrases: ['Te mandei no privado!'],
-  unanswered: 0,
-  writes: true,
-  temas: [],
-  assunto_proibido: '',
-  tom: '',
-  ...extra,
-});
+// #2458: o que a IA escreveria para cada comentário, no último passo, e o que já vem decidido ali (AjustesDoFim): quem ela
+// chama no privado e o jeito de escrever. Mudar refaz a prévia; "Ligar" leva tudo em `escrita`.
+const rota = { path: '/cuidar', params: {}, query: {} };
+vi.mock('vue-router', () => ({
+  useRouter: () => ({
+    push: vi.fn(),
+    replace: vi.fn(),
+    resolve: ({ path, query }) => ({
+      fullPath: `${path}?${new URLSearchParams(query)}`,
+    }),
+  }),
+  useRoute: () => rota,
+}));
+vi.mock('dashboard/composables/useAccount', () => ({
+  useAccount: () => ({
+    accountScopedRoute: (name, params, query) => ({ name, params, query }),
+  }),
+}));
+vi.mock('dashboard/composables/useAdmin', () => ({
+  useAdmin: () => ({ isAdmin: { value: true } }),
+}));
+vi.mock(
+  'dashboard/routes/dashboard/autonomia/agentes/composables/usePermissoesDaJornada',
+  () => ({
+    usePermissoesDaJornada: () => ({ podeConectarCanal: { value: true } }),
+  })
+);
+
+const painel = (extra = {}) =>
+  painelDoCuidado({
+    modes: ['private'],
+    message: 'Oi! O seguro sai a partir de R$ 39.',
+    ...extra,
+  });
+const QUEM = { modes: ['private'], agent_id: null };
+const PADRAO = 'Quem quiser o que foi oferecido';
 
 const montadas = [];
 const montar = ({ data = painel(), preview } = {}) => {
@@ -39,12 +60,18 @@ const montar = ({ data = painel(), preview } = {}) => {
 };
 const proximo = wrapper => wrapper.find('[data-ia-dono-next]');
 const chips = wrapper => wrapper.findAll('[data-ia-dono-suggestion]');
-const irAoPasso2 = async wrapper => {
+const irAoFim = async wrapper => {
   await proximo(wrapper).trigger('click');
+  await proximo(wrapper).trigger('click');
+  await flushPromises();
 };
-const irAoPasso3 = async wrapper => {
-  await irAoPasso2(wrapper);
-  await proximo(wrapper).trigger('click');
+const mudar = async (wrapper, linha) => {
+  if (!wrapper.find('[data-ia-ajuste-mudar]').exists())
+    await wrapper.find('[data-ia-ajustes-abrir]').trigger('click');
+  await wrapper.find(`[data-ia-ajuste-mudar="${linha}"]`).trigger('click');
+};
+const pronto = async wrapper => {
+  await wrapper.find('[data-ia-ajuste-pronto]').trigger('click');
   await flushPromises();
 };
 
@@ -53,62 +80,55 @@ describe('CuidarDono com a IA escrevendo (#2458)', () => {
     montadas.splice(0).forEach(wrapper => wrapper.unmount());
   });
 
-  it('passo 2: o cuidado novo começa com o preço marcado, e os chips somam numa frase só', async () => {
-    const wrapper = montar();
-    await irAoPasso2(wrapper);
+  it('quem eu chamo: o cuidado novo começa com a oferta, e os chips somam numa frase só', async () => {
+    const preview = vi.fn().mockResolvedValue(null);
+    const wrapper = montar({ preview });
+    await irAoFim(wrapper);
+    await mudar(wrapper, 'WHO');
 
     expect(chips(wrapper)[0].attributes('aria-pressed')).toBe('true');
-    expect(wrapper.find('[data-ia-dono-who]').element.value).toBe(
-      'Quem perguntar o preço'
-    );
+    expect(wrapper.find('[data-ia-dono-who]').element.value).toBe(PADRAO);
 
     await chips(wrapper)[1].trigger('click');
+    await pronto(wrapper);
 
-    expect(chips(wrapper)[1].attributes('aria-pressed')).toBe('true');
-    expect(wrapper.find('[data-ia-dono-who]').element.value).toBe(
-      'Quem perguntar o preço ou pedir o link'
+    expect(preview).toHaveBeenLastCalledWith(
+      'Quem quiser o que foi oferecido ou perguntar o preço',
+      { assuntoProibido: '', tom: '' },
+      QUEM
     );
   });
 
-  it('passo 2: ao reabrir, os chips gravados (pela chave) voltam marcados', async () => {
+  it('quem eu chamo: ao reabrir, os chips gravados (pela chave) voltam marcados', async () => {
     const wrapper = montar({
       data: painel({ para_quem: 'Quem pedir o link', temas: ['link'] }),
     });
-    await irAoPasso2(wrapper);
+    await irAoFim(wrapper);
+    await mudar(wrapper, 'WHO');
 
     expect(chips(wrapper).map(chip => chip.attributes('aria-pressed'))).toEqual(
-      ['false', 'true', 'false']
-    );
-
-    await chips(wrapper)[0].trigger('click');
-
-    expect(wrapper.find('[data-ia-dono-who]').element.value).toBe(
-      'Quem perguntar o preço ou pedir o link'
+      ['false', 'false', 'true', 'false']
     );
   });
 
-  it('passo 2: a frase reescrita pelo dono não é trocada pelos chips', async () => {
+  it('quem eu chamo: a frase reescrita pelo dono não é trocada pelos chips; vazia ou longa demais não fecha', async () => {
     const wrapper = montar();
-    await irAoPasso2(wrapper);
-    await wrapper.find('[data-ia-dono-who]').setValue('Quem quer viajar');
-
+    await irAoFim(wrapper);
+    await mudar(wrapper, 'WHO');
+    const campo = wrapper.find('[data-ia-dono-who]');
+    await campo.setValue('Quem quer viajar');
     await chips(wrapper)[2].trigger('click');
+    expect(campo.element.value).toBe('Quem quer viajar');
 
-    expect(wrapper.find('[data-ia-dono-who]').element.value).toBe(
-      'Quem quer viajar'
-    );
+    const botao = wrapper.find('[data-ia-ajuste-pronto]');
+    await campo.setValue('  ');
+    expect(botao.element.disabled).toBe(true);
+    await campo.setValue('a'.repeat(501));
+    expect(wrapper.find('[data-ia-dono-who-too-long]').exists()).toBe(true);
+    expect(botao.element.disabled).toBe(true);
   });
 
-  it('passo 2: o assunto proibido longo demais não continua', async () => {
-    const wrapper = montar();
-    await irAoPasso2(wrapper);
-
-    await wrapper.find('[data-ia-dono-nao-falo]').setValue('a'.repeat(301));
-
-    expect(proximo(wrapper).element.disabled).toBe(true);
-  });
-
-  it('passo 3: pede a prévia com o assunto e o tom, e mostra o que a IA escreveria', async () => {
+  it('como fica: pede a prévia com o assunto e o tom, e mostra o que a IA escreveria', async () => {
     const preview = vi.fn().mockResolvedValue({
       recebe: {
         id: '1',
@@ -132,12 +152,13 @@ describe('CuidarDono com a IA escrevendo (#2458)', () => {
       data: painel({ assunto_proibido: 'reembolso' }),
       preview,
     });
-    await irAoPasso3(wrapper);
+    await irAoFim(wrapper);
 
-    expect(preview).toHaveBeenCalledWith('Quem perguntar o preço', {
-      assuntoProibido: 'reembolso',
-      tom: '',
-    });
+    expect(preview).toHaveBeenCalledWith(
+      PADRAO,
+      { assuntoProibido: 'reembolso', tom: '' },
+      QUEM
+    );
     expect(wrapper.find('[data-ia-dono-bubble]').text()).toBe(
       'Para a Europa, a partir de R$ 39 por dia.'
     );
@@ -150,7 +171,7 @@ describe('CuidarDono com a IA escrevendo (#2458)', () => {
     );
   });
 
-  it('passo 3: o agente não saberia: diz que fica com o dono, sem balão', async () => {
+  it('como fica: o agente não saberia: diz que fica com o dono, sem balão', async () => {
     const preview = vi.fn().mockResolvedValue({
       recebe: {
         id: '1',
@@ -162,54 +183,60 @@ describe('CuidarDono com a IA escrevendo (#2458)', () => {
       nao: null,
     });
     const wrapper = montar({ preview });
-    await irAoPasso3(wrapper);
+    await irAoFim(wrapper);
 
     expect(wrapper.find('[data-ia-dono-kept]').exists()).toBe(true);
     expect(wrapper.find('[data-ia-dono-bubble]').exists()).toBe(false);
-    // O selo diz que fica com o dono, nunca "É o caso".
+    // O selo diz que fica com o dono, nunca "Chamo no privado".
     const exemplo = wrapper.find('[data-ia-dono-example="recebe"]').text();
     expect(wrapper.find('[data-ia-dono-kept-badge]').text()).toBe(
       'Fica com você'
     );
-    expect(exemplo).not.toContain('É o caso');
+    expect(exemplo).not.toContain('Chamo no privado');
   });
 
-  it('passo 3: o pedido de tom escreve a prévia de novo, e "Ligar" leva tudo', async () => {
+  it('o jeito de escrever refaz a prévia, e "Ligar" leva tudo', async () => {
     const preview = vi.fn().mockResolvedValue(null);
     const wrapper = montar({ preview });
-    await irAoPasso3(wrapper);
+    await irAoFim(wrapper);
+    await mudar(wrapper, 'TONE');
+    await wrapper.find('[data-ia-ajuste-campo]').setValue('mais formal');
+    await pronto(wrapper);
 
-    await wrapper.find('[data-ia-dono-tom-campo]').setValue('mais formal');
-    await wrapper.find('[data-ia-dono-tom-ajustar]').trigger('click');
-    await flushPromises();
-
-    expect(preview).toHaveBeenLastCalledWith('Quem perguntar o preço', {
-      assuntoProibido: '',
-      tom: 'mais formal',
-    });
+    expect(preview).toHaveBeenLastCalledWith(
+      PADRAO,
+      { assuntoProibido: '', tom: 'mais formal' },
+      QUEM
+    );
     await wrapper.find('[data-ia-dono-start]').trigger('click');
     expect(wrapper.emitted('done')[0][0]).toEqual({
       message: 'Oi! O seguro sai a partir de R$ 39.',
-      paraQuem: 'Quem perguntar o preço',
+      paraQuem: PADRAO,
       phrase: 'Te mandei no privado!',
       escrita: {
-        temas: ['price'],
+        temas: ['offer'],
         assuntoProibido: '',
         tom: 'mais formal',
       },
+      quem: QUEM,
     });
   });
 
-  it('sem a escrita, "Ligar" não leva `escrita` e a prévia é pedida como antes', async () => {
+  it('sem a escrita, "Ligar" e a prévia vão sem `escrita`, e não há jeito de escrever para mudar', async () => {
     const preview = vi.fn().mockResolvedValue(null);
     const wrapper = montar({
       data: painel({ writes: undefined, para_quem: 'Quem perguntar o preço' }),
       preview,
     });
-    await irAoPasso3(wrapper);
+    await irAoFim(wrapper);
 
-    expect(preview).toHaveBeenCalledWith('Quem perguntar o preço');
-    expect(wrapper.find('[data-ia-dono-tom]').exists()).toBe(false);
+    expect(preview).toHaveBeenCalledWith(
+      'Quem perguntar o preço',
+      undefined,
+      QUEM
+    );
+    await wrapper.find('[data-ia-ajustes-abrir]').trigger('click');
+    expect(wrapper.find('[data-ia-ajuste-mudar="TONE"]').exists()).toBe(false);
     await wrapper.find('[data-ia-dono-start]').trigger('click');
     expect(wrapper.emitted('done')[0][0].escrita).toBeUndefined();
   });

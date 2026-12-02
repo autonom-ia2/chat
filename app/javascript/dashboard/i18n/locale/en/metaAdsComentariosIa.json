@@ -78,6 +78,7 @@
       "TO_SEE_EMPTY": "Nothing needs you right now.",
       "BEFORE": "Came in before you turned it on ({count})",
       "BEFORE_TITLE": "Came in before you turned it on",
+      "LEFT": "Didn't need a reply ({count})",
       "HIDDEN": "Hidden by me ({count})",
       "KIND": {
         "complaint": "Complaint. I didn't reply. It's in your inbox, marked urgent.",

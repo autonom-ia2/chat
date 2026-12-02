@@ -375,7 +375,7 @@ describe('Seus posts: o cuidado no post (#2212)', () => {
     expect(wrapper.find('[data-seus-posts-cuidar]').exists()).toBe(false);
   });
 
-  it('Facebook sem privado liberado: não promete privado', async () => {
+  it('Facebook sem privado liberado: promete só a resposta no comentário', async () => {
     comPost({ network: 'facebook' });
     ComentariosIaAPI.getCuidado.mockResolvedValue({
       data: painel({ network: 'facebook', private_available: false }),
@@ -384,7 +384,9 @@ describe('Seus posts: o cuidado no post (#2212)', () => {
 
     expect(bloco(wrapper).text()).toContain('17 comentários esperam resposta');
     expect(bloco(wrapper).text()).not.toContain('cabem no privado');
-    expect(bloco(wrapper).text()).toContain('ainda não está liberado');
+    expect(bloco(wrapper).text()).toContain(
+      'eu respondo no comentário. No privado ainda não'
+    );
   });
 
   it('#2307 · Página com a permissão da Meta: promete o privado, como no Instagram', async () => {
@@ -397,7 +399,7 @@ describe('Seus posts: o cuidado no post (#2212)', () => {
     expect(bloco(wrapper).find('[data-seus-posts-o-que-faco]').text()).toBe(
       ptBR.SEUS_POSTS.POST.CARE_OFFER.TEXT
     );
-    expect(bloco(wrapper).text()).not.toContain('ainda não está liberado');
+    expect(bloco(wrapper).text()).not.toContain('No privado ainda não');
   });
 
   it('cuidando: o herói diz e pausa com um toque; o bloco do resumo sai', async () => {

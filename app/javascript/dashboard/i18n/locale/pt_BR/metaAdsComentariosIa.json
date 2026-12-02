@@ -78,6 +78,7 @@
       "TO_SEE_EMPTY": "Por enquanto, nada precisa de você.",
       "BEFORE": "Chegaram antes de você ligar ({count})",
       "BEFORE_TITLE": "Chegaram antes de você ligar",
+      "LEFT": "Não precisavam de resposta ({count})",
       "HIDDEN": "Escondi ({count})",
       "KIND": {
         "complaint": "Reclamação. Não respondi. Está na sua caixa, como urgente.",

@@ -3201,7 +3201,6 @@
           "SEM_AGENTE": "With no agent on the inbox, nobody reads the file. Create an agent first.",
           "ERRO_TIRAR": "I couldn't remove the file. Try again.",
           "ERRO_LISTA": "I can't see this post's files right now.",
-          "DEPOIS_DE_LIGAR": "Once it's on, you attach it here or in Agents → What it knows.",
           "ANEXAR_AGORA": "File for me to read"
         }
       },
