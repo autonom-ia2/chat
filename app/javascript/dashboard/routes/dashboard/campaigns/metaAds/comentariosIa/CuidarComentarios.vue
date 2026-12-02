@@ -1,7 +1,7 @@
 <script setup>
-import { computed, nextTick, ref } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { useRouter } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { useAlert } from 'dashboard/composables';
 import { useAccount } from 'dashboard/composables/useAccount';
 import { FEATURE_FLAGS } from 'dashboard/featureFlags';
@@ -18,6 +18,7 @@ import {
   useCuidado,
 } from './useCuidado';
 import { porRede } from './redes';
+import { NO_COMENTARIO, NO_PRIVADO } from './quemResponde';
 
 // Comentários que viram cliente (#2212): "Cuidar dos comentários" de um post (Seus posts, B1) ou de um anúncio (B2).
 // Desligado, os três passos do dono (CuidarDono): a mensagem do privado, para quem, e como fica. Ligado ou pausado,
@@ -123,12 +124,20 @@ const focusHeading = async () => {
   heading.value?.focus();
 };
 
-// Os comentários que chegaram antes de ligar: só quem pode mudar, com o privado liberado e nada lido ainda.
+// O cuidado que só chama no privado, na rede que ainda não o libera, não tem o que fazer com os antigos. Antes de ligar
+// não há escolha guardada, e responder no comentário sempre dá.
+const semSaida = computed(
+  () =>
+    painel.value?.private_available === false &&
+    painel.value?.modes?.length > 0 &&
+    !painel.value.modes.includes(NO_COMENTARIO)
+);
+// Os comentários que chegaram antes de ligar: só quem pode mudar, com o que fazer com eles e nada lido ainda.
 const canSendOld = computed(
   () =>
     props.canManage &&
     !changing.value &&
-    painel.value?.private_available !== false &&
+    !semSaida.value &&
     !painel.value?.read_old &&
     painel.value?.unanswered > 0
 );
@@ -143,6 +152,7 @@ const AVISO_DA_FALHA = {
     t(`${KEY}.DONO.WHO.TOO_LONG`, { max: FRASE_DO_DONO_LIMIT }),
   invalid_tom: () =>
     t(`${KEY}.DONO.WHO.TOO_LONG`, { max: FRASE_DO_DONO_LIMIT }),
+  invalid_agent: () => t(`${KEY}.QUEM.NOT_NOW`),
 };
 const avisarFalha = () => {
   const aviso = AVISO_DA_FALHA[falhaAoSalvar.value];
@@ -155,7 +165,7 @@ const phrasesWith = phrase => {
   return phrase ? [phrase, ...others] : others;
 };
 
-const finishDono = async ({ message, paraQuem, phrase, escrita }) => {
+const finishDono = async ({ message, paraQuem, phrase, escrita, quem }) => {
   const wasChanging = changing.value;
   // Pergunta dos antigos só depois de ligar, e só se havia o que perguntar antes de gravar.
   const askOld = canSendOld.value;
@@ -165,6 +175,7 @@ const finishDono = async ({ message, paraQuem, phrase, escrita }) => {
     phrases: phrasesWith(phrase),
     status: wasChanging ? undefined : 'on',
     escrita,
+    quem,
   });
   if (!valeu) {
     avisarFalha();
@@ -179,6 +190,20 @@ const finishDono = async ({ message, paraQuem, phrase, escrita }) => {
   started.value = 'new';
   if (askOld) oldDialog.value?.open();
 };
+
+// Quem criou e ligou em Agentes chega aqui com `ligou`: só mostra o que já está ligado e faz a pergunta dos antigos.
+const route = useRoute();
+watch(
+  () => painel.value?.care,
+  async care => {
+    if (!route.query.ligou || care !== 'on' || started.value) return;
+    started.value = 'new';
+    const { ligou, ...query } = route.query;
+    router.replace({ query });
+    await nextTick();
+    if (canSendOld.value) oldDialog.value?.open();
+  }
+);
 
 const change = () => {
   changing.value = true;
@@ -219,6 +244,25 @@ const openInbox = path => {
   const destino = path || props.inboxPath || inboxDoPainel.value;
   if (destino) router.push(destino);
 };
+// No anúncio, a foto e o nome vêm do próprio painel: a gestão do anúncio pode estar desligada.
+const cabecalho = computed(() => {
+  const anuncio = painel.value?.ad;
+  if (!anuncio) return props.post;
+  return {
+    image_url: anuncio.image_url,
+    text: anuncio.name,
+  };
+});
+const comResposta = computed(
+  () => painel.value?.modes?.includes(NO_COMENTARIO) ?? false
+);
+// O que acontece com os antigos, conforme onde a IA responde.
+const antigos = computed(() => {
+  if (!comResposta.value) return `${KEY}.DONO.OLD_DIALOG`;
+  return painel.value.modes.includes(NO_PRIVADO)
+    ? `${KEY}.MODO.OLD_BOTH`
+    : `${KEY}.MODO.OLD`;
+});
 </script>
 
 <template>
@@ -238,8 +282,8 @@ const openInbox = path => {
 
     <header class="flex items-center gap-4">
       <img
-        v-if="post?.image_url"
-        :src="post.image_url"
+        v-if="cabecalho?.image_url"
+        :src="cabecalho.image_url"
         alt=""
         class="size-16 shrink-0 rounded-xl object-cover"
       />
@@ -261,8 +305,11 @@ const openInbox = path => {
         <p class="m-0 text-sm text-n-slate-11">
           {{ $t(`${KEY}.SCREEN.${fromKey}`) }}
         </p>
-        <p v-if="post?.text" class="m-0 line-clamp-2 text-sm text-n-slate-12">
-          {{ post.text }}
+        <p
+          v-if="cabecalho?.text"
+          class="m-0 line-clamp-2 text-sm text-n-slate-12"
+        >
+          {{ cabecalho.text }}
         </p>
       </div>
     </header>
@@ -357,6 +404,7 @@ const openInbox = path => {
         :can-manage="canManage"
         :busy="salvando"
         :can-reply="canReply"
+        :no-anuncio="origin === 'anuncio'"
         @pause="pause"
         @resume="resume"
         @reply="emit('reply')"
@@ -405,11 +453,7 @@ const openInbox = path => {
         )
       "
       :description="
-        $t(
-          `${KEY}.DONO.OLD_DIALOG.TEXT`,
-          { count: painel.unanswered },
-          painel.unanswered
-        )
+        $t(`${antigos}.TEXT`, { count: painel.unanswered }, painel.unanswered)
       "
     >
       <p
@@ -420,7 +464,9 @@ const openInbox = path => {
         <span class="i-lucide-clock mt-1 size-4 shrink-0" aria-hidden="true" />
         {{
           $t(
-            porRede(`${KEY}.OLD_DIALOG.OLDER`, network),
+            comResposta
+              ? `${KEY}.MODO.OLDER`
+              : porRede(`${KEY}.OLD_DIALOG.OLDER`, network),
             { count: painel.older },
             painel.older
           )
@@ -434,7 +480,7 @@ const openInbox = path => {
             data-ia-old-confirm
             :label="
               $t(
-                `${KEY}.DONO.OLD_DIALOG.CONFIRM`,
+                `${antigos}.CONFIRM`,
                 { count: painel.unanswered },
                 painel.unanswered
               )

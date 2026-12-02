@@ -3202,8 +3202,7 @@
           "ERRO_TIRAR": "Não consegui tirar o arquivo. Tente de novo.",
           "ERRO_LISTA": "Não consegui ver os arquivos deste post agora.",
           "DEPOIS_DE_LIGAR": "Depois de ligar, você anexa aqui ou em Agentes → O que sabe.",
-          "ANEXAR_AGORA": "Anexar agora",
-          "AVISO_AGORA": "Tem um arquivo só deste post ou anúncio (tabela, prazo, regulamento)? Anexe agora. Ele leva alguns minutos para ser lido: os primeiros comentários são respondidos sem ele."
+          "ANEXAR_AGORA": "Arquivo para eu ler"
         }
       },
       "TESTAR": {

@@ -3202,8 +3202,7 @@
           "ERRO_TIRAR": "I couldn't remove the file. Try again.",
           "ERRO_LISTA": "I can't see this post's files right now.",
           "DEPOIS_DE_LIGAR": "Once it's on, you attach it here or in Agents → What it knows.",
-          "ANEXAR_AGORA": "Attach now",
-          "AVISO_AGORA": "Got a file just for this post or ad (chart, delivery time, rules)? Attach it now. It takes a few minutes to read: the first comments are answered without it."
+          "ANEXAR_AGORA": "File for me to read"
         }
       },
       "TESTAR": {

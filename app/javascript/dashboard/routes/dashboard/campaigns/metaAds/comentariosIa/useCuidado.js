@@ -42,6 +42,7 @@ const ESCRITA_INVALIDA = [
   'invalid_temas',
   'invalid_assunto_proibido',
   'invalid_tom',
+  'invalid_agent',
 ];
 export const falhaDaEscrita = error => {
   if (error?.response?.status === 403) return 'acesso';
@@ -111,8 +112,8 @@ export function useCuidado(alvo) {
     }
   };
 
-  // Grava a mensagem, o "para quem" e as frases; `status` liga ('on') ou mantém o atual.
-  const salvar = ({ message, paraQuem, phrases, status, escrita }) =>
+  // Grava a mensagem, o "para quem", as frases, onde a IA responde e quem responde (`quem`); `status` liga ('on') ou mantém o atual.
+  const salvar = ({ message, paraQuem, phrases, status, escrita, quem }) =>
     escrever(() =>
       ComentariosIaAPI.saveCuidado(target(), {
         message,
@@ -120,6 +121,7 @@ export function useCuidado(alvo) {
         phrases,
         status: status || painel.value?.care,
         escrita,
+        quem,
       })
     );
 
@@ -136,13 +138,14 @@ export function useCuidado(alvo) {
   const pausar = () => mudarStatus('paused');
   const voltar = () => mudarStatus('on');
 
-  // Passo 3 do jeito do dono: dois comentários do post, um que é o caso e um que não é. Falha: null.
-  // `escrita` (#2458): { assuntoProibido, tom }, só com a IA escrevendo.
-  const previa = async (paraQuem, escrita) => {
+  // O último passo do dono: comentários do post e o que a IA faria com cada um. Falha: null.
+  // `escrita` (#2458): { assuntoProibido, tom }, só com a IA escrevendo. `quem` (#3306): { modes, agent_id }.
+  const previa = async (paraQuem, escrita, quem) => {
     try {
       const { data } = await ComentariosIaAPI.previa(target(), {
         paraQuem,
         escrita,
+        quem,
       });
       return data;
     } catch {

@@ -1,10 +1,18 @@
 <script setup>
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useAccount } from 'dashboard/composables/useAccount';
 import Button from 'dashboard/components-next/button/Button.vue';
 import { intlLocale, relativeTime } from '../metaAdsHelpers';
 import { linhaDoResultado } from './redes';
-import MaterialDoPost from 'dashboard/routes/dashboard/autonomia/agentes/components/doPost/MaterialDoPost.vue';
+import {
+  NO_COMENTARIO,
+  NO_PRIVADO,
+  RELIGA_NA_PAGINA,
+  frasesDeQuemResponde,
+  soComeca,
+  trava,
+} from './quemResponde';
 
 // Comentários que viram cliente (#2212): o post depois de ligado. O selo, o resultado (quem recebeu no privado e quem
 // respondeu), "Esperando você" com o que a IA deixou com você, "Chegaram antes de você ligar" com o "Ler e mandar", e
@@ -20,6 +28,7 @@ const props = defineProps({
   busy: { type: Boolean, default: false },
   // #2520: sem a tela do post por dentro (Seus posts sem seus_posts_comentarios), sem o "Ver no post".
   canReply: { type: Boolean, default: true },
+  noAnuncio: { type: Boolean, default: false },
 });
 
 const emit = defineEmits([
@@ -34,6 +43,42 @@ const emit = defineEmits([
 const { locale, t } = useI18n();
 const KEY = 'META_ADS_COMMENTS_AI.ON';
 const on = computed(() => props.data.care === 'on');
+const modos = computed(() => props.data.modes || [NO_PRIVADO]);
+const noPrivado = computed(() => modos.value.includes(NO_PRIVADO));
+const noComentario = computed(() => modos.value.includes(NO_COMENTARIO));
+// Quem escreve as respostas, com a mesma frase do primeiro passo.
+const quemResponde = computed(() =>
+  props.data.responders?.length
+    ? frasesDeQuemResponde(t, props.data.responders, {
+        noComentario: noComentario.value,
+        noPrivado: noPrivado.value,
+        ligado: true,
+      })
+    : []
+);
+const semResposta = computed(() =>
+  (props.data.responders || []).some(rede => trava(rede, noComentario.value))
+);
+const selo = computed(() => {
+  if (!on.value) return 'BADGE_PAUSED';
+  return semResposta.value ? 'BADGE_STOPPED' : 'BADGE_ON';
+});
+// O agente que parou e pode ser religado na página dele.
+const { accountScopedRoute } = useAccount();
+const parado = computed(
+  () =>
+    (props.data.responders || []).find(rede =>
+      RELIGA_NA_PAGINA.includes(rede.motivo)
+    )?.agente
+);
+const dicaDoResultado = computed(() => {
+  const rede = (props.data.responders || []).find(soComeca);
+  if (!rede) return t(`${KEY}.RESOLVED_HINT`);
+  return rede.direct
+    ? t(`${KEY}.REPLIED_DIRECT`, { direct: rede.direct.name })
+    : t(`${KEY}.REPLIED_YOURS`);
+});
+const respondidos = computed(() => Number(props.data.results?.public) || 0);
 const format = value =>
   new Intl.NumberFormat(intlLocale(locale.value)).format(value);
 const handle = item =>
@@ -46,12 +91,16 @@ const quando = item => relativeTime(item.created_time, locale.value);
 const BEFORE_KINDS = ['waiting', 'older'];
 // Pedem atenção do dono: a reclamação e o privado que pode ter saído (conferir no direct antes de responder).
 const ALERT_KINDS = ['complaint', 'unsure', 'not_caught'];
+// Com a resposta no comentário, o que ficou de fora tem outro motivo: não era pergunta, ou passou do prazo de responder.
+const COM_RESPOSTA = { skipped: 'skipped_comment', older: 'older_comment' };
+const porque = item =>
+  (noComentario.value && COM_RESPOSTA[item.kind]) || item.kind;
 const toSee = computed(() => props.data.to_see || []);
 const hidden = computed(() =>
   (props.data.hidden || []).map(item => ({ ...item, kind: 'hidden' }))
 );
 const before = computed(() =>
-  props.data.para_quem
+  props.data.para_quem || noComentario.value
     ? toSee.value.filter(item => BEFORE_KINDS.includes(item.kind))
     : []
 );
@@ -72,7 +121,14 @@ const resultLine = computed(() =>
   linhaDoResultado(t, props.data.network, props.data.results, format)
 );
 const startedText = computed(() => {
-  if (props.started === 'queued') return t(`${KEY}.STARTED_OLD_QUEUED`);
+  const MODO = 'META_ADS_COMMENTS_AI.MODO';
+  if (props.started === 'queued')
+    return t(
+      noComentario.value ? `${MODO}.STARTED_OLD` : `${KEY}.STARTED_OLD_QUEUED`
+    );
+  if (!noPrivado.value) return t(`${MODO}.STARTED`);
+  if (noComentario.value)
+    return t(`${MODO}.STARTED_BOTH`, { who: props.data.para_quem });
   return props.data.para_quem
     ? t(`${KEY}.STARTED_DONO`, { who: props.data.para_quem })
     : t(`${KEY}.STARTED`);
@@ -94,45 +150,66 @@ const startedText = computed(() => {
       <span class="i-lucide-check mt-0.5 size-4 shrink-0" aria-hidden="true" />
       {{ startedText }}
     </p>
-    <!-- #2487: logo depois de ligar, o material só deste post em destaque, com o aviso de que ele leva minutos para ser lido. -->
-    <section
-      v-if="started === 'new' && canManage && data.writes && data.care_id"
-      data-ia-anexar-agora
-      class="flex flex-col gap-3 rounded-2xl bg-n-blue-2 p-4 ring-1 ring-inset ring-n-blue-6 sm:p-5"
-    >
-      <h3
-        class="m-0 flex items-center gap-2 text-base font-semibold text-n-slate-12"
+    <div class="flex flex-wrap gap-2">
+      <span
+        data-ia-badge
+        class="inline-flex w-fit items-center gap-1.5 rounded-full px-3 py-1 text-sm font-semibold"
+        :class="
+          on && !semResposta
+            ? 'bg-n-teal-3 text-n-teal-11'
+            : 'bg-n-amber-3 text-n-amber-11'
+        "
       >
         <span
-          class="i-lucide-paperclip size-5 shrink-0 text-n-blue-11"
+          class="size-4"
+          :class="on && !semResposta ? 'i-lucide-sparkles' : 'i-lucide-pause'"
           aria-hidden="true"
         />
-        {{ t('AGENTS.AGENTE_DO_POST.SABE.MATERIAL.ANEXAR_AGORA') }}
-      </h3>
-      <p class="m-0 text-sm leading-6 text-n-slate-12">
-        {{ t('AGENTS.AGENTE_DO_POST.SABE.MATERIAL.AVISO_AGORA') }}
-      </p>
-      <MaterialDoPost :care-id="data.care_id" pode-mudar sem-texto />
-    </section>
-
-    <span
-      data-ia-badge
-      class="inline-flex w-fit items-center gap-1.5 rounded-full px-3 py-1 text-sm font-semibold"
+        {{ $t(`META_ADS_COMMENTS_AI.${selo}`) }}
+      </span>
+      <span
+        v-if="noComentario"
+        data-ia-badge-modo
+        class="inline-flex w-fit items-center gap-1.5 rounded-full bg-n-blue-3 px-3 py-1 text-sm font-semibold text-n-blue-11"
+      >
+        <span class="i-lucide-message-circle-reply size-4" aria-hidden="true" />
+        {{ $t('META_ADS_COMMENTS_AI.MODO.BADGE_COMMENT') }}
+      </span>
+    </div>
+    <div
+      v-if="on && quemResponde.length"
+      data-ia-on-quem
+      class="flex items-start gap-2 text-sm leading-6 text-n-slate-12"
       :class="
-        on ? 'bg-n-teal-3 text-n-teal-11' : 'bg-n-amber-3 text-n-amber-11'
+        semResposta &&
+        'rounded-xl bg-n-amber-2 px-4 py-3 ring-1 ring-inset ring-n-amber-6'
       "
     >
       <span
-        class="size-4"
-        :class="on ? 'i-lucide-sparkles' : 'i-lucide-pause'"
+        class="mt-1 size-4 shrink-0"
+        :class="
+          semResposta
+            ? 'i-lucide-triangle-alert text-n-amber-11'
+            : 'i-lucide-bot text-n-slate-11'
+        "
         aria-hidden="true"
       />
-      {{
-        on
-          ? $t('META_ADS_COMMENTS_AI.BADGE_ON')
-          : $t('META_ADS_COMMENTS_AI.BADGE_PAUSED')
-      }}
-    </span>
+      <div class="flex min-w-0 flex-col">
+        <p v-for="frase in quemResponde" :key="frase" class="m-0">
+          {{ frase }}
+        </p>
+        <router-link
+          v-if="semResposta && parado"
+          data-ia-on-abrir
+          :to="
+            accountScopedRoute('autonomia_agent_panel', { agentId: parado.id })
+          "
+          class="mt-2 inline-flex min-h-11 w-fit items-center rounded-lg bg-n-brand px-4 text-sm font-medium text-white no-underline hover:bg-n-brand/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-n-brand focus-visible:ring-offset-2"
+        >
+          {{ $t('META_ADS_COMMENTS_AI.QUEM.OPEN', { name: parado.name }) }}
+        </router-link>
+      </div>
+    </div>
 
     <p v-if="!on" class="m-0 text-base font-medium leading-6 text-n-slate-12">
       {{ $t(`${KEY}.PAUSED_TEXT`) }}
@@ -146,11 +223,34 @@ const startedText = computed(() => {
         {{ resultLine }}
       </p>
       <p class="m-0 text-sm text-n-slate-11">
-        {{ $t(`${KEY}.RESOLVED_HINT`) }}
+        {{ dicaDoResultado }}
       </p>
     </div>
-    <p v-else class="m-0 text-base leading-6 text-n-slate-11">
+    <p v-else-if="!respondidos" class="m-0 text-base leading-6 text-n-slate-11">
       {{ $t(`${KEY}.NO_RESULT`) }}
+    </p>
+    <p
+      v-if="on && respondidos"
+      data-ia-result-public
+      class="m-0 text-n-slate-12"
+      :class="
+        noPrivado
+          ? 'flex items-start gap-2 text-sm leading-6'
+          : 'text-2xl font-bold leading-tight tracking-tight tabular-nums'
+      "
+    >
+      <span
+        v-if="noPrivado"
+        class="i-lucide-message-circle-reply mt-1 size-4 shrink-0 text-n-slate-11"
+        aria-hidden="true"
+      />
+      {{
+        t(
+          'META_ADS_COMMENTS_AI.MODO.RESULT',
+          { count: format(respondidos) },
+          respondidos
+        )
+      }}
     </p>
 
     <div
@@ -220,7 +320,13 @@ const startedText = computed(() => {
         v-if="group.read && canManage && data.unanswered && !data.read_old"
         data-ia-read-old
         icon="i-lucide-send"
-        :label="$t(`${KEY}.READ_OLD`)"
+        :label="
+          $t(
+            noComentario
+              ? 'META_ADS_COMMENTS_AI.MODO.OLD.CONFIRM'
+              : `${KEY}.READ_OLD`
+          )
+        "
         class="!min-h-11 w-full shrink-0 !rounded-xl sm:w-auto"
         @click="emit('read-old')"
       />
@@ -255,7 +361,7 @@ const startedText = computed(() => {
                 : 'text-n-slate-11'
             "
           >
-            {{ $t(`${KEY}.KIND.${item.kind}`) }}
+            {{ $t(`${KEY}.KIND.${porque(item)}`) }}
           </p>
         </div>
         <Button
@@ -274,7 +380,7 @@ const startedText = computed(() => {
           variant="faded"
           color="slate"
           icon="i-lucide-image"
-          :label="$t(`${KEY}.SEE_ON_POST`)"
+          :label="$t(`${KEY}.${noAnuncio ? 'SEE_ON_AD' : 'SEE_ON_POST'}`)"
           class="!min-h-11 shrink-0 !rounded-xl"
           @click="emit('reply')"
         />

@@ -9,7 +9,8 @@ import ApiClient from './ApiClient';
 // - ad:   crm/meta_ads_connection/ads/:ad_id/..., no perfil
 //
 // Painel: { network, private_available, care, message, para_quem, phrases,
-// read_old, results, unanswered, older, to_see, hidden }.
+// read_old, results, unanswered, older, to_see, hidden, modes, responders,
+// agents }.
 const BASE = {
   post: id => `seus_posts/posts/${encodeURIComponent(id)}`,
   ad: id => `crm/meta_ads_connection/ads/${encodeURIComponent(id)}`,
@@ -46,8 +47,9 @@ class ComentariosIaAPI extends ApiClient {
   }
 
   // { message, para_quem, phrases, status } → Painel. Com a escrita (#2458), também `escrita`: { temas,
-  // assuntoProibido, tom } do passo 2; sem ela, o servidor não mexe nesses campos.
-  saveCuidado(target, { message, paraQuem, phrases, status, escrita }) {
+  // assuntoProibido, tom } do passo 2; sem ela, o servidor não mexe nesses campos. `quem` (#3306): { modes, agent_id },
+  // onde a IA responde e quem responde; sem ele, também não mexe.
+  saveCuidado(target, { message, paraQuem, phrases, status, escrita, quem }) {
     return axios.put(
       `${this.targetUrl(target)}/cuidado`,
       {
@@ -56,17 +58,19 @@ class ComentariosIaAPI extends ApiClient {
         phrases,
         status,
         ...ComentariosIaAPI.escrita(escrita),
+        ...quem,
       },
       { params: ComentariosIaAPI.params(target) }
     );
   }
 
   // { recebe: { author, text, network, written?, kept_for_owner? } | { sample: true }, nao: { author, text } | null,
-  // dono: { author, text } | null }. `escrita` (#2458): { assuntoProibido, tom }.
-  previa(target, { paraQuem, escrita }) {
+  // dono: { author, text } | null, publico: { author, text, network, answer } | null }. `escrita` (#2458):
+  // { assuntoProibido, tom }. `quem` (#3306): { modes, agent_id }.
+  previa(target, { paraQuem, escrita, quem }) {
     return axios.post(
       `${this.targetUrl(target)}/cuidado/previa`,
-      { para_quem: paraQuem, ...ComentariosIaAPI.escrita(escrita) },
+      { para_quem: paraQuem, ...ComentariosIaAPI.escrita(escrita), ...quem },
       { params: ComentariosIaAPI.params(target) }
     );
   }
