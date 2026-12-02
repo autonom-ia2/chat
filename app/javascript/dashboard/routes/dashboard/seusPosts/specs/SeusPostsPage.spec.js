@@ -82,6 +82,8 @@ const instagram = (extra = {}) => ({
   inbox_id: 7,
   messages: { count: 12, previous: 9 },
   posts_status: 'ok',
+  // Lida agora: a tela não procura os novos (#3317, testado em atualizarPosts.spec.js).
+  posts_recent: true,
   posts: [post('a', { views: 1200 }), post('b')],
   normal: { views: 400, likes: 20, comments: 3 },
   ...extra,

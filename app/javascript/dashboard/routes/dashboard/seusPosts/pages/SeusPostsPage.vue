@@ -11,10 +11,12 @@ import ComentariosIaAPI from 'dashboard/api/comentariosIa';
 import CuidandoFaixa from 'dashboard/routes/dashboard/campaigns/metaAds/comentariosIa/CuidandoFaixa.vue';
 import Button from 'dashboard/components-next/button/Button.vue';
 import ChoiceSelect from 'dashboard/components-next/choice-select/ChoiceSelect.vue';
+import AtualizarPosts from '../components/AtualizarPosts.vue';
 import EstadoVazio from '../components/EstadoVazio.vue';
 import NumeroQuadro from '../components/NumeroQuadro.vue';
 import PostCard from '../components/PostCard.vue';
 import { flagsDoCuidado, perfilParaTela } from '../seusPostsDados';
+import { useAtualizarPosts } from '../useAtualizarPosts';
 import { useLiberarAcesso } from '../useLiberarAcesso';
 import {
   ICONE_DA_REDE,
@@ -34,6 +36,9 @@ import {
 // gente esperando. Com o cuidado da IA (#2212, flag meta_ads_comentarios_ia), o selo "Cuidando" em cada cartão e a
 // faixa "Cuidando dos comentários de N posts", com "Pausar todos".
 //
+// Quem acabou de publicar acha o post na hora (#3317): a tela procura os novos sozinha, e tem o botão Atualizar
+// (useAtualizarPosts).
+//
 // Os dados vêm de GET seus_posts (SeusPosts::Leitura). Perfil e período ficam no endereço (?perfil=, ?dias=).
 const { t, locale } = useI18n();
 const route = useRoute();
@@ -51,6 +56,8 @@ const dados = ref(null);
 const carregando = ref(true);
 // 'rede' (falha de rede ou do servidor, com "Tentar de novo") ou 'acesso' (403: a função não abre Seus posts).
 const erro = ref(null);
+const { atualizando, resultado, esquecer, atualizar, procurarSozinha } =
+  useAtualizarPosts({ dados, days: dias });
 // Trocar 7 → 90 dias rápido: só a última leitura pedida vale.
 let ultimoPedido = 0;
 const carregar = async () => {
@@ -58,12 +65,15 @@ const carregar = async () => {
   const pedido = ultimoPedido;
   carregando.value = true;
   erro.value = null;
+  esquecer();
   try {
     const { data } = await SeusPostsAPI.get({
       perfil: route.query.perfil || undefined,
       days: dias.value,
     });
-    if (pedido === ultimoPedido) dados.value = data;
+    if (pedido !== ultimoPedido) return;
+    dados.value = data;
+    procurarSozinha();
   } catch (error) {
     if (pedido !== ultimoPedido) return;
     const status = error?.response?.status;
@@ -479,29 +489,42 @@ const { podeLiberar, liberar } = useLiberarAcesso({
       <template v-else>
         <!-- Altura fixa: sem o período (caixa sem permissão), o seletor não sobe. -->
         <div
-          class="flex flex-col gap-3 sm:min-h-[3.25rem] sm:flex-row sm:items-center sm:justify-between"
+          class="flex flex-col gap-3 sm:min-h-[3.25rem] sm:flex-row sm:items-start sm:justify-between"
           :class="{ 'opacity-60': carregando }"
         >
-          <div v-if="perfis.length > 1" class="w-full sm:w-auto">
-            <ChoiceSelect
-              v-model="perfilId"
-              data-seus-posts-perfil
-              :options="opcoesDePerfil"
-              :aria-label="$t('SEUS_POSTS.PROFILE_LABEL')"
-              class="w-full sm:w-auto"
+          <div
+            class="flex min-w-0 flex-wrap items-center justify-between gap-x-3 sm:flex-1 sm:justify-start sm:pt-1"
+          >
+            <div
+              v-if="perfis.length > 1"
+              class="min-w-0 flex-1 sm:flex-initial"
+            >
+              <ChoiceSelect
+                v-model="perfilId"
+                data-seus-posts-perfil
+                :options="opcoesDePerfil"
+                :aria-label="$t('SEUS_POSTS.PROFILE_LABEL')"
+                class="w-full sm:w-auto"
+              />
+            </div>
+            <p
+              v-else
+              class="m-0 inline-flex min-h-11 min-w-0 flex-1 items-center gap-2 text-sm font-semibold text-n-slate-12 sm:flex-initial"
+            >
+              <span
+                :class="ICONE_DA_REDE[perfil.rede]"
+                class="size-5 shrink-0"
+                aria-hidden="true"
+              />
+              <span class="min-w-0 break-words">{{ tituloDoPerfil }}</span>
+            </p>
+            <AtualizarPosts
+              v-if="perfil.postsStatus === 'ok'"
+              :atualizando="atualizando"
+              :resultado="resultado"
+              @atualizar="atualizar"
             />
           </div>
-          <p
-            v-else
-            class="m-0 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-n-slate-12"
-          >
-            <span
-              :class="ICONE_DA_REDE[perfil.rede]"
-              class="size-5"
-              aria-hidden="true"
-            />
-            {{ tituloDoPerfil }}
-          </p>
           <div
             v-if="perfil.status === 'ok'"
             role="group"

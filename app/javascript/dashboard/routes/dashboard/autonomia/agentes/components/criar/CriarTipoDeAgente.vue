@@ -5,6 +5,8 @@ import { useRouter } from 'vue-router';
 import SeusPostsAPI from 'dashboard/api/seusPosts';
 import AgentesDoPostAPI from 'dashboard/api/agentesDoPost';
 import { useCanManage } from 'dashboard/composables/useCanManage';
+import AtualizarPosts from 'dashboard/routes/dashboard/seusPosts/components/AtualizarPosts.vue';
+import { useAtualizarPosts } from 'dashboard/routes/dashboard/seusPosts/useAtualizarPosts';
 import AgenteGaveta from '../AgenteGaveta.vue';
 import AgenteBotao from '../AgenteBotao.vue';
 import {
@@ -48,8 +50,12 @@ const chipClass = ativo =>
 const fonte = ref(props.comPosts ? 'posts' : 'anuncios');
 // 'lendo' | 'pronto' | 'erro' | 'acesso'
 const leitura = ref('lendo');
-const perfis = ref([]);
-const perfil = ref(null);
+// A resposta de GET seus_posts; a lista procura os posts recém-publicados sozinha e pelo botão (#3317).
+const dados = ref(null);
+const perfis = computed(() => dados.value?.perfis || []);
+const perfil = computed(() => dados.value?.perfil || null);
+const { atualizando, resultado, esquecer, atualizar, procurarSozinha } =
+  useAtualizarPosts({ dados, days: DIAS });
 // 'lendo' | 'pronto' | 'erro' | 'acesso' | 'conexao' (sem a conta de anúncios conectada)
 const leituraDosAnuncios = ref('lendo');
 const anuncios = ref(null);
@@ -91,17 +97,32 @@ const semRede = computed(
     !perfis.value.length
 );
 
+let perfilPedido;
 const lerPerfil = async id => {
+  perfilPedido = id;
   leitura.value = 'lendo';
+  esquecer();
   try {
     const { data } = await SeusPostsAPI.get({ perfil: id, days: DIAS });
-    perfis.value = data.perfis || [];
-    perfil.value = data.perfil;
+    dados.value = data;
     leitura.value = 'pronto';
+    procurarSozinha();
   } catch (error) {
     leitura.value = error?.response?.status === 403 ? 'acesso' : 'erro';
   }
 };
+
+// A leitura que falhou começa de novo; a lista que está na tela só procura os novos.
+const semLista = computed(
+  () =>
+    leitura.value === 'erro' ||
+    (leitura.value === 'pronto' && perfil.value?.posts_status !== 'ok')
+);
+const comAtualizar = computed(
+  () => !semRede.value && ['pronto', 'erro'].includes(leitura.value)
+);
+const procurarPosts = () =>
+  semLista.value ? lerPerfil(perfilPedido) : atualizar();
 
 const lerFonte = () => {
   if (fonte.value === 'posts' && !perfil.value) lerPerfil();
@@ -172,6 +193,13 @@ const titulo = computed(() =>
           }}
         </button>
       </div>
+      <div v-if="comAtualizar" class="flex flex-wrap items-center gap-x-3">
+        <AtualizarPosts
+          :atualizando="atualizando"
+          :resultado="resultado"
+          @atualizar="procurarPosts"
+        />
+      </div>
       <p
         v-if="leitura !== 'pronto'"
         data-criar-leitura
@@ -217,6 +245,14 @@ const titulo = computed(() =>
           </AgenteBotao>
         </span>
       </div>
+      <p
+        v-else-if="semLista"
+        data-criar-sem-leitura
+        role="alert"
+        class="m-0 text-sm leading-6 text-n-slate-11"
+      >
+        {{ t(`${KEY}.ERRO`) }}
+      </p>
       <p
         v-else-if="!posts.length"
         data-criar-sem-posts
