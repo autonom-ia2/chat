@@ -1,4 +1,8 @@
 class Crm::FollowUps::MessageSender
+  # O que sai dentro da janela de conversa: texto livre ou, no retorno automático, mensagem de voz (#3298).
+  include Crm::FollowUps::SessionSending
+  include Crm::FollowUps::TemplateParams
+
   Result = Struct.new(:status, :message, :error, keyword_init: true) do
     def self.sent(message)
       new(status: :sent, message: message)
@@ -28,8 +32,10 @@ class Crm::FollowUps::MessageSender
   WHATSAPP_API_TRANSPORT = 'whatsapp_api'.freeze
   WHATSAPP_API_UNAVAILABLE = 'whatsapp_api_unavailable'.freeze
 
-  def initialize(follow_up:)
+  # `voice`: os bytes da mensagem de voz do retorno automático (#3298, VoiceDelivery). Só saem dentro da janela.
+  def initialize(follow_up:, voice: nil)
     @follow_up = follow_up
+    @voice = voice
   end
 
   def perform
@@ -67,6 +73,7 @@ class Crm::FollowUps::MessageSender
 
   def deliver_message!
     conversation = @follow_up.conversation
+    return create_voice_message(conversation, sender) if voice_message?
     return create_session_message(conversation, sender) if whatsapp_window.can_send_session_message? || whatsapp_api_requested?
 
     create_template_message(conversation, sender)
@@ -113,25 +120,6 @@ class Crm::FollowUps::MessageSender
   end
 
   private
-
-  def create_session_message(conversation, sender)
-    Messages::MessageBuilder.new(
-      sender,
-      conversation,
-      ActionController::Parameters.new(
-        content: metadata['message_body'].to_s.strip,
-        private: false,
-        content_attributes: session_content_attributes
-      )
-    ).perform
-  end
-
-  def session_content_attributes
-    # Só marca o transporte quando o texto realmente depende do Híbrido (a janela oficial pode ter reaberto até o envio).
-    return follow_up_marks unless whatsapp_api_requested? && !whatsapp_window.can_send_session_message?
-
-    follow_up_marks.merge(crm_follow_up_transport: WHATSAPP_API_TRANSPORT)
-  end
 
   def create_template_message(conversation, sender)
     inbox = conversation.inbox
@@ -189,6 +177,27 @@ class Crm::FollowUps::MessageSender
     ).perform
   end
 
+  # O texto livre dentro da janela (ou pelo WhatsApp API do Híbrido). A marca fica aqui, como `follow_up_marks.merge`,
+  # para a guarda de envios em nome de pessoa (#1669) enxergá-la: ela só segue métodos do mesmo dono.
+  def create_session_message(conversation, sender)
+    Messages::MessageBuilder.new(
+      sender,
+      conversation,
+      ActionController::Parameters.new(
+        content: metadata['message_body'].to_s.strip, private: false, content_attributes: follow_up_marks.merge(session_marks)
+      )
+    ).perform
+  end
+
+  # #3298: mensagem só de voz, com o mesmo remetente do texto (o anexo em SessionSending#attach_voice).
+  def create_voice_message(conversation, sender)
+    message = conversation.messages.new(
+      account_id: conversation.account_id, inbox_id: conversation.inbox_id, message_type: :outgoing,
+      sender: sender, content: '', private: false, content_attributes: follow_up_marks.merge(crm_follow_up_format: 'audio')
+    )
+    attach_voice(message).tap(&:save!)
+  end
+
   # A marca do follow-up em toda mensagem que ele manda. `crm_follow_up_origem` (#2048) diz ao painel o nome do balão:
   # 'follow_up' ("Follow-up automático") para a cadência que a plataforma monta sozinha (IA, lembrete de serviço,
   # automação de etapa); 'retorno' ("Retorno automático") para o retorno combinado, pela IA ou marcado por uma pessoa.
@@ -207,36 +216,8 @@ class Crm::FollowUps::MessageSender
     template
   end
 
-  # A chave `namespace` é OMITIDA quando não há valor, em vez de ir como nil. O TEMPLATE_PARAMS_SCHEMA
-  # do Message declara namespace como 'string' e exige só 'name'; mandar nil reprova a validação com
-  # "Template params/namespace must be of type string" e derruba o envio inteiro. Namespace só existe
-  # na API on-premise do WhatsApp — nada no follow-up preenche `template_namespace`, então ele nunca
-  # era string e TODO envio por template morria aqui (104 falhas numa conta de produção entre 07 e
-  # 08/2026, com o template certo já escolhido pela IA).
-  def native_template_params
-    params = {
-      name: metadata['template_name'].to_s.strip,
-      language: metadata['template_language'].to_s.strip,
-      processed_params: template_variables
-    }
-    namespace = metadata['template_namespace'].to_s.strip
-    params = params.merge(namespace: namespace) if namespace.present?
-    # #1498: o modelo escolhido pelo Garantir vai com a categoria, como o contrato do upstream pede.
-    category = metadata['template_params_category'].to_s.strip
-    category.present? ? params.merge(category: category) : params
-  end
-
-  # Slot values composed by the AI follow-up composer (keys "1", "2", …). On the
-  # native WhatsApp path these become the template's positional processed_params;
-  # on the Channel::Api path they feed TemplateRenderer's named-variable lookup
-  # (TemplateRenderer still ignores anything it does not support). Returns {} for
-  # plain auto-send follow-ups that carry no template variables.
-  def template_variables
-    metadata['template_processed_params'].presence&.to_h || {}
-  end
-
   def persist_sent_message!(message)
-    updated_metadata = metadata.merge(
+    updated_metadata = metadata.merge(sent_format_metadata(message)).merge(
       'sent_message_id' => message.id,
       'sent_at' => Time.current.iso8601,
       'send_mode' => message.content_attributes.to_h['crm_follow_up_send_mode'] || 'session'

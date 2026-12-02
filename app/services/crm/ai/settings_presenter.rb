@@ -24,6 +24,7 @@ module Crm
           callback_mode: Config.pipeline_callback_mode(@pipeline),
           stale_hours: pipeline_settings[:stale_hours].presence || Config::DEFAULT_STALE_HOURS,
           auto_followup: Config.auto_followup_settings(@pipeline),
+          voice_ready: voice_ready?,
           service_reminders: Config.service_reminders_settings(@pipeline),
           handoff: Config.handoff_settings(nil, @pipeline),
           inboxes: @pipeline.inboxes.order(:name, :id).map { |inbox| { id: inbox.id, name: inbox.name } },
@@ -76,6 +77,11 @@ module Crm
       def agentes_escolhidos
         regras = [Config.handoff_settings(nil, @pipeline)] + @pipeline.stages.map { |stage| Config.handoff_settings(stage, @pipeline) }
         regras.select { |regra| regra[:pool_type] == 'ai_agent' }.filter_map { |regra| regra[:pool_id] }.uniq
+      end
+
+      # #3298 — o retorno em áudio só sai com a chave de IA da própria conta (nunca a da plataforma, #3204).
+      def voice_ready?
+        CredentialResolver.new(account: @pipeline.account).resolve&.dig(:source) == :hook
       end
 
       def pipeline_settings

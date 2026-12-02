@@ -5859,7 +5859,32 @@
       "DEPOIS_EXEMPLO": "E.g. “Can you call me on Friday?” becomes a reminder on Friday at 9am.",
       "SEM_RESPOSTA_POR": "No reply for",
       "DEPOIS_PEDIDO": "“Can you call me on Friday?”",
-      "TEXTO_ATENDER": "The customer hears about progress, and nobody is left without an answer."
+      "TEXTO_ATENDER": "The customer hears about progress, and nobody is left without an answer.",
+      "FORMATO": {
+        "TITULO": "How to send",
+        "RECOMENDADO": "Recommended",
+        "OPCOES": {
+          "cliente": {
+            "TITULO": "The way the customer talks",
+            "TEXTO": "Voice for those who send voice. Text for those who type."
+          },
+          "texto": {
+            "TITULO": "Always text",
+            "TEXTO": "A written message for everyone."
+          },
+          "audio": {
+            "TITULO": "Always voice",
+            "TEXTO": "A voice message whenever possible, even for those who type."
+          }
+        },
+        "QUANDO_TEXTO": "Sometimes it still goes as text: when someone from the team is in the conversation, when the number is not the official one, or when the customer has not replied for more than a day.",
+        "SEM_CHAVE": "To send voice, add your company's AI key in Integrations → CRM Kanban AI. Until then, the follow-up goes as text.",
+        "RESUMO": {
+          "cliente": "As voice for those who send voice.",
+          "texto": "Always as text.",
+          "audio": "Always as voice."
+        }
+      }
     },
     "CAIXAS": {
       "ROTULO": "Inboxes",
@@ -6002,7 +6027,10 @@
       "SELO_AGORA": "Now",
       "META_PARTE": "{n}% of the goal",
       "TAMBEM": "Also",
-      "CHEGOU_EM": "When they reach {nome}"
+      "CHEGOU_EM": "When they reach {nome}",
+      "AUDIO_DIZ": "The voice message says: “{texto}”",
+      "SE_ESCREVESSE": "If Ana had typed, the message would go as text.",
+      "MESMO_ESCREVENDO": "Even though Ana types, the message goes as voice."
     },
     "CARREGANDO": "Loading…",
     "NOVO_TITULO": "Build the customer path",
