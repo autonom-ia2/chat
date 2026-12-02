@@ -117,6 +117,23 @@ RSpec.describe 'Seus posts: IA cuida dos comentários do post', type: :request d
     expect(body['to_see'].map { |item| [item['id'], item['kind']] }).to eq([%w[101 waiting], %w[102 waiting], %w[103 older]])
   end
 
+  it 'a lista de agentes para escolher vai só a quem pode mudar o cuidado (#3306)', :aggregate_failures do
+    allow(Autonomia::Agents::Config).to receive(:enabled?).and_call_original
+    allow(Autonomia::Agents::Config).to receive(:enabled?).with(account).and_return(true)
+    Autonomia::Agents::Agent.create!(account: account, name: 'Bia', agent_type: 'custom', status: :active, enabled: true)
+    quem_ve = create(:user, account: account, role: :agent)
+    create(:inbox_member, inbox: canal.inbox, user: quem_ve)
+    so_ve = CustomRole.create!(account: account, name: 'Só vê posts', permissions: %w[posts_view])
+    AccountUser.find_by(account: account, user: quem_ve).update!(custom_role: so_ve)
+
+    nomes = [admin, quem_ve].map do |pessoa|
+      get "#{base}/cuidado", params: { perfil: perfil }, headers: pessoa.create_new_auth_token, as: :json
+      response.parsed_body['agents'].pluck('name')
+    end
+
+    expect(nomes).to eq([['Bia'], []])
+  end
+
   it 'liga com as palavras do dono, grava o cuidado do post e devolve o painel' do
     put "#{base}/cuidado", params: corpo, headers: admin.create_new_auth_token, as: :json
 
@@ -258,7 +275,7 @@ RSpec.describe 'Seus posts: IA cuida dos comentários do post', type: :request d
     put "#{base}/cuidado", params: { perfil: perfil, message: '', para_quem: '', phrases: [], status: 'on', modes: ['comment'] },
                            headers: admin.create_new_auth_token, as: :json
     expect(response).to have_http_status(:ok)
-    expect(response.parsed_body).to include('care' => 'on', 'modes' => ['comment'], 'comment_available' => true)
+    expect(response.parsed_body).to include('care' => 'on', 'modes' => ['comment'])
     expect(response.parsed_body['responders'].sole).to include('network' => 'instagram', 'escolhido' => false)
   end
 
@@ -420,7 +437,7 @@ RSpec.describe 'Seus posts: IA cuida dos comentários do post', type: :request d
 
     get "/api/v1/accounts/#{account.id}/seus_posts/cuidados", params: { perfil: perfil }, headers: admin.create_new_auth_token, as: :json
 
-    expect(response.parsed_body['cuidados']).to eq([{ 'post_id' => post_id, 'care' => 'on', 'network' => 'instagram',
+    expect(response.parsed_body['cuidados']).to eq([{ 'post_id' => post_id, 'care' => 'on', 'network' => 'instagram', 'modes' => ['private'],
                                                       'results' => { 'sent' => 0, 'replied' => 0, 'public' => 0 } }])
   end
 

@@ -1,6 +1,6 @@
 # Cuidar dos comentários (#3306): onde e quem responde, para o passo em que o dono escolhe e para a tela do cuidado ligado.
 #
-# - `comment_available`: este servidor sabe responder no comentário. `modes`: onde responde hoje, [] antes de ligar.
+# - `modes`: onde responde hoje, [] antes de ligar.
 # - `responders`: por rede do post ou anúncio, quem responde hoje pela regra da Porta (o escolhido do cuidado ou o agente da
 #   caixa) e por que não responde (`motivo`, nil quando responde); e `direct`, o agente que atende o privado daquela caixa,
 #   que segue a conversa quando o escolhido não é ele.
@@ -15,7 +15,7 @@ class Crm::MetaAds::ComentariosIa::Respondentes
   end
 
   def no_painel
-    { comment_available: true, modes: @care.persisted? ? @care.modes : [],
+    { modes: @care.persisted? ? @care.modes : [],
       responders: redes.map { |network, inbox| da_rede(network, inbox) }, agents: agentes.map { |agente| ficha(agente) } }
   end
 

@@ -27,7 +27,8 @@
 #      ligou essa chave. Privado recusado: a reserva da pessoa sai, nada em público, e a conversa fica para a pessoa.
 #      Sem resposta da Meta (pode ter saído): a reserva fica, e a conversa vai para a pessoa conferir no direct;
 #    - pergunta, com a resposta no comentário ligada (#3306): o agente escreve e a IA responde ali mesmo, à vista de todos,
-#      quantas vezes a pessoa perguntar. O que ele não sabe fica com o dono, e nunca sai frase fixa;
+#      quantas vezes a pessoa perguntar. Se o dono pausou ou alguém da equipe agiu enquanto ela escrevia, nada sai. O
+#      que ele não sabe fica com o dono, e nunca sai frase fixa;
 #    - reclamação: não responde, e a conversa abre urgente para a pessoa;
 #    - propaganda: esconde;
 #    - o resto: nada (a reivindicação já registra que a IA leu).
@@ -209,11 +210,26 @@ class Crm::MetaAds::ComentariosIa::Cuidar # rubocop:disable Metrics/ClassLength 
   end
 
   # #3306: a resposta no próprio comentário. Nada sai antes de o agente escrever: a IA fora do ar solta a leitura, e o job
-  # tenta de novo.
+  # tenta de novo. Sem saber quem comentou, pode ser a própria conta (a Graph às vezes omite o autor da resposta dela): fica
+  # com o dono, e a IA nunca responde a si mesma. A IA leva segundos: antes de publicar, confere de novo se a pessoa já agiu
+  # no comentário e se o dono não pausou nem desligou a resposta.
   def no_comentario(decisao)
+    return nao_cuidou('sem_quem_comentou') if @comentario.from_id.blank?
+
     textos = textos_escritos(decisao)
     return @registro.gravar!(registrado, FICA_COM_O_DONO) if textos.key?(:dono)
-    return contar_resposta if agir { rede.responder(textos[:publico]) }
+    return if pessoa_agiu?
+    return nao_cuidou('desligado_no_meio') unless ainda_responde?
+
+    publicar(textos[:publico])
+  end
+
+  def ainda_responde?
+    Crm::MetaAdsCommentCare.on.find_by(id: care.id)&.no_comentario? || false
+  end
+
+  def publicar(texto)
+    return contar_resposta if agir { rede.responder(texto) }
 
     recusou('reply')
     @registro.gravar!(registrado, Crm::MetaAds::ComentariosIa::Registro::NAO_CUIDOU)

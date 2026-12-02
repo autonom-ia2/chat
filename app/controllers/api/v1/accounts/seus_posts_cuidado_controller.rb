@@ -82,7 +82,7 @@ class Api::V1::Accounts::SeusPostsCuidadoController < Api::V1::Accounts::SeusPos
   end
 
   def show
-    render json: painel.payload
+    render json: para_quem_ve(painel.payload, pode_mudar: manage?)
   end
 
   def resumo
@@ -170,7 +170,7 @@ class Api::V1::Accounts::SeusPostsCuidadoController < Api::V1::Accounts::SeusPos
   end
 
   def item_da_lista(care, resultados)
-    { post_id: care.target_id, care: care.status, network: care.network, results: resultados }
+    { post_id: care.target_id, care: care.status, network: care.network, modes: care.modes, results: resultados }
   end
 
   def cuidado_params

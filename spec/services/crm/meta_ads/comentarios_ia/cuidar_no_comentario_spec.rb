@@ -12,21 +12,20 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Cuidar do
   let(:rede) do
     instance_double(Crm::MetaAds::ComentariosIa::Rede::Instagram, responder: true, esconder: true, privado_disponivel?: true,
                                                                   legenda: 'Seguro viagem', ler_pai: nil,
-                                                                  ler: { text: 'Cobre bagagem?', from_name: 'carla.mendes', from_id: nil })
+                                                                  ler: { text: 'Cobre bagagem?', from_name: 'carla.mendes' })
   end
   let(:classificador) { instance_double(Crm::MetaAds::ComentariosIa::Classificador) }
   let(:escrita) { instance_double(Crm::MetaAds::ComentariosIa::Escrita) }
 
-  # Sem o autor: a resposta no comentário não depende de saber quem comentou.
-  def comentario
+  def comentario(from_id: 'igsid-1')
     Crm::MetaAds::ComentariosIa::Comentario.new(
       network: 'instagram', account_id: account.id, inbox_id: inbox.id, owner_id: 'ig-1', post_id: '1790', ad_id: nil,
-      comment_id: 'c-1', parent_id: nil, from_id: nil, created_time: 1.minute.ago
+      comment_id: 'c-1', parent_id: nil, from_id: from_id, created_time: 1.minute.ago
     )
   end
 
-  def cuidar
-    described_class.new(comentario, rede: rede, classificador: classificador).call
+  def cuidar(**mudancas)
+    described_class.new(comentario(**mudancas), rede: rede, classificador: classificador).call
   end
 
   def decide(decisao)
@@ -71,6 +70,45 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Cuidar do
 
     expect(rede).not_to have_received(:responder)
     expect(acoes).to eq(%w[ai_seen kept_for_owner])
+  end
+
+  it 'sem saber quem comentou, não responde: pode ser a própria conta', :aggregate_failures do
+    allow(escrita).to receive(:textos)
+
+    cuidar(from_id: nil)
+
+    expect(escrita).not_to have_received(:textos)
+    expect(rede).not_to have_received(:responder)
+    expect(acoes).to eq(%w[ai_seen ai_unread])
+  end
+
+  it 'o dono pausou ou desligou a resposta enquanto a IA escrevia: nada sai, e fica com ele', :aggregate_failures do
+    [{ status: 'paused' }, { status: 'on', modes: ['private'], message: 'Oi!', phrases: ['Te chamei'], para_quem: 'Quem pedir' }].each do |mudanca|
+      Crm::MetaAdsCommentAction.where(account_id: account.id).delete_all
+      allow(escrita).to receive(:textos) do
+        Crm::MetaAdsCommentCare.find(care.id).update!(mudanca)
+        { publico: 'Cobre sim!' }
+      end
+
+      cuidar
+
+      expect(acoes).to eq(%w[ai_seen ai_unread])
+      care.reload.update!(status: 'on', modes: ['comment'])
+    end
+    expect(rede).not_to have_received(:responder)
+  end
+
+  it 'alguém da equipe respondeu enquanto a IA escrevia: ela não responde por cima', :aggregate_failures do
+    allow(escrita).to receive(:textos) do
+      Crm::MetaAdsCommentAction.record!(account: account, network: 'instagram', comment_id: 'c-1', action: 'reply', actor: 'user',
+                                        user: create(:user, account: account))
+      { publico: 'Cobre sim!' }
+    end
+
+    cuidar
+
+    expect(rede).not_to have_received(:responder)
+    expect(acoes).to eq(%w[ai_seen reply])
   end
 
   it 'a Meta recusou a resposta: "não cuidei", e não conta como respondida', :aggregate_failures do

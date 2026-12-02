@@ -97,6 +97,14 @@ RSpec.describe Autonomia::Agents::Agent do
     end
   end
 
+  it 'o diagnóstico do Guia não manda conectar a um canal quem só responde comentários' do
+    bia
+    achados = Autonomia::Guide::Diagnostics.run('ai_agent', account: account, user: create(:user, account: account))
+
+    expect(achados).to include(a_string_including('só respondem comentários'))
+    expect(achados).not_to include(a_string_including('conecte-o a uma caixa'))
+  end
+
   it 'apagado de vez, o cuidado fica sem agente escolhido' do
     care = create(:crm_meta_ads_comment_care, account: account, agent: bia)
 
