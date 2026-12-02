@@ -462,6 +462,12 @@ en:
       instagram_shared_story_content: 'Shared story'
       instagram_shared_post_content: 'Shared post'
       deleted: This message was deleted
+      meta_ads_comment:
+        open_file: 'Open the file'
+        see_profile: 'See the profile'
+        unknown: "I couldn't check right now if you already follow our profile. Please try again in a moment."
+        reply_to_get: 'To get it, just reply to this message.'
+        reply_when_following: 'Once you are following, just reply to me here.'
       whatsapp:
         list_button_label: 'Choose an item'
         call_permission_request_body: 'We would like to call you regarding your conversation.'
@@ -486,6 +492,8 @@ en:
         private_reply_unsure: "I'm not sure the message went out: Meta didn't answer. Check the inbox before you reply."
         resolved_after_private_reply: 'I sent the private message and resolved the conversation. If the person replies, the reply comes to the inbox.'
         public_reply: '%{user_name} replied in public on the post: “%{text}”'
+        tapped: 'Tapped the “%{button}” button'
+        path_failed: "I couldn't deliver the message. Send it yourself, if you want."
         hidden: '%{user_name} hid the comment on the post'
         shown: '%{user_name} showed the comment on the post again'
         deleted: '%{user_name} deleted the comment from the post'

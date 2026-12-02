@@ -110,7 +110,8 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Rede do
       expect(described_class::PermissaoDoMessenger).not_to have_received(:new)
     end
 
-    it 'reivindica, manda o privado com o botão do WhatsApp e abre a conversa no Messenger' do
+    it 'reivindica, manda o privado com o botão do link e abre a conversa no Messenger' do
+      care.update!(button: { 'title' => 'Ver o catálogo', 'url' => 'https://loja.com/catalogo' })
       envio = described_class::Envio.new(ok: true, recipient_id: 'psid-1', message_id: 'mid-1')
       allow(pagina).to receive(:private_reply).and_return(envio)
 

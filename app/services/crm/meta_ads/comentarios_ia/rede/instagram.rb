@@ -1,7 +1,7 @@
 # IA cuida dos comentários (#2212): as ações no Instagram, com os serviços do #2196.
 #
-# O privado vai só com texto: o InstagramPrivateReply manda texto, e o botão do WhatsApp fica no Messenger até a chamada
-# real confirmar que o Private Reply do Instagram aceita modelo (docs/comentarios-ia/DEMO.md, "A confirmar").
+# O privado com arquivo, link ou convite vai com botões (Mensagem, #3306), e "só para quem segue" começa pelo botão do
+# caminho (Caminho). Se a Meta não aceitar os botões no primeiro privado, o mesmo texto sai sem eles (InstagramPrivateReply).
 class Crm::MetaAds::ComentariosIa::Rede::Instagram
   REGISTRO = Crm::MetaAds::ComentariosIa::Registro
 
@@ -21,9 +21,7 @@ class Crm::MetaAds::ComentariosIa::Rede::Instagram
   # comentário vai sem o anúncio (#2519): o Esperando conta por anúncio só o primeiro nível, como a lista mostra (a tela
   # do anúncio também não oferece "Não foi enviado" para resposta).
   def privado(care, texto: nil)
-    resultado = Crm::MetaAds::InstagramPrivateReply.new(@inbox.channel)
-                                                   .perform!(comment: comment, text: texto || care.texto_do_privado, actor: REGISTRO::ACTOR,
-                                                             ad_id: (@comentario.ad_id unless @comentario.resposta?))
+    resultado = care.caminho_na?('instagram') ? abrir_o_caminho(care) : enviar(mensagem(care).direta(texto))
     Crm::MetaAds::ComentariosIa::Rede::Envio.new(ok: true, conversation: resultado[:conversation])
   rescue Crm::MetaAds::InstagramPrivateReply::Error => e
     erro = OUTRO_ENVIO.include?(e.code) ? Crm::MetaAds::ComentariosIa::Rede::JA_FEITO : e.code
@@ -89,6 +87,20 @@ class Crm::MetaAds::ComentariosIa::Rede::Instagram
   end
 
   private
+
+  def abrir_o_caminho(care)
+    Crm::MetaAds::ComentariosIa::Caminho.abrir!(care: care, inbox: @inbox, comentario_id: @comentario.comment_id) { |pronta| enviar(pronta) }
+  end
+
+  def mensagem(care)
+    Crm::MetaAds::ComentariosIa::Mensagem.new(care, network: 'instagram', channel: @inbox.channel)
+  end
+
+  def enviar(pronta)
+    Crm::MetaAds::InstagramPrivateReply.new(@inbox.channel)
+                                       .perform!(comment: comment, actor: REGISTRO::ACTOR, ad_id: (@comentario.ad_id unless @comentario.resposta?),
+                                                 **pronta.compact)
+  end
 
   # Token caído ou permissão tirada também tentam de novo: um problema da caixa não descarta, um a um, os comentários
   # da conta. Só o comentário que não existe mais (ou outra recusa dele) é descartado (nil).

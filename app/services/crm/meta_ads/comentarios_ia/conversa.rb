@@ -107,9 +107,10 @@ module Crm::MetaAds::ComentariosIa::Conversa
   end
 
   # Sem `antes_de`, o created_at nil fica com a hora de agora (o Rails só preenche o que veio vazio).
-  def atividade!(conversation, texto, antes_de: nil)
+  # `source_id`: o id da Meta, no toque de um botão (#3306), que reconhece o webhook repetido.
+  def atividade!(conversation, texto, antes_de: nil, source_id: nil)
     Message.create!(account_id: conversation.account_id, inbox_id: conversation.inbox_id, conversation: conversation,
-                    message_type: :activity, content: texto, created_at: antes_de)
+                    message_type: :activity, content: texto, created_at: antes_de, source_id: source_id)
   end
 
   def comentou(comentario)

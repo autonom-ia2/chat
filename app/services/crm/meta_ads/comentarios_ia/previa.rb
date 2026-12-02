@@ -34,8 +34,8 @@ class Crm::MetaAds::ComentariosIa::Previa
   ESCRITAS_DO_PUBLICO = 2
 
   # base: o cuidado gravado (ou nil). escrita: { assunto_proibido:, tom:, message: }, o que o dono escreveu agora na tela, só
-  # com a escrita (sem `message`, vale a gravada). quem (#3306): { modes:, agent_id: } da tela, só os que vieram; o resto,
-  # do cuidado gravado.
+  # com a escrita (sem `message`, vale a gravada). quem (#3306): { modes:, agent_id:, delivery: } da tela, só os que vieram; o
+  # resto, do cuidado gravado.
   def initialize(account:, fonte:, para_quem:, base: nil, escrita: {}, quem: {}) # rubocop:disable Metrics/ParameterLists -- o rascunho da tela inteiro
     @account = account
     @quem = quem
@@ -162,7 +162,7 @@ class Crm::MetaAds::ComentariosIa::Previa
   end
 
   def quem_responde
-    (@base&.slice(:modes, :agent_id).to_h.symbolize_keys).merge(@quem)
+    @base&.slice(:modes, :agent_id, :delivery).to_h.symbolize_keys.merge(@quem)
   end
 
   def do_dono

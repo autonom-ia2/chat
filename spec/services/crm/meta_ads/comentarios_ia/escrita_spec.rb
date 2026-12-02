@@ -48,6 +48,16 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Escrita do
       na_porta(agente)
     end
 
+    it 'só para quem segue (#3306): no Instagram, escreve só a frase do comentário; o privado é o que o dono montou', :aggregate_failures do
+      care.update!(attributes_for(:crm_meta_ads_comment_care, :so_quem_segue).slice(:delivery, :path_texts))
+      instagram = create(:channel_instagram, account: account).inbox
+      na_porta(agente(name: 'Do Instagram'), instagram)
+
+      expect(escrita(instagram).textos('private', comentario: 'Quero!')).to eq(publico: 'Te mandei no direct!', material: [])
+      expect(chamadas.sole[:formato]).to eq(formato::PUBLICO)
+      expect(escrita.textos('private', comentario: 'Quero!')).to include(:privado, :publico)
+    end
+
     it 'escreve no formato pedido, sem ferramenta nem busca, com o comentário como dado de terceiro', :aggregate_failures do
       escrito = escrita.escrever(formato::PUBLICO, comentario: 'Quanto custa?', pai: 'Alguém já fez?')
 

@@ -385,6 +385,12 @@ pt_BR:
       instagram_shared_story_content: 'Story compartilhado'
       instagram_shared_post_content: 'Post compartilhado'
       deleted: Esta mensagem foi excluída
+      meta_ads_comment:
+        open_file: 'Abrir o arquivo'
+        see_profile: 'Ver o perfil'
+        unknown: 'Não consegui conferir agora se você já segue o nosso perfil. Tente de novo em instantes.'
+        reply_to_get: 'Para receber, é só responder esta mensagem.'
+        reply_when_following: 'Quando estiver seguindo, é só me responder aqui.'
       whatsapp:
         list_button_label: 'Escolha um item'
         call_permission_request_body: 'Gostaríamos de ligar para você em relação à sua conversa.'
@@ -408,6 +414,8 @@ pt_BR:
         private_reply_unsure: 'Não sei se a mensagem saiu: a Meta não respondeu. Confira no direct antes de responder.'
         resolved_after_private_reply: 'Mandei a mensagem no privado e resolvi a conversa. Se a pessoa responder, a resposta chega na caixa.'
         public_reply: '%{user_name} respondeu em público no post: “%{text}”'
+        tapped: 'Tocou no botão “%{button}”'
+        path_failed: 'Não consegui entregar a mensagem. Mande você, se quiser.'
         hidden: '%{user_name} escondeu o comentário do post'
         shown: '%{user_name} mostrou de novo o comentário no post'
         deleted: '%{user_name} apagou o comentário do post'

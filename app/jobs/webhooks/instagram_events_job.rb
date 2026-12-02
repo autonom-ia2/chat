@@ -189,7 +189,10 @@ class Webhooks::InstagramEventsJob < MutexApplicationJob
     ::Instagram::ReadStatusService.new(params: messaging, channel: channel).perform
   end
 
+  # O toque no botão do privado de um comentário (#3306) tem caminho próprio, e não vira mensagem recebida.
   def postback(messaging, channel)
+    return if Crm::MetaAds::ComentariosIa::Toque.receber!(messaging, channel)
+
     postback_message = {
       mid: messaging[:postback][:mid],
       text: messaging[:postback][:title]

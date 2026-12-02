@@ -12,9 +12,10 @@
 # PUT  seus_posts/posts/:post_id/cuidado                message, para_quem, phrases[], status → o Painel.
 #      Com a IA escrevendo (#2458), também temas[], assunto_proibido e tom do passo 2. Onde e quem responde (#3306):
 #      modes[] ('comment', 'private') e agent_id (nulo: o agente da caixa); só no comentário, sem message nem para_quem.
+#      Como o privado chega (#3306, ComoEntregaOPrivado): delivery, invite_text, path_texts, button e file.
 # POST seus_posts/posts/:post_id/cuidado/previa         para_quem → os exemplos do passo "como fica" (Previa).
 #      Com a escrita (#2458), também assunto_proibido e tom: o que a IA escreveria. Com modes[] e agent_id (#3306), o
-#      exemplo da resposta no comentário (`publico`).
+#      exemplo da resposta no comentário (`publico`). Com delivery 'followers', a IA escreve só a frase do comentário.
 # POST seus_posts/posts/:post_id/cuidado/rascunho       → o começo da mensagem do passo 1, escrito pela IA a partir da
 #      legenda do post lida na Meta (Rascunho; uma vez por legenda). { status: 'ready', message } | 'no_offer' |
 #      'no_caption'; a IA fora do ar é 422 `ai_unavailable`.
@@ -38,6 +39,7 @@
 # mudar e "Ler e mandar" ficam na Auditoria da conta, sem texto.
 class Api::V1::Accounts::SeusPostsCuidadoController < Api::V1::Accounts::SeusPostsComentariosController
   include QuemRespondeOsComentarios
+  include ComoEntregaOPrivado
 
   AUDIT_ACTION = 'seus_posts_comment_care'.freeze
   AI_UNAVAILABLE = 'ai_unavailable'.freeze
@@ -96,7 +98,8 @@ class Api::V1::Accounts::SeusPostsCuidadoController < Api::V1::Accounts::SeusPos
 
   def update
     painel.salvar!(message: texto(:message), para_quem: texto(:para_quem),
-                   phrases: frases, status: cuidado_params[:status].to_s, user: Current.user, escrita: escrita, quem: quem_responde)
+                   phrases: frases, status: cuidado_params[:status].to_s, user: Current.user, escrita: escrita,
+                   quem: quem_responde.merge(como_entrega))
     audit_care!('save')
     render json: painel.payload
   end
@@ -106,7 +109,8 @@ class Api::V1::Accounts::SeusPostsCuidadoController < Api::V1::Accounts::SeusPos
     return render_error_code('invalid_para_quem') unless para_quem_da_previa?(para_quem)
 
     resultado = Crm::MetaAds::ComentariosIa::Previa.new(account: Current.account, fonte: fonte, para_quem: para_quem,
-                                                        base: painel.cuidado, escrita: escrita_da_previa, quem: quem_responde).call
+                                                        base: painel.cuidado, escrita: escrita_da_previa,
+                                                        quem: quem_responde.merge(como_entrega.slice(:delivery))).call
     # A tela trata qualquer resposta de erro como "não deu para ler": só a prévia pronta vai como prévia.
     return render_error_code(resultado[:status]) unless resultado[:status] == 'ready'
 
