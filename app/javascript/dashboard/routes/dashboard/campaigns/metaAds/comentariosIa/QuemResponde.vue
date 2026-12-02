@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
 import { useAccount } from 'dashboard/composables/useAccount';
 import { useAdmin } from 'dashboard/composables/useAdmin';
+import { usePermissionGranted } from 'dashboard/composables/useCanManage';
 import { usePermissoesDaJornada } from 'dashboard/routes/dashboard/autonomia/agentes/composables/usePermissoesDaJornada';
 import { CRM_AI_INTEGRATION_ID } from 'dashboard/helper/crmAiKey';
 import Button from 'dashboard/components-next/button/Button.vue';
@@ -11,6 +12,7 @@ import ChoiceSelect from 'dashboard/components-next/choice-select/ChoiceSelect.v
 import {
   CRIAR,
   NOMES,
+  RELIGA_NA_PAGINA,
   comEscolhido,
   daParaEscolher,
   frasesDeQuemResponde,
@@ -28,6 +30,8 @@ const props = defineProps({
   agentes: { type: Array, default: () => [] },
   noComentario: { type: Boolean, default: false },
   noPrivado: { type: Boolean, default: false },
+  // A Meta já deixa mandar o privado em alguma rede.
+  privadoLiberado: { type: Boolean, default: true },
   // O agente que acabou de ser criado, na volta da criação.
   criado: { type: Number, default: null },
 });
@@ -36,6 +40,11 @@ const escolhido = defineModel({ type: Number, default: null });
 
 const { t } = useI18n();
 const KEY = 'META_ADS_COMMENTS_AI.QUEM';
+
+// Criar e abrir agentes é de quem mexe em Agentes, que pode não ser quem cuida dos comentários.
+const podeCriar = usePermissionGranted('autonomia_manage');
+const podeVer = usePermissionGranted('autonomia_view');
+const podeAbrir = computed(() => podeVer.value || podeCriar.value);
 
 const atuais = computed(() =>
   comEscolhido(props.redes, props.agentes, escolhido.value)
@@ -53,6 +62,8 @@ const linhas = computed(() =>
   frasesDeQuemResponde(t, atuais.value, {
     noComentario: props.noComentario,
     noPrivado: props.noPrivado,
+    privadoLiberado: props.privadoLiberado,
+    podeAbrir: podeAbrir.value,
   })
 );
 const titulo = computed(() => {
@@ -76,7 +87,7 @@ const opcoes = computed(() => [
     label: agente.name,
     hint: dica(agente),
   })),
-  { value: CRIAR, label: t(`${KEY}.CREATE`) },
+  ...(podeCriar.value ? [{ value: CRIAR, label: t(`${KEY}.CREATE`) }] : []),
 ]);
 // Com dois agentes diferentes, nenhum é o atual: a lista abre sem marca.
 const atual = computed(() =>
@@ -89,10 +100,17 @@ const abrir = async () => {
   await nextTick();
   lista.value?.abrir();
 };
-const escolher = valor => {
+const raiz = ref(null);
+const escolher = async valor => {
   escolhendo.value = false;
-  if (valor === CRIAR) emit('criar');
-  else escolhido.value = valor;
+  if (valor === CRIAR) {
+    emit('criar');
+    return;
+  }
+  escolhido.value = valor;
+  // A lista some: o foco volta para o botão que a abriu.
+  await nextTick();
+  raiz.value?.querySelector('[data-acao="trocar"]')?.focus();
 };
 
 // O que a pessoa pode fazer daqui. Azul só quando, sem isso, o passo não segue.
@@ -132,27 +150,37 @@ const paraConectar = () => {
     acao: () => ir('settings_inbox_new'),
   }));
 };
+// Sem agente para escolher e sem poder criar: só resta pedir, ou seguir sem o comentário.
+const soPedindo = computed(
+  () =>
+    !segue.value &&
+    !podeCriar.value &&
+    !props.agentes.length &&
+    daParaEscolher(props.redes)
+);
 const paraEscolher = () => {
   if (!daParaEscolher(props.redes) || escolhendo.value) return [];
-  const criar = {
-    key: 'criar',
-    label: t(`${KEY}.CREATE`),
-    acao: () => emit('criar'),
-  };
+  const criar = podeCriar.value
+    ? [{ key: 'criar', label: t(`${KEY}.CREATE`), acao: () => emit('criar') }]
+    : [];
   if (segue.value && falta.value)
     return props.agentes.length
       ? [{ key: 'escolher', label: t(`${KEY}.CHOOSE`), acao: abrir }]
       : [];
   if (segue.value)
     return [{ key: 'trocar', label: t(`${KEY}.CHANGE`), acao: abrir }];
-  if (!props.agentes.length) return [criar];
+  if (!props.agentes.length) return criar;
   return falta.value
-    ? [criar, { key: 'escolher', label: t(`${KEY}.CHOOSE`), acao: abrir }]
+    ? [...criar, { key: 'escolher', label: t(`${KEY}.CHOOSE`), acao: abrir }]
     : [{ key: 'trocar', label: t(`${KEY}.CHOOSE_OTHER`), acao: abrir }];
 };
 const paraAbrir = () => {
   const [rede] = atuais.value;
-  if (!iguais.value || !['porta_parada', 'piloto'].includes(rede.motivo))
+  if (
+    !podeAbrir.value ||
+    !iguais.value ||
+    !RELIGA_NA_PAGINA.includes(rede.motivo)
+  )
     return [];
   return [
     {
@@ -163,7 +191,9 @@ const paraAbrir = () => {
   ];
 };
 const soNoPrivado = () =>
-  atuais.value[0].motivo === 'agentes_desligados' && props.noComentario
+  props.noComentario &&
+  props.privadoLiberado &&
+  (atuais.value[0].motivo === 'agentes_desligados' || soPedindo.value)
     ? [
         {
           key: 'so-privado',
@@ -187,6 +217,7 @@ const botoes = computed(() =>
 
 <template>
   <div
+    ref="raiz"
     data-ia-quem
     role="status"
     class="flex flex-col gap-3 rounded-xl p-4 ring-1 ring-inset sm:flex-row sm:flex-wrap sm:items-center"
@@ -212,6 +243,13 @@ const botoes = computed(() =>
         </p>
         <p v-if="pedirAQuemCuida" class="m-0 text-sm leading-6 text-n-slate-12">
           {{ $t(`${KEY}.ASK_ADMIN`) }}
+        </p>
+        <p
+          v-if="soPedindo && falta"
+          data-ia-quem-pedir
+          class="m-0 text-sm leading-6 text-n-slate-12"
+        >
+          {{ $t(`${KEY}.ASK`) }}
         </p>
       </div>
     </div>

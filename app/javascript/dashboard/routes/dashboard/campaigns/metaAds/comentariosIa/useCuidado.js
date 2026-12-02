@@ -139,13 +139,15 @@ export function useCuidado(alvo) {
   const voltar = () => mudarStatus('on');
 
   // O último passo do dono: comentários do post e o que a IA faria com cada um. Falha: null.
-  // `escrita` (#2458): { assuntoProibido, tom }, só com a IA escrevendo. `quem` (#3306): { modes, agent_id }.
-  const previa = async (paraQuem, escrita, quem) => {
+  // `escrita` (#2458): { assuntoProibido, tom }, só com a IA escrevendo. `quem` (#3306): { modes, agent_id }. `mensagem`: a que
+  // o dono está escrevendo, só com o privado.
+  const previa = async (paraQuem, escrita, quem, mensagem) => {
     try {
       const { data } = await ComentariosIaAPI.previa(target(), {
         paraQuem,
         escrita,
         quem,
+        mensagem,
       });
       return data;
     } catch {

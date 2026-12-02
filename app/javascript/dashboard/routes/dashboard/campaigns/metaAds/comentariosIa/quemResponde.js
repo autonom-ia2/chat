@@ -35,6 +35,10 @@ export const comEscolhido = (redes, agentes, escolhido) => {
 export const trava = (rede, noComentario) =>
   TRAVAM_SEMPRE.includes(rede.motivo) || (Boolean(rede.motivo) && noComentario);
 
+// Nada sai nesta rede, nem a mensagem do dono no privado.
+export const semNada = (rede, noPrivado) =>
+  TRAVAM_SEMPRE.includes(rede.motivo) || (Boolean(rede.motivo) && !noPrivado);
+
 export const daParaEscolher = redes =>
   redes.some(rede => !SEM_ESCOLHA.includes(rede.motivo));
 
@@ -83,7 +87,13 @@ const fraseDoAgente = (t, rede, noPrivado) => {
 export const frasesDeQuemResponde = (
   t,
   redes,
-  { noComentario, noPrivado, ligado = false }
+  {
+    noComentario,
+    noPrivado,
+    privadoLiberado = true,
+    podeAbrir = true,
+    ligado = false,
+  }
 ) => {
   if (!mesmaSituacao(redes))
     return redes.map(rede => fraseDaRede(t, rede, noComentario));
@@ -94,11 +104,11 @@ export const frasesDeQuemResponde = (
     return semNinguem(redes)
       ? [t(`${KEY}.NO_AGENT`)]
       : [`${motivo} ${t(`${KEY}.OWNER_MESSAGE`)}`];
-  if (rede.motivo === 'agentes_desligados')
+  if (rede.motivo === 'agentes_desligados' && privadoLiberado)
     return [`${motivo} ${t(`${KEY}.NO_COMMENT`)}`];
-  return RELIGA_NA_PAGINA.includes(rede.motivo)
-    ? [
-        `${motivo} ${t(`${KEY}.${ligado ? 'COMO_LIGADO' : 'COMO'}.${rede.motivo}`)}`,
-      ]
-    : [motivo];
+  if (!RELIGA_NA_PAGINA.includes(rede.motivo)) return [motivo];
+  if (!podeAbrir) return [`${motivo} ${t(`${KEY}.ASK`)}`];
+  return [
+    `${motivo} ${t(`${KEY}.${ligado ? 'COMO_LIGADO' : 'COMO'}.${rede.motivo}`)}`,
+  ];
 };

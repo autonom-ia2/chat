@@ -30,6 +30,9 @@ vi.mock('dashboard/composables/useAccount', () => ({
     accountScopedRoute: (name, params, query) => ({ name, params, query }),
   }),
 }));
+vi.mock('dashboard/composables/useCanManage', () => ({
+  usePermissionGranted: () => ({ value: true }),
+}));
 vi.mock('dashboard/composables/useAdmin', () => ({
   useAdmin: () => ({ isAdmin: { value: true } }),
 }));

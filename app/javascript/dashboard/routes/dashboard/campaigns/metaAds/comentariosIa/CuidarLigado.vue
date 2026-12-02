@@ -2,6 +2,7 @@
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useAccount } from 'dashboard/composables/useAccount';
+import { usePermissionGranted } from 'dashboard/composables/useCanManage';
 import Button from 'dashboard/components-next/button/Button.vue';
 import { intlLocale, relativeTime } from '../metaAdsHelpers';
 import { linhaDoResultado } from './redes';
@@ -10,6 +11,7 @@ import {
   NO_PRIVADO,
   RELIGA_NA_PAGINA,
   frasesDeQuemResponde,
+  semNada,
   soComeca,
   trava,
 } from './quemResponde';
@@ -46,12 +48,20 @@ const on = computed(() => props.data.care === 'on');
 const modos = computed(() => props.data.modes || [NO_PRIVADO]);
 const noPrivado = computed(() => modos.value.includes(NO_PRIVADO));
 const noComentario = computed(() => modos.value.includes(NO_COMENTARIO));
+// Quem só vê o cuidado, ou não abre Agentes, lê o que houve, sem o caminho para religar.
+const veAgentes = usePermissionGranted('autonomia_view');
+const mudaAgentes = usePermissionGranted('autonomia_manage');
+const podeReligar = computed(
+  () => props.canManage && (veAgentes.value || mudaAgentes.value)
+);
 // Quem escreve as respostas, com a mesma frase do primeiro passo.
 const quemResponde = computed(() =>
   props.data.responders?.length
     ? frasesDeQuemResponde(t, props.data.responders, {
         noComentario: noComentario.value,
         noPrivado: noPrivado.value,
+        privadoLiberado: props.data.private_available !== false,
+        podeAbrir: podeReligar.value,
         ligado: true,
       })
     : []
@@ -59,9 +69,16 @@ const quemResponde = computed(() =>
 const semResposta = computed(() =>
   (props.data.responders || []).some(rede => trava(rede, noComentario.value))
 );
+// O selo só diz "Sem responder" quando nada sai, em nenhuma rede. Parando só uma parte, o aviso embaixo diz qual.
+const parou = computed(() => {
+  const redes = props.data.responders || [];
+  return (
+    redes.length > 0 && redes.every(rede => semNada(rede, noPrivado.value))
+  );
+});
 const selo = computed(() => {
   if (!on.value) return 'BADGE_PAUSED';
-  return semResposta.value ? 'BADGE_STOPPED' : 'BADGE_ON';
+  return parou.value ? 'BADGE_STOPPED' : 'BADGE_ON';
 });
 // O agente que parou e pode ser religado na página dele.
 const { accountScopedRoute } = useAccount();
@@ -164,14 +181,14 @@ const startedText = computed(() => {
         data-ia-badge
         class="inline-flex w-fit items-center gap-1.5 rounded-full px-3 py-1 text-sm font-semibold"
         :class="
-          on && !semResposta
+          on && !parou
             ? 'bg-n-teal-3 text-n-teal-11'
             : 'bg-n-amber-3 text-n-amber-11'
         "
       >
         <span
           class="size-4"
-          :class="on && !semResposta ? 'i-lucide-sparkles' : 'i-lucide-pause'"
+          :class="on && !parou ? 'i-lucide-sparkles' : 'i-lucide-pause'"
           aria-hidden="true"
         />
         {{ $t(`META_ADS_COMMENTS_AI.${selo}`) }}
@@ -216,7 +233,7 @@ const startedText = computed(() => {
           {{ frase }}
         </p>
         <router-link
-          v-if="semResposta && parado"
+          v-if="semResposta && parado && podeReligar"
           data-ia-on-abrir
           :to="
             accountScopedRoute('autonomia_agent_panel', { agentId: parado.id })

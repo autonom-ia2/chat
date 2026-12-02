@@ -66,11 +66,16 @@ class ComentariosIaAPI extends ApiClient {
 
   // { recebe: { author, text, network, written?, kept_for_owner? } | { sample: true }, nao: { author, text } | null,
   // dono: { author, text } | null, publico: { author, text, network, answer } | null }. `escrita` (#2458):
-  // { assuntoProibido, tom }. `quem` (#3306): { modes, agent_id }.
-  previa(target, { paraQuem, escrita, quem }) {
+  // { assuntoProibido, tom }. `quem` (#3306): { modes, agent_id }. `mensagem`: a que o dono está escrevendo.
+  previa(target, { paraQuem, escrita, quem, mensagem }) {
     return axios.post(
       `${this.targetUrl(target)}/cuidado/previa`,
-      { para_quem: paraQuem, ...ComentariosIaAPI.escrita(escrita), ...quem },
+      {
+        para_quem: paraQuem,
+        message: mensagem,
+        ...ComentariosIaAPI.escrita(escrita),
+        ...quem,
+      },
       { params: ComentariosIaAPI.params(target) }
     );
   }

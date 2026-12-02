@@ -36,6 +36,11 @@ vi.mock('vue-router', () => ({
   useRouter: () => ({ push, replace }),
   useRoute: () => rota,
 }));
+// As chaves de permissão que faltam a quem abre a tela.
+const chaves = vi.hoisted(() => ({ faltam: [] }));
+vi.mock('dashboard/composables/useCanManage', () => ({
+  usePermissionGranted: chave => ({ value: !chaves.faltam.includes(chave) }),
+}));
 vi.mock('dashboard/composables/useAdmin', () => ({
   useAdmin: () => ({ isAdmin: { value: true } }),
 }));
@@ -80,6 +85,7 @@ describe('CuidarComentarios (#2212)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     rota.query = {};
+    chaves.faltam = [];
   });
   afterEach(() => {
     montadas.splice(0).forEach(wrapper => wrapper.unmount());
@@ -524,6 +530,40 @@ describe('CuidarComentarios (#2212)', () => {
       await soPrivado.find('[data-ia-dono-next]').trigger('click');
       await flushPromises();
       expect(soPrivado.find('[data-ia-dono-old-note]').exists()).toBe(false);
+    });
+
+    it('o agente parou com o privado ligado: a mensagem do dono ainda sai, e o selo não diz que parou', async () => {
+      const wrapper = await ver({
+        modes: ['comment', 'private'],
+        responders: [rede({ motivo: 'porta_parada' })],
+      });
+
+      expect(wrapper.find('[data-ia-badge]').text()).toBe(
+        'Cuidando dos comentários'
+      );
+      expect(wrapper.find('[data-ia-on-quem]').text()).toContain(
+        'não está respondendo agora'
+      );
+    });
+
+    it('quem não abre Agentes lê que o agente parou, sem o caminho para religar', async () => {
+      chaves.faltam = ['autonomia_manage', 'autonomia_view'];
+      const wrapper = await ver({
+        responders: [rede({ motivo: 'porta_parada' })],
+      });
+
+      expect(wrapper.find('[data-ia-on-abrir]').exists()).toBe(false);
+      expect(wrapper.find('[data-ia-on-quem]').text()).toContain(
+        'Peça a quem cuida da conta.'
+      );
+    });
+
+    it('quem mudava um cuidado ligado e criou o agente volta para a mudança, com ele escolhido', async () => {
+      rota.query = { novo: '1', agente: '7', modos: 'comment' };
+      const wrapper = await ver();
+
+      expect(wrapper.find('[data-ia-dono]').exists()).toBe(true);
+      expect(wrapper.find('[data-ia-quem]').text()).toContain('Bia');
     });
 
     it('quem criou e ligou em Agentes chega com o "Pronto", e o endereço perde a marca', async () => {

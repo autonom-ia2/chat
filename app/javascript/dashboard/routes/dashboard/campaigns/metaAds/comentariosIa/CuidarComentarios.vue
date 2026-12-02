@@ -191,11 +191,13 @@ const finishDono = async ({ message, paraQuem, phrase, escrita, quem }) => {
   if (askOld) oldDialog.value?.open();
 };
 
-// Quem criou e ligou em Agentes chega aqui com `ligou`: só mostra o que já está ligado e faz a pergunta dos antigos.
+// Quem criou e ligou em Agentes chega aqui com `ligou`: só mostra o que já está ligado e faz a pergunta dos antigos. Quem
+// estava mudando um cuidado ligado e foi criar o agente volta com `novo`, para a mesma mudança (CuidarDono lê o resto).
 const route = useRoute();
 watch(
   () => painel.value?.care,
   async care => {
+    if (route.query.novo && on.value && props.canManage) changing.value = true;
     if (!route.query.ligou || care !== 'on' || started.value) return;
     started.value = 'new';
     const { ligou, ...query } = route.query;

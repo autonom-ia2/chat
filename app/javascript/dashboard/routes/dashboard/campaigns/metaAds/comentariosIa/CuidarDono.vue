@@ -33,7 +33,7 @@ const props = defineProps({
   // O Painel do servidor: message, para_quem, phrases, private_available, unanswered, modes, responders, agents e, com a
   // escrita, writes, temas, assunto_proibido e tom.
   data: { type: Object, required: true },
-  // async (paraQuem, escrita, quem) => Prévia ({ recebe, nao, dono, publico }) ou null quando não deu para ler.
+  // async (paraQuem, escrita, quem, mensagem) => Prévia ({ recebe, nao, dono, publico }) ou null quando não deu para ler.
   preview: { type: Function, required: true },
   // async () => o começo da mensagem escrito pela IA a partir da legenda do post, ou '' (Rascunho). Só no post do Seus
   // posts; sem ele (o anúncio), a mensagem abre vazia.
@@ -73,20 +73,26 @@ const modos = ref(
   guardados.length ? guardados : liberados([NO_COMENTARIO, NO_PRIVADO])
 );
 // Quem responde: o escolhido pelo dono, ou ninguém (vale o agente da caixa). A criação de um agente só de comentários
-// acontece em Agentes e volta para este passo, com o novo escolhido e as marcas como estavam.
+// acontece em Agentes e volta para cá (`novo`, `agente`, `modos`), com as marcas como estavam. O endereço vale uma vez só:
+// da próxima, vale o que foi gravado.
 const route = useRoute();
 const router = useRouter();
 const { accountScopedRoute } = useAccount();
-const agenteCriado = computed(() => Number(route.query.agente) || null);
+const { agente: daCriacao, novo, modos: marcados, ...semVolta } = route.query;
+if (novo) router.replace({ query: semVolta });
+if (novo && marcados) modos.value = liberados(marcados.split(','));
+// O criado só é escolhido quando já pode responder: a lista do servidor diz quem pode.
+const agenteCriado = novo
+  ? props.data.agents?.find(agente => agente.id === Number(daCriacao))
+  : null;
+const criadoParado = Boolean(novo && !agenteCriado);
 const agenteEscolhido = ref(
-  agenteCriado.value ||
+  agenteCriado?.id ||
     props.data.responders?.find(rede => rede.escolhido)?.agente?.id ||
     null
 );
-if (route.query.modos) modos.value = liberados(route.query.modos.split(','));
 // Quem volta da criação já escolheu o que fazer e quem responde: começa no passo seguinte.
-const voltouDaCriacao = Boolean(route.query.novo && agenteCriado.value);
-if (voltouDaCriacao && modos.value.includes(NO_PRIVADO)) step.value = 2;
+if (agenteCriado && modos.value.includes(NO_PRIVADO)) step.value = 2;
 const quemResponde = computed(() =>
   comEscolhido(
     props.data.responders || [],
@@ -103,10 +109,9 @@ const tudoNumaSo = computed(() => {
     : t(`${KEY}.WHAT.ALL_IN_ONE_YOURS`);
 });
 const criarAgente = () => {
-  const { agente, novo, ...query } = route.query;
   const { fullPath } = router.resolve({
     path: route.path,
-    query: { ...query, modos: modos.value.join(',') },
+    query: { ...semVolta, modos: modos.value.join(',') },
   });
   router.push(
     accountScopedRoute(
@@ -114,7 +119,7 @@ const criarAgente = () => {
       {},
       {
         comentarios: route.params.postId || route.params.adId,
-        perfil: query.perfil,
+        perfil: semVolta.perfil,
         volta: fullPath,
       }
     )
@@ -242,7 +247,12 @@ const doPrivado = () =>
       };
 const values = () => ({
   ...doPrivado(),
-  escrita: writes.value ? { temas: [...temas.value], ...escrita() } : undefined,
+  escrita: writes.value
+    ? {
+        temas: [...(noPrivado.value ? temas.value : props.data.temas || [])],
+        ...escrita(),
+      }
+    : undefined,
   quem: quem(),
 });
 
@@ -256,7 +266,12 @@ const previewOrTimeout = paraQuem => {
     timer = setTimeout(() => resolve(null), PREVIEW_TIMEOUT_MS);
   });
   return Promise.race([
-    props.preview(paraQuem, escrita(), quem()),
+    props.preview(
+      paraQuem,
+      escrita(),
+      quem(),
+      noPrivado.value ? dm.value : undefined
+    ),
     timeout,
   ]).finally(() => clearTimeout(timer));
 };
@@ -337,7 +352,7 @@ const FIELD =
     </div>
 
     <p
-      v-if="voltouDaCriacao && step === 2 && quemResponde[0]?.agente"
+      v-if="agenteCriado && step === 2"
       data-ia-dono-criado
       role="status"
       class="m-0 flex items-start gap-2 rounded-xl bg-n-teal-3 px-4 py-3 text-sm font-medium leading-6 text-n-teal-12"
@@ -345,7 +360,7 @@ const FIELD =
       <span class="i-lucide-check mt-1 size-4 shrink-0" aria-hidden="true" />
       {{
         $t('META_ADS_COMMENTS_AI.QUEM.CREATED', {
-          name: quemResponde[0].agente.name,
+          name: agenteCriado.name,
         })
       }}
     </p>
@@ -362,12 +377,24 @@ const FIELD =
           {{ $t('META_ADS_COMMENTS_AI.MODO.TEXT') }}
         </p>
       </div>
+      <p
+        v-if="criadoParado"
+        role="status"
+        data-ia-dono-criado-parado
+        class="m-0 flex items-start gap-2 rounded-xl bg-n-amber-2 px-4 py-3 text-sm leading-6 text-n-slate-12 ring-1 ring-inset ring-n-amber-6"
+      >
+        <span
+          class="i-lucide-triangle-alert mt-1 size-4 shrink-0 text-n-amber-11"
+          aria-hidden="true"
+        />
+        {{ $t('META_ADS_COMMENTS_AI.QUEM.CREATED_STOPPED') }}
+      </p>
       <PassoModo
         v-model="modos"
         v-model:escolhido="agenteEscolhido"
         :redes="data.responders"
         :agentes="data.agents"
-        :criado="voltouDaCriacao ? agenteCriado : null"
+        :criado="agenteCriado?.id || null"
         :privado-liberado="privadoLiberado"
         @criar="criarAgente"
         @so-privado="seguirSoNoPrivado"

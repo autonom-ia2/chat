@@ -81,6 +81,7 @@ const marcar = valor => {
       :criado="criado"
       :no-comentario="modos.includes(NO_COMENTARIO)"
       :no-privado="modos.includes(NO_PRIVADO)"
+      :privado-liberado="privadoLiberado"
       @criar="emit('criar')"
       @so-privado="emit('soPrivado')"
     />

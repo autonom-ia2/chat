@@ -280,6 +280,8 @@
       "CONNECT_KEY": "Conectar a chave",
       "CONNECT": "Conectar {rede}",
       "ONLY_PRIVATE": "Continuar só no privado",
+      "ASK": "Peça a quem cuida da conta.",
+      "CREATED_STOPPED": "O agente que você criou ainda não está respondendo. Ligue na página dele e volte aqui, ou escolha outro.",
       "ASK_ADMIN": "Peça a quem cuida da conta para conectar.",
       "CREATED_TITLE": "Agente criado.",
       "COMO": {

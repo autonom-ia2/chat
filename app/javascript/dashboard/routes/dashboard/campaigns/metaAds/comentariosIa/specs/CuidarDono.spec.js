@@ -8,11 +8,12 @@ import { ANA, BIA, painelDoCuidado, rede } from './painelDoCuidado';
 // #2212 e #3306: o dono escolhe onde a IA responde e quem responde, escreve a mensagem do privado (só com o privado) e vê
 // como fica, com a Prévia do servidor. "Ligar" devolve a mensagem, o "para quem", a frase, `escrita` e `quem`.
 const push = vi.fn();
+const replace = vi.fn();
 const rota = { path: '/cuidar', params: {}, query: {} };
 vi.mock('vue-router', () => ({
   useRouter: () => ({
     push,
-    replace: vi.fn(),
+    replace: (...args) => replace(...args),
     resolve: ({ path, query }) => ({
       fullPath: `${path}?${new URLSearchParams(query)}`,
     }),
@@ -23,6 +24,11 @@ vi.mock('dashboard/composables/useAccount', () => ({
   useAccount: () => ({
     accountScopedRoute: (name, params, query) => ({ name, params, query }),
   }),
+}));
+// As chaves de permissão que faltam a quem abre a tela.
+const chaves = vi.hoisted(() => ({ faltam: [] }));
+vi.mock('dashboard/composables/useCanManage', () => ({
+  usePermissionGranted: chave => ({ value: !chaves.faltam.includes(chave) }),
 }));
 vi.mock('dashboard/composables/useAdmin', () => ({
   useAdmin: () => ({ isAdmin: { value: true } }),
@@ -88,6 +94,8 @@ const modo = (wrapper, valor) => wrapper.find(`[data-ia-modo="${valor}"]`);
 describe('CuidarDono (#2212)', () => {
   beforeEach(() => {
     push.mockClear();
+    replace.mockClear();
+    chaves.faltam = [];
     rota.params = {};
     rota.query = {};
   });
@@ -171,9 +179,18 @@ describe('CuidarDono (#2212)', () => {
     });
 
     it('na volta da criação, começa no passo seguinte, com o novo agente escolhido', async () => {
-      rota.query = { agente: '7', novo: '1', modos: 'comment,private' };
+      rota.query = {
+        agente: '7',
+        novo: '1',
+        modos: 'comment,private',
+        perfil: 'instagram-7',
+      };
       const wrapper = montar({ data: painelDoCuidado({ message: 'Oi!' }) });
 
+      // O endereço vale uma vez: da próxima, vale o que foi gravado.
+      expect(replace).toHaveBeenCalledWith({
+        query: { perfil: 'instagram-7' },
+      });
       expect(passo(wrapper)).toBe('2');
       expect(wrapper.find('[data-ia-dono-criado]').text()).toContain('Bia');
       expect(wrapper.text()).toContain('quem continua é Ana');
@@ -183,6 +200,78 @@ describe('CuidarDono (#2212)', () => {
         modes: ['comment', 'private'],
         agent_id: BIA.id,
       });
+    });
+  });
+
+  describe('o que não pode acontecer no passo 1 (#3306)', () => {
+    const quemBotoes = wrapper =>
+      wrapper
+        .findAll('[data-ia-quem-botao]')
+        .map(botao => botao.attributes('data-acao'));
+    const semAgente = rede({
+      agente: null,
+      direct: null,
+      motivo: 'sem_porta',
+    });
+    const desligados = rede({
+      agente: null,
+      direct: null,
+      motivo: 'agentes_desligados',
+    });
+
+    it('o agente criado que ainda não responde não é escolhido, e a tela diz', async () => {
+      rota.query = { agente: '99', novo: '1', modos: 'comment,private' };
+      const wrapper = montar({ data: painelDoCuidado({ message: 'Oi!' }) });
+
+      expect(passo(wrapper)).toBe('1');
+      expect(wrapper.find('[data-ia-dono-criado-parado]').exists()).toBe(true);
+      await proximo(wrapper).trigger('click');
+      await proximo(wrapper).trigger('click');
+      await wrapper.find('[data-ia-dono-start]').trigger('click');
+      expect(wrapper.emitted('done')[0][0].quem.agent_id).toBeNull();
+    });
+
+    it('com os agentes desligados, "só no privado" aparece onde a Meta o libera', () => {
+      const data = { responders: [desligados], agents: [] };
+      expect(quemBotoes(montar({ data: painelDoCuidado(data) }))).toEqual([
+        'so-privado',
+      ]);
+
+      const travado = montar({
+        data: painelDoCuidado({ ...data, private_available: false }),
+      });
+      expect(quemBotoes(travado)).toEqual([]);
+      expect(travado.find('[data-ia-quem]').text()).not.toContain(
+        'Ainda posso chamar no privado'
+      );
+    });
+
+    it('sem agente e sem poder criar um: diz a quem pedir e deixa seguir no privado', async () => {
+      chaves.faltam = ['autonomia_manage', 'autonomia_view'];
+      const wrapper = montar({
+        data: painelDoCuidado({ responders: [semAgente], agents: [] }),
+      });
+
+      expect(wrapper.find('[data-ia-quem-pedir]').text()).toBe(
+        'Peça a quem cuida da conta.'
+      );
+      expect(quemBotoes(wrapper)).toEqual(['so-privado']);
+      await wrapper.find('[data-acao="so-privado"]').trigger('click');
+      expect(wrapper.find('[data-ia-dono-message]').exists()).toBe(true);
+    });
+
+    it('o agente parado, para quem não abre Agentes: diz a quem pedir, sem o caminho', () => {
+      chaves.faltam = ['autonomia_manage', 'autonomia_view'];
+      const wrapper = montar({
+        data: painelDoCuidado({
+          responders: [rede({ motivo: 'porta_parada' })],
+        }),
+      });
+
+      expect(wrapper.find('[data-ia-quem]').text()).toContain(
+        'Peça a quem cuida da conta.'
+      );
+      expect(quemBotoes(wrapper)).toEqual(['trocar']);
     });
   });
 
@@ -205,13 +294,19 @@ describe('CuidarDono (#2212)', () => {
       });
       const wrapper = await noFim({
         preview,
-        data: soComentario({ message: 'A antiga', para_quem: 'Quem pedir' }),
+        data: soComentario({
+          message: 'A antiga',
+          para_quem: 'Quem pedir',
+          temas: ['link'],
+        }),
       });
 
-      expect(preview).toHaveBeenCalledWith('Quem pedir', semEscrita, {
-        modes: ['comment'],
-        agent_id: null,
-      });
+      expect(preview).toHaveBeenCalledWith(
+        'Quem pedir',
+        semEscrita,
+        { modes: ['comment'], agent_id: null },
+        undefined
+      );
       expect(wrapper.find('[data-ia-no-comentario]').text()).toContain(
         '@carla'
       );
@@ -228,6 +323,7 @@ describe('CuidarDono (#2212)', () => {
         message: 'A antiga',
         paraQuem: 'Quem pedir',
         phrase: '',
+        escrita: { temas: ['link'] },
         quem: { modes: ['comment'], agent_id: null },
       });
     });
@@ -260,7 +356,8 @@ describe('CuidarDono (#2212)', () => {
       expect(preview).toHaveBeenLastCalledWith(
         expect.any(String),
         { assuntoProibido: 'reembolso', tom: '' },
-        { modes: ['comment'], agent_id: null }
+        { modes: ['comment'], agent_id: null },
+        undefined
       );
     });
   });
@@ -434,7 +531,8 @@ describe('CuidarDono (#2212)', () => {
     expect(preview).toHaveBeenCalledWith(
       'Quem perguntar o preço',
       semEscrita,
-      quem()
+      quem(),
+      'Oi!'
     );
     expect(wrapper.find('[data-ia-dono-example="recebe"]').text()).toContain(
       '@carla'

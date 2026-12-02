@@ -22,6 +22,9 @@ vi.mock('dashboard/composables/useAccount', () => ({
     accountScopedRoute: (name, params, query) => ({ name, params, query }),
   }),
 }));
+vi.mock('dashboard/composables/useCanManage', () => ({
+  usePermissionGranted: () => ({ value: true }),
+}));
 vi.mock('dashboard/composables/useAdmin', () => ({
   useAdmin: () => ({ isAdmin: { value: true } }),
 }));
@@ -95,7 +98,8 @@ describe('CuidarDono com a IA escrevendo (#2458)', () => {
     expect(preview).toHaveBeenLastCalledWith(
       'Quem quiser o que foi oferecido ou perguntar o preço',
       { assuntoProibido: '', tom: '' },
-      QUEM
+      QUEM,
+      'Oi! O seguro sai a partir de R$ 39.'
     );
   });
 
@@ -157,7 +161,8 @@ describe('CuidarDono com a IA escrevendo (#2458)', () => {
     expect(preview).toHaveBeenCalledWith(
       PADRAO,
       { assuntoProibido: 'reembolso', tom: '' },
-      QUEM
+      QUEM,
+      'Oi! O seguro sai a partir de R$ 39.'
     );
     expect(wrapper.find('[data-ia-dono-bubble]').text()).toBe(
       'Para a Europa, a partir de R$ 39 por dia.'
@@ -206,7 +211,8 @@ describe('CuidarDono com a IA escrevendo (#2458)', () => {
     expect(preview).toHaveBeenLastCalledWith(
       PADRAO,
       { assuntoProibido: '', tom: 'mais formal' },
-      QUEM
+      QUEM,
+      'Oi! O seguro sai a partir de R$ 39.'
     );
     await wrapper.find('[data-ia-dono-start]').trigger('click');
     expect(wrapper.emitted('done')[0][0]).toEqual({
@@ -233,7 +239,8 @@ describe('CuidarDono com a IA escrevendo (#2458)', () => {
     expect(preview).toHaveBeenCalledWith(
       'Quem perguntar o preço',
       undefined,
-      QUEM
+      QUEM,
+      'Oi! O seguro sai a partir de R$ 39.'
     );
     await wrapper.find('[data-ia-ajustes-abrir]').trigger('click');
     expect(wrapper.find('[data-ia-ajuste-mudar="TONE"]').exists()).toBe(false);

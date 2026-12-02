@@ -278,13 +278,14 @@ describe('useCuidado (#2212)', () => {
 
     const quem = { modes: ['comment'], agent_id: null };
     const escrita = { assuntoProibido: '', tom: '' };
-    expect(await cuidado.previa('Quem pedir o link', escrita, quem)).toEqual(
-      exemplos
-    );
+    expect(
+      await cuidado.previa('Quem pedir o link', escrita, quem, 'Oi!')
+    ).toEqual(exemplos);
     expect(ComentariosIaAPI.previa).toHaveBeenCalledWith(alvo, {
       paraQuem: 'Quem pedir o link',
       escrita,
       quem,
+      mensagem: 'Oi!',
     });
     expect(await cuidado.previa('Quem pedir o link')).toBeNull();
   });
