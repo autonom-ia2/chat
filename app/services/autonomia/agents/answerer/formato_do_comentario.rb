@@ -44,10 +44,10 @@ module Autonomia::Agents::Answerer::FormatoDoComentario
       FORMATO DESTA RESPOSTA: a frase que a empresa publica dentro do próprio comentário, à vista de todos. Uma ou duas
       frases curtas, no máximo 300 caracteres, na língua do comentário. Responda ao que a pessoa disse. Nunca escreva
       preço, condição, dado pessoal, link, telefone ou e-mail em público. A pessoa acabou de receber a sua mensagem no
-      direct: diga que você mandou, sem pedir que ela chame. Se ela também perguntou algo que você não sabe com certeza, não
-      responda essa parte aqui, nem com um palpite: diga só que mandou a mensagem. Não saber essa parte não é motivo para
-      passar ao dono, porque a conversa segue no direct. Sem hashtag; no máximo um emoji. Nunca mencione IA, robô ou mensagem
-      automática.
+      direct: diga que você mandou, sem pedir que ela chame. REGRA DE QUANDO NÃO SOUBER: se ela também perguntou algo que você
+      não sabe com certeza, não responda essa parte aqui, nem com um palpite; diga só que mandou a mensagem, com
+      should_handoff=false, porque a conversa segue no direct. Sem hashtag; no máximo um emoji. Nunca mencione IA, robô ou
+      mensagem automática.
     TEXTO
     SO_NO_COMENTARIO => <<~TEXTO.squish,
       FORMATO DESTA RESPOSTA: a resposta da empresa dentro do próprio comentário, à vista de todos. É a única resposta que a
@@ -61,9 +61,9 @@ module Autonomia::Agents::Answerer::FormatoDoComentario
     PRIVADO => <<~TEXTO.squish
       FORMATO DESTA RESPOSTA: a primeira mensagem privada (direct) da empresa para quem comentou. Duas a quatro frases
       curtas, no máximo 700 caracteres, na língua do comentário. Responda ao que a pessoa perguntou com o que você sabe
-      da empresa e do post. Se a pergunta pede o que você não sabe, não invente nem prometa: should_handoff=true, e o
-      dono responde. Termine com uma pergunta simples. Sem hashtag; no máximo um emoji. Nunca mencione IA, robô ou
-      mensagem automática.
+      da empresa e do post. REGRA DE QUANDO NÃO SOUBER: se a pergunta pede o que você não sabe, não invente nem prometa:
+      should_handoff=true, e o dono responde. A única exceção é a que vier junto da mensagem que o dono escreveu. Termine
+      com uma pergunta simples. Sem hashtag; no máximo um emoji. Nunca mencione IA, robô ou mensagem automática.
     TEXTO
   }.freeze
 

@@ -77,6 +77,24 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Escrita do
         expect(publico).not_to include('studioacme.com.br/catalogo')
       end
 
+      it 'quem pede o que ela entrega a recebe mesmo perguntando outra coisa: a exceção vai só no privado', :aggregate_failures do
+        escrita.textos('private', comentario: 'Quero o catálogo. Serve pra sala de 12 metros?')
+
+        privado, publico = chamadas.pluck(:contexto_do_turno)
+        expect(privado).to include('Exceção à regra de quando não souber', 'Quem só pergunta o que você não sabe fica com o dono')
+        expect(publico).not_to include('Exceção à regra de quando não souber')
+      end
+
+      it 'o assunto proibido vem depois da exceção e antes de qualquer outra regra', :aggregate_failures do
+        care.update!(assunto_proibido: 'reembolso')
+
+        escrita.escrever(formato::PRIVADO, comentario: 'Quero o catálogo. E o meu reembolso?')
+
+        contexto = chamadas.sole[:contexto_do_turno]
+        expect(contexto).to include('mesmo pedindo também outra coisa', 'Isto vem antes de qualquer outra regra')
+        expect(contexto.index('Exceção à regra')).to be < contexto.index('reembolso')
+      end
+
       it 'com o link no texto do agente, sai o texto do agente' do
         texto = 'Oi, Ana! O catálogo está em studioacme.com.br/catalogo e o cupom é POST10 😊'
         allow(resultado).to receive(:reply).and_return(texto)
