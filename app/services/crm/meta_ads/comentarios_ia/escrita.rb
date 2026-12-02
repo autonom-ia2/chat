@@ -211,7 +211,9 @@ class Crm::MetaAds::ComentariosIa::Escrita
 
     "A mensagem que ele escreveu para quem recebe o privado: «#{@care.texto_do_privado}». É ela que a pessoa tem de receber: " \
       'entregue tudo o que ela oferece, com cada link, cupom, preço, prazo e contato copiado exatamente como está, sem tirar ' \
-      'nem inventar nada. O que está nela você sabe. Adapte só a saudação e o jeito de falar ao que a pessoa comentou.'
+      'nem inventar nada. O que está nela você sabe. Adapte só a saudação e o jeito de falar ao que a pessoa comentou. Se a ' \
+      'pessoa quer o que a mensagem entrega e também perguntou algo que você não sabe, ela recebe a mensagem mesmo assim: ' \
+      'nesse caso não passe para o dono, e diga com franqueza que essa parte você não sabe confirmar, sem inventar nem prometer.'
   end
 
   def material_do_ensaio

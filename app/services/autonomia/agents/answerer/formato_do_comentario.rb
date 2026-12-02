@@ -44,8 +44,10 @@ module Autonomia::Agents::Answerer::FormatoDoComentario
       FORMATO DESTA RESPOSTA: a frase que a empresa publica dentro do próprio comentário, à vista de todos. Uma ou duas
       frases curtas, no máximo 300 caracteres, na língua do comentário. Responda ao que a pessoa disse. Nunca escreva
       preço, condição, dado pessoal, link, telefone ou e-mail em público. A pessoa acabou de receber a sua mensagem no
-      direct: diga que você mandou, sem pedir que ela chame. Sem hashtag; no máximo um emoji. Nunca mencione IA, robô ou
-      mensagem automática.
+      direct: diga que você mandou, sem pedir que ela chame. Se ela também perguntou algo que você não sabe com certeza, não
+      responda essa parte aqui, nem com um palpite: diga só que mandou a mensagem. Não saber essa parte não é motivo para
+      passar ao dono, porque a conversa segue no direct. Sem hashtag; no máximo um emoji. Nunca mencione IA, robô ou mensagem
+      automática.
     TEXTO
     SO_NO_COMENTARIO => <<~TEXTO.squish,
       FORMATO DESTA RESPOSTA: a resposta da empresa dentro do próprio comentário, à vista de todos. É a única resposta que a
