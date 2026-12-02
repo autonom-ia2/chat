@@ -52,6 +52,40 @@ describe('#ComentariosIaAPI', () => {
     );
   });
 
+  // #3306: the agent that only answers comments, created from the post.
+  it('creates the agent and rehearses it as a form, because of the file', () => {
+    const arquivo = new File(['x'], 'tabela.pdf');
+    comentariosIa.ensaiarAgente(post, {
+      texto: '',
+      perguntas: ['Vocês atendem?', 'Demora?'],
+      arquivo,
+    });
+    comentariosIa.criarAgente(ad, {
+      nome: 'Bruno',
+      texto: 'Oi',
+      assuntoProibido: '',
+      ligar: true,
+    });
+
+    const [ensaio, criacao] = axiosMock.post.mock.calls;
+    expect(ensaio[0]).toBe(`${postBase}/cuidado/agente/ensaio`);
+    expect(ensaio[2]).toEqual({ params: { perfil: 'instagram-7' } });
+    expect([...ensaio[1].entries()]).toEqual([
+      ['texto', ''],
+      ['perguntas[]', 'Vocês atendem?'],
+      ['perguntas[]', 'Demora?'],
+      ['arquivo', arquivo],
+    ]);
+    expect(criacao[0]).toBe(`${adBase}/cuidado/agente`);
+    expect(criacao[2]).toEqual({ params: {} });
+    expect([...criacao[1].entries()]).toEqual([
+      ['nome', 'Bruno'],
+      ['texto', 'Oi'],
+      ['assunto_proibido', ''],
+      ['ligar', 'true'],
+    ]);
+  });
+
   it('asks the preview with para_quem', () => {
     comentariosIa.previa(post, { paraQuem: 'Quem perguntar o preço' });
 

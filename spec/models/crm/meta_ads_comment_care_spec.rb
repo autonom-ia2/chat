@@ -93,6 +93,74 @@ RSpec.describe Crm::MetaAdsCommentCare do
     expect(build(:crm_meta_ads_comment_care, account: account, tom: 'a' * 301)).not_to be_valid
   end
 
+  it 'aceita o tema de pedir o que o post oferece (#3306)' do
+    expect(build(:crm_meta_ads_comment_care, account: account, temas: %w[offer])).to be_valid
+  end
+
+  # #3306: onde a IA responde e quem responde.
+  describe 'onde responde (modes)' do
+    it 'sem dizer nada, só no privado, como sempre foi' do
+      care = create(:crm_meta_ads_comment_care, account: account).reload
+
+      expect(care).to have_attributes(modes: %w[private], no_privado?: true, no_comentario?: false, public_answers_count: 0)
+    end
+
+    it 'aceita um ou os dois, sem repetir, e nada fora da lista', :aggregate_failures do
+      [%w[comment], %w[private], %w[comment private]].each do |modes|
+        expect(build(:crm_meta_ads_comment_care, account: account, modes: modes)).to be_valid
+      end
+      [[], %w[comment comment], %w[story], [nil], 'comment', nil].each do |modes|
+        expect(build(:crm_meta_ads_comment_care, account: account, modes: modes)).not_to be_valid
+      end
+    end
+
+    it 'só no comentário, não pede a mensagem nem as frases do privado, e grava sem elas' do
+      care = create(:crm_meta_ads_comment_care, account: account, modes: %w[comment], message: nil, phrases: [])
+
+      expect(care.reload).to have_attributes(message: nil, phrases: [])
+      care.modes = %w[comment private]
+      expect(care).not_to be_valid
+      expect(care.errors.attribute_names).to include(:message, :phrases)
+    end
+
+    it 'só no comentário, nunca manda o privado, nem com a ficha e o "para quem"' do
+      care = build(:crm_meta_ads_comment_care, account: account, modes: %w[comment], para_quem: 'Quem pedir o link')
+
+      expect(care.privado?).to be(false)
+    end
+  end
+
+  describe 'quem responde (agent)' do
+    def agente(conta: account, **atributos)
+      Autonomia::Agents::Agent.create!({ account: conta, name: 'Bia', agent_type: 'custom', status: :active, enabled: true }.merge(atributos))
+    end
+
+    it 'aceita o agente da conta que fala com cliente, mesmo parado', :aggregate_failures do
+      [agente, agente(status: :paused, enabled: false), agente(config: { 'papel' => 'comentarios' })].each do |escolhido|
+        expect(build(:crm_meta_ads_comment_care, account: account, agent: escolhido)).to be_valid
+      end
+    end
+
+    it 'recusa o de outra conta, o que não existe, o copiloto, o rascunho, o de sistema, o apagado e a Lia', :aggregate_failures do
+      apagado = agente.tap { |quem| quem.update_columns(deleted_at: Time.current) } # rubocop:disable Rails/SkipsModelValidations
+      [agente(conta: create(:account)), agente(actuation: :internal), agente(status: :draft, enabled: false),
+       agente(config: { 'system_key' => 'platform_guide' }), apagado, agente(agent_type: 'insurance_quote')].each do |escolhido|
+        care = build(:crm_meta_ads_comment_care, account: account, agent: escolhido)
+        expect(care).not_to be_valid
+        expect(care.errors.attribute_names).to eq([:agent])
+      end
+      expect(build(:crm_meta_ads_comment_care, account: account, agent_id: 0)).not_to be_valid
+    end
+
+    it 'o escolhido excluído depois não trava editar nem pausar o cuidado' do
+      escolhido = agente
+      care = create(:crm_meta_ads_comment_care, account: account, agent: escolhido)
+      Autonomia::Agents::SoftDelete.new(agent: escolhido, actor: nil).perform
+
+      expect(described_class.find(care.id).update(status: 'paused')).to be(true)
+    end
+  end
+
   it 'separa os cuidados ativos dos pausados' do
     ativo = create(:crm_meta_ads_comment_care, account: account)
     create(:crm_meta_ads_comment_care, account: account, status: 'paused')

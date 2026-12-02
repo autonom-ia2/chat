@@ -300,6 +300,7 @@ const postsCuidados = computed(() =>
       id: item.post_id,
       status: item.care,
       network: item.network,
+      modes: item.modes,
       results: item.results,
       image_url: post?.imagem || '',
       text: post?.legenda || t(`SEUS_POSTS.CARD.NO_TEXT.${perfil.value?.rede}`),

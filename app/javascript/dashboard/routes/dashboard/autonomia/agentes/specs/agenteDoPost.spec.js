@@ -34,7 +34,10 @@ vi.mock('dashboard/composables/store', async () => {
 const alerta = vi.hoisted(() => vi.fn());
 vi.mock('dashboard/composables', () => ({ useAlert: alerta }));
 const rota = vi.hoisted(() => ({ query: {} }));
-vi.mock('vue-router', () => ({ useRoute: () => rota }));
+vi.mock('vue-router', () => ({
+  useRoute: () => rota,
+  useRouter: () => ({ push: vi.fn() }),
+}));
 
 const RouterLink = {
   props: ['to'],
@@ -640,6 +643,25 @@ describe('#2469 · os comentários do post em Agentes', () => {
       expect(rafael.querySelector('[data-ver-conversa]')).toBeNull();
     });
 
+    it('#3306 · a pergunta respondida no comentário conta em "respondi", mesmo sem ninguém no privado', async () => {
+      const base = detalhe();
+      rota.query = { gaveta: 'comentarios', grupo: 'respondidos' };
+      await pagina(
+        detalhe({
+          comentarios: {
+            ...base.comentarios,
+            results: { sent: 0, replied: 0, skipped: 0, public: 3 },
+          },
+        })
+      );
+
+      expect(noBody('[data-grupo="respondidos"]').textContent).toContain('3');
+      expect(noBody('[data-no-comentario]').textContent).toContain(
+        'AGENTS.AGENTE_DO_POST.COMENTARIOS.NO_COMENTARIO'
+      );
+      expect(noBody('[data-nenhum]')).toBeNull();
+    });
+
     it('#2481 · "no privado" vazio diz que não há nada', async () => {
       rota.query = { gaveta: 'comentarios', grupo: 'respondidos' };
       await pagina(detalhe());
@@ -966,6 +988,33 @@ describe('#2469 · os comentários do post em Agentes', () => {
         );
       });
 
+      it('#3306 · a pergunta respondida no comentário mostra só a resposta; sem saber, fica com o dono', async () => {
+        rota.query = { gaveta: 'testar' };
+        await pagina(detalhe());
+        api.testar.mockResolvedValueOnce(
+          decidiu('public', {
+            escrita: { status: 'escrito', publico: 'Atendemos sim!' },
+          })
+        );
+        await perguntar('Atende Campinas?');
+
+        expect(noBody('[data-decisao="public"]')).not.toBeNull();
+        expect(noBody('[data-resposta-comentario]').textContent).toContain(
+          'Atendemos sim!'
+        );
+        expect(noBody('[data-resposta-privado]')).toBeNull();
+
+        api.testar.mockResolvedValueOnce(
+          decidiu('public', {
+            escrita: { status: 'fica_com_o_dono', motivo: 'nao_sabe' },
+          })
+        );
+        await perguntar('Tem garantia?');
+
+        expect(noBody('[data-decisao="nao_sei_no_comentario"]')).not.toBeNull();
+        expect(noBody('[data-resposta-comentario]')).toBeNull();
+      });
+
       it('#2510 · o caso do 03/11: "Cobre bagagem?" com o "para quem" de preço não é respondido, e nenhum texto aparece', async () => {
         rota.query = { gaveta: 'testar' };
         await pagina(detalhe());
@@ -1084,7 +1133,7 @@ describe('#2469 · os comentários do post em Agentes', () => {
   });
 
   describe('criar agente', () => {
-    it('pergunta o tipo; "Cuidar dos comentários" lista os posts do perfil e leva ao post escolhido', async () => {
+    it('lista os posts do perfil e leva ao post escolhido', async () => {
       seusPosts.get.mockResolvedValue({
         data: {
           perfis: [
@@ -1107,7 +1156,7 @@ describe('#2469 · os comentários do post em Agentes', () => {
       });
       const wrapper = montar(CriarTipoDeAgente, {});
 
-      await clicar('[data-criar-tipo="post"]');
+      await flushPromises();
       expect(seusPosts.get).toHaveBeenCalledWith({
         perfil: undefined,
         days: 30,
@@ -1120,14 +1169,6 @@ describe('#2469 · os comentários do post em Agentes', () => {
       ]);
 
       expect(noBody('[data-criar-fontes]')).toBeNull();
-    });
-
-    it('"Atender conversas" segue a criação de hoje', async () => {
-      const wrapper = montar(CriarTipoDeAgente, {});
-
-      await clicar('[data-criar-tipo="atender"]');
-
-      expect(wrapper.emitted('atender')).toHaveLength(1);
     });
   });
 });

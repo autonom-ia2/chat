@@ -63,7 +63,7 @@ describe('#2479 · anúncios no "Qual post?"', () => {
   it('com posts e anúncios: o chip troca a lista; o anúncio escolhido leva ao cuidado dele', async () => {
     const wrapper = montar({ comPosts: true, comAnuncios: true });
 
-    await clicar('[data-criar-tipo="post"]');
+    await flushPromises();
     expect(noBody('[data-criar-fonte="posts"]').ariaPressed).toBe('true');
     expect(noBody('[data-criar-post="1790"]')).not.toBeNull();
     expect(api.anuncios).not.toHaveBeenCalled();
@@ -81,7 +81,7 @@ describe('#2479 · anúncios no "Qual post?"', () => {
   it('o anúncio sem nome mostra o número; o já cuidado diz o estado do cuidado', async () => {
     montar({ comPosts: false, comAnuncios: true });
 
-    await clicar('[data-criar-tipo="post"]');
+    await flushPromises();
 
     expect(noBody('[data-criar-fontes]')).toBeNull();
     expect(noBody('[data-criar-anuncio="121"]').textContent).toContain(
@@ -109,7 +109,7 @@ describe('#2479 · anúncios no "Qual post?"', () => {
     });
     montar({ comPosts: false, comAnuncios: true });
 
-    await clicar('[data-criar-tipo="post"]');
+    await flushPromises();
 
     const esperando = todosNoBody('[data-criar-anuncio-esperando]');
     expect(esperando).toHaveLength(1);
@@ -125,7 +125,7 @@ describe('#2479 · anúncios no "Qual post?"', () => {
   it('só posts: sem chip e sem ler os anúncios', async () => {
     montar({ comPosts: true, comAnuncios: false });
 
-    await clicar('[data-criar-tipo="post"]');
+    await flushPromises();
 
     expect(noBody('[data-criar-fontes]')).toBeNull();
     expect(api.anuncios).not.toHaveBeenCalled();
@@ -135,7 +135,7 @@ describe('#2479 · anúncios no "Qual post?"', () => {
     api.anuncios.mockResolvedValue({ data: { anuncios: [] } });
     montar({ comPosts: false, comAnuncios: true });
 
-    await clicar('[data-criar-tipo="post"]');
+    await flushPromises();
 
     expect(noBody('[data-criar-sem-anuncios]')).not.toBeNull();
   });
@@ -148,7 +148,7 @@ describe('#2479 · anúncios no "Qual post?"', () => {
     api.anuncios.mockRejectedValue(erro);
     montar({ comPosts: false, comAnuncios: true });
 
-    await clicar('[data-criar-tipo="post"]');
+    await flushPromises();
 
     const aviso = noBody('[data-criar-leitura-anuncios]');
     expect(aviso.getAttribute('role')).toBe('alert');
@@ -160,7 +160,7 @@ describe('#2479 · anúncios no "Qual post?"', () => {
   it('voltar ao chip dos posts não lê de novo', async () => {
     montar({ comPosts: true, comAnuncios: true });
 
-    await clicar('[data-criar-tipo="post"]');
+    await flushPromises();
     await clicar('[data-criar-fonte="anuncios"]');
     await clicar('[data-criar-fonte="posts"]');
     await clicar('[data-criar-fonte="anuncios"]');

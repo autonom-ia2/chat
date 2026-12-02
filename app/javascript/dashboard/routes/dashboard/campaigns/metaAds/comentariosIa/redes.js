@@ -1,3 +1,5 @@
+import { NO_COMENTARIO, NO_PRIVADO } from './quemResponde';
+
 // Comentários que viram cliente (#2212): a mesma chave de texto em três versões, pela rede de onde vêm os comentários.
 // No Instagram a mensagem vai no privado (Direct); no Facebook, no Messenger; no anúncio, nas duas.
 const SUFFIX = { instagram: '', facebook: '_FACEBOOK', both: '_BOTH' };
@@ -13,4 +15,20 @@ export const linhaDoResultado = (t, network, results, format) => {
   const replied = Number(results?.replied) || 0;
   const valores = { sent: format(sent), replied: format(replied) };
   return `${t(one(porRede(`${KEY}.RESULT`, network), sent), valores)} · ${t(one(`${KEY}.REPLIED`, replied), valores)}`;
+};
+
+// O resultado de um post na faixa, com o que ele faz: o privado, as perguntas respondidas no comentário ou os dois (#3306).
+export const resultadoDoPost = (t, { network, modes, results }, format) => {
+  const respondidas = Number(results?.public) || 0;
+  return [
+    modes.includes(NO_PRIVADO) && linhaDoResultado(t, network, results, format),
+    modes.includes(NO_COMENTARIO) &&
+      t(
+        'META_ADS_COMMENTS_AI.MODO.RESULT',
+        { count: format(respondidas) },
+        respondidas
+      ),
+  ]
+    .filter(Boolean)
+    .join(' · ');
 };

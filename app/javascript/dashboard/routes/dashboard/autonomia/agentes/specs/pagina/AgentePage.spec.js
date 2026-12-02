@@ -99,6 +99,29 @@ const baseApi = vi.hoisted(() => ({
   desfazer: vi.fn(),
 }));
 vi.mock('dashboard/api/autonomia/baseDoAgente', () => ({ default: baseApi }));
+// #3306 — os posts do agente que só responde comentários.
+const postsApi = vi.hoisted(() => ({
+  get: vi.fn(),
+  list: vi.fn(),
+  anuncios: vi.fn(),
+}));
+vi.mock('dashboard/api/agentesDoPost', () => ({ default: postsApi }));
+vi.mock('dashboard/api/seusPosts', () => ({
+  default: {
+    get: vi.fn(() =>
+      Promise.resolve({
+        data: {
+          perfis: [{ id: 'instagram-3', network: 'instagram', name: 'loja' }],
+          perfil: {
+            id: 'instagram-3',
+            network: 'instagram',
+            posts: [{ id: '1790', text: 'Seguro viagem.', image_url: null }],
+          },
+        },
+      })
+    ),
+  },
+}));
 
 const no = seletor => document.querySelector(seletor);
 const todos = seletor => [...document.querySelectorAll(seletor)];
@@ -207,6 +230,167 @@ describe('AgentePage', () => {
 
   afterEach(() => {
     document.body.innerHTML = '';
+  });
+
+  describe('#3306 · o agente que só responde comentários', () => {
+    const SO = 'AGENTS.AGENTE_DO_POST.SO_COMENTARIOS';
+    const bruno = (extra = {}) =>
+      bia({
+        name: 'Bruno',
+        mode: 'manual',
+        channels_count: 0,
+        instruction: 'Atendemos Campinas.',
+        so_comentarios: true,
+        tem_onde_trabalhar: true,
+        cuida: [{ id: 70, kind: 'post' }],
+        ...extra,
+      });
+    const abrirPagina = async agente => {
+      preparar({ agente });
+      store.state['accounts/isFeatureEnabledonAccount'] = () => true;
+      return montar();
+    };
+
+    beforeEach(() => {
+      postsApi.list.mockResolvedValue({ data: { cuidados: [] } });
+      postsApi.get.mockResolvedValue({
+        data: { id: 70, legenda: 'Cozinha nova.', capa: null, status: 'on' },
+      });
+    });
+
+    it('mostra os posts e o que ele sabe, sem nada de canal nem dos números da semana', async () => {
+      const wrapper = await abrirPagina(bruno());
+
+      expect(no('[data-post="70"]').textContent).toContain('Cozinha nova.');
+      expect(no('[data-linha="sabe"]').textContent).toContain(
+        'Atendemos Campinas.'
+      );
+      expect(no('[role="switch"]').ariaChecked).toBe('true');
+      expect(no('[data-semana]')).toBeNull();
+      expect(no('[data-acao-principal]')).toBeNull();
+      await clicar('[data-post="70"]');
+      expect(router.push).toHaveBeenCalledWith({
+        name: 'autonomia_post_comments',
+        params: { careId: 70 },
+      });
+      wrapper.unmount();
+    });
+
+    it('parar fala dos comentários, e ligar não pede canal', async () => {
+      const wrapper = await abrirPagina(bruno());
+
+      await clicar('[role="switch"]');
+      expect(texto()).toContain(`${SO}.INTERRUPTOR.PARAR_TEXTO`);
+      wrapper.unmount();
+
+      const parado = await abrirPagina(bruno({ status: 'paused' }));
+      expect(no('[data-parado]').textContent).toContain(`${SO}.PAGINA.PARADO`);
+      await clicar('[role="switch"]');
+      expect(store.dispatch).toHaveBeenCalledWith('autonomiaAgents/update', {
+        id: 7,
+        enabled: true,
+        status: 'active',
+      });
+      expect(alerta).toHaveBeenCalledWith(`${SO}.INTERRUPTOR.VOLTOU`);
+      parado.unmount();
+    });
+
+    it('com todos os posts pausados, ligar diz para abrir um deles', async () => {
+      const wrapper = await abrirPagina(bruno({ tem_onde_trabalhar: false }));
+
+      await clicar('[role="switch"]');
+      expect(alerta).toHaveBeenCalledWith(`${SO}.PAGINA.POSTS_PAUSADOS`);
+      expect(store.dispatch).not.toHaveBeenCalledWith(
+        'autonomiaAgents/update',
+        expect.anything()
+      );
+      wrapper.unmount();
+    });
+
+    it('parado e sem post, ligar pergunta qual post; escolhido, liga e abre o cuidado com ele', async () => {
+      const wrapper = await abrirPagina(
+        bruno({ status: 'paused', tem_onde_trabalhar: false, cuida: [] })
+      );
+
+      await clicar('[role="switch"]');
+      await clicar('[data-criar-post="1790"]');
+      expect(store.dispatch).toHaveBeenCalledWith('autonomiaAgents/update', {
+        id: 7,
+        enabled: true,
+        status: 'active',
+      });
+      expect(router.push).toHaveBeenLastCalledWith({
+        name: 'seus_posts_cuidar',
+        params: { postId: '1790' },
+        query: {
+          perfil: 'instagram-3',
+          de: 'agentes',
+          modos: 'comment',
+          agente: 7,
+        },
+      });
+      wrapper.unmount();
+    });
+
+    it('o arquivo que ele não conseguiu usar não aparece como sabido, na página nem ao mudar', async () => {
+      preparar({ agente: bruno() });
+      store.state['accounts/isFeatureEnabledonAccount'] = () => true;
+      store.state['autonomiaSources/getKnowledgeSources'] = [
+        { id: 1, reference: 'tabela.pdf', status: 'ready' },
+        { id: 2, reference: 'imagem.pdf', status: 'failed' },
+      ];
+      const wrapper = await montar();
+
+      const ruins = () =>
+        [...document.body.querySelectorAll('[data-arquivo-ruim]')].map(aviso =>
+          aviso.parentElement.textContent.includes('imagem.pdf')
+        );
+      expect(ruins()).toEqual([true]);
+      await clicar('[data-mudar-sabe]');
+      expect(ruins()).toEqual([true, true]);
+      wrapper.unmount();
+    });
+
+    it('mudar o que ele sabe só grava no "Salvar", e manda só o que mudou', async () => {
+      const wrapper = await abrirPagina(bruno());
+
+      await clicar('[data-mudar-sabe]');
+      const campo = no('[data-mudar-texto]');
+      campo.value = 'Atendemos Campinas e Valinhos.';
+      campo.dispatchEvent(new Event('input'));
+      const tabela = new File(['x'], 'tabela.pdf');
+      const arquivos = no('[data-arquivo-campo]');
+      Object.defineProperty(arquivos, 'files', { value: [tabela] });
+      arquivos.dispatchEvent(new Event('change'));
+      await nextTick();
+      expect(store.dispatch).not.toHaveBeenCalledWith(
+        'autonomiaAgents/update',
+        expect.anything()
+      );
+
+      await clicar('[data-salvar]');
+      expect(store.dispatch).toHaveBeenCalledWith('autonomiaAgents/update', {
+        id: 7,
+        mode: 'manual',
+        instruction: 'Atendemos Campinas e Valinhos.',
+      });
+      expect(store.dispatch).toHaveBeenCalledWith('autonomiaSources/create', {
+        agentId: 7,
+        descriptor: { file: tabela, kind: 'knowledge' },
+      });
+      expect(no('[data-mudar-texto]')).toBeNull();
+      wrapper.unmount();
+    });
+
+    it('quem só vê não muda nada', async () => {
+      estado.podeGerenciar = false;
+      const wrapper = await abrirPagina(bruno());
+
+      expect(no('[role="switch"]')).toBeNull();
+      expect(no('[data-mudar-sabe]')).toBeNull();
+      expect(no('[data-escolher-post]')).toBeNull();
+      wrapper.unmount();
+    });
   });
 
   describe('estados de carga', () => {

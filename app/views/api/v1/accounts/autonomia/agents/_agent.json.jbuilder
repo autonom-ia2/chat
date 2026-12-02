@@ -61,6 +61,10 @@ json.ajuda(agent.vinculos_de_ajudante.filter_map { |vinculo| { id: vinculo.agent
 # Tema 14 (#1434), tela — nasceu como "Ajuda outros agentes" (a marca de origem). A tela distingue o ajudante do Copiloto
 # mesmo antes do vínculo (rascunho continuado, ajustes avançados) e esconde o que não é dele (Testar como cliente).
 json.ajudante agent.ajudante_de_origem?
+# #3306 — só responde comentários: os posts e anúncios em que foi escolhido (os ids do cuidado; o post é lido na Meta pela
+# tela). Lê os cuidados pré-carregados da lista (sem N+1).
+json.so_comentarios agent.so_comentarios?
+json.cuida(agent.so_comentarios? ? agent.cuidados_de_comentarios.sort_by(&:id).map { |care| { id: care.id, kind: care.target_kind } } : [])
 # #1433 (tema 13) — agente da equipe: tem vínculo ativo de área e nenhum de porta. A tela mostra "Na equipe" em vez de
 # "Atendendo" (ele recebe a conversa quando alguém passa; não atende primeiro). Lê os vínculos carregados (sem N+1).
 vinculos_ativos = agent.agent_inboxes.select { |vinculo| vinculo.deleted_at.nil? }

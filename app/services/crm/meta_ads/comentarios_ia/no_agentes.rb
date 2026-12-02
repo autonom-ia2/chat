@@ -14,10 +14,13 @@
 #   proibido do cuidado (o uso da IA vai em FEATURE_DA_TELA); depois, só quando a decisão é mandar o privado e ele sai
 #   naquela rede, o que o agente da porta escreveria (Escrita#textos, a mesma do motor): a mensagem do privado e a frase
 #   do comentário, ou as frases fixas do dono, ou "fica com você" quando o agente não sabe. O dono não escolhe onde a
-#   resposta sai: quem escolhe é a decisão, como no motor.
+#   resposta sai: quem escolhe é a decisão, como no motor. Na pergunta respondida no próprio comentário (#3306, `public`),
+#   `escrita` só traz o `publico`.
 class Crm::MetaAds::ComentariosIa::NoAgentes
   NAO_ERA_O_CASO = 'skipped'.freeze
   RECEBE = %w[private price].freeze
+  # As decisões em que a IA escreve: o privado (com a frase do comentário) ou só o próprio comentário (#3306).
+  ESCREVE = [*RECEBE, Crm::MetaAds::ComentariosIa::Classificador::NO_COMENTARIO].freeze
   # Sem certeza suficiente o motor não decide: o comentário fica com o dono ("não cuidei").
   SEM_CERTEZA = 'sem_certeza'.freeze
   # Era o caso do privado, mas ele não sai nesta rede (a Página sem a pages_messaging, #2307): nada é publicado, fica
@@ -55,7 +58,7 @@ class Crm::MetaAds::ComentariosIa::NoAgentes
     decisao = decisao_do_motor(avaliacao&.chave, chave)
     # Sem certeza, o porquê é o de uma escolha que não vale: a tela não o mostra.
     { status: 'ready', decisao: decisao, motivo: (avaliacao.motivo if avaliacao&.chave),
-      escrita: (escrita_do_privado(decisao, chave, rede, pergunta) if RECEBE.include?(decisao)) }.compact
+      escrita: (o_que_escreveria(decisao, chave, rede, pergunta) if ESCREVE.include?(decisao)) }.compact
   end
 
   private
@@ -106,7 +109,7 @@ class Crm::MetaAds::ComentariosIa::NoAgentes
   # { status: 'escrito', privado:, publico:, material: } | { status: 'fica_com_o_dono', motivo: } |
   # { status: 'frases_fixas', motivo:, privado:, publico: } (a mensagem e a frase do dono, como o motor manda; o botão
   # que o motor põe junto no privado não aparece no teste).
-  def escrita_do_privado(decisao, network, rede, pergunta)
+  def o_que_escreveria(decisao, network, rede, pergunta)
     escrita = escrita(network, rede)
     textos = escrita.textos(decisao, comentario: pergunta)
     return { status: 'fica_com_o_dono', motivo: textos[:dono] } if textos.key?(:dono)

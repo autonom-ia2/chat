@@ -33,7 +33,9 @@ class Api::V1::Accounts::Autonomia::AgentsController < Api::V1::Accounts::Autono
 
   def index
     # #3211: o acesso à seguradora entra junto (o `contratado` do jbuilder o lê em cada agente contratado).
-    @agents = agents_scope.with_attached_avatar.includes(:agent_inboxes, :acesso_da_seguradora, vinculos_de_ajudante: :agent)
+    # #3306: e os posts cuidados, que dizem se o agente só de comentários tem onde trabalhar.
+    @agents = agents_scope.with_attached_avatar
+                          .includes(:agent_inboxes, :acesso_da_seguradora, :cuidados_de_comentarios, vinculos_de_ajudante: :agent)
                           .order(created_at: :desc)
   end
 
@@ -197,7 +199,7 @@ class Api::V1::Accounts::Autonomia::AgentsController < Api::V1::Accounts::Autono
   # usuário, visível). `scaffold` JAMAIS vem do params. Em guiado, instruction também é ignorada.
   # Chaves de SISTEMA que o usuário NUNCA pode setar via API: forjar `system_key` tornaria um agente
   # invisível/imutável (agents_scope o esconde) e permitiria se passar pelo Guia da Plataforma.
-  # `papel` (tema 14): a marca de origem do ajudante só nasce pelo início do Construtor (BuildThread), nunca pela API.
+  # `papel` (tema 14; #3306): a marca do ajudante e a de quem só responde comentários; o servidor grava, nunca a API.
   # #1426 — as chaves do material (conferências) são do sistema: a API nunca as escreve.
   # `base` (#1429): a marca do segmento com que o agente nasceu; o sistema grava no nascimento, nunca a API.
   # `modelo_pronto` (#2881): a marca do modelo pronto de ramo (as listas que entram nas instruções do agente); só o

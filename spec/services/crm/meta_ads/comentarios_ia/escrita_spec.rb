@@ -66,6 +66,49 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Escrita do
       expect(chamada[:contexto_do_turno]).not_to include('should_handoff')
     end
 
+    describe 'a mensagem que o dono escreveu (#3306)' do
+      before { care.update!(message: 'Aqui está o catálogo: studioacme.com.br/catalogo. Use o cupom POST10!') }
+
+      it 'vai ao agente só no privado: em público, o link e o preço dela não saem', :aggregate_failures do
+        escrita.textos('private', comentario: 'Quero o catálogo')
+
+        privado, publico = chamadas.pluck(:contexto_do_turno)
+        expect(privado).to include('«Aqui está o catálogo: studioacme.com.br/catalogo. Use o cupom POST10!»')
+        expect(publico).not_to include('studioacme.com.br/catalogo')
+      end
+
+      it 'quem pede o que ela entrega a recebe mesmo perguntando outra coisa: a exceção vai só no privado', :aggregate_failures do
+        escrita.textos('private', comentario: 'Quero o catálogo. Serve pra sala de 12 metros?')
+
+        privado, publico = chamadas.pluck(:contexto_do_turno)
+        expect(privado).to include('Exceção à regra de quando não souber', 'Quem só pergunta o que você não sabe fica com o dono')
+        expect(publico).not_to include('Exceção à regra de quando não souber')
+      end
+
+      it 'o assunto proibido vem depois da exceção e antes de qualquer outra regra', :aggregate_failures do
+        care.update!(assunto_proibido: 'reembolso')
+
+        escrita.escrever(formato::PRIVADO, comentario: 'Quero o catálogo. E o meu reembolso?')
+
+        contexto = chamadas.sole[:contexto_do_turno]
+        expect(contexto).to include('mesmo pedindo também outra coisa', 'Isto vem antes de qualquer outra regra')
+        expect(contexto.index('Exceção à regra')).to be < contexto.index('reembolso')
+      end
+
+      it 'com o link no texto do agente, sai o texto do agente' do
+        texto = 'Oi, Ana! O catálogo está em studioacme.com.br/catalogo e o cupom é POST10 😊'
+        allow(resultado).to receive(:reply).and_return(texto)
+
+        expect(escrita.escrever(formato::PRIVADO, comentario: 'Quero o catálogo').texto).to eq(texto)
+      end
+
+      it 'sem o link no texto do agente, sai a mensagem do dono como ela está' do
+        allow(resultado).to receive(:reply).and_return('Oi, Ana! Já te mando o catálogo.')
+
+        expect(escrita.escrever(formato::PRIVADO, comentario: 'Quero o catálogo').texto).to eq(care.message)
+      end
+    end
+
     it 'o assunto proibido também vai ao agente: se o Classificador errar, o agente passa em vez de falar dele' do
       care.update!(assunto_proibido: 'reembolso')
 
@@ -111,11 +154,42 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Escrita do
         .with("[comentarios_ia] fica com o dono motivo=agent_handoff formato=#{formato::PRIVADO} account=#{account.id} care=#{care.id}")
     end
 
+    it 'textos na pergunta respondida no comentário (#3306): só a resposta de lá, no formato sem privado', :aggregate_failures do
+      expect(escrita.textos('public', comentario: 'Cobre bagagem?')).to eq(publico: 'Te mandei no direct!', material: [])
+      expect(chamadas.pluck(:formato)).to eq([formato::SO_NO_COMENTARIO])
+    end
+
     it 'IA fora do ar: Indisponivel, para o job tentar de novo antes de qualquer envio' do
       allow(resultado).to receive(:error).and_return('timeout')
 
       expect { escrita.escrever(formato::PRIVADO, comentario: 'Quanto custa?') }
         .to raise_error(Crm::MetaAds::ComentariosIa::Classificador::Indisponivel)
+    end
+  end
+
+  it 'sem agente que escreva, a pergunta respondida no comentário (#3306) fica com o dono, nunca com a frase fixa', :aggregate_failures do
+    com_chave!
+
+    expect(escrita.textos('public', comentario: 'Cobre bagagem?')).to eq(dono: 'sem_porta')
+    expect(Autonomia::Agents::Answerer).not_to have_received(:new)
+  end
+
+  describe 'o ensaio do agente que ainda não existe (#3306)' do
+    let(:novo) { Autonomia::Agents::Agent.new(account: account, name: 'Bia', agent_type: 'custom', instruction: 'Atendemos Campinas.') }
+
+    def ensaiada
+      described_class.new(care: care, inbox: inbox, ensaio: { agente: novo, material: 'Visita com hora marcada' })
+    end
+
+    it 'escreve com ele, sem agente na porta, e com o arquivo do dono na regra do turno', :aggregate_failures do
+      com_chave!
+
+      expect(ensaiada.textos('public', comentario: 'Atendem em Campinas?')).to include(publico: 'Te mandei no direct!')
+      expect(chamadas.sole).to include(agent: novo, contexto_do_turno: include('Visita com hora marcada'))
+    end
+
+    it 'sem a chave da conta, o motivo é o dela' do
+      expect(ensaiada.recuo).to eq('sem_chave')
     end
   end
 

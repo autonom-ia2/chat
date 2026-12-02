@@ -50,6 +50,16 @@ RSpec.describe 'CRM meta_ads_connection: IA cuida dos comentários do anúncio',
     stub_request(:get, %r{#{ig}/#{media_id}\?}).to_return(status: 200, headers: json, body: { comments_count: data.size }.to_json)
   end
 
+  it 'o painel leva o nome e a imagem do anúncio guardados no banco (#3306); sem eles, nulo', :aggregate_failures do
+    get "#{base}/cuidado", headers: admin.create_new_auth_token, as: :json
+    expect(response.parsed_body['ad']).to be_nil
+
+    Crm::MetaAdObject.create!(account: account, meta_object_id: ad_id, object_type: 'ad', name: 'Guia da sala', fetched_at: Time.current,
+                              thumbnail_url: 'https://exemplo.com/guia.jpg')
+    get "#{base}/cuidado", headers: admin.create_new_auth_token, as: :json
+    expect(response.parsed_body['ad']).to eq('name' => 'Guia da sala', 'image_url' => 'https://exemplo.com/guia.jpg')
+  end
+
   it 'sem a flag meta_ads_comentarios_ia ou sem a flag de nenhuma rede: 404 sem chamar a Meta' do
     [%w[meta_ads_comentarios_ia], %w[meta_ads_comentarios_instagram]].each do |flags|
       account.disable_features!(*flags)

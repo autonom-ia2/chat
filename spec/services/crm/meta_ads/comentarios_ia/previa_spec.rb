@@ -130,6 +130,18 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Previa do
               inbox: inbox, legenda: 'Bolo de cenoura, receita no e-book', foto: nil)
     end
 
+    it 'a mensagem que o dono está escrevendo vale no lugar da gravada; sem ela, a gravada', :aggregate_failures do
+      allow(escrita).to receive(:textos).and_return({})
+      nova = described_class.new(account: account, fonte: fonte, para_quem: 'Quem pedir a receita', base: base, escrita: { message: 'Nova' })
+
+      [nova, previa].each(&:call)
+
+      [['Nova', nil], [base.message, 'reembolso']].each do |message, assunto|
+        expect(Crm::MetaAds::ComentariosIa::Escrita).to have_received(:new)
+          .with(hash_including(care: an_object_having_attributes(message: message, assunto_proibido: assunto)))
+      end
+    end
+
     it 'o agente não saberia: o exemplo diz que fica com o dono' do
       allow(escrita).to receive(:textos).and_return(dono: 'no_knowledge')
 
@@ -142,6 +154,44 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Previa do
                                                                            linha('1', 'E o reembolso?')] })
 
       expect(previa.call[:dono]).to include(id: '1')
+    end
+
+    describe 'a resposta no próprio comentário (#3306)' do
+      let(:linhas) { [linha('1', 'Cobre bagagem?'), linha('2', 'Que lindo!'), linha('3', 'Vai para Marte?'), linha('4', 'Tem em Campinas?')] }
+
+      def previa_com(modes)
+        described_class.new(account: account, fonte: fonte, para_quem: '', base: base, quem: { modes: modes, agent_id: nil })
+      end
+
+      before do
+        allow(fonte).to receive(:ler).and_return({ status: 'ready', linhas: linhas })
+        allow(classificador).to receive(:decidir!) { |texto| texto == 'Que lindo!' ? 'no_reply' : 'public' }
+      end
+
+      it 'mostra a pergunta do post que o agente sabe responder, com a resposta, e ninguém que receberia', :aggregate_failures do
+        allow(escrita).to receive(:textos).with('public', comentario: 'Cobre bagagem?').and_return(dono: 'no_knowledge')
+        allow(escrita).to receive(:textos).with('public', comentario: 'Vai para Marte?').and_return(publico: 'Ainda não!', material: [])
+
+        resultado = previa_com(['comment']).call
+
+        expect(resultado).to include(recebe: nil, nao: include(id: '2'), dono: nil)
+        expect(resultado[:publico]).to eq(id: '3', author: 'pessoa.3', text: 'Vai para Marte?', network: 'instagram', answer: 'Ainda não!')
+        expect(classificador).to have_received(:decidir!).exactly(3).times
+      end
+
+      it 'depois de ESCRITAS_DO_PUBLICO sem o agente saber, para de tentar e vai sem exemplo' do
+        allow(escrita).to receive(:textos).and_return(dono: 'no_knowledge')
+
+        expect(previa_com(['comment']).call[:publico]).to be_nil
+        expect(escrita).to have_received(:textos).exactly(described_class::ESCRITAS_DO_PUBLICO).times
+      end
+
+      it 'com os dois, o exemplo do privado continua; só no privado, não há `publico`', :aggregate_failures do
+        allow(escrita).to receive(:textos).and_return(publico: 'Cobre sim!')
+
+        expect(previa_com(%w[comment private]).call).to include(recebe: { sample: true }, publico: include(id: '1'))
+        expect(previa_com(['private']).call).not_to have_key(:publico)
+      end
     end
 
     it 'nas frases fixas (sem agente que possa escrever), o exemplo fica como antes' do

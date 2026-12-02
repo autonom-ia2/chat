@@ -39,8 +39,20 @@ const montar = posts =>
   });
 
 const pausados = [
-  { id: '1', status: 'paused', network: 'instagram', results: {} },
-  { id: '2', status: 'paused', network: 'instagram', results: {} },
+  {
+    id: '1',
+    status: 'paused',
+    network: 'instagram',
+    modes: ['private'],
+    results: {},
+  },
+  {
+    id: '2',
+    status: 'paused',
+    network: 'instagram',
+    modes: ['private'],
+    results: {},
+  },
 ];
 
 describe('CuidandoFaixa (#2212)', () => {
@@ -70,5 +82,30 @@ describe('CuidandoFaixa (#2212)', () => {
     await wrapper.find('[data-ia-pause-all]').trigger('click');
 
     expect(wrapper.emitted('pauseAll')).toHaveLength(1);
+  });
+
+  it('cada post mostra o número do que ele faz: no comentário, no privado ou nos dois (#3306)', async () => {
+    const results = { sent: 2, replied: 1, public: 3 };
+    const post = (id, modes) => ({
+      id,
+      status: 'on',
+      network: 'instagram',
+      modes,
+      results,
+    });
+    const wrapper = montar([
+      post('1', ['comment']),
+      post('2', ['comment', 'private']),
+    ]);
+    const abrir = wrapper.find('[aria-expanded]');
+    if (abrir.attributes('aria-expanded') === 'false')
+      await abrir.trigger('click');
+    const itens = wrapper.findAll('li').map(item => item.text());
+
+    expect(itens[0]).toContain('3 perguntas respondidas no comentário');
+    expect(itens[0]).not.toContain('privado');
+    expect(itens[1]).toContain(
+      '2 receberam no privado · 1 respondeu · 3 perguntas respondidas no comentário'
+    );
   });
 });

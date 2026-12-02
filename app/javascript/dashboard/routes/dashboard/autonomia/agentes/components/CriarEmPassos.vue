@@ -9,6 +9,8 @@ import AgenteErro from './AgenteErro.vue';
 import EscolhaDoPapel from './EscolhaDoPapel.vue';
 import ComoComecar from './ComoComecar.vue';
 import PapelEscolhido from './PapelEscolhido.vue';
+import CriarTipoDeAgente from './criar/CriarTipoDeAgente.vue';
+import { useCuidarDoPost } from '../composables/useCuidarDoPost';
 import { useFase2 } from '../composables/useFase2';
 import { useAgenteIaPorCaixa } from '../composables/useAgenteIaPorCaixa';
 import { useRamosDeSeguro } from '../composables/useRamosDeSeguro';
@@ -61,6 +63,10 @@ const fase2 = useFase2();
 const porCaixa = useAgenteIaPorCaixa();
 const agentes = useMapGetter('autonomiaAgents/getRecords');
 const caixas = useMapGetter('inboxes/getInboxes');
+// Responder os comentários: antes de tudo, qual post. Quem cuida dele se escolhe dentro do post.
+const { comPosts, comAnuncios, lerCuidados, cuidarCom, criarPara } =
+  useCuidarDoPost();
+const escolhendoPost = ref(false);
 const { ramos } = useRamosDeSeguro();
 const { modelos: liberados, planos: planosContratados } = useContratados();
 const contratados = computed(() =>
@@ -78,6 +84,7 @@ const papeis = computed(() =>
   papeisDisponiveis({
     fase2: fase2.value,
     porCaixa: porCaixa.value,
+    comComentarios: comPosts.value || comAnuncios.value,
     temQuemAjudar:
       !props.inicio &&
       (listaFalhou.value || principaisPossiveis(agentes.value).length > 0),
@@ -159,7 +166,22 @@ const irParaPasso2 = async chave => {
   }
 };
 
+// Quem pediu um agente de comentários já sabe o que quer: escolhido o post, vai criar o agente e só depois cuida do post,
+// com o novo escolhido. Com um agente assim na conta, vai direto ao post com ele (o ligado primeiro).
+const cuidarDe = alvo => {
+  const prontos = agentes.value.filter(agente => agente.so_comentarios);
+  const pronto =
+    prontos.find(agente => agente.status === 'active' && agente.enabled) ||
+    prontos[0];
+  return pronto ? cuidarCom(pronto.id, alvo) : criarPara(alvo);
+};
+
 const escolherPapel = chave => {
+  if (chave === PAPEL.COMENTARIOS) {
+    lerCuidados();
+    escolhendoPost.value = true;
+    return;
+  }
   if (temPasso2(chave)) {
     irParaPasso2(chave);
     return;
@@ -251,5 +273,13 @@ const tentarDeNovo = () => {
         @acao="tentarDeNovo"
       />
     </template>
+    <CriarTipoDeAgente
+      v-if="escolhendoPost"
+      :com-posts="comPosts"
+      :com-anuncios="comAnuncios"
+      @fechar="escolhendoPost = false"
+      @post="cuidarDe"
+      @anuncio="cuidarDe"
+    />
   </AgentesHeroi>
 </template>

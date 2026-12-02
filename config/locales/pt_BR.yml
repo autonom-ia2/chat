@@ -1984,6 +1984,7 @@ pt_BR:
         principal_invalido: 'Escolha agentes desta conta pelo id.'
         principal_rascunho: 'O agente escolhido ainda está em rascunho. Termine a criação dele antes de pôr um ajudante.'
         principal_ajudante: 'Um ajudante não recebe ajuda de outro ajudante. Escolha um agente que conversa com clientes.'
+        principal_so_comentarios: 'Este agente só responde comentários e não usa ajudante. Escolha um agente que conversa com clientes.'
         sem_marca: 'Só um agente criado como "Ajuda outros agentes" pode ser ajudante. Um Copiloto da equipe não pode.'
       native_tool_not_allowed: 'Este agente não pode usar uma ou mais das ferramentas nativas pedidas. Nada foi salvo.'
       escolhas_incompletas: "O Agente de Cotação não conseguiu montar a instrução: a escolha '%{campo}' está faltando no cadastro dele. Isso não se corrige por aqui — acione o suporte da Autonom.ia."
@@ -1999,6 +2000,7 @@ pt_BR:
           generic: "Não foi possível conectar esta caixa de entrada ao agente."
           fora_do_alcance: "Você não faz parte deste canal. Peça a um administrador para mudar o agente nele."
           agent_internal_not_connectable: "Este é um agente interno (copiloto da equipe) e não pode ser conectado a uma caixa de entrada de clientes."
+          agent_so_comentarios: "Este agente só responde comentários e não atende em um canal."
           agent_not_active: "Ative o agente antes de conectar uma caixa de entrada."
           acesso_da_seguradora_pendente: "Confira primeiro o acesso à seguradora: este agente só começa a atender depois de conferido."
           inbox_has_webhook_bot: "Um agente externo já atende nesta caixa de entrada. Pare o agente externo primeiro."

@@ -125,27 +125,24 @@ export function useAgentesDoPost() {
   const cuidados = ref([]);
   const carregado = ref(false);
 
-  // Falha (rede, 403, 404 sem a flag): a lista de Agentes segue sem os cartões dos posts.
+  // Falha (rede, 403, 404 sem a flag): a lista de Agentes segue sem os cartões dos posts. Devolve se leu.
   const carregar = async () => {
     if (!ligada.value) {
       cuidados.value = [];
       carregado.value = true;
-      return;
+      return false;
     }
     try {
       const { data } = await AgentesDoPostAPI.list();
       cuidados.value = data.cuidados || [];
+      return true;
     } catch {
       cuidados.value = [];
+      return false;
     } finally {
       carregado.value = true;
     }
   };
-
-  const cuidando = computed(
-    () => cuidados.value.filter(cuidado => cuidado.status === 'on').length
-  );
-  const pausados = computed(() => cuidados.value.length - cuidando.value);
 
   // As flags da conta podem chegar depois da tela: a lista é lida de novo quando a flag liga.
   watch(ligada, (agora, antes) => {
@@ -159,8 +156,6 @@ export function useAgentesDoPost() {
     cuidados,
     carregado,
     carregar,
-    cuidando,
-    pausados,
   };
 }
 

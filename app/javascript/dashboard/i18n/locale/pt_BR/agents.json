@@ -625,7 +625,9 @@
         "FALTA_TERMINAR": "Falta terminar",
         "COTACAO": "Cotação",
         "NA_EQUIPE": "Na equipe",
-        "AJUDANDO": "Ajudando"
+        "AJUDANDO": "Ajudando",
+        "NOS_COMENTARIOS": "Nos comentários",
+        "RESPONDENDO": "Respondendo"
       },
       "ESCREVER": {
         "TITULO": "Escreva as instruções do seu agente",
@@ -665,6 +667,10 @@
           "ATENDER": {
             "TITULO": "Atender meus clientes",
             "TEXTO": "Responde no WhatsApp, no Instagram e no site, e passa para a equipe quando precisa."
+          },
+          "COMENTARIOS": {
+            "TITULO": "Responder os comentários dos meus posts",
+            "TEXTO": "Responde quem comenta no post que você escolher. Não conversa no privado."
           },
           "COPILOTO": {
             "TITULO": "Ajudar minha equipe nas conversas",
@@ -976,7 +982,12 @@
         "CONTINUAR_ARIA": "Continuar {nome}",
         "MAIS_OPCOES": "Mais opções de {nome}",
         "EXCLUIR_RASCUNHO": "Excluir rascunho",
-        "RECEBE_EM": "Recebe quando alguém passar em: {caixas}"
+        "RECEBE_EM": "Recebe quando alguém passar em: {caixas}",
+        "CUIDA": "Cuida de {alvos}.",
+        "CUIDA_POSTS": "nenhum post | 1 post | {n} posts",
+        "CUIDA_ANUNCIOS": "nenhum anúncio | 1 anúncio | {n} anúncios",
+        "CUIDA_DOIS": "{posts} e {anuncios}",
+        "COMENTARIOS_SEM_POST": "Não cuida de nenhum post agora. Toque para escolher um."
       },
       "EXCLUIR": {
         "TITULO": "Excluir este rascunho?",
@@ -3108,8 +3119,8 @@
       },
       "CARTAO": {
         "ESPERANDO": "Nenhum esperando você | 1 esperando você | {n} esperando você",
-        "USA": "Usa o que {nome} sabe.",
-        "USA_DOIS": "Usa o que {um} e {outro} sabem.",
+        "USA": "Quem responde: {nome}.",
+        "USA_DOIS": "Quem responde: {um} e {outro}.",
         "SEM_PORTA": "Sem agente para escrever: uso as frases fixas.",
         "LENDO": "Lendo o post…",
         "SEM_LEGENDA": "Sem legenda",
@@ -3120,17 +3131,7 @@
         "FALTOU_REDE": "Faltaram os comentários do {rede}: não consegui lê-los."
       },
       "CRIAR": {
-        "TITULO": "Criar agente",
         "QUAL_POST": "Qual post?",
-        "VOLTAR": "Voltar",
-        "ATENDER": {
-          "TITULO": "Atender conversas",
-          "TEXTO": "Responde seus clientes no WhatsApp, no Instagram e no site."
-        },
-        "POST": {
-          "TITULO": "Cuidar dos comentários de um post ou anúncio",
-          "TEXTO": "Leio cada comentário e respondo por você."
-        },
         "COMENTARIOS": "Nenhum comentário | 1 comentário | {n} comentários",
         "PERFIL": "De qual perfil?",
         "LENDO": "Lendo seus posts…",
@@ -3153,7 +3154,15 @@
           "CUIDANDO": "A IA já cuida dele",
           "PAUSADO": "Pausado"
         },
-        "SEM_ACESSO": "Você não tem acesso aos posts. Peça a quem administra a conta."
+        "SEM_ACESSO": "Você não tem acesso aos posts. Peça a quem administra a conta.",
+        "SEM_REDE": {
+          "TITULO": "Primeiro, conecte onde estão os seus posts",
+          "TEXTO": "Leva poucos minutos. Depois, abra Agentes de novo para escolher o post.",
+          "INSTAGRAM": "Conectar Instagram",
+          "FACEBOOK": "Conectar Facebook",
+          "PECA": "Peça a um administrador para conectar o Instagram ou o Facebook."
+        },
+        "ESCOLHA_UM": "Escolha um para começar. Depois você pode pôr outros."
       },
       "PAGINA": {
         "VER_POST": "Ver o post",
@@ -3201,9 +3210,7 @@
           "SEM_AGENTE": "Sem agente na caixa, ninguém lê o arquivo. Crie um agente primeiro.",
           "ERRO_TIRAR": "Não consegui tirar o arquivo. Tente de novo.",
           "ERRO_LISTA": "Não consegui ver os arquivos deste post agora.",
-          "DEPOIS_DE_LIGAR": "Depois de ligar, você anexa aqui ou em Agentes → O que sabe.",
-          "ANEXAR_AGORA": "Anexar agora",
-          "AVISO_AGORA": "Tem um arquivo só deste post ou anúncio (tabela, prazo, regulamento)? Anexe agora. Ele leva alguns minutos para ser lido: os primeiros comentários são respondidos sem ele."
+          "ANEXAR_AGORA": "Arquivo para eu ler"
         }
       },
       "TESTAR": {
@@ -3242,13 +3249,15 @@
           "sem_certeza": "Fica com você: não tive certeza do que fazer",
           "no_private": "Fica com você: nesta Página o privado ainda não está liberado",
           "kept_for_owner": "Fica com você: falta dizer para quem vai o privado",
-          "nao_sei": "Fica com você: era para o privado, mas eu não sei responder isso"
+          "nao_sei": "Fica com você: era para o privado, mas eu não sei responder isso",
+          "public": "Respondo no próprio comentário",
+          "nao_sei_no_comentario": "Fica com você: eu não sei responder isso"
         }
       },
       "COMENTARIOS": {
         "TITULO": "Comentários",
         "TEXTO": "Os que eu respondi e os que esperam você.",
-        "RESPONDIDOS": "no privado",
+        "RESPONDIDOS": "respondi",
         "ESPERANDO": "esperando você",
         "NAO_RESPONDO": "não respondo",
         "RESPONDIDOS_TEXTO": "Quem recebeu de mim no privado, da mais nova para a mais velha.",
@@ -3257,7 +3266,88 @@
         "NENHUM": "Por enquanto, nada aqui.",
         "SEM_LEITURA": "Não consegui ler os comentários agora. Tente de novo daqui a pouco.",
         "RESPONDEU": "Respondeu a mensagem",
-        "VER_CONVERSA_DE": "Ver a conversa com {contato}"
+        "VER_CONVERSA_DE": "Ver a conversa com {contato}",
+        "NO_COMENTARIO": "Nenhuma pergunta respondida no comentário. | 1 pergunta respondida no próprio comentário. | {n} perguntas respondidas no próprio comentário."
+      },
+      "SO_COMENTARIOS": {
+        "VOLTAR": "Voltar",
+        "PASSO": "Criar o agente · {n} de 2",
+        "PASSO_ANTERIOR": "Passo anterior",
+        "SABER": {
+          "TITULO": "O que mais eu preciso saber?",
+          "TEXTO": "O post eu já leio sozinho. Se não tiver mais nada, deixe em branco.",
+          "TEXTO_ANUNCIO": "O anúncio eu já leio sozinho. Se não tiver mais nada, deixe em branco.",
+          "EXEMPLO": "Ex.: Atendemos Campinas e região. A visita é com hora marcada. O projeto fica pronto em 30 dias.",
+          "ARQUIVO": "Anexar um arquivo",
+          "ARQUIVO_DICA": "Perguntas comuns, medidas, prazos.",
+          "TIRAR": "Tirar {nome}",
+          "NAO_SABE": "O que eu não souber, não invento: fica com você.",
+          "SEGUIR": "Ver como eu respondo",
+          "LENDO": "Escrevendo as respostas…",
+          "LENDO_ARQUIVO": "Lendo o arquivo…",
+          "FALTA": "Falta me contar: {pergunta}",
+          "ERRO": "Não consegui escrever as respostas agora.",
+          "ERRO_GARANTIA": "O que você escreveu continua aqui."
+        },
+        "VER": {
+          "TITULO": "Eu responderia assim",
+          "TEXTO": "São comentários do seu post. Nada foi publicado.",
+          "TEXTO_ANUNCIO": "São comentários do seu anúncio. Nada foi publicado.",
+          "TEXTO_INVENTADO": "Ainda não há comentários aqui. Estes dois são só exemplos. Nada foi publicado.",
+          "SELO": "Respondo aqui",
+          "SELO_FICA": "Fica com você",
+          "FICA": "Ainda não sei a resposta.",
+          "CONTAR": "Me contar a resposta",
+          "NOME": "Que nome você quer me dar?",
+          "NOME_DICA": "Só a sua equipe vê este nome.",
+          "NOME_PADRAO": "Agente de comentários",
+          "CRIAR": "Criar e continuar",
+          "CRIANDO": "Criando…",
+          "CRIAR_E_LIGAR": "Criar e ligar",
+          "AO_LIGAR": "Depois de ligar, respondo os comentários novos. Você pode pausar quando quiser.",
+          "AINDA_NAO": "Ainda não respondo ninguém. Você me liga no fim.",
+          "ERRO": "Não consegui criar o agente agora.",
+          "ERRO_GARANTIA": "O que você escreveu continua aqui.",
+          "ALGUEM": "Alguém pergunta",
+          "PERGUNTAS": {
+            "ONDE": "Vocês atendem a minha cidade?",
+            "PRAZO": "Quanto tempo demora?"
+          },
+          "ARQUIVO_DEPOIS": "Não consegui ler o seu arquivo agora. Estas respostas são sem ele. Depois de criar, eu tento de novo."
+        },
+        "PAGINA": {
+          "ONDE": "Só cuida de comentários.",
+          "ONDE_TITULO": "Onde responde",
+          "ESCOLHER": "Escolher um post",
+          "OUTRO": "Cuidar de outro post",
+          "SEM_POST": "{nome} não cuida de nenhum post agora. Escolha um post para começar.",
+          "PARADO": "{nome} não está respondendo agora. Os comentários ficam com você até ligar de novo.",
+          "SABE_TITULO": "O que sabe",
+          "SABE_VAZIO": "Só o que está em cada post.",
+          "SABE_MUDAR": "Mudar",
+          "PRIVADO_TITULO": "Conversas no privado",
+          "PRIVADO": "{nome} não conversa no privado. Nos posts em que você marcar “Chamo no privado”, só manda a mensagem que você montou.",
+          "POSTS_PAUSADOS": "Os posts de {nome} estão pausados. Abra um deles para voltar a cuidar.",
+          "INTERRUPTOR": "{nome} respondendo os comentários",
+          "EXCLUIR": "{nome} para de responder agora e some da lista. Os comentários dos posts ficam com você. Não dá para desfazer."
+        },
+        "MUDAR": {
+          "TITULO": "O que {nome} sabe",
+          "TEXTO": "Escreva como se explicasse para alguém novo na sua equipe.",
+          "SALVAR": "Salvar",
+          "SALVO": "Pronto, guardei.",
+          "ARQUIVO_RUIM": "Não consegui usar este arquivo. Mande outro."
+        },
+        "INTERRUPTOR": {
+          "VOLTOU": "{nome} voltou a responder os comentários.",
+          "VOLTAR_ERRO": "Não deu para voltar a responder.",
+          "PARAR_TITULO": "Parar {nome}?",
+          "PARAR_TEXTO": "Os comentários novos ficam com você. Dá para voltar quando quiser.",
+          "PARAR_CONFIRMAR": "Parar de responder",
+          "PARAR_ERRO": "Não deu para parar agora.",
+          "PARAR_ERRO_GARANTIA": "{nome} continua respondendo.",
+          "PARAR_FEITO": "{nome} parou de responder. Dá para voltar quando quiser."
+        }
       }
     },
     "VITRINE": {

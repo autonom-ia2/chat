@@ -253,6 +253,8 @@ Rails.application.routes.draw do
           post 'seus_posts/posts/:post_id/cuidado/foto', to: 'seus_posts_cuidado#foto'
           put 'seus_posts/posts/:post_id/cuidado/foto', to: 'seus_posts_cuidado#corrigir_foto'
           post 'seus_posts/posts/:post_id/cuidado/ler_antigos', to: 'seus_posts_cuidado#ler_antigos'
+          post 'seus_posts/posts/:post_id/cuidado/agente', to: 'seus_posts_cuidado#criar_agente'
+          post 'seus_posts/posts/:post_id/cuidado/agente/ensaio', to: 'seus_posts_cuidado#ensaiar_agente'
           get 'seus_posts/posts/:post_id/resumo', to: 'seus_posts_cuidado#resumo'
           # O cuidado de cada post ou anúncio como cartão em Agentes (#2469, PR 3a do #2436).
           get 'agentes_do_post', to: 'agentes_do_post#index'
@@ -543,6 +545,8 @@ Rails.application.routes.draw do
               put 'ads/:ad_id/cuidado', to: 'meta_ads_cuidado#update'
               post 'ads/:ad_id/cuidado/previa', to: 'meta_ads_cuidado#previa'
               post 'ads/:ad_id/cuidado/ler_antigos', to: 'meta_ads_cuidado#ler_antigos'
+              post 'ads/:ad_id/cuidado/agente', to: 'meta_ads_cuidado#criar_agente'
+              post 'ads/:ad_id/cuidado/agente/ensaio', to: 'meta_ads_cuidado#ensaiar_agente'
               post 'ads/:ad_id/cuidado/foto', to: 'meta_ads_cuidado#foto'
               put 'ads/:ad_id/cuidado/foto', to: 'meta_ads_cuidado#corrigir_foto'
               get 'ads/:ad_id/resumo', to: 'meta_ads_cuidado#resumo'

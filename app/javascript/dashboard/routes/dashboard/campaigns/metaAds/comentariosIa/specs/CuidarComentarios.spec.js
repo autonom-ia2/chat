@@ -5,6 +5,7 @@ import ptBR from 'dashboard/i18n/locale/pt_BR/metaAdsComentariosIa.json';
 import ComentariosIaAPI from 'dashboard/api/comentariosIa';
 import { useAlert } from 'dashboard/composables';
 import CuidarComentarios from '../CuidarComentarios.vue';
+import { painelDoCuidado, rede } from './painelDoCuidado';
 
 // #2212: a tela de cuidar com o Painel do servidor. Desligado, os passos do dono; ligado, o resultado e "Pausar".
 // Sem can_manage, o estado aparece sem nenhum botão de escrita.
@@ -24,28 +25,35 @@ vi.mock('dashboard/api/comentariosIa', () => ({
 const flags = ref([]);
 vi.mock('dashboard/composables/useAccount', () => ({
   useAccount: () => ({
+    accountScopedRoute: (name, params, query) => ({ name, params, query }),
     isCloudFeatureEnabled: flag => flags.value.includes(flag),
   }),
 }));
 const push = vi.fn();
-vi.mock('vue-router', () => ({ useRouter: () => ({ push }) }));
+const replace = vi.fn();
+const rota = { path: '/cuidar', params: {}, query: {} };
+vi.mock('vue-router', () => ({
+  useRouter: () => ({ push, replace }),
+  useRoute: () => rota,
+}));
+// As chaves de permissão que faltam a quem abre a tela.
+const chaves = vi.hoisted(() => ({ faltam: [] }));
+vi.mock('dashboard/composables/useCanManage', () => ({
+  usePermissionGranted: chave => ({ value: !chaves.faltam.includes(chave) }),
+}));
+vi.mock('dashboard/composables/useAdmin', () => ({
+  useAdmin: () => ({ isAdmin: { value: true } }),
+}));
+vi.mock(
+  'dashboard/routes/dashboard/autonomia/agentes/composables/usePermissoesDaJornada',
+  () => ({
+    usePermissoesDaJornada: () => ({ podeConectarCanal: { value: true } }),
+  })
+);
 
 const target = { kind: 'post', id: '1790', perfil: 'instagram-7' };
-const painel = (extra = {}) => ({
-  network: 'instagram',
-  private_available: true,
-  care: 'off',
-  message: '',
-  para_quem: '',
-  phrases: ['Te mandei no privado!'],
-  read_old: false,
-  results: { sent: 0, replied: 0, skipped: 0 },
-  unanswered: 0,
-  older: 0,
-  to_see: [],
-  hidden: [],
-  ...extra,
-});
+const painel = (extra = {}) =>
+  painelDoCuidado({ modes: ['private'], ...extra });
 
 const montadas = [];
 const montar = async (props = {}) => {
@@ -60,6 +68,7 @@ const montar = async (props = {}) => {
         }),
       ],
       stubs: {
+        'router-link': { template: '<a><slot /></a>' },
         Dialog: {
           template: '<div><slot /><slot name="footer" /></div>',
           methods: { open() {}, close() {} },
@@ -73,7 +82,11 @@ const montar = async (props = {}) => {
 };
 
 describe('CuidarComentarios (#2212)', () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    rota.query = {};
+    chaves.faltam = [];
+  });
   afterEach(() => {
     montadas.splice(0).forEach(wrapper => wrapper.unmount());
   });
@@ -102,6 +115,8 @@ describe('CuidarComentarios (#2212)', () => {
       paraQuem: 'Quem pedir o link',
       phrases: ['Te mandei no privado!'],
       status: 'on',
+      escrita: { temas: [], assuntoProibido: '', tom: '' },
+      quem: { modes: ['private'], agent_id: null },
     });
     expect(wrapper.find('[data-ia-on]').exists()).toBe(true);
     expect(wrapper.find('[data-ia-started]').text()).toContain(
@@ -109,24 +124,26 @@ describe('CuidarComentarios (#2212)', () => {
     );
   });
 
-  it('passo 1: o post pede o começo da mensagem à IA; o anúncio abre vazio, sem "Estou escrevendo"', async () => {
+  it('a mensagem: o post pede o começo da mensagem à IA; o anúncio abre vazio, sem "Estou escrevendo"', async () => {
     ComentariosIaAPI.getCuidado.mockResolvedValue({ data: painel() });
     ComentariosIaAPI.rascunho.mockResolvedValue({
       data: { status: 'ready', message: 'Oi! Sai por R$ 29.' },
     });
     const post = await montar();
+    await post.find('[data-ia-dono-next]').trigger('click');
     expect(post.find('[data-ia-dono-message]').element.value).toBe(
       'Oi! Sai por R$ 29.'
     );
 
     ComentariosIaAPI.rascunho.mockClear();
     const anuncio = await montar({ target: { kind: 'ad', id: '120' } });
+    await anuncio.find('[data-ia-dono-next]').trigger('click');
     expect(anuncio.find('[data-ia-dono-writing]').exists()).toBe(false);
     expect(anuncio.find('[data-ia-dono-message]').element.value).toBe('');
     expect(ComentariosIaAPI.rascunho).not.toHaveBeenCalled();
   });
 
-  it('passo 1 (#2454): com a flag meta_ads_comentarios_ia, pede "o que eu vi na foto"; sem ela, nada', async () => {
+  it('a mensagem (#2454): com a flag meta_ads_comentarios_ia, pede "o que eu vi na foto"; sem ela, nada', async () => {
     ComentariosIaAPI.getCuidado.mockResolvedValue({ data: painel() });
     ComentariosIaAPI.rascunho.mockResolvedValue({
       data: { status: 'no_offer' },
@@ -136,11 +153,14 @@ describe('CuidarComentarios (#2212)', () => {
     });
 
     const sem = await montar();
+    await sem.find('[data-ia-dono-next]').trigger('click');
     expect(sem.find('[data-ia-foto]').exists()).toBe(false);
     expect(ComentariosIaAPI.foto).not.toHaveBeenCalled();
 
     flags.value = ['meta_ads_comentarios_ia'];
     const com = await montar();
+    await com.find('[data-ia-dono-next]').trigger('click');
+    await flushPromises();
     flags.value = [];
 
     expect(com.find('[data-ia-foto]').text()).toContain('Um bolo de cenoura');
@@ -174,6 +194,11 @@ describe('CuidarComentarios (#2212)', () => {
       'A mensagem ficou longa demais para a Meta. Tire um pouco do texto.',
     ],
     [422, 'invalid_para_quem', 'Ficou longo demais. Use até 500 letras.'],
+    [
+      422,
+      'invalid_agent',
+      'Este agente não pode responder agora. Volte ao primeiro passo e escolha outro.',
+    ],
     [500, null, 'Não consegui guardar agora. Tente de novo.'],
   ])(
     'ligar que falha com %s %s diz o porquê',
@@ -394,6 +419,175 @@ describe('CuidarComentarios (#2212)', () => {
     expect(wrapper.find('[data-ia-on]').attributes('data-ia-care')).toBe(
       'paused'
     );
+  });
+
+  describe('ligado com a resposta no comentário (#3306)', () => {
+    const comComentario = (extra = {}) =>
+      painel({ care: 'on', modes: ['comment'], ...extra });
+    const ver = async extra => {
+      ComentariosIaAPI.getCuidado.mockResolvedValue({
+        data: comComentario(extra),
+      });
+      return montar();
+    };
+
+    it('só no comentário: quantas perguntas respondi, quem responde, e nada do privado', async () => {
+      const wrapper = await ver({
+        results: { sent: 0, replied: 0, public: 3, skipped: 0 },
+      });
+
+      expect(wrapper.find('[data-ia-result-public]').text()).toBe(
+        '3 perguntas respondidas no comentário'
+      );
+      expect(wrapper.find('[data-ia-result]').exists()).toBe(false);
+      expect(wrapper.find('[data-ia-badge-modo]').text()).toBe(
+        'Respondo no comentário'
+      );
+      expect(wrapper.find('[data-ia-on-quem]').text()).toContain(
+        'Quem responde: Ana'
+      );
+    });
+
+    it('o que ficou de fora diz o motivo certo, e os antigos oferecem "Ler e responder"', async () => {
+      const item = (id, kind) => ({
+        id,
+        kind,
+        network: 'instagram',
+        author: 'ana',
+        text: 'Oi',
+      });
+      const wrapper = await ver({
+        unanswered: 1,
+        to_see: [
+          item('1', 'kept'),
+          item('2', 'skipped'),
+          item('3', 'waiting'),
+          item('4', 'older'),
+        ],
+      });
+      const linha = kind =>
+        wrapper.find(`[data-ia-to-see-row="${kind}"]`).text();
+
+      expect(linha('kept')).toContain('Não soube responder');
+      expect(linha('skipped')).toContain('Não era pergunta');
+      // O elogio não espera ninguém: sai de "Esperando você" e fica no grupo dele.
+      expect(wrapper.find('[data-ia-to-see="waiting"]').text()).toContain(
+        'Esperando você (1)'
+      );
+      expect(wrapper.find('[data-ia-to-see="left"]').text()).toContain(
+        'Não precisavam de resposta (1)'
+      );
+      expect(linha('older')).toContain('Mais de 7 dias: não respondo mais');
+      expect(wrapper.find('[data-ia-read-old]').text()).toBe('Ler e responder');
+    });
+
+    it('com as duas opções ligadas, uma etiqueta para cada', async () => {
+      const wrapper = await ver({ modes: ['comment', 'private'] });
+
+      expect(
+        wrapper.findAll('[data-ia-badge-modo]').map(selo => selo.text())
+      ).toEqual(['Respondo no comentário', 'Chamo no privado']);
+    });
+
+    it('o agente parou depois de ligar: "Sem responder", com o caminho para religar', async () => {
+      const wrapper = await ver({
+        responders: [rede({ motivo: 'porta_parada' })],
+      });
+
+      expect(wrapper.find('[data-ia-badge]').text()).toBe('Sem responder');
+      expect(wrapper.find('[data-ia-on-abrir]').text()).toContain('Ana');
+    });
+
+    it('a Página sem o privado: os antigos são lidos no comentário; só no privado, não há o que fazer com eles', async () => {
+      const antigos = {
+        private_available: false,
+        unanswered: 2,
+        to_see: [
+          {
+            id: '1',
+            kind: 'waiting',
+            network: 'facebook',
+            author: 'Ana',
+            text: 'Oi',
+          },
+        ],
+      };
+      ComentariosIaAPI.saveCuidado.mockResolvedValue({
+        data: comComentario(antigos),
+      });
+      ComentariosIaAPI.getCuidado.mockResolvedValue({
+        data: painel({ ...antigos, modes: [], para_quem: '' }),
+      });
+      const novo = await montar();
+      await novo.find('[data-ia-dono-next]').trigger('click');
+      await flushPromises();
+      expect(novo.find('[data-ia-dono-old-note]').exists()).toBe(true);
+
+      ComentariosIaAPI.getCuidado.mockResolvedValue({
+        data: painel({ ...antigos, modes: ['private'] }),
+      });
+      const soPrivado = await montar();
+      await soPrivado.find('[data-ia-dono-next]').trigger('click');
+      await flushPromises();
+      expect(soPrivado.find('[data-ia-dono-old-note]').exists()).toBe(false);
+    });
+
+    it('o agente parou com o privado ligado: a mensagem do dono ainda sai, e o selo não diz que parou', async () => {
+      const wrapper = await ver({
+        modes: ['comment', 'private'],
+        responders: [rede({ motivo: 'porta_parada' })],
+      });
+
+      expect(wrapper.find('[data-ia-badge]').text()).toBe(
+        'Cuidando dos comentários'
+      );
+      expect(wrapper.find('[data-ia-on-quem]').text()).toContain(
+        'não está respondendo agora'
+      );
+    });
+
+    it('quem não abre Agentes lê que o agente parou, sem o caminho para religar', async () => {
+      chaves.faltam = ['autonomia_manage', 'autonomia_view'];
+      const wrapper = await ver({
+        responders: [rede({ motivo: 'porta_parada' })],
+      });
+
+      expect(wrapper.find('[data-ia-on-abrir]').exists()).toBe(false);
+      expect(wrapper.find('[data-ia-on-quem]').text()).toContain(
+        'Peça a quem cuida da conta.'
+      );
+    });
+
+    it('quem mudava um cuidado ligado e criou o agente volta para a mudança, com ele escolhido', async () => {
+      rota.query = { novo: '1', agente: '7', modos: 'comment' };
+      const wrapper = await ver();
+
+      expect(wrapper.find('[data-ia-dono]').exists()).toBe(true);
+      expect(wrapper.find('[data-ia-quem]').text()).toContain('Bia');
+    });
+
+    it('quem traz um agente que já existe para um cuidado ligado abre na mudança, com ele escolhido', async () => {
+      rota.query = { agente: '7' };
+      const wrapper = await ver();
+
+      expect(wrapper.find('[data-ia-dono]').exists()).toBe(true);
+      expect(wrapper.find('[data-ia-quem]').text()).toContain('Bia');
+      expect(wrapper.text()).not.toContain('Agente criado');
+    });
+
+    it('quem criou e ligou em Agentes chega com o "Pronto", e o endereço perde as marcas', async () => {
+      rota.query = { perfil: 'instagram-7', agente: '7', ligou: '1' };
+      const wrapper = await ver();
+
+      expect(wrapper.find('[data-ia-dono]').exists()).toBe(false);
+
+      expect(wrapper.find('[data-ia-started]').text()).toContain(
+        'Vou responder as perguntas no próprio comentário'
+      );
+      expect(replace).toHaveBeenCalledWith({
+        query: { perfil: 'instagram-7' },
+      });
+    });
   });
 
   it('sem can_manage: mostra o estado, sem pausar, mudar nem ler e mandar', async () => {

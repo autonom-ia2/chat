@@ -143,10 +143,12 @@ module Autonomia
         active = agent.kept.where(account_id: @account.id, enabled: true, status: agent.statuses[:active])
         operable = active.where(actuation: [agent.actuations[:external], agent.actuations[:both]])
                          .where("COALESCE(config->>'system_key','') = ''")
+                         .where("COALESCE(config->>'papel','') <> ?", agent::PAPEL_COMENTARIOS) # #3306: nunca tem caixa
         if !active.exists?
           findings << 'Nenhum agente habilitado E ativo nesta conta — agentes em rascunho/pausados não respondem.'
         elsif !operable.exists?
-          findings << 'Há agente ativo, mas nenhum apto a atender o cliente: todos são internos (copiloto) ou de sistema. Mude a atuação para Externo/Ambos.'
+          findings << 'Há agente ativo, mas nenhum apto a atender o cliente: todos são internos (copiloto), de sistema ou só respondem comentários. ' \
+                      'Mude a atuação de um interno para Externo/Ambos ou crie um agente para atender nos canais.'
         elsif !::Autonomia::Agents::AgentInbox.kept.where(account_id: @account.id, autonomia_agent_id: operable.select(:id)).exists?
           findings << 'Existe agente apto, mas ele não está conectado a nenhuma caixa de entrada — conecte-o a uma caixa (aba Canais do agente).'
         end

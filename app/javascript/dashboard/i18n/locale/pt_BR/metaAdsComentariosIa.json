@@ -11,7 +11,7 @@
       "RESUME_ALL": "Voltar a cuidar de todos",
       "RESUME_CONFIRM": {
         "TITLE": "Voltar a cuidar de {count} post? | Voltar a cuidar de {count} posts?",
-        "DESCRIPTION": "Eu volto a ler os comentários novos e a mandar no privado, como antes de pausar.",
+        "DESCRIPTION": "Eu volto a responder os comentários novos, como antes de pausar.",
         "CONFIRM": "Voltar a cuidar",
         "CANCEL": "Agora não"
       },
@@ -78,6 +78,7 @@
       "TO_SEE_EMPTY": "Por enquanto, nada precisa de você.",
       "BEFORE": "Chegaram antes de você ligar ({count})",
       "BEFORE_TITLE": "Chegaram antes de você ligar",
+      "LEFT": "Não precisavam de resposta ({count})",
       "HIDDEN": "Escondi ({count})",
       "KIND": {
         "complaint": "Reclamação. Não respondi. Está na sua caixa, como urgente.",
@@ -91,8 +92,11 @@
         "paused": "Chegou com o cuidado pausado. Responda no comentário, se quiser.",
         "waiting": "Chegou antes de você ligar. Responda no comentário, se quiser.",
         "older": "Mais de 7 dias: não dá mais para mandar no privado. Responda no comentário.",
-        "skipped": "Não se aplica · não mandei. Fica com você: responda no comentário, se quiser.",
-        "not_caught": "Não vi este comentário a tempo. Responda você."
+        "skipped": "Não pediu o que você oferece. Não mandei nada: responda no comentário, se quiser.",
+        "not_caught": "Não vi este comentário a tempo. Responda você.",
+        "kept": "Não soube responder, ou é um assunto seu. Responda no comentário.",
+        "skipped_comment": "Não era pergunta. Deixei como está.",
+        "older_comment": "Mais de 7 dias: não respondo mais. Responda no comentário, se quiser."
       },
       "OPEN_INBOX": "Abrir na caixa",
       "SEE_ON_POST": "Ver no post",
@@ -100,9 +104,12 @@
       "SAVE_CHANGES": "Guardar mudanças",
       "LEAVE_CHANGES": "Sair sem mudar",
       "SAVED": "Pronto, guardei as mudanças.",
-      "RESOLVED_HINT": "As conversas que eu resolvi sozinho já entram como resolvidas.",
+      "RESOLVED_HINT": "O que eu resolvi sozinho não precisa de você.",
       "READ_OLD": "Ler e mandar",
-      "STARTED_OLD_QUEUED": "Pronto. Estou lendo os comentários que já estavam aqui e mando só para quem for o caso. O resultado aparece aqui."
+      "STARTED_OLD_QUEUED": "Pronto. Estou lendo os comentários que já estavam aqui e mando só para quem pediu.",
+      "REPLIED_YOURS": "Quem respondeu está na sua caixa, esperando você.",
+      "REPLIED_DIRECT": "Quem respondeu continua com {direct}.",
+      "SEE_ON_AD": "Ver no anúncio"
     },
     "DONO": {
       "STEP": "Passo {step} de {total}",
@@ -125,40 +132,35 @@
         "WRITING": "Estou escrevendo um começo com base no post…",
         "PLACEHOLDER": "Ex.: Oi! Aqui está o catálogo com os preços: studioacme.com.br/catalogo. Use o cupom POST10 e tenha 10% de desconto.",
         "TOO_LONG": "A mensagem ficou longa demais para a Meta. Tire um pouco do texto.",
-        "ALL_IN_ONE": "Ponha tudo nesta mensagem: a próxima só sai se a pessoa responder."
+        "ALL_IN_ONE": "Ponha tudo nesta mensagem: a próxima só sai se a pessoa responder.",
+        "ALL_IN_ONE_YOURS": "Ponha tudo nesta mensagem. Se a pessoa responder, a conversa é sua.",
+        "ALL_IN_ONE_DIRECT": "Ponha tudo nesta mensagem. Se a pessoa responder, quem continua é {direct}."
       },
       "WHO": {
-        "TITLE": "Para quem?",
-        "TEXT": "Eu leio cada comentário e mando só para quem for o caso. Toque em um ou escreva do seu jeito.",
         "PLACEHOLDER": "Ex.: quem pedir o link ou o preço",
-        "SUGGESTIONS": {
-          "PRICE": "Quem perguntar o preço",
-          "LINK": "Quem pedir o link",
-          "CATALOG": "Quem quiser ver o catálogo"
-        },
         "OWN": "Ou escreva do seu jeito:",
         "TOO_LONG": "Ficou longo demais. Use até {max} letras.",
         "CHIP": "Quem {parte}",
         "PARTS": {
           "PRICE": "perguntar o preço",
           "LINK": "pedir o link",
-          "CATALOG": "quiser ver o catálogo"
-        }
+          "CATALOG": "quiser ver o catálogo",
+          "OFFER": "quiser o que foi oferecido"
+        },
+        "DEFAULT": "Quem quiser o que foi oferecido"
       },
       "SEE": {
         "TITLE": "Veja como fica",
-        "GETS": "É o caso",
+        "GETS": "Chamo no privado",
         "IN_DM": "Quem comentar assim recebe no privado:",
         "IN_COMMENT": "No comentário, eu respondo",
         "SKIPS": "Não se aplica",
         "SKIPS_WHY": "Não é o que você pediu. Não mando nada.",
         "SAMPLE": "Exemplo: ninguém pediu isso ainda neste post",
         "SAMPLE_TEXT": "Quando alguém comentar o que você pediu, recebe isto:",
-        "YOU_ASKED": "Você pediu:",
         "PHRASE_EDIT": "Mudar a frase",
         "PHRASE_DONE": "Pronto",
         "PHRASE_DEFAULT": "Te chamei no privado 😊",
-        "GETS_BEFORE": "É o caso · chegou antes",
         "LOADING": "Estou lendo os comentários do post…",
         "PREVIEW_ERROR": "Não consegui ler os comentários do post agora. Este é um exemplo: você pode ligar assim mesmo.",
         "REPLY": "Resposta dentro deste comentário",
@@ -172,46 +174,170 @@
       "RULES": {
         "ONCE": "Cada pessoa recebe uma mensagem só neste post.",
         "SEVEN_DAYS": "Comentário com mais de 7 dias não recebe mensagem no privado.",
-        "COMPLAINT": "Reclamação não recebe a mensagem: fica com você, na caixa.",
         "MORE": "Como funciona",
         "LIVE": "Em live, só enquanto ela estiver no ar.",
         "REQUESTS": "Quem não te segue recebe a mensagem em “Solicitações”, no Direct."
-      },
-      "SOON": {
-        "BADGE": "Em breve",
-        "TITLE": "Mandar no Messenger ainda não está liberado",
-        "TEXT": "Nesta Página, a Meta ainda não liberou a mensagem no privado pelo Messenger. Quando ela liberar, entre de novo com a Página: a opção aparece aqui."
       },
       "PREVIOUS": "Passo anterior",
       "OLD_NOTE": "O que já está aqui: pergunto depois de ligar. | Os {count} que já estão aqui: pergunto depois de ligar.",
       "OLD_DIALOG": {
         "TITLE": "Ler também o comentário que já está aqui? | Ler também os {count} comentários que já estão aqui?",
-        "TEXT": "Eu leio e mando a mensagem só se for o caso. | Eu leio os {count} e mando a mensagem só para quem for o caso.",
+        "TEXT": "Eu leio e mando a mensagem se a pessoa pediu. | Eu leio os {count} e mando a mensagem só para quem pediu.",
         "CONFIRM": "Ler e mandar",
         "BACK": "Agora não"
       },
-      "NAO_FALO": {
-        "TITLE": "Sobre o que eu não falo?",
-        "OPTIONAL": "(se quiser)",
-        "TEXT": "Mesmo que eu saiba, não respondo e deixo com você.",
-        "PLACEHOLDER": "Ex.: reembolso em andamento"
-      },
       "TONE": {
-        "LABEL": "Quer de outro jeito?",
-        "PLACEHOLDER": "Ex.: mais formal, sem emoji",
-        "BUTTON": "Ajustar",
-        "DONE": "Escrevo assim: {tom}.",
-        "UNDO": "Voltar como era",
-        "TOO_LONG": "Ficou longo demais. Use até {max} letras."
+        "PLACEHOLDER": "Ex.: mais formal, sem emoji"
       }
     },
     "ENTRY": {
-      "TITLE": "A IA cuida dos comentários",
-      "TEXT": "Ela responde quem comenta, manda o privado onde a rede deixa e esconde propaganda. O que não for com ela fica com você.",
+      "TITLE": "Eu cuido dos comentários",
+      "TEXT": "Respondo no comentário, no privado ou nos dois, e escondo propaganda.",
       "START": "Cuidar dos comentários",
       "CHANGE": "Ver e mudar",
       "SEE": "Ver",
       "ERROR": "Não consegui ver se eu já cuido deste anúncio."
+    },
+    "MODO": {
+      "TITLE": "O que eu faço com os comentários?",
+      "TEXT": "Marque um ou os dois. Dá para mudar depois.",
+      "COMMENT": {
+        "TITLE": "Respondo no comentário",
+        "TEXT": "Tiro a dúvida ali mesmo. Todo mundo vê."
+      },
+      "PRIVATE": {
+        "TITLE": "Chamo no privado",
+        "TEXT": "Mando a sua mensagem para quem pedir.",
+        "SOON": "A Meta ainda não liberou o Messenger nesta Página. Quando ela liberar, entre de novo com a Página e marque aqui."
+      },
+      "PATH": {
+        "ASKS": "Pergunta",
+        "ANSWERED": "Eu respondo ali",
+        "COMMENTS": "Pede",
+        "CALLED": "Recebe no privado"
+      },
+      "NONE": "Marque pelo menos um.",
+      "BADGE_COMMENT": "Respondo no comentário",
+      "STARTED": "Pronto. Vou responder as perguntas no próprio comentário.",
+      "STARTED_OLD": "Pronto. Estou lendo os comentários que já estavam aqui e respondo os que eu souber.",
+      "RESULT": "{count} pergunta respondida no comentário | {count} perguntas respondidas no comentário",
+      "SEE": {
+        "TITLE": "As outras perguntas",
+        "BADGE": "Respondo aqui",
+        "SAMPLE_WHO": "Exemplo de comentário",
+        "SAMPLE": "Vocês entregam em todo o Brasil?",
+        "SAMPLE_ANSWER": "Aqui vai a resposta do seu agente, com o que ele sabe da sua empresa."
+      },
+      "STARTED_BOTH": "Pronto. Vou responder no comentário e mandar a sua mensagem para: {who}.",
+      "OLD": {
+        "TEXT": "Eu leio e respondo no comentário, se eu souber. | Eu leio os {count} e respondo no comentário os que eu souber.",
+        "CONFIRM": "Ler e responder"
+      },
+      "OLD_BOTH": {
+        "TEXT": "Eu leio e respondo no comentário ou no privado, se eu souber. | Eu leio os {count} e respondo no comentário ou no privado os que eu souber.",
+        "CONFIRM": "Ler e responder"
+      },
+      "OLDER": "Outro comentário tem mais de 7 dias. Ele fica com você. | Outros {count} comentários têm mais de 7 dias. Eles ficam com você."
+    },
+    "QUEM": {
+      "TITLE": "Quem responde os comentários?",
+      "CREATED": "Agente criado. Quem responde: {name}.",
+      "AGENT": "Quem responde: {name}, com o que já sabe da sua empresa.",
+      "ONLY_COMMENTS": "Quem responde: {name}, só nos comentários.",
+      "ONLY_FIRST": "Quem responde: {name}. No privado, vai só a mensagem que você escrever. Se a pessoa responder, a conversa é sua.",
+      "OWNER_MESSAGE": "Mando a mensagem que você escrever, igual para todo mundo.",
+      "CHANGE": "Trocar",
+      "CHOOSE": "Escolher um agente",
+      "CREATE": "Criar agente para comentários",
+      "HINT_DIRECT": "Também conversa no privado",
+      "HINT_COMMENTS": "Só cuida de comentários",
+      "MOTIVO": {
+        "sem_porta": "Falta um agente para escrever as respostas.",
+        "porta_parada": "{name} não está respondendo agora.",
+        "piloto": "{name} está em teste e ainda não responde.",
+        "lia": "{name} faz cotação e não responde comentários.",
+        "sem_chave": "Falta conectar a chave de IA desta conta. Sem ela, não respondo ninguém.",
+        "sem_caixa": "Falta conectar o {rede}. Sem isso, não respondo ninguém.",
+        "outra_conta": "Falta conectar o {rede}. Sem isso, não respondo ninguém.",
+        "agentes_desligados": "Os agentes estão desligados nesta conta."
+      },
+      "NA_REDE": {
+        "AGENT": "No {rede}, quem responde: {name}.",
+        "sem_porta": "No {rede}, falta um agente.",
+        "porta_parada": "No {rede}, {name} não está respondendo agora.",
+        "piloto": "No {rede}, {name} está em teste e ainda não responde.",
+        "lia": "No {rede}, {name} faz cotação e não responde comentários.",
+        "sem_caixa": "O {rede} ainda não está conectado aqui. Lá, não respondo ninguém.",
+        "outra_conta": "O {rede} ainda não está conectado aqui. Lá, não respondo ninguém."
+      },
+      "OWNER_MESSAGE_THERE": "Lá, mando a mensagem que você escrever.",
+      "NO_COMMENT": "Ainda posso chamar no privado.",
+      "NO_AGENT": "Sem um agente, mando a mensagem que você escrever, igual para todo mundo.",
+      "ONLY_FIRST_DIRECT": "Quem responde: {name}. No privado, vai só a mensagem que você escrever. Se a pessoa responder, quem continua é {direct}.",
+      "CHOOSE_OTHER": "Escolher outro agente",
+      "OPEN": "Ir para a página de {name}",
+      "BOTH": "Quem você escolher responde no Instagram e no Facebook.",
+      "CONNECT_KEY": "Conectar a chave",
+      "CONNECT": "Conectar {rede}",
+      "ONLY_PRIVATE": "Continuar só no privado",
+      "ASK": "Peça a quem cuida da conta.",
+      "CREATED_STOPPED": "O agente que você criou ainda não está respondendo. Ligue na página dele e volte aqui, ou escolha outro.",
+      "CHOSEN_STOPPED": "Seu agente de comentários está parado. Ligue na página dele e volte aqui, ou escolha outro.",
+      "ASK_ADMIN": "Peça a quem cuida da conta para conectar.",
+      "CREATED_TITLE": "Agente criado.",
+      "COMO": {
+        "porta_parada": "Ligue na página do agente e volte aqui.",
+        "piloto": "Termine o teste na página do agente e volte aqui."
+      },
+      "COMO_LIGADO": {
+        "porta_parada": "Ligue na página do agente.",
+        "piloto": "Termine o teste na página do agente."
+      },
+      "NOT_NOW": "Este agente não pode responder agora. Volte ao primeiro passo e escolha outro."
+    },
+    "BADGE_STOPPED": "Sem responder",
+    "AJUSTES": {
+      "TITLE": "Quer mudar algo?",
+      "CHANGE": "Mudar",
+      "DONE": "Pronto",
+      "WHO": "Chamo no privado",
+      "TONE": "Jeito de escrever",
+      "TONE_EMPTY": "O de sempre",
+      "HINT": "Quem eu chamo no privado e o jeito de escrever.",
+      "HINT_COMMENT": "O jeito de escrever.",
+      "HINT_WHO": "Quem eu chamo no privado."
+    },
+    "NAO_RESPONDO": {
+      "TITLE": "O que eu não respondo",
+      "COMPLAINT": {
+        "WHAT": "Reclamação:",
+        "THEN": "fica com você, como urgente."
+      },
+      "UNKNOWN": {
+        "WHAT": "O que eu não souber:",
+        "THEN": "não invento, fica com você."
+      },
+      "PUBLIC": {
+        "WHAT": "Preço, telefone e dado pessoal:",
+        "THEN": "não escrevo no comentário."
+      },
+      "SPAM": {
+        "WHAT": "Propaganda e golpe:",
+        "THEN": "escondo do post."
+      },
+      "PRAISE": {
+        "WHAT": "Elogio, emoji e marcação de amigo:",
+        "THEN": "deixo como está."
+      },
+      "YOURS": {
+        "WHAT": "{assunto}:",
+        "THEN": "você pediu, fica com você."
+      },
+      "ADD": "Deixar outro assunto com você",
+      "CHANGE": "Mudar o assunto que fica com você",
+      "LABEL": "Que assunto você quer responder pessoalmente?",
+      "HINT": "Escreva do seu jeito, um ou mais. Eu entendo o sentido, não só a palavra.",
+      "PLACEHOLDER": "Ex.: reembolso, vaga de emprego"
     }
   }
 }

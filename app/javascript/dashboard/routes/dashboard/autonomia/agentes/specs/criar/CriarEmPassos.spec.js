@@ -8,7 +8,10 @@ import AgenteCriarEmPassosPage from '../../pages/AgenteCriarEmPassosPage.vue';
 const estado = vi.hoisted(() => ({ podeGerenciar: true }));
 vi.mock('dashboard/composables/useCanManage', async () => {
   const { computed } = await import('vue');
-  return { useCanManage: () => computed(() => estado.podeGerenciar) };
+  return {
+    useCanManage: () => computed(() => estado.podeGerenciar),
+    usePermissionGranted: () => computed(() => true),
+  };
 });
 
 const store = vi.hoisted(() => ({ dispatch: vi.fn(), state: null }));
@@ -36,11 +39,34 @@ vi.mock('dashboard/api/autonomia/contratados', () => ({
   default: { lista: vi.fn(() => Promise.resolve({ data: { modelos: [] } })) },
 }));
 
+// #3306: o "Qual post?" de quem vai responder os comentários.
+const posts = vi.hoisted(() => ({ list: vi.fn(), anuncios: vi.fn() }));
+vi.mock('dashboard/api/agentesDoPost', () => ({ default: posts }));
+vi.mock('dashboard/api/seusPosts', () => ({
+  default: {
+    get: vi.fn(() =>
+      Promise.resolve({
+        data: {
+          perfis: [{ id: 'instagram-3', network: 'instagram', name: 'loja' }],
+          perfil: {
+            id: 'instagram-3',
+            network: 'instagram',
+            posts: [{ id: '1790', text: 'Seguro viagem.', image_url: null }],
+          },
+        },
+      })
+    ),
+  },
+}));
+
 const FALHA = { falhaDeNavegacao: true };
 const rota = vi.hoisted(() => ({ atual: null }));
 const router = vi.hoisted(() => ({
   push: vi.fn(),
-  resolve: vi.fn(destino => ({ href: `/app/${destino.name}` })),
+  resolve: vi.fn(destino => ({
+    href: `/app/${destino.name}`,
+    fullPath: `/app/${destino.name}?${new URLSearchParams(destino.query)}`,
+  })),
 }));
 vi.mock('vue-router', () => ({
   useRoute: () => rota.atual,
@@ -291,6 +317,86 @@ describe('CriarEmPassos (#3219)', () => {
       ).toBe('2');
       expect(wrapper.find('[data-erro-ao-comecar]').exists()).toBe(false);
       wrapper.unmount();
+    });
+  });
+
+  describe('#3306 · responder os comentários dos meus posts', () => {
+    const comComentarios = opcoes => {
+      prepararStore(opcoes);
+      store.state['accounts/isFeatureEnabledonAccount'] = (_conta, flag) =>
+        [
+          'meta_ads_comentarios_ia',
+          'meta_ads_comentarios_instagram',
+          'seus_posts',
+        ].includes(flag);
+    };
+    const escolherOPost = async () => {
+      const wrapper = await montar();
+      expect(papeisNaTela(wrapper)).toContain('comentarios');
+      await wrapper.get('button[data-papel="comentarios"]').trigger('click');
+      await flushPromises();
+      document.body.querySelector('[data-criar-post="1790"]').click();
+      await flushPromises();
+      wrapper.unmount();
+    };
+
+    beforeEach(() => {
+      posts.list.mockResolvedValue({ data: { cuidados: [] } });
+    });
+
+    it('sem agente de comentários, o post escolhido abre a criação, que volta ao cuidado dele', async () => {
+      comComentarios();
+      await escolherOPost();
+
+      expect(router.push).toHaveBeenLastCalledWith({
+        name: CRIAR,
+        query: {
+          comentarios: '1790',
+          perfil: 'instagram-3',
+          volta:
+            '/app/seus_posts_cuidar?perfil=instagram-3&de=agentes&modos=comment',
+        },
+      });
+    });
+
+    it('com um, vai direto ao cuidado do post com ele escolhido, o ligado primeiro', async () => {
+      const so = { so_comentarios: true, actuation: 'external' };
+      comComentarios({
+        agentes: [
+          { id: 4, status: 'paused', enabled: false, ...so },
+          { id: 5, status: 'active', enabled: true, ...so },
+        ],
+      });
+      await escolherOPost();
+
+      expect(router.push).toHaveBeenLastCalledWith({
+        name: 'seus_posts_cuidar',
+        params: { postId: '1790' },
+        query: {
+          perfil: 'instagram-3',
+          de: 'agentes',
+          modos: 'comment',
+          agente: 5,
+        },
+      });
+    });
+
+    it('o post que já tem cuidado mantém onde o dono mandou responder', async () => {
+      posts.list.mockResolvedValue({
+        data: { cuidados: [{ id: 7, target_id: '1790', status: 'on' }] },
+      });
+      comComentarios();
+      await escolherOPost();
+
+      expect(router.push.mock.lastCall[0].query.volta).not.toContain('modos');
+    });
+
+    it('sem saber se o post já tem cuidado, não marca nada por conta própria', async () => {
+      posts.list.mockRejectedValue(new Error('500'));
+      comComentarios();
+      await escolherOPost();
+
+      expect(router.push.mock.lastCall[0].query.volta).not.toContain('modos');
     });
   });
 

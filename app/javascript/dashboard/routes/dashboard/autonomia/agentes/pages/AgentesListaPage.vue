@@ -31,7 +31,6 @@ import AgenteErro from '../components/AgenteErro.vue';
 import AgenteConfirmacao from '../components/AgenteConfirmacao.vue';
 import AgenteOutroSistemaCartao from '../components/AgenteOutroSistemaCartao.vue';
 import AgentePostCartao from '../components/AgentePostCartao.vue';
-import CriarTipoDeAgente from '../components/criar/CriarTipoDeAgente.vue';
 import { useAgentesDoPost } from '../composables/useAgentesDoPost';
 
 // #1181 — lista nova de Agentes (protótipo T01 e T02), atrás da flag autonomia_agents_journey.
@@ -79,6 +78,37 @@ const bots = useMapGetter('agentBots/getBots');
 const porCaixa = useAgenteIaPorCaixa();
 const outrosSistemas = computed(() =>
   porCaixa.value ? agentesDeOutroSistema(bots.value) : []
+);
+
+// O post de um agente que só responde comentários já está no cartão dele: em "Todos" não vira outro cartão nem conta
+// duas vezes. O post cuidado por quem também atende o privado fica como sempre.
+const deComentarios = computed(
+  () =>
+    new Map(
+      agentes.value
+        .filter(agente => agente.so_comentarios)
+        .flatMap(agente =>
+          (agente.cuida || []).map(item => [item.id, estadoDoAgente(agente)])
+        )
+    )
+);
+const cartoesDosPosts = computed(() =>
+  filtro.value === 'posts'
+    ? doPost.cuidados.value
+    : doPost.cuidados.value.filter(({ id }) => !deComentarios.value.has(id))
+);
+const cuidando = computed(
+  () =>
+    doPost.cuidados.value.filter(
+      ({ id, status }) =>
+        status === 'on' && deComentarios.value.get(id) !== ESTADO.PARADO
+    ).length
+);
+const postsPausados = computed(
+  () =>
+    doPost.cuidados.value.filter(
+      ({ id, status }) => status !== 'on' && !deComentarios.value.has(id)
+    ).length
 );
 
 const carregando = ref(true);
@@ -136,7 +166,7 @@ const contagem = computed(() => {
     ...daPlataforma,
     atendendo: daPlataforma.atendendo + outrosAtendendo.value.length,
     parados:
-      daPlataforma.parados + outrosParados.value.length + doPost.pausados.value,
+      daPlataforma.parados + outrosParados.value.length + postsPausados.value,
   };
 });
 const vazia = computed(
@@ -164,12 +194,18 @@ const esperando = computed(
 const contagemTexto = computed(() => {
   const { atendendo, naEquipe, ajudando, parados } = contagem.value;
   return [
-    t('AGENTS.JORNADA.LISTA.CONTAGEM_ATENDENDO', { n: atendendo }, atendendo),
-    doPost.cuidando.value
+    atendendo || !cuidando.value
+      ? t(
+          'AGENTS.JORNADA.LISTA.CONTAGEM_ATENDENDO',
+          { n: atendendo },
+          atendendo
+        )
+      : '',
+    cuidando.value
       ? t(
           'AGENTS.AGENTE_DO_POST.CONTAGEM',
-          { n: doPost.cuidando.value },
-          doPost.cuidando.value
+          { n: cuidando.value },
+          cuidando.value
         )
       : '',
     naEquipe
@@ -216,34 +252,18 @@ const tentarDeNovo = () => {
 
 const abrirPaginaCriar = () =>
   router.push({ name: 'autonomia_agents_builder' });
-// #2469: com o cuidado dos comentários na conta, "Criar agente" pergunta antes o tipo (atender conversas ou cuidar dos
-// comentários de um post ou anúncio). Sem ele, ou sem nem o Seus posts nem Anúncios (de onde vem o "Qual post?"), a
-// criação de hoje. #2479: o passo 1 do cuidado aberto daqui volta para Agentes (?de=agentes).
-const criandoTipo = ref(false);
-const criarAgente = () => {
-  if (doPost.comPosts.value || doPost.comAnuncios.value)
-    criandoTipo.value = true;
-  else abrirPaginaCriar();
-};
-const DE_AGENTES = { de: 'agentes' };
-const cuidarDoPost = post =>
-  router.push({
-    name: 'seus_posts_cuidar',
-    params: { postId: post.id },
-    query: { perfil: post.perfil, ...DE_AGENTES },
-  });
-const cuidarDoAnuncio = anuncio =>
-  router.push({
-    name: 'campaigns_meta_ads_cuidar',
-    params: { adId: anuncio.id },
-    query: DE_AGENTES,
-  });
-
 const abrirAgente = agente =>
   router.push({
     name: 'autonomia_agent_panel',
     params: { agentId: agente.id },
   });
+// "1 esperando você" no cartão do agente que só responde comentários: o post que espera ou, com mais de um, os posts. Quem
+// não vê os posts vai para a página do agente.
+const abrirEsperando = (agente, id) => {
+  if (id) abrirPost({ id }, 'esperando');
+  else if (doPost.cuidados.value.length) filtro.value = 'posts';
+  else abrirAgente(agente);
+};
 
 // #1525 — a cotação abre a página do agente, e não o módulo: de lá o "Abrir o agente" voltava para cá, e a
 // corretora não achava onde pôr a Lia num canal. Sem canal, já na escolha de canal (o `:tab` channels, o fluxo da
@@ -403,7 +423,7 @@ onBeforeUnmount(() => {
               tamanho="lg"
               icone="i-lucide-plus"
               class="hidden md:inline-flex"
-              @click="criarAgente"
+              @click="abrirPaginaCriar"
             >
               {{ t('AGENTS.JORNADA.LISTA.CRIAR') }}
             </AgenteBotao>
@@ -503,10 +523,11 @@ onBeforeUnmount(() => {
                 @abrir-cotacao="abrirCotacao"
                 @continuar="continuar"
                 @excluir="pedirExclusao"
+                @abrir-esperando="abrirEsperando(agente, $event)"
               />
             </template>
             <AgentePostCartao
-              v-for="cuidado in doPost.cuidados.value"
+              v-for="cuidado in cartoesDosPosts"
               :key="`post-${cuidado.id}`"
               :cuidado="cuidado"
               :href="hrefDoPost(cuidado)"
@@ -543,7 +564,7 @@ onBeforeUnmount(() => {
             tamanho="xl"
             bloco
             icone="i-lucide-plus"
-            @click="criarAgente"
+            @click="abrirPaginaCriar"
           >
             {{ t('AGENTS.JORNADA.LISTA.CRIAR') }}
           </AgenteBotao>
@@ -559,15 +580,6 @@ onBeforeUnmount(() => {
       :carregando="excluindo"
       @confirmar="excluir"
       @fechada="aoFecharConfirmacao"
-    />
-    <CriarTipoDeAgente
-      v-if="criandoTipo"
-      :com-posts="doPost.comPosts.value"
-      :com-anuncios="doPost.comAnuncios.value"
-      @fechar="criandoTipo = false"
-      @atender="abrirPaginaCriar"
-      @post="cuidarDoPost"
-      @anuncio="cuidarDoAnuncio"
     />
   </div>
 </template>

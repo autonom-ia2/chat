@@ -10,9 +10,11 @@
 #      sem IA (#2454): { status, waiting, private_window }.
 #      Ver: administrador ou `posts_view`.
 # PUT  seus_posts/posts/:post_id/cuidado                message, para_quem, phrases[], status → o Painel.
-#      Com a IA escrevendo (#2458), também temas[], assunto_proibido e tom do passo 2.
+#      Com a IA escrevendo (#2458), também temas[], assunto_proibido e tom do passo 2. Onde e quem responde (#3306):
+#      modes[] ('comment', 'private') e agent_id (nulo: o agente da caixa); só no comentário, sem message nem para_quem.
 # POST seus_posts/posts/:post_id/cuidado/previa         para_quem → os exemplos do passo "como fica" (Previa).
-#      Com a escrita (#2458), também assunto_proibido e tom: o que a IA escreveria.
+#      Com a escrita (#2458), também assunto_proibido e tom: o que a IA escreveria. Com modes[] e agent_id (#3306), o
+#      exemplo da resposta no comentário (`publico`).
 # POST seus_posts/posts/:post_id/cuidado/rascunho       → o começo da mensagem do passo 1, escrito pela IA a partir da
 #      legenda do post lida na Meta (Rascunho; uma vez por legenda). { status: 'ready', message } | 'no_offer' |
 #      'no_caption'; a IA fora do ar é 422 `ai_unavailable`.
@@ -23,6 +25,8 @@
 # PUT  seus_posts/posts/:post_id/cuidado/foto           correction → a correção do dono, que vale no lugar da leitura.
 #      Sem a chave `correction`, 422 `missing_correction`; `correction: ""` volta para a leitura da IA.
 # POST seus_posts/posts/:post_id/cuidado/ler_antigos    → "Ler e mandar" (uma vez por cuidado ligado).
+# POST seus_posts/posts/:post_id/cuidado/agente(/ensaio) → criar o agente que só responde comentários (#3306,
+#      CriaAgenteDeComentarios).
 #      Mudar: administrador ou `posts_manage`.
 #
 # As mesmas guardas do post (SeusPostsComentariosController): ?perfil=, ver a caixa do perfil e o post ser do perfil
@@ -33,6 +37,8 @@
 # O texto do dono vai só em `message` e `para_quem`; o dos comentários só na resposta, nunca gravado. Ligar, pausar,
 # mudar e "Ler e mandar" ficam na Auditoria da conta, sem texto.
 class Api::V1::Accounts::SeusPostsCuidadoController < Api::V1::Accounts::SeusPostsComentariosController
+  include QuemRespondeOsComentarios
+
   AUDIT_ACTION = 'seus_posts_comment_care'.freeze
   AI_UNAVAILABLE = 'ai_unavailable'.freeze
   FLAGS = ['seus_posts', Crm::MetaAds::ComentariosIa::Cuidar::FLAG].freeze
@@ -47,6 +53,9 @@ class Api::V1::Accounts::SeusPostsCuidadoController < Api::V1::Accounts::SeusPos
   before_action :ensure_flag_da_rede, unless: :pausando?
   before_action :ensure_inbox_member
   before_action :ensure_manage, only: [:update, :previa, :rascunho, :foto, :corrigir_foto, :ler_antigos, :mudar_todos]
+  # Aqui, e não no topo: as guardas dela (a chave de criar agente e a de mudar) entram antes de ler o post na Meta.
+  include CriaAgenteDeComentarios
+
   before_action :load_post, except: [:cuidados, :mudar_todos, :ler_post]
   skip_before_action :ensure_ids, only: [:cuidados, :mudar_todos]
 
@@ -78,7 +87,7 @@ class Api::V1::Accounts::SeusPostsCuidadoController < Api::V1::Accounts::SeusPos
   end
 
   def show
-    render json: painel.payload
+    render json: para_quem_ve(painel.payload, pode_mudar: manage?)
   end
 
   def resumo
@@ -87,17 +96,17 @@ class Api::V1::Accounts::SeusPostsCuidadoController < Api::V1::Accounts::SeusPos
 
   def update
     painel.salvar!(message: texto(:message), para_quem: texto(:para_quem),
-                   phrases: frases, status: cuidado_params[:status].to_s, user: Current.user, escrita: escrita)
+                   phrases: frases, status: cuidado_params[:status].to_s, user: Current.user, escrita: escrita, quem: quem_responde)
     audit_care!('save')
     render json: painel.payload
   end
 
   def previa
     para_quem = texto(:para_quem)
-    return render_error_code('invalid_para_quem') if para_quem.strip.empty? || para_quem.strip.length > Crm::MetaAdsCommentCare::NOTE_LIMIT
+    return render_error_code('invalid_para_quem') unless para_quem_da_previa?(para_quem)
 
     resultado = Crm::MetaAds::ComentariosIa::Previa.new(account: Current.account, fonte: fonte, para_quem: para_quem,
-                                                        base: painel.cuidado, escrita: escrita).call
+                                                        base: painel.cuidado, escrita: escrita_da_previa, quem: quem_responde).call
     # A tela trata qualquer resposta de erro como "não deu para ler": só a prévia pronta vai como prévia.
     return render_error_code(resultado[:status]) unless resultado[:status] == 'ready'
 
@@ -166,11 +175,12 @@ class Api::V1::Accounts::SeusPostsCuidadoController < Api::V1::Accounts::SeusPos
   end
 
   def item_da_lista(care, resultados)
-    { post_id: care.target_id, care: care.status, network: care.network, results: resultados }
+    { post_id: care.target_id, care: care.status, network: care.network, modes: care.modes, results: resultados }
   end
 
   def cuidado_params
-    @cuidado_params ||= params.permit(:status, :message, :para_quem, :correction, :assunto_proibido, :tom, phrases: [], temas: [])
+    @cuidado_params ||= params.permit(:status, :message, :para_quem, :correction, :assunto_proibido, :tom, :agent_id,
+                                      phrases: [], temas: [], modes: [])
   end
 
   # Só texto: lista ou objeto virariam outro texto no `to_s` (#2327). O que chegou e os strong params tiraram veio

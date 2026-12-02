@@ -26,6 +26,8 @@ defineProps({
   itensMais: { type: Array, default: () => [] },
   alternando: { type: Boolean, default: false },
   ajudante: { type: Boolean, default: false },
+  // #3306 — o que o interruptor liga, quando não é atender os clientes nem ajudar outros agentes.
+  rotuloInterruptor: { type: String, default: '' },
   // #3211 — o agente contratado: o rascunho dele mostra "Falta terminar" também para quem gerencia.
   contratado: { type: Boolean, default: false },
 });
@@ -49,6 +51,7 @@ const textoDaAcao = (acao, passo) => {
 const TEXTO_LIGADO = {
   [ESTADO.NA_EQUIPE]: 'NA_EQUIPE',
   [ESTADO.AJUDANDO]: 'AJUDANDO',
+  [ESTADO.NOS_COMENTARIOS]: 'RESPONDENDO',
 };
 
 const aoVoltar = evento => {
@@ -142,6 +145,7 @@ const aoVoltar = evento => {
                 : ''
             "
             :rotulo="
+              rotuloInterruptor ||
               t(ajudante ? `${NS}.INTERRUPTOR_AJUDANTE` : `${NS}.INTERRUPTOR`, {
                 nome,
               })

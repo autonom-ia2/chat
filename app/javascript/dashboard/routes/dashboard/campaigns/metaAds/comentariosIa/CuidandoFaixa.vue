@@ -4,7 +4,7 @@ import { useI18n } from 'vue-i18n';
 import Button from 'dashboard/components-next/button/Button.vue';
 import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
 import { intlLocale } from '../metaAdsHelpers';
-import { linhaDoResultado } from './redes';
+import { resultadoDoPost } from './redes';
 
 // Comentários que viram cliente (#2212): a faixa no topo de "Seus posts", "Cuidando dos comentários de 3 posts". Abre
 // a lista desses posts (cada um leva à tela dele) e tem "Pausar todos", com um toque, como o "Pausar" de cada post.
@@ -166,7 +166,7 @@ const confirmResume = () => {
             >
               {{
                 post.status === 'on'
-                  ? linhaDoResultado(t, post.network, post.results, format)
+                  ? resultadoDoPost(t, post, format)
                   : $t(`${KEY}.BADGE_PAUSED`)
               }}
             </span>

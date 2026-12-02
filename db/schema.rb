@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_12_01_154737) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_02_164500) do
   # These extensions should be enabled to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_stat_statements"
@@ -3674,7 +3674,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_01_154737) do
     t.string "status", default: "on", null: false
     t.jsonb "offer"
     t.text "note"
-    t.text "message", null: false
+    t.text "message"
     t.text "para_quem"
     t.jsonb "button"
     t.jsonb "phrases", default: [], null: false
@@ -3689,7 +3689,11 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_01_154737) do
     t.jsonb "temas", default: [], null: false
     t.string "assunto_proibido"
     t.string "tom"
+    t.bigint "agent_id"
+    t.jsonb "modes", default: ["private"], null: false
+    t.integer "public_answers_count", default: 0, null: false
     t.index ["account_id", "target_kind", "target_id"], name: "idx_crm_meta_ads_comment_cares_target", unique: true
+    t.index ["agent_id"], name: "index_crm_meta_ads_comment_cares_on_agent_id"
     t.index ["created_by_id"], name: "index_crm_meta_ads_comment_cares_on_created_by_id"
     t.index ["inbox_id"], name: "index_crm_meta_ads_comment_cares_on_inbox_id"
     t.index ["post_ids"], name: "index_crm_meta_ads_comment_cares_on_post_ids", using: :gin
@@ -5980,6 +5984,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_01_154737) do
   add_foreign_key "crm_meta_ads_comment_actions", "conversations", on_delete: :nullify
   add_foreign_key "crm_meta_ads_comment_actions", "users", on_delete: :nullify
   add_foreign_key "crm_meta_ads_comment_cares", "accounts", on_delete: :cascade
+  add_foreign_key "crm_meta_ads_comment_cares", "autonomia_agents", column: "agent_id", on_delete: :nullify
   add_foreign_key "crm_meta_ads_comment_cares", "inboxes", on_delete: :cascade
   add_foreign_key "crm_meta_ads_comment_cares", "users", column: "created_by_id", on_delete: :nullify
   add_foreign_key "crm_meta_ads_comment_drafts", "accounts", on_delete: :cascade

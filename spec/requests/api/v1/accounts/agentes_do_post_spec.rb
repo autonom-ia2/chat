@@ -401,6 +401,17 @@ RSpec.describe 'Agentes: os comentários do post', type: :request do
                                                                     Autonomia::Agents::Answerer::FormatoDoComentario::PUBLICO])
       end
 
+      it 'pergunta respondida no próprio comentário (#3306): só a resposta de lá', :aggregate_failures do
+        care.update!(modes: ['comment'])
+        decide('public', 0.9, 'Pergunta sobre cobertura.')
+
+        testar(pergunta: 'Cobre bagagem?')
+
+        expect(response.parsed_body).to eq('status' => 'ready', 'decisao' => 'public', 'motivo' => 'Pergunta sobre cobertura.',
+                                           'escrita' => { 'status' => 'escrito', 'publico' => 'Te mandei no direct!' })
+        expect(chamadas.sole[:formato]).to eq(Autonomia::Agents::Answerer::FormatoDoComentario::SO_NO_COMENTARIO)
+      end
+
       it 'o caso do 03/11: com o "para quem" de preço, "Cobre bagagem?" não é respondido, e nada é escrito' do
         care.update!(para_quem: 'Quem perguntar o preço')
         decide('no_reply', 0.9, 'Pergunta sobre cobertura, não sobre o preço.')

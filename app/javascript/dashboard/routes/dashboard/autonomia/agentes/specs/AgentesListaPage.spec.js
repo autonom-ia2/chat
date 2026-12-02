@@ -832,130 +832,73 @@ describe('AgentesListaPage', () => {
       wrapper.unmount();
     });
 
-    it('"Criar agente" pergunta o tipo antes', async () => {
+    // #3306: quem responde comentários é uma das escolhas da página de criar, não mais uma pergunta antes dela.
+    it('"Criar agente" abre a página de criar', async () => {
       const wrapper = await montar();
 
       await wrapper.get('[data-criar]').trigger('click');
 
-      expect(document.body.querySelector('[data-criar-tipos]')).not.toBeNull();
-      expect(router.push).not.toHaveBeenCalledWith({
-        name: 'autonomia_agents_builder',
-      });
-      wrapper.unmount();
-    });
-
-    it('sem o Seus posts, "Criar agente" segue a criação de hoje (o "Qual post?" vem dele)', async () => {
-      store.state['accounts/isFeatureEnabledonAccount'] = (_id, flag) =>
-        flag === 'meta_ads_comentarios_ia';
-      const wrapper = await montar();
-
-      await wrapper.get('[data-criar]').trigger('click');
-
-      expect(document.body.querySelector('[data-criar-tipos]')).toBeNull();
       expect(router.push).toHaveBeenCalledWith({
         name: 'autonomia_agents_builder',
       });
       wrapper.unmount();
     });
 
-    // #2479: o "Qual post?" também lista os anúncios, com as guardas da tela do cuidado do anúncio.
-    describe('#2479 · anúncios no "Qual post?"', () => {
-      // #2520: sem a gestão (meta_ads_gestao), que não entra na régua dos comentários.
-      const FLAGS_DOS_ANUNCIOS = [
-        'meta_ads_comentarios_ia',
-        'meta_ads_hub',
-        'meta_ads_comentarios_facebook',
-      ];
-
-      beforeEach(() => {
-        window.globalConfig = { CRM_KANBAN_ENABLED: 'true' };
-        estado.veAnuncios = true;
-        doPost.anuncios.mockResolvedValue({
-          data: { anuncios: [{ id: '120', name: 'Seguro', care: null }] },
+    describe('#3306 · o agente que só responde comentários', () => {
+      const bruno = (extra = {}) =>
+        agente(5, {
+          name: 'Bruno',
+          channels_count: 0,
+          so_comentarios: true,
+          tem_onde_trabalhar: true,
+          cuida: [
+            { id: 7, kind: 'post' },
+            { id: 10, kind: 'ad' },
+          ],
+          ...extra,
         });
-      });
-      afterEach(() => {
-        delete window.globalConfig;
-      });
+      const cartoesDePost = wrapper =>
+        wrapper
+          .findAll('[data-post-comentarios]')
+          .map(no => no.attributes('data-kind'));
 
-      it('só com Anúncios: "Criar agente" pergunta o tipo e o anúncio escolhido abre o cuidado dele, voltando para Agentes', async () => {
+      it('os posts dele ficam no cartão dele, e só aparecem separados no filtro', async () => {
+        prepararStore({ agentes: [bruno()] });
         store.state['accounts/isFeatureEnabledonAccount'] = (_id, flag) =>
-          FLAGS_DOS_ANUNCIOS.includes(flag);
+          flag === 'meta_ads_comentarios_ia';
+        store.state.getCurrentAccountId = 1;
         const wrapper = await montar();
 
-        await wrapper.get('[data-criar]').trigger('click');
-        document.body.querySelector('[data-criar-tipo="post"]').click();
-        await flushPromises();
-        expect(document.body.querySelector('[data-criar-fontes]')).toBeNull();
-        document.body.querySelector('[data-criar-anuncio="120"]').click();
-        await flushPromises();
-
-        expect(router.push).toHaveBeenCalledWith({
-          name: 'campaigns_meta_ads_cuidar',
-          params: { adId: '120' },
-          query: { de: 'agentes' },
-        });
+        expect(cartoesDePost(wrapper)).toEqual(['post', 'ad']);
+        await wrapper.get('[data-filtro-chip="posts"]').trigger('click');
+        expect(cartoesDePost(wrapper)).toHaveLength(4);
         wrapper.unmount();
       });
 
-      it('com posts e anúncios, o chip aparece; o post escolhido também volta para Agentes', async () => {
-        store.state['accounts/isFeatureEnabledonAccount'] = (_id, flag) =>
-          [
-            ...FLAGS_DOS_ANUNCIOS,
-            'seus_posts',
-            'seus_posts_comentarios',
-          ].includes(flag);
+      it('quem não vê os posts e toca em "esperando você" vai para a página dele, não para uma lista vazia', async () => {
+        doPost.list.mockRejectedValue(new Error('403'));
+        doPost.get.mockRejectedValue({ response: { status: 403 } });
+        prepararStore({ agentes: [bruno()] });
         const wrapper = await montar();
 
-        await wrapper.get('[data-criar]').trigger('click');
-        document.body.querySelector('[data-criar-tipo="post"]').click();
-        await flushPromises();
-
-        expect(
-          document.body.querySelector('[data-criar-fontes]')
-        ).not.toBeNull();
-        document.body.querySelector('[data-criar-post="1790"]').click();
-        await flushPromises();
-        expect(router.push).toHaveBeenCalledWith({
-          name: 'seus_posts_cuidar',
-          params: { postId: '1790' },
-          query: { perfil: 'instagram-3', de: 'agentes' },
+        await wrapper.get('[data-esperando]').trigger('click');
+        expect(router.push).toHaveBeenLastCalledWith({
+          name: 'autonomia_agent_panel',
+          params: { agentId: 5 },
         });
+        expect(wrapper.find('[data-esperando]').exists()).toBe(true);
         wrapper.unmount();
       });
 
-      it.each([
-        [
-          'sem o CRM',
-          () => {
-            delete window.globalConfig;
-          },
-        ],
-        [
-          'sem ver Anúncios',
-          () => {
-            estado.veAnuncios = false;
-          },
-        ],
-        [
-          'sem a flag dos comentários de nenhuma rede',
-          () => {
-            store.state['accounts/isFeatureEnabledonAccount'] = (_id, flag) =>
-              FLAGS_DOS_ANUNCIOS.slice(0, 2).includes(flag);
-          },
-        ],
-      ])('%s, só com Anúncios: a criação de hoje', async (_caso, tirar) => {
+      it('parado, os posts ligados dele não contam como cuidados', async () => {
+        prepararStore({ agentes: [bruno({ status: 'paused' })] });
         store.state['accounts/isFeatureEnabledonAccount'] = (_id, flag) =>
-          FLAGS_DOS_ANUNCIOS.includes(flag);
-        tirar();
+          flag === 'meta_ads_comentarios_ia';
+        store.state.getCurrentAccountId = 1;
         const wrapper = await montar();
 
-        await wrapper.get('[data-criar]').trigger('click');
-
-        expect(document.body.querySelector('[data-criar-tipos]')).toBeNull();
-        expect(router.push).toHaveBeenCalledWith({
-          name: 'autonomia_agents_builder',
-        });
+        // Dos três ligados, dois são dele.
+        expect(wrapper.vm.cuidando).toBe(1);
         wrapper.unmount();
       });
     });

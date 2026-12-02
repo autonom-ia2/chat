@@ -625,7 +625,9 @@
         "FALTA_TERMINAR": "Not finished",
         "COTACAO": "Quotes",
         "NA_EQUIPE": "On the team",
-        "AJUDANDO": "Helping"
+        "AJUDANDO": "Helping",
+        "NOS_COMENTARIOS": "On comments",
+        "RESPONDENDO": "Replying"
       },
       "ESCREVER": {
         "TITULO": "Write your agent's instructions",
@@ -684,6 +686,10 @@
           "CONECTAR": {
             "TITULO": "I already have an agent in another system",
             "TEXTO": "Connect an agent that was built in another system. New conversations go to it."
+          },
+          "COMENTARIOS": {
+            "TITULO": "Reply to the comments on my posts",
+            "TEXTO": "Replies to whoever comments on the post you choose. Doesn't chat in private."
           }
         },
         "COMO": {
@@ -976,7 +982,12 @@
         "CONTINUAR_ARIA": "Continue {nome}",
         "MAIS_OPCOES": "More options for {nome}",
         "EXCLUIR_RASCUNHO": "Delete draft",
-        "RECEBE_EM": "Receives when someone hands over in: {caixas}"
+        "RECEBE_EM": "Receives when someone hands over in: {caixas}",
+        "CUIDA": "Takes care of {alvos}.",
+        "CUIDA_POSTS": "no posts | 1 post | {n} posts",
+        "CUIDA_ANUNCIOS": "no ads | 1 ad | {n} ads",
+        "CUIDA_DOIS": "{posts} and {anuncios}",
+        "COMENTARIOS_SEM_POST": "Not taking care of any post right now. Tap to choose one."
       },
       "EXCLUIR": {
         "TITULO": "Delete this draft?",
@@ -3108,8 +3119,8 @@
       },
       "CARTAO": {
         "ESPERANDO": "None waiting for you | 1 waiting for you | {n} waiting for you",
-        "USA": "Uses what {nome} knows.",
-        "USA_DOIS": "Uses what {um} and {outro} know.",
+        "USA": "Who replies: {nome}.",
+        "USA_DOIS": "Who replies: {um} and {outro}.",
         "SEM_PORTA": "No agent to write: I use the fixed phrases.",
         "LENDO": "Reading the post…",
         "SEM_LEGENDA": "No caption",
@@ -3120,17 +3131,7 @@
         "FALTOU_REDE": "Missing the {rede} comments: I couldn't read them."
       },
       "CRIAR": {
-        "TITULO": "Create agent",
         "QUAL_POST": "Which post?",
-        "VOLTAR": "Back",
-        "ATENDER": {
-          "TITULO": "Answer conversations",
-          "TEXTO": "Answers your customers on WhatsApp, Instagram and your website."
-        },
-        "POST": {
-          "TITULO": "Take care of the comments on a post or ad",
-          "TEXTO": "I read every comment and answer for you."
-        },
         "COMENTARIOS": "No comments | 1 comment | {n} comments",
         "PERFIL": "Which profile?",
         "LENDO": "Reading your posts…",
@@ -3153,7 +3154,15 @@
           "CUIDANDO": "The AI already takes care of it",
           "PAUSADO": "Paused"
         },
-        "SEM_ACESSO": "You don't have access to the posts. Ask the account admin."
+        "SEM_ACESSO": "You don't have access to the posts. Ask the account admin.",
+        "SEM_REDE": {
+          "TITULO": "First, connect where your posts are",
+          "TEXTO": "It takes a few minutes. Then open Agents again to choose the post.",
+          "INSTAGRAM": "Connect Instagram",
+          "FACEBOOK": "Connect Facebook",
+          "PECA": "Ask an admin to connect Instagram or Facebook."
+        },
+        "ESCOLHA_UM": "Choose one to start. You can add others later."
       },
       "PAGINA": {
         "VER_POST": "See the post",
@@ -3201,9 +3210,7 @@
           "SEM_AGENTE": "With no agent on the inbox, nobody reads the file. Create an agent first.",
           "ERRO_TIRAR": "I couldn't remove the file. Try again.",
           "ERRO_LISTA": "I can't see this post's files right now.",
-          "DEPOIS_DE_LIGAR": "Once it's on, you attach it here or in Agents → What it knows.",
-          "ANEXAR_AGORA": "Attach now",
-          "AVISO_AGORA": "Got a file just for this post or ad (chart, delivery time, rules)? Attach it now. It takes a few minutes to read: the first comments are answered without it."
+          "ANEXAR_AGORA": "File for me to read"
         }
       },
       "TESTAR": {
@@ -3242,13 +3249,15 @@
           "sem_certeza": "It stays with you: I wasn't sure what to do",
           "no_private": "It stays with you: this Page can't send private messages yet",
           "kept_for_owner": "It stays with you: you still need to say who gets the private message",
-          "nao_sei": "It stays with you: it was a case for a private message, but I don't know how to answer it"
+          "nao_sei": "It stays with you: it was a case for a private message, but I don't know how to answer it",
+          "public": "I reply in the comment itself",
+          "nao_sei_no_comentario": "It stays with you: I don't know how to answer this"
         }
       },
       "COMENTARIOS": {
         "TITULO": "Comments",
         "TEXTO": "The ones I replied to and the ones waiting for you.",
-        "RESPONDIDOS": "in private",
+        "RESPONDIDOS": "replied",
         "ESPERANDO": "waiting for you",
         "NAO_RESPONDO": "not replying",
         "RESPONDIDOS_TEXTO": "People who got a private message from me, newest first.",
@@ -3257,7 +3266,88 @@
         "NENHUM": "Nothing here for now.",
         "SEM_LEITURA": "Couldn't read the comments right now. Try again in a moment.",
         "RESPONDEU": "Replied to the message",
-        "VER_CONVERSA_DE": "See the conversation with {contato}"
+        "VER_CONVERSA_DE": "See the conversation with {contato}",
+        "NO_COMENTARIO": "No questions answered in the comment. | 1 question answered in the comment itself. | {n} questions answered in the comment itself."
+      },
+      "SO_COMENTARIOS": {
+        "VOLTAR": "Back",
+        "PASSO": "Create the agent · {n} of 2",
+        "PASSO_ANTERIOR": "Previous step",
+        "SABER": {
+          "TITULO": "What else do I need to know?",
+          "TEXTO": "I already read the post on my own. If there's nothing else, leave it blank.",
+          "TEXTO_ANUNCIO": "I already read the ad on my own. If there's nothing else, leave it blank.",
+          "EXEMPLO": "E.g.: We serve Campinas and the area around it. Visits are by appointment. The project is ready in 30 days.",
+          "ARQUIVO": "Attach a file",
+          "ARQUIVO_DICA": "Common questions, sizes, delivery times.",
+          "TIRAR": "Remove {nome}",
+          "NAO_SABE": "What I don't know, I don't make up: it stays with you.",
+          "SEGUIR": "See how I reply",
+          "LENDO": "Writing the replies…",
+          "LENDO_ARQUIVO": "Reading the file…",
+          "FALTA": "You still need to tell me: {pergunta}",
+          "ERRO": "I couldn't write the replies right now.",
+          "ERRO_GARANTIA": "What you wrote is still here."
+        },
+        "VER": {
+          "TITULO": "I would reply like this",
+          "TEXTO": "These are comments from your post. Nothing was published.",
+          "TEXTO_ANUNCIO": "These are comments from your ad. Nothing was published.",
+          "TEXTO_INVENTADO": "There are no comments here yet. These two are just examples. Nothing was published.",
+          "SELO": "I reply here",
+          "SELO_FICA": "Stays with you",
+          "FICA": "I don't know the answer yet.",
+          "CONTAR": "Tell me the answer",
+          "NOME": "What name do you want to give me?",
+          "NOME_DICA": "Only your team sees this name.",
+          "NOME_PADRAO": "Comments agent",
+          "CRIAR": "Create and continue",
+          "CRIANDO": "Creating…",
+          "CRIAR_E_LIGAR": "Create and turn on",
+          "AO_LIGAR": "Once on, I reply to the new comments. You can pause whenever you want.",
+          "AINDA_NAO": "I'm not replying to anyone yet. You turn me on at the end.",
+          "ERRO": "I couldn't create the agent right now.",
+          "ERRO_GARANTIA": "What you wrote is still here.",
+          "ALGUEM": "Someone asks",
+          "PERGUNTAS": {
+            "ONDE": "Do you serve my city?",
+            "PRAZO": "How long does it take?"
+          },
+          "ARQUIVO_DEPOIS": "I couldn't read your file right now. These replies are without it. Once created, I'll try again."
+        },
+        "PAGINA": {
+          "ONDE": "Only takes care of comments.",
+          "ONDE_TITULO": "Where it replies",
+          "ESCOLHER": "Choose a post",
+          "OUTRO": "Take care of another post",
+          "SEM_POST": "{nome} isn't taking care of any post right now. Choose a post to start.",
+          "PARADO": "{nome} isn't replying right now. Comments stay with you until you turn it back on.",
+          "SABE_TITULO": "What it knows",
+          "SABE_VAZIO": "Only what's in each post.",
+          "SABE_MUDAR": "Change",
+          "PRIVADO_TITULO": "Private conversations",
+          "PRIVADO": "{nome} doesn't chat in private. On the posts where you check “I send a DM”, it only sends the message you wrote.",
+          "POSTS_PAUSADOS": "{nome}'s posts are paused. Open one of them to take care again.",
+          "INTERRUPTOR": "{nome} replying to comments",
+          "EXCLUIR": "{nome} stops replying now and leaves the list. The comments on the posts stay with you. This can't be undone."
+        },
+        "MUDAR": {
+          "TITULO": "What {nome} knows",
+          "TEXTO": "Write as if you were explaining it to someone new on your team.",
+          "SALVAR": "Save",
+          "SALVO": "Done, I saved it.",
+          "ARQUIVO_RUIM": "I couldn't use this file. Send another one."
+        },
+        "INTERRUPTOR": {
+          "VOLTOU": "{nome} is replying to comments again.",
+          "VOLTAR_ERRO": "Could not start replying again.",
+          "PARAR_TITULO": "Stop {nome}?",
+          "PARAR_TEXTO": "New comments stay with you. You can turn it back on anytime.",
+          "PARAR_CONFIRMAR": "Stop replying",
+          "PARAR_ERRO": "Could not stop right now.",
+          "PARAR_ERRO_GARANTIA": "{nome} keeps replying.",
+          "PARAR_FEITO": "{nome} stopped replying. You can turn it back on anytime."
+        }
       }
     },
     "VITRINE": {
