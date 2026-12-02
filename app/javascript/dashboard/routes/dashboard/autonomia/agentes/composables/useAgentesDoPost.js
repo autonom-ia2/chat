@@ -125,18 +125,20 @@ export function useAgentesDoPost() {
   const cuidados = ref([]);
   const carregado = ref(false);
 
-  // Falha (rede, 403, 404 sem a flag): a lista de Agentes segue sem os cartões dos posts.
+  // Falha (rede, 403, 404 sem a flag): a lista de Agentes segue sem os cartões dos posts. Devolve se leu.
   const carregar = async () => {
     if (!ligada.value) {
       cuidados.value = [];
       carregado.value = true;
-      return;
+      return false;
     }
     try {
       const { data } = await AgentesDoPostAPI.list();
       cuidados.value = data.cuidados || [];
+      return true;
     } catch {
       cuidados.value = [];
+      return false;
     } finally {
       carregado.value = true;
     }

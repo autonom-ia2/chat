@@ -89,6 +89,16 @@ RSpec.describe 'Criar o agente que só responde comentários', type: :request do
                                               message: a_string_including('projeto de decoração'), phrases: include('Te chamei no privado 😊'))
     end
 
+    it 'sem mandar o assunto, fica o que o dono já tinha escrito; em branco, sai', :aggregate_failures do
+      cuidado = create(:crm_meta_ads_comment_care, account: account, target_id: post_id, inbox: canal.inbox, assunto_proibido: 'reembolso')
+
+      enviar(dados.except(:assunto_proibido))
+      expect(cuidado.reload.assunto_proibido).to eq('reembolso')
+
+      enviar(dados.merge(assunto_proibido: ''))
+      expect(cuidado.reload.assunto_proibido).to be_nil
+    end
+
     it 'tudo ou nada: o post que não liga não deixa agente criado', :aggregate_failures do
       enviar(dados.merge(assunto_proibido: 'a' * (Crm::MetaAdsCommentCare::FRASE_DO_DONO_LIMIT + 1), arquivo: arquivo))
 
@@ -184,16 +194,27 @@ RSpec.describe 'Criar o agente que só responde comentários', type: :request do
       stub_request(:get, %r{#{ig}/#{post_id}\?.*fields=caption}).to_return(status: 200, headers: json, body: { caption: 'Sala pequena' }.to_json)
     end
 
-    def ensaiar(extra = {})
-      enviar({ perfil: perfil, texto: 'Atendemos Campinas.', perguntas: ['Vocês atendem onde?'] }.merge(extra), para: "#{rota}/ensaio")
+    def pedir(extra = {}, pessoa: admin)
+      dados = { perfil: perfil, texto: 'Atendemos Campinas.', perguntas: ['Vocês atendem onde?'] }.merge(extra)
+      enviar(dados, pessoa: pessoa, para: "#{rota}/ensaio")
+      response.parsed_body
+    end
+
+    # O pedido volta na hora; quem chama a IA é o job, e a tela lê o resultado.
+    def ensaiar(extra = {}, pessoa: admin)
+      pedido = pedir(extra, pessoa: pessoa)
+      expect(response).to have_http_status(:accepted)
+      expect(corpos).to be_empty
+      Crm::Ai::InteractiveJob.perform_now(pedido['id'])
+      get pedido['poll_url'], headers: pessoa.create_new_auth_token
+      response.parsed_body['result']
     end
 
     it 'mostra como o agente de verdade responderia, com o texto e o arquivo, sem gravar nada', :aggregate_failures do
-      ensaiar(arquivo: arquivo)
+      resultado = ensaiar(arquivo: arquivo)
 
-      expect(response).to have_http_status(:ok)
-      expect(response.parsed_body).to eq(
-        'status' => 'ready', 'do_post' => true, 'arquivo_lido' => true,
+      expect(resultado).to eq(
+        'status' => 'ready', 'do_post' => true, 'arquivo_lido' => true, 'assunto_proibido' => '',
         'exemplos' => [{ 'author' => 'pessoa.exemplo', 'text' => 'Atendem em Campinas?', 'network' => 'instagram',
                          'answer' => 'Atendemos sim, Campinas inteira!' }]
       )
@@ -202,26 +223,38 @@ RSpec.describe 'Criar o agente que só responde comentários', type: :request do
     end
 
     it 'o arquivo que não dá para ler na hora não impede o ensaio, e a tela fica sabendo' do
-      ensaiar(arquivo: arquivo('catalogo.pdf', 'isto não é um PDF', 'application/pdf'))
+      resultado = ensaiar(arquivo: arquivo('catalogo.pdf', 'isto não é um PDF', 'application/pdf'))
 
-      expect(response.parsed_body).to include('status' => 'ready', 'arquivo_lido' => false)
+      expect(resultado).to include('status' => 'ready', 'arquivo_lido' => false)
+    end
+
+    it 'vale o assunto que o dono já tinha escrito no post, e a tela fica sabendo qual é', :aggregate_failures do
+      create(:crm_meta_ads_comment_care, account: account, target_id: post_id, inbox: canal.inbox, assunto_proibido: 'reembolso')
+
+      expect(ensaiar['assunto_proibido']).to eq('reembolso')
+      expect(corpos.sole.to_json).to include('reembolso')
+    end
+
+    it 'quem não é administrador também lê o resultado; quem perdeu a chave no meio, não', :aggregate_failures do
+      pessoa = pessoa_com('posts_manage', 'autonomia_manage')
+      expect(ensaiar(pessoa: pessoa)).to include('status' => 'ready')
+
+      pedido = pedir(pessoa: pessoa)
+      CustomRole.find_by(name: 'posts_manage autonomia_manage').update!(permissions: %w[posts_manage])
+      get pedido['poll_url'], headers: pessoa.create_new_auth_token
+      expect(response).to have_http_status(:unauthorized)
     end
 
     it 'post sem pergunta: responde às perguntas de exemplo da tela' do
       stub_post([])
 
-      ensaiar
-
-      expect(response.parsed_body).to include('do_post' => false, 'exemplos' => [a_hash_including('text' => 'Vocês atendem onde?')])
+      expect(ensaiar).to include('do_post' => false, 'exemplos' => [a_hash_including('text' => 'Vocês atendem onde?')])
     end
 
     it 'sem a chave de IA da própria conta, diz o motivo e não chama a IA', :aggregate_failures do
       chave_da(:system)
 
-      ensaiar
-
-      expect(response).to have_http_status(:unprocessable_content)
-      expect(response.parsed_body).to eq('error' => 'sem_chave')
+      expect(ensaiar).to include('status' => 'sem_chave')
       expect(corpos).to be_empty
     end
   end

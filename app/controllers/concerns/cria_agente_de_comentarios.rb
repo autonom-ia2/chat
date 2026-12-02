@@ -2,16 +2,18 @@
 # (SeusPostsCuidadoController e Crm::MetaAdsCuidadoController), com as guardas dele: as flags, a chave de mudar, o alvo ser da
 # conta e a pessoa ver a caixa. Some a de criar agente: administrador ou `autonomia_manage`, e os agentes ligados na conta.
 #
-# POST …/cuidado/agente/ensaio  texto, assunto_proibido, perguntas[], arquivo → { status: 'ready', do_post, exemplos,
-#      arquivo_lido }: como ele responderia (Ensaio), sem gravar nada. O que não está pronto é 422 com o código.
+# POST …/cuidado/agente/ensaio  texto, assunto_proibido, perguntas[], arquivo → 202 com poll_url (EnsaioNaFila): { status,
+#      do_post, exemplos, arquivo_lido, assunto_proibido }, como ele responderia, sem gravar nada. `status` diferente de
+#      'ready' é o motivo de não haver exemplos. Sem `assunto_proibido`, nas duas rotas, vale o que o dono já escreveu.
 # POST …/cuidado/agente         nome, texto, arquivo, ligar, assunto_proibido → 201 { agente: { id, name }, ligou }. Com
 #      `ligar`, o post já fica com ele, só no comentário (CriarAgente: tudo ou nada).
 #
-# Quem inclui tem `ensure_manage`, `painel`, `fonte`, `audit_care!`, `render_error_code` e recusa com Painel::Error.
+# Quem inclui tem `ensure_manage`, `painel`, `fonte`, `alvo` e `audit_care!`, e recusa com Painel::Error.
 module CriaAgenteDeComentarios
   extend ActiveSupport::Concern
+  include DeferInteractiveAi
 
-  ARQUIVO = Crm::MetaAds::ComentariosIa::CriarAgente
+  CRIAR = Crm::MetaAds::ComentariosIa::CriarAgente
 
   included do
     before_action :ensure_pode_criar_agente, only: [:ensaiar_agente, :criar_agente]
@@ -19,18 +21,17 @@ module CriaAgenteDeComentarios
 
   def ensaiar_agente
     arquivo = arquivo_do_agente
-    lido = arquivo && ARQUIVO.texto(arquivo)
-    resultado = Crm::MetaAds::ComentariosIa::Ensaio.new(fonte: fonte, agente: novo_agente, material: lido, perguntas: perguntas,
-                                                        assunto_proibido: do_agente(:assunto_proibido)).call
-    return render_error_code(resultado[:status]) unless resultado[:status] == 'ready'
-
-    render json: resultado.merge(arquivo_lido: arquivo.nil? || lido.present?)
+    lido = arquivo && CRIAR.texto(arquivo, Current.account)
+    defer_interactive_ai(Crm::MetaAds::ComentariosIa::EnsaioNaFila::OPERACAO,
+                         { alvo: alvo, inbox_ids: fonte.redes.values.pluck(:inbox_id), texto: do_agente(:texto), material: lido,
+                           arquivo_lido: arquivo.nil? || lido.present?, perguntas: perguntas,
+                           assunto_proibido: assunto_proibido || painel.cuidado&.assunto_proibido.to_s })
   end
 
   def criar_agente
     ligar = ActiveModel::Type::Boolean.new.cast(params[:ligar]) == true
-    agente = Crm::MetaAds::ComentariosIa::CriarAgente.new(agente: novo_agente, arquivo: arquivo_do_agente)
-                                                     .call(painel: (painel if ligar), assunto_proibido: do_agente(:assunto_proibido))
+    agente = CRIAR.montar(account: Current.account, user: Current.user, nome: do_agente(:nome), texto: do_agente(:texto))
+    CRIAR.new(agente: agente, arquivo: arquivo_do_agente).call(painel: (painel if ligar), assunto_proibido: assunto_proibido)
     audit_care!('save') if ligar
     render json: { agente: { id: agente.id, name: agente.name }, ligou: ligar }, status: :created
   end
@@ -45,18 +46,6 @@ module CriaAgenteDeComentarios
     ensure_manage
   end
 
-  # O mesmo no ensaio e na criação, para a resposta que a pessoa viu ser a que vai sair. Como o agente escrito à mão
-  # (AgentsController): a instrução é do dono e o andaime é o do modo manual.
-  def novo_agente
-    papel = { 'papel' => Autonomia::Agents::Agent::PAPEL_COMENTARIOS,
-              'base' => Autonomia::Agents::PromptParts::SegmentoDoAgente.marca(Current.account) }.compact
-    Autonomia::Agents::Agent.new(
-      account: Current.account, created_by: Current.user, name: do_agente(:nome).strip, agent_type: 'custom', mode: :manual,
-      actuation: :external, status: :active, enabled: true, instruction: do_agente(:texto).strip.presence, config: papel,
-      scaffold: Api::V1::Accounts::Autonomia::AgentsController::MANUAL_SCAFFOLD
-    )
-  end
-
   def agente_params
     @agente_params ||= params.permit(:nome, :texto, :assunto_proibido, perguntas: [])
   end
@@ -66,6 +55,11 @@ module CriaAgenteDeComentarios
     raise Crm::MetaAds::ComentariosIa::Painel::Error, "invalid_#{campo}" if params.key?(campo) && !agente_params.key?(campo)
 
     agente_params[campo].to_s
+  end
+
+  # nil quando o campo não veio.
+  def assunto_proibido
+    do_agente(:assunto_proibido) if params.key?(:assunto_proibido)
   end
 
   def perguntas
@@ -82,6 +76,6 @@ module CriaAgenteDeComentarios
   end
 
   def arquivo_aceito?(arquivo)
-    ARQUIVO::TIPOS.include?(ARQUIVO.tipo(arquivo)) && arquivo.size <= Autonomia::Agents::Source::MAX_FILE_BYTES
+    CRIAR::TIPOS.include?(CRIAR.tipo(arquivo)) && arquivo.size <= Autonomia::Agents::Source::MAX_FILE_BYTES
   end
 end

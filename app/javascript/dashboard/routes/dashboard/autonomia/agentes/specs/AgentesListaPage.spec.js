@@ -875,6 +875,21 @@ describe('AgentesListaPage', () => {
         wrapper.unmount();
       });
 
+      it('quem não vê os posts e toca em "esperando você" vai para a página dele, não para uma lista vazia', async () => {
+        doPost.list.mockRejectedValue(new Error('403'));
+        doPost.get.mockRejectedValue({ response: { status: 403 } });
+        prepararStore({ agentes: [bruno()] });
+        const wrapper = await montar();
+
+        await wrapper.get('[data-esperando]').trigger('click');
+        expect(router.push).toHaveBeenLastCalledWith({
+          name: 'autonomia_agent_panel',
+          params: { agentId: 5 },
+        });
+        expect(wrapper.find('[data-esperando]').exists()).toBe(true);
+        wrapper.unmount();
+      });
+
       it('parado, os posts ligados dele não contam como cuidados', async () => {
         prepararStore({ agentes: [bruno({ status: 'paused' })] });
         store.state['accounts/isFeatureEnabledonAccount'] = (_id, flag) =>

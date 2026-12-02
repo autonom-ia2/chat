@@ -24,8 +24,9 @@ const passo = ref('saber');
 const texto = ref('');
 const arquivo = ref(null);
 const arquivoErrado = ref('');
-// O assunto que a pessoa quer responder pessoalmente: vai no cuidado do post, não no que o agente sabe.
-const assunto = ref('');
+// O assunto que a pessoa quer responder pessoalmente: vai no cuidado do post, não no que o agente sabe. Nulo até a
+// primeira resposta, que traz o que ela já tinha escrito no post.
+const assunto = ref(null);
 const nome = ref(t(`${KEY}.VER.NOME_PADRAO`));
 const post = ref(null);
 const ensaio = ref(null);
@@ -144,7 +145,7 @@ const dados = () => ({
   nome: nome.value.trim(),
   texto: texto.value,
   arquivo: arquivo.value,
-  assuntoProibido: assunto.value.trim(),
+  assuntoProibido: assunto.value?.trim(),
 });
 const verComoResponde = async () => {
   if (escrevendo.value) return;
@@ -156,11 +157,16 @@ const verComoResponde = async () => {
       ...dados(),
       perguntas: PERGUNTAS.map(chave => t(`${KEY}.VER.PERGUNTAS.${chave}`)),
     });
+    if (data.status !== 'ready') {
+      semChave.value = data.status === 'sem_chave';
+      falhou.value = 'saber';
+      return;
+    }
     ensaio.value = data;
+    assunto.value ??= data.assunto_proibido;
     faltaContar.value = '';
     passo.value = 'ver';
-  } catch (erro) {
-    semChave.value = erro?.response?.data?.error === 'sem_chave';
+  } catch {
     falhou.value = 'saber';
   } finally {
     escrevendo.value = false;
@@ -177,7 +183,7 @@ const podeCriar = computed(
   () =>
     !escrevendo.value &&
     !!nome.value.trim() &&
-    assunto.value.trim().length <= FRASE_DO_DONO_LIMIT
+    (assunto.value || '').trim().length <= FRASE_DO_DONO_LIMIT
 );
 const criar = async () => {
   if (criando.value || !podeCriar.value) return;

@@ -391,6 +391,14 @@ describe('CriarEmPassos (#3219)', () => {
 
       expect(router.push.mock.lastCall[0].query.volta).not.toContain('modos');
     });
+
+    it('sem saber se o post já tem cuidado, não marca nada por conta própria', async () => {
+      posts.list.mockRejectedValue(new Error('500'));
+      comComentarios();
+      await escolherOPost();
+
+      expect(router.push.mock.lastCall[0].query.volta).not.toContain('modos');
+    });
   });
 
   describe('passo 2 · como começar', () => {

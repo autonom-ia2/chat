@@ -9,6 +9,7 @@ import AgenteBotao from '../AgenteBotao.vue';
 import CriarTipoDeAgente from '../criar/CriarTipoDeAgente.vue';
 import { useCuidarDoPost } from '../../composables/useCuidarDoPost';
 import { TRABALHANDO } from '../../utils/estadoDoAgente';
+import { precisaDeVoce } from '../../utils/estadoDoMaterial';
 import { nomeDaFonte } from '../../utils/pagina';
 
 // #3306 — a página do agente que só responde comentários: de que posts ele cuida e o que ele sabe. Não fala de canal nem
@@ -139,13 +140,20 @@ const alternar = querLigar => {
           v-for="fonte in fontes"
           :key="fonte.id"
           data-arquivo
-          class="flex items-center gap-2 m-0 mt-1 text-sm font-medium text-n-slate-12"
+          class="flex flex-wrap items-center gap-2 m-0 mt-1 text-sm font-medium text-n-slate-12"
         >
           <span
             class="i-lucide-paperclip size-4 shrink-0 text-n-slate-11"
             aria-hidden="true"
           />
           {{ nomeDaFonte(fonte) }}
+          <span
+            v-if="precisaDeVoce(fonte)"
+            data-arquivo-ruim
+            class="text-n-ruby-11"
+          >
+            {{ t('AGENTS.AGENTE_DO_POST.SO_COMENTARIOS.MUDAR.ARQUIVO_RUIM') }}
+          </span>
         </p>
       </div>
       <AgenteBotao

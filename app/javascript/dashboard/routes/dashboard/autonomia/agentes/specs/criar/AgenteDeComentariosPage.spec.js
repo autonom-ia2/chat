@@ -38,6 +38,7 @@ const ENSAIO = {
   status: 'ready',
   do_post: true,
   arquivo_lido: true,
+  assunto_proibido: 'reembolso',
   exemplos: [
     {
       author: 'carla',
@@ -106,10 +107,10 @@ describe('AgenteDeComentariosPage (#3306)', () => {
       nome: `${KEY}.VER.NOME_PADRAO`,
       texto: 'Atendemos Campinas.',
       arquivo,
-      assuntoProibido: '',
     };
     expect(api.ensaiarAgente).toHaveBeenCalledWith(ALVO, {
       ...enviado,
+      assuntoProibido: undefined,
       perguntas: [`${KEY}.VER.PERGUNTAS.ONDE`, `${KEY}.VER.PERGUNTAS.PRAZO`],
     });
     const exemplos = wrapper.findAll('[data-exemplo]');
@@ -118,8 +119,10 @@ describe('AgenteDeComentariosPage (#3306)', () => {
     expect(exemplos[1].find('[data-fica]').exists()).toBe(true);
 
     await enviar(wrapper);
+    // O assunto que o dono já tinha escrito no post vem com as respostas e não se perde.
     expect(api.criarAgente).toHaveBeenCalledWith(ALVO, {
       ...enviado,
+      assuntoProibido: 'reembolso',
       ligar: true,
     });
     expect(router.replace).toHaveBeenCalledWith({
@@ -178,9 +181,7 @@ describe('AgenteDeComentariosPage (#3306)', () => {
   });
 
   it('falhou: diz, guarda o que a pessoa escreveu e tenta de novo', async () => {
-    api.ensaiarAgente.mockRejectedValueOnce({
-      response: { status: 422, data: { error: 'sem_chave' } },
-    });
+    api.ensaiarAgente.mockResolvedValueOnce({ data: { status: 'sem_chave' } });
     const wrapper = await montar();
     await wrapper.get('[data-saber]').setValue('Atendemos Campinas.');
     await enviar(wrapper);

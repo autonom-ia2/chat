@@ -60,14 +60,18 @@ describe('#ComentariosIaAPI', () => {
       perguntas: ['Vocês atendem?', 'Demora?'],
       arquivo,
     });
-    comentariosIa.criarAgente(ad, { nome: 'Bruno', texto: 'Oi', ligar: true });
+    comentariosIa.criarAgente(ad, {
+      nome: 'Bruno',
+      texto: 'Oi',
+      assuntoProibido: '',
+      ligar: true,
+    });
 
     const [ensaio, criacao] = axiosMock.post.mock.calls;
     expect(ensaio[0]).toBe(`${postBase}/cuidado/agente/ensaio`);
     expect(ensaio[2]).toEqual({ params: { perfil: 'instagram-7' } });
     expect([...ensaio[1].entries()]).toEqual([
       ['texto', ''],
-      ['assunto_proibido', ''],
       ['perguntas[]', 'Vocês atendem?'],
       ['perguntas[]', 'Demora?'],
       ['arquivo', arquivo],

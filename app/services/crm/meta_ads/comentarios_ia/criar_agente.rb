@@ -19,20 +19,33 @@ class Crm::MetaAds::ComentariosIa::CriarAgente
       upload.rewind
     end
   end
-  Fonte = Struct.new(:file, :reference, :source_type)
+  Fonte = Struct.new(:file, :reference, :source_type, :account)
 
   def self.tipo(upload)
     File.extname(upload.original_filename.to_s).delete_prefix('.').downcase
   end
 
-  # O texto do arquivo, para o ensaio antes de criar. nil quando não dá para ler na hora (o PDF só de imagem): depois de
-  # criado, a base o lê com calma.
-  def self.texto(upload)
-    fonte = Fonte.new(Enviado.new(upload), upload.original_filename, tipo(upload))
+  # O agente ainda não gravado. O mesmo no ensaio e na criação, para a resposta que a pessoa viu ser a que vai sair. Como o
+  # agente escrito à mão (AgentsController): a instrução é do dono e o andaime é o do modo manual.
+  def self.montar(account:, user:, texto:, nome: '')
+    papel = { 'papel' => Autonomia::Agents::Agent::PAPEL_COMENTARIOS,
+              'base' => Autonomia::Agents::PromptParts::SegmentoDoAgente.marca(account) }.compact
+    Autonomia::Agents::Agent.new(
+      account: account, created_by: user, name: nome.strip, agent_type: 'custom', mode: :manual, actuation: :external, status: :active,
+      enabled: true, instruction: texto.strip.presence, config: papel,
+      scaffold: Api::V1::Accounts::Autonomia::AgentsController::MANUAL_SCAFFOLD
+    )
+  end
+
+  # O texto do arquivo, para o ensaio antes de criar, até onde ele usa. nil quando não dá para ler na hora (o PDF só de
+  # imagem, o arquivo com defeito): depois de criado, a base tenta com calma, e a página do agente diz se não conseguiu.
+  def self.texto(upload, account)
+    fonte = Fonte.new(Enviado.new(upload), upload.original_filename, tipo(upload), account)
     processadores = Autonomia::Agents::Knowledge::Processors
     texto = fonte.source_type == 'pdf' ? processadores::Pdf.new(fonte, ocr: false).extract : processadores::Dispatcher.for(fonte).extract
-    texto.to_s.strip.presence
-  rescue Autonomia::Agents::Knowledge::Processors::Base::ExtractionError
+    texto.to_s.strip.first(Autonomia::Agents::Config::MAX_DOCUMENT_CHARS).presence
+  rescue StandardError => e
+    Rails.logger.warn("[comentarios_ia] arquivo do ensaio nao lido account=#{account.id} tipo=#{tipo(upload)} #{e.class.name}")
     nil
   end
 
@@ -42,7 +55,7 @@ class Crm::MetaAds::ComentariosIa::CriarAgente
     @arquivo = arquivo
   end
 
-  # painel: o do post ou anúncio (Painel), para já ligar; nil só cria.
+  # painel: o do post ou anúncio (Painel), para já ligar; nil só cria. assunto_proibido: nil deixa o que o dono já escreveu.
   def call(painel: nil, assunto_proibido: nil)
     material = ActiveRecord::Base.transaction do
       @agente.save!(context: %i[create ativacao])
@@ -60,7 +73,7 @@ class Crm::MetaAds::ComentariosIa::CriarAgente
   def ligar!(painel, assunto_proibido)
     antes = painel.cuidado
     painel.salvar!(message: antes&.message, para_quem: antes&.para_quem, phrases: antes&.phrases, status: 'on',
-                   user: @agente.created_by, escrita: { assunto_proibido: assunto_proibido },
+                   user: @agente.created_by, escrita: { assunto_proibido: assunto_proibido }.compact,
                    quem: { modes: [Crm::MetaAdsCommentCare::NO_COMENTARIO], agent_id: @agente.id })
   end
 

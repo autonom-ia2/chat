@@ -6,6 +6,7 @@ import { useAlert } from 'dashboard/composables';
 import AgenteGaveta from '../AgenteGaveta.vue';
 import AgenteBotao from '../AgenteBotao.vue';
 import AgenteErro from '../AgenteErro.vue';
+import { precisaDeVoce } from '../../utils/estadoDoMaterial';
 import {
   ACEITA_ARQUIVO,
   MAX_INSTRUCAO,
@@ -40,6 +41,7 @@ const arquivos = computed(() => [
   ...ficam.value.map(fonte => ({
     key: `fonte-${fonte.id}`,
     nome: nomeDaFonte(fonte),
+    ruim: precisaDeVoce(fonte),
     tirar: () => tirados.value.push(fonte.id),
   })),
   ...novos.value.map((arquivo, indice) => ({
@@ -113,25 +115,36 @@ const salvar = async () => {
       :aria-label="t(`${NS}.MUDAR.TITULO`, { nome: agente.name })"
       class="!mb-0 min-h-48 w-full shrink-0 resize-y rounded-xl border-0 bg-n-solid-1 px-3 py-2 text-base leading-6 text-n-slate-12 ring-1 ring-inset ring-n-weak focus:outline-none focus:ring-2 focus:ring-n-brand"
     />
-    <span
+    <div
       v-for="arquivo in arquivos"
       :key="arquivo.key"
-      data-arquivo
-      class="inline-flex items-center max-w-full gap-2 text-sm font-medium w-fit rounded-xl ps-4 bg-n-alpha-2 text-n-slate-12"
+      class="flex flex-col gap-1"
     >
-      <span class="i-lucide-paperclip size-4 shrink-0" aria-hidden="true" />
-      <span class="truncate">{{ arquivo.nome }}</span>
-      <button
-        type="button"
-        data-tirar
-        :disabled="salvando"
-        :aria-label="t(`${NS}.SABER.TIRAR`, { nome: arquivo.nome })"
-        class="grid bg-transparent border-0 rounded-xl size-11 place-items-center shrink-0 text-n-slate-11 hover:bg-n-alpha-2"
-        @click="arquivo.tirar()"
+      <span
+        data-arquivo
+        class="inline-flex items-center max-w-full gap-2 text-sm font-medium w-fit rounded-xl ps-4 bg-n-alpha-2 text-n-slate-12"
       >
-        <span class="i-lucide-x size-4" aria-hidden="true" />
-      </button>
-    </span>
+        <span class="i-lucide-paperclip size-4 shrink-0" aria-hidden="true" />
+        <span class="truncate">{{ arquivo.nome }}</span>
+        <button
+          type="button"
+          data-tirar
+          :disabled="salvando"
+          :aria-label="t(`${NS}.SABER.TIRAR`, { nome: arquivo.nome })"
+          class="grid bg-transparent border-0 rounded-xl size-11 place-items-center shrink-0 text-n-slate-11 hover:bg-n-alpha-2"
+          @click="arquivo.tirar()"
+        >
+          <span class="i-lucide-x size-4" aria-hidden="true" />
+        </button>
+      </span>
+      <span
+        v-if="arquivo.ruim"
+        data-arquivo-ruim
+        class="text-sm font-medium text-n-ruby-11"
+      >
+        {{ t(`${NS}.MUDAR.ARQUIVO_RUIM`) }}
+      </span>
+    </div>
     <input
       ref="seletor"
       data-arquivo-campo

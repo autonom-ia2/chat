@@ -3335,7 +3335,8 @@
           "TITULO": "What {nome} knows",
           "TEXTO": "Write as if you were explaining it to someone new on your team.",
           "SALVAR": "Save",
-          "SALVO": "Done, I saved it."
+          "SALVO": "Done, I saved it.",
+          "ARQUIVO_RUIM": "I couldn't use this file. Send another one."
         },
         "INTERRUPTOR": {
           "VOLTOU": "{nome} is replying to comments again.",

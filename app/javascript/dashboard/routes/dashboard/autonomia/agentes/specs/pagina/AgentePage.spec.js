@@ -333,6 +333,25 @@ describe('AgentePage', () => {
       wrapper.unmount();
     });
 
+    it('o arquivo que ele não conseguiu usar não aparece como sabido, na página nem ao mudar', async () => {
+      preparar({ agente: bruno() });
+      store.state['accounts/isFeatureEnabledonAccount'] = () => true;
+      store.state['autonomiaSources/getKnowledgeSources'] = [
+        { id: 1, reference: 'tabela.pdf', status: 'ready' },
+        { id: 2, reference: 'imagem.pdf', status: 'failed' },
+      ];
+      const wrapper = await montar();
+
+      const ruins = () =>
+        [...document.body.querySelectorAll('[data-arquivo-ruim]')].map(aviso =>
+          aviso.parentElement.textContent.includes('imagem.pdf')
+        );
+      expect(ruins()).toEqual([true]);
+      await clicar('[data-mudar-sabe]');
+      expect(ruins()).toEqual([true, true]);
+      wrapper.unmount();
+    });
+
     it('mudar o que ele sabe só grava no "Salvar", e manda só o que mudou', async () => {
       const wrapper = await abrirPagina(bruno());
 

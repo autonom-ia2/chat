@@ -66,11 +66,6 @@ const rotaDoPost = (cuidado, grupo = '') => ({
 const hrefDoPost = (cuidado, grupo) =>
   router.resolve(rotaDoPost(cuidado, grupo)).href;
 const abrirPost = (cuidado, grupo) => router.push(rotaDoPost(cuidado, grupo));
-// "1 esperando você" no cartão do agente que só responde comentários: o post que espera ou, com mais de um, os posts.
-const abrirEsperando = id => {
-  if (id) abrirPost({ id }, 'esperando');
-  else filtro.value = 'posts';
-};
 const ocupacao = useCanaisOcupados();
 // A API de robôs só deixa o administrador criar, mudar e apagar (AgentBotPolicy).
 const { isAdmin } = useAdmin();
@@ -262,6 +257,13 @@ const abrirAgente = agente =>
     name: 'autonomia_agent_panel',
     params: { agentId: agente.id },
   });
+// "1 esperando você" no cartão do agente que só responde comentários: o post que espera ou, com mais de um, os posts. Quem
+// não vê os posts vai para a página do agente.
+const abrirEsperando = (agente, id) => {
+  if (id) abrirPost({ id }, 'esperando');
+  else if (doPost.cuidados.value.length) filtro.value = 'posts';
+  else abrirAgente(agente);
+};
 
 // #1525 — a cotação abre a página do agente, e não o módulo: de lá o "Abrir o agente" voltava para cá, e a
 // corretora não achava onde pôr a Lia num canal. Sem canal, já na escolha de canal (o `:tab` channels, o fluxo da
@@ -521,7 +523,7 @@ onBeforeUnmount(() => {
                 @abrir-cotacao="abrirCotacao"
                 @continuar="continuar"
                 @excluir="pedirExclusao"
-                @abrir-esperando="abrirEsperando"
+                @abrir-esperando="abrirEsperando(agente, $event)"
               />
             </template>
             <AgentePostCartao
