@@ -65,7 +65,10 @@ RSpec.describe AdministratorNotifications::ChannelNotificationsMailer do
     let!(:conta) { create(:account, locale: 'pt_BR', reporting_timezone: 'America/Sao_Paulo') }
     let!(:carla) { create(:user, :administrator, account: conta, name: 'Carla') }
     let(:bruno) { create(:user, account: conta, role: :agent, name: 'Bruno') }
-    let(:canal) { create(:channel_api, account: conta, additional_attributes: { 'provider' => 'waha', 'session' => '5511900000001' }) }
+    let(:canal) do
+      create(:channel_api, account: conta,
+                           additional_attributes: { 'provider' => 'waha', 'session' => '5511900000001', 'app_id' => 'app_exemplo' })
+    end
     let(:caixa) { canal.inbox.tap { |inbox| inbox.update!(name: 'Vendas <Centro>') } }
     let(:conexao) do
       Waha::Conexao.create!(account: conta, inbox: caixa, conectada_em: Time.zone.parse('2026-12-02 17:00 UTC'),

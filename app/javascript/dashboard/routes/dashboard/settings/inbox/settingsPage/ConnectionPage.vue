@@ -455,7 +455,11 @@ onBeforeUnmount(() => {
             {{ t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.CONECTANDO') }}
           </p>
           <p class="max-w-md mb-0 text-sm text-n-slate-12">
-            {{ t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.CONECTANDO_AJUDA') }}
+            {{
+              isTakingTooLong
+                ? t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.NAO_DEU')
+                : t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.CONECTANDO_AJUDA')
+            }}
           </p>
         </template>
         <template v-else>

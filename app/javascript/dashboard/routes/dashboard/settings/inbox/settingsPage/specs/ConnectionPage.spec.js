@@ -357,8 +357,12 @@ describe('ConnectionPage (WhatsApp via QR)', () => {
       connectionReturns({ status: 'connecting', phone: '', qr: null });
       await vi.advanceTimersByTimeAsync(3000);
 
-      expect(wrapper.text()).toContain(`${TELA}.CONECTANDO`);
+      expect(wrapper.text()).toContain(`${TELA}.CONECTANDO_AJUDA`);
       expect(wrapper.find('img').exists()).toBe(false);
+
+      await vi.advanceTimersByTimeAsync(92 * 1000);
+      expect(wrapper.text()).toContain(`${TELA}.NAO_DEU`);
+      expect(wrapper.findAll('button')).toHaveLength(1);
     });
 
     it('com a API do convite ou do membro, usa a dela e para de consultar quando conecta', async () => {

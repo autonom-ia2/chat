@@ -66,8 +66,8 @@ describe Waha::Conexoes::EnvioSuspenso do
       end
     end
 
-    def lidas_como_reenvio
-      saidas.select { |payload| payload[:event] == 'message_updated' && Waha::OperacaoInterna.evento_lido?(payload.with_indifferent_access) }
+    def atualizacoes
+      saidas.select { |payload| payload[:event] == 'message_updated' }
     end
 
     it 'antes de conectar: responde com o motivo, e ela continua como não enviada' do
@@ -79,14 +79,15 @@ describe Waha::Conexoes::EnvioSuspenso do
       expect(saidas.select { |payload| payload[:event].start_with?('message_') }).to be_empty
     end
 
-    it 'depois de conectar: sai, do jeito que o conector lê como reenvio' do
+    it 'depois de conectar: sai num pedido só, do jeito que o conector lê como reenvio' do
       mensagem
       conexao.update!(conector_desligado_em: nil)
       reenviar
 
       expect(response).to have_http_status(:success)
       expect(mensagem.reload).to have_attributes(status: 'sent', external_error: nil)
-      expect(lidas_como_reenvio.pluck(:content)).to include('Bom dia')
+      expect(atualizacoes.pluck(:content)).to eq(['Bom dia'])
+      expect(Waha::OperacaoInterna.evento_lido?(atualizacoes.sole.with_indifferent_access)).to be(true)
     end
 
     it 'o conector desligou entre o reenvio e a entrega: volta a não enviada; a que já saiu fica como está' do

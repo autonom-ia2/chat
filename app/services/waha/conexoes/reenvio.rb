@@ -2,8 +2,8 @@
 # - Com o conector desligado, responde com o motivo, e a mensagem continua como não enviada. O painel pinta como enviada toda
 #   resposta de sucesso.
 # - Com ele ligado, o reenvio precisa sair. Da atualização, o conector só lê como reenvio a que traz `external_error`
-#   (Waha::OperacaoInterna.evento_lido?), e o reenvio do Chatwoot apaga essa chave na mesma transação. A mensagem que já saiu
-#   não se repete: o conector guarda o que enviou.
+#   (Waha::OperacaoInterna.evento_lido?), e o reenvio do Chatwoot apaga essa chave na mesma transação. Aqui ela volta antes do
+#   fim da transação: um toque, uma gravação e um pedido só ao conector. Dois pedidos poderiam repetir uma mídia demorada.
 module Waha::Conexoes::Reenvio
   def self.prepended(controller)
     controller.before_action :recusar_reenvio_suspenso, only: :retry
@@ -18,10 +18,12 @@ module Waha::Conexoes::Reenvio
   end
 
   def claim_message_retry
-    super.tap do |reenviar|
-      next unless reenviar && @conversation.inbox.channel.try(:waha_provider?)
+    return super unless @conversation.inbox.channel.try(:waha_provider?)
 
-      message.update!(content_attributes: message.content_attributes.to_h.merge('external_error' => nil))
+    message.transaction do
+      super.tap do |reenviar|
+        message.update!(content_attributes: message.content_attributes.to_h.merge('external_error' => nil)) if reenviar
+      end
     end
   end
 end
