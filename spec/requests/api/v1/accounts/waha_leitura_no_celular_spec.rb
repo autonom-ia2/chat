@@ -102,7 +102,7 @@ RSpec.describe 'Leitura no celular na caixa do WhatsApp API', :aggregate_failure
   it 'só o celular principal conta; aparelho vinculado e valor fora do formato não' do
     lida = mensagem(0)
 
-    ['42', '1', '-1', 'celular', '0x0', { 'a' => '0' }, ['0']].each do |aparelho|
+    ['42', '1', '-1', '65536', 'celular', '0x0', { 'a' => '0' }, ['0']].each do |aparelho|
       avisar(lida, aparelho: aparelho)
       expect(response).to have_http_status(:success)
       expect(nao_lidas).to eq(1)
@@ -135,13 +135,36 @@ RSpec.describe 'Leitura no celular na caixa do WhatsApp API', :aggregate_failure
     agente = create(:user, account: account, role: :agent)
     create(:inbox_member, user: agente, inbox: caixa)
     outro_admin = create(:user, account: account, role: :administrator)
+
+    [agente, outro_admin].each do |pessoa|
+      avisar(lida, headers: pessoa.create_new_auth_token)
+      expect(response).to have_http_status(:success)
+      expect(nao_lidas).to eq(1)
+    end
+  end
+
+  it 'o robô da caixa não tem acesso a esse pedido' do
+    lida = mensagem(0)
     robo = create(:agent_bot, account: account)
     create(:agent_bot_inbox, inbox: caixa, agent_bot: robo)
 
-    [agente.create_new_auth_token, outro_admin.create_new_auth_token, { api_access_token: robo.access_token.token }].each do |headers|
-      avisar(lida, headers: headers)
-      expect(nao_lidas).to eq(1)
-    end
+    avisar(lida, headers: { api_access_token: robo.access_token.token })
+
+    expect(response).to have_http_status(:unauthorized)
+    expect(nao_lidas).to eq(1)
+  end
+
+  it 'sem o dono do token gravado na caixa não conta, com a mensagem rica ligada ou desligada' do
+    lida = mensagem(0)
+    canal.update!(additional_attributes: canal.additional_attributes.except('account_token_owner_user_id'))
+
+    avisar(lida)
+    expect(nao_lidas).to eq(1)
+
+    account.disable_features!(Waha::RichNative::FLAG)
+    avisar(lida)
+    expect(response).to have_http_status(:success)
+    expect(nao_lidas).to eq(1)
   end
 
   it 'não conta numa caixa API que não é do WhatsApp API' do
@@ -213,9 +236,11 @@ RSpec.describe 'Leitura no celular na caixa do WhatsApp API', :aggregate_failure
 
     avisar(mensagem(0))
     avisar(mensagem(5), aparelho: '5511999990000@s.whatsapp.net')
+    avisar(mensagem(9), aparelho: '5511999990000')
 
     expect(linhas.select { |linha| linha.include?('leitura_no_celular]') }).to eq(
       ["[waha][leitura_no_celular] inbox=#{caixa.id} motivo=andou aparelho=0",
+       "[waha][leitura_no_celular] inbox=#{caixa.id} motivo=aparelho_vinculado aparelho=-",
        "[waha][leitura_no_celular] inbox=#{caixa.id} motivo=aparelho_vinculado aparelho=-"]
     )
   end

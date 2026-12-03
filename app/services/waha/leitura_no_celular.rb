@@ -7,7 +7,8 @@
 #
 # Quando conta como "pessoa leu no celular" (o resto erra para "não lida"):
 # - chave `leitura_no_celular` da conta;
-# - caixa do WhatsApp API, e quem chama é o conector dela;
+# - caixa do WhatsApp API com o dono do token do conector gravado, e quem chama é ele. Sem o dono gravado não há como
+#   saber que foi o conector, e a bolinha fica como antes;
 # - o motor da caixa declarou a capacidade `device_read` (Waha::EngineCapabilities.signals);
 # - a mensagem é do cliente. O conector só sabe qual é a mais nova do recibo, e ela pode estar no painel como nota ou
 #   atividade (mídia que ele não trouxe, cabeçalho de álbum): aí vale a última recebida antes dela;
@@ -16,11 +17,14 @@
 # Resposta pelo celular e robô não passam por aqui: o que prova é a leitura, não a resposta (#2202).
 #
 # Cada decisão com a chave ligada vira uma linha de log, sem telefone e sem id de mensagem. Erro sobe: este pedido só
-# existe para o visto, e o conector tenta de novo.
+# existe para o visto, e o conector tenta de novo. Se o visto já tinha sido gravado e só o aviso à tela falhou, a nova
+# tentativa não repete o aviso: a lista aberta acerta no próximo evento da conversa.
 module Waha::LeituraNoCelular
   PARAM = :c2y_read_on_device
   CAPACIDADE = 'device_read'.freeze
   CELULAR_PRINCIPAL = 0
+  # O número do aparelho no WhatsApp tem 16 bits. Fora disso não é aparelho, e não vai para o log.
+  APARELHOS = (0..65_535)
 
   def self.prepended(controller)
     controller.after_action :marcar_lida_no_celular, only: :update
@@ -30,6 +34,7 @@ module Waha::LeituraNoCelular
     return unless ConversaCanal::VistaNoCelular.enabled?(mensagem.account)
 
     numero = Integer(aparelho.to_s, 10, exception: false)
+    numero = nil unless APARELHOS.cover?(numero)
     motivo = decidir(mensagem, numero)
     Rails.logger.info("[waha][leitura_no_celular] inbox=#{mensagem.inbox_id} motivo=#{motivo} aparelho=#{numero || '-'}")
   end
@@ -55,7 +60,9 @@ module Waha::LeituraNoCelular
   end
 
   def self.do_conector?(mensagem)
-    Waha::RichNative::Inbound.waha_inbox?(mensagem) && Waha::RichNative::Inbound.from_connector?(mensagem)
+    return false unless Waha::RichNative::Inbound.waha_inbox?(mensagem)
+
+    mensagem.inbox.channel.additional_attributes[Waha::RichNative::Inbound::OWNER_KEY].present? && Waha::RichNative::Inbound.from_connector?(mensagem)
   end
 
   def self.capaz?(canal)

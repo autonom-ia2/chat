@@ -5,6 +5,7 @@
 - **O que conta:** leitura feita no celular principal (aparelho 0), de mensagem do cliente que o próprio sistema ainda não tinha marcado como lida. WhatsApp Web não conta. Resposta pelo celular e robô também não (#2202).
 - **Chave:** `leitura_no_celular` da conta, a mesma do Híbrido.
 - **Capacidade:** o motor declara `device_read`, guardada à parte em `Waha::EngineCapabilities.signals` para não aparecer na tela como ação.
+- **Para valer numa caixa:** o dono do token do conector gravado nela (`account_token_owner_user_id`), o motor dela em `WAHA_RICH_NATIVE_ENGINES` e ao menos uma conta com `whatsapp_rich_native`, que é o que faz o painel perguntar a capacidade ao motor. Sem o dono, o log mostra `outra_origem`; sem a capacidade, `sem_capacidade`.
 - **Log:** `[waha][leitura_no_celular] inbox=<id> motivo=<...> aparelho=<n>`, sem telefone e sem id de mensagem.
 - **Não muda:** Híbrido, oficial, status de mensagem enviada, sino e mensagem. Grupo fica de fora.
 - **Depende de:** conector com a capacidade, na troca de imagem da etapa 8.
