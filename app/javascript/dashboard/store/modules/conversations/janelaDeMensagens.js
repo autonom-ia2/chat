@@ -2,8 +2,9 @@ import { bordasDaLacuna, jaGravada, veioDepois } from './mensagemAtualizada';
 
 // Limite de ConversaCanal::MensagensPorData#entre (#3359). Resposta com esse tamanho pode ter sido cortada.
 export const LIMITE_DO_INTERVALO = 1000;
-// Na volta da conexão, confere só as últimas da memória: sobra espaço no intervalo para as que chegaram na queda.
-const CONFERIDAS_NA_VOLTA = 500;
+// Na volta da conexão, confere só as últimas da memória. O número é baixo porque, quando o servidor reinicia, todas as abas
+// abertas conferem ao mesmo tempo.
+const CONFERIDAS_NA_VOLTA = 100;
 
 const cortouNoFim = pagina =>
   pagina.length >= LIMITE_DO_INTERVALO ? pagina[pagina.length - 1].id : null;
