@@ -12,7 +12,8 @@
 #   diferente na agenda conta como do dono.
 # - Para a segunda mensagem não passar na frente da primeira enquanto esta salva o contato, o ConversaCanal::EnvioEmOrdem
 #   envolve este salvamento e o envio; `a_fazer?` diz se há trabalho.
-# - Sem agenda: grupo, transmissão e canal. Sem nome, ou nome que é o próprio telefone: nada a salvar.
+# - Sem agenda: grupo, transmissão e canal. Sem nome, nome que é o próprio telefone ou qualquer nome automático
+#   (Waha::NomeAutomatico, #3330: o código `@lid`, o "Contato do WhatsApp"): nada a salvar.
 # - Nunca trava o envio: qualquer falha vira log (só a classe; a mensagem do erro traz URL e corpo), o envio segue e o
 #   contato fica FALHA_TTL sem nova tentativa (motor lento não atrasa cada mensagem). Um 404 do motor também é falha,
 #   nunca "agenda vazia": contato que o motor não conhece responde 200 com o nome vazio (visto em 19/10), e um 404 pode
@@ -91,7 +92,7 @@ class Waha::AgendaDoContato
 
   def aplicavel?
     @session.present? && @chat_id.present? && SEM_AGENDA.none? { |sufixo| @chat_id.end_with?(sufixo) } &&
-      nome.present? && !nome_e_telefone?
+      !Waha::NomeAutomatico.automatico?(nome, @contact) && !nome_e_telefone?
   end
 
   # Nome que é só o telefone (o contato criado sem nome): comparado pelos dígitos.

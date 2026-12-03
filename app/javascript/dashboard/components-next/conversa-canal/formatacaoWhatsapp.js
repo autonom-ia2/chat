@@ -12,6 +12,7 @@
 // - # no começo da linha é texto (o app não tem título);
 // - pode aninhar (*_x_*); dentro de ` e ``` nada é formatado.
 import MarkdownIt from 'markdown-it';
+import { linhaDoConector, marcasDoConector } from './textoDoConector';
 
 const TRES_CRASES = '```';
 const MARCAS = { '*': 'negrito', _: 'italico', '~': 'riscado', '`': 'codigo' };
@@ -185,6 +186,39 @@ const marcaEm = (itens, i, ate, tolerante) =>
     return fim < 0 ? null : { largura, fim };
   }, null);
 
+// Texto do conector do WAHA: os asteriscos da linha, fora de `código`, já com o par de cada um.
+const estrelasDoConector = (itens, de) => {
+  const sequencias = [];
+  let i = de;
+  while (i < itens.length) {
+    const codigo =
+      itens[i] === '`' ? marcaEm(itens, i, itens.length, false) : null;
+    const tamanho = itens[i] === '*' ? tamanhoDaSequencia(itens, i) : 0;
+    if (tamanho) {
+      const antes = itens[i - 1];
+      const depois = itens[i + tamanho];
+      const dentro = item => item !== undefined && !ehEspaco(item);
+      sequencias.push({
+        posicao: i,
+        tamanho,
+        abre: dentro(depois) && !ehLetraOuNumero(antes),
+        fecha: i > de && dentro(antes) && !ehLetraOuNumero(depois),
+      });
+    }
+    i = codigo ? codigo.fim + 1 : i + (tamanho || 1);
+  }
+  return marcasDoConector(itens, sequencias);
+};
+
+// A marca em `i`, como `leitura` manda: no texto do conector, os asteriscos já vêm em pares e
+// o riscado pode vir dobrado.
+const marcaNaLeitura = (itens, i, ate, { tolerante, estrelas }) => {
+  if (!estrelas) return marcaEm(itens, i, ate, tolerante);
+  if (itens[i] !== '*') return marcaEm(itens, i, ate, itens[i] === '~');
+  const par = estrelas.get(i);
+  return par && par.fim + par.largura <= ate ? par : null;
+};
+
 // Negrito dentro de negrito vira um negrito só, como no envio do robô.
 const semNegrito = nos =>
   nos.flatMap(no => {
@@ -195,7 +229,7 @@ const semNegrito = nos =>
 const filhosDe = (tipo, filhos, tolerante) =>
   tolerante && tipo === 'negrito' ? semNegrito(filhos) : filhos;
 
-const lerTrecho = (itens, de, ate, tolerante) => {
+const lerTrecho = (itens, de, ate, leitura) => {
   const nos = [];
   let texto = '';
   const soltarTexto = () => {
@@ -205,8 +239,10 @@ const lerTrecho = (itens, de, ate, tolerante) => {
   let i = de;
   while (i < ate) {
     const item = itens[i];
-    const tipo = ehTexto(item) ? MARCAS[item] : null;
-    const marca = tipo ? marcaEm(itens, i, ate, tolerante) : null;
+    const marca =
+      ehTexto(item) && MARCAS[item]
+        ? marcaNaLeitura(itens, i, ate, leitura)
+        : null;
     if (!ehTexto(item)) {
       soltarTexto();
       nos.push(item);
@@ -215,7 +251,7 @@ const lerTrecho = (itens, de, ate, tolerante) => {
       texto += item;
       i += 1;
     } else {
-      const { largura, fim } = marca;
+      const { largura, fim, tipo = MARCAS[item] } = marca;
       soltarTexto();
       nos.push(
         tipo === 'codigo'
@@ -230,8 +266,8 @@ const lerTrecho = (itens, de, ate, tolerante) => {
               tipo,
               filhos: filhosDe(
                 tipo,
-                lerTrecho(itens, i + largura, fim, tolerante),
-                tolerante
+                lerTrecho(itens, i + largura, fim, leitura),
+                leitura.tolerante
               ),
             }
       );
@@ -246,11 +282,20 @@ const MESMO_BLOCO = { marcador: 'lista', numerada: 'lista' };
 
 // Lê o texto e devolve os blocos: paragrafo/citacao (linhas) e lista (itens).
 // `tolerante`: texto de robô/IA, que mistura o markdown (**x**, ~~x~~) com o WhatsApp.
-export const lerFormatacao = (texto, { tolerante = false } = {}) => {
+// `conector`: texto gravado pelo conector do WAHA, já em markdown (textoDoConector.js).
+export const lerFormatacao = (
+  texto,
+  { tolerante = false, conector = false } = {}
+) => {
   const blocos = [];
-  separarLinhas(separarMono(texto || '')).forEach(itens => {
+  separarLinhas(separarMono(texto || '')).forEach((itens, posicao) => {
     const linha = tipoDaLinha(itens);
-    const nos = lerTrecho(itens, linha.pular, itens.length, tolerante);
+    const convertida =
+      conector && !linhaDoConector(itens.map(textoDoItem).join(''), posicao);
+    const nos = lerTrecho(itens, linha.pular, itens.length, {
+      tolerante,
+      estrelas: convertida ? estrelasDoConector(itens, linha.pular) : null,
+    });
     const grupo = MESMO_BLOCO[linha.tipo] || linha.tipo;
     const ultimo = blocos[blocos.length - 1];
     const bloco = ultimo?.tipo === grupo ? ultimo : { tipo: grupo, linhas: [] };

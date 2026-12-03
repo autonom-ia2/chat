@@ -30,6 +30,7 @@ import {
 import { previaDoAnexoCitado } from '../../conversa-canal/citacaoDoAnexo';
 import { citacaoSolta } from '../../conversa-canal/citacaoSolta';
 import { previaDaCitada } from '../../conversa-canal/useFormatoDoWhatsapp';
+import { useCaixaDoConector } from '../../conversa-canal/useCaixaDoConector';
 import { textoDaMensagem } from '../../conversa-canal/ecoDoCelular';
 
 const props = defineProps({
@@ -46,8 +47,10 @@ const {
   senderType,
   attachments: anexosDoBalao,
   contentAttributes: atributosDoBalao,
+  inboxId,
 } = useMessageContext();
 const { t } = useI18n();
+const ehDoConector = useCaixaDoConector();
 // #1702: com a pele do canal (WhatsApp), cor, cantos, bico, hora e remetente do app.
 const peleDoBalao = usePeleDoBalao(useAttrs()['data-bubble-name']);
 // #1702: reação do cliente = selo com o emoji embaixo do balão (só com a pele).
@@ -158,7 +161,10 @@ const replyToPreview = computed(() => {
 
   // #1740: com a pele, a citação lê o texto como o balão dela (formato do WhatsApp).
   if (content && peleDoBalao.ativa.value)
-    return previaDaCitada({ ...inReplyTo.value, content });
+    return previaDaCitada(
+      { ...inReplyTo.value, content },
+      { doConector: ehDoConector(inReplyTo.value.inboxId) }
+    );
   if (content) return new MessageFormatter(content).formattedMessage;
   if (attachments?.length) {
     // #1702: com a pele, os rótulos da citação do app ("Foto", "Figurinha", o nome do
@@ -226,6 +232,7 @@ const replyToPreview = computed(() => {
       v-if="citacaoSoltaDoBalao"
       :solta="citacaoSoltaDoBalao"
       :nome-do-cliente="sender?.name || ''"
+      :inbox-id="inboxId"
     />
     <SeloVisualizacaoUnica v-if="visualizacaoUnica" />
     <slot />

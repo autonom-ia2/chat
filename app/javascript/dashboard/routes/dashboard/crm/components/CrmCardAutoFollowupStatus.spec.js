@@ -110,3 +110,26 @@ it('shows the cadence as turned off when it stopped because the contact left the
   );
   wrapper.unmount();
 });
+
+it('says the AI does not write in a WhatsApp group when the cadence stopped there (#3337)', () => {
+  const wrapper = shallowMount(CrmCardAutoFollowupStatus, {
+    props: {
+      card: {
+        ...card,
+        auto_followup: {
+          spent: false,
+          stopped_reason: 'whatsapp_group',
+          max_touches: 3,
+          touches: [],
+        },
+      },
+    },
+  });
+  expect(wrapper.text()).toContain(
+    'CRM_KANBAN.DRAWER.AUTO_FOLLOWUP.STATUS_GROUP'
+  );
+  expect(wrapper.text()).toContain(
+    'CRM_KANBAN.DRAWER.AUTO_FOLLOWUP.GROUP_HINT'
+  );
+  wrapper.unmount();
+});

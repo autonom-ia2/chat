@@ -13,7 +13,7 @@ class Crm::BookingV2::InviteText
 
   def self.first_name(contact)
     name = contact&.name.to_s.strip
-    return '' if name.empty? || name.chars.all? { |char| PHONE_CHARS.include?(char) }
+    return '' if name.empty? || name.chars.all? { |char| PHONE_CHARS.include?(char) } || Waha::NomeAutomatico.automatico?(name, contact)
 
     name.split.first.to_s
   end

@@ -4,6 +4,7 @@
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useCrmConversationStage } from 'dashboard/routes/dashboard/crm/composables/useCrmConversationStages';
+import { assuntoDoCard } from 'dashboard/helper/assuntoDoCard';
 import BlocoDoPainel from './BlocoDoPainel.vue';
 
 const props = defineProps({
@@ -14,11 +15,9 @@ const { t } = useI18n();
 const selo = useCrmConversationStage(computed(() => props.conversation.id));
 
 // Igual ao botão do topo: título que repete o nome ou o telefone não é assunto.
-const assunto = computed(() => {
-  const titulo = String(selo.value?.title || '').trim();
-  const pessoa = props.conversation?.meta?.sender || {};
-  return [pessoa.name, pessoa.phone_number].includes(titulo) ? '' : titulo;
-});
+const assunto = computed(() =>
+  assuntoDoCard(selo.value?.title, props.conversation?.meta?.sender)
+);
 
 const frase = computed(() => {
   const etapa = selo.value?.stage_name;
