@@ -81,6 +81,49 @@ RSpec.describe 'WAHA inboxes API', type: :request do
       expect(client).to have_received(:restart_session).with('sessao-teste')
     end
 
+    # #3390: a tela não conseguia ver o estado da caixa.
+    context 'with only_if_out' do
+      before do
+        allow(client).to receive(:logout_session)
+        allow(client).to receive(:restart_session)
+      end
+
+      %w[WORKING STARTING].each do |remote|
+        it "keeps the login of an inbox in #{remote}" do
+          allow(client).to receive(:get_session).with('sessao-teste', timeout: 5, max_retries: 0).and_return({ 'status' => remote })
+
+          post path, params: { only_if_out: true }, headers: admin.create_new_auth_token, as: :json
+
+          expect(response).to have_http_status(:success)
+          expect(client).not_to have_received(:logout_session)
+          expect(client).not_to have_received(:restart_session)
+        end
+      end
+
+      it 'asks nothing from an engine that does not answer' do
+        allow(client).to receive(:get_session).and_raise(Waha::Client::Timeout, 'boom')
+
+        post path, params: { only_if_out: true }, headers: admin.create_new_auth_token, as: :json
+
+        expect(response.parsed_body).to eq('error' => 'reconnect_failed')
+        expect(client).not_to have_received(:logout_session)
+        expect(client).not_to have_received(:restart_session)
+      end
+
+      # Logo depois de o motor voltar, a caixa boa ainda aparece em STOPPED: o logout apagaria o login dela.
+      %w[STOPPED FAILED SCAN_QR_CODE PASSKEY_REQUIRED PASSKEY_CONFIRMATION_REQUIRED].each do |remote|
+        it "only restarts a session in #{remote}, which keeps the login it has" do
+          allow(client).to receive(:get_session).and_return({ 'status' => remote })
+
+          post path, params: { only_if_out: true }, headers: admin.create_new_auth_token, as: :json
+
+          expect(response.parsed_body).to eq('status' => 'connecting')
+          expect(client).to have_received(:restart_session).with('sessao-teste')
+          expect(client).not_to have_received(:logout_session)
+        end
+      end
+    end
+
     it 'does not create another inbox' do
       allow(client).to receive(:logout_session)
       allow(client).to receive(:get_session).and_return({ 'status' => 'STOPPED' })
@@ -160,6 +203,52 @@ RSpec.describe 'WAHA inboxes API', type: :request do
       get "/api/v1/accounts/#{account.id}/waha_inboxes/#{other.id}/status", headers: admin.create_new_auth_token, as: :json
 
       expect(response).to have_http_status(:unprocessable_entity)
+    end
+  end
+
+  describe 'GET /api/v1/accounts/{account.id}/waha_inboxes/{inbox_id}/connection' do
+    let(:path) { "/api/v1/accounts/#{account.id}/waha_inboxes/#{inbox.id}/connection" }
+
+    # Fora de SCAN_QR_CODE o motor segura o pedido do QR Code por até 10 s, e a tela repete a consulta.
+    { 'FAILED' => 'failed', 'STARTING' => 'connecting', 'STOPPED' => 'disconnected', 'OUTRO' => 'unknown' }.each do |remote, status|
+      it "does not ask for the QR code of a session in #{remote}" do
+        allow(client).to receive(:get_session).and_return({ 'status' => remote })
+        allow(client).to receive(:qr_value)
+
+        get path, headers: admin.create_new_auth_token, as: :json
+
+        expect(response.parsed_body).to include('status' => status, 'connected' => false, 'qr' => nil)
+        expect(client).not_to have_received(:qr_value)
+      end
+    end
+
+    it 'does not ask for the QR code when the engine does not answer' do
+      allow(client).to receive(:get_session).and_raise(Waha::Client::Timeout, 'timeout')
+      allow(client).to receive(:qr_value)
+
+      get path, headers: admin.create_new_auth_token, as: :json
+
+      expect(response.parsed_body).to include('status' => 'unknown', 'qr' => nil)
+      expect(client).not_to have_received(:qr_value)
+    end
+
+    it 'brings the QR code of a session waiting for the scan' do
+      allow(client).to receive(:get_session).and_return({ 'status' => 'SCAN_QR_CODE' })
+      allow(client).to receive(:qr_value).with('sessao-teste').and_return({ 'value' => 'codigo' })
+
+      get path, headers: admin.create_new_auth_token, as: :json
+
+      expect(response.parsed_body).to include('status' => 'awaiting_scan', 'qr' => 'codigo')
+    end
+
+    it 'answers without the QR code when the session left the waiting state in between' do
+      allow(client).to receive(:get_session).and_return({ 'status' => 'SCAN_QR_CODE' })
+      allow(client).to receive(:qr_value).and_raise(Waha::Client::Timeout, 'timeout')
+
+      get path, headers: admin.create_new_auth_token, as: :json
+
+      expect(response).to have_http_status(:success)
+      expect(response.parsed_body).to include('status' => 'awaiting_scan', 'qr' => nil)
     end
   end
 

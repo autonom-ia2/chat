@@ -20,12 +20,16 @@ const props = defineProps({
 
 const emit = defineEmits(['removeAttachment', 'marcando']);
 
+// O áudio gravado aparece no gravador. Sem ele aberto (#3367), aparece aqui como os outros.
+const noGravador = attachment =>
+  attachment?.isVoiceMessage && !attachment.semGravador;
+
 const nonRecordedAudioAttachments = computed(() => {
-  return props.attachments.filter(attachment => !attachment?.isVoiceMessage);
+  return props.attachments.filter(attachment => !noGravador(attachment));
 });
 
 const recordedAudioAttachments = computed(() =>
-  props.attachments.filter(attachment => attachment.isVoiceMessage)
+  props.attachments.filter(noGravador)
 );
 
 const onRemoveAttachment = itemIndex => {

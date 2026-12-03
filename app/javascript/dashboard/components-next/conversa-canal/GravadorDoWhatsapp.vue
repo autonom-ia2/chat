@@ -49,7 +49,7 @@ const pausarOuContinuar = () => {
 };
 
 // A caixa de resposta chama os mesmos métodos do gravador de sempre.
-const stopRecording = () => gravador.value?.stopRecording();
+const stopRecording = aoSair => gravador.value?.stopRecording(aoSair);
 const playPause = () => gravador.value?.playPause();
 
 defineExpose({ stopRecording, playPause });

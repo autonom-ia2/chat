@@ -7,6 +7,7 @@
 #   quando o motor recusa o envio nativo, o conector manda este texto, que precisa ter as opções numeradas.
 #   Só sai quando o renderer do WhatsApp do chat#1740 está no código (`renderer_ready?`). Sem ele, o renderer antigo
 #   perderia ~~x~~, as crases do bloco e o # do título: o conector segue com o conversor dele, como hoje.
+#   Resposta a uma lista ou a botões que chegaram (#3327): a linha igual a uma opção sai sem conversão (OptionReply).
 # - `waha_media_as_media: true`: há foto ou vídeo; o conector manda como mídia mesmo fora de JPG/PNG/MP4 (converte), em
 #   vez de arquivo.
 # Nada disso é gravado (Waha::RichNative::ContractGuard e ForgeryGuard tiram as duas chaves). Sem a flag, em outra caixa,
@@ -69,6 +70,6 @@ module Waha::RichNative::OutgoingHints
     return unless Waha::RichNative::OutgoingHints.renderer_ready?
 
     text = RichMessages.rich?(message) ? RichMessages.text_with_fallback(message, content) : content
-    Waha::RichNative::OutgoingHints.whatsapp_text(text, message) if text.present?
+    Waha::RichNative::OptionReply.new(message, text).whatsapp_text if text.present?
   end
 end

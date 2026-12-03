@@ -48,4 +48,49 @@ describe Waha::NomeNaCriacao do
   it 'caixa API comum segue como antes' do
     expect(criar(api, do_numero('5511900000001@c.us')).name).to eq('5511900000001@c.us')
   end
+
+  describe 'contato antigo com o código no nome que volta por esta caixa' do
+    let!(:antigo) { create(:contact, account: account, name: '5511900000001@c.us', phone_number: '+5511900000001') }
+
+    it 'recebe o nome que o conector mandou' do
+      expect(criar(waha, do_numero('Maria Souza'))).to eq(antigo)
+      expect(antigo.reload.name).to eq('Maria Souza')
+    end
+
+    it 'sem nome do conector, recebe o telefone formatado' do
+      expect(criar(waha, do_numero('5511900000001@c.us'))).to eq(antigo)
+      expect(antigo.reload.name).to eq('+55 11 90000-0001')
+    end
+
+    it 'achado pelo @lid, sem telefone, recebe o nome do conector ou o texto neutro' do
+      so_lid = { identifier: '111222333@lid', custom_attributes: { 'waha_whatsapp_lid' => '111222333@lid' } }
+      antigo.update!(name: '111222333@lid', phone_number: nil, identifier: '111222333@lid')
+
+      expect { criar(waha, so_lid.merge(name: '111222333@lid')) }.to change { antigo.reload.name }.to('Contato do WhatsApp')
+      expect { criar(waha, so_lid.merge(name: 'Maria Souza')) }.to change { antigo.reload.name }.to('Maria Souza')
+    end
+
+    it 'nome escrito por pessoa no meio do caminho fica' do
+      allow(Waha::NomeAutomatico).to receive(:automatico?).and_wrap_original do |original, nome, contato|
+        original.call(nome, contato).tap { Contact.find(antigo.id).update!(name: 'Dona Maria') if antigo.reload.name.end_with?('@c.us') }
+      end
+
+      criar(waha, do_numero('Maria Souza'))
+
+      expect(antigo.reload.name).to eq('Dona Maria')
+    end
+
+    it 'com outro campo inválido, fica com o nome que tinha e a conversa segue' do
+      antigo.update_columns(email: 'sem-arroba') # rubocop:disable Rails/SkipsModelValidations
+
+      expect(criar(waha, do_numero('Maria Souza'))).to eq(antigo)
+      expect(antigo.reload.name).to eq('5511900000001@c.us')
+      expect(antigo.contact_inboxes.sole.inbox).to eq(waha)
+    end
+
+    it 'por outra caixa, não muda' do
+      expect(criar(api, do_numero('Maria Souza'))).to eq(antigo)
+      expect(antigo.reload.name).to eq('5511900000001@c.us')
+    end
+  end
 end
