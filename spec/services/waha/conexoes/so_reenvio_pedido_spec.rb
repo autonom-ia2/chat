@@ -58,7 +58,11 @@ describe Waha::Conexoes::SoReenvioPedido, :aggregate_failures, type: :request do
 
     expect(atualizacoes.size).to eq(1)
     expect(saidas.map(&:first).uniq).to eq([caixa.channel.webhook_url])
-    expect(atualizacoes.sole).to eq(JSON.parse(mensagem.reload.webhook_data.merge(event: 'message_updated').to_json))
+    # O resumo da conversa muda sozinho (última atividade, última mensagem). Dele o conector usa só o id e o contato.
+    esperado = JSON.parse(mensagem.reload.webhook_data.merge(event: 'message_updated').to_json)
+    expect(atualizacoes.sole.except('conversation')).to eq(esperado.except('conversation'))
+    expect(atualizacoes.sole['conversation']['id']).to eq(esperado['conversation']['id'])
+    expect(atualizacoes.sole.dig('conversation', 'meta', 'sender', 'id')).to eq(conversa.contact_id)
     expect(atualizacoes.sole).to include(
       'event' => 'message_updated', 'id' => mensagem.id, 'message_type' => 'outgoing', 'private' => false, 'content_type' => 'text',
       'content' => 'São R$ 100',
