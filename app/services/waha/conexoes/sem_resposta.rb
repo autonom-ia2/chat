@@ -1,35 +1,58 @@
-# O estado da sessão lido por uma tela, quando o motor do WhatsApp não responde (#3388). Cada consulta prende uma linha do servidor web
-# até o limite. Por isso, "não deu para ver" vale por alguns segundos para todas as telas da mesma sessão, sem perguntar de novo.
+# O motor do WhatsApp sem resposta, visto pelas telas (#3388). Cada consulta prende uma das poucas linhas do servidor web até o limite.
+# Por isso, depois da primeira sem resposta, só uma tela pergunta de novo a cada 10 segundos, e as outras recebem "não deu para ver" na
+# hora. A primeira resposta, ou um pedido de reconexão aceito, volta tudo ao normal.
 #
-# Só a falta de resposta é guardada: o erro que o motor respondeu, como sessão que não existe, não segura ninguém. Cada sessão tem a
-# sua: uma que trava não esconde as outras. O toque no botão de reconectar esquece e pergunta de novo.
+# Vale para o motor inteiro, e não por sessão: ele espera no máximo 3 segundos por uma sessão travada. Quem não responde dentro do
+# limite é ele. Cada pergunta tem a sua marca: a lista de conectores lenta não esconde o estado das caixas. Erro que o motor respondeu,
+# como sessão que não existe (404), não conta.
 module Waha::Conexoes::SemResposta
-  VALE_POR = 10.seconds
+  VEZ = 10.seconds
+  # Sem ninguém perguntar por este tempo, a próxima tela pergunta sem esperar a vez.
+  LEMBRA_POR = 2.minutes
+  PERGUNTAS = %i[estado conectores sessoes].freeze
 
   # O estado da sessão, com o limite de tela. Levanta Waha::Client::Error, como o cliente.
-  def self.ler(client, sessao)
-    consultar(sessao) { client.get_session(sessao, **Waha::Client::LIMITE_DA_SESSAO).to_h }
+  def self.estado(client, sessao)
+    consultar(:estado) { client.get_session(sessao, **Waha::Client::LIMITE_DA_SESSAO).to_h }
   end
 
-  def self.consultar(sessao, &)
-    raise Waha::Client::Timeout, 'motor sem resposta há poucos segundos' if Rails.cache.read(chave(sessao))
+  def self.consultar(pergunta, &)
+    marcada = Rails.cache.read(chave(pergunta))
+    raise Waha::Client::Timeout, 'motor sem resposta há poucos segundos' if marcada && !pegar_a_vez(pergunta)
 
-    perguntar(sessao, &)
+    perguntar(pergunta, marcada, &)
   end
 
-  def self.esquecer(sessao)
-    Rails.cache.delete(chave(sessao))
+  def self.esquecer(*perguntas)
+    perguntas = PERGUNTAS if perguntas.empty?
+    Rails.cache.delete_multi(perguntas.flat_map { |pergunta| [chave(pergunta), vez(pergunta)] })
   end
 
-  def self.perguntar(sessao)
-    yield
+  def self.perguntar(pergunta, marcada)
+    resposta = yield
+    esquecer(pergunta) if marcada
+    resposta
   rescue Waha::Client::Error => e
-    Rails.cache.write(chave(sessao), true, expires_in: VALE_POR) if e.status.nil?
+    marcar(pergunta) if e.status.nil?
+    esquecer(pergunta) if marcada && e.status
     raise
   end
 
-  def self.chave(sessao)
-    "waha/sem_resposta/#{sessao}"
+  def self.marcar(pergunta)
+    Rails.cache.write(chave(pergunta), true, expires_in: LEMBRA_POR)
+    Rails.cache.write(vez(pergunta), true, expires_in: VEZ)
   end
-  private_class_method :perguntar, :chave
+
+  def self.pegar_a_vez(pergunta)
+    Rails.cache.write(vez(pergunta), true, expires_in: VEZ, unless_exist: true)
+  end
+
+  def self.chave(pergunta)
+    "waha/sem_resposta/#{pergunta}"
+  end
+
+  def self.vez(pergunta)
+    "#{chave(pergunta)}/vez"
+  end
+  private_class_method :perguntar, :marcar, :pegar_a_vez, :chave, :vez
 end

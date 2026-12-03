@@ -13,7 +13,7 @@ class Waha::Conexoes::Situacao
   end
 
   def json
-    estado = estado_para_a_tela(Waha::Conexoes::SemResposta.ler(@client, @sessao)['status'])
+    estado = estado_para_a_tela(Waha::Conexoes::SemResposta.estado(@client, @sessao)['status'])
     # Conectou: a faixa some na hora, sem esperar a rotina.
     Waha::Conexao.aberta_da(@inbox).conectada! if estado == 'connected'
     resposta(estado, codigo: (qr if estado == 'awaiting_scan'), errado: estado != 'connected' && @pedido.numero_errado?)

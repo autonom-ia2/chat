@@ -584,8 +584,10 @@ export default {
       try {
         const { data } = await WhatsappHybridAPI.show(this.inbox.id);
         this.hybridAvailable = Boolean(data.available);
-      } catch {
-        this.hybridAvailable = false;
+      } catch (error) {
+        // Liberado para a caixa, e o servidor do WhatsApp não respondeu: a aba continua, e ela mesma diz que não abriu (#3388).
+        this.hybridAvailable =
+          error?.response?.data?.error === 'engine_unavailable';
       }
     },
     openWhatsAppManualMigrationDialog() {

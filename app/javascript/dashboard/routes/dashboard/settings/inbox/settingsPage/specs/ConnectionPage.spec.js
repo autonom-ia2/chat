@@ -325,6 +325,29 @@ describe('ConnectionPage (WhatsApp via QR)', () => {
       }
     );
 
+    it('a sessão não existe mais no motor: aparece desconectada, e o botão pede sem desfazer a que já voltou', async () => {
+      connectionReturns({
+        status: 'disconnected',
+        session_missing: true,
+        phone: '',
+        qr: null,
+      });
+      const wrapper = mountPage();
+      await flushPromises();
+      expect(wrapper.text()).not.toContain(`${TELA}.SEM_RESPOSTA`);
+      expect(wrapper.text()).toContain(`${TELA}.PASSO_BOTAO`);
+
+      WahaInboxAPI.reconnect.mockResolvedValue({});
+      connectionReturns({ status: 'awaiting_scan', phone: '', qr: 'code-1' });
+      await wrapper.get('button').trigger('click');
+      await flushPromises();
+
+      expect(WahaInboxAPI.reconnect).toHaveBeenCalledWith(7, {
+        onlyIfOut: true,
+      });
+      expect(wrapper.find('img').attributes('src')).toContain('code-1');
+    });
+
     it('sem ver o estado, e a caixa estava conectada: mostra que está conectada', async () => {
       connectionReturns({ status: 'unknown', phone: '' });
       const wrapper = mountPage();

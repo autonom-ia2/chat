@@ -106,6 +106,15 @@ RSpec.describe 'WhatsApp Híbrido connections API', type: :request do
       expect(WhatsappHybrid::DownAlertJob).not_to have_been_enqueued
     end
 
+    it 'waits little for the new conversation quota, and keeps the last one' do
+      allow(client).to receive(:get_session).and_return(working)
+      allow(client).to receive(:capping).and_raise(Waha::Client::Timeout, 'x')
+      show
+
+      expect(response.parsed_body).to include('connected' => true)
+      expect(client).to have_received(:capping).with('hybrid-5511999993846', timeout: 5, max_retries: 0)
+    end
+
     it 'still records a session the engine says it does not have' do
       allow(client).to receive(:get_session).and_raise(Waha::Client::NotFound.new('x', status: 404))
       show

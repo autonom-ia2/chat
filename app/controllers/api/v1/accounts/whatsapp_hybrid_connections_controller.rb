@@ -9,7 +9,7 @@ class Api::V1::Accounts::WhatsappHybridConnectionsController < Api::V1::Accounts
     connection = WhatsappHybrid::Connection.find_by(inbox_id: @inbox.id)
     return render json: payload(nil) if connection.nil?
 
-    manager = WhatsappHybrid::SessionManager.new(connection)
+    manager = WhatsappHybrid::SessionManager.new(connection, limite: Waha::Client::LIMITE_DA_SESSAO)
     manager.refresh!(remote: remote_session(connection))
     manager.refresh_timelock!
     render json: payload(connection, qr_code: manager.qr)
@@ -88,7 +88,7 @@ class Api::V1::Accounts::WhatsappHybridConnectionsController < Api::V1::Accounts
 
   # {} só quando o motor diz que a sessão não existe.
   def remote_session(connection)
-    Waha::Conexoes::SemResposta.ler(Waha::Client.new, connection.session_name)
+    Waha::Conexoes::SemResposta.estado(Waha::Client.new, connection.session_name)
   rescue Waha::Client::NotFound
     {}
   end

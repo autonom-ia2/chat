@@ -16,8 +16,10 @@ class WhatsappHybrid::SessionManager
   # Gravar a configuração reinicia a sessão no motor: a atualização só agenda a troca do proxy uma vez por hora (#1516).
   PROXY_REWRITE_COOLDOWN = 1.hour.to_i
 
-  def initialize(connection, client: Waha::Client.new, proxy_assigner: WhatsappProxy::Assigner.new)
+  # limite: a aba espera menos do que os jobs pela cota de conversas novas (#3388).
+  def initialize(connection, client: Waha::Client.new, proxy_assigner: WhatsappProxy::Assigner.new, limite: {})
     @connection = connection
+    @limite = limite
     @client = client
     @proxy_assigner = proxy_assigner
   end
@@ -60,7 +62,7 @@ class WhatsappHybrid::SessionManager
 
   # O limite muda devagar; a aba e a revalidação antes do envio mantêm o retrato em dia.
   def refresh_capping!
-    WhatsappHybrid::Capping.new(connection).apply!(@client.capping(connection.session_name))
+    WhatsappHybrid::Capping.new(connection).apply!(@client.capping(connection.session_name, **@limite))
   rescue Waha::Client::Error => e
     Rails.logger.warn("[whatsapp_hybrid] capping refresh failed inbox=#{connection.inbox_id}: #{e.class}")
   end

@@ -432,6 +432,28 @@ describe('WhatsappHybridPage (chat#1487, gold standard)', () => {
     expect(wrapper.text()).toContain(`${KEY}.SCAN_TITLE`);
   });
 
+  it('#3388: the WhatsApp server did not answer: the tab comes back by itself when it does', async () => {
+    vi.useFakeTimers();
+    WhatsappHybridAPI.show.mockReset();
+    WhatsappHybridAPI.show.mockRejectedValue({
+      response: { status: 503, data: { error: 'engine_unavailable' } },
+    });
+    const wrapper = mountPage();
+    await flushPromises();
+    expect(wrapper.find('[data-hybrid-error]').exists()).toBe(true);
+
+    await vi.advanceTimersByTimeAsync(60 * 1000);
+    expect(WhatsappHybridAPI.show).toHaveBeenCalledTimes(6);
+
+    WhatsappHybridAPI.show.mockResolvedValue({ data: connected });
+    await vi.advanceTimersByTimeAsync(12 * 1000);
+    expect(wrapper.find('[data-situacao]').attributes('data-phase')).toBe(
+      'connected'
+    );
+    wrapper.unmount();
+    vi.useRealTimers();
+  });
+
   it('says it could not open the tab and offers to try again', async () => {
     WhatsappHybridAPI.show.mockRejectedValueOnce(new Error('down'));
     WhatsappHybridAPI.show.mockResolvedValueOnce({ data: connected });
