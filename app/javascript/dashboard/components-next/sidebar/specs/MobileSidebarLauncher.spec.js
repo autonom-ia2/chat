@@ -18,7 +18,7 @@ vi.mock(
 );
 
 let caixas = [];
-const montar = (props = {}) =>
+const montar = (props = {}, stubs = { ButtonGroup: true }) =>
   mount(MobileSidebarLauncher, {
     props,
     attachTo: document.body,
@@ -26,7 +26,7 @@ const montar = (props = {}) =>
       plugins: [
         createStore({ getters: { 'inboxes/getInboxes': () => caixas } }),
       ],
-      stubs: { Button: true, ButtonGroup: true },
+      stubs: { Button: true, ...stubs },
     },
   });
 let montado;
@@ -69,6 +69,17 @@ describe('MobileSidebarLauncher com o WhatsApp desconectado (#3326)', () => {
 
     await montado.setProps({ isMobileSidebarOpen: true });
     expect(ponto().exists()).toBe(false);
+  });
+
+  it.each([
+    [1, 'ABRIR_MENU_COM_AVISO'],
+    [null, 'ABRIR_MENU_SEM_DATA'],
+  ])('o nome do botão diz se a caixa caiu ou nunca conectou', (desde, nome) => {
+    caixas = [
+      { id: 3, waha_desconectada: true, waha_desconectada_desde: desde },
+    ];
+    montado = montar({}, { ButtonGroup: { template: '<div><slot /></div>' } });
+    expect(montado.html()).toContain(`CONVERSA_CANAL.WHATSAPP_CAIU.${nome}"`);
   });
 
   it('nenhuma caixa fora: sem ponto', () => {

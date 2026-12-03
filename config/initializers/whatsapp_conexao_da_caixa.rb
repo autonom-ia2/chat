@@ -5,4 +5,7 @@
 # whatsapp_verificacao_de_origem.rb, que precisa ser o mais externo. O spec confere.
 Rails.application.config.to_prepare do
   WebhookJob.prepend(Waha::Conexoes::EnvioSuspenso) unless WebhookJob <= Waha::Conexoes::EnvioSuspenso
+
+  mensagens = Api::V1::Accounts::Conversations::MessagesController
+  mensagens.prepend(Waha::Conexoes::Reenvio) unless mensagens <= Waha::Conexoes::Reenvio
 end

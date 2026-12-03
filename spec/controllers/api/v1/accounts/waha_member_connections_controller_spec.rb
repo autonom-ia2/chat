@@ -124,6 +124,22 @@ RSpec.describe 'Reconexão pelo membro da caixa', type: :request do
     expect(pedir(membro)).to eq(401)
   end
 
+  it 'quem gerencia trocou o número da caixa: não, porque o sistema não sabe mais qual é o celular certo' do
+    caixa
+    motor.mudar!(numero, 'WORKING', login: '5521911112222')
+    conferir!
+    motor.mudar!(numero, 'SCAN_QR_CODE', login: nil)
+
+    expect([ver(membro), pedir(membro)]).to eq([401, 401])
+  end
+
+  it 'caixa antiga sem o conector registrado: não' do
+    cair!
+    caixa.channel.update!(additional_attributes: caixa.channel.additional_attributes.except('app_id'))
+
+    expect(pedir(membro)).to eq(401)
+  end
+
   it 'a regra só vale nas contas liberadas: vazia, nenhuma' do
     cair!
     with_modified_env(WAHA_RECONEXAO_DO_MEMBRO_CONTAS: nil) { expect(pedir(membro)).to eq(401) }

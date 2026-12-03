@@ -52,6 +52,57 @@ describe Waha::Conexoes::EnvioSuspenso do
     expect([recebida, do_celular].map { |message| message.reload.status }).to eq(%w[sent sent])
   end
 
+  # O reenvio chega ao conector como atualização da mensagem.
+  describe 'reenvio', type: :request do
+    let(:conexao) { Waha::Conexao.aberta_da(caixa) }
+    let(:mensagem) { escrever('Bom dia') }
+
+    before { conexao.update!(conector_desligado_em: Time.current) }
+
+    def reenviar
+      perform_enqueued_jobs(only: [EventDispatcherJob, WebhookJob]) do
+        post "/api/v1/accounts/#{account.id}/conversations/#{conversa.display_id}/messages/#{mensagem.id}/retry",
+             headers: atendente.create_new_auth_token, as: :json
+      end
+    end
+
+    def lidas_como_reenvio
+      saidas.select { |payload| payload[:event] == 'message_updated' && Waha::OperacaoInterna.evento_lido?(payload.with_indifferent_access) }
+    end
+
+    it 'antes de conectar: responde com o motivo, e ela continua como não enviada' do
+      reenviar
+
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(response.parsed_body['error']).to eq(motivo)
+      expect(mensagem.reload).to have_attributes(status: 'failed', external_error: motivo)
+      expect(saidas.select { |payload| payload[:event].start_with?('message_') }).to be_empty
+    end
+
+    it 'depois de conectar: sai, do jeito que o conector lê como reenvio' do
+      mensagem
+      conexao.update!(conector_desligado_em: nil)
+      reenviar
+
+      expect(response).to have_http_status(:success)
+      expect(mensagem.reload).to have_attributes(status: 'sent', external_error: nil)
+      expect(lidas_como_reenvio.pluck(:content)).to include('Bom dia')
+    end
+
+    it 'o conector desligou entre o reenvio e a entrega: volta a não enviada; a que já saiu fica como está' do
+      reenviada, entregue, traduzida = %w[sent delivered sent].map do |status|
+        create(:message, account: account, inbox: caixa, conversation: conversa, message_type: :outgoing, status: status)
+      end
+      { reenviada => { external_error: nil }, entregue => { external_error: nil }, traduzida => { translations: { pt: 'x' } } }
+        .each do |message, atributos|
+          payload = message.webhook_data.merge(event: 'message_updated', content_attributes: atributos)
+          WebhookJob.perform_now(caixa.channel.webhook_url, payload, :api_inbox_webhook)
+        end
+
+      expect([reenviada, entregue, traduzida].map { |message| message.reload.status }).to eq(%w[failed delivered sent])
+    end
+  end
+
   it 'os outros webhooks e as outras caixas não mudam' do
     Waha::Conexao.aberta_da(caixa).update!(conector_desligado_em: Time.current)
     outra = create(:channel_api, account: account).inbox

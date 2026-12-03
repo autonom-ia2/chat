@@ -312,6 +312,44 @@ describe('ConnectionPage (WhatsApp via QR)', () => {
       expect(wrapper.findAll('button')).toHaveLength(1);
     });
 
+    it('preparando sem sair do lugar: depois de um minuto e meio, diz o que fazer e dá o botão', async () => {
+      connectionReturns({ status: 'connecting', phone: '', qr: null });
+      WahaInboxAPI.reconnect.mockResolvedValue({ data: {} });
+      const wrapper = mountPage({ inbox: FORA });
+      await flushPromises();
+      await vi.advanceTimersByTimeAsync(80 * 1000);
+      expect(wrapper.text()).toContain(`${TELA}.PREPARANDO_AJUDA`);
+      expect(wrapper.findAll('button')).toHaveLength(0);
+
+      await vi.advanceTimersByTimeAsync(12 * 1000);
+      expect(wrapper.text()).toContain(`${TELA}.NAO_DEU`);
+      await wrapper.get('button').trigger('click');
+      await flushPromises();
+      expect(WahaInboxAPI.reconnect).toHaveBeenCalledWith(7);
+      expect(wrapper.text()).toContain(`${TELA}.PREPARANDO_AJUDA`);
+      expect(wrapper.findAll('button')).toHaveLength(0);
+    });
+
+    it('saiu da tela antes de o pedido responder: não fica consultando', async () => {
+      connectionReturns({ status: 'disconnected', phone: '', qr: null });
+      let responder;
+      WahaInboxAPI.reconnect.mockReturnValue(
+        new Promise(resolve => {
+          responder = resolve;
+        })
+      );
+      const wrapper = mountPage({ inbox: FORA });
+      await flushPromises();
+      await wrapper.get('button').trigger('click');
+      wrapper.unmount();
+      responder({ data: {} });
+      await flushPromises();
+      const consultas = WahaInboxAPI.connection.mock.calls.length;
+
+      await vi.advanceTimersByTimeAsync(30 * 1000);
+      expect(WahaInboxAPI.connection).toHaveBeenCalledTimes(consultas);
+    });
+
     it('código lido: tira o QR Code da tela enquanto termina de conectar', async () => {
       connectionReturns({ status: 'awaiting_scan', phone: '', qr: 'code-1' });
       const wrapper = mountPage({ inbox: FORA });

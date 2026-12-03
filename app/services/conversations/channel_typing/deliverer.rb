@@ -88,6 +88,8 @@ class Conversations::ChannelTyping::Deliverer
     session = channel.additional_attributes.to_h['session']
     chat_id = Waha::ContactChatId.primary(@conversation.contact, contact_inbox: @conversation.contact_inbox).to_s
     return if session.blank? || chat_id.exclude?(JID_SEPARATOR)
+    # Um membro está reconectando, e o celular ainda não foi conferido (#3326).
+    return if Waha::Conexao.conector_desligado?(@conversation.inbox_id)
     return if Crm::WhatsappGroupDetector.group_conversation?(@conversation)
 
     options = { session: session, chat_id: chat_id, **{ timeout: @timeout }.compact }

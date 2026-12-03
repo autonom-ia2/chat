@@ -29,7 +29,7 @@ class Waha::Conexoes::Situacao
 
   def estado_para_a_tela(status)
     desligado = Waha::Conexao.conector_desligado?(@inbox.id)
-    return desligado ? 'connecting' : 'connected' if status == Reconexao::CONECTADA
+    return 'connected' if status == Reconexao::CONECTADA && !desligado
 
     do_pedido(@pedido.atual.to_h, status, desligado)
   end

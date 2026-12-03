@@ -5,7 +5,8 @@
 # - o motor não respondeu ou devolveu a lista vazia;
 # - muitas caixas que estavam conectadas caíram juntas (reinício ou troca de versão: logo depois de ligar, o motor lista
 #   como paradas as sessões que ainda não subiram).
-# A trava dura mais duas conferências depois da última vez que isso foi visto. Quem continuar fora segue o caminho normal.
+# A trava dura mais duas conferências depois da última vez que isso foi visto. Quem continuar fora segue o caminho normal. Quem
+# está fora há mais de uma hora não conta mais como reinício: para quem atende, é queda.
 #
 # Sessão que não está na lista do motor: nada, só a contagem no log. Reconectar não resolve esse caso.
 class Waha::Conexoes::Conferencia
@@ -14,6 +15,7 @@ class Waha::Conexoes::Conferencia
   # Um pouco menos que duas conferências, para o atraso da fila não somar uma terceira.
   SEGURA = 19.minutes
   MINIMO_DA_QUEDA_GERAL = 3
+  LIMITE_DA_QUEDA_GERAL = 1.hour
 
   def initialize(client: Waha::Client.new)
     @client = client
@@ -59,11 +61,17 @@ class Waha::Conexoes::Conferencia
     sessoes[sessao_da(inbox)]['status'] == CONECTADA
   end
 
-  # Entre as que estavam conectadas até a última conferência válida, mais da metade está fora agora.
+  # Entre as que estavam conectadas até há pouco, mais da metade está fora agora. Duas caixas na mesma sessão contam como uma.
   def queda_geral?(na_lista)
-    estavam = na_lista.select { |inbox| inbox.waha_conexao_aberta&.conectada_em && !inbox.waha_conexao_aberta.confirmada_em }
+    estavam = na_lista.select { |inbox| conectada_ha_pouco?(inbox.waha_conexao_aberta) }.uniq { |inbox| sessao_da(inbox) }
     fora = estavam.reject { |inbox| conectada?(inbox) }
     fora.size >= MINIMO_DA_QUEDA_GERAL && fora.size * 2 > estavam.size
+  end
+
+  def conectada_ha_pouco?(conexao)
+    return false if conexao&.conectada_em.nil? || conexao.confirmada_em
+
+    conexao.caiu_em.nil? || conexao.caiu_em > LIMITE_DA_QUEDA_GERAL.ago
   end
 
   def segurar!(motivo)
@@ -95,6 +103,7 @@ class Waha::Conexoes::Conferencia
 
       conexao.fora!(segurar: segurando)
     elsif conectada?(inbox)
+      Waha::Conexoes::NumeroTrocado.registrar!(inbox.id, sessoes[sessao_da(inbox)]['me'], sessao_da(inbox))
       conexao.conectada!
     else
       conexao.fora!(segurar: segurando)

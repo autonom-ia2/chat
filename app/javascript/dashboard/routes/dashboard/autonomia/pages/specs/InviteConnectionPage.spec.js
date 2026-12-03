@@ -5,6 +5,7 @@ import InviteConnectionAPI from 'dashboard/api/autonomia/inviteConnection';
 import WahaMemberConnectionAPI from 'dashboard/api/wahaMemberConnection';
 import InviteConnectionPage from '../InviteConnectionPage.vue';
 
+const { reactive } = await vi.hoisted(() => import('vue'));
 let params = {};
 vi.mock('vue-router', () => ({
   useRouter: () => ({ push: vi.fn() }),
@@ -49,7 +50,7 @@ const tela = wrapper => wrapper.findComponent({ name: 'ConnectionPage' });
 beforeEach(() => {
   vi.useFakeTimers();
   vi.resetAllMocks();
-  params = { accountId: '1' };
+  params = reactive({ accountId: '1' });
 });
 afterEach(() => vi.useRealTimers());
 
@@ -117,5 +118,34 @@ describe('InviteConnectionPage', () => {
     });
     await vi.advanceTimersByTimeAsync(3000);
     expect(tela(wrapper).exists()).toBe(true);
+  });
+
+  it('saiu da tela antes da resposta: não tenta de novo', async () => {
+    params.inboxId = '3';
+    let falhar;
+    InviteConnectionAPI.connection.mockReturnValue(
+      new Promise((_, reject) => {
+        falhar = reject;
+      })
+    );
+    const wrapper = await montar();
+    wrapper.unmount();
+    falhar(new Error('rede'));
+    await vi.advanceTimersByTimeAsync(9000);
+
+    expect(InviteConnectionAPI.connection).toHaveBeenCalledTimes(1);
+  });
+
+  it('o endereço mudou para outra caixa: a tela acompanha', async () => {
+    params.inboxId = '3';
+    const outra = { id: 4, name: 'Pós-venda' };
+    InviteConnectionAPI.connection.mockImplementation(async id => ({
+      data: { inbox: { id, name: 'Do convite' } },
+    }));
+    const wrapper = await montar([CAIXA, outra]);
+    params.inboxId = '4';
+    await flushPromises();
+
+    expect(tela(wrapper).props('inbox')).toEqual(outra);
   });
 });

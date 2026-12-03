@@ -2,6 +2,8 @@
 # Um por queda e um lembrete 24 horas depois. A reserva é um UPDATE condicional antes do envio: duas rodadas ao mesmo tempo
 # (troca de versão do painel) não repetem o aviso.
 #
+# Duas caixas na mesma sessão caem juntas: quem já recebeu o aviso por uma não recebe o da outra.
+#
 # O e-mail não passa pelas preferências, como o das outras caixas que desconectam (ChannelNotificationsMailer). Conta
 # suspensa não recebe nada; e-mail não confirmado não recebe e-mail.
 class Waha::Conexoes::Aviso
@@ -16,7 +18,8 @@ class Waha::Conexoes::Aviso
   def enviar_se_for_hora!
     return unless @conta.active?
 
-    enviar! if (@conexao.avisar? && reservar!(:avisada_em)) || (@conexao.lembrar? && reservar!(:lembrada_em))
+    coluna = (:avisada_em if @conexao.avisar?) || (:lembrada_em if @conexao.lembrar?)
+    enviar!(coluna) if coluna && reservar!(coluna)
   end
 
   private
@@ -28,16 +31,21 @@ class Waha::Conexoes::Aviso
     @conexao.reload if reservou == 1
   end
 
-  def enviar!
-    pessoas.each do |pessoa|
+  def enviar!(coluna)
+    (pessoas_da(@inbox) - ja_receberam(coluna)).each do |pessoa|
       no_sino(pessoa)
       por_email(pessoa) if pessoa.confirmed?
     end
   end
 
-  def pessoas
+  def ja_receberam(coluna)
+    avisadas = Waha::Conexao.abertas.where.not(coluna => nil).select(:inbox_id)
+    Waha::Conexoes::MesmaSessao.outras(@inbox).where(account_id: @conta.id, id: avisadas).flat_map { |inbox| pessoas_da(inbox) }
+  end
+
+  def pessoas_da(inbox)
     vinculos = @conta.account_users.human
-    vinculos.where(user_id: @inbox.inbox_members.select(:user_id)).or(vinculos.administrator).includes(:user).map(&:user)
+    vinculos.where(user_id: inbox.inbox_members.select(:user_id)).or(vinculos.administrator).includes(:user).map(&:user)
   end
 
   # O sino de uma pessoa que falhar não para os outros, nem o e-mail dela.

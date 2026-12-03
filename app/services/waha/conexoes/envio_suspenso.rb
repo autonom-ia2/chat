@@ -3,7 +3,6 @@
 # dentro da Waha::VerificacaoDeOrigem e por fora do Waha::AgendaNoWebhook, que já fala com o motor.
 module Waha::Conexoes::EnvioSuspenso
   DA_CAIXA = 'api_inbox_webhook'.freeze
-  ENVIO = 'message_created'.freeze
 
   def self.suspenso?(payload, webhook_type)
     return false unless webhook_type.to_s == DA_CAIXA
@@ -12,16 +11,25 @@ module Waha::Conexoes::EnvioSuspenso
     inbox_id.present? && Waha::Conexao.conector_desligado?(inbox_id)
   end
 
-  # Só o que ia para o cliente: recebida, nota e o que saiu pelo celular ficam como estão.
+  # Só o que ia para o cliente: a mensagem nova e o reenvio, que chega ao conector como atualização
+  # (Waha::OperacaoInterna.evento_lido?). Recebida, nota e o que saiu pelo celular ficam como estão.
   def self.marcar_nao_enviada(payload)
     dados = payload.to_h.with_indifferent_access
-    return unless dados[:event] == ENVIO
+    return unless Waha::OperacaoInterna.evento_lido?(dados)
 
     message = Message.find_by(id: dados[:id])
-    return if message.nil? || message.incoming? || message.private? || message.failed? || message.content_attributes.to_h['external_echo']
+    Messages::StatusUpdateService.new(message, 'failed', motivo(message.account)).perform if message && ia_para_o_cliente?(message)
+  end
 
-    motivo = I18n.t('waha.conexao.envio_suspenso', locale: message.account.locale, default: I18n.t('waha.conexao.envio_suspenso'))
-    Messages::StatusUpdateService.new(message, 'failed', motivo).perform
+  # Entregue e lida já saíram; a editada saiu com o texto anterior.
+  def self.ia_para_o_cliente?(message)
+    return false if message.incoming? || message.private? || message.content_attributes.to_h['external_echo']
+
+    message.sent? && !message.deleted && message.content_attributes[Waha::RichNative::Edits::HISTORY_KEY].blank?
+  end
+
+  def self.motivo(account)
+    I18n.t('waha.conexao.envio_suspenso', locale: account.locale, default: I18n.t('waha.conexao.envio_suspenso'))
   end
 
   def perform(url, payload, webhook_type = :account_webhook, secret: nil, delivery_id: nil)

@@ -57,6 +57,54 @@ describe Waha::Conexoes::Reconexao do
       expect(motor.chamadas).not_to include(:logout_session, :update_app)
       expect(tela[:status]).to eq('connected')
     end
+
+    it 'sessão que perdeu a internet e ficou ligando sem fim é reiniciada, com o login que já tinha' do
+      motor.mudar!(numero, 'STARTING')
+      expect(tela[:status]).to eq('disconnected')
+      pedir!
+      passo!
+
+      expect(motor.chamadas).to include(:restart_session)
+      expect(motor.chamadas).not_to include(:logout_session, :update_app)
+      expect(tela[:status]).to eq('connected')
+    end
+
+    it 'continuou ligando: outro toque só recomeça depois de um minuto' do
+      freeze_time
+      motor.mudar!(numero, 'STARTING')
+      pedir!
+      motor.mudar!(numero, 'STARTING')
+      id = pedido.atual['id']
+      pedir!
+      expect(pedido.atual['id']).to eq(id)
+      expect(tela[:status]).to eq('connecting')
+
+      travel(61.seconds)
+      pedir!
+      expect(pedido.atual['id']).not_to eq(id)
+    end
+  end
+
+  describe 'caixa sem conector no motor' do
+    let(:admin) { create(:user, account: account, role: :administrator) }
+
+    it 'o membro não consegue, e a caixa não fica marcada' do
+      motor.apps.delete(app_id)
+      motor.mudar!(numero, 'SCAN_QR_CODE', login: nil)
+
+      expect { pedir! }.to raise_error(described_class::Recusa, 'reconnect_failed')
+      expect(aberta(caixa).conector_desligado_em).to be_nil
+      expect(motor.chamadas).not_to include(:logout_session)
+    end
+
+    it 'o conector sumiu com a caixa já marcada: quem gerencia reconecta, e a marca sai' do
+      mostrar_qr!
+      motor.apps.delete(app_id)
+      Waha::Conexoes::PorQuemGerencia.new(caixa).reconectar!(admin)
+
+      expect(aberta(caixa).conector_desligado_em).to be_nil
+      expect(motor.status(numero)).to eq('SCAN_QR_CODE')
+    end
   end
 
   describe 'com QR Code, quando o login não vale mais' do

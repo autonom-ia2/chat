@@ -48,10 +48,15 @@ const whatsappFora = computed(() => {
 
 // O ponto do ícone é só visual: a contagem, a pendência ou o WhatsApp fora vão no nome do link para o leitor de tela.
 const nomeAcessivel = computed(() => {
-  let extra = whatsappFora.value || props.pendencia;
-  if (!extra && props.contagem > 0) {
-    extra = t('FORK_SIDEBAR.NOVAS', { count: props.contagem }, props.contagem);
+  let noPonto = props.pendencia;
+  if (!noPonto && props.contagem > 0) {
+    noPonto = t(
+      'FORK_SIDEBAR.NOVAS',
+      { count: props.contagem },
+      props.contagem
+    );
   }
+  const extra = [whatsappFora.value, noPonto].filter(Boolean).join('. ');
   return extra
     ? t('FORK_SIDEBAR.ROTULO_COM_EXTRA', { item: props.item.label, extra })
     : props.item.label;

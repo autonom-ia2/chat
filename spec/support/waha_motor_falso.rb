@@ -74,6 +74,8 @@ class WahaMotorFalso
 
   def get_app(app_id)
     chamar(:get_app)
+    raise Waha::Client::NotFound.new('sem App', status: 404) unless @apps.key?(app_id)
+
     @apps[app_id].deep_dup
   end
 
@@ -126,6 +128,14 @@ RSpec.shared_context 'with motor do whatsapp' do
                                  additional_attributes: { 'provider' => 'waha', 'session' => numero, 'app_id' => "app_#{numero}" })
     motor.criar!(numero, "app_#{numero}", **no_motor)
     canal.inbox.tap { |inbox| inbox.update!(name: nome) }
+  end
+
+  # Outra caixa na mesma sessão, com o conector dela.
+  def caixa_irma(inbox, nome:)
+    sessao = inbox.channel.additional_attributes['session']
+    canal = create(:channel_api, account: inbox.account,
+                                 additional_attributes: { 'provider' => 'waha', 'session' => sessao, 'app_id' => "irma_#{sessao}" })
+    canal.inbox.tap { |irma| irma.update!(name: nome) }
   end
 
   def membro_da(inbox, **atributos)

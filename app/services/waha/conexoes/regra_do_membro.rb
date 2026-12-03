@@ -18,11 +18,17 @@ class Waha::Conexoes::RegraDoMembro
   end
 
   def pode?
-    self.class.liberada?(@inbox.account_id) && membro? && Waha::NumeroDoCelular.de(canal).present? &&
-      !sessao_dividida? && ja_funcionou?
+    self.class.liberada?(@inbox.account_id) && membro? && da_para_conferir? && ja_funcionou?
   end
 
   private
+
+  # O número da caixa é conhecido, e o conector dela é o único na sessão: o de outra caixa continuaria ligado enquanto o número
+  # não é conferido.
+  def da_para_conferir?
+    Waha::NumeroDoCelular.de(canal).present? && canal.additional_attributes['app_id'].present? &&
+      !Waha::Conexoes::NumeroTrocado.trocado?(@inbox.id) && Waha::Conexoes::MesmaSessao.outras(@inbox).none?
+  end
 
   def canal
     @inbox.channel
@@ -31,13 +37,6 @@ class Waha::Conexoes::RegraDoMembro
   # Só o vínculo com a caixa conta. Ver a caixa por outro caminho (administrador, `inbox_view`) não dá nada aqui.
   def membro?
     @user.is_a?(User) && InboxMember.exists?(inbox_id: @inbox.id, user_id: @user.id)
-  end
-
-  # Caixas duplicadas de antes do #2478 dividem a sessão: o conector da outra continuaria ligado durante a conferência.
-  def sessao_dividida?
-    Channel::Api.joins(:inbox).where.not(id: canal.id)
-                .where("channel_api.additional_attributes ->> 'provider' = 'waha'")
-                .exists?(["channel_api.additional_attributes ->> 'session' = ?", canal.additional_attributes['session']])
   end
 
   # Já foi vista conectada, ou já recebeu mensagem de cliente. A conversa técnica do conector não conta: ela existe desde o

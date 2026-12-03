@@ -55,7 +55,7 @@ Uma tabela nova e vazia. Nada é alterado nas existentes, e não há preenchimen
 - `down`: remove a tabela.
 - Entra também em `Autonomia::ExclusaoDaConta::ETAPAS`, cobrado pelo `exclusao_da_conta_spec`.
 
-**Por que não em `channel_api.additional_attributes`:** vários caminhos leem e regravam esse JSON inteiro, por exemplo `invite_connections_controller.rb` (`mark_connected!`) e `existing_inbox_migration_executor.rb:80-81`. Uma gravação ao mesmo tempo apagaria o registro da queda. A API de caixas também aceita esse campo inteiro (`app/models/channel/api.rb`, `EDITABLE_ATTRS`). E o critério pede cada queda, não só a última.
+**Por que não em `channel_api.additional_attributes`:** vários caminhos leem e regravam esse JSON inteiro, por exemplo `invite_connections_controller.rb` (`mark_connected!`) e `existing_inbox_migration_executor.rb:80-81`. Uma gravação ao mesmo tempo apagaria o registro da queda. E o critério pede cada queda, não só a última.
 
 **O que a etapa 5 usa:** início em `conectada_em`, que é sempre antes da queda real, e fim em `voltou_em`. A sobra de até 10 minutos em cada ponta depende do reconhecimento de mensagem repetida, que já é critério da etapa 5.
 
@@ -73,11 +73,13 @@ A rotina roda a cada 10 minutos com um pedido só ao motor (`Waha::Client#list_s
 | **Volta** | `WORKING`, pela rotina ou pela tela de reconexão, o que vier primeiro | `voltou_em` e uma linha nova | Some | Some | Nenhum aviso novo. O texto no sino passa a dizer que reconectou, e ele fica como lido |
 | **Oscilação** | Uma falha e, na conferência seguinte, `WORKING` | Limpa `caiu_em` | Sem sinal | Sem faixa | Nada |
 | **Servidor inteiro fora** | O motor não responde, responde com erro ou devolve lista vazia | Não confirma nada. Apaga as falhas ainda não confirmadas | Como estava | Como hoje: sem faixa, porque não há resposta | Nada. Lembrete espera a próxima conferência válida |
-| **Reinício ou troca de versão do motor** | Mais da metade das caixas que estavam conectadas, e pelo menos três, cai na mesma conferência. Logo depois de ligar, o motor lista como `STOPPED` as sessões que ainda não subiram (`manager.core.ts:523-545`) | Registra início e fim de cada caixa | Sem sinal enquanto durar | Como hoje | Segurados. Quando a maioria volta, quem ficou fora passa de novo por duas conferências. Erro no log para a operação |
+| **Reinício ou troca de versão do motor** | Mais da metade das caixas que estavam conectadas, e pelo menos três, cai na mesma conferência. Logo depois de ligar, o motor lista como `STOPPED` as sessões que ainda não subiram (`manager.core.ts:523-545`) | Registra início e fim de cada caixa | Sem sinal enquanto durar | Como hoje | Segurados. Quando a maioria volta, quem ficou fora passa de novo por duas conferências. Se a maioria não voltar em uma hora, não é reinício: cada caixa que continua fora ganha sinal e aviso, perto de 1h20 depois da queda. Erro no log para a operação |
 | **Já estava fora no lançamento** | Fora e `conectada_em` vazia | `caiu_em` e `confirmada_em`, sem data conhecida de queda | Sinal | "WhatsApp não conectado", sem data, botão "Conectar". Fora da lista geral | Nunca, até a caixa ser vista conectada uma vez |
 | **Caixa nova esperando o primeiro QR Code** | Igual à anterior | Igual à anterior | Sinal | "WhatsApp não conectado", sem data, botão "Conectar". Fora da lista geral | Nunca |
 | **Sessão parada** | `STOPPED` só nesta caixa | Igual a qualquer queda | Sinal | Igual à queda confirmada | Igual à queda confirmada. O religar do convite passa a ligar a sessão, como o do administrador (`waha_inboxes_controller.rb:71-73`) |
+| **Ligando sem fim** | `STARTING` em duas conferências. É a sessão que perdeu a internet: o motor não a tira desse estado sozinho | Igual a qualquer queda | Sinal | Igual à queda confirmada, menos enquanto alguém está reconectando | Igual à queda confirmada. Reconectar reinicia a sessão |
 | **Sessão não existe no motor** | A caixa existe no painel, mas não vem na lista | Nada | Sem sinal | Como hoje | Nada. Contagem no log. Reconectar não resolve esse caso, então o aviso levaria a um botão que falha |
+| **Duas caixas na mesma sessão** | Duplicadas de antes do #2478 | Uma linha por caixa. Caem e voltam juntas | Sinal nas duas | Igual nas duas. O membro vê a quem pedir, porque o conector da outra caixa continuaria ligado durante a conferência do número | Um aviso e um lembrete por pessoa, mesmo para quem é membro das duas. Quem é membro de uma só recebe o dela. Na conta de "muitas caíram juntas", valem como uma |
 
 **Regras que valem para todos**
 - O aviso só existe se a rotina já viu a caixa conectada. Isso cobre o dia do lançamento sem uma regra especial para a primeira rodada.
@@ -100,7 +102,7 @@ Criar a caixa e fazer a primeira conexão continua só de quem já podia. A caix
 1. Ser membro da caixa. Ver a caixa por `inbox_view` não basta, e `update?` não mudou.
 2. A caixa já ter sido vista conectada ou já ter recebido mensagem de cliente.
 3. A caixa estar fora. Conectada ou com o motor sem resposta, o pedido é recusado.
-4. O número da sessão dar para conferir, e a sessão não ser dividida com outra caixa.
+4. O número da caixa dar para conferir: ele está no nome da sessão, quem gerencia não conectou outro número de propósito (`Waha::Conexoes::NumeroTrocado`), o conector da caixa está registrado e a sessão não é dividida com outra caixa.
 5. Nada além disso: criar, apagar, configurar, trocar o número e desconectar continuam fechados.
 
 **O número é conferido pelo sistema, não pela pessoa.** Na reconexão pelo membro (`Waha::Conexoes::Reconexao`):
@@ -110,7 +112,10 @@ Criar a caixa e fazer a primeira conexão continua só de quem já podia. A caix
 
 - `AcompanharReconexaoJob` acompanha a cada 5 segundos, e a rotina de 10 minutos resolve o que sobrar. A caixa não fica esquecida com o conector desligado.
 - Um pedido por caixa por vez. O segundo membro acompanha o primeiro. O administrador e o convidado têm precedência e religam o conector antes de seguir.
-- Resposta escrita no painel nesse intervalo fica como não enviada, com o motivo e o que fazer (`Waha::Conexoes::EnvioSuspenso`).
+- Resposta escrita no painel nesse intervalo fica como não enviada, com o motivo e o que fazer (`Waha::Conexoes::EnvioSuspenso`). Reação, "lida" e "digitando" também esperam.
+- Reenviar antes de conectar é recusado com o motivo, e a mensagem continua como não enviada. Depois de conectar, o reenvio sai (`Waha::Conexoes::Reenvio`). O conector só lê como reenvio a atualização que traz `external_error`, e o reenvio do Chatwoot apagava essa chave na mesma transação: a mensagem aparecia como enviada sem sair. O conserto vale para toda caixa WAHA.
+- Caixa sem conector no motor: o pedido do membro é recusado antes de qualquer mudança, e quem gerencia não fica preso.
+- "Preparando" ou "Conectando" por mais de 90 segundos: a tela diz o que fazer e dá o botão de novo.
 - Mensagem que chega ao celular entre conectar e o conector religar pode não entrar no painel. Nenhuma tela promete o contrário: a de sucesso diz "Confira no celular o que chegou enquanto estava desconectado". A etapa 5 recupera.
 - Administrador e convidado com número diferente veem um aviso com os dois números. O sistema não desconecta nada, porque trocar o número é permitido a eles. O botão "Conectar o celular certo" é escolha da pessoa.
 

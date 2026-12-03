@@ -144,6 +144,78 @@ describe Waha::Conexoes::Conferencia do
     expect(avisos).to be_empty
   end
 
+  it 'no dia do lançamento, várias caixas já fora ou sem sessão no motor: só registra, e só avisa a queda que vier depois' do
+    fora = { 2 => 'FAILED', 3 => 'STOPPED', 4 => 'FAILED', 5 => 'SCAN_QR_CODE' }
+           .map { |fim, status| caixa_waha(account, numero: "551190000000#{fim}", status: status) }
+    sem_sessao = Array.new(2) do |i|
+      create(:channel_api, account: account, additional_attributes: { 'provider' => 'waha', 'session' => "551190000001#{i}" }).inbox
+    end
+    conferir!
+    expect(fora.map { |inbox| aberta(inbox).conectada_em }).to all(be_nil)
+
+    dez_minutos_depois
+    travel(25.hours)
+    conferir!
+    expect(fora.map { |inbox| aberta(inbox) }).to all(have_attributes(queda?: true, desde: nil, avisada_em: nil))
+    expect(Waha::Conexao.where(inbox: sem_sessao)).to be_empty
+    expect([avisos.count, emails.size]).to eq([0, 0])
+
+    derrubar!
+    expect(avisos.map { |aviso| aviso.primary_actor.inbox }.uniq).to eq([caixa])
+    expect([avisos.count, emails.size]).to eq([2, 2])
+  end
+
+  describe 'duas caixas na mesma sessão' do
+    let!(:irma) { caixa_irma(caixa, nome: 'Vendas Antiga') }
+    let!(:so_da_irma) { membro_da(irma, name: 'Davi') }
+
+    before { create(:inbox_member, inbox: irma, user: membro) }
+
+    it 'cada pessoa recebe um aviso só, e um lembrete só, mesmo sendo membro das duas' do
+      derrubar!
+      expect([caixa, irma].map { |inbox| aberta(inbox) }).to all(have_attributes(queda?: true, avisada_em: Time.current))
+      expect(avisos.map(&:user)).to contain_exactly(admin, membro, so_da_irma)
+      expect(emails.size).to eq(3)
+
+      travel(24.hours)
+      conferir!
+      expect([avisos.reload.size, emails.size]).to eq([6, 6])
+      expect(avisos.map(&:user).tally.values).to all(eq(2))
+    end
+
+    it 'quem é membro de uma só recebe o aviso da caixa dele' do
+      derrubar!
+
+      expect(avisos.find_by(user: so_da_irma).primary_actor.inbox).to eq(irma)
+    end
+
+    it 'na volta, as duas saem da queda, e as rodadas seguintes não avisam de novo' do
+      derrubar!
+      motor.mudar!(numero, 'WORKING', login: numero)
+      3.times { dez_minutos_depois }
+
+      expect([caixa, irma].map { |inbox| aberta(inbox) }).to all(have_attributes(queda?: false, caiu_em: nil, avisada_em: nil))
+      expect(avisos.map(&:read_at)).to all(be_present)
+      expect([avisos.count, emails.size]).to eq([3, 3])
+    end
+
+    it 'sessão que já estava fora no lançamento não avisa por nenhuma das duas' do
+      motor.mudar!(numero, 'FAILED')
+      3.times { dez_minutos_depois }
+
+      expect([avisos.count, emails.size]).to eq([0, 0])
+    end
+
+    it 'contam como uma só para saber se a queda é do servidor' do
+      outra = caixa_waha(account, numero: '5511900000002')
+      conferir!
+      [numero, '5511900000002'].each { |sessao| motor.mudar!(sessao, 'FAILED') }
+      2.times { dez_minutos_depois }
+
+      expect([caixa, irma, outra].map { |inbox| aberta(inbox) }).to all(have_attributes(queda?: true))
+    end
+  end
+
   it 'não mexe na caixa que ainda está sendo criada nem na que não está na lista do motor' do
     caixa.channel.update!(additional_attributes: caixa.channel.additional_attributes.merge(Waha::InboxProvisioner::PENDING_KEY => true))
     create(:channel_api, account: account, additional_attributes: { 'provider' => 'waha', 'session' => '5511900000009' })
@@ -151,6 +223,20 @@ describe Waha::Conexoes::Conferencia do
     conferir!
 
     expect(Waha::Conexao.count).to eq(1)
+  end
+
+  it 'guarda que o número da caixa foi trocado, e esquece quando o certo volta' do
+    motor.mudar!(numero, 'WORKING', login: '5521911112222')
+    conferir!
+    expect(Waha::Conexoes::NumeroTrocado.trocado?(caixa.id)).to be(true)
+
+    motor.mudar!(numero, 'FAILED', login: nil)
+    dez_minutos_depois
+    expect(Waha::Conexoes::NumeroTrocado.trocado?(caixa.id)).to be(true)
+
+    motor.mudar!(numero, 'WORKING', login: numero)
+    dez_minutos_depois
+    expect(Waha::Conexoes::NumeroTrocado.trocado?(caixa.id)).to be(false)
   end
 
   it 'o erro de uma caixa não para as outras' do
@@ -197,6 +283,17 @@ describe Waha::Conexoes::Conferencia do
       dez_minutos_depois
       expect([avisos.count, emails.size]).to eq([0, 0])
       expect(Waha::Conexao.where.not(voltou_em: nil).count).to eq(4)
+    end
+
+    it 'as que não voltam em uma hora são queda de verdade: ganham sinal e aviso' do
+      conferir!
+      todas_em!('STOPPED')
+      6.times { dez_minutos_depois }
+      expect(Waha::Conexao.where.not(confirmada_em: nil)).to be_empty
+
+      2.times { dez_minutos_depois }
+      expect(todas.map { |inbox| aberta(inbox) }).to all(have_attributes(queda?: true, avisada_em: be_present))
+      expect([avisos.count, emails.size]).to eq([5, 5])
     end
 
     it 'depois do reinício, quem ficou fora é avisado' do

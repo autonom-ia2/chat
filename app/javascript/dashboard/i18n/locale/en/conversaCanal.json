@@ -660,6 +660,7 @@
       "CAIXA_NAO_CONECTADA": "Not connected",
       "ABRIR_MENU": "Open the menu",
       "ABRIR_MENU_COM_AVISO": "Open the menu. WhatsApp disconnected",
+      "ABRIR_MENU_SEM_DATA": "Open the menu. WhatsApp not connected",
       "DESDE": {
         "HORA": "{h}:{m}",
         "HOJE": "Since today at {hora}",

@@ -1,7 +1,14 @@
 <script setup>
 // A conexão do WhatsApp para quem não gerencia caixas: quem recebeu a caixa por convite e, com a caixa no endereço, o membro
 // que a reconecta (#3326). A tela é a mesma de quem gerencia; muda a API, e o servidor decide quem pode.
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
+import {
+  computed,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  shallowRef,
+  watch,
+} from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import { useMapGetter } from 'dashboard/composables/store';
@@ -24,6 +31,8 @@ const api = shallowRef(null);
 const carregando = ref(true);
 const semResposta = ref(false);
 let relogio = null;
+// Muda quando a pessoa troca de caixa ou sai: a resposta que chegar depois não vale mais.
+let rodada = 0;
 
 // O nome e o número vêm da lista de caixas; o convite traz o nome antes de ela carregar.
 const caixa = computed(() => ({
@@ -35,39 +44,41 @@ const recusada = erro => RECUSAS.includes(erro?.response?.status);
 
 const peloConvite = async () => {
   const { data } = await InviteConnectionAPI.show();
-  if (!data.inbox) return;
-  doConvite.value = data.inbox;
-  id.value = data.inbox.id;
-  api.value = InviteConnectionAPI;
+  return data.inbox
+    ? { inbox: data.inbox, id: data.inbox.id, api: InviteConnectionAPI }
+    : {};
 };
 
 // A caixa do endereço pode ser a do convite desta pessoa ou uma de que ela é membro.
 const pelaCaixa = async inboxId => {
   try {
     const { data } = await InviteConnectionAPI.connection(inboxId);
-    doConvite.value = data.inbox;
-    api.value = InviteConnectionAPI;
+    return { inbox: data.inbox, id: inboxId, api: InviteConnectionAPI };
   } catch (erro) {
     if (!recusada(erro)) throw erro;
     await WahaMemberConnectionAPI.connection(inboxId);
-    api.value = WahaMemberConnectionAPI;
+    return { id: inboxId, api: WahaMemberConnectionAPI };
   }
-  id.value = inboxId;
 };
 
-const carregar = async () => {
+const carregar = async daRodada => {
   try {
     const inboxId = Number(route.params.inboxId);
-    await (inboxId ? pelaCaixa(inboxId) : peloConvite());
+    const achada = await (inboxId ? pelaCaixa(inboxId) : peloConvite());
+    if (daRodada !== rodada) return;
+    doConvite.value = achada.inbox ?? null;
+    id.value = achada.id ?? null;
+    api.value = achada.api ?? null;
     semResposta.value = false;
     carregando.value = false;
   } catch (erro) {
+    if (daRodada !== rodada) return;
     if (recusada(erro)) {
       carregando.value = false;
       return;
     }
     semResposta.value = true;
-    relogio = setTimeout(carregar, TENTAR_DE_NOVO);
+    relogio = setTimeout(() => carregar(daRodada), TENTAR_DE_NOVO);
   }
 };
 
@@ -80,8 +91,24 @@ const voltar = () => {
   );
 };
 
-onMounted(carregar);
-onBeforeUnmount(() => clearTimeout(relogio));
+const parar = () => {
+  clearTimeout(relogio);
+  rodada += 1;
+};
+
+const recomecar = () => {
+  parar();
+  api.value = null;
+  id.value = null;
+  carregando.value = true;
+  semResposta.value = false;
+  carregar(rodada);
+};
+
+onMounted(recomecar);
+// O item do perfil e o endereço de outra caixa abrem esta mesma tela.
+watch(() => route.params.inboxId, recomecar);
+onBeforeUnmount(parar);
 </script>
 
 <template>

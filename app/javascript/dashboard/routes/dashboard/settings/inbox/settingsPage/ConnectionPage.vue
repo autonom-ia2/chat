@@ -49,8 +49,12 @@ const qrValue = ref('');
 const qrIndex = ref(0);
 const qrShownAt = ref(0);
 const now = ref(Date.now());
+// Desde quando a tela está em "Preparando" ou "Conectando". Uma sessão que perdeu a internet não sai disso sozinha.
+const CONNECTING_LIMIT = 90 * 1000;
+const connectingSince = ref(0);
 let timer = null;
 let clock = null;
+let left = false;
 
 const connected = computed(() => status.value === 'connected');
 // FAILED (rodada de QR esgotada) e STOPPED (sessão desligada): não chega QR
@@ -62,6 +66,11 @@ const isStopped = computed(() => status.value === 'disconnected');
 // O código foi lido e o WhatsApp está terminando de conectar.
 const isFinishing = computed(
   () => status.value === 'connecting' && Boolean(qrDataUrl.value)
+);
+const isTakingTooLong = computed(
+  () =>
+    status.value === 'connecting' &&
+    now.value - connectingSince.value >= CONNECTING_LIMIT
 );
 const timeLeft = computed(() => {
   if (!qrIndex.value || !qrDataUrl.value) return '';
@@ -120,17 +129,25 @@ const stopPolling = () => {
   if (timer) clearInterval(timer);
   timer = null;
 };
+// A resposta de um pedido pode chegar depois de a pessoa sair da tela.
 const startPolling = () => {
   // eslint-disable-next-line no-use-before-define
-  if (!timer) timer = setInterval(poll, 3000);
+  if (!timer && !left) timer = setInterval(poll, 3000);
 };
 
 // Só a resposta da consulta mais recente vale: uma consulta disparada antes do
 // "Mostrar outro QR Code" não pode trazer de volta o estado antigo.
 let latestRequest = 0;
 
+const setStatus = value => {
+  if (value === 'connecting' && status.value !== 'connecting') {
+    connectingSince.value = Date.now();
+  }
+  status.value = value;
+};
+
 const readAnswer = data => {
-  status.value = data.status;
+  setStatus(data.status);
   phone.value = data.phone;
   inboxPhone.value = data.inbox_phone;
   wrongPhone.value = Boolean(data.wrong_phone);
@@ -172,7 +189,8 @@ const reconnect = async () => {
   latestRequest += 1;
   try {
     await api.reconnect(props.inbox.id);
-    status.value = 'connecting';
+    setStatus('connecting');
+    connectingSince.value = Date.now();
     wrongPhone.value = false;
     resetQr();
     startPolling();
@@ -199,6 +217,7 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
+  left = true;
   stopPolling();
   if (clock) clearInterval(clock);
 });
@@ -372,7 +391,7 @@ onBeforeUnmount(() => {
         <AvisoMesmoCelular :caixa="inbox.name" />
         <ol
           v-if="isStopped"
-          class="max-w-md mb-0 text-sm leading-6 text-left list-decimal ps-5 text-n-slate-12"
+          class="max-w-md mb-0 text-sm leading-6 text-start list-decimal ps-5 text-n-slate-12"
         >
           <li>
             {{
@@ -444,9 +463,20 @@ onBeforeUnmount(() => {
             {{ t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.PREPARANDO') }}
           </p>
           <p class="max-w-md mb-0 text-sm text-n-slate-12">
-            {{ t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.PREPARANDO_AJUDA') }}
+            {{
+              isTakingTooLong
+                ? t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.NAO_DEU')
+                : t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.PREPARANDO_AJUDA')
+            }}
           </p>
         </template>
+        <NextButton
+          v-if="isTakingTooLong"
+          :is-loading="isReconnecting"
+          class="min-h-11"
+          :label="t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.MOSTRAR_OUTRO')"
+          @click="reconnect"
+        />
       </div>
 
       <div
@@ -469,7 +499,7 @@ onBeforeUnmount(() => {
           {{ tk('TIME_LEFT', { time: timeLeft }) }}
         </p>
         <ol
-          class="max-w-md mb-0 text-sm leading-6 text-left list-decimal ps-5 text-n-slate-12"
+          class="max-w-md mb-0 text-sm leading-6 text-start list-decimal ps-5 text-n-slate-12"
         >
           <li>
             {{

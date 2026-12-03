@@ -16,6 +16,8 @@ class Waha::Conexoes::Pedido
   VALIDADE_DO_GESTOR = 4.minutes
   VALIDADE_DO_REINICIO = 2.minutes
   AVISO_DO_NUMERO = 15.minutes
+  # Na mesma etapa por mais tempo que isto, outro toque recomeça. A tela só mostra o botão depois de 90 segundos.
+  DEMORA = 1.minute
 
   def initialize(inbox_id)
     @inbox_id = inbox_id
@@ -36,6 +38,10 @@ class Waha::Conexoes::Pedido
     gravar(pedido.merge('etapa' => etapa), etapa == CONFERIDO ? VALIDADE_DO_REINICIO : VALIDADE) if pedido
   end
 
+  def demorando?
+    atual.to_h['desde'].to_i <= DEMORA.ago.to_i
+  end
+
   def encerrar!
     ::Redis::Alfred.delete(chave)
   end
@@ -53,6 +59,7 @@ class Waha::Conexoes::Pedido
   private
 
   def gravar(pedido, validade)
+    pedido = pedido.merge('desde' => Time.current.to_i)
     ::Redis::Alfred.setex(chave, pedido.to_json, validade.to_i)
     pedido
   end

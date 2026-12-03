@@ -26,6 +26,6 @@ class Waha::Conexoes::PorQuemGerencia
   def conectou!(remota)
     @pedido.encerrar!
     Waha::Conexao.aberta_da(@inbox).conectada!
-    { wrong_phone: Waha::Conexoes::Numero.mesmo?(remota['me'], @sessao) == false, inbox_phone: @sessao }
+    { wrong_phone: Waha::Conexoes::NumeroTrocado.registrar!(@inbox.id, remota['me'], @sessao), inbox_phone: @sessao }
   end
 end

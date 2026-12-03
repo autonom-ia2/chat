@@ -199,16 +199,47 @@ RSpec.describe 'WAHA inboxes API', type: :request do
       expect(status_para(membro)).to include('reconnect_via' => 'convite')
     end
 
+    it 'com outra caixa na mesma sessão, o membro vê a quem pedir, e quem gerencia continua com o botão' do
+      caixa
+      conferir!
+      caixa_irma(caixa, nome: 'Vendas Antiga')
+      motor.mudar!(numero, 'FAILED')
+      admin.update!(name: 'Carla')
+
+      expect(status_para(membro_da(caixa))).to include('reconnect_via' => nil, 'ask_names' => ['Carla'])
+      expect(status_para(admin)).to include('reconnect_via' => 'gestor', 'ask_names' => [])
+    end
+
     it 'com o conector desligado, a caixa não aparece conectada nem mostra QR Code, e reconectar o liga de volta' do
       caixa
       motor.apps["app_#{numero}"]['enabled'] = false
       Waha::Conexao.aberta_da(caixa).update!(conector_desligado_em: Time.current)
+      Waha::Conexoes::Pedido.new(caixa.id).abrir!(Waha::Conexoes::Pedido::MEMBRO)
       expect(connection).to include('status' => 'connecting', 'connected' => false, 'qr' => nil)
-      expect(status_para(admin)['status']).to eq('connecting')
+
+      # Ninguém mais está reconectando: quem gerencia precisa do botão.
+      Waha::Conexoes::Pedido.new(caixa.id).encerrar!
+      expect(connection).to include('status' => 'disconnected', 'connected' => false, 'qr' => nil)
+      expect(status_para(admin)).to include('status' => 'disconnected', 'reconnect_via' => 'gestor')
 
       post "#{base}/reconnect", headers: admin.create_new_auth_token, as: :json
       expect(motor.ligado?("app_#{numero}")).to be(true)
       expect(connection).to include('status' => 'awaiting_scan', 'qr' => "qr-de-#{numero}")
+    end
+
+    it 'sessão que perdeu a internet e ficou ligando sem fim: na queda confirmada, a faixa aparece e a tela dá o botão' do
+      caixa
+      conferir!
+      motor.mudar!(numero, 'STARTING')
+      expect(connection['status']).to eq('connecting')
+
+      aberta(caixa).update!(caiu_em: 1.hour.ago, confirmada_em: Time.current)
+      expect(connection['status']).to eq('disconnected')
+      expect(status_para(admin)).to include('status' => 'disconnected', 'reconnect_via' => 'gestor')
+
+      post "#{base}/reconnect", headers: admin.create_new_auth_token, as: :json
+      motor.mudar!(numero, 'STARTING')
+      expect(connection['status']).to eq('connecting')
     end
 
     it 'outro número conectado: avisa, sem desconectar, e registra a volta e quem reconectou' do

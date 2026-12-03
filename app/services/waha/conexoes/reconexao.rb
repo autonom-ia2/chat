@@ -18,6 +18,7 @@ class Waha::Conexoes::Reconexao
   ESPERANDO_LEITURA = 'SCAN_QR_CODE'.freeze
   PARADA = 'STOPPED'.freeze
   FALHOU = 'FAILED'.freeze
+  LIGANDO = 'STARTING'.freeze
   # O login não volta sozinho destes: só com um QR Code novo.
   SEM_LOGIN = [ESPERANDO_LEITURA, PARADA, FALHOU].freeze
   # Cobre a soma das chamadas ao motor de um passo, cada uma com o prazo dela.
@@ -66,7 +67,7 @@ class Waha::Conexoes::Reconexao
     return true if atual.nil?
 
     recusar!('reconnect_in_progress') if atual['papel'] == Pedido::GESTOR
-    self.class.qr_vencido?(atual, status)
+    self.class.qr_vencido?(atual, status) || (status == LIGANDO && @pedido.demorando?)
   end
 
   def comecar!(user, status)
@@ -85,7 +86,8 @@ class Waha::Conexoes::Reconexao
     return mostrar_qr! if conexao.conector_desligado_em || status == ESPERANDO_LEITURA
 
     @client.start_session(@sessao) if status == PARADA
-    @client.restart_session(@sessao) if status == FALHOU
+    # A sessão que perdeu a internet fica em `STARTING` sem sair dele. Reiniciar mantém o login.
+    @client.restart_session(@sessao) if [FALHOU, LIGANDO].include?(status)
   end
 
   def mostrar_qr!

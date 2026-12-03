@@ -97,7 +97,7 @@ describe('ForkSidebarIcone', () => {
     caixas = [{ id: 3, waha_desconectada: true, waha_desconectada_desde: 1 }];
     const conversas = montar({ name: 'Conversation', label: 'Conversas' });
     expect(conversas.find('a').attributes('aria-label')).toBe(
-      'Conversas, CONVERSA_CANAL.WHATSAPP_CAIU.DESCONECTADO'
+      'Conversas, CONVERSA_CANAL.WHATSAPP_CAIU.DESCONECTADO. 3 novas'
     );
     expect(conversas.find('[data-sinal="whatsapp-ponto"]').exists()).toBe(true);
     expect(montar().find('[data-sinal]').exists()).toBe(false);
