@@ -26,10 +26,10 @@ module Waha
       @account = account
       @phone = normalize_phone(phone)
       @api_access_token = api_access_token.to_s
-      @display_name = display_name.to_s.strip
-      @ai_agent = ActiveModel::Type::Boolean.new.cast(ai_agent)
       @client = client
       @config = config
+      @local = LocalInbox.new(account: account, phone: @phone, display_name: display_name.to_s.strip,
+                              ai_agent: ActiveModel::Type::Boolean.new.cast(ai_agent), config: config)
       @proxy = ProxyReservation.new(proxy_assigner, @phone)
     end
 
@@ -43,9 +43,22 @@ module Waha
         elsif session_missing?
           # Caixa pronta (inclusive de antes de PENDING_KEY) cuja sessão não está no motor: refaz o lado remoto. Se falhar,
           # a caixa fica, porque já existia antes deste pedido.
-          provision_remote(inbox, keep_inbox: true)
+          rebuild_remote(inbox)
         end
         result_for(inbox)
+      end
+    end
+
+    # A tela de conexão (#3390): o lado remoto desta caixa, e só dela, quando a sessão não existe mais no motor. Com a sessão lá,
+    # nada muda.
+    def rebuild!(inbox)
+      validate_request!
+      raise Error, 'invalid_phone' unless inbox.channel.additional_attributes.to_h['session'] == @phone
+
+      with_phone_lock do
+        raise Error, 'phone_in_use_elsewhere' if in_another_account?
+
+        rebuild_remote(inbox) if session_missing?
       end
     end
 
@@ -75,12 +88,13 @@ module Waha
     def find_or_create_local_inbox
       existing = waha_channels.find_by(account_id: @account.id)&.inbox
       return existing if existing
-      raise Error, 'phone_in_use_elsewhere' if waha_channels.where.not(account_id: @account.id).exists?
+      raise Error, 'phone_in_use_elsewhere' if in_another_account?
 
-      app_id = "app_#{SecureRandom.hex(16)}"
-      ActiveRecord::Base.transaction do
-        create_inbox(@config.callback_url(@phone, app_id), app_id, "br_#{SecureRandom.hex(16)}")
-      end
+      ActiveRecord::Base.transaction { @local.create! }
+    end
+
+    def in_another_account?
+      waha_channels.where.not(account_id: @account.id).exists?
     end
 
     # Só canais com caixa: canal solto não é dono do número.
@@ -101,6 +115,13 @@ module Waha
     def result_for(inbox)
       attrs = inbox.channel.additional_attributes.to_h
       Result.new(inbox: inbox, session: @phone, app_id: attrs['app_id'], phone_numbers_app_id: attrs['phone_numbers_app_id'])
+    end
+
+    # Só grava a caixa com o lado remoto pronto.
+    def rebuild_remote(inbox)
+      @local.relink(inbox.channel, @api_access_token)
+      provision_remote(inbox, keep_inbox: true)
+      inbox.channel.save!
     end
 
     # A sessão já nasce com o IP próprio da Webshare (#1516). Sem IP disponível, nasce sem proxy em vez de travar.
@@ -193,37 +214,6 @@ module Waha
       masked = "***#{@phone.last(4)}"
       message = error.message.to_s.gsub(@api_access_token, '[FILTERED]').gsub(@phone, masked)
       Rails.logger.error("[Waha] provisioning failed account=#{@account.id} session=#{masked}: #{error.class}: #{message}")
-    end
-
-    def create_inbox(callback, app_id, phone_numbers_app_id)
-      channel = @account.api_channels.create!(
-        webhook_url: callback,
-        additional_attributes: {
-          'provider' => 'waha',
-          'session' => @phone,
-          'app_id' => app_id,
-          'phone_numbers_app_id' => phone_numbers_app_id,
-          'account_token_owner_user_id' => Current.user&.id,
-          'kind' => @ai_agent ? 'ai' : 'human',
-          # Já nasce marcada como caixa de campanha WhatsApp API — uma caixa WAHA É, por definição,
-          # uma caixa de WhatsApp API; sem isto o seletor de campanha (filtra por campaign_channel_type)
-          # nunca a enxerga e o disparo "one-click" fica inacessível.
-          'campaign_channel_type' => Channel::Api::WHATSAPP_API_CAMPAIGN_CHANNEL_TYPE,
-          'whatsapp_api_provider' => Channel::Api::WHATSAPP_API_CAMPAIGN_PROVIDER,
-          PENDING_KEY => true
-        }
-      )
-      @account.inboxes.create!(
-        name: inbox_display_name,
-        channel: channel,
-        lock_to_single_conversation: true
-      )
-    end
-
-    # IA: nome = telefone (automação depende). Humano: nome livre, telefone na sessão.
-    def inbox_display_name
-      return @phone if @ai_agent
-      @display_name.presence || @phone
     end
 
     def normalize_phone(phone)

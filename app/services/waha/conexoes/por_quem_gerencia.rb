@@ -15,11 +15,17 @@ class Waha::Conexoes::PorQuemGerencia
   # `sem_ver`: a tela não conseguia ver o estado da caixa (#3390), e ela pode estar boa. De pé, nada é pedido. Fora, só reinicia: logo
   # depois de o motor voltar, a caixa boa ainda aparece parada, e reiniciar mantém o login. Sem login, ela volta com o QR Code.
   # Sem resposta do motor, nada é pedido a ele. A conferência vem antes de tudo, e a recusa não mexe no pedido do membro em andamento.
-  def reconectar!(user, sem_ver: false)
+  # `refazer`: a sessão que não existe mais no motor é feita de novo (#3390). Só para quem gerencia caixas. Para o convidado, a tela
+  # diz para pedir ajuda.
+  def reconectar!(user, sem_ver: false, refazer: false)
     Waha::Conexoes::SessaoDaCaixa.new(@inbox.channel, client: @client).conferir!
     return if sem_ver && DE_PE.include?(@client.get_session(@sessao, **Waha::Client::LIMITE_DA_SESSAO).to_h['status'])
 
-    assumir!(user, manter_login: sem_ver)
+    assumir!(user) { |conexao| religar!(conexao, manter_login: sem_ver) }
+  rescue Waha::Client::NotFound
+    raise Waha::Conexoes::SessaoDaCaixa::NaoConfere, 'a sessão não existe no motor' unless refazer
+
+    assumir!(user) { Waha::Conexoes::SessaoPerdida.new(@inbox, client: @client).refazer!(user) }
   end
 
   # O que a tela mostra com a caixa conectada, e o registro da volta sem esperar a rotina.
@@ -31,16 +37,20 @@ class Waha::Conexoes::PorQuemGerencia
 
   private
 
-  # Com o conector desligado, o login que houver é o que um membro estava trocando: não foi conferido, e não fica.
-  def assumir!(user, manter_login:)
+  def assumir!(user)
     @pedido.abrir!(Pedido::GESTOR)
     conexao = Waha::Conexao.aberta_da(@inbox)
-    manter_login &&= conexao.conector_desligado_em.nil?
-    Waha::Conexoes::Conector.new(conexao, client: @client).ligar! if conexao.conector_desligado_em
-    manter_login ? @client.restart_session(@sessao) : Waha::Conexoes::NovoQr.gerar!(@client, @sessao)
+    yield conexao
     conexao.pedida!(user)
   rescue StandardError
     @pedido.encerrar!
     raise
+  end
+
+  # Com o conector desligado, o login que houver é o que um membro estava trocando: não foi conferido, e não fica.
+  def religar!(conexao, manter_login:)
+    manter_login &&= conexao.conector_desligado_em.nil?
+    Waha::Conexoes::Conector.new(conexao, client: @client).ligar! if conexao.conector_desligado_em
+    manter_login ? @client.restart_session(@sessao) : Waha::Conexoes::NovoQr.gerar!(@client, @sessao)
   end
 end

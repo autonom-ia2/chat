@@ -401,6 +401,97 @@ RSpec.describe 'WAHA inboxes API', type: :request do
       end
     end
 
+    describe 'sessão que não existe mais no motor (#3390)' do
+      let(:numero) { '5511900000001' }
+      let(:conector) { motor.apps["app_#{numero}"] }
+
+      def atributos
+        caixa.channel.reload.additional_attributes
+      end
+
+      def reconnect(params = nil)
+        post "#{base}/reconnect", params: params, headers: admin.create_new_auth_token, as: :json
+        response.parsed_body
+      end
+
+      before do
+        caixa
+        motor.apagar!(numero)
+      end
+
+      [nil, { only_if_out: true }].each do |params|
+        it "a tela mostra a caixa desconectada, e o botão traz o QR Code da mesma caixa (#{params || 'botão comum'})" do
+          expect(connection).to include('status' => 'disconnected', 'connected' => false, 'qr' => nil)
+
+          expect { expect(reconnect(params)).to eq('status' => 'connecting') }.not_to change(Inbox, :count)
+          expect(connection).to include('status' => 'awaiting_scan', 'qr' => "qr-de-#{numero}")
+
+          motor.ler_qr!(numero, numero)
+          expect(connection).to include('connected' => true, 'wrong_phone' => false)
+          expect(Waha::Conexao.where(inbox: caixa).order(:id).first.reconectada_por).to eq(admin)
+        end
+      end
+
+      it 'o conector refeito é o da mesma caixa, e o painel o reconhece' do
+        reconnect
+
+        expect(conector).to include('session' => numero, 'enabled' => true)
+        expect(conector['config']).to include('accountId' => account.id, 'inboxId' => caixa.id, 'accountToken' => admin.access_token.token)
+        expect(atributos).to include('session' => numero, 'app_id' => "app_#{numero}", 'account_token_owner_user_id' => admin.id)
+        expect(caixa.channel.webhook_url).to eq("https://motor.example/webhooks/chatwoot/#{numero}/app_#{numero}")
+      end
+
+      it 'sem o toque da pessoa, nada é refeito' do
+        3.times { connection }
+        conferir!
+
+        expect(motor.chamadas).not_to include(:create_session)
+      end
+
+      it 'a faixa da lista continua sem dizer nada' do
+        expect(status_para(admin)).to eq('status' => 'unknown', 'connected' => false)
+      end
+
+      it 'o conector continua com o dono gravado, se ele ainda administra a conta' do
+        dono = create(:user, account: account, role: :administrator)
+        caixa.channel.update!(additional_attributes: atributos.merge('account_token_owner_user_id' => dono.id))
+        reconnect
+        expect(conector['config']).to include('accountToken' => dono.access_token.token)
+
+        motor.apagar!(numero)
+        dono.account_users.find_by!(account: account).update!(role: :agent)
+        reconnect
+        expect(conector['config']).to include('accountToken' => admin.access_token.token)
+        expect(atributos).to include('account_token_owner_user_id' => admin.id)
+      end
+
+      it 'recebe ou ignora grupos conforme a permissão da conta' do
+        reconnect
+        expect(motor.configs[numero][:ignore]).to include(groups: true)
+
+        Waha::GruposDaConta.ligar!(account)
+        motor.apagar!(numero)
+        reconnect
+        expect(motor.configs[numero][:ignore]).to include(groups: false)
+      end
+
+      it 'o número é de uma caixa de outra conta: não refaz, e a tela diz para pedir ajuda' do
+        create(:channel_api, account: create(:account), additional_attributes: { 'provider' => 'waha', 'session' => numero })
+
+        expect(reconnect).to eq('error' => 'connector_mismatch')
+        expect(motor.chamadas).not_to include(:create_session)
+      end
+
+      it 'falha ao refazer: a caixa fica como estava, e a tela diz para tentar de novo' do
+        antes = caixa.channel.reload.attributes
+        allow(motor).to receive(:create_session).and_raise(Waha::Client::Error.new('x', status: 422))
+
+        expect(reconnect).to eq('error' => 'reconnect_failed')
+        expect(caixa.channel.reload.attributes).to eq(antes)
+        expect(Waha::Conexoes::Pedido.new(caixa.id).atual).to be_nil
+      end
+    end
+
     it 'a conferência passou do limite: a tela diz que não deu para ver, sem marcar a configuração como errada' do
       motor.mudar!(numero, 'SCAN_QR_CODE', login: nil) if caixa
       allow(motor).to receive(:list_apps).and_raise(Waha::Client::Timeout, 'x')

@@ -30,11 +30,14 @@ class Api::V1::Accounts::WahaInboxesController < Api::V1::Accounts::BaseControll
     render json: { error: e.message }, status: :unprocessable_entity
   end
 
+  # A sessão que não existe mais no motor (#3390): para quem gerencia, é a caixa desconectada, e o botão a refaz.
+  NO_SESSION = { 'status' => 'STOPPED' }.freeze
+
   # Saúde + QR. Não retorna nenhum termo interno do motor.
   def connection
     session = waha_session
     client = Waha::Client.new
-    remote = safe_session(client, session)
+    remote = safe_session(client, session, missing: NO_SESSION)
     status = connection_status(remote)
     # Fora de "esperando leitura" não há QR Code, e o motor seguraria o pedido (Waha::Client::QR_TIMEOUT).
     qr = safe_qr(client, session) if status == 'awaiting_scan'
@@ -69,7 +72,7 @@ class Api::V1::Accounts::WahaInboxesController < Api::V1::Accounts::BaseControll
   # Reinicia o pareamento (gera novo QR).
   def reconnect
     sem_ver = ActiveModel::Type::Boolean.new.cast(params[:only_if_out]) || false
-    Waha::Conexoes::PorQuemGerencia.new(@inbox).reconectar!(Current.user, sem_ver: sem_ver)
+    Waha::Conexoes::PorQuemGerencia.new(@inbox).reconectar!(Current.user, sem_ver: sem_ver, refazer: true)
     render json: { status: 'connecting' }
   rescue Waha::Conexoes::SessaoDaCaixa::NaoConfere
     render json: { error: 'connector_mismatch' }, status: :unprocessable_entity
@@ -113,8 +116,10 @@ class Api::V1::Accounts::WahaInboxesController < Api::V1::Accounts::BaseControll
     waha_attributes['session']
   end
 
-  def safe_session(client, session)
+  def safe_session(client, session, missing: {})
     client.get_session(session) || {}
+  rescue Waha::Client::NotFound
+    missing
   rescue Waha::Client::Error
     {}
   end

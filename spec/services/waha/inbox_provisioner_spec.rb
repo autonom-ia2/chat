@@ -206,6 +206,14 @@ RSpec.describe Waha::InboxProvisioner do
                                  apps: contain_exactly(hash_including(id: 'br_old'), hash_including(id: 'app_old')))
       end
 
+      it 'records whose token the connector carries, so the connector is still recognized (#3390)' do
+        owner = create(:user, account: account, role: :administrator)
+        described_class.new(account: account, phone: '5511999999999', api_access_token: owner.access_token.token,
+                            client: client, config: config).perform
+
+        expect(channel_attrs(inbox)).to include('account_token_owner_user_id' => owner.id, 'app_id' => 'app_old')
+      end
+
       it 'keeps the inbox when setting the session up again fails' do
         allow(client).to receive(:create_session).and_raise(Waha::Client::Error.new('WAHA POST -> 422', status: 422))
 
