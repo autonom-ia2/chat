@@ -8,31 +8,33 @@
 # Do perfil escolhido: os números do período com o anterior (Crm::MetaAds::Organico, os mesmos da aba de Anúncios,
 # sem os melhores posts), as conversas da caixa no período e no anterior, e os posts (SeusPosts::Posts). Os posts são
 # lidos uma vez para os 90 dias e filtrados aqui pelo período. Cada leitura da Meta fica 15 minutos guardada; a última
-# boa fica um dia, para servir quando a Meta falhar ou passar do tempo (`stale: true`). Meta fora nos números: o perfil
-# vem `unavailable`; só nos posts: os números ficam e os posts vêm `posts_status: 'unavailable'`.
+# boa fica um dia, para servir quando a Meta falhar ou passar do tempo (`stale: true`), tudo em SeusPosts::Guardado. Meta
+# fora nos números: o perfil vem `unavailable`; só nos posts: os números ficam e os posts vêm `posts_status: 'unavailable'`.
+#
+# Quem acabou de publicar não espera os 15 minutos (#3317): com `atualizar`, a lista de posts é lida de novo na Meta, no
+# máximo uma vez a cada RELEITURA por perfil, seja quem for que pediu. Antes disso vem a lista guardada. `posts_recent`
+# diz se a lista acabou de ser lida (a tela não precisa pedir de novo). Meta fora: a lista guardada, com `posts_stale`.
 #
 # F2 (#2305), com a flag `seus_posts_comentarios`: cada post vem com `waiting`, os comentários que esperam a conta
 # (SeusPosts::Esperando), sem os que já receberam o privado. Como o perfil só aparece para quem vê a caixa, quem não vê
 # nunca recebe a contagem. Sem a permissão de ler comentários ou com a Meta fora nessa leitura, `waiting` nulo (nunca 0)
 # e `waiting_status` diz o motivo; os números e os posts continuam.
 class SeusPosts::Leitura
+  include SeusPosts::Guardado
+
   DIAS = Crm::MetaAds::Organico::Periodo::DIAS
-  CACHE_TTL = 15.minutes
-  ULTIMA_BOA_TTL = 1.day
-  # Depois de uma falha sem leitura boa guardada, a próxima tentativa espera um pouco (limite de uso da Meta).
-  FALHA_TTL = 2.minutes
-  SEM_ESPERA = [Meta::AdsGraphClient::Prazo::TEMPO, 'espera'].freeze
   CACHE_VERSION = 'v2'.freeze
   NOME_TTL = 30.days
   FLAG_COMENTARIOS = 'seus_posts_comentarios'.freeze
 
   class PerfilDesconhecido < StandardError; end
 
-  def initialize(account:, perfil:, days:, viewer:)
+  def initialize(account:, perfil:, days:, viewer:, atualizar: false)
     @account = account
     @perfil_id = perfil
     @periodo = Crm::MetaAds::Organico::Periodo.new(days, zona: zona)
     @viewer = viewer
+    @atualizar = atualizar
   end
 
   # A chave de uma leitura guardada desta conta.
@@ -105,14 +107,16 @@ class SeusPosts::Leitura
     inicio = @periodo.atual[:since]
     posts = lidos[:posts].select { |post| Time.zone.parse(post[:created_time].to_s).to_i >= inicio }
     { posts_status: 'ok', normal: lidos[:normal], posts_truncated: lidos[:truncated] == true, posts_stale: lidos[:stale] == true,
-      **esperando(canal, posts, prazo) }
+      posts_recent: recente?(lidos), **esperando(canal, posts, prazo) }
   rescue Crm::MetaAds::Organico::Indisponivel => e
     Rails.logger.warn("[SeusPosts] conta=#{@account.id} perfil=#{id_do(canal)} posts=unavailable code=#{e.codigo}")
     { posts_status: 'unavailable', posts: [], normal: nil }
   end
 
   def posts_lidos(canal, prazo)
-    guardado("posts:#{id_do(canal)}") { SeusPosts::Posts.para(canal, periodo: @periodo, prazo: prazo).perform }
+    guardado("posts:#{id_do(canal)}", atualizar: @atualizar) do
+      SeusPosts::Posts.para(canal, periodo: @periodo, prazo: prazo).perform.merge(lidos_em: Time.current.to_i)
+    end
   end
 
   # "Esperando você" (F2): sem a flag, os posts vêm como no F1.
@@ -182,42 +186,6 @@ class SeusPosts::Leitura
     guardado("numeros:#{id_do(canal)}:#{@periodo.dias}") do
       classe_dos_numeros(canal).new(channel: canal, periodo: @periodo, prazo: prazo).perform
     end
-  end
-
-  # Só o que veio ok fica guardado: "Libere…" lê de novo na próxima vez. Quem pede `tambem` guarda também outros
-  # estados por CACHE_TTL, nunca como última boa ("esperando você" sem permissão não chama a Meta a cada lista). Meta
-  # fora ou passou do tempo: a última leitura boa, marcada `stale`; sem ela, a falha sobe e a próxima tentativa espera
-  # FALHA_TTL.
-  def guardado(chave, tambem: [])
-    chave = self.class.chave(@account.id, chave)
-    lido = Rails.cache.read(chave)
-    return lido if lido
-
-    recente_falhou!(chave)
-    yield.tap do |dados|
-      if dados[:status] == 'ok'
-        guardar(chave, dados)
-      elsif tambem.include?(dados[:status])
-        Rails.cache.write(chave, dados, expires_in: CACHE_TTL)
-      end
-    end
-  rescue Crm::MetaAds::Organico::Indisponivel => e
-    # Falha da Meta (limite de uso, fora do ar): a próxima tentativa espera, com ou sem cópia antiga para servir. O
-    # nosso teto de tempo ('tempo') não é falha da Meta, e 'espera' já é a própria espera.
-    Rails.cache.write("#{chave}:falha", true, expires_in: FALHA_TTL) unless SEM_ESPERA.include?(e.codigo)
-    ultima = Rails.cache.read("#{chave}:ultima")
-    return ultima.merge(stale: true) if ultima
-
-    raise
-  end
-
-  def guardar(chave, dados)
-    Rails.cache.write(chave, dados, expires_in: CACHE_TTL)
-    Rails.cache.write("#{chave}:ultima", dados, expires_in: ULTIMA_BOA_TTL)
-  end
-
-  def recente_falhou!(chave)
-    raise Crm::MetaAds::Organico::Indisponivel.new('falhou há pouco', codigo: 'espera') if Rails.cache.read("#{chave}:falha")
   end
 
   def classe_dos_numeros(canal)

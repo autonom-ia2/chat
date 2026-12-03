@@ -15,6 +15,13 @@
     "PERIOD_LABEL": "Period",
     "PERIODS": "{days} days",
     "RANGE": "Last {days} days · Meta numbers can take up to 2 days",
+    "REFRESH": {
+      "BUTTON": "Refresh",
+      "lendo": "Looking for new posts…",
+      "achou": "No new posts. | I found 1 new post. | I found {count} new posts.",
+      "nada": "No new posts yet. Just published? Wait a minute and tap Refresh.",
+      "falhou": "I couldn't look for new posts right now. The earlier ones are still here. Try again in a moment."
+    },
     "HEADLINE": {
       "instagram": "Your Instagram was seen {count} times without ads.",
       "facebook": "Your Page was seen {count} times without ads.",
