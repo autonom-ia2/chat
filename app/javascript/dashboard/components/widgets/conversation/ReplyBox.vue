@@ -1490,7 +1490,6 @@ export default {
     // para a conversa em que foi gravado, e nada é lido da que estiver aberta.
     enviarGravacao() {
       const voz = this.vozAtual();
-      if (voz.falhou) return;
       voz.destino ||= this.destinoDaVoz();
       // A gravação parou sozinha (o microfone caiu) e o áudio já está na caixa.
       if (this.attachedFiles.some(this.estaNoGravador)) {
