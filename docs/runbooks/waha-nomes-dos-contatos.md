@@ -5,9 +5,8 @@ Contatos criados antes do #3330 podem ter o código interno do WhatsApp no lugar
 perfil; sem ele, pelo telefone formatado. Contato novo não precisa dela: já nasce certo.
 
 - Código: `app/services/waha/nomes_antigos.rb`, `lib/tasks/waha_nomes_dos_contatos.rake`.
+- Workflow: `.github/workflows/ops-waha-nomes-dos-contatos.yml` (runner `.github/scripts/ops_ssm_rake.sh`).
 - Rodar em produção pede OK próprio, **por conta**. Nunca por console ou `rails runner`.
-- O runner `.github/scripts/ops_ssm_rake.sh` tem lista fechada de tarefas e esta **ainda não está nela**. Incluir é um PR
-  à parte, com o workflow da tarefa.
 
 ## Quem entra
 
@@ -16,22 +15,33 @@ a igualdade é conferida de novo na hora de gravar, com o contato travado.
 
 ## Passo a passo
 
-1. **Prévia** (não grava; consulta a agenda e o perfil no WAHA, com pausa entre um contato e outro):
+1. **Commit em produção.** Pegue o SHA do último deploy com sucesso do stack:
 
    ```bash
-   ACCOUNT_ID=1 bundle exec rails waha:nomes_dos_contatos
+   gh run list --repo autonom-ia2/chat --workflow deploy-hub2you-blue-green.yml --status success -L 1 --json headSha -q '.[0].headSha'
    ```
 
-2. **Gravar um lote** (50 contatos, 2 segundos entre eles). Comece com um lote pequeno e confira na tela:
+   Para o outro stack, `deploy-autonomia-blue-green.yml`. O workflow para se o container estiver em outro commit.
+
+2. **Prévia** (não grava; consulta a agenda e o perfil no WAHA, com 2 segundos entre um contato e outro):
 
    ```bash
-   ACCOUNT_ID=1 APPLY=1 LOTE=5 bundle exec rails waha:nomes_dos_contatos
+   gh workflow run ops-waha-nomes-dos-contatos.yml --repo autonom-ia2/chat --ref main -f stack=hub2you -f account_id=<ID> -f mode=dry_run -f lote=50 -f expected_sha=<sha>
    ```
 
-3. Repita até `contatos na conta` parar de cair. Sobram os pulados, com o motivo.
+3. **Gravar um lote.** Comece com um lote pequeno e confira na tela:
+
+   ```bash
+   gh workflow run ops-waha-nomes-dos-contatos.yml --repo autonom-ia2/chat --ref main -f stack=hub2you -f account_id=<ID> -f mode=apply -f lote=5 -f expected_sha=<sha> -f confirm_production=true
+   ```
+
+4. Repita até `contatos na conta` parar de cair. Sobram os pulados, com o motivo.
 
 Cada troca dispara o `contact_updated` da conta, como uma edição na tela: automações e webhooks que escutam esse evento
 rodam. Confira se a conta tem algum antes de gravar.
+
+O workflow só roda a partir da `main`, no ambiente `production`, e entra na fila do deploy do stack. Se já houver um deploy
+esperando nessa fila, este workflow toma o lugar dele: confira antes. O lote vai de 1 a 300, para caber no prazo.
 
 ## O que a saída diz
 
@@ -51,12 +61,16 @@ Só ids, situação e motivo. Nunca nome nem telefone.
 O nome anterior fica em `additional_attributes['waha_nome_anterior']` de cada contato trocado. O desfazer devolve só quem
 ainda está com o nome que a tarefa pôs.
 
-```bash
-ACCOUNT_ID=1 DESFAZER=1 bundle exec rails waha:nomes_dos_contatos
-```
+Prévia:
 
 ```bash
-ACCOUNT_ID=1 DESFAZER=1 APPLY=1 bundle exec rails waha:nomes_dos_contatos
+gh workflow run ops-waha-nomes-dos-contatos.yml --repo autonom-ia2/chat --ref main -f stack=hub2you -f account_id=<ID> -f mode=dry_run -f lote=50 -f desfazer=true -f expected_sha=<sha>
+```
+
+Gravar:
+
+```bash
+gh workflow run ops-waha-nomes-dos-contatos.yml --repo autonom-ia2/chat --ref main -f stack=hub2you -f account_id=<ID> -f mode=apply -f lote=50 -f desfazer=true -f expected_sha=<sha> -f confirm_production=true
 ```
 
 Depois do desfazer, o contato que mandar mensagem nova recebe o nome outra vez: é a regra normal da caixa, não a tarefa.
