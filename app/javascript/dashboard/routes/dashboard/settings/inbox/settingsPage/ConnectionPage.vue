@@ -52,9 +52,14 @@ const now = ref(Date.now());
 // Desde quando a tela está em "Preparando" ou "Conectando". Uma sessão que perdeu a internet não sai disso sozinha.
 const CONNECTING_LIMIT = 90 * 1000;
 const connectingSince = ref(0);
+// O QR Code muda sozinho: pareando, a cada 3 s. Nos outros estados, a cada 12 s.
+const POLL_MS = 3000;
+const SLOW_POLL_TICKS = 4;
 let timer = null;
 let clock = null;
 let left = false;
+let ticks = 0;
+let pending = 0;
 
 const connected = computed(() => status.value === 'connected');
 // FAILED (rodada de QR esgotada) e STOPPED (sessão desligada): não chega QR
@@ -129,10 +134,20 @@ const stopPolling = () => {
   if (timer) clearInterval(timer);
   timer = null;
 };
+// Cada consulta prende uma linha do servidor enquanto o motor não responde: nunca duas ao mesmo tempo. Com a aba escondida, só
+// pareando e devagar: o tempo que resta depende de ver cada QR Code, e cada um dura pelo menos 20 s.
+const tick = () => {
+  ticks += 1;
+  if (pending) return;
+  const pairing = ['awaiting_scan', 'connecting'].includes(status.value);
+  if (document.hidden && !pairing) return;
+  const fast = pairing && !document.hidden;
+  // eslint-disable-next-line no-use-before-define
+  if (fast || ticks % SLOW_POLL_TICKS === 0) poll();
+};
 // A resposta de um pedido pode chegar depois de a pessoa sair da tela.
 const startPolling = () => {
-  // eslint-disable-next-line no-use-before-define
-  if (!timer && !left) timer = setInterval(poll, 3000);
+  if (!timer && !left) timer = setInterval(tick, POLL_MS);
 };
 
 // Só a resposta da consulta mais recente vale: uma consulta disparada antes do
@@ -161,6 +176,7 @@ const readAnswer = data => {
 const poll = async () => {
   latestRequest += 1;
   const request = latestRequest;
+  pending += 1;
   try {
     const { data } = await api.connection(props.inbox.id);
     if (request !== latestRequest) return;
@@ -180,6 +196,8 @@ const poll = async () => {
     if (request !== latestRequest) return;
     status.value = 'unknown';
     noAnswer.value = true;
+  } finally {
+    pending -= 1;
   }
 };
 

@@ -32,7 +32,7 @@ class Api::V1::Accounts::Autonomia::InviteConnectionsController < Api::V1::Accou
       status: status,
       connected: status == 'connected',
       phone: remote.dig('me', 'id').to_s.split('@').first.presence || session,
-      qr: (safe_qr(client, session) unless status == 'connected' || connector_off?),
+      qr: (safe_qr(client, session) if status == 'awaiting_scan'),
       inbox: inbox_payload(@inbox),
       **(status == 'connected' ? Waha::Conexoes::PorQuemGerencia.new(@inbox, client: client).conectou!(remote) : {})
     }

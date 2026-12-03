@@ -111,6 +111,63 @@ describe('WhatsappHybridPage (chat#1487, gold standard)', () => {
     vi.useRealTimers();
   });
 
+  describe('não acumula consultas no servidor', () => {
+    const pairing = {
+      available: true,
+      status: 'connecting',
+      connected: false,
+      paused: false,
+      same_number_inboxes: [],
+    };
+
+    afterEach(() => vi.restoreAllMocks());
+
+    it('com a resposta lenta, só há uma consulta por vez', async () => {
+      let abertas = 0;
+      let maximo = 0;
+      WhatsappHybridAPI.show.mockResolvedValue({ data: pairing });
+      mountPage();
+      await flushPromises();
+      WhatsappHybridAPI.show.mockImplementation(async () => {
+        abertas += 1;
+        maximo = Math.max(maximo, abertas);
+        await new Promise(resolve => {
+          setTimeout(resolve, 11 * 1000);
+        });
+        abertas -= 1;
+        return { data: pairing };
+      });
+
+      await vi.advanceTimersByTimeAsync(60 * 1000);
+
+      expect(maximo).toBe(1);
+      expect(WhatsappHybridAPI.show.mock.calls.length).toBeGreaterThan(3);
+    });
+
+    it.each([
+      ['pareando', pairing, 5, 20],
+      ['conectado', connected, 0, 2],
+    ])(
+      '%s: com a aba escondida espaça ou para, e volta quando ela aparece',
+      async (_, estado, escondidas, visiveis) => {
+        WhatsappHybridAPI.show.mockResolvedValue({ data: estado });
+        mountPage();
+        await flushPromises();
+        WhatsappHybridAPI.show.mockClear();
+        const escondida = vi.spyOn(document, 'hidden', 'get');
+
+        escondida.mockReturnValue(true);
+        await vi.advanceTimersByTimeAsync(60 * 1000);
+        expect(WhatsappHybridAPI.show).toHaveBeenCalledTimes(escondidas);
+
+        WhatsappHybridAPI.show.mockClear();
+        escondida.mockReturnValue(false);
+        await vi.advanceTimersByTimeAsync(60 * 1000);
+        expect(WhatsappHybridAPI.show).toHaveBeenCalledTimes(visiveis);
+      }
+    );
+  });
+
   it('shows the dark hero with the connection chip', async () => {
     WhatsappHybridAPI.show.mockResolvedValue({ data: connected });
     const wrapper = mountPage();
