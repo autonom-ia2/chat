@@ -202,11 +202,14 @@ const poll = async () => {
 };
 
 const reconnect = async () => {
+  // Sem ver o estado, a caixa pode estar conectada: o servidor confere antes de desfazer o login dela.
+  const opcoes = noAnswer.value ? [{ onlyIfOut: true }] : [];
   isReconnecting.value = true;
   reconnectFailed.value = false;
   latestRequest += 1;
   try {
-    await api.reconnect(props.inbox.id);
+    await api.reconnect(props.inbox.id, ...opcoes);
+    noAnswer.value = false;
     setStatus('connecting');
     connectingSince.value = Date.now();
     wrongPhone.value = false;
@@ -451,9 +454,22 @@ onBeforeUnmount(() => {
         <p class="mb-0 text-base font-medium text-n-slate-12">
           {{ t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.SEM_RESPOSTA') }}
         </p>
-        <p class="max-w-md mb-0 text-sm text-n-slate-12">
+        <p
+          v-if="reconnectFailed"
+          role="alert"
+          class="max-w-md mb-0 text-sm font-medium text-n-ruby-11"
+        >
+          {{ t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.NAO_DEU') }}
+        </p>
+        <p v-else class="max-w-md mb-0 text-sm text-n-slate-12">
           {{ t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.SEM_RESPOSTA_AJUDA') }}
         </p>
+        <NextButton
+          :is-loading="isReconnecting"
+          class="min-h-11"
+          :label="t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.MOSTRAR_QR')"
+          @click="reconnect"
+        />
       </div>
 
       <div

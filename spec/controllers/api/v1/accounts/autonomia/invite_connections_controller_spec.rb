@@ -18,8 +18,9 @@ RSpec.describe 'Conexão da caixa recebida por convite', type: :request do
     ))
   end
 
-  def chamar(metodo, acao, pessoa: convidado)
-    send(metodo, "/api/v1/accounts/#{account.id}/autonomia/invite_connection/#{caixa.id}/#{acao}", headers: pessoa.create_new_auth_token, as: :json)
+  def chamar(metodo, acao, pessoa: convidado, params: nil)
+    send(metodo, "/api/v1/accounts/#{account.id}/autonomia/invite_connection/#{caixa.id}/#{acao}",
+         params: params, headers: pessoa.create_new_auth_token, as: :json)
     response.parsed_body
   end
 
@@ -50,6 +51,15 @@ RSpec.describe 'Conexão da caixa recebida por convite', type: :request do
     allow(motor).to receive(:logout_session).and_raise(Waha::Client::Error, 'x')
     chamar(:post, :reconnect)
     expect(motor.chamadas).to include(:restart_session)
+  end
+
+  it 'sem ver o estado, a tela pede sem desfazer uma caixa conectada (#3390)' do
+    expect(chamar(:post, :reconnect, params: { only_if_out: true })).to eq('status' => 'connecting')
+    expect(motor.chamadas).not_to include(:logout_session, :restart_session)
+
+    motor.mudar!(numero, 'PASSKEY_REQUIRED', login: nil)
+    chamar(:post, :reconnect, params: { only_if_out: true })
+    expect(chamar(:get, :connection)).to include('status' => 'awaiting_scan', 'qr' => "qr-de-#{numero}")
   end
 
   it 'reconecta inclusive com a sessão parada (#3326)' do
