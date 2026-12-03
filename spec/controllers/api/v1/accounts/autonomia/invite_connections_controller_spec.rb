@@ -53,13 +53,40 @@ RSpec.describe 'Conexão da caixa recebida por convite', type: :request do
     expect(motor.chamadas).to include(:restart_session)
   end
 
-  it 'sem ver o estado, a tela pede sem desfazer uma caixa conectada (#3390)' do
-    expect(chamar(:post, :reconnect, params: { only_if_out: true })).to eq('status' => 'connecting')
-    expect(motor.chamadas).not_to include(:logout_session, :restart_session)
+  describe 'sem ver o estado da caixa (#3390)' do
+    def pedir!
+      chamar(:post, :reconnect, params: { only_if_out: true })
+    end
 
-    motor.mudar!(numero, 'PASSKEY_REQUIRED', login: nil)
-    chamar(:post, :reconnect, params: { only_if_out: true })
-    expect(chamar(:get, :connection)).to include('status' => 'awaiting_scan', 'qr' => "qr-de-#{numero}")
+    it 'conectada: nada é pedido ao motor' do
+      expect(pedir!).to eq('status' => 'connecting')
+      expect(motor.chamadas).to eq([:get_session])
+    end
+
+    it 'parada com o login bom: volta conectada, sem QR Code' do
+      motor.mudar!(numero, 'STOPPED')
+      pedir!
+
+      expect(chamar(:get, :connection)).to include('connected' => true, 'phone' => numero)
+      expect(motor.chamadas).not_to include(:logout_session)
+    end
+
+    it 'presa num estado que o painel não conhece: volta com o QR Code' do
+      motor.mudar!(numero, 'PASSKEY_REQUIRED', login: nil)
+      pedir!
+
+      expect(chamar(:get, :connection)).to include('status' => 'awaiting_scan', 'qr' => "qr-de-#{numero}")
+    end
+
+    it 'com o conector desligado, o login que um membro trocava não foi conferido e não fica' do
+      motor.mudar!(numero, 'STOPPED', login: '5521911112222')
+      motor.apps["app_#{numero}"]['enabled'] = false
+      Waha::Conexao.aberta_da(caixa).update!(conector_desligado_em: Time.current)
+      pedir!
+
+      expect(motor.ligado?("app_#{numero}")).to be(true)
+      expect(chamar(:get, :connection)).to include('status' => 'awaiting_scan')
+    end
   end
 
   it 'reconecta inclusive com a sessão parada (#3326)' do

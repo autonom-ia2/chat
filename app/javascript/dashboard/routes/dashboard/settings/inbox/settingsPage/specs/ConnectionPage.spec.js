@@ -306,7 +306,7 @@ describe('ConnectionPage (WhatsApp via QR)', () => {
         () => WahaInboxAPI.connection.mockRejectedValue(new Error('rede')),
       ],
     ])(
-      '%s: diz que não deu para ver, e o botão não desfaz uma caixa conectada (#3390)',
+      '%s: diz que não deu para ver, e o botão pede sem desfazer a caixa boa (#3390)',
       async (_, cai) => {
         cai();
         const wrapper = mountPage();
@@ -347,6 +347,26 @@ describe('ConnectionPage (WhatsApp via QR)', () => {
 
       expect(wrapper.get('[role="alert"]').text()).toBe(`${TELA}.NAO_DEU`);
       expect(wrapper.findAll('button')).toHaveLength(1);
+
+      connectionReturns({ status: 'awaiting_scan', phone: '', qr: 'code-1' });
+      await vi.advanceTimersByTimeAsync(SLOW_POLL);
+      expect(wrapper.find('img').attributes('src')).toContain('code-1');
+      expect(wrapper.text()).not.toContain(`${TELA}.NAO_DEU`);
+    });
+
+    it('o membro pede, e a caixa já estava conectada: mostra, sem dizer que falhou', async () => {
+      connectionReturns({ status: 'unknown', phone: '' });
+      const wrapper = mountPage();
+      await flushPromises();
+      WahaInboxAPI.reconnect.mockRejectedValue({
+        response: { data: { error: 'already_connected' } },
+      });
+      connectionReturns({ status: 'connected', connected: true, phone: '' });
+      await wrapper.get('button').trigger('click');
+      await flushPromises();
+
+      expect(wrapper.text()).toContain(`${KEY}.CONNECTED_HELP`);
+      expect(wrapper.text()).not.toContain(`${TELA}.NAO_DEU`);
     });
 
     it('com o estado à vista, o pedido é o de sempre', async () => {

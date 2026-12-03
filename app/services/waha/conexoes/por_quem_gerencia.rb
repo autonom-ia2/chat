@@ -3,8 +3,7 @@
 # Número diferente do da caixa não desconecta: só avisa.
 class Waha::Conexoes::PorQuemGerencia
   Pedido = Waha::Conexoes::Pedido
-  # Segundos. A consulta é feita dentro do pedido da tela, e prende uma linha do servidor web enquanto o motor não responde.
-  LIMITE_DA_TELA = 3
+  DE_PE = [Waha::Conexoes::Reconexao::CONECTADA, Waha::Conexoes::Reconexao::LIGANDO].freeze
 
   def initialize(inbox, client: Waha::Client.new)
     @inbox = inbox
@@ -13,12 +12,13 @@ class Waha::Conexoes::PorQuemGerencia
     @sessao = inbox.channel.additional_attributes.to_h['session']
   end
 
-  # `so_se_fora`: a tela não conseguia ver o estado da caixa (#3390). Se ela estiver conectada, ou voltando sozinha com o login que
-  # tem, nada é desfeito, e a próxima consulta mostra isso. Sem resposta do motor, nada é pedido a ele.
-  def reconectar!(user, so_se_fora: false)
-    return if so_se_fora && de_pe?
+  # `sem_ver`: a tela não conseguia ver o estado da caixa (#3390), e ela pode estar boa. De pé, nada é pedido. Fora, só reinicia: logo
+  # depois de o motor voltar, a caixa boa ainda aparece parada, e reiniciar mantém o login. Sem login, ela volta com o QR Code.
+  # Sem resposta do motor, nada é pedido a ele.
+  def reconectar!(user, sem_ver: false)
+    return if sem_ver && DE_PE.include?(@client.get_session(@sessao, **Waha::Client::LIMITE_DA_SESSAO).to_h['status'])
 
-    assumir!(user)
+    assumir!(user, manter_login: sem_ver)
   end
 
   # O que a tela mostra com a caixa conectada, e o registro da volta sem esperar a rotina.
@@ -30,17 +30,13 @@ class Waha::Conexoes::PorQuemGerencia
 
   private
 
-  def de_pe?
-    status = @client.get_session(@sessao, timeout: LIMITE_DA_TELA).to_h['status']
-    [Waha::Conexoes::Reconexao::CONECTADA, Waha::Conexoes::Reconexao::LIGANDO].include?(status) &&
-      !Waha::Conexao.conector_desligado?(@inbox.id)
-  end
-
-  def assumir!(user)
+  # Com o conector desligado, o login que houver é o que um membro estava trocando: não foi conferido, e não fica.
+  def assumir!(user, manter_login:)
     @pedido.abrir!(Pedido::GESTOR)
     conexao = Waha::Conexao.aberta_da(@inbox)
+    manter_login &&= conexao.conector_desligado_em.nil?
     Waha::Conexoes::Conector.new(conexao, client: @client).ligar! if conexao.conector_desligado_em
-    Waha::Conexoes::NovoQr.gerar!(@client, @sessao)
+    manter_login ? @client.restart_session(@sessao) : Waha::Conexoes::NovoQr.gerar!(@client, @sessao)
     conexao.pedida!(user)
   rescue StandardError
     @pedido.encerrar!

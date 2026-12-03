@@ -90,7 +90,7 @@ RSpec.describe 'WAHA inboxes API', type: :request do
 
       %w[WORKING STARTING].each do |remote|
         it "keeps the login of an inbox in #{remote}" do
-          allow(client).to receive(:get_session).with('sessao-teste', timeout: 3).and_return({ 'status' => remote })
+          allow(client).to receive(:get_session).with('sessao-teste', timeout: 5, max_retries: 0).and_return({ 'status' => remote })
 
           post path, params: { only_if_out: true }, headers: admin.create_new_auth_token, as: :json
 
@@ -110,14 +110,16 @@ RSpec.describe 'WAHA inboxes API', type: :request do
         expect(client).not_to have_received(:restart_session)
       end
 
-      %w[PASSKEY_REQUIRED PASSKEY_CONFIRMATION_REQUIRED SCAN_QR_CODE FAILED].each do |remote|
-        it "starts pairing again when the session is in #{remote}" do
+      # Logo depois de o motor voltar, a caixa boa ainda aparece em STOPPED: o logout apagaria o login dela.
+      %w[STOPPED FAILED SCAN_QR_CODE PASSKEY_REQUIRED PASSKEY_CONFIRMATION_REQUIRED].each do |remote|
+        it "only restarts a session in #{remote}, which keeps the login it has" do
           allow(client).to receive(:get_session).and_return({ 'status' => remote })
 
           post path, params: { only_if_out: true }, headers: admin.create_new_auth_token, as: :json
 
           expect(response.parsed_body).to eq('status' => 'connecting')
-          expect(client).to have_received(:logout_session).with('sessao-teste')
+          expect(client).to have_received(:restart_session).with('sessao-teste')
+          expect(client).not_to have_received(:logout_session)
         end
       end
     end

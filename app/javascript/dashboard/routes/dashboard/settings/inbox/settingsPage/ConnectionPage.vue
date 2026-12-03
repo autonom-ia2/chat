@@ -166,6 +166,9 @@ const readAnswer = data => {
   phone.value = data.phone;
   inboxPhone.value = data.inbox_phone;
   wrongPhone.value = Boolean(data.wrong_phone);
+  // Voltou a ver a caixa: o aviso de que o pedido falhou já não vale.
+  if (noAnswer.value && data.status !== 'unknown')
+    reconnectFailed.value = false;
   noAnswer.value = data.status === 'unknown';
   if (isExpired.value || data.status === 'awaiting_scan') {
     wasOut.value = true;
@@ -202,7 +205,7 @@ const poll = async () => {
 };
 
 const reconnect = async () => {
-  // Sem ver o estado, a caixa pode estar conectada: o servidor confere antes de desfazer o login dela.
+  // Sem ver o estado, a caixa pode estar boa: o servidor confere antes e não desfaz o login dela.
   const opcoes = noAnswer.value ? [{ onlyIfOut: true }] : [];
   isReconnecting.value = true;
   reconnectFailed.value = false;
@@ -216,8 +219,10 @@ const reconnect = async () => {
     resetQr();
     startPolling();
     await poll();
-  } catch {
-    reconnectFailed.value = true;
+  } catch (error) {
+    // Ao membro, o servidor recusa a caixa que já está conectada: é só mostrar.
+    if (error?.response?.data?.error === 'already_connected') await poll();
+    else reconnectFailed.value = true;
   } finally {
     isReconnecting.value = false;
   }

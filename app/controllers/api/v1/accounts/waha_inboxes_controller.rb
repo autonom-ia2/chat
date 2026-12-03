@@ -67,7 +67,8 @@ class Api::V1::Accounts::WahaInboxesController < Api::V1::Accounts::BaseControll
 
   # Reinicia o pareamento (gera novo QR).
   def reconnect
-    Waha::Conexoes::PorQuemGerencia.new(@inbox).reconectar!(Current.user, so_se_fora: params[:only_if_out].present?)
+    sem_ver = ActiveModel::Type::Boolean.new.cast(params[:only_if_out]) || false
+    Waha::Conexoes::PorQuemGerencia.new(@inbox).reconectar!(Current.user, sem_ver: sem_ver)
     render json: { status: 'connecting' }
   rescue Waha::Client::Error, Waha::Conexoes::Conector::NaoConfirmado => e
     # Detalhe só nos logs; ao cliente, código estável (pode conter resposta do motor).
