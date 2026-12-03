@@ -1,0 +1,123 @@
+# As pessoas de um grupo da caixa WAHA comum, para marcar com @ (#3329).
+#
+# O motor diz quem está no grupo, sem o nome. O nome vem, nesta ordem: o do contato no painel, quando alguém o escreveu; o
+# da agenda do celular; o que a pessoa pôs no perfil. Waha::NomeAutomatico diz o que não é nome. Sem nome, vai o telefone;
+# sem nome e sem telefone, a pessoa fica fora, porque só sobraria o código do WhatsApp. O número da própria caixa também.
+#
+# A agenda é lida inteira, uma vez, e não pessoa por pessoa. Se só ela falhar, a lista sai com o que o painel sabe. Sem os
+# participantes não há lista: vira SemResposta, só com a classe e o status, porque a mensagem do Waha::Client::Error traz
+# o endereço do pedido. Os dois prazos juntos ficam abaixo dos 8 s que a tela espera.
+class Waha::PessoasDoGrupo
+  class SemResposta < StandardError; end
+
+  PRAZO_DO_GRUPO = 4
+  PRAZO_DA_AGENDA = 3
+  VALIDADE = 5.minutes
+  SAIU = 'left'.freeze
+  ATRIBUTOS_DO_CODIGO = [Waha::ContactChatId::LID, Waha::ContactChatId::JID].freeze
+
+  def initialize(conversation)
+    @conversation = conversation
+    @account = conversation.account
+    @channel = conversation.inbox.channel
+    @sessao = @channel.additional_attributes.to_h['session'].to_s
+    @grupo = conversation.contact.identifier
+  end
+
+  def lista
+    Rails.cache.read(chave) || montar
+  end
+
+  private
+
+  def montar
+    @completa = true
+    pessoas = participantes.filter_map { |participante| pessoa(participante) }
+    Rails.cache.write(chave, pessoas, expires_in: VALIDADE) if @completa && pessoas.any?
+    pessoas
+  end
+
+  def chave
+    "waha/pessoas_do_grupo/#{@account.id}/#{@channel.id}/#{@grupo}"
+  end
+
+  def participantes
+    @participantes ||= do_motor { |motor| motor.group_participants(session: @sessao, group_id: @grupo, timeout: PRAZO_DO_GRUPO) }
+                       .select { |participante| entra?(participante) }
+  end
+
+  def entra?(participante)
+    Waha::MarcacaoNoGrupo.codigo_de(participante['id']).present? && participante['role'] != SAIU && !da_caixa?(participante)
+  end
+
+  # A sessão WAHA tem o número da caixa no nome.
+  def da_caixa?(participante)
+    Waha::Conexoes::Numero.mesmo?({ 'id' => numero(participante) }, @sessao) == true
+  end
+
+  def numero(participante)
+    Waha::NomeAutomatico.numero_do_codigo(participante['pn']) || Waha::NomeAutomatico.numero_do_codigo(participante['id'])
+  end
+
+  def pessoa(participante)
+    contato = contato_de(participante)
+    telefone = numero(participante)&.then { |digitos| "+#{digitos}" } || contato&.phone_number.presence
+    nome = nome_de(contato, telefone)
+    { id: participante['id'], name: nome, phone_number: telefone } if nome || telefone
+  end
+
+  def nome_de(contato, telefone)
+    ficha = contato || Contact.new(phone_number: telefone)
+    na_agenda = agenda[telefone.to_s.delete_prefix('+')].to_h
+    [contato&.name, na_agenda['name'], na_agenda['pushname']].lazy.map { |nome| nome.to_s.squish }.find do |nome|
+      nome.delete(Waha::QuemFalouNoGrupo::INVISIVEIS).present? && !Waha::NomeAutomatico.automatico?(nome, ficha)
+    end
+  end
+
+  # { dígitos do telefone => { 'name', 'pushname' } }: a agenda é guardada pelo telefone, nunca pelo `@lid`.
+  def agenda
+    @agenda ||= do_motor { |motor| motor.contacts(session: @sessao, timeout: PRAZO_DA_AGENDA) }
+                .index_by { |contato| Waha::NomeAutomatico.numero_do_codigo(contato['id']) }
+  rescue SemResposta => e
+    Rails.logger.warn("[waha] pessoas do grupo sem a agenda: #{e.message}")
+    @completa = false
+    @agenda = {}
+  end
+
+  def contato_de(participante)
+    telefones = telefones_de(participante)
+    codigos = [participante['id'], participante['pn']].compact
+    contatos.values_at(*codigos, *telefones).compact.first
+  end
+
+  def telefones_de(participante)
+    digitos = numero(participante)
+    digitos ? Crm::BookingV2::PhoneLookup.candidates("+#{digitos}") : []
+  end
+
+  # Os contatos do painel que são destas pessoas, por código e por telefone.
+  def contatos
+    @contatos ||= achados.each_with_object({}) do |contato, por_chave|
+      [*contato.custom_attributes.to_h.values_at(*ATRIBUTOS_DO_CODIGO), contato.phone_number].compact_blank.each do |valor|
+        por_chave[valor] ||= contato
+      end
+    end
+  end
+
+  def achados
+    codigos = participantes.flat_map { |participante| [participante['id'], participante['pn']] }.compact.uniq
+    telefones = participantes.flat_map { |participante| telefones_de(participante) }.uniq
+    por_codigo = ATRIBUTOS_DO_CODIGO.map { |atributo| @account.contacts.where("lower(custom_attributes ->> '#{atributo}') IN (?)", codigos) }
+    por_codigo.reduce(@account.contacts.where(phone_number: telefones), :or)
+              .select(:id, :name, :phone_number, :custom_attributes).order(:id).to_a
+  end
+
+  def do_motor
+    resposta = yield(ConversaCanal::ClienteDoMotor.para(@channel))
+    raise SemResposta, "resposta #{resposta.class}" unless resposta.is_a?(Array)
+
+    resposta.grep(Hash)
+  rescue Waha::Client::Error => e
+    raise SemResposta, "#{e.class} status=#{e.status.inspect}", cause: nil
+  end
+end

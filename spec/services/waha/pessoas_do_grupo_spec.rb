@@ -1,0 +1,148 @@
+require 'rails_helper'
+
+# #3329 — quem aparece na lista de marcar do grupo, e com que nome. Pessoas, números e códigos são inventados.
+describe Waha::PessoasDoGrupo do
+  let(:account) { create(:account) }
+  let(:channel) { create(:channel_api, account: account, additional_attributes: { 'provider' => 'waha', 'session' => '5511900000000' }) }
+  let(:grupo) { create(:contact, account: account, name: 'Grupo', identifier: '120363000000000001@g.us') }
+  let(:conversation) { create(:conversation, account: account, inbox: channel.inbox, contact: grupo) }
+  let(:motor) { instance_double(Waha::Client) }
+
+  before { allow(ConversaCanal::ClienteDoMotor).to receive(:para).with(channel).and_return(motor) }
+
+  def no_motor(participantes, agenda = [])
+    allow(motor).to receive_messages(group_participants: participantes, contacts: agenda)
+  end
+
+  def pelo_lid(numero, telefone = nil, role: 'participant')
+    { 'id' => "10000000000000#{numero}@lid", 'pn' => telefone && "#{telefone}@c.us", 'role' => role }
+  end
+
+  def lista
+    described_class.new(conversation).lista
+  end
+
+  def nomes
+    lista.pluck(:name)
+  end
+
+  it 'lê o grupo e a agenda uma vez cada, com os dois prazos abaixo dos 8 s da tela' do
+    no_motor([pelo_lid(1, '5511900000001'), pelo_lid(2, '5511900000002')])
+
+    lista
+
+    expect(motor).to have_received(:group_participants).once.with(session: '5511900000000', group_id: '120363000000000001@g.us',
+                                                                  timeout: described_class::PRAZO_DO_GRUPO)
+    expect(motor).to have_received(:contacts).once.with(session: '5511900000000', timeout: described_class::PRAZO_DA_AGENDA)
+    expect(described_class::PRAZO_DO_GRUPO + described_class::PRAZO_DA_AGENDA).to be < 8
+  end
+
+  it 'vale o nome do contato no painel, depois o da agenda, depois o do perfil' do
+    create(:contact, account: account, name: 'Ana Souza', phone_number: '+5511900000001')
+    no_motor([pelo_lid(1, '5511900000001'), pelo_lid(2, '5511900000002'), pelo_lid(3, '5511900000003')],
+             [{ 'id' => '5511900000001@c.us', 'name' => 'Ana da agenda', 'pushname' => 'aninha' },
+              { 'id' => '5511900000002@c.us', 'name' => 'Bruno da agenda', 'pushname' => 'bru' },
+              { 'id' => '5511900000003@c.us', 'name' => '', 'pushname' => 'Carla do perfil' }])
+
+    expect(nomes).to eq(['Ana Souza', 'Bruno da agenda', 'Carla do perfil'])
+    expect(lista.first).to eq(id: '100000000000001@lid', name: 'Ana Souza', phone_number: '+5511900000001')
+  end
+
+  it 'nome que ninguém escreveu não conta: o código, o próprio telefone e o que não aparece na tela' do
+    create(:contact, account: account, name: '5511900000001@c.us', phone_number: '+5511900000001')
+    no_motor([pelo_lid(1, '5511900000001'), pelo_lid(2, '5511900000002'), pelo_lid(3, '5511900000003')],
+             [{ 'id' => '5511900000001@c.us', 'name' => 'Ana da agenda' },
+              { 'id' => '5511900000002@c.us', 'name' => '+55 11 90000-0002', 'pushname' => Waha::QuemFalouNoGrupo::INVISIVEIS.first }])
+
+    expect(nomes).to eq(['Ana da agenda', nil, nil])
+    expect(lista.pluck(:phone_number)).to eq(['+5511900000001', '+5511900000002', '+5511900000003'])
+  end
+
+  it 'acha o contato do painel pelo código, e pelo telefone com ou sem o nono dígito' do
+    create(:contact, account: account, name: 'Ana', phone_number: '+5511900000001',
+                     custom_attributes: { 'waha_whatsapp_lid' => '100000000000001@lid' })
+    create(:contact, account: account, name: 'Bruno', phone_number: '+5511900000002')
+    create(:contact, name: 'De outra conta', phone_number: '+5511900000003')
+    no_motor([pelo_lid(1), pelo_lid(2, '551100000002'), pelo_lid(3, '5511900000003')])
+
+    expect(lista).to eq([{ id: '100000000000001@lid', name: 'Ana', phone_number: '+5511900000001' },
+                         { id: '100000000000002@lid', name: 'Bruno', phone_number: '+551100000002' },
+                         { id: '100000000000003@lid', name: nil, phone_number: '+5511900000003' }])
+  end
+
+  it 'ficam fora a própria caixa, quem saiu, quem não tem nome nem telefone e o código que o conector não marca' do
+    no_motor([pelo_lid(1, '5511900000001'), pelo_lid(2, '551100000000'), { 'id' => '5511900000000@c.us', 'role' => 'admin' },
+              pelo_lid(3, '5511900000003', role: 'left'), pelo_lid(4), { 'id' => '123@lid', 'pn' => '5511900000005@c.us' }])
+
+    expect(lista.pluck(:id)).to eq(['100000000000001@lid'])
+  end
+
+  it 'grupo que ainda usa telefone: o código é o telefone' do
+    no_motor([{ 'id' => '5511900000001@c.us', 'pn' => nil, 'role' => 'participant' }], [{ 'id' => '5511900000001@c.us', 'name' => 'Ana' }])
+
+    expect(lista).to eq([{ id: '5511900000001@c.us', name: 'Ana', phone_number: '+5511900000001' }])
+  end
+
+  describe 'motor com falha' do
+    let(:erro) { Waha::Client::Error.new('WAHA GET /api/5511900000000/groups/x -> 500', status: 500) }
+
+    it 'sem os participantes, avisa só com a classe e o status' do
+      allow(motor).to receive(:group_participants).and_raise(erro)
+
+      expect { lista }.to raise_error(described_class::SemResposta, 'Waha::Client::Error status=500')
+    end
+
+    it 'resposta que não é lista conta como sem resposta' do
+      no_motor('<html>')
+
+      expect { lista }.to raise_error(described_class::SemResposta, 'resposta String')
+    end
+
+    it 'sem a agenda, a lista sai com o painel e os telefones, e nada pessoal vai ao log' do
+      create(:contact, account: account, name: 'Ana Souza', phone_number: '+5511900000001')
+      allow(Rails.logger).to receive(:warn)
+      allow(motor).to receive(:group_participants).and_return([pelo_lid(1, '5511900000001'), pelo_lid(2, '5511900000002')])
+      allow(motor).to receive(:contacts).and_raise(erro)
+
+      expect(nomes).to eq(['Ana Souza', nil])
+      expect(Rails.logger).to have_received(:warn).with('[waha] pessoas do grupo sem a agenda: Waha::Client::Error status=500').once
+    end
+  end
+
+  describe 'a lista guardada por 5 minutos' do
+    let(:cache) { ActiveSupport::Cache::MemoryStore.new }
+
+    before { allow(Rails).to receive(:cache).and_return(cache) }
+
+    it 'não pergunta de novo, nem mistura um grupo com outro' do
+      no_motor([pelo_lid(1, '5511900000001')])
+      outro = create(:conversation, account: account, inbox: channel.inbox,
+                                    contact: create(:contact, account: account, identifier: '120363000000000002@g.us'))
+
+      2.times { expect(lista.size).to eq(1) }
+      expect(motor).to have_received(:group_participants).once
+      described_class.new(outro).lista
+      expect(motor).to have_received(:group_participants).twice
+    end
+
+    it 'sem a agenda não guarda, para a próxima vez trazer os nomes' do
+      no_motor([pelo_lid(1, '5511900000001')])
+      allow(motor).to receive(:contacts).and_raise(Waha::Client::Timeout, 'sem resposta')
+      expect(nomes).to eq([nil])
+
+      allow(motor).to receive(:contacts).and_return([{ 'id' => '5511900000001@c.us', 'name' => 'Ana' }])
+      expect(nomes).to eq(['Ana'])
+    end
+  end
+
+  it 'os endereços do motor são os da documentação' do
+    cliente = Waha::Client.new(config: class_double(Waha::Config, api_url: 'https://waha.example', api_key: 'chave'))
+    json = { status: 200, headers: { 'Content-Type' => 'application/json' }, body: '[]' }
+    grupo_no_motor = stub_request(:get, 'https://waha.example/api/5511900000000/groups/120363000000000001@g.us/participants/v2').to_return(json)
+    agenda = stub_request(:get, 'https://waha.example/api/contacts/all?session=5511900000000').to_return(json)
+
+    expect(cliente.group_participants(session: '5511900000000', group_id: '120363000000000001@g.us')).to eq([])
+    expect(cliente.contacts(session: '5511900000000')).to eq([])
+    expect([grupo_no_motor, agenda]).to all(have_been_requested.once)
+  end
+end
