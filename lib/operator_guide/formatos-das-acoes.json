@@ -12595,8 +12595,8 @@
     "controller": "api/v1/accounts/autonomia/invite_connections#reconnect",
     "origem": [
       "app/controllers/api/v1/accounts/autonomia/invite_connections_controller.rb:41",
-      "app/controllers/api/v1/accounts/autonomia/invite_connections_controller.rb:54",
-      "app/controllers/api/v1/accounts/autonomia/invite_connections_controller.rb:43"
+      "app/controllers/api/v1/accounts/autonomia/invite_connections_controller.rb:43",
+      "app/controllers/api/v1/accounts/autonomia/invite_connections_controller.rb:54"
     ],
     "sem_corpo": false
   },
@@ -22176,8 +22176,8 @@
     "controller": "api/v1/accounts/waha_inboxes#reconnect",
     "origem": [
       "app/controllers/api/v1/accounts/waha_inboxes_controller.rb:69",
-      "app/controllers/api/v1/accounts/waha_inboxes_controller.rb:83",
-      "app/controllers/api/v1/accounts/waha_inboxes_controller.rb:70"
+      "app/controllers/api/v1/accounts/waha_inboxes_controller.rb:70",
+      "app/controllers/api/v1/accounts/waha_inboxes_controller.rb:83"
     ],
     "sem_corpo": false
   },
