@@ -23,13 +23,16 @@ export default {
   },
 
   methods: {
-    maxSizeFor(mime) {
+    maxSizeFor(
+      mime,
+      { inbox = this.inbox, privada = this.isOnPrivateNote } = {}
+    ) {
       // Use default/installation limit for private notes
-      if (this.isOnPrivateNote) {
+      if (privada) {
         return this.installationLimit;
       }
 
-      const channelType = this.inbox?.channel_type;
+      const channelType = inbox?.channel_type;
 
       if (!channelType || channelType === INBOX_TYPES.WEB) {
         return this.installationLimit;
@@ -37,7 +40,7 @@ export default {
 
       const channelLimit = getMaxUploadSizeByChannel({
         channelType,
-        medium: this.inbox?.medium, // e.g. 'sms' | 'whatsapp'
+        medium: inbox?.medium, // e.g. 'sms' | 'whatsapp'
         mime, // e.g. 'image/png'
       });
 
@@ -65,19 +68,22 @@ export default {
     onDirectFileUpload(file) {
       if (!file) return;
 
+      const { audioDaSeta: audio } = file;
       const mime = file.file?.type || file.type;
-      const maxSizeMB = this.maxSizeFor(mime);
+      const maxSizeMB = this.maxSizeFor(mime, audio?.limite);
 
       if (!checkFileSizeLimit(file, maxSizeMB)) {
         // #3328: a janela de marcar mostra o motivo nela mesma.
         if (file.troca) file.troca.falhar({ limite: maxSizeMB });
         else this.alertOverLimit(maxSizeMB);
+        if (audio) this.pararAudioDaSeta(audio);
         return;
       }
 
-      // #3356: a conversa (e o modo) de agora, não os de quando a subida terminar.
+      // #3356: a conversa (e o modo) de agora, não os de quando a subida terminar. O áudio da
+      // seta (#3367) já traz a conversa dele.
       const { visita, effectiveReplyMode: modo } = this;
-      const conversaId = this.currentChat.id;
+      const conversaId = audio?.conversationId ?? this.currentChat.id;
       const upload = new DirectUpload(
         file.file,
         `/api/v1/accounts/${this.accountId}/conversations/${conversaId}/direct_uploads`,
@@ -96,8 +102,11 @@ export default {
       upload.create((error, blob) => {
         if (error && file.troca) {
           file.troca.falhar();
+        } else if (error && audio && !this.audioAindaAqui(audio)) {
+          this.audioNaoSaiu(audio);
         } else if (error) {
           useAlert(error);
+          if (audio) this.pararAudioDaSeta(audio);
         } else {
           this.attachFile({ file, blob, visita, conversaId, modo });
         }
@@ -107,13 +116,15 @@ export default {
     onIndirectFileUpload(file) {
       if (!file) return;
 
+      const { audioDaSeta: audio } = file;
       const mime = file.file?.type || file.type;
-      const maxSizeMB = this.maxSizeFor(mime);
+      const maxSizeMB = this.maxSizeFor(mime, audio?.limite);
 
       if (!checkFileSizeLimit(file, maxSizeMB)) {
         // #3328: a janela de marcar mostra o motivo nela mesma.
         if (file.troca) file.troca.falhar({ limite: maxSizeMB });
         else this.alertOverLimit(maxSizeMB);
+        if (audio) this.pararAudioDaSeta(audio);
         return;
       }
 

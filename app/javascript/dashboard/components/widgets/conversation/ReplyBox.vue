@@ -1,5 +1,5 @@
 <script>
-import { getCurrentInstance, useTemplateRef, watch } from 'vue';
+import { getCurrentInstance, markRaw, useTemplateRef, watch } from 'vue';
 import { mapGetters } from 'vuex';
 import { useAlert } from 'dashboard/composables';
 import { useUISettings } from 'dashboard/composables/useUISettings';
@@ -309,8 +309,9 @@ export default {
       // que a resposta montou (para a troca de tipo não apagar o que foi editado à mão).
       pedidoDoModelo: 0,
       destinatariosMontados: {},
-      // #1702: a seta do gravador do WhatsApp para e envia; o envio sai quando o áudio vira anexo.
-      enviarAudioAoAnexar: false,
+      // #1702: a seta do gravador para e envia; o envio sai quando o áudio termina de subir.
+      // #3367: aqui fica o destino dele (enviarGravacao).
+      audioDaSeta: null,
       copilotAcceptedMessages: {},
     };
   },
@@ -435,6 +436,17 @@ export default {
         this.currentChat?.status === wootConstants.STATUS_TYPE.PENDING &&
         this.currentChat?.meta?.assignee_type === 'AgentBot'
       );
+    },
+    enviaPorPartes() {
+      const isOnWhatsApp =
+        this.isATwilioWhatsAppChannel ||
+        this.isAWhatsAppCloudChannel ||
+        this.is360DialogWhatsAppChannel;
+      // Instagram and TikTok do not support sending text and attachments in the same message.
+      // For Instagram, combining them causes duplicate messages due to separate echo events per component.
+      // For TikTok, the API rejects messages that mix text and media.
+      // To handle both cases, text and attachments are always sent as separate messages.
+      return isOnWhatsApp || this.isAnInstagramChannel || this.isATiktokChannel;
     },
     conversaComORobo() {
       return this.isBotOwnedPendingConversation ? this.conversationId : null;
@@ -892,6 +904,7 @@ export default {
     emitter.on(CMD_AI_ASSIST, this.executeCopilotAction);
   },
   unmounted() {
+    this.soltarAudioDaSeta();
     document.removeEventListener('paste', this.onPaste);
     emitter.off(BUS_EVENTS.TOGGLE_REPLY_TO_MESSAGE, this.onReplyToMessage);
     emitter.off(ABRIR_MODELOS_DO_WHATSAPP, this.openWhatsappTemplateModal);
@@ -983,12 +996,16 @@ export default {
       this.anexosDoOutroModo = [];
     },
     // #3367: quando a pessoa troca o modo, os anexos já foram limpos (setReplyMode); aqui
-    // só há o que guardar se a caixa mudou sozinha. O áudio segue com o gravador.
+    // só há o que guardar se a caixa mudou sozinha. O gravador fecha (na nota não há um), e o
+    // áudio já gravado espera a resposta como os outros anexos.
     trocarAnexosDeModo() {
-      const audios = this.attachedFiles.filter(file => file.isVoiceMessage);
-      const guardar = this.attachedFiles.filter(file => !file.isVoiceMessage);
-      this.attachedFiles = [...this.anexosDoOutroModo, ...audios];
+      const guardar = this.attachedFiles.map(this.semOGravador);
+      this.attachedFiles = this.anexosDoOutroModo;
       this.anexosDoOutroModo = guardar;
+      if (this.isRecordingAudio) this.resetAudioRecorderInput();
+    },
+    semOGravador(anexo) {
+      return anexo.isVoiceMessage ? { ...anexo, semGravador: true } : anexo;
     },
     saveDraft(conversationId, replyType) {
       if (this.message || this.message === '') {
@@ -1148,17 +1165,7 @@ export default {
         const decisao = this.ficar.decidir({ privada: this.isPrivate });
         let envios;
         const copilotAcceptedMessage = this.getCopilotAcceptedMessage();
-        const isOnWhatsApp =
-          this.isATwilioWhatsAppChannel ||
-          this.isAWhatsAppCloudChannel ||
-          this.is360DialogWhatsAppChannel;
-        // Instagram and TikTok do not support sending text and attachments in the same message.
-        // For Instagram, combining them causes duplicate messages due to separate echo events per component.
-        // For TikTok, the API rejects messages that mix text and media.
-        // To handle both cases, text and attachments are always sent as separate messages.
-        const isOnInstagram = this.isAnInstagramChannel;
-        const isOnTiktok = this.isATiktokChannel;
-        if ((isOnWhatsApp || isOnInstagram || isOnTiktok) && !this.isPrivate) {
+        if (this.enviaPorPartes && !this.isPrivate) {
           envios = this.sendMessageAsMultipleMessages(
             this.message,
             copilotAcceptedMessage,
@@ -1337,9 +1344,12 @@ export default {
     // volta. Pediu para ficar e o servidor não conseguiu em NENHUMA parte: avisa (uma parte
     // que ficou basta; as outras acham a conversa já minha). Ficou: a tela mostra o dono
     // novo pelo evento ao vivo; se ele ainda não chegou, relê a conversa uma vez.
-    async depoisDoEnvio(decisao, envios) {
+    async depoisDoEnvio(
+      decisao,
+      envios,
+      conversationId = this.currentChat?.id
+    ) {
       if (!decisao) return;
-      const conversationId = this.currentChat?.id;
       const resultados = await Promise.all(envios);
       if (resultados.some(({ ok }) => !ok)) {
         this.ficar.restaurar(decisao);
@@ -1416,6 +1426,7 @@ export default {
         this.notaSegurada = false;
       }
       if (this.isRecordingAudio) {
+        this.soltarAudioDaSeta();
         this.toggleAudioRecorder();
       }
     },
@@ -1463,22 +1474,98 @@ export default {
     toggleAudioRecorder() {
       this.isRecordingAudio = !this.isRecordingAudio;
       if (!this.isRecordingAudio) {
+        if (this.audioDaSeta) this.audioDaSeta.cancelado = true;
         this.resetAudioRecorderInput();
       }
     },
     cancelarGravacao() {
       this.toggleAudioRecorder();
     },
+    // #3367: a seta guarda o destino inteiro do áudio. Com a conversa ainda aberta, ele sai
+    // pela caixa, como sempre. Se a pessoa saiu dela, ou a caixa virou nota, ele sai sozinho
+    // para a conversa em que foi gravado, e nada é lido da que estiver aberta.
     enviarGravacao() {
-      this.enviarAudioAoAnexar = true;
-      this.$refs.audioRecorderInput?.stopRecording();
+      if (!this.audioDaSeta) {
+        const envio = {
+          conversationId: this.currentChat.id,
+          message: '',
+          private: false,
+          sender: this.sender,
+          // Como no envio pela caixa: uma mensagem só, sem envio direto, não leva a marca.
+          ...((this.enviaPorPartes ||
+            this.globalConfig.directUploadsEnabled) && {
+            isVoiceMessage: true,
+          }),
+        };
+        this.audioDaSeta = markRaw({
+          accountId: this.accountId,
+          conversationId: this.currentChat.id,
+          citada: this.inReplyTo?.id,
+          limite: { inbox: this.inbox, privada: false },
+          decisao: this.ficar.ver(),
+          envio: this.setCrmSubjectInPayload(this.setReplyToInPayload(envio)),
+        });
+      }
+      const audio = this.audioDaSeta;
+      this.$refs.audioRecorderInput?.stopRecording(gravado => {
+        if (audio.cancelado) return;
+        if (gravado) this.subirAudio(gravado, audio);
+        else this.audioNaoSaiu(audio);
+      });
     },
-    // #1702: o áudio da seta só sai se ainda for a mesma conversa em que foi gravado.
-    enviarSeForAGravacao(file, chatId) {
-      if (!file?.isVoiceMessage || !this.enviarAudioAoAnexar) return;
-      this.enviarAudioAoAnexar = false;
-      if (chatId !== this.currentChat.id) return;
-      this.$nextTick(() => this.onSendReply());
+    subirAudio(gravado, audioDaSeta) {
+      // Added a new key isVoiceMessage to the file to identify recorded audio
+      // Because to filter and show only non recorded audio and other attachments
+      this.onFileUpload({ ...gravado, isVoiceMessage: true, audioDaSeta });
+    },
+    audioAindaAqui(audio) {
+      return (
+        audio === this.audioDaSeta &&
+        audio.conversationId === this.currentChat.id &&
+        !this.isPrivate
+      );
+    },
+    // A caixa largou o áudio: daqui em diante ele segue sozinho. A escolha de ficar com a
+    // conversa e a citação já foram nele, como num envio.
+    soltarAudioDaSeta() {
+      const audio = this.audioDaSeta;
+      this.audioDaSeta = null;
+      if (!audio || audio.cancelado) return;
+      this.ficar.usar(audio.decisao);
+      const chave = LOCAL_STORAGE_KEYS.MESSAGE_REPLY_TO;
+      const citada = LocalStorage.getFromJsonStore(chave, audio.conversationId);
+      if (citada && citada === audio.citada) {
+        LocalStorage.deleteFromJsonStore(chave, audio.conversationId);
+      }
+    },
+    enviarAudioSozinho(audio, arquivo) {
+      if (audio.cancelado) return;
+      if (audio.accountId !== this.accountId) {
+        this.audioNaoSaiu(audio);
+        return;
+      }
+      const envio = this.$store
+        .dispatch('createPendingMessageAndSend', {
+          ...audio.envio,
+          files: [arquivo],
+          ...camposDoEnvio(audio.decisao),
+        })
+        .then(data => ({ ok: true, data }))
+        .catch(error => {
+          this.avisarFalhaDoEnvio(error);
+          return { ok: false };
+        });
+      this.depoisDoEnvio(audio.decisao, [envio], audio.conversationId);
+    },
+    // Não vai sair: a escolha de ficar com a conversa volta a valer para ela.
+    pararAudioDaSeta(audio) {
+      if (audio === this.audioDaSeta) this.audioDaSeta = null;
+      else if (!audio.cancelado) this.ficar.restaurar(audio.decisao);
+    },
+    audioNaoSaiu(audio) {
+      if (audio.cancelado) return;
+      this.pararAudioDaSeta(audio);
+      this.avisarFalhaDoEnvio();
     },
     semMicrofone() {
       this.toggleAudioRecorder();
@@ -1516,13 +1603,7 @@ export default {
     onFinishRecorder(file) {
       this.recordingAudioState = 'stopped';
       this.hasRecordedAudio = true;
-      // Added a new key isVoiceMessage to the file to identify recorded audio
-      // Because to filter and show only non recorded audio and other attachments
-      const autoRecordedFile = {
-        ...file,
-        isVoiceMessage: true,
-      };
-      return file && this.onFileUpload(autoRecordedFile);
+      if (file) this.subirAudio(file, this.audioDaSeta);
     },
     onRecordError() {
       this.toggleAudioRecorder();
@@ -1549,6 +1630,14 @@ export default {
       conversaId = this.currentChat.id,
       modo = this.effectiveReplyMode,
     }) {
+      const audio = file.audioDaSeta;
+      const enviarSeSaiu = () => {
+        if (!audio || this.audioAindaAqui(audio)) return false;
+        this.enviarAudioSozinho(audio, blob?.signed_id || file.file);
+        return true;
+      };
+      if (enviarSeSaiu()) return;
+
       if (!this.showFileUpload && modo !== REPLY_EDITOR_MODES.NOTE) {
         file.troca?.falhar();
         return;
@@ -1557,6 +1646,7 @@ export default {
       const reader = new FileReader();
       reader.readAsDataURL(file.file);
       reader.onloadend = () => {
+        if (enviarSeSaiu()) return;
         // #3356: a pessoa trocou de conversa ou de modo. O arquivo sai junto com os anexos
         // que já estavam prontos, mesmo que ela volte: senão ele entraria no lugar errado,
         // ou duas vezes se ela o escolhesse de novo. Passando pela lista, a caixa é
@@ -1579,12 +1669,15 @@ export default {
           return;
         }
         // #3367: a caixa mudou de modo sozinha enquanto o arquivo subia.
-        if (modo !== this.effectiveReplyMode && !anexo.isVoiceMessage) {
-          this.anexosDoOutroModo.push(anexo);
+        if (modo !== this.effectiveReplyMode) {
+          this.anexosDoOutroModo.push(this.semOGravador(anexo));
           return;
         }
         this.attachedFiles.push(anexo);
-        this.enviarSeForAGravacao(file, conversaId);
+        if (audio) {
+          this.audioDaSeta = null;
+          this.onSendReply();
+        }
       };
     },
     // #3328: a imagem marcada entra no lugar da original.
@@ -1982,14 +2075,14 @@ export default {
       this.showArticleSearchPopover = !this.showArticleSearchPopover;
     },
     resetAudioRecorderInput() {
-      this.enviarAudioAoAnexar = false;
+      this.soltarAudioDaSeta();
       this.recordingAudioDurationText = '00:00';
       this.isRecordingAudio = false;
       this.recordingAudioState = '';
       this.hasRecordedAudio = false;
       // Only clear the recorded audio when we click toggle button.
       this.attachedFiles = this.attachedFiles.filter(
-        file => !file?.isVoiceMessage
+        file => !file?.isVoiceMessage || file.semGravador
       );
     },
     toggleEditorSize() {

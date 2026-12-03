@@ -34,6 +34,8 @@ const isPlaying = ref(false);
 const hasRecording = ref(false);
 const recordedAudioUrl = ref(null);
 let isUnmounted = false;
+// #3367: quem recebe o áudio se a tela fechar depois do pedido de envio.
+let entregarAoSair = null;
 
 const formatTimeProgress = time => {
   const duration = intervalToDuration({ start: 0, end: time });
@@ -90,7 +92,7 @@ const initWaveSurfer = () => {
 
   record.value.on('record-end', async blob => {
     // Unmounting stops the recorder too; that recording was discarded.
-    if (isUnmounted) return;
+    if (isUnmounted && !entregarAoSair) return;
     try {
       const audioBlob = await convertAudio(blob, props.audioRecordFormat);
       // Use the converted blob's actual type, which may differ from the
@@ -103,6 +105,16 @@ const initWaveSurfer = () => {
       const file = new File([audioBlob], fileName, {
         type: audioType,
       });
+      const recording = {
+        name: file.name,
+        type: file.type,
+        size: file.size,
+        file,
+      };
+      if (isUnmounted) {
+        entregarAoSair?.(recording);
+        return;
+      }
       if (recordedAudioUrl.value) URL.revokeObjectURL(recordedAudioUrl.value);
       recordedAudioUrl.value = URL.createObjectURL(audioBlob);
       // Prévia do áudio gravado. Enviar logo depois de parar (a seta do #1702)
@@ -112,15 +124,14 @@ const initWaveSurfer = () => {
         if (isUnmounted) return;
         throw error;
       });
-      emit('finishRecord', {
-        name: file.name,
-        type: file.type,
-        size: file.size,
-        file,
-      });
+      emit('finishRecord', recording);
       hasRecording.value = true;
       isRecording.value = false;
     } catch (error) {
+      if (isUnmounted) {
+        entregarAoSair?.();
+        return;
+      }
       isRecording.value = false;
       hasRecording.value = false;
       emit('recordError', { error });
@@ -132,8 +143,13 @@ const initWaveSurfer = () => {
   });
 };
 
-const stopRecording = () => {
+// `aoSair` (#3367): recebe o áudio pronto, ou nada se ele não pôde ser preparado, quando a
+// tela fecha antes de ele terminar. Só vale se havia gravação para parar.
+const stopRecording = aoSair => {
   if (isRecording.value) {
+    if (aoSair && (record.value.isRecording() || record.value.isPaused())) {
+      entregarAoSair = aoSair;
+    }
     record.value.stopRecording();
     isRecording.value = false;
   }
