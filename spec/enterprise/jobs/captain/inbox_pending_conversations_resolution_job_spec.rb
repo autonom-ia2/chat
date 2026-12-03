@@ -18,6 +18,33 @@ RSpec.describe Captain::InboxPendingConversationsResolutionJob, type: :job do
       .to have_enqueued_job.on_queue('low')
   end
 
+  # #3332: Captain says nothing in a WhatsApp group; a direct chat of the same inbox is still resolved.
+  context 'with a WhatsApp group left in pending' do
+    let(:api_inbox) { create(:channel_api, account: inbox.account).inbox }
+
+    before { create(:captain_inbox, inbox: api_inbox, captain_assistant: captain_assistant) }
+
+    def pending_with(chat_id)
+      contact = create(:contact, account: inbox.account, custom_attributes: { 'waha_whatsapp_chat_id' => chat_id })
+      contact_inbox = create(:contact_inbox, contact: contact, inbox: api_inbox, source_id: SecureRandom.uuid)
+      create(:conversation, account: inbox.account, inbox: api_inbox, contact: contact, contact_inbox: contact_inbox,
+                            last_activity_at: 2.hours.ago, status: :pending).tap { |pending| pending.update!(ai_assignee: captain_assistant) }
+    end
+
+    it 'opens the group without a message and keeps resolving the direct chat' do
+      group = pending_with('120363000000000000@g.us')
+      direct = pending_with('5511999999999@c.us')
+
+      described_class.perform_now(api_inbox.reload)
+
+      expect(group.reload).to be_open
+      expect(group).to be_awaiting_person
+      expect(group.messages.outgoing).to be_empty
+      expect(direct.reload).to be_resolved
+      expect(direct.messages.outgoing.where(private: false).count).to eq(1)
+    end
+  end
+
   context 'when the assistant is deleted before the queued job runs' do
     before do
       captain_assistant.destroy!

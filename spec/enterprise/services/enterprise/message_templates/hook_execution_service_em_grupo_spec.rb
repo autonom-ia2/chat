@@ -17,6 +17,7 @@ RSpec.describe MessageTemplates::HookExecutionService do
     contact = create(:contact, account: account, custom_attributes: { 'waha_whatsapp_chat_id' => chat_id })
     contact_inbox = create(:contact_inbox, contact: contact, inbox: inbox, source_id: SecureRandom.uuid)
     conversation = create(:conversation, account: account, inbox: inbox, contact: contact, contact_inbox: contact_inbox, status: :pending)
+    conversation.update!(ai_assignee: assistant)
     create(:message, account: account, inbox: inbox, conversation: conversation, message_type: :incoming)
     conversation.reload
   end
@@ -26,11 +27,12 @@ RSpec.describe MessageTemplates::HookExecutionService do
                     custom_attributes: account.custom_attributes.merge('captain_responses_usage' => 100))
   end
 
-  it 'does not answer in a group and opens the conversation' do
+  it 'does not answer in a group and opens the conversation without an owner' do
     conversation = customer_writes_in('120363000000000000@g.us')
 
     expect(Captain::Conversation::ResponseBuilderJob).not_to have_received(:perform_later)
     expect(conversation).to be_open
+    expect(conversation).to be_awaiting_person
     expect(conversation.messages.outgoing).to be_empty
   end
 
@@ -48,6 +50,7 @@ RSpec.describe MessageTemplates::HookExecutionService do
 
     expect(Captain::Conversation::ResponseBuilderJob).to have_received(:perform_later).with(conversation, assistant, kind_of(Integer))
     expect(conversation).to be_pending
+    expect(conversation.ai_assignee).to eq(assistant)
   end
 
   it 'keeps sending the handoff message in a direct chat when the limit is over' do

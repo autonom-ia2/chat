@@ -69,6 +69,18 @@ RSpec.describe Crm::Entrega do
       expect(servico).not_to have_received(:call)
     end
 
+    # #3332: em grupo do WhatsApp o agente de IA não fala. Pega: a regra entregando o grupo a quem nunca vai responder.
+    context 'with a WhatsApp group conversation' do
+      let(:inbox) { create(:channel_api, account: account).inbox.tap { |caixa| caixa.update!(enable_auto_assignment: false) } }
+      let(:contact) { create(:contact, account: account, custom_attributes: { 'waha_whatsapp_chat_id' => '120363000000000000@g.us' }) }
+
+      it 'alguém da equipe recebe, sem chamar o serviço', :aggregate_failures do
+        expect(entrega.status).to eq(:entregue)
+        expect(conversation.reload.assignee_id).to eq(ana.id)
+        expect(servico).not_to have_received(:call)
+      end
+    end
+
     # Pega: o agente parar entre a leitura e a passagem; a recusa não pode deixar a conversa parada.
     it 'a área para logo antes da passagem (o serviço recusa): entrega de novo, sem IA, para alguém da equipe', :aggregate_failures do
       antes_do_servico { parar_area! }

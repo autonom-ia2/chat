@@ -30,8 +30,10 @@ class Conversations::AssignmentService
   # Desatribuir numa caixa com robô devolve a conversa a ele (#1377): sem pessoa, quem atende é o robô. Conversa de
   # robô nunca fica pendente. Com a Fase 2, volta ao agente responsável pelo funil, se houver (#1606).
   def hand_back_to_inbox_bot
-    conversation.ai_assignee = Autonomia::Agents::QuemResponde.robo_da_devolucao(conversation)
-    conversation.status = :open if conversation.ai_assignee.present? && conversation.pending?
+    robo = Autonomia::Agents::QuemResponde.robo_da_devolucao(conversation)
+    # Em grupo do WhatsApp o agente da plataforma não fala (#3332): o grupo fica sem dono, em "Não atribuídas".
+    conversation.ai_assignee = robo unless Autonomia::Agents::Operate::GrupoComAEquipe.robo_calado?(conversation, robo)
+    conversation.status = :open if robo.present? && conversation.pending?
   end
 
   def assign_agent_bot

@@ -1,7 +1,7 @@
 pt_BR:
   waha_grupos_da_conta:
     titulo: Receber mensagens de grupos do WhatsApp
-    descricao: "Com isto ligado, toda caixa nova de WhatsApp não oficial (WAHA) desta conta também recebe as mensagens dos grupos. Nos grupos, o agente de IA, a saudação, o aviso de fora do horário e a pesquisa de satisfação não enviam nada."
+    descricao: "Com isto ligado, toda caixa nova de WhatsApp não oficial (WAHA) desta conta também recebe as mensagens dos grupos. Nos grupos, o agente de IA, a saudação, o aviso de fora do horário, a pesquisa de satisfação e a mensagem de resolução automática não enviam nada."
     caixas_que_ja_existem: "Ligar ou desligar aqui não muda as caixas que já existem. Elas continuam como estão."
     esta_ligado: "Agora: ligado"
     esta_desligado: "Agora: desligado"

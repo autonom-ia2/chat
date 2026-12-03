@@ -61,6 +61,73 @@ RSpec.describe Autonomia::Agents::Operate::ReplyJob do
     expect(postadas(conversation).pluck(:content)).to eq(['Claro, te ajudo.'])
   end
 
+  # Calado, o agente não pode segurar o grupo: no nome dele, a conversa sumiria de "Não atribuídas" e do rodízio.
+  describe 'de quem é o grupo' do
+    def nasce_com(chat_id, robo = agent_bot)
+      create(:agent_bot_inbox, inbox: inbox, agent_bot: robo)
+      contact = create(:contact, account: account, custom_attributes: { 'waha_whatsapp_chat_id' => chat_id })
+      contact_inbox = create(:contact_inbox, contact: contact, inbox: inbox, source_id: SecureRandom.uuid)
+      create(:conversation, account: account, inbox: inbox, contact: contact, contact_inbox: contact_inbox).reload
+    end
+
+    it 'o grupo no nome do agente fica sem dono na próxima mensagem, sem passagem nem aviso' do
+      conversation = conversa_com('120363000000000000@g.us')
+
+      turno!(conversation)
+
+      expect(conversation.reload).to have_attributes(ai_assignee: nil, assignee_id: nil, status: 'open')
+      expect(conversation).to be_awaiting_person
+      expect(conversation).not_to be_bot_handoff_waiting
+      expect(agent.events).to be_empty
+    end
+
+    it 'a conversa individual continua no nome do agente' do
+      conversation = conversa_com('5511999999999@c.us')
+
+      turno!(conversation)
+
+      expect(conversation.reload.ai_assignee).to eq(agent_bot)
+    end
+
+    it 'o grupo no nome de uma pessoa continua com ela' do
+      conversation = conversa_com('120363000000000000@g.us')
+      pessoa = create(:user, account: account, role: :agent)
+      conversation.update!(assignee: pessoa)
+
+      turno!(conversation)
+
+      expect(conversation.reload.assignee).to eq(pessoa)
+    end
+
+    it 'quando a pessoa sai, o grupo fica sem dono e a conversa individual volta ao agente' do
+      pessoa = create(:user, account: account, role: :agent)
+      grupo = nasce_com('120363000000000000@g.us')
+      individual = conversa_com('5511999999999@c.us')
+
+      [grupo, individual].each do |conversation|
+        conversation.update!(assignee: pessoa)
+        Conversations::AssignmentService.new(conversation: conversation, assignee_id: nil).perform
+      end
+
+      expect(grupo.reload).to have_attributes(assignee_id: nil, ai_assignee: nil)
+      expect(individual.reload).to have_attributes(assignee_id: nil, ai_assignee: agent_bot)
+    end
+
+    it 'o grupo novo não nasce no nome do agente' do
+      expect(nasce_com('120363000000000000@g.us')).to have_attributes(ai_assignee: nil, status: 'open')
+    end
+
+    it 'a conversa individual nova nasce no nome do agente' do
+      expect(nasce_com('5511999999999@c.us').ai_assignee).to eq(agent_bot)
+    end
+
+    it 'com robô externo na caixa, o grupo novo continua nascendo no nome dele' do
+      externo = create(:agent_bot, account: account)
+
+      expect(nasce_com('120363000000000000@g.us', externo).ai_assignee).to eq(externo)
+    end
+  end
+
   # O contrato único por onde também passam os pedaços da resposta, o evento da cotação, a passagem e a entrega em segundo
   # plano.
   it 'no grupo, nenhum caminho do agente está autorizado; na conversa individual, todos' do

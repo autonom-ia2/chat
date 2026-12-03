@@ -98,7 +98,7 @@ A permissão "Receber mensagens de grupos do WhatsApp" fica na conta (`Waha::Gru
 - **Conta sem a permissão:** caixa nova nasce com o padrão da instalação (`WAHA_IGNORE_GROUPS`, ligado). A tarefa não toca em grupos, para não desligar o que foi ligado à mão.
 - **Desligar a permissão** vale para as próximas caixas. As que já recebem grupos continuam recebendo.
 
-Na simulação, `session_groups_filter` marca a caixa que ainda ignora grupos. Ligar grupos só é aplicado com `INBOX_ID`, uma caixa por vez. Sem ele, o `APPLY` para na primeira caixa que precisa ligar grupos, sem mudar nada nela.
+Na simulação, `session_groups_filter` marca a caixa que ainda ignora grupos ou que não tem a opção gravada na sessão. Ligar grupos só é aplicado com `INBOX_ID`, uma caixa por vez. Sem ele, o `APPLY` para na primeira caixa que precisa ligar grupos, sem mudar nada nela.
 
 Passo a passo para as caixas que já existem (IDs ilustrativos):
 
@@ -116,7 +116,7 @@ Passo a passo para as caixas que já existem (IDs ilustrativos):
 
 3. Conferir `updated=1 failed=0 skipped=0` e simular de novo a mesma caixa, que deve dar `already compliant`. Só então passar à próxima.
 
-Caixa desconectada aparece como `SKIP` e espera voltar a conectar. Em conversa de grupo, o agente de IA, a saudação, o aviso de fora do horário e a pesquisa de satisfação não enviam nada (#3332). Automações, robô externo, SLA e card do CRM seguem como antes.
+Caixa desconectada aparece como `SKIP` e espera voltar a conectar. Em conversa de grupo, o agente de IA, a saudação, o aviso de fora do horário, a pesquisa de satisfação e a mensagem de resolução automática não enviam nada (#3332). Numa caixa com agente da plataforma, o grupo fica sem dono, em "Não atribuídas". Automações, robô externo, SLA e card do CRM seguem como antes.
 
 ## Segurança operacional
 

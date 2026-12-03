@@ -241,9 +241,11 @@ module Autonomia
         # conversa passa para a equipe e ela recebe a nota da pausa (Contratados::AvisoDaPausa). Na mensagem do cliente
         # (`trigger`) e no turno da passagem (`passagem`, sem mensagem nova); o `settle` vem sempre depois de um `trigger`
         # da mesma mensagem, que já cuidou disso.
+        # #3332: em grupo do WhatsApp o agente não fala, e a conversa no nome dele volta para a equipe (GrupoComAEquipe).
         def sem_quem_responda(conversation, message_id, phase)
           return soltar_turno(conversation, message_id) if phase == 'settle'
 
+          ::Autonomia::Agents::Operate::GrupoComAEquipe.soltar(conversation)
           ::Autonomia::Agents::Contratados::AvisoDaPausa.postar(conversation)
         end
 

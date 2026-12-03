@@ -65,6 +65,16 @@ class Captain::InboxPendingConversationsResolutionJob < ApplicationJob
     inbox.conversations.pending
          .where('last_activity_at < ?', inactivity_cutoff_time)
          .limit(Limits::BULK_ACTIONS_LIMIT)
+         .reject { |conversation| opened_as_group?(conversation) }
+  end
+
+  # Fork (#3332): Captain says nothing in a WhatsApp group, so a group left in pending opens for the team, without Captain as its owner.
+  def opened_as_group?(conversation)
+    return false unless Crm::WhatsappGroupDetector.group_conversation?(conversation)
+
+    conversation.ai_assignee = nil if conversation.ai_assignee_type == 'Captain::Assistant'
+    conversation.open!
+    true
   end
 
   def inactive_for_initial_action?(conversation) = conversation.last_activity_at < inactivity_cutoff_time

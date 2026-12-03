@@ -36,10 +36,12 @@ module Enterprise::MessageTemplates::HookExecutionService
 
   private
 
-  # Fork (#3332): in a WhatsApp group Captain says nothing, not even the handoff message. The conversation opens so the
-  # team sees it instead of waiting in pending for a reply that will not come.
+  # Fork (#3332): in a WhatsApp group Captain says nothing, not even the handoff message. The conversation opens without
+  # Captain as its owner, so the team sees it in "Unassigned" instead of it waiting for a reply that will not come.
   def keep_captain_out_of_group
-    conversation.open! if conversation.pending?
+    conversation.ai_assignee = nil if conversation.ai_assignee_type == 'Captain::Assistant'
+    conversation.status = :open if conversation.pending?
+    conversation.save!
   end
 
   def track_captain_eligibility
