@@ -85,6 +85,10 @@ import { useEncaminharDaMensagem } from 'dashboard/components-next/conversa-cana
 import { useBranding } from 'shared/composables/useBranding';
 import { ehNotaDoConector } from 'dashboard/components-next/conversa-canal/notaDoConector';
 import { textoDaMensagem } from 'dashboard/components-next/conversa-canal/ecoDoCelular';
+import {
+  useTextoDoGrupo,
+  useVersoesDoGrupo,
+} from 'dashboard/components-next/conversa-canal/nomeNoGrupo';
 import { rostoDaCaixa } from 'dashboard/components-next/conversa-canal/rostoDaCaixa';
 import { useEcoDoCelular } from 'dashboard/components-next/conversa-canal/useEcoDoCelular';
 import LinhaDoInstagram from 'dashboard/components-next/conversa-canal/instagram/LinhaDoInstagram.vue';
@@ -217,10 +221,15 @@ const eco = useEcoDoCelular(computed(() => props.contentAttributes));
 // #3327: a lista que chegou só perde as opções no texto onde os botões aparecem (com a pele).
 const pele = usePele();
 const comOpcoes = computed(() => !!opcoesRecebidas(props.contentAttributes));
+// #3329: na mensagem de grupo, só o nome de quem falou, sem o código do WhatsApp.
+const textoDoGrupo = useTextoDoGrupo();
 const conteudo = computed(() =>
-  comOpcoes.value && !pele.value
-    ? props.content
-    : textoDaMensagem(props.content, props.contentAttributes)
+  textoDoGrupo(
+    props,
+    comOpcoes.value && !pele.value
+      ? props.content
+      : textoDaMensagem(props.content, props.contentAttributes)
+  )
 );
 
 // fork chat#1709 (fase 3): reagir e editar pelo painel, só com a ação no campo da conversa.
@@ -244,6 +253,7 @@ const messageReactions = computed(() =>
     : []
 );
 const isEdited = computed(() => !!props.contentAttributes?.editedAt);
+const versoesDoGrupo = useVersoesDoGrupo();
 const hasMessageExtras = computed(
   () => messageReactions.value.length > 0 || isEdited.value
 );
@@ -930,7 +940,7 @@ provideMessageContext({
         <!-- #1709: com a pele valem o RotuloEditada e o SeloDeReacoes dela. -->
         <EditedMark
           v-if="isEdited && !pele"
-          :history="contentAttributes.editHistory"
+          :history="versoesDoGrupo(props)"
           :current-user-id="currentUserId"
         />
         <MessageReactions

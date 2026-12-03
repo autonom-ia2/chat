@@ -32,6 +32,7 @@ import {
   syncConversationCallVisibility,
 } from 'dashboard/helper/voice';
 import { applyRoleFilter } from './helpers';
+import { vemComOHistorico } from './mensagemAtualizada';
 import {
   getUserPermissions,
   getUserRole,
@@ -488,7 +489,7 @@ const actions = {
       return pendingHistoryRequests.get(requestKey);
     }
 
-    const request = MessageApi.getPreviousMessages(data)
+    const request = MessageApi.getPreviousMessages({ ...data, byDate: true })
       .then(({ data: { meta, payload } }) => {
         commit(`conversationMetadata/${types.SET_CONVERSATION_METADATA}`, {
           id: data.conversationId,
@@ -559,8 +560,13 @@ const actions = {
         data: meta,
       });
       // Find the messages that are not already present in the store
+      // #3352: a gravada na queda com data antiga fica para a rolagem, que pagina a partir da primeira da lista. Sem
+      // histórico buscado e sem a marca da última (conversa aberta durante a queda), vieram as últimas: entram todas.
+      const historicoTraz = selectedChat.dataFetched || lastMessageId;
       const missingMessages = payload.filter(
-        message => !messages.find(item => item.id === message.id)
+        message =>
+          !messages.find(item => item.id === message.id) &&
+          !(historicoTraz && vemComOHistorico(selectedChat, message))
       );
       selectedChat.messages.push(...missingMessages);
       // Sort the messages by created_at

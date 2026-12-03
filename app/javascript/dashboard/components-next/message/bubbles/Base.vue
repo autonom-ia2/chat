@@ -33,6 +33,7 @@ import { citacaoSolta } from '../../conversa-canal/citacaoSolta';
 import { previaDaCitada } from '../../conversa-canal/useFormatoDoWhatsapp';
 import { useCaixaDoConector } from '../../conversa-canal/useCaixaDoConector';
 import { textoDaMensagem } from '../../conversa-canal/ecoDoCelular';
+import { useTextoDoGrupo } from '../../conversa-canal/nomeNoGrupo';
 
 const props = defineProps({
   hideMeta: { type: Boolean, default: false },
@@ -153,12 +154,16 @@ const shouldShowMeta = computed(
     variant.value !== MESSAGE_VARIANTS.ACTIVITY
 );
 
+const textoDoGrupo = useTextoDoGrupo();
 const replyToPreview = computed(() => {
   if (!inReplyTo) return '';
 
   const { attachments, contentAttributes: atributosDaCitada } = inReplyTo.value;
   // #1941: citação de mensagem mandada pelo celular, sem o prefixo do conector.
-  const content = textoDaMensagem(inReplyTo.value.content, atributosDaCitada);
+  const content = textoDoGrupo(
+    inReplyTo.value,
+    textoDaMensagem(inReplyTo.value.content, atributosDaCitada)
+  );
 
   // #1740: com a pele, a citação lê o texto como o balão dela (formato do WhatsApp).
   if (content && peleDoBalao.ativa.value)

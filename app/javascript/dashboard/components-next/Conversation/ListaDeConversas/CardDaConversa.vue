@@ -17,6 +17,7 @@ import { nomeOuTelefone } from 'dashboard/components-next/conversa-canal/mais/te
 import { iconeDaCaixa } from './iconeDaCaixa';
 import { dataEHoraDaMensagem } from 'dashboard/components-next/conversa-canal/dataDaConversa';
 import { textoDaMensagem } from 'dashboard/components-next/conversa-canal/ecoDoCelular';
+import { useTextoDoGrupo } from 'dashboard/components-next/conversa-canal/nomeNoGrupo';
 import Avatar from 'next/avatar/Avatar.vue';
 import Icon from 'dashboard/components-next/icon/Icon.vue';
 import Checkbox from 'dashboard/components-next/checkbox/Checkbox.vue';
@@ -237,8 +238,12 @@ const prefixoNaTela = computed(() => {
   return '';
 });
 
+const textoDoGrupo = useTextoDoGrupo({ textoPuro: true });
 const textoDaUltima = computed(() =>
-  textoDaMensagem(ultima.value?.content, ultima.value?.content_attributes)
+  textoDoGrupo(
+    ultima.value,
+    textoDaMensagem(ultima.value?.content, ultima.value?.content_attributes)
+  )
 );
 const quemEscreveu = computed(() => {
   const { tipo, nome: quem } = prefixo.value;

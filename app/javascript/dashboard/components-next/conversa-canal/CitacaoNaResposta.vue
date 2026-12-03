@@ -11,6 +11,7 @@ import { previaDoAnexoCitado } from './citacaoDoAnexo';
 import { opcoesRecebidas, semOpcoesNoTexto } from './opcoesRecebidas';
 import { previaDaCitada } from './useFormatoDoWhatsapp';
 import { useCaixaDoConector } from './useCaixaDoConector';
+import { useTextoDoGrupo } from './nomeNoGrupo';
 
 const props = defineProps({
   // A mensagem da lista da conversa (chaves do servidor, snake_case).
@@ -19,6 +20,7 @@ const props = defineProps({
 const emit = defineEmits(['dismiss']);
 const { t } = useI18n();
 const ehDoConector = useCaixaDoConector();
+const textoDoGrupo = useTextoDoGrupo();
 
 const mensagem = computed(() => useCamelCase(props.message, { deep: true }));
 const temOpcoes = computed(() =>
@@ -26,9 +28,9 @@ const temOpcoes = computed(() =>
 );
 const previa = computed(() => {
   // Lido como o balão da citada o mostra (#1740): do cliente, no formato do app.
-  const content = semOpcoesNoTexto(
-    mensagem.value.content,
-    props.message.content_attributes
+  const content = textoDoGrupo(
+    mensagem.value,
+    semOpcoesNoTexto(mensagem.value.content, props.message.content_attributes)
   );
   if (content) {
     return previaDaCitada(

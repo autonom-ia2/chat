@@ -8,6 +8,7 @@ import { ultimaEVisualizacaoUnica } from 'dashboard/components-next/conversa-can
 import { usePeleDaMensagem } from 'dashboard/components-next/conversa-canal/usePeleDaConversa';
 import { useNotaDoConector } from 'dashboard/components-next/conversa-canal/useNotaDoConector';
 import { textoDaMensagem } from 'dashboard/components-next/conversa-canal/ecoDoCelular';
+import { useTextoDoGrupo } from 'dashboard/components-next/conversa-canal/nomeNoGrupo';
 
 const props = defineProps({
   message: {
@@ -57,8 +58,13 @@ const isMessagePrivate = computed(() => {
 });
 
 // #1941: mandada pelo celular, sem o prefixo do conector WAHA. Sem a marca, o texto de sempre.
+// #3329: no grupo, só o nome de quem falou, sem o código do WhatsApp.
+const textoDoGrupo = useTextoDoGrupo();
 const textoDaPrevia = computed(() =>
-  textoDaMensagem(props.message.content, props.message.content_attributes)
+  textoDoGrupo(
+    props.message,
+    textoDaMensagem(props.message.content, props.message.content_attributes)
+  )
 );
 
 const parsedLastMessage = computed(() => {

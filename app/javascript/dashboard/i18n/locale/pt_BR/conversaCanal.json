@@ -325,6 +325,9 @@
       "view_once": "Você recebeu uma mensagem de visualização única. Por motivos de privacidade, você só pode abrir essa mensagem no seu celular.",
       "unknown": "O cliente mandou uma mensagem que o WhatsApp não mostra aqui. Abra no celular para ver."
     },
+    "GRUPO": {
+      "SEM_NOME": "Participante do grupo"
+    },
     "CITACAO": {
       "VOCE": "Você",
       "OUTRA_CONVERSA": "De outra conversa",
