@@ -23,6 +23,8 @@ class Crm::FollowUps::MessageSender
   end
 
   OPTED_OUT_REASON = 'opt_out'.freeze
+  # Conversa de grupo do WhatsApp (#3337): o que a IA escreve não sai. Conferido ao agendar e pelos runners, antes da IA.
+  GROUP_REASON = 'whatsapp_group'.freeze
   # Follow-ups que a plataforma agenda sozinha em sequência; o resto é retorno combinado (#2048).
   CADENCE_SOURCES = %w[ai_followup service_reminder stage_automation].freeze
   # Gravado no metadata pelos runners de IA (nunca por follow-up manual): o texto livre sai pelo WhatsApp API
