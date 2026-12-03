@@ -295,6 +295,18 @@ describe('ordem das mensagens quando chega uma atualização (#3346)', () => {
       expect(idsDe(store)).toEqual([52, 49, 50, 54, 51, 53]);
     });
 
+    it('na volta da conexão, a conversa aberta durante a queda recebe as últimas, porque a busca dela falhou (#3352)', async () => {
+      const store = montar({ mensagens: [mensagem(51)], aberta: true });
+      MessageApi.getPreviousMessages.mockResolvedValue({
+        data: { meta: {}, payload: [mensagem(49), mensagem(50), mensagem(51)] },
+      });
+      await store.dispatch('syncActiveConversationMessages', {
+        conversationId: CONVERSA,
+      });
+
+      expect(idsDe(store)).toEqual([49, 50, 51]);
+    });
+
     it('na volta da conexão, com a conversa toda carregada, a gravada com data antiga entra no lugar dela (#3352)', async () => {
       const store = montar({
         mensagens: [mensagem(50), mensagem(51)],

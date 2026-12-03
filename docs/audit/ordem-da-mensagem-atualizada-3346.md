@@ -13,7 +13,7 @@ A atualização passa a ter mutação própria (`UPDATE_MESSAGE`), e `ADD_MESSAG
 | Já está na memória | Troca no lugar, como antes |
 | É mais nova que todas as gravadas da memória | Entra como nova: o aviso dela chegou antes do de criação |
 | Falta no meio das carregadas, ou é anterior à primeira e a conversa está toda carregada | Entra na posição certa, sem mexer em horário, contador e rolagem |
-| É anterior à primeira da memória, e ainda há histórico para buscar | Não entra. Abrir a conversa ou rolar para cima busca da API (exceção abaixo) |
+| É anterior à primeira da memória, e ainda há histórico para buscar | Não entra. Abrir a conversa ou rolar para cima busca da API |
 
 - "Mais nova" é pela hora e, no mesmo segundo, pelo número da mensagem. A API ordena pela hora com fração de segundo, mas o
   aviso traz só os segundos.
