@@ -61,6 +61,15 @@ describe('trocaDoAnexo', () => {
     expect(lista[0].thumb).toBe('marcada');
   });
 
+  it('subida que andou e depois parou também falha', async () => {
+    const { promessa, enviado } = comecar();
+    const falhou = expect(promessa).rejects.toBeUndefined();
+    vi.advanceTimersByTime(TEMPO_PARADA - 1);
+    enviado.troca.andou();
+    vi.advanceTimersByTime(TEMPO_PARADA);
+    await falhou;
+  });
+
   it('um minuto sem andar, falha; o que chegar depois não mexe no anexo', async () => {
     const { anexo, promessa, enviado } = comecar();
     const falhou = expect(promessa).rejects.toBeUndefined();

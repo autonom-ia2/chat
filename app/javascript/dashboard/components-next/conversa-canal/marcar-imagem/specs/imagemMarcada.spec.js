@@ -1,6 +1,7 @@
 import { CORES, FERRAMENTAS, comecarMarca, continuarMarca } from '../marcas';
 import {
   GrandeDemaisParaOAparelho,
+  QUALIDADE_MENOR,
   cabeNoAparelho,
   gerarImagemMarcada,
   podeMarcar,
@@ -76,6 +77,16 @@ describe('imagemMarcada', () => {
       expect([tela.width, tela.height]).toEqual([1600, 1000]);
       expect([arquivo.name, arquivo.type]).toEqual(['foto.jpg', 'image/jpeg']);
       expect(tela.toBlob.mock.calls[0][1]).toBe('image/jpeg');
+    });
+
+    it('usa a qualidade pedida; sem pedido, a mais alta', async () => {
+      const pedido = { foto, marcas: [], nome: 'foto.jpg', tipo: 'image/jpeg' };
+      await gerarImagemMarcada(pedido);
+      await gerarImagemMarcada({ ...pedido, qualidade: QUALIDADE_MENOR });
+      expect(tela.toBlob.mock.calls.map(([, , valor]) => valor)).toEqual([
+        0.92,
+        QUALIDADE_MENOR,
+      ]);
     });
 
     it('desenha a foto inteira e, por cima, as marcas', async () => {

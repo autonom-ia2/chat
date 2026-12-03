@@ -109,6 +109,7 @@ describe('AttachmentsPreview', () => {
       const [primeira, segunda] = previa.findAll('[data-marcar-imagem]');
       primeira.element.click();
       segunda.element.click();
+      await vi.dynamicImportSettled();
       await flushPromises();
       expect(previa.findAll('[data-janela]')).toHaveLength(1);
       expect(previa.emitted('marcando')).toEqual([[true]]);

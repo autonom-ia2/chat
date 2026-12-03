@@ -389,6 +389,8 @@ const desfazerPeloTeclado = evento => {
   }
 };
 const aoTeclar = evento => {
+  // Para já aqui: o Esc pode fechar a janela antes de a tecla chegar ao corpo da página.
+  evento.stopPropagation();
   if (evento.key === 'Escape') {
     evento.preventDefault();
     pedirParaFechar();
@@ -396,8 +398,8 @@ const aoTeclar = evento => {
   }
   desfazerPeloTeclado(evento);
 };
-// Os atalhos do painel escutam o documento. Toda tecla para no corpo da página: as da
-// janela, as da pergunta e as de quando o foco ficou solto.
+// Os atalhos do painel escutam o documento. As teclas da pergunta e as de quando o foco
+// ficou solto param no corpo da página.
 useEventListener(document.body, 'keydown', evento => {
   evento.stopPropagation();
   if (evento.target === document.body) desfazerPeloTeclado(evento);

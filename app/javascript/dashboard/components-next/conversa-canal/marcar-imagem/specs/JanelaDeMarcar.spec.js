@@ -342,16 +342,36 @@ describe('JanelaDeMarcar', () => {
       janela.find('[data-pronto]').element,
       janela.find('[data-continuar]').element,
     ].forEach(alvo => teclar(alvo, { key: 'l', altKey: true }));
-    expect(atalhos).not.toHaveBeenCalled();
-
     teclar(document.body, { key: 'z', ctrlKey: true });
     await flushPromises();
     expect(janela.find('[role="status"]').text()).toContain('imagem: 0.');
+    expect(atalhos).not.toHaveBeenCalled();
 
     janela.unmount();
     janela = null;
     teclar(document.body, { key: 'l', altKey: true });
     expect(atalhos).toHaveBeenCalledTimes(1);
+    document.removeEventListener('keydown', atalhos);
+  });
+
+  it('o Esc que fecha a janela não chega ao painel', async () => {
+    const atalhos = vi.fn();
+    document.addEventListener('keydown', atalhos);
+    janela = await abrir();
+    // Quem abriu tira a janela da tela assim que ela pede para fechar.
+    let pedidos;
+    janela.find('dialog').element.addEventListener('keydown', () => {
+      pedidos = janela.emitted('fechar');
+      janela.unmount();
+    });
+    janela
+      .find('[data-pronto]')
+      .element.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })
+      );
+    expect(pedidos).toHaveLength(1);
+    expect(atalhos).not.toHaveBeenCalled();
+    janela = null;
     document.removeEventListener('keydown', atalhos);
   });
 
