@@ -90,6 +90,11 @@ describe('useMarcarNoGrupo', () => {
     PessoasDoGrupoAPI.daConversa.mockRejectedValueOnce(new Error('503'));
     await grupo.value.carregar();
     expect(grupo.value).toMatchObject({ falhou: true, pessoas: null });
+    expect(['oi @ana', 'oi', undefined].map(grupo.value.avisar)).toEqual([
+      true,
+      false,
+      false,
+    ]);
 
     await grupo.value.carregar();
     expect(grupo.value.falhou).toBe(false);

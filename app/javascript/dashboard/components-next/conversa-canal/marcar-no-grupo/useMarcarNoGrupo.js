@@ -63,6 +63,8 @@ const criarGrupo = (chave, conversaId, repetido) => {
     carregar,
     escolher,
     limpar,
+    // A lista não abriu e ainda há um @ no texto: a mensagem vai sem marcar.
+    avisar: texto => grupo.falhou && (texto || '').includes('@'),
     rotulos: () => grupo.escolhidas.map(({ rotulo }) => rotulo),
     marcacoes: texto => marcacoesDoTexto(texto || '', grupo.escolhidas),
   });

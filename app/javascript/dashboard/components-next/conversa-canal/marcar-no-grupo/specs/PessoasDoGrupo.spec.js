@@ -114,20 +114,8 @@ describe('PessoasDoGrupo', () => {
   });
 });
 
-describe('AvisoSemPessoas', () => {
-  const aviso = props =>
-    mount(AvisoSemPessoas, {
-      props: { grupo: { falhou: true }, texto: 'oi @ana', ...props },
-      global: { plugins: [VueDOMPurifyHTML] },
-    }).text();
-
-  it('avisa que a mensagem vai sem marcar, só na resposta com @', () => {
-    expect(aviso()).toBe(
-      'A lista de pessoas não abriu. A mensagem vai, mas sem marcar ninguém. Para tentar de novo, digite @.'
-    );
-    expect(aviso({ isOnPrivateNote: true })).toBe('');
-    expect(aviso({ texto: 'oi' })).toBe('');
-    expect(aviso({ grupo: { falhou: false } })).toBe('');
-    expect(aviso({ grupo: null })).toBe('');
-  });
+it('o aviso diz que a mensagem vai sem marcar, e como tentar de novo', () => {
+  expect(mount(AvisoSemPessoas).text()).toBe(
+    'A lista de pessoas não abriu. A mensagem vai, mas sem marcar ninguém. Para tentar de novo, digite @.'
+  );
 });

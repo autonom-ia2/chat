@@ -1,18 +1,11 @@
 <script setup>
-// A lista de pessoas do grupo não abriu: a mensagem vai, sem marcar ninguém (#3329). Só enquanto houver um @ no texto.
+// A lista de pessoas do grupo não abriu: a mensagem vai, sem marcar ninguém (#3329). Quem usa decide quando, com o
+// `avisar` de useMarcarNoGrupo.
 import { CLASSES_DO_SEPARADOR_DE_DIA } from '../visualWhatsapp';
-
-defineProps({
-  // O de useMarcarNoGrupo; null fora de grupo.
-  grupo: { type: Object, default: null },
-  texto: { type: String, default: '' },
-  isOnPrivateNote: { type: Boolean, default: false },
-});
 </script>
 
 <template>
   <p
-    v-if="grupo?.falhou && !isOnPrivateNote && texto.includes('@')"
     role="status"
     class="flex items-start gap-1.5 w-fit mx-4 md:mx-8 mb-2"
     :class="CLASSES_DO_SEPARADOR_DE_DIA"
