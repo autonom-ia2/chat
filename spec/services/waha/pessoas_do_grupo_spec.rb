@@ -10,6 +10,10 @@ describe Waha::PessoasDoGrupo do
 
   before { allow(ConversaCanal::ClienteDoMotor).to receive(:para).with(channel).and_return(motor) }
 
+  def cliente_real
+    Waha::Client.new(config: class_double(Waha::Config, api_url: 'https://waha.example', api_key: 'chave'))
+  end
+
   def no_motor(participantes, agenda = [])
     allow(motor).to receive_messages(group_participants: participantes, contacts: agenda)
   end
@@ -95,12 +99,14 @@ describe Waha::PessoasDoGrupo do
     end
 
     it 'a conexão que cai no meio conta como sem resposta; na agenda, a lista sai do mesmo jeito' do
-      no_motor([pelo_lid(1, '5511900000001')])
-      allow(motor).to receive(:contacts).and_raise(Errno::ECONNRESET)
+      allow(ConversaCanal::ClienteDoMotor).to receive(:para).with(channel).and_return(cliente_real)
+      grupo_no_motor = stub_request(:get, 'https://waha.example/api/5511900000000/groups/120363000000000001@g.us/participants/v2')
+      grupo_no_motor.to_return(headers: { 'Content-Type' => 'application/json' }, body: [pelo_lid(1, '5511900000001')].to_json)
+      stub_request(:get, 'https://waha.example/api/contacts/all?session=5511900000000').to_raise(Errno::ECONNRESET)
       expect(lista.pluck(:phone_number)).to eq(['+5511900000001'])
 
-      allow(motor).to receive(:group_participants).and_raise(EOFError)
-      expect { lista }.to raise_error(described_class::SemResposta, 'EOFError')
+      grupo_no_motor.to_raise(EOFError)
+      expect { lista }.to raise_error(described_class::SemResposta, 'Waha::Client::Timeout status=nil')
     end
 
     it 'resposta que não é lista conta como sem resposta' do
@@ -149,7 +155,7 @@ describe Waha::PessoasDoGrupo do
   end
 
   it 'os endereços do motor são os da documentação' do
-    cliente = Waha::Client.new(config: class_double(Waha::Config, api_url: 'https://waha.example', api_key: 'chave'))
+    cliente = cliente_real
     json = { status: 200, headers: { 'Content-Type' => 'application/json' }, body: '[]' }
     grupo_no_motor = stub_request(:get, 'https://waha.example/api/5511900000000/groups/120363000000000001@g.us/participants/v2').to_return(json)
     agenda = stub_request(:get, 'https://waha.example/api/contacts/all?session=5511900000000').to_return(json)
@@ -161,7 +167,7 @@ describe Waha::PessoasDoGrupo do
 
   # O Net::HTTP repete sozinho o GET que estoura o prazo: 4 s viravam 8 s, e a tela desistia antes.
   it 'cada leitura no motor é tentada uma vez só, para o prazo valer' do
-    cliente = Waha::Client.new(config: class_double(Waha::Config, api_url: 'https://waha.example', api_key: 'chave'))
+    cliente = cliente_real
     allow(HTTParty).to receive(:get).and_return(instance_double(HTTParty::Response, success?: true, parsed_response: []))
 
     cliente.group_participants(session: '5511900000000', group_id: '120363000000000001@g.us', timeout: 4)

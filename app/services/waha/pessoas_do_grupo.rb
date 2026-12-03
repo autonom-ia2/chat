@@ -14,8 +14,6 @@ class Waha::PessoasDoGrupo
   PRAZO_DA_AGENDA = 3
   VALIDADE = 5.minutes
   SAIU = 'left'.freeze
-  # A conexão caiu no meio: o Waha::Client não a transforma em Error.
-  CONEXAO_CAIU = [SystemCallError, IOError, OpenSSL::SSL::SSLError].freeze
   ATRIBUTOS_DO_CODIGO = [Waha::ContactChatId::LID, Waha::ContactChatId::JID].freeze
 
   def initialize(conversation)
@@ -126,7 +124,5 @@ class Waha::PessoasDoGrupo
     resposta.grep(Hash)
   rescue Waha::Client::Error => e
     raise SemResposta, "#{e.class} status=#{e.status.inspect}", cause: nil
-  rescue *CONEXAO_CAIU => e
-    raise SemResposta, e.class.to_s, cause: nil
   end
 end
