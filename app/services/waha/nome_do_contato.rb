@@ -5,11 +5,16 @@
 # Waha::NomeDoContatoJob pergunta ao motor e grava o nome da agenda do celular ou, sem ele, o do perfil. Nome escrito por
 # pessoa não dispara nada e é conferido de novo na hora de gravar, com o contato travado.
 #
-# Espaçamento: 1 busca por contato por hora e 1 consulta por sessão a cada 5 s; sem vaga, o job volta para a fila. O
-# histórico importado (`history_import`) não dispara, como os outros efeitos da Message, nem o envio de campanha, que
-# seria uma consulta por pessoa da lista: o nome dela é buscado quando ela responder. A falha do motor vira SemResposta,
-# só com a classe e o status: a mensagem do Waha::Client::Error traz o telefone no endereço do pedido, e o ActiveJob põe a
-# mensagem do erro no log ao tentar de novo.
+# Espaçamento: por contato, 1 busca por hora para as mensagens do cliente e 1 para as da equipe; por sessão, 1 consulta a
+# cada 5 s; sem vaga, o job volta para a fila. As da equipe contam à parte porque o WhatsApp pode só conhecer o nome do
+# perfil quando a pessoa responde: a busca da equipe não pode gastar a da resposta.
+#
+# Não disparam: o histórico importado (`history_import`), como nos outros efeitos da Message; a nota da equipe; e o envio
+# automático (campanha, automação, follow-up, Agendamento), que seria uma consulta por pessoa da lista: o nome dela é
+# buscado quando ela responder.
+#
+# A falha do motor vira SemResposta, só com a classe e o status: a mensagem do Waha::Client::Error traz o telefone no
+# endereço do pedido, e o ActiveJob põe a mensagem do erro no log ao tentar de novo.
 class Waha::NomeDoContato
   # Outra consulta usou a vez da sessão: o job tenta de novo daqui a pouco.
   class SemVaga < StandardError; end
@@ -20,13 +25,13 @@ class Waha::NomeDoContato
   RITMO = 5.seconds
   ESPERA = 5.seconds
   TIMEOUT = 5
-  DE_CAMPANHA = %w[campaign_id whatsapp_api_campaign_id].freeze
 
   def self.after_commit(message)
     return unless buscar_para?(message)
 
     contato_id = contato_de(message).id
-    return unless ::Redis::Alfred.set("waha:nome_do_contato:#{contato_id}", 1, nx: true, ex: INTERVALO.to_i)
+    vez = message.incoming? ? contato_id : "equipe:#{contato_id}"
+    return unless ::Redis::Alfred.set("waha:nome_do_contato:#{vez}", 1, nx: true, ex: INTERVALO.to_i)
 
     Waha::NomeDoContatoJob.set(wait: ESPERA).perform_later(contato_id, message.inbox_id)
   rescue StandardError => e
@@ -35,15 +40,17 @@ class Waha::NomeDoContato
   end
 
   def self.buscar_para?(message)
-    return false unless mensagem_de_conversa?(message) && Waha::RichNative::Inbound.waha_inbox?(message)
+    return false unless (message.incoming? || da_equipe?(message)) && !message.content_attributes.to_h['history_import']
+    return false unless Waha::RichNative::Inbound.waha_inbox?(message)
 
     contato = contato_de(message)
     contato.is_a?(Contact) && Waha::NomeAutomatico.automatico?(contato.name, contato)
   end
 
-  def self.mensagem_de_conversa?(message)
-    (message.incoming? || message.outgoing?) && !message.content_attributes.to_h['history_import'] &&
-      message.additional_attributes.to_h.values_at(*DE_CAMPANHA).none?
+  # A que saiu pelo WhatsApp, escrita por alguém. Conforme a configuração, o conector grava a do celular como nota.
+  def self.da_equipe?(message)
+    message.outgoing? && (!message.private? || message.content_attributes.to_h['external_echo'].present?) &&
+      !Autonomia::Agents::Operate::PessoaDaEquipe.envio_automatico?(message)
   end
 
   # Na mensagem da equipe, quem envia é o atendente: o contato é o da conversa.
