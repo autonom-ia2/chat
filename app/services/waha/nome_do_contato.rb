@@ -63,7 +63,8 @@ class Waha::NomeDoContato
   # O endereço por onde o motor conhece o contato: o número que o próprio WhatsApp informou (com ou sem o nono dígito), o
   # telefone gravado e, para quem só tem o `@lid`, ele mesmo. Grupo, canal e transmissão não têm nome de pessoa.
   def chat_id
-    enderecos = [*Waha::ContactChatId.values(@contact, :jid), do_telefone, *Waha::ContactChatId.values(@contact, :chat_id)]
+    enderecos = [*Waha::ContactChatId.values(@contact, :jid), do_telefone, *Waha::ContactChatId.values(@contact, :chat_id),
+                 @contact.custom_attributes.to_h[Waha::ContactChatId::LID]]
     enderecos.find { |endereco| Waha::NomeAutomatico.codigo?(endereco) }
   end
 

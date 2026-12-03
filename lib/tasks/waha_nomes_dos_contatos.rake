@@ -22,8 +22,9 @@ namespace :waha do
     puts "waha:nomes_dos_contatos account=#{account.id} #{desfazer ? 'desfazer' : 'corrigir'} #{gravar ? 'GRAVANDO' : 'PRÉVIA'} lote=#{lote}"
     puts "  contatos na conta: #{(desfazer ? nomes.trocados : nomes.pendentes).count}"
 
-    linhas = desfazer ? nomes.desfazer : nomes.corrigir
-    linhas.each { |linha| puts "  contact=#{linha.contact_id} #{linha.situacao} (#{linha.motivo})" }
+    $stdout.sync = true
+    relatar = ->(linha) { puts "  contact=#{linha.contact_id} #{linha.situacao} (#{linha.motivo})" }
+    linhas = desfazer ? nomes.desfazer(&relatar) : nomes.corrigir(&relatar)
 
     resumo = linhas.map { |linha| "#{linha.situacao}:#{linha.motivo}" }.tally.sort.map { |chave, total| "#{chave}=#{total}" }
     puts "  resumo: #{resumo.join(' ').presence || 'nada a fazer'}"

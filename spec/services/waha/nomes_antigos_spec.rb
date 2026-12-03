@@ -64,6 +64,26 @@ describe Waha::NomesAntigos do
     expect(nomes.pendentes).to contain_exactly(antigo, so_lid)
   end
 
+  it 'relata cada contato assim que termina, mesmo que a rodada caia depois' do
+    contato('5511900000002')
+    respostas = [{ 'pushname' => 'Mari' }]
+    allow(client).to receive(:contact) { respostas.shift || raise(Errno::ECONNRESET) }
+    vistas = []
+
+    expect { nomes(gravar: true).corrigir { |linha| vistas << linha } }.to raise_error(Errno::ECONNRESET)
+
+    expect(relatorio(vistas)).to eq([[antigo.id, :trocado, :perfil]])
+  end
+
+  it 'contato só com o código @lid é perguntado por ele' do
+    antigo.destroy!
+    so_lid = create(:contact, account: account, name: '777@lid', custom_attributes: { 'waha_whatsapp_lid' => '777@lid' })
+    create(:contact_inbox, contact: so_lid, inbox: inbox)
+
+    expect(relatorio(nomes(gravar: true).corrigir)).to eq([[so_lid.id, :trocado, :perfil]])
+    expect(client).to have_received(:contact).with(hash_including(chat_id: '777@lid'))
+  end
+
   it 'contato sem caixa WAHA recebe o telefone, sem perguntar ao motor' do
     antigo.contact_inboxes.destroy_all
 

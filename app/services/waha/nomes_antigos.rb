@@ -44,23 +44,25 @@ class Waha::NomesAntigos
     @account.contacts.where('contacts.additional_attributes -> ? IS NOT NULL', ANTERIOR)
   end
 
-  def corrigir
-    percorrer(pendentes) { |contato| corrigir_contato(contato) }
+  # O bloco recebe cada linha assim que o contato termina: se a rodada cair no meio, o que já foi feito está no relatório.
+  def corrigir(&relatar)
+    percorrer(pendentes, relatar) { |contato| corrigir_contato(contato) }
   end
 
-  def desfazer
-    percorrer(trocados) { |contato| desfazer_contato(contato) }
+  def desfazer(&relatar)
+    percorrer(trocados, relatar) { |contato| desfazer_contato(contato) }
   end
 
   private
 
-  def percorrer(contatos)
+  def percorrer(contatos, relatar)
     linhas = []
     feitos = 0
     contatos.find_each do |contato|
       break if feitos >= @lote
 
       linhas << sem_parar_os_outros(contato) { yield contato }
+      relatar&.call(linhas.last)
       next unless DO_LOTE.include?(linhas.last.situacao)
 
       feitos += 1

@@ -6,10 +6,11 @@ RSpec.describe Rake::Task do
 
   let(:account) { create(:account) }
   let(:nomes) do
-    linha = Waha::NomesAntigos::Linha
-    instance_double(Waha::NomesAntigos, pendentes: Contact.none, trocados: Contact.none,
-                                        corrigir: [linha.new(7, :trocar, :perfil), linha.new(8, :trocar, :perfil)],
-                                        desfazer: [linha.new(7, :devolver, :nome_anterior)])
+    instance_double(Waha::NomesAntigos, pendentes: Contact.none, trocados: Contact.none).tap do |dublo|
+      linha = Waha::NomesAntigos::Linha
+      allow(dublo).to receive(:corrigir) { |&relatar| [linha.new(7, :trocar, :perfil), linha.new(8, :trocar, :perfil)].each(&relatar) }
+      allow(dublo).to receive(:desfazer) { |&relatar| [linha.new(7, :devolver, :nome_anterior)].each(&relatar) }
+    end
   end
 
   around do |exemplo|
