@@ -4,7 +4,8 @@ require 'cgi'
 
 class Autonomia::ProductInvitations::AgentInviter
   class Error < StandardError; end
-  EXPIRES_IN_HOURS = 6
+  # #3323: o mesmo prazo do Auth, que é quem cria o convite e escreve a data no e-mail.
+  EXPIRES_IN_HOURS = 7 * 24
 
   Result = Struct.new(
     :email,
