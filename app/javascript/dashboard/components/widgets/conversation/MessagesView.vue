@@ -65,6 +65,7 @@ import {
   pertoDoFim,
   topoDaFaixa,
 } from 'dashboard/components-next/conversa-canal/rolagemDaPele';
+import { pertoDoTrechoQueFalta } from 'dashboard/components-next/conversa-canal/trechoQueFalta';
 import { useAlert } from 'dashboard/composables';
 import ComentarioNaConversa from 'dashboard/components-next/conversa-canal/comentario/ComentarioNaConversa.vue';
 import { FEATURE_FLAGS } from 'dashboard/featureFlags';
@@ -499,7 +500,7 @@ export default {
           messageElement.scrollIntoView({ behavior: 'smooth' });
           this.fetchPreviousMessages();
         } else {
-          this.scrollToBottom();
+          this.irParaOFim();
         }
       });
       this.makeMessagesRead();
@@ -615,7 +616,7 @@ export default {
         ultima,
       });
       this.ultimaDaPele = ultima?.id;
-      if (descer) this.$nextTick(() => this.scrollToBottom());
+      if (descer) this.$nextTick(() => this.irParaOFim());
     },
     // Citação de mensagem antiga que ainda não veio: busca as anteriores (com teto),
     // rola até ela e a destaca, como no app.
@@ -708,6 +709,34 @@ export default {
         relevantMessages
       );
     },
+    // #3359: com um trecho por buscar antes da última, o fim é relido: senão ele entraria e empurraria a última da tela.
+    async irParaOFim() {
+      const conversaId = this.currentChat?.id;
+      if (this.currentChat?.lacunaApos) {
+        try {
+          await this.$store.dispatch('relerDoFim', conversaId);
+          await this.esperarATela();
+        } catch (error) {
+          // Sem rede, desce até a última que já veio.
+        }
+        if (this.desmontada || this.currentChat?.id !== conversaId) return;
+      }
+      this.scrollToBottom();
+    },
+    async buscarTrechoQueFalta() {
+      if (!this.currentChat?.lacunaApos || this.buscandoTrecho) return;
+      if (!pertoDoTrechoQueFalta(this.conversationPanel, this.currentChat)) {
+        return;
+      }
+      this.buscandoTrecho = true;
+      try {
+        await this.$store.dispatch('carregarLacuna', this.currentChat.id);
+      } catch (error) {
+        // Rolar de novo tenta outra vez.
+      } finally {
+        this.buscandoTrecho = false;
+      }
+    },
     setScrollParams() {
       this.heightBeforeLoad = this.conversationPanel.scrollHeight;
       this.scrollTopBeforeLoad = this.conversationPanel.scrollTop;
@@ -758,6 +787,7 @@ export default {
       // #1786: no e-mail novo os antigos ficam embaixo: carrega perto do fim.
       const alvo = e.target;
       this.noFimDoPainel = pertoDoFim(alvo, NO_FIM_DO_PAINEL);
+      this.buscarTrechoQueFalta();
       this.fetchPreviousMessages(
         this.emailNovo
           ? alvo.scrollHeight - alvo.scrollTop - alvo.clientHeight
@@ -850,6 +880,7 @@ export default {
       :inbox-supports-reply-to="inboxSupportsReplyTo"
       :messages="getMessages"
       @retry="handleMessageRetry"
+      @descer="currentChat.lacunaApos && irParaOFim()"
     >
       <template #beforeAll>
         <transition name="slide-up">

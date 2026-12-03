@@ -1,0 +1,134 @@
+import MessagesView from 'dashboard/components/widgets/conversation/MessagesView.vue';
+
+// O link da busca com mais de 1000 mensagens depois da procurada deixa um trecho por buscar (#3359). Métodos do
+// MessagesView sobre um "this" de mentira.
+const { methods } = MessagesView;
+
+const ALTURA = 500;
+
+const linha = (painel, id, topo) => {
+  const item = document.createElement('li');
+  item.id = `message${id}`;
+  item.getBoundingClientRect = () => ({ top: topo, bottom: topo + 50 });
+  painel.appendChild(item);
+};
+
+const contexto = ({ pele = 'whatsapp', lacunaApos = 2 } = {}) => {
+  const painel = document.createElement('ul');
+  painel.getBoundingClientRect = () => ({ top: 0, bottom: ALTURA });
+  Object.defineProperty(painel, 'clientHeight', { value: ALTURA });
+  document.body.appendChild(painel);
+  const ctx = {
+    pele,
+    conversationPanel: painel,
+    emailNovo: false,
+    currentChat: {
+      id: 9,
+      dataFetched: true,
+      lacunaApos,
+      messages: [{ id: 1 }, { id: 2 }, { id: 9 }],
+    },
+    $nextTick: fn => Promise.resolve().then(fn),
+    $store: {
+      dispatch: vi.fn(async acao => {
+        if (acao === 'relerDoFim') ctx.currentChat.lacunaApos = null;
+      }),
+    },
+  };
+  Object.entries(methods).forEach(([nome, metodo]) => {
+    ctx[nome] = metodo.bind(ctx);
+  });
+  ctx.scrollToBottom = vi.fn();
+  ctx.fetchPreviousMessages = vi.fn();
+  ctx.makeMessagesRead = vi.fn();
+  return ctx;
+};
+
+const rolar = ctx => ctx.handleScroll({ target: ctx.conversationPanel });
+const assentar = () =>
+  new Promise(resolve => {
+    setTimeout(resolve);
+  });
+
+describe('trecho por buscar na tela', () => {
+  afterEach(() => {
+    document.body.innerHTML = '';
+  });
+
+  it.each([
+    ['na tela', 100, 1],
+    ['a uma tela de aparecer', ALTURA + 400, 1],
+    ['longe, mais abaixo', ALTURA * 3, 0],
+    ['que já passou, acima da tela', -200, 0],
+  ])('com a última antes dele %s', (_, topo, vezes) => {
+    const ctx = contexto();
+    linha(ctx.conversationPanel, 2, topo);
+    rolar(ctx);
+
+    expect(ctx.$store.dispatch).toHaveBeenCalledTimes(vezes);
+    if (vezes) {
+      expect(ctx.$store.dispatch).toHaveBeenCalledWith('carregarLacuna', 9);
+    }
+  });
+
+  it('a última antes dele é escondida: vale a anterior que aparece', () => {
+    const ctx = contexto();
+    linha(ctx.conversationPanel, 1, 100);
+    rolar(ctx);
+
+    expect(ctx.$store.dispatch).toHaveBeenCalledWith('carregarLacuna', 9);
+  });
+
+  it('não pede de novo enquanto busca, e tenta outra vez se a rede falhar', async () => {
+    const ctx = contexto();
+    linha(ctx.conversationPanel, 2, 100);
+    ctx.$store.dispatch.mockRejectedValueOnce(new Error('rede'));
+    rolar(ctx);
+    rolar(ctx);
+    expect(ctx.$store.dispatch).toHaveBeenCalledTimes(1);
+
+    await assentar();
+    rolar(ctx);
+    expect(ctx.$store.dispatch).toHaveBeenCalledTimes(2);
+  });
+
+  it('sem trecho por buscar, rolar não pede nada', () => {
+    const ctx = contexto({ lacunaApos: null });
+    linha(ctx.conversationPanel, 2, 100);
+    rolar(ctx);
+
+    expect(ctx.$store.dispatch).not.toHaveBeenCalled();
+  });
+
+  it.each(['whatsapp', null])(
+    'ao ir para o fim, relê as últimas antes de descer (pele: %s)',
+    async pele => {
+      const ctx = contexto({ pele });
+      ctx.naoLidasDaPele = { conversaId: 9, pronta: true };
+      ctx.faixaDaPele = ctx.naoLidasDaPele;
+      ctx.ultimaDaPele = 2;
+      ctx.onScrollToMessage();
+      await assentar();
+
+      expect(ctx.$store.dispatch).toHaveBeenCalledWith('relerDoFim', 9);
+      expect(ctx.scrollToBottom).toHaveBeenCalledTimes(1);
+    }
+  );
+
+  it('sem rede, desce até a última que já veio', async () => {
+    const ctx = contexto();
+    ctx.$store.dispatch.mockRejectedValueOnce(new Error('rede'));
+    await ctx.irParaOFim();
+
+    expect(ctx.scrollToBottom).toHaveBeenCalledTimes(1);
+  });
+
+  it('trocou de conversa durante a releitura: não mexe na nova', async () => {
+    const ctx = contexto();
+    const indo = ctx.irParaOFim();
+    ctx.currentChat = { id: 12, messages: [] };
+    await indo;
+
+    expect(ctx.scrollToBottom).not.toHaveBeenCalled();
+  });
+});

@@ -3,6 +3,7 @@ import getters, { getSelectedChatConversation } from './getters';
 import actions from './actions';
 import { findPendingMessageIndex } from './helpers';
 import { lugarDaMensagemAtualizada } from './mensagemAtualizada';
+import { preencherLacuna, trocarJanela } from './janelaDeMensagens';
 import { MESSAGE_STATUS } from 'shared/constants/messages';
 import wootConstants from 'dashboard/constants/globals';
 import { BUS_EVENTS } from '../../../../shared/constants/busEvents';
@@ -43,6 +44,7 @@ const preserveConversationMessageState = (
   allMessagesLoaded: existingConversation.allMessagesLoaded,
   messages: existingConversation.messages,
   dataFetched: existingConversation.dataFetched,
+  lacunaApos: existingConversation.lacunaApos,
 });
 
 // mutations
@@ -125,6 +127,19 @@ export const mutations = {
       });
       chat.messages.unshift(...newMessages);
     }
+  },
+  // #3359: a lista relida do fim, ou a partir da mensagem do link da busca.
+  [types.SET_MESSAGE_WINDOW](_state, { id, data, todas, intervalo }) {
+    const chat = getConversationById(_state)(id);
+    if (!chat) return;
+    trocarJanela(chat, data, { intervalo });
+    chat.allMessagesLoaded = todas;
+  },
+  [types.FILL_MESSAGE_GAP](_state, { id, lacunaApos, data }) {
+    const chat = getConversationById(_state)(id);
+    // A conversa foi relida enquanto a API respondia.
+    if (chat?.lacunaApos !== lacunaApos) return;
+    preencherLacuna(chat, data);
   },
   [types.SET_ALL_ATTACHMENTS](_state, { id, data }) {
     _state.attachments[id] = [...data];

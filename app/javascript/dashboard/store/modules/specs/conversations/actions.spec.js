@@ -186,18 +186,18 @@ describe('#actions', () => {
 
     it('pede o histórico pela data, ao abrir e ao rolar (#3352)', async () => {
       axios.get.mockResolvedValue({
-        data: { meta: {}, payload: [{ id: 99 }] },
+        data: { meta: {}, payload: [{ id: 90 }, { id: 99 }] },
       });
 
       await store.dispatch('setActiveChat', { data: conversationA, after: 90 });
       await store.dispatch('fetchPreviousMessages', {
         conversationId: 42,
-        before: 99,
+        before: 90,
       });
 
       expect(axios.get.mock.calls.map(([, { params }]) => params)).toEqual([
         { before: 100, after: 90, by_date: true },
-        { before: 99, by_date: true },
+        { before: 90, by_date: true },
       ]);
     });
 

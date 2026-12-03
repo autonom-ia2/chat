@@ -310,6 +310,23 @@ describe('BotaoDeDescer', () => {
     { id: 2, conversationId: 5, messageType: 1 },
   ];
 
+  // #3359: a tela relê o fim quando ainda há um trecho por buscar antes da última.
+  it('descer rola até o fim e avisa a tela', async () => {
+    const wrapper = montar({ mensagens: base, primeiraNaoLida: null });
+    await rolar(wrapper, 1000);
+    const painel = wrapper.find('.conversation-panel').element;
+    painel.scrollTo = vi.fn();
+    await wrapper.find('button').trigger('click');
+
+    expect(painel.scrollTo).toHaveBeenCalledWith({
+      top: 3000,
+      behavior: 'smooth',
+    });
+    expect(wrapper.findComponent(BotaoDeDescer).emitted('descer')).toHaveLength(
+      1
+    );
+  });
+
   it('lendo lá em cima, as do cliente que chegam acendem o selo; descer zera', async () => {
     const wrapper = montar({ mensagens: base, primeiraNaoLida: null });
     await rolar(wrapper, 1000);

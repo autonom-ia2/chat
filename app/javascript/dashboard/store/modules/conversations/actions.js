@@ -14,6 +14,7 @@ import {
 } from './helpers/actionHelpers';
 import messageReadActions from './actions/messageReadActions';
 import messageTranslateActions from './actions/messageTranslateActions';
+import messageWindowActions from './actions/messageWindowActions';
 import * as Sentry from '@sentry/vue';
 import { emitter } from 'shared/helpers/mitt';
 import { BUS_EVENTS } from 'shared/constants/busEvents';
@@ -32,7 +33,12 @@ import {
   syncConversationCallVisibility,
 } from 'dashboard/helper/voice';
 import { applyRoleFilter } from './helpers';
-import { vemComOHistorico } from './mensagemAtualizada';
+import { jaGravada, vemComOHistorico } from './mensagemAtualizada';
+import {
+  LIMITE_DEPOIS_DA_MARCA,
+  marcaDaQueda,
+  marcaNaMemoria,
+} from './janelaDeMensagens';
 import {
   getUserPermissions,
   getUserRole,
@@ -478,7 +484,9 @@ const actions = {
     commit(types.CLEAR_CURRENT_CHAT_WINDOW);
   },
 
-  fetchPreviousMessages: ({ commit, dispatch }, data) => {
+  // Devolve false quando o que veio não serve: a mensagem do link não está na resposta, ou a lista mudou enquanto a API
+  // respondia e a página colada nela pularia as do meio (#3359).
+  fetchPreviousMessages: ({ commit, dispatch, state }, data) => {
     const requestKey = JSON.stringify([
       MessageApi.url,
       data.conversationId,
@@ -495,18 +503,33 @@ const actions = {
           id: data.conversationId,
           data: meta,
         });
-        commit(types.SET_PREVIOUS_CONVERSATIONS, {
-          id: data.conversationId,
-          data: payload,
-        });
-        dispatch('autoTranslateMessages', data.conversationId);
-        // A short backward page means the start is reached; `after` requests only prove it when empty.
-        const hasReachedFirstMessage = data.after
-          ? !payload.length
-          : payload.length < MESSAGES_PER_PAGE;
-        if (hasReachedFirstMessage) {
-          commit(types.SET_ALL_MESSAGES_LOADED, data.conversationId);
+        const chat = state.allConversations.find(
+          ({ id }) => id === data.conversationId
+        );
+        if (data.after) {
+          const veioADoLink =
+            payload.some(({ id }) => id === Number(data.after)) &&
+            chat?.messages.some(({ id }) => id === data.before);
+          if (!veioADoLink) return false;
+          commit(types.SET_MESSAGE_WINDOW, {
+            id: data.conversationId,
+            data: payload,
+            todas: false,
+            intervalo: true,
+          });
+        } else {
+          if (chat?.messages[0]?.id !== data.before) return false;
+          commit(types.SET_PREVIOUS_CONVERSATIONS, {
+            id: data.conversationId,
+            data: payload,
+          });
+          // A short backward page means the start is reached.
+          if (payload.length < MESSAGES_PER_PAGE) {
+            commit(types.SET_ALL_MESSAGES_LOADED, data.conversationId);
+          }
         }
+        dispatch('autoTranslateMessages', data.conversationId);
+        return true;
       })
       .finally(() => pendingHistoryRequests.delete(requestKey));
 
@@ -547,41 +570,47 @@ const actions = {
     );
     if (!selectedChat) return;
     try {
-      const { messages } = selectedChat;
       // Fetch all the messages after the last message id
-      const {
-        data: { meta, payload },
-      } = await MessageApi.getPreviousMessages({
-        conversationId,
-        after: lastMessageId,
-      });
-      commit(`conversationMetadata/${types.SET_CONVERSATION_METADATA}`, {
-        id: conversationId,
-        data: meta,
-      });
-      // Find the messages that are not already present in the store
-      // #3352: a gravada na queda com data antiga fica para a rolagem, que pagina a partir da primeira da lista. Sem
-      // histórico buscado e sem a marca da última (conversa aberta durante a queda), vieram as últimas: entram todas.
-      const historicoTraz = selectedChat.dataFetched || lastMessageId;
-      const missingMessages = payload.filter(
-        message =>
-          !messages.find(item => item.id === message.id) &&
-          !(historicoTraz && vemComOHistorico(selectedChat, message))
-      );
-      selectedChat.messages.push(...missingMessages);
-      // Sort the messages by created_at
-      const sortedMessages = selectedChat.messages.sort((a, b) => {
-        return new Date(a.created_at) - new Date(b.created_at);
-      });
-      commit(types.SET_MISSING_MESSAGES, {
-        id: conversationId,
-        data: sortedMessages,
-      });
+      const resposta =
+        marcaNaMemoria(selectedChat, lastMessageId) &&
+        (await MessageApi.getPreviousMessages({
+          conversationId,
+          after: lastMessageId,
+        }));
+      // #3359: sem a marca desta queda não há de onde partir. Com a resposta cortada, vieram as mais antigas, e a nova do
+      // cliente ficaria de fora. Nos dois casos, a conversa é relida do fim.
+      if (!resposta || resposta.data.payload.length >= LIMITE_DEPOIS_DA_MARCA) {
+        await dispatch('relerDoFim', conversationId);
+        emitter.emit(BUS_EVENTS.SCROLL_TO_MESSAGE, { conversationId });
+      } else {
+        const { meta, payload } = resposta.data;
+        commit(`conversationMetadata/${types.SET_CONVERSATION_METADATA}`, {
+          id: conversationId,
+          data: meta,
+        });
+        // Find the messages that are not already present in the store
+        // #3352: a gravada na queda com data antiga fica para a rolagem, que pagina a partir da primeira da lista.
+        const { messages } = selectedChat;
+        const missingMessages = payload.filter(
+          message =>
+            !messages.find(item => item.id === message.id) &&
+            !vemComOHistorico(selectedChat, message)
+        );
+        messages.push(...missingMessages);
+        // Sort the messages by created_at
+        const sortedMessages = messages.sort((a, b) => {
+          return new Date(a.created_at) - new Date(b.created_at);
+        });
+        commit(types.SET_MISSING_MESSAGES, {
+          id: conversationId,
+          data: sortedMessages,
+        });
+        dispatch('autoTranslateMessages', conversationId);
+      }
       commit(types.SET_LAST_MESSAGE_ID_IN_SYNC_CONVERSATION, {
         conversationId,
         messageId: null,
       });
-      dispatch('autoTranslateMessages', conversationId);
       // Quem só lê não marca como lida (#1800).
       if (getters.canOperateConversation(selectedChat)) {
         dispatch('markMessagesRead', { id: conversationId }, { root: true });
@@ -595,32 +624,41 @@ const actions = {
     { commit, state },
     { conversationId }
   ) => {
-    const { allConversations } = state;
+    const { allConversations, syncConversationsMessages } = state;
     const selectedChat = allConversations.find(
       conversation => conversation.id === conversationId
     );
     if (!selectedChat) return;
-    const { messages } = selectedChat;
-    const lastMessage = messages.last();
-    if (!lastMessage) return;
     commit(types.SET_LAST_MESSAGE_ID_IN_SYNC_CONVERSATION, {
       conversationId,
-      messageId: lastMessage.id,
+      messageId: marcaDaQueda(
+        selectedChat,
+        syncConversationsMessages[conversationId]
+      ),
     });
   },
 
   async setActiveChat({ commit, dispatch }, { data, after }) {
     commit(types.SET_CURRENT_CHAT_WINDOW, data);
-    if (data.dataFetched === undefined) {
+    // #3359: a mensagem do link que já está na memória aparece sem busca própria: basta o histórico antes dela.
+    const buscarADoLink =
+      after && !data.messages.some(({ id }) => id === Number(after));
+    if (data.dataFetched === undefined || buscarADoLink) {
       // Reset only when refetching — a re-activated short conversation has no scroll to earn it back.
-      commit(types.CLEAR_ALL_MESSAGES_LOADED, data.id);
+      if (data.dataFetched === undefined) {
+        commit(types.CLEAR_ALL_MESSAGES_LOADED, data.id);
+      }
+      // A conversation created without an initial message has nothing to anchor on.
+      const referencia = buscarADoLink
+        ? data.messages.findLast(jaGravada)
+        : data.messages[0];
       try {
-        await dispatch('fetchPreviousMessages', {
-          after,
-          // A conversation created without an initial message has nothing to anchor on.
-          before: data.messages[0]?.id,
+        const serviu = await dispatch('fetchPreviousMessages', {
+          after: buscarADoLink ? after : undefined,
+          before: referencia?.id,
           conversationId: data.id,
         });
+        if (serviu === false) await dispatch('relerDoFim', data.id);
         commit(types.SET_CHAT_DATA_FETCHED, data.id);
       } catch (error) {
         // Ignore error
@@ -1077,6 +1115,7 @@ const actions = {
 
   ...messageReadActions,
   ...messageTranslateActions,
+  ...messageWindowActions,
 };
 
 export default actions;

@@ -276,6 +276,10 @@ describe('ordem das mensagens quando chega uma atualização (#3346)', () => {
         aberta: true,
         dataFetched: true,
       });
+      store.commit('SET_LAST_MESSAGE_ID_FOR_SYNC_CONVERSATION', {
+        conversationId: CONVERSA,
+        messageId: 51,
+      });
       const campanha = mensagem(52, { created_at: 1200 });
       const noMeio = mensagem(54, { created_at: 1505 });
       MessageApi.getPreviousMessages.mockResolvedValue({
@@ -336,6 +340,10 @@ describe('ordem das mensagens quando chega uma atualização (#3346)', () => {
         aberta: true,
         dataFetched: true,
         allMessagesLoaded: true,
+      });
+      store.commit('SET_LAST_MESSAGE_ID_FOR_SYNC_CONVERSATION', {
+        conversationId: CONVERSA,
+        messageId: 51,
       });
       MessageApi.getPreviousMessages.mockResolvedValue({
         data: { meta: {}, payload: [mensagem(52, { created_at: 1200 })] },
