@@ -15,6 +15,7 @@ import { agentUpdateErrorKey } from './agentUpdateError';
 import CrmScheduleEditor from 'dashboard/routes/dashboard/crm/components/sla/CrmScheduleEditor.vue';
 import CrmServiceSchedulesAPI from 'dashboard/api/crmServiceSchedules';
 import CampoAusenteAte from 'dashboard/components/ausencia/CampoAusenteAte.vue';
+import PasswordSteps from './PasswordSteps.vue';
 
 const props = defineProps({
   id: {
@@ -26,6 +27,11 @@ const props = defineProps({
     required: true,
   },
   email: {
+    type: String,
+    default: '',
+  },
+  // #3323: e-mail do login único; vazio para quem só tem a senha interna.
+  loginEmail: {
     type: String,
     default: '',
   },
@@ -182,7 +188,19 @@ const editAgent = async () => {
   }
 };
 
+const usesSingleSignOn = computed(
+  () =>
+    window.chatwootConfig?.autonomiaSsoEnabled === 'true' &&
+    Boolean(props.loginEmail)
+);
+const showPasswordSteps = ref(false);
+
 const resetPassword = async () => {
+  if (usesSingleSignOn.value) {
+    showPasswordSteps.value = true;
+    return;
+  }
+
   try {
     await Auth.resetPassword(agentCredentials.value);
     useAlert(t('AGENT_MGMT.EDIT.PASSWORD_RESET.ADMIN_SUCCESS_MESSAGE'));
@@ -267,9 +285,16 @@ const resetPassword = async () => {
         />
       </div>
 
+      <PasswordSteps
+        v-if="showPasswordSteps"
+        :name="name"
+        :login-email="loginEmail"
+      />
+
       <div class="flex flex-wrap items-center w-full gap-2 px-0 py-2">
         <Button
           v-if="provider !== 'saml'"
+          data-testid="reset_password_button"
           ghost
           type="button"
           icon="i-lucide-lock-keyhole"

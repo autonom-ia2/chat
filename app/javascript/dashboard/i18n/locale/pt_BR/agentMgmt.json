@@ -60,14 +60,14 @@
       },
       "API": {
         "SUCCESS_MESSAGE": "Agente adicionado com sucesso",
-        "INVITATION_SENT": "Convite enviado com sucesso. O link expira em 6 horas. O agente acessará a plataforma após aceitar o convite e fazer login.",
-        "INVITATION_MANUAL_SHARE": "O convite foi criado e expira em 6 horas. Copie o link abaixo se quiser compartilhar manualmente.",
+        "INVITATION_SENT": "Convite enviado com sucesso. O link vale por 7 dias. O agente acessará a plataforma após aceitar o convite e fazer login.",
+        "INVITATION_MANUAL_SHARE": "O convite foi criado e vale por 7 dias. Copie o link abaixo se quiser compartilhar manualmente.",
         "EXIST_MESSAGE": "O E-mail do informado já está uso, por favor tente outro endereço de e-mail",
         "ERROR_MESSAGE": "Não foi possível conectar ao servidor Woot, por favor tente novamente mais tarde"
       },
       "MANUAL_INVITATION": {
         "TITLE": "Link do convite",
-        "DESC": "Compartilhe este link com o agente caso ele não receba o e-mail ou precise concluir o cadastro por outro canal. O link expira em 6 horas.",
+        "DESC": "Compartilhe este link com o agente caso ele não receba o e-mail ou precise concluir o cadastro por outro canal. O link vale por 7 dias.",
         "COPY": "Copiar link",
         "COPY_SUCCESS": "Link do convite copiado.",
         "COPY_ERROR": "Não foi possível copiar o link. Selecione e copie manualmente."
@@ -120,7 +120,19 @@
         "ADMIN_RESET_BUTTON": "Redefinir a senha",
         "ADMIN_SUCCESS_MESSAGE": "Um e-mail com instruções de redefinição de senha foi enviado para o agente",
         "SUCCESS_MESSAGE": "Senha do agente redefinida com sucesso",
-        "ERROR_MESSAGE": "Não foi possível conectar ao servidor Woot, por favor tente novamente mais tarde"
+        "ERROR_MESSAGE": "Não foi possível conectar ao servidor Woot, por favor tente novamente mais tarde",
+        "LOGIN_STEPS": {
+          "TITLE": "Como criar uma senha nova",
+          "DESC": "Só a própria pessoa troca a senha dela. Copie estes passos e mande para {name}.",
+          "OPEN": "Abra este link: {url}",
+          "FORGOT": "Clique em “Esqueci minha senha”.",
+          "EMAIL": "Digite o e-mail {email} e clique em “Enviar código”.",
+          "CODE": "Digite o código que chegar no e-mail e escolha a senha nova.",
+          "SIGN_IN": "Entre com a senha nova.",
+          "COPY": "Copiar passos",
+          "COPY_SUCCESS": "Passos copiados.",
+          "COPY_ERROR": "Não foi possível copiar. Selecione os passos e copie."
+        }
       }
     },
     "SEARCH_PLACEHOLDER": "Pesquisar agentes...",

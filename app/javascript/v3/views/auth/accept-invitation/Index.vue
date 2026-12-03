@@ -8,6 +8,11 @@ import NextButton from 'dashboard/components-next/button/Button.vue';
 
 const DEFAULT_AUTH_API_BASE_URL = 'https://auth.api-autonomia.com';
 const MIN_PASSWORD_LENGTH = 8;
+// #3323: o Auth recusa no envio o convite já usado ou vencido, mesmo que a lista do chat ainda o tenha.
+const REFUSED_INVITATION_REASONS = {
+  INVITATION_NOT_FOUND: 'invalid',
+  INVITATION_EXPIRED: 'expired',
+};
 const SPECIAL_CHAR_REGEX = /[!@#$%^&*()_+\-=[\]{}|'"/\\.,`<>:;?~]/;
 
 export default {
@@ -117,16 +122,17 @@ export default {
   },
   mounted() {
     if (!this.token) {
-      this.submitApi.hasErrored = true;
-      this.validationApi.isInvalid = true;
-      this.validationApi.reason = 'invalid';
-      useAlert(this.$t('ACCEPT_INVITATION.ERRORS.INVALID_LINK'));
+      this.markInvalid('invalid');
       return;
     }
 
     this.validateInvitation();
   },
   methods: {
+    markInvalid(reason) {
+      this.validationApi.isInvalid = true;
+      this.validationApi.reason = reason;
+    },
     showAlert(message) {
       useAlert(message);
     },
@@ -143,6 +149,9 @@ export default {
       const url = new URL(this.autonomiaSsoUrl, window.location.origin);
       url.searchParams.set('prompt', 'login');
       return url.toString();
+    },
+    goToLogin() {
+      window.location.assign(this.autonomiaLoginUrl());
     },
     postAcceptLoginUrl(payload) {
       if (!payload?.loginUrl) {
@@ -172,11 +181,9 @@ export default {
         });
         const payload = await response.json().catch(() => ({}));
 
-        if (!response.ok || payload.valid === false) {
-          this.validationApi.isInvalid = true;
-          this.validationApi.reason = payload.reason || 'invalid';
-          this.submitApi.hasErrored = true;
-          this.showAlert(this.validationMessage);
+        // Só a recusa explícita conta: um 502 no meio de um deploy não invalida o convite.
+        if (payload.valid === false) {
+          this.markInvalid(payload.reason || 'invalid');
         }
       } catch {
         // Falha de rede não deve bloquear um convite potencialmente válido.
@@ -186,18 +193,6 @@ export default {
     },
     async submitForm() {
       this.v$.$touch();
-
-      if (!this.token) {
-        this.submitApi.hasErrored = true;
-        this.showAlert(this.$t('ACCEPT_INVITATION.ERRORS.INVALID_LINK'));
-        return;
-      }
-
-      if (this.validationApi.isInvalid) {
-        this.submitApi.hasErrored = true;
-        this.showAlert(this.validationMessage);
-        return;
-      }
 
       if (this.v$.credentials.confirmPassword.$invalid) {
         this.submitApi.hasErrored = true;
@@ -231,6 +226,13 @@ export default {
         );
         const payload = await response.json().catch(() => ({}));
 
+        const refusal = REFUSED_INVITATION_REASONS[payload?.error?.code];
+        if (!response.ok && refusal) {
+          this.submitApi.showLoading = false;
+          this.markInvalid(refusal);
+          return;
+        }
+
         if (!response.ok) {
           throw new Error(this.parseErrorMessage(payload));
         }
@@ -263,7 +265,31 @@ export default {
         class="hidden w-auto h-9 mx-auto dark:block"
       />
 
+      <div
+        v-if="validationApi.isInvalid"
+        data-testid="invalid_invitation"
+        class="p-8 mt-8 bg-white shadow dark:bg-n-solid-2 sm:shadow-lg sm:rounded-lg"
+      >
+        <h1 class="text-2xl font-medium tracking-tight text-n-slate-12">
+          {{ validationMessage }}
+        </h1>
+        <div class="grid gap-3 mt-4 text-base leading-6 text-n-slate-11">
+          <p>{{ $t('ACCEPT_INVITATION.HELP.HAS_PASSWORD') }}</p>
+          <p>{{ $t('ACCEPT_INVITATION.HELP.FORGOT_PASSWORD') }}</p>
+          <p>{{ $t('ACCEPT_INVITATION.HELP.NO_ACCESS') }}</p>
+        </div>
+        <NextButton
+          lg
+          type="button"
+          data-testid="invalid_invitation_sign_in"
+          class="w-full mt-6"
+          :label="$t('ACCEPT_INVITATION.HELP.SIGN_IN')"
+          @click="goToLogin"
+        />
+      </div>
+
       <form
+        v-else
         class="p-8 mt-8 bg-white shadow dark:bg-n-solid-2 sm:shadow-lg sm:rounded-lg"
         :class="{ 'animate-wiggle': submitApi.hasErrored }"
         @submit.prevent="submitForm"
@@ -280,13 +306,6 @@ export default {
 
         <div v-if="clientId" class="mt-4 text-xs text-n-slate-10">
           {{ $t('ACCEPT_INVITATION.PRODUCT_LABEL', { clientId }) }}
-        </div>
-
-        <div
-          v-if="validationApi.isInvalid"
-          class="p-3 mt-5 text-sm border rounded-lg border-n-ruby-5 bg-n-ruby-2 text-n-ruby-11"
-        >
-          {{ validationMessage }}
         </div>
 
         <div class="mt-6 space-y-5">

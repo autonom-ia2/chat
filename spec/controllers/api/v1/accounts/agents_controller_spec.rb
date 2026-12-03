@@ -40,6 +40,17 @@ RSpec.describe 'Agents API', type: :request do
         data = response.parsed_body
         expect(data.first['custom_attributes']['test']).to eq('test')
       end
+
+      # #3323: the password button depends on it to tell who signs in through the single sign-on.
+      it 'returns the single sign-on email only for linked agents, the most recent one first' do
+        Autonomia::UserLink.create!(user: agent, identity_user_id: 'old', email: 'old@example.com', updated_at: 2.days.ago)
+        Autonomia::UserLink.create!(user: agent, identity_user_id: 'new', email: 'login@example.com')
+
+        get "/api/v1/accounts/#{account.id}/agents", headers: agent.create_new_auth_token, as: :json
+
+        emails = response.parsed_body.to_h { |record| [record['id'], record['autonomia_login_email']] }
+        expect(emails).to eq(agent.id => 'login@example.com', admin.id => nil)
+      end
     end
   end
 
@@ -126,6 +137,18 @@ RSpec.describe 'Agents API', type: :request do
         expect(response).to have_http_status(:success)
         expect(response).to conform_schema(200)
         expect(other_agent.reload.name).to eq(params[:name])
+      end
+
+      # #3323: the screen replaces the whole record with this answer.
+      it 'keeps the single sign-on email in the answer' do
+        Autonomia::UserLink.create!(user: other_agent, identity_user_id: 'linked', email: 'login@example.com')
+
+        put "/api/v1/accounts/#{account.id}/agents/#{other_agent.id}",
+            params: params,
+            headers: admin.create_new_auth_token,
+            as: :json
+
+        expect(response.parsed_body['autonomia_login_email']).to eq('login@example.com')
       end
 
       it 'modifies an agents account user attributes' do
