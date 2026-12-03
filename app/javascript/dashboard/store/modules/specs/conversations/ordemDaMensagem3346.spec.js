@@ -252,6 +252,23 @@ describe('ordem das mensagens quando chega uma atualização (#3346)', () => {
       expect(emitter.emit).not.toHaveBeenCalled();
     });
 
+    it('com a conversa toda carregada, a gravada depois com data anterior entra na frente, porque nada mais a buscaria', () => {
+      const store = montar({
+        mensagens: [mensagem(5), mensagem(6)],
+        aberta: true,
+        allMessagesLoaded: true,
+      });
+      store.dispatch('updateMessage', mensagem(7, { created_at: 1001 }));
+
+      expect(idsDe(store)).toEqual([7, 5, 6]);
+      expect(getLastMessage(conversaDe(store)).id).toBe(6);
+      expect(conversaDe(store)).toMatchObject({
+        timestamp: 1060,
+        unread_count: 3,
+      });
+      expect(emitter.emit).not.toHaveBeenCalled();
+    });
+
     it('a prévia da lista mostra a edição quando depois dela só houve aviso do sistema', () => {
       const store = montar({
         mensagens: [mensagem(5, { message_type: 2 })],

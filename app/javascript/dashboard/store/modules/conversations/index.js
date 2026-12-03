@@ -283,7 +283,7 @@ export const mutations = {
     const { comoNova, posicao } = lugarDaMensagemAtualizada(chat, message);
     if (comoNova) {
       mutations[types.ADD_MESSAGE](_state, message);
-    } else if (posicao) {
+    } else if (posicao !== undefined) {
       chat.messages.splice(posicao, 0, message);
     }
   },
