@@ -75,9 +75,15 @@ module Waha
       delete("/api/sessions/#{name}")
     end
 
+    # O motor segura este pedido por até 10 s quando a sessão não está esperando leitura, e quem pede é uma tela que repete a
+    # consulta: sem limite curto, poucas abas abertas prendem todas as linhas do servidor web.
+    QR_TIMEOUT = 3
+
     # QR como valor cru (string) — { "value": "..." }. O proxy de imagem fica no controller.
+    # Só com a sessão em SCAN_QR_CODE. O limite cobre a que sai desse estado entre a consulta e este pedido. Sem
+    # `max_retries: 0`, o Net::HTTP repete sozinho o GET sem resposta, e a espera dobra.
     def qr_value(name)
-      get("/api/#{name}/auth/qr?format=raw")
+      get("/api/#{name}/auth/qr?format=raw", timeout: QR_TIMEOUT, max_retries: 0)
     end
 
     # QR como bytes PNG (para o controller repassar como imagem).
@@ -216,8 +222,8 @@ module Waha
       request(:post, path, body, timeout: timeout)
     end
 
-    def get(path, timeout: DEFAULT_TIMEOUT)
-      request(:get, path, timeout: timeout)
+    def get(path, timeout: DEFAULT_TIMEOUT, **)
+      request(:get, path, timeout: timeout, **)
     end
 
     def put(path, body, timeout: DEFAULT_TIMEOUT)
@@ -228,10 +234,10 @@ module Waha
       request(:delete, path)
     end
 
-    def request(method, path, body = nil, timeout: DEFAULT_TIMEOUT)
+    def request(method, path, body = nil, timeout: DEFAULT_TIMEOUT, **)
       response = HTTParty.public_send(
         method, "#{@base}#{path}",
-        headers: headers, body: body.nil? ? nil : body.to_json, timeout: timeout
+        headers: headers, body: body.nil? ? nil : body.to_json, timeout: timeout, **
       )
       unless response.success?
         error_class = response.code == 404 ? NotFound : Error

@@ -78,6 +78,14 @@ import { uploadFile } from 'dashboard/helper/uploadHelper';
 import { INBOX_TYPES } from 'dashboard/helper/inbox';
 import { trocarRegua } from 'dashboard/components-next/conversa-canal/email/reguaDoEditor';
 import { useMarcarNoCampo } from 'dashboard/components-next/conversa-canal/marcar-no-grupo/useMarcarNoCampo';
+import {
+  ESCREVER_OPCAO,
+  documentoComOpcao,
+  opcaoPorEscrever,
+  respondeComOpcao,
+  transacaoDaAssinaturaDeVolta,
+  transacaoDaOpcao,
+} from 'dashboard/components-next/conversa-canal/opcaoNaResposta';
 
 const props = defineProps({
   modelValue: { type: String, default: '' },
@@ -181,9 +189,20 @@ const editorMenuOptions = computed(() => {
 const createState = (content, placeholder, plugins = [], methods = {}) => {
   const schema = editorSchema.value;
   // Strip unsupported formatting before parsing to prevent "Token type not supported" errors
-  const sanitizedContent = stripUnsupportedFormatting(content, schema);
+  const ler = texto =>
+    new MessageMarkdownTransformer(schema).parse(
+      stripUnsupportedFormatting(texto, schema)
+    );
   return EditorState.create({
-    doc: new MessageMarkdownTransformer(schema).parse(sanitizedContent),
+    // #3327: a opção tocada continua igual ao título quando o rascunho reabre.
+    doc: props.isPrivate
+      ? ler(content)
+      : documentoComOpcao({
+          conversa: props.conversationId,
+          texto: content,
+          schema,
+          ler,
+        }),
     plugins: buildEditor({
       schema,
       placeholder,
@@ -648,7 +667,41 @@ function emitOnChange() {
   emit('update:modelValue', contentFromEditor());
 }
 
+// #3327: a resposta que é uma opção tocada sai sem assinatura (opcaoNaResposta).
+const contextoDaOpcao = () => ({
+  conversa: props.conversationId,
+  assinatura:
+    sendWithSignature.value && props.signature
+      ? { texto: props.signature, canal: effectiveChannelType.value }
+      : null,
+});
+
+function aplicarDaOpcao(tr) {
+  state = editorView.state.apply(tr);
+  editorView.updateState(state);
+  emitOnChange();
+}
+
+// A opção tocada na lista que chegou, como texto puro e sem assinatura.
+function escreverOpcaoTocada() {
+  if (!props.enableInsertEvents || !editorView || props.isPrivate) return;
+  const opcao = opcaoPorEscrever(props.conversationId);
+  if (!opcao) return;
+  aplicarDaOpcao(
+    transacaoDaOpcao(editorView.state, { ...opcao, ...contextoDaOpcao() })
+  );
+  editorView.focus();
+}
+
+// A nota tem o texto dela: a opção escrita na resposta não é conferida ali.
+function conferirAssinaturaDaOpcao() {
+  if (!props.enableInsertEvents || !editorView || props.isPrivate) return;
+  const tr = transacaoDaAssinaturaDeVolta(editorView.state, contextoDaOpcao());
+  if (tr) aplicarDaOpcao(tr);
+}
+
 function toggleSignatureInEditor(signatureEnabled) {
+  if (respondeComOpcao(props.conversationId, props.modelValue)) return;
   // The toggleSignatureInEditor gets the new value from the
   // watcher, this means that if the value is true, the signature
   // is supposed to be added, else we remove it.
@@ -880,6 +933,7 @@ function createEditorView() {
       editorView.updateState(state);
       if (tx.docChanged) {
         emitOnChange();
+        conferirAssinaturaDaOpcao();
       }
       checkSelection(state);
     },
@@ -1019,6 +1073,8 @@ onMounted(() => {
   if (props.focusOnMount) {
     focusEditorInputField();
   }
+  // #3327: tocada com o gravador (ou a IA) no lugar do campo, entra quando o campo volta.
+  escreverOpcaoTocada();
 });
 
 defineExpose({ focusEditorInputField });
@@ -1030,6 +1086,13 @@ defineExpose({ focusEditorInputField });
 useEmitter(BUS_EVENTS.INSERT_INTO_RICH_EDITOR, content => {
   if (!props.enableInsertEvents) return;
   insertContentIntoEditor(content);
+});
+
+useEmitter(ESCREVER_OPCAO, escreverOpcaoTocada);
+// Fechar a citação e enviar passam por aqui; o texto novo chega ao editor no tick seguinte.
+useEmitter(BUS_EVENTS.TOGGLE_REPLY_TO_MESSAGE, async () => {
+  await nextTick();
+  conferirAssinaturaDaOpcao();
 });
 </script>
 

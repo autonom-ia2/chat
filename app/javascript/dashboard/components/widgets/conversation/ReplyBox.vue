@@ -87,6 +87,7 @@ import {
 } from 'dashboard/components-next/conversa-canal/marcar-imagem/trocaDoAnexo';
 import { useInstagramDaConversa } from 'dashboard/components-next/conversa-canal/instagram/useConversaDoInstagram';
 import { GRAVADOR_DO_INSTAGRAM } from 'dashboard/components-next/conversa-canal/instagram/visualInstagram';
+import { respondeComOpcao } from 'dashboard/components-next/conversa-canal/opcaoNaResposta';
 import { ABRIR_MODELOS_DO_WHATSAPP } from 'dashboard/components-next/conversa-canal/pele';
 import GravadorDoWhatsapp from 'dashboard/components-next/conversa-canal/GravadorDoWhatsapp.vue';
 import AvisoSemPessoas from 'dashboard/components-next/conversa-canal/marcar-no-grupo/AvisoSemPessoas.vue';
@@ -274,6 +275,12 @@ export default {
       // junto com a limpeza dos anexos. O arquivo que ainda sobe ou é lido guarda a visita
       // em que foi escolhido.
       visita: 0,
+      // #3367: a caixa continuou na nota por conta própria (ver conversaComORobo).
+      notaSegurada: false,
+      // #3367: o rascunho como foi aberto, para saber se a pessoa mexeu nele.
+      rascunhoAberto: '',
+      // #3367: os anexos do outro modo, à espera dele, como o rascunho do texto.
+      anexosDoOutroModo: [],
       isRecordingAudio: false,
       recordingAudioState: '',
       recordingAudioDurationText: '',
@@ -435,6 +442,9 @@ export default {
         this.currentChat?.status === wootConstants.STATUS_TYPE.PENDING &&
         this.currentChat?.meta?.assignee_type === 'AgentBot'
       );
+    },
+    conversaComORobo() {
+      return this.isBotOwnedPendingConversation ? this.conversationId : null;
     },
     inboxId() {
       return this.currentChat.inbox_id;
@@ -761,6 +771,11 @@ export default {
         this.setCCAndToEmailsFromLastChat();
         // Reset Copilot editor state (includes cancelling ongoing generation)
         this.copilot.reset();
+        // #3367: a nota segurada é só daquela conversa.
+        if (this.notaSegurada) {
+          this.notaSegurada = false;
+          this.replyType = REPLY_EDITOR_MODES.REPLY;
+        }
       }
 
       if (this.isInstagramReplyRestricted) {
@@ -804,6 +819,25 @@ export default {
         this.zerarRespostaDoEmail();
       }
     },
+    // #3367: com o robô, a caixa só aceita nota. Se ele sai enquanto a pessoa escreve ou anexa
+    // na nota, ela continua na nota até a pessoa escolher Responder: senão, o próximo Enviar
+    // iria para o cliente. Rascunho antigo, sem mexer, não segura. `sync`: decide antes de o
+    // rascunho trocar de modo.
+    conversaComORobo: {
+      flush: 'sync',
+      handler(agora, antes) {
+        if (agora || antes !== this.conversationId) return;
+        if (this.replyType === REPLY_EDITOR_MODES.NOTE) return;
+        const escreveu =
+          this.hasMeaningfulEditorContent &&
+          this.message !== this.rascunhoAberto;
+        // O áudio é sempre da resposta: na nota não há gravador.
+        const anexou = this.attachedFiles.some(file => !file.isVoiceMessage);
+        if (!escreveu && !anexou) return;
+        this.notaSegurada = true;
+        this.replyType = REPLY_EDITOR_MODES.NOTE;
+      },
+    },
     message() {
       // Autosave the current message draft.
       this.doAutoSaveDraft();
@@ -819,6 +853,7 @@ export default {
         mode: updatedReplyType,
       });
       this.switchDraftContext(this.conversationIdByRoute, updatedReplyType);
+      this.trocarAnexosDeModo();
     },
   },
 
@@ -952,6 +987,15 @@ export default {
       this.resetAudioRecorderInput();
       // Reset attached files
       this.attachedFiles = [];
+      this.anexosDoOutroModo = [];
+    },
+    // #3367: quando a pessoa troca o modo, os anexos já foram limpos (setReplyMode); aqui
+    // só há o que guardar se a caixa mudou sozinha. O áudio segue com o gravador.
+    trocarAnexosDeModo() {
+      const audios = this.attachedFiles.filter(file => file.isVoiceMessage);
+      const guardar = this.attachedFiles.filter(file => !file.isVoiceMessage);
+      this.attachedFiles = [...this.anexosDoOutroModo, ...audios];
+      this.anexosDoOutroModo = guardar;
     },
     saveDraft(conversationId, replyType) {
       if (this.message || this.message === '') {
@@ -992,12 +1036,15 @@ export default {
 
         // ensure that the message has signature set based on the ui setting
         this.message = this.toggleSignatureForDraft(messageFromStore);
+        this.rascunhoAberto = this.message;
       }
     },
     toggleSignatureForDraft(message) {
       if (this.isPrivate) {
         return message;
       }
+      // #3327: a opção tocada na lista do WhatsApp sai sem assinatura, também ao reabrir.
+      if (respondeComOpcao(this.conversationIdByRoute, message)) return message;
 
       // Even when editor is disabled (e.g. WhatsApp/API can't reply), we must
       // still normalize stale signatures out of drafts when signature is off.
@@ -1374,7 +1421,10 @@ export default {
       this.visita += 1;
 
       this.$store.dispatch('draftMessages/setReplyEditorMode', { mode });
-      if (this.canSendPublicReply) this.replyType = mode;
+      if (this.canSendPublicReply) {
+        this.replyType = mode;
+        this.notaSegurada = false;
+      }
       if (this.isRecordingAudio) {
         this.toggleAudioRecorder();
       }
@@ -1507,8 +1557,9 @@ export default {
       file,
       visita = this.visita,
       conversaId = this.currentChat.id,
+      modo = this.effectiveReplyMode,
     }) {
-      if (!this.showFileUpload && !this.isOnPrivateNote) {
+      if (!this.showFileUpload && modo !== REPLY_EDITOR_MODES.NOTE) {
         file.troca?.falhar();
         return;
       }
@@ -1535,6 +1586,11 @@ export default {
         };
         if (file.troca) {
           concluirTroca(this.attachedFiles, anexo, file.troca);
+          return;
+        }
+        // #3367: a caixa mudou de modo sozinha enquanto o arquivo subia.
+        if (modo !== this.effectiveReplyMode && !anexo.isVoiceMessage) {
+          this.anexosDoOutroModo.push(anexo);
           return;
         }
         this.attachedFiles.push(anexo);
@@ -1922,7 +1978,10 @@ export default {
         return false;
       });
     },
-    onReplyToMessage() {
+    onReplyToMessage({ responder = false } = {}) {
+      // #3327: a opção tocada é resposta. Sai da nota antes de escrever; o rascunho dela fica.
+      if (responder && this.isPrivate)
+        this.setReplyMode(REPLY_EDITOR_MODES.REPLY);
       this.fetchAndSetReplyTo();
       if (this.inReplyTo) {
         this.$nextTick(() => {

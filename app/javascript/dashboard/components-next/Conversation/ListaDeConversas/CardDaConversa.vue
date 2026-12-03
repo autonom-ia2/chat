@@ -240,7 +240,10 @@ const prefixoNaTela = computed(() => {
 
 const textoDoGrupo = useTextoDoGrupo({ textoPuro: true });
 const textoDaUltima = computed(() =>
-  textoDaMensagem(textoDoGrupo(ultima.value), ultima.value?.content_attributes)
+  textoDoGrupo(
+    ultima.value,
+    textoDaMensagem(ultima.value?.content, ultima.value?.content_attributes)
+  )
 );
 const quemEscreveu = computed(() => {
   const { tipo, nome: quem } = prefixo.value;

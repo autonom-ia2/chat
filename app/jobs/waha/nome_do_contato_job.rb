@@ -1,6 +1,6 @@
 # Troca o nome automático de um contato pelo nome que o WhatsApp informa (#3330). Ver Waha::NomeDoContato.
-# Esgotadas as tentativas, nada se perde: o nome continua sendo o telefone, e a próxima mensagem do cliente, passado o
-# intervalo, busca de novo.
+# Esgotadas as tentativas, nada se perde: o nome continua como estava, e a próxima mensagem, passado o intervalo, busca de
+# novo.
 class Waha::NomeDoContatoJob < ApplicationJob
   queue_as :low
 
