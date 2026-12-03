@@ -41,7 +41,14 @@ module Api::V1::Accounts::Concerns::InboxCredentialGuard
     submitted = permitted_params(get_channel_attributes(@inbox.channel_type))[:channel]
     return {} if submitted.blank?
 
-    submitted.reject { |attr, value| SECRET_ATTRS.include?(attr.to_s) && value.blank? }
+    keep_connector_link(submitted.reject { |attr, value| SECRET_ATTRS.include?(attr.to_s) && value.blank? })
+  end
+
+  # A save without the connector details of a WhatsApp API inbox keeps the stored ones (#3325).
+  def keep_connector_link(submitted)
+    return submitted unless submitted.key?(:additional_attributes) && @inbox.channel.try(:waha_provider?)
+
+    submitted.merge(additional_attributes: Waha::DadosDoConector.completar(@inbox.channel, submitted[:additional_attributes]))
   end
 
   # What the mail server test needs: a blank password stands for the stored one.
@@ -52,6 +59,8 @@ module Api::V1::Accounts::Concerns::InboxCredentialGuard
 
   def credential_change_requested?
     submitted = channel_update_params
+    return true if Waha::DadosDoConector.troca_ligacao?(@inbox.channel, submitted[:additional_attributes])
+
     CREDENTIAL_ATTRS.any? do |attr|
       submitted.key?(attr) && @inbox.channel.respond_to?(attr) && changed_value?(submitted[attr], @inbox.channel.public_send(attr))
     end

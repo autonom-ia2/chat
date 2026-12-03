@@ -169,4 +169,49 @@ describe('Inbox Settings', () => {
       );
     });
   });
+
+  // #3325: a caixa do WhatsApp API não tem o campo do endereço na tela; salvar a tela não mexe nele.
+  describe('webhook address on save', () => {
+    const channelSaved = async ({ isWahaInbox, canManageIntegrations }) => {
+      const dispatch = vi.fn();
+      await Settings.methods.updateInbox.call({
+        widgetBuilderStorageKey: 'key',
+        currentInboxId: 7,
+        inbox: {},
+        portals: [],
+        webhookUrl: 'https://example.com/hook',
+        isWahaInbox,
+        canManageIntegrations,
+        $store: { dispatch },
+        $t: key => key,
+      });
+      expect(dispatch).toHaveBeenCalledWith(
+        'inboxes/updateInbox',
+        expect.anything()
+      );
+      return dispatch.mock.calls[0][1].channel;
+    };
+
+    it('is not sent for a WhatsApp API inbox', async () => {
+      const channel = await channelSaved({
+        isWahaInbox: true,
+        canManageIntegrations: true,
+      });
+      expect(channel).not.toHaveProperty('webhook_url');
+    });
+
+    it('is still sent for the other API inboxes, only by who manages integrations', async () => {
+      const channel = await channelSaved({
+        isWahaInbox: false,
+        canManageIntegrations: true,
+      });
+      expect(channel.webhook_url).toBe('https://example.com/hook');
+
+      const withoutKey = await channelSaved({
+        isWahaInbox: false,
+        canManageIntegrations: false,
+      });
+      expect(withoutKey).not.toHaveProperty('webhook_url');
+    });
+  });
 });
