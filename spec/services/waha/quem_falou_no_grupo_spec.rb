@@ -25,6 +25,9 @@ describe Waha::QuemFalouNoGrupo do
     '   (123456789012345@lid)' => 'Participante do grupo',
     "\u3164\u200E (5511912345678@c.us)" => '+55 11 91234-5678',
     "\u2800 (123456789012345@lid)" => 'Participante do grupo',
+    "\uFEFF (123456789012345@lid)" => 'Participante do grupo',
+    '123456789012345@lid (123456789012345@lid)' => 'Participante do grupo',
+    '5511912345678@c.us (5511912345678@c.us)' => '+55 11 91234-5678',
     '123@c.us' => 'Participante do grupo'
   }.each do |gravado, esperado|
     it "#{gravado.inspect} vira #{esperado.inspect}, e o texto gravado não muda" do
@@ -44,8 +47,23 @@ describe Waha::QuemFalouNoGrupo do
     expect(described_class.texto(recebida)).to eq("👥 Ana\n\n#{escrito}")
   end
 
+  # A mensagem que chega atrasada ou do histórico ganha a data numa última linha, entre crases.
+  ['`🗓️ 3 de dezembro, 10:00`', '`📥🗓️ 3 de dezembro, 10:00`'].each do |data|
+    it "a data que o conector acrescenta (#{data}) não sai junto" do
+      expect(described_class.sem_quem_falou(mensagem("👥 *Ana (#{lid})*\n\nBom dia\na todos\n#{data}"))).to eq("Bom dia\na todos")
+      expect(described_class.sem_quem_falou(mensagem("👥 *Ana (#{lid})*\n\n#{data}"))).to be_nil
+    end
+
+    it "#{data} no meio do texto, ou com algo depois, é da pessoa e não muda" do
+      ["#{data}\nBom dia", "Bom dia #{data}", "Bom dia\n#{data} ok"].each do |escrito|
+        expect(described_class.sem_quem_falou(mensagem("👥 *Ana (#{lid})*\n\n#{escrito}"))).to eq(escrito)
+      end
+    end
+  end
+
   it 'sem texto da pessoa (foto ou áudio), não sobra nada' do
     expect(described_class.sem_quem_falou(mensagem("👥 *Ana (#{lid})*\n\n"))).to be_nil
+    expect(described_class.sem_quem_falou(mensagem("👥 *Ana (#{lid})*\n"))).to be_nil
     expect(described_class.sem_quem_falou(mensagem("👥 *Ana (#{lid})*"))).to be_nil
   end
 
@@ -117,6 +135,16 @@ describe Waha::QuemFalouNoGrupo do
       expect(conteudo).not_to include('@lid')
     end
 
+    it 'na transcrição enviada por e-mail' do
+      carteiro = ConversationReplyMailer.new
+      allow(ConversationReplyMailer).to receive(:new).and_return(carteiro)
+      allow(carteiro).to receive(:smtp_config_set_or_development?).and_return(true)
+      corpo = ConversationReplyMailer.conversation_transcript(grupo, 'cliente@example.com').deliver_now.decoded
+
+      expect(corpo).to include('Ana Souza', 'Bom dia, pessoal')
+      expect(corpo).not_to include('@lid')
+    end
+
     it 'na ficha da pessoa' do
       linha = Relacionamentos::Ficha::Conversas.new(account.conversations).call.sole
 
@@ -148,10 +176,12 @@ describe Waha::QuemFalouNoGrupo do
     end
 
     {
-      image: ['avatar.png', 'image/png'], audio: ['sample.mp3', 'audio/mpeg'], file: ['sample.pdf', 'application/pdf']
+      image: ['avatar.png', 'image/png'], audio: ['sample.mp3', 'audio/mpeg'], file: ['sample.pdf', 'application/pdf'],
+      video: ['sample.mp4', 'video/mp4']
     }.each do |tipo, (arquivo, mime)|
       it "#{tipo}: com a legenda da pessoa, ou sem legenda quando ela não escreveu" do
-        { "👥 *Ana (#{lid})*\n\nOlha isto" => 'Olha isto', "👥 *Ana (#{lid})*\n\n" => nil }.each do |gravado, legenda|
+        { "👥 *Ana (#{lid})*\n\nOlha isto" => 'Olha isto', "👥 *Ana (#{lid})*\n" => nil,
+          "👥 *Ana (#{lid})*\n\n`🗓️ 3 de dezembro, 10:00`" => nil }.each do |gravado, legenda|
           original = mensagem(gravado)
           original.attachments.create!(account_id: account.id, file_type: tipo,
                                        file: fixture_file_upload(Rails.root.join("spec/assets/#{arquivo}"), mime))

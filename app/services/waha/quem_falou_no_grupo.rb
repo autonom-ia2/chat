@@ -15,7 +15,10 @@ module Waha::QuemFalouNoGrupo
   # linha. O começo é igual em todos os idiomas do conector.
   AVISOS_DO_CONECTOR = ['⚠️ **', '🖼️⚠️ **'].freeze
   # Letras que ocupam lugar e não aparecem (formato do `String#delete`): um nome só com elas não mostra ninguém.
-  INVISIVEIS = "\u00AD\u115F\u1160\u200B-\u200F\u202A-\u202E\u2060-\u206F\u2800\u3164\uFFA0".freeze
+  INVISIVEIS = "\u00AD\u115F\u1160\u200B-\u200F\u202A-\u202E\u2060-\u206F\u2800\u3164\uFEFF\uFFA0".freeze
+  # A última linha que o conector acrescenta, entre crases, na mensagem que chega atrasada ou do histórico: a data dela.
+  DATAS_DO_CONECTOR = ['`🗓️ ', '`📥🗓️ '].freeze
+  FIM_DA_DATA = '`'.freeze
 
   module_function
 
@@ -32,7 +35,14 @@ module Waha::QuemFalouNoGrupo
     linha, quem = linha_do_conector(mensagem)
     return mensagem.content unless quem
 
-    mensagem.content.delete_prefix(linha).delete_prefix(QUEBRA).delete_prefix(QUEBRA).presence
+    sem_data(mensagem.content.delete_prefix(linha).delete_prefix(QUEBRA).delete_prefix(QUEBRA)).presence
+  end
+
+  def sem_data(escrito)
+    ultima = escrito.lines.last.to_s
+    return escrito unless ultima.start_with?(*DATAS_DO_CONECTOR) && ultima.end_with?(FIM_DA_DATA)
+
+    escrito.delete_suffix(ultima).delete_suffix(QUEBRA)
   end
 
   # [a linha, { nome:, codigo: }], ou nil quando a mensagem não começa com a linha do conector.
@@ -61,12 +71,16 @@ module Waha::QuemFalouNoGrupo
 
   def nome_na_tela(quem)
     numero = Waha::NomeAutomatico.numero_do_codigo(quem[:codigo])
-    digitos = quem[:codigo].split('@').first
-    # O próprio número no lugar do nome não é nome.
-    return quem[:nome] unless quem[:nome].delete(INVISIVEIS).blank? || [digitos, "+#{digitos}"].include?(quem[:nome])
+    return quem[:nome] unless sem_nome?(quem)
 
     telefone = Waha::NomeAutomatico.telefone(numero) if numero
     # Número que não é de telefone volta cru: o conector põe @c.us também no endereço que não conhece.
     telefone.nil? || telefone == "+#{numero}" ? I18n.t(SEM_NOME) : telefone
+  end
+
+  # O próprio número ou código no lugar do nome não é nome.
+  def sem_nome?(quem)
+    digitos = quem[:codigo].split('@').first
+    quem[:nome].delete(INVISIVEIS).blank? || Waha::NomeAutomatico.codigo?(quem[:nome]) || [digitos, "+#{digitos}"].include?(quem[:nome])
   end
 end
