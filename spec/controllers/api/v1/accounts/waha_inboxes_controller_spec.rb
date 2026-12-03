@@ -497,6 +497,24 @@ RSpec.describe 'WAHA inboxes API', type: :request do
         expect(connection).to include('status' => 'awaiting_scan', 'qr' => "qr-de-#{numero}")
       end
 
+      it 'o motor disse uma vez que a sessão sumiu, e ela está lá: nada é refeito, e o conector desligado volta no pedido seguinte' do
+        reconnect
+        conector['enabled'] = false
+        Waha::Conexao.aberta_da(caixa).update!(conector_desligado_em: Time.current)
+        respostas = [Waha::Client::NotFound.new('x', status: 404)]
+        allow(motor).to receive(:get_session).and_wrap_original do |original, *args, **opcoes|
+          erro = respostas.shift
+          erro ? raise(erro) : original.call(*args, **opcoes)
+        end
+
+        expect { reconnect(only_if_out: true) }.not_to(change { motor.chamadas.count(:create_session) })
+        expect(aberta(caixa).conector_desligado_em).to be_present
+
+        reconnect(only_if_out: true)
+        expect(conector).to include('enabled' => true)
+        expect(aberta(caixa).conector_desligado_em).to be_nil
+      end
+
       it 'sobra de uma criação que falhou: refeita, a caixa deixa de ser pendente' do
         caixa.channel.update!(additional_attributes: atributos.merge('provisioning_pending' => true))
         reconnect

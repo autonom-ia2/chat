@@ -50,7 +50,7 @@ module Waha
     end
 
     # A tela de conexão (#3390): o lado remoto desta caixa, e só dela, quando a sessão não existe mais no motor. Com a sessão lá,
-    # nada muda.
+    # nada muda. Diz se refez.
     def rebuild!(inbox)
       validate_request!
       raise Error, 'invalid_phone' unless inbox.channel.additional_attributes.to_h['session'] == @phone
@@ -58,7 +58,10 @@ module Waha
       with_phone_lock do
         raise Error, 'phone_in_use_elsewhere' if in_another_account?
 
-        rebuild_remote(inbox) if session_missing?
+        next false unless session_missing?
+
+        rebuild_remote(inbox)
+        true
       end
     end
 
