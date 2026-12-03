@@ -1,0 +1,30 @@
+# Mensagem antiga atualizada aparecia como a última (#3346)
+
+## Causa
+O aviso em tempo real `message.updated` usava a mutação de mensagem nova (`ADD_MESSAGE`). Conversa ainda não aberta
+guarda só a última mensagem. O tique, a edição ou a reação de uma anterior não era encontrado na memória, entrava no fim
+e trocava o horário e o contador de não lidas. O banco e a API sempre estiveram certos.
+
+## Decisão
+A atualização passa a ter mutação própria (`UPDATE_MESSAGE`), e `ADD_MESSAGE` não muda:
+
+| A mensagem do aviso | O que acontece |
+|---|---|
+| Já está na memória | Troca no lugar, como antes |
+| É mais nova que todas as gravadas da memória | Entra como nova: o aviso dela chegou antes do de criação |
+| Falta no meio das carregadas | Entra na posição certa, sem mexer em horário, contador e rolagem |
+| É anterior à primeira da memória | Não entra. Abrir a conversa ou rolar para cima busca da API |
+
+- "Mais nova" é pela hora e, no mesmo segundo, pelo número da mensagem. O aviso traz a hora só em segundos.
+- A mensagem provisória do painel não entra na comparação: a hora dela é a do computador de quem escreve.
+- `last_non_activity_message`, a cópia que a prévia da lista usa quando a última da memória é um aviso do sistema,
+  também recebe a atualização. Sem isso, a prévia ficaria com o texto antigo depois de uma edição.
+
+## Fora deste conserto
+- Dois avisos de **criação** fora de ordem continuam entrando na ordem em que chegam, como antes.
+- Atualização de mensagem antiga que chega durante a busca do histórico: vale o que a API devolver.
+
+## Validação
+- Testes: `store/modules/specs/conversations/ordemDaMensagem3346.spec.js`. Antes do conserto, os 13 do comportamento que
+  precisa continuar passavam e os 6 do defeito falhavam. Depois, os 19 passam.
+- Voltar atrás: reverter o PR. Não há migration, flag nem dado gravado.

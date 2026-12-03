@@ -2,6 +2,7 @@ import types from '../../mutation-types';
 import getters, { getSelectedChatConversation } from './getters';
 import actions from './actions';
 import { findPendingMessageIndex } from './helpers';
+import { lugarDaMensagemAtualizada } from './mensagemAtualizada';
 import { MESSAGE_STATUS } from 'shared/constants/messages';
 import wootConstants from 'dashboard/constants/globals';
 import { BUS_EVENTS } from '../../../../shared/constants/busEvents';
@@ -266,6 +267,24 @@ export const mutations = {
       if (selectedChatId === conversationId) {
         emitter.emit(BUS_EVENTS.SCROLL_TO_MESSAGE);
       }
+    }
+  },
+
+  // #3346: a atualização de uma mensagem antiga não pode virar a última da conversa, nem trocar o horário e o contador.
+  [types.UPDATE_MESSAGE](_state, message) {
+    const chat = getConversationById(_state)(message.conversation_id);
+    if (!chat) return;
+
+    // A prévia da lista usa esta cópia quando a última da memória é um aviso do sistema.
+    if (chat.last_non_activity_message?.id === message.id) {
+      chat.last_non_activity_message = message;
+    }
+
+    const { conhecida, posicao } = lugarDaMensagemAtualizada(chat, message);
+    if (conhecida) {
+      mutations[types.ADD_MESSAGE](_state, message);
+    } else if (posicao) {
+      chat.messages.splice(posicao, 0, message);
     }
   },
 
