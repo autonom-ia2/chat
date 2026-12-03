@@ -59,6 +59,7 @@ import {
   agendarFimDaFaixa,
   buscarAteAchar,
   deveDescer,
+  distanciaDoFim,
   faixaDispensada,
   marcoDeNaoLidas,
   naoLidasCarregadas,
@@ -384,6 +385,8 @@ export default {
       if (this.citadaPendente?.conversaId === oldChat.id) {
         this.citadaPendente = null;
       }
+      // A conversa nova abre no fim, e só avisa a rolagem se não couber na tela.
+      this.estavaPertoDoFim = true;
       this.fetchAllAttachmentsFromCurrentChat();
       this.fetchSuggestions();
       this.fetchParticipantsForReading();
@@ -494,9 +497,8 @@ export default {
       // #2211: o aviso de abrir com ?messageId= diz de qual conversa é; se outra já está na
       // tela (troca rápida), ele não vale para ela.
       if (conversationId && conversationId !== this.currentChat.id) return;
-      // #3359: quem estava no fim vê o que chegou na queda; quem lê o histórico fica onde está.
       if (voltaDaConexao && !releuDoFim) {
-        this.$nextTick(() => this.manterNoFim());
+        this.$nextTick(() => this.mostrarOQueChegouNaQueda());
         return;
       }
       // #1702: com a pele, a rolagem segue o app (rolarNaPele); sem ela, o Chatwoot.
@@ -675,6 +677,7 @@ export default {
       // A caixa de resposta cresce (citação, texto de várias linhas) e a lista encolhe:
       // quem estava no fim continua vendo a última mensagem (#2113).
       this.noFimDoPainel = true;
+      this.estavaPertoDoFim = true;
       if (window.ResizeObserver) {
         this.observadorDoPainel = new ResizeObserver(this.manterNoFim);
         this.observadorDoPainel.observe(this.conversationPanel);
@@ -757,6 +760,15 @@ export default {
       this.ultimaDaPele = this.currentChat?.messages?.at(-1)?.id;
       this.scrollToBottom();
     },
+    // #3359: quem estava no fim vê o que chegou na queda; quem lê o histórico fica onde está.
+    mostrarOQueChegouNaQueda() {
+      this.ultimaDaPele = this.currentChat.messages.at(-1)?.id;
+      // Os mesmos 300 px da mensagem ao vivo.
+      if (this.estavaPertoDoFim) this.noFimDoPainel = true;
+      this.manterNoFim();
+      // Importada anterior à primeira: a conversa curta não rola para buscá-la.
+      this.buscarAnteriores();
+    },
     async buscarTrechoQueFalta() {
       if (!this.currentChat?.lacunaApos || this.buscandoTrecho) return;
       if (!pertoDoTrechoQueFalta(this.conversationPanel, this.currentChat)) {
@@ -818,14 +830,17 @@ export default {
         this.hasUserScrolled = true;
       }
       emitter.emit(BUS_EVENTS.ON_MESSAGE_LIST_SCROLL);
-      // #1786: no e-mail novo os antigos ficam embaixo: carrega perto do fim.
       const alvo = e.target;
       this.noFimDoPainel = pertoDoFim(alvo, NO_FIM_DO_PAINEL);
+      this.estavaPertoDoFim = pertoDoFim(alvo);
       this.buscarTrechoQueFalta();
-      this.fetchPreviousMessages(
-        this.emailNovo
-          ? alvo.scrollHeight - alvo.scrollTop - alvo.clientHeight
-          : alvo.scrollTop
+      this.buscarAnteriores();
+    },
+    buscarAnteriores() {
+      const painel = this.conversationPanel;
+      // #1786: no e-mail novo os antigos ficam embaixo: carrega perto do fim.
+      return this.fetchPreviousMessages(
+        this.emailNovo ? distanciaDoFim(painel) : painel.scrollTop
       );
     },
 

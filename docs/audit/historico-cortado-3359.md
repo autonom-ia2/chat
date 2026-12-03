@@ -24,9 +24,10 @@ com a troca de conversa. Outros pontos:
 - Confere as 500 últimas da memória. As anteriores ficam como estão.
 - Se o trecho tem 1000 ou mais, contando as já carregadas, ou se a abertura da conversa tinha falhado, a conversa é relida do
   fim e a tela vai até lá.
-- Se só a busca do trecho do meio falhar, valem as últimas, que já vieram, como na releitura.
-- Importadas anteriores à primeira da memória vêm ao rolar, a menos que estejam entre as 20 últimas. Na conversa que estava toda
-  carregada, a tela busca uma página delas na hora, porque a conversa curta não rola.
+- Se só a busca do trecho do meio falhar e houver mensagem nova, valem as últimas, que já vieram, e a tela vai até o fim. Sem
+  nada novo, fica tudo como estava.
+- Importadas anteriores à primeira da memória vêm ao rolar, a menos que estejam entre as 20 últimas. A conversa que estava toda
+  carregada pode ter anteriores de novo, e a curta, que não rola, busca uma página delas na hora.
 
 **Reler do fim (`relerDoFim`).** A conversa volta a ser as 20 últimas, como ao abrir. Vale também quando a mensagem do link não
 veio na resposta, ou quando a lista mudou enquanto o histórico da abertura vinha.
@@ -46,7 +47,8 @@ e foi reenviada vai para o lugar da nova data.
 - Se a conferência falhar por completo (rede ou servidor fora), ninguém tenta de novo: a lista se completa na volta seguinte ou ao
   recarregar. Já era assim.
 - Com um trecho de 1000 mensagens ou mais na volta, quem lia o histórico vai para o fim da conversa. A conta inclui as já
-  carregadas, até 500: com 40 na tela, são cerca de 980 novas.
+  carregadas, até 500: com 40 na tela, são cerca de 980 novas. O mesmo acontece se só a busca do meio falhar e houver mensagem
+  nova.
 - Cada volta da conexão pede de novo as mensagens já carregadas da conversa aberta, até 500. Antes pedia só as novas.
   O peso disso não foi medido em produção. Se pesar, o limite é um número só, em `janelaDeMensagens.js`.
 - Importada gravada sem aviso, com data entre as que já estão na memória ou depois delas, só aparece quando a conversa é

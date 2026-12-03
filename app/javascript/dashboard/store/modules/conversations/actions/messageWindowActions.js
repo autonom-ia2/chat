@@ -1,6 +1,6 @@
 import types from '../../../mutation-types';
 import MessageApi from '../../../../api/inbox/message';
-import { bordasDaLacuna, primeiraGravada } from '../mensagemAtualizada';
+import { bordasDaLacuna } from '../mensagemAtualizada';
 import { inicioDaConferencia, LIMITE_DO_INTERVALO } from '../janelaDeMensagens';
 
 const MENSAGENS_POR_PAGINA = 20;
@@ -51,7 +51,7 @@ export default {
   // quando a conexão caiu, e quem lê o histórico continua onde estava. Devolve true quando não deu para completar (a
   // abertura tinha falhado, ou faltam mais de 1000): a conversa foi relida do fim.
   conferirNaVolta: async (contexto, conversationId) => {
-    const { dispatch, state } = contexto;
+    const { state } = contexto;
     const noPedido = retrato(acharConversa(state, conversationId));
     const { meta, payload: fim } = await buscar(conversationId);
     const chat = acharConversa(state, conversationId);
@@ -73,7 +73,10 @@ export default {
           before: fim[0].id,
         }));
       } catch (error) {
-        // Sem o trecho do meio, valem as últimas, que já vieram: a resposta nova do cliente está nelas.
+        // Sem o trecho do meio, valem as últimas, que já vieram: a resposta nova do cliente está nelas. Se nenhuma é nova, não
+        // há o que mostrar, e quem lê o histórico continua onde estava.
+        const naMemoria = new Set(chat.messages.map(({ id }) => id));
+        if (fim.every(({ id }) => naMemoria.has(id))) return false;
       }
     }
     const completo =
@@ -89,19 +92,11 @@ export default {
     const atual = acharConversa(state, conversationId);
     if (!atual?.messages.some(({ id }) => id === inicio.id)) return false;
 
-    const estavaToda = atual.allMessagesLoaded;
     trocarPeloFim(contexto, conversationId, {
       ...doFim,
       data: [...intervalo, ...fim],
       aPartirDe: inicio.id,
     });
-    // Uma importada pode ser anterior à primeira, e a conversa curta não rola para buscá-la.
-    if (estavaToda && !atual.allMessagesLoaded) {
-      await dispatch('fetchPreviousMessages', {
-        conversationId,
-        before: primeiraGravada(atual)?.id,
-      });
-    }
     return false;
   },
 
