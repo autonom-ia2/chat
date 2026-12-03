@@ -16,11 +16,14 @@ DOCS = 'docs/'
 # O servidor lê: app/services/autonomia/central_de_ajuda/publicador.rb.
 DOCS_DO_SERVIDOR = 'docs/central-de-ajuda/'
 
+# As páginas do servidor chamam estes pelo nome: vite_javascript_tag e _font_preload.html.erb.
+TELA_DO_SERVIDOR = ('app/javascript/entrypoints/', 'app/javascript/shared/assets/fonts/')
+
 
 def so_tela(arquivo):
     if arquivo.startswith(DOCS):
         return not arquivo.startswith(DOCS_DO_SERVIDOR) and not arquivo.endswith('.json')
-    if not arquivo.startswith(TELA):
+    if not arquivo.startswith(TELA) or arquivo.startswith(TELA_DO_SERVIDOR):
         return False
     # O servidor lê alguns .json da tela (rodapé do e-mail, variantes do funil, funções da equipe). Tradução, não.
     return not arquivo.endswith('.json') or '/i18n/locale/' in arquivo

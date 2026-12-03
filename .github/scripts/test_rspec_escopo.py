@@ -37,7 +37,7 @@ class RspecEscopoTest(unittest.TestCase):
     def test_qualquer_outro_arquivo_roda_tudo(self):
         for outro in ('app/models/user.rb', 'package.json', 'theme/colors.js', '.github/workflows/testes.yml', 'db/schema.rb',
                       'spec/le_tela_spec.rb', 'app/javascript/dashboard/x/variantes.json', 'docs/central-de-ajuda/a.md',
-                      'docs/dados.json', 'app/javascripts/x.js', 'config/locales/pt_BR.yml', '"app/javascript/a\\303\\247.js"'):
+                      'app/javascript/entrypoints/widget.js', 'app/javascript/shared/assets/fonts/a.woff2', 'docs/dados.json', 'app/javascripts/x.js', 'config/locales/pt_BR.yml', '"app/javascript/a\\303\\247.js"'):
             self.assertEqual(self.rodar([TELA, outro]), ('12\n', self.todas), outro)
 
     def test_lista_vazia_roda_tudo(self):
