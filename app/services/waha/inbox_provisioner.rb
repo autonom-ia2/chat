@@ -132,7 +132,8 @@ module Waha
     # Waha::ExistingInboxMigrationExecutor confere depois da troca), então o conector antigo, que apontava para uma
     # caixa que não existe mais, sai junto. Sem IP novo, a sessão fica com o proxy que já tinha.
     def setup_session(remote, apps)
-      config = { ignore: @config.session_ignore, proxy: @proxy.proxy&.to_session_config || remote&.dig('config', 'proxy') }.compact
+      ignore = GruposDaConta.ignore_da_sessao(@account, @config.session_ignore)
+      config = { ignore: ignore, proxy: @proxy.proxy&.to_session_config || remote&.dig('config', 'proxy') }.compact
       return create_session(config, apps) unless remote
 
       @remote_state = :reused

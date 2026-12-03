@@ -9,6 +9,7 @@ O backfill deixa cada sessão com:
 - Filtro de Status do WhatsApp (Stories) na sessão:
   - `config.ignore.status = true` por padrão
   - `WAHA_IGNORE_STATUS=false` mantém o opt-in explícito da instalação para importar Status
+  - `config.ignore.groups = false` só na conta com a permissão "Receber mensagens de grupos do WhatsApp" (veja [Grupos por conta](#grupos-por-conta-3331))
   - demais filtros e campos da configuração da sessão preservados
 - App Chatwoot no WAHA:
   - `conversations.outgoing = message`
@@ -88,6 +89,34 @@ Aplicação explícita:
 ```bash
 APPLY=true bundle exec rails waha:backfill_existing_inboxes
 ```
+
+## Grupos por conta (#3331)
+
+A permissão "Receber mensagens de grupos do WhatsApp" fica na conta (`Waha::GruposDaConta`, em `accounts.internal_attributes`) e é ligada no super admin: Contas → a conta → aba Autonom.ia.
+
+- **Conta com a permissão:** caixa nova, refeita, reaproveitada ou criada por convite nasce recebendo grupos. Ligar a permissão não muda as caixas que já existem; para elas, use esta tarefa.
+- **Conta sem a permissão:** caixa nova nasce com o padrão da instalação (`WAHA_IGNORE_GROUPS`, ligado). A tarefa não toca em grupos, para não desligar o que foi ligado à mão.
+- **Desligar a permissão** vale para as próximas caixas. As que já recebem grupos continuam recebendo.
+
+Na simulação, `session_groups_filter` marca a caixa que ainda ignora grupos ou que não tem a opção gravada na sessão. Ligar grupos só é aplicado com `INBOX_ID`, uma caixa por vez. Sem ele, o `APPLY` para na primeira caixa que precisa ligar grupos, sem mudar nada nela.
+
+Passo a passo para as caixas que já existem (IDs ilustrativos):
+
+1. Simular a conta e ler a saída inteira. Além de grupos, a tarefa corrige as outras diferenças que listar.
+
+   ```bash
+   ACCOUNT_ID=123 bundle exec rails waha:backfill_existing_inboxes
+   ```
+
+2. Para cada caixa com `session_groups_filter`, fora do horário de atendimento e com autorização, aplicar só nela:
+
+   ```bash
+   APPLY=true ACCOUNT_ID=123 INBOX_ID=456 bundle exec rails waha:backfill_existing_inboxes
+   ```
+
+3. Conferir `updated=1 failed=0 skipped=0` e simular de novo a mesma caixa, que deve dar `already compliant`. Só então passar à próxima.
+
+Caixa desconectada aparece como `SKIP` e espera voltar a conectar. Em conversa de grupo, o agente de IA, a saudação, o aviso de fora do horário, a pesquisa de satisfação e a mensagem de resolução automática não enviam nada (#3332). Numa caixa com agente da plataforma, o grupo fica sem dono, em "Não atribuídas". Automações, robô externo, SLA e card do CRM seguem como antes.
 
 ## Segurança operacional
 

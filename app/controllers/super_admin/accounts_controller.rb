@@ -171,6 +171,14 @@ class SuperAdmin::AccountsController < SuperAdmin::ApplicationController
     redirect_back(fallback_location: [namespace, requested_resource], notice: "#{nome} #{enabled ? 'enabled' : 'disabled'}")
   end
 
+  # #3331: a permissão de receber grupos do WhatsApp nas caixas WAHA da conta. Não muda as caixas que já existem.
+  def toggle_whatsapp_groups
+    enabled = ActiveModel::Type::Boolean.new.cast(params[:enabled])
+    enabled ? Waha::GruposDaConta.ligar!(requested_resource) : Waha::GruposDaConta.desligar!(requested_resource)
+    redirect_back(fallback_location: [namespace, requested_resource],
+                  notice: t("waha_grupos_da_conta.#{enabled ? 'ligou' : 'desligou'}"))
+  end
+
   def destroy
     account = Account.find(params[:id])
 

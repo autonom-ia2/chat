@@ -65,6 +65,8 @@ module Autonomia
         return unless agent && agent.account_id == conversation.account_id
         return unless agent.atende_cliente?
         return unless test_allowlist_permits?(conversation, agent)
+        # #3332: em grupo do WhatsApp a IA não fala por nenhum caminho do turno; a resposta iria para todos.
+        return if ::Crm::WhatsappGroupDetector.group_conversation?(conversation)
 
         agent_inbox
       end

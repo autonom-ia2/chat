@@ -363,6 +363,8 @@ class Conversation < ApplicationRecord
     # TODO (upstream): make this an inbox config instead of assuming bot conversations should start as pending
     self.status = :pending unless webhook_bot_inbox?
     return unless inbox.agent_bot_inbox&.active? && assignee_id.blank?
+    # Fork (#3332): em grupo do WhatsApp o agente da plataforma não fala, então o grupo não nasce no nome dele.
+    return if Autonomia::Agents::Operate::GrupoComAEquipe.robo_calado?(self, inbox.agent_bot)
 
     self.ai_assignee = inbox.agent_bot
   end

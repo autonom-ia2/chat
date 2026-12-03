@@ -73,6 +73,37 @@ RSpec.describe Conversations::ResolutionJob do
     expect(conversation.reload.label_list).to include('auto-resolved')
   end
 
+  # #3332: a mensagem de resolução não sai em grupo do WhatsApp; a conversa continua sendo resolvida e etiquetada.
+  describe 'auto resolve message' do
+    let(:inbox) { create(:channel_api, account: account).inbox }
+
+    before { account.update!(auto_resolve_after: 14_400, auto_resolve_message: 'Encerramos por inatividade.', auto_resolve_label: 'auto-resolved') }
+
+    def resolve_conversation_with(chat_id)
+      contact = create(:contact, account: account, custom_attributes: { 'waha_whatsapp_chat_id' => chat_id })
+      contact_inbox = create(:contact_inbox, contact: contact, inbox: inbox, source_id: SecureRandom.uuid)
+      conversation = create(:conversation, account: account, inbox: inbox, contact: contact, contact_inbox: contact_inbox,
+                                           last_activity_at: 13.days.ago)
+      described_class.perform_now(account: account)
+      conversation.reload
+    end
+
+    it 'is not sent to a WhatsApp group, which is still resolved and labeled' do
+      conversation = resolve_conversation_with('120363000000000000@g.us')
+
+      expect(conversation).to be_resolved
+      expect(conversation.label_list).to include('auto-resolved')
+      expect(conversation.messages.template).to be_empty
+    end
+
+    it 'is sent to a direct conversation' do
+      conversation = resolve_conversation_with('5511999999999@c.us')
+
+      expect(conversation).to be_resolved
+      expect(conversation.messages.template.pluck(:content)).to eq(['Encerramos por inatividade.'])
+    end
+  end
+
   it 'resolves only a limited number of conversations in a single execution' do
     stub_const('Limits::BULK_ACTIONS_LIMIT', 2)
     account.update(auto_resolve_after: 14_400, auto_resolve_ignore_waiting: false) # 10 days in minutes
