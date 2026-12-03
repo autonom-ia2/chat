@@ -106,7 +106,8 @@ RSpec.describe 'Histórico entregue pelo conector do WhatsApp', :aggregate_failu
 
       expect(fora.map { |mensagem| entregar(mensagem)['motivo'] }).to eq(%w[canal canal fora_do_periodo fora_do_periodo])
       expect(Message.where(inbox_id: caixa.id)).to be_empty
-      expect(trazida.reload).to have_attributes(trazidas: 0, falharam: 0, chegou_em: nil)
+      # O ponto de parada anda com o que está no período, mesmo recusado: continuar não relê isso.
+      expect(trazida.reload).to have_attributes(trazidas: 0, falharam: 0, chegou_em: ontem)
     end
 
     it 'a mensagem sem nada dentro conta como falta, e as próximas continuam entrando' do
