@@ -60,7 +60,7 @@ class Api::V1::Accounts::WahaInboxesController < Api::V1::Accounts::BaseControll
     status = Rails.cache.read(key)
     unless status
       status = connection_status(safe_session(Waha::Client.new, waha_session))
-      # "unknown" (o motor não respondeu) não fica guardado: a próxima consulta pergunta de novo.
+      # "unknown" não fica guardado aqui: sem resposta do motor, quem segura por alguns segundos é Waha::Conexoes::SemResposta.
       Rails.cache.write(key, status, expires_in: STATUS_TTL) unless status == 'unknown'
     end
     render json: { status: status, connected: status == 'connected' }.merge(OUT_STATUSES.include?(status) ? who_reconnects : {})
@@ -114,7 +114,7 @@ class Api::V1::Accounts::WahaInboxesController < Api::V1::Accounts::BaseControll
   end
 
   def safe_session(client, session)
-    client.get_session(session) || {}
+    Waha::Conexoes::SemResposta.ler(client, session)
   rescue Waha::Client::Error
     {}
   end

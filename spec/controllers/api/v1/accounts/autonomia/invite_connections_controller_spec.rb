@@ -139,6 +139,13 @@ RSpec.describe 'Conexão da caixa recebida por convite', type: :request do
     expect(chamar(:post, :reconnect)).to eq('error' => 'reconnect_failed')
   end
 
+  it 'a tela lê o estado com o limite curto (#3388)' do
+    allow(motor).to receive(:get_session).and_raise(Waha::Client::Timeout, 'x')
+
+    expect(chamar(:get, :connection)).to include('status' => 'unknown', 'connected' => false, 'qr' => nil)
+    expect(motor).to have_received(:get_session).with(numero, timeout: 5, max_retries: 0)
+  end
+
   it 'outra pessoa não usa o convite' do
     chamar(:get, :connection, pessoa: create(:user, account: account, role: :agent))
 

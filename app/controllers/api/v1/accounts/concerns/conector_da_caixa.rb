@@ -11,10 +11,13 @@ module Api::V1::Accounts::Concerns::ConectorDaCaixa
 
   # #3349: a configuração da caixa é conferida antes de a tela mostrar a conexão. Sem resposta do motor, ela diz que não deu para ver.
   def check_waha_session
-    key = "waha:conexoes:sessao_conferida:#{@inbox.id}:#{@inbox.channel.additional_attributes['session']}"
+    session = @inbox.channel.additional_attributes['session']
+    key = "waha:conexoes:sessao_conferida:#{@inbox.id}:#{session}"
     return if Rails.cache.read(key)
 
-    Waha::Conexoes::SessaoDaCaixa.new(@inbox.channel, client: Waha::Client.new).conferir!
+    Waha::Conexoes::SemResposta.consultar(session) do
+      Waha::Conexoes::SessaoDaCaixa.new(@inbox.channel, client: Waha::Client.new).conferir!
+    end
     Rails.cache.write(key, true, expires_in: SESSION_CHECK_TTL)
   rescue Waha::Conexoes::SessaoDaCaixa::NaoConfere
     render_without_connection('blocked')

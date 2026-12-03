@@ -84,6 +84,37 @@ RSpec.describe 'WhatsApp Híbrido connections API', type: :request do
     end
   end
 
+  # #3388: gravar "desconectado" pararia o roteamento e agendaria o aviso de queda, só porque a aba não conseguiu ver.
+  describe 'the tab with an engine that does not answer' do
+    let!(:connection) do
+      WhatsappHybrid::Connection.create!(account: account, inbox: inbox, session_name: 'hybrid-5511999993846', status: 'connected',
+                                         connected_phone: '5511999993846', routing_enabled: true, risk_accepted_at: Time.current)
+    end
+
+    def show
+      get base, headers: admin.create_new_auth_token, as: :json
+    end
+
+    it 'says it could not see the state, writes nothing and asks again only after a few seconds' do
+      allow(Rails).to receive(:cache).and_return(ActiveSupport::Cache::MemoryStore.new)
+      allow(client).to receive(:get_session).and_raise(Waha::Client::Timeout, 'x')
+
+      expect { 2.times { show } }.not_to(change { connection.reload.attributes })
+      expect(response).to have_http_status(:service_unavailable)
+      expect(response.parsed_body).to eq('error' => 'engine_unavailable')
+      expect(client).to have_received(:get_session).with('hybrid-5511999993846', timeout: 5, max_retries: 0).once
+      expect(WhatsappHybrid::DownAlertJob).not_to have_been_enqueued
+    end
+
+    it 'still records a session the engine says it does not have' do
+      allow(client).to receive(:get_session).and_raise(Waha::Client::NotFound.new('x', status: 404))
+      show
+
+      expect(response.parsed_body).to include('status' => 'disconnected', 'connected' => false)
+      expect(connection.reload.status).to eq('disconnected')
+    end
+  end
+
   it 'tells the tab when WhatsApp limited new conversations' do
     ends_at = 6.hours.from_now.to_i
     connection = WhatsappHybrid::Connection.create!(account: account, inbox: inbox, session_name: 'hybrid-5511999993846',

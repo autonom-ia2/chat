@@ -82,6 +82,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers();
+  vi.restoreAllMocks();
 });
 
 describe('FaixaDoWhatsapp (#1941)', () => {
@@ -249,6 +250,71 @@ describe('FaixaDoWhatsapp (#1941)', () => {
     await flushPromises();
 
     expect(WahaInboxAPI.status).toHaveBeenCalledTimes(1);
+  });
+
+  describe('com a aba escondida (#3388)', () => {
+    const aba = escondida => {
+      vi.spyOn(document, 'hidden', 'get').mockReturnValue(escondida);
+      document.dispatchEvent(new Event('visibilitychange'));
+    };
+
+    it('não consulta, e ao voltar consulta uma vez e segue no ritmo de sempre', async () => {
+      responde('connected');
+      const wrapper = montar();
+      await flushPromises();
+      aba(true);
+      vi.advanceTimersByTime(INTERVALO_DA_CONSULTA * 5);
+      await flushPromises();
+      expect(WahaInboxAPI.status).toHaveBeenCalledTimes(1);
+
+      responde('disconnected');
+      aba(false);
+      await flushPromises();
+      expect(WahaInboxAPI.status).toHaveBeenCalledTimes(2);
+      expect(faixa(wrapper).exists()).toBe(true);
+
+      vi.advanceTimersByTime(INTERVALO_DA_CONSULTA);
+      await flushPromises();
+      expect(WahaInboxAPI.status).toHaveBeenCalledTimes(3);
+    });
+
+    it('ida e volta antes da vez dela não gera consulta a mais', async () => {
+      responde('connected');
+      montar();
+      await flushPromises();
+      aba(true);
+      vi.advanceTimersByTime(INTERVALO_DA_CONSULTA / 2);
+      aba(false);
+      await flushPromises();
+
+      expect(WahaInboxAPI.status).toHaveBeenCalledTimes(1);
+    });
+
+    it('lista aberta numa aba escondida: consulta só quando a pessoa chega', async () => {
+      aba(true);
+      responde('disconnected');
+      const wrapper = montar();
+      await flushPromises();
+      expect(WahaInboxAPI.status).not.toHaveBeenCalled();
+
+      aba(false);
+      await flushPromises();
+      expect(WahaInboxAPI.status).toHaveBeenCalledTimes(1);
+      expect(faixa(wrapper).exists()).toBe(true);
+    });
+
+    it('saiu da lista com a aba escondida: ao voltar, não consulta', async () => {
+      responde('connected');
+      const wrapper = montar();
+      await flushPromises();
+      aba(true);
+      vi.advanceTimersByTime(INTERVALO_DA_CONSULTA);
+      wrapper.unmount();
+      aba(false);
+      await flushPromises();
+
+      expect(WahaInboxAPI.status).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('troca de caixa: para a antiga, consulta a nova e some com a faixa', async () => {

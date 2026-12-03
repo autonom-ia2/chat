@@ -16,6 +16,7 @@ class Waha::Conexoes::PorQuemGerencia
   # depois de o motor voltar, a caixa boa ainda aparece parada, e reiniciar mantém o login. Sem login, ela volta com o QR Code.
   # Sem resposta do motor, nada é pedido a ele. A conferência vem antes de tudo, e a recusa não mexe no pedido do membro em andamento.
   def reconectar!(user, sem_ver: false)
+    Waha::Conexoes::SemResposta.esquecer(@sessao)
     Waha::Conexoes::SessaoDaCaixa.new(@inbox.channel, client: @client).conferir!
     return if sem_ver && DE_PE.include?(@client.get_session(@sessao, **Waha::Client::LIMITE_DA_SESSAO).to_h['status'])
 

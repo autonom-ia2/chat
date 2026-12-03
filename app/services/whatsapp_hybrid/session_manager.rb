@@ -48,8 +48,8 @@ class WhatsappHybrid::SessionManager
   # Consulta o motor e grava estado + número conectado. Retorna o estado público.
   # sync_proxy: false no envio de mensagem — pôr o proxy reinicia a sessão e derrubaria o próprio envio.
   # Pausada: só lê. Gravar a configuração reinicia a sessão no motor e desfaria a pausa.
-  def refresh!(sync_proxy: true)
-    remote = fetch_remote
+  # remote: a sessão que quem chama já leu (a aba, com limite de tela: #3388).
+  def refresh!(sync_proxy: true, remote: fetch_remote)
     sync_remote_config!(remote, proxy_mode: sync_proxy ? :refresh : :skip) unless connection.paused?
     status = STATUS_MAP.fetch(remote['status'].to_s, remote.blank? ? 'disconnected' : 'connecting')
     phone = remote.dig('me', 'id').to_s.split('@').first.to_s.delete('^0-9').presence
