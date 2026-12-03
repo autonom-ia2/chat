@@ -259,3 +259,5 @@ const animationClasses = computed(() => {
     </slot>
   </button>
 </template>
+
+<!-- ensaio do #3381, nunca vai para a main -->
