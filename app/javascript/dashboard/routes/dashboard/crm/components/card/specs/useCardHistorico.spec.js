@@ -47,6 +47,13 @@ describe('useCardHistorico — texto de cada evento', () => {
       );
       expect(describeActivity(outro).detail).toBe('');
     });
+    const lembrete = activity(3, 'follow_up_canceled', {
+      title: 'Progress update',
+      reason: 'whatsapp_group',
+    });
+    expect(describeActivity(lembrete).detail).toBe(
+      'Progress update · In a WhatsApp group, the assistant does not send messages'
+    );
   });
 
   it('never shows the raw provider error of a failed follow-up', () => {

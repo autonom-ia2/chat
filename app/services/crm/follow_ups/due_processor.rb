@@ -1,7 +1,6 @@
 class Crm::FollowUps::DueProcessor
   # Lembrete de Atender sem a quem mandar (#1498): cancela calado, sem aviso na tela a cada lembrete.
-  SEM_DESTINO = [Crm::FollowUps::MessageSender::OPTED_OUT_REASON, Crm::FollowUps::MessageSender::GROUP_REASON,
-                 'contact_disabled', 'card_archived', 'no_conversation'].freeze
+  SEM_DESTINO = [Crm::FollowUps::MessageSender::OPTED_OUT_REASON, 'contact_disabled', 'card_archived', 'no_conversation'].freeze
 
   def initialize(now: Time.current)
     @now = now
@@ -123,6 +122,15 @@ class Crm::FollowUps::DueProcessor
       Crm::Ai::Config.pipeline_callback_enabled?(follow_up.card.pipeline)
   end
 
+  def lembrete_em_grupo?(follow_up)
+    service_reminder?(follow_up) && Crm::WhatsappGroupDetector.group_conversation?(follow_up.conversation)
+  end
+
+  def cancelar_lembrete_em_grupo(follow_up)
+    Crm::FollowUps::LembreteEmGrupo.cancelar(follow_up, now: @now)
+    finalize_follow_up(follow_up)
+  end
+
   # Lembrete de Atender que deixou de valer (card fechou, mudou de etapa, vencimento ou interruptor mudou) não sai.
   def cancel_obsolete_service_reminder(follow_up, reason = 'no_longer_due')
     follow_up.update!(status: :canceled, canceled_at: @now,
@@ -144,6 +152,8 @@ class Crm::FollowUps::DueProcessor
     # disabled callbacks, leave the row pending (do nothing) so it resumes if
     # re-enabled — never dispatch the runner (which would spend an AI call).
     return unless ai_callback_enabled?(follow_up)
+    return cancelar_lembrete_em_grupo(follow_up) if lembrete_em_grupo?(follow_up)
+
     if service_reminder?(follow_up) && !Crm::FollowUps::ServiceReminderScheduler.wanted?(follow_up, now: @now)
       return cancel_obsolete_service_reminder(follow_up)
     end

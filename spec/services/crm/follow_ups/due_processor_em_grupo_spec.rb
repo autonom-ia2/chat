@@ -127,16 +127,21 @@ RSpec.describe Crm::FollowUps::DueProcessor do
 
     before { allow(Crm::FollowUps::ServiceReminderScheduler).to receive(:wanted?).and_return(true) }
 
-    it 'no grupo, é cancelado com o motivo, sem chamar a IA e sem enviar' do
+    it 'no grupo, é cancelado uma vez, com o motivo no card e nada pendente, sem chamar a IA e sem enviar' do
       card = card_com(grupo)
       follow_up = agendado(card, lembrete)
+      card.update!(next_follow_up_at: follow_up.due_at)
 
+      processar
       processar
 
       expect(Crm::Ai::FollowUpComposer).not_to have_received(:new)
       expect(enviadas(card)).to be_empty
       expect(follow_up.reload).to be_canceled
       expect(follow_up.metadata['canceled_reason']).to eq('whatsapp_group')
+      expect(card.activities.where(event_type: 'follow_up_canceled').sole.payload)
+        .to include('reason' => 'whatsapp_group', 'title' => follow_up.title)
+      expect(card.reload).to have_attributes(status: 'open', next_follow_up_at: nil)
     end
 
     it 'na conversa individual, a IA escreve e a mensagem sai' do

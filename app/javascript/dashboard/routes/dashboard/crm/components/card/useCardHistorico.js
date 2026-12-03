@@ -456,7 +456,12 @@ export const useCardHistorico = ({
     if (entrada) return entrada;
     // #3337: o retorno da IA que não saiu porque a conversa é de grupo.
     if (activity.payload?.reason === 'whatsapp_group')
-      return detalhe('ACTIVITY_DETAIL_FOLLOW_UP_GROUP');
+      return [
+        activity.payload?.title,
+        detalhe('ACTIVITY_DETAIL_FOLLOW_UP_GROUP'),
+      ]
+        .filter(Boolean)
+        .join(' · ');
     switch (activity.event_type) {
       case 'move':
       case 'ai_auto_moved':
