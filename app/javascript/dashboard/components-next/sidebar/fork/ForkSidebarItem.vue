@@ -6,6 +6,7 @@ import { folhasDe } from '../forkSidebarMenu';
 import ForkContador from './ForkContador.vue';
 import ForkSidebarFolha from './ForkSidebarFolha.vue';
 import ForkSidebarSubgrupo from './ForkSidebarSubgrupo.vue';
+import SinalDoWhatsapp from './SinalDoWhatsapp.vue';
 
 // Um item do menu novo (#1617), aberto: ícone, nome, contagem ou pendência e, quando tem filhos, a lista dele.
 // Clicar num item com filhos abre a lista e já leva à primeira tela, como o menu de sempre.
@@ -133,7 +134,12 @@ const classesDoIcone = computed(() => {
           :class="classesDoIcone"
           aria-hidden="true"
         />
-        <span class="flex-1 min-w-0 truncate">{{ item.label }}</span>
+        <span class="flex-1 min-w-0">
+          <span class="block truncate">{{ item.label }}</span>
+          <SinalDoWhatsapp
+            v-if="item.name === 'Conversation' && !mostraFilhos"
+          />
+        </span>
         <ForkContador :numero="contagem" :classes="tema.contador" />
         <span
           class="i-lucide-chevron-down size-4 shrink-0 opacity-70 transition-transform duration-150 motion-reduce:transition-none"

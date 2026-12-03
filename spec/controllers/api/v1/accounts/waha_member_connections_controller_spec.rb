@@ -20,6 +20,7 @@ RSpec.describe 'Reconexão pelo membro da caixa', type: :request do
   end
 
   def cair!(status = 'STOPPED', **login)
+    caixa
     conferir!
     motor.mudar!(numero, status, **login)
   end

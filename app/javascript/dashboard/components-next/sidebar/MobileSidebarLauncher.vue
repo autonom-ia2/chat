@@ -1,9 +1,12 @@
 <script setup>
 import { computed, ref } from 'vue';
+import { useI18n } from 'vue-i18n';
 import Button from 'dashboard/components-next/button/Button.vue';
 import ButtonGroup from 'dashboard/components-next/buttonGroup/ButtonGroup.vue';
 import { useEscondeAoRolar } from './useEscondeAoRolar';
 import { useTelaDeConversa } from './useTelaDeConversa';
+import SinalDoWhatsapp from './fork/SinalDoWhatsapp.vue';
+import { useWhatsappCaido } from 'dashboard/components-next/conversa-canal/faixa-whatsapp/useWhatsappCaido';
 
 const props = defineProps({
   isMobileSidebarOpen: {
@@ -20,6 +23,10 @@ const isConversationRoute = useTelaDeConversa();
 const launcher = ref(null);
 const { rolando } = useEscondeAoRolar(launcher);
 const escondido = computed(() => rolando.value && !props.isMobileSidebarOpen);
+
+// #3326: com o menu fechado, o sinal de WhatsApp desconectado fica neste botão.
+const { t } = useI18n();
+const { temCaixaFora } = useWhatsappCaido();
 
 const toggleSidebar = () => {
   emit('toggle');
@@ -47,9 +54,19 @@ const toggleSidebar = () => {
         no-animation
         class="!rounded-full !bg-n-solid-3 dark:!bg-n-alpha-2 !text-n-slate-12 text-xl transition-all duration-200 ease-out hover:brightness-110"
         lg
+        :aria-label="
+          temCaixaFora
+            ? t('CONVERSA_CANAL.WHATSAPP_CAIU.ABRIR_MENU_COM_AVISO')
+            : t('CONVERSA_CANAL.WHATSAPP_CAIU.ABRIR_MENU')
+        "
         @click="toggleSidebar"
       />
     </ButtonGroup>
+    <SinalDoWhatsapp
+      v-if="!isMobileSidebarOpen"
+      ponto
+      class="!top-0 !end-0 !size-5"
+    />
   </div>
   <template v-else />
 </template>

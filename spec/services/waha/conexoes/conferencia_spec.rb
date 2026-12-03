@@ -10,9 +10,13 @@ describe Waha::Conexoes::Conferencia do
   let!(:membro) { membro_da(caixa, name: 'Bruno') }
   let(:numero) { '5511900000001' }
   let(:avisos) { Notification.where(notification_type: 'whatsapp_conexao').order(:id) }
-  let(:emails) { ActiveJob::Base.queue_adapter.enqueued_jobs.select { |job| job['job_class'] == 'ActionMailer::MailDeliveryJob' } }
 
   before { travel_to(Time.zone.parse('2026-12-02 17:05:00 UTC')) }
+
+  # Lido a cada chamada, e não uma vez só por teste.
+  def emails
+    ActiveJob::Base.queue_adapter.enqueued_jobs.select { |job| job['job_class'] == 'ActionMailer::MailDeliveryJob' }
+  end
 
   def dez_minutos_depois
     travel(10.minutes)

@@ -16,11 +16,18 @@ vi.mock('vue-i18n', () => ({
   }),
 }));
 
-const KEY = 'INBOX_MGMT.WAHA_CONNECTION';
+const push = vi.fn();
+vi.mock('vue-router', () => ({
+  useRouter: () => ({ push }),
+  useRoute: () => ({ params: { accountId: '1' } }),
+}));
 
-const mountPage = () =>
+const KEY = 'INBOX_MGMT.WAHA_CONNECTION';
+const TELA = 'CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO';
+
+const mountPage = (props = {}) =>
   mount(ConnectionPage, {
-    props: { inbox: { id: 7, name: 'Comercial' } },
+    props: { inbox: { id: 7, name: 'Comercial' }, ...props },
     global: {
       stubs: {
         NextButton: {
@@ -52,7 +59,7 @@ describe('ConnectionPage (WhatsApp via QR)', () => {
 
     expect(wrapper.find('img').attributes('src')).toContain('code-1');
     expect(wrapper.text()).toContain(`${KEY}.TIME_LEFT|2:40`);
-    expect(wrapper.text()).not.toContain(`${KEY}.EXPIRED_TITLE`);
+    expect(wrapper.text()).not.toContain(`${TELA}.VENCEU`);
   });
 
   it('counts the next QR as a later code in the pairing window', async () => {
@@ -75,7 +82,7 @@ describe('ConnectionPage (WhatsApp via QR)', () => {
     const wrapper = mountPage();
     await flushPromises();
 
-    expect(wrapper.text()).toContain(`${KEY}.EXPIRED_TITLE`);
+    expect(wrapper.text()).toContain(`${TELA}.VENCEU`);
     expect(wrapper.find('img').exists()).toBe(false);
 
     const buttons = wrapper.findAll('button');
@@ -115,8 +122,10 @@ describe('ConnectionPage (WhatsApp via QR)', () => {
     const wrapper = mountPage();
     await flushPromises();
 
-    expect(wrapper.text()).toContain(`${KEY}.DISCONNECTED_TITLE`);
-    expect(wrapper.text()).not.toContain(`${KEY}.EXPIRED_TITLE`);
+    expect(wrapper.text()).toContain(
+      'CONVERSA_CANAL.WHATSAPP_CAIU.DESCONECTADO'
+    );
+    expect(wrapper.text()).not.toContain(`${TELA}.VENCEU`);
   });
 
   it('ignores a poll answer that arrives after a newer one', async () => {
@@ -137,7 +146,196 @@ describe('ConnectionPage (WhatsApp via QR)', () => {
     answerOld({ data: { status: 'failed', phone: '', qr: null } });
     await flushPromises();
 
-    expect(wrapper.text()).not.toContain(`${KEY}.EXPIRED_TITLE`);
+    expect(wrapper.text()).not.toContain(`${TELA}.VENCEU`);
     expect(wrapper.find('img').attributes('src')).toContain('code-new');
+  });
+
+  describe('#3326: a caixa que caiu', () => {
+    const FORA = {
+      id: 7,
+      name: 'Comercial',
+      waha_phone_number: '+5511900000003',
+      waha_desconectada: true,
+      waha_desconectada_desde: 1796230000,
+    };
+    const voltaDepoisDeCair = async (props, conectada = {}) => {
+      connectionReturns({ status: 'disconnected', phone: '', qr: null });
+      const wrapper = mountPage(props);
+      await flushPromises();
+      connectionReturns({
+        status: 'connected',
+        connected: true,
+        phone: '5511900000003',
+        ...conectada,
+      });
+      await vi.advanceTimersByTimeAsync(3000);
+      return wrapper;
+    };
+
+    it('diz que está verificando até a primeira resposta', async () => {
+      WahaInboxAPI.connection.mockReturnValue(new Promise(() => {}));
+      const wrapper = mountPage();
+      await flushPromises();
+
+      expect(wrapper.text()).toContain(`${TELA}.VERIFICANDO`);
+      expect(wrapper.text()).not.toContain(`${TELA}.SEM_RESPOSTA`);
+    });
+
+    it.each([
+      [
+        'o motor não respondeu',
+        () => connectionReturns({ status: 'unknown', phone: '' }),
+      ],
+      [
+        'a consulta falhou',
+        () => WahaInboxAPI.connection.mockRejectedValue(new Error('rede')),
+      ],
+    ])('%s: diz que não deu para ver e não oferece botão', async (_, cai) => {
+      cai();
+      const wrapper = mountPage();
+      await flushPromises();
+
+      expect(wrapper.text()).toContain(`${TELA}.SEM_RESPOSTA`);
+      expect(wrapper.findAll('button')).toHaveLength(0);
+    });
+
+    it('voltou: comemora e leva às conversas da caixa', async () => {
+      const wrapper = await voltaDepoisDeCair({ inbox: FORA });
+
+      expect(wrapper.find('[data-conexao="pronto"]').text()).toContain(
+        `${TELA}.PRONTO_AJUDA`
+      );
+      await wrapper.get('button').trigger('click');
+      expect(push).toHaveBeenCalledWith({
+        name: 'inbox_dashboard',
+        params: { accountId: '1', inbox_id: 7 },
+      });
+    });
+
+    it('caixa nunca vista conectada: não fala em reconectar nem no que chegou', async () => {
+      const inbox = { ...FORA, waha_desconectada_desde: null };
+      connectionReturns({ status: 'disconnected', phone: '', qr: null });
+      const wrapper = mountPage({ inbox });
+      await flushPromises();
+      expect(wrapper.text()).toContain(
+        'CONVERSA_CANAL.WHATSAPP_CAIU.NAO_CONECTADO'
+      );
+
+      const volta = await voltaDepoisDeCair({ inbox });
+      expect(volta.text()).toContain(`${TELA}.PRONTO_PRIMEIRA`);
+      expect(volta.text()).not.toContain(`${TELA}.PRONTO_AJUDA`);
+    });
+
+    it('conectou outro número: só avisa, sem comemorar', async () => {
+      const wrapper = await voltaDepoisDeCair(
+        { inbox: FORA },
+        {
+          phone: '5511900000099',
+          wrong_phone: true,
+          inbox_phone: '5511900000003',
+        }
+      );
+
+      expect(wrapper.find('[data-conexao="outro-numero"]').exists()).toBe(true);
+      expect(wrapper.find('[data-conexao="pronto"]').exists()).toBe(false);
+      expect(WahaInboxAPI.reconnect).not.toHaveBeenCalled();
+    });
+
+    it('outro número pela tela do convite: "Conectar o celular certo" volta a consultar até o QR Code aparecer', async () => {
+      const api = {
+        connection: vi.fn().mockResolvedValue({
+          data: {
+            status: 'connected',
+            connected: true,
+            phone: '5511900000099',
+            wrong_phone: true,
+            inbox_phone: '5511900000003',
+          },
+        }),
+        reconnect: vi.fn().mockResolvedValue({ data: {} }),
+      };
+      const wrapper = mountPage({ inbox: FORA, api });
+      await flushPromises();
+      api.connection.mockResolvedValue({
+        data: { status: 'connecting', phone: '', qr: null },
+      });
+      await wrapper.get('button').trigger('click');
+      await flushPromises();
+      expect(api.reconnect).toHaveBeenCalledWith(7);
+
+      api.connection.mockResolvedValue({
+        data: { status: 'awaiting_scan', phone: '', qr: 'code-9' },
+      });
+      await vi.advanceTimersByTimeAsync(3000);
+      expect(wrapper.find('img').attributes('src')).toContain('code-9');
+    });
+
+    it('celular errado: diz que não é o da caixa e mostra outro QR Code', async () => {
+      connectionReturns({
+        status: 'disconnected',
+        phone: '5511900000003',
+        qr: null,
+        wrong_phone: true,
+      });
+      WahaInboxAPI.reconnect.mockResolvedValue({ data: {} });
+      const wrapper = mountPage({ inbox: FORA });
+      await flushPromises();
+
+      expect(wrapper.find('[data-conexao="celular-errado"]').text()).toContain(
+        `${TELA}.ERRADO`
+      );
+      connectionReturns({
+        status: 'awaiting_scan',
+        phone: '',
+        qr: 'code-2',
+        wrong_phone: false,
+      });
+      await wrapper.get('button').trigger('click');
+      await flushPromises();
+
+      expect(WahaInboxAPI.reconnect).toHaveBeenCalledWith(7);
+      expect(wrapper.find('[data-conexao="celular-errado"]').exists()).toBe(
+        false
+      );
+      expect(wrapper.find('img').attributes('src')).toContain('code-2');
+    });
+
+    it('não deu para mostrar o QR Code: diz o que fazer e deixa tentar de novo', async () => {
+      connectionReturns({ status: 'disconnected', phone: '', qr: null });
+      WahaInboxAPI.reconnect.mockRejectedValue(new Error('422'));
+      const wrapper = mountPage({ inbox: FORA });
+      await flushPromises();
+      await wrapper.get('button').trigger('click');
+      await flushPromises();
+
+      expect(wrapper.get('[role="alert"]').text()).toBe(`${TELA}.NAO_DEU`);
+      expect(wrapper.findAll('button')).toHaveLength(1);
+    });
+
+    it('código lido: tira o QR Code da tela enquanto termina de conectar', async () => {
+      connectionReturns({ status: 'awaiting_scan', phone: '', qr: 'code-1' });
+      const wrapper = mountPage({ inbox: FORA });
+      await flushPromises();
+      connectionReturns({ status: 'connecting', phone: '', qr: null });
+      await vi.advanceTimersByTimeAsync(3000);
+
+      expect(wrapper.text()).toContain(`${TELA}.CONECTANDO`);
+      expect(wrapper.find('img').exists()).toBe(false);
+    });
+
+    it('com a API do convite ou do membro, usa a dela e para de consultar quando conecta', async () => {
+      const api = {
+        connection: vi.fn().mockResolvedValue({
+          data: { status: 'connected', connected: true, phone: '' },
+        }),
+        reconnect: vi.fn(),
+      };
+      mountPage({ inbox: FORA, api });
+      await flushPromises();
+      await vi.advanceTimersByTimeAsync(9000);
+
+      expect(api.connection).toHaveBeenCalledTimes(1);
+      expect(WahaInboxAPI.connection).not.toHaveBeenCalled();
+    });
   });
 });

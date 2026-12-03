@@ -296,7 +296,7 @@
     "CONTACT_SUPPORT": "Contate o suporte",
     "SELECTOR_SUBTITLE": "Selecione uma conta da lista a seguir",
     "PROFILE_SETTINGS": "Configurações do perfil",
-    "INVITE_CONNECTION": "Status da conexão",
+    "INVITE_CONNECTION": "Conexão do WhatsApp",
     "YEAR_IN_REVIEW": "Retrospectiva do ano",
     "KEYBOARD_SHORTCUTS": "Atalhos do teclado",
     "APPEARANCE": "Alterar tema",
@@ -304,13 +304,6 @@
     "DOCS": "Central de ajuda",
     "CHANGELOG": "Notas de versão",
     "LOGOUT": "Encerrar sessão"
-  },
-  "AUTONOMIA": {
-    "INVITE_CONNECTION": {
-      "TITLE": "Status da conexão",
-      "DESCRIPTION": "Conecte a caixa de entrada criada para você escaneando o QR Code pelo WhatsApp.",
-      "EMPTY": "Nenhuma caixa de entrada criada por convite está vinculada ao seu usuário."
-    }
   },
   "APP_GLOBAL": {
     "TRIAL_MESSAGE": "dias de teste restantes.",
