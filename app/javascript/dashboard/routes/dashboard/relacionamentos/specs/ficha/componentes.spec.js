@@ -863,6 +863,21 @@ describe('SecaoConversas', () => {
     expect(w.text()).toContain('CONVERSAS.VER_TODAS');
   });
 
+  // #3330 — o trecho sai como na lista de conversas, sem os sinais da formatação.
+  it.each([
+    ['*Reagiu com* 👍', 'Reagiu com 👍'],
+    ['**Oi**, _tudo_ bem?', 'Oi, tudo bem?'],
+    ['2 * 3 = 6 e snake_case', '2 * 3 = 6 e snake_case'],
+    ['Preço < 10 & > 5', 'Preço < 10 & > 5'],
+    ['', 'RELACIONAMENTOS_FICHA.CONVERSAS.SEM_TRECHO'],
+    [null, 'RELACIONAMENTOS_FICHA.CONVERSAS.SEM_TRECHO'],
+  ])('o trecho %j aparece como %j', (trecho, esperado) => {
+    const w = mount(SecaoConversas, {
+      props: { conversas: [{ ...conversa(1), trecho }], agora: AGORA },
+    });
+    expect(w.findAll('li span.block')[1].text()).toBe(esperado);
+  });
+
   it('com `podeVerTodas`, Ver todas emite', async () => {
     const w = mount(SecaoConversas, {
       props: { conversas: [conversa(1)], agora: AGORA, podeVerTodas: true },

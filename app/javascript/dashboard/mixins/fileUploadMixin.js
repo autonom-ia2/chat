@@ -75,8 +75,8 @@ export default {
         return;
       }
 
-      // #3356: a conversa aberta agora, não a de quando a subida terminar.
-      const { visita } = this;
+      // #3356: a conversa (e o modo) de agora, não os de quando a subida terminar.
+      const { visita, effectiveReplyMode: modo } = this;
       const conversaId = this.currentChat.id;
       const upload = new DirectUpload(
         file.file,
@@ -99,7 +99,7 @@ export default {
         } else if (error) {
           useAlert(error);
         } else {
-          this.attachFile({ file, blob, visita, conversaId });
+          this.attachFile({ file, blob, visita, conversaId, modo });
         }
       });
     },

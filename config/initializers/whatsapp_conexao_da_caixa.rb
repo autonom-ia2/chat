@@ -6,6 +6,8 @@
 Rails.application.config.to_prepare do
   WebhookJob.prepend(Waha::Conexoes::EnvioSuspenso) unless WebhookJob <= Waha::Conexoes::EnvioSuspenso
 
+  WebhookListener.prepend(Waha::Conexoes::SoReenvioPedido) unless WebhookListener <= Waha::Conexoes::SoReenvioPedido
+
   mensagens = Api::V1::Accounts::Conversations::MessagesController
   mensagens.prepend(Waha::Conexoes::Reenvio) unless mensagens <= Waha::Conexoes::Reenvio
 end
