@@ -225,6 +225,8 @@ describe('CuidarDono com a IA escrevendo (#2458)', () => {
         tom: 'mais formal',
       },
       quem: QUEM,
+      entrega: { delivery: 'direct', button: null, file: null },
+      ligar: true,
     });
   });
 

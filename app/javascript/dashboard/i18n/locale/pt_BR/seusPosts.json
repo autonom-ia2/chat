@@ -256,7 +256,8 @@
         "TEXT_SOON": "Se você ligar, eu respondo no comentário. No privado ainda não: falta a Meta liberar o Messenger nesta Página.",
         "LOADING": "Estou lendo os comentários…",
         "NEEDS_PERMISSION": "Para eu dizer o que tem nos comentários, preciso do acesso a eles.",
-        "UNAVAILABLE": "Não consegui ler os comentários agora."
+        "UNAVAILABLE": "Não consegui ler os comentários agora.",
+        "FOLLOWERS": "Se você quiser, só recebe quem te segue."
       },
       "CARE_ON": {
         "PAUSE": "Pausar",

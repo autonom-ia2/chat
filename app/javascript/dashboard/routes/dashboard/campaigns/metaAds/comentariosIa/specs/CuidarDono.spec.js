@@ -98,6 +98,7 @@ describe('CuidarDono (#2212)', () => {
     chaves.faltam = [];
     rota.params = {};
     rota.query = {};
+    sessionStorage.clear();
   });
   afterEach(() => {
     montadas.splice(0).forEach(wrapper => wrapper.unmount());
@@ -899,6 +900,8 @@ describe('CuidarDono (#2212)', () => {
           phrase: 'Já te chamei!',
           escrita: { temas: [], ...semEscrita },
           quem: quem(),
+          entrega: { delivery: 'direct', button: null, file: null },
+          ligar: true,
         },
       ],
     ]);

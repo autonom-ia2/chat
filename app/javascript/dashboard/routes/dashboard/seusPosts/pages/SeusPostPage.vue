@@ -437,12 +437,18 @@ const esperam = computed(() => oQueTem.value?.waiting || 0);
 const cabemNoPrivado = computed(() => oQueTem.value?.private_window || 0);
 // O que o botão de cuidar faz, logo abaixo dele. Sem comentário que ainda cabe no privado, a frase não oferece
 // responder "as que já estão aqui".
-const textoDoCuidar = computed(() => {
-  if (!privadoLiberado.value) return t('SEUS_POSTS.POST.CARE_OFFER.TEXT_SOON');
+const oQueEuFaco = computed(() => {
   if (cabemNoPrivado.value) return t('SEUS_POSTS.POST.CARE_OFFER.TEXT');
   return esperam.value
     ? t('SEUS_POSTS.POST.CARE_OFFER.TEXT_ONLY_NEW')
     : t('SEUS_POSTS.POST.CARE_OFFER.TEXT_FUTURE');
+});
+// Só no Instagram dá para ver quem segue.
+const textoDoCuidar = computed(() => {
+  if (!privadoLiberado.value) return t('SEUS_POSTS.POST.CARE_OFFER.TEXT_SOON');
+  return rede.value === 'instagram'
+    ? `${oQueEuFaco.value} ${t('SEUS_POSTS.POST.CARE_OFFER.FOLLOWERS')}`
+    : oQueEuFaco.value;
 });
 const resumoPronto = computed(() => oQueTem.value?.status === 'ready');
 

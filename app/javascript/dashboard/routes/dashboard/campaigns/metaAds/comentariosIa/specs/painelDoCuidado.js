@@ -1,5 +1,5 @@
 // O Painel do servidor como chega à tela (contrato: docs/audit/2026-10-30-2212-contrato-api.md), com a Ana respondendo na
-// caixa. Cada teste muda só o que importa para ele.
+// caixa. Cada teste muda só o que importa para ele. Sem `follow_available` (a Página), não há o passo de seguir.
 export const ANA = {
   id: 3,
   name: 'Ana',
@@ -42,5 +42,11 @@ export const painelDoCuidado = (extra = {}) => ({
   temas: [],
   assunto_proibido: '',
   tom: '',
+  follow_available: false,
+  delivery: null,
+  invite_text: '',
+  path_texts: {},
+  button: null,
+  file: null,
   ...extra,
 });

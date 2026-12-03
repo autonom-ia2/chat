@@ -1,0 +1,61 @@
+// "Só quem me segue": a pessoa comenta, toca no botão, segue e recebe. Os textos do caminho começam prontos, no idioma
+// da tela, e o dono muda se quiser. O botão da mensagem final abre um link do dono.
+export const DIRETO = 'direct';
+export const SO_SEGUIDOR = 'followers';
+// Todo mundo que pede recebe, com um convite para seguir: nada é exigido.
+export const CONVITE = 'invite';
+// Os limites da mensagem com botão da Meta, em letras: o nome do botão e o texto (Crm::EntregaDoPrivado no servidor).
+export const BOTAO_LIMIT = 20;
+export const TEXTO_COM_BOTAO_LIMIT = 640;
+// A resposta no comentário e o convite: uma frase curta.
+export const FRASE_LIMIT = 120;
+export const longoParaBotao = texto =>
+  [...texto.trim()].length > TEXTO_COM_BOTAO_LIMIT;
+export const TEXTOS = [
+  'opening',
+  'opening_button',
+  'ask',
+  'ask_button',
+  'not_yet',
+];
+
+const LINK_LIMIT = 2000;
+// "studioacme.com.br/catalogo" vale como link: quem cola sem o https:// não vê erro. null quando não é um endereço.
+export const enderecoDoLink = texto => {
+  const limpo = texto.trim();
+  if (!limpo || limpo.includes(' ')) return null;
+  try {
+    const url = new URL(limpo.includes('://') ? limpo : `https://${limpo}`);
+    const site = ['http:', 'https:'].includes(url.protocol);
+    const cabe = url.href.length <= LINK_LIMIT;
+    return site && cabe && url.hostname.includes('.') ? url.href : null;
+  } catch {
+    return null;
+  }
+};
+
+// O arquivo do dono pode ser de qualquer tipo. Foto, vídeo, áudio e PDF a Meta mostra dentro da conversa, até um
+// tamanho; os outros (Word, Excel, zip) e os maiores a pessoa abre por um botão. O primeiro privado de um comentário é
+// uma mensagem só: ali o arquivo vai sempre no botão (`direto`).
+export const ARQUIVO_LIMIT_MB = 40;
+const MB = 1024 * 1024;
+const NA_CONVERSA = {
+  image: { ate: 8 * MB, tipos: ['image/png', 'image/jpeg'] },
+  video: {
+    ate: 25 * MB,
+    tipos: ['video/mp4', 'video/ogg', 'video/quicktime', 'video/webm'],
+  },
+  audio: {
+    ate: 25 * MB,
+    tipos: ['audio/aac', 'audio/mp4', 'audio/x-m4a', 'audio/wav'],
+  },
+  pdf: { ate: 25 * MB, tipos: ['application/pdf'] },
+};
+export const arquivoGrande = arquivo => arquivo.size > ARQUIVO_LIMIT_MB * MB;
+export const comoOArquivoChega = (arquivo, direto) => {
+  if (direto) return 'button';
+  const achado = Object.entries(NA_CONVERSA).find(
+    ([, { ate, tipos }]) => tipos.includes(arquivo.type) && arquivo.size <= ate
+  );
+  return achado ? achado[0] : 'button';
+};

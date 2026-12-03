@@ -1,10 +1,13 @@
 <script setup>
-// Um cartão de escolha com o caminho da pessoa em etapas. Dá para marcar mais de um.
+// Um cartão de escolha com o caminho da pessoa em etapas. `tipo` checkbox (pode marcar mais de um) ou radio (uma escolha);
+// quem usa cuida do grupo e do teclado.
 defineProps({
+  tipo: { type: String, default: 'checkbox' },
   marcado: { type: Boolean, required: true },
   icone: { type: String, required: true },
   titulo: { type: String, required: true },
   texto: { type: String, required: true },
+  selo: { type: String, default: '' },
   // [{ icon, label }]
   caminho: { type: Array, required: true },
 });
@@ -13,7 +16,7 @@ defineProps({
 <template>
   <button
     type="button"
-    role="checkbox"
+    :role="tipo"
     :aria-checked="marcado"
     class="group flex w-full flex-col gap-4 rounded-2xl border-0 p-4 text-start ring-inset transition focus-visible:outline-none disabled:cursor-not-allowed disabled:!opacity-100 disabled:hover:bg-n-solid-1 focus-visible:ring-2 focus-visible:ring-n-brand sm:p-5"
     :class="
@@ -33,18 +36,27 @@ defineProps({
         <span class="size-5" :class="icone" />
       </span>
       <span class="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span class="text-base font-semibold text-n-slate-12">{{
-          titulo
-        }}</span>
+        <span class="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span class="text-base font-semibold text-n-slate-12">
+            {{ titulo }}
+          </span>
+          <span
+            v-if="selo"
+            class="rounded-full bg-n-teal-3 px-2 py-0.5 text-xs font-semibold text-n-teal-11"
+          >
+            {{ selo }}
+          </span>
+        </span>
         <span class="text-sm leading-6 text-n-slate-11">{{ texto }}</span>
       </span>
       <span
-        class="mt-1 flex size-5 shrink-0 items-center justify-center rounded-md group-disabled:opacity-60"
-        :class="
+        class="mt-1 flex size-5 shrink-0 items-center justify-center group-disabled:opacity-60"
+        :class="[
+          tipo === 'radio' ? 'rounded-full' : 'rounded-md',
           marcado
             ? 'bg-n-blue-9 text-white'
-            : 'ring-2 ring-inset ring-n-slate-7'
-        "
+            : 'ring-2 ring-inset ring-n-slate-7',
+        ]"
         aria-hidden="true"
       >
         <span v-if="marcado" class="i-lucide-check size-3" />

@@ -117,6 +117,7 @@ describe('CuidarComentarios (#2212)', () => {
       status: 'on',
       escrita: { temas: [], assuntoProibido: '', tom: '' },
       quem: { modes: ['private'], agent_id: null },
+      entrega: { delivery: 'direct', button: null, file: null },
     });
     expect(wrapper.find('[data-ia-on]').exists()).toBe(true);
     expect(wrapper.find('[data-ia-started]').text()).toContain(
@@ -199,6 +200,7 @@ describe('CuidarComentarios (#2212)', () => {
       'invalid_agent',
       'Este agente não pode responder agora. Volte ao primeiro passo e escolha outro.',
     ],
+    [422, 'invalid_file', 'Não consegui enviar o arquivo. Tente de novo.'],
     [500, null, 'Não consegui guardar agora. Tente de novo.'],
   ])(
     'ligar que falha com %s %s diz o porquê',
@@ -587,6 +589,124 @@ describe('CuidarComentarios (#2212)', () => {
       expect(replace).toHaveBeenCalledWith({
         query: { perfil: 'instagram-7' },
       });
+    });
+  });
+
+  // #3314: o botão do fim diz o que acontece com o post pausado.
+  describe('mudar um post pausado', () => {
+    const irAoFim = async () => {
+      ComentariosIaAPI.getCuidado.mockResolvedValue({
+        data: painel({ care: 'paused', message: 'Oi!', para_quem: 'Todos' }),
+      });
+      ComentariosIaAPI.previa.mockResolvedValue({ data: null });
+      ComentariosIaAPI.saveCuidado.mockImplementation((_, { status }) =>
+        Promise.resolve({ data: painel({ care: status }) })
+      );
+      const wrapper = await montar();
+      await wrapper.find('[data-ia-change]').trigger('click');
+      await wrapper.find('[data-ia-dono-next]').trigger('click');
+      await wrapper.find('[data-ia-dono-next]').trigger('click');
+      await flushPromises();
+      return wrapper;
+    };
+
+    it.each([
+      ['data-ia-dono-start', 'Guardar e voltar a cuidar', 'on', 'voltei'],
+      [
+        'data-ia-dono-guardar-pausado',
+        'Guardar e deixar pausado',
+        'paused',
+        'guardei as mudanças',
+      ],
+    ])('%s: "%s" deixa %s', async (botao, rotulo, status, aviso) => {
+      const wrapper = await irAoFim();
+      expect(wrapper.find(`[${botao}]`).text()).toBe(rotulo);
+
+      await wrapper.find(`[${botao}]`).trigger('click');
+      await flushPromises();
+
+      expect(ComentariosIaAPI.saveCuidado.mock.lastCall[1].status).toBe(status);
+      expect(useAlert).toHaveBeenCalledWith(expect.stringContaining(aviso));
+      expect(wrapper.find('[data-ia-on]').attributes('data-ia-care')).toBe(
+        status
+      );
+    });
+  });
+
+  // #3306: o post ligado que só manda para quem segue.
+  describe('ligado só para quem segue', () => {
+    const ligado = (extra = {}) =>
+      painel({
+        care: 'on',
+        modes: ['comment', 'private'],
+        delivery: 'followers',
+        follow_available: true,
+        results: {
+          sent: 41,
+          replied: 3,
+          public: 0,
+          skipped: 0,
+          path: { asked: 41, tapped: 33, received: 29, new_followers: 18 },
+        },
+        ...extra,
+      });
+
+    it('mostra os seguidores novos e onde cada pessoa está no caminho', async () => {
+      ComentariosIaAPI.getCuidado.mockResolvedValue({ data: ligado() });
+      const wrapper = await montar();
+
+      const resultado = wrapper.find('[data-ia-caminho-resultado]').text();
+      expect(resultado).toContain('18 pessoas novas te seguindo');
+      expect(resultado).toContain('4 pessoas tocaram e ainda não receberam');
+      expect(wrapper.find('[data-ia-result]').exists()).toBe(false);
+      expect(
+        wrapper.findAll('[data-ia-badge-modo]').map(selo => selo.text())
+      ).toEqual(['Respondo no comentário', 'Só mando para quem te segue']);
+    });
+
+    it('sem seguidor novo, diz quantas receberam, sem prometer seguidor', async () => {
+      ComentariosIaAPI.getCuidado.mockResolvedValue({
+        data: ligado({
+          results: {
+            sent: 5,
+            path: { asked: 5, tapped: 2, received: 2, new_followers: 0 },
+          },
+        }),
+      });
+      const wrapper = await montar();
+
+      const resultado = wrapper.find('[data-ia-caminho-resultado]').text();
+      expect(resultado).toContain('2 pessoas receberam a sua mensagem');
+      expect(resultado).not.toContain('te seguindo');
+    });
+
+    it('os antigos: a pergunta diz que vai o botão antes da mensagem', async () => {
+      ComentariosIaAPI.getCuidado.mockResolvedValue({
+        data: ligado({ modes: ['private'], unanswered: 2 }),
+      });
+      const wrapper = mount(CuidarComentarios, {
+        props: { target, canManage: true },
+        global: {
+          plugins: [
+            createI18n({
+              legacy: false,
+              locale: 'pt_BR',
+              messages: { pt_BR: ptBR },
+            }),
+          ],
+          stubs: {
+            'router-link': true,
+            Dialog: {
+              props: ['description'],
+              template: '<p>{{ description }}</p>',
+            },
+          },
+        },
+      });
+      montadas.push(wrapper);
+      await flushPromises();
+
+      expect(wrapper.text()).toContain('mando o botão para quem pediu');
     });
   });
 
