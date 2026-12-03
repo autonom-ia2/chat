@@ -280,8 +280,8 @@ export const mutations = {
       chat.last_non_activity_message = message;
     }
 
-    const { conhecida, posicao } = lugarDaMensagemAtualizada(chat, message);
-    if (conhecida) {
+    const { comoNova, posicao } = lugarDaMensagemAtualizada(chat, message);
+    if (comoNova) {
       mutations[types.ADD_MESSAGE](_state, message);
     } else if (posicao) {
       chat.messages.splice(posicao, 0, message);

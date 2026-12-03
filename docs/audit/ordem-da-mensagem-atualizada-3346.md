@@ -13,16 +13,22 @@ A atualização passa a ter mutação própria (`UPDATE_MESSAGE`), e `ADD_MESSAG
 | Já está na memória | Troca no lugar, como antes |
 | É mais nova que todas as gravadas da memória | Entra como nova: o aviso dela chegou antes do de criação |
 | Falta no meio das carregadas | Entra na posição certa, sem mexer em horário, contador e rolagem |
-| É anterior à primeira da memória | Não entra. Abrir a conversa ou rolar para cima busca da API |
+| É anterior à primeira da memória | Não entra. Abrir a conversa ou rolar para cima busca da API (exceção abaixo) |
 
-- "Mais nova" é pela hora e, no mesmo segundo, pelo número da mensagem. O aviso traz a hora só em segundos.
+- "Mais nova" é pela hora e, no mesmo segundo, pelo número da mensagem. A API ordena pela hora com fração de segundo, mas o
+  aviso traz só os segundos.
 - A mensagem provisória do painel não entra na comparação: a hora dela é a do computador de quem escreve.
 - `last_non_activity_message`, a cópia que a prévia da lista usa quando a última da memória é um aviso do sistema,
   também recebe a atualização. Sem isso, a prévia ficaria com o texto antigo depois de uma edição.
 
 ## Fora deste conserto
 - Dois avisos de **criação** fora de ordem continuam entrando na ordem em que chegam, como antes.
-- Atualização de mensagem antiga que chega durante a busca do histórico: vale o que a API devolver.
+- Atualização de mensagem antiga que chega durante a busca do histórico: vale o que a API devolver. Se a API leu antes da
+  atualização, o texto ou o tique antigo fica até recarregar. Antes ficava o novo, mas fora de ordem.
+- Mensagem gravada com data retroativa (campanha registrada depois da resposta, histórico importado): a API busca as
+  anteriores pelo número e pode pular essa mensagem. Antes, uma atualização dela a fazia aparecer no fim, como se fosse a
+  última. Agora não aparece até a paginação alcançá-la. A causa está no `MessageFinder`, na #3352.
+- Envio pelo painel em que a atualização chega antes da criação e da resposta do envio: o balão pode repetir, como antes.
 
 ## Validação
 - Testes: `store/modules/specs/conversations/ordemDaMensagem3346.spec.js`. Antes do conserto, os 13 do comportamento que
