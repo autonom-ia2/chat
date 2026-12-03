@@ -22,13 +22,15 @@ import { useMessageContext } from '../../message/provider.js';
 import { MESSAGE_STATUS } from '../../message/constants';
 import { BARRAS, carregarOnda, tempoDoAudio } from './ondaDoAudio';
 import { audioArquivo, audioDeVoz, audioOuvido } from '../marcasDaMensagem';
+import { useRostoDoEco } from '../useRostoDoEco';
 
 const props = defineProps({
   attachment: { type: Object, required: true },
 });
 
 const { t } = useI18n();
-const { sender, orientation, contentAttributes, status } = useMessageContext();
+const { sender, orientation, contentAttributes, status, inboxId } =
+  useMessageContext();
 // Ainda subindo (status `progress`): no lugar do play, o anel girando com o relógio,
 // como o app mostra o áudio que está sendo enviado. O relógio da hora vem da meta.
 const enviando = computed(() => status?.value === MESSAGE_STATUS.PROGRESS);
@@ -207,10 +209,15 @@ const aoTerminar = () => {
   if (player.value) player.value.playbackRate = 1;
 };
 
-const foto = computed(
-  () => sender.value?.thumbnail || sender.value?.avatar_url || ''
+// Mandado pelo celular numa caixa WAHA: nunca a foto do remetente (#1941).
+const rostoDoEco = useRostoDoEco(contentAttributes, inboxId);
+const rosto = computed(
+  () =>
+    rostoDoEco.value || {
+      name: sender.value?.name || '',
+      src: sender.value?.thumbnail || sender.value?.avatar_url || '',
+    }
 );
-const nome = computed(() => sender.value?.name || '');
 </script>
 
 <template>
@@ -340,7 +347,7 @@ const nome = computed(() => sender.value?.name || '');
         <Icon icon="i-ph-headphones-fill" class="size-7" />
       </span>
       <span v-else class="relative flex-shrink-0" aria-hidden="true">
-        <Avatar :name="nome" :src="foto" :size="52" rounded-full />
+        <Avatar v-bind="rosto" :size="52" rounded-full />
         <span
           class="absolute bottom-0 grid place-content-center"
           :class="[
