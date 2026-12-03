@@ -37,6 +37,10 @@ const store = createStore({
     getCurrentAccountId: () => 1,
     'accounts/getAccount': () => () => ({ id: 1, timezone: FUSO }),
     'inboxes/getInboxes': () => [{ id: 1, channel_type: 'Channel::Whatsapp' }],
+    'inboxes/getInbox': () => id =>
+      id === 31
+        ? { id, channel_type: 'Channel::Api', waha_provider: true }
+        : {},
     'agents/getAgentById': () => () => ({}),
     'labels/getLabels': () => [
       {
@@ -140,6 +144,25 @@ describe('CardDaConversa (#2202)', () => {
     const linha = wrapper.find('[data-etiquetas]');
     expect(linha.text()).toBe('cobrança');
     expect(linha.element.closest('button')).toBeNull();
+  });
+
+  it('grupo do WAHA: o leitor de tela também diz só o nome de quem falou (#3329)', () => {
+    const wrapper = montar({
+      chat: chat({
+        messages: [
+          {
+            id: 1,
+            message_type: 0,
+            inbox_id: 31,
+            content: '👥 *Ana Souza (123456789012345@lid)*\n\nBom dia',
+            created_at: AGORA - 3600,
+          },
+        ],
+      }),
+    });
+    const rotulo = wrapper.find('[data-card-texto]').attributes('aria-label');
+    expect(rotulo).toContain('Ana Souza');
+    expect(rotulo).not.toContain('@lid');
   });
 
   it('a prévia dentro do botão é span', () => {

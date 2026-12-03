@@ -8,6 +8,7 @@ import { useMapGetter } from 'dashboard/composables/store';
 import { fusoDaConta } from 'dashboard/helper/fusoDaConta';
 import { conversationUrl, frontendURL } from 'dashboard/helper/URLHelper';
 import { dataEHoraDaMensagem } from 'dashboard/components-next/conversa-canal/dataDaConversa';
+import { useTextoDoGrupo } from 'dashboard/components-next/conversa-canal/nomeNoGrupo';
 import Avatar from 'next/avatar/Avatar.vue';
 import { horaDaLista } from '../horaDaLista';
 import { primeiroNome } from '../prefixoDoRemetente';
@@ -31,16 +32,19 @@ const contaId = useMapGetter('getCurrentAccountId');
 const contaPorId = useMapGetter('accounts/getAccount');
 const fuso = computed(() => fusoDaConta(contaPorId.value?.(contaId.value)));
 
+// #3329: no grupo, só o nome de quem falou, sem o código do WhatsApp.
+const textoDoGrupo = useTextoDoGrupo({ textoPuro: true });
+const textoNaTela = computed(() => textoDoGrupo(props.mensagem));
 const peloAudio = computed(
   () =>
     Boolean(props.mensagem.transcribed_text) &&
-    !trechoComDestaque(props.mensagem.content, props.busca).some(
+    !trechoComDestaque(textoNaTela.value, props.busca).some(
       parte => parte.destaque
     )
 );
 const partes = computed(() =>
   trechoComDestaque(
-    peloAudio.value ? props.mensagem.transcribed_text : props.mensagem.content,
+    peloAudio.value ? props.mensagem.transcribed_text : textoNaTela.value,
     props.busca
   )
 );

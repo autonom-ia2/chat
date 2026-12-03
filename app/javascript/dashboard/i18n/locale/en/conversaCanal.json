@@ -317,6 +317,9 @@
       "view_once": "You received a view once message. For added privacy, you can only open it on your phone.",
       "unknown": "The customer sent a message WhatsApp does not show here. Open WhatsApp on the phone to see it."
     },
+    "GRUPO": {
+      "SEM_NOME": "Group participant"
+    },
     "CITACAO": {
       "VOCE": "You",
       "OUTRA_CONVERSA": "From another conversation",
