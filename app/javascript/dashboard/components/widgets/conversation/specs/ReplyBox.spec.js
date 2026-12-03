@@ -1,4 +1,8 @@
-import { enableAutoUnmount, shallowMount } from '@vue/test-utils';
+import {
+  enableAutoUnmount,
+  flushPromises,
+  shallowMount,
+} from '@vue/test-utils';
 import { REPLY_EDITOR_MODES } from 'dashboard/components/widgets/WootWriter/constants';
 import { nextTick } from 'vue';
 import { createStore } from 'vuex';
@@ -1531,9 +1535,27 @@ describe('ReplyBox #3328: anexos', () => {
 });
 
 describe('ReplyBox #3356: o arquivo fica na conversa em que foi escolhido', () => {
+  const leituras = [];
   beforeEach(() => {
     subidas.length = 0;
+    leituras.length = 0;
+    const ler = FileReader.prototype.readAsDataURL;
+    vi.spyOn(FileReader.prototype, 'readAsDataURL').mockImplementation(
+      function lerEAvisar(file) {
+        leituras.push(
+          new Promise(resolve => {
+            this.addEventListener('loadend', resolve);
+          })
+        );
+        ler.call(this, file);
+      }
+    );
   });
+  afterEach(() => vi.restoreAllMocks());
+  const leuTudo = async () => {
+    await Promise.all(leituras);
+    await flushPromises();
+  };
 
   const arquivo = (nome, tipo = 'application/pdf') =>
     new File([nome], nome, { type: tipo });
@@ -1559,11 +1581,6 @@ describe('ReplyBox #3356: o arquivo fica na conversa em que foi escolhido', () =
     subidas
       .filter(subida => subida.file === file)
       .forEach(({ terminou }) => terminou(null, { signed_id: file.name }));
-  // Tempo de sobra para a leitura do arquivo terminar.
-  const leuTudo = () =>
-    new Promise(resolve => {
-      setTimeout(resolve, 60);
-    });
   const anexados = wrapper =>
     wrapper.vm.attachedFiles.map(
       ({ resource }) => resource.signed_id || resource.name
@@ -1659,6 +1676,46 @@ describe('ReplyBox #3356: o arquivo fica na conversa em que foi escolhido', () =
       subiu(DE_B);
       await leuTudo();
       expect(anexados(wrapper)).toEqual([]);
+    });
+
+    it('escolhido na nota privada, não vira anexo da resposta ao cliente', async () => {
+      const { wrapper } = montar(direto);
+      wrapper.vm.setReplyMode(REPLY_EDITOR_MODES.NOTE);
+      await nextTick();
+      wrapper.vm.onFileUpload(embrulhar(DE_A));
+      wrapper.vm.setReplyMode(REPLY_EDITOR_MODES.REPLY);
+      await nextTick();
+      subiu(DE_A);
+      await leuTudo();
+      expect(anexados(wrapper)).toEqual([]);
+    });
+
+    // Voltar para a lista (o caminho do celular) desmonta a caixa de resposta.
+    it('áudio com a seta, lista e outra conversa: não sai para ela', async () => {
+      const { wrapper, store } = montar(direto, 'Channel::Whatsapp');
+      const dispatch = vi.spyOn(store, 'dispatch').mockResolvedValue();
+      wrapper.vm.enviarGravacao();
+      wrapper.vm.onFinishRecorder(embrulhar(VOZ));
+      wrapper.unmount();
+
+      await abrir(store, 2);
+      subiu(VOZ);
+      await leuTudo();
+      expect(enviados(dispatch)).toEqual([]);
+    });
+
+    it('áudio com a seta, lista e a mesma conversa: sai para ela, como antes', async () => {
+      const { wrapper, store } = montar(direto, 'Channel::Whatsapp');
+      const dispatch = vi.spyOn(store, 'dispatch').mockResolvedValue();
+      wrapper.vm.enviarGravacao();
+      wrapper.vm.onFinishRecorder(embrulhar(VOZ));
+      wrapper.unmount();
+
+      subiu(VOZ);
+      await leuTudo();
+      expect(enviados(dispatch)).toEqual([
+        expect.objectContaining({ conversationId: 1 }),
+      ]);
     });
 
     it('imagem marcada: a janela fica sabendo e a conversa nova não muda', async () => {
