@@ -352,4 +352,25 @@ RSpec.describe Crm::FollowUps::AutoFollowupPlanner do
       expect(Crm::FollowUp.where(card: card)).to be_empty
     end
   end
+
+  # Em grupo do WhatsApp a IA não escreve (#3337).
+  describe 'conversa de grupo' do
+    def planejar_com(chat_id, config = {})
+      account, user = create_account_and_user
+      pipeline, stage = setup_pipeline(account: account, user: user, config: eligible_config(config))
+      card, = build_card_with_exchange(stage: stage, anchor_at: 21.hours.ago)
+      card.contact.update!(custom_attributes: { 'waha_whatsapp_chat_id' => chat_id })
+      described_class.new(pipeline: pipeline).perform
+    end
+
+    it 'não começa a cadência no grupo e começa na conversa individual' do
+      expect(planejar_com('120363000000000000@g.us')).to eq(0)
+      expect(Crm::FollowUp.count).to eq(0)
+      expect(planejar_com('5511999999999@c.us')).to eq(1)
+    end
+
+    it 'no grupo, o modo que só avisa a equipe começa como antes' do
+      expect(planejar_com('120363000000000000@g.us', 'mode' => 'ai_reminder')).to eq(1)
+    end
+  end
 end

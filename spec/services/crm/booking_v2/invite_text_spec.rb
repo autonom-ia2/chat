@@ -66,6 +66,15 @@ RSpec.describe Crm::BookingV2::InviteText do
     end
   end
 
+  # #3330: o cliente nunca é chamado pelo código interno do WhatsApp nem pelo texto que usamos quando não há nome.
+  it 'falls back to the text without name when nobody wrote the contact name' do
+    ['111222333@lid', '5511912345678@c.us', 'Contato do WhatsApp'].each do |name|
+      world.contact.update_columns(name: name) # rubocop:disable Rails/SkipsModelValidations
+
+      expect(described_class.new(invite.reload).to_s).to eq("Oi! Escolha o melhor horário para você: #{invite.url}")
+    end
+  end
+
   it 'does not use regular expressions to fill the text' do
     source = Rails.root.join('app/services/crm/booking_v2/invite_text.rb').read
 

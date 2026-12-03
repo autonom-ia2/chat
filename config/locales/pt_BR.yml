@@ -804,6 +804,7 @@ pt_BR:
         closure: 'Pela conversa, o assunto já tinha acabado (pagou, resolveu ou não precisa mais).'
         template_offer_expired: 'A oferta do modelo de mensagem venceu.'
         no_conversation: 'O card não tem mais conversa ligada.'
+        whatsapp_group: 'A conversa é um grupo do WhatsApp, e em grupo a IA não envia mensagem.'
         texto_diferente: 'O modelo aprovado no WhatsApp tem um texto diferente do esperado.'
         sem_consentimento: 'O dono da conta não autorizou o sistema a criar modelos do WhatsApp (Modelos › Autorização).'
         perfil_invalido: 'O perfil do WhatsApp da caixa não está completo para usar modelos.'

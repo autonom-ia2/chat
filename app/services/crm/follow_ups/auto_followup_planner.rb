@@ -60,7 +60,7 @@ module Crm
         return false unless Crm::FollowUps::MessagingWindow.new(conversation, at: @now).whatsapp_capable?
         return false if cadence_active?(card) || cadence_spent?(card) || opted_out?(card) || opt_out_undecided?(card)
         return false if pending_callback?(card) || Crm::FollowUps::UmaMensagemPorVez.new(card, now: @now).automatico_espera?
-        return false if Crm::Ai::Config.contact_followup_disabled?(conversation.contact)
+        return false if Crm::Ai::Config.contact_followup_disabled?(conversation.contact) || grupo_calado?(conversation)
         return false unless sufficient_two_way_exchange?(conversation)
 
         anchor_at = Crm::FollowUps::CadenceAnchor.new(conversation).at
@@ -68,6 +68,11 @@ module Crm
         return false if anchor_at > cutoff
 
         create_first_touch(card, anchor_at).present?
+      end
+
+      # Em grupo do WhatsApp a IA não escreve (#3337): a cadência não começa. No modo lembrete nada vai ao grupo, só à equipe.
+      def grupo_calado?(conversation)
+        @config[:mode] != 'ai_reminder' && Crm::WhatsappGroupDetector.group_conversation?(conversation)
       end
 
       # Só inicia se a conversa principal teve mão dupla real: >= 2 mensagens do cliente E >= 2 do
