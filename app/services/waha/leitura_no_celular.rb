@@ -50,7 +50,8 @@ module Waha::LeituraNoCelular
     return mensagem if mensagem.incoming?
     return unless mensagem.private? || mensagem.activity?
 
-    mensagem.conversation.messages.incoming.where(created_at: ..mensagem.created_at).reorder(created_at: :desc, id: :desc).first
+    mensagem.conversation.messages.incoming.where(account_id: mensagem.account_id, created_at: ..mensagem.created_at)
+            .reorder(created_at: :desc, id: :desc).first
   end
 
   def self.do_conector?(mensagem)
