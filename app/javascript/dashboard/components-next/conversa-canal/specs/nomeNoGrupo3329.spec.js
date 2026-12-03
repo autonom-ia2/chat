@@ -11,6 +11,7 @@ import PreviaDaLista from 'dashboard/components/widgets/conversation/MessagePrev
 import PreviaDoCard from 'dashboard/components-next/Conversation/ConversationCard/MessagePreview.vue';
 import ItemDaMensagem from 'dashboard/components-next/Conversation/ListaDeConversas/busca/ItemDaMensagem.vue';
 import ResultadoDaBusca from 'dashboard/modules/search/components/MessageContent.vue';
+import SearchAPI from 'dashboard/api/search';
 import { useSearchCommands } from 'dashboard/modules/command-bar/composables/useSearchCommands';
 import Message from '../../message/Message.vue';
 import MessageMeta from '../../message/MessageMeta.vue';
@@ -29,6 +30,9 @@ import { semCodigoNoGrupo } from '../nomeNoGrupo';
 vi.mock('vue-router', () => ({
   useRoute: () => ({ query: {}, params: {} }),
   useRouter: () => ({ push: vi.fn() }),
+}));
+vi.mock('dashboard/api/search', () => ({
+  default: { conversations: vi.fn() },
 }));
 vi.mock('dashboard/composables/usePolicy', () => ({
   usePolicy: () => ({
@@ -69,8 +73,15 @@ describe('a linha que o conector escreve', () => {
     [`Ana @ Loja (${LID})`, 'Ana @ Loja'],
     [`🌻 (${LID})`, '🌻'],
     ['5511912345678@c.us', '+55 11 91234-5678'],
+    // O celular que o WhatsApp guarda sem o nono dígito.
+    ['553188887777@c.us', '+55 31 8888-7777'],
     ['14155552671@c.us', '+1 415 555 2671'],
     ['5511912345678 (5511912345678@c.us)', '+55 11 91234-5678'],
+    ['+55 11 91234-5678 (5511912345678@c.us)', '+55 11 91234-5678'],
+    ['Loja 5511912345678 (5511912345678@c.us)', 'Loja 5511912345678'],
+    // Nome só com letras que não aparecem.
+    ['\u3164\u200e (5511912345678@c.us)', '+55 11 91234-5678'],
+    [`\u2800 (${LID})`, 'Participante do grupo'],
     [LID, 'Participante do grupo'],
     [`   (${LID})`, 'Participante do grupo'],
     [`123456789012345 (${LID})`, 'Participante do grupo'],
@@ -214,6 +225,29 @@ describe('na tela', () => {
     expect(balao(props).text()).toContain(`Ana Souza (${LID})`);
   });
 
+  // O conector grava como nota o aviso da mensagem que ele não conseguiu trazer.
+  const NOTAS_DO_CONECTOR = ['⚠️ **Aviso**', '🖼️⚠️ **Aviso**'].map(
+    aviso => `👥 *Ana Souza (${LID})*\n\n${aviso}\nAbra no celular.`
+  );
+
+  it.each(NOTAS_DO_CONECTOR)('no aviso do conector: %j', content => {
+    const texto = balao({
+      content,
+      messageType: OUTGOING,
+      private: true,
+      sender: { id: 1, name: 'Conector', type: 'user' },
+    }).text();
+    soONome(texto);
+    expect(texto).toContain('Abra no celular.');
+  });
+
+  it('nota da equipe que fala do aviso do conector não muda', () => {
+    const nota = `👥 *Ana Souza (${LID})*\n\nVeja: ⚠️ **Aviso**`;
+    expect(
+      balao({ content: nota, messageType: OUTGOING, private: true }).text()
+    ).toContain(LID);
+  });
+
   it('na conversa individual, o texto da pessoa não muda', () => {
     const content = `Fale com Ana Souza (${LID}) ou ana@exemplo.com`;
     expect(balao({ content }).text()).toContain(content);
@@ -287,6 +321,9 @@ describe('na tela', () => {
       const achada = { messageId: 3, conversationId: 4, content: GRAVADO };
       soONome(solta({ ...achada, senderType: 'Contact' }));
       expect(solta({ ...achada, senderType: 'User' })).toContain(LID);
+      // Trecho que só o aparelho do cliente mandou: fica como veio.
+      const naoConferida = { messageId: null, unverified: true };
+      expect(solta({ ...naoConferida, content: GRAVADO })).toContain(LID);
     });
   });
 
@@ -359,6 +396,14 @@ describe('na tela', () => {
       soONome(previa(doServidor()));
     });
 
+    it.each(NOTAS_DO_CONECTOR)('só o nome no aviso do conector: %j', nota => {
+      soONome(
+        previa(
+          doServidor({ content: nota, message_type: OUTGOING, private: true })
+        )
+      );
+    });
+
     it('caixa oficial e mensagem da equipe não mudam', () => {
       expect(previa(doServidor({ inbox_id: OFICIAL }))).toContain(LID);
       expect(previa(doServidor({ message_type: OUTGOING }))).toContain(LID);
@@ -378,17 +423,22 @@ describe('na tela', () => {
     expect(wrapper.find('mark').text()).toBe('Souza');
   });
 
-  it('na página de busca', () => {
-    const message = { content: GRAVADO, messageType: INCOMING, inboxId: WAHA };
+  it.each([
+    ['mensagem', { content: GRAVADO, messageType: INCOMING }],
+    [
+      'aviso do conector',
+      { content: NOTAS_DO_CONECTOR[0], messageType: OUTGOING, private: true },
+    ],
+  ])('na página de busca: %s', (_, mensagem) => {
     soONome(
       mount(ResultadoDaBusca, {
-        props: { message, searchTerm: 'bom' },
+        props: { message: { ...mensagem, inboxId: WAHA }, searchTerm: 'bom' },
         global: global(),
       }).text()
     );
   });
 
-  it('na barra de comandos', () => {
+  it('na barra de comandos', async () => {
     conversas.push({
       id: 7,
       inbox_id: WAHA,
@@ -407,5 +457,23 @@ describe('na tela', () => {
     );
     const [item] = comandos.searchLoadedConversations({ text: 'Loja' });
     expect(item.subtitle).toBe('👥 Ana Souza Bom dia');
+
+    // As conversas que vêm do servidor.
+    SearchAPI.conversations.mockResolvedValue({
+      data: {
+        payload: {
+          conversations: [
+            {
+              id: 8,
+              inbox: { id: WAHA },
+              contact: { name: 'Loja' },
+              message: doServidor(),
+            },
+          ],
+        },
+      },
+    });
+    const [achada] = await comandos.searchConversations({ text: 'Loja' });
+    expect(achada.subtitle).toBe('👥 Ana Souza Bom dia');
   });
 });

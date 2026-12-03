@@ -4,8 +4,8 @@
 //   👥 *Ana (5511912345678@c.us)*   👥 *5511912345678@c.us*
 //   👥 *Ana (123456789012345@lid)*  👥 *123456789012345@lid*
 // `@c.us` traz o telefone; `@lid` é um código do WhatsApp, que não diz nada a quem atende.
-// Só essa linha exata muda, e só na tela. O que o cliente digita nunca fica igual a ela: o
-// conector grava o negrito dele com dois asteriscos.
+// Só essa linha exata muda, e só na tela. O negrito que a pessoa digita não se confunde com ela:
+// o conector o grava com dois asteriscos.
 import { unref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { MESSAGE_TYPES } from '../message/constants';
@@ -13,8 +13,8 @@ import { INICIO_DO_GRUPO } from './textoDoConector';
 import { versoesAnteriores } from './marcasDaMensagem';
 import { useCaixaDoConector } from './useCaixaDoConector';
 import {
-  nomeOuTelefone,
-  soDigitosDoTelefone,
+  nomeEhTelefone,
+  soDigitosDoTelefone as soDigitos,
   telefoneLegivel,
 } from './mais/telefoneDoPais';
 
@@ -23,6 +23,39 @@ const ANTES_DO_CODIGO = ' (';
 const DEPOIS_DO_CODIGO = ')';
 const SERVIDOR_DO_TELEFONE = '@c.us';
 const SERVIDOR_DO_CODIGO = '@lid';
+// O aviso que o conector grava como nota quando não consegue trazer a mensagem. Em grupo, ele
+// vem embaixo da mesma linha. O começo é igual em todos os idiomas do conector.
+const AVISOS_DO_CONECTOR = ['⚠️ **', '🖼️⚠️ **'];
+// Letras que ocupam lugar e não aparecem: um nome só com elas não mostra ninguém.
+const INVISIVEIS = [
+  [0x00ad, 0x00ad],
+  [0x115f, 0x1160],
+  [0x200b, 0x200f],
+  [0x202a, 0x202e],
+  [0x2060, 0x206f],
+  [0x2800, 0x2800],
+  [0x3164, 0x3164],
+  [0xffa0, 0xffa0],
+];
+// O celular do Brasil que o WhatsApp guarda sem o nono dígito: 55, DDD e 8 números.
+const BRASIL = '55';
+const TAMANHO_SEM_O_NONO = 12;
+
+const invisivel = letra => {
+  const codigo = letra.codePointAt(0);
+  return INVISIVEIS.some(([de, ate]) => codigo >= de && codigo <= ate);
+};
+const apareceNaTela = nome =>
+  [...nome].some(letra => letra.trim() && !invisivel(letra));
+
+// Vazio quando o número não é de telefone.
+const formatarTelefone = numero => {
+  if (numero.startsWith(BRASIL) && numero.length === TAMANHO_SEM_O_NONO) {
+    return `+${BRASIL} ${numero.slice(2, 4)} ${numero.slice(4, 8)}-${numero.slice(8)}`;
+  }
+  const legivel = telefoneLegivel(`+${numero}`);
+  return legivel === `+${numero}` ? '' : legivel;
+};
 
 // { numero, telefone } de "5511912345678@c.us"; null quando não é um código do WhatsApp.
 // `telefone` vem vazio quando o número não é de telefone.
@@ -32,11 +65,10 @@ const lerCodigo = codigo => {
   );
   if (!servidor) return null;
   const numero = codigo.slice(0, -servidor.length);
-  if (!numero || soDigitosDoTelefone(numero) !== numero) return null;
-  const completo = `+${numero}`;
-  const ehTelefone =
-    servidor === SERVIDOR_DO_TELEFONE && telefoneLegivel(completo) !== completo;
-  return { numero, telefone: ehTelefone ? completo : '' };
+  if (!numero || soDigitos(numero) !== numero) return null;
+  const telefone =
+    servidor === SERVIDOR_DO_TELEFONE ? formatarTelefone(numero) : '';
+  return { numero, telefone };
 };
 
 // { nome, numero, telefone } do que o conector pôs entre os asteriscos; null se não é dele.
@@ -48,7 +80,13 @@ const lerParticipante = participante => {
   const codigo = lerCodigo(
     participante.slice(abre + ANTES_DO_CODIGO.length, -DEPOIS_DO_CODIGO.length)
   );
-  return codigo && { nome: participante.slice(0, abre).trim(), ...codigo };
+  if (!codigo) return null;
+  const nome = participante.slice(0, abre).trim();
+  // O próprio número no lugar do nome não é nome.
+  const ehONumero =
+    nome === codigo.numero ||
+    (nomeEhTelefone(nome) && soDigitos(nome) === codigo.numero);
+  return { nome: apareceNaTela(nome) && !ehONumero ? nome : '', ...codigo };
 };
 
 // O texto com o nome no lugar do código. Sem nome, o telefone; sem os dois, `semNome`.
@@ -67,28 +105,35 @@ export const semCodigoNoGrupo = (
     linha.slice(INICIO_DO_GRUPO.length, -FIM_DO_GRUPO.length)
   );
   if (!quem) return texto;
-  // O próprio código no lugar do nome não é nome.
-  const nome = quem.nome === quem.numero ? '' : quem.nome;
-  const naTela = nomeOuTelefone(nome, quem.telefone) || semNome;
+  const naTela = quem.nome || quem.telefone || semNome;
   const [antes, depois] = textoPuro
     ? [INICIO_DO_GRUPO.slice(0, -1), '']
     : [INICIO_DO_GRUPO, FIM_DO_GRUPO];
   return `${antes}${naTela}${depois}${texto.slice(linha.length)}`;
 };
 
-// O texto de uma mensagem para a tela. Só muda a recebida numa caixa WAHA; nota, enviada e as
-// outras caixas voltam como estão. A mensagem vem com chaves do servidor ou em camelCase, ou é
-// o contexto do balão (useMessageContext). `texto`: outro texto dela (tradução, versão antiga).
+// A nota que o próprio conector escreveu: depois da 1ª linha vem o aviso dele.
+const ehAvisoDoConector = texto => {
+  const [, ...resto] = String(texto || '').split('\n');
+  const escrito = resto.join('\n').trimStart();
+  return AVISOS_DO_CONECTOR.some(aviso => escrito.startsWith(aviso));
+};
+
+// O texto de uma mensagem para a tela. Só muda, numa caixa WAHA, a recebida e a nota com o aviso
+// do conector; nota da equipe, enviada e as outras caixas voltam como estão. A mensagem vem com
+// chaves do servidor ou em camelCase, ou é o contexto do balão (useMessageContext). `texto`: outro
+// texto dela (tradução, versão antiga).
 export const useTextoDoGrupo = opcoes => {
   const { t } = useI18n();
   const ehDoConector = useCaixaDoConector();
 
   return (mensagem, texto = unref(mensagem?.content)) => {
     const tipo = unref(mensagem?.messageType ?? mensagem?.message_type);
-    const recebida =
-      tipo === MESSAGE_TYPES.INCOMING && !unref(mensagem.private);
+    const doConector = unref(mensagem?.private)
+      ? ehAvisoDoConector(texto)
+      : tipo === MESSAGE_TYPES.INCOMING;
     const caixa = unref(mensagem?.inboxId ?? mensagem?.inbox_id);
-    return recebida && ehDoConector(caixa)
+    return doConector && ehDoConector(caixa)
       ? semCodigoNoGrupo(texto, t('CONVERSA_CANAL.GRUPO.SEM_NOME'), opcoes)
       : texto;
   };
