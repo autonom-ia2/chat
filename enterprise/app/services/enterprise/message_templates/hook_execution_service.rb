@@ -2,6 +2,7 @@ module Enterprise::MessageTemplates::HookExecutionService
   def trigger_templates
     super
     return unless captain_conversation_message?
+    return keep_captain_out_of_group if group_conversation?
 
     # Eligibility is demand-level: every inbound customer message in a
     # Captain-connected inbox counts, including conversations a human grabbed
@@ -34,6 +35,12 @@ module Enterprise::MessageTemplates::HookExecutionService
   end
 
   private
+
+  # Fork (#3332): in a WhatsApp group Captain says nothing, not even the handoff message. The conversation opens so the
+  # team sees it instead of waiting in pending for a reply that will not come.
+  def keep_captain_out_of_group
+    conversation.open! if conversation.pending?
+  end
 
   def track_captain_eligibility
     Captain::ConversationOutcomeTracker.new(

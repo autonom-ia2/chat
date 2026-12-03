@@ -643,6 +643,88 @@ RSpec.describe Waha::ExistingInboxUpdater do
       end
     end
 
+    # #3331: a caixa só difere no filtro de grupos.
+    context 'when an otherwise compliant session still ignores groups' do
+      let(:ignore) { { 'status' => true, 'groups' => true, 'channels' => true } }
+
+      before do
+        inbox.update!(lock_to_single_conversation: true)
+        channel.update!(additional_attributes: channel.additional_attributes.merge('phone_numbers_app_id' => 'br_existing'))
+        remote_app['config']['conversations'].merge!('outgoing' => 'message', 'syncMessageStatus' => true)
+        remote_apps.replace([remote_app.deep_dup, remote_phone_app.deep_dup])
+        remote_session['config'] = { 'ignore' => ignore, 'proxy' => { 'server' => 'proxy.example:3128' } }
+      end
+
+      context 'with the account authorized' do
+        before { Waha::GruposDaConta.ligar!(account) }
+
+        it 'reports the change in dry-run without writing' do
+          result = service.perform(inbox_id: inbox.id)
+
+          expect(result.to_h.slice(:would_update, :updated)).to eq(would_update: 1, updated: 0)
+          expect(output.string).to include('DRY_RUN', 'session_groups_filter')
+          expect(output.string).not_to include('session_status_filter')
+          expect(client).not_to have_received(:update_session)
+        end
+
+        it 'turns groups on in the selected inbox and keeps everything else' do
+          initial_config = remote_session['config'].deep_dup
+          initial_apps = remote_apps.deep_dup
+
+          result = service.perform(apply: true, inbox_id: inbox.id)
+
+          expect(result.to_h.slice(:updated, :failed, :halted)).to eq(updated: 1, failed: 0, halted: false)
+          expect(remote_session['config']).to eq(initial_config.deep_merge('ignore' => { 'groups' => false }))
+          expect(remote_session['status']).to eq('WORKING')
+          expect(remote_apps).to eq(initial_apps)
+          expect(service.perform(apply: true, inbox_id: inbox.id).unchanged).to eq(1)
+          expect(client).to have_received(:update_session).once
+        end
+
+        it 'refuses to turn groups on in a batch: it needs INBOX_ID, one inbox at a time' do
+          result = service.perform(apply: true, account_id: account.id)
+
+          expect(result.to_h.slice(:updated, :skipped, :halted)).to eq(updated: 0, skipped: 1, halted: true)
+          expect(output.string).to include('INBOX_ID')
+          expect(remote_session.dig('config', 'ignore', 'groups')).to be(true)
+          expect(client).not_to have_received(:update_session)
+        end
+
+        it 'restores the original filter when the change is not confirmed' do
+          initial_config = remote_session['config'].deep_dup
+          writes = 0
+          allow(client).to receive(:update_session) do |_session, config:, apps:|
+            writes += 1
+            remote_session['config'] = config.deep_dup
+            remote_session['config']['ignore']['groups'] = true if writes == 1
+            remote_apps.replace(apps.deep_dup)
+          end
+
+          result = service.perform(apply: true, inbox_id: inbox.id)
+
+          expect(result.to_h.slice(:updated, :recovered, :halted)).to eq(updated: 0, recovered: 1, halted: true)
+          expect(remote_session['config']).to eq(initial_config)
+        end
+      end
+
+      context 'without the permission in the account' do
+        it 'leaves groups off' do
+          expect(service.perform(apply: true, inbox_id: inbox.id).unchanged).to eq(1)
+          expect(client).not_to have_received(:update_session)
+        end
+
+        it 'does not turn off groups turned on by hand, even when it fixes another filter' do
+          remote_session['config']['ignore'].merge!('groups' => false, 'status' => false)
+
+          result = service.perform(apply: true, inbox_id: inbox.id)
+
+          expect(result.updated).to eq(1)
+          expect(output.string).not_to include('session_groups_filter')
+          expect(remote_session.dig('config', 'ignore')).to eq('groups' => false, 'status' => true, 'channels' => true)
+        end
+      end
+    end
+
     it 'repairs resolver settings while preserving unknown config' do
       remote_phone_app['enabled'] = false
       remote_phone_app['config']['lookup'] = false

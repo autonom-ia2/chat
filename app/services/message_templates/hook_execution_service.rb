@@ -14,6 +14,8 @@ class MessageTemplates::HookExecutionService
   delegate :contact, to: :conversation
 
   def trigger_templates
+    return if group_conversation?
+
     ::MessageTemplates::Template::OutOfOffice.new(conversation: conversation).perform if should_send_out_of_office_message?
     ::MessageTemplates::Template::Greeting.new(conversation: conversation).perform if should_send_greeting?
     ::MessageTemplates::Template::EmailCollect.new(conversation: conversation).perform if inbox.enable_email_collect && should_send_email_collect?
@@ -44,6 +46,11 @@ class MessageTemplates::HookExecutionService
     return false unless message.incoming?
 
     first_message_from_contact? && inbox.greeting_enabled? && inbox.greeting_message.present?
+  end
+
+  # Fork (#3332): num grupo do WhatsApp, a saudação e o aviso de fora do horário iriam para todos os participantes.
+  def group_conversation?
+    Crm::WhatsappGroupDetector.group_conversation?(conversation)
   end
 
   def email_collect_was_sent?
