@@ -154,7 +154,10 @@ export default {
           met: SPECIAL_CHAR_REGEX.test(password),
           label: this.$t('ACCEPT_INVITATION.PASSWORD.REQUIREMENTS.SPECIAL'),
         },
-      ];
+      ].map(requirement => ({
+        ...requirement,
+        mark: requirement.met ? '✓' : '•',
+      }));
     },
   },
   mounted() {
@@ -478,7 +481,7 @@ export default {
                       : 'border-n-slate-7 bg-n-slate-3 text-n-slate-10'
                   "
                 >
-                  {{ requirement.met ? '✓' : '•' }}
+                  {{ requirement.mark }}
                 </span>
                 <span
                   :class="

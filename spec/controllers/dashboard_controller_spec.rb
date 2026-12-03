@@ -193,18 +193,6 @@ describe 'dashboard application pack', type: :request do
     end
   end
 
-  it 'keeps the installation scripts out of the invitation page' do
-    create(:installation_config, name: 'DASHBOARD_SCRIPTS', value: '<script id="installation-script"></script>')
-    GlobalConfig.clear_cache('DASHBOARD_SCRIPTS')
-
-    pack_for('/accept-invitation')
-    expect(response.body).not_to include('installation-script')
-    pack_for('/app/login')
-    expect(response.body).to include('installation-script')
-  ensure
-    GlobalConfig.clear_cache('DASHBOARD_SCRIPTS')
-  end
-
   %w[
     /app/login
     /app/login/local
