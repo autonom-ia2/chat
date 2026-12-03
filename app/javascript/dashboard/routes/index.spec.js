@@ -1,4 +1,4 @@
-import { validateAuthenticateRoutePermission } from './index';
+import { router, validateAuthenticateRoutePermission } from './index';
 import store from '../store'; // This import will be mocked
 import { vi } from 'vitest';
 
@@ -213,6 +213,28 @@ describe('#validateAuthenticateRoutePermission', () => {
 
         expect(next).toHaveBeenCalledWith();
       });
+    });
+  });
+});
+
+describe('invitation link', () => {
+  it('gives the page the token and what comes in the e-mail', () => {
+    const { matched, ...route } = router.resolve(
+      '/accept-invitation?client_id=talkai&token=abc#email_proof=xyz'
+    );
+    expect(matched[0].props.default(route)).toEqual({
+      token: 'abc',
+      invitationProof: 'xyz',
+    });
+  });
+
+  it('works with the link that has only the token', () => {
+    const { matched, ...route } = router.resolve(
+      '/accept-invitation?client_id=talkai&token=abc'
+    );
+    expect(matched[0].props.default(route)).toEqual({
+      token: 'abc',
+      invitationProof: null,
     });
   });
 });
