@@ -305,13 +305,79 @@ describe('ConnectionPage (WhatsApp via QR)', () => {
         'a consulta falhou',
         () => WahaInboxAPI.connection.mockRejectedValue(new Error('rede')),
       ],
-    ])('%s: diz que não deu para ver e não oferece botão', async (_, cai) => {
-      cai();
+    ])(
+      '%s: diz que não deu para ver, e o botão pede sem desfazer a caixa boa (#3390)',
+      async (_, cai) => {
+        cai();
+        const wrapper = mountPage();
+        await flushPromises();
+        expect(wrapper.text()).toContain(`${TELA}.SEM_RESPOSTA`);
+
+        WahaInboxAPI.reconnect.mockResolvedValue({});
+        connectionReturns({ status: 'awaiting_scan', phone: '', qr: 'code-1' });
+        await wrapper.get('button').trigger('click');
+        await flushPromises();
+
+        expect(WahaInboxAPI.reconnect).toHaveBeenCalledWith(7, {
+          onlyIfOut: true,
+        });
+        expect(wrapper.find('img').attributes('src')).toContain('code-1');
+      }
+    );
+
+    it('sem ver o estado, e a caixa estava conectada: mostra que está conectada', async () => {
+      connectionReturns({ status: 'unknown', phone: '' });
       const wrapper = mountPage();
       await flushPromises();
+      WahaInboxAPI.reconnect.mockResolvedValue({});
+      connectionReturns({ status: 'connected', connected: true, phone: '' });
+      await wrapper.get('button').trigger('click');
+      await flushPromises();
 
-      expect(wrapper.text()).toContain(`${TELA}.SEM_RESPOSTA`);
-      expect(wrapper.findAll('button')).toHaveLength(0);
+      expect(wrapper.text()).toContain(`${KEY}.CONNECTED_HELP`);
+    });
+
+    it('sem ver o estado, e o pedido falhou: diz que não deu, e o botão continua', async () => {
+      connectionReturns({ status: 'unknown', phone: '' });
+      const wrapper = mountPage();
+      await flushPromises();
+      WahaInboxAPI.reconnect.mockRejectedValue(new Error('motor'));
+      await wrapper.get('button').trigger('click');
+      await flushPromises();
+
+      expect(wrapper.get('[role="alert"]').text()).toBe(`${TELA}.NAO_DEU`);
+      expect(wrapper.findAll('button')).toHaveLength(1);
+
+      connectionReturns({ status: 'awaiting_scan', phone: '', qr: 'code-1' });
+      await vi.advanceTimersByTimeAsync(SLOW_POLL);
+      expect(wrapper.find('img').attributes('src')).toContain('code-1');
+      expect(wrapper.text()).not.toContain(`${TELA}.NAO_DEU`);
+    });
+
+    it('o membro pede, e a caixa já estava conectada: mostra, sem dizer que falhou', async () => {
+      connectionReturns({ status: 'unknown', phone: '' });
+      const wrapper = mountPage();
+      await flushPromises();
+      WahaInboxAPI.reconnect.mockRejectedValue({
+        response: { data: { error: 'already_connected' } },
+      });
+      connectionReturns({ status: 'connected', connected: true, phone: '' });
+      await wrapper.get('button').trigger('click');
+      await flushPromises();
+
+      expect(wrapper.text()).toContain(`${KEY}.CONNECTED_HELP`);
+      expect(wrapper.text()).not.toContain(`${TELA}.NAO_DEU`);
+    });
+
+    it('com o estado à vista, o pedido é o de sempre', async () => {
+      connectionReturns({ status: 'failed', phone: '', qr: null });
+      const wrapper = mountPage();
+      await flushPromises();
+      WahaInboxAPI.reconnect.mockResolvedValue({});
+      await wrapper.get('button').trigger('click');
+      await flushPromises();
+
+      expect(WahaInboxAPI.reconnect).toHaveBeenCalledWith(7);
     });
 
     it('voltou: comemora e leva às conversas da caixa', async () => {
@@ -436,6 +502,15 @@ describe('ConnectionPage (WhatsApp via QR)', () => {
         'ao tocar no botão',
         () => {
           connectionReturns({ status: 'disconnected', phone: '', qr: null });
+          WahaInboxAPI.reconnect.mockRejectedValue({
+            response: { data: { error: 'connector_mismatch' } },
+          });
+        },
+      ],
+      [
+        'ao tocar no botão sem ver a conexão',
+        () => {
+          connectionReturns({ status: 'unknown', phone: '', qr: null });
           WahaInboxAPI.reconnect.mockRejectedValue({
             response: { data: { error: 'connector_mismatch' } },
           });

@@ -68,7 +68,8 @@ class Api::V1::Accounts::WahaInboxesController < Api::V1::Accounts::BaseControll
 
   # Reinicia o pareamento (gera novo QR).
   def reconnect
-    Waha::Conexoes::PorQuemGerencia.new(@inbox).reconectar!(Current.user)
+    sem_ver = ActiveModel::Type::Boolean.new.cast(params[:only_if_out]) || false
+    Waha::Conexoes::PorQuemGerencia.new(@inbox).reconectar!(Current.user, sem_ver: sem_ver)
     render json: { status: 'connecting' }
   rescue Waha::Conexoes::SessaoDaCaixa::NaoConfere
     render json: { error: 'connector_mismatch' }, status: :unprocessable_entity

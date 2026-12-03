@@ -12585,13 +12585,20 @@
     "sem_corpo": false
   },
   "POST autonomia/invite_connection/:inbox_id/reconnect": {
+    "campos": {
+      "only_if_out": {
+        "tipo": "booleano",
+        "tipo_pela_leitura": "uso"
+      }
+    },
     "completo": true,
     "controller": "api/v1/accounts/autonomia/invite_connections#reconnect",
     "origem": [
       "app/controllers/api/v1/accounts/autonomia/invite_connections_controller.rb:42",
-      "app/controllers/api/v1/accounts/autonomia/invite_connections_controller.rb:56"
+      "app/controllers/api/v1/accounts/autonomia/invite_connections_controller.rb:44",
+      "app/controllers/api/v1/accounts/autonomia/invite_connections_controller.rb:57"
     ],
-    "sem_corpo": true
+    "sem_corpo": false
   },
   "POST autonomia/prospecting/audiences/:id/copy": {
     "completo": true,
@@ -22154,18 +22161,25 @@
     "modelo": "Inbox",
     "origem": [
       "app/controllers/api/v1/accounts/waha_inboxes_controller.rb:18",
-      "app/controllers/api/v1/accounts/waha_inboxes_controller.rb:128"
+      "app/controllers/api/v1/accounts/waha_inboxes_controller.rb:129"
     ],
     "sem_corpo": false
   },
   "POST waha_inboxes/:inbox_id/reconnect": {
+    "campos": {
+      "only_if_out": {
+        "tipo": "booleano",
+        "tipo_pela_leitura": "uso"
+      }
+    },
     "completo": true,
     "controller": "api/v1/accounts/waha_inboxes#reconnect",
     "origem": [
       "app/controllers/api/v1/accounts/waha_inboxes_controller.rb:70",
-      "app/controllers/api/v1/accounts/waha_inboxes_controller.rb:85"
+      "app/controllers/api/v1/accounts/waha_inboxes_controller.rb:71",
+      "app/controllers/api/v1/accounts/waha_inboxes_controller.rb:86"
     ],
-    "sem_corpo": true
+    "sem_corpo": false
   },
   "POST waha_member_connections/:inbox_id/reconnect": {
     "completo": true,

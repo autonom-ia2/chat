@@ -40,8 +40,12 @@ module Waha
       post('/api/sessions', payload)
     end
 
-    def get_session(name, timeout: DEFAULT_TIMEOUT)
-      get("/api/sessions/#{name}", timeout: timeout)
+    # O próprio motor espera até 3 s pelos dados do aparelho antes de responder a esta consulta. O limite da tela fica acima disso.
+    LIMITE_DA_SESSAO = { timeout: 5, max_retries: 0 }.freeze
+
+    # limite: LIMITE_DA_SESSAO quando a consulta é feita dentro de um pedido de tela.
+    def get_session(name, **limite)
+      get("/api/sessions/#{name}", **limite)
     end
 
     # Sem `apps`, a chave não vai no corpo e o motor mantém os apps da sessão (verificado no motor em 14/10/2026).
