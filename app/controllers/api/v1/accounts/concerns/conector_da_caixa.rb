@@ -1,0 +1,27 @@
+# #3326 — com o conector da caixa desligado (um membro está reconectando), ela não aparece conectada para ninguém, e o QR Code
+# dele não aparece em outra tela. Nas duas telas de conexão que já existiam: a de quem gerencia e a do convite.
+#
+# "Conectando" só enquanto há quem espere: a sessão que perdeu a internet fica em `STARTING` sem sair dele, e a tela precisa do
+# botão.
+module Api::V1::Accounts::Concerns::ConectorDaCaixa
+  private
+
+  def connection_status(remote)
+    status = self.class::STATUS_MAP.fetch(remote['status'], 'unknown')
+    return status if status == 'unknown'
+
+    status = status == 'connected' ? 'connecting' : 'disconnected' if connector_off?
+    status == 'connecting' && stuck? ? 'disconnected' : status
+  end
+
+  # Ninguém está reconectando, e a caixa está fora por queda confirmada ou com o conector desligado.
+  def stuck?
+    return false if Waha::Conexoes::Pedido.new(@inbox.id).atual
+
+    connector_off? || Waha::Conexao.abertas.find_by(inbox_id: @inbox.id)&.queda? || false
+  end
+
+  def connector_off?
+    Waha::Conexao.conector_desligado?(@inbox.id)
+  end
+end

@@ -34,6 +34,13 @@ describe Conversations::ChannelTyping::Deliverer do
     expect(Rails.logger).not_to have_received(:warn)
   end
 
+  it 'does not call the engine while the connector of the inbox is off: the phone was not checked yet (#3326)' do
+    Waha::Conexao.aberta_da(inbox).update!(conector_desligado_em: Time.current)
+    deliver('on')
+
+    expect(WebMock).not_to have_requested(:post, start_url)
+  end
+
   it 'stops typing on typing off' do
     deliver('off')
 

@@ -55,7 +55,9 @@ class Notification < ApplicationRecord
     # #2898 — insurance policies entered renewal today (the actor is the account's `Carteira::RenovacaoConfig`). In-app only.
     carteira_renovacao: 14,
     # Upgrade 4.19.1: the upstream uses 9 for this one, which the fork already gave to crm_followup_reminder.
-    voice_call_missed: 15
+    voice_call_missed: 15,
+    # #3326 — the WhatsApp of a WAHA inbox went down or came back (the actor is the `Waha::Conexao`). In-app only.
+    whatsapp_conexao: 16
 
   }.freeze
 
@@ -63,6 +65,8 @@ class Notification < ApplicationRecord
 
   # #2898 — what the insurance renewal notification has of its own (title, body, in-app only) lives in its module.
   prepend Carteira::NotificacaoDaRenovacao
+  # #3326 — the same for the WhatsApp connection of a WAHA inbox.
+  prepend Waha::NotificacaoDaConexao
 
   before_create :set_last_activity_at
   after_create_commit :process_notification_delivery, :dispatch_create_event
@@ -180,7 +184,8 @@ class Notification < ApplicationRecord
   end
 
   def message_content(actor)
-    content = actor.try(:content)
+    # #3355: in a WAHA group, only the name of who spoke, without the WhatsApp code.
+    content = actor.is_a?(Message) ? Waha::QuemFalouNoGrupo.texto(actor) : actor.try(:content)
     attachments = actor.try(:attachments)
 
     if content.present?

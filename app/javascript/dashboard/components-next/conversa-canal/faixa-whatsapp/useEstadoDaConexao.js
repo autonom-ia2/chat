@@ -21,6 +21,9 @@ const idDaCaixaDoWaha = caixa =>
 
 export const useEstadoDaConexao = caixa => {
   const estado = ref(null);
+  // Como esta pessoa reconecta a caixa (gestor, convite, membro) ou, sem caminho, a quem pedir (#3326).
+  const caminho = ref(null);
+  const nomes = ref([]);
   let relogio = null;
   // Cada consulta leva o número da rodada: resposta de caixa antiga não pinta a faixa da nova.
   let rodada = 0;
@@ -35,7 +38,10 @@ export const useEstadoDaConexao = caixa => {
   const consultar = async (id, daRodada) => {
     try {
       const { data } = await WahaInboxAPI.status(id);
-      if (daRodada === rodada) estado.value = data?.status ?? null;
+      if (daRodada !== rodada) return;
+      estado.value = data?.status ?? null;
+      caminho.value = data?.reconnect_via ?? null;
+      nomes.value = data?.ask_names ?? [];
     } catch (erro) {
       if (daRodada !== rodada) return;
       // Erro de rede ou do servidor: sem faixa até a próxima consulta.
@@ -62,7 +68,8 @@ export const useEstadoDaConexao = caixa => {
   onBeforeUnmount(parar);
 
   return {
-    estado,
+    caminho,
+    nomes,
     mostrar: computed(() => ESTADOS_COM_FAIXA.includes(estado.value)),
   };
 };

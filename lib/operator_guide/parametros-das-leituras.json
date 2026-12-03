@@ -1186,6 +1186,7 @@
     "parametros": [
       "after",
       "before",
+      "by_date",
       "filter_internal_messages"
     ]
   },
@@ -2759,6 +2760,10 @@
   },
   "waha_inboxes/:inbox_id/status": {
     "controller": "api/v1/accounts/waha_inboxes#status",
+    "parametros": []
+  },
+  "waha_member_connections/:inbox_id/connection": {
+    "controller": "api/v1/accounts/waha_member_connections#connection",
     "parametros": []
   },
   "webhooks": {

@@ -15,7 +15,7 @@ const LINHAS_DO_CONECTOR = new Set([
 ]);
 const INICIO_DA_REACAO = '*Reagiu com* ';
 // A 1ª linha da mensagem de grupo: quem falou. Com dois asteriscos foi o cliente que digitou.
-const INICIO_DO_GRUPO = '👥 *';
+export const INICIO_DO_GRUPO = '👥 *';
 
 export const linhaDoConector = (linha, posicao) =>
   LINHAS_DO_CONECTOR.has(linha) ||

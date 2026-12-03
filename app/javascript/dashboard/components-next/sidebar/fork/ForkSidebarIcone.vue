@@ -6,6 +6,8 @@ import { usePopoverState } from '../provider';
 import SidebarCollapsedPopover from '../SidebarCollapsedPopover.vue';
 import { folhasDe } from '../forkSidebarMenu';
 import ForkDica from './ForkDica.vue';
+import SinalDoWhatsapp from './SinalDoWhatsapp.vue';
+import { useWhatsappCaido } from 'dashboard/components-next/conversa-canal/faixa-whatsapp/useWhatsappCaido';
 // #1809: pastas da caixa de e-mail (Escrever, Entrada, Spam, Lixeira) também no balão.
 import { comPastasNoBalao } from 'dashboard/components-next/conversa-canal/email/pastasDoEmailNoMenu';
 import { useCaixaDeEmailNova } from 'dashboard/components-next/conversa-canal/email/caixaDeEmailNova';
@@ -35,12 +37,26 @@ const filhosDoBalao = computed(
   () => comPastasNoBalao(props.item, ehEmailNova).children
 );
 
-// O ponto do ícone é só visual: a contagem ou a pendência vão no nome do link para o leitor de tela.
+// #3326: o WhatsApp de uma caixa caiu. O sinal fica no ícone de Conversas.
+const { temCaixaFora, soSemData } = useWhatsappCaido();
+const whatsappFora = computed(() => {
+  if (props.item.name !== 'Conversation' || !temCaixaFora.value) return '';
+  return soSemData.value
+    ? t('CONVERSA_CANAL.WHATSAPP_CAIU.NAO_CONECTADO')
+    : t('CONVERSA_CANAL.WHATSAPP_CAIU.DESCONECTADO');
+});
+
+// O ponto do ícone é só visual: a contagem, a pendência ou o WhatsApp fora vão no nome do link para o leitor de tela.
 const nomeAcessivel = computed(() => {
-  let extra = props.pendencia;
-  if (!extra && props.contagem > 0) {
-    extra = t('FORK_SIDEBAR.NOVAS', { count: props.contagem }, props.contagem);
+  let noPonto = props.pendencia;
+  if (!noPonto && props.contagem > 0) {
+    noPonto = t(
+      'FORK_SIDEBAR.NOVAS',
+      { count: props.contagem },
+      props.contagem
+    );
   }
+  const extra = [whatsappFora.value, noPonto].filter(Boolean).join('. ');
   return extra
     ? t('FORK_SIDEBAR.ROTULO_COM_EXTRA', { item: props.item.label, extra })
     : props.item.label;
@@ -133,6 +149,7 @@ const aoOrdenar = aberto => {
       @keydown.esc="esconderDica"
     >
       <Icon :icon="item.icon" class="size-5" aria-hidden="true" />
+      <SinalDoWhatsapp v-if="whatsappFora" ponto />
       <span
         v-if="pendencia || contagem > 0"
         aria-hidden="true"

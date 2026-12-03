@@ -5,6 +5,7 @@ import NotificationsAPI from '../../../api/notifications';
 const LIDOS_PELO_ID = [
   'ConversationAudienceSearch',
   'Autonomia::Automacao::Registro',
+  'Waha::Conexao',
 ];
 
 export const actions = {
