@@ -14,6 +14,7 @@ import { MESSAGE_VARIANTS, ORIENTATION, SENDER_TYPES } from '../constants';
 import { usePeleDoBalao } from '../../conversa-canal/usePeleDoBalao';
 import BicoDoBalao from '../../conversa-canal/BicoDoBalao.vue';
 import BotoesDoModelo from '../../conversa-canal/BotoesDoModelo.vue';
+import OpcoesRecebidas from '../../conversa-canal/OpcoesRecebidas.vue';
 import OrigemDaMensagem from '../../conversa-canal/OrigemDaMensagem.vue';
 import BotaoDoMenu from '../../conversa-canal/BotaoDoMenu.vue';
 import CitacaoDoWhatsapp from '../../conversa-canal/CitacaoDoWhatsapp.vue';
@@ -258,6 +259,8 @@ const replyToPreview = computed(() => {
       />
     </template>
     <BotoesDoModelo v-if="peleDoBalao.ativa.value" parte="botoes" />
+    <!-- #3327: a lista ou os botões que chegaram do WhatsApp. -->
+    <OpcoesRecebidas v-if="peleDoBalao.ativa.value" />
     <SeloDeReacoes
       v-if="reacoesDoBalao.temReacoes.value"
       :reacoes="reacoesDoBalao.reacoes.value"

@@ -76,6 +76,12 @@ import { checkFileSizeLimit } from 'shared/helpers/FileHelper';
 import { uploadFile } from 'dashboard/helper/uploadHelper';
 import { INBOX_TYPES } from 'dashboard/helper/inbox';
 import { trocarRegua } from 'dashboard/components-next/conversa-canal/email/reguaDoEditor';
+import {
+  ESCREVER_OPCAO,
+  respondeComOpcao,
+  transacaoDaAssinaturaDeVolta,
+  transacaoDaOpcao,
+} from 'dashboard/components-next/conversa-canal/opcaoNaResposta';
 
 const props = defineProps({
   modelValue: { type: String, default: '' },
@@ -624,7 +630,30 @@ function emitOnChange() {
   emit('update:modelValue', contentFromEditor());
 }
 
+// #3327: a resposta que é uma opção tocada sai sem assinatura (opcaoNaResposta).
+const contextoDaOpcao = () => ({
+  conversa: props.conversationId,
+  assinatura:
+    sendWithSignature.value && props.signature
+      ? { texto: props.signature, canal: effectiveChannelType.value }
+      : null,
+});
+
+function aplicarDaOpcao(tr) {
+  state = editorView.state.apply(tr);
+  editorView.updateState(state);
+  emitOnChange();
+}
+
+// A nota tem o texto dela: a opção escrita na resposta não é conferida ali.
+function conferirAssinaturaDaOpcao() {
+  if (!props.enableInsertEvents || !editorView || props.isPrivate) return;
+  const tr = transacaoDaAssinaturaDeVolta(editorView.state, contextoDaOpcao());
+  if (tr) aplicarDaOpcao(tr);
+}
+
 function toggleSignatureInEditor(signatureEnabled) {
+  if (respondeComOpcao(props.conversationId, props.modelValue)) return;
   // The toggleSignatureInEditor gets the new value from the
   // watcher, this means that if the value is true, the signature
   // is supposed to be added, else we remove it.
@@ -849,6 +878,7 @@ function createEditorView() {
       editorView.updateState(state);
       if (tx.docChanged) {
         emitOnChange();
+        conferirAssinaturaDaOpcao();
       }
       checkSelection(state);
     },
@@ -999,6 +1029,20 @@ defineExpose({ focusEditorInputField });
 useEmitter(BUS_EVENTS.INSERT_INTO_RICH_EDITOR, content => {
   if (!props.enableInsertEvents) return;
   insertContentIntoEditor(content);
+});
+
+// #3327: a opção tocada na lista que chegou, como texto puro e sem assinatura.
+useEmitter(ESCREVER_OPCAO, opcao => {
+  if (!props.enableInsertEvents || !editorView) return;
+  aplicarDaOpcao(
+    transacaoDaOpcao(editorView.state, { ...opcao, ...contextoDaOpcao() })
+  );
+  editorView.focus();
+});
+// Fechar a citação e enviar passam por aqui; o texto novo chega ao editor no tick seguinte.
+useEmitter(BUS_EVENTS.TOGGLE_REPLY_TO_MESSAGE, async () => {
+  await nextTick();
+  conferirAssinaturaDaOpcao();
 });
 </script>
 
