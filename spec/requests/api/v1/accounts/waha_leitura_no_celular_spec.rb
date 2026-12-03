@@ -162,6 +162,30 @@ RSpec.describe 'Leitura no celular na caixa do WhatsApp API', :aggregate_failure
     expect(nao_lidas).to eq(1)
   end
 
+  it 'a mais nova está no painel como nota ou atividade: vale a última recebida antes dela' do
+    mensagem(0)
+    nota = mensagem(2, tipo: :outgoing, sender: dono, private: true)
+    mensagem(4)
+    atividade = mensagem(6, tipo: :activity)
+    mensagem(8)
+
+    avisar(nota)
+    expect(nao_lidas).to eq(2)
+
+    avisar(atividade)
+    expect(nao_lidas).to eq(1)
+  end
+
+  it 'nota sem nenhuma recebida antes não mexe no visto' do
+    nota = mensagem(0, tipo: :outgoing, sender: dono, private: true)
+    mensagem(5)
+
+    avisar(nota)
+
+    expect(response).to have_http_status(:success)
+    expect(nao_lidas).to eq(1)
+  end
+
   it 'não conta a mensagem que o próprio sistema já marcou como lida no canal, e conta a que chegou depois' do
     coberta = mensagem(0)
     ConversaCanal::LeituraDoSistema.registrar(conversa, ate: coberta.created_at)

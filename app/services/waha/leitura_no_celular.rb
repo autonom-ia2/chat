@@ -9,7 +9,8 @@
 # - chave `leitura_no_celular` da conta;
 # - caixa do WhatsApp API, e quem chama é o conector dela;
 # - o motor da caixa declarou a capacidade `device_read` (Waha::EngineCapabilities.signals);
-# - a mensagem é do cliente;
+# - a mensagem é do cliente. O conector só sabe qual é a mais nova do recibo, e ela pode estar no painel como nota ou
+#   atividade (mídia que ele não trouxe, cabeçalho de álbum): aí vale a última recebida antes dela;
 # - o aparelho que leu é o 0, o celular principal. Aparelho vinculado (WhatsApp Web, o próprio conector) não conta;
 # - o próprio sistema não tinha marcado essa mensagem como lida no canal (ConversaCanal::LeituraDoSistema).
 # Resposta pelo celular e robô não passam por aqui: o que prova é a leitura, não a resposta (#2202).
@@ -36,11 +37,20 @@ module Waha::LeituraNoCelular
   def self.decidir(mensagem, aparelho)
     return :outra_origem unless do_conector?(mensagem)
     return :sem_capacidade unless capaz?(mensagem.inbox.channel)
-    return :nao_recebida unless mensagem.incoming?
     return :aparelho_vinculado unless aparelho == CELULAR_PRINCIPAL
-    return :marca_do_sistema if ConversaCanal::LeituraDoSistema.cobre?(mensagem)
 
-    ConversaCanal::VistaNoCelular.marcar!(mensagem) ? :andou : :ja_visto
+    recebida = recebida_ate(mensagem)
+    return :nao_recebida if recebida.nil?
+    return :marca_do_sistema if ConversaCanal::LeituraDoSistema.cobre?(recebida)
+
+    ConversaCanal::VistaNoCelular.marcar!(recebida) ? :andou : :ja_visto
+  end
+
+  def self.recebida_ate(mensagem)
+    return mensagem if mensagem.incoming?
+    return unless mensagem.private? || mensagem.activity?
+
+    mensagem.conversation.messages.incoming.where(created_at: ..mensagem.created_at).reorder(created_at: :desc, id: :desc).first
   end
 
   def self.do_conector?(mensagem)
