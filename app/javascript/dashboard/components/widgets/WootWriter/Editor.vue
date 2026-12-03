@@ -659,9 +659,11 @@ function onImageInsertInEditor(fileUrl) {
   }
 }
 
-async function uploadImageToStorage(file) {
+// #3356: a imagem só entra no texto da conversa em que foi escolhida ou colada.
+async function uploadImageToStorage(file, conversationId) {
   try {
     const { fileUrl } = await uploadFile(file);
+    if (conversationId !== props.conversationId) return;
     if (fileUrl) {
       onImageInsertInEditor(fileUrl);
     }
@@ -679,10 +681,13 @@ async function uploadImageToStorage(file) {
   }
 }
 
-function uploadImageIfWithinSizeLimit(file) {
+function uploadImageIfWithinSizeLimit(
+  file,
+  conversationId = props.conversationId
+) {
   if (!file) return;
   if (checkFileSizeLimit(file, MAXIMUM_FILE_UPLOAD_SIZE)) {
-    uploadImageToStorage(file);
+    uploadImageToStorage(file, conversationId);
   } else {
     useAlert(
       t(
@@ -714,6 +719,7 @@ const allowsInlineImagePaste = computed(
 async function pasteInlineImageFromClipboard() {
   if (!editorView?.hasFocus()) return;
   if (!allowsInlineImagePaste.value || !navigator.clipboard?.read) return;
+  const { conversationId } = props;
   try {
     const items = await navigator.clipboard.read();
     const imageItem = items.find(item =>
@@ -725,7 +731,8 @@ async function pasteInlineImageFromClipboard() {
     );
     const blob = await imageItem.getType(imageType);
     uploadImageIfWithinSizeLimit(
-      new File([blob], 'pasted-image', { type: imageType })
+      new File([blob], 'pasted-image', { type: imageType }),
+      conversationId
     );
   } catch (error) {
     // clipboard-read denied/unfocused (NotAllowedError): image can't be read.
