@@ -48,6 +48,8 @@ RSpec.describe 'WAHA inboxes API', type: :request do
   describe 'POST /api/v1/accounts/{account.id}/waha_inboxes/{inbox_id}/reconnect' do
     let(:path) { "/api/v1/accounts/#{account.id}/waha_inboxes/#{inbox.id}/reconnect" }
 
+    before { allow(client).to receive(:list_apps).with('sessao-teste').and_return([]) }
+
     it 'logs out and lets the running session start pairing again' do
       allow(client).to receive(:logout_session).with('sessao-teste')
       allow(client).to receive(:get_session).with('sessao-teste').and_return({ 'status' => 'STARTING' })
@@ -251,6 +253,69 @@ RSpec.describe 'WAHA inboxes API', type: :request do
       expect(connection).to include('connected' => true, 'wrong_phone' => true, 'inbox_phone' => numero)
       expect(motor.status(numero)).to eq('WORKING')
       expect(Waha::Conexao.where(inbox: caixa).order(:id).first).to have_attributes(voltou_em: be_present, reconectada_por: admin)
+    end
+
+    # #3349: a configuração da caixa é conferida antes de reconectar.
+    it 'configuração que não confere: a tela diz, sem QR Code e sem mexer na sessão, e a outra caixa continua como antes' do
+      de_fora = caixa_waha(create(:account), numero: '5511900000002')
+      motor.mudar!('5511900000002', 'SCAN_QR_CODE', login: nil)
+      caixa.channel.update!(additional_attributes: { 'provider' => 'waha', 'session' => '5511900000002', 'app_id' => 'app_5511900000002' })
+
+      expect(connection).to include('status' => 'blocked', 'connected' => false, 'phone' => nil, 'qr' => nil)
+      post "#{base}/reconnect", headers: admin.create_new_auth_token, as: :json
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(response.parsed_body).to eq('error' => 'connector_mismatch')
+      expect(motor.chamadas).not_to include(:qr_value, :get_session, :logout_session, :restart_session, :start_session)
+
+      dono = create(:user, account: de_fora.account, role: :administrator)
+      get "/api/v1/accounts/#{de_fora.account_id}/waha_inboxes/#{de_fora.id}/connection", headers: dono.create_new_auth_token, as: :json
+      expect(response.parsed_body).to include('status' => 'awaiting_scan', 'qr' => 'qr-de-5511900000002')
+    end
+
+    it 'duas caixas que dividem a sessão, cada uma com o conector dela, inclusive de contas diferentes: as duas reconectam' do
+      irma = caixa_irma(caixa, nome: 'Vendas Antiga')
+      outra_conta = create(:channel_api, account: create(:account),
+                                         additional_attributes: { 'provider' => 'waha', 'session' => numero, 'app_id' => 'app_tres' }).inbox
+      motor.criar_app!('app_tres', numero, outra_conta)
+
+      [caixa, irma, outra_conta].each do |inbox|
+        pessoa = create(:user, account: inbox.account, role: :administrator)
+        endereco = "/api/v1/accounts/#{inbox.account_id}/waha_inboxes/#{inbox.id}"
+        post "#{endereco}/reconnect", headers: pessoa.create_new_auth_token, as: :json
+        expect(response).to have_http_status(:success)
+        get "#{endereco}/connection", headers: pessoa.create_new_auth_token, as: :json
+        expect(response.parsed_body).to include('status' => 'awaiting_scan', 'qr' => "qr-de-#{numero}")
+      end
+    end
+
+    it 'caixa antiga continua reconectando: conector com outro id, com o endereço antigo do painel, ou sem conector' do
+      app = motor.apps.delete("app_#{caixa.channel.additional_attributes['session']}")
+      [app.merge('id' => 'app_novo'), app.deep_merge('config' => { 'url' => 'https://antigo.example' }),
+       app.deep_merge('config' => { 'inboxIdentifier' => 'trocado' }), nil].each do |no_motor|
+        motor.apps.clear
+        motor.apps[no_motor['id']] = no_motor if no_motor
+        post "#{base}/reconnect", headers: admin.create_new_auth_token, as: :json
+
+        expect(response).to have_http_status(:success)
+        expect(connection).to include('status' => 'awaiting_scan', 'qr' => "qr-de-#{numero}")
+      end
+    end
+
+    it 'motor sem resposta na conferência: a tela diz que não deu para ver, sem QR Code' do
+      motor.mudar!(numero, 'SCAN_QR_CODE', login: nil) if caixa
+      allow(motor).to receive(:list_apps).and_raise(Waha::Client::Error, 'x')
+
+      expect(connection).to include('status' => 'unknown', 'connected' => false, 'qr' => nil)
+    end
+
+    it 'a tela aberta confere a sessão uma vez, e não a cada consulta; a faixa da lista não confere' do
+      allow(Rails).to receive(:cache).and_return(ActiveSupport::Cache::MemoryStore.new)
+      caixa
+      status_para(admin)
+      expect(motor.chamadas).not_to include(:list_apps)
+
+      3.times { connection }
+      expect(motor.chamadas.count(:list_apps)).to eq(1)
     end
 
     it 'a lista de caixas diz qual WhatsApp caiu, e desde quando' do

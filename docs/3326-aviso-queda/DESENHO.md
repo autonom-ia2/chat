@@ -115,6 +115,12 @@ Criar a caixa e fazer a primeira conexão continua só de quem já podia. A caix
 - Resposta escrita no painel nesse intervalo fica como não enviada, com o motivo e o que fazer (`Waha::Conexoes::EnvioSuspenso`). Reação, "lida" e "digitando" também esperam.
 - Reenviar antes de conectar é recusado com o motivo, e a mensagem continua como não enviada. Depois de conectar, o reenvio sai (`Waha::Conexoes::Reenvio`). O conector só lê como reenvio a atualização que traz `external_error`, e o reenvio do Chatwoot apagava essa chave na mesma transação: a mensagem aparecia como enviada sem sair. O conserto vale para toda caixa WAHA.
 - Caixa sem conector no motor: o pedido do membro é recusado antes de qualquer mudança, e quem gerencia não fica preso.
+- Antes de agir, o servidor confere no motor a configuração da caixa (`Waha::Conexoes::SessaoDaCaixa`, #3349):
+  - Membro: o conector registrado na caixa está na sessão dela, aponta para ela e é o único ligado ali. Vale antes até de religar a sessão.
+  - Administrador e convidado: só são recusados quando a sessão tem conectores e nenhum é desta caixa. A caixa que divide a sessão tem o conector dela e segue como antes.
+  - Recusado: nada muda no motor, o QR Code não aparece, a tela diz para pedir ajuda, e o log guarda só o id da caixa.
+  - Ao apagar a caixa, só sai do motor o que é dela. Sem resposta do motor, nada é apagado lá.
+  - A lista da caixa não faz essa conferência: ela só mostra o estado, e cada abertura seria mais uma consulta ao motor.
 - "Preparando" ou "Conectando" por mais de 90 segundos: a tela diz o que fazer e dá o botão de novo.
 - Mensagem que chega ao celular entre conectar e o conector religar pode não entrar no painel. Nenhuma tela promete o contrário: a de sucesso diz "Confira no celular o que chegou enquanto estava desconectado". A etapa 5 recupera.
 - Administrador e convidado com número diferente veem um aviso com os dois números. O sistema não desconecta nada, porque trocar o número é permitido a eles. O botão "Conectar o celular certo" é escolha da pessoa.
@@ -200,3 +206,4 @@ A caixa interna de teste cobre o que os testes automáticos não cobrem. O rotei
 
 - Reconexão do membro: esvaziar `WAHA_RECONEXAO_DO_MEMBRO_CONTAS`. Um pedido em andamento termina sozinho.
 - Tudo: voltar a versão do painel. A tabela nova pode ficar, porque nada da versão anterior a lê. Antes de voltar, conferir se não há linha com `conector_desligado_em` preenchida: essa caixa precisa ser reconectada por um administrador na versão nova.
+- Se já saiu algum aviso de queda, apagar na mesma troca as linhas de `notifications` do tipo 16 (`whatsapp_conexao`), e conferir de novo depois que a versão nova parar. A versão anterior não conhece o registro para onde elas apontam, e o sino inteiro da pessoa dá erro. É escrita em produção: pede a aprovação de sempre.

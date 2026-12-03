@@ -72,6 +72,18 @@ RSpec.describe 'Conexão da caixa recebida por convite', type: :request do
     expect(chamar(:get, :connection)).to include('status' => 'awaiting_scan')
   end
 
+  it 'configuração que não confere: a tela diz, sem QR Code e sem mexer na sessão, e o convite não fica como conectado (#3349)' do
+    outra = caixa_waha(create(:account), numero: '5511900000002')
+    motor.apps["app_#{numero}"]['config'].merge!('accountId' => outra.account_id, 'inboxId' => outra.id,
+                                                 'inboxIdentifier' => outra.channel.identifier)
+
+    expect(chamar(:get, :connection)).to include('status' => 'blocked', 'connected' => false, 'phone' => nil, 'qr' => nil,
+                                                 'inbox' => include('name' => caixa.name))
+    expect(chamar(:post, :reconnect)).to eq('error' => 'connector_mismatch')
+    expect(motor.chamadas).not_to include(:get_session, :logout_session)
+    expect(caixa.channel.reload.additional_attributes['autonomia_invite_connection']).to include('status' => 'pending')
+  end
+
   it 'outra pessoa não usa o convite' do
     chamar(:get, :connection, pessoa: create(:user, account: account, role: :agent))
 

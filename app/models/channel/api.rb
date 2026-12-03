@@ -75,21 +75,29 @@ class Channel::Api < ApplicationRecord
 
   def cleanup_waha_remote
     session = channel_additional_attributes['session']
-    app_id = channel_additional_attributes['app_id']
-    phone_numbers_app_id = channel_additional_attributes['phone_numbers_app_id']
     return true if session.blank?
 
     client = Waha::Client.new
+    apps = safe_waha_call { waha_apps_to_remove(client) }
     # Cada chamada isolada: falha ao remover um App NÃO impede remover os demais ou a sessão.
-    safe_waha_call { client.delete_app(app_id) } if app_id.present?
-    safe_waha_call { client.delete_app(phone_numbers_app_id) } if phone_numbers_app_id.present?
+    apps&.each { |app| safe_waha_call { client.delete_app(app['id']) } }
     # Caixas duplicadas de antes do #2478 dividem a sessão: apagar uma não derruba o número das outras.
     return true if session_shared?(session)
 
-    safe_waha_call { client.delete_session(session) }
-    # O número sai do IP da Webshare (#1516).
-    safe_waha_call { WhatsappProxy::Assignment.where(session_name: session).delete_all }
+    safe_waha_call { client.delete_session(session) } if apps
+    # O número sai do IP da Webshare (#1516). Sem a sessão conferida, só o registro desta conta.
+    proxies = WhatsappProxy::Assignment.where(session_name: session)
+    safe_waha_call { (apps ? proxies : proxies.where(account_id: account_id)).delete_all }
     true
+  end
+
+  # #3349: só sai do motor o que é desta caixa. Configuração que não confere, ou motor sem resposta: nada é apagado lá.
+  def waha_apps_to_remove(client)
+    remote = Waha::Conexoes::SessaoDaCaixa.new(self, client: client)
+    return remote.apps_da_caixa unless remote.nao_confere?
+
+    Rails.logger.warn("[Waha] cleanup on destroy skipped for channel #{id}: configuration mismatch")
+    nil
   end
 
   def session_shared?(session)

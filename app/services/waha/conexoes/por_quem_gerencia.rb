@@ -1,6 +1,6 @@
 # A reconexão de quem gerencia caixas e de quem recebeu a caixa por convite (#3326). Nada muda para eles, com dois cuidados:
 # se um membro estava reconectando, o pedido dele para aqui; se o conector ficou desligado, ele volta antes do QR Code.
-# Número diferente do da caixa não desconecta: só avisa.
+# Número diferente do da caixa não desconecta: só avisa. Configuração que não confere: recusa antes de mexer (#3349).
 class Waha::Conexoes::PorQuemGerencia
   Pedido = Waha::Conexoes::Pedido
 
@@ -12,6 +12,7 @@ class Waha::Conexoes::PorQuemGerencia
   end
 
   def reconectar!(user)
+    Waha::Conexoes::SessaoDaCaixa.new(@inbox.channel, client: @client).conferir!
     @pedido.abrir!(Pedido::GESTOR)
     conexao = Waha::Conexao.aberta_da(@inbox)
     Waha::Conexoes::Conector.new(conexao, client: @client).ligar! if conexao.conector_desligado_em

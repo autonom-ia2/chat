@@ -12,9 +12,9 @@ class Waha::Conexoes::Conector
   end
 
   # A marca vem antes de desligar: se o processo cair no meio, a rotina de 10 minutos sabe que ele pode estar desligado. E só
-  # depois de ler o App: caixa sem conector no motor não fica marcada.
+  # depois de conferir o App: caixa sem conector, ou com o de outra, não fica marcada.
   def desligar!
-    app = @client.get_app(app_id)
+    app = sessao_da_caixa.conector_do_membro!
     @conexao.update!(conector_desligado_em: @conexao.conector_desligado_em || Time.current)
     gravar!(app, false)
   end
@@ -22,7 +22,9 @@ class Waha::Conexoes::Conector
   # A marca sai por último, só com o conector confirmado ligado. Falhou: fica como está, e a rotina tenta de novo. O App foi
   # apagado no motor: não há o que ligar, e a marca não pode prender a caixa.
   def ligar!
-    gravar!(@client.get_app(app_id), true)
+    app = @client.get_app(app_id)
+    sessao_da_caixa.conferir_conector!(app)
+    gravar!(app, true)
     @conexao.update!(conector_desligado_em: nil)
   rescue Waha::Client::NotFound
     Rails.logger.error("[waha][conector] caixa sem conector no motor inbox=#{@conexao.inbox_id}")
@@ -39,6 +41,10 @@ class Waha::Conexoes::Conector
   # Sem a chave, o motor trata como ligado.
   def ligado?(app)
     app['enabled'] != false
+  end
+
+  def sessao_da_caixa
+    Waha::Conexoes::SessaoDaCaixa.new(@conexao.inbox.channel, client: @client)
   end
 
   def app_id

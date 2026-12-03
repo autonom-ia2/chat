@@ -92,7 +92,7 @@ describe Waha::Conexoes::Reconexao do
       motor.apps.delete(app_id)
       motor.mudar!(numero, 'SCAN_QR_CODE', login: nil)
 
-      expect { pedir! }.to raise_error(described_class::Recusa, 'reconnect_failed')
+      expect { pedir! }.to raise_error(described_class::Recusa, 'connector_mismatch')
       expect(aberta(caixa).conector_desligado_em).to be_nil
       expect(motor.chamadas).not_to include(:logout_session)
     end
@@ -104,6 +104,85 @@ describe Waha::Conexoes::Reconexao do
 
       expect(aberta(caixa).conector_desligado_em).to be_nil
       expect(motor.status(numero)).to eq('SCAN_QR_CODE')
+    end
+  end
+
+  # #3349: o conector registrado na caixa precisa ser o dela, e o único ligado na sessão.
+  describe 'configuração que não confere' do
+    let(:outra) { caixa_waha(account, numero: '5511900000002', nome: 'Suporte') }
+    let(:app_da_outra) { 'app_5511900000002' }
+
+    def registrar_app!(app_id)
+      caixa.channel.update!(additional_attributes: caixa.channel.additional_attributes.merge('app_id' => app_id))
+    end
+
+    def recusado_sem_mexer!
+      motor.chamadas.clear
+      expect { pedir! }.to raise_error(described_class::Recusa, 'connector_mismatch')
+      expect(motor.chamadas & %i[update_app logout_session restart_session start_session qr_value]).to be_empty
+      expect(aberta(caixa)).to have_attributes(conector_desligado_em: nil, reconectada_por: nil)
+      expect(pedido.atual).to be_nil
+    end
+
+    it 'o conector registrado é de outra sessão: nem religa nem mostra QR Code, e o conector da outra caixa não muda' do
+      outra
+      registrar_app!(app_da_outra)
+      %w[SCAN_QR_CODE STOPPED FAILED].each do |status|
+        motor.mudar!(numero, status, login: nil)
+        recusado_sem_mexer!
+      end
+      expect([motor.ligado?(app_da_outra), motor.ligado?(app_id)]).to eq([true, true])
+    end
+
+    it 'o conector está na sessão, mas aponta para outra caixa' do
+      motor.apps[app_id]['config'].merge!('inboxId' => outra.id, 'inboxIdentifier' => outra.channel.identifier)
+      motor.mudar!(numero, 'SCAN_QR_CODE', login: nil)
+
+      recusado_sem_mexer!
+      expect(motor.ligado?(app_id)).to be(true)
+    end
+
+    it 'há outro conector ligado na sessão, sem caixa no painel: ele continuaria levando mensagens' do
+      motor.criar_app!('app_sem_caixa', numero, outra)
+      motor.mudar!(numero, 'SCAN_QR_CODE', login: nil)
+      recusado_sem_mexer!
+
+      motor.apps['app_sem_caixa']['enabled'] = false
+      pedir!
+      expect(tela[:status]).to eq('awaiting_scan')
+    end
+
+    it 'mudou no meio do pedido: o QR Code não aparece, e o conector da outra caixa não é desligado' do
+      outra
+      motor.mudar!(numero, 'STOPPED', login: nil)
+      pedir!
+      registrar_app!(app_da_outra)
+      passo!
+
+      expect(motor.chamadas).not_to include(:update_app, :logout_session)
+      expect(tela).to include(status: 'connecting', qr: nil)
+    end
+
+    it 'na hora de ligar de volta, o conector de outra caixa não é ligado' do
+      outra
+      mostrar_qr!
+      motor.apps[app_da_outra]['enabled'] = false
+      registrar_app!(app_da_outra)
+      motor.ler_qr!(numero, numero)
+      passo!
+
+      expect(motor.ligado?(app_da_outra)).to be(false)
+      expect(tela).to include(status: 'connecting', connected: false)
+      expect(aberta(caixa).conector_desligado_em).to be_present
+    end
+
+    it 'o log leva só o id da caixa' do
+      allow(Rails.logger).to receive(:error)
+      motor.apps.delete(app_id)
+      motor.mudar!(numero, 'SCAN_QR_CODE', login: nil)
+      expect { pedir! }.to raise_error(described_class::Recusa)
+
+      expect(Rails.logger).to have_received(:error).once.with("[waha][conexao] configuração da caixa não confere inbox=#{caixa.id}")
     end
   end
 

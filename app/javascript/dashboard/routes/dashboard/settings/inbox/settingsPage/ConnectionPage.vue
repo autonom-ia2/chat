@@ -63,6 +63,8 @@ const isExpired = computed(() =>
   ['failed', 'disconnected'].includes(status.value)
 );
 const isStopped = computed(() => status.value === 'disconnected');
+// #3349: a configuração gravada na caixa não confere. Tentar de novo não resolve: a tela diz o que fazer, sem botão e sem consultar.
+const isBlocked = computed(() => status.value === 'blocked');
 // O código foi lido e o WhatsApp está terminando de conectar.
 const isFinishing = computed(
   () => status.value === 'connecting' && Boolean(qrDataUrl.value)
@@ -146,6 +148,14 @@ const setStatus = value => {
   status.value = value;
 };
 
+const block = () => {
+  latestRequest += 1;
+  status.value = 'blocked';
+  noAnswer.value = false;
+  resetQr();
+  stopPolling();
+};
+
 const readAnswer = data => {
   setStatus(data.status);
   phone.value = data.phone;
@@ -164,6 +174,10 @@ const poll = async () => {
   try {
     const { data } = await api.connection(props.inbox.id);
     if (request !== latestRequest) return;
+    if (data.status === 'blocked') {
+      block();
+      return;
+    }
     readAnswer(data);
     // QR nulo com a sessão aguardando leitura é passageiro: mantém a contagem.
     if (data.connected || isExpired.value) {
@@ -195,8 +209,9 @@ const reconnect = async () => {
     resetQr();
     startPolling();
     await poll();
-  } catch {
-    reconnectFailed.value = true;
+  } catch (error) {
+    if (error?.response?.data?.error === 'connector_mismatch') block();
+    else reconnectFailed.value = true;
   } finally {
     isReconnecting.value = false;
   }
@@ -239,7 +254,7 @@ onBeforeUnmount(() => {
         >
           <span>{{ connectedNumber || inbox.name }}</span>
           <span
-            v-if="!isExpired"
+            v-if="!isExpired && !isBlocked"
             class="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium rounded-md"
             :class="statusMeta.tone"
           >
@@ -422,6 +437,25 @@ onBeforeUnmount(() => {
         />
         <p class="mb-0 text-sm text-n-slate-11">
           {{ t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.CONVERSAS_CONTINUAM') }}
+        </p>
+      </div>
+
+      <div
+        v-else-if="isBlocked"
+        role="alert"
+        data-conexao="nao-confere"
+        class="flex flex-col items-center gap-3 px-4 py-8 text-center border rounded-lg border-n-weak"
+      >
+        <span class="size-8 text-n-amber-11 i-lucide-triangle-alert" />
+        <p class="mb-0 text-base font-medium text-n-slate-12">
+          {{ t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.NAO_CONFERE') }}
+        </p>
+        <p class="max-w-md mb-0 text-sm text-n-slate-12">
+          {{
+            t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.NAO_CONFERE_AJUDA', {
+              caixa: inbox.name,
+            })
+          }}
         </p>
       </div>
 
