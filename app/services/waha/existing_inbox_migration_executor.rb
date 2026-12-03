@@ -2,7 +2,7 @@ class Waha::ExistingInboxMigrationExecutor
   Outcome = Struct.new(:status, :error_class, :reason, keyword_init: true)
   VerificationError = Class.new(StandardError)
 
-  REMOTE_CHANGES = %w[remote_chatwoot_app brazilian_phone_numbers_app session_status_filter].freeze
+  REMOTE_CHANGES = %w[remote_chatwoot_app brazilian_phone_numbers_app session_status_filter session_groups_filter].freeze
   WORKING_STATUS = 'WORKING'.freeze
 
   def initialize(client:, sleeper:, health_attempts:, health_interval:)

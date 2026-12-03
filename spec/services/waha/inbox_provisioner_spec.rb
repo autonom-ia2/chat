@@ -327,6 +327,7 @@ RSpec.describe Waha::InboxProvisioner do
             config: hash_including(
               groups: 'OFF',
               linkPreview: 'OFF',
+              commands: { server: false, queue: false },
               conversations: hash_including(
                 outgoing: 'message',
                 syncMessageStatus: true,
@@ -337,6 +338,49 @@ RSpec.describe Waha::InboxProvisioner do
           )
         )
       )
+    end
+
+    # #3331: a permissão mora na conta e vale em todo caminho que configura a sessão no motor. A caixa criada por convite
+    # está em spec/services/autonomia/sso/invitation_inboxes_spec.rb.
+    context 'when the account may receive WhatsApp groups (#3331)' do
+      let(:with_groups) { { status: true, broadcast: true, channels: true, groups: false } }
+      let(:without_groups) { with_groups.merge(groups: true) }
+
+      before { Waha::GruposDaConta.ligar!(account) }
+
+      it 'creates a new inbox with groups on and every other filter unchanged' do
+        provisioner.perform
+
+        expect(client).to have_received(:create_session).with('5511999999999', start: true, apps: anything, config: { ignore: with_groups })
+      end
+
+      it 'rebuilds the session of an existing inbox with groups on' do
+        Waha::GruposDaConta.desligar!(account)
+        inbox = provisioner.perform.inbox
+        Waha::GruposDaConta.ligar!(account)
+
+        expect(provisioner.perform.inbox).to eq(inbox)
+
+        expect(client).to have_received(:create_session)
+          .with('5511999999999', start: true, apps: anything, config: { ignore: without_groups }).ordered
+        expect(client).to have_received(:create_session)
+          .with('5511999999999', start: true, apps: anything, config: { ignore: with_groups }).ordered
+      end
+
+      it 'reuses a session of this account left in the engine with groups on' do
+        app = { 'id' => 'app_antigo', 'app' => 'chatwoot', 'config' => { 'url' => 'https://chatwoot.example', 'accountId' => account.id } }
+        allow(client).to receive_messages(get_session: { 'status' => 'WORKING' }, list_apps: [app], update_session: nil)
+
+        provisioner.perform
+
+        expect(client).to have_received(:update_session).with('5511999999999', apps: anything, config: { ignore: with_groups })
+      end
+
+      it 'keeps groups off in an account without the permission' do
+        provisioner(create(:account)).perform
+
+        expect(client).to have_received(:create_session).with('5511999999999', start: true, apps: anything, config: { ignore: without_groups })
+      end
     end
 
     context 'with a Webshare proxy (#1516)' do

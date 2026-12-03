@@ -1980,6 +1980,8 @@ Rails.application.routes.draw do
         post :toggle_insurance_ramo, on: :member
         # #2899 e #2901 — as chaves da carteira de seguros: leitura de PDF e cotação da renovação.
         post :toggle_carteira, on: :member
+        # #3331 — receber mensagens de grupos do WhatsApp nas caixas WAHA da conta.
+        post :toggle_whatsapp_groups, on: :member
       end
       resources :prospecting_scoring_profiles, except: [:show]
       resources :users, only: [:index, :new, :create, :show, :edit, :update, :destroy] do

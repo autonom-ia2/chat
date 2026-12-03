@@ -11,7 +11,7 @@
     { key: "users", label: t("super_admin.accounts.users"), icon: "i-lucide-users", count: users_count },
     ({ key: "features", label: t("super_admin.features.title"), icon: "i-lucide-toggle-right" } if fields["all_features"]),
     ({ key: "captain", label: t("super_admin.accounts.captain_models"), icon: "i-lucide-sparkles" } if fields["captain_models"]),
-    # Fork: Prospecção, Seguros e Carteira, ligados por conta.
+    # Fork: Prospecção, Seguros, Carteira e grupos do WhatsApp, ligados por conta.
     { key: "autonomia", label: t("super_admin.accounts.autonomia"), icon: "i-lucide-briefcase" },
     { key: "maintenance", label: t("super_admin.accounts.maintenance"), icon: "i-lucide-wrench" }
   ].compact
@@ -103,7 +103,8 @@
 
 <div role="tabpanel" id="panel-autonomia" aria-labelledby="tab-autonomia" data-tab-panel="autonomia" <%= "hidden" unless active == "autonomia" %>>
   <div class="rounded-xl border border-n-weak bg-n-solid-1 mt-6 divide-y divide-n-weak">
-    <% %w[toggle_prospecting toggle_prospecting_research toggle_prospecting_score_engine toggle_insurance toggle_insurance_ramos toggle_carteira].each do |toggle| %>
+    <% %w[toggle_prospecting toggle_prospecting_research toggle_prospecting_score_engine toggle_insurance toggle_insurance_ramos toggle_carteira
+          toggle_whatsapp_groups].each do |toggle| %>
       <%= render toggle, page: page, namespace: namespace %>
     <% end %>
   </div>

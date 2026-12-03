@@ -457,4 +457,40 @@ RSpec.describe 'Super Admin accounts API', type: :request do
       end
     end
   end
+
+  # #3331 — receber mensagens de grupos do WhatsApp nas caixas WAHA da conta.
+  describe 'POST /super_admin/accounts/{account_id}/toggle_whatsapp_groups' do
+    it 'sem login não liga nada' do
+      post "/super_admin/accounts/#{account.id}/toggle_whatsapp_groups", params: { enabled: true }
+
+      expect(response).to have_http_status(:redirect)
+      expect(Waha::GruposDaConta.ligada?(account.reload)).to be false
+    end
+
+    context 'when it is an authenticated user' do
+      before { sign_in(super_admin, scope: :super_admin) }
+
+      it 'liga e desliga, e o aviso diz que as caixas que já existem não mudaram' do
+        expect(Waha::Client).not_to receive(:new)
+
+        post "/super_admin/accounts/#{account.id}/toggle_whatsapp_groups", params: { enabled: true }
+        expect(flash[:notice]).to eq(I18n.t('waha_grupos_da_conta.ligou'))
+        expect(Waha::GruposDaConta.ligada?(account.reload)).to be true
+
+        post "/super_admin/accounts/#{account.id}/toggle_whatsapp_groups", params: { enabled: false }
+        expect(flash[:notice]).to eq(I18n.t('waha_grupos_da_conta.desligou'))
+        expect(Waha::GruposDaConta.ligada?(account.reload)).to be false
+      end
+
+      it 'mostra na página da conta o estado, o botão e o aviso sobre as caixas que já existem' do
+        get "/super_admin/accounts/#{account.id}"
+        expect(response.body).to include(I18n.t('waha_grupos_da_conta.titulo'), I18n.t('waha_grupos_da_conta.caixas_que_ja_existem'),
+                                         I18n.t('waha_grupos_da_conta.esta_desligado'), I18n.t('waha_grupos_da_conta.ligar'))
+
+        Waha::GruposDaConta.ligar!(account)
+        get "/super_admin/accounts/#{account.id}"
+        expect(response.body).to include(I18n.t('waha_grupos_da_conta.esta_ligado'), I18n.t('waha_grupos_da_conta.desligar'))
+      end
+    end
+  end
 end

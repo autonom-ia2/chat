@@ -1,0 +1,5 @@
+pt_BR:
+  waha:
+    verificacao_de_origem:
+      texto_reservado: "Mensagem não enviada: o começo deste texto é reservado para a conexão do WhatsApp. Escreva de outro jeito e envie de novo."
+      conversa_tecnica: "Mensagem não enviada: esta conversa só mostra avisos da conexão do WhatsApp. Nenhum cliente recebe o que é escrito aqui."
