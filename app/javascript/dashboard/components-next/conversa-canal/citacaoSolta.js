@@ -1,6 +1,7 @@
 // Citação "solta" (#1709): o cliente respondeu a uma mensagem que não está nesta
 // conversa. O servidor grava content_attributes.quoted_message:
-// - achada noutra conversa: { messageId, conversationId, content (até 280), senderType, attachmentType };
+// - achada noutra conversa: { messageId, conversationId, content (até 280), senderType, attachmentType,
+//   fromPhone (true quando foi mandada pelo celular da empresa) };
 // - não achada: { messageId: null, content (o trecho que o celular mandou), fromMe, hasMedia,
 //   unverified: true }.
 // Com `unverified`, o trecho veio só do aparelho do cliente e ninguém conferiu: um app
@@ -35,5 +36,6 @@ export const citacaoSolta = atributos => {
     texto: typeof citada.content === 'string' ? citada.content.trim() : '',
     anexo: tipo || (citada.hasMedia === true ? 'midia' : null),
     outraConversa: Boolean(citada.messageId && citada.conversationId),
+    ...(citada.fromPhone === true && { doCelular: true }),
   };
 };

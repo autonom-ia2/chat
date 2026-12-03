@@ -1,4 +1,5 @@
 <script>
+import { mapGetters } from 'vuex';
 import { useVuelidate } from '@vuelidate/core';
 import { required, minLength, sameAs } from '@vuelidate/validators';
 import { useAlert } from 'dashboard/composables';
@@ -60,9 +61,7 @@ export default {
     };
   },
   computed: {
-    globalConfig() {
-      return window.globalConfig || {};
-    },
+    ...mapGetters({ globalConfig: 'globalConfig/get' }),
     authApiBaseUrl() {
       return (
         window.chatwootConfig.autonomiaAuthApiBaseUrl ||
@@ -277,13 +276,13 @@ export default {
       <img
         :src="globalConfig.logo"
         :alt="globalConfig.installationName"
-        class="block w-auto h-9 mx-auto dark:hidden"
+        class="block w-auto h-16 mx-auto dark:hidden"
       />
       <img
         v-if="globalConfig.logoDark"
         :src="globalConfig.logoDark"
         :alt="globalConfig.installationName"
-        class="hidden w-auto h-9 mx-auto dark:block"
+        class="hidden w-auto h-16 mx-auto dark:block"
       />
 
       <div

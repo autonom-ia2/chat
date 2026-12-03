@@ -9,6 +9,7 @@ import { useCamelCase } from 'dashboard/composables/useTransformKeys';
 import CitacaoDoWhatsapp from './CitacaoDoWhatsapp.vue';
 import { previaDoAnexoCitado } from './citacaoDoAnexo';
 import { previaDaCitada } from './useFormatoDoWhatsapp';
+import { useCaixaDoConector } from './useCaixaDoConector';
 
 const props = defineProps({
   // A mensagem da lista da conversa (chaves do servidor, snake_case).
@@ -16,11 +17,16 @@ const props = defineProps({
 });
 const emit = defineEmits(['dismiss']);
 const { t } = useI18n();
+const ehDoConector = useCaixaDoConector();
 
 const mensagem = computed(() => useCamelCase(props.message, { deep: true }));
 const previa = computed(() => {
   // Lido como o balão da citada o mostra (#1740): do cliente, no formato do app.
-  if (mensagem.value.content) return previaDaCitada(mensagem.value);
+  if (mensagem.value.content) {
+    return previaDaCitada(mensagem.value, {
+      doConector: ehDoConector(mensagem.value.inboxId),
+    });
+  }
   // Os mesmos rótulos da citação no balão ("Foto", "Figurinha", o nome do documento).
   return previaDoAnexoCitado(mensagem.value, t);
 });
