@@ -8,6 +8,10 @@ Etapa 3 do épico #3325. Sem migration, sem flag e sem mudar texto nem remetente
   telefone do próprio contato. A agenda (`Waha::AgendaDoContato`) usa a mesma regra.
 - **Telefone formatado no padrão internacional** (`+55 11 98765-4321`), o que a caixa oficial já grava e as telas já
   reconhecem como telefone.
+- **Contato antigo que volta por uma caixa WAHA.** O servidor o acha pelo telefone, pelo identificador ou pelo e-mail e o
+  reaproveita. Se o nome dele é automático, é trocado na hora pelo nome que o conector mandou ou pelo telefone formatado.
+- **Quando o nome é buscado no WhatsApp.** Na mensagem do cliente e na da equipe, pelo painel ou pelo celular. O limite é um
+  só: 1 busca por contato por hora e 1 consulta por sessão a cada 5 s. Histórico importado e envio de campanha ficam de fora.
 - **Nome automático não é tratado como nome de pessoa** nos convites de agendamento: ninguém é chamado de "Contato".
 - **Formatação só na leitura.** O conector converte o texto do app para markdown antes de gravar. A tela lê esse formato
   nas mensagens da caixa WAHA, então as antigas também ficam certas. As linhas que o próprio conector escreve são

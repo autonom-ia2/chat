@@ -37,11 +37,25 @@ describe Waha::NomeDoContato do
       expect(Redis::Alfred.ttl("waha:nome_do_contato:#{contact.id}")).to be_within(60).of(1.hour.to_i)
     end
 
-    it 'nome escrito por pessoa, mensagem nossa e histórico importado não agendam' do
-      expect { mensagem(content_attributes: { history_import: true }) }.not_to have_enqueued_job(Waha::NomeDoContatoJob)
-      expect { mensagem(message_type: :outgoing, sender: create(:user, account: account)) }.not_to have_enqueued_job(Waha::NomeDoContatoJob)
-      contact.update!(name: 'Maria')
-      expect { mensagem }.not_to have_enqueued_job(Waha::NomeDoContatoJob)
+    it 'conversa que a equipe começa, pelo painel ou pelo celular, agenda o contato dela, com o mesmo limite' do
+      equipe = { message_type: :outgoing, sender: create(:user, account: account) }
+
+      expect do
+        mensagem(**equipe, content_attributes: { external_echo: true })
+        mensagem(**equipe)
+        mensagem
+      end.to have_enqueued_job(Waha::NomeDoContatoJob).with(contact.id, inbox.id).once
+    end
+
+    it 'nome escrito por pessoa, histórico importado, campanha e aviso do sistema não agendam' do
+      expect do
+        [:incoming, :outgoing].each { |tipo| mensagem(message_type: tipo, content_attributes: { history_import: true }) }
+        %w[campaign_id whatsapp_api_campaign_id].each { |marca| mensagem(message_type: :outgoing, additional_attributes: { marca => 1 }) }
+        mensagem(message_type: :activity)
+        contact.update!(name: 'Maria')
+        mensagem
+        mensagem(message_type: :outgoing)
+      end.not_to have_enqueued_job(Waha::NomeDoContatoJob)
     end
 
     it 'outras caixas não agendam' do
