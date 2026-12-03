@@ -1949,6 +1949,35 @@ describe('ReplyBox #3367: a caixa muda de modo sozinha', () => {
     expect(anexados(wrapper)).toEqual([]);
   });
 
+  it('o áudio gravado na resposta não segura a caixa na nota', async () => {
+    const { wrapper, store } = montar(COM_A_EQUIPE);
+    const voz = new File(['v'], 'voz.ogg', { type: 'audio/ogg' });
+    wrapper.vm.onFinishRecorder({
+      name: voz.name,
+      type: voz.type,
+      size: voz.size,
+      file: voz,
+    });
+    await vi.waitFor(() => expect(anexados(wrapper)).toEqual(['voz.ogg']), {
+      timeout: 4000,
+    });
+    await mudar(store, COM_O_ROBO);
+    await mudar(store, COM_A_EQUIPE);
+    expect(modo(wrapper)).toBe(REPLY);
+    expect(anexados(wrapper)).toEqual(['voz.ogg']);
+  });
+
+  it('pedir Responder com o robô de volta não torna a nota permanente', async () => {
+    const { wrapper, store } = montar(COM_O_ROBO);
+    await digitar(wrapper, 'combinar o desconto');
+    await mudar(store, COM_A_EQUIPE);
+    await mudar(store, COM_O_ROBO);
+    wrapper.vm.setReplyMode(REPLY);
+    await mudar(store, COM_A_EQUIPE);
+    await mudar(store, { ...COM_A_EQUIPE, id: 2 });
+    expect(modo(wrapper)).toBe(REPLY);
+  });
+
   it('trocar o modo pela aba limpa os anexos, como hoje', async () => {
     const { wrapper } = montar(COM_A_EQUIPE);
     await anexar(wrapper, DO_CLIENTE);

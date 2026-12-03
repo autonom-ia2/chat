@@ -824,7 +824,9 @@ export default {
         const escreveu =
           this.hasMeaningfulEditorContent &&
           this.message !== this.rascunhoAberto;
-        if (!escreveu && !this.hasAttachments) return;
+        // O áudio é sempre da resposta: na nota não há gravador.
+        const anexou = this.attachedFiles.some(file => !file.isVoiceMessage);
+        if (!escreveu && !anexou) return;
         this.notaSegurada = true;
         this.replyType = REPLY_EDITOR_MODES.NOTE;
       },
@@ -1407,10 +1409,12 @@ export default {
       // This is to prevent from breaking the upload rules
       if (this.attachedFiles.length > 0) this.attachedFiles = [];
       this.visita += 1;
-      this.notaSegurada = false;
 
       this.$store.dispatch('draftMessages/setReplyEditorMode', { mode });
-      if (this.canSendPublicReply) this.replyType = mode;
+      if (this.canSendPublicReply) {
+        this.replyType = mode;
+        this.notaSegurada = false;
+      }
       if (this.isRecordingAudio) {
         this.toggleAudioRecorder();
       }
