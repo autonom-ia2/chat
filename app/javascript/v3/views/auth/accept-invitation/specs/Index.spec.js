@@ -1,8 +1,18 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
 import AcceptInvitation from '../Index.vue';
+import store from 'v3/store';
 
 vi.mock('dashboard/composables', () => ({ useAlert: vi.fn() }));
+
+// The store reads window.globalConfig on import, with the names the server page uses.
+vi.hoisted(() => {
+  window.globalConfig = {
+    INSTALLATION_NAME: 'Chat2You',
+    LOGO: 'https://cdn.example.com/logo.png',
+    LOGO_DARK: 'https://cdn.example.com/logo-dark.png',
+  };
+});
 
 const VALID_PASSWORD = 'Senha!1234';
 
@@ -22,7 +32,6 @@ describe('Accept invitation page', () => {
     delete window.location;
     window.location = { origin: 'https://chat.example.com', assign };
     window.chatwootConfig = { autonomiaSsoUrl: '/auth/autonomia' };
-    window.globalConfig = {};
     global.fetch = vi.fn();
   });
 
@@ -34,7 +43,11 @@ describe('Accept invitation page', () => {
   const mountPage = async (props = { token: 'abc', clientId: 'chat2you' }) => {
     const wrapper = mount(AcceptInvitation, {
       props,
-      global: { mocks: { $t: key => key }, stubs: { 'fluent-icon': true } },
+      global: {
+        plugins: [store],
+        mocks: { $t: key => key },
+        stubs: { 'fluent-icon': true },
+      },
     });
     await flushPromises();
     return wrapper;
@@ -73,6 +86,23 @@ describe('Accept invitation page', () => {
       );
     }
   );
+
+  it.each([
+    ['valid', reply(200, { valid: true })],
+    ['refused', reply(404, { valid: false, reason: 'invalid' })],
+  ])('shows the brand logo on a %s invitation', async (_, response) => {
+    fetch.mockResolvedValue(response);
+    const wrapper = await mountPage();
+
+    expect(
+      wrapper
+        .findAll('img')
+        .map(({ element }) => [element.getAttribute('src'), element.alt])
+    ).toEqual([
+      ['https://cdn.example.com/logo.png', 'Chat2You'],
+      ['https://cdn.example.com/logo-dark.png', 'Chat2You'],
+    ]);
+  });
 
   it('explains what to do when the link has no token', async () => {
     const wrapper = await mountPage({ token: '', clientId: '' });
