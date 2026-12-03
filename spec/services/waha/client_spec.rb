@@ -49,6 +49,16 @@ RSpec.describe Waha::Client do
     end
   end
 
+  # O motor segura o pedido da sessão que não está esperando leitura.
+  it 'waits only a few seconds for the QR code and does not repeat the request' do
+    url = 'https://waha.example/api/vendas/auth/qr?format=raw'
+    stub_request(:get, url).to_return(status: 200, headers: { 'Content-Type' => 'application/json' }, body: { value: 'codigo' }.to_json)
+    allow(HTTParty).to receive(:get).and_call_original
+
+    expect(client.qr_value('vendas')).to eq('value' => 'codigo')
+    expect(HTTParty).to have_received(:get).with(url, hash_including(timeout: 3, max_retries: 0))
+  end
+
   it 'creates a session with apps when provided' do
     apps = [{ id: 'br_123', session: '5511999999999', app: 'brazilian-phone-numbers', enabled: true, config: {} }]
     request = stub_request(:post, 'https://waha.example/api/sessions')

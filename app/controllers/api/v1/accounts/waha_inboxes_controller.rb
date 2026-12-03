@@ -36,7 +36,8 @@ class Api::V1::Accounts::WahaInboxesController < Api::V1::Accounts::BaseControll
     client = Waha::Client.new
     remote = safe_session(client, session)
     status = connection_status(remote)
-    qr = safe_qr(client, session) unless status == 'connected' || connector_off?
+    # Fora de "esperando leitura" não há QR Code, e o motor seguraria o pedido (Waha::Client::QR_TIMEOUT).
+    qr = safe_qr(client, session) if status == 'awaiting_scan'
 
     render json: {
       status: status,

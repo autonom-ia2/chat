@@ -1,4 +1,8 @@
-import { enableAutoUnmount, shallowMount } from '@vue/test-utils';
+import {
+  enableAutoUnmount,
+  flushPromises,
+  shallowMount,
+} from '@vue/test-utils';
 import { REPLY_EDITOR_MODES } from 'dashboard/components/widgets/WootWriter/constants';
 import { nextTick } from 'vue';
 import { createStore } from 'vuex';
@@ -1527,5 +1531,232 @@ describe('ReplyBox #3328: anexos', () => {
       await wrapper.vm.onSendReply();
       expect(enviados(dispatch)).toHaveLength(1);
     });
+  });
+});
+
+describe('ReplyBox #3356: o arquivo fica na conversa em que foi escolhido', () => {
+  const leituras = [];
+  beforeEach(() => {
+    subidas.length = 0;
+    leituras.length = 0;
+    const ler = FileReader.prototype.readAsDataURL;
+    vi.spyOn(FileReader.prototype, 'readAsDataURL').mockImplementation(
+      function lerEAvisar(file) {
+        leituras.push(
+          new Promise(resolve => {
+            this.addEventListener('loadend', resolve);
+          })
+        );
+        ler.call(this, file);
+      }
+    );
+  });
+  afterEach(() => vi.restoreAllMocks());
+  const leuTudo = async () => {
+    await Promise.all(leituras);
+    await flushPromises();
+  };
+
+  const arquivo = (nome, tipo = 'application/pdf') =>
+    new File([nome], nome, { type: tipo });
+  const DE_A = arquivo('de-a.pdf');
+  const DE_B = arquivo('de-b.pdf');
+  const VOZ = arquivo('voz.ogg', 'audio/ogg');
+  const embrulhar = file => ({
+    name: file.name,
+    type: file.type,
+    size: file.size,
+    file,
+  });
+  const montar = (directUploadsEnabled, inbox = 'Channel::Api') =>
+    mountWith({
+      inbox: { channel_type: inbox },
+      globalConfig: { directUploadsEnabled },
+    });
+  const abrir = async (store, id) => {
+    store.commit('selectChat', { ...REPLIABLE, id });
+    await nextTick();
+  };
+  const subiu = file =>
+    subidas
+      .filter(subida => subida.file === file)
+      .forEach(({ terminou }) => terminou(null, { signed_id: file.name }));
+  const anexados = wrapper =>
+    wrapper.vm.attachedFiles.map(
+      ({ resource }) => resource.signed_id || resource.name
+    );
+  const enviados = dispatch =>
+    dispatch.mock.calls
+      .filter(([acao]) => acao === 'createPendingMessageAndSend')
+      .map(([, payload]) => payload);
+
+  // Como cada caminho entrega o arquivo à caixa de resposta.
+  const CAMINHOS = [
+    {
+      caminho: 'botão de anexo e arrastar',
+      file: DE_A,
+      escolher: wrapper => bottomPanel(wrapper).onFileUpload(embrulhar(DE_A)),
+    },
+    {
+      caminho: 'colar',
+      file: DE_A,
+      escolher: () => {
+        const colar = new Event('paste', { bubbles: true });
+        colar.clipboardData = { files: [DE_A] };
+        document.dispatchEvent(colar);
+      },
+    },
+    {
+      caminho: 'áudio gravado',
+      file: VOZ,
+      escolher: wrapper => wrapper.vm.onFinishRecorder(embrulhar(VOZ)),
+    },
+  ];
+
+  describe.each([
+    { modo: 'com envio direto', direto: true },
+    { modo: 'sem envio direto', direto: false },
+  ])('$modo', ({ direto }) => {
+    it.each(CAMINHOS)(
+      '$caminho: troca de conversa antes de terminar, e nada entra na nova',
+      async ({ file, escolher }) => {
+        const { wrapper, store } = montar(direto);
+        escolher(wrapper);
+
+        await abrir(store, 2);
+        subiu(file);
+        await leuTudo();
+        expect(anexados(wrapper)).toEqual([]);
+
+        // A conversa nova continua aceitando os arquivos dela.
+        wrapper.vm.onFileUpload(embrulhar(DE_B));
+        subiu(DE_B);
+        await leuTudo();
+        expect(anexados(wrapper)).toEqual(['de-b.pdf']);
+      }
+    );
+
+    it.each(CAMINHOS)(
+      '$caminho: sem trocar de conversa, entra como sempre',
+      async ({ file, escolher }) => {
+        const { wrapper } = montar(direto);
+        escolher(wrapper);
+        subiu(file);
+        await leuTudo();
+        expect(anexados(wrapper)).toEqual([file.name]);
+      }
+    );
+
+    it('voltar e escolher de novo deixa um arquivo só', async () => {
+      const { wrapper, store } = montar(direto);
+      wrapper.vm.onFileUpload(embrulhar(DE_A));
+      await abrir(store, 2);
+      await abrir(store, 1);
+      expect(anexados(wrapper)).toEqual([]);
+
+      wrapper.vm.onFileUpload(embrulhar(DE_A));
+      subiu(DE_A);
+      await leuTudo();
+      expect(anexados(wrapper)).toEqual(['de-a.pdf']);
+    });
+
+    it('na nota privada vale o mesmo', async () => {
+      const { wrapper, store } = montar(direto);
+      wrapper.vm.setReplyMode(REPLY_EDITOR_MODES.NOTE);
+      await nextTick();
+      wrapper.vm.onFileUpload(embrulhar(DE_A));
+      subiu(DE_A);
+      await leuTudo();
+      expect(wrapper.vm.attachedFiles).toEqual([
+        expect.objectContaining({ isPrivate: true, currentChatId: 1 }),
+      ]);
+
+      wrapper.vm.onFileUpload(embrulhar(DE_B));
+      await abrir(store, 2);
+      subiu(DE_B);
+      await leuTudo();
+      expect(anexados(wrapper)).toEqual([]);
+    });
+
+    it('escolhido na nota privada, não vira anexo da resposta ao cliente', async () => {
+      const { wrapper } = montar(direto);
+      wrapper.vm.setReplyMode(REPLY_EDITOR_MODES.NOTE);
+      await nextTick();
+      wrapper.vm.onFileUpload(embrulhar(DE_A));
+      wrapper.vm.setReplyMode(REPLY_EDITOR_MODES.REPLY);
+      await nextTick();
+      subiu(DE_A);
+      await leuTudo();
+      expect(anexados(wrapper)).toEqual([]);
+    });
+
+    // Voltar para a lista (o caminho do celular) desmonta a caixa de resposta.
+    it('áudio com a seta, lista e outra conversa: não sai para ela', async () => {
+      const { wrapper, store } = montar(direto, 'Channel::Whatsapp');
+      const dispatch = vi.spyOn(store, 'dispatch').mockResolvedValue();
+      wrapper.vm.enviarGravacao();
+      wrapper.vm.onFinishRecorder(embrulhar(VOZ));
+      wrapper.unmount();
+
+      await abrir(store, 2);
+      subiu(VOZ);
+      await leuTudo();
+      expect(enviados(dispatch)).toEqual([]);
+    });
+
+    it('áudio com a seta, lista e a mesma conversa: sai para ela, como antes', async () => {
+      const { wrapper, store } = montar(direto, 'Channel::Whatsapp');
+      const dispatch = vi.spyOn(store, 'dispatch').mockResolvedValue();
+      wrapper.vm.enviarGravacao();
+      wrapper.vm.onFinishRecorder(embrulhar(VOZ));
+      wrapper.unmount();
+
+      subiu(VOZ);
+      await leuTudo();
+      expect(enviados(dispatch)).toEqual([
+        expect.objectContaining({ conversationId: 1 }),
+      ]);
+    });
+
+    it('imagem marcada: a janela fica sabendo e a conversa nova não muda', async () => {
+      const { wrapper, store } = montar(direto);
+      const original = arquivo('image.png', 'image/png');
+      const marcada = arquivo('marcada.png', 'image/png');
+      wrapper.vm.onFileUpload(embrulhar(original));
+      subiu(original);
+      await leuTudo();
+      const troca = wrapper.vm.trocarPelaMarcada(
+        wrapper.vm.attachedFiles[0],
+        marcada
+      );
+      const desfecho = expect(troca).rejects.toBeUndefined();
+
+      await abrir(store, 2);
+      subiu(marcada);
+      await desfecho;
+      await leuTudo();
+      expect(anexados(wrapper)).toEqual([]);
+    });
+  });
+
+  it('o áudio da conversa anterior não sai nem atrapalha o da nova', async () => {
+    const { wrapper, store } = montar(true, 'Channel::Whatsapp');
+    const dispatch = vi.spyOn(store, 'dispatch').mockResolvedValue();
+    const vozDeB = arquivo('voz-de-b.ogg', 'audio/ogg');
+    wrapper.vm.enviarGravacao();
+    wrapper.vm.onFinishRecorder(embrulhar(VOZ));
+
+    await abrir(store, 2);
+    wrapper.vm.enviarGravacao();
+    wrapper.vm.onFinishRecorder(embrulhar(vozDeB));
+    subiu(VOZ);
+    await leuTudo();
+    expect(enviados(dispatch)).toEqual([]);
+
+    subiu(vozDeB);
+    await leuTudo();
+    expect(enviados(dispatch)).toEqual([
+      expect.objectContaining({ conversationId: 2, files: ['voz-de-b.ogg'] }),
+    ]);
   });
 });

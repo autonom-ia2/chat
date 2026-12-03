@@ -157,7 +157,7 @@ const ir = () => {
         />
         <span
           v-dompurify-html="previaSemLinks"
-          class="block min-w-0 line-clamp-3 [&_p]:m-0"
+          class="min-w-0 line-clamp-3 [&_p]:m-0"
         />
       </span>
       <span

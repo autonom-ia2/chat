@@ -184,7 +184,8 @@ class Notification < ApplicationRecord
   end
 
   def message_content(actor)
-    content = actor.try(:content)
+    # #3355: in a WAHA group, only the name of who spoke, without the WhatsApp code.
+    content = actor.is_a?(Message) ? Waha::QuemFalouNoGrupo.texto(actor) : actor.try(:content)
     attachments = actor.try(:attachments)
 
     if content.present?

@@ -43,6 +43,20 @@ RSpec.describe Waha::EngineCapabilities do
     expect(described_class.types(engine)).to eq([])
   end
 
+  it 'reads the connector notices apart from the actions the screen shows (#2246)' do
+    expect(described_class.signals(nil)).to eq([])
+    expect(described_class.signals(engine)).to eq([])
+
+    version({ patch: 'teste', reactions: true, device_read: true, outro_aviso: true })
+    described_class.refresh!(engine)
+    expect(described_class.signals(engine)).to eq(%w[device_read])
+    expect(described_class.actions(engine)).to eq(%w[react])
+
+    version({ patch: 'teste', reactions: true })
+    described_class.refresh!(engine)
+    expect(described_class.signals(engine)).to eq([])
+  end
+
   it 'keeps the previous value while the engine fails, until it expires' do
     version({ rich_native: %w[location], list_reply: true })
     described_class.refresh!(engine)

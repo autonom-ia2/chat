@@ -97,7 +97,7 @@ class WhatsappHybrid::SessionManager
   end
 
   def qr
-    return if connection.status == 'connected' || connection.paused?
+    return if connection.status != 'awaiting_scan' || connection.paused?
 
     @client.qr_value(connection.session_name)['value']
   rescue Waha::Client::Error

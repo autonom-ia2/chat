@@ -24,6 +24,7 @@ vi.mock('vue-router', () => ({
 
 const KEY = 'INBOX_MGMT.WAHA_CONNECTION';
 const TELA = 'CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO';
+const SLOW_POLL = 12 * 1000;
 
 const mountPage = (props = {}) =>
   mount(ConnectionPage, {
@@ -130,6 +131,10 @@ describe('ConnectionPage (WhatsApp via QR)', () => {
 
   it('ignores a poll answer that arrives after a newer one', async () => {
     let answerOld;
+    connectionReturns({ status: 'failed', phone: '', qr: null });
+    WahaInboxAPI.reconnect.mockResolvedValue({ data: {} });
+    const wrapper = mountPage();
+    await flushPromises();
     WahaInboxAPI.connection
       .mockImplementationOnce(
         () =>
@@ -140,14 +145,124 @@ describe('ConnectionPage (WhatsApp via QR)', () => {
       .mockResolvedValue({
         data: { status: 'awaiting_scan', phone: '', qr: 'code-new' },
       });
-    const wrapper = mountPage();
-    await vi.advanceTimersByTimeAsync(3000);
+    await vi.advanceTimersByTimeAsync(SLOW_POLL);
+    await wrapper.get('button').trigger('click');
+    await flushPromises();
 
     answerOld({ data: { status: 'failed', phone: '', qr: null } });
     await flushPromises();
 
     expect(wrapper.text()).not.toContain(`${TELA}.VENCEU`);
     expect(wrapper.find('img').attributes('src')).toContain('code-new');
+  });
+
+  describe('não acumula consultas no servidor', () => {
+    afterEach(() => vi.restoreAllMocks());
+
+    it.each(['connecting', 'awaiting_scan', 'failed', 'unknown'])(
+      'com a resposta lenta e a caixa em %s, só há uma consulta por vez',
+      async estado => {
+        connectionReturns({ status: estado, phone: '', qr: null });
+        mountPage();
+        await flushPromises();
+        let abertas = 0;
+        let maximo = 0;
+        WahaInboxAPI.connection.mockImplementation(async () => {
+          abertas += 1;
+          maximo = Math.max(maximo, abertas);
+          await new Promise(resolve => {
+            setTimeout(resolve, 11 * 1000);
+          });
+          abertas -= 1;
+          return { data: { status: estado, phone: '', qr: null } };
+        });
+
+        await vi.advanceTimersByTimeAsync(120 * 1000);
+
+        expect(maximo).toBe(1);
+        expect(WahaInboxAPI.connection.mock.calls.length).toBeGreaterThan(3);
+      }
+    );
+
+    it.each([
+      ['connecting', 20],
+      ['awaiting_scan', 20],
+      ['failed', 5],
+      ['disconnected', 5],
+      ['unknown', 5],
+      ['connected', 5],
+    ])(
+      'com a caixa em %s, faz %i consultas em um minuto',
+      async (estado, vezes) => {
+        connectionReturns({ status: estado, phone: '', qr: null });
+        mountPage();
+        await flushPromises();
+        WahaInboxAPI.connection.mockClear();
+
+        await vi.advanceTimersByTimeAsync(60 * 1000);
+
+        expect(WahaInboxAPI.connection).toHaveBeenCalledTimes(vezes);
+      }
+    );
+
+    it.each(['failed', 'disconnected', 'unknown', 'connected'])(
+      'com a aba escondida e a caixa em %s não consulta, e volta quando ela aparece',
+      async estado => {
+        connectionReturns({ status: estado, phone: '', qr: null });
+        mountPage();
+        await flushPromises();
+        WahaInboxAPI.connection.mockClear();
+        const escondida = vi.spyOn(document, 'hidden', 'get');
+
+        escondida.mockReturnValue(true);
+        await vi.advanceTimersByTimeAsync(60 * 1000);
+        expect(WahaInboxAPI.connection).not.toHaveBeenCalled();
+
+        escondida.mockReturnValue(false);
+        await vi.advanceTimersByTimeAsync(SLOW_POLL);
+        expect(WahaInboxAPI.connection).toHaveBeenCalledTimes(1);
+      }
+    );
+
+    it('com a aba escondida no pareamento, consulta devagar e o tempo que resta continua certo', async () => {
+      const inicio = Date.now();
+      const codigoDaHora = () => {
+        const segundos = (Date.now() - inicio) / 1000;
+        return segundos < 60 ? 1 : 2 + Math.floor((segundos - 60) / 20);
+      };
+      WahaInboxAPI.connection.mockImplementation(async () => ({
+        data: {
+          status: 'awaiting_scan',
+          phone: '',
+          qr: `code-${codigoDaHora()}`,
+        },
+      }));
+      const wrapper = mountPage();
+      await flushPromises();
+      WahaInboxAPI.connection.mockClear();
+      const escondida = vi.spyOn(document, 'hidden', 'get');
+
+      escondida.mockReturnValue(true);
+      await vi.advanceTimersByTimeAsync(120 * 1000);
+      expect(WahaInboxAPI.connection).toHaveBeenCalledTimes(10);
+
+      escondida.mockReturnValue(false);
+      await vi.advanceTimersByTimeAsync(3000);
+      expect(wrapper.find('img').attributes('src')).toContain('code-5');
+      const [, depois] = wrapper.text().split(`${KEY}.TIME_LEFT|`);
+      expect(['0:37', '0:38', '0:39', '0:40']).toContain(depois.slice(0, 4));
+    });
+
+    it('depois de uma consulta que falhou, continua consultando', async () => {
+      WahaInboxAPI.connection.mockRejectedValue(new Error('rede'));
+      const wrapper = mountPage();
+      await flushPromises();
+
+      connectionReturns({ status: 'awaiting_scan', phone: '', qr: 'code-1' });
+      await vi.advanceTimersByTimeAsync(SLOW_POLL);
+
+      expect(wrapper.find('img').attributes('src')).toContain('code-1');
+    });
   });
 
   describe('#3326: a caixa que caiu', () => {
@@ -168,7 +283,7 @@ describe('ConnectionPage (WhatsApp via QR)', () => {
         phone: '5511900000003',
         ...conectada,
       });
-      await vi.advanceTimersByTimeAsync(3000);
+      await vi.advanceTimersByTimeAsync(SLOW_POLL);
       return wrapper;
     };
 

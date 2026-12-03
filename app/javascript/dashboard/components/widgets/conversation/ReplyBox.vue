@@ -87,6 +87,7 @@ import {
 } from 'dashboard/components-next/conversa-canal/marcar-imagem/trocaDoAnexo';
 import { useInstagramDaConversa } from 'dashboard/components-next/conversa-canal/instagram/useConversaDoInstagram';
 import { GRAVADOR_DO_INSTAGRAM } from 'dashboard/components-next/conversa-canal/instagram/visualInstagram';
+import { respondeComOpcao } from 'dashboard/components-next/conversa-canal/opcaoNaResposta';
 import { ABRIR_MODELOS_DO_WHATSAPP } from 'dashboard/components-next/conversa-canal/pele';
 import GravadorDoWhatsapp from 'dashboard/components-next/conversa-canal/GravadorDoWhatsapp.vue';
 import CabecaDaResposta from 'dashboard/components-next/conversa-canal/email/CabecaDaResposta.vue';
@@ -264,6 +265,10 @@ export default {
       attachedFiles: [],
       // #3328: com a janela "Marcar imagem" aberta, nada é enviado.
       marcandoImagem: false,
+      // #3356: muda a cada troca de conversa e de Responder para Nota (ou o contrário),
+      // junto com a limpeza dos anexos. O arquivo que ainda sobe ou é lido guarda a visita
+      // em que foi escolhido.
+      visita: 0,
       isRecordingAudio: false,
       recordingAudioState: '',
       recordingAudioDurationText: '',
@@ -788,6 +793,7 @@ export default {
     },
     conversationIdByRoute(conversationId, oldConversationId) {
       if (conversationId !== oldConversationId) {
+        this.visita += 1;
         this.switchDraftContext(conversationId, this.effectiveReplyMode);
         this.resetRecorderAndClearAttachments();
         this.zerarRespostaDoEmail();
@@ -987,6 +993,8 @@ export default {
       if (this.isPrivate) {
         return message;
       }
+      // #3327: a opção tocada na lista do WhatsApp sai sem assinatura, também ao reabrir.
+      if (respondeComOpcao(this.conversationIdByRoute, message)) return message;
 
       // Even when editor is disabled (e.g. WhatsApp/API can't reply), we must
       // still normalize stale signatures out of drafts when signature is off.
@@ -1359,6 +1367,7 @@ export default {
       // Clear attachments when switching between private note and reply modes
       // This is to prevent from breaking the upload rules
       if (this.attachedFiles.length > 0) this.attachedFiles = [];
+      this.visita += 1;
 
       this.$store.dispatch('draftMessages/setReplyEditorMode', { mode });
       if (this.canSendPublicReply) this.replyType = mode;
@@ -1489,7 +1498,12 @@ export default {
         isPrivate,
       });
     },
-    attachFile({ blob, file }) {
+    attachFile({
+      blob,
+      file,
+      visita = this.visita,
+      conversaId = this.currentChat.id,
+    }) {
       if (!this.showFileUpload && !this.isOnPrivateNote) {
         file.troca?.falhar();
         return;
@@ -1497,8 +1511,15 @@ export default {
 
       const reader = new FileReader();
       reader.readAsDataURL(file.file);
-      const chatId = this.currentChat.id;
       reader.onloadend = () => {
+        // #3356: a pessoa trocou de conversa ou de modo. O arquivo sai junto com os anexos
+        // que já estavam prontos, mesmo que ela volte: senão ele entraria no lugar errado,
+        // ou duas vezes se ela o escolhesse de novo. Passando pela lista, a caixa é
+        // desmontada e a visita para de contar: aí vale o id da conversa.
+        if (visita !== this.visita || conversaId !== this.currentChat.id) {
+          file.troca?.falhar();
+          return;
+        }
         const anexo = {
           currentChatId: this.currentChat.id,
           resource: blob || file,
@@ -1513,7 +1534,7 @@ export default {
           return;
         }
         this.attachedFiles.push(anexo);
-        this.enviarSeForAGravacao(file, chatId);
+        this.enviarSeForAGravacao(file, conversaId);
       };
     },
     // #3328: a imagem marcada entra no lugar da original.
@@ -1882,7 +1903,10 @@ export default {
         return false;
       });
     },
-    onReplyToMessage() {
+    onReplyToMessage({ responder = false } = {}) {
+      // #3327: a opção tocada é resposta. Sai da nota antes de escrever; o rascunho dela fica.
+      if (responder && this.isPrivate)
+        this.setReplyMode(REPLY_EDITOR_MODES.REPLY);
       this.fetchAndSetReplyTo();
       if (this.inReplyTo) {
         this.$nextTick(() => {
