@@ -14,7 +14,8 @@
 #      Como o privado chega (#3306, ComoEntregaOPrivado): delivery, invite_text, path_texts, button e file.
 # POST meta_ads_connection/ads/:ad_id/cuidado/previa    para_quem → os exemplos do passo "como fica" (Previa).
 #      Com a escrita (#2458), também assunto_proibido e tom: o que a IA escreveria. Com modes[] e agent_id (#3306), o
-#      exemplo da resposta no comentário (`publico`). Com delivery 'followers', a IA escreve só a frase do comentário.
+#      exemplo da resposta no comentário (`publico`). Com delivery 'followers', a IA escreve só a frase do comentário. Com
+#      invite_text, button e file, o privado que aparece é o que cabe com eles.
 # POST meta_ads_connection/ads/:ad_id/cuidado/foto      → "O que eu vi na foto" do passo 1 (#2454, flag
 #      meta_ads_comentarios_ia), do post do criativo; o mesmo contrato do post do Seus posts.
 # PUT  meta_ads_connection/ads/:ad_id/cuidado/foto      correction → a correção do dono. Sem a chave `correction`, 422
@@ -85,7 +86,7 @@ class Api::V1::Accounts::Crm::MetaAdsCuidadoController < Api::V1::Accounts::Crm:
 
     resultado = Crm::MetaAds::ComentariosIa::Previa.new(account: Current.account, fonte: fonte, para_quem: para_quem,
                                                         base: painel.cuidado, escrita: escrita_da_previa,
-                                                        quem: quem_responde.merge(como_entrega.slice(:delivery))).call
+                                                        quem: quem_responde.merge(como_entrega)).call
     # A tela trata qualquer resposta de erro como "não deu para ler": só a prévia pronta vai como prévia.
     return render_error_code(resultado[:status]) unless resultado[:status] == 'ready'
 

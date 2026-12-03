@@ -24,6 +24,7 @@ import {
   TEXTOS,
   enderecoDoLink,
   longoParaBotao,
+  temLinkNoTexto,
 } from './caminhoDoPrivado';
 import {
   NO_COMENTARIO,
@@ -196,11 +197,15 @@ const botao = computed(() => {
     url,
   };
 });
-const soTexto = computed(
-  () => !arquivo.value && !enviando.value && !comLink.value
-);
 const arquivoELink = ref(null);
 const message = ref(props.data.message || '');
+const soTexto = computed(
+  () =>
+    !arquivo.value &&
+    !enviando.value &&
+    !comLink.value &&
+    !temLinkNoTexto(message.value)
+);
 // O cuidado novo já começa com quem quer o que o post oferece; o dono muda na última tela. Como a frase padrão, ele
 // acompanha o idioma que chega depois, enquanto o dono não o trocou.
 const forWhomDefault = computed(() =>
@@ -409,7 +414,7 @@ const previewOrTimeout = paraQuem => {
     props.preview(
       paraQuem,
       escrita(),
-      { ...quem(), ...(comEntrega.value && { delivery: entrega.value }) },
+      { ...quem(), ...comoEntrego() },
       noPrivado.value ? message.value.trim() : undefined
     ),
     timeout,

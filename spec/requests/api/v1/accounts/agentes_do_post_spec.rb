@@ -441,6 +441,17 @@ RSpec.describe 'Agentes: os comentários do post', type: :request do
         expect(chamadas.sole[:formato]).to eq(Autonomia::Agents::Answerer::FormatoDoComentario::PUBLICO)
       end
 
+      it 'o escrito que não cabe com o botão do link (#3306): mostra a mensagem do dono, que é a que sai' do
+        care.update!(button: { title: 'Ver', url: 'https://loja.com/' }, message: 'Aqui está!')
+        allow(Crm::MetaAds::ComentariosIa::Escrita).to receive(:new)
+          .and_return(instance_double(Crm::MetaAds::ComentariosIa::Escrita, textos: { privado: 'a' * 650, publico: 'Te mandei!' }))
+        decide('private', 0.9, 'Quer saber como contratar.')
+
+        testar(pergunta: 'Como contrato?')
+
+        expect(response.parsed_body['escrita']).to include('privado' => 'Aqui está!', 'publico' => 'Te mandei!')
+      end
+
       it 'o caso do 03/11: com o "para quem" de preço, "Cobre bagagem?" não é respondido, e nada é escrito' do
         care.update!(para_quem: 'Quem perguntar o preço')
         decide('no_reply', 0.9, 'Pergunta sobre cobertura, não sobre o preço.')

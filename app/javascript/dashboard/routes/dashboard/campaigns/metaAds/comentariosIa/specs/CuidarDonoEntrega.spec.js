@@ -197,6 +197,19 @@ describe('CuidarDono: como o privado chega (#3306)', () => {
       );
     });
 
+    it('com o link escrito na mensagem, o fim do teste não diz que falta o link', async () => {
+      const wrapper = await noFim({
+        message: 'Peça por aqui:\nhttps://exemplo.com.br',
+      });
+      await tocar(wrapper);
+      await tocar(wrapper);
+      await tocar(wrapper);
+
+      expect(wrapper.find('[data-ia-caminho-dica]').text()).toBe(
+        'Fim do teste. É isto que a pessoa recebe.'
+      );
+    });
+
     it('os textos do caminho vão inteiros, com o que o dono mudou; vazio volta ao pronto', async () => {
       const preview = vi.fn().mockResolvedValue(null);
       const wrapper = await noFim({}, preview);
@@ -248,6 +261,36 @@ describe('CuidarDono: como o privado chega (#3306)', () => {
       await avancar(wrapper, 2);
       return wrapper;
     };
+
+    it('o link escrito na mensagem também é link: sem o aviso de que falta', async () => {
+      const wrapper = await naMensagem({
+        data: painel({ message: 'Peça por aqui: https://exemplo.com.br' }),
+      });
+      expect(wrapper.find('[data-ia-dono-so-texto]').exists()).toBe(false);
+
+      await avancar(wrapper);
+      expect(wrapper.find('[data-ia-dono-so-texto]').exists()).toBe(false);
+    });
+
+    it('a prévia lê com o convite, o link e o arquivo que estão na tela', async () => {
+      const preview = vi.fn().mockResolvedValue(null);
+      uploadFile.mockResolvedValue({
+        fileUrl: 'https://x/c',
+        blobId: 'assinado',
+      });
+      const wrapper = await naMensagem({ preview });
+      await escolherArquivo(wrapper, PDF);
+      await wrapper.find('[data-ia-botao-criar]').trigger('click');
+      await wrapper.find('[data-ia-botao-link]').setValue('loja.com/catalogo');
+      await avancar(wrapper);
+
+      expect(preview.mock.lastCall[2]).toMatchObject({
+        delivery: 'invite',
+        invite_text: CONVITE,
+        button: { url: 'https://loja.com/catalogo' },
+        file: 'assinado',
+      });
+    });
 
     it('o arquivo sobe ao escolher, e só segue depois de pronto', async () => {
       let pronto;

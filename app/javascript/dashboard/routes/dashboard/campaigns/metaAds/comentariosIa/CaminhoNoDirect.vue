@@ -3,7 +3,12 @@ import { computed, nextTick, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import Button from 'dashboard/components-next/button/Button.vue';
 import MensagemFinal from './MensagemFinal.vue';
-import { BOTAO_LIMIT, FRASE_LIMIT, longoParaBotao } from './caminhoDoPrivado';
+import {
+  BOTAO_LIMIT,
+  FRASE_LIMIT,
+  longoParaBotao,
+  temLinkNoTexto,
+} from './caminhoDoPrivado';
 
 // O caminho de "Só quem me segue", para o dono testar antes de ligar: o Direct como a pessoa vê. Ele toca nos botões no
 // lugar dela, e a lista ao lado acende a parte em que ela está. O primeiro "Já sigo" mostra o que acontece com quem tocou
@@ -25,6 +30,9 @@ const props = defineProps({
   file: { type: Object, default: null },
 });
 const textos = defineModel({ type: Object, required: true });
+const soTexto = computed(
+  () => !props.button && !props.file && !temLinkNoTexto(props.message)
+);
 const phrase = defineModel('phrase', { type: String, required: true });
 
 const { t } = useI18n();
@@ -236,7 +244,7 @@ const FIELD =
         {{
           momento < ULTIMO
             ? $t(`${KEY}.TAP`, { botao: botaoDaVez })
-            : $t(`${KEY}.${button || file ? 'END' : 'END_ONLY_TEXT'}`)
+            : $t(`${KEY}.${soTexto ? 'END_ONLY_TEXT' : 'END'}`)
         }}
       </p>
       <div

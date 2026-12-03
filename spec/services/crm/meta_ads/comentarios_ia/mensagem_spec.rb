@@ -54,6 +54,16 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Mensagem do
     expect(direta('a' * 641)[:modelo][:message].dig(:attachment, :payload, :text)).to eq('Oi! Aqui está o catálogo.')
   end
 
+  it 'o corpo que sai é o mesmo que a Prévia e o Testar mostram: o escrito, se couber com o convite', :aggregate_failures do
+    mensagem = described_class.new(care, network: 'instagram', channel: channel)
+    expect(mensagem.corpo('a' * 650)).to eq('a' * 650)
+
+    care.update!(delivery: 'invite', invite_text: 'Segue a gente!')
+    com_convite = described_class.new(care, network: 'instagram', channel: channel)
+    expect(com_convite.corpo('a' * 630)).to eq('Oi! Aqui está o catálogo.')
+    expect(com_convite.corpo('Oi, Carla!')).to eq('Oi, Carla!')
+  end
+
   it 'por extenso, o convite sai antes do link; sem caber nem assim, não há saída sem botão', :aggregate_failures do
     care.update!(delivery: 'invite', invite_text: 'ã' * 300, button: link.merge('url' => "https://loja.com/#{'a' * 400}"))
     expect(direta[:text]).to include('https://loja.com/')

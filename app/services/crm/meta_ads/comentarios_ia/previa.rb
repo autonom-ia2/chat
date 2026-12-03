@@ -34,8 +34,8 @@ class Crm::MetaAds::ComentariosIa::Previa
   ESCRITAS_DO_PUBLICO = 2
 
   # base: o cuidado gravado (ou nil). escrita: { assunto_proibido:, tom:, message: }, o que o dono escreveu agora na tela, só
-  # com a escrita (sem `message`, vale a gravada). quem (#3306): { modes:, agent_id:, delivery: } da tela, só os que vieram; o
-  # resto, do cuidado gravado.
+  # com a escrita (sem `message`, vale a gravada). quem (#3306): { modes:, agent_id: } e como o privado chega
+  # (ComoEntregaOPrivado) da tela, só os que vieram; o resto, do cuidado gravado.
   def initialize(account:, fonte:, para_quem:, base: nil, escrita: {}, quem: {}) # rubocop:disable Metrics/ParameterLists -- o rascunho da tela inteiro
     @account = account
     @quem = quem
@@ -108,12 +108,22 @@ class Crm::MetaAds::ComentariosIa::Previa
     return exemplo.merge(kept_for_owner: true) if textos.key?(:dono)
     return exemplo if textos.empty?
 
-    exemplo.merge(written: { dm: textos[:privado], comment: textos[:publico] })
+    exemplo.merge(written: { dm: privado_que_sai(textos[:privado], linha), comment: textos[:publico] })
+  end
+
+  # A mesma escolha do motor (Mensagem): o escrito que não cabe com o convite e os botões dá lugar à mensagem do dono. Em só
+  # para quem segue, a IA não escreve o privado.
+  def privado_que_sai(escrito, linha)
+    escrito && Crm::MetaAds::ComentariosIa::Mensagem.new(care, network: linha[:network], channel: caixa(linha)&.channel).corpo(escrito)
+  end
+
+  def caixa(linha)
+    Inbox.find_by(id: linha[:inbox_id], account_id: @account.id)
   end
 
   def escrita(linha)
     Crm::MetaAds::ComentariosIa::Escrita.new(
-      care: care, inbox: Inbox.find_by(id: linha[:inbox_id], account_id: @account.id), legenda: @fonte.legenda,
+      care: care, inbox: caixa(linha), legenda: @fonte.legenda,
       foto: Crm::MetaAds::ComentariosIa::Foto.texto_para_ia(@account, linha[:network], linha[:post_id])
     )
   end
@@ -161,8 +171,11 @@ class Crm::MetaAds::ComentariosIa::Previa
     @care ||= Crm::MetaAdsCommentCare.new(account: @account, para_quem: @para_quem, **do_dono, **quem_responde)
   end
 
+  # O arquivo entra pelo que já foi enviado: nada é gravado aqui.
   def quem_responde
-    @base&.slice(:modes, :agent_id, :delivery).to_h.symbolize_keys.merge(@quem)
+    gravado = @base&.slice(:modes, :agent_id, :delivery, :invite_text, :button).to_h.symbolize_keys
+    gravado[:file] = @base.file.blob if @base&.file&.attached?
+    gravado.merge(@quem)
   end
 
   def do_dono

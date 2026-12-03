@@ -34,6 +34,15 @@ export const enderecoDoLink = texto => {
   }
 };
 
+// A mensagem já leva o link escrito nela, e não só num botão: é a pessoa que o digitou, do jeito que se escreve um endereço.
+const COMECOS_DE_LINK = ['https://', 'http://', 'www.'];
+export const temLinkNoTexto = texto =>
+  texto
+    .toLowerCase()
+    .split('\n')
+    .flatMap(linha => linha.split(' '))
+    .some(pedaco => COMECOS_DE_LINK.some(comeco => pedaco.startsWith(comeco)));
+
 // O arquivo do dono pode ser de qualquer tipo. Foto, vídeo, áudio e PDF a Meta mostra dentro da conversa, até um
 // tamanho; os outros (Word, Excel, zip) e os maiores a pessoa abre por um botão. O primeiro privado de um comentário é
 // uma mensagem só: ali o arquivo vai sempre no botão (`direto`).

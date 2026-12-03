@@ -120,9 +120,16 @@ class Crm::MetaAds::ComentariosIa::NoAgentes
     return { status: 'fica_com_o_dono', motivo: textos[:dono] } if textos.key?(:dono)
     return frases_fixas(decisao, network, escrita.recuo) if textos.empty?
 
-    # Só para quem segue: o privado é a mensagem do botão, que o dono montou.
-    privado = textos[:privado] || (@care.primeiro_privado(network) if RECEBE.include?(decisao))
-    { status: 'escrito', privado: privado, publico: textos[:publico] || @care.price_reply.presence, material: textos[:material].presence }.compact
+    { status: 'escrito', privado: (privado_que_sai(textos[:privado], network, rede) if RECEBE.include?(decisao)),
+      publico: textos[:publico] || @care.price_reply.presence, material: textos[:material].presence }.compact
+  end
+
+  # O escrito pela IA que não cabe com os botões dá lugar à mensagem do dono, como no motor (Mensagem). Só para quem segue, a
+  # IA não o escreve: é a mensagem do botão, que o dono montou.
+  def privado_que_sai(escrito, network, rede)
+    return @care.primeiro_privado(network) if escrito.nil?
+
+    Crm::MetaAds::ComentariosIa::Mensagem.new(@care, network: network, channel: caixa(rede[:inbox_id])&.channel).corpo(escrito)
   end
 
   def frases_fixas(decisao, network, motivo)

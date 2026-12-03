@@ -3,6 +3,7 @@ import {
   comoOArquivoChega,
   enderecoDoLink,
   longoParaBotao,
+  temLinkNoTexto,
 } from '../caminhoDoPrivado';
 
 const MB = 1024 * 1024;
@@ -33,6 +34,16 @@ describe('caminhoDoPrivado (#3306)', () => {
     expect(comoOArquivoChega(arquivo, false)).toBe(esperado);
     // O primeiro privado é uma mensagem só: o arquivo vai no botão.
     expect(comoOArquivoChega(arquivo, true)).toBe('button');
+  });
+
+  it.each([
+    ['Peça por aqui: https://exemplo.com.br', true],
+    ['Oi!\nwww.exemplo.com.br', true],
+    ['HTTP://exemplo.com', true],
+    ['Te mando o link já já', false],
+    ['', false],
+  ])('o link escrito na mensagem "%s": %s', (texto, esperado) => {
+    expect(temLinkNoTexto(texto)).toBe(esperado);
   });
 
   it('os limites: 40 MB no arquivo e 640 letras na mensagem com botão', () => {

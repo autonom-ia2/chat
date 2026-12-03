@@ -2,7 +2,7 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { createI18n } from 'vue-i18n';
 import ptBR from 'dashboard/i18n/locale/pt_BR/metaAdsComentariosIa.json';
 import CuidarDono from '../CuidarDono.vue';
-import { painelDoCuidado } from './painelDoCuidado';
+import { ENTREGA_DIRETA, painelDoCuidado } from './painelDoCuidado';
 
 // #2458: o que a IA escreveria para cada comentário, no último passo, e o que já vem decidido ali (AjustesDoFim): quem ela
 // chama no privado e o jeito de escrever. Mudar refaz a prévia; "Ligar" leva tudo em `escrita`.
@@ -98,7 +98,7 @@ describe('CuidarDono com a IA escrevendo (#2458)', () => {
     expect(preview).toHaveBeenLastCalledWith(
       'Quem quiser o que foi oferecido ou perguntar o preço',
       { assuntoProibido: '', tom: '' },
-      QUEM,
+      { ...QUEM, ...ENTREGA_DIRETA },
       'Oi! O seguro sai a partir de R$ 39.'
     );
   });
@@ -161,7 +161,7 @@ describe('CuidarDono com a IA escrevendo (#2458)', () => {
     expect(preview).toHaveBeenCalledWith(
       PADRAO,
       { assuntoProibido: 'reembolso', tom: '' },
-      QUEM,
+      { ...QUEM, ...ENTREGA_DIRETA },
       'Oi! O seguro sai a partir de R$ 39.'
     );
     expect(wrapper.find('[data-ia-dono-bubble]').text()).toBe(
@@ -211,7 +211,7 @@ describe('CuidarDono com a IA escrevendo (#2458)', () => {
     expect(preview).toHaveBeenLastCalledWith(
       PADRAO,
       { assuntoProibido: '', tom: 'mais formal' },
-      QUEM,
+      { ...QUEM, ...ENTREGA_DIRETA },
       'Oi! O seguro sai a partir de R$ 39.'
     );
     await wrapper.find('[data-ia-dono-start]').trigger('click');
@@ -241,7 +241,7 @@ describe('CuidarDono com a IA escrevendo (#2458)', () => {
     expect(preview).toHaveBeenCalledWith(
       'Quem perguntar o preço',
       undefined,
-      QUEM,
+      { ...QUEM, ...ENTREGA_DIRETA },
       'Oi! O seguro sai a partir de R$ 39.'
     );
     await wrapper.find('[data-ia-ajustes-abrir]').trigger('click');

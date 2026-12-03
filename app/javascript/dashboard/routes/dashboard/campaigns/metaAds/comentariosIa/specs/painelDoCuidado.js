@@ -50,3 +50,6 @@ export const painelDoCuidado = (extra = {}) => ({
   file: null,
   ...extra,
 });
+
+// Como o privado chega quando o dono não mexeu em nada e não há o passo de seguir (#3306): vai na prévia e em "Ligar".
+export const ENTREGA_DIRETA = { delivery: 'direct', button: null, file: null };

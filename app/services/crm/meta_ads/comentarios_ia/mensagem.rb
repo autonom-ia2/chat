@@ -43,12 +43,17 @@ class Crm::MetaAds::ComentariosIa::Mensagem
   # { text:, modelo: } do primeiro privado, para quem envia: `modelo` ({ message:, texto: }) só quando há botão, e então
   # `text` é a saída sem botão (nil quando não cabe).
   def direta(texto = nil)
-    corpo = [texto, @care.texto_do_privado].compact_blank.find { |candidato| cabe?(com_convite(candidato)) } || @care.texto_do_privado
+    corpo = corpo(texto)
     inteiro = com_convite(corpo)
     return { text: inteiro, modelo: nil } if botoes.empty?
 
     { text: self.class.por_extenso(inteiro, botoes) || self.class.por_extenso(corpo, botoes_da_entrega),
       modelo: { message: self.class.com_botoes(inteiro, botoes), texto: self.class.na_conversa(inteiro, botoes) } }
+  end
+
+  # O que a IA escreveu, se couber com o convite e os botões; senão, a mensagem do dono. A Prévia e o Testar mostram o mesmo.
+  def corpo(texto)
+    texto.present? && cabe?(com_convite(texto)) ? texto : @care.texto_do_privado
   end
 
   # O que a pessoa recebe depois do caminho: o texto do dono com o botão do link e, quando o arquivo não aparece na conversa,

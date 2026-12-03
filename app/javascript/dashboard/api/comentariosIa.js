@@ -74,7 +74,8 @@ class ComentariosIaAPI extends ApiClient {
 
   // { recebe: { author, text, network, written?, kept_for_owner? } | { sample: true }, nao: { author, text } | null,
   // dono: { author, text } | null, publico: { author, text, network, answer } | null }. `escrita` (#2458):
-  // { assuntoProibido, tom }. `quem` (#3306): { modes, agent_id, delivery? }. `mensagem`: a que o dono está escrevendo.
+  // { assuntoProibido, tom }. `quem` (#3306): { modes, agent_id } e, com o privado, a `entrega` do
+  // saveCuidado. `mensagem`: a que o dono está escrevendo.
   previa(target, { paraQuem, escrita, quem, mensagem }) {
     return axios.post(
       `${this.targetUrl(target)}/cuidado/previa`,

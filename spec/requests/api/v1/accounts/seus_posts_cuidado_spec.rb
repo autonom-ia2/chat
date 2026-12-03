@@ -345,14 +345,17 @@ RSpec.describe 'Seus posts: IA cuida dos comentários do post', type: :request d
       expect(Crm::MetaAdsCommentCare.count).to eq(0)
     end
 
-    it 'a prévia recebe a entrega escolhida' do
+    it 'a prévia recebe a entrega escolhida, com o convite e o link da tela' do
       allow(Crm::MetaAds::ComentariosIa::Previa).to receive(:new)
         .and_return(instance_double(Crm::MetaAds::ComentariosIa::Previa, call: { status: 'ready', recebe: nil, nao: nil }))
 
-      post "#{base}/cuidado/previa", params: { perfil: perfil, para_quem: 'Quem pedir', delivery: 'followers' },
+      entrega = { delivery: 'invite', invite_text: 'Segue!', button: { title: 'Ver', url: 'https://loja.com/' }, file: nil }
+      post "#{base}/cuidado/previa", params: { perfil: perfil, para_quem: 'Quem pedir', **entrega },
                                      headers: admin.create_new_auth_token, as: :json
 
-      expect(Crm::MetaAds::ComentariosIa::Previa).to have_received(:new).with(hash_including(quem: { delivery: 'followers' }))
+      expect(Crm::MetaAds::ComentariosIa::Previa).to have_received(:new)
+        .with(hash_including(quem: hash_including(delivery: 'invite', invite_text: 'Segue!', file: nil,
+                                                  button: { 'title' => 'Ver', 'url' => 'https://loja.com/' })))
     end
   end
 
