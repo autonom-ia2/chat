@@ -570,6 +570,21 @@ describe('histórico cortado (#3359)', () => {
       expect(ids()).toEqual(naTela);
     });
 
+    it('o segundo aviso da enviada não a leva para depois da que ainda está enviando', async () => {
+      await abrir();
+      provisoria(200000);
+      store.commit(
+        'ADD_MESSAGE',
+        mensagem('uuid-2', 200000, { echo_id: 'uuid-2' })
+      );
+      const primeira = { ...gravar(200001), echo_id: 'uuid-1' };
+      store.commit('ADD_MESSAGE', primeira);
+      aoVivo(200002);
+      store.commit('ADD_MESSAGE', { ...primeira });
+
+      expect(ids().slice(-3)).toEqual([61, 'uuid-2', 62]);
+    });
+
     it('duas enviadas em seguida ficam na ordem em que foram escritas', async () => {
       await abrir();
       provisoria(200000);

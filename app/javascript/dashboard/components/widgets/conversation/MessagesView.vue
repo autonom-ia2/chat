@@ -384,6 +384,8 @@ export default {
       if (this.citadaPendente?.conversaId === oldChat.id) {
         this.citadaPendente = null;
       }
+      // A conversa nova abre no fim, e só avisa a rolagem se não couber na tela.
+      this.estavaPertoDoFim = true;
       this.fetchAllAttachmentsFromCurrentChat();
       this.fetchSuggestions();
       this.fetchParticipantsForReading();

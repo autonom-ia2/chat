@@ -91,7 +91,10 @@ export const preencherLacuna = (chat, pagina) => {
 // uma releitura a trouxe antes da resposta do envio, e vai para antes da primeira posterior a ela: a que falhou e foi reenviada
 // estava no lugar da primeira tentativa, e a rolagem partiria dela.
 export const trocarNoLugar = (chat, posicao, message) => {
-  if (!message.echo_id || !jaGravada(message)) {
+  // O segundo aviso da enviada já não acha a provisória: o lugar dela está certo.
+  const haProvisoria =
+    message.echo_id && chat.messages.some(({ id }) => id === message.echo_id);
+  if (!haProvisoria || !jaGravada(message)) {
     chat.messages[posicao] = message;
     return;
   }
