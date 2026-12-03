@@ -68,9 +68,10 @@ RSpec.describe 'Pessoas do grupo', type: :request do
   describe 'tentar de novo a mensagem que falhou' do
     let(:marcacoes) { [{ 'id' => '100000000000001@lid', 'text' => '@Bruno Lima' }] }
 
-    def tentar_de_novo(conversa)
+    def tentar_de_novo(conversa, **atributos)
       message = create(:message, account: account, inbox: conversa.inbox, conversation: conversa, message_type: :outgoing, status: :failed,
-                                 content: '@Bruno Lima oi', content_attributes: { external_error: 'erro', whatsapp_mentions: marcacoes })
+                                 content: '@Bruno Lima oi',
+                                 content_attributes: { external_error: 'erro', whatsapp_mentions: marcacoes, **atributos })
       post "/api/v1/accounts/#{account.id}/conversations/#{conversa.display_id}/messages/#{message.id}/retry",
            headers: ana.create_new_auth_token, as: :json
       expect(response).to have_http_status(:ok)
@@ -88,6 +89,13 @@ RSpec.describe 'Pessoas do grupo', type: :request do
       expect(message.content_attributes).to eq('external_error' => nil, 'whatsapp_mentions' => marcacoes)
       expect(reenvios.sole).to include(content: '@Bruno Lima oi')
       expect(reenvios.sole[:content_attributes]['waha_text']).to eq('@100000000000001@lid oi')
+    end
+
+    it 'a citação e a marcação ficam juntas (#3373)' do
+      citada = create(:message, account: account, inbox: channel.inbox, conversation: conversation, source_id: 'WA1')
+
+      expect(tentar_de_novo(conversation, in_reply_to: citada.id).content_attributes)
+        .to eq('in_reply_to' => citada.id, 'in_reply_to_external_id' => 'WA1', 'external_error' => nil, 'whatsapp_mentions' => marcacoes)
     end
 
     it 'em conversa comum, a marcação não fica, como antes' do

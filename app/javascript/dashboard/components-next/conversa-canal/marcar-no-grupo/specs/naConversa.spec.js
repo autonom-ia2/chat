@@ -9,6 +9,11 @@ import ReplyBox from 'dashboard/components/widgets/conversation/ReplyBox.vue';
 import { REPLY_EDITOR_MODES } from 'dashboard/components/widgets/WootWriter/constants';
 import FormattedContent from 'next/message/bubbles/Text/FormattedContent.vue';
 import { MESSAGE_VARIANTS } from 'next/message/constants';
+import { LOCAL_STORAGE_KEYS } from 'dashboard/constants/localStorage';
+import { BUS_EVENTS } from 'shared/constants/busEvents';
+import { LocalStorage } from 'shared/helpers/localStorage';
+import { emitter } from 'shared/helpers/mitt';
+import { escreverOpcao } from '../../opcaoNaResposta';
 import AvisoSemPessoas from '../AvisoSemPessoas.vue';
 import PessoasDoGrupo from '../PessoasDoGrupo.vue';
 
@@ -96,6 +101,26 @@ describe('o campo de escrever', () => {
     expect(campo.findComponent(PessoasDoGrupo).exists()).toBe(false);
     expect(campo.findComponent({ name: 'TagAgents' }).exists()).toBe(true);
     campo.unmount();
+  });
+
+  it('a opção tocada na lista que chegou continua igual ao título (#3327)', async () => {
+    LocalStorage.updateJsonStore(LOCAL_STORAGE_KEYS.MESSAGE_REPLY_TO, 1, 2);
+    const campo = await abrir({ enableInsertEvents: true });
+    campo.findComponent(PessoasDoGrupo).vm.$emit('select', ANA);
+    await flushPromises();
+    escreverOpcao({ conversa: 1, mensagem: 2, titulo: '1. *Vendas*' });
+    await flushPromises();
+
+    const [texto] = campo.emitted('update:modelValue').at(-1);
+    expect(texto.split('\n').filter(Boolean)).toEqual([
+      'oi @Ana Souza ',
+      '1. *Vendas*',
+    ]);
+    expect(campo.find('.ProseMirror .text-n-blue-11').text()).toBe(
+      '@Ana Souza'
+    );
+    campo.unmount();
+    localStorage.clear();
   });
 
   it('fora de grupo, o @ não abre nada, como antes', async () => {
@@ -193,6 +218,58 @@ describe('a resposta', () => {
     tela.vm.confirmOnSendReply();
     expect(enviadas).toHaveLength(2);
     expect(enviadas[1].contentAttributes).toBeUndefined();
+  });
+
+  it('a citação vai junto com a marcação', async () => {
+    LocalStorage.updateJsonStore(LOCAL_STORAGE_KEYS.MESSAGE_REPLY_TO, 1, 9);
+    const tela = montar({
+      chat: { messages: [{ id: 9, content: 'Chegou?' }] },
+    });
+    emitter.emit(BUS_EVENTS.TOGGLE_REPLY_TO_MESSAGE);
+    await nextTick();
+
+    expect((await enviar(tela, '@Ana Souza chegou')).contentAttributes).toEqual(
+      {
+        in_reply_to: 9,
+        whatsapp_mentions: [{ id: '1@lid', text: '@Ana Souza' }],
+      }
+    );
+  });
+
+  const anexo = (nome, extras) => ({
+    resource: { file: new File(['x'], nome) },
+    isVoiceMessage: false,
+    ...extras,
+  });
+
+  it('com anexos, sai uma mensagem só, com a marcação na legenda', async () => {
+    const tela = montar();
+    tela.vm.attachedFiles = [anexo('a.png'), anexo('b.pdf')];
+    const { files, contentAttributes } = await enviar(tela, '@Ana Souza veja');
+
+    expect(enviadas).toHaveLength(1);
+    expect(files.map(({ name }) => name)).toEqual(['a.png', 'b.pdf']);
+    expect(contentAttributes.whatsapp_mentions).toHaveLength(1);
+  });
+
+  it('o anexo que só acabou de subir depois do envio sai como antes, sem marcar ninguém', async () => {
+    const tela = montar();
+    await enviar(tela, '@Ana Souza veja');
+    tela.vm.attachedFiles = [anexo('a.png')];
+    await nextTick();
+    tela.vm.confirmOnSendReply();
+
+    expect(enviadas[1].files).toHaveLength(1);
+    expect(enviadas[1]).not.toHaveProperty('contentAttributes');
+  });
+
+  it('o áudio sai como antes', async () => {
+    const tela = montar();
+    tela.vm.attachedFiles = [anexo('voz.ogg', { isVoiceMessage: true })];
+    const audio = await enviar(tela, '');
+
+    expect(audio.files).toHaveLength(1);
+    expect(audio).not.toHaveProperty('contentAttributes');
   });
 
   it('sem ninguém marcado no texto, a mensagem sai como antes', async () => {

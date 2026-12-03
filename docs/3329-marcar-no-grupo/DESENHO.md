@@ -73,6 +73,7 @@ A mensagem guarda o nome, então o balão, a busca e os avisos ficam legíveis:
 
 `OutgoingHints` troca `text` por `@100000000000002@lid` antes da formatação, e o conector já lê isso em grupo, no texto e na legenda.
 
+- Na resposta a uma lista que chegou (#3327), a troca vem antes do `OptionReply`: a linha da opção sai igual ao título, e o resto da mensagem leva a marcação.
 - O `id` vai como o WAHA devolveu: `@lid`, ou só os dígitos quando é `@c.us`.
 - Só entram marcações que continuam inteiras no texto.
 - O conector só reconhece no começo ou depois de espaço, e com o código separado do que vem depois. A troca segue a mesma regra, a de nome mais longo primeiro, sem expressão regular.
@@ -86,7 +87,7 @@ A mensagem guarda o nome, então o balão, a busca e os avisos ficam legíveis:
 ## Editar e reenviar
 
 - **Editar:** o conector troca só o texto, sem marcação. A mensagem editada mostra o nome como texto comum no WhatsApp, e quem já foi avisado não é avisado de novo. O painel tira o azul junto, para não prometer o que não há.
-- **Tentar de novo depois de falha:** a mensagem mantém `whatsapp_mentions`, e o pedido de reenvio ao conector leva o `waha_text` com o código.
+- **Tentar de novo depois de falha:** a mensagem mantém `whatsapp_mentions`, junto da citação que o reenvio da caixa WAHA já mantém (#3373), e o pedido de reenvio ao conector leva o `waha_text` com o código.
 - **Encaminhar:** a cópia leva o texto e não leva a marcação.
 - **Áudio:** não tem texto, então não tem marcação.
 

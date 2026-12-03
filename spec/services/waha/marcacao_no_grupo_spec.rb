@@ -118,6 +118,15 @@ describe Waha::MarcacaoNoGrupo do
     end
   end
 
+  it 'respondendo a uma lista que chegou, a opção sai igual ao título, e a marcação do resto vira código (#3327)' do
+    recebidas = { 'kind' => 'list', 'text' => 'Como ajudar?', 'sections' => [{ 'options' => [{ 'id' => '1', 'title' => '1) *Vendas*' }] }] }
+    lista = create(:message, message_type: :incoming, conversation: conversation, inbox: inbox, account: account,
+                             content_attributes: { 'received_options' => recebidas })
+
+    expect(texto_no_whatsapp("1) *Vendas*\n\n@Ana, **veja**", ana, atributos: { 'in_reply_to' => lista.id }))
+      .to eq("1) *Vendas*\n\n@100000000000001@lid, *veja*")
+  end
+
   describe 'editar' do
     it 'tira a marcação, e a atualização não chega ao conector como reenvio' do
       message = mensagem('@Ana oi', [ana], atributos: { 'external_error' => nil })
