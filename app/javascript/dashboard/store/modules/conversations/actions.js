@@ -564,12 +564,11 @@ const actions = {
     if (!selectedChat) return;
     try {
       const releuDoFim = await dispatch('conferirNaVolta', conversationId);
-      if (releuDoFim) {
-        emitter.emit(BUS_EVENTS.SCROLL_TO_MESSAGE, {
-          conversationId,
-          releuDoFim,
-        });
-      }
+      emitter.emit(BUS_EVENTS.SCROLL_TO_MESSAGE, {
+        conversationId,
+        voltaDaConexao: true,
+        releuDoFim,
+      });
       // Quem só lê não marca como lida (#1800).
       if (getters.canOperateConversation(selectedChat)) {
         dispatch('markMessagesRead', { id: conversationId }, { root: true });

@@ -1,4 +1,4 @@
-import { bordasDaLacuna, jaGravada } from './mensagemAtualizada';
+import { bordasDaLacuna, jaGravada, veioDepois } from './mensagemAtualizada';
 
 // Limite de ConversaCanal::MensagensPorData#entre (#3359). Resposta com esse tamanho pode ter sido cortada.
 export const LIMITE_DO_INTERVALO = 1000;
@@ -33,11 +33,11 @@ const comAsProvisorias = (gravadas, provisorias) => {
 // `aPartirDe`, tudo o que vem antes dessa mensagem.
 // - `intervalo`: a página começa na mensagem do link, e o servidor pode tê-la cortado. O trecho que falta fica em
 //   `lacunaApos`, o número da última mensagem antes dele.
-// - `noPedido`: as mensagens da memória quando a busca começou. A que mudou depois disso é mais nova que a da página.
+// - `noPedido`: as mensagens da memória quando a busca começou. A que mudou ou chegou depois disso é mais nova que a página.
 export const trocarJanela = (
   chat,
   pagina,
-  { aPartirDe, intervalo = false, noPedido = new Set() } = {}
+  { aPartirDe, intervalo = false, noPedido } = {}
 ) => {
   const naMemoria = new Map(chat.messages.map(item => [item.id, item]));
   const daPagina = new Set(pagina.map(({ id }) => id));
@@ -47,15 +47,22 @@ export const trocarJanela = (
     : 0;
   const cabe = item => jaGravada(item) && !daPagina.has(item.id);
   const antes = chat.messages.slice(0, corte).filter(cabe);
+  const ultimaDoPedido = noPedido
+    ? chat.messages.findLastIndex(({ id }) => noPedido.has(id))
+    : chat.messages.length;
   // A API ordena pela fração de segundo, que a tela não tem: a do mesmo segundo da última da página fica.
-  const depois = chat.messages
-    .slice(corte)
-    .filter(
-      item => cabe(item) && (!ultima || item.created_at >= ultima.created_at)
-    );
+  const depois = chat.messages.filter(
+    (item, posicao) =>
+      posicao >= corte &&
+      cabe(item) &&
+      (posicao > ultimaDoPedido ||
+        !ultima ||
+        item.created_at >= ultima.created_at)
+  );
   const atual = item => {
     const daMemoria = naMemoria.get(item.id);
-    return daMemoria && !noPedido.has(daMemoria) ? daMemoria : item;
+    const mudou = daMemoria && noPedido?.get(item.id) !== daMemoria;
+    return mudou ? daMemoria : item;
   };
 
   chat.messages = comAsProvisorias(
@@ -78,4 +85,22 @@ export const preencherLacuna = (chat, pagina) => {
     ...pagina.filter(({ id }) => !naMemoria.has(id))
   );
   chat.lacunaApos = cortouNoFim(pagina);
+};
+
+// Troca no lugar a mensagem que já está na lista. A enviada que acabou de ser gravada pode estar também como provisória, se
+// uma releitura a trouxe antes da resposta do envio, e vai para depois das anteriores a ela: a que falhou e foi reenviada
+// estava no lugar da primeira tentativa, e a rolagem partiria dela.
+export const trocarNoLugar = (chat, posicao, message) => {
+  if (!message.echo_id || !jaGravada(message)) {
+    chat.messages[posicao] = message;
+    return;
+  }
+  const eDela = ({ id }) => id === message.id || id === message.echo_id;
+  const antes = chat.messages.slice(0, posicao).filter(item => !eDela(item));
+  const outras = chat.messages.filter(item => !eDela(item));
+  const ultimaAnterior = outras.findLastIndex(
+    item => jaGravada(item) && veioDepois(message, item)
+  );
+  outras.splice(Math.max(antes.length, ultimaAnterior + 1), 0, message);
+  chat.messages = outras;
 };

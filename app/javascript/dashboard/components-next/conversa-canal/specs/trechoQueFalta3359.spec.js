@@ -124,10 +124,40 @@ describe('trecho por buscar na tela', () => {
       Object.defineProperty(ctx.conversationPanel, 'scrollHeight', {
         value: ALTURA * 10,
       });
-      ctx.onScrollToMessage({ conversationId: 9, releuDoFim: true });
+      ctx.onScrollToMessage({
+        conversationId: 9,
+        voltaDaConexao: true,
+        releuDoFim: true,
+      });
       await assentar();
 
       expect(ctx.scrollToBottom).toHaveBeenCalledTimes(1);
+    }
+  );
+
+  it.each([
+    ['estava no fim, desce até o que chegou', 'whatsapp', true, ALTURA * 10],
+    ['lia o histórico, fica onde está', 'whatsapp', false, 300],
+    ['estava no fim, desce até o que chegou', null, true, ALTURA * 10],
+    ['lia o histórico, fica onde está', null, false, 300],
+  ])(
+    'na volta da conexão, quem %s (pele: %s)',
+    async (_, pele, noFimDoPainel, esperado) => {
+      const ctx = contexto({ pele, lacunaApos: null });
+      ctx.noFimDoPainel = noFimDoPainel;
+      Object.defineProperty(ctx.conversationPanel, 'scrollHeight', {
+        value: ALTURA * 10,
+      });
+      ctx.conversationPanel.scrollTop = 300;
+      ctx.onScrollToMessage({
+        conversationId: 9,
+        voltaDaConexao: true,
+        releuDoFim: false,
+      });
+      await assentar();
+
+      expect(ctx.conversationPanel.scrollTop).toBe(esperado);
+      expect(ctx.scrollToBottom).not.toHaveBeenCalled();
     }
   );
 

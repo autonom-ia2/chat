@@ -57,6 +57,9 @@ const responder = (todas, { before, after, byDate }) => {
   return ordenadas.slice(-20);
 };
 
+const gravarDados = vi.fn();
+const traduzir = vi.fn();
+
 describe('histórico cortado (#3359)', () => {
   let servidor;
   let store;
@@ -88,7 +91,7 @@ describe('histórico cortado (#3359)', () => {
           ...conversations,
           actions: {
             ...conversations.actions,
-            autoTranslateMessages: () => {},
+            autoTranslateMessages: (_, id) => traduzir(id),
             markMessagesRead: () => {},
           },
           state: {
@@ -103,7 +106,9 @@ describe('histórico cortado (#3359)', () => {
         },
         conversationMetadata: {
           namespaced: true,
-          mutations: { SET_CONVERSATION_METADATA: () => {} },
+          mutations: {
+            SET_CONVERSATION_METADATA: (_, dados) => gravarDados(dados),
+          },
         },
       },
       getters: {
@@ -120,6 +125,8 @@ describe('histórico cortado (#3359)', () => {
     store.dispatch('syncActiveConversationMessages', {
       conversationId: CONVERSA,
     });
+  const releuDoFim = () =>
+    emitter.emit.mock.calls.some(([, aviso]) => aviso?.releuDoFim);
   const aoVivo = (criadaEm, extra) =>
     store.dispatch('addMessage', gravar(criadaEm, extra));
   const rolarParaCima = () =>
@@ -146,7 +153,7 @@ describe('histórico cortado (#3359)', () => {
     servidor = [];
     for (let i = 0; i < 60; i += 1) gravar(100000 + i * 10);
     MessageApi.getPreviousMessages.mockImplementation(async params => ({
-      data: { meta: {}, payload: responder(servidor, params) },
+      data: { meta: { contato: 1 }, payload: responder(servidor, params) },
     }));
     montar([servidor[59]]);
   });
@@ -227,7 +234,7 @@ describe('histórico cortado (#3359)', () => {
         await voltou();
         expect(ids()).toEqual(carregadas);
       }
-      expect(emitter.emit).not.toHaveBeenCalled();
+      expect(releuDoFim()).toBe(false);
     });
   });
 
@@ -241,7 +248,7 @@ describe('histórico cortado (#3359)', () => {
         await voltou();
 
         expect(ids()).toEqual(idsDoServidor().slice(19));
-        expect(emitter.emit).not.toHaveBeenCalled();
+        expect(releuDoFim()).toBe(false);
         await rolarAteOComeco();
         expect(ids()).toEqual(idsDoServidor());
       }
@@ -256,6 +263,7 @@ describe('histórico cortado (#3359)', () => {
       expect(ids()).toEqual(idsDoServidor().slice(-20));
       expect(emitter.emit).toHaveBeenCalledWith('SCROLL_TO_MESSAGE', {
         conversationId: CONVERSA,
+        voltaDaConexao: true,
         releuDoFim: true,
       });
     });
@@ -371,6 +379,89 @@ describe('histórico cortado (#3359)', () => {
       expect(texto(59)).toBe('ao vivo');
     });
 
+    it('atualiza os dados da conversa e traduz o que chegou', async () => {
+      await abrir();
+      gravar(200000);
+      gravarDados.mockClear();
+      traduzir.mockClear();
+      await voltou();
+
+      expect(gravarDados).toHaveBeenCalledWith({
+        id: CONVERSA,
+        data: { contato: 1 },
+      });
+      expect(traduzir).toHaveBeenCalledWith(CONVERSA);
+    });
+
+    it('se só a busca do meio falhar, mostra as últimas, que já vieram', async () => {
+      await abrir();
+      for (let i = 0; i < 40; i += 1) gravar(200000 + i);
+      const responderDeVerdade =
+        MessageApi.getPreviousMessages.getMockImplementation();
+      MessageApi.getPreviousMessages
+        .mockImplementationOnce(responderDeVerdade)
+        .mockRejectedValueOnce(new Error('rede'));
+      await voltou();
+      expect(ids()).toEqual(idsDoServidor().slice(-20));
+
+      await rolarAteOComeco();
+      expect(ids()).toEqual(idsDoServidor());
+    });
+
+    it('a que chega ao vivo com horário anterior ao da última página não some', async () => {
+      await abrir();
+      for (let i = 0; i < 3; i += 1) gravar(200000 + i);
+      const responderDeVerdade =
+        MessageApi.getPreviousMessages.getMockImplementation();
+      MessageApi.getPreviousMessages.mockImplementationOnce(async params => {
+        const resposta = await responderDeVerdade(params);
+        aoVivo(199999);
+        return resposta;
+      });
+      await voltou();
+
+      expect(ids()).toContain(64);
+      expect(new Set(ids())).toEqual(new Set(idsDoServidor().slice(39)));
+    });
+
+    it('a conversa relida enquanto a conferência respondia fica como a releitura deixou', async () => {
+      await abrir();
+      await rolarParaCima();
+      for (let i = 0; i < 30; i += 1) gravar(200000 + i);
+      const responderDeVerdade =
+        MessageApi.getPreviousMessages.getMockImplementation();
+      let entregar;
+      MessageApi.getPreviousMessages
+        .mockImplementationOnce(responderDeVerdade)
+        .mockImplementationOnce(async params => {
+          const resposta = await responderDeVerdade(params);
+          await new Promise(resolve => {
+            entregar = resolve;
+          });
+          return resposta;
+        });
+      const conferindo = voltou();
+      await vi.waitFor(() => expect(entregar).toBeDefined());
+      await store.dispatch('relerDoFim', CONVERSA);
+      entregar();
+      await conferindo;
+
+      expect(ids()).toEqual(idsDoServidor().slice(-20));
+    });
+
+    it('a conversa curta toda carregada continua toda carregada, e mostra a importada mais antiga sem rolar', async () => {
+      servidor = servidor.slice(-20);
+      await abrir();
+      expect(conversa().allMessagesLoaded).toBe(true);
+      await voltou();
+      expect(conversa().allMessagesLoaded).toBe(true);
+
+      gravar(1);
+      await voltou();
+      expect(ids()).toEqual(idsDoServidor());
+      expect(conversa().allMessagesLoaded).toBe(true);
+    });
+
     it('uma página antiga que chega depois da releitura não abre buraco', async () => {
       await abrir();
       await rolarParaCima();
@@ -418,15 +509,50 @@ describe('histórico cortado (#3359)', () => {
       );
     });
 
-    it('a que está sendo enviada não aparece duas vezes quando a releitura traz a gravada antes da resposta', async () => {
-      await abrir();
-      provisoria(200000, { status: 'progress' });
-      const gravada = gravar(200000);
-      await store.dispatch('relerDoFim', CONVERSA);
-      expect(ids().slice(-2)).toEqual([gravada.id, 'uuid-1']);
+    it.each([
+      ['no mesmo segundo', 200000],
+      ['com o relógio do computador atrasado', 199990],
+      ['com o relógio do computador adiantado', 200010],
+    ])(
+      'a que está sendo enviada não aparece duas vezes quando a releitura traz a gravada antes da resposta: %s',
+      async (_, relogio) => {
+        await abrir();
+        provisoria(relogio, { status: 'progress' });
+        const gravada = gravar(200000);
+        await store.dispatch('relerDoFim', CONVERSA);
+        expect(ids()).toContain('uuid-1');
 
-      store.commit('ADD_MESSAGE', { ...gravada, echo_id: 'uuid-1' });
-      expect(ids()).toEqual(idsDoServidor().slice(-20));
+        store.commit('ADD_MESSAGE', { ...gravada, echo_id: 'uuid-1' });
+        expect(ids()).toEqual(idsDoServidor().slice(-20));
+      }
+    );
+
+    it('a que falhou e foi reenviada vai para o fim, e rolar continua trazendo o histórico', async () => {
+      MessageApi.getPreviousMessages.mockRejectedValueOnce(new Error('rede'));
+      await abrir();
+      provisoria(100700, { status: 'failed' });
+      for (let i = 0; i < 25; i += 1) gravar(200000 + i);
+      await voltou();
+      expect(ids()[0]).toBe('uuid-1');
+
+      const reenviada = gravar(200100);
+      store.commit('ADD_MESSAGE', { ...reenviada, echo_id: 'uuid-1' });
+      expect(ids()).toEqual(idsDoServidor().slice(-21));
+
+      await rolarAteOComeco();
+      expect(ids()).toEqual(idsDoServidor());
+    });
+
+    it('duas enviadas em seguida ficam na ordem em que foram escritas', async () => {
+      await abrir();
+      provisoria(200000);
+      store.commit(
+        'ADD_MESSAGE',
+        mensagem('uuid-2', 200000, { echo_id: 'uuid-2' })
+      );
+      const primeira = gravar(200001);
+      store.commit('ADD_MESSAGE', { ...primeira, echo_id: 'uuid-1' });
+      expect(ids().slice(-2)).toEqual([61, 'uuid-2']);
     });
   });
 

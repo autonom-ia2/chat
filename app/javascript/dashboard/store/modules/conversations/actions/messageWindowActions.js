@@ -1,12 +1,15 @@
 import types from '../../../mutation-types';
 import MessageApi from '../../../../api/inbox/message';
-import { bordasDaLacuna } from '../mensagemAtualizada';
+import { bordasDaLacuna, primeiraGravada } from '../mensagemAtualizada';
 import { inicioDaConferencia, LIMITE_DO_INTERVALO } from '../janelaDeMensagens';
 
 const MENSAGENS_POR_PAGINA = 20;
 
 const acharConversa = (state, conversationId) =>
   state.allConversations.find(({ id }) => id === conversationId);
+
+// O que a tela tinha quando a busca começou.
+const retrato = chat => new Map(chat?.messages.map(item => [item.id, item]));
 
 const buscar = async (conversationId, referencias) => {
   const { data } = await MessageApi.getPreviousMessages({
@@ -39,8 +42,7 @@ const trocarPeloFim = (
 export default {
   // #3359: a conversa volta a ser as últimas mensagens, como ao abrir. O resto vem ao rolar, sem trecho faltando.
   relerDoFim: async (contexto, conversationId) => {
-    const chat = acharConversa(contexto.state, conversationId);
-    const noPedido = new Set(chat?.messages);
+    const noPedido = retrato(acharConversa(contexto.state, conversationId));
     const { meta, payload: fim } = await buscar(conversationId);
     trocarPeloFim(contexto, conversationId, { meta, fim, noPedido });
   },
@@ -49,8 +51,8 @@ export default {
   // quando a conexão caiu, e quem lê o histórico continua onde estava. Devolve true quando não deu para completar (a
   // abertura tinha falhado, ou faltam mais de 1000): a conversa foi relida do fim.
   conferirNaVolta: async (contexto, conversationId) => {
-    const { state } = contexto;
-    const noPedido = new Set(acharConversa(state, conversationId).messages);
+    const { dispatch, state } = contexto;
+    const noPedido = retrato(acharConversa(state, conversationId));
     const { meta, payload: fim } = await buscar(conversationId);
     const chat = acharConversa(state, conversationId);
     if (!chat) return false;
@@ -62,13 +64,18 @@ export default {
       return true;
     }
 
-    const alcanca =
-      !fim.length ||
-      fim.some(({ id }) => id === inicio.id) ||
-      inicio.created_at > fim[0].created_at;
-    const { payload: intervalo } = alcanca
-      ? { payload: [] }
-      : await buscar(conversationId, { after: inicio.id, before: fim[0].id });
+    const alcanca = !fim.length || fim.some(({ id }) => id === inicio.id);
+    let intervalo = [];
+    if (!alcanca) {
+      try {
+        ({ payload: intervalo } = await buscar(conversationId, {
+          after: inicio.id,
+          before: fim[0].id,
+        }));
+      } catch (error) {
+        // Sem o trecho do meio, valem as últimas, que já vieram: a resposta nova do cliente está nelas.
+      }
+    }
     const completo =
       alcanca ||
       (intervalo[0]?.id === inicio.id &&
@@ -79,14 +86,20 @@ export default {
     }
 
     // A conversa foi relida enquanto a API respondia: já está em dia.
-    const aindaLa = acharConversa(state, conversationId)?.messages.some(
-      ({ id }) => id === inicio.id
-    );
-    if (aindaLa) {
-      trocarPeloFim(contexto, conversationId, {
-        ...doFim,
-        data: [...intervalo, ...fim],
-        aPartirDe: inicio.id,
+    const atual = acharConversa(state, conversationId);
+    if (!atual?.messages.some(({ id }) => id === inicio.id)) return false;
+
+    const estavaToda = atual.allMessagesLoaded;
+    trocarPeloFim(contexto, conversationId, {
+      ...doFim,
+      data: [...intervalo, ...fim],
+      aPartirDe: inicio.id,
+    });
+    // Uma importada pode ser anterior à primeira, e a conversa curta não rola para buscá-la.
+    if (estavaToda && !atual.allMessagesLoaded) {
+      await dispatch('fetchPreviousMessages', {
+        conversationId,
+        before: primeiraGravada(atual)?.id,
       });
     }
     return false;

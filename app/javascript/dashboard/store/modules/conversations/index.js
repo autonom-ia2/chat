@@ -3,7 +3,11 @@ import getters, { getSelectedChatConversation } from './getters';
 import actions from './actions';
 import { findPendingMessageIndex } from './helpers';
 import { lugarDaMensagemAtualizada } from './mensagemAtualizada';
-import { preencherLacuna, trocarJanela } from './janelaDeMensagens';
+import {
+  preencherLacuna,
+  trocarJanela,
+  trocarNoLugar,
+} from './janelaDeMensagens';
 import { MESSAGE_STATUS } from 'shared/constants/messages';
 import wootConstants from 'dashboard/constants/globals';
 import { BUS_EVENTS } from '../../../../shared/constants/busEvents';
@@ -268,13 +272,7 @@ export const mutations = {
 
     const pendingMessageIndex = findPendingMessageIndex(chat, message);
     if (pendingMessageIndex !== -1) {
-      chat.messages[pendingMessageIndex] = message;
-      // #3359: a releitura pode trazer a gravada antes da resposta do envio. Aí a provisória ainda está na lista.
-      const sobrando = chat.messages.findIndex(
-        ({ id }, posicao) =>
-          posicao !== pendingMessageIndex && id === message.echo_id
-      );
-      if (sobrando !== -1) chat.messages.splice(sobrando, 1);
+      trocarNoLugar(chat, pendingMessageIndex, message);
     } else {
       chat.messages.push(message);
       if (!ehRegistroEscondido(message)) {

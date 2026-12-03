@@ -487,11 +487,17 @@ export default {
     onScrollToMessage({
       messageId = '',
       conversationId,
+      voltaDaConexao = false,
       releuDoFim = false,
     } = {}) {
       // #2211: o aviso de abrir com ?messageId= diz de qual conversa é; se outra já está na
       // tela (troca rápida), ele não vale para ela.
       if (conversationId && conversationId !== this.currentChat.id) return;
+      // #3359: quem estava no fim vê o que chegou na queda; quem lê o histórico fica onde está.
+      if (voltaDaConexao && !releuDoFim) {
+        this.$nextTick(() => this.manterNoFim());
+        return;
+      }
       // #1702: com a pele, a rolagem segue o app (rolarNaPele); sem ela, o Chatwoot.
       if (this.pele) {
         // #3359: a lista foi trocada pelas últimas: o lugar de antes não existe mais.
