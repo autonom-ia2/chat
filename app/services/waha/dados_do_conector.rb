@@ -2,12 +2,17 @@
 # administrador ou a função com `integration_manage`, a mesma chave que já decide quem troca o `webhook_url`
 # (Api::V1::Accounts::Concerns::InboxCredentialGuard). A caixa API que não é do conector não muda.
 #
-# Quem não recebe esses dados também não os apaga ao salvar: o que faltar no envio continua como está gravado.
+# Só o servidor grava a ligação da caixa com o conector: o Waha::InboxProvisioner (tela de criar caixa e convite) e a
+# tarefa que atualiza as caixas antigas. Na API de caixas ela não é criada nem trocada, e o que faltar no envio continua
+# como está gravado.
 module Waha::DadosDoConector
   CHAVE = 'integration_manage'.freeze
   ATRIBUTOS = %w[session app_id phone_numbers_app_id account_token_owner_user_id provisioning_pending].freeze
   # O que liga a caixa ao conector. `provider` segue na resposta, porque só diz que a caixa é do WhatsApp API.
   LIGACAO = ['provider', *ATRIBUTOS].freeze
+
+  # Gravados pelo servidor, cada um pela rota dele: a conexão por convite e a caixa de campanha.
+  DO_SERVIDOR = %w[autonomia_invite_connection campaign_channel_type whatsapp_api_provider].freeze
 
   module_function
 
@@ -23,14 +28,21 @@ module Waha::DadosDoConector
     channel.additional_attributes.except(*ATRIBUTOS)
   end
 
-  # Os `additional_attributes` enviados, completados com a ligação gravada que não veio.
-  def completar(channel, enviados)
-    enviados.reverse_merge(channel.additional_attributes.slice(*LIGACAO))
+  # Os `additional_attributes` a gravar: os enviados, com o que é do servidor e não veio. Na caixa do conector, a ligação
+  # gravada vale sempre.
+  def completar(gravados, enviados)
+    completos = enviados.reverse_merge(gravados.slice(*DO_SERVIDOR))
+    do_conector?(gravados) ? completos.merge(gravados.slice(*LIGACAO)) : completos
   end
 
-  def troca_ligacao?(channel, enviados)
-    return false if enviados.nil? || !channel.try(:waha_provider?)
+  # Mandar os mesmos valores de volta não é mudança, nem deixar de mandar.
+  def muda_ligacao?(gravados, enviados)
+    return true if enviados.key?('provider') && do_conector?(enviados) != do_conector?(gravados)
 
-    LIGACAO.any? { |chave| enviados[chave].to_s != channel.additional_attributes[chave].to_s }
+    ATRIBUTOS.any? { |chave| enviados.key?(chave) && enviados[chave].to_s != gravados[chave].to_s }
+  end
+
+  def do_conector?(atributos)
+    atributos['provider'] == 'waha'
   end
 end

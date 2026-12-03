@@ -1,8 +1,8 @@
 require 'rails_helper'
 
 # #3325: a resposta da caixa do WhatsApp API traz os dados do conector apenas para quem administra canais (administrador
-# ou função com integration_manage). Salvar sem esses dados mantém os gravados. Fica em spec/enterprise: a metade de
-# função personalizada do permission_granted? é EE.
+# ou função com integration_manage). A ligação da caixa com o conector é gravada só pelo servidor: salvar sem esses dados
+# mantém os gravados. Fica em spec/enterprise: a metade de função personalizada do permission_granted? é EE.
 RSpec.describe 'Dados do conector na resposta da caixa', :aggregate_failures, type: :request do
   let(:account) { create(:account) }
   let(:admin) { create(:user, account: account, role: :administrator) }
@@ -12,7 +12,8 @@ RSpec.describe 'Dados do conector na resposta da caixa', :aggregate_failures, ty
       'account_token_owner_user_id' => admin.id, 'provisioning_pending' => true }
   end
   let(:dados_do_conector) { ligacao.except('provider') }
-  let(:ajustes) { { 'kind' => 'human', 'campaign_channel_type' => 'whatsapp_api', 'whatsapp_api_provider' => 'waha' } }
+  let(:campanha) { { 'campaign_channel_type' => 'whatsapp_api', 'whatsapp_api_provider' => 'waha' } }
+  let(:ajustes) { campanha.merge('kind' => 'human') }
   let(:atributos) { ligacao.merge(ajustes) }
   let(:canal) { create(:channel_api, account: account, webhook_url: endereco, additional_attributes: atributos) }
   let(:caixa) { canal.inbox }
@@ -101,7 +102,7 @@ RSpec.describe 'Dados do conector na resposta da caixa', :aggregate_failures, ty
 
         expect(response).to have_http_status(:ok)
         expect(caixa.reload.name).to eq("Nome #{indice}")
-        expect(canal.reload.additional_attributes).to eq(ligacao.merge(janela))
+        expect(canal.reload.additional_attributes).to eq(ligacao.merge(campanha).merge(janela))
         expect(canal.webhook_url).to eq(endereco)
       end
     end
@@ -118,27 +119,122 @@ RSpec.describe 'Dados do conector na resposta da caixa', :aggregate_failures, ty
       expect(response.parsed_body['additional_attributes']).to eq(recebido)
     end
 
-    it 'trocar a ligação com o conector pede integration_manage, como trocar o endereço' do
-      gestor = com_funcao('inbox_manage')
+    it 'sem a marca do convite, ela continua gravada' do
+      convite = { 'autonomia_invite_connection' => { 'user_id' => 1, 'status' => 'connected' } }
+      canal.update!(additional_attributes: atributos.merge(convite))
 
-      ligacao.each_key do |chave|
-        salvar(gestor, caixa, channel: { additional_attributes: { chave => 'outro' } })
-        expect(response).to have_http_status(:unauthorized)
-      end
-      expect(canal.reload.additional_attributes).to eq(atributos)
+      salvar(admin, caixa, channel: { additional_attributes: { 'agent_reply_time_window' => 5 } })
 
-      salvar(com_funcao('inbox_manage', 'integration_manage'), caixa, channel: { additional_attributes: { 'app_id' => 'app_novo' } })
       expect(response).to have_http_status(:ok)
-      expect(canal.reload.additional_attributes).to eq(ligacao.merge('app_id' => 'app_novo'))
+      expect(canal.reload.additional_attributes).to include(convite)
     end
 
-    it 'a caixa API que não é do WhatsApp API continua trocando os atributos inteiros' do
-      outra = create(:channel_api, account: account, additional_attributes: { 'session' => 'do cliente', 'app_id' => '9' })
+    it 'a caixa API que não é do WhatsApp API continua trocando os atributos dela' do
+      outra = create(:channel_api, account: account, additional_attributes: campanha.merge('provider' => 'crm', 'origem' => 'site'))
 
-      salvar(com_funcao('inbox_manage'), outra.inbox, channel: { additional_attributes: { 'session' => 'nova' } })
+      salvar(com_funcao('inbox_manage'), outra.inbox, channel: { additional_attributes: { 'origem' => 'app' } })
 
       expect(response).to have_http_status(:ok)
-      expect(outra.reload.additional_attributes).to eq('session' => 'nova')
+      expect(outra.reload.additional_attributes).to eq(campanha.merge('origem' => 'app'))
+    end
+  end
+
+  describe 'a ligação com o conector é gravada só pelo servidor' do
+    let(:mensagem) { I18n.t('errors.inboxes.connector_link') }
+    let(:quem_gerencia) { [admin, com_funcao('inbox_manage'), com_funcao('inbox_manage', 'integration_manage')] }
+
+    def criar(user, enviados)
+      post base, params: { name: 'Nova', channel: { type: 'api', webhook_url: '', additional_attributes: enviados } },
+                 headers: user.create_new_auth_token, as: :json
+    end
+
+    def espera_recusa
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(response.parsed_body['message']).to eq(mensagem)
+    end
+
+    it 'não é criada pela API de caixas' do
+      quem_gerencia.each do |user|
+        ligacao.each do |chave, valor|
+          expect { criar(user, { chave => valor }) }.not_to change(Channel::Api, :count)
+          espera_recusa
+        end
+      end
+    end
+
+    it 'não é posta numa caixa API que já existe' do
+      outra = create(:channel_api, account: account, additional_attributes: { 'origem' => 'site' })
+
+      quem_gerencia.each do |user|
+        ligacao.each do |chave, valor|
+          salvar(user, outra.inbox, name: 'Outro nome', channel: { additional_attributes: { 'origem' => 'site', chave => valor } })
+          espera_recusa
+        end
+      end
+      expect(outra.reload.additional_attributes).to eq('origem' => 'site')
+      expect(outra.inbox.reload.name).not_to eq('Outro nome')
+    end
+
+    it 'não é trocada nem apagada na caixa que já é do WhatsApp API' do
+      envios = ligacao.keys.product(['outro', '', nil])
+
+      quem_gerencia.each do |user|
+        envios.each do |chave, valor|
+          salvar(user, caixa, channel: { additional_attributes: { chave => valor } })
+          espera_recusa
+        end
+      end
+      expect(canal.reload.additional_attributes).to eq(atributos)
+    end
+
+    it 'com os mesmos valores, salva e mantém como estava gravado' do
+      iguais = atributos.merge('account_token_owner_user_id' => admin.id.to_s, 'agent_reply_time_window' => 3)
+
+      salvar(admin, caixa, name: 'Novo nome', channel: { additional_attributes: iguais })
+
+      expect(response).to have_http_status(:ok)
+      expect(caixa.reload.name).to eq('Novo nome')
+      expect(canal.reload.additional_attributes).to eq(atributos.merge('agent_reply_time_window' => 3))
+    end
+
+    it 'a caixa API comum continua sendo criada com os atributos dela' do
+      criar(com_funcao('inbox_manage'), { 'provider' => 'crm', 'origem' => 'site' })
+
+      expect(response).to have_http_status(:ok)
+      expect(Channel::Api.last.additional_attributes).to eq('provider' => 'crm', 'origem' => 'site')
+    end
+
+    context 'when the server writes it' do
+      let(:motor) { instance_double(Waha::Client, create_session: nil, delete_app: nil, delete_session: nil) }
+
+      before do
+        allow(Waha::Client).to receive(:new).and_return(motor)
+        allow(motor).to receive(:get_session).and_raise(Waha::Client::NotFound.new('404', status: 404))
+      end
+
+      around do |example|
+        with_modified_env(WAHA_API_URL: 'https://waha.example', WAHA_API_KEY: 'chave', CHATWOOT_BASE_URL: 'https://chat.example') { example.run }
+      end
+
+      it 'a tela de criar caixa do WhatsApp API continua criando a caixa ligada' do
+        post "/api/v1/accounts/#{account.id}/waha_inboxes", params: { phone: '5511999999999', name: 'Reserva' },
+                                                            headers: com_funcao('inbox_manage').create_new_auth_token, as: :json
+
+        expect(response).to have_http_status(:ok)
+        expect(Inbox.find(response.parsed_body['id']).channel.additional_attributes)
+          .to include('provider' => 'waha', 'session' => '5511999999999', 'app_id' => be_present)
+      end
+
+      it 'o convite continua criando a caixa ligada, com a marca dele' do
+        pessoa = create(:user, account: account, role: :agent)
+        convite = { 'create_whatsapp_api_inbox' => true, 'whatsapp_api_phone' => '5511999999999', 'invited_by_user_id' => admin.id }
+
+        criada = Autonomia::Sso::InvitationInboxes.new(account, convite, pessoa).apply!
+
+        expect(criada.channel.reload.additional_attributes)
+          .to include('provider' => 'waha', 'session' => '5511999999999',
+                      'autonomia_invite_connection' => include('user_id' => pessoa.id, 'status' => 'pending'))
+      end
     end
   end
 end
