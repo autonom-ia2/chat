@@ -13,12 +13,13 @@ export const useMarcarNoCampo = ({
   termo,
   privada,
 }) => {
-  // O cursor passou por um nome já marcado: não é um @ novo.
-  const emNomeMarcado = ref(false);
+  // Só o @ que acabou de ser digitado abre a lista, com o cursor logo depois dele. Um @palavra que já estava no texto
+  // (rascunho reaberto, espaço apagado) e um nome já marcado não abrem.
+  const arrobaNova = ref(false);
   const rotulos = () => (privada() ? [] : grupo()?.rotulos() || []);
 
   const mostrarPessoas = computed(
-    () => aberta.value && !privada() && Boolean(grupo()) && !emNomeMarcado.value
+    () => aberta.value && !privada() && Boolean(grupo()) && arrobaNova.value
   );
 
   const trocarGatilho = texto => {
@@ -35,7 +36,9 @@ export const useMarcarNoCampo = ({
     mostrarPessoas,
     plugin: corNoCampo(rotulos),
     conferirCursor: view => {
-      emNomeMarcado.value = Boolean(marcacaoNoCursor(view.state, rotulos()));
+      arrobaNova.value =
+        view.state.selection.from === gatilho.value.from + 1 &&
+        !marcacaoNoCursor(view.state, rotulos());
     },
     // Fechou sem escolher: o que foi digitado na busca volta para a mensagem.
     fecharPessoas: digitado => {

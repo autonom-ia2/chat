@@ -42,9 +42,9 @@ describe('marcar no campo', () => {
     aberta.value = true;
     campo.conferirCursor(view);
   };
-  const apagar = () =>
+  const apagar = teclas =>
     view.someProp('handleKeyDown', tecla =>
-      tecla(view, new KeyboardEvent('keydown', { key: 'Backspace' }))
+      tecla(view, new KeyboardEvent('keydown', { key: 'Backspace', ...teclas }))
     );
 
   beforeEach(() => {
@@ -93,6 +93,10 @@ describe('marcar no campo', () => {
   it('apagar no fim do nome tira a marcação inteira; fora dele, nada muda', () => {
     escolhidas = [ANA];
     abrir('oi @Ana Souza (final 0002)');
+    // Apagar a palavra ou a linha é do navegador.
+    ['metaKey', 'ctrlKey', 'altKey'].forEach(tecla =>
+      expect(apagar({ [tecla]: true })).toBeFalsy()
+    );
     expect(apagar()).toBe(true);
     expect(texto().trim()).toBe('oi');
     expect(apagar()).toBeFalsy();
@@ -109,6 +113,14 @@ describe('marcar no campo', () => {
     );
     aberta.value = true;
     campo.conferirCursor(view);
+    expect(campo.mostrarPessoas.value).toBe(false);
+  });
+
+  it('um @palavra que já estava no texto não abre a lista', () => {
+    abrir('oi');
+    digitarArroba('lojaaurora');
+
+    expect(aberta.value).toBe(true);
     expect(campo.mostrarPessoas.value).toBe(false);
   });
 

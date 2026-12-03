@@ -71,7 +71,7 @@ describe('o campo de escrever', () => {
       attachTo: document.body,
     });
     await flushPromises();
-    await campo.setProps({ modelValue: 'oi @an' });
+    await campo.setProps({ modelValue: 'oi @' });
     await flushPromises();
     return campo;
   };
@@ -79,7 +79,7 @@ describe('o campo de escrever', () => {
   it('na resposta, o @ abre as pessoas do grupo, e a escolhida entra azul', async () => {
     const campo = await abrir();
     const lista = campo.findComponent(PessoasDoGrupo);
-    expect(lista.props('searchKey')).toBe('an');
+    expect(lista.exists()).toBe(true);
     // Com a lista aberta, o Enter e o botão de enviar não enviam.
     expect(campo.emitted('toggleUserMention').at(-1)).toEqual([true]);
 

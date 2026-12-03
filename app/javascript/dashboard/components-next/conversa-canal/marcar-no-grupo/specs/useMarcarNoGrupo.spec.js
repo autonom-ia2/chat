@@ -28,6 +28,7 @@ const ANA = { id: '1@lid', rotulo: '@Ana' };
 const resposta = {
   data: {
     payload: [{ id: '1@lid', name: 'Ana', phone_number: '+5511900000001' }],
+    complete: true,
   },
 };
 
@@ -82,6 +83,20 @@ describe('useMarcarNoGrupo', () => {
     expect(PessoasDoGrupoAPI.daConversa).toHaveBeenCalledWith(id);
 
     vi.setSystemTime(Date.now() + 5 * 60 * 1000);
+    await grupo.value.carregar();
+    expect(PessoasDoGrupoAPI.daConversa).toHaveBeenCalledTimes(2);
+  });
+
+  it('sem a agenda do celular faltam nomes: pergunta de novo depois de 1 minuto', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    PessoasDoGrupoAPI.daConversa.mockResolvedValueOnce({
+      data: { ...resposta.data, complete: false },
+    });
+    await grupo.value.carregar();
+    await grupo.value.carregar();
+    expect(PessoasDoGrupoAPI.daConversa).toHaveBeenCalledTimes(1);
+
+    vi.setSystemTime(Date.now() + 60 * 1000);
     await grupo.value.carregar();
     expect(PessoasDoGrupoAPI.daConversa).toHaveBeenCalledTimes(2);
   });

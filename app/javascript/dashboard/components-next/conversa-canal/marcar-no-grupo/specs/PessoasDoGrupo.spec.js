@@ -78,6 +78,24 @@ describe('PessoasDoGrupo', () => {
     expect(lista().textContent).toContain('Carregando as pessoas do grupo…');
   });
 
+  it('Enter enquanto carrega só fecha, devolve o que foi digitado e não envia', async () => {
+    const enviar = vi.fn();
+    document.addEventListener('keydown', enviar);
+    const enter = () =>
+      document.body.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })
+      );
+    abrir({ pessoas: null }, 'marcos tudo bem');
+    enter();
+    expect(tela.emitted('close')).toEqual([['marcos tudo bem']]);
+    expect(enviar).not.toHaveBeenCalled();
+
+    tela.unmount();
+    enter();
+    expect(enviar).toHaveBeenCalledTimes(1);
+    document.removeEventListener('keydown', enviar);
+  });
+
   it('não carregou: fecha sozinha e devolve o que foi digitado', async () => {
     abrir({ pessoas: null }, 'an');
     grupo.falhou = true;
@@ -101,16 +119,23 @@ describe('PessoasDoGrupo', () => {
     const enviar = vi.fn();
     const botao = document.createElement('button');
     botao.addEventListener('click', enviar);
+    // O campo muda o cursor e fecha a lista neste momento, antes do click.
+    botao.addEventListener('mousedown', enviar);
     document.body.appendChild(botao);
     abrir();
 
+    const apertar = () =>
+      botao.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    apertar();
+    expect(tela.emitted('close')).toBeUndefined();
     botao.click();
     expect(tela.emitted('close')).toHaveLength(1);
     expect(enviar).not.toHaveBeenCalled();
 
     tela.unmount();
+    apertar();
     botao.click();
-    expect(enviar).toHaveBeenCalledTimes(1);
+    expect(enviar).toHaveBeenCalledTimes(2);
   });
 });
 

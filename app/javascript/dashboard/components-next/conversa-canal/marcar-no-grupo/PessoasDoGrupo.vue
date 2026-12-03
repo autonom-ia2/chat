@@ -55,16 +55,39 @@ const fechar = () => emit('close', busca.value);
 const escolher = item =>
   item.id === SEGUIR ? fechar() : emit('select', item.pessoa);
 
-// O primeiro toque fora só fecha a lista. Sem isso, o botão de enviar mandaria a mensagem sem marcar. Registrado antes da
-// lista, que também fecha no toque fora e deixaria o toque seguir.
-const toqueFora = evento => {
-  if (evento.target.closest?.('[data-popover-content]')) return;
+const parar = evento => {
   evento.preventDefault();
   evento.stopImmediatePropagation();
-  fechar();
 };
-window.addEventListener('click', toqueFora, true);
-onUnmounted(() => window.removeEventListener('click', toqueFora, true));
+const naLista = evento => evento.target.closest?.('[data-popover-content]');
+
+const escutas = {
+  // O primeiro toque fora só fecha a lista. Sem isso, o botão de enviar mandaria a mensagem sem marcar. Registrado antes
+  // da lista, que também fecha no toque fora e deixaria o toque seguir.
+  click: evento => {
+    if (naLista(evento)) return;
+    parar(evento);
+    fechar();
+  },
+  // Antes do toque, o campo mudaria o cursor e fecharia a lista, e o que foi digitado na busca se perderia.
+  mousedown: evento => {
+    if (evento.button === 0 && !naLista(evento)) parar(evento);
+  },
+  // Enter com a lista ainda carregando: ela sai da frente, e a mensagem não espera.
+  keydown: evento => {
+    if (evento.key !== 'Enter' || evento.isComposing || carregada.value) return;
+    parar(evento);
+    fechar();
+  },
+};
+Object.entries(escutas).forEach(([nome, ouvir]) =>
+  window.addEventListener(nome, ouvir, true)
+);
+onUnmounted(() =>
+  Object.entries(escutas).forEach(([nome, ouvir]) =>
+    window.removeEventListener(nome, ouvir, true)
+  )
+);
 
 onMounted(() => props.grupo.carregar());
 // Não carregou: a lista sai da frente e o que foi digitado volta para a mensagem.

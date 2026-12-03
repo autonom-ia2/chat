@@ -1,6 +1,6 @@
 /* global axios */
 // #3329 — as pessoas de um grupo do WhatsApp, para marcar com @ (Api::V1::Accounts::Conversations::PessoasDoGrupoController).
-//   GET /conversations/:id/pessoas_do_grupo → { payload: [{ id, name, phone_number }] }
+//   GET /conversations/:id/pessoas_do_grupo → { payload: [{ id, name, phone_number }], complete }
 import ApiClient from './ApiClient';
 
 // Passou disso, a lista sai da frente: a mensagem nunca espera por ela.

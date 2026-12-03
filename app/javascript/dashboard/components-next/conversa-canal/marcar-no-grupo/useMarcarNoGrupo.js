@@ -12,6 +12,8 @@ import { marcacoesDoTexto, prepararPessoas } from './marcacoes';
 
 export const FLAG_DA_MARCACAO = 'whatsapp_rich_native';
 const VALIDADE_DA_LISTA_MS = 5 * 60 * 1000;
+// A lista sem a agenda do celular, em que faltam nomes. Um pouco de prazo: a agenda que trava não faz esperar a cada @.
+const VALIDADE_SEM_AGENDA_MS = 60 * 1000;
 const GUARDADAS = LOCAL_STORAGE_KEYS.MARCACOES_DO_GRUPO;
 
 // Um por conversa: trocar de conversa e voltar mantém a lista e, com o rascunho, quem foi marcado.
@@ -24,19 +26,20 @@ const criarGrupo = (chave, conversaId, repetido) => {
     falhou: false,
     escolhidas: LocalStorage.getFromJsonStore(GUARDADAS, chave) || [],
   });
-  let carregadaEm = 0;
+  let valeAte = 0;
 
   const carregar = async () => {
     grupo.falhou = false;
     if (grupo.carregando) return;
-    if (grupo.pessoas && Date.now() - carregadaEm < VALIDADE_DA_LISTA_MS)
-      return;
+    if (grupo.pessoas && Date.now() < valeAte) return;
     grupo.carregando = true;
     grupo.pessoas = null;
     try {
       const { data } = await PessoasDoGrupoAPI.daConversa(conversaId);
       grupo.pessoas = prepararPessoas(data.payload, repetido);
-      carregadaEm = Date.now();
+      valeAte =
+        Date.now() +
+        (data.complete ? VALIDADE_DA_LISTA_MS : VALIDADE_SEM_AGENDA_MS);
     } catch {
       // Motor fora do ar ou lento: a tela avisa que a mensagem vai sem marcar.
       grupo.falhou = true;

@@ -94,6 +94,15 @@ describe Waha::PessoasDoGrupo do
       expect { lista }.to raise_error(described_class::SemResposta, 'Waha::Client::Error status=500')
     end
 
+    it 'a conexão que cai no meio conta como sem resposta; na agenda, a lista sai do mesmo jeito' do
+      no_motor([pelo_lid(1, '5511900000001')])
+      allow(motor).to receive(:contacts).and_raise(Errno::ECONNRESET)
+      expect(lista.pluck(:phone_number)).to eq(['+5511900000001'])
+
+      allow(motor).to receive(:group_participants).and_raise(EOFError)
+      expect { lista }.to raise_error(described_class::SemResposta, 'EOFError')
+    end
+
     it 'resposta que não é lista conta como sem resposta' do
       no_motor('<html>')
 
@@ -131,9 +140,11 @@ describe Waha::PessoasDoGrupo do
       no_motor([pelo_lid(1, '5511900000001')])
       allow(motor).to receive(:contacts).and_raise(Waha::Client::Timeout, 'sem resposta')
       expect(nomes).to eq([nil])
+      expect(described_class.new(conversation)).not_to be_completa
 
       allow(motor).to receive(:contacts).and_return([{ 'id' => '5511900000001@c.us', 'name' => 'Ana' }])
       expect(nomes).to eq(['Ana'])
+      expect(described_class.new(conversation)).to be_completa
     end
   end
 
@@ -146,5 +157,16 @@ describe Waha::PessoasDoGrupo do
     expect(cliente.group_participants(session: '5511900000000', group_id: '120363000000000001@g.us')).to eq([])
     expect(cliente.contacts(session: '5511900000000')).to eq([])
     expect([grupo_no_motor, agenda]).to all(have_been_requested.once)
+  end
+
+  # O Net::HTTP repete sozinho o GET que estoura o prazo: 4 s viravam 8 s, e a tela desistia antes.
+  it 'cada leitura no motor é tentada uma vez só, para o prazo valer' do
+    cliente = Waha::Client.new(config: class_double(Waha::Config, api_url: 'https://waha.example', api_key: 'chave'))
+    allow(HTTParty).to receive(:get).and_return(instance_double(HTTParty::Response, success?: true, parsed_response: []))
+
+    cliente.group_participants(session: '5511900000000', group_id: '120363000000000001@g.us', timeout: 4)
+    cliente.contacts(session: '5511900000000', timeout: 3)
+
+    [4, 3].each { |prazo| expect(HTTParty).to have_received(:get).once.with(anything, hash_including(timeout: prazo, max_retries: 0)) }
   end
 end

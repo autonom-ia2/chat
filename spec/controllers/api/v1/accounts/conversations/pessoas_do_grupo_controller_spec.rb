@@ -11,7 +11,7 @@ RSpec.describe 'Pessoas do grupo', type: :request do
   let(:conversation) { create(:conversation, account: account, inbox: channel.inbox, contact: grupo) }
   let(:ana) { create(:user, account: account, role: :agent) }
   let(:pessoas) { [{ id: '100000000000001@lid', name: 'Bruno Lima', phone_number: '+5511900000001' }] }
-  let(:servico) { instance_double(Waha::PessoasDoGrupo, lista: pessoas) }
+  let(:servico) { instance_double(Waha::PessoasDoGrupo, lista: pessoas, completa?: true) }
 
   before do
     account.enable_features!(Waha::RichNative::FLAG)
@@ -28,7 +28,7 @@ RSpec.describe 'Pessoas do grupo', type: :request do
     ler
 
     expect(response).to have_http_status(:ok)
-    expect(response.parsed_body).to eq('payload' => pessoas.map(&:stringify_keys))
+    expect(response.parsed_body).to eq('payload' => pessoas.map(&:stringify_keys), 'complete' => true)
   end
 
   it 'sem login e fora da caixa, não lê' do

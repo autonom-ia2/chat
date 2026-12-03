@@ -15,9 +15,13 @@ Regras da lista:
 - Sem nome e sem telefone, a pessoa fica fora. O código do WhatsApp nunca aparece.
 - O número da própria caixa fica fora.
 - Nome repetido no grupo entra na mensagem com o fim do telefone: `@Ana Souza (final 1582)`.
+- Se ainda assim dois rótulos ficariam iguais (mesmo nome, sem telefone ou com o mesmo final), o segundo leva um número: `@Ana (2)`. Sem isso, só uma das pessoas seria avisada.
+- A busca só olha o telefone quando o que foi digitado parece um telefone. `10h` procura no nome.
 - O que foi digitado na busca nunca se perde. Fechou sem escolher, volta para a mensagem.
 - Ninguém encontrado e a pessoa digitou espaço: a lista sai da frente.
 - Não carregou em 8 segundos, ou deu erro: a lista sai da frente e uma linha avisa que a mensagem vai sem marcar ninguém.
+- Enter com a lista ainda carregando fecha a lista e devolve o texto. O Enter seguinte envia.
+- Só um `@` recém-digitado abre a lista. Um `@palavra` que já estava no texto não abre.
 - Com a lista aberta, o primeiro toque fora dela só a fecha, inclusive no botão de enviar.
 - Apagar dentro ou no fim de um nome azul tira a marcação inteira.
 
@@ -49,14 +53,15 @@ Conector do WAHA: nada. Migration: nenhuma. Flag nova: nenhuma.
 `GET /api/v1/accounts/:account_id/conversations/:conversation_id/pessoas_do_grupo`
 
 ```json
-{ "payload": [{ "id": "100000000000001@lid", "name": "Ana Souza", "phone_number": "+5511900000001" }] }
+{ "payload": [{ "id": "100000000000001@lid", "name": "Ana Souza", "phone_number": "+5511900000001" }], "complete": true }
 ```
 
 - Acesso: herda de `Conversations::BaseController`. Só lê quem já vê a conversa.
 - Conversa que não é de grupo em caixa WAHA: 404. Motor fora do ar ou lento: 503.
 - Motor certo: `ConversaCanal::ClienteDoMotor.para(canal)`, porque há mais de um.
 - A lista do WAHA não traz nome. Ordem: contato do painel com nome escrito por alguém, agenda do celular da caixa, nome do perfil. `Waha::NomeAutomatico` diz o que não é nome.
-- A agenda é pedida uma vez por sessão, e não uma vez por pessoa. Se só ela falhar, a lista sai com os nomes do painel e os telefones.
+- A agenda é pedida uma vez por sessão, e não uma vez por pessoa. Se só ela falhar, a lista sai com os nomes do painel e os telefones, com `complete: false`. Essa lista não fica guardada no servidor, e a tela pergunta de novo depois de 1 minuto.
+- Prazos: 4 s para o grupo e 3 s para a agenda, sem repetir o pedido, abaixo dos 8 s da tela.
 
 ## Formato enviado
 

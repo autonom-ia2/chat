@@ -46,7 +46,9 @@ export const corNoCampo = rotulos =>
     },
     props: {
       handleKeyDown(view, evento) {
+        // Com Cmd, Ctrl ou Option, o navegador apaga a palavra ou a linha, como sempre.
         if (evento.key !== 'Backspace') return false;
+        if (evento.metaKey || evento.ctrlKey || evento.altKey) return false;
         const marcacao = marcacaoNoCursor(view.state, rotulos());
         if (!marcacao) return false;
         view.dispatch(view.state.tr.delete(...marcacao));

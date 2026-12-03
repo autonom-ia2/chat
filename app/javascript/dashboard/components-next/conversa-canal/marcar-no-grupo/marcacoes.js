@@ -14,6 +14,8 @@ const DIGITOS_DO_FINAL = 4;
 const SINAIS_DO_TEXTO = '*_~`[]<>{}|\\';
 // Colados no fim do nome, quebram a marcação no WhatsApp.
 const QUEBRA_A_MARCACAO = '_*~`';
+// O que se digita num telefone, além dos números.
+const SINAIS_DO_TELEFONE = '+-(). ';
 
 const nomeNoTexto = nome =>
   [...(nome || '')]
@@ -22,6 +24,21 @@ const nomeNoTexto = nome =>
     .split(' ')
     .filter(Boolean)
     .join(' ');
+
+// Cada pessoa com o seu rótulo, porque é por ele que se sabe quem foi marcado. Dois iguais (mesmo nome, sem telefone ou com
+// o mesmo final) ganham um número, sempre na mesma ordem: "@Ana" e "@Ana (2)".
+const semRotuloRepetido = pessoas => {
+  const usados = new Set();
+  const unico = rotulo => {
+    let livre = rotulo;
+    for (let n = 2; usados.has(livre); n += 1) livre = `${rotulo} (${n})`;
+    usados.add(livre);
+    return livre;
+  };
+  return [...pessoas]
+    .sort((a, b) => a.id.localeCompare(b.id))
+    .map(pessoa => ({ ...pessoa, rotulo: unico(pessoa.rotulo) }));
+};
 
 // Com nome primeiro, em ordem alfabética; quem só tem telefone fica no fim. Nome repetido no grupo entra na mensagem com o
 // fim do telefone: `repetido({ nome, final })`.
@@ -35,7 +52,7 @@ export const prepararPessoas = (lista, repetido) => {
     const digitos = soDigitosDoTelefone(numero);
     return { id, nome: name || '', telefone, digitos, limpo, chave };
   });
-  return pessoas
+  const rotuladas = pessoas
     .map(({ limpo, chave, ...pessoa }) => {
       const final = pessoa.digitos.slice(-DIGITOS_DO_FINAL);
       const nome =
@@ -44,13 +61,13 @@ export const prepararPessoas = (lista, repetido) => {
           : limpo || pessoa.telefone;
       return { ...pessoa, rotulo: `@${nome}` };
     })
-    .filter(({ rotulo }) => rotulo.length > 1)
-    .sort(
-      (a, b) =>
-        Number(!a.nome) - Number(!b.nome) ||
-        a.nome.localeCompare(b.nome) ||
-        a.telefone.localeCompare(b.telefone)
-    );
+    .filter(({ rotulo }) => rotulo.length > 1);
+  return semRotuloRepetido(rotuladas).sort(
+    (a, b) =>
+      Number(!a.nome) - Number(!b.nome) ||
+      a.nome.localeCompare(b.nome) ||
+      a.telefone.localeCompare(b.telefone)
+  );
 };
 
 // Primeiro o nome que começa com o que foi digitado, depois outra palavra do nome, depois o resto.
@@ -59,22 +76,33 @@ const posto = (nome, procurado) => {
   return nome.split(' ').some(palavra => palavra.startsWith(procurado)) ? 1 : 2;
 };
 
+const ehNumero = letra => letra >= '0' && letra <= '9';
+
+// "0000-0002" procura no telefone; "10h" e "Carlos 2" só no nome.
+const telefoneProcurado = busca =>
+  [...busca].every(
+    letra => ehNumero(letra) || SINAIS_DO_TELEFONE.includes(letra)
+  )
+    ? soDigitosDoTelefone(busca)
+    : '';
+
 export const filtrarPessoas = (pessoas, busca) => {
   const procurado = semAcento(busca.trim());
   if (!procurado) return pessoas;
-  const numero = soDigitosDoTelefone(busca);
+  const digitos = telefoneProcurado(busca);
   return pessoas
     .map(pessoa => ({ pessoa, nome: semAcento(pessoa.nome) }))
     .filter(
       ({ pessoa, nome }) =>
-        nome.includes(procurado) || (numero && pessoa.digitos.includes(numero))
+        nome.includes(procurado) ||
+        (digitos && pessoa.digitos.includes(digitos))
     )
     .sort((a, b) => posto(a.nome, procurado) - posto(b.nome, procurado))
     .map(({ pessoa }) => pessoa);
 };
 
 const letraOuNumero = letra =>
-  letra.toLowerCase() !== letra.toUpperCase() || (letra >= '0' && letra <= '9');
+  letra.toLowerCase() !== letra.toUpperCase() || ehNumero(letra);
 
 // O ProseMirror mostra a quebra de linha como \0.
 const comecoDePalavra = letra => !letra || letra === '\0' || !letra.trim();
@@ -138,7 +166,9 @@ const comoAparece = rotulo =>
 // O HTML do balão com os nomes marcados em azul. Só mexe em texto já pronto: o nome nunca vira HTML.
 export const corNoBalao = (html, marcacoes) => {
   const rotulos = Array.isArray(marcacoes)
-    ? marcacoes.map(marcacao => marcacao?.text).filter(Boolean)
+    ? marcacoes
+        .map(marcacao => marcacao?.text)
+        .filter(texto => texto && typeof texto === 'string')
     : [];
   if (!rotulos.length) return html;
 

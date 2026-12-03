@@ -44,6 +44,21 @@ describe('prepararPessoas', () => {
     );
   });
 
+  it('rótulo que ainda ficaria igual ganha um número, sempre o mesmo para a mesma pessoa', () => {
+    const [um, dois] = [pessoa(1, 'Ana', null), pessoa(2, 'Ana', null)];
+    [preparar(um, dois), preparar(dois, um)].forEach(lista =>
+      expect(Object.fromEntries(lista.map(p => [p.rotulo, p.id]))).toEqual({
+        '@Ana': um.id,
+        '@Ana (2)': dois.id,
+      })
+    );
+    const mesmoFinal = [pessoa(3, 'Bia'), pessoa(4, 'Bia', '+5521900000003')];
+    expect(rotulos(preparar(...mesmoFinal)).sort()).toEqual([
+      '@Bia (final 0003)',
+      '@Bia (final 0003) (2)',
+    ]);
+  });
+
   it('tira do texto os sinais de formatação, e mostra o nome como é', () => {
     const [ana] = preparar(pessoa(1, '*Ana* _Souza_ <b>'));
 
@@ -72,6 +87,11 @@ describe('filtrarPessoas', () => {
     expect(achar('0000-0002')).toEqual(['Carlos Ana']);
     expect(achar(' ')).toHaveLength(3);
     expect(achar('zeca')).toEqual([]);
+  });
+
+  it('número no meio de um texto não procura no telefone', () => {
+    expect(['0h', 'carlos 0', '0 horas'].map(achar)).toEqual([[], [], []]);
+    expect(achar('+55 (11) 90000-0002')).toEqual(['Carlos Ana']);
   });
 });
 
@@ -129,7 +149,7 @@ describe('corNoBalao', () => {
 
   it('sem marcação, devolve o mesmo HTML', () => {
     const html = '<p>oi @Ana<br></p>';
-    [undefined, null, [], 'texto', [null]].forEach(nenhuma =>
+    [undefined, null, [], 'texto', [null], [{ text: 5 }]].forEach(nenhuma =>
       expect(corNoBalao(html, nenhuma)).toBe(html)
     );
   });

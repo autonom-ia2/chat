@@ -14,6 +14,8 @@ class Waha::PessoasDoGrupo
   PRAZO_DA_AGENDA = 3
   VALIDADE = 5.minutes
   SAIU = 'left'.freeze
+  # A conexão caiu no meio: o Waha::Client não a transforma em Error.
+  CONEXAO_CAIU = [SystemCallError, IOError, OpenSSL::SSL::SSLError].freeze
   ATRIBUTOS_DO_CODIGO = [Waha::ContactChatId::LID, Waha::ContactChatId::JID].freeze
 
   def initialize(conversation)
@@ -25,15 +27,20 @@ class Waha::PessoasDoGrupo
   end
 
   def lista
-    Rails.cache.read(chave) || montar
+    @lista ||= Rails.cache.read(chave) || montar
+  end
+
+  # Sem a agenda faltam nomes: a lista serve agora, mas não fica guardada aqui, e a tela a guarda por menos tempo.
+  def completa?
+    lista
+    !@sem_agenda
   end
 
   private
 
   def montar
-    @completa = true
     pessoas = participantes.filter_map { |participante| pessoa(participante) }
-    Rails.cache.write(chave, pessoas, expires_in: VALIDADE) if @completa && pessoas.any?
+    Rails.cache.write(chave, pessoas, expires_in: VALIDADE) if pessoas.any? && !@sem_agenda
     pessoas
   end
 
@@ -80,7 +87,7 @@ class Waha::PessoasDoGrupo
                 .index_by { |contato| Waha::NomeAutomatico.numero_do_codigo(contato['id']) }
   rescue SemResposta => e
     Rails.logger.warn("[waha] pessoas do grupo sem a agenda: #{e.message}")
-    @completa = false
+    @sem_agenda = true
     @agenda = {}
   end
 
@@ -119,5 +126,7 @@ class Waha::PessoasDoGrupo
     resposta.grep(Hash)
   rescue Waha::Client::Error => e
     raise SemResposta, "#{e.class} status=#{e.status.inspect}", cause: nil
+  rescue *CONEXAO_CAIU => e
+    raise SemResposta, e.class.to_s, cause: nil
   end
 end
