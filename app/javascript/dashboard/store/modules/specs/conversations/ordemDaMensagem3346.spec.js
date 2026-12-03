@@ -50,6 +50,7 @@ const montar = ({ mensagens, aberta = false, ...conversa }) =>
           ],
           selectedChatId: aberta ? CONVERSA : null,
           attachments: {},
+          syncConversationsMessages: {},
         },
       },
       conversationMetadata: {
@@ -267,6 +268,83 @@ describe('ordem das mensagens quando chega uma atualização (#3346)', () => {
         unread_count: 3,
       });
       expect(emitter.emit).not.toHaveBeenCalled();
+    });
+
+    it('na volta da conexão, a gravada com data antiga fica para a rolagem, que não pula as do meio (#3352)', async () => {
+      const store = montar({
+        mensagens: [mensagem(50), mensagem(51)],
+        aberta: true,
+        dataFetched: true,
+      });
+      const campanha = mensagem(52, { created_at: 1200 });
+      const noMeio = mensagem(54, { created_at: 1505 });
+      MessageApi.getPreviousMessages.mockResolvedValue({
+        data: { meta: {}, payload: [campanha, noMeio, mensagem(53)] },
+      });
+      await store.dispatch('syncActiveConversationMessages', {
+        conversationId: CONVERSA,
+      });
+      expect(idsDe(store)).toEqual([50, 54, 51, 53]);
+
+      MessageApi.getPreviousMessages.mockResolvedValue({
+        data: { meta: {}, payload: [campanha, mensagem(49)] },
+      });
+      await store.dispatch('fetchPreviousMessages', {
+        conversationId: CONVERSA,
+        before: 50,
+      });
+      expect(idsDe(store)).toEqual([52, 49, 50, 54, 51, 53]);
+    });
+
+    it('na volta da conexão, a conversa aberta durante a queda recebe as últimas, porque a busca dela falhou (#3352)', async () => {
+      const store = montar({ mensagens: [mensagem(51)], aberta: true });
+      MessageApi.getPreviousMessages.mockResolvedValue({
+        data: { meta: {}, payload: [mensagem(49), mensagem(50), mensagem(51)] },
+      });
+      await store.dispatch('syncActiveConversationMessages', {
+        conversationId: CONVERSA,
+      });
+
+      expect(idsDe(store)).toEqual([49, 50, 51]);
+    });
+
+    it('na volta da conexão, com a busca falha e a marca da última gravada, a com data antiga fica para quando a conversa for reaberta (#3352)', async () => {
+      const store = montar({ mensagens: [mensagem(51)], aberta: true });
+      store.commit('SET_LAST_MESSAGE_ID_FOR_SYNC_CONVERSATION', {
+        conversationId: CONVERSA,
+        messageId: 51,
+      });
+      MessageApi.getPreviousMessages.mockResolvedValue({
+        data: {
+          meta: {},
+          payload: [mensagem(52, { created_at: 1200 }), mensagem(53)],
+        },
+      });
+      await store.dispatch('syncActiveConversationMessages', {
+        conversationId: CONVERSA,
+      });
+
+      expect(MessageApi.getPreviousMessages).toHaveBeenCalledWith(
+        expect.objectContaining({ after: 51 })
+      );
+      expect(idsDe(store)).toEqual([51, 53]);
+    });
+
+    it('na volta da conexão, com a conversa toda carregada, a gravada com data antiga entra no lugar dela (#3352)', async () => {
+      const store = montar({
+        mensagens: [mensagem(50), mensagem(51)],
+        aberta: true,
+        dataFetched: true,
+        allMessagesLoaded: true,
+      });
+      MessageApi.getPreviousMessages.mockResolvedValue({
+        data: { meta: {}, payload: [mensagem(52, { created_at: 1200 })] },
+      });
+      await store.dispatch('syncActiveConversationMessages', {
+        conversationId: CONVERSA,
+      });
+
+      expect(idsDe(store)).toEqual([52, 50, 51]);
     });
 
     it('a prévia da lista mostra a edição quando depois dela só houve aviso do sistema', () => {

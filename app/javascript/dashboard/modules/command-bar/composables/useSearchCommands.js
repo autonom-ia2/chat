@@ -12,6 +12,7 @@ import {
   PORTAL_PERMISSIONS,
 } from 'dashboard/constants/permissions';
 import { conversationUrl, frontendURL } from 'dashboard/helper/URLHelper';
+import { useTextoDoGrupo } from 'dashboard/components-next/conversa-canal/nomeNoGrupo';
 import { fuzzyScore } from '@chatwoot/jumpbar';
 
 const LIMIT = 6;
@@ -25,6 +26,7 @@ export function useSearchCommands() {
   const accountId = useMapGetter('getCurrentAccountId');
   const loadedConversations = useMapGetter('getAllConversations');
   const getInbox = useMapGetter('inboxes/getInbox');
+  const textoDoGrupo = useTextoDoGrupo({ textoPuro: true });
 
   const canSearchConversations = () =>
     checkPermissions([...ROLES, ...CONVERSATION_PERMISSIONS]);
@@ -68,7 +70,7 @@ export function useSearchCommands() {
           name: conversation.meta.sender.name,
           thumbnail: conversation.meta.sender.thumbnail,
           inboxName: getInbox.value(conversation.inbox_id)?.name,
-          snippet: conversation.last_non_activity_message?.content,
+          snippet: textoDoGrupo(conversation.last_non_activity_message),
         })
       );
   };
@@ -83,7 +85,7 @@ export function useSearchCommands() {
         name: result.contact?.name,
         thumbnail: result.contact?.thumbnail,
         inboxName: result.inbox?.name,
-        snippet: result.message?.content,
+        snippet: textoDoGrupo(result.message),
       })
     );
   };

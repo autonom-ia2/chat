@@ -160,11 +160,13 @@ class MessageApi extends ApiClient {
     );
   }
 
-  getPreviousMessages({ conversationId, after, before }) {
+  // byDate (#3352): pagina pela data, e não pelo número, para não pular a mensagem gravada com data antiga.
+  getPreviousMessages({ conversationId, after, before, byDate = false }) {
     const params = { before };
     if (after && Number(after) !== Number(before)) {
       params.after = after;
     }
+    if (byDate) params.by_date = true;
     return axios.get(`${this.url}/${conversationId}/messages`, { params });
   }
 

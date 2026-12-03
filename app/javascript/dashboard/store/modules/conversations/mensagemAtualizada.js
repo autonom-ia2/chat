@@ -9,12 +9,19 @@ const veioDepois = (uma, outra) =>
     ? uma.id > outra.id
     : uma.created_at > outra.created_at;
 
+// É anterior à primeira da memória, e ainda há histórico para buscar: abrir a conversa ou rolar para cima traz a mensagem
+// da API. Entrar antes disso viraria a referência da busca seguinte e pularia as do meio (#3352).
+export const vemComOHistorico = (chat, message) => {
+  if (chat.allMessagesLoaded) return false;
+  const primeira = chat.messages.find(jaGravada);
+  return Boolean(primeira) && veioDepois(primeira, message);
+};
+
 // Onde entra a mensagem de um aviso de atualização (#3346):
 // - `comoNova`: já está na memória (troca no lugar) ou é mais nova que todas (o aviso dela chegou antes do de criação);
 // - `posicao`: falta no meio das carregadas, ou é anterior à primeira de uma conversa toda carregada. Nenhuma busca a
 //   traria, então entra já;
-// - nenhum dos dois: é anterior à primeira, e ainda há histórico para buscar. Abrir a conversa ou rolar para cima traz a
-//   mensagem da API, menos a gravada com data retroativa, que a busca por número pode pular (#3352).
+// - nenhum dos dois: vem com o histórico.
 export const lugarDaMensagemAtualizada = (chat, message) => {
   if (findPendingMessageIndex(chat, message) !== -1) return { comoNova: true };
 
@@ -23,7 +30,5 @@ export const lugarDaMensagemAtualizada = (chat, message) => {
   );
   if (posicao === -1) return { comoNova: true };
 
-  const nadaABuscar =
-    chat.allMessagesLoaded || chat.messages.slice(0, posicao).some(jaGravada);
-  return nadaABuscar ? { posicao } : {};
+  return vemComOHistorico(chat, message) ? {} : { posicao };
 };

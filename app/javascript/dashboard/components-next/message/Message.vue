@@ -84,6 +84,10 @@ import { useEncaminharDaMensagem } from 'dashboard/components-next/conversa-cana
 import { useBranding } from 'shared/composables/useBranding';
 import { ehNotaDoConector } from 'dashboard/components-next/conversa-canal/notaDoConector';
 import { textoDaMensagem } from 'dashboard/components-next/conversa-canal/ecoDoCelular';
+import {
+  useTextoDoGrupo,
+  useVersoesDoGrupo,
+} from 'dashboard/components-next/conversa-canal/nomeNoGrupo';
 import { rostoDaCaixa } from 'dashboard/components-next/conversa-canal/rostoDaCaixa';
 import { useEcoDoCelular } from 'dashboard/components-next/conversa-canal/useEcoDoCelular';
 import LinhaDoInstagram from 'dashboard/components-next/conversa-canal/instagram/LinhaDoInstagram.vue';
@@ -213,8 +217,10 @@ const contactSide = computed(() =>
 // #1941: mandada pelo app do celular (eco). O texto sai sem o prefixo do conector WAHA
 // (inclusive no histórico) e o nome é o de quem estava atribuído quando chegou.
 const eco = useEcoDoCelular(computed(() => props.contentAttributes));
+// #3329: na mensagem de grupo, só o nome de quem falou, sem o código do WhatsApp.
+const textoDoGrupo = useTextoDoGrupo();
 const conteudo = computed(() =>
-  textoDaMensagem(props.content, props.contentAttributes)
+  textoDaMensagem(textoDoGrupo(props), props.contentAttributes)
 );
 
 // fork chat#1709 (fase 3): reagir e editar pelo painel, só com a ação no campo da conversa.
@@ -238,6 +244,7 @@ const messageReactions = computed(() =>
     : []
 );
 const isEdited = computed(() => !!props.contentAttributes?.editedAt);
+const versoesDoGrupo = useVersoesDoGrupo();
 const hasMessageExtras = computed(
   () => messageReactions.value.length > 0 || isEdited.value
 );
@@ -924,7 +931,7 @@ provideMessageContext({
         <!-- #1709: com a pele valem o RotuloEditada e o SeloDeReacoes dela. -->
         <EditedMark
           v-if="isEdited && !pele"
-          :history="contentAttributes.editHistory"
+          :history="versoesDoGrupo(props)"
           :current-user-id="currentUserId"
         />
         <MessageReactions
