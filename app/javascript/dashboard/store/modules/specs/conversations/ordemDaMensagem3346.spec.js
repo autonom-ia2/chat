@@ -269,6 +269,49 @@ describe('ordem das mensagens quando chega uma atualização (#3346)', () => {
       expect(emitter.emit).not.toHaveBeenCalled();
     });
 
+    it('na volta da conexão, a gravada com data antiga fica para a rolagem, que não pula as do meio (#3352)', async () => {
+      const store = montar({
+        mensagens: [mensagem(50), mensagem(51)],
+        aberta: true,
+        dataFetched: true,
+      });
+      const campanha = mensagem(52, { created_at: 1200 });
+      const noMeio = mensagem(54, { created_at: 1505 });
+      MessageApi.getPreviousMessages.mockResolvedValue({
+        data: { meta: {}, payload: [campanha, noMeio, mensagem(53)] },
+      });
+      await store.dispatch('syncActiveConversationMessages', {
+        conversationId: CONVERSA,
+      });
+      expect(idsDe(store)).toEqual([50, 54, 51, 53]);
+
+      MessageApi.getPreviousMessages.mockResolvedValue({
+        data: { meta: {}, payload: [campanha, mensagem(49)] },
+      });
+      await store.dispatch('fetchPreviousMessages', {
+        conversationId: CONVERSA,
+        before: 50,
+      });
+      expect(idsDe(store)).toEqual([52, 49, 50, 54, 51, 53]);
+    });
+
+    it('na volta da conexão, com a conversa toda carregada, a gravada com data antiga entra no lugar dela (#3352)', async () => {
+      const store = montar({
+        mensagens: [mensagem(50), mensagem(51)],
+        aberta: true,
+        dataFetched: true,
+        allMessagesLoaded: true,
+      });
+      MessageApi.getPreviousMessages.mockResolvedValue({
+        data: { meta: {}, payload: [mensagem(52, { created_at: 1200 })] },
+      });
+      await store.dispatch('syncActiveConversationMessages', {
+        conversationId: CONVERSA,
+      });
+
+      expect(idsDe(store)).toEqual([52, 50, 51]);
+    });
+
     it('a prévia da lista mostra a edição quando depois dela só houve aviso do sistema', () => {
       const store = montar({
         mensagens: [mensagem(5, { message_type: 2 })],

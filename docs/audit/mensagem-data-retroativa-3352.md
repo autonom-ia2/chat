@@ -20,9 +20,14 @@ continua na busca por número.
 | `before` é uma mensagem da conversa | As 20 anteriores a ela pela data |
 | `after` e `before` são da conversa, em ordem | Da primeira, inclusive, até a segunda |
 | Referência de fora da conversa, inexistente ou intervalo invertido | Busca por número |
-| Sem `before` | Busca de antes (últimas, ou as de número maior) |
+| Sem `before` nem `after` | As 20 últimas pela data, com o número no empate |
+| Só `after` | Busca de antes, pelas de número maior |
 
 Painel novo com servidor antigo: o parâmetro é ignorado. Painel antigo com servidor novo: nada muda.
+
+Na volta da conexão, o painel recebe as de número maior que a última que tinha. A que tem data anterior à primeira carregada
+fica para a rolagem, se ainda houver histórico. Antes ela ia para o topo, virava a referência da rolagem e escondia as do
+meio. É a mesma regra do aviso de atualização (#3346).
 
 ## Desempenho
 Sem índice novo. Medido num Postgres 16 temporário, com dados inventados (3 milhões de mensagens) e os índices do schema que
@@ -44,7 +49,8 @@ em produção, numa conversa grande de verdade.
 ## Limites
 - Mensagem com data antiga gravada sem aviso em tempo real, com a conversa já aberta, aparece quando a lista é relida.
 - O aplicativo, o site e a API pública ainda não pedem a ordem por data e continuam pulando essas mensagens.
-- Na volta da conexão, o painel busca as de número maior que a última, até 100, como antes.
+- Três casos que já existiam estão na #3359: volta da conexão com mais de 100 mensagens, link da busca com mais de 1000
+  depois da procurada, e link para a que chegou ao vivo com a conversa fechada.
 
 ## Voltar atrás
 Reverter o PR. Não há migration, flag nem dado gravado.

@@ -59,6 +59,14 @@ RSpec.describe MessageFinder do
       expect(rolar_ate_o_fim(by_date: true)).to eq(ids_na_ordem)
     end
 
+    it 'desempata pelo número já na primeira página (card do CRM)' do
+      45.times { gravar(0) }
+      ultimas = buscar(by_date: true)
+
+      expect(ultimas).to eq(ids_na_ordem.last(20))
+      expect(buscar(before: ultimas.first, by_date: true)).to eq(ids_na_ordem[5...25])
+    end
+
     it 'respeita a fração de segundo quando o número vem trocado' do
       depois = gravar(0.002)
       antes = gravar(0.001)
@@ -115,11 +123,10 @@ RSpec.describe MessageFinder do
       expect(buscar(before: described_class::MESSAGE_ID_MAX + 1, by_date: true)).to eq([primeira, ultima])
     end
 
-    it 'sem `before`, nada muda' do
+    it 'só com `after`, nada muda' do
       primeira = gravar(0)
       ultima = gravar(10)
 
-      expect(buscar(by_date: true)).to eq([primeira, ultima])
       expect(buscar(after: primeira, by_date: true)).to eq([ultima])
     end
   end

@@ -32,6 +32,7 @@ import {
   syncConversationCallVisibility,
 } from 'dashboard/helper/voice';
 import { applyRoleFilter } from './helpers';
+import { vemComOHistorico } from './mensagemAtualizada';
 import {
   getUserPermissions,
   getUserRole,
@@ -559,8 +560,11 @@ const actions = {
         data: meta,
       });
       // Find the messages that are not already present in the store
+      // #3352: a gravada na queda com data antiga fica para a rolagem, que pagina a partir da primeira da lista.
       const missingMessages = payload.filter(
-        message => !messages.find(item => item.id === message.id)
+        message =>
+          !messages.find(item => item.id === message.id) &&
+          !vemComOHistorico(selectedChat, message)
       );
       selectedChat.messages.push(...missingMessages);
       // Sort the messages by created_at

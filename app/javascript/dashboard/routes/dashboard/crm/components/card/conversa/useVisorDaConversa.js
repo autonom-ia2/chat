@@ -54,7 +54,7 @@ export const useVisorDaConversa = numero => {
     try {
       const [{ data: dados }, { data: lista }] = await Promise.all([
         ConversationAPI.show(id),
-        MessageApi.getPreviousMessages({ conversationId: id }),
+        MessageApi.getPreviousMessages({ conversationId: id, byDate: true }),
       ]);
       if (minha !== vez) return;
       const recebidas = lista?.payload || [];

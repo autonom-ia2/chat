@@ -10,7 +10,7 @@ class ConversaCanal::MensagensPorData
   CHAVE = '(messages.created_at, messages.id)'.freeze
 
   # `mensagens`: o que quem chama pode ver. A referência pode ser qualquer mensagem da conversa.
-  def initialize(conversa, mensagens, before:, after: nil)
+  def initialize(conversa, mensagens, before: nil, after: nil)
     @conversa = conversa
     @mensagens = mensagens
     @before = before
@@ -19,9 +19,11 @@ class ConversaCanal::MensagensPorData
 
   # nil = não há referência nesta conversa, ou o intervalo está invertido: quem chama usa a busca por número.
   def perform
+    return ultimas_de(@mensagens) if @before.blank? && @after.blank?
+
     ate = chave_de(@before)
     return if ate.nil?
-    return anteriores_a(ate) if @after.blank?
+    return ultimas_de(@mensagens.where("#{CHAVE} < (?, ?)", *ate)) if @after.blank?
 
     desde = chave_de(@after)
     entre(desde, ate) if desde && (desde <=> ate).negative?
@@ -33,8 +35,8 @@ class ConversaCanal::MensagensPorData
     @conversa.messages.where(id: id.to_i).pick(:created_at, :id)
   end
 
-  def anteriores_a(ate)
-    @mensagens.where("#{CHAVE} < (?, ?)", *ate).reorder(created_at: :desc, id: :desc).limit(POR_PAGINA).reverse
+  def ultimas_de(mensagens)
+    mensagens.reorder(created_at: :desc, id: :desc).limit(POR_PAGINA).reverse
   end
 
   def entre(desde, ate)

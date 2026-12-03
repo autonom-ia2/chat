@@ -34,6 +34,7 @@ describe('useVisorDaConversa (#3165)', () => {
     expect(ConversationAPI.show).toHaveBeenCalledWith(94);
     expect(MessageApi.getPreviousMessages).toHaveBeenCalledWith({
       conversationId: 94,
+      byDate: true,
     });
     expect(visor.mensagens.value.map(m => m.id)[0]).toBe(21);
     expect(visor.conversa.value.messages).toHaveLength(20);

@@ -41,7 +41,7 @@ class MessageFinder
 
   # Fork (#3352): só quando o painel pede. Sem referência na conversa, vale a busca por número.
   def messages_by_date
-    return unless ActiveModel::Type::Boolean.new.cast(@params[:by_date]) && @params[:before].present?
+    return unless ActiveModel::Type::Boolean.new.cast(@params[:by_date])
 
     ConversaCanal::MensagensPorData.new(@conversation, messages, before: @params[:before], after: @params[:after]).perform
   end

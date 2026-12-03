@@ -25,10 +25,8 @@ A atualização passa a ter mutação própria (`UPDATE_MESSAGE`), e `ADD_MESSAG
 - Dois avisos de **criação** fora de ordem continuam entrando na ordem em que chegam, como antes.
 - Atualização de mensagem antiga que chega durante a busca do histórico: vale o que a API devolver. Se a API leu antes da
   atualização, o texto ou o tique antigo fica até recarregar. Antes ficava o novo, mas fora de ordem.
-- Mensagem gravada com data retroativa (campanha registrada depois da resposta, histórico importado), com a conversa ainda
-  não aberta ou com histórico por carregar: a API busca as anteriores pelo número e pode pular essa mensagem. Antes, uma
-  atualização dela a fazia aparecer no fim, como se fosse a última. Agora não aparece até uma busca alcançá-la. A causa está
-  no `MessageFinder`, na #3352.
+- Mensagem gravada com data retroativa: a busca do histórico podia pular essa mensagem. Resolvido na #3352, que passou a
+  paginar pela data.
 - Envio pelo painel em que a atualização chega antes da criação e da resposta do envio: o balão pode repetir, como antes.
 
 ## Validação
