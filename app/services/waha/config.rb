@@ -2,6 +2,8 @@ module Waha
   # Central de configuração da integração WhatsApp API (motor externo via WAHA).
   # TUDO vem de ENV para trocar de VPS mexendo só no ambiente. Nenhum segredo no git.
   class Config
+    DEFAULT_INTERNAL_PREFIX = 'wa/'.freeze
+
     class << self
       def api_url
         ENV.fetch('WAHA_API_URL', '').to_s.chomp('/')
@@ -33,6 +35,13 @@ module Waha
       # porque outro valor ficaria incompatível com lock_to_single_conversation=true.
       def conversation_sort
         'created_newest'
+      end
+
+      # Começo do texto que o conector reserva para operações internas (Waha::OperacaoInterna). Mesmo nome de ENV, mesmo
+      # padrão e mesma regra do motor (ausente ou vazia = o padrão): quem mudar lá muda aqui também.
+      def internal_prefix
+        prefix = ENV.fetch('WAHA_CHATWOOT_COMMAND_PREFIX', '')
+        prefix.empty? ? DEFAULT_INTERNAL_PREFIX : prefix
       end
 
       # Filtros de evento por sessão. Por padrão ignoramos Status (os "stories" do WhatsApp),

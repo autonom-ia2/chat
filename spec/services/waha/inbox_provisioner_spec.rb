@@ -327,6 +327,7 @@ RSpec.describe Waha::InboxProvisioner do
             config: hash_including(
               groups: 'OFF',
               linkPreview: 'OFF',
+              commands: { server: false, queue: false },
               conversations: hash_including(
                 outgoing: 'message',
                 syncMessageStatus: true,
