@@ -23,7 +23,8 @@ module Crm::EntregaDoPrivado
   BOTOES_DO_CAMINHO = %w[opening_button ask_button].freeze
 
   included do
-    has_one_attached :file
+    # Trocar ou tirar o arquivo não apaga o de antes: o botão "Abrir o arquivo" de quem já recebeu continua abrindo.
+    has_one_attached :file, dependent: false
 
     validates :delivery, inclusion: { in: DELIVERIES }
     validates :invite_text, presence: true, if: -> { no_privado? && convite? }

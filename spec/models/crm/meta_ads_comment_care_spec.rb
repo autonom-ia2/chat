@@ -87,6 +87,14 @@ RSpec.describe Crm::MetaAdsCommentCare do
       blob.update!(byte_size: 41.megabytes)
       expect(cuidado(file: blob)).not_to be_valid
     end
+
+    it 'trocar o arquivo não apaga o de antes: o botão de quem já recebeu continua abrindo' do
+      antes, depois = %w[a b].map { |nome| ActiveStorage::Blob.create_and_upload!(io: StringIO.new('PK'), filename: "#{nome}.zip") }
+      care = cuidado(file: antes).tap(&:save!)
+
+      expect { care.update!(file: depois) }.not_to have_enqueued_job(ActiveStorage::PurgeJob)
+      expect(ActiveStorage::Blob.exists?(antes.id)).to be(true)
+    end
   end
 
   describe '#resposta_publica' do

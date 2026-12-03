@@ -120,8 +120,9 @@ class Crm::MetaAds::ComentariosIa::NoAgentes
     return { status: 'fica_com_o_dono', motivo: textos[:dono] } if textos.key?(:dono)
     return frases_fixas(decisao, network, escrita.recuo) if textos.empty?
 
-    { status: 'escrito', privado: textos[:privado] || @care.primeiro_privado(network), publico: textos[:publico] || @care.price_reply.presence,
-      material: textos[:material].presence }.compact
+    # Só para quem segue: o privado é a mensagem do botão, que o dono montou.
+    privado = textos[:privado] || (@care.primeiro_privado(network) if RECEBE.include?(decisao))
+    { status: 'escrito', privado: privado, publico: textos[:publico] || @care.price_reply.presence, material: textos[:material].presence }.compact
   end
 
   def frases_fixas(decisao, network, motivo)

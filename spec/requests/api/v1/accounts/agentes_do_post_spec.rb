@@ -430,6 +430,17 @@ RSpec.describe 'Agentes: os comentários do post', type: :request do
         expect(chamadas.sole[:formato]).to eq(Autonomia::Agents::Answerer::FormatoDoComentario::SO_NO_COMENTARIO)
       end
 
+      it 'só para quem segue (#3306): o privado é a mensagem do botão, e a IA escreve só a frase do comentário', :aggregate_failures do
+        care.update!(delivery: 'followers', path_texts: { opening: 'Toque aqui', opening_button: 'Quero', ask: 'Siga o perfil',
+                                                          ask_button: 'Já sigo', not_yet: 'Ainda não vi' })
+        decide('private', 0.9, 'Quer saber como contratar.')
+
+        testar(pergunta: 'Como contrato?')
+
+        expect(response.parsed_body['escrita']).to eq('status' => 'escrito', 'privado' => 'Toque aqui', 'publico' => 'Te mandei no direct!')
+        expect(chamadas.sole[:formato]).to eq(Autonomia::Agents::Answerer::FormatoDoComentario::PUBLICO)
+      end
+
       it 'o caso do 03/11: com o "para quem" de preço, "Cobre bagagem?" não é respondido, e nada é escrito' do
         care.update!(para_quem: 'Quem perguntar o preço')
         decide('no_reply', 0.9, 'Pergunta sobre cobertura, não sobre o preço.')
