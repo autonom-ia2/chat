@@ -1,3 +1,5 @@
+import { ehRegistroEscondido } from './registroEscondido';
+
 /**
  * Determines the last non-activity message between store and API messages.
  * @param {Object} messageInStore - The last non-activity message from the store.
@@ -47,7 +49,9 @@ export const filterDuplicateSourceMessages = (messages = []) => {
  * @returns {Object} The last message of the conversation.
  */
 export const getLastMessage = m => {
-  const lastMessageIncludingActivity = m.messages[m.messages.length - 1];
+  const lastMessageIncludingActivity =
+    m.messages.findLast(message => !ehRegistroEscondido(message)) ||
+    m.messages[m.messages.length - 1];
 
   const nonActivityMessages = m.messages.filter(
     message => message.message_type !== 2
