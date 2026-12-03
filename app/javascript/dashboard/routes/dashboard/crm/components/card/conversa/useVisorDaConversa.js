@@ -7,8 +7,13 @@ import MessageApi from 'dashboard/api/inbox/message';
 
 const PAGINA = 20;
 
+// A hora vem só em segundos: a página seguinte pode repetir uma do mesmo segundo da primeira.
+const semRepetir = mensagens => [
+  ...new Map(mensagens.map(mensagem => [mensagem.id, mensagem])).values(),
+];
+
 const emOrdem = mensagens =>
-  [...mensagens].sort(
+  semRepetir(mensagens).sort(
     (uma, outra) => uma.created_at - outra.created_at || uma.id - outra.id
   );
 
@@ -49,7 +54,7 @@ export const useVisorDaConversa = numero => {
     try {
       const [{ data: dados }, { data: lista }] = await Promise.all([
         ConversationAPI.show(id),
-        MessageApi.getPreviousMessages({ conversationId: id }),
+        MessageApi.getPreviousMessages({ conversationId: id, byDate: true }),
       ]);
       if (minha !== vez) return;
       const recebidas = lista?.payload || [];
@@ -76,6 +81,7 @@ export const useVisorDaConversa = numero => {
       const { data } = await MessageApi.getPreviousMessages({
         conversationId: id,
         before: primeira.id,
+        byDate: true,
       });
       if (minha !== vez) return false;
       const recebidas = data?.payload || [];
