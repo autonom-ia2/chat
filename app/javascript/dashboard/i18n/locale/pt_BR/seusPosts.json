@@ -15,6 +15,13 @@
     "PERIOD_LABEL": "Período",
     "PERIODS": "{days} dias",
     "RANGE": "Últimos {days} dias · os números da Meta podem levar até 2 dias",
+    "REFRESH": {
+      "BUTTON": "Atualizar",
+      "lendo": "Procurando posts novos…",
+      "achou": "Nenhum post novo. | Achei 1 post novo. | Achei {count} posts novos.",
+      "nada": "Nenhum post novo ainda. Acabou de publicar? Espere um minuto e toque em Atualizar.",
+      "falhou": "Não consegui procurar posts novos agora. Os de antes continuam aqui. Tente de novo daqui a pouco."
+    },
     "HEADLINE": {
       "instagram": "Seu Instagram apareceu {count} vezes sem anúncio.",
       "facebook": "Sua Página apareceu {count} vezes sem anúncio.",
@@ -256,7 +263,8 @@
         "TEXT_SOON": "Se você ligar, eu respondo no comentário. No privado ainda não: falta a Meta liberar o Messenger nesta Página.",
         "LOADING": "Estou lendo os comentários…",
         "NEEDS_PERMISSION": "Para eu dizer o que tem nos comentários, preciso do acesso a eles.",
-        "UNAVAILABLE": "Não consegui ler os comentários agora."
+        "UNAVAILABLE": "Não consegui ler os comentários agora.",
+        "FOLLOWERS": "Se você quiser, só recebe quem te segue."
       },
       "CARE_ON": {
         "PAUSE": "Pausar",

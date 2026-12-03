@@ -22,6 +22,8 @@ module Autonomia
           # é o caminho canônico do core; a conta certa é a dona da conversa/inbox.
           return unless ::Autonomia::Agents::Config.enabled?(message.account)
           return if recovery_pending?(message)
+          # #3306: quem responde esta mensagem é o caminho de "só para quem segue" dos comentários.
+          return if ::Crm::MetaAds::ComentariosIa::Toque.assumiu?(message)
 
           # vínculo (AgentInbox) + agent.enabled?/active? + conversa pending +
           # unassigned são checados no Job (precisam de DB). Aqui só o mínimo barato.

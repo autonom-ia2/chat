@@ -37,6 +37,8 @@ class AgentBotListener < BaseListener
     message = extract_message_and_account(event)[0]
     inbox = message.inbox
     return unless message.webhook_sendable?
+    # Fork (#3306): the comment path answers this message itself.
+    return if Crm::MetaAds::ComentariosIa::Toque.assumiu?(message)
     return if whatsapp_api_campaign_message?(message)
 
     method_name = __method__.to_s

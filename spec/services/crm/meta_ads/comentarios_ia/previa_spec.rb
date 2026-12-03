@@ -130,6 +130,24 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Previa do
               inbox: inbox, legenda: 'Bolo de cenoura, receita no e-book', foto: nil)
     end
 
+    # #3306: a mensagem com botão aceita 640 letras, e o motor manda a do dono quando a da IA não cabe.
+    it 'o escrito que não cabe com o link ou o arquivo da tela aparece como sai: a mensagem do dono', :aggregate_failures do
+      longo = 'a' * 650
+      allow(escrita).to receive(:textos).and_return(privado: longo, publico: 'Enviei no direct.')
+      blob = ActiveStorage::Blob.create_and_upload!(io: StringIO.new('PK'), filename: 'tabela.xlsx')
+      dm = lambda do |quem|
+        described_class.new(account: account, fonte: fonte, para_quem: 'Quem pedir a receita', base: base, quem: quem).call[:recebe][:written][:dm]
+      end
+
+      expect(dm.call({})).to eq(longo)
+      expect(dm.call({ button: { 'title' => 'Ver', 'url' => 'https://loja.com/' } })).to eq(base.message)
+      expect(dm.call({ file: blob })).to eq(base.message)
+      base.update!(file: blob)
+      expect(dm.call({})).to eq(base.message)
+      expect(dm.call({ file: nil })).to eq(longo)
+      expect(base.reload.file).to be_attached
+    end
+
     it 'a mensagem que o dono está escrevendo vale no lugar da gravada; sem ela, a gravada', :aggregate_failures do
       allow(escrita).to receive(:textos).and_return({})
       nova = described_class.new(account: account, fonte: fonte, para_quem: 'Quem pedir a receita', base: base, escrita: { message: 'Nova' })

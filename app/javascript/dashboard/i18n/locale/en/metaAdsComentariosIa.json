@@ -109,7 +109,10 @@
       "STARTED_OLD_QUEUED": "Done. I'm reading the comments that were already here and I'll send it only to the people who asked.",
       "REPLIED_YOURS": "Whoever replied is in your inbox, waiting for you.",
       "REPLIED_DIRECT": "Whoever replied continues with {direct}.",
-      "SEE_ON_AD": "See it on the ad"
+      "SEE_ON_AD": "See it on the ad",
+      "SAVE_AND_RESUME": "Save and resume",
+      "SAVE_PAUSED": "Save and keep paused",
+      "SAVED_AND_RESUMED": "Done. I saved it and I'm taking care of the comments again."
     },
     "DONO": {
       "STEP": "Step {step} of {total}",
@@ -127,8 +130,8 @@
       },
       "WHAT": {
         "TITLE": "What should I send by DM?",
-        "TEXT": "Write the message people get. It can have a link, catalog, coupon or price.",
-        "SUGGESTED": "I wrote a start based on the post. Change anything you want: it can have a link, catalog, coupon or price.",
+        "TEXT": "Write the message people get. The file and the link go right below.",
+        "SUGGESTED": "I wrote a start based on the post. Change anything you want. The file and the link go right below.",
         "WRITING": "I’m writing a start based on the post…",
         "PLACEHOLDER": "E.g.: Hi! Here is the catalog with prices: studioacme.com/catalog. Use the coupon POST10 for 10% off.",
         "TOO_LONG": "The message is too long for Meta. Make it a bit shorter.",
@@ -208,7 +211,7 @@
       },
       "PRIVATE": {
         "TITLE": "I send a DM",
-        "TEXT": "I send your message to whoever asks.",
+        "TEXT": "I send your message, with a file and a link.",
         "SOON": "Meta hasn't allowed Messenger on this Page yet. When it does, sign in with the Page again and pick it here."
       },
       "PATH": {
@@ -245,7 +248,7 @@
       "CREATED": "Agent created. Who replies: {name}.",
       "AGENT": "Who replies: {name}, with what it already knows about your business.",
       "ONLY_COMMENTS": "Who replies: {name}, only in the comments.",
-      "ONLY_FIRST": "Who replies: {name}. By DM, only the message you write goes out. If the person replies, the conversation is yours.",
+      "ONLY_FIRST": "Who replies: {name}. By DM, only what you set up goes out. If the person replies, the conversation is yours.",
       "OWNER_MESSAGE": "I send the message you write, the same for everyone.",
       "CHANGE": "Change",
       "CHOOSE": "Choose an agent",
@@ -274,7 +277,7 @@
       "OWNER_MESSAGE_THERE": "There, I send the message you write.",
       "NO_COMMENT": "I can still send a DM.",
       "NO_AGENT": "Without an agent, I send the message you write, the same for everyone.",
-      "ONLY_FIRST_DIRECT": "Who replies: {name}. By DM, only the message you write goes out. If the person replies, {direct} continues.",
+      "ONLY_FIRST_DIRECT": "Who replies: {name}. By DM, only what you set up goes out. If the person replies, {direct} continues.",
       "CHOOSE_OTHER": "Choose another agent",
       "OPEN": "Go to {name}'s page",
       "BOTH": "Whoever you choose replies on Instagram and Facebook.",
@@ -338,6 +341,136 @@
       "LABEL": "Which topic do you want to answer yourself?",
       "HINT": "Write it your way, one or more. I get the meaning, not just the word.",
       "PLACEHOLDER": "E.g.: refund, job opening"
+    },
+    "ENTREGA": {
+      "TITLE": "Should I ask people to follow you?",
+      "TEXT": "Pick one way. You can change it later.",
+      "DIRECT": {
+        "TITLE": "I don't ask",
+        "TEXT": "Whoever asks gets your message right away."
+      },
+      "FOLLOWERS": {
+        "TITLE": "Only for people who follow you",
+        "TEXT": "I ask them to follow, check it, and only then send."
+      },
+      "PATH": {
+        "COMMENTED": "Asks for it",
+        "FOLLOWS": "Follows",
+        "GETS": "Gets it",
+        "INVITED": "Invitation"
+      },
+      "RISK": "Instagram does not approve requiring people to follow to get something, and it may limit your profile. When in doubt, pick “I invite them to follow”.",
+      "FACEBOOK": "This only works on Instagram. On Facebook, whoever asks gets it right away.",
+      "RECOMMENDED": "Recommended",
+      "INVITE": {
+        "TITLE": "I invite them to follow",
+        "TEXT": "Whoever asks gets it, even without following. Instagram accepts this way."
+      },
+      "FACEBOOK_INVITE": "The invitation to follow only goes out on Instagram. On Facebook, only the message goes out.",
+      "INVITE_LABEL": "The invitation to follow",
+      "INVITE_HINT": "It goes at the end of the message, with a button to your profile.",
+      "INVITE_DEFAULT": "If you liked it, follow our profile 😉",
+      "PROFILE_BUTTON": "See the profile"
+    },
+    "BOTAO": {
+      "CREATE": "Link",
+      "REMOVE": "Remove",
+      "LINK": "Paste the link",
+      "LINK_PLACEHOLDER": "E.g.: studioacme.com/catalog",
+      "LINK_WRONG": "This link doesn't look right. Copy it again and paste it here.",
+      "LABEL": "What the button says",
+      "DEFAULT": "Open the link",
+      "PREVIEW": "People see it like this:",
+      "PREVIEW_EMPTY": "Your message shows up here.",
+      "LINK_MISSING": "The link is missing. Paste it here or tap “Remove”.",
+      "CREATE_HINT": "Becomes a button",
+      "REMOVE_LABEL": "Remove the link"
+    },
+    "CAMINHO": {
+      "WHAT_TITLE": "What should I send to people who follow you?",
+      "TITLE": "Try the path",
+      "PHONE": "The Direct of who commented",
+      "ON_POST": "On your post",
+      "SAMPLE": "I want it!",
+      "TAP": "This is just a test: nobody gets anything. Tap “{botao}”.",
+      "AGAIN": "See it again",
+      "CHECK_NO": "I checked: they don't follow yet",
+      "CHECK_YES": "I checked: now they follow",
+      "CHANGE": "Change the text",
+      "DONE": "Done",
+      "OTHERS": "Who doesn't get it",
+      "PARTS": {
+        "BUTTON": {
+          "TITLE": "Gets a button",
+          "TEXT": "As soon as they ask, by DM."
+        },
+        "FOLLOW": {
+          "TITLE": "Follows you",
+          "TEXT": "People who already follow you skip this part."
+        },
+        "GETS": {
+          "TITLE": "Gets your message",
+          "TEXT": "As soon as I check that they follow."
+        }
+      },
+      "FIELDS": {
+        "OPENING": "First message",
+        "OPENING_BUTTON": "What the button says",
+        "ASK": "Request to follow",
+        "ASK_BUTTON": "What the button says",
+        "NOT_YET": "If they tap without following",
+        "PHRASE": "Reply in the comment"
+      },
+      "DEFAULTS": {
+        "OPENING": "Hi! I'm glad you liked it 😊\nTap below and I'll send it to you.",
+        "OPENING_BUTTON": "I want it",
+        "ASK": "Just one more step: follow our profile and then tap the button below.",
+        "ASK_BUTTON": "I follow you",
+        "NOT_YET": "I don't see you among the followers yet. Follow the profile and tap again 😉"
+      },
+      "RULES": {
+        "ONCE": "Each person goes through this path once on this post.",
+        "ALREADY": "People who already follow you get it right after the first tap.",
+        "UNKNOWN": "Sometimes Instagram doesn't tell me whether the person follows. In that case, I send it.",
+        "OTHER_TOPIC": "If they write something else, the conversation continues with you or with your agent.",
+        "ONCE_AD": "Each person goes through this path once on this ad."
+      },
+      "STARTED": "Done. Whoever asks gets a button. Your message goes out after the person follows you.",
+      "RESULT": {
+        "NEW": "{count} new person following you | {count} new people following you",
+        "NEW_HINT": "They didn't follow you when they commented. Now they do.",
+        "ASKED": "Got the button",
+        "TAPPED": "Tapped the button",
+        "RECEIVED": "Got your message",
+        "MISSING": "{count} person tapped and hasn't got it yet. If they follow and tap again, I send it. | {count} people tapped and haven't got it yet. If they follow and tap again, I send it.",
+        "NONE_NEW": "{count} person got your message | {count} people got your message",
+        "FACEBOOK": "On Facebook, {count} got it right away. | On Facebook, {count} got it right away.",
+        "NONE_YET": "The button is already reaching people"
+      },
+      "FACEBOOK": "On Facebook, whoever asks gets it right away.",
+      "ON_AD": "On your ad",
+      "ON_SAMPLE": "Example comment",
+      "END": "End of the test. This is what people get.",
+      "STARTED_OLD": "Done. I'm reading the comments that were already here. Whoever asked gets the button.",
+      "OLD_TEXT": "I'll read it and send the button if the person asked. Your message goes out after they follow you. | I'll read the {count} and send the button to whoever asked. Your message goes out after the person follows you.",
+      "END_ONLY_TEXT": "End of the test. People get only this text, with no file and no link.",
+      "OLD_TEXT_BOTH": "I'll read it and reply in the comment, if I know the answer, or send the button if the person asked. Your message goes out after they follow you. | I'll read the {count}, reply in the comment to the ones I can and send the button to whoever asked. Your message goes out after the person follows you."
+    },
+    "ARQUIVO": {
+      "TITLE": "Want to send something along?",
+      "ADD": "File",
+      "ADD_HINT": "Photo, video, PDF or other",
+      "REMOVE": "Remove",
+      "ARRIVES_CHAT": "Shows up in the chat",
+      "ARRIVES_BUTTON": "Opens with a button",
+      "OPEN": "Open the file",
+      "TOO_BIG": "This file is too big. Pick one up to {max} MB.",
+      "NONE": "If you promised a file or a link, put it here.",
+      "ONLY_TEXT": "Did you promise a file or a link? It is still missing.",
+      "REMOVE_LABEL": "Remove the file",
+      "ONLY_TEXT_SEE": "People get only the text, with no file and no link.",
+      "SENDING": "Sending the file…",
+      "FAILED": "I couldn't send the file. Try again."
     }
   }
 }

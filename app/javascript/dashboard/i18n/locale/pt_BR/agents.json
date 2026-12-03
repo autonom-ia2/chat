@@ -3155,6 +3155,7 @@
           "PAUSADO": "Pausado"
         },
         "SEM_ACESSO": "Você não tem acesso aos posts. Peça a quem administra a conta.",
+        "SEM_PERMISSAO": "Falta liberar o acesso a este perfil. No menu, abra Crescer, Seus posts, e veja como liberar.",
         "SEM_REDE": {
           "TITULO": "Primeiro, conecte onde estão os seus posts",
           "TEXTO": "Leva poucos minutos. Depois, abra Agentes de novo para escolher o post.",
@@ -3293,7 +3294,7 @@
           "TITULO": "Eu responderia assim",
           "TEXTO": "São comentários do seu post. Nada foi publicado.",
           "TEXTO_ANUNCIO": "São comentários do seu anúncio. Nada foi publicado.",
-          "TEXTO_INVENTADO": "Ainda não há comentários aqui. Estes dois são só exemplos. Nada foi publicado.",
+          "TEXTO_INVENTADO": "Estas duas perguntas são só um exemplo. Nada foi publicado.",
           "SELO": "Respondo aqui",
           "SELO_FICA": "Fica com você",
           "FICA": "Ainda não sei a resposta.",

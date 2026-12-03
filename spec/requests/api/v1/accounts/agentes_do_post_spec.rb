@@ -283,6 +283,24 @@ RSpec.describe 'Agentes: os comentários do post', type: :request do
       expect(Crm::MetaAds::ComentariosIa::Fonte).to have_received(:post).exactly(4).times
     end
 
+    # #3316: o agente excluído continuava no cartão até a leitura guardada vencer.
+    it 'quem responde é lido na hora, mesmo com a leitura da Meta guardada' do
+      allow(Rails).to receive(:cache).and_return(ActiveSupport::Cache::MemoryStore.new)
+      agente = Autonomia::Agents::Agent.create!(account: account, name: 'Bia', agent_type: 'custom', status: :active, enabled: true)
+      care.update_columns(agent_id: agente.id) # rubocop:disable Rails/SkipsModelValidations
+      nome = lambda do
+        get "#{base}/#{care.id}", headers: admin.create_new_auth_token, as: :json
+        response.parsed_body['portas'].sole.dig('agente', 'name')
+      end
+
+      expect(nome.call).to eq('Bia')
+      agente.update!(name: 'Lara')
+      expect(nome.call).to eq('Lara')
+      care.update_columns(agent_id: nil) # rubocop:disable Rails/SkipsModelValidations
+      expect(nome.call).to be_nil
+      expect(Crm::MetaAds::ComentariosIa::Fonte).to have_received(:post).once
+    end
+
     it 'a leitura guardada é de cada pessoa: quem perde a caixa não abre pelo que outra leu' do
       allow(Rails).to receive(:cache).and_return(ActiveSupport::Cache::MemoryStore.new)
       agente = create(:user, account: account, role: :agent)
@@ -410,6 +428,28 @@ RSpec.describe 'Agentes: os comentários do post', type: :request do
         expect(response.parsed_body).to eq('status' => 'ready', 'decisao' => 'public', 'motivo' => 'Pergunta sobre cobertura.',
                                            'escrita' => { 'status' => 'escrito', 'publico' => 'Te mandei no direct!' })
         expect(chamadas.sole[:formato]).to eq(Autonomia::Agents::Answerer::FormatoDoComentario::SO_NO_COMENTARIO)
+      end
+
+      it 'só para quem segue (#3306): o privado é a mensagem do botão, e a IA escreve só a frase do comentário', :aggregate_failures do
+        care.update!(delivery: 'followers', path_texts: { opening: 'Toque aqui', opening_button: 'Quero', ask: 'Siga o perfil',
+                                                          ask_button: 'Já sigo', not_yet: 'Ainda não vi' })
+        decide('private', 0.9, 'Quer saber como contratar.')
+
+        testar(pergunta: 'Como contrato?')
+
+        expect(response.parsed_body['escrita']).to eq('status' => 'escrito', 'privado' => 'Toque aqui', 'publico' => 'Te mandei no direct!')
+        expect(chamadas.sole[:formato]).to eq(Autonomia::Agents::Answerer::FormatoDoComentario::PUBLICO)
+      end
+
+      it 'o escrito que não cabe com o botão do link (#3306): mostra a mensagem do dono, que é a que sai' do
+        care.update!(button: { title: 'Ver', url: 'https://loja.com/' }, message: 'Aqui está!')
+        allow(Crm::MetaAds::ComentariosIa::Escrita).to receive(:new)
+          .and_return(instance_double(Crm::MetaAds::ComentariosIa::Escrita, textos: { privado: 'a' * 650, publico: 'Te mandei!' }))
+        decide('private', 0.9, 'Quer saber como contratar.')
+
+        testar(pergunta: 'Como contrato?')
+
+        expect(response.parsed_body['escrita']).to include('privado' => 'Aqui está!', 'publico' => 'Te mandei!')
       end
 
       it 'o caso do 03/11: com o "para quem" de preço, "Cobre bagagem?" não é respondido, e nada é escrito' do

@@ -41,7 +41,7 @@
 #    nunca manda privado: a pergunta fica com o dono (`kept_for_owner`, "Esperando você" no Painel).
 #
 # Erro antes de a IA agir na Meta solta a reivindicação e sobe: o job tenta de novo. Depois de agir, a reivindicação
-# fica, para o reenvio não mandar o privado de novo.
+# fica, para o reenvio não mandar o privado de novo. No privado, "agir" é a chamada à Meta (`attempted_at`, em `mandar`).
 class Crm::MetaAds::ComentariosIa::Cuidar # rubocop:disable Metrics/ClassLength -- no teto antes do #2458; a escrita fica entre a reserva e o envio
   FLAG = 'meta_ads_comentarios_ia'.freeze
   # Até quando o comentário aceita o Private Reply.
@@ -252,11 +252,31 @@ class Crm::MetaAds::ComentariosIa::Cuidar # rubocop:disable Metrics/ClassLength 
     return @registro.gravar!(registrado, FICA_COM_O_DONO) if textos.key?(:dono)
 
     inicio = Time.current
-    envio = agir { rede.privado(care, texto: textos[:privado]) }
+    envio = mandar(textos[:privado])
     return nao_saiu(envio, decisao) unless envio.ok
 
     na_conversa(envio.conversation, inicio)
     responder(decisao, textos[:publico])
+  end
+
+  # Um erro nosso (defeito, banco fora do ar) nunca prende a pessoa em silêncio. Antes de a Meta ser chamada, nada saiu: a
+  # reserva da pessoa e a do comentário saem, e o job tenta de novo. Com a chamada feita, o privado pode ter saído: nada é
+  # mandado outra vez, e a equipe recebe a conversa para conferir, como quando a Meta não responde.
+  def mandar(texto)
+    agir { rede.privado(care, texto: texto) }
+  rescue StandardError => e
+    unless @registro.chamou_a_meta?(registrado)
+      desfazer_o_privado
+      raise
+    end
+    ChatwootExceptionTracker.new(e, account: inbox.account).capture_exception
+    Crm::MetaAds::ComentariosIa::Rede::Envio.new(ok: false, talvez_entregue: true)
+  end
+
+  def desfazer_o_privado
+    @registro.soltar!(registrado, 'private_reply')
+    @registro.soltar_pessoa!(registrado)
+    @agiu = false
   end
 
   # #2458: com a escrita ligada, a mensagem do privado e a frase do comentário escritas pela IA (Escrita#textos), as duas

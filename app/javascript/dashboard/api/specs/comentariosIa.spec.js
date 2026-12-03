@@ -52,6 +52,22 @@ describe('#ComentariosIaAPI', () => {
     );
   });
 
+  // #3306: how the private message gets to the person; only what came goes.
+  it('saves how the private message is delivered', () => {
+    const entrega = {
+      delivery: 'invite',
+      invite_text: 'Siga a gente',
+      button: { title: 'Ver', url: 'https://loja.com/' },
+      file: 'assinado',
+    };
+    comentariosIa.saveCuidado(post, { message: 'Oi!', entrega });
+
+    expect(axiosMock.put.mock.lastCall[1]).toMatchObject({
+      message: 'Oi!',
+      ...entrega,
+    });
+  });
+
   // #3306: the agent that only answers comments, created from the post.
   it('creates the agent and rehearses it as a form, because of the file', () => {
     const arquivo = new File(['x'], 'tabela.pdf');

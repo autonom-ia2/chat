@@ -11,7 +11,7 @@ import { pollAiRequest } from '../helper/aiRequestPolling';
 //
 // Painel: { network, private_available, care, message, para_quem, phrases,
 // read_old, results, unanswered, older, to_see, hidden, modes, responders,
-// agents }.
+// agents, follow_available, delivery, invite_text, path_texts, button, file }.
 const BASE = {
   post: id => `seus_posts/posts/${encodeURIComponent(id)}`,
   ad: id => `crm/meta_ads_connection/ads/${encodeURIComponent(id)}`,
@@ -51,8 +51,12 @@ class ComentariosIaAPI extends ApiClient {
 
   // { message, para_quem, phrases, status } → Painel. Com a escrita (#2458), também `escrita`: { temas,
   // assuntoProibido, tom } do passo 2; sem ela, o servidor não mexe nesses campos. `quem` (#3306): { modes, agent_id },
-  // onde a IA responde e quem responde; sem ele, também não mexe.
-  saveCuidado(target, { message, paraQuem, phrases, status, escrita, quem }) {
+  // onde a IA responde e quem responde; sem ele, também não mexe. `entrega` (#3306): como o privado chega, { delivery,
+  // invite_text, path_texts, button, file }, só o que muda (`file`: o blobId do upload; button e file nulos tiram).
+  saveCuidado(
+    target,
+    { message, paraQuem, phrases, status, escrita, quem, entrega }
+  ) {
     return axios.put(
       `${this.targetUrl(target)}/cuidado`,
       {
@@ -62,6 +66,7 @@ class ComentariosIaAPI extends ApiClient {
         status,
         ...ComentariosIaAPI.escrita(escrita),
         ...quem,
+        ...entrega,
       },
       { params: ComentariosIaAPI.params(target) }
     );
@@ -69,7 +74,8 @@ class ComentariosIaAPI extends ApiClient {
 
   // { recebe: { author, text, network, written?, kept_for_owner? } | { sample: true }, nao: { author, text } | null,
   // dono: { author, text } | null, publico: { author, text, network, answer } | null }. `escrita` (#2458):
-  // { assuntoProibido, tom }. `quem` (#3306): { modes, agent_id }. `mensagem`: a que o dono está escrevendo.
+  // { assuntoProibido, tom }. `quem` (#3306): { modes, agent_id } e, com o privado, a `entrega` do
+  // saveCuidado. `mensagem`: a que o dono está escrevendo.
   previa(target, { paraQuem, escrita, quem, mensagem }) {
     return axios.post(
       `${this.targetUrl(target)}/cuidado/previa`,

@@ -89,6 +89,52 @@ RSpec.describe Crm::MetaAds::InstagramPrivateReply do
       expect(eco.reload.content_attributes.to_h).to include('external_echo' => true, marca => be_present)
     end
 
+    describe 'com botão (#3306)' do
+      let(:result) { Instagram::CommentsClient::Result }
+      let(:modelo) { { message: { attachment: { type: 'template' } }, texto: "Te mandei\n\n[Abrir](https://loja.com)" } }
+      let(:aceito) { result.new(ok: true, http_code: 200, data: { 'message_id' => 'mid-1', 'recipient_id' => 'ig-carla' }) }
+
+      def enviar_com_botao(text: 'Te mandei: https://loja.com')
+        described_class.new(channel).perform!(comment: comment, text: text, actor: 'ai', modelo: modelo)
+      end
+
+      def recusa(codigo, http: 400)
+        result.new(ok: false, http_code: http, data: nil, error_code: codigo)
+      end
+
+      it 'a Meta aceitou: vai uma mensagem só, e a conversa mostra os botões', :aggregate_failures do
+        resultado = enviar_com_botao
+
+        expect(client).to have_received(:private_reply).once.with('c-1', modelo[:message])
+        expect(resultado).to include(com_botao: true, recipient_id: 'ig-carla')
+        expect(resultado[:message].content).to eq(modelo[:texto])
+      end
+
+      it 'a Meta recusou o botão: sai o mesmo texto sem ele, na mesma reserva', :aggregate_failures do
+        allow(client).to receive(:private_reply).and_return(recusa(100), aceito)
+
+        resultado = enviar_com_botao
+
+        expect(client).to have_received(:private_reply).with('c-1', 'Te mandei: https://loja.com')
+        expect(resultado).to include(com_botao: false)
+        expect(resultado[:message].content).to eq('Te mandei: https://loja.com')
+        expect(Crm::MetaAdsCommentAction.find_by!(comment_id: 'c-1', action: 'private_reply').confirmed_at).to be_present
+      end
+
+      it 'sem resposta, login, permissão e limite não tentam de novo; sem o texto que caiba, a recusa vale', :aggregate_failures do
+        [recusa(nil, http: nil), recusa(1, http: 500), recusa(190), recusa(10), recusa(4)].each do |resposta|
+          Crm::MetaAdsCommentAction.delete_all
+          allow(client).to receive(:private_reply).and_return(resposta)
+          expect { enviar_com_botao }.to raise_error(described_class::Error)
+        end
+        Crm::MetaAdsCommentAction.delete_all
+        allow(client).to receive(:private_reply).and_return(recusa(100))
+        expect { enviar_com_botao(text: nil) }.to raise_error(described_class::Error)
+
+        expect(client).to have_received(:private_reply).exactly(6).times
+      end
+    end
+
     it 'o da tela fica com a pessoa que clicou, sem marca' do
       message = enviar(actor: 'user', user: user)[:message]
 

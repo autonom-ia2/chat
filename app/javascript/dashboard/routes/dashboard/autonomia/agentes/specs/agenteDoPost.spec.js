@@ -1143,6 +1143,8 @@ describe('#2469 · os comentários do post em Agentes', () => {
           perfil: {
             id: 'instagram-3',
             network: 'instagram',
+            posts_status: 'ok',
+            posts_recent: true,
             posts: [
               {
                 id: '1790',

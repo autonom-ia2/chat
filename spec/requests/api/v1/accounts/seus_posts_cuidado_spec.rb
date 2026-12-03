@@ -294,6 +294,71 @@ RSpec.describe 'Seus posts: IA cuida dos comentários do post', type: :request d
     expect(response.parsed_body['responders'].sole).to include('network' => 'instagram', 'escolhido' => false)
   end
 
+  describe 'como o privado chega (#3306)' do
+    let(:blob) { ActiveStorage::Blob.create_and_upload!(io: StringIO.new('PK'), filename: 'tabela.xlsx', content_type: 'application/zip') }
+    let(:textos) { attributes_for(:crm_meta_ads_comment_care, :so_quem_segue)[:path_texts] }
+    let(:care) { Crm::MetaAdsCommentCare.sole }
+
+    def salvar(**mudancas)
+      put "#{base}/cuidado", params: corpo.merge(mudancas), headers: admin.create_new_auth_token, as: :json
+      response.parsed_body
+    end
+
+    it 'sem escolher, entrega direto; com o convite, guarda o texto, o link e o arquivo, e o painel os devolve', :aggregate_failures do
+      expect(salvar).to include('delivery' => 'direct', 'follow_available' => true, 'button' => nil, 'file' => nil)
+
+      lido = salvar(delivery: 'invite', invite_text: 'Segue a gente!', button: { title: 'Ver', url: 'https://loja.com' }, file: blob.signed_id)
+
+      expect(lido).to include('delivery' => 'invite', 'invite_text' => 'Segue a gente!',
+                              'button' => { 'title' => 'Ver', 'url' => 'https://loja.com' })
+      expect(lido['file']).to include('name' => 'tabela.xlsx', 'size' => 2)
+    end
+
+    it 'pausar sem os campos não mexe em nada; nulo tira o link e o arquivo', :aggregate_failures do
+      salvar(delivery: 'followers', path_texts: textos, button: { title: 'Ver', url: 'https://loja.com' }, file: blob.signed_id)
+      expect(salvar(status: 'paused')).to include('delivery' => 'followers', 'path_texts' => textos, 'button' => be_present, 'file' => be_present)
+      expect(salvar(button: nil, file: nil)).to include('delivery' => 'followers', 'button' => nil, 'file' => nil)
+    end
+
+    it 'só para quem segue: o painel conta em que ponto do caminho as pessoas estão' do
+      salvar(delivery: 'followers', path_texts: textos)
+      Crm::MetaAdsCommentPath.create!(account: account, care: care, inbox: canal.inbox, comment_id: '1', asked_at: 1.hour.ago, tapped_at: 1.hour.ago)
+      Crm::MetaAdsCommentPath.create!(account: account, care: care, inbox: canal.inbox, comment_id: '2', asked_at: 1.hour.ago)
+
+      get "#{base}/cuidado", params: { perfil: perfil }, headers: admin.create_new_auth_token, as: :json
+
+      expect(response.parsed_body['results']['path']).to eq('asked' => 2, 'tapped' => 1, 'received' => 0, 'new_followers' => 0)
+    end
+
+    it 'antes de escolher o privado, a tela não recebe nenhuma entrega marcada' do
+      get "#{base}/cuidado", params: { perfil: perfil }, headers: admin.create_new_auth_token, as: :json
+
+      expect(response.parsed_body).to include('delivery' => nil, 'follow_available' => true)
+    end
+
+    it 'o que veio na forma errada é recusado, sem gravar', :aggregate_failures do
+      { delivery: 'todos', invite_text: { a: 1 }, button: 'https://loja.com', file: 'blob-inventado', path_texts: 'oi' }.each do |campo, valor|
+        expect(salvar(campo => valor)).to eq('error' => "invalid_#{campo}")
+      end
+      expect(salvar(delivery: 'invite')).to eq('error' => 'invalid_invite_text')
+      expect(salvar(delivery: 'followers')).to eq('error' => 'invalid_path_texts')
+      expect(Crm::MetaAdsCommentCare.count).to eq(0)
+    end
+
+    it 'a prévia recebe a entrega escolhida, com o convite e o link da tela' do
+      allow(Crm::MetaAds::ComentariosIa::Previa).to receive(:new)
+        .and_return(instance_double(Crm::MetaAds::ComentariosIa::Previa, call: { status: 'ready', recebe: nil, nao: nil }))
+
+      entrega = { delivery: 'invite', invite_text: 'Segue!', button: { title: 'Ver', url: 'https://loja.com/' }, file: nil }
+      post "#{base}/cuidado/previa", params: { perfil: perfil, para_quem: 'Quem pedir', **entrega },
+                                     headers: admin.create_new_auth_token, as: :json
+
+      expect(Crm::MetaAds::ComentariosIa::Previa).to have_received(:new)
+        .with(hash_including(quem: hash_including(delivery: 'invite', invite_text: 'Segue!', file: nil,
+                                                  button: { 'title' => 'Ver', 'url' => 'https://loja.com/' })))
+    end
+  end
+
   it 'modo ou agente na forma errada: 422, sem gravar', :aggregate_failures do
     [{ modes: 'comment' }, { modes: [] }, { modes: ['outro'] }].each do |errado|
       put "#{base}/cuidado", params: corpo.merge(errado), headers: admin.create_new_auth_token, as: :json

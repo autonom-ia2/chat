@@ -3155,6 +3155,7 @@
           "PAUSADO": "Paused"
         },
         "SEM_ACESSO": "You don't have access to the posts. Ask the account admin.",
+        "SEM_PERMISSAO": "Access to this profile still needs to be allowed. In the menu, open Grow, Your posts, to see how.",
         "SEM_REDE": {
           "TITULO": "First, connect where your posts are",
           "TEXTO": "It takes a few minutes. Then open Agents again to choose the post.",
@@ -3293,7 +3294,7 @@
           "TITULO": "I would reply like this",
           "TEXTO": "These are comments from your post. Nothing was published.",
           "TEXTO_ANUNCIO": "These are comments from your ad. Nothing was published.",
-          "TEXTO_INVENTADO": "There are no comments here yet. These two are just examples. Nothing was published.",
+          "TEXTO_INVENTADO": "These two questions are just an example. Nothing was published.",
           "SELO": "I reply here",
           "SELO_FICA": "Stays with you",
           "FICA": "I don't know the answer yet.",

@@ -141,12 +141,16 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Cuidar do
     expect(rede).not_to have_received(:privado)
   end
 
-  it 'erro depois de chamar a Meta não solta a leitura: o privado pode ter saído' do
+  it 'erro depois de chamar a Meta não solta nada: o privado pode ter saído, e a equipe recebe a conversa para conferir', :aggregate_failures do
     decide('private')
+    allow(registro).to receive(:chamou_a_meta?).with(lido).and_return(true)
     allow(rede).to receive(:privado).and_raise(ActiveRecord::ConnectionTimeoutError)
 
-    expect { cuidar }.to raise_error(ActiveRecord::ConnectionTimeoutError)
+    cuidar
+
     expect(registro).not_to have_received(:soltar!)
+    expect(registro).not_to have_received(:soltar_pessoa!)
+    expect(conversa).to have_received(:para_voce!).with(lido, care, 'private_reply_unsure')
   end
 
   it 'comentário do anúncio sem o post: não manda privado (a pessoa é por post), fica com o dono' do

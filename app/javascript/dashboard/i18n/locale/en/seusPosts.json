@@ -15,6 +15,13 @@
     "PERIOD_LABEL": "Period",
     "PERIODS": "{days} days",
     "RANGE": "Last {days} days · Meta numbers can take up to 2 days",
+    "REFRESH": {
+      "BUTTON": "Refresh",
+      "lendo": "Looking for new posts…",
+      "achou": "No new posts. | I found 1 new post. | I found {count} new posts.",
+      "nada": "No new posts yet. Just published? Wait a minute and tap Refresh.",
+      "falhou": "I couldn't look for new posts right now. The earlier ones are still here. Try again in a moment."
+    },
     "HEADLINE": {
       "instagram": "Your Instagram was seen {count} times without ads.",
       "facebook": "Your Page was seen {count} times without ads.",
@@ -256,7 +263,8 @@
         "TEXT_SOON": "If you turn it on, I reply in the comment. Not by DM yet: Meta still has to allow Messenger on this Page.",
         "LOADING": "I'm reading the comments…",
         "NEEDS_PERMISSION": "To tell you what's in the comments, I need access to them.",
-        "UNAVAILABLE": "I couldn't read the comments right now."
+        "UNAVAILABLE": "I couldn't read the comments right now.",
+        "FOLLOWERS": "If you want, only people who follow you get the DM."
       },
       "CARE_ON": {
         "PAUSE": "Pause",

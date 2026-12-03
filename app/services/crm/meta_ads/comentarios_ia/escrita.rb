@@ -64,19 +64,12 @@ class Crm::MetaAds::ComentariosIa::Escrita
   # envio: { privado:, publico:, material: }; { dono: motivo } quando o agente não sabe; {} nas frases fixas. O preço
   # que o dono escreveu (`price_reply`) vale no lugar da frase pública: só o privado é escrito. `material` (#2487, o
   # Testar em Agentes): os arquivos só deste post de que as respostas saíram; o motor não o usa.
-  # Na decisão 'public' (#3306), só a resposta do próprio comentário (`no_comentario`).
+  # Na decisão 'public' (#3306), só a resposta do próprio comentário (`no_comentario`). Em "só para quem segue", o privado é
+  # o que o dono montou na tela, e a IA escreve só a frase do comentário.
   def textos(decisao, comentario:, pai: nil)
     return no_comentario(comentario, pai) if decisao == Crm::MetaAds::ComentariosIa::Classificador::NO_COMENTARIO
 
-    privado = escrever(FORMATO::PRIVADO, comentario: comentario, pai: pai)
-    return {} if privado.status == :frases_fixas
-    return { dono: privado.motivo } if privado.fica_com_o_dono?
-    return { privado: privado.texto, material: privado.material } if decisao == 'price' && @care.price_reply.present?
-
-    publico = escrever(FORMATO::PUBLICO, comentario: comentario, pai: pai)
-    return { dono: publico.motivo } if publico.fica_com_o_dono?
-
-    { privado: privado.texto, publico: publico.texto, material: (privado.material | publico.material) }
+    @care.caminho_na?(rede) ? so_a_frase(decisao, comentario, pai) : privado_e_frase(decisao, comentario, pai)
   end
 
   # formato: FORMATO::PUBLICO ou FORMATO::PRIVADO. comentario: o texto de quem comentou; pai: o comentário de cima.
@@ -104,6 +97,32 @@ class Crm::MetaAds::ComentariosIa::Escrita
   def no_comentario(comentario, pai)
     publico = escrever(FORMATO::SO_NO_COMENTARIO, comentario: comentario, pai: pai)
     publico.escrito? ? { publico: publico.texto, material: publico.material } : { dono: publico.motivo }
+  end
+
+  def privado_e_frase(decisao, comentario, pai)
+    privado = escrever(FORMATO::PRIVADO, comentario: comentario, pai: pai)
+    return {} if privado.status == :frases_fixas
+    return { dono: privado.motivo } if privado.fica_com_o_dono?
+    return { privado: privado.texto, material: privado.material } if decisao == 'price' && @care.price_reply.present?
+
+    publico = escrever(FORMATO::PUBLICO, comentario: comentario, pai: pai)
+    return { dono: publico.motivo } if publico.fica_com_o_dono?
+
+    { privado: privado.texto, publico: publico.texto, material: (privado.material | publico.material) }
+  end
+
+  # { publico:, material: }, { dono: motivo } ou {} (a frase do dono, ou o preço que ele escreveu).
+  def so_a_frase(decisao, comentario, pai)
+    return {} if decisao == 'price' && @care.price_reply.present?
+
+    publico = escrever(FORMATO::PUBLICO, comentario: comentario, pai: pai)
+    return {} if publico.status == :frases_fixas
+
+    publico.fica_com_o_dono? ? { dono: publico.motivo } : { publico: publico.texto, material: publico.material }
+  end
+
+  def rede
+    @inbox&.channel_type == 'Channel::Instagram' ? 'instagram' : 'facebook'
   end
 
   # O privado escrito pela IA, se ele tem tudo o que a pessoa só usa se chegar igual; senão, a mensagem do dono.

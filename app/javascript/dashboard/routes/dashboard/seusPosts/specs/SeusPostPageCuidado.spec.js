@@ -298,7 +298,7 @@ describe('Seus posts: o cuidado no post (#2212)', () => {
     expect(bloco(wrapper).text()).toContain('1 comentário espera resposta');
     expect(bloco(wrapper).text()).toContain('1 cabe no privado (até 7 dias)');
     expect(bloco(wrapper).find('[data-seus-posts-o-que-faco]').text()).toBe(
-      ptBR.SEUS_POSTS.POST.CARE_OFFER.TEXT
+      `${ptBR.SEUS_POSTS.POST.CARE_OFFER.TEXT} ${ptBR.SEUS_POSTS.POST.CARE_OFFER.FOLLOWERS}`
     );
   });
 
@@ -311,7 +311,7 @@ describe('Seus posts: o cuidado no post (#2212)', () => {
     expect(bloco(wrapper).text()).toContain('5 comentários esperam resposta');
     expect(bloco(wrapper).text()).not.toContain('cabe');
     expect(bloco(wrapper).find('[data-seus-posts-o-que-faco]').text()).toBe(
-      ptBR.SEUS_POSTS.POST.CARE_OFFER.TEXT_ONLY_NEW
+      `${ptBR.SEUS_POSTS.POST.CARE_OFFER.TEXT_ONLY_NEW} ${ptBR.SEUS_POSTS.POST.CARE_OFFER.FOLLOWERS}`
     );
   });
 
@@ -325,7 +325,7 @@ describe('Seus posts: o cuidado no post (#2212)', () => {
       'Nenhum comentário esperando resposta.'
     );
     expect(bloco(wrapper).find('[data-seus-posts-o-que-faco]').text()).toBe(
-      ptBR.SEUS_POSTS.POST.CARE_OFFER.TEXT_FUTURE
+      `${ptBR.SEUS_POSTS.POST.CARE_OFFER.TEXT_FUTURE} ${ptBR.SEUS_POSTS.POST.CARE_OFFER.FOLLOWERS}`
     );
   });
 

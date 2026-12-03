@@ -203,6 +203,40 @@ RSpec.describe Conversations::MessageWindowService do
     let!(:instagram_inbox) { create(:inbox, channel: instagram_channel, account: instagram_channel.account) }
     let!(:conversation) { create(:conversation, inbox: instagram_inbox, account: instagram_channel.account) }
 
+    # #3306: the tap on the button of a comment's private reply is an activity, and it opens the window like a message.
+    context 'when the person tapped the button of a comment private reply' do
+      let(:janela) { Crm::MetaAds::ComentariosIa::JanelaDoToque }
+
+      it 'counts 24 hours from the last tap, for people and automatic messages', :aggregate_failures do
+        travel_to(25.hours.ago) { janela.anotar!(conversation) }
+        expect(described_class.new(conversation).can_reply?).to be false
+
+        janela.anotar!(conversation)
+        expect(described_class.new(conversation.reload).can_reply?).to be true
+        expect(described_class.new(conversation, automatic: true).can_reply?).to be true
+        travel_to(25.hours.from_now) { expect(described_class.new(conversation).can_reply?).to be false }
+      end
+
+      it 'keeps the window of a newer message and asks nothing else to the database', :aggregate_failures do
+        travel_to(30.hours.ago) { janela.anotar!(conversation) }
+        create(:message, account: conversation.account, inbox: instagram_inbox, conversation: conversation, created_at: 1.hour.ago)
+        service = described_class.new(conversation.reload)
+        conversation.inbox
+        consultas = 0
+        ActiveSupport::Notifications.subscribed(->(*) { consultas += 1 }, 'sql.active_record') do
+          expect(janela.ultima_abertura(conversation, nil)).to be_within(1.second).of(30.hours.ago)
+        end
+        expect(consultas).to eq(0)
+        expect(service.can_reply?).to be true
+      end
+
+      it 'does nothing in other channels' do
+        outra = create(:conversation, inbox: create(:channel_whatsapp, sync_templates: false, validate_provider_config: false).inbox)
+        janela.anotar!(outra)
+        expect(described_class.new(outra).can_reply?).to be false
+      end
+    end
+
     context 'when the HUMAN_AGENT is enabled' do
       it 'return false if the last message is outgoing' do
         with_modified_env ENABLE_INSTAGRAM_CHANNEL_HUMAN_AGENT: 'true' do

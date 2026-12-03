@@ -2670,6 +2670,7 @@
   "seus_posts": {
     "controller": "api/v1/accounts/seus_posts#index",
     "parametros": [
+      "atualizar",
       "days",
       "perfil"
     ]

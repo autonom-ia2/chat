@@ -6,6 +6,8 @@ import { usePermissionGranted } from 'dashboard/composables/useCanManage';
 import Button from 'dashboard/components-next/button/Button.vue';
 import { intlLocale, relativeTime } from '../metaAdsHelpers';
 import { linhaDoResultado } from './redes';
+import CaminhoResultado from './CaminhoResultado.vue';
+import { CONVITE, SO_SEGUIDOR } from './caminhoDoPrivado';
 import {
   NO_COMENTARIO,
   NO_PRIVADO,
@@ -48,6 +50,33 @@ const on = computed(() => props.data.care === 'on');
 const modos = computed(() => props.data.modes || [NO_PRIVADO]);
 const noPrivado = computed(() => modos.value.includes(NO_PRIVADO));
 const noComentario = computed(() => modos.value.includes(NO_COMENTARIO));
+const soSeguidor = computed(
+  () => noPrivado.value && props.data.delivery === SO_SEGUIDOR
+);
+// O que está ligado, em selos: no comentário, e como a pessoa recebe no privado.
+const COMO_RECEBE = {
+  [SO_SEGUIDOR]: {
+    icon: 'i-lucide-lock-keyhole',
+    key: 'META_ADS_COMMENTS_AI.ENTREGA.FOLLOWERS.TITLE',
+  },
+  [CONVITE]: {
+    icon: 'i-lucide-user-plus',
+    key: 'META_ADS_COMMENTS_AI.ENTREGA.INVITE.TITLE',
+  },
+};
+const selos = computed(() => {
+  const comentario = noComentario.value && {
+    icon: 'i-lucide-message-circle-reply',
+    key: 'META_ADS_COMMENTS_AI.MODO.BADGE_COMMENT',
+  };
+  const direto = noComentario.value && {
+    icon: 'i-lucide-send',
+    key: 'META_ADS_COMMENTS_AI.MODO.PRIVATE.TITLE',
+  };
+  const privado =
+    noPrivado.value && (COMO_RECEBE[props.data.delivery] || direto);
+  return [comentario, privado].filter(Boolean);
+});
 // Quem só vê o cuidado, ou não abre Agentes, lê o que houve, sem o caminho para religar.
 const veAgentes = usePermissionGranted('autonomia_view');
 const mudaAgentes = usePermissionGranted('autonomia_manage');
@@ -148,11 +177,15 @@ const resultLine = computed(() =>
 );
 const startedText = computed(() => {
   const MODO = 'META_ADS_COMMENTS_AI.MODO';
-  if (props.started === 'queued')
+  const CAMINHO = 'META_ADS_COMMENTS_AI.CAMINHO';
+  if (props.started === 'queued') {
+    if (noComentario.value) return t(`${MODO}.STARTED_OLD`);
     return t(
-      noComentario.value ? `${MODO}.STARTED_OLD` : `${KEY}.STARTED_OLD_QUEUED`
+      soSeguidor.value ? `${CAMINHO}.STARTED_OLD` : `${KEY}.STARTED_OLD_QUEUED`
     );
+  }
   if (!noPrivado.value) return t(`${MODO}.STARTED`);
+  if (soSeguidor.value) return t(`${CAMINHO}.STARTED`);
   if (noComentario.value)
     return t(`${MODO}.STARTED_BOTH`, { who: props.data.para_quem });
   return props.data.para_quem
@@ -194,20 +227,13 @@ const startedText = computed(() => {
         {{ $t(`META_ADS_COMMENTS_AI.${selo}`) }}
       </span>
       <span
-        v-if="noComentario"
+        v-for="item in selos"
+        :key="item.key"
         data-ia-badge-modo
         class="inline-flex w-fit items-center gap-1.5 rounded-full bg-n-blue-3 px-3 py-1 text-sm font-semibold text-n-blue-11"
       >
-        <span class="i-lucide-message-circle-reply size-4" aria-hidden="true" />
-        {{ $t('META_ADS_COMMENTS_AI.MODO.BADGE_COMMENT') }}
-      </span>
-      <span
-        v-if="noComentario && noPrivado"
-        data-ia-badge-modo
-        class="inline-flex w-fit items-center gap-1.5 rounded-full bg-n-blue-3 px-3 py-1 text-sm font-semibold text-n-blue-11"
-      >
-        <span class="i-lucide-send size-4" aria-hidden="true" />
-        {{ $t('META_ADS_COMMENTS_AI.MODO.PRIVATE.TITLE') }}
+        <span class="size-4" :class="item.icon" aria-hidden="true" />
+        {{ $t(item.key) }}
       </span>
     </div>
     <div
@@ -248,6 +274,11 @@ const startedText = computed(() => {
     <p v-if="!on" class="m-0 text-base font-medium leading-6 text-n-slate-12">
       {{ $t(`${KEY}.PAUSED_TEXT`) }}
     </p>
+    <CaminhoResultado
+      v-else-if="soSeguidor && Number(data.results?.path?.asked)"
+      :path="data.results.path"
+      :facebook="Number(data.results.facebook) || 0"
+    />
     <div v-else-if="Number(data.results?.sent)" class="flex flex-col gap-1">
       <p
         data-ia-result

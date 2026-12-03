@@ -19,6 +19,7 @@ import {
 } from './useCuidado';
 import { porRede } from './redes';
 import { NO_COMENTARIO, NO_PRIVADO } from './quemResponde';
+import { SO_SEGUIDOR } from './caminhoDoPrivado';
 
 // Comentários que viram cliente (#2212): "Cuidar dos comentários" de um post (Seus posts, B1) ou de um anúncio (B2).
 // Desligado, os três passos do dono (CuidarDono): a mensagem do privado, para quem, e como fica. Ligado ou pausado,
@@ -153,6 +154,9 @@ const AVISO_DA_FALHA = {
   invalid_tom: () =>
     t(`${KEY}.DONO.WHO.TOO_LONG`, { max: FRASE_DO_DONO_LIMIT }),
   invalid_agent: () => t(`${KEY}.QUEM.NOT_NOW`),
+  invalid_path_texts: () => t(`${KEY}.DONO.WHAT.TOO_LONG`),
+  invalid_button: () => t(`${KEY}.BOTAO.LINK_WRONG`),
+  invalid_file: () => t(`${KEY}.ARQUIVO.FAILED`),
 };
 const avisarFalha = () => {
   const aviso = AVISO_DA_FALHA[falhaAoSalvar.value];
@@ -165,17 +169,15 @@ const phrasesWith = phrase => {
   return phrase ? [phrase, ...others] : others;
 };
 
-const finishDono = async ({ message, paraQuem, phrase, escrita, quem }) => {
+// `ligar`: o botão do fim disse que liga (no cuidado novo e no pausado, #3314); sem ele, o estado não muda.
+const finishDono = async ({ phrase, ligar, ...cuidado }) => {
   const wasChanging = changing.value;
   // Pergunta dos antigos só depois de ligar, e só se havia o que perguntar antes de gravar.
   const askOld = canSendOld.value;
   const valeu = await salvar({
-    message,
-    paraQuem,
+    ...cuidado,
     phrases: phrasesWith(phrase),
-    status: wasChanging ? undefined : 'on',
-    escrita,
-    quem,
+    status: ligar ? 'on' : undefined,
   });
   if (!valeu) {
     avisarFalha();
@@ -184,7 +186,7 @@ const finishDono = async ({ message, paraQuem, phrase, escrita, quem }) => {
   changing.value = false;
   focusHeading();
   if (wasChanging) {
-    useAlert(t(`${KEY}.ON.SAVED`));
+    useAlert(t(`${KEY}.ON.${ligar ? 'SAVED_AND_RESUMED' : 'SAVED'}`));
     return;
   }
   started.value = 'new';
@@ -265,6 +267,13 @@ const antigos = computed(() => {
     ? `${KEY}.MODO.OLD_BOTH`
     : `${KEY}.MODO.OLD`;
 });
+// Só para quem segue: o que sai primeiro é o botão, e a mensagem depois.
+const textoDosAntigos = computed(() =>
+  painel.value.modes?.includes(NO_PRIVADO) &&
+  painel.value.delivery === SO_SEGUIDOR
+    ? `${KEY}.CAMINHO.${comResposta.value ? 'OLD_TEXT_BOTH' : 'OLD_TEXT'}`
+    : `${antigos.value}.TEXT`
+);
 </script>
 
 <template>
@@ -436,6 +445,7 @@ const antigos = computed(() => {
         :draft="target.kind === 'post' ? rascunho : null"
         :photo="comFoto ? foto : null"
         :fix-photo="comFoto ? corrigirFoto : null"
+        :no-anuncio="origin === 'anuncio'"
         :changing="changing"
         :can-send-old="canSendOld"
         :saving="salvando"
@@ -455,7 +465,7 @@ const antigos = computed(() => {
         )
       "
       :description="
-        $t(`${antigos}.TEXT`, { count: painel.unanswered }, painel.unanswered)
+        $t(textoDosAntigos, { count: painel.unanswered }, painel.unanswered)
       "
     >
       <p

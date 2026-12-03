@@ -115,6 +115,8 @@ vi.mock('dashboard/api/seusPosts', () => ({
           perfil: {
             id: 'instagram-3',
             network: 'instagram',
+            posts_status: 'ok',
+            posts_recent: true,
             posts: [{ id: '1790', text: 'Seguro viagem.', image_url: null }],
           },
         },

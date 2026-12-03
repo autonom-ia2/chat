@@ -15,9 +15,10 @@
 # - Onde a IA responde e quem responde (#3306): `modes` ([] antes de ligar), `responders` e `agents` (Respondentes), e
 #   `results.public`, quantas perguntas ela respondeu no próprio comentário. Com a resposta no comentário, o que o agente não
 #   soube responder e o assunto do dono vêm como `kept`, não como `no_private`.
+# - Como o privado chega (#3306): direto, com convite para seguir ou só para quem segue, com link e arquivo (EntregaNoPainel).
 # - "Ler e mandar": uma vez por cuidado ligado (trava atômica em `read_old_at`), o LerAntigosJob põe os comentários de
 #   até 7 dias que chegaram antes de ligar na fila do motor, como comentários novos. Quem não é o caso fica com o dono.
-class Crm::MetaAds::ComentariosIa::Painel # rubocop:disable Metrics/ClassLength -- no teto (175) antes do #2307; ele soma 3 linhas
+class Crm::MetaAds::ComentariosIa::Painel # rubocop:disable Metrics/ClassLength -- no teto (175) antes do #2307; a entrega (#3306) mora no EntregaNoPainel
   class Error < StandardError
     attr_reader :code
 
@@ -105,7 +106,8 @@ class Crm::MetaAds::ComentariosIa::Painel # rubocop:disable Metrics/ClassLength 
   end
 
   # escrita (#2458): { temas:, assunto_proibido:, tom: } do passo 2, só os que vieram: o que não veio fica como estava.
-  # quem (#3306): { modes:, agent_id: }, também só os que vieram. Sem o privado, a mensagem e o "para quem" são dispensados.
+  # quem (#3306): { modes:, agent_id: } e como o privado chega (ComoEntregaOPrivado), também só os que vieram. Sem o privado,
+  # a mensagem e o "para quem" são dispensados.
   def salvar!(message:, para_quem:, phrases:, status:, user:, escrita: {}, quem: {}) # rubocop:disable Metrics/ParameterLists -- passo 2 (#2458)
     raise Error, 'invalid_status' unless STATUSES.include?(status)
     raise Error, 'invalid_para_quem' if para_quem.to_s.strip.empty? && modos(quem).include?(Crm::MetaAdsCommentCare::NO_PRIVADO)
@@ -214,7 +216,12 @@ class Crm::MetaAds::ComentariosIa::Painel # rubocop:disable Metrics/ClassLength 
       # #2487: o id do cuidado gravado (nil antes de ligar), para anexar o material só deste post ou anúncio.
       care_id: cuidado&.id
     }.merge(Crm::MetaAds::ComentariosIa::Escrita.no_painel(@account, escrito))
-      .merge(Crm::MetaAds::ComentariosIa::Respondentes.new(care: escrito, fonte: @fonte).no_painel)
+      .merge(escolhas(escrito))
+  end
+
+  # Quem responde e como o privado chega (#3306).
+  def escolhas(care)
+    Crm::MetaAds::ComentariosIa::Respondentes.new(care: care, fonte: @fonte).no_painel.merge(entrega(care).no_painel)
   end
 
   def lista(lido)
@@ -284,7 +291,14 @@ class Crm::MetaAds::ComentariosIa::Painel # rubocop:disable Metrics/ClassLength 
   end
 
   def resultados
-    cuidado ? self.class.resultados(@account, [cuidado], @viewer).fetch(cuidado.id) : SEM_RESULTADO
+    return SEM_RESULTADO unless cuidado
+
+    self.class.resultados(@account, [cuidado], @viewer).fetch(cuidado.id)
+        .merge(entrega(cuidado).resultados(self.class.enviadas_vistas(@account, [cuidado.id.to_s], @viewer)))
+  end
+
+  def entrega(care)
+    Crm::MetaAds::ComentariosIa::EntregaNoPainel.new(care: care, networks: @networks)
   end
 
   def caminho(conversation)

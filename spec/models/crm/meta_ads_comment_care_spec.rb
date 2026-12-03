@@ -42,13 +42,59 @@ RSpec.describe Crm::MetaAdsCommentCare do
     expect(build(:crm_meta_ads_comment_care, account: account, phrases: ['a' * 301])).not_to be_valid
   end
 
-  it 'aceita só botão que abre o WhatsApp' do
-    botao = ->(url) { build(:crm_meta_ads_comment_care, account: account, button: { 'title' => 'Chamar', 'url' => url }) }
+  describe 'como o privado chega (#3306)' do
+    def cuidado(**atributos)
+      build(:crm_meta_ads_comment_care, account: account, **atributos)
+    end
 
-    expect(botao.call('https://wa.me/5511999990000')).to be_valid
-    expect(botao.call('https://golpe.example/wa.me')).not_to be_valid
-    expect(build(:crm_meta_ads_comment_care, account: account, button: { 'url' => 'https://wa.me/55' })).not_to be_valid
-    expect(build(:crm_meta_ads_comment_care, account: account, button: nil)).to be_valid
+    it 'o cuidado que não escolheu entrega direto, sem falar em seguir' do
+      expect(described_class.new.delivery).to eq('direct')
+    end
+
+    it 'o botão abre um endereço da internet, com um nome que o Instagram não corta', :aggregate_failures do
+      botao = ->(url, titulo = 'Ver') { cuidado(button: { 'title' => titulo, 'url' => url }) }
+
+      expect(botao.call('https://loja.com/catalogo?x=1')).to be_valid
+      expect(botao.call('https://wa.me/5511999990000')).to be_valid
+      ['javascript:alert(1)', 'loja.com', 'https://loja', 'https://loja.com/com espaço', ''].each do |url|
+        expect(botao.call(url)).not_to be_valid
+      end
+      expect(botao.call('https://loja.com', 'a' * 21)).not_to be_valid
+      expect(botao.call('https://loja.com', ' ')).not_to be_valid
+    end
+
+    it 'o convite precisa do texto; só para quem segue, de todos os textos do caminho', :aggregate_failures do
+      expect(cuidado(delivery: 'invite')).not_to be_valid
+      expect(cuidado(delivery: 'invite', invite_text: 'Segue a gente!')).to be_valid
+      expect(cuidado(delivery: 'followers')).not_to be_valid
+      expect(build(:crm_meta_ads_comment_care, :so_quem_segue, account: account)).to be_valid
+      sem_um = build(:crm_meta_ads_comment_care, :so_quem_segue, account: account)
+      sem_um.path_texts = sem_um.path_texts.merge('ask_button' => 'a' * 21)
+      expect(sem_um).not_to be_valid
+      expect(cuidado(delivery: 'todos')).not_to be_valid
+    end
+
+    it 'com botão, a mensagem inteira cabe no que a Meta aceita junto dele', :aggregate_failures do
+      expect(cuidado(message: 'a' * 700)).to be_valid
+      expect(cuidado(message: 'a' * 700, button: { 'title' => 'Ver', 'url' => 'https://loja.com' })).not_to be_valid
+      expect(cuidado(message: 'a' * 630, delivery: 'invite', invite_text: 'Segue a gente!')).not_to be_valid
+    end
+
+    it 'o arquivo é de qualquer tipo, até 40 MB', :aggregate_failures do
+      blob = ActiveStorage::Blob.create_and_upload!(io: StringIO.new('PK'), filename: 'tabela.xlsx', content_type: 'application/zip')
+
+      expect(cuidado(file: blob)).to be_valid
+      blob.update!(byte_size: 41.megabytes)
+      expect(cuidado(file: blob)).not_to be_valid
+    end
+
+    it 'trocar o arquivo não apaga o de antes: o botão de quem já recebeu continua abrindo' do
+      antes, depois = %w[a b].map { |nome| ActiveStorage::Blob.create_and_upload!(io: StringIO.new('PK'), filename: "#{nome}.zip") }
+      care = cuidado(file: antes).tap(&:save!)
+
+      expect { care.update!(file: depois) }.not_to have_enqueued_job(ActiveStorage::PurgeJob)
+      expect(ActiveStorage::Blob.exists?(antes.id)).to be(true)
+    end
   end
 
   describe '#resposta_publica' do

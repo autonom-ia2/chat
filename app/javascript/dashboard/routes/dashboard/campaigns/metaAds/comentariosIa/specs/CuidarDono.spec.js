@@ -3,7 +3,13 @@ import { createI18n } from 'vue-i18n';
 import ptBR from 'dashboard/i18n/locale/pt_BR/metaAdsComentariosIa.json';
 import en from 'dashboard/i18n/locale/en/metaAdsComentariosIa.json';
 import CuidarDono from '../CuidarDono.vue';
-import { ANA, BIA, painelDoCuidado, rede } from './painelDoCuidado';
+import {
+  ANA,
+  BIA,
+  ENTREGA_DIRETA,
+  painelDoCuidado,
+  rede,
+} from './painelDoCuidado';
 
 // #2212 e #3306: o dono escolhe onde a IA responde e quem responde, escreve a mensagem do privado (só com o privado) e vê
 // como fica, com a Prévia do servidor. "Ligar" devolve a mensagem, o "para quem", a frase, `escrita` e `quem`.
@@ -98,6 +104,7 @@ describe('CuidarDono (#2212)', () => {
     chaves.faltam = [];
     rota.params = {};
     rota.query = {};
+    sessionStorage.clear();
   });
   afterEach(() => {
     montadas.splice(0).forEach(wrapper => wrapper.unmount());
@@ -417,7 +424,9 @@ describe('CuidarDono (#2212)', () => {
       }),
     });
 
-    expect(preview.mock.lastCall[2]).toEqual(quem({ agent_id: BIA.id }));
+    expect(preview.mock.lastCall[2]).toEqual(
+      quem({ agent_id: BIA.id, ...ENTREGA_DIRETA })
+    );
     await wrapper.find('[data-ia-dono-start]').trigger('click');
     expect(wrapper.emitted('done')[0][0].quem).toEqual(
       quem({ agent_id: BIA.id })
@@ -575,7 +584,7 @@ describe('CuidarDono (#2212)', () => {
     expect(preview).toHaveBeenCalledWith(
       'Quem perguntar o preço',
       semEscrita,
-      quem(),
+      quem(ENTREGA_DIRETA),
       'Oi!'
     );
     expect(wrapper.find('[data-ia-dono-example="recebe"]').text()).toContain(
@@ -899,6 +908,8 @@ describe('CuidarDono (#2212)', () => {
           phrase: 'Já te chamei!',
           escrita: { temas: [], ...semEscrita },
           quem: quem(),
+          entrega: { delivery: 'direct', button: null, file: null },
+          ligar: true,
         },
       ],
     ]);

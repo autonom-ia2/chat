@@ -109,7 +109,10 @@
       "STARTED_OLD_QUEUED": "Pronto. Estou lendo os comentários que já estavam aqui e mando só para quem pediu.",
       "REPLIED_YOURS": "Quem respondeu está na sua caixa, esperando você.",
       "REPLIED_DIRECT": "Quem respondeu continua com {direct}.",
-      "SEE_ON_AD": "Ver no anúncio"
+      "SEE_ON_AD": "Ver no anúncio",
+      "SAVE_AND_RESUME": "Guardar e voltar a cuidar",
+      "SAVE_PAUSED": "Guardar e deixar pausado",
+      "SAVED_AND_RESUMED": "Pronto. Guardei e voltei a cuidar dos comentários."
     },
     "DONO": {
       "STEP": "Passo {step} de {total}",
@@ -127,8 +130,8 @@
       },
       "WHAT": {
         "TITLE": "O que mandar no privado?",
-        "TEXT": "Escreva a mensagem que a pessoa recebe. Pode ter link, catálogo, cupom ou preço.",
-        "SUGGESTED": "Escrevi um começo com base no post. Mude o que quiser: pode ter link, catálogo, cupom ou preço.",
+        "TEXT": "Escreva a mensagem que a pessoa recebe. O arquivo e o link você põe logo abaixo.",
+        "SUGGESTED": "Escrevi um começo com base no post. Mude o que quiser. O arquivo e o link você põe logo abaixo.",
         "WRITING": "Estou escrevendo um começo com base no post…",
         "PLACEHOLDER": "Ex.: Oi! Aqui está o catálogo com os preços: studioacme.com.br/catalogo. Use o cupom POST10 e tenha 10% de desconto.",
         "TOO_LONG": "A mensagem ficou longa demais para a Meta. Tire um pouco do texto.",
@@ -207,7 +210,7 @@
       },
       "PRIVATE": {
         "TITLE": "Chamo no privado",
-        "TEXT": "Mando a sua mensagem para quem pedir.",
+        "TEXT": "Mando a sua mensagem, com arquivo e link.",
         "SOON": "A Meta ainda não liberou o Messenger nesta Página. Quando ela liberar, entre de novo com a Página e marque aqui."
       },
       "PATH": {
@@ -244,7 +247,7 @@
       "CREATED": "Agente criado. Quem responde: {name}.",
       "AGENT": "Quem responde: {name}, com o que já sabe da sua empresa.",
       "ONLY_COMMENTS": "Quem responde: {name}, só nos comentários.",
-      "ONLY_FIRST": "Quem responde: {name}. No privado, vai só a mensagem que você escrever. Se a pessoa responder, a conversa é sua.",
+      "ONLY_FIRST": "Quem responde: {name}. No privado, vai só o que você montar. Se a pessoa responder, a conversa é sua.",
       "OWNER_MESSAGE": "Mando a mensagem que você escrever, igual para todo mundo.",
       "CHANGE": "Trocar",
       "CHOOSE": "Escolher um agente",
@@ -273,7 +276,7 @@
       "OWNER_MESSAGE_THERE": "Lá, mando a mensagem que você escrever.",
       "NO_COMMENT": "Ainda posso chamar no privado.",
       "NO_AGENT": "Sem um agente, mando a mensagem que você escrever, igual para todo mundo.",
-      "ONLY_FIRST_DIRECT": "Quem responde: {name}. No privado, vai só a mensagem que você escrever. Se a pessoa responder, quem continua é {direct}.",
+      "ONLY_FIRST_DIRECT": "Quem responde: {name}. No privado, vai só o que você montar. Se a pessoa responder, quem continua é {direct}.",
       "CHOOSE_OTHER": "Escolher outro agente",
       "OPEN": "Ir para a página de {name}",
       "BOTH": "Quem você escolher responde no Instagram e no Facebook.",
@@ -338,6 +341,136 @@
       "LABEL": "Que assunto você quer responder pessoalmente?",
       "HINT": "Escreva do seu jeito, um ou mais. Eu entendo o sentido, não só a palavra.",
       "PLACEHOLDER": "Ex.: reembolso, vaga de emprego"
+    },
+    "ENTREGA": {
+      "TITLE": "Peço para a pessoa te seguir?",
+      "TEXT": "Escolha um jeito. Dá para mudar depois.",
+      "DIRECT": {
+        "TITLE": "Não peço",
+        "TEXT": "Quem pedir já recebe a sua mensagem."
+      },
+      "FOLLOWERS": {
+        "TITLE": "Só mando para quem te segue",
+        "TEXT": "Peço para seguir, confiro e só então mando."
+      },
+      "PATH": {
+        "COMMENTED": "Pede",
+        "FOLLOWS": "Segue",
+        "GETS": "Recebe",
+        "INVITED": "Convite"
+      },
+      "RISK": "O Instagram não aprova exigir que a pessoa siga para receber e pode limitar o seu perfil. Na dúvida, escolha “Convido a seguir”.",
+      "FACEBOOK": "Isto vale só no Instagram. No Facebook, quem pedir recebe direto.",
+      "RECOMMENDED": "Recomendado",
+      "INVITE": {
+        "TITLE": "Convido a seguir",
+        "TEXT": "Quem pedir recebe, mesmo sem seguir. O Instagram aceita este jeito."
+      },
+      "FACEBOOK_INVITE": "O convite para seguir vai só no Instagram. No Facebook, vai só a mensagem.",
+      "INVITE_LABEL": "O convite para seguir",
+      "INVITE_HINT": "Vai no fim da mensagem, com um botão para o seu perfil.",
+      "INVITE_DEFAULT": "Se gostou, siga o nosso perfil 😉",
+      "PROFILE_BUTTON": "Ver o perfil"
+    },
+    "BOTAO": {
+      "CREATE": "Link",
+      "REMOVE": "Tirar",
+      "LINK": "Cole o link",
+      "LINK_PLACEHOLDER": "Ex.: studioacme.com.br/catalogo",
+      "LINK_WRONG": "Este link não parece certo. Copie de novo e cole aqui.",
+      "LABEL": "O que está escrito no botão",
+      "DEFAULT": "Abrir o link",
+      "PREVIEW": "A pessoa vê assim:",
+      "PREVIEW_EMPTY": "A sua mensagem aparece aqui.",
+      "LINK_MISSING": "Falta o link. Cole aqui ou toque em “Tirar”.",
+      "CREATE_HINT": "Vira um botão",
+      "REMOVE_LABEL": "Tirar o link"
+    },
+    "CAMINHO": {
+      "WHAT_TITLE": "O que mandar para quem te segue?",
+      "TITLE": "Teste o caminho",
+      "PHONE": "O Direct de quem comentou",
+      "ON_POST": "No seu post",
+      "SAMPLE": "Eu quero!",
+      "TAP": "É só um teste: ninguém recebe nada. Toque em “{botao}”.",
+      "AGAIN": "Ver de novo",
+      "CHECK_NO": "Conferi: ela ainda não segue",
+      "CHECK_YES": "Conferi: agora ela segue",
+      "CHANGE": "Mudar o texto",
+      "DONE": "Pronto",
+      "OTHERS": "Quem não recebe",
+      "PARTS": {
+        "BUTTON": {
+          "TITLE": "Recebe um botão",
+          "TEXT": "Assim que pede, no privado."
+        },
+        "FOLLOW": {
+          "TITLE": "Segue você",
+          "TEXT": "Quem já te segue pula esta parte."
+        },
+        "GETS": {
+          "TITLE": "Recebe a sua mensagem",
+          "TEXT": "Assim que eu confiro que ela segue."
+        }
+      },
+      "FIELDS": {
+        "OPENING": "Primeira mensagem",
+        "OPENING_BUTTON": "O que está escrito no botão",
+        "ASK": "Pedido para seguir",
+        "ASK_BUTTON": "O que está escrito no botão",
+        "NOT_YET": "Se ela tocar sem seguir",
+        "PHRASE": "Resposta no comentário"
+      },
+      "DEFAULTS": {
+        "OPENING": "Oi! Que bom que você gostou 😊\nToque aqui embaixo que eu já te mando.",
+        "OPENING_BUTTON": "Quero receber",
+        "ASK": "Falta só um passo: siga o nosso perfil e depois toque no botão aqui embaixo.",
+        "ASK_BUTTON": "Já sigo",
+        "NOT_YET": "Ainda não vi você entre os seguidores. Siga o perfil e toque de novo 😉"
+      },
+      "RULES": {
+        "ONCE": "Cada pessoa faz este caminho uma vez neste post.",
+        "ALREADY": "Quem já te segue recebe logo depois do primeiro toque.",
+        "UNKNOWN": "Às vezes o Instagram não me diz se a pessoa segue. Nesse caso, eu mando.",
+        "OTHER_TOPIC": "Se ela escrever outra coisa, a conversa continua com você ou com o seu agente.",
+        "ONCE_AD": "Cada pessoa faz este caminho uma vez neste anúncio."
+      },
+      "STARTED": "Pronto. Quem pedir recebe um botão. A sua mensagem vai depois que a pessoa te seguir.",
+      "RESULT": {
+        "NEW": "{count} pessoa nova te seguindo | {count} pessoas novas te seguindo",
+        "NEW_HINT": "Não te seguiam quando comentaram. Agora seguem.",
+        "ASKED": "Receberam o botão",
+        "TAPPED": "Tocaram no botão",
+        "RECEIVED": "Receberam a sua mensagem",
+        "MISSING": "{count} pessoa tocou e ainda não recebeu. Se ela seguir e tocar de novo, eu mando. | {count} pessoas tocaram e ainda não receberam. Se seguirem e tocarem de novo, eu mando.",
+        "NONE_NEW": "{count} pessoa recebeu a sua mensagem | {count} pessoas receberam a sua mensagem",
+        "FACEBOOK": "No Facebook, {count} recebeu direto. | No Facebook, {count} receberam direto.",
+        "NONE_YET": "O botão já está chegando nas pessoas"
+      },
+      "FACEBOOK": "No Facebook, quem pedir recebe direto.",
+      "ON_AD": "No seu anúncio",
+      "ON_SAMPLE": "Exemplo de comentário",
+      "END": "Fim do teste. É isto que a pessoa recebe.",
+      "STARTED_OLD": "Pronto. Estou lendo os comentários que já estavam aqui. Quem pediu recebe o botão.",
+      "OLD_TEXT": "Eu leio e mando o botão se a pessoa pediu. A sua mensagem vai depois que ela te seguir. | Eu leio os {count} e mando o botão para quem pediu. A sua mensagem vai depois que a pessoa te seguir.",
+      "END_ONLY_TEXT": "Fim do teste. A pessoa recebe só este texto, sem arquivo e sem link.",
+      "OLD_TEXT_BOTH": "Eu leio e respondo no comentário, se eu souber, ou mando o botão se a pessoa pediu. A sua mensagem vai depois que ela te seguir. | Eu leio os {count}, respondo no comentário os que eu souber e mando o botão para quem pediu. A sua mensagem vai depois que a pessoa te seguir."
+    },
+    "ARQUIVO": {
+      "TITLE": "Quer mandar algo junto?",
+      "ADD": "Arquivo",
+      "ADD_HINT": "Foto, vídeo, PDF ou outro",
+      "REMOVE": "Tirar",
+      "ARRIVES_CHAT": "Aparece na conversa",
+      "ARRIVES_BUTTON": "Abre por um botão",
+      "OPEN": "Abrir o arquivo",
+      "TOO_BIG": "Este arquivo é grande demais. Escolha um de até {max} MB.",
+      "NONE": "Se você prometeu um arquivo ou um link, coloque aqui.",
+      "ONLY_TEXT": "Prometeu um arquivo ou um link? Ainda falta colocar.",
+      "REMOVE_LABEL": "Tirar o arquivo",
+      "ONLY_TEXT_SEE": "A pessoa recebe só o texto, sem arquivo e sem link.",
+      "SENDING": "Enviando o arquivo…",
+      "FAILED": "Não consegui enviar o arquivo. Tente de novo."
     }
   }
 }

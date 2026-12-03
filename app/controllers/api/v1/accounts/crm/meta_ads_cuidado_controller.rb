@@ -11,9 +11,11 @@
 # PUT  meta_ads_connection/ads/:ad_id/cuidado           message, para_quem, phrases[], status → o Painel.
 #      Com a IA escrevendo (#2458), também temas[], assunto_proibido e tom do passo 2. Onde e quem responde (#3306):
 #      modes[] ('comment', 'private') e agent_id (nulo: o agente da caixa); só no comentário, sem message nem para_quem.
+#      Como o privado chega (#3306, ComoEntregaOPrivado): delivery, invite_text, path_texts, button e file.
 # POST meta_ads_connection/ads/:ad_id/cuidado/previa    para_quem → os exemplos do passo "como fica" (Previa).
 #      Com a escrita (#2458), também assunto_proibido e tom: o que a IA escreveria. Com modes[] e agent_id (#3306), o
-#      exemplo da resposta no comentário (`publico`).
+#      exemplo da resposta no comentário (`publico`). Com delivery 'followers', a IA escreve só a frase do comentário. Com
+#      invite_text, button e file, o privado que aparece é o que cabe com eles.
 # POST meta_ads_connection/ads/:ad_id/cuidado/foto      → "O que eu vi na foto" do passo 1 (#2454, flag
 #      meta_ads_comentarios_ia), do post do criativo; o mesmo contrato do post do Seus posts.
 # PUT  meta_ads_connection/ads/:ad_id/cuidado/foto      correction → a correção do dono. Sem a chave `correction`, 422
@@ -39,6 +41,7 @@
 # mudar e "Ler e mandar" ficam na Auditoria da conta, sem texto.
 class Api::V1::Accounts::Crm::MetaAdsCuidadoController < Api::V1::Accounts::Crm::BaseController
   include QuemRespondeOsComentarios
+  include ComoEntregaOPrivado
 
   AUDIT_ACTION = 'meta_ads_comment_care'.freeze
   FLAGS = [Crm::MetaAds::ComentariosIa::Cuidar::FLAG].freeze
@@ -71,7 +74,8 @@ class Api::V1::Accounts::Crm::MetaAdsCuidadoController < Api::V1::Accounts::Crm:
 
   def update
     painel.salvar!(message: texto(:message), para_quem: texto(:para_quem), phrases: frases,
-                   status: cuidado_params[:status].to_s, user: Current.user, escrita: escrita, quem: quem_responde)
+                   status: cuidado_params[:status].to_s, user: Current.user, escrita: escrita,
+                   quem: quem_responde.merge(como_entrega))
     audit_care!('save')
     render json: payload
   end
@@ -81,7 +85,8 @@ class Api::V1::Accounts::Crm::MetaAdsCuidadoController < Api::V1::Accounts::Crm:
     return render_error_code('invalid_para_quem') unless para_quem_da_previa?(para_quem)
 
     resultado = Crm::MetaAds::ComentariosIa::Previa.new(account: Current.account, fonte: fonte, para_quem: para_quem,
-                                                        base: painel.cuidado, escrita: escrita_da_previa, quem: quem_responde).call
+                                                        base: painel.cuidado, escrita: escrita_da_previa,
+                                                        quem: quem_responde.merge(como_entrega)).call
     # A tela trata qualquer resposta de erro como "não deu para ler": só a prévia pronta vai como prévia.
     return render_error_code(resultado[:status]) unless resultado[:status] == 'ready'
 

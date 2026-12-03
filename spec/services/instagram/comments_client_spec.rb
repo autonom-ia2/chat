@@ -41,6 +41,28 @@ RSpec.describe Instagram::CommentsClient do
     expect(client.caption('1790000000000001').data).to include('caption' => 'Promo de verão')
   end
 
+  it 'manda botões no privado, escreve a quem já falou e lê quem segue e o @ do perfil (#3306)', :aggregate_failures do
+    botoes = { attachment: { type: 'template' } }
+    privado = stub_request(:post, "#{base}/17841400000000001/messages")
+              .with(query: hash_including({}), body: { recipient: { comment_id: '1' }, message: botoes }.to_json)
+              .to_return(status: 200, body: { message_id: 'm1' }.to_json, headers: json)
+    direto = stub_request(:post, "#{base}/17841400000000001/messages")
+             .with(query: hash_including({}), body: { recipient: { id: '9' }, message: botoes }.to_json)
+             .to_return(status: 200, body: { message_id: 'm2' }.to_json, headers: json)
+    stub_request(:get, "#{base}/9").with(query: hash_including('fields' => 'is_user_follow_business'))
+                                   .to_return(status: 200, body: { is_user_follow_business: false, id: '9' }.to_json, headers: json)
+    stub_request(:get, "#{base}/me").with(query: hash_including('fields' => 'username'))
+                                    .to_return(status: 200, body: { username: 'loja' }.to_json, headers: json)
+
+    client.private_reply('1', botoes)
+    client.send_message('9', botoes)
+
+    expect(privado).to have_been_made
+    expect(direto).to have_been_made
+    expect(client.follows_business('9').data).to include('is_user_follow_business' => false)
+    expect(client.username.data).to include('username' => 'loja')
+  end
+
   it 'responde em público, oculta, apaga e manda a resposta no privado pelo id do comentário' do
     reply = stub_request(:post, "#{base}/1/replies").with(query: { 'access_token' => channel.access_token },
                                                           body: 'message=Temos%20sim',

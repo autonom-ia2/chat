@@ -126,6 +126,11 @@ module Crm::MetaAds::ComentariosIa::Registro
                                       conversation: conversation, meta_error_code: codigo, meta_error_subcode: subcodigo)
   end
 
+  # O privado deste comentário chegou a ser mandado à Meta (`attempt!`): pode ter saído, mesmo sem confirmação.
+  def chamou_a_meta?(comentario)
+    linha(comentario, 'private_reply').where.not(attempted_at: nil).exists?
+  end
+
   # A conversa nasce depois da reivindicação: o id dela entra na linha.
   def vincular!(comentario, acao, conversation)
     linha(comentario, acao).update_all(conversation_id: conversation.id) # rubocop:disable Rails/SkipsModelValidations
