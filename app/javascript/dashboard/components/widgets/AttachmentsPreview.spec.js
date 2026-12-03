@@ -1,4 +1,4 @@
-import { flushPromises, mount } from '@vue/test-utils';
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils';
 import AttachmentsPreview from './AttachmentsPreview.vue';
 
 vi.mock(
@@ -24,6 +24,8 @@ const FIGURINHA = anexo('figurinha.webp', 'image/webp');
 const PDF = anexo('contrato.pdf', 'application/pdf');
 const AUDIO = anexo('audio.ogg', 'audio/ogg', { isVoiceMessage: true });
 const TODOS = [PRINT, FOTO, FIGURINHA, PDF, AUDIO];
+
+enableAutoUnmount(afterEach);
 
 describe('AttachmentsPreview', () => {
   it('mostra cada anexo, menos o áudio gravado, com nome e tamanho', () => {
@@ -100,6 +102,20 @@ describe('AttachmentsPreview', () => {
       await abrir(previa);
       await previa.setProps({ attachments: [] });
       expect(previa.emitted('marcando')).toEqual([[true], [false]]);
+    });
+
+    it('com rede lenta, tocar em duas imagens abre uma janela só', async () => {
+      const previa = montar([PRINT, FOTO]);
+      const [primeira, segunda] = previa.findAll('[data-marcar-imagem]');
+      primeira.element.click();
+      segunda.element.click();
+      await flushPromises();
+      expect(previa.findAll('[data-janela]')).toHaveLength(1);
+      expect(previa.emitted('marcando')).toEqual([[true]]);
+      previa.findComponent({ name: 'JanelaDeMarcar' }).vm.$emit('fechar');
+      await flushPromises();
+      await abrir(previa, 1);
+      expect(previa.findAll('[data-janela]')).toHaveLength(1);
     });
 
     it('não abre se o anexo saiu enquanto a janela carregava', async () => {

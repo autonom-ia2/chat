@@ -1,4 +1,4 @@
-import { shallowMount } from '@vue/test-utils';
+import { enableAutoUnmount, shallowMount } from '@vue/test-utils';
 import { REPLY_EDITOR_MODES } from 'dashboard/components/widgets/WootWriter/constants';
 import { nextTick } from 'vue';
 import { createStore } from 'vuex';
@@ -30,15 +30,18 @@ const subidas = vi.hoisted(() => []);
 vi.mock('activestorage', async original => ({
   ...(await original()),
   DirectUpload: class {
-    constructor(file) {
-      this.file = file;
+    constructor(file, url, aviso) {
+      Object.assign(this, { file, aviso });
     }
 
     create(terminou) {
-      subidas.push({ file: this.file, terminou });
+      subidas.push({ file: this.file, aviso: this.aviso, terminou });
     }
   },
 }));
+
+// Caixa de um teste não responde ao colar do outro.
+enableAutoUnmount(afterEach);
 
 const CHANNELS = [
   { name: 'WhatsApp Cloud', inbox: { channel_type: 'Channel::Whatsapp' } },
@@ -1453,6 +1456,21 @@ describe('ReplyBox #3328: anexos', () => {
         expect(wrapper.vm.getMessagePayload('').files).toEqual(['s2', 's1']);
       });
 
+      it('só a subida da marcada avisa que está andando', async () => {
+        const wrapper = await comDuas();
+        wrapper.vm.trocarPelaMarcada(wrapper.vm.attachedFiles[0], MARCADA);
+        const ouvintes = subidas.map(({ aviso }) => {
+          const upload = { addEventListener: vi.fn() };
+          aviso.directUploadWillStoreFileWithXHR({ upload });
+          return upload.addEventListener;
+        });
+        expect(ouvintes[0]).not.toHaveBeenCalled();
+        expect(ouvintes[2]).toHaveBeenCalledWith(
+          'progress',
+          expect.any(Function)
+        );
+      });
+
       it('se a subida falha, a original continua e a janela fica sabendo', async () => {
         const wrapper = await comDuas();
         const troca = wrapper.vm.trocarPelaMarcada(
@@ -1463,6 +1481,15 @@ describe('ReplyBox #3328: anexos', () => {
         await expect(troca).rejects.toBeUndefined();
         expect(nomes(wrapper)).toEqual(['s0', 's1']);
       });
+    });
+
+    it('em conversa que não aceita arquivo, a janela fica sabendo', async () => {
+      const { wrapper } = mountWith({
+        inbox: { channel_type: 'Channel::TwitterProfile' },
+      });
+      await expect(
+        wrapper.vm.trocarPelaMarcada({ comoDocumento: false }, MARCADA)
+      ).rejects.toBeUndefined();
     });
 
     it('acima do limite da caixa, diz o limite e mantém a original', async () => {
@@ -1485,6 +1512,11 @@ describe('ReplyBox #3328: anexos', () => {
       const dispatch = vi.spyOn(store, 'dispatch').mockResolvedValue();
       await anexar(wrapper, ANEXOS[0]);
       const previa = wrapper.findComponent(AttachmentsPreview);
+      await previa.props('trocarPelaMarcada')(
+        wrapper.vm.attachedFiles[0],
+        MARCADA
+      );
+      expect(wrapper.vm.attachedFiles[0].resource.file).toBe(MARCADA);
       previa.vm.$emit('marcando', true);
       await nextTick();
       expect(wrapper.vm.isReplyButtonDisabled).toBe(true);

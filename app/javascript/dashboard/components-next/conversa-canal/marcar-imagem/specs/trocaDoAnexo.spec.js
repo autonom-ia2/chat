@@ -1,4 +1,4 @@
-import { TEMPO_MAXIMO, concluirTroca, trocarAnexo } from '../trocaDoAnexo';
+import { TEMPO_PARADA, concluirTroca, trocarAnexo } from '../trocaDoAnexo';
 
 const MARCADA = new File(['marcada'], 'image.png', { type: 'image/png' });
 
@@ -49,10 +49,22 @@ describe('trocaDoAnexo', () => {
     expect(lista).toEqual([{ thumb: 'outro' }]);
   });
 
-  it('passado o tempo, falha; o que chegar depois não mexe no anexo', async () => {
+  it('subida lenta que continua andando não falha', async () => {
+    const { anexo, promessa, enviado } = comecar();
+    const lista = [anexo];
+    for (let vez = 0; vez < 3; vez += 1) {
+      vi.advanceTimersByTime(TEMPO_PARADA - 1);
+      enviado.troca.andou();
+    }
+    concluirTroca(lista, novoDe(enviado), enviado.troca);
+    await promessa;
+    expect(lista[0].thumb).toBe('marcada');
+  });
+
+  it('um minuto sem andar, falha; o que chegar depois não mexe no anexo', async () => {
     const { anexo, promessa, enviado } = comecar();
     const falhou = expect(promessa).rejects.toBeUndefined();
-    vi.advanceTimersByTime(TEMPO_MAXIMO);
+    vi.advanceTimersByTime(TEMPO_PARADA);
     await falhou;
     const lista = [anexo];
     concluirTroca(lista, novoDe(enviado), enviado.troca);

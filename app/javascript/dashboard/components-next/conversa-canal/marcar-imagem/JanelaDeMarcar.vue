@@ -19,7 +19,13 @@ import Button from 'next/button/Button.vue';
 import Dialog from 'next/dialog/Dialog.vue';
 import Icon from 'next/icon/Icon.vue';
 import GrupoDeEscolha from './GrupoDeEscolha.vue';
-import { GrandeDemaisParaOAparelho, gerarImagemMarcada } from './imagemMarcada';
+import TeleportWithDirection from 'next/TeleportWithDirection.vue';
+import {
+  GrandeDemaisParaOAparelho,
+  QUALIDADE_MENOR,
+  cabeNoAparelho,
+  gerarImagemMarcada,
+} from './imagemMarcada';
 import {
   CORES,
   FERRAMENTAS,
@@ -65,7 +71,8 @@ const campo = ref(null);
 const pergunta = ref(null);
 
 const imagem = ref(null);
-const naoAbriu = ref(false);
+// Por que esta imagem não dá para marcar; vazio enquanto dá.
+const impedimento = ref('');
 const ferramenta = ref(FERRAMENTAS.CIRCULO);
 const nomeDaCor = ref(CORES[0].nome);
 const marcas = ref([]);
@@ -131,6 +138,7 @@ const temMarca = computed(
   () => marcas.value.length > 0 || textoEmEdicao.value !== null
 );
 const instrucao = computed(() => {
+  if (salvando.value) return t('CONVERSA_CANAL.MARCAR.INSTRUCAO.SALVANDO');
   if (escrevendo.value) return t('CONVERSA_CANAL.MARCAR.INSTRUCAO.ESCREVENDO');
   return t(`CONVERSA_CANAL.MARCAR.INSTRUCAO.${ferramenta.value.toUpperCase()}`);
 });
@@ -156,7 +164,18 @@ watch([marcas, emAndamento, textoEmEdicao, escala], desenhar, {
   flush: 'post',
 });
 
+// Some o que tinha o foco; a janela fica com ele.
+const impedir = async motivo => {
+  marcas.value = [];
+  impedimento.value = motivo;
+  await nextTick();
+  janela.value?.focus();
+};
 const aoAbrirAFoto = () => {
+  if (!cabeNoAparelho(foto.value)) {
+    impedir(t('CONVERSA_CANAL.MARCAR.GRANDE_DEMAIS'));
+    return;
+  }
   imagem.value = {
     largura: foto.value.naturalWidth,
     altura: foto.value.naturalHeight,
@@ -203,6 +222,7 @@ const desistirDoTexto = async () => {
 const desfazer = () => {
   if (!marcas.value.length || salvando.value) return;
   marcas.value = marcas.value.slice(0, -1);
+  falha.value = '';
   aviso.value = t('CONVERSA_CANAL.MARCAR.AVISO.DESFEITA', {
     n: marcas.value.length,
   });
@@ -311,16 +331,32 @@ const aoFecharSozinha = () => {
   pedirParaFechar();
 };
 
-const textoDaFalha = motivo => {
-  if (motivo?.limite) {
-    return t('CONVERSA_CANAL.MARCAR.PASSOU_DO_LIMITE', {
-      limite: motivo.limite,
-    });
+const salvar = async qualidade =>
+  props.aoSalvar(
+    await gerarImagemMarcada({
+      foto: foto.value,
+      marcas: marcas.value,
+      nome: props.nome,
+      tipo: props.tipo,
+      qualidade,
+    })
+  );
+const salvarCabendoNoLimite = async () => {
+  try {
+    await salvar();
+  } catch (motivo) {
+    if (!motivo?.limite || props.tipo !== 'image/jpeg') throw motivo;
+    await salvar(QUALIDADE_MENOR);
   }
+};
+const aoFalhar = motivo => {
   if (motivo instanceof GrandeDemaisParaOAparelho) {
-    return t('CONVERSA_CANAL.MARCAR.GRANDE_DEMAIS');
+    impedir(t('CONVERSA_CANAL.MARCAR.GRANDE_DEMAIS'));
+    return;
   }
-  return t('CONVERSA_CANAL.MARCAR.FALHOU');
+  falha.value = motivo?.limite
+    ? t('CONVERSA_CANAL.MARCAR.PASSOU_DO_LIMITE', { limite: motivo.limite })
+    : t('CONVERSA_CANAL.MARCAR.FALHOU');
 };
 
 const concluir = async () => {
@@ -333,29 +369,16 @@ const concluir = async () => {
   salvando.value = true;
   falha.value = '';
   try {
-    await props.aoSalvar(
-      await gerarImagemMarcada({
-        foto: foto.value,
-        marcas: marcas.value,
-        nome: props.nome,
-        tipo: props.tipo,
-      })
-    );
+    await salvarCabendoNoLimite();
     emit('fechar');
   } catch (motivo) {
-    falha.value = textoDaFalha(motivo);
+    aoFalhar(motivo);
   } finally {
     salvando.value = false;
   }
 };
 
-const aoTeclar = evento => {
-  evento.stopPropagation();
-  if (evento.key === 'Escape') {
-    evento.preventDefault();
-    pedirParaFechar();
-    return;
-  }
+const desfazerPeloTeclado = evento => {
   const desfazendo =
     (evento.ctrlKey || evento.metaKey) &&
     !evento.shiftKey &&
@@ -365,6 +388,20 @@ const aoTeclar = evento => {
     desfazer();
   }
 };
+const aoTeclar = evento => {
+  if (evento.key === 'Escape') {
+    evento.preventDefault();
+    pedirParaFechar();
+    return;
+  }
+  desfazerPeloTeclado(evento);
+};
+// Os atalhos do painel escutam o documento. Toda tecla para no corpo da página: as da
+// janela, as da pergunta e as de quando o foco ficou solto.
+useEventListener(document.body, 'keydown', evento => {
+  evento.stopPropagation();
+  if (evento.target === document.body) desfazerPeloTeclado(evento);
+});
 
 // Com o foco fora de qualquer campo, colar e arrastar nascem no corpo da página e
 // chegariam à caixa de resposta, que escuta o documento inteiro.
@@ -413,7 +450,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <Teleport to="body">
+  <TeleportWithDirection>
     <dialog
       ref="janela"
       tabindex="-1"
@@ -445,16 +482,20 @@ onUnmounted(() => {
             ghost
             slate
             type="button"
-            class="!h-11 !px-3"
-            :label="t('CONVERSA_CANAL.MARCAR.CANCELAR')"
-            :disabled="salvando"
+            class="!h-11 !px-3 aria-disabled:opacity-50"
+            :label="
+              impedimento
+                ? t('CONVERSA_CANAL.MARCAR.FECHAR')
+                : t('CONVERSA_CANAL.MARCAR.CANCELAR')
+            "
+            :aria-disabled="salvando"
             data-cancelar
             @click="pedirParaFechar"
           />
           <Button
-            v-if="!naoAbriu"
+            v-if="!impedimento"
             type="button"
-            class="!h-11 !px-3 min-w-20"
+            class="!h-11 !px-3 min-w-20 aria-disabled:opacity-50"
             :variant="escrevendo ? 'faded' : 'solid'"
             :color="escrevendo ? 'slate' : 'blue'"
             :label="
@@ -463,7 +504,7 @@ onUnmounted(() => {
                 : t('CONVERSA_CANAL.MARCAR.PRONTO')
             "
             :is-loading="salvando"
-            :disabled="salvando"
+            :aria-disabled="salvando"
             data-pronto
             @click="concluir"
           />
@@ -473,11 +514,11 @@ onUnmounted(() => {
           class="flex-1 min-h-0 p-4 bg-n-slate-3 sm:p-6 [@media(max-height:30rem)]:!p-2"
         >
           <p
-            v-if="naoAbriu"
+            v-if="impedimento"
             role="alert"
             class="grid h-full m-0 text-base text-center place-content-center"
           >
-            {{ t('CONVERSA_CANAL.MARCAR.NAO_ABRIU') }}
+            {{ impedimento }}
           </p>
           <div
             v-else
@@ -503,7 +544,7 @@ onUnmounted(() => {
                 draggable="false"
                 class="block max-w-none size-full"
                 @load="aoAbrirAFoto"
-                @error="naoAbriu = true"
+                @error="impedir(t('CONVERSA_CANAL.MARCAR.NAO_ABRIU'))"
               />
               <canvas
                 ref="tela"
@@ -519,7 +560,7 @@ onUnmounted(() => {
         </div>
 
         <footer
-          v-if="!naoAbriu"
+          v-if="!impedimento"
           class="flex flex-col gap-2 px-2 pt-3 pb-2 border-t sm:px-5 sm:pb-4 [@media(max-height:30rem)]:!pt-1 [@media(max-height:30rem)]:!pb-1 [@media(max-height:30rem)]:!gap-0 border-n-weak"
           :class="escrevendo ? '[@media(max-height:30rem)]:flex-row' : ''"
         >
@@ -534,13 +575,10 @@ onUnmounted(() => {
           <p
             v-else
             class="px-2 m-0 text-sm text-center text-n-slate-11"
-            :class="[
-              salvando ? 'invisible' : '',
-              escrevendo ? '[@media(max-height:30rem)]:hidden' : '',
-            ]"
+            :class="escrevendo ? '[@media(max-height:30rem)]:hidden' : ''"
           >
             {{ instrucao }}
-            <span v-if="melhorDeLado && !escrevendo" class="block">
+            <span v-if="melhorDeLado && !escrevendo && !salvando" class="block">
               {{ t('CONVERSA_CANAL.MARCAR.VIRE_O_CELULAR') }}
             </span>
           </p>
@@ -626,7 +664,7 @@ onUnmounted(() => {
               <template #default="{ opcao, escolhida }">
                 <span class="grid size-11 place-content-center">
                   <span
-                    class="grid border rounded-full size-7 border-n-slate-8 place-content-center ring-offset-2 ring-offset-n-solid-1"
+                    class="grid border rounded-full size-7 border-n-slate-8 dark:border-n-slate-11 place-content-center ring-offset-2 ring-offset-n-solid-1"
                     :class="escolhida ? 'ring-2 ring-n-slate-12' : ''"
                     :style="{ backgroundColor: opcao.codigo }"
                   >
@@ -656,7 +694,7 @@ onUnmounted(() => {
       :description="t('CONVERSA_CANAL.MARCAR.DESCARTAR.TEXTO')"
     >
       <template #footer>
-        <div class="flex flex-col w-full gap-2" @keydown.stop>
+        <div class="flex flex-col w-full gap-2">
           <Button
             type="button"
             class="w-full !h-11"
@@ -676,5 +714,5 @@ onUnmounted(() => {
         </div>
       </template>
     </Dialog>
-  </Teleport>
+  </TeleportWithDirection>
 </template>

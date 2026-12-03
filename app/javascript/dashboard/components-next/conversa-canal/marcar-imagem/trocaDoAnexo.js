@@ -1,8 +1,8 @@
 // Troca do anexo pela imagem marcada (#3328). O arquivo passa pelo caminho de sempre da
 // caixa de resposta (limite de tamanho, envio direto), com a `troca` junto dele: ela diz
 // qual anexo sai e como a troca terminou. Com internet ruim, a janela não fica presa:
-// passado o tempo, a troca falha e o que chegar depois não mexe no anexo.
-export const TEMPO_MAXIMO = 60000;
+// um minuto sem andar, a troca falha e o que chegar depois não mexe no anexo.
+export const TEMPO_PARADA = 60000;
 
 export const trocarAnexo = ({ anexo, arquivo, enviar }) =>
   new Promise((resolve, reject) => {
@@ -17,11 +17,15 @@ export const trocarAnexo = ({ anexo, arquivo, enviar }) =>
     const troca = {
       anexo,
       valendo: () => aberta,
+      andou: () => {
+        clearTimeout(relogio);
+        if (aberta) relogio = setTimeout(troca.falhar, TEMPO_PARADA);
+      },
       terminar: encerrar(resolve),
       // Recebe { limite } quando a imagem marcada passou do tamanho da caixa.
       falhar: encerrar(reject),
     };
-    relogio = setTimeout(troca.falhar, TEMPO_MAXIMO);
+    troca.andou();
     enviar({
       name: arquivo.name,
       type: arquivo.type,

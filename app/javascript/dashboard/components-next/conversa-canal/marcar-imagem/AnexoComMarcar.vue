@@ -1,3 +1,8 @@
+<script>
+// Com rede lenta, tocar em "Marcar" em duas imagens não abre duas janelas.
+let janelaNaTela = false;
+</script>
+
 <script setup>
 // A imagem anexada com o "Marcar" e a janela dela (#3328). A janela só é carregada
 // quando a pessoa toca em "Marcar". `marcando` avisa a caixa de resposta para não enviar
@@ -30,18 +35,20 @@ const abrir = async () => {
   const alvo = props.anexo;
   const { default: janela } = await import('./JanelaDeMarcar.vue');
   // Enviado ou removido enquanto a janela carregava.
-  if (!naTela || alvo !== props.anexo) return;
+  if (!naTela || alvo !== props.anexo || janelaNaTela) return;
+  janelaNaTela = true;
   Janela.value = janela;
   aberta.value = true;
   emit('marcando', true);
 };
 const fechar = () => {
+  janelaNaTela = false;
   aberta.value = false;
   emit('marcando', false);
 };
 onBeforeUnmount(() => {
   naTela = false;
-  if (aberta.value) emit('marcando', false);
+  if (aberta.value) fechar();
 });
 </script>
 

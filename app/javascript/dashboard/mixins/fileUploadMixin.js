@@ -82,6 +82,11 @@ export default {
           directUploadWillCreateBlobWithXHR: xhr => {
             setDirectUploadAuthHeaders(xhr);
           },
+          directUploadWillStoreFileWithXHR: xhr => {
+            if (file.troca) {
+              xhr.upload.addEventListener('progress', file.troca.andou);
+            }
+          },
         }
       );
 
