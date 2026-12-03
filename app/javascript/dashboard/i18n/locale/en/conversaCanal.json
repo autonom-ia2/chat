@@ -787,6 +787,64 @@
         "PERMISSAO": "Instagram did not allow it: access to comments needs to be allowed again.",
         "SUMIU": "This comment is no longer on Instagram."
       }
+    },
+    "MARCAR": {
+      "ABRIR": "Mark up",
+      "ABRIR_NOME": "Mark up {nome}",
+      "REMOVER_NOME": "Remove {nome}",
+      "TITULO": "Mark up image",
+      "CANCELAR": "Cancel",
+      "PRONTO": "Done",
+      "SALVANDO": "Saving…",
+      "FERRAMENTA": "What to add to the image",
+      "FERRAMENTAS": {
+        "CIRCULO": "Circle",
+        "SETA": "Arrow",
+        "CANETA": "Pen",
+        "TEXTO": "Text"
+      },
+      "COR": "Color",
+      "CORES": {
+        "VERMELHO": "Red",
+        "AMARELO": "Yellow",
+        "AZUL": "Blue",
+        "PRETO": "Black"
+      },
+      "DESFAZER": "Undo",
+      "INSTRUCAO": {
+        "CIRCULO": "Drag around what you want to show.",
+        "SETA": "Drag to where the arrow should point.",
+        "CANETA": "Drag on the image to draw.",
+        "TEXTO": "Tap where the text should go.",
+        "ESCREVENDO": "Type your text. To move it, tap the image.",
+        "SALVANDO": "Saving your marks. This can take a while on a slow connection."
+      },
+      "TECLADO": {
+        "CIRCULO": "Image. Press Enter to add a circle.",
+        "SETA": "Image. Press Enter to add an arrow.",
+        "CANETA": "Image. The pen only works with a mouse or a finger. With the keyboard, use circle, arrow or text.",
+        "TEXTO": "Image. Press Enter to write a text."
+      },
+      "VIRE_O_CELULAR": "Turn your phone sideways to see a larger image.",
+      "TEXTO_CAMPO": "Text to put on the image",
+      "TEXTO_EXEMPLO": "E.g.: Click here",
+      "TEXTO_COLOCAR": "Add",
+      "AVISO": {
+        "COLOCADA": "{marca}: done. Marks on the image: {n}.",
+        "DESFEITA": "Last mark undone. Marks on the image: {n}."
+      },
+      "DESCARTAR": {
+        "TITULO": "Discard the marks?",
+        "TEXTO": "What you just did will be erased. The attachment stays as it was.",
+        "CONTINUAR": "Keep marking",
+        "CONFIRMAR": "Discard marks"
+      },
+      "FALHOU": "Could not save. Your marks are still here. Check your internet and tap Done again.",
+      "NAO_ABRIU": "Could not open this image. You can send it without marks.",
+      "MARCADA": "Marked up",
+      "PASSOU_DO_LIMITE": "With the marks, the image is over {limite} MB, the limit for this conversation. Tap Cancel, then Discard marks. The image goes back to how it was and you can send it.",
+      "GRANDE_DEMAIS": "This image is too large to mark up on this device. You can send it without marks.",
+      "FECHAR": "Close"
     }
   }
 }
