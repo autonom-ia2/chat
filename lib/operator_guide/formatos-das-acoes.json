@@ -12588,8 +12588,8 @@
     "completo": true,
     "controller": "api/v1/accounts/autonomia/invite_connections#reconnect",
     "origem": [
-      "app/controllers/api/v1/accounts/autonomia/invite_connections_controller.rb:38",
-      "app/controllers/api/v1/accounts/autonomia/invite_connections_controller.rb:55"
+      "app/controllers/api/v1/accounts/autonomia/invite_connections_controller.rb:41",
+      "app/controllers/api/v1/accounts/autonomia/invite_connections_controller.rb:53"
     ],
     "sem_corpo": true
   },
@@ -22153,8 +22153,8 @@
     "controller": "api/v1/accounts/waha_inboxes#create",
     "modelo": "Inbox",
     "origem": [
-      "app/controllers/api/v1/accounts/waha_inboxes_controller.rb:15",
-      "app/controllers/api/v1/accounts/waha_inboxes_controller.rb:121"
+      "app/controllers/api/v1/accounts/waha_inboxes_controller.rb:17",
+      "app/controllers/api/v1/accounts/waha_inboxes_controller.rb:124"
     ],
     "sem_corpo": false
   },
@@ -22162,8 +22162,17 @@
     "completo": true,
     "controller": "api/v1/accounts/waha_inboxes#reconnect",
     "origem": [
-      "app/controllers/api/v1/accounts/waha_inboxes_controller.rb:63",
-      "app/controllers/api/v1/accounts/waha_inboxes_controller.rb:85"
+      "app/controllers/api/v1/accounts/waha_inboxes_controller.rb:68",
+      "app/controllers/api/v1/accounts/waha_inboxes_controller.rb:81"
+    ],
+    "sem_corpo": true
+  },
+  "POST waha_member_connections/:inbox_id/reconnect": {
+    "completo": true,
+    "controller": "api/v1/accounts/waha_member_connections#reconnect",
+    "origem": [
+      "app/controllers/api/v1/accounts/waha_member_connections_controller.rb:10",
+      "app/controllers/api/v1/accounts/waha_member_connections_controller.rb:20"
     ],
     "sem_corpo": true
   },

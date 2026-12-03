@@ -1,0 +1,142 @@
+# O motor do WhatsApp em memória, para os testes da conexão da caixa (#3326). Segue o que o motor 2026.9.2 (GOWS) faz:
+# - gravar um App reinicia a sessão em execução, e ela mantém o login;
+# - `start` em sessão que falhou não faz nada, e `restart` liga;
+# - sem login, a sessão ligada espera um QR Code; `logout` tira o login e só religa a que estava em execução.
+class WahaMotorFalso
+  SEM_LOGIN = 'SCAN_QR_CODE'.freeze
+
+  attr_reader :chamadas, :apps
+  attr_accessor :fora, :app_nao_grava, :falha_ao_religar
+
+  def initialize
+    @sessoes = {}
+    @apps = {}
+    @chamadas = []
+  end
+
+  def criar!(sessao, app_id, status: 'WORKING', login: sessao)
+    @sessoes[sessao] = { status: status, login: login }
+    @apps[app_id] = { 'id' => app_id, 'session' => sessao, 'app' => 'chatwoot', 'enabled' => true,
+                      'config' => { 'url' => 'https://chat.example', 'outro' => { 'fica' => true } } }
+  end
+
+  def mudar!(sessao, status, login: @sessoes[sessao][:login])
+    @sessoes[sessao] = { status: status, login: login }
+  end
+
+  def ler_qr!(sessao, numero)
+    raise 'não há QR Code na tela' unless status(sessao) == SEM_LOGIN
+
+    mudar!(sessao, 'WORKING', login: numero)
+  end
+
+  def status(sessao)
+    @sessoes[sessao][:status]
+  end
+
+  def ligado?(app_id)
+    @apps[app_id]['enabled']
+  end
+
+  # O que o Waha::Client oferece.
+  def list_sessions(**)
+    chamar(:list_sessions)
+    @sessoes.keys.map { |nome| remota(nome) }
+  end
+
+  def get_session(sessao, **)
+    chamar(:get_session)
+    raise Waha::Client::NotFound.new('sem sessão', status: 404) unless @sessoes.key?(sessao)
+
+    remota(sessao)
+  end
+
+  def qr_value(sessao)
+    chamar(:qr_value)
+    { 'value' => "qr-de-#{sessao}" }
+  end
+
+  def start_session(sessao, **)
+    chamar(:start_session)
+    ligar(sessao) if status(sessao) == 'STOPPED'
+  end
+
+  def restart_session(sessao)
+    chamar(:restart_session)
+    ligar(sessao)
+  end
+
+  def logout_session(sessao)
+    chamar(:logout_session)
+    @sessoes[sessao][:login] = nil
+    ligar(sessao) unless status(sessao) == 'STOPPED'
+  end
+
+  def get_app(app_id)
+    chamar(:get_app)
+    @apps[app_id].deep_dup
+  end
+
+  def update_app(app_id, app)
+    chamar(:update_app)
+    raise Waha::Client::Error.new('painel sem resposta', status: 500) if app_nao_grava
+
+    @apps[app_id] = app.deep_dup
+    ligar(app['session']) unless status(app['session']) == 'STOPPED'
+    app
+  end
+
+  private
+
+  def chamar(nome)
+    @chamadas << nome
+    raise Waha::Client::Error, 'motor fora' if fora
+  end
+
+  def ligar(sessao)
+    return @sessoes[sessao][:status] = 'FAILED' if falha_ao_religar
+
+    @sessoes[sessao][:status] = @sessoes[sessao][:login] ? 'WORKING' : SEM_LOGIN
+  end
+
+  def remota(sessao)
+    dados = @sessoes[sessao]
+    dono = { 'id' => "#{dados[:login]}@c.us" } if dados[:login] && dados[:status] == 'WORKING'
+    { 'name' => sessao, 'status' => dados[:status], 'me' => dono }
+  end
+end
+
+# Uma caixa WAHA com a sessão e o conector no motor falso. O número é de exemplo.
+RSpec.shared_context 'with motor do whatsapp' do
+  let(:motor) { WahaMotorFalso.new }
+
+  around do |example|
+    with_modified_env(WAHA_API_URL: 'https://motor.example', WAHA_API_KEY: 'chave', WAHA_RECONEXAO_DO_MEMBRO_CONTAS: 'all',
+                      FRONTEND_URL: 'https://painel.example') { example.run }
+  end
+
+  before do
+    allow(Waha::Client).to receive(:new).and_return(motor)
+    Redis::Alfred.delete(Waha::Conexoes::Conferencia::QUEDA_GERAL)
+    Redis::Alfred.delete(Waha::Conexoes::ConferirJob::TRAVA)
+  end
+
+  def caixa_waha(account, numero: '5511900000001', nome: 'Vendas Centro', **no_motor)
+    canal = create(:channel_api, account: account,
+                                 additional_attributes: { 'provider' => 'waha', 'session' => numero, 'app_id' => "app_#{numero}" })
+    motor.criar!(numero, "app_#{numero}", **no_motor)
+    canal.inbox.tap { |inbox| inbox.update!(name: nome) }
+  end
+
+  def membro_da(inbox, **atributos)
+    create(:user, account: inbox.account, role: :agent, **atributos).tap { |user| create(:inbox_member, user: user, inbox: inbox) }
+  end
+
+  def conferir!
+    Waha::Conexoes::Conferencia.new.perform
+  end
+
+  def aberta(inbox)
+    Waha::Conexao.abertas.find_by!(inbox_id: inbox.id)
+  end
+end

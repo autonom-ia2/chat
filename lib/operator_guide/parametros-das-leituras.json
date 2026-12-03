@@ -2761,6 +2761,10 @@
     "controller": "api/v1/accounts/waha_inboxes#status",
     "parametros": []
   },
+  "waha_member_connections/:inbox_id/connection": {
+    "controller": "api/v1/accounts/waha_member_connections#connection",
+    "parametros": []
+  },
   "webhooks": {
     "controller": "api/v1/accounts/webhooks#index",
     "parametros": []

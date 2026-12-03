@@ -593,6 +593,7 @@ fora:
       - channels/twilio_channels
       - inboxes
       - waha_inboxes
+      - waha_member_connections
       - whatsapp_hybrid_connections
   - motivo: Rotas de IA, do CRM e dos agentes. Sempre fora (ADR-001 2.1); a IA como passo é nativa, na F7.
     sempre: true

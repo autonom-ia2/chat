@@ -221,6 +221,8 @@ class Autonomia::ExclusaoDaConta # rubocop:disable Metrics/ClassLength
     ['EmailReputationState', :por_conta],
     ['EmailProtectionMaintenanceRun', :por_conta],
     ['AccountEmailOauthApp', :por_conta],
+    # Períodos de conexão da caixa WAHA (#3326): ninguém aponta para eles por chave estrangeira.
+    ['Waha::Conexao', :por_conta],
     # Marca e etiquetas.
     ['BrandImportJob', :por_conta],
     ['BrandKit', :por_conta],

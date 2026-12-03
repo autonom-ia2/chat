@@ -37,6 +37,11 @@ json.provider_name resource.channel.try(:provider_name) if resource.facebook? ||
 json.waha_provider resource.channel.try(:waha_provider?) || false
 # #2211: o número do WhatsApp do celular (a tela mostra por onde a mensagem sai). Ver Waha::NumeroDoCelular.
 json.waha_phone_number Waha::NumeroDoCelular.de(resource.channel) if resource.channel.try(:waha_provider?)
+# #3326: o WhatsApp desta caixa caiu, e desde quando (nulo: nunca foi visto conectado). Ver Waha::Conexao.
+if resource.channel.try(:waha_provider?)
+  json.waha_desconectada resource.waha_conexao_aberta&.queda? || false
+  json.waha_desconectada_desde resource.waha_conexao_aberta&.desde&.to_i if resource.waha_conexao_aberta&.queda?
+end
 
 ## WebWidget Attributes
 json.allowed_domains resource.channel.try(:allowed_domains)

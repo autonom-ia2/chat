@@ -114,7 +114,7 @@ RSpec.describe 'WAHA inboxes API', type: :request do
       get path, headers: agent.create_new_auth_token, as: :json
 
       expect(response).to have_http_status(:success)
-      expect(response.parsed_body).to eq('status' => 'awaiting_scan', 'connected' => false)
+      expect(response.parsed_body).to eq('status' => 'awaiting_scan', 'connected' => false, 'reconnect_via' => nil, 'ask_names' => [])
       expect(client).not_to have_received(:qr_value)
     end
 
@@ -160,6 +160,77 @@ RSpec.describe 'WAHA inboxes API', type: :request do
       get "/api/v1/accounts/#{account.id}/waha_inboxes/#{other.id}/status", headers: admin.create_new_auth_token, as: :json
 
       expect(response).to have_http_status(:unprocessable_entity)
+    end
+  end
+
+  # #3326: quem gerencia continua como antes; o conector desligado por um membro não conta como caixa conectada.
+  describe 'conexão da caixa que caiu (#3326)' do
+    include_context 'with motor do whatsapp'
+
+    let(:numero) { '5511900000001' }
+    let(:caixa) { caixa_waha(account) }
+    let(:base) { "/api/v1/accounts/#{account.id}/waha_inboxes/#{caixa.id}" }
+
+    def status_para(pessoa)
+      get "#{base}/status", headers: pessoa.create_new_auth_token, as: :json
+      response.parsed_body
+    end
+
+    def connection
+      get "#{base}/connection", headers: admin.create_new_auth_token, as: :json
+      response.parsed_body
+    end
+
+    it 'diz a cada pessoa como ela reconecta, ou a quem pedir' do
+      caixa
+      conferir!
+      motor.mudar!(numero, 'FAILED')
+      admin.update!(name: 'Carla')
+      membro = membro_da(caixa)
+
+      expect(status_para(admin)).to include('reconnect_via' => 'gestor', 'ask_names' => [])
+      expect(status_para(membro)).to include('reconnect_via' => 'membro', 'ask_names' => [])
+      with_modified_env(WAHA_RECONEXAO_DO_MEMBRO_CONTAS: nil) do
+        expect(status_para(membro)).to include('reconnect_via' => nil, 'ask_names' => ['Carla'])
+      end
+
+      convite = { 'autonomia_invite_connection' => { 'user_id' => membro.id } }
+      caixa.channel.update!(additional_attributes: caixa.channel.additional_attributes.merge(convite))
+      expect(status_para(membro)).to include('reconnect_via' => 'convite')
+    end
+
+    it 'com o conector desligado, a caixa não aparece conectada nem mostra QR Code, e reconectar o liga de volta' do
+      caixa
+      motor.apps["app_#{numero}"]['enabled'] = false
+      Waha::Conexao.aberta_da(caixa).update!(conector_desligado_em: Time.current)
+      expect(connection).to include('status' => 'connecting', 'connected' => false, 'qr' => nil)
+      expect(status_para(admin)['status']).to eq('connecting')
+
+      post "#{base}/reconnect", headers: admin.create_new_auth_token, as: :json
+      expect(motor.ligado?("app_#{numero}")).to be(true)
+      expect(connection).to include('status' => 'awaiting_scan', 'qr' => "qr-de-#{numero}")
+    end
+
+    it 'outro número conectado: avisa, sem desconectar, e registra a volta e quem reconectou' do
+      caixa
+      conferir!
+      post "#{base}/reconnect", headers: admin.create_new_auth_token, as: :json
+      motor.ler_qr!(numero, '5521911112222')
+
+      expect(connection).to include('connected' => true, 'wrong_phone' => true, 'inbox_phone' => numero)
+      expect(motor.status(numero)).to eq('WORKING')
+      expect(Waha::Conexao.where(inbox: caixa).order(:id).first).to have_attributes(voltou_em: be_present, reconectada_por: admin)
+    end
+
+    it 'a lista de caixas diz qual WhatsApp caiu, e desde quando' do
+      caixa
+      caiu = 1.hour.ago.change(usec: 0)
+      get "/api/v1/accounts/#{account.id}/inboxes", headers: admin.create_new_auth_token, as: :json
+      expect(response.parsed_body['payload'].sole).to include('waha_desconectada' => false)
+
+      Waha::Conexao.aberta_da(caixa).update!(conectada_em: 2.hours.ago, caiu_em: caiu, confirmada_em: Time.current)
+      get "/api/v1/accounts/#{account.id}/inboxes", headers: admin.create_new_auth_token, as: :json
+      expect(response.parsed_body['payload'].sole).to include('waha_desconectada' => true, 'waha_desconectada_desde' => caiu.to_i)
     end
   end
 end
