@@ -398,8 +398,11 @@ export default {
     'currentChat.messages': {
       deep: 1,
       handler() {
+        // Medido antes de a mudança entrar na tela.
+        const naFaixaENoFim = this.seguidorDeMidia?.naFaixaENoFim();
         this.$nextTick(() => {
           if (this.seguidorDeMidia?.estaNoFim()) this.continuarNoFim();
+          else if (naFaixaENoFim) this.mostrarAUltimaDaFaixa();
         });
       },
     },
@@ -603,6 +606,12 @@ export default {
       this.conversationPanel.scrollTop = topoDaFaixa(faixa.offsetTop);
       this.seguidorDeMidia?.foiLevada(() => this.irParaAFaixa(faixa));
     },
+    // A conversa que abriu na faixa e cabia inteira cresceu. Continua sendo a faixa que manda quando a foto carregar.
+    mostrarAUltimaDaFaixa() {
+      if (this.emailNovo || !this.seguidorDeMidia.foiAteAFaixa()) return;
+      this.isProgrammaticScroll = true;
+      this.conversationPanel.scrollTop = this.conversationPanel.scrollHeight;
+    },
     esperarATela() {
       return new Promise(resolve => {
         this.$nextTick(resolve);
@@ -636,11 +645,13 @@ export default {
       const compensar =
         faixa && faixa.offsetTop < painel.scrollTop + painel.clientHeight;
       const alturaAntes = painel?.scrollHeight ?? 0;
+      const topoAntes = painel?.scrollTop ?? 0;
       this.naoLidasDaPele = faixaDispensada(marco);
       if (!compensar) return;
       await this.esperarATela();
       this.isProgrammaticScroll = true;
-      painel.scrollTop -= alturaAntes - painel.scrollHeight;
+      // A partir de onde estava: no fim da conversa, o navegador já recuou sozinho, e descontar de novo deixava a última cortada.
+      painel.scrollTop = topoAntes - (alturaAntes - painel.scrollHeight);
     },
     acompanharNovas() {
       const { messages } = this.currentChat;

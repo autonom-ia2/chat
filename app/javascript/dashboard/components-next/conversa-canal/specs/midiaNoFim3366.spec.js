@@ -1,4 +1,4 @@
-import { reactive, watch } from 'vue';
+import { nextTick, reactive, watch } from 'vue';
 import MessagesView from 'dashboard/components/widgets/conversation/MessagesView.vue';
 import { seguirMidia } from '../midiaNoFim';
 
@@ -26,6 +26,8 @@ const painelCom = altura => {
   painel.crescer = mais => {
     total += mais;
   };
+  // A mudança da lista só aumenta o painel quando o Vue redesenha, depois que a tela foi avisada.
+  painel.naProximaTela = mais => nextTick(() => painel.crescer(mais));
   painel.rolarAte = valor => {
     painel.scrollTop = valor;
     painel.dispatchEvent(new Event('scroll'));
@@ -115,6 +117,48 @@ describe('mídia que carrega na conversa (#3366)', () => {
     );
   });
 
+  it('a foto menor que o lugar dela faz o navegador recuar: a pessoa continua no fim', () => {
+    // Uma foto encolhe e a última cresce antes do aviso da rolagem.
+    painel.crescer(-100);
+    painel.scrollTop = 500;
+    painel.crescer(200);
+    painel.dispatchEvent(new Event('scroll'));
+    painel.carregar();
+    expect(aoCrescer).toHaveBeenCalledTimes(1);
+  });
+
+  it('aberta na faixa e já no fim, o clique sem rolar não muda nada; subir deixa a faixa e o fim', () => {
+    seguidor.foiLevada(() => {});
+    painel.dispatchEvent(new Event('pointerdown'));
+    painel.dispatchEvent(new Event('click'));
+    passarQuadro();
+    expect(seguidor.naFaixaENoFim()).toBe(true);
+
+    painel.rolarAte(300);
+    expect(seguidor.naFaixaENoFim()).toBe(false);
+    expect(seguidor.estaNoFim()).toBe(false);
+  });
+
+  it('aberta na faixa, o "Ler mais" também deixa a pessoa onde está', () => {
+    const voltar = vi.fn();
+    seguidor.foiLevada(voltar);
+    painel.dispatchEvent(new Event('pointerdown'));
+    painel.dispatchEvent(new Event('click'));
+    painel.crescer(900);
+    passarQuadro();
+    painel.carregar();
+    expect(voltar).not.toHaveBeenCalled();
+    expect(aoCrescer).not.toHaveBeenCalled();
+  });
+
+  it('a faixa que sai da tela não tira do fim quem estava nele', () => {
+    seguidor.foiLevada(() => {});
+    painel.dispatchEvent(new Event('pointerdown'));
+    painel.crescer(-50);
+    painel.rolarAte(550);
+    expect(seguidor.estaNoFim()).toBe(true);
+  });
+
   it('quem sobe entre o aviso da mídia e o quadro seguinte fica onde está', () => {
     const midia = document.createElement('img');
     painel.appendChild(midia);
@@ -126,8 +170,8 @@ describe('mídia que carrega na conversa (#3366)', () => {
 
   it('quem abriu um "Ler mais" no fim não é puxado pela foto que chega depois', () => {
     painel.dispatchEvent(new Event('pointerdown'));
-    painel.crescer(900);
     painel.dispatchEvent(new Event('click'));
+    painel.crescer(900);
     passarQuadro();
     painel.carregar();
     expect(aoCrescer).not.toHaveBeenCalled();
@@ -148,6 +192,7 @@ describe('mídia que carrega na conversa (#3366)', () => {
     expect(voltar).toHaveBeenCalledTimes(1);
 
     painel.dispatchEvent(new Event('wheel'));
+    painel.rolarAte(300);
     painel.carregar();
     expect(voltar).toHaveBeenCalledTimes(1);
     expect(aoCrescer).not.toHaveBeenCalled();
@@ -243,6 +288,48 @@ describe('a tela da conversa com mídia que carrega (#3366)', () => {
     expect(painel.scrollTop).toBe(150);
   });
 
+  it('depois de levada à faixa, a mensagem nova leva ao fim e a foto seguinte acompanha', async () => {
+    const { ctx, painel } = contexto();
+    await assentar();
+    ctx.seguidorDeMidia.foiLevada(() => {});
+    ctx.scrollToBottom();
+    expect(ctx.seguidorDeMidia.estaNoFim()).toBe(true);
+
+    ctx.seguidorDeMidia.foiLevada(() => {});
+    ctx.estavaPertoDoFim = true;
+    painel.crescer(400);
+    ctx.onScrollToMessage({ conversationId: 9, voltaDaConexao: true });
+    await assentar();
+    expect(painel.scrollTop).toBe(1000);
+    expect(ctx.seguidorDeMidia.estaNoFim()).toBe(true);
+  });
+
+  it('a faixa que some com a conversa no fim não deixa a última cortada', async () => {
+    const { ctx, painel } = contexto({ $nextTick: nextTick });
+    await assentar();
+    const faixa = document.createElement('li');
+    faixa.setAttribute('data-faixa-nao-lidas', '');
+    Object.defineProperty(faixa, 'offsetTop', { value: 800 });
+    painel.appendChild(faixa);
+    ctx.naoLidasDaPele = { conversaId: 9, pronta: true, primeiraNaoLida: 1 };
+    const saindo = ctx.dispensarFaixaDaPele(9);
+    // O painel encolhe, e o navegador recua a rolagem sozinho.
+    painel.crescer(-50);
+    painel.scrollTop = 550;
+    await saindo;
+
+    expect(painel.scrollTop).toBe(550);
+  });
+
+  it('a faixa que já saiu não leva a conversa a lugar nenhum', async () => {
+    const { ctx, painel } = contexto();
+    await assentar();
+    painel.rolarAte(150);
+    const faixa = document.createElement('li');
+    ctx.irParaAFaixa(faixa);
+    expect(painel.scrollTop).toBe(150);
+  });
+
   it('o botão de descer chega ao fim mesmo com a foto carregando no caminho', async () => {
     const { ctx, painel } = contexto();
     await assentar();
@@ -284,6 +371,42 @@ describe('a tela da conversa com mídia que carrega (#3366)', () => {
 
       expect(painel.scrollTop).toBe(esperado);
       expect(ctx.makeMessagesRead).not.toHaveBeenCalled();
+    });
+
+    const naFaixa = (ctx, painel, deslocamento) => {
+      const faixa = document.createElement('li');
+      Object.defineProperty(faixa, 'offsetTop', { value: deslocamento });
+      painel.appendChild(faixa);
+      ctx.irParaAFaixa(faixa);
+    };
+
+    it('aberta na faixa e já no fim, continua no fim, e a foto que carrega ainda respeita a faixa', async () => {
+      const { ctx, painel } = contexto({ $nextTick: nextTick });
+      await assentar();
+      naFaixa(ctx, painel, 800);
+      const parar = observar(ctx);
+      entrar(ctx.currentChat.messages);
+      painel.naProximaTela(200);
+      await assentar();
+      parar();
+      expect(painel.scrollTop).toBe(800);
+
+      painel.crescer(900);
+      painel.carregar();
+      expect(painel.scrollTop).toBe(744);
+    });
+
+    it('aberta na faixa, com não lidas abaixo da tela, fica na faixa', async () => {
+      const { ctx, painel } = contexto({ $nextTick: nextTick });
+      await assentar();
+      naFaixa(ctx, painel, 300);
+      const parar = observar(ctx);
+      entrar(ctx.currentChat.messages);
+      painel.naProximaTela(200);
+      await assentar();
+      parar();
+
+      expect(painel.scrollTop).toBe(244);
     });
 
     it('não tira a conversa da mensagem do link, que foi pedida na mesma hora', async () => {
