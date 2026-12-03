@@ -15,6 +15,6 @@ namespace :waha do
     next puts('  nada foi gravado; para desfazer, rode de novo com APPLY=1') unless ENV['APPLY'] == '1'
 
     contagem = Waha::Trazidas::Desfazer.new(trazida, avisar_conector: ENV['SEM_CONECTOR'] != '1').perform
-    puts "  #{contagem.map { |nome, total| "#{nome}=#{total}" }.join(' ').presence || 'nada a desfazer'}"
+    puts "  #{contagem.map { |nome, total| "#{nome}=#{total}" }.join(' ')}"
   end
 end

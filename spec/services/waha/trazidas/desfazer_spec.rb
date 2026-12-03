@@ -94,7 +94,7 @@ RSpec.describe Waha::Trazidas::Desfazer, :aggregate_failures do
     trazidas = Message.importadas(trazida.id).pluck(:id)
     trazida.reload.update!(situacao: :falhou, desfecho: 'pronta', erro: 'nao_arrumou')
 
-    expect(described_class.new(trazida).perform).to eq(mensagens: 2, conversas_apagadas: 1, contatos_apagados: 1)
+    expect(described_class.new(trazida).perform).to eq(mensagens: 2, conversas_devolvidas: 0, conversas_apagadas: 1, contatos_apagados: 1)
 
     expect(Waha::Trazidas::Retrato.de(conversa.reload)).to eq(antes)
     expect(caixa.conversations.reload).to contain_exactly(conversa)
@@ -112,7 +112,7 @@ RSpec.describe Waha::Trazidas::Desfazer, :aggregate_failures do
     Waha::Trazidas::Retrato.gravar!(outra.reload, antes.last)
     trazida.update!(situacao: :falhou, erro: 'nao_arrumou', conversas: trazida.conversas.slice(conversa.id.to_s))
 
-    expect(described_class.new(trazida).perform).to eq(mensagens: 2, conversas_devolvidas: 1)
+    expect(described_class.new(trazida).perform).to eq(mensagens: 2, conversas_devolvidas: 1, conversas_apagadas: 0, contatos_apagados: 0)
     expect([conversa, outra].map { |cada| Waha::Trazidas::Retrato.de(cada.reload) }).to eq(antes)
   end
 

@@ -236,8 +236,11 @@ RSpec.describe 'Leitores da última mensagem, depois de uma importação' do # r
     end
 
     it 'o limite por cliente continua vendo que ele espera resposta' do
-      executor = Class.new { include Autonomia::Automacao::RitmoNoExecutor }.new
-      allow(executor).to receive(:contexto).and_return(instance_double(Autonomia::Automacao::Contexto, conversa: conversa))
+      executor = Class.new do
+        include Autonomia::Automacao::RitmoNoExecutor
+        attr_accessor :contexto
+      end.new
+      executor.contexto = instance_double(Autonomia::Automacao::Contexto, conversa: conversa)
       expect(expect_igual_antes_e_depois { executor.send(:cliente_esperando_resposta?, { 'tipo' => 'mensagem' }) }).to be(true)
     end
 

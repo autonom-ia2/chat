@@ -6,6 +6,7 @@
 # Primeiro o conector esquece as mensagens: sem isso, trazer de novo responderia "já existia" para todas.
 class Waha::Trazidas::Desfazer
   LOTE = 200
+  CONTAGEM = { mensagens: 0, conversas_devolvidas: 0, conversas_apagadas: 0, contatos_apagados: 0 }.freeze
 
   class EmAndamento < StandardError; end
 
@@ -14,11 +15,11 @@ class Waha::Trazidas::Desfazer
     @avisar_conector = avisar_conector
   end
 
-  # -> { mensagens:, conversas_apagadas:, conversas_devolvidas:, contatos_apagados: }
+  # -> quantos, com as chaves de CONTAGEM
   def perform
     raise EmAndamento if @trazida.ativa?
 
-    @contagem = Hash.new(0)
+    @contagem = CONTAGEM.dup
     esquecer_no_conector if @avisar_conector
     conversas.each { |id| desfazer(id) }
     Conversations::UnreadCounts::FilteredCountInvalidator.new(@trazida.account).conversation_changed!

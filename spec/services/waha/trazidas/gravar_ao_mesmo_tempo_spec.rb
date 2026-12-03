@@ -15,6 +15,7 @@ RSpec.describe Waha::Trazidas::Gravar do
 
   after do
     pessoas = account.users.to_a
+    canal.update_columns(additional_attributes: {}) # rubocop:disable Rails/SkipsModelValidations -- apagar caixa do WAHA chama o motor
     perform_enqueued_jobs(only: ActiveRecord::DestroyAssociationAsyncJob) do
       account.conversations.destroy_all
       account.contacts.destroy_all
