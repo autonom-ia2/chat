@@ -24,6 +24,21 @@ vi.mock(
   }
 );
 
+// #3328: o envio direto sem rede; cada teste decide quando e como a subida termina.
+const subidas = vi.hoisted(() => []);
+vi.mock('activestorage', async original => ({
+  ...(await original()),
+  DirectUpload: class {
+    constructor(file) {
+      this.file = file;
+    }
+
+    create(terminou) {
+      subidas.push({ file: this.file, terminou });
+    }
+  },
+}));
+
 const CHANNELS = [
   { name: 'WhatsApp Cloud', inbox: { channel_type: 'Channel::Whatsapp' } },
   {
@@ -60,6 +75,7 @@ const buildStore = ({
   inboxes,
   isMetaMessageSendingDisabled = false,
   features = [],
+  globalConfig = {},
 }) =>
   createStore({
     state: {
@@ -92,7 +108,7 @@ const buildStore = ({
       getMessageSignature: () => '',
       getUISettings: () => ({}),
       getLastEmailInSelectedChat: () => null,
-      'globalConfig/get': () => ({}),
+      'globalConfig/get': () => globalConfig,
       'globalConfig/isMetaMessageSendingDisabled': () =>
         isMetaMessageSendingDisabled,
       'inboxes/getInbox': () => inboxId => ({
@@ -122,6 +138,7 @@ const mountWith = ({
   stubs = {},
   attachTo,
   features,
+  globalConfig,
 }) => {
   const store = buildStore({
     inbox,
@@ -131,6 +148,7 @@ const mountWith = ({
     inboxes,
     isMetaMessageSendingDisabled,
     features,
+    globalConfig,
   });
   const wrapper = shallowMount(ReplyBox, {
     global: {
@@ -1259,5 +1277,103 @@ describe('ReplyBox #2113: respondendo a uma mensagem do Instagram', () => {
     expect(citacao(wrapper).element.parentElement.classList).toContain(
       'reply-box__top'
     );
+  });
+});
+
+describe('ReplyBox #3328: anexos', () => {
+  const arquivo = (nome, tipo) => new File([nome], nome, { type: tipo });
+  const ANEXOS = [
+    arquivo('image.png', 'image/png'),
+    arquivo('foto.jpg', 'image/jpeg'),
+    arquivo('figurinha.webp', 'image/webp'),
+    arquivo('contrato.pdf', 'application/pdf'),
+  ];
+  const AUDIO = arquivo('audio.ogg', 'audio/ogg');
+  const embrulhar = file => ({
+    name: file.name,
+    type: file.type,
+    size: file.size,
+    file,
+  });
+  const esperarAnexos = (wrapper, quantos) =>
+    vi.waitFor(() => expect(wrapper.vm.attachedFiles).toHaveLength(quantos));
+  const anexar = async (wrapper, file, extras = {}) => {
+    const antes = wrapper.vm.attachedFiles.length;
+    wrapper.vm.onFileUpload({ ...embrulhar(file), ...extras });
+    await esperarAnexos(wrapper, antes + 1);
+  };
+  const anexarTodos = async wrapper => {
+    await anexar(wrapper, ANEXOS[0]);
+    await anexar(wrapper, ANEXOS[1]);
+    await anexar(wrapper, ANEXOS[2]);
+    await anexar(wrapper, ANEXOS[3]);
+    await anexar(wrapper, AUDIO, { isVoiceMessage: true });
+  };
+  const enviados = dispatch =>
+    dispatch.mock.calls
+      .filter(([acao]) => acao === 'createPendingMessageAndSend')
+      .map(([, payload]) => payload);
+
+  beforeEach(() => {
+    subidas.length = 0;
+  });
+
+  describe('sem marca, sai o mesmo arquivo, na mesma ordem', () => {
+    it.each(CHANNELS)('$name: resposta', async ({ inbox }) => {
+      const { wrapper, store } = mountWith({ inbox });
+      const dispatch = vi.spyOn(store, 'dispatch').mockResolvedValue();
+      await anexarTodos(wrapper);
+
+      wrapper.vm.confirmOnSendReply();
+
+      const arquivos = enviados(dispatch).flatMap(({ files }) => files || []);
+      [...ANEXOS, AUDIO].forEach((file, indice) =>
+        expect(arquivos[indice]).toBe(file)
+      );
+      expect(arquivos).toHaveLength(5);
+      expect(wrapper.vm.attachedFiles).toHaveLength(0);
+    });
+
+    it.each(CHANNELS)('$name: nota privada', async ({ inbox }) => {
+      const { wrapper, store } = mountWith({ inbox });
+      const dispatch = vi.spyOn(store, 'dispatch').mockResolvedValue();
+      wrapper.vm.setReplyMode(REPLY_EDITOR_MODES.NOTE);
+      await anexarTodos(wrapper);
+
+      wrapper.vm.confirmOnSendReply();
+
+      const [nota] = enviados(dispatch);
+      expect(nota.private).toBe(true);
+      expect(nota.files).toHaveLength(5);
+      [...ANEXOS, AUDIO].forEach((file, indice) =>
+        expect(nota.files[indice]).toBe(file)
+      );
+    });
+
+    it('envio direto: vai o código de cada arquivo que subiu', async () => {
+      const { wrapper } = mountWith({
+        inbox: { channel_type: 'Channel::Api' },
+        globalConfig: { directUploadsEnabled: true },
+      });
+      ANEXOS.forEach(file => wrapper.vm.onFileUpload(embrulhar(file)));
+      expect(subidas.map(({ file }) => file)).toEqual(ANEXOS);
+      subidas[0].terminou(null, { signed_id: 's0' });
+      await esperarAnexos(wrapper, 1);
+      subidas[1].terminou(null, { signed_id: 's1' });
+      await esperarAnexos(wrapper, 2);
+      expect(wrapper.vm.getMessagePayload('').files).toEqual(['s0', 's1']);
+    });
+
+    it('imagem colada vira anexo com o próprio arquivo', async () => {
+      const { wrapper } = mountWith({
+        inbox: { channel_type: 'Channel::Api' },
+      });
+      const colar = new Event('paste', { bubbles: true });
+      colar.clipboardData = { files: [ANEXOS[0]] };
+      document.dispatchEvent(colar);
+      await esperarAnexos(wrapper, 1);
+      expect(wrapper.vm.attachedFiles[0].resource.file).toBe(ANEXOS[0]);
+      wrapper.unmount();
+    });
   });
 });
