@@ -3155,6 +3155,7 @@
           "PAUSADO": "Paused"
         },
         "SEM_ACESSO": "You don't have access to the posts. Ask the account admin.",
+        "SEM_PERMISSAO": "Access to this profile still needs to be allowed. In the menu, open Grow, Your posts, to see how.",
         "SEM_REDE": {
           "TITULO": "First, connect where your posts are",
           "TEXTO": "It takes a few minutes. Then open Agents again to choose the post.",

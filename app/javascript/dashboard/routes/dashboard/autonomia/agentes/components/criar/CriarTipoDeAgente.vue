@@ -104,10 +104,12 @@ const lerPerfil = async id => {
   esquecer();
   try {
     const { data } = await SeusPostsAPI.get({ perfil: id, days: DIAS });
+    if (perfilPedido !== id) return;
     dados.value = data;
     leitura.value = 'pronto';
     procurarSozinha();
   } catch (error) {
+    if (perfilPedido !== id) return;
     leitura.value = error?.response?.status === 403 ? 'acesso' : 'erro';
   }
 };
@@ -118,8 +120,18 @@ const semLista = computed(
     leitura.value === 'erro' ||
     (leitura.value === 'pronto' && perfil.value?.posts_status !== 'ok')
 );
+const semPermissao = computed(
+  () =>
+    leitura.value === 'pronto' &&
+    [perfil.value?.status, perfil.value?.posts_status].includes(
+      'needs_permission'
+    )
+);
 const comAtualizar = computed(
-  () => !semRede.value && ['pronto', 'erro'].includes(leitura.value)
+  () =>
+    !semRede.value &&
+    !semPermissao.value &&
+    ['pronto', 'erro'].includes(leitura.value)
 );
 const procurarPosts = () =>
   semLista.value ? lerPerfil(perfilPedido) : atualizar();
@@ -251,7 +263,7 @@ const titulo = computed(() =>
         role="alert"
         class="m-0 text-sm leading-6 text-n-slate-11"
       >
-        {{ t(`${KEY}.ERRO`) }}
+        {{ t(`${KEY}.${semPermissao ? 'SEM_PERMISSAO' : 'ERRO'}`) }}
       </p>
       <p
         v-else-if="!posts.length"

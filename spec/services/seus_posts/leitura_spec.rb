@@ -284,6 +284,15 @@ RSpec.describe SeusPosts::Leitura do
       expect(leituras_na_meta).to have_been_made.twice
     end
 
+    it 'passou do nosso tempo: a lista continua, marcada, e o próximo pedido lê de novo' do
+      posts = instance_double(SeusPosts::PostsInstagram)
+      allow(posts).to receive(:perform).and_raise(Crm::MetaAds::Organico::Indisponivel.new('passou do tempo', codigo: 'tempo'))
+      allow(SeusPosts::Posts).to receive(:para).and_return(posts)
+
+      2.times { expect(leitura(atualizar: true)[:perfil]).to include(posts_status: 'ok', posts_stale: true) }
+      expect(posts).to have_received(:perform).twice
+    end
+
     it 'Meta fora: a lista continua, marcada, e insistir não chama a Meta de novo' do
       stub_request(:get, "#{ig}/me/media")
         .with(query: hash_including({}))

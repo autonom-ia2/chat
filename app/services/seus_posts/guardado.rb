@@ -6,7 +6,6 @@ module SeusPosts::Guardado
   # Depois de uma falha sem leitura boa guardada, a próxima tentativa espera um pouco (limite de uso da Meta).
   FALHA_TTL = 2.minutes
   RELEITURA = 30.seconds
-  SEM_ESPERA = [Meta::AdsGraphClient::Prazo::TEMPO, 'espera'].freeze
 
   private
 
@@ -19,13 +18,21 @@ module SeusPosts::Guardado
 
     ler_na_meta(chave, tambem, &)
   rescue Crm::MetaAds::Organico::Indisponivel => e
-    # Falha da Meta (limite de uso, fora do ar): a próxima tentativa espera, com ou sem cópia antiga para servir. O
-    # nosso teto de tempo ('tempo') não é falha da Meta, e 'espera' já é a própria espera.
-    Rails.cache.write("#{chave}:falha", true, expires_in: FALHA_TTL) unless SEM_ESPERA.include?(e.codigo)
+    marcar_falha(chave, e.codigo)
     ultima = Rails.cache.read("#{chave}:ultima")
     return ultima.merge(stale: true) if ultima
 
     raise
+  end
+
+  # Falha da Meta (limite de uso, fora do ar): a próxima tentativa espera, com ou sem cópia antiga para servir. O nosso
+  # teto de tempo ('tempo') não é falha da Meta: quem pedir `atualizar` de novo lê de novo. 'espera' já é a espera.
+  def marcar_falha(chave, codigo)
+    if codigo == Meta::AdsGraphClient::Prazo::TEMPO
+      Rails.cache.delete("#{chave}:relendo")
+    elsif codigo != 'espera'
+      Rails.cache.write("#{chave}:falha", true, expires_in: FALHA_TTL)
+    end
   end
 
   # Só o que veio ok fica guardado: "Libere…" lê de novo na próxima vez. Quem pede `tambem` guarda também outros

@@ -3155,6 +3155,7 @@
           "PAUSADO": "Pausado"
         },
         "SEM_ACESSO": "Você não tem acesso aos posts. Peça a quem administra a conta.",
+        "SEM_PERMISSAO": "Falta liberar o acesso a este perfil. No menu, abra Crescer, Seus posts, e veja como liberar.",
         "SEM_REDE": {
           "TITULO": "Primeiro, conecte onde estão os seus posts",
           "TEXTO": "Leva poucos minutos. Depois, abra Agentes de novo para escolher o post.",

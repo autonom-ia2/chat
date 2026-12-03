@@ -31,7 +31,12 @@ export function useAtualizarPosts({ dados, days }) {
         atualizar: true,
       });
       const lido = data.perfil;
-      if (lido?.posts_status !== 'ok' || lido.posts_stale) {
+      // Lista que não foi lida agora (a Meta falhou, ou outra busca ainda está em andamento) não diz se há post novo.
+      if (
+        lido?.posts_status !== 'ok' ||
+        lido.posts_stale ||
+        !lido.posts_recent
+      ) {
         achado = { tipo: 'falhou' };
       } else {
         const antes = new Set(posts.map(post => post.id));

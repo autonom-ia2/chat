@@ -178,6 +178,10 @@ describe.each(TELAS)(
         () => Promise.resolve(resposta(['a'], { posts_stale: true })),
       ],
       [
+        'outra busca está em andamento',
+        () => Promise.resolve(resposta(['a', 'b'])),
+      ],
+      [
         'o perfil não abriu',
         () =>
           Promise.resolve(
@@ -239,6 +243,39 @@ describe('#3317 · "Qual post?" de Agentes', () => {
       item => item.dataset.criarPost
     );
     expect(ids).toEqual(['pagina']);
+    wrapper.unmount();
+  });
+
+  it('a resposta atrasada de um perfil não troca a lista do escolhido depois', async () => {
+    const pagina = espera();
+    SeusPostsAPI.get
+      .mockResolvedValueOnce(recente(['a']))
+      .mockReturnValueOnce(pagina.promessa)
+      .mockResolvedValueOnce(recente(['a']));
+    const wrapper = await montarTela(CriarTipoDeAgente);
+    document.body.querySelector('[data-criar-perfil="facebook-2"]').click();
+    document.body.querySelector('[data-criar-perfil="instagram-1"]').click();
+    await flushPromises();
+    pagina.resolver(recente(['pagina']));
+    await flushPromises();
+
+    expect(document.body.querySelector('[data-criar-post="a"]')).not.toBeNull();
+    expect(
+      document.body.querySelector('[data-criar-post="pagina"]')
+    ).toBeNull();
+    wrapper.unmount();
+  });
+
+  it('perfil sem permissão diz onde liberar, sem o botão que não resolveria', async () => {
+    SeusPostsAPI.get.mockResolvedValueOnce(
+      resposta([], { posts_status: 'needs_permission' })
+    );
+    const wrapper = await montarTela(CriarTipoDeAgente);
+
+    expect(
+      document.body.querySelector('[data-criar-sem-leitura]').textContent
+    ).toContain('Falta liberar o acesso a este perfil.');
+    expect(document.body.querySelector('[data-atualizar-posts]')).toBeNull();
     wrapper.unmount();
   });
 

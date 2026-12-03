@@ -520,7 +520,7 @@ const { podeLiberar, liberar } = useLiberarAcesso({
             </p>
             <AtualizarPosts
               v-if="perfil.postsStatus === 'ok'"
-              :atualizando="atualizando"
+              :atualizando="atualizando || carregando"
               :resultado="resultado"
               @atualizar="atualizar"
             />
