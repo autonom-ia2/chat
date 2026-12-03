@@ -43,7 +43,9 @@ describe Waha::Conexoes::Reconexao do
       expect(motor.chamadas).not_to include(:logout_session, :update_app, :qr_value)
       expect(tela).to include(status: 'connected', connected: true, qr: nil, wrong_phone: false)
       expect(pedido.atual).to be_nil
-      expect(Waha::Conexao.where(inbox: caixa).order(:id).first).to have_attributes(voltou_em: be_present, reconectada_por: bruno)
+      queda = Waha::Conexao.where(inbox: caixa).order(:id).first
+      expect(queda).to have_attributes(voltou_em: be_present, reconectada_por: bruno)
+      expect(Waha::Conexoes::Textos.new(queda).sino).to start_with('Vendas Centro: reconectado por Bruno em ')
     end
 
     it 'sessão que falhou é reiniciada, porque ligar de novo não faz nada nela' do

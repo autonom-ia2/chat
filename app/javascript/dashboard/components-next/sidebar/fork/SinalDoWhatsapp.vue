@@ -6,6 +6,8 @@ import { useWhatsappCaido } from 'dashboard/components-next/conversa-canal/faixa
 
 defineProps({ ponto: { type: Boolean, default: false } });
 
+const SINAL = '!';
+
 const { t } = useI18n();
 const { temCaixaFora, soSemData } = useWhatsappCaido();
 </script>
@@ -13,15 +15,14 @@ const { temCaixaFora, soSemData } = useWhatsappCaido();
 <!-- eslint-disable-next-line vue/no-root-v-if -->
 <template>
   <!-- O ponto é só visual: quem o usa põe o aviso no nome do botão. -->
-  <!-- eslint-disable vue/no-bare-strings-in-template, @intlify/vue-i18n/no-raw-text -->
   <span
     v-if="temCaixaFora && ponto"
     aria-hidden="true"
     data-sinal="whatsapp-ponto"
     class="absolute grid text-xs font-bold leading-none rounded-full pointer-events-none place-content-center top-1 end-1 size-4 ring-2 bg-n-ruby-11 text-n-solid-1 ring-n-background"
-    >!</span
   >
-  <!-- eslint-enable vue/no-bare-strings-in-template, @intlify/vue-i18n/no-raw-text -->
+    {{ SINAL }}
+  </span>
   <span
     v-else-if="temCaixaFora"
     data-sinal="whatsapp"

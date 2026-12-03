@@ -4,7 +4,6 @@ import { toLocaleTag } from 'dashboard/components-next/CampaignJourney/localeTag
 
 const UM_DIA = 24 * 60 * 60 * 1000;
 const DIAS_DA_SEMANA = 7;
-const NS = 'CONVERSA_CANAL.WHATSAPP_CAIU.DESDE';
 
 const partes = (data, fuso, opcoes) =>
   Object.fromEntries(
@@ -31,18 +30,27 @@ export const desdeQuando = (epoch, { fuso, locale, t, agora = Date.now() }) => {
     minute: '2-digit',
     hourCycle: 'h23',
   });
-  const hora = t(`${NS}.HORA`, { h: Number(hour), m: minute });
+  const hora = t('CONVERSA_CANAL.WHATSAPP_CAIU.DESDE.HORA', {
+    h: Number(hour),
+    m: minute,
+  });
   const dias = (dia(new Date(agora), fuso) - dia(data, fuso)) / UM_DIA;
-  if (dias <= 0) return t(`${NS}.HOJE`, { hora });
-  if (dias === 1) return t(`${NS}.ONTEM`, { hora });
+  if (dias <= 0) return t('CONVERSA_CANAL.WHATSAPP_CAIU.DESDE.HOJE', { hora });
+  if (dias === 1)
+    return t('CONVERSA_CANAL.WHATSAPP_CAIU.DESDE.ONTEM', { hora });
 
   const diaLongo = new Intl.DateTimeFormat(toLocaleTag(locale), {
     timeZone: fuso,
     day: 'numeric',
     month: 'long',
   }).format(data);
-  if (dias < DIAS_DA_SEMANA) return t(`${NS}.DIA`, { dia: diaLongo, hora });
+  if (dias < DIAS_DA_SEMANA)
+    return t('CONVERSA_CANAL.WHATSAPP_CAIU.DESDE.DIA', { dia: diaLongo, hora });
 
   const semanas = Math.floor(dias / DIAS_DA_SEMANA);
-  return t(`${NS}.SEMANAS`, { dia: diaLongo, n: semanas }, semanas);
+  return t(
+    'CONVERSA_CANAL.WHATSAPP_CAIU.DESDE.SEMANAS',
+    { dia: diaLongo, n: semanas },
+    semanas
+  );
 };
