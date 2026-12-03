@@ -67,6 +67,7 @@ RSpec.describe Crm::FollowUps::ServiceReminderScheduler do
     expect(schedule(card)).to eq(1)
 
     card.contact.update!(custom_attributes: { 'waha_whatsapp_chat_id' => '120363000000000000@g.us' })
+    card.update!(next_follow_up_at: reminders(card).sole.due_at)
 
     2.times { expect(schedule(card)).to eq(0) }
     expect(reminders(card).sole).to be_canceled

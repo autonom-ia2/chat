@@ -64,6 +64,7 @@ const usedTouches = computed(() => {
 const isSpent = computed(() => state.value?.spent === true);
 const stoppedReason = computed(() => state.value?.stopped_reason || null);
 const isOptedOut = computed(() => stoppedReason.value === 'opt_out');
+const isGroup = computed(() => stoppedReason.value === 'whatsapp_group');
 const contact = computed(() => props.card?.contact || null);
 const isContactDisabled = computed(
   () =>
@@ -77,7 +78,7 @@ const statusText = computed(() => {
   const reason = stoppedReason.value;
   // Parou porque o contato saiu do follow-up de IA, inclusive por "Este contato é" (#2084).
   if (reason === 'contact_disabled') return label('STATUS_CONTACT_DISABLED');
-  if (reason === 'whatsapp_group') return label('STATUS_GROUP');
+  if (isGroup.value) return label('STATUS_GROUP');
   if (reason === 'opt_out') return label('STATUS_OPT_OUT');
   if (reason === 'replied') return label('STATUS_REPLIED');
   if (reason === 'conversation_closed') return label('STATUS_CLOSED');
@@ -239,6 +240,14 @@ const onResetClick = () => {
       >
         <span class="i-lucide-hand size-3.5 shrink-0" />
         <span>{{ label('OPT_OUT_HINT') }}</span>
+      </p>
+
+      <p
+        v-if="isGroup"
+        class="mb-0 flex items-center gap-1.5 text-xs text-n-slate-11"
+      >
+        <span class="i-lucide-users size-3.5 shrink-0" />
+        <span>{{ label('GROUP_HINT') }}</span>
       </p>
 
       <label

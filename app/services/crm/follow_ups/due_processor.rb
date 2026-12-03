@@ -128,7 +128,7 @@ class Crm::FollowUps::DueProcessor
 
   def cancelar_lembrete_em_grupo(follow_up)
     Crm::FollowUps::LembreteEmGrupo.cancelar(follow_up, now: @now)
-    finalize_follow_up(follow_up)
+    Crm::Cards::Broadcaster.broadcast(follow_up.card, Events::Types::CRM_CARD_UPDATED)
   end
 
   # Lembrete de Atender que deixou de valer (card fechou, mudou de etapa, vencimento ou interruptor mudou) não sai.

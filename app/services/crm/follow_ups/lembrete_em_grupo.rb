@@ -6,10 +6,16 @@ class Crm::FollowUps::LembreteEmGrupo
 
   def self.cancelar(follow_up, now:)
     follow_up.update!(status: :canceled, canceled_at: now, metadata: follow_up.metadata.merge('canceled_reason' => MOTIVO))
+    Crm::FollowUps::CardNextDueUpdater.update(follow_up.card, validar: false)
+    # Depois de soltar o card: a atividade aponta para a conversa, e a sincronização trava a conversa antes do card.
+    ActiveRecord.after_all_transactions_commit { registrar(follow_up) }
+  end
+
+  def self.registrar(follow_up)
     Crm::ActivityLogger.new(
       card: follow_up.card, actor: nil, event_type: 'follow_up_canceled', conversation: follow_up.conversation,
       payload: { follow_up_id: follow_up.id, title: follow_up.title, reason: MOTIVO, due_at: follow_up.due_at&.iso8601 }
     ).perform
-    Crm::FollowUps::CardNextDueUpdater.update(follow_up.card, validar: false)
   end
+  private_class_method :registrar
 end

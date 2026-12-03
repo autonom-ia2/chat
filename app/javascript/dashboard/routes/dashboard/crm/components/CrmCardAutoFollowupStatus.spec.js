@@ -128,5 +128,8 @@ it('says the AI does not write in a WhatsApp group when the cadence stopped ther
   expect(wrapper.text()).toContain(
     'CRM_KANBAN.DRAWER.AUTO_FOLLOWUP.STATUS_GROUP'
   );
+  expect(wrapper.text()).toContain(
+    'CRM_KANBAN.DRAWER.AUTO_FOLLOWUP.GROUP_HINT'
+  );
   wrapper.unmount();
 });
