@@ -65,3 +65,40 @@ O roteador (`Webhooks::InstagramEventsJob#enqueue_comment`, #2200) chama
   evento saiu; em qualquer outro desfecho (sem resultado, eco, erro, desligamento do Sidekiq) ela é solta.
 
 O `value` completo antigo ainda é aceito até o fim da transição (#2291, prazo 15/11/2026).
+
+## Privado com botão e "só para quem segue" (#3306)
+
+Seguir é sempre escolha do dono, por post ou anúncio: convidar (o recomendado), só mandar para quem segue, ou não pedir. O
+Instagram não aprova exigir que a pessoa siga para receber; a tela avisa isso quando o dono escolhe.
+
+**O botão** é a mensagem de modelo da Meta (`template`, até 3 botões, 640 letras, 20 no nome do botão). Se ela recusar o
+modelo no primeiro privado, o mesmo texto sai sem botão:
+
+- com arquivo ou link, os endereços vão por extenso na mensagem. Se não couber em 1000 bytes, o convite sai primeiro; se
+  ainda assim não couber, vale a recusa, e o comentário fica com a equipe;
+- no caminho de quem segue, o texto pede que a pessoa responda, e qualquer resposta vale como o toque. Nada lê o que ela diz.
+
+**O caminho** (`crm_meta_ads_comment_paths`, uma linha por pessoa e cuidado; `ComentariosIa::Caminho` e `Toque`):
+
+| O que aconteceu | O que a pessoa recebe |
+|---|---|
+| Pediu no comentário | a primeira mensagem, com o botão |
+| Tocou e segue | o arquivo e a mensagem do dono, com o link |
+| Tocou e não segue | o pedido para seguir, com o botão "Já sigo" |
+| Tocou de novo sem seguir | "ainda não vi você", com o botão, quantas vezes tocar |
+| A Meta respondeu sem dizer se segue | a mensagem do dono |
+| A Meta está fora do ar | "não consegui conferir agora", com o botão |
+| A entrega não saiu | a conversa abre e vai à equipe, uma vez; um novo toque manda o que faltou |
+
+- O toque chega no webhook `messaging_postbacks`, que o app já assina, com o id do caminho assinado por nós e conferido contra
+  a caixa e a pessoa. Ele entra na conversa como atividade: o agente da caixa, o robô e as automações não respondem por cima.
+- O mesmo toque não é atendido duas vezes (id da Meta), e dois ao mesmo tempo viram um. Quem já recebeu não recebe de novo.
+- Cuidado pausado, sem o privado ou sem a flag: o toque vira mensagem comum, para nada sumir.
+- Para saber quem segue, a leitura é `is_user_follow_business` no perfil da pessoa, que a Meta só libera depois de ela falar
+  com a caixa (o toque ou a resposta).
+
+**O que só um envio de verdade prova:** a Meta aceitar o modelo com botão no primeiro privado do Instagram, e o arquivo
+aparecer dentro da conversa.
+
+**Se uma pessoa disser que tocou e nada veio:** abrir a conversa dela na caixa. O toque está lá como atividade; se a Meta
+recusou a entrega, a linha seguinte diz, e a conversa está aberta com a equipe.
