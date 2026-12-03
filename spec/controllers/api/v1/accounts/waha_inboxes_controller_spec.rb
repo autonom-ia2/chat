@@ -272,20 +272,29 @@ RSpec.describe 'WAHA inboxes API', type: :request do
       expect(response.parsed_body).to include('status' => 'awaiting_scan', 'qr' => 'qr-de-5511900000002')
     end
 
-    it 'duas caixas que dividem a sessão, cada uma com o conector dela, inclusive de contas diferentes: as duas reconectam' do
-      irma = caixa_irma(caixa, nome: 'Vendas Antiga')
-      outra_conta = create(:channel_api, account: create(:account),
-                                         additional_attributes: { 'provider' => 'waha', 'session' => numero, 'app_id' => 'app_tres' }).inbox
-      motor.criar_app!('app_tres', numero, outra_conta)
+    # O motor só aceita um conector por sessão: a caixa antiga usa a sessão com o conector da nova.
+    it 'duas caixas da conta na mesma sessão, com o conector de só uma ou de cada uma: as duas reconectam' do
+      irma = caixa_irma(caixa, nome: 'Vendas Nova')
 
-      [caixa, irma, outra_conta].each do |inbox|
-        pessoa = create(:user, account: inbox.account, role: :administrator)
-        endereco = "/api/v1/accounts/#{inbox.account_id}/waha_inboxes/#{inbox.id}"
-        post "#{endereco}/reconnect", headers: pessoa.create_new_auth_token, as: :json
-        expect(response).to have_http_status(:success)
-        get "#{endereco}/connection", headers: pessoa.create_new_auth_token, as: :json
-        expect(response.parsed_body).to include('status' => 'awaiting_scan', 'qr' => "qr-de-#{numero}")
+      2.times do
+        [caixa, irma].each do |inbox|
+          endereco = "/api/v1/accounts/#{account.id}/waha_inboxes/#{inbox.id}"
+          post "#{endereco}/reconnect", headers: admin.create_new_auth_token, as: :json
+          expect(response).to have_http_status(:success)
+          get "#{endereco}/connection", headers: admin.create_new_auth_token, as: :json
+          expect(response.parsed_body).to include('status' => 'awaiting_scan', 'qr' => "qr-de-#{numero}")
+        end
+        motor.apps.delete("app_#{numero}")
       end
+    end
+
+    it 'sessão do WhatsApp Híbrido gravada numa caixa do WhatsApp API: não confere' do
+      caixa
+      motor.apps.clear
+      oficial = create(:channel_whatsapp, account: account, provider: 'whatsapp_cloud', sync_templates: false, validate_provider_config: false).inbox
+      WhatsappHybrid::Connection.create!(account: account, inbox: oficial, session_name: numero)
+
+      expect(connection).to include('status' => 'blocked', 'qr' => nil)
     end
 
     it 'caixa antiga continua reconectando: conector com outro id, com o endereço antigo do painel, ou sem conector' do

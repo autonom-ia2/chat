@@ -117,16 +117,16 @@ Criar a caixa e fazer a primeira conexão continua só de quem já podia. A caix
 - Caixa sem conector no motor: o pedido do membro é recusado antes de qualquer mudança, e quem gerencia não fica preso.
 - Antes de agir, o servidor confere no motor a configuração da caixa (`Waha::Conexoes::SessaoDaCaixa`, #3349):
   - Membro: o conector registrado na caixa está na sessão dela, aponta para ela e é o único ligado ali. Vale antes até de religar a sessão.
-  - Administrador e convidado: só são recusados quando a sessão tem conectores e nenhum é desta caixa. A caixa que divide a sessão tem o conector dela e segue como antes.
+  - Administrador e convidado: só são recusados quando o conector da sessão não é desta caixa nem de outra da mesma conta que divide a sessão, ou quando a sessão é do WhatsApp Híbrido. O motor só aceita um conector por sessão: a caixa antiga usa a sessão com o conector da nova, e as duas continuam reconectando. Sem nenhum conector, segue como antes.
   - Recusado: nada muda no motor, o QR Code não aparece, a tela diz para pedir ajuda, e o log guarda só o id da caixa.
-  - Ao apagar a caixa, só sai do motor o que é dela. Sem resposta do motor, nada é apagado lá.
+  - Ao apagar a caixa, só sai do motor o que é dela: o conector de outra caixa não conta. Sem resposta do motor, nada é apagado lá.
   - A lista da caixa não faz essa conferência: ela só mostra o estado, e cada abertura seria mais uma consulta ao motor.
 - "Preparando" ou "Conectando" por mais de 90 segundos: a tela diz o que fazer e dá o botão de novo.
 - Mensagem que chega ao celular entre conectar e o conector religar pode não entrar no painel. Nenhuma tela promete o contrário: a de sucesso diz "Confira no celular o que chegou enquanto estava desconectado". A etapa 5 recupera.
 - Administrador e convidado com número diferente veem um aviso com os dois números. O sistema não desconecta nada, porque trocar o número é permitido a eles. O botão "Conectar o celular certo" é escolha da pessoa.
 
 **Uma tela só de conexão.** Hoje a tela do convite mostra um carregando sem fim quando a sessão está parada.
-Agora as três telas usam a mesma `ConnectionPage.vue`, que recebe em `api` a API do convite ou a do membro. Os estados são os mesmos: verificando, começo, preparando, QR Code, conectando, conectou, venceu, não deu, celular errado e motor sem resposta.
+Agora as três telas usam a mesma `ConnectionPage.vue`, que recebe em `api` a API do convite ou a do membro. Os estados são os mesmos: verificando, começo, preparando, QR Code, conectando, conectou, venceu, não deu, celular errado, configuração que não confere e motor sem resposta.
 - O item do menu do perfil passa a se chamar "Conexão do WhatsApp".
 - A tela do convite recebe o número da caixa no endereço. Hoje ela abre sempre a primeira caixa do convite, e quem tem duas pode abrir a errada.
 - No celular, a tela avisa que o QR Code não pode ser lido pelo mesmo aparelho.
@@ -170,6 +170,7 @@ Na lista geral de conversas entra uma faixa curta por caixa, até duas. Com trê
 | Tela, preparando | **Preparando o QR Code** / Leva alguns segundos. Deixe o WhatsApp do celular aberto em Aparelhos conectados. |
 | Tela, venceu | **O QR Code venceu** / O tempo para ler acabou. Deixe o WhatsApp do celular aberto em Aparelhos conectados e toque no botão. / [Mostrar outro QR Code] |
 | Tela, não deu | Não deu para mostrar o QR Code agora. Espere um minuto e toque de novo. Se falhar outra vez, toque em Ajuda, no menu. |
+| Tela, configuração que não confere | **Não dá para conectar esta caixa por aqui** / O WhatsApp gravado nesta caixa precisa ser conferido pela nossa equipe. Toque em Ajuda, no menu, e diga o nome da caixa: Vendas Centro. / Sem botão, e a tela para de consultar |
 | Tela, motor sem resposta | **Não deu para ver a conexão agora** / Estamos tentando de novo sozinhos. Se não mudar em alguns minutos, toque em Ajuda, no menu. |
 | Tela, conectou | **Pronto, o WhatsApp conectou** / As mensagens novas já aparecem aqui. Confira no celular o que chegou enquanto estava desconectado. / [Ver as conversas] |
 | Tela, conectando | **Conectando** / Leva alguns segundos. Deixe o WhatsApp do celular aberto. |

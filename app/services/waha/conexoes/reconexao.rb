@@ -52,6 +52,10 @@ class Waha::Conexoes::Reconexao
   def avancar!(pedido_id)
     com_trava { passo!(ler_sessao) if andando?(pedido_id) }
     andando?(pedido_id)
+  rescue Waha::Conexoes::SessaoDaCaixa::NaoConfere
+    # Tentar de novo não muda nada: o pedido para, e o próximo toque diz o motivo.
+    @pedido.encerrar!
+    false
   end
 
   # A linha com o conector desligado, com ou sem pedido em andamento. Ninguém leu o QR Code: fica como está.

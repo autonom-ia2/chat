@@ -11,8 +11,22 @@ class Waha::Conexoes::PorQuemGerencia
     @sessao = inbox.channel.additional_attributes.to_h['session']
   end
 
+  # A recusa não mexe no pedido do membro que estiver em andamento.
   def reconectar!(user)
     Waha::Conexoes::SessaoDaCaixa.new(@inbox.channel, client: @client).conferir!
+    assumir!(user)
+  end
+
+  # O que a tela mostra com a caixa conectada, e o registro da volta sem esperar a rotina.
+  def conectou!(remota)
+    @pedido.encerrar!
+    Waha::Conexao.aberta_da(@inbox).conectada!
+    { wrong_phone: Waha::Conexoes::NumeroTrocado.registrar!(@inbox.id, remota['me'], @sessao), inbox_phone: @sessao }
+  end
+
+  private
+
+  def assumir!(user)
     @pedido.abrir!(Pedido::GESTOR)
     conexao = Waha::Conexao.aberta_da(@inbox)
     Waha::Conexoes::Conector.new(conexao, client: @client).ligar! if conexao.conector_desligado_em
@@ -21,12 +35,5 @@ class Waha::Conexoes::PorQuemGerencia
   rescue StandardError
     @pedido.encerrar!
     raise
-  end
-
-  # O que a tela mostra com a caixa conectada, e o registro da volta sem esperar a rotina.
-  def conectou!(remota)
-    @pedido.encerrar!
-    Waha::Conexao.aberta_da(@inbox).conectada!
-    { wrong_phone: Waha::Conexoes::NumeroTrocado.registrar!(@inbox.id, remota['me'], @sessao), inbox_phone: @sessao }
   end
 end

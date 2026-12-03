@@ -118,10 +118,14 @@ describe Waha::Conexoes::Reconexao do
 
     def recusado_sem_mexer!
       motor.chamadas.clear
-      expect { pedir! }.to raise_error(described_class::Recusa, 'connector_mismatch')
+      recusado!
       expect(motor.chamadas & %i[update_app logout_session restart_session start_session qr_value]).to be_empty
       expect(aberta(caixa)).to have_attributes(conector_desligado_em: nil, reconectada_por: nil)
       expect(pedido.atual).to be_nil
+    end
+
+    def recusado!
+      expect { pedir! }.to raise_error(described_class::Recusa, 'connector_mismatch')
     end
 
     it 'o conector registrado é de outra sessão: nem religa nem mostra QR Code, e o conector da outra caixa não muda' do
@@ -157,10 +161,11 @@ describe Waha::Conexoes::Reconexao do
       motor.mudar!(numero, 'STOPPED', login: nil)
       pedir!
       registrar_app!(app_da_outra)
-      passo!
 
+      expect { passo! }.not_to have_enqueued_job(Waha::Conexoes::AcompanharReconexaoJob)
       expect(motor.chamadas).not_to include(:update_app, :logout_session)
-      expect(tela).to include(status: 'connecting', qr: nil)
+      expect(tela).to include(status: 'disconnected', qr: nil)
+      recusado!
     end
 
     it 'na hora de ligar de volta, o conector de outra caixa não é ligado' do
@@ -172,8 +177,18 @@ describe Waha::Conexoes::Reconexao do
       passo!
 
       expect(motor.ligado?(app_da_outra)).to be(false)
-      expect(tela).to include(status: 'connecting', connected: false)
+      expect(tela).to include(status: 'disconnected', connected: false)
       expect(aberta(caixa).conector_desligado_em).to be_present
+    end
+
+    it 'quem gerencia tentou e o motor não respondeu na conferência: o pedido do membro continua' do
+      mostrar_qr!
+      id = pedido.atual['id']
+      allow(motor).to receive(:list_apps).and_raise(Waha::Client::Error, 'x')
+      expect { Waha::Conexoes::PorQuemGerencia.new(caixa).reconectar!(bruno) }.to raise_error(Waha::Client::Error)
+
+      expect(pedido.atual['id']).to eq(id)
+      expect(tela[:status]).to eq('awaiting_scan')
     end
 
     it 'o log leva só o id da caixa' do

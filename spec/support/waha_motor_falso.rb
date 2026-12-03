@@ -141,7 +141,7 @@ RSpec.shared_context 'with motor do whatsapp' do
     canal.inbox.tap { |inbox| inbox.update!(name: nome) }
   end
 
-  # Outra caixa na mesma sessão, com o conector dela.
+  # Outra caixa na mesma sessão, com o conector dela. O motor de hoje só aceita um por sessão: os dois juntos são de antes disso.
   def caixa_irma(inbox, nome:)
     sessao = inbox.channel.additional_attributes['session']
     canal = create(:channel_api, account: inbox.account,
