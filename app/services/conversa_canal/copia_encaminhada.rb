@@ -88,10 +88,15 @@ class ConversaCanal::CopiaEncaminhada
   end
 
   # Mandada pelo celular (#1941): o eco antigo do WAHA comum foi gravado com o prefixo do conector; ele não vai junto.
+  # Recebida em grupo (#3355): vai só o que a pessoa escreveu, sem o nome, o código e o telefone de quem falou.
   def texto
-    return @mensagem.content unless atributos['external_echo'].present? && @mensagem.content.to_s.start_with?(Waha::EcoDoCelular::PREFIXO)
+    return Waha::EcoDoCelular.sem_prefixo(@mensagem.content).presence if eco_com_prefixo?
 
-    Waha::EcoDoCelular.sem_prefixo(@mensagem.content).presence
+    Waha::QuemFalouNoGrupo.sem_quem_falou(@mensagem)
+  end
+
+  def eco_com_prefixo?
+    atributos['external_echo'].present? && @mensagem.content.to_s.start_with?(Waha::EcoDoCelular::PREFIXO)
   end
 
   def arquivos_guardados
