@@ -31,8 +31,8 @@ export const marcacaoNoCursor = (estado, rotulos) => {
   );
 };
 
-// `rotulos()`: os nomes escolhidos nesta conversa ("@Ana Souza").
-export const corNoCampo = rotulos =>
+// `rotulos()`: os nomes escolhidos nesta conversa ("@Ana Souza"). `aoDigitar`: o handleTextInput do campo.
+export const corNoCampo = (rotulos, aoDigitar) =>
   new Plugin({
     key: new PluginKey('marcarNoGrupo'),
     // Negrito colado no nome tira a marcação no WhatsApp: o trecho azul fica sem formatação.
@@ -45,6 +45,7 @@ export const corNoCampo = rotulos =>
       return tr.docChanged ? tr : null;
     },
     props: {
+      handleTextInput: aoDigitar,
       handleKeyDown(view, evento) {
         // Com Cmd, Ctrl ou Option, o navegador apaga a palavra ou a linha, como sempre.
         if (evento.key !== 'Backspace') return false;

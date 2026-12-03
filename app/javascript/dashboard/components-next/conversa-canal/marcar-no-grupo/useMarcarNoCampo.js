@@ -22,6 +22,24 @@ export const useMarcarNoCampo = ({
     () => aberta.value && !privada() && Boolean(grupo()) && arrobaNova.value
   );
 
+  // A lista não abriu, ou foi fechada, e o @ ficou no campo: outro @ logo depois dele tenta de novo, em vez de virar "@@".
+  const reabrir = (view, de, ate, digitado) => {
+    const inicio = gatilho.value?.from;
+    const deNovo =
+      digitado === '@' &&
+      !aberta.value &&
+      !privada() &&
+      Boolean(grupo()) &&
+      de === inicio + 1 &&
+      ate === de &&
+      view.state.doc.textBetween(inicio, de) === '@';
+    if (!deNovo) return false;
+    termo.value = '';
+    arrobaNova.value = true;
+    aberta.value = true;
+    return true;
+  };
+
   const trocarGatilho = texto => {
     const view = editor();
     const { state } = view;
@@ -34,7 +52,7 @@ export const useMarcarNoCampo = ({
 
   return {
     mostrarPessoas,
-    plugin: corNoCampo(rotulos),
+    plugin: corNoCampo(rotulos, reabrir),
     conferirCursor: view => {
       arrobaNova.value =
         view.state.selection.from === gatilho.value.from + 1 &&

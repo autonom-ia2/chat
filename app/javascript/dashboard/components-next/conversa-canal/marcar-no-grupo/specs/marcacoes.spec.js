@@ -89,8 +89,8 @@ describe('filtrarPessoas', () => {
     expect(achar('zeca')).toEqual([]);
   });
 
-  it('número no meio de um texto não procura no telefone', () => {
-    expect(['0h', 'carlos 0', '0 horas'].map(achar)).toEqual([[], [], []]);
+  it('número no meio de um texto, ou curto, não procura no telefone', () => {
+    expect(['0h', 'carlos 0', '00', '0 0'].flatMap(achar)).toEqual([]);
     expect(achar('+55 (11) 90000-0002')).toEqual(['Carlos Ana']);
   });
 });

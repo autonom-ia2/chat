@@ -16,12 +16,13 @@ Regras da lista:
 - O número da própria caixa fica fora.
 - Nome repetido no grupo entra na mensagem com o fim do telefone: `@Ana Souza (final 1582)`.
 - Se ainda assim dois rótulos ficariam iguais (mesmo nome, sem telefone ou com o mesmo final), o segundo leva um número: `@Ana (2)`. Sem isso, só uma das pessoas seria avisada.
-- A busca só olha o telefone quando o que foi digitado parece um telefone. `10h` procura no nome.
+- A busca só olha o telefone quando o que foi digitado parece um telefone, com 4 números ou mais. `10` e `10h` procuram no nome.
 - O que foi digitado na busca nunca se perde. Fechou sem escolher, volta para a mensagem.
 - Ninguém encontrado e a pessoa digitou espaço: a lista sai da frente.
 - Não carregou em 8 segundos, ou deu erro: a lista sai da frente e uma linha avisa que a mensagem vai sem marcar ninguém.
 - Enter com a lista ainda carregando fecha a lista e devolve o texto. O Enter seguinte envia.
-- Só um `@` recém-digitado abre a lista. Um `@palavra` que já estava no texto não abre.
+- A lista abre com o cursor logo depois do `@`. Um `@palavra` que já estava no texto não abre ao voltar à conversa. Um `@` sozinho no fim do rascunho abre.
+- Se o `@` ficou no campo sem marcar ninguém, digitar `@` de novo reabre a lista, em vez de virar `@@`.
 - Com a lista aberta, o primeiro toque fora dela só a fecha, inclusive no botão de enviar.
 - Apagar dentro ou no fim de um nome azul tira a marcação inteira.
 

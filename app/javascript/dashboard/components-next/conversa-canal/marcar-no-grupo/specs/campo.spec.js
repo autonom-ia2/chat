@@ -116,6 +116,29 @@ describe('marcar no campo', () => {
     expect(campo.mostrarPessoas.value).toBe(false);
   });
 
+  it('com o @ que sobrou no campo, outro @ reabre a lista em vez de virar @@', () => {
+    const digitar = letra => {
+      const { from } = view.state.selection;
+      return view.someProp('handleTextInput', ouvir =>
+        ouvir(view, from, from, letra)
+      );
+    };
+    abrir('oi');
+    digitarArroba();
+    expect(digitar('@')).toBeFalsy();
+
+    campo.fecharPessoas('');
+    expect(campo.mostrarPessoas.value).toBe(false);
+    expect(digitar('a')).toBeFalsy();
+    expect(digitar('@')).toBe(true);
+    expect(campo.mostrarPessoas.value).toBe(true);
+    expect(texto().trim()).toBe('oi @');
+
+    campo.fecharPessoas('');
+    privada = true;
+    expect(digitar('@')).toBeFalsy();
+  });
+
   it('um @palavra que já estava no texto não abre a lista', () => {
     abrir('oi');
     digitarArroba('lojaaurora');
