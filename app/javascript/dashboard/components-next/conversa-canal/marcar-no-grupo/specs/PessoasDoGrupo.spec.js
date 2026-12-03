@@ -115,6 +115,28 @@ describe('PessoasDoGrupo', () => {
     expect(tela.emitted('close')).toEqual([['zeca ']]);
   });
 
+  it.each(['+55 11 90000-0002', '(11) 90000-0002', '11 90000 0002'])(
+    'telefone digitado letra por letra acha a pessoa: %s',
+    async numero => {
+      abrir();
+      for (let fim = 1; fim <= numero.length; fim += 1)
+        // eslint-disable-next-line no-await-in-loop
+        await buscar(numero.slice(0, fim));
+
+      expect(tela.emitted('close')).toBeUndefined();
+      expect(lista().textContent).toContain('Bruno Lima');
+      expect(lista().textContent).not.toContain('Ana Souza');
+    }
+  );
+
+  it('"10 horas" não é telefone: o espaço seguinte segue a frase', async () => {
+    abrir();
+    await buscar('10 ');
+    expect(tela.emitted('close')).toBeUndefined();
+    await buscar('10 horas ');
+    expect(tela.emitted('close')).toEqual([['10 horas ']]);
+  });
+
   it('o primeiro toque fora só fecha a lista, inclusive no botão de enviar', async () => {
     const enviar = vi.fn();
     const botao = document.createElement('button');

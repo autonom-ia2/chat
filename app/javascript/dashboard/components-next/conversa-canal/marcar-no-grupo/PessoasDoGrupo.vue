@@ -4,7 +4,7 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import Avatar from 'next/avatar/Avatar.vue';
 import CaretAnchoredPicker from 'dashboard/components-next/preview-picker/CaretAnchoredPicker.vue';
-import { filtrarPessoas } from './marcacoes';
+import { filtrarPessoas, pareceTelefone } from './marcacoes';
 
 const props = defineProps({
   // O de useMarcarNoGrupo.
@@ -95,9 +95,10 @@ watch(
   () => props.grupo.falhou,
   falhou => falhou && fechar()
 );
-// Ninguém com esse nome e a pessoa seguiu a frase: não era para marcar.
+// Ninguém com esse nome e a pessoa seguiu a frase: não era para marcar. O espaço no meio de um telefone não conta.
 watch(
-  () => ninguem.value && busca.value.endsWith(' '),
+  () =>
+    ninguem.value && busca.value.endsWith(' ') && !pareceTelefone(busca.value),
   seguiu => seguiu && fechar()
 );
 </script>

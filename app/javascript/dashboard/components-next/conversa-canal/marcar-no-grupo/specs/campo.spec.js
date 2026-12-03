@@ -116,13 +116,14 @@ describe('marcar no campo', () => {
     expect(campo.mostrarPessoas.value).toBe(false);
   });
 
+  const digitar = letra => {
+    const { from } = view.state.selection;
+    return view.someProp('handleTextInput', ouvir =>
+      ouvir(view, from, from, letra)
+    );
+  };
+
   it('com o @ que sobrou no campo, outro @ reabre a lista em vez de virar @@', () => {
-    const digitar = letra => {
-      const { from } = view.state.selection;
-      return view.someProp('handleTextInput', ouvir =>
-        ouvir(view, from, from, letra)
-      );
-    };
     abrir('oi');
     digitarArroba();
     expect(digitar('@')).toBeFalsy();
@@ -137,6 +138,30 @@ describe('marcar no campo', () => {
     campo.fecharPessoas('');
     privada = true;
     expect(digitar('@')).toBeFalsy();
+  });
+
+  it('ao reabrir, a palavra que já estava depois do @ fica', () => {
+    abrir('oi @Marcos');
+    const depoisDoArroba = Selection.near(view.state.doc.resolve(5));
+    view.dispatch(view.state.tr.setSelection(depoisDoArroba));
+    gatilho.value = { from: 4, to: 11 };
+    termo.value = 'Marcos';
+
+    expect(digitar('@')).toBe(true);
+    campo.fecharPessoas('joana ');
+    expect(texto()).toBe('oi @joana Marcos');
+  });
+
+  it('o @ que sobrou de um @palavra apagado também reabre', () => {
+    abrir('oi');
+    digitarArroba('joa');
+    expect(campo.mostrarPessoas.value).toBe(false);
+    const { from } = view.state.selection;
+    view.dispatch(view.state.tr.delete(from - 3, from));
+    gatilho.value = { from: gatilho.value.from, to: from - 3 };
+
+    expect(digitar('@')).toBe(true);
+    expect(campo.mostrarPessoas.value).toBe(true);
   });
 
   it('um @palavra que já estava no texto não abre a lista', () => {

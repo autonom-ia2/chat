@@ -78,13 +78,15 @@ const posto = (nome, procurado) => {
 
 const ehNumero = letra => letra >= '0' && letra <= '9';
 
-// "0000-0002" procura no telefone; "10", "10h" e "Carlos 2" só no nome.
-const telefoneProcurado = busca => {
-  const digitos = soDigitosDoTelefone(busca);
-  const ehTelefone = [...busca].every(
+export const pareceTelefone = busca =>
+  [...busca].every(
     letra => ehNumero(letra) || SINAIS_DO_TELEFONE.includes(letra)
   );
-  return ehTelefone && digitos.length >= DIGITOS_DO_FINAL ? digitos : '';
+
+// "0000-0002" procura no telefone; "10", "10h" e "Carlos 2" só no nome.
+const telefoneProcurado = busca => {
+  const digitos = pareceTelefone(busca) ? soDigitosDoTelefone(busca) : '';
+  return digitos.length >= DIGITOS_DO_FINAL ? digitos : '';
 };
 
 export const filtrarPessoas = (pessoas, busca) => {

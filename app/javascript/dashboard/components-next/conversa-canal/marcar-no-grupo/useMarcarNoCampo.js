@@ -27,13 +27,16 @@ export const useMarcarNoCampo = ({
     const inicio = gatilho.value?.from;
     const deNovo =
       digitado === '@' &&
-      !aberta.value &&
+      !mostrarPessoas.value &&
       !privada() &&
       Boolean(grupo()) &&
       de === inicio + 1 &&
       ate === de &&
-      view.state.doc.textBetween(inicio, de) === '@';
+      view.state.doc.textBetween(inicio, de) === '@' &&
+      !marcacaoNoCursor(view.state, rotulos());
     if (!deNovo) return false;
+    // Só o @: a palavra que já estava depois dele fica.
+    gatilho.value = { from: inicio, to: de };
     termo.value = '';
     arrobaNova.value = true;
     aberta.value = true;
