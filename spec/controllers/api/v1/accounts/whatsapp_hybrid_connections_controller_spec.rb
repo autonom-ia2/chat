@@ -56,6 +56,34 @@ RSpec.describe 'WhatsApp Híbrido connections API', type: :request do
     expect(response.parsed_body).to include('connected' => true, 'same_number' => true, 'risk_accepted' => false, 'routing_active' => false)
   end
 
+  describe 'the QR code in the tab' do
+    before do
+      WhatsappHybrid::Connection.create!(account: account, inbox: inbox, session_name: 'hybrid-5511999993846', status: 'connecting')
+    end
+
+    # Fora de SCAN_QR_CODE o motor segura o pedido do QR Code por até 10 s, e a tela repete a consulta.
+    { 'FAILED' => 'failed', 'STARTING' => 'connecting', 'STOPPED' => 'disconnected' }.each do |remote, status|
+      it "is not requested with the session in #{remote}" do
+        allow(client).to receive(:get_session).and_return({ 'status' => remote })
+        allow(client).to receive(:qr_value)
+
+        get base, headers: admin.create_new_auth_token, as: :json
+
+        expect(response.parsed_body).to include('status' => status, 'qr' => nil)
+        expect(client).not_to have_received(:qr_value)
+      end
+    end
+
+    it 'comes with the session waiting for the scan' do
+      allow(client).to receive(:get_session).and_return({ 'status' => 'SCAN_QR_CODE' })
+      allow(client).to receive(:qr_value).with('hybrid-5511999993846').and_return({ 'value' => 'codigo' })
+
+      get base, headers: admin.create_new_auth_token, as: :json
+
+      expect(response.parsed_body).to include('status' => 'awaiting_scan', 'qr' => 'codigo')
+    end
+  end
+
   it 'tells the tab when WhatsApp limited new conversations' do
     ends_at = 6.hours.from_now.to_i
     connection = WhatsappHybrid::Connection.create!(account: account, inbox: inbox, session_name: 'hybrid-5511999993846',
