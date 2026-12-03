@@ -2,7 +2,8 @@ require 'rails_helper'
 require 'aws-sdk-cloudwatch'
 
 RSpec.describe EmailCampaigns::Reputation::ProviderMonitor do
-  let(:now) { Time.current.change(usec: 0) }
+  # `let!`: calculado antes do `checked_at` do monitor. Se fosse na hora do uso, a virada do segundo poria o ponto no futuro.
+  let!(:now) { Time.current.change(usec: 0) }
   let(:config) do
     EmailCampaigns::Reputation::ProviderConfig.new('EMAIL_REPUTATION_PROVIDER_MONITOR' => 'true',
                                                    'EMAIL_REPUTATION_AWS_ACCOUNT_ID' => '123456789012')
