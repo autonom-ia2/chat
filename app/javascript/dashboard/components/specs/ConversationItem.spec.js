@@ -92,7 +92,7 @@ const montar = async (
       },
     },
   });
-  return { wrapper, router };
+  return { wrapper, router, toggleContextMenu: provides.toggleContextMenu };
 };
 
 describe('ConversationItem (#1883)', () => {
@@ -229,7 +229,8 @@ describe('ConversationItem: fixar (#3363)', () => {
 
     expect(fixadasNaLista.trocar).toHaveBeenCalledExactlyOnceWith(7);
     expect(menu(wrapper).exists()).toBe(false);
-    await vi.waitFor(() => expect(focarOpcoes).toHaveBeenCalled());
+    // Ao fechar o menu e depois de gravar.
+    await vi.waitFor(() => expect(focarOpcoes).toHaveBeenCalledTimes(2));
   });
 
   it('o foco volta aos pontinhos da conversa também depois que ela muda de lugar', async () => {
@@ -261,6 +262,31 @@ describe('ConversationItem: fixar (#3363)', () => {
     });
     expect((await abrirMenu(wrapper)).exists()).toBe(true);
     expect((await abrirMenu(wrapper)).exists()).toBe(false);
+    await vi.waitFor(() => expect(focarOpcoes).toHaveBeenCalledOnce());
+  });
+
+  it('a conversa some com o menu aberto: a lista volta a rolar', async () => {
+    const { wrapper, toggleContextMenu } = await montar(INICIO, {
+      listaNova: true,
+      fixadasNaLista: comFixadas(),
+    });
+    await abrirMenu(wrapper);
+    expect(toggleContextMenu).toHaveBeenLastCalledWith(true);
+
+    wrapper.unmount();
+
+    expect(toggleContextMenu).toHaveBeenLastCalledWith(false);
+  });
+
+  it('a conversa some sem menu aberto: não mexe no menu de outra', async () => {
+    const { wrapper, toggleContextMenu } = await montar(INICIO, {
+      listaNova: true,
+      fixadasNaLista: comFixadas(),
+    });
+
+    wrapper.unmount();
+
+    expect(toggleContextMenu).not.toHaveBeenCalled();
   });
 
   it('a fixada chega ao card e ao menu', async () => {

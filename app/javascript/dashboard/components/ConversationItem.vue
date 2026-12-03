@@ -1,5 +1,5 @@
 <script setup>
-import { computed, nextTick, ref, watch, inject } from 'vue';
+import { computed, inject, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { useStore, useMapGetter } from 'dashboard/composables/store';
 import { frontendURL, conversationUrl } from 'dashboard/helper/URLHelper';
@@ -65,6 +65,11 @@ watch(
     contextMenu.value = { x: null, y: null };
   }
 );
+
+// A conversa saiu da lista, ou da parte visível, com o menu aberto: a lista volta a rolar.
+onBeforeUnmount(() => {
+  if (showContextMenu.value) toggleContextMenu(false);
+});
 
 const currentChat = useMapGetter('getSelectedChat');
 // #2202: com a chave lista_quem_espera, o item novo da lista (mesmas props e eventos), sempre
