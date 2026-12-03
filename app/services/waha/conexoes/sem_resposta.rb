@@ -32,10 +32,18 @@ module Waha::Conexoes::SemResposta
     resposta = yield
     esquecer(pergunta) if marcada
     resposta
-  rescue Waha::Client::Error => e
-    marcar(pergunta) if e.status.nil?
-    esquecer(pergunta) if marcada && e.status
+  rescue Waha::Client::Error, Waha::Conexoes::SessaoDaCaixa::NaoConfere => e
+    if sem_resposta?(e)
+      marcar(pergunta)
+    elsif marcada
+      esquecer(pergunta)
+    end
     raise
+  end
+
+  # Recusa da conferência e resposta que não dá para ler também são resposta.
+  def self.sem_resposta?(erro)
+    erro.is_a?(Waha::Client::Error) && !erro.is_a?(Waha::Client::InvalidResponse) && erro.status.nil?
   end
 
   def self.marcar(pergunta)
@@ -54,5 +62,5 @@ module Waha::Conexoes::SemResposta
   def self.vez(pergunta)
     "#{chave(pergunta)}/vez"
   end
-  private_class_method :perguntar, :marcar, :pegar_a_vez, :chave, :vez
+  private_class_method :perguntar, :sem_resposta?, :marcar, :pegar_a_vez, :chave, :vez
 end

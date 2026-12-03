@@ -64,6 +64,23 @@ describe Waha::Conexoes::SemResposta do
     expect(client).to have_received(:get_session).exactly(3).times
   end
 
+  it 'resposta que não dá para ler é de uma caixa só, e não do motor' do
+    allow(client).to receive(:get_session).and_raise(Waha::Client::InvalidResponse, 'x')
+    2.times { expect { estado }.to raise_error(Waha::Client::InvalidResponse) }
+
+    expect(client).to have_received(:get_session).twice
+  end
+
+  it 'a caixa que não confere mostra que o motor voltou, e as outras perguntam' do
+    recusa = Waha::Conexoes::SessaoDaCaixa::NaoConfere
+    expect { described_class.consultar(:conectores) { raise Waha::Client::Timeout, 'x' } }.to raise_error(Waha::Client::Timeout)
+
+    travel(described_class::VEZ + 2.seconds) do
+      expect { described_class.consultar(:conectores) { raise recusa, 'x' } }.to raise_error(recusa)
+      expect(described_class.consultar(:conectores) { boa }).to eq(boa)
+    end
+  end
+
   it 'cada pergunta tem a sua marca: os conectores sem resposta não escondem o estado' do
     allow(client).to receive(:get_session).and_return(boa)
     expect { described_class.consultar(:conectores) { raise Waha::Client::Timeout, 'x' } }.to raise_error(Waha::Client::Timeout)
