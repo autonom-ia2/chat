@@ -115,6 +115,35 @@ describe('trecho por buscar na tela', () => {
     }
   );
 
+  it.each(['whatsapp', null])(
+    'a conversa relida na volta da conexão vai para o fim, mesmo com quem lia o histórico (pele: %s)',
+    async pele => {
+      const ctx = contexto({ pele, lacunaApos: null });
+      ctx.faixaDaPele = { conversaId: 9, pronta: true };
+      ctx.naoLidasDaPele = ctx.faixaDaPele;
+      Object.defineProperty(ctx.conversationPanel, 'scrollHeight', {
+        value: ALTURA * 10,
+      });
+      ctx.onScrollToMessage({ conversationId: 9, releuDoFim: true });
+      await assentar();
+
+      expect(ctx.scrollToBottom).toHaveBeenCalledTimes(1);
+    }
+  );
+
+  it('rolar para cima parte da primeira gravada, e não da que falhou ao enviar', async () => {
+    const ctx = contexto({ lacunaApos: null });
+    ctx.currentChat.messages.unshift({ id: 'uuid-1', status: 'failed' });
+    ctx.fetchPreviousMessages = methods.fetchPreviousMessages.bind(ctx);
+    await ctx.fetchPreviousMessages(0);
+    await ctx.carregarAnterioresNaPele();
+
+    expect(ctx.$store.dispatch.mock.calls).toEqual([
+      ['fetchPreviousMessages', { conversationId: 9, before: 1 }],
+      ['fetchPreviousMessages', { conversationId: 9, before: 1 }],
+    ]);
+  });
+
   it('sem rede, desce até a última que já veio', async () => {
     const ctx = contexto();
     ctx.$store.dispatch.mockRejectedValueOnce(new Error('rede'));

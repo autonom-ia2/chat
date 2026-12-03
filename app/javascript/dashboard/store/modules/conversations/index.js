@@ -25,7 +25,6 @@ const state = {
   contextMenuChatId: null,
   conversationParticipants: [],
   conversationLastSeen: null,
-  syncConversationsMessages: {},
   conversationFilters: {},
   copilotAssistant: {},
   // Filtros pelo link (#1883): ids que o servidor mandou com o filtro ligado.
@@ -130,10 +129,10 @@ export const mutations = {
     }
   },
   // #3359: a lista relida do fim, ou a partir da mensagem do link da busca.
-  [types.SET_MESSAGE_WINDOW](_state, { id, data, todas, intervalo }) {
+  [types.SET_MESSAGE_WINDOW](_state, { id, data, todas, ...opcoes }) {
     const chat = getConversationById(_state)(id);
     if (!chat) return;
-    trocarJanela(chat, data, { intervalo });
+    trocarJanela(chat, data, opcoes);
     chat.allMessagesLoaded = todas;
   },
   [types.FILL_MESSAGE_GAP](_state, { id, lacunaApos, data }) {
@@ -144,11 +143,6 @@ export const mutations = {
   },
   [types.SET_ALL_ATTACHMENTS](_state, { id, data }) {
     _state.attachments[id] = [...data];
-  },
-  [types.SET_MISSING_MESSAGES](_state, { id, data }) {
-    const [chat] = _state.allConversations.filter(c => c.id === id);
-    if (!chat) return;
-    chat.messages = data;
   },
 
   [types.SET_CHAT_DATA_FETCHED](_state, conversationId) {
@@ -275,6 +269,12 @@ export const mutations = {
     const pendingMessageIndex = findPendingMessageIndex(chat, message);
     if (pendingMessageIndex !== -1) {
       chat.messages[pendingMessageIndex] = message;
+      // #3359: a releitura pode trazer a gravada antes da resposta do envio. Aí a provisória ainda está na lista.
+      const sobrando = chat.messages.findIndex(
+        ({ id }, posicao) =>
+          posicao !== pendingMessageIndex && id === message.echo_id
+      );
+      if (sobrando !== -1) chat.messages.splice(sobrando, 1);
     } else {
       chat.messages.push(message);
       if (!ehRegistroEscondido(message)) {
@@ -469,13 +469,6 @@ export const mutations = {
   [types.CLEAR_CONVERSATION_FILTERS](_state) {
     _state.appliedFilters = [];
     _state.appliedFiltersSortBy = null;
-  },
-
-  [types.SET_LAST_MESSAGE_ID_IN_SYNC_CONVERSATION](
-    _state,
-    { conversationId, messageId }
-  ) {
-    _state.syncConversationsMessages[conversationId] = messageId;
   },
 
   [types.SET_CONTEXT_MENU_CHAT_ID](_state, chatId) {

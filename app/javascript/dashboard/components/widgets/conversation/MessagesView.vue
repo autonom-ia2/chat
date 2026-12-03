@@ -65,6 +65,7 @@ import {
   pertoDoFim,
   topoDaFaixa,
 } from 'dashboard/components-next/conversa-canal/rolagemDaPele';
+import { primeiraGravada } from 'dashboard/store/modules/conversations/mensagemAtualizada';
 import { pertoDoTrechoQueFalta } from 'dashboard/components-next/conversa-canal/trechoQueFalta';
 import { useAlert } from 'dashboard/composables';
 import ComentarioNaConversa from 'dashboard/components-next/conversa-canal/comentario/ComentarioNaConversa.vue';
@@ -483,13 +484,22 @@ export default {
     removeBusListeners() {
       emitter.off(BUS_EVENTS.SCROLL_TO_MESSAGE, this.onScrollToMessage);
     },
-    onScrollToMessage({ messageId = '', conversationId } = {}) {
+    onScrollToMessage({
+      messageId = '',
+      conversationId,
+      releuDoFim = false,
+    } = {}) {
       // #2211: o aviso de abrir com ?messageId= diz de qual conversa é; se outra já está na
       // tela (troca rápida), ele não vale para ela.
       if (conversationId && conversationId !== this.currentChat.id) return;
       // #1702: com a pele, a rolagem segue o app (rolarNaPele); sem ela, o Chatwoot.
       if (this.pele) {
-        this.rolarNaPele(messageId);
+        // #3359: a lista foi trocada pelas últimas: o lugar de antes não existe mais.
+        if (releuDoFim && this.faixaDaPele) {
+          this.$nextTick(() => this.irParaOFim());
+        } else {
+          this.rolarNaPele(messageId);
+        }
         this.makeMessagesRead();
         return;
       }
@@ -573,7 +583,7 @@ export default {
       });
     },
     async carregarAnterioresNaPele() {
-      const [maisAntiga] = this.currentChat.messages;
+      const maisAntiga = primeiraGravada(this.currentChat);
       if (!maisAntiga) return;
       await this.$store.dispatch('fetchPreviousMessages', {
         conversationId: this.currentChat.id,
@@ -721,6 +731,7 @@ export default {
         }
         if (this.desmontada || this.currentChat?.id !== conversaId) return;
       }
+      this.ultimaDaPele = this.currentChat?.messages?.at(-1)?.id;
       this.scrollToBottom();
     },
     async buscarTrechoQueFalta() {
@@ -758,7 +769,7 @@ export default {
         try {
           await this.$store.dispatch('fetchPreviousMessages', {
             conversationId: this.currentChat.id,
-            before: this.currentChat.messages[0].id,
+            before: primeiraGravada(this.currentChat)?.id,
           });
           // #1786: no e-mail novo os antigos entram embaixo; a tela não precisa pular.
           const heightDifference = this.emailNovo

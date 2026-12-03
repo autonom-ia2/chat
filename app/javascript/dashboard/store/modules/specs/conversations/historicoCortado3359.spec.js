@@ -99,7 +99,6 @@ describe('histórico cortado (#3359)', () => {
             ],
             selectedChatId: null,
             attachments: {},
-            syncConversationsMessages: {},
           },
         },
         conversationMetadata: {
@@ -116,10 +115,7 @@ describe('histórico cortado (#3359)', () => {
 
   const abrir = after =>
     store.dispatch('setActiveChat', { data: conversa(), after });
-  const caiu = () =>
-    store.dispatch('setConversationLastMessageId', {
-      conversationId: CONVERSA,
-    });
+  // Durante a queda, o que é gravado no servidor não chega à tela.
   const voltou = () =>
     store.dispatch('syncActiveConversationMessages', {
       conversationId: CONVERSA,
@@ -129,7 +125,7 @@ describe('histórico cortado (#3359)', () => {
   const rolarParaCima = () =>
     store.dispatch('fetchPreviousMessages', {
       conversationId: CONVERSA,
-      before: conversa().messages[0].id,
+      before: conversa().messages.find(({ id }) => Number.isInteger(id)).id,
     });
   const rolarAteOComeco = async () => {
     for (let i = 0; i < 1000 && !conversa().allMessagesLoaded; i += 1) {
@@ -170,21 +166,19 @@ describe('histórico cortado (#3359)', () => {
 
     it('com a conexão caída e milhares de importadas, a volta mostra a resposta nova em duas buscas, sem carregar a importação', async () => {
       await abrir();
-      await caiu();
+      const carregadas = ids();
       importar(5000, 1000);
       const resposta = gravar(200000);
       importar(5000, 50000);
       MessageApi.getPreviousMessages.mockClear();
       await voltou();
 
-      expect(ids().at(-1)).toBe(resposta.id);
-      expect(ids()).toEqual(idsDoServidor().slice(-20));
+      expect(ids()).toEqual([...carregadas, resposta.id]);
       expect(MessageApi.getPreviousMessages).toHaveBeenCalledTimes(2);
     });
 
     it('depois da volta, rolar traz cada importada uma vez, no lugar dela', async () => {
       await abrir();
-      await caiu();
       importar(400, 1000);
       gravar(200000);
       importar(300, 50000);
@@ -197,7 +191,6 @@ describe('histórico cortado (#3359)', () => {
     it('com as importadas no meio das que já estavam na tela, não esconde nem repete nenhuma', async () => {
       await abrir();
       await rolarParaCima();
-      await caiu();
       importar(500, 100300, 0.5);
       gravar(200000);
       await voltou();
@@ -206,49 +199,75 @@ describe('histórico cortado (#3359)', () => {
       expect(ids()).toEqual(idsDoServidor());
     });
 
-    it('a que chega ao vivo durante a releitura não se perde nem se repete', async () => {
+    it('a que chega ao vivo durante a conferência não se perde nem se repete', async () => {
       await abrir();
-      await caiu();
       importar(150, 1000);
       gravar(200000);
       const responderDeVerdade =
         MessageApi.getPreviousMessages.getMockImplementation();
       MessageApi.getPreviousMessages.mockImplementation(async params => {
         const resposta = await responderDeVerdade(params);
-        if (!params.after) aoVivo(200010);
+        aoVivo(200010 + proximoId());
         return resposta;
       });
       await voltou();
 
-      expect(ids().slice(-2)).toEqual([211, 212]);
+      expect(ids().slice(-3)).toEqual([211, 212, 213]);
       expect(new Set(ids()).size).toBe(ids().length);
+    });
+
+    it('com a importação pronta e nada novo, cada oscilação deixa quem lê o histórico onde estava', async () => {
+      await abrir();
+      importar(300, 1000);
+      await rolarParaCima();
+      await rolarParaCima();
+      const carregadas = ids();
+      for (let i = 0; i < 4; i += 1) {
+        // eslint-disable-next-line no-await-in-loop
+        await voltou();
+        expect(ids()).toEqual(carregadas);
+      }
+      expect(emitter.emit).not.toHaveBeenCalled();
     });
   });
 
   describe('volta da conexão', () => {
-    it.each([0, 1, 19, 20, 30, 99, 100, 101, 250])(
-      'com %i mensagens novas, mostra todas, inclusive a última',
+    it.each([0, 1, 19, 20, 30, 99, 100, 101, 250, 900])(
+      'com %i mensagens novas, mostra todas sem tirar do lugar quem lia o histórico',
       async quantas => {
         await abrir();
-        await caiu();
+        await rolarParaCima();
         for (let i = 0; i < quantas; i += 1) gravar(200000 + i);
         await voltou();
-        expect(ids().at(-1)).toBe(60 + quantas);
 
+        expect(ids()).toEqual(idsDoServidor().slice(19));
+        expect(emitter.emit).not.toHaveBeenCalled();
         await rolarAteOComeco();
         expect(ids()).toEqual(idsDoServidor());
       }
     );
 
-    it('com menos de 100 novas, quem lia o histórico não perde o que já tinha carregado', async () => {
+    it('com mais de 1000 novas, relê do fim e leva a tela até lá', async () => {
       await abrir();
       await rolarParaCima();
-      const carregadas = ids();
-      await caiu();
-      gravar(200000);
+      for (let i = 0; i < 1200; i += 1) gravar(200000 + i);
       await voltou();
 
-      expect(ids()).toEqual([...carregadas, 61]);
+      expect(ids()).toEqual(idsDoServidor().slice(-20));
+      expect(emitter.emit).toHaveBeenCalledWith('SCROLL_TO_MESSAGE', {
+        conversationId: CONVERSA,
+        releuDoFim: true,
+      });
+    });
+
+    it('com mais de 500 carregadas, continua mostrando todas', async () => {
+      importar(900, 1000);
+      await abrir();
+      await rolarAteOComeco();
+      for (let i = 0; i < 300; i += 1) gravar(200000 + i);
+      await voltou();
+
+      expect(ids()).toEqual(idsDoServidor());
     });
 
     it.each([5, 30, 150])(
@@ -256,64 +275,106 @@ describe('histórico cortado (#3359)', () => {
       async quantas => {
         await abrir();
         await rolarParaCima();
-        // A queda acontece com outra conversa aberta: esta não ganha marca.
         store.commit('SET_CURRENT_CHAT_WINDOW', { id: OUTRA });
         for (let i = 0; i < quantas; i += 1) gravar(200000 + i);
         gravar(100405);
         await abrir();
         await voltou();
-        await rolarAteOComeco();
+        expect(ids()).toEqual(idsDoServidor().slice(19));
 
+        await rolarAteOComeco();
         expect(ids()).toEqual(idsDoServidor());
       }
     );
 
-    it('a conversa cuja abertura falhou durante a queda abre com o histórico', async () => {
-      MessageApi.getPreviousMessages.mockRejectedValueOnce(new Error('rede'));
+    it('a gravada com data antiga fica para a rolagem, que não pula as do meio (#3352)', async () => {
       await abrir();
-      expect(conversa().dataFetched).toBeUndefined();
+      const antiga = gravar(100005);
+      const noMeio = gravar(100555);
       await voltou();
+      expect(ids()).not.toContain(antiga.id);
+      expect(ids()).toContain(noMeio.id);
 
-      expect(ids()).toEqual(idsDoServidor().slice(-20));
-      expect(conversa().dataFetched).toBe(true);
+      await rolarAteOComeco();
+      expect(ids()).toEqual(idsDoServidor());
     });
 
-    it('a marca de uma queda não é usada em outra', async () => {
+    it('com a conversa toda carregada, a gravada com data antiga também aparece (#3352)', async () => {
       await abrir();
-      await caiu();
-      // Vai para a outra conversa, a conexão volta e a lista é relida: esta fica só com a última.
-      for (let i = 0; i < 40; i += 1) gravar(200000 + i);
-      store.commit('SET_CURRENT_CHAT_WINDOW', { id: OUTRA });
-      store.commit('SET_ALL_CONVERSATION', [
-        { id: CONVERSA, messages: [servidor.at(-1)], meta: {} },
-      ]);
-      // Segunda queda: abre esta, a busca falha e a conexão volta.
-      gravar(300000);
-      MessageApi.getPreviousMessages.mockRejectedValueOnce(new Error('rede'));
-      await abrir();
+      await rolarAteOComeco();
+      gravar(1);
       await voltou();
+      await rolarAteOComeco();
 
-      expect(ids()).toEqual(idsDoServidor().slice(-20));
+      expect(ids()).toEqual(idsDoServidor());
     });
 
-    it('se a sincronização falhar, a queda seguinte ainda busca o que faltou na primeira', async () => {
+    it.each([0, 5, 30])(
+      'a conversa cuja abertura falhou abre com o histórico na volta, com %i novas',
+      async quantas => {
+        MessageApi.getPreviousMessages.mockRejectedValueOnce(new Error('rede'));
+        await abrir();
+        expect(conversa().dataFetched).toBeUndefined();
+        for (let i = 0; i < quantas; i += 1) gravar(200000 + i);
+        await voltou();
+
+        expect(ids()).toEqual(idsDoServidor().slice(-20));
+        expect(conversa().dataFetched).toBe(true);
+      }
+    );
+
+    it('o que se perdeu numa queda aparece na seguinte, mesmo se a conferência da primeira falhou', async () => {
       await abrir();
-      await caiu();
-      gravar(200000);
+      for (let i = 0; i < 5; i += 1) gravar(200000 + i);
       MessageApi.getPreviousMessages.mockRejectedValueOnce(new Error('rede'));
       await voltou();
       await aoVivo(200010);
-      await caiu();
       await voltou();
 
-      expect(ids().slice(-3)).toEqual([60, 61, 62]);
+      expect(ids()).toEqual(idsDoServidor().slice(39));
+    });
+
+    it('duas quedas seguidas, a segunda antes de a primeira terminar de conferir', async () => {
+      await abrir();
+      await rolarParaCima();
+      gravar(200000);
+      const primeira = voltou();
+      gravar(200010);
+      await Promise.all([primeira, voltou()]);
+
+      expect(ids()).toEqual(idsDoServidor().slice(19));
+    });
+
+    it('a página do histórico que chega durante a conferência continua na lista', async () => {
+      await abrir();
+      gravar(200000);
+      await Promise.all([voltou(), rolarParaCima()]);
+
+      expect(ids()).toEqual(idsDoServidor().slice(19));
+    });
+
+    it('a edição que chega durante a conferência não volta atrás, e a perdida na queda aparece', async () => {
+      await abrir();
+      const trocar = (id, content) => {
+        const posicao = servidor.findIndex(item => item.id === id);
+        servidor[posicao] = { ...servidor[posicao], content };
+        ordenadas = [];
+        return servidor[posicao];
+      };
+      trocar(58, 'editada na queda');
+      const conferindo = voltou();
+      store.dispatch('updateMessage', { ...servidor[58], content: 'ao vivo' });
+      await conferindo;
+
+      const texto = id => conversa().messages.find(m => m.id === id).content;
+      expect(texto(58)).toBe('editada na queda');
+      expect(texto(59)).toBe('ao vivo');
     });
 
     it('uma página antiga que chega depois da releitura não abre buraco', async () => {
       await abrir();
       await rolarParaCima();
-      await caiu();
-      for (let i = 0; i < 150; i += 1) gravar(200000 + i);
+      for (let i = 0; i < 1200; i += 1) gravar(200000 + i);
       let entregar;
       MessageApi.getPreviousMessages.mockImplementationOnce(
         params =>
@@ -330,33 +391,42 @@ describe('histórico cortado (#3359)', () => {
       await atrasada;
       expect(ids()).toEqual(idsDoServidor().slice(-20));
 
-      await rolarAteOComeco();
-      expect(ids()).toEqual(idsDoServidor());
+      await rolarParaCima();
+      expect(ids()).toEqual(idsDoServidor().slice(-40));
+    });
+  });
+
+  describe('mensagem que ainda não foi gravada', () => {
+    const provisoria = (criadaEm, extra) =>
+      store.commit(
+        'ADD_MESSAGE',
+        mensagem('uuid-1', criadaEm, { echo_id: 'uuid-1', ...extra })
+      );
+
+    it('a que falhou fica no lugar dela, e rolar continua trazendo o histórico', async () => {
+      await abrir();
+      provisoria(150000, { status: 'failed' });
+      for (let i = 0; i < 1200; i += 1) gravar(200000 + i);
+      await voltou();
+      await voltou();
+      expect(ids()).toContain('uuid-1');
+
+      await rolarParaCima();
+      expect(conversa().allMessagesLoaded).toBe(false);
+      expect(ids().filter(id => id !== 'uuid-1')).toEqual(
+        idsDoServidor().slice(-40)
+      );
     });
 
-    it('a mensagem que está sendo enviada continua na tela', async () => {
+    it('a que está sendo enviada não aparece duas vezes quando a releitura traz a gravada antes da resposta', async () => {
       await abrir();
-      await caiu();
-      for (let i = 0; i < 150; i += 1) gravar(200000 + i);
-      await store.dispatch('addMessage', mensagem('uuid-1', 1));
-      await voltou();
+      provisoria(200000, { status: 'progress' });
+      const gravada = gravar(200000);
+      await store.dispatch('relerDoFim', CONVERSA);
+      expect(ids().slice(-2)).toEqual([gravada.id, 'uuid-1']);
 
-      expect(ids().slice(-2)).toEqual([210, 'uuid-1']);
-    });
-
-    it('avisa a tela para mostrar a última só quando releu a conversa', async () => {
-      await abrir();
-      await caiu();
-      gravar(200000);
-      await voltou();
-      expect(emitter.emit).not.toHaveBeenCalled();
-
-      await caiu();
-      for (let i = 0; i < 150; i += 1) gravar(300000 + i);
-      await voltou();
-      expect(emitter.emit).toHaveBeenCalledWith('SCROLL_TO_MESSAGE', {
-        conversationId: CONVERSA,
-      });
+      store.commit('ADD_MESSAGE', { ...gravada, echo_id: 'uuid-1' });
+      expect(ids()).toEqual(idsDoServidor().slice(-20));
     });
   });
 
@@ -400,10 +470,11 @@ describe('histórico cortado (#3359)', () => {
       importar(2500, 200000);
       montar([gravar(900000)]);
       await abrir('60');
-      await caiu();
+      const doLink = ids().slice(0, 1000);
       gravar(900010);
       gravar(202400.5);
       await voltou();
+      expect(ids().slice(0, 1000)).toEqual(doLink);
       expect(ids().at(-1)).toBe(servidor.at(-2).id);
 
       await descerAteOFim();
@@ -453,6 +524,18 @@ describe('histórico cortado (#3359)', () => {
       await abrir(String(nova.id));
 
       expect(ids()).toEqual(idsDoServidor().slice(-20));
+    });
+
+    it('no mesmo segundo da última da memória, não perde a última', async () => {
+      // A API ordena pela fração de segundo, que o aviso não traz.
+      const ultima = servidor.at(-1);
+      gravar(ultima.created_at);
+      MessageApi.getPreviousMessages.mockResolvedValueOnce({
+        data: { meta: {}, payload: [...servidor.slice(49, 59), servidor[60]] },
+      });
+      await abrir('50');
+
+      expect(ids().slice(-2)).toEqual([61, 60]);
     });
 
     it('para uma que não existe mais, abre no fim com o histórico', async () => {

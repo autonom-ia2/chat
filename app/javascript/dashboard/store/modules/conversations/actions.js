@@ -33,12 +33,7 @@ import {
   syncConversationCallVisibility,
 } from 'dashboard/helper/voice';
 import { applyRoleFilter } from './helpers';
-import { jaGravada, vemComOHistorico } from './mensagemAtualizada';
-import {
-  LIMITE_DEPOIS_DA_MARCA,
-  marcaDaQueda,
-  marcaNaMemoria,
-} from './janelaDeMensagens';
+import { jaGravada, primeiraGravada } from './mensagemAtualizada';
 import {
   getUserPermissions,
   getUserRole,
@@ -518,7 +513,7 @@ const actions = {
             intervalo: true,
           });
         } else {
-          if (chat?.messages[0]?.id !== data.before) return false;
+          if (!chat || primeiraGravada(chat)?.id !== data.before) return false;
           commit(types.SET_PREVIOUS_CONVERSATIONS, {
             id: data.conversationId,
             data: payload,
@@ -560,57 +555,21 @@ const actions = {
   },
 
   syncActiveConversationMessages: async (
-    { commit, state, dispatch, getters },
+    { state, dispatch, getters },
     { conversationId }
   ) => {
-    const { allConversations, syncConversationsMessages } = state;
-    const lastMessageId = syncConversationsMessages[conversationId];
-    const selectedChat = allConversations.find(
+    const selectedChat = state.allConversations.find(
       conversation => conversation.id === conversationId
     );
     if (!selectedChat) return;
     try {
-      // Fetch all the messages after the last message id
-      const resposta =
-        marcaNaMemoria(selectedChat, lastMessageId) &&
-        (await MessageApi.getPreviousMessages({
+      const releuDoFim = await dispatch('conferirNaVolta', conversationId);
+      if (releuDoFim) {
+        emitter.emit(BUS_EVENTS.SCROLL_TO_MESSAGE, {
           conversationId,
-          after: lastMessageId,
-        }));
-      // #3359: sem a marca desta queda não há de onde partir. Com a resposta cortada, vieram as mais antigas, e a nova do
-      // cliente ficaria de fora. Nos dois casos, a conversa é relida do fim.
-      if (!resposta || resposta.data.payload.length >= LIMITE_DEPOIS_DA_MARCA) {
-        await dispatch('relerDoFim', conversationId);
-        emitter.emit(BUS_EVENTS.SCROLL_TO_MESSAGE, { conversationId });
-      } else {
-        const { meta, payload } = resposta.data;
-        commit(`conversationMetadata/${types.SET_CONVERSATION_METADATA}`, {
-          id: conversationId,
-          data: meta,
+          releuDoFim,
         });
-        // Find the messages that are not already present in the store
-        // #3352: a gravada na queda com data antiga fica para a rolagem, que pagina a partir da primeira da lista.
-        const { messages } = selectedChat;
-        const missingMessages = payload.filter(
-          message =>
-            !messages.find(item => item.id === message.id) &&
-            !vemComOHistorico(selectedChat, message)
-        );
-        messages.push(...missingMessages);
-        // Sort the messages by created_at
-        const sortedMessages = messages.sort((a, b) => {
-          return new Date(a.created_at) - new Date(b.created_at);
-        });
-        commit(types.SET_MISSING_MESSAGES, {
-          id: conversationId,
-          data: sortedMessages,
-        });
-        dispatch('autoTranslateMessages', conversationId);
       }
-      commit(types.SET_LAST_MESSAGE_ID_IN_SYNC_CONVERSATION, {
-        conversationId,
-        messageId: null,
-      });
       // Quem só lê não marca como lida (#1800).
       if (getters.canOperateConversation(selectedChat)) {
         dispatch('markMessagesRead', { id: conversationId }, { root: true });
@@ -618,24 +577,6 @@ const actions = {
     } catch (error) {
       // Handle error
     }
-  },
-
-  setConversationLastMessageId: async (
-    { commit, state },
-    { conversationId }
-  ) => {
-    const { allConversations, syncConversationsMessages } = state;
-    const selectedChat = allConversations.find(
-      conversation => conversation.id === conversationId
-    );
-    if (!selectedChat) return;
-    commit(types.SET_LAST_MESSAGE_ID_IN_SYNC_CONVERSATION, {
-      conversationId,
-      messageId: marcaDaQueda(
-        selectedChat,
-        syncConversationsMessages[conversationId]
-      ),
-    });
   },
 
   async setActiveChat({ commit, dispatch }, { data, after }) {
@@ -651,7 +592,7 @@ const actions = {
       // A conversation created without an initial message has nothing to anchor on.
       const referencia = buscarADoLink
         ? data.messages.findLast(jaGravada)
-        : data.messages[0];
+        : primeiraGravada(data);
       try {
         const serviu = await dispatch('fetchPreviousMessages', {
           after: buscarADoLink ? after : undefined,

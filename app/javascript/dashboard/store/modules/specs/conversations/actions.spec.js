@@ -952,67 +952,33 @@ describe('#addMentions', () => {
     ]);
   });
 
-  it('#syncActiveConversationMessages', async () => {
-    const conversations = [
-      {
-        id: 1,
-        messages: [
-          {
-            id: 1,
-            content: 'Hello',
-          },
-        ],
-        meta: { sender: { id: 1, name: 'john-doe' } },
-        inbox_id: 1,
-      },
-    ];
-    axios.get.mockResolvedValue({
-      data: {
-        payload: [{ id: 2, content: 'Welcome' }],
-        meta: {
-          agent_last_seen_at: '2023-04-20T05:22:42.990Z',
+  // O que entra na lista está em historicoCortado3359.spec.js.
+  describe('#syncActiveConversationMessages', () => {
+    const state = { allConversations: [{ id: 1, messages: [{ id: 1 }] }] };
+    const sincronizar = (releu, podeOperar = true) => {
+      dispatch.mockResolvedValueOnce(releu);
+      return actions.syncActiveConversationMessages(
+        {
+          dispatch,
+          state,
+          getters: { canOperateConversation: () => podeOperar },
         },
-      },
+        { conversationId: 1 }
+      );
+    };
+
+    it('confere as mensagens e marca como lida', async () => {
+      await sincronizar(false);
+      expect(dispatch.mock.calls).toEqual([
+        ['conferirNaVolta', 1],
+        ['markMessagesRead', { id: 1 }, { root: true }],
+      ]);
     });
-    await actions.syncActiveConversationMessages(
-      {
-        commit,
-        dispatch,
-        state: {
-          allConversations: conversations,
-          syncConversationsMessages: {
-            1: 1,
-          },
-        },
-      },
-      { conversationId: 1 }
-    );
-    expect(dispatch).toHaveBeenCalledWith('autoTranslateMessages', 1);
-    expect(commit.mock.calls).toEqual([
-      [
-        'conversationMetadata/SET_CONVERSATION_METADATA',
-        {
-          id: 1,
-          data: {
-            agent_last_seen_at: '2023-04-20T05:22:42.990Z',
-          },
-        },
-      ],
-      [
-        'SET_MISSING_MESSAGES',
-        {
-          id: 1,
-          data: [
-            { id: 1, content: 'Hello' },
-            { id: 2, content: 'Welcome' },
-          ],
-        },
-      ],
-      [
-        'SET_LAST_MESSAGE_ID_FOR_SYNC_CONVERSATION',
-        { conversationId: 1, messageId: null },
-      ],
-    ]);
+
+    it('quem só lê não marca como lida (#1800)', async () => {
+      await sincronizar(false, false);
+      expect(dispatch.mock.calls).toEqual([['conferirNaVolta', 1]]);
+    });
   });
 
   describe('#fetchAllAttachments', () => {
