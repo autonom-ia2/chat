@@ -455,6 +455,22 @@ describe('#actions', () => {
       actions.addMessage({ commit }, message);
       expect(commit.mock.calls).toEqual([[types.ADD_MESSAGE, message]]);
     });
+    it('o toque no botão do privado de um comentário libera a resposta (#3306)', () => {
+      const message = {
+        id: 1,
+        message_type: 2,
+        conversation_id: 1,
+        content_attributes: { opens_reply_window: true },
+      };
+      actions.addMessage({ commit }, message);
+      expect(commit.mock.calls).toEqual([
+        [types.ADD_MESSAGE, message],
+        [
+          types.SET_CONVERSATION_CAN_REPLY,
+          { conversationId: 1, canReply: true },
+        ],
+      ]);
+    });
   });
 
   describe('#updateMessage', () => {

@@ -64,13 +64,13 @@ RSpec.describe Crm::MetaAdsComentariosIaListener do
       expect(entrega).to have_received(:call)
     end
 
-    # #3306: a resposta de quem não ganhou o botão. O que ela faz está no toque_spec.
-    it 'a resposta também vai ao caminho de "só para quem segue"' do
-      allow(Crm::MetaAds::ComentariosIa::Toque).to receive(:resposta!)
+    # #3306: a resposta que o caminho de "só para quem segue" assumiu. Como ela é assumida está no toque_spec.
+    it 'a mensagem que o caminho responde não vai à Atribuição' do
+      allow(Crm::MetaAds::ComentariosIa::Toque).to receive(:assumiu?).and_return(true)
 
       responde
 
-      expect(Crm::MetaAds::ComentariosIa::Toque).to have_received(:resposta!).with(conversation.messages.incoming.sole)
+      expect(Crm::Entrega).not_to have_received(:new)
     end
 
     it 'com agente: o agente da caixa continua, sem passar' do

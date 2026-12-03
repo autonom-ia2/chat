@@ -6,7 +6,9 @@
 # - `tapped_at`: tocou a primeira vez. `not_following_at`: tocou e não seguia. `reminded_at`: já soube que não apareceu
 #   entre os seguidores. `followed_at`: passou a seguir depois disso (o "novo seguidor" que a tela conta).
 # - `file_sent_at` e `received_at`: o que já foi entregue. O que saiu não sai de novo, com quantos toques forem.
-# - `working_at`: um toque por vez. Vence em WORKING_TTL, se o processo morrer no meio.
+# - `working_at` e `working_by`: um toque por vez, desde quando e por qual job. Vence em WORKING_TTL, se o processo morrer no
+#   meio; o mesmo job, quando volta, continua de onde parou. Sem `working_at`, o job de `working_by` já terminou.
+# - `sending_at`: a Meta está sendo chamada. Se ele ficou, o processo morreu ali e a mensagem pode ter saído.
 # - `failed_at`: a entrega não saiu, e a conversa já foi passada à equipe uma vez.
 class Crm::MetaAdsCommentPath < ApplicationRecord
   self.table_name = 'crm_meta_ads_comment_paths'
@@ -43,6 +45,24 @@ class Crm::MetaAdsCommentPath < ApplicationRecord
 
   def trabalhando?
     working_at.present? && working_at.after?(WORKING_TTL.ago)
+  end
+
+  # Um toque por vez, dentro do lock: false quando outro está sendo atendido ou a pessoa já recebeu.
+  def pegar!(job_id)
+    return false if trabalhando? || received_at
+
+    agora = Time.current
+    update!(working_at: agora, working_by: job_id, sending_at: nil, tapped_at: tapped_at || agora, asked_at: asked_at || agora)
+  end
+
+  # Só o que ainda é deste job: se ele demorou além de WORKING_TTL, outro toque pode estar sendo atendido.
+  def soltar!(job_id)
+    self.class.where(id: id, working_by: job_id).update_all(working_at: nil, sending_at: nil) # rubocop:disable Rails/SkipsModelValidations
+  end
+
+  # Quem já soube que não apareceu entre os seguidores não ouve de novo a cada mensagem que escrever.
+  def calado?
+    care.so_seguidor? && reminded_at.present?
   end
 
   # Os números do caminho de um cuidado, para a tela.

@@ -18,6 +18,7 @@ class Crm::MetaAds::ComentariosIa::Caminho
   class NaoSaiu < StandardError; end
 
   MENSAGEM = Crm::MetaAds::ComentariosIa::Mensagem
+  TERMINOU = { working_at: nil, sending_at: nil }.freeze
   # A Meta baixa o arquivo durante a chamada.
   PRAZO_DO_ARQUIVO = 30
   # Como a Meta mostra cada tipo dentro da conversa, e até que tamanho. Igual à tela (comentariosIa/caminhoDoPrivado.js).
@@ -54,18 +55,19 @@ class Crm::MetaAds::ComentariosIa::Caminho
     raise
   end
 
-  # texto: 'ask' ou 'not_yet', do dono; :unknown, quando a Meta não respondeu quem segue.
-  def perguntar!(texto)
+  # texto: 'ask' ou 'not_yet', do dono; :unknown, quando a Meta não respondeu quem segue. `marcas`: o que muda no caminho
+  # quando a mensagem sai, gravado junto com o fim do toque, para ele não ser atendido de novo.
+  def perguntar!(texto, **marcas)
     pronta = com_o_botao(texto, 'ask_button')
-    resultado = cliente.send_message(@path.person_id, pronta[:modelo][:message])
+    resultado = mandar(pronta[:modelo][:message])
     com_botao = true
     if pronta[:text] && Crm::MetaAds::InstagramPrivateReply.recusou_a_mensagem?(resultado)
-      resultado = cliente.send_message(@path.person_id, { text: pronta[:text] })
+      resultado = mandar({ text: pronta[:text] })
       com_botao = false
     end
     raise NaoSaiu unless resultado.ok
 
-    @path.update!(without_button: !com_botao)
+    @path.update!(without_button: !com_botao, **marcas, **TERMINOU)
     na_conversa!(resultado, com_botao ? pronta[:modelo][:texto] : pronta[:text])
   end
 
@@ -74,10 +76,10 @@ class Crm::MetaAds::ComentariosIa::Caminho
     botoes = MENSAGEM.new(@care, network: 'instagram').botoes_da_entrega(com_arquivo: !na_conversa)
     texto = @care.texto_do_privado
     mensagem = botoes.empty? ? { text: texto } : MENSAGEM.com_botoes(texto, botoes)
-    resultado = cliente.send_message(@path.person_id, mensagem)
+    resultado = mandar(mensagem)
     raise NaoSaiu unless resultado.ok
 
-    @path.update!(received_at: Time.current)
+    @path.update!(received_at: Time.current, **TERMINOU)
     na_conversa!(resultado, MENSAGEM.na_conversa(texto, botoes))
   end
 
@@ -107,11 +109,11 @@ class Crm::MetaAds::ComentariosIa::Caminho
 
     blob = @care.file.blob
     ActiveStorage::Current.url_options = Rails.application.routes.default_url_options if ActiveStorage::Current.url_options.blank?
-    resultado = cliente(PRAZO_DO_ARQUIVO).send_message(@path.person_id, { attachment: { type: tipo, payload: { url: blob.url } } })
+    resultado = mandar({ attachment: { type: tipo, payload: { url: blob.url } } }, prazo: PRAZO_DO_ARQUIVO)
     return false if Crm::MetaAds::InstagramPrivateReply.recusou_a_mensagem?(resultado)
     raise NaoSaiu unless resultado.ok
 
-    @path.update!(file_sent_at: Time.current)
+    @path.update!(file_sent_at: Time.current, sending_at: nil)
     na_conversa!(resultado, nil, arquivo: { tipo: tipo, blob: blob })
     true
   end
@@ -151,7 +153,9 @@ class Crm::MetaAds::ComentariosIa::Caminho
     { registro::MARCA => acao&.id || @path.id }
   end
 
-  def cliente(prazo = Instagram::CommentsClient::TIMEOUT_SECONDS)
-    Instagram::CommentsClient.new(@channel, timeout: prazo)
+  # `sending_at` antes da chamada: o job que voltar depois de o processo morrer aqui não manda de novo (Toque).
+  def mandar(mensagem, prazo: Instagram::CommentsClient::TIMEOUT_SECONDS)
+    @path.update!(sending_at: Time.current)
+    Instagram::CommentsClient.new(@channel, timeout: prazo).send_message(@path.person_id, mensagem)
   end
 end

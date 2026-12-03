@@ -113,6 +113,70 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Toque do
     expect(textos.last).to eq('Ainda não vi você entre os seguidores.')
   end
 
+  it 'o toque libera a resposta da equipe, mesmo quando nada foi entregue', :aggregate_failures do
+    abrir
+    expect(conversation.can_reply?).to be(false)
+    allow(cliente).to receive(:follows_business).and_raise(ArgumentError)
+
+    tocar
+
+    expect(na_conversa(:activity)).to include('Não consegui entregar a mensagem. Mande você, se quiser.')
+    expect(Conversation.find(conversation.id).can_reply?).to be(true)
+    expect(conversation.messages.activity.order(:id).first.content_attributes).to include('opens_reply_window' => true)
+  end
+
+  # O Sidekiq devolve à fila o job que o desligamento interrompeu, com o mesmo id.
+  describe 'o processo cai no meio do toque' do
+    let(:job) { Crm::MetaAds::ComentariosIa::ToqueJob.new(path.id, 'opening_button', 'toque-1') }
+
+    before { abrir }
+
+    def cair
+      expect { job.perform_now }.to raise_error(Sidekiq::Shutdown)
+    end
+
+    it 'antes de mandar: o mesmo job termina, com o toque anotado uma vez só; repetido depois, não faz nada', :aggregate_failures do
+      allow(cliente).to receive(:follows_business).and_raise(Sidekiq::Shutdown)
+      cair
+      segue(false)
+      tocar(mid: 'toque-1')
+      expect(textos.size).to eq(1)
+
+      2.times { job.perform_now }
+
+      expect(textos).to eq(['Oi! Quer receber?', 'Falta só um passo: siga o nosso perfil.'])
+      expect(na_conversa(:activity).size).to eq(1)
+      expect(path.reload).to have_attributes(working_at: nil, not_following_at: be_present, reminded_at: nil)
+    end
+
+    it 'durante a chamada à Meta: a mensagem pode ter saído, nada vai de novo e a equipe recebe; um novo toque entrega', :aggregate_failures do
+      segue(true)
+      allow(cliente).to receive(:send_message).and_raise(Sidekiq::Shutdown)
+      cair
+      allow(cliente).to receive(:send_message) { |_id, mensagem| enviadas.push(mensagem) && aceita }
+
+      2.times { job.perform_now }
+      expect(textos.size).to eq(1)
+      expect(entrega).to have_received(:call).once
+
+      tocar
+      expect(textos.last).to eq('Aqui está o guia!')
+    end
+
+    it 'depois de a Meta aceitar o arquivo: só a mensagem sai, sem repetir o arquivo', :aggregate_failures do
+      segue(true)
+      care.file.attach(io: StringIO.new('pdf'), filename: 'guia.pdf', content_type: 'application/pdf')
+      care.file.blob.update!(content_type: 'application/pdf')
+      allow(Crm::MetaAds::ComentariosIa::Mensagem).to receive(:com_botoes).and_raise(Sidekiq::Shutdown)
+      cair
+      allow(Crm::MetaAds::ComentariosIa::Mensagem).to receive(:com_botoes).and_call_original
+
+      job.perform_now
+
+      expect(textos).to eq(['Oi! Quer receber?', 'file', 'Aqui está o guia!'])
+    end
+  end
+
   it 'a Meta fora do ar: diz que não deu para conferir, com o botão, e nunca que a pessoa não segue', :aggregate_failures do
     abrir
     allow(cliente).to receive(:follows_business).and_return(recusa(nil, http: nil), recusa(1, http: 500), recusa(4))
@@ -244,6 +308,73 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Toque do
       segue(false)
       3.times { |vez| responder("oi #{vez}") }
       expect(textos.size).to eq(3)
+    end
+
+    # A mensagem chega pelo evento de verdade: o listener síncrono decide, e os outros motores leem a decisão.
+    describe 'quem responde a mensagem' do
+      let(:agente) { Autonomia::Agents::Operate::ReplyJob }
+
+      before do
+        care.update!(handoff: 'assignment')
+        conversation.update!(additional_attributes: { 'meta_ads_comment' => { 'care_id' => care.id, 'comment_id' => 'c-1' } })
+        create(:agent_bot_inbox, inbox: inbox, agent_bot: create(:agent_bot))
+        allow(Autonomia::Agents::Config).to receive(:enabled?).and_return(true)
+        segue(false)
+      end
+
+      # Os motores da fila correm depois do job do caminho: a decisão não depende da ordem.
+      def chega(texto, atender: true)
+        create(:message, account: account, inbox: inbox, conversation: conversation.reload, message_type: :incoming, content: texto)
+        perform_enqueued_jobs(only: Crm::MetaAds::ComentariosIa::ToqueJob) if atender
+        evento = Events::Base.new('message.created', Time.zone.now, message: Message.incoming.order(:id).last)
+        [Autonomia::Agents::Operate::MessageListener, Crm::MetaAdsComentariosIaListener].each { |motor| motor.instance.message_created(evento) }
+      end
+
+      # O que foi para o robô da caixa: ele também recebe o que o caminho manda, como toda mensagem enviada.
+      def no_robo
+        enqueued_jobs.select { |job| job[:job] == AgentBots::WebhookJob }.map { |job| job[:args].second['content'] }
+      end
+
+      it 'a que o caminho assume é só dele: nem o agente, nem o robô, nem a Atribuição', :aggregate_failures do
+        chega('quero')
+
+        expect(agente).not_to have_been_enqueued
+        expect(no_robo).not_to include('quero')
+        expect(textos.last).to include('Falta só um passo')
+        expect(entrega).not_to have_received(:call)
+      end
+
+      it 'com o caminho calado, o agente, o robô e a Atribuição continuam', :aggregate_failures do
+        2.times { |vez| chega("oi #{vez}") }
+        expect(path.reload.reminded_at).to be_present
+
+        chega('e o preço?')
+
+        expect(agente).to have_been_enqueued.once
+        expect(no_robo).to include('e o preço?')
+        expect(textos.size).to eq(3)
+        expect(entrega).to have_received(:call).once
+      end
+
+      it 'calado, ele ainda entrega a quem passou a seguir' do
+        2.times { |vez| chega("oi #{vez}") }
+        segue(true)
+        chega('segui!')
+
+        expect(textos.last).to eq('Aqui está o guia!')
+      end
+
+      it 'a segunda mensagem, enquanto a primeira é atendida, fica com o agente', :aggregate_failures do
+        expect { chega('quero', atender: false) }.not_to have_enqueued_job(agente)
+        expect { chega('oi?', atender: false) }.to have_enqueued_job(agente)
+      end
+
+      it 'depois de receber, a conversa é do agente' do
+        segue(true)
+        chega('quero')
+
+        expect { chega('e o preço?') }.to have_enqueued_job(agente)
+      end
     end
 
     it 'depois de a equipe escrever, a IA não entra na conversa' do

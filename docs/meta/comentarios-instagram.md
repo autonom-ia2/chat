@@ -78,6 +78,11 @@ modelo no primeiro privado, o mesmo texto sai sem botão:
   ainda assim não couber, vale a recusa, e o comentário fica com a equipe;
 - no caminho de quem segue, o texto pede que a pessoa responda, e qualquer resposta vale como o toque. Nada lê o que ela diz.
 
+**Antes de alguém ligar "Só mando para quem te segue":** conferir no painel do app da Meta, em Instagram, Webhooks, que o campo
+`messaging_postbacks` está marcado, em cada app em uso (o do login do Instagram e o do login de empresa). O toque no botão só
+chega por ele: sem o campo, a pessoa toca e nada acontece, sem erro em lugar nenhum. A inscrição que o código faz por conta
+(`subscribed_apps`) não lista esse campo e não o filtra (#2136): o que vale é o painel do app, como nos comentários.
+
 **O caminho** (`crm_meta_ads_comment_paths`, uma linha por pessoa e cuidado; `ComentariosIa::Caminho` e `Toque`):
 
 | O que aconteceu | O que a pessoa recebe |
@@ -90,9 +95,19 @@ modelo no primeiro privado, o mesmo texto sai sem botão:
 | A Meta está fora do ar | "não consegui conferir agora", com o botão |
 | A entrega não saiu | a conversa abre e vai à equipe, uma vez; um novo toque manda o que faltou |
 
-- O toque chega no webhook `messaging_postbacks`, que o app já assina, com o id do caminho assinado por nós e conferido contra
-  a caixa e a pessoa. Ele entra na conversa como atividade: o agente da caixa, o robô e as automações não respondem por cima.
+- O toque chega no webhook `messaging_postbacks`, com o id do caminho assinado por nós e conferido contra a caixa e a
+  pessoa. Ele entra na conversa como atividade: o agente da caixa, o robô e as automações não respondem por cima.
+- O toque abre a janela de 24 h da Meta, como uma mensagem. A hora do último fica na conversa
+  (`additional_attributes.meta_ads_comment_tapped_at`, `ComentariosIa::JanelaDoToque`), e a equipe pode responder por ali.
+- Sem o botão, a mensagem da pessoa é do caminho ou do agente, nunca dos dois. Quem decide é o
+  `Crm::MetaAdsCommentReplyListener`, quando ela é gravada: a que o caminho responde leva `meta_ads_comment_path_id` em
+  `additional_attributes`, e o agente de IA, o robô da caixa e a Atribuição a deixam passar. Depois do "ainda não vi você", e
+  enquanto outra mensagem é atendida, quem responde é o agente.
 - O mesmo toque não é atendido duas vezes (id da Meta), e dois ao mesmo tempo viram um. Quem já recebeu não recebe de novo.
+- Se o processo cai no meio do toque, o mesmo job volta e continua de onde parou (`working_by`). Se ele caiu durante uma
+  chamada à Meta (`sending_at`), a mensagem pode ter saído: nada vai de novo, e a conversa passa à equipe.
+- Um erro nosso no primeiro privado não prende a pessoa: antes da chamada à Meta, as reservas saem e o job tenta de novo;
+  depois dela, a equipe recebe a conversa para conferir, sem segundo envio.
 - Cuidado pausado, sem o privado ou sem a flag: o toque vira mensagem comum, para nada sumir.
 - Para saber quem segue, a leitura é `is_user_follow_business` no perfil da pessoa, que a Meta só libera depois de ela falar
   com a caixa (o toque ou a resposta).
@@ -101,4 +116,5 @@ modelo no primeiro privado, o mesmo texto sai sem botão:
 aparecer dentro da conversa.
 
 **Se uma pessoa disser que tocou e nada veio:** abrir a conversa dela na caixa. O toque está lá como atividade; se a Meta
-recusou a entrega, a linha seguinte diz, e a conversa está aberta com a equipe.
+recusou a entrega, a linha seguinte diz, e a conversa está aberta com a equipe. Sem a atividade do toque, ele não chegou aqui:
+conferir o `messaging_postbacks` no painel do app.

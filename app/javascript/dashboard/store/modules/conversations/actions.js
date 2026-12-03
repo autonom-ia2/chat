@@ -772,6 +772,13 @@ const actions = {
       commit(types.ADD_CONVERSATION_ATTACHMENTS, message);
       dispatch('autoTranslateMessages', message.conversation_id);
     }
+    // Fork (#3306): o toque no botão do privado de um comentário é uma atividade, e também abre a janela de resposta.
+    if (message.content_attributes?.opens_reply_window) {
+      commit(types.SET_CONVERSATION_CAN_REPLY, {
+        conversationId: message.conversation_id,
+        canReply: true,
+      });
+    }
     handleVoiceCallCreated(
       message,
       rootGetters?.getCurrentUserID,

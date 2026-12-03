@@ -51,8 +51,11 @@ class ComentariosIaConviteESoQuemSegue < ActiveRecord::Migration[7.2]
       t.datetime :file_sent_at
       t.datetime :received_at
       t.datetime :failed_at
-      # Um toque por vez: marcado enquanto a Meta é chamada.
+      # Um toque por vez: desde quando ele é atendido, e por qual job.
       t.datetime :working_at
+      t.string :working_by
+      # A Meta está sendo chamada agora: se o processo morrer aqui, a mensagem pode ter saído.
+      t.datetime :sending_at
       t.timestamps
       t.index [:account_id, :comment_id], unique: true, name: 'idx_crm_meta_ads_comment_paths_once'
       t.index [:inbox_id, :person_id], name: 'idx_crm_meta_ads_comment_paths_person'

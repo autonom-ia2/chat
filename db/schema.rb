@@ -3731,6 +3731,8 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_02_213000) do
     t.datetime "received_at"
     t.datetime "failed_at"
     t.datetime "working_at"
+    t.string "working_by"
+    t.datetime "sending_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["account_id", "comment_id"], name: "idx_crm_meta_ads_comment_paths_once", unique: true
