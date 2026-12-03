@@ -50,6 +50,7 @@ const montar = ({ mensagens, aberta = false, ...conversa }) =>
           ],
           selectedChatId: aberta ? CONVERSA : null,
           attachments: {},
+          syncConversationsMessages: {},
         },
       },
       conversationMetadata: {
@@ -305,6 +306,28 @@ describe('ordem das mensagens quando chega uma atualização (#3346)', () => {
       });
 
       expect(idsDe(store)).toEqual([49, 50, 51]);
+    });
+
+    it('na volta da conexão, com a busca falha e a marca da última gravada, a com data antiga fica para quando a conversa for reaberta (#3352)', async () => {
+      const store = montar({ mensagens: [mensagem(51)], aberta: true });
+      store.commit('SET_LAST_MESSAGE_ID_FOR_SYNC_CONVERSATION', {
+        conversationId: CONVERSA,
+        messageId: 51,
+      });
+      MessageApi.getPreviousMessages.mockResolvedValue({
+        data: {
+          meta: {},
+          payload: [mensagem(52, { created_at: 1200 }), mensagem(53)],
+        },
+      });
+      await store.dispatch('syncActiveConversationMessages', {
+        conversationId: CONVERSA,
+      });
+
+      expect(MessageApi.getPreviousMessages).toHaveBeenCalledWith(
+        expect.objectContaining({ after: 51 })
+      );
+      expect(idsDe(store)).toEqual([51, 53]);
     });
 
     it('na volta da conexão, com a conversa toda carregada, a gravada com data antiga entra no lugar dela (#3352)', async () => {

@@ -560,12 +560,13 @@ const actions = {
         data: meta,
       });
       // Find the messages that are not already present in the store
-      // #3352: a gravada na queda com data antiga fica para a rolagem, que pagina a partir da primeira da lista. Se o
-      // histórico ainda não foi buscado (conversa aberta durante a queda), não há rolagem: entra tudo.
+      // #3352: a gravada na queda com data antiga fica para a rolagem, que pagina a partir da primeira da lista. Sem
+      // histórico buscado e sem a marca da última (conversa aberta durante a queda), vieram as últimas: entram todas.
+      const historicoTraz = selectedChat.dataFetched || lastMessageId;
       const missingMessages = payload.filter(
         message =>
           !messages.find(item => item.id === message.id) &&
-          !(selectedChat.dataFetched && vemComOHistorico(selectedChat, message))
+          !(historicoTraz && vemComOHistorico(selectedChat, message))
       );
       selectedChat.messages.push(...missingMessages);
       // Sort the messages by created_at

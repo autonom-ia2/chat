@@ -27,8 +27,8 @@ Painel novo com servidor antigo: o parâmetro é ignorado. Painel antigo com ser
 
 Na volta da conexão, o painel recebe as de número maior que a última que tinha. A que tem data anterior à primeira carregada
 fica para a rolagem, se ainda houver histórico. Antes ela ia para o topo, virava a referência da rolagem e escondia as do
-meio. É a mesma regra do aviso de atualização (#3346). A conversa aberta durante a queda, cuja busca falhou, recebe as
-últimas inteiras, como antes.
+meio. É a mesma regra do aviso de atualização (#3346). A conversa aberta depois que o painel
+notou a queda, cuja busca falhou, recebe as 20 últimas inteiras, como antes.
 
 ## Desempenho
 Sem índice novo. Medido num Postgres 16 temporário, com dados inventados (3 milhões de mensagens) e os índices do schema que
