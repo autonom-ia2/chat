@@ -77,9 +77,11 @@ module Crm
         @mode ||= Config.pipeline_callback_mode(@card.pipeline)
       end
 
-      # Auto-envio só faz sentido com conversa WhatsApp-capaz (oficial OU WAHA).
+      # Auto-envio só faz sentido com conversa WhatsApp-capaz (oficial OU WAHA). Em grupo a IA não escreve (#3337): fica o
+      # lembrete para a equipe.
       def wants_message?
-        conversation.present? && Crm::FollowUps::MessagingWindow.new(conversation).whatsapp_capable?
+        conversation.present? && Crm::FollowUps::MessagingWindow.new(conversation).whatsapp_capable? &&
+          !Crm::WhatsappGroupDetector.group_conversation?(conversation)
       end
 
       # DEDUP por (card, source, automation_mode): 1 lembrete pendente + 1 mensagem pendente no máximo;

@@ -280,6 +280,7 @@ en:
     openai:
       invalid_api_key: 'OpenAI API key was rejected. Check that it is correct, not revoked, and that the account has credit at platform.openai.com.'
     inboxes:
+      connector_link: The WhatsApp API connection of an inbox is set by the platform and cannot be changed here.
       password_needed: Type the mail server password again to point the inbox to another server.
       bot_provider_conflict: 'Disconnect %{current_provider} before connecting %{requested_provider}'
       imap:
@@ -1811,6 +1812,7 @@ en:
         closure: 'From the conversation, the matter was already over (paid, solved or no longer needed).'
         template_offer_expired: 'The message template offer has expired.'
         no_conversation: 'The card no longer has a linked conversation.'
+        whatsapp_group: 'The conversation is a WhatsApp group, and the AI does not send messages in groups.'
         texto_diferente: 'The approved WhatsApp template has a different text than expected.'
         sem_consentimento: 'The account owner has not allowed the system to create WhatsApp templates (Templates › Permission).'
         perfil_invalido: 'The inbox WhatsApp profile is not complete enough to use templates.'

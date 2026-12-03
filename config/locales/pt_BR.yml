@@ -203,6 +203,7 @@ pt_BR:
     openai:
       invalid_api_key: 'Chave da OpenAI recusada. Confira se ela está correta, se não foi revogada e se a conta tem crédito em platform.openai.com.'
     inboxes:
+      connector_link: A conexão da caixa com o WhatsApp API é feita pela plataforma e não pode ser alterada aqui.
       password_needed: Digite de novo a senha do servidor de e-mail para apontar a caixa para outro servidor.
       imap:
         socket_error: Por favor, verifique a conexão de rede, endereço IMAP e tente novamente.
@@ -803,6 +804,7 @@ pt_BR:
         closure: 'Pela conversa, o assunto já tinha acabado (pagou, resolveu ou não precisa mais).'
         template_offer_expired: 'A oferta do modelo de mensagem venceu.'
         no_conversation: 'O card não tem mais conversa ligada.'
+        whatsapp_group: 'A conversa é um grupo do WhatsApp, e em grupo a IA não envia mensagem.'
         texto_diferente: 'O modelo aprovado no WhatsApp tem um texto diferente do esperado.'
         sem_consentimento: 'O dono da conta não autorizou o sistema a criar modelos do WhatsApp (Modelos › Autorização).'
         perfil_invalido: 'O perfil do WhatsApp da caixa não está completo para usar modelos.'

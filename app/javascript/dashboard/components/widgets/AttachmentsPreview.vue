@@ -3,15 +3,22 @@ import { computed } from 'vue';
 import { formatBytes } from 'shared/helpers/FileHelper';
 
 import Button from 'dashboard/components-next/button/Button.vue';
+import AnexoComMarcar from 'dashboard/components-next/conversa-canal/marcar-imagem/AnexoComMarcar.vue';
+import { podeMarcar } from 'dashboard/components-next/conversa-canal/marcar-imagem/imagemMarcada';
 
 const props = defineProps({
   attachments: {
     type: Array,
     default: () => [],
   },
+  // #3328: só quem sabe trocar o anexo passa esta função; sem ela, não há "Marcar".
+  trocarPelaMarcada: {
+    type: Function,
+    default: null,
+  },
 });
 
-const emit = defineEmits(['removeAttachment']);
+const emit = defineEmits(['removeAttachment', 'marcando']);
 
 const nonRecordedAudioAttachments = computed(() => {
   return props.attachments.filter(attachment => !attachment?.isVoiceMessage);
@@ -40,6 +47,10 @@ const isTypeImage = file => {
   return type.includes('image');
 };
 
+const comMarcar = file =>
+  Boolean(props.trocarPelaMarcada) &&
+  podeMarcar(file.content_type || file.type);
+
 const fileName = file => {
   return file.filename || file.name;
 };
@@ -47,42 +58,53 @@ const fileName = file => {
 
 <template>
   <div class="flex flex-wrap gap-y-1 gap-x-2 overflow-auto max-h-[12.5rem]">
-    <div
+    <template
       v-for="(attachment, index) in nonRecordedAudioAttachments"
       :key="attachment.id"
-      class="flex items-center p-1 bg-n-slate-3 gap-1 rounded-md w-[15rem]"
     >
-      <div class="max-w-[4rem] flex-shrink-0 w-6 flex items-center">
-        <img
-          v-if="isTypeImage(attachment.resource)"
-          class="object-cover w-6 h-6 rounded-sm"
-          :src="attachment.thumb"
-        />
-        <span v-else class="relative w-6 h-6 text-lg text-left -top-px">
-          📄
-        </span>
+      <AnexoComMarcar
+        v-if="comMarcar(attachment.resource)"
+        :anexo="attachment"
+        :trocar="trocarPelaMarcada"
+        @remover="onRemoveAttachment(index)"
+        @marcando="emit('marcando', $event)"
+      />
+      <div
+        v-else
+        class="flex items-center p-1 bg-n-slate-3 gap-1 rounded-md w-[15rem]"
+      >
+        <div class="max-w-[4rem] flex-shrink-0 w-6 flex items-center">
+          <img
+            v-if="isTypeImage(attachment.resource)"
+            class="object-cover w-6 h-6 rounded-sm"
+            :src="attachment.thumb"
+          />
+          <span v-else class="relative w-6 h-6 text-lg text-left -top-px">
+            📄
+          </span>
+        </div>
+        <div class="max-w-3/5 min-w-[50%] overflow-hidden text-ellipsis">
+          <span
+            class="h-4 overflow-hidden text-sm font-medium text-ellipsis whitespace-nowrap"
+          >
+            {{ fileName(attachment.resource) }}
+          </span>
+        </div>
+        <div class="w-[30%] justify-center">
+          <span class="overflow-hidden text-xs text-ellipsis whitespace-nowrap">
+            {{ formatFileSize(attachment.resource) }}
+          </span>
+        </div>
+        <div class="flex items-center justify-center">
+          <Button
+            ghost
+            slate
+            xs
+            icon="i-lucide-x"
+            @click="onRemoveAttachment(index)"
+          />
+        </div>
       </div>
-      <div class="max-w-3/5 min-w-[50%] overflow-hidden text-ellipsis">
-        <span
-          class="h-4 overflow-hidden text-sm font-medium text-ellipsis whitespace-nowrap"
-        >
-          {{ fileName(attachment.resource) }}
-        </span>
-      </div>
-      <div class="w-[30%] justify-center">
-        <span class="overflow-hidden text-xs text-ellipsis whitespace-nowrap">
-          {{ formatFileSize(attachment.resource) }}
-        </span>
-      </div>
-      <div class="flex items-center justify-center">
-        <Button
-          ghost
-          slate
-          xs
-          icon="i-lucide-x"
-          @click="onRemoveAttachment(index)"
-        />
-      </div>
-    </div>
+    </template>
   </div>
 </template>
