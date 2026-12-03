@@ -827,7 +827,8 @@ export default {
             widget_color: this.inbox.widget_color,
             website_url: this.channelWebsiteUrl,
             // O servidor só barra endereço trocado; sem a chave, nem envia (#2027).
-            ...(this.canManageIntegrations
+            // A caixa do WhatsApp API não tem esse campo na tela: não envia (#3325).
+            ...(this.canManageIntegrations && !this.isWahaInbox
               ? { webhook_url: this.webhookUrl }
               : {}),
             welcome_title: this.channelWelcomeTitle || '',
