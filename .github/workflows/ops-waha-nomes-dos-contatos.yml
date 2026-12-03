@@ -7,7 +7,8 @@ name: Ops - WAHA Contact Names
 # DRY-RUN by default (reports, writes nothing). mode=apply adds APPLY=1 and needs
 # confirm_production=true. Aborts unless the running image is expected_sha.
 # A name written by a person is never touched; desfazer puts the old names back.
-# Output has ids, counts and reasons only, never a name or a phone.
+# This log is public and shows only the totals; the line of each contact (id and
+# reason) and any unexpected error stay in the log file on the instance.
 # Runs only from main, in the production environment, never during a
 # blue-green deploy of the same stack: docs/runbooks/waha-nomes-dos-contatos.md
 
@@ -34,7 +35,7 @@ on:
           - dry_run
           - apply
       lote:
-        description: Contacts per run (1 to 300). Start with 5.
+        description: Contacts per run (1 to 200). Start with 5.
         required: true
         default: '5'
         type: string

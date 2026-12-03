@@ -10,7 +10,7 @@
 #   OPS_CONFIRM        true is required for apply
 #   OPS_EXPECTED_SHA   40-char lowercase commit; aborts when /app/.git_sha in the container differs
 #   OPS_ACCOUNT_ID     digits only; required by contacts:merge_ninth_digit_duplicates and waha:nomes_dos_contatos
-#   OPS_LOTE           waha:nomes_dos_contatos only: contacts per run, 1 to 300 (each takes up to 7 s; the limit is 3000 s)
+#   OPS_LOTE           waha:nomes_dos_contatos only: contacts per run, 1 to 200 (each takes up to 12 s with a slow engine; the limit is 3000 s)
 #   OPS_DESFAZER       waha:nomes_dos_contatos only: true puts the previous names back
 #   CURRENT_INSTANCE_PARAMETER  SSM parameter with the active instance id
 #
@@ -18,6 +18,7 @@
 # destination is configured for these stacks. So the full output is written to a log file on the instance
 # (/var/log/chatwoot-ops/, path printed at start and end), stdout carries the run as far as the 24k limit, and the last
 # lines (totals) are repeated on stderr so they are never lost to truncation. The output is printed while polling.
+# waha:nomes_dos_contatos shows only its totals here; the rest stays in the log file.
 set -euo pipefail
 
 POLL_SECONDS=10
@@ -60,17 +61,21 @@ case "$OPS_TASK" in
     ;;
 esac
 
+# What reaches the Actions log, which is public in this repository.
+SHOW="cat \"\$LOG\""
 NOMES_ENV=''
 if [ "$OPS_TASK" = "waha:nomes_dos_contatos" ]; then
   case "${OPS_LOTE:-}" in
-    [1-9] | [1-9][0-9] | [12][0-9][0-9] | 300) NOMES_ENV="-e LOTE=$OPS_LOTE" ;;
-    *) fail "lote must be a number from 1 to 300" ;;
+    [1-9] | [1-9][0-9] | 1[0-9][0-9] | 200) NOMES_ENV="-e LOTE=$OPS_LOTE" ;;
+    *) fail "lote must be a number from 1 to 200" ;;
   esac
   case "${OPS_DESFAZER:-false}" in
     true) NOMES_ENV="$NOMES_ENV -e DESFAZER=1" ;;
     false) ;;
     *) fail "desfazer must be true or false" ;;
   esac
+  # Only the totals. The line of each contact and any unexpected error stay in the log file on the instance.
+  SHOW="grep -F -e 'waha:nomes_dos_contatos account=' -e '  contatos na conta: ' -e '  resumo: ' -e '  nada foi gravado' \"\$LOG\""
 fi
 
 LOG_NAME="${OPS_TASK//:/-}-${OPS_MODE}"
@@ -83,9 +88,9 @@ LOG="/var/log/chatwoot-ops/$LOG_NAME-\$(date -u +%Y%m%dT%H%M%SZ).log"
 echo "runtime sha ok; full log on host: \$LOG"
 rc=0
 docker exec -e RAILS_LOG_TO_STDOUT=false $APPLY_ENV $ACCOUNT_ENV $NOMES_ENV chatwoot-web bundle exec rails $OPS_TASK > "\$LOG" 2>&1 || rc=\$?
-cat "\$LOG"
+$SHOW
 echo "full log on host: \$LOG" >&2
-tail -n 5 "\$LOG" >&2
+$SHOW | tail -n 5 >&2
 exit "\$rc"
 EOF
 )

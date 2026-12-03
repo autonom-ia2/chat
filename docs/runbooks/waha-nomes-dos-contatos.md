@@ -41,11 +41,14 @@ Cada troca dispara o `contact_updated` da conta, como uma edição na tela: auto
 rodam. Confira se a conta tem algum antes de gravar.
 
 O workflow só roda a partir da `main`, no ambiente `production`, e entra na fila do deploy do stack. Se já houver um deploy
-esperando nessa fila, este workflow toma o lugar dele: confira antes. O lote vai de 1 a 300, para caber no prazo.
+esperando nessa fila, este workflow toma o lugar dele: confira antes. Enquanto a rodada não termina, mesmo a prévia segura o
+deploy e a volta de versão do stack. O lote vai de 1 a 200, para caber no prazo.
 
 ## O que a saída diz
 
-Só ids, situação e motivo. Nunca nome nem telefone.
+O log do GitHub é público e mostra só os totais: quantos contatos a conta tem para acertar e o resumo por situação e motivo.
+A linha de cada contato, com o id, a situação e o motivo, e qualquer erro inesperado ficam no arquivo do servidor. O caminho
+dele, em `/var/log/chatwoot-ops/`, aparece no log do GitHub. Nome e telefone não são escritos em nenhum dos dois pela tarefa.
 
 | situação | o que é |
 |---|---|
@@ -73,7 +76,8 @@ Gravar:
 gh workflow run ops-waha-nomes-dos-contatos.yml --repo autonom-ia2/chat --ref main -f stack=hub2you -f account_id=<ID> -f mode=apply -f lote=50 -f desfazer=true -f expected_sha=<sha> -f confirm_production=true
 ```
 
-Depois do desfazer, o contato que mandar mensagem nova recebe o nome outra vez: é a regra normal da caixa, não a tarefa.
+Depois do desfazer, o contato recebe o nome outra vez quando chega ou sai mensagem nova: é a regra normal da caixa, não a
+tarefa.
 
 Para voltar tudo, desfaça **antes** de reverter o PR: a tarefa sai junto com o código. Repita até `contatos na conta` parar
 de cair; cada rodada devolve um lote.
