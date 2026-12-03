@@ -2,7 +2,7 @@ require 'rails_helper'
 
 # #3373 — "tentar de novo" numa caixa WAHA: o conector recebe o pedido uma vez, com tudo que a mensagem tinha, e nenhuma outra
 # atualização vira pedido de envio. Passa pela rota, pelos eventos e pelo webhook da caixa; só a chamada HTTP é simulada.
-describe Waha::Conexoes::Reenvio, :aggregate_failures, type: :request do
+describe Waha::Conexoes::SoReenvioPedido, :aggregate_failures, type: :request do
   include_context 'with motor do whatsapp'
 
   let(:account) { create(:account) }
