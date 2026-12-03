@@ -408,6 +408,22 @@ describe('histórico cortado (#3359)', () => {
       expect(ids()).toEqual(idsDoServidor());
     });
 
+    it('se a busca do meio falhar e não há nada novo, quem lê o histórico continua onde estava', async () => {
+      await abrir();
+      await rolarParaCima();
+      await rolarParaCima();
+      const naTela = ids();
+      const responderDeVerdade =
+        MessageApi.getPreviousMessages.getMockImplementation();
+      MessageApi.getPreviousMessages
+        .mockImplementationOnce(responderDeVerdade)
+        .mockRejectedValueOnce(new Error('rede'));
+      await voltou();
+
+      expect(ids()).toEqual(naTela);
+      expect(releuDoFim()).toBe(false);
+    });
+
     it('a que chega ao vivo com horário anterior ao da última página não some', async () => {
       await abrir();
       for (let i = 0; i < 3; i += 1) gravar(200000 + i);
@@ -449,17 +465,16 @@ describe('histórico cortado (#3359)', () => {
       expect(ids()).toEqual(idsDoServidor().slice(-20));
     });
 
-    it('a conversa curta toda carregada continua toda carregada, e mostra a importada mais antiga sem rolar', async () => {
+    it('a conversa toda carregada volta a buscar as anteriores, que podem ter sido importadas', async () => {
       servidor = servidor.slice(-20);
       await abrir();
       expect(conversa().allMessagesLoaded).toBe(true);
-      await voltou();
-      expect(conversa().allMessagesLoaded).toBe(true);
-
       gravar(1);
       await voltou();
+      expect(conversa().allMessagesLoaded).toBe(false);
+
+      await rolarAteOComeco();
       expect(ids()).toEqual(idsDoServidor());
-      expect(conversa().allMessagesLoaded).toBe(true);
     });
 
     it('uma página antiga que chega depois da releitura não abre buraco', async () => {
@@ -541,6 +556,18 @@ describe('histórico cortado (#3359)', () => {
 
       await rolarAteOComeco();
       expect(ids()).toEqual(idsDoServidor());
+    });
+
+    it('o segundo aviso da enviada não a leva para depois das que chegaram', async () => {
+      await abrir();
+      const enviada = gravar(200000);
+      store.dispatch('addMessage', enviada);
+      aoVivo(200010);
+      aoVivo(100005);
+      const naTela = ids();
+      store.commit('ADD_MESSAGE', { ...enviada, echo_id: 'uuid-1' });
+
+      expect(ids()).toEqual(naTela);
     });
 
     it('duas enviadas em seguida ficam na ordem em que foram escritas', async () => {

@@ -136,19 +136,21 @@ describe('trecho por buscar na tela', () => {
   );
 
   it.each([
-    ['estava no fim, desce até o que chegou', 'whatsapp', true, ALTURA * 10],
-    ['lia o histórico, fica onde está', 'whatsapp', false, 300],
-    ['estava no fim, desce até o que chegou', null, true, ALTURA * 10],
-    ['lia o histórico, fica onde está', null, false, 300],
+    ['estava no fim, desce até o que chegou', 'whatsapp', 0, ALTURA * 12],
+    ['estava quase no fim, desce até o que chegou', null, 200, ALTURA * 12],
+    ['lia o histórico, fica onde está', 'whatsapp', 900, ALTURA * 9 - 900],
+    ['estava no fim, desce até o que chegou', null, 0, ALTURA * 12],
+    ['lia o histórico, fica onde está', null, 900, ALTURA * 9 - 900],
   ])(
-    'na volta da conexão, quem %s (pele: %s)',
-    async (_, pele, noFimDoPainel, esperado) => {
+    'na volta da conexão, quem %s (pele: %s, a %i px do fim)',
+    async (_, pele, distancia, esperado) => {
       const ctx = contexto({ pele, lacunaApos: null });
-      ctx.noFimDoPainel = noFimDoPainel;
-      Object.defineProperty(ctx.conversationPanel, 'scrollHeight', {
-        value: ALTURA * 10,
-      });
-      ctx.conversationPanel.scrollTop = 300;
+      const painel = ctx.conversationPanel;
+      let altura = ALTURA * 10;
+      Object.defineProperty(painel, 'scrollHeight', { get: () => altura });
+      painel.scrollTop = altura - ALTURA - distancia;
+      rolar(ctx);
+      altura = ALTURA * 12;
       ctx.onScrollToMessage({
         conversationId: 9,
         voltaDaConexao: true,
@@ -156,10 +158,24 @@ describe('trecho por buscar na tela', () => {
       });
       await assentar();
 
-      expect(ctx.conversationPanel.scrollTop).toBe(esperado);
+      expect(painel.scrollTop).toBe(esperado);
       expect(ctx.scrollToBottom).not.toHaveBeenCalled();
+      // A última da queda não é nova para o próximo aviso da conversa (etiqueta, por exemplo).
+      expect(ctx.ultimaDaPele).toBe(9);
     }
   );
+
+  it('na volta da conexão, a conversa curta busca as anteriores sem rolar', async () => {
+    const ctx = contexto({ lacunaApos: null });
+    ctx.fetchPreviousMessages = methods.fetchPreviousMessages.bind(ctx);
+    ctx.onScrollToMessage({ conversationId: 9, voltaDaConexao: true });
+    await assentar();
+
+    expect(ctx.$store.dispatch).toHaveBeenCalledWith('fetchPreviousMessages', {
+      conversationId: 9,
+      before: 1,
+    });
+  });
 
   it('rolar para cima parte da primeira gravada, e não da que falhou ao enviar', async () => {
     const ctx = contexto({ lacunaApos: null });

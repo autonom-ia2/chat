@@ -88,7 +88,7 @@ export const preencherLacuna = (chat, pagina) => {
 };
 
 // Troca no lugar a mensagem que já está na lista. A enviada que acabou de ser gravada pode estar também como provisória, se
-// uma releitura a trouxe antes da resposta do envio, e vai para depois das anteriores a ela: a que falhou e foi reenviada
+// uma releitura a trouxe antes da resposta do envio, e vai para antes da primeira posterior a ela: a que falhou e foi reenviada
 // estava no lugar da primeira tentativa, e a rolagem partiria dela.
 export const trocarNoLugar = (chat, posicao, message) => {
   if (!message.echo_id || !jaGravada(message)) {
@@ -98,9 +98,11 @@ export const trocarNoLugar = (chat, posicao, message) => {
   const eDela = ({ id }) => id === message.id || id === message.echo_id;
   const antes = chat.messages.slice(0, posicao).filter(item => !eDela(item));
   const outras = chat.messages.filter(item => !eDela(item));
-  const ultimaAnterior = outras.findLastIndex(
-    item => jaGravada(item) && veioDepois(message, item)
+  const posterior = outras.findIndex(
+    item => jaGravada(item) && veioDepois(item, message)
   );
-  outras.splice(Math.max(antes.length, ultimaAnterior + 1), 0, message);
+  const lugar =
+    posterior === -1 ? outras.findLastIndex(jaGravada) + 1 : posterior;
+  outras.splice(Math.max(antes.length, lugar), 0, message);
   chat.messages = outras;
 };
