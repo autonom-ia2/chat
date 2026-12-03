@@ -1,4 +1,6 @@
 class Api::V1::Accounts::WahaInboxesController < Api::V1::Accounts::BaseController
+  include Api::V1::Accounts::Concerns::ConectorDaCaixa
+
   before_action :fetch_inbox, only: [:connection, :reconnect]
   before_action :fetch_visible_inbox, only: [:status]
   before_action :ensure_waha_inbox, only: [:connection, :reconnect, :status]
@@ -32,14 +34,15 @@ class Api::V1::Accounts::WahaInboxesController < Api::V1::Accounts::BaseControll
     session = waha_session
     client = Waha::Client.new
     remote = safe_session(client, session)
-    status = STATUS_MAP.fetch(remote['status'], 'unknown')
-    qr = status == 'connected' ? nil : safe_qr(client, session)
+    status = connection_status(remote)
+    qr = safe_qr(client, session) unless status == 'connected' || connector_off?
 
     render json: {
       status: status,
       connected: status == 'connected',
       phone: remote.dig('me', 'id').to_s.split('@').first.presence || session,
-      qr: qr
+      qr: qr,
+      **(status == 'connected' ? Waha::Conexoes::PorQuemGerencia.new(@inbox, client: client).conectou!(remote) : {})
     }
   end
 
@@ -47,32 +50,25 @@ class Api::V1::Accounts::WahaInboxesController < Api::V1::Accounts::BaseControll
   # Sem QR e sem telefone (o QR pareia o número: só admin, em `connection`). Guardado 30 s por caixa, para a lista
   # aberta em vários atendentes não consultar o motor a cada abertura.
   STATUS_TTL = 30.seconds
+  # Os estados em que a faixa pede ação, e só neles vai quem reconecta.
+  OUT_STATUSES = %w[awaiting_scan failed disconnected].freeze
 
   def status
-    key = "waha/inbox_status/#{@inbox.id}"
+    key = Waha::Conexao.chave_do_estado(@inbox.id)
     status = Rails.cache.read(key)
     unless status
-      status = STATUS_MAP.fetch(safe_session(Waha::Client.new, waha_session)['status'], 'unknown')
+      status = connection_status(safe_session(Waha::Client.new, waha_session))
       # "unknown" (o motor não respondeu) não fica guardado: a próxima consulta pergunta de novo.
       Rails.cache.write(key, status, expires_in: STATUS_TTL) unless status == 'unknown'
     end
-    render json: { status: status, connected: status == 'connected' }
+    render json: { status: status, connected: status == 'connected' }.merge(OUT_STATUSES.include?(status) ? who_reconnects : {})
   end
 
   # Reinicia o pareamento (gera novo QR).
   def reconnect
-    session = waha_session
-    client = Waha::Client.new
-    begin
-      client.logout_session(session)
-    rescue Waha::Client::Error
-      client.restart_session(session)
-    end
-    # Em STOPPED o logout só limpa a autenticação e não religa a sessão; sem o
-    # start, nenhum QR novo aparece e o botão "Gerar novo QR Code" não faz nada.
-    client.start_session(session) if safe_session(client, session)['status'] == 'STOPPED'
+    Waha::Conexoes::PorQuemGerencia.new(@inbox).reconectar!(Current.user)
     render json: { status: 'connecting' }
-  rescue Waha::Client::Error => e
+  rescue Waha::Client::Error, Waha::Conexoes::Conector::NaoConfirmado => e
     # Detalhe só nos logs; ao cliente, código estável (pode conter resposta do motor).
     Rails.logger.error("[Waha] reconnect failed for inbox #{@inbox.id}: #{e.message}")
     render json: { error: 'reconnect_failed' }, status: :unprocessable_entity
@@ -95,6 +91,13 @@ class Api::V1::Accounts::WahaInboxesController < Api::V1::Accounts::BaseControll
     return if @inbox.channel.is_a?(Channel::Api) && waha_attributes['provider'] == 'waha'
 
     render json: { error: 'not_a_waha_inbox' }, status: :unprocessable_entity
+  end
+
+  # #3326: como esta pessoa reconecta a caixa, ou a quem pedir.
+  def who_reconnects
+    quem = Waha::Conexoes::QuemReconecta.new(@inbox)
+    caminho = quem.caminho(Current.user, Current.account_user)
+    { reconnect_via: caminho, ask_names: caminho ? [] : quem.a_quem_pedir }
   end
 
   def waha_attributes

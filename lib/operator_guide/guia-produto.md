@@ -2152,7 +2152,7 @@ Cada bloco é um fluxo: intent (perguntas), onde fica, rota e gate (do código),
 - rota: `settings_inbox_new` - `/app/accounts/:accountId/settings/inboxes/new`
 - gate: feature flag `inbox_management`; papel `administrator` ou `inbox_manage`
 - passos: O Guia lê o estado real das suas caixas e aponta o que está faltando (autorização expirada, credenciais incompletas, IMAP/SMTP desligado, caixa sem agente etc.). Siga o conserto indicado para a caixa citada, nas Configurações daquela caixa de entrada.
-- gotchas: o status em tempo real do WhatsApp API (QR Code) só aparece na tela de Conexão da caixa; reconectar/reautorizar é sempre feito pelo administrador.
+- gotchas: o status em tempo real do WhatsApp API (QR Code) só aparece na tela de Conexão da caixa; caixa de WhatsApp com QR Code que caiu mostra uma faixa no topo da lista dela, com o botão Reconectar ou com o nome de quem pode reconectar; nos outros canais, reautorizar é feito pelo administrador.
 - diagnostic: `channel`
 - nav_target: `—`
 - highlight: `—`
@@ -2395,14 +2395,14 @@ Cada bloco é um fluxo: intent (perguntas), onde fica, rota e gate (do código),
 - gotchas: a tela não cobra, não paga e não emite fatura, só mostra o que o sistema de cobrança registrou; o link de abrir fatura só existe quando a cobrança tem documento; o total em aberto soma pendentes e vencidas juntas, sem separar; a origem mostra o meio de pagamento e cai para manual quando o pagamento foi lançado à mão.
 - nav_target: `autonomia_financial_invoices`
 
-### Conectar pelo QR Code o WhatsApp que criaram para você
-- intent: Meu WhatsApp está conectado?; Como leio o QR Code para conectar?; Por que parei de receber mensagens?; Como reconecto meu número?; Onde vejo o status da minha conexão?
-- onde_fica: menu do seu perfil > Status Conexão
-- rota: `autonomia_invite_connection` - `/app/accounts/:accountId/autonomia/invite-connection`
+### Reconectar o WhatsApp da caixa pelo QR Code
+- intent: Meu WhatsApp está conectado?; Como leio o QR Code para conectar?; Por que parei de receber mensagens?; Como reconecto meu número?; Onde vejo o status da minha conexão?; O WhatsApp da caixa desconectou, o que eu faço?; O que é o aviso WhatsApp desconectado?
+- onde_fica: abra a caixa em Conversas > Canais e toque em Reconectar, na faixa vermelha no topo da lista. Quem recebeu a caixa por convite também chega por menu do seu perfil > Conexão do WhatsApp
+- rota: `autonomia_invite_connection` - `/app/accounts/:accountId/autonomia/invite-connection/:inboxId?`
 - gate: papel `administrator` ou `agent` ou `custom_role`
-- pre_requisitos: existir uma caixa de entrada criada por convite vinculada ao seu usuário, e estar com o celular em mãos
-- passos: 1. Abra o menu do seu perfil e clique em Status Conexão; 2. Veja a etiqueta de status ao lado do número; 3. Estando desconectado, gere um novo QR Code; 4. No celular, abra o WhatsApp em aparelhos conectados e toque em conectar um aparelho; 5. Aponte para o código e espere virar conectado.
-- gotchas: o item de menu só aparece para quem tem caixa criada por convite; leia o código pelo próprio WhatsApp, não pela câmera do celular; o QR expira em cerca de dois minutos e meio, então gere com o celular já na mão; a tela se atualiza sozinha, sem precisar recarregar; o número precisa ser o mesmo da caixa de entrada, ler com outro celular não conecta a caixa certa.
+- pre_requisitos: estar com o celular do número da caixa na mão
+- passos: 1. Abra a caixa que está com o aviso WhatsApp desconectado; 2. Na faixa vermelha, toque em Reconectar; 3. Toque em Mostrar o QR Code; 4. No celular do número da caixa, abra o WhatsApp em Aparelhos conectados e toque em Conectar um aparelho; 5. Aponte para o código e espere a tela dizer que o WhatsApp conectou.
+- gotchas: se no lugar do botão aparece o nome de alguém, peça para essa pessoa reconectar; enquanto a caixa está fora, responda pelo celular do WhatsApp dela, e essas respostas não aparecem no painel; leia o código pelo próprio WhatsApp, não pela câmera do celular; o código vence em cerca de dois minutos e meio, e aí é só tocar em Mostrar outro QR Code; se o celular lido não for o da caixa, a tela avisa; o aviso de queda chega no sino e por e-mail aos membros da caixa e aos administradores, uma vez por queda, com um lembrete depois de 24 horas.
 - nav_target: `autonomia_invite_connection`
 
 ### Montar e rodar uma busca de leads

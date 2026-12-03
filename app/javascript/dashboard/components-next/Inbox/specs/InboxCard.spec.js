@@ -68,4 +68,16 @@ describe('InboxCard', () => {
     expect(wrapper.get(SENDER_NAME).text()).toBe(`${name}:`);
     expect(messageText(wrapper)).toBe(`${name}: ${message}`);
   });
+
+  it('#3326: o aviso da conexão mostra o ícone da caixa no lugar da foto', () => {
+    const card = mountCard({
+      notificationType: 'whatsapp_conexao',
+      pushMessageBody: 'Vendas: desconectado desde ontem',
+      primaryActor: { id: 5, inboxId: 3 },
+    });
+
+    expect(card.findComponent({ name: 'Avatar' }).exists()).toBe(false);
+    expect(mountCard().findComponent({ name: 'Avatar' }).exists()).toBe(true);
+    expect(messageText(card)).toBe('Vendas: desconectado desde ontem');
+  });
 });

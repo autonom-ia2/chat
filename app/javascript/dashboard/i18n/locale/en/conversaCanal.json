@@ -653,9 +653,78 @@
       }
     },
     "FAIXA_WHATSAPP": {
-      "SEM_MENSAGENS": "New WhatsApp messages from this inbox are not arriving.",
       "RECONECTAR": "Reconnect",
       "PECA_AO_ADMIN": "Ask an administrator to reconnect."
+    },
+    "WHATSAPP_CAIU": {
+      "DESCONECTADO": "WhatsApp disconnected",
+      "NAO_CONECTADO": "WhatsApp not connected",
+      "CAIXA_DESCONECTADA": "Disconnected",
+      "CAIXA_NAO_CONECTADA": "Not connected",
+      "ABRIR_MENU": "Open the menu",
+      "ABRIR_MENU_COM_AVISO": "Open the menu. WhatsApp disconnected",
+      "ABRIR_MENU_SEM_DATA": "Open the menu. WhatsApp not connected",
+      "DESDE": {
+        "HORA": "{h}:{m}",
+        "HOJE": "Since today at {hora}",
+        "ONTEM": "Since yesterday at {hora}",
+        "DIA": "Since {dia} at {hora}",
+        "SEMANAS": "Since {dia}, {n} week ago | Since {dia}, {n} weeks ago"
+      },
+      "FAIXA": {
+        "ATE_RECONECTAR": "You cannot receive or answer customers here. Until it reconnects, answer from the phone with this WhatsApp. Those answers do not appear in the panel.",
+        "ATE_CONECTAR": "You cannot receive or answer customers here. Until it connects, answer from the phone with this WhatsApp. Those answers do not appear in the panel.",
+        "CONECTAR": "Connect",
+        "PECA_PARA": "Ask {nomes} to reconnect.",
+        "OU": " or "
+      },
+      "LISTA": {
+        "VER": "View",
+        "VER_A_CAIXA": "View the inbox {caixa}",
+        "VARIAS": "{n} inboxes have WhatsApp disconnected",
+        "VER_QUAIS": "See which",
+        "MOSTRAR_MENOS": "Show less"
+      },
+      "CONEXAO": {
+        "TITULO": "WhatsApp connection",
+        "CAIXA": "Inbox {caixa}",
+        "VOLTAR": "Back to conversations",
+        "NENHUMA_CAIXA": "You have no WhatsApp inbox to reconnect.",
+        "VERIFICANDO": "Checking the connection",
+        "MESMO_CELULAR": "Is this WhatsApp on this same phone? It cannot scan its own screen. Open the panel on a computer or another phone and go to the inbox {caixa}.",
+        "PASSO_CELULAR": "Get the phone with the number {numero}.",
+        "PASSO_CELULAR_SEM_NUMERO": "Get the phone with this WhatsApp.",
+        "PASSO_ABRIR": "On it, open WhatsApp. Tap ⋮ (Android) or Settings (iPhone), then Linked devices.",
+        "PASSO_BOTAO": "Tap the button below and point the phone at the QR code.",
+        "MOSTRAR_QR": "Show the QR code",
+        "MOSTRAR_OUTRO": "Show another QR code",
+        "CONVERSAS_CONTINUAM": "Your conversations are still here.",
+        "PREPARANDO": "Preparing the QR code",
+        "PREPARANDO_AJUDA": "It takes a few seconds. Keep WhatsApp open on the phone in Linked devices.",
+        "CONECTANDO": "Connecting",
+        "CONECTANDO_AJUDA": "It takes a few seconds. Keep WhatsApp open on the phone.",
+        "APONTE": "Point the phone at the QR code",
+        "NO_CELULAR": "On the phone with the number {numero}, open WhatsApp.",
+        "NO_CELULAR_SEM_NUMERO": "On the phone with this WhatsApp, open WhatsApp.",
+        "TOQUE_EM": "Tap ⋮ (Android) or Settings (iPhone), then Linked devices.",
+        "CONECTAR_APARELHO": "Tap Link a device and point it at the QR code.",
+        "VENCEU": "The QR code expired",
+        "VENCEU_AJUDA": "The time to scan it ran out. Keep WhatsApp open on the phone in Linked devices and tap the button.",
+        "NAO_DEU": "The QR code could not be shown now. Wait a minute and tap again. If it fails again, tap Help in the menu.",
+        "SEM_RESPOSTA": "The connection could not be checked now",
+        "SEM_RESPOSTA_AJUDA": "We keep trying on our own. If it does not change in a few minutes, tap Help in the menu.",
+        "PRONTO": "Done, WhatsApp is connected",
+        "PRONTO_AJUDA": "New messages already appear here. Check on the phone what arrived while it was disconnected.",
+        "PRONTO_PRIMEIRA": "New messages already appear here. Earlier ones stay on the phone.",
+        "VER_CONVERSAS": "See the conversations",
+        "ERRADO": "The wrong phone scanned the QR code",
+        "ERRADO_AJUDA": "That phone did not stay connected here, and its WhatsApp works as usual. Get the phone with the number {numero} and tap the button below.",
+        "OUTRO_NUMERO": "This is not the number of the inbox",
+        "CONECTADO_AGORA": "Connected now: {numero}",
+        "NUMERO_DA_CAIXA": "Number of this inbox: {numero}",
+        "OUTRO_NUMERO_AJUDA": "Was it on purpose? You do not need to do anything. Was it a mistake? Get the phone with the number {numero} and tap the button below.",
+        "CONECTAR_CERTO": "Connect the right phone"
+      }
     },
     "NOTA_DO_CONECTOR": {
       "AVISO": "⚠️ A WhatsApp message did not reach this conversation. Check the inbox phone."

@@ -1,5 +1,6 @@
 import { mount } from '@vue/test-utils';
 import { ref } from 'vue';
+import { createStore } from 'vuex';
 import MobileSidebarLauncher from '../MobileSidebarLauncher.vue';
 import {
   ATRASO_PARA_VOLTAR_MS,
@@ -16,11 +17,17 @@ vi.mock(
   () => ({ useListaNova: () => listaNova })
 );
 
-const montar = (props = {}) =>
+let caixas = [];
+const montar = (props = {}, stubs = { ButtonGroup: true }) =>
   mount(MobileSidebarLauncher, {
     props,
     attachTo: document.body,
-    global: { stubs: { Button: true, ButtonGroup: true } },
+    global: {
+      plugins: [
+        createStore({ getters: { 'inboxes/getInboxes': () => caixas } }),
+      ],
+      stubs: { Button: true, ...stubs },
+    },
   });
 let montado;
 const botao = () => {
@@ -39,6 +46,46 @@ describe('MobileSidebarLauncher com a conversa vazia (#2211)', () => {
   it('chave desligada: ?comecar= não muda nada, o botão continua', () => {
     listaNova.value = false;
     expect(botao().exists()).toBe(true);
+  });
+});
+
+// #3326 — com o menu fechado, o sinal de WhatsApp desconectado fica no botão que o abre.
+describe('MobileSidebarLauncher com o WhatsApp desconectado (#3326)', () => {
+  const ponto = () => montado.find('[data-sinal="whatsapp-ponto"]');
+
+  beforeEach(() => {
+    rota.name = 'home';
+    rota.query = {};
+    caixas = [{ id: 3, waha_desconectada: true, waha_desconectada_desde: 1 }];
+  });
+  afterEach(() => {
+    montado?.unmount();
+    caixas = [];
+  });
+
+  it('mostra o ponto com o menu fechado, e tira com ele aberto', async () => {
+    montado = montar();
+    expect(ponto().exists()).toBe(true);
+
+    await montado.setProps({ isMobileSidebarOpen: true });
+    expect(ponto().exists()).toBe(false);
+  });
+
+  it.each([
+    [1, 'ABRIR_MENU_COM_AVISO'],
+    [null, 'ABRIR_MENU_SEM_DATA'],
+  ])('o nome do botão diz se a caixa caiu ou nunca conectou', (desde, nome) => {
+    caixas = [
+      { id: 3, waha_desconectada: true, waha_desconectada_desde: desde },
+    ];
+    montado = montar({}, { ButtonGroup: { template: '<div><slot /></div>' } });
+    expect(montado.html()).toContain(`CONVERSA_CANAL.WHATSAPP_CAIU.${nome}"`);
+  });
+
+  it('nenhuma caixa fora: sem ponto', () => {
+    caixas = [{ id: 3, waha_desconectada: false }];
+    montado = montar();
+    expect(ponto().exists()).toBe(false);
   });
 });
 
