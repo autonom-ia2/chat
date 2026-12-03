@@ -60,4 +60,6 @@ ACCOUNT_ID=1 DESFAZER=1 APPLY=1 bundle exec rails waha:nomes_dos_contatos
 ```
 
 Depois do desfazer, o contato que mandar mensagem nova recebe o nome outra vez: é a regra normal da caixa, não a tarefa.
-Para voltar tudo, reverta o PR antes de desfazer.
+
+Para voltar tudo, desfaça **antes** de reverter o PR: a tarefa sai junto com o código. Repita até `contatos na conta` parar
+de cair; cada rodada devolve um lote.
