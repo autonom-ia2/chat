@@ -20,10 +20,10 @@ describe Waha::MarcacaoNoGrupo do
                      content_attributes: { 'whatsapp_mentions' => marcacoes, **atributos }, **)
   end
 
-  def ao_conector(message, evento: :message_created)
+  def ao_conector(message, evento: :message_created, **dados)
     saidas = []
     allow(WebhookJob).to receive(:perform_later) { |_url, payload, tipo, **| saidas << payload if tipo == :api_inbox_webhook }
-    WebhookListener.instance.public_send(evento, Events::Base.new(evento, Time.zone.now, message: message))
+    WebhookListener.instance.public_send(evento, Events::Base.new(evento, Time.zone.now, message: message, **dados))
     saidas.sole
   end
 
@@ -133,9 +133,11 @@ describe Waha::MarcacaoNoGrupo do
 
   describe 'tentar de novo' do
     it 'o conector recebe o texto com a marcação no pedido de reenvio, e só nele' do
-      com_erro = mensagem('@Ana oi', [ana], atributos: { 'external_error' => nil })
+      reenviada = mensagem('@Ana oi', [ana], atributos: { 'external_error' => nil })
+      mudancas = { 'content_attributes' => [{}, reenviada.content_attributes.to_h] }
+      payload = ao_conector(reenviada, evento: :message_updated, previous_changes: mudancas)
 
-      expect(ao_conector(com_erro, evento: :message_updated)[:content_attributes]['waha_text']).to eq('@100000000000001@lid oi')
+      expect(payload[:content_attributes]['waha_text']).to eq('@100000000000001@lid oi')
       expect(ao_conector(mensagem('@Ana oi', [ana]), evento: :message_updated)[:content_attributes]).not_to have_key('waha_text')
     end
 

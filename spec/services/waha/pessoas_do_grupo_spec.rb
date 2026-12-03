@@ -61,13 +61,15 @@ describe Waha::PessoasDoGrupo do
   it 'acha o contato do painel pelo código, e pelo telefone com ou sem o nono dígito' do
     create(:contact, account: account, name: 'Ana', phone_number: '+5511900000001',
                      custom_attributes: { 'waha_whatsapp_lid' => '100000000000001@lid' })
-    create(:contact, account: account, name: 'Bruno', phone_number: '+5511900000002')
-    create(:contact, name: 'De outra conta', phone_number: '+5511900000003')
-    no_motor([pelo_lid(1), pelo_lid(2, '551100000002'), pelo_lid(3, '5511900000003')])
+    create(:contact, account: account, name: 'Bruno', phone_number: '+5511999990002')
+    create(:contact, account: account, name: 'Carla', phone_number: '+551199990003')
+    create(:contact, name: 'De outra conta', phone_number: '+5511900000004')
+    no_motor([pelo_lid(1), pelo_lid(2, '551199990002'), pelo_lid(3, '5511999990003'), pelo_lid(4, '5511900000004')])
 
     expect(lista).to eq([{ id: '100000000000001@lid', name: 'Ana', phone_number: '+5511900000001' },
-                         { id: '100000000000002@lid', name: 'Bruno', phone_number: '+551100000002' },
-                         { id: '100000000000003@lid', name: nil, phone_number: '+5511900000003' }])
+                         { id: '100000000000002@lid', name: 'Bruno', phone_number: '+551199990002' },
+                         { id: '100000000000003@lid', name: 'Carla', phone_number: '+5511999990003' },
+                         { id: '100000000000004@lid', name: nil, phone_number: '+5511900000004' }])
   end
 
   it 'ficam fora a própria caixa, quem saiu, quem não tem nome nem telefone e o código que o conector não marca' do

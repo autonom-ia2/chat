@@ -3,7 +3,10 @@ require 'rails_helper'
 # #3329 — a lista de pessoas do grupo para marcar com @, e o reenvio que mantém quem foi marcado.
 RSpec.describe 'Pessoas do grupo', type: :request do
   let(:account) { create(:account) }
-  let(:channel) { create(:channel_api, account: account, additional_attributes: { 'provider' => 'waha', 'session' => '5511900000000' }) }
+  let(:channel) do
+    create(:channel_api, account: account, webhook_url: 'https://waha.example/webhooks/chatwoot/abc',
+                         additional_attributes: { 'provider' => 'waha', 'session' => '5511900000000' })
+  end
   let(:grupo) { create(:contact, account: account, identifier: '120363000000000001@g.us') }
   let(:conversation) { create(:conversation, account: account, inbox: channel.inbox, contact: grupo) }
   let(:ana) { create(:user, account: account, role: :agent) }
@@ -74,15 +77,23 @@ RSpec.describe 'Pessoas do grupo', type: :request do
       message.reload
     end
 
-    it 'no grupo, mantém quem foi marcado e tira o erro' do
-      message = tentar_de_novo(conversation)
+    # A chave nula é o pedido de reenvio ao conector (Waha::Conexoes::Reenvio).
+    it 'no grupo, mantém quem foi marcado, e o conector recebe um pedido só, com o código da pessoa' do
+      pedidos = []
+      allow(WebhookJob).to receive(:perform_later) { |_url, payload, tipo, **| pedidos << payload if tipo == :api_inbox_webhook }
+      message = perform_enqueued_jobs(only: EventDispatcherJob) { tentar_de_novo(conversation) }
+      reenvios = pedidos.select { |payload| payload[:event] == 'message_updated' && payload[:content_attributes].key?('external_error') }
 
       expect(message).to be_sent
-      expect(message.content_attributes).to eq('whatsapp_mentions' => marcacoes)
+      expect(message.content_attributes).to eq('external_error' => nil, 'whatsapp_mentions' => marcacoes)
+      expect(reenvios.sole).to include(content: '@Bruno Lima oi')
+      expect(reenvios.sole[:content_attributes]['waha_text']).to eq('@100000000000001@lid oi')
     end
 
-    it 'em conversa comum, limpa tudo, como antes' do
-      expect(tentar_de_novo(create(:conversation, account: account, inbox: channel.inbox)).content_attributes).to eq({})
+    it 'em conversa comum, a marcação não fica, como antes' do
+      comum = create(:conversation, account: account, inbox: channel.inbox)
+
+      expect(tentar_de_novo(comum).content_attributes).to eq('external_error' => nil)
     end
   end
 end
