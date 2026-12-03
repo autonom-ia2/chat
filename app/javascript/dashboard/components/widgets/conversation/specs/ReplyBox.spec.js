@@ -1760,3 +1760,339 @@ describe('ReplyBox #3356: o arquivo fica na conversa em que foi escolhido', () =
     ]);
   });
 });
+
+describe('ReplyBox #3367: a caixa muda de modo sozinha', () => {
+  const { NOTE, REPLY } = REPLY_EDITOR_MODES;
+  const COM_O_ROBO = {
+    status: 'pending',
+    meta: { sender: { id: 2 }, assignee_type: 'AgentBot' },
+  };
+  const COM_A_EQUIPE = {
+    status: 'open',
+    meta: { sender: { id: 2 }, assignee_type: 'User' },
+  };
+  const INTERNO = new File(['a'], 'interno.pdf', { type: 'application/pdf' });
+  const DO_CLIENTE = new File(['b'], 'proposta.pdf', {
+    type: 'application/pdf',
+  });
+  const montar = (chat, opcoes = {}) =>
+    mountWith({ inbox: { channel_type: 'Channel::Api' }, chat, ...opcoes });
+  const mudar = async (store, chat) => {
+    store.commit('selectChat', { ...REPLIABLE, ...chat });
+    await nextTick();
+    await nextTick();
+  };
+  const digitar = async (wrapper, texto) => {
+    wrapper.vm.message = texto;
+    await nextTick();
+  };
+  const escolher = (wrapper, file) =>
+    wrapper.vm.onFileUpload({
+      name: file.name,
+      type: file.type,
+      size: file.size,
+      file,
+    });
+  const anexados = wrapper =>
+    wrapper.vm.attachedFiles.map(
+      ({ resource }) => resource.signed_id || resource.name
+    );
+  const anexar = async (wrapper, file) => {
+    escolher(wrapper, file);
+    await vi.waitFor(() => expect(anexados(wrapper)).toContain(file.name), {
+      timeout: 4000,
+    });
+  };
+  const enviados = dispatch =>
+    dispatch.mock.calls
+      .filter(([acao]) => acao === 'createPendingMessageAndSend')
+      .map(([, payload]) => payload);
+  const modo = wrapper => topPanel(wrapper).mode;
+  const escolherModo = async (wrapper, novo) => {
+    wrapper
+      .findComponent({ name: 'ReplyTopPanel' })
+      .vm.$emit('setReplyMode', novo);
+    await nextTick();
+  };
+
+  beforeEach(() => {
+    subidas.length = 0;
+  });
+
+  it.each(CHANNELS)(
+    '$name: o robô sai no meio da nota, e o arquivo não vai para o cliente',
+    async ({ inbox }) => {
+      const { wrapper, store } = montar(COM_O_ROBO, { inbox });
+      const dispatch = vi.spyOn(store, 'dispatch');
+      await anexar(wrapper, INTERNO);
+
+      await mudar(store, COM_A_EQUIPE);
+      expect(modo(wrapper)).toBe(NOTE);
+      expect(anexados(wrapper)).toEqual(['interno.pdf']);
+
+      await wrapper.vm.onSendReply();
+      const [nota, ...resto] = enviados(dispatch);
+      expect(resto).toEqual([]);
+      expect(nota.private).toBe(true);
+      expect(nota.files).toHaveLength(1);
+    }
+  );
+
+  it('só com texto, continua na nota com o texto na tela', async () => {
+    const { wrapper, store } = montar(COM_O_ROBO);
+    await digitar(wrapper, 'combinar o desconto');
+
+    await mudar(store, COM_A_EQUIPE);
+    expect(modo(wrapper)).toBe(NOTE);
+    expect(editor(wrapper).modelValue).toBe('combinar o desconto');
+    expect(store.getters['draftMessages/getReplyEditorMode']).toBe(NOTE);
+  });
+
+  it('a mesma conversa alterada no lugar também continua na nota', async () => {
+    const { wrapper, store } = montar({
+      ...COM_O_ROBO,
+      meta: { ...COM_O_ROBO.meta },
+    });
+    await digitar(wrapper, 'combinar o desconto');
+
+    store.state.chat.meta.assignee_type = 'User';
+    store.state.chat.status = 'open';
+    await nextTick();
+    expect(modo(wrapper)).toBe(NOTE);
+    expect(editor(wrapper).modelValue).toBe('combinar o desconto');
+  });
+
+  it('a pessoa escolhe Responder: a caixa vira resposta sem nada da nota', async () => {
+    const { wrapper, store } = montar(COM_O_ROBO);
+    await digitar(wrapper, 'combinar o desconto');
+    await anexar(wrapper, INTERNO);
+    await mudar(store, COM_A_EQUIPE);
+
+    await escolherModo(wrapper, REPLY);
+    expect(modo(wrapper)).toBe(REPLY);
+    expect(wrapper.vm.isPrivate).toBe(false);
+    expect(wrapper.vm.message).toBe('');
+    expect(anexados(wrapper)).toEqual([]);
+
+    await escolherModo(wrapper, NOTE);
+    expect(wrapper.vm.message).toBe('combinar o desconto');
+  });
+
+  it('texto digitado e apagado, sem anexo, não segura a caixa na nota', async () => {
+    const { wrapper, store } = montar(COM_O_ROBO);
+    await digitar(wrapper, 'combinar o desconto');
+    await digitar(wrapper, '');
+    await mudar(store, COM_A_EQUIPE);
+    expect(modo(wrapper)).toBe(REPLY);
+  });
+
+  it('anexo tirado da nota não segura a caixa', async () => {
+    const { wrapper, store } = montar(COM_O_ROBO);
+    await anexar(wrapper, INTERNO);
+    wrapper.vm.removeAttachment([]);
+    await mudar(store, COM_A_EQUIPE);
+    expect(modo(wrapper)).toBe(REPLY);
+  });
+
+  it('rascunho antigo: sem mexer vira resposta; mexido, continua na nota', async () => {
+    const drafts = { 'draft-1-NOTE': 'nota antiga' };
+    const parado = montar(COM_O_ROBO, { drafts });
+    await nextTick();
+    expect(parado.wrapper.vm.message).toBe('nota antiga');
+    await mudar(parado.store, COM_A_EQUIPE);
+    expect(modo(parado.wrapper)).toBe(REPLY);
+    expect(parado.wrapper.vm.message).toBe('');
+    await escolherModo(parado.wrapper, NOTE);
+    expect(parado.wrapper.vm.message).toBe('nota antiga');
+
+    const mexido = montar(COM_O_ROBO, { drafts });
+    await nextTick();
+    await digitar(mexido.wrapper, 'nota antiga e mais um ponto');
+    await mudar(mexido.store, COM_A_EQUIPE);
+    expect(modo(mexido.wrapper)).toBe(NOTE);
+  });
+
+  it('o digitado em A não segura B, também com o robô', async () => {
+    const { wrapper, store } = montar(COM_O_ROBO, {
+      drafts: { 'draft-2-NOTE': 'nota antiga de B' },
+    });
+    await digitar(wrapper, 'combinar o desconto');
+    await mudar(store, { ...COM_O_ROBO, id: 2 });
+    expect(wrapper.vm.message).toBe('nota antiga de B');
+    await mudar(store, { ...COM_A_EQUIPE, id: 2 });
+    expect(modo(wrapper)).toBe(REPLY);
+  });
+
+  it('a nota que a pessoa escolheu antes do robô continua valendo depois dele', async () => {
+    const { wrapper, store } = montar(COM_A_EQUIPE);
+    await escolherModo(wrapper, NOTE);
+    await mudar(store, COM_O_ROBO);
+    await digitar(wrapper, 'combinar o desconto');
+    await mudar(store, COM_A_EQUIPE);
+    expect(modo(wrapper)).toBe(NOTE);
+    await mudar(store, { ...COM_A_EQUIPE, id: 2 });
+    expect(modo(wrapper)).toBe(NOTE);
+  });
+
+  it('em canal que não aceita arquivo na resposta, o da nota não se perde', async () => {
+    const { wrapper, store } = montar(COM_O_ROBO, {
+      inbox: { channel_type: 'Channel::TwitterProfile' },
+      globalConfig: { directUploadsEnabled: true },
+    });
+    escolher(wrapper, INTERNO);
+    await mudar(store, COM_A_EQUIPE);
+    subidas[0].terminou(null, { signed_id: 'interno.pdf' });
+    await vi.waitFor(
+      () => expect(wrapper.vm.anexosDoOutroModo).toHaveLength(1),
+      { timeout: 4000 }
+    );
+    expect(anexados(wrapper)).toEqual([]);
+  });
+
+  it('o áudio gravado na resposta não segura a caixa na nota', async () => {
+    const { wrapper, store } = montar(COM_A_EQUIPE);
+    const voz = new File(['v'], 'voz.ogg', { type: 'audio/ogg' });
+    wrapper.vm.onFinishRecorder({
+      name: voz.name,
+      type: voz.type,
+      size: voz.size,
+      file: voz,
+    });
+    await vi.waitFor(() => expect(anexados(wrapper)).toEqual(['voz.ogg']), {
+      timeout: 4000,
+    });
+    await mudar(store, COM_O_ROBO);
+    await mudar(store, COM_A_EQUIPE);
+    expect(modo(wrapper)).toBe(REPLY);
+    expect(anexados(wrapper)).toEqual(['voz.ogg']);
+  });
+
+  it('pedir Responder com o robô de volta não torna a nota permanente', async () => {
+    const { wrapper, store } = montar(COM_O_ROBO);
+    await digitar(wrapper, 'combinar o desconto');
+    await mudar(store, COM_A_EQUIPE);
+    await mudar(store, COM_O_ROBO);
+    wrapper.vm.setReplyMode(REPLY);
+    await mudar(store, COM_A_EQUIPE);
+    await mudar(store, { ...COM_A_EQUIPE, id: 2 });
+    expect(modo(wrapper)).toBe(REPLY);
+  });
+
+  it('trocar o modo pela aba limpa os anexos, como hoje', async () => {
+    const { wrapper } = montar(COM_A_EQUIPE);
+    await anexar(wrapper, DO_CLIENTE);
+    await escolherModo(wrapper, NOTE);
+    expect(anexados(wrapper)).toEqual([]);
+    await anexar(wrapper, INTERNO);
+    await escolherModo(wrapper, REPLY);
+    expect(anexados(wrapper)).toEqual([]);
+  });
+
+  it('com a nota vazia, vira resposta, como sempre', async () => {
+    const { wrapper, store } = montar(COM_O_ROBO);
+    await mudar(store, COM_A_EQUIPE);
+    expect(modo(wrapper)).toBe(REPLY);
+    expect(wrapper.vm.isPrivate).toBe(false);
+  });
+
+  it('a nota segurada não passa para a conversa seguinte', async () => {
+    const { wrapper, store } = montar(COM_O_ROBO);
+    await digitar(wrapper, 'combinar o desconto');
+    await mudar(store, COM_A_EQUIPE);
+
+    await mudar(store, { ...COM_A_EQUIPE, id: 2 });
+    expect(modo(wrapper)).toBe(REPLY);
+    expect(wrapper.vm.isPrivate).toBe(false);
+    expect(wrapper.vm.message).toBe('');
+  });
+
+  it('sair direto da conversa com o robô para outra abre em resposta', async () => {
+    const { wrapper, store } = montar(COM_O_ROBO, {
+      drafts: { 'draft-2-REPLY': 'bom dia' },
+    });
+    await digitar(wrapper, 'combinar o desconto');
+    await mudar(store, { ...COM_A_EQUIPE, id: 2 });
+    expect(modo(wrapper)).toBe(REPLY);
+    expect(wrapper.vm.message).toBe('bom dia');
+  });
+
+  it('a nota escolhida pela pessoa continua valendo na conversa seguinte', async () => {
+    const { wrapper, store } = montar(COM_A_EQUIPE);
+    await escolherModo(wrapper, NOTE);
+    await mudar(store, { ...COM_A_EQUIPE, id: 2 });
+    expect(modo(wrapper)).toBe(NOTE);
+  });
+
+  it.each(CHANNELS)(
+    '$name: o robô assume no meio da resposta, e o arquivo do cliente espera a resposta voltar',
+    async ({ inbox }) => {
+      const { wrapper, store } = montar(COM_A_EQUIPE, { inbox });
+      const dispatch = vi.spyOn(store, 'dispatch');
+      await digitar(wrapper, 'segue a proposta');
+      await anexar(wrapper, DO_CLIENTE);
+
+      await mudar(store, COM_O_ROBO);
+      expect(wrapper.vm.isPrivate).toBe(true);
+      expect(wrapper.vm.message).toBe('');
+      expect(anexados(wrapper)).toEqual([]);
+
+      await digitar(wrapper, 'avisar o gerente');
+      await anexar(wrapper, INTERNO);
+      await wrapper.vm.onSendReply();
+      expect(enviados(dispatch)).toEqual([
+        expect.objectContaining({ private: true, files: [INTERNO] }),
+      ]);
+
+      await mudar(store, COM_A_EQUIPE);
+      expect(modo(wrapper)).toBe(REPLY);
+      expect(wrapper.vm.message).toBe('segue a proposta');
+      expect(anexados(wrapper)).toEqual(['proposta.pdf']);
+    }
+  );
+
+  it('o arquivo guardado da resposta não passa para outra conversa', async () => {
+    const { wrapper, store } = montar(COM_A_EQUIPE);
+    await anexar(wrapper, DO_CLIENTE);
+    await mudar(store, COM_O_ROBO);
+    await mudar(store, { ...COM_A_EQUIPE, id: 2 });
+    expect(anexados(wrapper)).toEqual([]);
+  });
+
+  describe.each([
+    { como: 'subindo', direto: true },
+    { como: 'sendo lido', direto: false },
+  ])('arquivo da nota ainda $como quando o robô sai', ({ direto }) => {
+    it.each(CHANNELS)(
+      '$name: espera na nota e não sai para o cliente',
+      async ({ inbox }) => {
+        const { wrapper, store } = montar(COM_O_ROBO, {
+          inbox,
+          globalConfig: { directUploadsEnabled: direto },
+        });
+        const dispatch = vi.spyOn(store, 'dispatch');
+        escolher(wrapper, INTERNO);
+        store.commit('selectChat', { ...REPLIABLE, ...COM_A_EQUIPE });
+        await nextTick();
+        subidas.forEach(({ terminou }) =>
+          terminou(null, { signed_id: 'interno.pdf' })
+        );
+        await vi.waitFor(
+          () => expect(wrapper.vm.anexosDoOutroModo).toHaveLength(1),
+          { timeout: 4000 }
+        );
+        expect(modo(wrapper)).toBe(REPLY);
+        expect(anexados(wrapper)).toEqual([]);
+
+        await digitar(wrapper, 'bom dia');
+        await wrapper.vm.onSendReply();
+        const [resposta, ...resto] = enviados(dispatch);
+        expect(resto).toEqual([]);
+        expect(resposta.private).toBe(false);
+        expect(resposta.files || []).toEqual([]);
+
+        await escolherModo(wrapper, NOTE);
+        expect(anexados(wrapper)).toEqual(['interno.pdf']);
+      }
+    );
+  });
+});
