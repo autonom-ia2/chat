@@ -14,6 +14,7 @@ import {
 } from '../conversa-canal/useHoraDaPele';
 import { usePele } from '../conversa-canal/pele';
 import { foiEditada } from '../conversa-canal/marcasDaMensagem';
+import { useVersoesDoGrupo } from '../conversa-canal/nomeNoGrupo';
 import RotuloEditada from '../conversa-canal/RotuloEditada.vue';
 import { ehEcoDoCelular } from '../conversa-canal/ecoDoCelular';
 
@@ -36,6 +37,7 @@ const {
   isATiktokChannel,
 } = useInbox();
 
+const mensagem = useMessageContext();
 const {
   status,
   isPrivate,
@@ -43,7 +45,7 @@ const {
   sourceId,
   messageType,
   contentAttributes,
-} = useMessageContext();
+} = mensagem;
 
 // #1702: com a pele do canal, "14:32" no fuso da conta, como no app.
 const horaDaPele = useHoraDaPele(createdAt);
@@ -62,6 +64,12 @@ const pele = usePele();
 const editada = computed(
   () => Boolean(pele.value) && foiEditada(contentAttributes.value)
 );
+// #3329: no grupo, as versões também mostram só o nome de quem falou.
+const versoesDoGrupo = useVersoesDoGrupo();
+const atributosDaEditada = computed(() => ({
+  ...contentAttributes.value,
+  editHistory: versoesDoGrupo(mensagem),
+}));
 
 // #1702: com a pele, a que falhou mostra o ícone vermelho do app no lugar dos tiques.
 const falhou = computed(
@@ -180,7 +188,7 @@ const statusToShow = computed(() => {
 
 <template>
   <div class="text-xs flex items-center gap-1.5">
-    <RotuloEditada v-if="editada" :atributos="contentAttributes" />
+    <RotuloEditada v-if="editada" :atributos="atributosDaEditada" />
     <span
       v-if="peloCelular"
       v-tooltip.top="t('CONVERSA_CANAL.ECO_DO_CELULAR.ENVIADA_PELO_CELULAR')"

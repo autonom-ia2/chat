@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_12_02_213000) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_03_150017) do
   # These extensions should be enabled to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_stat_statements"
@@ -5476,6 +5476,25 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_02_213000) do
     t.index ["uid", "provider"], name: "index_users_on_uid_and_provider", unique: true
   end
 
+  create_table "waha_conexoes", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.bigint "inbox_id", null: false
+    t.datetime "conectada_em"
+    t.datetime "caiu_em"
+    t.datetime "confirmada_em"
+    t.datetime "avisada_em"
+    t.datetime "lembrada_em"
+    t.datetime "voltou_em"
+    t.datetime "conector_desligado_em"
+    t.bigint "reconectada_por_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id"], name: "index_waha_conexoes_on_account_id"
+    t.index ["inbox_id", "caiu_em"], name: "index_waha_conexoes_on_inbox_id_and_caiu_em"
+    t.index ["inbox_id"], name: "index_waha_conexoes_on_inbox_id_aberta", unique: true, where: "(voltou_em IS NULL)"
+    t.index ["reconectada_por_id"], name: "index_waha_conexoes_on_reconectada_por_id", where: "(reconectada_por_id IS NOT NULL)"
+  end
+
   create_table "webhooks", force: :cascade do |t|
     t.integer "account_id"
     t.integer "inbox_id"
@@ -6140,6 +6159,9 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_02_213000) do
   add_foreign_key "relacionamentos_documentos", "contacts", on_delete: :cascade
   add_foreign_key "shopify_custom_apps", "accounts"
   add_foreign_key "user_sessions", "users"
+  add_foreign_key "waha_conexoes", "accounts", on_delete: :cascade
+  add_foreign_key "waha_conexoes", "inboxes", on_delete: :cascade
+  add_foreign_key "waha_conexoes", "users", column: "reconectada_por_id", on_delete: :nullify
   add_foreign_key "whatsapp_api_campaign_recipients", "accounts"
   add_foreign_key "whatsapp_api_campaign_recipients", "contacts", on_delete: :cascade
   add_foreign_key "whatsapp_api_campaign_recipients", "conversations", on_delete: :cascade

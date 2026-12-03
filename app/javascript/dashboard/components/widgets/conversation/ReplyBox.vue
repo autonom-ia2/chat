@@ -81,6 +81,10 @@ import {
   indicesDeDocumento,
   usePeleDaResposta,
 } from 'dashboard/components-next/conversa-canal/usePeleDaResposta';
+import {
+  concluirTroca,
+  trocarAnexo,
+} from 'dashboard/components-next/conversa-canal/marcar-imagem/trocaDoAnexo';
 import { useInstagramDaConversa } from 'dashboard/components-next/conversa-canal/instagram/useConversaDoInstagram';
 import { GRAVADOR_DO_INSTAGRAM } from 'dashboard/components-next/conversa-canal/instagram/visualInstagram';
 import { ABRIR_MODELOS_DO_WHATSAPP } from 'dashboard/components-next/conversa-canal/pele';
@@ -258,6 +262,8 @@ export default {
       isFocused: false,
       showEmojiPicker: false,
       attachedFiles: [],
+      // #3328: com a janela "Marcar imagem" aberta, nada é enviado.
+      marcandoImagem: false,
       isRecordingAudio: false,
       recordingAudioState: '',
       recordingAudioDurationText: '',
@@ -459,7 +465,7 @@ export default {
       return this.maxLength - this.message.length;
     },
     isReplyButtonDisabled() {
-      if (this.isEditorDisabled) return true;
+      if (this.isEditorDisabled || this.marcandoImagem) return true;
       if (this.isATwitterInbox) return true;
       // #1786: endereço errado, ou Encaminhar sem Para (o envio cairia no cliente).
       if (this.emailNovo && !this.isPrivate && !this.destinatariosDoEmailOk)
@@ -1484,13 +1490,16 @@ export default {
       });
     },
     attachFile({ blob, file }) {
-      if (!this.showFileUpload && !this.isOnPrivateNote) return;
+      if (!this.showFileUpload && !this.isOnPrivateNote) {
+        file.troca?.falhar();
+        return;
+      }
 
       const reader = new FileReader();
       reader.readAsDataURL(file.file);
       const chatId = this.currentChat.id;
       reader.onloadend = () => {
-        this.attachedFiles.push({
+        const anexo = {
           currentChatId: this.currentChat.id,
           resource: blob || file,
           isPrivate: this.isPrivate,
@@ -1498,9 +1507,18 @@ export default {
           blobSignedId: blob ? blob.signed_id : undefined,
           isVoiceMessage: file?.isVoiceMessage || false,
           comoDocumento: file?.comoDocumento || false,
-        });
+        };
+        if (file.troca) {
+          concluirTroca(this.attachedFiles, anexo, file.troca);
+          return;
+        }
+        this.attachedFiles.push(anexo);
         this.enviarSeForAGravacao(file, chatId);
       };
+    },
+    // #3328: a imagem marcada entra no lugar da original.
+    trocarPelaMarcada(anexo, arquivo) {
+      return trocarAnexo({ anexo, arquivo, enviar: this.onFileUpload });
     },
     removeAttachment(attachments) {
       this.attachedFiles = attachments;
@@ -2149,6 +2167,8 @@ export default {
           <AttachmentPreview
             class="mt-2"
             :attachments="attachedFiles"
+            :trocar-pela-marcada="trocarPelaMarcada"
+            @marcando="marcandoImagem = $event"
             @remove-attachment="removeAttachment"
           />
         </div>

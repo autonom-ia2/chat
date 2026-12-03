@@ -37,6 +37,11 @@ json.provider_name resource.channel.try(:provider_name) if resource.facebook? ||
 json.waha_provider resource.channel.try(:waha_provider?) || false
 # #2211: o número do WhatsApp do celular (a tela mostra por onde a mensagem sai). Ver Waha::NumeroDoCelular.
 json.waha_phone_number Waha::NumeroDoCelular.de(resource.channel) if resource.channel.try(:waha_provider?)
+# #3326: o WhatsApp desta caixa caiu, e desde quando (nulo: nunca foi visto conectado). Ver Waha::Conexao.
+if resource.channel.try(:waha_provider?)
+  json.waha_desconectada resource.waha_conexao_aberta&.queda? || false
+  json.waha_desconectada_desde resource.waha_conexao_aberta&.desde&.to_i if resource.waha_conexao_aberta&.queda?
+end
 
 ## WebWidget Attributes
 json.allowed_domains resource.channel.try(:allowed_domains)
@@ -142,9 +147,10 @@ end
 if resource.api?
   json.hmac_token resource.channel.try(:hmac_token) if Current.account_user&.permission_granted?('token_manage')
   json.secret resource.channel.try(:secret) if Current.account_user&.permission_granted?('token_manage')
-  json.webhook_url resource.channel.try(:webhook_url)
+  # #3325: the connector details of a WhatsApp API inbox only go to whoever manages channels. See Waha::DadosDoConector.
+  json.webhook_url resource.channel.try(:webhook_url) if Waha::DadosDoConector.ve?(resource.channel, Current.account_user)
   json.inbox_identifier resource.channel.try(:identifier)
-  json.additional_attributes resource.channel.try(:additional_attributes)
+  json.additional_attributes Waha::DadosDoConector.atributos(resource.channel, Current.account_user)
 end
 
 json.provider resource.channel.try(:provider)

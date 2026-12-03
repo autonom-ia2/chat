@@ -317,6 +317,9 @@
       "view_once": "Você recebeu uma mensagem de visualização única. Por motivos de privacidade, você só pode abrir essa mensagem no seu celular.",
       "unknown": "O cliente mandou uma mensagem que o WhatsApp não mostra aqui. Abra no celular para ver."
     },
+    "GRUPO": {
+      "SEM_NOME": "Participante do grupo"
+    },
     "CITACAO": {
       "VOCE": "Você",
       "OUTRA_CONVERSA": "De outra conversa",
@@ -650,9 +653,78 @@
       }
     },
     "FAIXA_WHATSAPP": {
-      "SEM_MENSAGENS": "As mensagens novas do WhatsApp desta caixa não estão chegando.",
       "RECONECTAR": "Reconectar",
       "PECA_AO_ADMIN": "Peça a um administrador para reconectar."
+    },
+    "WHATSAPP_CAIU": {
+      "DESCONECTADO": "WhatsApp desconectado",
+      "NAO_CONECTADO": "WhatsApp não conectado",
+      "CAIXA_DESCONECTADA": "Desconectado",
+      "CAIXA_NAO_CONECTADA": "Não conectado",
+      "ABRIR_MENU": "Abrir o menu",
+      "ABRIR_MENU_COM_AVISO": "Abrir o menu. WhatsApp desconectado",
+      "ABRIR_MENU_SEM_DATA": "Abrir o menu. WhatsApp não conectado",
+      "DESDE": {
+        "HORA": "{h}h{m}",
+        "HOJE": "Desde hoje, às {hora}",
+        "ONTEM": "Desde ontem, às {hora}",
+        "DIA": "Desde {dia}, às {hora}",
+        "SEMANAS": "Desde {dia}, há {n} semana | Desde {dia}, há {n} semanas"
+      },
+      "FAIXA": {
+        "ATE_RECONECTAR": "Não dá para receber nem responder clientes por aqui. Até reconectar, responda pelo celular deste WhatsApp. Essas respostas não aparecem no painel.",
+        "ATE_CONECTAR": "Não dá para receber nem responder clientes por aqui. Até conectar, responda pelo celular deste WhatsApp. Essas respostas não aparecem no painel.",
+        "CONECTAR": "Conectar",
+        "PECA_PARA": "Peça para {nomes} reconectar.",
+        "OU": " ou "
+      },
+      "LISTA": {
+        "VER": "Ver",
+        "VER_A_CAIXA": "Ver a caixa {caixa}",
+        "VARIAS": "{n} caixas estão com o WhatsApp desconectado",
+        "VER_QUAIS": "Ver quais",
+        "MOSTRAR_MENOS": "Mostrar menos"
+      },
+      "CONEXAO": {
+        "TITULO": "Conexão do WhatsApp",
+        "CAIXA": "Caixa {caixa}",
+        "VOLTAR": "Voltar para as conversas",
+        "NENHUMA_CAIXA": "Você não tem uma caixa de WhatsApp para reconectar.",
+        "VERIFICANDO": "Verificando a conexão",
+        "MESMO_CELULAR": "Este WhatsApp está neste mesmo celular? Ele não consegue ler a própria tela. Entre no painel por um computador ou por outro celular e abra a caixa {caixa}.",
+        "PASSO_CELULAR": "Pegue o celular do número {numero}.",
+        "PASSO_CELULAR_SEM_NUMERO": "Pegue o celular deste WhatsApp.",
+        "PASSO_ABRIR": "Nele, abra o WhatsApp. Toque em ⋮ (Android) ou Configurações (iPhone) e depois em Aparelhos conectados.",
+        "PASSO_BOTAO": "Toque no botão abaixo e aponte o celular para o QR Code.",
+        "MOSTRAR_QR": "Mostrar o QR Code",
+        "MOSTRAR_OUTRO": "Mostrar outro QR Code",
+        "CONVERSAS_CONTINUAM": "Suas conversas continuam aqui.",
+        "PREPARANDO": "Preparando o QR Code",
+        "PREPARANDO_AJUDA": "Leva alguns segundos. Deixe o WhatsApp do celular aberto em Aparelhos conectados.",
+        "CONECTANDO": "Conectando",
+        "CONECTANDO_AJUDA": "Leva alguns segundos. Deixe o WhatsApp do celular aberto.",
+        "APONTE": "Aponte o celular para o QR Code",
+        "NO_CELULAR": "No celular do número {numero}, abra o WhatsApp.",
+        "NO_CELULAR_SEM_NUMERO": "No celular deste WhatsApp, abra o WhatsApp.",
+        "TOQUE_EM": "Toque em ⋮ (Android) ou Configurações (iPhone) e depois em Aparelhos conectados.",
+        "CONECTAR_APARELHO": "Toque em Conectar um aparelho e aponte para o QR Code.",
+        "VENCEU": "O QR Code venceu",
+        "VENCEU_AJUDA": "O tempo para ler acabou. Deixe o WhatsApp do celular aberto em Aparelhos conectados e toque no botão.",
+        "NAO_DEU": "Não deu para mostrar o QR Code agora. Espere um minuto e toque de novo. Se falhar outra vez, toque em Ajuda, no menu.",
+        "SEM_RESPOSTA": "Não deu para ver a conexão agora",
+        "SEM_RESPOSTA_AJUDA": "Estamos tentando de novo sozinhos. Se não mudar em alguns minutos, toque em Ajuda, no menu.",
+        "PRONTO": "Pronto, o WhatsApp conectou",
+        "PRONTO_AJUDA": "As mensagens novas já aparecem aqui. Confira no celular o que chegou enquanto estava desconectado.",
+        "PRONTO_PRIMEIRA": "As mensagens novas já aparecem aqui. As anteriores continuam no celular.",
+        "VER_CONVERSAS": "Ver as conversas",
+        "ERRADO": "O QR Code foi lido pelo celular errado",
+        "ERRADO_AJUDA": "Aquele celular não ficou conectado aqui, e o WhatsApp dele continua normal. Pegue o celular do número {numero} e toque no botão abaixo.",
+        "OUTRO_NUMERO": "Este não é o número da caixa",
+        "CONECTADO_AGORA": "Conectado agora: {numero}",
+        "NUMERO_DA_CAIXA": "Número desta caixa: {numero}",
+        "OUTRO_NUMERO_AJUDA": "Foi de propósito? Não precisa fazer nada. Foi sem querer? Pegue o celular do número {numero} e toque no botão abaixo.",
+        "CONECTAR_CERTO": "Conectar o celular certo"
+      }
     },
     "NOTA_DO_CONECTOR": {
       "AVISO": "⚠️ Uma mensagem do WhatsApp não chegou aqui. Confira no celular da caixa."
@@ -718,6 +790,64 @@
         "PERMISSAO": "O Instagram não deixou: é preciso liberar de novo o acesso aos comentários.",
         "SUMIU": "Este comentário não está mais no Instagram."
       }
+    },
+    "MARCAR": {
+      "ABRIR": "Marcar",
+      "ABRIR_NOME": "Marcar {nome}",
+      "REMOVER_NOME": "Remover {nome}",
+      "TITULO": "Marcar imagem",
+      "CANCELAR": "Cancelar",
+      "PRONTO": "Pronto",
+      "SALVANDO": "Salvando…",
+      "FERRAMENTA": "O que colocar na imagem",
+      "FERRAMENTAS": {
+        "CIRCULO": "Círculo",
+        "SETA": "Seta",
+        "CANETA": "Caneta",
+        "TEXTO": "Texto"
+      },
+      "COR": "Cor",
+      "CORES": {
+        "VERMELHO": "Vermelho",
+        "AMARELO": "Amarelo",
+        "AZUL": "Azul",
+        "PRETO": "Preto"
+      },
+      "DESFAZER": "Desfazer",
+      "INSTRUCAO": {
+        "CIRCULO": "Arraste em volta do que você quer mostrar.",
+        "SETA": "Arraste até onde a seta deve apontar.",
+        "CANETA": "Arraste na imagem para riscar.",
+        "TEXTO": "Toque onde o texto deve ficar.",
+        "ESCREVENDO": "Escreva. Para mudar o lugar, toque na imagem.",
+        "SALVANDO": "Guardando as marcas. Com internet lenta, pode demorar um pouco."
+      },
+      "TECLADO": {
+        "CIRCULO": "Imagem. Aperte Enter para colocar um círculo.",
+        "SETA": "Imagem. Aperte Enter para colocar uma seta.",
+        "CANETA": "Imagem. A caneta só funciona com o mouse ou com o dedo. Pelo teclado, use círculo, seta ou texto.",
+        "TEXTO": "Imagem. Aperte Enter para escrever um texto."
+      },
+      "VIRE_O_CELULAR": "Vire o celular de lado para ver a imagem maior.",
+      "TEXTO_CAMPO": "Texto para colocar na imagem",
+      "TEXTO_EXEMPLO": "Ex.: Clique aqui",
+      "TEXTO_COLOCAR": "Colocar",
+      "AVISO": {
+        "COLOCADA": "{marca}: pronto. Marcas na imagem: {n}.",
+        "DESFEITA": "Última marca desfeita. Marcas na imagem: {n}."
+      },
+      "DESCARTAR": {
+        "TITULO": "Descartar as marcas?",
+        "TEXTO": "O que você fez agora será apagado. O anexo continua como estava.",
+        "CONTINUAR": "Continuar marcando",
+        "CONFIRMAR": "Descartar marcas"
+      },
+      "FALHOU": "Não deu para salvar. Suas marcas continuam aqui. Confira a internet e toque em Pronto de novo.",
+      "NAO_ABRIU": "Não deu para abrir esta imagem. Você pode enviar sem marcar.",
+      "MARCADA": "Marcada",
+      "PASSOU_DO_LIMITE": "Com as marcas, a imagem passou de {limite} MB, o limite desta conversa. Toque em Cancelar e depois em Descartar marcas. A imagem volta como estava e você pode enviar.",
+      "GRANDE_DEMAIS": "Esta imagem é grande demais para marcar neste aparelho. Você pode enviar sem marcar.",
+      "FECHAR": "Fechar"
     }
   }
 }

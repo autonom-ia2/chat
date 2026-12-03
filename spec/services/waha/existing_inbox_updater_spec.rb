@@ -480,6 +480,17 @@ RSpec.describe Waha::ExistingInboxUpdater do
     expect(output.string).to include('brazilian_phone_numbers_unavailable')
   end
 
+  # #3326: the connector is off on purpose while a member reconnects; the migration must not treat it as the normal state.
+  it 'skips an inbox whose connector is off while a member reconnects, and takes it again afterwards' do
+    conexao = Waha::Conexao.create!(account: account, inbox: inbox, conector_desligado_em: Time.current)
+    expect(service.perform(apply: true).to_h.slice(:updated, :skipped)).to eq(updated: 0, skipped: 1)
+    expect(client).not_to have_received(:update_session)
+    expect(output.string).to include('connector_off_while_reconnecting')
+
+    conexao.update!(conector_desligado_em: nil)
+    expect(service.perform(apply: true).updated).to eq(1)
+  end
+
   it 'blocks apply before any write when the session is not WORKING' do
     remote_session['status'] = 'FAILED'
 

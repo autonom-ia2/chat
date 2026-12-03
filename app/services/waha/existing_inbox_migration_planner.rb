@@ -68,6 +68,8 @@ class Waha::ExistingInboxMigrationPlanner
   def validate_local_context!(context)
     raise SkipError, 'local_account_mismatch' unless context.channel.account_id == context.inbox.account_id
     raise SkipError, 'local_channel_mismatch' unless context.inbox.channel_type == 'Channel::Api' && context.inbox.channel_id == context.channel.id
+    # Conector desligado de propósito, até o número ser conferido (#3326): não é o estado normal da caixa.
+    raise SkipError, 'connector_off_while_reconnecting' if Waha::Conexao.conector_desligado?(context.inbox.id)
   end
 
   def validate_remote_target!(context, chatwoot)

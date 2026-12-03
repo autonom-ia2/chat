@@ -30,6 +30,7 @@ import {
   quadrosDoAlbum,
   tiqueDoAlbum,
 } from './agruparAlbuns';
+import { useTextoDoGrupo } from '../nomeNoGrupo';
 import {
   useAlbumDaMensagem,
   useAlbumEmQuadrados,
@@ -65,7 +66,12 @@ provideMessageContext({
   contentAttributes: computed(() => atributosDoAlbum(itens.value)),
 });
 
-const legendas = computed(() => legendasDoAlbum(itens.value));
+const textoDoGrupo = useTextoDoGrupo();
+const legendas = computed(() =>
+  legendasDoAlbum(
+    itens.value.map(item => ({ ...item, content: textoDoGrupo(item) }))
+  )
+);
 // Lido uma vez pelo balão (Base.vue): com legenda, a hora sai de cima da foto.
 const nomeDoBalao = legendas.value.length ? 'album-legenda' : 'album';
 

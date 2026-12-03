@@ -963,8 +963,8 @@
     "controller": "api/v1/accounts/inboxes#destroy",
     "modelo": "Inbox",
     "origem": [
-      "app/controllers/api/v1/accounts/inboxes_controller.rb:104",
-      "app/controllers/api/v1/accounts/inboxes_controller.rb:121"
+      "app/controllers/api/v1/accounts/inboxes_controller.rb:105",
+      "app/controllers/api/v1/accounts/inboxes_controller.rb:122"
     ],
     "sem_corpo": true
   },
@@ -973,8 +973,8 @@
     "controller": "api/v1/accounts/inboxes#avatar",
     "modelo": "Inbox",
     "origem": [
-      "app/controllers/api/v1/accounts/inboxes_controller.rb:33",
-      "app/controllers/api/v1/accounts/inboxes_controller.rb:121"
+      "app/controllers/api/v1/accounts/inboxes_controller.rb:34",
+      "app/controllers/api/v1/accounts/inboxes_controller.rb:122"
     ],
     "sem_corpo": true
   },
@@ -983,8 +983,8 @@
     "controller": "api/v1/accounts/inboxes#disable_whatsapp_api_campaigns",
     "modelo": "Inbox",
     "origem": [
-      "app/controllers/api/v1/accounts/inboxes_controller.rb:94",
-      "app/controllers/api/v1/accounts/inboxes_controller.rb:121"
+      "app/controllers/api/v1/accounts/inboxes_controller.rb:95",
+      "app/controllers/api/v1/accounts/inboxes_controller.rb:122"
     ],
     "sem_corpo": true
   },
@@ -7571,13 +7571,13 @@
     "controller": "api/v1/accounts/inboxes#update",
     "modelo": "Inbox",
     "origem": [
-      "app/controllers/api/v1/accounts/inboxes_controller.rb:53",
-      "app/controllers/api/v1/accounts/inboxes_controller.rb:144",
-      "app/controllers/api/v1/accounts/inboxes_controller.rb:242",
+      "app/controllers/api/v1/accounts/inboxes_controller.rb:54",
+      "app/controllers/api/v1/accounts/inboxes_controller.rb:145",
+      "app/controllers/api/v1/accounts/inboxes_controller.rb:243",
       "enterprise/app/controllers/concerns/whatsapp_calling_actions.rb:33",
-      "app/controllers/api/v1/accounts/inboxes_controller.rb:228",
-      "app/controllers/api/v1/accounts/inboxes_controller.rb:203",
-      "app/controllers/api/v1/accounts/inboxes_controller.rb:121",
+      "app/controllers/api/v1/accounts/inboxes_controller.rb:229",
+      "app/controllers/api/v1/accounts/inboxes_controller.rb:204",
+      "app/controllers/api/v1/accounts/inboxes_controller.rb:122",
       "app/controllers/api/v1/accounts/concerns/bandwidth_configuration.rb:17",
       "app/controllers/api/v1/accounts/concerns/bandwidth_configuration.rb:37",
       "app/controllers/api/v1/accounts/concerns/bandwidth_configuration.rb:9",
@@ -12588,8 +12588,8 @@
     "completo": true,
     "controller": "api/v1/accounts/autonomia/invite_connections#reconnect",
     "origem": [
-      "app/controllers/api/v1/accounts/autonomia/invite_connections_controller.rb:38",
-      "app/controllers/api/v1/accounts/autonomia/invite_connections_controller.rb:55"
+      "app/controllers/api/v1/accounts/autonomia/invite_connections_controller.rb:41",
+      "app/controllers/api/v1/accounts/autonomia/invite_connections_controller.rb:53"
     ],
     "sem_corpo": true
   },
@@ -19828,8 +19828,8 @@
     "controller": "api/v1/accounts/inboxes#create",
     "modelo": "Inbox",
     "origem": [
-      "app/controllers/api/v1/accounts/inboxes_controller.rb:38",
-      "app/controllers/api/v1/accounts/inboxes_controller.rb:242",
+      "app/controllers/api/v1/accounts/inboxes_controller.rb:39",
+      "app/controllers/api/v1/accounts/inboxes_controller.rb:243",
       "enterprise/app/controllers/enterprise/api/v1/accounts/inboxes_controller.rb:91",
       "app/controllers/api/v1/accounts/concerns/bandwidth_configuration.rb:17",
       "app/controllers/api/v1/accounts/concerns/bandwidth_configuration.rb:37",
@@ -19846,7 +19846,7 @@
     "modelo": "Inbox",
     "origem": [
       "enterprise/app/controllers/concerns/whatsapp_calling_actions.rb:13",
-      "app/controllers/api/v1/accounts/inboxes_controller.rb:121"
+      "app/controllers/api/v1/accounts/inboxes_controller.rb:122"
     ],
     "sem_corpo": true
   },
@@ -19855,8 +19855,8 @@
     "controller": "api/v1/accounts/inboxes#enable_whatsapp_api_campaigns",
     "modelo": "Inbox",
     "origem": [
-      "app/controllers/api/v1/accounts/inboxes_controller.rb:85",
-      "app/controllers/api/v1/accounts/inboxes_controller.rb:121"
+      "app/controllers/api/v1/accounts/inboxes_controller.rb:86",
+      "app/controllers/api/v1/accounts/inboxes_controller.rb:122"
     ],
     "sem_corpo": true
   },
@@ -19866,7 +19866,7 @@
     "modelo": "Inbox",
     "origem": [
       "enterprise/app/controllers/concerns/whatsapp_calling_actions.rb:2",
-      "app/controllers/api/v1/accounts/inboxes_controller.rb:121"
+      "app/controllers/api/v1/accounts/inboxes_controller.rb:122"
     ],
     "sem_corpo": true
   },
@@ -19876,7 +19876,7 @@
     "modelo": "Inbox",
     "origem": [
       "app/controllers/api/v1/accounts/concerns/inbox_health_management.rb:51",
-      "app/controllers/api/v1/accounts/inboxes_controller.rb:121"
+      "app/controllers/api/v1/accounts/inboxes_controller.rb:122"
     ],
     "sem_corpo": true
   },
@@ -19886,7 +19886,7 @@
     "modelo": "Inbox",
     "origem": [
       "app/controllers/api/v1/accounts/concerns/inbox_secret_management.rb:4",
-      "app/controllers/api/v1/accounts/inboxes_controller.rb:121"
+      "app/controllers/api/v1/accounts/inboxes_controller.rb:122"
     ],
     "sem_corpo": true
   },
@@ -19896,7 +19896,7 @@
     "modelo": "Inbox",
     "origem": [
       "app/controllers/api/v1/accounts/concerns/inbox_secret_management.rb:10",
-      "app/controllers/api/v1/accounts/inboxes_controller.rb:121"
+      "app/controllers/api/v1/accounts/inboxes_controller.rb:122"
     ],
     "sem_corpo": true
   },
@@ -19911,8 +19911,8 @@
       "leitura crua sem tipo: agent_bot (repassada a AgentBot.accessible_to(Current.account).find)"
     ],
     "origem": [
-      "app/controllers/api/v1/accounts/inboxes_controller.rb:121",
-      "app/controllers/api/v1/accounts/inboxes_controller.rb:126"
+      "app/controllers/api/v1/accounts/inboxes_controller.rb:122",
+      "app/controllers/api/v1/accounts/inboxes_controller.rb:127"
     ],
     "sem_corpo": false
   },
@@ -19934,7 +19934,7 @@
       "enterprise/app/controllers/enterprise/api/v1/accounts/inboxes_controller.rb:29",
       "enterprise/app/controllers/enterprise/api/v1/accounts/inboxes_controller.rb:35",
       "enterprise/app/controllers/enterprise/api/v1/accounts/inboxes_controller.rb:34",
-      "app/controllers/api/v1/accounts/inboxes_controller.rb:121"
+      "app/controllers/api/v1/accounts/inboxes_controller.rb:122"
     ],
     "sem_corpo": false
   },
@@ -19951,7 +19951,7 @@
     "origem": [
       "enterprise/app/controllers/enterprise/api/v1/accounts/inboxes_controller.rb:14",
       "enterprise/app/controllers/enterprise/api/v1/accounts/inboxes_controller.rb:19",
-      "app/controllers/api/v1/accounts/inboxes_controller.rb:121"
+      "app/controllers/api/v1/accounts/inboxes_controller.rb:122"
     ],
     "sem_corpo": false
   },
@@ -19961,7 +19961,7 @@
     "modelo": "Inbox",
     "origem": [
       "app/controllers/api/v1/accounts/concerns/inbox_health_management.rb:10",
-      "app/controllers/api/v1/accounts/inboxes_controller.rb:121"
+      "app/controllers/api/v1/accounts/inboxes_controller.rb:122"
     ],
     "sem_corpo": true
   },
@@ -22153,8 +22153,8 @@
     "controller": "api/v1/accounts/waha_inboxes#create",
     "modelo": "Inbox",
     "origem": [
-      "app/controllers/api/v1/accounts/waha_inboxes_controller.rb:15",
-      "app/controllers/api/v1/accounts/waha_inboxes_controller.rb:121"
+      "app/controllers/api/v1/accounts/waha_inboxes_controller.rb:17",
+      "app/controllers/api/v1/accounts/waha_inboxes_controller.rb:124"
     ],
     "sem_corpo": false
   },
@@ -22162,8 +22162,17 @@
     "completo": true,
     "controller": "api/v1/accounts/waha_inboxes#reconnect",
     "origem": [
-      "app/controllers/api/v1/accounts/waha_inboxes_controller.rb:63",
-      "app/controllers/api/v1/accounts/waha_inboxes_controller.rb:85"
+      "app/controllers/api/v1/accounts/waha_inboxes_controller.rb:68",
+      "app/controllers/api/v1/accounts/waha_inboxes_controller.rb:81"
+    ],
+    "sem_corpo": true
+  },
+  "POST waha_member_connections/:inbox_id/reconnect": {
+    "completo": true,
+    "controller": "api/v1/accounts/waha_member_connections#reconnect",
+    "origem": [
+      "app/controllers/api/v1/accounts/waha_member_connections_controller.rb:10",
+      "app/controllers/api/v1/accounts/waha_member_connections_controller.rb:20"
     ],
     "sem_corpo": true
   },
@@ -28721,13 +28730,13 @@
     "controller": "api/v1/accounts/inboxes#update",
     "modelo": "Inbox",
     "origem": [
-      "app/controllers/api/v1/accounts/inboxes_controller.rb:53",
-      "app/controllers/api/v1/accounts/inboxes_controller.rb:144",
-      "app/controllers/api/v1/accounts/inboxes_controller.rb:242",
+      "app/controllers/api/v1/accounts/inboxes_controller.rb:54",
+      "app/controllers/api/v1/accounts/inboxes_controller.rb:145",
+      "app/controllers/api/v1/accounts/inboxes_controller.rb:243",
       "enterprise/app/controllers/concerns/whatsapp_calling_actions.rb:33",
-      "app/controllers/api/v1/accounts/inboxes_controller.rb:228",
-      "app/controllers/api/v1/accounts/inboxes_controller.rb:203",
-      "app/controllers/api/v1/accounts/inboxes_controller.rb:121",
+      "app/controllers/api/v1/accounts/inboxes_controller.rb:229",
+      "app/controllers/api/v1/accounts/inboxes_controller.rb:204",
+      "app/controllers/api/v1/accounts/inboxes_controller.rb:122",
       "app/controllers/api/v1/accounts/concerns/bandwidth_configuration.rb:17",
       "app/controllers/api/v1/accounts/concerns/bandwidth_configuration.rb:37",
       "app/controllers/api/v1/accounts/concerns/bandwidth_configuration.rb:9",
@@ -28750,7 +28759,7 @@
     "origem": [
       "app/controllers/api/v1/accounts/concerns/inbox_health_management.rb:60",
       "app/controllers/api/v1/accounts/concerns/inbox_health_management.rb:61",
-      "app/controllers/api/v1/accounts/inboxes_controller.rb:121"
+      "app/controllers/api/v1/accounts/inboxes_controller.rb:122"
     ],
     "sem_corpo": false
   },

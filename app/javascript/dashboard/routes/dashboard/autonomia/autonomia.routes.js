@@ -116,7 +116,10 @@ const ensureInsuranceEnabled = async (to, _from, next) => {
 
 export const routes = [
   {
-    path: frontendURL('accounts/:accountId/autonomia/invite-connection'),
+    // Sem caixa no endereço, a de quem recebeu convite. Com ela, também a do membro que reconecta (#3326).
+    path: frontendURL(
+      'accounts/:accountId/autonomia/invite-connection/:inboxId?'
+    ),
     name: 'autonomia_invite_connection',
     meta: {
       permissions: ['administrator', 'agent', 'custom_role'],

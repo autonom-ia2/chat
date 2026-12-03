@@ -9,13 +9,14 @@ class Api::V1::Accounts::InboxesController < Api::V1::Accounts::BaseController
   include Api::V1::Accounts::Concerns::InboxHealthManagement
   include Api::V1::Accounts::Concerns::InboxSecretManagement
   include Api::V1::Accounts::Concerns::InboxCredentialGuard
+  before_action :check_connector_link, only: [:create, :update]
   before_action :check_credential_change, only: [:update]
   include Api::V1::Accounts::Concerns::BandwidthConfiguration
   before_action :prepare_bandwidth_configuration, only: [:create, :update]
 
   def index
     @inboxes = inbox_scope
-               .includes(:channel, :portal, :working_hours, { avatar_attachment: :blob })
+               .includes(:channel, :portal, :working_hours, :waha_conexao_aberta, { avatar_attachment: :blob })
                .order_by_name
   end
 

@@ -17,6 +17,10 @@ import {
   AVISO_DA_RENOVACAO,
   abrirAvisoDaCarteira,
 } from '../relacionamentos/carteira/avisoDaRenovacao';
+import {
+  AVISO_DA_CONEXAO,
+  abrirAvisoDaConexao,
+} from 'dashboard/components-next/conversa-canal/faixa-whatsapp/avisoDaConexao';
 
 const { t } = useI18n();
 const route = useRoute();
@@ -234,6 +238,11 @@ const openConversation = async notificationItem => {
   // #2898 — o aviso da carteira de seguros abre a aba Seguros, pelo módulo dele.
   if (notificationItem.notificationType === AVISO_DA_RENOVACAO) {
     await abrirAvisoDaCarteira(notificationItem, { store, router, meta });
+    return;
+  }
+  // #3326 — o aviso de WhatsApp desconectado abre a caixa, pelo módulo dele.
+  if (notificationItem.notificationType === AVISO_DA_CONEXAO) {
+    await abrirAvisoDaConexao(notificationItem, { store, router, route, meta });
     return;
   }
   if (notificationItem.notificationType === 'automacao_aprovacao') {
