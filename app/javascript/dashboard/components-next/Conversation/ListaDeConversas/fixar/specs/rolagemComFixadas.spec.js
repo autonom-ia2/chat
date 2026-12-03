@@ -266,6 +266,51 @@ describe('rolagem da lista com fixadas (#3363)', () => {
     expect(naTela().slice(0, 2)).toEqual([30, 10]);
   });
 
+  it('recomeçar as páginas não fecha o painel de filtros que a pessoa está editando', async () => {
+    const filtros = [
+      {
+        attribute_key: 'status',
+        filter_operator: 'equal_to',
+        values: [{ id: 'open', name: 'open' }],
+        query_operator: 'and',
+      },
+    ];
+    await montar([78]);
+    await store.dispatch('setConversationFilters', filtros);
+    await store.dispatch('applyConversationFilters', { filters: filtros });
+    await flushPromises();
+    wrapper.vm.showAdvancedFilters = true;
+
+    await emOutraTela([]);
+
+    expect(wrapper.vm.showAdvancedFilters).toBe(true);
+    await store.dispatch('clearConversationFilters');
+  });
+
+  it('o histórico de um contato segue na ordem do tempo, sem fixadas na frente', async () => {
+    const doContato = [
+      { attribute_key: 'contact_id', filter_operator: 'equal_to', values: [9] },
+    ];
+    await montar([78]);
+    servidor.conversas.forEach(({ meta }) => {
+      meta.sender.id = 9;
+    });
+    await store.dispatch('emptyAllConversations');
+    await store.dispatch('setConversationFilters', doContato);
+    await store.dispatch('applyConversationFilters', { filters: doContato });
+    await flushPromises();
+
+    expect(naTela()).toContain(78);
+    expect(naTela()[0]).toBe(1);
+    await store.dispatch('clearConversationFilters');
+  });
+
+  it('com a lista nova desligada, nada fica preso no topo', async () => {
+    store.commit('accounts/EDIT_ACCOUNT', { id: 1, features: {} });
+    await montar([78]);
+    expect(naTela()[0]).toBe(1);
+  });
+
   it('a lista e o filtro avançado pedem as fixadas na frente', async () => {
     await montar();
     expect(servidor.pedidos[0].fixadas_primeiro).toBe(1);

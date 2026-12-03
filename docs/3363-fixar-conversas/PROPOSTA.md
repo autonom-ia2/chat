@@ -56,6 +56,10 @@ O módulo `conversasFixadas` da loja guarda os números fixados. O `ChatList.vue
 
 Mudou em relação à proposta: ela mexia no `sortComparator` e em três lugares da loja. Um ponto só, na lista, faz o mesmo e não toca a loja de conversas.
 
+Duas listas não põem as fixadas na frente: o histórico de um contato, que segue a ordem do tempo, e a lista antiga (chave `lista_quem_espera` desligada), que não tem como desafixar.
+
+O card passou a ter a conversa como chave (`ConversationList.vue`). Antes a chave era a posição: quando a lista mudava de ordem, o foco e o menu aberto ficavam na conversa que caísse naquele lugar.
+
 O estado fica fora do objeto da conversa. Um aviso em tempo real, uma conversa que reabre ou um resultado de busca não apagam o alfinete.
 
 ### Rolagem sem repetir nem pular
@@ -70,7 +74,7 @@ Mudou em relação à proposta: ela pedia de novo só a última página. Isso n�
 ### Custo da consulta
 
 - Uma leitura a mais por página da lista, pelo índice (`account_id`, `user_id`), de poucas linhas.
-- Para quem fixou, uma comparação a mais por conversa numa ordenação que já é feita por inteiro. Não perde índice, porque hoje não há índice de ordem para usar.
+- Para quem fixou, uma comparação a mais por conversa numa ordenação que já é feita por inteiro. Na ordenação padrão (última atividade) não há índice de ordem a perder. Na ordenação por data de criação há (`account_id`, `status`, `created_at`): quem fixou deixa de parar cedo nele e ordena tudo, como já acontece nas outras ordenações. O EXPLAIN mede as duas.
 - Não medido em produção. A consulta para medir numa conta grande, com e sem fixadas, está em [EXPLAIN.sql](EXPLAIN.sql). É só leitura e vai à Orquestração antes do merge.
 
 ### Arquivos do Chatwoot tocados

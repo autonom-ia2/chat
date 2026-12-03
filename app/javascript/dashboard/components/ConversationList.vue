@@ -65,6 +65,7 @@ defineExpose({ conversationListRef });
       '!overflow-hidden': isContextMenuOpen,
     }"
   >
+    <!-- #3363: a chave é a conversa. Quando a lista muda de ordem, o menu aberto vai com ela, não fica na posição. -->
     <Virtualizer
       ref="virtualListRef"
       v-slot="{ item }"
@@ -72,6 +73,7 @@ defineExpose({ conversationListRef });
       class="[&>div:has(+_div_.active)>*]:!border-n-surface-1 [&>div:has(+_div_.selected)>*]:!border-n-surface-1"
     >
       <ConversationItem
+        :key="item.id"
         :source="item"
         :label="label"
         :team-id="teamId"

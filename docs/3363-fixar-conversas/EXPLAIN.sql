@@ -37,7 +37,21 @@ WHERE conversations.account_id = :conta AND conversations.status = 0
 ORDER BY conversations.id IN (:duzentas) DESC, conversations.last_activity_at DESC, conversations.id DESC
 LIMIT 25 OFFSET 0;
 
+-- D e E: o mesmo, na ordenação por data de criação. Aqui existe índice na ordem (account_id, status, created_at): D pode
+-- parar cedo, e E ordena tudo. É o pior caso de fixar.
+EXPLAIN (ANALYZE, BUFFERS)
+SELECT conversations.* FROM conversations
+WHERE conversations.account_id = :conta AND conversations.status = 0
+ORDER BY conversations.created_at DESC, conversations.id DESC
+LIMIT 25 OFFSET 0;
+
+EXPLAIN (ANALYZE, BUFFERS)
+SELECT conversations.* FROM conversations
+WHERE conversations.account_id = :conta AND conversations.status = 0
+ORDER BY conversations.id IN (:cinco) DESC, conversations.created_at DESC, conversations.id DESC
+LIMIT 25 OFFSET 0;
+
 ROLLBACK;
 
--- Como ler: B e C devem ter o mesmo plano de A (mesmo acesso, "Sort Method: top-N heapsort"), com tempo próximo.
--- Se A usar um índice já em ordem e B não, a diferença entre os dois é o custo real de fixar naquela conta.
+-- Como ler: B e C devem ter o plano de A (mesmo acesso, "Sort Method: top-N heapsort"), com tempo próximo. E deve ficar
+-- perto de B, porque ordena as mesmas linhas. O que preocupa é B, C ou E bem acima de A na mesma conta.

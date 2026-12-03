@@ -7,6 +7,7 @@ import { useAlert } from 'dashboard/composables';
 import { useEmitter } from 'dashboard/composables/emitter';
 import { useMapGetter, useStore } from 'dashboard/composables/store';
 import { BUS_EVENTS } from 'shared/constants/busEvents';
+import { useListaNova } from '../useListaNova';
 
 export const CHAVE_DAS_FIXADAS = 'fixadasNaLista';
 
@@ -24,7 +25,9 @@ export function useFixadasNaLista({ recomecarPaginas }) {
   const store = useStore();
   const ids = useMapGetter('conversasFixadas/getIds');
   const conversaPorId = useMapGetter('getConversationById');
-  const fixadas = computed(() => new Set(ids.value || []));
+  // Só na lista nova: a antiga não tem alfinete nem como desafixar.
+  const listaNova = useListaNova();
+  const fixadas = computed(() => new Set((listaNova.value && ids.value) || []));
 
   const ler = () => store.dispatch('conversasFixadas/ler');
   onMounted(ler);

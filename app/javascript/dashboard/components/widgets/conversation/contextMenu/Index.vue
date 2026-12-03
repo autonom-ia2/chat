@@ -329,6 +329,7 @@ export default {
     ref="menuRef"
     class="p-1 rounded-md shadow-xl bg-n-alpha-3/50 backdrop-blur-[100px] outline-1 outline outline-n-weak/50 [@media(hover:none)]:max-h-[var(--altura-do-menu,calc(100dvh-2rem))] [@media(hover:none)]:overflow-y-auto [@media(hover:none)]:!bg-n-solid-1 [@media(hover:none)]:dark:!bg-n-solid-3 [@media(hover:none)]:!outline-n-weak"
     role="menu"
+    tabindex="-1"
     :aria-label="$t('LISTA_DE_CONVERSAS.FIXAR.MENU')"
     @keydown="aoTeclar"
   >

@@ -1,3 +1,4 @@
+import { reactive } from 'vue';
 import { createStore } from 'vuex';
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils';
 import ContextMenu from 'dashboard/components/ui/ContextMenu.vue';
@@ -188,6 +189,29 @@ describe('menu da conversa: teclado (#3363)', () => {
     expect(focado().textContent).toContain('atacado');
   });
 
+  it('marcar etiqueta a leva para o começo da lista; o foco vai com ela, e o menu fica aberto', async () => {
+    const props = reactive({ ...base, conversationLabels: [] });
+    const { wrapper, aoFechar } = await montar(props);
+    wrapper.find('[data-submenu="label"]').element.focus();
+    await teclar('ArrowRight');
+    await teclar('ArrowDown');
+    await teclar('ArrowDown');
+    const varejo = focado();
+    expect(varejo.textContent).toContain('varejo');
+
+    props.conversationLabels = ['varejo'];
+    await flushPromises();
+
+    const etiquetas = wrapper.findAll('.submenu [role="menuitem"]');
+    expect(
+      etiquetas
+        .map(item => item.text())
+        .filter(texto => ['atacado', 'varejo'].includes(texto))
+    ).toEqual(['varejo', 'atacado']);
+    expect(focado()).toBe(varejo);
+    expect(aoFechar).not.toHaveBeenCalled();
+  });
+
   it('opção sem nada dentro (time) é pulada', async () => {
     const { wrapper } = await montar(base);
     const time = wrapper.find('[data-submenu="team"]');
@@ -234,6 +258,10 @@ describe('menu da conversa: toque (#3363)', () => {
     await agente.trigger('click');
     await flushPromises();
     expect(rolarAteAVista.mock.contexts).toEqual([agente.element]);
+
+    // Tocar num vazio dentro das opções não as fecha.
+    await agente.find('.submenu').trigger('click');
+    expect(agente.attributes('aria-expanded')).toBe('true');
 
     await agente.trigger('click');
     await flushPromises();

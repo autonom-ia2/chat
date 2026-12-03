@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref, watch, inject } from 'vue';
+import { computed, nextTick, ref, watch, inject } from 'vue';
 import { useRouter } from 'vue-router';
 import { useStore, useMapGetter } from 'dashboard/composables/store';
 import { frontendURL, conversationUrl } from 'dashboard/helper/URLHelper';
@@ -140,6 +140,11 @@ const onExpandedSelect = checked => {
   }
 };
 
+// O foco volta aos pontinhos, se quem fechou o menu não o levou para outro lugar.
+const voltarAosPontinhos = () => {
+  if (document.activeElement === document.body) cardRef.value?.focarOpcoes();
+};
+
 const abrirMenuEm = (x, y) => {
   toggleContextMenu(true);
   contextMenu.value = { x, y };
@@ -156,15 +161,19 @@ const closeContextMenu = () => {
   showContextMenu.value = false;
   contextMenu.value.x = null;
   contextMenu.value.y = null;
-  // O foco volta aos pontinhos, se quem fechou o menu não o levou para outro lugar.
-  setTimeout(() => {
-    if (document.activeElement === document.body) cardRef.value?.focarOpcoes();
-  });
+  setTimeout(voltarAosPontinhos);
 };
 
-const onTrocarFixacao = () => {
-  fixadasNaLista.trocar(props.source.id);
+// Com o menu aberto, os pontinhos fecham.
+const onOpcoes = (x, y) =>
+  showContextMenu.value ? closeContextMenu() : abrirMenuEm(x, y);
+
+const onTrocarFixacao = async () => {
   closeContextMenu();
+  await fixadasNaLista.trocar(props.source.id);
+  // A conversa mudou de lugar na lista, e o navegador tira o foco de quem muda de lugar.
+  await nextTick();
+  voltarAosPontinhos();
 };
 
 const onUpdateConversation = (status, snoozedUntil) => {
@@ -248,7 +257,7 @@ const onDeleteConversation = () => {
     :menu-aberto="showContextMenu"
     @click="onCardClick"
     @contextmenu="openContextMenu"
-    @opcoes="abrirMenuEm"
+    @opcoes="onOpcoes"
     @select-conversation="selectConversation"
     @de-select-conversation="deSelectConversation"
   />

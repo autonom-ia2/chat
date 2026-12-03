@@ -43,6 +43,15 @@ describe('SnackbarContainer (#2206)', () => {
     );
   });
 
+  it('atributo posto de fora vai para o balão (#3363)', () => {
+    wrapper = mount(SnackbarContainer, {
+      attrs: { 'data-marca': '' },
+      global: { stubs: { WootSnackbar: true } },
+    });
+    expect(wrapper.findAll('[data-marca]')).toHaveLength(1);
+    expect(wrapper.find('[data-marca]').attributes('popover')).toBe('manual');
+  });
+
   it('o leitor de tela anuncia o aviso por uma região que já estava na página (#3363)', async () => {
     classes();
     const regiao = wrapper.find('[role="status"]');
@@ -51,5 +60,8 @@ describe('SnackbarContainer (#2206)', () => {
     await wrapper.vm.$nextTick();
     expect(wrapper.find('[role="status"]').element).toBe(regiao.element);
     expect(regiao.text()).toBe('Conversa fixada');
+    emitter.emit('newToastMessage', { message: 'Conversa desafixada' });
+    await wrapper.vm.$nextTick();
+    expect(regiao.text()).toBe('Conversa desafixada');
   });
 });

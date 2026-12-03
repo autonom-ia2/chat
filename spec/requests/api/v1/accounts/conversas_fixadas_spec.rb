@@ -71,6 +71,18 @@ RSpec.describe 'Conversas fixadas', type: :request do
     expect(ConversaFixada.count).to eq(0)
   end
 
+  it 'robô não fixa nem lê fixadas, mesmo na caixa dele' do
+    robo = create(:agent_bot, account: account)
+    create(:agent_bot_inbox, inbox: conversation.inbox, agent_bot: robo)
+    headers = { api_access_token: robo.access_token.token }
+
+    post "#{base}/conversations/#{conversation.display_id}/fixar", headers: headers, as: :json
+    expect(response).to have_http_status(:unauthorized)
+    get "#{base}/conversas_fixadas", headers: headers, as: :json
+    expect(response).to have_http_status(:unauthorized)
+    expect(ConversaFixada.count).to eq(0)
+  end
+
   it 'conversa de outra conta não é achada' do
     outra = create(:conversation, account: create(:account))
     outra.update_columns(display_id: 987_654) # rubocop:disable Rails/SkipsModelValidations
@@ -122,7 +134,8 @@ RSpec.describe 'Conversas fixadas', type: :request do
     fixar
     fixar(colega)
 
-    pessoa.account_users.find_by(account: account).destroy!
+    # A saída também enfileira a limpeza da plataforma (caixas, times e preferências de aviso); sem ela, não há como voltar.
+    perform_enqueued_jobs(only: Agents::DestroyJob) { pessoa.account_users.find_by(account: account).destroy! }
 
     expect(ConversaFixada.pluck(:user_id, :conversation_id))
       .to contain_exactly([pessoa.id, de_la.id], [colega.id, conversation.id])

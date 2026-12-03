@@ -149,7 +149,7 @@ Cada bloco é um fluxo: intent (perguntas), onde fica, rota e gate (do código),
 - gate: papel `administrator` ou `agent` ou `conversation_manage` ou `conversation_unassigned_manage` ou `conversation_participating_manage` ou `conversation_view`
 - pre_requisitos: poder ver a conversa; quem so le tambem fixa
 - passos: 1. Abra Conversas; 2. Toque nos tres pontinhos do card; 3. Escolha **Fixar conversa**; 4. Confira o alfinete no card, no topo da lista; 5. Para tirar do topo, abra o mesmo menu e escolha **Desafixar conversa**.
-- gotchas: so a propria pessoa ve o que fixou, a lista dos colegas nao muda; nao ha limite de fixadas; entre as fixadas vale a ordem escolhida na lista; a fixada respeita aba, status e filtros, entao uma conversa resolvida so aparece no topo em Resolvidas; o alfinete e da conversa, nao do contato: se o cliente abrir conversa nova, ela nao nasce fixada; o Guia nao fixa por voce.
+- gotchas: so a propria pessoa ve o que fixou, a lista dos colegas nao muda; nao ha limite de fixadas; entre as fixadas vale a ordem escolhida na lista; a fixada respeita aba, status e filtros, entao uma conversa resolvida so aparece no topo em Resolvidas; o alfinete e da conversa, nao do contato: se o cliente abrir conversa nova, ela nao nasce fixada.
 - nav_target: `home`
 
 ### Usar visoes customizadas de conversas

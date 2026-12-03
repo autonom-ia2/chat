@@ -1,7 +1,14 @@
 // #3363 — o menu da conversa pelo teclado, no padrão WAI-ARIA de menu: setas, Home, End, Enter, espaço e Esc. A seta para
 // a direita abre as opções de um item e a da esquerda volta. No toque, quem abre e fecha é o próprio item
 // (menuItemWithSubmenu), e uma opção aberta fecha a outra.
-import { nextTick, onMounted, provide, ref } from 'vue';
+import {
+  nextTick,
+  onBeforeUpdate,
+  onMounted,
+  onUpdated,
+  provide,
+  ref,
+} from 'vue';
 
 export const CHAVE_DO_SUBMENU = 'submenuAberto';
 
@@ -68,6 +75,19 @@ export function useMenuComTeclado(raiz, fechar) {
   onMounted(() =>
     setTimeout(() => raiz.value && focar(itensDe(raiz.value)[0]))
   );
+
+  // Marcar uma etiqueta a leva para o começo da lista. O navegador tira o foco de quem muda de lugar, e o menu fecharia:
+  // o foco espera na caixa do menu e volta ao mesmo item.
+  let emFoco = null;
+  onBeforeUpdate(() => {
+    emFoco = document.activeElement?.closest(`${MENU} ${MENU} ${ITEM}`);
+    if (!raiz.value?.contains(emFoco)) emFoco = null;
+    if (emFoco) focar(raiz.value);
+  });
+  onUpdated(() => {
+    if (emFoco?.isConnected) focar(emFoco);
+    emFoco = null;
+  });
 
   return { aoTeclar };
 }

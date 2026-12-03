@@ -487,6 +487,7 @@ const selecionada = computed({
       :aria-expanded="menuAberto"
       :aria-label="$t('LISTA_DE_CONVERSAS.FIXAR.OPCOES', { nome })"
       data-opcoes
+      @mousedown="menuAberto && $event.preventDefault()"
       @click.stop="abrirOpcoes"
     >
       <span class="i-lucide-ellipsis-vertical size-4" />

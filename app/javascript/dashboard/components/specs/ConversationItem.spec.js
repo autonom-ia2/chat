@@ -229,7 +229,38 @@ describe('ConversationItem: fixar (#3363)', () => {
 
     expect(fixadasNaLista.trocar).toHaveBeenCalledExactlyOnceWith(7);
     expect(menu(wrapper).exists()).toBe(false);
+    await vi.waitFor(() => expect(focarOpcoes).toHaveBeenCalled());
+  });
+
+  it('o foco volta aos pontinhos da conversa também depois que ela muda de lugar', async () => {
+    let gravou;
+    const fixadasNaLista = {
+      ...comFixadas(),
+      trocar: () =>
+        new Promise(resolve => {
+          gravou = resolve;
+        }),
+    };
+    const { wrapper } = await montar(INICIO, {
+      listaNova: true,
+      fixadasNaLista,
+    });
+    (await abrirMenu(wrapper)).vm.$emit('trocarFixacao');
     await vi.waitFor(() => expect(focarOpcoes).toHaveBeenCalledOnce());
+
+    gravou();
+    await flushPromises();
+
+    expect(focarOpcoes).toHaveBeenCalledTimes(2);
+  });
+
+  it('com o menu aberto, os pontinhos fecham', async () => {
+    const { wrapper } = await montar(INICIO, {
+      listaNova: true,
+      fixadasNaLista: comFixadas(),
+    });
+    expect((await abrirMenu(wrapper)).exists()).toBe(true);
+    expect((await abrirMenu(wrapper)).exists()).toBe(false);
   });
 
   it('a fixada chega ao card e ao menu', async () => {

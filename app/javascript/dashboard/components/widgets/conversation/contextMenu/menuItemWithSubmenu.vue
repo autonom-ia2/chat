@@ -90,6 +90,7 @@ const submenuPosition = computed(() => [
       ]"
       role="menu"
       :aria-label="option.label"
+      @click.stop
     >
       <slot />
     </div>
