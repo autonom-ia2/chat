@@ -61,6 +61,9 @@ describe('EditAgent password button', () => {
       name: 'Ana',
       loginEmail: 'ana.login@example.com',
     });
+    expect(wrapper.find('[data-testid="reset_password_button"]').exists()).toBe(
+      false
+    );
   });
 
   it.each([undefined, null, ''])(
@@ -91,7 +94,7 @@ describe('EditAgent password button', () => {
     await wrapper.find('[data-testid="copy_password_steps"]').trigger('click');
 
     const message = copyTextToClipboard.mock.calls[0][0];
-    expect(message.split('\n')).toHaveLength(6);
+    expect(message.split('\n')).toHaveLength(8);
     expect(message).toContain(
       `${window.location.origin}/auth/autonomia?prompt=login`
     );

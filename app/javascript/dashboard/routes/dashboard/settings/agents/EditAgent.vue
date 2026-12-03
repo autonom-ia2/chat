@@ -293,7 +293,7 @@ const resetPassword = async () => {
 
       <div class="flex flex-wrap items-center w-full gap-2 px-0 py-2">
         <Button
-          v-if="provider !== 'saml'"
+          v-if="provider !== 'saml' && !showPasswordSteps"
           data-testid="reset_password_button"
           ghost
           type="button"

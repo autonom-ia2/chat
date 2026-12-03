@@ -46,10 +46,19 @@ RSpec.describe 'Agents API', type: :request do
         Autonomia::UserLink.create!(user: agent, identity_user_id: 'old', email: 'old@example.com', updated_at: 2.days.ago)
         Autonomia::UserLink.create!(user: agent, identity_user_id: 'new', email: 'login@example.com')
 
-        get "/api/v1/accounts/#{account.id}/agents", headers: agent.create_new_auth_token, as: :json
+        get "/api/v1/accounts/#{account.id}/agents", headers: admin.create_new_auth_token, as: :json
 
         emails = response.parsed_body.to_h { |record| [record['id'], record['autonomia_login_email']] }
         expect(emails).to eq(agent.id => 'login@example.com', admin.id => nil)
+      end
+
+      it 'hides the single sign-on email from whoever does not manage people' do
+        Autonomia::UserLink.create!(user: admin, identity_user_id: 'linked', email: 'personal@example.com')
+
+        get "/api/v1/accounts/#{account.id}/agents", headers: agent.create_new_auth_token, as: :json
+
+        expect(response).to have_http_status(:success)
+        expect(response.body).not_to include('personal@example.com')
       end
     end
   end

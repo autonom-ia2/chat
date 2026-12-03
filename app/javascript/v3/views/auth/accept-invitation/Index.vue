@@ -82,10 +82,31 @@ export default {
     },
     validationMessage() {
       if (!this.validationApi.isInvalid) return '';
-      if (this.validationApi.reason === 'expired') {
+      if (this.isExpired) {
         return this.$t('ACCEPT_INVITATION.ERRORS.EXPIRED');
       }
       return this.$t('ACCEPT_INVITATION.ERRORS.INVALID_LINK');
+    },
+    isExpired() {
+      return this.validationApi.reason === 'expired';
+    },
+    // O convite vencido quase sempre é de quem nunca criou a senha: o caminho dessa pessoa vem primeiro.
+    helpItems() {
+      const hasPassword = {
+        question: this.$t('ACCEPT_INVITATION.HELP.HAS_PASSWORD'),
+        answer: this.$t('ACCEPT_INVITATION.HELP.HAS_PASSWORD_ANSWER'),
+      };
+      const forgotPassword = {
+        question: this.$t('ACCEPT_INVITATION.HELP.FORGOT_PASSWORD'),
+        answer: this.$t('ACCEPT_INVITATION.HELP.FORGOT_PASSWORD_ANSWER'),
+      };
+      const noAccess = {
+        question: this.$t('ACCEPT_INVITATION.HELP.NO_ACCESS'),
+        answer: this.$t('ACCEPT_INVITATION.HELP.NO_ACCESS_ANSWER'),
+      };
+      return this.isExpired
+        ? [noAccess, hasPassword, forgotPassword]
+        : [hasPassword, forgotPassword, noAccess];
     },
     passwordRequirements() {
       const password = this.credentials.password || '';
@@ -268,19 +289,22 @@ export default {
       <div
         v-if="validationApi.isInvalid"
         data-testid="invalid_invitation"
+        role="alert"
         class="p-8 mt-8 bg-white shadow dark:bg-n-solid-2 sm:shadow-lg sm:rounded-lg"
       >
         <h1 class="text-2xl font-medium tracking-tight text-n-slate-12">
           {{ validationMessage }}
         </h1>
         <div class="grid gap-3 mt-4 text-base leading-6 text-n-slate-11">
-          <p>{{ $t('ACCEPT_INVITATION.HELP.HAS_PASSWORD') }}</p>
-          <p>{{ $t('ACCEPT_INVITATION.HELP.FORGOT_PASSWORD') }}</p>
-          <p>{{ $t('ACCEPT_INVITATION.HELP.NO_ACCESS') }}</p>
+          <div v-for="item in helpItems" :key="item.question">
+            <p class="mb-0 font-medium text-n-slate-12">{{ item.question }}</p>
+            <p class="mb-0">{{ item.answer }}</p>
+          </div>
         </div>
         <NextButton
           lg
           type="button"
+          :faded="isExpired"
           data-testid="invalid_invitation_sign_in"
           class="w-full mt-6"
           :label="$t('ACCEPT_INVITATION.HELP.SIGN_IN')"

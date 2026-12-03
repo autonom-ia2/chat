@@ -51,15 +51,18 @@ describe('Accept invitation page', () => {
   const help = wrapper => wrapper.find('[data-testid="invalid_invitation"]');
 
   it.each([
-    [404, 'invalid', 'ACCEPT_INVITATION.ERRORS.INVALID_LINK'],
-    [410, 'expired', 'ACCEPT_INVITATION.ERRORS.EXPIRED'],
+    [404, 'invalid', 'ACCEPT_INVITATION.ERRORS.INVALID_LINK', 'HAS_PASSWORD'],
+    [410, 'expired', 'ACCEPT_INVITATION.ERRORS.EXPIRED', 'NO_ACCESS'],
   ])(
     'explains what to do when the chat refuses the link (%s %s)',
-    async (status, reason, title) => {
+    async (status, reason, title, firstHelp) => {
       fetch.mockResolvedValue(reply(status, { valid: false, reason }));
       const wrapper = await mountPage();
 
       expect(help(wrapper).text()).toContain(title);
+      expect(help(wrapper).findAll('p')[0].text()).toBe(
+        `ACCEPT_INVITATION.HELP.${firstHelp}`
+      );
       expect(wrapper.find('form').exists()).toBe(false);
 
       await wrapper

@@ -123,12 +123,14 @@
         "ERROR_MESSAGE": "Could not connect to Woot Server, Please try again later",
         "LOGIN_STEPS": {
           "TITLE": "How to create a new password",
-          "DESC": "Only the person can change their own password. Copy these steps and send them to {name}.",
+          "DESC": "Only the person can change their own password. Copy these steps and send them to {name}, by WhatsApp, for example.",
           "OPEN": "Open this link: {url}",
           "FORGOT": "Click “Esqueci minha senha” (Forgot my password).",
           "EMAIL": "Enter the email {email} and click “Enviar código” (Send code).",
-          "CODE": "Enter the code you receive by email and choose the new password.",
+          "CODE": "Enter the code you receive by email. If you cannot find it, check your spam folder.",
+          "CHOOSE": "Choose the new password and click “Redefinir senha” (Reset password).",
           "SIGN_IN": "Sign in with the new password.",
+          "SOCIAL": "Do you sign in with Google or GitHub? You do not need a password: open the link and click its button.",
           "COPY": "Copy steps",
           "COPY_SUCCESS": "Steps copied.",
           "COPY_ERROR": "Could not copy. Select the steps and copy them."

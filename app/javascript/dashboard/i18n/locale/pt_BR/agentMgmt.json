@@ -123,12 +123,14 @@
         "ERROR_MESSAGE": "Não foi possível conectar ao servidor Woot, por favor tente novamente mais tarde",
         "LOGIN_STEPS": {
           "TITLE": "Como criar uma senha nova",
-          "DESC": "Só a própria pessoa troca a senha dela. Copie estes passos e mande para {name}.",
+          "DESC": "Só a própria pessoa troca a senha dela. Copie estes passos e mande para {name}, por WhatsApp, por exemplo.",
           "OPEN": "Abra este link: {url}",
           "FORGOT": "Clique em “Esqueci minha senha”.",
           "EMAIL": "Digite o e-mail {email} e clique em “Enviar código”.",
-          "CODE": "Digite o código que chegar no e-mail e escolha a senha nova.",
+          "CODE": "Digite o código que chegar no e-mail. Se não achar, olhe no spam.",
+          "CHOOSE": "Escolha a senha nova e clique em “Redefinir senha”.",
           "SIGN_IN": "Entre com a senha nova.",
+          "SOCIAL": "Entra com o Google ou o GitHub? Não precisa de senha: abra o link e clique no botão dele.",
           "COPY": "Copiar passos",
           "COPY_SUCCESS": "Passos copiados.",
           "COPY_ERROR": "Não foi possível copiar. Selecione os passos e copie."
