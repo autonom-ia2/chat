@@ -1,8 +1,9 @@
-import { shallowMount } from '@vue/test-utils';
+import { enableAutoUnmount, shallowMount } from '@vue/test-utils';
 import { REPLY_EDITOR_MODES } from 'dashboard/components/widgets/WootWriter/constants';
 import { nextTick } from 'vue';
 import { createStore } from 'vuex';
 import ReplyBox from '../ReplyBox.vue';
+import AttachmentsPreview from '../../AttachmentsPreview.vue';
 import WhatsappTemplates from '../WhatsappTemplates/Modal.vue';
 import JanelaDeEmojis from 'dashboard/components-next/emoji/JanelaDeEmojis.vue';
 
@@ -23,6 +24,24 @@ vi.mock(
     };
   }
 );
+
+// #3328: o envio direto sem rede; cada teste decide quando e como a subida termina.
+const subidas = vi.hoisted(() => []);
+vi.mock('activestorage', async original => ({
+  ...(await original()),
+  DirectUpload: class {
+    constructor(file, url, aviso) {
+      Object.assign(this, { file, aviso });
+    }
+
+    create(terminou) {
+      subidas.push({ file: this.file, aviso: this.aviso, terminou });
+    }
+  },
+}));
+
+// Caixa de um teste não responde ao colar do outro.
+enableAutoUnmount(afterEach);
 
 const CHANNELS = [
   { name: 'WhatsApp Cloud', inbox: { channel_type: 'Channel::Whatsapp' } },
@@ -60,6 +79,7 @@ const buildStore = ({
   inboxes,
   isMetaMessageSendingDisabled = false,
   features = [],
+  globalConfig = {},
 }) =>
   createStore({
     state: {
@@ -92,7 +112,7 @@ const buildStore = ({
       getMessageSignature: () => '',
       getUISettings: () => ({}),
       getLastEmailInSelectedChat: () => null,
-      'globalConfig/get': () => ({}),
+      'globalConfig/get': () => globalConfig,
       'globalConfig/isMetaMessageSendingDisabled': () =>
         isMetaMessageSendingDisabled,
       'inboxes/getInbox': () => inboxId => ({
@@ -122,6 +142,7 @@ const mountWith = ({
   stubs = {},
   attachTo,
   features,
+  globalConfig,
 }) => {
   const store = buildStore({
     inbox,
@@ -131,6 +152,7 @@ const mountWith = ({
     inboxes,
     isMetaMessageSendingDisabled,
     features,
+    globalConfig,
   });
   const wrapper = shallowMount(ReplyBox, {
     global: {
@@ -1259,5 +1281,251 @@ describe('ReplyBox #2113: respondendo a uma mensagem do Instagram', () => {
     expect(citacao(wrapper).element.parentElement.classList).toContain(
       'reply-box__top'
     );
+  });
+});
+
+describe('ReplyBox #3328: anexos', () => {
+  const arquivo = (nome, tipo) => new File([nome], nome, { type: tipo });
+  const ANEXOS = [
+    arquivo('image.png', 'image/png'),
+    arquivo('foto.jpg', 'image/jpeg'),
+    arquivo('figurinha.webp', 'image/webp'),
+    arquivo('contrato.pdf', 'application/pdf'),
+  ];
+  const AUDIO = arquivo('audio.ogg', 'audio/ogg');
+  const embrulhar = file => ({
+    name: file.name,
+    type: file.type,
+    size: file.size,
+    file,
+  });
+  const esperarAnexos = (wrapper, quantos) =>
+    vi.waitFor(() => expect(wrapper.vm.attachedFiles).toHaveLength(quantos), {
+      timeout: 4000,
+    });
+  const anexar = async (wrapper, file, extras = {}) => {
+    const antes = wrapper.vm.attachedFiles.length;
+    wrapper.vm.onFileUpload({ ...embrulhar(file), ...extras });
+    await esperarAnexos(wrapper, antes + 1);
+  };
+  const anexarTodos = async wrapper => {
+    await anexar(wrapper, ANEXOS[0]);
+    await anexar(wrapper, ANEXOS[1]);
+    await anexar(wrapper, ANEXOS[2]);
+    await anexar(wrapper, ANEXOS[3]);
+    await anexar(wrapper, AUDIO, { isVoiceMessage: true });
+  };
+  const enviados = dispatch =>
+    dispatch.mock.calls
+      .filter(([acao]) => acao === 'createPendingMessageAndSend')
+      .map(([, payload]) => payload);
+
+  beforeEach(() => {
+    subidas.length = 0;
+  });
+
+  describe('sem marca, sai o mesmo arquivo, na mesma ordem', () => {
+    it.each(CHANNELS)('$name: resposta', async ({ inbox }) => {
+      const { wrapper, store } = mountWith({ inbox });
+      const dispatch = vi.spyOn(store, 'dispatch').mockResolvedValue();
+      await anexarTodos(wrapper);
+
+      wrapper.vm.confirmOnSendReply();
+
+      const arquivos = enviados(dispatch).flatMap(({ files }) => files || []);
+      [...ANEXOS, AUDIO].forEach((file, indice) =>
+        expect(arquivos[indice]).toBe(file)
+      );
+      expect(arquivos).toHaveLength(5);
+      expect(wrapper.vm.attachedFiles).toHaveLength(0);
+    });
+
+    it.each(CHANNELS)('$name: nota privada', async ({ inbox }) => {
+      const { wrapper, store } = mountWith({ inbox });
+      const dispatch = vi.spyOn(store, 'dispatch').mockResolvedValue();
+      wrapper.vm.setReplyMode(REPLY_EDITOR_MODES.NOTE);
+      await anexarTodos(wrapper);
+
+      wrapper.vm.confirmOnSendReply();
+
+      const [nota] = enviados(dispatch);
+      expect(nota.private).toBe(true);
+      expect(nota.files).toHaveLength(5);
+      [...ANEXOS, AUDIO].forEach((file, indice) =>
+        expect(nota.files[indice]).toBe(file)
+      );
+    });
+
+    it('envio direto: vai o código de cada arquivo que subiu', async () => {
+      const { wrapper } = mountWith({
+        inbox: { channel_type: 'Channel::Api' },
+        globalConfig: { directUploadsEnabled: true },
+      });
+      ANEXOS.forEach(file => wrapper.vm.onFileUpload(embrulhar(file)));
+      expect(subidas.map(({ file }) => file)).toEqual(ANEXOS);
+      subidas[0].terminou(null, { signed_id: 's0' });
+      await esperarAnexos(wrapper, 1);
+      subidas[1].terminou(null, { signed_id: 's1' });
+      await esperarAnexos(wrapper, 2);
+      expect(wrapper.vm.getMessagePayload('').files).toEqual(['s0', 's1']);
+    });
+
+    it('imagem colada vira anexo com o próprio arquivo', async () => {
+      const { wrapper } = mountWith({
+        inbox: { channel_type: 'Channel::Api' },
+      });
+      const colar = new Event('paste', { bubbles: true });
+      colar.clipboardData = { files: [ANEXOS[0]] };
+      document.dispatchEvent(colar);
+      await esperarAnexos(wrapper, 1);
+      expect(wrapper.vm.attachedFiles[0].resource.file).toBe(ANEXOS[0]);
+      wrapper.unmount();
+    });
+  });
+
+  describe('marcar a imagem', () => {
+    const MARCADA = arquivo('image.png', 'image/png');
+    const nomes = wrapper =>
+      wrapper.vm.attachedFiles.map(
+        ({ resource }) => resource.name || resource.signed_id
+      );
+
+    it.each(CHANNELS)(
+      '$name: a marcada sai no lugar da original, na resposta e na nota',
+      async ({ inbox }) => {
+        const { wrapper, store } = mountWith({ inbox });
+        const dispatch = vi.spyOn(store, 'dispatch').mockResolvedValue();
+        const marcarEEnviar = async () => {
+          await anexar(wrapper, ANEXOS[3]);
+          await anexar(wrapper, ANEXOS[0]);
+          await anexar(wrapper, ANEXOS[1]);
+          await wrapper.vm.trocarPelaMarcada(
+            wrapper.vm.attachedFiles[1],
+            MARCADA
+          );
+          dispatch.mockClear();
+          wrapper.vm.confirmOnSendReply();
+          return enviados(dispatch).flatMap(({ files }) => files || []);
+        };
+        const conferir = arquivos => {
+          expect(arquivos).toHaveLength(3);
+          expect(arquivos[0]).toBe(ANEXOS[3]);
+          expect(arquivos[1]).toBe(MARCADA);
+          expect(arquivos[2]).toBe(ANEXOS[1]);
+        };
+        conferir(await marcarEEnviar());
+        wrapper.vm.setReplyMode(REPLY_EDITOR_MODES.NOTE);
+        conferir(await marcarEEnviar());
+      }
+    );
+
+    it('imagem enviada como documento continua documento', async () => {
+      const { wrapper } = mountWith({
+        inbox: { channel_type: 'Channel::Whatsapp' },
+      });
+      await anexar(wrapper, ANEXOS[0], { comoDocumento: true });
+      await wrapper.vm.trocarPelaMarcada(wrapper.vm.attachedFiles[0], MARCADA);
+      expect(wrapper.vm.attachedFiles[0].comoDocumento).toBe(true);
+    });
+
+    describe('com o envio direto', () => {
+      const comDuas = async () => {
+        const { wrapper } = mountWith({
+          inbox: { channel_type: 'Channel::Api' },
+          globalConfig: { directUploadsEnabled: true },
+        });
+        wrapper.vm.onFileUpload(embrulhar(ANEXOS[0]));
+        subidas[0].terminou(null, { signed_id: 's0' });
+        await esperarAnexos(wrapper, 1);
+        wrapper.vm.onFileUpload(embrulhar(ANEXOS[1]));
+        subidas[1].terminou(null, { signed_id: 's1' });
+        await esperarAnexos(wrapper, 2);
+        return wrapper;
+      };
+
+      it('troca só depois que a marcada subiu', async () => {
+        const wrapper = await comDuas();
+        const troca = wrapper.vm.trocarPelaMarcada(
+          wrapper.vm.attachedFiles[0],
+          MARCADA
+        );
+        expect(subidas[2].file).toBe(MARCADA);
+        expect(nomes(wrapper)).toEqual(['s0', 's1']);
+        subidas[2].terminou(null, { signed_id: 's2' });
+        await troca;
+        expect(wrapper.vm.getMessagePayload('').files).toEqual(['s2', 's1']);
+      });
+
+      it('só a subida da marcada avisa que está andando', async () => {
+        const wrapper = await comDuas();
+        wrapper.vm.trocarPelaMarcada(wrapper.vm.attachedFiles[0], MARCADA);
+        const ouvintes = subidas.map(({ aviso }) => {
+          const upload = { addEventListener: vi.fn() };
+          aviso.directUploadWillStoreFileWithXHR({ upload });
+          return upload.addEventListener;
+        });
+        expect(ouvintes[0]).not.toHaveBeenCalled();
+        expect(ouvintes[2]).toHaveBeenCalledWith(
+          'progress',
+          expect.any(Function)
+        );
+      });
+
+      it('se a subida falha, a original continua e a janela fica sabendo', async () => {
+        const wrapper = await comDuas();
+        const troca = wrapper.vm.trocarPelaMarcada(
+          wrapper.vm.attachedFiles[0],
+          MARCADA
+        );
+        subidas[2].terminou('sem rede');
+        await expect(troca).rejects.toBeUndefined();
+        expect(nomes(wrapper)).toEqual(['s0', 's1']);
+      });
+    });
+
+    it('em conversa que não aceita arquivo, a janela fica sabendo', async () => {
+      const { wrapper } = mountWith({
+        inbox: { channel_type: 'Channel::TwitterProfile' },
+      });
+      await expect(
+        wrapper.vm.trocarPelaMarcada({ comoDocumento: false }, MARCADA)
+      ).rejects.toBeUndefined();
+    });
+
+    it('acima do limite da caixa, diz o limite e mantém a original', async () => {
+      const { wrapper } = mountWith({
+        inbox: { channel_type: 'Channel::Api' },
+      });
+      await anexar(wrapper, ANEXOS[0]);
+      const enorme = arquivo('image.png', 'image/png');
+      Object.defineProperty(enorme, 'size', { value: 900 * 1024 * 1024 });
+      await expect(
+        wrapper.vm.trocarPelaMarcada(wrapper.vm.attachedFiles[0], enorme)
+      ).rejects.toEqual({ limite: expect.any(Number) });
+      expect(wrapper.vm.attachedFiles[0].resource.file).toBe(ANEXOS[0]);
+    });
+
+    it('com a janela aberta, nada é enviado; fechada, volta a enviar', async () => {
+      const { wrapper, store } = mountWith({
+        inbox: { channel_type: 'Channel::Api' },
+      });
+      const dispatch = vi.spyOn(store, 'dispatch').mockResolvedValue();
+      await anexar(wrapper, ANEXOS[0]);
+      const previa = wrapper.findComponent(AttachmentsPreview);
+      await previa.props('trocarPelaMarcada')(
+        wrapper.vm.attachedFiles[0],
+        MARCADA
+      );
+      expect(wrapper.vm.attachedFiles[0].resource.file).toBe(MARCADA);
+      previa.vm.$emit('marcando', true);
+      await nextTick();
+      expect(wrapper.vm.isReplyButtonDisabled).toBe(true);
+      await wrapper.vm.onSendReply();
+      expect(enviados(dispatch)).toHaveLength(0);
+      previa.vm.$emit('marcando', false);
+      await nextTick();
+      await wrapper.vm.onSendReply();
+      expect(enviados(dispatch)).toHaveLength(1);
+    });
   });
 });

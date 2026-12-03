@@ -718,6 +718,64 @@
         "PERMISSAO": "O Instagram não deixou: é preciso liberar de novo o acesso aos comentários.",
         "SUMIU": "Este comentário não está mais no Instagram."
       }
+    },
+    "MARCAR": {
+      "ABRIR": "Marcar",
+      "ABRIR_NOME": "Marcar {nome}",
+      "REMOVER_NOME": "Remover {nome}",
+      "TITULO": "Marcar imagem",
+      "CANCELAR": "Cancelar",
+      "PRONTO": "Pronto",
+      "SALVANDO": "Salvando…",
+      "FERRAMENTA": "O que colocar na imagem",
+      "FERRAMENTAS": {
+        "CIRCULO": "Círculo",
+        "SETA": "Seta",
+        "CANETA": "Caneta",
+        "TEXTO": "Texto"
+      },
+      "COR": "Cor",
+      "CORES": {
+        "VERMELHO": "Vermelho",
+        "AMARELO": "Amarelo",
+        "AZUL": "Azul",
+        "PRETO": "Preto"
+      },
+      "DESFAZER": "Desfazer",
+      "INSTRUCAO": {
+        "CIRCULO": "Arraste em volta do que você quer mostrar.",
+        "SETA": "Arraste até onde a seta deve apontar.",
+        "CANETA": "Arraste na imagem para riscar.",
+        "TEXTO": "Toque onde o texto deve ficar.",
+        "ESCREVENDO": "Escreva. Para mudar o lugar, toque na imagem.",
+        "SALVANDO": "Guardando as marcas. Com internet lenta, pode demorar um pouco."
+      },
+      "TECLADO": {
+        "CIRCULO": "Imagem. Aperte Enter para colocar um círculo.",
+        "SETA": "Imagem. Aperte Enter para colocar uma seta.",
+        "CANETA": "Imagem. A caneta só funciona com o mouse ou com o dedo. Pelo teclado, use círculo, seta ou texto.",
+        "TEXTO": "Imagem. Aperte Enter para escrever um texto."
+      },
+      "VIRE_O_CELULAR": "Vire o celular de lado para ver a imagem maior.",
+      "TEXTO_CAMPO": "Texto para colocar na imagem",
+      "TEXTO_EXEMPLO": "Ex.: Clique aqui",
+      "TEXTO_COLOCAR": "Colocar",
+      "AVISO": {
+        "COLOCADA": "{marca}: pronto. Marcas na imagem: {n}.",
+        "DESFEITA": "Última marca desfeita. Marcas na imagem: {n}."
+      },
+      "DESCARTAR": {
+        "TITULO": "Descartar as marcas?",
+        "TEXTO": "O que você fez agora será apagado. O anexo continua como estava.",
+        "CONTINUAR": "Continuar marcando",
+        "CONFIRMAR": "Descartar marcas"
+      },
+      "FALHOU": "Não deu para salvar. Suas marcas continuam aqui. Confira a internet e toque em Pronto de novo.",
+      "NAO_ABRIU": "Não deu para abrir esta imagem. Você pode enviar sem marcar.",
+      "MARCADA": "Marcada",
+      "PASSOU_DO_LIMITE": "Com as marcas, a imagem passou de {limite} MB, o limite desta conversa. Toque em Cancelar e depois em Descartar marcas. A imagem volta como estava e você pode enviar.",
+      "GRANDE_DEMAIS": "Esta imagem é grande demais para marcar neste aparelho. Você pode enviar sem marcar.",
+      "FECHAR": "Fechar"
     }
   }
 }
