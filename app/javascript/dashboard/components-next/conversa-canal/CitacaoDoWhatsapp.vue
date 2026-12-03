@@ -13,6 +13,7 @@ import { useI18n } from 'vue-i18n';
 import { MESSAGE_TYPES } from '../message/constants';
 import { FORMATOS, formatarNoFormato } from './useFormatoDoWhatsapp';
 import { useCaixaDoConector } from './useCaixaDoConector';
+import { useTextoDoGrupo } from './nomeNoGrupo';
 import { useEcoDoCelular } from './useEcoDoCelular';
 import {
   ICONES_DO_ANEXO,
@@ -36,6 +37,7 @@ const props = defineProps({
 const emit = defineEmits(['ir']);
 const { t } = useI18n();
 const ehDoConector = useCaixaDoConector();
+const textoDoGrupo = useTextoDoGrupo();
 const eco = useEcoDoCelular(() => props.mensagem?.contentAttributes);
 
 const clicavel = computed(() => !props.solta && !props.inerte);
@@ -90,7 +92,15 @@ const formatoDaSolta = computed(() => {
 });
 
 const previaDaSolta = computed(() => {
-  const { texto, anexo } = props.solta;
+  const { anexo } = props.solta;
+  // O trecho não conferido veio do aparelho, sem a linha do conector: fica como está.
+  const texto =
+    doCliente.value && !naoConferida.value
+      ? textoDoGrupo(
+          { messageType: MESSAGE_TYPES.INCOMING, inboxId: props.inboxId },
+          props.solta.texto
+        )
+      : props.solta.texto;
   if (texto) return formatarNoFormato(texto, formatoDaSolta.value);
   if (anexo) return t(NOMES_DO_ANEXO[anexo]);
   return t('CONVERSA_CANAL.CITACAO.SEM_TEXTO');

@@ -7,6 +7,7 @@ import { ultimaEVisualizacaoUnica } from 'dashboard/components-next/conversa-can
 import { usePeleDaMensagem } from 'dashboard/components-next/conversa-canal/usePeleDaConversa';
 import { useNotaDoConector } from 'dashboard/components-next/conversa-canal/useNotaDoConector';
 import { textoDaMensagem } from 'dashboard/components-next/conversa-canal/ecoDoCelular';
+import { useTextoDoGrupo } from 'dashboard/components-next/conversa-canal/nomeNoGrupo';
 
 export default {
   name: 'MessagePreview',
@@ -39,6 +40,8 @@ export default {
       getPlainText,
       pele,
       notaDoConector,
+      // #3329: no grupo, só o nome de quem falou, sem o código do WhatsApp.
+      textoDoGrupo: useTextoDoGrupo(),
     };
   },
   computed: {
@@ -57,7 +60,7 @@ export default {
     // #1941: mandada pelo celular, sem o prefixo do conector WAHA. Sem a marca, o texto de sempre.
     textoDaPrevia() {
       return textoDaMensagem(
-        this.message.content,
+        this.textoDoGrupo(this.message),
         this.message.content_attributes
       );
     },
