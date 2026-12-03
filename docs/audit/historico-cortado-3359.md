@@ -21,7 +21,8 @@ continua onde estava. A marca da última mensagem, gravada na queda (`setConvers
 duas quedas seguidas, com a sincronização que falha e com a troca de conversa. Outros pontos:
 - A edição ou a exclusão perdida na queda também aparece. A que chega durante a conferência não volta atrás.
 - Confere as 500 últimas da memória. As anteriores ficam como estão.
-- Se faltam 1000 ou mais, ou se a abertura da conversa tinha falhado, a conversa é relida do fim e a tela vai até lá.
+- Se o trecho tem 1000 ou mais, contando as já carregadas, ou se a abertura da conversa tinha falhado, a conversa é relida do
+  fim e a tela vai até lá.
 - Importadas anteriores à primeira da memória não entram: vêm ao rolar.
 
 **Reler do fim (`relerDoFim`).** A conversa volta a ser as 20 últimas, como ao abrir. Vale também quando a mensagem do link não
@@ -38,7 +39,8 @@ da memória, mesmo se a conversa já estava carregada.
 vazia e a conversa como toda carregada. Se a releitura traz a gravada antes da resposta do envio, a provisória sai.
 
 ## Limites
-- Com 1000 mensagens ou mais para completar na volta, quem lia o histórico vai para o fim da conversa.
+- Com um trecho de 1000 mensagens ou mais na volta, quem lia o histórico vai para o fim da conversa. A conta inclui as já
+  carregadas, até 500: com 40 na tela, são cerca de 980 novas.
 - Cada volta da conexão pede de novo as mensagens já carregadas da conversa aberta, até 500. Antes pedia só as novas.
 - Importada gravada sem aviso, com data entre as que já estão na memória ou depois delas, só aparece quando a conversa é
   conferida ou relida. Vale também para a conversa fechada que está na lista. A etapa 5 do #3325 avisa a tela no fim da
