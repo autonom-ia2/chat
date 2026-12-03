@@ -271,6 +271,7 @@ describe Waha::VerificacaoDeOrigem do
 
     it 'a editada, que já saiu com o texto anterior, não leva o texto novo como envio nem vira falha' do
       message = construir(atendente, comum)
+      message.update!(external_error: 'erro antigo')
       entregar do
         Waha::RichNative::Edits.apply!(message, content: reservado, author: Waha::RichNative::Edits.user_author(atendente.id))
         Messages::StatusUpdateService.new(message, 'sent').perform
@@ -278,7 +279,7 @@ describe Waha::VerificacaoDeOrigem do
       com_erro = mensagens_que_sairam.select { |saida| saida[:payload][:content_attributes].with_indifferent_access.key?(:external_error) }
 
       expect(com_erro).to eq([])
-      expect(message.reload).to have_attributes(status: 'sent', content: reservado)
+      expect(message.reload).to have_attributes(status: 'sent', content: reservado, external_error: nil)
     end
   end
 
@@ -303,7 +304,7 @@ describe Waha::VerificacaoDeOrigem do
 
     it 'a entregue ou lida não vira falha quando é atualizada, e a atualização não sai' do
       message = construir(atendente, comum)
-      message.update!(content: reservado, status: :delivered)
+      message.update!(content: reservado, status: :delivered, external_error: 'erro antigo')
       entregar { Messages::StatusUpdateService.new(message, 'read').perform }
 
       expect(message.reload).to be_read

@@ -32,7 +32,8 @@ module Waha::OperacaoInterna
     ::Redis::Alfred.exists?(chave(message_id))
   end
 
-  # Verdadeiro uma vez só por mensagem autorizada, mesmo que o job rode de novo.
+  # Verdadeiro uma vez só por mensagem autorizada, mesmo que o job rode de novo. É marcada antes do envio: se o processo
+  # cair no meio, a operação não se repete. Quem pede confirma pelo retorno do conector, não pelo status da mensagem.
   def usar_autorizacao(message_id)
     autorizada?(message_id) && ::Redis::Alfred.set("#{chave(message_id)}:usada", '1', nx: true, ex: VALIDADE)
   end

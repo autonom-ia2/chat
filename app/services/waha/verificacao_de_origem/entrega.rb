@@ -53,7 +53,7 @@ class Waha::VerificacaoDeOrigem::Entrega
     @da_caixa && @dados[:event] == Waha::OperacaoInterna::ENVIO
   end
 
-  # Só os ids no log, nunca o texto. A autorizada que volta aqui (recibo, job repetido) já foi entregue: fica como está.
+  # Só os ids no log, nunca o texto. A autorizada que volta aqui (recibo, job repetido) fica como está.
   def recusar
     Rails.logger.warn("[waha][verificacao_de_origem] recusada message=#{@dados[:id]} event=#{@dados[:event]}")
     return if !@da_caixa || Waha::OperacaoInterna.autorizada?(@dados[:id])
