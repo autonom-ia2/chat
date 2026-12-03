@@ -9,6 +9,7 @@
 # `options` só conta com `list_reply: true` (o conector devolve a escolha do cliente em `waha_list_reply`).
 # c2y-rich-2 (fase 3) acrescenta `poll` (só com `poll_vote: true`) e as ações `reactions: true` / `edit: true`, lidas por
 # `actions` (reagir e editar pelo painel).
+# `device_read: true` é um aviso do conector, lido por `signals`: a leitura feita no celular (#2246).
 #
 # NADA aqui faz HTTP na criação de mensagem nem na lista de conversas: `types` só LÊ o cache. Quem consulta o motor é
 # o Waha::EngineCapabilitiesRefreshJob (cron a cada 5 min), que grava o resultado por CACHE_TTL (10 min: cobre duas
@@ -62,6 +63,7 @@ module Waha::EngineCapabilities
     types = declared(response.parsed_response)
     Rails.cache.write(cache_key(engine), types, expires_in: CACHE_TTL)
     Rails.cache.write(actions_cache_key(engine), declared_actions(response.parsed_response), expires_in: CACHE_TTL)
+    Rails.cache.write(signals_cache_key(engine), declared_signals(response.parsed_response), expires_in: CACHE_TTL)
     types
   rescue StandardError => e
     Rails.logger.warn("[waha] engine capabilities unavailable engine=#{engine} #{e.class}")
@@ -120,5 +122,24 @@ module Waha::EngineCapabilities
 
   def actions_cache_key(engine)
     "waha/engine_capabilities/actions/#{engine}"
+  end
+
+  # O que o conector avisa por conta própria. Não é ação de quem atende, por isso fica fora de `actions`, que a tela lê.
+  SIGNALS = %w[device_read].freeze
+
+  def declared_signals(body)
+    autonomia = autonomia_block(body)
+    SIGNALS.select { |signal| autonomia[signal] == true }
+  end
+
+  # Os avisos (`declared_signals`) do motor, do cache. Sem valor = nenhum.
+  def signals(engine)
+    return [] if engine.blank?
+
+    Array(Rails.cache.read(signals_cache_key(engine)))
+  end
+
+  def signals_cache_key(engine)
+    "waha/engine_capabilities/signals/#{engine}"
   end
 end

@@ -87,6 +87,7 @@ import {
 } from 'dashboard/components-next/conversa-canal/marcar-imagem/trocaDoAnexo';
 import { useInstagramDaConversa } from 'dashboard/components-next/conversa-canal/instagram/useConversaDoInstagram';
 import { GRAVADOR_DO_INSTAGRAM } from 'dashboard/components-next/conversa-canal/instagram/visualInstagram';
+import { respondeComOpcao } from 'dashboard/components-next/conversa-canal/opcaoNaResposta';
 import { ABRIR_MODELOS_DO_WHATSAPP } from 'dashboard/components-next/conversa-canal/pele';
 import GravadorDoWhatsapp from 'dashboard/components-next/conversa-canal/GravadorDoWhatsapp.vue';
 import CabecaDaResposta from 'dashboard/components-next/conversa-canal/email/CabecaDaResposta.vue';
@@ -1053,6 +1054,8 @@ export default {
       if (this.isPrivate) {
         return message;
       }
+      // #3327: a opção tocada na lista do WhatsApp sai sem assinatura, também ao reabrir.
+      if (respondeComOpcao(this.conversationIdByRoute, message)) return message;
 
       // Even when editor is disabled (e.g. WhatsApp/API can't reply), we must
       // still normalize stale signatures out of drafts when signature is off.
@@ -2069,7 +2072,10 @@ export default {
         return false;
       });
     },
-    onReplyToMessage() {
+    onReplyToMessage({ responder = false } = {}) {
+      // #3327: a opção tocada é resposta. Sai da nota antes de escrever; o rascunho dela fica.
+      if (responder && this.isPrivate)
+        this.setReplyMode(REPLY_EDITOR_MODES.REPLY);
       this.fetchAndSetReplyTo();
       if (this.inReplyTo) {
         this.$nextTick(() => {

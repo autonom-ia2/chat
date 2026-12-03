@@ -47,7 +47,7 @@ module Waha::RichNative::Edits
   # tela a mostraria no lugar do texto novo.
   def apply!(message, content:, author:, timestamp: nil, sequence: nil)
     message.with_lock do
-      next false if message.deleted.present? || message.content.to_s == content
+      next false if message.deleted.present? || Waha::RichNative::Inbound::Options.original_text(message).to_s == content
       next false if out_of_order?(message, timestamp) || stale_sequence?(message, sequence)
 
       edited_at = Time.current.iso8601

@@ -30,12 +30,13 @@ module Waha::QuemFalouNoGrupo
     "#{ICONE}#{nome_na_tela(quem)}#{mensagem.content.delete_prefix(linha)}"
   end
 
-  # Só o que a pessoa escreveu, para o texto que sai da conversa; nil quando ela não escreveu nada.
-  def sem_quem_falou(mensagem)
+  # Só o que a pessoa escreveu, para o texto que sai da conversa; nil quando ela não escreveu nada. `texto`: outro texto
+  # dela com a mesma 1ª linha (o original da lista que chegou, sem as opções).
+  def sem_quem_falou(mensagem, texto = mensagem.content)
     linha, quem = linha_do_conector(mensagem)
-    return mensagem.content unless quem
+    return texto unless quem
 
-    sem_data(mensagem.content.delete_prefix(linha).delete_prefix(QUEBRA).delete_prefix(QUEBRA)).presence
+    sem_data(texto.delete_prefix(linha).delete_prefix(QUEBRA).delete_prefix(QUEBRA)).presence
   end
 
   def sem_data(escrito)

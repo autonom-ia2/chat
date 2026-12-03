@@ -163,6 +163,52 @@ RSpec.describe 'WAHA inboxes API', type: :request do
     end
   end
 
+  describe 'GET /api/v1/accounts/{account.id}/waha_inboxes/{inbox_id}/connection' do
+    let(:path) { "/api/v1/accounts/#{account.id}/waha_inboxes/#{inbox.id}/connection" }
+
+    # Fora de SCAN_QR_CODE o motor segura o pedido do QR Code por até 10 s, e a tela repete a consulta.
+    { 'FAILED' => 'failed', 'STARTING' => 'connecting', 'STOPPED' => 'disconnected', 'OUTRO' => 'unknown' }.each do |remote, status|
+      it "does not ask for the QR code of a session in #{remote}" do
+        allow(client).to receive(:get_session).and_return({ 'status' => remote })
+        allow(client).to receive(:qr_value)
+
+        get path, headers: admin.create_new_auth_token, as: :json
+
+        expect(response.parsed_body).to include('status' => status, 'connected' => false, 'qr' => nil)
+        expect(client).not_to have_received(:qr_value)
+      end
+    end
+
+    it 'does not ask for the QR code when the engine does not answer' do
+      allow(client).to receive(:get_session).and_raise(Waha::Client::Timeout, 'timeout')
+      allow(client).to receive(:qr_value)
+
+      get path, headers: admin.create_new_auth_token, as: :json
+
+      expect(response.parsed_body).to include('status' => 'unknown', 'qr' => nil)
+      expect(client).not_to have_received(:qr_value)
+    end
+
+    it 'brings the QR code of a session waiting for the scan' do
+      allow(client).to receive(:get_session).and_return({ 'status' => 'SCAN_QR_CODE' })
+      allow(client).to receive(:qr_value).with('sessao-teste').and_return({ 'value' => 'codigo' })
+
+      get path, headers: admin.create_new_auth_token, as: :json
+
+      expect(response.parsed_body).to include('status' => 'awaiting_scan', 'qr' => 'codigo')
+    end
+
+    it 'answers without the QR code when the session left the waiting state in between' do
+      allow(client).to receive(:get_session).and_return({ 'status' => 'SCAN_QR_CODE' })
+      allow(client).to receive(:qr_value).and_raise(Waha::Client::Timeout, 'timeout')
+
+      get path, headers: admin.create_new_auth_token, as: :json
+
+      expect(response).to have_http_status(:success)
+      expect(response.parsed_body).to include('status' => 'awaiting_scan', 'qr' => nil)
+    end
+  end
+
   # #3326: quem gerencia continua como antes; o conector desligado por um membro não conta como caixa conectada.
   describe 'conexão da caixa que caiu (#3326)' do
     include_context 'with motor do whatsapp'

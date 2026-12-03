@@ -302,13 +302,15 @@ describe Waha::VerificacaoDeOrigem do
       expect(textos_que_sairam).to eq(parecidos)
     end
 
-    it 'a entregue ou lida não vira falha quando é atualizada, e a atualização não sai' do
+    it 'a entregue ou lida não vira falha quando é atualizada, e a atualização não sai como envio' do
       message = construir(atendente, comum)
       message.update!(content: reservado, status: :delivered, external_error: 'erro antigo')
       entregar { Messages::StatusUpdateService.new(message, 'read').perform }
 
+      atualizacao = mensagens_que_sairam.sole[:payload].with_indifferent_access
+
       expect(message.reload).to be_read
-      expect(textos_que_sairam('message_updated')).to eq([])
+      expect(Waha::OperacaoInterna.evento_lido?(atualizacao)).to be(false)
     end
 
     it 'caixa API que não é do WAHA' do
