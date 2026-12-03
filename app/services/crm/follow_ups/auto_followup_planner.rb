@@ -80,7 +80,7 @@ module Crm
       # sistema (activity) e templates automáticos — só conta troca real com o cliente. Usa os scopes
       # do enum (WHERE message_type = 0/1), sem depender de como group(:message_type) chaveia.
       def sufficient_two_way_exchange?(conversation)
-        non_private = conversation.messages.where(private: false)
+        non_private = conversation.messages.sem_importadas.where(private: false)
         non_private.incoming.count >= MIN_CONTACT_MESSAGES &&
           non_private.outgoing.count >= MIN_AGENT_MESSAGES
       end
@@ -229,7 +229,7 @@ module Crm
       # inbound (they asked, we went silent); 'agent' when it is outgoing/template
       # (we asked, they went silent). Drives the composer stall-type prompt.
       def last_message_role(conversation)
-        last = conversation.messages
+        last = conversation.messages.sem_importadas
                            .where(message_type: [Message.message_types[:incoming],
                                                   Message.message_types[:outgoing],
                                                   Message.message_types[:template]])

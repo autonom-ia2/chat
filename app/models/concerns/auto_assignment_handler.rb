@@ -4,7 +4,8 @@ module AutoAssignmentHandler
 
   included do
     before_save :run_legacy_auto_assignment, unless: :new_record?
-    after_save :run_auto_assignment
+    # Fork (#3326): a conversation created by a history import never triggers assignment.
+    after_save :run_auto_assignment, unless: -> { saved_change_to_id? && nasceu_da_trazida? }
   end
 
   private

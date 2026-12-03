@@ -4,15 +4,20 @@ module Enterprise::Concerns::Attachment
   included do
     include ConversationMonitors::AttachmentTracking
 
-    after_create_commit :enqueue_audio_transcription
+    after_create_commit :enqueue_audio_transcription, unless: :importado?
     # Broadcast the message update so the FE bubble picks up the new audio
     # attachment immediately. Without this, the FE has to wait until Whisper
     # finishes (or fall back to a page refresh) — and if Whisper returns blank,
     # the bubble never gets the audio at all.
-    after_create_commit :broadcast_message_update_for_audio
+    after_create_commit :broadcast_message_update_for_audio, unless: :importado?
   end
 
   private
+
+  # Fork (#3326): the audio of an imported past message is neither transcribed nor announced.
+  def importado?
+    message&.importada?
+  end
 
   def enqueue_audio_transcription
     return unless file_type.to_sym == :audio

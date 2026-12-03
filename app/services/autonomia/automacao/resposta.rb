@@ -94,7 +94,7 @@ module Autonomia::Automacao::Resposta
     conta = contato.account
     do_contato = ::Conversation.where(account_id: conta.id, contact_id: contato.id)
     conversas = conversas_que_ve(do_contato, quem, conta).select(:id)
-    ::Message.incoming.where(account_id: conta.id, conversation_id: conversas)
+    ::Message.sem_importadas.incoming.where(account_id: conta.id, conversation_id: conversas)
   end
 
   # As conversas de `escopo` que `quem` vê, pelo filtro da lista de conversas (#2680). É a régua do "cliente
@@ -108,7 +108,7 @@ module Autonomia::Automacao::Resposta
     return false if conversa.nil? || quem.nil?
     return false unless conversas_que_ve(::Conversation.where(id: conversa.id), quem, conversa.account).exists?
 
-    recebidas = ::Message.incoming.where(account_id: conversa.account_id, conversation_id: conversa.id)
+    recebidas = ::Message.sem_importadas.incoming.where(account_id: conversa.account_id, conversation_id: conversa.id)
     na_janela(::Autonomia::Automacao::FotoOuPdf.escopo(recebidas), espera).exists?
   end
 
@@ -118,7 +118,7 @@ module Autonomia::Automacao::Resposta
   # O SQL já deixa só o que pode ser pessoa ou eco (público, que não falhou, remetente pessoa ou nenhum); a régua decide.
   def equipe?(conversa, espera)
     equipe = ::Autonomia::Agents::Operate::PessoaDaEquipe
-    candidatas = conversa.messages.chat.outgoing.where(sender_type: ['User', nil]).where.not(status: :failed)
+    candidatas = conversa.messages.sem_importadas.chat.outgoing.where(sender_type: ['User', nil]).where.not(status: :failed)
     na_janela(candidatas, espera).find_each.any? do |mensagem|
       equipe.da_pessoa?(mensagem) || (equipe.eco_do_celular?(mensagem) && eco_de_pessoa?(mensagem))
     end

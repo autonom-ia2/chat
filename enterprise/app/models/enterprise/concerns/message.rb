@@ -22,7 +22,7 @@ module Enterprise::Concerns::Message
 
   # Bots and automations already write in the contact language, except for the fixed texts they flag.
   def translation_enabled?
-    conversation.auto_translate_enabled? && content.present? && !private? &&
+    conversation.auto_translate_enabled? && content.present? && !private? && !importada? &&
       (template? || translatable_agent_reply? || content_attributes[TRANSLATE_FOR_CONTACT_ATTRIBUTE] == true)
   end
 
