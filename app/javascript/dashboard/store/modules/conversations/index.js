@@ -7,6 +7,7 @@ import { MESSAGE_STATUS } from 'shared/constants/messages';
 import wootConstants from 'dashboard/constants/globals';
 import { BUS_EVENTS } from '../../../../shared/constants/busEvents';
 import { emitter } from 'shared/helpers/mitt';
+import { ehRegistroEscondido } from 'dashboard/helper/registroEscondido';
 import { CONTENT_TYPES } from 'dashboard/components-next/message/constants.js';
 import { veioDaIaPreservado } from 'dashboard/components-next/conversa-canal/atribuir/quemEstaComAConversa';
 
@@ -261,9 +262,12 @@ export const mutations = {
       chat.messages[pendingMessageIndex] = message;
     } else {
       chat.messages.push(message);
-      chat.timestamp = message.created_at;
-      const { conversation: { unread_count: unreadCount = 0 } = {} } = message;
-      chat.unread_count = unreadCount;
+      if (!ehRegistroEscondido(message)) {
+        chat.timestamp = message.created_at;
+        const { conversation: { unread_count: unreadCount = 0 } = {} } =
+          message;
+        chat.unread_count = unreadCount;
+      }
       if (selectedChatId === conversationId) {
         emitter.emit(BUS_EVENTS.SCROLL_TO_MESSAGE);
       }

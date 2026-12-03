@@ -1405,6 +1405,13 @@ Rails.application.routes.draw do
               post :reconnect
             end
           end
+          # #3326: o membro da caixa reconecta o WhatsApp dela.
+          resources :waha_member_connections, only: [], param: :inbox_id do
+            member do
+              get :connection
+              post :reconnect
+            end
+          end
           resources :whatsapp_hybrid_connections, only: [:show, :update, :destroy], param: :inbox_id do
             member do
               post :connect, action: :create

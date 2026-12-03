@@ -51,13 +51,13 @@ class Autonomia::Guide::Resumo
   # `secret` de webhook são strings curtas, iguaizinhas a um nome de caixa. Iam
   # inteiros para o modelo. Aqui o nome é a única coisa que importa, e vale para
   # qualquer um dos 270 recursos. `pin` (#3106, revisão de segurança): o PIN de duas etapas do WhatsApp
-  # (`provider_config.verification_pin`).
+  # (`provider_config.verification_pin`). `qr` (#3326): o código que conecta um celular à caixa de WhatsApp.
   SEGREDOS = %w[
     secret hmac_token inbox_identifier
     password imap_password smtp_password
     token access_token auth_token refresh_token api_key apikey
     private_key client_secret signing_key webhook_secret
-    pin
+    pin qr
   ].freeze
 
   def initialize(corpo:, campos: nil, teto: MAX_TEXTO)

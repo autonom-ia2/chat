@@ -11,7 +11,8 @@ class Relacionamentos::Ficha::Conversas
   TRECHO = 240
   SITUACOES = { 'open' => 'aberta', 'pending' => 'pendente', 'resolved' => 'resolvida', 'snoozed' => 'adiada' }.freeze
   ESCRITAS_POR_ALGUEM = %i[incoming outgoing].freeze
-  ULTIMA_DE_CADA = 'DISTINCT ON (messages.conversation_id) messages.conversation_id, messages.content'.freeze
+  ULTIMA_DE_CADA = 'DISTINCT ON (messages.conversation_id) messages.conversation_id, messages.content, messages.inbox_id, ' \
+                   'messages.message_type, messages.private'.freeze
 
   def initialize(conversas, com_pessoa: false)
     @conversas = conversas
@@ -30,11 +31,11 @@ class Relacionamentos::Ficha::Conversas
     @com_pessoa ? [{ inbox: :channel }, :contact] : [{ inbox: :channel }]
   end
 
-  # A última mensagem de cada conversa numa consulta só.
+  # A última mensagem de cada conversa numa consulta só. Em grupo do WAHA, só o nome de quem falou (#3355).
   def trechos_de(conversas)
     Message.where(conversation_id: conversas.map(&:id), message_type: ESCRITAS_POR_ALGUEM, private: false)
-           .reorder(:conversation_id, created_at: :desc, id: :desc).select(ULTIMA_DE_CADA)
-           .to_h { |mensagem| [mensagem.conversation_id, mensagem.content] }
+           .reorder(:conversation_id, created_at: :desc, id: :desc).select(ULTIMA_DE_CADA).preload(inbox: :channel)
+           .to_h { |mensagem| [mensagem.conversation_id, Waha::QuemFalouNoGrupo.texto(mensagem)] }
   end
 
   def linha(conversa, trecho)

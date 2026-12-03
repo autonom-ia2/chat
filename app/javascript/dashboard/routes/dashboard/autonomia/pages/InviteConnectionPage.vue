@@ -1,207 +1,160 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+// A conexão do WhatsApp para quem não gerencia caixas: quem recebeu a caixa por convite e, com a caixa no endereço, o membro
+// que a reconecta (#3326). A tela é a mesma de quem gerencia; muda a API, e o servidor decide quem pode.
+import {
+  computed,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  shallowRef,
+  watch,
+} from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
-import QRCode from 'qrcode';
-import NextButton from 'dashboard/components-next/button/Button.vue';
+import { useMapGetter } from 'dashboard/composables/store';
+import Button from 'dashboard/components-next/button/Button.vue';
 import InviteConnectionAPI from 'dashboard/api/autonomia/inviteConnection';
+import WahaMemberConnectionAPI from 'dashboard/api/wahaMemberConnection';
+import ConnectionPage from 'dashboard/routes/dashboard/settings/inbox/settingsPage/ConnectionPage.vue';
+
+const TENTAR_DE_NOVO = 3000;
+const RECUSAS = [401, 403, 404];
 
 const { t } = useI18n();
+const route = useRoute();
+const router = useRouter();
+const caixaDaLoja = useMapGetter('inboxes/getInbox');
 
-const inbox = ref(null);
-const status = ref('unknown');
-const phone = ref('');
-const qrDataUrl = ref('');
-const isLoading = ref(true);
-const isReconnecting = ref(false);
-let timer = null;
+const id = ref(null);
+const doConvite = ref(null);
+const api = shallowRef(null);
+const carregando = ref(true);
+const semResposta = ref(false);
+let relogio = null;
+// Muda quando a pessoa troca de caixa ou sai: a resposta que chegar depois não vale mais.
+let rodada = 0;
 
-const connected = computed(() => status.value === 'connected');
+// O nome e o número vêm da lista de caixas; o convite traz o nome antes de ela carregar.
+const caixa = computed(() => ({
+  ...doConvite.value,
+  ...caixaDaLoja.value(id.value),
+}));
 
-const STATUS_META = {
-  connected: { key: 'CONNECTED', tone: 'text-n-teal-11 bg-n-teal-3' },
-  awaiting_scan: { key: 'AWAITING', tone: 'text-n-amber-11 bg-n-amber-3' },
-  connecting: { key: 'CONNECTING', tone: 'text-n-amber-11 bg-n-amber-3' },
-  failed: { key: 'FAILED', tone: 'text-n-ruby-11 bg-n-ruby-3' },
-  disconnected: { key: 'DISCONNECTED', tone: 'text-n-slate-11 bg-n-alpha-2' },
-  unknown: { key: 'CHECKING', tone: 'text-n-slate-11 bg-n-alpha-2' },
-};
+const recusada = erro => RECUSAS.includes(erro?.response?.status);
 
-const statusMeta = computed(
-  () => STATUS_META[status.value] || STATUS_META.unknown
-);
-
-const tk = key => t(`INBOX_MGMT.WAHA_CONNECTION.${key}`);
-
-const renderQr = async value => {
-  if (!value) {
-    qrDataUrl.value = '';
-    return;
-  }
-
-  try {
-    qrDataUrl.value = await QRCode.toDataURL(value, { width: 240, margin: 1 });
-  } catch {
-    qrDataUrl.value = '';
-  }
-};
-
-const load = async () => {
+const peloConvite = async () => {
   const { data } = await InviteConnectionAPI.show();
-  inbox.value = data.inbox;
-  status.value = data.connected ? 'connected' : 'unknown';
+  return data.inbox
+    ? { inbox: data.inbox, id: data.inbox.id, api: InviteConnectionAPI }
+    : {};
 };
 
-const poll = async () => {
-  if (!inbox.value?.id) return;
-
+// A caixa do endereço pode ser a do convite desta pessoa ou uma de que ela é membro.
+const pelaCaixa = async inboxId => {
   try {
-    const { data } = await InviteConnectionAPI.connection(inbox.value.id);
-    status.value = data.status;
-    phone.value = data.phone;
-    if (data.connected) {
-      qrDataUrl.value = '';
-      if (timer) {
-        clearInterval(timer);
-        timer = null;
-      }
-    } else {
-      await renderQr(data.qr);
+    const { data } = await InviteConnectionAPI.connection(inboxId);
+    return { inbox: data.inbox, id: inboxId, api: InviteConnectionAPI };
+  } catch (erro) {
+    if (!recusada(erro)) throw erro;
+    await WahaMemberConnectionAPI.connection(inboxId);
+    return { id: inboxId, api: WahaMemberConnectionAPI };
+  }
+};
+
+const carregar = async daRodada => {
+  try {
+    const inboxId = Number(route.params.inboxId);
+    const achada = await (inboxId ? pelaCaixa(inboxId) : peloConvite());
+    if (daRodada !== rodada) return;
+    doConvite.value = achada.inbox ?? null;
+    id.value = achada.id ?? null;
+    api.value = achada.api ?? null;
+    semResposta.value = false;
+    carregando.value = false;
+  } catch (erro) {
+    if (daRodada !== rodada) return;
+    if (recusada(erro)) {
+      carregando.value = false;
+      return;
     }
-  } catch {
-    status.value = 'unknown';
+    semResposta.value = true;
+    relogio = setTimeout(() => carregar(daRodada), TENTAR_DE_NOVO);
   }
 };
 
-const reconnect = async () => {
-  if (!inbox.value?.id) return;
-
-  isReconnecting.value = true;
-  try {
-    await InviteConnectionAPI.reconnect(inbox.value.id);
-    status.value = 'connecting';
-    qrDataUrl.value = '';
-    await poll();
-  } finally {
-    isReconnecting.value = false;
-  }
+const voltar = () => {
+  const { accountId } = route.params;
+  router.push(
+    id.value
+      ? { name: 'inbox_dashboard', params: { accountId, inbox_id: id.value } }
+      : { name: 'home', params: { accountId } }
+  );
 };
 
-onMounted(async () => {
-  try {
-    await load();
-    await poll();
-    timer = setInterval(poll, 3000);
-  } finally {
-    isLoading.value = false;
-  }
-});
+const parar = () => {
+  clearTimeout(relogio);
+  rodada += 1;
+};
 
-onBeforeUnmount(() => {
-  if (timer) clearInterval(timer);
-});
+const recomecar = () => {
+  parar();
+  api.value = null;
+  id.value = null;
+  carregando.value = true;
+  semResposta.value = false;
+  carregar(rodada);
+};
+
+onMounted(recomecar);
+// O item do perfil e o endereço de outra caixa abrem esta mesma tela.
+watch(() => route.params.inboxId, recomecar);
+onBeforeUnmount(parar);
 </script>
 
 <template>
-  <main class="w-full max-w-4xl mx-auto py-6 px-6">
-    <div class="mb-6">
-      <h1 class="mb-2 text-2xl font-semibold text-n-slate-12">
-        {{ $t('AUTONOMIA.INVITE_CONNECTION.TITLE') }}
-      </h1>
-      <p class="mb-0 text-sm text-n-slate-11">
-        {{ $t('AUTONOMIA.INVITE_CONNECTION.DESCRIPTION') }}
+  <main class="w-full max-w-4xl px-6 py-6 mx-auto overflow-y-auto">
+    <Button
+      :label="t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.VOLTAR')"
+      icon="i-lucide-chevron-left"
+      variant="ghost"
+      color="slate"
+      class="mb-3 -ms-3 min-h-11"
+      @click="voltar"
+    />
+    <h1 class="mb-1 text-2xl font-semibold text-n-slate-12">
+      {{ t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.TITULO') }}
+    </h1>
+
+    <div
+      v-if="carregando"
+      class="flex flex-col items-center justify-center h-48 gap-3 mt-6 text-center border rounded-xl border-n-weak bg-n-solid-1"
+    >
+      <span
+        class="i-lucide-loader-circle animate-spin motion-reduce:animate-none size-6 text-n-slate-10"
+      />
+      <p class="max-w-md px-4 mb-0 text-sm text-n-slate-12">
+        {{
+          semResposta
+            ? t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.SEM_RESPOSTA_AJUDA')
+            : t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.VERIFICANDO')
+        }}
       </p>
     </div>
 
-    <div
-      v-if="isLoading"
-      class="flex items-center justify-center h-48 border rounded-xl border-n-weak bg-n-solid-1"
+    <p
+      v-else-if="!api || !caixa.name"
+      class="p-5 mt-6 mb-0 text-sm border rounded-xl border-n-weak bg-n-solid-1 text-n-slate-12"
     >
-      <span
-        class="i-lucide-loader-circle animate-spin size-6 text-n-slate-10"
-      />
-    </div>
+      {{ t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.NENHUMA_CAIXA') }}
+    </p>
 
-    <div
-      v-else-if="!inbox"
-      class="p-5 text-sm border rounded-xl border-n-weak bg-n-solid-1 text-n-slate-11"
-    >
-      {{ $t('AUTONOMIA.INVITE_CONNECTION.EMPTY') }}
-    </div>
-
-    <div
-      v-else
-      class="flex flex-col gap-4 p-5 border rounded-xl border-n-weak bg-n-solid-1"
-    >
-      <div class="flex items-center justify-between gap-3">
-        <div class="flex items-center gap-3 min-w-0">
-          <span
-            class="flex items-center justify-center rounded-full size-10 bg-n-alpha-2"
-          >
-            <span class="i-lucide-message-circle size-5 text-n-slate-11" />
-          </span>
-          <div class="min-w-0">
-            <p class="mb-1 text-sm font-medium text-n-slate-12 truncate">
-              {{ phone || inbox.name }}
-              <span
-                class="inline-flex items-center gap-1 px-2 py-0.5 ml-1 text-xs font-medium rounded-md"
-                :class="statusMeta.tone"
-              >
-                <span class="rounded-full size-1.5 bg-current" />
-                {{ tk(`STATUS.${statusMeta.key}`) }}
-              </span>
-            </p>
-            <p class="mb-0 text-xs text-n-slate-11">{{ tk('SUBTITLE') }}</p>
-          </div>
-        </div>
-        <NextButton
-          v-if="!connected"
-          :is-loading="isReconnecting"
-          icon="i-lucide-refresh-cw"
-          color="slate"
-          variant="outline"
-          size="sm"
-          :label="tk('RECONNECT')"
-          @click="reconnect"
-        />
-      </div>
-
-      <div
-        v-if="connected"
-        class="flex items-center gap-2 px-4 py-3 text-sm rounded-lg text-n-teal-11 bg-n-teal-3"
-      >
-        <span class="i-lucide-circle-check size-4" />
-        {{ tk('CONNECTED_HELP') }}
-      </div>
-
-      <div
-        v-else
-        class="flex flex-col items-center gap-3 px-4 py-6 text-center border rounded-lg border-n-weak"
-      >
-        <p class="mb-0 text-sm font-medium text-n-slate-12">
-          {{ tk('SCAN_TITLE') }}
-        </p>
-        <div
-          class="flex items-center justify-center bg-white rounded-lg size-[240px] p-2"
-        >
-          <img
-            v-if="qrDataUrl"
-            :src="qrDataUrl"
-            alt="QR Code"
-            class="size-full"
-          />
-          <span
-            v-else
-            class="i-lucide-loader-circle animate-spin size-6 text-n-slate-10"
-          />
-        </div>
-        <ol
-          class="mb-0 text-xs leading-5 text-left text-n-slate-11 list-decimal list-inside"
-        >
-          <li>{{ tk('STEP_1') }}</li>
-          <li>{{ tk('STEP_2') }}</li>
-          <li>{{ tk('STEP_3') }}</li>
-        </ol>
-      </div>
-    </div>
+    <template v-else>
+      <p class="mb-0 text-sm text-n-slate-11">
+        {{
+          t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.CAIXA', { caixa: caixa.name })
+        }}
+      </p>
+      <ConnectionPage :key="id" :inbox="caixa" :api="api" />
+    </template>
   </main>
 </template>

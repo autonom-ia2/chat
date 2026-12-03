@@ -1,4 +1,6 @@
 class Api::V1::Accounts::Autonomia::InviteConnectionsController < Api::V1::Accounts::BaseController
+  include Api::V1::Accounts::Concerns::ConectorDaCaixa
+
   before_action :fetch_inbox, only: [:connection, :reconnect]
 
   STATUS_MAP = {
@@ -23,28 +25,24 @@ class Api::V1::Accounts::Autonomia::InviteConnectionsController < Api::V1::Accou
     session = waha_session(@inbox)
     client = Waha::Client.new
     remote = safe_session(client, session)
-    status = STATUS_MAP.fetch(remote['status'], 'unknown')
+    status = connection_status(remote)
     mark_connected!(@inbox) if status == 'connected'
 
     render json: {
       status: status,
       connected: status == 'connected',
       phone: remote.dig('me', 'id').to_s.split('@').first.presence || session,
-      qr: status == 'connected' ? nil : safe_qr(client, session),
-      inbox: inbox_payload(@inbox)
+      qr: (safe_qr(client, session) unless status == 'connected' || connector_off?),
+      inbox: inbox_payload(@inbox),
+      **(status == 'connected' ? Waha::Conexoes::PorQuemGerencia.new(@inbox, client: client).conectou!(remote) : {})
     }
   end
 
   def reconnect
-    session = waha_session(@inbox)
-    client = Waha::Client.new
-    begin
-      client.logout_session(session)
-    rescue Waha::Client::Error
-      client.restart_session(session)
-    end
+    # #3326: o mesmo caminho de quem gerencia, que também liga a sessão parada (antes o convidado esperava sem fim).
+    Waha::Conexoes::PorQuemGerencia.new(@inbox).reconectar!(Current.user)
     render json: { status: 'connecting' }
-  rescue Waha::Client::Error => e
+  rescue Waha::Client::Error, Waha::Conexoes::Conector::NaoConfirmado => e
     Rails.logger.error("[Waha] invited reconnect failed for inbox #{@inbox.id}: #{e.message}")
     render json: { error: 'reconnect_failed' }, status: :unprocessable_entity
   end

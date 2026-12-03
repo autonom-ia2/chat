@@ -30,7 +30,8 @@
   <tr>
     <td style="padding-bottom: 32px;">
       <% if message.content %>
-        <%= ChatwootMarkdownRenderer.new(message.content).render_message %>
+        <%# #3355: in a WAHA group, only the name of who spoke, without the WhatsApp code. %>
+        <%= ChatwootMarkdownRenderer.new(Waha::QuemFalouNoGrupo.texto(message)).render_message %>
       <% end %>
       <% if message.attachments.present? %>
         <p>Attachments:</p>

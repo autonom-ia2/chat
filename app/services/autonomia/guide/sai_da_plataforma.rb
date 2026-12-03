@@ -83,7 +83,8 @@ module Autonomia::Guide::SaiDaPlataforma
   # Fica de fora: publicar página, artigo ou perfil próprios e esconder comentário (o desfazer despublica), e o envio
   # agendado de follow-up e campanha (o desfazer cancela antes da hora).
   CONEXAO_E_PROVEDOR = [
-    'POST waha_inboxes', 'POST waha_inboxes/:inbox_id/reconnect', 'POST channels/twilio_channel',
+    'POST waha_inboxes', 'POST waha_inboxes/:inbox_id/reconnect', 'POST waha_member_connections/:inbox_id/reconnect',
+    'POST channels/twilio_channel',
     'POST callbacks/register_facebook_page', 'POST crm/meta_ads_connection/pagina',
     'POST crm/meta_ads_connection/instagram', 'POST crm/meta_ads_lead_forms/pages/:page_id/receive',
     'DELETE crm/meta_ads_lead_forms/pages/:page_id/receive', 'DELETE integrations/linear',
