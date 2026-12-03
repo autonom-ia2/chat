@@ -6,7 +6,7 @@ import { validateRouteAccess } from '../helpers/RouteHelper';
 
 export const router = createRouter({ history: createWebHistory(), routes });
 
-const sensitiveRouteNames = ['auth_password_edit', 'accept_invitation'];
+const sensitiveRouteNames = ['auth_password_edit'];
 
 const syncDocumentTitle = () => {
   const installationName = window.globalConfig?.INSTALLATION_NAME;

@@ -5,7 +5,11 @@ import { useI18n } from 'vue-i18n';
 import FormInput from 'v3/components/Form/Input.vue';
 import NextButton from 'dashboard/components-next/button/Button.vue';
 import InvitedEmail from './InvitedEmail.vue';
-import { sendEmailCode, verifyEmailCode } from '../emailProofApi';
+import {
+  checkEmailProof,
+  sendEmailCode,
+  verifyEmailCode,
+} from '../invitationApi';
 
 const props = defineProps({
   token: { type: String, required: true },
@@ -42,7 +46,7 @@ const isVerifying = ref(false);
 const sendError = ref('');
 const codeError = ref('');
 const resendAt = ref(Date.now() + props.resendInSeconds * 1000);
-const form = ref(null);
+const root = ref(null);
 
 // Keeps a pasted "418 205" whole.
 const code = computed({
@@ -68,8 +72,42 @@ const resendLabel = computed(() =>
     : t('ACCEPT_INVITATION.EMAIL_CODE.RESEND')
 );
 
-const focusCode = () =>
-  nextTick(() => form.value?.querySelector('input')?.focus());
+const canVerify = computed(
+  () =>
+    digits.value.length === CODE_LENGTH &&
+    !isVerifying.value &&
+    !isSending.value
+);
+
+const focusOn = selector =>
+  nextTick(() => root.value?.querySelector(selector)?.focus());
+
+// The model already dropped what is not a digit; the field only follows by itself when the model changes.
+const showOnlyDigits = event => {
+  event.target.value = digits.value;
+};
+
+const openCode = resendInSeconds => {
+  resendAt.value = Date.now() + resendInSeconds * 1000;
+  code.value = '';
+  step.value = STEPS.CODE;
+  focusOn('input');
+};
+
+// The answer got lost on the way, but the code may be in the mailbox already.
+const openCodeThatWasSent = async () => {
+  if (step.value === STEPS.CODE) return false;
+  try {
+    const { ok, payload } = await checkEmailProof(props.authApiBaseUrl, {
+      token: props.token,
+    });
+    if (!ok || !payload.codePending) return false;
+    openCode(payload.resendInSeconds);
+    return true;
+  } catch {
+    return false;
+  }
+};
 
 const leavesThisStep = errorCode => {
   if (errorCode === 'EXISTING_USER_LOGIN_REQUIRED') {
@@ -84,17 +122,14 @@ const leavesThisStep = errorCode => {
 };
 
 const send = async () => {
-  if (isSending.value) return;
+  if (isSending.value || isVerifying.value) return;
   isSending.value = true;
   sendError.value = '';
   try {
     const response = await sendEmailCode(props.authApiBaseUrl, props.token);
     if (response.ok) {
       sentAgain.value = step.value !== STEPS.ASK;
-      resendAt.value = Date.now() + response.payload.resendInSeconds * 1000;
-      code.value = '';
-      step.value = STEPS.CODE;
-      focusCode();
+      openCode(response.payload.resendInSeconds);
     } else if (!leavesThisStep(response.code)) {
       sendError.value =
         response.code === 'EMAIL_CODE_LIMIT'
@@ -102,14 +137,16 @@ const send = async () => {
           : t('ACCEPT_INVITATION.EMAIL_CODE.SEND_ERROR');
     }
   } catch {
-    sendError.value = t('ACCEPT_INVITATION.EMAIL_CODE.SEND_ERROR');
+    if (!(await openCodeThatWasSent())) {
+      sendError.value = t('ACCEPT_INVITATION.EMAIL_CODE.SEND_ERROR');
+    }
   } finally {
     isSending.value = false;
   }
 };
 
 const verify = async () => {
-  if (isVerifying.value || digits.value.length !== CODE_LENGTH) return;
+  if (!canVerify.value) return;
   isVerifying.value = true;
   sendError.value = '';
   codeError.value = '';
@@ -122,12 +159,13 @@ const verify = async () => {
       emit('verified', response.payload.emailProof);
     } else if (DEAD_CODE_STEPS[response.code]) {
       step.value = DEAD_CODE_STEPS[response.code];
+      focusOn('h1');
     } else if (!leavesThisStep(response.code)) {
       codeError.value =
         response.code === 'EMAIL_CODE_INVALID'
           ? t('ACCEPT_INVITATION.EMAIL_CODE.WRONG')
           : t('ACCEPT_INVITATION.EMAIL_CODE.VERIFY_ERROR');
-      focusCode();
+      focusOn('input');
     }
   } catch {
     codeError.value = t('ACCEPT_INVITATION.EMAIL_CODE.VERIFY_ERROR');
@@ -137,14 +175,17 @@ const verify = async () => {
 };
 
 onMounted(() => {
-  if (step.value === STEPS.CODE) focusCode();
+  if (step.value === STEPS.CODE) focusOn('input');
 });
 </script>
 
 <template>
-  <div :data-testid="`email_code_${step}`">
+  <div ref="root" :data-testid="`email_code_${step}`">
     <template v-if="step === STEPS.ASK">
-      <h1 class="text-2xl font-medium tracking-tight text-n-slate-12">
+      <h1
+        tabindex="-1"
+        class="text-2xl font-medium tracking-tight outline-none text-n-slate-12"
+      >
         {{ $t('ACCEPT_INVITATION.EMAIL_CODE.ASK.TITLE') }}
       </h1>
       <InvitedEmail
@@ -166,13 +207,11 @@ onMounted(() => {
       </p>
     </template>
 
-    <form
-      v-else-if="step === STEPS.CODE"
-      ref="form"
-      novalidate
-      @submit.prevent="verify"
-    >
-      <h1 class="text-2xl font-medium tracking-tight text-n-slate-12">
+    <form v-else-if="step === STEPS.CODE" novalidate @submit.prevent="verify">
+      <h1
+        tabindex="-1"
+        class="text-2xl font-medium tracking-tight outline-none text-n-slate-12"
+      >
         {{ $t('ACCEPT_INVITATION.EMAIL_CODE.CODE.TITLE') }}
       </h1>
       <InvitedEmail
@@ -197,6 +236,7 @@ onMounted(() => {
           :has-error="Boolean(codeError)"
           :aria-invalid="Boolean(codeError)"
           aria-describedby="email_code_error"
+          @input="showOnlyDigits"
         />
         <p
           v-if="codeError"
@@ -213,7 +253,7 @@ onMounted(() => {
         data-testid="email_code_verify"
         class="w-full mt-6"
         :label="$t('ACCEPT_INVITATION.EMAIL_CODE.VERIFY')"
-        :disabled="digits.length !== CODE_LENGTH || isVerifying"
+        :disabled="!canVerify"
         :is-loading="isVerifying"
       />
       <NextButton
@@ -223,14 +263,17 @@ onMounted(() => {
         data-testid="email_code_resend"
         class="w-full mt-2"
         :label="resendLabel"
-        :disabled="Boolean(secondsToResend) || isSending"
+        :disabled="Boolean(secondsToResend) || isSending || isVerifying"
         :is-loading="isSending"
         @click="send"
       />
     </form>
 
     <template v-else>
-      <h1 class="text-2xl font-medium tracking-tight text-n-slate-12">
+      <h1
+        tabindex="-1"
+        class="text-2xl font-medium tracking-tight outline-none text-n-slate-12"
+      >
         {{
           step === STEPS.EXPIRED
             ? $t('ACCEPT_INVITATION.EMAIL_CODE.EXPIRED.TITLE')

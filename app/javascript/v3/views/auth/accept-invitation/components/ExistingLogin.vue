@@ -11,7 +11,10 @@ defineEmits(['signIn']);
 
 <template>
   <div data-testid="existing_login">
-    <h1 class="text-2xl font-medium tracking-tight text-n-slate-12">
+    <h1
+      tabindex="-1"
+      class="text-2xl font-medium tracking-tight outline-none text-n-slate-12"
+    >
       {{ $t('ACCEPT_INVITATION.EXISTING_LOGIN.TITLE') }}
     </h1>
     <InvitedEmail

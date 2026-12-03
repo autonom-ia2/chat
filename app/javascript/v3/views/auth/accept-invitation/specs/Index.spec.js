@@ -42,7 +42,7 @@ describe('Accept invitation page', () => {
     window.chatwootConfig = { autonomiaSsoUrl: '/auth/autonomia' };
     otherCalls.mockReset();
     emailProofCalls = [];
-    // By default, the Auth that does not know the e-mail route: the browser hides its 404 behind a CORS error.
+    // By default, the check cannot be reached and the page goes on without it.
     emailProofAnswers = {};
     global.fetch = vi.fn((url, options) => {
       if (url !== EMAIL_PROOF_URL) return otherCalls(url, options);
@@ -192,7 +192,7 @@ describe('Accept invitation page', () => {
     expect(help(wrapper).exists()).toBe(false);
   });
 
-  describe('with an Auth that asks for proof of the e-mail', () => {
+  describe('when the e-mail check answers', () => {
     const EMAIL = 'an•••@example.com';
     const check = (values = {}) =>
       reply(200, {
@@ -287,11 +287,15 @@ describe('Accept invitation page', () => {
 
       await input.setValue('12a3');
       expect(input.element.value).toBe('123');
+      await input.setValue('123a');
+      expect(input.element.value).toBe('123');
       expect(button.attributes('disabled')).toBeDefined();
       await wrapper.find('form').trigger('submit');
       expect(emailProofCalls).toHaveLength(1);
 
       await input.setValue('1234567');
+      expect(input.element.value).toBe('123456');
+      await input.setValue('12345678');
       expect(input.element.value).toBe('123456');
       expect(button.attributes('disabled')).toBeUndefined();
     });
@@ -325,6 +329,45 @@ describe('Accept invitation page', () => {
         'ACCEPT_INVITATION.EMAIL_CODE.CODE.SENT_AGAIN.WITH_EMAIL'
       );
       expect(wrapper.find('input').element.value).toBe('');
+    });
+
+    it('opens the code when the answer of the sending got lost', async () => {
+      emailProofAnswers.send = () => Promise.reject(new Error('offline'));
+      const answers = [check(), check({ codePending: true })];
+      emailProofAnswers.check = () => answers.shift();
+      const wrapper = await mountPage();
+      await click(wrapper, 'email_code_send');
+      expect(step(wrapper, 'code').exists()).toBe(true);
+    });
+
+    it('does not send another code while one is being checked', async () => {
+      emailProofAnswers.check = check({ codePending: true });
+      emailProofAnswers.verify = () => new Promise(() => {});
+      const wrapper = await mountPage();
+      await typeCode(wrapper, '418205');
+      await click(wrapper, 'email_code_resend');
+      expect(emailProofCalls.map(({ action }) => action)).toEqual([
+        'check',
+        'verify',
+      ]);
+    });
+
+    it('takes the focus to the title of the next step', async () => {
+      emailProofAnswers.check = check({ codePending: true });
+      const wrapper = mount(AcceptInvitation, {
+        props: { token: 'abc' },
+        attachTo: document.body,
+        global: { plugins: [store], stubs: { 'fluent-icon': true } },
+      });
+      await flushPromises();
+      expect(document.activeElement.name).toBe('email_code');
+
+      await typeCode(wrapper, '418205');
+      expect(document.activeElement.tagName).toBe('H1');
+      expect(document.activeElement.textContent).toContain(
+        'ACCEPT_INVITATION.TITLE'
+      );
+      wrapper.unmount();
     });
 
     it('waits before another code', async () => {
@@ -412,7 +455,7 @@ describe('Accept invitation page', () => {
     });
   });
 
-  it('sends whoever already has an account to the login with the Auth of today', async () => {
+  it('sends whoever already has an account to the login when only the password step finds out', async () => {
     otherCalls
       .mockResolvedValueOnce(reply(200, { valid: true }))
       .mockResolvedValueOnce(
@@ -428,18 +471,15 @@ describe('Accept invitation page', () => {
     );
   });
 
-  it('does not hold the person when the e-mail check never answers', async () => {
+  it('does not hold the person when nobody answers', async () => {
     vi.useFakeTimers();
-    otherCalls.mockResolvedValue(reply(200, { valid: true }));
-    const answered = fetch.getMockImplementation();
-    fetch.mockImplementation((url, options) =>
-      url === EMAIL_PROOF_URL
-        ? new Promise((_, reject) => {
-            options.signal.addEventListener('abort', () =>
-              reject(new Error('aborted'))
-            );
-          })
-        : answered(url, options)
+    fetch.mockImplementation(
+      (_, options) =>
+        new Promise((resolve, reject) => {
+          options.signal.addEventListener('abort', () =>
+            reject(new Error('aborted'))
+          );
+        })
     );
     const wrapper = mount(AcceptInvitation, {
       props: { token: 'abc' },

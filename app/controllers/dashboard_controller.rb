@@ -211,7 +211,7 @@ class DashboardController < ActionController::Base
 
   def sensitive_path?
     # dont load dashboard scripts on sensitive paths like password reset
-    sensitive_paths = [edit_user_password_path].freeze
+    sensitive_paths = [edit_user_password_path, '/accept-invitation'].freeze
 
     # remove app prefix
     current_path = request.path.gsub(%r{^/app}, '')

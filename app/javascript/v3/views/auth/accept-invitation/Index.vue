@@ -10,7 +10,7 @@ import Spinner from 'dashboard/components-next/spinner/Spinner.vue';
 import EmailCodeStep from './components/EmailCodeStep.vue';
 import ExistingLogin from './components/ExistingLogin.vue';
 import InvitedEmail from './components/InvitedEmail.vue';
-import { checkEmailProof } from './emailProofApi';
+import { OPEN_TIMEOUT_MS, checkEmailProof, fetchJson } from './invitationApi';
 
 const DEFAULT_AUTH_API_BASE_URL = 'https://auth.api-autonomia.com';
 const MIN_PASSWORD_LENGTH = 8;
@@ -211,7 +211,7 @@ export default {
       try {
         const { ok, payload, code } = await checkEmailProof(
           this.authApiBaseUrl,
-          { token: this.token, emailProof: this.emailProof }
+          { token: this.token, proof: this.emailProof }
         );
         if (REFUSED_INVITATION_REASONS[code]) {
           this.refuseInvitation(code);
@@ -228,12 +228,22 @@ export default {
         // Falha de rede não deve bloquear um convite potencialmente válido.
       }
     },
+    // The step changes under whoever uses a keyboard or a screen reader: the new title says where they are.
+    focusTitle() {
+      this.$nextTick(() => this.$el.querySelector('h1')?.focus());
+    },
     refuseInvitation(code) {
       this.markInvalid(REFUSED_INVITATION_REASONS[code]);
+      this.focusTitle();
+    },
+    showExistingLogin() {
+      this.emailCheck.existingLogin = true;
+      this.focusTitle();
     },
     onEmailVerified(emailProof) {
       this.emailProof = emailProof;
       this.emailCheck.proofRequired = false;
+      this.focusTitle();
     },
     async askForEmailProof() {
       this.emailProof = '';
@@ -241,6 +251,7 @@ export default {
       await this.checkEmail();
       this.emailCheck.proofRequired = true;
       this.validationApi.isLoading = false;
+      this.focusTitle();
     },
     async validateInvitation() {
       try {
@@ -249,10 +260,11 @@ export default {
           window.location.origin
         );
         url.searchParams.set('token', this.token);
-        const response = await fetch(url.toString(), {
-          headers: { Accept: 'application/json' },
-        });
-        const payload = await response.json().catch(() => ({}));
+        const { payload } = await fetchJson(
+          url.toString(),
+          { headers: { Accept: 'application/json' } },
+          OPEN_TIMEOUT_MS
+        );
 
         // Só a recusa explícita conta: um 502 no meio de um deploy não invalida o convite.
         if (payload.valid === false) {
@@ -268,7 +280,7 @@ export default {
         return true;
       }
       if (code === 'EXISTING_USER_LOGIN_REQUIRED') {
-        this.emailCheck.existingLogin = true;
+        this.showExistingLogin();
         return true;
       }
       if (code === 'EMAIL_PROOF_REQUIRED') {
@@ -357,7 +369,10 @@ export default {
         role="alert"
         class="p-8 mt-8 bg-white shadow dark:bg-n-solid-2 sm:shadow-lg sm:rounded-lg"
       >
-        <h1 class="text-2xl font-medium tracking-tight text-n-slate-12">
+        <h1
+          tabindex="-1"
+          class="text-2xl font-medium tracking-tight outline-none text-n-slate-12"
+        >
           {{ validationMessage }}
         </h1>
         <div class="grid gap-3 mt-4 text-n-slate-11">
@@ -406,7 +421,7 @@ export default {
           :code-pending="emailCheck.codePending"
           :resend-in-seconds="emailCheck.resendInSeconds"
           @verified="onEmailVerified"
-          @existing-login="emailCheck.existingLogin = true"
+          @existing-login="showExistingLogin"
           @refused="refuseInvitation"
         />
       </div>
@@ -417,7 +432,10 @@ export default {
         :class="{ 'animate-wiggle': submitApi.hasErrored }"
         @submit.prevent="submitForm"
       >
-        <h1 class="text-2xl font-medium tracking-tight text-n-slate-12">
+        <h1
+          tabindex="-1"
+          class="text-2xl font-medium tracking-tight outline-none text-n-slate-12"
+        >
           {{ $t('ACCEPT_INVITATION.TITLE') }}
         </h1>
         <InvitedEmail

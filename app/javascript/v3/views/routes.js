@@ -7,22 +7,10 @@ import ResetPassword from './auth/reset/password/Index.vue';
 import Confirmation from './auth/confirmation/Index.vue';
 import VerifyEmail from './auth/verify-email/Index.vue';
 import PasswordEdit from './auth/password/Edit.vue';
-import AcceptInvitation from './auth/accept-invitation/Index.vue';
+import acceptInvitationRoute from './auth/accept-invitation/route';
 
 export default [
-  {
-    path: '/accept-invitation',
-    name: 'accept_invitation',
-    component: AcceptInvitation,
-    meta: { ignoreSession: true },
-    props: route => ({
-      token: route.query.token,
-      // Only the link of the invitation e-mail has it. It comes after the "#", so it never reaches a server.
-      invitationProof: new URLSearchParams(route.hash.slice(1)).get(
-        'email_proof'
-      ),
-    }),
-  },
+  acceptInvitationRoute,
   {
     path: frontendURL('login'),
     name: 'login',
