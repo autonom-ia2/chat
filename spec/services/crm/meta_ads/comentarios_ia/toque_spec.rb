@@ -125,6 +125,20 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Toque do
     expect(conversation.messages.activity.order(:id).first.content_attributes).to include('opens_reply_window' => true)
   end
 
+  it 'sem conversa aberta para o caminho, o toque cria uma e é atendido nela', :aggregate_failures do
+    abrir
+    path.conversation.update!(status: :resolved)
+    path.update!(conversation: nil)
+    segue(true)
+
+    expect { tocar }.to change(Conversation, :count).by(1)
+
+    expect(textos.last).to eq('Aqui está o guia!')
+    nova = path.reload.conversation
+    expect(nova.messages.activity.pluck(:content)).to include('Tocou no botão “Quero receber”')
+    expect(Conversations::MessageWindowService.new(nova).can_reply?).to be(true)
+  end
+
   # O Sidekiq devolve à fila o job que o desligamento interrompeu, com o mesmo id.
   describe 'o processo cai no meio do toque' do
     let(:job) { Crm::MetaAds::ComentariosIa::ToqueJob.new(path.id, 'opening_button', 'toque-1') }

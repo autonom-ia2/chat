@@ -9,13 +9,15 @@ module Crm::MetaAds::ComentariosIa::JanelaDoToque
 
   module_function
 
-  # Sem callbacks: não é mudança da conversa para webhook, robô ou automação.
+  # Sem callbacks: não é mudança da conversa para webhook, robô ou automação. Num UPDATE só, e não com with_lock: a conversa
+  # pode ter nascido neste mesmo toque, e nela o with_lock falha (o display_id vem do banco e fica como mudança não gravada).
   def anotar!(conversation)
-    conversation.with_lock do
-      conversation.update_columns( # rubocop:disable Rails/SkipsModelValidations
-        additional_attributes: conversation.additional_attributes.to_h.merge(CHAVE => Time.current.to_i)
-      )
-    end
+    toque = { CHAVE => Time.current.to_i }
+    Conversation.where(id: conversation.id).update_all( # rubocop:disable Rails/SkipsModelValidations
+      ["additional_attributes = COALESCE(additional_attributes, '{}'::jsonb) || ?::jsonb", toque.to_json]
+    )
+    conversation.additional_attributes = conversation.additional_attributes.to_h.merge(toque)
+    conversation.clear_attribute_changes([:additional_attributes])
   end
 
   # A última vez em que a pessoa abriu a janela: escreveu ou tocou. nil quando nenhuma das duas.
