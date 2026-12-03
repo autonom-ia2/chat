@@ -16,6 +16,7 @@ import {
   removeSignature,
 } from 'dashboard/helper/editorHelper';
 import { LocalStorage } from 'shared/helpers/localStorage';
+import { emitter } from 'shared/helpers/mitt';
 
 export const ESCREVER_OPCAO = 'conversaCanal:escreverOpcao';
 
@@ -26,14 +27,54 @@ const guardada = conversa => LocalStorage.getFromJsonStore(GUARDADAS, conversa);
 const guardar = (conversa, opcao) =>
   LocalStorage.updateJsonStore(GUARDADAS, conversa, opcao);
 
-const ehRespostaDe = (opcao, conversa, texto) =>
-  Boolean(opcao) &&
-  !opcao.solta &&
-  (texto || '').includes(opcao.titulo) &&
+const citacaoAberta = ({ mensagem }, conversa) =>
   LocalStorage.getFromJsonStore(
     LOCAL_STORAGE_KEYS.MESSAGE_REPLY_TO,
     conversa
-  ) === opcao.mensagem;
+  ) === mensagem;
+
+// O toque fica guardado até o campo escrever: com o gravador aberto, o campo não está na tela.
+let porEscrever = null;
+export const escreverOpcao = opcao => {
+  porEscrever = opcao;
+  emitter.emit(ESCREVER_OPCAO);
+};
+// A opção que espera o campo desta conversa, uma vez só; null se a citação dela já fechou.
+export const opcaoPorEscrever = conversa => {
+  if (porEscrever?.conversa !== conversa) return null;
+  const opcao = porEscrever;
+  porEscrever = null;
+  return citacaoAberta(opcao, conversa) ? opcao : null;
+};
+
+// Letra ou número logo depois do título é outra palavra: a opção "1" não é o "10h".
+const continuaPalavra = letra =>
+  Boolean(letra) &&
+  (letra.toLowerCase() !== letra.toUpperCase() ||
+    (letra >= '0' && letra <= '9'));
+
+// Onde a opção está no texto, ou -1. Vale só no começo de um parágrafo: primeiro o parágrafo
+// igual ao título; se não houver, o que começa com ele ("Manter, por favor").
+const inicioDaOpcao = (texto, titulo) => {
+  let comeco = -1;
+  let posicao = texto.indexOf(titulo);
+  while (posicao >= 0) {
+    const resto = texto.slice(posicao + titulo.length);
+    if (posicao === 0 || texto.slice(0, posicao).endsWith('\n\n')) {
+      if (!resto || resto.startsWith('\n')) return posicao;
+      if (comeco < 0 && !continuaPalavra(resto[0])) comeco = posicao;
+    }
+    posicao = texto.indexOf(titulo, posicao + 1);
+  }
+  return comeco;
+};
+const temOpcao = (texto, titulo) => inicioDaOpcao(texto || '', titulo) >= 0;
+
+const ehRespostaDe = (opcao, conversa, texto) =>
+  Boolean(opcao) &&
+  !opcao.solta &&
+  temOpcao(texto, opcao.titulo) &&
+  citacaoAberta(opcao, conversa);
 
 // A opção ainda está escrita e a citação da mensagem dela continua aberta: sem assinatura.
 export const respondeComOpcao = (conversa, texto) =>
@@ -45,19 +86,33 @@ export const respondeComOpcao = (conversa, texto) =>
 export const documentoComOpcao = ({ conversa, texto, schema, ler }) => {
   if (!respondeComOpcao(conversa, texto)) return ler(texto);
   const { titulo } = guardada(conversa);
-  const blocos = texto.split('\n\n');
-  const indice = blocos.findIndex(bloco => bloco.includes(titulo));
-  if (indice < 0) return ler(texto);
+  const inicio = inicioDaOpcao(texto, titulo);
+  const quebra = texto.indexOf('\n', inicio + titulo.length);
+  const fim = quebra < 0 ? texto.length : quebra;
+  const linha = texto.slice(inicio, fim);
+  const depois = texto.slice(fim);
 
-  const lidos = partes => {
-    const trecho = partes.join('\n\n');
-    return trecho.trim() ? ler(trecho).content.content : [];
-  };
-  return schema.node('doc', null, [
-    ...lidos(blocos.slice(0, indice)),
-    schema.node('paragraph', null, schema.text(blocos[indice].trim())),
-    ...lidos(blocos.slice(indice + 1)),
-  ]);
+  const lidos = trecho => (trecho.trim() ? ler(trecho).content.content : []);
+  const paragrafo = conteudo => schema.node('paragraph', null, conteudo);
+  const montar = daOpcao =>
+    schema.node('doc', null, [...lidos(texto.slice(0, inicio)), ...daOpcao]);
+
+  // Shift+Enter depois da opção: o markdown marca a quebra com uma barra no fim da linha, e o
+  // que vem depois continua no mesmo parágrafo.
+  const [seguinte, ...outros] = lidos(depois);
+  if (!depois.startsWith('\n\n') && linha.endsWith('\\')) {
+    const continua = seguinte?.type === schema.nodes.paragraph;
+    return montar([
+      paragrafo([
+        schema.text(linha.slice(0, -1)),
+        schema.node('hard_break'),
+        ...(continua ? seguinte.content.content : []),
+      ]),
+      ...(continua || !seguinte ? [] : [seguinte]),
+      ...outros,
+    ]);
+  }
+  return montar([paragrafo(schema.text(linha)), ...lidos(depois)]);
 };
 
 const textoDoNo = no => MessageMarkdownSerializer.serialize(no);
@@ -87,16 +142,25 @@ const tirarAssinatura = (tr, assinatura) => {
   );
 };
 
-// Onde a opção entra: no lugar da anterior; no parágrafo vazio do cursor; ou numa linha nova
-// depois do que a pessoa já escreveu.
-const lugarDaOpcao = ({ doc, selection }, anterior) => {
-  let lugar = null;
+// Onde está a opção anterior, para o toque seguinte trocar só ela: "Manter, por favor" vira
+// "Mudar o dia, por favor". Primeiro o parágrafo igual; se não houver, o que começa com ela.
+const lugarDaAnterior = (doc, anterior) => {
+  if (!anterior) return null;
+  const achados = [];
   doc.forEach((no, posicao) => {
-    if (anterior && no.textContent === anterior)
-      lugar = { de: posicao, ate: posicao + no.nodeSize };
+    const texto = no.isTextblock
+      ? no.textBetween(0, no.content.size, '\n', '\n')
+      : '';
+    if (inicioDaOpcao(texto, anterior) === 0)
+      achados.push({ igual: texto === anterior, de: posicao + 1 });
   });
-  if (lugar) return lugar;
+  const lugar = achados.find(({ igual }) => igual) ?? achados[0];
+  return lugar ? { de: lugar.de, ate: lugar.de + anterior.length } : null;
+};
 
+// Sem opção anterior: no parágrafo vazio do cursor ou numa linha nova depois do que a pessoa
+// já escreveu.
+const lugarNovo = ({ doc, selection }) => {
   const { $from } = selection;
   const de = $from.depth ? $from.before(1) : 0;
   const bloco = doc.nodeAt(de);
@@ -111,14 +175,18 @@ export const transacaoDaOpcao = (
 ) => {
   const { tr, schema } = state;
   if (assinatura) tirarAssinatura(tr, assinatura);
-  const { de, ate } = lugarDaOpcao(tr, guardada(conversa)?.titulo);
-  const paragrafo = schema.nodes.paragraph.create(null, schema.text(titulo));
-  tr.replaceWith(de, ate, paragrafo);
+  const texto = schema.text(titulo);
+  const anterior = lugarDaAnterior(tr.doc, guardada(conversa)?.titulo);
+  const { de, ate } = anterior ?? lugarNovo(tr);
+  tr.replaceWith(
+    de,
+    ate,
+    anterior ? texto : schema.nodes.paragraph.create(null, texto)
+  );
   guardar(conversa, { mensagem, titulo });
   // O cursor fica no fim da opção, para a pessoa continuar dali.
-  return tr.setSelection(
-    Selection.near(tr.doc.resolve(de + paragrafo.nodeSize - 1), -1)
-  );
+  const fim = de + titulo.length + (anterior ? 0 : 1);
+  return tr.setSelection(Selection.near(tr.doc.resolve(fim), -1));
 };
 
 // Chamada quando o texto ou a citação muda. Devolve a transação que traz a assinatura de
@@ -132,10 +200,10 @@ export const transacaoDaAssinaturaDeVolta = (
   const texto = textoDoNo(state.doc);
   if (ehRespostaDe(opcao, conversa, texto)) return null;
 
-  if (!texto.includes(opcao.titulo))
+  if (!temOpcao(texto, opcao.titulo))
     LocalStorage.deleteFromJsonStore(GUARDADAS, conversa);
   if (opcao.solta) return null;
-  if (texto.includes(opcao.titulo))
+  if (temOpcao(texto, opcao.titulo))
     guardar(conversa, { ...opcao, solta: true });
   if (!assinatura || inicioDaAssinatura(state.doc, assinatura) !== null)
     return null;

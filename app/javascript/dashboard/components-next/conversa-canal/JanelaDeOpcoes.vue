@@ -41,7 +41,7 @@ const escolhida = option =>
 const LINHA =
   'flex items-center gap-4 min-h-[64px] px-3 py-3 rounded-[10px] hover:bg-[#F4F2F3] dark:hover:bg-white/5';
 const TOQUE =
-  'w-full !text-start focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#25D366]';
+  'w-full !text-start focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#1A6B42] dark:focus-visible:outline-[#6FD07E]';
 </script>
 
 <template>
@@ -111,13 +111,13 @@ const TOQUE =
               >
                 <span class="block flex-1 min-w-0">
                   <span
-                    class="block text-[16px] text-[#0A0A0A] dark:text-[#FAFAFA] break-words"
+                    class="block text-[16px] leading-[24px] text-[#0A0A0A] dark:text-[#FAFAFA] break-words"
                   >
                     {{ option.title }}
                   </span>
                   <span
                     v-if="option.description"
-                    class="block text-[13px] text-[#666666] dark:text-[#A7A8A8] break-words"
+                    class="block text-[13px] leading-[18px] text-[#666666] dark:text-[#A7A8A8] break-words"
                   >
                     {{ option.description }}
                   </span>

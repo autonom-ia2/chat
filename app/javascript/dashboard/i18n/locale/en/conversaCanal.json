@@ -248,9 +248,10 @@
     "OPCOES_RECEBIDAS": {
       "ROTULO": "Options that came with this message",
       "AVISO": "Tap an option. It shows up in the reply field for you to check and send.",
-      "VAI_COMO_TEXTO": "Your reply goes as text. If the company does not accept it, reply in the WhatsApp app.",
+      "VAI_COMO_TEXTO": "Check it and tap send. Your reply goes as text. If the company does not accept it, reply in the WhatsApp app.",
       "DICA": "Writes in the reply. Nothing is sent yet.",
-      "SO_VER": "You can see the options, but you cannot reply in this conversation now."
+      "SO_VER": "You can see the options, but you cannot reply in this conversation.",
+      "COM_O_ROBO": "To reply, close this window and tap Take over."
     },
     "ROLAGEM": {
       "NAO_LIDAS": "{n} unread message | {n} unread messages",

@@ -7,7 +7,7 @@ import { appendSignature } from 'dashboard/helper/editorHelper';
 import { BUS_EVENTS } from 'shared/constants/busEvents';
 import { LocalStorage } from 'shared/helpers/localStorage';
 import { emitter } from 'shared/helpers/mitt';
-import { ESCREVER_OPCAO, respondeComOpcao } from '../opcaoNaResposta';
+import { escreverOpcao, respondeComOpcao } from '../opcaoNaResposta';
 
 // #3327: a opção tocada entra na caixa de resposta real, como texto puro e sem assinatura.
 vi.mock('vue-router', () => ({
@@ -101,7 +101,7 @@ const citar = async mensagem => {
 };
 const tocar = async (titulo, mensagem = 2) => {
   await citar(mensagem);
-  emitter.emit(ESCREVER_OPCAO, { mensagem, titulo });
+  escreverOpcao({ conversa: CONVERSA, mensagem, titulo });
   await assentar();
 };
 const sai = () => caixa.props('modelValue');
@@ -169,6 +169,72 @@ describe('a opção tocada na caixa de resposta (#3327)', () => {
     view.dispatch(view.state.tr.insertText(', por favor'));
     await assentar();
     expect(sai()).toBe('Manter, por favor');
+
+    await tocar('Mudar o dia');
+    expect(sai()).toBe('Mudar o dia, por favor');
+  });
+
+  it('reabrir com uma linha de Shift+Enter depois da opção não deixa barra no campo', async () => {
+    await montar();
+    await tocar('1. Vendas');
+    const { schema } = view.state;
+    view.dispatch(
+      view.state.tr.insert(view.state.doc.content.size - 1, [
+        schema.node('hard_break'),
+        schema.text('obrigado'),
+      ])
+    );
+    await assentar();
+    const rascunho = sai();
+    caixa.unmount();
+
+    await montar({ texto: rascunho, ligada: false });
+    expect(view.dom.textContent).toBe('1. Vendasobrigado');
+    expect(view.dom.querySelectorAll('p')).toHaveLength(1);
+    view.dispatch(
+      view.state.tr.insertText('!', view.state.doc.content.size - 1)
+    );
+    await assentar();
+    expect(sai()).toBe(`${rascunho}!`);
+  });
+
+  it('a opção "1" apagada não se confunde com "10h", nem com ela no meio da frase', async () => {
+    await montar();
+    await tocar('1');
+    await trocarLinha('1', '10h');
+    expect(sai()).toBe(`10h\n\n${RODAPE}`);
+
+    await tocar('1');
+    expect(sai()).toBe('10h\n\n1');
+    await trocarLinha('1', 'Quero o 1');
+    expect(sai()).toBe(`10h\n\nQuero o 1\n\n${RODAPE}`);
+  });
+
+  it('com um texto parecido antes, só a linha igual ao título fica literal', async () => {
+    await montar();
+    await tocar('1. Vendas');
+    caixa.unmount();
+    await montar({
+      texto: '1. Vendas, certo?\n\n1. Vendas',
+      ligada: false,
+    });
+    expect(view.state.doc.lastChild.textContent).toBe('1. Vendas');
+  });
+
+  it('tocada sem o campo na tela, entra quando ele volta; com a citação fechada, não', async () => {
+    await montar();
+    caixa.unmount();
+    await tocar('1. Vendas');
+    await montar();
+    expect(linhas()).toEqual(['1. Vendas']);
+    caixa.unmount();
+
+    localStorage.clear();
+    await tocar('2. Suporte');
+    await citar(null);
+    await montar();
+    expect(linhas()).not.toContain('2. Suporte');
+    expect(sai()).toContain(RODAPE);
   });
 
   it('fechar a citação traz a assinatura de volta, uma vez, e não muda a opção', async () => {
@@ -220,5 +286,13 @@ describe('a opção tocada na caixa de resposta (#3327)', () => {
     await assentar();
     expect(sai()).toBe('Só para a equipe');
     expect(respondeComOpcao(CONVERSA, 'Manter')).toBe(true);
+  });
+
+  it('a nota que começa igual à opção é lida como nota', async () => {
+    await montar();
+    await tocar('**Manter**');
+    await caixa.setProps({ isPrivate: true, modelValue: '**Manter** a data' });
+    await assentar();
+    expect(view.dom.querySelector('strong')?.textContent).toBe('Manter');
   });
 });

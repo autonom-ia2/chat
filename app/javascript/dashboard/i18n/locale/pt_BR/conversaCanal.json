@@ -248,9 +248,10 @@
     "OPCOES_RECEBIDAS": {
       "ROTULO": "Opções que chegaram nesta mensagem",
       "AVISO": "Toque em uma opção. Ela aparece no campo de resposta para você conferir e enviar.",
-      "VAI_COMO_TEXTO": "Sua resposta vai como texto. Se a empresa não aceitar, responda pelo app do WhatsApp.",
+      "VAI_COMO_TEXTO": "Confira e toque em enviar. A resposta vai como texto. Se a empresa não aceitar, responda pelo app do WhatsApp.",
       "DICA": "Escreve na resposta. Nada é enviado ainda.",
-      "SO_VER": "Você pode ver as opções, mas não responder agora nesta conversa."
+      "SO_VER": "Você pode ver as opções, mas não pode responder nesta conversa.",
+      "COM_O_ROBO": "Para responder, feche esta janela e toque em Assumir atendimento."
     },
     "ROLAGEM": {
       "NAO_LIDAS": "{n} mensagem não lida | {n} mensagens não lidas",

@@ -15,7 +15,7 @@ import { emitter } from 'shared/helpers/mitt';
 import { useMessageContext } from '../message/provider.js';
 import JanelaDeOpcoes from './JanelaDeOpcoes.vue';
 import { useConversaDaTela, useSoLeitura } from './conversaDaTela';
-import { ESCREVER_OPCAO } from './opcaoNaResposta';
+import { escreverOpcao } from './opcaoNaResposta';
 import { opcoesRecebidas } from './opcoesRecebidas';
 
 const { id, conversationId, contentAttributes } = useMessageContext();
@@ -31,12 +31,16 @@ const comORobo = computed(
     conversa.value?.status === wootConstants.STATUS_TYPE.PENDING &&
     conversa.value?.meta?.assignee_type === 'AgentBot'
 );
-const tocavel = computed(
-  () =>
-    !soLeitura.value &&
-    !comORobo.value &&
-    Boolean(podeAtender.value?.(conversa.value))
+const podeResponder = computed(
+  () => !soLeitura.value && Boolean(podeAtender.value?.(conversa.value))
 );
+const tocavel = computed(() => podeResponder.value && !comORobo.value);
+const aviso = computed(() => {
+  if (tocavel.value) return t('CONVERSA_CANAL.OPCOES_RECEBIDAS.AVISO');
+  return podeResponder.value
+    ? t('CONVERSA_CANAL.OPCOES_RECEBIDAS.COM_O_ROBO')
+    : t('CONVERSA_CANAL.OPCOES_RECEBIDAS.SO_VER');
+});
 
 const MAX_NO_BALAO = 3;
 const cabemNoBalao = computed(
@@ -77,7 +81,11 @@ const escolher = async opcao => {
   );
   emitter.emit(BUS_EVENTS.TOGGLE_REPLY_TO_MESSAGE, { responder: true });
   await nextTick();
-  emitter.emit(ESCREVER_OPCAO, { mensagem: id.value, titulo: opcao.title });
+  escreverOpcao({
+    conversa: conversationId.value,
+    mensagem: id.value,
+    titulo: opcao.title,
+  });
 };
 
 // As linhas vão de ponta a ponta do balão; com foto ou documento, a moldura dele é de 3 px.
@@ -87,12 +95,12 @@ const PONTA_A_PONTA = [
   '[[data-bubble-name]:has([data-documento-do-whatsapp])_&]:!mx-[-3px] [[data-bubble-name]:has([data-documento-do-whatsapp])_&]:w-[calc(100%+6px)]',
 ];
 const LINHA =
-  'flex items-center justify-center gap-1.5 min-h-11 w-full px-3 py-2 !rounded-none last:!rounded-b-[10px] !border-0 !border-t !border-solid !border-[#0A0A0A]/10 dark:!border-white/10 text-[14.2px] font-medium';
+  'flex items-center justify-center gap-1.5 min-h-11 w-full px-3 py-2 !rounded-none last:!rounded-b-[10px] !border-0 !border-t !border-solid !border-[#0A0A0A]/10 dark:!border-white/10 text-[14.2px] font-medium text-center';
 const VERDE = 'text-[#1A6B42] dark:text-[#6FD07E]';
 const CINZA = 'text-[#666666] dark:text-[#A7A8A8]';
 // O fundo ao passar é só do mouse: no celular ele ficava preso depois do toque.
 const TOQUE =
-  '[@media(hover:hover)]:hover:bg-[#0A0A0A]/5 dark:[@media(hover:hover)]:hover:bg-white/5 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#25D366]';
+  '[@media(hover:hover)]:hover:bg-[#0A0A0A]/5 dark:[@media(hover:hover)]:hover:bg-white/5 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#1A6B42] dark:focus-visible:outline-[#6FD07E]';
 </script>
 
 <template>
@@ -115,12 +123,15 @@ const TOQUE =
       data-opcao-recebida
       @click="tocavel && escolher(opcao)"
     >
-      <Icon
-        v-if="tocavel"
-        icon="i-ph-arrow-bend-up-left"
-        class="size-[18px] flex-shrink-0"
-      />
-      <span class="min-w-0 break-words">{{ opcao.title }}</span>
+      <!-- A seta fica junto da primeira palavra, também quando o título quebra em duas linhas. -->
+      <span class="min-w-0 break-words">
+        <Icon
+          v-if="tocavel"
+          icon="i-ph-arrow-bend-up-left"
+          class="inline-block size-[18px] me-0.5 align-text-bottom"
+        />
+        {{ opcao.title }}
+      </span>
     </component>
     <button
       v-if="abreJanela"
@@ -142,11 +153,7 @@ const TOQUE =
       recebida
       :sections="recebidas.secoes"
       :tocavel="tocavel"
-      :aviso="
-        tocavel
-          ? t('CONVERSA_CANAL.OPCOES_RECEBIDAS.AVISO')
-          : t('CONVERSA_CANAL.OPCOES_RECEBIDAS.SO_VER')
-      "
+      :aviso="aviso"
       @fechar="fecharJanela"
       @escolher="escolher"
     />

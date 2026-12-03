@@ -79,6 +79,7 @@ import { trocarRegua } from 'dashboard/components-next/conversa-canal/email/regu
 import {
   ESCREVER_OPCAO,
   documentoComOpcao,
+  opcaoPorEscrever,
   respondeComOpcao,
   transacaoDaAssinaturaDeVolta,
   transacaoDaOpcao,
@@ -190,12 +191,14 @@ const createState = (content, placeholder, plugins = [], methods = {}) => {
     );
   return EditorState.create({
     // #3327: a opção tocada continua igual ao título quando o rascunho reabre.
-    doc: documentoComOpcao({
-      conversa: props.conversationId,
-      texto: content,
-      schema,
-      ler,
-    }),
+    doc: props.isPrivate
+      ? ler(content)
+      : documentoComOpcao({
+          conversa: props.conversationId,
+          texto: content,
+          schema,
+          ler,
+        }),
     plugins: buildEditor({
       schema,
       placeholder,
@@ -655,6 +658,17 @@ function aplicarDaOpcao(tr) {
   emitOnChange();
 }
 
+// A opção tocada na lista que chegou, como texto puro e sem assinatura.
+function escreverOpcaoTocada() {
+  if (!props.enableInsertEvents || !editorView || props.isPrivate) return;
+  const opcao = opcaoPorEscrever(props.conversationId);
+  if (!opcao) return;
+  aplicarDaOpcao(
+    transacaoDaOpcao(editorView.state, { ...opcao, ...contextoDaOpcao() })
+  );
+  editorView.focus();
+}
+
 // A nota tem o texto dela: a opção escrita na resposta não é conferida ali.
 function conferirAssinaturaDaOpcao() {
   if (!props.enableInsertEvents || !editorView || props.isPrivate) return;
@@ -1028,6 +1042,8 @@ onMounted(() => {
   if (props.focusOnMount) {
     focusEditorInputField();
   }
+  // #3327: tocada com o gravador (ou a IA) no lugar do campo, entra quando o campo volta.
+  escreverOpcaoTocada();
 });
 
 defineExpose({ focusEditorInputField });
@@ -1041,14 +1057,7 @@ useEmitter(BUS_EVENTS.INSERT_INTO_RICH_EDITOR, content => {
   insertContentIntoEditor(content);
 });
 
-// #3327: a opção tocada na lista que chegou, como texto puro e sem assinatura.
-useEmitter(ESCREVER_OPCAO, opcao => {
-  if (!props.enableInsertEvents || !editorView) return;
-  aplicarDaOpcao(
-    transacaoDaOpcao(editorView.state, { ...opcao, ...contextoDaOpcao() })
-  );
-  editorView.focus();
-});
+useEmitter(ESCREVER_OPCAO, escreverOpcaoTocada);
 // Fechar a citação e enviar passam por aqui; o texto novo chega ao editor no tick seguinte.
 useEmitter(BUS_EVENTS.TOGGLE_REPLY_TO_MESSAGE, async () => {
   await nextTick();

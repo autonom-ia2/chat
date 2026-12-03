@@ -33,13 +33,21 @@ module Waha::RichNative::Inbound::Options
     message.content = content
   end
 
-  # O texto que chegou, sem as opções (a citação o usa); o `content` nas outras mensagens e na que foi editada depois.
+  # O texto que chegou, sem as opções (a citação, o encaminhar e a edição o usam); o `content` nas outras mensagens e na que foi editada depois.
   def original_text(message)
     attributes = message.content_attributes.to_h
     received = attributes[KEY]
     return message.content unless received.is_a?(Hash) && attributes[Waha::RichNative::Edits::EDITED_AT_KEY].blank?
 
     received.fetch('text', message.content)
+  end
+
+  # Os títulos das opções que chegaram nesta mensagem; vazio nas outras.
+  def titles(message)
+    received = message&.content_attributes.to_h[KEY]
+    return [] unless received.is_a?(Hash)
+
+    received['sections'].flat_map { |section| section['options'].pluck('title') }
   end
 
   # As opções guardadas, ou nil quando não há o que mostrar.

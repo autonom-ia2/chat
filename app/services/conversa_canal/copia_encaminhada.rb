@@ -88,8 +88,10 @@ class ConversaCanal::CopiaEncaminhada
   end
 
   # Mandada pelo celular (#1941): o eco antigo do WAHA comum foi gravado com o prefixo do conector; ele não vai junto.
+  # Lista ou botões que chegaram (#3327): vai o texto que o balão mostra, sem as opções escritas no fim.
   def texto
-    return @mensagem.content unless atributos['external_echo'].present? && @mensagem.content.to_s.start_with?(Waha::EcoDoCelular::PREFIXO)
+    original = Waha::RichNative::Inbound::Options.original_text(@mensagem).presence || @mensagem.content
+    return original unless atributos['external_echo'].present? && @mensagem.content.to_s.start_with?(Waha::EcoDoCelular::PREFIXO)
 
     Waha::EcoDoCelular.sem_prefixo(@mensagem.content).presence
   end

@@ -68,6 +68,7 @@ import {
 import ContatosDoWhatsapp from 'dashboard/components-next/conversa-canal/midia/ContatosDoWhatsapp.vue';
 import { usePele } from 'dashboard/components-next/conversa-canal/pele';
 import { mensagemDestacada } from 'dashboard/components-next/conversa-canal/destaqueDaCitada';
+import { opcoesRecebidas } from 'dashboard/components-next/conversa-canal/opcoesRecebidas';
 import { balaoDaPele } from 'dashboard/components-next/conversa-canal/balaoDaPele';
 import LigacaoDoWhatsapp from 'dashboard/components-next/conversa-canal/ligacao/LigacaoDoWhatsapp.vue';
 import {
@@ -213,8 +214,13 @@ const contactSide = computed(() =>
 // #1941: mandada pelo app do celular (eco). O texto sai sem o prefixo do conector WAHA
 // (inclusive no histórico) e o nome é o de quem estava atribuído quando chegou.
 const eco = useEcoDoCelular(computed(() => props.contentAttributes));
+// #3327: a lista que chegou só perde as opções no texto onde os botões aparecem (com a pele).
+const pele = usePele();
+const comOpcoes = computed(() => !!opcoesRecebidas(props.contentAttributes));
 const conteudo = computed(() =>
-  textoDaMensagem(props.content, props.contentAttributes)
+  comOpcoes.value && !pele.value
+    ? props.content
+    : textoDaMensagem(props.content, props.contentAttributes)
 );
 
 // fork chat#1709 (fase 3): reagir e editar pelo painel, só com a ação no campo da conversa.
@@ -400,7 +406,6 @@ const album = useAlbumDaMensagem(computed(() => props.id));
 // #1702: contatos mandados de uma vez (uma mensagem por contato) viram um cartão só.
 const contatosJuntos = useContatosDaMensagem(computed(() => props.id));
 // #1702: enquete, pedido, vários contatos, só emoji e aviso por tipo (só com a pele).
-const pele = usePele();
 const balaoDoWhatsapp = computed(() =>
   pele.value ? balaoDaPele(props) : null
 );
@@ -691,6 +696,7 @@ const shouldRenderMessage = computed(() => {
   return (
     hasAttachments ||
     conteudo.value ||
+    comOpcoes.value ||
     isEmailContentType ||
     isUnsupported ||
     isAnIntegrationMessage ||

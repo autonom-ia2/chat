@@ -27,6 +27,15 @@ describe ConversaCanal::CopiaEncaminhada do
     expect(described_class.new(painel).envios.first[:content]).to eq("#{prefixo}\n\nTexto do painel")
   end
 
+  it 'lista que chegou vai com o texto do balão, sem as opções escritas no fim (#3327)' do
+    opcoes = { 'kind' => 'list', 'text' => 'Como podemos ajudar?', 'sections' => [{ 'options' => [{ 'title' => 'Vendas' }] }] }
+    com_texto = mensagem("Como podemos ajudar?\n\nOpções:\n- Vendas", received_options: opcoes)
+    so_opcoes = mensagem("Opções:\n- Vendas", received_options: opcoes.merge('text' => ''))
+
+    expect(described_class.new(com_texto).envios.first[:content]).to eq('Como podemos ajudar?')
+    expect(described_class.new(so_opcoes).envios.first[:content]).to eq("Opções:\n- Vendas")
+  end
+
   it 'eco sem o prefixo vai como está' do
     eco = mensagem('Resposta pelo celular', external_echo: true)
 

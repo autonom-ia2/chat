@@ -2,7 +2,7 @@ import { flushPromises, shallowMount } from '@vue/test-utils';
 import { createStore } from 'vuex';
 import { LOCAL_STORAGE_KEYS } from 'dashboard/constants/localStorage';
 import { REPLY_EDITOR_MODES } from 'dashboard/components/widgets/WootWriter/constants';
-import { ESCREVER_OPCAO } from 'dashboard/components-next/conversa-canal/opcaoNaResposta';
+import { escreverOpcao } from 'dashboard/components-next/conversa-canal/opcaoNaResposta';
 import { appendSignature } from 'dashboard/helper/editorHelper';
 import { BUS_EVENTS } from 'shared/constants/busEvents';
 import { LocalStorage } from 'shared/helpers/localStorage';
@@ -104,7 +104,7 @@ const tocar = async (mensagem, titulo) => {
   );
   emitter.emit(BUS_EVENTS.TOGGLE_REPLY_TO_MESSAGE, { responder: true });
   await caixa.vm.$nextTick();
-  emitter.emit(ESCREVER_OPCAO, { mensagem, titulo });
+  escreverOpcao({ conversa: loja.state.chat.id, mensagem, titulo });
   await flushPromises();
 };
 const abrir = async chat => {
@@ -182,6 +182,31 @@ describe('ReplyBox: opção tocada na lista que chegou (#3327)', () => {
     caixa.vm.resetReplyToMessage();
     await flushPromises();
     expect(caixa.vm.message).toBe(`Manter\n\n${RODAPE}`);
+  });
+
+  it('com o gravador aberto, a gravação fica e a opção entra quando ele fecha', async () => {
+    await montar(conversa(1));
+    caixa.vm.toggleAudioRecorder();
+    await flushPromises();
+    expect(caixa.find('.ProseMirror').exists()).toBe(false);
+
+    await tocar(10, '1. Vendas');
+    expect(caixa.vm.isRecordingAudio).toBe(true);
+    expect(caixa.vm.inReplyTo.id).toBe(10);
+
+    caixa.vm.toggleAudioRecorder();
+    await flushPromises();
+    expect(caixa.vm.message).toBe('1. Vendas');
+  });
+
+  it('o áudio enviado com a citação não deixa a opção para depois', async () => {
+    await montar(conversa(1));
+    caixa.vm.toggleAudioRecorder();
+    await flushPromises();
+    await tocar(10, '1. Vendas');
+    caixa.vm.clearMessage();
+    await flushPromises();
+    expect(caixa.vm.message.trim()).toBe(RODAPE);
   });
 
   it('enviar limpa a caixa e devolve a assinatura para a mensagem seguinte', async () => {

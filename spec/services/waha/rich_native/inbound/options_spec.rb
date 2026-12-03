@@ -180,7 +180,10 @@ describe Waha::RichNative::Inbound::Options do
 
         expect(citacao.call['content']).to eq(texto)
 
-        Waha::RichNative::Edits.apply!(citada, content: 'Texto novo', author: Waha::RichNative::Edits.contact_author(conversation.contact_id))
+        autor = Waha::RichNative::Edits.contact_author(conversation.contact_id)
+        # O mesmo texto de novo não é edição: as opções continuam no `content`.
+        expect(Waha::RichNative::Edits.apply!(citada, content: texto, author: autor)).to be(false)
+        Waha::RichNative::Edits.apply!(citada, content: 'Texto novo', author: autor)
         expect(citacao.call['content']).to eq('Texto novo')
       end
     end

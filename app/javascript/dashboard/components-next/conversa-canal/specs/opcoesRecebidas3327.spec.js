@@ -8,7 +8,7 @@ import { emitter } from 'shared/helpers/mitt';
 import { provideMessageContext } from '../../message/provider.js';
 import { fornecerConversaDaTela } from '../conversaDaTela';
 import { textoDaMensagem } from '../ecoDoCelular';
-import { ESCREVER_OPCAO } from '../opcaoNaResposta';
+import { ESCREVER_OPCAO, opcaoPorEscrever } from '../opcaoNaResposta';
 import OpcoesRecebidas from '../OpcoesRecebidas.vue';
 
 // #3327: a lista e os botões que outra empresa manda. O toque prepara a resposta e não envia.
@@ -122,7 +122,11 @@ describe('opções recebidas na conversa (#3327)', () => {
       ESCREVER_OPCAO,
     ]);
     expect(eventos[0][1]).toEqual({ responder: true });
-    expect(eventos[1][1]).toEqual({ mensagem: 2, titulo: 'Trocar' });
+    expect(opcaoPorEscrever(77)).toEqual({
+      conversa: 77,
+      mensagem: 2,
+      titulo: 'Trocar',
+    });
     expect(
       Object.values(JSON.parse(Object.values({ ...localStorage })[0]))
     ).toEqual([2]);
@@ -140,8 +144,8 @@ describe('opções recebidas na conversa (#3327)', () => {
   });
 
   it.each([
-    ['quem só lê a conversa', { soLeitura: true }],
-    ['quem não pode atender', { podeAtender: false }],
+    ['quem só lê a conversa', { soLeitura: true }, 'cannot reply'],
+    ['quem não pode atender', { podeAtender: false }, 'cannot reply'],
     [
       'conversa com o robô',
       {
@@ -151,8 +155,9 @@ describe('opções recebidas na conversa (#3327)', () => {
           meta: { assignee_type: 'AgentBot' },
         },
       },
+      'tap Take over',
     ],
-  ])('%s vê as opções, sem tocar', async (_, opcao) => {
+  ])('%s vê as opções, sem tocar', async (_, opcao, aviso) => {
     montar(botoes(['A', 'B']), opcao);
     expect(naTela('button[data-opcao-recebida]')).toHaveLength(0);
     expect(naTela('[data-opcao-recebida]')).toHaveLength(2);
@@ -160,9 +165,7 @@ describe('opções recebidas na conversa (#3327)', () => {
     const tela = montar(LISTA, opcao);
     await tela.find('[data-ver-opcoes-recebidas]').trigger('click');
     expect(naTela('[data-option-row] button')).toHaveLength(0);
-    expect(naTela('[data-aviso-da-lista]')[0].textContent).toContain(
-      'cannot reply'
-    );
+    expect(naTela('[data-aviso-da-lista]')[0].textContent).toContain(aviso);
   });
 
   it('balão, citação e prévia mostram o texto que chegou; editada, o texto novo', () => {
