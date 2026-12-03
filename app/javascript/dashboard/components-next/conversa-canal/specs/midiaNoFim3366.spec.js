@@ -321,6 +321,32 @@ describe('a tela da conversa com mídia que carrega (#3366)', () => {
     expect(painel.scrollTop).toBe(550);
   });
 
+  it('quem responde com a faixa na tela vê a própria mensagem, e a foto enviada também', async () => {
+    const { ctx, painel } = contexto({ $nextTick: nextTick });
+    await assentar();
+    const faixa = document.createElement('li');
+    faixa.setAttribute('data-faixa-nao-lidas', '');
+    Object.defineProperty(faixa, 'offsetTop', { value: 156 });
+    painel.appendChild(faixa);
+    ctx.naoLidasDaPele = { conversaId: 9, pronta: true, primeiraNaoLida: 1 };
+    ctx.irParaAFaixa(faixa);
+    expect(painel.scrollTop).toBe(100);
+
+    // O envio leva ao fim e, na mesma hora, dispensa a faixa.
+    painel.crescer(80);
+    ctx.onScrollToMessage();
+    const saindo = ctx.dispensarFaixaDaPele(9);
+    painel.naProximaTela(-50);
+    await saindo;
+    await assentar();
+    expect(painel.scrollTop).toBe(630);
+
+    painel.dispatchEvent(new Event('scroll'));
+    painel.crescer(330);
+    painel.carregar();
+    expect(painel.scrollTop).toBe(960);
+  });
+
   it('a faixa que já saiu não leva a conversa a lugar nenhum', async () => {
     const { ctx, painel } = contexto();
     await assentar();

@@ -649,6 +649,11 @@ export default {
       this.naoLidasDaPele = faixaDispensada(marco);
       if (!compensar) return;
       await this.esperarATela();
+      // Quem respondeu com a faixa na tela já foi levado ao fim: é lá que fica.
+      if (this.seguidorDeMidia?.estaNoFim()) {
+        this.continuarNoFim();
+        return;
+      }
       this.isProgrammaticScroll = true;
       // A partir de onde estava: no fim da conversa, o navegador já recuou sozinho, e descontar de novo deixava a última cortada.
       painel.scrollTop = topoAntes - (alturaAntes - painel.scrollHeight);
