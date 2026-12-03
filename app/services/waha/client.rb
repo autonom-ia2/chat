@@ -23,6 +23,8 @@ module Waha
     class InvalidResponse < Error; end
 
     DEFAULT_TIMEOUT = 20
+    # Consulta feita dentro de um pedido de tela: ela prende uma linha do servidor web enquanto o motor não responde.
+    LIMITE_DA_TELA = { timeout: 3, max_retries: 0 }.freeze
 
     include Waha::Client::FotoDePerfil
 
@@ -163,26 +165,8 @@ module Waha
     # ---- AGENDA DO APARELHO (#1865): Waha::Client::Agenda ----
     include Waha::Client::Agenda
 
-    # ---- APPS (conector de mensagens) ----
-    def create_app(session:, app_id:, config:, app: 'chatwoot')
-      post('/api/apps', { id: app_id, session: session, app: app, enabled: true, config: config })
-    end
-
-    def list_apps(session)
-      get("/api/apps?session=#{session}")
-    end
-
-    def get_app(app_id)
-      get("/api/apps/#{app_id}")
-    end
-
-    def update_app(app_id, app)
-      put("/api/apps/#{app_id}", app)
-    end
-
-    def delete_app(app_id)
-      delete("/api/apps/#{app_id}")
-    end
+    # ---- APPS (conector de mensagens): Waha::Client::Apps ----
+    include Waha::Client::Apps
 
     # timeout: segundos de espera desta consulta (quem chama dentro de um lote, como o cron de avisos, usa menos).
     def check_contact_exists(phone:, session:, timeout: DEFAULT_TIMEOUT)
@@ -220,8 +204,13 @@ module Waha
       request(:post, path, body, timeout: timeout)
     end
 
-    def get(path, timeout: DEFAULT_TIMEOUT, **)
-      request(:get, path, timeout: timeout, **)
+    def get(path, timeout: DEFAULT_TIMEOUT, **opcoes)
+      request(:get, path, timeout: timeout, **opcoes)
+    rescue SystemCallError, IOError, OpenSSL::SSL::SSLError => e
+      # Sem a repetição do Net::HTTP, a conexão cortada no meio chega aqui. Para a tela, é o mesmo que o motor não responder.
+      raise unless opcoes[:max_retries]&.zero?
+
+      raise Timeout, "WAHA GET #{path} sem resposta: #{e.class}"
     end
 
     def put(path, body, timeout: DEFAULT_TIMEOUT)

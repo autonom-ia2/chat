@@ -191,6 +191,14 @@ describe Waha::Conexoes::Reconexao do
       expect(tela[:status]).to eq('awaiting_scan')
     end
 
+    it 'a conferência passou do limite: é falta de resposta, e não configuração errada' do
+      motor.mudar!(numero, 'SCAN_QR_CODE', login: nil)
+      allow(motor).to receive(:list_apps).and_raise(Waha::Client::Timeout, 'x')
+
+      expect { pedir! }.to raise_error(described_class::Recusa, 'reconnect_failed')
+      expect(aberta(caixa).conector_desligado_em).to be_nil
+    end
+
     it 'o log leva só o id da caixa' do
       allow(Rails.logger).to receive(:error)
       motor.apps.delete(app_id)

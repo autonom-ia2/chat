@@ -59,6 +59,31 @@ RSpec.describe Waha::Client do
     expect(HTTParty).to have_received(:get).with(url, hash_including(timeout: 3, max_retries: 0))
   end
 
+  describe '#list_apps' do
+    let(:url) { 'https://waha.example/api/apps?session=vendas' }
+
+    it 'uses the short limit, without repeating the request, only when the caller asks for it' do
+      stub_request(:get, url).to_return(status: 200, headers: { 'Content-Type' => 'application/json' }, body: [{ id: 'app_1' }].to_json)
+      allow(HTTParty).to receive(:get).and_call_original
+
+      expect(client.list_apps('vendas', **described_class::LIMITE_DA_TELA)).to eq([{ 'id' => 'app_1' }])
+      expect(HTTParty).to have_received(:get).with(url, hash_including(timeout: 3, max_retries: 0)).once
+
+      client.list_apps('vendas')
+      expect(HTTParty).to have_received(:get).with(url, hash_including(timeout: 20)).once
+      expect(HTTParty).to have_received(:get).with(url, hash_excluding(:max_retries)).once
+    end
+
+    [Net::ReadTimeout, Net::OpenTimeout, Errno::ECONNREFUSED, Errno::ECONNRESET, EOFError].each do |falha|
+      it "tells a screen the engine did not answer on #{falha}" do
+        stub_request(:get, url).to_raise(falha)
+
+        expect { client.list_apps('vendas', **described_class::LIMITE_DA_TELA) }
+          .to raise_error(described_class::Error) { |erro| expect(erro.status).to be_nil }
+      end
+    end
+  end
+
   it 'creates a session with apps when provided' do
     apps = [{ id: 'br_123', session: '5511999999999', app: 'brazilian-phone-numbers', enabled: true, config: {} }]
     request = stub_request(:post, 'https://waha.example/api/sessions')

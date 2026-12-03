@@ -458,7 +458,7 @@ describe('ConnectionPage (WhatsApp via QR)', () => {
         expect(wrapper.text()).not.toContain(`${TELA}.NAO_DEU`);
 
         const consultas = WahaInboxAPI.connection.mock.calls.length;
-        await vi.advanceTimersByTimeAsync(9000);
+        await vi.advanceTimersByTimeAsync(60 * 1000);
         expect(WahaInboxAPI.connection).toHaveBeenCalledTimes(consultas);
       }
     );

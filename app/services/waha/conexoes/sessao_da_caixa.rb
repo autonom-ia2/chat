@@ -10,9 +10,11 @@
 class Waha::Conexoes::SessaoDaCaixa
   NaoConfere = Class.new(Waha::Conexoes::Conector::NaoConfirmado)
 
-  def initialize(canal, client:)
+  # Com o limite das telas. Quem só roda em job passa o dele (`limite: {}` é o padrão do cliente).
+  def initialize(canal, client:, limite: Waha::Client::LIMITE_DA_TELA)
     @canal = canal
     @client = client
+    @limite = limite
     @atributos = canal.additional_attributes.to_h
   end
 
@@ -51,7 +53,7 @@ class Waha::Conexoes::SessaoDaCaixa
   end
 
   def apps
-    @apps ||= Array(@client.list_apps(@atributos['session']))
+    @apps ||= Array(@client.list_apps(@atributos['session'], **@limite))
   end
 
   def conectores

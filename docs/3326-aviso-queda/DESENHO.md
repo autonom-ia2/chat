@@ -120,6 +120,7 @@ Criar a caixa e fazer a primeira conexão continua só de quem já podia. A caix
   - Administrador e convidado: só são recusados quando o conector da sessão não é desta caixa nem de outra da mesma conta que divide a sessão, ou quando a sessão é do WhatsApp Híbrido. O motor só aceita um conector por sessão: a caixa antiga usa a sessão com o conector da nova, e as duas continuam reconectando. Sem nenhum conector, segue como antes.
   - Recusado: nada muda no motor, o QR Code não aparece, a tela diz para pedir ajuda, e o log guarda só o id da caixa.
   - Ao apagar a caixa, só sai do motor o que é dela: o conector de outra caixa não conta. Sem resposta do motor, nada é apagado lá.
+  - Nas telas, a conferência espera no máximo 3 segundos e não se repete sozinha (`Waha::Client::LIMITE_DA_TELA`). Passou disso, vale como motor sem resposta, e não como configuração errada. Só a limpeza, que roda em job, fica com o limite comum.
   - A lista da caixa não faz essa conferência: ela só mostra o estado, e cada abertura seria mais uma consulta ao motor.
 - "Preparando" ou "Conectando" por mais de 90 segundos: a tela diz o que fazer e dá o botão de novo.
 - Mensagem que chega ao celular entre conectar e o conector religar pode não entrar no painel. Nenhuma tela promete o contrário: a de sucesso diz "Confira no celular o que chegou enquanto estava desconectado". A etapa 5 recupera.

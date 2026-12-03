@@ -94,6 +94,13 @@ RSpec.describe 'Conexão da caixa recebida por convite', type: :request do
     expect(caixa.channel.reload.additional_attributes['autonomia_invite_connection']).to include('status' => 'pending')
   end
 
+  it 'a conferência passou do limite: a tela diz que não deu para ver, sem marcar a configuração como errada (#3349)' do
+    allow(motor).to receive(:list_apps).and_raise(Waha::Client::Timeout, 'x')
+
+    expect(chamar(:get, :connection)).to include('status' => 'unknown', 'qr' => nil, 'inbox' => include('name' => caixa.name))
+    expect(chamar(:post, :reconnect)).to eq('error' => 'reconnect_failed')
+  end
+
   it 'outra pessoa não usa o convite' do
     chamar(:get, :connection, pessoa: create(:user, account: account, role: :agent))
 

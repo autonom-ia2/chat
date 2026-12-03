@@ -93,7 +93,7 @@ class Channel::Api < ApplicationRecord
 
   # #3349: só sai do motor o que é desta caixa. Configuração que não confere, ou motor sem resposta: nada é apagado lá.
   def waha_apps_to_remove(client)
-    remote = Waha::Conexoes::SessaoDaCaixa.new(self, client: client)
+    remote = Waha::Conexoes::SessaoDaCaixa.new(self, client: client, limite: {})
     return remote.apps_da_caixa unless remote.nao_confere?
 
     Rails.logger.warn("[Waha] cleanup on destroy skipped for channel #{id}: configuration mismatch")

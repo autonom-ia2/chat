@@ -48,7 +48,7 @@ RSpec.describe 'WAHA inboxes API', type: :request do
   describe 'POST /api/v1/accounts/{account.id}/waha_inboxes/{inbox_id}/reconnect' do
     let(:path) { "/api/v1/accounts/#{account.id}/waha_inboxes/#{inbox.id}/reconnect" }
 
-    before { allow(client).to receive(:list_apps).with('sessao-teste').and_return([]) }
+    before { allow(client).to receive(:list_apps).with('sessao-teste', timeout: 3, max_retries: 0).and_return([]) }
 
     it 'logs out and lets the running session start pairing again' do
       allow(client).to receive(:logout_session).with('sessao-teste')
@@ -167,6 +167,8 @@ RSpec.describe 'WAHA inboxes API', type: :request do
 
   describe 'GET /api/v1/accounts/{account.id}/waha_inboxes/{inbox_id}/connection' do
     let(:path) { "/api/v1/accounts/#{account.id}/waha_inboxes/#{inbox.id}/connection" }
+
+    before { allow(client).to receive(:list_apps).with('sessao-teste', timeout: 3, max_retries: 0).and_return([]) }
 
     # Fora de SCAN_QR_CODE o motor segura o pedido do QR Code por até 10 s, e a tela repete a consulta.
     { 'FAILED' => 'failed', 'STARTING' => 'connecting', 'STOPPED' => 'disconnected', 'OUTRO' => 'unknown' }.each do |remote, status|
@@ -356,11 +358,31 @@ RSpec.describe 'WAHA inboxes API', type: :request do
       end
     end
 
-    it 'motor sem resposta na conferência: a tela diz que não deu para ver, sem QR Code' do
+    it 'a conferência passou do limite: a tela diz que não deu para ver, sem marcar a configuração como errada' do
       motor.mudar!(numero, 'SCAN_QR_CODE', login: nil) if caixa
-      allow(motor).to receive(:list_apps).and_raise(Waha::Client::Error, 'x')
+      allow(motor).to receive(:list_apps).and_raise(Waha::Client::Timeout, 'x')
 
       expect(connection).to include('status' => 'unknown', 'connected' => false, 'qr' => nil)
+      expect(response).to have_http_status(:success)
+      post "#{base}/reconnect", headers: admin.create_new_auth_token, as: :json
+      expect(response.parsed_body).to eq('error' => 'reconnect_failed')
+      expect(motor.chamadas).not_to include(:logout_session)
+
+      allow(motor).to receive(:list_apps).and_call_original
+      expect(connection).to include('status' => 'awaiting_scan', 'qr' => "qr-de-#{numero}")
+    end
+
+    it 'toda conferência dentro de um pedido de tela tem o limite curto' do
+      membro = membro_da(caixa)
+      conferir!
+      motor.mudar!(numero, 'SCAN_QR_CODE', login: nil)
+      connection
+      post "#{base}/reconnect", headers: admin.create_new_auth_token, as: :json
+      Waha::Conexoes::Pedido.new(caixa.id).encerrar!
+      post "/api/v1/accounts/#{account.id}/waha_member_connections/#{caixa.id}/reconnect", headers: membro.create_new_auth_token, as: :json
+
+      expect(response).to have_http_status(:success)
+      expect(motor.limites).to eq([{ timeout: 3, max_retries: 0 }] * 4)
     end
 
     it 'a tela aberta confere a sessão uma vez, e não a cada consulta; a faixa da lista não confere' do

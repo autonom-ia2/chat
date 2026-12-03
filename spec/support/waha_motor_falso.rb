@@ -5,13 +5,14 @@
 class WahaMotorFalso
   SEM_LOGIN = 'SCAN_QR_CODE'.freeze
 
-  attr_reader :chamadas, :apps
+  attr_reader :chamadas, :apps, :limites
   attr_accessor :fora, :app_nao_grava, :falha_ao_religar
 
   def initialize
     @sessoes = {}
     @apps = {}
     @chamadas = []
+    @limites = []
   end
 
   def criar!(sessao, status: 'WORKING', login: sessao)
@@ -77,8 +78,9 @@ class WahaMotorFalso
     ligar(sessao) unless status(sessao) == 'STOPPED'
   end
 
-  def list_apps(sessao)
+  def list_apps(sessao, **limite)
     chamar(:list_apps)
+    @limites << limite
     @apps.values.select { |app| app['session'] == sessao }.map(&:deep_dup)
   end
 
