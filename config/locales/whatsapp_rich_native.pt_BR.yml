@@ -24,6 +24,7 @@ pt_BR:
       view_once: "Visualização única registrada"
     receive_failed: "⚠️ Uma mensagem do WhatsApp não chegou aqui. Confira no celular da caixa."
     view_once_unavailable: "Você recebeu uma mensagem de visualização única. Por motivos de privacidade, você só pode abrir essa mensagem no seu celular."
+    received_options: "Opções:"
     media_unavailable:
       voice: "Mensagem de voz não recebida (o download falhou)"
       audio: "Áudio não recebido (o download falhou)"

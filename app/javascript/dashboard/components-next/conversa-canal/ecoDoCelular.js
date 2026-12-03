@@ -9,6 +9,8 @@
 // Mensagem sem a marca não muda. Vale para objetos em camelCase (balão) e snake_case
 // (prévia da lista).
 
+import { semOpcoesNoTexto } from './opcoesRecebidas';
+
 export const PREFIXO_DO_CELULAR = '*📱 Enviado do WhatsApp*';
 const QUEBRAS = ['\r\n', '\n'];
 const quebraNoComeco = texto => QUEBRAS.find(q => texto.startsWith(q));
@@ -35,8 +37,12 @@ export const semPrefixoDoCelular = texto => {
   return resto;
 };
 
+// O texto que a tela mostra: sem o prefixo do conector e, na lista ou nos botões que
+// chegaram (#3327), sem as opções escritas no fim.
 export const textoDaMensagem = (texto, atributos) =>
-  ehEcoDoCelular(atributos) ? semPrefixoDoCelular(texto) : texto;
+  ehEcoDoCelular(atributos)
+    ? semPrefixoDoCelular(texto)
+    : semOpcoesNoTexto(texto, atributos);
 
 // Quem estava atribuído, pelo store de agentes da conta (`agents/getAgentById`, que
 // devolve {} quando não acha). Agente que saiu da conta, ou id vazio = ninguém.
