@@ -2533,6 +2533,9 @@ describe('ReplyBox #3367: o áudio da seta sai para a conversa em que foi gravad
 
   it('o prazo do WhatsApp vence na conversa aberta: não sai, e avisa', async () => {
     const { wrapper, store, dispatch } = await montar();
+    const chave = LOCAL_STORAGE_KEYS.MESSAGE_REPLY_TO;
+    LocalStorage.updateJsonStore(chave, 1, 3);
+    wrapper.vm.inReplyTo = { id: 3 };
     await seta(wrapper);
     terminou(wrapper);
     await abrir(store, 1, { can_reply: false });
@@ -2540,6 +2543,8 @@ describe('ReplyBox #3367: o áudio da seta sai para a conversa em que foi gravad
     await assentar();
     expect(enviados(dispatch)).toEqual([]);
     expect(avisos).toEqual(['CONVERSATION.MESSAGE_ERROR']);
+    await abrir(store, 2);
+    expect(LocalStorage.getFromJsonStore(chave, 1)).toBe(3);
   });
 
   it('maior que o limite da caixa dele: avisa, não sobe e não sai', async () => {
@@ -2643,6 +2648,20 @@ describe('ReplyBox #3367: o áudio da seta sai para a conversa em que foi gravad
       expect(avisos).toEqual(['CONVERSATION.MESSAGE_ERROR']);
       expect(store.state.drafts['ficar-1']).toMatchObject({ ligada: true });
       expect(store.state.drafts['ficar-2']).toBeUndefined();
+    });
+
+    it('maior que o limite: a escolha volta para a conversa dele', async () => {
+      const { wrapper, store } = await montar({
+        features: [FICAR],
+        chat: { meta: { sender: { id: 2 }, ...ANA } },
+      });
+      vi.spyOn(wrapper.vm, 'maxSizeFor').mockReturnValue(0);
+      wrapper.vm.ficar.alternar();
+      await seta(wrapper);
+      await abrir(store, 2);
+      expect(store.state.drafts['ficar-1']).toBeUndefined();
+      paradas[0]({ ...embrulhar(VOZ), size: 5 * 1024 * 1024 });
+      expect(store.state.drafts['ficar-1']).toMatchObject({ ligada: true });
     });
 
     it('a subida falha: avisa, e a escolha volta para a conversa dele', async () => {
