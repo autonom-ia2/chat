@@ -117,11 +117,8 @@ module Waha
       Result.new(inbox: inbox, session: @phone, app_id: attrs['app_id'], phone_numbers_app_id: attrs['phone_numbers_app_id'])
     end
 
-    # Só grava a caixa com o lado remoto pronto.
     def rebuild_remote(inbox)
-      @local.relink(inbox.channel, @api_access_token)
-      provision_remote(inbox, keep_inbox: true)
-      inbox.channel.save!
+      @local.relinking(inbox.channel, @api_access_token) { provision_remote(inbox, keep_inbox: true) }
     end
 
     # A sessão já nasce com o IP próprio da Webshare (#1516). Sem IP disponível, nasce sem proxy em vez de travar.

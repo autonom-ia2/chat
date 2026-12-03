@@ -25,7 +25,11 @@ class Waha::Conexoes::PorQuemGerencia
   rescue Waha::Client::NotFound
     raise Waha::Conexoes::SessaoDaCaixa::NaoConfere, 'a sessão não existe no motor' unless refazer
 
-    assumir!(user) { Waha::Conexoes::SessaoPerdida.new(@inbox, client: @client).refazer!(user) }
+    assumir!(user) do |conexao|
+      Waha::Conexoes::SessaoPerdida.new(@inbox, client: @client).refazer!(user)
+      # O conector desligado era o da sessão que sumiu. O novo nasce ligado.
+      conexao.update!(conector_desligado_em: nil)
+    end
   end
 
   # O que a tela mostra com a caixa conectada, e o registro da volta sem esperar a rotina.

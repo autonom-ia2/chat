@@ -30,7 +30,8 @@ class Api::V1::Accounts::WahaInboxesController < Api::V1::Accounts::BaseControll
     render json: { error: e.message }, status: :unprocessable_entity
   end
 
-  # A sessão que não existe mais no motor (#3390): para quem gerencia, é a caixa desconectada, e o botão a refaz.
+  # A sessão que não existe mais no motor (#3390): para quem gerencia, é a caixa desconectada, e o botão a refaz. `session_missing` faz a
+  # tela pedir com `only_if_out`: se a sessão voltou enquanto isso, o login dela fica.
   NO_SESSION = { 'status' => 'STOPPED' }.freeze
 
   # Saúde + QR. Não retorna nenhum termo interno do motor.
@@ -45,6 +46,7 @@ class Api::V1::Accounts::WahaInboxesController < Api::V1::Accounts::BaseControll
     render json: {
       status: status,
       connected: status == 'connected',
+      session_missing: remote.equal?(NO_SESSION),
       phone: remote.dig('me', 'id').to_s.split('@').first.presence || session,
       qr: qr,
       **(status == 'connected' ? Waha::Conexoes::PorQuemGerencia.new(@inbox, client: client).conectou!(remote) : {})

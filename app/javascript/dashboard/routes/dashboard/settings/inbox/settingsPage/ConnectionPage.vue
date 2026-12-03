@@ -36,6 +36,8 @@ const status = ref('unknown');
 const phone = ref('');
 const inboxPhone = ref('');
 const wrongPhone = ref(false);
+// #3390: a sessão não existe mais no motor. O botão a refaz, e só se ela continuar faltando.
+const sessionMissing = ref(false);
 // O motor não respondeu (ou a consulta falhou). Antes da primeira resposta, a tela só diz que está verificando.
 const noAnswer = ref(false);
 // Só festeja a volta para quem viu a caixa fora nesta visita.
@@ -176,6 +178,7 @@ const readAnswer = data => {
   phone.value = data.phone;
   inboxPhone.value = data.inbox_phone;
   wrongPhone.value = Boolean(data.wrong_phone);
+  sessionMissing.value = Boolean(data.session_missing);
   // Voltou a ver a caixa: o aviso de que o pedido falhou já não vale.
   if (noAnswer.value && data.status !== 'unknown')
     reconnectFailed.value = false;
@@ -220,7 +223,8 @@ const poll = async () => {
 
 const reconnect = async () => {
   // Sem ver o estado, a caixa pode estar boa: o servidor confere antes e não desfaz o login dela.
-  const opcoes = noAnswer.value ? [{ onlyIfOut: true }] : [];
+  const opcoes =
+    noAnswer.value || sessionMissing.value ? [{ onlyIfOut: true }] : [];
   isReconnecting.value = true;
   reconnectFailed.value = false;
   latestRequest += 1;

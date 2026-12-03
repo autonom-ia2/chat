@@ -403,10 +403,13 @@ RSpec.describe 'WAHA inboxes API', type: :request do
 
     describe 'sessão que não existe mais no motor (#3390)' do
       let(:numero) { '5511900000001' }
-      let(:conector) { motor.apps["app_#{numero}"] }
 
       def atributos
         caixa.channel.reload.additional_attributes
+      end
+
+      def conector
+        motor.apps["app_#{numero}"]
       end
 
       def reconnect(params = nil)
@@ -421,10 +424,10 @@ RSpec.describe 'WAHA inboxes API', type: :request do
 
       [nil, { only_if_out: true }].each do |params|
         it "a tela mostra a caixa desconectada, e o botão traz o QR Code da mesma caixa (#{params || 'botão comum'})" do
-          expect(connection).to include('status' => 'disconnected', 'connected' => false, 'qr' => nil)
+          expect(connection).to include('status' => 'disconnected', 'session_missing' => true, 'qr' => nil)
 
           expect { expect(reconnect(params)).to eq('status' => 'connecting') }.not_to change(Inbox, :count)
-          expect(connection).to include('status' => 'awaiting_scan', 'qr' => "qr-de-#{numero}")
+          expect(connection).to include('status' => 'awaiting_scan', 'session_missing' => false, 'qr' => "qr-de-#{numero}")
 
           motor.ler_qr!(numero, numero)
           expect(connection).to include('connected' => true, 'wrong_phone' => false)
@@ -465,6 +468,49 @@ RSpec.describe 'WAHA inboxes API', type: :request do
         expect(atributos).to include('account_token_owner_user_id' => admin.id)
       end
 
+      it 'quem pede só gerencia caixas: o conector leva o token de um administrador' do
+        gestor = create(:user, account: account, role: :agent)
+        funcao = create(:custom_role, account: account, permissions: ['inbox_manage'])
+        gestor.account_users.find_by!(account: account).update!(custom_role: funcao)
+        admin
+        post "#{base}/reconnect", headers: gestor.create_new_auth_token, as: :json
+
+        expect(response).to have_http_status(:success)
+        expect(conector['config']).to include('accountToken' => admin.access_token.token)
+        expect(aberta(caixa).reconectada_por).to eq(gestor)
+      end
+
+      it 'outra pessoa já refez e conectou: o pedido da tela antiga não derruba a conexão nova' do
+        reconnect
+        motor.ler_qr!(numero, numero)
+
+        expect(reconnect(only_if_out: true)).to eq('status' => 'connecting')
+        expect(motor.status(numero)).to eq('WORKING')
+        expect(connection).to include('connected' => true)
+      end
+
+      it 'um membro estava reconectando quando a sessão sumiu: o conector novo já nasce ligado, e o QR Code aparece' do
+        Waha::Conexao.aberta_da(caixa).update!(conector_desligado_em: Time.current)
+        reconnect(only_if_out: true)
+
+        expect(aberta(caixa).conector_desligado_em).to be_nil
+        expect(connection).to include('status' => 'awaiting_scan', 'qr' => "qr-de-#{numero}")
+      end
+
+      it 'sobra de uma criação que falhou: refeita, a caixa deixa de ser pendente' do
+        caixa.channel.update!(additional_attributes: atributos.merge('provisioning_pending' => true))
+        reconnect
+
+        expect(atributos).not_to have_key('provisioning_pending')
+      end
+
+      it 'outra caixa da conta usa a mesma sessão: não refaz, e a tela diz para pedir ajuda' do
+        create(:channel_api, account: account, additional_attributes: { 'provider' => 'waha', 'session' => numero })
+
+        expect(reconnect).to eq('error' => 'connector_mismatch')
+        expect(motor.chamadas).not_to include(:create_session)
+      end
+
       it 'recebe ou ignora grupos conforme a permissão da conta' do
         reconnect
         expect(motor.configs[numero][:ignore]).to include(groups: true)
@@ -483,11 +529,12 @@ RSpec.describe 'WAHA inboxes API', type: :request do
       end
 
       it 'falha ao refazer: a caixa fica como estava, e a tela diz para tentar de novo' do
-        antes = caixa.channel.reload.attributes
+        caixa.channel.update!(webhook_url: 'https://antigo.example/webhooks', additional_attributes: atributos.except('app_id'))
+        antes = caixa.channel.reload.slice(:webhook_url, :additional_attributes)
         allow(motor).to receive(:create_session).and_raise(Waha::Client::Error.new('x', status: 422))
 
         expect(reconnect).to eq('error' => 'reconnect_failed')
-        expect(caixa.channel.reload.attributes).to eq(antes)
+        expect(caixa.channel.reload.slice(:webhook_url, :additional_attributes)).to eq(antes)
         expect(Waha::Conexoes::Pedido.new(caixa.id).atual).to be_nil
       end
     end

@@ -1,6 +1,9 @@
 # A caixa cuja sessão não existe mais no motor (#3390). Desfazer o login e reiniciar respondem 404, e só fazer a sessão de novo
 # traz o QR Code. É o mesmo caminho da criação (Waha::InboxProvisioner), com a mesma caixa, as mesmas conversas e os mesmos ids.
 # Só acontece quando alguém que gerencia a caixa pede.
+#
+# Com outra caixa da conta na mesma sessão, não refaz: o motor só aceita um conector por sessão, e a outra pareceria conectada sem
+# receber nem enviar.
 class Waha::Conexoes::SessaoPerdida
   # Tentar de novo não resolve: a tela diz para pedir ajuda.
   SEM_JEITO = %w[invalid_phone phone_in_use_elsewhere].freeze
@@ -11,7 +14,9 @@ class Waha::Conexoes::SessaoPerdida
   end
 
   def refazer!(user)
-    Waha::InboxProvisioner.new(account: @inbox.account, phone: sessao, api_access_token: token(user), client: @client).rebuild!(@inbox)
+    raise Waha::InboxProvisioner::Error, 'phone_in_use_elsewhere' if Waha::Conexoes::MesmaSessao.outras(@inbox).exists?
+
+    Waha::InboxProvisioner.new(account: conta, phone: atributos['session'], api_access_token: token(user), client: @client).rebuild!(@inbox)
   rescue Waha::InboxProvisioner::Error => e
     raise Waha::Conexoes::SessaoDaCaixa::NaoConfere, e.message if SEM_JEITO.include?(e.message)
 
@@ -20,17 +25,24 @@ class Waha::Conexoes::SessaoPerdida
 
   private
 
-  def sessao
-    atributos['session']
+  def conta
+    @inbox.account
   end
 
   def atributos
     @inbox.channel.additional_attributes.to_h
   end
 
-  # O conector continua com o token de quem já era o dono, se ainda administra a conta. Senão, com o de quem pediu.
+  # O token é sempre o de um administrador: com o de quem só gerencia caixas, o painel recusa parte do que o conector grava.
   def token(user)
-    dono = @inbox.account.administrators.find_by(id: atributos[Waha::RichNative::Inbound::OWNER_KEY]) || user
+    dono = dono_do_conector(user)
     (dono.access_token || dono.create_access_token).token
+  end
+
+  # O dono que já era, se ainda administra a conta. Senão, quem pediu. Senão, o administrador mais antigo.
+  def dono_do_conector(user)
+    administradores = conta.administrators
+    administradores.find_by(id: atributos[Waha::RichNative::Inbound::OWNER_KEY]) || administradores.find_by(id: user.id) ||
+      conta.account_users.human.administrator.order(:id).first&.user || user
   end
 end

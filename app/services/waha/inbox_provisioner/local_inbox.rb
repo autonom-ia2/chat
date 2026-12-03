@@ -31,17 +31,28 @@ class Waha::InboxProvisioner::LocalInbox
     @account.inboxes.create!(name: name, channel: channel, lock_to_single_conversation: true)
   end
 
-  # A ligação da caixa cujo lado remoto vai ser refeito, ainda sem gravar. Os ids que ela tinha ficam. O dono passa a ser o do token
-  # que o conector leva: é por ele que o painel reconhece o conector (Waha::RichNative::Inbound).
-  def relink(channel, token)
-    attrs = channel.additional_attributes.to_h
-    link = { 'app_id' => attrs['app_id'].presence || new_app_id,
-             'phone_numbers_app_id' => attrs['phone_numbers_app_id'].presence || new_phone_numbers_app_id,
-             Waha::RichNative::Inbound::OWNER_KEY => AccessToken.find_by(token: token, owner_type: 'User')&.owner_id }
-    channel.assign_attributes(webhook_url: @config.callback_url(@phone, link['app_id']), additional_attributes: attrs.merge(link.compact))
+  # A ligação da caixa cujo lado remoto vai ser refeito. Os ids que ela tinha ficam. O dono passa a ser o do token que o conector
+  # leva: é por ele que o painel reconhece o conector (Waha::RichNative::Inbound). Grava antes de falar com o motor: sem sessão, isto
+  # não faz diferença, e um pedido cortado no meio não deixa a sessão nova com a caixa apontando para outro lugar. Deu erro, volta ao
+  # que era.
+  def relinking(channel, token)
+    before = channel.slice(:webhook_url, :additional_attributes)
+    relink!(channel, token)
+    yield
+  rescue StandardError
+    channel.update!(before)
+    raise
   end
 
   private
+
+  def relink!(channel, token)
+    attrs = channel.additional_attributes.to_h.except(Waha::InboxProvisioner::PENDING_KEY)
+    link = { 'app_id' => attrs['app_id'].presence || new_app_id,
+             'phone_numbers_app_id' => attrs['phone_numbers_app_id'].presence || new_phone_numbers_app_id,
+             Waha::RichNative::Inbound::OWNER_KEY => AccessToken.find_by(token: token, owner_type: 'User')&.owner_id }
+    channel.update!(webhook_url: @config.callback_url(@phone, link['app_id']), additional_attributes: attrs.merge(link.compact))
+  end
 
   # IA: nome = telefone (automação depende). Humano: nome livre, telefone na sessão.
   def name
