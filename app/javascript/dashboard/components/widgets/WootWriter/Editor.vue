@@ -78,6 +78,7 @@ import { INBOX_TYPES } from 'dashboard/helper/inbox';
 import { trocarRegua } from 'dashboard/components-next/conversa-canal/email/reguaDoEditor';
 import {
   ESCREVER_OPCAO,
+  documentoComOpcao,
   respondeComOpcao,
   transacaoDaAssinaturaDeVolta,
   transacaoDaOpcao,
@@ -183,9 +184,18 @@ const editorMenuOptions = computed(() => {
 const createState = (content, placeholder, plugins = [], methods = {}) => {
   const schema = editorSchema.value;
   // Strip unsupported formatting before parsing to prevent "Token type not supported" errors
-  const sanitizedContent = stripUnsupportedFormatting(content, schema);
+  const ler = texto =>
+    new MessageMarkdownTransformer(schema).parse(
+      stripUnsupportedFormatting(texto, schema)
+    );
   return EditorState.create({
-    doc: new MessageMarkdownTransformer(schema).parse(sanitizedContent),
+    // #3327: a opção tocada continua igual ao título quando o rascunho reabre.
+    doc: documentoComOpcao({
+      conversa: props.conversationId,
+      texto: content,
+      schema,
+      ler,
+    }),
     plugins: buildEditor({
       schema,
       placeholder,

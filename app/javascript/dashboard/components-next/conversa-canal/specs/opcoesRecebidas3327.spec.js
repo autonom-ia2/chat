@@ -121,6 +121,7 @@ describe('opções recebidas na conversa (#3327)', () => {
       BUS_EVENTS.TOGGLE_REPLY_TO_MESSAGE,
       ESCREVER_OPCAO,
     ]);
+    expect(eventos[0][1]).toEqual({ responder: true });
     expect(eventos[1][1]).toEqual({ mensagem: 2, titulo: 'Trocar' });
     expect(
       Object.values(JSON.parse(Object.values({ ...localStorage })[0]))

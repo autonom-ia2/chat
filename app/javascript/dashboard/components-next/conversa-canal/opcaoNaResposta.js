@@ -39,6 +39,27 @@ const ehRespostaDe = (opcao, conversa, texto) =>
 export const respondeComOpcao = (conversa, texto) =>
   ehRespostaDe(guardada(conversa), conversa, texto);
 
+// O documento do editor para um texto que já estava na caixa (rascunho reaberto, gravador
+// fechado). O editor lê o texto como markdown e, nesta caixa, "1. Vendas" voltaria "Vendas":
+// a linha da opção entra como texto puro, e o resto é lido como sempre (`ler`).
+export const documentoComOpcao = ({ conversa, texto, schema, ler }) => {
+  if (!respondeComOpcao(conversa, texto)) return ler(texto);
+  const { titulo } = guardada(conversa);
+  const blocos = texto.split('\n\n');
+  const indice = blocos.findIndex(bloco => bloco.includes(titulo));
+  if (indice < 0) return ler(texto);
+
+  const lidos = partes => {
+    const trecho = partes.join('\n\n');
+    return trecho.trim() ? ler(trecho).content.content : [];
+  };
+  return schema.node('doc', null, [
+    ...lidos(blocos.slice(0, indice)),
+    schema.node('paragraph', null, schema.text(blocos[indice].trim())),
+    ...lidos(blocos.slice(indice + 1)),
+  ]);
+};
+
 const textoDoNo = no => MessageMarkdownSerializer.serialize(no);
 
 // Onde começa a assinatura no fim do documento (com o "--"), ou null. Pelos nós, sem ler o

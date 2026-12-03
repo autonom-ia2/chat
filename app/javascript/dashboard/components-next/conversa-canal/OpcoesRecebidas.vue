@@ -75,7 +75,7 @@ const escolher = async opcao => {
     conversationId.value,
     id.value
   );
-  emitter.emit(BUS_EVENTS.TOGGLE_REPLY_TO_MESSAGE);
+  emitter.emit(BUS_EVENTS.TOGGLE_REPLY_TO_MESSAGE, { responder: true });
   await nextTick();
   emitter.emit(ESCREVER_OPCAO, { mensagem: id.value, titulo: opcao.title });
 };
