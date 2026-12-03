@@ -218,13 +218,14 @@ RSpec.describe Conversations::MessageWindowService do
       end
 
       it 'keeps the window of a newer message and asks nothing else to the database', :aggregate_failures do
+        freeze_time
         travel_to(30.hours.ago) { janela.anotar!(conversation) }
         create(:message, account: conversation.account, inbox: instagram_inbox, conversation: conversation, created_at: 1.hour.ago)
         service = described_class.new(conversation.reload)
         conversation.inbox
         consultas = 0
         ActiveSupport::Notifications.subscribed(->(*) { consultas += 1 }, 'sql.active_record') do
-          expect(janela.ultima_abertura(conversation, nil)).to be_within(1.second).of(30.hours.ago)
+          expect(janela.ultima_abertura(conversation, nil)).to eq(30.hours.ago)
         end
         expect(consultas).to eq(0)
         expect(service.can_reply?).to be true
