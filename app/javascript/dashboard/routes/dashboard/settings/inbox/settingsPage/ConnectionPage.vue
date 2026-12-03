@@ -166,6 +166,9 @@ const readAnswer = data => {
   phone.value = data.phone;
   inboxPhone.value = data.inbox_phone;
   wrongPhone.value = Boolean(data.wrong_phone);
+  // Voltou a ver a caixa: o aviso de que o pedido falhou já não vale.
+  if (noAnswer.value && data.status !== 'unknown')
+    reconnectFailed.value = false;
   noAnswer.value = data.status === 'unknown';
   if (isExpired.value || data.status === 'awaiting_scan') {
     wasOut.value = true;
@@ -202,19 +205,24 @@ const poll = async () => {
 };
 
 const reconnect = async () => {
+  // Sem ver o estado, a caixa pode estar boa: o servidor confere antes e não desfaz o login dela.
+  const opcoes = noAnswer.value ? [{ onlyIfOut: true }] : [];
   isReconnecting.value = true;
   reconnectFailed.value = false;
   latestRequest += 1;
   try {
-    await api.reconnect(props.inbox.id);
+    await api.reconnect(props.inbox.id, ...opcoes);
+    noAnswer.value = false;
     setStatus('connecting');
     connectingSince.value = Date.now();
     wrongPhone.value = false;
     resetQr();
     startPolling();
     await poll();
-  } catch {
-    reconnectFailed.value = true;
+  } catch (error) {
+    // Ao membro, o servidor recusa a caixa que já está conectada: é só mostrar.
+    if (error?.response?.data?.error === 'already_connected') await poll();
+    else reconnectFailed.value = true;
   } finally {
     isReconnecting.value = false;
   }
@@ -451,9 +459,22 @@ onBeforeUnmount(() => {
         <p class="mb-0 text-base font-medium text-n-slate-12">
           {{ t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.SEM_RESPOSTA') }}
         </p>
-        <p class="max-w-md mb-0 text-sm text-n-slate-12">
+        <p
+          v-if="reconnectFailed"
+          role="alert"
+          class="max-w-md mb-0 text-sm font-medium text-n-ruby-11"
+        >
+          {{ t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.NAO_DEU') }}
+        </p>
+        <p v-else class="max-w-md mb-0 text-sm text-n-slate-12">
           {{ t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.SEM_RESPOSTA_AJUDA') }}
         </p>
+        <NextButton
+          :is-loading="isReconnecting"
+          class="min-h-11"
+          :label="t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.MOSTRAR_QR')"
+          @click="reconnect"
+        />
       </div>
 
       <div

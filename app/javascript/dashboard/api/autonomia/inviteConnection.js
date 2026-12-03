@@ -14,8 +14,12 @@ class AutonomiaInviteConnectionAPI extends ApiClient {
     return axios.get(`${this.url}/${inboxId}/connection`);
   }
 
-  reconnect(inboxId) {
-    return axios.post(`${this.url}/${inboxId}/reconnect`);
+  // `onlyIfOut`: a tela não conseguia ver o estado. O servidor não desfaz o login da caixa (#3390).
+  reconnect(inboxId, { onlyIfOut = false } = {}) {
+    return axios.post(
+      `${this.url}/${inboxId}/reconnect`,
+      onlyIfOut ? { only_if_out: true } : undefined
+    );
   }
 }
 
