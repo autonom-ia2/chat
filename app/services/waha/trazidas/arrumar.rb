@@ -16,7 +16,7 @@ class Waha::Trazidas::Arrumar
   def perform
     return unless @trazida.arrumando?
 
-    sem_resposta = conversas.each_slice(LOTE).sum { |ids| arrumar(ids) }
+    sem_resposta = @trazida.conversas_com_mensagens.each_slice(LOTE).sum { |ids| arrumar(ids) }
     Conversations::UnreadCounts::FilteredCountInvalidator.new(@trazida.account).conversation_changed!
     terminar(sem_resposta)
   end
@@ -32,19 +32,6 @@ class Waha::Trazidas::Arrumar
                         "trazidas=#{@trazida.trazidas} ja_existiam=#{@trazida.ja_existiam} falharam=#{@trazida.falharam} " \
                         "sem_resposta=#{sem_resposta}")
     end
-  end
-
-  # Um dia por vez, pela conta e pela data, que têm índice: a marca da importação não tem, e 90 dias de uma vez passariam do
-  # tempo do banco numa conta grande.
-  def conversas
-    dia = @trazida.periodo_inicio
-    ids = Set.new
-    while dia <= @trazida.periodo_fim
-      ids.merge(Message.unscoped.where(account_id: @trazida.account_id, inbox_id: @trazida.inbox_id, created_at: dia...(dia + 1.day))
-                       .importadas(@trazida.id).distinct.pluck(:conversation_id))
-      dia += 1.day
-    end
-    ids.sort
   end
 
   # Um lote por transação: com as linhas travadas, nada muda no meio, e o "antes" é gravado junto com a mudança. A linha da

@@ -259,12 +259,12 @@ RSpec.describe Waha::Trazidas::Arrumar, :aggregate_failures do
       expect(conversa.unread_incoming_messages.count).to eq(0)
     end
 
-    it 'com mensagem nova do cliente sem resposta, volta aberta e não lida' do
+    it 'com mensagem nova do cliente sem resposta, volta aberta, e só a nova fica não lida' do
       recebida('T2', hora: ontem)
       terminar(trazida)
 
       expect(conversa.reload.status).to eq('open')
-      expect(conversa.unread_incoming_messages.pluck(:source_id)).to include("false_#{chat}_T2")
+      expect(conversa.unread_incoming_messages.pluck(:source_id)).to contain_exactly("false_#{chat}_T2")
     end
   end
 

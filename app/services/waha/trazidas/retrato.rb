@@ -111,8 +111,9 @@ class Waha::Trazidas::Retrato
 
   def primeira_esperando
     resposta = falas.outgoing.reorder(created_at: :desc).first
-    esperando = resposta ? trazidas.incoming.where('messages.created_at > ?', resposta.created_at) : trazidas.incoming
-    esperando.reorder(:created_at, :id).first || trazidas.incoming.reorder(created_at: :desc, id: :desc).first
+    novas = trazidas.incoming.where('messages.id > ?', @arrumada_ate)
+    esperando = resposta ? novas.where('messages.created_at > ?', resposta.created_at) : novas
+    esperando.reorder(:created_at, :id).first || novas.reorder(created_at: :desc, id: :desc).first
   end
 
   # Na conversa que já esperava, uma resposta nossa trazida encerra a espera, e vale a próxima mensagem ao vivo depois dela.

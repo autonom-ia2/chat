@@ -6,8 +6,9 @@ class Waha::Trazidas::Fila
   SILENCIO = 30.minutes
   # Arrumar as conversas parou de andar: o processo caiu no meio. Pode rodar de novo.
   ARRUMANDO = 15.minutes
-  # Arrumar não dá certo: desiste, para não prender a fila das outras caixas. A pessoa vê que falhou e tenta de novo.
-  DESISTIR = 2.hours
+  # Arrumar não deu certo nem repetindo quatro vezes: desiste, para não prender a fila das outras caixas. A pessoa vê que falhou e pode
+  # continuar. O "antes" das conversas já arrumadas fica guardado.
+  DESISTIR = 1.hour
 
   def perform
     destravar
@@ -38,8 +39,8 @@ class Waha::Trazidas::Fila
   end
 
   def desistir(trazida)
-    trazida.with_lock { trazida.update!(situacao: :falhou, erro: 'nao_arrumou') if trazida.arrumando? }
-    Rails.logger.error("[waha][trazida] não arrumou trazida=#{trazida.id} inbox=#{trazida.inbox_id}")
+    desistiu = trazida.with_lock { trazida.arrumando? && trazida.update!(situacao: :falhou, erro: 'nao_arrumou') }
+    Rails.logger.error("[waha][trazida] não arrumou trazida=#{trazida.id} inbox=#{trazida.inbox_id}") if desistiu
   end
 
   # A caixa caiu de novo enquanto esperava: fica na fila até voltar, sem segurar as outras.

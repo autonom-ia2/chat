@@ -9,11 +9,13 @@ class ConversationMonitors::Scan < ApplicationRecord
   def population
     conversations = monitor.account.conversations
     range = started_at...ended_at
-    return conversations.where(created_at: range) if kind == 'initial'
+    # Fork (#3326): a conversation born from a history import does not count as created in the period.
+    created = conversations.nao_nasceu_da_trazida.where(created_at: range)
+    return created if kind == 'initial'
 
     messages = monitor.account.messages.sem_importadas.where(message_type: [:incoming, :outgoing], private: false, created_at: range)
                       .select(:conversation_id)
-    conversations.where(created_at: range).or(conversations.where(id: messages))
+    created.or(conversations.where(id: messages))
   end
 
   def collecting?

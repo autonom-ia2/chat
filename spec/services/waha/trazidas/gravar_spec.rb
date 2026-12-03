@@ -134,6 +134,19 @@ RSpec.describe Waha::Trazidas::Gravar, :aggregate_failures do
     expect(trazida.reload).to have_attributes(trazidas: 1, ja_existiam: 1)
   end
 
+  it 'o arquivo grande demais não sobe: a mensagem entra com o aviso, ou com a legenda' do
+    stub_const('Waha::Trazidas::Pacote::MAIOR_ARQUIVO', 1.kilobyte)
+    foto = -> { [Rack::Test::UploadedFile.new(Rails.root.join('spec/assets/avatar.png'), 'image/png')] }
+
+    mensagens = [nil, 'A foto do carro'].map.with_index do |legenda, i|
+      gravar(trazida, do_historico("B#{i}", hora: ontem, texto: legenda), arquivos: foto.call).mensagem
+    end
+
+    expect(mensagens.map(&:content)).to eq([Waha::RichNative::Inbound::MediaFailed.notice(account, 'image'), 'A foto do carro'])
+    expect(mensagens.flat_map(&:attachments)).to be_empty
+    expect(trazida.reload).to have_attributes(trazidas: 2, sem_arquivo: 2, falharam: 0)
+  end
+
   it 'reação, edição, voto e ligação do histórico não mexem em outra mensagem' do
     original = gravar(trazida, do_historico('X1', hora: ontem)).mensagem
     antes = original.reload.attributes

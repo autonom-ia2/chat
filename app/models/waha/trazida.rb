@@ -92,6 +92,19 @@ class Waha::Trazida < ApplicationRecord
     comecou_em.to_i
   end
 
+  # Os ids das conversas que têm mensagem desta importação. Um dia por vez, pela conta e pela data, que têm índice: a marca da
+  # importação não tem, e 90 dias de uma vez passariam do tempo do banco numa conta grande.
+  def conversas_com_mensagens
+    ids = Set.new
+    dia = periodo_inicio
+    while dia <= periodo_fim
+      ids.merge(Message.unscoped.where(account_id: account_id, inbox_id: inbox_id, created_at: dia...(dia + 1.day))
+                       .importadas(id).distinct.pluck(:conversation_id))
+      dia += 1.day
+    end
+    ids.sort
+  end
+
   def no_periodo?(data)
     data.between?(periodo_inicio, periodo_fim)
   end

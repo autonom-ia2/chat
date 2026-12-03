@@ -53,7 +53,9 @@ RSpec.describe 'Leitores da última mensagem, depois de uma importação' do # r
     end
 
     it 'três dias depois, o follow-up automático não começa em quem só tem histórico' do
-      card.pipeline.update!(metadata: { 'ai' => { 'auto_followup' => { 'enabled' => true, 'intervals_hours' => [20] } } })
+      canal.enable_whatsapp_api_campaigns!
+      ligado = { 'enabled' => true, 'intervals_hours' => [20, 72], 'max_touches' => 2, 'quiet_hours' => { 'start' => 0, 'end' => 24 } }
+      card.pipeline.update!(metadata: { 'ai' => { 'auto_followup' => ligado } })
       so_historico = conversa_da_caixa(contato_da_caixa(quem: '5511900000077@c.us'))
       4.times do |i|
         gravar(trazida, do_historico("N#{i}", hora: ontem + i.minutes, quem: '5511900000077@c.us', nossa: i.odd?))
@@ -62,7 +64,11 @@ RSpec.describe 'Leitores da última mensagem, depois de uma importação' do # r
       terminar(trazida)
 
       travel_to(agora + 3.days)
-      expect { Crm::FollowUps::AutoFollowupPlanner.new(pipeline: card.pipeline).perform }.not_to change(Crm::FollowUp, :count)
+      expect(Crm::FollowUps::AutoFollowupPlanner.new(pipeline: card.pipeline).perform).to eq(0)
+
+      # A mesma troca, ao vivo, começa o follow-up.
+      4.times { |i| ao_vivo(so_historico, i.odd? ? :outgoing : :incoming, hora: agora + i.minutes) }
+      expect(Crm::FollowUps::AutoFollowupPlanner.new(pipeline: card.pipeline).perform).to eq(1)
     end
 
     it 'o resumo pago da conversa não é refeito por causa do histórico' do

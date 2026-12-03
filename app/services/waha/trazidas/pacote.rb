@@ -6,7 +6,13 @@
 #
 # `id` é o do WhatsApp por extenso ("true_<chat>_<id>"), e `sent_at`, a hora dela em segundos.
 class Waha::Trazidas::Pacote
+  include ::FileTypeHelper
+
   class Ilegivel < StandardError; end
+
+  # O arquivo sobe dentro do pedido, que tem 15 segundos e ocupa uma das poucas linhas do servidor web. O conector recebe este
+  # limite e nem manda o maior. Se mandar, a mensagem entra com o aviso no lugar dele.
+  MAIOR_ARQUIVO = 40.megabytes
 
   # Do que o conector acrescenta ao vivo, só o que descreve a própria mensagem. Reação, edição, voto, apagada e ligação mudam
   # outra mensagem, e a visualização única que abriu depois mexe no aviso antigo.
@@ -27,7 +33,7 @@ class Waha::Trazidas::Pacote
     raise Ilegivel unless @dados.is_a?(Hash)
 
     @dados = @dados.deep_stringify_keys
-    @arquivos = Array(arquivos).compact_blank
+    @grandes, @arquivos = Array(arquivos).compact_blank.partition { |arquivo| arquivo.size > MAIOR_ARQUIVO }
   rescue JSON::ParserError
     raise Ilegivel
   end
@@ -38,7 +44,7 @@ class Waha::Trazidas::Pacote
   def status = STATUS.include?(@dados['status']) ? @dados['status'] : 'delivered'
   def data = @data ||= Time.zone.at(Integer(@dados['sent_at'].to_s, 10, exception: false) || 0)
   def citacao = hash_de('quote').presence
-  def arquivo_que_faltou = hash_de('media_missing').presence
+  def arquivo_que_faltou = hash_de('media_missing').presence || grande_demais
   def contato = hash_de('contact')
   def chat_id = contato['chat_id'].to_s
   def identificada? = id.present? && chat_id.present?
@@ -76,6 +82,10 @@ class Waha::Trazidas::Pacote
   end
 
   private
+
+  def grande_demais
+    { 'kind' => file_type(@grandes.first.content_type).to_s, 'caption' => texto } if @grandes.any?
+  end
 
   def hash_de(chave)
     @dados[chave].is_a?(Hash) ? @dados[chave] : {}

@@ -86,6 +86,36 @@ RSpec.describe Waha::Trazidas::Desfazer, :aggregate_failures do
     expect(account.contacts.where(id: [editado, etiquetado, herdou]).count).to eq(3)
   end
 
+  it 'a importação que não chegou a ser arrumada também sai inteira' do
+    conversa = conversa_antiga
+    antes = Waha::Trazidas::Retrato.de(conversa.reload)
+    gravar(trazida, do_historico('J1', hora: ontem))
+    gravar(trazida, do_historico('J2', hora: ontem, quem: novo))
+    trazidas = Message.importadas(trazida.id).pluck(:id)
+    trazida.reload.update!(situacao: :falhou, desfecho: 'pronta', erro: 'nao_arrumou')
+
+    expect(described_class.new(trazida).perform).to eq(mensagens: 2, conversas_apagadas: 1, contatos_apagados: 1)
+
+    expect(Waha::Trazidas::Retrato.de(conversa.reload)).to eq(antes)
+    expect(caixa.conversations.reload).to contain_exactly(conversa)
+    expect(pedidos.select { |pedido| pedido[:event] == 'c2y_history_forget' }.flat_map { |pedido| pedido[:message_ids] }).to match_array(trazidas)
+    expect(trazida.reload.situacao).to eq('desfeita')
+  end
+
+  it 'arrumada só em parte: devolve a que mudou, e a outra só perde as mensagens' do
+    conversa = conversa_antiga
+    outra = travel_to(caiu - 1.day) { conversa_da_caixa(contato_da_caixa(quem: novo), status: :resolved) }
+    antes = [conversa, outra].map { |cada| Waha::Trazidas::Retrato.de(cada.reload) }
+    gravar(trazida, do_historico('K1', hora: ontem))
+    gravar(trazida, do_historico('K2', hora: ontem, quem: novo))
+    terminar(trazida)
+    Waha::Trazidas::Retrato.gravar!(outra.reload, antes.last)
+    trazida.update!(situacao: :falhou, erro: 'nao_arrumou', conversas: trazida.conversas.slice(conversa.id.to_s))
+
+    expect(described_class.new(trazida).perform).to eq(mensagens: 2, conversas_devolvidas: 1)
+    expect([conversa, outra].map { |cada| Waha::Trazidas::Retrato.de(cada.reload) }).to eq(antes)
+  end
+
   it 'em andamento, não desfaz; se o conector não responde, nada é apagado' do
     gravar(trazida, do_historico('D1', hora: ontem))
     expect { described_class.new(trazida.reload).perform }.to raise_error(described_class::EmAndamento)

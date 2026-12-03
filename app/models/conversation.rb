@@ -110,6 +110,7 @@ class Conversation < ApplicationRecord
     where("conversations.additional_attributes ->> 'trazida_quieta_ate' IS DISTINCT FROM " \
           'FLOOR(EXTRACT(EPOCH FROM conversations.last_activity_at))::bigint::text')
   }
+  scope :nao_nasceu_da_trazida, -> { where("conversations.additional_attributes ->> 'trazida_id' IS NULL") }
   scope :resolvable_not_waiting, lambda { |auto_resolve_after|
     return none if auto_resolve_after.to_i.zero?
 

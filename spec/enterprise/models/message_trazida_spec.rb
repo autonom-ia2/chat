@@ -83,9 +83,14 @@ RSpec.describe 'Mensagem trazida do histórico', :aggregate_failures do # ruboco
     monitor = create(:conversation_monitor, account: account, created_at: agora - 3.days)
     leitura = monitor.scans.build(kind: 'catch_up', started_at: agora - 2.days, ended_at: agora, collection_version: monitor.collection_version)
 
+    nova = gravar(trazida, do_historico('S2', hora: ontem, quem: '5511900000055@c.us')).mensagem.conversation
+    inicial = monitor.scans.build(kind: 'initial', started_at: agora - 2.days, ended_at: agora, collection_version: monitor.collection_version)
+
     expect(leitura.population).to be_empty
+    expect(inicial.population).to be_empty
     ao_vivo(antiga, :incoming, hora: agora - 1.hour)
-    expect(leitura.population).to contain_exactly(antiga)
+    ao_vivo(nova, :incoming, hora: agora - 1.hour)
+    expect(leitura.population).to contain_exactly(antiga, nova)
   end
 
   it 'a conversa que a importação abriu não ocupa o limite do atendente' do
@@ -96,22 +101,34 @@ RSpec.describe 'Mensagem trazida do histórico', :aggregate_failures do # ruboco
     terminar(trazida)
 
     expect(conversa.reload).to have_attributes(status: 'open', assignee_id: atendente.id)
+    politica = create(:agent_capacity_policy, account: account)
+    create(:inbox_capacity_limit, agent_capacity_policy: politica, inbox: caixa, conversation_limit: 1)
+    atendente.account_users.find_by!(account: account).update!(agent_capacity_policy: politica)
+    tem_vaga = -> { Enterprise::AutoAssignment::CapacityService.new.agent_has_capacity?(atendente, caixa) }
+
     expect(caixa.send(:get_agent_ids_over_assignment_limit, 1)).to eq([])
+    expect(tem_vaga.call).to be(true)
     ao_vivo(conversa, :incoming, hora: agora)
     expect(caixa.send(:get_agent_ids_over_assignment_limit, 1)).to eq([atendente.id])
+    expect(tem_vaga.call).to be(false)
   end
 
-  it 'três dias depois, o prazo de atendimento já cumprido não vira atraso' do
+  it 'três dias depois, a mensagem antiga do cliente não estoura o prazo de resposta' do
     account.enable_features!('sla')
-    politica = create(:sla_policy, account: account)
-    conversa = travel_to(caiu - 1.day) { conversa_da_caixa }
-    conversa.update_columns(status: :resolved, waiting_since: nil, last_activity_at: caiu - 1.day, sla_policy_id: politica.id) # rubocop:disable Rails/SkipsModelValidations
-    create(:applied_sla, account: account, conversation: conversa, sla_policy: politica, sla_status: 'hit')
+    politica = create(:sla_policy, account: account, first_response_time_threshold: nil, resolution_time_threshold: nil)
+    conversa = travel_to(caiu - 1.day) { conversa_da_caixa(status: :open) }
+    conversa.update_columns(sla_policy_id: politica.id, first_reply_created_at: caiu - 1.day, waiting_since: nil) # rubocop:disable Rails/SkipsModelValidations
+    create(:applied_sla, account: account, conversation: conversa, sla_policy: politica)
     gravar(trazida, do_historico('Y1', hora: ontem))
     terminar(trazida)
-    expect(conversa.reload.status).to eq('open')
+    do_prazo = [Sla::ProcessAccountAppliedSlasJob, Sla::ProcessAppliedSlaJob]
+    prazos = -> { perform_enqueued_jobs(only: do_prazo) { Sla::TriggerSlasForAccountsJob.perform_now } }
 
     travel_to(agora + 3.days)
-    expect { perform_enqueued_jobs { Sla::TriggerSlasForAccountsJob.perform_now } }.not_to change(SlaEvent, :count)
+    expect(&prazos).not_to change(SlaEvent, :count)
+
+    # Com a espera dela, estouraria.
+    conversa.update_columns(waiting_since: ontem) # rubocop:disable Rails/SkipsModelValidations
+    expect(&prazos).to change(SlaEvent, :count).by(1)
   end
 end

@@ -54,7 +54,7 @@ class Waha::Trazidas::Gravar
   def completar(blob, arquivo)
     return if blob.nil? || arquivo.nil? || blob.service.exist?(blob.key)
 
-    blob.service.upload(blob.key, arquivo.tempfile, checksum: blob.checksum)
+    blob.upload_without_unfurling(arquivo.tempfile)
   end
 
   def motivo_da_recusa
