@@ -37,8 +37,7 @@ module Waha
         'created_newest'
       end
 
-      # Começo do texto que o conector reserva para operações internas (Waha::OperacaoInterna). Mesmo nome de ENV, mesmo
-      # padrão e mesma regra do motor (ausente ou vazia = o padrão): quem mudar lá muda aqui também.
+      # Prefixo das operações internas (Waha::OperacaoInterna). Mesma ENV e mesmo padrão do motor: os dois mudam juntos.
       def internal_prefix
         prefix = ENV.fetch('WAHA_CHATWOOT_COMMAND_PREFIX', '')
         prefix.empty? ? DEFAULT_INTERNAL_PREFIX : prefix

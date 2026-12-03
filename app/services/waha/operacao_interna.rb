@@ -1,18 +1,17 @@
-# #3325 — As operações internas do conector do WAHA: o que ele lê como pedido de serviço, e não como mensagem ao cliente.
-#
-# Porta única para o nosso servidor pedir uma:
+# #3325 — As operações internas do conector do WAHA, com uma porta única para o nosso servidor pedir uma:
 #
 #   Waha::OperacaoInterna.pedir!(conversation: conversa, operacao: 'texto da operação, sem o prefixo') # => Message
 #
 # A conversa diz a caixa e o alcance (a de um contato, ou a "Integração WhatsApp" para a caixa inteira). A mensagem nasce
 # junto com a autorização, que fica no Redis pelo id dela, fora da mensagem: nenhum parâmetro de API a escreve. Vale para
-# um envio. Reenviar a mensagem não repete a operação: quem quer de novo chama `pedir!`.
-# Quem confere é o Waha::VerificacaoDeOrigem.
+# um envio só. Reenviar a mensagem não repete a operação: quem quer de novo, ou quer tentar depois de uma falha, chama
+# `pedir!` outra vez. Quem confere é o Waha::VerificacaoDeOrigem.
 module Waha::OperacaoInterna
   ENVIO = 'message_created'.freeze
-  EVENTOS = [ENVIO, 'message_updated'].freeze
-  # Onde o conector lê o chat do contato (src/apps/chatwoot/client/ids.ts, WAHA 2026.9.2).
+  ATUALIZACAO = 'message_updated'.freeze
   CHAVES_DO_CHAT = %w[waha_whatsapp_chat_id waha_whatsapp_jid waha_whatsapp_lid].freeze
+  # O que o conector lê como "não" numa marca. Todo o resto é "sim", inclusive texto, lista e objeto vazio.
+  FALSOS = [nil, false, 0, ''].freeze
   VALIDADE = 1.day
 
   module_function
@@ -33,21 +32,31 @@ module Waha::OperacaoInterna
     ::Redis::Alfred.exists?(chave(message_id))
   end
 
-  # O conector leria este webhook como operação interna? A mesma leitura dele (chatwoot.webhook.controller.ts), feita só
-  # no payload, que é o que ele recebe. `== true` é o valor que o conector e o painel gravam nas duas marcas.
-  def operacao?(dados)
-    return false unless EVENTOS.include?(dados[:event])
+  # Verdadeiro uma vez só por mensagem autorizada, mesmo que o job rode de novo.
+  def usar_autorizacao(message_id)
+    autorizada?(message_id) && ::Redis::Alfred.set("#{chave(message_id)}:usada", '1', nx: true, ex: VALIDADE)
+  end
 
-    apagada = dados.dig(:content_attributes, :deleted) == true
-    return false if ignorada_pelo_conector?(dados, apagada)
+  # O webhook leva uma operação interna? A mesma leitura do conector, feita no payload, que é o que ele recebe.
+  def operacao?(dados)
+    apagada = sim?(dados.dig(:content_attributes, :deleted))
+    return false if !evento_lido?(dados) || descartada?(dados, apagada)
 
     conversa_tecnica?(dados) || (!apagada && dados[:content].to_s.start_with?(Waha::Config.internal_prefix))
   end
 
   # Recebida, nota interna e o que já saiu pelo celular.
-  def ignorada_pelo_conector?(dados, apagada)
+  def descartada?(dados, apagada)
     dados[:message_type].to_s == 'incoming' || dados[:private] ||
-      (dados.dig(:content_attributes, :external_echo) == true && !apagada)
+      (sim?(dados.dig(:content_attributes, :external_echo)) && !apagada)
+  end
+
+  # Da atualização, o conector só lê a que traz `external_error`, nulo ou preenchido.
+  def evento_lido?(dados)
+    return dados[:event] == ENVIO unless dados[:event] == ATUALIZACAO
+
+    atributos = dados[:content_attributes] || {}
+    atributos.key?(:external_error) && (atributos[:external_error].nil? || sim?(atributos[:external_error]))
   end
 
   def conversa_tecnica?(dados)
@@ -55,6 +64,10 @@ module Waha::OperacaoInterna
     return false if contato.blank?
 
     [contato[:identifier], *contato[:custom_attributes].to_h.values_at(*CHAVES_DO_CHAT)].include?(Waha::IntegracaoDoConector::IDENTIFIER)
+  end
+
+  def sim?(valor)
+    FALSOS.exclude?(valor)
   end
 
   def chave(message_id)

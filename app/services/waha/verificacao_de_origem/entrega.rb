@@ -10,11 +10,21 @@ class Waha::VerificacaoDeOrigem::Entrega
   end
 
   def liberada?
-    return true unless Waha::OperacaoInterna.operacao?(@dados) && vai_ao_conector?
-    return true if envio? && autorizada?
+    return true unless operacao_ao_conector?
+    return true if envio? && Waha::OperacaoInterna.usar_autorizacao(@dados[:id])
 
     recusar
     false
+  end
+
+  def operacao_ao_conector?
+    Waha::OperacaoInterna.operacao?(@dados) && vai_ao_conector?
+  end
+
+  def motivo(account)
+    nome = Waha::OperacaoInterna.conversa_tecnica?(@dados) ? 'conversa_tecnica' : 'texto_reservado'
+    chave = "waha.verificacao_de_origem.#{nome}"
+    I18n.t(chave, locale: account.locale, default: I18n.t(chave))
   end
 
   private
@@ -43,28 +53,22 @@ class Waha::VerificacaoDeOrigem::Entrega
     @da_caixa && @dados[:event] == Waha::OperacaoInterna::ENVIO
   end
 
-  def autorizada?
-    Waha::OperacaoInterna.autorizada?(@dados[:id])
-  end
-
-  # Só os ids no log, nunca o texto.
+  # Só os ids no log, nunca o texto. A autorizada que volta aqui (recibo, job repetido) já foi entregue: fica como está.
   def recusar
     Rails.logger.warn("[waha][verificacao_de_origem] recusada message=#{@dados[:id]} event=#{@dados[:event]}")
-    return if !@da_caixa || autorizada?
+    return if !@da_caixa || Waha::OperacaoInterna.autorizada?(@dados[:id])
 
     message = Message.find_by(id: @dados[:id])
-    Messages::StatusUpdateService.new(message, 'failed', motivo(message)).perform if message && a_marcar?(message)
+    return unless message && a_marcar?(message)
+
+    Messages::StatusUpdateService.new(message, 'failed', motivo(message.account)).perform
   end
 
-  # No envio, sempre. Na atualização, só a que está como enviada (o reenvio volta para ela): a que já falhou fica com o
-  # motivo que tem, sem novo evento; a entregue, a lida e a apagada ficam como estão.
+  # No envio, sempre. Na atualização, só a que está como enviada sem ter saído: a que já falhou fica com o motivo que tem,
+  # sem novo evento; a entregue, a lida, a apagada e a editada (que saiu com o texto anterior) ficam como estão.
   def a_marcar?(message)
-    envio? ? !message.failed? : message.sent? && !message.deleted
-  end
+    return !message.failed? if envio?
 
-  def motivo(message)
-    nome = Waha::OperacaoInterna.conversa_tecnica?(@dados) ? 'conversa_tecnica' : 'texto_reservado'
-    chave = "waha.verificacao_de_origem.#{nome}"
-    I18n.t(chave, locale: message.account.locale, default: I18n.t(chave))
+    message.sent? && !message.deleted && message.content_attributes[Waha::RichNative::Edits::HISTORY_KEY].blank?
   end
 end

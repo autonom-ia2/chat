@@ -97,8 +97,28 @@ describe Waha::VerificacaoDeOrigem do
     end
   end
 
+  it 'anexo com legenda segue a mesma regra' do
+    entregar do
+      [comum, reservado].each do |legenda|
+        create(:message, :with_attachment, message_type: :outgoing, account: account, inbox: caixa, conversation: conversa, content: legenda)
+      end
+    end
+
+    expect(textos_que_sairam).to eq([comum])
+    expect(ultima).to have_attributes(status: 'failed', external_error: motivo_do_texto)
+  end
+
+  it 'vale o texto que sai no webhook, e não só o gravado' do
+    message = construir(atendente, comum)
+    payload = message.webhook_data.merge(event: 'message_created', content: reservado)
+    WebhookJob.perform_now(canal.webhook_url, payload, :api_inbox_webhook)
+
+    expect(mensagens_que_sairam).to eq([])
+    expect(message.reload).to be_failed
+  end
+
   describe 'pela API', type: :request do
-    it 'a mensagem comum sai e o texto reservado não, com qualquer atributo no pedido' do
+    it 'segue a mesma regra' do
       entregar do
         api(:post, "conversations/#{conversa.display_id}/messages", content: comum)
         api(:post, "conversations/#{conversa.display_id}/messages",
@@ -120,14 +140,40 @@ describe Waha::VerificacaoDeOrigem do
       expect(ultima(contato.conversations.sole)).to have_attributes(status: 'failed', external_error: motivo_do_texto)
     end
 
-    it 'o reenvio da recusada é recusado de novo, e a mensagem volta a aparecer como não enviada' do
+    def reenviar(message)
+      entregar { api(:post, "conversations/#{conversa.display_id}/messages/#{message.id}/retry") }
+    end
+
+    it 'o reenvio da recusada responde com o motivo, e ela continua como não enviada' do
       entregar { construir(atendente, reservado) }
       message = ultima
-      entregar { api(:post, "conversations/#{conversa.display_id}/messages/#{message.id}/retry") }
+      reenviar(message)
+
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(response.parsed_body['error']).to eq(motivo_do_texto)
+      expect(message.reload).to have_attributes(status: 'failed', external_error: motivo_do_texto)
+      expect(mensagens_que_sairam).to eq([])
+    end
+
+    it 'o reenvio do pedido do servidor que falhou não o mostra como enviado' do
+      message = nil
+      entregar { message = Waha::OperacaoInterna.pedir!(conversation: conversa, operacao: 'exemplo') }
+      Messages::StatusUpdateService.new(message, 'failed', 'motor fora do ar').perform
+      reenviar(message)
+
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(message.reload).to have_attributes(status: 'failed', external_error: 'motor fora do ar')
+      expect(textos_que_sairam).to eq([reservado])
+    end
+
+    it 'o reenvio da mensagem comum segue como hoje' do
+      message = construir(atendente, comum)
+      Messages::StatusUpdateService.new(message, 'failed', 'erro do canal').perform
+      reenviar(message)
 
       expect(response).to have_http_status(:success)
-      expect(textos_que_sairam('message_updated')).to eq([])
-      expect(message.reload).to have_attributes(status: 'failed', external_error: motivo_do_texto)
+      expect(message.reload).to be_sent
+      expect(textos_que_sairam('message_updated')).to include(comum)
     end
 
     it 'a atualização de estado pela API também é verificada, e a da mensagem comum segue igual' do
@@ -177,9 +223,62 @@ describe Waha::VerificacaoDeOrigem do
 
     it 'apagar uma mensagem antiga dela não a transforma em falha' do
       antiga = construir(atendente, comum, conversa_alvo: conversa_tecnica)
-      entregar { antiga.update!(content: 'apagada', content_attributes: { deleted: true }) }
+      entregar { antiga.update!(content: 'apagada', content_attributes: { deleted: true, external_error: nil }) }
 
       expect(antiga.reload).to be_sent
+      expect(mensagens_que_sairam).to eq([])
+    end
+  end
+
+  # As marcas do payload, lidas como o conector as lê: só estes valores são "não".
+  describe 'valor das marcas' do
+    falsos = [nil, false, 0, '']
+    verdadeiros = [true, 1, 'true', 'false', '0', [], {}]
+
+    def verificar(contato: nil, **atributos)
+      Waha::OperacaoInterna.operacao?({ event: 'message_created', message_type: 'outgoing', private: false, content: reservado,
+                                        content_attributes: atributos, conversation: { meta: { sender: contato } } }.with_indifferent_access)
+    end
+
+    it 'eco do celular' do
+      expect(falsos.map { |valor| verificar(external_echo: valor) }).to all(be(true))
+      expect(verdadeiros.map { |valor| verificar(external_echo: valor) }).to all(be(false))
+    end
+
+    it 'apagada, na conversa de um contato' do
+      expect(falsos.map { |valor| verificar(deleted: valor) }).to all(be(true))
+      expect(verdadeiros.map { |valor| verificar(deleted: valor) }).to all(be(false))
+    end
+
+    it 'eco e apagada juntos, na conversa técnica' do
+      contato = { identifier: Waha::IntegracaoDoConector::IDENTIFIER }
+
+      expect(falsos.map { |valor| verificar(contato: contato, external_echo: true, deleted: valor) }).to all(be(false))
+      expect(verdadeiros.map { |valor| verificar(contato: contato, external_echo: true, deleted: valor) }).to all(be(true))
+    end
+  end
+
+  describe 'atualização' do
+    def verificar(atributos)
+      Waha::OperacaoInterna.operacao?({ event: 'message_updated', message_type: 'outgoing', private: false, content: reservado,
+                                        content_attributes: atributos }.with_indifferent_access)
+    end
+
+    it 'vale a que traz o erro de envio, nulo ou preenchido, e nenhuma outra' do
+      expect([{ external_error: nil }, { external_error: 'erro' }].map { |atributos| verificar(atributos) }).to all(be(true))
+      expect([nil, {}, { translations: { pt: 'x' } }, { external_error: '' }].map { |atributos| verificar(atributos) }).to all(be(false))
+    end
+
+    it 'a editada, que já saiu com o texto anterior, não leva o texto novo como envio nem vira falha' do
+      message = construir(atendente, comum)
+      entregar do
+        Waha::RichNative::Edits.apply!(message, content: reservado, author: Waha::RichNative::Edits.user_author(atendente.id))
+        Messages::StatusUpdateService.new(message, 'sent').perform
+      end
+      com_erro = mensagens_que_sairam.select { |saida| saida[:payload][:content_attributes].with_indifferent_access.key?(:external_error) }
+
+      expect(com_erro).to eq([])
+      expect(message.reload).to have_attributes(status: 'sent', content: reservado)
     end
   end
 
@@ -196,7 +295,7 @@ describe Waha::VerificacaoDeOrigem do
     end
 
     it 'só vale o começo exato do texto' do
-      parecidos = [" #{reservado}", reservado.upcase, "veja #{reservado}"]
+      parecidos = [" #{reservado}", "\n#{reservado}", reservado.upcase, "veja #{reservado}"]
       entregar { parecidos.each { |texto| construir(atendente, texto) } }
 
       expect(textos_que_sairam).to eq(parecidos)
@@ -205,7 +304,7 @@ describe Waha::VerificacaoDeOrigem do
     it 'a entregue ou lida não vira falha quando é atualizada, e a atualização não sai' do
       message = construir(atendente, comum)
       message.update!(content: reservado, status: :delivered)
-      entregar { message.update!(status: :read) }
+      entregar { Messages::StatusUpdateService.new(message, 'read').perform }
 
       expect(message.reload).to be_read
       expect(textos_que_sairam('message_updated')).to eq([])
@@ -284,6 +383,15 @@ describe Waha::VerificacaoDeOrigem do
       expect(ultima(conversa_tecnica)).to be_failed
     end
 
+    it 'vale uma vez, mesmo que o job rode de novo' do
+      message = pedir
+      payload = message.webhook_data.merge(event: 'message_created')
+      2.times { WebhookJob.perform_now(canal.webhook_url, payload, :api_inbox_webhook) }
+
+      expect(textos_que_sairam).to eq([reservado])
+      expect(message.reload).to be_sent
+    end
+
     it 'só existe em caixa WAHA' do
       alvo = create(:conversation, account: account)
 
@@ -301,8 +409,9 @@ describe Waha::VerificacaoDeOrigem do
     end
 
     it 'a recusada não chega ao salvamento do contato nem à leitura da conversa' do
+      payload = construir(atendente, reservado).webhook_data.merge(event: 'message_created')
       allow(Waha::AntesDoEnvio).to receive(:em_ordem).and_call_original
-      entregar { construir(atendente, reservado) }
+      WebhookJob.perform_now(canal.webhook_url, payload, :api_inbox_webhook)
 
       expect(Waha::AntesDoEnvio).not_to have_received(:em_ordem)
     end
