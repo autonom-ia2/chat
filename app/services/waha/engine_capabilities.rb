@@ -9,7 +9,8 @@
 # `options` só conta com `list_reply: true` (o conector devolve a escolha do cliente em `waha_list_reply`).
 # c2y-rich-2 (fase 3) acrescenta `poll` (só com `poll_vote: true`) e as ações `reactions: true` / `edit: true`, lidas por
 # `actions` (reagir e editar pelo painel).
-# `device_read: true` é um aviso do conector, lido por `signals`: a leitura feita no celular (#2246).
+# `device_read: true` e `history_import: true` são do conector, lidos por `signals`: ele avisa a leitura feita no celular
+# (#2246) e entrega o histórico do período desconectado (#3326).
 #
 # NADA aqui faz HTTP na criação de mensagem nem na lista de conversas: `types` só LÊ o cache. Quem consulta o motor é
 # o Waha::EngineCapabilitiesRefreshJob (cron a cada 5 min), que grava o resultado por CACHE_TTL (10 min: cobre duas
@@ -124,8 +125,8 @@ module Waha::EngineCapabilities
     "waha/engine_capabilities/actions/#{engine}"
   end
 
-  # O que o conector avisa por conta própria. Não é ação de quem atende, por isso fica fora de `actions`, que a tela lê.
-  SIGNALS = %w[device_read].freeze
+  # O que o conector faz por conta própria. Não é ação de quem atende, por isso fica fora de `actions`, que a tela lê.
+  SIGNALS = %w[device_read history_import].freeze
 
   def declared_signals(body)
     autonomia = autonomia_block(body)

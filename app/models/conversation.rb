@@ -104,15 +104,21 @@ class Conversation < ApplicationRecord
     order(unread_messages_count_arel.desc).sort_on_last_activity_at('desc')
   }
   scope :unattended, -> { where(first_reply_created_at: nil).or(where.not(waiting_since: nil)) }
+  # #3326: sem as que a importação do histórico deixou abertas e em que ninguém falou depois. Fechar sozinha mandaria a
+  # mensagem de encerramento a um cliente de semanas atrás, e distribuir avisaria a equipe.
+  scope :fora_da_trazida, lambda {
+    where("conversations.additional_attributes ->> 'trazida_quieta_ate' IS DISTINCT FROM " \
+          'FLOOR(EXTRACT(EPOCH FROM conversations.last_activity_at))::bigint::text')
+  }
   scope :resolvable_not_waiting, lambda { |auto_resolve_after|
     return none if auto_resolve_after.to_i.zero?
 
-    open.where('last_activity_at < ? AND waiting_since IS NULL', Time.now.utc - auto_resolve_after.minutes)
+    open.fora_da_trazida.where('last_activity_at < ? AND waiting_since IS NULL', Time.now.utc - auto_resolve_after.minutes)
   }
   scope :resolvable_all, lambda { |auto_resolve_after|
     return none if auto_resolve_after.to_i.zero?
 
-    open.where('last_activity_at < ?', Time.now.utc - auto_resolve_after.minutes)
+    open.fora_da_trazida.where('last_activity_at < ?', Time.now.utc - auto_resolve_after.minutes)
   }
 
   scope :last_user_message_at, lambda {
@@ -283,6 +289,11 @@ class Conversation < ApplicationRecord
     dispatcher_dispatch(CONVERSATION_UPDATED, previous_changes)
   end
 
+  # #3326: criada pela importação do histórico (Waha::Trazidas::Gravar). Nasce calada: sem robô, sem espera e sem rodízio.
+  def nasceu_da_trazida?
+    additional_attributes.to_h[Waha::Trazida::CHAVE].present?
+  end
+
   def waha_single_conversation?
     inbox.lock_to_single_conversation? && inbox.channel.is_a?(Channel::Api) && inbox.channel.waha_provider?
   end
@@ -329,7 +340,7 @@ class Conversation < ApplicationRecord
   end
 
   def ensure_waiting_since
-    self.waiting_since = created_at
+    self.waiting_since = created_at unless nasceu_da_trazida?
   end
 
   def validate_additional_attributes
@@ -343,6 +354,8 @@ class Conversation < ApplicationRecord
   end
 
   def determine_conversation_status
+    return if nasceu_da_trazida?
+
     self.status = :resolved and return if contact.blocked?
 
     return handle_campaign_status if campaign.present?

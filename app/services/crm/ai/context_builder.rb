@@ -217,6 +217,7 @@ module Crm
                .where(sender_type: 'User').or(Message.where(conversation_id: conversation_ids, account_id: @card.account_id,
                                                             private: false, sender_type: nil))
                .outgoing
+               .sem_importadas
                .where('messages.status IS DISTINCT FROM ?', Message.statuses[:failed])
                .reorder(id: :desc)
                .limit(FOLLOW_UP_SCAN_LIMIT)
@@ -265,8 +266,9 @@ module Crm
       # IS DISTINCT FROM: a coluna aceita nulo, e `status != 3` descartaria a mensagem sem status.
       # Com `ate` (#1920) o status lido é o de agora, não o daquele instante (a coluna não guarda histórico): aceito,
       # porque mensagem que falhou não chegou ao cliente e não serve de evidência do que ele disse.
+      # A mensagem trazida do histórico (#3326) fica fora: pela ordem do id, ela ocuparia a janela como se fosse a mais nova.
       def latest_for(conversation_id)
-        escopo = Message.where(conversation_id: conversation_id, private: false)
+        escopo = Message.sem_importadas.where(conversation_id: conversation_id, private: false)
         escopo = escopo.where(created_at: ..@ate) if @ate
         escopo.where.not(message_type: :activity)
               .where('messages.status IS DISTINCT FROM ?', Message.statuses[:failed])

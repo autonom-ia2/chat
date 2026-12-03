@@ -1,0 +1,88 @@
+# Desfaz uma importação terminada (#3326). Tarefa nossa, com OK próprio a cada uso (`rails waha:trazida_desfazer`): apaga as
+# mensagens que vieram nela, devolve cada conversa a como estava, e apaga as conversas e os contatos que nasceram ali e ficaram
+# vazios. Conversa em que alguém mexeu depois fica como está, só sem as mensagens trazidas.
+#
+# Primeiro o conector esquece as mensagens: sem isso, trazer de novo responderia "já existia" para todas.
+class Waha::Trazidas::Desfazer
+  LOTE = 200
+
+  class EmAndamento < StandardError; end
+
+  def initialize(trazida, avisar_conector: true)
+    @trazida = trazida
+    @avisar_conector = avisar_conector
+  end
+
+  # -> { mensagens:, conversas_apagadas:, conversas_devolvidas:, contatos_apagados: }
+  def perform
+    raise EmAndamento if @trazida.ativa?
+
+    @contagem = Hash.new(0)
+    esquecer_no_conector if @avisar_conector
+    @trazida.conversas.each_key { |id| desfazer(id.to_i) }
+    Conversations::UnreadCounts::FilteredCountInvalidator.new(@trazida.account).conversation_changed!
+    @trazida.update!(situacao: :desfeita)
+    @contagem
+  end
+
+  private
+
+  def esquecer_no_conector
+    entrega = Waha::Trazidas::Entrega.new(@trazida)
+    @trazida.conversas.keys.each_slice(LOTE) do |ids|
+      Message.unscoped.where(conversation_id: ids).importadas(@trazida.id).in_batches(of: LOTE) { |lote| entrega.esquecer!(lote.ids) }
+    end
+  end
+
+  def desfazer(conversa_id)
+    conversa = Conversation.find_by(id: conversa_id)
+    return if conversa.nil?
+
+    contato = conversa.contact
+    conversa.with_lock do
+      apagar_mensagens(conversa)
+      sobrou?(conversa) ? devolver(conversa) : apagar_conversa(conversa)
+    end
+    recontar(conversa) unless conversa.destroyed?
+    apagar_contato(contato) if contato
+  end
+
+  def apagar_mensagens(conversa)
+    conversa.messages.importadas(@trazida.id).find_each do |mensagem|
+      mensagem.destroy!
+      @contagem[:mensagens] += 1
+    end
+  end
+
+  def sobrou?(conversa)
+    conversa.additional_attributes.to_h[Waha::Trazida::CHAVE] != @trazida.id || conversa.messages.exists? || conversa.crm_cards.exists?
+  end
+
+  def devolver(conversa)
+    antes, depois = @trazida.conversas[conversa.id.to_s].values_at('antes', 'depois')
+    return if Waha::Trazidas::Retrato.de(conversa) != depois
+
+    Waha::Trazidas::Retrato.gravar!(conversa, antes)
+    @contagem[:conversas_devolvidas] += 1
+  end
+
+  def apagar_conversa(conversa)
+    conversa.destroy!
+    @contagem[:conversas_apagadas] += 1
+  end
+
+  # Só o contato que nasceu aqui e não ganhou nada depois.
+  def apagar_contato(contato)
+    return if contato.additional_attributes.to_h[Waha::Trazida::CHAVE] != @trazida.id
+    return if Conversation.exists?(contact_id: contato.id) || contato.crm_cards.exists? || contato.notes.exists? || contato.apolices.exists?
+
+    contato.destroy!
+    @contagem[:contatos_apagados] += 1
+  end
+
+  def recontar(conversa)
+    return unless @trazida.account.feature_enabled?('conversation_unread_counts')
+
+    Conversations::UnreadCounts::Refresher.new(conversa.reload).perform
+  end
+end
