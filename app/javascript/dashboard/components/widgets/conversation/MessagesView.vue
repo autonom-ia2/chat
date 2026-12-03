@@ -66,6 +66,7 @@ import {
   topoDaFaixa,
 } from 'dashboard/components-next/conversa-canal/rolagemDaPele';
 import { primeiraGravada } from 'dashboard/store/modules/conversations/mensagemAtualizada';
+import { seguirMidia } from 'dashboard/components-next/conversa-canal/midiaNoFim';
 import { pertoDoTrechoQueFalta } from 'dashboard/components-next/conversa-canal/trechoQueFalta';
 import { useAlert } from 'dashboard/composables';
 import ComentarioNaConversa from 'dashboard/components-next/conversa-canal/comentario/ComentarioNaConversa.vue';
@@ -513,6 +514,7 @@ export default {
         const messageElement = document.getElementById('message' + messageId);
         if (messageElement) {
           this.isProgrammaticScroll = true;
+          this.seguidorDeMidia?.marcar(false);
           messageElement.scrollIntoView({ behavior: 'smooth' });
           this.fetchPreviousMessages();
         } else {
@@ -579,6 +581,7 @@ export default {
       this.isProgrammaticScroll = true;
       if (faixa) {
         this.conversationPanel.scrollTop = topoDaFaixa(faixa.offsetTop);
+        this.seguidorDeMidia?.marcar(false);
       } else {
         this.scrollToBottom();
       }
@@ -661,6 +664,7 @@ export default {
         return;
       }
       this.isProgrammaticScroll = true;
+      this.seguidorDeMidia?.marcar(false);
       alvo.scrollIntoView({ behavior: 'smooth', block: 'center' });
       destacarMensagem(id);
     },
@@ -675,17 +679,29 @@ export default {
         this.observadorDoPainel = new ResizeObserver(this.manterNoFim);
         this.observadorDoPainel.observe(this.conversationPanel);
       }
+      this.seguidorDeMidia = seguirMidia(
+        this.conversationPanel,
+        this.descerAteAMidia
+      );
       this.$nextTick(() => this.scrollToBottom());
       this.isLoadingPrevious = false;
     },
     removeScrollListener() {
       this.conversationPanel.removeEventListener('scroll', this.handleScroll);
       this.observadorDoPainel?.disconnect();
+      this.seguidorDeMidia?.parar();
     },
     manterNoFim() {
       if (this.emailNovo || !this.noFimDoPainel) return;
       this.isProgrammaticScroll = true;
       this.conversationPanel.scrollTop = this.conversationPanel.scrollHeight;
+    },
+    // #3366: a mídia que carrega com a conversa no fim aparece inteira.
+    descerAteAMidia() {
+      if (this.emailNovo) return;
+      this.isProgrammaticScroll = true;
+      this.conversationPanel.scrollTop = this.conversationPanel.scrollHeight;
+      this.seguidorDeMidia.marcar(true);
     },
     scrollToBottom() {
       this.isProgrammaticScroll = true;
@@ -724,6 +740,7 @@ export default {
         this.$el.scrollHeight,
         relevantMessages
       );
+      this.seguidorDeMidia?.marcar(true);
     },
     // #3359: com um trecho por buscar antes da última, o fim é relido: senão ele entraria e empurraria a última da tela.
     async irParaOFim() {

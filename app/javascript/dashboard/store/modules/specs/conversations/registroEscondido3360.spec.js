@@ -1,6 +1,7 @@
 import { createStore } from 'vuex';
 import conversations from '../../conversations';
 import { getLastMessage } from 'dashboard/helper/conversationHelper';
+import { emitter } from 'shared/helpers/mitt';
 
 vi.mock('shared/helpers/mitt', () => ({
   emitter: { emit: vi.fn(), on: vi.fn(), off: vi.fn() },
@@ -130,5 +131,39 @@ describe('registro escondido na lista de conversas (#3360)', () => {
       unread_count: 5,
     });
     expect(getLastMessage(conversaDe(store)).id).toBe(3);
+  });
+
+  // O aviso à tela rola a conversa aberta e a marca como lida (MessagesView, onScrollToMessage).
+  describe('com a conversa aberta (#3362)', () => {
+    const aberta = mensagens => {
+      const store = montar(mensagens);
+      store.state.conversations.selectedChatId = CONVERSA;
+      emitter.emit.mockClear();
+      return store;
+    };
+
+    it.each(['addMessage', 'updateMessage'])(
+      'a escondida não avisa a tela (%s)',
+      aviso => {
+        const store = aberta([mensagem(1)]);
+        store.dispatch(aviso, escondida(2));
+
+        expect(idsDe(store)).toEqual([1, 2]);
+        expect(emitter.emit).not.toHaveBeenCalled();
+      }
+    );
+
+    it.each([
+      ['recebida', { message_type: RECEBIDA }],
+      ['enviada', { message_type: ENVIADA }],
+      ['nota privada', { message_type: ENVIADA, private: true }],
+      ['aviso do sistema', { message_type: AVISO }],
+      ['voto na enquete', { content_attributes: { c2y_hidden: true } }],
+    ])('continua avisando a tela: %s', (_, extra) => {
+      const store = aberta([mensagem(1)]);
+      store.dispatch('addMessage', mensagem(2, extra));
+
+      expect(emitter.emit).toHaveBeenCalledExactlyOnceWith('SCROLL_TO_MESSAGE');
+    });
   });
 });
