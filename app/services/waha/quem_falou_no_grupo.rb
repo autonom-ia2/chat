@@ -3,14 +3,19 @@
 # o nome e o código da pessoa, uma linha em branco e o texto dela:
 #   👥 *Ana (5511912345678@c.us)*   👥 *5511912345678@c.us*
 #   👥 *Ana (123456789012345@lid)*  👥 *123456789012345@lid*
-# Só essa linha exata muda, e só na leitura: o `content` gravado fica como está. O que a pessoa digita nunca fica igual a
-# ela, porque o conector grava o negrito dela com dois asteriscos.
+# Só essa linha exata muda, e só na leitura: o `content` gravado fica como está. O negrito que a pessoa digita não se
+# confunde com ela: o conector o grava com dois asteriscos.
 module Waha::QuemFalouNoGrupo
   INICIO = '👥 *'.freeze
   FIM = '*'.freeze
   ICONE = '👥 '.freeze
   SEM_NOME = 'waha.participante_do_grupo'.freeze
   QUEBRA = "\n".freeze
+  # O aviso que o conector grava como nota quando não consegue trazer a mensagem. Em grupo, ele vem embaixo da mesma
+  # linha. O começo é igual em todos os idiomas do conector.
+  AVISOS_DO_CONECTOR = ['⚠️ **', '🖼️⚠️ **'].freeze
+  # Letras que ocupam lugar e não aparecem (formato do `String#delete`): um nome só com elas não mostra ninguém.
+  INVISIVEIS = "\u00AD\u115F\u1160\u200B-\u200F\u202A-\u202E\u2060-\u206F\u2800\u3164\uFFA0".freeze
 
   module_function
 
@@ -32,11 +37,18 @@ module Waha::QuemFalouNoGrupo
 
   # [a linha, { nome:, codigo: }], ou nil quando a mensagem não começa com a linha do conector.
   def linha_do_conector(mensagem)
-    return unless mensagem.content.to_s.start_with?(INICIO) && mensagem.incoming? && !mensagem.private?
+    return unless mensagem.content.to_s.start_with?(INICIO)
 
     linha = mensagem.content.lines(chomp: true).first
+    return unless mensagem.private? ? aviso_do_conector?(mensagem.content.delete_prefix(linha)) : mensagem.incoming?
+
     quem = ler(linha.delete_prefix(INICIO).delete_suffix(FIM)) if linha.end_with?(FIM)
     [linha, quem] if quem && Waha::RichNative::Inbound.waha_inbox?(mensagem)
+  end
+
+  # A nota que o próprio conector escreveu, e não a equipe.
+  def aviso_do_conector?(resto)
+    resto.lstrip.start_with?(*AVISOS_DO_CONECTOR)
   end
 
   def ler(participante)
@@ -51,7 +63,7 @@ module Waha::QuemFalouNoGrupo
     numero = Waha::NomeAutomatico.numero_do_codigo(quem[:codigo])
     digitos = quem[:codigo].split('@').first
     # O próprio número no lugar do nome não é nome.
-    return quem[:nome] unless quem[:nome].empty? || [digitos, "+#{digitos}"].include?(quem[:nome])
+    return quem[:nome] unless quem[:nome].delete(INVISIVEIS).blank? || [digitos, "+#{digitos}"].include?(quem[:nome])
 
     telefone = Waha::NomeAutomatico.telefone(numero) if numero
     # Número que não é de telefone volta cru: o conector põe @c.us também no endereço que não conhece.

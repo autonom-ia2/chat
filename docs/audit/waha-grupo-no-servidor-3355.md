@@ -14,6 +14,9 @@ conector, sem expressão regular. O que é código e como o telefone aparece vê
 | Ficha da pessoa (`Relacionamentos::Ficha::Conversas`) | o nome e o texto |
 | Janela "Encaminhar mensagem para" (`ConversaCanal::DestinosDoEncaminhamento`) | o nome (a janela mostra só a primeira linha) |
 
-Sem nome, aparece o telefone formatado. Só com o código, "Participante do grupo".
+O conector também grava uma nota quando não consegue trazer a mensagem ("⚠️ **…", igual em todos os idiomas dele). Em grupo,
+ela tem a mesma primeira linha e passa pela mesma regra. Nota da equipe não muda.
+
+Sem nome, aparece o telefone formatado. Nome só com letras invisíveis conta como sem nome. Só com o código, "Participante do grupo".
 
 Continuam com a linha inteira, de propósito: API, webhooks e o que as IAs leem.

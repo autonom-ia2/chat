@@ -23,6 +23,8 @@ describe Waha::QuemFalouNoGrupo do
     '5511912345678 (5511912345678@c.us)' => '+55 11 91234-5678',
     '123456789012345@lid' => 'Participante do grupo',
     '   (123456789012345@lid)' => 'Participante do grupo',
+    "\u3164\u200E (5511912345678@c.us)" => '+55 11 91234-5678',
+    "\u2800 (123456789012345@lid)" => 'Participante do grupo',
     '123@c.us' => 'Participante do grupo'
   }.each do |gravado, esperado|
     it "#{gravado.inspect} vira #{esperado.inspect}, e o texto gravado não muda" do
@@ -61,6 +63,17 @@ describe Waha::QuemFalouNoGrupo do
 
   it 'mensagem sem texto volta sem texto' do
     expect([described_class.texto(Message.new), described_class.sem_quem_falou(Message.new)]).to eq([nil, nil])
+  end
+
+  # O conector grava como nota o aviso da mensagem que ele não conseguiu trazer.
+  ['⚠️ **Aviso**', '🖼️⚠️ **Aviso**'].each do |aviso|
+    it "no aviso do conector #{aviso.inspect}, só o nome; nota da equipe que fala dele não muda" do
+      nota = mensagem("👥 *Ana (#{lid})*\n\n#{aviso}\nAbra no celular.", message_type: :outgoing, private: true)
+      da_equipe = mensagem("👥 *Ana (#{lid})*\n\nVeja: #{aviso}", message_type: :outgoing, private: true)
+
+      expect(described_class.texto(nota)).to eq("👥 Ana\n\n#{aviso}\nAbra no celular.")
+      expect(described_class.texto(da_equipe)).to eq(da_equipe.content)
+    end
   end
 
   describe 'o que não é mensagem recebida em caixa WAHA não muda' do
