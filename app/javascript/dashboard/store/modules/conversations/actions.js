@@ -488,7 +488,7 @@ const actions = {
       return pendingHistoryRequests.get(requestKey);
     }
 
-    const request = MessageApi.getPreviousMessages(data)
+    const request = MessageApi.getPreviousMessages({ ...data, byDate: true })
       .then(({ data: { meta, payload } }) => {
         commit(`conversationMetadata/${types.SET_CONVERSATION_METADATA}`, {
           id: data.conversationId,
