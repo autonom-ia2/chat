@@ -848,6 +848,16 @@
       "PASSOU_DO_LIMITE": "With the marks, the image is over {limite} MB, the limit for this conversation. Tap Cancel, then Discard marks. The image goes back to how it was and you can send it.",
       "GRANDE_DEMAIS": "This image is too large to mark up on this device. You can send it without marks.",
       "FECHAR": "Close"
+    },
+    "MARCAR_NO_GRUPO": {
+      "BUSCAR": "Search by name or phone",
+      "CARREGANDO": "Loading the people in this group…",
+      "TOTAL": "{n} person in the group | {n} people in the group",
+      "ACHADAS": "{n} person found | {n} people found",
+      "NINGUEM": "No one with that name in the group.",
+      "SEGUIR": "Keep writing",
+      "REPETIDO": "{nome} (ending {final})",
+      "NAO_CARREGOU": "The list of people didn't open. Your message will be sent, but without mentioning anyone. To try again, type {'@'}."
     }
   }
 }
