@@ -63,7 +63,7 @@ class Autonomia::Agents::Contratados::AnexosAnteriores
   # Os anexos das mensagens públicas do cliente anteriores à que abriu o turno, do mais recente ao mais antigo, um por
   # CONTEÚDO (o checksum do upload): a mesma apólice mandada duas vezes é uma; dois "documento.pdf" diferentes são dois.
   def anteriores(conversation)
-    do_cliente = conversation.messages.chat.incoming.where(id: ...@delivery.origin_message_id)
+    do_cliente = conversation.messages.sem_importadas.chat.incoming.where(id: ...@delivery.origin_message_id)
     ::Attachment.where(account_id: conversation.account_id, message_id: do_cliente.select(:id))
                 .includes(:message, file_attachment: :blob)
                 .order(message_id: :desc, id: :asc).limit(JANELA).to_a

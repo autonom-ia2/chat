@@ -3,6 +3,8 @@
 #
 # Uma rota própria, e não uma marca na API de mensagens: num painel sem esta função, a resposta é 404, e nada entra como
 # mensagem nova. Para o conector, 4xx é "pare" e 5xx é "tente de novo".
+#
+# A mensagem vem inteira no campo `message_content`: o log do Rails esconde tudo o que tem "content" no nome, e ela é de cliente.
 class Api::V1::Accounts::WahaTrazidasDoConectorController < Api::V1::Accounts::BaseController
   # O ritmo é do painel: no mínimo este intervalo entre mensagens, e mais quando o banco está lento.
   ESPERA = 100
@@ -13,6 +15,7 @@ class Api::V1::Accounts::WahaTrazidasDoConectorController < Api::V1::Accounts::B
   MOTIVOS = %w[session_disconnected engine_error panel_error].freeze
 
   before_action :fetch_trazida
+  before_action :recusar_leitura_antiga
 
   def mensagens
     inicio = Process.clock_gettime(Process::CLOCK_MONOTONIC)
@@ -24,7 +27,7 @@ class Api::V1::Accounts::WahaTrazidasDoConectorController < Api::V1::Accounts::B
   rescue Waha::Trazidas::Pacote::Ilegivel
     render json: { error: 'mensagem_ilegivel' }, status: :unprocessable_entity
   rescue Waha::Trazidas::Gravar::Encerrada
-    render json: { error: 'encerrada', continuar: false }, status: :unprocessable_entity
+    encerrada
   end
 
   def fim
@@ -46,6 +49,15 @@ class Api::V1::Accounts::WahaTrazidasDoConectorController < Api::V1::Accounts::B
     @trazida = Waha::Trazida.where(inbox_id: inbox.id).find(params[:id])
   end
 
+  # A pessoa continuou a importação, e esta leitura é de antes disso.
+  def recusar_leitura_antiga
+    encerrada if params[:run].to_s != @trazida.rodada.to_s
+  end
+
+  def encerrada
+    render json: { error: 'encerrada', continuar: false }, status: :unprocessable_entity
+  end
+
   # Pelo token de API do dono. A sessão dele no painel não serve.
   def conector?(inbox)
     dono = Waha::Trazidas::Oferta.dono_id(inbox)
@@ -53,7 +65,7 @@ class Api::V1::Accounts::WahaTrazidasDoConectorController < Api::V1::Accounts::B
   end
 
   def pacote
-    mensagem = params[:message]
+    mensagem = params[:message_content]
     mensagem = mensagem.to_unsafe_h if mensagem.is_a?(ActionController::Parameters)
     Waha::Trazidas::Pacote.new(mensagem, params[:attachments])
   end

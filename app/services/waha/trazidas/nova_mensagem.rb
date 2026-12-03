@@ -2,7 +2,8 @@
 # (Waha::RichNative::Inbound): voz, figurinha, localização e contato saem iguais.
 #
 # A nossa fica sem autor: quem respondeu pelo celular naquele dia ninguém sabe. `history_import` cala a criação
-# (Message#execute_after_create_commit_callbacks), e a marca da importação cala o resto e permite desfazer.
+# (Message#execute_after_create_commit_callbacks), e a marca da importação cala o resto e permite desfazer. O texto entra ao pé da
+# letra: um "{{contact.name}}" mandado naquele dia não vira o nome de hoje.
 class Waha::Trazidas::NovaMensagem
   include ::FileTypeHelper
 
@@ -20,7 +21,7 @@ class Waha::Trazidas::NovaMensagem
       account_id: @conversa.account_id, inbox_id: @conversa.inbox_id, message_type: @pacote.nossa? ? :outgoing : :incoming,
       sender: (@conversa.contact unless @pacote.nossa?), content: texto, source_id: @pacote.id, created_at: @pacote.data,
       status: @pacote.nossa? ? @pacote.status : :sent, content_attributes: atributos,
-      additional_attributes: { Waha::Trazida::CHAVE => @trazida.id }
+      additional_attributes: { Waha::Trazida::CHAVE => @trazida.id }, literal_content: true
     )
     @pacote.arquivos.each do |arquivo|
       mensagem.attachments.build(account_id: @conversa.account_id, file: arquivo, file_type: file_type(arquivo.content_type))

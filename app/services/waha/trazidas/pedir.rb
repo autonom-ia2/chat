@@ -30,13 +30,19 @@ class Waha::Trazidas::Pedir
     parada = Waha::Trazida.ultima_da(@inbox)
     raise Waha::Trazidas::Recusa, 'nada_a_continuar' unless parada&.parou? || parada&.falhou?
 
-    uma_por_caixa do
-      parada.update!(situacao: :fila, desfecho: nil, erro: nil, terminou_em: nil, comecar_em: @periodo.comecar_em, user: @user)
-      parada
-    end
+    uma_por_caixa { de_volta_a_fila(parada) }
   end
 
   private
+
+  # Duas pessoas continuaram juntas: a segunda encontra a importação já na fila, ou andando, e não mexe nela.
+  def de_volta_a_fila(parada)
+    parada.lock!
+    return parada if parada.ativa?
+
+    parada.update!(situacao: :fila, desfecho: nil, erro: nil, terminou_em: nil, comecar_em: @periodo.comecar_em, user: @user)
+    parada
+  end
 
   def recusar_se_indisponivel!
     raise Waha::Trazidas::Recusa, 'indisponivel' unless @oferta.disponivel?

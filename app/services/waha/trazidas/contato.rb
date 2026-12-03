@@ -1,7 +1,7 @@
 # De quem é a conversa da mensagem trazida (#3326). A mesma procura do conector ao vivo: pelos nomes do chat guardados no
 # contato e pelo telefone, só entre quem já está nesta caixa, e com preferência para quem tem telefone. Sem ninguém, cria.
 #
-# Contato que já existe não é alterado: o nome e o telefone de hoje valem mais que os do histórico.
+# Quem já está nesta caixa não é alterado: o nome e o telefone de hoje valem mais que os do histórico.
 class Waha::Trazidas::Contato
   GUARDAR = 1.hour
   TELEFONE = 8..15

@@ -37,12 +37,24 @@ class Waha::Trazidas::Gravar
     return Resultado.new(nome: RECUSADA, motivo: motivo) if motivo
 
     existente = Message.unscoped.find_by(inbox_id: @trazida.inbox_id, source_id: @pacote.ids_possiveis)
-    return Resultado.new(nome: JA_EXISTIA, mensagem: existente) if existente
+    return ja_existia(existente) if existente
 
     Resultado.new(nome: CRIADA, mensagem: Message.transaction(requires_new: true) { criar! })
   rescue ActiveRecord::RecordInvalid => e
     Rails.logger.error("[waha][trazida] mensagem inválida trazida=#{@trazida.id} campos=#{e.record.errors.attribute_names.join(',')}")
     Resultado.new(nome: RECUSADA, motivo: 'invalida')
+  end
+
+  # O arquivo só sobe depois que a mensagem foi gravada. Se essa subida falhou, o conector repete a mensagem, e falta só ele.
+  def ja_existia(existente)
+    existente.attachments.reorder(:id).zip(@pacote.arquivos) { |anexo, arquivo| completar(anexo.file.blob, arquivo) } if existente.importada?
+    Resultado.new(nome: JA_EXISTIA, mensagem: existente)
+  end
+
+  def completar(blob, arquivo)
+    return if blob.nil? || arquivo.nil? || blob.service.exist?(blob.key)
+
+    blob.service.upload(blob.key, arquivo.tempfile, checksum: blob.checksum)
   end
 
   def motivo_da_recusa

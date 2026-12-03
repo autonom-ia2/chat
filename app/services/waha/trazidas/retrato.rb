@@ -2,7 +2,9 @@
 # - nova: resolvida. Se a última mensagem é do cliente, aberta e não lida;
 # - que já existia: a situação só muda se estava resolvida e o cliente ficou sem resposta no período. Aí volta aberta e não lida;
 # - visto da equipe até a nossa última resposta trazida; a última atividade e a primeira resposta, na data delas;
-# - espera do cliente nunca começa numa data antiga: estouraria o prazo e a regra com atraso.
+# - espera do cliente nunca começa numa data antiga: estouraria o prazo e a regra com atraso;
+# - a que fica aberta sem resposta, ou de que a importação tirou a espera, fica quieta (Waha::Trazida::QUIETA): o encerramento
+#   automático passaria a alcançá-la pela data antiga, e escreveria ao cliente.
 #
 # `base` é a conversa como estava antes da importação. Contato bloqueado não abre conversa, como ao vivo.
 class Waha::Trazidas::Retrato
@@ -26,12 +28,14 @@ class Waha::Trazidas::Retrato
     conversa.update_columns(colunas.merge('additional_attributes' => marcas, 'updated_at' => Time.current)) # rubocop:disable Rails/SkipsModelValidations
   end
 
-  # `aberta_em`: quando esta importação já tinha aberto a conversa, numa rodada anterior.
-  def initialize(conversa, trazida, base:, aberta_em: nil)
+  # Numa rodada anterior, esta importação já abriu a conversa (`aberta_em`), ou já a arrumou até esta mensagem trazida e depois
+  # alguém mexeu nela (`arrumada_ate`).
+  def initialize(conversa, trazida, base:, aberta_em: nil, arrumada_ate: 0)
     @conversa = conversa
     @trazida = trazida
     @base = base
     @aberta_em = aberta_em
+    @arrumada_ate = arrumada_ate
   end
 
   def novo
@@ -49,13 +53,21 @@ class Waha::Trazidas::Retrato
 
   # A última fala é do cliente, veio na importação, e ninguém respondeu.
   def sem_resposta?
-    return @sem_resposta if defined?(@sem_resposta)
-
-    ultima = falas.reorder(created_at: :desc, id: :desc).first
-    @sem_resposta = ultima.present? && ultima.incoming? && da_importacao?(ultima) && !@conversa.contact&.blocked?
+    ultima.present? && ultima.incoming? && da_importacao?(ultima) && !@conversa.contact&.blocked?
   end
 
   private
+
+  def ultima
+    return @ultima if defined?(@ultima)
+
+    @ultima = falas.reorder(created_at: :desc, id: :desc).first
+  end
+
+  # Sem resposta, e a equipe ainda não teve a chance de ver: é o que abre a conversa e a deixa não lida.
+  def esperando?
+    sem_resposta? && ultima.id > @arrumada_ate
+  end
 
   # Nota, atividade e mensagem automática da caixa não são fala de ninguém, e a que falhou não chegou.
   def falas
@@ -72,7 +84,7 @@ class Waha::Trazidas::Retrato
   end
 
   def abre?
-    sem_resposta? && @base['status'] == 'resolved'
+    esperando? && @base['status'] == 'resolved'
   end
 
   def aberta_em
@@ -94,7 +106,7 @@ class Waha::Trazidas::Retrato
   def visto(coluna, nunca:)
     atual = hora(coluna)
     vista = atual ? [atual, nossa&.created_at].compact.max : nunca
-    vista && sem_resposta? ? [vista, primeira_esperando.created_at - 1.second].min : vista
+    vista && esperando? ? [vista, primeira_esperando.created_at - 1.second].min : vista
   end
 
   def primeira_esperando
@@ -105,20 +117,26 @@ class Waha::Trazidas::Retrato
 
   # Na conversa que já esperava, uma resposta nossa trazida encerra a espera, e vale a próxima mensagem ao vivo depois dela.
   def espera
-    atual = hora('waiting_since')
-    return if atual.nil? || nasceu_aqui?
-    return atual if nossa.nil? || nossa.created_at <= atual
+    return @espera if defined?(@espera)
 
-    falas.sem_importadas.incoming.where('messages.created_at > ?', nossa.created_at).reorder(:created_at, :id).first&.created_at
+    atual = hora('waiting_since')
+    return @espera = atual if atual.nil? || nossa.nil? || nossa.created_at <= atual
+
+    @espera = falas.sem_importadas.incoming.where('messages.created_at > ?', nossa.created_at).reorder(:created_at, :id).first&.created_at
   end
 
-  def nasceu_aqui?
-    @conversa.additional_attributes.to_h[Waha::Trazida::CHAVE] == @trazida.id
+  def quieta?
+    sem_resposta? || (hora('waiting_since').present? && espera.nil?) || ja_quieta?
+  end
+
+  # Desde a última vez que foi arrumada, ninguém falou.
+  def ja_quieta?
+    @base['marcas'][Waha::Trazida::QUIETA].present? && @base['marcas'][Waha::Trazida::QUIETA] == hora('last_activity_at').to_i
   end
 
   def marcas
     marcas = @base['marcas'].except(Waha::Trazida::QUIETA)
-    marcas = marcas.merge(Waha::Trazida::QUIETA => ultima_atividade.to_i) if sem_resposta?
+    marcas = marcas.merge(Waha::Trazida::QUIETA => ultima_atividade.to_i) if quieta?
     marcas = marcas.merge(Conversation::WAHA_RESOLUTION_CYCLE_STARTED_AT_KEY => aberta_em) if abre? && @conversa.waha_single_conversation?
     marcas
   end

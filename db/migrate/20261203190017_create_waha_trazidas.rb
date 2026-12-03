@@ -13,6 +13,7 @@ class CreateWahaTrazidas < ActiveRecord::Migration[7.2]
       t.boolean :com_grupos, null: false, default: false
       # Antes disso, o histórico do celular ainda está chegando ao motor.
       t.datetime :comecar_em, null: false
+      # A última vez que começou, e o último sinal de quem está trabalhando: o conector entregando, ou o painel arrumando.
       t.datetime :comecou_em
       t.datetime :ultimo_sinal_em
       t.datetime :terminou_em
@@ -27,7 +28,7 @@ class CreateWahaTrazidas < ActiveRecord::Migration[7.2]
       # Como terminou de ler. A situação só muda depois de arrumar as conversas.
       t.string :desfecho
       t.string :erro
-      # Como cada conversa estava antes, e como ficou: { id => { antes:, depois: } }.
+      # Como cada conversa estava antes, e como ficou (Waha::Trazidas::Arrumar).
       t.jsonb :conversas, null: false, default: {}
       t.timestamps
       # Uma por vez na instalação inteira, e uma ativa por caixa.

@@ -54,8 +54,8 @@ class Waha::Trazida < ApplicationRecord
 
   # A marca na mensagem, na conversa e no contato que nasceram de uma importação (`additional_attributes`).
   CHAVE = 'trazida_id'.freeze
-  # Na conversa que a importação deixou sem resposta: a última atividade daquele momento, em segundos. Enquanto for a mesma,
-  # ninguém falou depois, e as rotinas que fecham ou distribuem conversa a deixam quieta.
+  # Na conversa que a importação deixou sem resposta, ou de que tirou a espera: a última atividade daquele momento, em segundos.
+  # Enquanto for a mesma, ninguém falou depois, e as rotinas que fecham ou distribuem conversa a deixam quieta.
   QUIETA = 'trazida_quieta_ate'.freeze
   DESFECHOS = %w[pronta parou falhou].freeze
 
@@ -82,6 +82,16 @@ class Waha::Trazida < ApplicationRecord
     trazendo? && desfecho.nil?
   end
 
+  # Parou de receber, e as conversas ainda não foram arrumadas.
+  def arrumando?
+    trazendo? && desfecho.present?
+  end
+
+  # Cada começo é uma rodada. O conector devolve o número que recebeu: uma leitura antiga não entrega nem encerra a nova.
+  def rodada
+    comecou_em.to_i
+  end
+
   def no_periodo?(data)
     data.between?(periodo_inicio, periodo_fim)
   end
@@ -91,7 +101,8 @@ class Waha::Trazida < ApplicationRecord
     encerrou = with_lock do
       next false unless recebendo?
 
-      update!(desfecho: desfecho, erro: erro, terminou_em: Time.current, falharam: self.falharam + falharam,
+      agora = Time.current
+      update!(desfecho: desfecho, erro: erro, terminou_em: agora, ultimo_sinal_em: agora, falharam: self.falharam + falharam,
               ja_existiam: self.ja_existiam + ja_existiam)
     end
     Waha::Trazidas::ArrumarJob.perform_later(id) if encerrou

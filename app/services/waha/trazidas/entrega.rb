@@ -10,7 +10,8 @@ class Waha::Trazidas::Entrega
 
   # Leia o período, da mais antiga para a mais nova, a partir de `after`, e entregue uma por vez.
   def ler!
-    mandar!(LER, from: @trazida.periodo_inicio.to_i, to: @trazida.periodo_fim.to_i, groups: @trazida.com_grupos, after: ponto)
+    mandar!(LER, run: @trazida.rodada, from: @trazida.periodo_inicio.to_i, to: @trazida.periodo_fim.to_i,
+                 groups: @trazida.com_grupos, after: ponto)
   end
 
   # Esqueça estas mensagens do painel: elas foram desfeitas, e trazer de novo precisa criá-las.

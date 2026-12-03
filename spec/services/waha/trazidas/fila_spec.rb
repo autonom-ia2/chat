@@ -25,7 +25,7 @@ RSpec.describe Waha::Trazidas::Fila, :aggregate_failures do
     2.times { rodar }
     expect([primeira, segunda].map { |trazida| trazida.reload.situacao }).to eq(%w[trazendo fila])
     expect(pedidos).to eq([{ event: 'c2y_history_pull', import_id: primeira.id, account: { id: account.id }, inbox: { id: caixa.id },
-                             from: caiu.to_i, to: voltou.to_i, groups: false, after: nil }])
+                             run: agora.to_i, from: caiu.to_i, to: voltou.to_i, groups: false, after: nil }])
 
     terminar(primeira)
     rodar
@@ -42,6 +42,19 @@ RSpec.describe Waha::Trazidas::Fila, :aggregate_failures do
 
     expect(atrasada.reload.situacao).to eq('fila')
     expect(pedidos).to be_empty
+  end
+
+  it 'a fila lida duas vezes ao mesmo tempo começa a importação uma vez só' do
+    trazida = na_fila(caixa)
+    lida_antes = Waha::Trazida.find(trazida.id)
+    rodar
+    allow(Waha::Trazida).to receive(:trazendo).and_return(Waha::Trazida.none)
+    allow(Waha::Trazida).to receive(:fila).and_return(class_double(Waha::Trazida, where: class_double(Waha::Trazida, order: [lida_antes])))
+
+    rodar
+
+    expect(pedidos.size).to eq(1)
+    expect(trazida.reload).to have_attributes(situacao: 'trazendo', comecou_em: agora)
   end
 
   it 'espera a hora de começar, e a caixa que caiu de novo não segura as outras' do
@@ -73,7 +86,7 @@ RSpec.describe Waha::Trazidas::Fila, :aggregate_failures do
     rodar
     expect(trazida.reload.situacao).to eq('trazendo')
 
-    travel_to(agora + 31.minutes)
+    mais_tarde(agora + 31.minutes)
     perform_enqueued_jobs(only: Waha::Trazidas::ArrumarJob) { rodar }
 
     expect(trazida.reload).to have_attributes(situacao: 'parou', erro: 'sem_sinal', sem_resposta: 1)
@@ -90,6 +103,22 @@ RSpec.describe Waha::Trazidas::Fila, :aggregate_failures do
     perform_enqueued_jobs(only: Waha::Trazidas::ArrumarJob) { rodar }
 
     expect(trazida.reload.situacao).to eq('pronta')
+  end
+
+  it 'enquanto arrumar anda, não manda de novo; se em 2 horas não deu certo, solta a fila e a pessoa pode tentar' do
+    trazida = trazida_em_andamento
+    trazida.encerrar!('pronta')
+    travel_to(agora + 20.minutes)
+    trazida.update!(ultimo_sinal_em: agora + 19.minutes)
+    expect { rodar }.not_to have_enqueued_job(Waha::Trazidas::ArrumarJob)
+
+    seguinte = na_fila(outra_caixa)
+    mais_tarde(agora + 121.minutes)
+    rodar
+
+    expect(trazida.reload).to have_attributes(situacao: 'falhou', erro: 'nao_arrumou')
+    expect(seguinte.reload.situacao).to eq('trazendo')
+    expect(Waha::Trazidas::Pedir.new(caixa, dono).continuar!).to have_attributes(id: trazida.id, situacao: 'fila', desfecho: nil)
   end
 
   it 'o trabalho de cada minuto só roda a fila' do

@@ -169,7 +169,7 @@ class Autonomia::Agents::Specialists::Materia
   # dois documentos, e a mesma apólice mandada duas vezes é uma. O que o principal já extraiu neste
   # turno (mesmo conteúdo) não é lido de novo.
   def ineditos(conversation)
-    do_cliente = conversation.messages.chat.incoming
+    do_cliente = conversation.messages.sem_importadas.chat.incoming
     do_cliente = do_cliente.where(id: ...@delivery.origin_message_id) if @delivery.origin_message_id
     anexos = ::Attachment.where(account_id: conversation.account_id, message_id: do_cliente.select(:id))
                          .includes(:message, file_attachment: :blob)

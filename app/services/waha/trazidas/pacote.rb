@@ -1,4 +1,4 @@
-# Uma mensagem do histórico, como o conector a entrega (#3326): o JSON do campo `message` e os arquivos em `attachments`.
+# Uma mensagem do histórico, como o conector a entrega (#3326): o JSON do campo `message_content` e os arquivos em `attachments`.
 #
 #   { id, sent_at, from_me, status, content, media_missing: { kind, caption },
 #     quote: { message_id, wa_id, body, from_me, has_media },

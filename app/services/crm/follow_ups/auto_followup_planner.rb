@@ -229,7 +229,7 @@ module Crm
       # inbound (they asked, we went silent); 'agent' when it is outgoing/template
       # (we asked, they went silent). Drives the composer stall-type prompt.
       def last_message_role(conversation)
-        last = conversation.messages
+        last = conversation.messages.sem_importadas
                            .where(message_type: [Message.message_types[:incoming],
                                                   Message.message_types[:outgoing],
                                                   Message.message_types[:template]])

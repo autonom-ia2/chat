@@ -59,8 +59,8 @@ class Waha::Trazidas::Desfazer
   end
 
   def devolver(conversa)
-    antes, depois = @trazida.conversas[conversa.id.to_s].values_at('antes', 'depois')
-    return if Waha::Trazidas::Retrato.de(conversa) != depois
+    antes, depois, mexida = @trazida.conversas[conversa.id.to_s].values_at('antes', 'depois', 'mexida')
+    return if mexida || Waha::Trazidas::Retrato.de(conversa) != depois
 
     Waha::Trazidas::Retrato.gravar!(conversa, antes)
     @contagem[:conversas_devolvidas] += 1
@@ -71,13 +71,17 @@ class Waha::Trazidas::Desfazer
     @contagem[:conversas_apagadas] += 1
   end
 
-  # Só o contato que nasceu aqui e não ganhou nada depois.
+  # Só o contato que nasceu aqui e em que ninguém mexeu. A marca sozinha não basta: ao juntar dois contatos, o que fica a herda.
   def apagar_contato(contato)
-    return if contato.additional_attributes.to_h[Waha::Trazida::CHAVE] != @trazida.id
-    return if Conversation.exists?(contact_id: contato.id) || contato.crm_cards.exists? || contato.notes.exists? || contato.apolices.exists?
+    return if contato.additional_attributes.to_h[Waha::Trazida::CHAVE] != @trazida.id || contato.created_at < @trazida.created_at
+    return if contato.updated_at > contato.created_at || contato.labels.exists? || em_uso?(contato)
 
     contato.destroy!
     @contagem[:contatos_apagados] += 1
+  end
+
+  def em_uso?(contato)
+    Conversation.exists?(contact_id: contato.id) || [contato.crm_cards, contato.notes, contato.apolices].any?(&:exists?)
   end
 
   def recontar(conversa)

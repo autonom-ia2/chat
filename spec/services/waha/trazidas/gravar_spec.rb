@@ -52,6 +52,15 @@ RSpec.describe Waha::Trazidas::Gravar, :aggregate_failures do
       expect(caixa.contacts.sole.additional_attributes).to include('trazida_id' => trazida.id)
     end
 
+    it 'caixa com robô que não é webhook: a conversa não fica esperando por ele' do
+      create(:integrations_hook, :dialogflow, account: account, inbox: caixa)
+      expect(caixa.reload).to be_active_bot
+
+      duas_mensagens
+
+      expect(caixa.conversations.sole).to have_attributes(status: 'resolved', assignee_agent_bot_id: nil)
+    end
+
     it 'caixa com o CRM ligado: não cria card' do
       funil, etapa = create_crm_pipeline(account: account, user: dono)
       Crm::InboxSetting.create!(account: account, inbox: caixa, crm_enabled: true, default_pipeline: funil, default_stage: etapa)
@@ -107,6 +116,22 @@ RSpec.describe Waha::Trazidas::Gravar, :aggregate_failures do
       expect(criada.inbox).to eq(caixa)
       expect(de_la.messages.count).to eq(0)
     end
+  end
+
+  it 'o texto entra ao pé da letra, e não com os dados de hoje' do
+    texto = 'Use {{contact.name}} e {{ agent.name }}'
+    expect(gravar(trazida, do_historico('L1', hora: ontem, texto: texto, nossa: true)).mensagem.reload.content).to eq(texto)
+  end
+
+  it 'o arquivo que não subiu na primeira vez sobe quando o conector repete a mensagem' do
+    foto = -> { Rack::Test::UploadedFile.new(Rails.root.join('spec/assets/avatar.png'), 'image/png') }
+    blob = gravar(trazida, do_historico('F1', hora: ontem, texto: nil), arquivos: [foto.call]).mensagem.attachments.sole.file.blob
+    blob.service.delete(blob.key)
+
+    expect(gravar(trazida, do_historico('F1', hora: ontem, texto: nil), arquivos: [foto.call]).nome).to eq('ja_existia')
+
+    expect(blob.service.exist?(blob.key)).to be(true)
+    expect(trazida.reload).to have_attributes(trazidas: 1, ja_existiam: 1)
   end
 
   it 'reação, edição, voto e ligação do histórico não mexem em outra mensagem' do

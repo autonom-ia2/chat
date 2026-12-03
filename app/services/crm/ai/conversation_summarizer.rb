@@ -59,7 +59,7 @@ module Crm
       # Most recent non-activity message id; used to invalidate the cache when a
       # new message arrives even if the summary is still within the TTL.
       def source_message_id
-        @source_message_id ||= conversation.messages
+        @source_message_id ||= conversation.messages.sem_importadas
                                            .where(private: false)
                                            .where.not(message_type: :activity)
                                            .maximum(:id)

@@ -13,13 +13,13 @@ RSpec.describe 'Histórico entregue pelo conector do WhatsApp', :aggregate_failu
     "/api/v1/accounts/#{inbox.account_id}/waha_inboxes/#{inbox.id}/trazidas/#{id}/#{passo}"
   end
 
-  def entregar(mensagem, headers: do_conector, arquivos: nil, **onde)
-    post endereco(**onde), params: { message: mensagem.to_json, attachments: arquivos }.compact, headers: headers
+  def entregar(mensagem, headers: do_conector, arquivos: nil, run: trazida.rodada, **onde)
+    post endereco(**onde), params: { run: run, message_content: mensagem.to_json, attachments: arquivos }.compact, headers: headers
     response.parsed_body
   end
 
   def terminar_de_ler(**dados)
-    post endereco(passo: 'fim'), params: dados, headers: do_conector, as: :json
+    post endereco(passo: 'fim'), params: { run: trazida.rodada, **dados }, headers: do_conector, as: :json
   end
 
   def foto
@@ -36,7 +36,7 @@ RSpec.describe 'Histórico entregue pelo conector do WhatsApp', :aggregate_failu
       expect(mensagens.map { |m| [m.message_type, m.content, m.created_at, m.source_id] })
         .to eq([['incoming', 'Quero renovar', ontem, "false_#{chat}_A1"], ['outgoing', 'Claro!', ontem + 1.minute, "true_#{chat}_A2"]])
       expect([recebida, nossa].map { |corpo| corpo['message_id'] }).to eq(mensagens.map(&:id))
-      expect(recebida).to include('resultado' => 'criada', 'motivo' => nil, 'continuar' => true, 'created_at' => onthora.to_i,
+      expect(recebida).to include('resultado' => 'criada', 'motivo' => nil, 'continuar' => true, 'created_at' => ontem.to_i,
                                   'conversation_id' => mensagens.first.conversation.display_id, 'esperar_ms' => 100)
       expect(trazida.reload).to have_attributes(trazidas: 2, ja_existiam: 0, falharam: 0, chegou_em: ontem + 1.minute,
                                                 chegou_id: "true_#{chat}_A2")
@@ -117,7 +117,7 @@ RSpec.describe 'Histórico entregue pelo conector do WhatsApp', :aggregate_failu
 
     it 'o pacote que não é uma mensagem é recusado' do
       ['isto não é json', '[]'].each do |texto|
-        post endereco, params: { message: texto }, headers: do_conector
+        post endereco, params: { run: trazida.rodada, message_content: texto }, headers: do_conector
         expect(response).to have_http_status(:unprocessable_entity)
       end
       expect(Message.where(inbox_id: caixa.id)).to be_empty
@@ -172,6 +172,25 @@ RSpec.describe 'Histórico entregue pelo conector do WhatsApp', :aggregate_failu
         expect(response.parsed_body).to eq('error' => 'encerrada', 'continuar' => false)
       end
     end
+  end
+
+  it 'a leitura de antes de a pessoa continuar não entrega nem encerra a nova' do
+    antiga = trazida.rodada
+    trazida.update!(comecou_em: agora + 10.minutes)
+
+    expect { entregar(do_historico('W1', hora: ontem), run: antiga) }.not_to change(Message, :count)
+    expect(response).to have_http_status(:unprocessable_entity)
+    expect(response.parsed_body).to eq('error' => 'encerrada', 'continuar' => false)
+    terminar_de_ler(run: antiga, result: 'done')
+    expect(response).to have_http_status(:unprocessable_entity)
+    expect(trazida.reload.desfecho).to be_nil
+
+    expect(entregar(do_historico('W1', hora: ontem))).to include('resultado' => 'criada')
+  end
+
+  it 'a mensagem do cliente não vai para o log do painel' do
+    filtro = ActiveSupport::ParameterFilter.new(Rails.application.config.filter_parameters)
+    expect(filtro.filter('message_content' => 'Meu CPF é este')).to eq('message_content' => '[FILTERED]')
   end
 
   describe 'o fim' do

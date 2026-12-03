@@ -47,6 +47,29 @@ RSpec.describe 'Leitores da última mensagem, depois de uma importação' do # r
       expect(expect_igual_antes_e_depois { planejador.send(:sufficient_two_way_exchange?, conversa) }).to be(false)
     end
 
+    it 'o follow-up automático parte de quem falou por último ao vivo' do
+      planejador = Crm::FollowUps::AutoFollowupPlanner.new(pipeline: card.pipeline)
+      expect(expect_igual_antes_e_depois { planejador.send(:last_message_role, conversa) }).to eq('customer')
+    end
+
+    it 'três dias depois, o follow-up automático não começa em quem só tem histórico' do
+      card.pipeline.update!(metadata: { 'ai' => { 'auto_followup' => { 'enabled' => true, 'intervals_hours' => [20] } } })
+      so_historico = conversa_da_caixa(contato_da_caixa(quem: '5511900000077@c.us'))
+      4.times do |i|
+        gravar(trazida, do_historico("N#{i}", hora: ontem + i.minutes, quem: '5511900000077@c.us', nossa: i.odd?))
+      end
+      card.update!(contact: so_historico.contact, primary_conversation: so_historico)
+      terminar(trazida)
+
+      travel_to(agora + 3.days)
+      expect { Crm::FollowUps::AutoFollowupPlanner.new(pipeline: card.pipeline).perform }.not_to change(Crm::FollowUp, :count)
+    end
+
+    it 'o resumo pago da conversa não é refeito por causa do histórico' do
+      resumo = -> { Crm::Ai::ConversationSummarizer.new(card: card).send(:source_message_id) }
+      expect(expect_igual_antes_e_depois(&resumo)).to eq(ultima.id)
+    end
+
     it 'o follow-up em andamento continua vendo que o cliente respondeu' do
       retorno = instance_double(Crm::FollowUp, card: card, conversation: conversa, created_at: agora - 2.hours)
       achada = expect_igual_antes_e_depois { Crm::FollowUps::AutoFollowupRunner.new(follow_up: retorno).send(:new_customer_reply) }
@@ -114,6 +137,16 @@ RSpec.describe 'Leitores da última mensagem, depois de uma importação' do # r
       expect(expect_igual_antes_e_depois { leitura.send(:proximas) }).to eq([])
     end
 
+    it 'o agente não relê a foto do histórico como se fosse do pedido de agora' do
+      importar!
+      nova = ao_vivo(conversa, :incoming, hora: agora)
+      entrega = Autonomia::Agents::Tools::Delivery.new(conversation: conversa, agent_inbox: nil, origin_message_id: nova.id)
+
+      expect(Autonomia::Agents::Specialists::Materia.new(delivery: entrega).send(:ineditos, conversa)).to eq([])
+      anteriores = Autonomia::Agents::Contratados::AnexosAnteriores.new(nil, agent: nil, delivery: entrega)
+      expect(anteriores.send(:anteriores, conversa)).to eq([])
+    end
+
     it 'as opções depois do áudio não são dadas como superadas' do
       audio = ao_vivo(conversa, :outgoing, hora: agora, sender: robo)
       interacao = Autonomia::Agents::Operate::InteracaoDepoisDoAudio.new(audio)
@@ -130,6 +163,11 @@ RSpec.describe 'Leitores da última mensagem, depois de uma importação' do # r
         account: account, sujeito_type: 'robo', sujeito_id: robo.id, remetentes: [['AgentBot', robo.id]], piso: agora - 3.days, corte: agora
       )
       expect(expect_igual_antes_e_depois { candidatas.mais_antiga }).to eq(primeira.created_at)
+    end
+
+    it 'a ajuda de escrita do Captain lê as de hoje' do
+      tarefa = Captain::BaseTaskService.new(account: account, conversation_display_id: conversa.display_id)
+      expect(expect_igual_antes_e_depois { tarefa.send(:conversation_messages).pluck(:content) }.size).to eq(3)
     end
 
     it 'o Captain resume as de hoje' do

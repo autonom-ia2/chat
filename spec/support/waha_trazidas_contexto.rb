@@ -38,6 +38,12 @@ RSpec.shared_context 'with caixa que voltou' do
     Waha::EngineCapabilities.refresh!(motor)
   end
 
+  # O que o motor sabe fazer vale por 10 minutos, e o cron renova.
+  def mais_tarde(quando)
+    travel_to(quando)
+    motor_declara('history_import' => true)
+  end
+
   # Um período fechado (caiu e voltou) e o aberto, com a caixa conectada.
   def queda(inbox, desde:, ate:)
     comum = { account_id: inbox.account_id, inbox_id: inbox.id }

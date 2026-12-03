@@ -58,6 +58,34 @@ RSpec.describe Waha::Trazidas::Desfazer, :aggregate_failures do
     expect(caixa.contacts.sole.phone_number).to eq('+5511900000055')
   end
 
+  it 'a conversa em que alguém mexeu entre uma parte e outra da importação não é devolvida' do
+    conversa = conversa_antiga
+    gravar(trazida, do_historico('G1', hora: ontem - 1.day))
+    terminar(trazida, 'parou')
+    conversa.reload.update!(status: :snoozed)
+    trazida.update!(situacao: :trazendo, desfecho: nil)
+    gravar(trazida, do_historico('G2', hora: ontem))
+    terminar(trazida)
+
+    expect(described_class.new(trazida).perform).to include(mensagens: 2, conversas_devolvidas: 0)
+    expect(conversa.reload.status).to eq('snoozed')
+  end
+
+  it 'o contato que nasceu ali e alguém editou ou etiquetou fica, e o que só herdou a marca também' do
+    editado, etiquetado, herdou = %w[5511900000061 5511900000062 5511900000063].map do |numero|
+      gravar(trazida, do_historico('H1', hora: ontem, quem: "#{numero}@c.us"))
+      account.contacts.find_by!(phone_number: "+#{numero}")
+    end
+    terminar(trazida)
+    travel_to(agora + 1.hour)
+    editado.update!(name: 'Nome Corrigido')
+    etiquetado.update_labels(['vip'])
+    herdou.update_columns(created_at: agora - 1.year, updated_at: agora - 1.year) # rubocop:disable Rails/SkipsModelValidations
+
+    expect(described_class.new(trazida).perform).to include(conversas_apagadas: 3, contatos_apagados: 0)
+    expect(account.contacts.where(id: [editado, etiquetado, herdou]).count).to eq(3)
+  end
+
   it 'em andamento, não desfaz; se o conector não responde, nada é apagado' do
     gravar(trazida, do_historico('D1', hora: ontem))
     expect { described_class.new(trazida.reload).perform }.to raise_error(described_class::EmAndamento)

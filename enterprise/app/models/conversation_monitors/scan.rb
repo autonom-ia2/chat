@@ -11,7 +11,8 @@ class ConversationMonitors::Scan < ApplicationRecord
     range = started_at...ended_at
     return conversations.where(created_at: range) if kind == 'initial'
 
-    messages = monitor.account.messages.where(message_type: [:incoming, :outgoing], private: false, created_at: range).select(:conversation_id)
+    messages = monitor.account.messages.sem_importadas.where(message_type: [:incoming, :outgoing], private: false, created_at: range)
+                      .select(:conversation_id)
     conversations.where(created_at: range).or(conversations.where(id: messages))
   end
 

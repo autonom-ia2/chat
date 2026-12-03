@@ -105,6 +105,46 @@ RSpec.describe Waha::Trazidas::Arrumar, :aggregate_failures do
     end
   end
 
+  describe 'aberta, com o cliente esperando desde antes da queda, e respondida pelo celular no período' do
+    let(:conversa) { conversa_antiga(status: :open) }
+
+    before do
+      conversa.update_columns(waiting_since: caiu - 1.day) # rubocop:disable Rails/SkipsModelValidations
+      nossa('P1', hora: ontem)
+      terminar(trazida)
+    end
+
+    it 'a espera acaba, e o encerramento automático não a fecha nem escreve ao cliente' do
+      expect(conversa.reload).to have_attributes(status: 'open', waiting_since: nil, last_activity_at: ontem)
+
+      travel_to(agora + 3.days)
+      [false, true].each do |ignorar|
+        account.update!(auto_resolve_after: 60, auto_resolve_ignore_waiting: ignorar, auto_resolve_message: 'Encerramos por falta de resposta')
+        expect { Conversations::ResolutionJob.perform_now(account: account) }.not_to change(Message, :count)
+      end
+      expect(conversa.reload.status).to eq('open')
+    end
+
+    it 'continua quieta se outra importação passar por ela' do
+      outra = trazida_em_andamento(periodo_inicio: caiu - 20.days, periodo_fim: caiu - 10.days)
+      gravar(outra, do_historico('P2', hora: caiu - 15.days, nossa: true))
+      terminar(outra)
+
+      expect(Conversation.fora_da_trazida.where(id: conversa.id)).to be_empty
+    end
+  end
+
+  it 'nasceu na importação e o cliente escreveu ao vivo antes de terminar: a espera dele fica' do
+    recebida('R1', hora: anteontem)
+    nossa('R2', hora: ontem)
+    conversa = caixa.conversations.sole
+    ao_vivo(conversa, :incoming, hora: agora)
+    terminar(trazida)
+
+    expect(conversa.reload).to have_attributes(status: 'open', waiting_since: agora, last_activity_at: agora)
+    expect(conversa.unread_incoming_messages.count).to eq(1)
+  end
+
   describe 'depois' do
     before do
       conversa_antiga
@@ -172,7 +212,7 @@ RSpec.describe Waha::Trazidas::Arrumar, :aggregate_failures do
 
       Waha::Trazidas::Pedir.new(caixa, dono).continuar!
       Waha::Trazidas::Fila.new.perform
-      expect(pedidos.last).to include(event: 'c2y_history_pull', import_id: trazida.id, after: { at: anteonthora.to_i, id: "false_#{chat}_K1" })
+      expect(pedidos.last).to include(event: 'c2y_history_pull', import_id: trazida.id, after: { at: anteontem.to_i, id: "false_#{chat}_K1" })
       expect(gravar(trazida, do_historico('K1', hora: anteontem)).nome).to eq('ja_existia')
       nossa('K2', hora: ontem)
       terminar(trazida)
@@ -195,6 +235,53 @@ RSpec.describe Waha::Trazidas::Arrumar, :aggregate_failures do
 
       expect(conversa.reload.status).to eq('snoozed')
     end
+  end
+
+  describe 'a equipe resolveu a conversa entre uma parte e outra' do
+    let(:conversa) { conversa_antiga }
+
+    before do
+      conversa
+      recebida('T1', hora: anteontem)
+      terminar(trazida, 'parou')
+      travel_to(agora + 5.minutes)
+      conversa.reload.update_columns(status: :resolved, status_changed_at: Time.current, agent_last_seen_at: Time.current) # rubocop:disable Rails/SkipsModelValidations
+      Waha::Trazidas::Pedir.new(caixa, dono).continuar!
+      Waha::Trazidas::Fila.new.perform
+    end
+
+    it 'sem mensagem nova, fica resolvida e lida, inclusive se arrumar rodar duas vezes' do
+      terminar(trazida)
+      trazida.update!(situacao: :trazendo)
+      described_class.new(trazida.reload).perform
+
+      expect(conversa.reload).to have_attributes(status: 'resolved', agent_last_seen_at: agora + 5.minutes)
+      expect(conversa.unread_incoming_messages.count).to eq(0)
+    end
+
+    it 'com mensagem nova do cliente sem resposta, volta aberta e não lida' do
+      recebida('T2', hora: ontem)
+      terminar(trazida)
+
+      expect(conversa.reload.status).to eq('open')
+      expect(conversa.unread_incoming_messages.pluck(:source_id)).to include("false_#{chat}_T2")
+    end
+  end
+
+  it 'desistiram dela, ou a pessoa já continuou, com o trabalho ainda na fila: não arruma nem muda a situação' do
+    conversa = conversa_antiga
+    recebida('U1', hora: ontem)
+    trazida.reload.encerrar!('pronta')
+    atrasado = described_class.new(Waha::Trazida.find(trazida.id))
+    trazida.update!(situacao: :falhou)
+    # Leu a importação antes da desistência: a primeira resposta é a velha, e as outras, com a linha relida, são as de agora.
+    respostas = [true]
+    allow(atrasado.instance_variable_get(:@trazida)).to(receive(:arrumando?).and_wrap_original { |original| respostas.shift || original.call })
+
+    atrasado.perform
+
+    expect(trazida.reload).to have_attributes(situacao: 'falhou', conversas: {})
+    expect(conversa.reload.status).to eq('resolved')
   end
 
   it 'com a contagem de não lidas ligada, reconta só as conversas mexidas' do
