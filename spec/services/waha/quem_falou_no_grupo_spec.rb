@@ -139,7 +139,7 @@ describe Waha::QuemFalouNoGrupo do
       carteiro = ConversationReplyMailer.new
       allow(ConversationReplyMailer).to receive(:new).and_return(carteiro)
       allow(carteiro).to receive(:smtp_config_set_or_development?).and_return(true)
-      corpo = ConversationReplyMailer.conversation_transcript(grupo, 'cliente@example.com').deliver_now.decoded
+      corpo = ConversationReplyMailer.conversation_transcript(grupo, 'cliente@example.com').message.decoded
 
       expect(corpo).to include('Ana Souza', 'Bom dia, pessoal')
       expect(corpo).not_to include('@lid')
