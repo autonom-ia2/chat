@@ -16,7 +16,6 @@ import { useRoute } from 'vue-router';
 import { LocalStorage } from 'shared/helpers/localStorage';
 import { ACCOUNT_EVENTS } from 'dashboard/helper/AnalyticsHelper/events';
 import { LOCAL_STORAGE_KEYS } from 'dashboard/constants/localStorage';
-import { getInboxIconByType, tipoDoIconeDaCaixa } from 'dashboard/helper/inbox';
 import { BUS_EVENTS } from 'shared/constants/busEvents';
 import {
   MESSAGE_TYPES,
@@ -85,6 +84,7 @@ import { useEncaminharDaMensagem } from 'dashboard/components-next/conversa-cana
 import { useBranding } from 'shared/composables/useBranding';
 import { ehNotaDoConector } from 'dashboard/components-next/conversa-canal/notaDoConector';
 import { textoDaMensagem } from 'dashboard/components-next/conversa-canal/ecoDoCelular';
+import { rostoDaCaixa } from 'dashboard/components-next/conversa-canal/rostoDaCaixa';
 import { useEcoDoCelular } from 'dashboard/components-next/conversa-canal/useEcoDoCelular';
 import LinhaDoInstagram from 'dashboard/components-next/conversa-canal/instagram/LinhaDoInstagram.vue';
 import { useInstagramDaConversa } from 'dashboard/components-next/conversa-canal/instagram/useConversaDoInstagram';
@@ -745,20 +745,7 @@ const avatarInfo = computed(() => {
     };
   }
   if (props.contentAttributes?.externalEcho) {
-    const { name, avatar_url, medium, voice_enabled } = inbox.value;
-    const iconName = avatar_url
-      ? null
-      : getInboxIconByType(
-          tipoDoIconeDaCaixa(inbox.value),
-          medium,
-          'fill',
-          voice_enabled
-        );
-    return {
-      name: iconName ? '' : name || t('CONVERSATION.NATIVE_APP'),
-      src: avatar_url || '',
-      iconName,
-    };
+    return rostoDaCaixa(inbox.value, t('CONVERSATION.NATIVE_APP'));
   }
 
   // If no sender, check for Slack (or other integration) sender info

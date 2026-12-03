@@ -7,6 +7,7 @@ import NextButton from 'dashboard/components-next/button/Button.vue';
 import CrmConversationSubjects from 'dashboard/routes/dashboard/conversation/CrmConversationSubjects.vue';
 import { useCrmConversationStage } from 'dashboard/routes/dashboard/crm/composables/useCrmConversationStages';
 import { useCrmPermissions } from 'dashboard/routes/dashboard/crm/composables/useCrmPermissions';
+import { assuntoDoCard } from 'dashboard/helper/assuntoDoCard';
 
 // Cabeçalho da conversa (#1143): o botão mostra o assunto atual e abre a lista de assuntos, onde se troca o atual
 // ou se cria um novo. Card cujo título é só o nome do contato ainda não tem assunto: aí mostra a etapa.
@@ -35,12 +36,9 @@ const isEnabled = computed(
     canViewCrm.value
 );
 
-const subjectTitle = computed(() => {
-  const title = String(stage.value?.title || '').trim();
-  const sender = props.chat?.meta?.sender || {};
-  if (!title || [sender.name, sender.phone_number].includes(title)) return '';
-  return title;
-});
+const subjectTitle = computed(() =>
+  assuntoDoCard(stage.value?.title, props.chat?.meta?.sender)
+);
 
 const buttonLabel = computed(
   () =>

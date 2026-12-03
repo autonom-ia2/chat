@@ -11,7 +11,9 @@
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { MESSAGE_TYPES } from '../message/constants';
-import { formatarWhatsapp } from './formatacaoWhatsapp';
+import { FORMATOS, formatarNoFormato } from './useFormatoDoWhatsapp';
+import { useCaixaDoConector } from './useCaixaDoConector';
+import { useEcoDoCelular } from './useEcoDoCelular';
 import {
   ICONES_DO_ANEXO,
   NOMES_DO_ANEXO,
@@ -28,9 +30,13 @@ const props = defineProps({
   inerte: { type: Boolean, default: false },
   // Nome do cliente da conversa, para a citação solta de mensagem dele.
   nomeDoCliente: { type: String, default: '' },
+  // A caixa do balão que cita, para a citação solta (a de `mensagem` vem nela).
+  inboxId: { type: Number, default: null },
 });
 const emit = defineEmits(['ir']);
 const { t } = useI18n();
+const ehDoConector = useCaixaDoConector();
+const eco = useEcoDoCelular(() => props.mensagem?.contentAttributes);
 
 const clicavel = computed(() => !props.solta && !props.inerte);
 const naoConferida = computed(() => Boolean(props.solta?.naoConferida));
@@ -52,9 +58,16 @@ const faixa = computed(() => {
 
 // Sem nome (sistema, robô sem cadastro), a citação fica só com o texto. Na solta, a
 // empresa é "Você", como o app mostra a mensagem do próprio número. A não conferida
-// fica sem nome.
+// fica sem nome. Mandada pelo celular numa caixa WAHA (#1941): quem atendia na hora, nunca o
+// remetente, que é o dono da chave de conexão; sem ninguém atribuído, "Você".
+const nomeDaMensagem = computed(() => {
+  if (eco.ehEco.value && ehDoConector(props.mensagem.inboxId)) {
+    return eco.nomeDoAutor.value || t('CONVERSA_CANAL.CITACAO.VOCE');
+  }
+  return props.mensagem?.sender?.name || '';
+});
 const nome = computed(() => {
-  if (!props.solta) return props.mensagem?.sender?.name || '';
+  if (!props.solta) return nomeDaMensagem.value;
   if (naoConferida.value) return '';
   return props.solta.daEmpresa
     ? t('CONVERSA_CANAL.CITACAO.VOCE')
@@ -67,10 +80,18 @@ const icone = computed(() =>
     : iconeDoAnexoCitado(props.mensagem)
 );
 
+// O trecho que veio do aparelho é o que o WhatsApp mostrou (#1740): formatação do app. Numa
+// caixa WAHA, a citada achada noutra conversa traz o texto gravado (#1732): o do cliente e o
+// do celular, pelo conector; o do painel e o do robô misturam os dois jeitos.
+const formatoDaSolta = computed(() => {
+  if (naoConferida.value || !ehDoConector(props.inboxId)) return FORMATOS.APP;
+  const doAparelho = doCliente.value || props.solta.doCelular;
+  return doAparelho ? FORMATOS.CONECTOR : FORMATOS.ROBO;
+});
+
 const previaDaSolta = computed(() => {
   const { texto, anexo } = props.solta;
-  // O trecho é o que o WhatsApp mostrou (#1740): formatação do app, não markdown.
-  if (texto) return formatarWhatsapp(texto);
+  if (texto) return formatarNoFormato(texto, formatoDaSolta.value);
   if (anexo) return t(NOMES_DO_ANEXO[anexo]);
   return t('CONVERSA_CANAL.CITACAO.SEM_TEXTO');
 });

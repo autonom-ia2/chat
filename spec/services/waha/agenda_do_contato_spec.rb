@@ -144,6 +144,17 @@ describe Waha::AgendaDoContato do
     expect(client).not_to have_received(:contact)
   end
 
+  # #3330: o nome que ninguém escreveu nunca vai para a agenda do celular.
+  it 'ignora qualquer nome automático, também o @lid de quem já tem telefone' do
+    allow(client).to receive(:contact)
+    ['111222333@lid', '5511900000009@c.us', 'WhatsApp contact', 'Contato do WhatsApp'].each_with_index do |nome, i|
+      garantir(create(:contact, account: account, name: nome, phone_number: "+551190000001#{i}"))
+    end
+
+    expect(client).not_to have_received(:contact)
+    expect(client).not_to have_received(:upsert_contact)
+  end
+
   it 'ignora grupo e endereço @lid' do
     allow(client).to receive(:contact)
     garantir(chat_id: '120363000000000000@g.us')
