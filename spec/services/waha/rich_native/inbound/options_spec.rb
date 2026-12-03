@@ -139,7 +139,7 @@ describe Waha::RichNative::Inbound::Options do
                                              media: Autonomia::Agents::Operate::MessageMedia::EMPTY)
         lidos = [responder.send(:history).sole[:content], responder.send(:query),
                  Autonomia::Agents::Operate::ResumoDaMensagemRica.texto(message),
-                 Crm::Ai::ContextBuilder.new(card: nil).send(:message_content, message)]
+                 Crm::Ai::ContextBuilder.new(card: instance_double(Crm::Card, account: account)).send(:message_content, message)]
 
         lidos.each { |lido| expect(lido.scan('Acompanhar pedido').size).to eq(1) }
       end
