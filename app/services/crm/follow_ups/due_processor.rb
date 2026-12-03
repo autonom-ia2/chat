@@ -1,6 +1,7 @@
 class Crm::FollowUps::DueProcessor
   # Lembrete de Atender sem a quem mandar (#1498): cancela calado, sem aviso na tela a cada lembrete.
-  SEM_DESTINO = [Crm::FollowUps::MessageSender::OPTED_OUT_REASON, 'contact_disabled', 'card_archived', 'no_conversation'].freeze
+  SEM_DESTINO = [Crm::FollowUps::MessageSender::OPTED_OUT_REASON, Crm::FollowUps::MessageSender::GROUP_REASON,
+                 'contact_disabled', 'card_archived', 'no_conversation'].freeze
 
   def initialize(now: Time.current)
     @now = now
@@ -339,8 +340,10 @@ class Crm::FollowUps::DueProcessor
       payload: {
         follow_up_id: follow_up.id,
         automation_mode: follow_up.automation_mode,
-        due_at: follow_up.due_at&.iso8601
-      }
+        due_at: follow_up.due_at&.iso8601,
+        # Por que a mensagem automática virou lembrete para a equipe (#3337).
+        reason: follow_up.metadata.to_h[Crm::FollowUps::CallbackFallback::FALLBACK_KEY]
+      }.compact
     ).perform
   end
 

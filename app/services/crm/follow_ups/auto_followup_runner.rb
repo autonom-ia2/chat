@@ -247,12 +247,18 @@ module Crm
         return 'spent' if state['spent']
         return 'max_touches' if touch > max_touches
         return 'won_lost' unless @card.open?
+        return Crm::FollowUps::MessageSender::GROUP_REASON if grupo_calado?
 
         consent_reason = consent_stop_reason
         return consent_reason if consent_reason
         return 'replied' if customer_replied_since_scheduling?
 
         nil
+      end
+
+      # Grupo do WhatsApp (#3337): a IA não escreve para o grupo. O modo lembrete continua, porque fala só com a equipe.
+      def grupo_calado?
+        !reminder_mode? && Crm::WhatsappGroupDetector.group_conversation?(@follow_up.conversation)
       end
 
       # Cliente pediu para sair (card) ou o contato foi excluído do follow-up de IA.
@@ -697,10 +703,11 @@ module Crm
       # ---- stop / skip helpers -------------------------------------------------
 
       # Hard auto-stop (won/lost/archived, opt-out, reply, spent). Terminal => spent, exceto a
-      # exclusão por contato: não gasta o ciclo, para o planner voltar a armar quando reativarem.
+      # exclusão por contato: não gasta o ciclo, para o planner voltar a armar quando reativarem. O grupo também não gasta:
+      # o planner não arma de novo em modo mensagem, e o funil pode passar para o modo lembrete (#3337).
       def stop_cadence(reason)
         cancel_pending_siblings
-        spent = reason != CONTACT_DISABLED_REASON
+        spent = [CONTACT_DISABLED_REASON, Crm::FollowUps::MessageSender::GROUP_REASON].exclude?(reason)
         merge_state!('active' => false, 'spent' => spent, 'stopped_reason' => reason, 'next_due_at' => nil)
         log_activity('ai_followup_stopped', reason: reason, touch: touch)
         Result.stopped(@follow_up)

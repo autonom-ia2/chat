@@ -197,8 +197,9 @@ class Crm::FollowUps::ServiceReminderScheduler
     horario.next_at(horario.next_at(time) + @atraso)
   end
 
+  # Em grupo do WhatsApp a IA não escreve (#3337).
   def sendable_conversation?
-    conversation.present? && messaging_window.whatsapp_capable?
+    conversation.present? && messaging_window.whatsapp_capable? && !Crm::WhatsappGroupDetector.group_conversation?(conversation)
   end
 
   # As mesmas guardas do envio (CallbackRunner#precondition_fallback_reason), na origem: sem elas, o lembrete era

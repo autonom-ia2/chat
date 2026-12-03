@@ -13,7 +13,7 @@ class Crm::ServiceRemindersJob < ApplicationJob
   RESOLVED_LOOKBACK = Crm::Ai::Config::SERVICE_REMINDER_HOURS['resolved_check'].max.hours +
                       Crm::FollowUps::ServiceReminderScheduler::RESOLVED_CHECK_WINDOW
   MAX_NOVOS_POR_FUNIL = 20
-  PRELOAD = [:account, :stage, :contact, :owner, { primary_conversation: [:inbox, :contact] }].freeze
+  PRELOAD = [:account, :stage, :contact, :owner, { primary_conversation: [:inbox, :contact, :contact_inbox] }].freeze
 
   def perform(now: Time.current)
     return unless Crm::Ai::Config.enabled?

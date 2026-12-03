@@ -60,6 +60,18 @@ RSpec.describe Crm::FollowUps::ServiceReminderScheduler do
     expect(lembrete.title).to be_present
   end
 
+  # Em grupo do WhatsApp a IA não escreve (#3337): o lembrete não nasce, e o que estava pendente é cancelado.
+  it 'nada em conversa de grupo, e cancela o que estava pendente' do
+    card = setup_card
+    card.update_columns(entered_stage_at: now - 2.days)
+    expect(schedule(card)).to eq(1)
+
+    card.contact.update!(custom_attributes: { 'waha_whatsapp_chat_id' => '120363000000000000@g.us' })
+
+    expect(schedule(card)).to eq(0)
+    expect(reminders(card).active).to be_empty
+  end
+
   it 'não avisa o andamento quando a conversa andou no último dia' do
     card = setup_card
     card.update_columns(entered_stage_at: now - 2.days, last_activity_at: now - 2.hours)
