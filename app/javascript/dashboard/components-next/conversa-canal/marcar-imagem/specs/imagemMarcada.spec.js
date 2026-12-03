@@ -1,4 +1,8 @@
-import { gerarImagemMarcada, podeMarcar } from '../imagemMarcada';
+import {
+  GrandeDemaisParaOAparelho,
+  gerarImagemMarcada,
+  podeMarcar,
+} from '../imagemMarcada';
 
 describe('imagemMarcada', () => {
   it('só PNG e JPEG ganham o Marcar', () => {
@@ -52,7 +56,7 @@ describe('imagemMarcada', () => {
           nome: 'image.png',
           tipo: 'image/png',
         })
-      ).rejects.toThrow();
+      ).rejects.toBeInstanceOf(GrandeDemaisParaOAparelho);
     });
   });
 });

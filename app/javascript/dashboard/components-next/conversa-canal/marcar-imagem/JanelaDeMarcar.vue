@@ -19,7 +19,7 @@ import Button from 'next/button/Button.vue';
 import Dialog from 'next/dialog/Dialog.vue';
 import Icon from 'next/icon/Icon.vue';
 import GrupoDeEscolha from './GrupoDeEscolha.vue';
-import { gerarImagemMarcada } from './imagemMarcada';
+import { GrandeDemaisParaOAparelho, gerarImagemMarcada } from './imagemMarcada';
 import {
   CORES,
   FERRAMENTAS,
@@ -73,7 +73,8 @@ const emAndamento = shallowRef(null);
 const lugarDoTexto = ref(null);
 const texto = ref('');
 const salvando = ref(false);
-const falhou = ref(false);
+// O aviso de que não salvou; vazio enquanto está tudo certo.
+const falha = ref('');
 const aviso = ref('');
 
 const { width: larguraDaArea, height: alturaDaArea } = useElementSize(area);
@@ -164,7 +165,7 @@ const aoAbrirAFoto = () => {
 
 const colocar = marca => {
   marcas.value = [...marcas.value, marca];
-  falhou.value = false;
+  falha.value = '';
   aviso.value = t('CONVERSA_CANAL.MARCAR.AVISO.COLOCADA', {
     marca: t(`CONVERSA_CANAL.MARCAR.FERRAMENTAS.${marca.tipo.toUpperCase()}`),
     n: marcas.value.length,
@@ -310,6 +311,18 @@ const aoFecharSozinha = () => {
   pedirParaFechar();
 };
 
+const textoDaFalha = motivo => {
+  if (motivo?.limite) {
+    return t('CONVERSA_CANAL.MARCAR.PASSOU_DO_LIMITE', {
+      limite: motivo.limite,
+    });
+  }
+  if (motivo instanceof GrandeDemaisParaOAparelho) {
+    return t('CONVERSA_CANAL.MARCAR.GRANDE_DEMAIS');
+  }
+  return t('CONVERSA_CANAL.MARCAR.FALHOU');
+};
+
 const concluir = async () => {
   if (salvando.value) return;
   colocarTexto();
@@ -318,7 +331,7 @@ const concluir = async () => {
     return;
   }
   salvando.value = true;
-  falhou.value = false;
+  falha.value = '';
   try {
     await props.aoSalvar(
       await gerarImagemMarcada({
@@ -329,8 +342,8 @@ const concluir = async () => {
       })
     );
     emit('fechar');
-  } catch {
-    falhou.value = true;
+  } catch (motivo) {
+    falha.value = textoDaFalha(motivo);
   } finally {
     salvando.value = false;
   }
@@ -511,12 +524,12 @@ onUnmounted(() => {
           :class="escrevendo ? '[@media(max-height:30rem)]:flex-row' : ''"
         >
           <p
-            v-if="falhou"
+            v-if="falha"
             role="alert"
             class="px-3 py-2 m-0 text-sm rounded-lg bg-n-ruby-3 text-n-ruby-11"
             data-falhou
           >
-            {{ t('CONVERSA_CANAL.MARCAR.FALHOU') }}
+            {{ falha }}
           </p>
           <p
             v-else

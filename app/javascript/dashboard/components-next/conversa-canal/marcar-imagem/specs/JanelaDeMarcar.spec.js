@@ -2,11 +2,17 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { createStore } from 'vuex';
 import { withFullI18n } from 'test-i18n';
 import JanelaDeMarcar from '../JanelaDeMarcar.vue';
-import { gerarImagemMarcada } from '../imagemMarcada';
+import {
+  GrandeDemaisParaOAparelho,
+  gerarImagemMarcada,
+} from '../imagemMarcada';
 
 withFullI18n('pt_BR');
 
-vi.mock('../imagemMarcada', () => ({ gerarImagemMarcada: vi.fn() }));
+vi.mock('../imagemMarcada', async original => ({
+  ...(await original()),
+  gerarImagemMarcada: vi.fn(),
+}));
 // O tamanho da área vem do navegador; aqui a imagem de 800 x 400 ocupa a metade.
 vi.mock('@vueuse/core', async original => {
   const { ref } = await import('vue');
@@ -159,6 +165,25 @@ describe('JanelaDeMarcar', () => {
     await flushPromises();
     expect(marcasEnviadas()).toHaveLength(1);
     expect(janela.emitted('fechar')).toHaveLength(1);
+  });
+
+  it('diz quando a imagem marcada passou do limite da caixa', async () => {
+    janela = await abrir(vi.fn().mockRejectedValue({ limite: 5 }));
+    await arrastar(janela, [100, 50], [200, 100]);
+    await janela.find('[data-pronto]').trigger('click');
+    await flushPromises();
+    expect(janela.find('[data-falhou]').text()).toContain('5 MB');
+  });
+
+  it('diz quando a imagem é grande demais para o aparelho', async () => {
+    gerarImagemMarcada.mockRejectedValue(new GrandeDemaisParaOAparelho());
+    janela = await abrir();
+    await arrastar(janela, [100, 50], [200, 100]);
+    await janela.find('[data-pronto]').trigger('click');
+    await flushPromises();
+    expect(janela.find('[data-falhou]').text()).toContain(
+      'grande demais para marcar neste aparelho'
+    );
   });
 
   it('enquanto salva, não fecha nem aceita marca nova', async () => {

@@ -771,7 +771,9 @@
       },
       "FALHOU": "Não deu para salvar. Suas marcas continuam aqui. Toque em Pronto para tentar de novo.",
       "NAO_ABRIU": "Não deu para abrir esta imagem. Você pode enviar sem marcar.",
-      "MARCADA": "Marcada"
+      "MARCADA": "Marcada",
+      "PASSOU_DO_LIMITE": "Com as marcas, a imagem passou de {limite} MB, o limite desta conversa. Toque em Cancelar para enviar sem marcar.",
+      "GRANDE_DEMAIS": "Esta imagem é grande demais para marcar neste aparelho. Toque em Cancelar para enviar sem marcar."
     }
   }
 }

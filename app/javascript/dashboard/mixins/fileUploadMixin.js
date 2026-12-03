@@ -69,7 +69,9 @@ export default {
       const maxSizeMB = this.maxSizeFor(mime);
 
       if (!checkFileSizeLimit(file, maxSizeMB)) {
-        this.alertOverLimit(maxSizeMB);
+        // #3328: a janela de marcar mostra o motivo nela mesma.
+        if (file.troca) file.troca.falhar({ limite: maxSizeMB });
+        else this.alertOverLimit(maxSizeMB);
         return;
       }
 
@@ -84,7 +86,9 @@ export default {
       );
 
       upload.create((error, blob) => {
-        if (error) {
+        if (error && file.troca) {
+          file.troca.falhar();
+        } else if (error) {
           useAlert(error);
         } else {
           this.attachFile({ file, blob });
@@ -99,7 +103,9 @@ export default {
       const maxSizeMB = this.maxSizeFor(mime);
 
       if (!checkFileSizeLimit(file, maxSizeMB)) {
-        this.alertOverLimit(maxSizeMB);
+        // #3328: a janela de marcar mostra o motivo nela mesma.
+        if (file.troca) file.troca.falhar({ limite: maxSizeMB });
+        else this.alertOverLimit(maxSizeMB);
         return;
       }
 

@@ -771,7 +771,9 @@
       },
       "FALHOU": "Could not save. Your marks are still here. Tap Done to try again.",
       "NAO_ABRIU": "Could not open this image. You can send it without marks.",
-      "MARCADA": "Marked up"
+      "MARCADA": "Marked up",
+      "PASSOU_DO_LIMITE": "With the marks, the image is over {limite} MB, the limit for this conversation. Tap Cancel to send it without marks.",
+      "GRANDE_DEMAIS": "This image is too large to mark up on this device. Tap Cancel to send it without marks."
     }
   }
 }

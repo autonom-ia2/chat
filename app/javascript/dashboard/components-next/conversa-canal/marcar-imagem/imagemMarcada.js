@@ -6,6 +6,9 @@ import { desenharMarcas } from './marcas';
 const TIPOS_QUE_MARCAM = ['image/png', 'image/jpeg'];
 const QUALIDADE_DO_JPEG = 0.92;
 
+// O Safari do iPhone não gera imagem acima de um tanto de pixels.
+export class GrandeDemaisParaOAparelho extends Error {}
+
 export const podeMarcar = tipo => TIPOS_QUE_MARCAM.includes(tipo);
 
 // `foto`: o <img> já aberto (o navegador já pôs em pé a foto tirada de lado).
@@ -21,6 +24,6 @@ export const gerarImagemMarcada = async ({ foto, marcas, nome, tipo }) => {
   const conteudo = await new Promise(resolve => {
     tela.toBlob(resolve, tipo, QUALIDADE_DO_JPEG);
   });
-  if (!conteudo) throw new Error('Canvas did not produce the marked image');
+  if (!conteudo) throw new GrandeDemaisParaOAparelho();
   return new File([conteudo], nome, { type: tipo });
 };
