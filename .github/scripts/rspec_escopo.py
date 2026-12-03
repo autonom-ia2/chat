@@ -29,9 +29,10 @@ def so_tela(arquivo):
     return not arquivo.endswith('.json') or '/i18n/locale/' in arquivo
 
 
-def specs_que_leem(specs, raiz):
-    marcas = (TELA, DOCS)
-    return [spec for spec in specs if any(marca in (raiz / spec).read_text(errors='replace') for marca in marcas)]
+def le_tela_ou_docs(spec):
+    # Comentário e link citam docs/ sem ler nada: são 39 specs e 6 minutos a mais.
+    codigo = [linha for linha in spec.read_text(errors='replace').splitlines() if not linha.lstrip().startswith('#')]
+    return any(marca in linha for linha in codigo for marca in ('app/javascript', "'docs/", '"docs/'))
 
 
 def main(argv=None):
@@ -45,7 +46,7 @@ def main(argv=None):
     alterados = [linha for linha in Path(args.alterados).read_text().splitlines() if linha]
     specs = [linha for linha in Path(args.specs).read_text().splitlines() if linha]
     fora = [arquivo for arquivo in alterados if not so_tela(arquivo)]
-    escolhidas = specs_que_leem(specs, Path(args.raiz)) if alterados and not fora else []
+    escolhidas = [spec for spec in specs if le_tela_ou_docs(Path(args.raiz) / spec)] if alterados and not fora else []
     if not escolhidas:
         print(f'RSpec inteiro: {len(fora)} de {len(alterados)} arquivos fora de tela e documentação', file=sys.stderr)
         print(args.shards)
