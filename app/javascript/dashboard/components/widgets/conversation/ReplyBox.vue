@@ -264,6 +264,9 @@ export default {
       attachedFiles: [],
       // #3328: com a janela "Marcar imagem" aberta, nada é enviado.
       marcandoImagem: false,
+      // #3356: muda a cada troca de conversa. O arquivo que ainda sobe ou é lido guarda a
+      // visita em que foi escolhido.
+      visita: 0,
       isRecordingAudio: false,
       recordingAudioState: '',
       recordingAudioDurationText: '',
@@ -788,6 +791,7 @@ export default {
     },
     conversationIdByRoute(conversationId, oldConversationId) {
       if (conversationId !== oldConversationId) {
+        this.visita += 1;
         this.switchDraftContext(conversationId, this.effectiveReplyMode);
         this.resetRecorderAndClearAttachments();
         this.zerarRespostaDoEmail();
@@ -1489,7 +1493,7 @@ export default {
         isPrivate,
       });
     },
-    attachFile({ blob, file }) {
+    attachFile({ blob, file, visita = this.visita }) {
       if (!this.showFileUpload && !this.isOnPrivateNote) {
         file.troca?.falhar();
         return;
@@ -1499,6 +1503,13 @@ export default {
       reader.readAsDataURL(file.file);
       const chatId = this.currentChat.id;
       reader.onloadend = () => {
+        // #3356: a pessoa trocou de conversa. O arquivo sai junto com os anexos que já
+        // estavam prontos, mesmo que ela volte: senão ele entraria na conversa errada, ou
+        // duas vezes se ela o escolhesse de novo.
+        if (visita !== this.visita) {
+          file.troca?.falhar();
+          return;
+        }
         const anexo = {
           currentChatId: this.currentChat.id,
           resource: blob || file,

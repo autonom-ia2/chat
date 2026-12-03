@@ -75,6 +75,8 @@ export default {
         return;
       }
 
+      // #3356: a conversa aberta agora, não a de quando a subida terminar.
+      const { visita } = this;
       const upload = new DirectUpload(
         file.file,
         `/api/v1/accounts/${this.accountId}/conversations/${this.currentChat.id}/direct_uploads`,
@@ -96,7 +98,7 @@ export default {
         } else if (error) {
           useAlert(error);
         } else {
-          this.attachFile({ file, blob });
+          this.attachFile({ file, blob, visita });
         }
       });
     },
