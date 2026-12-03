@@ -2240,6 +2240,42 @@ describe('ReplyBox #3367: o áudio da seta sai para a conversa em que foi gravad
       ]);
     });
 
+    it('sobe no instante da troca, antes de a tela mudar: sai só para a dele', async () => {
+      const { wrapper, store, dispatch } = await montar({ direto });
+      wrapper.vm.message = 'texto de A';
+      await seta(wrapper);
+      terminou(wrapper);
+      store.commit('selectChat', { ...REPLIABLE, id: 2 });
+      subiu();
+      await assentar();
+      expect(enviados(dispatch)).toEqual([
+        expect.objectContaining({
+          conversationId: 1,
+          files: ['voz.ogg'],
+          message: '',
+        }),
+      ]);
+      expect(wrapper.vm.attachedFiles).toEqual([]);
+    });
+
+    it('a caixa vira nota porque o prazo de resposta acabou: não vai na nota', async () => {
+      const { wrapper, store, dispatch } = await montar({
+        direto,
+        inbox: { channel_type: 'Channel::Instagram' },
+      });
+      await seta(wrapper);
+      terminou(wrapper);
+      await abrir(store, 1, { can_reply: false });
+      expect(wrapper.vm.isPrivate).toBe(true);
+      subiu();
+      await assentar();
+      expect(enviados(dispatch)).toEqual([
+        expect.objectContaining({ conversationId: 1, private: false }),
+      ]);
+      expect(wrapper.vm.attachedFiles).toEqual([]);
+      expect(wrapper.vm.isRecordingAudio).toBe(false);
+    });
+
     it('na mesma conversa, sai como sempre, com o texto da caixa', async () => {
       const { wrapper, dispatch } = await montar({ direto });
       wrapper.vm.message = 'texto de A';

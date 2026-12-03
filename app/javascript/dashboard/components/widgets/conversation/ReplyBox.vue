@@ -996,8 +996,8 @@ export default {
       this.anexosDoOutroModo = [];
     },
     // #3367: quando a pessoa troca o modo, os anexos já foram limpos (setReplyMode); aqui
-    // só há o que guardar se a caixa mudou sozinha. O gravador fecha (na nota não há um), e o
-    // áudio já gravado espera a resposta como os outros anexos.
+    // só há o que guardar se a caixa mudou sozinha. O gravador fecha, e o áudio já
+    // gravado espera a volta do modo dele como os outros anexos.
     trocarAnexosDeModo() {
       const guardar = this.attachedFiles.map(this.semOGravador);
       this.attachedFiles = this.anexosDoOutroModo;
