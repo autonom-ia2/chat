@@ -21,7 +21,7 @@ conexão caiu. Quem lê o histórico continua onde estava, e quem estava no fim 
 gravada na queda (`setConversationLastMessageId`), saiu: ela envelhecia com duas quedas seguidas, com a sincronização que falha e
 com a troca de conversa. Outros pontos:
 - A edição ou a exclusão perdida na queda também aparece. O que chega ao vivo durante a conferência não volta atrás nem some.
-- Confere as 500 últimas da memória. As anteriores ficam como estão.
+- Confere as 100 últimas da memória. As anteriores ficam como estão: a edição ou a exclusão perdida nelas só aparece ao reabrir.
 - Se o trecho tem 1000 ou mais, contando as já carregadas, ou se a abertura da conversa tinha falhado, a conversa é relida do
   fim e a tela vai até lá.
 - Se só a busca do trecho do meio falhar e houver mensagem nova, valem as últimas, que já vieram, e a tela vai até o fim. Sem
@@ -47,10 +47,11 @@ e foi reenviada vai para o lugar da nova data.
 - Se a conferência falhar por completo (rede ou servidor fora), ninguém tenta de novo: a lista se completa na volta seguinte ou ao
   recarregar. Já era assim.
 - Com um trecho de 1000 mensagens ou mais na volta, quem lia o histórico vai para o fim da conversa. A conta inclui as já
-  carregadas, até 500: com 40 na tela, são cerca de 980 novas. O mesmo acontece se só a busca do meio falhar e houver mensagem
+  carregadas, até 100: com 40 na tela, são cerca de 980 novas. O mesmo acontece se só a busca do meio falhar e houver mensagem
   nova.
-- Cada volta da conexão pede de novo as mensagens já carregadas da conversa aberta, até 500. Antes pedia só as novas.
-  O peso disso não foi medido em produção. Se pesar, o limite é um número só, em `janelaDeMensagens.js`.
+- Cada volta da conexão pede de novo as mensagens já carregadas da conversa aberta, até 100. Antes pedia só as novas.
+  Eram 500 na primeira versão. Baixou depois da parada de 03/12/2026 (#3385): o servidor web atende poucos pedidos por vez, e num
+  reinício todas as abas voltam juntas. O peso não foi medido em produção. O limite é um número só, em `janelaDeMensagens.js`.
 - Importada gravada sem aviso, com data entre as que já estão na memória ou depois delas, só aparece quando a conversa é
   conferida ou relida. Vale também para a conversa fechada que está na lista. A etapa 5 do #3325 avisa a tela no fim da
   importação.

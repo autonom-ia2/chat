@@ -268,14 +268,20 @@ describe('histórico cortado (#3359)', () => {
       });
     });
 
-    it('com mais de 500 carregadas, continua mostrando todas', async () => {
+    it('com mais de 100 carregadas, confere só as 100 últimas e continua mostrando todas', async () => {
       importar(900, 1000);
       await abrir();
       await rolarAteOComeco();
+      const carregadas = ids();
       for (let i = 0; i < 300; i += 1) gravar(200000 + i);
+      MessageApi.getPreviousMessages.mockClear();
       await voltou();
 
       expect(ids()).toEqual(idsDoServidor());
+      expect(MessageApi.getPreviousMessages).toHaveBeenCalledTimes(2);
+      expect(MessageApi.getPreviousMessages.mock.calls[1][0].after).toBe(
+        carregadas.at(-100)
+      );
     });
 
     it.each([5, 30, 150])(
