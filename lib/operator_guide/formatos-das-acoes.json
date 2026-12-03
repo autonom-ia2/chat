@@ -17164,7 +17164,7 @@
       "app/controllers/concerns/cria_agente_de_comentarios.rb:62",
       "app/controllers/concerns/cria_agente_de_comentarios.rb:71",
       "app/controllers/concerns/cria_agente_de_comentarios.rb:32",
-      "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb:141"
+      "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb:142"
     ],
     "sem_corpo": false
   },
@@ -17192,7 +17192,7 @@
       "app/controllers/concerns/cria_agente_de_comentarios.rb:50",
       "app/controllers/concerns/cria_agente_de_comentarios.rb:62",
       "app/controllers/concerns/cria_agente_de_comentarios.rb:71",
-      "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb:141"
+      "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb:142"
     ],
     "sem_corpo": false
   },
@@ -17200,8 +17200,8 @@
     "completo": true,
     "controller": "api/v1/accounts/crm/meta_ads_cuidado#foto",
     "origem": [
-      "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb:95",
-      "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb:141"
+      "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb:96",
+      "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb:142"
     ],
     "sem_corpo": true
   },
@@ -17209,8 +17209,8 @@
     "completo": true,
     "controller": "api/v1/accounts/crm/meta_ads_cuidado#ler_antigos",
     "origem": [
-      "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb:109",
-      "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb:141"
+      "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb:110",
+      "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb:142"
     ],
     "sem_corpo": true
   },
@@ -17289,15 +17289,15 @@
     "controller": "api/v1/accounts/crm/meta_ads_cuidado#previa",
     "modelo": "Crm::MetaAdsCommentCare",
     "origem": [
-      "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb:82",
+      "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb:83",
       "app/controllers/concerns/como_entrega_o_privado.rb:36",
-      "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb:178",
+      "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb:179",
       "app/controllers/concerns/quem_responde_os_comentarios.rb:11",
       "app/controllers/concerns/quem_responde_os_comentarios.rb:10",
-      "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb:206",
-      "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb:203",
+      "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb:207",
+      "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb:204",
       "app/controllers/concerns/quem_responde_os_comentarios.rb:27",
-      "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb:141"
+      "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb:142"
     ],
     "sem_corpo": false
   },
@@ -21840,7 +21840,7 @@
     "completo": true,
     "controller": "api/v1/accounts/seus_posts_cuidado#foto",
     "origem": [
-      "app/controllers/api/v1/accounts/seus_posts_cuidado_controller.rb:128",
+      "app/controllers/api/v1/accounts/seus_posts_cuidado_controller.rb:129",
       "app/controllers/api/v1/accounts/seus_posts_comentarios_controller.rb:191",
       "app/controllers/api/v1/accounts/seus_posts_comentarios_controller.rb:195",
       "app/controllers/api/v1/accounts/seus_posts_comentarios_controller.rb:122",
@@ -21862,7 +21862,7 @@
     "completo": true,
     "controller": "api/v1/accounts/seus_posts_cuidado#ler_antigos",
     "origem": [
-      "app/controllers/api/v1/accounts/seus_posts_cuidado_controller.rb:142",
+      "app/controllers/api/v1/accounts/seus_posts_cuidado_controller.rb:143",
       "app/controllers/api/v1/accounts/seus_posts_comentarios_controller.rb:191",
       "app/controllers/api/v1/accounts/seus_posts_comentarios_controller.rb:195",
       "app/controllers/api/v1/accounts/seus_posts_comentarios_controller.rb:122",
@@ -21953,13 +21953,13 @@
     "controller": "api/v1/accounts/seus_posts_cuidado#previa",
     "modelo": "Crm::MetaAdsCommentCare",
     "origem": [
-      "app/controllers/api/v1/accounts/seus_posts_cuidado_controller.rb:107",
+      "app/controllers/api/v1/accounts/seus_posts_cuidado_controller.rb:108",
       "app/controllers/concerns/como_entrega_o_privado.rb:36",
-      "app/controllers/api/v1/accounts/seus_posts_cuidado_controller.rb:186",
+      "app/controllers/api/v1/accounts/seus_posts_cuidado_controller.rb:187",
       "app/controllers/concerns/quem_responde_os_comentarios.rb:11",
       "app/controllers/concerns/quem_responde_os_comentarios.rb:10",
-      "app/controllers/api/v1/accounts/seus_posts_cuidado_controller.rb:214",
-      "app/controllers/api/v1/accounts/seus_posts_cuidado_controller.rb:211",
+      "app/controllers/api/v1/accounts/seus_posts_cuidado_controller.rb:215",
+      "app/controllers/api/v1/accounts/seus_posts_cuidado_controller.rb:212",
       "app/controllers/concerns/quem_responde_os_comentarios.rb:27",
       "app/controllers/api/v1/accounts/seus_posts_comentarios_controller.rb:191",
       "app/controllers/api/v1/accounts/seus_posts_comentarios_controller.rb:195",
@@ -21982,7 +21982,7 @@
     "completo": true,
     "controller": "api/v1/accounts/seus_posts_cuidado#rascunho",
     "origem": [
-      "app/controllers/api/v1/accounts/seus_posts_cuidado_controller.rb:120",
+      "app/controllers/api/v1/accounts/seus_posts_cuidado_controller.rb:121",
       "app/controllers/api/v1/accounts/seus_posts_comentarios_controller.rb:191",
       "app/controllers/api/v1/accounts/seus_posts_comentarios_controller.rb:195",
       "app/controllers/api/v1/accounts/seus_posts_comentarios_controller.rb:122",
@@ -27122,14 +27122,14 @@
     "controller": "api/v1/accounts/crm/meta_ads_cuidado#update",
     "modelo": "Crm::MetaAdObject",
     "origem": [
-      "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb:74",
+      "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb:75",
       "app/controllers/concerns/como_entrega_o_privado.rb:36",
-      "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb:178",
+      "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb:179",
       "app/controllers/concerns/quem_responde_os_comentarios.rb:11",
       "app/controllers/concerns/quem_responde_os_comentarios.rb:10",
-      "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb:206",
-      "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb:203",
-      "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb:141"
+      "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb:207",
+      "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb:204",
+      "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb:142"
     ],
     "sem_corpo": false
   },
@@ -27159,10 +27159,10 @@
     "controller": "api/v1/accounts/crm/meta_ads_cuidado#corrigir_foto",
     "modelo": "Crm::MetaAdsPostReading",
     "origem": [
-      "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb:100",
-      "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb:178",
       "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb:101",
-      "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb:141"
+      "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb:179",
+      "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb:102",
+      "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb:142"
     ],
     "sem_corpo": false
   },
@@ -29921,8 +29921,8 @@
     "controller": "api/v1/accounts/seus_posts_cuidado#mudar_todos",
     "modelo": "Crm::MetaAdsCommentCare",
     "origem": [
-      "app/controllers/api/v1/accounts/seus_posts_cuidado_controller.rb:80",
-      "app/controllers/api/v1/accounts/seus_posts_cuidado_controller.rb:186",
+      "app/controllers/api/v1/accounts/seus_posts_cuidado_controller.rb:81",
+      "app/controllers/api/v1/accounts/seus_posts_cuidado_controller.rb:187",
       "app/controllers/api/v1/accounts/seus_posts_comentarios_controller.rb:132"
     ],
     "sem_corpo": false
@@ -30010,14 +30010,14 @@
     "controller": "api/v1/accounts/seus_posts_cuidado#update",
     "modelo": "Crm::MetaAdsCommentCare",
     "origem": [
-      "app/controllers/api/v1/accounts/seus_posts_cuidado_controller.rb:99",
+      "app/controllers/api/v1/accounts/seus_posts_cuidado_controller.rb:100",
       "app/controllers/concerns/como_entrega_o_privado.rb:36",
-      "app/controllers/api/v1/accounts/seus_posts_cuidado_controller.rb:186",
+      "app/controllers/api/v1/accounts/seus_posts_cuidado_controller.rb:187",
       "app/controllers/api/v1/accounts/seus_posts_comentarios_controller.rb:191",
       "app/controllers/concerns/quem_responde_os_comentarios.rb:11",
       "app/controllers/concerns/quem_responde_os_comentarios.rb:10",
-      "app/controllers/api/v1/accounts/seus_posts_cuidado_controller.rb:214",
-      "app/controllers/api/v1/accounts/seus_posts_cuidado_controller.rb:211",
+      "app/controllers/api/v1/accounts/seus_posts_cuidado_controller.rb:215",
+      "app/controllers/api/v1/accounts/seus_posts_cuidado_controller.rb:212",
       "app/controllers/api/v1/accounts/seus_posts_comentarios_controller.rb:195",
       "app/controllers/api/v1/accounts/seus_posts_comentarios_controller.rb:122",
       "app/controllers/api/v1/accounts/seus_posts_comentarios_controller.rb:132"
@@ -30058,10 +30058,10 @@
     "controller": "api/v1/accounts/seus_posts_cuidado#corrigir_foto",
     "modelo": "Crm::MetaAdsPostReading",
     "origem": [
-      "app/controllers/api/v1/accounts/seus_posts_cuidado_controller.rb:133",
-      "app/controllers/api/v1/accounts/seus_posts_cuidado_controller.rb:186",
-      "app/controllers/api/v1/accounts/seus_posts_comentarios_controller.rb:191",
       "app/controllers/api/v1/accounts/seus_posts_cuidado_controller.rb:134",
+      "app/controllers/api/v1/accounts/seus_posts_cuidado_controller.rb:187",
+      "app/controllers/api/v1/accounts/seus_posts_comentarios_controller.rb:191",
+      "app/controllers/api/v1/accounts/seus_posts_cuidado_controller.rb:135",
       "app/controllers/api/v1/accounts/seus_posts_comentarios_controller.rb:195",
       "app/controllers/api/v1/accounts/seus_posts_comentarios_controller.rb:122",
       "app/controllers/api/v1/accounts/seus_posts_comentarios_controller.rb:132"
