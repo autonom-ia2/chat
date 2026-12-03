@@ -47,6 +47,8 @@ class ConversationApi extends ApiClient {
         no_funil: noFunil ? 1 : undefined,
         // #2209: "Ver conversas" de Seus posts (as que começaram no período do cartão).
         desde_dias: desdeDias || undefined,
+        // #3363: as conversas que a pessoa fixou vêm na frente. Sem pedir, a ordem é a de sempre.
+        fixadas_primeiro: 1,
       },
     });
   }
@@ -57,6 +59,7 @@ class ConversationApi extends ApiClient {
       params: {
         page: payload.page,
         sort_by: payload.sortBy,
+        fixadas_primeiro: 1,
       },
     });
   }

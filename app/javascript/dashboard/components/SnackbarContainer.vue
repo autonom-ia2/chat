@@ -59,6 +59,10 @@ onUnmounted(() => {
 </script>
 
 <template>
+  <!-- O leitor de tela só anuncia o texto que entra numa região que já estava na página: o balão nasce e some. -->
+  <p role="status" class="sr-only">
+    {{ snackMessages.map(({ message }) => message).join(' ') }}
+  </p>
   <div
     ref="snackbarContainer"
     popover="manual"

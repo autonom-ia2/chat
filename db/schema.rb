@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_12_03_150017) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_03_170017) do
   # These extensions should be enabled to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_stat_statements"
@@ -2578,6 +2578,16 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_03_150017) do
     t.datetime "updated_at", null: false
     t.index ["account_id"], name: "index_conversa_canal_remetentes_no_spam_on_account_id"
     t.index ["inbox_id", "email"], name: "index_conversa_canal_remetentes_no_spam_on_inbox_id_and_email", unique: true
+  end
+
+  create_table "conversas_fixadas", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.bigint "user_id", null: false
+    t.bigint "conversation_id", null: false
+    t.datetime "created_at", null: false
+    t.index ["account_id", "user_id"], name: "index_conversas_fixadas_on_account_id_and_user_id"
+    t.index ["conversation_id"], name: "index_conversas_fixadas_on_conversation_id"
+    t.index ["user_id", "conversation_id"], name: "index_conversas_fixadas_on_user_id_and_conversation_id", unique: true
   end
 
   create_table "conversation_audience_batches", force: :cascade do |t|
@@ -5916,6 +5926,9 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_03_150017) do
   add_foreign_key "conversa_canal_pastas_do_email", "conversations", on_delete: :cascade
   add_foreign_key "conversa_canal_remetentes_no_spam", "accounts", on_delete: :cascade
   add_foreign_key "conversa_canal_remetentes_no_spam", "inboxes", on_delete: :cascade
+  add_foreign_key "conversas_fixadas", "accounts", on_delete: :cascade
+  add_foreign_key "conversas_fixadas", "conversations", on_delete: :cascade
+  add_foreign_key "conversas_fixadas", "users", on_delete: :cascade
   add_foreign_key "conversation_audience_batches", "conversation_audience_searches", column: "search_id", on_delete: :cascade
   add_foreign_key "conversation_audience_people", "contacts", on_delete: :cascade
   add_foreign_key "conversation_audience_people", "conversation_audience_searches", column: "search_id", on_delete: :cascade

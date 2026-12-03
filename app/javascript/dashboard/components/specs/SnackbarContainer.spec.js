@@ -1,4 +1,5 @@
 import { mount } from '@vue/test-utils';
+import { emitter } from 'shared/helpers/mitt';
 import SnackbarContainer from '../SnackbarContainer.vue';
 
 const rota = { name: 'contacts_dashboard_index', query: {} };
@@ -40,5 +41,15 @@ describe('SnackbarContainer (#2206)', () => {
     expect(classes()).toEqual(
       expect.arrayContaining(['sm:top-4', 'sm:bottom-auto'])
     );
+  });
+
+  it('o leitor de tela anuncia o aviso por uma região que já estava na página (#3363)', async () => {
+    classes();
+    const regiao = wrapper.find('[role="status"]');
+    expect(regiao.text()).toBe('');
+    emitter.emit('newToastMessage', { message: 'Conversa fixada' });
+    await wrapper.vm.$nextTick();
+    expect(wrapper.find('[role="status"]').element).toBe(regiao.element);
+    expect(regiao.text()).toBe('Conversa fixada');
   });
 });

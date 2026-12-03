@@ -1,4 +1,5 @@
 <script>
+import { ref } from 'vue';
 import { mapGetters } from 'vuex';
 import { useAdmin } from 'dashboard/composables/useAdmin';
 import { useAlert } from 'dashboard/composables';
@@ -16,6 +17,7 @@ import NextInput from 'dashboard/components-next/input/Input.vue';
 import Icon from 'dashboard/components-next/icon/Icon.vue';
 import { openCommandBar } from 'dashboard/modules/command-bar/openCommandBar';
 import { SNOOZE_CONVERSATION_PAGE } from 'dashboard/modules/command-bar/commands';
+import { useMenuComTeclado } from 'dashboard/components-next/Conversation/ListaDeConversas/fixar/useMenuComTeclado';
 
 const MENU = {
   MARK_AS_READ: 'mark-as-read',
@@ -72,6 +74,15 @@ export default {
       type: Array,
       default: () => [],
     },
+    // #3363: fora do allowedOptions porque quem só lê a conversa também fixa.
+    podeFixar: {
+      type: Boolean,
+      default: false,
+    },
+    fixada: {
+      type: Boolean,
+      default: false,
+    },
   },
   emits: [
     'updateConversation',
@@ -83,12 +94,17 @@ export default {
     'assignLabel',
     'removeLabel',
     'deleteConversation',
+    'trocarFixacao',
     'close',
   ],
-  setup() {
+  setup(_, { emit }) {
     const { isAdmin } = useAdmin();
     const { nomeDe, buscar } = useNomeDaEtiqueta();
+    const menuRef = ref(null);
+    const { aoTeclar } = useMenuComTeclado(menuRef, () => emit('close'));
     return {
+      menuRef,
+      aoTeclar,
       isAdmin,
       nomeDaEtiqueta: nomeDe,
       buscarEtiquetas: buscar,
@@ -223,6 +239,17 @@ export default {
         ...this.filteredAgentOnAvailability,
       ];
     },
+    opcaoDeFixar() {
+      return this.fixada
+        ? {
+            label: this.$t('LISTA_DE_CONVERSAS.FIXAR.DESAFIXAR'),
+            iconClass: 'i-lucide-pin-off',
+          }
+        : {
+            label: this.$t('LISTA_DE_CONVERSAS.FIXAR.FIXAR'),
+            iconClass: 'i-lucide-pin rotate-45',
+          };
+    },
     showSnooze() {
       // Don't show snooze if the conversation is already snoozed/resolved/pending
       return this.status === wootConstants.STATUS_TYPE.OPEN;
@@ -299,21 +326,36 @@ export default {
 
 <template>
   <div
-    class="p-1 rounded-md shadow-xl bg-n-alpha-3/50 backdrop-blur-[100px] outline-1 outline outline-n-weak/50"
+    ref="menuRef"
+    class="p-1 rounded-md shadow-xl bg-n-alpha-3/50 backdrop-blur-[100px] outline-1 outline outline-n-weak/50 [@media(hover:none)]:max-h-[var(--altura-do-menu,calc(100dvh-2rem))] [@media(hover:none)]:overflow-y-auto [@media(hover:none)]:!bg-n-solid-1 [@media(hover:none)]:dark:!bg-n-solid-3 [@media(hover:none)]:!outline-n-weak"
+    role="menu"
+    :aria-label="$t('LISTA_DE_CONVERSAS.FIXAR.MENU')"
+    @keydown="aoTeclar"
   >
-    <template v-if="isAllowed([MENU.MARK_AS_READ, MENU.MARK_AS_UNREAD])">
+    <template
+      v-if="podeFixar || isAllowed([MENU.MARK_AS_READ, MENU.MARK_AS_UNREAD])"
+    >
       <MenuItem
-        v-if="!hasUnreadMessages"
-        :option="unreadOption"
+        v-if="podeFixar"
+        :option="opcaoDeFixar"
         variant="icon"
-        @click.stop="$emit('markAsUnread')"
+        data-item-fixar
+        @click.stop="$emit('trocarFixacao')"
       />
-      <MenuItem
-        v-else
-        :option="readOption"
-        variant="icon"
-        @click.stop="$emit('markAsRead')"
-      />
+      <template v-if="isAllowed([MENU.MARK_AS_READ, MENU.MARK_AS_UNREAD])">
+        <MenuItem
+          v-if="!hasUnreadMessages"
+          :option="unreadOption"
+          variant="icon"
+          @click.stop="$emit('markAsUnread')"
+        />
+        <MenuItem
+          v-else
+          :option="readOption"
+          variant="icon"
+          @click.stop="$emit('markAsRead')"
+        />
+      </template>
       <hr class="m-1 rounded border-b border-n-weak dark:border-n-weak" />
     </template>
     <template v-if="isAllowed([MENU.STATUS, MENU.SNOOZE])">
@@ -362,7 +404,7 @@ export default {
             custom-input-class="!ps-8 !text-xs"
             :placeholder="$t('CONVERSATION.CARD_CONTEXT_MENU.SEARCH_LABELS')"
             @click.stop
-            @keydown.stop
+            @keydown.stop="aoTeclar"
           >
             <template #prefix>
               <Icon

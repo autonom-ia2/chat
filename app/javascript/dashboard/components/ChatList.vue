@@ -47,6 +47,10 @@ import CampoDaBusca from 'dashboard/components-next/Conversation/ListaDeConversa
 import ResultadoDaBusca from 'dashboard/components-next/Conversation/ListaDeConversas/busca/ResultadoDaBusca.vue';
 import { useBuscaDaLista } from 'dashboard/components-next/Conversation/ListaDeConversas/busca/useBuscaDaLista';
 import { useListaNova } from 'dashboard/components-next/Conversation/ListaDeConversas/useListaNova';
+import {
+  fixadasNaFrente,
+  useFixadasNaLista,
+} from 'dashboard/components-next/Conversation/ListaDeConversas/fixar/useFixadasNaLista';
 import FaixaDoWhatsapp from 'dashboard/components-next/conversa-canal/faixa-whatsapp/FaixaDoWhatsapp.vue';
 import {
   FUNNEL_ALL,
@@ -529,6 +533,16 @@ function sortByUnreadStatus(conversations) {
   );
 }
 
+// #3363: as conversas que a pessoa fixou, no topo da lista dela.
+const { fixadas } = useFixadasNaLista({
+  recomecarPaginas: () => {
+    store.dispatch('invalidateConversationListRequests');
+    store.dispatch('conversationPage/reset');
+    // eslint-disable-next-line no-use-before-define
+    loadMoreConversations();
+  },
+});
+
 const conversationList = computed(() => {
   let localConversationList = [];
 
@@ -571,7 +585,7 @@ const conversationList = computed(() => {
     localConversationList = sortByUnreadStatus(localConversationList);
   }
 
-  return localConversationList;
+  return fixadasNaFrente(localConversationList, fixadas.value);
 });
 
 const showEndOfListMessage = computed(() => {

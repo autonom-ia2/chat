@@ -44,11 +44,15 @@ const props = defineProps({
   showAssignee: { type: Boolean, default: false },
   showInboxName: { type: Boolean, default: false },
   selectable: { type: Boolean, default: true },
+  // #3363: no topo da lista da própria pessoa.
+  fixada: { type: Boolean, default: false },
+  menuAberto: { type: Boolean, default: false },
 });
 
 const emit = defineEmits([
   'click',
   'contextmenu',
+  'opcoes',
   'selectConversation',
   'deSelectConversation',
 ]);
@@ -257,6 +261,7 @@ const quemEscreveu = computed(() => {
 });
 const rotulo = computed(() =>
   [
+    props.fixada ? `${t('LISTA_DE_CONVERSAS.FIXAR.SELO')}.` : '',
     `${nome.value}.`,
     t('LISTA_DE_CONVERSAS.ARIA.ULTIMA', { quando: hora.value }),
     quemEscreveu.value
@@ -277,6 +282,17 @@ const rotulo = computed(() =>
     .join(' ')
 );
 
+// #3363: os pontinhos abrem o mesmo menu do botão direito. No toque ficam sempre à vista (o iPhone não tem botão direito
+// nem toque longo na página); com mouse, aparecem com ele em cima, com o foco e com o menu aberto.
+const opcoesRef = ref(null);
+const abrirOpcoes = () => {
+  const { right, bottom } = opcoesRef.value.getBoundingClientRect();
+  emit('opcoes', right, bottom);
+};
+defineExpose({
+  focarOpcoes: () => opcoesRef.value?.focus({ preventScroll: true }),
+});
+
 const selecionada = computed({
   get: () => props.selected,
   set: valor => {
@@ -292,6 +308,7 @@ const selecionada = computed({
     :class="{
       'active animate-card-select bg-n-background': isActiveChat,
       'selected bg-n-slate-2': selected,
+      '!bg-n-alpha-2': menuAberto,
     }"
     data-card-da-conversa
     @click="$emit('click', $event)"
@@ -351,7 +368,11 @@ const selecionada = computed({
             </time>
           </span>
         </span>
-        <span class="flex items-center min-w-0 gap-2" data-linha="2">
+        <span
+          class="flex items-center min-w-0 gap-2 pe-5 [@media(hover:hover)]:pe-0 [@media(hover:hover)]:group-hover:pe-6 group-has-[[data-opcoes]:focus-visible]:!pe-6"
+          :class="menuAberto && '[@media(hover:hover)]:!pe-6'"
+          data-linha="2"
+        >
           <span
             class="flex items-center flex-1 min-w-0 gap-1 text-sm text-n-slate-11"
           >
@@ -382,6 +403,12 @@ const selecionada = computed({
               {{ $t('CHAT_LIST.NO_MESSAGES') }}
             </span>
           </span>
+          <span
+            v-if="fixada"
+            class="flex-shrink-0 rotate-45 i-lucide-pin size-4 text-n-slate-11"
+            :title="$t('LISTA_DE_CONVERSAS.FIXAR.SELO')"
+            data-alfinete
+          />
           <span
             v-if="naoLidas > 0"
             class="flex items-center justify-center flex-shrink-0 h-5 px-1.5 text-xs font-semibold text-white rounded-full min-w-5 bg-n-brand tabular-nums"
@@ -451,5 +478,18 @@ const selecionada = computed({
       </button>
       <EtiquetasDoCard v-if="chat.labels?.length" :titulos="chat.labels" />
     </div>
+    <button
+      ref="opcoesRef"
+      type="button"
+      class="absolute flex items-center justify-center p-0 bg-transparent border-0 rounded-lg cursor-pointer end-0 top-[22px] size-11 text-n-slate-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-brand [@media(hover:hover)]:hover:bg-n-alpha-2 [@media(hover:hover)]:size-6 [@media(hover:hover)]:end-3 [@media(hover:hover)]:top-[31px] [@media(hover:hover)]:opacity-0 group-hover:!opacity-100 focus-visible:!opacity-100"
+      :class="menuAberto && '!opacity-100'"
+      aria-haspopup="menu"
+      :aria-expanded="menuAberto"
+      :aria-label="$t('LISTA_DE_CONVERSAS.FIXAR.OPCOES', { nome })"
+      data-opcoes
+      @click.stop="abrirOpcoes"
+    >
+      <span class="i-lucide-ellipsis-vertical size-4" />
+    </button>
   </div>
 </template>
