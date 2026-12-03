@@ -17,7 +17,7 @@ class RspecEscopoTest(unittest.TestCase):
         (self.raiz / 'spec').mkdir()
         (self.raiz / 'spec/le_tela_spec.rb').write_text("Rails.root.join('app/javascript/dashboard/x.js')")
         (self.raiz / 'spec/le_doc_spec.rb').write_text("Rails.root.join('docs/manual.md')")
-        (self.raiz / 'spec/servidor_spec.rb').write_text('describe User')
+        (self.raiz / 'spec/servidor_spec.rb').write_text("  # ver docs/a.md e app/javascript/b.js\nx = 'https://a.com/docs/b'")
         self.todas = ['spec/le_doc_spec.rb', 'spec/le_tela_spec.rb', 'spec/servidor_spec.rb']
 
     def rodar(self, alterados):
@@ -37,6 +37,7 @@ class RspecEscopoTest(unittest.TestCase):
     def test_qualquer_outro_arquivo_roda_tudo(self):
         for outro in ('app/models/user.rb', 'package.json', 'theme/colors.js', '.github/workflows/testes.yml', 'db/schema.rb',
                       'spec/le_tela_spec.rb', 'app/javascript/dashboard/x/variantes.json', 'docs/central-de-ajuda/a.md',
+                      'app/javascript/entrypoints/widget.js', 'app/javascript/shared/assets/fonts/a.woff2',
                       'docs/dados.json', 'app/javascripts/x.js', 'config/locales/pt_BR.yml', '"app/javascript/a\\303\\247.js"'):
             self.assertEqual(self.rodar([TELA, outro]), ('12\n', self.todas), outro)
 
