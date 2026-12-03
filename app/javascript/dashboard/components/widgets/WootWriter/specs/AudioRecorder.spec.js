@@ -136,6 +136,23 @@ describe('AudioRecorder', () => {
       expect(aoSair).toHaveBeenCalledTimes(1);
     });
 
+    it('a gravação parou sozinha, e o pedido veio no meio da conversão: entrega', async () => {
+      let converteu;
+      converter = () =>
+        new Promise(resolve => {
+          converteu = resolve;
+        });
+      const wrapper = montar();
+      gravando = false;
+      const fim = ouvintes['record-end'](AUDIO);
+      const aoSair = vi.fn();
+      wrapper.vm.stopRecording(aoSair);
+      wrapper.unmount();
+      converteu(AUDIO);
+      await fim;
+      expect(aoSair).toHaveBeenCalledTimes(1);
+    });
+
     it('a conversão falha: avisa quem pediu, sem áudio', async () => {
       converter = () => Promise.reject(new Error('x'));
       const wrapper = montar();

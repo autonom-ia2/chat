@@ -36,6 +36,7 @@ const recordedAudioUrl = ref(null);
 let isUnmounted = false;
 // #3367: quem recebe o áudio se a tela fechar depois do pedido de envio.
 let entregarAoSair = null;
+let preparando = false;
 
 const formatTimeProgress = time => {
   const duration = intervalToDuration({ start: 0, end: time });
@@ -93,6 +94,7 @@ const initWaveSurfer = () => {
   record.value.on('record-end', async blob => {
     // Unmounting stops the recorder too; that recording was discarded.
     if (isUnmounted && !entregarAoSair) return;
+    preparando = true;
     try {
       const audioBlob = await convertAudio(blob, props.audioRecordFormat);
       // Use the converted blob's actual type, which may differ from the
@@ -144,12 +146,12 @@ const initWaveSurfer = () => {
 };
 
 // `aoSair` (#3367): recebe o áudio pronto, ou nada se ele não pôde ser preparado, quando a
-// tela fecha antes de ele terminar. Só vale se havia gravação para parar.
+// tela fecha antes de ele terminar. Só vale se há gravação para parar ou sendo preparada.
 const stopRecording = aoSair => {
   if (isRecording.value) {
-    if (aoSair && (record.value.isRecording() || record.value.isPaused())) {
-      entregarAoSair = aoSair;
-    }
+    const gravou =
+      preparando || record.value.isRecording() || record.value.isPaused();
+    if (aoSair && gravou) entregarAoSair = aoSair;
     record.value.stopRecording();
     isRecording.value = false;
   }

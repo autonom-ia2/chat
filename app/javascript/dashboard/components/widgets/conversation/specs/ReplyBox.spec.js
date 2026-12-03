@@ -91,6 +91,7 @@ const buildStore = ({
 }) =>
   createStore({
     state: {
+      conta: 1,
       chat: { ...REPLIABLE, ...chat },
       replyEditorMode: REPLY_EDITOR_MODES.REPLY,
       drafts: { ...drafts },
@@ -116,7 +117,7 @@ const buildStore = ({
     getters: {
       getSelectedChat: s => s.chat,
       getCurrentUser: () => ({ id: 7, name: 'Agent', accounts: [] }),
-      getCurrentAccountId: () => 1,
+      getCurrentAccountId: s => s.conta,
       getMessageSignature: () => '',
       getUISettings: () => ({}),
       getLastEmailInSelectedChat: () => null,
@@ -2367,6 +2368,105 @@ describe('ReplyBox #3367: o áudio da seta sai para a conversa em que foi gravad
       expect(wrapper.vm.attachedFiles).toHaveLength(1);
     });
 
+    it('o robô assume com o áudio sem a seta ainda subindo: não entra na nota', async () => {
+      const { wrapper, store, dispatch } = await montar({ direto });
+      await gravar(wrapper);
+      terminou(wrapper);
+      await abrir(store, 1, COM_O_ROBO);
+      subiu();
+      await assentar();
+      expect(wrapper.vm.attachedFiles).toEqual([]);
+      wrapper.vm.message = 'nota';
+      await nextTick();
+      await wrapper.vm.onSendReply();
+      expect(enviados(dispatch)).toEqual([
+        expect.objectContaining({ private: true, message: 'nota', files: [] }),
+      ]);
+
+      await abrir(store, 1);
+      expect(wrapper.vm.attachedFiles).toEqual([
+        expect.objectContaining({ isVoiceMessage: true, semGravador: true }),
+      ]);
+    });
+
+    it('o robô assume e sai enquanto o áudio sobe: ele aparece entre os anexos', async () => {
+      const { wrapper, store, dispatch } = await montar({ direto });
+      await gravar(wrapper);
+      terminou(wrapper);
+      await abrir(store, 1, COM_O_ROBO);
+      await abrir(store, 1);
+      subiu();
+      await assentar();
+      expect(wrapper.vm.isRecordingAudio).toBe(false);
+      expect(wrapper.vm.attachedFiles).toEqual([
+        expect.objectContaining({ isVoiceMessage: true, semGravador: true }),
+      ]);
+      expect(enviados(dispatch)).toEqual([]);
+    });
+
+    it('descartado no microfone enquanto sobe: não sai com a próxima mensagem', async () => {
+      const { wrapper, dispatch } = await montar({ direto });
+      await gravar(wrapper);
+      terminou(wrapper);
+      wrapper.vm.toggleAudioRecorder();
+      subiu();
+      await assentar();
+      wrapper.vm.message = 'ok';
+      await nextTick();
+      await wrapper.vm.onSendReply();
+      expect(enviados(dispatch)).toEqual([
+        expect.objectContaining({ message: 'ok', files: [] }),
+      ]);
+    });
+
+    it.each([
+      ['e fica na conversa', 1],
+      ['e sai da conversa', 2],
+    ])(
+      'a gravação parou sozinha, a pessoa aperta a seta enquanto sobe %s: sai',
+      async (_nome, id) => {
+        const { wrapper, store, dispatch } = await montar({ direto });
+        await gravar(wrapper);
+        terminou(wrapper);
+        wrapper.vm.enviarGravacao();
+        if (id !== 1) await abrir(store, id);
+        subiu();
+        await assentar();
+        expect(destinos(dispatch)).toEqual([[1, 'voz.ogg']]);
+      }
+    );
+
+    it('a gravação parou sozinha e já subiu: a seta envia, uma vez', async () => {
+      const { wrapper, dispatch } = await montar({ direto });
+      await gravar(wrapper);
+      terminou(wrapper);
+      subiu();
+      await assentar();
+      expect(enviados(dispatch)).toEqual([]);
+      wrapper.vm.enviarGravacao();
+      await assentar();
+      expect(destinos(dispatch)).toEqual([[1, 'voz.ogg']]);
+      expect(wrapper.vm.attachedFiles).toEqual([]);
+    });
+
+    it('a conversa aberta não aceita arquivo: o áudio sai para a dele', async () => {
+      const { wrapper, store, dispatch } = await montar({
+        direto,
+        inboxes: { 1: WHATSAPP, 2: { channel_type: 'Channel::Tiktok' } },
+      });
+      await seta(wrapper);
+      terminou(wrapper);
+      await abrir(store, 2, {
+        inbox_id: 2,
+        additional_attributes: { tiktok_capabilities: { image_send: false } },
+      });
+      expect(wrapper.vm.showFileUpload).toBe(false);
+      subiu();
+      await assentar();
+      expect(destinos(dispatch)).toEqual([[1, 'voz.ogg']]);
+      expect(avisos).toEqual([]);
+    });
+
     it('a pessoa abre a nota depois da seta: sai só o áudio, para o cliente', async () => {
       const { wrapper, dispatch } = await montar({ direto });
       await seta(wrapper);
@@ -2431,6 +2531,29 @@ describe('ReplyBox #3367: o áudio da seta sai para a conversa em que foi gravad
     expect(enviados(dispatch)).toEqual([]);
   });
 
+  it('o prazo do WhatsApp vence na conversa aberta: não sai, e avisa', async () => {
+    const { wrapper, store, dispatch } = await montar();
+    await seta(wrapper);
+    terminou(wrapper);
+    await abrir(store, 1, { can_reply: false });
+    subiu();
+    await assentar();
+    expect(enviados(dispatch)).toEqual([]);
+    expect(avisos).toEqual(['CONVERSATION.MESSAGE_ERROR']);
+  });
+
+  it('maior que o limite da caixa dele: avisa, não sobe e não sai', async () => {
+    const { wrapper, store, dispatch } = await montar();
+    vi.spyOn(wrapper.vm, 'maxSizeFor').mockReturnValue(0);
+    const grande = { ...embrulhar(VOZ), size: 5 * 1024 * 1024 };
+    await seta(wrapper);
+    await abrir(store, 2);
+    paradas[0](grande);
+    expect(avisos).toHaveLength(1);
+    expect(subidas).toEqual([]);
+    expect(enviados(dispatch)).toEqual([]);
+  });
+
   it('a subida falha na mesma conversa: avisa como hoje, e a escolha e a citação ficam', async () => {
     const { wrapper, store, dispatch } = await montar({
       features: [FICAR],
@@ -2449,6 +2572,7 @@ describe('ReplyBox #3367: o áudio da seta sai para a conversa em que foi gravad
     await seta(wrapper);
     terminou(wrapper);
     subiu(VOZ, 'sem rede');
+    wrapper.vm.enviarGravacao();
     await abrir(store, 2);
     expect(avisos).toEqual(['sem rede']);
     expect(enviados(dispatch)).toEqual([]);
@@ -2465,13 +2589,15 @@ describe('ReplyBox #3367: o áudio da seta sai para a conversa em que foi gravad
     expect(enviados(dispatch)).toEqual([]);
   });
 
-  it('outra conta aberta: não sai, e avisa', async () => {
+  it.each([
+    ['com a caixa aberta', false],
+    ['com a caixa fechada', true],
+  ])('outra conta aberta, %s: não sai, e avisa', async (_nome, fechada) => {
     const { wrapper, store, dispatch } = await montar();
     await seta(wrapper);
     terminou(wrapper);
-    await abrir(store, 1);
-    wrapper.vm.audioDaSeta.accountId = 99;
-    wrapper.unmount();
+    if (fechada) wrapper.unmount();
+    store.state.conta = 99;
     subiu();
     await assentar();
     expect(enviados(dispatch)).toEqual([]);
@@ -2480,7 +2606,7 @@ describe('ReplyBox #3367: o áudio da seta sai para a conversa em que foi gravad
 
   describe('ficar com a conversa (#2067)', () => {
     const ANA = { assignee: { id: 9, name: 'Ana' }, assignee_type: 'User' };
-    const sairDepoisDaSeta = async responder => {
+    const sairDepoisDaSeta = async (responder, erro = null) => {
       const { wrapper, store, dispatch } = await montar({
         features: [FICAR],
         chat: { meta: { sender: { id: 2 }, ...ANA } },
@@ -2491,7 +2617,7 @@ describe('ReplyBox #3367: o áudio da seta sai para a conversa em que foi gravad
       terminou(wrapper);
       await abrir(store, 2);
       expect(store.state.drafts['ficar-1']).toBeUndefined();
-      subiu();
+      subiu(VOZ, erro);
       await assentar();
       return { store, dispatch };
     };
@@ -2518,6 +2644,33 @@ describe('ReplyBox #3367: o áudio da seta sai para a conversa em que foi gravad
       expect(store.state.drafts['ficar-1']).toMatchObject({ ligada: true });
       expect(store.state.drafts['ficar-2']).toBeUndefined();
     });
+
+    it('a subida falha: avisa, e a escolha volta para a conversa dele', async () => {
+      const { store, dispatch } = await sairDepoisDaSeta(undefined, 'sem rede');
+      expect(avisos).toEqual(['CONVERSATION.MESSAGE_ERROR']);
+      expect(enviados(dispatch)).toEqual([]);
+      expect(store.state.drafts['ficar-1']).toMatchObject({ ligada: true });
+    });
+  });
+
+  it('a nota aberta depois da seta tira a citação que já foi no áudio', async () => {
+    const citada = { id: 3 };
+    const { wrapper, dispatch } = await montar({
+      chat: { messages: [citada] },
+    });
+    LocalStorage.updateJsonStore(LOCAL_STORAGE_KEYS.MESSAGE_REPLY_TO, 1, 3);
+    emitter.emit(BUS_EVENTS.TOGGLE_REPLY_TO_MESSAGE);
+    expect(wrapper.vm.inReplyTo).toMatchObject(citada);
+    await seta(wrapper);
+    terminou(wrapper);
+    wrapper.vm.setReplyMode(NOTE);
+    await nextTick();
+    expect(wrapper.vm.inReplyTo).toBeUndefined();
+    subiu();
+    await assentar();
+    expect(enviados(dispatch)).toEqual([
+      expect.objectContaining({ contentAttributes: { in_reply_to: 3 } }),
+    ]);
   });
 
   it('a citação usada pelo áudio não volta ao reabrir a conversa', async () => {

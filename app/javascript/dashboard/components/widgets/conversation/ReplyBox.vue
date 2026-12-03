@@ -309,9 +309,9 @@ export default {
       // que a resposta montou (para a troca de tipo não apagar o que foi editado à mão).
       pedidoDoModelo: 0,
       destinatariosMontados: {},
-      // #1702: a seta do gravador para e envia; o envio sai quando o áudio termina de subir.
-      // #3367: aqui fica o destino dele (enviarGravacao).
-      audioDaSeta: null,
+      // #3367: a gravação que está no gravador. Ela acompanha o arquivo até o fim, com o que a
+      // pessoa decidiu: descartar, ou enviar pela seta (#1702), com o destino dela.
+      voz: null,
       copilotAcceptedMessages: {},
     };
   },
@@ -904,7 +904,7 @@ export default {
     emitter.on(CMD_AI_ASSIST, this.executeCopilotAction);
   },
   unmounted() {
-    this.soltarAudioDaSeta();
+    this.soltarVoz();
     document.removeEventListener('paste', this.onPaste);
     emitter.off(BUS_EVENTS.TOGGLE_REPLY_TO_MESSAGE, this.onReplyToMessage);
     emitter.off(ABRIR_MODELOS_DO_WHATSAPP, this.openWhatsappTemplateModal);
@@ -1426,7 +1426,7 @@ export default {
         this.notaSegurada = false;
       }
       if (this.isRecordingAudio) {
-        this.soltarAudioDaSeta();
+        this.soltarVoz();
         this.toggleAudioRecorder();
       }
     },
@@ -1474,98 +1474,121 @@ export default {
     toggleAudioRecorder() {
       this.isRecordingAudio = !this.isRecordingAudio;
       if (!this.isRecordingAudio) {
-        if (this.audioDaSeta) this.audioDaSeta.cancelado = true;
+        this.vozAtual().descartada = true;
         this.resetAudioRecorderInput();
       }
     },
     cancelarGravacao() {
       this.toggleAudioRecorder();
     },
+    vozAtual() {
+      this.voz ||= markRaw({ descartada: false, falhou: false, destino: null });
+      return this.voz;
+    },
     // #3367: a seta guarda o destino inteiro do áudio. Com a conversa ainda aberta, ele sai
     // pela caixa, como sempre. Se a pessoa saiu dela, ou a caixa virou nota, ele sai sozinho
     // para a conversa em que foi gravado, e nada é lido da que estiver aberta.
     enviarGravacao() {
-      if (!this.audioDaSeta) {
-        const envio = {
-          conversationId: this.currentChat.id,
-          message: '',
-          private: false,
-          sender: this.sender,
-          // Como no envio pela caixa: uma mensagem só, sem envio direto, não leva a marca.
-          ...((this.enviaPorPartes ||
-            this.globalConfig.directUploadsEnabled) && {
-            isVoiceMessage: true,
-          }),
-        };
-        this.audioDaSeta = markRaw({
-          accountId: this.accountId,
-          conversationId: this.currentChat.id,
-          citada: this.inReplyTo?.id,
-          limite: { inbox: this.inbox, privada: false },
-          decisao: this.ficar.ver(),
-          envio: this.setCrmSubjectInPayload(this.setReplyToInPayload(envio)),
-        });
+      const voz = this.vozAtual();
+      if (voz.falhou) return;
+      voz.destino ||= this.destinoDaVoz();
+      // A gravação parou sozinha (o microfone caiu) e o áudio já está na caixa.
+      if (this.attachedFiles.some(this.estaNoGravador)) {
+        this.enviarVozPelaCaixa();
+        return;
       }
-      const audio = this.audioDaSeta;
       this.$refs.audioRecorderInput?.stopRecording(gravado => {
-        if (audio.cancelado) return;
-        if (gravado) this.subirAudio(gravado, audio);
-        else this.audioNaoSaiu(audio);
+        if (voz.descartada) return;
+        if (gravado) this.subirVoz(gravado, voz);
+        else this.vozNaoSaiu(voz);
       });
     },
-    subirAudio(gravado, audioDaSeta) {
+    destinoDaVoz() {
+      const envio = {
+        conversationId: this.currentChat.id,
+        message: '',
+        private: false,
+        sender: this.sender,
+        // Como no envio pela caixa: uma mensagem só, sem envio direto, não leva a marca.
+        ...((this.enviaPorPartes || this.globalConfig.directUploadsEnabled) && {
+          isVoiceMessage: true,
+        }),
+      };
+      return {
+        accountId: this.accountId,
+        conversationId: this.currentChat.id,
+        citada: this.inReplyTo?.id,
+        limite: { inbox: this.inbox, privada: false },
+        decisao: this.ficar.ver(),
+        envio: this.setCrmSubjectInPayload(this.setReplyToInPayload(envio)),
+      };
+    },
+    estaNoGravador(anexo) {
+      return Boolean(anexo?.isVoiceMessage && !anexo.semGravador);
+    },
+    subirVoz(gravado, voz) {
       // Added a new key isVoiceMessage to the file to identify recorded audio
       // Because to filter and show only non recorded audio and other attachments
-      this.onFileUpload({ ...gravado, isVoiceMessage: true, audioDaSeta });
+      this.onFileUpload({ ...gravado, isVoiceMessage: true, voz });
     },
-    audioAindaAqui(audio) {
+    vozAindaAqui(voz) {
       return (
-        audio === this.audioDaSeta &&
-        audio.conversationId === this.currentChat.id &&
+        voz === this.voz &&
+        voz.destino.accountId === this.accountId &&
+        voz.destino.conversationId === this.currentChat.id &&
         !this.isPrivate
       );
     },
-    // A caixa largou o áudio: daqui em diante ele segue sozinho. A escolha de ficar com a
-    // conversa e a citação já foram nele, como num envio.
-    soltarAudioDaSeta() {
-      const audio = this.audioDaSeta;
-      this.audioDaSeta = null;
-      if (!audio || audio.cancelado) return;
-      this.ficar.usar(audio.decisao);
+    enviarVozPelaCaixa() {
+      this.voz = null;
+      // O prazo de resposta venceu: o áudio fica no gravador.
+      if (this.isEditorDisabled) this.avisarFalhaDoEnvio();
+      else this.onSendReply();
+    },
+    // O gravador fechou: daqui em diante a gravação segue sozinha. Com a seta, a escolha de
+    // ficar com a conversa e a citação já foram nela, como num envio.
+    soltarVoz() {
+      const { voz } = this;
+      this.voz = null;
+      if (!voz?.destino || voz.descartada || voz.falhou) return;
+      const { decisao, citada, conversationId } = voz.destino;
+      this.ficar.usar(decisao);
       const chave = LOCAL_STORAGE_KEYS.MESSAGE_REPLY_TO;
-      const citada = LocalStorage.getFromJsonStore(chave, audio.conversationId);
-      if (citada && citada === audio.citada) {
-        LocalStorage.deleteFromJsonStore(chave, audio.conversationId);
+      const guardada = LocalStorage.getFromJsonStore(chave, conversationId);
+      if (!citada || guardada !== citada) return;
+      LocalStorage.deleteFromJsonStore(chave, conversationId);
+      if (conversationId === this.currentChat.id) {
+        emitter.emit(BUS_EVENTS.TOGGLE_REPLY_TO_MESSAGE);
       }
     },
-    enviarAudioSozinho(audio, arquivo) {
-      if (audio.cancelado) return;
-      if (audio.accountId !== this.accountId) {
-        this.audioNaoSaiu(audio);
+    enviarVozSozinha(voz, arquivo) {
+      const { accountId, conversationId, decisao, envio } = voz.destino;
+      if (accountId !== this.accountId) {
+        this.vozNaoSaiu(voz);
         return;
       }
-      const envio = this.$store
+      const enviado = this.$store
         .dispatch('createPendingMessageAndSend', {
-          ...audio.envio,
+          ...envio,
           files: [arquivo],
-          ...camposDoEnvio(audio.decisao),
+          ...camposDoEnvio(decisao),
         })
         .then(data => ({ ok: true, data }))
         .catch(error => {
           this.avisarFalhaDoEnvio(error);
           return { ok: false };
         });
-      this.depoisDoEnvio(audio.decisao, [envio], audio.conversationId);
+      this.depoisDoEnvio(decisao, [enviado], conversationId);
     },
     // Não vai sair: a escolha de ficar com a conversa volta a valer para ela.
-    pararAudioDaSeta(audio) {
-      if (audio === this.audioDaSeta) this.audioDaSeta = null;
-      else if (!audio.cancelado) this.ficar.restaurar(audio.decisao);
+    pararVoz(voz) {
+      voz.falhou = true;
+      if (voz === this.voz || voz.descartada || !voz.destino) return;
+      this.ficar.restaurar(voz.destino.decisao);
     },
-    audioNaoSaiu(audio) {
-      if (audio.cancelado) return;
-      this.pararAudioDaSeta(audio);
-      this.avisarFalhaDoEnvio();
+    vozNaoSaiu(voz) {
+      this.pararVoz(voz);
+      if (!voz.descartada) this.avisarFalhaDoEnvio();
     },
     semMicrofone() {
       this.toggleAudioRecorder();
@@ -1603,7 +1626,7 @@ export default {
     onFinishRecorder(file) {
       this.recordingAudioState = 'stopped';
       this.hasRecordedAudio = true;
-      if (file) this.subirAudio(file, this.audioDaSeta);
+      if (file) this.subirVoz(file, this.vozAtual());
     },
     onRecordError() {
       this.toggleAudioRecorder();
@@ -1630,13 +1653,15 @@ export default {
       conversaId = this.currentChat.id,
       modo = this.effectiveReplyMode,
     }) {
-      const audio = file.audioDaSeta;
-      const enviarSeSaiu = () => {
-        if (!audio || this.audioAindaAqui(audio)) return false;
-        this.enviarAudioSozinho(audio, blob?.signed_id || file.file);
+      const { voz } = file;
+      // #3367: a gravação descartada não entra, e a da seta segue sozinha se saiu daqui.
+      const vozNaoEntra = () => {
+        if (voz?.descartada) return true;
+        if (!voz?.destino || this.vozAindaAqui(voz)) return false;
+        this.enviarVozSozinha(voz, blob?.signed_id || file.file);
         return true;
       };
-      if (enviarSeSaiu()) return;
+      if (vozNaoEntra()) return;
 
       if (!this.showFileUpload && modo !== REPLY_EDITOR_MODES.NOTE) {
         file.troca?.falhar();
@@ -1646,7 +1671,7 @@ export default {
       const reader = new FileReader();
       reader.readAsDataURL(file.file);
       reader.onloadend = () => {
-        if (enviarSeSaiu()) return;
+        if (vozNaoEntra()) return;
         // #3356: a pessoa trocou de conversa ou de modo. O arquivo sai junto com os anexos
         // que já estavam prontos, mesmo que ela volte: senão ele entraria no lugar errado,
         // ou duas vezes se ela o escolhesse de novo. Passando pela lista, a caixa é
@@ -1663,6 +1688,8 @@ export default {
           blobSignedId: blob ? blob.signed_id : undefined,
           isVoiceMessage: file?.isVoiceMessage || false,
           comoDocumento: file?.comoDocumento || false,
+          // #3367: o gravador dela já fechou. Aparece como os outros anexos.
+          ...(voz && voz !== this.voz && { semGravador: true }),
         };
         if (file.troca) {
           concluirTroca(this.attachedFiles, anexo, file.troca);
@@ -1674,10 +1701,7 @@ export default {
           return;
         }
         this.attachedFiles.push(anexo);
-        if (audio) {
-          this.audioDaSeta = null;
-          this.onSendReply();
-        }
+        if (voz?.destino) this.enviarVozPelaCaixa();
       };
     },
     // #3328: a imagem marcada entra no lugar da original.
@@ -2075,14 +2099,14 @@ export default {
       this.showArticleSearchPopover = !this.showArticleSearchPopover;
     },
     resetAudioRecorderInput() {
-      this.soltarAudioDaSeta();
+      this.soltarVoz();
       this.recordingAudioDurationText = '00:00';
       this.isRecordingAudio = false;
       this.recordingAudioState = '';
       this.hasRecordedAudio = false;
       // Only clear the recorded audio when we click toggle button.
       this.attachedFiles = this.attachedFiles.filter(
-        file => !file?.isVoiceMessage || file.semGravador
+        file => !this.estaNoGravador(file)
       );
     },
     toggleEditorSize() {

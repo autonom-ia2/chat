@@ -68,22 +68,22 @@ export default {
     onDirectFileUpload(file) {
       if (!file) return;
 
-      const { audioDaSeta: audio } = file;
+      const { voz } = file;
       const mime = file.file?.type || file.type;
-      const maxSizeMB = this.maxSizeFor(mime, audio?.limite);
+      const maxSizeMB = this.maxSizeFor(mime, voz?.destino?.limite);
 
       if (!checkFileSizeLimit(file, maxSizeMB)) {
         // #3328: a janela de marcar mostra o motivo nela mesma.
         if (file.troca) file.troca.falhar({ limite: maxSizeMB });
         else this.alertOverLimit(maxSizeMB);
-        if (audio) this.pararAudioDaSeta(audio);
+        if (voz) this.pararVoz(voz);
         return;
       }
 
-      // #3356: a conversa (e o modo) de agora, não os de quando a subida terminar. O áudio da
-      // seta (#3367) já traz a conversa dele.
+      // #3356: a conversa (e o modo) de agora, não os de quando a subida terminar. A gravação
+      // da seta (#3367) já traz a conversa dela.
       const { visita, effectiveReplyMode: modo } = this;
-      const conversaId = audio?.conversationId ?? this.currentChat.id;
+      const conversaId = voz?.destino?.conversationId ?? this.currentChat.id;
       const upload = new DirectUpload(
         file.file,
         `/api/v1/accounts/${this.accountId}/conversations/${conversaId}/direct_uploads`,
@@ -102,11 +102,11 @@ export default {
       upload.create((error, blob) => {
         if (error && file.troca) {
           file.troca.falhar();
-        } else if (error && audio && !this.audioAindaAqui(audio)) {
-          this.audioNaoSaiu(audio);
+        } else if (error && voz?.destino && !this.vozAindaAqui(voz)) {
+          this.vozNaoSaiu(voz);
         } else if (error) {
           useAlert(error);
-          if (audio) this.pararAudioDaSeta(audio);
+          if (voz) this.pararVoz(voz);
         } else {
           this.attachFile({ file, blob, visita, conversaId, modo });
         }
@@ -116,15 +116,15 @@ export default {
     onIndirectFileUpload(file) {
       if (!file) return;
 
-      const { audioDaSeta: audio } = file;
+      const { voz } = file;
       const mime = file.file?.type || file.type;
-      const maxSizeMB = this.maxSizeFor(mime, audio?.limite);
+      const maxSizeMB = this.maxSizeFor(mime, voz?.destino?.limite);
 
       if (!checkFileSizeLimit(file, maxSizeMB)) {
         // #3328: a janela de marcar mostra o motivo nela mesma.
         if (file.troca) file.troca.falhar({ limite: maxSizeMB });
         else this.alertOverLimit(maxSizeMB);
-        if (audio) this.pararAudioDaSeta(audio);
+        if (voz) this.pararVoz(voz);
         return;
       }
 
