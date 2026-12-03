@@ -99,7 +99,7 @@ class Crm::MetaAds::ComentariosIa::Rede::Instagram
   def enviar(pronta)
     Crm::MetaAds::InstagramPrivateReply.new(@inbox.channel)
                                        .perform!(comment: comment, actor: REGISTRO::ACTOR, ad_id: (@comentario.ad_id unless @comentario.resposta?),
-                                                 **pronta.compact)
+                                                 **pronta)
   end
 
   # Token caído ou permissão tirada também tentam de novo: um problema da caixa não descarta, um a um, os comentários
