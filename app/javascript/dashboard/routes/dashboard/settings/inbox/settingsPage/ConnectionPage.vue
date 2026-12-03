@@ -134,13 +134,16 @@ const stopPolling = () => {
   if (timer) clearInterval(timer);
   timer = null;
 };
-// Cada consulta prende uma linha do servidor enquanto o motor não responde: nunca duas ao mesmo tempo, nem com a aba escondida.
+// Cada consulta prende uma linha do servidor enquanto o motor não responde: nunca duas ao mesmo tempo. Com a aba escondida, só
+// pareando e devagar: o tempo que resta depende de ver cada QR Code, e cada um dura pelo menos 20 s.
 const tick = () => {
   ticks += 1;
-  if (pending || document.hidden) return;
+  if (pending) return;
   const pairing = ['awaiting_scan', 'connecting'].includes(status.value);
+  if (document.hidden && !pairing) return;
+  const fast = pairing && !document.hidden;
   // eslint-disable-next-line no-use-before-define
-  if (pairing || ticks % SLOW_POLL_TICKS === 0) poll();
+  if (fast || ticks % SLOW_POLL_TICKS === 0) poll();
 };
 // A resposta de um pedido pode chegar depois de a pessoa sair da tela.
 const startPolling = () => {

@@ -144,21 +144,28 @@ describe('WhatsappHybridPage (chat#1487, gold standard)', () => {
       expect(WhatsappHybridAPI.show.mock.calls.length).toBeGreaterThan(3);
     });
 
-    it('com a aba escondida não consulta, e volta quando ela aparece', async () => {
-      WhatsappHybridAPI.show.mockResolvedValue({ data: pairing });
-      mountPage();
-      await flushPromises();
-      WhatsappHybridAPI.show.mockClear();
-      const escondida = vi.spyOn(document, 'hidden', 'get');
+    it.each([
+      ['pareando', pairing, 5, 20],
+      ['conectado', connected, 0, 2],
+    ])(
+      '%s: com a aba escondida espaça ou para, e volta quando ela aparece',
+      async (_, estado, escondidas, visiveis) => {
+        WhatsappHybridAPI.show.mockResolvedValue({ data: estado });
+        mountPage();
+        await flushPromises();
+        WhatsappHybridAPI.show.mockClear();
+        const escondida = vi.spyOn(document, 'hidden', 'get');
 
-      escondida.mockReturnValue(true);
-      await vi.advanceTimersByTimeAsync(60 * 1000);
-      expect(WhatsappHybridAPI.show).not.toHaveBeenCalled();
+        escondida.mockReturnValue(true);
+        await vi.advanceTimersByTimeAsync(60 * 1000);
+        expect(WhatsappHybridAPI.show).toHaveBeenCalledTimes(escondidas);
 
-      escondida.mockReturnValue(false);
-      await vi.advanceTimersByTimeAsync(3000);
-      expect(WhatsappHybridAPI.show).toHaveBeenCalledTimes(1);
-    });
+        WhatsappHybridAPI.show.mockClear();
+        escondida.mockReturnValue(false);
+        await vi.advanceTimersByTimeAsync(60 * 1000);
+        expect(WhatsappHybridAPI.show).toHaveBeenCalledTimes(visiveis);
+      }
+    );
   });
 
   it('shows the dark hero with the connection chip', async () => {

@@ -205,20 +205,52 @@ describe('ConnectionPage (WhatsApp via QR)', () => {
       }
     );
 
-    it('com a aba escondida não consulta, e volta quando ela aparece', async () => {
-      connectionReturns({ status: 'awaiting_scan', phone: '', qr: 'code-1' });
-      mountPage();
+    it.each(['failed', 'disconnected', 'unknown', 'connected'])(
+      'com a aba escondida e a caixa em %s não consulta, e volta quando ela aparece',
+      async estado => {
+        connectionReturns({ status: estado, phone: '', qr: null });
+        mountPage();
+        await flushPromises();
+        WahaInboxAPI.connection.mockClear();
+        const escondida = vi.spyOn(document, 'hidden', 'get');
+
+        escondida.mockReturnValue(true);
+        await vi.advanceTimersByTimeAsync(60 * 1000);
+        expect(WahaInboxAPI.connection).not.toHaveBeenCalled();
+
+        escondida.mockReturnValue(false);
+        await vi.advanceTimersByTimeAsync(SLOW_POLL);
+        expect(WahaInboxAPI.connection).toHaveBeenCalledTimes(1);
+      }
+    );
+
+    it('com a aba escondida no pareamento, consulta devagar e o tempo que resta continua certo', async () => {
+      const inicio = Date.now();
+      const codigoDaHora = () => {
+        const segundos = (Date.now() - inicio) / 1000;
+        return segundos < 60 ? 1 : 2 + Math.floor((segundos - 60) / 20);
+      };
+      WahaInboxAPI.connection.mockImplementation(async () => ({
+        data: {
+          status: 'awaiting_scan',
+          phone: '',
+          qr: `code-${codigoDaHora()}`,
+        },
+      }));
+      const wrapper = mountPage();
       await flushPromises();
       WahaInboxAPI.connection.mockClear();
       const escondida = vi.spyOn(document, 'hidden', 'get');
 
       escondida.mockReturnValue(true);
-      await vi.advanceTimersByTimeAsync(60 * 1000);
-      expect(WahaInboxAPI.connection).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(120 * 1000);
+      expect(WahaInboxAPI.connection).toHaveBeenCalledTimes(10);
 
       escondida.mockReturnValue(false);
       await vi.advanceTimersByTimeAsync(3000);
-      expect(WahaInboxAPI.connection).toHaveBeenCalledTimes(1);
+      expect(wrapper.find('img').attributes('src')).toContain('code-5');
+      const [, depois] = wrapper.text().split(`${KEY}.TIME_LEFT|`);
+      expect(['0:37', '0:38', '0:39', '0:40']).toContain(depois.slice(0, 4));
     });
 
     it('depois de uma consulta que falhou, continua consultando', async () => {
