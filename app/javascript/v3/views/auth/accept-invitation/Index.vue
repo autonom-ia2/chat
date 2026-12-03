@@ -6,6 +6,11 @@ import { useAlert } from 'dashboard/composables';
 import { isValidPassword } from 'shared/helpers/Validators';
 import FormInput from '../../../components/Form/Input.vue';
 import NextButton from 'dashboard/components-next/button/Button.vue';
+import Spinner from 'dashboard/components-next/spinner/Spinner.vue';
+import EmailCodeStep from './components/EmailCodeStep.vue';
+import ExistingLogin from './components/ExistingLogin.vue';
+import InvitedEmail from './components/InvitedEmail.vue';
+import { checkEmailProof } from './emailProofApi';
 
 const DEFAULT_AUTH_API_BASE_URL = 'https://auth.api-autonomia.com';
 const MIN_PASSWORD_LENGTH = 8;
@@ -18,12 +23,16 @@ const SPECIAL_CHAR_REGEX = /[!@#$%^&*()_+\-=[\]{}|'"/\\.,`<>:;?~]/;
 
 export default {
   components: {
+    EmailCodeStep,
+    ExistingLogin,
     FormInput,
+    InvitedEmail,
     NextButton,
+    Spinner,
   },
   props: {
     token: { type: String, default: '' },
-    clientId: { type: String, default: '' },
+    invitationProof: { type: String, default: '' },
   },
   setup() {
     return { v$: useVuelidate() };
@@ -39,9 +48,17 @@ export default {
         hasErrored: false,
       },
       validationApi: {
-        isLoading: false,
+        isLoading: true,
         isInvalid: false,
         reason: '',
+      },
+      emailProof: this.invitationProof,
+      emailCheck: {
+        email: '',
+        existingLogin: false,
+        proofRequired: false,
+        codePending: false,
+        resendInSeconds: 0,
       },
     };
   },
@@ -146,7 +163,7 @@ export default {
       return;
     }
 
-    this.validateInvitation();
+    this.openInvitation();
   },
   methods: {
     markInvalid(reason) {
@@ -185,11 +202,47 @@ export default {
 
       return isProductLoginUrl ? this.autonomiaLoginUrl() : loginUrl.toString();
     },
-    async validateInvitation() {
+    async openInvitation() {
+      await Promise.all([this.validateInvitation(), this.checkEmail()]);
+      this.validationApi.isLoading = false;
+    },
+    // Without an answer the person goes on to the password, and the Auth asks for the code there if it needs one.
+    async checkEmail() {
+      try {
+        const { ok, payload, code } = await checkEmailProof(
+          this.authApiBaseUrl,
+          { token: this.token, emailProof: this.emailProof }
+        );
+        if (REFUSED_INVITATION_REASONS[code]) {
+          this.refuseInvitation(code);
+        } else if (ok) {
+          this.emailCheck = {
+            email: payload.email,
+            existingLogin: payload.existingLogin,
+            proofRequired: payload.emailProofRequired,
+            codePending: payload.codePending,
+            resendInSeconds: payload.resendInSeconds,
+          };
+        }
+      } catch {
+        // Falha de rede não deve bloquear um convite potencialmente válido.
+      }
+    },
+    refuseInvitation(code) {
+      this.markInvalid(REFUSED_INVITATION_REASONS[code]);
+    },
+    onEmailVerified(emailProof) {
+      this.emailProof = emailProof;
+      this.emailCheck.proofRequired = false;
+    },
+    async askForEmailProof() {
+      this.emailProof = '';
       this.validationApi.isLoading = true;
-      this.validationApi.isInvalid = false;
-      this.validationApi.reason = '';
-
+      await this.checkEmail();
+      this.emailCheck.proofRequired = true;
+      this.validationApi.isLoading = false;
+    },
+    async validateInvitation() {
       try {
         const url = new URL(
           '/api/v1/autonomia/product-invitations/validate',
@@ -207,9 +260,22 @@ export default {
         }
       } catch {
         // Falha de rede não deve bloquear um convite potencialmente válido.
-      } finally {
-        this.validationApi.isLoading = false;
       }
+    },
+    leavesPasswordStep(code) {
+      if (REFUSED_INVITATION_REASONS[code]) {
+        this.refuseInvitation(code);
+        return true;
+      }
+      if (code === 'EXISTING_USER_LOGIN_REQUIRED') {
+        this.emailCheck.existingLogin = true;
+        return true;
+      }
+      if (code === 'EMAIL_PROOF_REQUIRED') {
+        this.askForEmailProof();
+        return true;
+      }
+      return false;
     },
     async submitForm() {
       this.v$.$touch();
@@ -241,15 +307,15 @@ export default {
               token: this.token,
               password: this.credentials.password,
               confirmPassword: this.credentials.confirmPassword,
+              emailProof: this.emailProof || undefined,
             }),
           }
         );
         const payload = await response.json().catch(() => ({}));
 
-        const refusal = REFUSED_INVITATION_REASONS[payload?.error?.code];
-        if (!response.ok && refusal) {
+        const code = payload?.error?.code;
+        if (!response.ok && this.leavesPasswordStep(code)) {
           this.submitApi.showLoading = false;
-          this.markInvalid(refusal);
           return;
         }
 
@@ -294,10 +360,12 @@ export default {
         <h1 class="text-2xl font-medium tracking-tight text-n-slate-12">
           {{ validationMessage }}
         </h1>
-        <div class="grid gap-3 mt-4 text-base leading-6 text-n-slate-11">
+        <div class="grid gap-3 mt-4 text-n-slate-11">
           <div v-for="item in helpItems" :key="item.question">
-            <p class="mb-0 font-medium text-n-slate-12">{{ item.question }}</p>
-            <p class="mb-0">{{ item.answer }}</p>
+            <p class="mb-0 text-base font-medium leading-6 text-n-slate-12">
+              {{ item.question }}
+            </p>
+            <p class="mb-0 text-base leading-6">{{ item.answer }}</p>
           </div>
         </div>
         <NextButton
@@ -311,6 +379,38 @@ export default {
         />
       </div>
 
+      <div
+        v-else-if="validationApi.isLoading"
+        data-testid="invitation_loading"
+        role="status"
+        class="flex justify-center p-8 mt-8 bg-white shadow dark:bg-n-solid-2 sm:shadow-lg sm:rounded-lg text-n-slate-11"
+      >
+        <Spinner />
+        <span class="sr-only">{{ $t('ACCEPT_INVITATION.LOADING') }}</span>
+      </div>
+
+      <div
+        v-else-if="emailCheck.existingLogin || emailCheck.proofRequired"
+        class="p-8 mt-8 bg-white shadow dark:bg-n-solid-2 sm:shadow-lg sm:rounded-lg"
+      >
+        <ExistingLogin
+          v-if="emailCheck.existingLogin"
+          :email="emailCheck.email"
+          @sign-in="goToLogin"
+        />
+        <EmailCodeStep
+          v-else
+          :token="token"
+          :auth-api-base-url="authApiBaseUrl"
+          :email="emailCheck.email"
+          :code-pending="emailCheck.codePending"
+          :resend-in-seconds="emailCheck.resendInSeconds"
+          @verified="onEmailVerified"
+          @existing-login="emailCheck.existingLogin = true"
+          @refused="refuseInvitation"
+        />
+      </div>
+
       <form
         v-else
         class="p-8 mt-8 bg-white shadow dark:bg-n-solid-2 sm:shadow-lg sm:rounded-lg"
@@ -320,22 +420,18 @@ export default {
         <h1 class="text-2xl font-medium tracking-tight text-n-slate-12">
           {{ $t('ACCEPT_INVITATION.TITLE') }}
         </h1>
-        <p class="mt-2 text-sm leading-6 text-n-slate-11">
-          {{ $t('ACCEPT_INVITATION.DESCRIPTION') }}
-        </p>
-        <p class="mt-2 text-sm leading-6 text-n-slate-11">
-          {{ $t('ACCEPT_INVITATION.EXPIRES_HINT') }}
-        </p>
-
-        <div v-if="clientId" class="mt-4 text-xs text-n-slate-10">
-          {{ $t('ACCEPT_INVITATION.PRODUCT_LABEL', { clientId }) }}
-        </div>
+        <InvitedEmail
+          keypath="ACCEPT_INVITATION.DESCRIPTION"
+          :email="emailCheck.email"
+        />
 
         <div class="mt-6 space-y-5">
           <FormInput
+            id="password"
             v-model="credentials.password"
             name="password"
             type="password"
+            class="!mb-0 min-h-11"
             :label="$t('ACCEPT_INVITATION.PASSWORD.LABEL')"
             :placeholder="$t('ACCEPT_INVITATION.PASSWORD.PLACEHOLDER')"
             :has-error="v$.credentials.password.$error"
@@ -377,9 +473,11 @@ export default {
             </ul>
           </div>
           <FormInput
+            id="confirm_password"
             v-model="credentials.confirmPassword"
             name="confirm_password"
             type="password"
+            class="!mb-0 min-h-11"
             :label="$t('ACCEPT_INVITATION.CONFIRM_PASSWORD.LABEL')"
             :placeholder="$t('ACCEPT_INVITATION.CONFIRM_PASSWORD.PLACEHOLDER')"
             :has-error="v$.credentials.confirmPassword.$error"

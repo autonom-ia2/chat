@@ -17,7 +17,10 @@ export default [
     meta: { ignoreSession: true },
     props: route => ({
       token: route.query.token,
-      clientId: route.query.client_id,
+      // Only the link of the invitation e-mail has it. It comes after the "#", so it never reaches a server.
+      invitationProof: new URLSearchParams(route.hash.slice(1)).get(
+        'email_proof'
+      ),
     }),
   },
   {
