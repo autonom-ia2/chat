@@ -75,9 +75,14 @@ module Waha
       delete("/api/sessions/#{name}")
     end
 
+    # O motor segura este pedido por até 10 s quando a sessão não está esperando leitura, e quem pede é uma tela que repete a
+    # consulta: sem limite curto, poucas abas abertas prendem todas as linhas do servidor web.
+    QR_TIMEOUT = 3
+
     # QR como valor cru (string) — { "value": "..." }. O proxy de imagem fica no controller.
+    # Só com a sessão em SCAN_QR_CODE. O limite cobre a que sai desse estado entre a consulta e este pedido.
     def qr_value(name)
-      get("/api/#{name}/auth/qr?format=raw")
+      get("/api/#{name}/auth/qr?format=raw", timeout: QR_TIMEOUT)
     end
 
     # QR como bytes PNG (para o controller repassar como imagem).

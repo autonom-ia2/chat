@@ -53,6 +53,7 @@ const now = ref(Date.now());
 let timer = null;
 let clock = null;
 let ticks = 0;
+let pending = 0;
 
 const phase = computed(() => phaseFor(state.value));
 const connected = computed(() => phase.value === 'connected');
@@ -105,11 +106,14 @@ const apply = async data => {
 };
 
 const load = async () => {
+  pending += 1;
   try {
     const { data } = await WhatsappHybridAPI.show(props.inbox.id);
     await apply(data);
   } catch {
     state.value = { status: 'unavailable' };
+  } finally {
+    pending -= 1;
   }
 };
 
@@ -174,10 +178,12 @@ const disconnect = () =>
 
 // Pareando: consulta a cada 3 s. Conectado: a cada 30 s, para a tela mostrar na hora
 // se o celular desconectar (o servidor também revalida antes de cada envio).
+// Cada consulta prende uma linha do servidor enquanto o motor não responde: nunca duas ao mesmo tempo, nem com a aba escondida.
 onMounted(() => {
   load();
   timer = setInterval(() => {
     ticks += 1;
+    if (pending || document.hidden) return;
     const connectedPoll =
       state.value.connected && ticks % CONNECTED_POLL_TICKS === 0;
     if (phase.value === 'pairing' || connectedPoll) load();
