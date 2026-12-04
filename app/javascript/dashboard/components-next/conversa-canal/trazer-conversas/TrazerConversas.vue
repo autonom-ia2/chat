@@ -81,8 +81,9 @@ const situacao = computed(() => {
     if (!trazida.value.recente) return '';
     return !trazidas && falharam ? 'falhou' : atual;
   }
-  // Não chegou ao fim: "Nada mudou aqui" só é verdade quando nenhuma mensagem entrou.
-  return trazidas ? 'parou' : 'falhou';
+  // Não chegou ao fim. Com mensagens trazidas, há de onde continuar. Sem nenhuma, a queda nova vale mais que a falha antiga.
+  if (trazidas) return 'parou';
+  return queda.value && !trazida.value.recente ? '' : 'falhou';
 });
 
 const escolhido = computed(() => {
@@ -137,13 +138,14 @@ const abrirConfirmacao = () => {
   naoDeu.value = false;
   passo.value = 'confirma';
 };
+// O período e os grupos de antes só vêm escolhidos para quem está vendo o resultado e quer trazer de novo.
 const limparEscolha = () => {
-  periodo.value = anterior.value ? 'anterior' : '';
+  const deNovo = Boolean(!queda.value && trazida.value?.recente);
+  periodo.value = deNovo && anterior.value ? 'anterior' : '';
   if (queda.value) periodo.value = 'queda';
   diaEscolhido.value = '';
-  grupos.value = Boolean(
-    !queda.value && trazida.value?.grupos && funcao.value.recebe_grupos
-  );
+  grupos.value =
+    deNovo && trazida.value.grupos && Boolean(funcao.value.recebe_grupos);
 };
 const escolherPeriodo = () => {
   limparEscolha();

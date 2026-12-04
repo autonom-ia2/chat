@@ -371,6 +371,42 @@ describe('cada situação, com uma ação principal', () => {
     expect(wrapper.text()).not.toContain('esperam resposta');
   });
 
+  it('depois de um resultado antigo, trazer pela seção não traz nada escolhido, nem os grupos', async () => {
+    await abrir(
+      funcao({
+        recebe_grupos: true,
+        trazida: trazida('pronta', {
+          trazidas: 3,
+          grupos: true,
+          recente: false,
+        }),
+      })
+    );
+    await tocar(TEXTO.SECAO.BOTAO);
+
+    expect(titulo()).toBe(TEXTO.ESCOLHA.TITULO);
+    expect(wrapper.findComponent(ChoiceSelect).props('modelValue')).toBe('');
+    expect(wrapper.findComponent(CheckCard).props('modelValue')).toBe(false);
+  });
+
+  it.each([
+    ['falhou antiga, sem nada trazido', 'falhou', 0, TEXTO.CONVITE.TITULO],
+    ['parou com mensagens trazidas', 'parou', 9, TEXTO.FALHA.PAROU],
+  ])(
+    'caiu de novo depois de uma que não chegou ao fim: %s',
+    async (_, situacao, trazidas, esperado) => {
+      const ultima = trazida(situacao, {
+        trazidas,
+        recente: false,
+        chegou_em: QUEDA.de,
+      });
+      await abrir(funcao({ queda: QUEDA, trazida: ultima }), {
+        acabouDeVoltar: true,
+      });
+      expect(titulo()).toBe(esperado);
+    }
+  );
+
   it('continua de onde parou', async () => {
     await abrir(
       funcao({ trazida: trazida('parou', { ...chegou, trazidas: 9 }) })
