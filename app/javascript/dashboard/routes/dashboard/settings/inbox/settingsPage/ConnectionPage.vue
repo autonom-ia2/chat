@@ -43,6 +43,8 @@ const noAnswer = ref(false);
 const wasOut = ref(false);
 const neverSeenConnected = ref(false);
 const reconnectFailed = ref(false);
+// #3326: no meio da escolha do que trazer, uma consulta sem resposta não tira a pessoa da tela.
+const choosing = ref(false);
 const qrDataUrl = ref('');
 const isReconnecting = ref(false);
 // Posição do QR atual na rodada de pareamento (1..6) e quando ele apareceu.
@@ -328,12 +330,13 @@ onBeforeUnmount(() => {
       </div>
 
       <TrazerConversas
-        v-else-if="connected"
+        v-else-if="connected || (choosing && noAnswer)"
         v-slot="{ adiou }"
         :inbox="inbox"
         :acabou-de-voltar="wasOut"
         :na-aba="!props.api"
         @ver-conversas="openConversations"
+        @escolhendo="choosing = $event"
       >
         <div
           v-if="wasOut && !adiou"

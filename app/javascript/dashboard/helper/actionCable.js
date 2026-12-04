@@ -23,6 +23,7 @@ import {
 const { isImpersonating } = useImpersonation();
 const UNREAD_COUNTS_REFETCH_THROTTLE_MS = 5000;
 const FILTERED_UNREAD_COUNTS_REFRESH_RETRY_MS = 30000;
+const RELER_TRAZIDA_EM_ATE_MS = 10000;
 const FILTERED_UNREAD_COUNTS_REFRESH_RETRY_JITTER_MS = 15000;
 const MENTION_UNREAD_COUNTS_REFETCH_DELAY_MS =
   UNREAD_COUNTS_REFETCH_THROTTLE_MS;
@@ -485,12 +486,15 @@ class ActionCableConnector extends BaseActionCableConnector {
     emitter.emit(BUS_EVENTS.PROSPECTING_LEAD_UPDATED, data);
   };
 
-  // #3326: as conversas do período desconectado chegaram, sem aviso de cada mensagem. Quem relê é o ReconnectService.
+  // #3326: as conversas do período desconectado chegaram, sem aviso de cada mensagem. O aviso chega a todas as telas da conta no
+  // mesmo instante: cada uma relê num momento diferente, para não ocupar o servidor todas juntas. Quem relê é o ReconnectService.
   onWahaTrazidaTerminou = data => {
-    if (!this.isAValidEvent(data)) return;
+    setTimeout(() => {
+      if (!this.isAValidEvent(data)) return;
 
-    emitter.emit(BUS_EVENTS.WAHA_TRAZIDA_TERMINOU, data);
-    this.refreshConversationUnreadCountsWithFilteredRetry();
+      emitter.emit(BUS_EVENTS.WAHA_TRAZIDA_TERMINOU, data);
+      this.refreshConversationUnreadCountsWithFilteredRetry();
+    }, Math.random() * RELER_TRAZIDA_EM_ATE_MS);
   };
 
   onBillingUpdated = data => {

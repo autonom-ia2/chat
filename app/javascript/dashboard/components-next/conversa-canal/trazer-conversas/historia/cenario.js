@@ -57,6 +57,7 @@ const QUEDA = {
 const TRAZENDO = {
   ...QUEDA,
   situacao: 'trazendo',
+  recente: true,
   chegou_em: epoch('2026-11-26T18:00:00-03:00'),
   trazidas: 2418,
   ja_existiam: 0,
@@ -110,7 +111,7 @@ export const CENAS = {
   'caiu-de-novo': {
     conexao: [ESPERANDO, LIGADA],
     funcao: {
-      ...comTrazida({ situacao: 'pronta', trazidas: 4863 }),
+      ...comTrazida({ situacao: 'pronta', trazidas: 4863, recente: false }),
       queda: QUEDA,
     },
   },

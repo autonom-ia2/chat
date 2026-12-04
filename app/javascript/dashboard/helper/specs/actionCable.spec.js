@@ -590,9 +590,18 @@ describe('ActionCableConnector - Copilot Tests', () => {
     const avisar = data =>
       actionCable.onReceived({ event: 'waha.trazida.terminou', data });
 
-    it('pede a releitura e atualiza os contadores, sem som e sem criar mensagem', () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+      mockRetryJitter(0.5);
+    });
+
+    it('cada tela espera um tempo sorteado, e só então relê e conta, sem som e sem criar mensagem', () => {
       const aviso = { id: 3, inbox_id: 7, situacao: 'pronta', account_id: 1 };
       avisar(aviso);
+      vi.advanceTimersByTime(4999);
+      expect(emitter.emit).not.toHaveBeenCalled();
+      expect(mockDispatch).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(1);
 
       expect(emitter.emit.mock.calls).toEqual([
         [BUS_EVENTS.WAHA_TRAZIDA_TERMINOU, aviso],
@@ -604,6 +613,7 @@ describe('ActionCableConnector - Copilot Tests', () => {
 
     it('o aviso de outra conta não vale', () => {
       avisar({ id: 3, inbox_id: 7, account_id: 2 });
+      vi.advanceTimersByTime(10000);
 
       expect(emitter.emit).not.toHaveBeenCalled();
       expect(mockDispatch).not.toHaveBeenCalled();

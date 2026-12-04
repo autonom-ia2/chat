@@ -492,6 +492,7 @@ export default {
       conversationId,
       voltaDaConexao = false,
       releuDoFim = false,
+      marcarLida = true,
     } = {}) {
       // #2211: o aviso de abrir com ?messageId= diz de qual conversa é; se outra já está na
       // tela (troca rápida), ele não vale para ela.
@@ -508,7 +509,7 @@ export default {
         } else {
           this.rolarNaPele(messageId);
         }
-        this.makeMessagesRead();
+        if (marcarLida) this.makeMessagesRead();
         return;
       }
       this.$nextTick(() => {
@@ -521,7 +522,7 @@ export default {
           this.irParaOFim();
         }
       });
-      this.makeMessagesRead();
+      if (marcarLida) this.makeMessagesRead();
     },
     // #1702: rolagem com a pele. 1º aviso da conversa aberta: abre na faixa de não
     // lidas; citação: busca a mensagem e a destaca; mensagem nova: só desce quem estava

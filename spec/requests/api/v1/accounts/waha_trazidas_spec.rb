@@ -63,6 +63,26 @@ RSpec.describe 'Trazer as conversas do período desconectado', :aggregate_failur
     end
   end
 
+  describe 'o resultado da última vez' do
+    let(:recente) { -> { ver['trazida']['recente'] } }
+
+    before { trazida_em_andamento(situacao: :pronta, desfecho: 'pronta', terminou_em: agora, trazidas: 9, sem_resposta: 2) }
+
+    it 'é notícia por 3 dias; depois, os números ficam e a tela não os mostra como de agora' do
+      expect(recente.call).to be(true)
+      mais_tarde(agora + 3.days - 1.minute)
+      expect(recente.call).to be(true)
+      mais_tarde(agora + 3.days)
+      expect(recente.call).to be(false)
+    end
+
+    it 'deixa de ser notícia quando a caixa cai e volta depois dele' do
+      queda(caixa, desde: agora + 1.hour, ate: agora + 2.hours)
+      mais_tarde(agora + 3.hours)
+      expect(recente.call).to be(false)
+    end
+  end
+
   describe 'quem pode' do
     it 'quem não pode reconectar a caixa não vê, não pede e não continua' do
       atendente = create(:user, account: account, role: :agent)
@@ -97,8 +117,9 @@ RSpec.describe 'Trazer as conversas do período desconectado', :aggregate_failur
       corpo = pedir(periodo: 'queda')
 
       expect(response).to have_http_status(:ok)
-      expect(corpo['trazida']).to eq('situacao' => 'fila', 'de' => caiu.to_i, 'ate' => voltou.to_i, 'chegou_em' => nil, 'grupos' => false,
-                                     'trazidas' => 0, 'ja_existiam' => 0, 'falharam' => 0, 'sem_resposta' => 0, 'sem_arquivo' => 0)
+      expect(corpo['trazida']).to eq('situacao' => 'fila', 'de' => caiu.to_i, 'ate' => voltou.to_i, 'chegou_em' => nil,
+                                     'grupos' => false, 'recente' => false, 'trazidas' => 0, 'ja_existiam' => 0,
+                                     'falharam' => 0, 'sem_resposta' => 0, 'sem_arquivo' => 0)
       expect(Waha::Trazida.last).to have_attributes(user_id: dono.id, account_id: account.id, comecar_em: agora)
     end
 

@@ -135,6 +135,22 @@ describe('trecho por buscar na tela', () => {
     }
   );
 
+  it.each(['whatsapp', null])(
+    '#3326: relida sem ninguém olhando, a conversa vai para o fim e continua não lida (pele: %s)',
+    async pele => {
+      const ctx = contexto({ pele, lacunaApos: null });
+      ctx.faixaDaPele = { conversaId: 9, pronta: true };
+      const aviso = { conversationId: 9, releuDoFim: true };
+      ctx.onScrollToMessage({ ...aviso, marcarLida: false });
+      await assentar();
+      expect(ctx.scrollToBottom).toHaveBeenCalledTimes(1);
+      expect(ctx.makeMessagesRead).not.toHaveBeenCalled();
+
+      ctx.onScrollToMessage(aviso);
+      expect(ctx.makeMessagesRead).toHaveBeenCalledTimes(1);
+    }
+  );
+
   it.each([
     ['estava no fim, desce até o que chegou', 'whatsapp', 0, ALTURA * 12],
     ['estava quase no fim, desce até o que chegou', null, 200, ALTURA * 12],

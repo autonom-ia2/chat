@@ -149,6 +149,14 @@ RSpec.describe Waha::Trazidas::Fila, :aggregate_failures do
         .to have_attributes(id: trazida.id, situacao: 'fila', desfecho: nil, conversas: antes)
     end
 
+    it 'ao desistir, avisa as telas abertas do que já entrou' do
+      trazida.update!(trazidas: 3)
+      mais_tarde(agora + 61.minutes)
+      rodar
+
+      expect(enqueued_jobs.map { |job| job['arguments'].second }).to include('waha.trazida.terminou')
+    end
+
     it 'a tentativa que falha não é repetida pelo Sidekiq' do
       expect(Waha::Trazidas::ArrumarJob.get_sidekiq_options).to include('retry' => false)
     end

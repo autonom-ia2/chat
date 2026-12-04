@@ -34,6 +34,7 @@ const trazida = (situacao, extras) => ({
   situacao,
   chegou_em: null,
   grupos: false,
+  recente: true,
   trazidas: 0,
   ja_existiam: 0,
   falharam: 0,
@@ -339,12 +340,35 @@ describe('cada situação, com uma ação principal', () => {
     );
   });
 
-  it('caiu de novo depois da última vez: o resultado antigo dá lugar ao convite', async () => {
+  it('trouxe só uma parte da queda: o resultado aparece mesmo assim', async () => {
     await abrir(
-      funcao({ queda: QUEDA, trazida: trazida('pronta', { trazidas: 3 }) }),
+      funcao({ queda: QUEDA, trazida: trazida('pronta', { trazidas: 3 }) })
+    );
+    expect(titulo()).toBe(TEXTO.PRONTO.TITULO);
+  });
+
+  it('caiu de novo depois da última vez: o resultado antigo dá lugar ao convite', async () => {
+    const ultima = trazida('pronta', { trazidas: 3, recente: false });
+    await abrir(funcao({ queda: QUEDA, trazida: ultima }), {
+      acabouDeVoltar: true,
+    });
+    expect(titulo()).toBe(TEXTO.CONVITE.TITULO);
+  });
+
+  it('resultado antigo, sem queda a trazer: a aba é a de sempre, com a seção', async () => {
+    await abrir(
+      funcao({
+        trazida: trazida('pronta', {
+          trazidas: 3,
+          sem_resposta: 9,
+          recente: false,
+        }),
+      }),
       { acabouDeVoltar: true }
     );
-    expect(titulo()).toBe(TEXTO.CONVITE.TITULO);
+    expect(wrapper.html()).toContain('data-sempre');
+    expect(titulo()).toBe(TEXTO.SECAO.TITULO);
+    expect(wrapper.text()).not.toContain('esperam resposta');
   });
 
   it('continua de onde parou', async () => {
@@ -466,15 +490,24 @@ describe('quando a tela consulta', () => {
     await abrir(andando);
     escondida = true;
     await passar(60000);
-    // A que já estava marcada quando a aba se escondeu ainda acontece.
-    expect(WahaInboxAPI.trazida.mock.calls.length).toBeLessThanOrEqual(2);
-    const antes = WahaInboxAPI.trazida.mock.calls.length;
-    await passar(60000);
-    expect(WahaInboxAPI.trazida).toHaveBeenCalledTimes(antes);
+    expect(WahaInboxAPI.trazida).toHaveBeenCalledTimes(1);
 
     escondida = false;
-    await passar(10000);
-    expect(WahaInboxAPI.trazida.mock.calls.length).toBeGreaterThan(antes);
+    await passar(5000);
+    expect(WahaInboxAPI.trazida).toHaveBeenCalledTimes(2);
+  });
+
+  it('a caixa some por um instante no meio do trabalho: fica o andamento, e a tela continua acompanhando', async () => {
+    await abrir(andando);
+    responde(funcao({ disponivel: false }));
+    await passar(5000);
+    expect(titulo()).toBe(TEXTO.ANDAMENTO.TITULO);
+
+    responde(funcao({ trazida: trazida('pronta', { trazidas: 9 }) }));
+    await passar(19000);
+    expect(WahaInboxAPI.trazida).toHaveBeenCalledTimes(2);
+    await passar(1000);
+    expect(titulo()).toBe(TEXTO.PRONTO.TITULO);
   });
 
   it('a pessoa saiu da tela: não consulta mais', async () => {

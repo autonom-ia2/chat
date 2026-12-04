@@ -33,6 +33,12 @@ class Waha::Trazidas::Periodo
     [@agora, ultima_volta && (ultima_volta + Waha::Trazidas::ASSENTAR)].compact.max
   end
 
+  def ultima_volta
+    return @ultima_volta if defined?(@ultima_volta)
+
+    @ultima_volta = conexoes.maximum(:voltou_em)
+  end
+
   private
 
   def inicio_de(periodo, dia)
@@ -48,12 +54,6 @@ class Waha::Trazidas::Periodo
   # Os minutos mais recentes ficam de fora: são do caminho ao vivo.
   def ate_agora
     [Waha::Trazidas::ASSENTAR.before(@agora), ultima_volta].compact.max
-  end
-
-  def ultima_volta
-    return @ultima_volta if defined?(@ultima_volta)
-
-    @ultima_volta = conexoes.maximum(:voltou_em)
   end
 
   def conexoes

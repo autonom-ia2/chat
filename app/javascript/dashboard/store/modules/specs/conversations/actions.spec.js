@@ -1378,6 +1378,26 @@ describe('#addMentions', () => {
   });
 });
 
+describe('#esquecerFechadasDaCaixa (#3326)', () => {
+  it('tira da memória as da caixa, menos a aberta, sem pedir nada ao servidor', () => {
+    const state = {
+      selectedChatId: 1,
+      allConversations: [
+        { id: 1, inbox_id: 7 },
+        { id: 2, inbox_id: 7 },
+        { id: 3, inbox_id: 8 },
+        { id: 4, inbox_id: 7 },
+      ],
+    };
+    actions.esquecerFechadasDaCaixa({ commit, state }, 7);
+
+    expect(commit.mock.calls).toEqual([
+      [types.DELETE_CONVERSATION, 2],
+      [types.DELETE_CONVERSATION, 4],
+    ]);
+  });
+});
+
 describe('#removeConversationLocally (#1148)', () => {
   it('takes the conversation out of the list without calling the API', () => {
     const deleteSpy = vi.spyOn(axios, 'delete');

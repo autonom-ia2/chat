@@ -27,7 +27,8 @@ const props = defineProps({
   // A aba Conexão das configurações. A tela do convite e a do membro têm outro caminho.
   naAba: { type: Boolean, default: false },
 });
-const emit = defineEmits(['verConversas']);
+// escolhendo: a pessoa está no meio da escolha, que não pode se perder.
+const emit = defineEmits(['verConversas', 'escolhendo']);
 
 const UM_DIA = 24 * 60 * 60;
 // Até onde dá para voltar (Waha::Trazidas::LIMITE).
@@ -76,8 +77,8 @@ const situacao = computed(() => {
   const { situacao: atual = '', trazidas, falharam } = trazida.value || {};
   if (!atual || ANDANDO.includes(atual)) return atual;
   if (atual === 'pronta') {
-    // Caiu de novo depois da última vez: o resultado antigo dá lugar ao convite.
-    if (queda.value) return '';
+    // O resultado antigo, ou de antes da última volta, dá lugar ao convite e à aba de sempre.
+    if (!trazida.value.recente) return '';
     return !trazidas && falharam ? 'falhou' : atual;
   }
   // Não chegou ao fim: "Nada mudou aqui" só é verdade quando nenhuma mensagem entrou.
@@ -107,24 +108,29 @@ const tela = computed(() => {
 });
 
 // Cada consulta espera a resposta da anterior, e a aba escondida não consulta.
-const agendar = () => {
+const agendar = (ritmo = trazida.value?.situacao) => {
   clearTimeout(relogio);
-  const espera = CONSULTA[trazida.value?.situacao];
-  if (espera && !saiu) {
+  if (saiu || !ANDANDO.includes(ritmo)) return;
+  relogio = setTimeout(() => {
+    if (document.hidden) agendar(ritmo);
     // eslint-disable-next-line no-use-before-define
-    relogio = setTimeout(document.hidden ? agendar : consultar, espera);
-  }
+    else consultar();
+  }, CONSULTA[ritmo]);
 };
 const consultar = async () => {
   ultimoPedido += 1;
   const pedido = ultimoPedido;
+  let ritmo;
   try {
     const { data } = await WahaInboxAPI.trazida(props.inbox.id);
-    if (pedido === ultimoPedido) funcao.value = data;
+    if (pedido !== ultimoPedido) return;
+    // No meio do trabalho, o motor ou a caixa pode sumir por um instante: fica o que havia, e a tela continua acompanhando.
+    if (!data.disponivel && ANDANDO.includes(situacao.value)) ritmo = 'fila';
+    else funcao.value = data;
   } catch {
     // Sem resposta, fica o que havia. Na primeira vez, a aba é a de sempre.
   }
-  if (pedido === ultimoPedido) agendar();
+  if (pedido === ultimoPedido) agendar(ritmo);
 };
 
 const abrirConfirmacao = () => {
@@ -205,7 +211,8 @@ watch(escolhido, existe => {
 });
 
 // Trocou de passo: o leitor de tela e o teclado vão para o título novo.
-watch(passo, async () => {
+watch(passo, async novo => {
+  emit('escolhendo', ['escolha', 'confirma'].includes(novo));
   await nextTick();
   const titulo = document.querySelector('[data-trazer] h3');
   titulo?.setAttribute('tabindex', '-1');
@@ -214,6 +221,7 @@ watch(passo, async () => {
 
 onMounted(consultar);
 onBeforeUnmount(() => {
+  emit('escolhendo', false);
   saiu = true;
   clearTimeout(relogio);
 });

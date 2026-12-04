@@ -40,6 +40,16 @@ const trocarPeloFim = (
 };
 
 export default {
+  // #3326: as fechadas da caixa saem da memória, e abrir uma delas a busca de novo.
+  esquecerFechadasDaCaixa: ({ commit, state }, inboxId) => {
+    state.allConversations
+      .filter(
+        ({ id, inbox_id: caixa }) =>
+          caixa === inboxId && id !== state.selectedChatId
+      )
+      .forEach(({ id }) => commit(types.DELETE_CONVERSATION, id));
+  },
+
   // #3359: a conversa volta a ser as últimas mensagens, como ao abrir. O resto vem ao rolar, sem trecho faltando.
   relerDoFim: async (contexto, conversationId) => {
     const noPedido = retrato(acharConversa(contexto.state, conversationId));

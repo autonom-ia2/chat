@@ -17,7 +17,7 @@ class Waha::Trazidas::Oferta
   def json
     return { disponivel: false, recebe_grupos: false, queda: nil, trazida: nil } unless disponivel?
 
-    queda = Waha::Trazidas::Periodo.new(@inbox).queda
+    queda = periodo.queda
     { disponivel: true, recebe_grupos: recebe_grupos?, queda: queda && { de: queda.inicio.to_i, ate: queda.fim.to_i },
       trazida: da_tela(Waha::Trazida.ultima_da(@inbox)) }
   end
@@ -31,6 +31,10 @@ class Waha::Trazidas::Oferta
   end
 
   private
+
+  def periodo
+    @periodo ||= Waha::Trazidas::Periodo.new(@inbox)
+  end
 
   def motor_sabe?
     motor = Waha::EngineCapabilities.engine_for(@inbox.channel.webhook_url)
@@ -46,7 +50,12 @@ class Waha::Trazidas::Oferta
     return if trazida.nil?
 
     { situacao: trazida.situacao, de: trazida.periodo_inicio.to_i, ate: trazida.periodo_fim.to_i,
-      chegou_em: trazida.chegou_em&.to_i, grupos: trazida.com_grupos,
+      chegou_em: trazida.chegou_em&.to_i, grupos: trazida.com_grupos, recente: recente?(trazida),
       **trazida.slice(:trazidas, :ja_existiam, :falharam, :sem_resposta, :sem_arquivo).symbolize_keys }
+  end
+
+  # O resultado ainda é notícia: terminou há pouco, e a caixa não caiu e voltou depois dele.
+  def recente?(trazida)
+    trazida.terminou_em.present? && trazida.terminou_em > [Waha::Trazidas::RESULTADO.ago, periodo.ultima_volta].compact.max
   end
 end

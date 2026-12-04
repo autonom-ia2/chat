@@ -1,4 +1,5 @@
 import { mount, flushPromises } from '@vue/test-utils';
+import { createStore } from 'vuex';
 import ConnectionPage from '../ConnectionPage.vue';
 import WahaInboxAPI from 'dashboard/api/wahaInbox';
 
@@ -13,6 +14,7 @@ vi.mock('qrcode', () => ({
 vi.mock('vue-i18n', () => ({
   useI18n: () => ({
     t: (key, params) => (params ? `${key}|${params.time}` : key),
+    locale: { value: 'pt_BR' },
   }),
 }));
 
@@ -30,6 +32,14 @@ const mountPage = (props = {}) =>
   mount(ConnectionPage, {
     props: { inbox: { id: 7, name: 'Comercial' }, ...props },
     global: {
+      plugins: [
+        createStore({
+          getters: {
+            getCurrentAccountId: () => 1,
+            'accounts/getAccount': () => () => ({ timezone: 'UTC' }),
+          },
+        }),
+      ],
       stubs: {
         NextButton: {
           props: ['label'],
@@ -609,6 +619,25 @@ describe('ConnectionPage (WhatsApp via QR)', () => {
         expect(WahaInboxAPI.trazida).toHaveBeenCalledWith(7);
       }
     );
+
+    it('o motor não responde no meio da escolha: a pessoa continua nela; caiu de verdade: sai', async () => {
+      const wrapper = await abrir('gestor', comFuncao);
+      await wrapper.get('[data-trazer="secao"] button').trigger('click');
+      expect(wrapper.find('[data-trazer="escolha"]').exists()).toBe(true);
+
+      connectionReturns({ status: 'unknown', connected: false });
+      await vi.advanceTimersByTimeAsync(SLOW_POLL);
+      expect(wrapper.find('[data-trazer="escolha"]').exists()).toBe(true);
+
+      connectionReturns({ status: 'disconnected', phone: '', qr: null });
+      await vi.advanceTimersByTimeAsync(SLOW_POLL);
+      expect(wrapper.find('[data-trazer]').exists()).toBe(false);
+
+      // A escolha acabou: sem resposta, a tela é a de hoje.
+      connectionReturns({ status: 'unknown', connected: false });
+      await vi.advanceTimersByTimeAsync(SLOW_POLL);
+      expect(wrapper.find('[data-trazer]').exists()).toBe(false);
+    });
 
     it('caixa fora do ar, ou conectada em outro número: nem consulta', async () => {
       connectionReturns({ status: 'disconnected', phone: '', qr: null });
