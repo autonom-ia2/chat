@@ -1047,6 +1047,7 @@ Rails.application.routes.draw do
               resources :labels, only: [:create, :index]
               patch 'labels/alterar', to: 'alterar_etiquetas#update', as: :alterar_etiquetas # fork chat#2202: pôr/tirar uma a uma
               resource :participants, only: [:show, :create, :update, :destroy]
+              resource :fixar, only: [:create, :destroy], controller: 'fixar' # fork chat#3363: no topo da lista da pessoa
               resource :direct_uploads, only: [:create]
               resource :draft_messages, only: [:show, :update, :destroy]
               # #2215: o comentário do Instagram de onde a conversa nasceu, e as ações nele.
@@ -1078,6 +1079,8 @@ Rails.application.routes.draw do
 
           # #2211: a busca dentro da lista de conversas (SearchService::BuscaDaLista).
           resource :busca_da_lista, only: [:show], controller: :busca_da_lista
+          # #3363: as conversas que a pessoa fixou no topo da lista.
+          resources :conversas_fixadas, only: [:index]
           resources :search, only: [:index] do
             collection do
               get :conversations

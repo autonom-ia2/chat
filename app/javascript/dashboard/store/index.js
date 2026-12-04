@@ -37,6 +37,7 @@ import conversationStats from './modules/conversationStats';
 import conversationTypingStatus from './modules/conversationTypingStatus';
 import conversationUnreadCounts from './modules/conversationUnreadCounts';
 import conversationWatchers from './modules/conversationWatchers';
+import conversasFixadas from './modules/conversasFixadas';
 import csat from './modules/csat';
 import customRole from './modules/customRole';
 import customViews from './modules/customViews';
@@ -114,6 +115,7 @@ export default createStore({
     conversationTypingStatus,
     conversationUnreadCounts,
     conversationWatchers,
+    conversasFixadas,
     csat,
     customRole,
     customViews,

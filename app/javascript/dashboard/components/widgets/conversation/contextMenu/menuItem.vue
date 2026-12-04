@@ -1,6 +1,9 @@
 <script setup>
+import { inject } from 'vue';
 import Avatar from 'dashboard/components-next/avatar/Avatar.vue';
 import Icon from 'dashboard/components-next/icon/Icon.vue';
+
+import { CHAVE_DO_SUBMENU } from 'dashboard/components-next/Conversation/ListaDeConversas/fixar/useMenuComTeclado';
 
 defineProps({
   option: {
@@ -12,15 +15,31 @@ defineProps({
     default: 'default',
   },
 });
+
+// #3363: no menu da conversa o item anda pelo teclado e cresce no toque. Nos outros menus, segue como era.
+const noMenuDaConversa = Boolean(inject(CHAVE_DO_SUBMENU, null));
 </script>
 
 <template>
-  <div class="menu group text-n-slate-12 min-h-7 min-w-0" role="button">
+  <div
+    class="menu group text-n-slate-12 min-h-7 min-w-0"
+    :class="
+      noMenuDaConversa &&
+      'outline-none focus-visible:bg-n-brand focus-visible:text-white [@media(hover:none)]:!min-h-11 [@media(hover:none)]:!w-64 max-w-full [@media(hover:none)]:!px-2'
+    "
+    :role="noMenuDaConversa ? 'menuitem' : 'button'"
+    :tabindex="noMenuDaConversa ? -1 : undefined"
+  >
     <fluent-icon
       v-if="variant === 'icon' && option.icon"
       :icon="option.icon"
       size="14"
       class="flex-shrink-0"
+    />
+    <Icon
+      v-if="variant === 'icon' && option.iconClass"
+      :icon="option.iconClass"
+      class="flex-shrink-0 size-3.5"
     />
     <span
       v-if="
@@ -46,7 +65,10 @@ defineProps({
         </div>
       </template>
     </Avatar>
-    <p class="menu-label truncate min-w-0 flex-1">
+    <p
+      class="menu-label truncate min-w-0 flex-1"
+      :class="noMenuDaConversa && '[@media(hover:none)]:!text-sm'"
+    >
       {{ option.label }}
     </p>
     <Icon

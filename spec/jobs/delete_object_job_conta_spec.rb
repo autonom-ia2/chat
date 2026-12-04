@@ -103,6 +103,8 @@ RSpec.describe DeleteObjectJob do
     linha!('waha_conexoes', account_id: account.id, inbox_id: inbox.id)
     linha!('waha_trazidas', account_id: account.id, inbox_id: inbox.id, periodo_inicio: 2.days.ago, periodo_fim: 1.day.ago,
                             comecar_em: 1.day.ago)
+    # Conversa fixada por pessoa (#3363): sai com a conversa, e o que sobrar sai pela lista.
+    linha!('conversas_fixadas', account_id: account.id, user_id: user.id, conversation_id: conversation.id)
     # CPF e CNPJ (#1240, R1): o documento da pessoa sai na cascata do contato. O da empresa ainda existe quando a conta
     # sai (as empresas só saem depois do commit) e barraria o DELETE da conta se a exclusão não o apagasse antes.
     empresa = linha!('companies', account_id: account.id, name: 'Oficina Exemplo')

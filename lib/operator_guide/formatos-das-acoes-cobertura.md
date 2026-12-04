@@ -5,8 +5,8 @@ Gerado por `bundle exec rails autonomia:guia:formatos` a partir do código (#900
 
 | | Ações |
 |---|---|
-| No catálogo | 781 |
-| Sem corpo | 212 |
+| No catálogo | 783 |
+| Sem corpo | 214 |
 | Com corpo | 569 |
 | Com corpo e formato completo | 477 (83,8%) |
 | Com corpo e formato incompleto | 92 |
@@ -234,8 +234,8 @@ O Guia recusa parâmetro que a leitura não lê. Leitura sem lista conhecida nã
 
 | | Leituras |
 |---|---|
-| No catálogo | 507 |
-| Com parâmetros conhecidos | 456 |
+| No catálogo | 508 |
+| Com parâmetros conhecidos | 457 |
 | Sem parâmetros conhecidos | 51 |
 
 ### Leituras sem parâmetros conhecidos
