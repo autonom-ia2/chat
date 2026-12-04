@@ -13,6 +13,7 @@ import { MESSAGE_TYPES } from '../message/constants';
 import { INICIO_DO_GRUPO } from './textoDoConector';
 import { versoesAnteriores } from './marcasDaMensagem';
 import { comNomes } from './marcar-no-grupo/marcacoes';
+import { ehEcoDoCelular } from './ecoDoCelular';
 import { useCaixaDoConector } from './useCaixaDoConector';
 import {
   nomeEhTelefone,
@@ -121,8 +122,9 @@ const ehAvisoDoConector = texto => {
   return AVISOS_DO_CONECTOR.some(aviso => escrito.startsWith(aviso));
 };
 
-// O texto de uma mensagem para a tela. Só muda, numa caixa WAHA, a recebida e a nota com o aviso
-// do conector; nota da equipe, enviada e as outras caixas voltam como estão. A mensagem vem com
+// O texto de uma mensagem para a tela. Só muda, numa caixa WAHA, a recebida, a nota com o aviso do
+// conector e, na mandada pelo celular, o nome de quem foi marcado; nota da equipe, escrita no
+// painel e as outras caixas voltam como estão. A mensagem vem com
 // chaves do servidor ou em camelCase, ou é o contexto do balão (useMessageContext). `texto`: outro
 // texto dela (tradução, versão antiga).
 export const useTextoDoGrupo = opcoes => {
@@ -131,16 +133,21 @@ export const useTextoDoGrupo = opcoes => {
 
   return (mensagem, texto = unref(mensagem?.content)) => {
     const tipo = unref(mensagem?.messageType ?? mensagem?.message_type);
-    const doConector = unref(mensagem?.private)
+    const privada = unref(mensagem?.private);
+    const atributos = unref(
+      mensagem?.contentAttributes ?? mensagem?.content_attributes
+    );
+    const doCelular =
+      !privada && tipo === MESSAGE_TYPES.OUTGOING && ehEcoDoCelular(atributos);
+    const comQuemFalou = privada
       ? ehAvisoDoConector(texto)
       : tipo === MESSAGE_TYPES.INCOMING;
     const caixa = unref(mensagem?.inboxId ?? mensagem?.inbox_id);
-    if (!doConector || !ehDoConector(caixa)) return texto;
-    const atributos = unref(
-      mensagem.contentAttributes ?? mensagem.content_attributes
-    );
+    if (!(doCelular || comQuemFalou) || !ehDoConector(caixa)) return texto;
     return comNomes(
-      semCodigoNoGrupo(texto, t('CONVERSA_CANAL.GRUPO.SEM_NOME'), opcoes),
+      comQuemFalou
+        ? semCodigoNoGrupo(texto, t('CONVERSA_CANAL.GRUPO.SEM_NOME'), opcoes)
+        : texto,
       atributos?.whatsappMentions ?? atributos?.whatsapp_mentions
     );
   };

@@ -1,7 +1,7 @@
 // Marcar uma pessoa do grupo com @ (#3329): a lista de pessoas e a busca das marcações no texto.
 // O texto tem só o nome. Quem troca o nome pelo código do WhatsApp é o servidor (Waha::MarcacaoNoGrupo), com a mesma regra
 // de acharMarcacoes: mudou aqui, muda lá.
-// Na mensagem RECEBIDA é o contrário: o texto tem o número, o servidor grava de quem ele é (Waha::MarcacaoRecebida), e
+// Na que CHEGA do WhatsApp (recebida ou mandada pelo celular da caixa) é o contrário: o texto tem o número, o servidor grava de quem ele é (Waha::MarcacaoRecebida), e
 // `comNomes` põe o nome na hora de mostrar.
 import MessageFormatter from 'shared/helpers/MessageFormatter';
 import { semAcento } from 'dashboard/helper/semAcento';
@@ -117,17 +117,17 @@ const nomeAcaba = resto => {
   return !letra || !(QUEBRA_A_MARCACAO.includes(letra) || letraOuNumero(letra));
 };
 
-// Na que vai sair, só conta o que o WhatsApp vai reconhecer. Na recebida, que já foi marcada, basta não estar colada em letra
+// Na que vai sair, só conta o que o WhatsApp vai reconhecer. Na que chegou de lá, já marcada, basta não estar colada em letra
 // ou número: "(@Ana)" e "oi,@Ana" valem.
-const REGRA_DA_ENVIADA = { comeca: comecoDePalavra, acaba: nomeAcaba };
+const REGRA_DO_PAINEL = { comeca: comecoDePalavra, acaba: nomeAcaba };
 const solto = letra => !letra || !letraOuNumero(letra);
-const REGRA_DA_RECEBIDA = { comeca: solto, acaba: resto => solto(resto[0]) };
+const REGRA_DO_WHATSAPP = { comeca: solto, acaba: resto => solto(resto[0]) };
 
 // [início, fim] de cada marcação inteira no texto, a de nome mais longo primeiro.
 export const acharMarcacoes = (
   texto,
   rotulos,
-  { comeca, acaba } = REGRA_DA_ENVIADA
+  { comeca, acaba } = REGRA_DO_PAINEL
 ) => {
   const doMaisLongo = [...rotulos].sort((a, b) => b.length - a.length);
   const achadas = [];
@@ -161,7 +161,7 @@ export const marcacoesDoTexto = (texto, escolhidas) => {
     .map(({ id, rotulo }) => ({ id, text: rotulo }));
 };
 
-// O texto recebido com o nome no lugar do número de cada pessoa marcada. O `id` começa com o número que está no texto.
+// O texto que chegou do WhatsApp com o nome no lugar do número de cada pessoa marcada. O `id` começa com o número que está no texto.
 export const comNomes = (texto, marcacoes) => {
   const nomes = new Map(
     (Array.isArray(marcacoes) ? marcacoes : [])
@@ -174,7 +174,7 @@ export const comNomes = (texto, marcacoes) => {
   const partes = acharMarcacoes(
     texto,
     [...nomes.keys()],
-    REGRA_DA_RECEBIDA
+    REGRA_DO_WHATSAPP
   ).map(([inicio, fim]) => {
     const parte =
       texto.slice(depois, inicio) + nomes.get(texto.slice(inicio, fim));
@@ -217,7 +217,7 @@ const semLinkNoNome = (balao, rotulos) =>
   });
 
 // O HTML do balão com os nomes marcados em azul. Só mexe em texto já pronto: o nome nunca vira HTML.
-export const corNoBalao = (html, marcacoes, { recebida = false } = {}) => {
+export const corNoBalao = (html, marcacoes, { doWhatsapp = false } = {}) => {
   const rotulos = Array.isArray(marcacoes)
     ? marcacoes
         .map(marcacao => marcacao?.text)
@@ -235,7 +235,7 @@ export const corNoBalao = (html, marcacoes, { recebida = false } = {}) => {
     acharMarcacoes(
       no.data,
       procurados,
-      recebida ? REGRA_DA_RECEBIDA : REGRA_DA_ENVIADA
+      doWhatsapp ? REGRA_DO_WHATSAPP : REGRA_DO_PAINEL
     )
       .reverse()
       .forEach(([inicio, fim]) => pintar(no, inicio, fim))

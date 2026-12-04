@@ -190,7 +190,7 @@ describe('corNoBalao', () => {
   });
 });
 
-// #3329: a recebida traz o número, e o servidor grava de quem ele é.
+// #3329: a que chega do WhatsApp traz o número, e o servidor grava de quem ele é.
 describe('comNomes', () => {
   const ana = { id: '100000000000001@lid', text: '@Ana Souza' };
   const bruno = { id: '5511900000002@c.us', text: '@Bruno' };
@@ -251,15 +251,15 @@ describe('corNoBalao com endereço no nome', () => {
   });
 });
 
-describe('corNoBalao na recebida', () => {
+describe('corNoBalao na que chegou do WhatsApp', () => {
   const marcacoes = [{ id: '1@lid', text: '@Ana' }];
   const azuis = (html, opcoes) =>
     corNoBalao(html, marcacoes, opcoes).split('<span').length - 1;
 
-  it('pinta também o nome colado em sinal, que na enviada não marca ninguém', () => {
+  it('pinta também o nome colado em sinal, que na escrita no painel não marca ninguém', () => {
     const html = '<p>(@Ana) oi,@Ana _@Ana_</p>';
-    expect(azuis(html, { recebida: true })).toBe(3);
+    expect(azuis(html, { doWhatsapp: true })).toBe(3);
     expect(azuis(html)).toBe(0);
-    expect(azuis('<p>x@Ana @Anabela</p>', { recebida: true })).toBe(0);
+    expect(azuis('<p>x@Ana @Anabela</p>', { doWhatsapp: true })).toBe(0);
   });
 });

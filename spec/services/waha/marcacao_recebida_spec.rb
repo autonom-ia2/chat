@@ -1,7 +1,7 @@
 require 'rails_helper'
 require_relative 'rich_native/inbound_context'
 
-# #3329 — a mensagem recebida em grupo traz o número de quem foi marcado, e o painel mostra o nome.
+# #3329 — a mensagem de grupo que chega do WhatsApp traz o número de quem foi marcado, e o painel mostra o nome.
 # Pessoas, números e códigos são inventados.
 describe Waha::MarcacaoRecebida do
   include_context 'with a waha inbox and its connector'
@@ -87,6 +87,60 @@ describe Waha::MarcacaoRecebida do
 
       expect(recebida(texto)).to be_persisted
     end
+  end
+
+  describe 'mandada pelo celular da caixa' do
+    def do_celular(content, **)
+      from_connector({ external_echo: true }, message_type: :outgoing, content: content, **)
+    end
+
+    it 'volta do conector com o número, e ganha o nome como a recebida' do
+      message = nil
+      expect { message = do_celular("*📱 Enviado do WhatsApp*\n\n@100000000000001 pode ver?") }
+        .to have_enqueued_job(Waha::MarcacaoRecebidaJob).once
+
+      gravar(message)
+      expect(message.content).to eq('@100000000000001 pode ver?')
+      expect(message.content_attributes).to include('external_echo' => true, 'whatsapp_mentions' => [ana])
+    end
+
+    it 'a nota e a mensagem com a marca de eco que não veio do conector não mudam' do
+      expect do
+        do_celular(texto, private: true)
+        do_celular(texto, user: agent)
+      end.not_to have_enqueued_job(Waha::MarcacaoRecebidaJob)
+    end
+
+    it 'editada no celular, procura de novo e mantém os nomes do texto anterior' do
+      message = gravar(do_celular('@100000000000001 oi'))
+      expect do
+        from_connector({ in_reply_to: message.id, waha_edit: { text: '@100000000000002 oi', edited_wa_id: 'W2', from_me: true } },
+                       message_type: :outgoing, content: '@100000000000002 oi')
+      end.to have_enqueued_job(Waha::MarcacaoRecebidaJob).with(message.id)
+
+      expect(gravar(message).content_attributes['whatsapp_mentions'].pluck('text')).to eq(['@Bruno', '@Ana Souza'])
+    end
+
+    it 'a atualização dela não leva texto novo ao conector' do
+      message = gravar(do_celular('@100000000000001 oi'))
+      message.update!(content_attributes: message.content_attributes.to_h.merge('external_error' => nil))
+      saidas = []
+      allow(WebhookJob).to receive(:perform_later) { |_url, payload, tipo, **| saidas << payload if tipo == :api_inbox_webhook }
+      mudancas = { 'content_attributes' => [{}, message.content_attributes.to_h] }
+      WebhookListener.instance.message_updated(Events::Base.new('message.updated', Time.zone.now, message: message, previous_changes: mudancas))
+
+      enviado = saidas.sole[:content_attributes]
+      expect(enviado).to include('external_error', 'whatsapp_mentions')
+      expect(enviado).not_to have_key('waha_text')
+    end
+  end
+
+  it 'a escrita no painel, que já tem a marcação, não é tocada' do
+    message = create(:message, message_type: :outgoing, content: '@Ana Souza veja @100000000000002', conversation: conversation, inbox: inbox,
+                               account: account, content_attributes: { 'whatsapp_mentions' => [ana] })
+
+    expect(gravar(message).content_attributes).to eq('whatsapp_mentions' => [ana])
+    expect(Waha::MarcacaoRecebidaJob).not_to have_been_enqueued
   end
 
   describe 'de quem é o número' do
@@ -244,11 +298,13 @@ describe Waha::MarcacaoRecebida do
   it 'a citação de uma mensagem de outra conversa leva o nome junto' do
     citada = gravar(recebida(texto))
     nova = create(:conversation, inbox: inbox, account: account, contact: grupo)
-    com_nome, sem_nome = [citada, recebida('oi')].map do |alvo|
+    do_celular = gravar(from_connector({ external_echo: true }, message_type: :outgoing, content: texto))
+    com_nome, sem_nome, nossa = [citada, recebida('oi'), do_celular].map do |alvo|
       from_connector({ waha_quote: { chatwoot_message_id: alvo.id } }, target_conversation: nova).content_attributes['quoted_message']
     end
 
     expect(com_nome).to include('content' => texto, 'whatsapp_mentions' => [ana])
     expect(sem_nome).not_to have_key('whatsapp_mentions')
+    expect(nossa).to include('from_phone' => true, 'whatsapp_mentions' => [ana])
   end
 end

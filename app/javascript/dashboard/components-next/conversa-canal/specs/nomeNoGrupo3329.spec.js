@@ -599,6 +599,99 @@ describe('na tela', () => {
       );
     });
 
+    // A mandada pelo celular da caixa volta do conector como nossa, sem a linha de quem falou.
+    describe('na mandada pelo celular', () => {
+      const content = `@${NUMERO} pode *ver*?`;
+      const doCelular = { ...contentAttributes, externalEcho: true };
+      const doCelularNoServidor = doServidor({
+        content,
+        message_type: OUTGOING,
+        content_attributes: {
+          external_echo: true,
+          whatsapp_mentions: marcacoes,
+        },
+        created_at: AGORA,
+      });
+      const nossa = { messageType: OUTGOING, sender: { id: 1, type: 'user' } };
+
+      it.each([
+        ['com a cara do WhatsApp', PELES.WHATSAPP],
+        ['sem ela', null],
+      ])('no balão em azul, e na citação, %s', (_, pele) => {
+        const wrapper = balao(
+          { ...nossa, content, contentAttributes: doCelular },
+          { pele }
+        );
+        comONome(wrapper.text());
+        expect(azuis(wrapper)).toEqual(['@Bruno Lima']);
+
+        const inReplyTo = {
+          id: 5,
+          content,
+          contentAttributes: doCelular,
+          messageType: OUTGOING,
+          inboxId: WAHA,
+        };
+        comONome(balao({ content: 'ok', inReplyTo }, { pele }).text());
+      });
+
+      it('na citação em cima da resposta e na de outra conversa', () => {
+        comONome(
+          mount(CitacaoNaResposta, {
+            props: { message: doCelularNoServidor },
+            global: global(),
+          }).text()
+        );
+        const quotedMessage = {
+          messageId: 3,
+          conversationId: 4,
+          content,
+          senderType: 'User',
+          fromPhone: true,
+          whatsappMentions: marcacoes,
+        };
+        comONome(
+          balao({ content: 'ok', contentAttributes: { quotedMessage } }).text()
+        );
+      });
+
+      it.each([
+        ['lista de conversas', PreviaDaLista],
+        ['outros cards', PreviaDoCard],
+      ])('na prévia: %s', (_, componente) => {
+        comONome(
+          mount(componente, {
+            props: { message: doCelularNoServidor },
+            global: global({ FluentIcon: true, Icon: true }),
+          }).text()
+        );
+      });
+
+      it('no resultado da busca da lista', () => {
+        comONome(
+          mount(ItemDaMensagem, {
+            props: { mensagem: doCelularNoServidor, busca: 'pode' },
+            global: global(),
+          }).text()
+        );
+      });
+
+      it.each([
+        ['nota', { private: true }],
+        ['oficial', { inboxId: OFICIAL }],
+        ['híbrida', { inboxId: HIBRIDA }],
+      ])('não muda: %s', (_, props) => {
+        expect(
+          balao({
+            ...nossa,
+            content,
+            contentAttributes: doCelular,
+            ...props,
+          }).text()
+        ).toContain(`@${NUMERO}`);
+      });
+    });
+
     it('no resultado da busca da lista', () => {
       const mensagem = doServidor({
         content: MARCADA,

@@ -32,8 +32,8 @@ RSpec.describe 'Busca da lista de conversas', type: :request do
                                'caixas_para_comecar' => [], 'parcial' => [])
   end
 
-  it 'a mensagem leva os nomes de quem foi marcado no grupo (#3329), e nenhum outro atributo' do
-    marcacoes = { 'whatsapp_mentions' => [{ 'id' => '100000000000001@lid', 'text' => '@Ana' }] }
+  it 'a mensagem leva os nomes de quem foi marcado no grupo e a marca do celular (#3329), e nenhum outro atributo' do
+    marcacoes = { 'whatsapp_mentions' => [{ 'id' => '100000000000001@lid', 'text' => '@Ana' }], 'external_echo' => true }
     account.messages.find_by!(content: 'O João pediu a cotação').update!(content_attributes: marcacoes.merge('external_error' => 'x'))
 
     get url, params: { q: 'joa' }, headers: agent.create_new_auth_token, as: :json

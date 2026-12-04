@@ -94,17 +94,21 @@ const formatoDaSolta = computed(() => {
 const previaDaSolta = computed(() => {
   const { anexo } = props.solta;
   // O trecho não conferido veio do aparelho, sem a linha do conector: fica como está.
-  const texto =
-    doCliente.value && !naoConferida.value
-      ? textoDoGrupo(
-          {
-            messageType: MESSAGE_TYPES.INCOMING,
-            inboxId: props.inboxId,
-            contentAttributes: { whatsappMentions: props.solta.marcacoes },
+  const texto = naoConferida.value
+    ? props.solta.texto
+    : textoDoGrupo(
+        {
+          messageType: doCliente.value
+            ? MESSAGE_TYPES.INCOMING
+            : MESSAGE_TYPES.OUTGOING,
+          inboxId: props.inboxId,
+          contentAttributes: {
+            externalEcho: props.solta.doCelular,
+            whatsappMentions: props.solta.marcacoes,
           },
-          props.solta.texto
-        )
-      : props.solta.texto;
+        },
+        props.solta.texto
+      );
   if (texto) return formatarNoFormato(texto, formatoDaSolta.value);
   if (anexo) return t(NOMES_DO_ANEXO[anexo]);
   return t('CONVERSA_CANAL.CITACAO.SEM_TEXTO');

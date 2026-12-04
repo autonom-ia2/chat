@@ -5,6 +5,7 @@ import { useMessageContext } from '../../provider.js';
 import MessageFormatter from 'shared/helpers/MessageFormatter.js';
 import { MESSAGE_TYPES, MESSAGE_VARIANTS } from '../../constants';
 import { useFormatoDoWhatsapp } from 'dashboard/components-next/conversa-canal/useFormatoDoWhatsapp';
+import { ehEcoDoCelular } from 'dashboard/components-next/conversa-canal/ecoDoCelular';
 import { corNoBalao } from 'dashboard/components-next/conversa-canal/marcar-no-grupo/marcacoes';
 
 const props = defineProps({
@@ -29,7 +30,9 @@ const formattedContent = computed(() => {
 
   // #3329: as pessoas marcadas no grupo do WhatsApp, em azul.
   return corNoBalao(html, contentAttributes?.value?.whatsappMentions, {
-    recebida: messageType?.value === MESSAGE_TYPES.INCOMING,
+    doWhatsapp:
+      messageType?.value === MESSAGE_TYPES.INCOMING ||
+      ehEcoDoCelular(contentAttributes?.value),
   });
 });
 </script>

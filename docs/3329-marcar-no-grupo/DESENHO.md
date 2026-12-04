@@ -97,11 +97,11 @@ A mensagem guarda o nome, então o balão, a busca e os avisos ficam legíveis:
 - **Encaminhar:** a cópia leva o texto e não leva a marcação.
 - **Áudio:** não tem texto, então não tem marcação.
 
-## A marcação recebida
+## A marcação que chega do WhatsApp
 
 Visto em grupo real, em 04/12/2026: o texto traz `@` e os dígitos do código da pessoa (`@100000000000002`), às vezes os do telefone. O conector não manda a lista de marcados.
 
-A mensagem recebida mostra `@Ana Souza` em azul, igual à enviada. O `content` fica como chegou, e o nome vai ao lado:
+A mensagem recebida mostra `@Ana Souza` em azul, igual à enviada. A que a equipe manda pelo celular da caixa também: ela volta do conector como nossa, com o mesmo número no texto. Quem diz que veio dele é a marca do autor do eco (`Waha::EcoDoCelular`), que a API não aceita de fora. A escrita no painel já tem a chave e não é tocada. O `content` fica como chegou, e o nome vai ao lado:
 
 ```json
 {
@@ -118,8 +118,8 @@ A mensagem recebida mostra `@Ana Souza` em azul, igual à enviada. O `content` f
 - **Sem nome:** o telefone da pessoa. **A própria caixa marcada:** o nome da caixa no painel.
 - **A gravação** é só de `content_attributes`, com a mensagem travada e relida, sem callbacks. Horário, ordem, não lida e última mensagem não mudam. Só o painel aberto é avisado, direto pelo `ActionCableListener`: automação, webhook, robô, IA e aviso não ficam sabendo.
 - **Onde aparece:** balão, legenda, tradução, versões de uma editada, citação (também a de outra conversa), prévia na lista e resultado da busca, todos por `useTextoDoGrupo`.
-- **Editada por quem mandou:** procura de novo. As marcações ficam, porque o texto anterior, no histórico, ainda precisa delas. Na enviada pela empresa elas saem, como já era.
-- **Continua com o número:** o aviso do celular, que sai na hora em que a mensagem chega; o e-mail com a conversa; o texto encaminhado; a ficha do contato; as mensagens antigas e o histórico importado; a que a equipe manda pelo próprio celular; e o trecho de uma citação que só o aparelho do cliente mandou.
+- **Editada no WhatsApp por quem mandou:** procura de novo. As marcações ficam, porque o texto anterior, no histórico, ainda precisa delas. Na escrita no painel elas saem, como já era. Se ela for editada no celular com uma marcação, o texto novo fica com o número.
+- **Continua com o número:** o aviso do celular, que sai na hora em que a mensagem chega; o e-mail com a conversa; o texto encaminhado; a ficha do contato; as mensagens antigas e o histórico importado; e o trecho de uma citação que só o aparelho do cliente mandou.
 
 | Onde | O quê |
 |---|---|

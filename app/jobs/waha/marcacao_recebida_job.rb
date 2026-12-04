@@ -1,4 +1,4 @@
-# Grava o nome de quem foi marcado numa mensagem recebida em grupo (#3329). Ver Waha::MarcacaoRecebida.
+# Grava o nome de quem foi marcado numa mensagem de grupo que chegou do WhatsApp (#3329). Ver Waha::MarcacaoRecebida.
 # As tentativas são só para esperar a busca de outra mensagem do mesmo grupo. Acabaram: a mensagem fica com o número.
 class Waha::MarcacaoRecebidaJob < ApplicationJob
   queue_as :default

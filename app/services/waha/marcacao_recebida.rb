@@ -1,10 +1,11 @@
-# O nome de quem foi marcado numa mensagem RECEBIDA em grupo da caixa WAHA comum (#3329).
+# O nome de quem foi marcado numa mensagem que CHEGA do WhatsApp, em grupo da caixa WAHA comum (#3329): a recebida e a que a
+# equipe mandou pelo celular da caixa, que volta como eco (Waha::EcoDoCelular). A escrita no painel não passa por aqui.
 #
 # O conector não manda a lista de marcados. O texto traz `@` e os dígitos do código da pessoa, ou do telefone dela:
 #   content: "@100000000000002 pode ver?"
 #   content_attributes.whatsapp_mentions: [{ "id" => "100000000000002@lid", "text" => "@Ana Souza" }]
 # O `content` fica como chegou, porque é ele que as IAs, as automações, os webhooks e a busca leem. A tela troca os dígitos
-# do `id` pelo `text` na leitura (marcar-no-grupo/marcacoes.js, `comNomes`). Na mensagem ENVIADA a mesma chave acompanha um
+# do `id` pelo `text` na leitura (marcar-no-grupo/marcacoes.js, `comNomes`). Na mensagem escrita no PAINEL a mesma chave acompanha um
 # `content` que já tem o nome (Waha::MarcacaoNoGrupo).
 #
 # Só vira nome o número que é de alguém do grupo. O resto do texto não é interpretado.
@@ -44,8 +45,13 @@ class Waha::MarcacaoRecebida
       Rails.logger.error("[waha] marcação recebida (gatilho) #{e.class}")
     end
 
+    # Recebida, ou mandada pelo celular. A marca do autor do eco só existe quando foi o conector que criou a mensagem.
+    def do_whatsapp?(message)
+      message.incoming? || (message.outgoing? && message.content_attributes.to_h.key?(Waha::EcoDoCelular::CHAVE))
+    end
+
     def procurar?(message)
-      message.incoming? && !message.private? && !message.content_attributes.to_h['history_import'] &&
+      do_whatsapp?(message) && !message.private? && !message.content_attributes.to_h['history_import'] &&
         numeros(message.content).any? && Waha::MarcacaoNoGrupo.vale?(message.conversation)
     end
 
