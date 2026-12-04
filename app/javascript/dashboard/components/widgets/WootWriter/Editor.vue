@@ -15,6 +15,7 @@ import {
 import CannedResponse from '../conversation/CannedResponse.vue';
 import KeyboardEmojiSelector from './keyboardEmojiSelector.vue';
 import TagAgents from '../conversation/TagAgents.vue';
+import PessoasDoGrupo from 'dashboard/components-next/conversa-canal/marcar-no-grupo/PessoasDoGrupo.vue';
 import VariableList from '../conversation/VariableList.vue';
 import MacroList from '../conversation/MacroList.vue';
 import TagTools from '../conversation/TagTools.vue';
@@ -76,6 +77,7 @@ import { checkFileSizeLimit } from 'shared/helpers/FileHelper';
 import { uploadFile } from 'dashboard/helper/uploadHelper';
 import { INBOX_TYPES } from 'dashboard/helper/inbox';
 import { trocarRegua } from 'dashboard/components-next/conversa-canal/email/reguaDoEditor';
+import { useMarcarNoCampo } from 'dashboard/components-next/conversa-canal/marcar-no-grupo/useMarcarNoCampo';
 import {
   ESCREVER_OPCAO,
   documentoComOpcao,
@@ -118,6 +120,8 @@ const props = defineProps({
   // links) are meant for the conversation reply editor only — other mounted
   // editors (canned responses, signature, etc.) must not consume them.
   enableInsertEvents: { type: Boolean, default: false },
+  // #3329: o grupo do WhatsApp da conversa (useMarcarNoGrupo); com ele, o @ da resposta marca as pessoas do grupo.
+  grupo: { type: Object, default: null },
 });
 
 const emit = defineEmits([
@@ -299,6 +303,21 @@ const shouldShowUserMentions = computed(() => {
   return showUserMentions.value && props.isPrivate;
 });
 
+const {
+  mostrarPessoas,
+  plugin: pluginDoGrupo,
+  conferirCursor,
+  fecharPessoas,
+  marcarPessoa,
+} = useMarcarNoCampo({
+  grupo: () => props.grupo,
+  editor: () => editorView,
+  gatilho: range,
+  aberta: showUserMentions,
+  termo: mentionSearchKey,
+  privada: () => props.isPrivate,
+});
+
 // The picker owns the search field, so it takes focus while open. Dismissing it hands
 // focus back; selecting one does so through the insert itself. The suggestion stays
 // active in the document, so the picker only reopens once the trigger is typed afresh.
@@ -343,6 +362,7 @@ function createSuggestionPlugin({
       if (!isAllowed()) return false;
       range.value = args.range;
       editorView = args.view;
+      conferirCursor(args.view);
       if (searchTerm) searchTerm.value = args.text || '';
       showMenu.value = true;
       return false;
@@ -370,6 +390,7 @@ const plugins = computed(() => {
   }
 
   return [
+    pluginDoGrupo,
     createSuggestionPlugin({
       trigger: '@',
       showMenu: showToolsMenu,
@@ -429,9 +450,12 @@ const sendWithSignature = computed(() => {
   return false;
 });
 
-watch(shouldShowUserMentions, updatedValue => {
-  emit('toggleUserMention', updatedValue);
-});
+watch(
+  () => shouldShowUserMentions.value || mostrarPessoas.value,
+  updatedValue => {
+    emit('toggleUserMention', updatedValue);
+  }
+);
 watch(shouldShowCannedResponses, updatedValue => {
   emit('toggleCannedMenu', updatedValue);
 });
@@ -1087,6 +1111,15 @@ useEmitter(BUS_EVENTS.TOGGLE_REPLY_TO_MESSAGE, async () => {
       @close="dismissUserMentions"
       @remove-trigger="removeSuggestionTrigger"
       @select-agent="content => insertSpecialContent('mention', content)"
+    />
+    <PessoasDoGrupo
+      v-if="mostrarPessoas"
+      :grupo="grupo"
+      :caret-position="caretPosition"
+      :search-key="mentionSearchKey"
+      @close="fecharPessoas"
+      @remove-trigger="removeSuggestionTrigger"
+      @select="marcarPessoa"
     />
     <CannedResponse
       v-if="shouldShowCannedResponses"

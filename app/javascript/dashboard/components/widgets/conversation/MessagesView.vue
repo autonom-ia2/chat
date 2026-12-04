@@ -67,6 +67,7 @@ import {
   topoDaFaixa,
 } from 'dashboard/components-next/conversa-canal/rolagemDaPele';
 import { primeiraGravada } from 'dashboard/store/modules/conversations/mensagemAtualizada';
+import { seguirMidia } from 'dashboard/components-next/conversa-canal/midiaNoFim';
 import { pertoDoTrechoQueFalta } from 'dashboard/components-next/conversa-canal/trechoQueFalta';
 import { useAlert } from 'dashboard/composables';
 import ComentarioNaConversa from 'dashboard/components-next/conversa-canal/comentario/ComentarioNaConversa.vue';
@@ -392,6 +393,19 @@ export default {
       this.messageSentSinceOpened = false;
       this.resetReplyEditorHeight();
     },
+    // #3366: a mensagem que cresce no lugar (edição) e o álbum que começa a chegar não são mensagem nova, e ninguém avisa a
+    // rolagem. Quem está no fim continua no fim.
+    'currentChat.messages': {
+      deep: 1,
+      handler() {
+        // Medido antes de a mudança entrar na tela.
+        const naFaixaENoFim = this.seguidorDeMidia?.naFaixaENoFim();
+        this.$nextTick(() => {
+          if (this.seguidorDeMidia?.estaNoFim()) this.continuarNoFim();
+          else if (naFaixaENoFim) this.mostrarAUltimaDaFaixa();
+        });
+      },
+    },
     // A lista de participantes chegou e liberou responder: marca como lida o que ficou para trás (#1800).
     canOperate(pode, podia) {
       if (pode && !podia) this.makeMessagesRead();
@@ -515,6 +529,7 @@ export default {
         const messageElement = document.getElementById('message' + messageId);
         if (messageElement) {
           this.isProgrammaticScroll = true;
+          this.seguidorDeMidia?.foiLevada();
           messageElement.scrollIntoView({ behavior: 'smooth' });
           this.fetchPreviousMessages();
         } else {
@@ -578,12 +593,24 @@ export default {
       const faixa = this.conversationPanel.querySelector(
         '[data-faixa-nao-lidas]'
       );
-      this.isProgrammaticScroll = true;
       if (faixa) {
-        this.conversationPanel.scrollTop = topoDaFaixa(faixa.offsetTop);
+        this.irParaAFaixa(faixa);
       } else {
         this.scrollToBottom();
       }
+    },
+    // #3366: a foto não lida que carrega depois abre espaço para a faixa subir. Vale até a pessoa rolar ou a faixa sair.
+    irParaAFaixa(faixa) {
+      if (!faixa.isConnected) return;
+      this.isProgrammaticScroll = true;
+      this.conversationPanel.scrollTop = topoDaFaixa(faixa.offsetTop);
+      this.seguidorDeMidia?.foiLevada(() => this.irParaAFaixa(faixa));
+    },
+    // A conversa que abriu na faixa e cabia inteira cresceu. Continua sendo a faixa que manda quando a foto carregar.
+    mostrarAUltimaDaFaixa() {
+      if (this.emailNovo || !this.seguidorDeMidia.foiAteAFaixa()) return;
+      this.isProgrammaticScroll = true;
+      this.conversationPanel.scrollTop = this.conversationPanel.scrollHeight;
     },
     esperarATela() {
       return new Promise(resolve => {
@@ -618,11 +645,18 @@ export default {
       const compensar =
         faixa && faixa.offsetTop < painel.scrollTop + painel.clientHeight;
       const alturaAntes = painel?.scrollHeight ?? 0;
+      const topoAntes = painel?.scrollTop ?? 0;
       this.naoLidasDaPele = faixaDispensada(marco);
       if (!compensar) return;
       await this.esperarATela();
+      // Quem respondeu com a faixa na tela já foi levado ao fim: é lá que fica.
+      if (this.seguidorDeMidia?.estaNoFim()) {
+        this.continuarNoFim();
+        return;
+      }
       this.isProgrammaticScroll = true;
-      painel.scrollTop -= alturaAntes - painel.scrollHeight;
+      // A partir de onde estava: no fim da conversa, o navegador já recuou sozinho, e descontar de novo deixava a última cortada.
+      painel.scrollTop = topoAntes - (alturaAntes - painel.scrollHeight);
     },
     acompanharNovas() {
       const { messages } = this.currentChat;
@@ -663,6 +697,7 @@ export default {
         return;
       }
       this.isProgrammaticScroll = true;
+      this.seguidorDeMidia?.foiLevada();
       alvo.scrollIntoView({ behavior: 'smooth', block: 'center' });
       destacarMensagem(id);
     },
@@ -678,17 +713,29 @@ export default {
         this.observadorDoPainel = new ResizeObserver(this.manterNoFim);
         this.observadorDoPainel.observe(this.conversationPanel);
       }
+      this.seguidorDeMidia = seguirMidia(
+        this.conversationPanel,
+        this.continuarNoFim
+      );
       this.$nextTick(() => this.scrollToBottom());
       this.isLoadingPrevious = false;
     },
     removeScrollListener() {
       this.conversationPanel.removeEventListener('scroll', this.handleScroll);
       this.observadorDoPainel?.disconnect();
+      this.seguidorDeMidia?.parar();
     },
     manterNoFim() {
       if (this.emailNovo || !this.noFimDoPainel) return;
       this.isProgrammaticScroll = true;
       this.conversationPanel.scrollTop = this.conversationPanel.scrollHeight;
+    },
+    // #3366: a conversa no fim cresceu (a mídia carregou, o cliente editou a última): o fim é mais abaixo.
+    continuarNoFim() {
+      if (this.emailNovo) return;
+      this.isProgrammaticScroll = true;
+      this.conversationPanel.scrollTop = this.conversationPanel.scrollHeight;
+      this.seguidorDeMidia?.chegouAoFim();
     },
     scrollToBottom() {
       this.isProgrammaticScroll = true;
@@ -727,6 +774,7 @@ export default {
         this.$el.scrollHeight,
         relevantMessages
       );
+      this.seguidorDeMidia?.chegouAoFim();
     },
     // #3359: com um trecho por buscar antes da última, o fim é relido: senão ele entraria e empurraria a última da tela.
     async irParaOFim() {
@@ -747,10 +795,14 @@ export default {
     mostrarOQueChegouNaQueda() {
       this.ultimaDaPele = this.currentChat.messages.at(-1)?.id;
       // Os mesmos 300 px da mensagem ao vivo.
-      if (this.estavaPertoDoFim) this.noFimDoPainel = true;
-      this.manterNoFim();
+      if (this.estavaPertoDoFim) this.continuarNoFim();
       // Importada anterior à primeira: a conversa curta não rola para buscá-la.
       this.buscarAnteriores();
+    },
+    // A rolagem do botão é suave e mira o fim de agora: a foto que carrega no caminho leva ao fim novo.
+    descerPeloBotao() {
+      if (this.currentChat.lacunaApos) this.irParaOFim();
+      else this.seguidorDeMidia?.chegouAoFim();
     },
     async buscarTrechoQueFalta() {
       if (!this.currentChat?.lacunaApos || this.buscandoTrecho) return;
@@ -912,7 +964,7 @@ export default {
       :inbox-supports-reply-to="inboxSupportsReplyTo"
       :messages="getMessages"
       @retry="handleMessageRetry"
-      @descer="currentChat.lacunaApos && irParaOFim()"
+      @descer="descerPeloBotao"
     >
       <template #beforeAll>
         <transition name="slide-up">

@@ -90,6 +90,8 @@ import { GRAVADOR_DO_INSTAGRAM } from 'dashboard/components-next/conversa-canal/
 import { respondeComOpcao } from 'dashboard/components-next/conversa-canal/opcaoNaResposta';
 import { ABRIR_MODELOS_DO_WHATSAPP } from 'dashboard/components-next/conversa-canal/pele';
 import GravadorDoWhatsapp from 'dashboard/components-next/conversa-canal/GravadorDoWhatsapp.vue';
+import AvisoSemPessoas from 'dashboard/components-next/conversa-canal/marcar-no-grupo/AvisoSemPessoas.vue';
+import { useMarcarNoGrupo } from 'dashboard/components-next/conversa-canal/marcar-no-grupo/useMarcarNoGrupo';
 import CabecaDaResposta from 'dashboard/components-next/conversa-canal/email/CabecaDaResposta.vue';
 import TopoDaResposta from 'dashboard/components-next/conversa-canal/email/TopoDaResposta.vue';
 import CitacaoDaResposta from 'dashboard/components-next/conversa-canal/email/CitacaoDaResposta.vue';
@@ -128,6 +130,7 @@ export default {
     AttachmentPreview,
     AudioRecorder,
     GravadorDoWhatsapp,
+    AvisoSemPessoas,
     CabecaDaResposta,
     TopoDaResposta,
     CitacaoDaResposta,
@@ -178,6 +181,8 @@ export default {
     // #2067: ficar com a conversa ao enviar (com a flag da conta, no lugar da faixa
     // "Atribuir a mim").
     const ficar = useFicarComAConversa();
+    // #3329: marcar pessoas com @ em grupo do WhatsApp; null nas outras conversas.
+    const grupoParaMarcar = useMarcarNoGrupo();
 
     // Options API state and methods live on the instance proxy
     const { proxy } = getCurrentInstance();
@@ -253,6 +258,7 @@ export default {
       textoDoCampo,
       FORA_DA_REGUA,
       ficar,
+      grupoParaMarcar,
     };
   },
   data() {
@@ -1189,6 +1195,7 @@ export default {
 
         if (!this.isPrivate) {
           this.clearEmailField();
+          this.grupoParaMarcar?.limpar();
         }
 
         this.clearMessage();
@@ -1829,7 +1836,22 @@ export default {
       if (this.toEmails && !this.isOnPrivateNote) {
         messagePayload.toEmails = this.toEmails;
       }
-      return this.comModeloDoEmail(this.comCitacaoDoEmail(messagePayload));
+      return this.comMarcacoesDoGrupo(
+        this.comModeloDoEmail(this.comCitacaoDoEmail(messagePayload))
+      );
+    },
+    // #3329: os códigos das pessoas marcadas vão ao lado do texto, que só tem os nomes.
+    comMarcacoesDoGrupo(payload) {
+      if (payload.private) return payload;
+      const marcacoes = this.grupoParaMarcar?.marcacoes(payload.message) || [];
+      if (!marcacoes.length) return payload;
+      return {
+        ...payload,
+        contentAttributes: {
+          ...payload.contentAttributes,
+          whatsapp_mentions: marcacoes,
+        },
+      };
     },
     // #1786: as ações da conversa de e-mail nova montam os destinatários (e o texto do
     // encaminhado) a partir do e-mail escolhido, e o envio segue o de sempre.
@@ -2143,6 +2165,9 @@ export default {
     :is-on-private-note="isOnPrivateNote"
   />
   <DevolverParaIa :conversation="currentChat" />
+  <AvisoSemPessoas
+    v-if="!isOnPrivateNote && grupoParaMarcar?.avisar(message)"
+  />
   <div class="reply-box" :class="replyBoxClass">
     <TopoDaResposta
       v-if="emailNovo"
@@ -2292,6 +2317,7 @@ export default {
           allow-signature
           :channel-type="channelType"
           :medium="inbox.medium"
+          :grupo="grupoParaMarcar"
           @typing-off="onTypingOff"
           @typing-on="onTypingOn"
           @focus="onFocus"

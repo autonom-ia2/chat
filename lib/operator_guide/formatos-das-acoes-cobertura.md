@@ -234,8 +234,8 @@ O Guia recusa parâmetro que a leitura não lê. Leitura sem lista conhecida nã
 
 | | Leituras |
 |---|---|
-| No catálogo | 507 |
-| Com parâmetros conhecidos | 456 |
+| No catálogo | 508 |
+| Com parâmetros conhecidos | 457 |
 | Sem parâmetros conhecidos | 51 |
 
 ### Leituras sem parâmetros conhecidos
