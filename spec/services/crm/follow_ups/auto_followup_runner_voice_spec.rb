@@ -41,10 +41,17 @@ RSpec.describe Crm::FollowUps::AutoFollowupRunner do
     conversation = create(:conversation, account: account, inbox: inbox, contact: contact)
     agent = Autonomia::Agents::Agent.create!(account: account, name: 'Bia', agent_type: 'custom', status: :active, enabled: true)
     conversation.messages.create!(account_id: account.id, inbox_id: inbox.id, message_type: :outgoing, content: 'Segue a cotação',
-                                  sender: create(:agent_bot, account: account), content_attributes: { autonomia_agent_id: agent.id })
-    audio = create_incoming_message(conversation: conversation, content: transcript_line)
-    audio.attachments.create!(account_id: account.id, file_type: :audio, external_url: 'https://example.test/a.ogg')
+                                  sender: create(:agent_bot, account: account), content_attributes: { autonomia_agent_id: agent.id },
+                                  created_at: 10.minutes.ago)
+    customer_audio(conversation)
     conversation
+  end
+
+  # Antes do retorno: com o relógio parado, mensagens da mesma hora empatam na ordem, e a última podia ser este áudio sem arquivo (#3393).
+  def customer_audio(conversation)
+    audio = conversation.messages.create!(account_id: conversation.account_id, inbox_id: conversation.inbox_id, message_type: :incoming,
+                                          content: transcript_line, sender: conversation.contact, created_at: 5.minutes.ago)
+    audio.attachments.create!(account_id: conversation.account_id, file_type: :audio, external_url: 'https://example.test/a.ogg')
   end
 
   def voice_follow_up(format: 'cliente')
