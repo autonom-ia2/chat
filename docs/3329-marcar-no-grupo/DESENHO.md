@@ -119,7 +119,8 @@ A mensagem recebida mostra `@Ana Souza` em azul, igual à enviada. A que a equip
 - **A gravação** é só de `content_attributes`, com a mensagem travada e relida, sem callbacks. Horário, ordem, não lida e última mensagem não mudam. Só o painel aberto é avisado, direto pelo `ActionCableListener`: automação, webhook, robô, IA e aviso não ficam sabendo.
 - **Onde aparece:** balão, legenda, tradução, versões de uma editada, citação (também a de outra conversa), prévia na lista e resultado da busca, todos por `useTextoDoGrupo`.
 - **Editada no WhatsApp por quem mandou:** procura de novo. As marcações ficam, porque o texto anterior, no histórico, ainda precisa delas. Na escrita no painel elas saem, como já era. Se ela for editada no celular com uma marcação, o texto novo fica com o número.
-- **Continua com o número:** o aviso do celular, que sai na hora em que a mensagem chega; o e-mail com a conversa; o texto encaminhado; a ficha do contato; as mensagens antigas e o histórico importado; e o trecho de uma citação que só o aparelho do cliente mandou.
+- **Editar no painel uma mandada pelo celular:** o campo abre com o número, como já era. O nome é só da tela e não vai ao grupo.
+- **Continua com o número:** o aviso do celular, que sai na hora em que a mensagem chega; o e-mail com a conversa; o texto encaminhado; a ficha do contato; as mensagens antigas e o histórico importado; o trecho de uma citação que só o aparelho do cliente mandou; e, da mandada pelo celular, a que o conector grava como nota e a de caixa sem o dono do token gravado (`account_token_owner_user_id`), onde não há como saber que veio do conector.
 
 | Onde | O quê |
 |---|---|

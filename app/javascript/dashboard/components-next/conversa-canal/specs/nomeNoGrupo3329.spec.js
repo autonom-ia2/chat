@@ -15,6 +15,7 @@ import SearchAPI from 'dashboard/api/search';
 import { useSearchCommands } from 'dashboard/modules/command-bar/composables/useSearchCommands';
 import Message from '../../message/Message.vue';
 import MessageMeta from '../../message/MessageMeta.vue';
+import MessageActionDialogs from '../../message/actions/MessageActionDialogs.vue';
 import { MESSAGE_STATUS, MESSAGE_TYPES } from '../../message/constants';
 import {
   AGORA,
@@ -129,6 +130,7 @@ describe('a linha que o conector escreve', () => {
 
 describe('na tela', () => {
   const conversas = [];
+  let aberta = {};
   const global = (stubs = {}) => ({
     ...montagem,
     plugins: [
@@ -139,6 +141,7 @@ describe('na tela', () => {
           'inboxes/getInboxes': () => Object.values(CAIXAS),
           'agents/getAgentById': () => () => ({}),
           getAllConversations: () => conversas,
+          getSelectedChat: () => aberta,
         },
       }),
       createI18n({
@@ -674,6 +677,21 @@ describe('na tela', () => {
             global: global(),
           }).text()
         );
+      });
+
+      it('editar pelo painel parte do número, e o nome não vai ao grupo', () => {
+        aberta = { id: 7, whatsapp_api_message_actions: ['edit'] };
+        const dialogos = balao({
+          ...nossa,
+          content,
+          contentType: 'text',
+          senderType: 'User',
+          senderId: 1,
+          contentAttributes: doCelular,
+        }).findComponent(MessageActionDialogs);
+        aberta = {};
+
+        expect(dialogos.props('content')).toBe(content);
       });
 
       it.each([
