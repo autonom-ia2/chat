@@ -230,6 +230,27 @@ describe('comNomes', () => {
   });
 });
 
+describe('corNoBalao com endereço no nome', () => {
+  const texto = '@Ana - loja.com.br veja loja.com.br e @Bia';
+  const balao = text => {
+    const alvo = document.createElement('div');
+    const { formattedMessage } = new MessageFormatter(texto);
+    alvo.innerHTML = corNoBalao(formattedMessage, [{ id: '1@lid', text }]);
+    return alvo;
+  };
+
+  it('o nome fica azul e sem link; o endereço do texto continua link', () => {
+    const alvo = balao('@Ana - loja.com.br');
+    expect(alvo.querySelector('span').textContent).toBe('@Ana - loja.com.br');
+    expect(alvo.querySelectorAll('a')).toHaveLength(1);
+    expect(alvo.textContent.trim()).toBe(texto);
+  });
+
+  it('marcação sem endereço não mexe em link nenhum', () => {
+    expect(balao('@Bia').querySelectorAll('a')).toHaveLength(2);
+  });
+});
+
 describe('corNoBalao na recebida', () => {
   const marcacoes = [{ id: '1@lid', text: '@Ana' }];
   const azuis = (html, opcoes) =>

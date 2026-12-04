@@ -54,7 +54,7 @@ class Waha::PessoasDoGrupo
   end
 
   def chave
-    "waha/pessoas_do_grupo/#{@account.id}/#{@channel.id}/#{@grupo}"
+    "waha/todas_do_grupo/#{@account.id}/#{@channel.id}/#{@grupo}"
   end
 
   def participantes

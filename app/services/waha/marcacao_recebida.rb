@@ -22,6 +22,8 @@ class Waha::MarcacaoRecebida
   # O painel recebe primeiro a mensagem, depois o nome.
   ESPERA = 2.seconds
   VALIDADE_DA_BUSCA = 1.minute
+  # Mais que os prazos do motor somados e menos que as tentativas do job: se quem perguntava morreu, outra mensagem pergunta.
+  PRAZO_DE_QUEM_BUSCA = 20.seconds
   BUSCANDO = 'buscando'.freeze
   ARROBA = Waha::MarcacaoNoGrupo::ARROBA
   TELEFONE = 'c.us'.freeze
@@ -127,7 +129,7 @@ class Waha::MarcacaoRecebida
   end
 
   def buscar
-    raise SemVaga unless Rails.cache.write(chave_da_busca, BUSCANDO, unless_exist: true, expires_in: VALIDADE_DA_BUSCA)
+    raise SemVaga unless Rails.cache.write(chave_da_busca, BUSCANDO, unless_exist: true, expires_in: PRAZO_DE_QUEM_BUSCA)
 
     do_motor.tap { |achadas| Rails.cache.write(chave_da_busca, achadas, expires_in: VALIDADE_DA_BUSCA) }
   end

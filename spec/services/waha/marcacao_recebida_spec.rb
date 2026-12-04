@@ -211,6 +211,15 @@ describe Waha::MarcacaoRecebida do
     end
   end
 
+  it 'quem perguntava morreu no meio: a outra mensagem pergunta antes de acabarem as tentativas dela' do
+    allow(motor).to receive(:group_participants).and_raise(StandardError, 'caiu')
+    expect { marcacoes(texto) }.to raise_error(StandardError, 'caiu')
+    allow(motor).to receive(:group_participants).and_return([pelo_lid(1, '5511900000001')])
+
+    expect { marcacoes(texto) }.to raise_error(described_class::SemVaga)
+    travel(21.seconds) { expect(marcacoes(texto)).to eq([ana]) }
+  end
+
   describe 'a mensagem editada' do
     def editar(message, content, from_me: false)
       from_connector({ in_reply_to: message.id, waha_edit: { text: content, edited_wa_id: 'W2', from_me: from_me } }, content: content)

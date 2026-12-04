@@ -599,6 +599,20 @@ describe('na tela', () => {
       );
     });
 
+    it('no resultado da busca da lista', () => {
+      const mensagem = doServidor({
+        content: MARCADA,
+        content_attributes: { whatsapp_mentions: marcacoes },
+        created_at: AGORA,
+      });
+      comONome(
+        mount(ItemDaMensagem, {
+          props: { mensagem, busca: 'pode' },
+          global: global(),
+        }).text()
+      );
+    });
+
     it.each([
       ['sem nome gravado', {}],
       ['oficial', { inboxId: OFICIAL, contentAttributes }],

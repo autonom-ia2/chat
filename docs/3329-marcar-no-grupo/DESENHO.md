@@ -114,11 +114,12 @@ A mensagem recebida mostra `@Ana Souza` em azul, igual à enviada. O `content` f
 - **Quem procura:** `Waha::MarcacaoRecebidaJob`, 2 segundos depois de a mensagem entrar, e só quando o texto tem `@` e de 6 a 15 dígitos, sem letra nem número colado. O recebimento e a tela nunca falam com o motor.
 - **Quantas vezes pergunta ao motor:** uma para o grupo inteiro a cada 5 minutos, com a mesma lista da tela de marcar. Motor fora do ar, ou agenda sem resposta: uma tentativa por minuto por grupo. Enquanto uma mensagem pergunta, as outras esperam a resposta dela, por até uns 30 segundos.
 - **Sem lista, ou número que não é de ninguém do grupo:** o número continua como chegou. Quem entrou no grupo depois da lista guardada fica com o número até ela vencer. A mensagem não é procurada de novo.
+- **Agenda do celular sem resposta:** quem só tem nome na agenda fica com o telefone, e a mensagem não é procurada de novo.
 - **Sem nome:** o telefone da pessoa. **A própria caixa marcada:** o nome da caixa no painel.
 - **A gravação** é só de `content_attributes`, com a mensagem travada e relida, sem callbacks. Horário, ordem, não lida e última mensagem não mudam. Só o painel aberto é avisado, direto pelo `ActionCableListener`: automação, webhook, robô, IA e aviso não ficam sabendo.
 - **Onde aparece:** balão, legenda, tradução, versões de uma editada, citação (também a de outra conversa), prévia na lista e resultado da busca, todos por `useTextoDoGrupo`.
 - **Editada por quem mandou:** procura de novo. As marcações ficam, porque o texto anterior, no histórico, ainda precisa delas. Na enviada pela empresa elas saem, como já era.
-- **Continua com o número:** o aviso do celular, que sai na hora em que a mensagem chega; o e-mail com a conversa; o texto encaminhado; a ficha do contato; as mensagens antigas e o histórico importado; e a que a equipe manda pelo próprio celular.
+- **Continua com o número:** o aviso do celular, que sai na hora em que a mensagem chega; o e-mail com a conversa; o texto encaminhado; a ficha do contato; as mensagens antigas e o histórico importado; a que a equipe manda pelo próprio celular; e o trecho de uma citação que só o aparelho do cliente mandou.
 
 | Onde | O quê |
 |---|---|

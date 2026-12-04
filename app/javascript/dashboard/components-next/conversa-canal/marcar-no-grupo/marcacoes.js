@@ -201,6 +201,21 @@ const corpo = html => new DOMParser().parseFromString(html, 'text/html').body;
 const comoAparece = rotulo =>
   corpo(new MessageFormatter(rotulo).formattedMessage).textContent.trim();
 
+// O nome que tem um endereço ("Ana - loja.com.br") não vira link: quem o escolheu foi a própria pessoa, e o azul o procura
+// inteiro.
+const semLinkNoNome = (balao, rotulos) =>
+  balao.querySelectorAll('a').forEach(link => {
+    const antes = link.previousSibling?.data || '';
+    const doNome = rotulos.some(rotulo => {
+      const posicao = rotulo.indexOf(link.textContent);
+      return posicao > 0 && antes.endsWith(rotulo.slice(0, posicao));
+    });
+    if (!doNome) return;
+    const pai = link.parentNode;
+    link.replaceWith(link.textContent);
+    pai.normalize();
+  });
+
 // O HTML do balão com os nomes marcados em azul. Só mexe em texto já pronto: o nome nunca vira HTML.
 export const corNoBalao = (html, marcacoes, { recebida = false } = {}) => {
   const rotulos = Array.isArray(marcacoes)
@@ -212,6 +227,7 @@ export const corNoBalao = (html, marcacoes, { recebida = false } = {}) => {
 
   const procurados = [...rotulos, ...rotulos.map(comoAparece)].filter(Boolean);
   const balao = corpo(html);
+  semLinkNoNome(balao, procurados);
   const andar = document.createTreeWalker(balao, NodeFilter.SHOW_TEXT);
   const textos = [];
   while (andar.nextNode()) textos.push(andar.currentNode);
