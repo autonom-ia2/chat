@@ -12,7 +12,8 @@ class Waha::EcoDoCelular
   CHAVE = 'c2y_phone_author_id'.freeze
 
   def self.before_create(message)
-    return unless eco_do_conector?(message)
+    # #3326: a do histórico fica sem autor. Quem está atribuído hoje não é quem respondeu naquele dia.
+    return if message.importada? || !eco_do_conector?(message)
 
     message.content_attributes = message.content_attributes.to_h.merge(CHAVE => message.conversation&.assignee_id)
     tirar_prefixo!(message)

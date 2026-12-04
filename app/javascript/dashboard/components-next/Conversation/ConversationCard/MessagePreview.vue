@@ -61,7 +61,10 @@ const isMessagePrivate = computed(() => {
 // #3329: no grupo, só o nome de quem falou, sem o código do WhatsApp.
 const textoDoGrupo = useTextoDoGrupo();
 const textoDaPrevia = computed(() =>
-  textoDaMensagem(textoDoGrupo(props.message), props.message.content_attributes)
+  textoDoGrupo(
+    props.message,
+    textoDaMensagem(props.message.content, props.message.content_attributes)
+  )
 );
 
 const parsedLastMessage = computed(() => {

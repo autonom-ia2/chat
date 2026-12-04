@@ -35,7 +35,7 @@ class AutoAssignment::AssignmentService
   def unassigned_conversations(limit)
     # Inclui as que o robô passou e seguem à espera de pessoa (#1377), menos as que o motor de entrega do CRM segura
     # ou convidou (#1454).
-    scope = inbox.conversations.awaiting_person.outside_crm_delivery.open
+    scope = inbox.conversations.awaiting_person.outside_crm_delivery.fora_da_trazida.open
 
     # Skip stale backlog with no activity beyond the age threshold
     policy = inbox.assignment_policy

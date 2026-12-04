@@ -14,6 +14,7 @@ import { MESSAGE_VARIANTS, ORIENTATION, SENDER_TYPES } from '../constants';
 import { usePeleDoBalao } from '../../conversa-canal/usePeleDoBalao';
 import BicoDoBalao from '../../conversa-canal/BicoDoBalao.vue';
 import BotoesDoModelo from '../../conversa-canal/BotoesDoModelo.vue';
+import OpcoesRecebidas from '../../conversa-canal/OpcoesRecebidas.vue';
 import OrigemDaMensagem from '../../conversa-canal/OrigemDaMensagem.vue';
 import BotaoDoMenu from '../../conversa-canal/BotaoDoMenu.vue';
 import CitacaoDoWhatsapp from '../../conversa-canal/CitacaoDoWhatsapp.vue';
@@ -159,9 +160,9 @@ const replyToPreview = computed(() => {
 
   const { attachments, contentAttributes: atributosDaCitada } = inReplyTo.value;
   // #1941: citação de mensagem mandada pelo celular, sem o prefixo do conector.
-  const content = textoDaMensagem(
-    textoDoGrupo(inReplyTo.value),
-    atributosDaCitada
+  const content = textoDoGrupo(
+    inReplyTo.value,
+    textoDaMensagem(inReplyTo.value.content, atributosDaCitada)
   );
 
   // #1740: com a pele, a citação lê o texto como o balão dela (formato do WhatsApp).
@@ -263,6 +264,8 @@ const replyToPreview = computed(() => {
       />
     </template>
     <BotoesDoModelo v-if="peleDoBalao.ativa.value" parte="botoes" />
+    <!-- #3327: a lista ou os botões que chegaram do WhatsApp. -->
+    <OpcoesRecebidas v-if="peleDoBalao.ativa.value" />
     <SeloDeReacoes
       v-if="reacoesDoBalao.temReacoes.value"
       :reacoes="reacoesDoBalao.reacoes.value"

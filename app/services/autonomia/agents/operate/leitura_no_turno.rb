@@ -219,7 +219,7 @@ class Autonomia::Agents::Operate::LeituraNoTurno
   end
 
   def proximas
-    @conversation.messages.chat.incoming.where('id > ?', @piso).reorder(:id).limit(LIMITE).to_a
+    @conversation.messages.sem_importadas.chat.incoming.where('id > ?', @piso).reorder(:id).limit(LIMITE).to_a
   end
 
   # A falha esperada de mídia (a transcrição, o download) já chega aqui como nil: o `MessageMedia` a registra e devolve

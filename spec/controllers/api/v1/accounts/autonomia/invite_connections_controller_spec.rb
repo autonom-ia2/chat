@@ -18,8 +18,9 @@ RSpec.describe 'Conexão da caixa recebida por convite', type: :request do
     ))
   end
 
-  def chamar(metodo, acao, pessoa: convidado)
-    send(metodo, "/api/v1/accounts/#{account.id}/autonomia/invite_connection/#{caixa.id}/#{acao}", headers: pessoa.create_new_auth_token, as: :json)
+  def chamar(metodo, acao, pessoa: convidado, params: nil)
+    send(metodo, "/api/v1/accounts/#{account.id}/autonomia/invite_connection/#{caixa.id}/#{acao}",
+         params: params, headers: pessoa.create_new_auth_token, as: :json)
     response.parsed_body
   end
 
@@ -32,6 +33,16 @@ RSpec.describe 'Conexão da caixa recebida por convite', type: :request do
     expect(caixa.channel.reload.additional_attributes['autonomia_invite_connection']).to include('status' => 'connected')
   end
 
+  # Fora de SCAN_QR_CODE o motor segura o pedido do QR Code por até 10 s, e a tela repete a consulta.
+  { 'FAILED' => 'failed', 'STARTING' => 'connecting', 'STOPPED' => 'disconnected' }.each do |no_motor, estado|
+    it "não pede o QR Code com a sessão em #{no_motor}" do
+      motor.mudar!(numero, no_motor)
+
+      expect(chamar(:get, :connection)).to include('status' => estado, 'qr' => nil)
+      expect(motor.chamadas).not_to include(:qr_value)
+    end
+  end
+
   it 'reconecta desfazendo o login, e reinicia quando o logout falha' do
     expect(chamar(:post, :reconnect)).to eq('status' => 'connecting')
     expect(motor.chamadas).to include(:logout_session)
@@ -40,6 +51,42 @@ RSpec.describe 'Conexão da caixa recebida por convite', type: :request do
     allow(motor).to receive(:logout_session).and_raise(Waha::Client::Error, 'x')
     chamar(:post, :reconnect)
     expect(motor.chamadas).to include(:restart_session)
+  end
+
+  describe 'sem ver o estado da caixa (#3390)' do
+    def pedir!
+      chamar(:post, :reconnect, params: { only_if_out: true })
+    end
+
+    it 'conectada: nada é pedido ao motor' do
+      expect(pedir!).to eq('status' => 'connecting')
+      expect(motor.chamadas).to eq([:get_session])
+    end
+
+    it 'parada com o login bom: volta conectada, sem QR Code' do
+      motor.mudar!(numero, 'STOPPED')
+      pedir!
+
+      expect(chamar(:get, :connection)).to include('connected' => true, 'phone' => numero)
+      expect(motor.chamadas).not_to include(:logout_session)
+    end
+
+    it 'presa num estado que o painel não conhece: volta com o QR Code' do
+      motor.mudar!(numero, 'PASSKEY_REQUIRED', login: nil)
+      pedir!
+
+      expect(chamar(:get, :connection)).to include('status' => 'awaiting_scan', 'qr' => "qr-de-#{numero}")
+    end
+
+    it 'com o conector desligado, o login que um membro trocava não foi conferido e não fica' do
+      motor.mudar!(numero, 'STOPPED', login: '5521911112222')
+      motor.apps["app_#{numero}"]['enabled'] = false
+      Waha::Conexao.aberta_da(caixa).update!(conector_desligado_em: Time.current)
+      pedir!
+
+      expect(motor.ligado?("app_#{numero}")).to be(true)
+      expect(chamar(:get, :connection)).to include('status' => 'awaiting_scan')
+    end
   end
 
   it 'reconecta inclusive com a sessão parada (#3326)' do

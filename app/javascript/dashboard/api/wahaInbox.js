@@ -21,8 +21,12 @@ class WahaInboxAPI extends ApiClient {
     return axios.get(`${this.url}/${inboxId}/status`);
   }
 
-  reconnect(inboxId) {
-    return axios.post(`${this.url}/${inboxId}/reconnect`);
+  // `onlyIfOut`: a tela não conseguia ver o estado. O servidor não desfaz o login da caixa (#3390).
+  reconnect(inboxId, { onlyIfOut = false } = {}) {
+    return axios.post(
+      `${this.url}/${inboxId}/reconnect`,
+      onlyIfOut ? { only_if_out: true } : undefined
+    );
   }
 
   // #3326: trazer as conversas do período desconectado. O que dá para fazer e como está a última vez.

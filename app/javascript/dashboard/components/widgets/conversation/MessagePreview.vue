@@ -59,9 +59,9 @@ export default {
     },
     // #1941: mandada pelo celular, sem o prefixo do conector WAHA. Sem a marca, o texto de sempre.
     textoDaPrevia() {
-      return textoDaMensagem(
-        this.textoDoGrupo(this.message),
-        this.message.content_attributes
+      return this.textoDoGrupo(
+        this.message,
+        textoDaMensagem(this.message.content, this.message.content_attributes)
       );
     },
     parsedLastMessage() {

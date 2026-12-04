@@ -466,6 +466,13 @@ waha_conexoes_conferir_job:
   class: 'Waha::Conexoes::ConferirJob'
   queue: scheduled_jobs
 
+# Conversas do período desconectado (#3326): começa a próxima importação da fila, uma por vez na instalação, e solta a que
+# ficou sem sinal do conector. Sem pedido, é uma consulta numa tabela pequena.
+waha_trazidas_fila_job:
+  cron: '* * * * *'
+  class: 'Waha::Trazidas::FilaJob'
+  queue: scheduled_jobs
+
 # Mensagem rica nativa na caixa WAHA comum (#1709): lê a capacidade de cada motor de WAHA_RICH_NATIVE_ENGINES a cada
 # 5 minutos e guarda por 10 (cobre duas rodadas com falha); a criação de mensagem e a lista de conversas só leem o
 # cache. Sem a lista no ENV ou sem conta com a flag whatsapp_rich_native, não faz HTTP.

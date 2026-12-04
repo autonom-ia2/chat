@@ -96,7 +96,7 @@ class Api::V1::Accounts::Autonomia::DecisoresController < Api::V1::Accounts::Bas
   end
 
   def estado_da_conversa(conversation)
-    message = conversation.messages.incoming.reorder(id: :desc).first
+    message = conversation.messages.sem_importadas.incoming.reorder(id: :desc).first
     message && Autonomia::Decisores::Estado.new(conversation: conversation, message: message, leituras: @decisor.leituras_efetivas,
                                                 anuncio: ::Crm::AnuncioDeOrigem.ve?(Current.account_user))
   end

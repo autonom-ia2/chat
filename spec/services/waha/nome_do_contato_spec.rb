@@ -37,11 +37,54 @@ describe Waha::NomeDoContato do
       expect(Redis::Alfred.ttl("waha:nome_do_contato:#{contact.id}")).to be_within(60).of(1.hour.to_i)
     end
 
-    it 'nome escrito por pessoa, mensagem nossa e histórico importado não agendam' do
-      expect { mensagem(content_attributes: { history_import: true }) }.not_to have_enqueued_job(Waha::NomeDoContatoJob)
-      expect { mensagem(message_type: :outgoing, sender: create(:user, account: account)) }.not_to have_enqueued_job(Waha::NomeDoContatoJob)
-      contact.update!(name: 'Maria')
-      expect { mensagem }.not_to have_enqueued_job(Waha::NomeDoContatoJob)
+    it 'conversa que a equipe começa, pelo painel ou pelo celular, agenda o contato dela, uma vez por hora' do
+      equipe = { message_type: :outgoing, sender: create(:user, account: account) }
+
+      expect do
+        mensagem(**equipe, content_attributes: { external_echo: true })
+        mensagem(**equipe)
+      end.to have_enqueued_job(Waha::NomeDoContatoJob).with(contact.id, inbox.id).once
+      expect(Redis::Alfred.ttl("waha:nome_do_contato:equipe:#{contact.id}")).to be_within(60).of(1.hour.to_i)
+    end
+
+    it 'a busca da equipe que não achou nome não gasta a da resposta do cliente' do
+      allow(ConversaCanal::ClienteDoMotor).to receive(:para).and_return(client)
+      no_motor('pushname' => '')
+      perform_enqueued_jobs(only: Waha::NomeDoContatoJob) { mensagem(message_type: :outgoing, sender: create(:user, account: account)) }
+
+      expect { 2.times { mensagem } }.to have_enqueued_job(Waha::NomeDoContatoJob).with(contact.id, inbox.id).once
+    end
+
+    it 'mensagem do celular gravada como nota pelo conector também agenda' do
+      expect { mensagem(message_type: :outgoing, private: true, content_attributes: { external_echo: true }) }
+        .to have_enqueued_job(Waha::NomeDoContatoJob)
+    end
+
+    it 'conversa já aberta, com o código no nome: a mensagem da equipe pelo celular já traz o nome, sem o cliente responder' do
+      contact.update!(name: '5511900000001@c.us')
+      conversation
+      allow(ConversaCanal::ClienteDoMotor).to receive(:para).and_return(client)
+      no_motor('name' => 'Maria da Agenda')
+
+      expect do
+        perform_enqueued_jobs(only: Waha::NomeDoContatoJob) do
+          mensagem(message_type: :outgoing, sender: create(:user, account: account), content_attributes: { external_echo: true })
+        end
+      end.not_to change(Conversation, :count)
+      expect(contact.reload.name).to eq('Maria da Agenda')
+    end
+
+    it 'nome escrito por pessoa, histórico importado, envio automático, nota e aviso do sistema não agendam' do
+      expect do
+        [:incoming, :outgoing].each { |tipo| mensagem(message_type: tipo, content_attributes: { history_import: true }) }
+        %w[campaign_id whatsapp_api_campaign_id].each { |marca| mensagem(message_type: :outgoing, additional_attributes: { marca => 1 }) }
+        mensagem(message_type: :outgoing, content_attributes: { crm_follow_up_id: 1 })
+        mensagem(message_type: :outgoing, private: true)
+        mensagem(message_type: :activity)
+        contact.update!(name: 'Maria')
+        mensagem
+        mensagem(message_type: :outgoing)
+      end.not_to have_enqueued_job(Waha::NomeDoContatoJob)
     end
 
     it 'outras caixas não agendam' do
