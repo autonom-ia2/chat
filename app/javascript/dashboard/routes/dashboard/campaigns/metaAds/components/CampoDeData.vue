@@ -11,6 +11,7 @@ import { intlLocale } from '../metaAdsHelpers';
 const props = defineProps({
   label: { type: String, required: true },
   min: { type: String, default: '' },
+  max: { type: String, default: '' },
   placeholder: { type: String, default: '' },
 });
 
@@ -31,8 +32,8 @@ const toIso = date => {
 };
 const todayIso = () => toIso(new Date());
 
-const shown = ref(toDate(model.value || props.min || todayIso()));
-const focused = ref(model.value || props.min || todayIso());
+const shown = ref(toDate(model.value || props.max || props.min || todayIso()));
+const focused = ref(model.value || props.max || props.min || todayIso());
 
 const fmtLong = iso =>
   toDate(iso).toLocaleDateString(intlLocale(locale.value), {
@@ -78,12 +79,22 @@ const weeks = computed(() => {
         iso,
         day: date.getDate(),
         outside: date.getMonth() !== shown.value.getMonth(),
-        disabled: Boolean(props.min) && iso < props.min,
+        disabled:
+          (Boolean(props.min) && iso < props.min) ||
+          (Boolean(props.max) && iso > props.max),
         label: fmtLong(iso),
       };
     })
   );
 });
+
+// Com `max` (escolher um dia que já passou), o dia permitido do mês vizinho tem a cor dos outros, e o mês seguinte não abre.
+const isDim = cell => cell.outside && (!props.max || cell.disabled);
+const isLastMonth = computed(
+  () =>
+    Boolean(props.max) &&
+    toIso(shown.value).slice(0, 7) >= props.max.slice(0, 7)
+);
 
 const focusDay = () =>
   nextTick(() =>
@@ -93,7 +104,7 @@ const focusDay = () =>
 const toggle = () => {
   open.value = !open.value;
   if (!open.value) return;
-  focused.value = model.value || props.min || todayIso();
+  focused.value = model.value || props.max || props.min || todayIso();
   shown.value = toDate(focused.value);
   focusDay();
 };
@@ -149,8 +160,10 @@ const targetOf = (event, date) => {
 };
 
 // Dia antes de `min` não recebe foco: andando para trás, para no primeiro dia permitido.
-const allowed = date =>
-  !props.min || toIso(date) >= props.min ? date : toDate(props.min);
+const allowed = date => {
+  if (props.min && toIso(date) < props.min) return toDate(props.min);
+  return props.max && toIso(date) > props.max ? toDate(props.max) : date;
+};
 
 const onKey = (event, cell) => {
   if (event.key === 'Escape') {
@@ -225,14 +238,15 @@ const onKey = (event, cell) => {
         </span>
         <button
           type="button"
-          class="grid size-11 place-items-center rounded-lg border-0 bg-transparent text-n-slate-12 hover:bg-n-alpha-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-n-brand"
+          class="grid size-11 place-items-center rounded-lg border-0 bg-transparent text-n-slate-12 hover:bg-n-alpha-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-n-brand disabled:cursor-not-allowed disabled:opacity-40"
           :aria-label="t('CRM_KANBAN.META_ADS_HUB.CRIAR.DATE.NEXT')"
+          :disabled="isLastMonth"
           @click="moveMonth(1)"
         >
           <span class="i-lucide-chevron-right size-4" aria-hidden="true" />
         </button>
       </div>
-      <table role="grid" class="w-full border-collapse text-center">
+      <table role="grid" class="w-full table-fixed border-collapse text-center">
         <thead>
           <tr>
             <th
@@ -260,13 +274,13 @@ const onKey = (event, cell) => {
                 :tabindex="cell.iso === focused ? 0 : -1"
                 :aria-label="cell.label"
                 :aria-disabled="cell.disabled"
-                class="grid size-11 w-full place-items-center rounded-lg border-0 text-sm tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-n-brand"
+                class="grid h-11 w-full place-items-center rounded-lg border-0 text-sm tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-n-brand"
                 :class="[
                   cell.iso === model
                     ? 'bg-n-brand font-semibold text-white'
                     : 'bg-transparent hover:bg-n-alpha-2',
-                  cell.outside && cell.iso !== model ? 'text-n-slate-9' : '',
-                  !cell.outside && cell.iso !== model ? 'text-n-slate-12' : '',
+                  isDim(cell) && cell.iso !== model ? 'text-n-slate-9' : '',
+                  !isDim(cell) && cell.iso !== model ? 'text-n-slate-12' : '',
                   cell.disabled ? 'cursor-not-allowed opacity-40' : '',
                 ]"
                 @click="choose(cell)"

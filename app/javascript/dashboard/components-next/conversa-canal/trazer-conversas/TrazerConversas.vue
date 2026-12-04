@@ -1,0 +1,430 @@
+<script setup>
+// #3326 — trazer para o painel as conversas do período em que o WhatsApp da caixa ficou desconectado. Fica na aba Conexão, e
+// só aparece com a caixa conectada e com o motor que declara a função. Sem isso, a aba fica como é hoje (slot).
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  watch,
+} from 'vue';
+import { useI18n } from 'vue-i18n';
+import { useMapGetter } from 'dashboard/composables/store';
+import Button from 'dashboard/components-next/button/Button.vue';
+import AndamentoDaTrazida from './AndamentoDaTrazida.vue';
+import EscolhaDoPeriodo from './EscolhaDoPeriodo.vue';
+import ResultadoDaTrazida from './ResultadoDaTrazida.vue';
+import { formatNumber } from 'dashboard/components-next/CampaignJourney/localeTag';
+import { dia, periodoCompleto, periodoCurto } from './periodo';
+
+const props = defineProps({
+  inbox: { type: Object, required: true },
+  api: { type: Object, required: true },
+  // A pessoa acabou de reconectar nesta visita.
+  acabouDeVoltar: { type: Boolean, default: false },
+  // A aba Conexão das configurações. A tela do convite e a do membro têm outro caminho.
+  naAba: { type: Boolean, default: false },
+});
+const emit = defineEmits(['verConversas']);
+
+const UM_DIA = 24 * 60 * 60;
+// Até onde "Desde um dia" volta.
+const DIAS_PARA_TRAS = 90;
+const CONSULTA = 5000;
+const ANDANDO = ['fila', 'trazendo'];
+
+const { t, locale } = useI18n();
+const conta = useMapGetter('accounts/getAccount');
+const contaAtual = useMapGetter('getCurrentAccountId');
+
+const funcao = ref(null);
+const passo = ref('');
+const periodo = ref('');
+const diaEscolhido = ref('');
+const grupos = ref(false);
+const pedindo = ref(false);
+const naoDeu = ref(false);
+let relogio = null;
+
+const fuso = computed(
+  () => conta.value(contaAtual.value)?.timezone || 'America/Sao_Paulo'
+);
+const idioma = computed(() => ({
+  fuso: fuso.value,
+  locale: locale.value,
+  t,
+}));
+const agora = () => Math.floor(Date.now() / 1000);
+const isoDoDia = epoch =>
+  new Intl.DateTimeFormat('en-CA', { timeZone: fuso.value }).format(
+    new Date(epoch * 1000)
+  );
+
+const queda = computed(() => funcao.value?.queda || null);
+const trazida = computed(() => funcao.value?.trazida || null);
+// Caiu de novo depois da última vez: o resultado antigo dá lugar ao convite.
+const situacao = computed(() => {
+  const { situacao: atual = '', trazidas, falharam } = trazida.value || {};
+  if (atual !== 'pronta') return atual;
+  if (queda.value) return '';
+  return !trazidas && falharam ? 'falhou' : atual;
+});
+
+const escolhido = computed(() => {
+  if (periodo.value === 'queda') return queda.value;
+  if (periodo.value === 'anterior') return trazida.value;
+  if (periodo.value === 'dia') {
+    return diaEscolhido.value
+      ? { de: Date.parse(`${diaEscolhido.value}T12:00:00Z`) / 1000 }
+      : null;
+  }
+  return periodo.value
+    ? { de: agora() - Number(periodo.value) * UM_DIA }
+    : null;
+});
+
+// O que a aba mostra agora. Vazio: a aba de sempre, com a seção embaixo.
+const tela = computed(() => {
+  if (!funcao.value?.disponivel) return 'nada';
+  if (passo.value) return passo.value;
+  if (ANDANDO.includes(situacao.value)) return 'andamento';
+  if (situacao.value) return situacao.value;
+  return props.acabouDeVoltar && queda.value ? 'convite' : '';
+});
+
+const consultar = async () => {
+  const { data } = await props.api.trazida(props.inbox.id);
+  funcao.value = data;
+};
+
+const abrirConfirmacao = () => {
+  naoDeu.value = false;
+  passo.value = 'confirma';
+};
+const limparEscolha = () => {
+  periodo.value = trazida.value ? 'anterior' : '';
+  if (queda.value) periodo.value = 'queda';
+  diaEscolhido.value = '';
+  grupos.value = Boolean(!queda.value && trazida.value?.grupos);
+};
+const escolherPeriodo = () => {
+  limparEscolha();
+  passo.value = 'escolha';
+};
+// Com a queda registrada, ou trazendo de novo, o período já está escolhido e a pessoa só confirma.
+const comecar = () => {
+  limparEscolha();
+  if (periodo.value) abrirConfirmacao();
+  else passo.value = 'escolha';
+};
+const agoraNao = () => {
+  passo.value = 'depois';
+};
+
+const trazer = async () => {
+  pedindo.value = true;
+  naoDeu.value = false;
+  try {
+    const { data } = await props.api.trazer(props.inbox.id, {
+      periodo: periodo.value,
+      dia: diaEscolhido.value,
+      grupos: grupos.value,
+    });
+    funcao.value = data;
+    passo.value = '';
+  } catch {
+    naoDeu.value = true;
+  } finally {
+    pedindo.value = false;
+  }
+};
+
+const continuar = async () => {
+  pedindo.value = true;
+  naoDeu.value = false;
+  try {
+    const { data } = await props.api.continuar(props.inbox.id);
+    funcao.value = data;
+  } catch {
+    naoDeu.value = true;
+  } finally {
+    pedindo.value = false;
+  }
+};
+
+const mensagensTrazidas = computed(() =>
+  t(
+    'CONVERSA_CANAL.TRAZER_CONVERSAS.ANDAMENTO.MENSAGENS',
+    { n: formatNumber(trazida.value.trazidas, locale.value) },
+    trazida.value.trazidas
+  )
+);
+
+// Trocou de passo: o leitor de tela e o teclado vão para o título novo.
+watch(passo, async () => {
+  await nextTick();
+  const titulo = document.querySelector('[data-trazer] h3');
+  titulo?.setAttribute('tabindex', '-1');
+  titulo?.focus({ preventScroll: true });
+});
+
+onMounted(() => {
+  consultar();
+  relogio = setInterval(() => {
+    if (ANDANDO.includes(situacao.value)) consultar();
+  }, CONSULTA);
+});
+onBeforeUnmount(() => clearInterval(relogio));
+</script>
+
+<template>
+  <slot v-if="tela === 'nada'" />
+
+  <template v-else-if="tela === '' || tela === 'depois'">
+    <slot :adiou="tela === 'depois'" />
+    <section
+      data-trazer="secao"
+      class="flex flex-col gap-3 p-4 border sm:flex-row sm:items-center rounded-xl border-n-weak"
+    >
+      <div class="flex-1 min-w-0">
+        <h3 class="mb-1 text-sm font-medium text-n-slate-12">
+          {{ t('CONVERSA_CANAL.TRAZER_CONVERSAS.SECAO.TITULO') }}
+        </h3>
+        <p class="mb-0 text-sm text-n-slate-11">
+          {{
+            queda
+              ? t('CONVERSA_CANAL.TRAZER_CONVERSAS.SECAO.FALTAM', {
+                  periodo: periodoCurto(queda, idioma),
+                })
+              : t('CONVERSA_CANAL.TRAZER_CONVERSAS.SECAO.TEXTO')
+          }}
+        </p>
+      </div>
+      <Button
+        class="min-h-11 shrink-0"
+        :variant="queda ? 'solid' : 'outline'"
+        :color="queda ? 'blue' : 'slate'"
+        :label="t('CONVERSA_CANAL.TRAZER_CONVERSAS.SECAO.BOTAO')"
+        @click="comecar"
+      />
+    </section>
+  </template>
+
+  <div
+    v-else
+    :data-trazer="tela"
+    class="px-4 py-5 border rounded-lg sm:py-8 border-n-weak [&_h3]:outline-none [&_h3]:text-balance"
+    :class="{ 'max-sm:border-0 max-sm:p-0': tela === 'escolha' }"
+  >
+    <div
+      v-if="tela === 'convite'"
+      class="flex flex-col items-center gap-3 text-center"
+    >
+      <span
+        class="size-8 text-n-teal-11 i-lucide-circle-check"
+        aria-hidden="true"
+      />
+      <h3 role="status" class="mb-0 text-base font-medium text-n-slate-12">
+        {{ t('CONVERSA_CANAL.TRAZER_CONVERSAS.CONVITE.TITULO') }}
+      </h3>
+      <p class="max-w-md mb-1 text-sm text-n-slate-12">
+        {{
+          t('CONVERSA_CANAL.TRAZER_CONVERSAS.CONVITE.TEXTO', {
+            periodo: periodoCurto(queda, idioma),
+          })
+        }}
+      </p>
+      <div
+        class="flex flex-col w-full gap-2 sm:w-auto sm:flex-row-reverse sm:justify-center"
+      >
+        <Button
+          class="min-h-11"
+          :label="t('CONVERSA_CANAL.TRAZER_CONVERSAS.CONVITE.TRAZER')"
+          @click="comecar"
+        />
+        <Button
+          class="min-h-11"
+          variant="ghost"
+          color="slate"
+          :label="t('CONVERSA_CANAL.TRAZER_CONVERSAS.CONVITE.AGORA_NAO')"
+          @click="agoraNao"
+        />
+      </div>
+    </div>
+
+    <EscolhaDoPeriodo
+      v-else-if="tela === 'escolha'"
+      v-model:periodo="periodo"
+      v-model:dia="diaEscolhido"
+      v-model:grupos="grupos"
+      :tem-queda="Boolean(queda)"
+      :tem-anterior="Boolean(trazida && !queda)"
+      :tem-grupos="Boolean(funcao.recebe_grupos)"
+      :periodo-escolhido="escolhido ? periodoCompleto(escolhido, idioma) : ''"
+      :primeiro-dia="isoDoDia(agora() - DIAS_PARA_TRAS * UM_DIA)"
+      :ultimo-dia="isoDoDia(agora())"
+      @continuar="abrirConfirmacao"
+      @voltar="passo = ''"
+    />
+
+    <div
+      v-else-if="tela === 'confirma'"
+      class="flex flex-col items-center gap-4 text-center"
+    >
+      <h3 class="max-w-md mb-0 text-base font-medium text-n-slate-12">
+        {{
+          t('CONVERSA_CANAL.TRAZER_CONVERSAS.CONFIRMA.TITULO', {
+            periodo: periodoCurto(escolhido, idioma),
+          })
+        }}
+      </h3>
+      <ul
+        class="flex flex-col max-w-md gap-2 p-0 m-0 text-sm list-none text-start text-n-slate-12"
+      >
+        <li
+          v-for="frase in [
+            t('CONVERSA_CANAL.TRAZER_CONVERSAS.CONFIRMA.NENHUM_CLIENTE'),
+            t('CONVERSA_CANAL.TRAZER_CONVERSAS.CONFIRMA.NINGUEM'),
+            t('CONVERSA_CANAL.TRAZER_CONVERSAS.CONFIRMA.DATA'),
+          ]"
+          :key="frase"
+          class="flex gap-2"
+        >
+          <span
+            class="i-lucide-check mt-0.5 size-4 shrink-0 text-n-teal-11"
+            aria-hidden="true"
+          />
+          {{ frase }}
+        </li>
+        <li class="flex gap-2">
+          <span
+            class="mt-0.5 size-4 shrink-0"
+            :class="
+              grupos
+                ? 'i-lucide-check text-n-teal-11'
+                : 'i-lucide-minus text-n-slate-11'
+            "
+            aria-hidden="true"
+          />
+          {{
+            grupos
+              ? t('CONVERSA_CANAL.TRAZER_CONVERSAS.CONFIRMA.COM_GRUPOS')
+              : t('CONVERSA_CANAL.TRAZER_CONVERSAS.CONFIRMA.SEM_GRUPOS')
+          }}
+        </li>
+      </ul>
+      <Button
+        class="min-h-11"
+        variant="link"
+        :label="
+          funcao.recebe_grupos
+            ? t('CONVERSA_CANAL.TRAZER_CONVERSAS.CONFIRMA.MUDAR_COM_GRUPOS')
+            : t('CONVERSA_CANAL.TRAZER_CONVERSAS.CONFIRMA.MUDAR')
+        "
+        @click="passo = 'escolha'"
+      />
+      <div
+        v-if="naoDeu"
+        role="alert"
+        class="w-full max-w-md px-4 py-3 text-sm rounded-lg bg-n-ruby-3 text-n-slate-12"
+      >
+        <p class="mb-1 font-medium text-n-ruby-11">
+          {{ t('CONVERSA_CANAL.TRAZER_CONVERSAS.CONFIRMA.NAO_DEU') }}
+        </p>
+        <p class="mb-0 text-balance">
+          {{ t('CONVERSA_CANAL.TRAZER_CONVERSAS.CONFIRMA.NAO_DEU_AJUDA') }}
+        </p>
+      </div>
+      <div
+        class="flex flex-col w-full gap-2 sm:w-auto sm:flex-row-reverse sm:justify-center"
+      >
+        <Button
+          class="min-h-11"
+          :is-loading="pedindo"
+          :label="t('CONVERSA_CANAL.TRAZER_CONVERSAS.CONFIRMA.TRAZER')"
+          @click="trazer"
+        />
+        <Button
+          class="min-h-11"
+          variant="ghost"
+          color="slate"
+          :label="t('CONVERSA_CANAL.TRAZER_CONVERSAS.CONFIRMA.VOLTAR')"
+          @click="passo = ''"
+        />
+      </div>
+    </div>
+
+    <AndamentoDaTrazida
+      v-else-if="tela === 'andamento'"
+      :trazida="trazida"
+      :fuso="fuso"
+      :caixa="naAba ? inbox.name : ''"
+      @ver-conversas="emit('verConversas')"
+    />
+
+    <ResultadoDaTrazida
+      v-else-if="tela === 'pronta'"
+      :trazida="trazida"
+      @ver-conversas="emit('verConversas')"
+      @de-novo="comecar"
+      @outro-periodo="escolherPeriodo"
+    />
+
+    <div v-else class="flex flex-col items-center gap-3 text-center">
+      <span
+        class="size-8 text-n-amber-11 i-lucide-triangle-alert"
+        aria-hidden="true"
+      />
+      <h3 role="alert" class="mb-0 text-base font-medium text-n-slate-12">
+        {{
+          tela === 'parou'
+            ? t('CONVERSA_CANAL.TRAZER_CONVERSAS.FALHA.PAROU')
+            : t('CONVERSA_CANAL.TRAZER_CONVERSAS.FALHA.TITULO')
+        }}
+      </h3>
+      <p class="max-w-md mb-1 text-sm text-balance text-n-slate-12">
+        {{
+          tela === 'parou'
+            ? t('CONVERSA_CANAL.TRAZER_CONVERSAS.FALHA.PAROU_TEXTO', {
+                mensagens: mensagensTrazidas,
+                dia: dia(trazida.chegou_em, idioma),
+              })
+            : t('CONVERSA_CANAL.TRAZER_CONVERSAS.FALHA.TEXTO')
+        }}
+      </p>
+      <div
+        class="flex flex-col w-full gap-2 sm:w-auto sm:flex-row-reverse sm:justify-center"
+      >
+        <Button
+          class="min-h-11"
+          :is-loading="pedindo"
+          :label="
+            tela === 'parou'
+              ? t('CONVERSA_CANAL.TRAZER_CONVERSAS.FALHA.CONTINUAR')
+              : t('CONVERSA_CANAL.TRAZER_CONVERSAS.FALHA.TENTAR')
+          "
+          @click="continuar"
+        />
+        <Button
+          class="min-h-11"
+          variant="ghost"
+          color="slate"
+          :label="t('CONVERSA_CANAL.TRAZER_CONVERSAS.PRONTO.OUTRO')"
+          @click="escolherPeriodo"
+        />
+      </div>
+      <p
+        :role="naoDeu ? 'alert' : undefined"
+        class="max-w-md mb-0 text-sm text-balance"
+        :class="naoDeu ? 'font-medium text-n-ruby-11' : 'text-n-slate-11'"
+      >
+        {{
+          naoDeu
+            ? t('CONVERSA_CANAL.TRAZER_CONVERSAS.CONFIRMA.NAO_DEU_AJUDA')
+            : t('CONVERSA_CANAL.TRAZER_CONVERSAS.FALHA.AJUDA')
+        }}
+      </p>
+    </div>
+  </div>
+</template>

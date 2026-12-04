@@ -24,6 +24,19 @@ class WahaInboxAPI extends ApiClient {
   reconnect(inboxId) {
     return axios.post(`${this.url}/${inboxId}/reconnect`);
   }
+
+  // #3326: trazer as conversas do período desconectado. O que dá para fazer e como está a última vez.
+  trazida(inboxId) {
+    return axios.get(`${this.url}/${inboxId}/trazida`);
+  }
+
+  trazer(inboxId, pedido) {
+    return axios.post(`${this.url}/${inboxId}/trazida`, pedido);
+  }
+
+  continuar(inboxId) {
+    return axios.post(`${this.url}/${inboxId}/trazida/continuar`);
+  }
 }
 
 export default new WahaInboxAPI();
