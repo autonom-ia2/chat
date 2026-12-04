@@ -108,6 +108,17 @@
       "PENDENTES": "No pending conversations.",
       "TODOS_OS_STATUS": "No conversations in this tab."
     },
+    "FIXAR": {
+      "FIXAR": "Pin conversation",
+      "DESAFIXAR": "Unpin conversation",
+      "FIXADA": "Conversation pinned to the top, only for you.",
+      "DESAFIXADA": "Conversation unpinned. It went back to its place.",
+      "ERRO_AO_FIXAR": "We couldn't pin the conversation. Try again.",
+      "ERRO_AO_DESAFIXAR": "We couldn't unpin the conversation. Try again.",
+      "SELO": "Pinned",
+      "MENU": "Conversation options",
+      "OPCOES": "Options for the conversation with {nome}"
+    },
     "FUNIS": {
       "TODOS": "All",
       "ERRO": "Couldn't load the pipelines.",

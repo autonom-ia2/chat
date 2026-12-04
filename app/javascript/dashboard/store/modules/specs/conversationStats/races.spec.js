@@ -287,7 +287,7 @@ describe('conversation count refresh races', () => {
       expect(axios.post).toHaveBeenCalledWith(
         expect.stringContaining('/conversations/filter'),
         queryData,
-        expect.objectContaining({ params: { page: 1 } })
+        expect.objectContaining({ params: { page: 1, fixadas_primeiro: 1 } })
       );
       expect(axios.get).not.toHaveBeenCalled();
       expect(state.allCount).toBe(29);

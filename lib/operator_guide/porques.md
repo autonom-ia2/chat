@@ -131,6 +131,15 @@
 - gotchas: rotas de canal/time/etiqueta exigem parametros reais; se nada aparecer, confira permissao, status da conversa e acesso a caixa de entrada.
 - highlight: `conversations-advanced-filter`
 
+### fixar_conversa_no_topo
+- titulo: Fixar conversa no topo da lista
+- rota: home
+- intent: Como fixo uma conversa no topo?; Como prendo um atendimento no comeco da lista?; Como desafixo uma conversa?; O que e o alfinete na conversa?
+- onde_fica: Conversas > lista > tres pontinhos do card (no computador aparecem com o mouse em cima; no celular ficam sempre a vista) > **Fixar conversa**. O botao direito do mouse no card abre o mesmo menu.
+- pre_requisitos: poder ver a conversa; quem so le tambem fixa
+- passos: 1. Abra Conversas; 2. Toque nos tres pontinhos do card; 3. Escolha **Fixar conversa**; 4. Confira o alfinete no card, no topo da lista; 5. Para tirar do topo, abra o mesmo menu e escolha **Desafixar conversa**.
+- gotchas: so a propria pessoa ve o que fixou, a lista dos colegas nao muda; nao ha limite de fixadas; entre as fixadas vale a ordem escolhida na lista; a fixada respeita aba, status e filtros, entao uma conversa resolvida so aparece no topo em Resolvidas; o alfinete e da conversa, nao do contato: se o cliente abrir conversa nova, ela nao nasce fixada.
+
 ### usar_visoes_customizadas_de_conversas
 - titulo: Usar visoes customizadas de conversas
 - rota: folder_conversations

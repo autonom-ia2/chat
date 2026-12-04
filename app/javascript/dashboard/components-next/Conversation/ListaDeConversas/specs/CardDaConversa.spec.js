@@ -2,7 +2,7 @@ import { ref } from 'vue';
 import { createStore } from 'vuex';
 import { mount, enableAutoUnmount } from '@vue/test-utils';
 import CardDaConversa from '../CardDaConversa.vue';
-import { criarI18n, emSaoPaulo, FUSO } from './apoio';
+import { criarI18n, emSaoPaulo, FUSO, t } from './apoio';
 
 // #2202 — o item novo: o mesmo contrato do card antigo (clique, menu, seleção),
 // a frase do leitor de tela e as três linhas.
@@ -262,6 +262,36 @@ describe('CardDaConversa (#2202)', () => {
     );
     expect(aberto.classes()).toContain('text-n-amber-12');
     expect(aberto.classes()).not.toContain('text-n-amber-11');
+  });
+
+  describe('fixada e os pontinhos (#3363)', () => {
+    const rotulo = wrapper =>
+      wrapper.find('[data-card-texto]').attributes('aria-label');
+
+    it('o alfinete, e a palavra no começo da frase do leitor de tela, só na fixada', () => {
+      const fixada = montar({ fixada: true });
+      expect(fixada.find('[data-alfinete]').attributes('title')).toBe(
+        t('LISTA_DE_CONVERSAS.FIXAR.SELO')
+      );
+      expect(rotulo(fixada)).toBe(
+        `${t('LISTA_DE_CONVERSAS.FIXAR.SELO')}. ${rotulo(montar())}`
+      );
+      expect(montar().find('[data-alfinete]').exists()).toBe(false);
+    });
+
+    it('os pontinhos pedem o menu sem abrir a conversa, e dizem de quem é', async () => {
+      const wrapper = montar();
+      const pontinhos = wrapper.find('[data-opcoes]');
+      expect(pontinhos.attributes('aria-label')).toContain('Marina Costa');
+      expect(pontinhos.attributes('aria-expanded')).toBe('false');
+
+      await pontinhos.trigger('click');
+
+      expect(wrapper.emitted('opcoes')).toEqual([[0, 0]]);
+      expect(wrapper.emitted('click')).toBeUndefined();
+      await wrapper.setProps({ menuAberto: true });
+      expect(pontinhos.attributes('aria-expanded')).toBe('true');
+    });
   });
 
   describe('no resultado da busca (#2211)', () => {

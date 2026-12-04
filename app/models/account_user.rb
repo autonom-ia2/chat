@@ -50,6 +50,7 @@ class AccountUser < ApplicationRecord
   after_create_commit :notify_creation, :create_notification_setting, unless: :integration?
   after_destroy :notify_deletion, :remove_user_from_account, unless: :integration?
   after_destroy :apagar_o_que_o_guia_guardou
+  after_destroy :desafixar_conversas
   after_destroy :remove_oauth_access
   after_save :update_presence_in_redis, if: :saved_change_to_availability?
   after_commit :invalidate_filtered_unread_count_visibility, on: [:create, :destroy]
@@ -113,6 +114,11 @@ class AccountUser < ApplicationRecord
 
     ::Autonomia::Guide::Memoria.pessoais(account_id, user_id).delete_all
     ::Autonomia::Guide::Conversa.de(account_id, user_id).delete_all
+  end
+
+  # Quem sai da conta não deixa conversa fixada nela (#3363): se voltar um dia, começa sem nenhuma.
+  def desafixar_conversas
+    ::ConversaFixada.where(account_id: account_id, user_id: user_id).delete_all
   end
 
   def update_presence_in_redis
