@@ -18,19 +18,21 @@ class Waha::Trazidas::Arrumar
 
     sem_resposta = @trazida.conversas_com_mensagens.each_slice(LOTE).sum { |ids| arrumar(ids) }
     Conversations::UnreadCounts::FilteredCountInvalidator.new(@trazida.account).conversation_changed!
-    terminar(sem_resposta)
+    Waha::Trazidas::AvisarTelas.new(@trazida).perform if terminar(sem_resposta)
   end
 
   private
 
+  # false quando outra execução já tinha terminado.
   def terminar(sem_resposta)
     @trazida.with_lock do
-      next unless @trazida.arrumando?
+      next false unless @trazida.arrumando?
 
       @trazida.update!(situacao: @trazida.desfecho, sem_resposta: sem_resposta)
       Rails.logger.info("[waha][trazida] terminou trazida=#{@trazida.id} inbox=#{@trazida.inbox_id} situacao=#{@trazida.situacao} " \
                         "trazidas=#{@trazida.trazidas} ja_existiam=#{@trazida.ja_existiam} falharam=#{@trazida.falharam} " \
                         "sem_resposta=#{sem_resposta}")
+      true
     end
   end
 

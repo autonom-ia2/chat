@@ -107,6 +107,7 @@ class ActionCableConnector extends BaseActionCableConnector {
       'email_campaign.ai.ready': this.onEmailCampaignAiReady,
       'email_campaign.ai.failed': this.onEmailCampaignAiFailed,
       'prospecting.lead.updated': this.onProspectingLeadUpdated,
+      'waha.trazida.terminou': this.onWahaTrazidaTerminou,
       'guide.aviso.created': this.onGuideAvisoCreated,
       'autonomia.build_thread.updated': this.onAutonomiaBuildThreadUpdated,
     };
@@ -482,6 +483,14 @@ class ActionCableConnector extends BaseActionCableConnector {
     if (!this.isAValidEvent(data)) return;
 
     emitter.emit(BUS_EVENTS.PROSPECTING_LEAD_UPDATED, data);
+  };
+
+  // #3326: as conversas do período desconectado chegaram, sem aviso de cada mensagem. Quem relê é o ReconnectService.
+  onWahaTrazidaTerminou = data => {
+    if (!this.isAValidEvent(data)) return;
+
+    emitter.emit(BUS_EVENTS.WAHA_TRAZIDA_TERMINOU, data);
+    this.refreshConversationUnreadCountsWithFilteredRetry();
   };
 
   onBillingUpdated = data => {

@@ -289,6 +289,91 @@ describe('ReconnectService', () => {
     });
   });
 
+  describe('onTrazidaTerminou (#3326)', () => {
+    const CAIXA = 7;
+    let conversas;
+    const avisar = async ({ rota = true, params = {} } = {}) => {
+      isAConversationRoute.mockReturnValue(rota);
+      routerMock.currentRoute.value.params = params;
+      reconnectService.onTrazidaTerminou({ inbox_id: CAIXA, account_id: 1 });
+      await vi.advanceTimersByTimeAsync(10000);
+    };
+    const acoes = () => storeMock.dispatch.mock.calls.map(([acao]) => acao);
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+      vi.spyOn(Math, 'random').mockReturnValue(0.5);
+      storeMock.dispatch.mockResolvedValue(undefined);
+      storeMock.getters.getAppliedConversationFiltersQuery = [];
+      storeMock.getters['customViews/getActiveConversationFolder'] = {};
+      conversas = [
+        { id: 11, inbox_id: CAIXA },
+        { id: 12, inbox_id: 8 },
+      ];
+      storeMock.getters.getConversationById = id =>
+        conversas.find(conversa => conversa.id === id);
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+      Math.random.mockRestore();
+      delete storeMock.getters.getConversationById;
+      routerMock.currentRoute.value.params = { conversation_id: null };
+    });
+
+    it('relê a lista e depois a conversa aberta, do fim, sem som', async () => {
+      await avisar({ params: { conversation_id: '11' } });
+
+      expect(acoes()).toEqual([
+        'updateChatListFilters',
+        'fetchAllConversations',
+        'getConversation',
+        'relerDoFim',
+      ]);
+      expect(storeMock.dispatch).toHaveBeenLastCalledWith('relerDoFim', 11);
+      expect(emitter.emit.mock.calls).toEqual([
+        [
+          BUS_EVENTS.SCROLL_TO_MESSAGE,
+          { conversationId: 11, voltaDaConexao: true, releuDoFim: true },
+        ],
+      ]);
+    });
+
+    it('cada tela espera um tempo diferente, e dois avisos seguidos viram uma releitura', async () => {
+      isAConversationRoute.mockReturnValue(true);
+      reconnectService.onTrazidaTerminou({ inbox_id: CAIXA });
+      await vi.advanceTimersByTimeAsync(4999);
+      expect(storeMock.dispatch).not.toHaveBeenCalled();
+
+      reconnectService.onTrazidaTerminou({ inbox_id: CAIXA });
+      await vi.advanceTimersByTimeAsync(10000);
+      expect(acoes()).toEqual([
+        'updateChatListFilters',
+        'fetchAllConversations',
+      ]);
+    });
+
+    it('conversa aberta de outra caixa: só a lista', async () => {
+      await avisar({ params: { conversation_id: '12' } });
+      expect(acoes()).not.toContain('relerDoFim');
+      expect(emitter.emit).not.toHaveBeenCalled();
+    });
+
+    it('lista só de outra caixa, ou tela que não é de conversa: nada', async () => {
+      await avisar({ params: { inbox_id: '8', conversation_id: '12' } });
+      await avisar({ rota: false });
+      expect(storeMock.dispatch).not.toHaveBeenCalled();
+    });
+
+    it('saiu do painel antes da hora: nada', async () => {
+      isAConversationRoute.mockReturnValue(true);
+      reconnectService.onTrazidaTerminou({ inbox_id: CAIXA });
+      reconnectService.disconnect();
+      await vi.advanceTimersByTimeAsync(10000);
+      expect(storeMock.dispatch).not.toHaveBeenCalled();
+    });
+  });
+
   describe('onDisconnect', () => {
     it('should set disconnectTime', () => {
       reconnectService.onDisconnect();

@@ -776,6 +776,7 @@
         "DATA": "Cada mensagem entra no dia e na hora em que foi enviada.",
         "SEM_GRUPOS": "Os grupos ficam de fora.",
         "COM_GRUPOS": "Os grupos também vêm.",
+        "ARQUIVO_GRANDE": "Arquivo com mais de 40 MB fica de fora.",
         "TRAZER": "Trazer as conversas",
         "MUDAR": "Mudar o período",
         "MUDAR_COM_GRUPOS": "Mudar período ou grupos",

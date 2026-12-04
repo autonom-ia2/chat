@@ -9,7 +9,8 @@ module Waha::Trazidas
   LIMITE = 90.days
   # Depois da volta, o celular ainda está mandando o histórico ao motor.
   ASSENTAR = 10.minutes
-  # Fora do Guia (`Guide::Acoes::FORA_DO_GUIA`): as duas do conector não são ação de ninguém, e as da tela esperam a tela.
+  # Fora do Guia (`Guide::Acoes::FORA_DO_GUIA`): as duas do conector não são ação de ninguém, e as da tela ficam
+  # escondidas até um motor declarar a função.
   FORA_DO_GUIA = ['GET waha_inboxes/:inbox_id/trazida', 'POST waha_inboxes/:inbox_id/trazida',
                   'POST waha_inboxes/:inbox_id/trazida/continuar', 'POST waha_inboxes/:inbox_id/trazidas/:id/mensagens',
                   'POST waha_inboxes/:inbox_id/trazidas/:id/fim'].freeze

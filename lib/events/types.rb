@@ -96,5 +96,7 @@ module Events::Types
 
   # lead da Prospecção mudou no servidor (enriquecimento, WhatsApp, varredor): o card e o painel se atualizam sozinhos
   PROSPECTING_LEAD_UPDATED = 'prospecting.lead.updated'
+  # as conversas do período em que o WhatsApp ficou desconectado chegaram (#3326): a lista e a conversa aberta se releem
+  WAHA_TRAZIDA_TERMINOU = 'waha.trazida.terminou'
   COPILOT_MESSAGE_UPDATED = 'copilot.message.updated'
 end

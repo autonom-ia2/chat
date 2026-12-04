@@ -331,7 +331,6 @@ onBeforeUnmount(() => {
         v-else-if="connected"
         v-slot="{ adiou }"
         :inbox="inbox"
-        :api="api"
         :acabou-de-voltar="wasOut"
         :na-aba="!props.api"
         @ver-conversas="openConversations"

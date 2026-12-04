@@ -10,7 +10,9 @@ import {
   watch,
 } from 'vue';
 import { useI18n } from 'vue-i18n';
+import WahaInboxAPI from 'dashboard/api/wahaInbox';
 import { useMapGetter } from 'dashboard/composables/store';
+import { fusoDaConta } from 'dashboard/helper/fusoDaConta';
 import Button from 'dashboard/components-next/button/Button.vue';
 import AndamentoDaTrazida from './AndamentoDaTrazida.vue';
 import EscolhaDoPeriodo from './EscolhaDoPeriodo.vue';
@@ -20,7 +22,6 @@ import { dia, periodoCompleto, periodoCurto } from './periodo';
 
 const props = defineProps({
   inbox: { type: Object, required: true },
-  api: { type: Object, required: true },
   // A pessoa acabou de reconectar nesta visita.
   acabouDeVoltar: { type: Boolean, default: false },
   // A aba Conexão das configurações. A tela do convite e a do membro têm outro caminho.
@@ -29,10 +30,11 @@ const props = defineProps({
 const emit = defineEmits(['verConversas']);
 
 const UM_DIA = 24 * 60 * 60;
-// Até onde "Desde um dia" volta.
+// Até onde dá para voltar (Waha::Trazidas::LIMITE).
 const DIAS_PARA_TRAS = 90;
-const CONSULTA = 5000;
-const ANDANDO = ['fila', 'trazendo'];
+// De quanto em quanto tempo a tela pergunta como está. Na fila, o pedido espera minutos. Fora destas, não pergunta.
+const CONSULTA = { fila: 20000, trazendo: 5000 };
+const ANDANDO = Object.keys(CONSULTA);
 
 const { t, locale } = useI18n();
 const conta = useMapGetter('accounts/getAccount');
@@ -46,16 +48,18 @@ const grupos = ref(false);
 const pedindo = ref(false);
 const naoDeu = ref(false);
 let relogio = null;
+let saiu = false;
+// Só vale a resposta do pedido mais novo.
+let ultimoPedido = 0;
 
-const fuso = computed(
-  () => conta.value(contaAtual.value)?.timezone || 'America/Sao_Paulo'
-);
+const fuso = computed(() => fusoDaConta(conta.value(contaAtual.value)));
 const idioma = computed(() => ({
   fuso: fuso.value,
   locale: locale.value,
   t,
 }));
 const agora = () => Math.floor(Date.now() / 1000);
+const limite = () => agora() - DIAS_PARA_TRAS * UM_DIA;
 const isoDoDia = epoch =>
   new Intl.DateTimeFormat('en-CA', { timeZone: fuso.value }).format(
     new Date(epoch * 1000)
@@ -63,17 +67,26 @@ const isoDoDia = epoch =>
 
 const queda = computed(() => funcao.value?.queda || null);
 const trazida = computed(() => funcao.value?.trazida || null);
-// Caiu de novo depois da última vez: o resultado antigo dá lugar ao convite.
+// O mesmo período da última vez, cortado em 90 dias como no servidor. Todo ele mais antigo: não dá para pedir.
+const anterior = computed(() => {
+  const { de, ate } = trazida.value || {};
+  return ate > limite() ? { de: Math.max(de, limite()), ate } : null;
+});
 const situacao = computed(() => {
   const { situacao: atual = '', trazidas, falharam } = trazida.value || {};
-  if (atual !== 'pronta') return atual;
-  if (queda.value) return '';
-  return !trazidas && falharam ? 'falhou' : atual;
+  if (!atual || ANDANDO.includes(atual)) return atual;
+  if (atual === 'pronta') {
+    // Caiu de novo depois da última vez: o resultado antigo dá lugar ao convite.
+    if (queda.value) return '';
+    return !trazidas && falharam ? 'falhou' : atual;
+  }
+  // Não chegou ao fim: "Nada mudou aqui" só é verdade quando nenhuma mensagem entrou.
+  return trazidas ? 'parou' : 'falhou';
 });
 
 const escolhido = computed(() => {
   if (periodo.value === 'queda') return queda.value;
-  if (periodo.value === 'anterior') return trazida.value;
+  if (periodo.value === 'anterior') return anterior.value;
   if (periodo.value === 'dia') {
     return diaEscolhido.value
       ? { de: Date.parse(`${diaEscolhido.value}T12:00:00Z`) / 1000 }
@@ -93,9 +106,25 @@ const tela = computed(() => {
   return props.acabouDeVoltar && queda.value ? 'convite' : '';
 });
 
+// Cada consulta espera a resposta da anterior, e a aba escondida não consulta.
+const agendar = () => {
+  clearTimeout(relogio);
+  const espera = CONSULTA[trazida.value?.situacao];
+  if (espera && !saiu) {
+    // eslint-disable-next-line no-use-before-define
+    relogio = setTimeout(document.hidden ? agendar : consultar, espera);
+  }
+};
 const consultar = async () => {
-  const { data } = await props.api.trazida(props.inbox.id);
-  funcao.value = data;
+  ultimoPedido += 1;
+  const pedido = ultimoPedido;
+  try {
+    const { data } = await WahaInboxAPI.trazida(props.inbox.id);
+    if (pedido === ultimoPedido) funcao.value = data;
+  } catch {
+    // Sem resposta, fica o que havia. Na primeira vez, a aba é a de sempre.
+  }
+  if (pedido === ultimoPedido) agendar();
 };
 
 const abrirConfirmacao = () => {
@@ -103,10 +132,12 @@ const abrirConfirmacao = () => {
   passo.value = 'confirma';
 };
 const limparEscolha = () => {
-  periodo.value = trazida.value ? 'anterior' : '';
+  periodo.value = anterior.value ? 'anterior' : '';
   if (queda.value) periodo.value = 'queda';
   diaEscolhido.value = '';
-  grupos.value = Boolean(!queda.value && trazida.value?.grupos);
+  grupos.value = Boolean(
+    !queda.value && trazida.value?.grupos && funcao.value.recebe_grupos
+  );
 };
 const escolherPeriodo = () => {
   limparEscolha();
@@ -122,36 +153,41 @@ const agoraNao = () => {
   passo.value = 'depois';
 };
 
-const trazer = async () => {
+const pedir = async chamada => {
   pedindo.value = true;
   naoDeu.value = false;
+  ultimoPedido += 1;
   try {
-    const { data } = await props.api.trazer(props.inbox.id, {
+    const { data } = await chamada();
+    funcao.value = data;
+    passo.value = '';
+    agendar();
+  } catch (erro) {
+    naoDeu.value = true;
+    // O servidor recusou: a caixa caiu, ou outra pessoa já trouxe este período. A tela passa a mostrar como está agora.
+    if (erro?.response?.status === 422) await consultar();
+  } finally {
+    pedindo.value = false;
+  }
+};
+const trazer = () =>
+  pedir(() =>
+    WahaInboxAPI.trazer(props.inbox.id, {
       periodo: periodo.value,
       dia: diaEscolhido.value,
       grupos: grupos.value,
-    });
-    funcao.value = data;
-    passo.value = '';
-  } catch {
-    naoDeu.value = true;
-  } finally {
-    pedindo.value = false;
-  }
-};
-
-const continuar = async () => {
-  pedindo.value = true;
-  naoDeu.value = false;
-  try {
-    const { data } = await props.api.continuar(props.inbox.id);
-    funcao.value = data;
-  } catch {
-    naoDeu.value = true;
-  } finally {
-    pedindo.value = false;
-  }
-};
+    })
+  );
+// A que chegou ao fim sem trazer nada não tem de onde continuar: é pedir o mesmo período outra vez.
+const continuar = () =>
+  pedir(() =>
+    trazida.value.situacao === 'pronta'
+      ? WahaInboxAPI.trazer(props.inbox.id, {
+          periodo: 'anterior',
+          grupos: trazida.value.grupos,
+        })
+      : WahaInboxAPI.continuar(props.inbox.id)
+  );
 
 const mensagensTrazidas = computed(() =>
   t(
@@ -161,6 +197,13 @@ const mensagensTrazidas = computed(() =>
   )
 );
 
+// O período que a pessoa confirmava deixou de existir: ver `pedir`.
+watch(escolhido, existe => {
+  if (existe || passo.value !== 'confirma') return;
+  passo.value = '';
+  naoDeu.value = false;
+});
+
 // Trocou de passo: o leitor de tela e o teclado vão para o título novo.
 watch(passo, async () => {
   await nextTick();
@@ -169,13 +212,11 @@ watch(passo, async () => {
   titulo?.focus({ preventScroll: true });
 });
 
-onMounted(() => {
-  consultar();
-  relogio = setInterval(() => {
-    if (ANDANDO.includes(situacao.value)) consultar();
-  }, CONSULTA);
+onMounted(consultar);
+onBeforeUnmount(() => {
+  saiu = true;
+  clearTimeout(relogio);
 });
-onBeforeUnmount(() => clearInterval(relogio));
 </script>
 
 <template>
@@ -259,10 +300,10 @@ onBeforeUnmount(() => clearInterval(relogio));
       v-model:dia="diaEscolhido"
       v-model:grupos="grupos"
       :tem-queda="Boolean(queda)"
-      :tem-anterior="Boolean(trazida && !queda)"
+      :tem-anterior="Boolean(anterior && !queda)"
       :tem-grupos="Boolean(funcao.recebe_grupos)"
       :periodo-escolhido="escolhido ? periodoCompleto(escolhido, idioma) : ''"
-      :primeiro-dia="isoDoDia(agora() - DIAS_PARA_TRAS * UM_DIA)"
+      :primeiro-dia="isoDoDia(limite())"
       :ultimo-dia="isoDoDia(agora())"
       @continuar="abrirConfirmacao"
       @voltar="passo = ''"
@@ -312,6 +353,13 @@ onBeforeUnmount(() => clearInterval(relogio));
               ? t('CONVERSA_CANAL.TRAZER_CONVERSAS.CONFIRMA.COM_GRUPOS')
               : t('CONVERSA_CANAL.TRAZER_CONVERSAS.CONFIRMA.SEM_GRUPOS')
           }}
+        </li>
+        <li class="flex gap-2">
+          <span
+            class="i-lucide-minus mt-0.5 size-4 shrink-0 text-n-slate-11"
+            aria-hidden="true"
+          />
+          {{ t('CONVERSA_CANAL.TRAZER_CONVERSAS.CONFIRMA.ARQUIVO_GRANDE') }}
         </li>
       </ul>
       <Button

@@ -776,6 +776,7 @@
         "DATA": "Each message keeps the day and time it was sent.",
         "SEM_GRUPOS": "Groups are left out.",
         "COM_GRUPOS": "Group conversations come too.",
+        "ARQUIVO_GRANDE": "Files over 40 MB are left out.",
         "TRAZER": "Bring the conversations",
         "MUDAR": "Change the period",
         "MUDAR_COM_GRUPOS": "Change period or groups",

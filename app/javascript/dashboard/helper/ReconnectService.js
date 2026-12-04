@@ -7,6 +7,7 @@ import {
 } from 'dashboard/helper/routeHelpers';
 
 const MAX_DISCONNECT_SECONDS = 10800;
+const RELER_EM_ATE_MS = 10000;
 
 class ReconnectService {
   constructor(store, router) {
@@ -23,12 +24,15 @@ class ReconnectService {
     window.addEventListener('online', this.handleOnlineEvent);
     emitter.on(BUS_EVENTS.WEBSOCKET_RECONNECT, this.onReconnect);
     emitter.on(BUS_EVENTS.WEBSOCKET_DISCONNECT, this.onDisconnect);
+    emitter.on(BUS_EVENTS.WAHA_TRAZIDA_TERMINOU, this.onTrazidaTerminou);
   };
 
   removeEventListeners = () => {
     window.removeEventListener('online', this.handleOnlineEvent);
     emitter.off(BUS_EVENTS.WEBSOCKET_RECONNECT, this.onReconnect);
     emitter.off(BUS_EVENTS.WEBSOCKET_DISCONNECT, this.onDisconnect);
+    emitter.off(BUS_EVENTS.WAHA_TRAZIDA_TERMINOU, this.onTrazidaTerminou);
+    clearTimeout(this.relogioDaTrazida);
   };
 
   getSecondsSinceDisconnect = () =>
@@ -116,6 +120,44 @@ class ReconnectService {
         this.store.getters['notifications/getNotificationFilters']
       );
     }
+  };
+
+  // #3326: a importação mudou muitas conversas da caixa de uma vez. O aviso chega a todas as telas da conta no mesmo instante:
+  // cada uma relê num momento diferente, para não ocupar o servidor todas juntas.
+  onTrazidaTerminou = ({ inbox_id: caixaId }) => {
+    clearTimeout(this.relogioDaTrazida);
+    this.relogioDaTrazida = setTimeout(
+      () => this.relerCaixa(caixaId),
+      Math.random() * RELER_EM_ATE_MS
+    );
+  };
+
+  // A lista relida troca as conversas fechadas, que buscam as mensagens ao abrir. Só a aberta guarda as dela: é relida do fim,
+  // porque as trazidas entram no meio. Em outra tela não há o que fazer: a lista é buscada ao entrar nela.
+  relerCaixa = async caixaId => {
+    const { name, params } = this.router.currentRoute.value;
+    const deOutraCaixa = params.inbox_id && Number(params.inbox_id) !== caixaId;
+    if (!isAConversationRoute(name, true) || deOutraCaixa) return;
+
+    await this.fetchConversationsOnReconnect();
+    const conversationId = Number(
+      this.router.currentRoute.value.params.conversation_id
+    );
+    const aberta = this.store.getters.getConversationById(conversationId);
+    if (aberta?.inbox_id !== caixaId) return;
+
+    await this.store.dispatch('getConversation', conversationId);
+    try {
+      await this.store.dispatch('relerDoFim', conversationId);
+    } catch {
+      // Sem rede: fica como estava, e reabrir a conversa busca de novo.
+      return;
+    }
+    emitter.emit(BUS_EVENTS.SCROLL_TO_MESSAGE, {
+      conversationId,
+      voltaDaConexao: true,
+      releuDoFim: true,
+    });
   };
 
   onDisconnect = () => {

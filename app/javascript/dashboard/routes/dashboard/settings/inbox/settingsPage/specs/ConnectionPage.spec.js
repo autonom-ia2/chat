@@ -3,7 +3,7 @@ import ConnectionPage from '../ConnectionPage.vue';
 import WahaInboxAPI from 'dashboard/api/wahaInbox';
 
 vi.mock('dashboard/api/wahaInbox', () => ({
-  default: { connection: vi.fn(), reconnect: vi.fn() },
+  default: { connection: vi.fn(), reconnect: vi.fn(), trazida: vi.fn() },
 }));
 
 vi.mock('qrcode', () => ({
@@ -559,6 +559,65 @@ describe('ConnectionPage (WhatsApp via QR)', () => {
 
       expect(api.connection).toHaveBeenCalledTimes(1);
       expect(WahaInboxAPI.connection).not.toHaveBeenCalled();
+    });
+  });
+
+  // #3326: só o motor que declara a função a mostra. Nos três caminhos, a consulta é a mesma, e não fala com o motor.
+  describe('trazer as conversas do período desconectado', () => {
+    const LIGADA = { status: 'connected', connected: true, phone: null };
+    const abrir = async (caminho, resposta) => {
+      connectionReturns(LIGADA);
+      const api = {
+        connection: vi.fn().mockResolvedValue({ data: LIGADA }),
+        reconnect: vi.fn(),
+      };
+      WahaInboxAPI.trazida.mockImplementation(resposta);
+      const wrapper = mountPage(caminho === 'gestor' ? {} : { api });
+      await flushPromises();
+      return wrapper;
+    };
+    const semFuncao = async () => ({ data: { disponivel: false } });
+    const falha = async () => {
+      throw new Error('sem resposta');
+    };
+    const comFuncao = async () => ({
+      data: { disponivel: true, queda: null, trazida: null },
+    });
+
+    it.each(['gestor', 'convite ou membro'])(
+      '%s: sem a função, ou sem resposta, a aba é a de hoje',
+      async caminho => {
+        const telas = [
+          await abrir(caminho, semFuncao),
+          await abrir(caminho, falha),
+        ];
+        telas.forEach(wrapper => {
+          expect(wrapper.text()).toContain(`${KEY}.CONNECTED_HELP`);
+          expect(wrapper.text()).not.toContain('TRAZER_CONVERSAS');
+          expect(wrapper.find('button').exists()).toBe(false);
+        });
+        expect(telas[0].html()).toBe(telas[1].html());
+      }
+    );
+
+    it.each(['gestor', 'convite ou membro'])(
+      '%s: com a função, a seção aparece embaixo da aba de hoje',
+      async caminho => {
+        const wrapper = await abrir(caminho, comFuncao);
+        expect(wrapper.text()).toContain(`${KEY}.CONNECTED_HELP`);
+        expect(wrapper.find('[data-trazer="secao"]').exists()).toBe(true);
+        expect(WahaInboxAPI.trazida).toHaveBeenCalledWith(7);
+      }
+    );
+
+    it('caixa fora do ar, ou conectada em outro número: nem consulta', async () => {
+      connectionReturns({ status: 'disconnected', phone: '', qr: null });
+      mountPage();
+      await flushPromises();
+      connectionReturns({ ...LIGADA, wrong_phone: true });
+      mountPage();
+      await flushPromises();
+      expect(WahaInboxAPI.trazida).not.toHaveBeenCalled();
     });
   });
 });
