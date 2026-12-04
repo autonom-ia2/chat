@@ -1,6 +1,6 @@
 # A reconexão de quem gerencia caixas e de quem recebeu a caixa por convite (#3326). Nada muda para eles, com dois cuidados:
 # se um membro estava reconectando, o pedido dele para aqui; se o conector ficou desligado, ele volta antes do QR Code.
-# Número diferente do da caixa não desconecta: só avisa.
+# Número diferente do da caixa não desconecta: só avisa. Configuração que não confere: recusa antes de mexer (#3349).
 class Waha::Conexoes::PorQuemGerencia
   Pedido = Waha::Conexoes::Pedido
   DE_PE = [Waha::Conexoes::Reconexao::CONECTADA, Waha::Conexoes::Reconexao::LIGANDO].freeze
@@ -14,8 +14,9 @@ class Waha::Conexoes::PorQuemGerencia
 
   # `sem_ver`: a tela não conseguia ver o estado da caixa (#3390), e ela pode estar boa. De pé, nada é pedido. Fora, só reinicia: logo
   # depois de o motor voltar, a caixa boa ainda aparece parada, e reiniciar mantém o login. Sem login, ela volta com o QR Code.
-  # Sem resposta do motor, nada é pedido a ele.
+  # Sem resposta do motor, nada é pedido a ele. A conferência vem antes de tudo, e a recusa não mexe no pedido do membro em andamento.
   def reconectar!(user, sem_ver: false)
+    Waha::Conexoes::SessaoDaCaixa.new(@inbox.channel, client: @client).conferir!
     return if sem_ver && DE_PE.include?(@client.get_session(@sessao, **Waha::Client::LIMITE_DA_SESSAO).to_h['status'])
 
     assumir!(user, manter_login: sem_ver)

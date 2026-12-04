@@ -44,6 +44,7 @@ export const clearBrowserSessionCookies = () => {
 
 export const clearLocalStorageOnLogout = () => {
   LocalStorage.remove(LOCAL_STORAGE_KEYS.DRAFT_MESSAGES);
+  LocalStorage.remove(LOCAL_STORAGE_KEYS.MARCACOES_DO_GRUPO);
 };
 
 export const clearSessionStorageOnLogout = () => {

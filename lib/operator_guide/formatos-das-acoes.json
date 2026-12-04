@@ -510,6 +510,16 @@
     ],
     "sem_corpo": true
   },
+  "DELETE conversations/:conversation_id/fixar": {
+    "completo": true,
+    "controller": "api/v1/accounts/conversations/fixar#destroy",
+    "modelo": "ConversaFixada",
+    "origem": [
+      "app/controllers/api/v1/accounts/conversations/fixar_controller.rb:9",
+      "app/controllers/api/v1/accounts/conversations/base_controller.rb:8"
+    ],
+    "sem_corpo": true
+  },
   "DELETE conversations/:conversation_id/messages/:id": {
     "campos": {
       "external_error": {},
@@ -12594,9 +12604,9 @@
     "completo": true,
     "controller": "api/v1/accounts/autonomia/invite_connections#reconnect",
     "origem": [
-      "app/controllers/api/v1/accounts/autonomia/invite_connections_controller.rb:41",
-      "app/controllers/api/v1/accounts/autonomia/invite_connections_controller.rb:43",
-      "app/controllers/api/v1/accounts/autonomia/invite_connections_controller.rb:54"
+      "app/controllers/api/v1/accounts/autonomia/invite_connections_controller.rb:42",
+      "app/controllers/api/v1/accounts/autonomia/invite_connections_controller.rb:44",
+      "app/controllers/api/v1/accounts/autonomia/invite_connections_controller.rb:57"
     ],
     "sem_corpo": false
   },
@@ -15250,6 +15260,16 @@
       "app/controllers/api/v1/accounts/conversations/direct_uploads_controller.rb:35"
     ],
     "sem_corpo": false
+  },
+  "POST conversations/:conversation_id/fixar": {
+    "completo": true,
+    "controller": "api/v1/accounts/conversations/fixar#create",
+    "modelo": "ConversaFixada",
+    "origem": [
+      "app/controllers/api/v1/accounts/conversations/fixar_controller.rb:4",
+      "app/controllers/api/v1/accounts/conversations/base_controller.rb:8"
+    ],
+    "sem_corpo": true
   },
   "POST conversations/:conversation_id/labels": {
     "campos": {
@@ -22160,8 +22180,8 @@
     "controller": "api/v1/accounts/waha_inboxes#create",
     "modelo": "Inbox",
     "origem": [
-      "app/controllers/api/v1/accounts/waha_inboxes_controller.rb:17",
-      "app/controllers/api/v1/accounts/waha_inboxes_controller.rb:126"
+      "app/controllers/api/v1/accounts/waha_inboxes_controller.rb:18",
+      "app/controllers/api/v1/accounts/waha_inboxes_controller.rb:129"
     ],
     "sem_corpo": false
   },
@@ -22175,9 +22195,9 @@
     "completo": true,
     "controller": "api/v1/accounts/waha_inboxes#reconnect",
     "origem": [
-      "app/controllers/api/v1/accounts/waha_inboxes_controller.rb:69",
       "app/controllers/api/v1/accounts/waha_inboxes_controller.rb:70",
-      "app/controllers/api/v1/accounts/waha_inboxes_controller.rb:83"
+      "app/controllers/api/v1/accounts/waha_inboxes_controller.rb:71",
+      "app/controllers/api/v1/accounts/waha_inboxes_controller.rb:86"
     ],
     "sem_corpo": false
   },

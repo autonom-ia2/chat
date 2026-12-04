@@ -5,19 +5,25 @@
 class WahaMotorFalso
   SEM_LOGIN = 'SCAN_QR_CODE'.freeze
 
-  attr_reader :chamadas, :apps
+  attr_reader :chamadas, :apps, :limites
   attr_accessor :fora, :app_nao_grava, :falha_ao_religar
 
   def initialize
     @sessoes = {}
     @apps = {}
     @chamadas = []
+    @limites = []
   end
 
-  def criar!(sessao, app_id, status: 'WORKING', login: sessao)
+  def criar!(sessao, status: 'WORKING', login: sessao)
     @sessoes[sessao] = { status: status, login: login }
+  end
+
+  # O conector da caixa, como o painel o cria.
+  def criar_app!(app_id, sessao, inbox)
     @apps[app_id] = { 'id' => app_id, 'session' => sessao, 'app' => 'chatwoot', 'enabled' => true,
-                      'config' => { 'url' => 'https://chat.example', 'outro' => { 'fica' => true } } }
+                      'config' => { 'url' => 'https://painel.example', 'accountId' => inbox.account_id, 'inboxId' => inbox.id,
+                                    'inboxIdentifier' => inbox.channel.identifier, 'outro' => { 'fica' => true } } }
   end
 
   def mudar!(sessao, status, login: @sessoes[sessao][:login])
@@ -70,6 +76,12 @@ class WahaMotorFalso
     chamar(:logout_session)
     @sessoes[sessao][:login] = nil
     ligar(sessao) unless status(sessao) == 'STOPPED'
+  end
+
+  def list_apps(sessao, **limite)
+    chamar(:list_apps)
+    @limites << limite
+    @apps.values.select { |app| app['session'] == sessao }.map(&:deep_dup)
   end
 
   def get_app(app_id)
@@ -126,15 +138,17 @@ RSpec.shared_context 'with motor do whatsapp' do
   def caixa_waha(account, numero: '5511900000001', nome: 'Vendas Centro', **no_motor)
     canal = create(:channel_api, account: account,
                                  additional_attributes: { 'provider' => 'waha', 'session' => numero, 'app_id' => "app_#{numero}" })
-    motor.criar!(numero, "app_#{numero}", **no_motor)
+    motor.criar!(numero, **no_motor)
+    motor.criar_app!("app_#{numero}", numero, canal.inbox)
     canal.inbox.tap { |inbox| inbox.update!(name: nome) }
   end
 
-  # Outra caixa na mesma sessão, com o conector dela.
+  # Outra caixa na mesma sessão, com o conector dela. O motor de hoje só aceita um por sessão: os dois juntos são de antes disso.
   def caixa_irma(inbox, nome:)
     sessao = inbox.channel.additional_attributes['session']
     canal = create(:channel_api, account: inbox.account,
                                  additional_attributes: { 'provider' => 'waha', 'session' => sessao, 'app_id' => "irma_#{sessao}" })
+    motor.criar_app!("irma_#{sessao}", sessao, canal.inbox)
     canal.inbox.tap { |irma| irma.update!(name: nome) }
   end
 

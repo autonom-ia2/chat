@@ -784,6 +784,7 @@ describe('#actions', () => {
           params: {
             page: dataToSend.page,
             sort_by: 'last_activity_at_desc',
+            fixadas_primeiro: 1,
           },
         })
       );

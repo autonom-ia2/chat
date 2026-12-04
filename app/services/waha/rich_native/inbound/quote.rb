@@ -6,7 +6,8 @@
 # - alvo na mesma conversa: `in_reply_to` = alvo (o vínculo de sempre);
 # - alvo noutra conversa: `quoted_message` { message_id, conversation_id (display_id), content (280), sender_type
 #   ('Contact' quando o cliente escreveu; 'User' para a empresa, inclusive robô e automação), attachment_type,
-#   from_phone (só quando a empresa mandou pelo celular) }. Da lista que chegou (#3327), o texto sem as opções;
+#   from_phone (só quando a empresa mandou pelo celular), whatsapp_mentions (os nomes de quem foi marcado no grupo,
+#   Waha::MarcacaoRecebida) }. Da lista que chegou (#3327), o texto sem as opções;
 # - sem alvo: `quoted_message` { message_id: nil, content: o trecho que o aparelho mandou, from_me, has_media,
 #   unverified: true }.
 # O alvo nunca é nota privada nem atividade (o conector mapeia também as notas que cria, com o link interno do job):
@@ -48,7 +49,12 @@ module Waha::RichNative::Inbound::Quote
     { 'message_id' => target.id, 'conversation_id' => target.conversation.display_id,
       'content' => Waha::RichNative::Inbound::Options.original_text(target).to_s.first(EXCERPT),
       'sender_type' => target.incoming? ? 'Contact' : 'User',
-      'attachment_type' => target.attachments.first&.file_type, 'from_phone' => from_phone?(target) }.compact
+      'attachment_type' => target.attachments.first&.file_type, 'from_phone' => from_phone?(target),
+      Waha::MarcacaoNoGrupo::CHAVE => mentions(target) }.compact
+  end
+
+  def mentions(target)
+    Waha::MarcacaoNoGrupo.na_mensagem(target).presence if Waha::MarcacaoRecebida.do_whatsapp?(target)
   end
 
   # A citada foi mandada pelo celular da empresa: o texto é o do conector, não o do painel nem o do robô (#1732).

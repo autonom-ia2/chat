@@ -209,7 +209,8 @@ class ConversationFinder
 
   def conversations
     @conversations = conversations_base_query
-    @conversations = Conversations::SortService.apply(@conversations, params[:sort_by])
+    fixadas = ConversaFixada.no_topo(params[:fixadas_primeiro], current_user, current_account)
+    @conversations = Conversations::SortService.apply(@conversations, params[:sort_by], fixadas: fixadas)
 
     if params[:updated_within].present?
       @conversations.where('conversations.updated_at > ?', Time.zone.now - params[:updated_within].to_i.seconds)

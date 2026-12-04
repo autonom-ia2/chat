@@ -80,6 +80,7 @@ class ActionCableConnector extends BaseActionCableConnector {
       'conversation.read': this.onConversationRead,
       'conversation.updated': this.onConversationUpdated,
       'conversation.access_revoked': this.onConversationAccessRevoked,
+      'conversas_fixadas.mudaram': this.onConversasFixadasMudaram,
       'conversation.unread_count_changed':
         this.onConversationUnreadCountChanged,
       'account.cache_invalidated': this.onCacheInvalidate,
@@ -212,6 +213,12 @@ class ActionCableConnector extends BaseActionCableConnector {
   // Acesso por funil (#1148): o card mudou de funil e a pessoa deixou de ver a conversa.
   onConversationAccessRevoked = ({ id }) => {
     this.app.$store.dispatch('removeConversationLocally', id);
+  };
+
+  // #3363: a própria pessoa fixou ou desafixou, aqui ou em outra tela.
+  onConversasFixadasMudaram = data => {
+    if (!this.isAValidEvent(data)) return;
+    this.app.$store.dispatch('conversasFixadas/ler');
   };
 
   onConversationUnreadCountChanged = () => {

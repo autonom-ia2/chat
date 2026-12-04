@@ -87,6 +87,23 @@ describe('ActionCableConnector - Copilot Tests', () => {
     });
   });
 
+  describe('conversas fixadas (#3363)', () => {
+    const avisar = conta =>
+      actionCable.onReceived({
+        event: 'conversas_fixadas.mudaram',
+        data: { account_id: conta },
+      });
+
+    it('relê o que a pessoa fixou; aviso de outra conta não mexe nesta', () => {
+      avisar(2);
+      expect(mockDispatch).not.toHaveBeenCalled();
+      avisar(1);
+      expect(mockDispatch).toHaveBeenCalledExactlyOnceWith(
+        'conversasFixadas/ler'
+      );
+    });
+  });
+
   describe('Captain Playground event handlers', () => {
     it('registers the captain.playground.response event handler', () => {
       expect(actionCable.events['captain.playground.response']).toBe(

@@ -168,6 +168,8 @@ module Waha
     include Waha::Client::RichSends
     # ---- AGENDA DO APARELHO (#1865): Waha::Client::Agenda ----
     include Waha::Client::Agenda
+    # ---- PESSOAS DO GRUPO (#3329): Waha::Client::Grupos ----
+    include Waha::Client::Grupos
 
     # ---- APPS (conector de mensagens): Waha::Client::Apps ----
     include Waha::Client::Apps
