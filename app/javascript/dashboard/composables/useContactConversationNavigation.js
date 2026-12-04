@@ -1,5 +1,6 @@
 import { useMapGetter, useStore } from 'dashboard/composables/store';
 import { computed, watch } from 'vue';
+import { useAoFicar } from 'dashboard/composables/useAoFicar';
 import wootConstants from 'dashboard/constants/globals';
 import { useConversationRoutePath } from './useConversationRoutePath';
 
@@ -48,16 +49,20 @@ export function useContactConversationNavigation() {
       : null
   );
 
+  const aoFicar = useAoFicar();
+  const fetchNeighbours = () => {
+    const conversationId = currentChat.value?.id;
+    if (!contactId.value || !conversationId) return;
+
+    store.dispatch('contactConversations/getNeighbours', {
+      contactId: contactId.value,
+      conversationId,
+    });
+  };
+
   watch(
     [contactId, () => currentChat.value?.id],
-    ([id, conversationId]) => {
-      if (!id || !conversationId) return;
-
-      store.dispatch('contactConversations/getNeighbours', {
-        contactId: id,
-        conversationId,
-      });
-    },
+    () => aoFicar(fetchNeighbours),
     { immediate: true }
   );
 
