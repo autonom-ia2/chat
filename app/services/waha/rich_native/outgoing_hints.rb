@@ -11,8 +11,8 @@
 # - `waha_media_as_media: true`: há foto ou vídeo; o conector manda como mídia mesmo fora de JPG/PNG/MP4 (converte), em
 #   vez de arquivo.
 # Nada disso é gravado (Waha::RichNative::ContractGuard e ForgeryGuard tiram as duas chaves). Sem a flag, em outra caixa,
-# em nota ou no `message_updated`, o payload segue igual. Um motor sem o patch ignora as chaves. Erro aqui: segue sem
-# as chaves (o texto de antes), nunca derruba a entrega.
+# em nota ou no `message_updated`, o payload segue igual; a exceção é o reenvio de mensagem com marcação (#3329). Um motor
+# sem o patch ignora as chaves. Erro aqui: segue sem as chaves (o texto de antes), nunca derruba a entrega.
 module Waha::RichNative::OutgoingHints
   CHANNEL = 'Channel::Whatsapp'.freeze
   MEDIA_TYPES = %w[image video].freeze
@@ -44,7 +44,7 @@ module Waha::RichNative::OutgoingHints
   end
 
   def waha_outgoing_hints(payload, inbox)
-    return unless payload[:event] == 'message_created' && waha_inbox_with_flag?(inbox)
+    return unless leva_pedidos?(payload) && waha_inbox_with_flag?(inbox)
 
     message = Message.find_by(id: payload[:id])
     return unless message&.outgoing? && !message.private?
@@ -53,6 +53,17 @@ module Waha::RichNative::OutgoingHints
   rescue StandardError => e
     Rails.logger.error("[waha] rich native outgoing hints message=#{payload[:id]} #{e.class}")
     nil
+  end
+
+  def leva_pedidos?(payload)
+    payload[:event] == 'message_created' || reenvio_com_marcacao?(payload)
+  end
+
+  # O conector lê como reenvio o `message_updated` que traz `external_error`, nulo ou preenchido. Sem o `waha_text` ele
+  # usaria o `content`, que só tem o nome, e ninguém seria marcado (#3329).
+  def reenvio_com_marcacao?(payload)
+    attributes = payload[:content_attributes].to_h
+    payload[:event] == 'message_updated' && attributes.key?('external_error') && attributes[Waha::MarcacaoNoGrupo::CHAVE].present?
   end
 
   def waha_inbox_with_flag?(inbox)
@@ -70,6 +81,9 @@ module Waha::RichNative::OutgoingHints
     return unless Waha::RichNative::OutgoingHints.renderer_ready?
 
     text = RichMessages.rich?(message) ? RichMessages.text_with_fallback(message, content) : content
-    Waha::RichNative::OptionReply.new(message, text).whatsapp_text if text.present?
+    return if text.blank?
+
+    # #3329: o código da pessoa marcada no grupo entra antes da formatação, que poderia mudar o nome escolhido.
+    Waha::RichNative::OptionReply.new(message, Waha::MarcacaoNoGrupo.com_codigos(text, message)).whatsapp_text
   end
 end

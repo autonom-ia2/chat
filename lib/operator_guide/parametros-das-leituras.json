@@ -1198,6 +1198,10 @@
     "controller": "api/v1/accounts/conversations/passar_para#show",
     "parametros": []
   },
+  "conversations/:conversation_id/pessoas_do_grupo": {
+    "controller": "api/v1/accounts/conversations/pessoas_do_grupo#show",
+    "parametros": []
+  },
   "conversations/:id": {
     "controller": "api/v1/accounts/conversations#show",
     "parametros": []
