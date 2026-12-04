@@ -97,7 +97,11 @@ const previaDaSolta = computed(() => {
   const texto =
     doCliente.value && !naoConferida.value
       ? textoDoGrupo(
-          { messageType: MESSAGE_TYPES.INCOMING, inboxId: props.inboxId },
+          {
+            messageType: MESSAGE_TYPES.INCOMING,
+            inboxId: props.inboxId,
+            contentAttributes: { whatsappMentions: props.solta.marcacoes },
+          },
           props.solta.texto
         )
       : props.solta.texto;

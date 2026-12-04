@@ -3,7 +3,7 @@ import { computed } from 'vue';
 import { useMessageContext } from '../../provider.js';
 
 import MessageFormatter from 'shared/helpers/MessageFormatter.js';
-import { MESSAGE_VARIANTS } from '../../constants';
+import { MESSAGE_TYPES, MESSAGE_VARIANTS } from '../../constants';
 import { useFormatoDoWhatsapp } from 'dashboard/components-next/conversa-canal/useFormatoDoWhatsapp';
 import { corNoBalao } from 'dashboard/components-next/conversa-canal/marcar-no-grupo/marcacoes';
 
@@ -14,7 +14,7 @@ const props = defineProps({
   },
 });
 
-const { variant, contentAttributes } = useMessageContext();
+const { variant, contentAttributes, messageType } = useMessageContext();
 // Pele do WhatsApp (#1732): texto no formato do WhatsApp sai com a formatação do app.
 const formatoDoWhatsapp = useFormatoDoWhatsapp();
 
@@ -28,7 +28,9 @@ const formattedContent = computed(() => {
     : new MessageFormatter(props.content).formattedMessage;
 
   // #3329: as pessoas marcadas no grupo do WhatsApp, em azul.
-  return corNoBalao(html, contentAttributes?.value?.whatsappMentions);
+  return corNoBalao(html, contentAttributes?.value?.whatsappMentions, {
+    recebida: messageType?.value === MESSAGE_TYPES.INCOMING,
+  });
 });
 </script>
 

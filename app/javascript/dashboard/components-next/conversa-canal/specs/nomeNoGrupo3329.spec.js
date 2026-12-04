@@ -327,7 +327,7 @@ describe('na tela', () => {
     });
   });
 
-  it('na legenda do álbum', () => {
+  const album = (daSegunda = {}) => {
     const foto = (id, extras = {}) => ({
       id,
       messageType: INCOMING,
@@ -350,16 +350,17 @@ describe('na tela', () => {
       attachments: [],
       contentAttributes: { isUnsupported: true, unsupportedKind: 'unknown' },
     });
+    const fotos = [marcador, foto(1), foto(2, daSegunda)];
     const Conversa = defineComponent({
       setup() {
         useAlbunsDaConversa(
-          computed(() => [marcador, foto(1), foto(2)]),
+          computed(() => fotos),
           computed(() => null)
         );
         return () => h(Message, foto(1));
       },
     });
-    const album = mount(
+    return mount(
       defineComponent({
         setup() {
           fornecerPele(computed(() => PELES.WHATSAPP));
@@ -369,7 +370,10 @@ describe('na tela', () => {
       }),
       { global: global() }
     ).findComponent(AlbumDoWhatsapp);
-    soONome(album.find('[data-legenda-do-album]').text());
+  };
+
+  it('na legenda do álbum', () => {
+    soONome(album().find('[data-legenda-do-album]').text());
   });
 
   const doServidor = (extras = {}) => ({
@@ -475,5 +479,143 @@ describe('na tela', () => {
     });
     const [achada] = await comandos.searchConversations({ text: 'Loja' });
     expect(achada.subtitle).toBe('👥 Ana Souza Bom dia');
+  });
+
+  // O servidor gravou de quem é o número (Waha::MarcacaoRecebida); o texto continua com ele.
+  describe('quem foi marcado na mensagem recebida', () => {
+    const NUMERO = '100000000000002';
+    const MARCADA = `👥 *Ana Souza (${LID})*\n\n@${NUMERO} pode *ver*?`;
+    const marcacoes = [{ id: `${NUMERO}@lid`, text: '@Bruno Lima' }];
+    const contentAttributes = { whatsappMentions: marcacoes };
+    const azuis = wrapper =>
+      wrapper.findAll('.text-n-blue-11.font-medium').map(nome => nome.text());
+    const comONome = texto => {
+      expect(texto).toContain('@Bruno Lima pode');
+      expect(texto).not.toContain(NUMERO);
+    };
+
+    it.each([
+      ['com a cara do WhatsApp', PELES.WHATSAPP],
+      ['sem ela', null],
+    ])('no balão em azul, e na citação, %s', (_, pele) => {
+      const wrapper = balao({ content: MARCADA, contentAttributes }, { pele });
+      comONome(wrapper.text());
+      expect(azuis(wrapper)).toEqual(['@Bruno Lima']);
+
+      const inReplyTo = {
+        id: 5,
+        content: MARCADA,
+        contentAttributes,
+        messageType: INCOMING,
+        inboxId: WAHA,
+        sender: { name: 'Grupo da Loja', type: 'contact' },
+      };
+      comONome(
+        balao(
+          { content: 'ok', messageType: OUTGOING, inReplyTo },
+          { pele }
+        ).text()
+      );
+    });
+
+    it('no texto traduzido e na versão anterior da editada', async () => {
+      comONome(
+        balao({
+          content: 'oi',
+          contentAttributes: {
+            ...contentAttributes,
+            translations: { en: MARCADA },
+          },
+        }).text()
+      );
+
+      const editada = balao(
+        {
+          content: 'Boa tarde',
+          contentAttributes: {
+            ...contentAttributes,
+            editedAt: '2026-12-03T12:00:00Z',
+            editHistory: [
+              { content: MARCADA, editedAt: '2026-12-03T12:00:00Z' },
+            ],
+          },
+        },
+        { stubs: { MessageMeta } }
+      );
+      await editada.find('[data-rotulo-editada]').trigger('click');
+      comONome(editada.find('[data-versao-anterior]').text());
+    });
+
+    it('na legenda da segunda foto do álbum, em azul', () => {
+      const legendas = album({ content: MARCADA, contentAttributes }).find(
+        '[data-legenda-do-album]'
+      );
+      comONome(legendas.element.parentElement.textContent);
+      expect(legendas.element.parentElement.innerHTML).toContain(
+        'text-n-blue-11 font-medium">@Bruno Lima'
+      );
+    });
+
+    it('na citação em cima da resposta e na de outra conversa', () => {
+      const message = {
+        id: 5,
+        content: MARCADA,
+        content_attributes: { whatsapp_mentions: marcacoes },
+        message_type: INCOMING,
+        inbox_id: WAHA,
+        sender: { name: 'Grupo da Loja' },
+      };
+      comONome(
+        mount(CitacaoNaResposta, {
+          props: { message },
+          global: global(),
+        }).text()
+      );
+      const quotedMessage = {
+        messageId: 3,
+        conversationId: 4,
+        content: MARCADA,
+        senderType: 'Contact',
+        whatsappMentions: marcacoes,
+      };
+      comONome(
+        balao({ content: 'ok', contentAttributes: { quotedMessage } }).text()
+      );
+    });
+
+    it.each([
+      ['lista de conversas', PreviaDaLista],
+      ['outros cards', PreviaDoCard],
+    ])('na prévia: %s', (_, componente) => {
+      const message = doServidor({
+        content: MARCADA,
+        content_attributes: { whatsapp_mentions: marcacoes },
+      });
+      comONome(
+        mount(componente, {
+          props: { message },
+          global: global({ FluentIcon: true, Icon: true }),
+        }).text()
+      );
+    });
+
+    it.each([
+      ['sem nome gravado', {}],
+      ['oficial', { inboxId: OFICIAL, contentAttributes }],
+      ['híbrida', { inboxId: HIBRIDA, contentAttributes }],
+      ['nota da equipe', { private: true, contentAttributes }],
+      [
+        'escrita pela equipe',
+        {
+          messageType: OUTGOING,
+          contentAttributes,
+          sender: { id: 1, name: 'Bia', type: 'user' },
+        },
+      ],
+    ])('não muda: %s', (_, props) => {
+      const wrapper = balao({ content: MARCADA, ...props });
+      expect(wrapper.text()).toContain(`@${NUMERO}`);
+      expect(azuis(wrapper)).toEqual([]);
+    });
   });
 });

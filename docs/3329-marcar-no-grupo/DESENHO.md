@@ -97,6 +97,36 @@ A mensagem guarda o nome, então o balão, a busca e os avisos ficam legíveis:
 - **Encaminhar:** a cópia leva o texto e não leva a marcação.
 - **Áudio:** não tem texto, então não tem marcação.
 
+## A marcação recebida
+
+Visto em grupo real, em 04/12/2026: o texto traz `@` e os dígitos do código da pessoa (`@100000000000002`), às vezes os do telefone. O conector não manda a lista de marcados.
+
+A mensagem recebida mostra `@Ana Souza` em azul, igual à enviada. O `content` fica como chegou, e o nome vai ao lado:
+
+```json
+{
+  "content": "👥 *Bruno (100000000000003@lid)*\n\n@100000000000002 pode ver?",
+  "content_attributes": { "whatsapp_mentions": [{ "id": "100000000000002@lid", "text": "@Ana Souza" }] }
+}
+```
+
+- **Por que o `content` não muda:** as IAs, as automações, os webhooks, a busca e o encaminhar leem o texto que a pessoa mandou. O nome, que pode ser o que a equipe anotou no contato, não entra no texto que vai a outra pessoa. É o mesmo caminho do nome de quem falou no grupo (`nomeNoGrupo.js`).
+- **Quem procura:** `Waha::MarcacaoRecebidaJob`, 2 segundos depois de a mensagem entrar, e só quando o texto tem `@` e de 6 a 15 dígitos, sem letra nem número colado. O recebimento e a tela nunca falam com o motor.
+- **Quantas vezes pergunta ao motor:** uma para o grupo inteiro a cada 5 minutos, com a mesma lista da tela de marcar. Motor fora do ar, ou agenda sem resposta: uma tentativa por minuto por grupo. Enquanto uma mensagem pergunta, as outras esperam a resposta dela, por até uns 30 segundos.
+- **Sem lista, ou número que não é de ninguém do grupo:** o número continua como chegou. Quem entrou no grupo depois da lista guardada fica com o número até ela vencer. A mensagem não é procurada de novo.
+- **Sem nome:** o telefone da pessoa. **A própria caixa marcada:** o nome da caixa no painel.
+- **A gravação** é só de `content_attributes`, com a mensagem travada e relida, sem callbacks. Horário, ordem, não lida e última mensagem não mudam. Só o painel aberto é avisado, direto pelo `ActionCableListener`: automação, webhook, robô, IA e aviso não ficam sabendo.
+- **Onde aparece:** balão, legenda, tradução, versões de uma editada, citação (também a de outra conversa), prévia na lista e resultado da busca, todos por `useTextoDoGrupo`.
+- **Editada por quem mandou:** procura de novo. As marcações ficam, porque o texto anterior, no histórico, ainda precisa delas. Na enviada pela empresa elas saem, como já era.
+- **Continua com o número:** o aviso do celular, que sai na hora em que a mensagem chega; o e-mail com a conversa; o texto encaminhado; a ficha do contato; as mensagens antigas e o histórico importado; e a que a equipe manda pelo próprio celular.
+
+| Onde | O quê |
+|---|---|
+| `app/services/waha/marcacao_recebida.rb` e `app/jobs/waha/marcacao_recebida_job.rb` (novos) | quando procurar, de quem é cada número e a gravação |
+| `app/services/waha/pessoas_do_grupo.rb` | `todas`, com a própria caixa, e `guardadas`, sem perguntar ao motor |
+| `waha/rich_native/edits.rb`, `inbound/edit.rb`, `inbound/quote.rb` e o initializer | toque mínimo |
+| `marcar-no-grupo/marcacoes.js` (`comNomes`) e `nomeNoGrupo.js` | o nome no lugar do número, na leitura |
+
 ## Só se prova num grupo de teste real
 
 1. A pessoa marcada recebe o aviso, em grupo que usa `@lid` e em grupo que usa número.
@@ -106,4 +136,3 @@ A mensagem guarda o nome, então o balão, a busca e os avisos ficam legíveis:
 5. O que acontece com a marcação quando a mensagem é editada.
 6. A lista com o teclado aberto, em iPhone e Android reais. Se cortar, o conserto é no `CaretAnchoredPicker`, que é compartilhado.
 7. Apagar um nome azul com o teclado do Android, que nem sempre manda a tecla como o computador.
-8. O formato de uma marcação recebida. Só depois disso o nome entra nela.

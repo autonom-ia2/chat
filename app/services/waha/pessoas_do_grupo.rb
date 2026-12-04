@@ -2,7 +2,10 @@
 #
 # O motor diz quem está no grupo, sem o nome. O nome vem, nesta ordem: o do contato no painel, quando alguém o escreveu; o
 # da agenda do celular; o que a pessoa pôs no perfil. Waha::NomeAutomatico diz o que não é nome. Sem nome, vai o telefone;
-# sem nome e sem telefone, a pessoa fica fora, porque só sobraria o código do WhatsApp. O número da própria caixa também.
+# sem nome e sem telefone, a pessoa fica fora, porque só sobraria o código do WhatsApp.
+#
+# `lista` é para escolher quem marcar, sem o número da própria caixa. `todas` tem também a caixa, com o nome dela no painel,
+# para a mensagem em que alguém a marcou (Waha::MarcacaoRecebida). `guardadas` é o que já se sabe, sem perguntar ao motor.
 #
 # A agenda é lida inteira, uma vez, e não pessoa por pessoa. Se só ela falhar, a lista sai com o que o painel sabe. Sem os
 # participantes não há lista: vira SemResposta, só com a classe e o status, porque a mensagem do Waha::Client::Error traz
@@ -25,7 +28,15 @@ class Waha::PessoasDoGrupo
   end
 
   def lista
-    @lista ||= Rails.cache.read(chave) || montar
+    @lista ||= todas.reject { |pessoa| pessoa[:da_caixa] }
+  end
+
+  def todas
+    @todas ||= guardadas || montar
+  end
+
+  def guardadas
+    Rails.cache.read(chave)
   end
 
   # Sem a agenda faltam nomes: a lista serve agora, mas não fica guardada aqui, e a tela a guarda por menos tempo.
@@ -52,7 +63,7 @@ class Waha::PessoasDoGrupo
   end
 
   def entra?(participante)
-    Waha::MarcacaoNoGrupo.codigo_de(participante['id']).present? && participante['role'] != SAIU && !da_caixa?(participante)
+    Waha::MarcacaoNoGrupo.codigo_de(participante['id']).present? && participante['role'] != SAIU
   end
 
   # A sessão WAHA tem o número da caixa no nome.
@@ -65,10 +76,16 @@ class Waha::PessoasDoGrupo
   end
 
   def pessoa(participante)
+    return a_caixa(participante) if da_caixa?(participante)
+
     contato = contato_de(participante)
     telefone = numero(participante)&.then { |digitos| "+#{digitos}" } || contato&.phone_number.presence
     nome = nome_de(contato, telefone)
     { id: participante['id'], name: nome, phone_number: telefone } if nome || telefone
+  end
+
+  def a_caixa(participante)
+    { id: participante['id'], name: @conversation.inbox.name, phone_number: "+#{numero(participante)}", da_caixa: true }
   end
 
   def nome_de(contato, telefone)

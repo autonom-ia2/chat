@@ -6,11 +6,13 @@
 // `@c.us` traz o telefone; `@lid` é um código do WhatsApp, que não diz nada a quem atende.
 // Só essa linha exata muda, e só na tela. O negrito que a pessoa digita não se confunde com ela:
 // o conector o grava com dois asteriscos.
+// No texto embaixo dela, quem foi marcado também aparece pelo nome (marcar-no-grupo/marcacoes.js).
 import { unref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { MESSAGE_TYPES } from '../message/constants';
 import { INICIO_DO_GRUPO } from './textoDoConector';
 import { versoesAnteriores } from './marcasDaMensagem';
+import { comNomes } from './marcar-no-grupo/marcacoes';
 import { useCaixaDoConector } from './useCaixaDoConector';
 import {
   nomeEhTelefone,
@@ -133,9 +135,14 @@ export const useTextoDoGrupo = opcoes => {
       ? ehAvisoDoConector(texto)
       : tipo === MESSAGE_TYPES.INCOMING;
     const caixa = unref(mensagem?.inboxId ?? mensagem?.inbox_id);
-    return doConector && ehDoConector(caixa)
-      ? semCodigoNoGrupo(texto, t('CONVERSA_CANAL.GRUPO.SEM_NOME'), opcoes)
-      : texto;
+    if (!doConector || !ehDoConector(caixa)) return texto;
+    const atributos = unref(
+      mensagem.contentAttributes ?? mensagem.content_attributes
+    );
+    return comNomes(
+      semCodigoNoGrupo(texto, t('CONVERSA_CANAL.GRUPO.SEM_NOME'), opcoes),
+      atributos?.whatsappMentions ?? atributos?.whatsapp_mentions
+    );
   };
 };
 

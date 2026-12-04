@@ -1,6 +1,8 @@
 // Marcar uma pessoa do grupo com @ (#3329): a lista de pessoas e a busca das marcações no texto.
 // O texto tem só o nome. Quem troca o nome pelo código do WhatsApp é o servidor (Waha::MarcacaoNoGrupo), com a mesma regra
 // de acharMarcacoes: mudou aqui, muda lá.
+// Na mensagem RECEBIDA é o contrário: o texto tem o número, o servidor grava de quem ele é (Waha::MarcacaoRecebida), e
+// `comNomes` põe o nome na hora de mostrar.
 import MessageFormatter from 'shared/helpers/MessageFormatter';
 import { semAcento } from 'dashboard/helper/semAcento';
 import {
@@ -115,18 +117,28 @@ const nomeAcaba = resto => {
   return !letra || !(QUEBRA_A_MARCACAO.includes(letra) || letraOuNumero(letra));
 };
 
-// [início, fim] de cada marcação inteira no texto: no começo ou depois de espaço, a de nome mais longo primeiro.
-export const acharMarcacoes = (texto, rotulos) => {
+// Na que vai sair, só conta o que o WhatsApp vai reconhecer. Na recebida, que já foi marcada, basta não estar colada em letra
+// ou número: "(@Ana)" e "oi,@Ana" valem.
+const REGRA_DA_ENVIADA = { comeca: comecoDePalavra, acaba: nomeAcaba };
+const solto = letra => !letra || !letraOuNumero(letra);
+const REGRA_DA_RECEBIDA = { comeca: solto, acaba: resto => solto(resto[0]) };
+
+// [início, fim] de cada marcação inteira no texto, a de nome mais longo primeiro.
+export const acharMarcacoes = (
+  texto,
+  rotulos,
+  { comeca, acaba } = REGRA_DA_ENVIADA
+) => {
   const doMaisLongo = [...rotulos].sort((a, b) => b.length - a.length);
   const achadas = [];
   let inicio = rotulos.length ? texto.indexOf('@') : -1;
   while (inicio >= 0) {
     const daqui = texto.slice(inicio);
-    const rotulo = comecoDePalavra(texto[inicio - 1])
+    const rotulo = comeca(texto[inicio - 1])
       ? doMaisLongo.find(
           candidato =>
             daqui.startsWith(candidato) &&
-            nomeAcaba(daqui.slice(candidato.length, candidato.length + 2))
+            acaba(daqui.slice(candidato.length, candidato.length + 2))
         )
       : null;
     const fim = inicio + (rotulo || '@').length;
@@ -149,6 +161,29 @@ export const marcacoesDoTexto = (texto, escolhidas) => {
     .map(({ id, rotulo }) => ({ id, text: rotulo }));
 };
 
+// O texto recebido com o nome no lugar do número de cada pessoa marcada. O `id` começa com o número que está no texto.
+export const comNomes = (texto, marcacoes) => {
+  const nomes = new Map(
+    (Array.isArray(marcacoes) ? marcacoes : [])
+      .filter(marcacao => marcacao?.id && marcacao.text)
+      .map(({ id, text }) => [`@${id.split('@')[0]}`, text])
+  );
+  if (!nomes.size || typeof texto !== 'string') return texto;
+
+  let depois = 0;
+  const partes = acharMarcacoes(
+    texto,
+    [...nomes.keys()],
+    REGRA_DA_RECEBIDA
+  ).map(([inicio, fim]) => {
+    const parte =
+      texto.slice(depois, inicio) + nomes.get(texto.slice(inicio, fim));
+    depois = fim;
+    return parte;
+  });
+  return partes.join('') + texto.slice(depois);
+};
+
 const pintar = (no, inicio, fim) => {
   const alvo = no.splitText(inicio);
   alvo.splitText(fim - inicio);
@@ -167,7 +202,7 @@ const comoAparece = rotulo =>
   corpo(new MessageFormatter(rotulo).formattedMessage).textContent.trim();
 
 // O HTML do balão com os nomes marcados em azul. Só mexe em texto já pronto: o nome nunca vira HTML.
-export const corNoBalao = (html, marcacoes) => {
+export const corNoBalao = (html, marcacoes, { recebida = false } = {}) => {
   const rotulos = Array.isArray(marcacoes)
     ? marcacoes
         .map(marcacao => marcacao?.text)
@@ -181,7 +216,11 @@ export const corNoBalao = (html, marcacoes) => {
   const textos = [];
   while (andar.nextNode()) textos.push(andar.currentNode);
   textos.forEach(no =>
-    acharMarcacoes(no.data, procurados)
+    acharMarcacoes(
+      no.data,
+      procurados,
+      recebida ? REGRA_DA_RECEBIDA : REGRA_DA_ENVIADA
+    )
       .reverse()
       .forEach(([inicio, fim]) => pintar(no, inicio, fim))
   );
