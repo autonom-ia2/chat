@@ -275,12 +275,11 @@ export const mutations = {
       trocarNoLugar(chat, pendingMessageIndex, message);
     } else {
       chat.messages.push(message);
-      if (!ehRegistroEscondido(message)) {
-        chat.timestamp = message.created_at;
-        const { conversation: { unread_count: unreadCount = 0 } = {} } =
-          message;
-        chat.unread_count = unreadCount;
-      }
+      // #3362: a escondida também não rola a conversa aberta nem a marca como lida.
+      if (ehRegistroEscondido(message)) return;
+      chat.timestamp = message.created_at;
+      const { conversation: { unread_count: unreadCount = 0 } = {} } = message;
+      chat.unread_count = unreadCount;
       if (selectedChatId === conversationId) {
         emitter.emit(BUS_EVENTS.SCROLL_TO_MESSAGE);
       }
