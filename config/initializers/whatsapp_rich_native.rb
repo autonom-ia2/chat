@@ -128,6 +128,8 @@ Rails.application.config.to_prepare do
   if Message._commit_callbacks.none? { |callback| callback.filter == Waha::RichNative::Inbound::Context }
     Message.after_create_commit Waha::RichNative::Inbound::Context
   end
+  # O nome de quem foi marcado numa mensagem de grupo que chegou do WhatsApp (#3329).
+  Message.after_create_commit Waha::MarcacaoRecebida if Message._commit_callbacks.none? { |callback| callback.filter == Waha::MarcacaoRecebida }
   # A imagem do cartão de prévia do link vira cópia da instalação ANTES de qualquer decisão de envio (a da caixa WAHA
   # comum, RichMessages::ApiInboxSentAsText, é registrada num initializer anterior): por isso `prepend: true`.
   # A localização que virou cartão de mapa (`content` nil) chega à IA Autonomia como texto.

@@ -223,14 +223,13 @@ const pele = usePele();
 const comOpcoes = computed(() => !!opcoesRecebidas(props.contentAttributes));
 // #3329: na mensagem de grupo, só o nome de quem falou, sem o código do WhatsApp.
 const textoDoGrupo = useTextoDoGrupo();
-const conteudo = computed(() =>
-  textoDoGrupo(
-    props,
-    comOpcoes.value && !pele.value
-      ? props.content
-      : textoDaMensagem(props.content, props.contentAttributes)
-  )
+// Editar parte do texto gravado: o nome de quem foi marcado é só da tela e não vai ao grupo.
+const textoGravado = computed(() =>
+  comOpcoes.value && !pele.value
+    ? props.content
+    : textoDaMensagem(props.content, props.contentAttributes)
 );
+const conteudo = computed(() => textoDoGrupo(props, textoGravado.value));
 
 // fork chat#1709 (fase 3): reagir e editar pelo painel, só com a ação no campo da conversa.
 // Também serve ao "só leitura" do #1800, mais abaixo.
@@ -978,7 +977,7 @@ provideMessageContext({
         ref="messageActionDialogs"
         :conversation-id="conversationId"
         :message-id="id"
-        :content="conteudo || ''"
+        :content="textoGravado || ''"
         :reactions="messageReactions"
       />
     </div>

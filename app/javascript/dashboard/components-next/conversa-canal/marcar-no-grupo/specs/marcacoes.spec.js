@@ -1,6 +1,7 @@
 import MessageFormatter from 'shared/helpers/MessageFormatter';
 import {
   acharMarcacoes,
+  comNomes,
   corNoBalao,
   filtrarPessoas,
   marcacoesDoTexto,
@@ -186,5 +187,79 @@ describe('corNoBalao', () => {
         { id: '1@lid', text: '@+55 11 90000-0001' },
       ])
     ).toContain('whitespace-nowrap');
+  });
+});
+
+// #3329: a que chega do WhatsApp traz o número, e o servidor grava de quem ele é.
+describe('comNomes', () => {
+  const ana = { id: '100000000000001@lid', text: '@Ana Souza' };
+  const bruno = { id: '5511900000002@c.us', text: '@Bruno' };
+  const ler = texto => comNomes(texto, [ana, bruno]);
+
+  it.each([
+    ['@100000000000001 pode ver?', '@Ana Souza pode ver?'],
+    ['@100000000000001', '@Ana Souza'],
+    ['oi @5511900000002, e @100000000000001.', 'oi @Bruno, e @Ana Souza.'],
+    ['@100000000000001 @100000000000001', '@Ana Souza @Ana Souza'],
+    ['(@100000000000001) oi,@5511900000002', '(@Ana Souza) oi,@Bruno'],
+    ['**@100000000000001** _@5511900000002_', '**@Ana Souza** _@Bruno_'],
+    ['linha\n@100000000000001\nfim', 'linha\n@Ana Souza\nfim'],
+  ])('%j vira %j', (recebido, esperado) => {
+    expect(ler(recebido)).toBe(esperado);
+  });
+
+  it.each([
+    'o código é 100000000000001',
+    '@100000000000003 não está no grupo',
+    '@1000000000000011 tem um número a mais',
+    '@10000000000000',
+    '@100000000000001x',
+    'ana@100000000000001',
+    'ana@exemplo.com @ 100000000000001',
+    '',
+  ])('não muda: %j', texto => {
+    expect(ler(texto)).toBe(texto);
+  });
+
+  it('sem marcação, ou com uma que não serve, o texto é o mesmo', () => {
+    const texto = '@100000000000001 oi';
+    [undefined, null, [], 'x', [null], [{ id: '', text: '@A' }]].forEach(
+      nenhuma => expect(comNomes(texto, nenhuma)).toBe(texto)
+    );
+    expect(comNomes(null, [ana])).toBeNull();
+  });
+});
+
+describe('corNoBalao com endereço no nome', () => {
+  const texto = '@Ana - loja.com.br veja loja.com.br e @Bia';
+  const balao = text => {
+    const alvo = document.createElement('div');
+    const { formattedMessage } = new MessageFormatter(texto);
+    alvo.innerHTML = corNoBalao(formattedMessage, [{ id: '1@lid', text }]);
+    return alvo;
+  };
+
+  it('o nome fica azul e sem link; o endereço do texto continua link', () => {
+    const alvo = balao('@Ana - loja.com.br');
+    expect(alvo.querySelector('span').textContent).toBe('@Ana - loja.com.br');
+    expect(alvo.querySelectorAll('a')).toHaveLength(1);
+    expect(alvo.textContent.trim()).toBe(texto);
+  });
+
+  it('marcação sem endereço não mexe em link nenhum', () => {
+    expect(balao('@Bia').querySelectorAll('a')).toHaveLength(2);
+  });
+});
+
+describe('corNoBalao na que chegou do WhatsApp', () => {
+  const marcacoes = [{ id: '1@lid', text: '@Ana' }];
+  const azuis = (html, opcoes) =>
+    corNoBalao(html, marcacoes, opcoes).split('<span').length - 1;
+
+  it('pinta também o nome colado em sinal, que na escrita no painel não marca ninguém', () => {
+    const html = '<p>(@Ana) oi,@Ana _@Ana_</p>';
+    expect(azuis(html, { doWhatsapp: true })).toBe(3);
+    expect(azuis(html)).toBe(0);
+    expect(azuis('<p>x@Ana @Anabela</p>', { doWhatsapp: true })).toBe(0);
   });
 });

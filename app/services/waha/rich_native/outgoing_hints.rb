@@ -60,10 +60,11 @@ module Waha::RichNative::OutgoingHints
   end
 
   # O conector lê como reenvio o `message_updated` que traz `external_error`, nulo ou preenchido. Sem o `waha_text` ele
-  # usaria o `content`, que só tem o nome, e ninguém seria marcado (#3329).
+  # usaria o `content`, que só tem o nome, e ninguém seria marcado (#3329). A mandada pelo celular já está no WhatsApp.
   def reenvio_com_marcacao?(payload)
     attributes = payload[:content_attributes].to_h
-    payload[:event] == 'message_updated' && attributes.key?('external_error') && attributes[Waha::MarcacaoNoGrupo::CHAVE].present?
+    payload[:event] == 'message_updated' && attributes.key?('external_error') && attributes[Waha::MarcacaoNoGrupo::CHAVE].present? &&
+      !attributes.key?(Waha::EcoDoCelular::CHAVE)
   end
 
   def waha_inbox_with_flag?(inbox)

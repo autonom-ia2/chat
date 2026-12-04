@@ -83,6 +83,14 @@ describe Waha::PessoasDoGrupo do
     expect(lista.pluck(:id)).to eq(['100000000000001@lid'])
   end
 
+  it 'a própria caixa está em `todas`, com o nome dela no painel, para a mensagem que a marca' do
+    channel.inbox.update!(name: 'Vendas')
+    no_motor([pelo_lid(1, '5511900000001'), pelo_lid(2, '5511900000000')])
+
+    expect(described_class.new(conversation).todas.last)
+      .to eq(id: '100000000000002@lid', name: 'Vendas', phone_number: '+5511900000000', da_caixa: true)
+  end
+
   it 'grupo que ainda usa telefone: o código é o telefone' do
     no_motor([{ 'id' => '5511900000001@c.us', 'pn' => nil, 'role' => 'participant' }], [{ 'id' => '5511900000001@c.us', 'name' => 'Ana' }])
 
