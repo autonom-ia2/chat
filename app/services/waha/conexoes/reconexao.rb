@@ -41,6 +41,8 @@ class Waha::Conexoes::Reconexao
     remota = ler_sessao(**Waha::Client::LIMITE_DA_SESSAO)
     recusar!('already_connected') if conectada?(remota) && !Waha::Conexao.conector_desligado?(@inbox.id)
     com_trava { comecar!(user, remota['status']) if pode_comecar?(remota['status']) }
+  rescue Waha::Conexoes::SessaoDaCaixa::NaoConfere
+    recusar!('connector_mismatch')
   rescue Waha::Client::Error, Waha::Conexoes::Conector::NaoConfirmado => e
     Rails.logger.error("[waha][reconexao] falhou inbox=#{@inbox.id}: #{e.class}")
     recusar!('reconnect_failed')
@@ -50,6 +52,10 @@ class Waha::Conexoes::Reconexao
   def avancar!(pedido_id)
     com_trava { passo!(ler_sessao) if andando?(pedido_id) }
     andando?(pedido_id)
+  rescue Waha::Conexoes::SessaoDaCaixa::NaoConfere
+    # Tentar de novo não muda nada: o pedido para, e o próximo toque diz o motivo. O de quem gerencia, aberto no meio, continua.
+    @pedido.encerrar! if andando?(pedido_id)
+    false
   end
 
   # A linha com o conector desligado, com ou sem pedido em andamento. Ninguém leu o QR Code: fica como está.
@@ -70,7 +76,9 @@ class Waha::Conexoes::Reconexao
     self.class.qr_vencido?(atual, status) || (status == LIGANDO && @pedido.demorando?)
   end
 
+  # A configuração é conferida antes de qualquer mudança: religar a sessão também mexe nela.
   def comecar!(user, status)
+    Waha::Conexoes::SessaoDaCaixa.new(@inbox.channel, client: @client).conector_do_membro!
     conexao.pedida!(user)
     pedido = @pedido.abrir!(Pedido::MEMBRO)
     religar!(status)

@@ -96,6 +96,15 @@ RSpec.describe 'Reconexão pelo membro da caixa', type: :request do
     expect(response.body).not_to include('5521911112222')
   end
 
+  it 'o conector registrado na caixa não é o dela: recusa com o motivo, sem mexer na sessão (#3349)' do
+    cair!
+    motor.apps["app_#{numero}"]['config']['accountId'] = 0
+
+    expect(pedir(membro)).to eq(422)
+    expect(response.parsed_body).to eq('error' => 'connector_mismatch')
+    expect(motor.status(numero)).to eq('STOPPED')
+  end
+
   it 'motor sem resposta: recusa, e a tela sabe que não deu para ver' do
     cair!
     membro

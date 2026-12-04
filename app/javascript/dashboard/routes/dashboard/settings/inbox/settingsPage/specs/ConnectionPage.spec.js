@@ -493,6 +493,51 @@ describe('ConnectionPage (WhatsApp via QR)', () => {
       expect(wrapper.findAll('button')).toHaveLength(1);
     });
 
+    it.each([
+      [
+        'ao abrir',
+        () => connectionReturns({ status: 'blocked', phone: null, qr: null }),
+      ],
+      [
+        'ao tocar no botão',
+        () => {
+          connectionReturns({ status: 'disconnected', phone: '', qr: null });
+          WahaInboxAPI.reconnect.mockRejectedValue({
+            response: { data: { error: 'connector_mismatch' } },
+          });
+        },
+      ],
+      [
+        'ao tocar no botão sem ver a conexão',
+        () => {
+          connectionReturns({ status: 'unknown', phone: '', qr: null });
+          WahaInboxAPI.reconnect.mockRejectedValue({
+            response: { data: { error: 'connector_mismatch' } },
+          });
+        },
+      ],
+    ])(
+      '#3349: a configuração da caixa não confere %s: diz o que fazer, sem botão, e para de consultar',
+      async (_, responde) => {
+        responde();
+        const wrapper = mountPage({ inbox: FORA });
+        await flushPromises();
+        const botao = wrapper.find('button');
+        if (botao.exists()) await botao.trigger('click');
+        await flushPromises();
+
+        expect(wrapper.get('[data-conexao="nao-confere"]').text()).toContain(
+          `${TELA}.NAO_CONFERE_AJUDA`
+        );
+        expect(wrapper.findAll('button')).toHaveLength(0);
+        expect(wrapper.text()).not.toContain(`${TELA}.NAO_DEU`);
+
+        const consultas = WahaInboxAPI.connection.mock.calls.length;
+        await vi.advanceTimersByTimeAsync(60 * 1000);
+        expect(WahaInboxAPI.connection).toHaveBeenCalledTimes(consultas);
+      }
+    );
+
     it('preparando sem sair do lugar: depois de um minuto e meio, diz o que fazer e dá o botão', async () => {
       connectionReturns({ status: 'connecting', phone: '', qr: null });
       WahaInboxAPI.reconnect.mockResolvedValue({ data: {} });

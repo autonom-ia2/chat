@@ -2,6 +2,7 @@ class Api::V1::Accounts::Autonomia::InviteConnectionsController < Api::V1::Accou
   include Api::V1::Accounts::Concerns::ConectorDaCaixa
 
   before_action :fetch_inbox, only: [:connection, :reconnect]
+  before_action :check_waha_session, only: [:connection]
 
   STATUS_MAP = {
     'WORKING' => 'connected',
@@ -43,6 +44,8 @@ class Api::V1::Accounts::Autonomia::InviteConnectionsController < Api::V1::Accou
     sem_ver = ActiveModel::Type::Boolean.new.cast(params[:only_if_out]) || false
     Waha::Conexoes::PorQuemGerencia.new(@inbox).reconectar!(Current.user, sem_ver: sem_ver)
     render json: { status: 'connecting' }
+  rescue Waha::Conexoes::SessaoDaCaixa::NaoConfere
+    render json: { error: 'connector_mismatch' }, status: :unprocessable_entity
   rescue Waha::Client::Error, Waha::Conexoes::Conector::NaoConfirmado => e
     Rails.logger.error("[Waha] invited reconnect failed for inbox #{@inbox.id}: #{e.message}")
     render json: { error: 'reconnect_failed' }, status: :unprocessable_entity

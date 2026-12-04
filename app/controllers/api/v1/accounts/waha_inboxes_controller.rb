@@ -4,6 +4,7 @@ class Api::V1::Accounts::WahaInboxesController < Api::V1::Accounts::BaseControll
   before_action :fetch_inbox, only: [:connection, :reconnect]
   before_action :fetch_visible_inbox, only: [:status]
   before_action :ensure_waha_inbox, only: [:connection, :reconnect, :status]
+  before_action :check_waha_session, only: [:connection]
 
   # Estados internos do motor mapeados para termos neutros (whitelabel).
   STATUS_MAP = {
@@ -70,6 +71,8 @@ class Api::V1::Accounts::WahaInboxesController < Api::V1::Accounts::BaseControll
     sem_ver = ActiveModel::Type::Boolean.new.cast(params[:only_if_out]) || false
     Waha::Conexoes::PorQuemGerencia.new(@inbox).reconectar!(Current.user, sem_ver: sem_ver)
     render json: { status: 'connecting' }
+  rescue Waha::Conexoes::SessaoDaCaixa::NaoConfere
+    render json: { error: 'connector_mismatch' }, status: :unprocessable_entity
   rescue Waha::Client::Error, Waha::Conexoes::Conector::NaoConfirmado => e
     # Detalhe só nos logs; ao cliente, código estável (pode conter resposta do motor).
     Rails.logger.error("[Waha] reconnect failed for inbox #{@inbox.id}: #{e.message}")

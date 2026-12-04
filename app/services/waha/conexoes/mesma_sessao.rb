@@ -1,5 +1,5 @@
-# As outras caixas que usam a mesma sessão do WhatsApp (#3326). São duplicadas de antes do #2478: caem e voltam juntas, e
-# cada uma tem o seu conector.
+# As outras caixas que usam a mesma sessão do WhatsApp (#3326). São duplicadas de antes do #2478: caem e voltam juntas. O motor
+# só aceita um conector por sessão, então quase sempre só uma delas recebe e envia.
 module Waha::Conexoes::MesmaSessao
   module_function
 

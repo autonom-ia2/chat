@@ -719,6 +719,8 @@
         "VENCEU": "The QR code expired",
         "VENCEU_AJUDA": "The time to scan it ran out. Keep WhatsApp open on the phone in Linked devices and tap the button.",
         "NAO_DEU": "The QR code could not be shown now. Wait a minute and tap again. If it fails again, tap Help in the menu.",
+        "NAO_CONFERE": "This inbox cannot be connected here",
+        "NAO_CONFERE_AJUDA": "The WhatsApp saved in this inbox needs to be checked by our team. Tap Help in the menu and say the name of the inbox: {caixa}.",
         "SEM_RESPOSTA": "The connection could not be checked now",
         "SEM_RESPOSTA_AJUDA": "We keep trying on our own. If it does not change in a few minutes, tap Help in the menu.",
         "PRONTO": "Done, WhatsApp is connected",

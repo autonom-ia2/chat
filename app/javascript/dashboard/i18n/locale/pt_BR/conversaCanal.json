@@ -719,6 +719,8 @@
         "VENCEU": "O QR Code venceu",
         "VENCEU_AJUDA": "O tempo para ler acabou. Deixe o WhatsApp do celular aberto em Aparelhos conectados e toque no botão.",
         "NAO_DEU": "Não deu para mostrar o QR Code agora. Espere um minuto e toque de novo. Se falhar outra vez, toque em Ajuda, no menu.",
+        "NAO_CONFERE": "Não dá para conectar esta caixa por aqui",
+        "NAO_CONFERE_AJUDA": "O WhatsApp gravado nesta caixa precisa ser conferido pela nossa equipe. Toque em Ajuda, no menu, e diga o nome da caixa: {caixa}.",
         "SEM_RESPOSTA": "Não deu para ver a conexão agora",
         "SEM_RESPOSTA_AJUDA": "Estamos tentando de novo sozinhos. Se não mudar em alguns minutos, toque em Ajuda, no menu.",
         "PRONTO": "Pronto, o WhatsApp conectou",

@@ -4,7 +4,28 @@
 # "Conectando" só enquanto há quem espere: a sessão que perdeu a internet fica em `STARTING` sem sair dele, e a tela precisa do
 # botão.
 module Api::V1::Accounts::Concerns::ConectorDaCaixa
+  # A tela consulta a cada 3 segundos: a sessão já conferida não é perguntada de novo ao motor a cada vez.
+  SESSION_CHECK_TTL = 10.minutes
+
   private
+
+  # #3349: a configuração da caixa é conferida antes de a tela mostrar a conexão. Sem resposta do motor, ela diz que não deu para ver.
+  def check_waha_session
+    key = "waha:conexoes:sessao_conferida:#{@inbox.id}:#{@inbox.channel.additional_attributes['session']}"
+    return if Rails.cache.read(key)
+
+    Waha::Conexoes::SessaoDaCaixa.new(@inbox.channel, client: Waha::Client.new).conferir!
+    Rails.cache.write(key, true, expires_in: SESSION_CHECK_TTL)
+  rescue Waha::Conexoes::SessaoDaCaixa::NaoConfere
+    render_without_connection('blocked')
+  rescue Waha::Client::Error
+    render_without_connection('unknown')
+  end
+
+  def render_without_connection(status)
+    render json: { status: status, connected: false, phone: nil, qr: nil,
+                   inbox: { id: @inbox.id, name: @inbox.name, channel_type: @inbox.channel_type } }
+  end
 
   def connection_status(remote)
     status = self.class::STATUS_MAP.fetch(remote['status'], 'unknown')

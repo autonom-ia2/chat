@@ -58,9 +58,9 @@ RSpec.describe 'Conexão da caixa recebida por convite', type: :request do
       chamar(:post, :reconnect, params: { only_if_out: true })
     end
 
-    it 'conectada: nada é pedido ao motor' do
+    it 'conectada: só é consultada, e nada muda no motor' do
       expect(pedir!).to eq('status' => 'connecting')
-      expect(motor.chamadas).to eq([:get_session])
+      expect(motor.chamadas).to eq([:list_apps, :get_session])
     end
 
     it 'parada com o login bom: volta conectada, sem QR Code' do
@@ -117,6 +117,26 @@ RSpec.describe 'Conexão da caixa recebida por convite', type: :request do
     chamar(:post, :reconnect)
     expect(motor.ligado?("app_#{numero}")).to be(true)
     expect(chamar(:get, :connection)).to include('status' => 'awaiting_scan')
+  end
+
+  it 'configuração que não confere: a tela diz, sem QR Code e sem mexer na sessão, e o convite não fica como conectado (#3349)' do
+    outra = caixa_waha(create(:account), numero: '5511900000002')
+    motor.apps["app_#{numero}"]['config'].merge!('accountId' => outra.account_id, 'inboxId' => outra.id,
+                                                 'inboxIdentifier' => outra.channel.identifier)
+
+    expect(chamar(:get, :connection)).to include('status' => 'blocked', 'connected' => false, 'phone' => nil, 'qr' => nil,
+                                                 'inbox' => include('name' => caixa.name))
+    expect(chamar(:post, :reconnect)).to eq('error' => 'connector_mismatch')
+    expect(chamar(:post, :reconnect, params: { only_if_out: true })).to eq('error' => 'connector_mismatch')
+    expect(motor.chamadas.uniq).to eq([:list_apps])
+    expect(caixa.channel.reload.additional_attributes['autonomia_invite_connection']).to include('status' => 'pending')
+  end
+
+  it 'a conferência passou do limite: a tela diz que não deu para ver, sem marcar a configuração como errada (#3349)' do
+    allow(motor).to receive(:list_apps).and_raise(Waha::Client::Timeout, 'x')
+
+    expect(chamar(:get, :connection)).to include('status' => 'unknown', 'qr' => nil, 'inbox' => include('name' => caixa.name))
+    expect(chamar(:post, :reconnect)).to eq('error' => 'reconnect_failed')
   end
 
   it 'outra pessoa não usa o convite' do

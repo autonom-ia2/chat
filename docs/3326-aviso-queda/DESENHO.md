@@ -115,13 +115,20 @@ Criar a caixa e fazer a primeira conexão continua só de quem já podia. A caix
 - Resposta escrita no painel nesse intervalo fica como não enviada, com o motivo e o que fazer (`Waha::Conexoes::EnvioSuspenso`). Reação, "lida" e "digitando" também esperam.
 - Reenviar antes de conectar é recusado com o motivo, e a mensagem continua como não enviada. Depois de conectar, o reenvio sai (`Waha::Conexoes::Reenvio`). O conector só lê como reenvio a atualização que traz `external_error`, e o reenvio do Chatwoot apagava essa chave na mesma transação: a mensagem aparecia como enviada sem sair. O conserto vale para toda caixa WAHA.
 - Caixa sem conector no motor: o pedido do membro é recusado antes de qualquer mudança, e quem gerencia não fica preso.
+- Antes de agir, o servidor confere no motor a configuração da caixa (`Waha::Conexoes::SessaoDaCaixa`, #3349):
+  - Membro: o conector registrado na caixa está na sessão dela, aponta para ela e é o único ligado ali. Vale antes até de religar a sessão.
+  - Administrador e convidado: só são recusados quando o conector da sessão não é desta caixa nem de outra da mesma conta que divide a sessão, ou quando a sessão é do WhatsApp Híbrido. O motor só aceita um conector por sessão: a caixa antiga usa a sessão com o conector da nova, e as duas continuam reconectando. Sem nenhum conector, segue como antes.
+  - Recusado: nada muda no motor, o QR Code não aparece, a tela diz para pedir ajuda, e o log guarda só o id da caixa.
+  - Ao apagar a caixa, só sai do motor o que é dela: o conector de outra caixa não conta. Sem resposta do motor, nada é apagado lá.
+  - Nas telas, a conferência espera no máximo 3 segundos e não se repete sozinha (`Waha::Client::LIMITE_DA_TELA`). Passou disso, vale como motor sem resposta, e não como configuração errada. Só a limpeza, que roda em job, fica com o limite comum.
+  - A lista da caixa não faz essa conferência: ela só mostra o estado, e cada abertura seria mais uma consulta ao motor.
 - "Preparando" ou "Conectando" por mais de 90 segundos: a tela diz o que fazer e dá o botão de novo.
 - A tela não conseguiu ver o estado (motor sem resposta, ou um estado que o painel não conhece): o botão aparece (#3390). O pedido vai com `only_if_out`, e o servidor confere a sessão antes, com espera de até 5 segundos: conectada ou ligando, nada é pedido; fora, a sessão só reinicia, o que mantém o login que houver; sem resposta, nada é pedido ao motor. Sem login, ela volta com o QR Code. O `logout` fica de fora porque, logo depois de o motor voltar, a caixa boa ainda aparece parada.
 - Mensagem que chega ao celular entre conectar e o conector religar pode não entrar no painel. Nenhuma tela promete o contrário: a de sucesso diz "Confira no celular o que chegou enquanto estava desconectado". A etapa 5 recupera.
 - Administrador e convidado com número diferente veem um aviso com os dois números. O sistema não desconecta nada, porque trocar o número é permitido a eles. O botão "Conectar o celular certo" é escolha da pessoa.
 
 **Uma tela só de conexão.** Hoje a tela do convite mostra um carregando sem fim quando a sessão está parada.
-Agora as três telas usam a mesma `ConnectionPage.vue`, que recebe em `api` a API do convite ou a do membro. Os estados são os mesmos: verificando, começo, preparando, QR Code, conectando, conectou, venceu, não deu, celular errado e motor sem resposta.
+Agora as três telas usam a mesma `ConnectionPage.vue`, que recebe em `api` a API do convite ou a do membro. Os estados são os mesmos: verificando, começo, preparando, QR Code, conectando, conectou, venceu, não deu, celular errado, configuração que não confere e motor sem resposta.
 - O item do menu do perfil passa a se chamar "Conexão do WhatsApp".
 - A tela do convite recebe o número da caixa no endereço. Hoje ela abre sempre a primeira caixa do convite, e quem tem duas pode abrir a errada.
 - No celular, a tela avisa que o QR Code não pode ser lido pelo mesmo aparelho.
@@ -165,6 +172,7 @@ Na lista geral de conversas entra uma faixa curta por caixa, até duas. Com trê
 | Tela, preparando | **Preparando o QR Code** / Leva alguns segundos. Deixe o WhatsApp do celular aberto em Aparelhos conectados. |
 | Tela, venceu | **O QR Code venceu** / O tempo para ler acabou. Deixe o WhatsApp do celular aberto em Aparelhos conectados e toque no botão. / [Mostrar outro QR Code] |
 | Tela, não deu | Não deu para mostrar o QR Code agora. Espere um minuto e toque de novo. Se falhar outra vez, toque em Ajuda, no menu. |
+| Tela, configuração que não confere | **Não dá para conectar esta caixa por aqui** / O WhatsApp gravado nesta caixa precisa ser conferido pela nossa equipe. Toque em Ajuda, no menu, e diga o nome da caixa: Vendas Centro. / Sem botão, e a tela para de consultar |
 | Tela, motor sem resposta | **Não deu para ver a conexão agora** / Estamos tentando de novo sozinhos. Se não mudar em alguns minutos, toque em Ajuda, no menu. / [Mostrar o QR Code] |
 | Tela, conectou | **Pronto, o WhatsApp conectou** / As mensagens novas já aparecem aqui. Confira no celular o que chegou enquanto estava desconectado. / [Ver as conversas] |
 | Tela, conectando | **Conectando** / Leva alguns segundos. Deixe o WhatsApp do celular aberto. |
@@ -201,3 +209,4 @@ A caixa interna de teste cobre o que os testes automáticos não cobrem. O rotei
 
 - Reconexão do membro: esvaziar `WAHA_RECONEXAO_DO_MEMBRO_CONTAS`. Um pedido em andamento termina sozinho.
 - Tudo: voltar a versão do painel. A tabela nova pode ficar, porque nada da versão anterior a lê. Antes de voltar, conferir se não há linha com `conector_desligado_em` preenchida: essa caixa precisa ser reconectada por um administrador na versão nova.
+- Se já saiu algum aviso de queda, apagar na mesma troca as linhas de `notifications` do tipo 16 (`whatsapp_conexao`), e conferir de novo depois que a versão nova parar. A versão anterior não conhece o registro para onde elas apontam, e o sino inteiro da pessoa dá erro. É escrita em produção: pede a aprovação de sempre.
