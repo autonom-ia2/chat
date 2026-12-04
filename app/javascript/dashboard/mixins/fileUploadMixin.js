@@ -23,13 +23,16 @@ export default {
   },
 
   methods: {
-    maxSizeFor(mime) {
+    maxSizeFor(
+      mime,
+      { inbox = this.inbox, privada = this.isOnPrivateNote } = {}
+    ) {
       // Use default/installation limit for private notes
-      if (this.isOnPrivateNote) {
+      if (privada) {
         return this.installationLimit;
       }
 
-      const channelType = this.inbox?.channel_type;
+      const channelType = inbox?.channel_type;
 
       if (!channelType || channelType === INBOX_TYPES.WEB) {
         return this.installationLimit;
@@ -37,7 +40,7 @@ export default {
 
       const channelLimit = getMaxUploadSizeByChannel({
         channelType,
-        medium: this.inbox?.medium, // e.g. 'sms' | 'whatsapp'
+        medium: inbox?.medium, // e.g. 'sms' | 'whatsapp'
         mime, // e.g. 'image/png'
       });
 
@@ -65,19 +68,22 @@ export default {
     onDirectFileUpload(file) {
       if (!file) return;
 
+      const { voz } = file;
       const mime = file.file?.type || file.type;
-      const maxSizeMB = this.maxSizeFor(mime);
+      const maxSizeMB = this.maxSizeFor(mime, voz?.destino?.limite);
 
       if (!checkFileSizeLimit(file, maxSizeMB)) {
         // #3328: a janela de marcar mostra o motivo nela mesma.
         if (file.troca) file.troca.falhar({ limite: maxSizeMB });
         else this.alertOverLimit(maxSizeMB);
+        if (voz) this.pararVoz(voz);
         return;
       }
 
-      // #3356: a conversa aberta agora, não a de quando a subida terminar.
-      const { visita } = this;
-      const conversaId = this.currentChat.id;
+      // #3356: a conversa (e o modo) de agora, não os de quando a subida terminar. A gravação
+      // da seta (#3367) já traz a conversa dela.
+      const { visita, effectiveReplyMode: modo } = this;
+      const conversaId = voz?.destino?.conversationId ?? this.currentChat.id;
       const upload = new DirectUpload(
         file.file,
         `/api/v1/accounts/${this.accountId}/conversations/${conversaId}/direct_uploads`,
@@ -96,10 +102,13 @@ export default {
       upload.create((error, blob) => {
         if (error && file.troca) {
           file.troca.falhar();
+        } else if (error && voz?.destino && !this.vozAindaAqui(voz)) {
+          this.vozNaoSaiu(voz);
         } else if (error) {
           useAlert(error);
+          if (voz) this.pararVoz(voz);
         } else {
-          this.attachFile({ file, blob, visita, conversaId });
+          this.attachFile({ file, blob, visita, conversaId, modo });
         }
       });
     },
@@ -107,13 +116,15 @@ export default {
     onIndirectFileUpload(file) {
       if (!file) return;
 
+      const { voz } = file;
       const mime = file.file?.type || file.type;
-      const maxSizeMB = this.maxSizeFor(mime);
+      const maxSizeMB = this.maxSizeFor(mime, voz?.destino?.limite);
 
       if (!checkFileSizeLimit(file, maxSizeMB)) {
         // #3328: a janela de marcar mostra o motivo nela mesma.
         if (file.troca) file.troca.falhar({ limite: maxSizeMB });
         else this.alertOverLimit(maxSizeMB);
+        if (voz) this.pararVoz(voz);
         return;
       }
 

@@ -75,7 +75,17 @@ Mudou em relação à proposta: ela pedia de novo só a última página. Isso n�
 
 - Uma leitura a mais por página da lista, pelo índice (`account_id`, `user_id`), de poucas linhas.
 - Para quem fixou, uma comparação a mais por conversa numa ordenação que já é feita por inteiro. Na ordenação padrão (última atividade) não há índice de ordem a perder. Na ordenação por data de criação há (`account_id`, `status`, `created_at`): quem fixou deixa de parar cedo nele e ordena tudo, como já acontece nas outras ordenações. O EXPLAIN mede as duas.
-- Não medido em produção. A consulta para medir numa conta grande, com e sem fixadas, está em [EXPLAIN.sql](EXPLAIN.sql). É só leitura e vai à Orquestração antes do merge.
+
+Medido em produção em 03/12/2026 com o [EXPLAIN.sql](EXPLAIN.sql), só leitura, em cerca de 6.500 conversas abertas:
+
+| Ordenação | Hoje | Com 5 fixadas | Com 200 fixadas |
+|---|---|---|---|
+| Última atividade (padrão) | 3,2 ms | 7,5 ms | 6,8 ms |
+| Data de criação | 0,1 ms | 7,1 ms | não medido |
+
+- É uma leitura só de cada consulta, com o banco aquecido (nada veio do disco). Serve para a ordem de grandeza: a diferença entre 5 e 200 fixadas está dentro da variação.
+- Quem não fixou nada continua com o tempo de hoje. Na data de criação, quem fixou deixa de aproveitar o índice, como previsto.
+- A medição cobre a ordenação. A leitura das fixadas da pessoa não foi medida, porque a tabela ainda não existe em produção.
 
 ### Arquivos do Chatwoot tocados
 

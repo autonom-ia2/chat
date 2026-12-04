@@ -32,7 +32,7 @@ class Api::V1::Accounts::Autonomia::InviteConnectionsController < Api::V1::Accou
       status: status,
       connected: status == 'connected',
       phone: remote.dig('me', 'id').to_s.split('@').first.presence || session,
-      qr: (safe_qr(client, session) unless status == 'connected' || connector_off?),
+      qr: (safe_qr(client, session) if status == 'awaiting_scan'),
       inbox: inbox_payload(@inbox),
       **(status == 'connected' ? Waha::Conexoes::PorQuemGerencia.new(@inbox, client: client).conectou!(remote) : {})
     }
@@ -40,7 +40,8 @@ class Api::V1::Accounts::Autonomia::InviteConnectionsController < Api::V1::Accou
 
   def reconnect
     # #3326: o mesmo caminho de quem gerencia, que também liga a sessão parada (antes o convidado esperava sem fim).
-    Waha::Conexoes::PorQuemGerencia.new(@inbox).reconectar!(Current.user)
+    sem_ver = ActiveModel::Type::Boolean.new.cast(params[:only_if_out]) || false
+    Waha::Conexoes::PorQuemGerencia.new(@inbox).reconectar!(Current.user, sem_ver: sem_ver)
     render json: { status: 'connecting' }
   rescue Waha::Client::Error, Waha::Conexoes::Conector::NaoConfirmado => e
     Rails.logger.error("[Waha] invited reconnect failed for inbox #{@inbox.id}: #{e.message}")

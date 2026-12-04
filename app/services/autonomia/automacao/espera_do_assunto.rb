@@ -20,7 +20,7 @@ module Autonomia::Automacao::EsperaDoAssunto
   def ate(conversa)
     return unless conversa.is_a?(::Conversation) && ::Crm::Subjects.ligado?(conversa)
 
-    mensagem = conversa.messages.incoming.reorder(id: :desc).first
+    mensagem = conversa.messages.sem_importadas.incoming.reorder(id: :desc).first
     return if mensagem.nil? || ::Crm::Subjects::Marco.decidido_ate?(conversa.id, mensagem.id)
 
     limite = mensagem.created_at + TETO

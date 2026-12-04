@@ -52,9 +52,14 @@ const now = ref(Date.now());
 // Desde quando a tela está em "Preparando" ou "Conectando". Uma sessão que perdeu a internet não sai disso sozinha.
 const CONNECTING_LIMIT = 90 * 1000;
 const connectingSince = ref(0);
+// O QR Code muda sozinho: pareando, a cada 3 s. Nos outros estados, a cada 12 s.
+const POLL_MS = 3000;
+const SLOW_POLL_TICKS = 4;
 let timer = null;
 let clock = null;
 let left = false;
+let ticks = 0;
+let pending = 0;
 
 const connected = computed(() => status.value === 'connected');
 // FAILED (rodada de QR esgotada) e STOPPED (sessão desligada): não chega QR
@@ -129,10 +134,20 @@ const stopPolling = () => {
   if (timer) clearInterval(timer);
   timer = null;
 };
+// Cada consulta prende uma linha do servidor enquanto o motor não responde: nunca duas ao mesmo tempo. Com a aba escondida, só
+// pareando e devagar: o tempo que resta depende de ver cada QR Code, e cada um dura pelo menos 20 s.
+const tick = () => {
+  ticks += 1;
+  if (pending) return;
+  const pairing = ['awaiting_scan', 'connecting'].includes(status.value);
+  if (document.hidden && !pairing) return;
+  const fast = pairing && !document.hidden;
+  // eslint-disable-next-line no-use-before-define
+  if (fast || ticks % SLOW_POLL_TICKS === 0) poll();
+};
 // A resposta de um pedido pode chegar depois de a pessoa sair da tela.
 const startPolling = () => {
-  // eslint-disable-next-line no-use-before-define
-  if (!timer && !left) timer = setInterval(poll, 3000);
+  if (!timer && !left) timer = setInterval(tick, POLL_MS);
 };
 
 // Só a resposta da consulta mais recente vale: uma consulta disparada antes do
@@ -151,6 +166,9 @@ const readAnswer = data => {
   phone.value = data.phone;
   inboxPhone.value = data.inbox_phone;
   wrongPhone.value = Boolean(data.wrong_phone);
+  // Voltou a ver a caixa: o aviso de que o pedido falhou já não vale.
+  if (noAnswer.value && data.status !== 'unknown')
+    reconnectFailed.value = false;
   noAnswer.value = data.status === 'unknown';
   if (isExpired.value || data.status === 'awaiting_scan') {
     wasOut.value = true;
@@ -161,6 +179,7 @@ const readAnswer = data => {
 const poll = async () => {
   latestRequest += 1;
   const request = latestRequest;
+  pending += 1;
   try {
     const { data } = await api.connection(props.inbox.id);
     if (request !== latestRequest) return;
@@ -180,23 +199,30 @@ const poll = async () => {
     if (request !== latestRequest) return;
     status.value = 'unknown';
     noAnswer.value = true;
+  } finally {
+    pending -= 1;
   }
 };
 
 const reconnect = async () => {
+  // Sem ver o estado, a caixa pode estar boa: o servidor confere antes e não desfaz o login dela.
+  const opcoes = noAnswer.value ? [{ onlyIfOut: true }] : [];
   isReconnecting.value = true;
   reconnectFailed.value = false;
   latestRequest += 1;
   try {
-    await api.reconnect(props.inbox.id);
+    await api.reconnect(props.inbox.id, ...opcoes);
+    noAnswer.value = false;
     setStatus('connecting');
     connectingSince.value = Date.now();
     wrongPhone.value = false;
     resetQr();
     startPolling();
     await poll();
-  } catch {
-    reconnectFailed.value = true;
+  } catch (error) {
+    // Ao membro, o servidor recusa a caixa que já está conectada: é só mostrar.
+    if (error?.response?.data?.error === 'already_connected') await poll();
+    else reconnectFailed.value = true;
   } finally {
     isReconnecting.value = false;
   }
@@ -433,9 +459,22 @@ onBeforeUnmount(() => {
         <p class="mb-0 text-base font-medium text-n-slate-12">
           {{ t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.SEM_RESPOSTA') }}
         </p>
-        <p class="max-w-md mb-0 text-sm text-n-slate-12">
+        <p
+          v-if="reconnectFailed"
+          role="alert"
+          class="max-w-md mb-0 text-sm font-medium text-n-ruby-11"
+        >
+          {{ t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.NAO_DEU') }}
+        </p>
+        <p v-else class="max-w-md mb-0 text-sm text-n-slate-12">
           {{ t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.SEM_RESPOSTA_AJUDA') }}
         </p>
+        <NextButton
+          :is-loading="isReconnecting"
+          class="min-h-11"
+          :label="t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.MOSTRAR_QR')"
+          @click="reconnect"
+        />
       </div>
 
       <div

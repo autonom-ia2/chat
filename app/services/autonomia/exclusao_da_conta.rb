@@ -223,6 +223,8 @@ class Autonomia::ExclusaoDaConta # rubocop:disable Metrics/ClassLength
     ['AccountEmailOauthApp', :por_conta],
     # Períodos de conexão da caixa WAHA (#3326): ninguém aponta para eles por chave estrangeira.
     ['Waha::Conexao', :por_conta],
+    # Conversas trazidas do período desconectado (#3326): idem.
+    ['Waha::Trazida', :por_conta],
     # Conversas fixadas por pessoa (#3363): ninguém aponta para elas.
     ['ConversaFixada', :por_conta],
     # Marca e etiquetas.

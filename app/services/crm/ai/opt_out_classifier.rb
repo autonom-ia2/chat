@@ -77,7 +77,7 @@ class Crm::Ai::OptOutClassifier
   end
 
   def previous_outgoing
-    @message.conversation.messages.outgoing.where(private: false, id: ...@message.id).reorder(id: :desc).pick(:content)
+    @message.conversation.messages.sem_importadas.outgoing.where(private: false, id: ...@message.id).reorder(id: :desc).pick(:content)
   end
 
   def parse(text)

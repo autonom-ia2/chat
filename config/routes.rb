@@ -1406,6 +1406,12 @@ Rails.application.routes.draw do
               get :connection
               get :status
               post :reconnect
+              # #3326: trazer as conversas do período desconectado. As duas últimas são do conector.
+              get :trazida, to: 'waha_trazidas#show'
+              post :trazida, to: 'waha_trazidas#create'
+              post 'trazida/continuar', to: 'waha_trazidas#continuar'
+              post 'trazidas/:id/mensagens', to: 'waha_trazidas_do_conector#mensagens'
+              post 'trazidas/:id/fim', to: 'waha_trazidas_do_conector#fim'
             end
           end
           # #3326: o membro da caixa reconecta o WhatsApp dela.

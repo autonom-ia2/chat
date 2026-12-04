@@ -92,7 +92,7 @@ class Crm::Ai::RelerMidiaPendenteJob < ApplicationJob
   def candidatas(account, cursor)
     caixas = Crm::InboxSetting.where(account_id: account.id, crm_enabled: true).select(:inbox_id)
     janela = (Crm::Ai::FalhaDaMidia::JANELA_DE_RELEITURA + MARGEM).ago..CARENCIA.ago
-    escopo = account.messages.incoming.where(private: false, inbox_id: caixas, created_at: janela)
+    escopo = account.messages.sem_importadas.incoming.where(private: false, inbox_id: caixas, created_at: janela)
                     .reorder(created_at: :desc, id: :desc)
     cursor ? escopo.where('(messages.created_at, messages.id) < (?, ?)', *cursor) : escopo
   end

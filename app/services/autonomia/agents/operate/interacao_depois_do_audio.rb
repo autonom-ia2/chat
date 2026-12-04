@@ -105,7 +105,7 @@ class Autonomia::Agents::Operate::InteracaoDepoisDoAudio
   end
 
   def turno_superado?
-    return true if @conversation.messages.incoming.exists?(['id > ?', @ancora.id])
+    return true if @conversation.messages.sem_importadas.incoming.exists?(['id > ?', @ancora.id])
 
     deste_turno = @ancora.content_attributes.to_h[RESPOSTA].to_s
     @conversation.messages.outgoing.where(sender_type: 'AgentBot', sender_id: @ancora.sender_id).where('id > ?', @ancora.id)

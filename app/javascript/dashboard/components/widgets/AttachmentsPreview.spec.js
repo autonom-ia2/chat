@@ -37,6 +37,16 @@ describe('AttachmentsPreview', () => {
     expect(previa.findAll('button')).toHaveLength(4);
   });
 
+  it('mostra o áudio que ficou sem o gravador aberto, e o x o tira (#3367)', async () => {
+    const guardado = { ...AUDIO, semGravador: true };
+    const previa = mount(AttachmentsPreview, {
+      props: { attachments: [PDF, guardado] },
+    });
+    expect(previa.text()).toContain('audio.ogg');
+    await previa.findAll('button')[1].trigger('click');
+    expect(previa.emitted('removeAttachment')).toEqual([[[PDF]]]);
+  });
+
   it('o x tira só aquele anexo e mantém o áudio', async () => {
     const previa = mount(AttachmentsPreview, { props: { attachments: TODOS } });
     await previa.findAll('button')[1].trigger('click');

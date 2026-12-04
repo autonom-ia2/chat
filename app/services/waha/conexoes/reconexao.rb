@@ -38,7 +38,7 @@ class Waha::Conexoes::Reconexao
 
   # O segundo membro que pede enquanto o primeiro reconecta acompanha o mesmo pedido.
   def pedir!(user)
-    remota = ler_sessao
+    remota = ler_sessao(**Waha::Client::LIMITE_DA_SESSAO)
     recusar!('already_connected') if conectada?(remota) && !Waha::Conexao.conector_desligado?(@inbox.id)
     com_trava { comecar!(user, remota['status']) if pode_comecar?(remota['status']) }
   rescue Waha::Client::Error, Waha::Conexoes::Conector::NaoConfirmado => e
@@ -133,8 +133,8 @@ class Waha::Conexoes::Reconexao
     @pedido.numero_errado!
   end
 
-  def ler_sessao
-    @client.get_session(@sessao).to_h
+  def ler_sessao(**limite)
+    @client.get_session(@sessao, **limite).to_h
   end
 
   def conectada?(remota)

@@ -118,19 +118,8 @@ class ReconnectService {
     }
   };
 
-  setConversationLastMessageId = async () => {
-    const { conversation_id: conversationId } =
-      this.router.currentRoute.value.params;
-    if (conversationId) {
-      await this.store.dispatch('setConversationLastMessageId', {
-        conversationId: Number(conversationId),
-      });
-    }
-  };
-
   onDisconnect = () => {
     this.disconnectTime = new Date();
-    this.setConversationLastMessageId();
   };
 
   onReconnect = async () => {
