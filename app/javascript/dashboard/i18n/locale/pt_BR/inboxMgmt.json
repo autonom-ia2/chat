@@ -952,7 +952,8 @@
       "REMOVED_TITLE": "O WhatsApp desconectou este aparelho",
       "REMOVED_HELP": "O WhatsApp encerrou a conexão do WhatsApp API deste número. Gere um novo QR Code e leia com o celular desse número. Até reconectar, respostas depois de 24 horas precisam de mensagem aprovada, como antes. A caixa oficial continua funcionando normalmente.",
       "CONNECTED_HELP": "Conectado ao {phone}. É o mesmo número da caixa oficial.",
-      "WRONG_NUMBER": "O celular conectado ({phone}) não é o número desta caixa. Desconecte e conecte o celular certo.",
+      "WRONG_NUMBER": "O celular conectado ({phone}) não é o número desta caixa. Pegue o celular do número da caixa e toque no botão abaixo.",
+      "CONNECT_RIGHT_PHONE": "Conectar o celular certo",
       "DISCONNECT": "Desconectar WhatsApp API",
       "CAPPING": {
         "NEAR": "O WhatsApp avisou que este número está perto do limite de conversas novas ({used} de {total}). O envio pelo WhatsApp API já ficou mais lento sozinho. O ciclo acaba em {end}.",
@@ -1105,8 +1106,15 @@
         "WRONG_NUMBER_TITLE": "Este é outro celular"
       },
       "LOADING": "Carregando o WhatsApp API",
-      "LOAD_ERROR": "Não foi possível abrir esta aba agora.",
-      "RETRY": "Tentar de novo",
+      "LOAD_ERROR": "Não foi possível abrir o WhatsApp API agora.",
+      "LOAD_RETRYING": "Você não precisa fazer nada: a tela tenta de novo sozinha.",
+      "ENGINE_DOWN": "O WhatsApp API não está respondendo agora.",
+      "ENGINE_DOWN_QR": "Deixe esta tela aberta e o celular por perto: o QR Code aparece aqui sozinho quando ele voltar.",
+      "ENGINE_DOWN_RESUME": "Deixe esta tela aberta: a conexão volta sozinha quando ele responder.",
+      "RETRYING_NOTE": "Tentando de novo a cada poucos segundos.",
+      "HELP_AFTER_WAIT": "Se quiser falar com a gente, toque em Ajuda, no menu, e diga o nome da caixa: {caixa}.",
+      "OFFICIAL_KEEPS_WORKING": "Enquanto isso, suas conversas continuam chegando pela caixa oficial.",
+      "RETRY": "Tentar agora",
       "MORE": {
         "TITLE": "Outras ações"
       },

@@ -951,7 +951,8 @@
       "REMOVED_TITLE": "WhatsApp disconnected this device",
       "REMOVED_HELP": "WhatsApp closed the WhatsApp API connection of this number. Generate a new QR code and scan it with the phone of this number. Until you reconnect, replies after 24 hours need an approved message, as before. The official inbox keeps working normally.",
       "CONNECTED_HELP": "Connected to {phone}. Same number as the official inbox.",
-      "WRONG_NUMBER": "The connected phone ({phone}) is not this inbox's number. Disconnect and connect the right phone.",
+      "WRONG_NUMBER": "The connected phone ({phone}) is not this inbox's number. Take the phone of this inbox's number and tap the button below.",
+      "CONNECT_RIGHT_PHONE": "Connect the right phone",
       "DISCONNECT": "Disconnect WhatsApp API",
       "CAPPING": {
         "NEAR": "WhatsApp warned that this number is close to the limit of new conversations ({used} of {total}). Sending through WhatsApp API slowed down by itself. The cycle ends on {end}.",
@@ -1104,8 +1105,15 @@
         "WRONG_NUMBER_TITLE": "This is another phone"
       },
       "LOADING": "Loading WhatsApp API",
-      "LOAD_ERROR": "Could not open this tab right now.",
-      "RETRY": "Try again",
+      "LOAD_ERROR": "Could not open WhatsApp API right now.",
+      "LOAD_RETRYING": "You do not need to do anything: the page tries again on its own.",
+      "ENGINE_DOWN": "WhatsApp API is not answering right now.",
+      "ENGINE_DOWN_QR": "Keep this page open and the phone nearby: the QR code shows up here on its own when it is back.",
+      "ENGINE_DOWN_RESUME": "Keep this page open: the connection comes back on its own when it answers.",
+      "RETRYING_NOTE": "Trying again every few seconds.",
+      "HELP_AFTER_WAIT": "If you want to talk to us, tap Help in the menu and tell us the inbox name: {caixa}.",
+      "OFFICIAL_KEEPS_WORKING": "Meanwhile, your conversations keep arriving through the official inbox.",
+      "RETRY": "Try now",
       "MORE": {
         "TITLE": "Other actions"
       },
