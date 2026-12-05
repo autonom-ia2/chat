@@ -625,6 +625,20 @@ RSpec.describe 'WAHA inboxes API', type: :request do
         expect(motor.chamadas).not_to include(:create_session)
       end
 
+      # #3407 E5 e E8: o refazer usa o nome de sessão gravado na caixa, seja um fixo, um número de outro país ou um nome que não é número.
+      %w[loja-centro 551135551234 351912345678].each do |sessao|
+        context "with the session #{sessao}" do
+          let(:numero) { sessao }
+          let(:caixa) { caixa_waha(account, numero: sessao) }
+
+          it 'refaz a mesma caixa e traz o QR Code' do
+            expect { expect(reconnect).to eq('status' => 'connecting') }.not_to change(Inbox, :count)
+            expect(connection).to include('status' => 'awaiting_scan', 'qr' => "qr-de-#{sessao}")
+            expect(conector).to include('session' => sessao, 'enabled' => true)
+          end
+        end
+      end
+
       it 'falha ao refazer: a caixa fica como estava, e a tela diz para tentar de novo' do
         caixa.channel.update!(webhook_url: 'https://antigo.example/webhooks', additional_attributes: atributos.except('app_id'))
         antes = caixa.channel.reload.slice(:webhook_url, :additional_attributes)

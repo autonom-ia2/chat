@@ -291,6 +291,27 @@ RSpec.describe Waha::InboxProvisioner do
       end
     end
 
+    # #3407 E8: celular ou fixo, do Brasil ou de outro país. A tela manda o número com "+", e a sessão nasce só com os dígitos.
+    %w[551135551234 351912345678 14155552671].each do |numero|
+      it "creates the inbox for #{numero}" do
+        result = described_class.new(account: account, phone: "+#{numero}", api_access_token: 'account-token', client: client,
+                                     config: config).perform
+
+        expect(result.session).to eq(numero)
+        expect(channel_attrs(result.inbox)).to include('session' => numero)
+        expect(client).to have_received(:create_session).with(numero, hash_including(start: true))
+      end
+    end
+
+    %w[551187654321 11987654321 5508001234567].each do |numero|
+      it "refuses #{numero} before touching the engine" do
+        expect do
+          described_class.new(account: account, phone: numero, api_access_token: 'account-token', client: client, config: config).perform
+        end.to raise_error(described_class::Error, 'invalid_phone')
+        expect(client).not_to have_received(:create_session)
+      end
+    end
+
     it 'creates the WAHA inbox locked to a single conversation' do
       result = described_class.new(
         account: account,
@@ -451,6 +472,20 @@ RSpec.describe Waha::InboxProvisioner do
 
         expect(assigner).to have_received(:release!).with('5511999999999')
         expect(log).not_to include('senha-9')
+      end
+    end
+  end
+
+  describe '.valid_phone?' do
+    it 'aceita celular e fixo do Brasil e números de outros países (#3407)' do
+      %w[5511987654321 551135551234 14155552671 351912345678 525512345678 5491123456789].each do |numero|
+        expect(described_class.valid_phone?(numero)).to be(true), numero
+      end
+    end
+
+    it 'recusa o celular antigo sem o nono dígito, o número sem o código do país, o 0800 e o que não é só dígito' do
+      ['551187654321', '551170001234', '11987654321', '5508001234567', '+5511987654321', 'loja-centro', '', nil].each do |numero|
+        expect(described_class.valid_phone?(numero)).to be(false), numero.inspect
       end
     end
   end

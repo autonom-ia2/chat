@@ -84,6 +84,12 @@ describe WhatsappHybrid::SameNumberInboxes do
       expect(described_class.canonical('5511953334444')).to eq('5511953334444')
     end
 
+    # #3407: a caixa WAHA pode ser de um fixo. Ele não vira o mesmo número que um celular com os mesmos oito dígitos.
+    it 'keeps a Brazilian landline apart from the mobile with the same last digits' do
+      expect(described_class.canonical('551135551234')).to eq('551135551234')
+      expect(described_class.canonical('5511935551234')).not_to eq(described_class.canonical('551135551234'))
+    end
+
     it 'keeps numbers outside Brazil as they are' do
       expect(described_class.canonical('+1 (415) 955-0123')).to eq('14159550123')
     end
