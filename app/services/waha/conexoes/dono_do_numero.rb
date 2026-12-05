@@ -4,9 +4,10 @@
 #
 # - `:livre`: a sessão não tem conector.
 # - `:sobra`: só conectores deste painel cuja caixa não existe mais. Ninguém mais usa o número, e ele é reaproveitado sozinho.
+#   Só é sobra o que se prova morto: o conector diz de qual caixa é, e a conta dele bate com a da caixa.
 # - `:esta_conta`: o conector é de outra caixa viva desta conta (`caixa` diz qual).
 # - `:outra_conta`: o conector é de uma caixa viva de outra conta deste painel.
-# - `:fora`: o conector é de outro sistema, ou a sessão é do WhatsApp Híbrido.
+# - `:fora`: o conector é de outro sistema, não diz de qual caixa é, ou a sessão é do WhatsApp Híbrido.
 class Waha::Conexoes::DonoDoNumero
   Dono = Struct.new(:caso, :caixa)
 
@@ -22,7 +23,7 @@ class Waha::Conexoes::DonoDoNumero
 
     conectores = conectores(apps)
     return Dono.new(:livre) if conectores.empty?
-    return Dono.new(:fora) unless conectores.all? { |app| deste_painel?(app) }
+    return Dono.new(:fora) unless conectores.all? { |app| deste_painel?(app) && identificado?(app) }
 
     pelas_caixas(conectores.filter_map { |app| caixa_viva(app) }.uniq - [menos])
   end
@@ -43,6 +44,15 @@ class Waha::Conexoes::DonoDoNumero
   def deste_painel?(app)
     base = @config.chatwoot_base_url.to_s.strip.chomp('/')
     base.present? && app['config'].to_h['url'].to_s.strip.chomp('/') == base
+  end
+
+  # Conector que não diz de qual caixa é, ou cuja conta não bate com a da caixa, pode ser de uma caixa viva: nunca é sobra.
+  def identificado?(app)
+    config = app['config'].to_h
+    return false if config['inboxIdentifier'].blank? && config['inboxId'].blank?
+
+    caixa = caixa_viva(app)
+    caixa.nil? || config['accountId'].blank? || config['accountId'].to_s == caixa.account_id.to_s
   end
 
   # O identificador é único da caixa; sem ele, a conta e o id dela.

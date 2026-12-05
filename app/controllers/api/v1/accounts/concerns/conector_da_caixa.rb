@@ -25,13 +25,15 @@ module Api::V1::Accounts::Concerns::ConectorDaCaixa
     key = "waha:conexoes:sessao_conferida:#{@inbox.id}:#{@inbox.channel.additional_attributes['session']}"
     return if Rails.cache.read(key)
 
-    Waha::Conexoes::SemResposta.consultar(:conectores) do
-      Waha::Conexoes::SessaoDaCaixa.new(@inbox.channel, client: Waha::Client.new).conferir!
-    end
+    client = Waha::Client.new
+    sessao = Waha::Conexoes::SessaoDaCaixa.new(@inbox.channel, client: client)
+    Waha::Conexoes::SemResposta.consultar(:conectores) { sessao.conferir! }
+    # #3407 frente D: de pé, a sobra parece conectada sem levar mensagem a lugar nenhum. A tela a reaproveita ao abrir.
+    Waha::Conexoes::PorQuemGerencia.new(@inbox, client: client).reconectar!(current_user) if sessao.sobra?
     Rails.cache.write(key, true, expires_in: SESSION_CHECK_TTL)
   rescue Waha::Conexoes::SessaoDaCaixa::NaoConfere => e
     render_without_connection('blocked', motivo_da_recusa(e).merge(ajuda_pedida(e)))
-  rescue Waha::Client::Error
+  rescue Waha::Client::Error, Waha::Conexoes::Conector::NaoConfirmado
     render_without_connection('unknown')
   end
 

@@ -39,6 +39,15 @@ RSpec.describe Waha::LimparCaixaApagadaJob do
     expect(client).not_to have_received(:delete_session)
   end
 
+  it 'leaves everything when the inbox still exists (the delete was rolled back)' do
+    create(:channel_api, account: account, identifier: identifier, additional_attributes: atributos)
+
+    described_class.perform_now(account.id, identifier, atributos)
+
+    expect(client).not_to have_received(:delete_app)
+    expect(client).not_to have_received(:delete_session)
+  end
+
   it 'tries again later while the engine does not answer' do
     allow(client).to receive(:list_apps).and_raise(Waha::Client::Error.new('timeout', status: nil))
 

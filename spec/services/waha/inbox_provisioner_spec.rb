@@ -105,26 +105,35 @@ RSpec.describe Waha::InboxProvisioner do
       end
 
       # #3407 frente D: o conector deste painel cuja caixa não existe mais é sobra, de qualquer conta. Ninguém mais usa o número.
-      {
-        'the connector of a deleted inbox of another account' => -> { [chatwoot_app(account_id: account.id + 1)] },
-        'a connector of this panel without accountId' => -> { [chatwoot_app.merge('config' => { 'url' => 'https://chatwoot.example' })] }
-      }.each do |kind, apps|
-        it "reuses a session with #{kind}" do
-          allow(client).to receive(:list_apps).and_return(instance_exec(&apps))
+      def conector_morto(account_id)
+        chatwoot_app(account_id: account_id).deep_merge('config' => { 'inboxId' => 0, 'inboxIdentifier' => 'apagada' })
+      end
 
-          result = provisioner.perform
+      it 'recreates the leftover of a deleted inbox of another account: the WhatsApp logged in there never reaches this account' do
+        allow(client).to receive(:get_session).and_return({ 'status' => 'WORKING', 'me' => { 'id' => '5511999999999@c.us' } })
+        allow(client).to receive(:list_apps).and_return([conector_morto(account.id + 1)])
 
-          expect(client).not_to have_received(:create_session)
-          expect(client).to have_received(:update_session)
-            .with('5511999999999', config: anything, apps: contain_exactly(hash_including(id: result.app_id), anything))
-        end
+        result = provisioner.perform
+
+        expect(client).to have_received(:delete_session).with('5511999999999').ordered
+        expect(client).to have_received(:create_session)
+          .with('5511999999999', start: true, config: anything, apps: contain_exactly(hash_including(id: result.app_id), anything)).ordered
+        expect(client).not_to have_received(:update_session)
       end
 
       {
         'phone_in_use_outside' => {
           'no apps, waiting for the QR (personal number)' => [{ 'status' => 'SCAN_QR_CODE' }, -> { [] }],
           'no apps, stopped (personal number)' => [{ 'status' => 'STOPPED' }, -> { [] }],
-          'an app of another chat URL' => [{ 'status' => 'STOPPED' }, -> { [chatwoot_app(url: 'https://outro.example')] }]
+          'an app of another chat URL' => [{ 'status' => 'STOPPED' }, -> { [chatwoot_app(url: 'https://outro.example')] }],
+          'a connector of this panel that does not say which inbox it is' => [{ 'status' => 'WORKING' }, -> { [chatwoot_app(account_id: 0)] }],
+          'a connector of a live inbox whose account does not match' => [
+            { 'status' => 'WORKING' },
+            lambda {
+              viva = create(:channel_api, account: create(:account), additional_attributes: { 'provider' => 'waha', 'session' => 'antiga' })
+              [chatwoot_app(account_id: 0).deep_merge('config' => { 'inboxIdentifier' => viva.identifier })]
+            }
+          ]
         },
         'phone_in_another_account' => {
           'the connector of a live inbox of another account' => [
