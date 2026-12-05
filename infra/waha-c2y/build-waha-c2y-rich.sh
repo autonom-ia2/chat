@@ -20,8 +20,16 @@ set -euo pipefail
 # (off = base behaviour); reactions and edits go to the conversation of the target message;
 # waha_edit.timestamp (epoch seconds of the edit). The overlay is now ONE COPY layer (base + 1):
 # c2y-rich-4 had one COPY per file (130 layers), above the overlay2/moby limit of 125.
+# c2y-rich-6 (chat#2411): c2y-rich-5 ported to WAHA 2026.10.1 (built, only on a test engine).
+# c2y-rich-7 (chat#2411): c2y-rich-5 ported to WAHA 2026.11.1, same behaviour:
+# upstream afterMessageCreated kept next to the c2y hooks, @figuro -> @devlikeapro chatwoot-sdk, and two
+# upstream changes neutralised so the panel sees what it saw on 2026.9.2: markAsReadOnPhoneReply off by
+# default (#2385 turned it on), no group member tag in the message text (2026.10.1 added it) and a
+# status posted to a group never becomes a ChatWoot message (2026.11.1 flags it as isGroupStatus).
+# Mitigation until chat#3419: the five GOWS events 2026.10.1 turned into FAILED (TemporaryBan, ClientOutdated,
+# ConnectFailure, CATRefreshError, StreamReplaced) only log, as on 2026.9.2; LoggedOut stays FAILED.
 #
-# Overlays ONLY the changed dist files (JS + .map, and 2 locale YAML) of WAHA 2026.9.2 (commit 90ba445a) + patch onto an
+# Overlays ONLY the changed dist files (JS + .map, and 2 locale YAML) of WAHA 2026.11.1 (commit 985aa2de) + patch onto an
 # EXPLICIT base image (digest or image ID). The base is never pulled implicitly. It never pushes,
 # never deploys, never touches volumes or sessions. Files are read from images with
 # docker create + docker cp, so no amd64 code runs on the build host.
@@ -30,8 +38,8 @@ set -euo pipefail
 #   WAHA_C2Y_BASE=<repo@sha256:...|sha256:<image id>> ./build-waha-c2y-rich.sh [image-tag]
 # Optional:
 #   WAHA_C2Y_DIST_DIR    pre-built patched dist (skips the node builder); verified against the reviewed hashes
-#   WAHA_C2Y_PATCH       patch file for the builder (default: waha-2026.9.2-c2y-rich.patch next to this script)
-#   WAHA_C2Y_NODE_IMAGE  builder node image, must already be local (default node:24.11.0-bookworm-slim)
+#   WAHA_C2Y_PATCH       patch file for the builder (default: waha-2026.11.1-c2y-rich.patch next to this script)
+#   WAHA_C2Y_NODE_IMAGE  builder node image, must already be local (default node:24.22.2-bookworm-slim)
 #   WAHA_C2Y_BASE_SOURCE upstream reference of the base (e.g. repo@sha256:<digest>) when it was moved
 #                        with docker save/load and only the local image ID is left; recorded as a label
 #   WAHA_C2Y_OUT_DIR     write `docker save` of the final image + its sha256 there
@@ -41,18 +49,22 @@ IMAGE_TAG="${1:-autonomia-waha-c2y-rich:verify}"
 BASE_IMAGE="${WAHA_C2Y_BASE:-}"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DIST_DIR="${WAHA_C2Y_DIST_DIR:-}"
-PATCH_FILE="${WAHA_C2Y_PATCH:-$SCRIPT_DIR/waha-2026.9.2-c2y-rich.patch}"
-NODE_IMAGE="${WAHA_C2Y_NODE_IMAGE:-node:24.11.0-bookworm-slim}"
+PATCH_FILE="${WAHA_C2Y_PATCH:-$SCRIPT_DIR/waha-2026.11.1-c2y-rich.patch}"
+NODE_IMAGE="${WAHA_C2Y_NODE_IMAGE:-node:24.22.2-bookworm-slim}"
 BASE_SOURCE="${WAHA_C2Y_BASE_SOURCE:-$BASE_IMAGE}"
 OUT_DIR="${WAHA_C2Y_OUT_DIR:-}"
 SKIP_SMOKE="${WAHA_C2Y_SKIP_SMOKE:-0}"
-NODE_VERSION="v24.11.0"
+NODE_VERSION="v24.22.2"
 WAHA_REPO="https://github.com/devlikeapro/waha.git"
-WAHA_TAG="2026.9.2"
-WAHA_SHA="90ba445a0e765701c8910f0fac08176250c3e0fd"
-PATCH_ID="c2y-rich-5"
-ISSUE="chat#1709"
+WAHA_TAG="2026.11.1"
+WAHA_SHA="985aa2de9cadd2eb9320418b669da98ed69fba30"
+PATCH_ID="c2y-rich-7"
+# WAHA Plus is no longer a separate image ("Plus is now Core" since 2026.6, devlikeapro/waha README): the base is the
+# public devlikeapro/waha:gows-2026.11.1, pinned here. Any other base is refused.
+EXPECTED_BASE_DIGEST="sha256:21fe3a3be3f500764ab7705609ad045e147845726423e896a90f7ba4ca179b76"
+ISSUE="chat#2411"
 PLATFORM="linux/amd64"
+EXPECTED_STAGE_FILES=112
 SMOKE_KEY="c2y-rich-smoke-key-$$"
 
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/waha-c2y-rich.XXXXXX")"
@@ -76,32 +88,33 @@ for cmd in docker sha256sum awk; do command -v "$cmd" >/dev/null || fail "missin
 docker buildx version >/dev/null 2>&1 || fail "missing dependency: docker buildx" 2
 
 #
-# Reviewed hashes. BEFORE = WAHA 2026.9.2 unpatched dist, AFTER = with the patch.
-# Built with node v24.11.0 + yarn 4.17.1 + typescript 5.9.2 (yarn.lock of the tag).
+# Reviewed hashes. BEFORE = WAHA 2026.11.1 unpatched dist, AFTER = with the patch.
+# Built with node v24.22.2 + yarn 4.17.1 (yarn.lock of the tag, .nvmrc v24.22).
 # "NEW" = file must not exist in the base. Only .js entries have a .map next to them.
 #
 RUNTIME_FILES=$(cat <<'EOF'
-0c1ca1d721db466c34330ccd631f6f8c2c8f36d8fd4388cfa0dd113a3afaba7f d6db0b3a3769cac14af699e0f3267e0be9f187c7c426017ffb3e2d8c9b36a3c3 apps/app_sdk/waha/WAHASelf.js
+d15651b84a0f6e08fffbca4695520386eb786240d6d81985c273bd13b29b4f32 178a78caaf9621e567373ae426dc22295222d52d7dd218c4bcb7428dfc9bb104 apps/app_sdk/waha/WAHASelf.js
 f2b920a68164eb5d2f032acd4a0ca021a93e0da703576760e59ca6643183173c 22564b80589c93b93335985248c95e86196be9dd8c315799de7815e8be28ddd6 apps/chatwoot/api/chatwoot.webhook.controller.js
 b95bb1438a2f83d5e33cd018df36af7bb939747886e80ac6ddd98090946a2333 23b46b616cc0fdf70eac6aae78de63100fd9df0a517ddf920cf2987fa0241074 apps/chatwoot/app.module.js
 857bc73880a485eec6d78b7b8c1f831e20e855bca884a999a6172aeb9d34484d cd628a7297f254b09c4295f13b0408694573845a0c9f557b138e1b7e7ff3ae9b apps/chatwoot/client/Conversation.js
 760fc9256f4ca924ddc696538fe92418fe92837795d89b7ce7f89e81c4b54c80 256ee917d010879b8bacc91f37f613e80ab6b546856ecdbf06099e6b5bbc3e11 apps/chatwoot/consumers/QueueName.js
 7417b6f049b87482de35e14ac4c43aff187ffb28a291edb5aff865120b4ac04a 2df4403238e913cce70ae5a9baac272f021a84b06a8f4ed10dc790f347709d05 apps/chatwoot/consumers/inbox/message_created.js
 df508d28a37dd944295d16cb07068e634d7b6c990636dacf55adc92857d439f5 6cf293caae44cdb71312d70aaf60b349f4ace440fd9a6e69abc7a97b14185ebd apps/chatwoot/consumers/inbox/message_deleted.js
-63475a6e0ac4f714d815e6fd07c27bc8849c6eabda1001faa007098709c39f10 9555a6f64151051066333d3d4d9f0bd873875e0f195101f59121f7fdae0e742d apps/chatwoot/consumers/waha/base.js
+6ace757861ec9188c654e97c8b541372d843a2b188e854f932f1fd4288c3e223 dbd62dee86568dd71119b9c20764ef4cc79e38105e4bac1f552d2f19da24a40a apps/chatwoot/consumers/waha/base.js
 df4a6514754eeb5e851c9790c8a2aabe64470e963d55b7ca502d6cf020444ca0 bb02f2e999ffd7235151ac650b86ce603aed6e227c4cc416ec87c40e6ac2845e apps/chatwoot/consumers/waha/call.0.base.js
 e65fc6b87b7ab3c6ae5567f67274bc0ffb14d1b2256e6c0a68aff42de40614dc 577bdf04b578f86e8fc283cb8a877e191e6546f405b7904194dbf612f80541f7 apps/chatwoot/consumers/waha/call.accepted.js
 53202f31130b28d8be9a93467266216c9ca03e67158f52e9d0e114d4d02a3b34 d8402b23a20b2fb6b2beb0d144ac31b864589ed31123062ebc609e1972e3cf51 apps/chatwoot/consumers/waha/call.received.js
 73eab2dc7814bb6d31532f1921fd53e38122478666092d590d6c60a7620e1cbf f86576452e1ed56e84a765c93a57a07ac75500ea7ec8d42297b46cabb9adefb5 apps/chatwoot/consumers/waha/call.rejected.js
 894da6ec09c9072592f593f0003f89bd04f12e494b2f5694d0f16081088795fd 80d457e76c6f546e2ff2d67d8a22861fa990ccd07dac4a9913d6460c5f85972f apps/chatwoot/consumers/waha/message.ack.js
-92a084f4c0de30f514e19d964e145a9ad8d786e24dcbf3015205b03bcc5c4a19 7c67af5a56be64a4b3f00dd578df637fbe4216112c3c6009b4eba1186abb25d7 apps/chatwoot/consumers/waha/message.any.js
+d70909d870561c81acb6d591d58180822bf912cf9f08e5bb56c2f271aa2c3b8b 8ca520b1eac6777fb2a77542f364e819feaf069ea4d25ef80a663931b39e48ee apps/chatwoot/consumers/waha/message.any.js
 75ee22b32d54bc46b986cb220431ce72ffdd5b6f8a54090ea446d38d83c26d1c 5bbd368210b54fbdbc7e524b7b5e1daf1ba4824ec144380058be449cfc6bdd69 apps/chatwoot/consumers/waha/message.edited.js
 35cdb434a95bd70648b34116f950a70b1c752df53733a6632d2d2ed46b910361 5b0268cf251334d12524e9bc7a1ed8f895944660b94d63ce3bc6167b90352442 apps/chatwoot/consumers/waha/message.reaction.js
 608cf31ecff209302ae1b1c49b428ae42a364101ac4bb1008565593d5e3db8e5 6b19de72396fb11d9b66fe67bda7c682a85d36d80ac80674fecda9d97c8c4dda apps/chatwoot/consumers/waha/message.revoked.js
-d5e7a1f883f93134372ecf15ac174d696fb6f219a1a64ccc5c9fcf4eb82e30e7 9ff52d363cfd7b9537686022f04817f9fc74d8bdc5993d368e71169d8bedc741 apps/chatwoot/dto/config.dto.js
+108f5ce15e466f5d56daf5053b290306f43baad6c44c27aed1f31f3e3ea64277 5de5a24b1c0f7bad0d68fbffb017eec8e07706a42d61b8a8333fccf4e8bb27cf apps/chatwoot/di/DIContainer.js
+83e967379d6c8c93217f831d38f5f019b95734357c334742e186d4329bd3339f d2d9b259aced5b0f76cdb1247e626929261527bb8d5e59f320a576eb1d83dc80 apps/chatwoot/dto/config.dto.js
 f134da1e0d5a6153d997632876af48d038a4a2b0ee514129fdba101efe17d0ba 67856d5e3cbc58d1c0594ec2b7c8faed265ef9716dfb0f59ef939fbf28207dd1 apps/chatwoot/error/ChatWootErrorReporter.js
-e43003d4bcc2505181dd92970a24680caeaf73a936dba0df09909df075a57b1f 9a96b22cb65ab4b7af710043e3090b99bddedea6061a61193ed38620ae55bb78 apps/chatwoot/i18n/locales/en-US.yaml
-d0d325faf27759653d3b37bafd0cfd3d97884cde92a098941694a8e8648ed129 b551a5034b1639b72ee8280e6a3f3f2446d5962b938299a8bf13e030dbcf93a9 apps/chatwoot/i18n/locales/pt-BR.yaml
+721a474ab3c04f3dae951e46aeab0f9d80d68d3243b7b2400db36fa78adbb25e fb1e13e62a26680014d4e5d718270b4238085ec3c01de411dde452a34dd2574a apps/chatwoot/i18n/locales/en-US.yaml
+8417459d42b282b8cb1ae5c46931a6c9f33046e179bda8f67561b1296506f914 cb747ee66792dacc27a5a454d621b26c80319d7cbce8df13c3f94e68c38ea327 apps/chatwoot/i18n/locales/pt-BR.yaml
 9ac783284503d336cee683ea83d22439f2e0e49aef5b8a6c5282f6624c478383 857d2e1b4507ac3c231cefd9995efb9c450ee4fbfa03797bdeefcf2830cb6bcc apps/chatwoot/messages/to/chatwoot/AlbumMessage.js
 7faabd7d7dfe5b7c157e40ecc5f7dfba2bc8a6ee6f46ffa265086854ce1019c4 62d2e9b13681db5006070570e84da2a0024b215cbdfcd6164e4877e638b9b439 apps/chatwoot/messages/to/chatwoot/HasMediaWithNoMediaMessage.js
 a62b52ebf98d44d251877753a182e99206591360d562cd71cf406abb4d9e3e48 33f21efda666401dfebf6a1f07867d0c8624727da6a46f92da1cdc65b90ace7c apps/chatwoot/messages/to/chatwoot/LocationMessage.js
@@ -114,14 +127,15 @@ a0d42f54af317c7b9aea696aca9fa36b712849f64e63fbb29ee7f1697c95c020 6b4fdaa4de5cca5
 530102b3079f35cf7e1392ae1c431b01c67806344e7485751110c6c41f8b12ca 43e1b3d1dcd4e0484c084bbbb657586e7ecd152c937c9b91bd1a95689c7c66b5 apps/chatwoot/services/MessageStatusService.js
 7dfa8e5ffc32f5e6a0ab27db49e212c3aadeaf94b72129cec8f5a78e8af304c9 ecffa08a4a75320c66c1d9a6a3d202b52ce82bb30649cc23018e30eab4d6a141 apps/chatwoot/services/QueueManager.js
 bd742b80ff13766a79196bbf6c79e5831d44f0296e9a0eb3317e8442bd728cd2 2392ec7d292e6dcb33a70b1b99746e5b616657401854e5e0d6f9f202a2d8dfd5 apps/chatwoot/services/QueueRegistry.js
-3306556bf6dc16c386d3667c93133abf4dfce93e36c866aefc4b6042fe3b4691 41f86dd260a12e4c505db4b24704dac0781d1f7a7773a6eb29924fe51c33b592 core/engines/gows/session.gows.core.js
+6db98c602655ff6381d2fe44b687fad5b72643c851ac45a222ba32b5e89cff38 2707b7aee0e2015357a0834f141b2dfd5ecd56d1e0221da44271d55b6a2e4b2f core/engines/gows/session.gows.core.js
 c558d676f8652e20202b3bf0ab48a59b70312ee56081f53f7cf99ff5e819dc01 277f27742b222dcda412edc23e09b9278f2cb295bbdcbd6869c96e94c02d29d4 main.js
-894a2d40227e711aa76d8e9c5d758febd4f9f7dab016aaeb2aefd5b3fc0edc62 c8948de333f783cb6f0d7744cf497c0139d13b5e42b32c937390a0536065a327 structures/environment.dto.js
+894a2d40227e711aa76d8e9c5d758febd4f9f7dab016aaeb2aefd5b3fc0edc62 c58452c09a940bfc0b21752393950d3bbaf4badff8f2589693a1db273a8ca81f structures/environment.dto.js
 853308109c1a7dbbe4798c943bd578016d93bcb2f5a7727e3b18374bf749b97d 83be1f3d8b2f8194da698afd8d782969ec93575e1bb2777f2b999e8099ed5c52 utils/bull/BaseWorkerHost.js
-91859392794b5bfdfd633e7dce77a3749b0e8d8216d949493f15801ec2730e38 3be3290d8b4c7ebf199bb49c359642c41fc631e2ea4d6e556891d78ea91cf055 version.js
-NEW d9cb32f335bb638299ca8c10cd745848f0578e2e65490ffca4d25f37e3421dad apps/chatwoot/api/c2y.signature.js
+da2f270d1b5c0c5aa18d5ddde12698e2cd836cb300a98ca1f28a83d0eff8afa9 1c9f35865edc5dc3de6d207acc0d03bea383d051e892043d22b71d8e241ae9e5 version.js
+NEW 9356bc30ad025c88bf5fa86460bc6a290b277cf7d164465c8f1958caa96f03d1 apps/chatwoot/api/c2y.signature.js
 NEW c9440d517c67120480a4caf47d078fe4362693b093a7de856a3ac6201e809fc8 apps/chatwoot/api/rawbody.js
 NEW 5ad164eb05c7a0e202e3355077a8a95da00812459501931e6068aa0ee7bceaca apps/chatwoot/consumers/inbox/c2y_actions.js
+NEW 93f5e89c4d30d5bc0660b7dcabafd079aa1640940a444c3f2cd18efd1f9f3d8f apps/chatwoot/consumers/waha/c2y7.js
 NEW 4c1b15efeb1f810dec2fd54643f617237334e0134b34ba14c51a14c449b5f641 apps/chatwoot/consumers/waha/event.response.js
 NEW fd72feabdc6afbed81c9eed56ee70085971bc24522c22acfa92b69db0c63252f apps/chatwoot/consumers/waha/poll.vote.js
 NEW 650fda80ea27fe13817dfecef95691cbb781d79bf62109ba6b70e64c96357d83 apps/chatwoot/consumers/waha/view_once.unavailable.js
@@ -135,6 +149,7 @@ NEW fe861eb58082bf9a993a9ea9a83ff06a16a86066b83867e489630e99c32a458a apps/chatwo
 NEW 5a2d42b790708336f2547b63e49a0c10b3c534f54b1942cfac361a2b378d88f4 apps/chatwoot/messages/to/whatsapp/media.js
 NEW 640d45ab948407cabdb9d68337aa00ca61c1156cd9bbb23dc05dde4a8e8c2701 apps/chatwoot/messages/to/whatsapp/native.js
 NEW 11cbf501f3205f6e1e9e758afc9928f92b61a644875927297b5159e7e72d2622 core/engines/gows/c2y.viewonce.js
+NEW beab29bbaceb29d7e164a2b60630cdb152b49cc83c0b7083207ec1e6ddec8b14 core/engines/gows/c2y7.failed.js
 EOF
 )
 
@@ -166,6 +181,10 @@ docker image inspect "$BASE_IMAGE" >/dev/null 2>&1 ||
 base_platform="$(docker image inspect "$BASE_IMAGE" --format '{{.Os}}/{{.Architecture}}')"
 [[ "$base_platform" == "$PLATFORM" ]] || fail "base image platform is $base_platform, expected $PLATFORM" 3
 base_id="$(docker image inspect "$BASE_IMAGE" --format '{{.Id}}')"
+base_digests="$(docker image inspect "$BASE_IMAGE" --format '{{range .RepoDigests}}{{println .}}{{end}}')"
+if [[ "$base_id" != "$EXPECTED_BASE_DIGEST" ]] && ! grep -qxF "devlikeapro/waha@$EXPECTED_BASE_DIGEST" <<< "$base_digests"; then
+  fail "base is not devlikeapro/waha@$EXPECTED_BASE_DIGEST (gows-2026.11.1): id $base_id, digests: ${base_digests:-none}" 3
+fi
 # BuildKit can not use a bare image ID in FROM: pin a stable local tag to the same ID (kept, never pushed)
 BASE_LOCAL="autonomia-waha-c2y-base:${base_id#sha256:}"
 BASE_LOCAL="${BASE_LOCAL:0:43}"
@@ -175,7 +194,7 @@ patch_sha="none"
 [[ -f "$PATCH_FILE" ]] && patch_sha="$(sha "$PATCH_FILE")"
 
 #
-# 1. Base compatibility: the original JS in the base must be exactly the reviewed 2026.9.2 build
+# 1. Base compatibility: the original JS in the base must be exactly the reviewed 2026.11.1 build
 #
 echo "[1/5] Checking base $BASE_IMAGE ($base_id), no code executed"
 base_cid="$(new_container "$BASE_IMAGE")"
@@ -261,6 +280,8 @@ echo "      patched dist matches the reviewed hashes"
 # It adds and replaces files under /app/dist and removes nothing.
 stage_count="$(cd "$STAGE" && find . -type f | wc -l | tr -d ' ')"
 expected_count="$(while read -r _b _a file; do [[ -n "$file" ]] && with_map "$file"; done <<< "$RUNTIME_FILES" | wc -l | tr -d ' ')"
+# 57 entries = 55 JS (each with its .map) + 2 YAML -> 112 files
+[[ "$expected_count" == "$EXPECTED_STAGE_FILES" ]] || fail "hash table lists $expected_count files, expected $EXPECTED_STAGE_FILES" 5
 [[ "$stage_count" == "$expected_count" ]] || fail "stage has $stage_count files, expected $expected_count" 5
 echo "[3/5] Building overlay $IMAGE_TAG ($PLATFORM, no pull, $stage_count files in one layer)"
 {
@@ -326,7 +347,7 @@ else
   [[ "$ok" == "1" ]] || { printf '%s\n' "$logs" | tail -50 >&2; fail "WAHA did not answer /api/server/version" 6; }
   version="$(docker exec "$SMOKE" cat /tmp/version.json)"
   [[ "$version" == *"\"version\":\"$WAHA_TAG\""* ]] || fail "unexpected WAHA version: $version" 7
-  expected_ext='"autonomia":{"patch":"c2y-rich-5","rich_native":["options","location","contact","poll","link_button","event"],"list_reply":true,"poll_vote":true,"reactions":true,"edit":true,"media_as_media":true,"format":"c2y-1","event_response":true,"view_once_notice":true}'
+  expected_ext='"autonomia":{"patch":"c2y-rich-7","rich_native":["options","location","contact","poll","link_button","event"],"list_reply":true,"poll_vote":true,"reactions":true,"edit":true,"media_as_media":true,"format":"c2y-1","event_response":true,"view_once_notice":true}'
   [[ "$version" == *"$expected_ext"* ]] || fail "autonomia handshake missing in /api/server/version: $version" 7
   # Leak check: the api key and the header name must never reach the log
   if printf '%s\n' "$logs" | grep -qiE "x-api-key|$SMOKE_KEY"; then
