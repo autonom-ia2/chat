@@ -156,8 +156,7 @@ describe Waha::Conexoes::Conferencia do
     dez_minutos_depois
     travel(25.hours)
     conferir!
-    expect(fora.map { |inbox| aberta(inbox) }).to all(have_attributes(queda?: true, desde: nil, avisada_em: nil))
-    expect(Waha::Conexao.where(inbox: sem_sessao)).to be_empty
+    expect((fora + sem_sessao).map { |inbox| aberta(inbox) }).to all(have_attributes(queda?: true, desde: nil, avisada_em: nil))
     expect([avisos.count, emails.size]).to eq([0, 0])
 
     derrubar!
@@ -216,13 +215,32 @@ describe Waha::Conexoes::Conferencia do
     end
   end
 
-  it 'não mexe na caixa que ainda está sendo criada nem na que não está na lista do motor' do
+  it 'não mexe na caixa que ainda está sendo criada; a que não está na lista do motor fica fora (#3407)' do
     caixa.channel.update!(additional_attributes: caixa.channel.additional_attributes.merge(Waha::InboxProvisioner::PENDING_KEY => true))
-    create(:channel_api, account: account, additional_attributes: { 'provider' => 'waha', 'session' => '5511900000009' })
+    sem_sessao = create(:channel_api, account: account, additional_attributes: { 'provider' => 'waha', 'session' => '5511900000009' }).inbox
     caixa_waha(account, numero: '5511900000002')
     conferir!
 
-    expect(Waha::Conexao.count).to eq(1)
+    expect(Waha::Conexao.where(inbox: caixa)).to be_empty
+    expect(aberta(sem_sessao)).to have_attributes(conectada_em: nil, caiu_em: Time.current)
+  end
+
+  it 'a sessão que some do motor depois de vista conectada é queda, com aviso, como as outras (#3407)' do
+    conferir!
+    motor.apagar!(numero)
+    2.times { dez_minutos_depois }
+
+    expect(aberta(caixa)).to have_attributes(confirmada_em: Time.current, avisada_em: Time.current)
+    expect(avisos.map(&:user)).to contain_exactly(admin, membro)
+  end
+
+  it 'muitas sessões sumindo juntas contam como queda do servidor, sem aviso (#3407)' do
+    outras = (2..4).map { |fim| caixa_waha(account, numero: "551190000000#{fim}") }
+    conferir!
+    [caixa, *outras].each { |inbox| motor.apagar!(inbox.channel.additional_attributes['session']) }
+    2.times { dez_minutos_depois }
+
+    expect([avisos.count, emails.size]).to eq([0, 0])
   end
 
   it 'guarda que o número da caixa foi trocado, e esquece quando o certo volta' do
