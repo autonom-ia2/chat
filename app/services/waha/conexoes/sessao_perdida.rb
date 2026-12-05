@@ -1,6 +1,6 @@
 # A caixa cuja sessão não existe mais no motor (#3390). Desfazer o login e reiniciar respondem 404, e só fazer a sessão de novo
 # traz o QR Code. É o mesmo caminho da criação (Waha::InboxProvisioner), com a mesma caixa, as mesmas conversas e os mesmos ids.
-# Só acontece quando alguém que gerencia a caixa pede.
+# Só acontece quando alguém pede pela tela: quem gerencia a caixa, quem a recebeu por convite ou o membro que pode reconectar (#3407).
 #
 # Com outra caixa da conta na mesma sessão, não refaz: o motor só aceita um conector por sessão, e a outra pareceria conectada sem
 # receber nem enviar.

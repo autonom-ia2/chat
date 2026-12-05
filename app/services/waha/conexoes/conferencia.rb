@@ -8,7 +8,8 @@
 # A trava dura mais duas conferências depois da última vez que isso foi visto. Quem continuar fora segue o caminho normal. Quem
 # está fora há mais de uma hora não conta mais como reinício: para quem atende, é queda.
 #
-# Sessão que não está na lista do motor: nada, só a contagem no log. Reconectar não resolve esse caso.
+# Sessão que não está na lista do motor: nada, só a contagem no log. A faixa da lista mostra a caixa desconectada, e o botão da tela a
+# refaz (#3390, #3407); o aviso a quem gerencia fica para quando soubermos quantas são.
 class Waha::Conexoes::Conferencia
   CONECTADA = Waha::Conexoes::Reconexao::CONECTADA
   QUEDA_GERAL = 'waha:conexoes:queda_geral'.freeze

@@ -17,6 +17,9 @@ class Waha::Conexoes::Situacao
     # Conectou: a faixa some na hora, sem esperar a rotina.
     Waha::Conexao.aberta_da(@inbox).conectada! if estado == 'connected'
     resposta(estado, codigo: (qr if estado == 'awaiting_scan'), errado: estado != 'connected' && @pedido.numero_errado?)
+  rescue Waha::Client::NotFound
+    # A sessão não existe mais no motor (#3407): a caixa está desconectada, e o botão a refaz (Waha::Conexoes::Reconexao#pedir!).
+    resposta('disconnected').merge(session_missing: true)
   rescue Waha::Client::Error
     resposta('unknown')
   end
