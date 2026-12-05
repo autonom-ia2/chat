@@ -15,8 +15,7 @@ class Waha::Conexoes::PorQuemGerencia
   # `sem_ver`: a tela não conseguia ver o estado da caixa (#3390), e ela pode estar boa. De pé, nada é pedido. Fora, só reinicia: logo
   # depois de o motor voltar, a caixa boa ainda aparece parada, e reiniciar mantém o login. Sem login, ela volta com o QR Code.
   # Sem resposta do motor, nada é pedido a ele. A conferência vem antes de tudo, e a recusa não mexe no pedido do membro em andamento.
-  # `refazer`: a sessão que não existe mais no motor é feita de novo (#3390). Só para quem gerencia caixas. Para o convidado, a tela
-  # diz para pedir ajuda.
+  # `refazer`: a sessão que não existe mais no motor é feita de novo (#3390); para o convidado também, desde a #3407.
   def reconectar!(user, sem_ver: false, refazer: false)
     Waha::Conexoes::SessaoDaCaixa.new(@inbox.channel, client: @client).conferir!
     return Waha::Conexao.esquecer_estado(@inbox.id) if sem_ver && de_pe?

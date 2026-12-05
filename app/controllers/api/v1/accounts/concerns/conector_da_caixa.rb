@@ -6,8 +6,19 @@
 module Api::V1::Accounts::Concerns::ConectorDaCaixa
   # A tela consulta a cada 3 segundos: a sessão já conferida não é perguntada de novo ao motor a cada vez.
   SESSION_CHECK_TTL = 10.minutes
+  # A sessão que não existe mais no motor (#3390, #3407): é a caixa desconectada, e o botão a refaz. `session_missing` faz a tela pedir
+  # com `only_if_out`: se a sessão voltou enquanto isso, o login dela fica.
+  NO_SESSION = { 'status' => 'STOPPED' }.freeze
 
   private
+
+  def safe_session(client, session, missing: NO_SESSION)
+    Waha::Conexoes::SemResposta.estado(client, session)
+  rescue Waha::Client::NotFound
+    missing
+  rescue Waha::Client::Error
+    {}
+  end
 
   # #3349: a configuração da caixa é conferida antes de a tela mostrar a conexão. Sem resposta do motor, ela diz que não deu para ver.
   def check_waha_session
