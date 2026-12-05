@@ -43,13 +43,28 @@ RSpec.describe 'Conexão da caixa recebida por convite', type: :request do
     end
   end
 
-  it 'não refaz a sessão que não existe mais no motor: a tela diz para pedir ajuda (#3390)' do
-    motor.apagar!(numero)
+  describe 'sessão que não existe mais no motor (#3407)' do
+    let!(:admin) { create(:user, account: account, role: :administrator) }
+
+    before { motor.apagar!(numero) }
 
     [nil, { only_if_out: true }].each do |params|
-      expect(chamar(:post, :reconnect, params: params)).to eq('error' => 'connector_mismatch')
+      it "a tela mostra a caixa desconectada, e o botão traz o QR Code da mesma caixa (#{params || 'botão comum'})" do
+        expect(chamar(:get, :connection)).to include('status' => 'disconnected', 'session_missing' => true, 'qr' => nil)
+
+        expect { expect(chamar(:post, :reconnect, params: params)).to eq('status' => 'connecting') }.not_to change(Inbox, :count)
+        expect(chamar(:get, :connection)).to include('status' => 'awaiting_scan', 'session_missing' => false, 'qr' => "qr-de-#{numero}")
+
+        motor.ler_qr!(numero, numero)
+        expect(chamar(:get, :connection)).to include('connected' => true, 'wrong_phone' => false)
+      end
     end
-    expect(motor.chamadas).not_to include(:create_session)
+
+    it 'o conector refeito leva o token de um administrador, nunca o de quem recebeu o convite' do
+      chamar(:post, :reconnect)
+
+      expect(motor.apps["app_#{numero}"]['config']).to include('inboxId' => caixa.id, 'accountToken' => admin.access_token.token)
+    end
   end
 
   it 'reconecta desfazendo o login, e reinicia quando o logout falha' do

@@ -602,12 +602,12 @@
         "PHONE": {
           "LABEL": "Número do WhatsApp",
           "COUNTRY": "País do número",
-          "SUBTITLE": "Celular ou fixo, do Brasil ou de outro país. Digite com o DDD.",
-          "ERROR": "Confira o número: escolha o país e digite com o DDD."
+          "SUBTITLE": "Celular ou fixo, do Brasil ou de outro país. Digite o número inteiro.",
+          "ERROR": "Faltam números. Digite o número inteiro, com o DDD."
         },
         "SUBMIT_BUTTON": "Criar caixa de WhatsApp",
         "ERROR": {
-          "INVALID_PHONE": "Este número não é válido. Confira o país e o DDD.",
+          "INVALID_PHONE": "Este número não é válido. Confira o país e o DDD. Celular do Brasil tem o 9 na frente.",
           "NOT_CONFIGURED": "A conexão de WhatsApp ainda não está configurada. Fale com o suporte.",
           "PHONE_IN_USE_ELSEWHERE": "Este número já está em uso em outro sistema. Peça ao administrador para liberá-lo antes de criar a caixa.",
           "ENGINE_UNAVAILABLE": "O serviço de conexão do WhatsApp não respondeu. Espere alguns minutos e tente de novo.",

@@ -162,7 +162,7 @@ const aoDigitar = evento => {
         inputmode="tel"
         autocomplete="tel-national"
         :placeholder="exemplo"
-        :custom-input-class="alto ? '!h-11' : ''"
+        :custom-input-class="alto ? '!h-11 !min-h-[44px]' : ''"
         :message-type="comErro ? 'error' : 'info'"
         :aria-invalid="comErro || undefined"
         :aria-describedby="descritoPor"

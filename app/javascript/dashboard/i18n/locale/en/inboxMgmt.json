@@ -601,12 +601,12 @@
         "PHONE": {
           "LABEL": "WhatsApp number",
           "COUNTRY": "Number country",
-          "SUBTITLE": "Mobile or landline, from Brazil or another country. Include the area code.",
-          "ERROR": "Check the number: choose the country and include the area code."
+          "SUBTITLE": "Mobile or landline, from Brazil or another country. Type the whole number.",
+          "ERROR": "Some digits are missing. Type the whole number, with the area code."
         },
         "SUBMIT_BUTTON": "Create WhatsApp inbox",
         "ERROR": {
-          "INVALID_PHONE": "This number is not valid. Check the country and the area code.",
+          "INVALID_PHONE": "This number is not valid. Check the country and the area code. Brazilian mobiles start with 9.",
           "NOT_CONFIGURED": "WhatsApp connection is not set up yet. Please contact support.",
           "PHONE_IN_USE_ELSEWHERE": "This number is already in use in another system. Ask the administrator to release it before creating the inbox.",
           "ENGINE_UNAVAILABLE": "The WhatsApp connection service did not answer. Wait a few minutes and try again.",

@@ -10,8 +10,9 @@ module Waha
 
     Result = Struct.new(:inbox, :session, :app_id, :phone_numbers_app_id, keyword_init: true)
 
-    # Celular BR no formato 55 + DDD(2) + 9 dígitos (ex.: 5511987654321) = 13 dígitos.
-    PHONE_RE = /\A55\d{11}\z/
+    # Celular ou fixo, do Brasil ou de outro país (#3407), conferido pela biblioteca de telefone do sistema. Fica de fora o que não é
+    # número de uma pessoa ou empresa (0800, número de serviço) e o celular brasileiro antigo, sem o nono dígito.
+    PHONE_TYPES = %i[mobile fixed_line fixed_or_mobile].freeze
 
     # Sessão parada no motor: depois de trocar os apps, precisa ligar para mostrar o QR.
     START_AGAIN_STATUSES = %w[STOPPED FAILED].freeze
@@ -21,10 +22,19 @@ module Waha
     # pedido termina o lado remoto dela em vez de responder com uma caixa sem sessão.
     PENDING_KEY = 'provisioning_pending'.freeze
 
-    def initialize(account:, phone:, api_access_token:, display_name: nil, ai_agent: false,
+    # Só os dígitos, com o código do país (o "+" da tela sai aqui).
+    def self.valid_phone?(digits)
+      digits = digits.to_s
+      digits.present? && digits.delete('0-9').empty? && TelephoneNumber.valid?("+#{digits}", nil, PHONE_TYPES)
+    end
+
+    # `session_name`: refazer o lado remoto de uma caixa que já existe (#3407 E5) usa o nome de sessão gravado nela, como está, mesmo
+    # que não seja um número (caixas migradas de antes).
+    def initialize(account:, api_access_token:, phone: nil, session_name: nil, display_name: nil, ai_agent: false,
                    client: Waha::Client.new, config: Waha::Config, proxy_assigner: WhatsappProxy::Assigner.new)
       @account = account
-      @phone = normalize_phone(phone)
+      @rebuilding = session_name.present?
+      @phone = @rebuilding ? session_name.to_s : normalize_phone(phone)
       @api_access_token = api_access_token.to_s
       @client = client
       @config = config
@@ -55,7 +65,9 @@ module Waha
       validate_request!
       raise Error, 'invalid_phone' unless inbox.channel.additional_attributes.to_h['session'] == @phone
 
-      with_phone_lock do
+      # Vem de um toque na tela (#3407): quem chega com a caixa já sendo refeita não espera, porque cada espera prende uma das poucas
+      # linhas do servidor web. O primeiro toque traz o QR Code para todos.
+      with_phone_lock(esperar: false) do
         raise Error, 'phone_in_use_elsewhere' if in_another_account?
 
         next false unless session_missing?
@@ -69,17 +81,21 @@ module Waha
 
     def validate_request!
       raise Error, 'integration_not_configured' unless @config.enabled?
-      raise Error, 'invalid_phone' unless @phone.match?(PHONE_RE)
+      raise Error, 'invalid_phone' unless @rebuilding || self.class.valid_phone?(@phone)
       raise Error, 'account_token_missing' if @api_access_token.blank?
     end
 
     # Trava pelo número do começo ao fim, lado remoto incluído: o segundo clique (ou outra conta com o mesmo número)
     # espera o primeiro terminar e recebe a caixa pronta, ou cria do zero se o primeiro desfez tudo. Trava de sessão do
     # Postgres, na mesma conexão do pedido, para não segurar transação aberta durante as chamadas ao motor.
-    def with_phone_lock
+    def with_phone_lock(esperar: true)
       ActiveRecord::Base.connection_pool.with_connection do |connection|
         key = connection.quote("waha_inbox:#{@phone}")
-        connection.execute("SELECT pg_advisory_lock(hashtextextended(#{key}, 0))")
+        if esperar
+          connection.execute("SELECT pg_advisory_lock(hashtextextended(#{key}, 0))")
+        else
+          raise Error, 'rebuild_in_progress' unless connection.select_value("SELECT pg_try_advisory_lock(hashtextextended(#{key}, 0))")
+        end
         begin
           yield
         ensure

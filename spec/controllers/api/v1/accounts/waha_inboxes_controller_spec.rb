@@ -461,6 +461,18 @@ RSpec.describe 'WAHA inboxes API', type: :request do
         expect(caixa.channel.webhook_url).to eq("https://motor.example/webhooks/chatwoot/#{numero}/app_#{numero}")
       end
 
+      it 'com a caixa já sendo refeita por outro toque, responde na hora, sem esperar a trava (#3407)' do
+        info = ApplicationRecord.connection.raw_connection.conninfo_hash.reject { |_key, value| value.blank? }
+        outra = PG.connect(info)
+        outra.exec("SELECT pg_advisory_lock(hashtextextended('waha_inbox:#{numero}', 0))")
+
+        expect(reconnect).to eq('error' => 'reconnect_failed')
+        expect(motor.chamadas).not_to include(:create_session)
+      ensure
+        outra&.exec("SELECT pg_advisory_unlock(hashtextextended('waha_inbox:#{numero}', 0))")
+        outra&.close
+      end
+
       it 'sem o toque da pessoa, nada é refeito' do
         3.times { connection }
         conferir!
@@ -468,8 +480,9 @@ RSpec.describe 'WAHA inboxes API', type: :request do
         expect(motor.chamadas).not_to include(:create_session)
       end
 
-      it 'a faixa da lista continua sem dizer nada' do
-        expect(status_para(admin)).to eq('status' => 'unknown', 'connected' => false)
+      it 'a faixa da lista mostra a caixa desconectada, com o caminho para reconectar (#3407)' do
+        expect(status_para(admin)).to include('status' => 'disconnected', 'connected' => false,
+                                              'reconnect_via' => Waha::Conexoes::QuemReconecta::GESTOR)
       end
 
       it 'o conector continua com o dono gravado, se ele ainda administra a conta' do
@@ -563,6 +576,20 @@ RSpec.describe 'WAHA inboxes API', type: :request do
         expect(motor.chamadas).not_to include(:create_session)
       end
 
+      # #3407 E5 e E8: o refazer usa o nome de sessão gravado na caixa, seja um fixo, um número de outro país ou um nome que não é número.
+      %w[loja-centro 551135551234 351912345678].each do |sessao|
+        context "with the session #{sessao}" do
+          let(:numero) { sessao }
+          let(:caixa) { caixa_waha(account, numero: sessao) }
+
+          it 'refaz a mesma caixa e traz o QR Code' do
+            expect { expect(reconnect).to eq('status' => 'connecting') }.not_to change(Inbox, :count)
+            expect(connection).to include('status' => 'awaiting_scan', 'qr' => "qr-de-#{sessao}")
+            expect(conector).to include('session' => sessao, 'enabled' => true)
+          end
+        end
+      end
+
       it 'falha ao refazer: a caixa fica como estava, e a tela diz para tentar de novo' do
         caixa.channel.update!(webhook_url: 'https://antigo.example/webhooks', additional_attributes: atributos.except('app_id'))
         antes = caixa.channel.reload.slice(:webhook_url, :additional_attributes)
@@ -635,7 +662,7 @@ RSpec.describe 'WAHA inboxes API', type: :request do
       motor.apagar!(numero)
 
       2.times { expect(connection).to include('status' => 'disconnected', 'session_missing' => true) }
-      expect(status_para(admin)).to eq('status' => 'unknown', 'connected' => false)
+      expect(status_para(admin)).to include('status' => 'disconnected', 'connected' => false)
       expect(connection).to include('status' => 'disconnected', 'session_missing' => true)
     end
 

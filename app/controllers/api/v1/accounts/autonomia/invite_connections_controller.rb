@@ -32,6 +32,7 @@ class Api::V1::Accounts::Autonomia::InviteConnectionsController < Api::V1::Accou
     render json: {
       status: status,
       connected: status == 'connected',
+      session_missing: remote.equal?(NO_SESSION),
       phone: remote.dig('me', 'id').to_s.split('@').first.presence || session,
       qr: (safe_qr(client, session) if status == 'awaiting_scan'),
       inbox: inbox_payload(@inbox),
@@ -40,9 +41,10 @@ class Api::V1::Accounts::Autonomia::InviteConnectionsController < Api::V1::Accou
   end
 
   def reconnect
-    # #3326: o mesmo caminho de quem gerencia, que também liga a sessão parada (antes o convidado esperava sem fim).
+    # #3326: o mesmo caminho de quem gerencia, que também liga a sessão parada (antes o convidado esperava sem fim). Desde a #3407,
+    # também refaz a sessão que não existe mais no motor.
     sem_ver = ActiveModel::Type::Boolean.new.cast(params[:only_if_out]) || false
-    Waha::Conexoes::PorQuemGerencia.new(@inbox).reconectar!(Current.user, sem_ver: sem_ver)
+    Waha::Conexoes::PorQuemGerencia.new(@inbox).reconectar!(Current.user, sem_ver: sem_ver, refazer: true)
     render json: { status: 'connecting' }
   rescue Waha::Conexoes::SessaoDaCaixa::NaoConfere
     render json: { error: 'connector_mismatch' }, status: :unprocessable_entity
@@ -104,12 +106,6 @@ class Api::V1::Accounts::Autonomia::InviteConnectionsController < Api::V1::Accou
       name: inbox.name,
       channel_type: inbox.channel_type
     }
-  end
-
-  def safe_session(client, session)
-    Waha::Conexoes::SemResposta.estado(client, session)
-  rescue Waha::Client::Error
-    {}
   end
 
   def safe_qr(client, session)

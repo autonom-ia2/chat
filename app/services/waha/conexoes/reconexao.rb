@@ -38,7 +38,7 @@ class Waha::Conexoes::Reconexao
 
   # O segundo membro que pede enquanto o primeiro reconecta acompanha o mesmo pedido.
   def pedir!(user)
-    remota = ler_sessao(**Waha::Client::LIMITE_DA_SESSAO)
+    remota = ler_ou_refazer!(user)
     Waha::Conexao.esquecer_estado(@inbox.id)
     recusar!('already_connected') if conectada?(remota) && !Waha::Conexao.conector_desligado?(@inbox.id)
     com_trava { comecar!(user, remota['status']) if pode_comecar?(remota['status']) }
@@ -68,6 +68,16 @@ class Waha::Conexoes::Reconexao
   end
 
   private
+
+  # A sessão que não existe mais no motor é feita de novo antes (#3407), como na reconexão de quem gerencia: mesma caixa, conector com
+  # o token de um administrador. O conector novo nasce ligado e é desligado na hora: um pedido de membro já na etapa do QR Code não
+  # passa de novo por `mostrar_qr!`, e o código novo apareceria com ele ligado.
+  def ler_ou_refazer!(user)
+    ler_sessao(**Waha::Client::LIMITE_DA_SESSAO)
+  rescue Waha::Client::NotFound
+    conector.desligar! if Waha::Conexoes::SessaoPerdida.new(@inbox, client: @client).refazer!(user)
+    ler_sessao(**Waha::Client::LIMITE_DA_SESSAO)
+  end
 
   def pode_comecar?(status)
     atual = @pedido.atual
