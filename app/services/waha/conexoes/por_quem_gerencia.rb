@@ -19,7 +19,7 @@ class Waha::Conexoes::PorQuemGerencia
   # diz para pedir ajuda.
   def reconectar!(user, sem_ver: false, refazer: false)
     Waha::Conexoes::SessaoDaCaixa.new(@inbox.channel, client: @client).conferir!
-    return if sem_ver && DE_PE.include?(@client.get_session(@sessao, **Waha::Client::LIMITE_DA_SESSAO).to_h['status'])
+    return Waha::Conexao.esquecer_estado(@inbox.id) if sem_ver && de_pe?
 
     assumir!(user) { |conexao| religar!(conexao, manter_login: sem_ver) }
   rescue Waha::Client::NotFound
@@ -41,6 +41,10 @@ class Waha::Conexoes::PorQuemGerencia
   end
 
   private
+
+  def de_pe?
+    DE_PE.include?(@client.get_session(@sessao, **Waha::Client::LIMITE_DA_SESSAO).to_h['status'])
+  end
 
   def assumir!(user)
     @pedido.abrir!(Pedido::GESTOR)

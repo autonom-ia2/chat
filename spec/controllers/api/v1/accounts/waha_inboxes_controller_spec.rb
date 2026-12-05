@@ -112,6 +112,18 @@ RSpec.describe 'WAHA inboxes API', type: :request do
         expect(client).not_to have_received(:restart_session)
       end
 
+      it 'asks nothing from an engine that does not answer the check that comes first' do
+        allow(client).to receive(:list_apps).and_raise(Waha::Client::Timeout, 'boom')
+        allow(client).to receive(:get_session)
+
+        post path, params: { only_if_out: true }, headers: admin.create_new_auth_token, as: :json
+
+        expect(response.parsed_body).to eq('error' => 'reconnect_failed')
+        expect(client).not_to have_received(:get_session)
+        expect(client).not_to have_received(:logout_session)
+        expect(client).not_to have_received(:restart_session)
+      end
+
       # Logo depois de o motor voltar, a caixa boa ainda aparece em STOPPED: o logout apagaria o login dela.
       %w[STOPPED FAILED SCAN_QR_CODE PASSKEY_REQUIRED PASSKEY_CONFIRMATION_REQUIRED].each do |remote|
         it "only restarts a session in #{remote}, which keeps the login it has" do
@@ -153,7 +165,8 @@ RSpec.describe 'WAHA inboxes API', type: :request do
 
     it 'tells a member of the inbox the connection state, without the QR or the phone' do
       create(:inbox_member, user: agent, inbox: inbox)
-      allow(client).to receive(:get_session).with('sessao-teste').and_return({ 'status' => 'SCAN_QR_CODE', 'me' => { 'id' => '5511@c.us' } })
+      allow(client).to receive(:get_session).with('sessao-teste', timeout: 5, max_retries: 0)
+                                            .and_return({ 'status' => 'SCAN_QR_CODE', 'me' => { 'id' => '5511@c.us' } })
       allow(client).to receive(:qr_value)
 
       get path, headers: agent.create_new_auth_token, as: :json
@@ -181,7 +194,7 @@ RSpec.describe 'WAHA inboxes API', type: :request do
       expect(client).to have_received(:get_session).once
     end
 
-    it 'asks the engine again after it did not answer' do
+    it 'asks the engine again a few seconds after it did not answer' do
       allow(Rails).to receive(:cache).and_return(ActiveSupport::Cache::MemoryStore.new)
       respostas = [Waha::Client::Error.new('boom'), { 'status' => 'WORKING' }]
       allow(client).to receive(:get_session) { (resposta = respostas.shift).is_a?(Exception) ? raise(resposta) : resposta }
@@ -190,6 +203,10 @@ RSpec.describe 'WAHA inboxes API', type: :request do
       expect(response.parsed_body['status']).to eq('unknown')
 
       get path, headers: admin.create_new_auth_token, as: :json
+      expect(response.parsed_body['status']).to eq('unknown')
+      expect(client).to have_received(:get_session).once
+
+      travel(12.seconds) { get path, headers: admin.create_new_auth_token, as: :json }
       expect(response.parsed_body['status']).to eq('connected')
     end
 
@@ -582,6 +599,44 @@ RSpec.describe 'WAHA inboxes API', type: :request do
 
       expect(response).to have_http_status(:success)
       expect(motor.limites).to eq([{ timeout: 3, max_retries: 0 }] * 4)
+    end
+
+    it 'motor sem resposta: a tela, a faixa e outra pessoa usam a mesma resposta; o toque no botão pergunta de novo (#3388)' do
+      allow(Rails).to receive(:cache).and_return(ActiveSupport::Cache::MemoryStore.new)
+      membro = membro_da(caixa)
+      motor.fora = true
+      2.times { expect([connection, status_para(admin), status_para(membro)].pluck('status')).to eq(%w[unknown] * 3) }
+      expect(motor.chamadas).to eq([:list_apps, :get_session])
+
+      motor.fora = false
+      expect(connection['status']).to eq('unknown')
+      post "#{base}/reconnect", params: { only_if_out: true }, headers: admin.create_new_auth_token, as: :json
+      expect(connection).to include('status' => 'connected', 'connected' => true)
+      expect(motor.chamadas).not_to include(:logout_session, :restart_session)
+    end
+
+    it 'motor sem resposta, e a sessão sumiu: a resposta guardada sai quando a conexão é refeita (#3388)' do
+      allow(Rails).to receive(:cache).and_return(ActiveSupport::Cache::MemoryStore.new)
+      caixa
+      motor.fora = true
+      2.times { connection }
+      expect(status_para(admin)['status']).to eq('unknown')
+
+      motor.fora = false
+      motor.apagar!(numero)
+      post "#{base}/reconnect", params: { only_if_out: true }, headers: admin.create_new_auth_token, as: :json
+      expect(connection).to include('status' => 'awaiting_scan', 'session_missing' => false, 'qr' => "qr-de-#{numero}")
+      expect(status_para(admin)['status']).to eq('awaiting_scan')
+    end
+
+    it 'a sessão que sumiu não fica guardada como falta de resposta (#3388)' do
+      allow(Rails).to receive(:cache).and_return(ActiveSupport::Cache::MemoryStore.new)
+      caixa
+      motor.apagar!(numero)
+
+      2.times { expect(connection).to include('status' => 'disconnected', 'session_missing' => true) }
+      expect(status_para(admin)).to eq('status' => 'unknown', 'connected' => false)
+      expect(connection).to include('status' => 'disconnected', 'session_missing' => true)
     end
 
     it 'a tela aberta confere a sessão uma vez, e não a cada consulta; a faixa da lista não confere' do

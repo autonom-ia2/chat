@@ -1310,8 +1310,8 @@
     "completo": true,
     "controller": "api/v1/accounts/whatsapp_hybrid_connections#destroy",
     "origem": [
-      "app/controllers/api/v1/accounts/whatsapp_hybrid_connections_controller.rb:64",
-      "app/controllers/api/v1/accounts/whatsapp_hybrid_connections_controller.rb:72"
+      "app/controllers/api/v1/accounts/whatsapp_hybrid_connections_controller.rb:67",
+      "app/controllers/api/v1/accounts/whatsapp_hybrid_connections_controller.rb:75"
     ],
     "sem_corpo": true
   },
@@ -8985,11 +8985,11 @@
     "controller": "api/v1/accounts/whatsapp_hybrid_connections#update",
     "modelo": "WhatsappHybrid::Connection",
     "origem": [
-      "app/controllers/api/v1/accounts/whatsapp_hybrid_connections_controller.rb:25",
-      "app/controllers/api/v1/accounts/whatsapp_hybrid_connections_controller.rb:87",
-      "app/controllers/api/v1/accounts/whatsapp_hybrid_connections_controller.rb:94",
-      "app/controllers/api/v1/accounts/whatsapp_hybrid_connections_controller.rb:92",
-      "app/controllers/api/v1/accounts/whatsapp_hybrid_connections_controller.rb:72"
+      "app/controllers/api/v1/accounts/whatsapp_hybrid_connections_controller.rb:28",
+      "app/controllers/api/v1/accounts/whatsapp_hybrid_connections_controller.rb:97",
+      "app/controllers/api/v1/accounts/whatsapp_hybrid_connections_controller.rb:104",
+      "app/controllers/api/v1/accounts/whatsapp_hybrid_connections_controller.rb:102",
+      "app/controllers/api/v1/accounts/whatsapp_hybrid_connections_controller.rb:75"
     ],
     "sem_corpo": false
   },
@@ -22493,8 +22493,8 @@
     "completo": true,
     "controller": "api/v1/accounts/whatsapp_hybrid_connections#create",
     "origem": [
-      "app/controllers/api/v1/accounts/whatsapp_hybrid_connections_controller.rb:18",
-      "app/controllers/api/v1/accounts/whatsapp_hybrid_connections_controller.rb:72"
+      "app/controllers/api/v1/accounts/whatsapp_hybrid_connections_controller.rb:21",
+      "app/controllers/api/v1/accounts/whatsapp_hybrid_connections_controller.rb:75"
     ],
     "sem_corpo": true
   },
@@ -22502,8 +22502,8 @@
     "completo": true,
     "controller": "api/v1/accounts/whatsapp_hybrid_connections#pause",
     "origem": [
-      "app/controllers/api/v1/accounts/whatsapp_hybrid_connections_controller.rb:48",
-      "app/controllers/api/v1/accounts/whatsapp_hybrid_connections_controller.rb:72"
+      "app/controllers/api/v1/accounts/whatsapp_hybrid_connections_controller.rb:51",
+      "app/controllers/api/v1/accounts/whatsapp_hybrid_connections_controller.rb:75"
     ],
     "sem_corpo": true
   },
@@ -22511,8 +22511,8 @@
     "completo": true,
     "controller": "api/v1/accounts/whatsapp_hybrid_connections#reconnect",
     "origem": [
-      "app/controllers/api/v1/accounts/whatsapp_hybrid_connections_controller.rb:37",
-      "app/controllers/api/v1/accounts/whatsapp_hybrid_connections_controller.rb:72"
+      "app/controllers/api/v1/accounts/whatsapp_hybrid_connections_controller.rb:40",
+      "app/controllers/api/v1/accounts/whatsapp_hybrid_connections_controller.rb:75"
     ],
     "sem_corpo": true
   },
@@ -22520,8 +22520,8 @@
     "completo": true,
     "controller": "api/v1/accounts/whatsapp_hybrid_connections#request_code",
     "origem": [
-      "app/controllers/api/v1/accounts/whatsapp_hybrid_connections_controller.rb:30",
-      "app/controllers/api/v1/accounts/whatsapp_hybrid_connections_controller.rb:72"
+      "app/controllers/api/v1/accounts/whatsapp_hybrid_connections_controller.rb:33",
+      "app/controllers/api/v1/accounts/whatsapp_hybrid_connections_controller.rb:75"
     ],
     "sem_corpo": true
   },
@@ -22529,8 +22529,8 @@
     "completo": true,
     "controller": "api/v1/accounts/whatsapp_hybrid_connections#resume",
     "origem": [
-      "app/controllers/api/v1/accounts/whatsapp_hybrid_connections_controller.rb:56",
-      "app/controllers/api/v1/accounts/whatsapp_hybrid_connections_controller.rb:72"
+      "app/controllers/api/v1/accounts/whatsapp_hybrid_connections_controller.rb:59",
+      "app/controllers/api/v1/accounts/whatsapp_hybrid_connections_controller.rb:75"
     ],
     "sem_corpo": true
   },
@@ -30257,11 +30257,11 @@
     "controller": "api/v1/accounts/whatsapp_hybrid_connections#update",
     "modelo": "WhatsappHybrid::Connection",
     "origem": [
-      "app/controllers/api/v1/accounts/whatsapp_hybrid_connections_controller.rb:25",
-      "app/controllers/api/v1/accounts/whatsapp_hybrid_connections_controller.rb:87",
-      "app/controllers/api/v1/accounts/whatsapp_hybrid_connections_controller.rb:94",
-      "app/controllers/api/v1/accounts/whatsapp_hybrid_connections_controller.rb:92",
-      "app/controllers/api/v1/accounts/whatsapp_hybrid_connections_controller.rb:72"
+      "app/controllers/api/v1/accounts/whatsapp_hybrid_connections_controller.rb:28",
+      "app/controllers/api/v1/accounts/whatsapp_hybrid_connections_controller.rb:97",
+      "app/controllers/api/v1/accounts/whatsapp_hybrid_connections_controller.rb:104",
+      "app/controllers/api/v1/accounts/whatsapp_hybrid_connections_controller.rb:102",
+      "app/controllers/api/v1/accounts/whatsapp_hybrid_connections_controller.rb:75"
     ],
     "sem_corpo": false
   }

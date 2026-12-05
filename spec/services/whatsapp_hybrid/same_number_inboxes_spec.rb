@@ -63,6 +63,15 @@ describe WhatsappHybrid::SameNumberInboxes do
     expect(service.names).to be_empty
   end
 
+  it 'waits little for the engine, and does not ask again right after it did not answer (#3388)' do
+    allow(Rails).to receive(:cache).and_return(ActiveSupport::Cache::MemoryStore.new)
+    waha_inbox('5511999993846', name: 'Vendas WhatsApp')
+    allow(client).to receive(:list_sessions).and_raise(Waha::Client::Timeout, 'timeout')
+
+    2.times { expect(service.names).to be_empty }
+    expect(client).to have_received(:list_sessions).with(timeout: 5, max_retries: 0).once
+  end
+
   it 'does not ask the engine when the account has no WhatsApp API inbox' do
     expect(service.names).to be_empty
     expect(client).not_to have_received(:list_sessions)

@@ -111,8 +111,11 @@ const load = async () => {
   try {
     const { data } = await WhatsappHybridAPI.show(props.inbox.id);
     await apply(data);
-  } catch {
-    state.value = { status: 'unavailable' };
+  } catch (error) {
+    state.value = {
+      status: 'unavailable',
+      noAnswer: error?.response?.data?.error === 'engine_unavailable',
+    };
   } finally {
     pending -= 1;
   }
@@ -188,6 +191,11 @@ onMounted(() => {
     if (pending) return;
     if (phase.value === 'pairing') {
       if (!document.hidden || ticks % HIDDEN_POLL_TICKS === 0) load();
+      return;
+    }
+    // O servidor do WhatsApp não respondeu (#3388): a aba volta sozinha quando ele voltar.
+    if (state.value.noAnswer) {
+      if (!document.hidden && ticks % HIDDEN_POLL_TICKS === 0) load();
       return;
     }
     const connectedPoll =

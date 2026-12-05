@@ -107,7 +107,7 @@ class Api::V1::Accounts::Autonomia::InviteConnectionsController < Api::V1::Accou
   end
 
   def safe_session(client, session)
-    client.get_session(session) || {}
+    Waha::Conexoes::SemResposta.estado(client, session)
   rescue Waha::Client::Error
     {}
   end

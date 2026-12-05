@@ -1,6 +1,7 @@
 // Estado da conexão do WhatsApp de uma caixa WAHA comum, para a faixa da lista
 // (#1941, item 5). Consulta ao abrir e a cada 60 s enquanto a lista está montada;
 // troca de caixa ou saída da lista param a consulta. Sem resposta, sem faixa.
+// Com a aba escondida, não consulta: a vez que passou é consultada quando a pessoa volta (#3388).
 import { computed, onBeforeUnmount, ref, toValue, watch } from 'vue';
 import WahaInboxAPI from 'dashboard/api/wahaInbox';
 import { INBOX_TYPES } from 'dashboard/helper/inbox';
@@ -27,10 +28,13 @@ export const useEstadoDaConexao = caixa => {
   let relogio = null;
   // Cada consulta leva o número da rodada: resposta de caixa antiga não pinta a faixa da nova.
   let rodada = 0;
+  // A vez que chegou com a aba escondida.
+  let atrasada = null;
 
   const parar = () => {
     clearInterval(relogio);
     relogio = null;
+    atrasada = null;
     rodada += 1;
     estado.value = null;
   };
@@ -56,16 +60,23 @@ export const useEstadoDaConexao = caixa => {
       parar();
       if (!id) return;
       const daRodada = rodada;
-      consultar(id, daRodada);
-      relogio = setInterval(
-        () => consultar(id, daRodada),
-        INTERVALO_DA_CONSULTA
-      );
+      const vez = () => {
+        atrasada = document.hidden ? vez : null;
+        if (!atrasada) consultar(id, daRodada);
+      };
+      vez();
+      relogio = setInterval(vez, INTERVALO_DA_CONSULTA);
     },
     { immediate: true }
   );
 
-  onBeforeUnmount(parar);
+  const aoMudarDeAba = () => atrasada?.();
+  document.addEventListener('visibilitychange', aoMudarDeAba);
+
+  onBeforeUnmount(() => {
+    document.removeEventListener('visibilitychange', aoMudarDeAba);
+    parar();
+  });
 
   return {
     caminho,

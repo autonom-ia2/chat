@@ -168,6 +168,18 @@ describe Waha::Conexoes::Reconexao do
       recusado!
     end
 
+    it 'quem gerencia assumiu no meio do passo recusado: o pedido dele continua' do
+      motor.mudar!(numero, 'STOPPED', login: nil)
+      pedir!
+      allow(motor).to receive(:list_apps) do
+        pedido.abrir!(Waha::Conexoes::Pedido::GESTOR)
+        []
+      end
+      passo!
+
+      expect(pedido.atual).to include('papel' => Waha::Conexoes::Pedido::GESTOR)
+    end
+
     it 'na hora de ligar de volta, o conector de outra caixa não é ligado' do
       outra
       mostrar_qr!

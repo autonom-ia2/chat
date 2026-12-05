@@ -14,7 +14,9 @@ module Api::V1::Accounts::Concerns::ConectorDaCaixa
     key = "waha:conexoes:sessao_conferida:#{@inbox.id}:#{@inbox.channel.additional_attributes['session']}"
     return if Rails.cache.read(key)
 
-    Waha::Conexoes::SessaoDaCaixa.new(@inbox.channel, client: Waha::Client.new).conferir!
+    Waha::Conexoes::SemResposta.consultar(:conectores) do
+      Waha::Conexoes::SessaoDaCaixa.new(@inbox.channel, client: Waha::Client.new).conferir!
+    end
     Rails.cache.write(key, true, expires_in: SESSION_CHECK_TTL)
   rescue Waha::Conexoes::SessaoDaCaixa::NaoConfere
     render_without_connection('blocked')

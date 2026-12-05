@@ -1,5 +1,6 @@
 import { shallowMount, flushPromises } from '@vue/test-utils';
 import { createStore } from 'vuex';
+import WhatsappHybridAPI from 'dashboard/api/whatsappHybrid';
 import Settings from '../Settings.vue';
 
 vi.mock('dashboard/api/whatsappHybrid', () => ({
@@ -92,6 +93,20 @@ describe('Inbox Settings', () => {
     });
 
     expect(result).toBe(false);
+  });
+
+  // #3388: o servidor do WhatsApp fora não pode sumir com a aba "WhatsApp API" de quem já a tem.
+  it.each([
+    ['engine_unavailable', true],
+    ['not_available', false],
+  ])('WhatsApp API tab when the server answers %s: %s', async (error, tem) => {
+    WhatsappHybridAPI.show.mockRejectedValueOnce({
+      response: { data: { error } },
+    });
+    const context = { isAWhatsAppCloudChannel: true, inbox: { id: 7 } };
+    await Settings.methods.checkHybridAvailability.call(context);
+
+    expect(context.hybridAvailable).toBe(tem);
   });
 
   // #1487: escolha única pelo ChoiceSelect (teclado WAI-ARIA, 44 px), nunca pelo Select antigo.

@@ -67,8 +67,10 @@ class Waha::Conexao < ApplicationRecord
     abertas.where(inbox_id: inbox_id).where.not(conector_desligado_em: nil).exists?
   end
 
+  # O motor respondeu: o que as telas guardaram desta caixa, e o "não deu para ver", não valem mais.
   def self.esquecer_estado(inbox_id)
     Rails.cache.delete(chave_do_estado(inbox_id))
+    Waha::Conexoes::SemResposta.esquecer
   end
 
   # O estado que a faixa da lista consulta (WahaInboxesController#status), guardado por alguns segundos.

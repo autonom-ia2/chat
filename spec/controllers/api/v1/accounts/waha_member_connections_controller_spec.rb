@@ -115,6 +115,20 @@ RSpec.describe 'Reconexão pelo membro da caixa', type: :request do
     expect(response.parsed_body['status']).to eq('unknown')
   end
 
+  it 'a tela lê o estado com o limite curto; sem resposta, só pergunta de novo depois de alguns segundos ou de um toque (#3388)' do
+    allow(Rails).to receive(:cache).and_return(ActiveSupport::Cache::MemoryStore.new)
+    cair!
+    allow(motor).to receive(:get_session).and_raise(Waha::Client::Timeout, 'x')
+    2.times { ver(membro) }
+    expect(response.parsed_body['status']).to eq('unknown')
+    expect(motor).to have_received(:get_session).with(numero, timeout: 5, max_retries: 0).once
+
+    allow(motor).to receive(:get_session).and_call_original
+    expect(pedir(membro)).to eq(200)
+    ver(membro)
+    expect(response.parsed_body['status']).not_to eq('unknown')
+  end
+
   it 'caixa API comum e caixa do WhatsApp oficial (a do Híbrido): não' do
     comum = create(:channel_api, account: account).inbox
     oficial = create(:channel_whatsapp, account: account, provider: 'whatsapp_cloud', sync_templates: false, validate_provider_config: false).inbox

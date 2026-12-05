@@ -9,10 +9,13 @@ class Api::V1::Accounts::WhatsappHybridConnectionsController < Api::V1::Accounts
     connection = WhatsappHybrid::Connection.find_by(inbox_id: @inbox.id)
     return render json: payload(nil) if connection.nil?
 
-    manager = WhatsappHybrid::SessionManager.new(connection)
-    manager.refresh!
+    manager = WhatsappHybrid::SessionManager.new(connection, limite: Waha::Client::LIMITE_DA_SESSAO)
+    manager.refresh!(remote: remote_session(connection))
     manager.refresh_timelock!
     render json: payload(connection, qr_code: manager.qr)
+  rescue Waha::Client::Error
+    # Sem resposta do motor, nada é gravado: "desconectado" pararia o roteamento e viraria aviso de queda (#3388).
+    render json: { error: 'engine_unavailable' }, status: :service_unavailable
   end
 
   def create
@@ -81,6 +84,13 @@ class Api::V1::Accounts::WhatsappHybridConnectionsController < Api::V1::Accounts
 
   def fetch_connection
     @connection = WhatsappHybrid::Connection.find_by!(inbox_id: @inbox.id)
+  end
+
+  # {} só quando o motor diz que a sessão não existe.
+  def remote_session(connection)
+    Waha::Conexoes::SemResposta.estado(Waha::Client.new, connection.session_name)
+  rescue Waha::Client::NotFound
+    {}
   end
 
   def settings_params
