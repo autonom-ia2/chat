@@ -190,6 +190,8 @@ export default {
         // A conversa já está aberta: não abre de novo. #3408: resultado da busca da lista que é desta conversa
         // (?messageId= novo): a conversa vai até a mensagem.
         if (selectedConversation.id === this.currentChat.id) {
+          // Sem ?messageId= (tocou na conversa pela lista): o próximo resultado, mesmo repetido, vale de novo.
+          if (!messageId) this.mensagemPedida = null;
           if (messageId && messageId !== this.mensagemPedida) {
             this.mensagemPedida = messageId;
             emitter.emit(BUS_EVENTS.SCROLL_TO_MESSAGE, {

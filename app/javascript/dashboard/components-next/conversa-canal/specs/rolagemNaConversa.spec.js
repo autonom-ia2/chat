@@ -237,9 +237,48 @@ describe('citação com a pele', () => {
 
     await ctx.rolarNaPele(1);
 
-    expect(ctx.$store.dispatch).toHaveBeenCalledTimes(1);
+    expect(ctx.$store.dispatch).toHaveBeenCalledTimes(2);
+    expect(ctx.$store.dispatch).toHaveBeenLastCalledWith('relerDoFim', 9);
     expect(avisos).toHaveBeenCalledWith({
       message: 'CONVERSA_CANAL.ROLAGEM.MENSAGEM_NAO_ENCONTRADA',
+      action: null,
+    });
+    emitter.off('newToastMessage', avisos);
+  });
+
+  // O aviso em tempo real atrasou: a pedida é mais nova que a memória e vem ao reler o fim.
+  it('mensagem mais nova que a memória: relê o fim e vai até ela', async () => {
+    const ctx = contexto({ mensagens: [daLoja(50, 0, 900)] });
+    await ctx.rolarNaPele();
+    const linha = comMensagemNaTela(60);
+    ctx.$store.dispatch = vi.fn(async acao => {
+      if (acao !== 'relerDoFim') return;
+      ctx.currentChat.messages = [
+        ...ctx.currentChat.messages,
+        daLoja(60, 0, 950),
+      ];
+    });
+
+    await ctx.rolarNaPele(60);
+
+    expect(ctx.$store.dispatch).toHaveBeenLastCalledWith('relerDoFim', 9);
+    expect(linha.scrollIntoView).toHaveBeenCalled();
+    expect(mensagemDestacada.value).toBe(60);
+  });
+
+  it('a rede falhou: aviso de tentar de novo, sem dizer que a mensagem sumiu', async () => {
+    const avisos = vi.fn();
+    emitter.on('newToastMessage', avisos);
+    const ctx = contexto({ mensagens: [daLoja(50, 0, 900)] });
+    await ctx.rolarNaPele();
+    ctx.$store.dispatch = vi.fn(async () => {
+      throw new Error('Network Error');
+    });
+
+    await ctx.rolarNaPele(10);
+
+    expect(avisos).toHaveBeenCalledWith({
+      message: 'CONVERSA_CANAL.ROLAGEM.MENSAGEM_SEM_REDE',
       action: null,
     });
     emitter.off('newToastMessage', avisos);
@@ -430,6 +469,26 @@ describe('abrir a conversa já indo à mensagem pedida', () => {
       timeout: 500,
     });
     expect(mensagemDestacada.value).toBe(10);
+  });
+
+  it('o mesmo resultado tocado de novo depois de voltar pela lista: vai à mensagem outra vez', () => {
+    const avisos = vi.fn();
+    emitter.on(BUS_EVENTS.SCROLL_TO_MESSAGE, avisos);
+    const tela = {
+      conversationId: '9',
+      findConversation: () => ({ id: 9 }),
+      currentChat: { id: 9 },
+      mensagemPedida: null,
+      $route: { query: { messageId: '10' } },
+    };
+    const setActiveChat = ConversationView.methods.setActiveChat.bind(tela);
+    setActiveChat();
+    tela.$route = { query: {} };
+    setActiveChat();
+    tela.$route = { query: { messageId: '10' } };
+    setActiveChat();
+    emitter.off(BUS_EVENTS.SCROLL_TO_MESSAGE, avisos);
+    expect(avisos).toHaveBeenCalledTimes(2);
   });
 
   // Abriu a 9 pela busca, as mensagens dela ainda vinham, e o atendente já foi para a 12:

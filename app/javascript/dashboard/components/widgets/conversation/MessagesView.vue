@@ -693,11 +693,13 @@ export default {
       const naMemoria = () =>
         this.currentChat.messages.some(item => item.id === id);
       let carregada = naMemoria();
+      let semRede = false;
       if (!carregada) {
         try {
           carregada = await this.carregarAPartirDe(id, naMemoria);
         } catch (error) {
           carregada = false;
+          semRede = true;
         }
       }
       if (!naMesma()) return;
@@ -705,7 +707,14 @@ export default {
       if (!naMesma()) return;
       const alvo = carregada && document.getElementById(`message${id}`);
       if (!alvo) {
-        useAlert(this.$t('CONVERSA_CANAL.ROLAGEM.MENSAGEM_NAO_ENCONTRADA'));
+        // A rede falhou: a mensagem existe, e tocar de novo resolve. Não veio na resposta: não está mais na conversa.
+        useAlert(
+          this.$t(
+            semRede
+              ? 'CONVERSA_CANAL.ROLAGEM.MENSAGEM_SEM_REDE'
+              : 'CONVERSA_CANAL.ROLAGEM.MENSAGEM_NAO_ENCONTRADA'
+          )
+        );
         return;
       }
       this.isProgrammaticScroll = true;
@@ -719,11 +728,17 @@ export default {
     async carregarAPartirDe(id, naMemoria) {
       const maisNova = this.currentChat.messages.findLast(jaGravada);
       if (!maisNova) return false;
+      const conversationId = this.currentChat.id;
       await this.$store.dispatch('fetchPreviousMessages', {
-        conversationId: this.currentChat.id,
+        conversationId,
         after: id,
         before: maisNova.id,
       });
+      const outraTela =
+        this.desmontada || this.currentChat.id !== conversationId;
+      if (naMemoria() || outraTela) return naMemoria();
+      // Mais nova que a memória (o aviso em tempo real atrasou): o intervalo vem vazio, e o fim relido a traz.
+      await this.$store.dispatch('relerDoFim', conversationId);
       return naMemoria();
     },
     addScrollListener() {
