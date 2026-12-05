@@ -1,10 +1,14 @@
 <script>
 import { mapGetters } from 'vuex';
+import { computed } from 'vue';
+import { useMediaQuery } from '@vueuse/core';
 import { useAoFicar } from 'dashboard/composables/useAoFicar';
+import { useBuscaNaConversa } from 'dashboard/components-next/conversa-canal/busca/useBuscaNaConversa';
 import ConversationHeader from './ConversationHeader.vue';
 import DashboardAppFrame from '../DashboardApp/Frame.vue';
 import EmptyState from './EmptyState/EmptyState.vue';
 import MessagesView from './MessagesView.vue';
+import BuscaNaConversaAberta from 'dashboard/components-next/conversa-canal/busca/BuscaNaConversaAberta.vue';
 
 export default {
   components: {
@@ -12,6 +16,7 @@ export default {
     DashboardAppFrame,
     EmptyState,
     MessagesView,
+    BuscaNaConversaAberta,
   },
   props: {
     inboxId: {
@@ -33,7 +38,11 @@ export default {
     },
   },
   setup() {
-    return { aoFicar: useAoFicar() };
+    // #3408: no celular a busca cobre a conversa; o que fica atrás sai do alcance do Tab e do leitor de tela.
+    const { aberta } = useBuscaNaConversa();
+    const noCelular = useMediaQuery('(max-width: 767px)');
+    const buscaCobreTudo = computed(() => aberta.value && noCelular.value);
+    return { aoFicar: useAoFicar(), buscaCobreTudo };
   },
   data() {
     return { activeIndex: 0 };
@@ -110,6 +119,7 @@ export default {
       v-if="currentChat.id"
       :chat="currentChat"
       :show-back-button="isOnExpandedLayout && !isInboxView"
+      :inert="buscaCobreTudo"
       :class="{
         'border-b border-b-n-weak !pt-2': !dashboardApps.length,
       }"
@@ -134,7 +144,10 @@ export default {
         v-if="currentChat.id"
         :inbox-id="inboxId"
         :is-inbox-view="isInboxView"
+        :inert="buscaCobreTudo"
       />
+      <!-- #3408: a lupa do topo abre aqui o "Buscar mensagens" (no celular, por cima da conversa inteira). -->
+      <BuscaNaConversaAberta v-if="currentChat.id" />
       <EmptyState
         v-if="!currentChat.id && !isInboxView"
         :is-on-expanded-layout="isOnExpandedLayout"

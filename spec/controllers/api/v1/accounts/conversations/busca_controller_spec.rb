@@ -1,0 +1,86 @@
+require 'rails_helper'
+
+# #3408 — a lupa da conversa: as mensagens desta conversa que têm as palavras, sem diferença de acento, da mais recente
+# para a mais antiga, de 20 em 20.
+RSpec.describe 'Busca na conversa', type: :request do
+  let(:account) { create(:account) }
+  let(:inbox) { create(:inbox, account: account) }
+  let(:conversation) { create(:conversation, account: account, inbox: inbox) }
+  let(:ana) { create(:user, account: account, role: :agent) }
+
+  before { create(:inbox_member, inbox: inbox, user: ana) }
+
+  def buscar(texto, antes_de: nil, quem: ana, conversa: conversation)
+    get "/api/v1/accounts/#{account.id}/conversations/#{conversa.display_id}/busca",
+        params: { q: texto, antes_de: antes_de }.compact, headers: quem&.create_new_auth_token
+  end
+
+  def mensagem(texto, quando: Time.current, tipo: :incoming, conversa: conversation)
+    conversa.messages.create!(account: account, inbox: conversa.inbox, message_type: tipo, content: texto,
+                              sender: tipo == :incoming ? conversa.contact : ana, created_at: quando)
+  end
+
+  def audio(transcricao)
+    com_audio = mensagem(nil)
+    anexo = com_audio.attachments.new(account: account, file_type: :audio, meta: { 'transcribed_text' => transcricao })
+    anexo.file.attach(io: StringIO.new('audio'), filename: 'audio.ogg', content_type: 'audio/ogg')
+    anexo.save!
+    com_audio
+  end
+
+  def ids
+    response.parsed_body['payload'].pluck('id')
+  end
+
+  it 'acha pelo texto, sem acento e com as palavras em qualquer ordem, da mais recente para a mais antiga' do
+    antiga = mensagem('O boleto da renovação do seguro', quando: 3.days.ago)
+    nova = mensagem('Renovacao: segue o BOLETO', quando: 1.hour.ago, tipo: :outgoing)
+    mensagem('Só o boleto, sem a outra palavra')
+    mensagem('boleto renovação', conversa: create(:conversation, account: account, inbox: inbox))
+
+    buscar('renovacao boleto')
+
+    expect(response).to have_http_status(:ok)
+    expect(ids).to eq([nova.id, antiga.id])
+    expect(response.parsed_body['tem_mais']).to be(false)
+    expect(response.parsed_body['payload'].first).to include('content' => 'Renovacao: segue o BOLETO', 'message_type' => 1)
+  end
+
+  it 'acha pelo áudio transcrito e deixa de fora o aviso do sistema' do
+    falado = audio('Queria saber do boleto de dezembro')
+    mensagem('boleto atualizado', tipo: :activity)
+
+    buscar('boleto')
+
+    expect(ids).to eq([falado.id])
+    expect(response.parsed_body['payload'].first['transcribed_text']).to eq('Queria saber do boleto de dezembro')
+  end
+
+  it 'traz de 20 em 20 e continua a partir da última que veio' do
+    achadas = Array.new(21) { |indice| mensagem("boleto #{indice}", quando: (21 - indice).minutes.ago) }
+
+    buscar('boleto')
+    expect(ids).to eq(achadas.last(20).reverse.map(&:id))
+    expect(response.parsed_body['tem_mais']).to be(true)
+
+    buscar('boleto', antes_de: ids.last)
+    expect(ids).to eq([achadas.first.id])
+    expect(response.parsed_body['tem_mais']).to be(false)
+  end
+
+  it 'com palavras de menos de 3 letras, não busca' do
+    mensagem('bo de boleto')
+
+    buscar('bo de')
+
+    expect(response).to have_http_status(:ok)
+    expect(ids).to eq([])
+  end
+
+  it 'sem login e fora da caixa, não lê' do
+    [nil, create(:user, account: account, role: :agent)].each do |quem|
+      buscar('boleto', quem: quem)
+      expect(response).to have_http_status(:unauthorized)
+    end
+  end
+end

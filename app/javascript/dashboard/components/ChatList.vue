@@ -46,6 +46,7 @@ import ChipDoStatus from 'dashboard/components-next/Conversation/ListaDeConversa
 import CampoDaBusca from 'dashboard/components-next/Conversation/ListaDeConversas/busca/CampoDaBusca.vue';
 import ResultadoDaBusca from 'dashboard/components-next/Conversation/ListaDeConversas/busca/ResultadoDaBusca.vue';
 import { useBuscaDaLista } from 'dashboard/components-next/Conversation/ListaDeConversas/busca/useBuscaDaLista';
+import { pedidoDeBusca } from 'dashboard/components-next/Conversation/ListaDeConversas/busca/atalhoDaBusca';
 import { useListaNova } from 'dashboard/components-next/Conversation/ListaDeConversas/useListaNova';
 import {
   fixadasNaFrente,
@@ -1082,6 +1083,16 @@ const conversationListComponentRef = ref(null);
 // lugar; o ✕ volta a lista como estava: aba, filtro e a posição da rolagem.
 const busca = useBuscaDaLista();
 const buscaAtiva = computed(() => usaCabecalhoNovo.value && busca.ativa.value);
+// #3408: o painel de busca da conversa pediu "Buscar em todas as conversas" com o texto dele.
+watch(
+  pedidoDeBusca,
+  texto => {
+    if (texto === null) return;
+    busca.texto.value = texto;
+    pedidoDeBusca.value = null;
+  },
+  { immediate: true }
+);
 let rolagemAntesDaBusca = 0;
 watch(buscaAtiva, async (ativa, antes) => {
   const lista = conversationListComponentRef.value?.conversationListRef;

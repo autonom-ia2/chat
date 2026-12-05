@@ -13,6 +13,7 @@ import CrmConversationCardButton from './CrmConversationCardButton.vue';
 import BookingInviteButton from 'dashboard/components-next/Booking/BookingInviteButton.vue';
 import PassarParaButton from 'dashboard/components-next/PassarPara/PassarParaButton.vue';
 import ConversationCampaignMark from 'dashboard/components-next/CampaignJourney/ConversationCampaignMark.vue';
+import BotaoDaLupa from 'dashboard/components-next/conversa-canal/busca/BotaoDaLupa.vue';
 import GuiaNoCabecalho from 'dashboard/components/autonomia/guide/GuiaNoCabecalho.vue';
 import { BULLET } from 'dashboard/components-next/CampaignJourney/textMarks';
 import wootConstants from 'dashboard/constants/globals';
@@ -225,6 +226,8 @@ const copyConversationId = async () => {
         :parent-width="width"
         class="hidden md:flex"
       />
+      <!-- #3408: buscar não muda a conversa, então a lupa aparece também para quem só lê. -->
+      <BotaoDaLupa :conversa-id="currentChat.id" />
       <template v-if="canOperate">
         <ConversationCallButton :inbox="inbox" :chat="currentChat" />
         <CrmConversationCardButton :chat="currentChat" />

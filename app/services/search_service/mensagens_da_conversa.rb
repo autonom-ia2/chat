@@ -1,0 +1,51 @@
+# #3408 — a lupa da conversa aberta, como no WhatsApp Web: as mensagens desta conversa que têm todas as palavras, no
+# texto ou no áudio transcrito, sem diferença de acento (SearchService::SemAcento, a mesma expressão dos índices trigram).
+# Da mais recente para a mais antiga, POR_PAGINA de cada vez; `antes_de` (o id da última que a tela recebeu) pede as
+# mais antigas que ela. Mesmas regras de palavra da busca da lista: até MAXIMO_DE_PALAVRAS, cada uma com 3 letras ou
+# mais. Sem limite de data: a conversa inteira.
+class SearchService::MensagensDaConversa
+  POR_PAGINA = 20
+  TIPOS = SearchService::MensagensDaLista::TIPOS
+  TRANSCRICAO = SearchService::MensagensDaLista::TRANSCRICAO
+  MAXIMO_DE_CARACTERES = SearchService::BuscaDaLista::MAXIMO_DE_CARACTERES
+  MAXIMO_DE_PALAVRAS = SearchService::BuscaDaLista::MAXIMO_DE_PALAVRAS
+  MINIMO_DE_LETRAS = SearchService::BuscaDaLista::MINIMO_DE_LETRAS_NA_MENSAGEM
+
+  def initialize(conversa:, texto:, antes_de: nil)
+    @conversa = conversa
+    # O NUL não cabe num texto do Postgres.
+    @palavras = texto.to_s.delete("\u0000")[0, MAXIMO_DE_CARACTERES].split.first(MAXIMO_DE_PALAVRAS)
+                     .select { |palavra| palavra.length >= MINIMO_DE_LETRAS }
+    @antes_de = antes_de
+  end
+
+  # [mensagens, tem_mais]
+  def pagina
+    return [[], false] if @palavras.empty?
+
+    achadas = depois_do_cursor(com_as_palavras).includes(:attachments, :sender, conversation: :contact)
+                                               .reorder('messages.created_at DESC, messages.id DESC')
+                                               .limit(POR_PAGINA + 1).to_a
+    [achadas.first(POR_PAGINA), achadas.size > POR_PAGINA]
+  end
+
+  private
+
+  def palavras_em(expressao)
+    SearchService::SemAcento.todas_as_palavras(expressao, @palavras)
+  end
+
+  def com_as_palavras
+    base = @conversa.messages.where(message_type: TIPOS)
+    no_audio = Attachment.unscoped.where('attachments.message_id = messages.id').where(*palavras_em(TRANSCRICAO))
+    base.where(*palavras_em('messages.content')).or(base.where(no_audio.arel.exists))
+  end
+
+  # A ordem é por data e, no empate, pelo id: o cursor compara os dois juntos. Um id que não é desta conversa não vale.
+  def depois_do_cursor(achadas)
+    cursor = @antes_de.present? && @conversa.messages.find_by(id: @antes_de)
+    return achadas unless cursor
+
+    achadas.where('(messages.created_at, messages.id) < (?, ?)', cursor.created_at, cursor.id)
+  end
+end
