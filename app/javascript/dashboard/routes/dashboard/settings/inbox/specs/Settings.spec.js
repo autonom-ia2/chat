@@ -95,14 +95,20 @@ describe('Inbox Settings', () => {
     expect(result).toBe(false);
   });
 
-  // #3388: o servidor do WhatsApp fora não pode sumir com a aba "WhatsApp API" de quem já a tem.
+  // #3388/#3407: só some quando o servidor diz que a caixa não tem o recurso ou que a pessoa não pode mexer nele. Qualquer
+  // outro erro mantém a aba, que diz que não abriu e tenta de novo.
   it.each([
-    ['engine_unavailable', true],
-    ['not_available', false],
-  ])('WhatsApp API tab when the server answers %s: %s', async (error, tem) => {
-    WhatsappHybridAPI.show.mockRejectedValueOnce({
-      response: { data: { error } },
-    });
+    [
+      'engine unavailable',
+      { status: 503, data: { error: 'engine_unavailable' } },
+      true,
+    ],
+    ['server error', { status: 500, data: {} }, true],
+    ['no answer at all', undefined, true],
+    ['not available', { status: 404, data: { error: 'not_available' } }, false],
+    ['not allowed', { status: 401, data: {} }, false],
+  ])('WhatsApp API tab on %s', async (_caso, response, tem) => {
+    WhatsappHybridAPI.show.mockRejectedValueOnce({ response });
     const context = { isAWhatsAppCloudChannel: true, inbox: { id: 7 } };
     await Settings.methods.checkHybridAvailability.call(context);
 

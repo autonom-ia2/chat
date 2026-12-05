@@ -106,42 +106,84 @@ const apply = async data => {
   }
 };
 
+// Pedido que pegou o servidor do WhatsApp sem resposta (#3407): a tela o faz sozinha quando ele voltar, se a aba ainda estiver
+// num ponto em que o pedido faz sentido. Se outra pessoa já resolveu (o celular conectou, por exemplo), nada é pedido por cima.
+let waiting = null;
+let leaving = false;
+// Onde o pedido ainda faz sentido quando o servidor volta. Conectar cria a conexão antes de o servidor falhar: ela volta como
+// desconectada. Novo QR Code pedido no meio do pareamento não se repete: a sessão pode estar conectando com o celular que acabou
+// de ler o QR Code, e a tela mostra sozinha o QR Code que o servidor tiver.
+const STILL_MAKES_SENSE = {
+  not_connected: ['not_connected', 'stopped'],
+  stopped: ['stopped'],
+  wrong_number: ['wrong_number', 'stopped'],
+  paused: ['paused'],
+};
+const isEngineDown = error =>
+  error?.response?.data?.error === 'engine_unavailable';
+
+const continueWaiting = data => {
+  if (!waiting || leaving) return;
+  const { again, from } = waiting;
+  waiting = null;
+  const phases = STILL_MAKES_SENSE[from] || ['stopped'];
+  if (phases.includes(phaseFor(data))) again();
+};
+
 const load = async () => {
   pending += 1;
   try {
     const { data } = await WhatsappHybridAPI.show(props.inbox.id);
     await apply(data);
+    continueWaiting(data);
   } catch (error) {
     state.value = {
       status: 'unavailable',
-      noAnswer: error?.response?.data?.error === 'engine_unavailable',
+      noAnswer: isEngineDown(error),
+      resuming: waiting?.kind,
     };
   } finally {
     pending -= 1;
   }
 };
 
-const retry = () => {
-  state.value = { status: 'loading' };
-  load();
+// O quadro fica onde está, com o botão carregando: trocar pelo bloco cinza parecia que nada tinha acontecido.
+const retrying = ref(false);
+const retry = async () => {
+  if (pending) return;
+  retrying.value = true;
+  await load();
+  retrying.value = false;
 };
 
 // Um pedido por vez (#3407): o botão só mostra que está carregando, e o segundo toque abriria outro QR Code por cima do primeiro.
-const run = async (action, errorKey) => {
+// again: o pedido que a tela repete sozinha quando o servidor do WhatsApp voltar. kind: RESUME religa sem QR Code; QR (conectar e
+// novo QR Code) termina num QR Code que a pessoa precisa ler.
+const run = async (action, errorKey, again = null, kind = 'QR') => {
   if (isBusy.value) return;
   isBusy.value = true;
+  const from = phase.value;
   try {
     const response = await action();
     if (response?.data?.status) await apply(response.data);
   } catch (error) {
-    useAlert(tk(typeof errorKey === 'function' ? errorKey(error) : errorKey));
+    if (again && isEngineDown(error)) {
+      waiting = { again, from, kind };
+      state.value = { status: 'unavailable', noAnswer: true, resuming: kind };
+    } else {
+      useAlert(tk(typeof errorKey === 'function' ? errorKey(error) : errorKey));
+    }
   } finally {
     isBusy.value = false;
   }
 };
 
 const connect = () =>
-  run(() => WhatsappHybridAPI.connect(props.inbox.id), 'ERRORS.CONNECT');
+  run(
+    () => WhatsappHybridAPI.connect(props.inbox.id),
+    'ERRORS.CONNECT',
+    connect
+  );
 
 const requestCode = () =>
   run(async () => {
@@ -154,7 +196,6 @@ const requestCode = () =>
 const WAKING_WAIT_MS = 3000;
 const WAKING_TRIES = 5;
 let waitTimer = null;
-let leaving = false;
 const isWaking = error => error?.response?.data?.error === 'waking';
 const reconnectErrorKey = error =>
   isWaking(error) ? 'ERRORS.WAKING' : 'ERRORS.CONNECT';
@@ -173,12 +214,16 @@ const askReconnect = async (tries = WAKING_TRIES) => {
 };
 
 const reconnect = () =>
-  run(async () => {
-    resetQr();
-    pairingCode.value = '';
-    await askReconnect();
-    await load();
-  }, reconnectErrorKey);
+  run(
+    async () => {
+      resetQr();
+      pairingCode.value = '';
+      await askReconnect();
+      await load();
+    },
+    reconnectErrorKey,
+    reconnect
+  );
 
 const save = settings =>
   run(
@@ -191,7 +236,12 @@ const pause = () =>
 
 // Retomar religa sem QR; se o WhatsApp tiver desvinculado o aparelho, a resposta já traz o QR.
 const resume = () =>
-  run(() => WhatsappHybridAPI.resume(props.inbox.id), 'ERRORS.RESUME');
+  run(
+    () => WhatsappHybridAPI.resume(props.inbox.id),
+    'ERRORS.RESUME',
+    resume,
+    'RESUME'
+  );
 
 const disconnect = () =>
   run(async () => {
@@ -212,9 +262,11 @@ onMounted(() => {
       if (!document.hidden || ticks % HIDDEN_POLL_TICKS === 0) load();
       return;
     }
-    // O servidor do WhatsApp não respondeu (#3388): a aba volta sozinha quando ele voltar.
-    if (state.value.noAnswer) {
-      if (!document.hidden && ticks % HIDDEN_POLL_TICKS === 0) load();
+    // A aba não abriu (#3388, #3407): ela volta sozinha quando o servidor responder. Com um pedido guardado, tenta também com a
+    // aba do navegador escondida: a pessoa foi atender e volta com o pedido feito.
+    if (phase.value === 'unavailable') {
+      const tryNow = waiting || !document.hidden;
+      if (tryNow && ticks % HIDDEN_POLL_TICKS === 0) load();
       return;
     }
     const connectedPoll =
@@ -253,15 +305,43 @@ onBeforeUnmount(() => {
       role="alert"
       class="flex flex-col items-start gap-3 p-5 sm:p-6 rounded-2xl ring-1 ring-inset ring-n-weak bg-n-solid-1"
     >
-      <p class="mb-0 text-base text-n-slate-12">{{ tk('LOAD_ERROR') }}</p>
+      <span
+        class="size-8 i-lucide-cloud-off text-n-slate-11"
+        aria-hidden="true"
+      />
+      <h2 class="m-0 text-lg font-semibold text-n-slate-12 text-balance">
+        {{
+          state.noAnswer || state.resuming
+            ? tk('ENGINE_DOWN')
+            : tk('LOAD_ERROR')
+        }}
+      </h2>
+      <p class="mb-0 text-base leading-relaxed text-n-slate-12">
+        {{
+          state.resuming
+            ? tk(`ENGINE_DOWN_${state.resuming}`)
+            : tk('LOAD_RETRYING')
+        }}
+      </p>
+      <p class="flex items-center gap-2 mb-0 text-sm text-n-slate-11">
+        <span
+          class="size-4 i-lucide-loader-circle animate-spin"
+          aria-hidden="true"
+        />
+        {{ tk('RETRYING_NOTE') }}
+      </p>
       <Button
         icon="i-lucide-refresh-cw"
         color="slate"
         variant="outline"
         class="min-h-11"
+        :is-loading="retrying"
         :label="tk('RETRY')"
         @click="retry"
       />
+      <p class="mb-0 text-sm text-n-slate-11">
+        {{ tk('OFFICIAL_KEEPS_WORKING') }}
+      </p>
     </section>
 
     <template v-else>

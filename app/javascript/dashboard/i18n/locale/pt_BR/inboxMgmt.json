@@ -1093,8 +1093,14 @@
         "WRONG_NUMBER_TITLE": "Este é outro celular"
       },
       "LOADING": "Carregando o WhatsApp API",
-      "LOAD_ERROR": "Não foi possível abrir esta aba agora.",
-      "RETRY": "Tentar de novo",
+      "LOAD_ERROR": "Não foi possível abrir o WhatsApp API agora.",
+      "LOAD_RETRYING": "Você não precisa fazer nada: a tela tenta de novo sozinha.",
+      "ENGINE_DOWN": "O WhatsApp API não está respondendo agora.",
+      "ENGINE_DOWN_QR": "Deixe esta tela aberta e o celular por perto: o QR Code aparece aqui sozinho quando ele voltar.",
+      "ENGINE_DOWN_RESUME": "Deixe esta tela aberta: a conexão volta sozinha quando ele responder.",
+      "RETRYING_NOTE": "Tentando de novo a cada poucos segundos.",
+      "OFFICIAL_KEEPS_WORKING": "Enquanto isso, suas conversas continuam chegando pela caixa oficial.",
+      "RETRY": "Tentar agora",
       "MORE": {
         "TITLE": "Outras ações"
       },

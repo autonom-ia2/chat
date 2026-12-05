@@ -145,6 +145,45 @@ RSpec.describe 'WhatsApp Híbrido connections API', type: :request do
     end
   end
 
+  # #3407 (H6): conectar e reconectar com o motor sem resposta. Antes, a leitura sem resposta virava "não existe": o pedido criava
+  # por cima de uma sessão viva e falhava, ou gravava "desconectado". Agora nada é criado nem gravado, e a aba espera o motor.
+  describe 'connect and reconnect with an engine that does not answer' do
+    before do
+      allow(client).to receive(:get_session).and_raise(Waha::Client::Timeout, 'x')
+      allow(client).to receive(:create_session)
+      allow(client).to receive(:logout_session)
+    end
+
+    it 'connect creates nothing and tells the tab the engine did not answer' do
+      post "#{base}/connect", headers: admin.create_new_auth_token, as: :json
+
+      expect(response).to have_http_status(:service_unavailable)
+      expect(response.parsed_body).to eq('error' => 'engine_unavailable')
+      expect(client).not_to have_received(:create_session)
+    end
+
+    it 'reconnect logs nobody out and writes nothing' do
+      connection = WhatsappHybrid::Connection.create!(account: account, inbox: inbox, session_name: 'hybrid-5511999993846',
+                                                      status: 'connected', connected_phone: '5511999993846')
+
+      expect { post "#{base}/reconnect", headers: admin.create_new_auth_token, as: :json }.not_to(change { connection.reload.attributes })
+      expect(response).to have_http_status(:service_unavailable)
+      expect(response.parsed_body).to eq('error' => 'engine_unavailable')
+      expect(client).not_to have_received(:logout_session)
+      expect(client).not_to have_received(:create_session)
+    end
+
+    it 'an error the engine answered is still the error of the request' do
+      allow(client).to receive(:get_session).and_raise(Waha::Client::NotFound.new('x', status: 404))
+      allow(client).to receive(:create_session).and_raise(Waha::Client::Error.new('recusou', status: 422))
+
+      post "#{base}/connect", headers: admin.create_new_auth_token, as: :json
+
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(response.parsed_body).to eq('error' => 'connect_failed')
+    end
+  end
+
   it 'tells the tab when WhatsApp limited new conversations' do
     ends_at = 6.hours.from_now.to_i
     connection = WhatsappHybrid::Connection.create!(account: account, inbox: inbox, session_name: 'hybrid-5511999993846',

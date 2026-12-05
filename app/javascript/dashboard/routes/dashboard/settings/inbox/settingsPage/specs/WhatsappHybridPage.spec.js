@@ -318,6 +318,166 @@ describe('WhatsappHybridPage (chat#1487, gold standard)', () => {
     expect(useAlert).not.toHaveBeenCalled();
   });
 
+  describe('#3407: the WhatsApp server does not answer a request', () => {
+    const notConnected = {
+      available: true,
+      connected: false,
+      status: 'not_connected',
+      same_number_inboxes: [],
+    };
+    const pairing = { ...notConnected, status: 'connecting', qr: 'codigo' };
+    const stopped = { ...connected, status: 'failed', connected: false };
+    const engineDown = {
+      response: { status: 503, data: { error: 'engine_unavailable' } },
+    };
+
+    // O servidor cria a conexão antes de falhar: quando ele volta, ela aparece desconectada, e a tela conecta assim mesmo.
+    it('connects by itself as soon as the server answers', async () => {
+      WhatsappHybridAPI.show.mockResolvedValue({ data: notConnected });
+      WhatsappHybridAPI.connect
+        .mockRejectedValueOnce(engineDown)
+        .mockResolvedValueOnce({ data: pairing });
+      const wrapper = mountPage();
+      await flushPromises();
+
+      await buttonWith(wrapper, `${KEY}.CONNECT`).trigger('click');
+      WhatsappHybridAPI.show.mockResolvedValue({
+        data: { ...notConnected, status: 'disconnected' },
+      });
+      await flushPromises();
+      expect(useAlert).not.toHaveBeenCalled();
+      expect(wrapper.text()).toContain(`${KEY}.ENGINE_DOWN`);
+      expect(wrapper.text()).toContain(`${KEY}.ENGINE_DOWN_QR`);
+
+      await vi.advanceTimersByTimeAsync(12 * 1000);
+      await flushPromises();
+
+      expect(WhatsappHybridAPI.connect).toHaveBeenCalledTimes(2);
+      expect(wrapper.find('[data-situacao]').attributes('data-phase')).toBe(
+        'pairing'
+      );
+      wrapper.unmount();
+    });
+
+    it('asks for the new QR code by itself, but never on top of a phone that came back', async () => {
+      WhatsappHybridAPI.show.mockResolvedValue({ data: stopped });
+      WhatsappHybridAPI.reconnect.mockRejectedValueOnce(engineDown);
+      const wrapper = mountPage();
+      await flushPromises();
+
+      await wrapper.find('[data-reconnect]').trigger('click');
+      await flushPromises();
+      expect(wrapper.find('[data-hybrid-error]').exists()).toBe(true);
+
+      WhatsappHybridAPI.show.mockResolvedValue({ data: connected });
+      await vi.advanceTimersByTimeAsync(12 * 1000);
+      await flushPromises();
+
+      expect(WhatsappHybridAPI.reconnect).toHaveBeenCalledTimes(1);
+      expect(wrapper.find('[data-situacao]').attributes('data-phase')).toBe(
+        'connected'
+      );
+      wrapper.unmount();
+    });
+
+    it('a new QR code asked while pairing is not asked again: the phone may have just read the last one', async () => {
+      WhatsappHybridAPI.show.mockResolvedValue({ data: pairing });
+      WhatsappHybridAPI.reconnect.mockRejectedValueOnce(engineDown);
+      const wrapper = mountPage();
+      await flushPromises();
+
+      await buttonWith(wrapper, `${KEY}.NEW_QR`).trigger('click');
+      await flushPromises();
+      await vi.advanceTimersByTimeAsync(12 * 1000);
+      await flushPromises();
+
+      expect(WhatsappHybridAPI.reconnect).toHaveBeenCalledTimes(1);
+      wrapper.unmount();
+    });
+
+    it('nothing is asked after leaving the screen', async () => {
+      WhatsappHybridAPI.show.mockResolvedValue({ data: stopped });
+      WhatsappHybridAPI.reconnect.mockRejectedValueOnce(engineDown);
+      let answer;
+      const wrapper = mountPage();
+      await flushPromises();
+
+      await wrapper.find('[data-reconnect]').trigger('click');
+      await flushPromises();
+      WhatsappHybridAPI.show.mockImplementation(
+        () =>
+          new Promise(resolve => {
+            answer = resolve;
+          })
+      );
+      await vi.advanceTimersByTimeAsync(12 * 1000);
+      wrapper.unmount();
+      answer({ data: stopped });
+      await flushPromises();
+
+      expect(WhatsappHybridAPI.reconnect).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps saying it will pick up while the server is still down', async () => {
+      WhatsappHybridAPI.show.mockResolvedValueOnce({ data: notConnected });
+      WhatsappHybridAPI.show.mockRejectedValue(engineDown);
+      WhatsappHybridAPI.connect.mockRejectedValue(engineDown);
+      const wrapper = mountPage();
+      await flushPromises();
+
+      await buttonWith(wrapper, `${KEY}.CONNECT`).trigger('click');
+      await vi.advanceTimersByTimeAsync(12 * 1000);
+      await flushPromises();
+
+      expect(wrapper.text()).toContain(`${KEY}.ENGINE_DOWN_QR`);
+      expect(WhatsappHybridAPI.connect).toHaveBeenCalledTimes(1);
+      wrapper.unmount();
+    });
+  });
+
+  it('#3407: resuming with the server down picks up by itself, even with the browser tab hidden', async () => {
+    WhatsappHybridAPI.show.mockResolvedValue({ data: pausedState });
+    WhatsappHybridAPI.resume
+      .mockRejectedValueOnce({
+        response: { status: 503, data: { error: 'engine_unavailable' } },
+      })
+      .mockResolvedValueOnce({ data: connected });
+    const wrapper = mountPage();
+    await flushPromises();
+
+    await buttonWith(wrapper, `${KEY}.PAUSE.RESUME`).trigger('click');
+    await flushPromises();
+    expect(wrapper.text()).toContain(`${KEY}.ENGINE_DOWN_RESUME`);
+
+    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+    await vi.advanceTimersByTimeAsync(12 * 1000);
+    await flushPromises();
+    hidden.mockRestore();
+
+    expect(WhatsappHybridAPI.resume).toHaveBeenCalledTimes(2);
+    expect(wrapper.find('[data-situacao]').attributes('data-phase')).toBe(
+      'connected'
+    );
+    wrapper.unmount();
+  });
+
+  it('#3407: any error opening the tab: it says so and tries again by itself', async () => {
+    WhatsappHybridAPI.show.mockRejectedValueOnce(new Error('down'));
+    WhatsappHybridAPI.show.mockResolvedValue({ data: connected });
+    const wrapper = mountPage();
+    await flushPromises();
+
+    expect(wrapper.text()).toContain(`${KEY}.LOAD_ERROR`);
+    expect(wrapper.text()).toContain(`${KEY}.LOAD_RETRYING`);
+    await vi.advanceTimersByTimeAsync(12 * 1000);
+    await flushPromises();
+
+    expect(wrapper.find('[data-situacao]').attributes('data-phase')).toBe(
+      'connected'
+    );
+    wrapper.unmount();
+  });
+
   it('warns about a wrong phone and hides risk, routing and pause', async () => {
     WhatsappHybridAPI.show.mockResolvedValue({
       data: { ...connected, same_number: false },
