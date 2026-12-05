@@ -126,7 +126,9 @@ const retry = () => {
   load();
 };
 
+// Um pedido por vez (#3407): o botão só mostra que está carregando, e o segundo toque abriria outro QR Code por cima do primeiro.
 const run = async (action, errorKey) => {
+  if (isBusy.value) return;
   isBusy.value = true;
   try {
     const response = await action();
@@ -151,6 +153,8 @@ const requestCode = () =>
 // aviso só aparece se ela ainda não tiver voltado depois disso.
 const WAKING_WAIT_MS = 3000;
 const WAKING_TRIES = 5;
+let waitTimer = null;
+let leaving = false;
 const isWaking = error => error?.response?.data?.error === 'waking';
 const reconnectErrorKey = error =>
   isWaking(error) ? 'ERRORS.WAKING' : 'ERRORS.CONNECT';
@@ -159,11 +163,12 @@ const askReconnect = async (tries = WAKING_TRIES) => {
   try {
     await WhatsappHybridAPI.reconnect(props.inbox.id);
   } catch (error) {
-    if (!isWaking(error) || tries <= 1) throw error;
+    if (!isWaking(error) || tries <= 1 || leaving) throw error;
     await new Promise(resolve => {
-      setTimeout(resolve, WAKING_WAIT_MS);
+      waitTimer = setTimeout(resolve, WAKING_WAIT_MS);
     });
-    await askReconnect(tries - 1);
+    // Quem saiu da tela não pediu outro QR Code.
+    if (!leaving) await askReconnect(tries - 1);
   }
 };
 
@@ -222,6 +227,8 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
+  leaving = true;
+  clearTimeout(waitTimer);
   if (timer) clearInterval(timer);
   if (clock) clearInterval(clock);
 });

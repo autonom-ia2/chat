@@ -331,6 +331,42 @@ describe('WhatsappHybridPage (chat#1487, gold standard)', () => {
     expect(wrapper.find('[data-pause]').exists()).toBe(false);
   });
 
+  it('#3407: a second tap while it is still asking does not ask again', async () => {
+    WhatsappHybridAPI.show.mockResolvedValue({
+      data: { ...connected, status: 'failed', connected: false },
+    });
+    WhatsappHybridAPI.reconnect.mockRejectedValue({
+      response: { data: { error: 'waking' } },
+    });
+    const wrapper = mountPage();
+    await flushPromises();
+
+    await wrapper.find('[data-reconnect]').trigger('click');
+    await wrapper.find('[data-reconnect]').trigger('click');
+    await flushPromises();
+
+    expect(WhatsappHybridAPI.reconnect).toHaveBeenCalledTimes(1);
+  });
+
+  it('#3407: leaving the tab stops the tries', async () => {
+    WhatsappHybridAPI.show.mockResolvedValue({
+      data: { ...connected, status: 'failed', connected: false },
+    });
+    WhatsappHybridAPI.reconnect.mockRejectedValue({
+      response: { data: { error: 'waking' } },
+    });
+    const wrapper = mountPage();
+    await flushPromises();
+
+    await wrapper.find('[data-reconnect]').trigger('click');
+    await flushPromises();
+    wrapper.unmount();
+    await vi.advanceTimersByTimeAsync(4 * 3000);
+    await flushPromises();
+
+    expect(WhatsappHybridAPI.reconnect).toHaveBeenCalledTimes(1);
+  });
+
   it('#3407: a wrong phone has the button to connect the right one, right there', async () => {
     WhatsappHybridAPI.show.mockResolvedValue({
       data: { ...connected, same_number: false },

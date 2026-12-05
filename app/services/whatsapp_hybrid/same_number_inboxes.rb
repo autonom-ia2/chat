@@ -63,7 +63,7 @@ class WhatsappHybrid::SameNumberInboxes
   end
 
   def session_number(session)
-    session.dig('me', 'id').to_s.split('@').first.presence || session['name']
+    WhatsappHybrid::Connection.phone_of(session['me']) || session['name']
   end
 
   def waha_channels
