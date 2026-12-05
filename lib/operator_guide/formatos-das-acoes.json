@@ -12606,9 +12606,18 @@
     "origem": [
       "app/controllers/api/v1/accounts/autonomia/invite_connections_controller.rb:43",
       "app/controllers/api/v1/accounts/autonomia/invite_connections_controller.rb:46",
-      "app/controllers/api/v1/accounts/autonomia/invite_connections_controller.rb:59"
+      "app/controllers/api/v1/accounts/autonomia/invite_connections_controller.rb:68"
     ],
     "sem_corpo": false
+  },
+  "POST autonomia/invite_connection/:inbox_id/request_code": {
+    "completo": true,
+    "controller": "api/v1/accounts/autonomia/invite_connections#request_code",
+    "origem": [
+      "app/controllers/api/v1/accounts/autonomia/invite_connections_controller.rb:57",
+      "app/controllers/api/v1/accounts/autonomia/invite_connections_controller.rb:68"
+    ],
+    "sem_corpo": true
   },
   "POST autonomia/prospecting/audiences/:id/copy": {
     "completo": true,
@@ -22181,7 +22190,7 @@
     "modelo": "Inbox",
     "origem": [
       "app/controllers/api/v1/accounts/waha_inboxes_controller.rb:18",
-      "app/controllers/api/v1/accounts/waha_inboxes_controller.rb:124"
+      "app/controllers/api/v1/accounts/waha_inboxes_controller.rb:133"
     ],
     "sem_corpo": false
   },
@@ -22197,16 +22206,34 @@
     "origem": [
       "app/controllers/api/v1/accounts/waha_inboxes_controller.rb:71",
       "app/controllers/api/v1/accounts/waha_inboxes_controller.rb:72",
-      "app/controllers/api/v1/accounts/waha_inboxes_controller.rb:87"
+      "app/controllers/api/v1/accounts/waha_inboxes_controller.rb:96"
     ],
     "sem_corpo": false
+  },
+  "POST waha_inboxes/:inbox_id/request_code": {
+    "completo": true,
+    "controller": "api/v1/accounts/waha_inboxes#request_code",
+    "origem": [
+      "app/controllers/api/v1/accounts/waha_inboxes_controller.rb:84",
+      "app/controllers/api/v1/accounts/waha_inboxes_controller.rb:96"
+    ],
+    "sem_corpo": true
   },
   "POST waha_member_connections/:inbox_id/reconnect": {
     "completo": true,
     "controller": "api/v1/accounts/waha_member_connections#reconnect",
     "origem": [
-      "app/controllers/api/v1/accounts/waha_member_connections_controller.rb:10",
-      "app/controllers/api/v1/accounts/waha_member_connections_controller.rb:20"
+      "app/controllers/api/v1/accounts/waha_member_connections_controller.rb:12",
+      "app/controllers/api/v1/accounts/waha_member_connections_controller.rb:31"
+    ],
+    "sem_corpo": true
+  },
+  "POST waha_member_connections/:inbox_id/request_code": {
+    "completo": true,
+    "controller": "api/v1/accounts/waha_member_connections#request_code",
+    "origem": [
+      "app/controllers/api/v1/accounts/waha_member_connections_controller.rb:20",
+      "app/controllers/api/v1/accounts/waha_member_connections_controller.rb:31"
     ],
     "sem_corpo": true
   },

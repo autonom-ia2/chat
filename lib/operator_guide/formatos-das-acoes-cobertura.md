@@ -5,8 +5,8 @@ Gerado por `bundle exec rails autonomia:guia:formatos` a partir do código (#900
 
 | | Ações |
 |---|---|
-| No catálogo | 783 |
-| Sem corpo | 214 |
+| No catálogo | 786 |
+| Sem corpo | 217 |
 | Com corpo | 569 |
 | Com corpo e formato completo | 477 (83,8%) |
 | Com corpo e formato incompleto | 92 |

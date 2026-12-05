@@ -1,6 +1,7 @@
 # A conexão da caixa na tela do membro que reconecta (#3326), nos mesmos termos da tela de quem gerencia.
 # - A caixa só aparece conectada com o conector ligado.
-# - O QR Code só aparece com o conector desligado e um pedido de membro em andamento. O de quem gerencia nunca vem aqui.
+# - O QR Code só aparece com o conector desligado e um pedido de membro em andamento. O de quem gerencia nunca vem aqui: com ele em
+#   andamento, a tela diz que essa pessoa já está conectando (#3407 E14).
 class Waha::Conexoes::Situacao
   Pedido = Waha::Conexoes::Pedido
   Reconexao = Waha::Conexoes::Reconexao
@@ -17,6 +18,7 @@ class Waha::Conexoes::Situacao
     # Conectou: a faixa some na hora, sem esperar a rotina.
     Waha::Conexao.aberta_da(@inbox).conectada! if estado == 'connected'
     resposta(estado, codigo: (qr if estado == 'awaiting_scan'), errado: estado != 'connected' && @pedido.numero_errado?)
+      .merge(quem_conecta(estado))
   rescue Waha::Client::NotFound
     # A sessão não existe mais no motor (#3407): a caixa está desconectada, e o botão a refaz (Waha::Conexoes::Reconexao#pedir!).
     resposta('disconnected').merge(session_missing: true)
@@ -38,11 +40,18 @@ class Waha::Conexoes::Situacao
   end
 
   def do_pedido(pedido, status, desligado)
+    return 'connecting' if pedido['papel'] == Pedido::GESTOR
     return 'disconnected' unless pedido['papel'] == Pedido::MEMBRO
     return 'failed' if Reconexao.qr_vencido?(pedido, status)
 
     com_qr = desligado && pedido['etapa'] == Pedido::QR && status == Reconexao::ESPERANDO_LEITURA
     com_qr ? 'awaiting_scan' : 'connecting'
+  end
+
+  # Sem o nome guardado, a tela diz "quem gerencia".
+  def quem_conecta(estado)
+    pedido = @pedido.atual.to_h
+    estado == 'connecting' && pedido['papel'] == Pedido::GESTOR ? { other_person: pedido['nome'].to_s } : {}
   end
 
   def qr
