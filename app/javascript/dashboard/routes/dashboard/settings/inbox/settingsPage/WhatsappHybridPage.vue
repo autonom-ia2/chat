@@ -126,7 +126,9 @@ const retry = () => {
   load();
 };
 
+// Um pedido por vez (#3407): o botão só mostra que está carregando, e o segundo toque abriria outro QR Code por cima do primeiro.
 const run = async (action, errorKey) => {
+  if (isBusy.value) return;
   isBusy.value = true;
   try {
     const response = await action();
@@ -147,17 +149,34 @@ const requestCode = () =>
     pairingCode.value = data.code;
   }, 'ERRORS.CODE');
 
-// Conexão pausada religando (#1487): o servidor pede para tentar de novo em alguns segundos.
+// Conexão pausada religando (#1487): o servidor pede outra tentativa em alguns segundos. A tela tenta sozinha (#3407), e o
+// aviso só aparece se ela ainda não tiver voltado depois disso.
+const WAKING_WAIT_MS = 3000;
+const WAKING_TRIES = 5;
+let waitTimer = null;
+let leaving = false;
+const isWaking = error => error?.response?.data?.error === 'waking';
 const reconnectErrorKey = error =>
-  error?.response?.data?.error === 'waking'
-    ? 'ERRORS.WAKING'
-    : 'ERRORS.CONNECT';
+  isWaking(error) ? 'ERRORS.WAKING' : 'ERRORS.CONNECT';
+
+const askReconnect = async (tries = WAKING_TRIES) => {
+  try {
+    await WhatsappHybridAPI.reconnect(props.inbox.id);
+  } catch (error) {
+    if (!isWaking(error) || tries <= 1 || leaving) throw error;
+    await new Promise(resolve => {
+      waitTimer = setTimeout(resolve, WAKING_WAIT_MS);
+    });
+    // Quem saiu da tela não pediu outro QR Code.
+    if (!leaving) await askReconnect(tries - 1);
+  }
+};
 
 const reconnect = () =>
   run(async () => {
     resetQr();
     pairingCode.value = '';
-    await WhatsappHybridAPI.reconnect(props.inbox.id);
+    await askReconnect();
     await load();
   }, reconnectErrorKey);
 
@@ -208,6 +227,8 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
+  leaving = true;
+  clearTimeout(waitTimer);
   if (timer) clearInterval(timer);
   if (clock) clearInterval(clock);
 });
@@ -304,6 +325,17 @@ onBeforeUnmount(() => {
                   })
             }}
           </p>
+          <!-- #3407: sem o botão, a pessoa precisava achar "Desconectar" em outro lugar e começar de novo. -->
+          <Button
+            v-if="phase === 'wrong_number'"
+            data-hybrid-right-phone
+            color="slate"
+            variant="outline"
+            class="min-h-11"
+            :is-loading="isBusy"
+            :label="tk('CONNECT_RIGHT_PHONE')"
+            @click="reconnect"
+          />
         </div>
       </section>
 

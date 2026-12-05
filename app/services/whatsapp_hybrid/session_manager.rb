@@ -54,7 +54,7 @@ class WhatsappHybrid::SessionManager
   def refresh!(sync_proxy: true, remote: fetch_remote)
     sync_remote_config!(remote, proxy_mode: sync_proxy ? :refresh : :skip) unless connection.paused?
     status = STATUS_MAP.fetch(remote['status'].to_s, remote.blank? ? 'disconnected' : 'connecting')
-    phone = remote.dig('me', 'id').to_s.split('@').first.to_s.delete('^0-9').presence
+    phone = WhatsappHybrid::Connection.phone_of(remote['me'])
     apply_status!(status, phone: phone)
     refresh_capping! if status == 'connected'
     status
