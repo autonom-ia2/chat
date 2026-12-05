@@ -28,13 +28,20 @@ module Api::V1::Accounts::Concerns::ConectorDaCaixa
     client = Waha::Client.new
     sessao = Waha::Conexoes::SessaoDaCaixa.new(@inbox.channel, client: client)
     Waha::Conexoes::SemResposta.consultar(:conectores) { sessao.conferir! }
-    # #3407 frente D: de pé, a sobra parece conectada sem levar mensagem a lugar nenhum. A tela a reaproveita ao abrir.
-    Waha::Conexoes::PorQuemGerencia.new(@inbox, client: client).reconectar!(current_user) if sessao.sobra?
+    return reaproveitar_sobra if sessao.sobra?
+
     Rails.cache.write(key, true, expires_in: SESSION_CHECK_TTL)
   rescue Waha::Conexoes::SessaoDaCaixa::NaoConfere => e
     render_without_connection('blocked', motivo_da_recusa(e).merge(ajuda_pedida(e)))
   rescue Waha::Client::Error, Waha::Conexoes::Conector::NaoConfirmado
     render_without_connection('unknown')
+  end
+
+  # #3407 frente D: de pé, a sobra parece conectada sem levar mensagem a lugar nenhum. A tela só pede o reaproveitamento, que roda
+  # num job: refazer no motor prenderia a linha do servidor a cada consulta. Se ele falhou, a tela mostra o botão de reconectar.
+  def reaproveitar_sobra
+    pedido = Waha::Conexoes::ReaproveitarSobraJob.pedir!(@inbox, current_user)
+    render_without_connection(pedido ? 'connecting' : 'disconnected')
   end
 
   # #3407 E14: um membro está reconectando a caixa. A tela diz quem é e não recomeça por cima do pedido dele.
