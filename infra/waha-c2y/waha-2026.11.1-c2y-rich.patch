@@ -10759,11 +10759,226 @@ index 0000000000000000000000000000000000000000..bd7ac0699e511508fe012f09350737bd
 +    },
 +  };
 +}
+diff --git a/src/core/engines/gows/c2y7.failed.test.ts b/src/core/engines/gows/c2y7.failed.test.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..b83a0ca90683bec9963afab71fc325fb633d7ea7
+--- /dev/null
++++ b/src/core/engines/gows/c2y7.failed.test.ts
+@@ -0,0 +1,164 @@
++import { requireModule } from '@waha/__tests__/esm';
++jest.mock('@adiwajshing/baileys', () => requireModule('@adiwajshing/baileys'));
++jest.mock('file-type', () => requireModule('file-type'), { virtual: true });
++jest.mock('@adiwajshing/baileys/lib/Types/Call', () =>
++  requireModule('@adiwajshing/baileys/lib/Types/Call.js'),
++);
++jest.mock('@adiwajshing/baileys/lib/Types/Events', () =>
++  requireModule('@adiwajshing/baileys/lib/Types/Events.js'),
++);
++jest.mock('@adiwajshing/baileys/lib/Types/GroupMetadata', () =>
++  requireModule('@adiwajshing/baileys/lib/Types/GroupMetadata.js'),
++);
++jest.mock('@adiwajshing/baileys/lib/Types/Label', () =>
++  requireModule('@adiwajshing/baileys/lib/Types/Label.js'),
++);
++jest.mock('@adiwajshing/baileys/lib/Types/LabelAssociation', () =>
++  requireModule('@adiwajshing/baileys/lib/Types/LabelAssociation.js'),
++);
++jest.mock('@adiwajshing/baileys/lib/Types/Message', () =>
++  requireModule('@adiwajshing/baileys/lib/Types/Message.js'),
++);
++jest.mock('@adiwajshing/baileys/lib/Utils/logger', () =>
++  requireModule('@adiwajshing/baileys/lib/Utils/logger.js'),
++);
++jest.mock('@adiwajshing/baileys/lib/WABinary/jid-utils', () =>
++  requireModule('@adiwajshing/baileys/lib/WABinary/jid-utils.js'),
++);
++jest.mock('@adiwajshing/baileys/lib/Types', () =>
++  requireModule('@adiwajshing/baileys/lib/Types/index.js'),
++);
++
++import { Subject } from 'rxjs';
++import { WhatsappSession } from '@waha/core/abc/session.abc';
++import { WhatsappSessionGoWSCore } from '@waha/core/engines/gows/session.gows.core';
++import {
++  C2Y_FAILED_EVENTS,
++  C2ySafeFailedReason,
++} from '@waha/core/engines/gows/c2y7.failed';
++import { WAHAEvents, WAHASessionStatus } from '@waha/structures/enums.dto';
++import { WASessionStatusBody } from '@waha/structures/webhooks.dto';
++
++const logger: any = {
++  info: jest.fn(),
++  warn: jest.fn(),
++  error: jest.fn(),
++  debug: jest.fn(),
++};
++logger.child = () => logger;
++
++const Base = (WhatsappSession as unknown) as new (params: any) => any;
++
++class TestSession extends Base {
++  getSessionMeInfo() {
++    return { id: '5511999999999@c.us', pushName: 'Maria Cliente' };
++  }
++
++  setStatusPublic(status: WAHASessionStatus) {
++    this.setStatus(status);
++  }
++}
++
++// The real GOWS handlers (session.gows.core.ts) fed by a fake event stream.
++// Payloads: encoding/json of whatsmeow types/events, as GOWS sends them.
++function build() {
++  const session: any = new TestSession({
++    name: 'test',
++    printQR: false,
++    loggerBuilder: { child: () => logger },
++    sessionStore: null,
++    mediaManager: null,
++    sessionConfig: null,
++    engineConfig: null,
++    ignore: {},
++    media: { api: {}, events: {} },
++  });
++  const statuses: WASessionStatusBody[] = [];
++  session
++    .getEventObservable(WAHAEvents.SESSION_STATUS)
++    .subscribe((body: WASessionStatusBody) => statuses.push(body));
++  const all$ = new Subject<any>();
++  session.all$ = all$;
++  (WhatsappSessionGoWSCore as any).prototype.subscribeEvents.call(session);
++  session.events.start();
++  session.setStatusPublic(WAHASessionStatus.WORKING);
++  const emit = (event: string, data: any) => all$.next({ event, data });
++  return { session, statuses, emit };
++}
++
++const FIVE: Array<[string, any]> = [
++  ['events.TemporaryBan', { Code: 101, Expire: 86400000000000 }],
++  ['events.ClientOutdated', {}],
++  [
++    'events.ConnectFailure',
++    {
++      Reason: 402,
++      Message: 'banned 5511999999999@s.whatsapp.net Maria Cliente',
++      Raw: {
++        Tag: 'failure',
++        Attrs: { jid: '5511999999999@s.whatsapp.net', reason: '402' },
++        Content: null,
++      },
++    },
++  ],
++  ['events.CATRefreshError', { Error: {} }],
++  ['events.StreamReplaced', {}],
++];
++
++describe('c2y-rich-7: FAILED only for LoggedOut (chat#3419)', () => {
++  beforeEach(() => jest.clearAllMocks());
++
++  it('keeps the mitigation on', () => {
++    expect(C2Y_FAILED_EVENTS).toBe(false);
++  });
++
++  it.each(FIVE)('%s does not turn the session FAILED', (event, data) => {
++    const { session, statuses, emit } = build();
++    emit(event, data);
++    expect(session.status).toEqual(WAHASessionStatus.WORKING);
++    expect(statuses.map((s) => s.status)).not.toContain(
++      WAHASessionStatus.FAILED,
++    );
++  });
++
++  it('the status still moves by DISCONNECTED after a ban', () => {
++    const { session, emit } = build();
++    emit('events.TemporaryBan', { Code: 101, Expire: 0 });
++    emit('events.Disconnected', {});
++    expect(session.status).toEqual(WAHASessionStatus.STARTING);
++  });
++
++  it('logs the reason with no number, name or JID', () => {
++    const { emit } = build();
++    for (const [event, data] of FIVE) {
++      emit(event, data);
++    }
++    const logged = JSON.stringify(logger.error.mock.calls);
++    expect(logged).toContain('TemporaryBan');
++    expect(logged).toContain('"reason":402');
++    expect(logged).not.toContain('5511999999999');
++    expect(logged).not.toContain('whatsapp.net');
++    expect(logged).not.toContain('Maria');
++  });
++
++  it('LoggedOut with the new payload (reason) still turns FAILED', () => {
++    const { session, statuses, emit } = build();
++    emit('events.LoggedOut', { OnConnect: true, Reason: 401 });
++    expect(session.status).toEqual(WAHASessionStatus.FAILED);
++    expect(statuses.at(-1).data).toEqual({
++      reason: { OnConnect: true, Reason: 401, event: 'LoggedOut' },
++    });
++  });
++
++  it('keeps only numeric codes in the log object', () => {
++    expect(C2ySafeFailedReason('TemporaryBan', FIVE[0][1])).toEqual({
++      event: 'TemporaryBan',
++      code: 101,
++      expireSeconds: 86400,
++    });
++    expect(C2ySafeFailedReason('ConnectFailure', FIVE[2][1])).toEqual({
++      event: 'ConnectFailure',
++      reason: 402,
++    });
++  });
++});
+diff --git a/src/core/engines/gows/c2y7.failed.ts b/src/core/engines/gows/c2y7.failed.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..8306ac385732c977013e9bf499ec1750a54a4184
+--- /dev/null
++++ b/src/core/engines/gows/c2y7.failed.ts
+@@ -0,0 +1,39 @@
++/**
++ * Autonom.ia patch c2y-rich-7 (autonom-ia2/chat#2411). Mitigation: it goes away with autonom-ia2/chat#3419.
++ *
++ * 2026.10.1 (#2318) turned five whatsmeow events into FAILED: TemporaryBan, ClientOutdated, ConnectFailure,
++ * CATRefreshError and StreamReplaced. 2026.9.2 ignored them, so the status moved only by DISCONNECTED and the
++ * other connection events. The panel reads FAILED as "the login is gone": a member reconnecting would get a new
++ * QR code for a banned or outdated number, which a QR code never fixes. The panel cannot tell the reasons apart
++ * (GET /api/sessions/{name} carries no reason), so until #3419 these five keep the 2026.9.2 behaviour.
++ * LoggedOut is NOT here: it was FAILED on 2026.9.2 and stays FAILED.
++ */
++export const C2Y_FAILED_EVENTS = false;
++
++// Only the event name and numeric codes reach the log: never a phone number, a name or a JID
++// (ConnectFailure.Raw and Message are dropped).
++export function C2ySafeFailedReason(event: string, data: any): any {
++  const reason: any = { event: event };
++  if (typeof data?.Code === 'number') {
++    reason.code = data.Code;
++  }
++  if (typeof data?.Expire === 'number') {
++    reason.expireSeconds = Math.round(data.Expire / 1e9);
++  }
++  if (typeof data?.Reason === 'number') {
++    reason.reason = data.Reason;
++  }
++  return reason;
++}
++
++// True when the event must not change the status (it is only logged).
++export function C2yKeepStatus(logger: any, event: string, data: any): boolean {
++  if (C2Y_FAILED_EVENTS) {
++    return false;
++  }
++  logger.error(
++    C2ySafeFailedReason(event, data),
++    `${event}: status unchanged, as on 2026.9.2 (c2y-rich-7, chat#3419)`,
++  );
++  return true;
++}
 diff --git a/src/core/engines/gows/session.gows.core.ts b/src/core/engines/gows/session.gows.core.ts
-index bc9ec8d191994354e145644eaf0b05a66e47b4bc..eee4c57bf19cfcb1bd04fea5a70cfd94e3473e5b 100644
+index bc9ec8d191994354e145644eaf0b05a66e47b4bc..21b8febb56a8fd0ffde9c451ab65e0358eff0f0e 100644
 --- a/src/core/engines/gows/session.gows.core.ts
 +++ b/src/core/engines/gows/session.gows.core.ts
-@@ -226,6 +226,11 @@ import {
+@@ -226,6 +226,12 @@ import {
  import esm from '@waha/vendor/esm';
  import { IsEditedMessage, IsGroupMemberTagMessage } from '@waha/core/utils/pwa';
  import { GoToJSWAProto } from '@waha/core/engines/gows/waproto';
@@ -10772,10 +10987,55 @@ index bc9ec8d191994354e145644eaf0b05a66e47b4bc..eee4c57bf19cfcb1bd04fea5a70cfd94
 +  C2Y_VIEW_ONCE_UNAVAILABLE,
 +  IsViewOnceUnavailable,
 +} from '@waha/core/engines/gows/c2y.viewonce';
++import { C2yKeepStatus } from '@waha/core/engines/gows/c2y7.failed';
  import { extractWALocation } from '@waha/core/engines/waproto/locaiton';
  import { extractVCards } from '@waha/core/engines/waproto/vcards';
  import { TmpDir } from '@waha/utils/tmpdir';
-@@ -662,6 +667,20 @@ export class WhatsappSessionGoWSCore extends WhatsappSession {
+@@ -511,11 +517,17 @@ export class WhatsappSessionGoWSCore extends WhatsappSession {
+       this.setStatus(WAHASessionStatus.FAILED, { reason: reason });
+     });
+     events.on(WhatsMeowEvent.TEMPORARY_BAN, (data) => {
++      if (C2yKeepStatus(this.logger, 'TemporaryBan', data)) {
++        return;
++      }
+       const reason = { ...data, event: 'TemporaryBan' };
+       this.logger.error(reason, 'Temporary ban');
+       this.setStatus(WAHASessionStatus.FAILED, { reason: reason });
+     });
+     events.on(WhatsMeowEvent.CLIENT_OUTDATED, (data) => {
++      if (C2yKeepStatus(this.logger, 'ClientOutdated', data)) {
++        return;
++      }
+       const reason = { ...data, event: 'ClientOutdated' };
+       this.logger.error(
+         reason,
+@@ -524,16 +536,25 @@ export class WhatsappSessionGoWSCore extends WhatsappSession {
+       this.setStatus(WAHASessionStatus.FAILED, { reason: reason });
+     });
+     events.on(WhatsMeowEvent.CONNECT_FAILURE, (data) => {
++      if (C2yKeepStatus(this.logger, 'ConnectFailure', data)) {
++        return;
++      }
+       const reason = { ...data, event: 'ConnectFailure' };
+       this.logger.error(reason, 'Connect failure');
+       this.setStatus(WAHASessionStatus.FAILED, { reason: reason });
+     });
+     events.on(WhatsMeowEvent.CAT_REFRESH_ERROR, (data) => {
++      if (C2yKeepStatus(this.logger, 'CATRefreshError', data)) {
++        return;
++      }
+       const reason = { ...data, event: 'CATRefreshError' };
+       this.logger.error(reason, 'Failed to refresh CAT');
+       this.setStatus(WAHASessionStatus.FAILED, { reason: reason });
+     });
+     events.on(WhatsMeowEvent.STREAM_REPLACED, (data) => {
++      if (C2yKeepStatus(this.logger, 'StreamReplaced', data)) {
++        return;
++      }
+       const reason = { ...data, event: 'StreamReplaced' };
+       this.logger.error(
+         reason,
+@@ -662,6 +683,20 @@ export class WhatsappSessionGoWSCore extends WhatsappSession {
      this.events2.get(WAHAEvents.MESSAGE).switch(messagesFromOthers$);
      this.events2.get(WAHAEvents.MESSAGE_ANY).switch(messagesFromAll$);
  

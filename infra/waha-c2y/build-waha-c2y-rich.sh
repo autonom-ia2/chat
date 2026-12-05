@@ -26,6 +26,8 @@ set -euo pipefail
 # upstream changes neutralised so the panel sees what it saw on 2026.9.2: markAsReadOnPhoneReply off by
 # default (#2385 turned it on), no group member tag in the message text (2026.10.1 added it) and a
 # status posted to a group never becomes a ChatWoot message (2026.11.1 flags it as isGroupStatus).
+# Mitigation until chat#3419: the five GOWS events 2026.10.1 turned into FAILED (TemporaryBan, ClientOutdated,
+# ConnectFailure, CATRefreshError, StreamReplaced) only log, as on 2026.9.2; LoggedOut stays FAILED.
 #
 # Overlays ONLY the changed dist files (JS + .map, and 2 locale YAML) of WAHA 2026.11.1 (commit 985aa2de) + patch onto an
 # EXPLICIT base image (digest or image ID). The base is never pulled implicitly. It never pushes,
@@ -59,7 +61,7 @@ WAHA_SHA="985aa2de9cadd2eb9320418b669da98ed69fba30"
 PATCH_ID="c2y-rich-7"
 ISSUE="chat#2411"
 PLATFORM="linux/amd64"
-EXPECTED_STAGE_FILES=110
+EXPECTED_STAGE_FILES=112
 SMOKE_KEY="c2y-rich-smoke-key-$$"
 
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/waha-c2y-rich.XXXXXX")"
@@ -122,7 +124,7 @@ a0d42f54af317c7b9aea696aca9fa36b712849f64e63fbb29ee7f1697c95c020 6b4fdaa4de5cca5
 530102b3079f35cf7e1392ae1c431b01c67806344e7485751110c6c41f8b12ca 43e1b3d1dcd4e0484c084bbbb657586e7ecd152c937c9b91bd1a95689c7c66b5 apps/chatwoot/services/MessageStatusService.js
 7dfa8e5ffc32f5e6a0ab27db49e212c3aadeaf94b72129cec8f5a78e8af304c9 ecffa08a4a75320c66c1d9a6a3d202b52ce82bb30649cc23018e30eab4d6a141 apps/chatwoot/services/QueueManager.js
 bd742b80ff13766a79196bbf6c79e5831d44f0296e9a0eb3317e8442bd728cd2 2392ec7d292e6dcb33a70b1b99746e5b616657401854e5e0d6f9f202a2d8dfd5 apps/chatwoot/services/QueueRegistry.js
-6db98c602655ff6381d2fe44b687fad5b72643c851ac45a222ba32b5e89cff38 eab609d8897c5d328812e3b931d925f0fccace2d495fcbdb756c812ed411f5e8 core/engines/gows/session.gows.core.js
+6db98c602655ff6381d2fe44b687fad5b72643c851ac45a222ba32b5e89cff38 2707b7aee0e2015357a0834f141b2dfd5ecd56d1e0221da44271d55b6a2e4b2f core/engines/gows/session.gows.core.js
 c558d676f8652e20202b3bf0ab48a59b70312ee56081f53f7cf99ff5e819dc01 277f27742b222dcda412edc23e09b9278f2cb295bbdcbd6869c96e94c02d29d4 main.js
 894a2d40227e711aa76d8e9c5d758febd4f9f7dab016aaeb2aefd5b3fc0edc62 c58452c09a940bfc0b21752393950d3bbaf4badff8f2589693a1db273a8ca81f structures/environment.dto.js
 853308109c1a7dbbe4798c943bd578016d93bcb2f5a7727e3b18374bf749b97d 83be1f3d8b2f8194da698afd8d782969ec93575e1bb2777f2b999e8099ed5c52 utils/bull/BaseWorkerHost.js
@@ -144,6 +146,7 @@ NEW fe861eb58082bf9a993a9ea9a83ff06a16a86066b83867e489630e99c32a458a apps/chatwo
 NEW 5a2d42b790708336f2547b63e49a0c10b3c534f54b1942cfac361a2b378d88f4 apps/chatwoot/messages/to/whatsapp/media.js
 NEW 640d45ab948407cabdb9d68337aa00ca61c1156cd9bbb23dc05dde4a8e8c2701 apps/chatwoot/messages/to/whatsapp/native.js
 NEW 11cbf501f3205f6e1e9e758afc9928f92b61a644875927297b5159e7e72d2622 core/engines/gows/c2y.viewonce.js
+NEW beab29bbaceb29d7e164a2b60630cdb152b49cc83c0b7083207ec1e6ddec8b14 core/engines/gows/c2y7.failed.js
 EOF
 )
 
@@ -270,7 +273,7 @@ echo "      patched dist matches the reviewed hashes"
 # It adds and replaces files under /app/dist and removes nothing.
 stage_count="$(cd "$STAGE" && find . -type f | wc -l | tr -d ' ')"
 expected_count="$(while read -r _b _a file; do [[ -n "$file" ]] && with_map "$file"; done <<< "$RUNTIME_FILES" | wc -l | tr -d ' ')"
-# 56 entries = 54 JS (each with its .map) + 2 YAML -> 110 files
+# 57 entries = 55 JS (each with its .map) + 2 YAML -> 112 files
 [[ "$expected_count" == "$EXPECTED_STAGE_FILES" ]] || fail "hash table lists $expected_count files, expected $EXPECTED_STAGE_FILES" 5
 [[ "$stage_count" == "$expected_count" ]] || fail "stage has $stage_count files, expected $expected_count" 5
 echo "[3/5] Building overlay $IMAGE_TAG ($PLATFORM, no pull, $stage_count files in one layer)"

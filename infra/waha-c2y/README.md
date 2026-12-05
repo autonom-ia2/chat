@@ -8,16 +8,17 @@ Este pacote é só código e build local. Não houve deploy nem contato com os m
   - conflitos resolvidos: o gancho `afterMessageCreated` da 11.1 fica junto dos ganchos c2y em `base.ts` e `message.any.ts`; o SDK do Chatwoot foi renomeado de `@figuro/chatwoot-sdk` para `@devlikeapro/chatwoot-sdk` em 3 arquivos;
   - **`markAsReadOnPhoneReply` desligado por padrão.** A 11.1 (#2385) liga por padrão em todas as caixas, e a resposta pelo celular marcaria a conversa inteira como lida. O painel decide a leitura (#2202/#2246). A caixa que pedir ainda pode ligar;
   - **tag de membro fora do texto.** A 10.1 escreve a tag do membro do grupo no cabeçalho do grupo e no eco do celular. O painel lê o cabeçalho sozinho, e a tag chegaria à IA (`C2Y_MEMBER_TAGS = false`);
-  - **status de grupo nunca vira mensagem.** A 11.1 marca com `isGroupStatus` o status postado num grupo. O binário GOWS é fechado, então não dá para provar que a entrega é igual à da 9.2. O painel não tem lugar para isso, e ele não pode abrir nem escrever em conversa de grupo. O conector pula pelo campo e pelo invólucro (`consumers/waha/c2y7.ts`).
-- **Overlay:** 56 arquivos de runtime (39 alterados e 17 novos; entram `di/DIContainer.js` e `consumers/waha/c2y7.js`), 110 com os `.map`. A tabela "antes/depois" está no script e em `dist-sha256.txt`.
+  - **status de grupo nunca vira mensagem.** A 11.1 marca com `isGroupStatus` o status postado num grupo. O binário GOWS é fechado, então não dá para provar que a entrega é igual à da 9.2. O painel não tem lugar para isso, e ele não pode abrir nem escrever em conversa de grupo. O conector pula pelo campo e pelo invólucro (`consumers/waha/c2y7.ts`);
+  - **FAILED só no logout (mitigação, sai com a #3419).** A 10.1 (#2318) passou banimento temporário, cliente desatualizado, falha de conexão, erro de CAT e conexão substituída a `FAILED`. O painel lê `FAILED` como login perdido e geraria QR para um número que o QR não conserta, e o GET da sessão não traz o motivo. Esses cinco só vão para o log (nome do evento e códigos numéricos, sem número, nome nem JID) e o status segue como na 9.2. `LoggedOut` continua `FAILED` (`C2Y_FAILED_EVENTS = false` em `core/engines/gows/c2y7.failed.ts`).
+- **Overlay:** 57 arquivos de runtime (39 alterados e 18 novos; entram `di/DIContainer.js`, `consumers/waha/c2y7.js` e `core/engines/gows/c2y7.failed.js`), 112 com os `.map`. A tabela "antes/depois" está no script e em `dist-sha256.txt`.
 - **`/api/server/version`:** `autonomia.patch = 'c2y-rich-7'`, mesmas capacidades da c2y-rich-5. O nome `c2y-rich-6` ficou com o porte da 2026.10.1, que foi construído e roda num motor de teste.
 
 ## Validação (M2)
 
 - `tsc --noEmit`: 0 erros nos dois (tag limpa e com patch). `yarn build`: ok.
-- Suíte unit com o patch: **59 suítes, 818 testes, 0 falhas** (2 pulados). Tag limpa: 377 testes, 0 falhas.
-- Testes novos: `di/c2y7.test.ts` (padrão do marca-como-lida), `consumers/waha/c2y7.tags.test.ts` (handler real com sessão que tem tag) e `consumers/waha/c2y7.groupstatus.test.ts` (status de grupo pelo campo e pelo invólucro).
-- Mutação: o padrão `true` derruba 2 testes; a tag ligada derruba 2; o filtro de status desligado derruba 4.
+- Suíte unit com o patch: **60 suítes, 826 testes, 0 falhas** (2 pulados). Tag limpa: 377 testes, 0 falhas.
+- Testes novos: `di/c2y7.test.ts` (padrão do marca-como-lida), `consumers/waha/c2y7.tags.test.ts` (handler real com sessão que tem tag), `consumers/waha/c2y7.groupstatus.test.ts` (status de grupo pelo campo e pelo invólucro) e `core/engines/gows/c2y7.failed.test.ts` (os cinco eventos injetados no handler real do GOWS não viram `FAILED`, o log não leva número, nome nem JID, e `LoggedOut` com o payload novo continua `FAILED`).
+- Mutação: o padrão `true` derruba 2 testes; a tag ligada derruba 2; o filtro de status desligado derruba 4; `C2Y_FAILED_EVENTS = true` derruba 7; filtrar `LoggedOut` por engano derruba 1.
 
 ## Volta: só a imagem NÃO basta
 
