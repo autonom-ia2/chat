@@ -24,7 +24,8 @@ set -euo pipefail
 # c2y-rich-7 (chat#2411): c2y-rich-5 ported to WAHA 2026.11.1, same behaviour:
 # upstream afterMessageCreated kept next to the c2y hooks, @figuro -> @devlikeapro chatwoot-sdk, and two
 # upstream changes neutralised so the panel sees what it saw on 2026.9.2: markAsReadOnPhoneReply off by
-# default (#2385 turned it on) and no group member tag in the message text (2026.10.1 added it).
+# default (#2385 turned it on), no group member tag in the message text (2026.10.1 added it) and a
+# status posted to a group never becomes a ChatWoot message (2026.11.1 flags it as isGroupStatus).
 #
 # Overlays ONLY the changed dist files (JS + .map, and 2 locale YAML) of WAHA 2026.11.1 (commit 985aa2de) + patch onto an
 # EXPLICIT base image (digest or image ID). The base is never pulled implicitly. It never pushes,
@@ -58,7 +59,7 @@ WAHA_SHA="985aa2de9cadd2eb9320418b669da98ed69fba30"
 PATCH_ID="c2y-rich-7"
 ISSUE="chat#2411"
 PLATFORM="linux/amd64"
-EXPECTED_STAGE_FILES=108
+EXPECTED_STAGE_FILES=110
 SMOKE_KEY="c2y-rich-smoke-key-$$"
 
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/waha-c2y-rich.XXXXXX")"
@@ -100,7 +101,7 @@ e65fc6b87b7ab3c6ae5567f67274bc0ffb14d1b2256e6c0a68aff42de40614dc 577bdf04b578f86
 53202f31130b28d8be9a93467266216c9ca03e67158f52e9d0e114d4d02a3b34 d8402b23a20b2fb6b2beb0d144ac31b864589ed31123062ebc609e1972e3cf51 apps/chatwoot/consumers/waha/call.received.js
 73eab2dc7814bb6d31532f1921fd53e38122478666092d590d6c60a7620e1cbf f86576452e1ed56e84a765c93a57a07ac75500ea7ec8d42297b46cabb9adefb5 apps/chatwoot/consumers/waha/call.rejected.js
 894da6ec09c9072592f593f0003f89bd04f12e494b2f5694d0f16081088795fd 80d457e76c6f546e2ff2d67d8a22861fa990ccd07dac4a9913d6460c5f85972f apps/chatwoot/consumers/waha/message.ack.js
-d70909d870561c81acb6d591d58180822bf912cf9f08e5bb56c2f271aa2c3b8b ac08e922304a4c7e700e91fee7388fb9a5ecc9241dde7fbf8437772f4979970c apps/chatwoot/consumers/waha/message.any.js
+d70909d870561c81acb6d591d58180822bf912cf9f08e5bb56c2f271aa2c3b8b 8ca520b1eac6777fb2a77542f364e819feaf069ea4d25ef80a663931b39e48ee apps/chatwoot/consumers/waha/message.any.js
 75ee22b32d54bc46b986cb220431ce72ffdd5b6f8a54090ea446d38d83c26d1c 5bbd368210b54fbdbc7e524b7b5e1daf1ba4824ec144380058be449cfc6bdd69 apps/chatwoot/consumers/waha/message.edited.js
 35cdb434a95bd70648b34116f950a70b1c752df53733a6632d2d2ed46b910361 5b0268cf251334d12524e9bc7a1ed8f895944660b94d63ce3bc6167b90352442 apps/chatwoot/consumers/waha/message.reaction.js
 608cf31ecff209302ae1b1c49b428ae42a364101ac4bb1008565593d5e3db8e5 6b19de72396fb11d9b66fe67bda7c682a85d36d80ac80674fecda9d97c8c4dda apps/chatwoot/consumers/waha/message.revoked.js
@@ -129,6 +130,7 @@ da2f270d1b5c0c5aa18d5ddde12698e2cd836cb300a98ca1f28a83d0eff8afa9 1c9f35865edc5dc
 NEW 9356bc30ad025c88bf5fa86460bc6a290b277cf7d164465c8f1958caa96f03d1 apps/chatwoot/api/c2y.signature.js
 NEW c9440d517c67120480a4caf47d078fe4362693b093a7de856a3ac6201e809fc8 apps/chatwoot/api/rawbody.js
 NEW 5ad164eb05c7a0e202e3355077a8a95da00812459501931e6068aa0ee7bceaca apps/chatwoot/consumers/inbox/c2y_actions.js
+NEW c90e98569bb59507709a7c57a167370024a09ce087f56b21537bba07c7881f6a apps/chatwoot/consumers/waha/c2y7.js
 NEW 4c1b15efeb1f810dec2fd54643f617237334e0134b34ba14c51a14c449b5f641 apps/chatwoot/consumers/waha/event.response.js
 NEW fd72feabdc6afbed81c9eed56ee70085971bc24522c22acfa92b69db0c63252f apps/chatwoot/consumers/waha/poll.vote.js
 NEW 650fda80ea27fe13817dfecef95691cbb781d79bf62109ba6b70e64c96357d83 apps/chatwoot/consumers/waha/view_once.unavailable.js
@@ -268,7 +270,7 @@ echo "      patched dist matches the reviewed hashes"
 # It adds and replaces files under /app/dist and removes nothing.
 stage_count="$(cd "$STAGE" && find . -type f | wc -l | tr -d ' ')"
 expected_count="$(while read -r _b _a file; do [[ -n "$file" ]] && with_map "$file"; done <<< "$RUNTIME_FILES" | wc -l | tr -d ' ')"
-# 55 entries = 53 JS (each with its .map) + 2 YAML -> 108 files
+# 56 entries = 54 JS (each with its .map) + 2 YAML -> 110 files
 [[ "$expected_count" == "$EXPECTED_STAGE_FILES" ]] || fail "hash table lists $expected_count files, expected $EXPECTED_STAGE_FILES" 5
 [[ "$stage_count" == "$expected_count" ]] || fail "stage has $stage_count files, expected $expected_count" 5
 echo "[3/5] Building overlay $IMAGE_TAG ($PLATFORM, no pull, $stage_count files in one layer)"

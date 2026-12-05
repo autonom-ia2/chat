@@ -7,16 +7,17 @@ Este pacote é só código e build local. Não houve deploy nem contato com os m
 - **Sem mudança de comportamento para o painel.** É a c2y-rich-5 portada, com:
   - conflitos resolvidos: o gancho `afterMessageCreated` da 11.1 fica junto dos ganchos c2y em `base.ts` e `message.any.ts`; o SDK do Chatwoot foi renomeado de `@figuro/chatwoot-sdk` para `@devlikeapro/chatwoot-sdk` em 3 arquivos;
   - **`markAsReadOnPhoneReply` desligado por padrão.** A 11.1 (#2385) liga por padrão em todas as caixas, e a resposta pelo celular marcaria a conversa inteira como lida. O painel decide a leitura (#2202/#2246). A caixa que pedir ainda pode ligar;
-  - **tag de membro fora do texto.** A 10.1 escreve a tag do membro do grupo no cabeçalho do grupo e no eco do celular. O painel lê o cabeçalho sozinho, e a tag chegaria à IA (`C2Y_MEMBER_TAGS = false`).
-- **Overlay:** 55 arquivos de runtime (39 alterados e 16 novos; entra `di/DIContainer.js`), 108 com os `.map`. A tabela "antes/depois" está no script e em `dist-sha256.txt`.
+  - **tag de membro fora do texto.** A 10.1 escreve a tag do membro do grupo no cabeçalho do grupo e no eco do celular. O painel lê o cabeçalho sozinho, e a tag chegaria à IA (`C2Y_MEMBER_TAGS = false`);
+  - **status de grupo nunca vira mensagem.** A 11.1 marca com `isGroupStatus` o status postado num grupo. O binário GOWS é fechado, então não dá para provar que a entrega é igual à da 9.2. O painel não tem lugar para isso, e ele não pode abrir nem escrever em conversa de grupo. O conector pula pelo campo e pelo invólucro (`consumers/waha/c2y7.ts`).
+- **Overlay:** 56 arquivos de runtime (39 alterados e 17 novos; entram `di/DIContainer.js` e `consumers/waha/c2y7.js`), 110 com os `.map`. A tabela "antes/depois" está no script e em `dist-sha256.txt`.
 - **`/api/server/version`:** `autonomia.patch = 'c2y-rich-7'`, mesmas capacidades da c2y-rich-5. O nome `c2y-rich-6` ficou com o porte da 2026.10.1, que foi construído e roda num motor de teste.
 
 ## Validação (M2)
 
 - `tsc --noEmit`: 0 erros nos dois (tag limpa e com patch). `yarn build`: ok.
-- Suíte unit com o patch: **58 suítes, 812 testes, 0 falhas** (2 pulados). Tag limpa: 377 testes, 0 falhas.
-- Testes novos: `di/c2y7.test.ts` (padrão do marca-como-lida) e `consumers/waha/c2y7.tags.test.ts` (handler real com sessão que tem tag).
-- Mutação: o padrão `true` derruba 2 testes; a tag ligada derruba 2 testes.
+- Suíte unit com o patch: **59 suítes, 818 testes, 0 falhas** (2 pulados). Tag limpa: 377 testes, 0 falhas.
+- Testes novos: `di/c2y7.test.ts` (padrão do marca-como-lida), `consumers/waha/c2y7.tags.test.ts` (handler real com sessão que tem tag) e `consumers/waha/c2y7.groupstatus.test.ts` (status de grupo pelo campo e pelo invólucro).
+- Mutação: o padrão `true` derruba 2 testes; a tag ligada derruba 2; o filtro de status desligado derruba 4.
 
 ## Volta: só a imagem NÃO basta
 
