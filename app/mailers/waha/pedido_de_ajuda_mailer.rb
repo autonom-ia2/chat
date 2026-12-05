@@ -17,7 +17,8 @@ class Waha::PedidoDeAjudaMailer < ApplicationMailer
       I18n.t('waha.pedido_de_ajuda.quem', nome: user.available_name, email: user.email)
     ]
     assunto = I18n.t('waha.pedido_de_ajuda.assunto', numero: "+#{numero}", conta: account.id)
-    mail(to: ENV.fetch(Waha::Conexoes::PedidoDeAjuda::ENDERECO), reply_to: user.email, subject: assunto) do |format|
+    mail(to: ENV.fetch(Waha::Conexoes::PedidoDeAjuda::ENDERECO), reply_to: user.email, subject: assunto,
+         delivery_method_options: Waha::Conexoes::PedidoDeAjuda::PRAZO_DO_SMTP) do |format|
       format.text { render plain: linhas.join("\n") }
     end
   end

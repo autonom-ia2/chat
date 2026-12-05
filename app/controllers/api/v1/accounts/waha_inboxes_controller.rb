@@ -148,14 +148,16 @@ class Api::V1::Accounts::WahaInboxesController < Api::V1::Accounts::BaseControll
     params.permit(:phone, :name, :ai_agent)
   end
 
-  # `sent` e `already_sent`: a equipe foi avisada. `not_configured`: a tela abre a Central de Ajuda. A falha deixa tentar de novo.
+  # `sent` e `already_sent`: a equipe foi avisada. `not_configured` e `limit_reached`: a tela abre a Central de Ajuda. O caso que
+  # o motor não confirma é recusado (422, a tela também abre a Central). A falha, inclusive do motor, deixa tentar de novo.
   def render_help(pedido)
-    return render json: { error: 'invalid_help_request' }, status: :unprocessable_entity unless pedido.valido?
-
     resultado = pedido.enviar!
+    return render json: { error: 'invalid_help_request' }, status: :unprocessable_entity if resultado == :not_this_case
     return render json: { error: 'help_failed' }, status: :service_unavailable if resultado == :failed
 
     render json: { status: resultado }
+  rescue Waha::Client::Error
+    render json: { error: 'help_failed' }, status: :service_unavailable
   end
 
   def api_access_token

@@ -771,8 +771,9 @@
         "NUMERO_OUTRO_SISTEMA_AJUDA": "Ele está sendo usado fora deste painel, e só a nossa equipe consegue liberar. Toque em Pedir ajuda.",
         "JA_APAGUEI": "Já apaguei, conferir",
         "PEDIR_AJUDA": "Pedir ajuda",
-        "AJUDA_AVISADA": "Avisamos a nossa equipe por e-mail. Você não precisa fazer mais nada: esta tela confere sozinha e mostra o QR Code assim que o número for liberado.",
-        "AJUDA_FALHOU": "Não conseguimos avisar a nossa equipe agora. Toque em Pedir ajuda para tentar de novo."
+        "AJUDA_AVISADA": "Pronto, a nossa equipe já sabe e vai liberar o número. Esta tela confere sozinha e mostra o QR Code assim que ele for liberado. Se a equipe precisar de algo, ela responde no seu e-mail.",
+        "AJUDA_FALHOU": "Não conseguimos avisar a nossa equipe agora. Toque em Pedir ajuda para tentar de novo; se falhar outra vez, abrimos a Central de Ajuda para você.",
+        "NUMERO_OUTRA_CONTA_AVISADA": "Se a outra conta for sua, você também pode apagar a caixa deste número lá e tocar em Já apaguei, conferir."
       }
     },
     "TRAZER_CONVERSAS": {

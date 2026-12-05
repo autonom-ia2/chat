@@ -809,6 +809,7 @@ RSpec.describe 'WAHA inboxes API', type: :request do
 
     before do
       ActionMailer::Base.deliveries.clear
+      Redis::Alfred.delete("waha:pedido_de_ajuda:hora:#{account.id}")
       %w[other_account outside].each { |caso| Redis::Alfred.delete(Waha::Conexoes::PedidoDeAjuda.chave(account, numero, caso)) }
     end
 
@@ -817,10 +818,16 @@ RSpec.describe 'WAHA inboxes API', type: :request do
       response.parsed_body
     end
 
+    def em_outra_conta!
+      create(:channel_api, account: create(:account), additional_attributes: { 'provider' => 'waha', 'session' => numero })
+    end
+
     it 'na criação: avisa uma vez, e o segundo toque diz que já avisou' do
+      em_outra_conta!
+
       with_modified_env(**configurado) do
-        expect(pedir('creation_help', { phone: "+#{numero}", reason: 'outside' })).to eq('status' => 'sent')
-        expect(pedir('creation_help', { phone: numero, reason: 'outside' })).to eq('status' => 'already_sent')
+        expect(pedir('creation_help', { phone: "+#{numero}", reason: 'other_account' })).to eq('status' => 'sent')
+        expect(pedir('creation_help', { phone: numero, reason: 'other_account' })).to eq('status' => 'already_sent')
       end
       expect(ActionMailer::Base.deliveries.size).to eq(1)
     end
@@ -841,25 +848,33 @@ RSpec.describe 'WAHA inboxes API', type: :request do
       expect(response.parsed_body).to include('status' => 'blocked', 'reason' => 'outside', 'help_sent' => true)
     end
 
+    it 'o caso que o motor não confirma é recusado, sem e-mail' do
+      with_modified_env(**configurado) do
+        expect(pedir('creation_help', { phone: numero, reason: 'other_account' })).to eq('error' => 'invalid_help_request')
+        expect(response).to have_http_status(:unprocessable_entity)
+        expect(pedir('creation_help', { phone: numero, reason: 'same_account' })).to eq('error' => 'invalid_help_request')
+      end
+      expect(ActionMailer::Base.deliveries).to be_empty
+    end
+
     it 'sem o endereço da equipe: responde para a tela abrir a Central de Ajuda' do
       with_modified_env(WHATSAPP_CONNECTION_HELP_EMAIL: nil) do
         expect(pedir('creation_help', { phone: numero, reason: 'other_account' })).to eq('status' => 'not_configured')
       end
     end
 
-    it 'o envio falhou: 503, e o próximo toque tenta de novo' do
+    it 'o envio falhou, ou o motor não respondeu na conferência: 503, e o próximo toque tenta de novo' do
+      em_outra_conta!
       allow(Waha::PedidoDeAjudaMailer).to receive(:with).and_raise(Net::SMTPSyntaxError.new('bad recipient'))
 
       with_modified_env(**configurado) do
-        expect(pedir('creation_help', { phone: numero, reason: 'outside' })).to eq('error' => 'help_failed')
+        expect(pedir('creation_help', { phone: numero, reason: 'other_account' })).to eq('error' => 'help_failed')
         expect(response).to have_http_status(:service_unavailable)
-      end
-      expect(Waha::Conexoes::PedidoDeAjuda.enviado?(account, numero, 'outside')).to be(false)
-    end
 
-    it 'só os casos que só a equipe resolve' do
-      expect(pedir('creation_help', { phone: numero, reason: 'same_account' })).to eq('error' => 'invalid_help_request')
-      expect(response).to have_http_status(:unprocessable_entity)
+        motor.fora = true
+        expect(pedir('creation_help', { phone: '5511900000009', reason: 'outside' })).to eq('error' => 'help_failed')
+      end
+      expect(Waha::Conexoes::PedidoDeAjuda.enviado?(account, numero, 'other_account')).to be(false)
     end
 
     it 'quem não pode criar nem gerenciar caixas não pede' do

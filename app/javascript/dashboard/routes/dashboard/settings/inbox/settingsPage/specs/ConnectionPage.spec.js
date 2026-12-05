@@ -991,7 +991,7 @@ describe('ConnectionPage (WhatsApp via QR)', () => {
       expect(api.requestHelp).not.toHaveBeenCalled();
     });
 
-    it('o envio falhou: diz, e tocar de novo tenta outra vez', async () => {
+    it('o envio falhou: diz e deixa tentar de novo; falhou outra vez, abre a Central de Ajuda', async () => {
       const api = apiCom(
         bloqueada('other_account'),
         vi.fn().mockRejectedValue({ response: { status: 503 } })
@@ -1003,8 +1003,42 @@ describe('ConnectionPage (WhatsApp via QR)', () => {
       expect(wrapper.get('[data-ajuda="failed"]').text()).toBe(
         `${TELA}.AJUDA_FALHOU`
       );
+      expect(push).not.toHaveBeenCalled();
       await pedirAjuda(wrapper);
       expect(api.requestHelp).toHaveBeenCalledTimes(2);
+      expect(push).toHaveBeenCalledWith({
+        name: 'central_de_ajuda',
+        params: { accountId: '1' },
+      });
+    });
+
+    it('o servidor não confirma o caso, ou a conta passou do limite: abre a Central de Ajuda, sem "tente de novo"', async () => {
+      const api = apiCom(
+        bloqueada('outside'),
+        vi.fn().mockRejectedValue({ response: { status: 422 } })
+      );
+      const wrapper = mountPage({ api });
+      await flushPromises();
+      await pedirAjuda(wrapper);
+      expect(wrapper.find('[data-ajuda="failed"]').exists()).toBe(false);
+      expect(push).toHaveBeenCalledWith({
+        name: 'central_de_ajuda',
+        params: { accountId: '1' },
+      });
+
+      push.mockClear();
+      api.requestHelp.mockResolvedValue({ data: { status: 'limit_reached' } });
+      await pedirAjuda(wrapper);
+      expect(push).toHaveBeenCalledTimes(1);
+    });
+
+    it('avisada com o número em outra conta: o texto não manda mais tocar em Pedir ajuda', async () => {
+      const api = apiCom(bloqueada('other_account', { help_sent: true }));
+      const wrapper = mountPage({ api });
+      await flushPromises();
+
+      expect(wrapper.text()).toContain(`${TELA}.NUMERO_OUTRA_CONTA_AVISADA`);
+      expect(wrapper.text()).not.toContain(`${TELA}.NUMERO_OUTRA_CONTA_AJUDA`);
     });
 
     it('sem o endereço da equipe nesta instalação, ou na tela do convite: abre a Central de Ajuda', async () => {

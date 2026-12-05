@@ -622,8 +622,8 @@
           "OUTSIDE_HELP": "Ele está sendo usado fora deste painel, e só a nossa equipe consegue liberar. Toque em Pedir ajuda ou use outro número.",
           "USE_ANOTHER": "Usar outro número",
           "HELP": "Pedir ajuda",
-          "HELP_SENT": "Avisamos a nossa equipe por e-mail. Você não precisa fazer mais nada: a resposta chega no seu e-mail.",
-          "HELP_FAILED": "Não conseguimos avisar a nossa equipe agora. Toque em Pedir ajuda para tentar de novo."
+          "HELP_SENT": "Pronto, a nossa equipe já sabe e vai liberar o número. A resposta chega no seu e-mail, {email}. Quando chegar, volte aqui e toque em Criar caixa de WhatsApp.",
+          "HELP_FAILED": "Não conseguimos avisar a nossa equipe agora. Toque em Pedir ajuda para tentar de novo; se falhar outra vez, abrimos a Central de Ajuda para você."
         }
       },
       "API_CHANNEL": {

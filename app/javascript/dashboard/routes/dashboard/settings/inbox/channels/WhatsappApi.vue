@@ -51,9 +51,13 @@ const openHelpCenter = () =>
 // #3407 frente D: o sistema avisa a nossa equipe por e-mail, com o número e o caso. `sending`, `sent` ou `failed` (a pessoa toca de
 // novo). Sem o endereço da equipe nesta instalação, abre a Central de Ajuda.
 const helpState = ref('');
+const helpFailures = ref(0);
+// A resposta da equipe vai para o e-mail de quem pediu: a tela diz qual é.
+const myEmail = computed(() => store.getters?.getCurrentUser?.email || '');
 // Outro número, ou outro caso: o aviso anterior não vale para ele.
 watch(inUse, () => {
   helpState.value = '';
+  helpFailures.value = 0;
 });
 const askForHelp = async () => {
   if (helpState.value === 'sending') return;
@@ -63,14 +67,24 @@ const askForHelp = async () => {
       phone: phone.value,
       reason: inUse.value,
     });
-    if (data.status === 'not_configured') {
+    // Sem o endereço da equipe, ou com o limite de avisos da conta: a Central de Ajuda é o caminho.
+    if (!['sent', 'already_sent'].includes(data.status)) {
       helpState.value = '';
       openHelpCenter();
       return;
     }
     helpState.value = 'sent';
-  } catch {
+  } catch (error) {
+    // O motor não confirma o caso (422): tentar de novo não resolve. Falhou duas vezes: o envio de e-mail pode estar fora. Nos
+    // dois, a Central de Ajuda é o caminho que sobra.
+    if (error?.response?.status === 422) {
+      helpState.value = '';
+      openHelpCenter();
+      return;
+    }
+    helpFailures.value += 1;
     helpState.value = 'failed';
+    if (helpFailures.value >= 2) openHelpCenter();
   }
 };
 // O campo do número volta a ser o foco: a pessoa troca o número ali mesmo.
@@ -247,6 +261,30 @@ const createChannel = async () => {
             {{ tk('IN_USE.OUTSIDE_HELP') }}
           </p>
         </template>
+        <p
+          v-if="helpState === 'sent'"
+          data-ajuda="sent"
+          class="flex items-start gap-2 mb-0 text-sm font-medium text-n-slate-12"
+        >
+          <span
+            class="i-lucide-circle-check size-4 mt-0.5 shrink-0 text-n-teal-11"
+          />
+          {{
+            t('INBOX_MGMT.ADD.WHATSAPP_API.IN_USE.HELP_SENT', {
+              email: myEmail,
+            })
+          }}
+        </p>
+        <p
+          v-else-if="helpState === 'failed'"
+          data-ajuda="failed"
+          class="flex items-start gap-2 mb-0 text-sm font-medium text-n-slate-12"
+        >
+          <span
+            class="i-lucide-circle-x size-4 mt-0.5 shrink-0 text-n-ruby-11"
+          />
+          {{ tk('IN_USE.HELP_FAILED') }}
+        </p>
         <div class="flex flex-wrap gap-2">
           <NextButton
             type="button"
@@ -260,28 +298,14 @@ const createChannel = async () => {
             v-if="inUse !== 'this_account' && helpState !== 'sent'"
             type="button"
             class="min-h-11"
-            color="slate"
-            variant="outline"
+            :color="helpState === 'failed' ? 'blue' : 'slate'"
+            :variant="helpState === 'failed' ? 'solid' : 'outline'"
             icon="i-lucide-life-buoy"
             :is-loading="helpState === 'sending'"
             :label="tk('IN_USE.HELP')"
             @click="askForHelp"
           />
         </div>
-        <p
-          v-if="helpState === 'sent'"
-          data-ajuda="sent"
-          class="mb-0 text-sm font-medium text-n-teal-11"
-        >
-          {{ tk('IN_USE.HELP_SENT') }}
-        </p>
-        <p
-          v-else-if="helpState === 'failed'"
-          data-ajuda="failed"
-          class="mb-0 text-sm font-medium text-n-ruby-11"
-        >
-          {{ tk('IN_USE.HELP_FAILED') }}
-        </p>
       </div>
 
       <div class="w-full mt-4">
