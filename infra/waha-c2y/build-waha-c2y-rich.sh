@@ -20,7 +20,8 @@ set -euo pipefail
 # (off = base behaviour); reactions and edits go to the conversation of the target message;
 # waha_edit.timestamp (epoch seconds of the edit). The overlay is now ONE COPY layer (base + 1):
 # c2y-rich-4 had one COPY per file (130 layers), above the overlay2/moby limit of 125.
-# c2y-rich-6 (chat#2411): c2y-rich-5 ported to WAHA 2026.11.1 (2026.10.1 skipped), same behaviour:
+# c2y-rich-6 (chat#2411): c2y-rich-5 ported to WAHA 2026.10.1 (built, only on a test engine).
+# c2y-rich-7 (chat#2411): c2y-rich-5 ported to WAHA 2026.11.1, same behaviour:
 # upstream afterMessageCreated kept next to the c2y hooks, @figuro -> @devlikeapro chatwoot-sdk, and two
 # upstream changes neutralised so the panel sees what it saw on 2026.9.2: markAsReadOnPhoneReply off by
 # default (#2385 turned it on) and no group member tag in the message text (2026.10.1 added it).
@@ -54,7 +55,7 @@ NODE_VERSION="v24.22.2"
 WAHA_REPO="https://github.com/devlikeapro/waha.git"
 WAHA_TAG="2026.11.1"
 WAHA_SHA="985aa2de9cadd2eb9320418b669da98ed69fba30"
-PATCH_ID="c2y-rich-6"
+PATCH_ID="c2y-rich-7"
 ISSUE="chat#2411"
 PLATFORM="linux/amd64"
 EXPECTED_STAGE_FILES=108
@@ -104,7 +105,7 @@ d70909d870561c81acb6d591d58180822bf912cf9f08e5bb56c2f271aa2c3b8b ac08e922304a4c7
 35cdb434a95bd70648b34116f950a70b1c752df53733a6632d2d2ed46b910361 5b0268cf251334d12524e9bc7a1ed8f895944660b94d63ce3bc6167b90352442 apps/chatwoot/consumers/waha/message.reaction.js
 608cf31ecff209302ae1b1c49b428ae42a364101ac4bb1008565593d5e3db8e5 6b19de72396fb11d9b66fe67bda7c682a85d36d80ac80674fecda9d97c8c4dda apps/chatwoot/consumers/waha/message.revoked.js
 108f5ce15e466f5d56daf5053b290306f43baad6c44c27aed1f31f3e3ea64277 5de5a24b1c0f7bad0d68fbffb017eec8e07706a42d61b8a8333fccf4e8bb27cf apps/chatwoot/di/DIContainer.js
-83e967379d6c8c93217f831d38f5f019b95734357c334742e186d4329bd3339f 3951520157bb4ff83a0fc7c09349b3283c89756e0dbac440dfae71af02ad0db9 apps/chatwoot/dto/config.dto.js
+83e967379d6c8c93217f831d38f5f019b95734357c334742e186d4329bd3339f d2d9b259aced5b0f76cdb1247e626929261527bb8d5e59f320a576eb1d83dc80 apps/chatwoot/dto/config.dto.js
 f134da1e0d5a6153d997632876af48d038a4a2b0ee514129fdba101efe17d0ba 67856d5e3cbc58d1c0594ec2b7c8faed265ef9716dfb0f59ef939fbf28207dd1 apps/chatwoot/error/ChatWootErrorReporter.js
 721a474ab3c04f3dae951e46aeab0f9d80d68d3243b7b2400db36fa78adbb25e fb1e13e62a26680014d4e5d718270b4238085ec3c01de411dde452a34dd2574a apps/chatwoot/i18n/locales/en-US.yaml
 8417459d42b282b8cb1ae5c46931a6c9f33046e179bda8f67561b1296506f914 cb747ee66792dacc27a5a454d621b26c80319d7cbce8df13c3f94e68c38ea327 apps/chatwoot/i18n/locales/pt-BR.yaml
@@ -122,9 +123,9 @@ a0d42f54af317c7b9aea696aca9fa36b712849f64e63fbb29ee7f1697c95c020 6b4fdaa4de5cca5
 bd742b80ff13766a79196bbf6c79e5831d44f0296e9a0eb3317e8442bd728cd2 2392ec7d292e6dcb33a70b1b99746e5b616657401854e5e0d6f9f202a2d8dfd5 apps/chatwoot/services/QueueRegistry.js
 6db98c602655ff6381d2fe44b687fad5b72643c851ac45a222ba32b5e89cff38 eab609d8897c5d328812e3b931d925f0fccace2d495fcbdb756c812ed411f5e8 core/engines/gows/session.gows.core.js
 c558d676f8652e20202b3bf0ab48a59b70312ee56081f53f7cf99ff5e819dc01 277f27742b222dcda412edc23e09b9278f2cb295bbdcbd6869c96e94c02d29d4 main.js
-894a2d40227e711aa76d8e9c5d758febd4f9f7dab016aaeb2aefd5b3fc0edc62 dcd43701e48b1f99f287fbf622eb0a1fd1869d612ec26af72aafaa531d0a2da4 structures/environment.dto.js
+894a2d40227e711aa76d8e9c5d758febd4f9f7dab016aaeb2aefd5b3fc0edc62 c58452c09a940bfc0b21752393950d3bbaf4badff8f2589693a1db273a8ca81f structures/environment.dto.js
 853308109c1a7dbbe4798c943bd578016d93bcb2f5a7727e3b18374bf749b97d 83be1f3d8b2f8194da698afd8d782969ec93575e1bb2777f2b999e8099ed5c52 utils/bull/BaseWorkerHost.js
-da2f270d1b5c0c5aa18d5ddde12698e2cd836cb300a98ca1f28a83d0eff8afa9 c14b859f61bd3016ff5db0630fba8522449d9e62dbb0f729e7e2a0d97b11b09e version.js
+da2f270d1b5c0c5aa18d5ddde12698e2cd836cb300a98ca1f28a83d0eff8afa9 1c9f35865edc5dc3de6d207acc0d03bea383d051e892043d22b71d8e241ae9e5 version.js
 NEW 9356bc30ad025c88bf5fa86460bc6a290b277cf7d164465c8f1958caa96f03d1 apps/chatwoot/api/c2y.signature.js
 NEW c9440d517c67120480a4caf47d078fe4362693b093a7de856a3ac6201e809fc8 apps/chatwoot/api/rawbody.js
 NEW 5ad164eb05c7a0e202e3355077a8a95da00812459501931e6068aa0ee7bceaca apps/chatwoot/consumers/inbox/c2y_actions.js
@@ -334,7 +335,7 @@ else
   [[ "$ok" == "1" ]] || { printf '%s\n' "$logs" | tail -50 >&2; fail "WAHA did not answer /api/server/version" 6; }
   version="$(docker exec "$SMOKE" cat /tmp/version.json)"
   [[ "$version" == *"\"version\":\"$WAHA_TAG\""* ]] || fail "unexpected WAHA version: $version" 7
-  expected_ext='"autonomia":{"patch":"c2y-rich-6","rich_native":["options","location","contact","poll","link_button","event"],"list_reply":true,"poll_vote":true,"reactions":true,"edit":true,"media_as_media":true,"format":"c2y-1","event_response":true,"view_once_notice":true}'
+  expected_ext='"autonomia":{"patch":"c2y-rich-7","rich_native":["options","location","contact","poll","link_button","event"],"list_reply":true,"poll_vote":true,"reactions":true,"edit":true,"media_as_media":true,"format":"c2y-1","event_response":true,"view_once_notice":true}'
   [[ "$version" == *"$expected_ext"* ]] || fail "autonomia handshake missing in /api/server/version: $version" 7
   # Leak check: the api key and the header name must never reach the log
   if printf '%s\n' "$logs" | grep -qiE "x-api-key|$SMOKE_KEY"; then

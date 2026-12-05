@@ -3269,7 +3269,7 @@ index 0000000000000000000000000000000000000000..68f5956e6f8378b47a8820e4090b246c
 +  });
 +});
 diff --git a/src/apps/chatwoot/consumers/waha/base.ts b/src/apps/chatwoot/consumers/waha/base.ts
-index 7e1452f78397f2a4ad288e6cbccf8df02aebcdf4..e0a58fd9bcb2ffd2530b304f1dafac146e8bd74b 100644
+index 7e1452f78397f2a4ad288e6cbccf8df02aebcdf4..52d62a8304624b54579a3e1ff3b0a99f59df705c 100644
 --- a/src/apps/chatwoot/consumers/waha/base.ts
 +++ b/src/apps/chatwoot/consumers/waha/base.ts
 @@ -41,6 +41,17 @@ import {
@@ -3322,7 +3322,7 @@ index 7e1452f78397f2a4ad288e6cbccf8df02aebcdf4..e0a58fd9bcb2ffd2530b304f1dafac14
    source?: MessageSource;
  }
  
-+// Autonom.ia c2y-rich-6: member tags stay out of the message text, as in WAHA 2026.9.2
++// Autonom.ia c2y-rich-7: member tags stay out of the message text, as in WAHA 2026.9.2
 +export const C2Y_MEMBER_TAGS = false;
 +
  export abstract class MessageBaseHandler<
@@ -3382,7 +3382,7 @@ index 7e1452f78397f2a4ad288e6cbccf8df02aebcdf4..e0a58fd9bcb2ffd2530b304f1dafac14
  
      let tag: string | undefined;
 -    if (payload.fromMe && manyParticipants) {
-+    // Autonom.ia c2y-rich-6: no member tags in the text (WAHA 2026.10.1 added them). The panel reads the
++    // Autonom.ia c2y-rich-7: no member tags in the text (WAHA 2026.10.1 added them). The panel reads the
 +    // group header line ("👥 *name*") and the phone echo itself, and the tag would reach the AI.
 +    if (C2Y_MEMBER_TAGS && payload.fromMe && manyParticipants) {
        // My member tag in that group (if any)
@@ -3957,13 +3957,13 @@ index 0000000000000000000000000000000000000000..f912e1e151a51106e6dc515bd5bf037d
 +    expect(sent[0].body.content_attributes.waha_edit.timestamp).toBe(NOW);
 +  });
 +});
-diff --git a/src/apps/chatwoot/consumers/waha/c2y6.tags.test.ts b/src/apps/chatwoot/consumers/waha/c2y6.tags.test.ts
+diff --git a/src/apps/chatwoot/consumers/waha/c2y7.tags.test.ts b/src/apps/chatwoot/consumers/waha/c2y7.tags.test.ts
 new file mode 100644
-index 0000000000000000000000000000000000000000..bf939143fcb65a36eb3bcafa9c66869ff654b426
+index 0000000000000000000000000000000000000000..27488c0509e1b398cd872f756b5e62394d400904
 --- /dev/null
-+++ b/src/apps/chatwoot/consumers/waha/c2y6.tags.test.ts
++++ b/src/apps/chatwoot/consumers/waha/c2y7.tags.test.ts
 @@ -0,0 +1,103 @@
-+// Autonom.ia c2y-rich-6: WAHA 2026.10.1 writes the group member tag into the message text. The tag stays
++// Autonom.ia c2y-rich-7: WAHA 2026.10.1 writes the group member tag into the message text. The tag stays
 +// out (as in 2026.9.2): the panel reads the "👥 *name*" header itself and the tag would reach the AI.
 +jest.mock('@waha/apps/chatwoot/waha', () => ({
 +  EngineHelper: {
@@ -4031,7 +4031,7 @@ index 0000000000000000000000000000000000000000..bf939143fcb65a36eb3bcafa9c66869f
 +  return { handler, session, sent };
 +}
 +
-+describe('c2y-rich-6: no member tag in the text', () => {
++describe('c2y-rich-7: no member tag in the text', () => {
 +  it('is off', () => {
 +    expect(C2Y_MEMBER_TAGS).toBe(false);
 +  });
@@ -7093,7 +7093,7 @@ index 0000000000000000000000000000000000000000..5d5b8fbac5e4443dbd32c4bf33976050
 +  }
 +}
 diff --git a/src/apps/chatwoot/di/DIContainer.ts b/src/apps/chatwoot/di/DIContainer.ts
-index 5b242223ccd26bafa944f9568c134892327cae8f..d4743bb2010ef8257ba8a11df023714ca376bbdf 100644
+index 5b242223ccd26bafa944f9568c134892327cae8f..0351c9b4b46c49fc22058d8e2debfd9653aa19f7 100644
 --- a/src/apps/chatwoot/di/DIContainer.ts
 +++ b/src/apps/chatwoot/di/DIContainer.ts
 @@ -250,7 +250,9 @@ export function ChatWootConfigDefaults(
@@ -7101,24 +7101,24 @@ index 5b242223ccd26bafa944f9568c134892327cae8f..d4743bb2010ef8257ba8a11df023714c
        status: null,
        markAsRead: true,
 -      markAsReadOnPhoneReply: true,
-+      // Autonom.ia c2y-rich-6: off unless the inbox asks for it. On (upstream default) it marks the whole
++      // Autonom.ia c2y-rich-7: off unless the inbox asks for it. On (upstream default) it marks the whole
 +      // conversation as read for everyone when someone answers from the phone, which the panel decides itself.
 +      markAsReadOnPhoneReply: false,
        syncMessageStatus: false,
        outgoing: ChatWootOutgoingMode.PRIVATE_NOTE,
      },
-diff --git a/src/apps/chatwoot/di/c2y6.test.ts b/src/apps/chatwoot/di/c2y6.test.ts
+diff --git a/src/apps/chatwoot/di/c2y7.test.ts b/src/apps/chatwoot/di/c2y7.test.ts
 new file mode 100644
-index 0000000000000000000000000000000000000000..94b49959f7b16d53655aefdc96678f35ddb73c60
+index 0000000000000000000000000000000000000000..eb8871d81482c1c1ef0e876d5ae68e3e326681d7
 --- /dev/null
-+++ b/src/apps/chatwoot/di/c2y6.test.ts
++++ b/src/apps/chatwoot/di/c2y7.test.ts
 @@ -0,0 +1,32 @@
-+// Autonom.ia c2y-rich-6: marking the conversation as read when someone answers from the phone is OFF
++// Autonom.ia c2y-rich-7: marking the conversation as read when someone answers from the phone is OFF
 +// unless the inbox asks for it. Upstream 2026.11.1 turned it on by default (#2385).
 +import { ChatWootAppConfig } from '@waha/apps/chatwoot/dto/config.dto';
 +import { ChatWootConfigDefaults } from '@waha/apps/chatwoot/di/DIContainer';
 +
-+describe('c2y-rich-6 markAsReadOnPhoneReply', () => {
++describe('c2y-rich-7 markAsReadOnPhoneReply', () => {
 +  it('is off for an app saved without the key (every inbox today)', () => {
 +    const config = ChatWootConfigDefaults({} as unknown as ChatWootAppConfig);
 +    expect(config.conversations.markAsReadOnPhoneReply).toBe(false);
@@ -7146,7 +7146,7 @@ index 0000000000000000000000000000000000000000..94b49959f7b16d53655aefdc96678f35
 +  });
 +});
 diff --git a/src/apps/chatwoot/dto/config.dto.ts b/src/apps/chatwoot/dto/config.dto.ts
-index ed12b933c77ceaa2993d6efd8fdd7598371ddd33..9f61df5d549f907b30e17ee89721cae222475681 100644
+index ed12b933c77ceaa2993d6efd8fdd7598371ddd33..cd8adb76fff382288230a489cac55676b33ecd05 100644
 --- a/src/apps/chatwoot/dto/config.dto.ts
 +++ b/src/apps/chatwoot/dto/config.dto.ts
 @@ -54,12 +54,12 @@ export class ChatWootConversationsConfig {
@@ -7155,13 +7155,13 @@ index ed12b933c77ceaa2993d6efd8fdd7598371ddd33..9f61df5d549f907b30e17ee89721cae2
      description:
 -      'Mark ChatWoot conversations as seen by the agent (clear the unread count) when you reply from the phone. Enabled by default.',
 -    default: true,
-+      'Mark ChatWoot conversations as seen by the agent (clear the unread count) when you reply from the phone. Disabled by default (Autonom.ia c2y-rich-6).',
++      'Mark ChatWoot conversations as seen by the agent (clear the unread count) when you reply from the phone. Disabled by default (Autonom.ia c2y-rich-7).',
 +    default: false,
    })
    @IsOptional()
    @IsBoolean()
 -  markAsReadOnPhoneReply?: boolean = true;
-+  markAsReadOnPhoneReply?: boolean = false; // Autonom.ia c2y-rich-6: off by default
++  markAsReadOnPhoneReply?: boolean = false; // Autonom.ia c2y-rich-7: off by default
  
    @ApiPropertyOptional({
      description:
@@ -10663,7 +10663,7 @@ index 45f2230f836da467df5863f1ccc2657dac81c12f..a1e7c4e958d95145f303442bf443174d
    app.useWebSocketAdapter(new WsAdapter(app));
  
 diff --git a/src/structures/environment.dto.ts b/src/structures/environment.dto.ts
-index 70e5cead3574f0ebf5c4a3cc39b9b8b3e6efd942..455a69e4f9a7945a5ff42c45610ebfe1dc37e0ab 100644
+index 70e5cead3574f0ebf5c4a3cc39b9b8b3e6efd942..b5a1393f7df7f9ab1006617cbc362d61c6766215 100644
 --- a/src/structures/environment.dto.ts
 +++ b/src/structures/environment.dto.ts
 @@ -36,4 +36,44 @@ export class WAHAEnvironment {
@@ -10673,7 +10673,7 @@ index 70e5cead3574f0ebf5c4a3cc39b9b8b3e6efd942..455a69e4f9a7945a5ff42c45610ebfe1
 +
 +  @ApiProperty({
 +    example: {
-+      patch: 'c2y-rich-6',
++      patch: 'c2y-rich-7',
 +      rich_native: [
 +        'options',
 +        'location',
@@ -10735,7 +10735,7 @@ index 078d5d9661e3d241a5c87df6dfc74727fefcffaf..55d5e0c6641adb04ed1f8ec8e59158b6
      }
    }
 diff --git a/src/version.ts b/src/version.ts
-index 6af84dd8c17303a5f52d7cec13df89d6560bb480..17287afb81a69dbab913df340a862c258625c845 100644
+index 6af84dd8c17303a5f52d7cec13df89d6560bb480..9a57b65ad64981eb0bd0ddd9778ff99f0dc0d2a2 100644
 --- a/src/version.ts
 +++ b/src/version.ts
 @@ -54,6 +54,28 @@ export const VERSION: WAHAEnvironment = {
@@ -10743,7 +10743,7 @@ index 6af84dd8c17303a5f52d7cec13df89d6560bb480..17287afb81a69dbab913df340a862c25
    platform: getPlatform(),
    worker: getWorker(),
 +  autonomia: {
-+    patch: 'c2y-rich-6',
++    patch: 'c2y-rich-7',
 +    rich_native: [
 +      'options',
 +      'location',
@@ -10761,7 +10761,7 @@ index 6af84dd8c17303a5f52d7cec13df89d6560bb480..17287afb81a69dbab913df340a862c25
 +    event_response: true,
 +    // Autonom.ia c2y-rich-4: view once notice (GOWS); c2y-rich-5: per inbox,
 +    // app config c2yViewOnceNotice (off by default)
-+    // c2y-rich-6: c2y-rich-5 ported to WAHA 2026.10.1, same behaviour
++    // c2y-rich-7: c2y-rich-5 ported to WAHA 2026.11.1, same behaviour (c2y-rich-6 was the 2026.10.1 port)
 +    view_once_notice: true,
 +  },
  };
