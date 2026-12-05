@@ -608,7 +608,6 @@
         "ERROR": {
           "INVALID_PHONE": "This number is not valid. Check the country and the area code. Brazilian mobiles start with 9.",
           "NOT_CONFIGURED": "WhatsApp connection is not set up yet. Please contact support.",
-          "PHONE_IN_USE_ELSEWHERE": "This number is already in use in another system. Ask the administrator to release it before creating the inbox.",
           "ENGINE_UNAVAILABLE": "The WhatsApp connection service did not answer. Wait a few minutes and try again.",
           "GENERIC": "We could not create the inbox. Try again in a few minutes; if it happens again, contact support."
         },
@@ -617,9 +616,11 @@
           "THIS_ACCOUNT_HELP": "A number works in only one inbox at a time. Open the inbox {nome} to connect it, or use another number.",
           "OPEN": "Open the inbox {nome}",
           "OTHER_ACCOUNT_TITLE": "This number is already in an inbox of another account",
-          "OTHER_ACCOUNT_HELP": "A number works in only one inbox at a time. If the other account is also yours, delete the inbox there and tap Create again. If you do not recognize that account, use another number or tap Help in the menu.",
+          "OTHER_ACCOUNT_HELP": "A number works in only one inbox. If the other account is also yours, open it and delete the inbox for this number. Its conversations go away with it. Then come back here and tap Create WhatsApp inbox. If you do not recognize that account, use another number or tap Ask for help.",
           "OUTSIDE_TITLE": "This number is connected to another system",
-          "OUTSIDE_HELP": "It is being used outside this panel, and only our team can release it. Tap Help in the menu and tell us the number {numero}. Or use another number."
+          "OUTSIDE_HELP": "It is being used outside this panel, and only our team can release it. Tap Ask for help and tell us the number {numero}. Or use another number.",
+          "USE_ANOTHER": "Use another number",
+          "HELP": "Ask for help"
         }
       },
       "API_CHANNEL": {

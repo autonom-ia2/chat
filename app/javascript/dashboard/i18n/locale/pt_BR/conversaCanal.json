@@ -766,10 +766,11 @@
         "NUMERO_OUTRA_CAIXA_PEDIR": "Um número só funciona em uma caixa por vez, e as conversas dele chegam na caixa {outra}. Peça a quem gerencia as caixas para conectar por lá.",
         "ABRIR_OUTRA_CAIXA": "Abrir a caixa {outra}",
         "NUMERO_OUTRA_CONTA": "Este número está em uma caixa de outra conta",
-        "NUMERO_OUTRA_CONTA_AJUDA": "Um número só funciona em uma caixa por vez. Se a outra conta também é sua, apague a caixa de lá e toque em Tentar de novo. Se não reconhece essa conta, toque em Ajuda, no menu, e diga o nome da caixa: {caixa}.",
-        "TENTAR_DE_NOVO": "Tentar de novo",
+        "NUMERO_OUTRA_CONTA_AJUDA": "Um número só funciona em uma caixa. Se a outra conta também é sua, abra a outra conta e apague a caixa deste número. As conversas dela somem junto. Depois volte aqui e toque em Já apaguei, conferir. Se não reconhece essa conta, toque em Pedir ajuda e diga o nome da caixa: {caixa}.",
         "NUMERO_OUTRO_SISTEMA": "Este número está conectado em outro sistema",
-        "NUMERO_OUTRO_SISTEMA_AJUDA": "Ele está sendo usado fora deste painel, e só a nossa equipe consegue liberar. Toque em Ajuda, no menu, e diga o nome da caixa: {caixa}."
+        "NUMERO_OUTRO_SISTEMA_AJUDA": "Ele está sendo usado fora deste painel, e só a nossa equipe consegue liberar. Toque em Pedir ajuda e diga o nome da caixa: {caixa}.",
+        "JA_APAGUEI": "Já apaguei, conferir",
+        "PEDIR_AJUDA": "Pedir ajuda"
       }
     },
     "TRAZER_CONVERSAS": {

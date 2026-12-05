@@ -418,6 +418,12 @@ const tryAgainBlocked = () => {
   tapReconnect();
 };
 
+const askForHelp = () =>
+  router.push({
+    name: 'central_de_ajuda',
+    params: { accountId: route.params.accountId },
+  });
+
 const goHome = () =>
   router.push({
     name: 'home',
@@ -805,14 +811,22 @@ onBeforeUnmount(() => {
               )
             }}
           </p>
-          <NextButton
-            :is-loading="isReconnecting"
-            class="min-h-11"
-            color="slate"
-            variant="outline"
-            :label="t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.TENTAR_DE_NOVO')"
-            @click="tryAgainBlocked"
-          />
+          <div class="flex flex-col w-full gap-2 sm:flex-row sm:justify-center">
+            <NextButton
+              :is-loading="isReconnecting"
+              class="min-h-11"
+              :label="t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.JA_APAGUEI')"
+              @click="tryAgainBlocked"
+            />
+            <NextButton
+              class="min-h-11"
+              color="slate"
+              variant="outline"
+              icon="i-lucide-life-buoy"
+              :label="t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.PEDIR_AJUDA')"
+              @click="askForHelp"
+            />
+          </div>
         </template>
         <template v-else-if="blockReason === 'outside'">
           <p class="mb-0 text-base font-medium text-n-slate-12">
@@ -826,6 +840,12 @@ onBeforeUnmount(() => {
               )
             }}
           </p>
+          <NextButton
+            class="min-h-11"
+            icon="i-lucide-life-buoy"
+            :label="t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.PEDIR_AJUDA')"
+            @click="askForHelp"
+          />
         </template>
         <template v-else>
           <p class="mb-0 text-base font-medium text-n-slate-12">
