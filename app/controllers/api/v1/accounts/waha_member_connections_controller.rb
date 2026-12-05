@@ -1,6 +1,8 @@
 # #3326 — o membro da caixa reconecta o WhatsApp dela (Waha::Conexoes::Reconexao). Permissão própria
 # (InboxPolicy#reconnect_whatsapp?): quem gerencia usa WahaInboxesController, e quem recebeu convite, InviteConnectionsController.
 class Api::V1::Accounts::WahaMemberConnectionsController < Api::V1::Accounts::BaseController
+  include Api::V1::Accounts::Concerns::ConectorDaCaixa
+
   before_action :fetch_inbox
 
   def connection
@@ -12,6 +14,16 @@ class Api::V1::Accounts::WahaMemberConnectionsController < Api::V1::Accounts::Ba
     render json: { status: 'connecting' }
   rescue Waha::Conexoes::Reconexao::Recusa => e
     render json: { error: e.message }, status: :unprocessable_entity
+  end
+
+  # #3407 E13: o código para conectar sem o QR Code, só com o pedido deste membro mostrando o QR.
+  def request_code
+    render json: { code: Waha::Conexoes::CodigoDePareamento.new(@inbox, membro: true).pedir! }
+  rescue Waha::Conexoes::CodigoDePareamento::Recusa => e
+    render json: { error: e.message }, status: :unprocessable_entity
+  rescue Waha::Client::Error => e
+    Rails.logger.error("[waha][codigo] falhou inbox=#{@inbox.id}: #{e.class}")
+    render_engine_error(e, 'code_failed')
   end
 
   private

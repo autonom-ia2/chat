@@ -1,9 +1,9 @@
 class Api::V1::Accounts::WahaInboxesController < Api::V1::Accounts::BaseController
   include Api::V1::Accounts::Concerns::ConectorDaCaixa
 
-  before_action :fetch_inbox, only: [:connection, :reconnect]
+  before_action :fetch_inbox, only: [:connection, :reconnect, :request_code]
   before_action :fetch_visible_inbox, only: [:status]
-  before_action :ensure_waha_inbox, only: [:connection, :reconnect, :status]
+  before_action :ensure_waha_inbox, only: [:connection, :reconnect, :request_code, :status]
   before_action :check_waha_session, only: [:connection]
 
   # Estados internos do motor mapeados para termos neutros (whitelabel).
@@ -77,7 +77,17 @@ class Api::V1::Accounts::WahaInboxesController < Api::V1::Accounts::BaseControll
   rescue Waha::Client::Error, Waha::Conexoes::Conector::NaoConfirmado => e
     # Detalhe só nos logs; ao cliente, código estável (pode conter resposta do motor).
     Rails.logger.error("[Waha] reconnect failed for inbox #{@inbox.id}: #{e.message}")
-    render json: { error: 'reconnect_failed' }, status: :unprocessable_entity
+    render_engine_error(e, 'reconnect_failed')
+  end
+
+  # #3407 E13: o código para conectar sem o QR Code.
+  def request_code
+    render json: { code: Waha::Conexoes::CodigoDePareamento.new(@inbox).pedir! }
+  rescue Waha::Conexoes::CodigoDePareamento::Recusa => e
+    render json: { error: e.message }, status: :unprocessable_entity
+  rescue Waha::Client::Error => e
+    Rails.logger.error("[Waha] pairing code failed for inbox #{@inbox.id}: #{e.class}")
+    render_engine_error(e, 'code_failed')
   end
 
   private

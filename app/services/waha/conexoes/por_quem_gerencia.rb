@@ -46,7 +46,7 @@ class Waha::Conexoes::PorQuemGerencia
   end
 
   def assumir!(user)
-    @pedido.abrir!(Pedido::GESTOR)
+    @pedido.abrir!(Pedido::GESTOR, nome: user&.available_name)
     conexao = Waha::Conexao.aberta_da(@inbox)
     yield conexao
     conexao.pedida!(user)

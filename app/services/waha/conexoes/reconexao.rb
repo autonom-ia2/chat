@@ -46,7 +46,7 @@ class Waha::Conexoes::Reconexao
     recusar!('connector_mismatch')
   rescue Waha::Client::Error, Waha::Conexoes::Conector::NaoConfirmado => e
     Rails.logger.error("[waha][reconexao] falhou inbox=#{@inbox.id}: #{e.class}")
-    recusar!('reconnect_failed')
+    recusar!(Waha::Conexoes::Falha.codigo(e, 'reconnect_failed'))
   end
 
   # Um passo do pedido. Verdadeiro enquanto há o que esperar.

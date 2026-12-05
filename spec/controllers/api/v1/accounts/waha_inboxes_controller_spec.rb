@@ -107,7 +107,8 @@ RSpec.describe 'WAHA inboxes API', type: :request do
 
         post path, params: { only_if_out: true }, headers: admin.create_new_auth_token, as: :json
 
-        expect(response.parsed_body).to eq('error' => 'reconnect_failed')
+        expect(response).to have_http_status(:service_unavailable)
+        expect(response.parsed_body).to eq('error' => 'engine_unavailable')
         expect(client).not_to have_received(:logout_session)
         expect(client).not_to have_received(:restart_session)
       end
@@ -118,7 +119,7 @@ RSpec.describe 'WAHA inboxes API', type: :request do
 
         post path, params: { only_if_out: true }, headers: admin.create_new_auth_token, as: :json
 
-        expect(response.parsed_body).to eq('error' => 'reconnect_failed')
+        expect(response.parsed_body).to eq('error' => 'engine_unavailable')
         expect(client).not_to have_received(:get_session)
         expect(client).not_to have_received(:logout_session)
         expect(client).not_to have_received(:restart_session)
@@ -418,6 +419,45 @@ RSpec.describe 'WAHA inboxes API', type: :request do
       end
     end
 
+    describe 'código para conectar sem o QR Code (#3407 E13)' do
+      def pedir_codigo
+        post "#{base}/request_code", headers: admin.create_new_auth_token, as: :json
+        response.parsed_body
+      end
+
+      before do
+        caixa
+        conferir!
+      end
+
+      it 'esperando a leitura: devolve o código do número da caixa' do
+        motor.mudar!(numero, 'SCAN_QR_CODE', login: nil)
+
+        expect(pedir_codigo).to eq('code' => 'COD-0001')
+      end
+
+      it 'conectada: não gera código' do
+        expect(pedir_codigo).to eq('error' => 'not_awaiting_scan')
+        expect(motor.chamadas).not_to include(:request_pairing_code)
+      end
+
+      it 'motor sem resposta: a tela diz que o problema é do nosso lado' do
+        motor.mudar!(numero, 'SCAN_QR_CODE', login: nil)
+        allow(motor).to receive(:request_pairing_code).and_raise(Waha::Client::Timeout, 'x')
+
+        expect(pedir_codigo).to eq('error' => 'engine_unavailable')
+        expect(response).to have_http_status(:service_unavailable)
+      end
+
+      it 'só quem gerencia a caixa' do
+        motor.mudar!(numero, 'SCAN_QR_CODE', login: nil)
+        post "#{base}/request_code", headers: membro_da(caixa).create_new_auth_token, as: :json
+
+        expect(response).to have_http_status(:unauthorized)
+        expect(motor.chamadas).not_to include(:request_pairing_code)
+      end
+    end
+
     describe 'sessão que não existe mais no motor (#3390)' do
       let(:numero) { '5511900000001' }
 
@@ -466,7 +506,7 @@ RSpec.describe 'WAHA inboxes API', type: :request do
         outra = PG.connect(info)
         outra.exec("SELECT pg_advisory_lock(hashtextextended('waha_inbox:#{numero}', 0))")
 
-        expect(reconnect).to eq('error' => 'reconnect_failed')
+        expect(reconnect).to eq('error' => 'rebuild_in_progress')
         expect(motor.chamadas).not_to include(:create_session)
       ensure
         outra&.exec("SELECT pg_advisory_unlock(hashtextextended('waha_inbox:#{numero}', 0))")
@@ -608,7 +648,7 @@ RSpec.describe 'WAHA inboxes API', type: :request do
       expect(connection).to include('status' => 'unknown', 'connected' => false, 'qr' => nil)
       expect(response).to have_http_status(:success)
       post "#{base}/reconnect", headers: admin.create_new_auth_token, as: :json
-      expect(response.parsed_body).to eq('error' => 'reconnect_failed')
+      expect(response.parsed_body).to eq('error' => 'engine_unavailable')
       expect(motor.chamadas).not_to include(:logout_session)
 
       allow(motor).to receive(:list_apps).and_call_original

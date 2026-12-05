@@ -379,7 +379,8 @@ const helpToo = computed(
 
 watch([isTakingTooLong, isQrLate], ([longo, qrLate]) => {
   const preso = (longo && !isFinishing.value) || (qrLate && !canUseCode.value);
-  if (!preso) return;
+  // Outra pessoa está conectando: recomeçar seria atravessar a reconexão dela.
+  if (!preso || otherPerson.value !== null) return;
   stuckRestarts.value += 1;
   reconnect(true);
 });
@@ -1029,13 +1030,18 @@ onBeforeUnmount(() => {
             }}
           </p>
         </template>
-        <NextButton
+        <div
           v-if="stalled"
-          :is-loading="isReconnecting"
-          class="min-h-11"
-          :label="t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.RECOMECAR')"
-          @click="tapReconnect"
-        />
+          class="flex flex-col w-full sm:flex-row sm:justify-center"
+        >
+          <NextButton
+            :is-loading="isReconnecting"
+            class="min-h-11"
+            icon="i-lucide-refresh-cw"
+            :label="t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.RECOMECAR')"
+            @click="tapReconnect"
+          />
+        </div>
       </div>
 
       <div
