@@ -468,8 +468,9 @@ RSpec.describe 'WAHA inboxes API', type: :request do
         expect(motor.chamadas).not_to include(:create_session)
       end
 
-      it 'a faixa da lista continua sem dizer nada' do
-        expect(status_para(admin)).to eq('status' => 'unknown', 'connected' => false)
+      it 'a faixa da lista mostra a caixa desconectada, com o caminho para reconectar (#3407)' do
+        expect(status_para(admin)).to include('status' => 'disconnected', 'connected' => false,
+                                              'reconnect_via' => Waha::Conexoes::QuemReconecta::GESTOR)
       end
 
       it 'o conector continua com o dono gravado, se ele ainda administra a conta' do
@@ -635,7 +636,7 @@ RSpec.describe 'WAHA inboxes API', type: :request do
       motor.apagar!(numero)
 
       2.times { expect(connection).to include('status' => 'disconnected', 'session_missing' => true) }
-      expect(status_para(admin)).to eq('status' => 'unknown', 'connected' => false)
+      expect(status_para(admin)).to include('status' => 'disconnected', 'connected' => false)
       expect(connection).to include('status' => 'disconnected', 'session_missing' => true)
     end
 

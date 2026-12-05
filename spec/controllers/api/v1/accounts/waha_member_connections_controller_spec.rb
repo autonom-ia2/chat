@@ -96,6 +96,50 @@ RSpec.describe 'Reconexão pelo membro da caixa', type: :request do
     expect(response.body).not_to include('5521911112222')
   end
 
+  describe 'a sessão não existe mais no motor (#3407)' do
+    let!(:admin) { create(:user, account: account, role: :administrator) }
+
+    def avancar!
+      Waha::Conexoes::AcompanharReconexaoJob.perform_now(caixa.id, Waha::Conexoes::Pedido.new(caixa.id).atual['id'])
+    end
+
+    before do
+      cair!
+      membro
+      motor.apagar!(numero)
+    end
+
+    it 'a tela mostra a caixa desconectada; o pedido refaz a mesma caixa e traz o QR Code com o conector desligado' do
+      ver(membro)
+      expect(response.parsed_body).to include('status' => 'disconnected', 'session_missing' => true, 'qr' => nil)
+
+      expect { expect(pedir(membro)).to eq(200) }.not_to change(Inbox, :count)
+      ver(membro)
+      expect(response.parsed_body).to include('status' => 'awaiting_scan', 'qr' => "qr-de-#{numero}")
+      expect(motor.ligado?("app_#{numero}")).to be(false)
+
+      motor.ler_qr!(numero, numero)
+      avancar!
+      expect(motor.ligado?("app_#{numero}")).to be(true)
+    end
+
+    it 'o conector refeito é o da mesma caixa, com o token de um administrador, nunca o do membro' do
+      pedir(membro)
+
+      expect(motor.apps["app_#{numero}"]['config']).to include('inboxId' => caixa.id, 'accountToken' => admin.access_token.token)
+    end
+
+    it 'outro celular lê o QR Code da sessão refeita: é desconectado, e o conector continua desligado' do
+      pedir(membro)
+      motor.ler_qr!(numero, '5521911112222')
+      avancar!
+      ver(membro)
+
+      expect(response.parsed_body).to include('connected' => false, 'wrong_phone' => true, 'phone' => numero)
+      expect(motor.ligado?("app_#{numero}")).to be(false)
+    end
+  end
+
   it 'o conector registrado na caixa não é o dela: recusa com o motivo, sem mexer na sessão (#3349)' do
     cair!
     motor.apps["app_#{numero}"]['config']['accountId'] = 0
