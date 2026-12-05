@@ -27,6 +27,7 @@ class Autonomia::ProductInvitations::AgentInviter
 
     raise Error, 'Sua sessao do Auth expirou. Saia e entre novamente para convidar agentes.' if authorization_token.blank? || user_link.blank?
     raise Error, 'Este usuario ja faz parte da conta.' if account.users.exists?(email: email)
+
     validate_inbox_assignment!
 
     response = Autonomia::ProductInvitations::Client.new.create!(

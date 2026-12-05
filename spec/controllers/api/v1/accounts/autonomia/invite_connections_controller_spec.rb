@@ -150,8 +150,10 @@ RSpec.describe 'Conexão da caixa recebida por convite', type: :request do
 
     expect(chamar(:get, :connection)).to include('status' => 'blocked', 'connected' => false, 'phone' => nil, 'qr' => nil,
                                                  'inbox' => include('name' => caixa.name))
-    expect(chamar(:post, :reconnect)).to eq('error' => 'connector_mismatch')
-    expect(chamar(:post, :reconnect, params: { only_if_out: true })).to eq('error' => 'connector_mismatch')
+    # #3407 frente D: diz que o número é de outra conta, sem dizer qual caixa é.
+    recusa = { 'error' => 'connector_mismatch', 'reason' => 'other_account' }
+    expect(chamar(:post, :reconnect)).to eq(recusa)
+    expect(chamar(:post, :reconnect, params: { only_if_out: true })).to eq(recusa)
     expect(motor.chamadas.uniq).to eq([:list_apps])
     expect(caixa.channel.reload.additional_attributes['autonomia_invite_connection']).to include('status' => 'pending')
   end
