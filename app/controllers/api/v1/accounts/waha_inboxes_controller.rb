@@ -30,15 +30,11 @@ class Api::V1::Accounts::WahaInboxesController < Api::V1::Accounts::BaseControll
     render json: { error: e.message }, status: :unprocessable_entity
   end
 
-  # A sessão que não existe mais no motor (#3390): para quem gerencia, é a caixa desconectada, e o botão a refaz. `session_missing` faz a
-  # tela pedir com `only_if_out`: se a sessão voltou enquanto isso, o login dela fica.
-  NO_SESSION = { 'status' => 'STOPPED' }.freeze
-
   # Saúde + QR. Não retorna nenhum termo interno do motor.
   def connection
     session = waha_session
     client = Waha::Client.new
-    remote = safe_session(client, session, missing: NO_SESSION)
+    remote = safe_session(client, session)
     status = connection_status(remote)
     # Fora de "esperando leitura" não há QR Code, e o motor seguraria o pedido (Waha::Client::QR_TIMEOUT).
     qr = safe_qr(client, session) if status == 'awaiting_scan'
@@ -116,14 +112,6 @@ class Api::V1::Accounts::WahaInboxesController < Api::V1::Accounts::BaseControll
 
   def waha_session
     waha_attributes['session']
-  end
-
-  def safe_session(client, session, missing: {})
-    Waha::Conexoes::SemResposta.estado(client, session)
-  rescue Waha::Client::NotFound
-    missing
-  rescue Waha::Client::Error
-    {}
   end
 
   def safe_qr(client, session)

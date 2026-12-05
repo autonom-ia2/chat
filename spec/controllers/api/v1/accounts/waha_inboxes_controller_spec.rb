@@ -461,6 +461,18 @@ RSpec.describe 'WAHA inboxes API', type: :request do
         expect(caixa.channel.webhook_url).to eq("https://motor.example/webhooks/chatwoot/#{numero}/app_#{numero}")
       end
 
+      it 'com a caixa já sendo refeita por outro toque, responde na hora, sem esperar a trava (#3407)' do
+        info = ApplicationRecord.connection.raw_connection.conninfo_hash.reject { |_key, value| value.blank? }
+        outra = PG.connect(info)
+        outra.exec("SELECT pg_advisory_lock(hashtextextended('waha_inbox:#{numero}', 0))")
+
+        expect(reconnect).to eq('error' => 'reconnect_failed')
+        expect(motor.chamadas).not_to include(:create_session)
+      ensure
+        outra&.exec("SELECT pg_advisory_unlock(hashtextextended('waha_inbox:#{numero}', 0))")
+        outra&.close
+      end
+
       it 'sem o toque da pessoa, nada é refeito' do
         3.times { connection }
         conferir!
@@ -468,8 +480,9 @@ RSpec.describe 'WAHA inboxes API', type: :request do
         expect(motor.chamadas).not_to include(:create_session)
       end
 
-      it 'a faixa da lista continua sem dizer nada' do
-        expect(status_para(admin)).to eq('status' => 'unknown', 'connected' => false)
+      it 'a faixa da lista mostra a caixa desconectada, com o caminho para reconectar (#3407)' do
+        expect(status_para(admin)).to include('status' => 'disconnected', 'connected' => false,
+                                              'reconnect_via' => Waha::Conexoes::QuemReconecta::GESTOR)
       end
 
       it 'o conector continua com o dono gravado, se ele ainda administra a conta' do
@@ -635,7 +648,7 @@ RSpec.describe 'WAHA inboxes API', type: :request do
       motor.apagar!(numero)
 
       2.times { expect(connection).to include('status' => 'disconnected', 'session_missing' => true) }
-      expect(status_para(admin)).to eq('status' => 'unknown', 'connected' => false)
+      expect(status_para(admin)).to include('status' => 'disconnected', 'connected' => false)
       expect(connection).to include('status' => 'disconnected', 'session_missing' => true)
     end
 
