@@ -44,7 +44,9 @@ module Waha::RichNative::Edits
   # WhatsApp, Waha::RichNative::EventTime.replaces?, ou com número igual ou menor que o maior guardado): nada a gravar.
   # Mensagem apagada não volta: a conferência fica dentro da trava (o with_lock recarrega a linha), porque o apagar pode
   # ter gravado depois de quem chamou olhar. A tradução guardada (`translations`) sai junto: era do texto que saiu, e a
-  # tela a mostraria no lugar do texto novo.
+  # tela a mostraria no lugar do texto novo. As marcações do grupo (#3329) também saem da escrita no painel: o conector
+  # troca só o texto, e o nome na mensagem editada é texto comum. Na que chegou do WhatsApp elas ficam, porque dizem de quem é
+  # cada número, e o texto anterior, no histórico, ainda precisa delas.
   def apply!(message, content:, author:, timestamp: nil, sequence: nil)
     message.with_lock do
       next false if message.deleted.present? || Waha::RichNative::Inbound::Options.original_text(message).to_s == content
@@ -55,10 +57,14 @@ module Waha::RichNative::Edits
       entry = history_entry(message, edited_at, author, timestamp, sequence)
       history = (history + [entry]).last(HISTORY_LIMIT)
       message.content = content
-      attributes = message.content_attributes.to_h.except(TRANSLATIONS_KEY)
+      attributes = message.content_attributes.to_h.except(*keys_of_the_old_text(message))
       message.content_attributes = attributes.merge(HISTORY_KEY => history, EDITED_AT_KEY => edited_at)
       message.save!(validate: false)
     end
+  end
+
+  def keys_of_the_old_text(message)
+    Waha::MarcacaoRecebida.do_whatsapp?(message) ? [TRANSLATIONS_KEY] : [TRANSLATIONS_KEY, Waha::MarcacaoNoGrupo::CHAVE]
   end
 
   # O texto que sai, com quem trocou e quando; a hora e o número do canal só quando vieram.

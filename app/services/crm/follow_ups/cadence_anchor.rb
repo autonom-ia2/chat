@@ -12,6 +12,7 @@
 #     sozinho: com [6, 48] o toque 2 sairia 48h depois do toque 1, em vez das 42h que o funil
 #     pediu. A IA não pode reescrever a régua que o usuário configurou.
 #   * nota privada e evento de sistema (activity) não são conversa com o cliente.
+# A mensagem trazida do histórico (#3326) também fica fora: a régua contaria de semanas atrás e escreveria ao cliente.
 #
 # Planner e runner usam esta mesma classe de propósito: foi cópia divergente da mesma regra que
 # já produziu bug antes neste subsistema.
@@ -32,7 +33,7 @@ class Crm::FollowUps::CadenceAnchor
   def at
     return nil if @conversation.blank?
 
-    @conversation.messages
+    @conversation.messages.sem_importadas
                  .where(private: false)
                  .where.not(message_type: :activity)
                  .reorder(id: :desc)

@@ -95,6 +95,13 @@ describe('usePainelDoContatoRecolhido', () => {
     expect(uiSettings.value.is_contact_sidebar_open).toBe(false);
   });
 
+  it('#3401: recolhe junto com a mudança de endereço, antes de a conversa nova chegar ao painel', () => {
+    const { route, uiSettings } = montar();
+    uiSettings.value = { is_contact_sidebar_open: true };
+    route.params = { conversation_id: '8' };
+    expect(uiSettings.value.is_contact_sidebar_open).toBe(false);
+  });
+
   it('fora da conversa nada muda', () => {
     const { updateUISettings } = montar({ params: {} });
     expect(updateUISettings).not.toHaveBeenCalled();

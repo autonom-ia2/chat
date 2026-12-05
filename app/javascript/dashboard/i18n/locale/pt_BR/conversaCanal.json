@@ -736,6 +736,90 @@
         "CONECTAR_CERTO": "Conectar o celular certo"
       }
     },
+    "TRAZER_CONVERSAS": {
+      "PERIODO": {
+        "DIA_E_HORA": "{dia}, às {hora}",
+        "ENTRE": "de {de} a {ate}",
+        "ATE_AGORA": "de {de} até agora",
+        "COMPLETO": "De {de}, até {ate}.",
+        "DESDE": "De {de} até agora."
+      },
+      "CONVITE": {
+        "TITULO": "Pronto, o WhatsApp conectou",
+        "TEXTO": "Faltam aqui as conversas {periodo}, quando ele ficou desconectado.",
+        "TRAZER": "Trazer essas conversas",
+        "AGORA_NAO": "Agora não"
+      },
+      "SECAO": {
+        "TITULO": "Trazer conversas do celular",
+        "FALTAM": "Faltam aqui as conversas {periodo}, quando o WhatsApp ficou desconectado.",
+        "TEXTO": "Faltou alguma conversa? Dá para trazer o que ficou só no celular.",
+        "BOTAO": "Trazer conversas"
+      },
+      "ESCOLHA": {
+        "TITULO": "Quais conversas trazer?",
+        "PERIODO": "Período",
+        "QUEDA": "Quando ficou desconectado",
+        "SETE": "Últimos 7 dias",
+        "TRINTA": "Últimos 30 dias",
+        "DIA": "Desde o dia que eu escolher",
+        "ESCOLHA": "Escolha o período",
+        "QUE_DIA": "Desde que dia?",
+        "ESCOLHA_O_DIA": "Escolha o dia",
+        "GRUPOS": "Incluir grupos",
+        "CONTINUAR": "Continuar",
+        "VOLTAR": "Voltar",
+        "ANTERIOR": "O mesmo período de antes"
+      },
+      "CONFIRMA": {
+        "TITULO": "Trazer as conversas {periodo}?",
+        "NENHUM_CLIENTE": "Nenhum cliente recebe mensagem.",
+        "NINGUEM": "Ninguém da equipe é avisado.",
+        "DATA": "Cada mensagem entra no dia e na hora em que foi enviada.",
+        "SEM_GRUPOS": "Os grupos ficam de fora.",
+        "COM_GRUPOS": "Os grupos também vêm.",
+        "ARQUIVO_GRANDE": "Arquivo com mais de 40 MB fica de fora.",
+        "TRAZER": "Trazer as conversas",
+        "MUDAR": "Mudar o período",
+        "MUDAR_COM_GRUPOS": "Mudar período ou grupos",
+        "VOLTAR": "Voltar",
+        "NAO_DEU": "Não deu para começar. Nada mudou aqui.",
+        "NAO_DEU_AJUDA": "Espere um minuto e toque de novo. Se falhar outra vez, toque em Ajuda, no menu."
+      },
+      "ANDAMENTO": {
+        "FILA": "Pedido feito. Começa em alguns minutos",
+        "TITULO": "Trazendo as conversas",
+        "ATE": "Já trouxemos até {dia}",
+        "MENSAGENS": "{n} mensagem | {n} mensagens",
+        "PODE_SAIR": "Pode sair desta tela. O trabalho continua.",
+        "VOLTE": "O resultado aparece nesta tela.",
+        "QUAIS": "Conversas {periodo}.",
+        "VOLTE_NA_ABA": "Para ver o resultado, volte em Configurações, Caixas de Entrada, {caixa}, Conexão."
+      },
+      "PRONTO": {
+        "TITULO": "Pronto, as conversas chegaram",
+        "TRAZIDAS": "Mensagens trazidas",
+        "JA_ESTAVAM": "Já estavam aqui",
+        "NAO_VIERAM": "Não vieram",
+        "SEM_RESPOSTA": "{n} cliente ainda espera resposta. A conversa está marcada como não lida. | {n} clientes ainda esperam resposta. As conversas deles estão marcadas como não lidas.",
+        "MIDIAS": "{n} foto, vídeo ou áudio não baixou. A conversa mostra um aviso no lugar. | {n} fotos, vídeos ou áudios não baixaram. A conversa mostra um aviso no lugar.",
+        "FALTOU": "Faltou alguma? Espere uma hora e toque em Trazer de novo. Nada se repete.",
+        "VER": "Ver as conversas",
+        "DE_NOVO": "Trazer de novo",
+        "NADA": "Nenhuma mensagem nova nesse período",
+        "NADA_AJUDA": "O que o WhatsApp entregou já estava aqui. Faltou alguma? Espere uma hora ou escolha outro período.",
+        "OUTRO": "Escolher outro período"
+      },
+      "FALHA": {
+        "TITULO": "Não deu para trazer as conversas",
+        "TEXTO": "Nada mudou aqui. As conversas continuam no celular.",
+        "AJUDA": "Se falhar outra vez, toque em Ajuda, no menu.",
+        "TENTAR": "Tentar de novo",
+        "PAROU": "Paramos no meio",
+        "PAROU_TEXTO": "Trouxemos {mensagens}, até {dia}. O que já veio não se repete.",
+        "CONTINUAR": "Continuar de onde parou"
+      }
+    },
     "NOTA_DO_CONECTOR": {
       "AVISO": "⚠️ Uma mensagem do WhatsApp não chegou aqui. Confira no celular da caixa."
     },
@@ -858,6 +942,16 @@
       "PASSOU_DO_LIMITE": "Com as marcas, a imagem passou de {limite} MB, o limite desta conversa. Toque em Cancelar e depois em Descartar marcas. A imagem volta como estava e você pode enviar.",
       "GRANDE_DEMAIS": "Esta imagem é grande demais para marcar neste aparelho. Você pode enviar sem marcar.",
       "FECHAR": "Fechar"
+    },
+    "MARCAR_NO_GRUPO": {
+      "BUSCAR": "Buscar por nome ou telefone",
+      "CARREGANDO": "Carregando as pessoas do grupo…",
+      "TOTAL": "{n} pessoa no grupo | {n} pessoas no grupo",
+      "ACHADAS": "{n} pessoa encontrada | {n} pessoas encontradas",
+      "NINGUEM": "Ninguém com esse nome no grupo.",
+      "SEGUIR": "Continuar escrevendo",
+      "REPETIDO": "{nome} (final {final})",
+      "NAO_CARREGOU": "A lista de pessoas não abriu. A mensagem vai, mas sem marcar ninguém. Para tentar de novo, digite {'@'}."
     }
   }
 }

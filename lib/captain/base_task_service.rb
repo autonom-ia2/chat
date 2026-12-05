@@ -143,7 +143,7 @@ class Captain::BaseTaskService
     messages = []
     character_count = start_from
 
-    conversation.messages
+    conversation.messages.sem_importadas
                 .where(message_type: [:incoming, :outgoing])
                 .where(private: false)
                 .reorder('id desc')

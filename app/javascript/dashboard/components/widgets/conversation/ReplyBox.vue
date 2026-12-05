@@ -1,5 +1,5 @@
 <script>
-import { getCurrentInstance, useTemplateRef, watch } from 'vue';
+import { getCurrentInstance, markRaw, useTemplateRef, watch } from 'vue';
 import { mapGetters } from 'vuex';
 import { useAlert } from 'dashboard/composables';
 import { useUISettings } from 'dashboard/composables/useUISettings';
@@ -90,6 +90,8 @@ import { GRAVADOR_DO_INSTAGRAM } from 'dashboard/components-next/conversa-canal/
 import { respondeComOpcao } from 'dashboard/components-next/conversa-canal/opcaoNaResposta';
 import { ABRIR_MODELOS_DO_WHATSAPP } from 'dashboard/components-next/conversa-canal/pele';
 import GravadorDoWhatsapp from 'dashboard/components-next/conversa-canal/GravadorDoWhatsapp.vue';
+import AvisoSemPessoas from 'dashboard/components-next/conversa-canal/marcar-no-grupo/AvisoSemPessoas.vue';
+import { useMarcarNoGrupo } from 'dashboard/components-next/conversa-canal/marcar-no-grupo/useMarcarNoGrupo';
 import CabecaDaResposta from 'dashboard/components-next/conversa-canal/email/CabecaDaResposta.vue';
 import TopoDaResposta from 'dashboard/components-next/conversa-canal/email/TopoDaResposta.vue';
 import CitacaoDaResposta from 'dashboard/components-next/conversa-canal/email/CitacaoDaResposta.vue';
@@ -128,6 +130,7 @@ export default {
     AttachmentPreview,
     AudioRecorder,
     GravadorDoWhatsapp,
+    AvisoSemPessoas,
     CabecaDaResposta,
     TopoDaResposta,
     CitacaoDaResposta,
@@ -178,6 +181,8 @@ export default {
     // #2067: ficar com a conversa ao enviar (com a flag da conta, no lugar da faixa
     // "Atribuir a mim").
     const ficar = useFicarComAConversa();
+    // #3329: marcar pessoas com @ em grupo do WhatsApp; null nas outras conversas.
+    const grupoParaMarcar = useMarcarNoGrupo();
 
     // Options API state and methods live on the instance proxy
     const { proxy } = getCurrentInstance();
@@ -253,6 +258,7 @@ export default {
       textoDoCampo,
       FORA_DA_REGUA,
       ficar,
+      grupoParaMarcar,
     };
   },
   data() {
@@ -310,8 +316,9 @@ export default {
       // que a resposta montou (para a troca de tipo não apagar o que foi editado à mão).
       pedidoDoModelo: 0,
       destinatariosMontados: {},
-      // #1702: a seta do gravador do WhatsApp para e envia; o envio sai quando o áudio vira anexo.
-      enviarAudioAoAnexar: false,
+      // #3367: a gravação que está no gravador. Ela acompanha o arquivo até o fim, com o que a
+      // pessoa decidiu: descartar, ou enviar pela seta (#1702), com o destino dela.
+      voz: null,
       copilotAcceptedMessages: {},
     };
   },
@@ -436,6 +443,17 @@ export default {
         this.currentChat?.status === wootConstants.STATUS_TYPE.PENDING &&
         this.currentChat?.meta?.assignee_type === 'AgentBot'
       );
+    },
+    enviaPorPartes() {
+      const isOnWhatsApp =
+        this.isATwilioWhatsAppChannel ||
+        this.isAWhatsAppCloudChannel ||
+        this.is360DialogWhatsAppChannel;
+      // Instagram and TikTok do not support sending text and attachments in the same message.
+      // For Instagram, combining them causes duplicate messages due to separate echo events per component.
+      // For TikTok, the API rejects messages that mix text and media.
+      // To handle both cases, text and attachments are always sent as separate messages.
+      return isOnWhatsApp || this.isAnInstagramChannel || this.isATiktokChannel;
     },
     conversaComORobo() {
       return this.isBotOwnedPendingConversation ? this.conversationId : null;
@@ -893,6 +911,7 @@ export default {
     emitter.on(CMD_AI_ASSIST, this.executeCopilotAction);
   },
   unmounted() {
+    this.soltarVoz();
     document.removeEventListener('paste', this.onPaste);
     emitter.off(BUS_EVENTS.TOGGLE_REPLY_TO_MESSAGE, this.onReplyToMessage);
     emitter.off(ABRIR_MODELOS_DO_WHATSAPP, this.openWhatsappTemplateModal);
@@ -984,12 +1003,16 @@ export default {
       this.anexosDoOutroModo = [];
     },
     // #3367: quando a pessoa troca o modo, os anexos já foram limpos (setReplyMode); aqui
-    // só há o que guardar se a caixa mudou sozinha. O áudio segue com o gravador.
+    // só há o que guardar se a caixa mudou sozinha. O gravador fecha, e o áudio já
+    // gravado espera a volta do modo dele como os outros anexos.
     trocarAnexosDeModo() {
-      const audios = this.attachedFiles.filter(file => file.isVoiceMessage);
-      const guardar = this.attachedFiles.filter(file => !file.isVoiceMessage);
-      this.attachedFiles = [...this.anexosDoOutroModo, ...audios];
+      const guardar = this.attachedFiles.map(this.semOGravador);
+      this.attachedFiles = this.anexosDoOutroModo;
       this.anexosDoOutroModo = guardar;
+      if (this.isRecordingAudio) this.resetAudioRecorderInput();
+    },
+    semOGravador(anexo) {
+      return anexo.isVoiceMessage ? { ...anexo, semGravador: true } : anexo;
     },
     saveDraft(conversationId, replyType) {
       if (this.message || this.message === '') {
@@ -1151,17 +1174,7 @@ export default {
         const decisao = this.ficar.decidir({ privada: this.isPrivate });
         let envios;
         const copilotAcceptedMessage = this.getCopilotAcceptedMessage();
-        const isOnWhatsApp =
-          this.isATwilioWhatsAppChannel ||
-          this.isAWhatsAppCloudChannel ||
-          this.is360DialogWhatsAppChannel;
-        // Instagram and TikTok do not support sending text and attachments in the same message.
-        // For Instagram, combining them causes duplicate messages due to separate echo events per component.
-        // For TikTok, the API rejects messages that mix text and media.
-        // To handle both cases, text and attachments are always sent as separate messages.
-        const isOnInstagram = this.isAnInstagramChannel;
-        const isOnTiktok = this.isATiktokChannel;
-        if ((isOnWhatsApp || isOnInstagram || isOnTiktok) && !this.isPrivate) {
+        if (this.enviaPorPartes && !this.isPrivate) {
           envios = this.sendMessageAsMultipleMessages(
             this.message,
             copilotAcceptedMessage,
@@ -1182,6 +1195,7 @@ export default {
 
         if (!this.isPrivate) {
           this.clearEmailField();
+          this.grupoParaMarcar?.limpar();
         }
 
         this.clearMessage();
@@ -1340,9 +1354,12 @@ export default {
     // volta. Pediu para ficar e o servidor não conseguiu em NENHUMA parte: avisa (uma parte
     // que ficou basta; as outras acham a conversa já minha). Ficou: a tela mostra o dono
     // novo pelo evento ao vivo; se ele ainda não chegou, relê a conversa uma vez.
-    async depoisDoEnvio(decisao, envios) {
+    async depoisDoEnvio(
+      decisao,
+      envios,
+      conversationId = this.currentChat?.id
+    ) {
       if (!decisao) return;
-      const conversationId = this.currentChat?.id;
       const resultados = await Promise.all(envios);
       if (resultados.some(({ ok }) => !ok)) {
         this.ficar.restaurar(decisao);
@@ -1419,6 +1436,7 @@ export default {
         this.notaSegurada = false;
       }
       if (this.isRecordingAudio) {
+        this.soltarVoz();
         this.toggleAudioRecorder();
       }
     },
@@ -1466,22 +1484,120 @@ export default {
     toggleAudioRecorder() {
       this.isRecordingAudio = !this.isRecordingAudio;
       if (!this.isRecordingAudio) {
+        this.vozAtual().descartada = true;
         this.resetAudioRecorderInput();
       }
     },
     cancelarGravacao() {
       this.toggleAudioRecorder();
     },
-    enviarGravacao() {
-      this.enviarAudioAoAnexar = true;
-      this.$refs.audioRecorderInput?.stopRecording();
+    vozAtual() {
+      this.voz ||= markRaw({ descartada: false, falhou: false, destino: null });
+      return this.voz;
     },
-    // #1702: o áudio da seta só sai se ainda for a mesma conversa em que foi gravado.
-    enviarSeForAGravacao(file, chatId) {
-      if (!file?.isVoiceMessage || !this.enviarAudioAoAnexar) return;
-      this.enviarAudioAoAnexar = false;
-      if (chatId !== this.currentChat.id) return;
-      this.$nextTick(() => this.onSendReply());
+    // #3367: a seta guarda o destino inteiro do áudio. Com a conversa ainda aberta, ele sai
+    // pela caixa, como sempre. Se a pessoa saiu dela, ou a caixa virou nota, ele sai sozinho
+    // para a conversa em que foi gravado, e nada é lido da que estiver aberta.
+    enviarGravacao() {
+      const voz = this.vozAtual();
+      voz.destino ||= this.destinoDaVoz();
+      // A gravação parou sozinha (o microfone caiu) e o áudio já está na caixa.
+      if (this.attachedFiles.some(this.estaNoGravador)) {
+        this.enviarVozPelaCaixa();
+        return;
+      }
+      this.$refs.audioRecorderInput?.stopRecording(gravado => {
+        if (voz.descartada) return;
+        if (gravado) this.subirVoz(gravado, voz);
+        else this.vozNaoSaiu(voz);
+      });
+    },
+    destinoDaVoz() {
+      const envio = {
+        conversationId: this.currentChat.id,
+        message: '',
+        private: false,
+        sender: this.sender,
+        // Como no envio pela caixa: uma mensagem só, sem envio direto, não leva a marca.
+        ...((this.enviaPorPartes || this.globalConfig.directUploadsEnabled) && {
+          isVoiceMessage: true,
+        }),
+      };
+      return {
+        accountId: this.accountId,
+        conversationId: this.currentChat.id,
+        citada: this.inReplyTo?.id,
+        limite: { inbox: this.inbox, privada: false },
+        decisao: this.ficar.ver(),
+        envio: this.setCrmSubjectInPayload(this.setReplyToInPayload(envio)),
+      };
+    },
+    estaNoGravador(anexo) {
+      return Boolean(anexo?.isVoiceMessage && !anexo.semGravador);
+    },
+    subirVoz(gravado, voz) {
+      // Added a new key isVoiceMessage to the file to identify recorded audio
+      // Because to filter and show only non recorded audio and other attachments
+      this.onFileUpload({ ...gravado, isVoiceMessage: true, voz });
+    },
+    vozAindaAqui(voz) {
+      return (
+        voz === this.voz &&
+        voz.destino.accountId === this.accountId &&
+        voz.destino.conversationId === this.currentChat.id &&
+        !this.isPrivate
+      );
+    },
+    enviarVozPelaCaixa() {
+      this.voz = null;
+      // O prazo de resposta venceu: o áudio fica no gravador.
+      if (this.isEditorDisabled) this.avisarFalhaDoEnvio();
+      else this.onSendReply();
+    },
+    // O gravador fechou: daqui em diante a gravação segue sozinha. Com a seta, a escolha de
+    // ficar com a conversa e a citação já foram nela, como num envio.
+    soltarVoz() {
+      const { voz } = this;
+      this.voz = null;
+      if (!voz?.destino || voz.descartada || voz.falhou) return;
+      const { decisao, citada, conversationId } = voz.destino;
+      this.ficar.usar(decisao);
+      const chave = LOCAL_STORAGE_KEYS.MESSAGE_REPLY_TO;
+      const guardada = LocalStorage.getFromJsonStore(chave, conversationId);
+      if (!citada || guardada !== citada) return;
+      LocalStorage.deleteFromJsonStore(chave, conversationId);
+      if (conversationId === this.currentChat.id) {
+        emitter.emit(BUS_EVENTS.TOGGLE_REPLY_TO_MESSAGE);
+      }
+    },
+    enviarVozSozinha(voz, arquivo) {
+      const { accountId, conversationId, decisao, envio } = voz.destino;
+      if (accountId !== this.accountId) {
+        this.vozNaoSaiu(voz);
+        return;
+      }
+      const enviado = this.$store
+        .dispatch('createPendingMessageAndSend', {
+          ...envio,
+          files: [arquivo],
+          ...camposDoEnvio(decisao),
+        })
+        .then(data => ({ ok: true, data }))
+        .catch(error => {
+          this.avisarFalhaDoEnvio(error);
+          return { ok: false };
+        });
+      this.depoisDoEnvio(decisao, [enviado], conversationId);
+    },
+    // Não vai sair: a escolha de ficar com a conversa volta a valer para ela.
+    pararVoz(voz) {
+      voz.falhou = true;
+      if (voz === this.voz || voz.descartada || !voz.destino) return;
+      this.ficar.restaurar(voz.destino.decisao);
+    },
+    vozNaoSaiu(voz) {
+      this.pararVoz(voz);
+      if (!voz.descartada) this.avisarFalhaDoEnvio();
     },
     semMicrofone() {
       this.toggleAudioRecorder();
@@ -1519,13 +1635,7 @@ export default {
     onFinishRecorder(file) {
       this.recordingAudioState = 'stopped';
       this.hasRecordedAudio = true;
-      // Added a new key isVoiceMessage to the file to identify recorded audio
-      // Because to filter and show only non recorded audio and other attachments
-      const autoRecordedFile = {
-        ...file,
-        isVoiceMessage: true,
-      };
-      return file && this.onFileUpload(autoRecordedFile);
+      if (file) this.subirVoz(file, this.vozAtual());
     },
     onRecordError() {
       this.toggleAudioRecorder();
@@ -1552,6 +1662,16 @@ export default {
       conversaId = this.currentChat.id,
       modo = this.effectiveReplyMode,
     }) {
+      const { voz } = file;
+      // #3367: a gravação descartada não entra, e a da seta segue sozinha se saiu daqui.
+      const vozNaoEntra = () => {
+        if (voz?.descartada) return true;
+        if (!voz?.destino || this.vozAindaAqui(voz)) return false;
+        this.enviarVozSozinha(voz, blob?.signed_id || file.file);
+        return true;
+      };
+      if (vozNaoEntra()) return;
+
       if (!this.showFileUpload && modo !== REPLY_EDITOR_MODES.NOTE) {
         file.troca?.falhar();
         return;
@@ -1560,6 +1680,7 @@ export default {
       const reader = new FileReader();
       reader.readAsDataURL(file.file);
       reader.onloadend = () => {
+        if (vozNaoEntra()) return;
         // #3356: a pessoa trocou de conversa ou de modo. O arquivo sai junto com os anexos
         // que já estavam prontos, mesmo que ela volte: senão ele entraria no lugar errado,
         // ou duas vezes se ela o escolhesse de novo. Passando pela lista, a caixa é
@@ -1576,18 +1697,20 @@ export default {
           blobSignedId: blob ? blob.signed_id : undefined,
           isVoiceMessage: file?.isVoiceMessage || false,
           comoDocumento: file?.comoDocumento || false,
+          // #3367: o gravador dela já fechou. Aparece como os outros anexos.
+          ...(voz && voz !== this.voz && { semGravador: true }),
         };
         if (file.troca) {
           concluirTroca(this.attachedFiles, anexo, file.troca);
           return;
         }
         // #3367: a caixa mudou de modo sozinha enquanto o arquivo subia.
-        if (modo !== this.effectiveReplyMode && !anexo.isVoiceMessage) {
-          this.anexosDoOutroModo.push(anexo);
+        if (modo !== this.effectiveReplyMode) {
+          this.anexosDoOutroModo.push(this.semOGravador(anexo));
           return;
         }
         this.attachedFiles.push(anexo);
-        this.enviarSeForAGravacao(file, conversaId);
+        if (voz?.destino) this.enviarVozPelaCaixa();
       };
     },
     // #3328: a imagem marcada entra no lugar da original.
@@ -1713,7 +1836,22 @@ export default {
       if (this.toEmails && !this.isOnPrivateNote) {
         messagePayload.toEmails = this.toEmails;
       }
-      return this.comModeloDoEmail(this.comCitacaoDoEmail(messagePayload));
+      return this.comMarcacoesDoGrupo(
+        this.comModeloDoEmail(this.comCitacaoDoEmail(messagePayload))
+      );
+    },
+    // #3329: os códigos das pessoas marcadas vão ao lado do texto, que só tem os nomes.
+    comMarcacoesDoGrupo(payload) {
+      if (payload.private) return payload;
+      const marcacoes = this.grupoParaMarcar?.marcacoes(payload.message) || [];
+      if (!marcacoes.length) return payload;
+      return {
+        ...payload,
+        contentAttributes: {
+          ...payload.contentAttributes,
+          whatsapp_mentions: marcacoes,
+        },
+      };
     },
     // #1786: as ações da conversa de e-mail nova montam os destinatários (e o texto do
     // encaminhado) a partir do e-mail escolhido, e o envio segue o de sempre.
@@ -1988,14 +2126,14 @@ export default {
       this.showArticleSearchPopover = !this.showArticleSearchPopover;
     },
     resetAudioRecorderInput() {
-      this.enviarAudioAoAnexar = false;
+      this.soltarVoz();
       this.recordingAudioDurationText = '00:00';
       this.isRecordingAudio = false;
       this.recordingAudioState = '';
       this.hasRecordedAudio = false;
       // Only clear the recorded audio when we click toggle button.
       this.attachedFiles = this.attachedFiles.filter(
-        file => !file?.isVoiceMessage
+        file => !this.estaNoGravador(file)
       );
     },
     toggleEditorSize() {
@@ -2027,6 +2165,9 @@ export default {
     :is-on-private-note="isOnPrivateNote"
   />
   <DevolverParaIa :conversation="currentChat" />
+  <AvisoSemPessoas
+    v-if="!isOnPrivateNote && grupoParaMarcar?.avisar(message)"
+  />
   <div class="reply-box" :class="replyBoxClass">
     <TopoDaResposta
       v-if="emailNovo"
@@ -2176,6 +2317,7 @@ export default {
           allow-signature
           :channel-type="channelType"
           :medium="inbox.medium"
+          :grupo="grupoParaMarcar"
           @typing-off="onTypingOff"
           @typing-on="onTypingOn"
           @focus="onFocus"

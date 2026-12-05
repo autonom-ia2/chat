@@ -3,6 +3,11 @@ import getters, { getSelectedChatConversation } from './getters';
 import actions from './actions';
 import { findPendingMessageIndex } from './helpers';
 import { lugarDaMensagemAtualizada } from './mensagemAtualizada';
+import {
+  preencherLacuna,
+  trocarJanela,
+  trocarNoLugar,
+} from './janelaDeMensagens';
 import { MESSAGE_STATUS } from 'shared/constants/messages';
 import wootConstants from 'dashboard/constants/globals';
 import { BUS_EVENTS } from '../../../../shared/constants/busEvents';
@@ -24,7 +29,6 @@ const state = {
   contextMenuChatId: null,
   conversationParticipants: [],
   conversationLastSeen: null,
-  syncConversationsMessages: {},
   conversationFilters: {},
   copilotAssistant: {},
   // Filtros pelo link (#1883): ids que o servidor mandou com o filtro ligado.
@@ -44,6 +48,7 @@ const preserveConversationMessageState = (
   allMessagesLoaded: existingConversation.allMessagesLoaded,
   messages: existingConversation.messages,
   dataFetched: existingConversation.dataFetched,
+  lacunaApos: existingConversation.lacunaApos,
 });
 
 // mutations
@@ -127,13 +132,21 @@ export const mutations = {
       chat.messages.unshift(...newMessages);
     }
   },
+  // #3359: a lista relida do fim, ou a partir da mensagem do link da busca.
+  [types.SET_MESSAGE_WINDOW](_state, { id, data, todas, ...opcoes }) {
+    const chat = getConversationById(_state)(id);
+    if (!chat) return;
+    trocarJanela(chat, data, opcoes);
+    chat.allMessagesLoaded = todas;
+  },
+  [types.FILL_MESSAGE_GAP](_state, { id, lacunaApos, data }) {
+    const chat = getConversationById(_state)(id);
+    // A conversa foi relida enquanto a API respondia.
+    if (chat?.lacunaApos !== lacunaApos) return;
+    preencherLacuna(chat, data);
+  },
   [types.SET_ALL_ATTACHMENTS](_state, { id, data }) {
     _state.attachments[id] = [...data];
-  },
-  [types.SET_MISSING_MESSAGES](_state, { id, data }) {
-    const [chat] = _state.allConversations.filter(c => c.id === id);
-    if (!chat) return;
-    chat.messages = data;
   },
 
   [types.SET_CHAT_DATA_FETCHED](_state, conversationId) {
@@ -259,15 +272,14 @@ export const mutations = {
 
     const pendingMessageIndex = findPendingMessageIndex(chat, message);
     if (pendingMessageIndex !== -1) {
-      chat.messages[pendingMessageIndex] = message;
+      trocarNoLugar(chat, pendingMessageIndex, message);
     } else {
       chat.messages.push(message);
-      if (!ehRegistroEscondido(message)) {
-        chat.timestamp = message.created_at;
-        const { conversation: { unread_count: unreadCount = 0 } = {} } =
-          message;
-        chat.unread_count = unreadCount;
-      }
+      // #3362: a escondida também não rola a conversa aberta nem a marca como lida.
+      if (ehRegistroEscondido(message)) return;
+      chat.timestamp = message.created_at;
+      const { conversation: { unread_count: unreadCount = 0 } = {} } = message;
+      chat.unread_count = unreadCount;
       if (selectedChatId === conversationId) {
         emitter.emit(BUS_EVENTS.SCROLL_TO_MESSAGE);
       }
@@ -454,13 +466,6 @@ export const mutations = {
   [types.CLEAR_CONVERSATION_FILTERS](_state) {
     _state.appliedFilters = [];
     _state.appliedFiltersSortBy = null;
-  },
-
-  [types.SET_LAST_MESSAGE_ID_IN_SYNC_CONVERSATION](
-    _state,
-    { conversationId, messageId }
-  ) {
-    _state.syncConversationsMessages[conversationId] = messageId;
   },
 
   [types.SET_CONTEXT_MENU_CHAT_ID](_state, chatId) {

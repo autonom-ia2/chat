@@ -64,7 +64,7 @@ module Enterprise::AutoAssignment::AssignmentService
   def unassigned_conversations(limit)
     # Inclui as que o robô passou e seguem à espera de pessoa (#1377), menos as que o motor de entrega do CRM segura
     # ou convidou (#1454).
-    scope = inbox.conversations.awaiting_person.outside_crm_delivery.open
+    scope = inbox.conversations.awaiting_person.outside_crm_delivery.fora_da_trazida.open
 
     # First apply the assignment policy's age exclusion (defaults to 7 days)
     scope = apply_age_exclusions(scope, age_exclusion_hours(policy))

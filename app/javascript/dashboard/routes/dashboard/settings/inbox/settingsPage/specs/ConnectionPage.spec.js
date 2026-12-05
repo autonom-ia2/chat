@@ -1,9 +1,10 @@
 import { mount, flushPromises } from '@vue/test-utils';
+import { createStore } from 'vuex';
 import ConnectionPage from '../ConnectionPage.vue';
 import WahaInboxAPI from 'dashboard/api/wahaInbox';
 
 vi.mock('dashboard/api/wahaInbox', () => ({
-  default: { connection: vi.fn(), reconnect: vi.fn() },
+  default: { connection: vi.fn(), reconnect: vi.fn(), trazida: vi.fn() },
 }));
 
 vi.mock('qrcode', () => ({
@@ -13,6 +14,7 @@ vi.mock('qrcode', () => ({
 vi.mock('vue-i18n', () => ({
   useI18n: () => ({
     t: (key, params) => (params ? `${key}|${params.time}` : key),
+    locale: { value: 'pt_BR' },
   }),
 }));
 
@@ -30,6 +32,14 @@ const mountPage = (props = {}) =>
   mount(ConnectionPage, {
     props: { inbox: { id: 7, name: 'Comercial' }, ...props },
     global: {
+      plugins: [
+        createStore({
+          getters: {
+            getCurrentAccountId: () => 1,
+            'accounts/getAccount': () => () => ({ timezone: 'UTC' }),
+          },
+        }),
+      ],
       stubs: {
         NextButton: {
           props: ['label'],
@@ -627,6 +637,84 @@ describe('ConnectionPage (WhatsApp via QR)', () => {
 
       expect(api.connection).toHaveBeenCalledTimes(1);
       expect(WahaInboxAPI.connection).not.toHaveBeenCalled();
+    });
+  });
+
+  // #3326: só o motor que declara a função a mostra. Nos três caminhos, a consulta é a mesma, e não fala com o motor.
+  describe('trazer as conversas do período desconectado', () => {
+    const LIGADA = { status: 'connected', connected: true, phone: null };
+    const abrir = async (caminho, resposta) => {
+      connectionReturns(LIGADA);
+      const api = {
+        connection: vi.fn().mockResolvedValue({ data: LIGADA }),
+        reconnect: vi.fn(),
+      };
+      WahaInboxAPI.trazida.mockImplementation(resposta);
+      const wrapper = mountPage(caminho === 'gestor' ? {} : { api });
+      await flushPromises();
+      return wrapper;
+    };
+    const semFuncao = async () => ({ data: { disponivel: false } });
+    const falha = async () => {
+      throw new Error('sem resposta');
+    };
+    const comFuncao = async () => ({
+      data: { disponivel: true, queda: null, trazida: null },
+    });
+
+    it.each(['gestor', 'convite ou membro'])(
+      '%s: sem a função, ou sem resposta, a aba é a de hoje',
+      async caminho => {
+        const telas = [
+          await abrir(caminho, semFuncao),
+          await abrir(caminho, falha),
+        ];
+        telas.forEach(wrapper => {
+          expect(wrapper.text()).toContain(`${KEY}.CONNECTED_HELP`);
+          expect(wrapper.text()).not.toContain('TRAZER_CONVERSAS');
+          expect(wrapper.find('button').exists()).toBe(false);
+        });
+        expect(telas[0].html()).toBe(telas[1].html());
+      }
+    );
+
+    it.each(['gestor', 'convite ou membro'])(
+      '%s: com a função, a seção aparece embaixo da aba de hoje',
+      async caminho => {
+        const wrapper = await abrir(caminho, comFuncao);
+        expect(wrapper.text()).toContain(`${KEY}.CONNECTED_HELP`);
+        expect(wrapper.find('[data-trazer="secao"]').exists()).toBe(true);
+        expect(WahaInboxAPI.trazida).toHaveBeenCalledWith(7);
+      }
+    );
+
+    it('o motor não responde no meio da escolha: a pessoa continua nela; caiu de verdade: sai', async () => {
+      const wrapper = await abrir('gestor', comFuncao);
+      await wrapper.get('[data-trazer="secao"] button').trigger('click');
+      expect(wrapper.find('[data-trazer="escolha"]').exists()).toBe(true);
+
+      connectionReturns({ status: 'unknown', connected: false });
+      await vi.advanceTimersByTimeAsync(SLOW_POLL);
+      expect(wrapper.find('[data-trazer="escolha"]').exists()).toBe(true);
+
+      connectionReturns({ status: 'disconnected', phone: '', qr: null });
+      await vi.advanceTimersByTimeAsync(SLOW_POLL);
+      expect(wrapper.find('[data-trazer]').exists()).toBe(false);
+
+      // A escolha acabou: sem resposta, a tela é a de hoje.
+      connectionReturns({ status: 'unknown', connected: false });
+      await vi.advanceTimersByTimeAsync(SLOW_POLL);
+      expect(wrapper.find('[data-trazer]').exists()).toBe(false);
+    });
+
+    it('caixa fora do ar, ou conectada em outro número: nem consulta', async () => {
+      connectionReturns({ status: 'disconnected', phone: '', qr: null });
+      mountPage();
+      await flushPromises();
+      connectionReturns({ ...LIGADA, wrong_phone: true });
+      mountPage();
+      await flushPromises();
+      expect(WahaInboxAPI.trazida).not.toHaveBeenCalled();
     });
   });
 });

@@ -1,19 +1,41 @@
 import { findPendingMessageIndex } from './helpers';
 
 // A provisória (ainda sem resposta do envio) tem um uuid no id e o relógio do computador: não serve para comparar.
-const jaGravada = ({ id }) => Number.isInteger(id);
+export const jaGravada = ({ id }) => Number.isInteger(id);
 
 // A API ordena pela hora com fração de segundo, e o aviso traz só os segundos: no empate, decide o número da mensagem.
-const veioDepois = (uma, outra) =>
+export const veioDepois = (uma, outra) =>
   uma.created_at === outra.created_at
     ? uma.id > outra.id
     : uma.created_at > outra.created_at;
 
+// A busca do histórico parte dela: a provisória não existe no servidor, e a resposta vazia daria a conversa como toda
+// carregada (#3359).
+export const primeiraGravada = chat => chat.messages.find(jaGravada);
+
+// #3359: o link da busca pode deixar um trecho por buscar, entre a mensagem `lacunaApos` e a gravada seguinte da memória.
+export const bordasDaLacuna = ({ messages, lacunaApos }) => {
+  const posicao = messages.findIndex(({ id }) => id === lacunaApos);
+  return {
+    posicao,
+    antes: messages[posicao],
+    depois: messages.slice(posicao + 1).find(jaGravada),
+  };
+};
+
+// Entrar agora daria o trecho como buscado até ela.
+const naLacuna = (chat, message) => {
+  if (!chat.lacunaApos) return false;
+  const { antes, depois } = bordasDaLacuna(chat);
+  return veioDepois(message, antes) && veioDepois(depois, message);
+};
+
 // É anterior à primeira da memória, e ainda há histórico para buscar: abrir a conversa ou rolar para cima traz a mensagem
 // da API. Entrar antes disso viraria a referência da busca seguinte e pularia as do meio (#3352).
-export const vemComOHistorico = (chat, message) => {
+const vemComOHistorico = (chat, message) => {
+  if (naLacuna(chat, message)) return true;
   if (chat.allMessagesLoaded) return false;
-  const primeira = chat.messages.find(jaGravada);
+  const primeira = primeiraGravada(chat);
   return Boolean(primeira) && veioDepois(primeira, message);
 };
 

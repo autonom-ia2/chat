@@ -5,6 +5,7 @@ import { useI18n } from 'vue-i18n';
 import QRCode from 'qrcode';
 import WahaInboxAPI from 'dashboard/api/wahaInbox';
 import NextButton from 'dashboard/components-next/button/Button.vue';
+import TrazerConversas from 'dashboard/components-next/conversa-canal/trazer-conversas/TrazerConversas.vue';
 import AvisoMesmoCelular from 'dashboard/components-next/conversa-canal/faixa-whatsapp/AvisoMesmoCelular.vue';
 import { semDataDeQueda } from 'dashboard/components-next/conversa-canal/faixa-whatsapp/useWhatsappCaido';
 import {
@@ -44,6 +45,8 @@ const noAnswer = ref(false);
 const wasOut = ref(false);
 const neverSeenConnected = ref(false);
 const reconnectFailed = ref(false);
+// #3326: no meio da escolha do que trazer, uma consulta sem resposta não tira a pessoa da tela.
+const choosing = ref(false);
 const qrDataUrl = ref('');
 const isReconnecting = ref(false);
 // Posição do QR atual na rodada de pareamento (1..6) e quando ele apareceu.
@@ -346,36 +349,46 @@ onBeforeUnmount(() => {
         />
       </div>
 
-      <div
-        v-else-if="connected && wasOut"
-        data-conexao="pronto"
-        class="flex flex-col items-center gap-3 px-4 py-8 text-center border rounded-lg border-n-weak"
+      <TrazerConversas
+        v-else-if="connected || (choosing && noAnswer)"
+        v-slot="{ adiou }"
+        :inbox="inbox"
+        :acabou-de-voltar="wasOut"
+        :na-aba="!props.api"
+        @ver-conversas="openConversations"
+        @escolhendo="choosing = $event"
       >
-        <span class="size-8 text-n-teal-11 i-lucide-circle-check" />
-        <p class="mb-0 text-base font-medium text-n-slate-12">
-          {{ t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.PRONTO') }}
-        </p>
-        <p class="max-w-md mb-0 text-sm text-n-slate-11">
-          {{
-            neverSeenConnected
-              ? t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.PRONTO_PRIMEIRA')
-              : t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.PRONTO_AJUDA')
-          }}
-        </p>
-        <NextButton
-          class="min-h-11"
-          :label="t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.VER_CONVERSAS')"
-          @click="openConversations"
-        />
-      </div>
+        <div
+          v-if="wasOut && !adiou"
+          data-conexao="pronto"
+          class="flex flex-col items-center gap-3 px-4 py-8 text-center border rounded-lg border-n-weak"
+        >
+          <span class="size-8 text-n-teal-11 i-lucide-circle-check" />
+          <p class="mb-0 text-base font-medium text-n-slate-12">
+            {{ t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.PRONTO') }}
+          </p>
+          <p class="max-w-md mb-0 text-sm text-n-slate-11">
+            {{
+              neverSeenConnected
+                ? t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.PRONTO_PRIMEIRA')
+                : t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.PRONTO_AJUDA')
+            }}
+          </p>
+          <NextButton
+            class="min-h-11"
+            :label="t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.VER_CONVERSAS')"
+            @click="openConversations"
+          />
+        </div>
 
-      <div
-        v-else-if="connected"
-        class="flex items-center gap-2 px-4 py-3 text-sm rounded-lg text-n-teal-11 bg-n-teal-3"
-      >
-        <span class="i-lucide-circle-check size-4" />
-        {{ tk('CONNECTED_HELP') }}
-      </div>
+        <div
+          v-else
+          class="flex items-center gap-2 px-4 py-3 text-sm rounded-lg text-n-teal-11 bg-n-teal-3"
+        >
+          <span class="i-lucide-circle-check size-4" />
+          {{ tk('CONNECTED_HELP') }}
+        </div>
+      </TrazerConversas>
 
       <div
         v-else-if="isExpired && wrongPhone"

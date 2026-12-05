@@ -166,9 +166,11 @@ class Autonomia::Decisores::Estado # rubocop:disable Metrics/ClassLength
   end
 
   def ler_ultima_mensagem
-    mensagem = message || conversation&.messages&.incoming&.reorder(id: :desc)&.first
+    mensagem = message || ultima_recebida
     { last_message: mensagem && textos([mensagem]).first }
   end
+
+  def ultima_recebida = conversation&.messages&.sem_importadas&.incoming&.reorder(id: :desc)&.first
 
   def ler_conversa
     return {} if conversation.nil?
@@ -299,6 +301,7 @@ class Autonomia::Decisores::Estado # rubocop:disable Metrics/ClassLength
   def ultimas(escopo, periodo: false)
     return [] if escopo.nil?
 
+    escopo = escopo.sem_importadas
     escopo = @com_midia ? com_texto_ou_anexo(escopo) : escopo.where.not(content: [nil, ''])
     escopo = escopo.where(id: ..message.id) if message
     escopo.reorder(id: :desc).limit(periodo && @periodo ? limite_do_periodo(escopo) : @max_mensagens).to_a.reverse

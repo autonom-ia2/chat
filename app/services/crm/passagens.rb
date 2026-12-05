@@ -203,7 +203,7 @@ module Crm::Passagens
 
   # Sem message_id do chamador: a última mensagem do cliente naquele instante (a que levou à passagem, na prática).
   def ultima_do_cliente(conversation)
-    conversation.messages.incoming.reorder(id: :desc).limit(1).pick(:id)
+    conversation.messages.sem_importadas.incoming.reorder(id: :desc).limit(1).pick(:id)
   end
 
   def linha(passagem, fuso)

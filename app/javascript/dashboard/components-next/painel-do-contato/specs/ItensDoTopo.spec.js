@@ -2,6 +2,10 @@ import { mount, flushPromises, enableAutoUnmount } from '@vue/test-utils';
 import AcompanharConversaAPI from 'dashboard/api/acompanharConversa';
 import CrmMeuAcessoAPI from 'dashboard/api/crmMeuAcesso';
 import { useAlert } from 'dashboard/composables';
+import {
+  ESPERA_DE_QUEM_PASSA,
+  trocouDeConversa,
+} from 'dashboard/composables/useAoFicar';
 import MoreActions from 'dashboard/components/widgets/conversation/MoreActions.vue';
 import ItensDoTopo from '../topo/ItensDoTopo.vue';
 import { criarI18n, criarStore } from './apoio';
@@ -59,6 +63,28 @@ beforeEach(() => {
 });
 
 describe('ItensDoTopo', () => {
+  it('#3401: passando rápido, lê quem acompanha só nas duas primeiras conversas e naquela em que a pessoa fica', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    trocouDeConversa();
+    const { wrapper, acoes } = montar();
+    for (let id = 43; id <= 50; id += 1) {
+      vi.advanceTimersByTime(500);
+      trocouDeConversa();
+      // eslint-disable-next-line no-await-in-loop
+      await wrapper.setProps({ conversa: { ...CONVERSA, id } });
+    }
+    const lidas = () =>
+      acoes
+        .filter(([nome]) => nome === 'conversationWatchers/show')
+        .map(([, { conversationId }]) => conversationId);
+    expect(lidas()).toEqual([42, 43]);
+
+    vi.advanceTimersByTime(ESPERA_DE_QUEM_PASSA);
+    expect(lidas()).toEqual([42, 43, 50]);
+    vi.runAllTimers();
+    vi.useRealTimers();
+  });
+
   it('sem a chave da conta, só "Etiquetas desta conversa"', async () => {
     const { wrapper } = montar({ features: {} });
     await flushPromises();

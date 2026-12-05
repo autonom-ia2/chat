@@ -300,7 +300,7 @@ module Crm
         conversation = @follow_up.conversation
         return if conversation.blank?
 
-        last_incoming = conversation.messages.incoming.reorder(id: :desc).first
+        last_incoming = conversation.messages.sem_importadas.incoming.reorder(id: :desc).first
         baseline = reply_baseline_at
         return if last_incoming.blank? || baseline.blank? || last_incoming.created_at <= baseline
 

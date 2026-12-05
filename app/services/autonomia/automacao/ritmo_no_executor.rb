@@ -99,7 +99,7 @@ module Autonomia::Automacao::RitmoNoExecutor
     conversa = contexto.conversa
     return false unless conversa
 
-    ultima = conversa.messages.where(private: false, message_type: %w[incoming outgoing]).reorder(id: :desc).first
+    ultima = conversa.messages.sem_importadas.where(private: false, message_type: %w[incoming outgoing]).reorder(id: :desc).first
     ultima&.incoming? || false
   end
 end

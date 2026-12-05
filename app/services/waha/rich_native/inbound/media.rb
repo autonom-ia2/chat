@@ -64,6 +64,6 @@ module Waha::RichNative::Inbound::Media
   # A hora no fuso da conta (o mesmo do CRM e do painel).
   def voice_name(message)
     zone = Crm::Timezone::Resolver.new(account: message.account).zone_or_default
-    "audio-#{Time.current.in_time_zone(zone).strftime('%Y%m%d-%H%M%S')}.ogg"
+    "audio-#{(message.created_at || Time.current).in_time_zone(zone).strftime('%Y%m%d-%H%M%S')}.ogg"
   end
 end

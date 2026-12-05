@@ -1147,6 +1147,10 @@
     "controller": "api/v1/accounts/conversa_canal/pastas_do_email#show",
     "parametros": []
   },
+  "conversas_fixadas": {
+    "controller": "api/v1/accounts/conversas_fixadas#index",
+    "parametros": []
+  },
   "conversations": {
     "controller": "api/v1/accounts/conversations#index",
     "parametros": [
@@ -1156,6 +1160,7 @@
       "da_ia",
       "desde_dias",
       "esperando_min",
+      "fixadas_primeiro",
       "inbox_id",
       "labels",
       "no_funil",
@@ -1198,6 +1203,10 @@
     "controller": "api/v1/accounts/conversations/passar_para#show",
     "parametros": []
   },
+  "conversations/:conversation_id/pessoas_do_grupo": {
+    "controller": "api/v1/accounts/conversations/pessoas_do_grupo#show",
+    "parametros": []
+  },
   "conversations/:id": {
     "controller": "api/v1/accounts/conversations#show",
     "parametros": []
@@ -1225,6 +1234,7 @@
       "da_ia",
       "desde_dias",
       "esperando_min",
+      "fixadas_primeiro",
       "inbox_id",
       "labels",
       "no_funil",
@@ -1247,6 +1257,7 @@
       "da_ia",
       "desde_dias",
       "esperando_min",
+      "fixadas_primeiro",
       "inbox_id",
       "labels",
       "no_funil",
