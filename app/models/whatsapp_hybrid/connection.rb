@@ -24,13 +24,20 @@ class WhatsappHybrid::Connection < ApplicationRecord
   validates :rate_limit_per_minute, numericality: { only_integer: true, greater_than: 0, less_than_or_equal_to: 120 }
   validate :disabled_origins_are_known
 
+  # O número de quem leu o QR Code, só os dígitos. O id pode trazer o aparelho depois de ':' (#3407), que não é parte do número.
+  def self.phone_of(sessao_me)
+    sessao_me.to_h['id'].to_s.split('@').first.to_s.split(':').first.to_s.delete('^0-9').presence
+  end
+
   def risk_accepted?
     risk_accepted_at.present?
   end
 
-  # O número conectado na sessão precisa ser o mesmo da caixa Cloud.
+  # O número conectado na sessão precisa ser o mesmo da caixa Cloud. O WhatsApp guarda parte dos celulares do Brasil sem o nono
+  # dígito (#3407): o mesmo celular pode vir com ou sem ele.
   def same_number?
-    connected_phone.present? && connected_phone == cloud_phone_digits
+    numero = WhatsappHybrid::SameNumberInboxes
+    connected_phone.present? && numero.canonical(connected_phone) == numero.canonical(cloud_phone_digits)
   end
 
   def cloud_phone_digits
