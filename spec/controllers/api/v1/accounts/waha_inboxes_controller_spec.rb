@@ -409,15 +409,37 @@ RSpec.describe 'WAHA inboxes API', type: :request do
       expect(response).to have_http_status(:success)
     end
 
-    # #3407 frente D: a sobra é reaproveitada sozinha. De pé, ela parecia conectada sem levar mensagem a lugar nenhum.
-    it 'a sessão só tem o conector de uma caixa apagada desta conta: ao abrir a tela, a caixa toma o lugar dela, com o mesmo login' do
-      caixa
-      motor.apps["app_#{numero}"]['config'].merge!('inboxId' => 0, 'inboxIdentifier' => 'apagada')
+    # #3407 frente D: a sobra é reaproveitada sozinha. De pé, ela parecia conectada sem levar mensagem a lugar nenhum. A tela consulta
+    # a cada 3 s e prende uma linha do servidor: ela só pede, uma vez, e o reaproveitamento roda num job.
+    describe 'a sobra vista ao abrir a tela' do
+      before do
+        caixa
+        motor.apps["app_#{numero}"]['config'].merge!('inboxId' => 0, 'inboxIdentifier' => 'apagada')
+        %i[pedido falhou].each { |marca| Redis::Alfred.delete(Waha::Conexoes::ReaproveitarSobraJob.chave(caixa, marca)) }
+      end
 
-      expect(connection).to include('status' => 'connected')
-      conectores = motor.apps.values.select { |app| app['session'] == numero && app['app'] == 'chatwoot' }
-      expect(conectores.map { |app| app.dig('config', 'inboxIdentifier') }).to eq([caixa.channel.identifier])
-      expect(motor.chamadas).not_to include(:delete_session, :create_session)
+      it 'conector de uma caixa apagada desta conta: a tela pede uma vez só, e a caixa toma o lugar dela com o mesmo login' do
+        3.times { expect(connection).to include('status' => 'connecting', 'qr' => nil) }
+        expect(Waha::Conexoes::ReaproveitarSobraJob).to have_been_enqueued.once
+        expect(motor.chamadas).not_to include(:update_session, :delete_session, :create_session)
+
+        perform_enqueued_jobs
+
+        expect(connection).to include('status' => 'connected')
+        conectores = motor.apps.values.select { |app| app['session'] == numero && app['app'] == 'chatwoot' }
+        expect(conectores.map { |app| app.dig('config', 'inboxIdentifier') }).to eq([caixa.channel.identifier])
+        expect(motor.chamadas).not_to include(:delete_session, :create_session)
+      end
+
+      it 'o reaproveitamento falhou: a tela mostra o botão de reconectar e não pede de novo na hora' do
+        connection
+        allow(Waha::Client).to receive(:new).and_raise(Waha::Client::Timeout, 'sem resposta')
+        perform_enqueued_jobs
+        allow(Waha::Client).to receive(:new).and_return(motor)
+
+        expect { expect(connection).to include('status' => 'disconnected', 'qr' => nil) }
+          .not_to have_enqueued_job(Waha::Conexoes::ReaproveitarSobraJob)
+      end
     end
 
     it 'a sessão só tem o conector de uma caixa apagada de outra conta: nasce de novo, sem o WhatsApp logado nela, e o QR Code aparece' do

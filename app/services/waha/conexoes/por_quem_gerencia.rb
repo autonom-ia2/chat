@@ -36,6 +36,14 @@ class Waha::Conexoes::PorQuemGerencia
     end
   end
 
+  # A sobra vista ao abrir a tela (Waha::Conexoes::ReaproveitarSobraJob): só a sobra é reaproveitada. Qualquer outro caso fica
+  # como está: abrir a tela não gera QR Code novo nem tira o login de ninguém.
+  def reaproveitar_sobra!(user)
+    sessao = Waha::Conexoes::SessaoDaCaixa.new(@inbox.channel, client: @client)
+    sessao.conferir!
+    reaproveitar!(user) if sessao.sobra?
+  end
+
   # O que a tela mostra com a caixa conectada, e o registro da volta sem esperar a rotina.
   def conectou!(remota)
     @pedido.encerrar!
