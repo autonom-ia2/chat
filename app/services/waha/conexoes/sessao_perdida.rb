@@ -10,6 +10,9 @@ class Waha::Conexoes::SessaoPerdida
   # Outro toque já está refazendo a caixa: a tela acompanha (#3407).
   OCUPADA = 'rebuild_in_progress'.freeze
   NaoConfere = Waha::Conexoes::SessaoDaCaixa::NaoConfere
+  # Os códigos do provisionador que vêm de uma falha do motor. Só neles o erro do motor segue: quem chama `refazer!` está tratando o
+  # 404 da sessão sumida, e o Ruby põe esse 404 como causa de qualquer erro levantado ali.
+  DO_MOTOR = %w[engine_unavailable remote_setup_failed].freeze
 
   # Recusa do próprio painel ao refazer (a trava, a integração sem configuração): o motor não entrou nisso.
   class NaoRefeita < Waha::Client::Error
@@ -58,7 +61,7 @@ class Waha::Conexoes::SessaoPerdida
   rescue Waha::InboxProvisioner::Error => e
     raise NaoConfere.new(e.message, motivo: SEM_JEITO[e.message]) if SEM_JEITO.key?(e.message)
     # O motor falhou: o erro dele segue, com o status, para a tela saber se ele estava fora.
-    raise e.cause, cause: nil if e.cause.is_a?(Waha::Client::Error)
+    raise e.cause, cause: nil if DO_MOTOR.include?(e.message) && e.cause.is_a?(Waha::Client::Error)
 
     raise NaoRefeita, e.message
   end

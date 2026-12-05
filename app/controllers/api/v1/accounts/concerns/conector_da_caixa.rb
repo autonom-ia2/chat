@@ -35,6 +35,12 @@ module Api::V1::Accounts::Concerns::ConectorDaCaixa
     render_without_connection('unknown')
   end
 
+  # #3407 E14: um membro está reconectando a caixa. A tela diz quem é e não recomeça por cima do pedido dele.
+  def member_reconnecting(status)
+    pedido = Waha::Conexoes::Pedido.new(@inbox.id).atual.to_h
+    status == 'connecting' && pedido['papel'] == Waha::Conexoes::Pedido::MEMBRO ? { other_person: pedido['nome'].to_s } : {}
+  end
+
   # #3407 E11: sem resposta do motor, a tela diz que o problema é do nosso lado e tenta de novo sozinha.
   def render_engine_error(error, code)
     code = Waha::Conexoes::Falha.codigo(error, code)

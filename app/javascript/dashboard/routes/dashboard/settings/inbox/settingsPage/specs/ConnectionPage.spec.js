@@ -871,6 +871,50 @@ describe('ConnectionPage (WhatsApp via QR)', () => {
       expect(botao(wrapper, 'USAR_CODIGO')).toBeUndefined();
     });
 
+    it('não deu, e depois a caixa conectou por outro caminho: a tentativa sozinha para e não desfaz a conexão', async () => {
+      connectionReturns({ status: 'disconnected', phone: '', qr: null });
+      WahaInboxAPI.reconnect.mockRejectedValue(new Error('422'));
+      const wrapper = mountPage({ inbox: CAIXA });
+      await flushPromises();
+      await wrapper.get('button').trigger('click');
+      await vi.advanceTimersByTimeAsync(5 * 1000);
+      expect(wrapper.find('[data-conexao="nao-deu"]').exists()).toBe(true);
+
+      connectionReturns({ status: 'connected', connected: true, phone: '' });
+      await vi.advanceTimersByTimeAsync(12 * 1000);
+      const pedidos = WahaInboxAPI.reconnect.mock.calls.length;
+      await vi.advanceTimersByTimeAsync(3 * 60 * 1000);
+      expect(WahaInboxAPI.reconnect).toHaveBeenCalledTimes(pedidos);
+      expect(wrapper.find('[data-conexao="pronto"]').exists()).toBe(true);
+    });
+
+    it('um membro está conectando: quem gerencia vê quem é e a tela não recomeça por cima (E14)', async () => {
+      connectionReturns({
+        status: 'connecting',
+        phone: '',
+        qr: null,
+        other_person: 'Bruno',
+      });
+      const wrapper = mountPage({ inbox: CAIXA });
+      await flushPromises();
+
+      expect(wrapper.get('[data-conexao="outra-pessoa"]').text()).toContain(
+        `${TELA}.OUTRA_PESSOA`
+      );
+      await vi.advanceTimersByTimeAsync(200 * 1000);
+      expect(WahaInboxAPI.reconnect).not.toHaveBeenCalled();
+    });
+
+    it('perdeu a permissão com a tela aberta (401): diz que não tem mais acesso', async () => {
+      connectionReturns({ status: 'disconnected', phone: '', qr: null });
+      const wrapper = mountPage({ inbox: CAIXA });
+      await flushPromises();
+      WahaInboxAPI.connection.mockRejectedValue({ response: { status: 401 } });
+      await vi.advanceTimersByTimeAsync(12 * 1000);
+
+      expect(wrapper.find('[data-conexao="sem-acesso"]').exists()).toBe(true);
+    });
+
     it('o QR Code não chega em 20 segundos: oferece o código no lugar (E13)', async () => {
       const api = apiCom({ status: 'awaiting_scan', phone: '', qr: null });
       api.requestCode.mockResolvedValue({ data: { code: 'K7QD-2M9X' } });

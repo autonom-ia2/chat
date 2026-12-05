@@ -91,7 +91,7 @@ class Waha::Conexoes::Reconexao
   def comecar!(user, status)
     Waha::Conexoes::SessaoDaCaixa.new(@inbox.channel, client: @client).conector_do_membro!
     conexao.pedida!(user)
-    pedido = @pedido.abrir!(Pedido::MEMBRO)
+    pedido = @pedido.abrir!(Pedido::MEMBRO, nome: user&.available_name)
     religar!(status)
     Waha::Conexoes::AcompanharReconexaoJob.daqui_a_pouco(@inbox.id, pedido['id'])
   rescue StandardError

@@ -167,7 +167,7 @@ RSpec.describe 'Reconexão pelo membro da caixa', type: :request do
     membro
     motor.fora = true
 
-    expect(pedir(membro)).to eq(422)
+    expect(pedir(membro)).to eq(503)
     expect(response.parsed_body).to eq('error' => 'engine_unavailable')
     ver(membro)
     expect(response.parsed_body['status']).to eq('unknown')
