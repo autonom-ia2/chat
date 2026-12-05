@@ -788,4 +788,78 @@ RSpec.describe 'WAHA inboxes API', type: :request do
       expect(response.parsed_body['payload'].sole).to include('waha_desconectada' => true, 'waha_desconectada_desde' => caiu.to_i)
     end
   end
+
+  # #3407 frente D: "Pedir ajuda" avisa a nossa equipe por e-mail, na criação e na conexão.
+  describe 'pedir ajuda à equipe (#3407 frente D)' do
+    include_context 'with motor do whatsapp'
+
+    let(:numero) { '5511900000001' }
+    let(:caixa) { caixa_waha(account) }
+    let(:base) { "/api/v1/accounts/#{account.id}/waha_inboxes" }
+    let(:configurado) { { WHATSAPP_CONNECTION_HELP_EMAIL: 'equipe@exemplo.test', SMTP_ADDRESS: 'smtp.exemplo.test' } }
+
+    before do
+      ActionMailer::Base.deliveries.clear
+      %w[other_account outside].each { |caso| Redis::Alfred.delete(Waha::Conexoes::PedidoDeAjuda.chave(account, numero, caso)) }
+    end
+
+    def pedir(caminho, params, pessoa = admin)
+      post "#{base}/#{caminho}", params: params, headers: pessoa.create_new_auth_token, as: :json
+      response.parsed_body
+    end
+
+    it 'na criação: avisa uma vez, e o segundo toque diz que já avisou' do
+      with_modified_env(**configurado) do
+        expect(pedir('creation_help', { phone: "+#{numero}", reason: 'outside' })).to eq('status' => 'sent')
+        expect(pedir('creation_help', { phone: numero, reason: 'outside' })).to eq('status' => 'already_sent')
+      end
+      expect(ActionMailer::Base.deliveries.size).to eq(1)
+    end
+
+    it 'na conexão: avisa com a caixa, e a tela reaberta sabe que a equipe já foi avisada' do
+      caixa
+      motor.apps["app_#{numero}"]['config']['url'] = 'https://outro-sistema.example'
+      motor.apps["app_#{numero}"]['config'].delete('inboxIdentifier')
+
+      get "#{base}/#{caixa.id}/connection", headers: admin.create_new_auth_token, as: :json
+      expect(response.parsed_body).to include('status' => 'blocked', 'reason' => 'outside')
+      expect(response.parsed_body).not_to have_key('help_sent')
+
+      with_modified_env(**configurado) { expect(pedir("#{caixa.id}/help", { reason: 'outside' })).to eq('status' => 'sent') }
+      expect(ActionMailer::Base.deliveries.sole.body.to_s).to include(caixa.name)
+
+      get "#{base}/#{caixa.id}/connection", headers: admin.create_new_auth_token, as: :json
+      expect(response.parsed_body).to include('status' => 'blocked', 'reason' => 'outside', 'help_sent' => true)
+    end
+
+    it 'sem o endereço da equipe: responde para a tela abrir a Central de Ajuda' do
+      with_modified_env(WHATSAPP_CONNECTION_HELP_EMAIL: nil) do
+        expect(pedir('creation_help', { phone: numero, reason: 'other_account' })).to eq('status' => 'not_configured')
+      end
+    end
+
+    it 'o envio falhou: 503, e o próximo toque tenta de novo' do
+      allow(Waha::PedidoDeAjudaMailer).to receive(:with).and_raise(Net::SMTPSyntaxError.new('bad recipient'))
+
+      with_modified_env(**configurado) do
+        expect(pedir('creation_help', { phone: numero, reason: 'outside' })).to eq('error' => 'help_failed')
+        expect(response).to have_http_status(:service_unavailable)
+      end
+      expect(Waha::Conexoes::PedidoDeAjuda.enviado?(account, numero, 'outside')).to be(false)
+    end
+
+    it 'só os casos que só a equipe resolve' do
+      expect(pedir('creation_help', { phone: numero, reason: 'same_account' })).to eq('error' => 'invalid_help_request')
+      expect(response).to have_http_status(:unprocessable_entity)
+    end
+
+    it 'quem não pode criar nem gerenciar caixas não pede' do
+      agente = create(:user, account: account, role: :agent)
+
+      pedir('creation_help', { phone: numero, reason: 'outside' }, agente)
+      expect(response).to have_http_status(:unauthorized)
+      pedir("#{caixa.id}/help", { reason: 'outside' }, agente)
+      expect(response).to have_http_status(:unauthorized)
+    end
+  end
 end

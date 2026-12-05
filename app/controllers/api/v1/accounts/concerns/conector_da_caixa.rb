@@ -30,7 +30,7 @@ module Api::V1::Accounts::Concerns::ConectorDaCaixa
     end
     Rails.cache.write(key, true, expires_in: SESSION_CHECK_TTL)
   rescue Waha::Conexoes::SessaoDaCaixa::NaoConfere => e
-    render_without_connection('blocked', motivo_da_recusa(e))
+    render_without_connection('blocked', motivo_da_recusa(e).merge(ajuda_pedida(e)))
   rescue Waha::Client::Error
     render_without_connection('unknown')
   end
@@ -59,6 +59,12 @@ module Api::V1::Accounts::Concerns::ConectorDaCaixa
 
   def motivo_da_recusa(error)
     { reason: error.motivo, other_inbox: error.outra && { id: error.outra.id, name: error.outra.name } }.compact
+  end
+
+  # #3407 frente D: a equipe já foi avisada deste número e deste caso. A tela reaberta diz isso, sem mandar outro aviso.
+  def ajuda_pedida(error)
+    session = @inbox.channel.additional_attributes.to_h['session']
+    Waha::Conexoes::PedidoDeAjuda.enviado?(@inbox.account, session, error.motivo) ? { help_sent: true } : {}
   end
 
   def connection_status(remote)

@@ -621,7 +621,9 @@
           "OUTSIDE_TITLE": "Este número está conectado em outro sistema",
           "OUTSIDE_HELP": "Ele está sendo usado fora deste painel, e só a nossa equipe consegue liberar. Toque em Pedir ajuda ou use outro número.",
           "USE_ANOTHER": "Usar outro número",
-          "HELP": "Pedir ajuda"
+          "HELP": "Pedir ajuda",
+          "HELP_SENT": "Avisamos a nossa equipe por e-mail. Você não precisa fazer mais nada: a resposta chega no seu e-mail.",
+          "HELP_FAILED": "Não conseguimos avisar a nossa equipe agora. Toque em Pedir ajuda para tentar de novo."
         }
       },
       "API_CHANNEL": {

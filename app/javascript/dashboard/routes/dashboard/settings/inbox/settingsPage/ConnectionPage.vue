@@ -61,6 +61,9 @@ const lostAccess = ref(false);
 // outra caixa desta conta (`otherInbox`). `outside`: num sistema fora deste painel. Vazio: o motivo antigo, sem detalhe.
 const blockReason = ref('');
 const otherInbox = ref(null);
+// #3407 frente D: o aviso à nossa equipe por e-mail, quando só ela libera o número. `sending`, `sent` (a tela continua conferindo
+// sozinha) ou `failed` (a pessoa toca de novo). Só a tela de quem gerencia avisa; nas outras, "Pedir ajuda" abre a Central.
+const helpState = ref('');
 // #3407 E13: o código de pareamento, para quando o QR Code não chega ou a pessoa prefere digitar no celular.
 const pairingCode = ref('');
 const showCode = ref(false);
@@ -237,7 +240,8 @@ const block = (reason = '', other = null) => {
   status.value = 'blocked';
   noAnswer.value = false;
   resetQr();
-  stopPolling();
+  // A equipe foi avisada: a tela continua conferindo, para mostrar o QR Code quando o número for liberado.
+  if (helpState.value !== 'sent') stopPolling();
 };
 
 const readAnswer = data => {
@@ -272,9 +276,11 @@ const poll = async () => {
     const { data } = await api.connection(props.inbox.id);
     if (request !== latestRequest) return;
     if (data.status === 'blocked') {
+      if (data.help_sent) helpState.value = 'sent';
       block(data.reason, data.other_inbox);
       return;
     }
+    helpState.value = '';
     readAnswer(data);
     // QR nulo com a sessão aguardando leitura é passageiro: mantém a contagem.
     if (data.connected || isExpired.value) {
@@ -432,11 +438,33 @@ const tryAgainBlocked = () => {
   tapReconnect();
 };
 
-const askForHelp = () =>
+const openHelpCenter = () =>
   router.push({
     name: 'central_de_ajuda',
     params: { accountId: route.params.accountId },
   });
+
+// Sem o endereço da equipe nesta instalação, o servidor responde `not_configured` e a tela abre a Central de Ajuda.
+const askForHelp = async () => {
+  if (!api.requestHelp) {
+    openHelpCenter();
+    return;
+  }
+  if (helpState.value === 'sending') return;
+  helpState.value = 'sending';
+  try {
+    const { data } = await api.requestHelp(props.inbox.id, blockReason.value);
+    if (data.status === 'not_configured') {
+      helpState.value = '';
+      openHelpCenter();
+      return;
+    }
+    helpState.value = 'sent';
+    startPolling();
+  } catch {
+    helpState.value = 'failed';
+  }
+};
 
 const goHome = () =>
   router.push({
@@ -822,6 +850,20 @@ onBeforeUnmount(() => {
               t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.NUMERO_OUTRA_CONTA_AJUDA')
             }}
           </p>
+          <p
+            v-if="helpState === 'sent'"
+            data-ajuda="sent"
+            class="max-w-md mb-0 text-sm font-medium text-n-teal-11"
+          >
+            {{ t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.AJUDA_AVISADA') }}
+          </p>
+          <p
+            v-else-if="helpState === 'failed'"
+            data-ajuda="failed"
+            class="max-w-md mb-0 text-sm font-medium text-n-ruby-11"
+          >
+            {{ t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.AJUDA_FALHOU') }}
+          </p>
           <div class="flex flex-col w-full gap-2 sm:flex-row sm:justify-center">
             <NextButton
               :is-loading="isReconnecting"
@@ -830,10 +872,12 @@ onBeforeUnmount(() => {
               @click="tryAgainBlocked"
             />
             <NextButton
+              v-if="helpState !== 'sent'"
               class="min-h-11"
               color="slate"
               variant="outline"
               icon="i-lucide-life-buoy"
+              :is-loading="helpState === 'sending'"
               :label="t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.PEDIR_AJUDA')"
               @click="askForHelp"
             />
@@ -843,19 +887,36 @@ onBeforeUnmount(() => {
           <p class="mb-0 text-base font-medium text-n-slate-12">
             {{ t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.NUMERO_OUTRO_SISTEMA') }}
           </p>
-          <p class="max-w-md mb-0 text-sm text-n-slate-12">
-            {{
-              t(
-                'CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.NUMERO_OUTRO_SISTEMA_AJUDA'
-              )
-            }}
+          <p
+            v-if="helpState === 'sent'"
+            data-ajuda="sent"
+            class="max-w-md mb-0 text-sm font-medium text-n-teal-11"
+          >
+            {{ t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.AJUDA_AVISADA') }}
           </p>
-          <NextButton
-            class="min-h-11"
-            icon="i-lucide-life-buoy"
-            :label="t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.PEDIR_AJUDA')"
-            @click="askForHelp"
-          />
+          <template v-else>
+            <p class="max-w-md mb-0 text-sm text-n-slate-12">
+              {{
+                t(
+                  'CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.NUMERO_OUTRO_SISTEMA_AJUDA'
+                )
+              }}
+            </p>
+            <p
+              v-if="helpState === 'failed'"
+              data-ajuda="failed"
+              class="max-w-md mb-0 text-sm font-medium text-n-ruby-11"
+            >
+              {{ t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.AJUDA_FALHOU') }}
+            </p>
+            <NextButton
+              class="min-h-11"
+              icon="i-lucide-life-buoy"
+              :is-loading="helpState === 'sending'"
+              :label="t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.PEDIR_AJUDA')"
+              @click="askForHelp"
+            />
+          </template>
         </template>
         <template v-else>
           <p class="mb-0 text-base font-medium text-n-slate-12">

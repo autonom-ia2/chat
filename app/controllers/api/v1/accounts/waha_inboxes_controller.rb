@@ -1,9 +1,9 @@
 class Api::V1::Accounts::WahaInboxesController < Api::V1::Accounts::BaseController
   include Api::V1::Accounts::Concerns::ConectorDaCaixa
 
-  before_action :fetch_inbox, only: [:connection, :reconnect, :request_code]
+  before_action :fetch_inbox, only: [:connection, :reconnect, :request_code, :help]
   before_action :fetch_visible_inbox, only: [:status]
-  before_action :ensure_waha_inbox, only: [:connection, :reconnect, :request_code, :status]
+  before_action :ensure_waha_inbox, only: [:connection, :reconnect, :request_code, :help, :status]
   before_action :check_waha_session, only: [:connection]
 
   # Estados internos do motor mapeados para termos neutros (whitelabel).
@@ -30,6 +30,13 @@ class Api::V1::Accounts::WahaInboxesController < Api::V1::Accounts::BaseControll
     render json: { error: e.message }, status: :unprocessable_entity
   end
 
+  # #3407 frente D: "Pedir ajuda" na criação, com o número numa caixa de outra conta ou em outro sistema. Ainda não há caixa.
+  def creation_help
+    authorize ::Inbox, :create?
+    render_help(Waha::Conexoes::PedidoDeAjuda.new(account: Current.account, user: current_user, caso: permitted_help_params[:reason],
+                                                  numero: permitted_help_params[:phone]))
+  end
+
   # Saúde + QR. Não retorna nenhum termo interno do motor.
   def connection
     session = waha_session
@@ -48,6 +55,12 @@ class Api::V1::Accounts::WahaInboxesController < Api::V1::Accounts::BaseControll
       **member_reconnecting(status),
       **(status == 'connected' ? Waha::Conexoes::PorQuemGerencia.new(@inbox, client: client).conectou!(remote) : {})
     }
+  end
+
+  # #3407 frente D: "Pedir ajuda" na tela de conexão. O número é o da caixa.
+  def help
+    render_help(Waha::Conexoes::PedidoDeAjuda.new(account: Current.account, user: current_user, caso: permitted_help_params[:reason],
+                                                  numero: waha_session, inbox: @inbox))
   end
 
   # Só o estado da conexão (#1941, item 5), para a faixa da lista da caixa: quem vê a caixa vê se ela está conectada.
@@ -133,6 +146,20 @@ class Api::V1::Accounts::WahaInboxesController < Api::V1::Accounts::BaseControll
 
   def permitted_create_params
     params.permit(:phone, :name, :ai_agent)
+  end
+
+  def permitted_help_params
+    params.permit(:phone, :reason)
+  end
+
+  # `sent` e `already_sent`: a equipe foi avisada. `not_configured`: a tela abre a Central de Ajuda. A falha deixa tentar de novo.
+  def render_help(pedido)
+    return render json: { error: 'invalid_help_request' }, status: :unprocessable_entity unless pedido.valido?
+
+    resultado = pedido.enviar!
+    return render json: { error: 'help_failed' }, status: :service_unavailable if resultado == :failed
+
+    render json: { status: resultado }
   end
 
   def api_access_token

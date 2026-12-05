@@ -43,11 +43,36 @@ watch(phone, () => {
   inUse.value = '';
   existingInbox.value = null;
 });
-const askForHelp = () =>
+const openHelpCenter = () =>
   router.push({
     name: 'central_de_ajuda',
     params: { accountId: route.params.accountId },
   });
+// #3407 frente D: o sistema avisa a nossa equipe por e-mail, com o número e o caso. `sending`, `sent` ou `failed` (a pessoa toca de
+// novo). Sem o endereço da equipe nesta instalação, abre a Central de Ajuda.
+const helpState = ref('');
+// Outro número, ou outro caso: o aviso anterior não vale para ele.
+watch(inUse, () => {
+  helpState.value = '';
+});
+const askForHelp = async () => {
+  if (helpState.value === 'sending') return;
+  helpState.value = 'sending';
+  try {
+    const { data } = await WahaInboxAPI.creationHelp({
+      phone: phone.value,
+      reason: inUse.value,
+    });
+    if (data.status === 'not_configured') {
+      helpState.value = '';
+      openHelpCenter();
+      return;
+    }
+    helpState.value = 'sent';
+  } catch {
+    helpState.value = 'failed';
+  }
+};
 // O campo do número volta a ser o foco: a pessoa troca o número ali mesmo.
 const useAnotherNumber = () => {
   inUse.value = '';
@@ -232,16 +257,31 @@ const createChannel = async () => {
             @click="useAnotherNumber"
           />
           <NextButton
-            v-if="inUse !== 'this_account'"
+            v-if="inUse !== 'this_account' && helpState !== 'sent'"
             type="button"
             class="min-h-11"
             color="slate"
             variant="outline"
             icon="i-lucide-life-buoy"
+            :is-loading="helpState === 'sending'"
             :label="tk('IN_USE.HELP')"
             @click="askForHelp"
           />
         </div>
+        <p
+          v-if="helpState === 'sent'"
+          data-ajuda="sent"
+          class="mb-0 text-sm font-medium text-n-teal-11"
+        >
+          {{ tk('IN_USE.HELP_SENT') }}
+        </p>
+        <p
+          v-else-if="helpState === 'failed'"
+          data-ajuda="failed"
+          class="mb-0 text-sm font-medium text-n-ruby-11"
+        >
+          {{ tk('IN_USE.HELP_FAILED') }}
+        </p>
       </div>
 
       <div class="w-full mt-4">

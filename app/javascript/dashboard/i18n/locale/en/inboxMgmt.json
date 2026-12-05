@@ -620,7 +620,9 @@
           "OUTSIDE_TITLE": "This number is connected to another system",
           "OUTSIDE_HELP": "It is being used outside this panel, and only our team can release it. Tap Ask for help, or use another number.",
           "USE_ANOTHER": "Use another number",
-          "HELP": "Ask for help"
+          "HELP": "Ask for help",
+          "HELP_SENT": "We let our team know by email. You do not need to do anything else: the answer arrives in your email.",
+          "HELP_FAILED": "We could not reach our team right now. Tap Ask for help to try again."
         }
       },
       "API_CHANNEL": {

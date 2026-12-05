@@ -770,7 +770,9 @@
         "NUMERO_OUTRO_SISTEMA": "This number is connected to another system",
         "NUMERO_OUTRO_SISTEMA_AJUDA": "It is being used outside this panel, and only our team can release it. Tap Ask for help.",
         "JA_APAGUEI": "I deleted it, check again",
-        "PEDIR_AJUDA": "Ask for help"
+        "PEDIR_AJUDA": "Ask for help",
+        "AJUDA_AVISADA": "We let our team know by email. You do not need to do anything else: this screen keeps checking and shows the QR code as soon as the number is released.",
+        "AJUDA_FALHOU": "We could not reach our team right now. Tap Ask for help to try again."
       }
     },
     "TRAZER_CONVERSAS": {

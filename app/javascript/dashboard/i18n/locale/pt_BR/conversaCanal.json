@@ -770,7 +770,9 @@
         "NUMERO_OUTRO_SISTEMA": "Este número está conectado em outro sistema",
         "NUMERO_OUTRO_SISTEMA_AJUDA": "Ele está sendo usado fora deste painel, e só a nossa equipe consegue liberar. Toque em Pedir ajuda.",
         "JA_APAGUEI": "Já apaguei, conferir",
-        "PEDIR_AJUDA": "Pedir ajuda"
+        "PEDIR_AJUDA": "Pedir ajuda",
+        "AJUDA_AVISADA": "Avisamos a nossa equipe por e-mail. Você não precisa fazer mais nada: esta tela confere sozinha e mostra o QR Code assim que o número for liberado.",
+        "AJUDA_FALHOU": "Não conseguimos avisar a nossa equipe agora. Toque em Pedir ajuda para tentar de novo."
       }
     },
     "TRAZER_CONVERSAS": {

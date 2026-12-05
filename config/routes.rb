@@ -1404,11 +1404,14 @@ Rails.application.routes.draw do
             end
           end
           resources :waha_inboxes, only: [:create], param: :inbox_id do
+            # #3407 frente D: pedir ajuda à equipe, na criação e na conexão.
+            post :creation_help, on: :collection
             member do
               get :connection
               get :status
               post :reconnect
               post :request_code
+              post :help
               # #3326: trazer as conversas do período desconectado. As duas últimas são do conector.
               get :trazida, to: 'waha_trazidas#show'
               post :trazida, to: 'waha_trazidas#create'
