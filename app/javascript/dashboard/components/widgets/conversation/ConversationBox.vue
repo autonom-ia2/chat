@@ -1,5 +1,6 @@
 <script>
 import { mapGetters } from 'vuex';
+import { useAoFicar } from 'dashboard/composables/useAoFicar';
 import ConversationHeader from './ConversationHeader.vue';
 import DashboardAppFrame from '../DashboardApp/Frame.vue';
 import EmptyState from './EmptyState/EmptyState.vue';
@@ -31,6 +32,9 @@ export default {
       default: true,
     },
   },
+  setup() {
+    return { aoFicar: useAoFicar() };
+  },
   data() {
     return { activeIndex: 0 };
   },
@@ -61,24 +65,27 @@ export default {
     'currentChat.inbox_id': {
       immediate: true,
       handler() {
-        if (this.currentChat.inbox_id && this.currentChat.id) {
-          this.$store.dispatch('inboxAssignableAgents/fetch', {
-            inboxIds: [this.currentChat.inbox_id],
-            includeAIAssignees: true,
-          });
-        }
+        this.aoFicar(this.fetchAssignableAgents);
       },
     },
     'currentChat.id'() {
-      this.fetchLabels();
+      this.aoFicar(this.fetchLabels);
       this.activeIndex = 0;
     },
   },
   mounted() {
-    this.fetchLabels();
+    this.aoFicar(this.fetchLabels);
     this.$store.dispatch('dashboardApps/get');
   },
   methods: {
+    fetchAssignableAgents() {
+      if (this.currentChat.inbox_id && this.currentChat.id) {
+        this.$store.dispatch('inboxAssignableAgents/fetch', {
+          inboxIds: [this.currentChat.inbox_id],
+          includeAIAssignees: true,
+        });
+      }
+    },
     fetchLabels() {
       if (!this.currentChat.id) {
         return;

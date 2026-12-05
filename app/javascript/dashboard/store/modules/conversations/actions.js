@@ -32,6 +32,7 @@ import {
   handleVoiceCallUpdated,
   syncConversationCallVisibility,
 } from 'dashboard/helper/voice';
+import { trocouDeConversa } from 'dashboard/composables/useAoFicar';
 import { applyRoleFilter } from './helpers';
 import { jaGravada, primeiraGravada } from './mensagemAtualizada';
 import {
@@ -579,6 +580,7 @@ const actions = {
   },
 
   async setActiveChat({ commit, dispatch }, { data, after }) {
+    trocouDeConversa();
     commit(types.SET_CURRENT_CHAT_WINDOW, data);
     // #3359: a mensagem do link que já está na memória aparece sem busca própria: basta o histórico antes dela.
     const buscarADoLink =

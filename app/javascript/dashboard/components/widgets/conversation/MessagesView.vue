@@ -4,6 +4,7 @@ import { useElementSize } from '@vueuse/core';
 // composable
 import { useLabelSuggestions } from 'dashboard/composables/useLabelSuggestions';
 import { useSnakeCase } from 'dashboard/composables/useTransformKeys';
+import { useAoFicar } from 'dashboard/composables/useAoFicar';
 import { useContactConversationNavigation } from 'dashboard/composables/useContactConversationNavigation';
 
 // components
@@ -133,6 +134,7 @@ export default {
     const { isImpersonating } = useImpersonation();
 
     return {
+      aoFicar: useAoFicar(),
       captainTasksEnabled,
       getLabelSuggestions,
       isLabelSuggestionFeatureEnabled,
@@ -387,9 +389,8 @@ export default {
       }
       // A conversa nova abre no fim, e só avisa a rolagem se não couber na tela.
       this.estavaPertoDoFim = true;
-      this.fetchAllAttachmentsFromCurrentChat();
-      this.fetchSuggestions();
-      this.fetchParticipantsForReading();
+      this.labelSuggestions = [];
+      this.aoFicar(this.buscarOQueAcompanha);
       this.messageSentSinceOpened = false;
       this.resetReplyEditorHeight();
     },
@@ -427,9 +428,7 @@ export default {
     this.addScrollListener();
     // #1702: conversa já carregada não espera o aviso de abrir para achar a faixa.
     if (this.pele) this.$nextTick(() => this.rolarNaPele());
-    this.fetchAllAttachmentsFromCurrentChat();
-    this.fetchSuggestions();
-    this.fetchParticipantsForReading();
+    this.aoFicar(this.buscarOQueAcompanha);
   },
 
   unmounted() {
@@ -440,6 +439,11 @@ export default {
   },
 
   methods: {
+    buscarOQueAcompanha() {
+      this.fetchAllAttachmentsFromCurrentChat();
+      this.fetchSuggestions();
+      this.fetchParticipantsForReading();
+    },
     // Quem só lê e também atende as em que participa (#1800): a lista de participantes decide se responde aqui.
     fetchParticipantsForReading() {
       if (this.canOperate || !this.currentChat.id) return;
