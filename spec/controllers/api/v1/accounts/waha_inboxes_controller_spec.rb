@@ -401,6 +401,162 @@ RSpec.describe 'WAHA inboxes API', type: :request do
       end
     end
 
+    describe 'sessão que não existe mais no motor (#3390)' do
+      let(:numero) { '5511900000001' }
+
+      def atributos
+        caixa.channel.reload.additional_attributes
+      end
+
+      def conector
+        motor.apps["app_#{numero}"]
+      end
+
+      def reconnect(params = nil)
+        post "#{base}/reconnect", params: params, headers: admin.create_new_auth_token, as: :json
+        response.parsed_body
+      end
+
+      before do
+        caixa
+        motor.apagar!(numero)
+      end
+
+      [nil, { only_if_out: true }].each do |params|
+        it "a tela mostra a caixa desconectada, e o botão traz o QR Code da mesma caixa (#{params || 'botão comum'})" do
+          expect(connection).to include('status' => 'disconnected', 'session_missing' => true, 'qr' => nil)
+
+          expect { expect(reconnect(params)).to eq('status' => 'connecting') }.not_to change(Inbox, :count)
+          expect(connection).to include('status' => 'awaiting_scan', 'session_missing' => false, 'qr' => "qr-de-#{numero}")
+
+          motor.ler_qr!(numero, numero)
+          expect(connection).to include('connected' => true, 'wrong_phone' => false)
+          expect(Waha::Conexao.where(inbox: caixa).order(:id).first.reconectada_por).to eq(admin)
+        end
+      end
+
+      it 'o conector refeito é o da mesma caixa, e o painel o reconhece' do
+        reconnect
+
+        expect(conector).to include('session' => numero, 'enabled' => true)
+        expect(conector['config']).to include('accountId' => account.id, 'inboxId' => caixa.id, 'accountToken' => admin.access_token.token)
+        expect(atributos).to include('session' => numero, 'app_id' => "app_#{numero}", 'account_token_owner_user_id' => admin.id)
+        expect(caixa.channel.webhook_url).to eq("https://motor.example/webhooks/chatwoot/#{numero}/app_#{numero}")
+      end
+
+      it 'sem o toque da pessoa, nada é refeito' do
+        3.times { connection }
+        conferir!
+
+        expect(motor.chamadas).not_to include(:create_session)
+      end
+
+      it 'a faixa da lista continua sem dizer nada' do
+        expect(status_para(admin)).to eq('status' => 'unknown', 'connected' => false)
+      end
+
+      it 'o conector continua com o dono gravado, se ele ainda administra a conta' do
+        dono = create(:user, account: account, role: :administrator)
+        caixa.channel.update!(additional_attributes: atributos.merge('account_token_owner_user_id' => dono.id))
+        reconnect
+        expect(conector['config']).to include('accountToken' => dono.access_token.token)
+
+        motor.apagar!(numero)
+        dono.account_users.find_by!(account: account).update!(role: :agent)
+        reconnect
+        expect(conector['config']).to include('accountToken' => admin.access_token.token)
+        expect(atributos).to include('account_token_owner_user_id' => admin.id)
+      end
+
+      it 'quem pede só gerencia caixas: o conector leva o token de um administrador' do
+        gestor = create(:user, account: account, role: :agent)
+        funcao = create(:custom_role, account: account, permissions: ['inbox_manage'])
+        gestor.account_users.find_by!(account: account).update!(custom_role: funcao)
+        admin
+        post "#{base}/reconnect", headers: gestor.create_new_auth_token, as: :json
+
+        expect(response).to have_http_status(:success)
+        expect(conector['config']).to include('accountToken' => admin.access_token.token)
+        expect(aberta(caixa).reconectada_por).to eq(gestor)
+      end
+
+      it 'outra pessoa já refez e conectou: o pedido da tela antiga não derruba a conexão nova' do
+        reconnect
+        motor.ler_qr!(numero, numero)
+
+        expect(reconnect(only_if_out: true)).to eq('status' => 'connecting')
+        expect(motor.status(numero)).to eq('WORKING')
+        expect(connection).to include('connected' => true)
+      end
+
+      it 'um membro estava reconectando quando a sessão sumiu: o conector novo já nasce ligado, e o QR Code aparece' do
+        Waha::Conexao.aberta_da(caixa).update!(conector_desligado_em: Time.current)
+        reconnect(only_if_out: true)
+
+        expect(aberta(caixa).conector_desligado_em).to be_nil
+        expect(connection).to include('status' => 'awaiting_scan', 'qr' => "qr-de-#{numero}")
+      end
+
+      it 'o motor disse uma vez que a sessão sumiu, e ela está lá: nada é refeito, e o conector desligado volta no pedido seguinte' do
+        reconnect
+        conector['enabled'] = false
+        Waha::Conexao.aberta_da(caixa).update!(conector_desligado_em: Time.current)
+        respostas = [Waha::Client::NotFound.new('x', status: 404)]
+        allow(motor).to receive(:get_session).and_wrap_original do |original, *args, **opcoes|
+          erro = respostas.shift
+          erro ? raise(erro) : original.call(*args, **opcoes)
+        end
+
+        expect { reconnect(only_if_out: true) }.not_to(change { motor.chamadas.count(:create_session) })
+        expect(aberta(caixa).conector_desligado_em).to be_present
+
+        reconnect(only_if_out: true)
+        expect(conector).to include('enabled' => true)
+        expect(aberta(caixa).conector_desligado_em).to be_nil
+      end
+
+      it 'sobra de uma criação que falhou: refeita, a caixa deixa de ser pendente' do
+        caixa.channel.update!(additional_attributes: atributos.merge('provisioning_pending' => true))
+        reconnect
+
+        expect(atributos).not_to have_key('provisioning_pending')
+      end
+
+      it 'outra caixa da conta usa a mesma sessão: não refaz, e a tela diz para pedir ajuda' do
+        create(:channel_api, account: account, additional_attributes: { 'provider' => 'waha', 'session' => numero })
+
+        expect(reconnect).to eq('error' => 'connector_mismatch')
+        expect(motor.chamadas).not_to include(:create_session)
+      end
+
+      it 'recebe ou ignora grupos conforme a permissão da conta' do
+        reconnect
+        expect(motor.configs[numero][:ignore]).to include(groups: true)
+
+        Waha::GruposDaConta.ligar!(account)
+        motor.apagar!(numero)
+        reconnect
+        expect(motor.configs[numero][:ignore]).to include(groups: false)
+      end
+
+      it 'o número é de uma caixa de outra conta: não refaz, e a tela diz para pedir ajuda' do
+        create(:channel_api, account: create(:account), additional_attributes: { 'provider' => 'waha', 'session' => numero })
+
+        expect(reconnect).to eq('error' => 'connector_mismatch')
+        expect(motor.chamadas).not_to include(:create_session)
+      end
+
+      it 'falha ao refazer: a caixa fica como estava, e a tela diz para tentar de novo' do
+        caixa.channel.update!(webhook_url: 'https://antigo.example/webhooks', additional_attributes: atributos.except('app_id'))
+        antes = caixa.channel.reload.slice(:webhook_url, :additional_attributes)
+        allow(motor).to receive(:create_session).and_raise(Waha::Client::Error.new('x', status: 422))
+
+        expect(reconnect).to eq('error' => 'reconnect_failed')
+        expect(caixa.channel.reload.slice(:webhook_url, :additional_attributes)).to eq(antes)
+        expect(Waha::Conexoes::Pedido.new(caixa.id).atual).to be_nil
+      end
+    end
+
     it 'a conferência passou do limite: a tela diz que não deu para ver, sem marcar a configuração como errada' do
       motor.mudar!(numero, 'SCAN_QR_CODE', login: nil) if caixa
       allow(motor).to receive(:list_apps).and_raise(Waha::Client::Timeout, 'x')

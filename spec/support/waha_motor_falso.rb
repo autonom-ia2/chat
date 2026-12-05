@@ -5,12 +5,13 @@
 class WahaMotorFalso
   SEM_LOGIN = 'SCAN_QR_CODE'.freeze
 
-  attr_reader :chamadas, :apps, :limites
+  attr_reader :chamadas, :apps, :configs, :limites
   attr_accessor :fora, :app_nao_grava, :falha_ao_religar
 
   def initialize
     @sessoes = {}
     @apps = {}
+    @configs = {}
     @chamadas = []
     @limites = []
   end
@@ -40,6 +41,12 @@ class WahaMotorFalso
     @sessoes[sessao][:status]
   end
 
+  # Alguém apagou a sessão direto no motor: os Apps dela vão junto.
+  def apagar!(sessao)
+    @sessoes.delete(sessao)
+    @apps.reject! { |_, app| app['session'] == sessao }
+  end
+
   def ligado?(app_id)
     @apps[app_id]['enabled']
   end
@@ -52,9 +59,17 @@ class WahaMotorFalso
 
   def get_session(sessao, **)
     chamar(:get_session)
-    raise Waha::Client::NotFound.new('sem sessão', status: 404) unless @sessoes.key?(sessao)
-
+    exigir!(sessao)
     remota(sessao)
+  end
+
+  def create_session(sessao, config:, apps:, **)
+    chamar(:create_session)
+    raise Waha::Client::Error.new('já existe', status: 422) if @sessoes.key?(sessao)
+
+    @configs[sessao] = config
+    criar!(sessao, status: SEM_LOGIN, login: nil)
+    apps.each { |app| @apps[app[:id]] = app.deep_stringify_keys }
   end
 
   def qr_value(sessao)
@@ -64,16 +79,19 @@ class WahaMotorFalso
 
   def start_session(sessao, **)
     chamar(:start_session)
+    exigir!(sessao)
     ligar(sessao) if status(sessao) == 'STOPPED'
   end
 
   def restart_session(sessao)
     chamar(:restart_session)
+    exigir!(sessao)
     ligar(sessao)
   end
 
   def logout_session(sessao)
     chamar(:logout_session)
+    exigir!(sessao)
     @sessoes[sessao][:login] = nil
     ligar(sessao) unless status(sessao) == 'STOPPED'
   end
@@ -105,6 +123,10 @@ class WahaMotorFalso
   def chamar(nome)
     @chamadas << nome
     raise Waha::Client::Error, 'motor fora' if fora
+  end
+
+  def exigir!(sessao)
+    raise Waha::Client::NotFound.new('sem sessão', status: 404) unless @sessoes.key?(sessao)
   end
 
   def ligar(sessao)

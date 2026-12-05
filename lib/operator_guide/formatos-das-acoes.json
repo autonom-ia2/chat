@@ -22181,7 +22181,7 @@
     "modelo": "Inbox",
     "origem": [
       "app/controllers/api/v1/accounts/waha_inboxes_controller.rb:18",
-      "app/controllers/api/v1/accounts/waha_inboxes_controller.rb:129"
+      "app/controllers/api/v1/accounts/waha_inboxes_controller.rb:136"
     ],
     "sem_corpo": false
   },
@@ -22195,9 +22195,9 @@
     "completo": true,
     "controller": "api/v1/accounts/waha_inboxes#reconnect",
     "origem": [
-      "app/controllers/api/v1/accounts/waha_inboxes_controller.rb:70",
-      "app/controllers/api/v1/accounts/waha_inboxes_controller.rb:71",
-      "app/controllers/api/v1/accounts/waha_inboxes_controller.rb:86"
+      "app/controllers/api/v1/accounts/waha_inboxes_controller.rb:75",
+      "app/controllers/api/v1/accounts/waha_inboxes_controller.rb:76",
+      "app/controllers/api/v1/accounts/waha_inboxes_controller.rb:91"
     ],
     "sem_corpo": false
   },

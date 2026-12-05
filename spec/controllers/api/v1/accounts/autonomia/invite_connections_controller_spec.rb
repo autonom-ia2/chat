@@ -43,6 +43,15 @@ RSpec.describe 'Conexão da caixa recebida por convite', type: :request do
     end
   end
 
+  it 'não refaz a sessão que não existe mais no motor: a tela diz para pedir ajuda (#3390)' do
+    motor.apagar!(numero)
+
+    [nil, { only_if_out: true }].each do |params|
+      expect(chamar(:post, :reconnect, params: params)).to eq('error' => 'connector_mismatch')
+    end
+    expect(motor.chamadas).not_to include(:create_session)
+  end
+
   it 'reconecta desfazendo o login, e reinicia quando o logout falha' do
     expect(chamar(:post, :reconnect)).to eq('status' => 'connecting')
     expect(motor.chamadas).to include(:logout_session)
