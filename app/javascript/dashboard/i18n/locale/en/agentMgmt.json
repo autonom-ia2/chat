@@ -54,7 +54,7 @@
           "CREATE": "Create a new WhatsApp API inbox when the agent accepts the invitation",
           "PHONE_LABEL": "New WhatsApp API inbox phone",
           "PHONE_COUNTRY": "Number country",
-          "PHONE_ERROR": "Check the number: choose the country and include the area code."
+          "PHONE_ERROR": "Some digits are missing. Type the whole number, with the area code."
         },
         "SUBMIT": "Add Agent"
       },

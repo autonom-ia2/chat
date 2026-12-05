@@ -16,7 +16,9 @@ class Waha::Conexoes::SessaoPerdida
   def refazer!(user)
     raise Waha::InboxProvisioner::Error, 'phone_in_use_elsewhere' if Waha::Conexoes::MesmaSessao.outras(@inbox).exists?
 
-    Waha::InboxProvisioner.new(account: conta, phone: atributos['session'], api_access_token: token(user), client: @client).rebuild!(@inbox)
+    # O nome gravado na caixa, como está (#3407 E5): caixa migrada pode ter um nome que não é número.
+    Waha::InboxProvisioner.new(account: conta, session_name: atributos['session'], api_access_token: token(user), client: @client)
+                          .rebuild!(@inbox)
   rescue Waha::InboxProvisioner::Error => e
     raise Waha::Conexoes::SessaoDaCaixa::NaoConfere, e.message if SEM_JEITO.include?(e.message)
 
