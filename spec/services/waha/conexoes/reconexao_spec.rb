@@ -5,7 +5,7 @@ describe Waha::Conexoes::Reconexao do
   include_context 'with motor do whatsapp'
 
   let(:account) { create(:account, locale: 'pt_BR') }
-  let(:numero) { '5511900000001' }
+  let(:numero) { '5511990000001' }
   let(:app_id) { "app_#{numero}" }
   let!(:caixa) { caixa_waha(account) }
   let(:bruno) { membro_da(caixa, name: 'Bruno') }
@@ -260,7 +260,7 @@ describe Waha::Conexoes::Reconexao do
 
     it 'o celular da caixa: liga o conector, e só então a caixa aparece conectada' do
       mostrar_qr!
-      motor.ler_qr!(numero, '551100000001')
+      motor.ler_qr!(numero, '551190000001')
       expect(tela).to include(status: 'connecting', connected: false)
 
       passo!

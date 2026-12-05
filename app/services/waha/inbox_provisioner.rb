@@ -22,10 +22,12 @@ module Waha
     # pedido termina o lado remoto dela em vez de responder com uma caixa sem sessão.
     PENDING_KEY = 'provisioning_pending'.freeze
 
-    # Só os dígitos, com o código do país (o "+" da tela sai aqui).
+    # Só os dígitos, com o código do país (o "+" da tela sai aqui). Celular do Brasil se cadastra com o 9: sem ele fica de fora, mesmo
+    # na faixa antiga que começa com 7, que a biblioteca ainda aceita.
     def self.valid_phone?(digits)
       digits = digits.to_s
-      digits.present? && digits.delete('0-9').empty? && TelephoneNumber.valid?("+#{digits}", nil, PHONE_TYPES)
+      digits.present? && digits.delete('0-9').empty? && !Waha::Conexoes::Numero.celular_antigo?(digits) &&
+        TelephoneNumber.valid?("+#{digits}", nil, PHONE_TYPES)
     end
 
     # `session_name`: refazer o lado remoto de uma caixa que já existe (#3407 E5) usa o nome de sessão gravado nela, como está, mesmo
