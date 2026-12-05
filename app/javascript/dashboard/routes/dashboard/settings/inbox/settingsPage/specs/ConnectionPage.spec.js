@@ -27,6 +27,8 @@ vi.mock('vue-router', () => ({
 const KEY = 'INBOX_MGMT.WAHA_CONNECTION';
 const TELA = 'CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO';
 const SLOW_POLL = 12 * 1000;
+// #3407 frente D: o endereço da nossa equipe, que cada instalação configura. Vazio: "Pedir ajuda" abre a Central.
+let globalConfig = {};
 
 const mountPage = (props = {}) =>
   mount(ConnectionPage, {
@@ -37,6 +39,8 @@ const mountPage = (props = {}) =>
           getters: {
             getCurrentAccountId: () => 1,
             'accounts/getAccount': () => () => ({ timezone: 'UTC' }),
+            'globalConfig/get': () => globalConfig,
+            getCurrentUser: () => ({ available_name: 'Ana' }),
           },
         }),
       ],
@@ -57,6 +61,7 @@ describe('ConnectionPage (WhatsApp via QR)', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     vi.clearAllMocks();
+    globalConfig = {};
   });
 
   afterEach(() => {
@@ -935,131 +940,127 @@ describe('ConnectionPage (WhatsApp via QR)', () => {
       );
     });
   });
-  // #3407 frente D: só a nossa equipe libera o número, e o sistema a avisa por e-mail.
-  describe('#3407 frente D: pedir ajuda à equipe', () => {
-    const bloqueada = (reason, extra = {}) => ({
-      status: 'blocked',
-      phone: null,
-      qr: null,
-      reason,
-      ...extra,
-    });
-    const apiCom = (data, requestHelp = vi.fn()) => ({
-      connection: vi.fn().mockResolvedValue({ data }),
-      reconnect: vi.fn().mockResolvedValue({ data: {} }),
-      requestCode: vi.fn(),
-      requestHelp,
-    });
-    const pedirAjuda = async wrapper => {
-      await wrapper
-        .findAll('button')
-        .find(b => b.text() === `${TELA}.PEDIR_AJUDA`)
-        .trigger('click');
-      await flushPromises();
+  // #3407 frente D: só a nossa equipe libera o número. "Pedir ajuda" abre o e-mail da pessoa, e a tela continua conferindo.
+  describe('#3407 frente D: o número que só a nossa equipe libera', () => {
+    const bloqueada = reason =>
+      connectionReturns({ status: 'blocked', phone: null, qr: null, reason });
+    const COMERCIAL = {
+      id: 7,
+      name: 'Comercial',
+      waha_phone_number: '5511900000001',
     };
+    const pedirAjuda = wrapper =>
+      wrapper.get('[data-pedir-ajuda]').trigger('click');
 
-    it('avisa a equipe uma vez, diz que não precisa fazer mais nada e continua conferindo até o número ser liberado', async () => {
-      const api = apiCom(
-        bloqueada('outside'),
-        vi.fn().mockResolvedValue({ data: { status: 'sent' } })
-      );
-      const wrapper = mountPage({ api });
+    it.each(['other_account', 'outside'])(
+      '%s: a tela continua conferindo e mostra o QR Code quando o número for liberado',
+      async reason => {
+        globalConfig = { whatsappConnectionHelpEmail: 'equipe@exemplo.test' };
+        bloqueada(reason);
+        const wrapper = mountPage({ inbox: COMERCIAL });
+        await flushPromises();
+        expect(wrapper.text()).toContain(`${TELA}.CONFERE_SOZINHA`);
+
+        connectionReturns({ status: 'awaiting_scan', phone: '', qr: 'code-1' });
+        await vi.advanceTimersByTimeAsync(SLOW_POLL);
+        expect(wrapper.find('img').attributes('src')).toContain('code-1');
+      }
+    );
+
+    it('número em outra conta: "Já apaguei" continua, e "Pedir ajuda" abre o e-mail com a caixa e o número', async () => {
+      globalConfig = { whatsappConnectionHelpEmail: 'equipe@exemplo.test' };
+      window.open = vi.fn();
+      bloqueada('other_account');
+      const wrapper = mountPage({ inbox: COMERCIAL });
       await flushPromises();
 
+      expect(wrapper.text()).toContain(`${TELA}.JA_APAGUEI`);
+      expect(wrapper.get('[data-endereco]').text()).toBe('equipe@exemplo.test');
       await pedirAjuda(wrapper);
-      expect(api.requestHelp).toHaveBeenCalledWith(7, 'outside');
-      expect(wrapper.get('[data-ajuda="sent"]').text()).toBe(
-        `${TELA}.AJUDA_AVISADA`
-      );
-      expect(wrapper.text()).not.toContain(`${TELA}.PEDIR_AJUDA`);
+      const [url] = window.open.mock.calls[0];
+      expect(url.startsWith('mailto:equipe@exemplo.test?subject=')).toBe(true);
+      expect(push).not.toHaveBeenCalled();
+    });
 
-      api.connection.mockResolvedValue({
-        data: { status: 'awaiting_scan', phone: '', qr: 'code-1' },
+    it.each([
+      ['parada', { status: 'disconnected', phone: '', qr: null }],
+      [
+        'sumida',
+        { status: 'disconnected', phone: '', qr: null, session_missing: true },
+      ],
+    ])(
+      'liberado, a sessão %s: a tela pede o QR Code sozinha, como prometeu',
+      async (_caso, liberada) => {
+        bloqueada('outside');
+        WahaInboxAPI.reconnect.mockResolvedValue({ data: {} });
+        const wrapper = mountPage({ inbox: COMERCIAL });
+        await flushPromises();
+
+        connectionReturns(liberada);
+        await vi.advanceTimersByTimeAsync(SLOW_POLL);
+        expect(WahaInboxAPI.reconnect).toHaveBeenCalledTimes(1);
+
+        connectionReturns({ status: 'awaiting_scan', phone: '', qr: 'code-2' });
+        await vi.advanceTimersByTimeAsync(SLOW_POLL);
+        expect(wrapper.find('img').attributes('src')).toContain('code-2');
+      }
+    );
+
+    it('esperando a equipe, um soluço na consulta não tira a pessoa do passo', async () => {
+      globalConfig = { whatsappConnectionHelpEmail: 'equipe@exemplo.test' };
+      window.open = vi.fn();
+      bloqueada('outside');
+      const wrapper = mountPage({ inbox: COMERCIAL });
+      await flushPromises();
+      await pedirAjuda(wrapper);
+      await flushPromises();
+
+      WahaInboxAPI.connection.mockRejectedValueOnce({
+        response: { status: 503 },
       });
       await vi.advanceTimersByTimeAsync(SLOW_POLL);
-      expect(wrapper.find('img').attributes('src')).toContain('code-1');
-    });
+      connectionReturns({ status: 'unknown', phone: '', qr: null });
+      await vi.advanceTimersByTimeAsync(SLOW_POLL);
 
-    it('tela reaberta depois do aviso: diz que a equipe já sabe, sem mandar outro', async () => {
-      const api = apiCom(bloqueada('other_account', { help_sent: true }));
-      const wrapper = mountPage({ api });
-      await flushPromises();
-
-      expect(wrapper.find('[data-ajuda="sent"]').exists()).toBe(true);
-      expect(wrapper.text()).toContain(`${TELA}.JA_APAGUEI`);
-      expect(wrapper.text()).not.toContain(`${TELA}.PEDIR_AJUDA`);
-      expect(api.requestHelp).not.toHaveBeenCalled();
-    });
-
-    it('o envio falhou: diz e deixa tentar de novo; falhou outra vez, abre a Central de Ajuda', async () => {
-      const api = apiCom(
-        bloqueada('other_account'),
-        vi.fn().mockRejectedValue({ response: { status: 503 } })
+      expect(wrapper.find('[data-conexao="numero-outside"]').exists()).toBe(
+        true
       );
-      const wrapper = mountPage({ api });
-      await flushPromises();
-
-      await pedirAjuda(wrapper);
-      expect(wrapper.get('[data-ajuda="failed"]').text()).toBe(
-        `${TELA}.AJUDA_FALHOU`
-      );
-      expect(push).not.toHaveBeenCalled();
-      await pedirAjuda(wrapper);
-      expect(api.requestHelp).toHaveBeenCalledTimes(2);
-      expect(push).toHaveBeenCalledWith({
-        name: 'central_de_ajuda',
-        params: { accountId: '1' },
-      });
+      expect(
+        wrapper.get('[data-endereco-da-equipe]').attributes('data-tocou')
+      ).toBe('true');
     });
 
-    it('o servidor não confirma o caso, ou a conta passou do limite: abre a Central de Ajuda, sem "tente de novo"', async () => {
-      const api = apiCom(
-        bloqueada('outside'),
-        vi.fn().mockRejectedValue({ response: { status: 422 } })
-      );
-      const wrapper = mountPage({ api });
+    it('tela do convite: o número vem com a resposta da conexão e chega ao pedido de ajuda', async () => {
+      globalConfig = { whatsappConnectionHelpEmail: 'equipe@exemplo.test' };
+      window.open = vi.fn();
+      const api = {
+        connection: vi.fn().mockResolvedValue({
+          data: {
+            status: 'blocked',
+            reason: 'outside',
+            inbox_phone: '+5511900000001',
+          },
+        }),
+        reconnect: vi.fn(),
+        requestCode: vi.fn(),
+      };
+      const wrapper = mountPage({ api, inbox: { id: 7, name: 'Comercial' } });
       await flushPromises();
-      await pedirAjuda(wrapper);
-      expect(wrapper.find('[data-ajuda="failed"]').exists()).toBe(false);
-      expect(push).toHaveBeenCalledWith({
-        name: 'central_de_ajuda',
-        params: { accountId: '1' },
-      });
 
-      push.mockClear();
-      api.requestHelp.mockResolvedValue({ data: { status: 'limit_reached' } });
-      await pedirAjuda(wrapper);
-      expect(push).toHaveBeenCalledTimes(1);
+      expect(
+        wrapper.findComponent({ name: 'PedirAjudaPorEmail' }).props('numero')
+      ).toBe('+5511900000001');
     });
 
-    it('avisada com o número em outra conta: o texto não manda mais tocar em Pedir ajuda', async () => {
-      const api = apiCom(bloqueada('other_account', { help_sent: true }));
-      const wrapper = mountPage({ api });
+    it('sem o endereço da equipe nesta instalação: "Pedir ajuda" abre a Central de Ajuda', async () => {
+      bloqueada('outside');
+      const wrapper = mountPage({ inbox: COMERCIAL });
       await flushPromises();
 
-      expect(wrapper.text()).toContain(`${TELA}.NUMERO_OUTRA_CONTA_AVISADA`);
-      expect(wrapper.text()).not.toContain(`${TELA}.NUMERO_OUTRA_CONTA_AJUDA`);
-    });
-
-    it('sem o endereço da equipe nesta instalação, ou na tela do convite: abre a Central de Ajuda', async () => {
-      const api = apiCom(
-        bloqueada('outside'),
-        vi.fn().mockResolvedValue({ data: { status: 'not_configured' } })
-      );
-      const wrapper = mountPage({ api });
-      await flushPromises();
+      expect(wrapper.find('[data-endereco-da-equipe]').exists()).toBe(false);
+      // Ninguém recebe e-mail: a tela não promete resposta da equipe.
+      expect(wrapper.text()).not.toContain(`${TELA}.CONFERE_SOZINHA`);
       await pedirAjuda(wrapper);
-      expect(push).toHaveBeenCalledWith({
-        name: 'central_de_ajuda',
-        params: { accountId: '1' },
-      });
-
-      push.mockClear();
-      const convite = apiCom(bloqueada('outside'));
-      delete convite.requestHelp;
-      const outra = mountPage({ api: convite });
-      await flushPromises();
-      await pedirAjuda(outra);
       expect(push).toHaveBeenCalledWith({
         name: 'central_de_ajuda',
         params: { accountId: '1' },

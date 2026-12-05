@@ -26,16 +26,6 @@ class WahaInboxAPI extends ApiClient {
     return axios.post(`${this.url}/${inboxId}/request_code`);
   }
 
-  // #3407 frente D: o número está numa caixa de outra conta ou em outro sistema, e o sistema avisa a nossa equipe por e-mail.
-  // Na criação ainda não há caixa: vai o número.
-  creationHelp({ phone, reason }) {
-    return axios.post(`${this.url}/creation_help`, { phone, reason });
-  }
-
-  requestHelp(inboxId, reason) {
-    return axios.post(`${this.url}/${inboxId}/help`, { reason });
-  }
-
   // `onlyIfOut`: a tela não conseguia ver o estado. O servidor não desfaz o login da caixa (#3390).
   reconnect(inboxId, { onlyIfOut = false } = {}) {
     return axios.post(

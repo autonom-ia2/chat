@@ -32,7 +32,8 @@ module Api::V1::Accounts::Concerns::ConectorDaCaixa
 
     Rails.cache.write(key, true, expires_in: SESSION_CHECK_TTL)
   rescue Waha::Conexoes::SessaoDaCaixa::NaoConfere => e
-    render_without_connection('blocked', motivo_da_recusa(e).merge(ajuda_pedida(e)))
+    # O número vai junto: o "Pedir ajuda" da tela do convite e do membro (#3407 frente D) o põe no e-mail para a equipe.
+    render_without_connection('blocked', motivo_da_recusa(e).merge(inbox_phone: Waha::NumeroDoCelular.de(@inbox.channel)))
   rescue Waha::Client::Error, Waha::Conexoes::Conector::NaoConfirmado
     render_without_connection('unknown')
   end
@@ -68,12 +69,6 @@ module Api::V1::Accounts::Concerns::ConectorDaCaixa
 
   def motivo_da_recusa(error)
     { reason: error.motivo, other_inbox: error.outra && { id: error.outra.id, name: error.outra.name } }.compact
-  end
-
-  # #3407 frente D: a equipe já foi avisada deste número e deste caso. A tela reaberta diz isso, sem mandar outro aviso.
-  def ajuda_pedida(error)
-    session = @inbox.channel.additional_attributes.to_h['session']
-    Waha::Conexoes::PedidoDeAjuda.enviado?(@inbox.account, session, error.motivo) ? { help_sent: true } : {}
   end
 
   def connection_status(remote)

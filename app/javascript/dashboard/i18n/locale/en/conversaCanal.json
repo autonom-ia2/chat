@@ -766,14 +766,12 @@
         "NUMERO_OUTRA_CAIXA_PEDIR": "A number works in only one inbox at a time, and its conversations arrive in the inbox {outra}. Ask whoever manages the inboxes to connect it there.",
         "ABRIR_OUTRA_CAIXA": "Open the inbox {outra}",
         "NUMERO_OUTRA_CONTA": "This number is in an inbox of another account",
-        "NUMERO_OUTRA_CONTA_AJUDA": "A number works in only one inbox at a time. If the other account is yours, delete the inbox there and tap I deleted it, check again; if it is not, tap Ask for help.",
+        "NUMERO_OUTRA_CONTA_AJUDA": "A number works in only one inbox at a time. Is the other account yours? Go into it and delete the inbox of this number. The conversations of that inbox are deleted with it. Then tap I deleted it, check again. Not yours? Tap Ask for help.",
         "NUMERO_OUTRO_SISTEMA": "This number is connected to another system",
         "NUMERO_OUTRO_SISTEMA_AJUDA": "It is being used outside this panel, and only our team can release it. Tap Ask for help.",
         "JA_APAGUEI": "I deleted it, check again",
         "PEDIR_AJUDA": "Ask for help",
-        "AJUDA_AVISADA": "Done, our team knows and will release the number. This screen keeps checking and shows the QR code as soon as it is released. If the team needs anything, they answer by email.",
-        "AJUDA_FALHOU": "We could not reach our team right now. Tap Ask for help to try again; if it fails again, we open the Help Center for you.",
-        "NUMERO_OUTRA_CONTA_AVISADA": "If the other account is yours, you can also delete the inbox for this number there and tap I deleted it, check again."
+        "CONFERE_SOZINHA": "Our team answers in your email. With this page open, the QR code shows up here on its own as soon as the number is released. If you close it, come back to this same page after the answer."
       }
     },
     "TRAZER_CONVERSAS": {

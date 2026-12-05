@@ -1,7 +1,7 @@
 <script setup>
 import { ref, computed, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { useRouter, useRoute } from 'vue-router';
+import { useRouter } from 'vue-router';
 import { useStore } from 'dashboard/composables/store';
 import { useAlert } from 'dashboard/composables';
 import { useVuelidate } from '@vuelidate/core';
@@ -10,10 +10,10 @@ import WahaInboxAPI from 'dashboard/api/wahaInbox';
 import PageHeader from '../../SettingsSubPageHeader.vue';
 import NextButton from 'dashboard/components-next/button/Button.vue';
 import CampoDeTelefone from 'dashboard/components-next/conversa-canal/mais/CampoDeTelefone.vue';
+import PedirAjudaPorEmail from '../components/PedirAjudaPorEmail.vue';
 
 const { t } = useI18n();
 const router = useRouter();
-const route = useRoute();
 const store = useStore();
 
 // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
@@ -43,50 +43,6 @@ watch(phone, () => {
   inUse.value = '';
   existingInbox.value = null;
 });
-const openHelpCenter = () =>
-  router.push({
-    name: 'central_de_ajuda',
-    params: { accountId: route.params.accountId },
-  });
-// #3407 frente D: o sistema avisa a nossa equipe por e-mail, com o número e o caso. `sending`, `sent` ou `failed` (a pessoa toca de
-// novo). Sem o endereço da equipe nesta instalação, abre a Central de Ajuda.
-const helpState = ref('');
-const helpFailures = ref(0);
-// A resposta da equipe vai para o e-mail de quem pediu: a tela diz qual é.
-const myEmail = computed(() => store.getters?.getCurrentUser?.email || '');
-// Outro número, ou outro caso: o aviso anterior não vale para ele.
-watch(inUse, () => {
-  helpState.value = '';
-  helpFailures.value = 0;
-});
-const askForHelp = async () => {
-  if (helpState.value === 'sending') return;
-  helpState.value = 'sending';
-  try {
-    const { data } = await WahaInboxAPI.creationHelp({
-      phone: phone.value,
-      reason: inUse.value,
-    });
-    // Sem o endereço da equipe, ou com o limite de avisos da conta: a Central de Ajuda é o caminho.
-    if (!['sent', 'already_sent'].includes(data.status)) {
-      helpState.value = '';
-      openHelpCenter();
-      return;
-    }
-    helpState.value = 'sent';
-  } catch (error) {
-    // O motor não confirma o caso (422): tentar de novo não resolve. Falhou duas vezes: o envio de e-mail pode estar fora. Nos
-    // dois, a Central de Ajuda é o caminho que sobra.
-    if (error?.response?.status === 422) {
-      helpState.value = '';
-      openHelpCenter();
-      return;
-    }
-    helpFailures.value += 1;
-    helpState.value = 'failed';
-    if (helpFailures.value >= 2) openHelpCenter();
-  }
-};
 // O campo do número volta a ser o foco: a pessoa troca o número ali mesmo.
 const useAnotherNumber = () => {
   inUse.value = '';
@@ -261,51 +217,37 @@ const createChannel = async () => {
             {{ tk('IN_USE.OUTSIDE_HELP') }}
           </p>
         </template>
-        <p
-          v-if="helpState === 'sent'"
-          data-ajuda="sent"
-          class="flex items-start gap-2 mb-0 text-sm font-medium text-n-slate-12"
-        >
-          <span
-            class="i-lucide-circle-check size-4 mt-0.5 shrink-0 text-n-teal-11"
-          />
-          {{
-            t('INBOX_MGMT.ADD.WHATSAPP_API.IN_USE.HELP_SENT', {
-              email: myEmail,
-            })
-          }}
-        </p>
-        <p
-          v-else-if="helpState === 'failed'"
-          data-ajuda="failed"
-          class="flex items-start gap-2 mb-0 text-sm font-medium text-n-slate-12"
-        >
-          <span
-            class="i-lucide-circle-x size-4 mt-0.5 shrink-0 text-n-ruby-11"
-          />
-          {{ tk('IN_USE.HELP_FAILED') }}
-        </p>
-        <div class="flex flex-wrap gap-2">
-          <NextButton
-            type="button"
-            class="min-h-11"
-            color="slate"
-            variant="outline"
-            :label="tk('IN_USE.USE_ANOTHER')"
-            @click="useAnotherNumber"
-          />
-          <NextButton
-            v-if="inUse !== 'this_account' && helpState !== 'sent'"
-            type="button"
-            class="min-h-11"
-            :color="helpState === 'failed' ? 'blue' : 'slate'"
-            :variant="helpState === 'failed' ? 'solid' : 'outline'"
-            icon="i-lucide-life-buoy"
-            :is-loading="helpState === 'sending'"
+        <template v-if="inUse !== 'this_account'">
+          <PedirAjudaPorEmail
+            :caso="inUse"
+            :numero="phone"
             :label="tk('IN_USE.HELP')"
-            @click="askForHelp"
-          />
-        </div>
+            :principal="inUse === 'outside'"
+          >
+            <NextButton
+              type="button"
+              class="min-h-11"
+              :color="inUse === 'outside' ? 'slate' : 'blue'"
+              :variant="inUse === 'outside' ? 'outline' : 'solid'"
+              :label="tk('IN_USE.USE_ANOTHER')"
+              @click="useAnotherNumber"
+            />
+            <template #depois>
+              <p class="mb-0 text-sm text-n-slate-11">
+                {{ tk('IN_USE.HELP_AFTER') }}
+              </p>
+            </template>
+          </PedirAjudaPorEmail>
+        </template>
+        <NextButton
+          v-else
+          type="button"
+          class="min-h-11"
+          color="slate"
+          variant="outline"
+          :label="tk('IN_USE.USE_ANOTHER')"
+          @click="useAnotherNumber"
+        />
       </div>
 
       <div class="w-full mt-4">
@@ -314,7 +256,7 @@ const createChannel = async () => {
           :disabled="isCreating"
           type="submit"
           :color="inUse ? 'slate' : 'blue'"
-          :variant="inUse ? 'outline' : 'solid'"
+          :variant="inUse ? 'faded' : 'solid'"
           :label="tk('SUBMIT_BUTTON')"
         />
       </div>

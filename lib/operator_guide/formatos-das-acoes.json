@@ -22190,20 +22190,7 @@
     "modelo": "Inbox",
     "origem": [
       "app/controllers/api/v1/accounts/waha_inboxes_controller.rb:18",
-      "app/controllers/api/v1/accounts/waha_inboxes_controller.rb:148"
-    ],
-    "sem_corpo": false
-  },
-  "POST waha_inboxes/:inbox_id/help": {
-    "campos": {
-      "reason": {}
-    },
-    "completo": true,
-    "controller": "api/v1/accounts/waha_inboxes#help",
-    "origem": [
-      "app/controllers/api/v1/accounts/waha_inboxes_controller.rb:61",
-      "app/controllers/api/v1/accounts/waha_inboxes_controller.rb:62",
-      "app/controllers/api/v1/accounts/waha_inboxes_controller.rb:111"
+      "app/controllers/api/v1/accounts/waha_inboxes_controller.rb:135"
     ],
     "sem_corpo": false
   },
@@ -22217,9 +22204,9 @@
     "completo": true,
     "controller": "api/v1/accounts/waha_inboxes#reconnect",
     "origem": [
-      "app/controllers/api/v1/accounts/waha_inboxes_controller.rb:85",
-      "app/controllers/api/v1/accounts/waha_inboxes_controller.rb:86",
-      "app/controllers/api/v1/accounts/waha_inboxes_controller.rb:111"
+      "app/controllers/api/v1/accounts/waha_inboxes_controller.rb:72",
+      "app/controllers/api/v1/accounts/waha_inboxes_controller.rb:73",
+      "app/controllers/api/v1/accounts/waha_inboxes_controller.rb:98"
     ],
     "sem_corpo": false
   },
@@ -22227,24 +22214,10 @@
     "completo": true,
     "controller": "api/v1/accounts/waha_inboxes#request_code",
     "origem": [
-      "app/controllers/api/v1/accounts/waha_inboxes_controller.rb:98",
-      "app/controllers/api/v1/accounts/waha_inboxes_controller.rb:111"
+      "app/controllers/api/v1/accounts/waha_inboxes_controller.rb:85",
+      "app/controllers/api/v1/accounts/waha_inboxes_controller.rb:98"
     ],
     "sem_corpo": true
-  },
-  "POST waha_inboxes/creation_help": {
-    "campos": {
-      "phone": {},
-      "reason": {}
-    },
-    "completo": true,
-    "controller": "api/v1/accounts/waha_inboxes#creation_help",
-    "modelo": "Inbox",
-    "origem": [
-      "app/controllers/api/v1/accounts/waha_inboxes_controller.rb:34",
-      "app/controllers/api/v1/accounts/waha_inboxes_controller.rb:36"
-    ],
-    "sem_corpo": false
   },
   "POST waha_member_connections/:inbox_id/reconnect": {
     "completo": true,

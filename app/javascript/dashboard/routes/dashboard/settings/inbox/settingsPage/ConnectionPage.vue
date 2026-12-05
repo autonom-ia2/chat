@@ -5,6 +5,7 @@ import { useI18n } from 'vue-i18n';
 import QRCode from 'qrcode';
 import WahaInboxAPI from 'dashboard/api/wahaInbox';
 import NextButton from 'dashboard/components-next/button/Button.vue';
+import PedirAjudaPorEmail from '../components/PedirAjudaPorEmail.vue';
 import TrazerConversas from 'dashboard/components-next/conversa-canal/trazer-conversas/TrazerConversas.vue';
 import AvisoMesmoCelular from 'dashboard/components-next/conversa-canal/faixa-whatsapp/AvisoMesmoCelular.vue';
 import { semDataDeQueda } from 'dashboard/components-next/conversa-canal/faixa-whatsapp/useWhatsappCaido';
@@ -61,10 +62,6 @@ const lostAccess = ref(false);
 // outra caixa desta conta (`otherInbox`). `outside`: num sistema fora deste painel. Vazio: o motivo antigo, sem detalhe.
 const blockReason = ref('');
 const otherInbox = ref(null);
-// #3407 frente D: o aviso à nossa equipe por e-mail, quando só ela libera o número. `sending`, `sent` (a tela continua conferindo
-// sozinha) ou `failed` (a pessoa toca de novo). Só a tela de quem gerencia avisa; nas outras, "Pedir ajuda" abre a Central.
-const helpState = ref('');
-const helpFailures = ref(0);
 // #3407 E13: o código de pareamento, para quando o QR Code não chega ou a pessoa prefere digitar no celular.
 const pairingCode = ref('');
 const showCode = ref(false);
@@ -234,15 +231,17 @@ const setStatus = value => {
   status.value = value;
 };
 
-const block = (reason = '', other = null) => {
+const SO_A_EQUIPE_LIBERA = ['other_account', 'outside'];
+const block = (reason = '', other = null, numero = '') => {
   latestRequest += 1;
+  if (numero) inboxPhone.value = numero;
   blockReason.value = reason || '';
   otherInbox.value = other;
   status.value = 'blocked';
   noAnswer.value = false;
   resetQr();
-  // A equipe foi avisada: a tela continua conferindo, para mostrar o QR Code quando o número for liberado.
-  if (helpState.value !== 'sent') stopPolling();
+  // #3407 frente D: só a nossa equipe libera o número. A tela continua conferindo, devagar, e mostra o QR Code quando ele for liberado.
+  if (!SO_A_EQUIPE_LIBERA.includes(blockReason.value)) stopPolling();
 };
 
 const readAnswer = data => {
@@ -272,19 +271,26 @@ const readAnswer = data => {
 const poll = async () => {
   latestRequest += 1;
   const request = latestRequest;
+  // #3407 frente D: esperando a nossa equipe liberar o número. Um soluço na consulta não tira a pessoa do passo em que está.
+  const esperandoEquipe =
+    status.value === 'blocked' &&
+    SO_A_EQUIPE_LIBERA.includes(blockReason.value);
   pending += 1;
   try {
     const { data } = await api.connection(props.inbox.id);
     if (request !== latestRequest) return;
     if (data.status === 'blocked') {
-      // Outro motivo, ou o aviso passou de 24 h: o "avisamos" de antes não vale mais.
-      if (data.help_sent) helpState.value = 'sent';
-      else if (helpState.value === 'sent') helpState.value = '';
-      block(data.reason, data.other_inbox);
+      block(data.reason, data.other_inbox, data.inbox_phone);
       return;
     }
-    helpState.value = '';
+    if (esperandoEquipe && data.status === 'unknown') return;
     readAnswer(data);
+    // Liberado, a sessão costuma ficar parada ou sumir: a tela pede o QR Code sozinha, como prometeu.
+    if (esperandoEquipe && (isExpired.value || data.session_missing)) {
+      // eslint-disable-next-line no-use-before-define
+      reconnect(true);
+      return;
+    }
     // QR nulo com a sessão aguardando leitura é passageiro: mantém a contagem.
     if (data.connected || isExpired.value) {
       resetQr();
@@ -303,6 +309,7 @@ const poll = async () => {
       stopPolling();
       return;
     }
+    if (esperandoEquipe) return;
     status.value = 'unknown';
     noAnswer.value = true;
   } finally {
@@ -439,44 +446,6 @@ const openOther = () =>
 const tryAgainBlocked = () => {
   status.value = 'unknown';
   tapReconnect();
-};
-
-const openHelpCenter = () =>
-  router.push({
-    name: 'central_de_ajuda',
-    params: { accountId: route.params.accountId },
-  });
-
-// Sem o endereço da equipe nesta instalação, o servidor responde `not_configured` e a tela abre a Central de Ajuda.
-const askForHelp = async () => {
-  if (!api.requestHelp) {
-    openHelpCenter();
-    return;
-  }
-  if (helpState.value === 'sending') return;
-  helpState.value = 'sending';
-  try {
-    const { data } = await api.requestHelp(props.inbox.id, blockReason.value);
-    // Sem o endereço da equipe, ou com o limite de avisos da conta: a Central de Ajuda é o caminho.
-    if (!['sent', 'already_sent'].includes(data.status)) {
-      helpState.value = '';
-      openHelpCenter();
-      return;
-    }
-    helpState.value = 'sent';
-    startPolling();
-  } catch (error) {
-    // O motor não confirma o caso (422): tentar de novo não resolve. Falhou duas vezes: o envio de e-mail pode estar fora. Nos
-    // dois, a Central de Ajuda é o caminho que sobra.
-    if (error?.response?.status === 422) {
-      helpState.value = '';
-      openHelpCenter();
-      return;
-    }
-    helpFailures.value += 1;
-    helpState.value = 'failed';
-    if (helpFailures.value >= 2) openHelpCenter();
-  }
 };
 
 const goHome = () =>
@@ -860,96 +829,54 @@ onBeforeUnmount(() => {
           </p>
           <p class="max-w-md mb-0 text-sm text-n-slate-12">
             {{
-              helpState === 'sent'
-                ? t(
-                    'CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.NUMERO_OUTRA_CONTA_AVISADA'
-                  )
-                : t(
-                    'CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.NUMERO_OUTRA_CONTA_AJUDA'
-                  )
+              t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.NUMERO_OUTRA_CONTA_AJUDA')
             }}
           </p>
-          <p
-            v-if="helpState === 'sent'"
-            data-ajuda="sent"
-            class="flex items-start max-w-md gap-2 mb-0 text-sm font-medium text-left text-n-slate-12"
+          <PedirAjudaPorEmail
+            caso="other_account"
+            :numero="inboxPhone || inbox.waha_phone_number"
+            :caixa="inbox"
+            :label="t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.PEDIR_AJUDA')"
+            centrado
           >
-            <span
-              class="i-lucide-circle-check size-4 mt-0.5 shrink-0 text-n-teal-11"
-            />
-            {{ t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.AJUDA_AVISADA') }}
-          </p>
-          <p
-            v-else-if="helpState === 'failed'"
-            data-ajuda="failed"
-            class="flex items-start max-w-md gap-2 mb-0 text-sm font-medium text-left text-n-slate-12"
-          >
-            <span
-              class="i-lucide-circle-x size-4 mt-0.5 shrink-0 text-n-ruby-11"
-            />
-            {{ t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.AJUDA_FALHOU') }}
-          </p>
-          <div class="flex flex-col w-full gap-2 sm:flex-row sm:justify-center">
             <NextButton
               :is-loading="isReconnecting"
               class="min-h-11"
-              :color="helpState === 'failed' ? 'slate' : 'blue'"
-              :variant="helpState === 'failed' ? 'outline' : 'solid'"
               :label="t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.JA_APAGUEI')"
               @click="tryAgainBlocked"
             />
-            <NextButton
-              v-if="helpState !== 'sent'"
-              class="min-h-11"
-              :color="helpState === 'failed' ? 'blue' : 'slate'"
-              :variant="helpState === 'failed' ? 'solid' : 'outline'"
-              icon="i-lucide-life-buoy"
-              :is-loading="helpState === 'sending'"
-              :label="t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.PEDIR_AJUDA')"
-              @click="askForHelp"
-            />
-          </div>
+            <template #depois>
+              <p class="max-w-md mb-0 text-sm text-n-slate-11">
+                {{ t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.CONFERE_SOZINHA') }}
+              </p>
+            </template>
+          </PedirAjudaPorEmail>
         </template>
         <template v-else-if="blockReason === 'outside'">
           <p class="mb-0 text-base font-medium text-n-slate-12">
             {{ t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.NUMERO_OUTRO_SISTEMA') }}
           </p>
-          <p
-            v-if="helpState === 'sent'"
-            data-ajuda="sent"
-            class="flex items-start max-w-md gap-2 mb-0 text-sm font-medium text-left text-n-slate-12"
-          >
-            <span
-              class="i-lucide-circle-check size-4 mt-0.5 shrink-0 text-n-teal-11"
-            />
-            {{ t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.AJUDA_AVISADA') }}
+          <p class="max-w-md mb-0 text-sm text-n-slate-12">
+            {{
+              t(
+                'CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.NUMERO_OUTRO_SISTEMA_AJUDA'
+              )
+            }}
           </p>
-          <template v-else>
-            <p class="max-w-md mb-0 text-sm text-n-slate-12">
-              {{
-                t(
-                  'CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.NUMERO_OUTRO_SISTEMA_AJUDA'
-                )
-              }}
-            </p>
-            <p
-              v-if="helpState === 'failed'"
-              data-ajuda="failed"
-              class="flex items-start max-w-md gap-2 mb-0 text-sm font-medium text-left text-n-slate-12"
-            >
-              <span
-                class="i-lucide-circle-x size-4 mt-0.5 shrink-0 text-n-ruby-11"
-              />
-              {{ t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.AJUDA_FALHOU') }}
-            </p>
-            <NextButton
-              class="min-h-11"
-              icon="i-lucide-life-buoy"
-              :is-loading="helpState === 'sending'"
-              :label="t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.PEDIR_AJUDA')"
-              @click="askForHelp"
-            />
-          </template>
+          <PedirAjudaPorEmail
+            caso="outside"
+            :numero="inboxPhone || inbox.waha_phone_number"
+            :caixa="inbox"
+            :label="t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.PEDIR_AJUDA')"
+            principal
+            centrado
+          >
+            <template #depois>
+              <p class="max-w-md mb-0 text-sm text-n-slate-11">
+                {{ t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.CONFERE_SOZINHA') }}
+              </p>
+            </template>
+          </PedirAjudaPorEmail>
         </template>
         <template v-else>
           <p class="mb-0 text-base font-medium text-n-slate-12">

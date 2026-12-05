@@ -1465,18 +1465,6 @@ pt_BR:
         test_email:
           queued: 'O e-mail de teste está a caminho de %{email}. Peça ao usuário que verifique a caixa de entrada e a pasta de spam.'
           subject: 'E-mail de teste do suporte de %{brand_name}'
-  waha:
-    pedido_de_ajuda:
-      assunto: 'Número de WhatsApp em uso: pedido de ajuda (%{numero}, conta %{conta})'
-      intro: 'Alguém tentou conectar um número de WhatsApp que só a nossa equipe consegue liberar. A tela disse que avisamos por e-mail. Responda este e-mail para falar com a pessoa.'
-      casos:
-        other_account: 'Caso: o número está numa caixa de outra conta.'
-        outside: 'Caso: o número está conectado fora deste painel.'
-      conta: 'Conta: %{nome} (id %{id})'
-      caixa: 'Caixa: %{nome} (id %{id})'
-      sem_caixa: 'Caixa: ainda não criada (a pessoa estava criando)'
-      numero: 'Número: %{numero}'
-      quem: 'Pediu: %{nome} <%{email}>'
   autonomia:
     automacao:
       motivos:
