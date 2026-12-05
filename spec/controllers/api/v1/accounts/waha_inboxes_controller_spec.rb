@@ -32,7 +32,7 @@ RSpec.describe 'WAHA inboxes API', type: :request do
       end.not_to change(Inbox, :count)
 
       expect(response).to have_http_status(:ok)
-      expect(response.parsed_body).to eq('id' => existing.id, 'name' => existing.name)
+      expect(response.parsed_body).to eq('id' => existing.id, 'name' => existing.name, 'existing' => true)
     end
 
     it 'tells the number is in use by another account' do
@@ -41,7 +41,7 @@ RSpec.describe 'WAHA inboxes API', type: :request do
       post path, params: params, headers: admin.create_new_auth_token, as: :json
 
       expect(response).to have_http_status(:unprocessable_entity)
-      expect(response.parsed_body).to eq('error' => 'phone_in_use_elsewhere')
+      expect(response.parsed_body).to eq('error' => 'phone_in_another_account')
     end
   end
 
@@ -373,7 +373,8 @@ RSpec.describe 'WAHA inboxes API', type: :request do
       expect(connection).to include('status' => 'blocked', 'connected' => false, 'phone' => nil, 'qr' => nil)
       post "#{base}/reconnect", headers: admin.create_new_auth_token, as: :json
       expect(response).to have_http_status(:unprocessable_entity)
-      expect(response.parsed_body).to eq('error' => 'connector_mismatch')
+      # #3407 frente D: o número é de outra conta, e a tela não diz de qual caixa.
+      expect(response.parsed_body).to eq('error' => 'connector_mismatch', 'reason' => 'other_account')
       expect(motor.chamadas).not_to include(:qr_value, :get_session, :logout_session, :restart_session, :start_session)
 
       dono = create(:user, account: de_fora.account, role: :administrator)
@@ -381,20 +382,101 @@ RSpec.describe 'WAHA inboxes API', type: :request do
       expect(response.parsed_body).to include('status' => 'awaiting_scan', 'qr' => 'qr-de-5511900000002')
     end
 
-    # O motor só aceita um conector por sessão: a caixa antiga usa a sessão com o conector da nova.
-    it 'duas caixas da conta na mesma sessão, com o conector de só uma ou de cada uma: as duas reconectam' do
+    # O motor só aceita um conector por sessão. Com o conector de cada uma, as duas reconectam. Com o de só uma, a outra não mexe
+    # na sessão dela (#3407 frente D): a tela diz qual é a caixa que está com o número.
+    it 'duas caixas da conta na mesma sessão: com o conector de cada uma, as duas reconectam; com o de só uma, a outra leva a ela' do
       irma = caixa_irma(caixa, nome: 'Vendas Nova')
+      endereco = ->(inbox) { "/api/v1/accounts/#{account.id}/waha_inboxes/#{inbox.id}" }
 
-      2.times do
-        [caixa, irma].each do |inbox|
-          endereco = "/api/v1/accounts/#{account.id}/waha_inboxes/#{inbox.id}"
-          post "#{endereco}/reconnect", headers: admin.create_new_auth_token, as: :json
-          expect(response).to have_http_status(:success)
-          get "#{endereco}/connection", headers: admin.create_new_auth_token, as: :json
-          expect(response.parsed_body).to include('status' => 'awaiting_scan', 'qr' => "qr-de-#{numero}")
-        end
-        motor.apps.delete("app_#{numero}")
+      [caixa, irma].each do |inbox|
+        post "#{endereco.call(inbox)}/reconnect", headers: admin.create_new_auth_token, as: :json
+        expect(response).to have_http_status(:success)
+        get "#{endereco.call(inbox)}/connection", headers: admin.create_new_auth_token, as: :json
+        expect(response.parsed_body).to include('status' => 'awaiting_scan', 'qr' => "qr-de-#{numero}")
       end
+
+      motor.apps.delete("app_#{numero}")
+      chamadas = motor.chamadas.size
+      post "#{endereco.call(caixa)}/reconnect", headers: admin.create_new_auth_token, as: :json
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(response.parsed_body).to eq('error' => 'connector_mismatch', 'reason' => 'same_account',
+                                         'other_inbox' => { 'id' => irma.id, 'name' => 'Vendas Nova' })
+      get "#{endereco.call(caixa)}/connection", headers: admin.create_new_auth_token, as: :json
+      expect(response.parsed_body).to include('status' => 'blocked', 'reason' => 'same_account', 'qr' => nil)
+      expect(motor.chamadas.drop(chamadas).uniq).to eq([:list_apps])
+
+      post "#{endereco.call(irma)}/reconnect", headers: admin.create_new_auth_token, as: :json
+      expect(response).to have_http_status(:success)
+    end
+
+    # #3407 frente D: a sobra é reaproveitada sozinha. De pé, ela parecia conectada sem levar mensagem a lugar nenhum. A tela consulta
+    # a cada 3 s e prende uma linha do servidor: ela só pede, uma vez, e o reaproveitamento roda num job.
+    describe 'a sobra vista ao abrir a tela' do
+      before do
+        caixa
+        motor.apps["app_#{numero}"]['config'].merge!('inboxId' => 0, 'inboxIdentifier' => 'apagada')
+        %i[pedido falhou].each { |marca| Redis::Alfred.delete(Waha::Conexoes::ReaproveitarSobraJob.chave(caixa, marca)) }
+      end
+
+      it 'conector de uma caixa apagada desta conta: a tela pede uma vez só, e a caixa toma o lugar dela com o mesmo login' do
+        3.times { expect(connection).to include('status' => 'connecting', 'qr' => nil) }
+        expect(Waha::Conexoes::ReaproveitarSobraJob).to have_been_enqueued.once
+        expect(motor.chamadas).not_to include(:update_session, :delete_session, :create_session)
+
+        perform_enqueued_jobs
+
+        expect(connection).to include('status' => 'connected')
+        conectores = motor.apps.values.select { |app| app['session'] == numero && app['app'] == 'chatwoot' }
+        expect(conectores.map { |app| app.dig('config', 'inboxIdentifier') }).to eq([caixa.channel.identifier])
+        expect(motor.chamadas).not_to include(:delete_session, :create_session)
+      end
+
+      it 'o reaproveitamento falhou: a tela mostra o botão de reconectar e não pede de novo na hora' do
+        connection
+        allow(Waha::Client).to receive(:new).and_raise(Waha::Client::Timeout, 'sem resposta')
+        perform_enqueued_jobs
+        allow(Waha::Client).to receive(:new).and_return(motor)
+
+        expect { expect(connection).to include('status' => 'disconnected', 'qr' => nil) }
+          .not_to have_enqueued_job(Waha::Conexoes::ReaproveitarSobraJob)
+      end
+    end
+
+    it 'a sessão só tem o conector de uma caixa apagada de outra conta: nasce de novo, sem o WhatsApp logado nela, e o QR Code aparece' do
+      caixa
+      motor.apps["app_#{numero}"]['config'].merge!('accountId' => 0, 'inboxId' => 0, 'inboxIdentifier' => 'apagada')
+
+      post "#{base}/reconnect", headers: admin.create_new_auth_token, as: :json
+
+      expect(response).to have_http_status(:success)
+      expect(motor.chamadas).to include(:delete_session, :create_session)
+      conectores = motor.apps.values.select { |app| app['session'] == numero && app['app'] == 'chatwoot' }
+      expect(conectores.map { |app| app.dig('config', 'inboxIdentifier') }).to eq([caixa.channel.identifier])
+      expect(connection).to include('status' => 'awaiting_scan', 'qr' => "qr-de-#{numero}")
+    end
+
+    it 'o número está numa caixa viva de outra conta: nada muda no motor, e a tela diz o passo sem dizer qual caixa é' do
+      de_fora = create(:channel_api, account: create(:account), additional_attributes: { 'provider' => 'waha', 'session' => 'antiga' })
+      caixa
+      motor.apps["app_#{numero}"]['config'].merge!('accountId' => de_fora.account_id, 'inboxId' => de_fora.inbox.id,
+                                                   'inboxIdentifier' => de_fora.identifier)
+
+      expect(connection).to include('status' => 'blocked', 'reason' => 'other_account', 'qr' => nil)
+      expect(connection).not_to have_key('other_inbox')
+      post "#{base}/reconnect", headers: admin.create_new_auth_token, as: :json
+      expect(response.parsed_body).to eq('error' => 'connector_mismatch', 'reason' => 'other_account')
+      expect(motor.chamadas.uniq).to eq([:list_apps])
+    end
+
+    it 'o número está conectado em outro sistema: nada muda no motor, e a tela diz o passo' do
+      caixa
+      motor.apps["app_#{numero}"]['config']['url'] = 'https://outro-sistema.example'
+      motor.apps["app_#{numero}"]['config'].delete('inboxIdentifier')
+
+      expect(connection).to include('status' => 'blocked', 'reason' => 'outside', 'qr' => nil, 'inbox_phone' => "+#{numero}")
+      post "#{base}/reconnect", headers: admin.create_new_auth_token, as: :json
+      expect(response.parsed_body).to eq('error' => 'connector_mismatch', 'reason' => 'outside')
+      expect(motor.chamadas.uniq).to eq([:list_apps])
     end
 
     it 'sessão do WhatsApp Híbrido gravada numa caixa do WhatsApp API: não confere' do
@@ -601,10 +683,11 @@ RSpec.describe 'WAHA inboxes API', type: :request do
         expect(atributos).not_to have_key('provisioning_pending')
       end
 
-      it 'outra caixa da conta usa a mesma sessão: não refaz, e a tela diz para pedir ajuda' do
-        create(:channel_api, account: account, additional_attributes: { 'provider' => 'waha', 'session' => numero })
+      it 'outra caixa da conta usa a mesma sessão: não refaz, e a tela leva à outra caixa' do
+        irma = create(:channel_api, account: account, additional_attributes: { 'provider' => 'waha', 'session' => numero }).inbox
 
-        expect(reconnect).to eq('error' => 'connector_mismatch')
+        expect(reconnect).to eq('error' => 'connector_mismatch', 'reason' => 'same_account',
+                                'other_inbox' => { 'id' => irma.id, 'name' => irma.name })
         expect(motor.chamadas).not_to include(:create_session)
       end
 
@@ -618,10 +701,10 @@ RSpec.describe 'WAHA inboxes API', type: :request do
         expect(motor.configs[numero][:ignore]).to include(groups: false)
       end
 
-      it 'o número é de uma caixa de outra conta: não refaz, e a tela diz para pedir ajuda' do
+      it 'o número é de uma caixa de outra conta: não refaz, e a tela diz o passo sem dizer qual caixa é' do
         create(:channel_api, account: create(:account), additional_attributes: { 'provider' => 'waha', 'session' => numero })
 
-        expect(reconnect).to eq('error' => 'connector_mismatch')
+        expect(reconnect).to eq('error' => 'connector_mismatch', 'reason' => 'other_account')
         expect(motor.chamadas).not_to include(:create_session)
       end
 

@@ -608,9 +608,20 @@
         "ERROR": {
           "INVALID_PHONE": "This number is not valid. Check the country and the area code. Brazilian mobiles start with 9.",
           "NOT_CONFIGURED": "WhatsApp connection is not set up yet. Please contact support.",
-          "PHONE_IN_USE_ELSEWHERE": "This number is already in use in another system. Ask the administrator to release it before creating the inbox.",
           "ENGINE_UNAVAILABLE": "The WhatsApp connection service did not answer. Wait a few minutes and try again.",
           "GENERIC": "We could not create the inbox. Try again in a few minutes; if it happens again, contact support."
+        },
+        "IN_USE": {
+          "THIS_ACCOUNT_TITLE": "This number already has an inbox: {nome}",
+          "THIS_ACCOUNT_HELP": "A number works in only one inbox at a time. Open the inbox {nome} to connect it, or use another number.",
+          "OPEN": "Open the inbox {nome}",
+          "OTHER_ACCOUNT_TITLE": "This number is already in an inbox of another account",
+          "OTHER_ACCOUNT_HELP": "A number works in only one inbox at a time. Is the other account yours? Go into it and delete the inbox of this number. The conversations of that inbox are deleted with it. Then tap Create WhatsApp inbox again. Not yours? Use another number or ask for help.",
+          "OUTSIDE_TITLE": "This number is connected to another system",
+          "OUTSIDE_HELP": "It is being used outside this panel, and only our team can release it. Tap Ask for help, or use another number.",
+          "USE_ANOTHER": "Use another number",
+          "HELP": "Ask for help",
+          "HELP_AFTER": "The answer arrives in your email. After it, open Settings, Inboxes, and create the inbox again with this number."
         }
       },
       "API_CHANNEL": {
@@ -2259,6 +2270,23 @@
         "TRY_AGAIN": "Try again",
         "RETRY_RECEIVING": "Connect receiving"
       }
+    },
+    "AJUDA_POR_EMAIL": {
+      "ASSUNTO": "Release WhatsApp number {numero} (account {conta})",
+      "INTRO": "Hi! I need help to connect a WhatsApp number by QR code.",
+      "CASO_OUTRA_CONTA": "What the screen says: this number is already in an inbox of another account.",
+      "CASO_OUTRO_SISTEMA": "What the screen says: this number is connected in another system.",
+      "CONTA": "Account: {nome} (id {id})",
+      "CAIXA": "Inbox: {nome} (id {id})",
+      "SEM_CAIXA": "Inbox: not created yet (the message showed up while creating it)",
+      "NUMERO": "Number: {numero}",
+      "QUEM": "Asked by: {nome}",
+      "SE_NAO_ABRIR": "If nothing opens, copy the address below and send an email from wherever you usually do. Write the number {numero} in it.",
+      "COPIAR": "Copy",
+      "COPIADO": "Copied",
+      "NAO_COPIOU": "Could not copy. Write down the address on the screen and send the email to it.",
+      "BOTAO": "Ask for help by email",
+      "DEPOIS_DO_TOQUE": "We opened your email with the message ready. Just tap Send. Nothing opened? Copy the address below and write the number {numero} in your email."
     }
   }
 }

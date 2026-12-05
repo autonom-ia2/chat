@@ -5,6 +5,7 @@ import { useI18n } from 'vue-i18n';
 import QRCode from 'qrcode';
 import WahaInboxAPI from 'dashboard/api/wahaInbox';
 import NextButton from 'dashboard/components-next/button/Button.vue';
+import PedirAjudaPorEmail from '../components/PedirAjudaPorEmail.vue';
 import TrazerConversas from 'dashboard/components-next/conversa-canal/trazer-conversas/TrazerConversas.vue';
 import AvisoMesmoCelular from 'dashboard/components-next/conversa-canal/faixa-whatsapp/AvisoMesmoCelular.vue';
 import { semDataDeQueda } from 'dashboard/components-next/conversa-canal/faixa-whatsapp/useWhatsappCaido';
@@ -57,6 +58,10 @@ const stuckRestarts = ref(0);
 const otherPerson = ref(null);
 // #3407 E18: o convite foi desfeito, ou a pessoa saiu da caixa, com a tela aberta.
 const lostAccess = ref(false);
+// #3407 frente D: por que a configuração não confere. `other_account`: o número está numa caixa de outra conta. `same_account`: numa
+// outra caixa desta conta (`otherInbox`). `outside`: num sistema fora deste painel. Vazio: o motivo antigo, sem detalhe.
+const blockReason = ref('');
+const otherInbox = ref(null);
 // #3407 E13: o código de pareamento, para quando o QR Code não chega ou a pessoa prefere digitar no celular.
 const pairingCode = ref('');
 const showCode = ref(false);
@@ -226,12 +231,17 @@ const setStatus = value => {
   status.value = value;
 };
 
-const block = () => {
+const SO_A_EQUIPE_LIBERA = ['other_account', 'outside'];
+const block = (reason = '', other = null, numero = '') => {
   latestRequest += 1;
+  if (numero) inboxPhone.value = numero;
+  blockReason.value = reason || '';
+  otherInbox.value = other;
   status.value = 'blocked';
   noAnswer.value = false;
   resetQr();
-  stopPolling();
+  // #3407 frente D: só a nossa equipe libera o número. A tela continua conferindo, devagar, e mostra o QR Code quando ele for liberado.
+  if (!SO_A_EQUIPE_LIBERA.includes(blockReason.value)) stopPolling();
 };
 
 const readAnswer = data => {
@@ -261,15 +271,26 @@ const readAnswer = data => {
 const poll = async () => {
   latestRequest += 1;
   const request = latestRequest;
+  // #3407 frente D: esperando a nossa equipe liberar o número. Um soluço na consulta não tira a pessoa do passo em que está.
+  const esperandoEquipe =
+    status.value === 'blocked' &&
+    SO_A_EQUIPE_LIBERA.includes(blockReason.value);
   pending += 1;
   try {
     const { data } = await api.connection(props.inbox.id);
     if (request !== latestRequest) return;
     if (data.status === 'blocked') {
-      block();
+      block(data.reason, data.other_inbox, data.inbox_phone);
       return;
     }
+    if (esperandoEquipe && data.status === 'unknown') return;
     readAnswer(data);
+    // Liberado, a sessão costuma ficar parada ou sumir: a tela pede o QR Code sozinha, como prometeu.
+    if (esperandoEquipe && (isExpired.value || data.session_missing)) {
+      // eslint-disable-next-line no-use-before-define
+      reconnect(true);
+      return;
+    }
     // QR nulo com a sessão aguardando leitura é passageiro: mantém a contagem.
     if (data.connected || isExpired.value) {
       resetQr();
@@ -288,6 +309,7 @@ const poll = async () => {
       stopPolling();
       return;
     }
+    if (esperandoEquipe) return;
     status.value = 'unknown';
     noAnswer.value = true;
   } finally {
@@ -330,7 +352,8 @@ const reconnect = async (sozinha = false) => {
     if (NO_ACCESS.includes(error?.response?.status)) {
       lostAccess.value = true;
       stopPolling();
-    } else if (code === 'connector_mismatch') block();
+    } else if (code === 'connector_mismatch')
+      block(error.response.data.reason, error.response.data.other_inbox);
     // Ao membro, o servidor recusa a caixa que já está conectada: é só mostrar.
     else if (code === 'already_connected') await poll();
     // Alguém já está conectando (ou refazendo) esta caixa: a tela acompanha o mesmo pedido.
@@ -407,6 +430,22 @@ const requestCode = async () => {
   } finally {
     askingCode.value = false;
   }
+};
+
+// Quem gerencia vai direto à conexão da outra caixa. Convidado e membro talvez nem vejam aquela caixa: para eles, o texto diz a quem pedir.
+const canOpenOther = computed(() => !props.api && Boolean(otherInbox.value));
+const openOther = () =>
+  router.push({
+    name: 'settings_inbox_show',
+    params: {
+      accountId: route.params.accountId,
+      inboxId: otherInbox.value.id,
+      tab: 'connection',
+    },
+  });
+const tryAgainBlocked = () => {
+  status.value = 'unknown';
+  tapReconnect();
 };
 
 const goHome = () =>
@@ -748,20 +787,109 @@ onBeforeUnmount(() => {
       <div
         v-else-if="isBlocked"
         role="alert"
-        data-conexao="nao-confere"
+        :data-conexao="blockReason ? `numero-${blockReason}` : 'nao-confere'"
         class="flex flex-col items-center gap-3 px-4 py-8 text-center border rounded-lg border-n-weak"
       >
         <span class="size-8 text-n-amber-11 i-lucide-triangle-alert" />
-        <p class="mb-0 text-base font-medium text-n-slate-12">
-          {{ t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.NAO_CONFERE') }}
-        </p>
-        <p class="max-w-md mb-0 text-sm text-n-slate-12">
-          {{
-            t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.NAO_CONFERE_AJUDA', {
-              caixa: inbox.name,
-            })
-          }}
-        </p>
+        <template v-if="blockReason === 'same_account' && otherInbox">
+          <p class="mb-0 text-base font-medium text-n-slate-12">
+            {{
+              t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.NUMERO_OUTRA_CAIXA', {
+                outra: otherInbox.name,
+              })
+            }}
+          </p>
+          <p class="max-w-md mb-0 text-sm text-n-slate-12">
+            {{
+              canOpenOther
+                ? t(
+                    'CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.NUMERO_OUTRA_CAIXA_AJUDA',
+                    { outra: otherInbox.name }
+                  )
+                : t(
+                    'CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.NUMERO_OUTRA_CAIXA_PEDIR',
+                    { outra: otherInbox.name }
+                  )
+            }}
+          </p>
+          <NextButton
+            v-if="canOpenOther"
+            class="min-h-11"
+            :label="
+              t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.ABRIR_OUTRA_CAIXA', {
+                outra: otherInbox.name,
+              })
+            "
+            @click="openOther"
+          />
+        </template>
+        <template v-else-if="blockReason === 'other_account'">
+          <p class="mb-0 text-base font-medium text-n-slate-12">
+            {{ t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.NUMERO_OUTRA_CONTA') }}
+          </p>
+          <p class="max-w-md mb-0 text-sm text-n-slate-12">
+            {{
+              t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.NUMERO_OUTRA_CONTA_AJUDA')
+            }}
+          </p>
+          <PedirAjudaPorEmail
+            caso="other_account"
+            :numero="inboxPhone || inbox.waha_phone_number"
+            :caixa="inbox"
+            :label="t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.PEDIR_AJUDA')"
+            centrado
+          >
+            <NextButton
+              :is-loading="isReconnecting"
+              class="min-h-11"
+              :label="t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.JA_APAGUEI')"
+              @click="tryAgainBlocked"
+            />
+            <template #depois>
+              <p class="max-w-md mb-0 text-sm text-n-slate-11">
+                {{ t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.CONFERE_SOZINHA') }}
+              </p>
+            </template>
+          </PedirAjudaPorEmail>
+        </template>
+        <template v-else-if="blockReason === 'outside'">
+          <p class="mb-0 text-base font-medium text-n-slate-12">
+            {{ t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.NUMERO_OUTRO_SISTEMA') }}
+          </p>
+          <p class="max-w-md mb-0 text-sm text-n-slate-12">
+            {{
+              t(
+                'CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.NUMERO_OUTRO_SISTEMA_AJUDA'
+              )
+            }}
+          </p>
+          <PedirAjudaPorEmail
+            caso="outside"
+            :numero="inboxPhone || inbox.waha_phone_number"
+            :caixa="inbox"
+            :label="t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.PEDIR_AJUDA')"
+            principal
+            centrado
+          >
+            <template #depois>
+              <p class="max-w-md mb-0 text-sm text-n-slate-11">
+                {{ t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.CONFERE_SOZINHA') }}
+              </p>
+            </template>
+          </PedirAjudaPorEmail>
+        </template>
+        <template v-else>
+          <p class="mb-0 text-base font-medium text-n-slate-12">
+            {{ t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.NAO_CONFERE') }}
+          </p>
+          <p class="max-w-md mb-0 text-sm text-n-slate-12">
+            {{
+              t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.NAO_CONFERE_AJUDA', {
+                caixa: inbox.name,
+              })
+            }}
+          </p>
+        </template>
       </div>
 
       <div

@@ -760,7 +760,18 @@
         "OUTRO_CODIGO": "Gerar outro código",
         "CODIGO_NAO_DEU_CELULAR": "Não deu para gerar o código. Abra esta tela num computador ou em outro celular e leia o QR Code.",
         "CODIGO_NAO_DEU_COMPUTADOR": "Não deu para gerar o código. Leia o QR Code acima com o celular.",
-        "DEMORANDO_SOZINHO": "Já recomeçamos sozinhos e ainda não ficou pronto. A tela continua tentando. Se não der, toque em Ajuda, no menu, e diga o nome da caixa: {caixa}."
+        "DEMORANDO_SOZINHO": "Já recomeçamos sozinhos e ainda não ficou pronto. A tela continua tentando. Se não der, toque em Ajuda, no menu, e diga o nome da caixa: {caixa}.",
+        "NUMERO_OUTRA_CAIXA": "Este número já está na caixa {outra}",
+        "NUMERO_OUTRA_CAIXA_AJUDA": "Um número só funciona em uma caixa por vez, e as conversas dele chegam na caixa {outra}. Conecte por lá.",
+        "NUMERO_OUTRA_CAIXA_PEDIR": "Um número só funciona em uma caixa por vez, e as conversas dele chegam na caixa {outra}. Peça a quem gerencia as caixas para conectar por lá.",
+        "ABRIR_OUTRA_CAIXA": "Abrir a caixa {outra}",
+        "NUMERO_OUTRA_CONTA": "Este número está em uma caixa de outra conta",
+        "NUMERO_OUTRA_CONTA_AJUDA": "Um número só funciona em uma caixa por vez. A outra conta é sua? Entre nela e apague a caixa deste número. As conversas daquela caixa são apagadas junto. Depois, toque em Já apaguei, conferir. Não é sua? Toque em Pedir ajuda.",
+        "NUMERO_OUTRO_SISTEMA": "Este número está conectado em outro sistema",
+        "NUMERO_OUTRO_SISTEMA_AJUDA": "Ele está sendo usado fora deste painel, e só a nossa equipe consegue liberar. Toque em Pedir ajuda.",
+        "JA_APAGUEI": "Já apaguei, conferir",
+        "PEDIR_AJUDA": "Pedir ajuda",
+        "CONFERE_SOZINHA": "A resposta da nossa equipe chega no seu e-mail. Com esta tela aberta, o QR Code aparece aqui sozinho assim que o número for liberado. Se fechar, volte a esta mesma tela depois da resposta."
       }
     },
     "TRAZER_CONVERSAS": {

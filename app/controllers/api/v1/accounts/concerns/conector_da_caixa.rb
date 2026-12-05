@@ -25,14 +25,24 @@ module Api::V1::Accounts::Concerns::ConectorDaCaixa
     key = "waha:conexoes:sessao_conferida:#{@inbox.id}:#{@inbox.channel.additional_attributes['session']}"
     return if Rails.cache.read(key)
 
-    Waha::Conexoes::SemResposta.consultar(:conectores) do
-      Waha::Conexoes::SessaoDaCaixa.new(@inbox.channel, client: Waha::Client.new).conferir!
-    end
+    client = Waha::Client.new
+    sessao = Waha::Conexoes::SessaoDaCaixa.new(@inbox.channel, client: client)
+    Waha::Conexoes::SemResposta.consultar(:conectores) { sessao.conferir! }
+    return reaproveitar_sobra if sessao.sobra?
+
     Rails.cache.write(key, true, expires_in: SESSION_CHECK_TTL)
-  rescue Waha::Conexoes::SessaoDaCaixa::NaoConfere
-    render_without_connection('blocked')
-  rescue Waha::Client::Error
+  rescue Waha::Conexoes::SessaoDaCaixa::NaoConfere => e
+    # O número vai junto: o "Pedir ajuda" da tela do convite e do membro (#3407 frente D) o põe no e-mail para a equipe.
+    render_without_connection('blocked', motivo_da_recusa(e).merge(inbox_phone: Waha::NumeroDoCelular.de(@inbox.channel)))
+  rescue Waha::Client::Error, Waha::Conexoes::Conector::NaoConfirmado
     render_without_connection('unknown')
+  end
+
+  # #3407 frente D: de pé, a sobra parece conectada sem levar mensagem a lugar nenhum. A tela só pede o reaproveitamento, que roda
+  # num job: refazer no motor prenderia a linha do servidor a cada consulta. Se ele falhou, a tela mostra o botão de reconectar.
+  def reaproveitar_sobra
+    pedido = Waha::Conexoes::ReaproveitarSobraJob.pedir!(@inbox, current_user)
+    render_without_connection(pedido ? 'connecting' : 'disconnected')
   end
 
   # #3407 E14: um membro está reconectando a caixa. A tela diz quem é e não recomeça por cima do pedido dele.
@@ -47,9 +57,18 @@ module Api::V1::Accounts::Concerns::ConectorDaCaixa
     render json: { error: code }, status: code == 'engine_unavailable' ? :service_unavailable : :unprocessable_entity
   end
 
-  def render_without_connection(status)
+  def render_without_connection(status, motivo = {})
     render json: { status: status, connected: false, phone: nil, qr: nil,
-                   inbox: { id: @inbox.id, name: @inbox.name, channel_type: @inbox.channel_type } }
+                   inbox: { id: @inbox.id, name: @inbox.name, channel_type: @inbox.channel_type }, **motivo }
+  end
+
+  # #3407 frente D: de quem é o número, para a tela dizer o passo.
+  def render_mismatch(error)
+    render json: { error: 'connector_mismatch', **motivo_da_recusa(error) }, status: :unprocessable_entity
+  end
+
+  def motivo_da_recusa(error)
+    { reason: error.motivo, other_inbox: error.outra && { id: error.outra.id, name: error.outra.name } }.compact
   end
 
   def connection_status(remote)

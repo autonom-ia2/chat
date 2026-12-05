@@ -3,22 +3,36 @@ import { createI18n } from 'vue-i18n';
 import { useAlert } from 'dashboard/composables';
 import WhatsappApi from '../WhatsappApi.vue';
 
-const { create, replace, dispatch } = vi.hoisted(() => ({
+const { create, replace, push, dispatch, getters } = vi.hoisted(() => ({
   create: vi.fn(),
   replace: vi.fn(),
+  push: vi.fn(),
   dispatch: vi.fn(),
+  getters: {},
 }));
 
 vi.mock('dashboard/api/wahaInbox', () => ({ default: { create } }));
 vi.mock('dashboard/composables', () => ({ useAlert: vi.fn() }));
-vi.mock('dashboard/composables/store', () => ({
-  useStore: () => ({ dispatch }),
-}));
+vi.mock('dashboard/composables/store', async () => {
+  const { computed } = await import('vue');
+  return {
+    useStore: () => ({ dispatch }),
+    useMapGetter: key => computed(() => getters[key]),
+  };
+});
 vi.mock('vue-router', () => ({
-  useRouter: () => ({ replace, push: vi.fn() }),
+  useRouter: () => ({ replace, push }),
+  useRoute: () => ({ params: { accountId: 1 } }),
 }));
 
-const i18n = createI18n({ legacy: false, locale: 'en', missingWarn: false });
+const i18n = createI18n({
+  legacy: false,
+  locale: 'en',
+  missingWarn: false,
+  messages: {
+    en: { INBOX_MGMT: { AJUDA_POR_EMAIL: { NUMERO: 'Number: {numero}' } } },
+  },
+});
 
 let wrapper;
 const mountPage = () => {
@@ -40,6 +54,8 @@ beforeAll(() => {
 beforeEach(() => {
   create.mockReset().mockResolvedValue({ data: { id: 9, name: 'Vendas' } });
   replace.mockReset();
+  push.mockReset();
+  getters['globalConfig/get'] = {};
 });
 afterEach(() => wrapper?.unmount());
 
@@ -87,5 +103,84 @@ describe('WhatsappApi: criar a caixa', () => {
       'INBOX_MGMT.ADD.WHATSAPP_API.ERROR.INVALID_PHONE'
     );
     expect(replace).not.toHaveBeenCalled();
+  });
+});
+
+// #3407 frente D: o número já está em uso. A tela diz onde ele está e o próximo passo, sem aviso que some.
+describe('WhatsappApi: número em uso', () => {
+  const tentar = async () => {
+    mountPage();
+    await wrapper.get('input[type=text]').setValue('Vendas');
+    await numero().setValue('11987654321');
+    await criar();
+  };
+  const emUso = () => wrapper.find('[data-em-uso]');
+  const botao = texto =>
+    wrapper
+      .findAll('button')
+      .find(item => (item.attributes('label') || item.text()).includes(texto));
+
+  it('já tem caixa nesta conta: leva a ela em vez de dizer que criou', async () => {
+    create.mockResolvedValue({
+      data: { id: 7, name: 'Vendas', existing: true },
+    });
+    await tentar();
+
+    expect(replace).not.toHaveBeenCalled();
+    expect(emUso().attributes('data-em-uso')).toBe('this_account');
+    await botao('IN_USE.OPEN').trigger('click');
+    expect(push).toHaveBeenCalledWith({
+      name: 'settings_inbox_show',
+      params: { inboxId: 7, tab: 'connection' },
+    });
+  });
+
+  it.each([
+    ['phone_in_another_account', 'other_account', 'OTHER_ACCOUNT_TITLE'],
+    ['phone_in_use_outside', 'outside', 'OUTSIDE_TITLE'],
+  ])('%s: diz onde está e oferece ajuda', async (code, caso, titulo) => {
+    create.mockRejectedValue({ response: { data: { error: code } } });
+    await tentar();
+
+    expect(useAlert).not.toHaveBeenCalledWith(expect.stringContaining(code));
+    expect(emUso().attributes('data-em-uso')).toBe(caso);
+    expect(emUso().text()).toContain(`IN_USE.${titulo}`);
+    // Sem o endereço da equipe nesta instalação: a Central de Ajuda, e a tela não promete resposta por e-mail.
+    expect(emUso().text()).not.toContain('IN_USE.HELP_AFTER');
+    await botao('IN_USE.HELP').trigger('click');
+    expect(push).toHaveBeenCalledWith({
+      name: 'central_de_ajuda',
+      params: { accountId: 1 },
+    });
+  });
+
+  it('pedir ajuda com o endereço da equipe: abre o e-mail com o número digitado e diz o que fazer depois', async () => {
+    getters['globalConfig/get'] = {
+      whatsappConnectionHelpEmail: 'equipe@exemplo.test',
+    };
+    window.open = vi.fn();
+    create.mockRejectedValue({
+      response: { data: { error: 'phone_in_another_account' } },
+    });
+    await tentar();
+
+    expect(emUso().get('[data-endereco]').text()).toBe('equipe@exemplo.test');
+    expect(emUso().text()).toContain('IN_USE.HELP_AFTER');
+    await emUso().get('[data-pedir-ajuda]').trigger('click');
+    const [url] = window.open.mock.calls[0];
+    expect(url.startsWith('mailto:equipe@exemplo.test?subject=')).toBe(true);
+    expect(url).toContain(encodeURIComponent('+5511987654321'));
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it('usar outro número: o aviso sai e o campo do número volta a ser o foco', async () => {
+    create.mockRejectedValue({
+      response: { data: { error: 'phone_in_use_outside' } },
+    });
+    await tentar();
+
+    await botao('IN_USE.USE_ANOTHER').trigger('click');
+    expect(emUso().exists()).toBe(false);
+    expect(document.activeElement).toBe(numero().element);
   });
 });
