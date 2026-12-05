@@ -5,10 +5,11 @@ import { useRouter } from 'vue-router';
 import { useStore } from 'dashboard/composables/store';
 import { useAlert } from 'dashboard/composables';
 import { useVuelidate } from '@vuelidate/core';
-import { required, helpers } from '@vuelidate/validators';
+import { required } from '@vuelidate/validators';
 import WahaInboxAPI from 'dashboard/api/wahaInbox';
 import PageHeader from '../../SettingsSubPageHeader.vue';
 import NextButton from 'dashboard/components-next/button/Button.vue';
+import CampoDeTelefone from 'dashboard/components-next/conversa-canal/mais/CampoDeTelefone.vue';
 
 const { t } = useI18n();
 const router = useRouter();
@@ -19,15 +20,19 @@ const tk = key => t(`INBOX_MGMT.ADD.WHATSAPP_API.${key}`);
 
 const isAiAgent = ref(false);
 const channelName = ref('');
+// #3407: celular ou fixo, do Brasil ou de outro país (o campo padrão do painel). Vazio enquanto o número não é válido no país
+// escolhido; quem confere de novo é o servidor, com a mesma biblioteca de telefone.
 const phone = ref('');
+const triedToCreate = ref(false);
 const isCreating = ref(false);
 
-const phoneFormat = helpers.regex(/^55\d{11}$/);
 const rules = computed(() => ({
-  phone: { required, phoneFormat },
   channelName: isAiAgent.value ? {} : { required },
 }));
-const v$ = useVuelidate(rules, { phone, channelName });
+const v$ = useVuelidate(rules, { channelName });
+const phoneError = computed(() =>
+  triedToCreate.value && !phone.value ? tk('PHONE.ERROR') : ''
+);
 
 const errorMessageFor = code => {
   const known = {
@@ -43,14 +48,15 @@ const errorMessageFor = code => {
 
 const createChannel = async () => {
   if (isCreating.value) return;
+  triedToCreate.value = true;
   v$.value.$touch();
-  if (v$.value.$invalid) return;
+  if (v$.value.$invalid || !phone.value) return;
 
   isCreating.value = true;
   try {
     const { data } = await WahaInboxAPI.create({
-      phone: phone.value.trim(),
-      name: isAiAgent.value ? phone.value.trim() : channelName.value.trim(),
+      phone: phone.value,
+      name: isAiAgent.value ? phone.value : channelName.value.trim(),
       aiAgent: isAiAgent.value,
     });
     await store.dispatch('inboxes/get');
@@ -120,21 +126,15 @@ const createChannel = async () => {
         </label>
       </div>
 
-      <div class="flex-shrink-0 flex-grow-0">
-        <label :class="{ error: v$.phone.$error }">
-          {{ tk('PHONE.LABEL') }}
-          <input
-            v-model="phone"
-            type="text"
-            inputmode="numeric"
-            :placeholder="tk('PHONE.PLACEHOLDER')"
-            @blur="v$.phone.$touch"
-          />
-        </label>
-        <p class="help-text">{{ tk('PHONE.SUBTITLE') }}</p>
-        <span v-if="v$.phone.$error" class="text-xs text-n-ruby-11">
-          {{ tk('PHONE.ERROR') }}
-        </span>
+      <div class="flex-shrink-0 flex-grow-0 mb-4">
+        <CampoDeTelefone
+          v-model="phone"
+          :label="tk('PHONE.LABEL')"
+          :rotulo-do-pais="tk('PHONE.COUNTRY')"
+          :ajuda="tk('PHONE.SUBTITLE')"
+          :erro="phoneError"
+          alto
+        />
       </div>
 
       <div class="w-full mt-4">
