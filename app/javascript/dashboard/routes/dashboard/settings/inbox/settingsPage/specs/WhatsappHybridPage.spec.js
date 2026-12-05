@@ -279,7 +279,7 @@ describe('WhatsappHybridPage (chat#1487, gold standard)', () => {
     expect(wrapper.find('[data-pause]').exists()).toBe(false);
   });
 
-  it('asks to try again in a few seconds while a paused session is starting again', async () => {
+  it('#3407: tries again by itself while a paused session is starting again, and warns only after that', async () => {
     WhatsappHybridAPI.show.mockResolvedValue({
       data: { ...connected, status: 'failed', connected: false },
     });
@@ -291,8 +291,31 @@ describe('WhatsappHybridPage (chat#1487, gold standard)', () => {
 
     await wrapper.find('[data-reconnect]').trigger('click');
     await flushPromises();
+    expect(useAlert).not.toHaveBeenCalled();
 
+    await vi.advanceTimersByTimeAsync(4 * 3000);
+    await flushPromises();
+
+    expect(WhatsappHybridAPI.reconnect).toHaveBeenCalledTimes(5);
     expect(useAlert).toHaveBeenCalledWith(`${KEY}.ERRORS.WAKING`);
+  });
+
+  it('#3407: the session is up on the next try: nothing to tap again', async () => {
+    WhatsappHybridAPI.show.mockResolvedValue({
+      data: { ...connected, status: 'failed', connected: false },
+    });
+    WhatsappHybridAPI.reconnect
+      .mockRejectedValueOnce({ response: { data: { error: 'waking' } } })
+      .mockResolvedValueOnce({ data: {} });
+    const wrapper = mountPage();
+    await flushPromises();
+
+    await wrapper.find('[data-reconnect]').trigger('click');
+    await vi.advanceTimersByTimeAsync(3000);
+    await flushPromises();
+
+    expect(WhatsappHybridAPI.reconnect).toHaveBeenCalledTimes(2);
+    expect(useAlert).not.toHaveBeenCalled();
   });
 
   it('warns about a wrong phone and hides risk, routing and pause', async () => {
@@ -306,6 +329,30 @@ describe('WhatsappHybridPage (chat#1487, gold standard)', () => {
     expect(wrapper.find('[data-hybrid-risk]').exists()).toBe(false);
     expect(wrapper.find('[data-hybrid-routing]').exists()).toBe(false);
     expect(wrapper.find('[data-pause]').exists()).toBe(false);
+  });
+
+  it('#3407: a wrong phone has the button to connect the right one, right there', async () => {
+    WhatsappHybridAPI.show.mockResolvedValue({
+      data: { ...connected, same_number: false },
+    });
+    WhatsappHybridAPI.reconnect.mockResolvedValue({ data: {} });
+    const wrapper = mountPage();
+    await flushPromises();
+
+    const button = wrapper.find('[data-hybrid-right-phone]');
+    expect(button.text()).toBe(`${KEY}.CONNECT_RIGHT_PHONE`);
+    await button.trigger('click');
+    await flushPromises();
+
+    expect(WhatsappHybridAPI.reconnect).toHaveBeenCalledWith(7);
+  });
+
+  it('#3407: a connected right phone has no such button', async () => {
+    WhatsappHybridAPI.show.mockResolvedValue({ data: connected });
+    const wrapper = mountPage();
+    await flushPromises();
+
+    expect(wrapper.find('[data-hybrid-right-phone]').exists()).toBe(false);
   });
 
   it('shows the WhatsApp restriction (#1480/#1481) when connected', async () => {

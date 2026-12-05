@@ -56,6 +56,27 @@ RSpec.describe 'WhatsApp Híbrido connections API', type: :request do
     expect(response.parsed_body).to include('connected' => true, 'same_number' => true, 'risk_accepted' => false, 'routing_active' => false)
   end
 
+  # #3407: o celular certo não pode aparecer como "outro celular".
+  { 'sem o nono dígito' => '551199993846@c.us', 'com o aparelho depois do número' => '5511999993846:12@c.us' }.each do |caso, id|
+    it "o mesmo celular, #{caso}, é o número da caixa" do
+      allow(client).to receive(:get_session).and_return({}, { 'status' => 'WORKING', 'me' => { 'id' => id } })
+      allow(client).to receive(:create_session)
+
+      post "#{base}/connect", headers: admin.create_new_auth_token, as: :json
+
+      expect(response.parsed_body).to include('connected' => true, 'same_number' => true)
+    end
+  end
+
+  it 'outro celular continua sendo outro celular' do
+    allow(client).to receive(:get_session).and_return({}, { 'status' => 'WORKING', 'me' => { 'id' => '5521988887777@c.us' } })
+    allow(client).to receive(:create_session)
+
+    post "#{base}/connect", headers: admin.create_new_auth_token, as: :json
+
+    expect(response.parsed_body).to include('connected' => true, 'same_number' => false)
+  end
+
   describe 'the QR code in the tab' do
     before do
       WhatsappHybrid::Connection.create!(account: account, inbox: inbox, session_name: 'hybrid-5511999993846', status: 'connecting')

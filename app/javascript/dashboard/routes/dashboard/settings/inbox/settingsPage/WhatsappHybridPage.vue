@@ -147,17 +147,31 @@ const requestCode = () =>
     pairingCode.value = data.code;
   }, 'ERRORS.CODE');
 
-// Conexão pausada religando (#1487): o servidor pede para tentar de novo em alguns segundos.
+// Conexão pausada religando (#1487): o servidor pede outra tentativa em alguns segundos. A tela tenta sozinha (#3407), e o
+// aviso só aparece se ela ainda não tiver voltado depois disso.
+const WAKING_WAIT_MS = 3000;
+const WAKING_TRIES = 5;
+const isWaking = error => error?.response?.data?.error === 'waking';
 const reconnectErrorKey = error =>
-  error?.response?.data?.error === 'waking'
-    ? 'ERRORS.WAKING'
-    : 'ERRORS.CONNECT';
+  isWaking(error) ? 'ERRORS.WAKING' : 'ERRORS.CONNECT';
+
+const askReconnect = async (tries = WAKING_TRIES) => {
+  try {
+    await WhatsappHybridAPI.reconnect(props.inbox.id);
+  } catch (error) {
+    if (!isWaking(error) || tries <= 1) throw error;
+    await new Promise(resolve => {
+      setTimeout(resolve, WAKING_WAIT_MS);
+    });
+    await askReconnect(tries - 1);
+  }
+};
 
 const reconnect = () =>
   run(async () => {
     resetQr();
     pairingCode.value = '';
-    await WhatsappHybridAPI.reconnect(props.inbox.id);
+    await askReconnect();
     await load();
   }, reconnectErrorKey);
 
@@ -304,6 +318,17 @@ onBeforeUnmount(() => {
                   })
             }}
           </p>
+          <!-- #3407: sem o botão, a pessoa precisava achar "Desconectar" em outro lugar e começar de novo. -->
+          <Button
+            v-if="phase === 'wrong_number'"
+            data-hybrid-right-phone
+            color="slate"
+            variant="outline"
+            class="min-h-11"
+            :is-loading="isBusy"
+            :label="tk('CONNECT_RIGHT_PHONE')"
+            @click="reconnect"
+          />
         </div>
       </section>
 
