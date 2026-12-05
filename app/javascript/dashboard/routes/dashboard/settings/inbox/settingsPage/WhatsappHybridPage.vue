@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, onMounted, onBeforeUnmount } from 'vue';
+import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue';
 import { useI18n } from 'vue-i18n';
 import QRCode from 'qrcode';
 import { useAlert } from 'dashboard/composables';
@@ -39,6 +39,8 @@ const { t } = useI18n();
 const tk = key => t(`INBOX_MGMT.WHATSAPP_HYBRID.${key}`);
 
 const QR_POLL_MS = 3000;
+// O mesmo tempo da tela de conexão da caixa comum (#3407 frente C): passado isso, a tela continua tentando e mostra também a Ajuda.
+const HELP_AFTER = 10 * 60 * 1000;
 const CONNECTED_POLL_TICKS = 10;
 const HIDDEN_POLL_TICKS = 4;
 
@@ -72,6 +74,21 @@ const phaseTone = computed(
 const hasConnection = computed(
   () => !['loading', 'unavailable', 'not_connected'].includes(phase.value)
 );
+// Desde quando a aba não abre. A Ajuda aparece junto depois de HELP_AFTER, e some quando a aba volta.
+const unavailableSince = ref(0);
+watch(phase, (atual, antes) => {
+  if (atual === 'unavailable' && antes !== 'unavailable') {
+    unavailableSince.value = Date.now();
+  } else if (atual !== 'unavailable') {
+    unavailableSince.value = 0;
+  }
+});
+const helpToo = computed(
+  () =>
+    unavailableSince.value > 0 &&
+    now.value - unavailableSince.value >= HELP_AFTER
+);
+
 const timeLeft = computed(() => {
   if (!qrIndex.value || !qrDataUrl.value) return '';
   const elapsed = Math.max(now.value - qrShownAt.value, 0) / 1000;
@@ -321,6 +338,17 @@ onBeforeUnmount(() => {
           state.resuming
             ? tk(`ENGINE_DOWN_${state.resuming}`)
             : tk('LOAD_RETRYING')
+        }}
+      </p>
+      <p
+        v-if="helpToo"
+        data-hybrid-help
+        class="mb-0 text-base leading-relaxed text-n-slate-12"
+      >
+        {{
+          t('INBOX_MGMT.WHATSAPP_HYBRID.HELP_AFTER_WAIT', {
+            caixa: inbox.name,
+          })
         }}
       </p>
       <p class="flex items-center gap-2 mb-0 text-sm text-n-slate-11">

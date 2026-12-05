@@ -1098,6 +1098,7 @@
       "ENGINE_DOWN_QR": "Keep this page open and the phone nearby: the QR code shows up here on its own when it is back.",
       "ENGINE_DOWN_RESUME": "Keep this page open: the connection comes back on its own when it answers.",
       "RETRYING_NOTE": "Trying again every few seconds.",
+      "HELP_AFTER_WAIT": "If you want to talk to us, tap Help in the menu and tell us the inbox name: {caixa}.",
       "OFFICIAL_KEEPS_WORKING": "Meanwhile, your conversations keep arriving through the official inbox.",
       "RETRY": "Try now",
       "MORE": {

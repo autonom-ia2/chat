@@ -31,6 +31,7 @@ vi.mock('qrcode', () => ({
 
 const translate = (key, params) => {
   if (params?.inbox) return `${key}|${params.inbox}`;
+  if (params?.caixa) return `${key}|${params.caixa}`;
   if (params?.phone) return `${key}|${params.phone}`;
   if (params?.end) return `${key}|${params.end}`;
   return key;
@@ -68,7 +69,7 @@ const DialogStub = {
 
 const mountPage = () =>
   mount(WhatsappHybridPage, {
-    props: { inbox: { id: 7 } },
+    props: { inbox: { id: 7, name: 'Vendas' } },
     global: {
       mocks: { $t: translate },
       stubs: {
@@ -458,6 +459,29 @@ describe('WhatsappHybridPage (chat#1487, gold standard)', () => {
     expect(wrapper.find('[data-situacao]').attributes('data-phase')).toBe(
       'connected'
     );
+    wrapper.unmount();
+  });
+
+  it('#3407: after 10 minutes without the server, it keeps trying and also shows the way to Help with the inbox name', async () => {
+    WhatsappHybridAPI.show.mockRejectedValue({
+      response: { status: 503, data: { error: 'engine_unavailable' } },
+    });
+    const wrapper = mountPage();
+    await flushPromises();
+
+    await vi.advanceTimersByTimeAsync(9 * 60 * 1000);
+    expect(wrapper.find('[data-hybrid-help]').exists()).toBe(false);
+
+    await vi.advanceTimersByTimeAsync(60 * 1000);
+    expect(wrapper.find('[data-hybrid-help]').text()).toBe(
+      `${KEY}.HELP_AFTER_WAIT|Vendas`
+    );
+    const calls = WhatsappHybridAPI.show.mock.calls.length;
+
+    WhatsappHybridAPI.show.mockResolvedValue({ data: connected });
+    await vi.advanceTimersByTimeAsync(12 * 1000);
+    expect(WhatsappHybridAPI.show.mock.calls.length).toBeGreaterThan(calls);
+    expect(wrapper.find('[data-hybrid-help]').exists()).toBe(false);
     wrapper.unmount();
   });
 

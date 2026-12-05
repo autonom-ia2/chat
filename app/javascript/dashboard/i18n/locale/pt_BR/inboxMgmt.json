@@ -1099,6 +1099,7 @@
       "ENGINE_DOWN_QR": "Deixe esta tela aberta e o celular por perto: o QR Code aparece aqui sozinho quando ele voltar.",
       "ENGINE_DOWN_RESUME": "Deixe esta tela aberta: a conexão volta sozinha quando ele responder.",
       "RETRYING_NOTE": "Tentando de novo a cada poucos segundos.",
+      "HELP_AFTER_WAIT": "Se quiser falar com a gente, toque em Ajuda, no menu, e diga o nome da caixa: {caixa}.",
       "OFFICIAL_KEEPS_WORKING": "Enquanto isso, suas conversas continuam chegando pela caixa oficial.",
       "RETRY": "Tentar agora",
       "MORE": {
