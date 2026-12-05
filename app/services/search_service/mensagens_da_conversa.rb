@@ -10,6 +10,9 @@ class SearchService::MensagensDaConversa
   MAXIMO_DE_CARACTERES = SearchService::BuscaDaLista::MAXIMO_DE_CARACTERES
   MAXIMO_DE_PALAVRAS = SearchService::BuscaDaLista::MAXIMO_DE_PALAVRAS
   MINIMO_DE_LETRAS = SearchService::BuscaDaLista::MINIMO_DE_LETRAS_NA_MENSAGEM
+  # Conversa enorme (grupo com centenas de milhares de mensagens) e palavra rara: o teto da busca da lista, para não
+  # prender o servidor. Estourou, `pagina` devolve nil e a tela oferece "Tentar de novo".
+  TEMPO_MAXIMO = SearchService::BuscaDaLista::TEMPO_MAXIMO
 
   def initialize(conversa:, texto:, antes_de: nil)
     @conversa = conversa
@@ -19,17 +22,33 @@ class SearchService::MensagensDaConversa
     @antes_de = antes_de
   end
 
-  # [mensagens, tem_mais]
+  # [mensagens, tem_mais], ou nil quando passou do TEMPO_MAXIMO.
   def pagina
     return [[], false] if @palavras.empty?
 
-    achadas = depois_do_cursor(com_as_palavras).includes(:attachments, :sender, conversation: :contact)
-                                               .reorder('messages.created_at DESC, messages.id DESC')
-                                               .limit(POR_PAGINA + 1).to_a
-    [achadas.first(POR_PAGINA), achadas.size > POR_PAGINA]
+    achadas = com_tempo_maximo do
+      depois_do_cursor(com_as_palavras).includes(:attachments, :sender, conversation: :contact)
+                                       .reorder('messages.created_at DESC, messages.id DESC')
+                                       .limit(POR_PAGINA + 1).to_a
+    end
+    achadas && [achadas.first(POR_PAGINA), achadas.size > POR_PAGINA]
   end
 
   private
+
+  # Como na busca da lista: o teto vale só aqui dentro; numa transação de fora (savepoint), o teto anterior volta no fim.
+  def com_tempo_maximo
+    conexao = ActiveRecord::Base.connection
+    anterior = conexao.select_value('SHOW statement_timeout')
+    ActiveRecord::Base.transaction(requires_new: true) do
+      conexao.execute("SET LOCAL statement_timeout = '#{TEMPO_MAXIMO}'")
+      linhas = yield
+      conexao.execute("SET LOCAL statement_timeout = #{conexao.quote(anterior)}")
+      linhas
+    end
+  rescue ActiveRecord::QueryCanceled
+    nil
+  end
 
   def palavras_em(expressao)
     SearchService::SemAcento.todas_as_palavras(expressao, @palavras)

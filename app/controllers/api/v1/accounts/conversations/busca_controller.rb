@@ -3,9 +3,11 @@
 #   { "payload": [mensagem, ...], "tem_mais": true }
 # Só leitura, para quem já vê a conversa (inclusive quem só lê, view?). A regra mora em SearchService::MensagensDaConversa.
 class Api::V1::Accounts::Conversations::BuscaController < Api::V1::Accounts::Conversations::BaseController
+  # 503 quando a consulta passou do teto de tempo: a tela tenta mais uma vez e depois mostra "Tentar de novo".
   def show
-    @mensagens, @tem_mais = SearchService::MensagensDaConversa.new(
-      conversa: @conversation, texto: params[:q], antes_de: params[:antes_de]
-    ).pagina
+    pagina = SearchService::MensagensDaConversa.new(conversa: @conversation, texto: params[:q], antes_de: params[:antes_de]).pagina
+    return head :service_unavailable unless pagina
+
+    @mensagens, @tem_mais = pagina
   end
 end

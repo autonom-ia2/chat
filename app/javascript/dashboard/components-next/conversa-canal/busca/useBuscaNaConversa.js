@@ -48,7 +48,9 @@ const carregandoMais = ref(false);
 const maisFalhou = ref(false);
 const atual = ref(null);
 const rolagem = ref(0);
-let numeroDoPedido = 0;
+// Cada busca nova vence a anterior e as páginas a mais que estavam a caminho; cada página a mais, a anterior.
+let numeroDaBusca = 0;
+let numeroDoMais = 0;
 let novaTentativa = null;
 let tentativas = 0;
 
@@ -58,7 +60,8 @@ const pararTentativas = () => {
 };
 
 const esquecer = () => {
-  numeroDoPedido += 1;
+  numeroDaBusca += 1;
+  numeroDoMais += 1;
   pararTentativas();
   tentativas = 0;
   resultados.value = [];
@@ -70,16 +73,10 @@ const esquecer = () => {
   rolagem.value = 0;
 };
 
-const pedir = async ({ antesDe } = {}) => {
-  numeroDoPedido += 1;
-  const numero = numeroDoPedido;
+const pedir = async ({ q, antesDe }) => {
   const conversa = conversaId.value;
-  const { data } = await BuscaNaConversaAPI.buscar(conversa, {
-    q: texto.value.trim(),
-    antesDe,
-  });
-  const valeAinda = numero === numeroDoPedido && conversa === conversaId.value;
-  return valeAinda ? data : null;
+  const { data } = await BuscaNaConversaAPI.buscar(conversa, { q, antesDe });
+  return conversa === conversaId.value ? data : null;
 };
 
 const tentarDaquiAPouco = repetir => {
@@ -120,19 +117,24 @@ const buscar = async () => {
     return;
   }
   if (estado.value !== ESTADOS.SEM_CONEXAO) estado.value = ESTADOS.BUSCANDO;
+  numeroDaBusca += 1;
+  numeroDoMais += 1;
+  carregandoMais.value = false;
+  const numero = numeroDaBusca;
   try {
-    const data = await pedir();
-    if (!data) return;
+    const data = await pedir({ q: texto.value.trim() });
+    if (!data || numero !== numeroDaBusca) return;
     tentativas = 0;
     resultados.value = data.payload;
     textoDosResultados.value = texto.value.trim();
     temMais.value = Boolean(data.tem_mais);
+    carregandoMais.value = false;
     maisFalhou.value = false;
     atual.value = null;
     rolagem.value = 0;
     estado.value = data.payload.length ? ESTADOS.ACHOU : ESTADOS.NADA;
   } catch (erro) {
-    aoFalhar(erro, buscar);
+    if (numero === numeroDaBusca) aoFalhar(erro, buscar);
   }
 };
 
@@ -143,20 +145,27 @@ const tentarDeNovo = () => {
   buscar();
 };
 
+// As mais antigas da mesma palavra da lista na tela, não do que está no campo (pode já ter mudado).
 const carregarMais = async () => {
   if (!temMais.value || carregandoMais.value) return;
+  if (estado.value !== ESTADOS.ACHOU) return;
   const ultima = resultados.value[resultados.value.length - 1];
+  numeroDoMais += 1;
+  const numero = numeroDoMais;
   carregandoMais.value = true;
   maisFalhou.value = false;
   try {
-    const data = await pedir({ antesDe: ultima?.id });
-    if (!data) return;
+    const data = await pedir({
+      q: textoDosResultados.value,
+      antesDe: ultima?.id,
+    });
+    if (!data || numero !== numeroDoMais) return;
     resultados.value = [...resultados.value, ...data.payload];
     temMais.value = Boolean(data.tem_mais);
   } catch (erro) {
-    maisFalhou.value = true;
+    if (numero === numeroDoMais) maisFalhou.value = true;
   } finally {
-    carregandoMais.value = false;
+    if (numero === numeroDoMais) carregandoMais.value = false;
   }
 };
 

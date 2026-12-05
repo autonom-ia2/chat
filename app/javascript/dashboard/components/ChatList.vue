@@ -1083,13 +1083,22 @@ const conversationListComponentRef = ref(null);
 // lugar; o ✕ volta a lista como estava: aba, filtro e a posição da rolagem.
 const busca = useBuscaDaLista();
 const buscaAtiva = computed(() => usaCabecalhoNovo.value && busca.ativa.value);
-// #3408: o painel de busca da conversa pediu "Buscar em todas as conversas" com o texto dele.
+// #3408: o painel de busca da conversa pediu "Buscar em todas as conversas" com o texto dele. Sem o campo no topo da
+// lista (lista antiga, filtro ou pasta ligados), a mesma palavra vai para a busca geral: nunca um toque sem resposta.
 watch(
   pedidoDeBusca,
   texto => {
     if (texto === null) return;
-    busca.texto.value = texto;
     pedidoDeBusca.value = null;
+    if (usaCabecalhoNovo.value) {
+      busca.texto.value = texto;
+      return;
+    }
+    router.push({
+      name: 'search',
+      params: { accountId: currentAccountId.value },
+      query: { q: texto },
+    });
   },
   { immediate: true }
 );

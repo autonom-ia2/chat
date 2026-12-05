@@ -68,6 +68,18 @@ RSpec.describe 'Busca na conversa', type: :request do
     expect(response.parsed_body['tem_mais']).to be(false)
   end
 
+  it 'passou do teto de tempo: 503, e o teto anterior volta' do
+    mensagem('boleto')
+    stub_const('SearchService::MensagensDaConversa::TEMPO_MAXIMO', '100ms')
+    lenta = Message.where('(SELECT true FROM pg_sleep(0.5))')
+    allow_any_instance_of(SearchService::MensagensDaConversa).to receive(:com_as_palavras).and_return(lenta) # rubocop:disable RSpec/AnyInstance
+
+    buscar('boleto')
+
+    expect(response).to have_http_status(:service_unavailable)
+    expect(ActiveRecord::Base.connection.select_value('SHOW statement_timeout')).not_to eq('100ms')
+  end
+
   it 'com palavras de menos de 3 letras, não busca' do
     mensagem('bo de boleto')
 
