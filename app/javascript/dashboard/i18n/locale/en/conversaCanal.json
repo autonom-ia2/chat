@@ -256,7 +256,7 @@
     "ROLAGEM": {
       "NAO_LIDAS": "{n} unread message | {n} unread messages",
       "NOVAS": "{n} new message | {n} new messages",
-      "CITADA_NAO_ENCONTRADA": "We couldn't find the quoted message in this conversation."
+      "MENSAGEM_NAO_ENCONTRADA": "This message is no longer in this conversation."
     },
     "ALBUM": {
       "ROTULO": "Album with {total} photos and videos",

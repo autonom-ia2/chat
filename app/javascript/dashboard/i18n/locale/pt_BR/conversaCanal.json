@@ -256,7 +256,7 @@
     "ROLAGEM": {
       "NAO_LIDAS": "{n} mensagem não lida | {n} mensagens não lidas",
       "NOVAS": "{n} mensagem nova | {n} mensagens novas",
-      "CITADA_NAO_ENCONTRADA": "Não achamos a mensagem citada nesta conversa."
+      "MENSAGEM_NAO_ENCONTRADA": "Essa mensagem não está mais nesta conversa."
     },
     "ALBUM": {
       "ROTULO": "Álbum com {total} fotos e vídeos",

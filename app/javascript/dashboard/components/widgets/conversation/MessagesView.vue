@@ -67,7 +67,10 @@ import {
   pertoDoFim,
   topoDaFaixa,
 } from 'dashboard/components-next/conversa-canal/rolagemDaPele';
-import { primeiraGravada } from 'dashboard/store/modules/conversations/mensagemAtualizada';
+import {
+  jaGravada,
+  primeiraGravada,
+} from 'dashboard/store/modules/conversations/mensagemAtualizada';
 import { seguirMidia } from 'dashboard/components-next/conversa-canal/midiaNoFim';
 import { pertoDoTrechoQueFalta } from 'dashboard/components-next/conversa-canal/trechoQueFalta';
 import { useAlert } from 'dashboard/composables';
@@ -536,7 +539,11 @@ export default {
           this.isProgrammaticScroll = true;
           this.seguidorDeMidia?.foiLevada();
           messageElement.scrollIntoView({ behavior: 'smooth' });
+          if (messageId) destacarMensagem(messageId);
           this.fetchPreviousMessages();
+        } else if (messageId) {
+          // #3408: a mensagem pedida (lupa, citação, busca) ainda não veio: busca e vai até ela, como com a pele.
+          this.irParaCitada(messageId);
         } else {
           this.irParaOFim();
         }
@@ -675,36 +682,49 @@ export default {
       this.ultimaDaPele = ultima?.id;
       if (descer) this.$nextTick(() => this.irParaOFim());
     },
-    // Citação de mensagem antiga que ainda não veio: busca as anteriores (com teto),
-    // rola até ela e a destaca, como no app.
+    // Mensagem pedida (citação, lupa #3408, resultado da busca) que ainda não veio: busca, rola até ela e a destaca,
+    // como no app, por mais antiga que seja.
     async irParaCitada(messageId) {
       const id = Number(messageId);
       // #2211: trocou de conversa ou fechou a tela no meio: para sem aviso.
       const conversaId = this.currentChat.id;
       const naMesma = () =>
         !this.desmontada && this.currentChat.id === conversaId;
-      let carregada = false;
-      try {
-        carregada = await buscarAteAchar({
-          achou: () => this.currentChat.messages.some(item => item.id === id),
-          temMais: () => naMesma() && !this.listLoadingStatus,
-          carregarMais: this.carregarAnterioresNaPele,
-        });
-      } catch (error) {
-        carregada = false;
+      const naMemoria = () =>
+        this.currentChat.messages.some(item => item.id === id);
+      let carregada = naMemoria();
+      if (!carregada) {
+        try {
+          carregada = await this.carregarAPartirDe(id, naMemoria);
+        } catch (error) {
+          carregada = false;
+        }
       }
       if (!naMesma()) return;
       await this.esperarATela();
       if (!naMesma()) return;
       const alvo = carregada && document.getElementById(`message${id}`);
       if (!alvo) {
-        useAlert(this.$t('CONVERSA_CANAL.ROLAGEM.CITADA_NAO_ENCONTRADA'));
+        useAlert(this.$t('CONVERSA_CANAL.ROLAGEM.MENSAGEM_NAO_ENCONTRADA'));
         return;
       }
       this.isProgrammaticScroll = true;
       this.seguidorDeMidia?.foiLevada();
       alvo.scrollIntoView({ behavior: 'smooth', block: 'center' });
       destacarMensagem(id);
+    },
+    // #3408: a conversa a partir da mensagem pedida até a mais nova da memória, num pedido só (o mesmo de abrir pelo
+    // link, #3359), em vez de voltar página por página com teto: o teto deixava a mensagem antiga sem caminho. O que vem
+    // antes dela chega ao rolar para cima, como sempre.
+    async carregarAPartirDe(id, naMemoria) {
+      const maisNova = this.currentChat.messages.findLast(jaGravada);
+      if (!maisNova) return false;
+      await this.$store.dispatch('fetchPreviousMessages', {
+        conversationId: this.currentChat.id,
+        after: id,
+        before: maisNova.id,
+      });
+      return naMemoria();
     },
     addScrollListener() {
       this.conversationPanel = this.$el.querySelector('.conversation-panel');

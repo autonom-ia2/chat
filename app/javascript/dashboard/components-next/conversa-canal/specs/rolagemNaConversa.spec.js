@@ -7,7 +7,6 @@ import conversas from 'dashboard/store/modules/conversations';
 import { emitter } from 'shared/helpers/mitt';
 import { BUS_EVENTS } from 'shared/constants/busEvents';
 import { mensagemDestacada } from '../destaqueDaCitada';
-import { TETO_DE_PAGINAS } from '../rolagemDaPele';
 
 // A tela da conversa (MessagesView, do Chatwoot) com a pele (#1702): os métodos novos
 // rodam sobre um "this" de mentira, sem montar a tela inteira.
@@ -162,17 +161,23 @@ describe('citação com a pele', () => {
     return linha;
   };
 
-  it('mensagem antiga: busca as anteriores, rola até ela e destaca', async () => {
+  // #3408: num pedido só, da mensagem até a mais nova da memória, sem teto de páginas.
+  it('mensagem antiga: busca a partir dela, rola até ela e destaca', async () => {
     const ctx = contexto({
       mensagens: [daLoja(50, 0, 900)],
-      maisAntigas: [[daLoja(10, 0, 800)], [daLoja(30, 0, 850)]],
+      maisAntigas: [[daLoja(10, 0, 800), daLoja(30, 0, 850)]],
     });
     await ctx.rolarNaPele();
     const linha = comMensagemNaTela(10);
 
     await ctx.rolarNaPele(10);
 
-    expect(ctx.$store.dispatch).toHaveBeenCalledTimes(2);
+    expect(ctx.$store.dispatch).toHaveBeenCalledTimes(1);
+    expect(ctx.$store.dispatch).toHaveBeenCalledWith('fetchPreviousMessages', {
+      conversationId: 9,
+      after: 10,
+      before: 50,
+    });
     expect(linha.scrollIntoView).toHaveBeenCalledWith({
       behavior: 'smooth',
       block: 'center',
@@ -185,7 +190,7 @@ describe('citação com a pele', () => {
   it('pedido que chega com a conversa ainda abrindo: abre e vai à mensagem', async () => {
     const ctx = contexto({
       mensagens: [daLoja(50, 0, 900)],
-      maisAntigas: [[daLoja(10, 0, 800)], [daLoja(30, 0, 850)]],
+      maisAntigas: [[daLoja(10, 0, 800), daLoja(30, 0, 850)]],
     });
     const linha = comMensagemNaTela(10);
     const abrindo = ctx.rolarNaPele();
@@ -221,25 +226,57 @@ describe('citação com a pele', () => {
     expect(mensagemDestacada.value).toBe(7);
   });
 
-  it('não achou até o teto: aviso curto', async () => {
+  it('a mensagem não está mais na conversa: aviso curto', async () => {
     const avisos = vi.fn();
     emitter.on('newToastMessage', avisos);
     const ctx = contexto({
       mensagens: [daLoja(500, 0, 900)],
-      maisAntigas: Array.from({ length: 20 }, (_, i) => [
-        daLoja(400 - i, 0, 800),
-      ]),
+      maisAntigas: [[daLoja(400, 0, 800)]],
     });
     await ctx.rolarNaPele();
 
     await ctx.rolarNaPele(1);
 
-    expect(ctx.$store.dispatch).toHaveBeenCalledTimes(TETO_DE_PAGINAS);
+    expect(ctx.$store.dispatch).toHaveBeenCalledTimes(1);
     expect(avisos).toHaveBeenCalledWith({
-      message: 'CONVERSA_CANAL.ROLAGEM.CITADA_NAO_ENCONTRADA',
+      message: 'CONVERSA_CANAL.ROLAGEM.MENSAGEM_NAO_ENCONTRADA',
       action: null,
     });
     emitter.off('newToastMessage', avisos);
+  });
+});
+
+// #3408: sem a pele (e-mail, Instagram), a mensagem pedida que ainda não veio também é buscada e destacada.
+describe('ir à mensagem sem a pele', () => {
+  it('busca a partir dela, rola até ela e destaca', async () => {
+    const ctx = contexto({ mensagens: [daLoja(50, 0, 900)] });
+    ctx.pele = null;
+    ctx.fetchPreviousMessages = vi.fn();
+    const linha = document.createElement('div');
+    linha.id = 'message10';
+    linha.scrollIntoView = vi.fn();
+    ctx.$store.dispatch = vi.fn(async () => {
+      ctx.currentChat.messages = [
+        daLoja(10, 0, 800),
+        ...ctx.currentChat.messages,
+      ];
+      document.body.appendChild(linha);
+    });
+
+    ctx.onScrollToMessage({
+      messageId: 10,
+      conversationId: 9,
+      marcarLida: false,
+    });
+
+    await vi.waitFor(() => expect(linha.scrollIntoView).toHaveBeenCalled());
+    expect(ctx.$store.dispatch).toHaveBeenCalledWith('fetchPreviousMessages', {
+      conversationId: 9,
+      after: 10,
+      before: 50,
+    });
+    expect(mensagemDestacada.value).toBe(10);
+    linha.remove();
   });
 });
 
@@ -257,7 +294,7 @@ describe('abrir a conversa já indo à mensagem pedida', () => {
       setTimeout(resolve, 30);
     });
   const avisoDeNaoAchou = {
-    message: 'CONVERSA_CANAL.ROLAGEM.CITADA_NAO_ENCONTRADA',
+    message: 'CONVERSA_CANAL.ROLAGEM.MENSAGEM_NAO_ENCONTRADA',
     action: null,
   };
   const aoFim = [];
@@ -337,7 +374,7 @@ describe('abrir a conversa já indo à mensagem pedida', () => {
   it('pedido que chega com a conversa ainda abrindo: vai direto à mensagem, sem pular para o fim', async () => {
     const ctx = contexto({
       mensagens: [daLoja(50, 0, 900)],
-      maisAntigas: [[daLoja(10, 0, 800)], [daLoja(30, 0, 850)]],
+      maisAntigas: [[daLoja(10, 0, 800), daLoja(30, 0, 850)]],
     });
     const linha = comMensagemNaTela(10);
     const abrindo = ctx.rolarNaPele();
@@ -362,8 +399,31 @@ describe('abrir a conversa já indo à mensagem pedida', () => {
           messages: [daLoja(50, 0, 900)],
         },
       ],
-      maisAntigas: [[daLoja(10, 0, 800)], [daLoja(30, 0, 850)]],
+      maisAntigas: [[daLoja(10, 0, 800), daLoja(30, 0, 850)]],
     });
+    const linha = comMensagemNaTela(10);
+    abrir(9, '10');
+    await vi.waitFor(() => expect(linha.scrollIntoView).toHaveBeenCalled(), {
+      timeout: 500,
+    });
+    expect(mensagemDestacada.value).toBe(10);
+  });
+
+  // #3408: o resultado da busca da lista é da conversa que já está aberta: ela não abre de novo, mas vai à mensagem.
+  it('resultado da busca da conversa já aberta: vai à mensagem pedida', async () => {
+    const { abrir, aberta } = telaDaConversa({
+      conversasDaLoja: [
+        {
+          id: 9,
+          dataFetched: true,
+          agent_last_seen_at: 1000,
+          messages: [daLoja(50, 0, 900)],
+        },
+      ],
+      maisAntigas: [[daLoja(10, 0, 800), daLoja(30, 0, 850)]],
+    });
+    abrir(9);
+    await aberta(9);
     const linha = comMensagemNaTela(10);
     abrir(9, '10');
     await vi.waitFor(() => expect(linha.scrollIntoView).toHaveBeenCalled(), {
