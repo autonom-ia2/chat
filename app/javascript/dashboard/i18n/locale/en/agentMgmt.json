@@ -53,8 +53,8 @@
         "WHATSAPP_API_INBOX": {
           "CREATE": "Create a new WhatsApp API inbox when the agent accepts the invitation",
           "PHONE_LABEL": "New WhatsApp API inbox phone",
-          "PHONE_PLACEHOLDER": "E.g. 5511999999999",
-          "PHONE_ERROR": "Use the format 55 + area code + number, for example 5511999999999."
+          "PHONE_COUNTRY": "Number country",
+          "PHONE_ERROR": "Check the number: choose the country and include the area code."
         },
         "SUBMIT": "Add Agent"
       },

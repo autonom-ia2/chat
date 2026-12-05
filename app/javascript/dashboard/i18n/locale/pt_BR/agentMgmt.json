@@ -53,8 +53,8 @@
         "WHATSAPP_API_INBOX": {
           "CREATE": "Criar uma nova caixa WhatsApp API quando o agente aceitar o convite",
           "PHONE_LABEL": "Telefone da nova caixa WhatsApp API",
-          "PHONE_PLACEHOLDER": "Ex.: 5511999999999",
-          "PHONE_ERROR": "Use o formato 55 + DDD + número, por exemplo 5511999999999."
+          "PHONE_COUNTRY": "País do número",
+          "PHONE_ERROR": "Confira o número: escolha o país e digite com o DDD."
         },
         "SUBMIT": "Adicionar agente"
       },
