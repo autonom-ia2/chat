@@ -143,7 +143,7 @@ class Autonomia::ProductInvitations::AgentInviter
     # #3407: celular ou fixo, do Brasil ou de outro país, pela mesma regra da criação da caixa.
     return if Waha::InboxProvisioner.valid_phone?(whatsapp_api_phone)
 
-    raise Error, 'Telefone invalido. Confira o pais e o DDD, por exemplo +55 11 99999-9999.'
+    raise Error, 'Este número não é válido. Confira o país e o DDD. Celular do Brasil tem o 9 na frente.'
   end
 
   def inbox_ids

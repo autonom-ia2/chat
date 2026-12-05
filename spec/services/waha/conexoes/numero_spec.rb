@@ -6,8 +6,8 @@ describe Waha::Conexoes::Numero do
   end
 
   it 'compara o número do celular com o da caixa, com e sem o nono dígito' do
-    expect(mesmo?('5511900000001@c.us', '5511900000001')).to be(true)
-    expect(mesmo?('551100000001@c.us', '5511900000001')).to be(true)
+    expect(mesmo?('5511987650001@c.us', '5511987650001')).to be(true)
+    expect(mesmo?('551187650001@c.us', '5511987650001')).to be(true)
     expect(mesmo?('5511987654321:12@c.us', '551187654321')).to be(true)
     expect(mesmo?('5511900000002@c.us', '5511900000001')).to be(false)
     expect(mesmo?('5521900000001@c.us', '5511900000001')).to be(false)
@@ -23,6 +23,7 @@ describe Waha::Conexoes::Numero do
     expect(mesmo?('551135551234@c.us', '551135551234')).to be(true)
     expect(mesmo?('5511935551234@c.us', '551135551234')).to be(false)
     expect(mesmo?('5511987654321@c.us', '551135551234')).to be(false)
+    expect(mesmo?('551135551234@c.us', '5511935551234')).to be(false)
   end
 
   it 'o celular do México e da Argentina vem do WhatsApp com um dígito a mais depois do código do país' do

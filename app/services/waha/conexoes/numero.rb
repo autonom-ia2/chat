@@ -1,9 +1,9 @@
 # O celular que leu o QR Code é o da caixa? (#3326) Quem compara é o sistema, nunca a pessoa. O WhatsApp guarda parte dos
 # celulares do Brasil sem o nono dígito, então o mesmo número pode vir com ou sem ele.
 #
-# Desde a #3407 a caixa também pode ser de um fixo ou de outro país. Do celular que conectou, o nono dígito só sai quando a caixa foi
-# gravada como celular antigo, sem ele (começa com 6 a 9; fixo começa com 2 a 5): senão o celular 55 11 9 3555-1234 passaria pelo fixo
-# 55 11 3555-1234, que é outro número. E o WhatsApp guarda o celular do México
+# Desde a #3407 a caixa também pode ser de um fixo ou de outro país. O nono dígito só sai antes de 6 a 9, onde o celular antigo começa
+# (fixo começa com 2 a 5), como em WhatsappHybrid::SameNumberInboxes.canonical: senão o celular 55 11 9 3555-1234 passaria pelo fixo
+# 55 11 3555-1234, que é outro número, nos dois sentidos. E o WhatsApp guarda o celular do México
 # com 1 depois do 52, e o da Argentina com 9 depois do 54, que quem cadastra costuma não digitar.
 module Waha::Conexoes::Numero
   BRASIL = '55'.freeze
@@ -45,7 +45,8 @@ module Waha::Conexoes::Numero
   end
 
   def sem_o_nove(numero)
-    return numero unless numero.start_with?(BRASIL) && numero.length == CELULAR_COM_NOVE && numero[POSICAO_DO_NOVE] == '9'
+    return numero unless numero.start_with?(BRASIL) && numero.length == CELULAR_COM_NOVE && numero[POSICAO_DO_NOVE] == '9' &&
+                         INICIO_DE_CELULAR.include?(numero[POSICAO_DO_NOVE + 1])
 
     numero[0...POSICAO_DO_NOVE] + numero[(POSICAO_DO_NOVE + 1)..]
   end

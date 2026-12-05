@@ -511,7 +511,7 @@ RSpec.describe Waha::InboxProvisioner do
     end
 
     it 'recusa o celular antigo sem o nono dígito, o número sem o código do país, o 0800 e o que não é só dígito' do
-      ['551187654321', '11987654321', '5508001234567', '+5511987654321', 'loja-centro', '', nil].each do |numero|
+      ['551187654321', '551170001234', '11987654321', '5508001234567', '+5511987654321', 'loja-centro', '', nil].each do |numero|
         expect(described_class.valid_phone?(numero)).to be(false), numero.inspect
       end
     end
