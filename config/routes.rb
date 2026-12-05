@@ -1044,6 +1044,7 @@ Rails.application.routes.draw do
               resources :assignments, only: [:create]
               resource :passar_para, only: [:show, :create], controller: 'passar_para'
               resource :pessoas_do_grupo, only: [:show], controller: 'pessoas_do_grupo' # #3329: marcar com @ em grupo do WhatsApp
+              resource :busca, only: [:show], controller: 'busca' # #3408: a lupa da conversa (buscar mensagens)
               resources :labels, only: [:create, :index]
               patch 'labels/alterar', to: 'alterar_etiquetas#update', as: :alterar_etiquetas # fork chat#2202: pôr/tirar uma a uma
               resource :participants, only: [:show, :create, :update, :destroy]

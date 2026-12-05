@@ -256,7 +256,8 @@
     "ROLAGEM": {
       "NAO_LIDAS": "{n} mensagem não lida | {n} mensagens não lidas",
       "NOVAS": "{n} mensagem nova | {n} mensagens novas",
-      "CITADA_NAO_ENCONTRADA": "Não achamos a mensagem citada nesta conversa."
+      "MENSAGEM_NAO_ENCONTRADA": "Essa mensagem não está mais nesta conversa.",
+      "MENSAGEM_SEM_REDE": "Não deu para abrir essa mensagem agora. Toque nela de novo."
     },
     "ALBUM": {
       "ROTULO": "Álbum com {total} fotos e vídeos",
@@ -952,6 +953,40 @@
       "SEGUIR": "Continuar escrevendo",
       "REPETIDO": "{nome} (final {final})",
       "NAO_CARREGOU": "A lista de pessoas não abriu. A mensagem vai, mas sem marcar ninguém. Para tentar de novo, digite {'@'}."
+    },
+    "BUSCA": {
+      "BOTAO": "Buscar mensagens",
+      "TITULO": "Buscar mensagens",
+      "FECHAR": "Fechar a busca",
+      "VOLTAR": "Voltar para a conversa",
+      "CAMPO": "Uma palavra que estava na mensagem",
+      "CAMPO_ARIA": "Buscar mensagens nesta conversa",
+      "LIMPAR": "Limpar a busca",
+      "INICIAL": "Escreva uma palavra. As mensagens desta conversa que têm essa palavra aparecem aqui.",
+      "INICIAL_COM": "Escreva uma palavra. As mensagens com {nome} que têm essa palavra aparecem aqui.",
+      "POUCAS": "Digite mais {n} letra para buscar. | Digite mais {n} letras para buscar.",
+      "BUSCANDO": "Buscando…",
+      "NADA": "Nenhuma mensagem com “{texto}” nesta conversa.",
+      "NADA_DICA": "Confira se a palavra está escrita certinho.",
+      "EM_TODAS": "Buscar em todas as conversas",
+      "SEM_CONEXAO": "Sem internet agora. Quando voltar, a busca continua sozinha.",
+      "ERRO": "Não deu para buscar agora.",
+      "ERRO_DICA": "Toque em Tentar de novo. Se não der, role a conversa para cima para achar a mensagem.",
+      "TENTAR": "Tentar de novo",
+      "CARREGANDO_MAIS": "Carregando mais…",
+      "MAIS_FALHOU": "Não deu para trazer as mensagens mais antigas.",
+      "FIM": "Essas são todas as mensagens com “{texto}”.",
+      "ACHADAS_ARIA": "{n} mensagem encontrada | {n} mensagens encontradas",
+      "DIA_E_HORA": "{dia}, {hora}",
+      "RESULTADO_ARIA": "{quem}, {quando}: {texto}. Ir até a mensagem",
+      "QUEM_ARIA": {
+        "MENSAGEM": "Mensagem de {nome}",
+        "AUDIO": "Áudio de {nome}",
+        "SUA_MENSAGEM": "Sua mensagem",
+        "SEU_AUDIO": "Seu áudio",
+        "NOTA": "Nota interna"
+      },
+      "VOLTAR_AOS_RESULTADOS": "Voltar aos resultados de “{texto}”"
     }
   }
 }

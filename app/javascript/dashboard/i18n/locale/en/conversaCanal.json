@@ -256,7 +256,8 @@
     "ROLAGEM": {
       "NAO_LIDAS": "{n} unread message | {n} unread messages",
       "NOVAS": "{n} new message | {n} new messages",
-      "CITADA_NAO_ENCONTRADA": "We couldn't find the quoted message in this conversation."
+      "MENSAGEM_NAO_ENCONTRADA": "This message is no longer in this conversation.",
+      "MENSAGEM_SEM_REDE": "We couldn't open this message right now. Tap it again."
     },
     "ALBUM": {
       "ROTULO": "Album with {total} photos and videos",
@@ -952,6 +953,40 @@
       "SEGUIR": "Keep writing",
       "REPETIDO": "{nome} (ending {final})",
       "NAO_CARREGOU": "The list of people didn't open. Your message will be sent, but without mentioning anyone. To try again, type {'@'}."
+    },
+    "BUSCA": {
+      "BOTAO": "Search messages",
+      "TITULO": "Search messages",
+      "FECHAR": "Close search",
+      "VOLTAR": "Back to the conversation",
+      "CAMPO": "A word that was in the message",
+      "CAMPO_ARIA": "Search messages in this conversation",
+      "LIMPAR": "Clear search",
+      "INICIAL": "Type a word. Messages in this conversation with that word show up here.",
+      "INICIAL_COM": "Type a word. Messages with {nome} that have that word show up here.",
+      "POUCAS": "Type {n} more letter to search. | Type {n} more letters to search.",
+      "BUSCANDO": "Searching…",
+      "NADA": "No messages with “{texto}” in this conversation.",
+      "NADA_DICA": "Check that the word is spelled right.",
+      "EM_TODAS": "Search all conversations",
+      "SEM_CONEXAO": "No internet right now. The search continues on its own when it's back.",
+      "ERRO": "We couldn't search right now.",
+      "ERRO_DICA": "Tap Try again. If it doesn't work, scroll up the conversation to find the message.",
+      "TENTAR": "Try again",
+      "CARREGANDO_MAIS": "Loading more…",
+      "MAIS_FALHOU": "We couldn't bring the older messages.",
+      "FIM": "These are all the messages with “{texto}”.",
+      "ACHADAS_ARIA": "{n} message found | {n} messages found",
+      "DIA_E_HORA": "{dia}, {hora}",
+      "RESULTADO_ARIA": "{quem}, {quando}: {texto}. Go to the message",
+      "QUEM_ARIA": {
+        "MENSAGEM": "Message from {nome}",
+        "AUDIO": "Audio from {nome}",
+        "SUA_MENSAGEM": "Your message",
+        "SEU_AUDIO": "Your audio",
+        "NOTA": "Private note"
+      },
+      "VOLTAR_AOS_RESULTADOS": "Back to the results for “{texto}”"
     }
   }
 }

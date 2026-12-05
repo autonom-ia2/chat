@@ -433,9 +433,9 @@ const linhaDoInstagram = computed(
     balaoDoInstagram(props) !== null
 );
 // #1702/#2211: a citação ou o link com ?messageId= levou até aqui: a linha fica destacada
-// 3 s em âmbar (só com a pele).
+// 3 s em âmbar. #3408: sem a pele também (a lupa vale em todos os canais).
 const destacadaPelaCitacao = computed(
-  () => !!pele.value && mensagemDestacada.value === props.id
+  () => mensagemDestacada.value === props.id
 );
 // #1702: o aviso de ligação vira o cartão de ligação do app (só com a pele).
 const ligacao = computed(
