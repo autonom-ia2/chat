@@ -1,3 +1,42 @@
+# WAHA 2026.11.1 + patch c2y-rich-6 (autonom-ia2/chat#2411)
+
+Este pacote é só código e build local. Não houve deploy nem contato com os motores de produção. A imagem final depende da base `devlikeapro/waha-plus` 2026.11.1, que ainda não foi baixada.
+
+- **Base do patch:** WAHA tag `2026.11.1` = commit `985aa2de9cadd2eb9320418b669da98ed69fba30`. A 2026.10.1 foi pulada.
+- **Patch:** `waha-2026.11.1-c2y-rich.patch`, 74 arquivos. Passa em `git apply --check` sobre a tag limpa. O sha256 está em `git hash-object`/`shasum` do próprio arquivo e na label `autonomia.patch-sha256` da imagem.
+- **Sem mudança de comportamento para o painel.** É a c2y-rich-5 portada, com:
+  - conflitos resolvidos: o gancho `afterMessageCreated` da 11.1 fica junto dos ganchos c2y em `base.ts` e `message.any.ts`; o SDK do Chatwoot foi renomeado de `@figuro/chatwoot-sdk` para `@devlikeapro/chatwoot-sdk` em 3 arquivos;
+  - **`markAsReadOnPhoneReply` desligado por padrão.** A 11.1 (#2385) liga por padrão em todas as caixas, e a resposta pelo celular marcaria a conversa inteira como lida. O painel decide a leitura (#2202/#2246). A caixa que pedir ainda pode ligar;
+  - **tag de membro fora do texto.** A 10.1 escreve a tag do membro do grupo no cabeçalho do grupo e no eco do celular. O painel lê o cabeçalho sozinho, e a tag chegaria à IA (`C2Y_MEMBER_TAGS = false`).
+- **Overlay:** 55 arquivos de runtime (39 alterados e 16 novos; entra `di/DIContainer.js`), 108 com os `.map`. A tabela "antes/depois" está no script e em `dist-sha256.txt`.
+- **`/api/server/version`:** `autonomia.patch = 'c2y-rich-6'`, mesmas capacidades da c2y-rich-5.
+
+## Validação (M2)
+
+- `tsc --noEmit`: 0 erros nos dois (tag limpa e com patch). `yarn build`: ok.
+- Suíte unit com o patch: **58 suítes, 812 testes, 0 falhas** (2 pulados). Tag limpa: 377 testes, 0 falhas.
+- Testes novos: `di/c2y6.test.ts` (padrão do marca-como-lida) e `consumers/waha/c2y6.tags.test.ts` (handler real com sessão que tem tag).
+- Mutação: o padrão `true` derruba 2 testes; a tag ligada derruba 2 testes.
+
+## Volta: só a imagem NÃO basta
+
+Teste isolado no M2 (sem rede, sessão nunca pareada):
+1. a c2y-rich-5 cria a sessão;
+2. a GOWS 2026.11.1 abre o mesmo volume e migra o `gows.db`;
+3. a c2y-rich-5 recusa a sessão: `failed to migrate database: no migration found for version 10`.
+
+Por isso a volta é sempre a imagem anterior **mais** a cópia fria do volume `/app/.sessions`, feita com o motor parado.
+
+O banco do WAHA (lista de sessões, apps do Chatwoot, mapeamentos e migrations do conector) é `gows/waha.sqlite3`, **dentro do mesmo volume**. A 2026.9.2 e a 2026.11.1 não leem `WAHA_DATABASE_URL` (conferido no `dist` das imagens), então a cópia do volume cobre tudo. Se uma imagem futura passar a ler essa variável, ela abriria um banco vazio, e todas as sessões sumiriam. A troca precisa conferir isso antes.
+
+Num Swarm descartável no M2, troca e volta completas (scale 0, tar + sha256, imagem nova; depois tar do estado novo, restauração e imagem anterior) terminaram com as mesmas sessões e sem erro de migração.
+
+## Não validado
+
+- A imagem final sobre a base Plus 2026.11.1. Falta baixar a base, conferir o passo 1 do script (os 39 originais da base batem com o "antes") e o smoke.
+- A volta com sessão pareada e trocando mensagens na imagem nova (as chaves giram a cada mensagem).
+- Reação, edição, enquete e evento de verdade na 11.1. A suíte cobre o código; não houve aparelho.
+
 # WAHA 2026.9.2 + patch c2y-rich-5 (autonom-ia2/chat#1709, rodada 2)
 
 Este pacote é só código e build local. Não houve deploy, push nem contato com os motores de produção.
