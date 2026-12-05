@@ -5,7 +5,8 @@ RSpec.describe Waha::Conexoes::PedidoDeAjuda do
   include_context 'with motor do whatsapp'
 
   let(:account) { create(:account, name: 'Loja Exemplo') }
-  let(:user) { create(:user, account: account, name: 'Ana Exemplo', email: 'ana@exemplo.test') }
+  # O e-mail mostra o nome que o painel mostra (available_name, que prefere o nome de exibição).
+  let(:user) { create(:user, account: account, name: 'Ana Silva', display_name: 'Ana Exemplo', email: 'ana@exemplo.test') }
   let(:numero) { '5511900000001' }
   let(:configurado) { { WHATSAPP_CONNECTION_HELP_EMAIL: 'equipe@exemplo.test', SMTP_ADDRESS: 'smtp.exemplo.test' } }
 
