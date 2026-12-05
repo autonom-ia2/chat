@@ -46,6 +46,7 @@ class Autonomia::Desempenho::LeituraAutomatica::Candidatas
       JOIN messages m
         ON m.conversation_id = c.id AND m.account_id = :conta AND m.message_type IN (0, 1) AND NOT COALESCE(m.private, FALSE)
        AND m.created_at > COALESCE(l.lida_ate_em, :piso) AND m.created_at <= :corte
+       AND m.additional_attributes ->> 'trazida_id' IS NULL
       WHERE c.account_id = :conta
         AND EXISTS (SELECT 1 FROM messages a WHERE a.conversation_id = c.id AND a.account_id = :conta AND a.message_type = 1
                     AND (#{do_agente}))

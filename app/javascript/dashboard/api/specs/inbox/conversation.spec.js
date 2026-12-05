@@ -57,6 +57,7 @@ describe('#ConversationAPI', () => {
           page: 1,
           labels: [],
           updated_within: 20,
+          fixadas_primeiro: 1,
         },
       });
     });
@@ -258,6 +259,7 @@ describe('#ConversationAPI', () => {
           params: {
             page: payload.page,
             sort_by: payload.sortBy,
+            fixadas_primeiro: 1,
           },
         }
       );

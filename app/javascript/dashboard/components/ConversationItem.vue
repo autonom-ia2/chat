@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref, watch, inject } from 'vue';
+import { computed, inject, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { useStore, useMapGetter } from 'dashboard/composables/store';
 import { frontendURL, conversationUrl } from 'dashboard/helper/URLHelper';
@@ -8,6 +8,7 @@ import ConversationCardExpanded from 'dashboard/components-next/Conversation/Con
 import ContextMenu from 'dashboard/components/ui/ContextMenu.vue';
 import ConversationContextMenu from './widgets/conversation/contextMenu/Index.vue';
 import CardDaConversa from 'dashboard/components-next/Conversation/ListaDeConversas/CardDaConversa.vue';
+import { CHAVE_DAS_FIXADAS } from 'dashboard/components-next/Conversation/ListaDeConversas/fixar/useFixadasNaLista';
 import { useListaNova } from 'dashboard/components-next/Conversation/ListaDeConversas/useListaNova';
 import { useCanOperateConversation } from 'dashboard/composables/useCanOperateConversation';
 import { useFiltrosDoLinkNaCaixa } from 'dashboard/composables/chatlist/useFiltrosDoLinkNaCaixa';
@@ -34,14 +35,22 @@ const assignTeam = inject('assignTeam');
 const assignLabels = inject('assignLabels');
 const removeLabels = inject('removeLabels');
 const updateConversationStatus = inject('updateConversationStatus');
-const toggleContextMenu = inject('toggleContextMenu');
+// Só a lista trava a rolagem com o menu aberto; no resultado da busca não há o que travar.
+const toggleContextMenu = inject('toggleContextMenu', () => {});
 const markAsUnread = inject('markAsUnread');
 const markAsRead = inject('markAsRead');
 const assignPriority = inject('assignPriority');
 const isConversationSelected = inject('isConversationSelected');
 const deleteConversation = inject('deleteConversation');
+// #3363: fixar no topo da lista da própria pessoa. Vale também para quem só lê a conversa.
+const fixadasNaLista = inject(CHAVE_DAS_FIXADAS, null);
+
+const fixada = computed(() =>
+  Boolean(fixadasNaLista?.fixadas.value.has(props.source.id))
+);
 
 // --- Context menu state (shared by both layouts) ---
+const cardRef = ref(null);
 const showContextMenu = ref(false);
 const contextMenu = ref({ x: null, y: null });
 
@@ -56,6 +65,11 @@ watch(
     contextMenu.value = { x: null, y: null };
   }
 );
+
+// A conversa saiu da lista, ou da parte visível, com o menu aberto: a lista volta a rolar.
+onBeforeUnmount(() => {
+  if (showContextMenu.value) toggleContextMenu(false);
+});
 
 const currentChat = useMapGetter('getSelectedChat');
 // #2202: com a chave lista_quem_espera, o item novo da lista (mesmas props e eventos), sempre
@@ -131,12 +145,20 @@ const onExpandedSelect = checked => {
   }
 };
 
+// O foco volta aos pontinhos, se quem fechou o menu não o levou para outro lugar.
+const voltarAosPontinhos = () => {
+  if (document.activeElement === document.body) cardRef.value?.focarOpcoes();
+};
+
+const abrirMenuEm = (x, y) => {
+  toggleContextMenu(true);
+  contextMenu.value = { x, y };
+  showContextMenu.value = true;
+};
+
 const openContextMenu = e => {
   e.preventDefault();
-  toggleContextMenu(true);
-  contextMenu.value.x = e.pageX || e.clientX;
-  contextMenu.value.y = e.pageY || e.clientY;
-  showContextMenu.value = true;
+  abrirMenuEm(e.pageX || e.clientX, e.pageY || e.clientY);
 };
 
 const closeContextMenu = () => {
@@ -144,6 +166,19 @@ const closeContextMenu = () => {
   showContextMenu.value = false;
   contextMenu.value.x = null;
   contextMenu.value.y = null;
+  setTimeout(voltarAosPontinhos);
+};
+
+// Com o menu aberto, os pontinhos fecham.
+const onOpcoes = (x, y) =>
+  showContextMenu.value ? closeContextMenu() : abrirMenuEm(x, y);
+
+const onTrocarFixacao = async () => {
+  closeContextMenu();
+  await fixadasNaLista.trocar(props.source.id);
+  // A conversa mudou de lugar na lista, e o navegador tira o foco de quem muda de lugar.
+  await nextTick();
+  voltarAosPontinhos();
 };
 
 const onUpdateConversation = (status, snoozedUntil) => {
@@ -213,6 +248,7 @@ const onDeleteConversation = () => {
   <!-- #2202: item "Quem está esperando" (chave lista_quem_espera) -->
   <CardDaConversa
     v-else-if="listaNova"
+    ref="cardRef"
     :chat="source"
     :current-contact="currentContact"
     :assignee="assignee"
@@ -222,8 +258,11 @@ const onDeleteConversation = () => {
     :show-assignee="showAssignee"
     :show-inbox-name="showInboxName"
     :selectable="canOperate"
+    :fixada="fixada"
+    :menu-aberto="showContextMenu"
     @click="onCardClick"
     @contextmenu="openContextMenu"
+    @opcoes="onOpcoes"
     @select-conversation="selectConversation"
     @de-select-conversation="deSelectConversation"
   />
@@ -251,6 +290,7 @@ const onDeleteConversation = () => {
     v-if="showContextMenu"
     :x="contextMenu.x"
     :y="contextMenu.y"
+    tela-de-toque
     @close="closeContextMenu"
   >
     <ConversationContextMenu
@@ -262,6 +302,9 @@ const onDeleteConversation = () => {
       :conversation-labels="source.labels"
       :conversation-url="conversationPath"
       :allowed-options="canOperate ? [] : READ_ONLY_MENU"
+      :pode-fixar="listaNova && Boolean(fixadasNaLista)"
+      :fixada="fixada"
+      @trocar-fixacao="onTrocarFixacao"
       @update-conversation="onUpdateConversation"
       @assign-agent="onAssignAgent"
       @assign-label="onAssignLabel"

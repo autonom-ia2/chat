@@ -1626,7 +1626,7 @@ export default {
         </div>
 
         <div v-if="selectedTabKey === 'connection'" class="mx-6 max-w-4xl">
-          <ConnectionPage :inbox="inbox" />
+          <ConnectionPage :key="inbox.id" :inbox="inbox" />
         </div>
         <div v-if="selectedTabKey === 'collaborators'" class="mx-6 max-w-4xl">
           <CollaboratorsPage :inbox="inbox" />

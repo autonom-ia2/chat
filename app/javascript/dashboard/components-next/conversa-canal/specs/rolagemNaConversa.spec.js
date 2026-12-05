@@ -288,13 +288,7 @@ describe('abrir a conversa já indo à mensagem pedida', () => {
       get: () => loja.getters.getSelectedChat || {},
     });
     ctx.$nextTick = nextTick;
-    [
-      'makeMessagesRead',
-      'fetchAllAttachmentsFromCurrentChat',
-      'fetchSuggestions',
-      'fetchParticipantsForReading',
-      'resetReplyEditorHeight',
-    ].forEach(nome => {
+    ['makeMessagesRead', 'aoFicar', 'resetReplyEditorHeight'].forEach(nome => {
       ctx[nome] = vi.fn();
     });
     // Como no MessagesView.mounted: conversa já carregada não espera o aviso de abrir.

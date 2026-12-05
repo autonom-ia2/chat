@@ -47,6 +47,10 @@ import CampoDaBusca from 'dashboard/components-next/Conversation/ListaDeConversa
 import ResultadoDaBusca from 'dashboard/components-next/Conversation/ListaDeConversas/busca/ResultadoDaBusca.vue';
 import { useBuscaDaLista } from 'dashboard/components-next/Conversation/ListaDeConversas/busca/useBuscaDaLista';
 import { useListaNova } from 'dashboard/components-next/Conversation/ListaDeConversas/useListaNova';
+import {
+  fixadasNaFrente,
+  useFixadasNaLista,
+} from 'dashboard/components-next/Conversation/ListaDeConversas/fixar/useFixadasNaLista';
 import FaixaDoWhatsapp from 'dashboard/components-next/conversa-canal/faixa-whatsapp/FaixaDoWhatsapp.vue';
 import {
   FUNNEL_ALL,
@@ -529,6 +533,19 @@ function sortByUnreadStatus(conversations) {
   );
 }
 
+// #3363: as conversas que a pessoa fixou, no topo da lista dela.
+const { fixadas } = useFixadasNaLista({
+  recomecarPaginas: () => {
+    const filtrosAbertos = showAdvancedFilters.value;
+    store.dispatch('invalidateConversationListRequests');
+    store.dispatch('conversationPage/reset');
+    // eslint-disable-next-line no-use-before-define
+    loadMoreConversations();
+    // Pedir a lista fecha o painel de filtros; aqui a pessoa pode estar no meio dele.
+    showAdvancedFilters.value = filtrosAbertos;
+  },
+});
+
 const conversationList = computed(() => {
   let localConversationList = [];
 
@@ -571,7 +588,10 @@ const conversationList = computed(() => {
     localConversationList = sortByUnreadStatus(localConversationList);
   }
 
-  return localConversationList;
+  // O histórico de um contato segue a ordem do tempo, a mesma das setas de anterior e próxima.
+  return appliedContactFilter.value
+    ? localConversationList
+    : fixadasNaFrente(localConversationList, fixadas.value);
 });
 
 const showEndOfListMessage = computed(() => {

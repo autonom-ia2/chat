@@ -26,6 +26,8 @@ const props = defineProps({
   primeiraNaoLida: { type: Number, default: null },
 });
 
+const emit = defineEmits(['descer']);
+
 const { t } = useI18n();
 const raiz = useTemplateRef('raiz');
 const visivel = ref(false);
@@ -37,8 +39,10 @@ const conferir = () => {
   visivel.value = distanciaDoFim(painel) > DISTANCIA_DO_FIM;
 };
 
-const descer = () =>
+const descer = () => {
   painel?.scrollTo({ top: painel.scrollHeight, behavior: 'smooth' });
+  emit('descer');
+};
 
 // A contagem começa na não lida da faixa (ao abrir a conversa) ou depois da última.
 const desde = ref(null);

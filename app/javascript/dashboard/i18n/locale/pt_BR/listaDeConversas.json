@@ -108,6 +108,17 @@
       "PENDENTES": "Nenhuma conversa pendente.",
       "TODOS_OS_STATUS": "Nenhuma conversa nesta aba."
     },
+    "FIXAR": {
+      "FIXAR": "Fixar conversa",
+      "DESAFIXAR": "Desafixar conversa",
+      "FIXADA": "Conversa fixada no topo, só para você.",
+      "DESAFIXADA": "Conversa desafixada. Voltou ao lugar dela.",
+      "ERRO_AO_FIXAR": "Não deu para fixar a conversa. Tente de novo.",
+      "ERRO_AO_DESAFIXAR": "Não deu para desafixar a conversa. Tente de novo.",
+      "SELO": "Fixada",
+      "MENU": "Opções da conversa",
+      "OPCOES": "Opções da conversa com {nome}"
+    },
     "FUNIS": {
       "TODOS": "Todos",
       "ERRO": "Não deu para carregar os funis.",

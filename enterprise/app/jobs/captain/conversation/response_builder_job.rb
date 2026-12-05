@@ -168,7 +168,7 @@ class Captain::Conversation::ResponseBuilderJob < ApplicationJob
     return false if @responding_to_message_id.blank?
 
     Conversation.uncached do
-      @conversation.messages
+      @conversation.messages.sem_importadas
                    .captain_response_triggering
                    .exists?(['messages.id > ?', @responding_to_message_id])
     end

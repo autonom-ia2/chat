@@ -1043,9 +1043,11 @@ Rails.application.routes.draw do
               resource :contact_info_request, only: [:show, :create]
               resources :assignments, only: [:create]
               resource :passar_para, only: [:show, :create], controller: 'passar_para'
+              resource :pessoas_do_grupo, only: [:show], controller: 'pessoas_do_grupo' # #3329: marcar com @ em grupo do WhatsApp
               resources :labels, only: [:create, :index]
               patch 'labels/alterar', to: 'alterar_etiquetas#update', as: :alterar_etiquetas # fork chat#2202: pôr/tirar uma a uma
               resource :participants, only: [:show, :create, :update, :destroy]
+              resource :fixar, only: [:create, :destroy], controller: 'fixar' # fork chat#3363: no topo da lista da pessoa
               resource :direct_uploads, only: [:create]
               resource :draft_messages, only: [:show, :update, :destroy]
               # #2215: o comentário do Instagram de onde a conversa nasceu, e as ações nele.
@@ -1077,6 +1079,8 @@ Rails.application.routes.draw do
 
           # #2211: a busca dentro da lista de conversas (SearchService::BuscaDaLista).
           resource :busca_da_lista, only: [:show], controller: :busca_da_lista
+          # #3363: as conversas que a pessoa fixou no topo da lista.
+          resources :conversas_fixadas, only: [:index]
           resources :search, only: [:index] do
             collection do
               get :conversations
@@ -1403,6 +1407,12 @@ Rails.application.routes.draw do
               get :connection
               get :status
               post :reconnect
+              # #3326: trazer as conversas do período desconectado. As duas últimas são do conector.
+              get :trazida, to: 'waha_trazidas#show'
+              post :trazida, to: 'waha_trazidas#create'
+              post 'trazida/continuar', to: 'waha_trazidas#continuar'
+              post 'trazidas/:id/mensagens', to: 'waha_trazidas_do_conector#mensagens'
+              post 'trazidas/:id/fim', to: 'waha_trazidas_do_conector#fim'
             end
           end
           # #3326: o membro da caixa reconecta o WhatsApp dela.

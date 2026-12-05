@@ -364,6 +364,12 @@ importers:
       prosemirror-model:
         specifier: ^1.22.3
         version: 1.22.3
+      prosemirror-state:
+        specifier: ^1.4.3
+        version: 1.4.3
+      prosemirror-view:
+        specifier: ^1.34.1
+        version: 1.34.1
       rollup-plugin-visualizer:
         specifier: 7.0.1
         version: 7.0.1(rollup@4.59.0)

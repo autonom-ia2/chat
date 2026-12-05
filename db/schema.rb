@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_12_03_150017) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_03_190017) do
   # These extensions should be enabled to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_stat_statements"
@@ -2578,6 +2578,16 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_03_150017) do
     t.datetime "updated_at", null: false
     t.index ["account_id"], name: "index_conversa_canal_remetentes_no_spam_on_account_id"
     t.index ["inbox_id", "email"], name: "index_conversa_canal_remetentes_no_spam_on_inbox_id_and_email", unique: true
+  end
+
+  create_table "conversas_fixadas", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.bigint "user_id", null: false
+    t.bigint "conversation_id", null: false
+    t.datetime "created_at", null: false
+    t.index ["account_id", "user_id"], name: "index_conversas_fixadas_on_account_id_and_user_id"
+    t.index ["conversation_id"], name: "index_conversas_fixadas_on_conversation_id"
+    t.index ["user_id", "conversation_id"], name: "index_conversas_fixadas_on_user_id_and_conversation_id", unique: true
   end
 
   create_table "conversation_audience_batches", force: :cascade do |t|
@@ -5495,6 +5505,37 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_03_150017) do
     t.index ["reconectada_por_id"], name: "index_waha_conexoes_on_reconectada_por_id", where: "(reconectada_por_id IS NOT NULL)"
   end
 
+  create_table "waha_trazidas", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.bigint "inbox_id", null: false
+    t.bigint "user_id"
+    t.integer "situacao", default: 0, null: false
+    t.datetime "periodo_inicio", null: false
+    t.datetime "periodo_fim", null: false
+    t.boolean "com_grupos", default: false, null: false
+    t.datetime "comecar_em", null: false
+    t.datetime "comecou_em"
+    t.datetime "ultimo_sinal_em"
+    t.datetime "terminou_em"
+    t.datetime "chegou_em"
+    t.text "chegou_id"
+    t.integer "trazidas", default: 0, null: false
+    t.integer "ja_existiam", default: 0, null: false
+    t.integer "falharam", default: 0, null: false
+    t.integer "sem_arquivo", default: 0, null: false
+    t.integer "sem_resposta", default: 0, null: false
+    t.string "desfecho"
+    t.string "erro"
+    t.jsonb "conversas", default: {}, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id"], name: "index_waha_trazidas_on_account_id"
+    t.index ["inbox_id"], name: "index_waha_trazidas_on_inbox_id"
+    t.index ["inbox_id"], name: "index_waha_trazidas_on_inbox_id_ativa", unique: true, where: "(situacao = ANY (ARRAY[0, 1]))"
+    t.index ["situacao"], name: "index_waha_trazidas_uma_por_vez", unique: true, where: "(situacao = 1)"
+    t.index ["user_id"], name: "index_waha_trazidas_on_user_id", where: "(user_id IS NOT NULL)"
+  end
+
   create_table "webhooks", force: :cascade do |t|
     t.integer "account_id"
     t.integer "inbox_id"
@@ -5916,6 +5957,9 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_03_150017) do
   add_foreign_key "conversa_canal_pastas_do_email", "conversations", on_delete: :cascade
   add_foreign_key "conversa_canal_remetentes_no_spam", "accounts", on_delete: :cascade
   add_foreign_key "conversa_canal_remetentes_no_spam", "inboxes", on_delete: :cascade
+  add_foreign_key "conversas_fixadas", "accounts", on_delete: :cascade
+  add_foreign_key "conversas_fixadas", "conversations", on_delete: :cascade
+  add_foreign_key "conversas_fixadas", "users", on_delete: :cascade
   add_foreign_key "conversation_audience_batches", "conversation_audience_searches", column: "search_id", on_delete: :cascade
   add_foreign_key "conversation_audience_people", "contacts", on_delete: :cascade
   add_foreign_key "conversation_audience_people", "conversation_audience_searches", column: "search_id", on_delete: :cascade
@@ -6162,6 +6206,9 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_03_150017) do
   add_foreign_key "waha_conexoes", "accounts", on_delete: :cascade
   add_foreign_key "waha_conexoes", "inboxes", on_delete: :cascade
   add_foreign_key "waha_conexoes", "users", column: "reconectada_por_id", on_delete: :nullify
+  add_foreign_key "waha_trazidas", "accounts", on_delete: :cascade
+  add_foreign_key "waha_trazidas", "inboxes", on_delete: :cascade
+  add_foreign_key "waha_trazidas", "users", on_delete: :nullify
   add_foreign_key "whatsapp_api_campaign_recipients", "accounts"
   add_foreign_key "whatsapp_api_campaign_recipients", "contacts", on_delete: :cascade
   add_foreign_key "whatsapp_api_campaign_recipients", "conversations", on_delete: :cascade

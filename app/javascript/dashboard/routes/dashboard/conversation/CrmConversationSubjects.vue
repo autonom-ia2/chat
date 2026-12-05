@@ -2,12 +2,14 @@
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useAlert } from 'dashboard/composables';
+import { useAoFicar } from 'dashboard/composables/useAoFicar';
 import NextButton from 'dashboard/components-next/button/Button.vue';
 import CrmKanbanAPI from 'dashboard/api/crmKanban';
 import {
   CLOSED_STATUSES,
   cardStatusLabel,
 } from 'dashboard/routes/dashboard/crm/helpers/cardOutcome';
+import { lerAssuntosDaConversa } from 'dashboard/routes/dashboard/crm/composables/lerAssuntosDaConversa';
 import {
   crmSubjectsChange,
   notifyCrmSubjectsChanged,
@@ -46,7 +48,7 @@ const fetchSubjects = async () => {
   isLoading.value = true;
   hasError.value = false;
   try {
-    const { data } = await CrmKanbanAPI.getConversationSubjects(requestedFor);
+    const { data } = await lerAssuntosDaConversa(requestedFor);
     if (requestId !== lastRequest) return;
     subjects.value = data?.payload || [];
     suggestion.value = data?.suggestion || null;
@@ -163,12 +165,17 @@ watch(
   }
 );
 
+const aoFicar = useAoFicar();
 watch(
   () => props.conversationId,
   () => {
+    // A resposta da conversa de antes não vale mais, mesmo que o pedido desta ainda espere.
+    lastRequest += 1;
     subjects.value = [];
     suggestion.value = null;
-    fetchSubjects();
+    hasError.value = false;
+    isLoading.value = Boolean(props.conversationId);
+    aoFicar(fetchSubjects);
   },
   { immediate: true }
 );

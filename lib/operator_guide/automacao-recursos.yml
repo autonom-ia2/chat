@@ -830,6 +830,8 @@ fora:
       - contacts/contact_inboxes
       - contact_inboxes
       - conversations/passar_para
+      # #3363: a conversa fixada arruma a lista de uma pessoa só; automação não tem lista.
+      - conversations/fixar
       - conversa_canal/pastas_do_email
       - autonomia/prospecting/audiences
       - autonomia/prospecting/lead_audiences
