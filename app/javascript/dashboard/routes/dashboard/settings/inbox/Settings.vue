@@ -585,9 +585,11 @@ export default {
         const { data } = await WhatsappHybridAPI.show(this.inbox.id);
         this.hybridAvailable = Boolean(data.available);
       } catch (error) {
-        // Liberado para a caixa, e o servidor do WhatsApp não respondeu: a aba continua, e ela mesma diz que não abriu (#3388).
-        this.hybridAvailable =
-          error?.response?.data?.error === 'engine_unavailable';
+        // Só some quando o servidor diz que a caixa não tem o recurso ou que a pessoa não pode mexer nele (#3407). Qualquer outro
+        // erro, o servidor do WhatsApp sem resposta inclusive (#3388), mantém a aba: ela mesma diz que não abriu e tenta de novo.
+        this.hybridAvailable = ![401, 403, 404].includes(
+          error?.response?.status
+        );
       }
     },
     openWhatsAppManualMigrationDialog() {

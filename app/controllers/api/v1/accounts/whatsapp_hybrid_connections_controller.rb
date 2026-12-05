@@ -22,7 +22,7 @@ class Api::V1::Accounts::WhatsappHybridConnectionsController < Api::V1::Accounts
     manager = WhatsappHybrid::SessionManager.connect!(inbox: @inbox)
     render json: payload(manager.connection, qr_code: manager.qr)
   rescue Waha::Client::Error => e
-    render_engine_error('connect_failed', e)
+    render_engine_error('connect_failed', e, esperar: true)
   end
 
   def update
@@ -44,7 +44,7 @@ class Api::V1::Accounts::WhatsappHybridConnectionsController < Api::V1::Accounts
     # Conexão pausada religando (#1487): nada foi desfeito; a próxima tentativa encontra a sessão de pé.
     render json: { error: 'waking' }, status: :unprocessable_entity
   rescue Waha::Client::Error => e
-    render_engine_error('reconnect_failed', e)
+    render_engine_error('reconnect_failed', e, esperar: true)
   end
 
   # Pausar sem desvincular o aparelho (#1487): enquanto pausada, tudo sai pela oficial.
@@ -61,7 +61,7 @@ class Api::V1::Accounts::WhatsappHybridConnectionsController < Api::V1::Accounts
     pause.resume!
     render json: payload(@connection, qr_code: pause.qr)
   rescue Waha::Client::Error, WhatsappHybrid::Pause::Busy => e
-    render_engine_error('resume_failed', e)
+    render_engine_error('resume_failed', e, esperar: true)
   end
 
   def destroy
@@ -157,8 +157,13 @@ class Api::V1::Accounts::WhatsappHybridConnectionsController < Api::V1::Accounts
     { status: current['status'], used: current['used'], total: current['total'], cycle_end: current['cycle_end'] }
   end
 
-  def render_engine_error(code, error)
+  # esperar: conectar, reconectar e retomar com o motor sem resposta (#3407). A aba espera ele voltar e refaz sozinha o pedido.
+  def render_engine_error(code, error, esperar: false)
     Rails.logger.error("[whatsapp_hybrid] #{code} inbox=#{@inbox.id}: #{error.message.to_s[0, 200]}")
+    return render json: { error: 'engine_unavailable' }, status: :service_unavailable if esperar && sem_resposta?(error)
+
     render json: { error: code }, status: :unprocessable_entity
   end
+
+  def sem_resposta?(error) = Waha::Conexoes::SemResposta.sem_resposta?(error)
 end

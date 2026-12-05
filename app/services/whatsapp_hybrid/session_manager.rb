@@ -35,16 +35,18 @@ class WhatsappHybrid::SessionManager
   attr_reader :connection
 
   # Pausada (#1487): nunca cria nem religa a sessão; só o "Retomar" faz isso.
+  # Motor sem resposta levanta Waha::Client::Error (#3407): criar por cima de uma sessão que só não respondeu falharia, e
+  # gravar "desconectado" pararia o roteamento. A aba espera o motor voltar e pede de novo.
   def ensure_session!
-    return refresh! if connection.paused?
+    return refresh!(remote: remote!) if connection.paused?
 
-    remote = fetch_remote
+    remote = remote!
     if remote.blank?
       create_remote_session!
     elsif remote['status'] == 'STOPPED'
       @client.start_session(connection.session_name)
     end
-    refresh!
+    refresh!(remote: remote!)
   end
 
   # Consulta o motor e grava estado + número conectado. Retorna o estado público.
@@ -91,12 +93,11 @@ class WhatsappHybrid::SessionManager
     status == 'connected' ? clear_down_alert! : schedule_down_alert!(was_connected)
   end
 
-  # A sessão como o motor a vê ({} quando não existe ou o motor não respondeu).
-  def fetch_remote
-    @client.get_session(connection.session_name) || {}
-  rescue Waha::Client::Error
-    {}
-  end
+  # A sessão como o motor a vê ({} quando não existe ou o motor não respondeu): é a leitura do envio.
+  def fetch_remote = WhatsappHybrid::SessaoNoMotor.ler(@client, connection.session_name)
+
+  # {} só quando o motor diz que a sessão não existe. Sem resposta, levanta Waha::Client::Error.
+  def remote! = WhatsappHybrid::SessaoNoMotor.ler!(@client, connection.session_name)
 
   def qr
     return if connection.status != 'awaiting_scan' || connection.paused?
@@ -113,8 +114,8 @@ class WhatsappHybrid::SessionManager
   def reconnect!
     # Pedir novo QR é decisão de religar: desfaz a pausa, com a sessão no ar antes do logout (WakeSession).
     WhatsappHybrid::WakeSession.unpause!(@client, connection)
-    # Sessão apagada no motor (reinício, limpeza): recria em vez de falhar.
-    return ensure_session! if fetch_remote.blank?
+    # Sessão apagada no motor (reinício, limpeza): recria em vez de falhar. Motor sem resposta levanta (#3407).
+    return ensure_session! if remote!.blank?
 
     begin
       @client.logout_session(connection.session_name)
@@ -122,6 +123,7 @@ class WhatsappHybrid::SessionManager
       @client.restart_session(connection.session_name)
     end
     sync_on_reconnect
+    # Depois do logout o pedido já foi feito: a leitura sem resposta não o desfaz, e a aba confere o estado na próxima consulta.
     @client.start_session(connection.session_name) if fetch_remote['status'] == 'STOPPED'
     connection.update!(status: 'connecting', connected_phone: nil)
   end
