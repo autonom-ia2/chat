@@ -226,20 +226,34 @@ describe Waha::Conexoes::Conferencia do
   end
 
   it 'a sessão que some do motor depois de vista conectada é queda, com aviso, como as outras (#3407)' do
+    caixa_waha(account, numero: '5511900000002')
     conferir!
     motor.apagar!(numero)
-    2.times { dez_minutos_depois }
+    dez_minutos_depois
+    expect(aberta(caixa)).to have_attributes(caiu_em: Time.current, confirmada_em: nil)
 
+    dez_minutos_depois
     expect(aberta(caixa)).to have_attributes(confirmada_em: Time.current, avisada_em: Time.current)
     expect(avisos.map(&:user)).to contain_exactly(admin, membro)
   end
 
-  it 'muitas sessões sumindo juntas contam como queda do servidor, sem aviso (#3407)' do
-    outras = (2..4).map { |fim| caixa_waha(account, numero: "551190000000#{fim}") }
+  it 'a caixa antiga cuja sessão já tinha sumido avisa já, com a data da última vez que foi vista conectada (#3407)' do
+    caixa_waha(account, numero: '5511900000002')
+    Waha::Conexao.create!(account: account, inbox: caixa, conectada_em: 3.weeks.ago)
+    motor.apagar!(numero)
     conferir!
-    [caixa, *outras].each { |inbox| motor.apagar!(inbox.channel.additional_attributes['session']) }
+
+    expect(aberta(caixa)).to have_attributes(desde: 3.weeks.ago, confirmada_em: Time.current, avisada_em: Time.current)
+    expect(avisos.map(&:user)).to contain_exactly(admin, membro)
+  end
+
+  it 'três sessões sumindo juntas são o servidor, mesmo com a maioria conectada, e ninguém é avisado (#3407)' do
+    outras = (2..8).map { |fim| caixa_waha(account, numero: "551190000000#{fim}") }
+    conferir!
+    [caixa, *outras.first(2)].each { |inbox| motor.apagar!(inbox.channel.additional_attributes['session']) }
     2.times { dez_minutos_depois }
 
+    expect(aberta(caixa)).to have_attributes(caiu_em: be_present, confirmada_em: nil)
     expect([avisos.count, emails.size]).to eq([0, 0])
   end
 

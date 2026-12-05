@@ -9,7 +9,8 @@
 # está fora há mais de uma hora não conta mais como reinício: para quem atende, é queda.
 #
 # Sessão que não está na lista do motor (#3407): é caixa fora, como as outras. Quem já foi vista conectada ganha o aviso da queda, e o
-# botão da tela refaz a sessão (#3390). Muitas sumindo juntas contam para a queda do servidor.
+# botão da tela refaz a sessão (#3390). Sessão não some sozinha em grupo: três ou mais sumindo juntas é o servidor (lista pela
+# metade), seja qual for a proporção.
 class Waha::Conexoes::Conferencia
   CONECTADA = Waha::Conexoes::Reconexao::CONECTADA
   QUEDA_GERAL = 'waha:conexoes:queda_geral'.freeze
@@ -65,6 +66,8 @@ class Waha::Conexoes::Conferencia
   def queda_geral?(todas)
     estavam = todas.select { |inbox| conectada_ha_pouco?(inbox.waha_conexao_aberta) }.uniq { |inbox| sessao_da(inbox) }
     fora = estavam.reject { |inbox| conectada?(inbox) }
+    return true if fora.count { |inbox| !sessoes.key?(sessao_da(inbox)) } >= MINIMO_DA_QUEDA_GERAL
+
     fora.size >= MINIMO_DA_QUEDA_GERAL && fora.size * 2 > estavam.size
   end
 
@@ -103,14 +106,26 @@ class Waha::Conexoes::Conferencia
 
       conexao.fora!(segurar: segurando)
     elsif conectada?(inbox)
-      Waha::Conexoes::NumeroTrocado.registrar!(inbox.id, sessoes[sessao_da(inbox)]['me'], sessao_da(inbox))
+      numero_trocado!(inbox)
       conexao.conectada!
     else
-      conexao.fora!(segurar: segurando)
+      conexao.fora!(segurar: segurando, desde: caiu_desde(inbox, conexao))
     end
     Waha::Conexoes::Aviso.new(conexao).enviar_se_for_hora! unless segurando
   rescue StandardError => e
     Rails.logger.error("[waha][conferencia] falhou inbox=#{inbox.id}: #{e.class}")
+  end
+
+  def numero_trocado!(inbox)
+    Waha::Conexoes::NumeroTrocado.registrar!(inbox.id, sessoes[sessao_da(inbox)]['me'], sessao_da(inbox))
+  end
+
+  # A queda começa agora. A exceção é a sessão que sumiu do motor sem ninguém ver (as caixas de antes do #3407, que a
+  # conferência pulava): caiu depois da última vez que foi vista conectada. Ela não volta sozinha, então a queda já sai
+  # confirmada, com a data certa no aviso.
+  def caiu_desde(inbox, conexao)
+    antiga = conexao.conectada_em&.<(Waha::Conexao::DUAS_CONFERENCIAS.ago)
+    antiga && !sessoes.key?(sessao_da(inbox)) ? conexao.conectada_em : Time.current
   end
 
   # O conector só volta com o celular certo conectado. Motor ou painel sem resposta: fica para a próxima conferência.
