@@ -935,4 +935,101 @@ describe('ConnectionPage (WhatsApp via QR)', () => {
       );
     });
   });
+  // #3407 frente D: só a nossa equipe libera o número, e o sistema a avisa por e-mail.
+  describe('#3407 frente D: pedir ajuda à equipe', () => {
+    const bloqueada = (reason, extra = {}) => ({
+      status: 'blocked',
+      phone: null,
+      qr: null,
+      reason,
+      ...extra,
+    });
+    const apiCom = (data, requestHelp = vi.fn()) => ({
+      connection: vi.fn().mockResolvedValue({ data }),
+      reconnect: vi.fn().mockResolvedValue({ data: {} }),
+      requestCode: vi.fn(),
+      requestHelp,
+    });
+    const pedirAjuda = async wrapper => {
+      await wrapper
+        .findAll('button')
+        .find(b => b.text() === `${TELA}.PEDIR_AJUDA`)
+        .trigger('click');
+      await flushPromises();
+    };
+
+    it('avisa a equipe uma vez, diz que não precisa fazer mais nada e continua conferindo até o número ser liberado', async () => {
+      const api = apiCom(
+        bloqueada('outside'),
+        vi.fn().mockResolvedValue({ data: { status: 'sent' } })
+      );
+      const wrapper = mountPage({ api });
+      await flushPromises();
+
+      await pedirAjuda(wrapper);
+      expect(api.requestHelp).toHaveBeenCalledWith(7, 'outside');
+      expect(wrapper.get('[data-ajuda="sent"]').text()).toBe(
+        `${TELA}.AJUDA_AVISADA`
+      );
+      expect(wrapper.text()).not.toContain(`${TELA}.PEDIR_AJUDA`);
+
+      api.connection.mockResolvedValue({
+        data: { status: 'awaiting_scan', phone: '', qr: 'code-1' },
+      });
+      await vi.advanceTimersByTimeAsync(SLOW_POLL);
+      expect(wrapper.find('img').attributes('src')).toContain('code-1');
+    });
+
+    it('tela reaberta depois do aviso: diz que a equipe já sabe, sem mandar outro', async () => {
+      const api = apiCom(bloqueada('other_account', { help_sent: true }));
+      const wrapper = mountPage({ api });
+      await flushPromises();
+
+      expect(wrapper.find('[data-ajuda="sent"]').exists()).toBe(true);
+      expect(wrapper.text()).toContain(`${TELA}.JA_APAGUEI`);
+      expect(wrapper.text()).not.toContain(`${TELA}.PEDIR_AJUDA`);
+      expect(api.requestHelp).not.toHaveBeenCalled();
+    });
+
+    it('o envio falhou: diz, e tocar de novo tenta outra vez', async () => {
+      const api = apiCom(
+        bloqueada('other_account'),
+        vi.fn().mockRejectedValue({ response: { status: 503 } })
+      );
+      const wrapper = mountPage({ api });
+      await flushPromises();
+
+      await pedirAjuda(wrapper);
+      expect(wrapper.get('[data-ajuda="failed"]').text()).toBe(
+        `${TELA}.AJUDA_FALHOU`
+      );
+      await pedirAjuda(wrapper);
+      expect(api.requestHelp).toHaveBeenCalledTimes(2);
+    });
+
+    it('sem o endereço da equipe nesta instalação, ou na tela do convite: abre a Central de Ajuda', async () => {
+      const api = apiCom(
+        bloqueada('outside'),
+        vi.fn().mockResolvedValue({ data: { status: 'not_configured' } })
+      );
+      const wrapper = mountPage({ api });
+      await flushPromises();
+      await pedirAjuda(wrapper);
+      expect(push).toHaveBeenCalledWith({
+        name: 'central_de_ajuda',
+        params: { accountId: '1' },
+      });
+
+      push.mockClear();
+      const convite = apiCom(bloqueada('outside'));
+      delete convite.requestHelp;
+      const outra = mountPage({ api: convite });
+      await flushPromises();
+      await pedirAjuda(outra);
+      expect(push).toHaveBeenCalledWith({
+        name: 'central_de_ajuda',
+        params: { accountId: '1' },
+      });
+    });
+  });
 });

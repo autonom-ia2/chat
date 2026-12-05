@@ -3,14 +3,17 @@ import { createI18n } from 'vue-i18n';
 import { useAlert } from 'dashboard/composables';
 import WhatsappApi from '../WhatsappApi.vue';
 
-const { create, replace, push, dispatch } = vi.hoisted(() => ({
+const { create, creationHelp, replace, push, dispatch } = vi.hoisted(() => ({
   create: vi.fn(),
+  creationHelp: vi.fn(),
   replace: vi.fn(),
   push: vi.fn(),
   dispatch: vi.fn(),
 }));
 
-vi.mock('dashboard/api/wahaInbox', () => ({ default: { create } }));
+vi.mock('dashboard/api/wahaInbox', () => ({
+  default: { create, creationHelp },
+}));
 vi.mock('dashboard/composables', () => ({ useAlert: vi.fn() }));
 vi.mock('dashboard/composables/store', () => ({
   useStore: () => ({ dispatch }),
@@ -43,6 +46,7 @@ beforeEach(() => {
   create.mockReset().mockResolvedValue({ data: { id: 9, name: 'Vendas' } });
   replace.mockReset();
   push.mockReset();
+  creationHelp.mockReset();
 });
 afterEach(() => wrapper?.unmount());
 
@@ -132,11 +136,39 @@ describe('WhatsappApi: número em uso', () => {
     expect(useAlert).not.toHaveBeenCalledWith(expect.stringContaining(code));
     expect(emUso().attributes('data-em-uso')).toBe(caso);
     expect(emUso().text()).toContain(`IN_USE.${titulo}`);
+    creationHelp.mockResolvedValue({ data: { status: 'not_configured' } });
     await botao('IN_USE.HELP').trigger('click');
+    await flushPromises();
+    expect(creationHelp).toHaveBeenCalledWith({
+      phone: '+5511987654321',
+      reason: caso,
+    });
     expect(push).toHaveBeenCalledWith({
       name: 'central_de_ajuda',
       params: { accountId: 1 },
     });
+  });
+
+  it('pedir ajuda avisa a equipe e diz que a resposta chega no e-mail; se falhar, deixa tentar de novo', async () => {
+    create.mockRejectedValue({
+      response: { data: { error: 'phone_in_another_account' } },
+    });
+    creationHelp.mockRejectedValueOnce({ response: { status: 503 } });
+    await tentar();
+
+    await botao('IN_USE.HELP').trigger('click');
+    await flushPromises();
+    expect(wrapper.get('[data-ajuda="failed"]').text()).toContain(
+      'IN_USE.HELP_FAILED'
+    );
+
+    creationHelp.mockResolvedValue({ data: { status: 'sent' } });
+    await botao('IN_USE.HELP').trigger('click');
+    await flushPromises();
+    expect(wrapper.get('[data-ajuda="sent"]').text()).toContain(
+      'IN_USE.HELP_SENT'
+    );
+    expect(botao('IN_USE.HELP')).toBeUndefined();
   });
 
   it('usar outro número: o aviso sai e o campo do número volta a ser o foco', async () => {

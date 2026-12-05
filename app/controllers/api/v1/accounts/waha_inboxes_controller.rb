@@ -33,8 +33,8 @@ class Api::V1::Accounts::WahaInboxesController < Api::V1::Accounts::BaseControll
   # #3407 frente D: "Pedir ajuda" na criação, com o número numa caixa de outra conta ou em outro sistema. Ainda não há caixa.
   def creation_help
     authorize ::Inbox, :create?
-    render_help(Waha::Conexoes::PedidoDeAjuda.new(account: Current.account, user: current_user, caso: permitted_help_params[:reason],
-                                                  numero: permitted_help_params[:phone]))
+    dados = params.permit(:phone, :reason)
+    render_help(Waha::Conexoes::PedidoDeAjuda.new(account: Current.account, user: current_user, caso: dados[:reason], numero: dados[:phone]))
   end
 
   # Saúde + QR. Não retorna nenhum termo interno do motor.
@@ -59,8 +59,8 @@ class Api::V1::Accounts::WahaInboxesController < Api::V1::Accounts::BaseControll
 
   # #3407 frente D: "Pedir ajuda" na tela de conexão. O número é o da caixa.
   def help
-    render_help(Waha::Conexoes::PedidoDeAjuda.new(account: Current.account, user: current_user, caso: permitted_help_params[:reason],
-                                                  numero: waha_session, inbox: @inbox))
+    caso = params.permit(:reason)[:reason]
+    render_help(Waha::Conexoes::PedidoDeAjuda.new(account: Current.account, user: current_user, caso: caso, numero: waha_session, inbox: @inbox))
   end
 
   # Só o estado da conexão (#1941, item 5), para a faixa da lista da caixa: quem vê a caixa vê se ela está conectada.
@@ -146,10 +146,6 @@ class Api::V1::Accounts::WahaInboxesController < Api::V1::Accounts::BaseControll
 
   def permitted_create_params
     params.permit(:phone, :name, :ai_agent)
-  end
-
-  def permitted_help_params
-    params.permit(:phone, :reason)
   end
 
   # `sent` e `already_sent`: a equipe foi avisada. `not_configured`: a tela abre a Central de Ajuda. A falha deixa tentar de novo.
