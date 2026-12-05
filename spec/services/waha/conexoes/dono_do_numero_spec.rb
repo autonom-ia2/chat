@@ -21,7 +21,15 @@ RSpec.describe Waha::Conexoes::DonoDoNumero do
   end
 
   it 'sobra: só conectores deste painel de caixas que não existem mais, de qualquer conta' do
-    expect(dono.dono([conector(account_id: 0)]).caso).to eq(:sobra)
+    morto = conector(account_id: 0).deep_merge('config' => { 'inboxIdentifier' => 'apagada' })
+    expect(dono.dono([morto]).caso).to eq(:sobra)
+  end
+
+  it 'conector que não diz de qual caixa é, ou cuja conta não bate com a da caixa, nunca é sobra' do
+    expect(dono.dono([conector(account_id: 0)]).caso).to eq(:fora)
+
+    viva = caixa(create(:account))
+    expect(dono.dono([conector(inbox: viva, account_id: 0)]).caso).to eq(:fora)
   end
 
   it 'esta conta: diz qual é a outra caixa viva, e a caixa que pergunta não conta' do

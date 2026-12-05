@@ -4,12 +4,17 @@
 module Waha::InboxProvisioner::NumeroEmUso
   module_function
 
+  # Diz se a sessão precisa nascer de novo: a sobra de outra conta não traz o WhatsApp logado dela para esta conta.
   def conferir!(apps, phone:, account:, inbox:, config:)
-    return if Waha::InboxProvisioner::SessionApps.ours?(apps, account: account, config: config)
+    return false if Waha::InboxProvisioner::SessionApps.ours?(apps, account: account, config: config)
 
     dono = Waha::Conexoes::DonoDoNumero.new(phone, account: account, config: config).dono(apps, menos: inbox)
-    return if dono.caso == :sobra
+    return de_outra_conta?(apps, account) if dono.caso == :sobra
 
     raise Waha::InboxProvisioner::Error, dono.caso == :outra_conta ? 'phone_in_another_account' : 'phone_in_use_outside'
+  end
+
+  def de_outra_conta?(apps, account)
+    Array(apps).any? { |app| app['app'] == 'chatwoot' && app['config'].to_h['accountId'].to_s != account.id.to_s }
   end
 end

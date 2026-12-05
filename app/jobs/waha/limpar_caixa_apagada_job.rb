@@ -6,7 +6,13 @@ class Waha::LimparCaixaApagadaJob < ApplicationJob
   queue_as :low
   retry_on Waha::Client::Error, wait: :polynomially_longer, attempts: 10
 
+  # A caixa que continua existindo (o apagar voltou atrás) não perde nada. Sob a trava do número: uma caixa nova que pegue o
+  # número no meio da limpeza espera, e a limpeza vê que a sessão é dela.
   def perform(account_id, identifier, atributos)
-    Channel::Api.new(account_id: account_id, identifier: identifier, additional_attributes: atributos).limpar_waha!(Waha::Client.new)
+    return if Channel::Api.exists?(identifier: identifier)
+
+    Waha::InboxProvisioner::TravaDoNumero.new(atributos.to_h['session']).segurar do
+      Channel::Api.new(account_id: account_id, identifier: identifier, additional_attributes: atributos).limpar_waha!(Waha::Client.new)
+    end
   end
 end

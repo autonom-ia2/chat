@@ -410,17 +410,26 @@ RSpec.describe 'WAHA inboxes API', type: :request do
     end
 
     # #3407 frente D: a sobra é reaproveitada sozinha. De pé, ela parecia conectada sem levar mensagem a lugar nenhum.
-    it 'a sessão só tem o conector de uma caixa que não existe mais: a caixa toma o lugar dela e o QR Code aparece' do
+    it 'a sessão só tem o conector de uma caixa apagada desta conta: ao abrir a tela, a caixa toma o lugar dela, com o mesmo login' do
+      caixa
+      motor.apps["app_#{numero}"]['config'].merge!('inboxId' => 0, 'inboxIdentifier' => 'apagada')
+
+      expect(connection).to include('status' => 'connected')
+      conectores = motor.apps.values.select { |app| app['session'] == numero && app['app'] == 'chatwoot' }
+      expect(conectores.map { |app| app.dig('config', 'inboxIdentifier') }).to eq([caixa.channel.identifier])
+      expect(motor.chamadas).not_to include(:delete_session, :create_session)
+    end
+
+    it 'a sessão só tem o conector de uma caixa apagada de outra conta: nasce de novo, sem o WhatsApp logado nela, e o QR Code aparece' do
       caixa
       motor.apps["app_#{numero}"]['config'].merge!('accountId' => 0, 'inboxId' => 0, 'inboxIdentifier' => 'apagada')
-      motor.mudar!(numero, 'STOPPED', login: nil)
 
       post "#{base}/reconnect", headers: admin.create_new_auth_token, as: :json
 
       expect(response).to have_http_status(:success)
+      expect(motor.chamadas).to include(:delete_session, :create_session)
       conectores = motor.apps.values.select { |app| app['session'] == numero && app['app'] == 'chatwoot' }
       expect(conectores.map { |app| app.dig('config', 'inboxIdentifier') }).to eq([caixa.channel.identifier])
-      expect(motor.chamadas).not_to include(:create_session)
       expect(connection).to include('status' => 'awaiting_scan', 'qr' => "qr-de-#{numero}")
     end
 

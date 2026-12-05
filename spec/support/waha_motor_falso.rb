@@ -82,6 +82,12 @@ class WahaMotorFalso
     ligar(sessao) unless status(sessao) == 'STOPPED'
   end
 
+  def delete_session(sessao)
+    chamar(:delete_session)
+    exigir!(sessao)
+    apagar!(sessao)
+  end
+
   def qr_value(sessao)
     chamar(:qr_value)
     { 'value' => "qr-de-#{sessao}" }

@@ -147,7 +147,7 @@ module Waha
     def provision_remote(inbox, keep_inbox: false)
       app_ids = inbox.channel.additional_attributes.to_h.values_at('app_id', 'phone_numbers_app_id')
       remote = existing_session
-      NumeroEmUso.conferir!(@client.list_apps(@phone), phone: @phone, account: @account, inbox: inbox, config: @config) if remote
+      @sem_login = remote && NumeroEmUso.conferir!(@client.list_apps(@phone), phone: @phone, account: @account, inbox: inbox, config: @config)
 
       @proxy.take
       setup_session(remote, SessionApps.for(inbox: inbox, account: @account, token: @api_access_token, config: @config))
@@ -172,10 +172,18 @@ module Waha
       ignore = GruposDaConta.ignore_da_sessao(@account, @config.session_ignore)
       config = { ignore: ignore, proxy: @proxy.proxy&.to_session_config || remote&.dig('config', 'proxy') }.compact
       return create_session(config, apps) unless remote
+      return recriar_session(config, apps) if @sem_login
 
       @remote_state = :reused
       @client.update_session(@phone, config: config, apps: apps)
       @client.start_session(@phone) if START_AGAIN_STATUSES.include?(remote['status'])
+    end
+
+    # A sobra de outra conta (#3407 frente D) sai inteira, com o WhatsApp que estava logado nela: a sessão nasce de novo, e quem
+    # conecta lê o QR Code com o celular do número. As mensagens daquela conta nunca chegam a esta.
+    def recriar_session(config, apps)
+      @client.delete_session(@phone)
+      create_session(config, apps)
     end
 
     # Um 500 também pode vir depois de criar a sessão, se a instalação do conector falhar. Nesse caso ela precisa
