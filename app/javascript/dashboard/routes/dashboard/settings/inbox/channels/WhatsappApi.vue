@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed } from 'vue';
+import { ref, computed, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
 import { useStore } from 'dashboard/composables/store';
@@ -10,6 +10,7 @@ import WahaInboxAPI from 'dashboard/api/wahaInbox';
 import PageHeader from '../../SettingsSubPageHeader.vue';
 import NextButton from 'dashboard/components-next/button/Button.vue';
 import CampoDeTelefone from 'dashboard/components-next/conversa-canal/mais/CampoDeTelefone.vue';
+import { telefoneLegivel } from 'dashboard/components-next/conversa-canal/mais/telefoneDoPais';
 
 const { t } = useI18n();
 const router = useRouter();
@@ -30,6 +31,28 @@ const rules = computed(() => ({
   channelName: isAiAgent.value ? {} : { required },
 }));
 const v$ = useVuelidate(rules, { channelName });
+// #3407 frente D: o número já está em uso. Em vez de um aviso que some, a tela diz onde ele está e o próximo passo.
+// `this_account`: já tem caixa nesta conta (`existingInbox`). `other_account`: numa caixa de outra conta. `outside`: fora deste painel.
+const inUse = ref('');
+const existingInbox = ref(null);
+const IN_USE = {
+  phone_in_another_account: 'other_account',
+  phone_in_use_outside: 'outside',
+  phone_in_use_elsewhere: 'outside',
+};
+watch(phone, () => {
+  inUse.value = '';
+  existingInbox.value = null;
+});
+const readablePhone = computed(() =>
+  phone.value ? telefoneLegivel(phone.value) : ''
+);
+const openExisting = () =>
+  router.push({
+    name: 'settings_inbox_show',
+    params: { inboxId: existingInbox.value.id, tab: 'connection' },
+  });
+
 const phoneError = computed(() =>
   triedToCreate.value && !phone.value ? tk('PHONE.ERROR') : ''
 );
@@ -60,12 +83,19 @@ const createChannel = async () => {
       aiAgent: isAiAgent.value,
     });
     await store.dispatch('inboxes/get');
+    if (data.existing) {
+      existingInbox.value = { id: data.id, name: data.name };
+      inUse.value = 'this_account';
+      return;
+    }
     router.replace({
       name: 'settings_inbox_finish',
       params: { page: 'new', inbox_id: data.id },
     });
   } catch (error) {
-    useAlert(errorMessageFor(error?.response?.data?.error));
+    const code = error?.response?.data?.error;
+    if (IN_USE[code]) inUse.value = IN_USE[code];
+    else useAlert(errorMessageFor(code));
   } finally {
     isCreating.value = false;
   }
@@ -135,6 +165,58 @@ const createChannel = async () => {
           :erro="phoneError"
           alto
         />
+      </div>
+
+      <div
+        v-if="inUse"
+        role="alert"
+        :data-em-uso="inUse"
+        class="flex flex-col items-start w-full max-w-xl gap-2 p-4 mb-2 rounded-lg bg-n-amber-3 text-n-slate-12"
+      >
+        <template v-if="inUse === 'this_account' && existingInbox">
+          <p class="mb-0 text-sm font-medium">
+            {{
+              t('INBOX_MGMT.ADD.WHATSAPP_API.IN_USE.THIS_ACCOUNT_TITLE', {
+                nome: existingInbox.name,
+              })
+            }}
+          </p>
+          <p class="mb-0 text-sm">
+            {{
+              t('INBOX_MGMT.ADD.WHATSAPP_API.IN_USE.THIS_ACCOUNT_HELP', {
+                nome: existingInbox.name,
+              })
+            }}
+          </p>
+          <NextButton
+            type="button"
+            class="min-h-11"
+            :label="
+              t('INBOX_MGMT.ADD.WHATSAPP_API.IN_USE.OPEN', {
+                nome: existingInbox.name,
+              })
+            "
+            @click="openExisting"
+          />
+        </template>
+        <template v-else-if="inUse === 'other_account'">
+          <p class="mb-0 text-sm font-medium">
+            {{ tk('IN_USE.OTHER_ACCOUNT_TITLE') }}
+          </p>
+          <p class="mb-0 text-sm">{{ tk('IN_USE.OTHER_ACCOUNT_HELP') }}</p>
+        </template>
+        <template v-else>
+          <p class="mb-0 text-sm font-medium">
+            {{ tk('IN_USE.OUTSIDE_TITLE') }}
+          </p>
+          <p class="mb-0 text-sm">
+            {{
+              t('INBOX_MGMT.ADD.WHATSAPP_API.IN_USE.OUTSIDE_HELP', {
+                numero: readablePhone,
+              })
+            }}
+          </p>
+        </template>
       </div>
 
       <div class="w-full mt-4">
