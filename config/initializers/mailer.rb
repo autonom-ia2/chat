@@ -30,8 +30,9 @@ Rails.application.configure do
   config.action_mailer.delivery_method = :smtp unless Rails.env.test?
   config.action_mailer.smtp_settings = smtp_settings
 
-  # Use sendmail if using postfix for email
-  config.action_mailer.delivery_method = :sendmail if ENV['SMTP_ADDRESS'].blank?
+  # Use sendmail if using postfix for email. No teste vale o :test de config/environments/test.rb: sem isso, a CI (sem
+  # SMTP_ADDRESS) tentava o sendmail, e todo envio de verdade num spec falhava (#3407).
+  config.action_mailer.delivery_method = :sendmail if ENV['SMTP_ADDRESS'].blank? && !Rails.env.test?
 
   # You can use letter opener for your local development by setting the environment variable
   config.action_mailer.delivery_method = :letter_opener if Rails.env.development? && ENV['LETTER_OPENER']
