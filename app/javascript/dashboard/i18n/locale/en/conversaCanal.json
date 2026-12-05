@@ -766,9 +766,9 @@
         "NUMERO_OUTRA_CAIXA_PEDIR": "A number works in only one inbox at a time, and its conversations arrive in the inbox {outra}. Ask whoever manages the inboxes to connect it there.",
         "ABRIR_OUTRA_CAIXA": "Open the inbox {outra}",
         "NUMERO_OUTRA_CONTA": "This number is in an inbox of another account",
-        "NUMERO_OUTRA_CONTA_AJUDA": "A number works in only one inbox. If the other account is also yours, open it and delete the inbox for this number. Its conversations go away with it. Then come back here and tap I deleted it, check again. If you do not recognize that account, tap Ask for help and tell us the inbox name: {caixa}.",
+        "NUMERO_OUTRA_CONTA_AJUDA": "A number works in only one inbox at a time. If the other account is yours, delete the inbox there and tap I deleted it, check again; if it is not, tap Ask for help.",
         "NUMERO_OUTRO_SISTEMA": "This number is connected to another system",
-        "NUMERO_OUTRO_SISTEMA_AJUDA": "It is being used outside this panel, and only our team can release it. Tap Ask for help and tell us the inbox name: {caixa}.",
+        "NUMERO_OUTRO_SISTEMA_AJUDA": "It is being used outside this panel, and only our team can release it. Tap Ask for help.",
         "JA_APAGUEI": "I deleted it, check again",
         "PEDIR_AJUDA": "Ask for help"
       }

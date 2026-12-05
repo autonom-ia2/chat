@@ -57,7 +57,7 @@ RSpec.describe Waha::InboxProvisioner do
       it 'refuses a number that is already an inbox in another account' do
         provisioner(create(:account)).perform
 
-        expect { provisioner.perform }.to raise_error(described_class::Error, 'phone_in_use_elsewhere')
+        expect { provisioner.perform }.to raise_error(described_class::Error, 'phone_in_another_account')
         expect(account.inboxes.count).to eq(0)
       end
 
@@ -104,24 +104,51 @@ RSpec.describe Waha::InboxProvisioner do
         expect(client).not_to have_received(:start_session)
       end
 
+      # #3407 frente D: o conector deste painel cuja caixa não existe mais é sobra, de qualquer conta. Ninguém mais usa o número.
       {
-        'an app of another account' => [{ 'status' => 'STOPPED' }, -> { [chatwoot_app(account_id: account.id + 1)] }],
-        'no apps, waiting for the QR (personal number)' => [{ 'status' => 'SCAN_QR_CODE' }, -> { [] }],
-        'no apps, stopped (personal number)' => [{ 'status' => 'STOPPED' }, -> { [] }],
-        'an app of another chat URL' => [{ 'status' => 'STOPPED' }, -> { [chatwoot_app(url: 'https://outro.example')] }],
-        'an app without accountId' => [{ 'status' => 'WORKING' }, -> { [chatwoot_app.merge('config' => { 'url' => 'https://chatwoot.example' })] }]
-      }.each do |kind, (remote, apps)|
-        it "refuses a session with #{kind} without writing to the engine or asking for an IP" do
-          assigner = instance_double(WhatsappProxy::Assigner, for: nil, release!: 1)
-          allow(client).to receive(:get_session).and_return(remote)
+        'the connector of a deleted inbox of another account' => -> { [chatwoot_app(account_id: account.id + 1)] },
+        'a connector of this panel without accountId' => -> { [chatwoot_app.merge('config' => { 'url' => 'https://chatwoot.example' })] }
+      }.each do |kind, apps|
+        it "reuses a session with #{kind}" do
           allow(client).to receive(:list_apps).and_return(instance_exec(&apps))
 
-          expect { provisioner(assigner: assigner).perform }.to raise_error(described_class::Error, 'phone_in_use_elsewhere')
+          result = provisioner.perform
 
-          engine_writes.each { |call| expect(client).not_to have_received(call) }
-          expect(assigner).not_to have_received(:for)
-          expect(assigner).not_to have_received(:release!)
-          expect(Inbox.count).to eq(0)
+          expect(client).not_to have_received(:create_session)
+          expect(client).to have_received(:update_session)
+            .with('5511999999999', config: anything, apps: contain_exactly(hash_including(id: result.app_id), anything))
+        end
+      end
+
+      {
+        'phone_in_use_outside' => {
+          'no apps, waiting for the QR (personal number)' => [{ 'status' => 'SCAN_QR_CODE' }, -> { [] }],
+          'no apps, stopped (personal number)' => [{ 'status' => 'STOPPED' }, -> { [] }],
+          'an app of another chat URL' => [{ 'status' => 'STOPPED' }, -> { [chatwoot_app(url: 'https://outro.example')] }]
+        },
+        'phone_in_another_account' => {
+          'the connector of a live inbox of another account' => [
+            { 'status' => 'WORKING' },
+            lambda {
+              outra = create(:channel_api, account: create(:account), additional_attributes: { 'provider' => 'waha', 'session' => 'antiga' })
+              [chatwoot_app(account_id: outra.account_id).deep_merge('config' => { 'inboxIdentifier' => outra.identifier })]
+            }
+          ]
+        }
+      }.each do |code, cases|
+        cases.each do |kind, (remote, apps)|
+          it "refuses a session with #{kind} with #{code}, without writing to the engine or asking for an IP" do
+            assigner = instance_double(WhatsappProxy::Assigner, for: nil, release!: 1)
+            allow(client).to receive(:get_session).and_return(remote)
+            allow(client).to receive(:list_apps).and_return(instance_exec(&apps))
+
+            expect { provisioner(assigner: assigner).perform }.to raise_error(described_class::Error, code)
+
+            engine_writes.each { |call| expect(client).not_to have_received(call) }
+            expect(assigner).not_to have_received(:for)
+            expect(assigner).not_to have_received(:release!)
+            expect(account.inboxes.count).to eq(0)
+          end
         end
       end
 

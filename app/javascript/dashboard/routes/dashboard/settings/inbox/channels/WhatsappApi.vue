@@ -10,7 +10,6 @@ import WahaInboxAPI from 'dashboard/api/wahaInbox';
 import PageHeader from '../../SettingsSubPageHeader.vue';
 import NextButton from 'dashboard/components-next/button/Button.vue';
 import CampoDeTelefone from 'dashboard/components-next/conversa-canal/mais/CampoDeTelefone.vue';
-import { telefoneLegivel } from 'dashboard/components-next/conversa-canal/mais/telefoneDoPais';
 
 const { t } = useI18n();
 const router = useRouter();
@@ -39,20 +38,11 @@ const existingInbox = ref(null);
 const IN_USE = {
   phone_in_another_account: 'other_account',
   phone_in_use_outside: 'outside',
-  phone_in_use_elsewhere: 'outside',
 };
 watch(phone, () => {
   inUse.value = '';
   existingInbox.value = null;
 });
-// O número não quebra no meio da linha.
-const readablePhone = computed(() =>
-  phone.value
-    ? telefoneLegivel(phone.value)
-        .replaceAll(' ', '\u00a0')
-        .replaceAll('-', '\u2011')
-    : ''
-);
 const askForHelp = () =>
   router.push({
     name: 'central_de_ajuda',
@@ -229,11 +219,7 @@ const createChannel = async () => {
             {{ tk('IN_USE.OUTSIDE_TITLE') }}
           </p>
           <p class="mb-0 text-sm">
-            {{
-              t('INBOX_MGMT.ADD.WHATSAPP_API.IN_USE.OUTSIDE_HELP', {
-                numero: readablePhone,
-              })
-            }}
+            {{ tk('IN_USE.OUTSIDE_HELP') }}
           </p>
         </template>
         <div class="flex flex-wrap gap-2">

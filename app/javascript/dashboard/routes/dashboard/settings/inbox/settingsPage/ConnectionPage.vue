@@ -819,10 +819,7 @@ onBeforeUnmount(() => {
           </p>
           <p class="max-w-md mb-0 text-sm text-n-slate-12">
             {{
-              t(
-                'CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.NUMERO_OUTRA_CONTA_AJUDA',
-                { caixa: inbox.name }
-              )
+              t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.NUMERO_OUTRA_CONTA_AJUDA')
             }}
           </p>
           <div class="flex flex-col w-full gap-2 sm:flex-row sm:justify-center">
@@ -849,8 +846,7 @@ onBeforeUnmount(() => {
           <p class="max-w-md mb-0 text-sm text-n-slate-12">
             {{
               t(
-                'CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.NUMERO_OUTRO_SISTEMA_AJUDA',
-                { caixa: inbox.name }
+                'CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.NUMERO_OUTRO_SISTEMA_AJUDA'
               )
             }}
           </p>

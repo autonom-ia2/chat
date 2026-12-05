@@ -7,7 +7,7 @@ module Waha::InboxProvisioner::NumeroEmUso
   def conferir!(apps, phone:, account:, inbox:, config:)
     return if Waha::InboxProvisioner::SessionApps.ours?(apps, account: account, config: config)
 
-    dono = Waha::Conexoes::DonoDoNumero.new(phone, account: account).dono(apps, menos: inbox)
+    dono = Waha::Conexoes::DonoDoNumero.new(phone, account: account, config: config).dono(apps, menos: inbox)
     return if dono.caso == :sobra
 
     raise Waha::InboxProvisioner::Error, dono.caso == :outra_conta ? 'phone_in_another_account' : 'phone_in_use_outside'

@@ -10,16 +10,17 @@
 class Waha::Conexoes::DonoDoNumero
   Dono = Struct.new(:caso, :caixa)
 
-  def initialize(sessao, account:)
+  def initialize(sessao, account:, config: Waha::Config)
     @sessao = sessao.to_s
     @account = account
+    @config = config
   end
 
   # `apps`: os apps da sessão, como o motor responde. `menos`: a caixa que pergunta, que não conta como dona.
   def dono(apps, menos: nil)
     return Dono.new(:fora) if WhatsappHybrid::Connection.exists?(session_name: @sessao)
 
-    conectores = Array(apps).select { |app| app.is_a?(Hash) && app['app'] == 'chatwoot' }
+    conectores = conectores(apps)
     return Dono.new(:livre) if conectores.empty?
     return Dono.new(:fora) unless conectores.all? { |app| deste_painel?(app) }
 
@@ -27,6 +28,10 @@ class Waha::Conexoes::DonoDoNumero
   end
 
   private
+
+  def conectores(apps)
+    Array(apps).select { |app| app.is_a?(Hash) && app['app'] == 'chatwoot' }
+  end
 
   def pelas_caixas(vivas)
     return Dono.new(:sobra) if vivas.empty?
@@ -36,7 +41,7 @@ class Waha::Conexoes::DonoDoNumero
   end
 
   def deste_painel?(app)
-    base = Waha::Config.chatwoot_base_url.to_s.strip.chomp('/')
+    base = @config.chatwoot_base_url.to_s.strip.chomp('/')
     base.present? && app['config'].to_h['url'].to_s.strip.chomp('/') == base
   end
 

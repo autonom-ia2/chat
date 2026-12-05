@@ -72,6 +72,16 @@ class WahaMotorFalso
     apps.each { |app| @apps[app[:id]] = app.deep_stringify_keys }
   end
 
+  # Troca a configuração e o conjunto inteiro de apps da sessão, como o motor faz. Gravar reinicia a sessão em execução.
+  def update_session(sessao, config:, apps:)
+    chamar(:update_session)
+    exigir!(sessao)
+    @configs[sessao] = config
+    @apps.reject! { |_, app| app['session'] == sessao }
+    apps.each { |app| @apps[app[:id]] = app.deep_stringify_keys }
+    ligar(sessao) unless status(sessao) == 'STOPPED'
+  end
+
   def qr_value(sessao)
     chamar(:qr_value)
     { 'value' => "qr-de-#{sessao}" }

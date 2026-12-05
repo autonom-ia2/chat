@@ -617,9 +617,9 @@
           "THIS_ACCOUNT_HELP": "Um número só funciona em uma caixa por vez. Abra a caixa {nome} para conectar, ou use outro número.",
           "OPEN": "Abrir a caixa {nome}",
           "OTHER_ACCOUNT_TITLE": "Este número já está em uma caixa de outra conta",
-          "OTHER_ACCOUNT_HELP": "Um número só funciona em uma caixa. Se a outra conta também é sua, abra a outra conta e apague a caixa deste número. As conversas dela somem junto. Depois volte aqui e toque em Criar caixa de WhatsApp. Se não reconhece essa conta, use outro número ou toque em Pedir ajuda.",
+          "OTHER_ACCOUNT_HELP": "Um número só funciona em uma caixa por vez. Se a outra conta é sua, apague a caixa dele lá e toque de novo em Criar caixa de WhatsApp; se não é, use outro número.",
           "OUTSIDE_TITLE": "Este número está conectado em outro sistema",
-          "OUTSIDE_HELP": "Ele está sendo usado fora deste painel, e só a nossa equipe consegue liberar. Toque em Pedir ajuda e diga o número {numero}. Ou use outro número.",
+          "OUTSIDE_HELP": "Ele está sendo usado fora deste painel, e só a nossa equipe consegue liberar. Toque em Pedir ajuda ou use outro número.",
           "USE_ANOTHER": "Usar outro número",
           "HELP": "Pedir ajuda"
         }
