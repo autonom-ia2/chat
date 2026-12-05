@@ -123,6 +123,19 @@ RSpec.describe 'Reconexão pelo membro da caixa', type: :request do
       expect(motor.ligado?("app_#{numero}")).to be(true)
     end
 
+    it 'o pedido já estava no QR Code quando a sessão sumiu: o conector refeito é desligado antes do código novo' do
+      motor.criar!(numero, status: 'SCAN_QR_CODE', login: nil)
+      motor.criar_app!("app_#{numero}", numero, caixa)
+      pedir(membro)
+      expect(motor.ligado?("app_#{numero}")).to be(false)
+
+      motor.apagar!(numero)
+      expect(pedir(membro)).to eq(200)
+      ver(membro)
+      expect(response.parsed_body).to include('status' => 'awaiting_scan', 'qr' => "qr-de-#{numero}")
+      expect(motor.ligado?("app_#{numero}")).to be(false)
+    end
+
     it 'o conector refeito é o da mesma caixa, com o token de um administrador, nunca o do membro' do
       pedir(membro)
 

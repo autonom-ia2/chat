@@ -55,7 +55,9 @@ module Waha
       validate_request!
       raise Error, 'invalid_phone' unless inbox.channel.additional_attributes.to_h['session'] == @phone
 
-      with_phone_lock do
+      # Vem de um toque na tela (#3407): quem chega com a caixa já sendo refeita não espera, porque cada espera prende uma das poucas
+      # linhas do servidor web. O primeiro toque traz o QR Code para todos.
+      with_phone_lock(esperar: false) do
         raise Error, 'phone_in_use_elsewhere' if in_another_account?
 
         next false unless session_missing?
@@ -76,10 +78,14 @@ module Waha
     # Trava pelo número do começo ao fim, lado remoto incluído: o segundo clique (ou outra conta com o mesmo número)
     # espera o primeiro terminar e recebe a caixa pronta, ou cria do zero se o primeiro desfez tudo. Trava de sessão do
     # Postgres, na mesma conexão do pedido, para não segurar transação aberta durante as chamadas ao motor.
-    def with_phone_lock
+    def with_phone_lock(esperar: true)
       ActiveRecord::Base.connection_pool.with_connection do |connection|
         key = connection.quote("waha_inbox:#{@phone}")
-        connection.execute("SELECT pg_advisory_lock(hashtextextended(#{key}, 0))")
+        if esperar
+          connection.execute("SELECT pg_advisory_lock(hashtextextended(#{key}, 0))")
+        else
+          raise Error, 'rebuild_in_progress' unless connection.select_value("SELECT pg_try_advisory_lock(hashtextextended(#{key}, 0))")
+        end
         begin
           yield
         ensure

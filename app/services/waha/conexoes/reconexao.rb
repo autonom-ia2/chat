@@ -70,11 +70,12 @@ class Waha::Conexoes::Reconexao
   private
 
   # A sessão que não existe mais no motor é feita de novo antes (#3407), como na reconexão de quem gerencia: mesma caixa, conector com
-  # o token de um administrador. O conector novo nasce ligado e sem login, e o pedido do membro o desliga antes do QR Code.
+  # o token de um administrador. O conector novo nasce ligado e é desligado na hora: um pedido de membro já na etapa do QR Code não
+  # passa de novo por `mostrar_qr!`, e o código novo apareceria com ele ligado.
   def ler_ou_refazer!(user)
     ler_sessao(**Waha::Client::LIMITE_DA_SESSAO)
   rescue Waha::Client::NotFound
-    Waha::Conexoes::SessaoPerdida.new(@inbox, client: @client).refazer!(user)
+    conector.desligar! if Waha::Conexoes::SessaoPerdida.new(@inbox, client: @client).refazer!(user)
     ler_sessao(**Waha::Client::LIMITE_DA_SESSAO)
   end
 
