@@ -10,7 +10,7 @@
 #   mensagens enquanto o número do celular não é conferido.
 class Waha::Conexoes::SessaoDaCaixa
   # `motivo`: same_account (com a `outra` caixa), other_account ou outside, para a tela dizer o passo. Vazio: só não confere.
-  class NaoConfere < Waha::Conexoes::Conector::NaoConfirmado
+  NaoConfere = Class.new(Waha::Conexoes::Conector::NaoConfirmado) do
     attr_reader :motivo, :outra
 
     def initialize(message = 'configuração da caixa não confere', motivo: nil, outra: nil)

@@ -8,7 +8,8 @@ module Waha
   class InboxProvisioner
     class Error < StandardError; end
 
-    Result = Struct.new(:inbox, :session, :app_id, :phone_numbers_app_id, keyword_init: true)
+    # `existing`: o número já tinha caixa pronta nesta conta (#3407 frente D); a tela leva a ela em vez de dizer que criou.
+    Result = Struct.new(:inbox, :session, :app_id, :phone_numbers_app_id, :existing, keyword_init: true)
 
     # Celular ou fixo, do Brasil ou de outro país (#3407), conferido pela biblioteca de telefone do sistema. Fica de fora o que não é
     # número de uma pessoa ou empresa (0800, número de serviço) e o celular brasileiro antigo, sem o nono dígito.
@@ -47,7 +48,8 @@ module Waha
       validate_request!
       with_phone_lock do
         inbox = find_or_create_local_inbox
-        if pending?(inbox)
+        existing = !pending?(inbox)
+        if !existing
           provision_remote(inbox)
           finish!(inbox)
         elsif session_missing?
@@ -55,21 +57,14 @@ module Waha
           # a caixa fica, porque já existia antes deste pedido.
           rebuild_remote(inbox)
         end
-        result_for(inbox)
+        result_for(inbox, existing: existing)
       end
     end
 
     # A tela de conexão (#3390): o lado remoto desta caixa, e só dela, quando a sessão não existe mais no motor. Com a sessão lá,
     # nada muda. Diz se refez.
     def rebuild!(inbox)
-      validate_request!
-      raise Error, 'invalid_phone' unless inbox.channel.additional_attributes.to_h['session'] == @phone
-
-      # Vem de um toque na tela (#3407): quem chega com a caixa já sendo refeita não espera, porque cada espera prende uma das poucas
-      # linhas do servidor web. O primeiro toque traz o QR Code para todos.
-      with_phone_lock(esperar: false) do
-        raise Error, 'phone_in_use_elsewhere' if in_another_account?
-
+      refazer_sob_a_trava(inbox) do
         next false unless session_missing?
 
         rebuild_remote(inbox)
@@ -77,7 +72,27 @@ module Waha
       end
     end
 
+    # A sessão sobrou de uma caixa que não existe mais (#3407 frente D): o lado remoto desta caixa toma o lugar dela. Quem confere
+    # que é sobra é Waha::Conexoes::SessaoDaCaixa#sobra?; aqui, de novo sob a trava, `provision_remote` só aceita a sessão livre de
+    # caixa viva.
+    def reaproveitar!(inbox)
+      refazer_sob_a_trava(inbox) { rebuild_remote(inbox) }
+    end
+
     private
+
+    # Vem de um toque na tela (#3407): quem chega com a caixa já sendo refeita não espera, porque cada espera prende uma das poucas
+    # linhas do servidor web. O primeiro toque traz o QR Code para todos.
+    def refazer_sob_a_trava(inbox)
+      validate_request!
+      raise Error, 'invalid_phone' unless inbox.channel.additional_attributes.to_h['session'] == @phone
+
+      with_phone_lock(esperar: false) do
+        raise Error, 'phone_in_another_account' if in_another_account?
+
+        yield
+      end
+    end
 
     def validate_request!
       raise Error, 'integration_not_configured' unless @config.enabled?
@@ -107,7 +122,7 @@ module Waha
     def find_or_create_local_inbox
       existing = waha_channels.find_by(account_id: @account.id)&.inbox
       return existing if existing
-      raise Error, 'phone_in_use_elsewhere' if in_another_account?
+      raise Error, 'phone_in_another_account' if in_another_account?
 
       ActiveRecord::Base.transaction { @local.create! }
     end
@@ -131,9 +146,10 @@ module Waha
       inbox.channel.update!(additional_attributes: inbox.channel.additional_attributes.to_h.except(PENDING_KEY))
     end
 
-    def result_for(inbox)
+    def result_for(inbox, existing:)
       attrs = inbox.channel.additional_attributes.to_h
-      Result.new(inbox: inbox, session: @phone, app_id: attrs['app_id'], phone_numbers_app_id: attrs['phone_numbers_app_id'])
+      Result.new(inbox: inbox, session: @phone, app_id: attrs['app_id'], phone_numbers_app_id: attrs['phone_numbers_app_id'],
+                 existing: existing)
     end
 
     def rebuild_remote(inbox)
@@ -144,7 +160,7 @@ module Waha
     def provision_remote(inbox, keep_inbox: false)
       app_ids = inbox.channel.additional_attributes.to_h.values_at('app_id', 'phone_numbers_app_id')
       remote = existing_session
-      raise Error, 'phone_in_use_elsewhere' if remote && !ours?
+      NumeroEmUso.conferir!(@client.list_apps(@phone), phone: @phone, account: @account, inbox: inbox, config: @config) if remote
 
       @proxy.take
       setup_session(remote, SessionApps.for(inbox: inbox, account: @account, token: @api_access_token, config: @config))
@@ -160,9 +176,6 @@ module Waha
 
     # O motor é compartilhado e tem sessões sem caixa de propósito (número pessoal, outro sistema). Só se reaproveita a
     # sessão provadamente nossa e desta conta, em qualquer estado; o resto é número em uso fora daqui.
-    def ours?
-      SessionApps.ours?(@client.list_apps(@phone), account: @account, config: @config)
-    end
 
     # Sessão nossa e desta conta que sobrou no motor sem caixa (nenhuma conta tem caixa com ela, conferido sob a trava).
     # `update_session` troca a config inteira e o conjunto de apps da sessão pelo informado (o mesmo contrato que

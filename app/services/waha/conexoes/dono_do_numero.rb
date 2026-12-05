@@ -23,14 +23,17 @@ class Waha::Conexoes::DonoDoNumero
     return Dono.new(:livre) if conectores.empty?
     return Dono.new(:fora) unless conectores.all? { |app| deste_painel?(app) }
 
-    vivas = conectores.filter_map { |app| caixa_viva(app) }.uniq - [menos]
+    pelas_caixas(conectores.filter_map { |app| caixa_viva(app) }.uniq - [menos])
+  end
+
+  private
+
+  def pelas_caixas(vivas)
     return Dono.new(:sobra) if vivas.empty?
 
     da_conta = vivas.find { |caixa| caixa.account_id == @account.id }
     da_conta ? Dono.new(:esta_conta, da_conta) : Dono.new(:outra_conta)
   end
-
-  private
 
   def deste_painel?(app)
     base = Waha::Config.chatwoot_base_url.to_s.strip.chomp('/')

@@ -29,8 +29,8 @@ module Api::V1::Accounts::Concerns::ConectorDaCaixa
       Waha::Conexoes::SessaoDaCaixa.new(@inbox.channel, client: Waha::Client.new).conferir!
     end
     Rails.cache.write(key, true, expires_in: SESSION_CHECK_TTL)
-  rescue Waha::Conexoes::SessaoDaCaixa::NaoConfere
-    render_without_connection('blocked')
+  rescue Waha::Conexoes::SessaoDaCaixa::NaoConfere => e
+    render_without_connection('blocked', motivo_da_recusa(e))
   rescue Waha::Client::Error
     render_without_connection('unknown')
   end
@@ -41,9 +41,18 @@ module Api::V1::Accounts::Concerns::ConectorDaCaixa
     render json: { error: code }, status: code == 'engine_unavailable' ? :service_unavailable : :unprocessable_entity
   end
 
-  def render_without_connection(status)
+  def render_without_connection(status, motivo = {})
     render json: { status: status, connected: false, phone: nil, qr: nil,
-                   inbox: { id: @inbox.id, name: @inbox.name, channel_type: @inbox.channel_type } }
+                   inbox: { id: @inbox.id, name: @inbox.name, channel_type: @inbox.channel_type }, **motivo }
+  end
+
+  # #3407 frente D: de quem é o número, para a tela dizer o passo.
+  def render_mismatch(error)
+    render json: { error: 'connector_mismatch', **motivo_da_recusa(error) }, status: :unprocessable_entity
+  end
+
+  def motivo_da_recusa(error)
+    { reason: error.motivo, other_inbox: error.outra && { id: error.outra.id, name: error.outra.name } }.compact
   end
 
   def connection_status(remote)

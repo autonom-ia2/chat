@@ -5,10 +5,11 @@
 # Com outra caixa da conta na mesma sessão, não refaz: o motor só aceita um conector por sessão, e a outra pareceria conectada sem
 # receber nem enviar.
 class Waha::Conexoes::SessaoPerdida
-  # Tentar de novo não resolve: a tela diz para pedir ajuda.
-  SEM_JEITO = %w[invalid_phone phone_in_use_elsewhere].freeze
+  # Tentar de novo não resolve: a tela diz de quem é o número e o passo (#3407 frente D).
+  SEM_JEITO = { 'invalid_phone' => nil, 'phone_in_another_account' => 'other_account', 'phone_in_use_outside' => 'outside' }.freeze
   # Outro toque já está refazendo a caixa: a tela acompanha (#3407).
   OCUPADA = 'rebuild_in_progress'.freeze
+  NaoConfere = Waha::Conexoes::SessaoDaCaixa::NaoConfere
 
   # Recusa do próprio painel ao refazer (a trava, a integração sem configuração): o motor não entrou nisso.
   class NaoRefeita < Waha::Client::Error
@@ -27,20 +28,40 @@ class Waha::Conexoes::SessaoPerdida
   end
 
   def refazer!(user)
-    raise Waha::InboxProvisioner::Error, 'phone_in_use_elsewhere' if Waha::Conexoes::MesmaSessao.outras(@inbox).exists?
+    irma = Waha::Conexoes::MesmaSessao.outras(@inbox).first
+    recusar_pela!(irma) if irma
 
-    # O nome gravado na caixa, como está (#3407 E5): caixa migrada pode ter um nome que não é número.
+    pelo_provisionador { provisionador(user).rebuild!(@inbox) }
+  end
+
+  # A sessão sobrou de uma caixa que não existe mais (#3407 frente D): o lado remoto desta caixa toma o lugar dela, sem a pessoa
+  # precisar fazer nada.
+  def reaproveitar!(user)
+    pelo_provisionador { provisionador(user).reaproveitar!(@inbox) }
+  end
+
+  private
+
+  def recusar_pela!(irma)
+    raise NaoConfere.new(motivo: 'same_account', outra: irma) if irma.account_id == @inbox.account_id
+
+    raise NaoConfere.new(motivo: 'other_account')
+  end
+
+  # O nome gravado na caixa, como está (#3407 E5): caixa migrada pode ter um nome que não é número.
+  def provisionador(user)
     Waha::InboxProvisioner.new(account: conta, session_name: atributos['session'], api_access_token: token(user), client: @client)
-                          .rebuild!(@inbox)
+  end
+
+  def pelo_provisionador
+    yield
   rescue Waha::InboxProvisioner::Error => e
-    raise Waha::Conexoes::SessaoDaCaixa::NaoConfere, e.message if SEM_JEITO.include?(e.message)
+    raise NaoConfere.new(e.message, motivo: SEM_JEITO[e.message]) if SEM_JEITO.key?(e.message)
     # O motor falhou: o erro dele segue, com o status, para a tela saber se ele estava fora.
     raise e.cause, cause: nil if e.cause.is_a?(Waha::Client::Error)
 
     raise NaoRefeita, e.message
   end
-
-  private
 
   def conta
     @inbox.account

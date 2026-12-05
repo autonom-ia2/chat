@@ -1,0 +1,15 @@
+# A sessão que já existe no motor pode ser reaproveitada pela caixa? Só a provadamente nossa e desta conta (Waha::InboxProvisioner::
+# SessionApps.ours?) e, desde a #3407 (frente D), a sobra deste painel de uma caixa que não existe mais, de qualquer conta: ninguém
+# mais usa o número. Caixa viva de outra conta, ou sessão sem conector deste painel, não é tocada, e o erro diz qual dos dois.
+module Waha::InboxProvisioner::NumeroEmUso
+  module_function
+
+  def conferir!(apps, phone:, account:, inbox:, config:)
+    return if Waha::InboxProvisioner::SessionApps.ours?(apps, account: account, config: config)
+
+    dono = Waha::Conexoes::DonoDoNumero.new(phone, account: account).dono(apps, menos: inbox)
+    return if dono.caso == :sobra
+
+    raise Waha::InboxProvisioner::Error, dono.caso == :outra_conta ? 'phone_in_another_account' : 'phone_in_use_outside'
+  end
+end

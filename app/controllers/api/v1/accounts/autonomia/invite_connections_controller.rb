@@ -46,8 +46,8 @@ class Api::V1::Accounts::Autonomia::InviteConnectionsController < Api::V1::Accou
     sem_ver = ActiveModel::Type::Boolean.new.cast(params[:only_if_out]) || false
     Waha::Conexoes::PorQuemGerencia.new(@inbox).reconectar!(Current.user, sem_ver: sem_ver, refazer: true)
     render json: { status: 'connecting' }
-  rescue Waha::Conexoes::SessaoDaCaixa::NaoConfere
-    render json: { error: 'connector_mismatch' }, status: :unprocessable_entity
+  rescue Waha::Conexoes::SessaoDaCaixa::NaoConfere => e
+    render_mismatch(e)
   rescue Waha::Client::Error, Waha::Conexoes::Conector::NaoConfirmado => e
     Rails.logger.error("[Waha] invited reconnect failed for inbox #{@inbox.id}: #{e.message}")
     render_engine_error(e, 'reconnect_failed')
