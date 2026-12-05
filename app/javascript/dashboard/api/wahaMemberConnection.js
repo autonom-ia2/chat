@@ -11,6 +11,11 @@ class WahaMemberConnectionAPI extends ApiClient {
     return axios.get(`${this.url}/${inboxId}/connection`);
   }
 
+  // #3407 E13: o código para conectar sem o QR Code.
+  requestCode(inboxId) {
+    return axios.post(`${this.url}/${inboxId}/request_code`);
+  }
+
   reconnect(inboxId) {
     return axios.post(`${this.url}/${inboxId}/reconnect`);
   }

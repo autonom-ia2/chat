@@ -167,7 +167,8 @@ RSpec.describe 'Reconexão pelo membro da caixa', type: :request do
     membro
     motor.fora = true
 
-    expect(pedir(membro)).to eq(422)
+    expect(pedir(membro)).to eq(503)
+    expect(response.parsed_body).to eq('error' => 'engine_unavailable')
     ver(membro)
     expect(response.parsed_body['status']).to eq('unknown')
   end
@@ -184,6 +185,32 @@ RSpec.describe 'Reconexão pelo membro da caixa', type: :request do
     expect(pedir(membro)).to eq(200)
     ver(membro)
     expect(response.parsed_body['status']).not_to eq('unknown')
+  end
+
+  describe 'código para conectar sem o QR Code (#3407 E13)' do
+    def codigo(pessoa)
+      post "/api/v1/accounts/#{account.id}/waha_member_connections/#{caixa.id}/request_code", headers: pessoa.create_new_auth_token,
+                                                                                              as: :json
+      response.parsed_body
+    end
+
+    it 'só com o QR Code do próprio pedido na tela' do
+      cair!('SCAN_QR_CODE', login: nil)
+      membro
+      expect(codigo(membro)).to eq('error' => 'not_awaiting_scan')
+
+      pedir(membro)
+      expect(codigo(membro)).to eq('code' => 'COD-0001')
+    end
+
+    it 'quem gerencia está conectando: o membro não gera código por cima' do
+      cair!('SCAN_QR_CODE', login: nil)
+      membro
+      Waha::Conexoes::PorQuemGerencia.new(caixa).reconectar!(create(:user, account: account, role: :administrator))
+
+      expect(codigo(membro)).to eq('error' => 'not_awaiting_scan')
+      expect(motor.chamadas).not_to include(:request_pairing_code)
+    end
   end
 
   it 'caixa API comum e caixa do WhatsApp oficial (a do Híbrido): não' do

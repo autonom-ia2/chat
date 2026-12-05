@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, onMounted, onBeforeUnmount } from 'vue';
+import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import QRCode from 'qrcode';
@@ -44,7 +44,24 @@ const noAnswer = ref(false);
 // Só festeja a volta para quem viu a caixa fora nesta visita.
 const wasOut = ref(false);
 const neverSeenConnected = ref(false);
-const reconnectFailed = ref(false);
+// #3407: por que o último toque não deu. `engine`: o motor não respondeu, e a tela tenta sozinha a cada minuto. `failed`: já tentou de
+// novo sozinha uma vez e não deu.
+const problem = ref('');
+const problemSince = ref(0);
+// Depois disto sem o motor responder, a tela também diz como falar com a gente.
+const HELP_AFTER = 10 * 60 * 1000;
+// #3407: sem QR Code e sem sair do lugar, a tela recomeça sozinha (aos 90 s preparando, ou aos 20 s esperando a leitura sem código
+// para oferecer), quantas vezes for preciso. Da segunda vez em diante, também diz quem resolve.
+const stuckRestarts = ref(0);
+// #3407 E14: outra pessoa está conectando esta caixa agora (o nome, ou vazio). null: ninguém.
+const otherPerson = ref(null);
+// #3407 E18: o convite foi desfeito, ou a pessoa saiu da caixa, com a tela aberta.
+const lostAccess = ref(false);
+// #3407 E13: o código de pareamento, para quando o QR Code não chega ou a pessoa prefere digitar no celular.
+const pairingCode = ref('');
+const showCode = ref(false);
+const askingCode = ref(false);
+const codeFailed = ref(false);
 // #3326: no meio da escolha do que trazer, uma consulta sem resposta não tira a pessoa da tela.
 const choosing = ref(false);
 const qrDataUrl = ref('');
@@ -57,6 +74,18 @@ const now = ref(Date.now());
 // Desde quando a tela está em "Preparando" ou "Conectando". Uma sessão que perdeu a internet não sai disso sozinha.
 const CONNECTING_LIMIT = 90 * 1000;
 const connectingSince = ref(0);
+// Esperando a leitura sem QR Code por mais que isto: a tela oferece o código.
+const QR_LATE = 20 * 1000;
+const waitingScanSince = ref(0);
+// O toque que não deu é repetido sozinho: uma vez logo depois, e a cada minuto enquanto o motor não responde.
+const RETRY_MS = 5 * 1000;
+const ENGINE_RETRY_MS = 60 * 1000;
+// 401: a pessoa perdeu a permissão de reconectar ou saiu da caixa (Pundit). 404: o convite foi desfeito.
+const NO_ACCESS = [401, 403, 404];
+const OUT_OF_TROUBLE = ['connected', 'awaiting_scan', 'connecting'];
+const BUSY = ['reconnect_in_progress', 'rebuild_in_progress'];
+let retryTimer = null;
+let autoRetries = 0;
 // O QR Code muda sozinho: pareando, a cada 3 s. Nos outros estados, a cada 12 s.
 const POLL_MS = 3000;
 const SLOW_POLL_TICKS = 4;
@@ -105,19 +134,43 @@ const inboxNumber = computed(() =>
   readablePhone(inboxPhone.value || props.inbox.waha_phone_number)
 );
 
+const isQrLate = computed(
+  () =>
+    status.value === 'awaiting_scan' &&
+    !qrDataUrl.value &&
+    waitingScanSince.value > 0 &&
+    now.value - waitingScanSince.value >= QR_LATE
+);
+// O código vai para o número da caixa: sem número, não há código.
+const canUseCode = computed(
+  () => Boolean(inboxNumber.value) && typeof api.requestCode === 'function'
+);
+const isShowingCode = computed(
+  () => showCode.value && Boolean(pairingCode.value)
+);
+
 const resetQr = () => {
   qrValue.value = '';
   qrIndex.value = 0;
   qrDataUrl.value = '';
 };
 
+const resetCode = () => {
+  pairingCode.value = '';
+  showCode.value = false;
+  codeFailed.value = false;
+};
+
 const STATUS_META = {
+  code: { key: 'CODE', tone: 'text-n-amber-11 bg-n-amber-3' },
   connected: { key: 'CONNECTED', tone: 'text-n-teal-11 bg-n-teal-3' },
   awaiting_scan: { key: 'AWAITING', tone: 'text-n-amber-11 bg-n-amber-3' },
   connecting: { key: 'CONNECTING', tone: 'text-n-amber-11 bg-n-amber-3' },
   unknown: { key: 'CHECKING', tone: 'text-n-slate-11 bg-n-alpha-2' },
 };
 const statusMeta = computed(() => {
+  if (isShowingCode.value && status.value === 'awaiting_scan')
+    return STATUS_META.code;
   const meta = STATUS_META[status.value] || STATUS_META.unknown;
   // Conectado no número errado não é para parecer que está tudo certo.
   return connected.value && wrongPhone.value
@@ -165,6 +218,11 @@ const setStatus = value => {
   if (value === 'connecting' && status.value !== 'connecting') {
     connectingSince.value = Date.now();
   }
+  if (value === 'awaiting_scan' && status.value !== 'awaiting_scan') {
+    waitingScanSince.value = Date.now();
+  }
+  // O código só vale enquanto a sessão espera a leitura.
+  if (value !== 'awaiting_scan') resetCode();
   status.value = value;
 };
 
@@ -182,9 +240,17 @@ const readAnswer = data => {
   inboxPhone.value = data.inbox_phone;
   wrongPhone.value = Boolean(data.wrong_phone);
   sessionMissing.value = Boolean(data.session_missing);
-  // Voltou a ver a caixa: o aviso de que o pedido falhou já não vale.
-  if (noAnswer.value && data.status !== 'unknown')
-    reconnectFailed.value = false;
+  otherPerson.value = data.other_person ?? null;
+  // A caixa saiu do problema (conectou, mostra o QR Code ou está conectando): a tentativa sozinha para, para nunca desfazer o que
+  // deu certo. Voltou a ver a caixa: o aviso de que o pedido falhou também já não vale.
+  if (
+    OUT_OF_TROUBLE.includes(data.status) ||
+    (noAnswer.value && data.status !== 'unknown')
+  ) {
+    problem.value = '';
+    // eslint-disable-next-line no-use-before-define
+    clearRetry();
+  }
   noAnswer.value = data.status === 'unknown';
   if (isExpired.value || data.status === 'awaiting_scan') {
     wasOut.value = true;
@@ -215,8 +281,13 @@ const poll = async () => {
     }
     // Na tela do convite e do membro, conectou, acabou: cada consulta com a caixa conectada grava a volta outra vez.
     if (data.connected && props.api) stopPolling();
-  } catch {
+  } catch (error) {
     if (request !== latestRequest) return;
+    if (NO_ACCESS.includes(error?.response?.status)) {
+      lostAccess.value = true;
+      stopPolling();
+      return;
+    }
     status.value = 'unknown';
     noAnswer.value = true;
   } finally {
@@ -224,32 +295,125 @@ const poll = async () => {
   }
 };
 
-const reconnect = async () => {
+// `consultarJa`: depois do toque, a tela consulta na hora. A tentativa sozinha espera o relógio: nunca duas consultas ao mesmo tempo.
+const following = async (consultarJa = true) => {
+  setStatus('connecting');
+  connectingSince.value = Date.now();
+  wrongPhone.value = false;
+  resetQr();
+  startPolling();
+  if (consultarJa) await poll();
+};
+
+const clearRetry = () => {
+  if (retryTimer) clearTimeout(retryTimer);
+  retryTimer = null;
+};
+
+const reconnect = async (sozinha = false) => {
+  clearRetry();
   // Sem ver o estado, a caixa pode estar boa: o servidor confere antes e não desfaz o login dela.
   const opcoes =
-    noAnswer.value || sessionMissing.value ? [{ onlyIfOut: true }] : [];
+    noAnswer.value || sessionMissing.value || problem.value === 'engine'
+      ? [{ onlyIfOut: true }]
+      : [];
   isReconnecting.value = true;
-  reconnectFailed.value = false;
   latestRequest += 1;
   try {
     await api.reconnect(props.inbox.id, ...opcoes);
     noAnswer.value = false;
-    setStatus('connecting');
-    connectingSince.value = Date.now();
-    wrongPhone.value = false;
-    resetQr();
-    startPolling();
-    await poll();
+    problem.value = '';
+    autoRetries = 0;
+    await following(!sozinha);
   } catch (error) {
     const code = error?.response?.data?.error;
-    if (code === 'connector_mismatch') block();
+    if (NO_ACCESS.includes(error?.response?.status)) {
+      lostAccess.value = true;
+      stopPolling();
+    } else if (code === 'connector_mismatch') block();
     // Ao membro, o servidor recusa a caixa que já está conectada: é só mostrar.
     else if (code === 'already_connected') await poll();
-    else reconnectFailed.value = true;
+    // Alguém já está conectando (ou refazendo) esta caixa: a tela acompanha o mesmo pedido.
+    else if (BUSY.includes(code)) {
+      problem.value = '';
+      await following(!sozinha);
+    } else if (code !== 'engine_unavailable' && autoRetries < 1) {
+      autoRetries += 1;
+      // eslint-disable-next-line no-use-before-define
+      retryTimer = setTimeout(retryAlone, RETRY_MS);
+    } else {
+      // Daqui em diante, a tela continua tentando sozinha a cada minuto e diz de quem é o problema.
+      const cause = code === 'engine_unavailable' ? 'engine' : 'failed';
+      if (problem.value !== cause) problemSince.value = Date.now();
+      problem.value = cause;
+      // eslint-disable-next-line no-use-before-define
+      retryTimer = setTimeout(retryAlone, ENGINE_RETRY_MS);
+    }
   } finally {
     isReconnecting.value = false;
   }
 };
+
+function retryAlone() {
+  retryTimer = null;
+  if (!left) reconnect(true);
+}
+
+// Toque da pessoa: a contagem das tentativas sozinhas recomeça.
+const tapReconnect = () => {
+  autoRetries = 0;
+  reconnect();
+};
+
+const stuckAlone = computed(
+  () =>
+    stuckRestarts.value >= 2 &&
+    !qrDataUrl.value &&
+    ['connecting', 'awaiting_scan'].includes(status.value)
+);
+// Com o código já lido, recomeçar desfaria a leitura: só a pessoa decide, depois de 90 s.
+const stalled = computed(
+  () => (isTakingTooLong.value && isFinishing.value) || stuckAlone.value
+);
+
+const helpToo = computed(
+  () => problem.value && now.value - problemSince.value >= HELP_AFTER
+);
+
+watch([isTakingTooLong, isQrLate], ([longo, qrLate]) => {
+  const preso = (longo && !isFinishing.value) || (qrLate && !canUseCode.value);
+  // Outra pessoa está conectando: recomeçar seria atravessar a reconexão dela.
+  if (!preso || otherPerson.value !== null) return;
+  stuckRestarts.value += 1;
+  reconnect(true);
+});
+watch([qrDataUrl, connected], ([qr, ok]) => {
+  if (qr || ok) stuckRestarts.value = 0;
+});
+
+const requestCode = async () => {
+  askingCode.value = true;
+  codeFailed.value = false;
+  try {
+    const { data } = await api.requestCode(props.inbox.id);
+    pairingCode.value = data.code || '';
+    showCode.value = Boolean(pairingCode.value);
+    codeFailed.value = !pairingCode.value;
+  } catch (error) {
+    if (NO_ACCESS.includes(error?.response?.status)) {
+      lostAccess.value = true;
+      stopPolling();
+    } else codeFailed.value = true;
+  } finally {
+    askingCode.value = false;
+  }
+};
+
+const goHome = () =>
+  router.push({
+    name: 'home',
+    params: { accountId: route.params.accountId },
+  });
 
 const openConversations = () =>
   router.push({
@@ -267,6 +431,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   left = true;
+  clearRetry();
   stopPolling();
   if (clock) clearInterval(clock);
 });
@@ -288,7 +453,7 @@ onBeforeUnmount(() => {
         >
           <span>{{ connectedNumber || inbox.name }}</span>
           <span
-            v-if="!isExpired && !isBlocked"
+            v-if="!isExpired && !isBlocked && !lostAccess"
             class="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium rounded-md"
             :class="statusMeta.tone"
           >
@@ -298,9 +463,34 @@ onBeforeUnmount(() => {
         </div>
       </div>
 
+      <!-- #3407 E18: o convite foi desfeito, ou a pessoa saiu da caixa, com a tela aberta. Acabou aqui: diz quem resolve. -->
+      <div
+        v-if="lostAccess"
+        role="alert"
+        data-conexao="sem-acesso"
+        class="flex flex-col items-center gap-3 px-4 py-8 text-center border rounded-lg border-n-weak"
+      >
+        <span class="size-8 text-n-slate-10 i-lucide-lock" />
+        <p class="mb-0 text-base font-medium text-n-slate-12">
+          {{ t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.SEM_ACESSO') }}
+        </p>
+        <p class="max-w-md mb-0 text-sm text-n-slate-12">
+          {{
+            t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.SEM_ACESSO_AJUDA', {
+              caixa: inbox.name,
+            })
+          }}
+        </p>
+        <NextButton
+          class="min-h-11"
+          :label="t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.VOLTAR')"
+          @click="goHome"
+        />
+      </div>
+
       <!-- Quem gerencia e quem recebeu convite podem trocar o número da caixa: o sistema só avisa, e a pessoa escolhe. -->
       <div
-        v-if="connected && wrongPhone"
+        v-else-if="connected && wrongPhone"
         role="alert"
         data-conexao="outro-numero"
         class="flex flex-col items-center gap-3 px-4 py-8 text-center rounded-lg bg-n-amber-3"
@@ -333,11 +523,15 @@ onBeforeUnmount(() => {
           }}
         </p>
         <p
-          v-if="reconnectFailed"
+          v-if="problem === 'failed'"
           role="alert"
           class="max-w-md mb-0 text-sm font-medium text-n-ruby-11"
         >
-          {{ t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.NAO_DEU') }}
+          {{
+            t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.NAO_DEU', {
+              caixa: inbox.name,
+            })
+          }}
         </p>
         <NextButton
           :is-loading="isReconnecting"
@@ -345,7 +539,7 @@ onBeforeUnmount(() => {
           color="slate"
           variant="outline"
           :label="t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.CONECTAR_CERTO')"
-          @click="reconnect"
+          @click="tapReconnect"
         />
       </div>
 
@@ -390,6 +584,87 @@ onBeforeUnmount(() => {
         </div>
       </TrazerConversas>
 
+      <!-- #3407 E14: quem gerencia já está conectando. O membro acompanha o mesmo pedido, sem botão. -->
+      <div
+        v-else-if="otherPerson !== null"
+        role="status"
+        data-conexao="outra-pessoa"
+        class="flex flex-col items-center gap-3 px-4 py-8 text-center border rounded-lg border-n-weak"
+      >
+        <span
+          class="i-lucide-loader-circle animate-spin motion-reduce:animate-none size-8 text-n-slate-10"
+        />
+        <p class="mb-0 text-base font-medium text-n-slate-12">
+          {{
+            otherPerson
+              ? t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.OUTRA_PESSOA', {
+                  nome: otherPerson,
+                })
+              : t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.OUTRA_PESSOA_SEM_NOME')
+          }}
+        </p>
+        <p class="max-w-md mb-0 text-sm text-n-slate-12">
+          {{ t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.OUTRA_PESSOA_AJUDA') }}
+        </p>
+      </div>
+
+      <!-- #3407 E11: o motor não respondeu ao toque. A tela tenta sozinha a cada minuto e diz de quem é o problema. -->
+      <div
+        v-else-if="problem === 'engine'"
+        role="status"
+        data-conexao="motor-fora"
+        class="flex flex-col items-center gap-3 px-4 py-8 text-center border rounded-lg border-n-weak"
+      >
+        <span class="size-8 text-n-slate-10 i-lucide-cloud-off" />
+        <p class="mb-0 text-base font-medium text-n-slate-12">
+          {{ t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.MOTOR_FORA') }}
+        </p>
+        <p class="max-w-md mb-0 text-sm text-n-slate-12">
+          {{ t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.MOTOR_FORA_AJUDA') }}
+        </p>
+        <p v-if="helpToo" class="max-w-md mb-0 text-sm text-n-slate-12">
+          {{
+            t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.AJUDA_SE_QUISER', {
+              caixa: inbox.name,
+            })
+          }}
+        </p>
+        <p class="mb-0 text-sm text-n-slate-11">
+          {{ t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.CONVERSAS_CONTINUAM') }}
+        </p>
+      </div>
+
+      <!-- #3407: o toque não deu, nem repetido sozinho. A tela continua tentando a cada minuto; o botão fica em segundo plano. -->
+      <div
+        v-else-if="problem === 'failed'"
+        role="status"
+        data-conexao="nao-deu"
+        class="flex flex-col items-center gap-3 px-4 py-8 text-center border rounded-lg border-n-weak"
+      >
+        <span class="size-8 text-n-amber-11 i-lucide-triangle-alert" />
+        <p class="mb-0 text-base font-medium text-n-slate-12">
+          {{ t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.NAO_DEU_TITULO') }}
+        </p>
+        <p class="max-w-md mb-0 text-sm text-n-slate-12">
+          {{
+            t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.NAO_DEU_AJUDA', {
+              caixa: inbox.name,
+            })
+          }}
+        </p>
+        <NextButton
+          :is-loading="isReconnecting"
+          class="min-h-11"
+          color="slate"
+          variant="outline"
+          :label="t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.TENTAR_AGORA')"
+          @click="tapReconnect"
+        />
+        <p class="mb-0 text-sm text-n-slate-11">
+          {{ t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.CONVERSAS_CONTINUAM') }}
+        </p>
+      </div>
+
       <div
         v-else-if="isExpired && wrongPhone"
         data-conexao="celular-errado"
@@ -406,18 +681,11 @@ onBeforeUnmount(() => {
             })
           }}
         </p>
-        <p
-          v-if="reconnectFailed"
-          role="alert"
-          class="max-w-md mb-0 text-sm font-medium text-n-ruby-11"
-        >
-          {{ t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.NAO_DEU') }}
-        </p>
         <NextButton
           :is-loading="isReconnecting"
           class="min-h-11"
           :label="t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.MOSTRAR_OUTRO')"
-          @click="reconnect"
+          @click="tapReconnect"
         />
       </div>
 
@@ -439,13 +707,6 @@ onBeforeUnmount(() => {
           <template v-else>
             {{ t('CONVERSA_CANAL.WHATSAPP_CAIU.DESCONECTADO') }}
           </template>
-        </p>
-        <p
-          v-if="reconnectFailed"
-          role="alert"
-          class="max-w-md mb-0 text-sm font-medium text-n-ruby-11"
-        >
-          {{ t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.NAO_DEU') }}
         </p>
         <AvisoMesmoCelular :caixa="inbox.name" />
         <ol
@@ -477,7 +738,7 @@ onBeforeUnmount(() => {
               ? t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.MOSTRAR_QR')
               : t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.MOSTRAR_OUTRO')
           "
-          @click="reconnect"
+          @click="tapReconnect"
         />
         <p class="mb-0 text-sm text-n-slate-11">
           {{ t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.CONVERSAS_CONTINUAM') }}
@@ -511,22 +772,121 @@ onBeforeUnmount(() => {
         <p class="mb-0 text-base font-medium text-n-slate-12">
           {{ t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.SEM_RESPOSTA') }}
         </p>
-        <p
-          v-if="reconnectFailed"
-          role="alert"
-          class="max-w-md mb-0 text-sm font-medium text-n-ruby-11"
-        >
-          {{ t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.NAO_DEU') }}
-        </p>
-        <p v-else class="max-w-md mb-0 text-sm text-n-slate-12">
+        <p class="max-w-md mb-0 text-sm text-n-slate-12">
           {{ t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.SEM_RESPOSTA_AJUDA') }}
         </p>
         <NextButton
           :is-loading="isReconnecting"
           class="min-h-11"
           :label="t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.MOSTRAR_QR')"
-          @click="reconnect"
+          @click="tapReconnect"
         />
+      </div>
+
+      <!-- #3407 E13: o código de pareamento, digitado no celular do número da caixa. Só aquele número consegue usar. -->
+      <div
+        v-else-if="isShowingCode && status === 'awaiting_scan'"
+        data-conexao="codigo"
+        class="flex flex-col items-center gap-3 px-4 py-6 text-center border rounded-lg border-n-weak"
+      >
+        <p class="mb-0 text-base font-medium text-n-slate-12">
+          {{ t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.CODIGO_TITULO') }}
+        </p>
+        <p
+          data-pairing-code
+          role="status"
+          class="mb-0 font-mono text-3xl font-semibold tracking-widest text-n-slate-12"
+        >
+          {{ pairingCode }}
+        </p>
+        <ol
+          class="max-w-md mb-0 text-sm leading-6 text-start list-decimal ps-5 text-n-slate-12"
+        >
+          <li>
+            {{
+              t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.NO_CELULAR', {
+                numero: inboxNumber,
+              })
+            }}
+          </li>
+          <li>
+            {{ t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.CODIGO_PASSO_ABRIR') }}
+          </li>
+          <li>
+            {{ t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.CODIGO_PASSO_DIGITAR') }}
+          </li>
+        </ol>
+        <div class="flex flex-col w-full gap-2 sm:flex-row sm:justify-center">
+          <NextButton
+            class="min-h-11"
+            icon="i-lucide-rotate-ccw"
+            color="slate"
+            variant="outline"
+            :is-loading="askingCode"
+            :label="t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.OUTRO_CODIGO')"
+            @click="requestCode"
+          />
+          <NextButton
+            class="min-h-11"
+            icon="i-lucide-qr-code"
+            color="slate"
+            variant="outline"
+            :label="t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.VOLTAR_AO_QR')"
+            @click="showCode = false"
+          />
+        </div>
+      </div>
+
+      <!-- #3407 E13: o QR Code não chegou. O código resolve sem ele; sem número na caixa, só pedir outro. -->
+      <div
+        v-else-if="(isQrLate && canUseCode) || (stuckAlone && !canUseCode)"
+        data-conexao="qr-demorando"
+        class="flex flex-col items-center gap-3 px-4 py-8 text-center border rounded-lg border-n-weak"
+      >
+        <span class="size-8 text-n-amber-11 i-lucide-hourglass" />
+        <p class="mb-0 text-base font-medium text-n-slate-12">
+          {{ t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.QR_DEMORANDO') }}
+        </p>
+        <p v-if="!codeFailed" class="max-w-md mb-0 text-sm text-n-slate-12">
+          {{
+            canUseCode
+              ? t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.QR_DEMORANDO_CODIGO')
+              : t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.QR_DEMORANDO_AJUDA', {
+                  caixa: inbox.name,
+                })
+          }}
+        </p>
+        <p
+          v-if="codeFailed"
+          role="alert"
+          class="max-w-md mb-0 text-sm font-medium text-n-ruby-11"
+        >
+          <span class="md:hidden">{{
+            t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.CODIGO_NAO_DEU_CELULAR')
+          }}</span>
+          <span class="hidden md:inline">
+            {{ t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.CODIGO_NAO_DEU') }}
+          </span>
+        </p>
+        <div class="flex flex-col w-full gap-2 sm:flex-row sm:justify-center">
+          <NextButton
+            v-if="canUseCode && !codeFailed"
+            class="min-h-11"
+            icon="i-lucide-keyboard"
+            :is-loading="askingCode"
+            :label="t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.USAR_CODIGO')"
+            @click="requestCode"
+          />
+          <NextButton
+            class="min-h-11"
+            :is-loading="isReconnecting"
+            icon="i-lucide-refresh-cw"
+            :color="canUseCode && !codeFailed ? 'slate' : 'blue'"
+            :variant="canUseCode && !codeFailed ? 'outline' : 'solid'"
+            :label="t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.MOSTRAR_OUTRO')"
+            @click="tapReconnect"
+          />
+        </div>
       </div>
 
       <div
@@ -534,6 +894,11 @@ onBeforeUnmount(() => {
         class="flex flex-col items-center gap-3 px-4 py-8 text-center border rounded-lg border-n-weak"
       >
         <span
+          v-if="stalled"
+          class="size-8 text-n-amber-11 i-lucide-hourglass"
+        />
+        <span
+          v-else
           class="i-lucide-loader-circle animate-spin motion-reduce:animate-none size-8 text-n-slate-10"
         />
         <template v-if="status === 'unknown'">
@@ -547,8 +912,8 @@ onBeforeUnmount(() => {
           </p>
           <p class="max-w-md mb-0 text-sm text-n-slate-12">
             {{
-              isTakingTooLong
-                ? t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.NAO_DEU')
+              stalled
+                ? t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.DEMORANDO_AJUDA')
                 : t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.CONECTANDO_AJUDA')
             }}
           </p>
@@ -559,19 +924,26 @@ onBeforeUnmount(() => {
           </p>
           <p class="max-w-md mb-0 text-sm text-n-slate-12">
             {{
-              isTakingTooLong
-                ? t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.NAO_DEU')
+              stalled
+                ? t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.DEMORANDO_SOZINHO', {
+                    caixa: inbox.name,
+                  })
                 : t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.PREPARANDO_AJUDA')
             }}
           </p>
         </template>
-        <NextButton
-          v-if="isTakingTooLong"
-          :is-loading="isReconnecting"
-          class="min-h-11"
-          :label="t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.MOSTRAR_OUTRO')"
-          @click="reconnect"
-        />
+        <div
+          v-if="stalled"
+          class="flex flex-col w-full sm:flex-row sm:justify-center"
+        >
+          <NextButton
+            :is-loading="isReconnecting"
+            class="min-h-11"
+            icon="i-lucide-refresh-cw"
+            :label="t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.RECOMECAR')"
+            @click="tapReconnect"
+          />
+        </div>
       </div>
 
       <div
@@ -581,7 +953,20 @@ onBeforeUnmount(() => {
         <p class="mb-0 text-base font-medium text-n-slate-12">
           {{ t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.APONTE') }}
         </p>
-        <AvisoMesmoCelular :caixa="inbox.name" />
+        <AvisoMesmoCelular
+          :caixa="inbox.name"
+          :com-codigo="canUseCode && !codeFailed"
+        />
+        <!-- No celular, o código é o caminho de quem está no mesmo aparelho: vem logo abaixo do aviso, como botão principal. -->
+        <div v-if="canUseCode && !codeFailed" class="w-full md:hidden">
+          <NextButton
+            class="w-full min-h-11"
+            icon="i-lucide-keyboard"
+            :is-loading="askingCode"
+            :label="t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.USAR_CODIGO')"
+            @click="requestCode"
+          />
+        </div>
         <div
           class="flex items-center justify-center bg-white rounded-lg size-[240px] p-2"
         >
@@ -614,21 +999,43 @@ onBeforeUnmount(() => {
         </ol>
         <p class="mb-0 text-sm text-n-slate-11">{{ tk('HINT') }}</p>
         <p
-          v-if="reconnectFailed"
+          v-if="codeFailed"
           role="alert"
           class="max-w-md mb-0 text-sm font-medium text-n-ruby-11"
         >
-          {{ t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.NAO_DEU') }}
+          <span class="md:hidden">{{
+            t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.CODIGO_NAO_DEU_CELULAR')
+          }}</span>
+          <span class="hidden md:inline">
+            {{
+              t(
+                'CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.CODIGO_NAO_DEU_COMPUTADOR'
+              )
+            }}
+          </span>
         </p>
-        <NextButton
-          class="min-h-11"
-          :is-loading="isReconnecting"
-          icon="i-lucide-refresh-cw"
-          color="slate"
-          variant="outline"
-          :label="t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.MOSTRAR_OUTRO')"
-          @click="reconnect"
-        />
+        <div class="flex flex-col w-full gap-2 sm:flex-row sm:justify-center">
+          <div v-if="canUseCode && !codeFailed" class="hidden md:block">
+            <NextButton
+              class="min-h-11"
+              icon="i-lucide-keyboard"
+              color="slate"
+              variant="outline"
+              :is-loading="askingCode"
+              :label="t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.USAR_CODIGO')"
+              @click="requestCode"
+            />
+          </div>
+          <NextButton
+            class="min-h-11"
+            :is-loading="isReconnecting"
+            icon="i-lucide-refresh-cw"
+            color="slate"
+            variant="outline"
+            :label="t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.MOSTRAR_OUTRO')"
+            @click="tapReconnect"
+          />
+        </div>
       </div>
     </div>
   </div>

@@ -109,11 +109,12 @@ class Waha::Conexao < ApplicationRecord
   end
 
   # A caixa foi vista fora. `segurar`: muitas caíram juntas (Waha::Conexoes::Conferencia), então ninguém é confirmado agora.
-  def fora!(segurar: false)
+  # `desde`: a queda começou antes desta conferência (a sessão sumiu do motor sem ninguém ver).
+  def fora!(segurar: false, desde: Time.current)
     confirmou = with_lock do
       next false if voltou_em
 
-      update!(caiu_em: Time.current) if caiu_em.nil?
+      update!(caiu_em: desde) if caiu_em.nil?
       next false if segurar || confirmada_em || caiu_em > ENTRE_CONFERENCIAS.ago
 
       update!(confirmada_em: Time.current)

@@ -876,6 +876,7 @@ Rails.application.routes.draw do
             resource :invite_connection, only: [:show] do
               get ':inbox_id/connection', action: :connection
               post ':inbox_id/reconnect', action: :reconnect
+              post ':inbox_id/request_code', action: :request_code
             end
             # V2.3 — "Copiloto Autonom.ia" chat widget: list selectable internal/both agents + chat.
             get  'conversations/:conversation_id/copilot/agents', to: 'conversation_copilot#agents'
@@ -1407,6 +1408,7 @@ Rails.application.routes.draw do
               get :connection
               get :status
               post :reconnect
+              post :request_code
               # #3326: trazer as conversas do período desconectado. As duas últimas são do conector.
               get :trazida, to: 'waha_trazidas#show'
               post :trazida, to: 'waha_trazidas#create'
@@ -1420,6 +1422,7 @@ Rails.application.routes.draw do
             member do
               get :connection
               post :reconnect
+              post :request_code
             end
           end
           resources :whatsapp_hybrid_connections, only: [:show, :update, :destroy], param: :inbox_id do

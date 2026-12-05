@@ -160,7 +160,7 @@ RSpec.describe 'Conexão da caixa recebida por convite', type: :request do
     allow(motor).to receive(:list_apps).and_raise(Waha::Client::Timeout, 'x')
 
     expect(chamar(:get, :connection)).to include('status' => 'unknown', 'qr' => nil, 'inbox' => include('name' => caixa.name))
-    expect(chamar(:post, :reconnect)).to eq('error' => 'reconnect_failed')
+    expect(chamar(:post, :reconnect)).to eq('error' => 'engine_unavailable')
   end
 
   it 'a tela lê o estado com o limite curto (#3388)' do
@@ -174,5 +174,21 @@ RSpec.describe 'Conexão da caixa recebida por convite', type: :request do
     chamar(:get, :connection, pessoa: create(:user, account: account, role: :agent))
 
     expect(response).to have_http_status(:not_found)
+  end
+
+  it 'o código para conectar sem o QR Code, só esperando a leitura (#3407 E13)' do
+    expect(chamar(:post, :request_code)).to eq('error' => 'not_awaiting_scan')
+
+    motor.mudar!(numero, 'SCAN_QR_CODE', login: nil)
+    expect(chamar(:post, :request_code)).to eq('code' => 'COD-0001')
+  end
+
+  it 'convite desfeito com a tela aberta: o código não sai, e a tela sabe que perdeu o acesso (#3407 E18)' do
+    motor.mudar!(numero, 'SCAN_QR_CODE', login: nil)
+    convidar!(create(:user, account: account))
+
+    chamar(:post, :request_code)
+    expect(response).to have_http_status(:not_found)
+    expect(motor.chamadas).not_to include(:request_pairing_code)
   end
 end

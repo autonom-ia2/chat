@@ -68,7 +68,8 @@ module Autonomia::Guide::SaiDaPlataforma
     'POST whatsapp_hybrid_connections/:inbox_id/pause', 'POST whatsapp_hybrid_connections/:inbox_id/resume',
     'POST whatsapp_hybrid_connections/:inbox_id/request_code', 'PATCH whatsapp_hybrid_connections/:inbox_id',
     'PUT whatsapp_hybrid_connections/:inbox_id', 'DELETE whatsapp_hybrid_connections/:inbox_id',
-    'POST autonomia/invite_connection/:inbox_id/reconnect', 'POST whatsapp/manual/connect',
+    'POST autonomia/invite_connection/:inbox_id/reconnect', 'POST autonomia/invite_connection/:inbox_id/request_code',
+    'POST whatsapp/manual/connect',
     'POST whatsapp/manual/:inbox_id/setup_webhook', 'POST whatsapp/authorization',
     'POST inboxes/:id/register_webhook', 'POST inboxes/:id/enable_whatsapp_calling',
     'POST inboxes/:id/disable_whatsapp_calling', 'POST callbacks/reauthorize_page',
@@ -84,6 +85,7 @@ module Autonomia::Guide::SaiDaPlataforma
   # agendado de follow-up e campanha (o desfazer cancela antes da hora).
   CONEXAO_E_PROVEDOR = [
     'POST waha_inboxes', 'POST waha_inboxes/:inbox_id/reconnect', 'POST waha_member_connections/:inbox_id/reconnect',
+    'POST waha_inboxes/:inbox_id/request_code', 'POST waha_member_connections/:inbox_id/request_code',
     'POST channels/twilio_channel',
     'POST callbacks/register_facebook_page', 'POST crm/meta_ads_connection/pagina',
     'POST crm/meta_ads_connection/instagram', 'POST crm/meta_ads_lead_forms/pages/:page_id/receive',
