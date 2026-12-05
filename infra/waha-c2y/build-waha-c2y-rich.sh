@@ -59,6 +59,9 @@ WAHA_REPO="https://github.com/devlikeapro/waha.git"
 WAHA_TAG="2026.11.1"
 WAHA_SHA="985aa2de9cadd2eb9320418b669da98ed69fba30"
 PATCH_ID="c2y-rich-7"
+# WAHA Plus is no longer a separate image ("Plus is now Core" since 2026.6, devlikeapro/waha README): the base is the
+# public devlikeapro/waha:gows-2026.11.1, pinned here. Any other base is refused.
+EXPECTED_BASE_DIGEST="sha256:21fe3a3be3f500764ab7705609ad045e147845726423e896a90f7ba4ca179b76"
 ISSUE="chat#2411"
 PLATFORM="linux/amd64"
 EXPECTED_STAGE_FILES=112
@@ -178,6 +181,10 @@ docker image inspect "$BASE_IMAGE" >/dev/null 2>&1 ||
 base_platform="$(docker image inspect "$BASE_IMAGE" --format '{{.Os}}/{{.Architecture}}')"
 [[ "$base_platform" == "$PLATFORM" ]] || fail "base image platform is $base_platform, expected $PLATFORM" 3
 base_id="$(docker image inspect "$BASE_IMAGE" --format '{{.Id}}')"
+base_digests="$(docker image inspect "$BASE_IMAGE" --format '{{range .RepoDigests}}{{println .}}{{end}}')"
+if [[ "$base_id" != "$EXPECTED_BASE_DIGEST" ]] && ! grep -qxF "devlikeapro/waha@$EXPECTED_BASE_DIGEST" <<< "$base_digests"; then
+  fail "base is not devlikeapro/waha@$EXPECTED_BASE_DIGEST (gows-2026.11.1): id $base_id, digests: ${base_digests:-none}" 3
+fi
 # BuildKit can not use a bare image ID in FROM: pin a stable local tag to the same ID (kept, never pushed)
 BASE_LOCAL="autonomia-waha-c2y-base:${base_id#sha256:}"
 BASE_LOCAL="${BASE_LOCAL:0:43}"
@@ -340,8 +347,6 @@ else
   [[ "$ok" == "1" ]] || { printf '%s\n' "$logs" | tail -50 >&2; fail "WAHA did not answer /api/server/version" 6; }
   version="$(docker exec "$SMOKE" cat /tmp/version.json)"
   [[ "$version" == *"\"version\":\"$WAHA_TAG\""* ]] || fail "unexpected WAHA version: $version" 7
-  # A WAHA Core base with the same dist files would pass step 1: the tier proves it is WAHA Plus
-  [[ "$version" == *'"tier":"PLUS"'* ]] || fail "base is not WAHA Plus (tier): $version" 7
   expected_ext='"autonomia":{"patch":"c2y-rich-7","rich_native":["options","location","contact","poll","link_button","event"],"list_reply":true,"poll_vote":true,"reactions":true,"edit":true,"media_as_media":true,"format":"c2y-1","event_response":true,"view_once_notice":true}'
   [[ "$version" == *"$expected_ext"* ]] || fail "autonomia handshake missing in /api/server/version: $version" 7
   # Leak check: the api key and the header name must never reach the log

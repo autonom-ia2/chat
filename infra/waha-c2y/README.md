@@ -1,6 +1,6 @@
 # WAHA 2026.11.1 + patch c2y-rich-7 (autonom-ia2/chat#2411)
 
-Este pacote é só código e build local. Não houve deploy nem contato com os motores de produção. A imagem final depende da base `devlikeapro/waha-plus` 2026.11.1, que ainda não foi baixada.
+Este pacote é só código e build local. Não houve deploy nem contato com os motores de produção. A imagem final foi montada no M2 sobre a base aberta fixada (abaixo); a troca nos motores tem OK próprio.
 
 - **Base do patch:** WAHA tag `2026.11.1` = commit `985aa2de9cadd2eb9320418b669da98ed69fba30`. A 2026.10.1 foi pulada.
 - **Patch:** `waha-2026.11.1-c2y-rich.patch`, 81 arquivos. Passa em `git apply --check` sobre a tag limpa. O sha256 está em `git hash-object`/`shasum` do próprio arquivo e na label `autonomia.patch-sha256` da imagem.
@@ -11,6 +11,7 @@ Este pacote é só código e build local. Não houve deploy nem contato com os m
   - **status de grupo nunca vira mensagem.** A 11.1 marca com `isGroupStatus` o status postado num grupo. O binário GOWS é fechado, então não dá para provar que a entrega é igual à da 9.2. O painel não tem lugar para isso, e ele não pode abrir nem escrever em conversa de grupo. O conector pula pelo campo e pelo invólucro do topo ou de mensagem temporária (`consumers/waha/c2y7.ts`); a resposta que cita um status de grupo continua mensagem. Observação, sem código: uma reação ou edição que aponte para um status pulado não acharia a mensagem no painel; não há prova de que o GOWS mande isso;
   - **FAILED só no logout (mitigação, sai com a #3419).** A 10.1 (#2318) passou banimento temporário, cliente desatualizado, falha de conexão, erro de CAT e conexão substituída a `FAILED`. O painel lê `FAILED` como login perdido e geraria QR para um número que o QR não conserta, e o GET da sessão não traz o motivo. Esses cinco só vão para o log (nome do evento e códigos numéricos, sem número, nome nem JID) e o status segue como na 9.2. `LoggedOut` continua `FAILED` (`C2Y_FAILED_EVENTS = false` em `core/engines/gows/c2y7.failed.ts`).
 - **Overlay:** 57 arquivos de runtime (39 alterados e 18 novos; entram `di/DIContainer.js`, `consumers/waha/c2y7.js` e `core/engines/gows/c2y7.failed.js`), 112 com os `.map`. A tabela "antes/depois" está no script e em `dist-sha256.txt`.
+- **Base: a imagem aberta, fixada por digest.** A WAHA Plus deixou de ser uma imagem separada: o README oficial do devlikeapro/waha (linha 56) diz que todas as funções Plus estão na imagem principal, "Plus is now Core" desde a 2026.6. A base 9.2 Plus de hoje já era o Core com subclasses vazias (`dist/plus`: manager, sessão GOWS e auth estendem as classes do Core sem mudar nada). A base agora é `devlikeapro/waha@sha256:21fe3a3be3f500764ab7705609ad045e147845726423e896a90f7ba4ca179b76` (gows-2026.11.1), e o script recusa qualquer outra. O `tier` responde `CORE` porque a pasta `dist/plus` não existe mais; o painel não lê o `tier`.
 - **`/api/server/version`:** `autonomia.patch = 'c2y-rich-7'`, mesmas capacidades da c2y-rich-5. O nome `c2y-rich-6` ficou com o porte da 2026.10.1, que foi construído e roda num motor de teste.
 
 ## Validação (M2)
@@ -19,6 +20,7 @@ Este pacote é só código e build local. Não houve deploy nem contato com os m
 - Suíte unit com o patch: **60 suítes, 828 testes, 0 falhas** (2 pulados). Tag limpa: 377 testes, 0 falhas.
 - Testes novos: `di/c2y7.test.ts` (padrão do marca-como-lida), `consumers/waha/c2y7.tags.test.ts` (handler real com sessão que tem tag), `consumers/waha/c2y7.groupstatus.test.ts` (status de grupo pelo campo e pelo invólucro no formato real do GOWS, `_data.Message.groupStatusMessageV2.message`; a resposta que cita um status e a mensagem temporária normal NÃO são puladas) e `core/engines/gows/c2y7.failed.test.ts` (os cinco eventos injetados no handler real do GOWS não viram `FAILED`, o log não leva número, nome nem JID, e `LoggedOut` com o payload novo continua `FAILED`).
 - Mutação: o padrão `true` derruba 2 testes; a tag ligada derruba 2; o filtro de status desligado derruba 4; o invólucro desligado derruba 3; procurar o status também dentro de `contextInfo` derruba 1; `C2Y_FAILED_EVENTS = true` derruba 7; filtrar `LoggedOut` por engano derruba 1.
+- Imagem final montada no M2 em 05/12 com este script (`WAHA_C2Y_DIST_DIR`, smoke à parte): passo 1 ok (os 39 originais da base batem com o "antes"), 112 arquivos numa camada (base 28 + 1), `autonomia-waha-c2y-rich:2026.11.1-c2y-rich-7`, linux/amd64, label `autonomia.patch-sha256` igual ao sha256 do patch. Smoke emulado no colima (x86_64 emulado, `--network none`, sem volume, chave descartável): responde em 18 s com `"version":"2026.11.1"` e o bloco `autonomia` da c2y-rich-7, 401 sem chave, a chave não aparece no log.
 
 ## Volta: só a imagem NÃO basta
 
@@ -35,7 +37,7 @@ Num Swarm descartável no M2, troca e volta completas (scale 0, tar + sha256, im
 
 ## Não validado
 
-- A imagem final sobre a base Plus 2026.11.1. Falta baixar a base, conferir o passo 1 do script (os 39 originais da base batem com o "antes") e o smoke.
+- Smoke num host amd64 de verdade (o do M2 é emulado).
 - A volta com sessão pareada e trocando mensagens na imagem nova (as chaves giram a cada mensagem).
 - Reação, edição, enquete e evento de verdade na 11.1. A suíte cobre o código; não houve aparelho.
 
