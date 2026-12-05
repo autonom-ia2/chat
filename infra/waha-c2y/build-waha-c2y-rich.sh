@@ -39,7 +39,7 @@ set -euo pipefail
 # Optional:
 #   WAHA_C2Y_DIST_DIR    pre-built patched dist (skips the node builder); verified against the reviewed hashes
 #   WAHA_C2Y_PATCH       patch file for the builder (default: waha-2026.11.1-c2y-rich.patch next to this script)
-#   WAHA_C2Y_NODE_IMAGE  builder node image, must already be local (default node:24.11.0-bookworm-slim)
+#   WAHA_C2Y_NODE_IMAGE  builder node image, must already be local (default node:24.22.2-bookworm-slim)
 #   WAHA_C2Y_BASE_SOURCE upstream reference of the base (e.g. repo@sha256:<digest>) when it was moved
 #                        with docker save/load and only the local image ID is left; recorded as a label
 #   WAHA_C2Y_OUT_DIR     write `docker save` of the final image + its sha256 there
@@ -132,7 +132,7 @@ da2f270d1b5c0c5aa18d5ddde12698e2cd836cb300a98ca1f28a83d0eff8afa9 1c9f35865edc5dc
 NEW 9356bc30ad025c88bf5fa86460bc6a290b277cf7d164465c8f1958caa96f03d1 apps/chatwoot/api/c2y.signature.js
 NEW c9440d517c67120480a4caf47d078fe4362693b093a7de856a3ac6201e809fc8 apps/chatwoot/api/rawbody.js
 NEW 5ad164eb05c7a0e202e3355077a8a95da00812459501931e6068aa0ee7bceaca apps/chatwoot/consumers/inbox/c2y_actions.js
-NEW c90e98569bb59507709a7c57a167370024a09ce087f56b21537bba07c7881f6a apps/chatwoot/consumers/waha/c2y7.js
+NEW 93f5e89c4d30d5bc0660b7dcabafd079aa1640940a444c3f2cd18efd1f9f3d8f apps/chatwoot/consumers/waha/c2y7.js
 NEW 4c1b15efeb1f810dec2fd54643f617237334e0134b34ba14c51a14c449b5f641 apps/chatwoot/consumers/waha/event.response.js
 NEW fd72feabdc6afbed81c9eed56ee70085971bc24522c22acfa92b69db0c63252f apps/chatwoot/consumers/waha/poll.vote.js
 NEW 650fda80ea27fe13817dfecef95691cbb781d79bf62109ba6b70e64c96357d83 apps/chatwoot/consumers/waha/view_once.unavailable.js
@@ -340,6 +340,8 @@ else
   [[ "$ok" == "1" ]] || { printf '%s\n' "$logs" | tail -50 >&2; fail "WAHA did not answer /api/server/version" 6; }
   version="$(docker exec "$SMOKE" cat /tmp/version.json)"
   [[ "$version" == *"\"version\":\"$WAHA_TAG\""* ]] || fail "unexpected WAHA version: $version" 7
+  # A WAHA Core base with the same dist files would pass step 1: the tier proves it is WAHA Plus
+  [[ "$version" == *'"tier":"PLUS"'* ]] || fail "base is not WAHA Plus (tier): $version" 7
   expected_ext='"autonomia":{"patch":"c2y-rich-7","rich_native":["options","location","contact","poll","link_button","event"],"list_reply":true,"poll_vote":true,"reactions":true,"edit":true,"media_as_media":true,"format":"c2y-1","event_response":true,"view_once_notice":true}'
   [[ "$version" == *"$expected_ext"* ]] || fail "autonomia handshake missing in /api/server/version: $version" 7
   # Leak check: the api key and the header name must never reach the log

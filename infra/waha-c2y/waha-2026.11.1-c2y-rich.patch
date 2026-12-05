@@ -3959,10 +3959,10 @@ index 0000000000000000000000000000000000000000..f912e1e151a51106e6dc515bd5bf037d
 +});
 diff --git a/src/apps/chatwoot/consumers/waha/c2y7.groupstatus.test.ts b/src/apps/chatwoot/consumers/waha/c2y7.groupstatus.test.ts
 new file mode 100644
-index 0000000000000000000000000000000000000000..f526d4d497ffe5b07ca4d8bbe92c8705fdca4ebf
+index 0000000000000000000000000000000000000000..a6e5c7c3f2171bdbce1d183a9d504af15229bf97
 --- /dev/null
 +++ b/src/apps/chatwoot/consumers/waha/c2y7.groupstatus.test.ts
-@@ -0,0 +1,97 @@
+@@ -0,0 +1,170 @@
 +// Autonom.ia c2y-rich-7: a status posted to a group never becomes a ChatWoot message.
 +jest.mock('@waha/apps/chatwoot/waha', () => ({
 +  EngineHelper: {
@@ -4033,18 +4033,50 @@ index 0000000000000000000000000000000000000000..f526d4d497ffe5b07ca4d8bbe92c8705
 +describe('c2y-rich-7: group status never reaches ChatWoot', () => {
 +  it.each([
 +    ['the 2026.11.1 flag', message({ isGroupStatus: true })],
-+    ['the GOWS wrapper without the flag', message({ _data: { Message: { GroupStatusMessageV2: { Message: { conversation: 'oi' } } } } })],
-+    ['the proto wrapper without the flag', message({ _data: { message: { groupStatusMessageV2: { message: { conversation: 'oi' } } } } })],
-+    ['an ephemeral wrapper', message({ _data: { message: { ephemeralMessage: { message: { groupStatusMessage: { message: {} } } } } } })],
-+  ])('skips %s: no lookup, no conversation, no message', async (_label, payload) => {
-+    const { handler, repo, mapping } = setup();
-+    expect(IsGroupStatus(payload)).toBe(true);
-+    expect(await handler.handle(payload as any)).toBeNull();
-+    expect(mapping.getChatWootMessage).not.toHaveBeenCalled();
-+    expect(repo.ConversationByContact).not.toHaveBeenCalled();
-+    expect(repo.ConversationById).not.toHaveBeenCalled();
-+    expect(mapping.map).not.toHaveBeenCalled();
-+  });
++    [
++      'the GOWS wrapper without the flag',
++      message({
++        _data: {
++          Message: {
++            groupStatusMessageV2: { message: { conversation: 'oi' } },
++          },
++        },
++      }),
++    ],
++    [
++      'the GOWS ephemeral wrapper',
++      message({
++        _data: {
++          Message: {
++            ephemeralMessage: {
++              message: { groupStatusMessage: { message: {} } },
++            },
++          },
++        },
++      }),
++    ],
++    [
++      'the lower-case wrapper without the flag',
++      message({
++        _data: {
++          message: {
++            groupStatusMessageV2: { message: { conversation: 'oi' } },
++          },
++        },
++      }),
++    ],
++  ])(
++    'skips %s: no lookup, no conversation, no message',
++    async (_label, payload) => {
++      const { handler, repo, mapping } = setup();
++      expect(IsGroupStatus(payload)).toBe(true);
++      expect(await handler.handle(payload as any)).toBeNull();
++      expect(mapping.getChatWootMessage).not.toHaveBeenCalled();
++      expect(repo.ConversationByContact).not.toHaveBeenCalled();
++      expect(repo.ConversationById).not.toHaveBeenCalled();
++      expect(mapping.map).not.toHaveBeenCalled();
++    },
++  );
 +
 +  it('a normal group message still goes the usual way', async () => {
 +    const { handler, mapping } = setup();
@@ -4054,10 +4086,51 @@ index 0000000000000000000000000000000000000000..f526d4d497ffe5b07ca4d8bbe92c8705
 +    expect(mapping.getChatWootMessage).toHaveBeenCalled();
 +  });
 +
++  it.each([
++    [
++      'a reply that quotes a group status',
++      message({
++        body: 'respondendo',
++        _data: {
++          Message: {
++            extendedTextMessage: {
++              text: 'respondendo',
++              contextInfo: {
++                quotedMessage: {
++                  groupStatusMessageV2: { message: { conversation: 'status' } },
++                },
++              },
++            },
++          },
++        },
++      }),
++    ],
++    [
++      'a normal disappearing message',
++      message({
++        body: 'oi',
++        _data: {
++          Message: {
++            ephemeralMessage: {
++              message: { extendedTextMessage: { text: 'oi' } },
++            },
++          },
++        },
++      }),
++    ],
++  ])('%s is NOT skipped', async (_label, payload) => {
++    const { handler, mapping } = setup();
++    expect(IsGroupStatus(payload)).toBe(false);
++    await handler.handle(payload as any);
++    expect(mapping.getChatWootMessage).toHaveBeenCalled();
++  });
++
 +  it('nothing to read is not a status', () => {
 +    expect(IsGroupStatus(null)).toBe(false);
 +    expect(IsGroupStatus({})).toBe(false);
-+    expect(IsGroupStatus(message({ _data: { message: { conversation: 'oi' } } }))).toBe(false);
++    expect(
++      IsGroupStatus(message({ _data: { message: { conversation: 'oi' } } })),
++    ).toBe(false);
 +  });
 +});
 diff --git a/src/apps/chatwoot/consumers/waha/c2y7.tags.test.ts b/src/apps/chatwoot/consumers/waha/c2y7.tags.test.ts
@@ -4171,27 +4244,29 @@ index 0000000000000000000000000000000000000000..27488c0509e1b398cd872f756b5e6239
 +});
 diff --git a/src/apps/chatwoot/consumers/waha/c2y7.ts b/src/apps/chatwoot/consumers/waha/c2y7.ts
 new file mode 100644
-index 0000000000000000000000000000000000000000..a2ed35762ebe47b804e8e6c3794503a569afd87b
+index 0000000000000000000000000000000000000000..2dcdcca3036f506f06ee3ca419db4d9632915be0
 --- /dev/null
 +++ b/src/apps/chatwoot/consumers/waha/c2y7.ts
-@@ -0,0 +1,30 @@
+@@ -0,0 +1,32 @@
 +/**
 + * Autonom.ia c2y-rich-7: a status posted to a group (WhatsApp "group status") never becomes a message in
 + * ChatWoot. WAHA 2026.11.1 marks it with `isGroupStatus` (#2346/#2350); the GOWS binary is closed, so we can
 + * not prove it is delivered exactly as on 2026.9.2. The panel has no place for it and it must not open or
-+ * write into a group conversation. The wrapper check covers payloads without the flag.
++ * write into a group conversation. The wrapper check covers payloads without the flag. GOWS sends the event as
++ * encoding/json: Go field names outside (`_data.Message`), protobuf json names inside (`groupStatusMessageV2.message`).
++ * Only the top level and an ephemeral wrapper count: a reply that quotes a group status (contextInfo) is a message.
 + */
 +function wrapped(message: any, depth = 0): boolean {
 +  if (!message || typeof message !== 'object' || depth > 3) {
 +    return false;
 +  }
-+  if (message.groupStatusMessageV2?.message || message.groupStatusMessage?.message) {
++  if (
++    message.groupStatusMessageV2?.message ||
++    message.groupStatusMessage?.message
++  ) {
 +    return true;
 +  }
-+  if (message.GroupStatusMessageV2?.Message || message.GroupStatusMessage?.Message) {
-+    return true;
-+  }
-+  const inner = message.ephemeralMessage?.message || message.EphemeralMessage?.Message;
++  const inner = message.ephemeralMessage?.message;
 +  return wrapped(inner, depth + 1);
 +}
 +
