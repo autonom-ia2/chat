@@ -919,7 +919,8 @@
         "CONNECTED": "Connected",
         "AWAITING": "Waiting for QR scan",
         "CONNECTING": "Connecting",
-        "CHECKING": "Checking"
+        "CHECKING": "Checking",
+        "CODE": "Waiting for the code"
       }
     },
     "WHATSAPP_HYBRID": {
