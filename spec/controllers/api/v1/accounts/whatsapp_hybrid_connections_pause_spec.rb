@@ -145,4 +145,16 @@ RSpec.describe 'WhatsApp Híbrido pause API', type: :request do
     expect(client).not_to have_received(:logout_session)
     expect(connection.reload).to be_paused
   end
+
+  # #3407: a aba espera o motor voltar e retoma sozinha; a pausa fica até lá.
+  it 'resume with an engine that does not answer: keeps the pause and tells the tab to wait' do
+    connection.update!(paused_at: Time.current, status: 'disconnected')
+    allow(client).to receive(:get_session).and_raise(Waha::Client::Timeout, 'timeout')
+
+    post "#{base}/resume", headers: admin.create_new_auth_token, as: :json
+
+    expect(response).to have_http_status(:service_unavailable)
+    expect(response.parsed_body).to eq('error' => 'engine_unavailable')
+    expect(connection.reload).to be_paused
+  end
 end

@@ -3,8 +3,8 @@
 # roteador nunca escolhe o WhatsApp API, nada religa a sessão sozinho (SessionManager#ensure_session!/refresh!) e a
 # parada não vira alerta de queda nem sinal de IP ruim (SessionManager#apply_status!).
 #
-# Lê o motor pelo cliente, sem o SessionManager#fetch_remote (que troca qualquer erro por "sem sessão"): só 404 é
-# "sem sessão". Qualquer outra falha do motor recusa o pedido e a conexão fica como estava.
+# Lê o motor com WhatsappHybrid::SessaoNoMotor.ler!: só 404 é "sem sessão". Qualquer outra falha do motor recusa o pedido e a
+# conexão fica como estava.
 class WhatsappHybrid::Pause
   # Outra troca nesta sessão (pausa, retomada ou troca de proxy) está em andamento.
   class Busy < StandardError; end
@@ -72,11 +72,7 @@ class WhatsappHybrid::Pause
   end
 
   # {} só quando o motor não conhece a sessão.
-  def remote_session
-    @client.get_session(@connection.session_name) || {}
-  rescue Waha::Client::NotFound
-    {}
-  end
+  def remote_session = WhatsappHybrid::SessaoNoMotor.ler!(@client, @connection.session_name)
 
   # undo: a pausa acabou de ser gravada por este pedido (só essa é desfeita quando o motor não para).
   def stop!(remote, undo:)
