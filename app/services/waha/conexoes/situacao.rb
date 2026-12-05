@@ -14,6 +14,7 @@ class Waha::Conexoes::Situacao
   end
 
   def json
+    @atual = @pedido.atual.to_h
     estado = estado_para_a_tela(Waha::Conexoes::SemResposta.estado(@client, @sessao)['status'])
     # Conectou: a faixa some na hora, sem esperar a rotina.
     Waha::Conexao.aberta_da(@inbox).conectada! if estado == 'connected'
@@ -36,7 +37,7 @@ class Waha::Conexoes::Situacao
     desligado = Waha::Conexao.conector_desligado?(@inbox.id)
     return 'connected' if status == Reconexao::CONECTADA && !desligado
 
-    do_pedido(@pedido.atual.to_h, status, desligado)
+    do_pedido(@atual, status, desligado)
   end
 
   def do_pedido(pedido, status, desligado)
@@ -50,8 +51,7 @@ class Waha::Conexoes::Situacao
 
   # Sem o nome guardado, a tela diz "quem gerencia".
   def quem_conecta(estado)
-    pedido = @pedido.atual.to_h
-    estado == 'connecting' && pedido['papel'] == Pedido::GESTOR ? { other_person: pedido['nome'].to_s } : {}
+    estado == 'connecting' && @atual['papel'] == Pedido::GESTOR ? { other_person: @atual['nome'].to_s } : {}
   end
 
   def qr

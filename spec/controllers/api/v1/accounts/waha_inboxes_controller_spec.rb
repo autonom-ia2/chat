@@ -419,6 +419,15 @@ RSpec.describe 'WAHA inboxes API', type: :request do
       end
     end
 
+    it 'um membro está reconectando: quem gerencia vê quem é, e a tela não recomeça por cima (#3407 E14)' do
+      caixa
+      conferir!
+      motor.mudar!(numero, 'STARTING')
+      Waha::Conexoes::Pedido.new(caixa.id).abrir!(Waha::Conexoes::Pedido::MEMBRO, nome: 'Bruno')
+
+      expect(connection).to include('status' => 'connecting', 'other_person' => 'Bruno', 'qr' => nil)
+    end
+
     describe 'código para conectar sem o QR Code (#3407 E13)' do
       def pedir_codigo
         post "#{base}/request_code", headers: admin.create_new_auth_token, as: :json

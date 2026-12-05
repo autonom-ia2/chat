@@ -80,7 +80,9 @@ const waitingScanSince = ref(0);
 // O toque que não deu é repetido sozinho: uma vez logo depois, e a cada minuto enquanto o motor não responde.
 const RETRY_MS = 5 * 1000;
 const ENGINE_RETRY_MS = 60 * 1000;
-const NO_ACCESS = [403, 404];
+// 401: a pessoa perdeu a permissão de reconectar ou saiu da caixa (Pundit). 404: o convite foi desfeito.
+const NO_ACCESS = [401, 403, 404];
+const OUT_OF_TROUBLE = ['connected', 'awaiting_scan', 'connecting'];
 const BUSY = ['reconnect_in_progress', 'rebuild_in_progress'];
 let retryTimer = null;
 let autoRetries = 0;
@@ -239,8 +241,16 @@ const readAnswer = data => {
   wrongPhone.value = Boolean(data.wrong_phone);
   sessionMissing.value = Boolean(data.session_missing);
   otherPerson.value = data.other_person ?? null;
-  // Voltou a ver a caixa: o aviso de que o pedido falhou já não vale.
-  if (noAnswer.value && data.status !== 'unknown') problem.value = '';
+  // A caixa saiu do problema (conectou, mostra o QR Code ou está conectando): a tentativa sozinha para, para nunca desfazer o que
+  // deu certo. Voltou a ver a caixa: o aviso de que o pedido falhou também já não vale.
+  if (
+    OUT_OF_TROUBLE.includes(data.status) ||
+    (noAnswer.value && data.status !== 'unknown')
+  ) {
+    problem.value = '';
+    // eslint-disable-next-line no-use-before-define
+    clearRetry();
+  }
   noAnswer.value = data.status === 'unknown';
   if (isExpired.value || data.status === 'awaiting_scan') {
     wasOut.value = true;
@@ -389,8 +399,11 @@ const requestCode = async () => {
     pairingCode.value = data.code || '';
     showCode.value = Boolean(pairingCode.value);
     codeFailed.value = !pairingCode.value;
-  } catch {
-    codeFailed.value = true;
+  } catch (error) {
+    if (NO_ACCESS.includes(error?.response?.status)) {
+      lostAccess.value = true;
+      stopPolling();
+    } else codeFailed.value = true;
   } finally {
     askingCode.value = false;
   }

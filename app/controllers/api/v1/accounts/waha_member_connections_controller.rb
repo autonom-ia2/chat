@@ -13,7 +13,7 @@ class Api::V1::Accounts::WahaMemberConnectionsController < Api::V1::Accounts::Ba
     Waha::Conexoes::Reconexao.new(@inbox).pedir!(Current.user)
     render json: { status: 'connecting' }
   rescue Waha::Conexoes::Reconexao::Recusa => e
-    render json: { error: e.message }, status: :unprocessable_entity
+    render json: { error: e.message }, status: e.message == 'engine_unavailable' ? :service_unavailable : :unprocessable_entity
   end
 
   # #3407 E13: o código para conectar sem o QR Code, só com o pedido deste membro mostrando o QR.

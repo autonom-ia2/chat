@@ -45,6 +45,7 @@ class Api::V1::Accounts::WahaInboxesController < Api::V1::Accounts::BaseControll
       session_missing: remote.equal?(NO_SESSION),
       phone: remote.dig('me', 'id').to_s.split('@').first.presence || session,
       qr: qr,
+      **member_reconnecting(status),
       **(status == 'connected' ? Waha::Conexoes::PorQuemGerencia.new(@inbox, client: client).conectou!(remote) : {})
     }
   end
