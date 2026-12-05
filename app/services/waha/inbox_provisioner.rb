@@ -206,7 +206,7 @@ module Waha
 
     # Resposta ilegível (InvalidResponse) não é motor fora do ar: o motor respondeu.
     def engine_unreachable?(error)
-      error.is_a?(Waha::Client::Error) && !error.is_a?(Waha::Client::InvalidResponse) && no_answer?(error)
+      Waha::Conexoes::Falha.motor_fora?(error)
     end
 
     def no_answer?(error)

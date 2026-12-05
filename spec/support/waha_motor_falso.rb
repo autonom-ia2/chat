@@ -77,6 +77,14 @@ class WahaMotorFalso
     { 'value' => "qr-de-#{sessao}" }
   end
 
+  # O motor só gera o código esperando a leitura, e só para um número (#3407 E13).
+  def request_pairing_code(sessao, phone:)
+    chamar(:request_pairing_code)
+    raise Waha::Client::Error.new('fora da leitura', status: 422) unless status(sessao) == SEM_LOGIN
+
+    { 'code' => "COD-#{phone.last(4)}" }
+  end
+
   def start_session(sessao, **)
     chamar(:start_session)
     exigir!(sessao)

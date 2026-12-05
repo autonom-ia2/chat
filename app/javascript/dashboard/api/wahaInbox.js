@@ -21,6 +21,11 @@ class WahaInboxAPI extends ApiClient {
     return axios.get(`${this.url}/${inboxId}/status`);
   }
 
+  // #3407 E13: o código para conectar sem o QR Code.
+  requestCode(inboxId) {
+    return axios.post(`${this.url}/${inboxId}/request_code`);
+  }
+
   // `onlyIfOut`: a tela não conseguia ver o estado. O servidor não desfaz o login da caixa (#3390).
   reconnect(inboxId, { onlyIfOut = false } = {}) {
     return axios.post(
