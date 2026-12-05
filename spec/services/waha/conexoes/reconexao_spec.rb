@@ -7,7 +7,7 @@ describe Waha::Conexoes::Reconexao do
   let(:account) { create(:account, locale: 'pt_BR') }
   let(:numero) { '5511990000001' }
   let(:app_id) { "app_#{numero}" }
-  let!(:caixa) { caixa_waha(account) }
+  let!(:caixa) { caixa_waha(account, numero: numero) }
   let(:bruno) { membro_da(caixa, name: 'Bruno') }
   let(:ana) { membro_da(caixa, name: 'Ana') }
   let(:pedido) { Waha::Conexoes::Pedido.new(caixa.id) }
