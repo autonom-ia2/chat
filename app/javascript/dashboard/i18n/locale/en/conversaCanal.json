@@ -736,6 +736,90 @@
         "CONECTAR_CERTO": "Connect the right phone"
       }
     },
+    "TRAZER_CONVERSAS": {
+      "PERIODO": {
+        "DIA_E_HORA": "{dia}, at {hora}",
+        "ENTRE": "from {de} to {ate}",
+        "ATE_AGORA": "from {de} until now",
+        "COMPLETO": "From {de}, until {ate}.",
+        "DESDE": "From {de} until now."
+      },
+      "CONVITE": {
+        "TITULO": "Done, WhatsApp is connected",
+        "TEXTO": "The conversations {periodo}, while it was disconnected, are missing here.",
+        "TRAZER": "Bring those conversations",
+        "AGORA_NAO": "Not now"
+      },
+      "SECAO": {
+        "TITULO": "Bring conversations from the phone",
+        "FALTAM": "The conversations {periodo}, while WhatsApp was disconnected, are missing here.",
+        "TEXTO": "Is a conversation missing? You can bring what stayed only on the phone.",
+        "BOTAO": "Bring conversations"
+      },
+      "ESCOLHA": {
+        "TITULO": "Which conversations do you want to bring?",
+        "PERIODO": "Period",
+        "QUEDA": "While it was disconnected",
+        "SETE": "Last 7 days",
+        "TRINTA": "Last 30 days",
+        "DIA": "Since the day I choose",
+        "ESCOLHA": "Choose the period",
+        "QUE_DIA": "Since which day?",
+        "ESCOLHA_O_DIA": "Choose the day",
+        "GRUPOS": "Include groups",
+        "CONTINUAR": "Continue",
+        "VOLTAR": "Back",
+        "ANTERIOR": "The same period as before"
+      },
+      "CONFIRMA": {
+        "TITULO": "Bring the conversations {periodo}?",
+        "NENHUM_CLIENTE": "No customer receives a message.",
+        "NINGUEM": "Nobody on the team is notified.",
+        "DATA": "Each message keeps the day and time it was sent.",
+        "SEM_GRUPOS": "Groups are left out.",
+        "COM_GRUPOS": "Group conversations come too.",
+        "ARQUIVO_GRANDE": "Files over 40 MB are left out.",
+        "TRAZER": "Bring the conversations",
+        "MUDAR": "Change the period",
+        "MUDAR_COM_GRUPOS": "Change period or groups",
+        "VOLTAR": "Back",
+        "NAO_DEU": "Could not start. Nothing changed here.",
+        "NAO_DEU_AJUDA": "Wait a minute and tap again. If it fails once more, tap Help in the menu."
+      },
+      "ANDAMENTO": {
+        "FILA": "Request made. It starts in a few minutes",
+        "TITULO": "Bringing the conversations",
+        "ATE": "Brought up to {dia}",
+        "MENSAGENS": "{n} message | {n} messages",
+        "PODE_SAIR": "You can leave this screen. The work continues.",
+        "VOLTE": "The result shows up on this screen.",
+        "QUAIS": "Conversations {periodo}.",
+        "VOLTE_NA_ABA": "To see the result, come back to Settings, Inboxes, {caixa}, Connection."
+      },
+      "PRONTO": {
+        "TITULO": "Done, the conversations are here",
+        "TRAZIDAS": "Messages brought",
+        "JA_ESTAVAM": "Already here",
+        "NAO_VIERAM": "Did not come",
+        "SEM_RESPOSTA": "{n} customer is still waiting for a reply. The conversation is marked as unread. | {n} customers are still waiting for a reply. Their conversations are marked as unread.",
+        "MIDIAS": "{n} photo, video or audio did not download. The conversation shows a notice instead. | {n} photos, videos or audios did not download. The conversation shows a notice instead.",
+        "FALTOU": "Missing any? Wait an hour and tap Bring again. Nothing is repeated.",
+        "VER": "See the conversations",
+        "DE_NOVO": "Bring again",
+        "NADA": "No new messages in that period",
+        "NADA_AJUDA": "What WhatsApp delivered was already here. Missing any? Wait an hour or choose another period.",
+        "OUTRO": "Choose another period"
+      },
+      "FALHA": {
+        "TITULO": "We could not bring the conversations",
+        "TEXTO": "Nothing changed here. The conversations are still on the phone.",
+        "AJUDA": "If it fails again, tap Help in the menu.",
+        "TENTAR": "Try again",
+        "PAROU": "We stopped halfway",
+        "PAROU_TEXTO": "We brought {mensagens}, up to {dia}. What already came is not repeated.",
+        "CONTINUAR": "Continue from where it stopped"
+      }
+    },
     "NOTA_DO_CONECTOR": {
       "AVISO": "⚠️ A WhatsApp message did not reach this conversation. Check the inbox phone."
     },

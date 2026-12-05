@@ -289,6 +289,85 @@ describe('ReconnectService', () => {
     });
   });
 
+  describe('onTrazidaTerminou (#3326)', () => {
+    const CAIXA = 7;
+    const DA_CAIXA = { id: 11, inbox_id: CAIXA };
+    const DE_OUTRA = { id: 12, inbox_id: 8 };
+    const avisar = ({ lista = true, params = {}, aberta = {} } = {}) => {
+      isAConversationRoute.mockReturnValue(lista);
+      routerMock.currentRoute.value.params = params;
+      storeMock.getters.getSelectedChat = aberta;
+      return reconnectService.onTrazidaTerminou({ inbox_id: CAIXA });
+    };
+    const acoes = () => storeMock.dispatch.mock.calls.map(([acao]) => acao);
+    const LISTA = ['updateChatListFilters', 'fetchAllConversations'];
+    const ABERTA = ['getConversation', 'relerDoFim'];
+
+    beforeEach(() => {
+      storeMock.dispatch.mockResolvedValue(undefined);
+      storeMock.getters.getAppliedConversationFiltersQuery = [];
+      storeMock.getters['customViews/getActiveConversationFolder'] = {};
+    });
+
+    afterEach(() => {
+      delete storeMock.getters.getSelectedChat;
+      routerMock.currentRoute.value.params = { conversation_id: null };
+      vi.restoreAllMocks();
+    });
+
+    it('relê a lista e depois a conversa aberta, do fim, sem som', async () => {
+      await avisar({ aberta: DA_CAIXA });
+
+      expect(acoes()).toEqual([...LISTA, ...ABERTA]);
+      expect(storeMock.dispatch).toHaveBeenLastCalledWith('relerDoFim', 11);
+      expect(emitter.emit.mock.calls).toEqual([
+        [
+          BUS_EVENTS.SCROLL_TO_MESSAGE,
+          {
+            conversationId: 11,
+            voltaDaConexao: true,
+            releuDoFim: true,
+            marcarLida: true,
+          },
+        ],
+      ]);
+    });
+
+    it('com a aba do navegador escondida, a conversa relida não é marcada como lida', async () => {
+      vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+      await avisar({ aberta: DA_CAIXA });
+      expect(emitter.emit.mock.calls[0][1].marcarLida).toBe(false);
+    });
+
+    it('conversa aberta de outra caixa: só a lista', async () => {
+      await avisar({ aberta: DE_OUTRA });
+      expect(acoes()).toEqual(LISTA);
+      expect(emitter.emit).not.toHaveBeenCalled();
+    });
+
+    it('lista só de outra caixa: nada', async () => {
+      await avisar({ params: { inbox_id: '8' }, aberta: DE_OUTRA });
+      expect(storeMock.dispatch).not.toHaveBeenCalled();
+    });
+
+    it('conversa aberta pela notificação: sem buscar lista, esquece as fechadas e relê a aberta', async () => {
+      await avisar({ lista: false, aberta: DA_CAIXA });
+      expect(acoes()).toEqual(['esquecerFechadasDaCaixa', ...ABERTA]);
+      expect(storeMock.dispatch).toHaveBeenCalledWith(
+        'esquecerFechadasDaCaixa',
+        CAIXA
+      );
+    });
+
+    it('a releitura falhou: a tela fica como estava', async () => {
+      storeMock.dispatch.mockImplementation(async acao => {
+        if (acao === 'relerDoFim') throw new Error('sem rede');
+      });
+      await avisar({ aberta: DA_CAIXA });
+      expect(emitter.emit).not.toHaveBeenCalled();
+    });
+  });
+
   describe('onDisconnect', () => {
     it('should set disconnectTime', () => {
       reconnectService.onDisconnect();

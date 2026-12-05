@@ -38,5 +38,18 @@ describe('#WahaInboxAPI', () => {
         `${wahaInboxAPI.url}/7/connection`
       );
     });
+
+    // #3326: trazer as conversas do período desconectado.
+    it('#trazida, #trazer e #continuar', () => {
+      const pedido = { periodo: '7', dia: '', grupos: false };
+      wahaInboxAPI.trazida(7);
+      wahaInboxAPI.trazer(7, pedido);
+      wahaInboxAPI.continuar(7);
+
+      const url = `${wahaInboxAPI.url}/7/trazida`;
+      expect(axiosMock.get).toHaveBeenCalledWith(url);
+      expect(axiosMock.post).toHaveBeenNthCalledWith(1, url, pedido);
+      expect(axiosMock.post).toHaveBeenNthCalledWith(2, `${url}/continuar`);
+    });
   });
 });

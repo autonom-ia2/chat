@@ -60,6 +60,36 @@ RSpec.describe Waha::Trazidas::Arrumar, :aggregate_failures do
     end
   end
 
+  describe 'o aviso às telas abertas' do
+    let(:membro) { create(:user, account: account, role: :agent) }
+    let(:avisos) { enqueued_jobs.select { |job| job['arguments'].second == 'waha.trazida.terminou' } }
+
+    before do
+      create(:inbox_member, inbox: caixa, user: membro)
+      create(:user, account: account, role: :agent)
+      dono
+    end
+
+    it 'vai uma vez só a quem vê a caixa, e só com números' do
+      recebida('W1', hora: anteontem)
+      recebida('W2', hora: ontem)
+      trazida.reload.encerrar!('parou')
+      clear_enqueued_jobs
+      2.times { described_class.new(trazida.reload).perform }
+
+      expect(avisos.size).to eq(1)
+      tokens, evento, dados = ActiveJob::Arguments.deserialize(avisos.sole['arguments'])
+      expect(tokens).to contain_exactly(dono.pubsub_token, membro.pubsub_token)
+      expect(evento).to eq('waha.trazida.terminou')
+      expect(dados).to eq(id: trazida.id, inbox_id: caixa.id, situacao: 'parou', account_id: account.id)
+    end
+
+    it 'não trouxe nada: ninguém é avisado' do
+      terminar(trazida)
+      expect(avisos).to be_empty
+    end
+  end
+
   describe 'conversa que já existia' do
     it 'resolvida e respondida no período: a situação não muda' do
       conversa = conversa_antiga
@@ -70,15 +100,18 @@ RSpec.describe Waha::Trazidas::Arrumar, :aggregate_failures do
       expect(conversa.reload).to have_attributes(status: 'resolved', last_activity_at: ontem, agent_last_seen_at: ontem)
     end
 
-    it 'resolvida e sem resposta: volta aberta e não lida, sem evento, sem dono novo e sem trabalho na fila' do
+    it 'resolvida e sem resposta: volta aberta e não lida, sem evento, sem dono novo e só com o aviso às telas na fila' do
       conversa = conversa_antiga
       recebida('F1', hora: ontem)
       trazida.reload.encerrar!('pronta')
       eventos = []
       allow(Rails.configuration.dispatcher).to receive(:dispatch) { |nome, *| eventos << nome }
 
-      expect { described_class.new(trazida.reload).perform }.not_to have_enqueued_job
+      clear_enqueued_jobs
+      described_class.new(trazida.reload).perform
 
+      # O único trabalho é o aviso às telas abertas.
+      expect(enqueued_jobs.pluck('job_class')).to eq(['ActionCableBroadcastJob'])
       expect(eventos).to be_empty
       expect(conversa.reload).to have_attributes(status: 'open', assignee_id: nil, waiting_since: nil)
       expect(conversa.unread_incoming_messages.count).to eq(1)

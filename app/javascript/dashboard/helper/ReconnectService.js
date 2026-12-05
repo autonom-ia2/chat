@@ -23,12 +23,14 @@ class ReconnectService {
     window.addEventListener('online', this.handleOnlineEvent);
     emitter.on(BUS_EVENTS.WEBSOCKET_RECONNECT, this.onReconnect);
     emitter.on(BUS_EVENTS.WEBSOCKET_DISCONNECT, this.onDisconnect);
+    emitter.on(BUS_EVENTS.WAHA_TRAZIDA_TERMINOU, this.onTrazidaTerminou);
   };
 
   removeEventListeners = () => {
     window.removeEventListener('online', this.handleOnlineEvent);
     emitter.off(BUS_EVENTS.WEBSOCKET_RECONNECT, this.onReconnect);
     emitter.off(BUS_EVENTS.WEBSOCKET_DISCONNECT, this.onDisconnect);
+    emitter.off(BUS_EVENTS.WAHA_TRAZIDA_TERMINOU, this.onTrazidaTerminou);
   };
 
   getSecondsSinceDisconnect = () =>
@@ -116,6 +118,37 @@ class ReconnectService {
         this.store.getters['notifications/getNotificationFilters']
       );
     }
+  };
+
+  // #3326: a importação mudou muitas conversas da caixa de uma vez, e as mensagens trazidas entram no meio das que a memória tem.
+  // Na tela de conversas, a lista relida já troca as fechadas. Nas outras, as da caixa saem da memória e são buscadas ao abrir.
+  // A aberta é relida do fim.
+  onTrazidaTerminou = async ({ inbox_id: caixaId }) => {
+    const { name, params } = this.router.currentRoute.value;
+    if (!isAConversationRoute(name, true)) {
+      this.store.dispatch('esquecerFechadasDaCaixa', caixaId);
+    } else if (!params.inbox_id || Number(params.inbox_id) === caixaId) {
+      await this.fetchConversationsOnReconnect();
+    }
+
+    const { id: conversationId, inbox_id: caixaDaAberta } =
+      this.store.getters.getSelectedChat;
+    if (caixaDaAberta !== caixaId) return;
+
+    await this.store.dispatch('getConversation', conversationId);
+    try {
+      await this.store.dispatch('relerDoFim', conversationId);
+    } catch {
+      // Sem rede: fica como estava, e a volta da conexão confere.
+      return;
+    }
+    emitter.emit(BUS_EVENTS.SCROLL_TO_MESSAGE, {
+      conversationId,
+      voltaDaConexao: true,
+      releuDoFim: true,
+      // Com a aba escondida ninguém viu: o cliente não recebe o "lida", e a conversa continua não lida.
+      marcarLida: !document.hidden,
+    });
   };
 
   onDisconnect = () => {

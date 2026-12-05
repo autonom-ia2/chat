@@ -40,7 +40,10 @@ class Waha::Trazidas::Fila
 
   def desistir(trazida)
     desistiu = trazida.with_lock { trazida.arrumando? && trazida.update!(situacao: :falhou, erro: 'nao_arrumou') }
-    Rails.logger.error("[waha][trazida] não arrumou trazida=#{trazida.id} inbox=#{trazida.inbox_id}") if desistiu
+    return unless desistiu
+
+    Rails.logger.error("[waha][trazida] não arrumou trazida=#{trazida.id} inbox=#{trazida.inbox_id}")
+    Waha::Trazidas::AvisarTelas.new(trazida).perform
   end
 
   # A caixa caiu de novo enquanto esperava: fica na fila até voltar, sem segurar as outras.

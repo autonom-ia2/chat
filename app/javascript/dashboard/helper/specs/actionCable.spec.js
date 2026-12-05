@@ -603,6 +603,40 @@ describe('ActionCableConnector - Copilot Tests', () => {
     });
   });
 
+  describe('conversas trazidas do período desconectado (#3326)', () => {
+    const avisar = data =>
+      actionCable.onReceived({ event: 'waha.trazida.terminou', data });
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+      mockRetryJitter(0.5);
+    });
+
+    it('cada tela espera um tempo sorteado, e só então relê e conta, sem som e sem criar mensagem', () => {
+      const aviso = { id: 3, inbox_id: 7, situacao: 'pronta', account_id: 1 };
+      avisar(aviso);
+      vi.advanceTimersByTime(4999);
+      expect(emitter.emit).not.toHaveBeenCalled();
+      expect(mockDispatch).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(1);
+
+      expect(emitter.emit.mock.calls).toEqual([
+        [BUS_EVENTS.WAHA_TRAZIDA_TERMINOU, aviso],
+      ]);
+      expect(mockDispatch.mock.calls).toEqual([
+        ['conversationUnreadCounts/get'],
+      ]);
+    });
+
+    it('o aviso de outra conta não vale', () => {
+      avisar({ id: 3, inbox_id: 7, account_id: 2 });
+      vi.advanceTimersByTime(10000);
+
+      expect(emitter.emit).not.toHaveBeenCalled();
+      expect(mockDispatch).not.toHaveBeenCalled();
+    });
+  });
+
   describe('autonomia build thread updated (#1367)', () => {
     it('avisa a tela do Construtor, só da conta aberta', () => {
       actionCable.onReceived({
