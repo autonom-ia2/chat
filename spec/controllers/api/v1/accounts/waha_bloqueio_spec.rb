@@ -166,7 +166,7 @@ RSpec.describe 'Caixa WAHA bloqueada pelo WhatsApp (#3419)', type: :request do
     expect(connection).to include('status' => 'banned', 'banned_until' => nil, 'number_released' => true)
 
     reconectar!(same_number: true)
-    expect(connection).to include('status' => 'awaiting_scan')
+    expect(connection).to include('status' => 'awaiting_scan', 'same_number' => true)
     expect(connection).not_to have_key('other_number')
   end
 

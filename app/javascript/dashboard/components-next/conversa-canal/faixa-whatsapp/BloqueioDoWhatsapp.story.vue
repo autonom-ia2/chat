@@ -16,6 +16,14 @@ const VARIANTES = [
   { id: 'membro', titulo: '9. Membro da caixa: a quem pedir' },
   { id: 'faixa-nosso-lado', titulo: '10. Faixa na lista: problema nosso' },
   { id: 'nosso-lado', titulo: '11. Conexão: problema nosso' },
+  {
+    id: 'desistiu',
+    titulo: '12. Desistiu do outro número, com prazo',
+  },
+  {
+    id: 'desistiu-sem-prazo',
+    titulo: '13. Desistiu do outro número, sem prazo: conectar o antigo',
+  },
 ];
 
 const prepararApp =

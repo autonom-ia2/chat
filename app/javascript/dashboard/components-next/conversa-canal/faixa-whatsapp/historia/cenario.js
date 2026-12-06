@@ -111,7 +111,8 @@ const CONEXAO = '/app/accounts/1/settings/inboxes/5/connection';
 const DO_MEMBRO_URL = '/app/accounts/1/autonomia/invite-connection/5';
 const LISTA = '/app/accounts/1/inbox/5';
 
-// conexao: uma resposta por consulta; a última se repete. depoisDoToque: o que vem depois de pedir o QR Code.
+// conexao: uma resposta por consulta; a última se repete. depoisDoToque: o que vem depois de pedir o QR Code. toques: o que vem
+// depois de cada pedido, em ordem.
 export const CENAS = {
   'faixa-bloqueada': {
     papel: GESTORA,
@@ -174,6 +175,32 @@ export const CENAS = {
     caminho: DO_MEMBRO_URL,
     conexao: () => [DO_MEMBRO],
   },
+  // Desistiu do outro número antes de ler: a explicação volta, com o botão de conectar o próprio número quando o bloqueio acabar.
+  desistiu: {
+    papel: GESTORA,
+    motivo: 'banned',
+    caminho: CONEXAO,
+    conexao: () => [comPrazo()],
+    toques: [[QR_DO_OUTRO], [{ ...comPrazo(), number_released: true }]],
+    clicar: [
+      'Conectar outro número',
+      'Sim, mostrar o QR Code',
+      'Desistir do outro número',
+    ],
+  },
+  // O mesmo, sem prazo: aqui o botão de conectar o próprio número aparece (com prazo, a tela volta sozinha ao QR Code no fim dele).
+  'desistiu-sem-prazo': {
+    papel: GESTORA,
+    motivo: 'banned',
+    caminho: CONEXAO,
+    conexao: () => [SEM_PRAZO],
+    toques: [[QR_DO_OUTRO], [{ ...SEM_PRAZO, number_released: true }]],
+    clicar: [
+      'Conectar outro número',
+      'Sim, mostrar o QR Code',
+      'Desistir do outro número',
+    ],
+  },
   'faixa-nosso-lado': {
     papel: GESTORA,
     motivo: 'engine_issue',
@@ -207,7 +234,9 @@ const responder = ({ url }, cena, estado) => {
   // O membro não é convidado desta caixa: o painel cai na API do membro.
   if (caminho.includes('/autonomia/invite_connection')) return [403, {}];
   if (caminho.endsWith('/reconnect')) {
-    estado.lista = cena.depoisDoToque || estado.lista;
+    estado.toques = (estado.toques || 0) + 1;
+    estado.lista =
+      cena.toques?.[estado.toques - 1] || cena.depoisDoToque || estado.lista;
     estado.vez = 0;
     return [200, {}];
   }

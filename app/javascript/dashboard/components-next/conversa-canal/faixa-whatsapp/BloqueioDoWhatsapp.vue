@@ -60,13 +60,33 @@ const motivo = computed(() =>
   // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
   CAUSAS[props.causa] ? t(CAUSAS[props.causa]) : ''
 );
+const nomes = computed(() =>
+  props.aQuem.length
+    ? props.aQuem.join(t('CONVERSA_CANAL.WHATSAPP_CAIU.FAIXA.OU'))
+    : t('CONVERSA_CANAL.WHATSAPP_BLOQUEADO.QUEM_GERENCIA')
+);
+// O número saiu da caixa (o login dele foi descartado): a tela diz o caminho de volta, e quem não pode conectar vê a quem pedir.
+const saiu = () => {
+  const numero =
+    props.numero || t('CONVERSA_CANAL.WHATSAPP_BLOQUEADO.NUMERO_ANTIGO');
+  if (!props.podeTrocar)
+    return t('CONVERSA_CANAL.WHATSAPP_BLOQUEADO.SAIU_MEMBRO', {
+      numero,
+      nomes: nomes.value,
+    });
+  return props.ate
+    ? t('CONVERSA_CANAL.WHATSAPP_BLOQUEADO.SAIU_COM_PRAZO', {
+        numero,
+        quando: quando.value,
+      })
+    : t('CONVERSA_CANAL.WHATSAPP_BLOQUEADO.SAIU_SEM_PRAZO', { numero });
+};
+// Enquanto o prazo dura, o celular bloqueado não lê QR Code: no fim dele, a tela volta sozinha ao QR Code de sempre.
+const podeVoltarAoAntigo = computed(
+  () => props.podeTrocar && props.liberado && !(props.ate && !venceu.value)
+);
 const depois = computed(() => {
-  if (props.liberado)
-    return props.numero
-      ? t('CONVERSA_CANAL.WHATSAPP_BLOQUEADO.CONFIRMAR_ANTIGO', {
-          numero: props.numero,
-        })
-      : t('CONVERSA_CANAL.WHATSAPP_BLOQUEADO.CONFIRMAR_ANTIGO_SEM_NUMERO');
+  if (props.liberado) return saiu();
   if (venceu.value)
     return t('CONVERSA_CANAL.WHATSAPP_BLOQUEADO.VENCEU', {
       quando: quando.value,
@@ -85,9 +105,7 @@ const analise = computed(() =>
 );
 const aQuemPedir = computed(() =>
   props.aQuem.length
-    ? t('CONVERSA_CANAL.WHATSAPP_BLOQUEADO.PECA_PARA', {
-        nomes: props.aQuem.join(t('CONVERSA_CANAL.WHATSAPP_CAIU.FAIXA.OU')),
-      })
+    ? t('CONVERSA_CANAL.WHATSAPP_BLOQUEADO.PECA_PARA', { nomes: nomes.value })
     : t('CONVERSA_CANAL.WHATSAPP_BLOQUEADO.PECA_AO_ADMIN')
 );
 </script>
@@ -118,7 +136,14 @@ const aQuemPedir = computed(() =>
         <span>{{ t('CONVERSA_CANAL.WHATSAPP_BLOQUEADO.ATE_LA') }}</span>
       </li>
       <li class="flex gap-3" data-bloqueio="depois">
-        <span class="mt-1 shrink-0 i-lucide-refresh-cw size-4 text-n-teal-11" />
+        <span
+          class="mt-1 shrink-0 size-4"
+          :class="
+            liberado
+              ? 'i-lucide-info text-n-amber-11'
+              : 'i-lucide-refresh-cw text-n-teal-11'
+          "
+        />
         <span>{{ depois }}</span>
       </li>
       <li v-if="numero" class="flex gap-3">
@@ -170,17 +195,13 @@ const aQuemPedir = computed(() =>
     <div v-else class="flex flex-col items-center w-full max-w-md gap-2">
       <!-- O login deste número foi descartado: a tela não promete a volta sozinha, e aqui está o caminho de volta a ele. -->
       <NextButton
-        v-if="podeTrocar && liberado"
+        v-if="podeVoltarAoAntigo"
         class="mb-2 min-h-11"
         color="slate"
         variant="outline"
         icon="i-lucide-qr-code"
         :is-loading="trocando"
-        :label="
-          numero
-            ? t('CONVERSA_CANAL.WHATSAPP_BLOQUEADO.CONECTAR_ANTIGO', { numero })
-            : t('CONVERSA_CANAL.WHATSAPP_BLOQUEADO.CONECTAR_ANTIGO_SEM_NUMERO')
-        "
+        :label="t('CONVERSA_CANAL.WHATSAPP_BLOQUEADO.CONECTAR_ANTIGO')"
         @click="emit('antigo')"
       />
       <p class="mb-0 text-sm font-medium text-n-slate-12">

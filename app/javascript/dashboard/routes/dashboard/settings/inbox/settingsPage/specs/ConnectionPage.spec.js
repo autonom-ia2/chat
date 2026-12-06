@@ -1141,7 +1141,7 @@ describe('ConnectionPage (WhatsApp via QR)', () => {
         cancelOtherNumber: true,
       });
       expect(wrapper.find('[data-bloqueio="depois"]').text()).toContain(
-        `${BLOQUEIO}.CONFIRMAR_ANTIGO`
+        `${BLOQUEIO}.SAIU_COM_PRAZO`
       );
     });
 
@@ -1169,8 +1169,12 @@ describe('ConnectionPage (WhatsApp via QR)', () => {
       expect(wrapper.text()).toContain(`${BLOQUEIO}.APONTE_OUTRO`);
     });
 
-    it('desistiu do outro número: dá para ler o QR Code com o próprio número de novo', async () => {
-      connectionReturns({ ...BANIDA, number_released: true });
+    const lerComOProprioNumero = async () => {
+      connectionReturns({
+        ...BANIDA,
+        banned_until: null,
+        number_released: true,
+      });
       WahaInboxAPI.reconnect.mockResolvedValue({
         data: { status: 'connecting' },
       });
@@ -1179,11 +1183,49 @@ describe('ConnectionPage (WhatsApp via QR)', () => {
       connectionReturns({ status: 'awaiting_scan', phone: '', qr: 'mesmo-1' });
       await botao(wrapper, 'CONECTAR_ANTIGO').trigger('click');
       await flushPromises();
+      return wrapper;
+    };
+
+    it('desistiu do outro número, sem prazo: dá para ler o QR Code com o próprio número de novo', async () => {
+      const wrapper = await lerComOProprioNumero();
 
       expect(WahaInboxAPI.reconnect).toHaveBeenCalledWith(7, {
         sameNumber: true,
       });
       expect(wrapper.text()).not.toContain(`${BLOQUEIO}.APONTE_OUTRO`);
+    });
+
+    it('recarregou lendo o QR Code do próprio número: o Voltar continua lá', async () => {
+      connectionReturns({
+        status: 'awaiting_scan',
+        phone: '',
+        qr: 'mesmo-1',
+        same_number: true,
+        inbox_phone: '5511900000003',
+      });
+      const wrapper = mountPage({ inbox: CAIXA });
+      await flushPromises();
+
+      expect(botao(wrapper, 'CANCELAR')).toBeDefined();
+      expect(wrapper.text()).not.toContain(`${BLOQUEIO}.APONTE_OUTRO`);
+    });
+
+    it('no QR Code do próprio número, dá para voltar à explicação do bloqueio', async () => {
+      const wrapper = await lerComOProprioNumero();
+      connectionReturns({
+        ...BANIDA,
+        banned_until: null,
+        number_released: true,
+      });
+      await botao(wrapper, 'CANCELAR').trigger('click');
+      await flushPromises();
+
+      expect(WahaInboxAPI.reconnect).toHaveBeenLastCalledWith(7, {
+        cancelOtherNumber: true,
+      });
+      expect(wrapper.find('[data-bloqueio="depois"]').text()).toContain(
+        `${BLOQUEIO}.SAIU_SEM_PRAZO`
+      );
     });
 
     it('o outro número leu o QR Code: diz que a caixa passou a usá-lo', async () => {

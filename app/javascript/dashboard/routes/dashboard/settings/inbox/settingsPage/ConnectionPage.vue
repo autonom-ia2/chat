@@ -295,6 +295,7 @@ const readAnswer = data => {
   }
   // O servidor lembra a escolha: depois de recarregar, o QR Code continua sendo o do outro número.
   if (data.other_number) otherNumber.value = true;
+  if (data.same_number) sameNumber.value = true;
   if (otherNumber.value && data.status === 'connected')
     switchedNumber.value = true;
   // Pôs o outro número nesta visita, de propósito: o aviso de "outro número conectado" não vale nas consultas seguintes.
@@ -459,15 +460,18 @@ const connectSameNumber = () => {
   tapReconnect();
 };
 
-// Desistiu do outro número: volta a explicação do bloqueio, que agora diz que o número bloqueado não volta sozinho. Se o pedido não
-// chegar, a próxima consulta diz onde a caixa está.
-const cancelOtherNumber = async () => {
+// Desistiu do QR Code na caixa bloqueada (do outro número, ou do próprio): volta a explicação do bloqueio, que agora diz que o
+// número bloqueado não volta sozinho. Se o pedido não chegar, a próxima consulta diz onde a caixa está.
+const cancelChoice = async () => {
+  const antes = { outro: otherNumber.value, mesmo: sameNumber.value };
   otherNumber.value = false;
+  sameNumber.value = false;
   resetQr();
   try {
     await api.reconnect(props.inbox.id, { cancelOtherNumber: true });
   } catch {
-    otherNumber.value = true;
+    otherNumber.value = antes.outro;
+    sameNumber.value = antes.mesmo;
   } finally {
     await poll();
   }
@@ -1322,13 +1326,17 @@ onBeforeUnmount(() => {
             @click="tapReconnect"
           />
           <NextButton
-            v-if="otherNumber"
+            v-if="otherNumber || sameNumber"
             class="min-h-11"
             icon="i-lucide-chevron-left"
             color="slate"
             variant="outline"
-            :label="t('CONVERSA_CANAL.WHATSAPP_BLOQUEADO.DESISTIR')"
-            @click="cancelOtherNumber"
+            :label="
+              otherNumber
+                ? t('CONVERSA_CANAL.WHATSAPP_BLOQUEADO.DESISTIR')
+                : t('CONVERSA_CANAL.WHATSAPP_BLOQUEADO.CANCELAR')
+            "
+            @click="cancelChoice"
           />
         </div>
       </div>

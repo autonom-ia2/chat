@@ -58,21 +58,35 @@ describe('BloqueioDoWhatsapp', () => {
     expect(depois(wrapper)).toContain(`${B}.VENCEU`);
   });
 
-  it('o login deste número já foi descartado: avisa que ele não volta sozinho', () => {
-    const wrapper = montar({ ate: agora() + 60 * 60, liberado: true });
+  it('o número saiu da caixa, com prazo: diz que não volta sozinho e que a tela mostra o QR Code no fim, sem botão até lá', () => {
+    const wrapper = montar({
+      ate: agora() + 60 * 60,
+      liberado: true,
+      podeTrocar: true,
+    });
 
-    expect(depois(wrapper)).toContain(`${B}.CONFIRMAR_ANTIGO`);
+    expect(depois(wrapper)).toContain(`${B}.SAIU_COM_PRAZO`);
     expect(depois(wrapper)).not.toContain(`${B}.SOZINHA_COM_PRAZO`);
+    // O celular bloqueado não lê QR Code enquanto o prazo dura.
+    expect(botao(wrapper, 'CONECTAR_ANTIGO')).toBeUndefined();
   });
 
-  it('o login deste número já foi descartado: oferece conectá-lo de novo', async () => {
+  it('o número saiu da caixa, sem prazo: oferece conectá-lo de novo', async () => {
     const wrapper = montar({ liberado: true, podeTrocar: true });
 
+    expect(depois(wrapper)).toContain(`${B}.SAIU_SEM_PRAZO`);
     await botao(wrapper, 'CONECTAR_ANTIGO').trigger('click');
     expect(wrapper.emitted('antigo')).toHaveLength(1);
     expect(
       botao(montar({ podeTrocar: true }), 'CONECTAR_ANTIGO')
     ).toBeUndefined();
+  });
+
+  it('o número saiu da caixa e quem vê é o membro: diz a quem pedir para conectá-lo de novo', () => {
+    const wrapper = montar({ liberado: true, aQuem: ['Carla'] });
+
+    expect(depois(wrapper)).toContain(`${B}.SAIU_MEMBRO`);
+    expect(botao(wrapper, 'CONECTAR_ANTIGO')).toBeUndefined();
   });
 
   it('outro número: confirma antes, e só então pede', async () => {
