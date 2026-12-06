@@ -15951,10 +15951,10 @@ index 0000000..bd7ac06
 +}
 diff --git a/src/core/engines/gows/c2y7.failed.test.ts b/src/core/engines/gows/c2y7.failed.test.ts
 new file mode 100644
-index 0000000..b83a0ca
+index 0000000..49fd0fa
 --- /dev/null
 +++ b/src/core/engines/gows/c2y7.failed.test.ts
-@@ -0,0 +1,164 @@
+@@ -0,0 +1,265 @@
 +import { requireModule } from '@waha/__tests__/esm';
 +jest.mock('@adiwajshing/baileys', () => requireModule('@adiwajshing/baileys'));
 +jest.mock('file-type', () => requireModule('file-type'), { virtual: true });
@@ -15990,9 +15990,10 @@ index 0000000..b83a0ca
 +import { WhatsappSession } from '@waha/core/abc/session.abc';
 +import { WhatsappSessionGoWSCore } from '@waha/core/engines/gows/session.gows.core';
 +import {
-+  C2Y_FAILED_EVENTS,
++  C2yFailedEventsOn,
 +  C2ySafeFailedReason,
 +} from '@waha/core/engines/gows/c2y7.failed';
++import { populateSessionInfo } from '@waha/core/abc/manager.abc';
 +import { WAHAEvents, WAHASessionStatus } from '@waha/structures/enums.dto';
 +import { WASessionStatusBody } from '@waha/structures/webhooks.dto';
 +
@@ -16062,12 +16063,30 @@ index 0000000..b83a0ca
 +  ['events.StreamReplaced', {}],
 +];
 +
-+describe('c2y-rich-7: FAILED only for LoggedOut (chat#3419)', () => {
-+  beforeEach(() => jest.clearAllMocks());
++const ENV = process.env.C2Y_FAILED_EVENTS;
++afterAll(() => {
++  if (ENV === undefined) {
++    delete process.env.C2Y_FAILED_EVENTS;
++  } else {
++    process.env.C2Y_FAILED_EVENTS = ENV;
++  }
++});
 +
-+  it('keeps the mitigation on', () => {
-+    expect(C2Y_FAILED_EVENTS).toBe(false);
++describe('c2y-rich-7: FAILED only for LoggedOut (chat#3419)', () => {
++  beforeEach(() => {
++    jest.clearAllMocks();
++    delete process.env.C2Y_FAILED_EVENTS;
 +  });
++
++  it.each([undefined, '', 'false', '1', 'TRUE', 'yes'])(
++    'keeps the mitigation on with C2Y_FAILED_EVENTS=%s',
++    (value) => {
++      if (value !== undefined) {
++        process.env.C2Y_FAILED_EVENTS = value;
++      }
++      expect(C2yFailedEventsOn()).toBe(false);
++    },
++  );
 +
 +  it.each(FIVE)('%s does not turn the session FAILED', (event, data) => {
 +    const { session, statuses, emit } = build();
@@ -16119,25 +16138,112 @@ index 0000000..b83a0ca
 +    });
 +  });
 +});
++
++// c2y-rich-11 (chat#3419): with C2Y_FAILED_EVENTS=true the five events turn FAILED again and the body of the
++// session.status webhook (populateSessionInfo, as WebhookPlugin sends it) carries only the sanitized reason.
++const ALLOWED = ['event', 'code', 'expireSeconds', 'reason'];
++const JID = {
++  Tag: 'failure',
++  Attrs: { jid: '5511999999999@s.whatsapp.net' },
++  Content: null,
++};
++const STEP2: Array<[string, any, any]> = [
++  [
++    'events.TemporaryBan',
++    { Code: 102, Expire: 4 * 3600 * 1e9 },
++    { event: 'TemporaryBan', code: 102, expireSeconds: 14400 },
++  ],
++  [
++    'events.ConnectFailure',
++    { Reason: 402, Message: 'banned Maria Cliente', Raw: JID },
++    { event: 'ConnectFailure', reason: 402 },
++  ],
++  [
++    'events.ConnectFailure',
++    { Reason: 401, Message: 'logged out 5511999999999', Raw: JID },
++    { event: 'ConnectFailure', reason: 401 },
++  ],
++  ['events.ClientOutdated', {}, { event: 'ClientOutdated' }],
++  [
++    'events.LoggedOut',
++    { OnConnect: true, Reason: 401 },
++    { event: 'LoggedOut', reason: 401 },
++  ],
++  ['events.CATRefreshError', { Error: {} }, { event: 'CATRefreshError' }],
++  ['events.StreamReplaced', {}, { event: 'StreamReplaced' }],
++];
++
++describe('c2y-rich-11: C2Y_FAILED_EVENTS=true (chat#3419)', () => {
++  beforeEach(() => {
++    jest.clearAllMocks();
++    process.env.C2Y_FAILED_EVENTS = 'true';
++  });
++
++  it('turns the flag on only with the exact value true', () => {
++    expect(C2yFailedEventsOn()).toBe(true);
++  });
++
++  it.each(STEP2)(
++    '%s turns FAILED with only the sanitized reason in the webhook body',
++    (event, data, expected) => {
++      const { session, statuses, emit } = build();
++      emit(event, data);
++      expect(session.status).toEqual(WAHASessionStatus.FAILED);
++      const body: any = populateSessionInfo(
++        WAHAEvents.SESSION_STATUS,
++        session,
++      )(statuses.at(-1));
++      expect(body.event).toEqual(WAHAEvents.SESSION_STATUS);
++      expect(body.payload.status).toEqual(WAHASessionStatus.FAILED);
++      expect(body.payload.data).toEqual({ reason: expected });
++      expect(
++        Object.keys(body.payload.data.reason).every((k) => ALLOWED.includes(k)),
++      ).toBe(true);
++      const payload = JSON.stringify(body.payload);
++      expect(payload).not.toContain('5511999999999');
++      expect(payload).not.toContain('whatsapp.net');
++      expect(payload).not.toContain('Maria');
++    },
++  );
++
++  it('logs the same sanitized reason, with no number, name or JID', () => {
++    const { emit } = build();
++    for (const [event, data] of STEP2) {
++      emit(event, data);
++    }
++    const logged = JSON.stringify(logger.error.mock.calls);
++    expect(logged).toContain('"code":102');
++    expect(logged).toContain('"reason":402');
++    expect(logged).not.toContain('5511999999999');
++    expect(logged).not.toContain('whatsapp.net');
++    expect(logged).not.toContain('Maria');
++    expect(logged).not.toContain('status unchanged');
++  });
++});
 diff --git a/src/core/engines/gows/c2y7.failed.ts b/src/core/engines/gows/c2y7.failed.ts
 new file mode 100644
-index 0000000..8306ac3
+index 0000000..5419981
 --- /dev/null
 +++ b/src/core/engines/gows/c2y7.failed.ts
-@@ -0,0 +1,39 @@
+@@ -0,0 +1,52 @@
 +/**
-+ * Autonom.ia patch c2y-rich-7 (autonom-ia2/chat#2411). Mitigation: it goes away with autonom-ia2/chat#3419.
++ * Autonom.ia patch c2y-rich-7 (autonom-ia2/chat#2411), made an env in c2y-rich-11 (autonom-ia2/chat#3419).
 + *
 + * 2026.10.1 (#2318) turned five whatsmeow events into FAILED: TemporaryBan, ClientOutdated, ConnectFailure,
 + * CATRefreshError and StreamReplaced. 2026.9.2 ignored them, so the status moved only by DISCONNECTED and the
-+ * other connection events. The panel reads FAILED as "the login is gone": a member reconnecting would get a new
-+ * QR code for a banned or outdated number, which a QR code never fixes. The panel cannot tell the reasons apart
-+ * (GET /api/sessions/{name} carries no reason), so until #3419 these five keep the 2026.9.2 behaviour.
-+ * LoggedOut is NOT here: it was FAILED on 2026.9.2 and stays FAILED.
++ * other connection events. The panel used to read FAILED as "the login is gone": a member reconnecting would get
++ * a new QR code for a banned or outdated number, which a QR code never fixes.
++ *
++ * c2y-rich-11: the panel now reads the reason from the global webhook (session.status) and tells a ban from a
++ * lost login. C2Y_FAILED_EVENTS=true turns the five events into FAILED again, and every FAILED reason (LoggedOut
++ * too) carries only the sanitized fields of C2ySafeFailedReason. Unset, or any value other than 'true': the
++ * c2y-rich-10 behaviour (the five only logged, LoggedOut with the engine's own reason).
 + */
-+export const C2Y_FAILED_EVENTS = false;
++export function C2yFailedEventsOn(): boolean {
++  return process.env.C2Y_FAILED_EVENTS === 'true';
++}
 +
-+// Only the event name and numeric codes reach the log: never a phone number, a name or a JID
++// Only the event name and numeric codes: never a phone number, a name, a JID or whatsmeow's text
 +// (ConnectFailure.Raw and Message are dropped).
 +export function C2ySafeFailedReason(event: string, data: any): any {
 +  const reason: any = { event: event };
@@ -16153,9 +16259,17 @@ index 0000000..8306ac3
 +  return reason;
 +}
 +
++// The reason a FAILED status carries (payload.data.reason of session.status).
++export function C2yFailedReason(event: string, data: any): any {
++  if (C2yFailedEventsOn()) {
++    return C2ySafeFailedReason(event, data);
++  }
++  return { ...data, event: event };
++}
++
 +// True when the event must not change the status (it is only logged).
 +export function C2yKeepStatus(logger: any, event: string, data: any): boolean {
-+  if (C2Y_FAILED_EVENTS) {
++  if (C2yFailedEventsOn()) {
 +    return false;
 +  }
 +  logger.error(
@@ -16165,10 +16279,10 @@ index 0000000..8306ac3
 +  return true;
 +}
 diff --git a/src/core/engines/gows/session.gows.core.ts b/src/core/engines/gows/session.gows.core.ts
-index bc9ec8d..c6f857e 100644
+index bc9ec8d..f5b2603 100644
 --- a/src/core/engines/gows/session.gows.core.ts
 +++ b/src/core/engines/gows/session.gows.core.ts
-@@ -226,6 +226,18 @@ import {
+@@ -226,6 +226,21 @@ import {
  import esm from '@waha/vendor/esm';
  import { IsEditedMessage, IsGroupMemberTagMessage } from '@waha/core/utils/pwa';
  import { GoToJSWAProto } from '@waha/core/engines/gows/waproto';
@@ -16183,55 +16297,71 @@ index bc9ec8d..c6f857e 100644
 +  C2Y_VIEW_ONCE_UNAVAILABLE,
 +  IsViewOnceUnavailable,
 +} from '@waha/core/engines/gows/c2y.viewonce';
-+import { C2yKeepStatus } from '@waha/core/engines/gows/c2y7.failed';
++import {
++  C2yFailedReason,
++  C2yKeepStatus,
++} from '@waha/core/engines/gows/c2y7.failed';
  import { extractWALocation } from '@waha/core/engines/waproto/locaiton';
  import { extractVCards } from '@waha/core/engines/waproto/vcards';
  import { TmpDir } from '@waha/utils/tmpdir';
-@@ -511,11 +523,17 @@ export class WhatsappSessionGoWSCore extends WhatsappSession {
+@@ -506,17 +521,23 @@ export class WhatsappSessionGoWSCore extends WhatsappSession {
+       this.me = { ...this.me, pushName: data.Action.name };
+     });
+     events.on(WhatsMeowEvent.LOGGED_OUT, (data) => {
+-      const reason = { ...data, event: 'LoggedOut' };
++      const reason = C2yFailedReason('LoggedOut', data);
+       this.logger.error(reason, 'Logged out');
        this.setStatus(WAHASessionStatus.FAILED, { reason: reason });
      });
      events.on(WhatsMeowEvent.TEMPORARY_BAN, (data) => {
+-      const reason = { ...data, event: 'TemporaryBan' };
 +      if (C2yKeepStatus(this.logger, 'TemporaryBan', data)) {
 +        return;
 +      }
-       const reason = { ...data, event: 'TemporaryBan' };
++      const reason = C2yFailedReason('TemporaryBan', data);
        this.logger.error(reason, 'Temporary ban');
        this.setStatus(WAHASessionStatus.FAILED, { reason: reason });
      });
      events.on(WhatsMeowEvent.CLIENT_OUTDATED, (data) => {
+-      const reason = { ...data, event: 'ClientOutdated' };
 +      if (C2yKeepStatus(this.logger, 'ClientOutdated', data)) {
 +        return;
 +      }
-       const reason = { ...data, event: 'ClientOutdated' };
++      const reason = C2yFailedReason('ClientOutdated', data);
        this.logger.error(
          reason,
-@@ -524,16 +542,25 @@ export class WhatsappSessionGoWSCore extends WhatsappSession {
+         'Client outdated - update to the latest version',
+@@ -524,17 +545,26 @@ export class WhatsappSessionGoWSCore extends WhatsappSession {
        this.setStatus(WAHASessionStatus.FAILED, { reason: reason });
      });
      events.on(WhatsMeowEvent.CONNECT_FAILURE, (data) => {
+-      const reason = { ...data, event: 'ConnectFailure' };
 +      if (C2yKeepStatus(this.logger, 'ConnectFailure', data)) {
 +        return;
 +      }
-       const reason = { ...data, event: 'ConnectFailure' };
++      const reason = C2yFailedReason('ConnectFailure', data);
        this.logger.error(reason, 'Connect failure');
        this.setStatus(WAHASessionStatus.FAILED, { reason: reason });
      });
      events.on(WhatsMeowEvent.CAT_REFRESH_ERROR, (data) => {
+-      const reason = { ...data, event: 'CATRefreshError' };
 +      if (C2yKeepStatus(this.logger, 'CATRefreshError', data)) {
 +        return;
 +      }
-       const reason = { ...data, event: 'CATRefreshError' };
++      const reason = C2yFailedReason('CATRefreshError', data);
        this.logger.error(reason, 'Failed to refresh CAT');
        this.setStatus(WAHASessionStatus.FAILED, { reason: reason });
      });
      events.on(WhatsMeowEvent.STREAM_REPLACED, (data) => {
+-      const reason = { ...data, event: 'StreamReplaced' };
 +      if (C2yKeepStatus(this.logger, 'StreamReplaced', data)) {
 +        return;
 +      }
-       const reason = { ...data, event: 'StreamReplaced' };
++      const reason = C2yFailedReason('StreamReplaced', data);
        this.logger.error(
          reason,
-@@ -662,6 +689,20 @@ export class WhatsappSessionGoWSCore extends WhatsappSession {
+         'Stream replaced - connected from another client or a race condition',
+@@ -662,6 +692,20 @@ export class WhatsappSessionGoWSCore extends WhatsappSession {
      this.events2.get(WAHAEvents.MESSAGE).switch(messagesFromOthers$);
      this.events2.get(WAHAEvents.MESSAGE_ANY).switch(messagesFromAll$);
  
@@ -16252,7 +16382,7 @@ index bc9ec8d..c6f857e 100644
      // Handle revoked messages
      const messagesRevoked$ = messages$.pipe(
        filter((msg) => {
-@@ -748,6 +789,19 @@ export class WhatsappSessionGoWSCore extends WhatsappSession {
+@@ -748,6 +792,19 @@ export class WhatsappSessionGoWSCore extends WhatsappSession {
      this.events2.get(WAHAEvents.MESSAGE_ACK_GROUP).switch(messageAckGroups$);
      this.events2.get(WAHAEvents.MESSAGE_ACK).switch(messageAckContacts$);
  
@@ -16272,7 +16402,7 @@ index bc9ec8d..c6f857e 100644
      const messageReactions$ = messages$.pipe(
        filter((msg) => !!msg?.Message?.reactionMessage),
        map(this.processMessageReaction.bind(this)),
-@@ -1308,7 +1362,8 @@ export class WhatsappSessionGoWSCore extends WhatsappSession {
+@@ -1308,7 +1365,8 @@ export class WhatsappSessionGoWSCore extends WhatsappSession {
      const message = new messages.RevokeMessageRequest({
        session: this.session,
        jid: jid,
@@ -16381,10 +16511,10 @@ index 45f2230..a1e7c4e 100644
    app.useWebSocketAdapter(new WsAdapter(app));
  
 diff --git a/src/structures/environment.dto.ts b/src/structures/environment.dto.ts
-index 70e5cea..542ef6c 100644
+index 70e5cea..b161cfb 100644
 --- a/src/structures/environment.dto.ts
 +++ b/src/structures/environment.dto.ts
-@@ -36,4 +36,50 @@ export class WAHAEnvironment {
+@@ -36,4 +36,53 @@ export class WAHAEnvironment {
    worker: {
      id: string | null;
    };
@@ -16410,10 +16540,11 @@ index 70e5cea..542ef6c 100644
 +      view_once_notice: true,
 +      device_read: true,
 +      history_import: true,
++      failed_reason: false,
 +    },
 +    required: false,
 +    description:
-+      'Autonom.ia build patch (autonom-ia2/chat#1709): native list, location, contact and poll from Chatwoot; list replies, poll votes, calls, reactions, edits and unknown messages to Chatwoot as structured data; reactions and edits from Chatwoot; media as media; preformatted text; native event and event answers; view once notice (media that never reaches a linked device; only in inboxes whose app config has c2yViewOnceNotice: true); messages read on my own devices; history import (the messages of a disconnected period, read from the engine store on request of chat2you, c2y_history_pull).',
++      'Autonom.ia build patch (autonom-ia2/chat#1709): native list, location, contact and poll from Chatwoot; list replies, poll votes, calls, reactions, edits and unknown messages to Chatwoot as structured data; reactions and edits from Chatwoot; media as media; preformatted text; native event and event answers; view once notice (media that never reaches a linked device; only in inboxes whose app config has c2yViewOnceNotice: true); messages read on my own devices; history import (the messages of a disconnected period, read from the engine store on request of chat2you, c2y_history_pull); failed_reason: ban, outdated client and connect failures turn the session FAILED with a sanitized reason (env C2Y_FAILED_EVENTS=true).',
 +  })
 +  autonomia?: {
 +    patch: string;
@@ -16433,6 +16564,8 @@ index 70e5cea..542ef6c 100644
 +    device_read?: boolean;
 +    // Autonom.ia c2y-rich-9: messages of the disconnected period
 +    history_import?: boolean;
++    // Autonom.ia c2y-rich-11: C2Y_FAILED_EVENTS is on (FAILED with the sanitized reason)
++    failed_reason?: boolean;
 +  };
  }
 diff --git a/src/utils/bull/BaseWorkerHost.ts b/src/utils/bull/BaseWorkerHost.ts
@@ -16459,15 +16592,23 @@ index 078d5d9..55d5e0c 100644
      }
    }
 diff --git a/src/version.ts b/src/version.ts
-index 6af84dd..ab67c65 100644
+index 6af84dd..a09d5e0 100644
 --- a/src/version.ts
 +++ b/src/version.ts
-@@ -54,6 +54,33 @@ export const VERSION: WAHAEnvironment = {
+@@ -5,6 +5,7 @@ import {
+   getBrowserExecutablePath,
+   isChromeExecutablePath,
+ } from './core/abc/session.browser';
++import { C2yFailedEventsOn } from './core/engines/gows/c2y7.failed';
+ import { WAHAEngine } from './structures/enums.dto';
+ import { WAHAEnvironment } from './structures/environment.dto';
+ 
+@@ -54,6 +55,35 @@ export const VERSION: WAHAEnvironment = {
    browser: getBrowser(),
    platform: getPlatform(),
    worker: getWorker(),
 +  autonomia: {
-+    patch: 'c2y-rich-10',
++    patch: 'c2y-rich-11',
 +    rich_native: [
 +      'options',
 +      'location',
@@ -16492,6 +16633,8 @@ index 6af84dd..ab67c65 100644
 +    device_read: true,
 +    // Autonom.ia c2y-rich-9: reads the disconnected period on request of chat2you (chat#3326)
 +    history_import: true,
++    // Autonom.ia c2y-rich-11: FAILED with the sanitized reason, when C2Y_FAILED_EVENTS=true (chat#3419)
++    failed_reason: C2yFailedEventsOn(),
 +  },
  };
  
