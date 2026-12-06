@@ -56,8 +56,8 @@ module Waha
       put("/api/sessions/#{name}", body)
     end
 
-    def list_sessions(all: true)
-      get("/api/sessions?all=#{all}")
+    def list_sessions(all: true, **limite)
+      get("/api/sessions?all=#{all}", **limite)
     end
 
     def start_session(name, timeout: DEFAULT_TIMEOUT)
@@ -103,16 +103,16 @@ module Waha
     end
 
     # Limite de conversas novas do número no ciclo atual (WhatsApp Híbrido, chat#1067).
-    def capping(session)
-      get("/api/sessions/#{session}/capping")
+    def capping(session, **limite)
+      get("/api/sessions/#{session}/capping", **limite)
     end
 
     # Limite temporário de conversas novas pelos aparelhos conectados (WhatsApp Híbrido, chat#1480).
-    # Só informativo na aba: timeout curto para não segurar a tela.
+    # Só informativo na aba: timeout curto, sem repetir, para não segurar a tela.
     TIMELOCK_TIMEOUT = 5
 
     def timelock(session)
-      get("/api/sessions/#{session}/timelock", timeout: TIMELOCK_TIMEOUT)
+      get("/api/sessions/#{session}/timelock", timeout: TIMELOCK_TIMEOUT, max_retries: 0)
     end
 
     # "digitando…" antes do envio (WhatsApp Híbrido, chat#1067).

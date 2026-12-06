@@ -600,18 +600,29 @@
           "ERROR": "Informe um nome para a caixa de entrada"
         },
         "PHONE": {
-          "LABEL": "Telefone",
-          "PLACEHOLDER": "5511987654321",
-          "SUBTITLE": "Obrigatório no formato 55DDDNÚMERO (ex.: 5511987654321).",
-          "ERROR": "Informe um número válido no formato 55DDDNÚMERO."
+          "LABEL": "Número do WhatsApp",
+          "COUNTRY": "País do número",
+          "SUBTITLE": "Celular ou fixo, do Brasil ou de outro país. Digite o número inteiro.",
+          "ERROR": "Faltam números. Digite o número inteiro, com o DDD."
         },
         "SUBMIT_BUTTON": "Criar caixa de WhatsApp",
         "ERROR": {
-          "INVALID_PHONE": "Número inválido. Use o formato 55DDDNÚMERO.",
+          "INVALID_PHONE": "Este número não é válido. Confira o país e o DDD. Celular do Brasil tem o 9 na frente.",
           "NOT_CONFIGURED": "A conexão de WhatsApp ainda não está configurada. Fale com o suporte.",
-          "PHONE_IN_USE_ELSEWHERE": "Este número já está em uso em outro sistema. Peça ao administrador para liberá-lo antes de criar a caixa.",
           "ENGINE_UNAVAILABLE": "O serviço de conexão do WhatsApp não respondeu. Espere alguns minutos e tente de novo.",
           "GENERIC": "Não foi possível criar a caixa. Tente de novo em alguns minutos; se acontecer outra vez, fale com o suporte."
+        },
+        "IN_USE": {
+          "THIS_ACCOUNT_TITLE": "Este número já tem uma caixa: {nome}",
+          "THIS_ACCOUNT_HELP": "Um número só funciona em uma caixa por vez. Abra a caixa {nome} para conectar, ou use outro número.",
+          "OPEN": "Abrir a caixa {nome}",
+          "OTHER_ACCOUNT_TITLE": "Este número já está em uma caixa de outra conta",
+          "OTHER_ACCOUNT_HELP": "Um número só funciona em uma caixa por vez. A outra conta é sua? Entre nela e apague a caixa deste número. As conversas daquela caixa são apagadas junto. Depois, toque de novo em Criar caixa de WhatsApp. Não é sua? Use outro número ou peça ajuda.",
+          "OUTSIDE_TITLE": "Este número está conectado em outro sistema",
+          "OUTSIDE_HELP": "Ele está sendo usado fora deste painel, e só a nossa equipe consegue liberar. Toque em Pedir ajuda ou use outro número.",
+          "USE_ANOTHER": "Usar outro número",
+          "HELP": "Pedir ajuda",
+          "HELP_AFTER": "A resposta chega no seu e-mail. Depois dela, abra Configurações, Caixas de Entrada, e crie a caixa de novo com este número."
         }
       },
       "API_CHANNEL": {
@@ -920,7 +931,8 @@
         "CONNECTED": "Conectado",
         "AWAITING": "Aguardando leitura do QR",
         "CONNECTING": "Conectando",
-        "CHECKING": "Verificando"
+        "CHECKING": "Verificando",
+        "CODE": "Esperando o código"
       }
     },
     "WHATSAPP_HYBRID": {
@@ -939,7 +951,8 @@
       "REMOVED_TITLE": "O WhatsApp desconectou este aparelho",
       "REMOVED_HELP": "O WhatsApp encerrou a conexão do WhatsApp API deste número. Gere um novo QR Code e leia com o celular desse número. Até reconectar, respostas depois de 24 horas precisam de mensagem aprovada, como antes. A caixa oficial continua funcionando normalmente.",
       "CONNECTED_HELP": "Conectado ao {phone}. É o mesmo número da caixa oficial.",
-      "WRONG_NUMBER": "O celular conectado ({phone}) não é o número desta caixa. Desconecte e conecte o celular certo.",
+      "WRONG_NUMBER": "O celular conectado ({phone}) não é o número desta caixa. Pegue o celular do número da caixa e toque no botão abaixo.",
+      "CONNECT_RIGHT_PHONE": "Conectar o celular certo",
       "DISCONNECT": "Desconectar WhatsApp API",
       "CAPPING": {
         "NEAR": "O WhatsApp avisou que este número está perto do limite de conversas novas ({used} de {total}). O envio pelo WhatsApp API já ficou mais lento sozinho. O ciclo acaba em {end}.",
@@ -1092,8 +1105,15 @@
         "WRONG_NUMBER_TITLE": "Este é outro celular"
       },
       "LOADING": "Carregando o WhatsApp API",
-      "LOAD_ERROR": "Não foi possível abrir esta aba agora.",
-      "RETRY": "Tentar de novo",
+      "LOAD_ERROR": "Não foi possível abrir o WhatsApp API agora.",
+      "LOAD_RETRYING": "Você não precisa fazer nada: a tela tenta de novo sozinha.",
+      "ENGINE_DOWN": "O WhatsApp API não está respondendo agora.",
+      "ENGINE_DOWN_QR": "Deixe esta tela aberta e o celular por perto: o QR Code aparece aqui sozinho quando ele voltar.",
+      "ENGINE_DOWN_RESUME": "Deixe esta tela aberta: a conexão volta sozinha quando ele responder.",
+      "RETRYING_NOTE": "Tentando de novo a cada poucos segundos.",
+      "HELP_AFTER_WAIT": "Se quiser falar com a gente, toque em Ajuda, no menu, e diga o nome da caixa: {caixa}.",
+      "OFFICIAL_KEEPS_WORKING": "Enquanto isso, suas conversas continuam chegando pela caixa oficial.",
+      "RETRY": "Tentar agora",
       "MORE": {
         "TITLE": "Outras ações"
       },
@@ -2124,6 +2144,23 @@
         "TRY_AGAIN": "Tentar de novo",
         "RETRY_RECEIVING": "Ligar o recebimento"
       }
+    },
+    "AJUDA_POR_EMAIL": {
+      "ASSUNTO": "Liberar o número de WhatsApp {numero} (conta {conta})",
+      "INTRO": "Olá! Preciso de ajuda para conectar um número de WhatsApp por QR Code.",
+      "CASO_OUTRA_CONTA": "O que a tela diz: este número já está em uma caixa de outra conta.",
+      "CASO_OUTRO_SISTEMA": "O que a tela diz: este número está conectado em outro sistema.",
+      "CONTA": "Conta: {nome} (id {id})",
+      "CAIXA": "Caixa: {nome} (id {id})",
+      "SEM_CAIXA": "Caixa: ainda não criada (o aviso apareceu ao criar)",
+      "NUMERO": "Número: {numero}",
+      "QUEM": "Quem pede: {nome}",
+      "SE_NAO_ABRIR": "Se nada abrir, copie o endereço abaixo e mande um e-mail de onde você costuma mandar. Escreva nele o número {numero}.",
+      "COPIAR": "Copiar",
+      "COPIADO": "Copiado",
+      "NAO_COPIOU": "Não deu para copiar. Anote o endereço que está na tela e mande o e-mail para ele.",
+      "BOTAO": "Pedir ajuda por e-mail",
+      "DEPOIS_DO_TOQUE": "Abrimos o seu e-mail com a mensagem pronta. É só tocar em Enviar. Não abriu nada? Copie o endereço abaixo e escreva no e-mail o número {numero}."
     }
   }
 }

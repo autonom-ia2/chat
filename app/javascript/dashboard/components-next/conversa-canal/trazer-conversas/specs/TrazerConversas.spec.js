@@ -407,6 +407,54 @@ describe('cada situação, com uma ação principal', () => {
     }
   );
 
+  // O prazo (3 dias, ou até a caixa cair e voltar) é do servidor: chega como `recente`.
+  describe('a falha sem mensagens tem o mesmo prazo do resultado', () => {
+    it.each(['falhou', 'parou'])(
+      '%s há menos de 3 dias, sem queda registrada: a falha aparece',
+      async situacao => {
+        await abrir(funcao({ trazida: trazida(situacao) }));
+        expect(titulo()).toBe(TEXTO.FALHA.TITULO);
+        expect(wrapper.html()).not.toContain('data-sempre');
+      }
+    );
+
+    it.each(['falhou', 'parou'])(
+      '%s há mais de 3 dias, sem queda registrada: a aba é a de sempre, com a seção',
+      async situacao => {
+        await abrir(funcao({ trazida: trazida(situacao, { recente: false }) }));
+        expect(wrapper.html()).toContain('data-sempre');
+        expect(titulo()).toBe(TEXTO.SECAO.TITULO);
+        expect(wrapper.text()).not.toContain(TEXTO.FALHA.TITULO);
+      }
+    );
+
+    it('a caixa caiu e voltou depois da falha: a seção oferece a queda nova', async () => {
+      await abrir(
+        funcao({
+          queda: QUEDA,
+          trazida: trazida('falhou', { recente: false }),
+        })
+      );
+      expect(wrapper.html()).toContain('data-sempre');
+      expect(titulo()).toBe(TEXTO.SECAO.TITULO);
+      expect(botao(TEXTO.SECAO.BOTAO).exists()).toBe(true);
+      expect(wrapper.text()).not.toContain(TEXTO.FALHA.TITULO);
+    });
+
+    it('"Paramos no meio" continua aparecendo depois de 3 dias', async () => {
+      await abrir(
+        funcao({
+          trazida: trazida('parou', {
+            chegou_em: QUEDA.de,
+            trazidas: 9,
+            recente: false,
+          }),
+        })
+      );
+      expect(titulo()).toBe(TEXTO.FALHA.PAROU);
+    });
+  });
+
   it('continua de onde parou', async () => {
     await abrir(
       funcao({ trazida: trazida('parou', { ...chegou, trazidas: 9 }) })

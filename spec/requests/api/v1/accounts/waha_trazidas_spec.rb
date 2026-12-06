@@ -32,6 +32,33 @@ RSpec.describe 'Trazer as conversas do período desconectado', :aggregate_failur
                         'trazida' => nil)
     end
 
+    it 'sem a trava liberada na caixa, que é o padrão: nada, e o pedido e o continuar são recusados' do
+      trazida_em_andamento(situacao: :parou, desfecho: 'parou', terminou_em: agora)
+      sem_trava = canal.additional_attributes.except(Waha::Trazidas::LIBERADA)
+
+      [sem_trava, sem_trava.merge(Waha::Trazidas::LIBERADA => false), sem_trava.merge(Waha::Trazidas::LIBERADA => 'true')].each do |atributos|
+        canal.update!(additional_attributes: atributos)
+        expect(ver).to eq(indisponivel)
+        expect(pedir(periodo: 'queda')).to eq('error' => 'indisponivel')
+        expect(response).to have_http_status(:unprocessable_entity)
+        expect(continuar).to eq('error' => 'indisponivel')
+        expect(response).to have_http_status(:unprocessable_entity)
+      end
+      expect(Waha::Trazida.last.situacao).to eq('parou')
+
+      canal.update!(additional_attributes: sem_trava.merge(Waha::Trazidas::LIBERADA => true))
+      expect(ver).to include('disponivel' => true)
+    end
+
+    it 'a trava é de cada caixa: liberar uma não oferece na outra do mesmo motor' do
+      outra = caixa_do_motor(account, dono, sessao: '5511900000003')
+      outra.update!(additional_attributes: outra.additional_attributes.except(Waha::Trazidas::LIBERADA))
+      queda(outra.inbox, desde: caiu, ate: voltou)
+
+      expect(ver).to include('disponivel' => true)
+      expect(ver(inbox: outra.inbox)).to eq(indisponivel)
+    end
+
     it 'sem a capacidade do motor, e sem notícia dele: nada' do
       motor_declara('device_read' => true)
       expect(ver).to eq(indisponivel)
@@ -79,6 +106,13 @@ RSpec.describe 'Trazer as conversas do período desconectado', :aggregate_failur
     it 'deixa de ser notícia quando a caixa cai e volta depois dele' do
       queda(caixa, desde: agora + 1.hour, ate: agora + 2.hours)
       mais_tarde(agora + 3.hours)
+      expect(recente.call).to be(false)
+    end
+
+    it 'a que falhou sem trazer nada tem o mesmo prazo' do
+      Waha::Trazida.last.update!(situacao: :falhou, desfecho: 'falhou', trazidas: 0)
+      expect(ver['trazida']).to include('situacao' => 'falhou', 'recente' => true)
+      mais_tarde(agora + 3.days)
       expect(recente.call).to be(false)
     end
   end

@@ -96,6 +96,63 @@ RSpec.describe 'Reconexão pelo membro da caixa', type: :request do
     expect(response.body).not_to include('5521911112222')
   end
 
+  describe 'a sessão não existe mais no motor (#3407)' do
+    let!(:admin) { create(:user, account: account, role: :administrator) }
+
+    def avancar!
+      Waha::Conexoes::AcompanharReconexaoJob.perform_now(caixa.id, Waha::Conexoes::Pedido.new(caixa.id).atual['id'])
+    end
+
+    before do
+      cair!
+      membro
+      motor.apagar!(numero)
+    end
+
+    it 'a tela mostra a caixa desconectada; o pedido refaz a mesma caixa e traz o QR Code com o conector desligado' do
+      ver(membro)
+      expect(response.parsed_body).to include('status' => 'disconnected', 'session_missing' => true, 'qr' => nil)
+
+      expect { expect(pedir(membro)).to eq(200) }.not_to change(Inbox, :count)
+      ver(membro)
+      expect(response.parsed_body).to include('status' => 'awaiting_scan', 'qr' => "qr-de-#{numero}")
+      expect(motor.ligado?("app_#{numero}")).to be(false)
+
+      motor.ler_qr!(numero, numero)
+      avancar!
+      expect(motor.ligado?("app_#{numero}")).to be(true)
+    end
+
+    it 'o pedido já estava no QR Code quando a sessão sumiu: o conector refeito é desligado antes do código novo' do
+      motor.criar!(numero, status: 'SCAN_QR_CODE', login: nil)
+      motor.criar_app!("app_#{numero}", numero, caixa)
+      pedir(membro)
+      expect(motor.ligado?("app_#{numero}")).to be(false)
+
+      motor.apagar!(numero)
+      expect(pedir(membro)).to eq(200)
+      ver(membro)
+      expect(response.parsed_body).to include('status' => 'awaiting_scan', 'qr' => "qr-de-#{numero}")
+      expect(motor.ligado?("app_#{numero}")).to be(false)
+    end
+
+    it 'o conector refeito é o da mesma caixa, com o token de um administrador, nunca o do membro' do
+      pedir(membro)
+
+      expect(motor.apps["app_#{numero}"]['config']).to include('inboxId' => caixa.id, 'accountToken' => admin.access_token.token)
+    end
+
+    it 'outro celular lê o QR Code da sessão refeita: é desconectado, e o conector continua desligado' do
+      pedir(membro)
+      motor.ler_qr!(numero, '5521911112222')
+      avancar!
+      ver(membro)
+
+      expect(response.parsed_body).to include('connected' => false, 'wrong_phone' => true, 'phone' => numero)
+      expect(motor.ligado?("app_#{numero}")).to be(false)
+    end
+  end
+
   it 'o conector registrado na caixa não é o dela: recusa com o motivo, sem mexer na sessão (#3349)' do
     cair!
     motor.apps["app_#{numero}"]['config']['accountId'] = 0
@@ -110,9 +167,50 @@ RSpec.describe 'Reconexão pelo membro da caixa', type: :request do
     membro
     motor.fora = true
 
-    expect(pedir(membro)).to eq(422)
+    expect(pedir(membro)).to eq(503)
+    expect(response.parsed_body).to eq('error' => 'engine_unavailable')
     ver(membro)
     expect(response.parsed_body['status']).to eq('unknown')
+  end
+
+  it 'a tela lê o estado com o limite curto; sem resposta, só pergunta de novo depois de alguns segundos ou de um toque (#3388)' do
+    allow(Rails).to receive(:cache).and_return(ActiveSupport::Cache::MemoryStore.new)
+    cair!
+    allow(motor).to receive(:get_session).and_raise(Waha::Client::Timeout, 'x')
+    2.times { ver(membro) }
+    expect(response.parsed_body['status']).to eq('unknown')
+    expect(motor).to have_received(:get_session).with(numero, timeout: 5, max_retries: 0).once
+
+    allow(motor).to receive(:get_session).and_call_original
+    expect(pedir(membro)).to eq(200)
+    ver(membro)
+    expect(response.parsed_body['status']).not_to eq('unknown')
+  end
+
+  describe 'código para conectar sem o QR Code (#3407 E13)' do
+    def codigo(pessoa)
+      post "/api/v1/accounts/#{account.id}/waha_member_connections/#{caixa.id}/request_code", headers: pessoa.create_new_auth_token,
+                                                                                              as: :json
+      response.parsed_body
+    end
+
+    it 'só com o QR Code do próprio pedido na tela' do
+      cair!('SCAN_QR_CODE', login: nil)
+      membro
+      expect(codigo(membro)).to eq('error' => 'not_awaiting_scan')
+
+      pedir(membro)
+      expect(codigo(membro)).to eq('code' => 'COD-0001')
+    end
+
+    it 'quem gerencia está conectando: o membro não gera código por cima' do
+      cair!('SCAN_QR_CODE', login: nil)
+      membro
+      Waha::Conexoes::PorQuemGerencia.new(caixa).reconectar!(create(:user, account: account, role: :administrator))
+
+      expect(codigo(membro)).to eq('error' => 'not_awaiting_scan')
+      expect(motor.chamadas).not_to include(:request_pairing_code)
+    end
   end
 
   it 'caixa API comum e caixa do WhatsApp oficial (a do Híbrido): não' do

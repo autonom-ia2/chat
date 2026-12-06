@@ -56,6 +56,27 @@ RSpec.describe 'WhatsApp Híbrido connections API', type: :request do
     expect(response.parsed_body).to include('connected' => true, 'same_number' => true, 'risk_accepted' => false, 'routing_active' => false)
   end
 
+  # #3407: o celular certo não pode aparecer como "outro celular".
+  { 'sem o nono dígito' => '551199993846@c.us', 'com o aparelho depois do número' => '5511999993846:12@c.us' }.each do |caso, id|
+    it "o mesmo celular, #{caso}, é o número da caixa" do
+      allow(client).to receive(:get_session).and_return({}, { 'status' => 'WORKING', 'me' => { 'id' => id } })
+      allow(client).to receive(:create_session)
+
+      post "#{base}/connect", headers: admin.create_new_auth_token, as: :json
+
+      expect(response.parsed_body).to include('connected' => true, 'same_number' => true)
+    end
+  end
+
+  it 'outro celular continua sendo outro celular' do
+    allow(client).to receive(:get_session).and_return({}, { 'status' => 'WORKING', 'me' => { 'id' => '5521988887777@c.us' } })
+    allow(client).to receive(:create_session)
+
+    post "#{base}/connect", headers: admin.create_new_auth_token, as: :json
+
+    expect(response.parsed_body).to include('connected' => true, 'same_number' => false)
+  end
+
   describe 'the QR code in the tab' do
     before do
       WhatsappHybrid::Connection.create!(account: account, inbox: inbox, session_name: 'hybrid-5511999993846', status: 'connecting')
@@ -81,6 +102,85 @@ RSpec.describe 'WhatsApp Híbrido connections API', type: :request do
       get base, headers: admin.create_new_auth_token, as: :json
 
       expect(response.parsed_body).to include('status' => 'awaiting_scan', 'qr' => 'codigo')
+    end
+  end
+
+  # #3388: gravar "desconectado" pararia o roteamento e agendaria o aviso de queda, só porque a aba não conseguiu ver.
+  describe 'the tab with an engine that does not answer' do
+    let!(:connection) do
+      WhatsappHybrid::Connection.create!(account: account, inbox: inbox, session_name: 'hybrid-5511999993846', status: 'connected',
+                                         connected_phone: '5511999993846', routing_enabled: true, risk_accepted_at: Time.current)
+    end
+
+    def show
+      get base, headers: admin.create_new_auth_token, as: :json
+    end
+
+    it 'says it could not see the state, writes nothing and asks again only after a few seconds' do
+      allow(Rails).to receive(:cache).and_return(ActiveSupport::Cache::MemoryStore.new)
+      allow(client).to receive(:get_session).and_raise(Waha::Client::Timeout, 'x')
+
+      expect { 2.times { show } }.not_to(change { connection.reload.attributes })
+      expect(response).to have_http_status(:service_unavailable)
+      expect(response.parsed_body).to eq('error' => 'engine_unavailable')
+      expect(client).to have_received(:get_session).with('hybrid-5511999993846', timeout: 5, max_retries: 0).once
+      expect(WhatsappHybrid::DownAlertJob).not_to have_been_enqueued
+    end
+
+    it 'waits little for the new conversation quota, and keeps the last one' do
+      allow(client).to receive(:get_session).and_return(working)
+      allow(client).to receive(:capping).and_raise(Waha::Client::Timeout, 'x')
+      show
+
+      expect(response.parsed_body).to include('connected' => true)
+      expect(client).to have_received(:capping).with('hybrid-5511999993846', timeout: 5, max_retries: 0)
+    end
+
+    it 'still records a session the engine says it does not have' do
+      allow(client).to receive(:get_session).and_raise(Waha::Client::NotFound.new('x', status: 404))
+      show
+
+      expect(response.parsed_body).to include('status' => 'disconnected', 'connected' => false)
+      expect(connection.reload.status).to eq('disconnected')
+    end
+  end
+
+  # #3407 (H6): conectar e reconectar com o motor sem resposta. Antes, a leitura sem resposta virava "não existe": o pedido criava
+  # por cima de uma sessão viva e falhava, ou gravava "desconectado". Agora nada é criado nem gravado, e a aba espera o motor.
+  describe 'connect and reconnect with an engine that does not answer' do
+    before do
+      allow(client).to receive(:get_session).and_raise(Waha::Client::Timeout, 'x')
+      allow(client).to receive(:create_session)
+      allow(client).to receive(:logout_session)
+    end
+
+    it 'connect creates nothing and tells the tab the engine did not answer' do
+      post "#{base}/connect", headers: admin.create_new_auth_token, as: :json
+
+      expect(response).to have_http_status(:service_unavailable)
+      expect(response.parsed_body).to eq('error' => 'engine_unavailable')
+      expect(client).not_to have_received(:create_session)
+    end
+
+    it 'reconnect logs nobody out and writes nothing' do
+      connection = WhatsappHybrid::Connection.create!(account: account, inbox: inbox, session_name: 'hybrid-5511999993846',
+                                                      status: 'connected', connected_phone: '5511999993846')
+
+      expect { post "#{base}/reconnect", headers: admin.create_new_auth_token, as: :json }.not_to(change { connection.reload.attributes })
+      expect(response).to have_http_status(:service_unavailable)
+      expect(response.parsed_body).to eq('error' => 'engine_unavailable')
+      expect(client).not_to have_received(:logout_session)
+      expect(client).not_to have_received(:create_session)
+    end
+
+    it 'an error the engine answered is still the error of the request' do
+      allow(client).to receive(:get_session).and_raise(Waha::Client::NotFound.new('x', status: 404))
+      allow(client).to receive(:create_session).and_raise(Waha::Client::Error.new('recusou', status: 422))
+
+      post "#{base}/connect", headers: admin.create_new_auth_token, as: :json
+
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(response.parsed_body).to eq('error' => 'connect_failed')
     end
   end
 

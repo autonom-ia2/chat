@@ -58,11 +58,12 @@ class WhatsappHybrid::SameNumberInboxes
 
   # Nome da sessão → sessão, só as vivas.
   def live_sessions
-    Array(@client.list_sessions).select { |session| LIVE_STATUSES.include?(session['status']) }.index_by { |session| session['name'].to_s }
+    sessions = Waha::Conexoes::SemResposta.consultar(:sessoes) { @client.list_sessions(**Waha::Client::LIMITE_DA_SESSAO) }
+    Array(sessions).select { |session| LIVE_STATUSES.include?(session['status']) }.index_by { |session| session['name'].to_s }
   end
 
   def session_number(session)
-    session.dig('me', 'id').to_s.split('@').first.presence || session['name']
+    WhatsappHybrid::Connection.phone_of(session['me']) || session['name']
   end
 
   def waha_channels

@@ -1,9 +1,9 @@
 class Api::V1::Accounts::WahaInboxesController < Api::V1::Accounts::BaseController
   include Api::V1::Accounts::Concerns::ConectorDaCaixa
 
-  before_action :fetch_inbox, only: [:connection, :reconnect]
+  before_action :fetch_inbox, only: [:connection, :reconnect, :request_code]
   before_action :fetch_visible_inbox, only: [:status]
-  before_action :ensure_waha_inbox, only: [:connection, :reconnect, :status]
+  before_action :ensure_waha_inbox, only: [:connection, :reconnect, :request_code, :status]
   before_action :check_waha_session, only: [:connection]
 
   # Estados internos do motor mapeados para termos neutros (whitelabel).
@@ -25,20 +25,16 @@ class Api::V1::Accounts::WahaInboxesController < Api::V1::Accounts::BaseControll
       api_access_token: api_access_token
     ).perform
 
-    render json: { id: result.inbox.id, name: result.inbox.name }, status: :ok
+    render json: { id: result.inbox.id, name: result.inbox.name, existing: result.existing }, status: :ok
   rescue Waha::InboxProvisioner::Error => e
     render json: { error: e.message }, status: :unprocessable_entity
   end
-
-  # A sessão que não existe mais no motor (#3390): para quem gerencia, é a caixa desconectada, e o botão a refaz. `session_missing` faz a
-  # tela pedir com `only_if_out`: se a sessão voltou enquanto isso, o login dela fica.
-  NO_SESSION = { 'status' => 'STOPPED' }.freeze
 
   # Saúde + QR. Não retorna nenhum termo interno do motor.
   def connection
     session = waha_session
     client = Waha::Client.new
-    remote = safe_session(client, session, missing: NO_SESSION)
+    remote = safe_session(client, session)
     status = connection_status(remote)
     # Fora de "esperando leitura" não há QR Code, e o motor seguraria o pedido (Waha::Client::QR_TIMEOUT).
     qr = safe_qr(client, session) if status == 'awaiting_scan'
@@ -49,6 +45,7 @@ class Api::V1::Accounts::WahaInboxesController < Api::V1::Accounts::BaseControll
       session_missing: remote.equal?(NO_SESSION),
       phone: remote.dig('me', 'id').to_s.split('@').first.presence || session,
       qr: qr,
+      **member_reconnecting(status),
       **(status == 'connected' ? Waha::Conexoes::PorQuemGerencia.new(@inbox, client: client).conectou!(remote) : {})
     }
   end
@@ -65,7 +62,7 @@ class Api::V1::Accounts::WahaInboxesController < Api::V1::Accounts::BaseControll
     status = Rails.cache.read(key)
     unless status
       status = connection_status(safe_session(Waha::Client.new, waha_session))
-      # "unknown" (o motor não respondeu) não fica guardado: a próxima consulta pergunta de novo.
+      # "unknown" não fica guardado aqui: sem resposta do motor, quem segura por alguns segundos é Waha::Conexoes::SemResposta.
       Rails.cache.write(key, status, expires_in: STATUS_TTL) unless status == 'unknown'
     end
     render json: { status: status, connected: status == 'connected' }.merge(OUT_STATUSES.include?(status) ? who_reconnects : {})
@@ -76,12 +73,22 @@ class Api::V1::Accounts::WahaInboxesController < Api::V1::Accounts::BaseControll
     sem_ver = ActiveModel::Type::Boolean.new.cast(params[:only_if_out]) || false
     Waha::Conexoes::PorQuemGerencia.new(@inbox).reconectar!(Current.user, sem_ver: sem_ver, refazer: true)
     render json: { status: 'connecting' }
-  rescue Waha::Conexoes::SessaoDaCaixa::NaoConfere
-    render json: { error: 'connector_mismatch' }, status: :unprocessable_entity
+  rescue Waha::Conexoes::SessaoDaCaixa::NaoConfere => e
+    render_mismatch(e)
   rescue Waha::Client::Error, Waha::Conexoes::Conector::NaoConfirmado => e
     # Detalhe só nos logs; ao cliente, código estável (pode conter resposta do motor).
     Rails.logger.error("[Waha] reconnect failed for inbox #{@inbox.id}: #{e.message}")
-    render json: { error: 'reconnect_failed' }, status: :unprocessable_entity
+    render_engine_error(e, 'reconnect_failed')
+  end
+
+  # #3407 E13: o código para conectar sem o QR Code.
+  def request_code
+    render json: { code: Waha::Conexoes::CodigoDePareamento.new(@inbox).pedir! }
+  rescue Waha::Conexoes::CodigoDePareamento::Recusa => e
+    render json: { error: e.message }, status: :unprocessable_entity
+  rescue Waha::Client::Error => e
+    Rails.logger.error("[Waha] pairing code failed for inbox #{@inbox.id}: #{e.class}")
+    render_engine_error(e, 'code_failed')
   end
 
   private
@@ -116,14 +123,6 @@ class Api::V1::Accounts::WahaInboxesController < Api::V1::Accounts::BaseControll
 
   def waha_session
     waha_attributes['session']
-  end
-
-  def safe_session(client, session, missing: {})
-    client.get_session(session) || {}
-  rescue Waha::Client::NotFound
-    missing
-  rescue Waha::Client::Error
-    {}
   end
 
   def safe_qr(client, session)

@@ -6,25 +6,69 @@
 module Api::V1::Accounts::Concerns::ConectorDaCaixa
   # A tela consulta a cada 3 segundos: a sessão já conferida não é perguntada de novo ao motor a cada vez.
   SESSION_CHECK_TTL = 10.minutes
+  # A sessão que não existe mais no motor (#3390, #3407): é a caixa desconectada, e o botão a refaz. `session_missing` faz a tela pedir
+  # com `only_if_out`: se a sessão voltou enquanto isso, o login dela fica.
+  NO_SESSION = { 'status' => 'STOPPED' }.freeze
 
   private
+
+  def safe_session(client, session, missing: NO_SESSION)
+    Waha::Conexoes::SemResposta.estado(client, session)
+  rescue Waha::Client::NotFound
+    missing
+  rescue Waha::Client::Error
+    {}
+  end
 
   # #3349: a configuração da caixa é conferida antes de a tela mostrar a conexão. Sem resposta do motor, ela diz que não deu para ver.
   def check_waha_session
     key = "waha:conexoes:sessao_conferida:#{@inbox.id}:#{@inbox.channel.additional_attributes['session']}"
     return if Rails.cache.read(key)
 
-    Waha::Conexoes::SessaoDaCaixa.new(@inbox.channel, client: Waha::Client.new).conferir!
+    client = Waha::Client.new
+    sessao = Waha::Conexoes::SessaoDaCaixa.new(@inbox.channel, client: client)
+    Waha::Conexoes::SemResposta.consultar(:conectores) { sessao.conferir! }
+    return reaproveitar_sobra if sessao.sobra?
+
     Rails.cache.write(key, true, expires_in: SESSION_CHECK_TTL)
-  rescue Waha::Conexoes::SessaoDaCaixa::NaoConfere
-    render_without_connection('blocked')
-  rescue Waha::Client::Error
+  rescue Waha::Conexoes::SessaoDaCaixa::NaoConfere => e
+    # O número vai junto: o "Pedir ajuda" da tela do convite e do membro (#3407 frente D) o põe no e-mail para a equipe.
+    render_without_connection('blocked', motivo_da_recusa(e).merge(inbox_phone: Waha::NumeroDoCelular.de(@inbox.channel)))
+  rescue Waha::Client::Error, Waha::Conexoes::Conector::NaoConfirmado
     render_without_connection('unknown')
   end
 
-  def render_without_connection(status)
+  # #3407 frente D: de pé, a sobra parece conectada sem levar mensagem a lugar nenhum. A tela só pede o reaproveitamento, que roda
+  # num job: refazer no motor prenderia a linha do servidor a cada consulta. Se ele falhou, a tela mostra o botão de reconectar.
+  def reaproveitar_sobra
+    pedido = Waha::Conexoes::ReaproveitarSobraJob.pedir!(@inbox, current_user)
+    render_without_connection(pedido ? 'connecting' : 'disconnected')
+  end
+
+  # #3407 E14: um membro está reconectando a caixa. A tela diz quem é e não recomeça por cima do pedido dele.
+  def member_reconnecting(status)
+    pedido = Waha::Conexoes::Pedido.new(@inbox.id).atual.to_h
+    status == 'connecting' && pedido['papel'] == Waha::Conexoes::Pedido::MEMBRO ? { other_person: pedido['nome'].to_s } : {}
+  end
+
+  # #3407 E11: sem resposta do motor, a tela diz que o problema é do nosso lado e tenta de novo sozinha.
+  def render_engine_error(error, code)
+    code = Waha::Conexoes::Falha.codigo(error, code)
+    render json: { error: code }, status: code == 'engine_unavailable' ? :service_unavailable : :unprocessable_entity
+  end
+
+  def render_without_connection(status, motivo = {})
     render json: { status: status, connected: false, phone: nil, qr: nil,
-                   inbox: { id: @inbox.id, name: @inbox.name, channel_type: @inbox.channel_type } }
+                   inbox: { id: @inbox.id, name: @inbox.name, channel_type: @inbox.channel_type }, **motivo }
+  end
+
+  # #3407 frente D: de quem é o número, para a tela dizer o passo.
+  def render_mismatch(error)
+    render json: { error: 'connector_mismatch', **motivo_da_recusa(error) }, status: :unprocessable_entity
+  end
+
+  def motivo_da_recusa(error)
+    { reason: error.motivo, other_inbox: error.outra && { id: error.outra.id, name: error.outra.name } }.compact
   end
 
   def connection_status(remote)

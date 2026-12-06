@@ -72,9 +72,33 @@ class WahaMotorFalso
     apps.each { |app| @apps[app[:id]] = app.deep_stringify_keys }
   end
 
+  # Troca a configuração e o conjunto inteiro de apps da sessão, como o motor faz. Gravar reinicia a sessão em execução.
+  def update_session(sessao, config:, apps:)
+    chamar(:update_session)
+    exigir!(sessao)
+    @configs[sessao] = config
+    @apps.reject! { |_, app| app['session'] == sessao }
+    apps.each { |app| @apps[app[:id]] = app.deep_stringify_keys }
+    ligar(sessao) unless status(sessao) == 'STOPPED'
+  end
+
+  def delete_session(sessao)
+    chamar(:delete_session)
+    exigir!(sessao)
+    apagar!(sessao)
+  end
+
   def qr_value(sessao)
     chamar(:qr_value)
     { 'value' => "qr-de-#{sessao}" }
+  end
+
+  # O motor só gera o código esperando a leitura, e só para um número (#3407 E13).
+  def request_pairing_code(sessao, phone:)
+    chamar(:request_pairing_code)
+    raise Waha::Client::Error.new('fora da leitura', status: 422) unless status(sessao) == SEM_LOGIN
+
+    { 'code' => "COD-#{phone.last(4)}" }
   end
 
   def start_session(sessao, **)

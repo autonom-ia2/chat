@@ -63,6 +63,15 @@ describe WhatsappHybrid::SameNumberInboxes do
     expect(service.names).to be_empty
   end
 
+  it 'waits little for the engine, and does not ask again right after it did not answer (#3388)' do
+    allow(Rails).to receive(:cache).and_return(ActiveSupport::Cache::MemoryStore.new)
+    waha_inbox('5511999993846', name: 'Vendas WhatsApp')
+    allow(client).to receive(:list_sessions).and_raise(Waha::Client::Timeout, 'timeout')
+
+    2.times { expect(service.names).to be_empty }
+    expect(client).to have_received(:list_sessions).with(timeout: 5, max_retries: 0).once
+  end
+
   it 'does not ask the engine when the account has no WhatsApp API inbox' do
     expect(service.names).to be_empty
     expect(client).not_to have_received(:list_sessions)
@@ -73,6 +82,12 @@ describe WhatsappHybrid::SameNumberInboxes do
       expect(described_class.canonical('5511999993846')).to eq('551199993846')
       expect(described_class.canonical('5511969993846')).to eq('551169993846')
       expect(described_class.canonical('5511953334444')).to eq('5511953334444')
+    end
+
+    # #3407: a caixa WAHA pode ser de um fixo. Ele não vira o mesmo número que um celular com os mesmos oito dígitos.
+    it 'keeps a Brazilian landline apart from the mobile with the same last digits' do
+      expect(described_class.canonical('551135551234')).to eq('551135551234')
+      expect(described_class.canonical('5511935551234')).not_to eq(described_class.canonical('551135551234'))
     end
 
     it 'keeps numbers outside Brazil as they are' do

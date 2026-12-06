@@ -111,6 +111,8 @@ class DashboardController < ActionController::Base
       INSURANCE_QUOTING_ENABLED: Autonomia::Insurance::Config.master_enabled?.to_s,
       BRAND_KITS_ENABLED: BrandKits::Config.enabled?.to_s,
       EMAIL_CAMPAIGN_ENABLED: ActiveModel::Type::Boolean.new.cast(ENV.fetch('EMAIL_CAMPAIGN_ENABLED', false)).to_s,
+      # #3407: o endereço da nossa equipe no "Pedir ajuda" do WhatsApp por QR Code. Cada instalação põe o seu; vazio abre a Central.
+      WHATSAPP_CONNECTION_HELP_EMAIL: ENV.fetch('WHATSAPP_CONNECTION_HELP_EMAIL', ''),
       SIDEBAR_BACKGROUND_COLOR: ENV['SIDEBAR_BACKGROUND_COLOR'].presence ||
         GlobalConfigService.load('SIDEBAR_BACKGROUND_COLOR', ''),
       IS_ENTERPRISE: ChatwootApp.enterprise?,

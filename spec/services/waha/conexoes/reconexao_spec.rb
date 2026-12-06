@@ -5,9 +5,9 @@ describe Waha::Conexoes::Reconexao do
   include_context 'with motor do whatsapp'
 
   let(:account) { create(:account, locale: 'pt_BR') }
-  let(:numero) { '5511900000001' }
+  let(:numero) { '5511990000001' }
   let(:app_id) { "app_#{numero}" }
-  let!(:caixa) { caixa_waha(account) }
+  let!(:caixa) { caixa_waha(account, numero: numero) }
   let(:bruno) { membro_da(caixa, name: 'Bruno') }
   let(:ana) { membro_da(caixa, name: 'Ana') }
   let(:pedido) { Waha::Conexoes::Pedido.new(caixa.id) }
@@ -168,6 +168,18 @@ describe Waha::Conexoes::Reconexao do
       recusado!
     end
 
+    it 'quem gerencia assumiu no meio do passo recusado: o pedido dele continua' do
+      motor.mudar!(numero, 'STOPPED', login: nil)
+      pedir!
+      allow(motor).to receive(:list_apps) do
+        pedido.abrir!(Waha::Conexoes::Pedido::GESTOR)
+        []
+      end
+      passo!
+
+      expect(pedido.atual).to include('papel' => Waha::Conexoes::Pedido::GESTOR)
+    end
+
     it 'na hora de ligar de volta, o conector de outra caixa não é ligado' do
       outra
       mostrar_qr!
@@ -195,7 +207,7 @@ describe Waha::Conexoes::Reconexao do
       motor.mudar!(numero, 'SCAN_QR_CODE', login: nil)
       allow(motor).to receive(:list_apps).and_raise(Waha::Client::Timeout, 'x')
 
-      expect { pedir! }.to raise_error(described_class::Recusa, 'reconnect_failed')
+      expect { pedir! }.to raise_error(described_class::Recusa, 'engine_unavailable')
       expect(aberta(caixa).conector_desligado_em).to be_nil
     end
 
@@ -248,7 +260,7 @@ describe Waha::Conexoes::Reconexao do
 
     it 'o celular da caixa: liga o conector, e só então a caixa aparece conectada' do
       mostrar_qr!
-      motor.ler_qr!(numero, '551100000001')
+      motor.ler_qr!(numero, '551190000001')
       expect(tela).to include(status: 'connecting', connected: false)
 
       passo!
@@ -317,12 +329,26 @@ describe Waha::Conexoes::Reconexao do
       expect(motor.chamadas).not_to include(:start_session)
     end
 
-    it 'enquanto quem gerencia reconecta, o membro espera e não vê o QR Code' do
+    it 'enquanto quem gerencia reconecta, o membro espera, não vê o QR Code e sabe quem está conectando (#3407 E14)' do
       motor.mudar!(numero, 'SCAN_QR_CODE', login: nil)
-      Waha::Conexoes::PorQuemGerencia.new(caixa).reconectar!(create(:user, account: account, role: :administrator))
+      Waha::Conexoes::PorQuemGerencia.new(caixa).reconectar!(create(:user, account: account, role: :administrator, display_name: 'Carla'))
 
       expect { pedir! }.to raise_error(described_class::Recusa, 'reconnect_in_progress')
-      expect(tela).to include(status: 'disconnected', qr: nil)
+      expect(tela).to include(status: 'connecting', qr: nil, other_person: 'Carla')
+    end
+
+    it 'sem o nome de quem gerencia, a tela diz só que alguém está conectando' do
+      motor.mudar!(numero, 'SCAN_QR_CODE', login: nil)
+      Waha::Conexoes::Pedido.new(caixa.id).abrir!(Waha::Conexoes::Pedido::GESTOR)
+
+      expect(tela).to include(status: 'connecting', qr: nil, other_person: '')
+    end
+
+    it 'quem gerencia terminou de conectar: a tela não fala mais da outra pessoa' do
+      Waha::Conexoes::Pedido.new(caixa.id).abrir!(Waha::Conexoes::Pedido::GESTOR, nome: 'Carla')
+
+      expect(tela).to include(status: 'connected')
+      expect(tela).not_to have_key(:other_person)
     end
 
     it 'quem gerencia assume no meio: o conector volta, e o pedido do membro para' do
@@ -334,7 +360,7 @@ describe Waha::Conexoes::Reconexao do
       motor.chamadas.clear
       expect { passo!(id) }.not_to have_enqueued_job(Waha::Conexoes::AcompanharReconexaoJob)
       expect(motor.chamadas).not_to include(:update_app, :logout_session)
-      expect(tela).to include(status: 'disconnected', qr: nil)
+      expect(tela).to include(status: 'connecting', qr: nil, other_person: be_a(String))
     end
   end
 
@@ -347,7 +373,7 @@ describe Waha::Conexoes::Reconexao do
     it 'motor sem resposta: recusa, e a tela diz que não deu para ver' do
       motor.fora = true
 
-      expect { pedir! }.to raise_error(described_class::Recusa, 'reconnect_failed')
+      expect { pedir! }.to raise_error(described_class::Recusa, 'engine_unavailable')
       expect(tela).to include(status: 'unknown', connected: false, qr: nil)
       expect(pedido.atual).to be_nil
     end

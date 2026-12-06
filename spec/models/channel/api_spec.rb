@@ -88,15 +88,25 @@ RSpec.describe Channel::Api do
       expect(client).to have_received(:delete_session).with('5511999999999').once
     end
 
-    it 'removes nothing from the engine when it does not answer, and the inbox goes anyway (#3349)' do
+    it 'removes nothing from the engine when it does not answer, the inbox goes anyway, and the cleanup waits for it (#3349, #3407)' do
       allow(client).to receive(:list_apps).and_raise(Waha::Client::Error, 'boom')
       proxy_da(channel_api.account_id)
+      atributos = channel_api.additional_attributes
 
-      channel_api.destroy!
+      expect { channel_api.destroy! }.to have_enqueued_job(Waha::LimparCaixaApagadaJob)
+        .with(channel_api.account_id, channel_api.identifier, atributos)
 
       expect(described_class.exists?(channel_api.id)).to be(false)
       expect(client).not_to have_received(:delete_session)
-      expect(WhatsappProxy::Assignment.count).to eq(0)
+      # O IP fica com o número até a sessão sair do motor.
+      expect(WhatsappProxy::Assignment.count).to eq(1)
+    end
+
+    it 'still lets the inbox go when the cleanup fails for another reason' do
+      allow(client).to receive(:list_apps).and_raise(ArgumentError)
+
+      expect { channel_api.destroy! }.not_to have_enqueued_job(Waha::LimparCaixaApagadaJob)
+      expect(described_class.exists?(channel_api.id)).to be(false)
     end
 
     it 'leaves the engine alone when the caller undoes the remote side itself (#2478)' do
