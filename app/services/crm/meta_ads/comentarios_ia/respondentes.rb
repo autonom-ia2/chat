@@ -30,7 +30,8 @@ class Crm::MetaAds::ComentariosIa::Respondentes
   end
 
   def ficha(agente, atende_direct: diretos.include?(agente))
-    { id: agente.id, name: agente.name, atende_direct: atende_direct, so_comentarios: agente.so_comentarios? }
+    { id: agente.id, name: agente.name, atende_direct: atende_direct, so_comentarios: agente.so_comentarios?,
+      lugares: agente.so_comentarios? ? agente.cuidados_de_comentarios.size : 0 }
   end
 
   def redes

@@ -9,6 +9,7 @@ import { usePermissoesDaJornada } from 'dashboard/routes/dashboard/autonomia/age
 import { CRM_AI_INTEGRATION_ID } from 'dashboard/helper/crmAiKey';
 import Button from 'dashboard/components-next/button/Button.vue';
 import ChoiceSelect from 'dashboard/components-next/choice-select/ChoiceSelect.vue';
+import SabeDoAgente from './SabeDoAgente.vue';
 import {
   CRIAR,
   NOMES,
@@ -34,8 +35,11 @@ const props = defineProps({
   privadoLiberado: { type: Boolean, default: true },
   // O agente que acabou de ser criado, na volta da criação.
   criado: { type: Number, default: null },
+  // #3442: para "Mudar o que o agente sabe" (SabeDoAgente).
+  onde: { type: String, default: 'post' },
+  comArquivo: { type: Boolean, default: false },
 });
-const emit = defineEmits(['criar', 'soPrivado']);
+const emit = defineEmits(['criar', 'soPrivado', 'soDeste']);
 const escolhido = defineModel({ type: Number, default: null });
 
 const { t } = useI18n();
@@ -131,6 +135,12 @@ const pedirAQuemCuida = computed(
     (semCaixa.value.length > 0 && !podeConectarCanal.value)
 );
 const segue = computed(() => podeSeguir(atuais.value, props.noComentario));
+// #3442: o agente escolhido responde: dá para ver e mudar o que ele sabe ali mesmo.
+const quemSabe = computed(() =>
+  segue.value && iguais.value && !escolhendo.value
+    ? atuais.value[0]?.agente
+    : null
+);
 const paraConectar = () => {
   if (semChave.value && isAdmin.value)
     return [
@@ -168,11 +178,25 @@ const paraEscolher = () => {
       ? [{ key: 'escolher', label: t(`${KEY}.CHOOSE`), acao: abrir }]
       : [];
   if (segue.value)
-    return [{ key: 'trocar', label: t(`${KEY}.CHANGE`), acao: abrir }];
+    return [
+      {
+        key: 'trocar',
+        label: t(`${KEY}.CHANGE`),
+        icon: 'i-lucide-repeat',
+        acao: abrir,
+      },
+    ];
   if (!props.agentes.length) return criar;
   return falta.value
     ? [...criar, { key: 'escolher', label: t(`${KEY}.CHOOSE`), acao: abrir }]
-    : [{ key: 'trocar', label: t(`${KEY}.CHOOSE_OTHER`), acao: abrir }];
+    : [
+        {
+          key: 'trocar',
+          label: t(`${KEY}.CHOOSE_OTHER`),
+          icon: 'i-lucide-repeat',
+          acao: abrir,
+        },
+      ];
 };
 const paraAbrir = () => {
   const [rede] = atuais.value;
@@ -271,7 +295,10 @@ const botoes = computed(() =>
         @change="escolher"
       />
     </div>
-    <div v-if="botoes.length" class="flex flex-col gap-2 sm:flex-row">
+    <div
+      v-if="botoes.length || quemSabe"
+      class="flex flex-col gap-2 sm:flex-row"
+    >
       <Button
         v-for="botao in botoes"
         :key="botao.key"
@@ -282,7 +309,16 @@ const botoes = computed(() =>
         :color="botao.azul ? 'blue' : 'slate'"
         :variant="botao.azul ? 'solid' : 'faded'"
         :label="botao.label"
+        :icon="botao.icon"
         @click="botao.acao"
+      />
+      <SabeDoAgente
+        v-if="quemSabe"
+        :agente="quemSabe"
+        em-botao
+        :onde="onde"
+        :com-arquivo="comArquivo"
+        @so-deste="emit('soDeste')"
       />
     </div>
   </div>

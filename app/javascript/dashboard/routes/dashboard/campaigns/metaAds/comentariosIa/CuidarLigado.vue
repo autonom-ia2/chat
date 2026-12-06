@@ -7,6 +7,7 @@ import Button from 'dashboard/components-next/button/Button.vue';
 import { intlLocale, relativeTime } from '../metaAdsHelpers';
 import { linhaDoResultado } from './redes';
 import CaminhoResultado from './CaminhoResultado.vue';
+import SabeDoAgente from './SabeDoAgente.vue';
 import { CONVITE, SO_SEGUIDOR } from './caminhoDoPrivado';
 import {
   NO_COMENTARIO,
@@ -98,6 +99,13 @@ const quemResponde = computed(() =>
 const semResposta = computed(() =>
   (props.data.responders || []).some(rede => trava(rede, noComentario.value))
 );
+// #3442: um agente só, respondendo: o caminho para ver e mudar o que ele sabe, sem sair daqui.
+const quemSabe = computed(() => {
+  const agentes = (props.data.responders || []).map(rede => rede.agente);
+  const [primeiro] = agentes;
+  if (!primeiro || semResposta.value) return null;
+  return agentes.every(agente => agente?.id === primeiro.id) ? primeiro : null;
+});
 // O selo só diz "Sem responder" quando nada sai, em nenhuma rede. Parando só uma parte, o aviso embaixo diz qual.
 const parou = computed(() => {
   const redes = props.data.responders || [];
@@ -268,6 +276,13 @@ const startedText = computed(() => {
         >
           {{ $t('META_ADS_COMMENTS_AI.QUEM.OPEN', { name: parado.name }) }}
         </router-link>
+        <SabeDoAgente
+          v-if="quemSabe"
+          :agente="quemSabe"
+          :onde="noAnuncio ? 'anuncio' : 'post'"
+          :com-arquivo="Boolean(data.writes && data.care_id)"
+          @so-deste="emit('change', 'material')"
+        />
       </div>
     </div>
 

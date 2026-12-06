@@ -3337,7 +3337,15 @@
           "TEXTO": "Write as if you were explaining it to someone new on your team.",
           "SALVAR": "Save",
           "SALVO": "Done, I saved it.",
-          "ARQUIVO_RUIM": "I couldn't use this file. Send another one."
+          "ARQUIVO_RUIM": "I couldn't use this file. Send another one.",
+          "ONDE_VALE_POST": "What you write here applies to the {n} posts and ads where {nome} replies, not only this post.",
+          "ONDE_VALE_ANUNCIO": "What you write here applies to the {n} posts and ads where {nome} replies, not only this ad.",
+          "SO_DESTE_POST": "Only for this post? Use “File for me to read”",
+          "SO_DESTE_ANUNCIO": "Only for this ad? Use “File for me to read”",
+          "SALVO_TODOS": "Done. {nome} now replies like this in the {n} posts and ads.",
+          "SAIR_TITULO": "Leave without saving? What you wrote will be erased.",
+          "SAIR_SIM": "Leave without saving",
+          "SAIR_NAO": "Stay here"
         },
         "INTERRUPTOR": {
           "VOLTOU": "{nome} is replying to comments again.",
