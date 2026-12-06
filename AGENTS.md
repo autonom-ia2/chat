@@ -158,16 +158,24 @@ In this fork `CLAUDE.md` is a separate copy of this file, not a symlink: when yo
 - **Tela nova sem explicação não passa no PR** (`.github/workflows/guia-trava.yml`, #535). A IA comenta no próprio PR o rascunho do bloco; a trava só libera quando uma pessoa põe a explicação em `porques.md` — o rascunho da IA não libera sozinho. Há três saídas: explicar; declarar a tela em `_fora_do_guia` com o motivo (definitivo); ou o rótulo `guia-nao-se-aplica` com uma linha `Guia não se aplica: <motivo>` no corpo do PR (vale só para aquele PR).
 - Tela que entrou sem explicação mesmo assim (dispensada pelo rótulo, ou push direto no `main`) é pega depois do merge pelo **modo aprendiz** (`.github/workflows/guia-aprendiz.yml`, #537), que abre um PR com o rascunho. Sem tela nova, os dois ficam calados.
 
-## Limpeza depois do deploy: branch, worktree e snapshot (regra do Rodrigo, 09/10/2026)
+## Limpeza no fim da entrega: branch, worktree, snapshot, demo, Codex e chat (regra do Rodrigo, 09/10/2026; ampliada em 06/12/2026)
 
 A entrega só termina depois do deploy, da conferência em produção ("ok, SHA")
-**e da limpeza**. Na mesma etapa, pedir e fazer as três:
+**e da limpeza**. Na mesma etapa, pedir e fazer todas:
 
 1. **Branch** — apagar a branch remota, se o merge não apagou.
 2. **Worktree** — `git worktree remove` + `git worktree prune`, com as
    verificações do `/Users/rodrigosilva/dev/CLAUDE.md` (seção 2).
 3. **Snapshot do MacCluster** — apagar os snapshots da entrega em
    `/Users/Shared/maccluster-workspaces/<projeto>/<snapshot>`.
+4. **Demo** — `bin/demo down <slug> --apagar`, se a entrega subiu uma.
+5. **Codex** — encerrar a tarefa do Codex aberta para a entrega.
+6. **Chat** — por último, arquivar o chat da sessão.
+
+**Quem faz.** Sessão que terminou o que precisava entregar não fica aberta: quem
+a abriu (a sessão-mãe) ou a Orquestração faz a limpeza acima e arquiva o chat.
+Vale também para sessão sem deploy (diagnóstico, revisão, conteúdo): entregou,
+limpa e arquiva.
 
 Como apagar o snapshot (não existe comando `maccluster` de remoção):
 
