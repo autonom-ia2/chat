@@ -14,7 +14,7 @@ Este pacote é só código e build local. Não houve deploy nem contato com os m
 | **`C2Y_FAILED_EVENTS`** (env do motor). A mitigação da c2y-rich-7 (`TemporaryBan`, `ClientOutdated`, `ConnectFailure`, `CATRefreshError` e `StreamReplaced` só iam para o log) vira uma env. | Com `true`, os cinco voltam a pôr a sessão em FAILED, como na 2026.11.1 original. Todo motivo de FAILED, o `LoggedOut` também, leva só `event`, `code`, `expireSeconds` e `reason` em `payload.data.reason` do `session.status`. Nada de JID, nome, `Message` ou `Raw` do whatsmeow, nem no log. Sem a env, ou com qualquer outro valor (`1`, `TRUE`, `yes`), o motor fica igual à c2y-rich-10. |
 | **Webhook global do motor** (`WHATSAPP_HOOK_URL`, `WHATSAPP_HOOK_EVENTS=session.status`, `WHATSAPP_HOOK_HMAC_KEY`). Já existe no WAHA (`modules/waha-webhook/webhook.config.ts`); a imagem não muda nada nele. | O motor manda o estado de todas as sessões a `https://<painel>/webhooks/waha_status`, assinado com HMAC-SHA512 do corpo em `X-Webhook-Hmac`, sem mexer na configuração de nenhuma sessão (mudar a configuração reinicia a sessão). O painel lê o motivo e diz "bloqueado até tal hora", "problema nosso" ou "login perdido". O corpo também traz `me` (o número da sessão), como todo webhook do WAHA; o painel não o põe em log. |
 
-O valor de `WHATSAPP_HOOK_HMAC_KEY` é o mesmo da `WAHA_STATUS_WEBHOOK_HMAC_KEY` do painel. Fica com o Rodrigo e não passa pelo chat nem pelo GitHub.
+O valor de `WHATSAPP_HOOK_HMAC_KEY` é o mesmo da `WAHA_STATUS_WEBHOOK_HMAC_KEY` do painel. Fica com o Rodrigo e não passa pelo chat nem pelo GitHub. Trocar a chave é sempre nos dois lados na mesma janela, painel primeiro: com chaves diferentes o painel responde 401, o motor tenta cada `session.status` 15 vezes (2 s entre elas), e a tela volta ao QR Code de sempre.
 
 ## Validação (M2)
 
@@ -41,6 +41,7 @@ O valor de `WHATSAPP_HOOK_HMAC_KEY` é o mesmo da `WAHA_STATUS_WEBHOOK_HMAC_KEY`
 - O painel real recebendo o webhook: a prova usou um receptor que confere do mesmo jeito. A sonda do roteiro (`antes11.sh`) confere o painel real antes da troca.
 - Se o login sobrevive a um `TemporaryBan` real, e o nome do botão de pedir análise no celular: nenhum número de verdade foi banido.
 - Um FAILED de verdade vindo do WhatsApp: a prova injeta o evento do whatsmeow no motor; o caminho daí em diante é o real.
+- A unidade de `TemporaryBan.Expire`. O motor trata como nanossegundos (o `time.Duration` do whatsmeow em JSON) e divide por 1e9; a prova usou um evento montado com a mesma suposição. Se o GOWS mandar em outra unidade, o `expireSeconds` sai errado ou some, e a tela mostra o prazo errado do bloqueio. Conferir no primeiro `TemporaryBan` real.
 
 ---
 
