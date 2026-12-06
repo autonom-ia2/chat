@@ -74,6 +74,7 @@ const abrir = async () => {
       store.dispatch('autonomiaAgents/show', props.agente.id),
       store.dispatch('autonomiaSources/fetch', { agentId: props.agente.id }),
     ]);
+    if (!registro.value) throw new Error('sem registro');
     falhas.value = 0;
     aberto.value = true;
   } catch {

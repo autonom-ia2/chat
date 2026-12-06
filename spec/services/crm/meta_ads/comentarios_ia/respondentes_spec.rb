@@ -60,7 +60,7 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Respondentes do
     na_porta(agente('Lia', agent_type: 'insurance_quote'), facebook)
     Autonomia::Agents::Agent.create!(account: create(:account), name: 'De fora', agent_type: 'custom', status: :active, enabled: true)
 
-    expect(no_painel[:agents]).to eq([{ id: ana.id, name: 'Ana', atende_direct: true, so_comentarios: false, lugares: 0 },
-                                      { id: bia.id, name: 'Bia', atende_direct: false, so_comentarios: true, lugares: 0 }])
+    expect(no_painel[:agents]).to eq([{ id: ana.id, name: 'Ana', atende_direct: true, so_comentarios: false },
+                                      { id: bia.id, name: 'Bia', atende_direct: false, so_comentarios: true }])
   end
 end

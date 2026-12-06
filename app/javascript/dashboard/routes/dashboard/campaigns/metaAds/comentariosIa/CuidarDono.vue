@@ -440,6 +440,10 @@ const loadExamples = async ({ manter = false } = {}) => {
   examples.value = result;
   examplesFailed.value = !result;
 };
+// #3442: aberto direto no material, a Prévia do último passo carrega como se tivesse chegado pelo Continuar.
+onMounted(() => {
+  if (props.abrirEm === 'material' && passo.value === 'see') loadExamples();
+});
 
 const textoDoPasso = computed(() => (suggested.value ? 'SUGGESTED' : 'TEXT'));
 const regraDaVez = computed(() => {
@@ -580,7 +584,7 @@ const FIELD =
         :criado="agenteCriado?.id || null"
         :privado-liberado="privadoLiberado"
         :onde="noAnuncio ? 'anuncio' : 'post'"
-        :com-arquivo="Boolean(data.writes && data.care_id)"
+        :com-arquivo="Boolean(data.writes && data.care_id) && canGoOn"
         @criar="criarAgente"
         @so-privado="seguirSoNoPrivado"
         @so-deste="go(passoDoMaterial)"

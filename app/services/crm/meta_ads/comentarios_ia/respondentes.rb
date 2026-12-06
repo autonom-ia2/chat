@@ -25,13 +25,17 @@ class Crm::MetaAds::ComentariosIa::Respondentes
     porta = PORTA.new(care: @care, inbox: inbox)
     direto = do_direct(inbox)
     { network: network, caixa: inbox&.name, motivo: porta.motivo, escolhido: porta.escolhido?,
-      agente: porta.agente && ficha(porta.agente, atende_direct: porta.agente == direto),
+      agente: porta.agente && ficha(porta.agente, atende_direct: porta.agente == direto).merge(lugares: lugares(porta.agente)),
       direct: direto && { id: direto.id, name: direto.name } }
   end
 
   def ficha(agente, atende_direct: diretos.include?(agente))
-    { id: agente.id, name: agente.name, atende_direct: atende_direct, so_comentarios: agente.so_comentarios?,
-      lugares: agente.so_comentarios? ? agente.cuidados_de_comentarios.size : 0 }
+    { id: agente.id, name: agente.name, atende_direct: atende_direct, so_comentarios: agente.so_comentarios? }
+  end
+
+  # #3442: em quantos posts e anúncios o agente só de comentários responde; o que muda nele vale em todos.
+  def lugares(agente)
+    agente.so_comentarios? ? agente.cuidados_de_comentarios.size : 0
   end
 
   def redes
