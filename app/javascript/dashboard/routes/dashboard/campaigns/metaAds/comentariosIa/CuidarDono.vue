@@ -62,6 +62,8 @@ const props = defineProps({
   fixPhoto: { type: Function, default: null },
   noAnuncio: { type: Boolean, default: false },
   changing: { type: Boolean, default: false },
+  // #3442: 'material' abre já no passo do "Arquivo para eu ler".
+  abrirEm: { type: String, default: null },
   canSendOld: { type: Boolean, default: false },
   saving: { type: Boolean, default: false },
 });
@@ -139,6 +141,11 @@ const passos = computed(() =>
   ].filter(Boolean)
 );
 const total = computed(() => passos.value.length);
+// #3442: o passo em que fica o "Arquivo para eu ler" (com mensagem no privado, o dela; sem, o último).
+const passoDoMaterial = computed(
+  () => passos.value.indexOf(noPrivado.value ? 'what' : 'see') + 1
+);
+if (props.abrirEm === 'material') step.value = passoDoMaterial.value;
 const passo = computed(() => passos.value[step.value - 1]);
 // Como a frase padrão, os textos prontos acompanham o idioma que chega depois, enquanto o dono não os trocou.
 const comPadrao = (gravado, padrao) => {
@@ -433,6 +440,10 @@ const loadExamples = async ({ manter = false } = {}) => {
   examples.value = result;
   examplesFailed.value = !result;
 };
+// #3442: aberto direto no material, a Prévia do último passo carrega como se tivesse chegado pelo Continuar.
+onMounted(() => {
+  if (props.abrirEm === 'material' && passo.value === 'see') loadExamples();
+});
 
 const textoDoPasso = computed(() => (suggested.value ? 'SUGGESTED' : 'TEXT'));
 const regraDaVez = computed(() => {
@@ -572,8 +583,11 @@ const FIELD =
         :agentes="data.agents"
         :criado="agenteCriado?.id || null"
         :privado-liberado="privadoLiberado"
+        :onde="noAnuncio ? 'anuncio' : 'post'"
+        :com-arquivo="Boolean(data.writes && data.care_id) && canGoOn"
         @criar="criarAgente"
         @so-privado="seguirSoNoPrivado"
+        @so-deste="go(passoDoMaterial)"
       />
     </template>
 

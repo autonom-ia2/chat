@@ -209,12 +209,16 @@ watch(
   }
 );
 
-const change = () => {
+// #3442: "Arquivo para eu ler", pedido de dentro da gaveta do agente, abre os passos já no do material.
+const abrirEm = ref(null);
+const change = destino => {
+  abrirEm.value = typeof destino === 'string' ? destino : null;
   changing.value = true;
   started.value = null;
   focusHeading();
 };
 const leaveChanges = () => {
+  abrirEm.value = null;
   changing.value = false;
   focusHeading();
 };
@@ -447,6 +451,7 @@ const textoDosAntigos = computed(() =>
         :fix-photo="comFoto ? corrigirFoto : null"
         :no-anuncio="origin === 'anuncio'"
         :changing="changing"
+        :abrir-em="abrirEm"
         :can-send-old="canSendOld"
         :saving="salvando"
         @done="finishDono"

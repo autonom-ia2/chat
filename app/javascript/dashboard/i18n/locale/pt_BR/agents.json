@@ -3337,7 +3337,15 @@
           "TEXTO": "Escreva como se explicasse para alguém novo na sua equipe.",
           "SALVAR": "Salvar",
           "SALVO": "Pronto, guardei.",
-          "ARQUIVO_RUIM": "Não consegui usar este arquivo. Mande outro."
+          "ARQUIVO_RUIM": "Não consegui usar este arquivo. Mande outro.",
+          "ONDE_VALE_POST": "O que você escrever aqui vale para os {n} posts e anúncios em que {nome} responde, não só para este post.",
+          "ONDE_VALE_ANUNCIO": "O que você escrever aqui vale para os {n} posts e anúncios em que {nome} responde, não só para este anúncio.",
+          "SO_DESTE_POST": "É só para este post? Usar “Arquivo para eu ler”",
+          "SO_DESTE_ANUNCIO": "É só para este anúncio? Usar “Arquivo para eu ler”",
+          "SALVO_TODOS": "Pronto. {nome} já responde assim nos {n} posts e anúncios.",
+          "SAIR_TITULO": "Sair sem salvar? O que você escreveu some.",
+          "SAIR_SIM": "Sair sem salvar",
+          "SAIR_NAO": "Continuar aqui"
         },
         "INTERRUPTOR": {
           "VOLTOU": "{nome} voltou a responder os comentários.",

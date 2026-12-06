@@ -33,7 +33,7 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Respondentes do
 
     expect(no_painel[:responders]).to eq([
                                            { network: 'instagram', caixa: 'Loja no Instagram', motivo: nil, escolhido: false,
-                                             agente: { id: ana.id, name: 'Ana', atende_direct: true, so_comentarios: false },
+                                             agente: { id: ana.id, name: 'Ana', atende_direct: true, so_comentarios: false, lugares: 0 },
                                              direct: { id: ana.id, name: 'Ana' } },
                                            { network: 'facebook', caixa: 'Loja no Facebook', motivo: 'sem_porta', escolhido: false,
                                              agente: nil, direct: nil }
@@ -48,7 +48,7 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Respondentes do
     redes = no_painel[:responders]
 
     expect(redes.pluck(:escolhido, :motivo)).to eq([[true, nil], [true, nil]])
-    expect(redes.pluck(:agente)).to all(eq(id: bia.id, name: 'Bia', atende_direct: false, so_comentarios: true))
+    expect(redes.pluck(:agente)).to all(eq(id: bia.id, name: 'Bia', atende_direct: false, so_comentarios: true, lugares: 1))
     expect(redes.pluck(:direct)).to eq([{ id: ana.id, name: 'Ana' }, nil])
   end
 
