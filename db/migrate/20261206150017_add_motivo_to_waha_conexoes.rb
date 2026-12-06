@@ -3,11 +3,9 @@
 # padrão e sem índice: nada é reescrito, e o código de antes ignora as colunas.
 class AddMotivoToWahaConexoes < ActiveRecord::Migration[7.2]
   def change
-    change_table :waha_conexoes, bulk: true do |t|
-      t.string :motivo
-      t.datetime :motivo_ate
-      t.string :motivo_causa
-      t.datetime :outro_numero_em
-    end
+    add_column :waha_conexoes, :motivo, :string
+    add_column :waha_conexoes, :motivo_ate, :datetime
+    add_column :waha_conexoes, :motivo_causa, :string
+    add_column :waha_conexoes, :outro_numero_em, :datetime
   end
 end
