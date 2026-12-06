@@ -66,8 +66,7 @@ module Api::V1::Accounts::Concerns::ConectorDaCaixa
     campos.merge(can_change_number: pode_trocar, ask_names: pode_trocar ? [] : Waha::Conexoes::QuemReconecta.new(@inbox).a_quem_pedir)
   end
 
-  # #3419: `cancel_other_number` desiste do outro número antes de ler o QR Code; `other_number` vai lê-lo com outro número. Os dois
-  # só valem com a caixa bloqueada pelo WhatsApp.
+  # #3419: `cancel_other_number` desiste do outro número antes de ler o QR Code. Só vale com a caixa bloqueada pelo WhatsApp.
   def desistiu_do_outro_numero?
     return false unless ActiveModel::Type::Boolean.new.cast(params[:cancel_other_number])
 
@@ -75,8 +74,28 @@ module Api::V1::Accounts::Concerns::ConectorDaCaixa
     true
   end
 
-  def escolher_outro_numero!
-    Waha::Conexoes::MotivoNaTela.escolher_outro_numero!(@inbox) if ActiveModel::Type::Boolean.new.cast(params[:other_number])
+  # #3419: `other_number` (ler com outro número) e `same_number` (ler com o próprio número bloqueado, depois de desistir do outro)
+  # mostram o QR Code na caixa bloqueada. Se o motor recusar o pedido, a escolha é desfeita: o login do bloqueado continua.
+  def com_a_escolha_do_numero
+    escolha = escolha_do_numero
+    desfazer = Waha::Conexoes::MotivoNaTela.escolher!(@inbox, escolha) if escolha
+    yield
+  rescue StandardError
+    desfazer&.call
+    raise
+  end
+
+  def escolha_do_numero
+    return Waha::Conexoes::MotivoNaTela::OUTRO if ActiveModel::Type::Boolean.new.cast(params[:other_number])
+
+    Waha::Conexoes::MotivoNaTela::MESMO if ActiveModel::Type::Boolean.new.cast(params[:same_number])
+  end
+
+  # #3419: lendo o QR Code com outro número, a tela diz para qual celular, também depois de recarregar.
+  def lendo_na_tela(status)
+    return {} unless Waha::Conexoes::MotivoNaTela::COM_QR.include?(status)
+
+    Waha::Conexoes::MotivoNaTela.lendo(@inbox.id) == Waha::Conexoes::MotivoNaTela::OUTRO ? { other_number: true } : {}
   end
 
   def render_without_connection(status, motivo = {})

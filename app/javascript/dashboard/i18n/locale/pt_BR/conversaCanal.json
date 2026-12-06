@@ -1024,6 +1024,8 @@
       "CONFIRMAR_AJUDA": "Você vai ler um QR Code com o WhatsApp do outro celular. Daí em diante, esta caixa manda e recebe mensagens pelo número novo, e os clientes vão ver esse número. As conversas de antes continuam aqui.",
       "CONFIRMAR_ANTIGO": "Quando o bloqueio acabar, o número {numero} não volta sozinho. Para voltar a ele, conecte-o de novo nesta tela.",
       "CONFIRMAR_ANTIGO_SEM_NUMERO": "Quando o bloqueio acabar, o número antigo não volta sozinho. Para voltar a ele, conecte-o de novo nesta tela.",
+      "CONECTAR_ANTIGO": "Conectar o número {numero} de novo",
+      "CONECTAR_ANTIGO_SEM_NUMERO": "Conectar o número antigo de novo",
       "CONFIRMAR": "Sim, mostrar o QR Code",
       "CANCELAR": "Voltar",
       "QUEM_RESOLVE": "Só o WhatsApp tira o bloqueio. Nossa equipe não consegue.",

@@ -1090,7 +1090,9 @@ describe('ConnectionPage (WhatsApp via QR)', () => {
       number_released: false,
     };
     const botao = (wrapper, chave) =>
-      wrapper.findAll('button').find(b => b.text() === `${BLOQUEIO}.${chave}`);
+      wrapper
+        .findAll('button')
+        .find(b => b.text().split('|')[0] === `${BLOQUEIO}.${chave}`);
 
     const lerComOutroNumero = async () => {
       connectionReturns(BANIDA);
@@ -1141,6 +1143,47 @@ describe('ConnectionPage (WhatsApp via QR)', () => {
       expect(wrapper.find('[data-bloqueio="depois"]').text()).toContain(
         `${BLOQUEIO}.CONFIRMAR_ANTIGO`
       );
+    });
+
+    it('recarregou lendo o QR Code do outro número: a tela continua dizendo que é o outro celular', async () => {
+      connectionReturns({
+        status: 'awaiting_scan',
+        phone: '',
+        qr: 'outro-1',
+        other_number: true,
+        inbox_phone: '5511900000003',
+      });
+      const wrapper = mountPage({ inbox: CAIXA });
+      await flushPromises();
+
+      expect(wrapper.text()).toContain(`${BLOQUEIO}.APONTE_OUTRO`);
+      expect(botao(wrapper, 'DESISTIR')).toBeDefined();
+    });
+
+    it('o pedido de desistir não chegou: a tela continua no QR Code do outro número', async () => {
+      const wrapper = await lerComOutroNumero();
+      WahaInboxAPI.reconnect.mockRejectedValueOnce(new Error('rede'));
+      await botao(wrapper, 'DESISTIR').trigger('click');
+      await flushPromises();
+
+      expect(wrapper.text()).toContain(`${BLOQUEIO}.APONTE_OUTRO`);
+    });
+
+    it('desistiu do outro número: dá para ler o QR Code com o próprio número de novo', async () => {
+      connectionReturns({ ...BANIDA, number_released: true });
+      WahaInboxAPI.reconnect.mockResolvedValue({
+        data: { status: 'connecting' },
+      });
+      const wrapper = mountPage({ inbox: CAIXA });
+      await flushPromises();
+      connectionReturns({ status: 'awaiting_scan', phone: '', qr: 'mesmo-1' });
+      await botao(wrapper, 'CONECTAR_ANTIGO').trigger('click');
+      await flushPromises();
+
+      expect(WahaInboxAPI.reconnect).toHaveBeenCalledWith(7, {
+        sameNumber: true,
+      });
+      expect(wrapper.text()).not.toContain(`${BLOQUEIO}.APONTE_OUTRO`);
     });
 
     it('o outro número leu o QR Code: diz que a caixa passou a usá-lo', async () => {

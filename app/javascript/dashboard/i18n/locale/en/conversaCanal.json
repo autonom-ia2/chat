@@ -1024,6 +1024,8 @@
       "CONFIRMAR_AJUDA": "You will scan a QR code with WhatsApp on the other phone. From then on, this inbox sends and receives messages through the new number, and customers will see that number. Earlier conversations stay here.",
       "CONFIRMAR_ANTIGO": "When the block ends, number {numero} does not come back on its own. To go back to it, connect it again on this screen.",
       "CONFIRMAR_ANTIGO_SEM_NUMERO": "When the block ends, the old number does not come back on its own. To go back to it, connect it again on this screen.",
+      "CONECTAR_ANTIGO": "Connect {numero} again",
+      "CONECTAR_ANTIGO_SEM_NUMERO": "Connect the old number again",
       "CONFIRMAR": "Yes, show the QR code",
       "CANCELAR": "Go back",
       "QUEM_RESOLVE": "Only WhatsApp can lift the block. Our team cannot.",

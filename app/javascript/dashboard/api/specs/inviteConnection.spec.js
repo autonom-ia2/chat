@@ -19,6 +19,7 @@ describe('#AutonomiaInviteConnectionAPI', () => {
     inviteConnectionAPI.reconnect(7, { otherNumber: true });
     inviteConnectionAPI.reconnect(7, { cancelOtherNumber: true });
     inviteConnectionAPI.reconnect(7, { onlyIfOut: true });
+    inviteConnectionAPI.reconnect(7, { sameNumber: true });
 
     expect(axiosMock.post).toHaveBeenNthCalledWith(1, url, undefined);
     expect(axiosMock.post).toHaveBeenNthCalledWith(2, url, {
@@ -29,6 +30,9 @@ describe('#AutonomiaInviteConnectionAPI', () => {
     });
     expect(axiosMock.post).toHaveBeenNthCalledWith(4, url, {
       only_if_out: true,
+    });
+    expect(axiosMock.post).toHaveBeenNthCalledWith(5, url, {
+      same_number: true,
     });
   });
 });

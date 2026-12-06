@@ -31,6 +31,11 @@ RSpec.describe 'Caixa WAHA bloqueada pelo WhatsApp (#3419)', type: :request do
     response.parsed_body
   end
 
+  def volta_sozinha!(desde: Time.current)
+    conexao = aberta(caixa)
+    Waha::Conexoes::VoltaSozinhaJob.perform_now(conexao.id, conexao.motivo, conexao.motivo_ate&.to_i, desde.to_i)
+  end
+
   def reconectar!(**params)
     post "#{base}/reconnect", params: params, headers: admin.create_new_auth_token, as: :json
   end
@@ -88,10 +93,10 @@ RSpec.describe 'Caixa WAHA bloqueada pelo WhatsApp (#3419)', type: :request do
 
   it 'no fim do prazo, a sessão é reiniciada com o mesmo login, e a caixa volta sozinha' do
     bloquear!
-    expect(Waha::Conexoes::FimDoBloqueioJob).to have_been_enqueued.at(aberta(caixa).motivo_ate + 2.minutes)
+    expect(Waha::Conexoes::VoltaSozinhaJob).to have_been_enqueued.at(aberta(caixa).motivo_ate + 2.minutes)
 
     travel_to(aberta(caixa).motivo_ate + 3.minutes) do
-      Waha::Conexoes::FimDoBloqueioJob.perform_now(aberta(caixa).id, aberta(caixa).motivo_ate.to_i, Time.current.to_i)
+      volta_sozinha!
     end
 
     expect(motor.status(numero)).to eq('WORKING')
@@ -105,7 +110,7 @@ RSpec.describe 'Caixa WAHA bloqueada pelo WhatsApp (#3419)', type: :request do
     antigo = aberta(caixa).motivo_ate.to_i
     bloquear!(segundos: 8.hours.to_i)
 
-    Waha::Conexoes::FimDoBloqueioJob.perform_now(aberta(caixa).id, antigo, Time.current.to_i)
+    Waha::Conexoes::VoltaSozinhaJob.perform_now(aberta(caixa).id, 'banned', antigo, Time.current.to_i)
     expect(motor.chamadas).not_to include(:restart_session)
   end
 
@@ -130,9 +135,82 @@ RSpec.describe 'Caixa WAHA bloqueada pelo WhatsApp (#3419)', type: :request do
 
     # O login foi descartado: no fim do prazo não há o que reiniciar, e a tela mostra o QR Code de sempre.
     travel_to(aberta(caixa).motivo_ate + 3.minutes) do
-      Waha::Conexoes::FimDoBloqueioJob.perform_now(aberta(caixa).id, aberta(caixa).motivo_ate.to_i, Time.current.to_i)
+      volta_sozinha!
       expect(motor.chamadas).not_to include(:restart_session)
       expect(connection).to include('status' => 'awaiting_scan')
+    end
+  end
+
+  it 'lendo o QR Code do outro número, a tela sabe para qual celular, também depois de recarregar' do
+    bloquear!
+    reconectar!(other_number: true)
+
+    expect(connection).to include('status' => 'awaiting_scan', 'other_number' => true)
+  end
+
+  it 'o motor recusou o pedido do outro número: nada muda, e a caixa continua voltando sozinha no fim do prazo' do
+    bloquear!
+    motor.fora = true
+    reconectar!(other_number: true)
+    motor.fora = false
+
+    expect(response).to have_http_status(:service_unavailable).or have_http_status(:unprocessable_entity)
+    expect(aberta(caixa).outro_numero_em).to be_nil
+    expect(connection).to include('status' => 'banned', 'number_released' => false)
+  end
+
+  it 'desistiu do outro número: dá para ler o QR Code com o próprio número de novo, sem dizer que é outro' do
+    bloquear!(segundos: 0)
+    reconectar!(other_number: true)
+    reconectar!(cancel_other_number: true)
+    expect(connection).to include('status' => 'banned', 'banned_until' => nil, 'number_released' => true)
+
+    reconectar!(same_number: true)
+    expect(connection).to include('status' => 'awaiting_scan')
+    expect(connection).not_to have_key('other_number')
+  end
+
+  it 'o QR Code do outro número venceu sem ser lido: o bloqueio continua na tela' do
+    bloquear!
+    reconectar!(other_number: true)
+    reconectar!(cancel_other_number: true)
+    evento!('FAILED')
+
+    expect(connection).to include('status' => 'banned', 'number_released' => true)
+  end
+
+  it 'a sessão voltou a pedir QR Code sem ninguém escolher: o motivo sai, e a tela mostra o QR Code' do
+    bloquear!
+    motor.mudar!(numero, 'SCAN_QR_CODE', login: nil)
+    evento!('SCAN_QR_CODE')
+
+    expect(connection).to include('status' => 'awaiting_scan', 'qr' => "qr-de-#{numero}")
+  end
+
+  it 'problema do nosso lado: a sessão também é religada, de hora em hora' do
+    motor.mudar!(numero, 'FAILED')
+    evento!('FAILED', { 'event' => 'ClientOutdated' })
+    expect(Waha::Conexoes::VoltaSozinhaJob).to have_been_enqueued.with(aberta(caixa).id, 'engine_issue', nil, anything)
+
+    volta_sozinha!
+    expect(motor.status(numero)).to eq('WORKING')
+  end
+
+  it 'o mesmo motivo repetido a cada tentativa não abre outra fila de tentativas' do
+    motor.mudar!(numero, 'FAILED')
+    evento!('FAILED', { 'event' => 'ClientOutdated' })
+    evento!('FAILED', { 'event' => 'ClientOutdated' })
+
+    expect(Waha::Conexoes::VoltaSozinhaJob).to have_been_enqueued.once
+  end
+
+  it 'depois de uma semana, continua tentando uma vez por dia' do
+    motor.falha_ao_religar = true
+    bloquear!(segundos: 0)
+
+    freeze_time do
+      volta_sozinha!(desde: 8.days.ago)
+      expect(Waha::Conexoes::VoltaSozinhaJob).to have_been_enqueued.at(1.day.from_now).with(aberta(caixa).id, 'banned', nil, anything)
     end
   end
 end

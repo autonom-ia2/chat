@@ -65,6 +65,16 @@ describe('BloqueioDoWhatsapp', () => {
     expect(depois(wrapper)).not.toContain(`${B}.SOZINHA_COM_PRAZO`);
   });
 
+  it('o login deste número já foi descartado: oferece conectá-lo de novo', async () => {
+    const wrapper = montar({ liberado: true, podeTrocar: true });
+
+    await botao(wrapper, 'CONECTAR_ANTIGO').trigger('click');
+    expect(wrapper.emitted('antigo')).toHaveLength(1);
+    expect(
+      botao(montar({ podeTrocar: true }), 'CONECTAR_ANTIGO')
+    ).toBeUndefined();
+  });
+
   it('outro número: confirma antes, e só então pede', async () => {
     const wrapper = montar({ podeTrocar: true });
 

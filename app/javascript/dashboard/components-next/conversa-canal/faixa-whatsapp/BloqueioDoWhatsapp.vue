@@ -22,7 +22,8 @@ const props = defineProps({
   trocando: { type: Boolean, default: false },
 });
 
-const emit = defineEmits(['trocar']);
+// `antigo`: o login deste número já foi descartado; quem gerencia lê o QR Code com ele de novo, quando o bloqueio acabar.
+const emit = defineEmits(['trocar', 'antigo']);
 
 const { t, locale } = useI18n();
 const fuso = useFusoDaConta();
@@ -167,6 +168,21 @@ const aQuemPedir = computed(() =>
     </div>
 
     <div v-else class="flex flex-col items-center w-full max-w-md gap-2">
+      <!-- O login deste número foi descartado: a tela não promete a volta sozinha, e aqui está o caminho de volta a ele. -->
+      <NextButton
+        v-if="podeTrocar && liberado"
+        class="mb-2 min-h-11"
+        color="slate"
+        variant="outline"
+        icon="i-lucide-qr-code"
+        :is-loading="trocando"
+        :label="
+          numero
+            ? t('CONVERSA_CANAL.WHATSAPP_BLOQUEADO.CONECTAR_ANTIGO', { numero })
+            : t('CONVERSA_CANAL.WHATSAPP_BLOQUEADO.CONECTAR_ANTIGO_SEM_NUMERO')
+        "
+        @click="emit('antigo')"
+      />
       <p class="mb-0 text-sm font-medium text-n-slate-12">
         {{ t('CONVERSA_CANAL.WHATSAPP_BLOQUEADO.ATENDER_AGORA') }}
       </p>

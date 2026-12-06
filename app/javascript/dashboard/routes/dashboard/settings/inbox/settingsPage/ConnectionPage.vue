@@ -65,6 +65,8 @@ const canChangeNumber = ref(!props.api);
 const askNames = ref([]);
 // Quem gerencia escolheu atender com outro número enquanto este está bloqueado: o QR Code é para o celular do outro.
 const otherNumber = ref(false);
+// Desistiu do outro número, e o login deste já foi descartado: lê o QR Code com o próprio número de novo.
+const sameNumber = ref(false);
 // Viu o bloqueio nesta visita: no "Pronto", nada chegou enquanto estava bloqueado.
 const sawBan = ref(false);
 // O outro número leu o QR Code e a caixa passou a funcionar com ele.
@@ -291,12 +293,16 @@ const readAnswer = data => {
     sawBan.value = true;
     switchedNumber.value = false;
   }
+  // O servidor lembra a escolha: depois de recarregar, o QR Code continua sendo o do outro número.
+  if (data.other_number) otherNumber.value = true;
   if (otherNumber.value && data.status === 'connected')
     switchedNumber.value = true;
   // Pôs o outro número nesta visita, de propósito: o aviso de "outro número conectado" não vale nas consultas seguintes.
   if (switchedNumber.value) wrongPhone.value = false;
-  if (!['awaiting_scan', 'connecting'].includes(data.status))
+  if (!['awaiting_scan', 'connecting'].includes(data.status)) {
     otherNumber.value = false;
+    sameNumber.value = false;
+  }
   // A caixa saiu do problema (conectou, mostra o QR Code ou está conectando): a tentativa sozinha para, para nunca desfazer o que
   // deu certo. Voltou a ver a caixa: o aviso de que o pedido falhou também já não vale.
   if (
@@ -390,6 +396,7 @@ const reconnect = async (sozinha = false) => {
   const escolhas = {
     ...(onlyIfOut && { onlyIfOut: true }),
     ...(otherNumber.value && { otherNumber: true }),
+    ...(sameNumber.value && { sameNumber: true }),
   };
   const opcoes = Object.keys(escolhas).length ? [escolhas] : [];
   isReconnecting.value = true;
@@ -447,12 +454,23 @@ const connectOtherNumber = () => {
   tapReconnect();
 };
 
-// Desistiu do outro número: volta a explicação do bloqueio, que agora diz que o número bloqueado não volta sozinho.
+const connectSameNumber = () => {
+  sameNumber.value = true;
+  tapReconnect();
+};
+
+// Desistiu do outro número: volta a explicação do bloqueio, que agora diz que o número bloqueado não volta sozinho. Se o pedido não
+// chegar, a próxima consulta diz onde a caixa está.
 const cancelOtherNumber = async () => {
   otherNumber.value = false;
   resetQr();
-  await api.reconnect(props.inbox.id, { cancelOtherNumber: true });
-  await poll();
+  try {
+    await api.reconnect(props.inbox.id, { cancelOtherNumber: true });
+  } catch {
+    otherNumber.value = true;
+  } finally {
+    await poll();
+  }
 };
 
 const stuckAlone = computed(
@@ -721,6 +739,7 @@ onBeforeUnmount(() => {
         :a-quem="askNames"
         :trocando="isReconnecting"
         @trocar="connectOtherNumber"
+        @antigo="connectSameNumber"
       />
 
       <!-- #3419: a conexão parou por um problema do nosso lado (o motor precisa de ajuste). Nada a fazer: volta sozinha. -->
