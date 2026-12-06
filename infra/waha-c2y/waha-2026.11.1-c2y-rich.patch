@@ -6251,10 +6251,10 @@ index 7e1452f..f3c4027 100644
  }
 diff --git a/src/apps/chatwoot/consumers/waha/c2y10.business.test.ts b/src/apps/chatwoot/consumers/waha/c2y10.business.test.ts
 new file mode 100644
-index 0000000..7c43248
+index 0000000..21d0bfb
 --- /dev/null
 +++ b/src/apps/chatwoot/consumers/waha/c2y10.business.test.ts
-@@ -0,0 +1,209 @@
+@@ -0,0 +1,248 @@
 +// Autonom.ia c2y-rich-10 (chat#3327): business list / buttons through the real
 +// handler. The real messages live in c2y10.sample.ts (empty until read).
 +jest.mock('@waha/apps/chatwoot/waha', () => ({
@@ -6414,6 +6414,45 @@ index 0000000..7c43248
 +          },
 +        }),
 +      ).toBeNull();
++    });
++
++    it.each([
++      ['GOWS header.Media (camelCase)', { header: { media: { imageMessage: { url: 'x' } }, title: '' } }],
++      ['Baileys header.imageMessage', { header: { imageMessage: { url: 'x' } } }],
++      ['header.hasMediaAttachment', { header: { hasMediaAttachment: true } }],
++    ])('banner (%s) + link -> steps aside, the media is not lost', (_l, extra) => {
++      expect(
++        convert({
++          interactiveMessage: {
++            body: { text: 'Oferta' },
++            nativeFlowMessage: { buttons: [link('https://x.com.br/1')] },
++            ...extra,
++          },
++        }),
++      ).toBeNull();
++    });
++
++    it('payload.hasMedia + link -> steps aside', () => {
++      const message = {
++        interactiveMessage: {
++          body: { text: 'Oferta' },
++          nativeFlowMessage: { buttons: [link('https://x.com.br/1')] },
++        },
++      };
++      expect(
++        new BusinessMessage(reader).convert({ ...payload(message, ''), hasMedia: true }, message as any),
++      ).toBeNull();
++    });
++
++    it('header with only an empty title and Media null (real sample) -> still text', () => {
++      const msg = convert({
++        interactiveMessage: {
++          header: { media: null, title: '' },
++          body: { text: 'Oi' },
++          nativeFlowMessage: { buttons: [link('https://x.com.br/1')] },
++        },
++      });
++      expect(msg.content).toBe('Oi\n\nAbrir: https://x.com.br/1');
 +    });
 +
 +    it('Pix (payment_info) -> steps aside, PixMessage keeps it', () => {
@@ -11025,7 +11064,7 @@ index 0000000..5d5b8fb
 +  }
 +}
 diff --git a/src/apps/chatwoot/contacts/WhatsAppContactInfo.ts b/src/apps/chatwoot/contacts/WhatsAppContactInfo.ts
-index 6a07ed3..1574ba7 100644
+index 6a07ed3..5e06191 100644
 --- a/src/apps/chatwoot/contacts/WhatsAppContactInfo.ts
 +++ b/src/apps/chatwoot/contacts/WhatsAppContactInfo.ts
 @@ -17,6 +17,7 @@ import {
@@ -11049,14 +11088,16 @@ index 6a07ed3..1574ba7 100644
      result.custom_attributes = await this.Attributes();
      return result;
    }
-@@ -371,6 +378,40 @@ class BroadcastContactInfo extends ChatContactInfo {
+@@ -371,6 +378,38 @@ class BroadcastContactInfo extends ChatContactInfo {
    }
  }
  
 +/**
 + * Autonom.ia c2y-rich-10 (chat#3327): WhatsApp AI assistant (@bot). No phone,
-+ * no avatar; a name the agent understands: "<push name> (WhatsApp AI
-+ * assistant)", or the label alone. Never the raw digits.
++ * no avatar; a name the agent understands ("WhatsApp AI assistant"), never
++ * the raw digits. The engine has no contact for a @bot JID (getContact goes
++ * through toJID, which turns it into a phone JID), so the name is the label;
++ * telling one assistant from another needs the message push name (chat#3435).
 + */
 +class BotContactInfo extends ChatContactInfo {
 +  async AvatarUrl(): Promise<string | null> {
@@ -11069,19 +11110,15 @@ index 6a07ed3..1574ba7 100644
 +    };
 +  }
 +
-+  private async botName(): Promise<string | null> {
-+    const contact: any = await this.session
-+      .getContact(this.chatId)
-+      .catch(() => null);
-+    return contact?.pushName || contact?.pushname || contact?.name || null;
++  // Also the name the history import (c2y9) gives the contact
++  async PushName(): Promise<string | null> {
++    return this.locale.key(TKey.WHATSAPP_CONTACT_BOT_SUFFIX).render();
 +  }
 +
 +  async PublicContactCreate(): Promise<Contact> {
-+    const label = this.locale.key(TKey.WHATSAPP_CONTACT_BOT_SUFFIX).render();
-+    const pushName = await this.botName();
 +    return {
 +      identifier: this.chatId,
-+      name: pushName ? `${pushName} (${label})` : label,
++      name: await this.PushName(),
 +      custom_attributes: await this.Attributes(),
 +    };
 +  }
@@ -11090,7 +11127,7 @@ index 6a07ed3..1574ba7 100644
  /**
   * Factory function to get the appropriate ContactInfo implementation
   * based on the chat ID type
-@@ -389,6 +430,8 @@ export function WhatsAppContactInfo(
+@@ -389,6 +428,8 @@ export function WhatsAppContactInfo(
      return new StatusContactInfo(session, chatId, locale);
    } else if (isJidBroadcast(chatId)) {
      return new BroadcastContactInfo(session, chatId, locale);
@@ -11101,10 +11138,10 @@ index 6a07ed3..1574ba7 100644
    } else if (isPnUser(chatId)) {
 diff --git a/src/apps/chatwoot/contacts/c2y10.bot.test.ts b/src/apps/chatwoot/contacts/c2y10.bot.test.ts
 new file mode 100644
-index 0000000..8a99312
+index 0000000..f918055
 --- /dev/null
 +++ b/src/apps/chatwoot/contacts/c2y10.bot.test.ts
-@@ -0,0 +1,73 @@
+@@ -0,0 +1,81 @@
 +// Autonom.ia c2y-rich-10 (chat#3327): a WhatsApp AI assistant writes from a
 +// "<digits>@bot" JID. GOWS gives payload.from as a fake "<digits>@c.us"
 +// (16 digits on the real message, 06/12/2026): Chatwoot refused it as a
@@ -11158,11 +11195,13 @@ index 0000000..8a99312
 +  });
 +
 +  describe('contact', () => {
-+    it('with a push name -> "<name> (assistant label)", no phone', async () => {
++    it('the assistant label as the name, no phone, no engine lookup', async () => {
 +      const locale = i18n.locale('pt-BR');
-+      const info = WhatsAppContactInfo(session({ pushName: 'Meta AI' }), BOT, locale);
++      const s = session({ pushName: 'someone else' });
++      const info = WhatsAppContactInfo(s, BOT, locale);
 +      const contact: any = await info.PublicContactCreate();
-+      expect(contact.name).toBe('Meta AI (Assistente de IA do WhatsApp)');
++      expect(contact.name).toBe('Assistente de IA do WhatsApp');
++      expect(s.getContact).not.toHaveBeenCalled();
 +      expect(contact.identifier).toBe(BOT);
 +      expect('phone_number' in contact).toBe(false);
 +      expect(contact.custom_attributes[AttributeKey.WA_CHAT_ID]).toBe(BOT);
@@ -11170,11 +11209,17 @@ index 0000000..8a99312
 +      expect(await info.AvatarUrl()).toBeNull();
 +    });
 +
-+    it('without a push name -> the label alone, never the digits', async () => {
++    it('en-US label, never the digits', async () => {
 +      const info = WhatsAppContactInfo(session(null), BOT, i18n.locale('en-US'));
 +      const contact: any = await info.PublicContactCreate();
 +      expect(contact.name).toBe('WhatsApp AI assistant');
 +      expect(contact.name).not.toContain('1111');
++    });
++
++    it('history import (c2y9) name: PushName gives the label', async () => {
++      const info = WhatsAppContactInfo(session(null), BOT, i18n.locale('pt-BR'));
++      expect(await info.SavedName()).toBeNull();
++      expect(await info.PushName()).toBe('Assistente de IA do WhatsApp');
 +    });
 +  });
 +});
@@ -12258,10 +12303,10 @@ index 0000000..f791f1d
 +}
 diff --git a/src/apps/chatwoot/messages/to/chatwoot/c2y10.business.ts b/src/apps/chatwoot/messages/to/chatwoot/c2y10.business.ts
 new file mode 100644
-index 0000000..46cfa06
+index 0000000..70cd8c0
 --- /dev/null
 +++ b/src/apps/chatwoot/messages/to/chatwoot/c2y10.business.ts
-@@ -0,0 +1,170 @@
+@@ -0,0 +1,195 @@
 +import type { proto } from '@adiwajshing/baileys';
 +import { ChatWootMessagePartial } from '@waha/apps/chatwoot/consumers/waha/base';
 +import { MessageToChatWootConverter } from '@waha/apps/chatwoot/messages/to/chatwoot';
@@ -12393,6 +12438,26 @@ index 0000000..46cfa06
 +  return lines.length > 0 ? lines : null;
 +}
 +
++// Header media of an interactive message (camelCase of GOWS "Media", or the
++// Baileys names). A banner must not vanish into a text-only message.
++const HEADER_MEDIA = [
++  'media',
++  'imageMessage',
++  'videoMessage',
++  'documentMessage',
++  'locationMessage',
++  'productMessage',
++  'jpegThumbnail',
++];
++
++export function HeaderHasMedia(interactive: any): boolean {
++  const header = interactive?.header;
++  if (!header) {
++    return false;
++  }
++  return header.hasMediaAttachment === true || HEADER_MEDIA.some((key) => header[key] != null);
++}
++
 +/**
 + * Business message with an empty body, instead of the "unsupported" bubble:
 + * - list or buttons: the text above and waha_options;
@@ -12418,6 +12483,11 @@ index 0000000..46cfa06
 +      };
 +    }
 +    const interactive = BusinessInteractiveOf(content);
++    // With a banner (image, video, document) it goes on as today: the media
++    // converters, or "unsupported", which at least says something is missing
++    if (payload.hasMedia || HeaderHasMedia(interactive)) {
++      return null;
++    }
 +    const links = BusinessLinksOf(interactive);
 +    if (!links) {
 +      return null;
