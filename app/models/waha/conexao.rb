@@ -39,7 +39,8 @@
 #
 # Quem escreve é a rotina de 10 minutos (Waha::Conexoes::Conferencia) e as telas de conexão. Queda só existe depois de duas
 # conferências seguidas fora (`confirmada_em`). Com `conectada_em` vazia, a caixa nunca foi vista conectada: não há data de
-# queda a mostrar nem aviso a mandar.
+# queda a mostrar nem aviso a mandar. Para trazer as conversas, o começo dessa queda é a última mensagem de cliente que chegou
+# ao vivo (Waha::Trazidas::Periodo).
 class Waha::Conexao < ApplicationRecord
   self.table_name = 'waha_conexoes'
 

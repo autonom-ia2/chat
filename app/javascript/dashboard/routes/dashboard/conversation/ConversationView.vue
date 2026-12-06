@@ -16,6 +16,7 @@ import ConversaVazia from 'dashboard/components-next/Conversation/ListaDeConvers
 import { pedidoDeConversaVazia } from 'dashboard/components-next/Conversation/ListaDeConversas/busca/caixasDaConversaVazia';
 import { usePodeComecarConversa } from 'dashboard/components-next/NovaConversa/usePodeComecarConversa';
 import { useListaNova } from 'dashboard/components-next/Conversation/ListaDeConversas/useListaNova';
+import { useBuscaNaConversa } from 'dashboard/components-next/conversa-canal/busca/useBuscaNaConversa';
 
 export default {
   components: {
@@ -70,8 +71,11 @@ export default {
     const podeComecar = usePodeComecarConversa();
     const { width: larguraDaJanela } = useWindowSize();
     const { accountId } = useAccount();
+    // #3408: com o "Buscar mensagens" aberto, o painel do contato dá lugar a ele (como no WhatsApp Web).
+    const { aberta: buscaAberta } = useBuscaNaConversa();
 
     return {
+      buscaAberta,
       uiSettings,
       updateUISettings,
       isOnExpandedLayout,
@@ -116,7 +120,7 @@ export default {
       }
 
       const { is_contact_sidebar_open: isContactSidebarOpen } = this.uiSettings;
-      return isContactSidebarOpen;
+      return isContactSidebarOpen && !this.buscaAberta;
     },
   },
   watch: {
