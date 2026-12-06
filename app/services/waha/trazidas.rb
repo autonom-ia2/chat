@@ -6,6 +6,10 @@
 module Waha::Trazidas
   # O que o motor declara quando sabe ler o histórico (Waha::EngineCapabilities.signals).
   CAPACIDADE = 'history_import'.freeze
+  # A caixa onde o Rodrigo liberou trazer conversas (#3325): chave em `channel.additional_attributes`, desligada por padrão.
+  # Só o servidor grava, por psql, com o OK dele caixa por caixa; a API de caixas não a cria nem a troca
+  # (Waha::DadosDoConector).
+  LIBERADA = 'trazer_conversas_liberada'.freeze
   LIMITE = 90.days
   # Depois da volta, o celular ainda está mandando o histórico ao motor.
   ASSENTAR = 10.minutes

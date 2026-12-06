@@ -1,4 +1,5 @@
-# Uma caixa do WhatsApp por QR Code que caiu e voltou, com um motor que sabe entregar o histórico (#3326). Números de exemplo.
+# Uma caixa do WhatsApp por QR Code que caiu e voltou, com um motor que sabe entregar o histórico e a trava de trazer
+# conversas liberada (#3326). Números de exemplo.
 RSpec.shared_context 'with caixa que voltou' do
   let(:account) { create(:account) }
   let(:dono) { create(:user, account: account, role: :administrator) }
@@ -29,7 +30,8 @@ RSpec.shared_context 'with caixa que voltou' do
   def caixa_do_motor(conta, dono_do_token, sessao: '5511900000001')
     create(:channel_api, account: conta, webhook_url: "#{motor}webhooks/chatwoot/#{sessao}/app_#{sessao}",
                          additional_attributes: { 'provider' => 'waha', 'session' => sessao, 'app_id' => "app_#{sessao}",
-                                                  'account_token_owner_user_id' => dono_do_token.id })
+                                                  'account_token_owner_user_id' => dono_do_token.id,
+                                                  Waha::Trazidas::LIBERADA => true })
   end
 
   def motor_declara(autonomia)

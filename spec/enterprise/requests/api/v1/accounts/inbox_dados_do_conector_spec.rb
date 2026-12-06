@@ -187,6 +187,26 @@ RSpec.describe 'Dados do conector na resposta da caixa', :aggregate_failures, ty
       expect(canal.reload.additional_attributes).to eq(atributos)
     end
 
+    it 'a trava de trazer conversas não é ligada nem desligada pela API de caixas' do
+      valores = [true, 'true', false]
+      quem_gerencia.each do |user|
+        valores.each do |valor|
+          salvar(user, caixa, channel: { additional_attributes: { Waha::Trazidas::LIBERADA => valor } })
+          espera_recusa
+        end
+      end
+      expect(canal.reload.additional_attributes).to eq(atributos)
+
+      liberada = atributos.merge(Waha::Trazidas::LIBERADA => true)
+      canal.update!(additional_attributes: liberada)
+      salvar(admin, caixa, channel: { additional_attributes: { Waha::Trazidas::LIBERADA => false } })
+      espera_recusa
+      salvar(admin, caixa, name: 'Novo nome', channel: { additional_attributes: { 'agent_reply_time_window' => 3 } })
+      expect(response).to have_http_status(:ok)
+      expect(canal.reload.additional_attributes)
+        .to eq(ligacao.merge(campanha).merge(Waha::Trazidas::LIBERADA => true, 'agent_reply_time_window' => 3))
+    end
+
     it 'com os mesmos valores, salva e mantém como estava gravado' do
       iguais = atributos.merge('account_token_owner_user_id' => admin.id.to_s, 'agent_reply_time_window' => 3)
 
