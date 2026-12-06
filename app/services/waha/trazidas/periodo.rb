@@ -2,6 +2,11 @@
 #
 # A queda começa na última vez em que a caixa foi vista conectada (`conectada_em`), e não na primeira em que foi vista fora: as
 # mensagens desse intervalo também não chegaram. Falha curta, que o motor resolveu sozinho, não é queda.
+#
+# A caixa que já estava fora na primeira conferência nunca foi vista conectada: a linha não tem `conectada_em`, e o `caiu_em` é só
+# a primeira vez em que alguém olhou (o registro começou com o #3344). A última prova de que ela funcionava é a última mensagem
+# que um cliente mandou e chegou ao vivo. Começar antes do que devia só traz mensagens que já estão aqui ("já existia"); começar
+# depois perderia as que faltam. Sem nenhuma, a caixa nunca funcionou, e o primeiro QR Code não é volta de queda.
 class Waha::Trazidas::Periodo
   Intervalo = Struct.new(:inicio, :fim)
   DIAS = { '7' => 7, '30' => 30 }.freeze
@@ -16,7 +21,7 @@ class Waha::Trazidas::Periodo
     return @queda if defined?(@queda)
 
     quedas = por_trazer
-    @queda = quedas.any? ? Intervalo.new([quedas.map(&:conectada_em).min, limite].max, quedas.map(&:voltou_em).max) : nil
+    @queda = quedas.any? ? Intervalo.new([quedas.map { |conexao| inicio_da(conexao) }.min, limite].max, quedas.map(&:voltou_em).max) : nil
   end
 
   # O que a pessoa escolheu na tela; nil quando não dá.
@@ -62,8 +67,22 @@ class Waha::Trazidas::Periodo
 
   def por_trazer
     prontas = Waha::Trazida.pronta.where(inbox_id: @inbox.id).pluck(:periodo_inicio, :periodo_fim, :created_at)
-    fechadas = conexoes.where(voltou_em: limite..).where.not(conectada_em: nil).where.not(caiu_em: nil)
-    fechadas.select { |conexao| queda?(conexao) && prontas.none? { |pronta| cobre?(pronta, conexao) } }
+    fechadas = conexoes.where(voltou_em: limite..).where.not(caiu_em: nil)
+    fechadas.select { |conexao| queda?(conexao) && inicio_da(conexao) && prontas.none? { |pronta| cobre?(pronta, conexao) } }
+  end
+
+  # Sem nenhuma mensagem de cliente antes, a caixa nunca funcionou (a nova, que só foi lida no primeiro QR Code): nil, e não é queda.
+  def inicio_da(conexao)
+    @inicios ||= {}
+    @inicios.fetch(conexao.id) { @inicios[conexao.id] = conexao.conectada_em || ultima_do_cliente_antes(conexao.caiu_em) }
+  end
+
+  # Só a que chegou ao vivo: a trazida tem a data dela, e não prova que a caixa funcionava. A conversa "Integração WhatsApp" também
+  # não conta: o conector deixa nela os avisos de QR e de vínculo, que chegam justamente quando a caixa não funciona.
+  def ultima_do_cliente_antes(momento)
+    conversas = Conversation.where(inbox_id: @inbox.id).fora_da_integracao_whatsapp
+    Message.where(inbox_id: @inbox.id, conversation_id: conversas.select(:id), created_at: ...momento).incoming
+           .where('additional_attributes ->> ? IS NULL', Waha::Trazida::CHAVE).reorder(nil).maximum(:created_at)
   end
 
   def queda?(conexao)

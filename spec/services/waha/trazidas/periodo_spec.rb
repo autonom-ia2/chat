@@ -44,6 +44,51 @@ RSpec.describe Waha::Trazidas::Periodo do
                             voltou_em: voltou)
       expect(periodo.queda).to be_nil
     end
+
+    describe 'a caixa que já estava fora na primeira conferência (a linha não tem conectada_em)' do
+      let(:vista_fora) { agora - 3.days }
+      let(:conversa) { create(:conversation, account: account, inbox: caixa) }
+
+      before do
+        Waha::Conexao.where(inbox_id: caixa.id).delete_all
+        Waha::Conexao.create!(account_id: account.id, inbox_id: caixa.id, caiu_em: vista_fora, confirmada_em: vista_fora + 10.minutes,
+                              voltou_em: voltou)
+        Waha::Conexao.create!(account_id: account.id, inbox_id: caixa.id, conectada_em: voltou)
+      end
+
+      def recebida(hora, conversation: conversa, **atributos)
+        create(:message, account: account, inbox: caixa, conversation: conversation, message_type: :incoming, created_at: hora, **atributos)
+      end
+
+      it 'começa na última mensagem que um cliente mandou e chegou ao vivo antes de ela ser vista fora' do
+        recebida(vista_fora - 2.days)
+        recebida(vista_fora - 5.hours)
+        expect(dias(periodo.queda)).to eq([vista_fora - 5.hours, voltou])
+      end
+
+      it 'a mensagem trazida, a nossa e a da conversa Integração WhatsApp não provam que a caixa funcionava' do
+        recebida(vista_fora - 2.days)
+        recebida(vista_fora - 1.hour, additional_attributes: { Waha::Trazida::CHAVE => 1 })
+        create(:message, account: account, inbox: caixa, conversation: conversa, message_type: :outgoing, created_at: vista_fora - 2.hours)
+        integracao = create(:conversation, account: account, inbox: caixa,
+                                           contact: create(:contact, account: account, identifier: Waha::IntegracaoDoConector::IDENTIFIER))
+        recebida(vista_fora - 3.hours, conversation: integracao)
+
+        expect(dias(periodo.queda)).to eq([vista_fora - 2.days, voltou])
+      end
+
+      it 'sem mensagem de cliente antes, a caixa nunca funcionou: o primeiro QR Code não é volta de queda' do
+        create(:message, account: account, inbox: caixa, conversation: conversa, message_type: :outgoing, created_at: vista_fora - 2.hours)
+        expect(periodo.queda).to be_nil
+      end
+
+      it 'a queda de antes do registro junta com as registradas depois' do
+        recebida(vista_fora - 5.hours)
+        queda(caixa, desde: voltou + 10.minutes, ate: voltou + 40.minutes)
+        travel_to(voltou + 1.hour)
+        expect(dias(described_class.new(caixa).queda)).to eq([vista_fora - 5.hours, voltou + 40.minutes])
+      end
+    end
   end
 
   describe '#escolhido' do
