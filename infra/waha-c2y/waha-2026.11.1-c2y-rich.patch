@@ -1145,6 +1145,24 @@ index f6eef82..a3d5006 100644
    // Scheduled
    MessageCleanupConsumer,
    CheckVersionConsumer,
+diff --git a/src/apps/chatwoot/client/ContactService.ts b/src/apps/chatwoot/client/ContactService.ts
+index d91b0c2..0084fb5 100644
+--- a/src/apps/chatwoot/client/ContactService.ts
++++ b/src/apps/chatwoot/client/ContactService.ts
+@@ -135,9 +135,11 @@ export class ContactService {
+     if (lid) {
+       payload.push(SearchClauseEqualTo(AttributeKey.WA_LID, [lid]));
+     }
+-    if (jid && isJidCusFormat(jid)) {
++    // Autonom.ia c2y-rich-10: no phone search when the JID is not a phone
++    const phoneNumberE164 =
++      jid && isJidCusFormat(jid) ? E164Parser.fromJid(jid) : null;
++    if (phoneNumberE164) {
+       // Search by phone - both with and without the leading '+'
+-      const phoneNumberE164 = E164Parser.fromJid(jid);
+       let phones = [phoneNumberE164, phoneNumberE164.replace('+', '')];
+       payload.push(SearchClauseEqualTo('phone_number', phones));
+     }
 diff --git a/src/apps/chatwoot/client/Conversation.ts b/src/apps/chatwoot/client/Conversation.ts
 index d4a8d97..48330a6 100644
 --- a/src/apps/chatwoot/client/Conversation.ts
@@ -6231,6 +6249,317 @@ index 7e1452f..f3c4027 100644
 -    return chatwoot?.message_id;
    }
  }
+diff --git a/src/apps/chatwoot/consumers/waha/c2y10.business.test.ts b/src/apps/chatwoot/consumers/waha/c2y10.business.test.ts
+new file mode 100644
+index 0000000..7c43248
+--- /dev/null
++++ b/src/apps/chatwoot/consumers/waha/c2y10.business.test.ts
+@@ -0,0 +1,209 @@
++// Autonom.ia c2y-rich-10 (chat#3327): business list / buttons through the real
++// handler. The real messages live in c2y10.sample.ts (empty until read).
++jest.mock('@waha/apps/chatwoot/waha', () => ({
++  EngineHelper: {
++    ChatID: jest.fn((p: any) => p.from),
++    PhoneNumber: jest.fn(() => null),
++    IsReplyToStatus: jest.fn(() => false),
++    ExtractQuotedMedia: jest.fn(() => null),
++  },
++}));
++jest.mock('@waha/apps/chatwoot/messages/to/chatwoot/ListReply', () => ({
++  ExtractListReply: jest.fn(() => null),
++}));
++jest.mock('@waha/apps/chatwoot/messages/to/chatwoot/c2y3.retry', () => ({
++  MediaRetryFromEnv: jest.fn(() => ({ enabled: false })),
++  RetryMediaDownload: jest.fn(async (p: any) => p),
++}));
++
++import { JestLogger } from '@waha/apps/app_sdk/jest/JestLogger';
++import { MessageAnyHandler } from '@waha/apps/chatwoot/consumers/waha/message.any';
++import { ChatWootOutgoingMode } from '@waha/apps/chatwoot/dto/config.dto';
++import { i18n } from '@waha/apps/chatwoot/i18n';
++import {
++  BusinessMessage,
++  BusinessTextOf,
++} from '@waha/apps/chatwoot/messages/to/chatwoot/c2y10.business';
++import { BUSINESS_SAMPLES } from '@waha/apps/chatwoot/messages/to/chatwoot/c2y10.sample';
++
++const CHAT = '111111111111111@lid';
++
++/** Baileys-like reader (Baileys itself is ESM, see inbound.c2y3.test.ts) */
++const reader = {
++  normalize: (message: any) => message?.ephemeralMessage?.message || message,
++  contentType: (message: any) =>
++    message
++      ? Object.keys(message).find(
++          (k) => k === 'conversation' || k.endsWith('Message'),
++        )
++      : undefined,
++};
++
++function handler(): any {
++  const h: any = new MessageAnyHandler(
++    { id: 'job-1', queueName: 'q' } as any,
++    { getChatWootMessage: jest.fn(), map: jest.fn() } as any,
++    {} as any,
++    JestLogger(),
++    { onConversationId: jest.fn(), onMessageType: jest.fn() } as any,
++    { name: 'default' } as any,
++    i18n.locale('en-US'),
++    {} as any,
++    ChatWootOutgoingMode.PRIVATE_NOTE,
++  );
++  h.c2yReader = reader;
++  return h;
++}
++
++function payload(message: any, body: string): any {
++  return {
++    id: `false_${CHAT}_3EB0E66B8EFDD6A8DE9DC8`,
++    from: CHAT,
++    fromMe: false,
++    timestamp: 1796545000,
++    body,
++    hasMedia: false,
++    _data: { Info: { Chat: CHAT, IsFromMe: false }, Message: message },
++  };
++}
++
++const OPTIONS = {
++  kind: 'buttons' as const,
++  sections: [{ options: [{ id: 's', title: 'Sim' }] }],
++};
++
++describe('c2y-rich-10: business list / buttons (chat#3327)', () => {
++  describe('real messages (c2y10.sample.ts)', () => {
++    if (BUSINESS_SAMPLES.length === 0) {
++      it.todo('real business message read from GOWS 2026.11.1');
++      return;
++    }
++    it.each(BUSINESS_SAMPLES.map((s) => [s.origem, s] as const))(
++      '%s -> same content plus waha_options',
++      async (_origem, sample) => {
++        const msg = await handler().getMessage(
++          payload(sample.message, sample.body),
++        );
++        expect(msg.content).toBe(sample.content);
++        expect(msg.private).toBeFalsy();
++        expect(msg.content_attributes.waha_unknown).toBeUndefined();
++        expect(msg.content_attributes.waha_options).toEqual(sample.options);
++      },
++    );
++  });
++
++  it('no business options -> the converter steps aside', () => {
++    const converter = new BusinessMessage(reader);
++    expect(
++      converter.convert(payload({ conversation: 'oi' }, 'oi'), {
++        conversation: 'oi',
++      } as any),
++    ).toBeNull();
++  });
++
++  it('plain text is unchanged and carries no waha_options', async () => {
++    const msg = await handler().getMessage(
++      payload({ conversation: 'oi' }, 'oi'),
++    );
++    expect(msg.content).toBe('oi');
++    expect(msg.content_attributes.waha_options).toBeUndefined();
++  });
++
++  describe('only link buttons (cta_url)', () => {
++    const link = (url: string, label = 'Abrir') => ({
++      name: 'cta_url',
++      buttonParamsJson: JSON.stringify({ display_text: label, url }),
++    });
++    const convert = (message: any) =>
++      new BusinessMessage(reader).convert(payload(message, ''), message);
++
++    it('Baileys shape (no "format" level) -> text and the link at the end', () => {
++      const msg = convert({
++        templateMessage: {
++          interactiveMessageTemplate: {
++            body: { text: 'Seu boleto' },
++            footer: { text: 'Banco Exemplo' },
++            nativeFlowMessage: { buttons: [link('https://x.com.br/1')] },
++          },
++        },
++      });
++      expect(msg.content).toBe('Seu boleto\nBanco Exemplo\n\nAbrir: https://x.com.br/1');
++      expect(msg.private).toBeFalsy();
++      expect(msg.content_attributes).toBeUndefined();
++    });
++
++    it('no text at all -> only the links', () => {
++      const msg = convert({
++        interactiveMessage: {
++          nativeFlowMessage: {
++            buttons: [link('https://x.com.br/1'), link('https://x.com.br/2', '')],
++          },
++        },
++      });
++      expect(msg.content).toBe('Abrir: https://x.com.br/1\nhttps://x.com.br/2');
++    });
++
++    it('a link next to any other button -> steps aside (as today)', () => {
++      expect(
++        convert({
++          interactiveMessage: {
++            body: { text: 'Escolha' },
++            nativeFlowMessage: {
++              buttons: [
++                link('https://x.com.br/1'),
++                { name: 'quick_reply', buttonParamsJson: '{"display_text":"Sim","id":"s"}' },
++              ],
++            },
++          },
++        }),
++      ).toBeNull();
++    });
++
++    it('Pix (payment_info) -> steps aside, PixMessage keeps it', () => {
++      expect(
++        convert({
++          interactiveMessage: {
++            body: { text: 'Pague com Pix' },
++            nativeFlowMessage: {
++              buttons: [{ name: 'payment_info', buttonParamsJson: '{}' }],
++            },
++          },
++        }),
++      ).toBeNull();
++    });
++
++    it('link without url or invalid JSON -> steps aside', () => {
++      expect(
++        convert({
++          interactiveMessage: {
++            body: { text: 'Oi' },
++            nativeFlowMessage: {
++              buttons: [{ name: 'cta_url', buttonParamsJson: '{oops' }],
++            },
++          },
++        }),
++      ).toBeNull();
++    });
++  });
++
++  describe('BusinessTextOf', () => {
++    it('the text when there is one', () => {
++      expect(BusinessTextOf({ options: OPTIONS, text: 'Quer agendar?' })).toBe(
++        'Quer agendar?',
++      );
++    });
++
++    it('no text -> the list button', () => {
++      expect(
++        BusinessTextOf({
++          options: { kind: 'list', button: 'Ver opções', sections: [] },
++          text: null,
++        }),
++      ).toBe('Ver opções');
++    });
++
++    it('no text and no button -> the first option', () => {
++      expect(BusinessTextOf({ options: OPTIONS, text: '  ' })).toBe('Sim');
++    });
++  });
++});
+diff --git a/src/apps/chatwoot/consumers/waha/c2y10.edited.test.ts b/src/apps/chatwoot/consumers/waha/c2y10.edited.test.ts
+new file mode 100644
+index 0000000..386efa8
+--- /dev/null
++++ b/src/apps/chatwoot/consumers/waha/c2y10.edited.test.ts
+@@ -0,0 +1,90 @@
++// Autonom.ia c2y-rich-10 (chat#3327): an edit with no text (WhatsApp AI
++// streaming, richResponseMessage) creates nothing in Chatwoot.
++jest.mock('@waha/apps/chatwoot/waha', () => ({
++  EngineHelper: {
++    ChatID: jest.fn((p: any) => p.from),
++    PhoneNumber: jest.fn(() => null),
++    IsReplyToStatus: jest.fn(() => false),
++    ExtractQuotedMedia: jest.fn(() => null),
++  },
++}));
++jest.mock('@waha/apps/chatwoot/messages/to/chatwoot/ListReply', () => ({
++  ExtractListReply: jest.fn(() => null),
++}));
++jest.mock('@waha/apps/chatwoot/messages/to/chatwoot', () => ({
++  MessageEdited: jest.requireActual(
++    '@waha/apps/chatwoot/messages/to/chatwoot/MessageEdited',
++  ).MessageEdited,
++  resolveProtoMessage: jest.fn(() => null),
++}));
++
++import { JestLogger } from '@waha/apps/app_sdk/jest/JestLogger';
++import { MessageEditedHandler } from '@waha/apps/chatwoot/consumers/waha/message.edited';
++import { ChatWootOutgoingMode } from '@waha/apps/chatwoot/dto/config.dto';
++import { i18n } from '@waha/apps/chatwoot/i18n';
++
++const BOT = '1111111111111111@bot';
++
++function setup() {
++  const sent: any[] = [];
++  const conversation = {
++    conversationId: 99,
++    send: jest.fn(async (body: any) => {
++      sent.push(body);
++      return { id: 1001, created_at: 1, conversation_id: 99 };
++    }),
++  };
++  const repo = {
++    ConversationByContact: jest.fn().mockResolvedValue(conversation),
++    ConversationById: jest.fn().mockResolvedValue(conversation),
++  };
++  const mapping = {
++    getChatWootMessage: jest.fn(async () => null),
++    map: jest.fn().mockResolvedValue(undefined),
++  };
++  const handler = new MessageEditedHandler(
++    { id: 'job-1', queueName: 'q' } as any,
++    mapping as any,
++    repo as any,
++    JestLogger(),
++    { onConversationId: jest.fn(), onMessageType: jest.fn() } as any,
++    { name: 'default' } as any,
++    i18n.locale('en-US'),
++    {} as any,
++    ChatWootOutgoingMode.PRIVATE_NOTE,
++  );
++  return { handler, repo, sent };
++}
++
++function edit(body: any) {
++  return {
++    id: `false_${BOT}_EDIT1`,
++    from: BOT,
++    fromMe: false,
++    timestamp: 1796545000,
++    body,
++    editedMessageId: 'TARGET1',
++    _data: {},
++  } as any;
++}
++
++describe('c2y-rich-10: edit with no text (chat#3327)', () => {
++  it.each([
++    ['empty', ''],
++    ['only spaces', '  \n '],
++    ['absent', undefined],
++    ['null', null],
++  ])('%s body -> nothing sent, no conversation opened', async (_l, body) => {
++    const { handler, repo, sent } = setup();
++    expect(await handler.handle(edit(body))).toBeNull();
++    expect(sent).toHaveLength(0);
++    expect(repo.ConversationByContact).not.toHaveBeenCalled();
++  });
++
++  it('an edit with text goes on as before', async () => {
++    const { handler, sent } = setup();
++    await handler.handle(edit('novo texto'));
++    expect(sent).toHaveLength(1);
++    expect(sent[0].content_attributes.waha_edit.text).toBe('novo texto');
++  });
++});
 diff --git a/src/apps/chatwoot/consumers/waha/c2y5.test.ts b/src/apps/chatwoot/consumers/waha/c2y5.test.ts
 new file mode 100644
 index 0000000..f912e1e
@@ -8894,14 +9223,15 @@ index 2978c4d..b53cb95 100644
 +  return Number.isNaN(date.getTime()) ? null : date.toISOString();
 +}
 diff --git a/src/apps/chatwoot/consumers/waha/message.any.ts b/src/apps/chatwoot/consumers/waha/message.any.ts
-index 7607166..3ce770d 100644
+index 7607166..fa258b8 100644
 --- a/src/apps/chatwoot/consumers/waha/message.any.ts
 +++ b/src/apps/chatwoot/consumers/waha/message.any.ts
-@@ -36,6 +36,19 @@ import { EngineHelper } from '@waha/apps/chatwoot/waha';
+@@ -36,6 +36,20 @@ import { EngineHelper } from '@waha/apps/chatwoot/waha';
  import { HasMediaWithNoMediaMessage } from '@waha/apps/chatwoot/messages/to/chatwoot/HasMediaWithNoMediaMessage';
  import { Conversation } from '@waha/apps/chatwoot/client/Conversation';
  import { ShouldMarkAsReadOnPhoneReply } from '@waha/apps/chatwoot/consumers/waha/message.any.utils';
 +import { IsGroupStatus } from '@waha/apps/chatwoot/consumers/waha/c2y7';
++import { BusinessMessage } from '@waha/apps/chatwoot/messages/to/chatwoot/c2y10.business';
 +import {
 +  BaileysProtoReader,
 +  IsViewOnce,
@@ -8917,7 +9247,7 @@ index 7607166..3ce770d 100644
  
  @Processor(QueueName.WAHA_MESSAGE_ANY, { concurrency: JOB_CONCURRENCY })
  export class WAHAMessageAnyConsumer extends ChatWootWAHABaseConsumer {
-@@ -79,6 +92,15 @@ export class MessageAnyHandler extends MessageBaseHandler<WAMessage> {
+@@ -79,6 +93,15 @@ export class MessageAnyHandler extends MessageBaseHandler<WAMessage> {
    public shouldLogUnsupported: boolean = false;
    public markAsReadOnPhoneReply: boolean = false;
  
@@ -8933,7 +9263,7 @@ index 7607166..3ce770d 100644
    protected async afterMessageCreated(
      payload: WAMessage,
      conversation: Conversation,
-@@ -95,12 +117,56 @@ export class MessageAnyHandler extends MessageBaseHandler<WAMessage> {
+@@ -95,12 +118,56 @@ export class MessageAnyHandler extends MessageBaseHandler<WAMessage> {
      await this.repo.markConversationAsSeenByAgent(conversation.conversationId);
    }
  
@@ -8990,7 +9320,7 @@ index 7607166..3ce770d 100644
  
      // Check for Facebook Ad first - but let it use the normal flow later
      converter = new FacebookAdMessage(this.l, this.logger);
-@@ -118,22 +184,31 @@ export class MessageAnyHandler extends MessageBaseHandler<WAMessage> {
+@@ -118,22 +185,31 @@ export class MessageAnyHandler extends MessageBaseHandler<WAMessage> {
      );
      msg = await converter.convert(payload, protoMessage);
      if (msg) {
@@ -9026,7 +9356,22 @@ index 7607166..3ce770d 100644
      msg = await converter.convert(payload, protoMessage);
      if (msg) {
        return msg;
-@@ -169,13 +244,23 @@ export class MessageAnyHandler extends MessageBaseHandler<WAMessage> {
+@@ -151,6 +227,14 @@ export class MessageAnyHandler extends MessageBaseHandler<WAMessage> {
+       return msg;
+     }
+ 
++    // Autonom.ia c2y-rich-10 (chat#3327): business message with an empty
++    // body (options, or only links), before PixMessage and UnsupportedMessage
++    converter = new BusinessMessage(this.c2yReader);
++    msg = await converter.convert(payload, protoMessage);
++    if (msg) {
++      return msg;
++    }
++
+     converter = new EventMessage(this.l);
+     msg = await converter.convert(payload, protoMessage);
+     if (msg) {
+@@ -169,13 +253,23 @@ export class MessageAnyHandler extends MessageBaseHandler<WAMessage> {
        return msg;
      }
  
@@ -9053,15 +9398,38 @@ index 7607166..3ce770d 100644
      if (this.shouldLogUnsupported) {
        this.logger.warn(
 diff --git a/src/apps/chatwoot/consumers/waha/message.edited.ts b/src/apps/chatwoot/consumers/waha/message.edited.ts
-index 1ee7956..140533b 100644
+index 1ee7956..e80b9b2 100644
 --- a/src/apps/chatwoot/consumers/waha/message.edited.ts
 +++ b/src/apps/chatwoot/consumers/waha/message.edited.ts
-@@ -62,7 +62,12 @@ export class WAHAMessageEditedConsumer extends ChatWootWAHABaseConsumer {
+@@ -1,3 +1,4 @@
++import { conversation_message_create } from '@devlikeapro/chatwoot-sdk';
+ import { Processor } from '@nestjs/bullmq';
+ import { JOB_CONCURRENCY } from '@waha/apps/app_sdk/constants';
+ import { QueueName } from '@waha/apps/chatwoot/consumers/QueueName';
+@@ -62,7 +63,30 @@ export class WAHAMessageEditedConsumer extends ChatWootWAHABaseConsumer {
    }
  }
  
 -class MessageEditedHandler extends MessageBaseHandler<WAMessageEditedBody> {
 +export class MessageEditedHandler extends MessageBaseHandler<WAMessageEditedBody> {
++  /**
++   * Autonom.ia c2y-rich-10 (chat#3327): an edit with no text has nothing to
++   * show, and chat2you only applies an edit that has text. WhatsApp's AI
++   * assistants (@bot) stream every answer as edits of a richResponseMessage,
++   * with an empty body, so each one became a bubble with only "Edited in
++   * WhatsApp". The original message stays as it is. (chat#3435 reads the AI
++   * text.)
++   */
++  async handle(
++    payload: WAMessageEditedBody,
++  ): Promise<conversation_message_create | null> {
++    if (!payload.body?.trim()) {
++      this.logger.debug(`Skipping edit '${payload.id}' with no text`);
++      return null;
++    }
++    return super.handle(payload);
++  }
++
 +  // Autonom.ia c2y-rich-5: in the conversation of the edited message
 +  protected get c2yInTargetConversation(): boolean {
 +    return true;
@@ -10656,6 +11024,238 @@ index 0000000..5d5b8fb
 +    return undefined;
 +  }
 +}
+diff --git a/src/apps/chatwoot/contacts/WhatsAppContactInfo.ts b/src/apps/chatwoot/contacts/WhatsAppContactInfo.ts
+index 6a07ed3..1574ba7 100644
+--- a/src/apps/chatwoot/contacts/WhatsAppContactInfo.ts
++++ b/src/apps/chatwoot/contacts/WhatsAppContactInfo.ts
+@@ -17,6 +17,7 @@ import {
+ } from '@waha/core/utils/jids';
+ import { UnknownJIDFormat } from '@waha/apps/chatwoot/errors';
+ import { E164Parser } from '@waha/core/utils/PhoneJidNormalizer';
++import { IsBotChat } from '@waha/apps/chatwoot/contacts/c2y10.bot';
+ 
+ /**
+  * Base WhatsApp contact info class
+@@ -138,6 +139,12 @@ class JidContactInfo extends ChatContactInfo {
+       },
+       phone_number: phoneNumberE164,
+     };
++    if (!phoneNumberE164) {
++      // Autonom.ia c2y-rich-10 (chat#3327): JID that is not a phone (business
++      // bot): the contact goes by the chat id, like a @lid without a number
++      delete result.phone_number;
++      result.identifier = this.chatId;
++    }
+     result.custom_attributes = await this.Attributes();
+     return result;
+   }
+@@ -371,6 +378,40 @@ class BroadcastContactInfo extends ChatContactInfo {
+   }
+ }
+ 
++/**
++ * Autonom.ia c2y-rich-10 (chat#3327): WhatsApp AI assistant (@bot). No phone,
++ * no avatar; a name the agent understands: "<push name> (WhatsApp AI
++ * assistant)", or the label alone. Never the raw digits.
++ */
++class BotContactInfo extends ChatContactInfo {
++  async AvatarUrl(): Promise<string | null> {
++    return null;
++  }
++
++  async Attributes() {
++    return {
++      [AttributeKey.WA_CHAT_ID]: this.chatId,
++    };
++  }
++
++  private async botName(): Promise<string | null> {
++    const contact: any = await this.session
++      .getContact(this.chatId)
++      .catch(() => null);
++    return contact?.pushName || contact?.pushname || contact?.name || null;
++  }
++
++  async PublicContactCreate(): Promise<Contact> {
++    const label = this.locale.key(TKey.WHATSAPP_CONTACT_BOT_SUFFIX).render();
++    const pushName = await this.botName();
++    return {
++      identifier: this.chatId,
++      name: pushName ? `${pushName} (${label})` : label,
++      custom_attributes: await this.Attributes(),
++    };
++  }
++}
++
+ /**
+  * Factory function to get the appropriate ContactInfo implementation
+  * based on the chat ID type
+@@ -389,6 +430,8 @@ export function WhatsAppContactInfo(
+     return new StatusContactInfo(session, chatId, locale);
+   } else if (isJidBroadcast(chatId)) {
+     return new BroadcastContactInfo(session, chatId, locale);
++  } else if (IsBotChat(chatId)) {
++    return new BotContactInfo(session, chatId, locale);
+   } else if (isLidUser(chatId)) {
+     return new LidContactInfo(session, normalizeJid(chatId), locale, pn);
+   } else if (isPnUser(chatId)) {
+diff --git a/src/apps/chatwoot/contacts/c2y10.bot.test.ts b/src/apps/chatwoot/contacts/c2y10.bot.test.ts
+new file mode 100644
+index 0000000..8a99312
+--- /dev/null
++++ b/src/apps/chatwoot/contacts/c2y10.bot.test.ts
+@@ -0,0 +1,73 @@
++// Autonom.ia c2y-rich-10 (chat#3327): a WhatsApp AI assistant writes from a
++// "<digits>@bot" JID. GOWS gives payload.from as a fake "<digits>@c.us"
++// (16 digits on the real message, 06/12/2026): Chatwoot refused it as a
++// phone (422) and the message was lost.
++import { WhatsAppContactInfo } from '@waha/apps/chatwoot/contacts/WhatsAppContactInfo';
++import {
++  BotChatIdOf,
++  IsBotChat,
++} from '@waha/apps/chatwoot/contacts/c2y10.bot';
++import { AttributeKey } from '@waha/apps/chatwoot/const';
++import { i18n } from '@waha/apps/chatwoot/i18n';
++
++const BOT = '1111111111111111@bot';
++
++function session(contact: any = null): any {
++  return {
++    getContact: jest.fn(async () => contact),
++    getChatPicture: jest.fn(async () => {
++      throw new Error('no picture for a bot');
++    }),
++  };
++}
++
++describe('c2y-rich-10: WhatsApp AI assistant (@bot)', () => {
++  it('IsBotChat', () => {
++    expect(IsBotChat(BOT)).toBe(true);
++    expect(IsBotChat('1111111111111111@c.us')).toBe(false);
++    expect(IsBotChat('robot-1111@g.us')).toBe(false);
++    expect(IsBotChat('1111@bot.example')).toBe(false);
++    expect(IsBotChat(undefined)).toBe(false);
++  });
++
++  describe('BotChatIdOf (GOWSHelper.ChatID)', () => {
++    const real = (chat: string) => ({
++      from: '1111111111111111@c.us', // what GOWS gives (toCusFormat of @bot)
++      _data: { Info: { Chat: chat, Sender: chat } },
++    });
++
++    it('Info.Chat @bot -> the @bot JID, not the fake @c.us', () => {
++      expect(BotChatIdOf(real(BOT))).toBe(BOT);
++    });
++
++    it('device suffix is removed', () => {
++      expect(BotChatIdOf(real('1111111111111111:0@bot'))).toBe(BOT);
++    });
++
++    it('any other chat -> null (GOWSHelper keeps payload.from)', () => {
++      expect(BotChatIdOf({ from: '14155552671@c.us', _data: { Info: { Chat: '1@lid' } } })).toBeNull();
++      expect(BotChatIdOf({ from: '14155552671@c.us' })).toBeNull();
++    });
++  });
++
++  describe('contact', () => {
++    it('with a push name -> "<name> (assistant label)", no phone', async () => {
++      const locale = i18n.locale('pt-BR');
++      const info = WhatsAppContactInfo(session({ pushName: 'Meta AI' }), BOT, locale);
++      const contact: any = await info.PublicContactCreate();
++      expect(contact.name).toBe('Meta AI (Assistente de IA do WhatsApp)');
++      expect(contact.identifier).toBe(BOT);
++      expect('phone_number' in contact).toBe(false);
++      expect(contact.custom_attributes[AttributeKey.WA_CHAT_ID]).toBe(BOT);
++      expect(await info.PhoneNumberE164()).toBeNull();
++      expect(await info.AvatarUrl()).toBeNull();
++    });
++
++    it('without a push name -> the label alone, never the digits', async () => {
++      const info = WhatsAppContactInfo(session(null), BOT, i18n.locale('en-US'));
++      const contact: any = await info.PublicContactCreate();
++      expect(contact.name).toBe('WhatsApp AI assistant');
++      expect(contact.name).not.toContain('1111');
++    });
++  });
++});
+diff --git a/src/apps/chatwoot/contacts/c2y10.bot.ts b/src/apps/chatwoot/contacts/c2y10.bot.ts
+new file mode 100644
+index 0000000..82b45f9
+--- /dev/null
++++ b/src/apps/chatwoot/contacts/c2y10.bot.ts
+@@ -0,0 +1,20 @@
++import { normalizeJid } from '@waha/core/utils/jids';
++
++/**
++ * Autonom.ia c2y-rich-10 (chat#3327): WhatsApp's AI assistants (Meta AI and
++ * business AI) write from a "<digits>@bot" JID. It is not a phone and has no
++ * link to any other chat (read on a real message, 06/12/2026).
++ */
++export function IsBotChat(jid: unknown): jid is string {
++  return typeof jid === 'string' && jid.endsWith('@bot');
++}
++
++/**
++ * The chat id of a message from an AI assistant: the real @bot JID from
++ * GOWS Info.Chat (payload.from is a fake "<digits>@c.us" there). null for
++ * any other message.
++ */
++export function BotChatIdOf(message: any): string | null {
++  const chat = message?._data?.Info?.Chat;
++  return IsBotChat(chat) ? normalizeJid(chat) : null;
++}
+diff --git a/src/apps/chatwoot/contacts/c2y10.contact.test.ts b/src/apps/chatwoot/contacts/c2y10.contact.test.ts
+new file mode 100644
+index 0000000..13da15e
+--- /dev/null
++++ b/src/apps/chatwoot/contacts/c2y10.contact.test.ts
+@@ -0,0 +1,46 @@
++// Autonom.ia c2y-rich-10 (chat#3327): a JID whose local part is not a phone
++// (business bot) must not reach Chatwoot as phone_number (422, message lost).
++import { WhatsAppContactInfo } from '@waha/apps/chatwoot/contacts/WhatsAppContactInfo';
++import { AttributeKey } from '@waha/apps/chatwoot/const';
++import { i18n } from '@waha/apps/chatwoot/i18n';
++
++function session(pn: string | null = null): any {
++  return {
++    findLIDByPN: jest.fn(async () => null),
++    findPNByLid: jest.fn(async () => pn),
++    getContact: jest.fn(async () => ({ pushName: 'Robo' })),
++  };
++}
++
++describe('c2y-rich-10: contact without a valid phone', () => {
++  const locale = i18n.locale('en-US');
++
++  it('valid phone JID -> phone_number, no identifier (as before)', async () => {
++    const info = WhatsAppContactInfo(session(), '14155552671@c.us', locale);
++    const contact: any = await info.PublicContactCreate();
++    expect(contact.phone_number).toBe('+14155552671');
++    expect(contact.identifier).toBeUndefined();
++    expect(await info.PhoneNumberE164()).toBe('+14155552671');
++  });
++
++  it('JID that is not a phone -> identifier = chat id, no phone_number', async () => {
++    const chatId = '1234567890123456@c.us';
++    const info = WhatsAppContactInfo(session(), chatId, locale);
++    const contact: any = await info.PublicContactCreate();
++    expect('phone_number' in contact).toBe(false);
++    expect(contact.identifier).toBe(chatId);
++    expect(contact.custom_attributes[AttributeKey.WA_CHAT_ID]).toBe(chatId);
++    expect(await info.PhoneNumberE164()).toBeNull();
++  });
++
++  it('@lid mapped to a PN that is not a phone -> identifier, no phone', async () => {
++    const pn = '1234567890123456@c.us';
++    const info = WhatsAppContactInfo(session(pn), '11111111111111@lid', locale);
++    const contact: any = await info.PublicContactCreate();
++    expect('phone_number' in contact).toBe(false);
++    expect(contact.identifier).toBe(pn);
++    expect(contact.custom_attributes[AttributeKey.WA_LID]).toBe(
++      '11111111111111@lid',
++    );
++  });
++});
 diff --git a/src/apps/chatwoot/di/DIContainer.ts b/src/apps/chatwoot/di/DIContainer.ts
 index 5b24222..0351c9b 100644
 --- a/src/apps/chatwoot/di/DIContainer.ts
@@ -10781,10 +11381,19 @@ index 5c95bb5..3fc5952 100644
        // TODO: Add a way to enable it back in config
        // https://github.com/devlikeapro/waha/issues/1395
 diff --git a/src/apps/chatwoot/i18n/locales/en-US.yaml b/src/apps/chatwoot/i18n/locales/en-US.yaml
-index c6fb15a..8bb49bb 100644
+index c6fb15a..4118f8f 100644
 --- a/src/apps/chatwoot/i18n/locales/en-US.yaml
 +++ b/src/apps/chatwoot/i18n/locales/en-US.yaml
-@@ -207,6 +207,24 @@ whatsapp.to.chatwoot.message.poll: |-
+@@ -130,6 +130,8 @@ whatsapp.contact.channel.suffix: 'Channel'
+ whatsapp.contact.broadcast.suffix: 'Broadcast List'
+ # Aka Stories
+ whatsapp.contact.status.name: 'Status'
++# Autonom.ia c2y-rich-10 (chat#3327): contact of a WhatsApp AI assistant (@bot)
++whatsapp.contact.bot.suffix: 'WhatsApp AI assistant'
+ 
+ chatwoot.to.whatsapp.message.text: |-
+   {{{ content }}}
+@@ -207,6 +209,24 @@ whatsapp.to.chatwoot.message.poll: |-
    {{/options}}
    {{/poll}}
  
@@ -10810,10 +11419,19 @@ index c6fb15a..8bb49bb 100644
    {{#message.listMessage}}
    {{#title}}
 diff --git a/src/apps/chatwoot/i18n/locales/pt-BR.yaml b/src/apps/chatwoot/i18n/locales/pt-BR.yaml
-index 7559668..d4e0fd3 100644
+index 7559668..6ddfa31 100644
 --- a/src/apps/chatwoot/i18n/locales/pt-BR.yaml
 +++ b/src/apps/chatwoot/i18n/locales/pt-BR.yaml
-@@ -422,6 +422,24 @@ whatsapp.to.chatwoot.message.poll: |-
+@@ -106,6 +106,8 @@ whatsapp.contact.channel.suffix: 'Canal'
+ whatsapp.contact.broadcast.suffix: 'Lista de transmissão'
+ # Aka Stories
+ whatsapp.contact.status.name: 'Status'
++# Autonom.ia c2y-rich-10 (chat#3327): contact of a WhatsApp AI assistant (@bot)
++whatsapp.contact.bot.suffix: 'Assistente de IA do WhatsApp'
+ 
+ app.connected.message: |-
+   🔗 **CONECTADO: Sessão do WhatsApp para a caixa de entrada**
+@@ -422,6 +424,24 @@ whatsapp.to.chatwoot.message.poll: |-
    {{/options}}
    {{/poll}}
  
@@ -10838,6 +11456,27 @@ index 7559668..d4e0fd3 100644
  whatsapp.to.chatwoot.message.list: |-
    {{#message.listMessage}}
    {{#title}}
+diff --git a/src/apps/chatwoot/i18n/templates.ts b/src/apps/chatwoot/i18n/templates.ts
+index bf421d8..062ac74 100644
+--- a/src/apps/chatwoot/i18n/templates.ts
++++ b/src/apps/chatwoot/i18n/templates.ts
+@@ -39,6 +39,8 @@ export enum TKey {
+   WHATSAPP_CONTACT_CHANNEL_SUFFIX = 'whatsapp.contact.channel.suffix',
+   WHATSAPP_CONTACT_BROADCAST_SUFFIX = 'whatsapp.contact.broadcast.suffix',
+   WHATSAPP_CONTACT_STATUS_NAME = 'whatsapp.contact.status.name',
++  // Autonom.ia c2y-rich-10: WhatsApp AI assistant (@bot) contact
++  WHATSAPP_CONTACT_BOT_SUFFIX = 'whatsapp.contact.bot.suffix',
+ 
+   //
+   // ChatWoot to WhatsApp
+@@ -162,6 +164,7 @@ export type TemplatePayloads = {
+   [TKey.WHATSAPP_CONTACT_CHANNEL_SUFFIX]: void;
+   [TKey.WHATSAPP_CONTACT_BROADCAST_SUFFIX]: void;
+   [TKey.WHATSAPP_CONTACT_STATUS_NAME]: void;
++  [TKey.WHATSAPP_CONTACT_BOT_SUFFIX]: void;
+   [TKey.CW_TO_WA_MESSAGE_TEXT]: {
+     content: string;
+     chatwoot: any;
 diff --git a/src/apps/chatwoot/messages/to/chatwoot/AlbumMessage.ts b/src/apps/chatwoot/messages/to/chatwoot/AlbumMessage.ts
 index 4a00224..902fd39 100644
 --- a/src/apps/chatwoot/messages/to/chatwoot/AlbumMessage.ts
@@ -11339,10 +11978,10 @@ index c3c308b..7fc9ecb 100644
    }
  }
 diff --git a/src/apps/chatwoot/messages/to/chatwoot/TextMessage.ts b/src/apps/chatwoot/messages/to/chatwoot/TextMessage.ts
-index 0a637b8..d306ef3 100644
+index 0a637b8..940c8c5 100644
 --- a/src/apps/chatwoot/messages/to/chatwoot/TextMessage.ts
 +++ b/src/apps/chatwoot/messages/to/chatwoot/TextMessage.ts
-@@ -12,6 +12,17 @@ import { WhatsappToMarkdown } from '@waha/apps/chatwoot/messages/to/chatwoot/uti
+@@ -12,6 +12,14 @@ import { WhatsappToMarkdown } from '@waha/apps/chatwoot/messages/to/chatwoot/uti
  import { JobLink } from '@waha/apps/app_sdk/JobUtils';
  import { Job } from 'bullmq';
  import { WAMedia } from '@waha/structures/media.dto';
@@ -11353,14 +11992,11 @@ index 0a637b8..d306ef3 100644
 +  WahaMediaFailedOf,
 +  WahaMediaOf,
 +} from '@waha/apps/chatwoot/messages/to/chatwoot/c2y3';
-+import {
-+  ListMessageOf,
-+  WahaOptionsOf,
-+} from '@waha/apps/chatwoot/messages/to/chatwoot/c2y8.options';
++import { WahaOptionsOfProto } from '@waha/apps/chatwoot/messages/to/chatwoot/c2y8.options';
  
  // eslint-disable-next-line @typescript-eslint/no-var-requires
  const mime = require('mime-types');
-@@ -22,13 +33,13 @@ export class TextMessage implements MessageToChatWootConverter {
+@@ -22,13 +30,13 @@ export class TextMessage implements MessageToChatWootConverter {
      protected readonly logger: ILogger,
      protected readonly waha: WAHASelf,
      protected readonly job: Job,
@@ -11375,7 +12011,7 @@ index 0a637b8..d306ef3 100644
      const attachments = await this.getAttachments(payload);
      let content = this.locale.key(TKey.WA_TO_CW_MESSAGE).render({ payload });
      if (isEmptyString(content) && attachments.length === 0) {
-@@ -55,9 +66,40 @@ export class TextMessage implements MessageToChatWootConverter {
+@@ -55,9 +63,41 @@ export class TextMessage implements MessageToChatWootConverter {
        content: WhatsappToMarkdown(content),
        attachments: attachments,
        private: undefined,
@@ -11409,7 +12045,8 @@ index 0a637b8..d306ef3 100644
 +    // Autonom.ia c2y-rich-8 (chat#3327): GOWS fills the body of a list
 +    // (title, description, footer), so the list stops here and never
 +    // reaches ListMessage. The options go next to that same text.
-+    const options = WahaOptionsOf(ListMessageOf(protoMessage, this.reader));
++    // c2y-rich-10: the business shape too, when the engine fills its body.
++    const options = WahaOptionsOfProto(protoMessage, this.reader);
 +    return options ? { waha_options: options } : undefined;
 +  }
 +
@@ -11619,6 +12256,256 @@ index 0000000..f791f1d
 +): boolean {
 +  return (parts || []).some((part) => IsViewOnceNoticeId(part?.message_id));
 +}
+diff --git a/src/apps/chatwoot/messages/to/chatwoot/c2y10.business.ts b/src/apps/chatwoot/messages/to/chatwoot/c2y10.business.ts
+new file mode 100644
+index 0000000..46cfa06
+--- /dev/null
++++ b/src/apps/chatwoot/messages/to/chatwoot/c2y10.business.ts
+@@ -0,0 +1,170 @@
++import type { proto } from '@adiwajshing/baileys';
++import { ChatWootMessagePartial } from '@waha/apps/chatwoot/consumers/waha/base';
++import { MessageToChatWootConverter } from '@waha/apps/chatwoot/messages/to/chatwoot';
++import {
++  BaileysProtoReader,
++  ProtoReader,
++  ReadProtoMessage,
++} from '@waha/apps/chatwoot/messages/to/chatwoot/c2y3';
++import type { WahaOptions } from '@waha/apps/chatwoot/messages/to/chatwoot/c2y8.options';
++import { WhatsappToMarkdown } from '@waha/apps/chatwoot/messages/to/chatwoot/utils/markdown';
++import { WAMessage } from '@waha/structures/responses.dto';
++
++/**
++ * Autonom.ia patch c2y-rich-10 (autonom-ia2/chat#3327, epic #3325)
++ *
++ * Lists and buttons that business bots (banks, carriers) send. They do not
++ * use the old listMessage (c2y-rich-8) but another shape, still unproven on
++ * GOWS 2026.11.1.
++ *
++ * The new shape enters in ONE place: BusinessOptionsOf. It gets the
++ * normalized content (ephemeral / view once unwrapped, GOWS keys camelCased)
++ * and returns the same waha_options chat2you already reads, plus the text the
++ * person reads (header, body, footer) when the engine left the body empty.
++ * Only the reader of the shape knows where that text lives, so it returns
++ * both. Until a real message proves the shape it returns null and nothing
++ * changes. The real message, anonymized, goes to c2y10.sample.ts;
++ * c2y10.business.test.ts then runs it through MessageAnyHandler.
++ *
++ * It is called from two places:
++ * - TextMessage, through WahaOptionsOfProto, when the engine filled the body
++ *   (same path as the old list); the body stays as it is;
++ * - BusinessMessage, below, when the body is empty, before the message
++ *   falls into PixMessage / UnsupportedMessage.
++ */
++export interface BusinessOptions {
++  options: WahaOptions;
++  /** header, body and footer joined by a line break; null when none */
++  text: string | null;
++}
++
++export function BusinessOptionsOf(content: any): BusinessOptions | null {
++  return null;
++}
++
++/** The text, or the list button, or the first option. Never empty. */
++export function BusinessTextOf(business: BusinessOptions): string {
++  const { options, text } = business;
++  if (text && text.trim()) {
++    return text;
++  }
++  return options.button ?? options.sections[0].options[0].title;
++}
++
++function text(value: unknown): string | undefined {
++  if (typeof value !== 'string') {
++    return undefined;
++  }
++  const trimmed = value.trim();
++  return trimmed ? trimmed : undefined;
++}
++
++/**
++ * The InteractiveMessage of a business message: alone (GOWS may double it,
++ * like PixMessage handles), or inside a templateMessage. Real shape on GOWS
++ * 2026.11.1 (caixa interna, 18/11/2026), after resolveProtoMessage:
++ * templateMessage.format.interactiveMessageTemplate.{ header, body,
++ * interactiveMessage.nativeFlowMessage.buttons }. Baileys has no "format"
++ * level (templateMessage.interactiveMessageTemplate).
++ */
++export function BusinessInteractiveOf(content: any): any | null {
++  const template = content?.templateMessage;
++  const candidates = [
++    content?.interactiveMessage,
++    template?.format?.interactiveMessageTemplate,
++    template?.interactiveMessageTemplate,
++  ];
++  return candidates.find((c) => c && typeof c === 'object') ?? null;
++}
++
++function nativeFlowButtons(interactive: any): any[] {
++  const flow =
++    interactive?.nativeFlowMessage ??
++    interactive?.interactiveMessage?.nativeFlowMessage;
++  return Array.isArray(flow?.buttons) ? flow.buttons : [];
++}
++
++function buttonParams(button: any): any {
++  const raw = button?.buttonParamsJson ?? button?.buttonParamsJSON;
++  if (typeof raw !== 'string') {
++    return null;
++  }
++  try {
++    return JSON.parse(raw);
++  } catch (err) {
++    return null;
++  }
++}
++
++/** header, body and footer of the interactive, the ones that exist */
++export function BusinessInteractiveTextOf(interactive: any): string | null {
++  const parts = [
++    text(interactive?.header?.title),
++    text(interactive?.body?.text),
++    text(interactive?.footer?.text),
++  ].filter(Boolean);
++  return parts.length > 0 ? parts.join('\n') : null;
++}
++
++/**
++ * Link buttons (cta_url) as "<label>: <url>" lines, only when EVERY button
++ * of the message is a link. Any other button (Pix payment_info, reply,
++ * call, copy) -> null, and the message goes on as today.
++ */
++export function BusinessLinksOf(interactive: any): string[] | null {
++  const buttons = nativeFlowButtons(interactive);
++  if (buttons.length === 0 || !buttons.every((b) => b?.name === 'cta_url')) {
++    return null;
++  }
++  const lines: string[] = [];
++  for (const button of buttons) {
++    const params = buttonParams(button);
++    const url = text(params?.url);
++    if (!url) {
++      continue;
++    }
++    const label = text(params?.display_text);
++    lines.push(label ? `${label}: ${url}` : url);
++  }
++  return lines.length > 0 ? lines : null;
++}
++
++/**
++ * Business message with an empty body, instead of the "unsupported" bubble:
++ * - list or buttons: the text above and waha_options;
++ * - only link buttons (cta_url, real sample): a normal message with the
++ *   text and the links at the end (decision of 06/12/2026, chat#3327).
++ * Pix and any other button go on as today.
++ */
++export class BusinessMessage implements MessageToChatWootConverter {
++  constructor(private readonly reader: ProtoReader = BaileysProtoReader) {}
++
++  convert(
++    payload: WAMessage,
++    protoMessage: proto.Message | null,
++  ): ChatWootMessagePartial | null {
++    const content = ReadProtoMessage(protoMessage, this.reader).content;
++    const business = BusinessOptionsOf(content);
++    if (business) {
++      return {
++        content: WhatsappToMarkdown(BusinessTextOf(business)),
++        attachments: [],
++        private: undefined,
++        content_attributes: { waha_options: business.options },
++      };
++    }
++    const interactive = BusinessInteractiveOf(content);
++    const links = BusinessLinksOf(interactive);
++    if (!links) {
++      return null;
++    }
++    // Links stay raw: the markdown conversion would change "_" inside them
++    const body = BusinessInteractiveTextOf(interactive);
++    const parts = body ? [WhatsappToMarkdown(body), links.join('\n')] : [links.join('\n')];
++    return {
++      content: parts.join('\n\n'),
++      attachments: [],
++      private: undefined,
++    };
++  }
++}
+diff --git a/src/apps/chatwoot/messages/to/chatwoot/c2y10.sample.ts b/src/apps/chatwoot/messages/to/chatwoot/c2y10.sample.ts
+new file mode 100644
+index 0000000..ba3a17f
+--- /dev/null
++++ b/src/apps/chatwoot/messages/to/chatwoot/c2y10.sample.ts
+@@ -0,0 +1,68 @@
++/**
++ * Autonom.ia c2y-rich-10 (chat#3327): real business messages, anonymized.
++ *
++ * EMPTY on purpose until a real message is read from the engine. Each entry
++ * is one message as GOWS 2026.11.1 stores it (payload._data.Message), with
++ * the field names and the structure kept and every text replaced by a neutral
++ * one. No phone, name, account or business identifier.
++ *
++ * c2y10.business.test.ts runs every entry through MessageAnyHandler and
++ * checks content and waha_options against what is written here.
++ */
++export interface BusinessSample {
++  /** where and when it was read, without phone or business name */
++  origem: string;
++  /** payload.body as the engine delivered it ('' when empty) */
++  body: string;
++  /** payload._data.Message, anonymized */
++  message: any;
++  /** the content chat2you must receive */
++  content: string;
++  /** the waha_options chat2you must receive */
++  options: any;
++}
++
++export const BUSINESS_SAMPLES: BusinessSample[] = [
++  {
++    // Real structure: business message with one link button, read on the
++    // engine of an internal inbox (GOWS 2026.11.1, received 18/11/2026,
++    // read 06/12/2026). Field names, nesting, button name and the shape of
++    // the JSON params kept; every text and URL replaced.
++    origem: 'GOWS 2026.11.1, templateMessage interativo so com link (cta_url)',
++    body: '',
++    message: {
++      templateMessage: {
++        Format: {
++          InteractiveMessageTemplate: {
++            InteractiveMessage: {
++              NativeFlowMessage: {
++                buttons: [
++                  {
++                    name: 'cta_url',
++                    buttonParamsJSON: JSON.stringify({
++                      display_text: 'Ver detalhes',
++                      url: 'https://exemplo.com.br/a_b',
++                      webview_presentation: null,
++                      payment_link_preview: false,
++                      merchant_payment_link_preview: false,
++                      landing_page_url: 'https://exemplo.com.br/lp',
++                      webview_interaction: true,
++                    }),
++                  },
++                ],
++                messageParamsJSON: JSON.stringify({
++                  bottom_sheet: { in_thread_buttons_limit: 3, divider_indices: [] },
++                }),
++              },
++            },
++            header: { Media: null, title: '' },
++            body: { text: 'Sua *fatura* chegou. Toque para ver.' },
++          },
++        },
++        templateID: '1234567890123456',
++      },
++    },
++    content: 'Sua **fatura** chegou. Toque para ver.\n\nVer detalhes: https://exemplo.com.br/a_b',
++    options: undefined,
++  },
++];
 diff --git a/src/apps/chatwoot/messages/to/chatwoot/c2y3.retry.ts b/src/apps/chatwoot/messages/to/chatwoot/c2y3.retry.ts
 new file mode 100644
 index 0000000..4ce3552
@@ -13039,14 +13926,15 @@ index 0000000..a99037e
 +});
 diff --git a/src/apps/chatwoot/messages/to/chatwoot/c2y8.options.ts b/src/apps/chatwoot/messages/to/chatwoot/c2y8.options.ts
 new file mode 100644
-index 0000000..467fc1a
+index 0000000..ce8da6c
 --- /dev/null
 +++ b/src/apps/chatwoot/messages/to/chatwoot/c2y8.options.ts
-@@ -0,0 +1,95 @@
+@@ -0,0 +1,114 @@
 +import {
 +  ProtoReader,
 +  ReadProtoMessage,
 +} from '@waha/apps/chatwoot/messages/to/chatwoot/c2y3';
++import { BusinessOptionsOf } from '@waha/apps/chatwoot/messages/to/chatwoot/c2y10.business';
 +
 +/**
 + * Autonom.ia patch c2y-rich-8 (autonom-ia2/chat#3327, epic #3325)
@@ -13077,7 +13965,8 @@ index 0000000..467fc1a
 +}
 +
 +export interface WahaOptions {
-+  kind: 'list';
++  // 'buttons': c2y-rich-10, business bots (c2y10.business.ts)
++  kind: 'list' | 'buttons';
 +  button?: string;
 +  sections: WahaOptionsSection[];
 +}
@@ -13137,6 +14026,23 @@ index 0000000..467fc1a
 +    result.button = button;
 +  }
 +  return result;
++}
++
++/**
++ * Autonom.ia c2y-rich-10: every shape of received options, from the proto
++ * message. The old listMessage first (c2y-rich-8, unchanged), then the
++ * business shape (c2y10.business.ts). null when there is none.
++ */
++export function WahaOptionsOfProto(
++  protoMessage: any,
++  reader: ProtoReader,
++): WahaOptions | null {
++  const list = WahaOptionsOf(ListMessageOf(protoMessage, reader));
++  if (list) {
++    return list;
++  }
++  const content = ReadProtoMessage(protoMessage, reader).content;
++  return BusinessOptionsOf(content)?.options ?? null;
 +}
 diff --git a/src/apps/chatwoot/messages/to/whatsapp/actions.ts b/src/apps/chatwoot/messages/to/whatsapp/actions.ts
 new file mode 100644
@@ -14353,6 +15259,30 @@ index 0000000..e679964
 +    expect(trx.commit).not.toHaveBeenCalled();
 +  });
 +});
+diff --git a/src/apps/chatwoot/waha/engines.ts b/src/apps/chatwoot/waha/engines.ts
+index e7b5e8d..e139b48 100644
+--- a/src/apps/chatwoot/waha/engines.ts
++++ b/src/apps/chatwoot/waha/engines.ts
+@@ -15,6 +15,7 @@ import { parseMessageIdSerialized } from '@waha/core/utils/ids';
+ import { WAMessage } from '@waha/structures/responses.dto';
+ import { CallData } from '@waha/structures/calls.dto';
+ import { getContextInfo } from '@waha/core/utils/pwa';
++import { BotChatIdOf } from '@waha/apps/chatwoot/contacts/c2y10.bot';
+ 
+ export interface QuotedMedia {
+   url?: string;
+@@ -117,7 +118,10 @@ class NOWEBHelper implements IEngineHelper {
+ 
+ class GOWSHelper implements IEngineHelper {
+   ChatID(message: WAMessage): string {
+-    return message.from;
++    // Autonom.ia c2y-rich-10 (chat#3327): WhatsApp's AI assistants write from
++    // a @bot JID, and toCusFormat turns it into a fake <digits>@c.us "phone".
++    // The real chat keeps the bot apart (its own contact, no phone).
++    return BotChatIdOf(message) ?? message.from;
+   }
+ 
+   PhoneNumber(message: WAMessage | any): string | null {
 diff --git a/src/core/engines/gows/c2y.deviceread.test.ts b/src/core/engines/gows/c2y.deviceread.test.ts
 new file mode 100644
 index 0000000..6f34806
@@ -15206,6 +16136,82 @@ index bc9ec8d..c6f857e 100644
        messageId: key.id,
      });
      const response = await promisify(this.client.RevokeMessage)(message);
+diff --git a/src/core/utils/PhoneJidNormalizer.test.ts b/src/core/utils/PhoneJidNormalizer.test.ts
+index 591b884..4175969 100644
+--- a/src/core/utils/PhoneJidNormalizer.test.ts
++++ b/src/core/utils/PhoneJidNormalizer.test.ts
+@@ -1,4 +1,4 @@
+-import { E164Parser } from './PhoneJidNormalizer';
++import { E164Parser, IsE164 } from './PhoneJidNormalizer';
+ 
+ describe('E164Parser.fromJid', () => {
+   it('parses basic JID to +number', () => {
+@@ -40,4 +40,33 @@ describe('E164Parser.fromJid', () => {
+       '+447911123456',
+     );
+   });
++
++  // Autonom.ia c2y-rich-10 (chat#3327): Chatwoot refuses a non E.164 phone
++  // with 422 and the message is lost, so those JIDs give no phone at all
++  it('returns null when the local part is not an E.164 number', () => {
++    expect(E164Parser.fromJid('1234567890123456@c.us')).toBeNull(); // 16 digits
++    expect(E164Parser.fromJid('0123456789@s.whatsapp.net')).toBeNull(); // leading 0
++    expect(E164Parser.fromJid('abc123@c.us')).toBeNull();
++    expect(E164Parser.fromJid('1@c.us')).toBeNull(); // 1 digit
++  });
++
++  it('keeps the 15-digit maximum', () => {
++    expect(E164Parser.fromJid('123456789012345@c.us')).toBe('+123456789012345');
++  });
++});
++
++describe('IsE164', () => {
++  it.each([
++    ['+14155552671', true],
++    ['+12', true],
++    ['+123456789012345', true],
++    ['+1234567890123456', false],
++    ['+0123', false],
++    ['14155552671', false],
++    ['+1415555267a', false],
++    ['+', false],
++    ['', false],
++  ])('%s -> %s', (number, expected) => {
++    expect(IsE164(number as string)).toBe(expected);
++  });
+ });
+diff --git a/src/core/utils/PhoneJidNormalizer.ts b/src/core/utils/PhoneJidNormalizer.ts
+index 4eb7fc8..35bc8ed 100644
+--- a/src/core/utils/PhoneJidNormalizer.ts
++++ b/src/core/utils/PhoneJidNormalizer.ts
+@@ -51,8 +51,26 @@ export class PhoneJidNormalizer {
+       return null;
+     }
+     number = this.rewrite(number);
+-    return number;
++    // Autonom.ia c2y-rich-10 (chat#3327): not every JID local part is a phone
++    // (business bots). Chatwoot refuses anything else with 422 and the whole
++    // message is lost, so a non E.164 result is no phone at all.
++    return IsE164(number) ? number : null;
++  }
++}
++
++/**
++ * E.164 as Chatwoot validates it (Contact#phone_number): '+', a first digit
++ * 1-9 and 2 to 15 digits in total.
++ */
++export function IsE164(number: string): boolean {
++  if (typeof number !== 'string' || !number.startsWith('+')) {
++    return false;
++  }
++  const digits = number.slice(1);
++  if (digits.length < 2 || digits.length > 15 || digits[0] === '0') {
++    return false;
+   }
++  return [...digits].every((c) => c >= '0' && c <= '9');
+ }
+ 
+ const RULES = [
 diff --git a/src/main.ts b/src/main.ts
 index 45f2230..a1e7c4e 100644
 --- a/src/main.ts
@@ -15307,7 +16313,7 @@ index 078d5d9..55d5e0c 100644
      }
    }
 diff --git a/src/version.ts b/src/version.ts
-index 6af84dd..7d92492 100644
+index 6af84dd..ab67c65 100644
 --- a/src/version.ts
 +++ b/src/version.ts
 @@ -54,6 +54,33 @@ export const VERSION: WAHAEnvironment = {
@@ -15315,7 +16321,7 @@ index 6af84dd..7d92492 100644
    platform: getPlatform(),
    worker: getWorker(),
 +  autonomia: {
-+    patch: 'c2y-rich-9',
++    patch: 'c2y-rich-10',
 +    rich_native: [
 +      'options',
 +      'location',
