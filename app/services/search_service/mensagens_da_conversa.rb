@@ -13,6 +13,9 @@ class SearchService::MensagensDaConversa
   # Conversa enorme (grupo com centenas de milhares de mensagens) e palavra rara: o teto da busca da lista, para não
   # prender o servidor. Estourou, `pagina` devolve nil e a tela oferece "Tentar de novo".
   TEMPO_MAXIMO = SearchService::BuscaDaLista::TEMPO_MAXIMO
+  # Fora do Guia (`Guide::Acoes::FORA_DO_GUIA`): ele já acha mensagem pela busca da lista (`busca_da_lista`), e o
+  # catálogo de leitura vai inteiro em toda pergunta, já perto do teto: uma rota a mais empurra a memória dele para fora.
+  FORA_DO_GUIA = ['GET conversations/:conversation_id/busca'].freeze
 
   def initialize(conversa:, texto:, antes_de: nil)
     @conversa = conversa
