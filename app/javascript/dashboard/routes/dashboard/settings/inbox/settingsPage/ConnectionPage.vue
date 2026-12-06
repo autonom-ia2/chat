@@ -8,6 +8,7 @@ import NextButton from 'dashboard/components-next/button/Button.vue';
 import PedirAjudaPorEmail from '../components/PedirAjudaPorEmail.vue';
 import TrazerConversas from 'dashboard/components-next/conversa-canal/trazer-conversas/TrazerConversas.vue';
 import AvisoMesmoCelular from 'dashboard/components-next/conversa-canal/faixa-whatsapp/AvisoMesmoCelular.vue';
+import BloqueioDoWhatsapp from 'dashboard/components-next/conversa-canal/faixa-whatsapp/BloqueioDoWhatsapp.vue';
 import { semDataDeQueda } from 'dashboard/components-next/conversa-canal/faixa-whatsapp/useWhatsappCaido';
 import {
   soDigitosDoTelefone,
@@ -56,6 +57,18 @@ const HELP_AFTER = 10 * 60 * 1000;
 const stuckRestarts = ref(0);
 // #3407 E14: outra pessoa está conectando esta caixa agora (o nome, ou vazio). null: ninguém.
 const otherPerson = ref(null);
+// #3419: o WhatsApp bloqueou o número (`banned`), com o fim do bloqueio e o motivo quando o motor informa; ou a conexão parou por
+// um problema do nosso lado (`engine_issue`). Nos dois, QR Code não resolve. Quem pode pôr outro número na caixa e, se não pode,
+// a quem pedir: o servidor diz.
+const ban = ref(null);
+const canChangeNumber = ref(!props.api);
+const askNames = ref([]);
+// Quem gerencia escolheu atender com outro número enquanto este está bloqueado: o QR Code é para o celular do outro.
+const otherNumber = ref(false);
+// Viu o bloqueio nesta visita: no "Pronto", nada chegou enquanto estava bloqueado.
+const sawBan = ref(false);
+// O outro número leu o QR Code e a caixa passou a funcionar com ele.
+const switchedNumber = ref(false);
 // #3407 E18: o convite foi desfeito, ou a pessoa saiu da caixa, com a tela aberta.
 const lostAccess = ref(false);
 // #3407 frente D: por que a configuração não confere. `other_account`: o número está numa caixa de outra conta. `same_account`: numa
@@ -87,7 +100,13 @@ const RETRY_MS = 5 * 1000;
 const ENGINE_RETRY_MS = 60 * 1000;
 // 401: a pessoa perdeu a permissão de reconectar ou saiu da caixa (Pundit). 404: o convite foi desfeito.
 const NO_ACCESS = [401, 403, 404];
-const OUT_OF_TROUBLE = ['connected', 'awaiting_scan', 'connecting'];
+const OUT_OF_TROUBLE = [
+  'connected',
+  'awaiting_scan',
+  'connecting',
+  'banned',
+  'engine_issue',
+];
 const BUSY = ['reconnect_in_progress', 'rebuild_in_progress'];
 let retryTimer = null;
 let autoRetries = 0;
@@ -147,8 +166,12 @@ const isQrLate = computed(
     now.value - waitingScanSince.value >= QR_LATE
 );
 // O código vai para o número da caixa: sem número, não há código.
+// O código de pareamento sai para o número da caixa: com outro número, só o QR Code serve.
 const canUseCode = computed(
-  () => Boolean(inboxNumber.value) && typeof api.requestCode === 'function'
+  () =>
+    Boolean(inboxNumber.value) &&
+    typeof api.requestCode === 'function' &&
+    !otherNumber.value
 );
 const isShowingCode = computed(
   () => showCode.value && Boolean(pairingCode.value)
@@ -172,6 +195,8 @@ const STATUS_META = {
   awaiting_scan: { key: 'AWAITING', tone: 'text-n-amber-11 bg-n-amber-3' },
   connecting: { key: 'CONNECTING', tone: 'text-n-amber-11 bg-n-amber-3' },
   unknown: { key: 'CHECKING', tone: 'text-n-slate-11 bg-n-alpha-2' },
+  banned: { key: 'BANNED', tone: 'text-n-ruby-11 bg-n-ruby-3' },
+  engine_issue: { key: 'PAUSED', tone: 'text-n-amber-11 bg-n-amber-3' },
 };
 const statusMeta = computed(() => {
   if (isShowingCode.value && status.value === 'awaiting_scan')
@@ -251,6 +276,27 @@ const readAnswer = data => {
   wrongPhone.value = Boolean(data.wrong_phone);
   sessionMissing.value = Boolean(data.session_missing);
   otherPerson.value = data.other_person ?? null;
+  ban.value =
+    data.status === 'banned'
+      ? {
+          until: data.banned_until ?? null,
+          cause: data.ban_cause ?? null,
+          released: Boolean(data.number_released),
+        }
+      : null;
+  if (data.can_change_number !== undefined)
+    canChangeNumber.value = Boolean(data.can_change_number);
+  askNames.value = data.ask_names ?? [];
+  if (data.status === 'banned') {
+    sawBan.value = true;
+    switchedNumber.value = false;
+  }
+  if (otherNumber.value && data.status === 'connected')
+    switchedNumber.value = true;
+  // Pôs o outro número nesta visita, de propósito: o aviso de "outro número conectado" não vale nas consultas seguintes.
+  if (switchedNumber.value) wrongPhone.value = false;
+  if (!['awaiting_scan', 'connecting'].includes(data.status))
+    otherNumber.value = false;
   // A caixa saiu do problema (conectou, mostra o QR Code ou está conectando): a tentativa sozinha para, para nunca desfazer o que
   // deu certo. Voltou a ver a caixa: o aviso de que o pedido falhou também já não vale.
   if (
@@ -262,7 +308,11 @@ const readAnswer = data => {
     clearRetry();
   }
   noAnswer.value = data.status === 'unknown';
-  if (isExpired.value || data.status === 'awaiting_scan') {
+  // #3419: quem viu o bloqueio (ou o problema nosso) acabar com a tela aberta também vê o "Pronto".
+  if (
+    isExpired.value ||
+    ['awaiting_scan', 'banned', 'engine_issue'].includes(data.status)
+  ) {
     wasOut.value = true;
     neverSeenConnected.value = semDataDeQueda(props.inbox);
   }
@@ -335,10 +385,13 @@ const clearRetry = () => {
 const reconnect = async (sozinha = false) => {
   clearRetry();
   // Sem ver o estado, a caixa pode estar boa: o servidor confere antes e não desfaz o login dela.
-  const opcoes =
-    noAnswer.value || sessionMissing.value || problem.value === 'engine'
-      ? [{ onlyIfOut: true }]
-      : [];
+  const onlyIfOut =
+    noAnswer.value || sessionMissing.value || problem.value === 'engine';
+  const escolhas = {
+    ...(onlyIfOut && { onlyIfOut: true }),
+    ...(otherNumber.value && { otherNumber: true }),
+  };
+  const opcoes = Object.keys(escolhas).length ? [escolhas] : [];
   isReconnecting.value = true;
   latestRequest += 1;
   try {
@@ -386,6 +439,20 @@ function retryAlone() {
 const tapReconnect = () => {
   autoRetries = 0;
   reconnect();
+};
+
+const connectOtherNumber = () => {
+  otherNumber.value = true;
+  sawBan.value = false;
+  tapReconnect();
+};
+
+// Desistiu do outro número: volta a explicação do bloqueio, que agora diz que o número bloqueado não volta sozinho.
+const cancelOtherNumber = async () => {
+  otherNumber.value = false;
+  resetQr();
+  await api.reconnect(props.inbox.id, { cancelOtherNumber: true });
+  await poll();
 };
 
 const stuckAlone = computed(
@@ -598,14 +665,34 @@ onBeforeUnmount(() => {
         >
           <span class="size-8 text-n-teal-11 i-lucide-circle-check" />
           <p class="mb-0 text-base font-medium text-n-slate-12">
-            {{ t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.PRONTO') }}
+            <template v-if="switchedNumber">
+              {{
+                t('CONVERSA_CANAL.WHATSAPP_BLOQUEADO.PRONTO_OUTRO', {
+                  numero: connectedNumber,
+                })
+              }}
+            </template>
+            <template v-else-if="sawBan">
+              {{ t('CONVERSA_CANAL.WHATSAPP_BLOQUEADO.PRONTO_TITULO') }}
+            </template>
+            <template v-else>
+              {{ t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.PRONTO') }}
+            </template>
           </p>
           <p class="max-w-md mb-0 text-sm text-n-slate-11">
-            {{
-              neverSeenConnected
-                ? t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.PRONTO_PRIMEIRA')
-                : t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.PRONTO_AJUDA')
-            }}
+            <template v-if="switchedNumber">
+              {{ t('CONVERSA_CANAL.WHATSAPP_BLOQUEADO.PRONTO_OUTRO_AJUDA') }}
+            </template>
+            <template v-else-if="sawBan">
+              {{ t('CONVERSA_CANAL.WHATSAPP_BLOQUEADO.PRONTO') }}
+            </template>
+            <template v-else>
+              {{
+                neverSeenConnected
+                  ? t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.PRONTO_PRIMEIRA')
+                  : t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.PRONTO_AJUDA')
+              }}
+            </template>
           </p>
           <NextButton
             class="min-h-11"
@@ -622,6 +709,48 @@ onBeforeUnmount(() => {
           {{ tk('CONNECTED_HELP') }}
         </div>
       </TrazerConversas>
+
+      <!-- #3419: o WhatsApp bloqueou o número. QR Code não resolve: a tela diz até quando e o que dá para fazer. -->
+      <BloqueioDoWhatsapp
+        v-else-if="ban"
+        :ate="ban.until"
+        :causa="ban.cause"
+        :numero="inboxNumber"
+        :liberado="ban.released"
+        :pode-trocar="canChangeNumber"
+        :a-quem="askNames"
+        :trocando="isReconnecting"
+        @trocar="connectOtherNumber"
+      />
+
+      <!-- #3419: a conexão parou por um problema do nosso lado (o motor precisa de ajuste). Nada a fazer: volta sozinha. -->
+      <div
+        v-else-if="status === 'engine_issue'"
+        role="status"
+        data-conexao="nosso-lado"
+        class="flex flex-col items-center gap-3 px-4 py-8 text-center border rounded-lg border-n-weak"
+      >
+        <span class="size-8 text-n-slate-10 i-lucide-wrench" />
+        <p class="mb-0 text-base font-medium text-n-slate-12">
+          {{ t('CONVERSA_CANAL.WHATSAPP_BLOQUEADO.NOSSO_LADO.TITULO') }}
+        </p>
+        <p class="max-w-md mb-0 text-sm text-n-slate-12">
+          {{ t('CONVERSA_CANAL.WHATSAPP_BLOQUEADO.NOSSO_LADO.AJUDA') }}
+        </p>
+        <p class="max-w-md mb-0 text-sm text-n-slate-12">
+          {{ t('CONVERSA_CANAL.WHATSAPP_BLOQUEADO.NOSSO_LADO.CELULAR') }}
+        </p>
+        <p class="max-w-md mb-0 text-sm text-n-slate-12">
+          {{
+            t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.AJUDA_SE_QUISER', {
+              caixa: inbox.name,
+            })
+          }}
+        </p>
+        <p class="mb-0 text-sm text-n-slate-11">
+          {{ t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.CONVERSAS_CONTINUAM') }}
+        </p>
+      </div>
 
       <!-- #3407 E14: quem gerencia já está conectando. O membro acompanha o mesmo pedido, sem botão. -->
       <div
@@ -1079,11 +1208,16 @@ onBeforeUnmount(() => {
         class="flex flex-col items-center gap-3 px-4 py-6 text-center border rounded-lg border-n-weak"
       >
         <p class="mb-0 text-base font-medium text-n-slate-12">
-          {{ t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.APONTE') }}
+          {{
+            otherNumber
+              ? t('CONVERSA_CANAL.WHATSAPP_BLOQUEADO.APONTE_OUTRO')
+              : t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.APONTE')
+          }}
         </p>
         <AvisoMesmoCelular
           :caixa="inbox.name"
           :com-codigo="canUseCode && !codeFailed"
+          :outro-numero="otherNumber"
         />
         <!-- No celular, o código é o caminho de quem está no mesmo aparelho: vem logo abaixo do aviso, como botão principal. -->
         <div v-if="canUseCode && !codeFailed" class="w-full md:hidden">
@@ -1110,15 +1244,20 @@ onBeforeUnmount(() => {
           class="max-w-md mb-0 text-sm leading-6 text-start list-decimal ps-5 text-n-slate-12"
         >
           <li>
-            {{
-              inboxNumber
-                ? t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.NO_CELULAR', {
-                    numero: inboxNumber,
-                  })
-                : t(
-                    'CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.NO_CELULAR_SEM_NUMERO'
-                  )
-            }}
+            <template v-if="otherNumber">
+              {{ t('CONVERSA_CANAL.WHATSAPP_BLOQUEADO.NO_CELULAR_OUTRO') }}
+            </template>
+            <template v-else>
+              {{
+                inboxNumber
+                  ? t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.NO_CELULAR', {
+                      numero: inboxNumber,
+                    })
+                  : t(
+                      'CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.NO_CELULAR_SEM_NUMERO'
+                    )
+              }}
+            </template>
           </li>
           <li>{{ t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.TOQUE_EM') }}</li>
           <li>
@@ -1162,6 +1301,15 @@ onBeforeUnmount(() => {
             variant="outline"
             :label="t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.MOSTRAR_OUTRO')"
             @click="tapReconnect"
+          />
+          <NextButton
+            v-if="otherNumber"
+            class="min-h-11"
+            icon="i-lucide-chevron-left"
+            color="slate"
+            variant="outline"
+            :label="t('CONVERSA_CANAL.WHATSAPP_BLOQUEADO.DESISTIR')"
+            @click="cancelOtherNumber"
           />
         </div>
       </div>

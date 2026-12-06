@@ -990,6 +990,67 @@
       "SEGUIR": "Continuar escrevendo",
       "REPETIDO": "{nome} (final {final})",
       "NAO_CARREGOU": "A lista de pessoas não abriu. A mensagem vai, mas sem marcar ninguém. Para tentar de novo, digite {'@'}."
+    },
+    "WHATSAPP_BLOQUEADO": {
+      "TITULO_ATE": "O WhatsApp bloqueou este número até {quando}",
+      "TITULO": "O WhatsApp bloqueou este número",
+      "VOLTA": {
+        "HOJE": "hoje, às {hora}",
+        "AMANHA": "amanhã, às {hora}",
+        "ONTEM": "ontem, às {hora}",
+        "DIA": "{dia}, às {hora}"
+      },
+      "SEM_PRAZO": "O WhatsApp não disse até quando.",
+      "MOTIVO": "Motivo: {motivo}.",
+      "CAUSA": {
+        "MUITA_GENTE": "mensagens para muitas pessoas que não têm este número salvo",
+        "BLOQUEARAM": "muitas pessoas bloquearam este número",
+        "GRUPOS": "muitos grupos criados em pouco tempo",
+        "MESMA_MENSAGEM": "a mesma mensagem enviada para muitas pessoas",
+        "LISTA": "mensagens demais por lista de transmissão"
+      },
+      "ATE_LA": "Enquanto o bloqueio durar, este número não manda nem recebe mensagem, nem pelo celular.",
+      "SOZINHA_COM_PRAZO": "Depois, a caixa volta sozinha. Não precisa ler QR Code.",
+      "SOZINHA_SEM_PRAZO": "Não precisa ler QR Code. Quando o WhatsApp liberar, a caixa volta sozinha.",
+      "VENCEU": "O WhatsApp disse que o bloqueio acabava {quando}. Já estamos conferindo se ele liberou. A caixa volta sozinha.",
+      "ANALISE": "Acha que foi engano? Abra o WhatsApp no celular do número {numero}. Se aparecer um botão para pedir uma análise, toque nele.",
+      "ANALISE_MEMBRO": "Acha que foi engano? Quem tem o celular do número {numero} pode abrir o WhatsApp nele. Se aparecer um botão para pedir uma análise, é só tocar.",
+      "ATENDER_AGORA": "Precisa atender os clientes agora?",
+      "OUTRO_NUMERO": "Conectar outro número",
+      "PECA_PARA": "Peça para {nomes} conectar outro número nesta caixa.",
+      "PECA_AO_ADMIN": "Peça para quem gerencia a caixa conectar outro número nela.",
+      "CONFIRMAR_TITULO": "Conectar outro número nesta caixa?",
+      "CONFIRMAR_AJUDA": "Você vai ler um QR Code com o WhatsApp do outro celular. Daí em diante, esta caixa manda e recebe mensagens pelo número novo, e os clientes vão ver esse número. As conversas de antes continuam aqui.",
+      "CONFIRMAR_ANTIGO": "Quando o bloqueio acabar, o número {numero} não volta sozinho. Para voltar a ele, conecte-o de novo nesta tela.",
+      "CONFIRMAR_ANTIGO_SEM_NUMERO": "Quando o bloqueio acabar, o número antigo não volta sozinho. Para voltar a ele, conecte-o de novo nesta tela.",
+      "CONFIRMAR": "Sim, mostrar o QR Code",
+      "CANCELAR": "Voltar",
+      "QUEM_RESOLVE": "Só o WhatsApp tira o bloqueio. Nossa equipe não consegue.",
+      "NO_CELULAR_OUTRO": "No celular do outro número, abra o WhatsApp.",
+      "APONTE_OUTRO": "Leia com o WhatsApp do outro número",
+      "MESMO_CELULAR_OUTRO": "O outro número está neste mesmo celular? Ele não consegue ler a própria tela. Entre no painel por um computador ou por outro celular.",
+      "DESISTIR": "Voltar, sem trocar o número",
+      "PRONTO_TITULO": "O WhatsApp liberou este número",
+      "PRONTO": "O bloqueio acabou. As mensagens novas já aparecem aqui.",
+      "PRONTO_OUTRO": "Pronto, a caixa já funciona com o número {numero}",
+      "PRONTO_OUTRO_AJUDA": "As mensagens novas chegam e saem por ele.",
+      "FAIXA": {
+        "ATE_LA": "Enquanto o bloqueio durar, não dá para receber nem responder clientes, nem pelo celular deste número.",
+        "CONFERINDO": "O prazo que o WhatsApp deu já passou. Estamos conferindo se ele liberou.",
+        "VER": "Ver o que fazer"
+      },
+      "NOSSO_LADO": {
+        "TITULO": "O WhatsApp desta caixa parou por um problema nosso",
+        "AJUDA": "Não é o seu celular nem o seu número. Não precisa ler QR Code: estamos resolvendo, e esta caixa volta sozinha.",
+        "CELULAR": "Até lá, responda pelo celular deste WhatsApp. Essas respostas não aparecem no painel.",
+        "FAIXA_AJUDA": "Estamos resolvendo, e esta caixa volta sozinha. Avisamos aqui assim que voltar."
+      },
+      "MENU": {
+        "BLOQUEADO": "WhatsApp bloqueado",
+        "EM_CONSERTO": "WhatsApp em conserto",
+        "ABRIR_BLOQUEADO": "Abrir o menu. WhatsApp bloqueado",
+        "ABRIR_EM_CONSERTO": "Abrir o menu. WhatsApp em conserto"
+      }
     }
   }
 }

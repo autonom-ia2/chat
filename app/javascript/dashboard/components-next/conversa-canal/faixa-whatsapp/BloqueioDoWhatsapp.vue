@@ -1,0 +1,190 @@
+<script setup>
+// #3419 — o WhatsApp bloqueou o número da caixa. Ler QR Code não resolve: a tela diz até quando, que a caixa volta sozinha, como
+// pedir a análise no celular e, para quem pode, como atender agora com outro número. Quem tira o bloqueio é só o WhatsApp.
+import { computed, ref } from 'vue';
+import { useI18n } from 'vue-i18n';
+import NextButton from 'dashboard/components-next/button/Button.vue';
+import { useFusoDaConta } from 'dashboard/components-next/CampaignResult/quandoNaConta';
+import { useAgora } from '../useAgora';
+import { quandoVolta } from './quandoVolta';
+
+const props = defineProps({
+  // Fim do bloqueio, em segundos. Sem prazo: null.
+  ate: { type: Number, default: null },
+  // O motivo que o WhatsApp deu, quando deu.
+  causa: { type: String, default: null },
+  numero: { type: String, default: '' },
+  // Quem gerencia já pediu o QR Code de outro número, e o login deste foi descartado: no fim do prazo, ele não volta sozinho.
+  liberado: { type: Boolean, default: false },
+  // Quem gerencia e quem recebeu a caixa por convite podem pôr outro número nela. O membro, não: a tela diz a quem pedir.
+  podeTrocar: { type: Boolean, default: false },
+  aQuem: { type: Array, default: () => [] },
+  trocando: { type: Boolean, default: false },
+});
+
+const emit = defineEmits(['trocar']);
+
+const { t, locale } = useI18n();
+const fuso = useFusoDaConta();
+// Em segundos, de minuto em minuto.
+const agora = useAgora();
+const confirmando = ref(false);
+
+const CAUSAS = {
+  too_many_people: 'CONVERSA_CANAL.WHATSAPP_BLOQUEADO.CAUSA.MUITA_GENTE',
+  blocked_by_users: 'CONVERSA_CANAL.WHATSAPP_BLOQUEADO.CAUSA.BLOQUEARAM',
+  too_many_groups: 'CONVERSA_CANAL.WHATSAPP_BLOQUEADO.CAUSA.GRUPOS',
+  same_message: 'CONVERSA_CANAL.WHATSAPP_BLOQUEADO.CAUSA.MESMA_MENSAGEM',
+  broadcast_list: 'CONVERSA_CANAL.WHATSAPP_BLOQUEADO.CAUSA.LISTA',
+};
+
+const quando = computed(() =>
+  quandoVolta(props.ate, {
+    fuso: fuso.value,
+    locale: locale?.value,
+    t,
+    agora: agora.value * 1000,
+  })
+);
+// O prazo passou e o WhatsApp ainda não liberou: a tela não repete um horário que já foi.
+const venceu = computed(() => Boolean(props.ate) && props.ate <= agora.value);
+const titulo = computed(() =>
+  quando.value && !venceu.value
+    ? t('CONVERSA_CANAL.WHATSAPP_BLOQUEADO.TITULO_ATE', {
+        quando: quando.value,
+      })
+    : t('CONVERSA_CANAL.WHATSAPP_BLOQUEADO.TITULO')
+);
+const motivo = computed(() =>
+  // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
+  CAUSAS[props.causa] ? t(CAUSAS[props.causa]) : ''
+);
+const depois = computed(() => {
+  if (props.liberado)
+    return props.numero
+      ? t('CONVERSA_CANAL.WHATSAPP_BLOQUEADO.CONFIRMAR_ANTIGO', {
+          numero: props.numero,
+        })
+      : t('CONVERSA_CANAL.WHATSAPP_BLOQUEADO.CONFIRMAR_ANTIGO_SEM_NUMERO');
+  if (venceu.value)
+    return t('CONVERSA_CANAL.WHATSAPP_BLOQUEADO.VENCEU', {
+      quando: quando.value,
+    });
+  return props.ate
+    ? t('CONVERSA_CANAL.WHATSAPP_BLOQUEADO.SOZINHA_COM_PRAZO')
+    : t('CONVERSA_CANAL.WHATSAPP_BLOQUEADO.SOZINHA_SEM_PRAZO');
+});
+// Quem gerencia costuma ter o celular; o membro, nem sempre.
+const analise = computed(() =>
+  props.podeTrocar
+    ? t('CONVERSA_CANAL.WHATSAPP_BLOQUEADO.ANALISE', { numero: props.numero })
+    : t('CONVERSA_CANAL.WHATSAPP_BLOQUEADO.ANALISE_MEMBRO', {
+        numero: props.numero,
+      })
+);
+const aQuemPedir = computed(() =>
+  props.aQuem.length
+    ? t('CONVERSA_CANAL.WHATSAPP_BLOQUEADO.PECA_PARA', {
+        nomes: props.aQuem.join(t('CONVERSA_CANAL.WHATSAPP_CAIU.FAIXA.OU')),
+      })
+    : t('CONVERSA_CANAL.WHATSAPP_BLOQUEADO.PECA_AO_ADMIN')
+);
+</script>
+
+<template>
+  <div
+    data-conexao="bloqueada"
+    class="flex flex-col items-center gap-4 px-4 py-8 text-center border rounded-lg border-n-weak"
+  >
+    <span class="size-8 text-n-ruby-11 i-lucide-shield-alert" />
+    <div class="flex flex-col gap-1">
+      <p role="alert" class="mb-0 text-base font-medium text-n-slate-12">
+        {{ titulo }}
+      </p>
+      <p v-if="motivo" class="max-w-md mb-0 text-sm text-n-slate-11">
+        {{ t('CONVERSA_CANAL.WHATSAPP_BLOQUEADO.MOTIVO', { motivo }) }}
+      </p>
+    </div>
+
+    <ul
+      role="status"
+      class="flex flex-col w-full max-w-md gap-3 p-4 mb-0 text-sm leading-6 list-none rounded-lg text-start bg-n-alpha-1 text-n-slate-12"
+    >
+      <li class="flex gap-3">
+        <span
+          class="mt-1 shrink-0 i-lucide-message-circle-off size-4 text-n-ruby-11"
+        />
+        <span>{{ t('CONVERSA_CANAL.WHATSAPP_BLOQUEADO.ATE_LA') }}</span>
+      </li>
+      <li class="flex gap-3" data-bloqueio="depois">
+        <span class="mt-1 shrink-0 i-lucide-refresh-cw size-4 text-n-teal-11" />
+        <span>{{ depois }}</span>
+      </li>
+      <li v-if="numero" class="flex gap-3">
+        <span
+          class="mt-1 shrink-0 i-lucide-smartphone size-4 text-n-slate-11"
+        />
+        <span>{{ analise }}</span>
+      </li>
+    </ul>
+
+    <div
+      v-if="podeTrocar && confirmando"
+      data-bloqueio="confirmar-outro"
+      class="flex flex-col items-center w-full max-w-md gap-3 p-4 border rounded-lg border-n-blue-7 bg-n-blue-2"
+    >
+      <p class="mb-0 text-sm font-medium text-n-slate-12">
+        {{ t('CONVERSA_CANAL.WHATSAPP_BLOQUEADO.CONFIRMAR_TITULO') }}
+      </p>
+      <p class="mb-0 text-sm text-n-slate-12 text-start">
+        {{ t('CONVERSA_CANAL.WHATSAPP_BLOQUEADO.CONFIRMAR_AJUDA') }}
+      </p>
+      <p class="mb-0 text-sm font-medium text-n-slate-12 text-start">
+        {{
+          numero
+            ? t('CONVERSA_CANAL.WHATSAPP_BLOQUEADO.CONFIRMAR_ANTIGO', {
+                numero,
+              })
+            : t('CONVERSA_CANAL.WHATSAPP_BLOQUEADO.CONFIRMAR_ANTIGO_SEM_NUMERO')
+        }}
+      </p>
+      <div class="flex flex-col w-full gap-2 sm:flex-row sm:justify-center">
+        <NextButton
+          class="min-h-11"
+          icon="i-lucide-qr-code"
+          :is-loading="trocando"
+          :label="t('CONVERSA_CANAL.WHATSAPP_BLOQUEADO.CONFIRMAR')"
+          @click="emit('trocar')"
+        />
+        <NextButton
+          class="min-h-11"
+          color="slate"
+          variant="outline"
+          :label="t('CONVERSA_CANAL.WHATSAPP_BLOQUEADO.CANCELAR')"
+          @click="confirmando = false"
+        />
+      </div>
+    </div>
+
+    <div v-else class="flex flex-col items-center w-full max-w-md gap-2">
+      <p class="mb-0 text-sm font-medium text-n-slate-12">
+        {{ t('CONVERSA_CANAL.WHATSAPP_BLOQUEADO.ATENDER_AGORA') }}
+      </p>
+      <!-- Sem prazo (ou com o prazo já vencido), outro número é o único jeito de continuar atendendo: o botão vem em destaque. -->
+      <NextButton
+        v-if="podeTrocar"
+        class="min-h-11"
+        :color="ate && !venceu ? 'slate' : 'blue'"
+        :variant="ate && !venceu ? 'outline' : 'solid'"
+        icon="i-lucide-smartphone"
+        :label="t('CONVERSA_CANAL.WHATSAPP_BLOQUEADO.OUTRO_NUMERO')"
+        @click="confirmando = true"
+      />
+      <p v-else class="mb-0 text-sm text-n-slate-12">{{ aQuemPedir }}</p>
+    </div>
+
+    <p class="max-w-md mb-0 text-sm text-n-slate-11">
+      {{ t('CONVERSA_CANAL.WHATSAPP_BLOQUEADO.QUEM_RESOLVE') }}
+    </p>
+  </div>
+</template>

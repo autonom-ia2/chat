@@ -473,4 +473,58 @@ describe('FaixaDoWhatsapp (#1941)', () => {
       expect(wrapper.find('button').exists()).toBe(false);
     });
   });
+
+  // #3419: número bloqueado pelo WhatsApp e problema do nosso lado têm faixa própria: reconectar não resolve.
+  describe('#3419: bloqueado e problema do nosso lado', () => {
+    const BLOQUEIO = 'CONVERSA_CANAL.WHATSAPP_BLOQUEADO';
+    const bloqueada = ate =>
+      WahaInboxAPI.status.mockResolvedValue({
+        data: { status: 'banned', connected: false, banned_until: ate },
+      });
+
+    it('bloqueado com prazo: diz até quando e leva à tela que explica', async () => {
+      bloqueada(Math.floor(Date.now() / 1000) + 4 * 60 * 60);
+      const wrapper = montar();
+      await flushPromises();
+
+      const bloqueio = wrapper.find('[data-faixa="whatsapp-bloqueado"]');
+      expect(bloqueio.exists()).toBe(true);
+      expect(faixa(wrapper).exists()).toBe(false);
+      expect(bloqueio.text()).toContain(`${BLOQUEIO}.TITULO_ATE`);
+      expect(bloqueio.text()).not.toContain(`${BLOQUEIO}.SEM_PRAZO`);
+      expect(wrapper.get('button').text()).toBe(`${BLOQUEIO}.FAIXA.VER`);
+    });
+
+    it('bloqueado sem prazo: diz que o WhatsApp não informou', async () => {
+      bloqueada(null);
+      const wrapper = montar();
+      await flushPromises();
+
+      const bloqueio = wrapper.find('[data-faixa="whatsapp-bloqueado"]');
+      expect(bloqueio.text()).toContain(`${BLOQUEIO}.TITULO`);
+      expect(bloqueio.text()).toContain(`${BLOQUEIO}.SEM_PRAZO`);
+    });
+
+    it('o prazo passou e o WhatsApp não liberou: não repete o horário', async () => {
+      bloqueada(Math.floor(Date.now() / 1000) - 60 * 60);
+      const wrapper = montar();
+      await flushPromises();
+
+      const bloqueio = wrapper.find('[data-faixa="whatsapp-bloqueado"]');
+      expect(bloqueio.text()).not.toContain(`${BLOQUEIO}.TITULO_ATE`);
+      expect(bloqueio.text()).toContain(`${BLOQUEIO}.FAIXA.CONFERINDO`);
+    });
+
+    it('problema do nosso lado: faixa amarela, sem botão', async () => {
+      responde('engine_issue');
+      const wrapper = montar();
+      await flushPromises();
+
+      expect(wrapper.find('[data-faixa="whatsapp-nosso-lado"]').exists()).toBe(
+        true
+      );
+      expect(wrapper.text()).toContain(`${BLOQUEIO}.NOSSO_LADO.TITULO`);
+      expect(wrapper.find('button').exists()).toBe(false);
+    });
+  });
 });

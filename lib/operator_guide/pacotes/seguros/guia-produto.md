@@ -1,4 +1,4 @@
-# Guia da Plataforma Autonom.ia — base de conhecimento (312 fluxos)
+# Guia da Plataforma Autonom.ia — base de conhecimento (313 fluxos)
 
 > ARQUIVO GERADO por `pnpm guia:build`. Não edite à mão: a rota, o endereço e a
 > permissão saem do roteador do painel, e o texto humano fica em
@@ -2414,6 +2414,16 @@ Cada bloco é um fluxo: intent (perguntas), onde fica, rota e gate (do código),
 - passos: 1. Abra a caixa que está com o aviso WhatsApp desconectado; 2. Na faixa vermelha, toque em Reconectar; 3. Toque em Mostrar o QR Code; 4. No celular do número da caixa, abra o WhatsApp em Aparelhos conectados e toque em Conectar um aparelho; 5. Aponte para o código e espere a tela dizer que o WhatsApp conectou.
 - gotchas: se no lugar do botão aparece o nome de alguém, peça para essa pessoa reconectar; enquanto a caixa está fora, responda pelo celular do WhatsApp dela, e essas respostas não aparecem no painel; leia o código pelo próprio WhatsApp, não pela câmera do celular; o código vence em cerca de dois minutos e meio, e aí é só tocar em Mostrar outro QR Code; se o celular lido não for o da caixa, a tela avisa; o aviso de queda chega no sino e por e-mail aos membros da caixa e aos administradores, uma vez por queda, com um lembrete depois de 24 horas.
 - nav_target: `autonomia_invite_connection`
+
+### O WhatsApp bloqueou o número da caixa (ou a conexão parou por um problema nosso)
+- intent: O WhatsApp bloqueou meu número, o que eu faço?; Meu número foi banido?; Até quando dura o bloqueio do WhatsApp?; Por que o WhatsApp bloqueou meu número?; Posso atender com outro número enquanto o meu está bloqueado?; O que é WhatsApp em conserto?; Ler o QR Code resolve o bloqueio?
+- onde_fica: abra a caixa em Conversas > Canais e toque em Ver o que fazer, na faixa vermelha no topo da lista; ou Configurações > Canais de atendimento > abrir o canal > aba Conexão. Quem recebeu a caixa por convite chega por menu do seu perfil > Conexão do WhatsApp
+- rota: `settings_inbox_show` - `/app/accounts/:accountId/settings/inboxes/:inboxId/:tab?`
+- gate: feature flag `inbox_management`; papel `administrator` ou `inbox_view` ou `inbox_manage`
+- pre_requisitos: caixa de WhatsApp por QR Code; para atender com outro número, ser administrador ou ter recebido a caixa por convite, e ter o celular do outro número na mão
+- passos: 1. Abra a aba Conexão da caixa; 2. Leia até quando o WhatsApp bloqueou o número e o motivo, quando o WhatsApp informa; 3. Se não precisa atender agora, não faça nada: quando o bloqueio acabar, a caixa volta sozinha, sem QR Code; 4. Se acha que foi engano, abra o WhatsApp no celular do número e, se aparecer um botão para pedir uma análise, toque nele; 5. Para atender agora, toque em Conectar outro número, confira o aviso e toque em Sim, mostrar o QR Code; 6. No celular do outro número, abra o WhatsApp em Aparelhos conectados e leia o QR Code; 7. Espere a tela dizer que a caixa já funciona com o número novo.
+- gotchas: só o WhatsApp tira o bloqueio, nem a nossa equipe consegue; enquanto o bloqueio dura, o número não manda nem recebe mensagem, nem pelo celular; ler QR Code com o mesmo número não resolve, por isso a tela não oferece; depois de Conectar outro número, o número bloqueado não volta sozinho quando o bloqueio acabar: para voltar a ele, conecte-o de novo na mesma tela; Voltar, sem trocar o número desiste antes de ler o QR Code, mas o número bloqueado também não volta sozinho depois disso; com outro número, os clientes passam a ver o número novo e as conversas de antes continuam na caixa; quem não administra nem recebeu a caixa por convite vê o nome de quem pode conectar outro número; quando o prazo que o WhatsApp deu passa e ele ainda não liberou, a tela diz que estamos conferindo, e a plataforma tenta religar a caixa de hora em hora; WhatsApp em conserto (faixa amarela) é um problema do nosso lado, não do celular nem do número: não precisa ler QR Code, a caixa volta sozinha, e até lá dá para responder pelo celular, sem aparecer no painel; o motivo e o prazo só aparecem quando o servidor do WhatsApp da instalação manda esse aviso: sem ele, a caixa caída aparece como desconectada, com o QR Code de sempre.
+- nav_target: `settings_inbox_show`
 
 ### Montar e rodar uma busca de leads
 - intent: Como acho empresas de um segmento na minha cidade?; Quantos leads uma busca traz?; O que e a jogada da busca?; O que significa o selo de modo no topo?; Para que serve Expandir raio automaticamente?; Por que apareceu que a busca ficou incompleta?; Por que a busca deu erro do Google?
