@@ -45,22 +45,40 @@ Dentro do `Testes do fork`:
 
 O setup de cada nó do RSpec é ~3 min, fora o Vite. O custo está na suíte inteira repetida a cada push do PR.
 
-## Cortes deste PR (não tiram proteção: a fila roda tudo)
+## O que está em jogo
+
+O repositório é público e usa as máquinas padrão do GitHub: esses minutos não são cobrados. O problema é a escala,
+a concorrência e o desligamento do Actions, não dinheiro. Os minutos servem de régua da carga.
+
+## Cortes deste PR (não mudam o que é testado nem os checks obrigatórios)
 
 | Corte | Economia estimada em 14 dias |
 |---|---:|
 | Vite de teste compilado uma vez por rodada (job `vite-test`) e repartido entre os nós | ~9.500 |
 | Rubocop e ESLint só nos arquivos do PR; Brakeman e bundle-audit no `seguranca.yml` (semanal e quando as gems mudam) | ~2.700 |
-| Vitest pula em PR que não toca em nada que ele lê (`vitest_escopo.py`; 28% das rodadas de PR na simulação) | ~2.200 |
 | `Instagram admin integration` só quando mudam os arquivos das suas 5 specs | ~900 |
 
-Subtotal: ~15.300 (12%).
+Subtotal: ~13.100 (10%).
+
+O Vitest escopado ficou fora: faria o check obrigatório `Vitest` ficar verde sem testar (ver abaixo).
+
+## A fila não é a última barreira hoje
+
+Verificação independente (sessão de coordenação, 06/12): dos 154 PRs mergeados de 22/11 a 06/12, 64 não tiveram
+nenhuma rodada na fila de merge; não houve fila de 22 a 24/11 nem de 29/11 a 01/12. O ruleset `main - fila de merge`
+deixa o administrador passar por cima sempre, e não há outra proteção de branch. Portanto todo corte que conta com
+"a fila roda tudo" (RSpec ou Vitest escopado no PR) só pode entrar depois que esse bypass fechar.
 
 ## Em decisão (Rodrigo, pela coordenação)
 
-- **A.** RSpec do PR escopado ao que mudou; a fila segue rodando a suíte inteira. Na simulação, −24.000 (19%).
+- **Pré-requisito:** fechar o bypass do administrador na fila (mudança de permissão).
+- **A.** RSpec do PR escopado ao que mudou, com a fila rodando a suíte inteira. Na simulação, −24.000 (19%). Depende do
+  pré-requisito.
 - **B.** Regra de trabalho: não trazer a main para a branch sem conflito; um push por rodada de correções. Até −10.900.
-- **C.** De 12 para 8 nós: −4.600, com o RSpec ~40% mais lento no relógio. Recomendação: não.
+  Liberado; vai em PR próprio (AGENTS.md e CLAUDE.md).
+- **C.** De 12 para 8 nós. Cada nó gasta ~3,2 min fora dos testes (~1,9 min depois do corte do Vite). Economia: ~7.800
+  min com o setup de hoje, ~4.700 depois do corte do Vite. No relógio, o passo de teste de cada nó vai de ~9,8 para
+  ~14,6 min (+~5 min por rodada; a medição de 21/10 deu +3 min com a suíte de 69 min, hoje ela soma ~117).
 
 Fora daqui: o `edited` do `Guia - trava` (economia de ~1% e risco de um "pulado" verde substituir um vermelho no
 check obrigatório) e o passo "Desligar a blue" do deploy (produção).
