@@ -1,12 +1,19 @@
 name: Instagram admin integration
 
+# Roda so quando muda o que as 5 specs abaixo exercitam (#3422): com `app/**`, `config/**` e `spec/**` rodava em quase
+# todo PR (508 runs em 14 dias). As mesmas specs tambem rodam no RSpec do testes.yml, na fila de merge.
 on:
   pull_request:
     paths:
-      - 'app/**'
+      - 'app/models/installation_config.rb'
+      - 'app/services/instagram/**'
       - 'lib/global_config*'
-      - 'config/**'
-      - 'spec/**'
+      - 'config/installation_config.yml'
+      - 'spec/models/installation_config_spec.rb'
+      - 'spec/lib/global_config*'
+      - 'spec/services/instagram/automation/**'
+      - 'spec/rails_helper.rb'
+      - 'db/schema.rb'
       - 'Gemfile*'
       - '.github/workflows/instagram-admin-integration.yml'
   workflow_dispatch:
