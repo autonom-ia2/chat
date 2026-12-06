@@ -28,6 +28,11 @@ set -euo pipefail
 # status posted to a group never becomes a ChatWoot message (2026.11.1 flags it as isGroupStatus).
 # Mitigation until chat#3419: the five GOWS events 2026.10.1 turned into FAILED (TemporaryBan, ClientOutdated,
 # ConnectFailure, CATRefreshError, StreamReplaced) only log, as on 2026.9.2; LoggedOut stays FAILED.
+# c2y-rich-8 (chat#3325, #3421): read on my own phone tells Chatwoot (#2246, device_read), and deleting my own group
+# message sends an empty sender (my participant comes as @lid on 2026.11.1; GOWS already takes it as me, this keeps
+# it explicit). A received listMessage carries its options in waha_options (#3327), also when GOWS fills its body and
+# TextMessage takes it. Buttons and the native flow list (interactiveMessage) stay as before until a real message
+# proves their shape.
 #
 # Overlays ONLY the changed dist files (JS + .map, and 2 locale YAML) of WAHA 2026.11.1 (commit 985aa2de) + patch onto an
 # EXPLICIT base image (digest or image ID). The base is never pulled implicitly. It never pushes,
@@ -58,13 +63,13 @@ NODE_VERSION="v24.22.2"
 WAHA_REPO="https://github.com/devlikeapro/waha.git"
 WAHA_TAG="2026.11.1"
 WAHA_SHA="985aa2de9cadd2eb9320418b669da98ed69fba30"
-PATCH_ID="c2y-rich-7"
+PATCH_ID="c2y-rich-8"
 # WAHA Plus is no longer a separate image ("Plus is now Core" since 2026.6, devlikeapro/waha README): the base is the
 # public devlikeapro/waha:gows-2026.11.1, pinned here. Any other base is refused.
 EXPECTED_BASE_DIGEST="sha256:21fe3a3be3f500764ab7705609ad045e147845726423e896a90f7ba4ca179b76"
-ISSUE="chat#2411"
+ISSUE="chat#3325"
 PLATFORM="linux/amd64"
-EXPECTED_STAGE_FILES=112
+EXPECTED_STAGE_FILES=122
 SMOKE_KEY="c2y-rich-smoke-key-$$"
 
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/waha-c2y-rich.XXXXXX")"
@@ -95,12 +100,12 @@ docker buildx version >/dev/null 2>&1 || fail "missing dependency: docker buildx
 RUNTIME_FILES=$(cat <<'EOF'
 d15651b84a0f6e08fffbca4695520386eb786240d6d81985c273bd13b29b4f32 178a78caaf9621e567373ae426dc22295222d52d7dd218c4bcb7428dfc9bb104 apps/app_sdk/waha/WAHASelf.js
 f2b920a68164eb5d2f032acd4a0ca021a93e0da703576760e59ca6643183173c 22564b80589c93b93335985248c95e86196be9dd8c315799de7815e8be28ddd6 apps/chatwoot/api/chatwoot.webhook.controller.js
-b95bb1438a2f83d5e33cd018df36af7bb939747886e80ac6ddd98090946a2333 23b46b616cc0fdf70eac6aae78de63100fd9df0a517ddf920cf2987fa0241074 apps/chatwoot/app.module.js
-857bc73880a485eec6d78b7b8c1f831e20e855bca884a999a6172aeb9d34484d cd628a7297f254b09c4295f13b0408694573845a0c9f557b138e1b7e7ff3ae9b apps/chatwoot/client/Conversation.js
-760fc9256f4ca924ddc696538fe92418fe92837795d89b7ce7f89e81c4b54c80 256ee917d010879b8bacc91f37f613e80ab6b546856ecdbf06099e6b5bbc3e11 apps/chatwoot/consumers/QueueName.js
+b95bb1438a2f83d5e33cd018df36af7bb939747886e80ac6ddd98090946a2333 f992d57584cde33a37147d10f8b4f2eea929560b3d48fcbbde9eca0f13ffce6c apps/chatwoot/app.module.js
+857bc73880a485eec6d78b7b8c1f831e20e855bca884a999a6172aeb9d34484d ea0fe4ee002725cfe58f7b44e801686bf9f3a07b1df0d76f79b4b107cb61d4d6 apps/chatwoot/client/Conversation.js
+760fc9256f4ca924ddc696538fe92418fe92837795d89b7ce7f89e81c4b54c80 41898eb54ffdbfda4b7a79b1ce87161a98fb8c32d19628497d20266ad727f8f6 apps/chatwoot/consumers/QueueName.js
 7417b6f049b87482de35e14ac4c43aff187ffb28a291edb5aff865120b4ac04a 2df4403238e913cce70ae5a9baac272f021a84b06a8f4ed10dc790f347709d05 apps/chatwoot/consumers/inbox/message_created.js
 df508d28a37dd944295d16cb07068e634d7b6c990636dacf55adc92857d439f5 6cf293caae44cdb71312d70aaf60b349f4ace440fd9a6e69abc7a97b14185ebd apps/chatwoot/consumers/inbox/message_deleted.js
-6ace757861ec9188c654e97c8b541372d843a2b188e854f932f1fd4288c3e223 dbd62dee86568dd71119b9c20764ef4cc79e38105e4bac1f552d2f19da24a40a apps/chatwoot/consumers/waha/base.js
+6ace757861ec9188c654e97c8b541372d843a2b188e854f932f1fd4288c3e223 eedb4cc5a2e5d1b96844e3b4c72e665ada43a4116f62e38df533785d1f210d53 apps/chatwoot/consumers/waha/base.js
 df4a6514754eeb5e851c9790c8a2aabe64470e963d55b7ca502d6cf020444ca0 bb02f2e999ffd7235151ac650b86ce603aed6e227c4cc416ec87c40e6ac2845e apps/chatwoot/consumers/waha/call.0.base.js
 e65fc6b87b7ab3c6ae5567f67274bc0ffb14d1b2256e6c0a68aff42de40614dc 577bdf04b578f86e8fc283cb8a877e191e6546f405b7904194dbf612f80541f7 apps/chatwoot/consumers/waha/call.accepted.js
 53202f31130b28d8be9a93467266216c9ca03e67158f52e9d0e114d4d02a3b34 d8402b23a20b2fb6b2beb0d144ac31b864589ed31123062ebc609e1972e3cf51 apps/chatwoot/consumers/waha/call.received.js
@@ -117,37 +122,42 @@ f134da1e0d5a6153d997632876af48d038a4a2b0ee514129fdba101efe17d0ba 67856d5e3cbc58d
 8417459d42b282b8cb1ae5c46931a6c9f33046e179bda8f67561b1296506f914 cb747ee66792dacc27a5a454d621b26c80319d7cbce8df13c3f94e68c38ea327 apps/chatwoot/i18n/locales/pt-BR.yaml
 9ac783284503d336cee683ea83d22439f2e0e49aef5b8a6c5282f6624c478383 857d2e1b4507ac3c231cefd9995efb9c450ee4fbfa03797bdeefcf2830cb6bcc apps/chatwoot/messages/to/chatwoot/AlbumMessage.js
 7faabd7d7dfe5b7c157e40ecc5f7dfba2bc8a6ee6f46ffa265086854ce1019c4 62d2e9b13681db5006070570e84da2a0024b215cbdfcd6164e4877e638b9b439 apps/chatwoot/messages/to/chatwoot/HasMediaWithNoMediaMessage.js
+cd0abb87ee084aee12e87be2551ff7f60544744c68f9307c88342dd507247b5e 56464c923d5d389f6ad2b519e57daca32bb1d40d228b3e51a93a0b533f9ec4d1 apps/chatwoot/messages/to/chatwoot/ListMessage.js
 a62b52ebf98d44d251877753a182e99206591360d562cd71cf406abb4d9e3e48 33f21efda666401dfebf6a1f07867d0c8624727da6a46f92da1cdc65b90ace7c apps/chatwoot/messages/to/chatwoot/LocationMessage.js
 b9c1f82e7f9a96b9790526d2301a2129eb5d49701a6c5945e778f686fd86b6ee 4402e7f440661754be5737e552f74d8f9a40381b0ef70671b126a6969894c338 apps/chatwoot/messages/to/chatwoot/MessageEdited.js
 db1114a5f7c888b6a5ee641b8c1a1ed0d226410e20ad52c7382c66b8827b8a68 aaa4620e1b30a8e1cde5e638da1ec322673bf3300b3f05f65045b7666de88010 apps/chatwoot/messages/to/chatwoot/ShareContactMessage.js
-02a90d7885675088b97cb046039f0f1f91ae8e7f79bdf6c9345c2b180184ae58 9f535aa531a8bc4b064910dbd4eaa0a4493f9d6c2677c9fb2c528b5a5ebe1f78 apps/chatwoot/messages/to/chatwoot/TextMessage.js
+02a90d7885675088b97cb046039f0f1f91ae8e7f79bdf6c9345c2b180184ae58 55ebd5e82de0fdea5a3e823dd7586e71318a6229acf0c482f987190b597f49bb apps/chatwoot/messages/to/chatwoot/TextMessage.js
 3e6e76e57ed306dfb19b8056b4903877f786e77aa1c4c6c4df7897db73cab3c1 844f8e37190e4f9510bbdc5fa60684a2b9afe657ded7695d21787002b935a4c5 apps/chatwoot/messages/to/chatwoot/UnsupportedMessage.js
 41b8cd5b444122e1b29fd2c3a73aee677f03ded6f67009006bdc9675659c8594 3246efc79f487cc0a76086fbfe8d6b7bc1f3fb88c19e70c5d15b1551d539b23c apps/chatwoot/services/ChatWootQueueService.js
-a0d42f54af317c7b9aea696aca9fa36b712849f64e63fbb29ee7f1697c95c020 6b4fdaa4de5cca553754a8c25ba28abc8e9dbf9c538f90570ba10ce37e7bd753 apps/chatwoot/services/ChatWootWAHAQueueService.js
+a0d42f54af317c7b9aea696aca9fa36b712849f64e63fbb29ee7f1697c95c020 fce26385bbcde4409bc40fc4810dabe9c98349141832854b0520aebff18c4de4 apps/chatwoot/services/ChatWootWAHAQueueService.js
 530102b3079f35cf7e1392ae1c431b01c67806344e7485751110c6c41f8b12ca 43e1b3d1dcd4e0484c084bbbb657586e7ecd152c937c9b91bd1a95689c7c66b5 apps/chatwoot/services/MessageStatusService.js
-7dfa8e5ffc32f5e6a0ab27db49e212c3aadeaf94b72129cec8f5a78e8af304c9 ecffa08a4a75320c66c1d9a6a3d202b52ce82bb30649cc23018e30eab4d6a141 apps/chatwoot/services/QueueManager.js
-bd742b80ff13766a79196bbf6c79e5831d44f0296e9a0eb3317e8442bd728cd2 2392ec7d292e6dcb33a70b1b99746e5b616657401854e5e0d6f9f202a2d8dfd5 apps/chatwoot/services/QueueRegistry.js
-6db98c602655ff6381d2fe44b687fad5b72643c851ac45a222ba32b5e89cff38 2707b7aee0e2015357a0834f141b2dfd5ecd56d1e0221da44271d55b6a2e4b2f core/engines/gows/session.gows.core.js
+7dfa8e5ffc32f5e6a0ab27db49e212c3aadeaf94b72129cec8f5a78e8af304c9 d57925a37b9bccb651d158905c8e4e34e32c9c14e2e83211fc727f3432f9fb67 apps/chatwoot/services/QueueManager.js
+bd742b80ff13766a79196bbf6c79e5831d44f0296e9a0eb3317e8442bd728cd2 4ce5be85089541f14c48395e07205f03f86109fc3a43d9cd27d0bc7d1f2b2626 apps/chatwoot/services/QueueRegistry.js
+6db98c602655ff6381d2fe44b687fad5b72643c851ac45a222ba32b5e89cff38 175a734dec2406e4f2603e9a28c25be55f17863ce89592f3f06038347d34ba65 core/engines/gows/session.gows.core.js
 c558d676f8652e20202b3bf0ab48a59b70312ee56081f53f7cf99ff5e819dc01 277f27742b222dcda412edc23e09b9278f2cb295bbdcbd6869c96e94c02d29d4 main.js
-894a2d40227e711aa76d8e9c5d758febd4f9f7dab016aaeb2aefd5b3fc0edc62 c58452c09a940bfc0b21752393950d3bbaf4badff8f2589693a1db273a8ca81f structures/environment.dto.js
+894a2d40227e711aa76d8e9c5d758febd4f9f7dab016aaeb2aefd5b3fc0edc62 d5461b06a6ed5f83b24533b9a4889b8df2a29dc9bb10f41bb3f4e57b4232810c structures/environment.dto.js
 853308109c1a7dbbe4798c943bd578016d93bcb2f5a7727e3b18374bf749b97d 83be1f3d8b2f8194da698afd8d782969ec93575e1bb2777f2b999e8099ed5c52 utils/bull/BaseWorkerHost.js
-da2f270d1b5c0c5aa18d5ddde12698e2cd836cb300a98ca1f28a83d0eff8afa9 1c9f35865edc5dc3de6d207acc0d03bea383d051e892043d22b71d8e241ae9e5 version.js
+da2f270d1b5c0c5aa18d5ddde12698e2cd836cb300a98ca1f28a83d0eff8afa9 ccd7070b27f91ae4632aee68210dc94ab6b9453d35eb7ea8bef794b5db27a944 version.js
 NEW 9356bc30ad025c88bf5fa86460bc6a290b277cf7d164465c8f1958caa96f03d1 apps/chatwoot/api/c2y.signature.js
 NEW c9440d517c67120480a4caf47d078fe4362693b093a7de856a3ac6201e809fc8 apps/chatwoot/api/rawbody.js
 NEW 5ad164eb05c7a0e202e3355077a8a95da00812459501931e6068aa0ee7bceaca apps/chatwoot/consumers/inbox/c2y_actions.js
 NEW 93f5e89c4d30d5bc0660b7dcabafd079aa1640940a444c3f2cd18efd1f9f3d8f apps/chatwoot/consumers/waha/c2y7.js
 NEW 4c1b15efeb1f810dec2fd54643f617237334e0134b34ba14c51a14c449b5f641 apps/chatwoot/consumers/waha/event.response.js
 NEW fd72feabdc6afbed81c9eed56ee70085971bc24522c22acfa92b69db0c63252f apps/chatwoot/consumers/waha/poll.vote.js
+NEW 69ff7af32e715c1234d8d0f6f81b0ec7cdf2d8112ca68abbb242a628a9a1fa2b apps/chatwoot/consumers/waha/read_on_device.js
 NEW 650fda80ea27fe13817dfecef95691cbb781d79bf62109ba6b70e64c96357d83 apps/chatwoot/consumers/waha/view_once.unavailable.js
 NEW b6a3db7cdc83975140c496e968714b93c91e0c21976814236db204446772971b apps/chatwoot/messages/to/chatwoot/ListReply.js
 NEW 47582d74883edf1862708346e513cffc9ad23c7e1b97100c1deeb031b79374a4 apps/chatwoot/messages/to/chatwoot/UnknownContentType.js
 NEW 0277ee22bde52f042f63b76fdc433fce6244825587b0d0b8c8163f7d090f4c57 apps/chatwoot/messages/to/chatwoot/ViewOnceNotice.js
 NEW 28b4e56f787edd498836e896e5cce38a0b49161861c18752549900f56d4c2b5c apps/chatwoot/messages/to/chatwoot/c2y3.js
 NEW c81af9f0fa253dd7802c790a6522183d6e76544cce2fcbb634a2717b43059768 apps/chatwoot/messages/to/chatwoot/c2y3.retry.js
+NEW 6f1e3ea4176aa779ab17c7a01b2e9413f14c6404a99bcb794302b855f855b29b apps/chatwoot/messages/to/chatwoot/c2y8.options.js
 NEW 40b25e2d5d73fa86e396c2af6dbf1ba0ac5adc7fc034eaf7b23726766fd55529 apps/chatwoot/messages/to/whatsapp/actions.js
 NEW fe861eb58082bf9a993a9ea9a83ff06a16a86066b83867e489630e99c32a458a apps/chatwoot/messages/to/whatsapp/hints.js
 NEW 5a2d42b790708336f2547b63e49a0c10b3c534f54b1942cfac361a2b378d88f4 apps/chatwoot/messages/to/whatsapp/media.js
 NEW 640d45ab948407cabdb9d68337aa00ca61c1156cd9bbb23dc05dde4a8e8c2701 apps/chatwoot/messages/to/whatsapp/native.js
+NEW a5bf3fbf5f539bd1844d8170a5ece21aa906f2023954d71817e74305d2b61251 core/engines/gows/c2y.deviceread.js
+NEW c213fe7220cefa712693b1d2b0484a65bd70037f7860f43f2d5dadbb67914dfc core/engines/gows/c2y.revoke.js
 NEW 11cbf501f3205f6e1e9e758afc9928f92b61a644875927297b5159e7e72d2622 core/engines/gows/c2y.viewonce.js
 NEW beab29bbaceb29d7e164a2b60630cdb152b49cc83c0b7083207ec1e6ddec8b14 core/engines/gows/c2y7.failed.js
 EOF
@@ -280,7 +290,7 @@ echo "      patched dist matches the reviewed hashes"
 # It adds and replaces files under /app/dist and removes nothing.
 stage_count="$(cd "$STAGE" && find . -type f | wc -l | tr -d ' ')"
 expected_count="$(while read -r _b _a file; do [[ -n "$file" ]] && with_map "$file"; done <<< "$RUNTIME_FILES" | wc -l | tr -d ' ')"
-# 57 entries = 55 JS (each with its .map) + 2 YAML -> 112 files
+# 62 entries = 60 JS (each with its .map) + 2 YAML -> 122 files
 [[ "$expected_count" == "$EXPECTED_STAGE_FILES" ]] || fail "hash table lists $expected_count files, expected $EXPECTED_STAGE_FILES" 5
 [[ "$stage_count" == "$expected_count" ]] || fail "stage has $stage_count files, expected $expected_count" 5
 echo "[3/5] Building overlay $IMAGE_TAG ($PLATFORM, no pull, $stage_count files in one layer)"
@@ -347,7 +357,7 @@ else
   [[ "$ok" == "1" ]] || { printf '%s\n' "$logs" | tail -50 >&2; fail "WAHA did not answer /api/server/version" 6; }
   version="$(docker exec "$SMOKE" cat /tmp/version.json)"
   [[ "$version" == *"\"version\":\"$WAHA_TAG\""* ]] || fail "unexpected WAHA version: $version" 7
-  expected_ext='"autonomia":{"patch":"c2y-rich-7","rich_native":["options","location","contact","poll","link_button","event"],"list_reply":true,"poll_vote":true,"reactions":true,"edit":true,"media_as_media":true,"format":"c2y-1","event_response":true,"view_once_notice":true}'
+  expected_ext='"autonomia":{"patch":"c2y-rich-8","rich_native":["options","location","contact","poll","link_button","event"],"list_reply":true,"poll_vote":true,"reactions":true,"edit":true,"media_as_media":true,"format":"c2y-1","event_response":true,"view_once_notice":true,"device_read":true}'
   [[ "$version" == *"$expected_ext"* ]] || fail "autonomia handshake missing in /api/server/version: $version" 7
   # Leak check: the api key and the header name must never reach the log
   if printf '%s\n' "$logs" | grep -qiE "x-api-key|$SMOKE_KEY"; then
