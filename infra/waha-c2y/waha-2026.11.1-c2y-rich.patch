@@ -1,5 +1,5 @@
 diff --git a/src/apps/app_sdk/waha/WAHASelf.ts b/src/apps/app_sdk/waha/WAHASelf.ts
-index 7503118767dfc1683e428edaadcb1f5335df56d5..0f51af2d9fffc4a36b179156f7e67da8e9f63e4b 100644
+index 7503118..0f51af2 100644
 --- a/src/apps/app_sdk/waha/WAHASelf.ts
 +++ b/src/apps/app_sdk/waha/WAHASelf.ts
 @@ -5,13 +5,21 @@ import {
@@ -179,7 +179,7 @@ index 7503118767dfc1683e428edaadcb1f5335df56d5..0f51af2d9fffc4a36b179156f7e67da8
    }
 diff --git a/src/apps/chatwoot/api/c2y.signature.test.ts b/src/apps/chatwoot/api/c2y.signature.test.ts
 new file mode 100644
-index 0000000000000000000000000000000000000000..5df0954478ccf6b5f311454cde1bd111568babf5
+index 0000000..5df0954
 --- /dev/null
 +++ b/src/apps/chatwoot/api/c2y.signature.test.ts
 @@ -0,0 +1,196 @@
@@ -381,7 +381,7 @@ index 0000000000000000000000000000000000000000..5df0954478ccf6b5f311454cde1bd111
 +});
 diff --git a/src/apps/chatwoot/api/c2y.signature.ts b/src/apps/chatwoot/api/c2y.signature.ts
 new file mode 100644
-index 0000000000000000000000000000000000000000..854df7756035b2211e9c25ccf8ab9dfc1f53da0a
+index 0000000..854df77
 --- /dev/null
 +++ b/src/apps/chatwoot/api/c2y.signature.ts
 @@ -0,0 +1,160 @@
@@ -547,7 +547,7 @@ index 0000000000000000000000000000000000000000..854df7756035b2211e9c25ccf8ab9dfc
 +}
 diff --git a/src/apps/chatwoot/api/chatwoot.webhook.c2y2.e2e.test.ts b/src/apps/chatwoot/api/chatwoot.webhook.c2y2.e2e.test.ts
 new file mode 100644
-index 0000000000000000000000000000000000000000..faca9ae6be81e24de267fc79a1299e797d33ff13
+index 0000000..faca9ae
 --- /dev/null
 +++ b/src/apps/chatwoot/api/chatwoot.webhook.c2y2.e2e.test.ts
 @@ -0,0 +1,143 @@
@@ -696,7 +696,7 @@ index 0000000000000000000000000000000000000000..faca9ae6be81e24de267fc79a1299e79
 +});
 diff --git a/src/apps/chatwoot/api/chatwoot.webhook.controller.c2y2.test.ts b/src/apps/chatwoot/api/chatwoot.webhook.controller.c2y2.test.ts
 new file mode 100644
-index 0000000000000000000000000000000000000000..b81e39b53306e34b83c00fb3cdd0786b7f0e68fc
+index 0000000..b81e39b
 --- /dev/null
 +++ b/src/apps/chatwoot/api/chatwoot.webhook.controller.c2y2.test.ts
 @@ -0,0 +1,157 @@
@@ -858,7 +858,7 @@ index 0000000000000000000000000000000000000000..b81e39b53306e34b83c00fb3cdd0786b
 +  });
 +});
 diff --git a/src/apps/chatwoot/api/chatwoot.webhook.controller.ts b/src/apps/chatwoot/api/chatwoot.webhook.controller.ts
-index 45720a78bb5aac69709db73864d31594ebd39494..2b641821c6cdf485b41ac1819b7c702d3be32dea 100644
+index 45720a7..2b64182 100644
 --- a/src/apps/chatwoot/api/chatwoot.webhook.controller.ts
 +++ b/src/apps/chatwoot/api/chatwoot.webhook.controller.ts
 @@ -1,9 +1,12 @@
@@ -947,7 +947,7 @@ index 45720a78bb5aac69709db73864d31594ebd39494..2b641821c6cdf485b41ac1819b7c702d
  }
 diff --git a/src/apps/chatwoot/api/rawbody.ts b/src/apps/chatwoot/api/rawbody.ts
 new file mode 100644
-index 0000000000000000000000000000000000000000..3aa9dea5c9b9bca21617c6ea6e72764e52fe136a
+index 0000000..3aa9dea
 --- /dev/null
 +++ b/src/apps/chatwoot/api/rawbody.ts
 @@ -0,0 +1,18 @@
@@ -970,15 +970,16 @@ index 0000000000000000000000000000000000000000..3aa9dea5c9b9bca21617c6ea6e72764e
 +  }
 +}
 diff --git a/src/apps/chatwoot/app.module.ts b/src/apps/chatwoot/app.module.ts
-index f6eef82cf3f47af4f6fdc6de66ec353e3dfe1da9..e48b0e7869298b2be999de0ed44cf9668e692148 100644
+index f6eef82..d5bba7e 100644
 --- a/src/apps/chatwoot/app.module.ts
 +++ b/src/apps/chatwoot/app.module.ts
-@@ -29,6 +29,13 @@ import { WAHASessionStatusConsumer } from './consumers/waha/session.status';
+@@ -29,6 +29,14 @@ import { WAHASessionStatusConsumer } from './consumers/waha/session.status';
  import { WAHACallAcceptedConsumer } from './consumers/waha/call.accepted';
  import { WAHACallReceivedConsumer } from './consumers/waha/call.received';
  import { WAHACallRejectedConsumer } from './consumers/waha/call.rejected';
 +import { WAHAPollVoteConsumer } from './consumers/waha/poll.vote';
 +import { WAHAEventResponseConsumer } from './consumers/waha/event.response';
++import { WAHAReadOnDeviceConsumer } from './consumers/waha/read_on_device';
 +import { WAHAViewOnceUnavailableConsumer } from './consumers/waha/view_once.unavailable';
 +import {
 +  ChatWootInboxC2yEditConsumer,
@@ -987,7 +988,7 @@ index f6eef82cf3f47af4f6fdc6de66ec353e3dfe1da9..e48b0e7869298b2be999de0ed44cf966
  import { ChatWootQueueService } from './services/ChatWootQueueService';
  import { ChatWootScheduleService } from './services/ChatWootScheduleService';
  import { ChatWootWAHAQueueService } from './services/ChatWootWAHAQueueService';
-@@ -103,6 +110,18 @@ const IMPORTS = lodash.flatten([
+@@ -103,6 +111,22 @@ const IMPORTS = lodash.flatten([
      name: QueueName.WAHA_CALL_REJECTED,
      defaultJobOptions: merge(ExponentialRetriesJobOptions, JobRemoveOptions),
    }),
@@ -1003,10 +1004,14 @@ index f6eef82cf3f47af4f6fdc6de66ec353e3dfe1da9..e48b0e7869298b2be999de0ed44cf966
 +    name: QueueName.WAHA_C2Y_VIEW_ONCE_UNAVAILABLE,
 +    defaultJobOptions: merge(ExponentialRetriesJobOptions, JobRemoveOptions),
 +  }),
++  RegisterAppQueue({
++    name: QueueName.WAHA_C2Y_READ_ON_DEVICE,
++    defaultJobOptions: merge(ExponentialRetriesJobOptions, JobRemoveOptions),
++  }),
    RegisterAppQueue({
      name: QueueName.WAHA_SESSION_STATUS,
      defaultJobOptions: merge(ExponentialRetriesJobOptions, JobRemoveOptions),
-@@ -131,6 +150,14 @@ const IMPORTS = lodash.flatten([
+@@ -131,6 +155,14 @@ const IMPORTS = lodash.flatten([
      name: QueueName.INBOX_COMMANDS,
      defaultJobOptions: merge(NoRetriesJobOptions, JobRemoveOptions),
    }),
@@ -1021,7 +1026,7 @@ index f6eef82cf3f47af4f6fdc6de66ec353e3dfe1da9..e48b0e7869298b2be999de0ed44cf966
  ]);
  
  const PROVIDERS = [
-@@ -141,6 +168,8 @@ const PROVIDERS = [
+@@ -141,6 +173,8 @@ const PROVIDERS = [
    ChatWootConversationCreatedConsumer,
    ChatWootConversationStatusChangedConsumer,
    ChatWootInboxCommandsConsumer,
@@ -1030,18 +1035,19 @@ index f6eef82cf3f47af4f6fdc6de66ec353e3dfe1da9..e48b0e7869298b2be999de0ed44cf966
    // Tasks
    TaskContactsPullConsumer,
    TaskMessagesPullConsumer,
-@@ -154,6 +183,9 @@ const PROVIDERS = [
+@@ -154,6 +188,10 @@ const PROVIDERS = [
    WAHACallReceivedConsumer,
    WAHACallAcceptedConsumer,
    WAHACallRejectedConsumer,
 +  WAHAPollVoteConsumer,
 +  WAHAEventResponseConsumer,
 +  WAHAViewOnceUnavailableConsumer,
++  WAHAReadOnDeviceConsumer,
    // Scheduled
    MessageCleanupConsumer,
    CheckVersionConsumer,
 diff --git a/src/apps/chatwoot/client/Conversation.ts b/src/apps/chatwoot/client/Conversation.ts
-index d4a8d977f95bd54674707b13f74239a7aefd758b..55b2f746962ad8c5c114133ff6a71791835106eb 100644
+index d4a8d97..48330a6 100644
 --- a/src/apps/chatwoot/client/Conversation.ts
 +++ b/src/apps/chatwoot/client/Conversation.ts
 @@ -47,9 +47,18 @@ export class Conversation {
@@ -1065,11 +1071,34 @@ index d4a8d977f95bd54674707b13f74239a7aefd758b..55b2f746962ad8c5c114133ff6a71791
      return this.accountAPI.messages.update({
        accountId: this.accountId,
        conversationId: this.conversationId,
+@@ -58,6 +67,22 @@ export class Conversation {
+     });
+   }
+ 
++  /**
++   * Autonom.ia #2246: one of my own devices read this message of the contact.
++   * Only the device number, no status: the message does not change. Ignored by
++   * a chat2you without it.
++   */
++  public async readOnDevice(messageId: number, device: string) {
++    return this.accountAPI.messages.update({
++      accountId: this.accountId,
++      conversationId: this.conversationId,
++      messageId: messageId,
++      data: {
++        c2y_read_on_device: device,
++      } as unknown as conversation_message_update,
++    });
++  }
++
+   public async activity(text: string) {
+     const data: conversation_message_create = {
+       content: text,
 diff --git a/src/apps/chatwoot/consumers/QueueName.ts b/src/apps/chatwoot/consumers/QueueName.ts
-index fa8f4818d40063fd3861c0deedbc37c7c52ded3d..9ce0c331ab1d6ae103534b2197a81c8f1dee23c2 100644
+index fa8f481..40e3c94 100644
 --- a/src/apps/chatwoot/consumers/QueueName.ts
 +++ b/src/apps/chatwoot/consumers/QueueName.ts
-@@ -24,6 +24,12 @@ export enum QueueName {
+@@ -24,6 +24,14 @@ export enum QueueName {
    WAHA_CALL_RECEIVED = 'chatwoot.waha | call.received',
    WAHA_CALL_ACCEPTED = 'chatwoot.waha | call.accepted',
    WAHA_CALL_REJECTED = 'chatwoot.waha | call.rejected',
@@ -1079,10 +1108,12 @@ index fa8f4818d40063fd3861c0deedbc37c7c52ded3d..9ce0c331ab1d6ae103534b2197a81c8f
 +  WAHA_EVENT_RESPONSE = 'chatwoot.waha | event.response',
 +  // Autonom.ia c2y-rich-4 - internal event, GOWS only
 +  WAHA_C2Y_VIEW_ONCE_UNAVAILABLE = 'chatwoot.waha | c2y.view_once.unavailable',
++  // Autonom.ia #2246 - internal event, GOWS only
++  WAHA_C2Y_READ_ON_DEVICE = 'chatwoot.waha | c2y.read_on_device',
    //
    // ChatWoot Events - Real
    //
-@@ -36,6 +42,11 @@ export enum QueueName {
+@@ -36,6 +44,11 @@ export enum QueueName {
    //
    INBOX_MESSAGE_DELETED = 'chatwoot.inbox | message_deleted',
    INBOX_COMMANDS = 'chatwoot.inbox | commands',
@@ -1096,7 +1127,7 @@ index fa8f4818d40063fd3861c0deedbc37c7c52ded3d..9ce0c331ab1d6ae103534b2197a81c8f
  export enum FlowProducerName {
 diff --git a/src/apps/chatwoot/consumers/inbox/c2y_actions.test.ts b/src/apps/chatwoot/consumers/inbox/c2y_actions.test.ts
 new file mode 100644
-index 0000000000000000000000000000000000000000..2e1516cf731b2670aebb35a9cdc9a0cee6b6deb5
+index 0000000..2e1516c
 --- /dev/null
 +++ b/src/apps/chatwoot/consumers/inbox/c2y_actions.test.ts
 @@ -0,0 +1,265 @@
@@ -1367,7 +1398,7 @@ index 0000000000000000000000000000000000000000..2e1516cf731b2670aebb35a9cdc9a0ce
 +});
 diff --git a/src/apps/chatwoot/consumers/inbox/c2y_actions.ts b/src/apps/chatwoot/consumers/inbox/c2y_actions.ts
 new file mode 100644
-index 0000000000000000000000000000000000000000..aee3293bdb33b826b609ed1e3be61b740f5209f6
+index 0000000..aee3293
 --- /dev/null
 +++ b/src/apps/chatwoot/consumers/inbox/c2y_actions.ts
 @@ -0,0 +1,213 @@
@@ -1586,7 +1617,7 @@ index 0000000000000000000000000000000000000000..aee3293bdb33b826b609ed1e3be61b74
 +}
 diff --git a/src/apps/chatwoot/consumers/inbox/message_created.c2y2.test.ts b/src/apps/chatwoot/consumers/inbox/message_created.c2y2.test.ts
 new file mode 100644
-index 0000000000000000000000000000000000000000..56ddde0cca928df0605b3bc96c2e927400c2a84f
+index 0000000..56ddde0
 --- /dev/null
 +++ b/src/apps/chatwoot/consumers/inbox/message_created.c2y2.test.ts
 @@ -0,0 +1,368 @@
@@ -1960,7 +1991,7 @@ index 0000000000000000000000000000000000000000..56ddde0cca928df0605b3bc96c2e9274
 +});
 diff --git a/src/apps/chatwoot/consumers/inbox/message_created.c2y3.test.ts b/src/apps/chatwoot/consumers/inbox/message_created.c2y3.test.ts
 new file mode 100644
-index 0000000000000000000000000000000000000000..4d1f2652d19295f4c44a244fb38facc4d10d2e19
+index 0000000..4d1f265
 --- /dev/null
 +++ b/src/apps/chatwoot/consumers/inbox/message_created.c2y3.test.ts
 @@ -0,0 +1,409 @@
@@ -2375,7 +2406,7 @@ index 0000000000000000000000000000000000000000..4d1f2652d19295f4c44a244fb38facc4
 +});
 diff --git a/src/apps/chatwoot/consumers/inbox/message_created.native.test.ts b/src/apps/chatwoot/consumers/inbox/message_created.native.test.ts
 new file mode 100644
-index 0000000000000000000000000000000000000000..91471d6db9ee47a824ae0b1dad351af0202c8cce
+index 0000000..91471d6
 --- /dev/null
 +++ b/src/apps/chatwoot/consumers/inbox/message_created.native.test.ts
 @@ -0,0 +1,292 @@
@@ -2672,7 +2703,7 @@ index 0000000000000000000000000000000000000000..91471d6db9ee47a824ae0b1dad351af0
 +  });
 +});
 diff --git a/src/apps/chatwoot/consumers/inbox/message_created.ts b/src/apps/chatwoot/consumers/inbox/message_created.ts
-index b48d9328b195d11fa2655e512ef1e12f7a905633..7a3a0ba1cd7c882514cbc5258f804b6a8f740480 100644
+index b48d932..7a3a0ba 100644
 --- a/src/apps/chatwoot/consumers/inbox/message_created.ts
 +++ b/src/apps/chatwoot/consumers/inbox/message_created.ts
 @@ -20,17 +20,48 @@ import { parseMentionsFromText } from '@waha/apps/chatwoot/messages/to/whatsapp/
@@ -3043,7 +3074,7 @@ index b48d9328b195d11fa2655e512ef1e12f7a905633..7a3a0ba1cd7c882514cbc5258f804b6a
 +  }
  }
 diff --git a/src/apps/chatwoot/consumers/inbox/message_deleted.ts b/src/apps/chatwoot/consumers/inbox/message_deleted.ts
-index bd57299e17ec68c9247cc9749e2648dd34131fbe..af3d31ec13d13fb24b7f84b3cda0bca5dca2d636 100644
+index bd57299..af3d31e 100644
 --- a/src/apps/chatwoot/consumers/inbox/message_deleted.ts
 +++ b/src/apps/chatwoot/consumers/inbox/message_deleted.ts
 @@ -2,6 +2,7 @@ import { Processor } from '@nestjs/bullmq';
@@ -3079,7 +3110,7 @@ index bd57299e17ec68c9247cc9749e2648dd34131fbe..af3d31ec13d13fb24b7f84b3cda0bca5
        this.logger.debug(
 diff --git a/src/apps/chatwoot/consumers/inbox/view_once_notice.actions.test.ts b/src/apps/chatwoot/consumers/inbox/view_once_notice.actions.test.ts
 new file mode 100644
-index 0000000000000000000000000000000000000000..68f5956e6f8378b47a8820e4090b246cac52f31f
+index 0000000..68f5956
 --- /dev/null
 +++ b/src/apps/chatwoot/consumers/inbox/view_once_notice.actions.test.ts
 @@ -0,0 +1,185 @@
@@ -3269,10 +3300,10 @@ index 0000000000000000000000000000000000000000..68f5956e6f8378b47a8820e4090b246c
 +  });
 +});
 diff --git a/src/apps/chatwoot/consumers/waha/base.ts b/src/apps/chatwoot/consumers/waha/base.ts
-index 7e1452f78397f2a4ad288e6cbccf8df02aebcdf4..52d62a8304624b54579a3e1ff3b0a99f59df705c 100644
+index 7e1452f..f75aa3a 100644
 --- a/src/apps/chatwoot/consumers/waha/base.ts
 +++ b/src/apps/chatwoot/consumers/waha/base.ts
-@@ -41,6 +41,17 @@ import {
+@@ -41,6 +41,18 @@ import {
  } from '@waha/apps/chatwoot/dto/config.dto';
  import { clearContent } from '@waha/apps/chatwoot/consumers/utils';
  import { SetExternalEcho } from '@waha/apps/chatwoot/api/webhook.guards';
@@ -3281,6 +3312,7 @@ index 7e1452f78397f2a4ad288e6cbccf8df02aebcdf4..52d62a8304624b54579a3e1ff3b0a99f
 +  NoticeMappingKey,
 +  WahaViewOnceResolved,
 +} from '@waha/apps/chatwoot/messages/to/chatwoot/ViewOnceNotice';
++import { C2Y_MESSAGE_READ_ON_DEVICE } from '@waha/core/engines/gows/c2y.deviceread';
 +import { C2Y_VIEW_ONCE_UNAVAILABLE } from '@waha/core/engines/gows/c2y.viewonce';
 +import {
 +  JidUser,
@@ -3290,7 +3322,7 @@ index 7e1452f78397f2a4ad288e6cbccf8df02aebcdf4..52d62a8304624b54579a3e1ff3b0a99f
  
  export function ListenEventsForChatWoot(config: ChatWootConfig) {
    const events = [
-@@ -52,6 +63,17 @@ export function ListenEventsForChatWoot(config: ChatWootConfig) {
+@@ -52,6 +64,20 @@ export function ListenEventsForChatWoot(config: ChatWootConfig) {
      WAHAEvents.CALL_RECEIVED,
      WAHAEvents.CALL_ACCEPTED,
      WAHAEvents.CALL_REJECTED,
@@ -3305,10 +3337,13 @@ index 7e1452f78397f2a4ad288e6cbccf8df02aebcdf4..52d62a8304624b54579a3e1ff3b0a99f
 +    // Autonom.ia c2y-rich-4: internal notice (not a webhook event) for view
 +    // once media that never reaches a linked device - GOWS only
 +    C2Y_VIEW_ONCE_UNAVAILABLE as WAHAEvents,
++    // Autonom.ia #2246: internal event (not a webhook event), messages of a
++    // contact read on one of my own devices - GOWS only
++    C2Y_MESSAGE_READ_ON_DEVICE as WAHAEvents,
    ];
    const conversations = config.conversations;
    if (conversations.markAsRead || conversations.syncMessageStatus) {
-@@ -215,6 +237,9 @@ export interface ChatWootMessagePartial {
+@@ -215,6 +241,9 @@ export interface ChatWootMessagePartial {
    content: string;
    attachments: SendAttachment[];
    private?: boolean;
@@ -3318,7 +3353,7 @@ index 7e1452f78397f2a4ad288e6cbccf8df02aebcdf4..52d62a8304624b54579a3e1ff3b0a99f
  }
  
  export interface MessageBaseHandlerPayload {
-@@ -225,6 +250,9 @@ export interface MessageBaseHandlerPayload {
+@@ -225,6 +254,9 @@ export interface MessageBaseHandlerPayload {
    source?: MessageSource;
  }
  
@@ -3328,7 +3363,7 @@ index 7e1452f78397f2a4ad288e6cbccf8df02aebcdf4..52d62a8304624b54579a3e1ff3b0a99f
  export abstract class MessageBaseHandler<
    Payload extends MessageBaseHandlerPayload,
  > {
-@@ -319,13 +347,7 @@ export abstract class MessageBaseHandler<
+@@ -319,13 +351,7 @@ export abstract class MessageBaseHandler<
        this.logger.debug(log);
        return null;
      }
@@ -3343,7 +3378,7 @@ index 7e1452f78397f2a4ad288e6cbccf8df02aebcdf4..52d62a8304624b54579a3e1ff3b0a99f
      this.info.onConversationId(conversation.conversationId);
  
      const message = await this.buildChatWootMessage(payload);
-@@ -356,6 +378,33 @@ export abstract class MessageBaseHandler<
+@@ -356,6 +382,33 @@ export abstract class MessageBaseHandler<
      conversation: Conversation,
    ): Promise<void> {}
  
@@ -3377,7 +3412,7 @@ index 7e1452f78397f2a4ad288e6cbccf8df02aebcdf4..52d62a8304624b54579a3e1ff3b0a99f
    private async saveMapping(
      chatwootMessage: generic_id & message,
      whatsappMessage: MessageBaseHandlerPayload,
-@@ -387,7 +436,9 @@ export abstract class MessageBaseHandler<
+@@ -387,7 +440,9 @@ export abstract class MessageBaseHandler<
      const manyParticipants = isJidGroup(chatId) || isJidBroadcast(chatId);
  
      let tag: string | undefined;
@@ -3388,7 +3423,7 @@ index 7e1452f78397f2a4ad288e6cbccf8df02aebcdf4..52d62a8304624b54579a3e1ff3b0a99f
        // My member tag in that group (if any)
        const myTag: any = await this.session
          .getMyGroupParticipantTag(chatId)
-@@ -424,9 +475,11 @@ export abstract class MessageBaseHandler<
+@@ -424,9 +479,11 @@ export abstract class MessageBaseHandler<
        const contact: any = await this.session.getContact(participant);
        const name = contact?.name || contact?.pushName || contact?.pushname;
        // Do not block the message on member tag
@@ -3403,7 +3438,7 @@ index 7e1452f78397f2a4ad288e6cbccf8df02aebcdf4..52d62a8304624b54579a3e1ff3b0a99f
        if (name) {
          participant = `${name} (${participant})`;
        }
-@@ -444,6 +497,8 @@ export abstract class MessageBaseHandler<
+@@ -444,6 +501,8 @@ export abstract class MessageBaseHandler<
          return undefined;
        },
      );
@@ -3412,7 +3447,7 @@ index 7e1452f78397f2a4ad288e6cbccf8df02aebcdf4..52d62a8304624b54579a3e1ff3b0a99f
  
      // Send the message as a private note or as a regular message?
      let private_ = message.private;
-@@ -479,26 +534,129 @@ export abstract class MessageBaseHandler<
+@@ -479,26 +538,129 @@ export abstract class MessageBaseHandler<
        private: private_,
        attachments: message.attachments as any,
        content_attributes: {
@@ -3547,7 +3582,7 @@ index 7e1452f78397f2a4ad288e6cbccf8df02aebcdf4..52d62a8304624b54579a3e1ff3b0a99f
  }
 diff --git a/src/apps/chatwoot/consumers/waha/c2y5.test.ts b/src/apps/chatwoot/consumers/waha/c2y5.test.ts
 new file mode 100644
-index 0000000000000000000000000000000000000000..f912e1e151a51106e6dc515bd5bf037d57638cd4
+index 0000000..f912e1e
 --- /dev/null
 +++ b/src/apps/chatwoot/consumers/waha/c2y5.test.ts
 @@ -0,0 +1,406 @@
@@ -3959,7 +3994,7 @@ index 0000000000000000000000000000000000000000..f912e1e151a51106e6dc515bd5bf037d
 +});
 diff --git a/src/apps/chatwoot/consumers/waha/c2y7.groupstatus.test.ts b/src/apps/chatwoot/consumers/waha/c2y7.groupstatus.test.ts
 new file mode 100644
-index 0000000000000000000000000000000000000000..a6e5c7c3f2171bdbce1d183a9d504af15229bf97
+index 0000000..a6e5c7c
 --- /dev/null
 +++ b/src/apps/chatwoot/consumers/waha/c2y7.groupstatus.test.ts
 @@ -0,0 +1,170 @@
@@ -4135,7 +4170,7 @@ index 0000000000000000000000000000000000000000..a6e5c7c3f2171bdbce1d183a9d504af1
 +});
 diff --git a/src/apps/chatwoot/consumers/waha/c2y7.tags.test.ts b/src/apps/chatwoot/consumers/waha/c2y7.tags.test.ts
 new file mode 100644
-index 0000000000000000000000000000000000000000..27488c0509e1b398cd872f756b5e62394d400904
+index 0000000..27488c0
 --- /dev/null
 +++ b/src/apps/chatwoot/consumers/waha/c2y7.tags.test.ts
 @@ -0,0 +1,103 @@
@@ -4244,7 +4279,7 @@ index 0000000000000000000000000000000000000000..27488c0509e1b398cd872f756b5e6239
 +});
 diff --git a/src/apps/chatwoot/consumers/waha/c2y7.ts b/src/apps/chatwoot/consumers/waha/c2y7.ts
 new file mode 100644
-index 0000000000000000000000000000000000000000..2dcdcca3036f506f06ee3ca419db4d9632915be0
+index 0000000..2dcdcca
 --- /dev/null
 +++ b/src/apps/chatwoot/consumers/waha/c2y7.ts
 @@ -0,0 +1,32 @@
@@ -4281,7 +4316,7 @@ index 0000000000000000000000000000000000000000..2dcdcca3036f506f06ee3ca419db4d96
 +  return wrapped(data?.Message) || wrapped(data?.message);
 +}
 diff --git a/src/apps/chatwoot/consumers/waha/call.0.base.ts b/src/apps/chatwoot/consumers/waha/call.0.base.ts
-index 949eb21284c3a2de3fa01029b87e0b134fb0aeba..93c62b9776a8c9cf71cda9c148aa65adc00cca57 100644
+index 949eb21..93c62b9 100644
 --- a/src/apps/chatwoot/consumers/waha/call.0.base.ts
 +++ b/src/apps/chatwoot/consumers/waha/call.0.base.ts
 @@ -56,3 +56,37 @@ export function BuildCallMessagePayload(
@@ -4323,7 +4358,7 @@ index 949eb21284c3a2de3fa01029b87e0b134fb0aeba..93c62b9776a8c9cf71cda9c148aa65ad
 +  };
 +}
 diff --git a/src/apps/chatwoot/consumers/waha/call.accepted.ts b/src/apps/chatwoot/consumers/waha/call.accepted.ts
-index 429779157e88f51c10b81bda3740b8a9a1bdacde..72efc326b1a147d1a9121a743a1e0df4d53875fe 100644
+index 4297791..72efc32 100644
 --- a/src/apps/chatwoot/consumers/waha/call.accepted.ts
 +++ b/src/apps/chatwoot/consumers/waha/call.accepted.ts
 @@ -12,6 +12,7 @@ import {
@@ -4345,7 +4380,7 @@ index 429779157e88f51c10b81bda3740b8a9a1bdacde..72efc326b1a147d1a9121a743a1e0df4
    }
  
 diff --git a/src/apps/chatwoot/consumers/waha/call.received.ts b/src/apps/chatwoot/consumers/waha/call.received.ts
-index de8425e8f2dab2bb358bb4ee90c4e23d62c2b113..726f06990af624154b83e101f3487c744c4b625c 100644
+index de8425e..726f069 100644
 --- a/src/apps/chatwoot/consumers/waha/call.received.ts
 +++ b/src/apps/chatwoot/consumers/waha/call.received.ts
 @@ -12,6 +12,7 @@ import {
@@ -4376,7 +4411,7 @@ index de8425e8f2dab2bb358bb4ee90c4e23d62c2b113..726f06990af624154b83e101f3487c74
    }
  
 diff --git a/src/apps/chatwoot/consumers/waha/call.rejected.ts b/src/apps/chatwoot/consumers/waha/call.rejected.ts
-index 6446b42829b2792a54266a3466db11ab503940ec..34b8355c2af1f3ab9e528cf0ff2e46a6271dcd18 100644
+index 6446b42..34b8355 100644
 --- a/src/apps/chatwoot/consumers/waha/call.rejected.ts
 +++ b/src/apps/chatwoot/consumers/waha/call.rejected.ts
 @@ -12,6 +12,7 @@ import {
@@ -4399,7 +4434,7 @@ index 6446b42829b2792a54266a3466db11ab503940ec..34b8355c2af1f3ab9e528cf0ff2e46a6
  
 diff --git a/src/apps/chatwoot/consumers/waha/event.response.test.ts b/src/apps/chatwoot/consumers/waha/event.response.test.ts
 new file mode 100644
-index 0000000000000000000000000000000000000000..4e0c73670bab09a9b4651fac2c1c5bbf6c4c27cb
+index 0000000..4e0c736
 --- /dev/null
 +++ b/src/apps/chatwoot/consumers/waha/event.response.test.ts
 @@ -0,0 +1,266 @@
@@ -4671,7 +4706,7 @@ index 0000000000000000000000000000000000000000..4e0c73670bab09a9b4651fac2c1c5bbf
 +});
 diff --git a/src/apps/chatwoot/consumers/waha/event.response.ts b/src/apps/chatwoot/consumers/waha/event.response.ts
 new file mode 100644
-index 0000000000000000000000000000000000000000..29621fd840b314d046374d1e65598c1e6557a294
+index 0000000..29621fd
 --- /dev/null
 +++ b/src/apps/chatwoot/consumers/waha/event.response.ts
 @@ -0,0 +1,328 @@
@@ -5005,7 +5040,7 @@ index 0000000000000000000000000000000000000000..29621fd840b314d046374d1e65598c1e
 +}
 diff --git a/src/apps/chatwoot/consumers/waha/inbound.c2y2.test.ts b/src/apps/chatwoot/consumers/waha/inbound.c2y2.test.ts
 new file mode 100644
-index 0000000000000000000000000000000000000000..1d6a583fd855563803eec41ca84a0778508c8f61
+index 0000000..1d6a583
 --- /dev/null
 +++ b/src/apps/chatwoot/consumers/waha/inbound.c2y2.test.ts
 @@ -0,0 +1,246 @@
@@ -5257,7 +5292,7 @@ index 0000000000000000000000000000000000000000..1d6a583fd855563803eec41ca84a0778
 +});
 diff --git a/src/apps/chatwoot/consumers/waha/inbound.c2y3.test.ts b/src/apps/chatwoot/consumers/waha/inbound.c2y3.test.ts
 new file mode 100644
-index 0000000000000000000000000000000000000000..63aafe5152d574772b94c4d26aa5d44971144356
+index 0000000..63aafe5
 --- /dev/null
 +++ b/src/apps/chatwoot/consumers/waha/inbound.c2y3.test.ts
 @@ -0,0 +1,765 @@
@@ -6027,7 +6062,7 @@ index 0000000000000000000000000000000000000000..63aafe5152d574772b94c4d26aa5d449
 +  });
 +});
 diff --git a/src/apps/chatwoot/consumers/waha/message.ack.ts b/src/apps/chatwoot/consumers/waha/message.ack.ts
-index 2978c4d2402540984bdf5f06db4da7252bed0f49..b53cb9543f03ba154641cc2007103fa9aa8e5352 100644
+index 2978c4d..b53cb95 100644
 --- a/src/apps/chatwoot/consumers/waha/message.ack.ts
 +++ b/src/apps/chatwoot/consumers/waha/message.ack.ts
 @@ -13,7 +13,7 @@ import { Locale } from '@waha/apps/chatwoot/i18n/locale';
@@ -6074,7 +6109,7 @@ index 2978c4d2402540984bdf5f06db4da7252bed0f49..b53cb9543f03ba154641cc2007103fa9
 +  return Number.isNaN(date.getTime()) ? null : date.toISOString();
 +}
 diff --git a/src/apps/chatwoot/consumers/waha/message.any.ts b/src/apps/chatwoot/consumers/waha/message.any.ts
-index 7607166e4e35d5bfd3d9d3df4130db5d128ffc21..3ce770d7679fcbd21fb413406fb08ef120eca41d 100644
+index 7607166..3ce770d 100644
 --- a/src/apps/chatwoot/consumers/waha/message.any.ts
 +++ b/src/apps/chatwoot/consumers/waha/message.any.ts
 @@ -36,6 +36,19 @@ import { EngineHelper } from '@waha/apps/chatwoot/waha';
@@ -6233,7 +6268,7 @@ index 7607166e4e35d5bfd3d9d3df4130db5d128ffc21..3ce770d7679fcbd21fb413406fb08ef1
      if (this.shouldLogUnsupported) {
        this.logger.warn(
 diff --git a/src/apps/chatwoot/consumers/waha/message.edited.ts b/src/apps/chatwoot/consumers/waha/message.edited.ts
-index 1ee7956a5be99f664105a09bee6c94662b0f0863..140533bbf5ec0489a7199efdb5ddafd9e4783e40 100644
+index 1ee7956..140533b 100644
 --- a/src/apps/chatwoot/consumers/waha/message.edited.ts
 +++ b/src/apps/chatwoot/consumers/waha/message.edited.ts
 @@ -62,7 +62,12 @@ export class WAHAMessageEditedConsumer extends ChatWootWAHABaseConsumer {
@@ -6251,7 +6286,7 @@ index 1ee7956a5be99f664105a09bee6c94662b0f0863..140533bbf5ec0489a7199efdb5ddafd9
      payload: WAMessageEditedBody,
    ): Promise<ChatWootMessagePartial> {
 diff --git a/src/apps/chatwoot/consumers/waha/message.reaction.ts b/src/apps/chatwoot/consumers/waha/message.reaction.ts
-index ef6d41159d797aead7b016ca9fddcf20c3ea4f06..8cbb4a5b5ba1a1553d2f8c40c85ad5cfba9a90c0 100644
+index ef6d411..8cbb4a5 100644
 --- a/src/apps/chatwoot/consumers/waha/message.reaction.ts
 +++ b/src/apps/chatwoot/consumers/waha/message.reaction.ts
 @@ -67,6 +67,11 @@ export class WAHAMessageReactionConsumer extends ChatWootWAHABaseConsumer {
@@ -6282,7 +6317,7 @@ index ef6d41159d797aead7b016ca9fddcf20c3ea4f06..8cbb4a5b5ba1a1553d2f8c40c85ad5cf
    }
  
 diff --git a/src/apps/chatwoot/consumers/waha/message.revoked.ts b/src/apps/chatwoot/consumers/waha/message.revoked.ts
-index 5cf2e1d6d068f194f786750984d9ccc6f2b45a0f..6afde91b9d83ce96c638a606c35c005ab382107b 100644
+index 5cf2e1d..6afde91 100644
 --- a/src/apps/chatwoot/consumers/waha/message.revoked.ts
 +++ b/src/apps/chatwoot/consumers/waha/message.revoked.ts
 @@ -78,6 +78,12 @@ export class MessageRevokedHandler {
@@ -6300,7 +6335,7 @@ index 5cf2e1d6d068f194f786750984d9ccc6f2b45a0f..6afde91b9d83ce96c638a606c35c005a
      await conversation.send(message);
 diff --git a/src/apps/chatwoot/consumers/waha/poll.vote.test.ts b/src/apps/chatwoot/consumers/waha/poll.vote.test.ts
 new file mode 100644
-index 0000000000000000000000000000000000000000..c082cdcaafaaf16d443c38c0d11da7ccf4004e87
+index 0000000..c082cdc
 --- /dev/null
 +++ b/src/apps/chatwoot/consumers/waha/poll.vote.test.ts
 @@ -0,0 +1,279 @@
@@ -6585,7 +6620,7 @@ index 0000000000000000000000000000000000000000..c082cdcaafaaf16d443c38c0d11da7cc
 +});
 diff --git a/src/apps/chatwoot/consumers/waha/poll.vote.ts b/src/apps/chatwoot/consumers/waha/poll.vote.ts
 new file mode 100644
-index 0000000000000000000000000000000000000000..571fd16a732dfbed9f4e7d9dcdc4076027da9c31
+index 0000000..571fd16
 --- /dev/null
 +++ b/src/apps/chatwoot/consumers/waha/poll.vote.ts
 @@ -0,0 +1,263 @@
@@ -6852,9 +6887,522 @@ index 0000000000000000000000000000000000000000..571fd16a732dfbed9f4e7d9dcdc40760
 +    await this.mappingService.map(chatwoot, whatsapp, 1);
 +  }
 +}
+diff --git a/src/apps/chatwoot/consumers/waha/read_on_device.test.ts b/src/apps/chatwoot/consumers/waha/read_on_device.test.ts
+new file mode 100644
+index 0000000..b91c7f6
+--- /dev/null
++++ b/src/apps/chatwoot/consumers/waha/read_on_device.test.ts
+@@ -0,0 +1,296 @@
++// The real helper pulls ESM-only Baileys, which jest can not load
++jest.mock('@waha/apps/chatwoot/waha', () => ({ EngineHelper: {} }));
++jest.mock('@waha/apps/chatwoot/messages/to/chatwoot/ListReply', () => ({
++  ExtractListReply: jest.fn(() => null),
++}));
++jest.mock('@waha/apps/chatwoot/messages/to/chatwoot', () => ({}));
++
++import { JestLogger } from '@waha/apps/app_sdk/jest/JestLogger';
++import { Conversation } from '@waha/apps/chatwoot/client/Conversation';
++import { QueueName } from '@waha/apps/chatwoot/consumers/QueueName';
++import { ListenEventsForChatWoot } from '@waha/apps/chatwoot/consumers/waha/base';
++import {
++  READ_ON_DEVICE_DELAYS,
++  WAHAReadOnDeviceConsumer,
++} from '@waha/apps/chatwoot/consumers/waha/read_on_device';
++import { ChatWootConfigDefaults } from '@waha/apps/chatwoot/di/DIContainer';
++import { ChatWootAppNotFoundError } from '@waha/apps/chatwoot/errors';
++import { ChatWootWAHAQueueService } from '@waha/apps/chatwoot/services/ChatWootWAHAQueueService';
++import { C2Y_MESSAGE_READ_ON_DEVICE } from '@waha/core/engines/gows/c2y.deviceread';
++import { DelayedError } from 'bullmq';
++import { Subject } from 'rxjs';
++
++const at = (seconds: number) => new Date(1796300000000 + seconds * 1000);
++
++function setup(payload: any, rows: Record<string, any>) {
++  const update = jest.fn().mockResolvedValue({});
++  const repo = {
++    ConversationById: jest.fn(
++      (id: number) => new Conversation({ messages: { update } } as any, 3, id),
++    ),
++    InboxNotifications: jest.fn(),
++  };
++  const mapping = {
++    getChatWootMessage: jest.fn(
++      async (key: any) => rows[key.message_id] ?? null,
++    ),
++  };
++  const logger = JestLogger();
++  const container = {
++    MessageMappingService: () => mapping,
++    ContactConversationService: () => repo,
++    Logger: () => logger,
++    ChatWootErrorReporter: jest.fn(),
++  };
++  const rmutex = { get: jest.fn() };
++  const consumer: any = new WAHAReadOnDeviceConsumer(
++    {} as any,
++    { logger: { child: () => JestLogger() } } as any,
++    rmutex as any,
++  );
++  consumer.DIContainer = jest.fn().mockResolvedValue(container);
++  const job: any = {
++    id: 'job-1',
++    token: 'token-1',
++    data: {
++      app: 'app_1',
++      event: { event: C2Y_MESSAGE_READ_ON_DEVICE, payload },
++    },
++    updateData: jest.fn(async (data: any) => {
++      job.data = data;
++    }),
++    moveToDelayed: jest.fn(),
++  };
++  const calls = () => update.mock.calls.map(([body]) => body);
++  return {
++    consumer,
++    job,
++    update,
++    calls,
++    rmutex,
++    repo,
++    container,
++    rows,
++    mapping,
++  };
++}
++
++const told = (conversationId: number, messageId: number, device = '0') => ({
++  accountId: 3,
++  conversationId,
++  messageId,
++  data: { c2y_read_on_device: device },
++});
++
++describe('WAHAReadOnDeviceConsumer', () => {
++  beforeEach(() => jest.spyOn(Date, 'now').mockReturnValue(1_000_000));
++  afterEach(() => jest.restoreAllMocks());
++
++  it('tells only the newest message of each conversation, with no status', async () => {
++    const t = setup(
++      { ids: ['A', 'B', 'C', 'D'], device: '0' },
++      {
++        A: { conversation_id: 7, message_id: 70, timestamp: at(5) },
++        B: { conversation_id: 7, message_id: 71, timestamp: at(1) },
++        C: { conversation_id: 8, message_id: 80, timestamp: at(2) },
++        D: { conversation_id: 8, message_id: 81, timestamp: at(2) },
++      },
++    );
++    await t.consumer.processJob(t.job);
++    expect(t.calls()).toEqual([told(7, 70), told(8, 81)]);
++    expect(t.job.moveToDelayed).not.toHaveBeenCalled();
++  });
++
++  it('orders by time also when the database gives text or number', async () => {
++    const t = setup(
++      { ids: ['A', 'B'], device: '0' },
++      {
++        A: {
++          conversation_id: 7,
++          message_id: 70,
++          timestamp: at(5).toISOString(),
++        },
++        B: { conversation_id: 7, message_id: 71, timestamp: at(1).getTime() },
++      },
++    );
++    await t.consumer.processJob(t.job);
++    expect(t.calls()).toEqual([told(7, 70)]);
++  });
++
++  it('sends the number of a linked device as it is: Chatwoot decides', async () => {
++    const t = setup(
++      { ids: ['A'], device: '42' },
++      { A: { conversation_id: 7, message_id: 70, timestamp: at(1) } },
++    );
++    await t.consumer.processJob(t.job);
++    expect(t.calls()).toEqual([told(7, 70, '42')]);
++  });
++
++  it('message not saved yet: waits without the chat mutex, then tells it', async () => {
++    const t = setup({ ids: ['A'], device: '0' }, {});
++    await expect(t.consumer.processJob(t.job)).rejects.toThrow(DelayedError);
++    expect(t.job.moveToDelayed).toHaveBeenCalledWith(1_005_000, 'token-1');
++    // saved before the job leaves the worker
++    expect(t.job.updateData.mock.invocationCallOrder[0]).toBeLessThan(
++      t.job.moveToDelayed.mock.invocationCallOrder[0],
++    );
++    expect(t.calls()).toEqual([]);
++
++    t.rows.A = { conversation_id: 7, message_id: 70, timestamp: at(1) };
++    await t.consumer.processJob(t.job);
++    expect(t.calls()).toEqual([told(7, 70)]);
++    expect(t.rmutex.get).not.toHaveBeenCalled();
++  });
++
++  it('some messages missing: tells what it has, and never the same twice', async () => {
++    const t = setup(
++      { ids: ['A', 'B'], device: '0' },
++      { A: { conversation_id: 7, message_id: 70, timestamp: at(1) } },
++    );
++    await expect(t.consumer.processJob(t.job)).rejects.toThrow(DelayedError);
++    await expect(t.consumer.processJob(t.job)).rejects.toThrow(DelayedError);
++    expect(t.calls()).toEqual([told(7, 70)]);
++
++    t.rows.B = { conversation_id: 7, message_id: 71, timestamp: at(2) };
++    t.mapping.getChatWootMessage.mockClear();
++    await t.consumer.processJob(t.job);
++    expect(t.calls()).toEqual([told(7, 70), told(7, 71)]);
++    // only what was missing is looked up again
++    expect(t.mapping.getChatWootMessage).toHaveBeenCalledTimes(1);
++  });
++
++  it('a late older message does not bring the newest one back', async () => {
++    const t = setup(
++      { ids: ['A', 'B'], device: '0' },
++      { B: { conversation_id: 7, message_id: 71, timestamp: at(2) } },
++    );
++    await expect(t.consumer.processJob(t.job)).rejects.toThrow(DelayedError);
++    t.rows.A = { conversation_id: 7, message_id: 70, timestamp: at(1) };
++    await t.consumer.processJob(t.job);
++    expect(t.calls()).toEqual([told(7, 71)]);
++  });
++
++  it('view once that only has the notice: tells the notice', async () => {
++    const t = setup(
++      { ids: ['A'], device: '0' },
++      { 'A-C2YVO': { conversation_id: 7, message_id: 75, timestamp: at(1) } },
++    );
++    await t.consumer.processJob(t.job);
++    expect(t.calls()).toEqual([told(7, 75)]);
++  });
++
++  it.each([
++    ['no answer', undefined, true],
++    ['429', 429, true],
++    ['500', 500, true],
++    ['502', 502, true],
++    ['401', 401, false],
++    ['403', 403, false],
++    ['404', 404, false],
++    ['422', 422, false],
++  ])('Chatwoot answers %s: tries again = %p', async (_name, status, again) => {
++    const t = setup(
++      { ids: ['A'], device: '0' },
++      { A: { conversation_id: 7, message_id: 70, timestamp: at(1) } },
++    );
++    t.update.mockRejectedValue(Object.assign(new Error('x'), { status }));
++    const run = t.consumer.processJob(t.job);
++    if (again) {
++      await expect(run).rejects.toThrow(DelayedError);
++    } else {
++      await run;
++    }
++    expect(t.job.moveToDelayed).toHaveBeenCalledTimes(again ? 1 : 0);
++    expect(t.calls()).toEqual([told(7, 70)]);
++  });
++
++  it('waits 5s, 15s and 45s, then gives up with no error and no note', async () => {
++    const t = setup({ ids: ['A'], device: '0' }, {});
++    for (const delay of READ_ON_DEVICE_DELAYS) {
++      await expect(t.consumer.processJob(t.job)).rejects.toThrow(DelayedError);
++      expect(t.job.moveToDelayed).toHaveBeenLastCalledWith(
++        1_000_000 + delay,
++        'token-1',
++      );
++    }
++    await expect(t.consumer.processJob(t.job)).resolves.toEqual({});
++    expect(READ_ON_DEVICE_DELAYS).toEqual([5_000, 15_000, 45_000]);
++    expect(t.job.moveToDelayed).toHaveBeenCalledTimes(3);
++    expect(t.repo.InboxNotifications).not.toHaveBeenCalled();
++    expect(t.container.ChatWootErrorReporter).not.toHaveBeenCalled();
++  });
++
++  it('Chatwoot down for one conversation: tells the other and tries again', async () => {
++    const t = setup(
++      { ids: ['A', 'B'], device: '0' },
++      {
++        A: { conversation_id: 7, message_id: 70, timestamp: at(1) },
++        B: { conversation_id: 8, message_id: 80, timestamp: at(1) },
++      },
++    );
++    t.update.mockRejectedValueOnce(new Error('503'));
++    await expect(t.consumer.processJob(t.job)).rejects.toThrow(DelayedError);
++    await t.consumer.processJob(t.job);
++    expect(t.calls()).toEqual([told(7, 70), told(8, 80), told(7, 70)]);
++  });
++
++  it('app removed after the event: ends in silence', async () => {
++    const t = setup({ ids: ['A'], device: '0' }, {});
++    t.consumer.DIContainer.mockRejectedValue(
++      new ChatWootAppNotFoundError('app_1'),
++    );
++    await expect(t.consumer.processJob(t.job)).resolves.toBeNull();
++  });
++
++  it('a failure of the database is not hidden', async () => {
++    const t = setup({ ids: ['A'], device: '0' }, {});
++    t.consumer.DIContainer.mockRejectedValue(new Error('db'));
++    await expect(t.consumer.processJob(t.job)).rejects.toThrow('db');
++  });
++});
++
++describe('from the session event to the queue', () => {
++  const config = (extra: any = {}) =>
++    ChatWootConfigDefaults({ locale: 'pt-BR', ...extra } as any);
++
++  it('is listened even with mark as read and status sync off', () => {
++    const events = ListenEventsForChatWoot(
++      config({
++        conversations: { markAsRead: false, syncMessageStatus: false },
++      }),
++    );
++    expect(events).toContain(C2Y_MESSAGE_READ_ON_DEVICE);
++  });
++
++  it('goes to its own queue', async () => {
++    const add = jest.fn();
++    const registry: any = { queue: jest.fn(() => ({ add })) };
++    const subjects = new Map<string, Subject<any>>();
++    const session: any = {
++      name: 's1',
++      getEventObservable: (event: string) => {
++        subjects.set(event, new Subject());
++        return subjects.get(event);
++      },
++      getSessionMeInfo: () => null,
++      sessionConfig: {},
++    };
++    new ChatWootWAHAQueueService(registry).listenEvents(
++      { id: 'app_1', config: { locale: 'pt-BR' } } as any,
++      session,
++    );
++    const payload = { ids: ['A'], device: '0' };
++    subjects.get(C2Y_MESSAGE_READ_ON_DEVICE).next(payload);
++    await new Promise(setImmediate);
++    expect(registry.queue).toHaveBeenCalledWith(
++      QueueName.WAHA_C2Y_READ_ON_DEVICE,
++    );
++    expect(add).toHaveBeenCalledWith(
++      C2Y_MESSAGE_READ_ON_DEVICE,
++      expect.objectContaining({
++        app: 'app_1',
++        event: expect.objectContaining({ payload }),
++      }),
++    );
++  });
++});
+diff --git a/src/apps/chatwoot/consumers/waha/read_on_device.ts b/src/apps/chatwoot/consumers/waha/read_on_device.ts
+new file mode 100644
+index 0000000..00b8151
+--- /dev/null
++++ b/src/apps/chatwoot/consumers/waha/read_on_device.ts
+@@ -0,0 +1,205 @@
++import { Processor } from '@nestjs/bullmq';
++import { ILogger } from '@waha/apps/app_sdk/ILogger';
++import { JOB_CONCURRENCY } from '@waha/apps/app_sdk/constants';
++import { ContactConversationService } from '@waha/apps/chatwoot/client/ContactConversationService';
++import { QueueName } from '@waha/apps/chatwoot/consumers/QueueName';
++import { EventData } from '@waha/apps/chatwoot/consumers/types';
++import { ChatWootWAHABaseConsumer } from '@waha/apps/chatwoot/consumers/waha/base';
++import { ChatWootAppNotFoundError } from '@waha/apps/chatwoot/errors';
++import { NoticeWhatsAppId } from '@waha/apps/chatwoot/messages/to/chatwoot/ViewOnceNotice';
++import {
++  ChatwootMessage,
++  MessageMappingService,
++} from '@waha/apps/chatwoot/storage';
++import { SessionManager } from '@waha/core/abc/manager.abc';
++import { ReadOnDevicePayload } from '@waha/core/engines/gows/c2y.deviceread';
++import { RMutexService } from '@waha/modules/rmutex/rmutex.service';
++import { WAHAEvents } from '@waha/structures/enums.dto';
++import { DelayedError, Job } from 'bullmq';
++import { PinoLogger } from 'nestjs-pino';
++
++// With the chat open on the phone, the receipt comes before the message is
++// saved in Chatwoot. Waits between the passes, then gives up.
++export const READ_ON_DEVICE_DELAYS = [5_000, 15_000, 45_000];
++
++/**
++ * Newest message read of one conversation. "done": Chatwoot took the call, or
++ * answered that trying again is useless.
++ */
++export interface ReadTarget {
++  message_id: number;
++  at: number;
++  done: boolean;
++}
++
++export interface ReadOnDeviceProgress {
++  pass: number;
++  // WhatsApp ids not found in Chatwoot yet
++  ids: string[];
++  // conversation id -> newest message read
++  targets: Record<string, ReadTarget>;
++}
++
++/**
++ * Autonom.ia patch, message read on the phone (autonom-ia2/chat#2246)
++ * One of my own devices read messages of a contact -> tells Chatwoot the
++ * newest one of each conversation and the device number. Chatwoot decides.
++ *
++ * It does not take the chat mutex (it would hold the very job that saves the
++ * message) and never posts an error note to the agents.
++ */
++@Processor(QueueName.WAHA_C2Y_READ_ON_DEVICE, {
++  concurrency: JOB_CONCURRENCY,
++})
++export class WAHAReadOnDeviceConsumer extends ChatWootWAHABaseConsumer {
++  constructor(
++    protected readonly manager: SessionManager,
++    log: PinoLogger,
++    rmutex: RMutexService,
++  ) {
++    super(manager, log, rmutex, 'WAHAReadOnDeviceConsumer');
++  }
++
++  // Required by the base class; there is no chat in this event (no mutex)
++  GetChatId(event: any): string {
++    void event;
++    return '';
++  }
++
++  async processJob(job: Job<EventData, any, WAHAEvents>): Promise<any> {
++    try {
++      return await this.Process(job);
++    } catch (err) {
++      if (err instanceof ChatWootAppNotFoundError) {
++        // App removed or disabled after the event: nothing to tell
++        return null;
++      }
++      throw err;
++    }
++  }
++
++  async Process(job: Job<EventData, any, WAHAEvents>): Promise<any> {
++    const container = await this.DIContainer(job, job.data.app);
++    const logger = container.Logger();
++    const data = job.data as EventData & { c2yRead?: ReadOnDeviceProgress };
++    const { ids, device } = (job.data.event as any)
++      .payload as ReadOnDevicePayload;
++    const progress = data.c2yRead ?? { pass: 0, ids: ids, targets: {} };
++    const handler = new ReadOnDeviceHandler(
++      container.MessageMappingService(),
++      container.ContactConversationService(),
++      logger,
++    );
++    const next = await handler.handle(progress, device);
++    if (IsComplete(next)) {
++      return next.targets;
++    }
++    const delay = READ_ON_DEVICE_DELAYS[progress.pass];
++    if (delay === undefined) {
++      logger.debug('Read on device: gave up, not every message was told');
++      return next.targets;
++    }
++    // The progress is saved before the job leaves this worker
++    await job.updateData({ ...data, c2yRead: next } as EventData);
++    await job.moveToDelayed(Date.now() + delay, job.token);
++    throw new DelayedError();
++  }
++}
++
++function IsComplete(progress: ReadOnDeviceProgress): boolean {
++  return (
++    progress.ids.length === 0 &&
++    Object.values(progress.targets).every((target) => target.done)
++  );
++}
++
++/**
++ * Network failure, too many requests or Chatwoot out: worth another pass. Any
++ * other answer (message deleted, token changed) will be the same.
++ */
++function IsTransient(err: any): boolean {
++  const status = err?.status ?? err?.response?.status;
++  return !status || status === 429 || status >= 500;
++}
++
++export class ReadOnDeviceHandler {
++  constructor(
++    private readonly mappingService: MessageMappingService,
++    private readonly repo: ContactConversationService,
++    private readonly logger: ILogger,
++  ) {}
++
++  async handle(
++    progress: ReadOnDeviceProgress,
++    device: string,
++  ): Promise<ReadOnDeviceProgress> {
++    const missing: string[] = [];
++    const targets = { ...progress.targets };
++    for (const id of progress.ids) {
++      const message = await this.find(id);
++      if (!message) {
++        missing.push(id);
++        continue;
++      }
++      const target: ReadTarget = {
++        message_id: message.message_id,
++        at: new Date(message.timestamp).getTime(),
++        done: false,
++      };
++      if (isNewer(target, targets[message.conversation_id])) {
++        targets[message.conversation_id] = target;
++      }
++    }
++    for (const [conversationId, target] of Object.entries(targets)) {
++      if (!target.done) {
++        targets[conversationId] = {
++          ...target,
++          done: await this.tell(Number(conversationId), target, device),
++        };
++      }
++    }
++    return { pass: progress.pass + 1, ids: missing, targets: targets };
++  }
++
++  private async tell(
++    conversationId: number,
++    target: ReadTarget,
++    device: string,
++  ): Promise<boolean> {
++    try {
++      await this.repo
++        .ConversationById(conversationId)
++        .readOnDevice(target.message_id, device);
++      return true;
++    } catch (err) {
++      this.logger.warn(
++        `Read on device: Chatwoot did not take message ${target.message_id}: ${err?.message}`,
++      );
++      return !IsTransient(err);
++    }
++  }
++
++  /**
++   * The message itself, or the view once notice that stands for it
++   */
++  private async find(id: string): Promise<ChatwootMessage | null> {
++    const real = await this.mappingService.getChatWootMessage({
++      chat_id: null,
++      message_id: id,
++    });
++    if (real) {
++      return real;
++    }
++    return await this.mappingService.getChatWootMessage({
++      chat_id: null,
++      message_id: NoticeWhatsAppId(id),
++    });
++  }
++}
++
++function isNewer(a: ReadTarget, b: ReadTarget | undefined): boolean {
++  if (!b) {
++    return true;
++  }
++  return a.at === b.at ? a.message_id > b.message_id : a.at > b.at;
++}
 diff --git a/src/apps/chatwoot/consumers/waha/view_once.c2y4.test.ts b/src/apps/chatwoot/consumers/waha/view_once.c2y4.test.ts
 new file mode 100644
-index 0000000000000000000000000000000000000000..ee3ad4592ba84573cefbf0f4836cb92c7355d042
+index 0000000..ee3ad45
 --- /dev/null
 +++ b/src/apps/chatwoot/consumers/waha/view_once.c2y4.test.ts
 @@ -0,0 +1,305 @@
@@ -7165,7 +7713,7 @@ index 0000000000000000000000000000000000000000..ee3ad4592ba84573cefbf0f4836cb92c
 +});
 diff --git a/src/apps/chatwoot/consumers/waha/view_once.unavailable.ts b/src/apps/chatwoot/consumers/waha/view_once.unavailable.ts
 new file mode 100644
-index 0000000000000000000000000000000000000000..5d5b8fbac5e4443dbd32c4bf339760504e08da94
+index 0000000..5d5b8fb
 --- /dev/null
 +++ b/src/apps/chatwoot/consumers/waha/view_once.unavailable.ts
 @@ -0,0 +1,154 @@
@@ -7324,7 +7872,7 @@ index 0000000000000000000000000000000000000000..5d5b8fbac5e4443dbd32c4bf33976050
 +  }
 +}
 diff --git a/src/apps/chatwoot/di/DIContainer.ts b/src/apps/chatwoot/di/DIContainer.ts
-index 5b242223ccd26bafa944f9568c134892327cae8f..0351c9b4b46c49fc22058d8e2debfd9653aa19f7 100644
+index 5b24222..0351c9b 100644
 --- a/src/apps/chatwoot/di/DIContainer.ts
 +++ b/src/apps/chatwoot/di/DIContainer.ts
 @@ -250,7 +250,9 @@ export function ChatWootConfigDefaults(
@@ -7340,7 +7888,7 @@ index 5b242223ccd26bafa944f9568c134892327cae8f..0351c9b4b46c49fc22058d8e2debfd96
      },
 diff --git a/src/apps/chatwoot/di/c2y7.test.ts b/src/apps/chatwoot/di/c2y7.test.ts
 new file mode 100644
-index 0000000000000000000000000000000000000000..eb8871d81482c1c1ef0e876d5ae68e3e326681d7
+index 0000000..eb8871d
 --- /dev/null
 +++ b/src/apps/chatwoot/di/c2y7.test.ts
 @@ -0,0 +1,32 @@
@@ -7377,7 +7925,7 @@ index 0000000000000000000000000000000000000000..eb8871d81482c1c1ef0e876d5ae68e3e
 +  });
 +});
 diff --git a/src/apps/chatwoot/dto/config.dto.ts b/src/apps/chatwoot/dto/config.dto.ts
-index ed12b933c77ceaa2993d6efd8fdd7598371ddd33..cd8adb76fff382288230a489cac55676b33ecd05 100644
+index ed12b93..cd8adb7 100644
 --- a/src/apps/chatwoot/dto/config.dto.ts
 +++ b/src/apps/chatwoot/dto/config.dto.ts
 @@ -54,12 +54,12 @@ export class ChatWootConversationsConfig {
@@ -7422,7 +7970,7 @@ index ed12b933c77ceaa2993d6efd8fdd7598371ddd33..cd8adb76fff382288230a489cac55676
 +  c2yViewOnceNotice?: boolean;
  }
 diff --git a/src/apps/chatwoot/error/ChatWootErrorReporter.ts b/src/apps/chatwoot/error/ChatWootErrorReporter.ts
-index 5c95bb55f7aed179c648f8410d27426ecf6698c6..3fc5952ec5961b6bac32e8d467f2d43159b099ad 100644
+index 5c95bb5..3fc5952 100644
 --- a/src/apps/chatwoot/error/ChatWootErrorReporter.ts
 +++ b/src/apps/chatwoot/error/ChatWootErrorReporter.ts
 @@ -8,7 +8,7 @@ import { Conversation } from '@waha/apps/chatwoot/client/Conversation';
@@ -7448,7 +7996,7 @@ index 5c95bb55f7aed179c648f8410d27426ecf6698c6..3fc5952ec5961b6bac32e8d467f2d431
        // TODO: Add a way to enable it back in config
        // https://github.com/devlikeapro/waha/issues/1395
 diff --git a/src/apps/chatwoot/i18n/locales/en-US.yaml b/src/apps/chatwoot/i18n/locales/en-US.yaml
-index c6fb15a97daa1e04f51147afef02ff243d1caa96..8bb49bb5bb72992481473fb175a63bf4c60cac44 100644
+index c6fb15a..8bb49bb 100644
 --- a/src/apps/chatwoot/i18n/locales/en-US.yaml
 +++ b/src/apps/chatwoot/i18n/locales/en-US.yaml
 @@ -207,6 +207,24 @@ whatsapp.to.chatwoot.message.poll: |-
@@ -7477,7 +8025,7 @@ index c6fb15a97daa1e04f51147afef02ff243d1caa96..8bb49bb5bb72992481473fb175a63bf4
    {{#message.listMessage}}
    {{#title}}
 diff --git a/src/apps/chatwoot/i18n/locales/pt-BR.yaml b/src/apps/chatwoot/i18n/locales/pt-BR.yaml
-index 7559668d54bcc741a5278fd4299b8977e9c00351..d4e0fd317a8790374dbc6ace95c1f2fb7c20cb9d 100644
+index 7559668..d4e0fd3 100644
 --- a/src/apps/chatwoot/i18n/locales/pt-BR.yaml
 +++ b/src/apps/chatwoot/i18n/locales/pt-BR.yaml
 @@ -422,6 +422,24 @@ whatsapp.to.chatwoot.message.poll: |-
@@ -7506,7 +8054,7 @@ index 7559668d54bcc741a5278fd4299b8977e9c00351..d4e0fd317a8790374dbc6ace95c1f2fb
    {{#message.listMessage}}
    {{#title}}
 diff --git a/src/apps/chatwoot/messages/to/chatwoot/AlbumMessage.ts b/src/apps/chatwoot/messages/to/chatwoot/AlbumMessage.ts
-index 4a00224ac843f0ec73b425cbd107f116514a88cc..902fd390a63197a5355212a57ae97ba8eb96c5f9 100644
+index 4a00224..902fd39 100644
 --- a/src/apps/chatwoot/messages/to/chatwoot/AlbumMessage.ts
 +++ b/src/apps/chatwoot/messages/to/chatwoot/AlbumMessage.ts
 @@ -6,6 +6,7 @@ import * as lodash from 'lodash';
@@ -7527,7 +8075,7 @@ index 4a00224ac843f0ec73b425cbd107f116514a88cc..902fd390a63197a5355212a57ae97ba8
    }
  }
 diff --git a/src/apps/chatwoot/messages/to/chatwoot/HasMediaWithNoMediaMessage.ts b/src/apps/chatwoot/messages/to/chatwoot/HasMediaWithNoMediaMessage.ts
-index 538b7dca1ec8530f8e09c325d0d8e6afcb40fc75..91dbf0f77951f05ab39207f37ff132d76b89f8b5 100644
+index 538b7dc..91dbf0f 100644
 --- a/src/apps/chatwoot/messages/to/chatwoot/HasMediaWithNoMediaMessage.ts
 +++ b/src/apps/chatwoot/messages/to/chatwoot/HasMediaWithNoMediaMessage.ts
 @@ -6,18 +6,24 @@ import { ChatWootMessagePartial } from '@waha/apps/chatwoot/consumers/waha/base'
@@ -7575,7 +8123,7 @@ index 538b7dca1ec8530f8e09c325d0d8e6afcb40fc75..91dbf0f77951f05ab39207f37ff132d7
  }
 diff --git a/src/apps/chatwoot/messages/to/chatwoot/ListReply.test.ts b/src/apps/chatwoot/messages/to/chatwoot/ListReply.test.ts
 new file mode 100644
-index 0000000000000000000000000000000000000000..33cc26577a267a8d0a19f4c173fd29467ea906df
+index 0000000..33cc265
 --- /dev/null
 +++ b/src/apps/chatwoot/messages/to/chatwoot/ListReply.test.ts
 @@ -0,0 +1,158 @@
@@ -7739,7 +8287,7 @@ index 0000000000000000000000000000000000000000..33cc26577a267a8d0a19f4c173fd2946
 +});
 diff --git a/src/apps/chatwoot/messages/to/chatwoot/ListReply.ts b/src/apps/chatwoot/messages/to/chatwoot/ListReply.ts
 new file mode 100644
-index 0000000000000000000000000000000000000000..fd3b77dbcf32d74b2bb91230002ac9f58d510191
+index 0000000..fd3b77d
 --- /dev/null
 +++ b/src/apps/chatwoot/messages/to/chatwoot/ListReply.ts
 @@ -0,0 +1,66 @@
@@ -7810,7 +8358,7 @@ index 0000000000000000000000000000000000000000..fd3b77dbcf32d74b2bb91230002ac9f5
 +  return { row_id: rowId, title: reply.title || null };
 +}
 diff --git a/src/apps/chatwoot/messages/to/chatwoot/LocationMessage.ts b/src/apps/chatwoot/messages/to/chatwoot/LocationMessage.ts
-index 2e1f8eea8fa80a7d65f6878ecfb9a2c29e53ba4f..984868ea1f44bfdd343182d10431275544b45f12 100644
+index 2e1f8ee..984868e 100644
 --- a/src/apps/chatwoot/messages/to/chatwoot/LocationMessage.ts
 +++ b/src/apps/chatwoot/messages/to/chatwoot/LocationMessage.ts
 @@ -6,32 +6,47 @@ import * as lodash from 'lodash';
@@ -7866,7 +8414,7 @@ index 2e1f8eea8fa80a7d65f6878ecfb9a2c29e53ba4f..984868ea1f44bfdd343182d104312755
    }
  }
 diff --git a/src/apps/chatwoot/messages/to/chatwoot/MessageEdited.ts b/src/apps/chatwoot/messages/to/chatwoot/MessageEdited.ts
-index 66cfb10b1aefdd16a4d018a0b159dc253e3eafc9..4e9dfde2a4db1b29c99479d272e52e56dcb5c88b 100644
+index 66cfb10..4e9dfde 100644
 --- a/src/apps/chatwoot/messages/to/chatwoot/MessageEdited.ts
 +++ b/src/apps/chatwoot/messages/to/chatwoot/MessageEdited.ts
 @@ -2,15 +2,16 @@ import { ChatWootMessagePartial } from '@waha/apps/chatwoot/consumers/waha/base'
@@ -7931,7 +8479,7 @@ index 66cfb10b1aefdd16a4d018a0b159dc253e3eafc9..4e9dfde2a4db1b29c99479d272e52e56
 +  return Math.floor(EnsureSeconds(value));
 +}
 diff --git a/src/apps/chatwoot/messages/to/chatwoot/ShareContactMessage.ts b/src/apps/chatwoot/messages/to/chatwoot/ShareContactMessage.ts
-index c3c308bf51987274616aac08f8f312e75f849ce8..7fc9ecbe1c5abc72f6ac756584b6ce8df32107bb 100644
+index c3c308b..7fc9ecb 100644
 --- a/src/apps/chatwoot/messages/to/chatwoot/ShareContactMessage.ts
 +++ b/src/apps/chatwoot/messages/to/chatwoot/ShareContactMessage.ts
 @@ -8,11 +8,18 @@ import * as lodash from 'lodash';
@@ -7980,7 +8528,7 @@ index c3c308bf51987274616aac08f8f312e75f849ce8..7fc9ecbe1c5abc72f6ac756584b6ce8d
    }
  }
 diff --git a/src/apps/chatwoot/messages/to/chatwoot/TextMessage.ts b/src/apps/chatwoot/messages/to/chatwoot/TextMessage.ts
-index 0a637b8d80d4424d05b2dcda3efc61f62fbbddf3..200adf5dea8ddcda62584e78fbfecc1b6339ffcb 100644
+index 0a637b8..200adf5 100644
 --- a/src/apps/chatwoot/messages/to/chatwoot/TextMessage.ts
 +++ b/src/apps/chatwoot/messages/to/chatwoot/TextMessage.ts
 @@ -12,6 +12,13 @@ import { WhatsappToMarkdown } from '@waha/apps/chatwoot/messages/to/chatwoot/uti
@@ -8051,7 +8599,7 @@ index 0a637b8d80d4424d05b2dcda3efc61f62fbbddf3..200adf5dea8ddcda62584e78fbfecc1b
    }): Promise<SendAttachment[]> {
 diff --git a/src/apps/chatwoot/messages/to/chatwoot/UnknownContentType.ts b/src/apps/chatwoot/messages/to/chatwoot/UnknownContentType.ts
 new file mode 100644
-index 0000000000000000000000000000000000000000..2ed8ebd6d84da8a1f6cfd13153066d037df5c4b8
+index 0000000..2ed8ebd
 --- /dev/null
 +++ b/src/apps/chatwoot/messages/to/chatwoot/UnknownContentType.ts
 @@ -0,0 +1,47 @@
@@ -8103,7 +8651,7 @@ index 0000000000000000000000000000000000000000..2ed8ebd6d84da8a1f6cfd13153066d03
 +  }
 +}
 diff --git a/src/apps/chatwoot/messages/to/chatwoot/UnsupportedMessage.ts b/src/apps/chatwoot/messages/to/chatwoot/UnsupportedMessage.ts
-index 79eb97f93cac3ef19ac76068e33704933a6d18a6..b14b21a6214c7d72159090618dd9b7c6f4a9b6fe 100644
+index 79eb97f..b14b21a 100644
 --- a/src/apps/chatwoot/messages/to/chatwoot/UnsupportedMessage.ts
 +++ b/src/apps/chatwoot/messages/to/chatwoot/UnsupportedMessage.ts
 @@ -1,4 +1,5 @@
@@ -8176,7 +8724,7 @@ index 79eb97f93cac3ef19ac76068e33704933a6d18a6..b14b21a6214c7d72159090618dd9b7c6
  }
 diff --git a/src/apps/chatwoot/messages/to/chatwoot/ViewOnceNotice.ts b/src/apps/chatwoot/messages/to/chatwoot/ViewOnceNotice.ts
 new file mode 100644
-index 0000000000000000000000000000000000000000..f791f1d6cac9beea9b29b082bb50ad58a0ad1360
+index 0000000..f791f1d
 --- /dev/null
 +++ b/src/apps/chatwoot/messages/to/chatwoot/ViewOnceNotice.ts
 @@ -0,0 +1,72 @@
@@ -8254,7 +8802,7 @@ index 0000000000000000000000000000000000000000..f791f1d6cac9beea9b29b082bb50ad58
 +}
 diff --git a/src/apps/chatwoot/messages/to/chatwoot/c2y3.retry.ts b/src/apps/chatwoot/messages/to/chatwoot/c2y3.retry.ts
 new file mode 100644
-index 0000000000000000000000000000000000000000..4ce355249e3d683f3f5bbb4831a2c8fd6c181814
+index 0000000..4ce3552
 --- /dev/null
 +++ b/src/apps/chatwoot/messages/to/chatwoot/c2y3.retry.ts
 @@ -0,0 +1,108 @@
@@ -8368,7 +8916,7 @@ index 0000000000000000000000000000000000000000..4ce355249e3d683f3f5bbb4831a2c8fd
 +}
 diff --git a/src/apps/chatwoot/messages/to/chatwoot/c2y3.test.ts b/src/apps/chatwoot/messages/to/chatwoot/c2y3.test.ts
 new file mode 100644
-index 0000000000000000000000000000000000000000..95b3b737a115c0e38c3302e92137afe58ce342b4
+index 0000000..95b3b73
 --- /dev/null
 +++ b/src/apps/chatwoot/messages/to/chatwoot/c2y3.test.ts
 @@ -0,0 +1,640 @@
@@ -9014,7 +9562,7 @@ index 0000000000000000000000000000000000000000..95b3b737a115c0e38c3302e92137afe5
 +});
 diff --git a/src/apps/chatwoot/messages/to/chatwoot/c2y3.ts b/src/apps/chatwoot/messages/to/chatwoot/c2y3.ts
 new file mode 100644
-index 0000000000000000000000000000000000000000..a086f500ad07169d69f2522c6ebce8febba7ff55
+index 0000000..a086f50
 --- /dev/null
 +++ b/src/apps/chatwoot/messages/to/chatwoot/c2y3.ts
 @@ -0,0 +1,539 @@
@@ -9559,7 +10107,7 @@ index 0000000000000000000000000000000000000000..a086f500ad07169d69f2522c6ebce8fe
 +}
 diff --git a/src/apps/chatwoot/messages/to/whatsapp/actions.ts b/src/apps/chatwoot/messages/to/whatsapp/actions.ts
 new file mode 100644
-index 0000000000000000000000000000000000000000..7dc134eee25eb01c310e0bf1523024c948be1fd6
+index 0000000..7dc134e
 --- /dev/null
 +++ b/src/apps/chatwoot/messages/to/whatsapp/actions.ts
 @@ -0,0 +1,47 @@
@@ -9612,7 +10160,7 @@ index 0000000000000000000000000000000000000000..7dc134eee25eb01c310e0bf1523024c9
 +}
 diff --git a/src/apps/chatwoot/messages/to/whatsapp/c2y2.helpers.test.ts b/src/apps/chatwoot/messages/to/whatsapp/c2y2.helpers.test.ts
 new file mode 100644
-index 0000000000000000000000000000000000000000..bc168251f845fb4f8edf2429097e1b33a841951e
+index 0000000..bc16825
 --- /dev/null
 +++ b/src/apps/chatwoot/messages/to/whatsapp/c2y2.helpers.test.ts
 @@ -0,0 +1,133 @@
@@ -9751,7 +10299,7 @@ index 0000000000000000000000000000000000000000..bc168251f845fb4f8edf2429097e1b33
 +});
 diff --git a/src/apps/chatwoot/messages/to/whatsapp/hints.ts b/src/apps/chatwoot/messages/to/whatsapp/hints.ts
 new file mode 100644
-index 0000000000000000000000000000000000000000..5cfab1107b388aa149e0ab0d86f3fa3b3afa2b9d
+index 0000000..5cfab11
 --- /dev/null
 +++ b/src/apps/chatwoot/messages/to/whatsapp/hints.ts
 @@ -0,0 +1,19 @@
@@ -9776,7 +10324,7 @@ index 0000000000000000000000000000000000000000..5cfab1107b388aa149e0ab0d86f3fa3b
 +}
 diff --git a/src/apps/chatwoot/messages/to/whatsapp/media.test.ts b/src/apps/chatwoot/messages/to/whatsapp/media.test.ts
 new file mode 100644
-index 0000000000000000000000000000000000000000..b706c9dfad12c5e5db7b6a7e8c6e9a9cbc4997c8
+index 0000000..b706c9d
 --- /dev/null
 +++ b/src/apps/chatwoot/messages/to/whatsapp/media.test.ts
 @@ -0,0 +1,104 @@
@@ -9886,7 +10434,7 @@ index 0000000000000000000000000000000000000000..b706c9dfad12c5e5db7b6a7e8c6e9a9c
 +});
 diff --git a/src/apps/chatwoot/messages/to/whatsapp/media.ts b/src/apps/chatwoot/messages/to/whatsapp/media.ts
 new file mode 100644
-index 0000000000000000000000000000000000000000..0215112144d4cae7d0731afbf2248865fa61ca9d
+index 0000000..0215112
 --- /dev/null
 +++ b/src/apps/chatwoot/messages/to/whatsapp/media.ts
 @@ -0,0 +1,82 @@
@@ -9974,7 +10522,7 @@ index 0000000000000000000000000000000000000000..0215112144d4cae7d0731afbf2248865
 +}
 diff --git a/src/apps/chatwoot/messages/to/whatsapp/native.test.ts b/src/apps/chatwoot/messages/to/whatsapp/native.test.ts
 new file mode 100644
-index 0000000000000000000000000000000000000000..e6fa2af1e6749d5d47032839645a21a50d6e6a9e
+index 0000000..e6fa2af
 --- /dev/null
 +++ b/src/apps/chatwoot/messages/to/whatsapp/native.test.ts
 @@ -0,0 +1,188 @@
@@ -10168,7 +10716,7 @@ index 0000000000000000000000000000000000000000..e6fa2af1e6749d5d47032839645a21a5
 +});
 diff --git a/src/apps/chatwoot/messages/to/whatsapp/native.ts b/src/apps/chatwoot/messages/to/whatsapp/native.ts
 new file mode 100644
-index 0000000000000000000000000000000000000000..bab676ae5913e4f1f0a4e0480460c04046bfa13c
+index 0000000..bab676a
 --- /dev/null
 +++ b/src/apps/chatwoot/messages/to/whatsapp/native.ts
 @@ -0,0 +1,290 @@
@@ -10463,7 +11011,7 @@ index 0000000000000000000000000000000000000000..bab676ae5913e4f1f0a4e0480460c040
 +  }
 +}
 diff --git a/src/apps/chatwoot/services/ChatWootQueueService.ts b/src/apps/chatwoot/services/ChatWootQueueService.ts
-index 7fa3d62e1742a778de5569a3f76f7e0057685b28..4c3fcc5ca6f795296f8353a795af35395f035947 100644
+index 7fa3d62..4c3fcc5 100644
 --- a/src/apps/chatwoot/services/ChatWootQueueService.ts
 +++ b/src/apps/chatwoot/services/ChatWootQueueService.ts
 @@ -4,6 +4,7 @@ import { InboxData } from '@waha/apps/chatwoot/consumers/types';
@@ -10486,18 +11034,19 @@ index 7fa3d62e1742a778de5569a3f76f7e0057685b28..4c3fcc5ca6f795296f8353a795af3539
          return null;
      }
 diff --git a/src/apps/chatwoot/services/ChatWootWAHAQueueService.ts b/src/apps/chatwoot/services/ChatWootWAHAQueueService.ts
-index 86c7457eb40ea632b09e5d67cecce03b8cd92b37..f5f9a8471c07800f1093fa9b09e55fceaac0bc20 100644
+index 86c7457..5c2647d 100644
 --- a/src/apps/chatwoot/services/ChatWootWAHAQueueService.ts
 +++ b/src/apps/chatwoot/services/ChatWootWAHAQueueService.ts
-@@ -10,6 +10,7 @@ import { QueueRegistry } from './QueueRegistry';
+@@ -10,6 +10,8 @@ import { QueueRegistry } from './QueueRegistry';
  import { App } from '@waha/apps/app_sdk/dto/app.dto';
  import { ChatWootAppConfig } from '@waha/apps/chatwoot/dto/config.dto';
  import { ChatWootConfigDefaults } from '@waha/apps/chatwoot/di/DIContainer';
++import { C2Y_MESSAGE_READ_ON_DEVICE } from '@waha/core/engines/gows/c2y.deviceread';
 +import { C2Y_VIEW_ONCE_UNAVAILABLE } from '@waha/core/engines/gows/c2y.viewonce';
  
  /**
   * Service for managing ChatWoot queues for WAHA events
-@@ -44,6 +45,16 @@ export class ChatWootWAHAQueueService {
+@@ -44,6 +46,19 @@ export class ChatWootWAHAQueueService {
          return this.queueRegistry.queue(QueueName.WAHA_CALL_ACCEPTED);
        case WAHAEvents.CALL_REJECTED:
          return this.queueRegistry.queue(QueueName.WAHA_CALL_REJECTED);
@@ -10511,11 +11060,14 @@ index 86c7457eb40ea632b09e5d67cecce03b8cd92b37..f5f9a8471c07800f1093fa9b09e55fce
 +        return this.queueRegistry.queue(
 +          QueueName.WAHA_C2Y_VIEW_ONCE_UNAVAILABLE,
 +        );
++      // Autonom.ia #2246: internal event, not a WAHAEvents value
++      case C2Y_MESSAGE_READ_ON_DEVICE as WAHAEvents:
++        return this.queueRegistry.queue(QueueName.WAHA_C2Y_READ_ON_DEVICE);
        default:
          return null;
      }
 diff --git a/src/apps/chatwoot/services/MessageStatusService.ts b/src/apps/chatwoot/services/MessageStatusService.ts
-index b74a9e0f08ee6b6c9c01e65f85e8bd02fe98ec5d..a6c5f504544fc1caa9e54ca242d672735a337dd2 100644
+index b74a9e0..a6c5f50 100644
 --- a/src/apps/chatwoot/services/MessageStatusService.ts
 +++ b/src/apps/chatwoot/services/MessageStatusService.ts
 @@ -35,7 +35,10 @@ export class MessageStatusService {
@@ -10540,16 +11092,17 @@ index b74a9e0f08ee6b6c9c01e65f85e8bd02fe98ec5d..a6c5f504544fc1caa9e54ca242d67273
    }
  
 diff --git a/src/apps/chatwoot/services/QueueManager.ts b/src/apps/chatwoot/services/QueueManager.ts
-index 490f0ba9abc127ca3a0f7868a0c483ce3e7ad331..a3e414a131f4cae8a2e6a9cc973601780f958617 100644
+index 490f0ba..0d7fdf6 100644
 --- a/src/apps/chatwoot/services/QueueManager.ts
 +++ b/src/apps/chatwoot/services/QueueManager.ts
-@@ -32,12 +32,17 @@ export class QueueManager {
+@@ -32,12 +32,18 @@ export class QueueManager {
        [QueueName.WAHA_CALL_RECEIVED]: Managable,
        [QueueName.WAHA_CALL_ACCEPTED]: Managable,
        [QueueName.WAHA_CALL_REJECTED]: Managable,
 +      [QueueName.WAHA_POLL_VOTE]: Managable,
 +      [QueueName.WAHA_EVENT_RESPONSE]: Managable,
 +      [QueueName.WAHA_C2Y_VIEW_ONCE_UNAVAILABLE]: Managable,
++      [QueueName.WAHA_C2Y_READ_ON_DEVICE]: Managable,
        [QueueName.INBOX_MESSAGE_CREATED]: Managable,
        [QueueName.INBOX_MESSAGE_UPDATED]: Managable,
        [QueueName.INBOX_CONVERSATION_CREATED]: Managable,
@@ -10562,10 +11115,10 @@ index 490f0ba9abc127ca3a0f7868a0c483ce3e7ad331..a3e414a131f4cae8a2e6a9cc97360178
    }
  
 diff --git a/src/apps/chatwoot/services/QueueRegistry.ts b/src/apps/chatwoot/services/QueueRegistry.ts
-index fab10c11732d9aa95dec9d199bc15e3f6d32c7f3..f44b599913aeafda1813f67d1b50cb4252d52755 100644
+index fab10c1..35f7122 100644
 --- a/src/apps/chatwoot/services/QueueRegistry.ts
 +++ b/src/apps/chatwoot/services/QueueRegistry.ts
-@@ -52,6 +52,16 @@ export class QueueRegistry {
+@@ -52,6 +52,18 @@ export class QueueRegistry {
      private readonly inboxMessageDeletedQueue: Queue,
      @InjectQueue(QueueName.INBOX_COMMANDS)
      private readonly inboxCommandsQueue: Queue,
@@ -10575,6 +11128,8 @@ index fab10c11732d9aa95dec9d199bc15e3f6d32c7f3..f44b599913aeafda1813f67d1b50cb42
 +    private readonly wahaEventResponseQueue: Queue,
 +    @InjectQueue(QueueName.WAHA_C2Y_VIEW_ONCE_UNAVAILABLE)
 +    private readonly wahaC2yViewOnceUnavailableQueue: Queue,
++    @InjectQueue(QueueName.WAHA_C2Y_READ_ON_DEVICE)
++    private readonly wahaC2yReadOnDeviceQueue: Queue,
 +    @InjectQueue(QueueName.INBOX_C2Y_REACTION)
 +    private readonly inboxC2yReactionQueue: Queue,
 +    @InjectQueue(QueueName.INBOX_C2Y_EDIT)
@@ -10582,7 +11137,7 @@ index fab10c11732d9aa95dec9d199bc15e3f6d32c7f3..f44b599913aeafda1813f67d1b50cb42
    ) {
      // Strictly typed object literal
      this.queues = {
-@@ -77,6 +87,12 @@ export class QueueRegistry {
+@@ -77,6 +89,13 @@ export class QueueRegistry {
          this.inboxConversationStatusChangedQueue,
        [QueueName.INBOX_MESSAGE_DELETED]: this.inboxMessageDeletedQueue,
        [QueueName.INBOX_COMMANDS]: this.inboxCommandsQueue,
@@ -10590,14 +11145,292 @@ index fab10c11732d9aa95dec9d199bc15e3f6d32c7f3..f44b599913aeafda1813f67d1b50cb42
 +      [QueueName.WAHA_EVENT_RESPONSE]: this.wahaEventResponseQueue,
 +      [QueueName.WAHA_C2Y_VIEW_ONCE_UNAVAILABLE]:
 +        this.wahaC2yViewOnceUnavailableQueue,
++      [QueueName.WAHA_C2Y_READ_ON_DEVICE]: this.wahaC2yReadOnDeviceQueue,
 +      [QueueName.INBOX_C2Y_REACTION]: this.inboxC2yReactionQueue,
 +      [QueueName.INBOX_C2Y_EDIT]: this.inboxC2yEditQueue,
      } satisfies Record<QueueName, Queue>;
    }
  
+diff --git a/src/core/engines/gows/c2y.deviceread.test.ts b/src/core/engines/gows/c2y.deviceread.test.ts
+new file mode 100644
+index 0000000..6f34806
+--- /dev/null
++++ b/src/core/engines/gows/c2y.deviceread.test.ts
+@@ -0,0 +1,123 @@
++import {
++  BuildReadOnDevicePayload,
++  C2Y_MESSAGE_READ_ON_DEVICE,
++  DeviceOf,
++  IsReadOnDevice,
++} from '@waha/core/engines/gows/c2y.deviceread';
++import { WAHAEvents } from '@waha/structures/enums.dto';
++
++// events.Receipt as GOWS serializes it (Go field names)
++function receipt(extra: any = {}) {
++  return {
++    Chat: '5511999999999@s.whatsapp.net',
++    Sender: '5511888888888@s.whatsapp.net',
++    IsFromMe: true,
++    IsGroup: false,
++    MessageIDs: ['3A01', '3A02'],
++    Timestamp: '2026-12-03T10:00:00-03:00',
++    Type: 'read',
++    MessageSender: '',
++    ...extra,
++  };
++}
++
++describe('DeviceOf', () => {
++  it.each([
++    ['5511888888888@s.whatsapp.net', '0'],
++    ['5511888888888:0@s.whatsapp.net', '0'],
++    ['5511888888888:42@s.whatsapp.net', '42'],
++    ['123456789:7@lid', '7'],
++    ['123456789@lid', '0'],
++  ])('%s -> %s', (jid, device) => {
++    expect(DeviceOf(jid)).toBe(device);
++  });
++
++  it.each([
++    '',
++    '5511888888888',
++    '@s.whatsapp.net',
++    ':1@s.whatsapp.net',
++    '5511888888888:@s.whatsapp.net',
++    '5511888888888:x@s.whatsapp.net',
++    '5511888888888:-1@s.whatsapp.net',
++    '5511888888888:1.5@s.whatsapp.net',
++    '5511888888888:01@s.whatsapp.net',
++    '5511888888888:1:2@s.whatsapp.net',
++    '5511888888888:1@a@b',
++    null,
++    undefined,
++    { User: '5511888888888', Device: 0 },
++  ])('%p is out of the format', (jid) => {
++    expect(DeviceOf(jid)).toBeNull();
++  });
++});
++
++describe('IsReadOnDevice', () => {
++  it.each(['read', 'read-self', 'played', 'played-self'])(
++    'type %p counts',
++    (type) => {
++      expect(IsReadOnDevice(receipt({ Type: type }))).toBe(true);
++    },
++  );
++
++  it.each([
++    '',
++    'inactive',
++    'active',
++    'sender',
++    'retry',
++    'server-error',
++    'peer_msg',
++    undefined,
++  ])('type %p does not count', (type) => {
++    expect(IsReadOnDevice(receipt({ Type: type }))).toBe(false);
++  });
++
++  it('1:1 chat addressed by lid', () => {
++    expect(
++      IsReadOnDevice(
++        receipt({ Chat: '123456789@lid', Sender: '987654321:3@lid' }),
++      ),
++    ).toBe(true);
++  });
++
++  it.each([
++    ['the contact read my message', { IsFromMe: false }],
++    ['IsFromMe is not a boolean', { IsFromMe: 'true' }],
++    ['group (flag)', { IsGroup: true }],
++    ['group (jid)', { Chat: '120363000000000000@g.us' }],
++    ['status', { Chat: 'status@broadcast' }],
++    ['broadcast list', { Chat: '1700000000@broadcast' }],
++    ['newsletter', { Chat: '120363000000000000@newsletter' }],
++    ['no chat', { Chat: '' }],
++    ['sender out of the format', { Sender: 'x' }],
++    ['no ids', { MessageIDs: [] }],
++    ['ids null', { MessageIDs: null }],
++    ['ids are not text', { MessageIDs: [1, '', null] }],
++  ])('ignores: %s', (_name, extra) => {
++    expect(IsReadOnDevice(receipt(extra))).toBe(false);
++  });
++
++  it.each([null, undefined, {}])('ignores %p', (data) => {
++    expect(IsReadOnDevice(data)).toBe(false);
++  });
++});
++
++describe('BuildReadOnDevicePayload', () => {
++  it('keeps only the ids and the device number, no phone', () => {
++    expect(
++      BuildReadOnDevicePayload(
++        receipt({
++          Sender: '5511888888888:42@s.whatsapp.net',
++          MessageIDs: ['3A01', '', '3A02'],
++        }),
++      ),
++    ).toEqual({ ids: ['3A01', '3A02'], device: '42' });
++  });
++});
++
++describe('internal event name', () => {
++  it('is not a WAHAEvents value, so no webhook (not even "*") gets it', () => {
++    expect(Object.values(WAHAEvents)).not.toContain(C2Y_MESSAGE_READ_ON_DEVICE);
++  });
++});
+diff --git a/src/core/engines/gows/c2y.deviceread.ts b/src/core/engines/gows/c2y.deviceread.ts
+new file mode 100644
+index 0000000..834c4f0
+--- /dev/null
++++ b/src/core/engines/gows/c2y.deviceread.ts
+@@ -0,0 +1,84 @@
++import { isLidUser, isPnUser } from '@waha/core/utils/jids';
++
++/**
++ * Autonom.ia patch, message read on the phone (autonom-ia2/chat#2246)
++ *
++ * When one of my own devices (the phone, WhatsApp Web) reads messages of a
++ * contact, GOWS gets a receipt with IsFromMe=true. With the read receipts
++ * turned off on the phone the type is "read-self", which receiptToMessageAck
++ * drops.
++ *
++ * This internal event carries it to the Chatwoot app. It is NOT a WAHAEvents
++ * value, so webhooks (including '*') never see it, and message.ack stays as
++ * it is.
++ */
++export const C2Y_MESSAGE_READ_ON_DEVICE = 'c2y.message.read_on_device';
++
++const READ_TYPES = ['read', 'read-self', 'played', 'played-self'];
++
++export interface ReadOnDevicePayload {
++  // WhatsApp ids of the messages, as the engine gives them
++  ids: string[];
++  // number of the device that read: "0" is the phone
++  device: string;
++}
++
++/**
++ * <user>[:<device>]@<server>, no device = 0. Null when out of the format.
++ */
++export function DeviceOf(jid: unknown): string | null {
++  if (typeof jid !== 'string') {
++    return null;
++  }
++  const [address, server, ...rest] = jid.split('@');
++  if (!address || !server || rest.length > 0) {
++    return null;
++  }
++  const [user, device, ...others] = address.split(':');
++  if (!user || others.length > 0) {
++    return null;
++  }
++  if (device === undefined) {
++    return '0';
++  }
++  const number = Number(device);
++  if (!Number.isInteger(number) || number < 0 || String(number) !== device) {
++    return null;
++  }
++  return device;
++}
++
++function messageIds(receipt: any): string[] {
++  if (!Array.isArray(receipt?.MessageIDs)) {
++    return [];
++  }
++  return receipt.MessageIDs.filter((id) => typeof id === 'string' && id);
++}
++
++/**
++ * Only 1:1 chats, only when the reader is my own number. Groups, broadcast,
++ * status and newsletters stay as they are.
++ */
++export function IsReadOnDevice(receipt: any): boolean {
++  if (!receipt || receipt.IsFromMe !== true || receipt.IsGroup === true) {
++    return false;
++  }
++  if (!READ_TYPES.includes(receipt.Type)) {
++    return false;
++  }
++  if (!isPnUser(receipt.Chat) && !isLidUser(receipt.Chat)) {
++    return false;
++  }
++  return DeviceOf(receipt.Sender) !== null && messageIds(receipt).length > 0;
++}
++
++/**
++ * The job keeps only the message ids and the device number. Never the chat
++ * nor the sender (phones).
++ */
++export function BuildReadOnDevicePayload(receipt: any): ReadOnDevicePayload {
++  return {
++    ids: messageIds(receipt),
++    device: DeviceOf(receipt.Sender),
++  };
++}
+diff --git a/src/core/engines/gows/c2y.revoke.test.ts b/src/core/engines/gows/c2y.revoke.test.ts
+new file mode 100644
+index 0000000..6b65982
+--- /dev/null
++++ b/src/core/engines/gows/c2y.revoke.test.ts
+@@ -0,0 +1,28 @@
++import { RevokeSender } from '@waha/core/engines/gows/c2y.revoke';
++import { parseMessageIdSerialized } from '@waha/core/utils/ids';
++
++describe('RevokeSender (c2y-rich-8, chat#3421)', () => {
++  const sender = (id: string) => RevokeSender(parseMessageIdSerialized(id));
++
++  it('my own group message from the phone, participant @lid -> empty', () => {
++    expect(sender('true_120363000000000001@g.us_3EB0AA11_111111111111111@lid')).toBe('');
++  });
++
++  it('my own group message sent by the API, participant @c.us -> empty', () => {
++    expect(sender('true_120363000000000001@g.us_3EB0AA12_5500000000000@c.us')).toBe('');
++  });
++
++  it('my own 1:1 message -> empty', () => {
++    expect(sender('true_5500000000000@c.us_3EB0AA13')).toBe('');
++  });
++
++  it('someone else in a group -> the participant, as before', () => {
++    expect(sender('false_120363000000000001@g.us_3EB0AA14_222222222222222@lid')).toBe(
++      '222222222222222@lid',
++    );
++  });
++
++  it('someone else 1:1 -> empty, as before', () => {
++    expect(sender('false_5500000000000@c.us_3EB0AA15')).toBe('');
++  });
++});
+diff --git a/src/core/engines/gows/c2y.revoke.ts b/src/core/engines/gows/c2y.revoke.ts
+new file mode 100644
+index 0000000..c3e09e5
+--- /dev/null
++++ b/src/core/engines/gows/c2y.revoke.ts
+@@ -0,0 +1,18 @@
++/**
++ * Autonom.ia patch c2y-rich-8 (autonom-ia2/chat#3421)
++ *
++ * Sender of a revoke. On 2026.11.1 my own group messages that came from the
++ * phone carry my participant as @lid. GOWS compares the sender with my own
++ * phone number, so my @lid looked like someone else's message (admin revoke)
++ * and the delete failed. My own message goes with an empty sender, as
++ * whatsmeow asks; setReaction already treats fromMe the same way.
++ */
++export function RevokeSender(key: {
++  fromMe?: boolean | null;
++  participant?: string | null;
++}): string {
++  if (key.fromMe) {
++    return '';
++  }
++  return key.participant || '';
++}
 diff --git a/src/core/engines/gows/c2y.viewonce.test.ts b/src/core/engines/gows/c2y.viewonce.test.ts
 new file mode 100644
-index 0000000000000000000000000000000000000000..706cae85ab2b816b4c21b7fb65b2b201899dff4a
+index 0000000..706cae8
 --- /dev/null
 +++ b/src/core/engines/gows/c2y.viewonce.test.ts
 @@ -0,0 +1,119 @@
@@ -10722,7 +11555,7 @@ index 0000000000000000000000000000000000000000..706cae85ab2b816b4c21b7fb65b2b201
 +});
 diff --git a/src/core/engines/gows/c2y.viewonce.ts b/src/core/engines/gows/c2y.viewonce.ts
 new file mode 100644
-index 0000000000000000000000000000000000000000..bd7ac0699e511508fe012f09350737bd4dbe0600
+index 0000000..bd7ac06
 --- /dev/null
 +++ b/src/core/engines/gows/c2y.viewonce.ts
 @@ -0,0 +1,108 @@
@@ -10836,7 +11669,7 @@ index 0000000000000000000000000000000000000000..bd7ac0699e511508fe012f09350737bd
 +}
 diff --git a/src/core/engines/gows/c2y7.failed.test.ts b/src/core/engines/gows/c2y7.failed.test.ts
 new file mode 100644
-index 0000000000000000000000000000000000000000..b83a0ca90683bec9963afab71fc325fb633d7ea7
+index 0000000..b83a0ca
 --- /dev/null
 +++ b/src/core/engines/gows/c2y7.failed.test.ts
 @@ -0,0 +1,164 @@
@@ -11006,7 +11839,7 @@ index 0000000000000000000000000000000000000000..b83a0ca90683bec9963afab71fc325fb
 +});
 diff --git a/src/core/engines/gows/c2y7.failed.ts b/src/core/engines/gows/c2y7.failed.ts
 new file mode 100644
-index 0000000000000000000000000000000000000000..8306ac385732c977013e9bf499ec1750a54a4184
+index 0000000..8306ac3
 --- /dev/null
 +++ b/src/core/engines/gows/c2y7.failed.ts
 @@ -0,0 +1,39 @@
@@ -11050,13 +11883,19 @@ index 0000000000000000000000000000000000000000..8306ac385732c977013e9bf499ec1750
 +  return true;
 +}
 diff --git a/src/core/engines/gows/session.gows.core.ts b/src/core/engines/gows/session.gows.core.ts
-index bc9ec8d191994354e145644eaf0b05a66e47b4bc..21b8febb56a8fd0ffde9c451ab65e0358eff0f0e 100644
+index bc9ec8d..c6f857e 100644
 --- a/src/core/engines/gows/session.gows.core.ts
 +++ b/src/core/engines/gows/session.gows.core.ts
-@@ -226,6 +226,12 @@ import {
+@@ -226,6 +226,18 @@ import {
  import esm from '@waha/vendor/esm';
  import { IsEditedMessage, IsGroupMemberTagMessage } from '@waha/core/utils/pwa';
  import { GoToJSWAProto } from '@waha/core/engines/gows/waproto';
++import { RevokeSender } from '@waha/core/engines/gows/c2y.revoke';
++import {
++  BuildReadOnDevicePayload,
++  C2Y_MESSAGE_READ_ON_DEVICE,
++  IsReadOnDevice,
++} from '@waha/core/engines/gows/c2y.deviceread';
 +import {
 +  BuildViewOnceUnavailablePayload,
 +  C2Y_VIEW_ONCE_UNAVAILABLE,
@@ -11066,7 +11905,7 @@ index bc9ec8d191994354e145644eaf0b05a66e47b4bc..21b8febb56a8fd0ffde9c451ab65e035
  import { extractWALocation } from '@waha/core/engines/waproto/locaiton';
  import { extractVCards } from '@waha/core/engines/waproto/vcards';
  import { TmpDir } from '@waha/utils/tmpdir';
-@@ -511,11 +517,17 @@ export class WhatsappSessionGoWSCore extends WhatsappSession {
+@@ -511,11 +523,17 @@ export class WhatsappSessionGoWSCore extends WhatsappSession {
        this.setStatus(WAHASessionStatus.FAILED, { reason: reason });
      });
      events.on(WhatsMeowEvent.TEMPORARY_BAN, (data) => {
@@ -11084,7 +11923,7 @@ index bc9ec8d191994354e145644eaf0b05a66e47b4bc..21b8febb56a8fd0ffde9c451ab65e035
        const reason = { ...data, event: 'ClientOutdated' };
        this.logger.error(
          reason,
-@@ -524,16 +536,25 @@ export class WhatsappSessionGoWSCore extends WhatsappSession {
+@@ -524,16 +542,25 @@ export class WhatsappSessionGoWSCore extends WhatsappSession {
        this.setStatus(WAHASessionStatus.FAILED, { reason: reason });
      });
      events.on(WhatsMeowEvent.CONNECT_FAILURE, (data) => {
@@ -11110,7 +11949,7 @@ index bc9ec8d191994354e145644eaf0b05a66e47b4bc..21b8febb56a8fd0ffde9c451ab65e035
        const reason = { ...data, event: 'StreamReplaced' };
        this.logger.error(
          reason,
-@@ -662,6 +683,20 @@ export class WhatsappSessionGoWSCore extends WhatsappSession {
+@@ -662,6 +689,20 @@ export class WhatsappSessionGoWSCore extends WhatsappSession {
      this.events2.get(WAHAEvents.MESSAGE).switch(messagesFromOthers$);
      this.events2.get(WAHAEvents.MESSAGE_ANY).switch(messagesFromAll$);
  
@@ -11131,8 +11970,38 @@ index bc9ec8d191994354e145644eaf0b05a66e47b4bc..21b8febb56a8fd0ffde9c451ab65e035
      // Handle revoked messages
      const messagesRevoked$ = messages$.pipe(
        filter((msg) => {
+@@ -748,6 +789,19 @@ export class WhatsappSessionGoWSCore extends WhatsappSession {
+     this.events2.get(WAHAEvents.MESSAGE_ACK_GROUP).switch(messageAckGroups$);
+     this.events2.get(WAHAEvents.MESSAGE_ACK).switch(messageAckContacts$);
+ 
++    // Autonom.ia #2246: messages of a contact (1:1) read on one of my own
++    // devices - internal event for the Chatwoot app only
++    const readOnDevice$ = all$.pipe(
++      onlyEvent(WhatsMeowEvent.RECEIPT),
++      filter((r: any) => this.jids.include(r?.Chat)),
++      filter(IsReadOnDevice),
++      map(BuildReadOnDevicePayload),
++      share(),
++    );
++    this.events2
++      .get(C2Y_MESSAGE_READ_ON_DEVICE as WAHAEvents)
++      .switch(readOnDevice$);
++
+     const messageReactions$ = messages$.pipe(
+       filter((msg) => !!msg?.Message?.reactionMessage),
+       map(this.processMessageReaction.bind(this)),
+@@ -1308,7 +1362,8 @@ export class WhatsappSessionGoWSCore extends WhatsappSession {
+     const message = new messages.RevokeMessageRequest({
+       session: this.session,
+       jid: jid,
+-      sender: key.participant || '',
++      // Autonom.ia c2y-rich-8 (chat#3421): my own message, empty sender
++      sender: RevokeSender(key),
+       messageId: key.id,
+     });
+     const response = await promisify(this.client.RevokeMessage)(message);
 diff --git a/src/main.ts b/src/main.ts
-index 45f2230f836da467df5863f1ccc2657dac81c12f..a1e7c4e958d95145f303442bf443174d4d8b2947 100644
+index 45f2230..a1e7c4e 100644
 --- a/src/main.ts
 +++ b/src/main.ts
 @@ -18,6 +18,8 @@ import { AppModuleCore } from './core/app.module.core';
@@ -11154,17 +12023,17 @@ index 45f2230f836da467df5863f1ccc2657dac81c12f..a1e7c4e958d95145f303442bf443174d
    app.useWebSocketAdapter(new WsAdapter(app));
  
 diff --git a/src/structures/environment.dto.ts b/src/structures/environment.dto.ts
-index 70e5cead3574f0ebf5c4a3cc39b9b8b3e6efd942..b5a1393f7df7f9ab1006617cbc362d61c6766215 100644
+index 70e5cea..c0e422e 100644
 --- a/src/structures/environment.dto.ts
 +++ b/src/structures/environment.dto.ts
-@@ -36,4 +36,44 @@ export class WAHAEnvironment {
+@@ -36,4 +36,47 @@ export class WAHAEnvironment {
    worker: {
      id: string | null;
    };
 +
 +  @ApiProperty({
 +    example: {
-+      patch: 'c2y-rich-7',
++      patch: 'c2y-rich-8',
 +      rich_native: [
 +        'options',
 +        'location',
@@ -11181,10 +12050,11 @@ index 70e5cead3574f0ebf5c4a3cc39b9b8b3e6efd942..b5a1393f7df7f9ab1006617cbc362d61
 +      format: 'c2y-1',
 +      event_response: true,
 +      view_once_notice: true,
++      device_read: true,
 +    },
 +    required: false,
 +    description:
-+      'Autonom.ia build patch (autonom-ia2/chat#1709): native list, location, contact and poll from Chatwoot; list replies, poll votes, calls, reactions, edits and unknown messages to Chatwoot as structured data; reactions and edits from Chatwoot; media as media; preformatted text; native event and event answers; view once notice (media that never reaches a linked device; only in inboxes whose app config has c2yViewOnceNotice: true).',
++      'Autonom.ia build patch (autonom-ia2/chat#1709): native list, location, contact and poll from Chatwoot; list replies, poll votes, calls, reactions, edits and unknown messages to Chatwoot as structured data; reactions and edits from Chatwoot; media as media; preformatted text; native event and event answers; view once notice (media that never reaches a linked device; only in inboxes whose app config has c2yViewOnceNotice: true); messages read on my own devices.',
 +  })
 +  autonomia?: {
 +    patch: string;
@@ -11200,10 +12070,12 @@ index 70e5cead3574f0ebf5c4a3cc39b9b8b3e6efd942..b5a1393f7df7f9ab1006617cbc362d61
 +    // Autonom.ia c2y-rich-4: notice for view once media that never
 +    // reaches a linked device (GOWS)
 +    view_once_notice?: boolean;
++    // Autonom.ia #2246: messages of a contact read on my own devices (GOWS)
++    device_read?: boolean;
 +  };
  }
 diff --git a/src/utils/bull/BaseWorkerHost.ts b/src/utils/bull/BaseWorkerHost.ts
-index 078d5d9661e3d241a5c87df6dfc74727fefcffaf..55d5e0c6641adb04ed1f8ec8e59158b60bd0f2aa 100644
+index 078d5d9..55d5e0c 100644
 --- a/src/utils/bull/BaseWorkerHost.ts
 +++ b/src/utils/bull/BaseWorkerHost.ts
 @@ -1,6 +1,6 @@
@@ -11226,15 +12098,15 @@ index 078d5d9661e3d241a5c87df6dfc74727fefcffaf..55d5e0c6641adb04ed1f8ec8e59158b6
      }
    }
 diff --git a/src/version.ts b/src/version.ts
-index 6af84dd8c17303a5f52d7cec13df89d6560bb480..9a57b65ad64981eb0bd0ddd9778ff99f0dc0d2a2 100644
+index 6af84dd..616c01a 100644
 --- a/src/version.ts
 +++ b/src/version.ts
-@@ -54,6 +54,28 @@ export const VERSION: WAHAEnvironment = {
+@@ -54,6 +54,31 @@ export const VERSION: WAHAEnvironment = {
    browser: getBrowser(),
    platform: getPlatform(),
    worker: getWorker(),
 +  autonomia: {
-+    patch: 'c2y-rich-7',
++    patch: 'c2y-rich-8',
 +    rich_native: [
 +      'options',
 +      'location',
@@ -11254,6 +12126,9 @@ index 6af84dd8c17303a5f52d7cec13df89d6560bb480..9a57b65ad64981eb0bd0ddd9778ff99f
 +    // app config c2yViewOnceNotice (off by default)
 +    // c2y-rich-7: c2y-rich-5 ported to WAHA 2026.11.1, same behaviour (c2y-rich-6 was the 2026.10.1 port)
 +    view_once_notice: true,
++    // Autonom.ia #2246: tells Chatwoot when one of my own devices reads the
++    // messages of a contact (GOWS)
++    device_read: true,
 +  },
  };
  
