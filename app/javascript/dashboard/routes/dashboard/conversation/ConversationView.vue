@@ -84,6 +84,8 @@ export default {
   data() {
     return {
       showSearchModal: false,
+      // #3408: o ?messageId= que a tela já atendeu na conversa aberta.
+      mensagemPedida: null,
     };
   },
   computed: {
@@ -183,15 +185,23 @@ export default {
     setActiveChat() {
       if (this.conversationId) {
         const selectedConversation = this.findConversation();
-        // If conversation doesn't exist or selected conversation is same as the active
-        // conversation, don't set active conversation.
-        if (
-          !selectedConversation ||
-          selectedConversation.id === this.currentChat.id
-        ) {
+        if (!selectedConversation) return;
+        const { messageId } = this.$route.query;
+        // A conversa já está aberta: não abre de novo. #3408: resultado da busca da lista que é desta conversa
+        // (?messageId= novo): a conversa vai até a mensagem.
+        if (selectedConversation.id === this.currentChat.id) {
+          // Sem ?messageId= (tocou na conversa pela lista): o próximo resultado, mesmo repetido, vale de novo.
+          if (!messageId) this.mensagemPedida = null;
+          if (messageId && messageId !== this.mensagemPedida) {
+            this.mensagemPedida = messageId;
+            emitter.emit(BUS_EVENTS.SCROLL_TO_MESSAGE, {
+              messageId,
+              conversationId: selectedConversation.id,
+            });
+          }
           return;
         }
-        const { messageId } = this.$route.query;
+        this.mensagemPedida = messageId;
         this.$store
           .dispatch('setActiveChat', {
             data: selectedConversation,
