@@ -204,6 +204,65 @@ RSpec.describe 'Caixa WAHA bloqueada pelo WhatsApp (#3419)', type: :request do
     expect(Waha::Conexoes::VoltaSozinhaJob).to have_been_enqueued.once
   end
 
+  describe 'falha sem motivo nenhum (#3449)' do
+    before { Redis::Alfred.delete("#{Waha::Conexoes::EstadoDaSessao::SEM_LOGIN}:#{caixa.id}") }
+
+    it 'numa caixa que estava conectada é problema nosso, e a caixa volta sozinha' do
+      motor.mudar!(numero, 'FAILED')
+      evento!('FAILED')
+
+      expect(connection).to include('status' => 'engine_issue', 'qr' => nil)
+      expect(Waha::Conexoes::VoltaSozinhaJob).to have_been_enqueued.with(aberta(caixa).id, 'engine_issue', nil, anything)
+    end
+
+    it 'no pareamento continua o QR Code: a caixa nunca conectou' do
+      nova = caixa_waha(account, numero: '5511900000002', status: 'SCAN_QR_CODE', login: nil)
+      conferir!
+      motor.mudar!('5511900000002', 'FAILED')
+      Waha::Conexoes::EstadoDaSessaoJob.perform_now('5511900000002', 'FAILED', nil, Time.current.to_i)
+
+      expect(aberta(nova).motivo).to be_nil
+      expect(Waha::Conexoes::VoltaSozinhaJob).not_to have_been_enqueued
+    end
+
+    it 'o QR Code venceu sem ser lido, numa caixa que já conectou e perdeu o login: continua o QR Code' do
+      motor.mudar!(numero, 'SCAN_QR_CODE', login: nil)
+      evento!('SCAN_QR_CODE')
+      motor.mudar!(numero, 'FAILED')
+      evento!('FAILED')
+
+      expect(connection).to include('status' => 'failed')
+      expect(Waha::Conexoes::VoltaSozinhaJob).not_to have_been_enqueued
+    end
+
+    it 'depois de um login perdido continua o QR Code, até a caixa voltar com login' do
+      motor.mudar!(numero, 'FAILED', login: nil)
+      evento!('FAILED', { 'event' => 'LoggedOut' })
+      evento!('FAILED')
+      expect(connection).to include('status' => 'failed')
+
+      motor.mudar!(numero, 'SCAN_QR_CODE', login: nil)
+      evento!('SCAN_QR_CODE')
+      motor.ler_qr!(numero, numero)
+      evento!('WORKING')
+      motor.mudar!(numero, 'FAILED')
+      evento!('FAILED')
+      expect(connection).to include('status' => 'engine_issue')
+    end
+
+    it 'se o login tinha acabado mesmo, a sessão religada pede QR Code, e a tela volta a ele' do
+      motor.mudar!(numero, 'FAILED', login: nil)
+      evento!('FAILED')
+      expect(connection).to include('status' => 'engine_issue')
+
+      volta_sozinha!
+      expect(motor.status(numero)).to eq('SCAN_QR_CODE')
+      evento!('SCAN_QR_CODE')
+
+      expect(connection).to include('status' => 'awaiting_scan', 'qr' => "qr-de-#{numero}")
+    end
+  end
+
   it 'depois de uma semana, continua tentando uma vez por dia' do
     motor.falha_ao_religar = true
     bloquear!(segundos: 0)
