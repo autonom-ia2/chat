@@ -857,8 +857,90 @@ index 0000000..b81e39b
 +    expect(queue.addMessageCreatedJob).toHaveBeenCalledTimes(1);
 +  });
 +});
+diff --git a/src/apps/chatwoot/api/chatwoot.webhook.controller.c2y9.test.ts b/src/apps/chatwoot/api/chatwoot.webhook.controller.c2y9.test.ts
+new file mode 100644
+index 0000000..bee4bd8
+--- /dev/null
++++ b/src/apps/chatwoot/api/chatwoot.webhook.controller.c2y9.test.ts
+@@ -0,0 +1,76 @@
++// Autonom.ia c2y-rich-9 (chat#3326): the history requests come signed like the other c2y_* events.
++const findEnabledAppById = jest.fn();
++jest.mock('@waha/apps/app_sdk/storage/AppRepository', () => ({
++  AppRepository: jest.fn().mockImplementation(() => ({
++    findEnabledAppById: findEnabledAppById,
++  })),
++}));
++// The CLI pulls ESM-only Baileys, which jest can not load
++jest.mock('@waha/apps/chatwoot/cli', () => ({ CommandPrefix: 'wa/' }));
++
++import { UnauthorizedException } from '@nestjs/common';
++import { ChatwootWebhookController } from '@waha/apps/chatwoot/api/chatwoot.webhook.controller';
++import { QueueName } from '@waha/apps/chatwoot/consumers/QueueName';
++import { ChatWootQueueService } from '@waha/apps/chatwoot/services/ChatWootQueueService';
++
++function setup(verdict = 'ok') {
++  findEnabledAppById.mockResolvedValue({ id: 'app_1', session: 'hub2you', config: {} });
++  const queues: Record<string, any> = {};
++  const registry: any = {
++    queue: jest.fn((name: string) => {
++      queues[name] = queues[name] || { add: jest.fn().mockResolvedValue(undefined) };
++      return queues[name];
++    }),
++  };
++  const service = new ChatWootQueueService(registry);
++  const manager: any = { store: { getWAHADatabase: () => ({}) } };
++  const controller = new ChatwootWebhookController(service, manager);
++  const verify = jest.fn().mockResolvedValue(verdict);
++  (controller as any).c2ySignature = { verify };
++  return { controller, queues, verify };
++}
++
++const pull = {
++  event: 'c2y_history_pull',
++  import_id: 7,
++  account: { id: 1 },
++  inbox: { id: 2 },
++  run: 1764900000,
++  from: 1,
++  to: 2,
++  groups: false,
++  max_file_bytes: 41943040,
++};
++
++afterEach(() => jest.clearAllMocks());
++
++describe('ChatwootWebhookController - c2y history (c2y-rich-9)', () => {
++  it('a signed pull goes to its own queue', async () => {
++    const { controller, queues, verify } = setup();
++    await controller.webhook('hub2you', 'app_1', pull, { rawBody: Buffer.from('{}'), headers: {} });
++    expect(verify).toHaveBeenCalledTimes(1);
++    expect(queues[QueueName.INBOX_C2Y_HISTORY_PULL].add).toHaveBeenCalledWith('c2y_history_pull', {
++      session: 'hub2you',
++      app: 'app_1',
++      body: pull,
++    });
++  });
++
++  it('a signed forget goes to its own queue', async () => {
++    const { controller, queues } = setup();
++    const forget = { event: 'c2y_history_forget', import_id: 7, account: { id: 1 }, inbox: { id: 2 }, message_ids: [5] };
++    await controller.webhook('hub2you', 'app_1', forget, { rawBody: Buffer.from('{}'), headers: {} });
++    expect(queues[QueueName.INBOX_C2Y_HISTORY_FORGET].add).toHaveBeenCalledWith(
++      'c2y_history_forget',
++      expect.objectContaining({ body: forget }),
++    );
++  });
++
++  it.each([['invalid'], ['no-secret']])('verdict %s: 401 and nothing queued', async (verdict) => {
++    const { controller, queues } = setup(verdict);
++    await expect(
++      controller.webhook('hub2you', 'app_1', pull, { rawBody: Buffer.from('{}'), headers: {} }),
++    ).rejects.toBeInstanceOf(UnauthorizedException);
++    expect(Object.keys(queues)).toEqual([]);
++  });
++});
 diff --git a/src/apps/chatwoot/api/chatwoot.webhook.controller.ts b/src/apps/chatwoot/api/chatwoot.webhook.controller.ts
-index 45720a7..2b64182 100644
+index 45720a7..56f598a 100644
 --- a/src/apps/chatwoot/api/chatwoot.webhook.controller.ts
 +++ b/src/apps/chatwoot/api/chatwoot.webhook.controller.ts
 @@ -1,9 +1,12 @@
@@ -874,12 +956,13 @@ index 45720a7..2b64182 100644
  } from '@nestjs/common';
  import { ApiOperation } from '@nestjs/swagger';
  import { IsCommandsChat } from '@waha/apps/chatwoot/client/ids';
-@@ -14,9 +17,15 @@ import { SessionManager } from '@waha/core/abc/manager.abc';
+@@ -14,9 +17,16 @@ import { SessionManager } from '@waha/core/abc/manager.abc';
  import { AppRepository } from '@waha/apps/app_sdk/storage/AppRepository';
  import { CommandPrefix } from '@waha/apps/chatwoot/cli';
  import { IsExternalEcho } from '@waha/apps/chatwoot/api/webhook.guards';
 +import { IsC2yActionEvent } from '@waha/apps/chatwoot/messages/to/whatsapp/actions';
 +import { C2ySignatureVerifier } from '@waha/apps/chatwoot/api/c2y.signature';
++import { IsC2yHistoryEvent } from '@waha/apps/chatwoot/consumers/inbox/c2y9.events';
  
  @Controller('webhooks/chatwoot/')
  export class ChatwootWebhookController {
@@ -890,7 +973,7 @@ index 45720a7..2b64182 100644
    constructor(
      private readonly chatWootQueueService: ChatWootQueueService,
      private readonly manager: SessionManager,
-@@ -31,11 +40,18 @@ export class ChatwootWebhookController {
+@@ -31,11 +41,19 @@ export class ChatwootWebhookController {
      @Param('session') session: string,
      @Param('id') id: string,
      @Body() body: any,
@@ -902,14 +985,15 @@ index 45720a7..2b64182 100644
  
 +    // Autonom.ia c2y-rich-2: reaction / edit made in chat2you.
 +    // Before the incoming and echo filters: the target can be any message.
-+    if (IsC2yActionEvent(body.event)) {
++    // Autonom.ia c2y-rich-9: history import requests, signed the same way
++    if (IsC2yActionEvent(body.event) || IsC2yHistoryEvent(body.event)) {
 +      return await this.c2yAction(session, id, body, req);
 +    }
 +
      // Ignore all incoming messages
      if (body.message_type == MessageType.INCOMING) {
        return { success: true };
-@@ -117,4 +133,35 @@ export class ChatwootWebhookController {
+@@ -117,4 +135,35 @@ export class ChatwootWebhookController {
          return { success: true };
      }
    }
@@ -970,10 +1054,10 @@ index 0000000..3aa9dea
 +  }
 +}
 diff --git a/src/apps/chatwoot/app.module.ts b/src/apps/chatwoot/app.module.ts
-index f6eef82..d5bba7e 100644
+index f6eef82..a3d5006 100644
 --- a/src/apps/chatwoot/app.module.ts
 +++ b/src/apps/chatwoot/app.module.ts
-@@ -29,6 +29,14 @@ import { WAHASessionStatusConsumer } from './consumers/waha/session.status';
+@@ -29,6 +29,18 @@ import { WAHASessionStatusConsumer } from './consumers/waha/session.status';
  import { WAHACallAcceptedConsumer } from './consumers/waha/call.accepted';
  import { WAHACallReceivedConsumer } from './consumers/waha/call.received';
  import { WAHACallRejectedConsumer } from './consumers/waha/call.rejected';
@@ -985,10 +1069,14 @@ index f6eef82..d5bba7e 100644
 +  ChatWootInboxC2yEditConsumer,
 +  ChatWootInboxC2yReactionConsumer,
 +} from './consumers/inbox/c2y_actions';
++import {
++  ChatWootInboxC2yHistoryForgetConsumer,
++  ChatWootInboxC2yHistoryPullConsumer,
++} from './consumers/inbox/c2y9.consumers';
  import { ChatWootQueueService } from './services/ChatWootQueueService';
  import { ChatWootScheduleService } from './services/ChatWootScheduleService';
  import { ChatWootWAHAQueueService } from './services/ChatWootWAHAQueueService';
-@@ -103,6 +111,22 @@ const IMPORTS = lodash.flatten([
+@@ -103,6 +115,22 @@ const IMPORTS = lodash.flatten([
      name: QueueName.WAHA_CALL_REJECTED,
      defaultJobOptions: merge(ExponentialRetriesJobOptions, JobRemoveOptions),
    }),
@@ -1011,7 +1099,7 @@ index f6eef82..d5bba7e 100644
    RegisterAppQueue({
      name: QueueName.WAHA_SESSION_STATUS,
      defaultJobOptions: merge(ExponentialRetriesJobOptions, JobRemoveOptions),
-@@ -131,6 +155,14 @@ const IMPORTS = lodash.flatten([
+@@ -131,6 +159,23 @@ const IMPORTS = lodash.flatten([
      name: QueueName.INBOX_COMMANDS,
      defaultJobOptions: merge(NoRetriesJobOptions, JobRemoveOptions),
    }),
@@ -1023,19 +1111,30 @@ index f6eef82..d5bba7e 100644
 +    name: QueueName.INBOX_C2Y_EDIT,
 +    defaultJobOptions: merge(ExponentialRetriesJobOptions, JobRemoveOptions),
 +  }),
++  // Autonom.ia c2y-rich-9: the reader retries the panel and sends the end itself
++  RegisterAppQueue({
++    name: QueueName.INBOX_C2Y_HISTORY_PULL,
++    defaultJobOptions: merge(NoRetriesJobOptions, JobRemoveOptions),
++  }),
++  RegisterAppQueue({
++    name: QueueName.INBOX_C2Y_HISTORY_FORGET,
++    defaultJobOptions: merge(ExponentialRetriesJobOptions, JobRemoveOptions),
++  }),
  ]);
  
  const PROVIDERS = [
-@@ -141,6 +173,8 @@ const PROVIDERS = [
+@@ -141,6 +186,10 @@ const PROVIDERS = [
    ChatWootConversationCreatedConsumer,
    ChatWootConversationStatusChangedConsumer,
    ChatWootInboxCommandsConsumer,
 +  ChatWootInboxC2yReactionConsumer,
 +  ChatWootInboxC2yEditConsumer,
++  ChatWootInboxC2yHistoryPullConsumer,
++  ChatWootInboxC2yHistoryForgetConsumer,
    // Tasks
    TaskContactsPullConsumer,
    TaskMessagesPullConsumer,
-@@ -154,6 +188,10 @@ const PROVIDERS = [
+@@ -154,6 +203,10 @@ const PROVIDERS = [
    WAHACallReceivedConsumer,
    WAHACallAcceptedConsumer,
    WAHACallRejectedConsumer,
@@ -1095,7 +1194,7 @@ index d4a8d97..48330a6 100644
      const data: conversation_message_create = {
        content: text,
 diff --git a/src/apps/chatwoot/consumers/QueueName.ts b/src/apps/chatwoot/consumers/QueueName.ts
-index fa8f481..40e3c94 100644
+index fa8f481..ec4fe56 100644
 --- a/src/apps/chatwoot/consumers/QueueName.ts
 +++ b/src/apps/chatwoot/consumers/QueueName.ts
 @@ -24,6 +24,14 @@ export enum QueueName {
@@ -1113,7 +1212,7 @@ index fa8f481..40e3c94 100644
    //
    // ChatWoot Events - Real
    //
-@@ -36,6 +44,11 @@ export enum QueueName {
+@@ -36,6 +44,14 @@ export enum QueueName {
    //
    INBOX_MESSAGE_DELETED = 'chatwoot.inbox | message_deleted',
    INBOX_COMMANDS = 'chatwoot.inbox | commands',
@@ -1122,9 +1221,2414 @@ index fa8f481..40e3c94 100644
 +  //
 +  INBOX_C2Y_REACTION = 'chatwoot.inbox | c2y_message_reaction',
 +  INBOX_C2Y_EDIT = 'chatwoot.inbox | c2y_message_edit',
++  // Autonom.ia c2y-rich-9 - messages of the disconnected period (chat#3326)
++  INBOX_C2Y_HISTORY_PULL = 'chatwoot.inbox | c2y_history_pull',
++  INBOX_C2Y_HISTORY_FORGET = 'chatwoot.inbox | c2y_history_forget',
  }
  
  export enum FlowProducerName {
+diff --git a/src/apps/chatwoot/consumers/inbox/c2y9.builder.test.ts b/src/apps/chatwoot/consumers/inbox/c2y9.builder.test.ts
+new file mode 100644
+index 0000000..6fc54f3
+--- /dev/null
++++ b/src/apps/chatwoot/consumers/inbox/c2y9.builder.test.ts
+@@ -0,0 +1,189 @@
++// Autonom.ia c2y-rich-9 (chat#3326): the history message is built by the live converters, nothing is created.
++// The real helper pulls ESM-only Baileys, which jest can not load
++jest.mock('@waha/apps/chatwoot/waha', () => ({
++  EngineHelper: {
++    ChatID: jest.fn((p: any) => p.from),
++    PhoneNumber: jest.fn(() => null),
++    IsReplyToStatus: jest.fn(() => false),
++    ExtractQuotedMedia: jest.fn(() => null),
++  },
++}));
++jest.mock('@waha/apps/chatwoot/messages/to/chatwoot/ListReply', () => ({
++  ExtractListReply: jest.fn(() => null),
++}));
++
++import { JestLogger } from '@waha/apps/app_sdk/jest/JestLogger';
++import { C2yHistoryMessageBuilder } from '@waha/apps/chatwoot/consumers/inbox/c2y9.history';
++import { ChatWootOutgoingMode } from '@waha/apps/chatwoot/dto/config.dto';
++import { i18n } from '@waha/apps/chatwoot/i18n';
++import { ProtoReader } from '@waha/apps/chatwoot/messages/to/chatwoot/c2y3';
++
++const CUSTOMER = '5511900000010@c.us';
++const GROUP = '120363000000000000@g.us';
++const MEMBER = '5511900000020@c.us';
++// Months ago: the live path would wrap the text with the date
++const OLD = Math.floor(Date.now() / 1000) - 40 * 86_400;
++
++const reader: ProtoReader = {
++  normalize(message: any) {
++    return message?.ephemeralMessage?.message || message;
++  },
++  contentType(message: any) {
++    if (!message) return undefined;
++    return Object.keys(message).find(
++      (k) => k === 'conversation' || k.endsWith('Message'),
++    );
++  },
++};
++
++function setup(mapped: any = null) {
++  const mapping: any = {
++    getChatWootMessage: jest.fn().mockResolvedValue(mapped),
++    map: jest.fn(),
++  };
++  const repo: any = {
++    ConversationByContact: jest.fn(),
++    ConversationById: jest.fn(),
++  };
++  const session: any = {
++    name: 'hub2you',
++    getContact: jest.fn().mockResolvedValue({ name: 'Ana' }),
++    getSessionInfo: jest
++      .fn()
++      .mockResolvedValue({ me: { id: '5511888888888@c.us' } }),
++    getMessageById: jest.fn().mockResolvedValue(null),
++  };
++  const waha: any = {
++    fetch: jest.fn().mockResolvedValue(Buffer.from('bytes')),
++  };
++  const builder = new C2yHistoryMessageBuilder(
++    { id: 'job-1', queueName: 'chatwoot.inbox | c2y_history_pull' } as any,
++    mapping,
++    repo,
++    JestLogger(),
++    { onConversationId: jest.fn(), onMessageType: jest.fn() } as any,
++    session,
++    i18n.locale('en-US'),
++    waha,
++    ChatWootOutgoingMode.PRIVATE_NOTE,
++  );
++  builder.c2yReader = reader;
++  builder.c2yMediaRetry = { enabled: false, waitsMs: [], timeoutMs: 1 };
++  return { builder, mapping, repo, waha };
++}
++
++function text(extra: any = {}) {
++  return {
++    id: `false_${CUSTOMER}_A1`,
++    timestamp: OLD,
++    from: CUSTOMER,
++    fromMe: false,
++    body: 'Oi, tudo bem?',
++    hasMedia: false,
++    _data: { Message: { conversation: 'Oi, tudo bem?' } },
++    ...extra,
++  };
++}
++
++describe('c2y-rich-9: building a history message', () => {
++  it('the text as the live path writes it, without the date wrapper, and nothing is created', async () => {
++    const { builder, repo, mapping } = setup();
++    const built = await builder.build(text() as any, null);
++    expect(built.content).toBe('Oi, tudo bem?');
++    expect(built.files).toEqual([]);
++    expect(Object.keys(built.attributes)).toEqual(['waha_context']);
++    expect(built.quote).toBeNull();
++    expect(repo.ConversationByContact).not.toHaveBeenCalled();
++    expect(mapping.map).not.toHaveBeenCalled();
++  });
++
++  it('our own message has no "sent from" tag', async () => {
++    const { builder } = setup();
++    const built = await builder.build(
++      text({ id: `true_${CUSTOMER}_M1`, fromMe: true, source: 'app' }) as any,
++      null,
++    );
++    expect(built.content).toBe('Oi, tudo bem?');
++  });
++
++  it('a group message keeps the participant line the panel reads', async () => {
++    const { builder } = setup();
++    const built = await builder.build(
++      text({
++        id: `false_${GROUP}_G1_${MEMBER}`,
++        from: GROUP,
++        participant: MEMBER,
++        _data: { participant: MEMBER },
++      }) as any,
++      null,
++    );
++    expect(built.content).toBe(`👥 *Ana (${MEMBER})*\n\nOi, tudo bem?`);
++  });
++
++  it('a media that did not come: only the caption, never the "unsupported" text', async () => {
++    const { builder, waha } = setup();
++    const photo = text({
++      id: `false_${CUSTOMER}_P1`,
++      body: '',
++      hasMedia: true,
++      media: null,
++      _data: { Message: { imageMessage: { mimetype: 'image/jpeg' } } },
++    });
++    const built = await builder.build(photo as any, {
++      kind: 'image',
++      caption: null,
++    });
++    expect(built.content).toBeNull();
++    expect(built.files).toEqual([]);
++    expect(Object.keys(built.attributes)).toEqual(['waha_context']);
++    expect(waha.fetch).not.toHaveBeenCalled();
++  });
++
++  it('a media that came goes as a file with its mimetype and waha_media', async () => {
++    const { builder } = setup();
++    const photo = text({
++      id: `false_${CUSTOMER}_P2`,
++      body: 'foto',
++      hasMedia: true,
++      media: {
++        url: 'http://localhost/api/files/p.jpg',
++        mimetype: 'image/jpeg',
++        filename: 'p.jpg',
++      },
++      _data: {
++        Message: { imageMessage: { mimetype: 'image/jpeg', caption: 'foto' } },
++      },
++    });
++    const built = await builder.build(photo as any, null);
++    expect(built.files).toHaveLength(1);
++    expect(built.files[0]).toEqual({
++      content: Buffer.from('bytes'),
++      filename: 'p.jpg',
++      mimetype: 'image/jpeg',
++    });
++    expect(built.attributes.waha_media).toMatchObject({ kind: 'image' });
++  });
++
++  it('a quote of a message that is in chat2you: its id; of one that is not: the WhatsApp id only', async () => {
++    const quoting = text({
++      id: `false_${CUSTOMER}_Q2`,
++      replyTo: {
++        id: `true_${CUSTOMER}_Q1`,
++        body: 'proposta',
++        participant: null,
++      },
++    });
++    const inPanel = setup({ message_id: 55, conversation_id: 30 });
++    const built = await inPanel.builder.build(quoting as any, null);
++    expect(built.quote).toMatchObject({
++      message_id: 55,
++      body: 'proposta',
++      has_media: false,
++    });
++
++    const missing = setup(null);
++    const other = await missing.builder.build(quoting as any, null);
++    expect(other.quote).toMatchObject({ message_id: null, body: 'proposta' });
++    expect(other.quote?.wa_id).toContain('Q1');
++  });
++});
+diff --git a/src/apps/chatwoot/consumers/inbox/c2y9.consumers.test.ts b/src/apps/chatwoot/consumers/inbox/c2y9.consumers.test.ts
+new file mode 100644
+index 0000000..3bda043
+--- /dev/null
++++ b/src/apps/chatwoot/consumers/inbox/c2y9.consumers.test.ts
+@@ -0,0 +1,144 @@
++// Autonom.ia c2y-rich-9 (chat#3326): the queue side reads the app config, not the defaults
++jest.mock('@waha/apps/chatwoot/waha', () => ({
++  EngineHelper: {
++    ChatID: jest.fn((p: any) => p.from),
++    PhoneNumber: jest.fn(() => null),
++    IsReplyToStatus: jest.fn(() => false),
++    ExtractQuotedMedia: jest.fn(() => null),
++    IterateMessages: jest.fn(),
++  },
++}));
++jest.mock('@waha/apps/chatwoot/messages/to/chatwoot/ListReply', () => ({
++  ExtractListReply: jest.fn(() => null),
++}));
++
++import { AppRepository } from '@waha/apps/app_sdk/storage/AppRepository';
++import { JestLogger } from '@waha/apps/app_sdk/jest/JestLogger';
++import {
++  ChatWootInboxC2yHistoryForgetConsumer,
++  ChatWootInboxC2yHistoryPullConsumer,
++} from '@waha/apps/chatwoot/consumers/inbox/c2y9.consumers';
++import { C2yHistoryPuller } from '@waha/apps/chatwoot/consumers/inbox/c2y9.history';
++import { DIContainer } from '@waha/apps/chatwoot/di/DIContainer';
++import { ChatWootOutgoingMode } from '@waha/apps/chatwoot/dto/config.dto';
++import { i18n } from '@waha/apps/chatwoot/i18n';
++
++const CONFIG = {
++  url: 'http://panel.local/',
++  accountId: 7,
++  accountToken: 'connector-token',
++  inboxId: 21,
++  inboxIdentifier: 'inbox-identifier',
++  locale: 'en-US',
++};
++
++function consumer(Klass: any) {
++  const manager: any = { store: { getWAHADatabase: () => ({}) } };
++  const pino: any = { ...JestLogger() };
++  pino.child = () => pino;
++  pino.isLevelEnabled = () => true;
++  const log: any = { logger: pino };
++  return new Klass(manager, log, {} as any);
++}
++
++function job(body: any) {
++  return {
++    id: 'job-1',
++    queueName: 'chatwoot.inbox | c2y_history_pull',
++    log: jest.fn().mockResolvedValue(undefined),
++    data: { app: 'app-1', session: 'hub2you', body: body },
++  } as any;
++}
++
++const PULL = {
++  event: 'c2y_history_pull',
++  import_id: 3,
++  run: 'r1',
++  account: { id: 7 },
++  inbox: { id: 21 },
++  from: 1_700_000_000,
++  to: 1_700_086_400,
++  groups: false,
++};
++
++let forget: jest.Mock;
++let run: jest.SpyInstance;
++
++beforeEach(() => {
++  jest
++    .spyOn(AppRepository.prototype, 'findEnabledAppById')
++    .mockResolvedValue({ pk: 9, config: CONFIG } as any);
++  forget = jest.fn().mockResolvedValue(2);
++  jest
++    .spyOn(DIContainer.prototype, 'MessageMappingService')
++    .mockReturnValue({ forgetChatwootMessages: forget } as any);
++  jest
++    .spyOn(DIContainer.prototype, 'ContactConversationService')
++    .mockReturnValue({} as any);
++  jest.spyOn(DIContainer.prototype, 'WAHASelf').mockReturnValue({} as any);
++  jest
++    .spyOn(DIContainer.prototype, 'Locale')
++    .mockReturnValue(i18n.locale('en-US'));
++  jest
++    .spyOn(DIContainer.prototype, 'OutgoingMode')
++    .mockReturnValue(ChatWootOutgoingMode.PRIVATE_NOTE);
++  run = jest
++    .spyOn(C2yHistoryPuller.prototype, 'run')
++    .mockResolvedValue({ result: 'done' } as any);
++});
++
++afterEach(() => jest.restoreAllMocks());
++
++describe('c2y-rich-9: the pull consumer', () => {
++  it('talks to chat2you with the url and token of the app', async () => {
++    await consumer(ChatWootInboxC2yHistoryPullConsumer).processJob(job(PULL));
++    expect(run).toHaveBeenCalledTimes(1);
++    const puller: any = run.mock.instances[0];
++    expect(puller.panel.config.url).toBe(CONFIG.url);
++    expect(puller.panel.config.accountToken).toBe(CONFIG.accountToken);
++    expect(run.mock.calls[0][0]).toMatchObject({
++      importId: 3,
++      accountId: 7,
++      inboxId: 21,
++      run: 'r1',
++    });
++  });
++
++  it.each([
++    ['another inbox', { inbox: { id: 22 } }],
++    ['another account', { account: { id: 8 } }],
++    ['no import id', { import_id: null }],
++  ])('ignores a request for %s', async (_name, extra) => {
++    const result = await consumer(
++      ChatWootInboxC2yHistoryPullConsumer,
++    ).processJob(job({ ...PULL, ...extra }));
++    expect(result).toBeNull();
++    expect(run).not.toHaveBeenCalled();
++  });
++});
++
++describe('c2y-rich-9: the forget consumer', () => {
++  const FORGET = {
++    event: 'c2y_history_forget',
++    import_id: 3,
++    account: { id: 7 },
++    inbox: { id: 21 },
++    message_ids: [501, 502],
++  };
++
++  it('forgets the messages of its inbox', async () => {
++    const removed = await consumer(
++      ChatWootInboxC2yHistoryForgetConsumer,
++    ).processJob(job(FORGET));
++    expect(removed).toBe(2);
++    expect(forget).toHaveBeenCalledWith([501, 502]);
++  });
++
++  it('ignores the request of another inbox', async () => {
++    const removed = await consumer(
++      ChatWootInboxC2yHistoryForgetConsumer,
++    ).processJob(job({ ...FORGET, inbox: { id: 22 } }));
++    expect(removed).toBe(0);
++    expect(forget).not.toHaveBeenCalled();
++  });
++});
+diff --git a/src/apps/chatwoot/consumers/inbox/c2y9.consumers.ts b/src/apps/chatwoot/consumers/inbox/c2y9.consumers.ts
+new file mode 100644
+index 0000000..f670cf2
+--- /dev/null
++++ b/src/apps/chatwoot/consumers/inbox/c2y9.consumers.ts
+@@ -0,0 +1,130 @@
++/**
++ * Autonom.ia patch c2y-rich-9 (autonom-ia2/chat#3326)
++ * The queue side of the history import. Both events come signed from
++ * chat2you (ChatwootWebhookController.c2yAction) and carry no conversation.
++ */
++import { Processor } from '@nestjs/bullmq';
++import { AppConsumer } from '@waha/apps/app_sdk/AppConsumer';
++import { JOB_CONCURRENCY } from '@waha/apps/app_sdk/constants';
++import { JobLoggerWrapper } from '@waha/apps/app_sdk/JobLoggerWrapper';
++import { WAHASessionAPI } from '@waha/apps/app_sdk/waha/WAHASelf';
++import {
++  C2yHistoryMessageBuilder,
++  C2yHistoryPuller,
++  MappingOfHistory,
++  ParseForgetIds,
++  ParseHistoryPull,
++} from '@waha/apps/chatwoot/consumers/inbox/c2y9.history';
++import {
++  ChatwootHistoryPanel,
++  EngineHistoryContacts,
++  EngineHistorySource,
++} from '@waha/apps/chatwoot/consumers/inbox/c2y9.engine';
++import { QueueName } from '@waha/apps/chatwoot/consumers/QueueName';
++import { InboxData } from '@waha/apps/chatwoot/consumers/types';
++import { MessageReportInfo } from '@waha/apps/chatwoot/consumers/waha/base';
++import { DIContainer } from '@waha/apps/chatwoot/di/DIContainer';
++import { ChatWootAppConfig } from '@waha/apps/chatwoot/dto/config.dto';
++import { ChatWootAppNotFoundError } from '@waha/apps/chatwoot/errors';
++import { AppRepository } from '@waha/apps/chatwoot/storage';
++import { SessionManager } from '@waha/core/abc/manager.abc';
++import { RMutexService } from '@waha/modules/rmutex/rmutex.service';
++import { Job } from 'bullmq';
++import { PinoLogger } from 'nestjs-pino';
++
++abstract class C2yHistoryConsumer extends AppConsumer {
++  constructor(
++    protected readonly manager: SessionManager,
++    log: PinoLogger,
++    rmutex: RMutexService,
++    name: string,
++  ) {
++    super('ChatWoot', name, log, rmutex);
++  }
++
++  protected async load(
++    job: Job,
++    appId: string,
++  ): Promise<{ container: DIContainer; config: ChatWootAppConfig }> {
++    const knex = this.manager.store.getWAHADatabase();
++    const app = await new AppRepository(knex).findEnabledAppById(appId);
++    if (!app) {
++      throw new ChatWootAppNotFoundError(appId);
++    }
++    const logger = new JobLoggerWrapper(job, this.logger);
++    const config = app.config as ChatWootAppConfig;
++    return { container: new DIContainer(app.pk, config, logger, knex), config };
++  }
++
++  /** The request is for the inbox of this app: chat2you signed it, this is one more check */
++  protected sameInbox(config: ChatWootAppConfig, body: any): boolean {
++    return (
++      Number(body?.inbox?.id) === Number(config.inboxId) &&
++      Number(body?.account?.id) === Number(config.accountId)
++    );
++  }
++}
++
++@Processor(QueueName.INBOX_C2Y_HISTORY_PULL, { concurrency: JOB_CONCURRENCY })
++export class ChatWootInboxC2yHistoryPullConsumer extends C2yHistoryConsumer {
++  constructor(manager: SessionManager, log: PinoLogger, rmutex: RMutexService) {
++    super(manager, log, rmutex, 'ChatWootInboxC2yHistoryPullConsumer');
++  }
++
++  async processJob(job: Job<InboxData>): Promise<any> {
++    const { container, config } = await this.load(job, job.data.app);
++    const logger = container.Logger();
++    const pull = ParseHistoryPull(job.data.body);
++    if (!pull || !this.sameInbox(config, job.data.body)) {
++      logger.warn(
++        `c2y history: request ignored (invalid or for another inbox) app=${job.data.app}`,
++      );
++      return null;
++    }
++    const session = new WAHASessionAPI(job.data.session, container.WAHASelf());
++    const builder = new C2yHistoryMessageBuilder(
++      job,
++      container.MessageMappingService(),
++      container.ContactConversationService(),
++      logger,
++      new MessageReportInfo(),
++      session,
++      container.Locale(),
++      container.WAHASelf(),
++      container.OutgoingMode(),
++    );
++    const puller = new C2yHistoryPuller(
++      new EngineHistorySource(session),
++      new MappingOfHistory(container.MessageMappingService()),
++      builder,
++      new EngineHistoryContacts(session, container.Locale()),
++      new ChatwootHistoryPanel(config),
++      logger,
++    );
++    return await puller.run(pull);
++  }
++}
++
++@Processor(QueueName.INBOX_C2Y_HISTORY_FORGET, { concurrency: JOB_CONCURRENCY })
++export class ChatWootInboxC2yHistoryForgetConsumer extends C2yHistoryConsumer {
++  constructor(manager: SessionManager, log: PinoLogger, rmutex: RMutexService) {
++    super(manager, log, rmutex, 'ChatWootInboxC2yHistoryForgetConsumer');
++  }
++
++  async processJob(job: Job<InboxData>): Promise<any> {
++    const { container, config } = await this.load(job, job.data.app);
++    const logger = container.Logger();
++    const ids = ParseForgetIds(job.data.body);
++    if (ids.length === 0 || !this.sameInbox(config, job.data.body)) {
++      logger.warn(`c2y history: forget ignored app=${job.data.app}`);
++      return 0;
++    }
++    const removed = await container
++      .MessageMappingService()
++      .forgetChatwootMessages(ids);
++    logger.info(
++      `c2y history: forgot ${removed} of ${ids.length} messages import_id=${job.data.body?.import_id}`,
++    );
++    return removed;
++  }
++}
+diff --git a/src/apps/chatwoot/consumers/inbox/c2y9.engine.test.ts b/src/apps/chatwoot/consumers/inbox/c2y9.engine.test.ts
+new file mode 100644
+index 0000000..6d60175
+--- /dev/null
++++ b/src/apps/chatwoot/consumers/inbox/c2y9.engine.test.ts
+@@ -0,0 +1,63 @@
++// Autonom.ia c2y-rich-9 (chat#3326): the contact of a brought message carries the same name the live path gives it.
++jest.mock('@waha/apps/chatwoot/waha', () => ({
++  EngineHelper: { PhoneNumber: jest.fn(() => null) },
++}));
++
++import { EngineHistoryContacts } from '@waha/apps/chatwoot/consumers/inbox/c2y9.engine';
++import { Locale } from '@waha/apps/chatwoot/i18n/locale';
++import { TKey } from '@waha/apps/chatwoot/i18n/templates';
++
++const GROUP = '120363000000000000@g.us';
++const CHAT = '5511900000010@c.us';
++const locale = new Locale({ [TKey.WHATSAPP_CONTACT_GROUP_SUFFIX]: 'grupo' });
++
++function session(over: any = {}) {
++  return {
++    getGroup: jest.fn().mockResolvedValue(null),
++    getContact: jest.fn().mockResolvedValue(null),
++    findLIDByPN: jest.fn().mockResolvedValue(null),
++    findPNByLid: jest.fn().mockResolvedValue(null),
++    getChatPicture: jest.fn().mockResolvedValue(null),
++    ...over,
++  } as any;
++}
++
++describe('c2y-rich-9: the contact of a brought message', () => {
++  it('a group takes "<subject> (group suffix)", like the live path', async () => {
++    const s = session({ getGroup: jest.fn().mockResolvedValue({ subject: 'Equipe de vendas' }) });
++    const contact = await new EngineHistoryContacts(s, locale).of({} as any, GROUP);
++    expect(contact).toEqual({ chat_id: GROUP, jid: null, lid: null, phone_number: null, name: 'Equipe de vendas (grupo)' });
++  });
++
++  it('a group the engine does not know goes without a name, never with its id', async () => {
++    const contact = await new EngineHistoryContacts(session(), locale).of({} as any, GROUP);
++    expect(contact.name).toBeNull();
++  });
++
++  it('a group whose lookup fails goes without a name and does not stop the import', async () => {
++    const s = session({ getGroup: jest.fn().mockRejectedValue(new Error('offline')) });
++    const contact = await new EngineHistoryContacts(s, locale).of({} as any, GROUP);
++    expect(contact.name).toBeNull();
++  });
++
++  it('a person keeps the saved name, then the push name, and never the id', async () => {
++    const saved = session({ getContact: jest.fn().mockResolvedValue({ name: 'Maria', pushName: 'Mari' }) });
++    expect((await new EngineHistoryContacts(saved, locale).of({} as any, CHAT)).name).toBe('Maria');
++    const pushed = session({ getContact: jest.fn().mockResolvedValue({ pushName: 'Mari' }) });
++    expect((await new EngineHistoryContacts(pushed, locale).of({} as any, CHAT)).name).toBe('Mari');
++    const unknown = session();
++    const contact = await new EngineHistoryContacts(unknown, locale).of({} as any, CHAT);
++    expect(contact.name).toBeNull();
++    expect(contact.jid).toBe(CHAT);
++    expect(contact.phone_number).toBe('+5511900000010');
++    expect(unknown.getGroup).not.toHaveBeenCalled();
++  });
++
++  it('asks the engine once per chat', async () => {
++    const s = session({ getGroup: jest.fn().mockResolvedValue({ subject: 'Equipe de vendas' }) });
++    const contacts = new EngineHistoryContacts(s, locale);
++    await contacts.of({} as any, GROUP);
++    await contacts.of({} as any, GROUP);
++    expect(s.getGroup).toHaveBeenCalledTimes(1);
++  });
++});
+diff --git a/src/apps/chatwoot/consumers/inbox/c2y9.engine.ts b/src/apps/chatwoot/consumers/inbox/c2y9.engine.ts
+new file mode 100644
+index 0000000..581bb11
+--- /dev/null
++++ b/src/apps/chatwoot/consumers/inbox/c2y9.engine.ts
+@@ -0,0 +1,185 @@
++/**
++ * Autonom.ia patch c2y-rich-9 (autonom-ia2/chat#3326)
++ * The real pieces of the history import: the engine (GOWS store), the
++ * contact of a chat and the chat2you routes of the connector.
++ */
++import { WAHASessionAPI } from '@waha/apps/app_sdk/waha/WAHASelf';
++import { ArrayPaginator } from '@waha/apps/app_sdk/waha/Paginator';
++import { ContactInfo } from '@waha/apps/chatwoot/client/ContactConversationService';
++import { WhatsAppContactInfo } from '@waha/apps/chatwoot/contacts/WhatsAppContactInfo';
++import { isJidGroup } from '@waha/core/utils/jids';
++import { Locale } from '@waha/apps/chatwoot/i18n/locale';
++import { EngineHelper } from '@waha/apps/chatwoot/waha';
++import {
++  HISTORY_BATCH,
++  HistoryContact,
++  HistoryContacts,
++  HistoryEnd,
++  HistoryFile,
++  HistoryPacket,
++  HistoryPanel,
++  HistoryPull,
++  HistorySource,
++  MEDIA_TIMEOUT_MS,
++  PanelReply,
++} from '@waha/apps/chatwoot/consumers/inbox/c2y9.history';
++import {
++  GetChatMessagesFilter,
++  GetChatMessagesQuery,
++  MessageSortField,
++} from '@waha/structures/chats.dto';
++import { SortOrder } from '@waha/structures/pagination.dto';
++import { WAMessage } from '@waha/structures/responses.dto';
++import { WAHASessionStatus } from '@waha/structures/enums.dto';
++
++/** chat2you answers one message in a few seconds (15 s on its web server) */
++const PANEL_TIMEOUT_MS = 60_000;
++
++export class EngineHistorySource implements HistorySource {
++  constructor(private session: WAHASessionAPI) {}
++
++  messages(pull: HistoryPull): AsyncIterable<WAMessage> {
++    const filters: GetChatMessagesFilter = {
++      // From the resume point on: what came before was already delivered
++      'filter.timestamp.gte': Math.max(pull.from, pull.after?.at ?? 0),
++      'filter.timestamp.lte': pull.to,
++    };
++    const query: GetChatMessagesQuery = {
++      limit: HISTORY_BATCH,
++      offset: 0,
++      downloadMedia: false,
++      sortBy: MessageSortField.TIMESTAMP,
++      sortOrder: SortOrder.ASC,
++    };
++    const paginator = new ArrayPaginator<WAMessage>();
++    const messages = paginator.iterate((processed: number) => {
++      query.offset = processed;
++      return this.session.getMessages('all', query, filters);
++    });
++    return EngineHelper.IterateMessages(messages);
++  }
++
++  async withMedia(message: WAMessage): Promise<WAMessage | null> {
++    try {
++      return await this.session.getMessageById('all', message.id, true, {
++        signal: AbortSignal.timeout(MEDIA_TIMEOUT_MS),
++      });
++    } catch (err) {
++      return null;
++    }
++  }
++
++  async connected(): Promise<boolean> {
++    const info: any = await this.session.getSessionInfo();
++    return info?.status === WAHASessionStatus.WORKING;
++  }
++
++  chatId(message: WAMessage): string {
++    return EngineHelper.ChatID(message);
++  }
++}
++
++/** The same names the live connector writes on the contact; one lookup per chat */
++export class EngineHistoryContacts implements HistoryContacts {
++  private known = new Map<string, HistoryContact>();
++
++  constructor(private session: WAHASessionAPI, private locale: Locale) {}
++
++  async of(message: WAMessage, chatId: string): Promise<HistoryContact> {
++    const known = this.known.get(chatId);
++    if (known) {
++      return known;
++    }
++    const info = WhatsAppContactInfo(
++      this.session,
++      chatId,
++      this.locale,
++      EngineHelper.PhoneNumber(message as any),
++    );
++    const read = async <T>(fn: () => Promise<T>): Promise<T | null> =>
++      await fn().catch(() => null);
++    const contact: HistoryContact = {
++      chat_id: info.ChatId(),
++      jid: await read(() => info.JidId()),
++      lid: await read(() => info.LidId()),
++      phone_number: await read(() => info.PhoneNumberE164()),
++      name: isJidGroup(chatId)
++        ? await this.groupName(info, chatId)
++        : (await read(() => info.SavedName())) ||
++          (await read(() => info.PushName())),
++    };
++    this.known.set(chatId, contact);
++    return contact;
++  }
++
++  /** The same name the live path gives a group: "<subject> (<group suffix>)"; null when the group is unknown */
++  private async groupName(info: ContactInfo, chatId: string): Promise<string | null> {
++    const created = await info.PublicContactCreate().catch(() => null);
++    const name = created?.name || null;
++    return name === chatId ? null : name;
++  }
++}
++
++export interface PanelConfig {
++  url: string;
++  accountToken: string;
++}
++
++/** POST .../waha_inboxes/:inbox/trazidas/:import/{mensagens,fim} with the connector token */
++export class ChatwootHistoryPanel implements HistoryPanel {
++  constructor(
++    private config: PanelConfig,
++    private http: (url: string, init: any) => Promise<any> = (url, init) =>
++      (globalThis as any).fetch(url, init),
++  ) {}
++
++  private base(pull: HistoryPull): string {
++    let url = this.config.url;
++    while (url.endsWith('/')) {
++      url = url.slice(0, -1);
++    }
++    return `${url}/api/v1/accounts/${pull.accountId}/waha_inboxes/${pull.inboxId}/trazidas/${pull.importId}`;
++  }
++
++  async deliver(
++    pull: HistoryPull,
++    packet: HistoryPacket,
++    files: HistoryFile[],
++  ): Promise<PanelReply> {
++    const G = globalThis as any;
++    const form = new G.FormData();
++    form.append('run', pull.run);
++    // The whole message in one field: chat2you hides every "content" param from its log
++    form.append('message_content', JSON.stringify(packet));
++    for (const file of files) {
++      const blob = new G.Blob([file.content], {
++        type: file.mimetype || 'application/octet-stream',
++      });
++      form.append('attachments[]', blob, file.filename);
++    }
++    return await this.post(`${this.base(pull)}/mensagens`, form, {});
++  }
++
++  async finish(pull: HistoryPull, end: HistoryEnd): Promise<PanelReply> {
++    const body = JSON.stringify({ run: pull.run, ...end });
++    return await this.post(`${this.base(pull)}/fim`, body, {
++      'Content-Type': 'application/json',
++    });
++  }
++
++  private async post(url: string, body: any, headers: Record<string, string>) {
++    const response = await this.http(url, {
++      method: 'POST',
++      body: body,
++      headers: { api_access_token: this.config.accountToken, ...headers },
++      signal: AbortSignal.timeout(PANEL_TIMEOUT_MS),
++    });
++    let json: any = null;
++    try {
++      json = await response.json();
++    } catch (err) {
++      json = null;
++    }
++    return { status: response.status, body: json };
++  }
++}
+diff --git a/src/apps/chatwoot/consumers/inbox/c2y9.events.ts b/src/apps/chatwoot/consumers/inbox/c2y9.events.ts
+new file mode 100644
+index 0000000..ba08b13
+--- /dev/null
++++ b/src/apps/chatwoot/consumers/inbox/c2y9.events.ts
+@@ -0,0 +1,16 @@
++/**
++ * Autonom.ia patch c2y-rich-9 (autonom-ia2/chat#3326)
++ * The two requests chat2you posts to the inbox webhook for the history
++ * import. A connector without the patch ignores them (unknown event).
++ *
++ *   {event:'c2y_history_pull', import_id, account:{id}, inbox:{id}, run, from, to, groups, after:{at,id}?, max_file_bytes}
++ *   {event:'c2y_history_forget', import_id, account:{id}, inbox:{id}, message_ids:[...]}
++ */
++export enum C2yHistoryEvent {
++  PULL = 'c2y_history_pull',
++  FORGET = 'c2y_history_forget',
++}
++
++export function IsC2yHistoryEvent(event: unknown): boolean {
++  return event === C2yHistoryEvent.PULL || event === C2yHistoryEvent.FORGET;
++}
+diff --git a/src/apps/chatwoot/consumers/inbox/c2y9.history.test.ts b/src/apps/chatwoot/consumers/inbox/c2y9.history.test.ts
+new file mode 100644
+index 0000000..349411e
+--- /dev/null
++++ b/src/apps/chatwoot/consumers/inbox/c2y9.history.test.ts
+@@ -0,0 +1,906 @@
++// Autonom.ia c2y-rich-9 (chat#3326): the reader of the disconnected period, with a fake engine and a fake chat2you.
++jest.mock('@waha/apps/chatwoot/waha', () => ({
++  EngineHelper: {
++    ChatID: jest.fn((p: any) => p.from),
++    PhoneNumber: jest.fn(() => null),
++    IsReplyToStatus: jest.fn(() => false),
++    ExtractQuotedMedia: jest.fn(() => null),
++    IterateMessages: jest.fn((m: any) => m),
++  },
++}));
++
++import { JestLogger } from '@waha/apps/app_sdk/jest/JestLogger';
++import {
++  AckStatus,
++  BuiltMessage,
++  ByTimestampAndId,
++  C2yHistoryPuller,
++  HistoryChatAllowed,
++  HistoryPacket,
++  HistoryPull,
++  IsAfterPoint,
++  IsC2yHistoryEvent,
++  MappingOfHistory,
++  ParseForgetIds,
++  ParseHistoryPull,
++  QuoteOf,
++  RETRY_BUDGET_MS,
++  WaitOf,
++} from '@waha/apps/chatwoot/consumers/inbox/c2y9.history';
++import { ChatwootHistoryPanel } from '@waha/apps/chatwoot/consumers/inbox/c2y9.engine';
++
++const CHAT = '5511900000010@c.us';
++const LID_CHAT = '123456789012345@lid';
++const GROUP = '120363000000000000@g.us';
++const MEMBER = '5511900000020@c.us';
++const FROM = 1_764_000_000;
++const TO = FROM + 86_400;
++
++function pull(extra: Partial<HistoryPull> = {}): HistoryPull {
++  return {
++    importId: 7,
++    accountId: 1,
++    inboxId: 2,
++    run: '1764900000',
++    from: FROM,
++    to: TO,
++    groups: false,
++    after: null,
++    maxFileBytes: 40 * 1024 * 1024,
++    ...extra,
++  };
++}
++
++function msg(code: string, at: number, extra: any = {}) {
++  const chat = extra.from || CHAT;
++  const fromMe = extra.fromMe === true;
++  const participant = chat.endsWith('@g.us')
++    ? `_${extra.participant || MEMBER}`
++    : '';
++  return {
++    id: `${fromMe}_${chat}_${code}${participant}`,
++    timestamp: at,
++    from: chat,
++    fromMe: fromMe,
++    body: `texto ${code}`,
++    hasMedia: false,
++    ack: 1,
++    _data: {},
++    ...extra,
++  };
++}
++
++function created(id: number, extra: any = {}) {
++  return {
++    status: 200,
++    body: {
++      resultado: 'criada',
++      message_id: id,
++      conversation_id: 30,
++      created_at: FROM,
++      continuar: true,
++      esperar_ms: 100,
++      ...extra,
++    },
++  };
++}
++
++function setup(messages: any[], opts: any = {}) {
++  const delivered: { packet: HistoryPacket; files: any[] }[] = [];
++  const ends: any[] = [];
++  const sleeps: number[] = [];
++  const mapped = new Set<string>(opts.mapped || []);
++  const saved: any[] = [];
++  let next = 1000;
++  const source = {
++    read: 0,
++    async *messages() {
++      for (const m of messages) {
++        if (opts.breakAt !== undefined && source.read === opts.breakAt) {
++          throw new Error('engine down');
++        }
++        source.read += 1;
++        yield m;
++      }
++    },
++    withMedia: jest.fn(async (m: any) => (opts.media ? opts.media(m) : null)),
++    connected: jest.fn(async () => opts.connected ?? true),
++    chatId: (m: any) => m.from,
++  };
++  const mapping = {
++    mapped: jest.fn(async (m: any) => mapped.has(m.id)),
++    save: jest.fn(async (m: any, c: any) => {
++      saved.push({ id: m.id, ...c });
++      mapped.add(m.id);
++    }),
++  };
++  const builder = {
++    build: jest.fn(
++      async (p: any, missing: any): Promise<BuiltMessage> =>
++        opts.build
++          ? opts.build(p, missing)
++          : {
++              content: missing ? p.body || null : p.body,
++              files: p.media?.url
++                ? [
++                    {
++                      content: Buffer.alloc(p.media.size || 10),
++                      filename: 'a.jpg',
++                      mimetype: 'image/jpeg',
++                    },
++                  ]
++                : [],
++              attributes: p.media?.url ? { waha_media: { kind: 'image' } } : {},
++              quote: null,
++            },
++    ),
++  };
++  const contacts = {
++    of: jest.fn(async (_m: any, chatId: string) => ({ chat_id: chatId })),
++  };
++  const replies: any[] = opts.replies ? [...opts.replies] : [];
++  const panel = {
++    deliver: jest.fn(async (_p: any, packet: HistoryPacket, files: any[]) => {
++      const reply = replies.length ? replies.shift() : created(next++);
++      if (reply instanceof Error) {
++        throw reply;
++      }
++      if (reply.status < 300) {
++        delivered.push({ packet, files });
++      }
++      return typeof reply === 'function' ? reply(packet) : reply;
++    }),
++    finish: jest.fn(async (_p: any, end: any) => {
++      ends.push(end);
++      return { status: 200, body: null };
++    }),
++  };
++  const puller = new C2yHistoryPuller(
++    source as any,
++    mapping as any,
++    builder as any,
++    contacts as any,
++    panel as any,
++    JestLogger(),
++  );
++  puller.sleep = async (ms) => {
++    sleeps.push(ms);
++  };
++  return {
++    puller,
++    delivered,
++    ends,
++    sleeps,
++    saved,
++    mapping,
++    panel,
++    source,
++    builder,
++  };
++}
++
++describe('c2y-rich-9: requests from chat2you', () => {
++  it('knows its two events', () => {
++    expect(IsC2yHistoryEvent('c2y_history_pull')).toBe(true);
++    expect(IsC2yHistoryEvent('c2y_history_forget')).toBe(true);
++    expect(IsC2yHistoryEvent('c2y_message_edit')).toBe(false);
++  });
++
++  it('reads the pull exactly as Waha::Trazidas::Entrega sends it', () => {
++    const body = {
++      event: 'c2y_history_pull',
++      import_id: 7,
++      account: { id: 1 },
++      inbox: { id: 2 },
++      run: 1764900000,
++      from: FROM,
++      to: TO,
++      groups: true,
++      after: { at: FROM + 10, id: `true_${CHAT}_A1` },
++      max_file_bytes: 41943040,
++    };
++    expect(ParseHistoryPull(body)).toEqual(
++      pull({
++        groups: true,
++        after: { at: FROM + 10, id: `true_${CHAT}_A1` },
++        maxFileBytes: 41943040,
++      }),
++    );
++    expect(ParseHistoryPull({ ...body, after: null })?.after).toBeNull();
++    expect(ParseHistoryPull({ ...body, groups: 'yes' })?.groups).toBe(false);
++    expect(
++      ParseHistoryPull({ ...body, max_file_bytes: 10 ** 12 })?.maxFileBytes,
++    ).toBe(41943040);
++  });
++
++  it('refuses a pull it can not use', () => {
++    const ok = {
++      import_id: 7,
++      account: { id: 1 },
++      inbox: { id: 2 },
++      run: 1,
++      from: FROM,
++      to: TO,
++    };
++    expect(ParseHistoryPull(ok)).not.toBeNull();
++    for (const bad of [
++      { ...ok, import_id: undefined },
++      { ...ok, inbox: {} },
++      { ...ok, from: 'ontem' },
++      { ...ok, to: FROM - 1 },
++      { ...ok, run: undefined },
++    ]) {
++      expect(ParseHistoryPull(bad)).toBeNull();
++    }
++  });
++
++  it('forget takes only positive integer ids, once each', () => {
++    expect(
++      ParseForgetIds({ message_ids: [5, '6', 5, -1, 'x', null, 7.5] }),
++    ).toEqual([5, 6]);
++    expect(ParseForgetIds({})).toEqual([]);
++  });
++});
++
++describe('c2y-rich-9: pure rules', () => {
++  it('after the resume point: later second, or same second with a greater id', () => {
++    const after = { at: 100, id: 'true_x_B' };
++    expect(IsAfterPoint(null, 1, 'a')).toBe(true);
++    expect(IsAfterPoint(after, 99, 'true_x_Z')).toBe(false);
++    expect(IsAfterPoint(after, 100, 'true_x_A')).toBe(false);
++    expect(IsAfterPoint(after, 100, 'true_x_B')).toBe(false);
++    expect(IsAfterPoint(after, 100, 'true_x_C')).toBe(true);
++    expect(IsAfterPoint(after, 101, 'true_x_A')).toBe(true);
++  });
++
++  it('status, broadcast lists and channels never; groups only when asked', () => {
++    expect(HistoryChatAllowed(CHAT, false)).toBe(true);
++    expect(HistoryChatAllowed(LID_CHAT, false)).toBe(true);
++    expect(HistoryChatAllowed(GROUP, false)).toBe(false);
++    expect(HistoryChatAllowed(GROUP, true)).toBe(true);
++    expect(HistoryChatAllowed('status@broadcast', true)).toBe(false);
++    expect(HistoryChatAllowed('1234@broadcast', true)).toBe(false);
++    expect(HistoryChatAllowed('1203@newsletter', true)).toBe(false);
++    expect(HistoryChatAllowed('', true)).toBe(false);
++  });
++
++  it('inside one second the messages go out in id order', async () => {
++    async function* gen() {
++      yield { id: 'C', timestamp: 1 };
++      yield { id: 'A', timestamp: 1 };
++      yield { id: 'B', timestamp: 2 };
++      yield { id: 'Z', timestamp: 3 };
++      yield { id: 'Y', timestamp: 3 };
++    }
++    const out: string[] = [];
++    for await (const m of ByTimestampAndId(gen())) {
++      out.push(m.id);
++    }
++    expect(out).toEqual(['A', 'C', 'B', 'Y', 'Z']);
++  });
++
++  it('our own message status follows the ack', () => {
++    expect(AckStatus(4)).toBe('read');
++    expect(AckStatus(3)).toBe('read');
++    expect(AckStatus(2)).toBe('delivered');
++    expect(AckStatus(1)).toBe('sent');
++    expect(AckStatus(undefined)).toBe('sent');
++  });
++
++  it('the pause chat2you asks for, kept between 100 ms and 60 s', () => {
++    expect(WaitOf(250)).toBe(250);
++    expect(WaitOf(undefined)).toBe(100);
++    expect(WaitOf(1)).toBe(100);
++    expect(WaitOf(10 ** 9)).toBe(60_000);
++  });
++
++  it('the quote: the chat2you message when mapped, the WhatsApp id always', () => {
++    const quote = {
++      wa_id: 'Q1',
++      participant: null,
++      from_me: null,
++      body: 'oi',
++      has_media: false,
++      chatwoot_message_id: null,
++    };
++    expect(QuoteOf(quote, 55)).toEqual({
++      message_id: 55,
++      wa_id: 'Q1',
++      body: 'oi',
++      from_me: null,
++      has_media: false,
++    });
++    expect(QuoteOf(quote, undefined)).toEqual({
++      message_id: null,
++      wa_id: 'Q1',
++      body: 'oi',
++      from_me: null,
++      has_media: false,
++    });
++    expect(QuoteOf(null, 55)).toBeNull();
++  });
++});
++
++describe('c2y-rich-9: reading and delivering the period', () => {
++  it('delivers in order, one at a time, waiting what chat2you asks, and ends done', async () => {
++    const { puller, delivered, ends, sleeps, saved } = setup(
++      [msg('A1', FROM + 1), msg('A2', FROM + 2), msg('A3', FROM + 3)],
++      {
++        replies: [
++          created(1, { esperar_ms: 300 }),
++          created(2),
++          created(3, { esperar_ms: 5000 }),
++        ],
++      },
++    );
++    const summary = await puller.run(pull());
++    expect(delivered.map((d) => d.packet.id)).toEqual([
++      `false_${CHAT}_A1`,
++      `false_${CHAT}_A2`,
++      `false_${CHAT}_A3`,
++    ]);
++    expect(delivered[0].packet).toEqual({
++      id: `false_${CHAT}_A1`,
++      sent_at: FROM + 1,
++      from_me: false,
++      status: 'sent',
++      content: 'texto A1',
++      contact: { chat_id: CHAT },
++      content_attributes: {},
++    });
++    expect(sleeps).toEqual([300, 100, 5000]);
++    expect(ends).toEqual([{ result: 'done', failed: 0, already_there: 0 }]);
++    expect(saved.map((s) => s.message_id)).toEqual([1, 2, 3]);
++    expect(summary).toMatchObject({
++      result: 'done',
++      delivered: 3,
++      finished: true,
++    });
++  });
++
++  it('point 1: what this connector already put in chat2you (live, @lid chat) is counted, never sent again', async () => {
++    const live = msg('L1', FROM + 1, { from: LID_CHAT });
++    const { puller, delivered, ends } = setup(
++      [live, msg('L2', FROM + 2, { from: LID_CHAT })],
++      {
++        mapped: [live.id],
++      },
++    );
++    await puller.run(pull());
++    expect(delivered.map((d) => d.packet.id)).toEqual([`false_${LID_CHAT}_L2`]);
++    expect(delivered[0].packet.contact.chat_id).toBe(LID_CHAT);
++    expect(ends[0]).toEqual({ result: 'done', failed: 0, already_there: 1 });
++  });
++
++  it('point 1: "ja_existia" in chat2you is mapped here, so receipt, reaction and delete find it', async () => {
++    const { puller, saved } = setup([msg('E1', FROM + 1)], {
++      replies: [
++        {
++          status: 200,
++          body: {
++            resultado: 'ja_existia',
++            message_id: 77,
++            conversation_id: 31,
++            created_at: FROM - 5,
++            continuar: true,
++          },
++        },
++      ],
++    });
++    await puller.run(pull());
++    expect(saved).toEqual([
++      {
++        id: `false_${CHAT}_E1`,
++        message_id: 77,
++        conversation_id: 31,
++        created_at: FROM - 5,
++      },
++    ]);
++  });
++
++  it('a refused message ("recusada") is not mapped and the reading goes on', async () => {
++    const { puller, saved, delivered } = setup(
++      [msg('R1', FROM + 1), msg('R2', FROM + 2)],
++      {
++        replies: [
++          {
++            status: 200,
++            body: { resultado: 'recusada', motivo: 'vazia', continuar: true },
++          },
++        ],
++      },
++    );
++    await puller.run(pull());
++    expect(saved.map((s) => s.message_id)).toEqual([1000]);
++    expect(delivered).toHaveLength(2);
++  });
++
++  it('point 2: our own message (from_me, read) and a group message with its participant', async () => {
++    const own = msg('M1', FROM + 1, { fromMe: true, ack: 3 });
++    const group = msg('G1', FROM + 2, { from: GROUP });
++    const { puller, delivered } = setup([own, group]);
++    await puller.run(pull({ groups: true }));
++    expect(delivered[0].packet).toMatchObject({
++      id: `true_${CHAT}_M1`,
++      from_me: true,
++      status: 'read',
++    });
++    expect(delivered[1].packet).toMatchObject({
++      id: `false_${GROUP}_G1_${MEMBER}`,
++      from_me: false,
++    });
++    expect(delivered[1].packet.contact.chat_id).toBe(GROUP);
++  });
++
++  it('groups stay out when not asked; status, broadcast, channel and group status always out', async () => {
++    const { puller, delivered, ends } = setup([
++      msg('G1', FROM + 1, { from: GROUP }),
++      msg('S1', FROM + 2, { from: 'status@broadcast' }),
++      msg('N1', FROM + 3, { from: '1203@newsletter' }),
++      msg('B1', FROM + 4, { from: '99@broadcast' }),
++      msg('C1', FROM + 5),
++    ]);
++    await puller.run(pull());
++    expect(delivered.map((d) => d.packet.id)).toEqual([`false_${CHAT}_C1`]);
++    expect(ends[0]).toEqual({ result: 'done', failed: 0, already_there: 0 });
++
++    const status = msg('GS', FROM + 1, { from: GROUP, isGroupStatus: true });
++    const second = setup([status]);
++    await second.puller.run(pull({ groups: true }));
++    expect(second.delivered).toHaveLength(0);
++  });
++
++  it('messages outside the period are never sent', async () => {
++    const { puller, delivered } = setup([
++      msg('O1', FROM - 1),
++      msg('I1', FROM),
++      msg('I2', TO),
++      msg('O2', TO + 1),
++    ]);
++    await puller.run(pull());
++    expect(delivered.map((d) => d.packet.id)).toEqual([
++      `false_${CHAT}_I1`,
++      `false_${CHAT}_I2`,
++    ]);
++  });
++
++  it('point 3: an old media whose link expired goes as media_missing, without the file, and the queue goes on', async () => {
++    const photo = msg('P1', FROM + 1, {
++      hasMedia: true,
++      body: 'foto do carro',
++      media: null,
++    });
++    const { puller, delivered, ends, source } = setup(
++      [photo, msg('P2', FROM + 2)],
++      {
++        media: (m: any) => ({
++          ...m,
++          media: { url: null, mimetype: 'image/jpeg', error: 'expired' },
++        }),
++      },
++    );
++    await puller.run(pull());
++    expect(source.withMedia).toHaveBeenCalledTimes(1);
++    expect(delivered[0].files).toEqual([]);
++    expect(delivered[0].packet.media_missing).toEqual({
++      kind: 'image',
++      caption: 'foto do carro',
++    });
++    expect(delivered[0].packet.content).toBe('foto do carro');
++    expect(delivered[1].packet.id).toBe(`false_${CHAT}_P2`);
++    expect(ends[0].failed).toBe(0);
++  });
++
++  it('point 3: the download that did not come in time (null) is media_missing too', async () => {
++    const voice = msg('V1', FROM + 1, {
++      hasMedia: true,
++      body: '',
++      media: null,
++    });
++    const { puller, delivered } = setup([voice]);
++    await puller.run(pull());
++    expect(delivered[0].packet.media_missing).toEqual({
++      kind: 'document',
++      caption: null,
++    });
++    expect(delivered[0].packet.content).toBeNull();
++  });
++
++  it('point 3: the file is there but the converter could not fetch it: the message goes without it', async () => {
++    const doc = msg('D1', FROM + 1, { hasMedia: true, body: 'contrato' });
++    const { puller, delivered, builder } = setup([doc], {
++      media: (m: any) => ({
++        ...m,
++        media: { url: 'http://waha/files/x.pdf', mimetype: 'application/pdf' },
++      }),
++      build: async (p: any, missing: any) => {
++        if (!missing) {
++          throw new Error('fetch failed');
++        }
++        return { content: p.body, files: [], attributes: {}, quote: null };
++      },
++    });
++    await puller.run(pull());
++    expect(builder.build).toHaveBeenCalledTimes(2);
++    expect(delivered[0].packet.media_missing).toEqual({
++      kind: 'document',
++      caption: 'contrato',
++    });
++  });
++
++  it('a file bigger than max_file_bytes does not go up: media_missing, and waha_media leaves', async () => {
++    const big = msg('F1', FROM + 1, { hasMedia: true, body: 'video' });
++    const { puller, delivered } = setup([big], {
++      media: (m: any) => ({
++        ...m,
++        media: {
++          url: 'http://waha/files/v.mp4',
++          mimetype: 'video/mp4',
++          size: 2000,
++        },
++      }),
++    });
++    await puller.run(pull({ maxFileBytes: 1000 }));
++    expect(delivered[0].files).toEqual([]);
++    expect(delivered[0].packet.media_missing).toEqual({
++      kind: 'video',
++      caption: 'video',
++    });
++    expect(delivered[0].packet.content_attributes).toEqual({});
++  });
++
++  it('a media that came goes as a file, with waha_media', async () => {
++    const photo = msg('P1', FROM + 1, { hasMedia: true, body: 'foto' });
++    const { puller, delivered } = setup([photo], {
++      media: (m: any) => ({
++        ...m,
++        media: { url: 'http://waha/files/p.jpg', mimetype: 'image/jpeg' },
++      }),
++    });
++    await puller.run(pull());
++    expect(delivered[0].files).toHaveLength(1);
++    expect(delivered[0].packet.media_missing).toBeUndefined();
++    expect(delivered[0].packet.content_attributes).toEqual({
++      waha_media: { kind: 'image' },
++    });
++  });
++
++  it('point 4: the quote goes to chat2you as the builder found it', async () => {
++    const quoting = msg('Q2', FROM + 2);
++    const { puller, delivered } = setup([quoting], {
++      build: async (p: any) => ({
++        content: p.body,
++        files: [],
++        attributes: {},
++        quote: {
++          message_id: 55,
++          wa_id: 'Q1',
++          body: 'oi',
++          from_me: null,
++          has_media: false,
++        },
++      }),
++    });
++    await puller.run(pull());
++    expect(delivered[0].packet.quote).toEqual({
++      message_id: 55,
++      wa_id: 'Q1',
++      body: 'oi',
++      from_me: null,
++      has_media: false,
++    });
++  });
++
++  it('a message that could not be built is counted as failed and the reading goes on', async () => {
++    const { puller, delivered, ends } = setup(
++      [msg('X1', FROM + 1), msg('X2', FROM + 2)],
++      {
++        build: async (p: any) => {
++          if (p.id.endsWith('X1')) {
++            throw new Error('unknown shape');
++          }
++          return { content: p.body, files: [], attributes: {}, quote: null };
++        },
++      },
++    );
++    await puller.run(pull());
++    expect(delivered.map((d) => d.packet.id)).toEqual([`false_${CHAT}_X2`]);
++    expect(ends[0]).toEqual({ result: 'done', failed: 1, already_there: 0 });
++  });
++
++  it('point 5: stopped in the middle and continued from "after", nothing repeated and nothing skipped', async () => {
++    const all = [
++      msg('A', FROM + 1),
++      msg('B', FROM + 2),
++      msg('C', FROM + 2),
++      msg('D', FROM + 3),
++    ];
++    // First run: the session falls after two messages
++    const first = setup(all, { breakAt: 2, connected: false });
++    await first.puller.run(pull());
++    expect(first.ends).toEqual([
++      {
++        result: 'stopped',
++        reason: 'session_disconnected',
++        failed: 0,
++        already_there: 0,
++      },
++    ]);
++    const last = first.delivered[first.delivered.length - 1].packet;
++
++    // chat2you keeps the last one as "after" and asks again
++    const second = setup(all);
++    await second.puller.run(
++      pull({ after: { at: last.sent_at, id: last.id }, run: '1764900999' }),
++    );
++    const ids = [...first.delivered, ...second.delivered].map(
++      (d) => d.packet.id,
++    );
++    expect(ids).toEqual(all.map((m) => m.id));
++  });
++
++  it('point 6: an old run is refused ("encerrada"): it stops and never sends the end', async () => {
++    const { puller, ends, delivered } = setup(
++      [msg('A', FROM + 1), msg('B', FROM + 2)],
++      {
++        replies: [
++          { status: 422, body: { error: 'encerrada', continuar: false } },
++        ],
++      },
++    );
++    const summary = await puller.run(pull());
++    expect(delivered).toHaveLength(0);
++    expect(ends).toEqual([]);
++    expect(summary).toMatchObject({ finished: false });
++  });
++
++  it('chat2you takes the message but says "continuar: false": it stops there, without the end', async () => {
++    const { puller, ends, delivered } = setup(
++      [msg('A', FROM + 1), msg('B', FROM + 2)],
++      { replies: [created(9, { continuar: false })] },
++    );
++    const summary = await puller.run(pull());
++    expect(delivered).toHaveLength(1);
++    expect(ends).toEqual([]);
++    expect(summary).toMatchObject({ result: 'stopped', finished: false });
++  });
++
++  it('point 7: a forgotten message (mapping gone) is delivered again', async () => {
++    const m = msg('A', FROM + 1);
++    const forgotten = setup([m], { mapped: [] });
++    await forgotten.puller.run(pull());
++    expect(forgotten.delivered).toHaveLength(1);
++    const kept = setup([m], { mapped: [m.id] });
++    await kept.puller.run(pull());
++    expect(kept.delivered).toHaveLength(0);
++  });
++
++  it('point 8: 5xx and no answer are tried again; 4xx stops with the end failed/panel_error', async () => {
++    const retry = setup([msg('A', FROM + 1)], {
++      replies: [
++        { status: 502, body: null },
++        new Error('ECONNRESET'),
++        created(9),
++      ],
++    });
++    await retry.puller.run(pull());
++    expect(retry.panel.deliver).toHaveBeenCalledTimes(3);
++    expect(retry.sleeps.slice(0, 2)).toEqual([1000, 2000]);
++    expect(retry.ends).toEqual([
++      { result: 'done', failed: 0, already_there: 0 },
++    ]);
++
++    const refused = setup([msg('A', FROM + 1), msg('B', FROM + 2)], {
++      replies: [{ status: 403, body: { error: 'forbidden' } }],
++    });
++    await refused.puller.run(pull());
++    expect(refused.panel.deliver).toHaveBeenCalledTimes(1);
++    expect(refused.ends).toEqual([
++      { result: 'failed', reason: 'panel_error', failed: 0, already_there: 0 },
++    ]);
++  });
++
++  it('point 8: chat2you down for longer than the budget: gives up with the end', async () => {
++    const replies = Array.from({ length: 100 }, () => ({
++      status: 503,
++      body: null,
++    }));
++    const { puller, ends, sleeps } = setup([msg('A', FROM + 1)], { replies });
++    await puller.run(pull());
++    expect(sleeps.reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(
++      RETRY_BUDGET_MS + 10_000,
++    );
++    expect(ends[0]).toEqual({
++      result: 'failed',
++      reason: 'panel_error',
++      failed: 0,
++      already_there: 0,
++    });
++  });
++
++  it('the engine fails while the session is up: failed/engine_error', async () => {
++    const { puller, ends } = setup([msg('A', FROM + 1), msg('B', FROM + 2)], {
++      breakAt: 1,
++      connected: true,
++    });
++    await puller.run(pull());
++    expect(ends).toEqual([
++      { result: 'failed', reason: 'engine_error', failed: 0, already_there: 0 },
++    ]);
++  });
++
++  it('point 9: thousands of messages stream through without reading ahead', async () => {
++    const total = 3000;
++    let generated = 0;
++    let aheadAtFirst = -1;
++    const source = {
++      async *messages() {
++        for (let i = 0; i < total; i++) {
++          generated += 1;
++          yield msg(`V${String(i).padStart(5, '0')}`, FROM + 1 + i);
++        }
++      },
++      withMedia: async () => null,
++      connected: async () => true,
++      chatId: (m: any) => m.from,
++    };
++    let count = 0;
++    const panel = {
++      deliver: async () => {
++        if (aheadAtFirst < 0) {
++          aheadAtFirst = generated;
++        }
++        count += 1;
++        return created(count);
++      },
++      finish: async () => ({ status: 200, body: null }),
++    };
++    const puller = new C2yHistoryPuller(
++      source as any,
++      { mapped: async () => false, save: async () => undefined } as any,
++      {
++        build: async (p: any) => ({
++          content: p.body,
++          files: [],
++          attributes: {},
++          quote: null,
++        }),
++      } as any,
++      { of: async (_m: any, chatId: string) => ({ chat_id: chatId }) } as any,
++      panel as any,
++      JestLogger(),
++    );
++    puller.sleep = async () => undefined;
++    const summary = await puller.run(pull());
++    expect(count).toBe(total);
++    expect(summary.result).toBe('done');
++    // one second of messages buffered at most (here, one message plus the next one read)
++    expect(aheadAtFirst).toBeLessThanOrEqual(2);
++  });
++});
++
++describe('c2y-rich-9: the mapping of the live path', () => {
++  it('looks up and saves exactly like the live connector', async () => {
++    const service = {
++      getChatWootMessage: jest
++        .fn()
++        .mockResolvedValueOnce(null)
++        .mockResolvedValueOnce({ id: 1 }),
++      map: jest.fn().mockResolvedValue(undefined),
++    };
++    const mapping = new MappingOfHistory(service as any);
++    const group = msg('G1', FROM + 1, { from: GROUP });
++    expect(await mapping.mapped(group as any)).toBe(false);
++    expect(await mapping.mapped(group as any)).toBe(true);
++    expect(service.getChatWootMessage).toHaveBeenCalledWith({
++      chat_id: GROUP,
++      message_id: 'G1',
++    });
++
++    await mapping.save(group as any, {
++      message_id: 501,
++      conversation_id: 30,
++      created_at: FROM + 1,
++    });
++    expect(service.map).toHaveBeenCalledWith(
++      {
++        timestamp: new Date((FROM + 1) * 1000),
++        conversation_id: 30,
++        message_id: 501,
++      },
++      {
++        timestamp: new Date((FROM + 1) * 1000),
++        chat_id: GROUP,
++        message_id: 'G1',
++        from_me: false,
++        // the live saveMapping keeps the participant as parseMessageIdSerialized gives it
++        participant: MEMBER.replace('@c.us', '@s.whatsapp.net'),
++      },
++      1,
++    );
++  });
++});
++
++describe('c2y-rich-9: the chat2you routes of the connector', () => {
++  function http() {
++    const calls: any[] = [];
++    const fn = jest.fn(async (url: string, init: any) => {
++      calls.push({ url, init });
++      return { status: 200, json: async () => ({ resultado: 'criada' }) };
++    });
++    return { fn, calls };
++  }
++
++  it('posts one message as multipart, with the connector token, the run and the files', async () => {
++    const { fn, calls } = http();
++    const panel = new ChatwootHistoryPanel(
++      { url: 'https://chat.example/', accountToken: 'tok' },
++      fn,
++    );
++    const packet: any = { id: 'true_x_1', content: 'oi' };
++    const reply = await panel.deliver(pull(), packet, [
++      {
++        content: Buffer.from('abc'),
++        filename: 'a.jpg',
++        mimetype: 'image/jpeg',
++      },
++    ]);
++    expect(reply).toEqual({ status: 200, body: { resultado: 'criada' } });
++    expect(calls[0].url).toBe(
++      'https://chat.example/api/v1/accounts/1/waha_inboxes/2/trazidas/7/mensagens',
++    );
++    expect(calls[0].init.headers).toEqual({ api_access_token: 'tok' });
++    const form = calls[0].init.body;
++    expect(form.get('run')).toBe('1764900000');
++    expect(JSON.parse(form.get('message_content'))).toEqual(packet);
++    const file = form.getAll('attachments[]')[0];
++    expect(file.name).toBe('a.jpg');
++    expect(file.type).toBe('image/jpeg');
++    expect(Buffer.from(await file.arrayBuffer()).toString()).toBe('abc');
++  });
++
++  it('posts the end as JSON with the run and the counts', async () => {
++    const { fn, calls } = http();
++    const panel = new ChatwootHistoryPanel(
++      { url: 'https://chat.example', accountToken: 'tok' },
++      fn,
++    );
++    await panel.finish(pull(), {
++      result: 'stopped',
++      reason: 'session_disconnected',
++      failed: 1,
++      already_there: 2,
++    });
++    expect(calls[0].url).toBe(
++      'https://chat.example/api/v1/accounts/1/waha_inboxes/2/trazidas/7/fim',
++    );
++    expect(calls[0].init.headers).toEqual({
++      api_access_token: 'tok',
++      'Content-Type': 'application/json',
++    });
++    expect(JSON.parse(calls[0].init.body)).toEqual({
++      run: '1764900000',
++      result: 'stopped',
++      reason: 'session_disconnected',
++      failed: 1,
++      already_there: 2,
++    });
++  });
++
++  it('a body that is not JSON comes back as null, with the status', async () => {
++    const fn = jest.fn(async () => ({
++      status: 502,
++      json: async () => {
++        throw new Error('html');
++      },
++    }));
++    const panel = new ChatwootHistoryPanel(
++      { url: 'https://chat.example', accountToken: 'tok' },
++      fn,
++    );
++    expect(await panel.deliver(pull(), {} as any, [])).toEqual({
++      status: 502,
++      body: null,
++    });
++  });
++});
+diff --git a/src/apps/chatwoot/consumers/inbox/c2y9.history.ts b/src/apps/chatwoot/consumers/inbox/c2y9.history.ts
+new file mode 100644
+index 0000000..8639a03
+--- /dev/null
++++ b/src/apps/chatwoot/consumers/inbox/c2y9.history.ts
+@@ -0,0 +1,721 @@
++/**
++ * Autonom.ia patch c2y-rich-9 (autonom-ia2/chat#3326)
++ * Bring to chat2you the messages of the period the inbox was disconnected.
++ *
++ * chat2you asks (c2y_history_pull, signed like the other c2y_* events), the
++ * connector reads the period from what the engine stored (GOWS keeps the
++ * HistorySync messages too, they never pass through the stream) and delivers
++ * one message at a time on a route of its own in chat2you. The pace, the
++ * resume point ("after") and the run number belong to chat2you: no table
++ * here, so going back is only the image.
++ *
++ * Nothing is created through the live path (MessageAnyHandler.handle): only
++ * its converters are reused, so no message is sent, read or marked anywhere.
++ * The log carries only ids and counts - never text, phone or name.
++ */
++import { ILogger } from '@waha/apps/app_sdk/ILogger';
++import { IsGroupStatus } from '@waha/apps/chatwoot/consumers/waha/c2y7';
++import { ChatWootMessagePartial } from '@waha/apps/chatwoot/consumers/waha/base';
++import { MessageAnyHandler } from '@waha/apps/chatwoot/consumers/waha/message.any';
++import { resolveProtoMessage } from '@waha/apps/chatwoot/messages/to/chatwoot';
++import {
++  WahaContextOf,
++  WahaMediaFailedOf,
++  WahaMediaKind,
++  WahaQuote,
++} from '@waha/apps/chatwoot/messages/to/chatwoot/c2y3';
++import { WhatsappToMarkdown } from '@waha/apps/chatwoot/messages/to/chatwoot/utils/markdown';
++import { MessageMappingService } from '@waha/apps/chatwoot/storage';
++import { parseMessageIdSerialized } from '@waha/core/utils/ids';
++import {
++  isJidBroadcast,
++  isJidGroup,
++  isJidNewsletter,
++  isNullJid,
++  toCusFormat,
++} from '@waha/core/utils/jids';
++import { WAMessage } from '@waha/structures/responses.dto';
++import { EnsureSeconds } from '@waha/utils/timehelper';
++
++export {
++  C2yHistoryEvent,
++  IsC2yHistoryEvent,
++} from '@waha/apps/chatwoot/consumers/inbox/c2y9.events';
++
++/** What chat2you sends when the file is bigger (Waha::Trazidas::Pacote::MAIOR_ARQUIVO) */
++export const DEFAULT_MAX_FILE_BYTES = 40 * 1024 * 1024;
++/** One page of the engine at a time: thousands of messages never sit in memory */
++export const HISTORY_BATCH = 100;
++/** chat2you asks for at least this pause (WahaTrazidasDoConectorController::ESPERA) */
++export const MIN_WAIT_MS = 100;
++export const MAX_WAIT_MS = 60_000;
++/** 5xx or no answer: try again, waiting more each time, for at most this long per message */
++export const RETRY_DELAYS_MS = [1_000, 2_000, 5_000, 10_000, 30_000, 60_000];
++export const RETRY_BUDGET_MS = 10 * 60_000;
++/** An old media whose link expired must not hold the queue */
++export const MEDIA_TIMEOUT_MS =
++  parseInt(process.env.C2Y_HISTORY_MEDIA_TIMEOUT_MS) || 60_000;
++/** Keys of the live connector that describe the message itself (Waha::Trazidas::Pacote::ATRIBUTOS) */
++export const PACKET_ATTRIBUTES = [
++  'waha_location',
++  'waha_contacts',
++  'waha_order',
++  'waha_options',
++  'waha_unknown',
++  'waha_view_once_unavailable',
++  'waha_media',
++  'waha_context',
++];
++
++export interface HistoryPoint {
++  at: number;
++  id: string;
++}
++
++export interface HistoryPull {
++  importId: number;
++  accountId: number;
++  inboxId: number;
++  run: string;
++  from: number;
++  to: number;
++  groups: boolean;
++  after: HistoryPoint | null;
++  maxFileBytes: number;
++}
++
++function positiveInt(value: unknown): number | null {
++  const n =
++    typeof value === 'string' && value.trim() !== '' ? Number(value) : value;
++  return typeof n === 'number' && Number.isInteger(n) && n > 0 ? n : null;
++}
++
++function epoch(value: unknown): number | null {
++  const n =
++    typeof value === 'string' && value.trim() !== '' ? Number(value) : value;
++  return typeof n === 'number' && Number.isFinite(n) && n >= 0
++    ? Math.floor(n)
++    : null;
++}
++
++/** null when the request is not usable: then nothing is read */
++export function ParseHistoryPull(body: any): HistoryPull | null {
++  const importId = positiveInt(body?.import_id);
++  const accountId = positiveInt(body?.account?.id);
++  const inboxId = positiveInt(body?.inbox?.id);
++  const from = epoch(body?.from);
++  const to = epoch(body?.to);
++  const run = body?.run;
++  if (!importId || !accountId || !inboxId || from === null || to === null) {
++    return null;
++  }
++  if (to < from || (typeof run !== 'string' && typeof run !== 'number')) {
++    return null;
++  }
++  let after: HistoryPoint | null = null;
++  const at = epoch(body?.after?.at);
++  if (at !== null && typeof body?.after?.id === 'string') {
++    after = { at: at, id: body.after.id };
++  }
++  const max = positiveInt(body?.max_file_bytes);
++  return {
++    importId: importId,
++    accountId: accountId,
++    inboxId: inboxId,
++    run: String(run),
++    from: from,
++    to: to,
++    groups: body?.groups === true,
++    after: after,
++    maxFileBytes: Math.min(
++      max ?? DEFAULT_MAX_FILE_BYTES,
++      DEFAULT_MAX_FILE_BYTES,
++    ),
++  };
++}
++
++/** Chat2you message ids (integers) whose mappings must be forgotten */
++export function ParseForgetIds(body: any): number[] {
++  const ids = Array.isArray(body?.message_ids) ? body.message_ids : [];
++  return Array.from(
++    new Set(ids.map(positiveInt).filter((id) => id !== null)),
++  ) as number[];
++}
++
++/** After the resume point: a later second, or the same second with a greater id */
++export function IsAfterPoint(
++  after: HistoryPoint | null,
++  timestamp: number,
++  id: string,
++): boolean {
++  if (!after) {
++    return true;
++  }
++  if (timestamp !== after.at) {
++    return timestamp > after.at;
++  }
++  return id > after.id;
++}
++
++/** Status (status@broadcast), broadcast list and channel are not a conversation with a customer */
++export function HistoryChatAllowed(chatId: string, groups: boolean): boolean {
++  if (!chatId || isNullJid(chatId)) {
++    return false;
++  }
++  if (isJidBroadcast(chatId) || isJidNewsletter(chatId)) {
++    return false;
++  }
++  return groups || !isJidGroup(chatId);
++}
++
++/**
++ * The engine sorts by second only. Inside one second chat2you resumes by the
++ * id ("after"), so the messages of a second go out in id order.
++ */
++export async function* ByTimestampAndId<
++  T extends { timestamp: number; id: string }
++>(messages: AsyncIterable<T>): AsyncGenerator<T> {
++  let second: T[] = [];
++  const flush = function*() {
++    second.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
++    yield* second;
++    second = [];
++  };
++  for await (const message of messages) {
++    if (
++      second.length > 0 &&
++      EnsureSeconds(second[0].timestamp) !== EnsureSeconds(message.timestamp)
++    ) {
++      yield* flush();
++    }
++    second.push(message);
++  }
++  yield* flush();
++}
++
++export type HistoryStatus = 'sent' | 'delivered' | 'read';
++
++/** ack of our own message: 3 read, 4 played, 2 delivered, the rest sent */
++export function AckStatus(ack: unknown): HistoryStatus {
++  if (typeof ack === 'number' && ack >= 3) {
++    return 'read';
++  }
++  if (ack === 2) {
++    return 'delivered';
++  }
++  return 'sent';
++}
++
++export interface MediaMissing {
++  kind: WahaMediaKind;
++  caption: string | null;
++}
++
++export function MediaMissingOf(payload: any): MediaMissing {
++  const failed = WahaMediaFailedOf(
++    payload,
++    resolveProtoMessage(payload?._data),
++  );
++  return { kind: failed.kind, caption: failed.caption };
++}
++
++export function WithoutMedia<T extends WAMessage>(payload: T): T {
++  return { ...payload, media: null };
++}
++
++export interface HistoryContact {
++  chat_id: string;
++  jid?: string | null;
++  lid?: string | null;
++  phone_number?: string | null;
++  name?: string | null;
++}
++
++export interface HistoryQuote {
++  message_id: number | null;
++  wa_id: string;
++  body: string;
++  from_me: boolean | null;
++  has_media: boolean;
++}
++
++export interface HistoryPacket {
++  id: string;
++  sent_at: number;
++  from_me: boolean;
++  status: HistoryStatus;
++  content: string | null;
++  media_missing?: MediaMissing;
++  quote?: HistoryQuote;
++  contact: HistoryContact;
++  content_attributes: Record<string, unknown>;
++}
++
++export interface HistoryFile {
++  content: Buffer;
++  filename: string;
++  mimetype: string | null;
++}
++
++export interface BuiltMessage {
++  content: string | null;
++  files: HistoryFile[];
++  attributes: Record<string, unknown>;
++  quote: HistoryQuote | null;
++}
++
++export function QuoteOf(
++  quote: WahaQuote | null | undefined,
++  inReplyTo: unknown,
++): HistoryQuote | null {
++  if (!quote?.wa_id) {
++    return null;
++  }
++  const mapped =
++    typeof inReplyTo === 'number' ? inReplyTo : quote.chatwoot_message_id;
++  return {
++    message_id: typeof mapped === 'number' ? mapped : null,
++    wa_id: quote.wa_id,
++    body: quote.body,
++    from_me: quote.from_me,
++    has_media: quote.has_media,
++  };
++}
++
++export function PacketAttributes(
++  attributes: Record<string, unknown> | undefined,
++): Record<string, unknown> {
++  const picked: Record<string, unknown> = {};
++  for (const key of PACKET_ATTRIBUTES) {
++    if (attributes?.[key] !== undefined && attributes?.[key] !== null) {
++      picked[key] = attributes[key];
++    }
++  }
++  return picked;
++}
++
++/**
++ * The live converters, without creating anything. The content keeps what the
++ * live path writes (group participant line included), without the "sent
++ * from" tag and without the date wrapper: chat2you stores the real date.
++ */
++export class C2yHistoryMessageBuilder extends MessageAnyHandler {
++  private c2yMissing = false;
++
++  protected get shouldAddFromTag() {
++    return false;
++  }
++
++  protected finalizeContent(content: string): string {
++    return content;
++  }
++
++  protected async getMessage(
++    payload: WAMessage,
++  ): Promise<ChatWootMessagePartial> {
++    if (!this.c2yMissing) {
++      return await super.getMessage(payload);
++    }
++    // The media did not come: only its caption, chat2you writes the notice
++    const caption =
++      typeof payload.body === 'string' && payload.body.trim() !== ''
++        ? WhatsappToMarkdown(payload.body)
++        : null;
++    return {
++      content: caption,
++      attachments: [],
++      content_attributes: {
++        waha_context: WahaContextOf(
++          payload,
++          resolveProtoMessage(payload._data),
++          this.c2yReader,
++        ),
++      },
++    };
++  }
++
++  async build(
++    payload: WAMessage,
++    missing: MediaMissing | null,
++  ): Promise<BuiltMessage> {
++    this.c2yMissing = Boolean(missing);
++    const body: any = await this.buildChatWootMessage(payload);
++    const attributes = body.content_attributes || {};
++    const files: HistoryFile[] = (body.attachments || []).map((file: any) => ({
++      content: Buffer.from(file.content, 'base64'),
++      filename: file.filename || 'file',
++      mimetype: payload.media?.mimetype || null,
++    }));
++    return {
++      content:
++        typeof body.content === 'string' && body.content !== ''
++          ? body.content
++          : null,
++      files: files,
++      attributes: PacketAttributes(attributes),
++      quote: QuoteOf(attributes.waha_quote, attributes.in_reply_to),
++    };
++  }
++}
++
++/** Where the period is read from (the engine) */
++export interface HistorySource {
++  /** The period from the oldest, already after the resume point when there is one */
++  messages(pull: HistoryPull): AsyncIterable<WAMessage>;
++  /** The message with its media downloaded; null when it did not come in time */
++  withMedia(message: WAMessage): Promise<WAMessage | null>;
++  /** The session is up (WORKING) */
++  connected(): Promise<boolean>;
++  chatId(message: WAMessage): string;
++}
++
++export interface HistoryMapping {
++  /** Already in chat2you through this connector (live, sent from chat2you or brought before) */
++  mapped(message: WAMessage): Promise<boolean>;
++  save(message: WAMessage, created: PanelCreated): Promise<void>;
++}
++
++export interface HistoryBuilder {
++  build(
++    payload: WAMessage,
++    missing: MediaMissing | null,
++  ): Promise<BuiltMessage>;
++}
++
++export interface HistoryContacts {
++  of(message: WAMessage, chatId: string): Promise<HistoryContact>;
++}
++
++export interface PanelReply {
++  status: number;
++  body: any;
++}
++
++export interface PanelCreated {
++  message_id: number;
++  conversation_id: number;
++  created_at: number | null;
++}
++
++export type HistoryResult = 'done' | 'stopped' | 'failed';
++export type HistoryReason =
++  | 'session_disconnected'
++  | 'engine_error'
++  | 'panel_error';
++
++export interface HistoryEnd {
++  result: HistoryResult;
++  reason?: HistoryReason;
++  failed: number;
++  already_there: number;
++}
++
++/** chat2you, on the routes of the connector. Throws when there is no answer at all. */
++export interface HistoryPanel {
++  deliver(
++    pull: HistoryPull,
++    packet: HistoryPacket,
++    files: HistoryFile[],
++  ): Promise<PanelReply>;
++  finish(pull: HistoryPull, end: HistoryEnd): Promise<PanelReply>;
++}
++
++/** The import is over for chat2you: stop, with or without telling it */
++class PanelStop extends Error {
++  constructor(
++    public readonly finish: boolean,
++    public readonly status: number | null,
++  ) {
++    super('chat2you stopped the import');
++  }
++}
++
++export interface HistorySummary extends HistoryEnd {
++  delivered: number;
++  finished: boolean;
++}
++
++export class C2yHistoryPuller {
++  public sleep: (ms: number) => Promise<void> = (ms) =>
++    new Promise((resolve) => setTimeout(resolve, ms));
++
++  constructor(
++    private source: HistorySource,
++    private mapping: HistoryMapping,
++    private builder: HistoryBuilder,
++    private contacts: HistoryContacts,
++    private panel: HistoryPanel,
++    private logger: ILogger,
++  ) {}
++
++  async run(pull: HistoryPull): Promise<HistorySummary> {
++    const counts = { failed: 0, already_there: 0, delivered: 0 };
++    const log = `import_id=${pull.importId} inbox_id=${pull.inboxId} run=${pull.run}`;
++    this.logger.info(`c2y history: reading the period ${log}`);
++    let end: HistoryEnd;
++    try {
++      for await (const message of ByTimestampAndId(
++        this.source.messages(pull),
++      )) {
++        await this.one(pull, message, counts);
++      }
++      end = { result: 'done', ...this.ends(counts) };
++    } catch (err) {
++      if (err instanceof PanelStop) {
++        this.logger.warn(
++          `c2y history: chat2you stopped the import (status ${err.status ??
++            'none'}) ${log}`,
++        );
++        if (!err.finish) {
++          return {
++            result: 'stopped',
++            ...this.ends(counts),
++            delivered: counts.delivered,
++            finished: false,
++          };
++        }
++        end = { result: 'failed', reason: 'panel_error', ...this.ends(counts) };
++      } else if (!(await this.source.connected().catch(() => false))) {
++        this.logger.warn(`c2y history: session disconnected ${log}`);
++        end = {
++          result: 'stopped',
++          reason: 'session_disconnected',
++          ...this.ends(counts),
++        };
++      } else {
++        const kind = err?.name || err?.constructor?.name || typeof err;
++        this.logger.error(`c2y history: engine read failed (${kind}) ${log}`);
++        end = {
++          result: 'failed',
++          reason: 'engine_error',
++          ...this.ends(counts),
++        };
++      }
++    }
++    const finished = await this.finish(pull, end);
++    this.logger.info(
++      `c2y history: ${end.result} delivered=${counts.delivered} already_there=${counts.already_there} failed=${counts.failed} ${log}`,
++    );
++    return { ...end, delivered: counts.delivered, finished: finished };
++  }
++
++  private ends(counts: { failed: number; already_there: number }) {
++    return { failed: counts.failed, already_there: counts.already_there };
++  }
++
++  private async one(
++    pull: HistoryPull,
++    message: WAMessage,
++    counts: { failed: number; already_there: number; delivered: number },
++  ) {
++    const timestamp = EnsureSeconds(message.timestamp);
++    if (timestamp < pull.from || timestamp > pull.to) {
++      return;
++    }
++    if (!IsAfterPoint(pull.after, timestamp, message.id)) {
++      return;
++    }
++    const chatId = this.source.chatId(message);
++    if (!HistoryChatAllowed(chatId, pull.groups) || IsGroupStatus(message)) {
++      return;
++    }
++    if (await this.mapping.mapped(message)) {
++      counts.already_there += 1;
++      return;
++    }
++    let packet: HistoryPacket;
++    let files: HistoryFile[];
++    try {
++      ({ packet, files } = await this.prepare(
++        pull,
++        message,
++        chatId,
++        timestamp,
++      ));
++    } catch (err) {
++      const kind = err?.name || err?.constructor?.name || typeof err;
++      this.logger.error(
++        `c2y history: message not built (${kind}) import_id=${pull.importId} message_id=${message.id}`,
++      );
++      counts.failed += 1;
++      return;
++    }
++    const reply = await this.deliver(pull, packet, files);
++    counts.delivered += 1;
++    const body = reply.body || {};
++    if (
++      (body.resultado === 'criada' || body.resultado === 'ja_existia') &&
++      typeof body.message_id === 'number'
++    ) {
++      await this.mapping
++        .save(message, {
++          message_id: body.message_id,
++          conversation_id: body.conversation_id,
++          created_at:
++            typeof body.created_at === 'number' ? body.created_at : null,
++        })
++        .catch((err) => {
++          const kind = err?.name || err?.constructor?.name || typeof err;
++          this.logger.warn(
++            `c2y history: mapping not saved (${kind}) import_id=${pull.importId} chatwoot_message_id=${body.message_id}`,
++          );
++        });
++    }
++    if (body.continuar === false) {
++      throw new PanelStop(false, reply.status);
++    }
++    await this.sleep(WaitOf(body.esperar_ms));
++  }
++
++  private async prepare(
++    pull: HistoryPull,
++    message: WAMessage,
++    chatId: string,
++    timestamp: number,
++  ): Promise<{ packet: HistoryPacket; files: HistoryFile[] }> {
++    let payload = message;
++    let missing: MediaMissing | null = null;
++    if (message.hasMedia) {
++      const full = await this.source.withMedia(message).catch(() => null);
++      if (full?.media?.url) {
++        payload = full;
++      } else {
++        missing = MediaMissingOf(full || message);
++        payload = WithoutMedia(full || message);
++      }
++    }
++    let built: BuiltMessage;
++    try {
++      built = await this.builder.build(payload, missing);
++    } catch (err) {
++      if (missing || !payload.media?.url) {
++        throw err;
++      }
++      // The file was there but did not download: the message goes without it
++      missing = MediaMissingOf(payload);
++      payload = WithoutMedia(payload);
++      built = await this.builder.build(payload, missing);
++    }
++    if (built.files.some((file) => file.content.length > pull.maxFileBytes)) {
++      missing = MediaMissingOf(payload);
++      const { waha_media: _media, ...attributes } = built.attributes;
++      built = { ...built, files: [], attributes: attributes };
++    }
++    const packet: HistoryPacket = {
++      id: message.id,
++      sent_at: timestamp,
++      from_me: message.fromMe === true,
++      status: AckStatus(message.ack),
++      content: built.content,
++      contact: await this.contacts.of(message, chatId),
++      content_attributes: built.attributes,
++    };
++    if (missing) {
++      packet.media_missing = {
++        kind: missing.kind,
++        caption: built.content ?? missing.caption,
++      };
++    }
++    if (built.quote) {
++      packet.quote = built.quote;
++    }
++    return { packet: packet, files: built.files };
++  }
++
++  /** 2xx: go on. 4xx: stop. 5xx or no answer: again, for a while. */
++  private async deliver(
++    pull: HistoryPull,
++    packet: HistoryPacket,
++    files: HistoryFile[],
++  ): Promise<PanelReply> {
++    let waited = 0;
++    for (let attempt = 0; ; attempt++) {
++      let reply: PanelReply | null = null;
++      try {
++        reply = await this.panel.deliver(pull, packet, files);
++      } catch (err) {
++        reply = null;
++      }
++      if (reply && reply.status >= 200 && reply.status < 300) {
++        return reply;
++      }
++      if (reply && reply.status >= 400 && reply.status < 500) {
++        // "encerrada": the import is over or this run is old - never send the end
++        throw new PanelStop(reply.body?.error !== 'encerrada', reply.status);
++      }
++      const delay =
++        RETRY_DELAYS_MS[Math.min(attempt, RETRY_DELAYS_MS.length - 1)];
++      if (waited + delay > RETRY_BUDGET_MS) {
++        throw new PanelStop(true, reply?.status ?? null);
++      }
++      this.logger.warn(
++        `c2y history: chat2you did not take the message (status ${reply?.status ??
++          'none'}), trying again in ${delay}ms import_id=${pull.importId}`,
++      );
++      await this.sleep(delay);
++      waited += delay;
++    }
++  }
++
++  /** Best effort: without the end, chat2you gives up by itself after 30 minutes */
++  private async finish(pull: HistoryPull, end: HistoryEnd): Promise<boolean> {
++    for (let attempt = 0; attempt < 3; attempt++) {
++      try {
++        const reply = await this.panel.finish(pull, end);
++        if (reply.status < 500) {
++          return reply.status >= 200 && reply.status < 300;
++        }
++      } catch (err) {
++        // no answer: again
++      }
++      await this.sleep(RETRY_DELAYS_MS[attempt]);
++    }
++    this.logger.error(
++      `c2y history: end not delivered import_id=${pull.importId}`,
++    );
++    return false;
++  }
++}
++
++export function WaitOf(value: unknown): number {
++  const ms =
++    typeof value === 'number' && Number.isFinite(value) ? value : MIN_WAIT_MS;
++  return Math.min(Math.max(ms, MIN_WAIT_MS), MAX_WAIT_MS);
++}
++
++/** The mapping of the live path, so receipt, reaction and delete find the message later */
++export class MappingOfHistory implements HistoryMapping {
++  constructor(private service: MessageMappingService) {}
++
++  async mapped(message: WAMessage): Promise<boolean> {
++    const key = parseMessageIdSerialized(message.id, true);
++    if (!key.remoteJid) {
++      return false;
++    }
++    const chatwoot = await this.service.getChatWootMessage({
++      chat_id: toCusFormat(key.remoteJid),
++      message_id: key.id,
++    });
++    return Boolean(chatwoot);
++  }
++
++  async save(message: WAMessage, created: PanelCreated): Promise<void> {
++    const key = parseMessageIdSerialized(message.id);
++    const createdAt = created.created_at ?? EnsureSeconds(message.timestamp);
++    await this.service.map(
++      {
++        timestamp: new Date(createdAt * 1000),
++        conversation_id: created.conversation_id,
++        message_id: created.message_id,
++      },
++      {
++        timestamp: new Date(EnsureSeconds(message.timestamp) * 1000),
++        chat_id: toCusFormat(key.remoteJid),
++        message_id: key.id,
++        from_me: key.fromMe,
++        participant: isJidGroup(key.remoteJid) ? key.participant : null,
++      },
++      1,
++    );
++  }
++}
 diff --git a/src/apps/chatwoot/consumers/inbox/c2y_actions.test.ts b/src/apps/chatwoot/consumers/inbox/c2y_actions.test.ts
 new file mode 100644
 index 0000000..2e1516c
@@ -3300,7 +5804,7 @@ index 0000000..68f5956
 +  });
 +});
 diff --git a/src/apps/chatwoot/consumers/waha/base.ts b/src/apps/chatwoot/consumers/waha/base.ts
-index 7e1452f..f75aa3a 100644
+index 7e1452f..f3c4027 100644
 --- a/src/apps/chatwoot/consumers/waha/base.ts
 +++ b/src/apps/chatwoot/consumers/waha/base.ts
 @@ -41,6 +41,18 @@ import {
@@ -3412,7 +5916,17 @@ index 7e1452f..f75aa3a 100644
    private async saveMapping(
      chatwootMessage: generic_id & message,
      whatsappMessage: MessageBaseHandlerPayload,
-@@ -387,7 +440,9 @@ export abstract class MessageBaseHandler<
+@@ -377,7 +430,8 @@ export abstract class MessageBaseHandler<
+     return;
+   }
+ 
+-  private async buildChatWootMessage(
++  // Autonom.ia c2y-rich-9: protected, the history import reuses it without creating
++  protected async buildChatWootMessage(
+     payload: Payload,
+   ): Promise<conversation_message_create> {
+     const message = await this.getMessage(payload);
+@@ -387,7 +441,9 @@ export abstract class MessageBaseHandler<
      const manyParticipants = isJidGroup(chatId) || isJidBroadcast(chatId);
  
      let tag: string | undefined;
@@ -3423,7 +5937,7 @@ index 7e1452f..f75aa3a 100644
        // My member tag in that group (if any)
        const myTag: any = await this.session
          .getMyGroupParticipantTag(chatId)
-@@ -424,9 +479,11 @@ export abstract class MessageBaseHandler<
+@@ -424,9 +480,11 @@ export abstract class MessageBaseHandler<
        const contact: any = await this.session.getContact(participant);
        const name = contact?.name || contact?.pushName || contact?.pushname;
        // Do not block the message on member tag
@@ -3438,7 +5952,7 @@ index 7e1452f..f75aa3a 100644
        if (name) {
          participant = `${name} (${participant})`;
        }
-@@ -444,6 +501,8 @@ export abstract class MessageBaseHandler<
+@@ -444,6 +502,8 @@ export abstract class MessageBaseHandler<
          return undefined;
        },
      );
@@ -3447,7 +5961,7 @@ index 7e1452f..f75aa3a 100644
  
      // Send the message as a private note or as a regular message?
      let private_ = message.private;
-@@ -479,26 +538,129 @@ export abstract class MessageBaseHandler<
+@@ -479,26 +539,129 @@ export abstract class MessageBaseHandler<
        private: private_,
        attachments: message.attachments as any,
        content_attributes: {
@@ -11393,18 +13907,20 @@ index 0000000..bab676a
 +  }
 +}
 diff --git a/src/apps/chatwoot/services/ChatWootQueueService.ts b/src/apps/chatwoot/services/ChatWootQueueService.ts
-index 7fa3d62..4c3fcc5 100644
+index 7fa3d62..3a7b767 100644
 --- a/src/apps/chatwoot/services/ChatWootQueueService.ts
 +++ b/src/apps/chatwoot/services/ChatWootQueueService.ts
-@@ -4,6 +4,7 @@ import { InboxData } from '@waha/apps/chatwoot/consumers/types';
+@@ -4,7 +4,9 @@ import { InboxData } from '@waha/apps/chatwoot/consumers/types';
  import { Queue } from 'bullmq';
  
  import { QueueName } from '../consumers/QueueName';
 +import { C2yActionEvent } from '@waha/apps/chatwoot/messages/to/whatsapp/actions';
  import { QueueRegistry } from './QueueRegistry';
++import { C2yHistoryEvent } from '@waha/apps/chatwoot/consumers/inbox/c2y9.events';
  
  /**
-@@ -46,6 +47,10 @@ export class ChatWootQueueService {
+  * Service for managing ChatWoot queues for inbox events
+@@ -46,6 +48,15 @@ export class ChatWootQueueService {
          return this.queueRegistry.queue(QueueName.INBOX_MESSAGE_DELETED);
        case 'commands':
          return this.queueRegistry.queue(QueueName.INBOX_COMMANDS);
@@ -11412,6 +13928,11 @@ index 7fa3d62..4c3fcc5 100644
 +        return this.queueRegistry.queue(QueueName.INBOX_C2Y_REACTION);
 +      case C2yActionEvent.EDIT:
 +        return this.queueRegistry.queue(QueueName.INBOX_C2Y_EDIT);
++      // Autonom.ia c2y-rich-9
++      case C2yHistoryEvent.PULL:
++        return this.queueRegistry.queue(QueueName.INBOX_C2Y_HISTORY_PULL);
++      case C2yHistoryEvent.FORGET:
++        return this.queueRegistry.queue(QueueName.INBOX_C2Y_HISTORY_FORGET);
        default:
          return null;
      }
@@ -11474,10 +13995,10 @@ index b74a9e0..a6c5f50 100644
    }
  
 diff --git a/src/apps/chatwoot/services/QueueManager.ts b/src/apps/chatwoot/services/QueueManager.ts
-index 490f0ba..0d7fdf6 100644
+index 490f0ba..b737ec1 100644
 --- a/src/apps/chatwoot/services/QueueManager.ts
 +++ b/src/apps/chatwoot/services/QueueManager.ts
-@@ -32,12 +32,18 @@ export class QueueManager {
+@@ -32,12 +32,20 @@ export class QueueManager {
        [QueueName.WAHA_CALL_RECEIVED]: Managable,
        [QueueName.WAHA_CALL_ACCEPTED]: Managable,
        [QueueName.WAHA_CALL_REJECTED]: Managable,
@@ -11493,14 +14014,16 @@ index 490f0ba..0d7fdf6 100644
        [QueueName.INBOX_COMMANDS]: Locked,
 +      [QueueName.INBOX_C2Y_REACTION]: Managable,
 +      [QueueName.INBOX_C2Y_EDIT]: Managable,
++      [QueueName.INBOX_C2Y_HISTORY_PULL]: Managable,
++      [QueueName.INBOX_C2Y_HISTORY_FORGET]: Managable,
      } satisfies Record<QueueName, boolean>;
    }
  
 diff --git a/src/apps/chatwoot/services/QueueRegistry.ts b/src/apps/chatwoot/services/QueueRegistry.ts
-index fab10c1..35f7122 100644
+index fab10c1..fa3360d 100644
 --- a/src/apps/chatwoot/services/QueueRegistry.ts
 +++ b/src/apps/chatwoot/services/QueueRegistry.ts
-@@ -52,6 +52,18 @@ export class QueueRegistry {
+@@ -52,6 +52,22 @@ export class QueueRegistry {
      private readonly inboxMessageDeletedQueue: Queue,
      @InjectQueue(QueueName.INBOX_COMMANDS)
      private readonly inboxCommandsQueue: Queue,
@@ -11516,10 +14039,14 @@ index fab10c1..35f7122 100644
 +    private readonly inboxC2yReactionQueue: Queue,
 +    @InjectQueue(QueueName.INBOX_C2Y_EDIT)
 +    private readonly inboxC2yEditQueue: Queue,
++    @InjectQueue(QueueName.INBOX_C2Y_HISTORY_PULL)
++    private readonly inboxC2yHistoryPullQueue: Queue,
++    @InjectQueue(QueueName.INBOX_C2Y_HISTORY_FORGET)
++    private readonly inboxC2yHistoryForgetQueue: Queue,
    ) {
      // Strictly typed object literal
      this.queues = {
-@@ -77,6 +89,13 @@ export class QueueRegistry {
+@@ -77,6 +93,15 @@ export class QueueRegistry {
          this.inboxConversationStatusChangedQueue,
        [QueueName.INBOX_MESSAGE_DELETED]: this.inboxMessageDeletedQueue,
        [QueueName.INBOX_COMMANDS]: this.inboxCommandsQueue,
@@ -11530,9 +14057,165 @@ index fab10c1..35f7122 100644
 +      [QueueName.WAHA_C2Y_READ_ON_DEVICE]: this.wahaC2yReadOnDeviceQueue,
 +      [QueueName.INBOX_C2Y_REACTION]: this.inboxC2yReactionQueue,
 +      [QueueName.INBOX_C2Y_EDIT]: this.inboxC2yEditQueue,
++      [QueueName.INBOX_C2Y_HISTORY_PULL]: this.inboxC2yHistoryPullQueue,
++      [QueueName.INBOX_C2Y_HISTORY_FORGET]: this.inboxC2yHistoryForgetQueue,
      } satisfies Record<QueueName, Queue>;
    }
  
+diff --git a/src/apps/chatwoot/storage/ChatwootMessageRepository.ts b/src/apps/chatwoot/storage/ChatwootMessageRepository.ts
+index 9f068a2..93809d2 100644
+--- a/src/apps/chatwoot/storage/ChatwootMessageRepository.ts
++++ b/src/apps/chatwoot/storage/ChatwootMessageRepository.ts
+@@ -76,4 +76,29 @@ export class ChatwootMessageRepository {
+   async deleteAllWithTrx(trx: Knex.Transaction): Promise<number> {
+     return await trx(this.tableName).where({ app_pk: this.appPk }).delete();
+   }
++
++  /** Autonom.ia c2y-rich-9: the rows of these chat2you message ids */
++  async getByMessageIds(ids: number[]): Promise<ChatwootMessage[]> {
++    if (ids.length === 0) {
++      return [];
++    }
++    return this.knex(this.tableName)
++      .where({ app_pk: this.appPk })
++      .whereIn('message_id', ids)
++      .select('*');
++  }
++
++  /** Autonom.ia c2y-rich-9 */
++  async deleteByIdsWithTrx(
++    trx: Knex.Transaction,
++    ids: number[],
++  ): Promise<number> {
++    if (ids.length === 0) {
++      return 0;
++    }
++    return await trx(this.tableName)
++      .where({ app_pk: this.appPk })
++      .whereIn('id', ids)
++      .delete();
++  }
+ }
+diff --git a/src/apps/chatwoot/storage/MessageMappingRepository.ts b/src/apps/chatwoot/storage/MessageMappingRepository.ts
+index 28fd4c6..afbd11d 100644
+--- a/src/apps/chatwoot/storage/MessageMappingRepository.ts
++++ b/src/apps/chatwoot/storage/MessageMappingRepository.ts
+@@ -106,4 +106,18 @@ export class MessageMappingRepository {
+   async deleteAllWithTrx(trx: Knex.Transaction): Promise<number> {
+     return await trx(this.tableName).where({ app_pk: this.appPk }).delete();
+   }
++
++  /** Autonom.ia c2y-rich-9 */
++  async deleteByChatwootMessageIdsWithTrx(
++    trx: Knex.Transaction,
++    ids: number[],
++  ): Promise<number> {
++    if (ids.length === 0) {
++      return 0;
++    }
++    return await trx(this.tableName)
++      .where({ app_pk: this.appPk })
++      .whereIn('chatwoot_message_id', ids)
++      .delete();
++  }
+ }
+diff --git a/src/apps/chatwoot/storage/MessageMappingService.ts b/src/apps/chatwoot/storage/MessageMappingService.ts
+index acfe4ef..4364950 100644
+--- a/src/apps/chatwoot/storage/MessageMappingService.ts
++++ b/src/apps/chatwoot/storage/MessageMappingService.ts
+@@ -166,4 +166,36 @@ export class MessageMappingService {
+     }
+     return null;
+   }
++
++  /**
++   * Autonom.ia c2y-rich-9 (chat#3326): chat2you undid these imported
++   * messages; forget their mappings so bringing the period again creates
++   * them. Only rows of this app.
++   */
++  async forgetChatwootMessages(messageIds: number[]): Promise<number> {
++    const chatwoot =
++      await this.chatwootMessageRepository.getByMessageIds(messageIds);
++    if (chatwoot.length === 0) {
++      return 0;
++    }
++    // The WhatsApp rows stay: without the mapping the message is not found,
++    // and bringing it again upserts the same row
++    const chatwootIds = chatwoot.map((message) => message.id);
++    const trx = await this.knex.transaction();
++    try {
++      await this.messageMappingRepository.deleteByChatwootMessageIdsWithTrx(
++        trx,
++        chatwootIds,
++      );
++      const removed = await this.chatwootMessageRepository.deleteByIdsWithTrx(
++        trx,
++        chatwootIds,
++      );
++      await trx.commit();
++      return removed;
++    } catch (e) {
++      await trx.rollback();
++      throw e;
++    }
++  }
+ }
+diff --git a/src/apps/chatwoot/storage/c2y9.forget.test.ts b/src/apps/chatwoot/storage/c2y9.forget.test.ts
+new file mode 100644
+index 0000000..e679964
+--- /dev/null
++++ b/src/apps/chatwoot/storage/c2y9.forget.test.ts
+@@ -0,0 +1,50 @@
++// Autonom.ia c2y-rich-9 (chat#3326): chat2you undid imported messages; their mappings go, so bringing them again creates them.
++import { MessageMappingService } from '@waha/apps/chatwoot/storage/MessageMappingService';
++
++function setup(rows: any[]) {
++  const trx: any = { commit: jest.fn(), rollback: jest.fn() };
++  const knex: any = { transaction: jest.fn().mockResolvedValue(trx) };
++  const chatwoot: any = {
++    getByMessageIds: jest.fn().mockResolvedValue(rows),
++    deleteByIdsWithTrx: jest.fn().mockResolvedValue(rows.length),
++  };
++  const mappings: any = {
++    deleteByChatwootMessageIdsWithTrx: jest.fn().mockResolvedValue(rows.length),
++  };
++  const whatsapp: any = {};
++  const service = new MessageMappingService(knex, whatsapp, chatwoot, mappings);
++  return { service, trx, chatwoot, mappings };
++}
++
++describe('c2y-rich-9: forget the mappings of undone messages', () => {
++  it('deletes the mappings and the chat2you rows of those message ids, in one transaction', async () => {
++    const { service, trx, chatwoot, mappings } = setup([
++      { id: 11, message_id: 501, conversation_id: 30 },
++      { id: 12, message_id: 502, conversation_id: 30 },
++    ]);
++    expect(await service.forgetChatwootMessages([501, 502, 503])).toBe(2);
++    expect(chatwoot.getByMessageIds).toHaveBeenCalledWith([501, 502, 503]);
++    expect(mappings.deleteByChatwootMessageIdsWithTrx).toHaveBeenCalledWith(
++      trx,
++      [11, 12],
++    );
++    expect(chatwoot.deleteByIdsWithTrx).toHaveBeenCalledWith(trx, [11, 12]);
++    expect(trx.commit).toHaveBeenCalledTimes(1);
++  });
++
++  it('nothing known: no transaction', async () => {
++    const { service, trx } = setup([]);
++    expect(await service.forgetChatwootMessages([9])).toBe(0);
++    expect(trx.commit).not.toHaveBeenCalled();
++  });
++
++  it('a failure rolls back', async () => {
++    const { service, trx, mappings } = setup([{ id: 11, message_id: 501 }]);
++    mappings.deleteByChatwootMessageIdsWithTrx.mockRejectedValue(
++      new Error('db'),
++    );
++    await expect(service.forgetChatwootMessages([501])).rejects.toThrow('db');
++    expect(trx.rollback).toHaveBeenCalledTimes(1);
++    expect(trx.commit).not.toHaveBeenCalled();
++  });
++});
 diff --git a/src/core/engines/gows/c2y.deviceread.test.ts b/src/core/engines/gows/c2y.deviceread.test.ts
 new file mode 100644
 index 0000000..6f34806
@@ -12409,17 +15092,17 @@ index 45f2230..a1e7c4e 100644
    app.useWebSocketAdapter(new WsAdapter(app));
  
 diff --git a/src/structures/environment.dto.ts b/src/structures/environment.dto.ts
-index 70e5cea..c0e422e 100644
+index 70e5cea..542ef6c 100644
 --- a/src/structures/environment.dto.ts
 +++ b/src/structures/environment.dto.ts
-@@ -36,4 +36,47 @@ export class WAHAEnvironment {
+@@ -36,4 +36,50 @@ export class WAHAEnvironment {
    worker: {
      id: string | null;
    };
 +
 +  @ApiProperty({
 +    example: {
-+      patch: 'c2y-rich-8',
++      patch: 'c2y-rich-9',
 +      rich_native: [
 +        'options',
 +        'location',
@@ -12437,10 +15120,11 @@ index 70e5cea..c0e422e 100644
 +      event_response: true,
 +      view_once_notice: true,
 +      device_read: true,
++      history_import: true,
 +    },
 +    required: false,
 +    description:
-+      'Autonom.ia build patch (autonom-ia2/chat#1709): native list, location, contact and poll from Chatwoot; list replies, poll votes, calls, reactions, edits and unknown messages to Chatwoot as structured data; reactions and edits from Chatwoot; media as media; preformatted text; native event and event answers; view once notice (media that never reaches a linked device; only in inboxes whose app config has c2yViewOnceNotice: true); messages read on my own devices.',
++      'Autonom.ia build patch (autonom-ia2/chat#1709): native list, location, contact and poll from Chatwoot; list replies, poll votes, calls, reactions, edits and unknown messages to Chatwoot as structured data; reactions and edits from Chatwoot; media as media; preformatted text; native event and event answers; view once notice (media that never reaches a linked device; only in inboxes whose app config has c2yViewOnceNotice: true); messages read on my own devices; history import (the messages of a disconnected period, read from the engine store on request of chat2you, c2y_history_pull).',
 +  })
 +  autonomia?: {
 +    patch: string;
@@ -12458,6 +15142,8 @@ index 70e5cea..c0e422e 100644
 +    view_once_notice?: boolean;
 +    // Autonom.ia #2246: messages of a contact read on my own devices (GOWS)
 +    device_read?: boolean;
++    // Autonom.ia c2y-rich-9: messages of the disconnected period
++    history_import?: boolean;
 +  };
  }
 diff --git a/src/utils/bull/BaseWorkerHost.ts b/src/utils/bull/BaseWorkerHost.ts
@@ -12484,15 +15170,15 @@ index 078d5d9..55d5e0c 100644
      }
    }
 diff --git a/src/version.ts b/src/version.ts
-index 6af84dd..616c01a 100644
+index 6af84dd..7d92492 100644
 --- a/src/version.ts
 +++ b/src/version.ts
-@@ -54,6 +54,31 @@ export const VERSION: WAHAEnvironment = {
+@@ -54,6 +54,33 @@ export const VERSION: WAHAEnvironment = {
    browser: getBrowser(),
    platform: getPlatform(),
    worker: getWorker(),
 +  autonomia: {
-+    patch: 'c2y-rich-8',
++    patch: 'c2y-rich-9',
 +    rich_native: [
 +      'options',
 +      'location',
@@ -12515,6 +15201,8 @@ index 6af84dd..616c01a 100644
 +    // Autonom.ia #2246: tells Chatwoot when one of my own devices reads the
 +    // messages of a contact (GOWS)
 +    device_read: true,
++    // Autonom.ia c2y-rich-9: reads the disconnected period on request of chat2you (chat#3326)
++    history_import: true,
 +  },
  };
  

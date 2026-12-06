@@ -1,3 +1,59 @@
+# WAHA 2026.11.1 + patch c2y-rich-9 (autonom-ia2/chat#3326, etapa 5 do #3325)
+
+Este pacote é só código e build local. Não houve deploy nem contato com os motores de produção; a troca nos motores tem OK próprio, motor por motor.
+
+**Antes de qualquer motor:** o painel precisa estar com a trava por caixa no ar (#3424, `trazer_conversas_liberada`, desligada por padrão). Sem ela, a opção de trazer apareceria em toda caixa servida por um motor que declara `history_import`.
+
+- **Base:** a mesma da c2y-rich-7 e da c2y-rich-8. Tag `2026.11.1` (`985aa2de`), imagem aberta pelo digest `21fe3a3b…9b76`. O binário GOWS não muda, não há migração do `gows.db` e não há tabela nova no motor: a volta é **só a imagem**.
+- **Patch:** `waha-2026.11.1-c2y-rich.patch`, 104 arquivos, sha256 `fc3bde3c…a9cf`. É a c2y-rich-8 final (WAHA `c174359`) mais a etapa 5.
+- **Overlay:** 69 arquivos de runtime (43 alterados, contando os 2 YAML, e 26 novos), 136 com os `.map`. Em relação à c2y-rich-8, mudam 8 arquivos que ela já trazia e entram 7: os novos `c2y9.consumers.js`, `c2y9.engine.js`, `c2y9.events.js` e `c2y9.history.js`, e o mapeamento (`ChatwootMessageRepository.js`, `MessageMappingRepository.js`, `MessageMappingService.js`). Os arquivos da c2y-rich-8 que a etapa 5 não toca têm o mesmo hash dela.
+- **`/api/server/version`:** `autonomia.patch = 'c2y-rich-9'`, com `history_import: true` a mais.
+
+## O que entra
+
+| Item | Motor | Painel |
+|---|---|---|
+| **Etapa 5: trazer as conversas do período desconectado** (#3326) | Dois eventos novos da caixa, assinados como os `c2y_*` de hoje: `c2y_history_pull` e `c2y_history_forget`. O pull lê o período no banco do GOWS (inclusive o que veio pelo HistorySync), em ordem de data e id, paginado. Grupo só com `groups: true`; status, `@broadcast` e `@newsletter` ficam fora. Entrega uma mensagem por vez nas rotas do conector (`…/trazidas/:id/mensagens`, multipart com `message_content` e os arquivos), espera o `esperar_ms` que o painel pede, tenta de novo em 5xx (1 s, 2 s…, com teto), para em 4xx e para sem `fim` em `continuar: false`. Fecha com `fim` (`done`/`stopped`/`failed`, contagens `failed` e `already_there`). Grava o mapeamento de cada mensagem criada, como o caminho ao vivo: trazer de novo pula o que já está lá, e recibo, reação e apagar acham a mensagem depois. O `forget` apaga o mapeamento das mensagens que o painel indicar. Contato com `chat_id`, `jid`, `lid`, telefone e nome; o grupo leva o mesmo nome do caminho ao vivo ("<assunto> (Grupo)"). Arquivo acima de `max_file_bytes` vai como `media_missing`. | A trava por caixa (#3424) e as rotas do conector do contrato do épico. |
+
+## O que fica de fora
+
+- **`source_id` no pacote.** A deduplicação contra o que já entrou ao vivo é o `id` por extenso (o mesmo `buildMessageId` do conector) e o mapeamento do motor; o painel casa as formas do id do lado dele.
+- **Mídia sem legenda em grupo** chega sem a linha do participante: o arquivo vai, mas sem "quem mandou" no texto. Igual ao que o caminho ao vivo faz com mídia sem legenda.
+- **Desligar a trava não para uma importação já em andamento.** A trava só esconde a opção de trazer; o motor termina o que começou. Parar no meio é o `continuar: false` do painel.
+
+## Validação (M2)
+
+- `tsc --noEmit`: 0 erros. Suíte unit: **71 suítes, 972 testes, 0 falhas** (2 pulados). O e2e `auth.test.ts` precisa de um WAHA em `:3000` e fica fora, como nas imagens anteriores.
+- Testes novos: `consumers/inbox/c2y9.history.test.ts` (regras, leitura, entrega, ritmo, retomada, mapeamento), `c2y9.builder.test.ts`, `c2y9.consumers.test.ts` (o app certo, caixa e conta de outro ignoradas) e `c2y9.engine.test.ts` (o contato, com o nome do grupo).
+- Mutação: 29 mutantes, **0 sobreviventes**: 21 nas regras e na entrega (`c2y9.history.ts`, mapeamento e rota), 4 no consumidor (token e url do app, caixa, conta, `forget`) e 4 no contato (nome do grupo, id nunca como nome, falha na busca, uma busca por conversa). O mutante "newsletter fora" o script não aplica, porque o texto não é único; aplicado à mão, morre.
+- **Prova com o número de teste pareado** (06/12, M2, nunca número de cliente). Motor c2y-rich-9 sobre o volume da c2y-rich-8, `WORKING` em 4 s sem QR; painel falso no M2 com o contrato do épico; mensagens reais mandadas do celular para o número de teste, inclusive num grupo de teste. Nada saiu do M2, e o registro do painel falso ficou só lá.
+  - **Rodada A, período sem grupo:** 10 mensagens em ordem, nenhum id repetido, 2 conversas `@lid`, 1 `from_me`, imagem, áudio e PDF como arquivo, citação achada no mapeamento, localização com `waha_location`, todos os contatos com nome, `jid`, `lid` e telefone. `fim` `done`, `failed 0`.
+  - **Rodada B, com grupos:** as 2 do grupo (texto com o participante e a foto como arquivo); as 10 já trazidas contaram como `already_there`. O grupo chegou **sem nome**: corrigido nesta imagem.
+  - **Rodada C, imagem final:** 12 mensagens, 3 conversas, o grupo com o assunto dele seguido de "(Grupo)".
+  - **D, reentrega:** `forget` de 2 e trazer de novo: voltaram só as 2, as outras 10 como `already_there`.
+  - **E, painel fora:** duas respostas 503; nova tentativa em 1 s e em 2 s, entregue na terceira, `fim` sem falha.
+  - **F, painel encerra:** 422 com `continuar: false` depois da primeira: parou ali, sem `fim`.
+  - **G, retomar:** `after` com a última entregue: trouxe só as que faltavam, nada de antes do ponto.
+  - **H, ritmo:** `esperar_ms` 1500 respeitado entre as entregas e antes do `fim`.
+  - **I, `ja_existia`:** o painel respondeu que já tinha uma mensagem que o motor esquecera; o motor refez o mapeamento, e o pull seguinte não mandou nada.
+  - Intervalo entre entregas sem `esperar_ms` do painel (100 ms): mediana 185 ms, com arquivo.
+- **Imagem final:** `autonomia-waha-c2y-rich:2026.11.1-c2y-rich-9`, ID `29b16d67…6f7e`, tar sha256 `2c27bbc3…0d84`, label `autonomia.issue=chat#3326`, 29 camadas (base 28 + 1).
+  - Passo 1 ok: os originais da base batem com o "antes".
+  - 136 arquivos numa camada.
+  - Smoke emulado (sem rede, sem volume, chave descartável): responde em 17 s com o bloco `autonomia` da c2y-rich-9, dá 401 sem chave, a chave não aparece no log e não há erro.
+
+## Volta: só a imagem
+
+Mesma base e nenhuma tabela nova. No M2, c2y-rich-8 → c2y-rich-9 sobre o mesmo volume voltou `WORKING` em 4 s, sem QR. O mapeamento gravado pela importação usa a tabela que já existe; a c2y-rich-8 o lê como lê o do caminho ao vivo.
+
+## Não validado
+
+- Smoke num host amd64 de verdade.
+- O painel real: a prova usou o painel falso. A ponta a ponta (a opção na tela, as mensagens na conversa, o `ja_existia` contra o que entrou ao vivo) é o teste do Rodrigo depois da troca, numa caixa interna com a trava ligada só nela.
+- Mídia antiga com link expirado, citação de mensagem fora do painel, `run` antigo, sessão que cai no meio e período com milhares de mensagens: só nos testes, com o motor e o painel falsos. O período real tinha 12 mensagens.
+
+---
+
 # WAHA 2026.11.1 + patch c2y-rich-8 (autonom-ia2/chat#3325, #3421)
 
 Este pacote é só código e build local. Não houve deploy nem contato com os motores de produção; a troca nos motores tem OK próprio, motor por motor.
