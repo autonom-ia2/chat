@@ -1,4 +1,4 @@
-# Guia da Plataforma Autonom.ia — base de conhecimento (312 fluxos)
+# Guia da Plataforma Autonom.ia — base de conhecimento (313 fluxos)
 
 > ARQUIVO GERADO por `pnpm guia:build`. Não edite à mão: a rota, o endereço e a
 > permissão saem do roteador do painel, e o texto humano fica em
@@ -1687,6 +1687,16 @@ Cada bloco é um fluxo: intent (perguntas), onde fica, rota e gate (do código),
 - passos: 1. Abra Agentes e clique no cartao do agente; 2. Em O que o agente faz e em Como o agente se conecta, use Alterar e depois Salvar; 3. Em Chave de acesso, use Mostrar e Copiar; 4. Em Onde atende, Abrir canal leva a aba Agente de IA do canal, onde se troca quem atende; 5. Em Mais opcoes, Mudar nome e foto ou Apagar agente.
 - gotchas: o selo Atendendo aparece quando o agente atende primeiro em algum canal ativo, senao Parado; apagar tira o agente de todos os canais e as conversas novas vao para as pessoas; trocar de canal nao e por esta pagina, e pela aba Agente de IA do canal; agente que nao existe mais volta para a lista.
 - nav_target: `autonomia_agent_panel`
+
+### Buscar mensagem dentro da conversa
+- intent: Como acho uma mensagem dentro da conversa?; Como busco uma palavra numa conversa?; Tem lupa na conversa como no WhatsApp?; Como acho um boleto ou um documento que o cliente mandou faz tempo?; Como volto para uma mensagem antiga da conversa?
+- onde_fica: Conversas > abrir a conversa > lupa no alto, ao lado de Resolver. No computador, abre a coluna Buscar mensagens à direita da conversa; no celular, ocupa a tela.
+- rota: `inbox_conversation` - `/app/accounts/:accountId/conversations/:conversation_id`
+- gate: papel `administrator` ou `agent` ou `conversation_manage` ou `conversation_unassigned_manage` ou `conversation_participating_manage` ou `conversation_view`
+- pre_requisitos: ver a conversa (quem só lê também busca)
+- passos: 1. Abra a conversa; 2. Toque na lupa no alto; 3. Escreva uma palavra que estava na mensagem; 4. Toque na mensagem achada e a conversa vai até ela, com a mensagem marcada; 5. No celular, toque em Voltar aos resultados para ver a lista de novo.
+- gotchas: acha na conversa inteira, sem limite de data, pelo texto e pelo áudio transcrito, sem ligar para acento e com as palavras em qualquer ordem; cada palavra precisa ter 3 letras ou mais; sem resultado, o botão Buscar em todas as conversas leva a mesma palavra para a busca do topo da lista de Conversas (que olha os últimos 12 meses); sem internet, a busca continua sozinha quando a conexão volta; o voltar do celular fecha a busca sem sair da conversa.
+- nav_target: `inbox_conversation`
 
 ### Usar busca global
 - intent: Como busco uma conversa?; Onde procuro mensagens antigas?; Como acho contato pela busca?; Como encontro artigo da Central de Ajuda?
