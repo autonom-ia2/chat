@@ -1,3 +1,62 @@
+# WAHA 2026.11.1 + patch c2y-rich-10 (autonom-ia2/chat#3327, etapa 6 do #3325)
+
+Este pacote é só código e build local. Não houve deploy nem contato com os motores de produção; a troca nos motores tem OK próprio, motor por motor. O painel não muda: nada novo para ligar antes.
+
+- **Base:** a mesma da c2y-rich-7, -8 e -9. Tag `2026.11.1` (`985aa2de`), imagem aberta pelo digest `21fe3a3b…9b76`. Sem migração do `gows.db` e sem tabela nova: a volta para a c2y-rich-9 é **só a imagem**.
+- **Patch:** `waha-2026.11.1-c2y-rich.patch`, 118 arquivos, sha256 `3fea1df1…61f8`. É a c2y-rich-9 final (WAHA `dbca6f6`) mais os itens abaixo.
+- **Overlay:** 76 arquivos de runtime (48 alterados, contando os 2 YAML, e 28 novos), 150 com os `.map`. Em relação à c2y-rich-9, mudam 8 arquivos que ela já trazia (`base.js`, `message.any.js`, `message.edited.js`, `TextMessage.js`, `c2y8.options.js`, `version.js` e os 2 YAML) e entram 7: `ContactService.js`, `WhatsAppContactInfo.js`, `templates.js`, `engines.js`, `PhoneJidNormalizer.js` e os novos `c2y10.bot.js` e `c2y10.business.js`. O `c2y10.sample.js` só serve aos testes e fica fora da imagem.
+- **`/api/server/version`:** `autonomia.patch = 'c2y-rich-10'`; as capacidades são as mesmas da c2y-rich-9.
+
+## O que entra
+
+| Item | O que muda no painel |
+|---|---|
+| **Mensagem de empresa só com botões de link** (`cta_url`). Formato real lido no GOWS: `templateMessage.Format.InteractiveMessageTemplate` com `NativeFlowMessage.buttons` e o corpo vazio no `body` do evento. | Antes virava "mensagem não suportada" e o texto se perdia. Agora chega como mensagem comum: o texto (cabeçalho, corpo e rodapé) e, no fim, uma linha por link (`<rótulo>: <url>`). Link não é opção, então não há `waha_options`. Se houver qualquer outro botão junto (resposta rápida, Pix) ou mídia no cabeçalho (banner), nada muda: a mídia não some num texto. |
+| **Contato sem telefone válido** (falha 422 "Phone number should be in e164 format"). | Antes o conector montava `+<dígitos>` de qualquer JID; com mais de 15 dígitos, zero na frente ou letra, o painel recusava e a mensagem se perdia depois de 3 tentativas. Agora só vai `phone_number` E.164 válido (conferido sem regex); sem ele, o contato entra pelo `identifier` (o chat id), como o `@lid` sem número, e a busca por telefone não roda. |
+| **Assistente de IA do WhatsApp** (Meta AI e a IA de empresas, JID `<dígitos>@bot`). Causa raiz do 422 acima: o `toCusFormat` do WAHA não conhece `@bot` e o transforma num falso `<dígitos>@c.us`. | A conversa usa o JID real `@bot` (`Info.Chat` do GOWS), com contato próprio: "Assistente de IA do WhatsApp". Sem telefone, sem foto, nunca os dígitos. O motor não tem contato para um JID `@bot` (o `getContact` passa pelo `toJID`, que o vira telefone), então o nome é o rótulo; a importação de histórico (c2y-rich-9) dá o mesmo nome. O conteúdo da IA (`richResponseMessage`) chega como "mensagem não suportada", como qualquer formato não lido. |
+| **Edição sem texto não cria nada.** A IA manda cada resposta em pedaços, como edições de corpo vazio. | O painel já ignorava edição sem texto, mas o conector criava uma bolha só com "✏️ Editado no WhatsApp". Agora não cria. A mensagem original fica como está. |
+
+## O que fica de fora
+
+- **Lista e botões de resposta de empresa** (`buttonsMessage`, `templateMessage` com `quickReplyButton`, native flow `quick_reply` e `single_select`). Continuam como hoje, como texto. Nenhuma mensagem real desses formatos foi vista: a resposta da operadora testada já chegou como texto puro no motor, e as opções que o celular mostrou eram da IA. O encaixe está pronto (`BusinessOptionsOf` em `c2y10.business.ts`, ainda devolvendo `null`), com o teste que passa cada amostra real pelo `MessageAnyHandler`. Entra quando houver uma amostra real.
+- **Ligar a conversa da IA à conversa da empresa, o texto da IA e as opções dela** (#3435). Numa leitura real, nenhum campo da mensagem do `@bot` aponta para a conversa da empresa (`MsgMetaInfo.TargetID`, `MsgBotInfo.EditTargetID`, o LID da edição e o `key.ID` não batem com nada dela). Por isso a atendente vê duas conversas, e a da IA tem um nome que diz de onde veio.
+
+## Validação (M2)
+
+- `tsc --noEmit`: 0 erros. Suíte unit: **76 suítes, 1025 testes, 0 falhas** (2 pulados). O e2e `auth.test.ts` precisa de um WAHA em `:3000` e fica fora, como nas imagens anteriores.
+- Testes novos:
+  - `consumers/waha/c2y10.business.test.ts`: a amostra real (estrutura lida, textos trocados) pelo `MessageAnyHandler`; o formato do Baileys sem o nível `format`; só links sem texto; banner (`header.media`, `header.imageMessage`, `hasMediaAttachment`, `hasMedia`) fica de fora; link junto de resposta rápida; Pix; JSON inválido;
+  - `contacts/c2y10.contact.test.ts` e `core/utils/PhoneJidNormalizer.test.ts`: JID válido dá telefone; inválido vai pelo identifier; `@lid` com PN inválido também;
+  - `contacts/c2y10.bot.test.ts`: o chat id real do `@bot` (sem o sufixo de aparelho), o nome em pt-BR e en-US (também o da importação de histórico), sem telefone, sem foto e sem consultar o motor;
+  - `consumers/waha/c2y10.edited.test.ts`: edição vazia, só espaços, ausente ou nula não manda nada; com texto, segue como antes;
+  - `consumers/waha/c2y10.mapping.test.ts`: citação, reação e edição buscam a mensagem original na mesma forma de chat id em que ela foi gravada (`@bot` → `@c.us`; telefone, `@lid` e grupo sem mudança).
+- Mutação: 31 mutantes, **0 sobreviventes** (7 no E.164, 7 no link de empresa, 7 no `@bot`, 3 na edição vazia, 6 nos consertos da revisão, 1 no conserto do `/code-review`).
+- O dist foi compilado da árvore do commit (conferida blob a blob no M2). Os arquivos da c2y-rich-9 que a etapa 6 não toca têm o mesmo hash dela.
+- **Imagem final:** `autonomia-waha-c2y-rich:2026.11.1-c2y-rich-10`, ID `2386778f…4c43`, tar sha256 `926c2fb8…62d7` (757099520 bytes), label `autonomia.issue=chat#3327`, 29 camadas (base 28 + 1).
+  - Passo 1 ok: os originais da base batem com o "antes".
+  - 150 arquivos numa camada.
+  - Smoke emulado (sem rede, sem volume, chave descartável): responde em 16 s com o bloco `autonomia` da c2y-rich-10, dá 401 sem chave, a chave não aparece no log e não há erro. As três peças novas, carregadas do dist da própria imagem, respondem certo (link, E.164 de 16 dígitos recusado, chat do `@bot`).
+- **Ensaio da troca** num serviço Swarm descartável: c2y-rich-9 → c2y-rich-10 em 20 s, versão certa, sessões saudáveis; volta para a c2y-rich-9, saudável. Os scripts recusam rodar sem `--go`, com a c2y-rich-9 no lugar da nova e com a nova no lugar da de volta.
+
+- **Revisão independente** (leitura do código). Consertado nesta imagem:
+  - banner (mídia no cabeçalho) com botão de link virava só texto e a mídia sumia sem aviso;
+  - o nome do contato da IA nunca vinha do motor (o `getContact` de um `@bot` consulta um telefone), e a importação de histórico o criava sem nome.
+  Fica registrado na #3435: responder pelo painel na conversa da IA manda para `<dígitos>@s.whatsapp.net` (o `toJID` não conhece `@bot`), como já acontecia antes desta imagem; o recibo de apagar usa o `from` e não o JID `@bot` para a trava por conversa, sem perda de mapeamento.
+
+- **`/code-review high`** (revisora oficial). Consertado nesta imagem: na conversa da IA, citação, reação e edição feitas no celular buscavam a mensagem original pela chave `<dígitos>@bot`, mas ela é gravada como `<dígitos>@c.us`. A mensagem chegava sem o vínculo com a original. Agora a busca usa a mesma conversão da gravação (`findReplyToMapping` em `base.ts`). Os outros achados são menores e ficam como estão: o cabeçalho com `jpegThumbnail` vazio contaria como mídia (sem amostra real assim); o encaixe de lista e botões (`BusinessOptionsOf`) é código que ainda não roda, de propósito; o nome da IA só existe em pt-BR e en-US, os idiomas do chat2you.
+
+## Volta: só a imagem
+
+Mesma base e nenhuma tabela nova. A c2y-rich-10 só muda o JS do conector.
+
+## Não validado
+
+- Smoke num host amd64 de verdade.
+- O painel real com uma mensagem nova da IA ou de empresa com link: não há como gerar uma sem mandar mensagem a terceiros. A conferência fica para depois da troca, numa caixa interna.
+- Responder ao assistente de IA pelo painel (#3435).
+
+---
+
 # WAHA 2026.11.1 + patch c2y-rich-9 (autonom-ia2/chat#3326, etapa 5 do #3325)
 
 Este pacote é só código e build local. Não houve deploy nem contato com os motores de produção; a troca nos motores tem OK próprio, motor por motor.
