@@ -198,6 +198,18 @@ de novo. Snapshot novo só quando muda a base (outro HEAD, migration nova).
 Por que a regra existe: em dois dias as rodadas de teste criaram cerca de 120
 snapshots de ~360 MB cada. O disco do M4 chegou a 98% e travou o trabalho.
 
+## CI: um push por rodada, main só com conflito (#3422, 06/12/2026)
+
+A CI é o único lugar onde o rspec roda (nem no M4 nem no M2), e cada push num PR dispara a suíte inteira: 12
+máquinas, ~160 min de máquina por rodada. Em 05/12/2026 o GitHub desligou o Actions do fork por escala de uso, e os
+PRs ficaram sem teste até alguém religar.
+
+- **Um push por rodada de correções.** Junte as correções de uma rodada e envie de uma vez. Cada push novo cancela a
+  rodada anterior no meio, e os minutos dela já foram gastos: 18.247 min em 14 dias (22/11 a 06/12).
+- **Não traga a main para a branch só para ficar em dia.** A CI do PR já testa o merge com a main do momento, e a fila
+  testa de novo. Traga a main só para resolver conflito. Em 14 dias, 61 rodadas (10.944 min) foram só esse merge.
+- Rodada vermelha: leia a falha inteira antes de corrigir e enviar de novo.
+
 ## n8n: onde está a credencial (regra do Rodrigo, 13/10/2026)
 
 Os robôs de atendimento rodam no n8n em `https://auto.autonomia.site`. Quem
