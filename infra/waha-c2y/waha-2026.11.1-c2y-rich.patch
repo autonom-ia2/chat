@@ -5959,7 +5959,7 @@ index 0000000..68f5956
 +  });
 +});
 diff --git a/src/apps/chatwoot/consumers/waha/base.ts b/src/apps/chatwoot/consumers/waha/base.ts
-index 7e1452f..f3c4027 100644
+index 7e1452f..ae7d5ac 100644
 --- a/src/apps/chatwoot/consumers/waha/base.ts
 +++ b/src/apps/chatwoot/consumers/waha/base.ts
 @@ -41,6 +41,18 @@ import {
@@ -6116,7 +6116,7 @@ index 7e1452f..f3c4027 100644
  
      // Send the message as a private note or as a regular message?
      let private_ = message.private;
-@@ -479,26 +539,129 @@ export abstract class MessageBaseHandler<
+@@ -479,26 +539,131 @@ export abstract class MessageBaseHandler<
        private: private_,
        attachments: message.attachments as any,
        content_attributes: {
@@ -6242,8 +6242,11 @@ index 7e1452f..f3c4027 100644
 +      return null;
      }
 -    const chatwoot = await this.mappingService.getChatWootMessage({
+-      chat_id: EngineHelper.ChatID(payload),
 +    return await this.mappingService.getChatWootMessage({
-       chat_id: EngineHelper.ChatID(payload),
++      // Autonom.ia c2y-rich-10 (chat#3327): the same form saveMapping writes
++      // (an AI assistant's '<d>@bot' chat is stored as '<d>@c.us')
++      chat_id: toCusFormat(EngineHelper.ChatID(payload)),
        message_id: replyToWhatsAppID,
      });
 -    return chatwoot?.message_id;
@@ -6597,6 +6600,79 @@ index 0000000..386efa8
 +    await handler.handle(edit('novo texto'));
 +    expect(sent).toHaveLength(1);
 +    expect(sent[0].content_attributes.waha_edit.text).toBe('novo texto');
++  });
++});
+diff --git a/src/apps/chatwoot/consumers/waha/c2y10.mapping.test.ts b/src/apps/chatwoot/consumers/waha/c2y10.mapping.test.ts
+new file mode 100644
+index 0000000..9fa553a
+--- /dev/null
++++ b/src/apps/chatwoot/consumers/waha/c2y10.mapping.test.ts
+@@ -0,0 +1,67 @@
++// Autonom.ia c2y-rich-10 (chat#3327): quotes, reactions and edits find the
++// original message by the same chat id form saveMapping writes. An AI
++// assistant's chat is '<d>@bot' (EngineHelper.ChatID) but the mapping is
++// stored with toCusFormat(key.remoteJid) = '<d>@c.us'.
++jest.mock('@waha/apps/chatwoot/waha', () => ({
++  EngineHelper: {
++    ChatID: jest.fn((p: any) =>
++      String(p._data?.Info?.Chat ?? '').endsWith('@bot')
++        ? p._data.Info.Chat
++        : p.from,
++    ),
++    PhoneNumber: jest.fn(() => null),
++    IsReplyToStatus: jest.fn(() => false),
++    ExtractQuotedMedia: jest.fn(() => null),
++  },
++}));
++
++import { JestLogger } from '@waha/apps/app_sdk/jest/JestLogger';
++import { MessageAnyHandler } from '@waha/apps/chatwoot/consumers/waha/message.any';
++import { ChatWootOutgoingMode } from '@waha/apps/chatwoot/dto/config.dto';
++import { i18n } from '@waha/apps/chatwoot/i18n';
++
++function handler(getChatWootMessage: jest.Mock): any {
++  return new MessageAnyHandler(
++    { id: 'job-1', queueName: 'q' } as any,
++    { getChatWootMessage, map: jest.fn() } as any,
++    {} as any,
++    JestLogger(),
++    { onConversationId: jest.fn(), onMessageType: jest.fn() } as any,
++    { name: 'default' } as any,
++    i18n.locale('en-US'),
++    {} as any,
++    ChatWootOutgoingMode.PRIVATE_NOTE,
++  );
++}
++
++function quoting(from: string, chat: string): any {
++  return {
++    id: `true_${from}_3EB0AAAA`,
++    from,
++    fromMe: true,
++    timestamp: 1796545000,
++    body: 'ok',
++    hasMedia: false,
++    replyTo: { id: `false_${from}_3EB0QUOTED` },
++    _data: { Info: { Chat: chat, IsFromMe: true } },
++  };
++}
++
++describe('c2y-rich-10: mapping lookup uses the stored chat id form', () => {
++  it.each([
++    ['AI assistant @bot', '1111111111111111@c.us', '1111111111111111@bot', '1111111111111111@c.us'],
++    ['phone @c.us', '5500000000000@c.us', '5500000000000@s.whatsapp.net', '5500000000000@c.us'],
++    ['@lid', '111111111111111@lid', '111111111111111@lid', '111111111111111@lid'],
++    ['group', '120363000000000000@g.us', '120363000000000000@g.us', '120363000000000000@g.us'],
++  ])('%s -> chat_id %s', async (_l, from, chat, expected) => {
++    const lookup = jest.fn(async () => ({ message_id: 7 }));
++    const id = await handler(lookup).getReplyToChatWootMessageID(
++      quoting(from, chat),
++    );
++    expect(id).toBe(7);
++    expect(lookup).toHaveBeenCalledWith({
++      chat_id: expected,
++      message_id: '3EB0QUOTED',
++    });
 +  });
 +});
 diff --git a/src/apps/chatwoot/consumers/waha/c2y5.test.ts b/src/apps/chatwoot/consumers/waha/c2y5.test.ts
