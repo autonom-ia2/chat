@@ -29,9 +29,10 @@ set -euo pipefail
 # Mitigation until chat#3419: the five GOWS events 2026.10.1 turned into FAILED (TemporaryBan, ClientOutdated,
 # ConnectFailure, CATRefreshError, StreamReplaced) only log, as on 2026.9.2; LoggedOut stays FAILED.
 # c2y-rich-8 (chat#3325, #3421): read on my own phone tells Chatwoot (#2246, device_read), and deleting my own group
-# message sends an empty sender (on 2026.11.1 my participant comes as @lid and the revoke failed), and a received
-# listMessage carries its options in waha_options (#3327; GOWS field names, rowID). Buttons and the native flow list
-# (interactiveMessage) stay as before until a real message proves their shape.
+# message sends an empty sender (my participant comes as @lid on 2026.11.1; GOWS already takes it as me, this keeps
+# it explicit). A received listMessage carries its options in waha_options (#3327), also when GOWS fills its body and
+# TextMessage takes it. Buttons and the native flow list (interactiveMessage) stay as before until a real message
+# proves their shape.
 #
 # Overlays ONLY the changed dist files (JS + .map, and 2 locale YAML) of WAHA 2026.11.1 (commit 985aa2de) + patch onto an
 # EXPLICIT base image (digest or image ID). The base is never pulled implicitly. It never pushes,
@@ -66,7 +67,7 @@ PATCH_ID="c2y-rich-8"
 # WAHA Plus is no longer a separate image ("Plus is now Core" since 2026.6, devlikeapro/waha README): the base is the
 # public devlikeapro/waha:gows-2026.11.1, pinned here. Any other base is refused.
 EXPECTED_BASE_DIGEST="sha256:21fe3a3be3f500764ab7705609ad045e147845726423e896a90f7ba4ca179b76"
-ISSUE="chat#2411"
+ISSUE="chat#3325"
 PLATFORM="linux/amd64"
 EXPECTED_STAGE_FILES=122
 SMOKE_KEY="c2y-rich-smoke-key-$$"
@@ -125,7 +126,7 @@ cd0abb87ee084aee12e87be2551ff7f60544744c68f9307c88342dd507247b5e 56464c923d5d389
 a62b52ebf98d44d251877753a182e99206591360d562cd71cf406abb4d9e3e48 33f21efda666401dfebf6a1f07867d0c8624727da6a46f92da1cdc65b90ace7c apps/chatwoot/messages/to/chatwoot/LocationMessage.js
 b9c1f82e7f9a96b9790526d2301a2129eb5d49701a6c5945e778f686fd86b6ee 4402e7f440661754be5737e552f74d8f9a40381b0ef70671b126a6969894c338 apps/chatwoot/messages/to/chatwoot/MessageEdited.js
 db1114a5f7c888b6a5ee641b8c1a1ed0d226410e20ad52c7382c66b8827b8a68 aaa4620e1b30a8e1cde5e638da1ec322673bf3300b3f05f65045b7666de88010 apps/chatwoot/messages/to/chatwoot/ShareContactMessage.js
-02a90d7885675088b97cb046039f0f1f91ae8e7f79bdf6c9345c2b180184ae58 9f535aa531a8bc4b064910dbd4eaa0a4493f9d6c2677c9fb2c528b5a5ebe1f78 apps/chatwoot/messages/to/chatwoot/TextMessage.js
+02a90d7885675088b97cb046039f0f1f91ae8e7f79bdf6c9345c2b180184ae58 55ebd5e82de0fdea5a3e823dd7586e71318a6229acf0c482f987190b597f49bb apps/chatwoot/messages/to/chatwoot/TextMessage.js
 3e6e76e57ed306dfb19b8056b4903877f786e77aa1c4c6c4df7897db73cab3c1 844f8e37190e4f9510bbdc5fa60684a2b9afe657ded7695d21787002b935a4c5 apps/chatwoot/messages/to/chatwoot/UnsupportedMessage.js
 41b8cd5b444122e1b29fd2c3a73aee677f03ded6f67009006bdc9675659c8594 3246efc79f487cc0a76086fbfe8d6b7bc1f3fb88c19e70c5d15b1551d539b23c apps/chatwoot/services/ChatWootQueueService.js
 a0d42f54af317c7b9aea696aca9fa36b712849f64e63fbb29ee7f1697c95c020 fce26385bbcde4409bc40fc4810dabe9c98349141832854b0520aebff18c4de4 apps/chatwoot/services/ChatWootWAHAQueueService.js
@@ -150,7 +151,7 @@ NEW 47582d74883edf1862708346e513cffc9ad23c7e1b97100c1deeb031b79374a4 apps/chatwo
 NEW 0277ee22bde52f042f63b76fdc433fce6244825587b0d0b8c8163f7d090f4c57 apps/chatwoot/messages/to/chatwoot/ViewOnceNotice.js
 NEW 28b4e56f787edd498836e896e5cce38a0b49161861c18752549900f56d4c2b5c apps/chatwoot/messages/to/chatwoot/c2y3.js
 NEW c81af9f0fa253dd7802c790a6522183d6e76544cce2fcbb634a2717b43059768 apps/chatwoot/messages/to/chatwoot/c2y3.retry.js
-NEW 3314344fc043882e8c459506d49f9c931edbb8baf6a269cb1f63a94569555d96 apps/chatwoot/messages/to/chatwoot/c2y8.options.js
+NEW 6f1e3ea4176aa779ab17c7a01b2e9413f14c6404a99bcb794302b855f855b29b apps/chatwoot/messages/to/chatwoot/c2y8.options.js
 NEW 40b25e2d5d73fa86e396c2af6dbf1ba0ac5adc7fc034eaf7b23726766fd55529 apps/chatwoot/messages/to/whatsapp/actions.js
 NEW fe861eb58082bf9a993a9ea9a83ff06a16a86066b83867e489630e99c32a458a apps/chatwoot/messages/to/whatsapp/hints.js
 NEW 5a2d42b790708336f2547b63e49a0c10b3c534f54b1942cfac361a2b378d88f4 apps/chatwoot/messages/to/whatsapp/media.js

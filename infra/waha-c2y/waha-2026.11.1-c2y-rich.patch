@@ -4315,6 +4315,140 @@ index 0000000..2dcdcca
 +  const data = payload._data;
 +  return wrapped(data?.Message) || wrapped(data?.message);
 +}
+diff --git a/src/apps/chatwoot/consumers/waha/c2y8.list.test.ts b/src/apps/chatwoot/consumers/waha/c2y8.list.test.ts
+new file mode 100644
+index 0000000..764ec7a
+--- /dev/null
++++ b/src/apps/chatwoot/consumers/waha/c2y8.list.test.ts
+@@ -0,0 +1,128 @@
++// Autonom.ia c2y-rich-8 (chat#3327): a received list through the real handler.
++// GOWS fills the body of a list, so TextMessage takes it before ListMessage.
++jest.mock('@waha/apps/chatwoot/waha', () => ({
++  EngineHelper: {
++    ChatID: jest.fn((p: any) => p.from),
++    PhoneNumber: jest.fn(() => null),
++    IsReplyToStatus: jest.fn(() => false),
++    ExtractQuotedMedia: jest.fn(() => null),
++  },
++}));
++jest.mock('@waha/apps/chatwoot/messages/to/chatwoot/ListReply', () => ({
++  ExtractListReply: jest.fn(() => null),
++}));
++jest.mock('@waha/apps/chatwoot/messages/to/chatwoot/c2y3.retry', () => ({
++  MediaRetryFromEnv: jest.fn(() => ({ enabled: false })),
++  RetryMediaDownload: jest.fn(async (p: any) => p),
++}));
++
++import { JestLogger } from '@waha/apps/app_sdk/jest/JestLogger';
++import { MessageAnyHandler } from '@waha/apps/chatwoot/consumers/waha/message.any';
++import { ChatWootOutgoingMode } from '@waha/apps/chatwoot/dto/config.dto';
++import { i18n } from '@waha/apps/chatwoot/i18n';
++
++const CHAT = '111111111111111@lid';
++
++// Real list received on GOWS 2026.11.1 (M2, 06/12/2026), as the engine
++// stores it: body = title, description and footer; Go field names (rowID).
++const REAL_LIST = {
++  title: 'Teste de menu',
++  description: 'Escolha uma opção (é só um teste, não precisa responder).',
++  buttonText: 'Ver opções',
++  listType: 1,
++  sections: [
++    {
++      title: 'Atendimento',
++      rows: [
++        { title: 'Segunda via', description: 'Boleto do mês', rowID: 'op-1' },
++        { title: 'Falar com alguém', rowID: 'op-2' },
++      ],
++    },
++    {
++      title: 'Outros',
++      rows: [{ title: 'Horário de atendimento', rowID: 'op-3' }],
++    },
++  ],
++  footerText: 'Teste chat2you',
++};
++const BODY =
++  'Teste de menu\nEscolha uma opção (é só um teste, não precisa responder).\nTeste chat2you';
++
++/** Baileys-like reader (Baileys itself is ESM, see inbound.c2y3.test.ts) */
++const reader = {
++  normalize: (message: any) => message?.ephemeralMessage?.message || message,
++  contentType: (message: any) =>
++    message
++      ? Object.keys(message).find(
++          (k) => k === 'conversation' || k.endsWith('Message'),
++        )
++      : undefined,
++};
++
++function handler(): any {
++  const h: any = new MessageAnyHandler(
++    { id: 'job-1', queueName: 'q' } as any,
++    { getChatWootMessage: jest.fn(), map: jest.fn() } as any,
++    {} as any,
++    JestLogger(),
++    { onConversationId: jest.fn(), onMessageType: jest.fn() } as any,
++    { name: 'hub2you' } as any,
++    i18n.locale('en-US'),
++    {} as any,
++    ChatWootOutgoingMode.PRIVATE_NOTE,
++  );
++  h.c2yReader = reader;
++  return h;
++}
++
++function payload(message: any, body = BODY): any {
++  return {
++    id: `false_${CHAT}_3EB0E66B8EFDD6A8DE9DC8`,
++    from: CHAT,
++    fromMe: false,
++    timestamp: 1796545000,
++    body,
++    hasMedia: false,
++    _data: { Info: { Chat: CHAT, IsFromMe: false }, Message: message },
++  };
++}
++
++describe('c2y-rich-8: received list through MessageAnyHandler', () => {
++  it('body filled (real GOWS) -> same text plus waha_options', async () => {
++    const msg = await handler().getMessage(payload({ listMessage: REAL_LIST }));
++    expect(msg.content).toBe(BODY);
++    expect(msg.content_attributes.waha_options).toEqual({
++      kind: 'list',
++      button: 'Ver opções',
++      sections: [
++        {
++          title: 'Atendimento',
++          options: [
++            { id: 'op-1', title: 'Segunda via', description: 'Boleto do mês' },
++            { id: 'op-2', title: 'Falar com alguém' },
++          ],
++        },
++        {
++          title: 'Outros',
++          options: [{ id: 'op-3', title: 'Horário de atendimento' }],
++        },
++      ],
++    });
++    expect(msg.content_attributes.waha_context).toBeDefined();
++  });
++
++  it('inside an ephemeral wrapper -> waha_options too', async () => {
++    const msg = await handler().getMessage(
++      payload({ ephemeralMessage: { message: { listMessage: REAL_LIST } } }),
++    );
++    expect(msg.content_attributes.waha_options?.sections).toHaveLength(2);
++  });
++
++  it('plain text -> no waha_options', async () => {
++    const msg = await handler().getMessage(
++      payload({ conversation: 'oi' }, 'oi'),
++    );
++    expect(msg.content).toBe('oi');
++    expect(msg.content_attributes.waha_options).toBeUndefined();
++  });
++});
 diff --git a/src/apps/chatwoot/consumers/waha/call.0.base.ts b/src/apps/chatwoot/consumers/waha/call.0.base.ts
 index 949eb21..93c62b9 100644
 --- a/src/apps/chatwoot/consumers/waha/call.0.base.ts
@@ -8554,10 +8688,10 @@ index c3c308b..7fc9ecb 100644
    }
  }
 diff --git a/src/apps/chatwoot/messages/to/chatwoot/TextMessage.ts b/src/apps/chatwoot/messages/to/chatwoot/TextMessage.ts
-index 0a637b8..200adf5 100644
+index 0a637b8..d306ef3 100644
 --- a/src/apps/chatwoot/messages/to/chatwoot/TextMessage.ts
 +++ b/src/apps/chatwoot/messages/to/chatwoot/TextMessage.ts
-@@ -12,6 +12,13 @@ import { WhatsappToMarkdown } from '@waha/apps/chatwoot/messages/to/chatwoot/uti
+@@ -12,6 +12,17 @@ import { WhatsappToMarkdown } from '@waha/apps/chatwoot/messages/to/chatwoot/uti
  import { JobLink } from '@waha/apps/app_sdk/JobUtils';
  import { Job } from 'bullmq';
  import { WAMedia } from '@waha/structures/media.dto';
@@ -8568,10 +8702,14 @@ index 0a637b8..200adf5 100644
 +  WahaMediaFailedOf,
 +  WahaMediaOf,
 +} from '@waha/apps/chatwoot/messages/to/chatwoot/c2y3';
++import {
++  ListMessageOf,
++  WahaOptionsOf,
++} from '@waha/apps/chatwoot/messages/to/chatwoot/c2y8.options';
  
  // eslint-disable-next-line @typescript-eslint/no-var-requires
  const mime = require('mime-types');
-@@ -22,13 +29,13 @@ export class TextMessage implements MessageToChatWootConverter {
+@@ -22,13 +33,13 @@ export class TextMessage implements MessageToChatWootConverter {
      protected readonly logger: ILogger,
      protected readonly waha: WAHASelf,
      protected readonly job: Job,
@@ -8586,7 +8724,7 @@ index 0a637b8..200adf5 100644
      const attachments = await this.getAttachments(payload);
      let content = this.locale.key(TKey.WA_TO_CW_MESSAGE).render({ payload });
      if (isEmptyString(content) && attachments.length === 0) {
-@@ -55,9 +62,36 @@ export class TextMessage implements MessageToChatWootConverter {
+@@ -55,9 +66,40 @@ export class TextMessage implements MessageToChatWootConverter {
        content: WhatsappToMarkdown(content),
        attachments: attachments,
        private: undefined,
@@ -8617,7 +8755,11 @@ index 0a637b8..200adf5 100644
 +        ),
 +      };
 +    }
-+    return undefined;
++    // Autonom.ia c2y-rich-8 (chat#3327): GOWS fills the body of a list
++    // (title, description, footer), so the list stops here and never
++    // reaches ListMessage. The options go next to that same text.
++    const options = WahaOptionsOf(ListMessageOf(protoMessage, this.reader));
++    return options ? { waha_options: options } : undefined;
 +  }
 +
    protected async getAttachments(payload: {
@@ -10133,10 +10275,10 @@ index 0000000..a086f50
 +}
 diff --git a/src/apps/chatwoot/messages/to/chatwoot/c2y8.options.test.ts b/src/apps/chatwoot/messages/to/chatwoot/c2y8.options.test.ts
 new file mode 100644
-index 0000000..e93ae03
+index 0000000..a99037e
 --- /dev/null
 +++ b/src/apps/chatwoot/messages/to/chatwoot/c2y8.options.test.ts
-@@ -0,0 +1,101 @@
+@@ -0,0 +1,107 @@
 +import { i18n } from '@waha/apps/chatwoot/i18n';
 +import { TKey } from '@waha/apps/chatwoot/i18n/templates';
 +import { ListMessage } from '@waha/apps/chatwoot/messages/to/chatwoot/ListMessage';
@@ -10158,7 +10300,10 @@ index 0000000..e93ae03
 +        { title: 'Falar com alguém', rowID: 'op-2' },
 +      ],
 +    },
-+    { title: 'Outros', rows: [{ title: 'Horário de atendimento', rowID: 'op-3' }] },
++    {
++      title: 'Outros',
++      rows: [{ title: 'Horário de atendimento', rowID: 'op-3' }],
++    },
 +  ],
 +  footerText: 'Teste chat2you',
 +};
@@ -10174,7 +10319,10 @@ index 0000000..e93ae03
 +        { id: 'op-2', title: 'Falar com alguém' },
 +      ],
 +    },
-+    { title: 'Outros', options: [{ id: 'op-3', title: 'Horário de atendimento' }] },
++    {
++      title: 'Outros',
++      options: [{ id: 'op-3', title: 'Horário de atendimento' }],
++    },
 +  ],
 +};
 +
@@ -10240,10 +10388,15 @@ index 0000000..e93ae03
 +});
 diff --git a/src/apps/chatwoot/messages/to/chatwoot/c2y8.options.ts b/src/apps/chatwoot/messages/to/chatwoot/c2y8.options.ts
 new file mode 100644
-index 0000000..dda03cf
+index 0000000..467fc1a
 --- /dev/null
 +++ b/src/apps/chatwoot/messages/to/chatwoot/c2y8.options.ts
-@@ -0,0 +1,82 @@
+@@ -0,0 +1,95 @@
++import {
++  ProtoReader,
++  ReadProtoMessage,
++} from '@waha/apps/chatwoot/messages/to/chatwoot/c2y3';
++
 +/**
 + * Autonom.ia patch c2y-rich-8 (autonom-ia2/chat#3327, epic #3325)
 + *
@@ -10254,7 +10407,9 @@ index 0000000..dda03cf
 + * Shape: { kind: 'list', button, sections: [{ title, options: [{ id, title,
 + * description }] }] }
 + *
-+ * Only listMessage, the format proven on GOWS 2026.11.1. GOWS gives the Go
++ * GOWS fills the body of a list, so on the live path the list is taken by
++ * TextMessage, which adds the options; ListMessage adds them when the body
++ * is empty. Only listMessage, the format proven on GOWS 2026.11.1. GOWS gives the Go
 + * field names (rowID), Baileys the JS ones (rowId): both are read.
 + * buttonsMessage and interactiveMessage (native flow) stay as they are until
 + * a real message proves their shape.
@@ -10274,6 +10429,12 @@ index 0000000..dda03cf
 +  kind: 'list';
 +  button?: string;
 +  sections: WahaOptionsSection[];
++}
++
++/** The listMessage of the proto, also inside ephemeral / view once wrappers */
++export function ListMessageOf(protoMessage: any, reader: ProtoReader): any {
++  const content: any = ReadProtoMessage(protoMessage, reader).content;
++  return content?.listMessage ?? protoMessage?.listMessage ?? null;
 +}
 +
 +function text(value: unknown): string | undefined {
@@ -11593,10 +11754,10 @@ index 0000000..834c4f0
 +}
 diff --git a/src/core/engines/gows/c2y.revoke.test.ts b/src/core/engines/gows/c2y.revoke.test.ts
 new file mode 100644
-index 0000000..6b65982
+index 0000000..664e550
 --- /dev/null
 +++ b/src/core/engines/gows/c2y.revoke.test.ts
-@@ -0,0 +1,28 @@
+@@ -0,0 +1,32 @@
 +import { RevokeSender } from '@waha/core/engines/gows/c2y.revoke';
 +import { parseMessageIdSerialized } from '@waha/core/utils/ids';
 +
@@ -11604,11 +11765,15 @@ index 0000000..6b65982
 +  const sender = (id: string) => RevokeSender(parseMessageIdSerialized(id));
 +
 +  it('my own group message from the phone, participant @lid -> empty', () => {
-+    expect(sender('true_120363000000000001@g.us_3EB0AA11_111111111111111@lid')).toBe('');
++    expect(
++      sender('true_120363000000000001@g.us_3EB0AA11_111111111111111@lid'),
++    ).toBe('');
 +  });
 +
 +  it('my own group message sent by the API, participant @c.us -> empty', () => {
-+    expect(sender('true_120363000000000001@g.us_3EB0AA12_5500000000000@c.us')).toBe('');
++    expect(
++      sender('true_120363000000000001@g.us_3EB0AA12_5500000000000@c.us'),
++    ).toBe('');
 +  });
 +
 +  it('my own 1:1 message -> empty', () => {
@@ -11616,9 +11781,9 @@ index 0000000..6b65982
 +  });
 +
 +  it('someone else in a group -> the participant, as before', () => {
-+    expect(sender('false_120363000000000001@g.us_3EB0AA14_222222222222222@lid')).toBe(
-+      '222222222222222@lid',
-+    );
++    expect(
++      sender('false_120363000000000001@g.us_3EB0AA14_222222222222222@lid'),
++    ).toBe('222222222222222@lid');
 +  });
 +
 +  it('someone else 1:1 -> empty, as before', () => {
@@ -11627,7 +11792,7 @@ index 0000000..6b65982
 +});
 diff --git a/src/core/engines/gows/c2y.revoke.ts b/src/core/engines/gows/c2y.revoke.ts
 new file mode 100644
-index 0000000..c3e09e5
+index 0000000..1712902
 --- /dev/null
 +++ b/src/core/engines/gows/c2y.revoke.ts
 @@ -0,0 +1,18 @@
@@ -11635,10 +11800,10 @@ index 0000000..c3e09e5
 + * Autonom.ia patch c2y-rich-8 (autonom-ia2/chat#3421)
 + *
 + * Sender of a revoke. On 2026.11.1 my own group messages that came from the
-+ * phone carry my participant as @lid. GOWS compares the sender with my own
-+ * phone number, so my @lid looked like someone else's message (admin revoke)
-+ * and the delete failed. My own message goes with an empty sender, as
-+ * whatsmeow asks; setReaction already treats fromMe the same way.
++ * phone carry my participant as @lid. For my own message whatsmeow takes an
++ * empty sender (or my JID), so it never depends on the Go side recognizing my
++ * @lid as me. On GOWS 2026.11.1 it already does (proved on M2, 06/12/2026):
++ * this keeps it explicit. Someone else's message keeps its participant.
 + */
 +export function RevokeSender(key: {
 +  fromMe?: boolean | null;

@@ -3,8 +3,8 @@
 Este pacote é só código e build local. Não houve deploy nem contato com os motores de produção; a troca nos motores tem OK próprio, motor por motor.
 
 - **Base:** a mesma da c2y-rich-7. São a mesma tag `2026.11.1` (`985aa2de`) e a mesma imagem aberta, pelo digest `21fe3a3b…9b76`. O binário GOWS não muda e não há migração do `gows.db`: a volta para a c2y-rich-7 é **só a imagem** (abaixo).
-- **Patch:** `waha-2026.11.1-c2y-rich.patch`, 90 arquivos, sha256 `db030ace…94ff`. É a c2y-rich-7 mais os três itens abaixo.
-- **Overlay:** 62 arquivos de runtime (40 alterados, contando os 2 YAML, e 22 novos), 122 com os `.map`. Em relação à c2y-rich-7, mudam 11 arquivos de runtime e entram 4 novos: `read_on_device.js`, `c2y.deviceread.js`, `c2y.revoke.js` e `c2y8.options.js`.
+- **Patch:** `waha-2026.11.1-c2y-rich.patch`, 91 arquivos, sha256 `1418149a…d7d8`. É a c2y-rich-7 mais os três itens abaixo.
+- **Overlay:** 62 arquivos de runtime (40 alterados, contando os 2 YAML, e 22 novos), 122 com os `.map`. Em relação à c2y-rich-7, mudam 12 arquivos de runtime e entram 4 novos: `read_on_device.js`, `c2y.deviceread.js`, `c2y.revoke.js` e `c2y8.options.js`.
 - **`/api/server/version`:** `autonomia.patch = 'c2y-rich-8'`, com `device_read: true` a mais.
 
 ## O que entra
@@ -12,8 +12,8 @@ Este pacote é só código e build local. Não houve deploy nem contato com os m
 | Item | Motor | Painel |
 |---|---|---|
 | **Etapa 7: leitura no celular** (#2246) | O recibo de leitura de uma conversa 1:1 vindo de um aparelho meu vira um evento interno; o conector manda `c2y_read_on_device=<aparelho>` no PATCH da mensagem recebida mais nova. É o porte da branch da 9.2, já revisada. | No ar (#3365). Só conta o aparelho 0, com a chave `leitura_no_celular` da conta e o motor declarando `device_read`. |
-| **Etapa 6: lista recebida, parcial** (#3327) | Uma `listMessage` recebida leva `waha_options` `{kind:'list', button, sections[{title, options[{id,title,description}]}]}`. O texto continua igual. O GOWS manda os nomes do lado Go (`rowID`), e os dois nomes são lidos. | No ar (#3348). Só com `whatsapp_rich_native` e só em mensagem recebida. |
-| **#3421: apagar mensagem própria de grupo** | `deleteMessage` com `fromMe` manda `sender ''`, como o `setReaction` já fazia. | nada |
+| **Etapa 6: lista recebida, parcial** (#3327) | Uma `listMessage` recebida leva `waha_options` `{kind:'list', button, sections[{title, options[{id,title,description}]}]}`. O texto continua igual. O GOWS preenche o `body` da lista (título, descrição e rodapé), então quem a pega é o `TextMessage`, e é ele que junta as opções; o `ListMessage` junta quando o `body` vem vazio. Os nomes `rowID` (GOWS) e `rowId` (Baileys) são lidos. | No ar (#3348). Só com `whatsapp_rich_native` e só em mensagem recebida. |
+| **#3421: apagar mensagem própria de grupo** | `deleteMessage` com `fromMe` manda `sender ''` (mensagem minha, como o whatsmeow pede); mensagem de outra pessoa mantém o participante. | nada |
 
 ## O que fica de fora
 
@@ -22,14 +22,16 @@ Este pacote é só código e build local. Não houve deploy nem contato com os m
 
 ## Validação (M2)
 
-- `tsc --noEmit`: 0 erros. Suíte unit: **64 suítes, 909 testes, 0 falhas** (2 pulados).
+- `tsc --noEmit`: 0 erros. Suíte unit: **65 suítes, 912 testes, 0 falhas** (2 pulados).
 - Testes novos:
   - `core/engines/gows/c2y.revoke.test.ts`;
   - `consumers/waha/read_on_device.test.ts` e `core/engines/gows/c2y.deviceread.test.ts`, os da 9.2;
-  - `messages/to/chatwoot/c2y8.options.test.ts`, com a lista real recebida no M2.
+  - `messages/to/chatwoot/c2y8.options.test.ts`, com a lista real recebida no M2;
+  - `consumers/waha/c2y8.list.test.ts`: a lista real pelo `MessageAnyHandler`, com o `body` preenchido como o GOWS guarda. Esse caso escapou na primeira versão, que testava só o `ListMessage`; quem achou foi a sessão da c2y-rich-9, com a lista real no fluxo inteiro.
 - Mutação:
   - sem o conserto da #3421, 2 testes caem;
-  - sem a leitura de `rowID`, 3 testes caem.
+  - sem a leitura de `rowID`, 3 testes caem;
+  - sem as opções no `TextMessage`, 2 testes do fluxo inteiro caem.
 - **Prova com o número de teste pareado** (06/12, M2, nunca número de cliente; os eventos crus ficaram só no M2 e foram apagados):
   - **lista:** chegou como `listMessage`, igual em `message`, `message.any` e no evento cru, com `rowID`/`buttonText`/`footerText` e `listType: 1`. Esse formato é o do teste;
   - **leitura:** abrir a conversa 1:1 no celular gerou o recibo `read` com `IsFromMe`, conversa `@lid` e remetente `@lid` sem número de aparelho (aparelho 0). O filtro da própria imagem aceitou: `{ids:[3], device:'0'}`;
@@ -38,10 +40,10 @@ Este pacote é só código e build local. Não houve deploy nem contato com os m
     - Ou seja, neste GOWS o lado Go já reconhece o meu `@lid` como "eu", e **o defeito da #3421 não se reproduz**.
     - O conserto fica como garantia explícita: a saída é idêntica, e ele não depende da comparação do lado Go.
     - O caso real "enviada pelo celular" não foi feito, porque não houve quem digitasse no celular de teste.
-- **Imagem final:** `autonomia-waha-c2y-rich:2026.11.1-c2y-rich-8`, ID `73e5dfea…e23a`, tar sha256 `6540970d…3d36`.
+- **Imagem final:** `autonomia-waha-c2y-rich:2026.11.1-c2y-rich-8`, ID `5cf936a1…0089`, tar sha256 `716e923b…54a6`, label `autonomia.issue=chat#3325`.
   - Passo 1 ok: os originais da base batem com o "antes".
   - 122 arquivos numa camada.
-  - Smoke emulado (sem rede, sem volume, chave descartável): responde em 15 s com o bloco `autonomia` da c2y-rich-8, dá 401 sem chave, a chave não aparece no log e não há senha gerada nem erro.
+  - Smoke emulado (sem rede, sem volume, chave descartável): responde em 17 s com o bloco `autonomia` da c2y-rich-8, dá 401 sem chave, a chave não aparece no log e não há erro.
 
 ## Volta: só a imagem
 
