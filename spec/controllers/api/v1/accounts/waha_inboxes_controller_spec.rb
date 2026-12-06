@@ -473,7 +473,7 @@ RSpec.describe 'WAHA inboxes API', type: :request do
       motor.apps["app_#{numero}"]['config']['url'] = 'https://outro-sistema.example'
       motor.apps["app_#{numero}"]['config'].delete('inboxIdentifier')
 
-      expect(connection).to include('status' => 'blocked', 'reason' => 'outside', 'qr' => nil)
+      expect(connection).to include('status' => 'blocked', 'reason' => 'outside', 'qr' => nil, 'inbox_phone' => "+#{numero}")
       post "#{base}/reconnect", headers: admin.create_new_auth_token, as: :json
       expect(response.parsed_body).to eq('error' => 'connector_mismatch', 'reason' => 'outside')
       expect(motor.chamadas.uniq).to eq([:list_apps])

@@ -3,24 +3,36 @@ import { createI18n } from 'vue-i18n';
 import { useAlert } from 'dashboard/composables';
 import WhatsappApi from '../WhatsappApi.vue';
 
-const { create, replace, push, dispatch } = vi.hoisted(() => ({
+const { create, replace, push, dispatch, getters } = vi.hoisted(() => ({
   create: vi.fn(),
   replace: vi.fn(),
   push: vi.fn(),
   dispatch: vi.fn(),
+  getters: {},
 }));
 
 vi.mock('dashboard/api/wahaInbox', () => ({ default: { create } }));
 vi.mock('dashboard/composables', () => ({ useAlert: vi.fn() }));
-vi.mock('dashboard/composables/store', () => ({
-  useStore: () => ({ dispatch }),
-}));
+vi.mock('dashboard/composables/store', async () => {
+  const { computed } = await import('vue');
+  return {
+    useStore: () => ({ dispatch }),
+    useMapGetter: key => computed(() => getters[key]),
+  };
+});
 vi.mock('vue-router', () => ({
   useRouter: () => ({ replace, push }),
   useRoute: () => ({ params: { accountId: 1 } }),
 }));
 
-const i18n = createI18n({ legacy: false, locale: 'en', missingWarn: false });
+const i18n = createI18n({
+  legacy: false,
+  locale: 'en',
+  missingWarn: false,
+  messages: {
+    en: { INBOX_MGMT: { AJUDA_POR_EMAIL: { NUMERO: 'Number: {numero}' } } },
+  },
+});
 
 let wrapper;
 const mountPage = () => {
@@ -43,6 +55,7 @@ beforeEach(() => {
   create.mockReset().mockResolvedValue({ data: { id: 9, name: 'Vendas' } });
   replace.mockReset();
   push.mockReset();
+  getters['globalConfig/get'] = {};
 });
 afterEach(() => wrapper?.unmount());
 
@@ -132,11 +145,32 @@ describe('WhatsappApi: número em uso', () => {
     expect(useAlert).not.toHaveBeenCalledWith(expect.stringContaining(code));
     expect(emUso().attributes('data-em-uso')).toBe(caso);
     expect(emUso().text()).toContain(`IN_USE.${titulo}`);
+    // Sem o endereço da equipe nesta instalação: a Central de Ajuda, e a tela não promete resposta por e-mail.
+    expect(emUso().text()).not.toContain('IN_USE.HELP_AFTER');
     await botao('IN_USE.HELP').trigger('click');
     expect(push).toHaveBeenCalledWith({
       name: 'central_de_ajuda',
       params: { accountId: 1 },
     });
+  });
+
+  it('pedir ajuda com o endereço da equipe: abre o e-mail com o número digitado e diz o que fazer depois', async () => {
+    getters['globalConfig/get'] = {
+      whatsappConnectionHelpEmail: 'equipe@exemplo.test',
+    };
+    window.open = vi.fn();
+    create.mockRejectedValue({
+      response: { data: { error: 'phone_in_another_account' } },
+    });
+    await tentar();
+
+    expect(emUso().get('[data-endereco]').text()).toBe('equipe@exemplo.test');
+    expect(emUso().text()).toContain('IN_USE.HELP_AFTER');
+    await emUso().get('[data-pedir-ajuda]').trigger('click');
+    const [url] = window.open.mock.calls[0];
+    expect(url.startsWith('mailto:equipe@exemplo.test?subject=')).toBe(true);
+    expect(url).toContain(encodeURIComponent('+5511987654321'));
+    expect(push).not.toHaveBeenCalled();
   });
 
   it('usar outro número: o aviso sai e o campo do número volta a ser o foco', async () => {

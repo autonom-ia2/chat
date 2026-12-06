@@ -766,11 +766,12 @@
         "NUMERO_OUTRA_CAIXA_PEDIR": "Um número só funciona em uma caixa por vez, e as conversas dele chegam na caixa {outra}. Peça a quem gerencia as caixas para conectar por lá.",
         "ABRIR_OUTRA_CAIXA": "Abrir a caixa {outra}",
         "NUMERO_OUTRA_CONTA": "Este número está em uma caixa de outra conta",
-        "NUMERO_OUTRA_CONTA_AJUDA": "Um número só funciona em uma caixa por vez. Se a outra conta é sua, apague a caixa dele lá e toque em Já apaguei, conferir; se não é, toque em Pedir ajuda.",
+        "NUMERO_OUTRA_CONTA_AJUDA": "Um número só funciona em uma caixa por vez. A outra conta é sua? Entre nela e apague a caixa deste número. As conversas daquela caixa são apagadas junto. Depois, toque em Já apaguei, conferir. Não é sua? Toque em Pedir ajuda.",
         "NUMERO_OUTRO_SISTEMA": "Este número está conectado em outro sistema",
         "NUMERO_OUTRO_SISTEMA_AJUDA": "Ele está sendo usado fora deste painel, e só a nossa equipe consegue liberar. Toque em Pedir ajuda.",
         "JA_APAGUEI": "Já apaguei, conferir",
-        "PEDIR_AJUDA": "Pedir ajuda"
+        "PEDIR_AJUDA": "Pedir ajuda",
+        "CONFERE_SOZINHA": "A resposta da nossa equipe chega no seu e-mail. Com esta tela aberta, o QR Code aparece aqui sozinho assim que o número for liberado. Se fechar, volte a esta mesma tela depois da resposta."
       }
     },
     "TRAZER_CONVERSAS": {

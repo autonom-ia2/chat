@@ -1,7 +1,7 @@
 <script setup>
 import { ref, computed, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { useRouter, useRoute } from 'vue-router';
+import { useRouter } from 'vue-router';
 import { useStore } from 'dashboard/composables/store';
 import { useAlert } from 'dashboard/composables';
 import { useVuelidate } from '@vuelidate/core';
@@ -10,10 +10,10 @@ import WahaInboxAPI from 'dashboard/api/wahaInbox';
 import PageHeader from '../../SettingsSubPageHeader.vue';
 import NextButton from 'dashboard/components-next/button/Button.vue';
 import CampoDeTelefone from 'dashboard/components-next/conversa-canal/mais/CampoDeTelefone.vue';
+import PedirAjudaPorEmail from '../components/PedirAjudaPorEmail.vue';
 
 const { t } = useI18n();
 const router = useRouter();
-const route = useRoute();
 const store = useStore();
 
 // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
@@ -43,11 +43,6 @@ watch(phone, () => {
   inUse.value = '';
   existingInbox.value = null;
 });
-const askForHelp = () =>
-  router.push({
-    name: 'central_de_ajuda',
-    params: { accountId: route.params.accountId },
-  });
 // O campo do número volta a ser o foco: a pessoa troca o número ali mesmo.
 const useAnotherNumber = () => {
   inUse.value = '';
@@ -222,26 +217,37 @@ const createChannel = async () => {
             {{ tk('IN_USE.OUTSIDE_HELP') }}
           </p>
         </template>
-        <div class="flex flex-wrap gap-2">
-          <NextButton
-            type="button"
-            class="min-h-11"
-            color="slate"
-            variant="outline"
-            :label="tk('IN_USE.USE_ANOTHER')"
-            @click="useAnotherNumber"
-          />
-          <NextButton
-            v-if="inUse !== 'this_account'"
-            type="button"
-            class="min-h-11"
-            color="slate"
-            variant="outline"
-            icon="i-lucide-life-buoy"
+        <template v-if="inUse !== 'this_account'">
+          <PedirAjudaPorEmail
+            :caso="inUse"
+            :numero="phone"
             :label="tk('IN_USE.HELP')"
-            @click="askForHelp"
-          />
-        </div>
+            :principal="inUse === 'outside'"
+          >
+            <NextButton
+              type="button"
+              class="min-h-11"
+              :color="inUse === 'outside' ? 'slate' : 'blue'"
+              :variant="inUse === 'outside' ? 'outline' : 'solid'"
+              :label="tk('IN_USE.USE_ANOTHER')"
+              @click="useAnotherNumber"
+            />
+            <template #depois>
+              <p class="mb-0 text-sm text-n-slate-11">
+                {{ tk('IN_USE.HELP_AFTER') }}
+              </p>
+            </template>
+          </PedirAjudaPorEmail>
+        </template>
+        <NextButton
+          v-else
+          type="button"
+          class="min-h-11"
+          color="slate"
+          variant="outline"
+          :label="tk('IN_USE.USE_ANOTHER')"
+          @click="useAnotherNumber"
+        />
       </div>
 
       <div class="w-full mt-4">
@@ -250,7 +256,7 @@ const createChannel = async () => {
           :disabled="isCreating"
           type="submit"
           :color="inUse ? 'slate' : 'blue'"
-          :variant="inUse ? 'outline' : 'solid'"
+          :variant="inUse ? 'faded' : 'solid'"
           :label="tk('SUBMIT_BUTTON')"
         />
       </div>

@@ -5,6 +5,7 @@ import { useI18n } from 'vue-i18n';
 import QRCode from 'qrcode';
 import WahaInboxAPI from 'dashboard/api/wahaInbox';
 import NextButton from 'dashboard/components-next/button/Button.vue';
+import PedirAjudaPorEmail from '../components/PedirAjudaPorEmail.vue';
 import TrazerConversas from 'dashboard/components-next/conversa-canal/trazer-conversas/TrazerConversas.vue';
 import AvisoMesmoCelular from 'dashboard/components-next/conversa-canal/faixa-whatsapp/AvisoMesmoCelular.vue';
 import { semDataDeQueda } from 'dashboard/components-next/conversa-canal/faixa-whatsapp/useWhatsappCaido';
@@ -230,14 +231,17 @@ const setStatus = value => {
   status.value = value;
 };
 
-const block = (reason = '', other = null) => {
+const SO_A_EQUIPE_LIBERA = ['other_account', 'outside'];
+const block = (reason = '', other = null, numero = '') => {
   latestRequest += 1;
+  if (numero) inboxPhone.value = numero;
   blockReason.value = reason || '';
   otherInbox.value = other;
   status.value = 'blocked';
   noAnswer.value = false;
   resetQr();
-  stopPolling();
+  // #3407 frente D: só a nossa equipe libera o número. A tela continua conferindo, devagar, e mostra o QR Code quando ele for liberado.
+  if (!SO_A_EQUIPE_LIBERA.includes(blockReason.value)) stopPolling();
 };
 
 const readAnswer = data => {
@@ -267,15 +271,26 @@ const readAnswer = data => {
 const poll = async () => {
   latestRequest += 1;
   const request = latestRequest;
+  // #3407 frente D: esperando a nossa equipe liberar o número. Um soluço na consulta não tira a pessoa do passo em que está.
+  const esperandoEquipe =
+    status.value === 'blocked' &&
+    SO_A_EQUIPE_LIBERA.includes(blockReason.value);
   pending += 1;
   try {
     const { data } = await api.connection(props.inbox.id);
     if (request !== latestRequest) return;
     if (data.status === 'blocked') {
-      block(data.reason, data.other_inbox);
+      block(data.reason, data.other_inbox, data.inbox_phone);
       return;
     }
+    if (esperandoEquipe && data.status === 'unknown') return;
     readAnswer(data);
+    // Liberado, a sessão costuma ficar parada ou sumir: a tela pede o QR Code sozinha, como prometeu.
+    if (esperandoEquipe && (isExpired.value || data.session_missing)) {
+      // eslint-disable-next-line no-use-before-define
+      reconnect(true);
+      return;
+    }
     // QR nulo com a sessão aguardando leitura é passageiro: mantém a contagem.
     if (data.connected || isExpired.value) {
       resetQr();
@@ -294,6 +309,7 @@ const poll = async () => {
       stopPolling();
       return;
     }
+    if (esperandoEquipe) return;
     status.value = 'unknown';
     noAnswer.value = true;
   } finally {
@@ -431,12 +447,6 @@ const tryAgainBlocked = () => {
   status.value = 'unknown';
   tapReconnect();
 };
-
-const askForHelp = () =>
-  router.push({
-    name: 'central_de_ajuda',
-    params: { accountId: route.params.accountId },
-  });
 
 const goHome = () =>
   router.push({
@@ -822,22 +832,25 @@ onBeforeUnmount(() => {
               t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.NUMERO_OUTRA_CONTA_AJUDA')
             }}
           </p>
-          <div class="flex flex-col w-full gap-2 sm:flex-row sm:justify-center">
+          <PedirAjudaPorEmail
+            caso="other_account"
+            :numero="inboxPhone || inbox.waha_phone_number"
+            :caixa="inbox"
+            :label="t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.PEDIR_AJUDA')"
+            centrado
+          >
             <NextButton
               :is-loading="isReconnecting"
               class="min-h-11"
               :label="t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.JA_APAGUEI')"
               @click="tryAgainBlocked"
             />
-            <NextButton
-              class="min-h-11"
-              color="slate"
-              variant="outline"
-              icon="i-lucide-life-buoy"
-              :label="t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.PEDIR_AJUDA')"
-              @click="askForHelp"
-            />
-          </div>
+            <template #depois>
+              <p class="max-w-md mb-0 text-sm text-n-slate-11">
+                {{ t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.CONFERE_SOZINHA') }}
+              </p>
+            </template>
+          </PedirAjudaPorEmail>
         </template>
         <template v-else-if="blockReason === 'outside'">
           <p class="mb-0 text-base font-medium text-n-slate-12">
@@ -850,12 +863,20 @@ onBeforeUnmount(() => {
               )
             }}
           </p>
-          <NextButton
-            class="min-h-11"
-            icon="i-lucide-life-buoy"
+          <PedirAjudaPorEmail
+            caso="outside"
+            :numero="inboxPhone || inbox.waha_phone_number"
+            :caixa="inbox"
             :label="t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.PEDIR_AJUDA')"
-            @click="askForHelp"
-          />
+            principal
+            centrado
+          >
+            <template #depois>
+              <p class="max-w-md mb-0 text-sm text-n-slate-11">
+                {{ t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.CONFERE_SOZINHA') }}
+              </p>
+            </template>
+          </PedirAjudaPorEmail>
         </template>
         <template v-else>
           <p class="mb-0 text-base font-medium text-n-slate-12">
