@@ -82,6 +82,15 @@ RSpec.describe Waha::Trazidas::Periodo do
         expect(periodo.queda).to be_nil
       end
 
+      it 'a trazida que começou depois da última mensagem do cliente não cobre o começo da queda' do
+        recebida(vista_fora - 1.day)
+        trazida = trazida_em_andamento(situacao: :pronta, periodo_inicio: vista_fora - 2.hours, periodo_fim: voltou)
+        expect(dias(described_class.new(caixa).queda)).to eq([vista_fora - 1.day, voltou])
+
+        trazida.update!(periodo_inicio: vista_fora - 1.day)
+        expect(described_class.new(caixa).queda).to be_nil
+      end
+
       it 'a queda de antes do registro junta com as registradas depois' do
         recebida(vista_fora - 5.hours)
         queda(caixa, desde: voltou + 10.minutes, ate: voltou + 40.minutes)

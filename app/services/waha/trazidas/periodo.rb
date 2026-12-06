@@ -68,7 +68,7 @@ class Waha::Trazidas::Periodo
   def por_trazer
     prontas = Waha::Trazida.pronta.where(inbox_id: @inbox.id).pluck(:periodo_inicio, :periodo_fim, :created_at)
     fechadas = conexoes.where(voltou_em: limite..).where.not(caiu_em: nil)
-    fechadas.select { |conexao| queda?(conexao) && inicio_da(conexao) && prontas.none? { |pronta| cobre?(pronta, conexao) } }
+    fechadas.select { |conexao| queda?(conexao) && prontas.none? { |pronta| cobre?(pronta, conexao) } && inicio_da(conexao) }
   end
 
   # Sem nenhuma mensagem de cliente antes, a caixa nunca funcionou (a nova, que só foi lida no primeiro QR Code): nil, e não é queda.
@@ -89,10 +89,15 @@ class Waha::Trazidas::Periodo
     conexao.confirmada_em.present? || conexao.voltou_em - conexao.caiu_em >= Waha::Conexao::DUAS_CONFERENCIAS
   end
 
-  # A queda que começou antes dos 90 dias conta como trazida a partir deles: mais que isso não dava para pedir.
+  # A trazida cobre a queda do começo dela (`inicio_da`) até a volta. A que começou antes dos 90 dias conta como trazida a partir
+  # deles: mais que isso não dava para pedir. As contas sem consulta vêm antes, para a tela não ler as mensagens à toa.
   def cobre?(pronta, conexao)
     inicio, fim, pedida_em = pronta
-    fim >= conexao.voltou_em && inicio <= [conexao.caiu_em, Waha::Trazidas::LIMITE.before(pedida_em)].max
+    return false if fim < conexao.voltou_em
+    return true if inicio <= Waha::Trazidas::LIMITE.before(pedida_em)
+
+    comeco = inicio_da(conexao)
+    comeco.present? && inicio <= comeco
   end
 
   def anterior
