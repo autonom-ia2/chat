@@ -4,7 +4,12 @@
 #
 # Mesmo cuidado do Webhooks::WhatsappHybridController: HMAC sha512 do corpo cru com o segredo do painel
 # (WAHA_STATUS_WEBHOOK_HMAC_KEY, o mesmo WHATSAPP_HOOK_HMAC_KEY do motor), comparação em tempo constante, janela de 5 minutos pelo
-# `timestamp` do corpo assinado e evento repetido aceito sem efeito. Sem o segredo configurado, recusa tudo.
+# `timestamp` do corpo assinado e evento repetido aceito sem efeito. Sem o segredo configurado, recusa tudo (401, sem corpo).
+#
+# O motor manda o estado de TODAS as sessões dele, inclusive as que não são caixa WAHA comum do painel: a do WhatsApp Híbrido (que tem
+# o webhook próprio, Webhooks::WhatsappHybridController) e a de outro sistema no mesmo motor. Essas são descartadas aqui, sem gravar,
+# sem fila e sem log com o nome da sessão (que é o número): só um contador por dia. O corpo nem vira params do Rails, que iria para o
+# log da requisição (Middleware::WahaStatusBodyGuard).
 class Webhooks::WahaStatusController < ActionController::API
   MAX_BODY_BYTES = 64.kilobytes
   MAX_CLOCK_SKEW_MS = 5.minutes.in_milliseconds
@@ -12,6 +17,8 @@ class Webhooks::WahaStatusController < ActionController::API
   EVENTO = 'session.status'.freeze
   # Só o que Waha::Conexoes::MotivoDaQueda lê: nada de JID nem de texto do motor na fila.
   CAMPOS_DO_MOTIVO = %w[event code expireSeconds reason Code Expire Reason].freeze
+  SESSOES_ALHEIAS = 'waha_status:sessoes_alheias'.freeze
+  CONTADOR_TTL = 8.days.to_i
 
   before_action :reject_oversized_body
   before_action :authenticate_engine
@@ -20,7 +27,9 @@ class Webhooks::WahaStatusController < ActionController::API
     body = JSON.parse(request.raw_post)
     return head :bad_request unless body.is_a?(Hash) && fresh?(body)
 
-    enfileirar(body) if body['event'] == EVENTO && body['session'].is_a?(String) && first_delivery?(body['id'])
+    return head :ok unless body['event'] == EVENTO && first_delivery?(body['id'])
+
+    caixa_nossa?(body['session']) ? enfileirar(body) : contar_alheia
     head :ok
   rescue JSON::ParserError
     head :bad_request
@@ -57,6 +66,17 @@ class Webhooks::WahaStatusController < ActionController::API
     return false if event_id.blank?
 
     ::Redis::Alfred.set("waha_status:evt:#{event_id}", 1, nx: true, ex: SEEN_EVENT_TTL)
+  end
+
+  def caixa_nossa?(sessao)
+    sessao.is_a?(String) && sessao.present? &&
+      Channel::Api.where("additional_attributes ->> 'provider' = 'waha'").exists?(["additional_attributes ->> 'session' = ?", sessao])
+  end
+
+  def contar_alheia
+    chave = "#{SESSOES_ALHEIAS}:#{Date.current.iso8601}"
+    ::Redis::Alfred.incr(chave)
+    ::Redis::Alfred.expire(chave, CONTADOR_TTL)
   end
 
   def enfileirar(body)

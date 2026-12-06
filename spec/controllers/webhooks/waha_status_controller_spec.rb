@@ -12,6 +12,16 @@ RSpec.describe 'WAHA status webhook (#3419)', type: :request do
 
   around { |example| with_modified_env(WAHA_STATUS_WEBHOOK_HMAC_KEY: segredo) { example.run } }
 
+  before { create(:channel_api, additional_attributes: { 'provider' => 'waha', 'session' => '5511900000001' }) }
+
+  def alheias
+    Redis::Alfred.get("waha_status:sessoes_alheias:#{Date.current.iso8601}").to_i
+  end
+
+  def evento_da(sessao)
+    JSON.parse(body).merge('id' => "evt_#{SecureRandom.hex(8)}", 'session' => sessao).to_json
+  end
+
   def post_signed(payload, assinatura = OpenSSL::HMAC.hexdigest('SHA512', segredo, payload))
     post path, params: payload, headers: { 'CONTENT_TYPE' => 'application/json', 'X-Webhook-Hmac' => assinatura }
   end
@@ -31,6 +41,46 @@ RSpec.describe 'WAHA status webhook (#3419)', type: :request do
     voltou = JSON.parse(body).merge('id' => 'evt_voltou', 'payload' => { 'status' => 'WORKING' }).to_json
     expect { post_signed(voltou) }
       .to have_enqueued_job(Waha::Conexoes::EstadoDaSessaoJob).with('5511900000001', 'WORKING', nil, kind_of(Integer))
+  end
+
+  it 'não deixa o corpo virar params do Rails, que iriam para o log com o número' do
+    post_signed(body)
+
+    expect(controller.params.to_unsafe_h.keys).to contain_exactly('controller', 'action')
+  end
+
+  it 'descarta, só contando, a sessão que não é de caixa WAHA nossa' do
+    expect { post_signed(evento_da('5511988887777')) }.not_to have_enqueued_job(Waha::Conexoes::EstadoDaSessaoJob)
+    expect(response).to have_http_status(:ok)
+
+    expect { post_signed(evento_da('5511988886666')) }.to change { alheias }.by(1)
+  end
+
+  context 'with a sessão do WhatsApp Híbrido no mesmo motor' do
+    let(:canal) { create(:channel_whatsapp, provider: 'whatsapp_cloud', sync_templates: false, validate_provider_config: false) }
+    let!(:conexao) do
+      WhatsappHybrid::Connection.create!(account: canal.account, inbox: canal.inbox, session_name: 'hybrid-5511900000001',
+                                         webhook_secret: 'segredo-do-hibrido')
+    end
+
+    it 'deixa o evento para o webhook do Híbrido: nada na fila, nada na conexão, só o contador' do
+      antes = conexao.reload.attributes
+
+      expect { post_signed(evento_da('hybrid-5511900000001')) }
+        .to change { alheias }.by(1)
+        .and not_have_enqueued_job(Waha::Conexoes::EstadoDaSessaoJob)
+        .and not_have_enqueued_job(WhatsappHybrid::WebhookEventJob)
+      expect(conexao.reload.attributes).to eq(antes)
+    end
+
+    it 'e o webhook do Híbrido segue igual, com a caixa comum do mesmo número de fora' do
+      do_hibrido = JSON.parse(evento_da('hybrid-5511900000001')).to_json
+      assinatura = OpenSSL::HMAC.hexdigest('SHA512', 'segredo-do-hibrido', do_hibrido)
+      cabecalhos = { 'CONTENT_TYPE' => 'application/json', 'X-Webhook-Hmac' => assinatura }
+
+      expect { post "/webhooks/whatsapp_hybrid/#{conexao.public_id}", params: do_hibrido, headers: cabecalhos }
+        .to have_enqueued_job(WhatsappHybrid::WebhookEventJob).and not_have_enqueued_job(Waha::Conexoes::EstadoDaSessaoJob)
+    end
   end
 
   it 'aplica o evento repetido uma vez só' do

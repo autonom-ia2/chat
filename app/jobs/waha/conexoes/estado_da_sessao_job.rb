@@ -3,6 +3,8 @@
 # (a do WhatsApp Híbrido, por exemplo) não acha caixa e fica de fora.
 class Waha::Conexoes::EstadoDaSessaoJob < ApplicationJob
   queue_as :high
+  # O primeiro argumento é a sessão, que é o número da caixa: não vai para o log do enfileiramento.
+  self.log_arguments = false
 
   def perform(sessao, status, motivo, recebido_em)
     Inbox.where(channel: Channel::Api.where("additional_attributes ->> 'provider' = 'waha'")
