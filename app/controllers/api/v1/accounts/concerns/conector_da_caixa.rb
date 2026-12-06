@@ -57,6 +57,28 @@ module Api::V1::Accounts::Concerns::ConectorDaCaixa
     render json: { error: code }, status: code == 'engine_unavailable' ? :service_unavailable : :unprocessable_entity
   end
 
+  # #3419: o WhatsApp bloqueou o número, ou a conexão parou por um problema do nosso lado (Waha::Conexoes::MotivoNaTela). Quem
+  # gerencia e quem recebeu a caixa por convite podem pôr outro número nela; o membro vê a quem pedir.
+  def motivo_na_tela(status, pode_trocar: true)
+    campos = Waha::Conexoes::MotivoNaTela.campos(@inbox, status)
+    return campos unless campos[:status] == Waha::Conexoes::MotivoDaQueda::BLOQUEADO
+
+    campos.merge(can_change_number: pode_trocar, ask_names: pode_trocar ? [] : Waha::Conexoes::QuemReconecta.new(@inbox).a_quem_pedir)
+  end
+
+  # #3419: `cancel_other_number` desiste do outro número antes de ler o QR Code; `other_number` vai lê-lo com outro número. Os dois
+  # só valem com a caixa bloqueada pelo WhatsApp.
+  def desistiu_do_outro_numero?
+    return false unless ActiveModel::Type::Boolean.new.cast(params[:cancel_other_number])
+
+    Waha::Conexoes::MotivoNaTela.desistir_do_outro_numero!(@inbox)
+    true
+  end
+
+  def escolher_outro_numero!
+    Waha::Conexoes::MotivoNaTela.escolher_outro_numero!(@inbox) if ActiveModel::Type::Boolean.new.cast(params[:other_number])
+  end
+
   def render_without_connection(status, motivo = {})
     render json: { status: status, connected: false, phone: nil, qr: nil,
                    inbox: { id: @inbox.id, name: @inbox.name, channel_type: @inbox.channel_type }, **motivo }

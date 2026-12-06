@@ -46,7 +46,8 @@ class Api::V1::Accounts::WahaInboxesController < Api::V1::Accounts::BaseControll
       phone: remote.dig('me', 'id').to_s.split('@').first.presence || session,
       qr: qr,
       **member_reconnecting(status),
-      **(status == 'connected' ? Waha::Conexoes::PorQuemGerencia.new(@inbox, client: client).conectou!(remote) : {})
+      **(status == 'connected' ? Waha::Conexoes::PorQuemGerencia.new(@inbox, client: client).conectou!(remote) : {}),
+      **motivo_na_tela(status)
     }
   end
 
@@ -54,8 +55,8 @@ class Api::V1::Accounts::WahaInboxesController < Api::V1::Accounts::BaseControll
   # Sem QR e sem telefone (o QR pareia o número: só admin, em `connection`). Guardado 30 s por caixa, para a lista
   # aberta em vários atendentes não consultar o motor a cada abertura.
   STATUS_TTL = 30.seconds
-  # Os estados em que a faixa pede ação, e só neles vai quem reconecta.
-  OUT_STATUSES = %w[awaiting_scan failed disconnected].freeze
+  # Os estados em que a faixa pede ação, e só neles vai quem reconecta. No bloqueio (#3419), a ação é ver o que fazer.
+  OUT_STATUSES = %w[awaiting_scan failed disconnected banned].freeze
 
   def status
     key = Waha::Conexao.chave_do_estado(@inbox.id)
@@ -65,11 +66,18 @@ class Api::V1::Accounts::WahaInboxesController < Api::V1::Accounts::BaseControll
       # "unknown" não fica guardado aqui: sem resposta do motor, quem segura por alguns segundos é Waha::Conexoes::SemResposta.
       Rails.cache.write(key, status, expires_in: STATUS_TTL) unless status == 'unknown'
     end
-    render json: { status: status, connected: status == 'connected' }.merge(OUT_STATUSES.include?(status) ? who_reconnects : {})
+    # #3419: o motivo vem da linha da caixa, não do motor: não fica guardado com o estado.
+    motivo = Waha::Conexoes::MotivoNaTela.campos(@inbox, status)
+    status = motivo[:status] || status
+    render json: { status: status, connected: status == 'connected', **motivo.slice(:banned_until) }
+      .merge(OUT_STATUSES.include?(status) ? who_reconnects : {})
   end
 
   # Reinicia o pareamento (gera novo QR).
   def reconnect
+    return head :ok if desistiu_do_outro_numero?
+
+    escolher_outro_numero!
     sem_ver = ActiveModel::Type::Boolean.new.cast(params[:only_if_out]) || false
     Waha::Conexoes::PorQuemGerencia.new(@inbox).reconectar!(Current.user, sem_ver: sem_ver, refazer: true)
     render json: { status: 'connecting' }
