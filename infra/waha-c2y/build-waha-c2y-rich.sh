@@ -43,6 +43,10 @@ set -euo pipefail
 # AI assistant (@bot) keeps its own chat and contact, named "WhatsApp AI assistant", never the digits;
 # its answers come as edits with no text, which create nothing (chat2you already ignores an edit without text).
 # Business list / reply buttons stay as before until a real message proves their shape (c2y10.business.ts slot).
+# c2y-rich-11 (chat#3419): the c2y-rich-7 mitigation becomes the env C2Y_FAILED_EVENTS. With 'true' the five events
+# turn FAILED again and every FAILED reason (LoggedOut too) carries only event, code, expireSeconds and reason (no JID,
+# name or whatsmeow text), so the panel tells a ban from a lost login through the global webhook (WHATSAPP_HOOK_*,
+# session.status, HMAC). Unset or any other value: c2y-rich-10 behaviour. /api/server/version: failed_reason.
 #
 # Overlays ONLY the changed dist files (JS + .map, and 2 locale YAML) of WAHA 2026.11.1 (commit 985aa2de) + patch onto an
 # EXPLICIT base image (digest or image ID). The base is never pulled implicitly. It never pushes,
@@ -73,11 +77,11 @@ NODE_VERSION="v24.22.2"
 WAHA_REPO="https://github.com/devlikeapro/waha.git"
 WAHA_TAG="2026.11.1"
 WAHA_SHA="985aa2de9cadd2eb9320418b669da98ed69fba30"
-PATCH_ID="c2y-rich-10"
+PATCH_ID="c2y-rich-11"
 # WAHA Plus is no longer a separate image ("Plus is now Core" since 2026.6, devlikeapro/waha README): the base is the
 # public devlikeapro/waha:gows-2026.11.1, pinned here. Any other base is refused.
 EXPECTED_BASE_DIGEST="sha256:21fe3a3be3f500764ab7705609ad045e147845726423e896a90f7ba4ca179b76"
-ISSUE="chat#3327"
+ISSUE="chat#3419"
 PLATFORM="linux/amd64"
 EXPECTED_STAGE_FILES=150
 SMOKE_KEY="c2y-rich-smoke-key-$$"
@@ -150,12 +154,12 @@ d06ba6442d7c1cb836bdbf154fa7a1eb6eff13e637ab942b90440a2bb626e7b7 68f6d2cc0f3a0ab
 71c05ef33b7e149274d3c5abacd12517daf1dff7e17e66ba56d0d7ecc3c4f6c7 305b7fcb99575039cd2b6e13179ddd68112fde7f42916c947c0cd790194b5e57 apps/chatwoot/storage/MessageMappingRepository.js
 74df028e0951436d055d658be89112d3af64f6dbf822006ef046e53ae4ac0acc 07388c21b2ddfcb38c52b485b0f43ae57d1d0eccb195d46c76ab04ad7a0d2913 apps/chatwoot/storage/MessageMappingService.js
 2edd16ed37f6c5964dad30b3ccfc3977b9f95320d64bfa182119ebc10243ec45 d2dc25f9c3178cbc33f0d4e14cf95e5da1d56ad900b4b0f2d78e25031f014085 apps/chatwoot/waha/engines.js
-6db98c602655ff6381d2fe44b687fad5b72643c851ac45a222ba32b5e89cff38 175a734dec2406e4f2603e9a28c25be55f17863ce89592f3f06038347d34ba65 core/engines/gows/session.gows.core.js
+6db98c602655ff6381d2fe44b687fad5b72643c851ac45a222ba32b5e89cff38 ef45cf2565bae429b5b25cf8f6950396499e76bd26634b6e47e11be49cc34741 core/engines/gows/session.gows.core.js
 8d3575634350a81733177e5af212c880de61409b87dbb1f3fee9523c61c58909 336ad8b7c61511590278604c9db5a5b2e79305fa302237f2dbdf814368b1f26d core/utils/PhoneJidNormalizer.js
 c558d676f8652e20202b3bf0ab48a59b70312ee56081f53f7cf99ff5e819dc01 277f27742b222dcda412edc23e09b9278f2cb295bbdcbd6869c96e94c02d29d4 main.js
-894a2d40227e711aa76d8e9c5d758febd4f9f7dab016aaeb2aefd5b3fc0edc62 22af74323bd47eb4627b574b20861cf39053f59676848592d53a7178fa93978c structures/environment.dto.js
+894a2d40227e711aa76d8e9c5d758febd4f9f7dab016aaeb2aefd5b3fc0edc62 0cbf509de5133b5459d163958bd055fae3a0a484847b592d36f815528ddeacd1 structures/environment.dto.js
 853308109c1a7dbbe4798c943bd578016d93bcb2f5a7727e3b18374bf749b97d 83be1f3d8b2f8194da698afd8d782969ec93575e1bb2777f2b999e8099ed5c52 utils/bull/BaseWorkerHost.js
-da2f270d1b5c0c5aa18d5ddde12698e2cd836cb300a98ca1f28a83d0eff8afa9 3222f3e8bf433a6e60cae480a3271bd7e93640b70bd4b849be1ae787f511b82e version.js
+da2f270d1b5c0c5aa18d5ddde12698e2cd836cb300a98ca1f28a83d0eff8afa9 746440806b34282520672894f54da08ecdca89774ffea507b20d087f6afcab94 version.js
 NEW 9356bc30ad025c88bf5fa86460bc6a290b277cf7d164465c8f1958caa96f03d1 apps/chatwoot/api/c2y.signature.js
 NEW c9440d517c67120480a4caf47d078fe4362693b093a7de856a3ac6201e809fc8 apps/chatwoot/api/rawbody.js
 NEW 5bba46cf9fa1540bcfd98d79addef0664209ce51a0b47650aee8a617823d4911 apps/chatwoot/consumers/inbox/c2y9.consumers.js
@@ -183,7 +187,7 @@ NEW 640d45ab948407cabdb9d68337aa00ca61c1156cd9bbb23dc05dde4a8e8c2701 apps/chatwo
 NEW a5bf3fbf5f539bd1844d8170a5ece21aa906f2023954d71817e74305d2b61251 core/engines/gows/c2y.deviceread.js
 NEW c213fe7220cefa712693b1d2b0484a65bd70037f7860f43f2d5dadbb67914dfc core/engines/gows/c2y.revoke.js
 NEW 11cbf501f3205f6e1e9e758afc9928f92b61a644875927297b5159e7e72d2622 core/engines/gows/c2y.viewonce.js
-NEW beab29bbaceb29d7e164a2b60630cdb152b49cc83c0b7083207ec1e6ddec8b14 core/engines/gows/c2y7.failed.js
+NEW dae78d175c7c8ddba94927dea83f605eda487e3cd675679a968c0fb6754bcc82 core/engines/gows/c2y7.failed.js
 EOF
 )
 
@@ -381,7 +385,7 @@ else
   [[ "$ok" == "1" ]] || { printf '%s\n' "$logs" | tail -50 >&2; fail "WAHA did not answer /api/server/version" 6; }
   version="$(docker exec "$SMOKE" cat /tmp/version.json)"
   [[ "$version" == *"\"version\":\"$WAHA_TAG\""* ]] || fail "unexpected WAHA version: $version" 7
-  expected_ext='"autonomia":{"patch":"c2y-rich-10","rich_native":["options","location","contact","poll","link_button","event"],"list_reply":true,"poll_vote":true,"reactions":true,"edit":true,"media_as_media":true,"format":"c2y-1","event_response":true,"view_once_notice":true,"device_read":true,"history_import":true}'
+  expected_ext='"autonomia":{"patch":"c2y-rich-11","rich_native":["options","location","contact","poll","link_button","event"],"list_reply":true,"poll_vote":true,"reactions":true,"edit":true,"media_as_media":true,"format":"c2y-1","event_response":true,"view_once_notice":true,"device_read":true,"history_import":true,"failed_reason":false}'
   [[ "$version" == *"$expected_ext"* ]] || fail "autonomia handshake missing in /api/server/version: $version" 7
   # Leak check: the api key and the header name must never reach the log
   if printf '%s\n' "$logs" | grep -qiE "x-api-key|$SMOKE_KEY"; then

@@ -1,3 +1,49 @@
+# WAHA 2026.11.1 + patch c2y-rich-11 (autonom-ia2/chat#3419, motivo da queda no painel)
+
+Este pacote é só código e build local. Não houve deploy nem contato com os motores de produção. A troca tem OK próprio, motor por motor, e uma ordem fixa: **primeiro a env do painel** (`WAHA_STATUS_WEBHOOK_HMAC_KEY`, que o painel do #3438 já sabe ler), **depois a imagem com as envs do motor**. Vale só para os motores das caixas WAHA comuns (wa-autonomia e wa-hub); Em d.ia e Groups ficam de fora.
+
+- **Base:** a mesma da c2y-rich-7 a -10. Tag `2026.11.1` (`985aa2de`), imagem aberta pelo digest `21fe3a3b…9b76`. Sem migração e sem tabela nova.
+- **Patch:** `waha-2026.11.1-c2y-rich.patch`, 118 arquivos, sha256 `e6ea33ce…72df`. É a c2y-rich-10 final (WAHA `96b75e9`) mais o commit `feba70b`.
+- **Overlay:** os mesmos 76 arquivos de runtime da c2y-rich-10 (150 com os `.map`). Mudam 4: `c2y7.failed.js`, `session.gows.core.js`, `version.js` e `environment.dto.js`.
+- **`/api/server/version`:** `autonomia.patch = 'c2y-rich-11'` e `autonomia.failed_reason`, que é `true` só com `C2Y_FAILED_EVENTS=true`.
+
+## O que entra
+
+| Item | O que muda |
+|---|---|
+| **`C2Y_FAILED_EVENTS`** (env do motor). A mitigação da c2y-rich-7 (`TemporaryBan`, `ClientOutdated`, `ConnectFailure`, `CATRefreshError` e `StreamReplaced` só iam para o log) vira uma env. | Com `true`, os cinco voltam a pôr a sessão em FAILED, como na 2026.11.1 original. Todo motivo de FAILED, o `LoggedOut` também, leva só `event`, `code`, `expireSeconds` e `reason` em `payload.data.reason` do `session.status`. Nada de JID, nome, `Message` ou `Raw` do whatsmeow, nem no log. Sem a env, ou com qualquer outro valor (`1`, `TRUE`, `yes`), o motor fica igual à c2y-rich-10. |
+| **Webhook global do motor** (`WHATSAPP_HOOK_URL`, `WHATSAPP_HOOK_EVENTS=session.status`, `WHATSAPP_HOOK_HMAC_KEY`). Já existe no WAHA (`modules/waha-webhook/webhook.config.ts`); a imagem não muda nada nele. | O motor manda o estado de todas as sessões a `https://<painel>/webhooks/waha_status`, assinado com HMAC-SHA512 do corpo em `X-Webhook-Hmac`, sem mexer na configuração de nenhuma sessão (mudar a configuração reinicia a sessão). O painel lê o motivo e diz "bloqueado até tal hora", "problema nosso" ou "login perdido". O corpo também traz `me` (o número da sessão), como todo webhook do WAHA; o painel não o põe em log. |
+
+O valor de `WHATSAPP_HOOK_HMAC_KEY` é o mesmo da `WAHA_STATUS_WEBHOOK_HMAC_KEY` do painel. Fica com o Rodrigo e não passa pelo chat nem pelo GitHub.
+
+## Validação (M2)
+
+- `tsc --noEmit`: 0 erros. Suíte unit: **76 suítes, 1039 testes, 0 falhas** (2 pulados). `prettier` e `oxlint` limpos nos arquivos tocados (o `session.gows.core.ts` já vinha fora do `prettier` desde o upstream).
+- Teste novo em `core/engines/gows/c2y7.failed.test.ts`:
+  - com a flag desligada (sem env, vazio, `false`, `1`, `TRUE`, `yes`), o comportamento da c2y-rich-10;
+  - com `true`, os eventos do pedido (`TemporaryBan` 102 com 4 h, `ConnectFailure` 402 e 401, `ClientOutdated` e `LoggedOut`), mais `CATRefreshError` e `StreamReplaced`, passam pelos handlers reais do GOWS. O corpo do webhook, montado pelo mesmo `populateSessionInfo` que o `WebhookPlugin` usa, traz `payload.status: "FAILED"` e só os quatro campos do motivo, sem número, JID ou nome. O log também.
+- Mutação: 9 mutantes, **0 sobreviventes**: a flag aceitando qualquer valor, ou maiúsculas; o motivo sempre cru; o motivo sempre saneado; a mitigação ignorando a flag; o código errado; um handler com o motivo cru (`ConnectFailure` e `LoggedOut`); e o motivo sem os dados do evento.
+- **Imagem final:** `autonomia-waha-c2y-rich:2026.11.1-c2y-rich-11`, ID `f1085d52…23e0`, tar sha256 `f255d72a…43ac` (757100032 bytes), label `autonomia.issue=chat#3419`, 29 camadas (base 28 + 1), 150 arquivos numa camada.
+- **Smoke emulado** (sem rede, sem volume, chave descartável), duas vezes. Sem a env: responde em 16 s com `failed_reason: false`, e o motivo sai como na c2y-rich-10. Com `C2Y_FAILED_EVENTS=true`: `failed_reason: true` e o motivo sai saneado. Nos dois: 401 sem chave, a chave não aparece no log, sem erro.
+- **Prova ao vivo com o número de teste** (M2, receptor local com chave de teste, que confere como o `Webhooks::WahaStatusController`: HMAC-SHA512 do corpo cru em tempo constante, janela de 5 minutos, id repetido):
+  - (a) STARTING e WORKING chegam assinados e são aceitos. O receptor recusa assinatura errada e carimbo de 6 minutos atrás (401);
+  - (b) os cinco eventos do pedido, injetados no motor por um preload de teste montado só no container da prova (pelo `local$` da sessão, o mesmo caminho dos eventos do GOWS): cada um vira FAILED com o motivo saneado (`{"event":"TemporaryBan","code":102,"expireSeconds":14400}`, `{"event":"ConnectFailure","reason":402}`, `{"event":"ConnectFailure","reason":401}`, `{"event":"ClientOutdated"}`, `{"event":"LoggedOut","reason":401}`). As 5 linhas de FAILED no log do motor não têm o número real nem o JID falso do evento;
+  - (c) **depois do FAILED, `POST /api/sessions/<sessão>/restart` volta a WORKING em 3 s, sem QR Code** (STOPPED → STARTING → WORKING, tudo pelo webhook).
+- **Ensaio da troca** num serviço Swarm descartável, com rede interna e um receptor no papel do painel. O `antes11` recusou sem o tar de volta, sem o arquivo da chave, com o arquivo em modo 644 e com uma chave diferente da do painel (a sonda deu 401). Com a chave certa, a sonda deu 200. A troca (imagem e quatro envs num só update) subiu em 19 s, com a versão certa (`failed_reason: true`); o receptor recebeu os `session.status` assinados, e as sessões ficaram saudáveis. Com a imagem da c2y-rich-10 apagada do host, a volta a carregou do tar, tirou as quatro envs e ficou saudável. Os scripts também recusaram rodar sem `--go`, trocar duas vezes e usar uma imagem no lugar da outra.
+
+## Volta
+
+`C2Y_FAILED_EVENTS` e as três `WHATSAPP_HOOK_*` saem, e a imagem volta para a c2y-rich-10. Mesma base e nenhuma tabela nova. O painel fica sem motivo e mostra o QR Code de sempre.
+
+## Não validado
+
+- Smoke num host amd64 de verdade.
+- O painel real recebendo o webhook: a prova usou um receptor que confere do mesmo jeito. A sonda do roteiro (`antes11.sh`) confere o painel real antes da troca.
+- Se o login sobrevive a um `TemporaryBan` real, e o nome do botão de pedir análise no celular: nenhum número de verdade foi banido.
+- Um FAILED de verdade vindo do WhatsApp: a prova injeta o evento do whatsmeow no motor; o caminho daí em diante é o real.
+
+---
+
 # WAHA 2026.11.1 + patch c2y-rich-10 (autonom-ia2/chat#3327, etapa 6 do #3325)
 
 Este pacote é só código e build local. Não houve deploy nem contato com os motores de produção; a troca nos motores tem OK próprio, motor por motor. O painel não muda: nada novo para ligar antes.
