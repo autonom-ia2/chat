@@ -81,6 +81,13 @@ RSpec.describe 'Trazer as conversas do período desconectado', :aggregate_failur
       mais_tarde(agora + 3.hours)
       expect(recente.call).to be(false)
     end
+
+    it 'a que falhou sem trazer nada tem o mesmo prazo' do
+      Waha::Trazida.last.update!(situacao: :falhou, desfecho: 'falhou', trazidas: 0)
+      expect(ver['trazida']).to include('situacao' => 'falhou', 'recente' => true)
+      mais_tarde(agora + 3.days)
+      expect(recente.call).to be(false)
+    end
   end
 
   describe 'quem pode' do

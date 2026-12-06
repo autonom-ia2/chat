@@ -81,9 +81,10 @@ const situacao = computed(() => {
     if (!trazida.value.recente) return '';
     return !trazidas && falharam ? 'falhou' : atual;
   }
-  // Não chegou ao fim. Com mensagens trazidas, há de onde continuar. Sem nenhuma, a queda nova vale mais que a falha antiga.
+  // Não chegou ao fim. Com mensagens trazidas, há de onde continuar. Sem nenhuma, a falha tem o prazo do resultado (`recente`,
+  // Waha::Trazidas::Oferta): 3 dias, ou até a caixa cair e voltar. Depois, a aba de sempre, ou o convite da queda nova.
   if (trazidas) return 'parou';
-  return queda.value && !trazida.value.recente ? '' : 'falhou';
+  return trazida.value.recente ? 'falhou' : '';
 });
 
 const escolhido = computed(() => {
