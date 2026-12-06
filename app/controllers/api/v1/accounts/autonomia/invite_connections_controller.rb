@@ -37,15 +37,19 @@ class Api::V1::Accounts::Autonomia::InviteConnectionsController < Api::V1::Accou
       qr: (safe_qr(client, session) if status == 'awaiting_scan'),
       inbox: inbox_payload(@inbox),
       **member_reconnecting(status),
-      **(status == 'connected' ? Waha::Conexoes::PorQuemGerencia.new(@inbox, client: client).conectou!(remote) : {})
+      **(status == 'connected' ? Waha::Conexoes::PorQuemGerencia.new(@inbox, client: client).conectou!(remote) : {}),
+      **lendo_na_tela(status),
+      **motivo_na_tela(status)
     }
   end
 
   def reconnect
     # #3326: o mesmo caminho de quem gerencia, que também liga a sessão parada (antes o convidado esperava sem fim). Desde a #3407,
     # também refaz a sessão que não existe mais no motor.
+    return head :ok if desistiu_do_outro_numero?
+
     sem_ver = ActiveModel::Type::Boolean.new.cast(params[:only_if_out]) || false
-    Waha::Conexoes::PorQuemGerencia.new(@inbox).reconectar!(Current.user, sem_ver: sem_ver, refazer: true)
+    com_a_escolha_do_numero { Waha::Conexoes::PorQuemGerencia.new(@inbox).reconectar!(Current.user, sem_ver: sem_ver, refazer: true) }
     render json: { status: 'connecting' }
   rescue Waha::Conexoes::SessaoDaCaixa::NaoConfere => e
     render_mismatch(e)

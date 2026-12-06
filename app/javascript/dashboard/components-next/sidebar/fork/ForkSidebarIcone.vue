@@ -38,12 +38,11 @@ const filhosDoBalao = computed(
 );
 
 // #3326: o WhatsApp de uma caixa caiu. O sinal fica no ícone de Conversas.
-const { temCaixaFora, soSemData } = useWhatsappCaido();
+const { temCaixaFora, rotulos } = useWhatsappCaido();
 const whatsappFora = computed(() => {
   if (props.item.name !== 'Conversation' || !temCaixaFora.value) return '';
-  return soSemData.value
-    ? t('CONVERSA_CANAL.WHATSAPP_CAIU.NAO_CONECTADO')
-    : t('CONVERSA_CANAL.WHATSAPP_CAIU.DESCONECTADO');
+  // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
+  return t(rotulos.value.menu);
 });
 
 // O ponto do ícone é só visual: a contagem, a pendência ou o WhatsApp fora vão no nome do link para o leitor de tela.

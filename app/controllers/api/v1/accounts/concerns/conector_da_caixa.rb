@@ -57,6 +57,52 @@ module Api::V1::Accounts::Concerns::ConectorDaCaixa
     render json: { error: code }, status: code == 'engine_unavailable' ? :service_unavailable : :unprocessable_entity
   end
 
+  # #3419: o WhatsApp bloqueou o número, ou a conexão parou por um problema do nosso lado (Waha::Conexoes::MotivoNaTela). Quem
+  # gerencia e quem recebeu a caixa por convite podem pôr outro número nela; o membro vê a quem pedir.
+  def motivo_na_tela(status, pode_trocar: true)
+    campos = Waha::Conexoes::MotivoNaTela.campos(@inbox, status)
+    return campos unless campos[:status] == Waha::Conexoes::MotivoDaQueda::BLOQUEADO
+
+    campos.merge(can_change_number: pode_trocar, ask_names: pode_trocar ? [] : Waha::Conexoes::QuemReconecta.new(@inbox).a_quem_pedir)
+  end
+
+  # #3419: `cancel_other_number` desiste do outro número antes de ler o QR Code. Só vale com a caixa bloqueada pelo WhatsApp.
+  def desistiu_do_outro_numero?
+    return false unless ActiveModel::Type::Boolean.new.cast(params[:cancel_other_number])
+
+    Waha::Conexoes::MotivoNaTela.desistir_do_outro_numero!(@inbox)
+    true
+  end
+
+  # #3419: `other_number` (ler com outro número) e `same_number` (ler com o próprio número bloqueado, depois de desistir do outro)
+  # mostram o QR Code na caixa bloqueada. Se o motor recusar o pedido, a escolha é desfeita: o login do bloqueado continua.
+  def com_a_escolha_do_numero
+    escolha = escolha_do_numero
+    desfazer = Waha::Conexoes::MotivoNaTela.escolher!(@inbox, escolha) if escolha
+    yield
+  rescue StandardError
+    desfazer&.call
+    raise
+  end
+
+  def escolha_do_numero
+    return Waha::Conexoes::MotivoNaTela::OUTRO if ActiveModel::Type::Boolean.new.cast(params[:other_number])
+
+    Waha::Conexoes::MotivoNaTela::MESMO if ActiveModel::Type::Boolean.new.cast(params[:same_number])
+  end
+
+  # #3419: lendo o QR Code na caixa bloqueada, a tela diz para qual celular (o outro ou o próprio) e como voltar, também depois de
+  # recarregar.
+  def lendo_na_tela(status)
+    return {} unless Waha::Conexoes::MotivoNaTela::COM_QR.include?(status)
+
+    case Waha::Conexoes::MotivoNaTela.lendo(@inbox.id)
+    when Waha::Conexoes::MotivoNaTela::OUTRO then { other_number: true }
+    when Waha::Conexoes::MotivoNaTela::MESMO then { same_number: true }
+    else {}
+    end
+  end
+
   def render_without_connection(status, motivo = {})
     render json: { status: status, connected: false, phone: nil, qr: nil,
                    inbox: { id: @inbox.id, name: @inbox.name, channel_type: @inbox.channel_type }, **motivo }

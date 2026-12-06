@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_12_03_190017) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_06_150017) do
   # These extensions should be enabled to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_stat_statements"
@@ -5499,6 +5499,10 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_03_190017) do
     t.bigint "reconectada_por_id"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "motivo"
+    t.datetime "motivo_ate"
+    t.string "motivo_causa"
+    t.datetime "outro_numero_em"
     t.index ["account_id"], name: "index_waha_conexoes_on_account_id"
     t.index ["inbox_id", "caiu_em"], name: "index_waha_conexoes_on_inbox_id_and_caiu_em"
     t.index ["inbox_id"], name: "index_waha_conexoes_on_inbox_id_aberta", unique: true, where: "(voltou_em IS NULL)"

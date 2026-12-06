@@ -992,6 +992,73 @@
       "REPETIDO": "{nome} (ending {final})",
       "NAO_CARREGOU": "The list of people didn't open. Your message will be sent, but without mentioning anyone. To try again, type {'@'}."
     },
+    "WHATSAPP_BLOQUEADO": {
+      "TITULO_ATE": "WhatsApp has blocked this number until {quando}",
+      "TITULO": "WhatsApp has blocked this number",
+      "VOLTA": {
+        "HOJE": "today at {hora}",
+        "AMANHA": "tomorrow at {hora}",
+        "ONTEM": "yesterday at {hora}",
+        "DIA": "{dia} at {hora}"
+      },
+      "SEM_PRAZO": "WhatsApp did not say until when.",
+      "MOTIVO": "Reason: {motivo}.",
+      "CAUSA": {
+        "MUITA_GENTE": "messages to many people who do not have this number saved",
+        "BLOQUEARAM": "many people blocked this number",
+        "GRUPOS": "too many groups created in a short time",
+        "MESMA_MENSAGEM": "the same message sent to many people",
+        "LISTA": "too many messages through broadcast lists"
+      },
+      "ATE_LA": "While the block lasts, this number cannot send or receive messages, not even on the phone.",
+      "SOZINHA_COM_PRAZO": "After that, the inbox comes back on its own. No need to scan a QR code.",
+      "SOZINHA_SEM_PRAZO": "No need to scan a QR code. When WhatsApp lifts the block, the inbox comes back on its own.",
+      "VENCEU": "WhatsApp said the block would end {quando}. We are already checking whether it has been lifted. The inbox will come back on its own.",
+      "ANALISE": "Think it was a mistake? Open WhatsApp on the phone with number {numero}. If you see a button to request a review, tap it.",
+      "ANALISE_MEMBRO": "Think it was a mistake? Whoever has the phone with number {numero} can open WhatsApp on it. If there is a button to request a review, just tap it.",
+      "ATENDER_AGORA": "Need to answer customers now?",
+      "OUTRO_NUMERO": "Connect another number",
+      "PECA_PARA": "Ask {nomes} to connect another number to this inbox.",
+      "PECA_AO_ADMIN": "Ask whoever manages this inbox to connect another number to it.",
+      "CONFIRMAR_TITULO": "Connect another number to this inbox?",
+      "CONFIRMAR_AJUDA": "You will scan a QR code with WhatsApp on the other phone. From then on, this inbox sends and receives messages through the new number, and customers will see that number. Earlier conversations stay here.",
+      "CONFIRMAR_ANTIGO": "When you tap \"Yes\", number {numero} leaves this inbox. When the block ends, it does not come back on its own, even if you give up the other number. To go back to it, connect it again on this screen.",
+      "CONFIRMAR_ANTIGO_SEM_NUMERO": "When you tap \"Yes\", the old number leaves this inbox. When the block ends, it does not come back on its own, even if you give up the other number. To go back to it, connect it again on this screen.",
+      "CONECTAR_ANTIGO": "Connect the old number again",
+      "SAIU_COM_PRAZO": "{numero} left this inbox and does not come back on its own. When the block ends, {quando}, this screen shows the QR code to connect it again.",
+      "SAIU_SEM_PRAZO": "{numero} left this inbox and does not come back on its own. When WhatsApp releases the number, tap \"Connect the old number again\".",
+      "SAIU_MEMBRO": "{numero} left this inbox and does not come back on its own. Ask {nomes} to connect it again to this inbox.",
+      "NUMERO_ANTIGO": "The old number",
+      "QUEM_GERENCIA": "whoever manages this inbox",
+      "CONFIRMAR": "Yes, show the QR code",
+      "CANCELAR": "Go back",
+      "QUEM_RESOLVE": "Only WhatsApp can lift the block. Our team cannot.",
+      "NO_CELULAR_OUTRO": "On the phone with the other number, open WhatsApp.",
+      "APONTE_OUTRO": "Scan with WhatsApp on the other number",
+      "MESMO_CELULAR_OUTRO": "Is the other number on this same phone? It cannot scan its own screen. Open the dashboard on a computer or another phone.",
+      "DESISTIR": "Give up the other number",
+      "PRONTO_TITULO": "WhatsApp has lifted the block on this number",
+      "PRONTO": "The block is over. New messages already show up here.",
+      "PRONTO_OUTRO": "Done, the inbox now works with number {numero}",
+      "PRONTO_OUTRO_AJUDA": "New messages come and go through it.",
+      "FAIXA": {
+        "ATE_LA": "While the block lasts, you cannot receive or reply to customers, not even on this number's phone.",
+        "CONFERINDO": "The deadline WhatsApp gave has passed. We are checking whether it has lifted the block.",
+        "VER": "See what to do"
+      },
+      "NOSSO_LADO": {
+        "TITULO": "WhatsApp stopped in this inbox because of a problem on our side",
+        "AJUDA": "It is not your phone or your number. No need to scan a QR code: we are fixing it, and this inbox will come back on its own.",
+        "CELULAR": "Until then, reply from this WhatsApp's phone. Those replies do not show up in the dashboard.",
+        "FAIXA_AJUDA": "We are fixing it, and this inbox will come back on its own. We will let you know here as soon as it is back."
+      },
+      "MENU": {
+        "BLOQUEADO": "WhatsApp blocked",
+        "EM_CONSERTO": "WhatsApp being fixed",
+        "ABRIR_BLOQUEADO": "Open the menu. WhatsApp blocked",
+        "ABRIR_EM_CONSERTO": "Open the menu. WhatsApp being fixed"
+      }
+    },
     "BUSCA": {
       "BOTAO": "Search messages",
       "TITULO": "Search messages",

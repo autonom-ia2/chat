@@ -9,7 +9,7 @@ defineProps({ ponto: { type: Boolean, default: false } });
 const SINAL = '!';
 
 const { t } = useI18n();
-const { temCaixaFora, soSemData } = useWhatsappCaido();
+const { temCaixaFora, rotulos } = useWhatsappCaido();
 </script>
 
 <!-- eslint-disable-next-line vue/no-root-v-if -->
@@ -19,19 +19,18 @@ const { temCaixaFora, soSemData } = useWhatsappCaido();
     v-if="temCaixaFora && ponto"
     aria-hidden="true"
     data-sinal="whatsapp-ponto"
-    class="absolute grid text-xs font-bold leading-none rounded-full pointer-events-none place-content-center top-1 end-1 size-4 ring-2 bg-n-ruby-11 text-n-solid-1 ring-n-background"
+    class="absolute grid text-xs font-bold leading-none rounded-full pointer-events-none place-content-center top-1 end-1 size-4 ring-2 text-n-solid-1 ring-n-background"
+    :class="rotulos.calmo ? 'bg-n-amber-11' : 'bg-n-ruby-11'"
   >
     {{ SINAL }}
   </span>
   <span
     v-else-if="temCaixaFora"
     data-sinal="whatsapp"
-    class="block text-xs font-medium leading-4 truncate text-n-ruby-11"
+    class="block text-xs font-medium leading-4 truncate"
+    :class="rotulos.calmo ? 'text-n-amber-11' : 'text-n-ruby-11'"
   >
-    {{
-      soSemData
-        ? t('CONVERSA_CANAL.WHATSAPP_CAIU.NAO_CONECTADO')
-        : t('CONVERSA_CANAL.WHATSAPP_CAIU.DESCONECTADO')
-    }}
+    <!-- eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys -->
+    {{ t(rotulos.menu) }}
   </span>
 </template>

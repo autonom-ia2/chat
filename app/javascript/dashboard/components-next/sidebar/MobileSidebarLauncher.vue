@@ -26,12 +26,11 @@ const escondido = computed(() => rolando.value && !props.isMobileSidebarOpen);
 
 // #3326: com o menu fechado, o sinal de WhatsApp desconectado fica neste botão.
 const { t } = useI18n();
-const { temCaixaFora, soSemData } = useWhatsappCaido();
+const { temCaixaFora, rotulos } = useWhatsappCaido();
 const nomeDoBotao = computed(() => {
   if (!temCaixaFora.value) return t('CONVERSA_CANAL.WHATSAPP_CAIU.ABRIR_MENU');
-  return soSemData.value
-    ? t('CONVERSA_CANAL.WHATSAPP_CAIU.ABRIR_MENU_SEM_DATA')
-    : t('CONVERSA_CANAL.WHATSAPP_CAIU.ABRIR_MENU_COM_AVISO');
+  // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
+  return t(rotulos.value.botao);
 });
 
 const toggleSidebar = () => {

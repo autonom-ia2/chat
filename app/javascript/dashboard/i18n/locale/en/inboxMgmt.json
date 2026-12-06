@@ -931,7 +931,9 @@
         "AWAITING": "Waiting for QR scan",
         "CONNECTING": "Connecting",
         "CHECKING": "Checking",
-        "CODE": "Waiting for the code"
+        "CODE": "Waiting for the code",
+        "BANNED": "Blocked by WhatsApp",
+        "PAUSED": "Being fixed"
       }
     },
     "WHATSAPP_HYBRID": {
