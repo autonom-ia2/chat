@@ -12,6 +12,11 @@ class Waha::Conexoes::EstadoDaSessao
   SEM_LOGIN = 'waha_status:sem_login'.freeze
   SEM_LOGIN_TTL = 30.days
 
+  # A caixa tem login: o motor disse WORKING, pelo evento ou na conferência de 10 minutos (que cobre o evento que não chegou).
+  def self.com_login!(inbox_id)
+    ::Redis::Alfred.delete("#{SEM_LOGIN}:#{inbox_id}")
+  end
+
   def initialize(inbox)
     @inbox = inbox
   end
@@ -29,7 +34,7 @@ class Waha::Conexoes::EstadoDaSessao
   private
 
   def voltou!
-    ::Redis::Alfred.delete(sem_login)
+    self.class.com_login!(@inbox.id)
     conexao_aberta&.sem_motivo!
   end
 

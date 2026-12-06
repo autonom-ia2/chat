@@ -106,6 +106,7 @@ class Waha::Conexoes::Conferencia
 
       conexao.fora!(segurar: segurando)
     elsif conectada?(inbox)
+      Waha::Conexoes::EstadoDaSessao.com_login!(inbox.id)
       numero_trocado!(inbox)
       conexao.conectada!
     else

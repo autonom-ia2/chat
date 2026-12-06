@@ -205,7 +205,8 @@ RSpec.describe 'Caixa WAHA bloqueada pelo WhatsApp (#3419)', type: :request do
   end
 
   describe 'falha sem motivo nenhum (#3449)' do
-    before { Redis::Alfred.delete("#{Waha::Conexoes::EstadoDaSessao::SEM_LOGIN}:#{caixa.id}") }
+    before { Waha::Conexoes::EstadoDaSessao.com_login!(caixa.id) }
+    after { Waha::Conexoes::EstadoDaSessao.com_login!(caixa.id) }
 
     it 'numa caixa que estava conectada é problema nosso, e a caixa volta sozinha' do
       motor.mudar!(numero, 'FAILED')
