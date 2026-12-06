@@ -438,7 +438,7 @@ RSpec.describe 'Agentes: os comentários do post', type: :request do
         testar(pergunta: 'Como contrato?')
 
         expect(response.parsed_body['escrita']).to eq('status' => 'escrito', 'privado' => 'Toque aqui', 'publico' => 'Te mandei no direct!')
-        expect(chamadas.sole[:formato]).to eq(Autonomia::Agents::Answerer::FormatoDoComentario::PUBLICO)
+        expect(chamadas.sole[:formato]).to eq(Autonomia::Agents::Answerer::FormatoDoComentario::PUBLICO_COM_BOTAO)
       end
 
       it 'o escrito que não cabe com o botão do link (#3306): mostra a mensagem do dono, que é a que sai' do
