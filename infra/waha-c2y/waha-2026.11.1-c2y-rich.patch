@@ -1710,16 +1710,16 @@ index 0000000..f670cf2
 +}
 diff --git a/src/apps/chatwoot/consumers/inbox/c2y9.engine.test.ts b/src/apps/chatwoot/consumers/inbox/c2y9.engine.test.ts
 new file mode 100644
-index 0000000..6d60175
+index 0000000..71a8d65
 --- /dev/null
 +++ b/src/apps/chatwoot/consumers/inbox/c2y9.engine.test.ts
-@@ -0,0 +1,63 @@
+@@ -0,0 +1,83 @@
 +// Autonom.ia c2y-rich-9 (chat#3326): the contact of a brought message carries the same name the live path gives it.
 +jest.mock('@waha/apps/chatwoot/waha', () => ({
-+  EngineHelper: { PhoneNumber: jest.fn(() => null) },
++  EngineHelper: { PhoneNumber: jest.fn(() => null), IterateMessages: (m: any) => m },
 +}));
 +
-+import { EngineHistoryContacts } from '@waha/apps/chatwoot/consumers/inbox/c2y9.engine';
++import { EngineHistoryContacts, EngineHistorySource } from '@waha/apps/chatwoot/consumers/inbox/c2y9.engine';
 +import { Locale } from '@waha/apps/chatwoot/i18n/locale';
 +import { TKey } from '@waha/apps/chatwoot/i18n/templates';
 +
@@ -1777,9 +1777,29 @@ index 0000000..6d60175
 +    expect(s.getGroup).toHaveBeenCalledTimes(1);
 +  });
 +});
++
++describe('c2y-rich-9: reading the GOWS store', () => {
++  it('pages by stored rows, from the resume point, with a deadline on each read', async () => {
++    const getMessages = jest.fn(async (...args: any[]) => (args[1].offset === 0 && args[1].limit === 100 ? [{ id: 'a' }] : []));
++    const source = new EngineHistorySource({ getMessages } as any);
++    const out = [];
++    for await (const m of source.messages({ from: 10, to: 20, after: { at: 15, id: 'x' } } as any)) out.push(m);
++    expect(out).toEqual([{ id: 'a' }]);
++    expect(getMessages.mock.calls.map((c) => [c[1].offset, c[1].limit])).toEqual([
++      [0, 100],
++      [100, 100],
++      [100, 1000],
++    ]);
++    const [chat, query, filters, opts] = getMessages.mock.calls[0];
++    expect(chat).toBe('all');
++    expect(query).toMatchObject({ downloadMedia: false, sortBy: 'timestamp', sortOrder: 'asc' });
++    expect(filters).toEqual({ 'filter.timestamp.gte': 15, 'filter.timestamp.lte': 20 });
++    expect(opts?.signal).toBeInstanceOf(AbortSignal);
++  });
++});
 diff --git a/src/apps/chatwoot/consumers/inbox/c2y9.engine.ts b/src/apps/chatwoot/consumers/inbox/c2y9.engine.ts
 new file mode 100644
-index 0000000..581bb11
+index 0000000..d3094d6
 --- /dev/null
 +++ b/src/apps/chatwoot/consumers/inbox/c2y9.engine.ts
 @@ -0,0 +1,185 @@
@@ -1789,14 +1809,13 @@ index 0000000..581bb11
 + * contact of a chat and the chat2you routes of the connector.
 + */
 +import { WAHASessionAPI } from '@waha/apps/app_sdk/waha/WAHASelf';
-+import { ArrayPaginator } from '@waha/apps/app_sdk/waha/Paginator';
 +import { ContactInfo } from '@waha/apps/chatwoot/client/ContactConversationService';
 +import { WhatsAppContactInfo } from '@waha/apps/chatwoot/contacts/WhatsAppContactInfo';
 +import { isJidGroup } from '@waha/core/utils/jids';
 +import { Locale } from '@waha/apps/chatwoot/i18n/locale';
 +import { EngineHelper } from '@waha/apps/chatwoot/waha';
 +import {
-+  HISTORY_BATCH,
++  PAGE_TIMEOUT_MS,
 +  HistoryContact,
 +  HistoryContacts,
 +  HistoryEnd,
@@ -1807,6 +1826,7 @@ index 0000000..581bb11
 +  HistorySource,
 +  MEDIA_TIMEOUT_MS,
 +  PanelReply,
++  StorePages,
 +} from '@waha/apps/chatwoot/consumers/inbox/c2y9.history';
 +import {
 +  GetChatMessagesFilter,
@@ -1829,19 +1849,19 @@ index 0000000..581bb11
 +      'filter.timestamp.gte': Math.max(pull.from, pull.after?.at ?? 0),
 +      'filter.timestamp.lte': pull.to,
 +    };
-+    const query: GetChatMessagesQuery = {
-+      limit: HISTORY_BATCH,
-+      offset: 0,
-+      downloadMedia: false,
-+      sortBy: MessageSortField.TIMESTAMP,
-+      sortOrder: SortOrder.ASC,
++    const read = (offset: number, limit: number): Promise<WAMessage[]> => {
++      const query: GetChatMessagesQuery = {
++        limit: limit,
++        offset: offset,
++        downloadMedia: false,
++        sortBy: MessageSortField.TIMESTAMP,
++        sortOrder: SortOrder.ASC,
++      };
++      return this.session.getMessages('all', query, filters, {
++        signal: AbortSignal.timeout(PAGE_TIMEOUT_MS),
++      });
 +    };
-+    const paginator = new ArrayPaginator<WAMessage>();
-+    const messages = paginator.iterate((processed: number) => {
-+      query.offset = processed;
-+      return this.session.getMessages('all', query, filters);
-+    });
-+    return EngineHelper.IterateMessages(messages);
++    return EngineHelper.IterateMessages(StorePages(read));
 +  }
 +
 +  async withMedia(message: WAMessage): Promise<WAMessage | null> {
@@ -1992,10 +2012,10 @@ index 0000000..ba08b13
 +}
 diff --git a/src/apps/chatwoot/consumers/inbox/c2y9.history.test.ts b/src/apps/chatwoot/consumers/inbox/c2y9.history.test.ts
 new file mode 100644
-index 0000000..349411e
+index 0000000..66643e7
 --- /dev/null
 +++ b/src/apps/chatwoot/consumers/inbox/c2y9.history.test.ts
-@@ -0,0 +1,906 @@
+@@ -0,0 +1,985 @@
 +// Autonom.ia c2y-rich-9 (chat#3326): the reader of the disconnected period, with a fake engine and a fake chat2you.
 +jest.mock('@waha/apps/chatwoot/waha', () => ({
 +  EngineHelper: {
@@ -2023,6 +2043,7 @@ index 0000000..349411e
 +  ParseHistoryPull,
 +  QuoteOf,
 +  RETRY_BUDGET_MS,
++  StorePages,
 +  WaitOf,
 +} from '@waha/apps/chatwoot/consumers/inbox/c2y9.history';
 +import { ChatwootHistoryPanel } from '@waha/apps/chatwoot/consumers/inbox/c2y9.engine';
@@ -2902,12 +2923,90 @@ index 0000000..349411e
 +    });
 +  });
 +});
++
++describe('c2y-rich-9: the pages of the GOWS store', () => {
++  // GOWS pages the stored rows and only then drops reactions, votes, protocol and key messages
++  function store(kept: (i: number) => boolean, total: number) {
++    const reads: [number, number][] = [];
++    const read = async (offset: number, limit: number) => {
++      reads.push([offset, limit]);
++      const rows = [];
++      for (let i = offset; i < Math.min(offset + limit, total); i++) {
++        if (kept(i)) rows.push(i);
++      }
++      return rows;
++    };
++    return { read, reads };
++  }
++  async function all(it: AsyncIterable<number>) {
++    const out = [];
++    for await (const x of it) out.push(x);
++    return out;
++  }
++
++  it('dropped rows inside a page: the offset walks by rows, nothing repeated and nothing skipped', async () => {
++    const kept = (i: number) => i < 50 || i > 60;
++    const { read, reads } = store(kept, 250);
++    const out = await all(StorePages(read, 100, 1000));
++    expect(out).toEqual([...Array(250).keys()].filter(kept));
++    expect(reads.filter(([, l]) => l === 100).map(([o]) => o)).toEqual([0, 100, 200, 300]);
++  });
++
++  it('a whole page of dropped rows in the middle of the period does not end the import', async () => {
++    const kept = (i: number) => i < 100 || i >= 200;
++    const { read } = store(kept, 350);
++    const out = await all(StorePages(read, 100, 1000));
++    expect(out).toEqual([...Array(350).keys()].filter(kept));
++  });
++
++  it('ends at the real end: one empty page and an empty look-ahead', async () => {
++    const { read, reads } = store(() => true, 120);
++    expect(await all(StorePages(read, 100, 1000))).toHaveLength(120);
++    expect(reads).toEqual([
++      [0, 100],
++      [100, 100],
++      [200, 100],
++      [200, 1000],
++    ]);
++  });
++
++  it('the look-ahead is the bound: more dropped rows in a row than it covers end the import there', async () => {
++    const kept = (i: number) => i < 10 || i >= 400;
++    const { read } = store(kept, 500);
++    expect(await all(StorePages(read, 100, 200))).toEqual([...Array(10).keys()]);
++  });
++});
++
++describe('c2y-rich-9: the session falls while a file is fetched', () => {
++  it('stops there as session_disconnected: the message is not delivered without its file', async () => {
++    const photo = msg('P1', FROM + 2, { hasMedia: true, body: 'foto', media: null });
++    const { puller, delivered, ends, mapping } = setup(
++      [msg('T1', FROM + 1), photo, msg('T2', FROM + 3)],
++      { connected: false },
++    );
++    const summary = await puller.run(pull());
++    expect(delivered.map((d) => d.packet.id)).toEqual([`false_${CHAT}_T1`]);
++    expect(ends).toEqual([
++      { result: 'stopped', reason: 'session_disconnected', failed: 0, already_there: 0 },
++    ]);
++    expect(mapping.save).toHaveBeenCalledTimes(1);
++    expect(summary.finished).toBe(true);
++  });
++
++  it('with the session up, a file that did not come still goes as media_missing', async () => {
++    const photo = msg('P1', FROM + 2, { hasMedia: true, body: 'foto', media: null });
++    const { puller, delivered, ends } = setup([photo], { connected: true });
++    await puller.run(pull());
++    expect(delivered[0].packet.media_missing).toEqual({ kind: 'document', caption: 'foto' });
++    expect(ends[0].result).toBe('done');
++  });
++});
 diff --git a/src/apps/chatwoot/consumers/inbox/c2y9.history.ts b/src/apps/chatwoot/consumers/inbox/c2y9.history.ts
 new file mode 100644
-index 0000000..8639a03
+index 0000000..694bac2
 --- /dev/null
 +++ b/src/apps/chatwoot/consumers/inbox/c2y9.history.ts
-@@ -0,0 +1,721 @@
+@@ -0,0 +1,759 @@
 +/**
 + * Autonom.ia patch c2y-rich-9 (autonom-ia2/chat#3326)
 + * Bring to chat2you the messages of the period the inbox was disconnected.
@@ -2956,6 +3055,10 @@ index 0000000..8639a03
 +export const DEFAULT_MAX_FILE_BYTES = 40 * 1024 * 1024;
 +/** One page of the engine at a time: thousands of messages never sit in memory */
 +export const HISTORY_BATCH = 100;
++/** Stored rows looked ahead before an empty page is taken as the end (see StorePages) */
++export const HISTORY_LOOKAHEAD = 1_000;
++/** A page read that hangs ends the import with engine_error instead of holding the job */
++export const PAGE_TIMEOUT_MS = 60_000;
 +/** chat2you asks for at least this pause (WahaTrazidasDoConectorController::ESPERA) */
 +export const MIN_WAIT_MS = 100;
 +export const MAX_WAIT_MS = 60_000;
@@ -3082,6 +3185,26 @@ index 0000000..8639a03
 + * The engine sorts by second only. Inside one second chat2you resumes by the
 + * id ("after"), so the messages of a second go out in id order.
 + */
++/**
++ * The pages of the GOWS store. GOWS applies LIMIT/OFFSET to the stored rows and only then drops
++ * reactions, votes, protocol messages (delete, edit) and key distribution, so a page may come back
++ * shorter, or empty, in the middle of the period. The offset walks by stored rows (the limit), never
++ * by what came back; an empty page is the end only when a wider look-ahead is empty too.
++ */
++export async function* StorePages<T>(
++  read: (offset: number, limit: number) => Promise<T[]>,
++  limit: number = HISTORY_BATCH,
++  lookahead: number = HISTORY_LOOKAHEAD,
++): AsyncGenerator<T> {
++  for (let offset = 0; ; offset += limit) {
++    const page = await read(offset, limit);
++    if (page.length === 0 && (await read(offset, lookahead)).length === 0) {
++      return;
++    }
++    yield* page;
++  }
++}
++
 +export async function* ByTimestampAndId<
 +  T extends { timestamp: number; id: string }
 +>(messages: AsyncIterable<T>): AsyncGenerator<T> {
@@ -3331,6 +3454,13 @@ index 0000000..8639a03
 +}
 +
 +/** The import is over for chat2you: stop, with or without telling it */
++/** The session fell while the file of a message was being fetched: stop here, the file is not lost */
++class SessionGone extends Error {
++  constructor() {
++    super('session disconnected');
++  }
++}
++
 +class PanelStop extends Error {
 +  constructor(
 +    public readonly finish: boolean,
@@ -3443,9 +3573,13 @@ index 0000000..8639a03
 +        timestamp,
 +      ));
 +    } catch (err) {
++      if (err instanceof SessionGone) {
++        throw err;
++      }
 +      const kind = err?.name || err?.constructor?.name || typeof err;
++      // Never the message id: it carries the phone number
 +      this.logger.error(
-+        `c2y history: message not built (${kind}) import_id=${pull.importId} message_id=${message.id}`,
++        `c2y history: message not built (${kind}) import_id=${pull.importId}`,
 +      );
 +      counts.failed += 1;
 +      return;
@@ -3489,6 +3623,9 @@ index 0000000..8639a03
 +      const full = await this.source.withMedia(message).catch(() => null);
 +      if (full?.media?.url) {
 +        payload = full;
++      } else if (!(await this.source.connected().catch(() => false))) {
++        // Without the session the file can not come: delivering it as missing would lose it for good
++        throw new SessionGone();
 +      } else {
 +        missing = MediaMissingOf(full || message);
 +        payload = WithoutMedia(full || message);
