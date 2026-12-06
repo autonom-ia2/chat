@@ -25,7 +25,7 @@ class Api::V1::Accounts::WahaInboxesController < Api::V1::Accounts::BaseControll
       api_access_token: api_access_token
     ).perform
 
-    render json: { id: result.inbox.id, name: result.inbox.name }, status: :ok
+    render json: { id: result.inbox.id, name: result.inbox.name, existing: result.existing }, status: :ok
   rescue Waha::InboxProvisioner::Error => e
     render json: { error: e.message }, status: :unprocessable_entity
   end
@@ -73,8 +73,8 @@ class Api::V1::Accounts::WahaInboxesController < Api::V1::Accounts::BaseControll
     sem_ver = ActiveModel::Type::Boolean.new.cast(params[:only_if_out]) || false
     Waha::Conexoes::PorQuemGerencia.new(@inbox).reconectar!(Current.user, sem_ver: sem_ver, refazer: true)
     render json: { status: 'connecting' }
-  rescue Waha::Conexoes::SessaoDaCaixa::NaoConfere
-    render json: { error: 'connector_mismatch' }, status: :unprocessable_entity
+  rescue Waha::Conexoes::SessaoDaCaixa::NaoConfere => e
+    render_mismatch(e)
   rescue Waha::Client::Error, Waha::Conexoes::Conector::NaoConfirmado => e
     # Detalhe só nos logs; ao cliente, código estável (pode conter resposta do motor).
     Rails.logger.error("[Waha] reconnect failed for inbox #{@inbox.id}: #{e.message}")

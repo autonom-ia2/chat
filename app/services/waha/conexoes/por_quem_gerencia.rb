@@ -16,8 +16,12 @@ class Waha::Conexoes::PorQuemGerencia
   # depois de o motor voltar, a caixa boa ainda aparece parada, e reiniciar mantém o login. Sem login, ela volta com o QR Code.
   # Sem resposta do motor, nada é pedido a ele. A conferência vem antes de tudo, e a recusa não mexe no pedido do membro em andamento.
   # `refazer`: a sessão que não existe mais no motor é feita de novo (#3390); para o convidado também, desde a #3407.
+  # A sobra de uma caixa que não existe mais é reaproveitada antes de tudo (#3407 frente D): de pé, ela parece conectada sem levar
+  # mensagem a lugar nenhum.
   def reconectar!(user, sem_ver: false, refazer: false)
-    Waha::Conexoes::SessaoDaCaixa.new(@inbox.channel, client: @client).conferir!
+    sessao = Waha::Conexoes::SessaoDaCaixa.new(@inbox.channel, client: @client)
+    sessao.conferir!
+    return reaproveitar!(user) if sessao.sobra?
     return Waha::Conexao.esquecer_estado(@inbox.id) if sem_ver && de_pe?
 
     assumir!(user) { |conexao| religar!(conexao, manter_login: sem_ver) }
@@ -32,6 +36,14 @@ class Waha::Conexoes::PorQuemGerencia
     end
   end
 
+  # A sobra vista ao abrir a tela (Waha::Conexoes::ReaproveitarSobraJob): só a sobra é reaproveitada. Qualquer outro caso fica
+  # como está: abrir a tela não gera QR Code novo nem tira o login de ninguém.
+  def reaproveitar_sobra!(user)
+    sessao = Waha::Conexoes::SessaoDaCaixa.new(@inbox.channel, client: @client)
+    sessao.conferir!
+    reaproveitar!(user) if sessao.sobra?
+  end
+
   # O que a tela mostra com a caixa conectada, e o registro da volta sem esperar a rotina.
   def conectou!(remota)
     @pedido.encerrar!
@@ -40,6 +52,13 @@ class Waha::Conexoes::PorQuemGerencia
   end
 
   private
+
+  def reaproveitar!(user)
+    assumir!(user) do |conexao|
+      Waha::Conexoes::SessaoPerdida.new(@inbox, client: @client).reaproveitar!(user)
+      conexao.update!(conector_desligado_em: nil)
+    end
+  end
 
   def de_pe?
     DE_PE.include?(@client.get_session(@sessao, **Waha::Client::LIMITE_DA_SESSAO).to_h['status'])

@@ -760,7 +760,17 @@
         "OUTRO_CODIGO": "Create another code",
         "CODIGO_NAO_DEU_CELULAR": "Could not create the code. Open this screen on a computer or another phone and scan the QR code.",
         "CODIGO_NAO_DEU_COMPUTADOR": "Could not create the code. Scan the QR code above with the phone.",
-        "DEMORANDO_SOZINHO": "We already restarted by ourselves and it is not ready yet. This screen keeps trying. If it does not work, tap Help in the menu and tell us the inbox name: {caixa}."
+        "DEMORANDO_SOZINHO": "We already restarted by ourselves and it is not ready yet. This screen keeps trying. If it does not work, tap Help in the menu and tell us the inbox name: {caixa}.",
+        "NUMERO_OUTRA_CAIXA": "This number is already in the inbox {outra}",
+        "NUMERO_OUTRA_CAIXA_AJUDA": "A number works in only one inbox at a time, and its conversations arrive in the inbox {outra}. Connect it there.",
+        "NUMERO_OUTRA_CAIXA_PEDIR": "A number works in only one inbox at a time, and its conversations arrive in the inbox {outra}. Ask whoever manages the inboxes to connect it there.",
+        "ABRIR_OUTRA_CAIXA": "Open the inbox {outra}",
+        "NUMERO_OUTRA_CONTA": "This number is in an inbox of another account",
+        "NUMERO_OUTRA_CONTA_AJUDA": "A number works in only one inbox at a time. If the other account is yours, delete the inbox there and tap I deleted it, check again; if it is not, tap Ask for help.",
+        "NUMERO_OUTRO_SISTEMA": "This number is connected to another system",
+        "NUMERO_OUTRO_SISTEMA_AJUDA": "It is being used outside this panel, and only our team can release it. Tap Ask for help.",
+        "JA_APAGUEI": "I deleted it, check again",
+        "PEDIR_AJUDA": "Ask for help"
       }
     },
     "TRAZER_CONVERSAS": {
