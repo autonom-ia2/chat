@@ -1,14 +1,26 @@
 # Confere no motor a configuração gravada na caixa, antes de reconectar ou de apagar (#3349). Quem diz de qual caixa é a sessão
 # são os conectores que ela tem: cada um aponta para uma conta e uma caixa.
 #
-# - Quem gerencia: só para quando a sessão tem conector e ele não é desta caixa nem de outra da mesma conta que divide a sessão.
-#   O motor só aceita um conector por sessão: a duplicada antiga usa a sessão com o conector da caixa nova. Sem nenhum conector,
-#   segue como antes.
+# - Quem gerencia: só para quando a sessão tem conector e nenhum é desta caixa. Desde a #3407 (frente D), a recusa diz de quem
+#   é o número (Waha::Conexoes::DonoDoNumero): outra caixa desta conta, inclusive a duplicada que divide a sessão, uma caixa de
+#   outra conta, ou outro sistema. A sobra deste painel, cujo conector aponta para uma caixa que não existe mais, não para:
+#   `sobra?` diz, e quem reconecta a reaproveita. Sem nenhum conector, segue como antes.
 # - Apagar a caixa: só vale o conector dela.
 # - Membro: o conector registrado na caixa está na sessão, é desta caixa e é o único ligado. Senão, outro continuaria levando
 #   mensagens enquanto o número do celular não é conferido.
 class Waha::Conexoes::SessaoDaCaixa
-  NaoConfere = Class.new(Waha::Conexoes::Conector::NaoConfirmado)
+  # `motivo`: same_account (com a `outra` caixa), other_account ou outside, para a tela dizer o passo. Vazio: só não confere.
+  NaoConfere = Class.new(Waha::Conexoes::Conector::NaoConfirmado) do
+    attr_reader :motivo, :outra
+
+    def initialize(message = 'configuração da caixa não confere', motivo: nil, outra: nil)
+      super(message)
+      @motivo = motivo
+      @outra = outra
+    end
+  end
+
+  MOTIVOS = { esta_conta: 'same_account', outra_conta: 'other_account', fora: 'outside' }.freeze
 
   # Com o limite das telas. Quem só roda em job passa o dele (`limite: {}` é o padrão do cliente).
   def initialize(canal, client:, limite: Waha::Client::LIMITE_DA_TELA)
@@ -19,8 +31,17 @@ class Waha::Conexoes::SessaoDaCaixa
   end
 
   def conferir!
-    irmas = Waha::Conexoes::MesmaSessao.outras(@canal.inbox).where(account_id: @canal.account_id)
-    nao_confere! if sem_conector_de?([@canal, *irmas.includes(:channel).map(&:channel)])
+    return unless sem_conector_de?([@canal])
+
+    dono = Waha::Conexoes::DonoDoNumero.new(@atributos['session'], account: @canal.account).dono(apps, menos: @canal.inbox)
+    return if dono.caso == :sobra
+
+    nao_confere!(motivo: MOTIVOS[dono.caso], outra: dono.caixa)
+  end
+
+  # A sessão só tem conectores deste painel de caixas que não existem mais: ninguém mais usa o número.
+  def sobra?
+    sem_conector_de?([@canal]) && Waha::Conexoes::DonoDoNumero.new(@atributos['session'], account: @canal.account).dono(apps).caso == :sobra
   end
 
   def conector_do_membro!
@@ -76,8 +97,8 @@ class Waha::Conexoes::SessaoDaCaixa
   end
 
   # Só o id da caixa no log.
-  def nao_confere!
+  def nao_confere!(motivo: nil, outra: nil)
     Rails.logger.error("[waha][conexao] configuração da caixa não confere inbox=#{@canal.inbox&.id}")
-    raise NaoConfere, 'configuração da caixa não confere'
+    raise NaoConfere.new(motivo: motivo, outra: outra)
   end
 end

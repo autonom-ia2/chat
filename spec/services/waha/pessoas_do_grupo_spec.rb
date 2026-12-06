@@ -3,7 +3,7 @@ require 'rails_helper'
 # #3329 — quem aparece na lista de marcar do grupo, e com que nome. Pessoas, números e códigos são inventados.
 describe Waha::PessoasDoGrupo do
   let(:account) { create(:account) }
-  let(:channel) { create(:channel_api, account: account, additional_attributes: { 'provider' => 'waha', 'session' => '5511900000000' }) }
+  let(:channel) { create(:channel_api, account: account, additional_attributes: { 'provider' => 'waha', 'session' => '5511990000000' }) }
   let(:grupo) { create(:contact, account: account, name: 'Grupo', identifier: '120363000000000001@g.us') }
   let(:conversation) { create(:conversation, account: account, inbox: channel.inbox, contact: grupo) }
   let(:motor) { instance_double(Waha::Client) }
@@ -35,9 +35,9 @@ describe Waha::PessoasDoGrupo do
 
     lista
 
-    expect(motor).to have_received(:group_participants).once.with(session: '5511900000000', group_id: '120363000000000001@g.us',
+    expect(motor).to have_received(:group_participants).once.with(session: '5511990000000', group_id: '120363000000000001@g.us',
                                                                   timeout: described_class::PRAZO_DO_GRUPO)
-    expect(motor).to have_received(:contacts).once.with(session: '5511900000000', timeout: described_class::PRAZO_DA_AGENDA)
+    expect(motor).to have_received(:contacts).once.with(session: '5511990000000', timeout: described_class::PRAZO_DA_AGENDA)
     expect(described_class::PRAZO_DO_GRUPO + described_class::PRAZO_DA_AGENDA).to be < 8
   end
 
@@ -77,7 +77,7 @@ describe Waha::PessoasDoGrupo do
   end
 
   it 'ficam fora a própria caixa, quem saiu, quem não tem nome nem telefone e o código que o conector não marca' do
-    no_motor([pelo_lid(1, '5511900000001'), pelo_lid(2, '551100000000'), { 'id' => '5511900000000@c.us', 'role' => 'admin' },
+    no_motor([pelo_lid(1, '5511900000001'), pelo_lid(2, '551190000000'), { 'id' => '5511990000000@c.us', 'role' => 'admin' },
               pelo_lid(3, '5511900000003', role: 'left'), pelo_lid(4), { 'id' => '123@lid', 'pn' => '5511900000005@c.us' }])
 
     expect(lista.pluck(:id)).to eq(['100000000000001@lid'])
@@ -85,10 +85,10 @@ describe Waha::PessoasDoGrupo do
 
   it 'a própria caixa está em `todas`, com o nome dela no painel, para a mensagem que a marca' do
     channel.inbox.update!(name: 'Vendas')
-    no_motor([pelo_lid(1, '5511900000001'), pelo_lid(2, '5511900000000')])
+    no_motor([pelo_lid(1, '5511900000001'), pelo_lid(2, '5511990000000')])
 
     expect(described_class.new(conversation).todas.last)
-      .to eq(id: '100000000000002@lid', name: 'Vendas', phone_number: '+5511900000000', da_caixa: true)
+      .to eq(id: '100000000000002@lid', name: 'Vendas', phone_number: '+5511990000000', da_caixa: true)
   end
 
   it 'grupo que ainda usa telefone: o código é o telefone' do
@@ -98,7 +98,7 @@ describe Waha::PessoasDoGrupo do
   end
 
   describe 'motor com falha' do
-    let(:erro) { Waha::Client::Error.new('WAHA GET /api/5511900000000/groups/x -> 500', status: 500) }
+    let(:erro) { Waha::Client::Error.new('WAHA GET /api/5511990000000/groups/x -> 500', status: 500) }
 
     it 'sem os participantes, avisa só com a classe e o status' do
       allow(motor).to receive(:group_participants).and_raise(erro)
@@ -108,9 +108,9 @@ describe Waha::PessoasDoGrupo do
 
     it 'a conexão que cai no meio conta como sem resposta; na agenda, a lista sai do mesmo jeito' do
       allow(ConversaCanal::ClienteDoMotor).to receive(:para).with(channel).and_return(cliente_real)
-      grupo_no_motor = stub_request(:get, 'https://waha.example/api/5511900000000/groups/120363000000000001@g.us/participants/v2')
+      grupo_no_motor = stub_request(:get, 'https://waha.example/api/5511990000000/groups/120363000000000001@g.us/participants/v2')
       grupo_no_motor.to_return(headers: { 'Content-Type' => 'application/json' }, body: [pelo_lid(1, '5511900000001')].to_json)
-      stub_request(:get, 'https://waha.example/api/contacts/all?session=5511900000000').to_raise(Errno::ECONNRESET)
+      stub_request(:get, 'https://waha.example/api/contacts/all?session=5511990000000').to_raise(Errno::ECONNRESET)
       expect(lista.pluck(:phone_number)).to eq(['+5511900000001'])
 
       grupo_no_motor.to_raise(EOFError)
@@ -165,11 +165,11 @@ describe Waha::PessoasDoGrupo do
   it 'os endereços do motor são os da documentação' do
     cliente = cliente_real
     json = { status: 200, headers: { 'Content-Type' => 'application/json' }, body: '[]' }
-    grupo_no_motor = stub_request(:get, 'https://waha.example/api/5511900000000/groups/120363000000000001@g.us/participants/v2').to_return(json)
-    agenda = stub_request(:get, 'https://waha.example/api/contacts/all?session=5511900000000').to_return(json)
+    grupo_no_motor = stub_request(:get, 'https://waha.example/api/5511990000000/groups/120363000000000001@g.us/participants/v2').to_return(json)
+    agenda = stub_request(:get, 'https://waha.example/api/contacts/all?session=5511990000000').to_return(json)
 
-    expect(cliente.group_participants(session: '5511900000000', group_id: '120363000000000001@g.us')).to eq([])
-    expect(cliente.contacts(session: '5511900000000')).to eq([])
+    expect(cliente.group_participants(session: '5511990000000', group_id: '120363000000000001@g.us')).to eq([])
+    expect(cliente.contacts(session: '5511990000000')).to eq([])
     expect([grupo_no_motor, agenda]).to all(have_been_requested.once)
   end
 
@@ -178,8 +178,8 @@ describe Waha::PessoasDoGrupo do
     cliente = cliente_real
     allow(HTTParty).to receive(:get).and_return(instance_double(HTTParty::Response, success?: true, parsed_response: []))
 
-    cliente.group_participants(session: '5511900000000', group_id: '120363000000000001@g.us', timeout: 4)
-    cliente.contacts(session: '5511900000000', timeout: 3)
+    cliente.group_participants(session: '5511990000000', group_id: '120363000000000001@g.us', timeout: 4)
+    cliente.contacts(session: '5511990000000', timeout: 3)
 
     [4, 3].each { |prazo| expect(HTTParty).to have_received(:get).once.with(anything, hash_including(timeout: prazo, max_retries: 0)) }
   end

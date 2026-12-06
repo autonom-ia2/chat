@@ -1,5 +1,6 @@
 import { shallowMount, flushPromises } from '@vue/test-utils';
 import { createStore } from 'vuex';
+import WhatsappHybridAPI from 'dashboard/api/whatsappHybrid';
 import Settings from '../Settings.vue';
 
 vi.mock('dashboard/api/whatsappHybrid', () => ({
@@ -92,6 +93,26 @@ describe('Inbox Settings', () => {
     });
 
     expect(result).toBe(false);
+  });
+
+  // #3388/#3407: só some quando o servidor diz que a caixa não tem o recurso ou que a pessoa não pode mexer nele. Qualquer
+  // outro erro mantém a aba, que diz que não abriu e tenta de novo.
+  it.each([
+    [
+      'engine unavailable',
+      { status: 503, data: { error: 'engine_unavailable' } },
+      true,
+    ],
+    ['server error', { status: 500, data: {} }, true],
+    ['no answer at all', undefined, true],
+    ['not available', { status: 404, data: { error: 'not_available' } }, false],
+    ['not allowed', { status: 401, data: {} }, false],
+  ])('WhatsApp API tab on %s', async (_caso, response, tem) => {
+    WhatsappHybridAPI.show.mockRejectedValueOnce({ response });
+    const context = { isAWhatsAppCloudChannel: true, inbox: { id: 7 } };
+    await Settings.methods.checkHybridAvailability.call(context);
+
+    expect(context.hybridAvailable).toBe(tem);
   });
 
   // #1487: escolha única pelo ChoiceSelect (teclado WAI-ARIA, 44 px), nunca pelo Select antigo.

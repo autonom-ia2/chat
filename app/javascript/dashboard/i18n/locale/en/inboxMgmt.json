@@ -599,18 +599,29 @@
           "ERROR": "Please enter an inbox name"
         },
         "PHONE": {
-          "LABEL": "Phone",
-          "PLACEHOLDER": "5511987654321",
-          "SUBTITLE": "Required in the format 55DDDNUMBER (e.g. 5511987654321).",
-          "ERROR": "Enter a valid number in the format 55DDDNUMBER."
+          "LABEL": "WhatsApp number",
+          "COUNTRY": "Number country",
+          "SUBTITLE": "Mobile or landline, from Brazil or another country. Type the whole number.",
+          "ERROR": "Some digits are missing. Type the whole number, with the area code."
         },
         "SUBMIT_BUTTON": "Create WhatsApp inbox",
         "ERROR": {
-          "INVALID_PHONE": "Invalid number. Use the format 55DDDNUMBER.",
+          "INVALID_PHONE": "This number is not valid. Check the country and the area code. Brazilian mobiles start with 9.",
           "NOT_CONFIGURED": "WhatsApp connection is not set up yet. Please contact support.",
-          "PHONE_IN_USE_ELSEWHERE": "This number is already in use in another system. Ask the administrator to release it before creating the inbox.",
           "ENGINE_UNAVAILABLE": "The WhatsApp connection service did not answer. Wait a few minutes and try again.",
           "GENERIC": "We could not create the inbox. Try again in a few minutes; if it happens again, contact support."
+        },
+        "IN_USE": {
+          "THIS_ACCOUNT_TITLE": "This number already has an inbox: {nome}",
+          "THIS_ACCOUNT_HELP": "A number works in only one inbox at a time. Open the inbox {nome} to connect it, or use another number.",
+          "OPEN": "Open the inbox {nome}",
+          "OTHER_ACCOUNT_TITLE": "This number is already in an inbox of another account",
+          "OTHER_ACCOUNT_HELP": "A number works in only one inbox at a time. Is the other account yours? Go into it and delete the inbox of this number. The conversations of that inbox are deleted with it. Then tap Create WhatsApp inbox again. Not yours? Use another number or ask for help.",
+          "OUTSIDE_TITLE": "This number is connected to another system",
+          "OUTSIDE_HELP": "It is being used outside this panel, and only our team can release it. Tap Ask for help, or use another number.",
+          "USE_ANOTHER": "Use another number",
+          "HELP": "Ask for help",
+          "HELP_AFTER": "The answer arrives in your email. After it, open Settings, Inboxes, and create the inbox again with this number."
         }
       },
       "API_CHANNEL": {
@@ -919,7 +930,8 @@
         "CONNECTED": "Connected",
         "AWAITING": "Waiting for QR scan",
         "CONNECTING": "Connecting",
-        "CHECKING": "Checking"
+        "CHECKING": "Checking",
+        "CODE": "Waiting for the code"
       }
     },
     "WHATSAPP_HYBRID": {
@@ -938,7 +950,8 @@
       "REMOVED_TITLE": "WhatsApp disconnected this device",
       "REMOVED_HELP": "WhatsApp closed the WhatsApp API connection of this number. Generate a new QR code and scan it with the phone of this number. Until you reconnect, replies after 24 hours need an approved message, as before. The official inbox keeps working normally.",
       "CONNECTED_HELP": "Connected to {phone}. Same number as the official inbox.",
-      "WRONG_NUMBER": "The connected phone ({phone}) is not this inbox's number. Disconnect and connect the right phone.",
+      "WRONG_NUMBER": "The connected phone ({phone}) is not this inbox's number. Take the phone of this inbox's number and tap the button below.",
+      "CONNECT_RIGHT_PHONE": "Connect the right phone",
       "DISCONNECT": "Disconnect WhatsApp API",
       "CAPPING": {
         "NEAR": "WhatsApp warned that this number is close to the limit of new conversations ({used} of {total}). Sending through WhatsApp API slowed down by itself. The cycle ends on {end}.",
@@ -1091,8 +1104,15 @@
         "WRONG_NUMBER_TITLE": "This is another phone"
       },
       "LOADING": "Loading WhatsApp API",
-      "LOAD_ERROR": "Could not open this tab right now.",
-      "RETRY": "Try again",
+      "LOAD_ERROR": "Could not open WhatsApp API right now.",
+      "LOAD_RETRYING": "You do not need to do anything: the page tries again on its own.",
+      "ENGINE_DOWN": "WhatsApp API is not answering right now.",
+      "ENGINE_DOWN_QR": "Keep this page open and the phone nearby: the QR code shows up here on its own when it is back.",
+      "ENGINE_DOWN_RESUME": "Keep this page open: the connection comes back on its own when it answers.",
+      "RETRYING_NOTE": "Trying again every few seconds.",
+      "HELP_AFTER_WAIT": "If you want to talk to us, tap Help in the menu and tell us the inbox name: {caixa}.",
+      "OFFICIAL_KEEPS_WORKING": "Meanwhile, your conversations keep arriving through the official inbox.",
+      "RETRY": "Try now",
       "MORE": {
         "TITLE": "Other actions"
       },
@@ -2250,6 +2270,23 @@
         "TRY_AGAIN": "Try again",
         "RETRY_RECEIVING": "Connect receiving"
       }
+    },
+    "AJUDA_POR_EMAIL": {
+      "ASSUNTO": "Release WhatsApp number {numero} (account {conta})",
+      "INTRO": "Hi! I need help to connect a WhatsApp number by QR code.",
+      "CASO_OUTRA_CONTA": "What the screen says: this number is already in an inbox of another account.",
+      "CASO_OUTRO_SISTEMA": "What the screen says: this number is connected in another system.",
+      "CONTA": "Account: {nome} (id {id})",
+      "CAIXA": "Inbox: {nome} (id {id})",
+      "SEM_CAIXA": "Inbox: not created yet (the message showed up while creating it)",
+      "NUMERO": "Number: {numero}",
+      "QUEM": "Asked by: {nome}",
+      "SE_NAO_ABRIR": "If nothing opens, copy the address below and send an email from wherever you usually do. Write the number {numero} in it.",
+      "COPIAR": "Copy",
+      "COPIADO": "Copied",
+      "NAO_COPIOU": "Could not copy. Write down the address on the screen and send the email to it.",
+      "BOTAO": "Ask for help by email",
+      "DEPOIS_DO_TOQUE": "We opened your email with the message ready. Just tap Send. Nothing opened? Copy the address below and write the number {numero} in your email."
     }
   }
 }

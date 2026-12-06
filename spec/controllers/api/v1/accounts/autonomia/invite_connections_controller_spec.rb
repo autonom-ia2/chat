@@ -43,13 +43,28 @@ RSpec.describe 'Conexão da caixa recebida por convite', type: :request do
     end
   end
 
-  it 'não refaz a sessão que não existe mais no motor: a tela diz para pedir ajuda (#3390)' do
-    motor.apagar!(numero)
+  describe 'sessão que não existe mais no motor (#3407)' do
+    let!(:admin) { create(:user, account: account, role: :administrator) }
+
+    before { motor.apagar!(numero) }
 
     [nil, { only_if_out: true }].each do |params|
-      expect(chamar(:post, :reconnect, params: params)).to eq('error' => 'connector_mismatch')
+      it "a tela mostra a caixa desconectada, e o botão traz o QR Code da mesma caixa (#{params || 'botão comum'})" do
+        expect(chamar(:get, :connection)).to include('status' => 'disconnected', 'session_missing' => true, 'qr' => nil)
+
+        expect { expect(chamar(:post, :reconnect, params: params)).to eq('status' => 'connecting') }.not_to change(Inbox, :count)
+        expect(chamar(:get, :connection)).to include('status' => 'awaiting_scan', 'session_missing' => false, 'qr' => "qr-de-#{numero}")
+
+        motor.ler_qr!(numero, numero)
+        expect(chamar(:get, :connection)).to include('connected' => true, 'wrong_phone' => false)
+      end
     end
-    expect(motor.chamadas).not_to include(:create_session)
+
+    it 'o conector refeito leva o token de um administrador, nunca o de quem recebeu o convite' do
+      chamar(:post, :reconnect)
+
+      expect(motor.apps["app_#{numero}"]['config']).to include('inboxId' => caixa.id, 'accountToken' => admin.access_token.token)
+    end
   end
 
   it 'reconecta desfazendo o login, e reinicia quando o logout falha' do
@@ -135,8 +150,10 @@ RSpec.describe 'Conexão da caixa recebida por convite', type: :request do
 
     expect(chamar(:get, :connection)).to include('status' => 'blocked', 'connected' => false, 'phone' => nil, 'qr' => nil,
                                                  'inbox' => include('name' => caixa.name))
-    expect(chamar(:post, :reconnect)).to eq('error' => 'connector_mismatch')
-    expect(chamar(:post, :reconnect, params: { only_if_out: true })).to eq('error' => 'connector_mismatch')
+    # #3407 frente D: diz que o número é de outra conta, sem dizer qual caixa é.
+    recusa = { 'error' => 'connector_mismatch', 'reason' => 'other_account' }
+    expect(chamar(:post, :reconnect)).to eq(recusa)
+    expect(chamar(:post, :reconnect, params: { only_if_out: true })).to eq(recusa)
     expect(motor.chamadas.uniq).to eq([:list_apps])
     expect(caixa.channel.reload.additional_attributes['autonomia_invite_connection']).to include('status' => 'pending')
   end
@@ -145,12 +162,35 @@ RSpec.describe 'Conexão da caixa recebida por convite', type: :request do
     allow(motor).to receive(:list_apps).and_raise(Waha::Client::Timeout, 'x')
 
     expect(chamar(:get, :connection)).to include('status' => 'unknown', 'qr' => nil, 'inbox' => include('name' => caixa.name))
-    expect(chamar(:post, :reconnect)).to eq('error' => 'reconnect_failed')
+    expect(chamar(:post, :reconnect)).to eq('error' => 'engine_unavailable')
+  end
+
+  it 'a tela lê o estado com o limite curto (#3388)' do
+    allow(motor).to receive(:get_session).and_raise(Waha::Client::Timeout, 'x')
+
+    expect(chamar(:get, :connection)).to include('status' => 'unknown', 'connected' => false, 'qr' => nil)
+    expect(motor).to have_received(:get_session).with(numero, timeout: 5, max_retries: 0)
   end
 
   it 'outra pessoa não usa o convite' do
     chamar(:get, :connection, pessoa: create(:user, account: account, role: :agent))
 
     expect(response).to have_http_status(:not_found)
+  end
+
+  it 'o código para conectar sem o QR Code, só esperando a leitura (#3407 E13)' do
+    expect(chamar(:post, :request_code)).to eq('error' => 'not_awaiting_scan')
+
+    motor.mudar!(numero, 'SCAN_QR_CODE', login: nil)
+    expect(chamar(:post, :request_code)).to eq('code' => 'COD-0001')
+  end
+
+  it 'convite desfeito com a tela aberta: o código não sai, e a tela sabe que perdeu o acesso (#3407 E18)' do
+    motor.mudar!(numero, 'SCAN_QR_CODE', login: nil)
+    convidar!(create(:user, account: account))
+
+    chamar(:post, :request_code)
+    expect(response).to have_http_status(:not_found)
+    expect(motor.chamadas).not_to include(:request_pairing_code)
   end
 end

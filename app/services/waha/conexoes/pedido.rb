@@ -28,9 +28,11 @@ class Waha::Conexoes::Pedido
     JSON.parse(texto) if texto.present?
   end
 
-  def abrir!(papel)
+  # `nome`: quem pediu. A tela do membro diz quem já está conectando (#3407 E14).
+  def abrir!(papel, nome: nil)
     ::Redis::Alfred.delete(chave_do_numero)
-    gravar({ 'id' => SecureRandom.hex(8), 'papel' => papel, 'etapa' => RELIGANDO }, papel == GESTOR ? VALIDADE_DO_GESTOR : VALIDADE)
+    pedido = { 'id' => SecureRandom.hex(8), 'papel' => papel, 'etapa' => RELIGANDO, 'nome' => nome.presence }.compact
+    gravar(pedido, papel == GESTOR ? VALIDADE_DO_GESTOR : VALIDADE)
   end
 
   def etapa!(etapa)

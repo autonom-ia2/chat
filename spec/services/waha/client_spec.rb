@@ -105,6 +105,19 @@ RSpec.describe Waha::Client do
     end
   end
 
+  it 'lets a screen wait less for the session list, the quota and the time lock (#3388)' do
+    %w[sessions?all=true sessions/vendas/capping sessions/vendas/timelock].each do |caminho|
+      stub_request(:get, "https://waha.example/api/#{caminho}").to_return(status: 200, headers: { 'Content-Type' => 'application/json' }, body: '{}')
+    end
+    allow(HTTParty).to receive(:get).and_call_original
+
+    client.list_sessions(**described_class::LIMITE_DA_SESSAO)
+    client.capping('vendas', **described_class::LIMITE_DA_SESSAO)
+    client.timelock('vendas')
+
+    expect(HTTParty).to have_received(:get).with(anything, hash_including(timeout: 5, max_retries: 0)).exactly(3).times
+  end
+
   it 'creates a session with apps when provided' do
     apps = [{ id: 'br_123', session: '5511999999999', app: 'brazilian-phone-numbers', enabled: true, config: {} }]
     request = stub_request(:post, 'https://waha.example/api/sessions')

@@ -1,7 +1,7 @@
 class Api::V1::Accounts::Autonomia::InviteConnectionsController < Api::V1::Accounts::BaseController
   include Api::V1::Accounts::Concerns::ConectorDaCaixa
 
-  before_action :fetch_inbox, only: [:connection, :reconnect]
+  before_action :fetch_inbox, only: [:connection, :reconnect, :request_code]
   before_action :check_waha_session, only: [:connection]
 
   STATUS_MAP = {
@@ -32,23 +32,36 @@ class Api::V1::Accounts::Autonomia::InviteConnectionsController < Api::V1::Accou
     render json: {
       status: status,
       connected: status == 'connected',
+      session_missing: remote.equal?(NO_SESSION),
       phone: remote.dig('me', 'id').to_s.split('@').first.presence || session,
       qr: (safe_qr(client, session) if status == 'awaiting_scan'),
       inbox: inbox_payload(@inbox),
+      **member_reconnecting(status),
       **(status == 'connected' ? Waha::Conexoes::PorQuemGerencia.new(@inbox, client: client).conectou!(remote) : {})
     }
   end
 
   def reconnect
-    # #3326: o mesmo caminho de quem gerencia, que também liga a sessão parada (antes o convidado esperava sem fim).
+    # #3326: o mesmo caminho de quem gerencia, que também liga a sessão parada (antes o convidado esperava sem fim). Desde a #3407,
+    # também refaz a sessão que não existe mais no motor.
     sem_ver = ActiveModel::Type::Boolean.new.cast(params[:only_if_out]) || false
-    Waha::Conexoes::PorQuemGerencia.new(@inbox).reconectar!(Current.user, sem_ver: sem_ver)
+    Waha::Conexoes::PorQuemGerencia.new(@inbox).reconectar!(Current.user, sem_ver: sem_ver, refazer: true)
     render json: { status: 'connecting' }
-  rescue Waha::Conexoes::SessaoDaCaixa::NaoConfere
-    render json: { error: 'connector_mismatch' }, status: :unprocessable_entity
+  rescue Waha::Conexoes::SessaoDaCaixa::NaoConfere => e
+    render_mismatch(e)
   rescue Waha::Client::Error, Waha::Conexoes::Conector::NaoConfirmado => e
     Rails.logger.error("[Waha] invited reconnect failed for inbox #{@inbox.id}: #{e.message}")
-    render json: { error: 'reconnect_failed' }, status: :unprocessable_entity
+    render_engine_error(e, 'reconnect_failed')
+  end
+
+  # #3407 E13: o código para conectar sem o QR Code.
+  def request_code
+    render json: { code: Waha::Conexoes::CodigoDePareamento.new(@inbox).pedir! }
+  rescue Waha::Conexoes::CodigoDePareamento::Recusa => e
+    render json: { error: e.message }, status: :unprocessable_entity
+  rescue Waha::Client::Error => e
+    Rails.logger.error("[Waha] invited pairing code failed for inbox #{@inbox.id}: #{e.class}")
+    render_engine_error(e, 'code_failed')
   end
 
   private
@@ -104,12 +117,6 @@ class Api::V1::Accounts::Autonomia::InviteConnectionsController < Api::V1::Accou
       name: inbox.name,
       channel_type: inbox.channel_type
     }
-  end
-
-  def safe_session(client, session)
-    client.get_session(session) || {}
-  rescue Waha::Client::Error
-    {}
   end
 
   def safe_qr(client, session)

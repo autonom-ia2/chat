@@ -23,7 +23,7 @@ class Waha::Trazidas::Oferta
   end
 
   def disponivel?
-    self.class.caixa?(@inbox) && self.class.dono_id(@inbox).present? && motor_sabe? && conectada?
+    self.class.caixa?(@inbox) && liberada? && self.class.dono_id(@inbox).present? && motor_sabe? && conectada?
   end
 
   def recebe_grupos?
@@ -31,6 +31,10 @@ class Waha::Trazidas::Oferta
   end
 
   private
+
+  def liberada?
+    @inbox.channel.additional_attributes[Waha::Trazidas::LIBERADA] == true
+  end
 
   def periodo
     @periodo ||= Waha::Trazidas::Periodo.new(@inbox)

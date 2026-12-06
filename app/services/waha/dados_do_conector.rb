@@ -7,7 +7,9 @@
 # como está gravado.
 module Waha::DadosDoConector
   CHAVE = 'integration_manage'.freeze
-  ATRIBUTOS = %w[session app_id phone_numbers_app_id account_token_owner_user_id provisioning_pending].freeze
+  # Com eles, a trava de trazer conversas (Waha::Trazidas::LIBERADA): a API de caixas também não a liga nem a desliga.
+  ATRIBUTOS = ['session', 'app_id', 'phone_numbers_app_id', 'account_token_owner_user_id', 'provisioning_pending',
+               Waha::Trazidas::LIBERADA].freeze
   # O que liga a caixa ao conector. `provider` segue na resposta, porque só diz que a caixa é do WhatsApp API.
   LIGACAO = ['provider', *ATRIBUTOS].freeze
 

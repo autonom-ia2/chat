@@ -67,8 +67,10 @@ class Waha::Conexao < ApplicationRecord
     abertas.where(inbox_id: inbox_id).where.not(conector_desligado_em: nil).exists?
   end
 
+  # O motor respondeu: o que as telas guardaram desta caixa, e o "não deu para ver", não valem mais.
   def self.esquecer_estado(inbox_id)
     Rails.cache.delete(chave_do_estado(inbox_id))
+    Waha::Conexoes::SemResposta.esquecer
   end
 
   # O estado que a faixa da lista consulta (WahaInboxesController#status), guardado por alguns segundos.
@@ -107,11 +109,12 @@ class Waha::Conexao < ApplicationRecord
   end
 
   # A caixa foi vista fora. `segurar`: muitas caíram juntas (Waha::Conexoes::Conferencia), então ninguém é confirmado agora.
-  def fora!(segurar: false)
+  # `desde`: a queda começou antes desta conferência (a sessão sumiu do motor sem ninguém ver).
+  def fora!(segurar: false, desde: Time.current)
     confirmou = with_lock do
       next false if voltou_em
 
-      update!(caiu_em: Time.current) if caiu_em.nil?
+      update!(caiu_em: desde) if caiu_em.nil?
       next false if segurar || confirmada_em || caiu_em > ENTRE_CONFERENCIAS.ago
 
       update!(confirmada_em: Time.current)

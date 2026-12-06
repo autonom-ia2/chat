@@ -69,6 +69,17 @@ RSpec.describe Waha::Trazidas::Fila, :aggregate_failures do
     expect([cedo, segunda].map { |trazida| trazida.reload.situacao }).to eq(%w[fila trazendo])
   end
 
+  it 'a caixa cuja trava foi desligada depois do pedido fica na fila, sem falar com o conector, e não segura as outras' do
+    travada = na_fila(caixa)
+    canal.update!(additional_attributes: canal.additional_attributes.except(Waha::Trazidas::LIBERADA))
+    segunda = na_fila(outra_caixa)
+
+    rodar
+
+    expect([travada, segunda].map { |trazida| trazida.reload.situacao }).to eq(%w[fila trazendo])
+    expect(pedidos.pluck(:import_id)).to eq([segunda.id])
+  end
+
   it 'o pedido não chegou ao conector: a pessoa vê que falhou, e o erro vai ao log sem endereço' do
     trazida = na_fila(caixa)
     allow(Waha::RichNative::MessageActionTrigger).to receive(:new)
