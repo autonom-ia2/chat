@@ -13,6 +13,7 @@ on:
       - 'spec/lib/global_config*'
       - 'spec/services/instagram/automation/**'
       - 'spec/rails_helper.rb'
+      - 'spec/support/**'
       - 'db/schema.rb'
       - 'Gemfile*'
       - '.github/workflows/instagram-admin-integration.yml'

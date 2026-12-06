@@ -305,6 +305,7 @@ jobs:
           jq -e '.success == true' tmp/cache/vite/last-build-test.json
 
       # O manifesto fica em public/vite-test/.vite/: sem include-hidden-files ele ficaria fora do artefato.
+      # 7 dias: "Re-run failed jobs" reaproveita este job e so roda os nos de novo, que precisam achar o artefato.
       - name: Entregar o build aos nos
         if: steps.vite-cache.outputs.cache-hit != 'true'
         uses: actions/upload-artifact@v4
@@ -314,7 +315,7 @@ jobs:
             public/vite-test
             tmp/cache/vite
           include-hidden-files: true
-          retention-days: 1
+          retention-days: 7
           if-no-files-found: error
 
   backend-tests:

@@ -62,23 +62,31 @@ Subtotal: ~13.100 (10%).
 
 O Vitest escopado ficou fora: faria o check obrigatório `Vitest` ficar verde sem testar (ver abaixo).
 
-## A fila não é a última barreira hoje
+## Fila sem bypass (decidido em 06/12)
 
 Verificação independente (sessão de coordenação, 06/12): dos 154 PRs mergeados de 22/11 a 06/12, 64 não tiveram
-nenhuma rodada na fila de merge; não houve fila de 22 a 24/11 nem de 29/11 a 01/12. O ruleset `main - fila de merge`
-deixa o administrador passar por cima sempre, e não há outra proteção de branch. Portanto todo corte que conta com
-"a fila roda tudo" (RSpec ou Vitest escopado no PR) só pode entrar depois que esse bypass fechar.
+nenhuma rodada na fila de merge, porque o ruleset `main - fila de merge` deixava o administrador passar por cima. Com
+OK do Rodrigo, o ruleset ficou sem `bypass_actors` em 06/12: todo merge passa pela fila. Isso soma até ~+11.800 min a
+cada 14 dias (64 × ~184 min).
 
-## Em decisão (Rodrigo, pela coordenação)
+Cortes que deixam o PR testar menos porque "a fila roda tudo" (Vitest escopado, RSpec escopado) ficaram fora: o check
+obrigatório ficaria verde sem testar.
 
-- **Pré-requisito:** fechar o bypass do administrador na fila (mudança de permissão).
-- **A.** RSpec do PR escopado ao que mudou, com a fila rodando a suíte inteira. Na simulação, −24.000 (19%). Depende do
-  pré-requisito.
-- **B.** Regra de trabalho: não trazer a main para a branch sem conflito; um push por rodada de correções. Até −10.900.
-  Liberado; vai em PR próprio (AGENTS.md e CLAUDE.md).
-- **C.** De 12 para 8 nós. Cada nó gasta ~3,2 min fora dos testes (~1,9 min depois do corte do Vite). Economia: ~7.800
-  min com o setup de hoje, ~4.700 depois do corte do Vite. No relógio, o passo de teste de cada nó vai de ~9,8 para
-  ~14,6 min (+~5 min por rodada; a medição de 21/10 deu +3 min com a suíte de 69 min, hoje ela soma ~117).
+## Decisões
+
+- **A. RSpec do PR escopado: arquivado.** Com as travas pedidas (config, db, lib, enterprise, views, Gemfile e
+  spec/support rodam tudo; citação em initializer, view, override do Enterprise ou classe base roda tudo), a simulação
+  nos 531 PRs acrescentou só 9 rodadas às que a regra de tela da main (#3381) já pega: ~1.400 min (~1%).
+- **B. Um push por rodada e main na branch só com conflito:** #3434. Até −10.900 min, mais parte dos cancelados.
+- **C. 8 nós em vez de 12: não.** Economia de ~4.700 min depois do corte do Vite, com +~5 min por rodada no relógio.
+  Reavaliar na medição de uma semana depois.
+- **Specs lentas:** #3436 (a suíte foi de ~69 para ~117 min de exemplos desde 21/10).
+
+Conta de chegada a cada 14 dias: este PR ~−13.100; #3434 até ~−10.900; fila sem bypass até ~+11.800. Saldo de ~−1.300
+a ~−12.200, mais o que cair dos cancelados.
+
+Risco aceito: os nós restauram o cache do Vite com `fail-on-cache-miss` depois de o job `vite-test` só consultar a
+chave. Se o GitHub apagar a entrada entre um e outro (ou antes de um re-run), o nó falha e precisa de uma rodada nova.
 
 Fora daqui: o `edited` do `Guia - trava` (economia de ~1% e risco de um "pulado" verde substituir um vermelho no
 check obrigatório) e o passo "Desligar a blue" do deploy (produção).
