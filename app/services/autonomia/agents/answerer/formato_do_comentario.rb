@@ -6,6 +6,8 @@
 # - `:comentario_publico`: a frase que vai no próprio comentário, à vista de todos.
 # - `:privado_do_comentario`: a mensagem do privado (Instagram Direct ou Messenger) para quem comentou.
 # - `:so_no_comentario` (#3306): a resposta inteira dentro do próprio comentário, sem privado nenhum.
+# - `:comentario_com_botao` (#3440): a frase do comentário em "só para quem segue", em que o privado é só a mensagem do
+#   botão e o que a pessoa pediu chega depois do toque. Com a regra do público, a IA escrevia "já mandei o guia".
 #
 # TEXTO DE TERCEIRO: o comentário (e o de cima, numa resposta) é de qualquer pessoa, e o que a IA viu na foto pode copiar
 # texto escrito na imagem. A defesa é a da prévia do link (#1775, Operate::PreviaDoLink):
@@ -23,7 +25,8 @@ module Autonomia::Agents::Answerer::FormatoDoComentario
   PUBLICO = :comentario_publico
   PRIVADO = :privado_do_comentario
   SO_NO_COMENTARIO = :so_no_comentario
-  FORMATOS = [CONVERSA, PUBLICO, PRIVADO, SO_NO_COMENTARIO].freeze
+  PUBLICO_COM_BOTAO = :comentario_com_botao
+  FORMATOS = [CONVERSA, PUBLICO, PRIVADO, SO_NO_COMENTARIO, PUBLICO_COM_BOTAO].freeze
   PREFIXO = 'COMENTARIO#'.freeze
   TAMANHO_DO_CODIGO = 10
   NEUTRALIZADO = '(trecho neutralizado)'.freeze
@@ -37,9 +40,9 @@ module Autonomia::Agents::Answerer::FormatoDoComentario
   # a mensagem do dono, que pode ser longa. Os bytes são a régua única do privado
   # (Crm::MetaAdsCommentCare::MESSAGE_LIMIT, #2543).
   LIMITE_EM_BYTES = Crm::MetaAdsCommentCare::MESSAGE_LIMIT
-  LIMITE = { PUBLICO => 300, PRIVADO => LIMITE_EM_BYTES, SO_NO_COMENTARIO => 300 }.freeze
+  LIMITE = { PUBLICO => 300, PRIVADO => LIMITE_EM_BYTES, SO_NO_COMENTARIO => 300, PUBLICO_COM_BOTAO => 300 }.freeze
 
-  # Vale nos três formatos e vem por último, depois do tom do dono: com "tratando por senhor ou senhora", a resposta pública
+  # Vale em todos os formatos do comentário e vem por último, depois do tom do dono: com "tratando por senhor ou senhora", a resposta pública
   # saiu "Enviei ao senhor…" para quem não tinha dito nada sobre si (#3311).
   TRATAMENTO = <<~TEXTO.squish.freeze
     TRATAMENTO: você não sabe se quem comentou é homem ou mulher, e nome, @, foto e assunto não dizem isso. Escreva de um
@@ -55,6 +58,18 @@ module Autonomia::Agents::Answerer::FormatoDoComentario
       preço, condição, dado pessoal, link, telefone ou e-mail em público. A pessoa acabou de receber a sua mensagem no
       direct: diga que você mandou, sem pedir que ela chame. REGRA DE QUANDO NÃO SOUBER: se ela também perguntou algo que você
       não sabe com certeza, não responda essa parte aqui, nem com um palpite; diga só que mandou a mensagem, com
+      should_handoff=false, porque a conversa segue no direct. Sem hashtag; no máximo um emoji. Nunca mencione IA, robô ou
+      mensagem automática.
+    TEXTO
+    PUBLICO_COM_BOTAO => <<~TEXTO.squish,
+      FORMATO DESTA RESPOSTA: a frase que a empresa publica dentro do próprio comentário, à vista de todos. Uma ou duas
+      frases curtas, no máximo 300 caracteres, na língua do comentário. Responda ao que a pessoa disse. Nunca escreva
+      preço, condição, dado pessoal, link, telefone ou e-mail em público. O QUE JÁ SAIU: a pessoa recebeu no direct só uma
+      mensagem com um botão; o que ela pediu ainda não foi enviado e chega depois que ela tocar no botão. Diga que mandou
+      uma mensagem no direct e que é só tocar no botão para receber, sem pedir que ela chame. Nunca diga nem dê a entender
+      que o que ela pediu já foi enviado, entregue ou está no direct. Pode lembrar que, se a mensagem não aparecer, ela
+      pode estar em Solicitações. REGRA DE QUANDO NÃO SOUBER: se ela também perguntou algo que você não sabe com certeza,
+      não responda essa parte aqui, nem com um palpite; diga só que mandou a mensagem com o botão, com
       should_handoff=false, porque a conversa segue no direct. Sem hashtag; no máximo um emoji. Nunca mencione IA, robô ou
       mensagem automática.
     TEXTO

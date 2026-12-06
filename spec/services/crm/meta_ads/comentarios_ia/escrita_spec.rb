@@ -54,8 +54,9 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Escrita do
       na_porta(agente(name: 'Do Instagram'), instagram)
 
       expect(escrita(instagram).textos('private', comentario: 'Quero!')).to eq(publico: 'Te mandei no direct!', material: [])
-      expect(chamadas.sole[:formato]).to eq(formato::PUBLICO)
+      expect(chamadas.sole[:formato]).to eq(formato::PUBLICO_COM_BOTAO)
       expect(escrita.textos('private', comentario: 'Quero!')).to include(:privado, :publico)
+      expect(chamadas.last[:formato]).to eq(formato::PUBLICO)
     end
 
     it 'escreve no formato pedido, sem ferramenta nem busca, com o comentário como dado de terceiro', :aggregate_failures do

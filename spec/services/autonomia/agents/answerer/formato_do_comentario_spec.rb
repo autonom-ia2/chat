@@ -34,10 +34,22 @@ RSpec.describe Autonomia::Agents::Answerer::FormatoDoComentario do
     expect(privado).to include('REGRA DE QUANDO NÃO SOUBER', 'should_handoff=true', 'única exceção')
   end
 
-  it 'nos três formatos do comentário, não supõe o gênero de quem comentou (#3311)' do
-    regras = %i[comentario_publico privado_do_comentario so_no_comentario].map { |formato| described_class.regra(formato) }
+  it 'em todos os formatos do comentário, não supõe o gênero de quem comentou (#3311)' do
+    regras = %i[comentario_publico privado_do_comentario so_no_comentario comentario_com_botao].map { |formato| described_class.regra(formato) }
 
     expect(regras).to all(end_with(described_class::TRATAMENTO))
+  end
+
+  # #3440: em "só para quem segue", o privado é só o botão. A regra do público dizia que a pessoa já tinha recebido a
+  # mensagem, e a IA escreveu "já mandei o guia no direct".
+  it 'a frase do caminho do botão diz que o que a pessoa pediu chega depois do toque', :aggregate_failures do
+    regra = described_class.regra(:comentario_com_botao)
+
+    expect(described_class.comentario?(:comentario_com_botao)).to be(true)
+    expect(regra).to include('300 caracteres', 'só uma mensagem com um botão', 'ainda não foi enviado', 'tocar no botão')
+    expect(regra).to include('REGRA DE QUANDO NÃO SOUBER', 'should_handoff=false')
+    expect(regra).not_to include('acabou de receber')
+    expect(described_class.publicavel('a' * 301, :comentario_com_botao, codigo)).to be_nil
   end
 
   describe '.linha' do
