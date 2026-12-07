@@ -526,5 +526,19 @@ describe('FaixaDoWhatsapp (#1941)', () => {
       expect(wrapper.text()).toContain(`${BLOQUEIO}.NOSSO_LADO.TITULO`);
       expect(wrapper.find('button').exists()).toBe(false);
     });
+
+    it('caixa esperando o IP: faixa amarela, o que fazer até lá, sem botão', async () => {
+      responde('preparing');
+      const wrapper = montar();
+      await flushPromises();
+
+      const preparando = wrapper.find('[data-faixa="whatsapp-preparando"]');
+      expect(preparando.exists()).toBe(true);
+      expect(preparando.text()).toContain(
+        'CONVERSA_CANAL.WHATSAPP_PREPARANDO.TITULO'
+      );
+      expect(preparando.text()).toContain(`${BLOQUEIO}.NOSSO_LADO.CELULAR`);
+      expect(wrapper.find('button').exists()).toBe(false);
+    });
   });
 });

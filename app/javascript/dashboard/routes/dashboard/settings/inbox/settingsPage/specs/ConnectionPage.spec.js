@@ -1284,5 +1284,22 @@ describe('ConnectionPage (WhatsApp via QR)', () => {
       expect(wrapper.findAll('button')).toHaveLength(0);
       expect(wrapper.find('img').exists()).toBe(false);
     });
+
+    // #3451: a caixa existe e a conexão espera o IP próprio do número.
+    it('preparando a conexão: explica, sem botão nem QR Code', async () => {
+      connectionReturns({ status: 'preparing', phone: null, qr: null });
+      const wrapper = mountPage({ inbox: CAIXA });
+      await flushPromises();
+
+      expect(wrapper.find('[data-conexao="preparando"]').exists()).toBe(true);
+      expect(wrapper.text()).toContain(
+        'INBOX_MGMT.WAHA_CONNECTION.WAITING_IP.TITLE'
+      );
+      expect(wrapper.text()).toContain(
+        'INBOX_MGMT.WAHA_CONNECTION.WAITING_IP.TEAM'
+      );
+      expect(wrapper.findAll('button')).toHaveLength(0);
+      expect(wrapper.find('img').exists()).toBe(false);
+    });
   });
 });

@@ -29,7 +29,7 @@ class Waha::Conexoes::Conferencia
 
     segurar!('muitas caixas caíram juntas') if queda_geral?(caixas)
     segurando = segurando?
-    caixas.each { |inbox| conferir(inbox, segurando) }
+    conferir_todas(segurando)
     Rails.logger.info("[waha][conferencia] caixas=#{caixas.size} na_lista=#{caixas.count { |inbox| sessoes.key?(sessao_da(inbox)) }} " \
                       "conectadas=#{caixas.count { |inbox| conectada?(inbox) }} segurando=#{segurando}")
   end
@@ -96,6 +96,10 @@ class Waha::Conexoes::Conferencia
     # rubocop:enable Rails/SkipsModelValidations
   end
 
+  def conferir_todas(segurando)
+    caixas.each { |inbox| conferir(inbox, segurando) unless esperando_ip?(inbox) }
+  end
+
   # O erro de uma caixa não para as outras.
   def conferir(inbox, segurando)
     conexao = inbox.waha_conexao_aberta || Waha::Conexao.aberta_da(inbox)
@@ -115,6 +119,14 @@ class Waha::Conexoes::Conferencia
     Waha::Conexoes::Aviso.new(conexao).enviar_se_for_hora! unless segurando
   rescue StandardError => e
     Rails.logger.error("[waha][conferencia] falhou inbox=#{inbox.id}: #{e.class}")
+  end
+
+  # #3451: a sessão parada de propósito, esperando o IP da Webshare (WhatsappProxy::Hold), não é queda nem recebe lembrete: a
+  # tela diz que não há o que fazer no painel. A queda que já estava aberta fecha quando a sessão voltar. Só a STOPPED, a mesma
+  # regra da tela (ConectorDaCaixa#preparing?): atribuição pendente com o celular desvinculado (SCAN_QR_CODE, FAILED) ou
+  # sessão que sumiu do motor é queda de verdade, e só a pessoa resolve.
+  def esperando_ip?(inbox)
+    sessoes[sessao_da(inbox)].to_h['status'] == 'STOPPED' && WhatsappProxy::Hold.held?(sessao_da(inbox))
   end
 
   def numero_trocado!(inbox)

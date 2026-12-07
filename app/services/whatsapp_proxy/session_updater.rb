@@ -4,7 +4,8 @@
 #   (até ~3 min) com o MESMO número conectado (me.id, não o nome da sessão: números antigos sem o 9 diferem), a mesma
 #   quantidade de apps e o proxy gravado. Falhou: regrava a configuração anterior e devolve :rolled_back; se nem a volta
 #   der certo, :rollback_failed (o motor ficou com o proxy novo; alerta urgente `volta_falhou`).
-# Sessão pedindo QR (aparelho desvinculado) ou parada (STOPPED, desligada de propósito) nunca é tocada: :refused.
+# Sessão pedindo QR (aparelho desvinculado) ou parada (STOPPED, desligada de propósito) nunca é tocada: :refused. A exceção
+# é a caixa parada esperando IP (`start_stopped`, #3451): grava o proxy, confere e só então liga.
 # Sessão que JÁ estava fora de WORKING (STARTING/FAILED, IP morto): sucesso = PUT aceito e proxy gravado conferido no
 # GET; não exige voltar a WORKING e nunca faz volta (voltar para o IP morto não ajuda). Falhou: :failed.
 # A configuração nova é a do motor com só o bloco `proxy` trocado (o motor guarda só as chaves que conhece).
@@ -27,12 +28,19 @@ class WhatsappProxy::SessionUpdater
 
   # :applied quando o motor confirmou a troca; :rolled_back quando voltou à configuração anterior; :rollback_failed
   # quando nem a volta foi aceita; :refused quando a sessão não pode ser tocada; :failed (sessão que já estava fora)
-  # quando o proxy não foi gravado.
-  def apply!(session_name, proxy, before: nil)
+  # quando o proxy não foi gravado; :not_started quando a caixa esperando IP não ligou.
+  def apply!(session_name, proxy, before: nil, start_stopped: false)
     before ||= @client.get_session(session_name, timeout: READ_TIMEOUT)
+    return start_held(session_name, proxy, before) if start_stopped && before['status'].to_s == 'STOPPED'
     return refuse(session_name, before['status']) if UNTOUCHABLE.include?(before['status'].to_s)
     return repair_off_session(session_name, proxy, before) unless before['status'] == WORKING
 
+    apply_working!(session_name, proxy, before)
+  end
+
+  private
+
+  def apply_working!(session_name, proxy, before)
     snapshot = { config: before['config'].to_h.deep_dup, me: me_id(before), apps: Array(@client.list_apps(session_name)).size }
     @client.update_session(session_name, config: snapshot[:config].merge('proxy' => proxy.to_session_config.stringify_keys))
     verify!(session_name, proxy, snapshot)
@@ -43,7 +51,17 @@ class WhatsappProxy::SessionUpdater
     rollback!(session_name, snapshot, e)
   end
 
-  private
+  # Sem o proxy conferido no motor, ou sem o motor aceitar ligar, devolve :not_started: a atribuição volta a pendente (a caixa
+  # continua esperando, segura) e a reconciliação tenta de novo, com recuo.
+  def start_held(session_name, proxy, before)
+    return :not_started unless repair_off_session(session_name, proxy, before) == :applied
+
+    @client.start_session(session_name, proxy_conferido: true)
+    :applied
+  rescue Waha::Client::Error => e
+    Rails.logger.warn("[whatsapp_proxy] session=#{session_name} (esperando IP): não ligou depois do proxy (#{e.class})")
+    :not_started
+  end
 
   def repair_off_session(session_name, proxy, before)
     config = before['config'].to_h.deep_dup.merge('proxy' => proxy.to_session_config.stringify_keys)

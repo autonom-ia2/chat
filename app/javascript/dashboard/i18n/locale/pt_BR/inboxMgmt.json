@@ -922,6 +922,11 @@
     "WAHA_CONNECTION": {
       "HINT": "Leia pelo próprio WhatsApp, não pela câmera do celular.",
       "TIME_LEFT": "Tempo para ler: cerca de {time}",
+      "WAITING_IP": {
+        "TITLE": "Estamos preparando o seu WhatsApp",
+        "HELP": "Sua caixa já foi criada. Agora estamos deixando a conexão deste número pronta. Aqui no painel você não precisa fazer nada.",
+        "TEAM": "Nossa equipe já foi avisada. Quando ficar pronto, esta tela muda sozinha e avisamos nas conversas desta caixa."
+      },
       "PREPARING": "Preparando o código…",
       "EXPIRED_TITLE": "O QR Code expirou",
       "DISCONNECTED_TITLE": "WhatsApp desconectado",
@@ -934,11 +939,17 @@
         "CHECKING": "Verificando",
         "CODE": "Esperando o código",
         "BANNED": "Bloqueado pelo WhatsApp",
-        "PAUSED": "Em conserto"
+        "PAUSED": "Em conserto",
+        "WAITING_IP": "Preparando"
       }
     },
     "WHATSAPP_HYBRID": {
       "TITLE": "WhatsApp API neste número",
+      "WAITING_IP": {
+        "TITLE": "Estamos preparando o seu WhatsApp API",
+        "HELP": "Estamos deixando a conexão deste número pronta. Quando ficar pronta, esta tela muda sozinha. Se aparecer um QR Code, é só ler com o WhatsApp Business deste número.",
+        "TEAM": "Nossa equipe já foi avisada e está cuidando disso. Pode sair desta tela. Quando voltar, se aparecer \"O QR Code expirou\", toque em Gerar novo QR Code com o celular na mão."
+      },
       "CONNECT": "Conectar WhatsApp API",
       "SCAN_TITLE": "Leia o QR Code com o WhatsApp Business desta caixa",
       "QR_ALT": "QR Code para conectar o WhatsApp API",
@@ -980,7 +991,8 @@
         "REMOVED": "Desconectado pelo WhatsApp",
         "DISCONNECTED": "Desconectado",
         "PAUSED": "Pausado",
-        "EXPIRED": "QR Code expirado"
+        "EXPIRED": "QR Code expirado",
+        "WAITING_IP": "Preparando"
       },
       "RISK": {
         "TITLE": "Antes de ligar",
@@ -1085,7 +1097,8 @@
         "CANCEL": "Cancelar",
         "PAUSED_TITLE": "WhatsApp API pausado",
         "PAUSED_HELP": "Tudo está saindo pela API oficial. Fora de 24 h, só mensagem aprovada. O celular continua conectado.",
-        "RESUME": "Retomar"
+        "RESUME": "Retomar",
+        "PAUSED_PREPARING": "Quando você retomar, ainda vamos terminar de preparar a conexão deste número. Pode levar um tempo, e esta tela avisa quando ficar pronto."
       },
       "CONNECT_ORDER": {
         "TITLE": "Siga esta ordem",
@@ -1123,6 +1136,15 @@
         "TITLE": "Desconectar o WhatsApp API?",
         "TEXT": "O celular sai desta caixa. Para ligar de novo, vai precisar ler um novo QR Code. Para parar só por um tempo, use Pausar.",
         "CONFIRM": "Desconectar"
+      },
+      "GIVE_UP": {
+        "LABEL": "Desistir do WhatsApp API",
+        "CONFIRM": {
+          "TITLE": "Desistir do WhatsApp API?",
+          "TEXT": "Vamos parar de preparar a conexão deste número. Suas conversas continuam chegando pela caixa oficial. Se mudar de ideia, é só tocar em Conectar WhatsApp API.",
+          "CONFIRM": "Desistir"
+        },
+        "DONE": "Pronto. Paramos de preparar o WhatsApp API. Suas conversas continuam pela caixa oficial."
       }
     },
     "TABS": {

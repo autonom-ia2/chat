@@ -24,6 +24,8 @@ export const statusKeyFor = (data = {}) => {
   if (data.status === 'not_connected') return 'NOT_CONNECTED';
   if (data.paused) return 'PAUSED';
   if (data.connected) return 'CONNECTED';
+  // #3451: a sessão espera o IP próprio do número para ligar.
+  if (data.preparing) return 'WAITING_IP';
   // QR vencido (falhou sem nunca ter conectado): o selo diz o mesmo que o título, "expirado".
   if (data.status === 'failed') return data.phone ? 'REMOVED' : 'EXPIRED';
   if (data.status === 'disconnected') return 'DISCONNECTED';
@@ -38,6 +40,7 @@ export const phaseFor = (data = {}) => {
   }
   if (data.paused) return 'paused';
   if (data.connected) return data.same_number ? 'connected' : 'wrong_number';
+  if (data.preparing) return 'preparing';
   if (['failed', 'disconnected'].includes(status)) return 'stopped';
   return 'pairing';
 };
@@ -48,6 +51,7 @@ export const phaseFor = (data = {}) => {
 export const STATUS_VISUALS = {
   NOT_CONNECTED: { icon: 'i-lucide-circle-dashed', tone: 'text-[#475569]' },
   AWAITING: { icon: 'i-lucide-clock-3', tone: 'text-[#B45309]' },
+  WAITING_IP: { icon: 'i-lucide-clock-3', tone: 'text-[#B45309]' },
   CONNECTED: { icon: 'i-lucide-circle-check', tone: 'text-[#0F766E]' },
   PAUSED: { icon: 'i-lucide-circle-pause', tone: 'text-[#475569]' },
   DISCONNECTED: { icon: 'i-lucide-unplug', tone: 'text-[#475569]' },

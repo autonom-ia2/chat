@@ -56,6 +56,21 @@ RSpec.describe 'WhatsApp Híbrido connections API', type: :request do
     expect(response.parsed_body).to include('connected' => true, 'same_number' => true, 'risk_accepted' => false, 'routing_active' => false)
   end
 
+  # #3451: sem IP livre no plano, a sessão nasce parada e a aba diz que está preparando.
+  it 'says it is preparing when the new session waits for an IP' do
+    allow(client).to receive(:get_session).and_return({}, { 'status' => 'STOPPED' })
+    allow(client).to receive(:create_session)
+    assigner = instance_double(WhatsappProxy::Assigner, for: nil, release!: nil, enabled?: true)
+    allow(assigner).to receive(:mark_pending!) do |session|
+      WhatsappProxy::Assignment.create!(session_name: session, account_id: account.id, pool: 'isp', assigned_at: Time.current)
+    end
+    allow(WhatsappProxy::Assigner).to receive(:new).and_return(assigner)
+
+    with_modified_env(WHATSAPP_PROXY_ENABLED: 'true') { post "#{base}/connect", headers: admin.create_new_auth_token, as: :json }
+
+    expect(response.parsed_body).to include('connected' => false, 'preparing' => true)
+  end
+
   # #3407: o celular certo não pode aparecer como "outro celular".
   { 'sem o nono dígito' => '551199993846@c.us', 'com o aparelho depois do número' => '5511999993846:12@c.us' }.each do |caso, id|
     it "o mesmo celular, #{caso}, é o número da caixa" do

@@ -96,4 +96,33 @@ RSpec.describe WhatsappProxy::SessionUpdater do
 
     expect(updater.apply!('5511999999999', proxy)).to eq(:rolled_back)
   end
+
+  describe 'inbox waiting for an IP (start_stopped, #3451)' do
+    let(:stopped) { before.merge('status' => 'STOPPED', 'config' => old_config.except('proxy')) }
+
+    before { allow(client).to receive(:start_session) }
+
+    it 'writes the proxy, checks it and only then starts the session' do
+      allow(client).to receive(:get_session).and_return(stopped, after(status: 'STOPPED'))
+
+      expect(updater.apply!('5511999999999', proxy, start_stopped: true)).to eq(:applied)
+      expect(client).to have_received(:update_session)
+        .with('5511999999999', config: hash_including('proxy' => hash_including('server' => '10.0.0.2:6000'))).ordered
+      expect(client).to have_received(:start_session).with('5511999999999', proxy_conferido: true).ordered
+    end
+
+    it 'does not start when the engine did not keep the proxy' do
+      allow(client).to receive(:get_session).and_return(stopped, stopped)
+
+      expect(updater.apply!('5511999999999', proxy, start_stopped: true)).to eq(:not_started)
+      expect(client).not_to have_received(:start_session)
+    end
+
+    it 'answers not_started when the engine refuses to start' do
+      allow(client).to receive(:get_session).and_return(stopped, after(status: 'STOPPED'))
+      allow(client).to receive(:start_session).and_raise(Waha::Client::Error.new('boom', status: 500))
+
+      expect(updater.apply!('5511999999999', proxy, start_stopped: true)).to eq(:not_started)
+    end
+  end
 end

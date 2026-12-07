@@ -450,7 +450,7 @@ RSpec.describe Waha::InboxProvisioner do
 
     context 'with a Webshare proxy (#1516)' do
       let(:proxy) { webshare_proxy(id: 9, address: '10.0.0.9') }
-      let(:assigner) { instance_double(WhatsappProxy::Assigner, for: proxy, mark_applied!: 1, release!: 1, mark_pending!: nil) }
+      let(:assigner) { instance_double(WhatsappProxy::Assigner, for: proxy, mark_applied!: 1, release!: 1, mark_pending!: nil, enabled?: true) }
 
       def provision
         described_class.new(account: account, phone: '5511999999999', api_access_token: 'account-token',
@@ -468,14 +468,36 @@ RSpec.describe Waha::InboxProvisioner do
         expect(assigner).to have_received(:mark_applied!).with('5511999999999', proxy)
       end
 
-      it 'creates the session without proxy when none is available' do
+      it 'records the wait for an IP before creating the session without proxy (#3451)' do
         allow(assigner).to receive(:for).and_return(nil)
 
         provision
 
+        expect(assigner).to have_received(:mark_pending!).with('5511999999999').ordered
         expect(client).to have_received(:create_session)
-          .with('5511999999999', start: true, apps: anything, config: { ignore: hash_including(groups: true) })
-        expect(assigner).to have_received(:mark_pending!).with('5511999999999')
+          .with('5511999999999', start: true, apps: anything, config: { ignore: hash_including(groups: true) }).ordered
+      end
+
+      it 'keeps the inbox and creates the session stopped when the plan has no free IP (real engine client, #3451)' do
+        real_client = Waha::Client.new(config: class_double(Waha::Config, api_url: 'https://waha.example', api_key: 'k'))
+        json = { 'Content-Type' => 'application/json' }
+        stub_request(:get, 'https://waha.example/api/sessions/5511999999999').to_return(status: 404)
+        create = stub_request(:post, 'https://waha.example/api/sessions')
+                 .with { |http| JSON.parse(http.body)['start'] == false && JSON.parse(http.body)['config'].exclude?('proxy') }
+                 .to_return(status: 201, headers: json, body: { name: '5511999999999' }.to_json)
+        start = stub_request(:post, 'https://waha.example/api/sessions/5511999999999/start')
+        real = WhatsappProxy::Assigner.new(engine: instance_double(Waha::Client, list_sessions: []),
+                                           pools: { isp: fake_pool('isp', []), datacenter: fake_pool('datacenter', []) })
+
+        result = with_modified_env(WHATSAPP_PROXY_ENABLED: 'true', WEBSHARE_API_KEY: 'k') do
+          described_class.new(account: account, phone: '5511999999999', api_access_token: 'account-token',
+                              client: real_client, config: config, proxy_assigner: real).perform
+        end
+
+        expect(result.inbox).to be_persisted
+        expect(create).to have_been_requested.once
+        expect(start).not_to have_been_requested
+        expect(WhatsappProxy::Assignment.find_by!(session_name: '5511999999999')).to be_pending
       end
 
       it 'gives the new inbox a datacenter IP through the real Assigner (fake Webshare and engine)' do

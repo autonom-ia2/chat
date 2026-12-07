@@ -10,12 +10,14 @@ export const INTERVALO_DA_CONSULTA = 60 * 1000;
 
 // Só estes pedem ação de quem atende. "connecting" e "unknown" passam sozinhos.
 // #3419: `banned` (o WhatsApp bloqueou o número) e `engine_issue` (problema do nosso lado) têm faixa própria.
+// #3451: `preparing` (a caixa espera o IP próprio do número) também: pode levar horas, e sem faixa a caixa parece pronta.
 export const ESTADOS_COM_FAIXA = [
   'awaiting_scan',
   'failed',
   'disconnected',
   'banned',
   'engine_issue',
+  'preparing',
 ];
 
 // Sem acesso à caixa (ou caixa que não é do conector): a resposta não muda

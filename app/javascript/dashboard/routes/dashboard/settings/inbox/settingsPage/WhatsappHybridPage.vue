@@ -260,10 +260,13 @@ const resume = () =>
     'RESUME'
   );
 
+// #3451: desistir da espera pelo IP diz que deu certo; a tela seguinte só mostra "Não conectado".
 const disconnect = () =>
   run(async () => {
+    const gaveUp = phase.value === 'preparing';
     await WhatsappHybridAPI.disconnect(props.inbox.id);
     await load();
+    if (gaveUp) useAlert(tk('GIVE_UP.DONE'));
   }, 'ERRORS.DISCONNECT');
 
 // Pareando: consulta a cada 3 s. Conectado: a cada 30 s, para a tela mostrar na hora
@@ -284,6 +287,11 @@ onMounted(() => {
     if (phase.value === 'unavailable') {
       const tryNow = waiting || !document.hidden;
       if (tryNow && ticks % HIDDEN_POLL_TICKS === 0) load();
+      return;
+    }
+    // #3451: esperando o IP do número, confere a cada 12 s e mostra o QR Code assim que a conexão ligar.
+    if (phase.value === 'preparing') {
+      if (!document.hidden && ticks % HIDDEN_POLL_TICKS === 0) load();
       return;
     }
     const connectedPoll =
@@ -388,8 +396,39 @@ onBeforeUnmount(() => {
         <WhatsappHybridPaused
           v-else-if="paused"
           :is-busy="isBusy"
+          :preparing="Boolean(state.preparing)"
           @resume="resume"
         />
+        <div
+          v-else-if="phase === 'preparing'"
+          data-hybrid-preparing
+          role="status"
+          class="flex flex-col items-start gap-2"
+        >
+          <span
+            class="size-8 i-lucide-clock-3 text-n-slate-10"
+            aria-hidden="true"
+          />
+          <h2 class="m-0 text-lg font-semibold text-n-slate-12 text-balance">
+            {{ tk('WAITING_IP.TITLE') }}
+          </h2>
+          <p class="mb-0 text-base leading-relaxed text-n-slate-12">
+            {{ tk('WAITING_IP.HELP') }}
+          </p>
+          <p class="mb-0 text-sm text-n-slate-11">
+            {{ tk('WAITING_IP.TEAM') }}
+          </p>
+          <p class="mb-0 text-sm text-n-slate-11">
+            {{ tk('OFFICIAL_KEEPS_WORKING') }}
+          </p>
+          <p class="mb-0 text-sm text-n-slate-11">
+            {{
+              t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.AJUDA_SE_QUISER', {
+                caixa: inbox.name,
+              })
+            }}
+          </p>
+        </div>
         <WhatsappHybridStopped
           v-else-if="phase === 'stopped'"
           :stopped-key="stoppedKey"
@@ -481,7 +520,11 @@ onBeforeUnmount(() => {
             :is-busy="isBusy"
             @confirm="pause"
           />
-          <WhatsappHybridDisconnect :is-busy="isBusy" @confirm="disconnect" />
+          <WhatsappHybridDisconnect
+            :is-busy="isBusy"
+            :give-up="phase === 'preparing'"
+            @confirm="disconnect"
+          />
         </div>
       </section>
     </template>

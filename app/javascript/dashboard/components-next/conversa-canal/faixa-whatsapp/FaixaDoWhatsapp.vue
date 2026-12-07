@@ -31,6 +31,7 @@ const { mostrar, caminho, nomes, estado, bloqueadoAte } = useEstadoDaConexao(
 );
 const bloqueada = computed(() => estado.value === 'banned');
 const nossoLado = computed(() => estado.value === 'engine_issue');
+const preparando = computed(() => estado.value === 'preparing');
 const agora = useAgora();
 const fuso = useFusoDaConta();
 const volta = computed(() =>
@@ -150,6 +151,25 @@ const reconectar = () => router.push(destino.value);
         </p>
         <p class="mb-0 text-n-slate-12">
           {{ t('CONVERSA_CANAL.WHATSAPP_BLOQUEADO.NOSSO_LADO.FAIXA_AJUDA') }}
+        </p>
+        <p class="mb-0 text-n-slate-12">
+          {{ t('CONVERSA_CANAL.WHATSAPP_BLOQUEADO.NOSSO_LADO.CELULAR') }}
+        </p>
+      </div>
+    </Banner>
+  </div>
+  <div
+    v-else-if="mostrar && preparando"
+    class="px-3 pb-2"
+    data-faixa="whatsapp-preparando"
+  >
+    <Banner color="amber">
+      <div class="flex flex-col gap-2 py-1">
+        <p class="mb-0 font-medium text-n-slate-12">
+          {{ t('CONVERSA_CANAL.WHATSAPP_PREPARANDO.TITULO') }}
+        </p>
+        <p class="mb-0 text-n-slate-12">
+          {{ t('CONVERSA_CANAL.WHATSAPP_PREPARANDO.AJUDA') }}
         </p>
         <p class="mb-0 text-n-slate-12">
           {{ t('CONVERSA_CANAL.WHATSAPP_BLOQUEADO.NOSSO_LADO.CELULAR') }}

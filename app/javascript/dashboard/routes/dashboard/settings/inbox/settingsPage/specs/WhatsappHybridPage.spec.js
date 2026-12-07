@@ -265,6 +265,53 @@ describe('WhatsappHybridPage (chat#1487, gold standard)', () => {
     expect(WhatsappHybridAPI.disconnect).toHaveBeenCalledWith(7);
   });
 
+  it('waiting for the IP: no spinner, a way to ask for help, and "give up" with its own truthful confirmation', async () => {
+    WhatsappHybridAPI.show.mockResolvedValue({
+      data: {
+        ...connected,
+        status: 'disconnected',
+        connected: false,
+        preparing: true,
+      },
+    });
+    WhatsappHybridAPI.disconnect.mockResolvedValue({});
+    const wrapper = mountPage();
+    await flushPromises();
+
+    const panel = wrapper.find('[data-hybrid-preparing]');
+    expect(panel.text()).toContain(`${KEY}.WAITING_IP.TITLE`);
+    expect(panel.text()).toContain(
+      'CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.AJUDA_SE_QUISER|Vendas'
+    );
+    expect(panel.find('.animate-spin').exists()).toBe(false);
+    expect(buttonWith(wrapper, `${KEY}.DISCONNECT`)).toBeUndefined();
+
+    await buttonWith(wrapper, `${KEY}.GIVE_UP.LABEL`).trigger('click');
+    expect(wrapper.text()).toContain(`${KEY}.GIVE_UP.CONFIRM.TEXT`);
+    expect(wrapper.text()).not.toContain(`${KEY}.DISCONNECT_CONFIRM.TEXT`);
+
+    const confirm = wrapper
+      .findAll('[data-test="dialog-confirm"]')
+      .find(button => button.text() === `${KEY}.GIVE_UP.CONFIRM.CONFIRM`);
+    await confirm.trigger('click');
+    await flushPromises();
+
+    expect(WhatsappHybridAPI.disconnect).toHaveBeenCalledWith(7);
+    expect(useAlert).toHaveBeenCalledWith(`${KEY}.GIVE_UP.DONE`);
+  });
+
+  it('paused while waiting for the IP: warns that Resume still leads to a wait', async () => {
+    WhatsappHybridAPI.show.mockResolvedValue({
+      data: { ...pausedState, preparing: true },
+    });
+    const wrapper = mountPage();
+    await flushPromises();
+
+    expect(wrapper.find('[data-paused-preparing]').text()).toBe(
+      `${KEY}.PAUSE.PAUSED_PREPARING`
+    );
+  });
+
   it('keeps one main action for a stopped connection: a new QR code', async () => {
     WhatsappHybridAPI.show.mockResolvedValue({
       data: { ...connected, status: 'failed', connected: false },
