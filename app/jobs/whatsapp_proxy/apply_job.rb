@@ -3,6 +3,7 @@
 # - Um por sessão de cada vez (WhatsappProxy::SessionLock: token único, compare-and-delete; a rake de migrar usa a
 #   mesma trava).
 # - Atribuição em recuo (troca desfeita há pouco): sai sem fazer nada — inclusive um job repetido que já estava na fila.
+# - Atribuição pendente com a sessão parada (caixa esperando IP, #3451): grava o proxy e liga a sessão.
 # - Antes do PUT confere o motor: proxy (host:porta) e credencial já iguais → só registra, sem PUT e sem zerar o recuo.
 # - Troca desfeita: a atribuição volta inteira ao estado anterior (ou pendente) e entra em recuo (10 min a 24 h);
 #   alerta `troca_desfeita` na primeira falha e no recuo máximo. Volta que falhou (alerta `volta_falhou` já saiu): o
@@ -17,7 +18,10 @@ class WhatsappProxy::ApplyJob < ApplicationJob
   private
 
   def apply(session_name)
-    return if WhatsappProxy::Assignment.find_by(session_name: session_name)&.in_backoff?
+    assignment = WhatsappProxy::Assignment.find_by(session_name: session_name)
+    return if assignment&.in_backoff?
+
+    held = held?(assignment)
 
     assigner = WhatsappProxy::Assigner.new
     proxy = assigner.for(session_name)
@@ -28,7 +32,7 @@ class WhatsappProxy::ApplyJob < ApplicationJob
     return assigner.mark_confirmed!(session_name, proxy) if already_applied?(remote, proxy)
 
     remember_engine_state(assigner, session_name, remote)
-    outcome = WhatsappProxy::SessionUpdater.new(client: client).apply!(session_name, proxy, before: remote)
+    outcome = WhatsappProxy::SessionUpdater.new(client: client).apply!(session_name, proxy, before: remote, start_stopped: held)
     record_outcome(assigner, session_name, proxy, outcome, client)
   rescue Waha::Client::NotFound
     Rails.logger.warn("[whatsapp_proxy] session=#{session_name} não existe no motor: atribuição liberada")
@@ -36,6 +40,11 @@ class WhatsappProxy::ApplyJob < ApplicationJob
   rescue Waha::Client::Error => e
     Rails.logger.warn("[whatsapp_proxy] troca de proxy falhou session=#{session_name}: #{e.class}")
     record_failure(session_name, &:apply_failed!)
+  end
+
+  # Caixa esperando IP (WhatsappProxy::Hold, #3451): com o proxy gravado, a sessão parada liga. Híbrido pausado fica parado.
+  def held?(assignment)
+    assignment.present? && assignment.pending? && !WhatsappProxy::Hold.paused?(assignment.session_name)
   end
 
   def record_outcome(assigner, session_name, proxy, outcome, client)
@@ -48,6 +57,7 @@ class WhatsappProxy::ApplyJob < ApplicationJob
       server, digest = WhatsappProxy::EngineProxy.read(client, session_name)
       record_failure(session_name) { |assignment| assignment.rollback_failed!(engine_server: server, engine_digest: digest) }
     when :failed then record_failure(session_name, &:apply_failed!)
+    when :not_started then record_failure(session_name, &:revert_failed_apply!)
     when :refused then WhatsappProxy::Assignment.where(session_name: session_name).update_all(apply_scheduled_at: nil) # rubocop:disable Rails/SkipsModelValidations
     end
   end

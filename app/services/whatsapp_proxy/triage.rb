@@ -3,7 +3,8 @@
 # - sessão que o motor não tem, parada (STOPPED, desligada de propósito) ou pedindo QR (aparelho desvinculado) nunca é
 #   tocada; a de QR entra no resumo diário;
 # - em recuo de troca desfeita, espera (fora da conta das vagas da rodada);
-# - pendente (nasceu sem proxy): :pending, só com a sessão WORKING;
+# - pendente (nasceu sem proxy): :pending, só com a sessão WORKING. Parada e pendente é a caixa esperando IP
+#   (WhatsappProxy::Hold, #3451): :pending urgente, ganha o IP e liga (menos o Híbrido pausado);
 # - convergência com o motor (WhatsappProxy::Convergence): o motor é a fonte da verdade — a tabela se ajusta a ele ou
 #   a troca é agendada (:drift);
 # - plano/conta errados (número que trocou de tipo) e credencial trocada: só com a sessão WORKING;
@@ -28,8 +29,15 @@ class WhatsappProxy::Triage
     return if session.nil?
 
     status = session['status'].to_s
+    return held(assignment) if status == 'STOPPED' && assignment.pending?
     return if untouchable?(assignment, status)
 
+    touchable(assignment, session, status)
+  end
+
+  private
+
+  def touchable(assignment, session, status)
     health = health_of(assignment, status)
     return if assignment.in_backoff? || assignment.in_flight?
     return (status == 'WORKING' ? [:pending, false] : nil) if assignment.pending?
@@ -37,7 +45,11 @@ class WhatsappProxy::Triage
     decide(assignment, session, status, health)
   end
 
-  private
+  def held(assignment)
+    return if assignment.in_backoff? || assignment.in_flight? || WhatsappProxy::Hold.paused?(assignment.session_name)
+
+    [:pending, true]
+  end
 
   # Parada (desligada de propósito) ou pedindo QR (aparelho desvinculado): nunca tocada; QR entra no resumo do dia.
   def untouchable?(assignment, status)

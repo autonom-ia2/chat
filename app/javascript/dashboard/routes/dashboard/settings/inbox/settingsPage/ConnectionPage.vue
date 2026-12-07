@@ -108,6 +108,7 @@ const OUT_OF_TROUBLE = [
   'connecting',
   'banned',
   'engine_issue',
+  'preparing',
 ];
 const BUSY = ['reconnect_in_progress', 'rebuild_in_progress'];
 let retryTimer = null;
@@ -199,6 +200,7 @@ const STATUS_META = {
   unknown: { key: 'CHECKING', tone: 'text-n-slate-11 bg-n-alpha-2' },
   banned: { key: 'BANNED', tone: 'text-n-ruby-11 bg-n-ruby-3' },
   engine_issue: { key: 'PAUSED', tone: 'text-n-amber-11 bg-n-amber-3' },
+  preparing: { key: 'WAITING_IP', tone: 'text-n-amber-11 bg-n-amber-3' },
 };
 const statusMeta = computed(() => {
   if (isShowingCode.value && status.value === 'awaiting_scan')
@@ -772,6 +774,27 @@ onBeforeUnmount(() => {
         </p>
         <p class="mb-0 text-sm text-n-slate-11">
           {{ t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.CONVERSAS_CONTINUAM') }}
+        </p>
+      </div>
+
+      <!-- #3451: a caixa já existe, e a conexão espera o IP próprio do número. Nada a fazer: o QR Code aparece aqui sozinho. -->
+      <div
+        v-else-if="status === 'preparing'"
+        role="status"
+        data-conexao="preparando"
+        class="flex flex-col items-center gap-3 px-4 py-8 text-center border rounded-lg border-n-weak"
+      >
+        <span
+          class="i-lucide-loader-circle animate-spin motion-reduce:animate-none size-8 text-n-slate-10"
+        />
+        <p class="mb-0 text-base font-medium text-n-slate-12">
+          {{ tk('WAITING_IP.TITLE') }}
+        </p>
+        <p class="max-w-md mb-0 text-sm text-n-slate-12">
+          {{ tk('WAITING_IP.HELP') }}
+        </p>
+        <p class="max-w-md mb-0 text-sm text-n-slate-11">
+          {{ tk('WAITING_IP.TEAM') }}
         </p>
       </div>
 

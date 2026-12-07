@@ -15,6 +15,14 @@ class Waha::InboxProvisioner::ProxyReservation
     @proxy = @assigner.for(@session)
   end
 
+  # O bloco `proxy` da sessão: o IP novo, ou o que a sessão reaproveitada já tinha. Sem nenhum dos dois (#3451), a espera pelo IP
+  # fica gravada antes de a sessão ser criada, e o motor a cria parada (WhatsappProxy::Hold). Recurso desligado: nada muda.
+  def session_proxy(remote)
+    config = @proxy&.to_session_config || remote&.dig('config', 'proxy')
+    @assigner.mark_pending!(@session) unless config
+    config
+  end
+
   def confirm!
     @proxy ? @assigner.mark_applied!(@session, @proxy) : @assigner.mark_pending!(@session)
   end

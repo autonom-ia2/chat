@@ -286,6 +286,11 @@ onMounted(() => {
       if (tryNow && ticks % HIDDEN_POLL_TICKS === 0) load();
       return;
     }
+    // #3451: esperando o IP do número, confere a cada 12 s e mostra o QR Code assim que a conexão ligar.
+    if (phase.value === 'preparing') {
+      if (!document.hidden && ticks % HIDDEN_POLL_TICKS === 0) load();
+      return;
+    }
     const connectedPoll =
       state.value.connected && ticks % CONNECTED_POLL_TICKS === 0;
     if (connectedPoll && !document.hidden) load();
@@ -390,6 +395,29 @@ onBeforeUnmount(() => {
           :is-busy="isBusy"
           @resume="resume"
         />
+        <div
+          v-else-if="phase === 'preparing'"
+          data-hybrid-preparing
+          role="status"
+          class="flex flex-col items-start gap-2"
+        >
+          <span
+            class="size-8 i-lucide-loader-circle animate-spin motion-reduce:animate-none text-n-slate-10"
+            aria-hidden="true"
+          />
+          <h2 class="m-0 text-lg font-semibold text-n-slate-12 text-balance">
+            {{ tk('WAITING_IP.TITLE') }}
+          </h2>
+          <p class="mb-0 text-base leading-relaxed text-n-slate-12">
+            {{ tk('WAITING_IP.HELP') }}
+          </p>
+          <p class="mb-0 text-sm text-n-slate-11">
+            {{ tk('WAITING_IP.TEAM') }}
+          </p>
+          <p class="mb-0 text-sm text-n-slate-11">
+            {{ tk('OFFICIAL_KEEPS_WORKING') }}
+          </p>
+        </div>
         <WhatsappHybridStopped
           v-else-if="phase === 'stopped'"
           :stopped-key="stoppedKey"

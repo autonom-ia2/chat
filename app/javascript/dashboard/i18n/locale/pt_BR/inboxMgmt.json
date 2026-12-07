@@ -922,6 +922,11 @@
     "WAHA_CONNECTION": {
       "HINT": "Leia pelo próprio WhatsApp, não pela câmera do celular.",
       "TIME_LEFT": "Tempo para ler: cerca de {time}",
+      "WAITING_IP": {
+        "TITLE": "Estamos preparando sua conexão",
+        "HELP": "Sua caixa já está criada. Estamos separando uma conexão só deste número, e o QR Code aparece aqui sozinho assim que ficar pronta.",
+        "TEAM": "Nossa equipe já foi avisada e está cuidando disso. Pode sair desta tela e voltar depois."
+      },
       "PREPARING": "Preparando o código…",
       "EXPIRED_TITLE": "O QR Code expirou",
       "DISCONNECTED_TITLE": "WhatsApp desconectado",
@@ -934,11 +939,17 @@
         "CHECKING": "Verificando",
         "CODE": "Esperando o código",
         "BANNED": "Bloqueado pelo WhatsApp",
-        "PAUSED": "Em conserto"
+        "PAUSED": "Em conserto",
+        "WAITING_IP": "Preparando"
       }
     },
     "WHATSAPP_HYBRID": {
       "TITLE": "WhatsApp API neste número",
+      "WAITING_IP": {
+        "TITLE": "Estamos preparando sua conexão",
+        "HELP": "Estamos separando uma conexão só deste número, e o QR Code aparece aqui sozinho assim que ficar pronta.",
+        "TEAM": "Nossa equipe já foi avisada e está cuidando disso. Pode sair desta tela e voltar depois."
+      },
       "CONNECT": "Conectar WhatsApp API",
       "SCAN_TITLE": "Leia o QR Code com o WhatsApp Business desta caixa",
       "QR_ALT": "QR Code para conectar o WhatsApp API",
@@ -980,7 +991,8 @@
         "REMOVED": "Desconectado pelo WhatsApp",
         "DISCONNECTED": "Desconectado",
         "PAUSED": "Pausado",
-        "EXPIRED": "QR Code expirado"
+        "EXPIRED": "QR Code expirado",
+        "WAITING_IP": "Preparando"
       },
       "RISK": {
         "TITLE": "Antes de ligar",

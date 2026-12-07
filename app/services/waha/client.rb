@@ -27,6 +27,7 @@ module Waha
     LIMITE_DA_TELA = { timeout: 3, max_retries: 0 }.freeze
 
     include Waha::Client::FotoDePerfil
+    prepend Waha::Client::SemIpNaoLiga
 
     def initialize(config: Waha::Config)
       @base = config.api_url

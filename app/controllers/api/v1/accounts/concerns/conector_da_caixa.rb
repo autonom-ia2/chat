@@ -118,11 +118,20 @@ module Api::V1::Accounts::Concerns::ConectorDaCaixa
   end
 
   def connection_status(remote)
+    return 'preparing' if preparing?(remote)
+
     status = self.class::STATUS_MAP.fetch(remote['status'], 'unknown')
     return status if status == 'unknown'
 
     status = status == 'connected' ? 'connecting' : 'disconnected' if connector_off?
     status == 'connecting' && stuck? ? 'disconnected' : status
+  end
+
+  # #3451: a caixa existe, mas a sessão só liga quando houver IP da Webshare (WhatsappProxy::Hold). Sessão que sumiu do motor não
+  # é esta espera: o botão a refaz.
+  def preparing?(remote)
+    remote['status'] == 'STOPPED' && !remote.equal?(NO_SESSION) &&
+      WhatsappProxy::Hold.held?(@inbox.channel.additional_attributes.to_h['session'])
   end
 
   # Ninguém está reconectando, e a caixa está fora por queda confirmada ou com o conector desligado.

@@ -134,6 +134,8 @@ class Api::V1::Accounts::WhatsappHybridConnectionsController < Api::V1::Accounts
       status: connection.status,
       connected: connection.status == 'connected' && !connection.paused?,
       paused: connection.paused?,
+      # #3451: a sessão espera o IP da Webshare para ligar. A aba diz que está preparando, sem botão.
+      preparing: WhatsappProxy::Hold.held?(connection.session_name),
       phone: connection.connected_phone,
       cloud_phone: connection.cloud_phone_digits,
       same_number: connection.same_number?

@@ -173,13 +173,15 @@ class WhatsappHybrid::SessionManager
     connection.status == 'awaiting_scan' || connection.connected_phone.blank?
   end
 
-  # Sessão nova já nasce com o proxy. Se o motor recusar, o número deixa o IP (#1516).
+  # Sessão nova já nasce com o proxy. Sem IP livre, a espera fica gravada antes e a sessão nasce parada (#3451,
+  # WhatsappProxy::Hold). Se o motor recusar, o número deixa o IP ou a espera (#1516).
   def create_remote_session!
     proxy = @proxy_assigner.for(connection.session_name)
+    @proxy_assigner.mark_pending!(connection.session_name) unless proxy
     @client.create_session(connection.session_name, start: true, config: session_config(proxy&.to_session_config))
-    proxy ? @proxy_assigner.mark_applied!(connection.session_name, proxy) : @proxy_assigner.mark_pending!(connection.session_name)
+    @proxy_assigner.mark_applied!(connection.session_name, proxy) if proxy
   rescue Waha::Client::Error
-    @proxy_assigner.release!(connection.session_name) if proxy
+    @proxy_assigner.release!(connection.session_name) if proxy || WhatsappProxy::Hold.held?(connection.session_name)
     raise
   end
 

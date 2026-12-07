@@ -40,14 +40,26 @@ describe WhatsappHybrid::SessionManager do
     expect(assigner).to have_received(:mark_applied!).with(session, proxy)
   end
 
-  it 'creates the session without proxy when none is available' do
+  it 'records the wait for an IP before creating the session without proxy (#3451)' do
     allow(client).to receive(:get_session).and_return({}, {})
     allow(assigner).to receive(:for).and_return(nil)
 
     manager.ensure_session!
 
-    expect(client).to have_received(:create_session).with(session, start: true, config: hash_excluding(:proxy))
-    expect(assigner).to have_received(:mark_pending!).with(session)
+    expect(assigner).to have_received(:mark_pending!).with(session).ordered
+    expect(client).to have_received(:create_session).with(session, start: true, config: hash_excluding(:proxy)).ordered
+  end
+
+  it 'drops the wait for an IP when the engine refuses to create the session (#3451)' do
+    with_modified_env(WHATSAPP_PROXY_ENABLED: 'true') do
+      WhatsappProxy::Assignment.create!(session_name: session, account_id: connection.account_id, pool: 'isp', assigned_at: Time.current)
+      allow(client).to receive(:get_session).and_return({})
+      allow(assigner).to receive(:for).and_return(nil)
+      allow(client).to receive(:create_session).and_raise(Waha::Client::Error, 'boom')
+
+      expect { manager.ensure_session! }.to raise_error(Waha::Client::Error)
+      expect(assigner).to have_received(:release!).with(session)
+    end
   end
 
   it 'frees the IP when the engine refuses to create the session' do
