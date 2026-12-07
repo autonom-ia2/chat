@@ -5,8 +5,8 @@
 #   sessão fora do ar) sai já; o resto sai espaçado (SPACING); número irmão WORKING num IP em quarentena, no máximo 1 por
 #   rodada.
 # - Sem IP livre na fatia (#3451) não é falha do motor: nada de recuo nem de vaga gasta; a troca sai na primeira rodada
-#   com IP livre e, enquanto isso, um alerta urgente por plano (`sem_ip_para_trocar`, 1 por hora) diz quantos números
-#   esperam IP e quantos estão fora do ar.
+#   com IP livre e, enquanto isso, um alerta por plano (`sem_ip_para_trocar`, 1 por hora) diz quantos números esperam IP,
+#   quantos estão fora do ar e quantos estão sem proxy (saindo pelo IP do servidor). Urgente só com algum destes dois.
 # - Instável: WhatsappProxy::UnstableSwap (quarentena só com destino, teto diário, uma por sessão por dia).
 # - Erro de um plano da Webshare não para o outro; erro repetido vira alerta `webshare_indisponivel`.
 # - O status desta rodada é sempre guardado (base da próxima).
@@ -143,19 +143,24 @@ class WhatsappProxy::ReconcileJob < ApplicationJob
   end
 
   def wait_for_ip(assignment, owner)
-    waiting_for_ip << [owner.pool, assignment.session_name]
+    waiting_for_ip << { pool: owner.pool, name: assignment.session_name, without_proxy: assignment.pending? }
     false
   end
 
   # Um alerta por plano com os números que precisam de IP e não acharam. "Fora do ar": o motor não os mostra WORKING.
+  # "Sem proxy": a caixa nasceu sem IP e sai pelo do servidor. Só número em WORKING com proxy (troca desejada, não
+  # urgente) não é urgente.
   def warn_waiting_for_ip
-    waiting_for_ip.group_by(&:first).each do |pool, list|
-      names = list.map(&:last)
+    waiting_for_ip.group_by { |entry| entry[:pool] }.each do |pool, list|
+      names = list.pluck(:name)
       stopped = names.count { |name| sessions_by_name.dig(name, 'status').to_s != 'WORKING' }
+      without_proxy = list.count { |entry| entry[:without_proxy] }
       WhatsappProxy::Alert.notify!('sem_ip_para_trocar', "plano #{pool}: #{names.size} número(s) precisam de IP novo e não há IP " \
-                                                         "livre na fatia desta stack (#{stopped} fora do ar: #{names.join(', ')}). " \
-                                                         'A troca sai sozinha quando houver IP: amplie a fatia ou compre IPs.',
-                                   level: :error, pool: pool, count: names.size, stopped: stopped)
+                                                         "livre na fatia desta stack (#{stopped} fora do ar, #{without_proxy} sem " \
+                                                         "proxy: #{names.join(', ')}). A troca sai sozinha quando houver IP: " \
+                                                         'amplie a fatia ou compre IPs.',
+                                   level: stopped.positive? || without_proxy.positive? ? :error : :warning,
+                                   pool: pool, count: names.size, stopped: stopped, without_proxy: without_proxy)
     end
   end
 

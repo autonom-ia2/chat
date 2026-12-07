@@ -207,13 +207,14 @@ Autonom.ia). Regra decidida em 14/10/2026:
   Fatia vazia = nenhum IP (log de erro). Nunca pega IP fora da fatia.
 - **A fatia segue a troca da Webshare** (#3451). A troca automática do plano substitui o IP que fica sem responder; a
   cada rodada a stack lê a lista de trocas (`/api/v2/proxy/list/replaced/`) e põe o substituto atual no lugar de cada IP
-  da env, também em cadeia. A env vira a lista de partida e não precisa ser editada a cada troca. O substituto é da
+  da env que saiu do plano, também em cadeia (IP que voltou ao plano continua sendo ele; substituto que é IP das consultas
+  grátis ou reservado não entra). A env vira a lista de partida e não precisa ser editada a cada troca. O substituto é da
   stack cuja fatia tinha o IP removido: ao montar a fatia da outra stack à mão, nunca incluir o substituto de um IP
   desta. Só IP que some **sem substituto** vira `ip_da_fatia_sumiu`, com quantos ainda servem, quantos estão livres e
   quantos números estão presos nele (urgente com número preso ou com no máximo 1 IP livre).
 - **Sem IP livre para trocar** não é falha do motor (#3451): o número não entra no recuo nem gasta vaga da rodada, e
-  muda de IP na primeira rodada com IP livre. Enquanto isso, `sem_ip_para_trocar` (urgente, 1 por hora por plano) diz
-  quantos números esperam IP e quantos estão fora do ar.
+  muda de IP na primeira rodada com IP livre. Enquanto isso, `sem_ip_para_trocar` (1 por hora por plano) diz quantos
+  números esperam IP, quantos estão fora do ar e quantos estão sem proxy; urgente quando há algum desses dois.
 - **Número importado** (proxy posto à mão antes do código) só muda de plano ou de conta sozinho com
   `WHATSAPP_PROXY_AUTO_MIGRATE=true`; IP morto ou credencial trocada se corrigem sempre (o número já está quebrado).
 

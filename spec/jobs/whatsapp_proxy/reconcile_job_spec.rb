@@ -178,7 +178,7 @@ RSpec.describe WhatsappProxy::ReconcileJob do
       log = capture_log { described_class.perform_now }
 
       expect(WhatsappProxy::Assignment.last).to have_attributes(pending?: true, apply_failures: 0, last_apply_failed_at: nil)
-      expect(log).to include('sem_ip_para_trocar: plano datacenter: 1 número(s) precisam de IP novo', '0 fora do ar')
+      expect(log).to include('sem_ip_para_trocar: plano datacenter: 1 número(s) precisam de IP novo', '0 fora do ar, 1 sem proxy')
 
       allow(datacenter).to receive(:proxies).and_return([webshare_proxy(id: 2, address: '10.0.0.2')])
       described_class.perform_now
@@ -204,7 +204,7 @@ RSpec.describe WhatsappProxy::ReconcileJob do
       expect(scheduled_sessions.size).to eq(1)
       waiting = WhatsappProxy::Assignment.where.not(session_name: scheduled_sessions).sole
       expect(waiting).to have_attributes(apply_failures: 0, in_backoff?: false)
-      expect(log).to include('sem_ip_para_trocar: plano datacenter: 1 número(s)', '1 fora do ar')
+      expect(log).to include('sem_ip_para_trocar: plano datacenter: 1 número(s)', '1 fora do ar, 0 sem proxy')
     end
   end
 

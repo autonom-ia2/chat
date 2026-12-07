@@ -48,10 +48,10 @@ class Webshare::Client
     results.map { |item| Webshare::Proxy.from_api(item) }
   end
 
-  # As trocas que a Webshare fez neste plano (#3451): { endereço que saiu => endereço que entrou }, da mais antiga para a mais
-  # nova. A troca automática do plano substitui o IP que fica sem responder; a fatia da stack segue o substituto
-  # (WhatsappProxy::Pool#slice). A lista inteira ou erro, como em `proxies`: troca faltando deixaria IP trocado parecendo
-  # sumido, sem substituto.
+  # As trocas que a Webshare fez neste plano (#3451): { endereço que saiu => [endereços que entraram] }, da mais antiga para
+  # a mais nova (o mesmo IP pode sair mais de uma vez, se a Webshare o devolveu ao plano). A troca automática do plano
+  # substitui o IP que fica sem responder; a fatia da stack segue o substituto (WhatsappProxy::Pool#slice). A lista
+  # inteira ou erro, como em `proxies`: troca faltando deixaria IP trocado parecendo sumido, sem substituto.
   def replacements
     raise Error, 'webshare_api_key_missing' unless configured?
 
@@ -74,7 +74,7 @@ class Webshare::Client
 
   def add_replacement(map, item)
     from, to = item.values_at('proxy', 'replaced_with').map { |value| value.to_s.strip }
-    map[from] = to if from.present? && to.present? && from != to
+    (map[from] ||= []) << to if from.present? && to.present? && from != to
   end
 
   def resolve_plan_id

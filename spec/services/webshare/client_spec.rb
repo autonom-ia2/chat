@@ -161,7 +161,7 @@ RSpec.describe Webshare::Client do
       stub_page('https://proxy.webshare.io/api/v2/proxy/list/replaced/?page=2',
                 [replaced(1, '10.0.0.1', '10.9.0.1', '2026-11-11T08:00:00Z')], count: 2)
 
-      expect(client.replacements).to eq('10.0.0.1' => '10.9.0.1', '10.9.0.1' => '10.9.0.2')
+      expect(client.replacements).to eq('10.0.0.1' => ['10.9.0.1'], '10.9.0.1' => ['10.9.0.2'])
     end
 
     it 'never returns a partial list of replacements' do

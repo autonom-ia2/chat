@@ -1040,7 +1040,7 @@ en:
           plano_esgotado: 'WhatsApp proxy: the %{plano} plan has no free Brazilian IP in this stack slice. Inbox %{caixa} (account %{conta}) is running without proxy. Buy more IPs on Webshare or widen the slice.'
           fatia_vazia: 'WhatsApp proxy: the %{plano} slice of this stack is empty, so no number gets a proxy from that plan. Set the slice variable.'
           ip_da_fatia_sumiu: 'WhatsApp proxy: %{n} IP(s) of the %{plano} slice vanished from Webshare with no replacement. %{servem} still work, %{livres} are free, and %{presos} number(s) are stuck on the vanished IPs. Check the slice of this stack.'
-          sem_ip_para_trocar: 'WhatsApp proxy: %{n} number(s) on the %{plano} plan need a new IP and there is no free IP in this stack slice (%{parados} off right now). The change happens by itself as soon as there is an IP: widen the slice or buy IPs on Webshare.'
+          sem_ip_para_trocar: 'WhatsApp proxy: %{n} number(s) on the %{plano} plan need a new IP and there is no free IP in this stack slice (%{parados} off right now, %{sem_proxy} without proxy, going out through the server IP). The change happens by itself as soon as there is an IP: widen the slice or buy IPs on Webshare.'
           troca_desfeita: 'WhatsApp proxy: changing the IP of inbox %{caixa} (account %{conta}) to %{ip} failed (attempt %{n}) and the previous setup was restored. It will try again later, waiting longer each time.'
           volta_falhou: 'WhatsApp proxy: restoring the previous setup of inbox %{caixa} (account %{conta}) failed. Check the session now.'
           sessao_instavel_trocada: 'WhatsApp proxy: inbox %{caixa} (account %{conta}) kept dropping on IP %{ip}. That IP is in quarantine for 24 hours and the number got another one.'
