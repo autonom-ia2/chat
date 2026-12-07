@@ -1,4 +1,6 @@
-# Fonte única do plano. Repositório público: sem nome, número ou conta de cliente.
+# Fonte única da versão pública do plano. Repositório público: sem nome de cliente, pessoa ou empresa,
+# sem telefone, número de conta ou de caixa, ID de conversa, IP, e-mail, domínio ou nome de servidor.
+# Gerar com: python3 docs/3325-conversa-whatsapp-web/fonte/gerar.py
 PROBLEMA = [
     "Uma atendente que usa o painel e o WhatsApp Web todo dia comparou as duas telas em 30/11/2026. Ela mostrou onde o painel ainda obriga a voltar ao celular.",
     "O épico resolve esses pontos na caixa de WhatsApp não oficial (WAHA) sem piorar nada do que já funciona nos outros canais.",
@@ -11,20 +13,25 @@ FORA = [
     "Leitura no celular em caixa só de coexistência. Os avisos que assinamos da Meta não trazem essa leitura.",
     "Recortar, borrar, girar ou colocar emoji na imagem.",
     "Marcar todos (@todos) em grupo.",
-    "Atualizar a versão base do WAHA. Isso segue na #2411.",
+    "Texto da tela de conexão quando o login se perde (#3452) e sugestão de etiqueta atrasada (#3405): decisão de 07/12/2026, no backlog.",
+    "Proxy do WhatsApp (#3448, #3451): conserto em PRs próprios.",
+    "Atualizar a versão base do WAHA dos outros motores. Isso segue no plano próprio de atualização do WAHA.",
 ]
 
 DECISOES = [
     ("Conversa que só existe no período importado", "Entra resolvida. Se a última mensagem é do cliente e ninguém respondeu, entra aberta e não lida.", "Não enche a fila e não esconde cliente sem resposta."),
-    ("Grupos na importação", "Opção \"Incluir grupos\", desligada de início.", "Na caixa medida, quase um terço das mensagens era de grupo."),
+    ("Conversa já resolvida, com cliente sem resposta no período", "Volta aberta e não lida, sem avisar ninguém.", "Senão o cliente continuaria sem resposta."),
+    ("Período da importação", "Até 90 dias. Sem queda registrada, nenhum período vem escolhido. Começa 10 minutos depois da volta.", "O celular precisa de um tempo para entregar as mensagens ao servidor."),
+    ("Grupos na importação", "Opção \"Incluir grupos\", desligada de início. Só aparece em caixa que já recebe grupos.", "Na caixa medida, quase um terço das mensagens era de grupo."),
     ("O que apaga a bolinha de não lida", "Só a leitura feita no celular. WhatsApp Web fica para depois.", "É a mesma regra do WhatsApp Híbrido. Mudar depois é só no painel."),
     ("Aviso de caixa desconectada", "Sino, menu e e-mail. Um aviso por queda e um lembrete após 24 horas.", "Quem só usa o celular não vê o painel. O e-mail chega."),
+    ("Quem reconecta a caixa que caiu", "Qualquer membro da caixa, e só com o mesmo número. Criar caixa e fazer a primeira conexão continua de quem já pode.", "Quem atende é quem está com o celular na mão."),
     ("IA e mensagens automáticas em grupo", "Sempre caladas.", "Uma resposta errada vai para todos do grupo."),
     ("Tocar numa opção da lista recebida", "Preenche a resposta. A pessoa confere e envia.", "A opção vai como texto, e o sistema do outro lado pode não aceitar."),
     ("Desenhar na imagem", "Botão \"Marcar\" no anexo. O editor não abre sozinho ao colar.", "Não atrapalha quem só quer enviar."),
 ]
 
-# n, titulo, issues, tamanho, onde, prioridade_do_dono, problema, entrega, fora, aceite, nao_pode, prova, volta, depende, tecnico
+# n, titulo, issues, tam, onde, tela, problema, entrega, aceite, nao_pode, prova, volta, depende, tecnico
 ETAPAS = [
  dict(n=1, titulo="Reforço do canal entre o painel e o conector", issues=["#3325"], tam="Pequena", onde="Painel", tela="Não",
   problema="A importação da etapa 5 vai usar o canal entre o painel e o conector do WhatsApp. Antes disso, esse canal ganha uma verificação a mais.",
@@ -39,7 +46,7 @@ ETAPAS = [
   prova="Testes automáticos dos caminhos de envio, e envio real numa caixa interna depois do deploy.",
   volta="Reverter o PR. Não há dado gravado.",
   depende="Nada. É a primeira.",
-  tecnico="Arquivo próprio em `app/services/waha/` e initializer próprio. Comparação de texto exata, sem regex. O detalhe e o roteiro de teste ficam fora do repositório público até a etapa estar no ar."),
+  tecnico="Arquivo próprio em `app/services/waha/` e initializer próprio. Comparação de texto exata, sem regex."),
  dict(n=2, titulo="Grupos: automáticos calados e permissão por conta", issues=["#3332", "#3331", "#3337"], tam="Pequena", onde="Painel", tela="Só super admin",
   problema="Receber grupos é uma opção de cada caixa, então caixa nova nasce sem grupos mesmo em conta autorizada. E, com grupos ligados, IA e mensagens automáticas não sabem que estão falando num grupo.",
   entrega="A permissão fica guardada na conta. Em grupo, IA e mensagens automáticas não falam.",
@@ -82,11 +89,13 @@ ETAPAS = [
    "O e-mail, em português, diz qual caixa caiu, desde quando e que as respostas do celular não aparecem no painel.",
    "O menu mostra um sinal na caixa desconectada, e a faixa diz desde quando.",
    "Quem recebeu a caixa por convite consegue reconectar sozinho, inclusive quando a sessão está parada.",
+   "Qualquer membro da caixa reconecta a caixa que já funcionou e caiu. Se o celular lido for de outro número, o servidor desconecta e a tela diz qual é o certo.",
+   "O registro da queda e o aviso no sino dizem quem reconectou.",
   ],
-  nao_pode=["Avisar em reinício do motor, troca de versão ou falha do servidor inteiro.", "Disparar aviso, no dia do lançamento, para caixas que já estavam fora.", "Liberar o QR Code para quem hoje não pode reconectar."],
+  nao_pode=["Avisar em reinício do motor, troca de versão ou falha do servidor inteiro.", "Disparar aviso, no dia do lançamento, para caixas que já estavam fora.", "Mostrar o QR Code a quem não é membro da caixa nem a administra.", "Deixar um membro desconectar uma caixa que está funcionando, ou fazer a primeira conexão de uma caixa nova."],
   prova="Testes de queda, volta, oscilação e servidor fora. Prova real: derrubar e religar uma caixa interna.",
   volta="Desligar a rotina e reverter o PR. O registro de quedas pode ficar.",
-  depende="Alimenta o período da etapa 5. Pode exigir migration para ligar o aviso novo a quem já existe. Combinar antes com a Orquestração Ultra.",
+  depende="Alimenta o período da etapa 5. Pode exigir migration para ligar o aviso novo a quem já existe.",
   tecnico="Rotina em `app/jobs/waha/` e `config/schedule.yml`, `notification.rb`, `ChannelNotificationsMailer`, `ChannelLeaf.vue`, `FaixaDoWhatsapp.vue`, `invite_connections_controller.rb`."),
  dict(n=5, titulo="Trazer as conversas do período desconectado", issues=["#3326"], tam="Grande", onde="Painel e conector", tela="Sim, com prints antes",
   problema="Depois de reconectar, o painel não mostra o que foi conversado enquanto a caixa estava fora. O motor guardou essas mensagens numa caixa real, mas importar do jeito atual as colocaria com a hora de hoje e acionaria robôs e avisos.",
@@ -97,7 +106,7 @@ ETAPAS = [
    "Rodar duas vezes o mesmo período, na mesma caixa, não cria nenhuma mensagem repetida.",
    "Nenhum cliente recebe mensagem por causa da importação.",
    "Nada é acionado: robô, agente de IA, automação, webhook, aviso, SLA, CRM, pesquisa, transcrição de áudio e leitura de mídia por IA.",
-   "Conversa já existente não reabre, não muda de responsável e não sobe na lista como nova.",
+   "Conversa já existente não muda de responsável e não sobe na lista como nova. Só reabre, não lida e em silêncio, a resolvida em que o cliente ficou sem resposta no período.",
    "Conversa que só existe no período entra resolvida, ou aberta e não lida se o cliente ficou sem resposta.",
    "No fim, a tela mostra quantas vieram, quantas já existiam e quantas falharam. Foto ou áudio que não baixou fica identificado.",
    "Se a marca de histórico não for reconhecida, a mensagem é recusada. Ela nunca entra como nova.",
@@ -107,7 +116,7 @@ ETAPAS = [
   nao_pode=["Parar ou atrasar as outras caixas do servidor.", "Resolver conversa que está em atendimento.", "Perder ou calar mensagem que chega ao vivo durante a importação.", "Deixar o painel lento. Roda uma importação por vez em cada instalação."],
   prova="Um teste para cada efeito proibido. Prova real em três passos: caixa interna, um dia numa caixa real e, só depois, o período inteiro. Cada passo compara a contagem do motor com a do painel.",
   volta="Esconder o botão e reverter o PR. O que entrou pode ser removido pelo identificador, com OK próprio.",
-  depende="Etapas 1, 3 e 4 no ar, e a imagem nova da etapa 8. Importar em caixa de cliente é escrita em produção e pede OK próprio a cada caixa.",
+  depende="Etapas 1, 3 e 4 no ar, #3352 e #3359 resolvidas, e a imagem nova da etapa 8. Importar em caixa de cliente é escrita em produção e pede OK próprio a cada caixa.",
   tecnico="Conector: marca de histórico só no caminho da importação (`messages.pull.ts`, `base.ts`). Painel: usa `history_import`, que já existe, e fecha o que ele não cobre: áudio, varredura de mídia do CRM, monitores de conversa, leitura da IA por id, autor do eco, tempo de espera e última atividade. Rolagem em `message_finder.rb`. Aproveita testes do PR #1077, sem reviver o PR. Efeito conhecido: as mensagens importadas contam no volume dos dias antigos nos relatórios."),
  dict(n=6, titulo="Lista recebida com as opções", issues=["#3327"], tam="Média", onde="Painel e conector", tela="Sim, com prints antes",
   problema="Quando outra empresa manda uma lista, o WhatsApp mostra \"Ver opções\". O painel mostra só o texto, e a atendente abre o celular para responder.",
@@ -139,9 +148,9 @@ ETAPAS = [
   volta="Desligar a chave `leitura_no_celular` na conta, ou reverter o PR.",
   depende="Imagem da etapa 8. Leitura de grupo só entra se o teste em aparelho mostrar o recibo.",
   tecnico="Conector: `message.ack.ts`, `message.ack.utils.ts` e os recibos próprios do dono em `session.gows.core.ts`. Painel: arquivo próprio no molde de `played_receipt.rb`, usando `VistaNoCelular`."),
- dict(n=8, titulo="Uma troca só da imagem do WAHA", issues=["#3325"], tam="Operação", onde="Servidores do WAHA", tela="Não",
+ dict(n=8, titulo="Troca da imagem do WAHA com as três mudanças", issues=["#3325"], tam="Operação", onde="Servidores do WAHA", tela="Não",
   problema="As etapas 5, 6 e 7 mudam o conector. Cada troca de imagem reinicia todas as caixas do servidor.",
-  entrega="Uma imagem com as três mudanças, trocada uma vez em cada servidor.",
+  entrega="As mudanças das etapas 5, 6 e 7 no conector, em imagens novas trocadas uma por vez em cada servidor: `c2y-rich-9` (etapa 5), `c2y-rich-10` (etapa 6 e conserto do @bot) e `c2y-rich-11` (motivo da queda).",
   aceite=[
    "O painel das etapas 5, 6 e 7 já está no ar antes da troca.",
    "Todas as caixas que estavam conectadas voltam conectadas, com o mesmo número e sem pedir QR Code.",
@@ -150,11 +159,11 @@ ETAPAS = [
    "Cada função nova declara a própria capacidade, e o painel só a usa quando ela existe.",
    "Nos dois servidores, o serviço volta sozinho depois de qualquer parada.",
   ],
-  nao_pode=["Trocar os dois servidores ao mesmo tempo.", "Juntar a atualização da versão base na mesma troca.", "Trocar em horário de atendimento."],
+  nao_pode=["Trocar os dois servidores ao mesmo tempo.", "Juntar a base nova e as mudanças das etapas 5, 6 e 7 na mesma troca.", "Trocar em horário de atendimento."],
   prova="Contagem de caixas conectadas antes e depois, e o roteiro completo de mensagens (#1733) no primeiro servidor.",
-  volta="Voltar para a imagem `c2y-rich-5`, com o roteiro de volta testado antes da troca.",
-  depende="OK do Rodrigo para cada servidor, pedido pela Orquestração Ultra. Se a etapa 5 atrasar, a troca sai com a 6 e a 7.",
-  tecnico="Patch sobre a base atual 2026.9.2. O nome da versão precisa de um dono só, porque a #2411 também reserva `c2y-rich-6`."),
+  volta="Voltar para a imagem em uso antes da troca, com o roteiro de volta testado antes da troca.",
+  depende="OK do Rodrigo para cada servidor.",
+  tecnico="Patch nosso sobre a base 2026.11.1 do WAHA. A versão nova migra o banco da sessão: a volta é a imagem anterior mais uma cópia fria do volume, decidida em 30 minutos."),
  dict(n=9, titulo="Desenhar na imagem antes de enviar", issues=["#3328"], tam="Média", onde="Painel", tela="Sim, mockup antes do código",
   problema="No WhatsApp Web, a atendente circula e faz seta no print para mostrar onde clicar. No painel, o print só vai como está.",
   entrega="Botão \"Marcar\" no anexo, com caneta, círculo, seta, texto e desfazer.",
@@ -186,6 +195,22 @@ ETAPAS = [
   volta="Reverter o PR.",
   depende="Etapa 2. Mostrar o nome na marcação recebida só entra depois de ver o formato numa mensagem real.",
   tecnico="Sem imagem nova: o conector já lê a marcação. Endpoint próprio de participantes, módulo usado por `outgoing_hints.rb` e componente sobre `CaretAnchoredPicker`."),
+ dict(n=11, titulo="Fixar conversas no topo da lista", issues=["#3363"], tam="Média", onde="Painel", tela="Sim, com prints antes",
+  problema="No WhatsApp Web, a atendente fixa as conversas que mais usa. No painel, elas somem embaixo das mais novas.",
+  entrega="\"Fixar conversa\" no menu. As fixadas ficam no topo da lista, com um alfinete.",
+  aceite=[
+   "Fixar e desafixar em um toque, no computador e no celular.",
+   "As fixadas ficam no topo em qualquer ordenação, mesmo as antigas.",
+   "A fixação é de cada pessoa e continua em outro computador.",
+   "Nenhuma conversa é repetida nem pulada ao rolar.",
+   "Quem perde o acesso à conversa deixa de vê-la.",
+   "Funciona em todos os canais, com teclado, leitor de tela e toque em 390 px.",
+  ],
+  nao_pode=["Mudar a lista de quem não fixou nada.", "Trazer para uma aba ou filtro uma conversa que não é dele.", "Mudar atribuição, status, prazo ou distribuição."],
+  prova="Testes da ordem, da paginação e do acesso. Conferência com duas pessoas na mesma conta.",
+  volta="Reverter o PR. O que foi fixado fica guardado e sem efeito.",
+  depende="Aprovação dos prints pelo Rodrigo. Migration combinada antes do PR.",
+  tecnico="Guardar por pessoa e conversa. A ordem sai do servidor (`ConversationFinder`) e da tela (`sortComparator`), e as duas precisam concordar."),
 ]
 
 ACEITE_REGRAS = [
@@ -227,7 +252,7 @@ REGRESSAO_MATRIZ = [
     ("Mensagem ao vivo chega uma vez, na hora e na ordem", "1, 5, 6, 8"),
     ("Robô, IA e automação respondem em conversa individual como hoje", "1, 2, 5"),
     ("Robô e resposta automática não apagam a bolinha", "5, 7"),
-    ("Conversa resolvida só reabre com mensagem nova de verdade", "5"),
+    ("Conversa resolvida só reabre com mensagem nova de verdade ou, ao trazer o período, se o cliente ficou sem resposta", "5"),
     ("Caixa oficial, híbrida, coexistência, Instagram, e-mail e site não mudam", "Todas"),
     ("Conta não autorizada continua sem grupos", "2, 8"),
     ("Nome escrito por uma pessoa não é trocado", "3, 5"),
@@ -240,105 +265,69 @@ REGRESSAO_MATRIZ = [
     ("@ na nota privada continua marcando a equipe", "10"),
     ("Conversa técnica do conector continua fora da fila e das contagens", "1, 4, 5"),
     ("Caixas voltam conectadas, sem novo QR Code", "8"),
-    ("Cada pessoa só vê e reconecta o que já podia", "4, 5, 10"),
+    ("Cada pessoa só vê as caixas que já via, e só reconecta caixa de que é membro ou que administra", "4, 5, 10"),
 ]
 
-REVISAO_REGRAS = [
-    ("Quem revisa", "Um revisor que não escreveu o código, sem receber a conclusão de quem escreveu. Roda o `/code-review` e lê as regras deste plano. Nas etapas 2 e 5, que tocam o agente de IA, entra também o revisor dos Agentes de IA."),
-    ("Telas", "Nas etapas com tela, o diretor de arte julga prints reais em 1440 e 390 px, no claro e no escuro, antes de a tela ser dada como pronta."),
-    ("O que ele lê", "O diff inteiro, de uma vez, contra os critérios de aceite, a matriz de regressão e os arquivos correspondentes em `enterprise/`."),
-    ("Como aponta", "Cada achado traz arquivo, linha, situação concreta em que falha, gravidade e a classe do erro. Quem corrige procura a mesma classe no PR inteiro."),
-    ("Quantas rodadas", "Uma revisão completa e uma conferência dos consertos. Se ainda houver achado grave, o trabalho para, o desenho é revisto e o caso vai ao Rodrigo."),
-    ("O que a revisão vale", "Vale para o SHA revisado. Código novo depois dela exige conferência do que mudou."),
-    ("O que não substitui revisão", "CI verde, teste local e revisão de quem escreveu."),
-]
-GRAVIDADE = [
-    ("Grave", "Dado errado, mensagem indevida a cliente, acesso indevido, perda de mensagem ou item da matriz quebrado.", "Bloqueia"),
-    ("Média", "A tela engana ou falha numa situação provável.", "Bloqueia"),
-    ("Baixa", "Corrida rara, estilo ou melhoria de teste.", "Não bloqueia. Fica anotada no PR"),
-]
-CHECKLIST = [
-    "Todos os critérios de aceite da etapa têm teste ou prova indicada.",
-    "Os itens da matriz ligados à etapa foram conferidos, um por um.",
-    "Sem regex para interpretar o que uma pessoa escreveu e sem lista de palavras.",
-    "Sem `<select>` nativo. Alvo de toque de 44 px, teclado e leitor de tela.",
-    "Textos em inglês e português, na linguagem de quem não entende de tecnologia.",
-    "Arquivos próprios e toque mínimo no código do Chatwoot.",
-    "Nenhum segredo, nome, telefone ou texto de cliente no código, no log, no PR ou nos testes.",
-    "Guia, Central e formatos em dia quando a etapa toca rota, menu, permissão ou parâmetro.",
-    "Migration combinada com a Orquestração Ultra antes do PR.",
-    "Plano de volta escrito e possível de executar.",
+ATUALIZADO = "07/12/2026"
+SITUACAO = "As 11 etapas estão no ar. A troca do WAHA (etapa 8) terminou nos dois servidores do motor, em três passos. As etapas 5, 6 e 7 passaram na prova real em produção; a 6 com um limite aceito pelo Rodrigo. Falta corrigir os contatos antigos das contas de cliente (#3330, com OK por conta), os testes no celular (etapas 4, 9, 10 e 11) e o aceite das etapas que faltam."
+
+# Situação de cada etapa: (tique, rótulo, o que falta)
+ONDE = {
+    1: ("aceita", "Aceita", "Nada. O reforço (#3343) também está no ar e conferido."),
+    2: ("ar", "No ar", "Nada. #3331 provada com caixa de teste e fechada em 07/12."),
+    3: ("ar", "No ar", "Contatos antigos (#3330): conta interna corrigida em 07/12; contas de cliente em lotes, com prévia e OK por conta. #1732 e #1941 conferidas no celular e fechadas."),
+    4: ("ar", "No ar", "Todas as frentes da conexão sem beco sem saída estão no ar e conferidas (#3407 fechada). A tela do número bloqueado também (#3419 fechada), sem prova com um banimento real. Falta testar a queda com dois celulares de verdade, um certo e um errado (#3349)."),
+    5: ("aceita", "Aceita", "Nada. Prova real numa caixa interna: as mensagens do período chegaram com a data em que foram enviadas, com foto, áudio, PDF, localização e citação, sem repetição e sem ninguém receber nada. O período certo também em caixa antiga (#3431). A opção é liberada caixa por caixa (#3424). Decisão do Rodrigo em 07/12: nenhuma importação retroativa agora. #3326 fechada."),
+    6: ("aceita", "Aceita", "Nada. A lista chega com as opções e a resposta pelo painel chega ao celular. A mensagem do robô de empresa e o botão de link entraram com a `c2y-rich-10`. Limite aceito pelo Rodrigo em 07/12: botões de resposta rápida não chegam pelo motor do WAHA. #3327 fechada."),
+    7: ("ar", "No ar e conferida", "O aceite do Rodrigo. Prova real em 06/12: a mensagem lida no celular de teste apagou sozinha a bolinha do painel. #2246 fechada."),
+    8: ("aceita", "Feita", "Nada. `c2y-rich-9` e `c2y-rich-10` em 06/12 e `c2y-rich-11` em 07/12, nos dois servidores. Cada troca teve OK do Rodrigo, aceites e 30 minutos de observação; as caixas voltaram conectadas, sem QR Code novo."),
+    9: ("ar", "No ar", "O teste do Rodrigo no iPhone e no Android."),
+    10: ("ar", "No ar e conferida", "O aceite do Rodrigo. Só falta ver em produção uma marcação mandada pelo celular da caixa. Marcar pelo painel (#3377) e o nome na marcação recebida (#3400) foram provados num grupo de teste."),
+    11: ("ar", "No ar", "O teste do menu num iPhone e num Android. A #3380 está no ar e conferida no computador."),
+}
+
+# Defeito, Issue, situação
+DEFEITOS = [
+    ("Mensagem antiga atualizada virava a última da conversa", "#3346", "No ar"),
+    ("Grupo mostrava o código junto do nome de quem falou", "#3353", "No ar"),
+    ("Mensagem gravada com data antiga não aparecia na conversa", "#3352", "No ar"),
+    ("Reação do cliente mudava o horário da conversa na lista", "#3360", "No ar"),
+    ("Encaminhar e avisos de grupo levavam o código de quem falou", "#3355", "No ar"),
+    ("Arquivo que ainda subia ia para a conversa aberta depois", "#3356", "No ar"),
+    ("Depois de uma queda, a conversa aberta podia esconder mensagens", "#3359", "No ar (#3371)"),
+    ("Contato antigo voltava com o código no lugar do nome", "#3330", "No ar"),
+    ("A tela de conexão de uma caixa caída podia travar o painel inteiro", "#3385", "No ar (#3386)"),
+    ("Tela de conexão sem botão quando não consegue ver a caixa", "#3390", "No ar (#3391)"),
+    ("Caixa cuja conexão não existe mais no servidor do WhatsApp", "#3390", "No ar (#3392), para quem gerencia a caixa"),
+    ("Convidado e membro paravam em \"não deu\" quando a conexão sumia, e a lista não avisava", "#3407", "No ar (#3409)"),
+    ("Na caixa híbrida, o celular certo aparecia como outro celular", "#3407", "No ar (#3410)"),
+    ("A conexão que sumia do servidor não avisava quem gerencia", "#3407", "No ar (#3413)"),
+    ("Conectar ficava carregando sem fim: sem código, com o motor fora, com outra pessoa ou convite desfeito", "#3407", "No ar (#3415)"),
+    ("Caixa por QR Code recusava número fixo e estrangeiro", "#3407", "No ar (#3414)"),
+    ("Caixa híbrida: a aba sumia e, com o motor fora, não voltava sozinha", "#3407", "No ar (#3418)"),
+    ("Número em uso não dizia de quem era nem o passo", "#3407", "No ar (#3416)"),
+    ("Pedir ajuda não avisava a equipe", "#3407", "No ar (#3417)"),
+    ("Na versão nova do WAHA, número banido pediria um QR Code que não resolve", "#3419", "No ar (#3438, #3450 e `c2y-rich-11`)"),
+    ("Anexo da nota interna podia ir para o cliente", "#3367", "No ar (#3372)"),
+    ("Tentar de novo perdia a citação e podia repetir o envio", "#3373", "No ar (#3376)"),
+    ("Áudio enviado pela seta podia se perder ao trocar de conversa", "#3367", "No ar (#3384)"),
+    ("Foto enviada ficava cortada, e a legenda espremida enquanto ela carregava", "#3366", "No ar (#3389)"),
+    ("Reação do cliente levava ao fim quem lia o histórico", "#3362", "No ar (#3389)"),
+    ("Aviso \"Desconectado\" ficava preso na tela com a conexão funcionando", "#3397", "No ar (#3399)"),
+    ("Passar rápido por conversas fazia pedidos demais ao servidor", "#3401", "No ar (#3404)"),
+    ("Caixa que já estava fora quando o registro de quedas começou não oferecia o período da queda", "#3431", "No ar"),
+    ("Mensagem do robô de IA de uma empresa se perdia antes de chegar ao painel", "#3327", "No ar (`c2y-rich-10`)"),
+    ("Botão de link de empresa virava \"mensagem não suportada\", e o texto se perdia", "#3327", "No ar (`c2y-rich-10`)"),
+    ("O motor sem resposta ocupava o servidor do painel", "#3388", "No ar (#3395)"),
+    ("Aviso de mensagem que não chegou mostra erro técnico cru para a conta", "#3433", "Registrado"),
+    ("Sugestão de etiqueta atrasada pode aparecer na conversa errada", "#3405", "Fora do épico (07/12), no backlog"),
 ]
 
-PAPEIS = [
-    ("Rodrigo", "Aprova o plano, as telas e cada aceite. Dá o OK de merge, produção e cliente na sessão da Orquestração Ultra."),
-    ("Dono do épico", "A sessão \"Problemas na tela de conversa\". Mantém este plano, abre as etapas, confere cada entrega e responde pelo resultado."),
-    ("Orquestração Ultra", "Cuida da fila, do merge, do deploy, das vagas de migration e de toda leitura ou escrita em produção."),
-    ("Implementador", "Um agente por etapa, na worktree da etapa. Escreve teste e código. Não faz merge, não toca produção e não muda escopo."),
-    ("Revisor independente", "Lê e aponta. Não corrige o que revisa."),
-    ("Diretor de arte", "Julga as telas pela regra de ouro: alguém sem conhecimento de tecnologia consegue usar."),
+HISTORICO = [
+    ("03/12/2026", "Plano e decisões aprovados pelo Rodrigo, depois de investigação só de leitura e revisão independente. Etapas 1, 2, 3, 4 e 9 começaram em paralelo. Etapa 11 incluída, a pedido de uma atendente."),
+    ("03/12/2026", "Etapas 1, 2, 3, 4 e 9 no ar. As revisões e as conferências em produção acharam defeitos antigos, que entraram no épico."),
+    ("04/12/2026", "Etapas 10 e 11 no ar e conferidas. A #3329 fechou."),
+    ("05/12/2026", "A conexão por QR Code sem beco sem saída virou a #3407. A troca do WAHA (etapa 8) foi dividida em passos, um servidor por vez."),
+    ("06/12/2026", "`c2y-rich-9` e `c2y-rich-10` no ar nos dois servidores. Provas reais numa caixa interna das etapas 5, 6 e 7."),
+    ("07/12/2026", "`c2y-rich-11` no ar nos dois servidores: etapa 8 feita. O Rodrigo aceitou as etapas 5 e 6 (a 6 com o limite dos botões de resposta rápida), decidiu não fazer importação retroativa e tirou #3452 e #3405 do épico. Fechadas: #3326, #3327, #2246, #3331, #3407, #3419, #1732 e #1941."),
 ]
-PORTOES = [
-    ("Pronto para começar", "Critérios fechados, dependências no ar, nenhum PR aberto nos mesmos arquivos, disco e limite de worktrees conferidos."),
-    ("Desenho aprovado", "Só nas etapas com tela. Prints reais aprovados pelo Rodrigo antes do código."),
-    ("Teste primeiro", "Testes do comportamento atual e dos critérios novos."),
-    ("PR com CI verde", "Saída lida, não só a contagem. Plano e documentação no mesmo push do código."),
-    ("Revisão aprovada", "Nenhum achado grave ou médio em aberto."),
-    ("OK e merge", "Pedido completo à Orquestração Ultra, com o SHA inteiro. O OK vale só para aquele SHA."),
-    ("No ar e conferido", "Conferência no produto real, com os itens da matriz da etapa. Depois, \"ok, SHA\"."),
-    ("Aceite e limpeza", "Rodrigo aceita. Branch, worktree, cópias de teste, demos e o chat da etapa são apagados, e este plano é atualizado."),
-]
-ORQ_REGRAS = [
-    "Uma etapa é um PR, com servidor e tela juntos.",
-    "Etapas andam em paralelo quando não dividem arquivo e a dependência já está no ar. Primeira leva: 1, 2, 3, 4 e 9. Cada etapa tem um agente escrevendo.",
-    "As etapas 5, 6 e 7 mexem no mesmo patch do conector. Elas são escritas em sequência, nunca em paralelo.",
-    "Não se abre etapa nova com PR da anterior parado na fila de merge.",
-    "Prints da etapa 9 podem ser feitos desde já, porque não tocam código de produto.",
-    "Teste de servidor roda na CI, nunca nos Macs.",
-    "IA paga não está prevista. Se algum teste precisar, o custo é pedido antes.",
-    "O agente recebe a etapa, os critérios, a matriz e os limites. O dono do épico confere o resultado antes de repassar.",
-    "Status curto, só quando um portão muda.",
-]
-PARADAS = [
-    "O motor não devolver mídia ou conversas completas na prova da etapa 5.",
-    "Qualquer mensagem indevida chegar a um cliente.",
-    "Uma caixa pedir QR Code novo depois da troca de imagem.",
-    "A revisão ainda encontrar achado grave na segunda rodada.",
-    "A correção exigir mudar um critério de aceite ou um item da matriz.",
-    "Surgir necessidade de permissão, cobrança, segredo ou infraestrutura fora do plano.",
-]
-OKS = [
-    ("Merge de cada PR", "Sim"),
-    ("Troca da imagem, em cada servidor", "Sim"),
-    ("Ligar a permissão de grupos na conta", "Sim"),
-    ("Consertar o nome dos contatos antigos", "Sim, por conta, depois da prévia"),
-    ("Importar em caixa de cliente", "Sim, por caixa"),
-    ("Desfazer uma importação", "Sim"),
-    ("Ler dado de produção", "Sim"),
-    ("Leitura de código, testes, prints e PR em rascunho", "Não"),
-]
-PROVADO = [
-    "O motor guardou mensagens de todo o intervalo numa caixa que ficou fora. Leitura de 03/12, só contagem e datas.",
-    "Grupos estão ligados em todas as caixas com sessão na conta autorizada. Leitura de 03/12.",
-    "Saudação, fora do horário, pesquisa, IA e robô estão desligados nas caixas dessa conta. Hoje não há envio automático deles em grupo.",
-    "A conta autorizada não tem funil, retorno automático nem resolução automática ligados. Leitura de 03/12.",
-    "Atualizar a configuração de grupos reinicia a sessão sem pedir QR Code. Visto em três caixas.",
-]
-FALTA = [
-    ("Foto e áudio antigos ainda baixam?", "5", "Testar em número interno, com mídia de mais de 30 dias"),
-    ("Quando a conexão voltou na caixa medida?", "5", "Comparar motor e painel por dia. O indício é 27/11"),
-    ("Qual é o formato real da lista recebida?", "6", "Ler só os nomes dos campos de uma mensagem"),
-    ("A empresa aceita a opção respondida como texto?", "6", "Responder uma lista real"),
-    ("A leitura chega com a confirmação desligada?", "7", "Aparelho real no primeiro servidor"),
-    ("A pessoa marcada recebe o aviso?", "10", "Grupo de teste"),
-    ("Por que há caixas no painel sem sessão no motor?", "2", "Leitura no banco e no motor, com OK"),
-    ("Integração externa com acesso de um usuário envia em grupo?", "2", "Levantar as integrações da conta autorizada"),
-]
-HISTORICO = [("03/12/2026", "Plano criado, com investigação só de leitura na main `5554b13250` e no WAHA 2026.9.2, e revisão independente."),
-    ("03/12/2026", "Plano e decisões aprovados pelo Rodrigo. Etapas 1, 2, 3, 4 e 9 começaram em paralelo. A 4 e a 9 começam pelos prints."),
-    ("03/12/2026", "Etapa 8 ganhou um critério: o serviço do WAHA volta sozinho depois de qualquer parada. A mudança pede OK do Rodrigo, um servidor por vez."),
-    ("03/12/2026", "Etapa 2: a resolução automática entrou nos critérios, e o retorno automático da IA do CRM ganhou a #3337, em PR próprio. A decisão aprovada já cobria os dois."),]
-SITUACAO = "Plano aprovado em 03/12/2026. Primeira leva em andamento."
-# espera | fazendo | pr | ar | aceita
-ESTADO = {1: "fazendo", 2: "fazendo", 3: "fazendo", 4: "fazendo", 9: "fazendo"}
-NOME_ESTADO = {"espera": "Não começou", "fazendo": "Em andamento", "pr": "PR aberto", "ar": "No ar", "aceita": "Aceita"}
