@@ -121,7 +121,18 @@ const descricao = computed(() =>
 
 const nomeDoArquivo = computed(() => {
   const nome = (anexo.value.data_url || '').split('?')[0].split('/').pop();
-  return nome ? decodeURIComponent(nome) : '';
+  try {
+    return nome ? decodeURIComponent(nome) : '';
+  } catch {
+    return nome;
+  }
+});
+
+// Áudio sem cache do navegador (Chatwoot #7062), calculado uma vez por anexo: no template, cada nova
+// renderização recarregaria o áudio.
+const enderecoDoAudio = computed(() => {
+  const url = anexo.value.data_url || '';
+  return `${url}${url.includes('?') ? '&' : '?'}t=${Date.now()}`;
 });
 
 const falha = computed(() =>
@@ -168,7 +179,10 @@ const { sair } = useVoltarFechaPainel(
   () => emit('close'),
   'galeriaDaConversa'
 );
+let fechando = false;
 const fechar = async () => {
+  if (fechando) return;
+  fechando = true;
   menuAberto.value = false;
   await sair();
   show.value = false;
@@ -188,6 +202,10 @@ const baixar = () => {
   }
   baixarPeloLink({ url: anexo.value.data_url, nome: nomeDoArquivo.value });
   useAlert(t('CONVERSA_CANAL.GALERIA.BAIXANDO'));
+};
+
+const duploClique = evento => {
+  if (!toque.veioDoDedo()) onDoubleClickZoomImage(evento);
 };
 
 const girar = sentido => {
@@ -418,7 +436,10 @@ onMounted(async () => {
           />
           <NextButton
             ref="botaoFechar"
-            v-tooltip.bottom="t('CONVERSA_CANAL.GALERIA.FECHAR')"
+            v-tooltip.bottom="{
+              content: t('CONVERSA_CANAL.GALERIA.FECHAR'),
+              triggers: ['hover'],
+            }"
             icon="i-lucide-x"
             :aria-label="t('CONVERSA_CANAL.GALERIA.FECHAR')"
             slate
@@ -452,7 +473,7 @@ onMounted(async () => {
           "
           @pointermove="toque.aoMover"
           @pointerup="toque.aoSoltar"
-          @pointercancel="toque.aoSoltar"
+          @pointercancel="toque.aoCancelar"
         >
           <div
             v-if="ehImagem && estado !== 'falhou'"
@@ -480,7 +501,7 @@ onMounted(async () => {
                 @load="estado = 'pronta'"
                 @error="estado = 'falhou'"
                 @click.stop
-                @dblclick.stop="onDoubleClickZoomImage"
+                @dblclick.stop="duploClique"
                 @wheel.prevent.stop="onWheelImageZoom"
                 @mousemove="onMouseMove"
                 @mouseleave="onMouseLeave"
@@ -496,7 +517,7 @@ onMounted(async () => {
             playsInline
             :autoplay="autoPlay"
             class="object-contain max-w-full max-h-full"
-            @loadeddata="estado = 'pronta'"
+            @loadedmetadata="estado = 'pronta'"
             @error="estado = 'falhou'"
             @click.stop
           />
@@ -509,7 +530,7 @@ onMounted(async () => {
             class="w-full max-w-md"
             @click.stop
           >
-            <source :src="anexo.data_url" />
+            <source :src="enderecoDoAudio" />
           </audio>
 
           <div

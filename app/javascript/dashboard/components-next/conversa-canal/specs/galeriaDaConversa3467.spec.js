@@ -253,4 +253,13 @@ describe('GaleriaDaConversa (#3467)', () => {
     expect(wrapper.emitted('close')).toHaveLength(1);
     expect(wrapper.emitted('update:show')).toEqual([[false]]);
   });
+
+  it('fechar duas vezes seguidas avisa uma vez só', async () => {
+    const wrapper = montar();
+    await nextTick();
+    await botao(wrapper, 'Fechar').trigger('click');
+    tecla('Escape');
+    await esperarVoltar();
+    expect(wrapper.emitted('close')).toHaveLength(1);
+  });
 });

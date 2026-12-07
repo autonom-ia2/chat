@@ -21,6 +21,7 @@ export const useToqueNaFoto = ({ area, passar }) => {
   const dedos = new Map();
   let inicio = null;
   let ultimoToque = null;
+  let ultimoTipo = '';
 
   // Até onde a foto aumentada pode andar sem sair toda da tela.
   const prender = ({ x, y }, comEscala = escala.value) => {
@@ -64,7 +65,14 @@ export const useToqueNaFoto = ({ area, passar }) => {
     deslocamento.value = { x: 0, y: 0 };
   };
 
+  // O navegador também manda dblclick depois de dois toques: quem usa o zoom do mouse pergunta antes.
+  const veioDoDedo = () => ultimoTipo === 'touch';
+
+  // Árabe e hebraico: a próxima foto fica à esquerda, como nas setas.
+  const sentido = () => (area.value?.closest?.('[dir="rtl"]') ? -1 : 1);
+
   const aoEncostar = evento => {
+    ultimoTipo = evento.pointerType;
     if (evento.pointerType !== 'touch') return;
     evento.currentTarget.setPointerCapture?.(evento.pointerId);
     dedos.set(evento.pointerId, { x: evento.clientX, y: evento.clientY });
@@ -112,15 +120,16 @@ export const useToqueNaFoto = ({ area, passar }) => {
 
     const dx = ponto.x - inicio.ponto.x;
     const dy = ponto.y - inicio.ponto.y;
-    const umDedo = !inicio.distancia;
+    // Pinça não vira toque nem arraste, nem quando os dedos saem um de cada vez.
+    const eraPinca = Boolean(inicio.distancia || inicio.multitoque);
     if (
-      umDedo &&
+      !eraPinca &&
       escala.value === MINIMO &&
       Math.abs(dx) > ARRASTE_PARA_PASSAR &&
       Math.abs(dx) > Math.abs(dy)
     ) {
-      passar(dx < 0 ? 1 : -1);
-    } else if (umDedo && !inicio.moveu) {
+      passar((dx < 0 ? 1 : -1) * sentido());
+    } else if (!eraPinca && !inicio.moveu) {
       const agora = Date.now();
       if (ultimoToque && agora - ultimoToque < INTERVALO_DO_DUPLO_TOQUE) {
         if (escala.value > MINIMO) voltarAoNormal();
@@ -131,7 +140,26 @@ export const useToqueNaFoto = ({ area, passar }) => {
       }
     }
     if (escala.value < 1.05) voltarAoNormal();
-    inicio = dedos.size ? { ...inicio, distancia: 0 } : null;
+
+    // Sobrou um dedo: ele segue movendo a foto a partir de onde está, sem salto.
+    const [resto] = [...dedos.values()];
+    inicio = resto
+      ? {
+          escala: escala.value,
+          deslocamento: { ...deslocamento.value },
+          ponto: { ...resto },
+          distancia: 0,
+          centro: null,
+          moveu: true,
+          multitoque: true,
+        }
+      : null;
+  };
+
+  // O sistema tomou o toque (gesto de voltar, notificação): esquece o gesto, sem avaliar.
+  const aoCancelar = evento => {
+    dedos.delete(evento.pointerId);
+    if (!dedos.size) inicio = null;
   };
 
   const estiloDoToque = computed(() => ({
@@ -147,5 +175,7 @@ export const useToqueNaFoto = ({ area, passar }) => {
     aoEncostar,
     aoMover,
     aoSoltar,
+    aoCancelar,
+    veioDoDedo,
   };
 };

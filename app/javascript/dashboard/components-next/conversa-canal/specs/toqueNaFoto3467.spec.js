@@ -5,9 +5,12 @@ import { useToqueNaFoto } from '../galeria/useToqueNaFoto';
 const AREA = { left: 0, top: 0, width: 400, height: 800 };
 const elemento = { setPointerCapture: vi.fn() };
 
-const preparar = () => {
+const preparar = ({ rtl = false } = {}) => {
   const passar = vi.fn();
-  const area = ref({ getBoundingClientRect: () => AREA });
+  const area = ref({
+    getBoundingClientRect: () => AREA,
+    closest: seletor => (rtl && seletor === '[dir="rtl"]' ? {} : null),
+  });
   return { passar, toque: useToqueNaFoto({ area, passar }) };
 };
 
@@ -109,5 +112,55 @@ describe('useToqueNaFoto (#3467)', () => {
     toque.aoSoltar(evento(1, 100, 400, 'mouse'));
     expect(passar).not.toHaveBeenCalled();
     expect(toque.escala.value).toBe(1);
+  });
+
+  it('pinça que termina com um dedo de cada vez não troca de foto nem faz a foto pular', () => {
+    const { toque, passar } = preparar();
+    toque.aoEncostar(evento(1, 150, 400));
+    toque.aoEncostar(evento(2, 250, 400));
+    toque.aoMover(evento(1, 100, 400));
+    toque.aoMover(evento(2, 300, 400));
+    // Volta ao normal com os dedos ainda separados.
+    toque.aoMover(evento(1, 190, 400));
+    toque.aoMover(evento(2, 210, 400));
+    toque.aoSoltar(evento(1, 190, 400));
+    toque.aoSoltar(evento(2, 290, 400));
+    expect(passar).not.toHaveBeenCalled();
+    expect(toque.escala.value).toBe(1);
+  });
+
+  it('o dedo que sobra da pinça move a foto a partir de onde está', () => {
+    const { toque } = preparar();
+    toque.aoEncostar(evento(1, 150, 400));
+    toque.aoEncostar(evento(2, 250, 400));
+    toque.aoMover(evento(1, 100, 400));
+    toque.aoMover(evento(2, 300, 400));
+    toque.aoSoltar(evento(1, 100, 400));
+    const antes = toque.estiloDoToque.value.transform;
+    toque.aoMover(evento(2, 300, 400));
+    expect(toque.estiloDoToque.value.transform).toBe(antes);
+  });
+
+  it('toque cancelado pelo sistema não troca de foto', () => {
+    const { toque, passar } = preparar();
+    toque.aoEncostar(evento(1, 300, 400));
+    toque.aoMover(evento(1, 150, 400));
+    toque.aoCancelar(evento(1, 150, 400));
+    toque.aoSoltar(evento(1, 150, 400));
+    expect(passar).not.toHaveBeenCalled();
+  });
+
+  it('diz se o último toque foi do dedo, para o duplo clique do mouse não somar zoom', () => {
+    const { toque } = preparar();
+    toque.aoEncostar(evento(1, 300, 400));
+    expect(toque.veioDoDedo()).toBe(true);
+    toque.aoEncostar(evento(2, 300, 400, 'mouse'));
+    expect(toque.veioDoDedo()).toBe(false);
+  });
+
+  it('da direita para a esquerda, arrastar para a esquerda volta, como as setas', () => {
+    const { toque, passar } = preparar({ rtl: true });
+    arrastar(toque, [300, 400], [150, 410]);
+    expect(passar).toHaveBeenCalledWith(-1);
   });
 });
