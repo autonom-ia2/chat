@@ -56,8 +56,9 @@ RSpec.describe Autonomia::Agents::Tools::EntregaTardiaJob, type: :job do
     end
   end
 
+  # O que o CLIENTE lê: a nota interna que o fecho posta para a equipe (`Tools::NotaInterna`) é privada e fica de fora.
   def bot_messages
-    conversation.messages.reload.where(sender_type: 'AgentBot').order(:id)
+    conversation.messages.reload.where(sender_type: 'AgentBot', private: false).order(:id)
   end
 
   # A execução com preço EMITIDO e nenhum aceito, e o prazo vencido: o que o cliente tem é "os valores estão comigo".
