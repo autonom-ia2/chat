@@ -3,22 +3,35 @@
 // tipo (PDF em vermelho), o nome, "PDF • 107 KB" e o botão de baixar à direita, um
 // link direto que pede ao Active Storage o download com o nome do arquivo. PDF com
 // prévia mostra a 1ª página em cima e a faixa embaixo, como o app.
-import { computed, ref } from 'vue';
+// #3466: o toque no cartão abre o documento dentro do painel, como no WhatsApp Web:
+// PDF no visualizador do navegador, foto na galeria (com zoom); o que o navegador não
+// mostra com segurança baixa, como antes.
+import { computed, ref, useTemplateRef } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useMessageContext } from '../../message/provider.js';
-import { idiomaDoPainel } from '../dataDaConversa';
+import { dataEHoraDaMensagem, idiomaDoPainel } from '../dataDaConversa';
+import { useFuso } from '../pele';
 import {
   extensaoDoArquivo,
   nomeDoArquivo,
   resumoDoArquivo,
 } from './tamanhoDoArquivo';
-import { doActiveStorage, enderecoParaBaixar } from './enderecoParaBaixar';
+import {
+  baixarPeloLink,
+  doActiveStorage,
+  enderecoParaBaixar,
+} from './enderecoParaBaixar';
+import { comoAbrirDocumento } from './comoAbrirDocumento';
+import VisualizadorDoDocumento from './VisualizadorDoDocumento.vue';
+import GalleryView from 'dashboard/components/widgets/conversation/components/GalleryView.vue';
+import { useSnakeCase } from 'dashboard/composables/useTransformKeys';
 
 // `anexo`: o documento de uma legenda (balão de texto); sem ele, o primeiro do balão.
 const props = defineProps({ anexo: { type: Object, default: null } });
 
 const { t, locale } = useI18n();
-const { attachments, orientation } = useMessageContext();
+const { attachments, orientation, sender, createdAt } = useMessageContext();
+const fuso = useFuso();
 
 const anexo = computed(() => props.anexo || attachments.value?.[0] || {});
 const nome = computed(
@@ -57,17 +70,73 @@ const previaDoPdf = computed(() =>
 const linkDeBaixar = computed(() => enderecoParaBaixar(anexo.value.dataUrl));
 // Endereço de fora do Active Storage não vira download: abre noutra aba.
 const deFora = computed(() => !doActiveStorage(anexo.value.dataUrl));
+
+// #3466: o que o toque faz. 'pdf'/'imagem' abrem aqui; 'aba' no visualizador do
+// aparelho; 'baixar' baixa (Word, planilha, ZIP, HTML, SVG, link de fora).
+const modo = computed(() => comoAbrirDocumento(anexo.value));
+const abreAqui = computed(() => ['pdf', 'imagem'].includes(modo.value));
+const aberto = ref(false);
+const peloTeclado = ref(false);
+const botaoAbrir = useTemplateRef('botaoAbrir');
+// A galeria só mostra anexo de imagem: a foto-documento entra nela como imagem, com
+// quem mandou e quando, sozinha (as setas não andam para as fotos da conversa).
+const fotoParaGaleria = computed(() => ({
+  ...useSnakeCase(anexo.value),
+  file_type: 'image',
+  sender: sender?.value,
+  created_at: createdAt?.value,
+}));
+const rotuloDoToque = computed(() =>
+  modo.value === 'baixar'
+    ? t('CONVERSA_CANAL.MIDIA.BAIXAR', { nome: nome.value })
+    : t('CONVERSA_CANAL.DOCUMENTO.ABRIR', { nome: nome.value })
+);
+const detalhe = computed(() =>
+  [
+    sender?.value?.name,
+    createdAt?.value &&
+      dataEHoraDaMensagem(
+        createdAt.value,
+        fuso.value,
+        idiomaDoPainel(locale.value)
+      ),
+  ]
+    .filter(Boolean)
+    .join(' • ')
+);
+// `detail` 0: o "clique" veio do teclado (Enter/Espaço no botão do nome).
+const tocar = evento => {
+  if (!anexo.value.dataUrl) return;
+  if (abreAqui.value) {
+    peloTeclado.value = evento?.detail === 0;
+    aberto.value = true;
+  } else if (modo.value === 'aba') {
+    window.open(anexo.value.dataUrl, '_blank', 'noopener,noreferrer');
+  } else {
+    baixarPeloLink({ url: anexo.value.dataUrl, nome: nome.value });
+  }
+};
+const fecharVisualizador = () => {
+  aberto.value = false;
+  botaoAbrir.value?.focus();
+};
 </script>
 
 <template>
   <div
     class="flex flex-col w-full min-w-0 rounded-[8px] overflow-hidden"
-    :class="
+    :class="[
       enviada
         ? 'bg-[#D1F4CC] dark:bg-[#103E2A]'
-        : 'bg-[#F5F5F5] dark:bg-[#1D1F1F]'
-    "
+        : 'bg-[#F5F5F5] dark:bg-[#1D1F1F]',
+      { 'cursor-pointer': anexo.dataUrl },
+      modo !== 'baixar' &&
+        (enviada
+          ? 'hover:bg-[#C4EDBE] dark:hover:bg-[#0D3524]'
+          : 'hover:bg-[#EBEBEB] dark:hover:bg-[#262828]'),
+    ]"
     data-documento-do-whatsapp
+    @click="tocar"
   >
     <img
       v-if="previaDoPdf"
@@ -114,7 +183,15 @@ const deFora = computed(() => !doActiveStorage(anexo.value.dataUrl));
           {{ extensao }}
         </text>
       </svg>
-      <div class="flex flex-col flex-1 min-w-0">
+      <button
+        ref="botaoAbrir"
+        type="button"
+        class="flex flex-col flex-1 min-w-0 text-start rounded-[4px] outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#1A6B42] dark:focus-visible:outline-[#6FD07E]"
+        :aria-label="rotuloDoToque"
+        :disabled="!anexo.dataUrl"
+        data-abrir-documento
+        @click.stop="tocar"
+      >
         <span
           class="truncate text-[15px] leading-5 text-[#0A0A0A] dark:text-[#FAFAFA]"
           :title="nome"
@@ -127,7 +204,7 @@ const deFora = computed(() => !doActiveStorage(anexo.value.dataUrl));
         >
           {{ resumo }}
         </span>
-      </div>
+      </button>
       <a
         v-if="anexo.dataUrl"
         :href="linkDeBaixar"
@@ -142,5 +219,20 @@ const deFora = computed(() => !doActiveStorage(anexo.value.dataUrl));
         <span class="i-ph-download-simple size-7" aria-hidden="true" />
       </a>
     </div>
+    <VisualizadorDoDocumento
+      v-if="aberto && modo === 'pdf'"
+      :anexo="anexo"
+      :nome="nome"
+      :detalhe="detalhe"
+      :pelo-teclado="peloTeclado"
+      @fechar="fecharVisualizador"
+    />
+    <GalleryView
+      v-if="aberto && modo === 'imagem'"
+      v-model:show="aberto"
+      :attachment="fotoParaGaleria"
+      :all-attachments="[fotoParaGaleria]"
+      @close="fecharVisualizador"
+    />
   </div>
 </template>
