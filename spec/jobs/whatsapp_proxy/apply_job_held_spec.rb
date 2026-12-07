@@ -2,7 +2,7 @@ require 'rails_helper'
 
 # #3451: a caixa parada esperando IP ganha o proxy e só então liga.
 RSpec.describe WhatsappProxy::ApplyJob do
-  let(:webshare) { instance_double(Webshare::Client, configured?: true) }
+  let(:webshare) { instance_double(Webshare::Client, configured?: true, replacements: {}) }
   let(:client) { instance_double(Waha::Client, update_session: {}, start_session: {}, list_sessions: [], list_apps: []) }
   let(:proxy) { webshare_proxy(id: 2, address: '10.0.0.2') }
   let(:account) { create(:account) }
