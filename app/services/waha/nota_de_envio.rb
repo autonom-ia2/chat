@@ -33,9 +33,11 @@ class Waha::NotaDeEnvio
     alvo = alvo_de(message)
     return unless alvo
 
+    # Tudo o que se lê da nota vem antes da troca: depois dela, o texto é o do registro escondido.
     desconectada = sessao_desconectada?(message.content)
+    job = Waha::NotaDoConector.job_do_motor(message.content)
     trocar(message, alvo, texto(message.account, desconectada ? :desconectada : :outro))
-    registrar(message, alvo, desconectada)
+    registrar(message, alvo, desconectada, job)
   rescue StandardError => e
     # Os logs somem e o Sentry está desligado: a mensagem do erro vai junto (curta), o texto da nota nunca.
     Rails.logger.error("[waha] nota de envio do conector message=#{message.id.inspect} #{e.class}: #{e.message.to_s.truncate(200)}")
@@ -105,9 +107,9 @@ class Waha::NotaDeEnvio
   end
 
   # Só o evento e o número do job no motor, nunca o link nem o resto da nota.
-  def self.registrar(message, alvo, desconectada)
+  def self.registrar(message, alvo, desconectada, job)
     Rails.logger.warn("[waha] resposta não enviada ao WhatsApp account=#{message.account_id} inbox=#{message.inbox_id} " \
                       "conversation=#{message.conversation_id} message=#{alvo.id} desconectada=#{desconectada} " \
-                      "job=#{Waha::NotaDoConector.job_do_motor(message.content)}")
+                      "job=#{job}")
   end
 end
