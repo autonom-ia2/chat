@@ -177,7 +177,7 @@ class WhatsappHybrid::SessionManager
   # WhatsappProxy::Hold). Se o motor recusar, o número deixa o IP ou a espera (#1516).
   def create_remote_session!
     proxy = @proxy_assigner.for(connection.session_name)
-    @proxy_assigner.mark_pending!(connection.session_name) unless proxy
+    WhatsappProxy::Hold.wait!(@proxy_assigner, connection.session_name) unless proxy
     @client.create_session(connection.session_name, start: true, config: session_config(proxy&.to_session_config))
     @proxy_assigner.mark_applied!(connection.session_name, proxy) if proxy
   rescue Waha::Client::Error

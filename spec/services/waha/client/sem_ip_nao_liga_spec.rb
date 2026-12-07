@@ -63,6 +63,25 @@ RSpec.describe Waha::Client::SemIpNaoLiga do
     end
   end
 
+  it 'keeps waiting while the IP the reconciliation gave is not in the engine yet' do
+    wait_for_ip!.update!(proxy_address: '10.0.0.2', proxy_port: 6000, webshare_proxy_id: '2', previous_pool: 'datacenter')
+    start = stub_request(:post, 'https://waha.example/api/sessions/5511999999999/start')
+
+    client.start_session('5511999999999')
+
+    expect(start).not_to have_been_requested
+  end
+
+  it 'starts once the SessionUpdater checked the proxy it wrote' do
+    wait_for_ip!
+    start = stub_request(:post, 'https://waha.example/api/sessions/5511999999999/start')
+            .to_return(status: 201, headers: json, body: {}.to_json)
+
+    client.start_session('5511999999999', proxy_conferido: true)
+
+    expect(start).to have_been_requested.once
+  end
+
   it 'starts as before once the session has its IP' do
     wait_for_ip!.update!(proxy_address: '10.0.0.2', proxy_port: 6000, webshare_proxy_id: '2')
     start = stub_request(:post, 'https://waha.example/api/sessions/5511999999999/start')

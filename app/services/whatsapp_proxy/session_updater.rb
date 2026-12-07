@@ -56,7 +56,7 @@ class WhatsappProxy::SessionUpdater
   def start_held(session_name, proxy, before)
     return :not_started unless repair_off_session(session_name, proxy, before) == :applied
 
-    @client.start_session(session_name)
+    @client.start_session(session_name, proxy_conferido: true)
     :applied
   rescue Waha::Client::Error => e
     Rails.logger.warn("[whatsapp_proxy] session=#{session_name} (esperando IP): não ligou depois do proxy (#{e.class})")

@@ -16,6 +16,13 @@ RSpec.describe WhatsappProxy::Triage do
     expect(triage.call(pending!)).to eq([:pending, true])
   end
 
+  it 'still treats it as waiting after the reconciliation gave the IP and before the engine got it' do
+    assignment = pending!(proxy_address: '10.0.0.2', proxy_port: 6000, webshare_proxy_id: '2', previous_pool: 'datacenter',
+                          previous_account_id: account.id, previous_origin: 'assigned')
+
+    expect(triage.call(assignment)).to eq([:pending, true])
+  end
+
   it 'waits during the backoff of a failed start' do
     expect(triage.call(pending!(apply_failures: 1, last_apply_failed_at: Time.current))).to be_nil
   end

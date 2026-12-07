@@ -6,10 +6,11 @@ module Waha::Client::SemIpNaoLiga
     super(name, start: start && !segurada?(name), **)
   end
 
-  def start_session(name, **)
-    return if segurada?(name)
+  # `proxy_conferido`: só o WhatsappProxy::SessionUpdater, depois de conferir no motor o proxy que acabou de gravar.
+  def start_session(name, proxy_conferido: false, **)
+    return if !proxy_conferido && segurada?(name)
 
-    super
+    super(name, **)
   end
 
   # Religar a sessão parada também a liga. A que já estava ligada (nasceu sem proxy antes do #3451) religa como sempre.

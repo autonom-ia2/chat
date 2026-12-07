@@ -29,7 +29,7 @@ class WhatsappProxy::ApplyJob < ApplicationJob
 
     client = Waha::Client.new
     remote = client.get_session(session_name, timeout: WhatsappProxy::SessionUpdater::READ_TIMEOUT)
-    return assigner.mark_confirmed!(session_name, proxy) if already_applied?(remote, proxy)
+    return assigner.mark_confirmed!(session_name, proxy) if nothing_to_do?(held, remote, proxy)
 
     remember_engine_state(assigner, session_name, remote)
     outcome = WhatsappProxy::SessionUpdater.new(client: client).apply!(session_name, proxy, before: remote, start_stopped: held)
@@ -42,9 +42,11 @@ class WhatsappProxy::ApplyJob < ApplicationJob
     record_failure(session_name, &:apply_failed!)
   end
 
-  # Caixa esperando IP (WhatsappProxy::Hold, #3451): com o proxy gravado, a sessão parada liga. Híbrido pausado fica parado.
+  # Caixa esperando IP (WhatsappProxy::Hold, #3451), inclusive com o IP que a reconciliação acabou de dar: com o proxy gravado
+  # no motor, a sessão parada liga, mesmo que o motor já tivesse o proxy (tentativa anterior que gravou e não ligou). Híbrido
+  # pausado fica parado.
   def held?(assignment)
-    assignment.present? && assignment.pending? && !WhatsappProxy::Hold.paused?(assignment.session_name)
+    assignment.present? && WhatsappProxy::Hold.waiting?(assignment) && !WhatsappProxy::Hold.paused?(assignment.session_name)
   end
 
   def record_outcome(assigner, session_name, proxy, outcome, client)
@@ -99,6 +101,11 @@ class WhatsappProxy::ApplyJob < ApplicationJob
                                 ))
       assignment
     end
+  end
+
+  # A caixa esperando IP ainda precisa ligar, mesmo com o proxy já no motor.
+  def nothing_to_do?(held, remote, proxy)
+    !held && already_applied?(remote, proxy)
   end
 
   def already_applied?(remote, proxy)

@@ -108,7 +108,7 @@ RSpec.describe WhatsappProxy::SessionUpdater do
       expect(updater.apply!('5511999999999', proxy, start_stopped: true)).to eq(:applied)
       expect(client).to have_received(:update_session)
         .with('5511999999999', config: hash_including('proxy' => hash_including('server' => '10.0.0.2:6000'))).ordered
-      expect(client).to have_received(:start_session).with('5511999999999').ordered
+      expect(client).to have_received(:start_session).with('5511999999999', proxy_conferido: true).ordered
     end
 
     it 'does not start when the engine did not keep the proxy' do

@@ -60,7 +60,7 @@ RSpec.describe 'WhatsApp Híbrido connections API', type: :request do
   it 'says it is preparing when the new session waits for an IP' do
     allow(client).to receive(:get_session).and_return({}, { 'status' => 'STOPPED' })
     allow(client).to receive(:create_session)
-    assigner = instance_double(WhatsappProxy::Assigner, for: nil, release!: nil)
+    assigner = instance_double(WhatsappProxy::Assigner, for: nil, release!: nil, enabled?: true)
     allow(assigner).to receive(:mark_pending!) do |session|
       WhatsappProxy::Assignment.create!(session_name: session, account_id: account.id, pool: 'isp', assigned_at: Time.current)
     end

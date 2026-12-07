@@ -450,7 +450,7 @@ RSpec.describe Waha::InboxProvisioner do
 
     context 'with a Webshare proxy (#1516)' do
       let(:proxy) { webshare_proxy(id: 9, address: '10.0.0.9') }
-      let(:assigner) { instance_double(WhatsappProxy::Assigner, for: proxy, mark_applied!: 1, release!: 1, mark_pending!: nil) }
+      let(:assigner) { instance_double(WhatsappProxy::Assigner, for: proxy, mark_applied!: 1, release!: 1, mark_pending!: nil, enabled?: true) }
 
       def provision
         described_class.new(account: account, phone: '5511999999999', api_access_token: 'account-token',

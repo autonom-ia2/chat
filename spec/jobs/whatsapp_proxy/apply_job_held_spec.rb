@@ -22,6 +22,11 @@ RSpec.describe WhatsappProxy::ApplyJob do
     WhatsappProxy::Assignment.create!(session_name: session, account_id: account.id, pool: 'datacenter', assigned_at: Time.current)
   end
 
+  # Proxy e credencial iguais aos do IP 10.0.0.2: o atalho "já aplicado" valeria para uma sessão comum.
+  def remote_with_proxy
+    { 'status' => 'STOPPED', 'config' => { 'ignore' => {}, 'proxy' => proxy.to_session_config.stringify_keys } }
+  end
+
   def stopped(server: nil)
     { 'status' => 'STOPPED', 'config' => { 'ignore' => {}, 'proxy' => ({ 'server' => server } if server) }.compact }
   end
@@ -33,9 +38,29 @@ RSpec.describe WhatsappProxy::ApplyJob do
 
     expect(client).to have_received(:update_session)
       .with(session, config: hash_including('proxy' => hash_including('server' => '10.0.0.2:6000'))).ordered
-    expect(client).to have_received(:start_session).with(session).ordered
+    expect(client).to have_received(:start_session).with(session, proxy_conferido: true).ordered
     expect(WhatsappProxy::Assignment.last).to have_attributes(proxy_address: '10.0.0.2', apply_failures: 0)
     expect(WhatsappProxy::Assignment.last.credential_digest).to be_present
+  end
+
+  # O caminho real: a reconciliação (ReconcileJob#prepare) já gravou o IP na tabela antes de agendar este job.
+  it 'starts the waiting session when the reconciliation already gave it the IP' do
+    WhatsappProxy::Assigner.new.resolve(session, WhatsappProxy::SessionOwner.find(session), WhatsappProxy::Pool.new('datacenter'))
+    expect(WhatsappProxy::Assignment.last).to have_attributes(proxy_address: '10.0.0.2', previous_pool: 'datacenter')
+    allow(client).to receive(:get_session).and_return(stopped, stopped(server: '10.0.0.2:6000'))
+
+    described_class.perform_now(session)
+
+    expect(client).to have_received(:start_session).with(session, proxy_conferido: true)
+    expect(WhatsappProxy::Assignment.last).to have_attributes(proxy_address: '10.0.0.2', previous_pool: nil)
+  end
+
+  it 'still starts when an earlier try already wrote the proxy to the engine' do
+    allow(client).to receive(:get_session).and_return(remote_with_proxy, remote_with_proxy)
+
+    described_class.perform_now(session)
+
+    expect(client).to have_received(:start_session).with(session, proxy_conferido: true)
   end
 
   it 'does not start when the engine did not keep the proxy, and the inbox keeps waiting' do

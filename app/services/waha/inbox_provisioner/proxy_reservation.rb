@@ -19,7 +19,7 @@ class Waha::InboxProvisioner::ProxyReservation
   # fica gravada antes de a sessão ser criada, e o motor a cria parada (WhatsappProxy::Hold). Recurso desligado: nada muda.
   def session_proxy(remote)
     config = @proxy&.to_session_config || remote&.dig('config', 'proxy')
-    @assigner.mark_pending!(@session) unless config
+    WhatsappProxy::Hold.wait!(@assigner, @session) unless config
     config
   end
 
