@@ -258,10 +258,12 @@ Autonom.ia). Regra decidida em 14/10/2026:
   IP do servidor. A pessoa vê "Estamos preparando o seu WhatsApp" na conexão, e a lista de conversas mostra uma faixa
   amarela. A conferência de 10 minutos não conta essa caixa como queda. Quando a reconciliação acha IP, o `ApplyJob`
   grava o proxy no motor, confere e só então liga (Híbrido pausado continua parado até o "Retomar").
-  - **Alerta urgente**, sempre com o que fazer: `plano_esgotado` quando falta IP livre na fatia (pôr IPs livres do plano
-    na fatia desta stack ou comprar mais na Webshare, e fazer o deploy); `caixa_sem_proxy` nos outros casos (a plataforma
-    tenta de novo; se a caixa não ligar em 1 hora, conferir a Webshare e a fatia). Um só por caixa: com o plano esgotado,
-    `caixa_sem_proxy` não repete o aviso.
+  - **Alerta urgente**, sempre com o que fazer: `plano_esgotado` quando falta IP livre na fatia (comprar IP no plano se
+    não sobrar, pôr os livres na variável da fatia desta stack sem repetir IP da outra stack, e fazer o deploy);
+    `caixa_sem_proxy` nos outros casos (fatia vazia: preencher a variável e fazer o deploy; senão a plataforma tenta a
+    cada 10 minutos e, se a caixa seguir parada depois de 1 hora, conferir a Webshare). Um só por caixa: com o plano
+    esgotado, `caixa_sem_proxy` não repete. A caixa refeita que reaproveita a sessão com o proxy que já tinha fica
+    pendente sem alerta (está ligada).
 - Sessão que já existe sem atribuição **nunca** ganha proxy sozinha (nem abrindo a aba, nem reconectando): só pela
   importação ou por `bundle exec rails "autonomia:whatsapp_proxy:migrar[SESSAO]"` — uma por vez, com a mesma trava do
   ApplyJob (ocupada, recusa), confere o `/timelock` antes e recusa com restrição ativa ou sem conseguir conferir;

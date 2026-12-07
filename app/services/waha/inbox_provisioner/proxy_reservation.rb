@@ -24,11 +24,12 @@ class Waha::InboxProvisioner::ProxyReservation
     config
   end
 
-  # A espera já gravada antes de criar a sessão não é gravada de novo.
+  # A espera já gravada antes de criar a sessão não é gravada de novo. A sessão reaproveitada com o proxy que já tinha fica
+  # pendente sem alerta: está ligada, não parada.
   def confirm!
     return @assigner.mark_applied!(@session, @proxy) if @proxy
 
-    @assigner.mark_pending!(@session) unless @waiting
+    @assigner.mark_pending!(@session, alert: false) unless @waiting
   end
 
   # Volta à reserva de antes, sob a mesma trava e as mesmas validações do Assigner: se outra conta pegou o IP antigo
