@@ -10,7 +10,7 @@ import {
 
 import { useRelationships } from 'dashboard/composables/useRelationships';
 import ContactMediaPanel from 'dashboard/components-next/Relationships/ContactMediaPanel.vue';
-import GalleryView from 'dashboard/components/widgets/conversation/components/GalleryView.vue';
+import GaleriaDaConversa from 'dashboard/components-next/conversa-canal/galeria/GaleriaDaConversa.vue';
 import Media from 'dashboard/components-next/SharedAttachments/Media.vue';
 import Files from 'dashboard/components-next/SharedAttachments/Files.vue';
 import Spinner from 'dashboard/components-next/spinner/Spinner.vue';
@@ -111,7 +111,7 @@ watch(
         @jump-to-message="onJumpToMessage"
       />
     </div>
-    <GalleryView
+    <GaleriaDaConversa
       v-if="showGallery && selectedAttachment"
       v-model:show="showGallery"
       :attachment="selectedAttachment"

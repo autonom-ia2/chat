@@ -1097,6 +1097,28 @@
     "WHATSAPP_PREPARANDO": {
       "TITULO": "O WhatsApp desta caixa ainda está sendo preparado",
       "AJUDA": "Você não precisa fazer nada. Quando chegar a hora de ler o QR Code, avisamos aqui."
+    },
+    "GALERIA": {
+      "VOCE": "Você",
+      "MAIS": "Mais opções",
+      "APROXIMAR": "Aproximar",
+      "AFASTAR": "Afastar",
+      "GIRAR_ESQUERDA": "Girar para a esquerda",
+      "GIRAR_DIREITA": "Girar para a direita",
+      "BAIXAR": "Baixar",
+      "FECHAR": "Fechar",
+      "ANTERIOR": "Anterior",
+      "PROXIMA": "Próxima",
+      "CONTADOR": "{atual} de {total}",
+      "DESCRICAO": "Foto enviada por {nome} em {data}",
+      "CARREGANDO": "Abrindo a foto",
+      "FALHOU_FOTO": "Não conseguimos abrir esta foto.",
+      "FALHOU_FOTO_DICA": "Confira se a internet está ligada e toque em Tentar de novo. Se continuar assim, peça para mandarem a foto outra vez.",
+      "FALHOU_VIDEO": "Não conseguimos abrir este vídeo.",
+      "FALHOU_VIDEO_DICA": "Confira se a internet está ligada e toque em Tentar de novo. Se continuar assim, peça para mandarem o vídeo outra vez.",
+      "TENTAR_DE_NOVO": "Tentar de novo",
+      "BAIXANDO": "Baixando. O arquivo vai para a pasta Downloads.",
+      "SEM_INTERNET": "Sem internet agora. Confira o Wi-Fi ou os dados do celular e toque em Baixar de novo."
     }
   }
 }
