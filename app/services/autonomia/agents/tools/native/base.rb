@@ -335,6 +335,17 @@ class Autonomia::Agents::Tools::Native::Base
     []
   end
 
+  # DEPOIS DO FECHO AINDA VALE TENTAR UMA ENTREGA? (#3478.) O encerramento pergunta isto para agendar o
+  # `EntregaTardiaJob`, e o job pergunta de novo a cada tentativa. Falso por padrão.
+  def reentrega_tardia?(_handle)
+    false
+  end
+
+  # As entregas de arquivo que esta tentativa tardia conseguiu gerar. Vazio por padrão.
+  def entregas_tardias(_handle)
+    []
+  end
+
   # O CLIENTE JÁ TEM RESULTADO DESTA EXECUÇÃO? (entrega 8.)
   #
   # `ToolRun#delivered_count` não responde isso: ele conta QUALQUER item aceito para publicação,

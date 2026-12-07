@@ -54,6 +54,7 @@ class Autonomia::Agents::Tools::Encerramento
     entregou = adquiriu_o_trabalho? && etapa('entregas') { entregar_o_que_resta }
     tipo = etapa('evento') { fecho(entregou).tap { |desfecho| disparar(desfecho) } }
     etapa('nota') { anotar_para_a_equipe(tipo) }
+    etapa('entrega_tardia') { agendar_entrega_tardia(tipo) }
     entregou
   rescue StandardError => e
     Rails.logger.warn("[autonomia][tool] encerramento falhou slug=#{@run.slug} #{e.class}")
@@ -71,6 +72,7 @@ class Autonomia::Agents::Tools::Encerramento
     tipo = evento.presence || conclusao
     disparar(tipo)
     etapa('nota') { anotar_para_a_equipe(tipo) }
+    etapa('entrega_tardia') { agendar_entrega_tardia(tipo) }
     nil
   end
 
@@ -96,6 +98,16 @@ class Autonomia::Agents::Tools::Encerramento
   # mesmo quando a escrita do aceite dele falhou e a lista do aceite não o mostra.
   def disparar(tipo)
     ::Autonomia::Agents::Tools::Evento.disparar(@run, tipo, depois_de: [@adiada].compact) if tipo
+  end
+
+  # O RESULTADO GUARDADO QUE NÃO CHEGOU AO CLIENTE AINDA PODE CHEGAR (#3478): quando o desfecho é `valores_guardados`
+  # e a ferramenta diz que ainda há o que entregar (na cotação, o comparativo que o portal não gerou na hora), o
+  # `EntregaTardiaJob` pede de novo, espaçado e com teto. Vale para as duas portas do encerramento, e para a
+  # execução que termina em `done` sem o arquivo.
+  def agendar_entrega_tardia(tipo)
+    return unless tipo == 'valores_guardados' && ferramenta.present? && ferramenta.reentrega_tardia?(handle_da_ferramenta)
+
+    ::Autonomia::Agents::Tools::EntregaTardiaJob.agendar(@run)
   end
 
   # O que a ferramenta ainda tem para entregar, publicado na ordem em que ela devolveu.

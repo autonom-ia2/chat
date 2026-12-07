@@ -89,6 +89,26 @@ module Autonomia::Agents::Tools::Native::InsuranceQuote::Fecho
     [entrega]
   end
 
+  # O COMPARATIVO QUE AINDA VALE PEDIR DEPOIS DO FECHO (#3478): há preço emitido e o comparativo não foi assumido.
+  # Sem o teto de `TETO_DE_TENTATIVAS`, que é das passadas da cotação: quem espaça e limita as tentativas
+  # tardias é o `EntregaTardiaJob`.
+  def reentrega_tardia?(handle)
+    handle = handle.to_h
+    Array(handle[self.class::DELIVERED_KEY]).any? && !comparativo_assumido?(handle)
+  end
+
+  # UM PEDIDO DO COMPARATIVO AO PORTAL, minutos depois do fecho (#3478). Em chat#585 o mesmo PDF que falhou no
+  # prazo saiu minutos depois. A identidade vai à linha antes de publicar, como em `closing_deliveries`.
+  def entregas_tardias(handle)
+    return [] unless reentrega_tardia?(handle)
+
+    entrega = gerar_comparativo(handle.to_h)
+    return [] if entrega.nil?
+
+    gravar_na_linha { run.merge_handle!(marcas_do_comparativo(entrega)) } if run
+    [entrega]
+  end
+
   # RESULTADO DA COTAÇÃO É O QUE O PUBLICADOR ACEITOU: o comparativo e, nas execuções abertas antes da
   # fatia 3 do #420, o lote de preço. Nunca o `pedido` — a pergunta pelo dado
   # que falta também é uma entrega aceita (`poll` a devolve, e `delivered_count` a conta), e era por
