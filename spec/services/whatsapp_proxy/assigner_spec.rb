@@ -60,6 +60,19 @@ RSpec.describe WhatsappProxy::Assigner do
       expect(log).to include('plano isp sem IP do Brasil livre')
     end
 
+    it 'a new inbox without a free IP alerts plano_esgotado once, without caixa_sem_proxy on top (#3451)' do
+      hybrid_session!('hybrid-5511900000001', account)
+
+      log = capture_log do
+        assigner.for('hybrid-5511900000001')
+        assigner.mark_pending!('hybrid-5511900000001')
+      end
+
+      expect(WhatsappProxy::Assignment.last).to have_attributes(session_name: 'hybrid-5511900000001', pending?: true)
+      expect(log).to include('plano_esgotado')
+      expect(log).not_to include('caixa_sem_proxy')
+    end
+
     it 'prefers São Paulo ("Sao Paolo" spelling too) among Brazilian IPs' do
       waha_session!('5511900000001', account)
       datacenter_list.push(sao_paolo)
@@ -305,11 +318,20 @@ RSpec.describe WhatsappProxy::Assigner do
     end
 
     it 'records a pending assignment (and alerts) for a new inbox created without proxy (M6)' do
-      log = capture_log { assigner.mark_pending!('5511900000001') }
+      allow(WhatsappProxy::Alert).to receive(:notify!)
+      assigner.mark_pending!('5511900000001')
 
       expect(WhatsappProxy::Assignment.last).to have_attributes(session_name: '5511900000001', pending?: true, pool: 'datacenter')
-      expect(log).to include('caixa_sem_proxy')
+      expect(WhatsappProxy::Alert).to have_received(:notify!).with('caixa_sem_proxy', anything, hash_including(level: :error))
       expect { assigner.mark_pending!('5511900000001') }.not_to change(WhatsappProxy::Assignment, :count)
+    end
+
+    it 'records the pending assignment without alert for a reused session that already has a proxy (#3451)' do
+      allow(WhatsappProxy::Alert).to receive(:notify!)
+      assigner.mark_pending!('5511900000001', alert: false)
+
+      expect(WhatsappProxy::Assignment.last).to have_attributes(session_name: '5511900000001', pending?: true)
+      expect(WhatsappProxy::Alert).not_to have_received(:notify!)
     end
 
     it 'keeps the previous IP when moving a number, to come back to it if the engine refuses (H2)' do

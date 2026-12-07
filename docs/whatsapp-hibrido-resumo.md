@@ -199,7 +199,8 @@ Autonom.ia). Regra decidida em 14/10/2026:
 
 - **O tipo do número escolhe o plano.** Híbrido → Static Residential (`proxy_subtype` `isp`); WAHA comum → Proxy
   Server (datacenter, `proxy_subtype` `default`). O plano `residential` (rotativo) nunca é usado, nem modo `-rotate`.
-- **Sempre IP do Brasil.** Sem IP brasileiro livre no plano, o número fica sem proxy (log de erro); nunca outro país.
+- **Sempre IP do Brasil.** Sem IP brasileiro livre no plano, o número espera IP (`plano_esgotado`, urgente); nunca outro
+  país, e caixa nova nunca liga sem IP (ver abaixo).
 - **Um IP por conta, até N números por IP** (`WHATSAPP_PROXY_MAX_NUMBERS_PER_IP`, padrão 3). Número novo reaproveita o
   IP da conta (mesmo plano) que ainda tem vaga; senão pega um IP livre (São Paulo primeiro). Duas contas nunca no mesmo
   IP. A conta vem da caixa (Híbrido: conexão da caixa Cloud; WAHA: canal API `provider=waha`).
@@ -250,9 +251,19 @@ Autonom.ia). Regra decidida em 14/10/2026:
   endereço, porta, id da Webshare, IP anterior, falhas). Usuário e senha do proxy nunca são gravados: vêm da API na
   hora de configurar a sessão e só vão no corpo do pedido ao motor. A tabela guarda apenas um HMAC da credencial.
 - Caixa WAHA nova e conexão Híbrida nova nascem com proxy. IP livre é o da fatia que não está na tabela, nem em uso por
-  outra sessão do próprio motor (`GET /api/sessions?all=true`, só o host), nem reservado, nem em quarentena. Webshare
-  fora na criação: a caixa nasce sem proxy, a atribuição fica **pendente** (alerta `caixa_sem_proxy`) e a reconciliação
-  tenta de novo, com recuo.
+  outra sessão do próprio motor (`GET /api/sessions?all=true`, só o host), nem reservado, nem em quarentena.
+- **Caixa sem IP nasce parada** (#3451). Sem IP na criação (plano esgotado, fatia vazia ou Webshare fora), a caixa é
+  criada, a atribuição fica **pendente** antes de a sessão existir e o motor cria a sessão parada
+  (`WhatsappProxy::Hold`; `Waha::Client::SemIpNaoLiga` impede criar ligada, ligar e religar sem IP). Ela nunca sai pelo
+  IP do servidor. A pessoa vê "Estamos preparando o seu WhatsApp" na conexão, e a lista de conversas mostra uma faixa
+  amarela. A conferência de 10 minutos não conta essa caixa como queda. Quando a reconciliação acha IP, o `ApplyJob`
+  grava o proxy no motor, confere e só então liga (Híbrido pausado continua parado até o "Retomar").
+  - **Alerta urgente**, sempre com o que fazer: `plano_esgotado` quando falta IP livre na fatia (comprar IP no plano se
+    não sobrar, pôr os livres na variável da fatia desta stack sem repetir IP da outra stack, e fazer o deploy);
+    `caixa_sem_proxy` nos outros casos (fatia vazia: preencher a variável e fazer o deploy; senão a plataforma tenta a
+    cada 10 minutos e, se a caixa seguir parada depois de 1 hora, conferir a Webshare). Um só por caixa: com o plano
+    esgotado, `caixa_sem_proxy` não repete. A caixa refeita que reaproveita a sessão com o proxy que já tinha fica
+    pendente sem alerta (está ligada).
 - Sessão que já existe sem atribuição **nunca** ganha proxy sozinha (nem abrindo a aba, nem reconectando): só pela
   importação ou por `bundle exec rails "autonomia:whatsapp_proxy:migrar[SESSAO]"` — uma por vez, com a mesma trava do
   ApplyJob (ocupada, recusa), confere o `/timelock` antes e recusa com restrição ativa ou sem conseguir conferir;

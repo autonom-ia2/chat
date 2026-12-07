@@ -89,9 +89,11 @@ class WhatsappProxy::Assigner
     candidate.present? && candidate.address != excluding
   end
 
-  # Sessão nova que nasceu sem proxy porque a Webshare estava fora (#1516, M6): fica pendente e a reconciliação tenta
-  # de novo, com recuo. Só com o recurso ligado e caixa conhecida; atribuição existente não muda.
-  def mark_pending!(session_name)
+  # Sessão nova sem IP (#1516, M6): fica pendente, parada (WhatsappProxy::Hold, #3451), e a reconciliação dá o IP quando
+  # houver. Só com o recurso ligado e caixa conhecida; atribuição existente não muda. O alerta é urgente, porque a caixa não
+  # liga até ganhar o IP. Com o plano esgotado, `for` já avisou (`plano_esgotado`, urgente): não repete. `alert: false`: a
+  # sessão reaproveitada já tem proxy no motor e está ligada; só fica pendente para a reconciliação dar um IP gerenciado.
+  def mark_pending!(session_name, alert: true)
     return unless enabled?
 
     owner = WhatsappProxy::SessionOwner.find(session_name)
@@ -99,8 +101,10 @@ class WhatsappProxy::Assigner
 
     WhatsappProxy::Assignment.create!(session_name: session_name, account_id: owner.account_id, pool: owner.pool,
                                       assigned_at: Time.current)
-    WhatsappProxy::Alert.notify!('caixa_sem_proxy', "session=#{session_name} nasceu sem proxy: nova tentativa na reconciliação",
-                                 session: session_name, pool: owner.pool)
+    return if !alert || exhausted?(session_name)
+
+    WhatsappProxy::Alert.notify!('caixa_sem_proxy', "session=#{session_name} parada esperando IP: nova tentativa na reconciliação",
+                                 level: :error, session: session_name, pool: owner.pool)
   end
 
   # A sessão saiu do motor: o número deixa o IP (que volta ao plano quando não sobra número da conta nele).
@@ -217,7 +221,7 @@ class WhatsappProxy::Assigner
     return unless exhausted?(session_name)
 
     WhatsappProxy::Alert.notify!('plano_esgotado', "plano #{owner.pool} sem IP do Brasil livre na fatia desta stack: " \
-                                                   "session=#{session_name} segue sem proxy. Compre mais IPs ou amplie a fatia.",
+                                                   "session=#{session_name} espera IP. Ponha IPs na fatia ou compre mais.",
                                  level: :error, session: session_name, pool: owner.pool)
   end
 
