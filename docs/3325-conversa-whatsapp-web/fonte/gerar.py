@@ -72,7 +72,7 @@ corpo = f'''<a class="pular" href="#onde">Ir para o conteúdo</a>
 <p class="epico"><a href="{REPO}3325">Épico #3325</a> · chat2you · atualizado em {ATUALIZADO}</p>
 <h1>Atender pelo painel sem voltar ao WhatsApp Web</h1>
 <p class="lide">{t(RESULTADO)}</p>
-<p class="situacao">{tique('ar')} <span>{t(SITUACAO)}</span></p>
+<p class="situacao">{tique('aceita' if all(v[0] == 'aceita' for v in ONDE.values()) else 'ar')} <span>{t(SITUACAO)}</span></p>
 </div></header>
 <nav aria-label="Partes do plano"><div class="miolo">{"".join(f'<a href="#{i}">{n}</a>' for i, n in NAV)}</div></nav>
 <main class="miolo">
