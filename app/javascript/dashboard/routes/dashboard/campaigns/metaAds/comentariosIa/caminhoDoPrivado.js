@@ -43,8 +43,9 @@ export const temLinkNoTexto = texto =>
     .flatMap(linha => linha.split(' '))
     .some(pedaco => COMECOS_DE_LINK.some(comeco => pedaco.startsWith(comeco)));
 
-// O arquivo do dono pode ser de qualquer tipo. Foto, vídeo, áudio e PDF a Meta mostra dentro da conversa, até um
-// tamanho; os outros (Word, Excel, zip) e os maiores a pessoa abre por um botão. O primeiro privado de um comentário é
+// O arquivo do dono pode ser de qualquer tipo. Foto, vídeo e áudio a Meta mostra dentro da conversa, até um
+// tamanho; PDF, os outros (Word, Excel, zip) e os maiores a pessoa abre por um botão (#3480: o anexo de PDF abre atrás
+// do aviso "link fora do Facebook"). O primeiro privado de um comentário é
 // uma mensagem só: ali o arquivo vai sempre no botão (`direto`).
 export const ARQUIVO_LIMIT_MB = 40;
 const MB = 1024 * 1024;
@@ -58,7 +59,6 @@ const NA_CONVERSA = {
     ate: 25 * MB,
     tipos: ['audio/aac', 'audio/mp4', 'audio/x-m4a', 'audio/wav'],
   },
-  pdf: { ate: 25 * MB, tipos: ['application/pdf'] },
 };
 export const arquivoGrande = arquivo => arquivo.size > ARQUIVO_LIMIT_MB * MB;
 export const comoOArquivoChega = (arquivo, direto) => {
