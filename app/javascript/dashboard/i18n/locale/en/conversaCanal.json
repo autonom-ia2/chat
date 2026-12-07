@@ -860,7 +860,8 @@
       }
     },
     "NOTA_DO_CONECTOR": {
-      "AVISO": "⚠️ A WhatsApp message did not reach this conversation. Check the inbox phone."
+      "AVISO": "⚠️ A WhatsApp message did not reach this conversation. Check the inbox phone.",
+      "AVISO_ENVIO": "⚠️ One of your replies before this line did not go out on WhatsApp, even with ✓. If it is still needed, write it again."
     },
     "INSTAGRAM": {
       "HORARIO": "{mes} {dia}, {ano} {hora}",

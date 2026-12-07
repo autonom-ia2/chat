@@ -170,6 +170,35 @@ describe Waha::Conexoes::SoReenvioPedido, :aggregate_failures, type: :request do
     expect(atualizacoes.sole['content_attributes']).to eq('deleted' => true)
   end
 
+  # #3464: a falha que o próprio conector avisou (caixa desconectada) não volta a ele como pedido de reenvio.
+  it 'a falha que o conector avisou não vira pedido; Enviar de novo pede uma vez' do
+    mensagem = create(:message, account: account, inbox: caixa, conversation: conversa, message_type: :outgoing, sender: atendente,
+                                content: 'São R$ 100')
+
+    entregar { Waha::NotaDeEnvio.marcar_nao_enviada(mensagem, 'O WhatsApp desta caixa está desconectado.') }
+
+    expect(atualizacoes.size).to eq(1)
+    expect(pedidos).to be_empty
+    expect(mensagem.reload).to have_attributes(status: 'failed', external_error: 'O WhatsApp desta caixa está desconectado.')
+
+    saidas.clear
+    reenviar(mensagem)
+    expect(pedidos.sole['content_attributes']).to eq('external_error' => nil)
+    expect(mensagem.reload.content_attributes).not_to have_key(Waha::NotaDeEnvio::MARCA)
+  end
+
+  it 'com formato rico, que guarda os atributos no reenvio, a marca sai e o pedido chega' do
+    opcoes = { type: 'options', header: 'Horários', options: [{ id: 'm', title: 'Manhã' }, { id: 't', title: 'Tarde' }] }
+    mensagem = falhou(content: 'Qual horário?', atributos: { rich_message: opcoes })
+    # A marca só é gravada por dentro (Waha::NotaDeEnvio), numa atualização: na criação, o ContractGuard a tira.
+    mensagem.update!(content_attributes: mensagem.content_attributes.merge(Waha::NotaDeEnvio::MARCA => true))
+
+    reenviar(mensagem)
+
+    expect(pedidos.sole['content_attributes']).to include('external_error' => nil)
+    expect(pedidos.sole['content_attributes']).not_to have_key(Waha::NotaDeEnvio::MARCA)
+  end
+
   it 'a caixa API que não é WAHA não muda: nem o reenvio, nem a atualização seguinte' do
     api = create(:channel_api, account: account, webhook_url: 'https://ponte.example/hook')
     outra = create(:conversation, account: account, inbox: api.inbox)

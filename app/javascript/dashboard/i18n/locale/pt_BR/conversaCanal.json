@@ -860,7 +860,8 @@
       }
     },
     "NOTA_DO_CONECTOR": {
-      "AVISO": "⚠️ Uma mensagem do WhatsApp não chegou aqui. Confira no celular da caixa."
+      "AVISO": "⚠️ Uma mensagem do WhatsApp não chegou aqui. Confira no celular da caixa.",
+      "AVISO_ENVIO": "⚠️ Uma resposta sua antes desta linha não saiu pelo WhatsApp, mesmo com ✓. Se ainda precisar, escreva de novo."
     },
     "INSTAGRAM": {
       "HORARIO": "{dia} de {mes} de {ano} {hora}",
