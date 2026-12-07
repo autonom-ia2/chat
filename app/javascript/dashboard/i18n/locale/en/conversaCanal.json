@@ -860,7 +860,8 @@
       }
     },
     "NOTA_DO_CONECTOR": {
-      "AVISO": "⚠️ A WhatsApp message did not reach this conversation. Check the inbox phone."
+      "AVISO": "⚠️ A WhatsApp message did not reach this conversation. Check the inbox phone.",
+      "AVISO_ENVIO": "⚠️ One of your replies before this line did not go out on WhatsApp, even with ✓. If it is still needed, write it again."
     },
     "INSTAGRAM": {
       "HORARIO": "{mes} {dia}, {ano} {hora}",
@@ -1103,6 +1104,28 @@
       "ABRINDO": "Opening the document…",
       "DEMORANDO": "This is taking a while to open here. Use the Download button to save the file.",
       "ABRIR_CURTO": "Open"
+    },
+    "GALERIA": {
+      "VOCE": "You",
+      "MAIS": "More options",
+      "APROXIMAR": "Zoom in",
+      "AFASTAR": "Zoom out",
+      "GIRAR_ESQUERDA": "Rotate left",
+      "GIRAR_DIREITA": "Rotate right",
+      "BAIXAR": "Download",
+      "FECHAR": "Close",
+      "ANTERIOR": "Previous",
+      "PROXIMA": "Next",
+      "CONTADOR": "{atual} of {total}",
+      "DESCRICAO": "Photo sent by {nome} on {data}",
+      "CARREGANDO": "Opening the photo",
+      "FALHOU_FOTO": "We couldn't open this photo.",
+      "FALHOU_FOTO_DICA": "Check that the internet is on and tap Try again. If it keeps happening, ask them to send the photo again.",
+      "FALHOU_VIDEO": "We couldn't open this video.",
+      "FALHOU_VIDEO_DICA": "Check that the internet is on and tap Try again. If it keeps happening, ask them to send the video again.",
+      "TENTAR_DE_NOVO": "Try again",
+      "BAIXANDO": "Downloading. The file goes to your Downloads folder.",
+      "SEM_INTERNET": "No internet right now. Check your Wi-Fi or mobile data and tap Download again."
     }
   }
 }

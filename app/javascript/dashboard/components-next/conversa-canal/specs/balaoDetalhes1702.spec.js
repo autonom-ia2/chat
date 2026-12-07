@@ -61,7 +61,7 @@ const global = ({ meta = false } = {}) => ({
     ...montagem.stubs,
     MessageMeta: !meta,
     NovaConversaEntrada: true,
-    GalleryView: true,
+    GaleriaDaConversa: true,
     VoiceCall: true,
   },
 });

@@ -28,13 +28,21 @@ const meta = computed(() =>
   erroDaMeta(props.error, inbox.value?.channelType === INBOX_TYPES.WHATSAPP)
 );
 
+// #3464: o limite de um dia é a janela da Meta. No WhatsApp por QR Code (WAHA) ela não
+// existe, e a caixa que cai na sexta pode voltar só na segunda: o botão continua.
+const semJanela = computed(
+  () =>
+    inbox.value?.channelType === INBOX_TYPES.API &&
+    Boolean(inbox.value?.wahaProvider)
+);
+
 const canRetry = computed(() => {
   const hasContent = content.value !== null;
   const hasAttachments = attachments.value && attachments.value.length > 0;
   return (
     !props.readOnly &&
     meta.value.podeReenviar &&
-    !hasOneDayPassed(createdAt.value) &&
+    (semJanela.value || !hasOneDayPassed(createdAt.value)) &&
     (hasContent || hasAttachments)
   );
 });
