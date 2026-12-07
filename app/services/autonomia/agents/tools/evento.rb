@@ -54,7 +54,7 @@ class Autonomia::Agents::Tools::Evento
     'encerrada_por_prazo' => 'a consulta terminou, e o resultado já foi enviado nesta conversa.',
     # chat#612: nada falhou; nenhuma seguradora trouxe proposta. O motivo fica com a equipe (`Tools::NotaInterna`).
     'sem_aceitacao' => 'a consulta terminou e nenhuma seguradora trouxe proposta; nada chegou à pessoa.',
-    TARDIO => 'o arquivo que não tinha saído quando a consulta terminou acabou de ser enviado nesta conversa.',
+    TARDIO => 'o arquivo com a comparação desta cotação acabou de ser enviado nesta conversa.',
     CONSULTA_CONCLUIDA => 'a consulta que a pessoa pediu terminou. O resultado está no bloco abaixo e ainda não foi dito a ela.',
     CONSULTA_FALHOU => 'a consulta que a pessoa pediu não pôde ser concluída (erro ou tempo esgotado), e nada chegou a ela. ' \
                        'Diga que não conseguiu agora.'
@@ -136,6 +136,11 @@ class Autonomia::Agents::Tools::Evento
 
   def consulta?
     CONSULTAS.include?(tipo)
+  end
+
+  # O aviso do PDF tardio é cortesia: sem nota ao atendente e sem passar a conversa quando não sai (`EventoJob`).
+  def tardio?
+    tipo == TARDIO
   end
 
   def marca

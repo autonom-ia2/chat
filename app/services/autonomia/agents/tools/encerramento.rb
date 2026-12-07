@@ -56,8 +56,8 @@ class Autonomia::Agents::Tools::Encerramento
     entregou = adquiriu_o_trabalho? && etapa('entregas') { entregar_o_que_resta }
     desfecho = etapa('desfecho') { fecho(entregou) }
     tipo = etapa('evento') { desfecho.tap { |escolhido| disparar(escolhido) } }
-    etapa('nota') { anotar_para_a_equipe(tipo) }
-    etapa('entrega_tardia') { agendar_entrega_tardia(desfecho) }
+    agendou = etapa('entrega_tardia') { agendar_entrega_tardia(desfecho) }
+    etapa('nota') { anotar_para_a_equipe(tipo, agendou) }
     entregou
   rescue StandardError => e
     Rails.logger.warn("[autonomia][tool] encerramento falhou slug=#{@run.slug} #{e.class}")
@@ -74,8 +74,8 @@ class Autonomia::Agents::Tools::Encerramento
   def concluir(evento = nil)
     tipo = evento.presence || conclusao
     disparar(tipo)
-    etapa('nota') { anotar_para_a_equipe(tipo) }
-    etapa('entrega_tardia') { agendar_entrega_tardia(tipo) }
+    agendou = etapa('entrega_tardia') { agendar_entrega_tardia(tipo) }
+    etapa('nota') { anotar_para_a_equipe(tipo, agendou) }
     nil
   end
 
@@ -111,11 +111,12 @@ class Autonomia::Agents::Tools::Encerramento
   # UM AGENDAMENTO POR EXECUÇÃO: a marca `ENTREGA_TARDIA_KEY` é adquirida no banco antes de agendar. A reentrada (retry
   # depois de um processo morto no meio, motor e varredor se cruzando) encontra a marca e não abre uma segunda
   # corrente de jobs. O desfecho vem calculado à parte do disparo: o evento que cai não cala a nova tentativa.
+  # -> agendou? (a nota do fecho diz então que a plataforma vai tentar de novo).
   def agendar_entrega_tardia(tipo)
-    return unless tipo == 'valores_guardados' && ferramenta.present? && ferramenta.reentrega_tardia?(handle_da_ferramenta)
-    return unless @run.merge_handle!({ ENTREGA_TARDIA_KEY => true }, ausente: ENTREGA_TARDIA_KEY)
+    return false unless tipo == 'valores_guardados' && ferramenta.present? && ferramenta.reentrega_tardia?(handle_da_ferramenta)
+    return false unless @run.merge_handle!({ ENTREGA_TARDIA_KEY => true }, ausente: ENTREGA_TARDIA_KEY)
 
-    ::Autonomia::Agents::Tools::EntregaTardiaJob.agendar(@run)
+    ::Autonomia::Agents::Tools::EntregaTardiaJob.agendar(@run).present?
   rescue StandardError
     # O enfileiramento caiu (Redis fora): solta a marca, para a reentrada poder agendar.
     @run.merge_handle!({}, remover: [ENTREGA_TARDIA_KEY])
@@ -216,10 +217,12 @@ class Autonomia::Agents::Tools::Encerramento
   # O que a equipe precisa saber e o cliente não ouve (chat#612): a nota interna, depois do evento. Não levanta
   # (`etapa`): a nota é cortesia, e o desfecho já saiu. Uma nota por execução (`NotaInterna`): quem ficou sem proposta
   # e o que o desfecho diz (`tipo`, o evento disparado; false quando a escolha dele caiu) vão juntos.
-  def anotar_para_a_equipe(tipo)
+  # `agendou`: a entrega tardia foi agendada, e a nota diz que a plataforma tenta de novo no lugar de "não chegou".
+  def anotar_para_a_equipe(tipo, agendou = false)
     return if ferramenta.nil?
 
-    partes = [ferramenta.nota_da_equipe(handle_da_ferramenta), tipo.presence && ferramenta.nota_do_desfecho(tipo)]
+    desfecho = agendou ? ferramenta.nota_da_entrega_tardia(:agendada) : tipo.presence && ferramenta.nota_do_desfecho(tipo)
+    partes = [ferramenta.nota_da_equipe(handle_da_ferramenta), desfecho]
     ::Autonomia::Agents::Tools::NotaInterna.postar(@run, partes.compact_blank.join("\n\n"))
   end
 

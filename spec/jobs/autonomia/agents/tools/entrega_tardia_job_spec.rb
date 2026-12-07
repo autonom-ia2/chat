@@ -91,6 +91,9 @@ RSpec.describe Autonomia::Agents::Tools::EntregaTardiaJob, type: :job do
       expect(run.reload.status).to eq('failed')
       expect(Rails.logger).to have_received(:warn).with(a_string_including('comparativo falhou', 'motivo=validation'))
       expect(described_class).to have_been_enqueued.with(run.id, 0).exactly(:once)
+      # Quem lê "não chegou" manda à mão, e o cliente recebe dois PDFs: a nota diz que a plataforma tenta sozinha.
+      nota_do_fecho = conversation.messages.where(private: true).sole
+      expect(nota_do_fecho.content).to include('vai tentar mandar o PDF sozinha', 'não precisa fazer nada agora')
     end
   end
 
@@ -117,7 +120,51 @@ RSpec.describe Autonomia::Agents::Tools::EntregaTardiaJob, type: :job do
       # O arquivo não chega mudo: depois dele, a Lia diz que o comparativo chegou.
       expect(eventos_disparados(run)).to eq(%w[valores_guardados comparativo_tardio])
       # A equipe, que leu no fecho que o PDF não chegou, fica sabendo que não precisa mandar.
-      expect(notas_do_pdf_tardio.sole.content).to include('chegou ao cliente agora', 'Não precisa mandar')
+      expect(notas_do_pdf_tardio.sole.content).to include('conseguiu mandar agora', 'Não precisa mandar')
+    end
+
+    # A FALA DE VERDADE: o turno de evento roda e a Lia fala, com os fatos do PDF tardio, depois do arquivo.
+    it 'a Lia fala depois do PDF, com os fatos do arquivo que chegou depois' do
+      portal_gera
+      lia_responde('Te mandei em arquivo as opções, para você guardar.')
+
+      described_class.new.perform(run.id, 0)
+      Autonomia::Agents::Operate::EventoJob.new.perform(run.id, 'comparativo_tardio')
+
+      expect(bot_messages.map(&:content)).to eq([nil, 'Te mandei em arquivo as opções, para você guardar.'])
+      expect(bot_messages.last.content_attributes).to include(Autonomia::Agents::Tools::Evento::CHAVE => "#{run.id}:comparativo_tardio")
+      expect(queries_da_lia.sole).to include('A pessoa não sabia que esse arquivo viria')
+    end
+
+    # O JOB QUE CAI DEPOIS DO ACEITE (Redis fora no disparo): o retry não pede outro PDF, e ainda entrega a fala e a nota.
+    it 'o retry depois do aceite dispara a fala e posta a nota, sem segundo PDF' do
+      portal_gera
+      chamadas = 0
+      allow(Autonomia::Agents::Tools::Evento).to receive(:disparar).and_wrap_original do |original, *args, **kwargs|
+        chamadas += 1
+        raise Redis::CannotConnectError if chamadas == 1
+
+        original.call(*args, **kwargs)
+      end
+
+      expect { described_class.new.perform(run.id, 0) }.to raise_error(Redis::CannotConnectError)
+      described_class.new.perform(run.id, 0)
+
+      expect(bot_messages.count).to eq(1)
+      expect(eventos_disparados(run)).to eq(%w[valores_guardados comparativo_tardio])
+      expect(notas_do_pdf_tardio.sole.content).to include('conseguiu mandar agora')
+    end
+
+    # PESSOA NO COMANDO: o PDF não cai mudo no atendimento dela. A equipe recebe o caminho, e as tentativas param.
+    it 'com uma pessoa atendendo, nao manda o PDF e avisa a equipe' do
+      expect(portal).not_to receive(:quote_proposal)
+      conversation.update!(assignee: create(:user, account: account, role: :agent))
+
+      described_class.new.perform(run.id, 0)
+
+      expect(bot_messages).to be_empty
+      expect(described_class).not_to have_been_enqueued.with(run.id, 1)
+      expect(notas_do_pdf_tardio.sole.content).to include('não foi mandado ao cliente', 'gere o PDF no portal')
     end
 
     it 'nao manda um segundo PDF quando o primeiro ja foi aceito, mesmo com o portal devolvendo outra URL' do
@@ -146,7 +193,7 @@ RSpec.describe Autonomia::Agents::Tools::EntregaTardiaJob, type: :job do
       expect(bot_messages).to be_empty
       expect(described_class).not_to have_been_enqueued.with(run.id, described_class::ESPERAS.size)
       # Nenhuma tentativa deu certo: a equipe recebe o caminho, gerar no portal e mandar.
-      expect(notas_do_pdf_tardio.sole.content).to include('não saiu nem nas novas tentativas', 'Gere o PDF no portal')
+      expect(notas_do_pdf_tardio.sole.content).to include('não foi mandado ao cliente', 'gere o PDF no portal')
     end
 
     it 'nao pede ao portal pela execucao supersedida' do
@@ -169,6 +216,7 @@ RSpec.describe Autonomia::Agents::Tools::EntregaTardiaJob, type: :job do
 
       expect(bot_messages).to be_empty
       expect(described_class).not_to have_been_enqueued.with(run.id, 1)
+      expect(notas_do_pdf_tardio.sole.content).to include('não foi mandado ao cliente')
     end
 
     it 'nao manda o PDF dos dados antigos quando o cliente ja fez um pedido novo' do

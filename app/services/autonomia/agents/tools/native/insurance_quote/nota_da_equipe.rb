@@ -33,12 +33,20 @@ module Autonomia::Agents::Tools::Native::InsuranceQuote::NotaDaEquipe
     'valores_guardados' => 'O comparativo em PDF da cotação de %<cotacao>s (execução %<run>s) não chegou ao cliente. Os ' \
                            'preços estão guardados na cotação.'
   }.freeze
-  # O DESFECHO DO PDF TARDIO (#3478). A nota do fecho disse que o comparativo não chegou; esta fecha o assunto, para a
-  # equipe não mandar um segundo arquivo nem ficar sem saber que precisa mandar.
-  TARDIO_CHEGOU = 'O comparativo em PDF da cotação de %<cotacao>s (execução %<run>s) foi gerado depois do fecho e ' \
-                  'chegou ao cliente agora. Não precisa mandar.'.freeze
-  TARDIO_NAO_SAIU = 'O comparativo em PDF da cotação de %<cotacao>s (execução %<run>s) não saiu nem nas novas tentativas ' \
-                    'da plataforma. Gere o PDF no portal e mande ao cliente: os preços estão guardados na cotação.'.freeze
+  # O PDF TARDIO PARA A EQUIPE (#3478), em palavras de quem atende. `agendada` substitui a nota do fecho quando a
+  # plataforma vai tentar de novo: quem lê "não chegou" e manda à mão faz o cliente receber dois arquivos. `chegou` e
+  # `nao_saiu` fecham o assunto, um ou outro, sempre.
+  ENTREGA_TARDIA = {
+    agendada: 'O PDF com a comparação da cotação de %<cotacao>s não saiu no fim da cotação. A IA manda ao cliente as ' \
+              'opções e os preços por mensagem. A plataforma vai tentar mandar o PDF sozinha na próxima hora: não ' \
+              'precisa fazer nada agora, e o resultado aparece aqui numa nova nota. (código interno %<run>s)',
+    chegou: 'A plataforma conseguiu mandar agora ao cliente o PDF com a comparação da cotação de %<cotacao>s. Não ' \
+            'precisa mandar. (código interno %<run>s)',
+    nao_saiu: 'O PDF com a comparação da cotação de %<cotacao>s não foi mandado ao cliente. A IA mandou as opções e os ' \
+              'preços por mensagem no fim da cotação; confira na conversa. Se ele pedir o arquivo, gere o PDF no ' \
+              'portal e mande com uma frase como: "Segue em arquivo a comparação das opções que te passei." ' \
+              '(código interno %<run>s)'
+  }.freeze
 
   # -> nenhuma seguradora trouxe preço, e ao menos uma recusou escrevendo o motivo? Então o desfecho é
   # `sem_aceitacao`: nada falhou, e a Lia não diz que a cotação não pôde ser feita.
@@ -64,9 +72,9 @@ module Autonomia::Agents::Tools::Native::InsuranceQuote::NotaDaEquipe
     modelo && format(modelo, cotacao: cotacao_da_nota, run: run.id)
   end
 
-  # -> a nota do desfecho do PDF tardio (`TARDIO_CHEGOU` ou `TARDIO_NAO_SAIU`).
-  def nota_da_entrega_tardia(chegou)
-    format(chegou ? TARDIO_CHEGOU : TARDIO_NAO_SAIU, cotacao: cotacao_da_nota, run: run.id)
+  # -> a nota do PDF tardio no estado dado (`ENTREGA_TARDIA`).
+  def nota_da_entrega_tardia(estado)
+    format(ENTREGA_TARDIA.fetch(estado), cotacao: cotacao_da_nota, run: run.id)
   end
 
   private

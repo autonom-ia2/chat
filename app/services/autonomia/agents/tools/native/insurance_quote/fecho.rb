@@ -103,6 +103,10 @@ module Autonomia::Agents::Tools::Native::InsuranceQuote::Fecho
 
   # UM PEDIDO DO COMPARATIVO AO PORTAL, minutos depois do fecho (#3478). Em chat#585 o mesmo PDF que falhou no
   # prazo saiu minutos depois. A identidade vai à linha ANTES de publicar (`registrar_comparativo_tardio`).
+  def entrega_tardia_feita?(handle)
+    comparativo_tardio_assumido?(handle.to_h)
+  end
+
   def entregas_tardias(handle)
     return [] unless reentrega_tardia?(handle)
 

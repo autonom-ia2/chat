@@ -7,14 +7,15 @@
 #
 # QUEM DECIDE O QUE VALE ENTREGAR É A FERRAMENTA (`reentrega_tardia?`, `entregas_tardias`), como no
 # encerramento. ANTES DE CHAMAR O PORTAL o job confere o que o motor confere antes de cada passada
-# (`AsyncRunJob#stop?`): execução morta (supersedida, descartada ou barrada), agente sumido, vínculo que não está
-# mais autorizado (kill-switch da conta, agente desligado, allowlist) ou que mudou de dono. E o pedido mais novo do
+# (`AsyncRunJob#stop?`): execução morta (supersedida, descartada ou barrada), agente sumido, vínculo que não fala
+# mais (pessoa no comando, kill-switch da conta, agente desligado, allowlist) ou que mudou de dono. E o pedido mais novo do
 # mesmo bem: o cliente que corrigiu o pedido depois do fecho não recebe o PDF dos dados antigos. O publicador ainda
 # reconfere a autorização sob o lock (`AutorizacaoDaExecucao`).
 #
 # O ARQUIVO SAI SEM LEGENDA, como o comparativo do fecho, e depois dele a Lia fala, num turno de evento
 # (`Evento::TARDIO`): a pessoa sabe que é a cotação que pediu. A EQUIPE FICA SABENDO DO DESFECHO, numa nota
-# interna: o arquivo chegou (não precisa mandar) ou a última tentativa também falhou (precisa mandar). A identidade
+# interna: o arquivo chegou (não precisa mandar), ou não saiu (a última tentativa falhou, ou a IA deixou de
+# atender a conversa: pessoa no comando, agente desligado, outro dono), com o caminho para mandar. A identidade
 # de cada comparativo tardio vai à linha antes de publicar, e é por ela que uma segunda execução não pede outro PDF
 # nem dispara outra fala.
 class Autonomia::Agents::Tools::EntregaTardiaJob < ApplicationJob
@@ -36,39 +37,47 @@ class Autonomia::Agents::Tools::EntregaTardiaJob < ApplicationJob
 
   def perform(run_id, tentativa = 0)
     run = ::Autonomia::Agents::ToolRun.find_by(id: run_id)
-    return unless pode_tentar?(run)
+    return if run.blank? || run.dead? || run.agent.blank? || pedido_mais_novo?(run)
 
     ferramenta = montar(run)
     handle = run.handle.to_h.except(*::Autonomia::Agents::Tools::AsyncRunJob::MARCAS)
-    return unless ferramenta&.reentrega_tardia?(handle)
+    return if ferramenta.nil?
+    # O retry do job que caiu depois do aceite: o arquivo já está lá, falta a fala e a nota (as duas idempotentes).
+    return chegou(run, ferramenta) if ferramenta.entrega_tardia_feita?(handle)
+    return unless ferramenta.reentrega_tardia?(handle)
+    # A IA não atende mais esta conversa (pessoa no comando, agente desligado, outro dono): não manda, e a equipe sabe.
+    return avisar_a_equipe(run, ferramenta, :nao_saiu) unless atendimento_da_ia?(run)
 
     aceitas = Array(ferramenta.entregas_tardias(handle)).count { |entrega| publicar(run, entrega) }
-    return nao_saiu(run, ferramenta, tentativa) if aceitas.zero?
-
-    # O arquivo não chega mudo: a Lia diz que o comparativo chegou, depois de ele virar mensagem (`EventoJob`).
-    ::Autonomia::Agents::Tools::Evento.disparar(run, ::Autonomia::Agents::Tools::Evento::TARDIO)
-    avisar_a_equipe(run, ferramenta, true)
+    aceitas.zero? ? nao_saiu(run, ferramenta, tentativa) : chegou(run, ferramenta)
   end
 
   private
 
+  # O arquivo não chega mudo: a Lia fala depois de ele virar mensagem (`EventoJob`), e a equipe sabe que não precisa
+  # mandar.
+  def chegou(run, ferramenta)
+    ::Autonomia::Agents::Tools::Evento.disparar(run, ::Autonomia::Agents::Tools::Evento::TARDIO)
+    avisar_a_equipe(run, ferramenta, :chegou)
+  end
+
   # O portal não gerou, ou gerou e o arquivo não baixou: tenta de novo na próxima espera. Na última, a equipe fica
-  # sabendo que precisa mandar o PDF.
+  # sabendo, com o caminho para mandar o PDF.
   def nao_saiu(run, ferramenta, tentativa)
     return self.class.agendar(run, tentativa + 1) if ESPERAS[tentativa + 1]
 
-    avisar_a_equipe(run, ferramenta, false)
+    avisar_a_equipe(run, ferramenta, :nao_saiu)
   end
 
-  # A nota do fecho disse que o comparativo não chegou; esta diz o desfecho (`nota_da_entrega_tardia`).
-  def avisar_a_equipe(run, ferramenta, chegou)
-    ::Autonomia::Agents::Tools::NotaInterna.postar(run, ferramenta.nota_da_entrega_tardia(chegou), marca: "#{run.id}:#{MARCA_DA_NOTA}")
+  # A nota do fecho disse que a plataforma ia tentar; esta diz o desfecho (`nota_da_entrega_tardia`).
+  def avisar_a_equipe(run, ferramenta, estado)
+    ::Autonomia::Agents::Tools::NotaInterna.postar(run, ferramenta.nota_da_entrega_tardia(estado), marca: "#{run.id}:#{MARCA_DA_NOTA}")
   end
 
-  def pode_tentar?(run)
-    return false if run.blank? || run.dead? || run.agent.blank? || pedido_mais_novo?(run)
-
-    vinculo = ::Autonomia::Agents::Operate.authorized_agent_inbox(run.conversation)
+  # O vínculo que FALA nesta conversa (`eligible_agent_inbox`: sem pessoa no comando, agente ligado e autorizado) e é o
+  # mesmo que aceitou a execução.
+  def atendimento_da_ia?(run)
+    vinculo = ::Autonomia::Agents::Operate.eligible_agent_inbox(run.conversation)
     vinculo.present? && (run.agent_inbox_id.blank? || run.agent_inbox_id == vinculo.id)
   end
 

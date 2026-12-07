@@ -346,9 +346,15 @@ class Autonomia::Agents::Tools::Native::Base
     []
   end
 
-  # O aviso à equipe do que a entrega tardia deu: `chegou` quando o arquivo saiu, falso quando a última tentativa
-  # também falhou. nil por padrão (sem nota).
-  def nota_da_entrega_tardia(_chegou)
+  # A entrega tardia desta execução já foi aceita? O retry do job que caiu depois do aceite ainda deve a fala e a
+  # nota. Falso por padrão.
+  def entrega_tardia_feita?(_handle)
+    false
+  end
+
+  # O aviso à equipe sobre a entrega tardia: `:agendada` (no fecho, no lugar da nota do desfecho), `:chegou` ou
+  # `:nao_saiu`. nil por padrão (sem nota).
+  def nota_da_entrega_tardia(_estado)
     nil
   end
 

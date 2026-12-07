@@ -42,7 +42,8 @@ module Autonomia::Agents::Tools::Native::InsuranceQuote::Eventos
     # ficava sem o que pediu. O turno de evento pode consultar o especialista (`ResponderAoEvento`), e é isso que ela faz.
     'valores_guardados' => 'A cotação terminou com preços, mas o comparativo em PDF não pôde ser enviado. Consulte agora o ' \
                            'especialista do ramo, que lê os valores sem cotar de novo, e mande à pessoa nesta resposta as ' \
-                           'opções com seguradora e preço, como ele devolver. Não fale do PDF nem peça que ela peça.',
+                           'opções com seguradora e preço, como ele devolver. Não fale do PDF nem peça que ela peça. Se a ' \
+                           'pessoa pedir as opções em arquivo, diga que manda assim que ficar pronto, sem dar prazo.',
     # O QUE DEU ERRADO VAI PARA A EQUIPE (decisão do CEO, 23/09/2026). A passagem é do CRM: o gatilho do funil é a
     # própria fala da Lia de que vai encaminhar para alguém da equipe, e aí o CRM atribui a conversa. O prazo esgotado
     # com o comparativo entregue não é erro: a pessoa tem as opções de quem respondeu.
@@ -63,10 +64,13 @@ module Autonomia::Agents::Tools::Native::InsuranceQuote::Eventos
                              "#{ORDEM_DO_ARQUIVO} Valores de cada seguradora: com o especialista, que os lê sem cotar de novo.",
     # O PDF QUE CHEGA DEPOIS NÃO CHEGA MUDO (#3478): a pessoa já recebeu as opções no fecho (`valores_guardados`), e o
     # arquivo cai minutos depois. Sem a palavra da Lia ela não sabe o que é.
-    'comparativo_tardio' => 'Situação: a cotação já tinha terminado, e as opções com seguradora e preço foram mandadas à ' \
-                            'pessoa naquela hora. Arquivo enviado agora nesta conversa: o comparativo em PDF das ' \
-                            "seguradoras, que não tinha saído no fim. #{ORDEM_DO_ARQUIVO} Avise que o comparativo chegou, " \
-                            'sem repetir os preços.'
+    # A pessoa não sabia que viria arquivo (no fecho a Lia não fala do PDF), e as opções em texto podem não ter saído.
+    'comparativo_tardio' => 'Situação: a cotação já tinha terminado. Arquivo enviado agora nesta conversa: o PDF com a ' \
+                            'comparação das seguradoras. A pessoa não sabia que esse arquivo viria. ' \
+                            "#{ORDEM_DO_ARQUIVO} Diga numa frase curta que mandou em arquivo as opções da cotação, para " \
+                            'ela guardar ou olhar com calma. Não diga que estava faltando, que atrasou ou que houve falha. ' \
+                            'Se as opções com preço já estão na conversa, não repita os preços. Se a pessoa já se ' \
+                            'despediu, uma frase basta.'
   }.freeze
   # QUEM FICOU SEM PROPOSTA NÃO É ASSUNTO DO CLIENTE (chat#638, decisão do CEO de 24/09/2026): nem recusa, nem prazo, nem
   # instabilidade. A frase "não responderam a tempo, não foi recusa do risco" que estava nos fatos chegava ao cliente
