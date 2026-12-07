@@ -12617,10 +12617,10 @@
     "controller": "api/v1/accounts/autonomia/invite_connections#reconnect",
     "origem": [
       "app/controllers/api/v1/accounts/autonomia/invite_connections_controller.rb:46",
-      "app/controllers/api/v1/accounts/concerns/conector_da_caixa.rb:91",
-      "app/controllers/api/v1/accounts/concerns/conector_da_caixa.rb:89",
+      "app/controllers/api/v1/accounts/concerns/conector_da_caixa.rb:92",
+      "app/controllers/api/v1/accounts/concerns/conector_da_caixa.rb:90",
       "app/controllers/api/v1/accounts/autonomia/invite_connections_controller.rb:51",
-      "app/controllers/api/v1/accounts/concerns/conector_da_caixa.rb:71",
+      "app/controllers/api/v1/accounts/concerns/conector_da_caixa.rb:72",
       "app/controllers/api/v1/accounts/autonomia/invite_connections_controller.rb:74"
     ],
     "sem_corpo": false
@@ -22232,10 +22232,10 @@
     "controller": "api/v1/accounts/waha_inboxes#reconnect",
     "origem": [
       "app/controllers/api/v1/accounts/waha_inboxes_controller.rb:78",
-      "app/controllers/api/v1/accounts/concerns/conector_da_caixa.rb:91",
-      "app/controllers/api/v1/accounts/concerns/conector_da_caixa.rb:89",
+      "app/controllers/api/v1/accounts/concerns/conector_da_caixa.rb:92",
+      "app/controllers/api/v1/accounts/concerns/conector_da_caixa.rb:90",
       "app/controllers/api/v1/accounts/waha_inboxes_controller.rb:81",
-      "app/controllers/api/v1/accounts/concerns/conector_da_caixa.rb:71",
+      "app/controllers/api/v1/accounts/concerns/conector_da_caixa.rb:72",
       "app/controllers/api/v1/accounts/waha_inboxes_controller.rb:106"
     ],
     "sem_corpo": false
