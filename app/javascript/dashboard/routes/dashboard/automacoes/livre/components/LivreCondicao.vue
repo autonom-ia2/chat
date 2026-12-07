@@ -76,7 +76,9 @@ const numericoDoCampo = campo =>
     props.catalogo.valores?.find(item => item.caminho === campo)?.numerico
   );
 const lerValor = (op, texto, campo) =>
-  (NUMERICOS.includes(op) || numericoDoCampo(campo)) && ehNumero(texto)
+  (NUMERICOS.includes(op) || numericoDoCampo(campo)) &&
+  ehNumero(texto) &&
+  String(Number(texto)) === texto
     ? Number(texto)
     : texto;
 

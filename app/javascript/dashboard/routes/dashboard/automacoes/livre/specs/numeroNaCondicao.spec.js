@@ -6,6 +6,10 @@ import LivreAvisoDeHorario from '../components/LivreAvisoDeHorario.vue';
 // ficava ligada sem rodar. O campo só leva número para o servidor e, com texto,
 // diz o que corrigir.
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: chave => chave }) }));
+const mockPode = vi.hoisted(() => ({ valor: true }));
+vi.mock('dashboard/composables/usePolicy', () => ({
+  usePolicy: () => ({ checkPermissions: () => mockPode.valor }),
+}));
 
 const OPERADORES = [
   { op: 'igual', pede_valor: true, frase: 'IGUAL' },
@@ -77,21 +81,33 @@ describe('número na condição', () => {
 });
 
 describe('LivreAvisoDeHorario', () => {
-  it('nomeia cada caixa sem horário e leva à tela do horário dela', () => {
-    const wrapper = mount(LivreAvisoDeHorario, {
+  const montarAviso = pode => {
+    mockPode.valor = pode;
+    return mount(LivreAvisoDeHorario, {
       props: { caixas: [{ id: 7, nome: 'Vendas' }] },
       global: {
         mocks: { $t: (chave, valores) => `${chave}${valores?.nome ?? ''}` },
         stubs: { RouterLink: { props: ['to'], template: '<a><slot /></a>' } },
       },
     });
+  };
 
-    const link = wrapper.findComponent('[data-definir-horario]');
+  it('quem pode abrir a caixa recebe o link para o horário dela', () => {
+    const link = montarAviso(true).findComponent('[data-definir-horario]');
 
     expect(link.props('to')).toEqual({
       name: 'settings_inbox_show',
       params: { inboxId: 7, tab: 'business-hours' },
     });
     expect(link.text()).toBe('AUTOMACAO_LIVRE.SEM_HORARIO.DEFINIRVendas');
+  });
+
+  it('quem não pode abrir vê quem pede, sem link', () => {
+    const wrapper = montarAviso(false);
+
+    expect(wrapper.find('[data-definir-horario]').exists()).toBe(false);
+    expect(wrapper.find('[data-pedir-horario]').text()).toBe(
+      'AUTOMACAO_LIVRE.SEM_HORARIO.PEDIRVendas'
+    );
   });
 });

@@ -65,6 +65,11 @@ const linhas = computed(() => {
   ].filter(Boolean);
 });
 
+// Só o horário a avisar: o título e o botão dizem isso (ligar é "mesmo assim").
+const soHorario = computed(
+  () => props.semHorario.length > 0 && linhas.value.length === 0
+);
+
 defineExpose({ abrir: () => dialogo.value?.abrir() });
 </script>
 
@@ -73,9 +78,9 @@ defineExpose({ abrir: () => dialogo.value?.abrir() });
     ref="dialogo"
     tipo="cuidado"
     icone="i-lucide-power"
-    :titulo="$t(`${C}.TITULO`)"
+    :titulo="$t(`${C}.${soHorario ? 'SO_HORARIO_TITULO' : 'TITULO'}`)"
     :seguro="$t(`${C}.CANCELAR`)"
-    :acao="$t(`${C}.LIGAR`)"
+    :acao="$t(`${C}.${soHorario ? 'SO_HORARIO_LIGAR' : 'LIGAR'}`)"
     @acao="emit('ligar')"
   >
     <p

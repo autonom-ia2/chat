@@ -23,7 +23,7 @@ class Autonomia::Automacao::Receita::Condicoes
 
     caminho = condicao.dig('campo', '$valor')
     fechado = ::Autonomia::Automacao::Valores.fechado(caminho)
-    return texto_em_numero(id, condicao, caminho) unless fechado
+    return texto_em_numero(condicao, caminho) unless fechado
     return [texto(:operador_fora, passo: id, caminho: caminho, operadores: fechado['operadores'].join(', '))] unless
       fechado['operadores'].include?(condicao['op'])
     return [] if fechado['opcoes'].include?(condicao['valor'])
@@ -35,11 +35,17 @@ class Autonomia::Automacao::Receita::Condicoes
   # ficaria ligada sem nunca rodar. "Vazio" e "preenchido" não levam valor.
   SEM_VALOR = %w[vazio preenchido].freeze
 
-  def texto_em_numero(id, condicao, caminho)
+  def texto_em_numero(condicao, caminho)
     return [] unless ::Autonomia::Automacao::Valores::Numericos.caminho?(caminho) && SEM_VALOR.exclude?(condicao['op'])
     return [] if ::Autonomia::Automacao::Condicao.numero(condicao['valor'])
 
-    chave = caminho == 'contato.id' ? :valor_nao_numerico_do_contato : :valor_nao_numerico
-    [texto(chave, passo: id, caminho: caminho, valor: condicao['valor'])]
+    [texto(frase_do_numero(caminho, condicao['valor']), valor: condicao['valor'])]
+  end
+
+  # Sem termo técnico: a pessoa lê o filtro na tela, não o caminho. O vazio e o nome no id do contato têm frase própria.
+  def frase_do_numero(caminho, valor)
+    return :valor_numero_faltando if valor.blank?
+
+    caminho == 'contato.id' ? :valor_nao_numerico_do_contato : :valor_nao_numerico
   end
 end
