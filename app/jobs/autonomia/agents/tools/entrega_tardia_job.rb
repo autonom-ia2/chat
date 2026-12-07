@@ -6,20 +6,20 @@
 # o arquivo de novo, espaçado e com teto, e o publica na conversa quando sai.
 #
 # QUEM DECIDE O QUE VALE ENTREGAR É A FERRAMENTA (`reentrega_tardia?`, `entregas_tardias`), como no
-# encerramento. O job só agenda, publica e para: sem trabalho pendente, execução morta (supersedida,
-# descartada ou barrada) ou sem agente, não faz nada. O publicador reconfere a autorização sob o lock, então
-# conversa que mudou de dono não recebe o arquivo (`AutorizacaoDaExecucao`).
+# encerramento. ANTES DE CHAMAR O PORTAL o job confere o que o motor confere antes de cada passada
+# (`AsyncRunJob#stop?`): execução morta (supersedida, descartada ou barrada), agente sumido, vínculo que não está
+# mais autorizado (kill-switch da conta, agente desligado, allowlist) ou que mudou de dono. E o pedido mais novo do
+# mesmo bem: o cliente que corrigiu o pedido depois do fecho não recebe o PDF dos dados antigos. O publicador ainda
+# reconfere a autorização sob o lock (`AutorizacaoDaExecucao`).
 #
-# SEM TEXTO AO CLIENTE: o arquivo sai sem legenda, como o comparativo do fecho. A identidade do arquivo
-# (`EntregaPublicada`) impede o segundo PDF quando uma tentativa anterior já foi aceita.
+# SEM TEXTO AO CLIENTE: o arquivo sai sem legenda, como o comparativo do fecho. A identidade de cada comparativo
+# tardio vai à linha antes de publicar, e é por ela que uma segunda execução não pede outro PDF.
 class Autonomia::Agents::Tools::EntregaTardiaJob < ApplicationJob
   queue_as :medium
 
-  # As esperas antes de cada tentativa, a partir do fecho. Três: o portal que não gerou em 5 minutos pode
-  # gerar em 20; depois de uma hora o cliente já seguiu em frente.
-  ESPERAS = [5.minutes, 15.minutes, 45.minutes].freeze
-
-  AsyncConfig = ::Autonomia::Agents::Tools::AsyncConfig
+  # As esperas ENTRE as tentativas, encadeadas: a primeira 5 min depois do fecho, a segunda aos 15, a terceira aos
+  # 45. Depois de quase uma hora o cliente já seguiu em frente.
+  ESPERAS = [5.minutes, 10.minutes, 30.minutes].freeze
 
   # Agenda a tentativa `tentativa` (0 é a primeira). Passou do teto, não agenda nada.
   def self.agendar(run, tentativa = 0)
@@ -31,35 +31,41 @@ class Autonomia::Agents::Tools::EntregaTardiaJob < ApplicationJob
 
   def perform(run_id, tentativa = 0)
     run = ::Autonomia::Agents::ToolRun.find_by(id: run_id)
-    return if run.blank? || run.dead? || run.agent.blank?
+    return unless pode_tentar?(run)
 
     ferramenta = montar(run)
-    return if ferramenta.nil?
-
     handle = run.handle.to_h.except(*::Autonomia::Agents::Tools::AsyncRunJob::MARCAS)
-    return unless ferramenta.reentrega_tardia?(handle)
+    return unless ferramenta&.reentrega_tardia?(handle)
 
-    entregas = Array(ferramenta.entregas_tardias(handle))
-    entregas.each { |entrega| publicar(run, entrega) }
-    self.class.agendar(run, tentativa + 1) if entregas.empty?
+    aceitas = Array(ferramenta.entregas_tardias(handle)).count { |entrega| publicar(run, entrega) }
+    # O portal não gerou, ou gerou e o arquivo não baixou: tenta de novo na próxima espera.
+    self.class.agendar(run, tentativa + 1) if aceitas.zero?
   end
 
   private
+
+  def pode_tentar?(run)
+    return false if run.blank? || run.dead? || run.agent.blank? || pedido_mais_novo?(run)
+
+    vinculo = ::Autonomia::Agents::Operate.authorized_agent_inbox(run.conversation)
+    vinculo.present? && (run.agent_inbox_id.blank? || run.agent_inbox_id == vinculo.id)
+  end
+
+  # Há execução mais nova da mesma ferramenta para o mesmo bem nesta conversa?
+  def pedido_mais_novo?(run)
+    ::Autonomia::Agents::ToolRun.for_conversation(run.conversation_id).where(slug: run.slug, faixa: run.faixa)
+                                .where('id > ?', run.id).exists?
+  end
 
   def montar(run)
     native = ::Autonomia::Agents::Tools::Registry.find(run.slug)
     native&.new(agent: run.agent, params: run.arguments, run: run)
   end
 
-  # Publica SEM esperar a cadeia do turno (a daquele turno morreu há muito) e re-agenda a adiada, como o
-  # varredor (`ReapStaleRunsJob#publicar_forcado`). O aceite fica registrado na linha.
+  # Publica SEM esperar a cadeia do turno (a daquele turno morreu há muito), como o varredor, e registra o aceite
+  # na linha. -> a entrega foi aceita?
   def publicar(run, entrega)
-    resultado = ::Autonomia::Agents::Tools::EntregaAceita.registrar(
-      run, entrega, ::Autonomia::Agents::Tools::AsyncPublisher.new(run: run).publish!(entrega)
-    )
-    return unless resultado.deferred?
-
-    ::Autonomia::Agents::Tools::AsyncPublishJob.set(wait: AsyncConfig::PUBLISH_DEFER_SECONDS.seconds)
-                                               .perform_later(run.id, resultado.adiada || entrega, AsyncConfig::MAX_PUBLISH_DEFERRALS)
+    resultado = ::Autonomia::Agents::Tools::AsyncPublisher.new(run: run).publish!(entrega)
+    ::Autonomia::Agents::Tools::EntregaAceita.registrar(run, entrega, resultado).aceita?
   end
 end

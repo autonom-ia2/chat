@@ -21,7 +21,6 @@ RSpec.describe Autonomia::Agents::Tools::EntregaTardiaJob, type: :job do
     Autonomia::Agents::AgentInbox.create!(agent: agent, inbox: inbox, account: account, agent_bot: agent_bot)
   end
   let(:cotacao) { Autonomia::Agents::Tools::Native::InsuranceQuote }
-  let(:url) { 'https://exemplo.test/comparativo-mock.pdf' }
   let(:pdf) { "%PDF-1.4\n1 0 obj\n<<>>\nendobj\n%%EOF\n" }
   let(:portal) { Autonomia::Insurance::Connector::Mock.new }
 
@@ -46,9 +45,15 @@ RSpec.describe Autonomia::Agents::Tools::EntregaTardiaJob, type: :job do
     allow(portal).to receive(:quote_proposal).and_raise(Autonomia::Insurance::Connector::Error.new(:validation, 'portal'))
   end
 
+  # Cada pedido ao portal devolve OUTRA URL (medido em 13/09/2026), e com ela outra identidade: é assim que um
+  # segundo PDF apareceria na conversa se a identidade do primeiro não ficasse na linha.
   def portal_gera
-    allow(portal).to receive(:quote_proposal).and_return('quote_id' => 'mock-1:1', 'url' => url)
-    stub_request(:get, url).to_return(status: 200, body: pdf, headers: { 'Content-Type' => 'application/pdf' })
+    urls = %w[https://exemplo.test/comparativo-1.pdf https://exemplo.test/comparativo-2.pdf]
+    respostas = urls.map { |endereco| { 'quote_id' => 'mock-1:1', 'url' => endereco } }
+    allow(portal).to receive(:quote_proposal).and_return(*respostas)
+    urls.each do |endereco|
+      stub_request(:get, endereco).to_return(status: 200, body: pdf, headers: { 'Content-Type' => 'application/pdf' })
+    end
   end
 
   def bot_messages
@@ -67,25 +72,29 @@ RSpec.describe Autonomia::Agents::Tools::EntregaTardiaJob, type: :job do
   end
 
   describe 'o encerramento' do
-    it 'fecha com valores guardados e agenda a nova tentativa do PDF' do
+    it 'fecha com valores guardados, loga o motivo da falha e agenda a nova tentativa do PDF uma vez' do
       run = cotacao_com_preco_guardado_e_prazo_vencido
+      allow(Rails.logger).to receive(:warn).and_call_original
 
       Autonomia::Agents::Tools::AsyncRunJob.new.perform(run.id, 5)
 
       expect(eventos_disparados(run)).to eq(['valores_guardados'])
       expect(run.reload.status).to eq('failed')
-      expect(described_class).to have_been_enqueued.with(run.id, 0)
+      expect(Rails.logger).to have_received(:warn).with(a_string_including('comparativo falhou', 'motivo=validation'))
+      expect(described_class).to have_been_enqueued.with(run.id, 0).exactly(:once)
     end
   end
 
   describe '#perform' do
-    let(:run) do
+    # Materializada ANTES de cada exemplo mexer no portal: o fecho roda com o portal fora e o PDF não sai nele.
+    let!(:run) do
       cotacao_com_preco_guardado_e_prazo_vencido.tap do |linha|
         Autonomia::Agents::Tools::AsyncRunJob.new.perform(linha.id, 5)
       end
     end
 
     it 'publica o comparativo como anexo, sem legenda, quando o portal gera' do
+      expect(bot_messages).to be_empty
       portal_gera
 
       described_class.new.perform(run.id, 0)
@@ -94,9 +103,10 @@ RSpec.describe Autonomia::Agents::Tools::EntregaTardiaJob, type: :job do
       expect(bot_messages.sole.content).to be_nil
       expect(anexo.file.filename.to_s).to eq('Comparativo de seguro, placa ABC1D23.pdf')
       expect(anexo.file).to have_attributes(content_type: 'application/pdf', download: pdf)
+      expect(described_class).not_to have_been_enqueued.with(run.id, 1)
     end
 
-    it 'nao manda um segundo PDF quando o primeiro ja foi aceito' do
+    it 'nao manda um segundo PDF quando o primeiro ja foi aceito, mesmo com o portal devolvendo outra URL' do
       portal_gera
 
       described_class.new.perform(run.id, 0)
@@ -119,9 +129,32 @@ RSpec.describe Autonomia::Agents::Tools::EntregaTardiaJob, type: :job do
       expect(described_class).not_to have_been_enqueued.with(run.id, described_class::ESPERAS.size)
     end
 
-    it 'nao faz nada com a execucao supersedida por um pedido novo' do
+    it 'nao faz nada com a execucao supersedida' do
       portal_gera
       run.update_columns(status: 'superseded') # rubocop:disable Rails/SkipsModelValidations
+
+      described_class.new.perform(run.id, 0)
+
+      expect(bot_messages).to be_empty
+    end
+
+    it 'nao pede ao portal quando a conversa mudou de dono' do
+      portal_gera
+      outra_caixa = create(:inbox, account: account)
+      outro_vinculo = Autonomia::Agents::AgentInbox.create!(agent: agent, inbox: outra_caixa, account: account,
+                                                            agent_bot: create(:agent_bot, account: account))
+      run.update_columns(agent_inbox_id: outro_vinculo.id) # rubocop:disable Rails/SkipsModelValidations
+
+      described_class.new.perform(run.id, 0)
+
+      expect(bot_messages).to be_empty
+      expect(described_class).not_to have_been_enqueued.with(run.id, 1)
+    end
+
+    it 'nao manda o PDF dos dados antigos quando o cliente ja fez um pedido novo' do
+      portal_gera
+      Autonomia::Agents::ToolRun.open!(agent: agent, slug: cotacao.slug, arguments: { 'produto' => 'auto' },
+                                       scope: { conversation_id: conversation.id, agent_inbox_id: agent_inbox.id })
 
       described_class.new.perform(run.id, 0)
 

@@ -32,6 +32,8 @@ class Autonomia::Agents::Tools::Encerramento
   # deixaria a execução em `running`, o retry do Sidekiq reentraria aqui, e a ferramenta geraria de
   # novo o que ela já tinha gerado. Ela NÃO guarda o desfecho — quem guarda é o slot do evento.
   CLOSED_KEY = 'autonomia_closed'.freeze
+  # A marca de que a nova tentativa do arquivo já foi agendada para esta execução (#3478, `agendar_entrega_tardia`).
+  ENTREGA_TARDIA_KEY = 'entrega_tardia_agendada'.freeze
 
   # `trabalho_novo` = esta passada pode INICIAR trabalho novo no portal para produzir uma entrega?
   # Verdadeiro no motor (uma execução por vez, num job que só faz isso); FALSO no varredor — ver
@@ -52,9 +54,10 @@ class Autonomia::Agents::Tools::Encerramento
   # da marca, e o que escapar dos passos); cada passo tem o seu.
   def encerrar
     entregou = adquiriu_o_trabalho? && etapa('entregas') { entregar_o_que_resta }
-    tipo = etapa('evento') { fecho(entregou).tap { |desfecho| disparar(desfecho) } }
+    desfecho = etapa('desfecho') { fecho(entregou) }
+    tipo = etapa('evento') { desfecho.tap { |escolhido| disparar(escolhido) } }
     etapa('nota') { anotar_para_a_equipe(tipo) }
-    etapa('entrega_tardia') { agendar_entrega_tardia(tipo) }
+    etapa('entrega_tardia') { agendar_entrega_tardia(desfecho) }
     entregou
   rescue StandardError => e
     Rails.logger.warn("[autonomia][tool] encerramento falhou slug=#{@run.slug} #{e.class}")
@@ -104,8 +107,13 @@ class Autonomia::Agents::Tools::Encerramento
   # e a ferramenta diz que ainda há o que entregar (na cotação, o comparativo que o portal não gerou na hora), o
   # `EntregaTardiaJob` pede de novo, espaçado e com teto. Vale para as duas portas do encerramento, e para a
   # execução que termina em `done` sem o arquivo.
+  #
+  # UM AGENDAMENTO POR EXECUÇÃO: a marca `ENTREGA_TARDIA_KEY` é adquirida no banco antes de agendar. A reentrada (retry
+  # depois de um processo morto no meio, motor e varredor se cruzando) encontra a marca e não abre uma segunda
+  # corrente de jobs. O desfecho vem calculado à parte do disparo: o evento que cai não cala a nova tentativa.
   def agendar_entrega_tardia(tipo)
     return unless tipo == 'valores_guardados' && ferramenta.present? && ferramenta.reentrega_tardia?(handle_da_ferramenta)
+    return unless @run.merge_handle!({ ENTREGA_TARDIA_KEY => true }, ausente: ENTREGA_TARDIA_KEY)
 
     ::Autonomia::Agents::Tools::EntregaTardiaJob.agendar(@run)
   end
