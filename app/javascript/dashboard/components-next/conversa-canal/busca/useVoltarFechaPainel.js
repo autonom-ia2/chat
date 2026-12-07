@@ -4,9 +4,11 @@
 import { onBeforeUnmount, onMounted, watch } from 'vue';
 import { useRouter } from 'vue-router';
 
-const MARCA = 'buscaNaConversa';
-
-export const useVoltarFechaPainel = (cobre, fechar) => {
+export const useVoltarFechaPainel = (
+  cobre,
+  fechar,
+  marca = 'buscaNaConversa'
+) => {
   const router = useRouter();
   let comPasso = false;
   let saida = null;
@@ -26,7 +28,7 @@ export const useVoltarFechaPainel = (cobre, fechar) => {
 
   const entrar = () => {
     if (comPasso) return;
-    window.history.pushState({ ...window.history.state, [MARCA]: true }, '');
+    window.history.pushState({ ...window.history.state, [marca]: true }, '');
     comPasso = true;
     router.listening = false;
   };
@@ -35,7 +37,7 @@ export const useVoltarFechaPainel = (cobre, fechar) => {
   // quem vai navegar logo depois (buscar em todas as conversas).
   const sair = () => {
     if (!comPasso) return Promise.resolve();
-    if (!window.history.state?.[MARCA]) {
+    if (!window.history.state?.[marca]) {
       devolverAoRoteador();
       return Promise.resolve();
     }
