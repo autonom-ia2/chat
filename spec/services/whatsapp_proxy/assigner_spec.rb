@@ -197,7 +197,7 @@ RSpec.describe WhatsappProxy::Assigner do
 
       expect(log).to include('sumiram do plano datacenter')
       expect(log).to include('10.0.0.9')
-      expect(log).to include('atualize a fatia')
+      expect(log).to include('confira a fatia desta stack')
     end
   end
 
@@ -297,7 +297,7 @@ RSpec.describe WhatsappProxy::Assigner do
     end
 
     it 'returns nil when the API is down' do
-      client = instance_double(Webshare::Client, configured?: true)
+      client = instance_double(Webshare::Client, configured?: true, replacements: {})
       allow(client).to receive(:proxies).and_raise(Webshare::Client::Error, 'webshare_list_failed status=503')
       pools = { isp: fake_pool('isp', []), datacenter: WhatsappProxy::Pool.new('datacenter', client: client) }
 

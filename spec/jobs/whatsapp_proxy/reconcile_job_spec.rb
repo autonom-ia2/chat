@@ -2,8 +2,8 @@ require 'rails_helper'
 
 RSpec.describe WhatsappProxy::ReconcileJob do
   let(:account) { create(:account) }
-  let(:isp) { instance_double(Webshare::Client, configured?: true, proxies: []) }
-  let(:datacenter) { instance_double(Webshare::Client, configured?: true, proxies: []) }
+  let(:isp) { instance_double(Webshare::Client, configured?: true, proxies: [], replacements: {}) }
+  let(:datacenter) { instance_double(Webshare::Client, configured?: true, proxies: [], replacements: {}) }
   let(:engine) { instance_double(Waha::Client) }
   # Status de cada sessão no motor (padrão WORKING) e sessões extras do motor sem atribuição.
   let(:statuses) { {} }
@@ -171,15 +171,40 @@ RSpec.describe WhatsappProxy::ReconcileJob do
       expect(WhatsappProxy::Assignment.last.proxy_address).to eq('10.0.0.2')
     end
 
-    it 'counts a failure and waits (backoff) while there is still no IP' do
-      described_class.perform_now
-      expect(WhatsappProxy::Assignment.last).to have_attributes(pending?: true, apply_failures: 1)
+    # #3451: sem IP livre não é falha do motor. Antes contava falha e entrava no recuo (até 24 h), e o número ficava
+    # parado mesmo depois de aparecer IP.
+    it 'waits without backoff while there is no free IP, alerts with the count and takes the IP in the next round' do
+      Redis::Alfred.delete('whatsapp_proxy:alert:sem_ip_para_trocar:datacenter')
+      log = capture_log { described_class.perform_now }
+
+      expect(WhatsappProxy::Assignment.last).to have_attributes(pending?: true, apply_failures: 0, last_apply_failed_at: nil)
+      expect(log).to include('sem_ip_para_trocar: plano datacenter: 1 número(s) precisam de IP novo', '0 fora do ar, 1 sem proxy')
 
       allow(datacenter).to receive(:proxies).and_return([webshare_proxy(id: 2, address: '10.0.0.2')])
-      expect { described_class.perform_now }.not_to have_enqueued_job(WhatsappProxy::ApplyJob)
+      described_class.perform_now
 
-      travel_to(11.minutes.from_now) { described_class.perform_now }
       expect(scheduled_sessions).to eq(['5511900000001'])
+      expect(WhatsappProxy::Assignment.last.proxy_address).to eq('10.0.0.2')
+    end
+  end
+
+  describe 'no free IP for a number on a vanished IP (#3451)' do
+    it 'does not spend the slots of the round: the others still change' do
+      waha!('5511900000009', proxy: webshare_proxy(id: 9, address: '10.0.0.9'))
+      statuses['5511900000009'] = 'STARTING'
+      other = create(:account)
+      waha!('5511900000008', other, proxy: webshare_proxy(id: 8, address: '10.0.0.8'))
+      statuses['5511900000008'] = 'STARTING'
+      # Um IP livre só: um dos dois muda, o outro espera sem recuo e entra no alerta (fora do ar).
+      allow(datacenter).to receive(:proxies).and_return([webshare_proxy(id: 2, address: '10.0.0.2')])
+      Redis::Alfred.delete('whatsapp_proxy:alert:sem_ip_para_trocar:datacenter')
+
+      log = capture_log { described_class.perform_now }
+
+      expect(scheduled_sessions.size).to eq(1)
+      waiting = WhatsappProxy::Assignment.where.not(session_name: scheduled_sessions).sole
+      expect(waiting).to have_attributes(apply_failures: 0, in_backoff?: false)
+      expect(log).to include('sem_ip_para_trocar: plano datacenter: 1 número(s)', '1 fora do ar, 0 sem proxy')
     end
   end
 
