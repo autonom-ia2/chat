@@ -19,6 +19,7 @@ import LivreAlterar from '../components/LivreAlterar.vue';
 import LivreLigar from '../components/LivreLigar.vue';
 import LivreConfirmarLigar from '../components/LivreConfirmarLigar.vue';
 import LivreAvisoDeHorario from '../components/LivreAvisoDeHorario.vue';
+import LivreAvisoDeValor from '../components/LivreAvisoDeValor.vue';
 import LivreHistorico from '../components/LivreHistorico.vue';
 import LivreEnsaio from '../components/LivreEnsaio.vue';
 import LivrePortas from '../components/LivrePortas.vue';
@@ -468,6 +469,11 @@ const confirmarLigar = ref(null);
 // aviso, com o caminho até o horário da caixa (a nova só o recebe depois de
 // guardada: o servidor é quem sabe o horário de cada caixa).
 const semHorario = computed(() => automacao.value?.sem_horario || []);
+// #3474: o filtro de anúncio ou etiqueta que a conta não tem nunca casa; o servidor
+// diz quais depois de guardar, e o aviso mostra o que escolher.
+const semCorrespondencia = computed(
+  () => automacao.value?.sem_correspondencia || []
+);
 const pedirLigar = () => {
   if (oQueLigarFaz(receita.value).pede || semHorario.value.length)
     confirmarLigar.value?.abrir();
@@ -661,6 +667,10 @@ onMounted(() => {
           </div>
 
           <LivreAvisoDeHorario v-if="semHorario.length" :caixas="semHorario" />
+          <LivreAvisoDeValor
+            v-if="semCorrespondencia.length"
+            :avisos="semCorrespondencia"
+          />
 
           <LivrePortas
             v-if="portas && catalogo"

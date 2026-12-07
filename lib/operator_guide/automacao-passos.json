@@ -955,6 +955,7 @@
       "caminho": "card.anuncio",
       "base": "card",
       "frase": "AUTOMACAO_LIVRE.VALORES.CARD_ANUNCIO",
+      "permissao": "meta_ads_view",
       "na_origem": true
     },
     {

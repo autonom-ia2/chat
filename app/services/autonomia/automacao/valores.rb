@@ -44,7 +44,8 @@ class Autonomia::Automacao::Valores
     'card.tem_reuniao_marcada' => ->(card) { ::Autonomia::Automacao::ValoresDaReuniao.marcada_no_card?(card) },
     # G29 (#2702): de onde o card veio (OrigemDoCard) e o nome do anúncio do formulário (Crm::MetaAds::LeadForms::Importer).
     'card.origem' => ->(card) { ::Autonomia::Automacao::OrigemDoCard.de(card.source) },
-    'card.anuncio' => ->(card) { card.metadata.to_h.dig('meta_lead_form', 'ad_name') },
+    # #3474: o anúncio de origem (Valores::Anuncio): o do formulário e, sem ele, o do último clique de anúncio do card.
+    'card.anuncio' => ->(card) { ::Autonomia::Automacao::Valores::Anuncio.do_card(card) },
     # G12: a reunião da atividade que disparou o gatilho de reunião (Contexto#reuniao). O início sai no fuso da reunião,
     # o mesmo do convite que o cliente recebeu.
     'reuniao.inicio' => ->(reuniao) { ::Autonomia::Automacao::ValoresDaReuniao.inicio(reuniao) },
@@ -156,8 +157,13 @@ class Autonomia::Automacao::Valores
   # `ve_o_card?`. Sem a permissão, o salvar recusa e a execução lê vazio. Cada regra responde `ve?(account_user)` e diz
   # a chave (`CHAVE`) que o catálogo manda ao editor, para ele não oferecer o valor a quem não pode ler.
   PROTEGIDOS = {
-    'card.valor' => ::Crm::ValorDeVenda
+    'card.valor' => ::Crm::ValorDeVenda,
+    # #3474: o anúncio de origem, como no resto do CRM, só para quem o vê (Crm::AnuncioDeOrigem, `meta_ads_view`).
+    'card.anuncio' => ::Crm::AnuncioDeOrigem
   }.freeze
+
+  # A frase do salvar para quem não pode ler o valor protegido (`autonomia.automacao.receita.<chave>`).
+  SEM_PERMISSAO = { 'card.valor' => :valor_de_venda, 'card.anuncio' => :anuncio_de_origem }.freeze
 
   # Decisão 9 do Rodrigo (#2780, 09/11): o texto que a pessoa escreve (mensagem, e-mail, corpo) pode levar o valor
   # protegido, em qualquer automação, com a permissão de quem salva e de quem ligou. A IA nunca o recebe para escrever
@@ -203,7 +209,7 @@ class Autonomia::Automacao::Valores
       return PAGINA.problema_ao_salvar(caminho, conta: conta, account_user: account_user) if PAGINA.caminho?(caminho)
       return :atributo_inexistente unless atributo_definido?(caminho, conta)
 
-      :valor_de_venda if account_user && !pode_ler?(caminho, account_user)
+      SEM_PERMISSAO.fetch(caminho.to_s) if account_user && !pode_ler?(caminho, account_user)
     end
 
     # `account_user` pode ler o caminho? Sem pessoa (nil), o valor protegido fica fechado.

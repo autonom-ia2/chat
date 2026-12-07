@@ -96,9 +96,10 @@ RSpec.describe Autonomia::Automacao::Valores do
       da_conversa = novo_card(source: 'Channel::Whatsapp')
 
       expect(described_class.new(alvo: lead, quem: nil).ler('card.origem')).to eq('formulario_de_anuncio')
-      expect(described_class.new(alvo: lead, quem: nil).ler('card.anuncio')).to eq('Apartamento Jardim')
+      expect(described_class.new(alvo: lead, quem: funil_admin).ler('card.anuncio')).to eq('Apartamento Jardim')
+      expect(described_class.new(alvo: lead, quem: nil).ler('card.anuncio')).to be_nil # #3474: sem pessoa, o anúncio fica fechado
       expect(described_class.new(alvo: da_conversa, quem: nil).ler('card.origem')).to eq('conversa')
-      expect(described_class.new(alvo: da_conversa, quem: nil).ler('card.anuncio')).to be_nil
+      expect(described_class.new(alvo: da_conversa, quem: funil_admin).ler('card.anuncio')).to be_nil
     end
 
     it 'lê vazio quando a ponte falta: card sem conversa, contato sem card' do

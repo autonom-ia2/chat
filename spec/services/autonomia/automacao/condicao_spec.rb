@@ -28,6 +28,27 @@ RSpec.describe Autonomia::Automacao::Condicao do
     expect(verdadeira?(campo('conversa.etiquetas', 'nao_contem', 'vip'))).to be(false)
   end
 
+  # #3474: "contém" numa lista acha o item; num texto, o pedaço, sem maiúscula nem acento.
+  it 'procura o pedaço no texto, sem diferenciar maiúscula nem acento', :aggregate_failures do
+    contato.update!(name: 'Seguro Automóvel sem complicação')
+
+    expect(verdadeira?(campo('contato.nome', 'contem', 'auto'))).to be(true)
+    expect(verdadeira?(campo('contato.nome', 'contem', 'AUTOMOVEL'))).to be(true)
+    expect(verdadeira?(campo('contato.nome', 'contem', 'caminhão'))).to be(false)
+    expect(verdadeira?(campo('contato.nome', 'nao_contem', 'caminhão'))).to be(true)
+    expect(verdadeira?(campo('contato.nome', 'nao_contem', 'auto'))).to be(false)
+  end
+
+  it 'na lista de etiquetas, "contém" continua achando só o item inteiro', :aggregate_failures do
+    expect(verdadeira?(campo('conversa.etiquetas', 'contem', 'vi'))).to be(false)
+    expect(verdadeira?(campo('conversa.etiquetas', 'contem', 'pos-venda'))).to be(true)
+  end
+
+  it 'texto ausente ou pedaço vazio não casa com "contém"', :aggregate_failures do
+    expect(verdadeira?(campo('contato.atributos.cpf', 'contem', 'x'))).to be(false)
+    expect(verdadeira?(campo('contato.nome', 'contem', ''))).to be(false)
+  end
+
   it 'compara número, e dá falso quando um dos lados não é número' do
     expect(verdadeira?(campo('contato.atributos.renda', 'maior', 3000))).to be(true)
     expect(verdadeira?(campo('contato.atributos.renda', 'menor', 3000))).to be(false)
