@@ -269,21 +269,21 @@ REGRESSAO_MATRIZ = [
 ]
 
 ATUALIZADO = "07/12/2026"
-SITUACAO = "As 11 etapas estão no ar. A troca do WAHA (etapa 8) terminou nos dois servidores do motor, em três passos. As etapas 5, 6 e 7 passaram na prova real em produção; a 6 com um limite aceito pelo Rodrigo. Falta corrigir os contatos antigos das contas de cliente (#3330, com OK por conta), os testes no celular (etapas 4, 9, 10 e 11) e o aceite das etapas que faltam."
+SITUACAO = "Épico entregue. As 11 etapas estão no ar e aceitas pelo Rodrigo, com prova em produção. A etapa 9 foi aceita no iPhone; no Android, não houve teste. A reconexão pelo próprio atendente da caixa (etapa 4) vale para todas as contas desde 07/12. O que ficou de fora tem Issue própria, no backlog."
 
 # Situação de cada etapa: (tique, rótulo, o que falta)
 ONDE = {
     1: ("aceita", "Aceita", "Nada. O reforço (#3343) também está no ar e conferido."),
-    2: ("ar", "No ar", "Nada. #3331 provada com caixa de teste e fechada em 07/12."),
-    3: ("ar", "No ar", "Contatos antigos (#3330): conta interna corrigida em 07/12; contas de cliente em lotes, com prévia e OK por conta. #1732 e #1941 conferidas no celular e fechadas."),
-    4: ("ar", "No ar", "Todas as frentes da conexão sem beco sem saída estão no ar e conferidas (#3407 fechada). A tela do número bloqueado também (#3419 fechada), sem prova com um banimento real. Falta testar a queda com dois celulares de verdade, um certo e um errado (#3349)."),
-    5: ("aceita", "Aceita", "Nada. Prova real numa caixa interna: as mensagens do período chegaram com a data em que foram enviadas, com foto, áudio, PDF, localização e citação, sem repetição e sem ninguém receber nada. O período certo também em caixa antiga (#3431). A opção é liberada caixa por caixa (#3424). Decisão do Rodrigo em 07/12: nenhuma importação retroativa agora. #3326 fechada."),
+    2: ("aceita", "Aceita", "Nada. #3331 provada com caixa de teste e fechada em 07/12."),
+    3: ("aceita", "Aceita", "Nada. Contatos antigos corrigidos (#3330 fechada); sobrou só um resíduo pequeno em caixas desligadas. #1732 e #1941 conferidas no celular e fechadas."),
+    4: ("aceita", "Aceita", "Nada. Teste com dois celulares de verdade (#3349): o atendente reconecta pela faixa, o celular errado é recusado e mostra o número certo, e o aviso diz quem reconectou. A resposta escrita com a caixa fora agora fica como não enviada, com o motivo e o Enviar de novo (#3464), e chega ao cliente uma vez só. Ligada para todas as contas em 07/12. A tela do número bloqueado (#3419) está no ar, sem prova com um banimento real."),
+    5: ("aceita", "Aceita", "Nada. Prova real numa caixa interna: as mensagens do período chegaram com a data em que foram enviadas, com foto, áudio, PDF, localização e citação, sem repetição e sem ninguém receber nada. O período certo também em caixa antiga (#3431). Vale em toda caixa desde o #3459. Decisão do Rodrigo em 07/12: nenhuma importação retroativa agora. #3326 fechada."),
     6: ("aceita", "Aceita", "Nada. A lista chega com as opções e a resposta pelo painel chega ao celular. A mensagem do robô de empresa e o botão de link entraram com a `c2y-rich-10`. Limite aceito pelo Rodrigo em 07/12: botões de resposta rápida não chegam pelo motor do WAHA. #3327 fechada."),
-    7: ("ar", "No ar e conferida", "O aceite do Rodrigo. Prova real em 06/12: a mensagem lida no celular de teste apagou sozinha a bolinha do painel. #2246 fechada."),
+    7: ("aceita", "Aceita", "Nada. Prova real: a mensagem lida no celular apaga sozinha a bolinha do painel. #2246 fechada."),
     8: ("aceita", "Feita", "Nada. `c2y-rich-9` e `c2y-rich-10` em 06/12 e `c2y-rich-11` em 07/12, nos dois servidores. Cada troca teve OK do Rodrigo, aceites e 30 minutos de observação; as caixas voltaram conectadas, sem QR Code novo."),
-    9: ("ar", "No ar", "O teste do Rodrigo no iPhone e no Android."),
-    10: ("ar", "No ar e conferida", "O aceite do Rodrigo. Só falta ver em produção uma marcação mandada pelo celular da caixa. Marcar pelo painel (#3377) e o nome na marcação recebida (#3400) foram provados num grupo de teste."),
-    11: ("ar", "No ar", "O teste do menu num iPhone e num Android. A #3380 está no ar e conferida no computador."),
+    9: ("aceita", "Aceita", "Nada. Aceita pelo Rodrigo no iPhone. No Android, não houve teste."),
+    10: ("aceita", "Aceita", "Nada. Marcar pelo painel (#3377) e o nome na marcação recebida (#3400) provados num grupo de teste."),
+    11: ("aceita", "Aceita", "Nada. Menu conferido no celular e no computador (#3363 fechada)."),
 }
 
 # Defeito, Issue, situação
@@ -319,6 +319,7 @@ DEFEITOS = [
     ("Mensagem do robô de IA de uma empresa se perdia antes de chegar ao painel", "#3327", "No ar (`c2y-rich-10`)"),
     ("Botão de link de empresa virava \"mensagem não suportada\", e o texto se perdia", "#3327", "No ar (`c2y-rich-10`)"),
     ("O motor sem resposta ocupava o servidor do painel", "#3388", "No ar (#3395)"),
+    ("Resposta escrita com a caixa desconectada aparecia como enviada, com um erro técnico na conversa", "#3464", "No ar (#3465)"),
     ("Aviso de mensagem que não chegou mostra erro técnico cru para a conta", "#3433", "Registrado"),
     ("Sugestão de etiqueta atrasada pode aparecer na conversa errada", "#3405", "Fora do épico (07/12), no backlog"),
 ]
@@ -330,4 +331,5 @@ HISTORICO = [
     ("05/12/2026", "A conexão por QR Code sem beco sem saída virou a #3407. A troca do WAHA (etapa 8) foi dividida em passos, um servidor por vez."),
     ("06/12/2026", "`c2y-rich-9` e `c2y-rich-10` no ar nos dois servidores. Provas reais numa caixa interna das etapas 5, 6 e 7."),
     ("07/12/2026", "`c2y-rich-11` no ar nos dois servidores: etapa 8 feita. O Rodrigo aceitou as etapas 5 e 6 (a 6 com o limite dos botões de resposta rápida), decidiu não fazer importação retroativa e tirou #3452 e #3405 do épico. Fechadas: #3326, #3327, #2246, #3331, #3407, #3419, #1732 e #1941."),
+    ("07/12/2026", "Teste da queda com dois celulares de verdade (#3349): passou, depois do conserto da resposta que ficava como enviada com a caixa fora (#3464). A reconexão pelo atendente da caixa foi ligada para todas as contas. Contatos antigos corrigidos (#3330). O Rodrigo aceitou as 11 etapas, e o épico foi entregue."),
 ]
