@@ -116,6 +116,10 @@ class Autonomia::Agents::Tools::Encerramento
     return unless @run.merge_handle!({ ENTREGA_TARDIA_KEY => true }, ausente: ENTREGA_TARDIA_KEY)
 
     ::Autonomia::Agents::Tools::EntregaTardiaJob.agendar(@run)
+  rescue StandardError
+    # O enfileiramento caiu (Redis fora): solta a marca, para a reentrada poder agendar.
+    @run.merge_handle!({}, remover: [ENTREGA_TARDIA_KEY])
+    raise
   end
 
   # O que a ferramenta ainda tem para entregar, publicado na ordem em que ela devolveu.

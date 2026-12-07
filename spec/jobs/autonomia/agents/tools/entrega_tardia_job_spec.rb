@@ -104,6 +104,7 @@ RSpec.describe Autonomia::Agents::Tools::EntregaTardiaJob, type: :job do
       expect(anexo.file.filename.to_s).to eq('Comparativo de seguro, placa ABC1D23.pdf')
       expect(anexo.file).to have_attributes(content_type: 'application/pdf', download: pdf)
       expect(described_class).not_to have_been_enqueued.with(run.id, 1)
+      expect(Autonomia::Insurance::ResultadoDaCotacao.new(run.reload).comparativo_enviado?).to be(true)
     end
 
     it 'nao manda um segundo PDF quando o primeiro ja foi aceito, mesmo com o portal devolvendo outra URL' do
@@ -129,8 +130,8 @@ RSpec.describe Autonomia::Agents::Tools::EntregaTardiaJob, type: :job do
       expect(described_class).not_to have_been_enqueued.with(run.id, described_class::ESPERAS.size)
     end
 
-    it 'nao faz nada com a execucao supersedida' do
-      portal_gera
+    it 'nao pede ao portal pela execucao supersedida' do
+      expect(portal).not_to receive(:quote_proposal)
       run.update_columns(status: 'superseded') # rubocop:disable Rails/SkipsModelValidations
 
       described_class.new.perform(run.id, 0)
@@ -139,7 +140,7 @@ RSpec.describe Autonomia::Agents::Tools::EntregaTardiaJob, type: :job do
     end
 
     it 'nao pede ao portal quando a conversa mudou de dono' do
-      portal_gera
+      expect(portal).not_to receive(:quote_proposal)
       outra_caixa = create(:inbox, account: account)
       outro_vinculo = Autonomia::Agents::AgentInbox.create!(agent: agent, inbox: outra_caixa, account: account,
                                                             agent_bot: create(:agent_bot, account: account))

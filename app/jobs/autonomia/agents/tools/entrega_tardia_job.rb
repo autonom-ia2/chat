@@ -51,10 +51,11 @@ class Autonomia::Agents::Tools::EntregaTardiaJob < ApplicationJob
     vinculo.present? && (run.agent_inbox_id.blank? || run.agent_inbox_id == vinculo.id)
   end
 
-  # Há execução mais nova da mesma ferramenta para o mesmo bem nesta conversa?
+  # Há execução mais nova da mesma ferramenta para o mesmo bem nesta conversa? Descartada ou barrada não conta: nunca
+  # virou pedido (turno que morreu, gate da conta), e calar o PDF por ela deixaria o cliente sem arquivo.
   def pedido_mais_novo?(run)
     ::Autonomia::Agents::ToolRun.for_conversation(run.conversation_id).where(slug: run.slug, faixa: run.faixa)
-                                .where('id > ?', run.id).exists?
+                                .where('id > ?', run.id).where.not(status: %w[discarded blocked]).exists?
   end
 
   def montar(run)

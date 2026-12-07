@@ -377,7 +377,7 @@ class Autonomia::Agents::Tools::AsyncRunJob < ApplicationJob
   # OS SLOTS DOS EVENTOS (PR C, `Tools::Evento`) também: quem os adquire é o motor, e a ferramenta nunca os vê.
   MARCAS = [SUBMITTED_KEY, CLOSED_KEY, ToolRun::INTENCOES, ToolRun::POSSIVELMENTE_DUPLICADA, ToolRun::PEDIDO,
             ToolRun::ENCERRADA_EM, ToolRun::ENTREGAS_ACEITAS, ::Autonomia::Agents::Tools::Evento::COMECO_KEY,
-            ::Autonomia::Agents::Tools::Evento::FECHO_KEY].freeze
+            ::Autonomia::Agents::Tools::Evento::FECHO_KEY, ::Autonomia::Agents::Tools::Encerramento::ENTREGA_TARDIA_KEY].freeze
   MARCAS_DE_INTENCAO = [ToolRun::INTENCOES, ToolRun::POSSIVELMENTE_DUPLICADA].freeze
 
   # O handle da FERRAMENTA, sem as nossas marcas: ela não precisa conhecer o nosso controle — nem

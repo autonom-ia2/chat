@@ -238,11 +238,12 @@ class Autonomia::Insurance::ResultadoDaCotacao
   end
 
   # -> o comparativo em PDF desta cotação foi aceito pelo publicador? A identidade dele na lista do aceite
-  # (`InsuranceQuote::COMPARATIVO_KEY`) ou a sentinela das execuções anteriores (`PDF_SENT_KEY`).
+  # (`InsuranceQuote::COMPARATIVO_KEY`), a sentinela das execuções anteriores (`PDF_SENT_KEY`) ou um comparativo
+  # pedido depois do fecho (`COMPARATIVOS_TARDIOS_KEY`, #3478) que o publicador aceitou.
   def comparativo_enviado?
     handle = run.handle.to_h
-    token = handle[cotacao::COMPARATIVO_KEY]
-    handle[cotacao::PDF_SENT_KEY].present? || ::Autonomia::Agents::Tools::EntregaAceita.aceita?(run, token)
+    tokens = [handle[cotacao::COMPARATIVO_KEY], *Array(handle[cotacao::COMPARATIVOS_TARDIOS_KEY])]
+    handle[cotacao::PDF_SENT_KEY].present? || tokens.any? { |token| ::Autonomia::Agents::Tools::EntregaAceita.aceita?(run, token) }
   end
 
   # -> o nome da seguradora, limpo como o item o escreve (`QuoteOffers.nome`).
