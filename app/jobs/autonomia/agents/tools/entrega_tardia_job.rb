@@ -12,14 +12,19 @@
 # mesmo bem: o cliente que corrigiu o pedido depois do fecho não recebe o PDF dos dados antigos. O publicador ainda
 # reconfere a autorização sob o lock (`AutorizacaoDaExecucao`).
 #
-# SEM TEXTO AO CLIENTE: o arquivo sai sem legenda, como o comparativo do fecho. A identidade de cada comparativo
-# tardio vai à linha antes de publicar, e é por ela que uma segunda execução não pede outro PDF.
+# O ARQUIVO SAI SEM LEGENDA, como o comparativo do fecho, e depois dele a Lia fala, num turno de evento
+# (`Evento::TARDIO`): a pessoa sabe que é a cotação que pediu. A EQUIPE FICA SABENDO DO DESFECHO, numa nota
+# interna: o arquivo chegou (não precisa mandar) ou a última tentativa também falhou (precisa mandar). A identidade
+# de cada comparativo tardio vai à linha antes de publicar, e é por ela que uma segunda execução não pede outro PDF
+# nem dispara outra fala.
 class Autonomia::Agents::Tools::EntregaTardiaJob < ApplicationJob
   queue_as :medium
 
   # As esperas ENTRE as tentativas, encadeadas: a primeira 5 min depois do fecho, a segunda aos 15, a terceira aos
   # 45. Depois de quase uma hora o cliente já seguiu em frente.
   ESPERAS = [5.minutes, 10.minutes, 30.minutes].freeze
+  # A nota à equipe com o desfecho do PDF tardio (`NotaInterna`, uma por execução).
+  MARCA_DA_NOTA = 'pdf_tardio'.freeze
 
   # Agenda a tentativa `tentativa` (0 é a primeira). Passou do teto, não agenda nada.
   def self.agendar(run, tentativa = 0)
@@ -38,11 +43,27 @@ class Autonomia::Agents::Tools::EntregaTardiaJob < ApplicationJob
     return unless ferramenta&.reentrega_tardia?(handle)
 
     aceitas = Array(ferramenta.entregas_tardias(handle)).count { |entrega| publicar(run, entrega) }
-    # O portal não gerou, ou gerou e o arquivo não baixou: tenta de novo na próxima espera.
-    self.class.agendar(run, tentativa + 1) if aceitas.zero?
+    return nao_saiu(run, ferramenta, tentativa) if aceitas.zero?
+
+    # O arquivo não chega mudo: a Lia diz que o comparativo chegou, depois de ele virar mensagem (`EventoJob`).
+    ::Autonomia::Agents::Tools::Evento.disparar(run, ::Autonomia::Agents::Tools::Evento::TARDIO)
+    avisar_a_equipe(run, ferramenta, true)
   end
 
   private
+
+  # O portal não gerou, ou gerou e o arquivo não baixou: tenta de novo na próxima espera. Na última, a equipe fica
+  # sabendo que precisa mandar o PDF.
+  def nao_saiu(run, ferramenta, tentativa)
+    return self.class.agendar(run, tentativa + 1) if ESPERAS[tentativa + 1]
+
+    avisar_a_equipe(run, ferramenta, false)
+  end
+
+  # A nota do fecho disse que o comparativo não chegou; esta diz o desfecho (`nota_da_entrega_tardia`).
+  def avisar_a_equipe(run, ferramenta, chegou)
+    ::Autonomia::Agents::Tools::NotaInterna.postar(run, ferramenta.nota_da_entrega_tardia(chegou), marca: "#{run.id}:#{MARCA_DA_NOTA}")
+  end
 
   def pode_tentar?(run)
     return false if run.blank? || run.dead? || run.agent.blank? || pedido_mais_novo?(run)

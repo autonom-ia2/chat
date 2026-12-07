@@ -346,6 +346,12 @@ class Autonomia::Agents::Tools::Native::Base
     []
   end
 
+  # O aviso à equipe do que a entrega tardia deu: `chegou` quando o arquivo saiu, falso quando a última tentativa
+  # também falhou. nil por padrão (sem nota).
+  def nota_da_entrega_tardia(_chegou)
+    nil
+  end
+
   # O CLIENTE JÁ TEM RESULTADO DESTA EXECUÇÃO? (entrega 8.)
   #
   # `ToolRun#delivered_count` não responde isso: ele conta QUALQUER item aceito para publicação,

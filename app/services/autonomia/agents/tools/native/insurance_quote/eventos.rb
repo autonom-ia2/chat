@@ -60,7 +60,13 @@ module Autonomia::Agents::Tools::Native::InsuranceQuote::Eventos
                        'de aceitação nem de motivo, e não ofereça cotar de novo. Diga que vai encaminhar para alguém da ' \
                        'equipe olhar a melhor alternativa, sem prazo.',
     'encerrada_por_prazo' => 'Situação: terminou. Arquivo enviado nesta conversa: o comparativo em PDF das seguradoras. ' \
-                             "#{ORDEM_DO_ARQUIVO} Valores de cada seguradora: com o especialista, que os lê sem cotar de novo."
+                             "#{ORDEM_DO_ARQUIVO} Valores de cada seguradora: com o especialista, que os lê sem cotar de novo.",
+    # O PDF QUE CHEGA DEPOIS NÃO CHEGA MUDO (#3478): a pessoa já recebeu as opções no fecho (`valores_guardados`), e o
+    # arquivo cai minutos depois. Sem a palavra da Lia ela não sabe o que é.
+    'comparativo_tardio' => 'Situação: a cotação já tinha terminado, e as opções com seguradora e preço foram mandadas à ' \
+                            'pessoa naquela hora. Arquivo enviado agora nesta conversa: o comparativo em PDF das ' \
+                            "seguradoras, que não tinha saído no fim. #{ORDEM_DO_ARQUIVO} Avise que o comparativo chegou, " \
+                            'sem repetir os preços.'
   }.freeze
   # QUEM FICOU SEM PROPOSTA NÃO É ASSUNTO DO CLIENTE (chat#638, decisão do CEO de 24/09/2026): nem recusa, nem prazo, nem
   # instabilidade. A frase "não responderam a tempo, não foi recusa do risco" que estava nos fatos chegava ao cliente

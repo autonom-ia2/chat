@@ -33,6 +33,12 @@ module Autonomia::Agents::Tools::Native::InsuranceQuote::NotaDaEquipe
     'valores_guardados' => 'O comparativo em PDF da cotação de %<cotacao>s (execução %<run>s) não chegou ao cliente. Os ' \
                            'preços estão guardados na cotação.'
   }.freeze
+  # O DESFECHO DO PDF TARDIO (#3478). A nota do fecho disse que o comparativo não chegou; esta fecha o assunto, para a
+  # equipe não mandar um segundo arquivo nem ficar sem saber que precisa mandar.
+  TARDIO_CHEGOU = 'O comparativo em PDF da cotação de %<cotacao>s (execução %<run>s) foi gerado depois do fecho e ' \
+                  'chegou ao cliente agora. Não precisa mandar.'.freeze
+  TARDIO_NAO_SAIU = 'O comparativo em PDF da cotação de %<cotacao>s (execução %<run>s) não saiu nem nas novas tentativas ' \
+                    'da plataforma. Gere o PDF no portal e mande ao cliente: os preços estão guardados na cotação.'.freeze
 
   # -> nenhuma seguradora trouxe preço, e ao menos uma recusou escrevendo o motivo? Então o desfecho é
   # `sem_aceitacao`: nada falhou, e a Lia não diz que a cotação não pôde ser feita.
@@ -56,6 +62,11 @@ module Autonomia::Agents::Tools::Native::InsuranceQuote::NotaDaEquipe
   def nota_do_desfecho(tipo)
     modelo = DESFECHOS[tipo.to_s]
     modelo && format(modelo, cotacao: cotacao_da_nota, run: run.id)
+  end
+
+  # -> a nota do desfecho do PDF tardio (`TARDIO_CHEGOU` ou `TARDIO_NAO_SAIU`).
+  def nota_da_entrega_tardia(chegou)
+    format(chegou ? TARDIO_CHEGOU : TARDIO_NAO_SAIU, cotacao: cotacao_da_nota, run: run.id)
   end
 
   private

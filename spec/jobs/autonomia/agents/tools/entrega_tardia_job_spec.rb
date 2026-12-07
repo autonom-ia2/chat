@@ -61,6 +61,14 @@ RSpec.describe Autonomia::Agents::Tools::EntregaTardiaJob, type: :job do
     conversation.messages.reload.where(sender_type: 'AgentBot', private: false).order(:id)
   end
 
+  # As notas à equipe com o desfecho do PDF tardio (não a do fecho, que tem a marca só com o id).
+  def notas_do_pdf_tardio
+    marca = "#{run.id}:#{described_class::MARCA_DA_NOTA}"
+    conversation.messages.reload.where(private: true).select do |nota|
+      nota.content_attributes.to_h[Autonomia::Agents::Tools::NotaInterna::CHAVE] == marca
+    end
+  end
+
   # A execução com preço EMITIDO e nenhum aceito, e o prazo vencido: o que o cliente tem é "os valores estão comigo".
   def cotacao_com_preco_guardado_e_prazo_vencido
     run = Autonomia::Agents::ToolRun.open!(agent: agent, slug: cotacao.slug,
@@ -106,6 +114,10 @@ RSpec.describe Autonomia::Agents::Tools::EntregaTardiaJob, type: :job do
       expect(anexo.file).to have_attributes(content_type: 'application/pdf', download: pdf)
       expect(described_class).not_to have_been_enqueued.with(run.id, 1)
       expect(Autonomia::Insurance::ResultadoDaCotacao.new(run.reload).comparativo_enviado?).to be(true)
+      # O arquivo não chega mudo: depois dele, a Lia diz que o comparativo chegou.
+      expect(eventos_disparados(run)).to eq(%w[valores_guardados comparativo_tardio])
+      # A equipe, que leu no fecho que o PDF não chegou, fica sabendo que não precisa mandar.
+      expect(notas_do_pdf_tardio.sole.content).to include('chegou ao cliente agora', 'Não precisa mandar')
     end
 
     it 'nao manda um segundo PDF quando o primeiro ja foi aceito, mesmo com o portal devolvendo outra URL' do
@@ -115,6 +127,8 @@ RSpec.describe Autonomia::Agents::Tools::EntregaTardiaJob, type: :job do
       described_class.new.perform(run.id, 1)
 
       expect(bot_messages.count).to eq(1)
+      expect(eventos_disparados(run).count('comparativo_tardio')).to eq(1)
+      expect(notas_do_pdf_tardio.size).to eq(1)
     end
 
     it 'agenda a tentativa seguinte quando o portal ainda nao gerou' do
@@ -122,6 +136,8 @@ RSpec.describe Autonomia::Agents::Tools::EntregaTardiaJob, type: :job do
 
       expect(bot_messages).to be_empty
       expect(described_class).to have_been_enqueued.with(run.id, 1)
+      expect(eventos_disparados(run)).not_to include('comparativo_tardio')
+      expect(notas_do_pdf_tardio).to be_empty
     end
 
     it 'para na ultima tentativa, sem agendar outra' do
@@ -129,6 +145,8 @@ RSpec.describe Autonomia::Agents::Tools::EntregaTardiaJob, type: :job do
 
       expect(bot_messages).to be_empty
       expect(described_class).not_to have_been_enqueued.with(run.id, described_class::ESPERAS.size)
+      # Nenhuma tentativa deu certo: a equipe recebe o caminho, gerar no portal e mandar.
+      expect(notas_do_pdf_tardio.sole.content).to include('não saiu nem nas novas tentativas', 'Gere o PDF no portal')
     end
 
     it 'nao pede ao portal pela execucao supersedida' do
