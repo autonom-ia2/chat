@@ -46,7 +46,8 @@ class Autonomia::Agents::Tools::EntregaTardiaJob < ApplicationJob
     return chegou(run, ferramenta) if ferramenta.entrega_tardia_feita?(handle)
     return unless ferramenta.reentrega_tardia?(handle)
     # O vínculo não está mais autorizado (kill-switch, agente desligado, allowlist) ou mudou de dono: não manda, e a
-    # equipe sabe. Pessoa no comando NÃO para a entrega (#313, `authorized_agent_inbox`): ela recebe a nota do `chegou`.
+    # equipe sabe. Pessoa no comando NÃO para a entrega (#313, `authorized_agent_inbox`): o arquivo vira nota interna
+    # para ela (`AsyncPublisher`), e a nota do `chegou` diz o que fazer com ele.
     return avisar_a_equipe(run, ferramenta, :nao_saiu) unless vinculo_autorizado?(run)
 
     aceitas = Array(ferramenta.entregas_tardias(handle)).count { |entrega| publicar(run, entrega) }
@@ -57,7 +58,7 @@ class Autonomia::Agents::Tools::EntregaTardiaJob < ApplicationJob
 
   # O arquivo não chega mudo: a Lia fala depois de ele virar mensagem (`EventoJob`), e a equipe sabe que não precisa
   # mandar.
-  # Com uma pessoa no comando, a Lia não fala (`EventoJob`), e a nota diz à pessoa o que é o arquivo.
+  # Com uma pessoa no comando, a Lia não fala (`EventoJob`), e a nota diz à pessoa que o arquivo é dela para mandar.
   def chegou(run, ferramenta)
     ::Autonomia::Agents::Tools::Evento.disparar(run, ::Autonomia::Agents::Tools::Evento::TARDIO)
     ia_no_comando = ::Autonomia::Agents::Operate.eligible_agent_inbox(run.conversation).present?

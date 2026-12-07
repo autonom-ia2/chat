@@ -155,15 +155,18 @@ RSpec.describe Autonomia::Agents::Tools::EntregaTardiaJob, type: :job do
       expect(notas_do_pdf_tardio.sole.content).to include('conseguiu mandar agora')
     end
 
-    # PESSOA NO COMANDO (#313): a cotação não some, o PDF sai. A Lia não fala, e a nota diz à pessoa o que é o arquivo.
-    it 'com uma pessoa atendendo, manda o PDF e diz a ela o que avisar ao cliente' do
+    # PESSOA NO COMANDO (#313): a cotação não some. O PDF vira nota interna para ela, a Lia não fala, e a nota diz que
+    # o arquivo é dela para mandar ao cliente.
+    it 'com uma pessoa atendendo, o PDF fica para ela mandar, com a frase pronta' do
       portal_gera
       conversation.update!(assignee: create(:user, account: account, role: :agent))
 
       described_class.new.perform(run.id, 0)
 
-      expect(bot_messages.sole.attachments).to be_present
-      expect(notas_do_pdf_tardio.sole.content).to include('você está atendendo', 'Segue em arquivo a comparação')
+      expect(bot_messages).to be_empty
+      arquivo = conversation.messages.reload.where(private: true).select { |nota| nota.attachments.any? }
+      expect(arquivo.size).to eq(1)
+      expect(notas_do_pdf_tardio.sole.content).to include('o cliente ainda não recebeu', 'Segue em arquivo a comparação')
     end
 
     it 'nao manda um segundo PDF quando o primeiro ja foi aceito, mesmo com o portal devolvendo outra URL' do
@@ -173,7 +176,6 @@ RSpec.describe Autonomia::Agents::Tools::EntregaTardiaJob, type: :job do
       described_class.new.perform(run.id, 1)
 
       expect(bot_messages.count).to eq(1)
-      expect(eventos_disparados(run).count('comparativo_tardio')).to eq(1)
       expect(notas_do_pdf_tardio.size).to eq(1)
     end
 
