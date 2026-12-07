@@ -46,10 +46,19 @@ export const useAbrirDocumento = ({ anexo, nome, botaoAbrir = null }) => {
     created_at: createdAt?.value,
   }));
 
+  // Quem arrasta o mouse para copiar o nome do arquivo não quer abri-lo.
+  const selecionandoNoCartao = evento => {
+    const selecao = window.getSelection?.();
+    return (
+      Boolean(selecao?.toString()) &&
+      Boolean(evento?.currentTarget?.contains?.(selecao.anchorNode))
+    );
+  };
+
   // `detail` 0: o "clique" veio do teclado (Enter/Espaço num botão).
   const tocar = evento => {
     const { dataUrl } = anexo.value;
-    if (!dataUrl) return;
+    if (!dataUrl || selecionandoNoCartao(evento)) return;
     if (modo.value === 'pdf' || modo.value === 'imagem') {
       quemAbriu = document.activeElement;
       peloTeclado.value = evento?.detail === 0;

@@ -36,13 +36,22 @@ const botaoBaixar = useTemplateRef('botaoBaixar');
 const botaoFechar = useTemplateRef('botaoFechar');
 
 const fechar = () => emit('fechar');
+// O Esc é nosso enquanto a janela está aberta: marcado, os outros ouvintes o ignoram.
 const aoTeclar = evento => {
-  if (evento.key === 'Escape') fechar();
+  if (evento.key !== 'Escape') return;
+  evento.preventDefault();
+  fechar();
 };
 
 // Foco preso: duas sentinelas nas pontas devolvem o Tab para dentro (o PDF é um
-// quadro do navegador, e o Tab que sai dele não passa por um ouvinte nosso).
-const irAoFim = () => botaoFechar.value?.focus();
+// quadro do navegador, e o Tab que sai dele não passa por um ouvinte nosso). Na volta
+// (Shift+Tab), o último da janela: o Baixar do "demorando" ou o próprio PDF.
+const irAoFim = () =>
+  (
+    janela.value?.querySelector('[data-baixar-quando-demora]') ||
+    janela.value?.querySelector('[data-pdf-aberto]') ||
+    botaoFechar.value
+  )?.focus();
 const voltarAoInicio = () => botaoBaixar.value?.focus();
 
 onMounted(() => {

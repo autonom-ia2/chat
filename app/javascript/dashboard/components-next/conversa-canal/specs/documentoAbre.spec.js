@@ -243,6 +243,42 @@ describe('toque no cartão do documento (#3466)', () => {
     );
     expect(aberta()).toBe(false);
   });
+
+  it('o Esc que fecha fica marcado, para os outros ouvintes o ignorarem', async () => {
+    cartao = montar(PDF);
+    await clicar(cartao.find('[data-abrir-documento]').element);
+    const esc = new KeyboardEvent('keydown', {
+      key: 'Escape',
+      cancelable: true,
+    });
+    window.dispatchEvent(esc);
+    await cartao.vm.$nextTick();
+    expect(esc.defaultPrevented).toBe(true);
+    expect(aberta()).toBe(false);
+  });
+
+  it('Shift+Tab no começo da janela volta para o PDF, não para fora', async () => {
+    cartao = montar(PDF);
+    await clicar(cartao.find('[data-abrir-documento]').element);
+    const [sentinelaDoComeco] = document.body.querySelectorAll(
+      '[data-visualizador-do-documento] > span[tabindex="0"]'
+    );
+    sentinelaDoComeco.dispatchEvent(new FocusEvent('focus'));
+    expect(document.activeElement).toBe(
+      document.body.querySelector('[data-pdf-aberto]')
+    );
+  });
+
+  it('quem arrasta para copiar o nome do arquivo não abre o documento', async () => {
+    cartao = montar(PDF);
+    const raiz = cartao.find('[data-documento-do-whatsapp]').element;
+    vi.spyOn(window, 'getSelection').mockReturnValue({
+      toString: () => 'proposta',
+      anchorNode: raiz.querySelector('[data-abrir-documento] span'),
+    });
+    await clicar(raiz);
+    expect(aberta()).toBe(false);
+  });
 });
 
 describe('cartão comum dos outros canais, sem a pele (#3466)', () => {

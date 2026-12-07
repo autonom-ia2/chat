@@ -11,6 +11,7 @@ import { usePele } from '../../conversa-canal/pele';
 import VisualizadorDoDocumento from '../../conversa-canal/midia/VisualizadorDoDocumento.vue';
 import GalleryView from 'dashboard/components/widgets/conversation/components/GalleryView.vue';
 import { useAbrirDocumento } from '../../conversa-canal/midia/useAbrirDocumento';
+import { nomeDoArquivo } from '../../conversa-canal/midia/tamanhoDoArquivo';
 
 // #1702: com a pele do WhatsApp, o cartão de documento do app.
 const pele = usePele();
@@ -38,7 +39,10 @@ const fileType = computed(() => {
 // #3466: nos outros canais também, o documento abre sem baixar (PDF no visualizador,
 // foto na galeria, no celular o visualizador do aparelho); o resto continua baixando.
 const anexo = computed(() => attachments.value[0] || {});
-const nome = computed(() => decodeURI(fileName.value));
+// Nome com "%" solto não derruba o balão (nomeDoArquivo tolera o decode que falha).
+const nome = computed(
+  () => nomeDoArquivo(anexo.value) || t('CONVERSATION.UNKNOWN_FILE_TYPE')
+);
 const { modo, aberto, peloTeclado, detalhe, fotoParaGaleria, tocar, fechar } =
   useAbrirDocumento({ anexo, nome });
 const acao = computed(() =>
