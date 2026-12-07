@@ -923,8 +923,8 @@
       "TIME_LEFT": "Time left to scan: about {time}",
       "WAITING_IP": {
         "TITLE": "We are getting your WhatsApp ready",
-        "HELP": "Your inbox is already created. We are now getting this number's connection ready. You do not need to do anything.",
-        "TEAM": "Our team has already been notified. When it is ready, this screen changes on its own and we let you know in the conversation list."
+        "HELP": "Your inbox is already created. We are now getting this number's connection ready. Here in the dashboard you do not need to do anything.",
+        "TEAM": "Our team has already been notified. When it is ready, this screen changes on its own and we let you know in this inbox's conversations."
       },
       "PREPARING": "Preparing the code…",
       "EXPIRED_TITLE": "The QR code expired",
@@ -947,7 +947,7 @@
       "WAITING_IP": {
         "TITLE": "We are getting your WhatsApp API ready",
         "HELP": "We are getting this number's connection ready. When it is ready, this screen changes on its own. If a QR code shows up, just scan it with this number's WhatsApp Business.",
-        "TEAM": "Our team has already been notified and is taking care of it. You can leave this screen and come back later."
+        "TEAM": "Our team has already been notified and is taking care of it. You can leave this screen. When you come back, if you see \"The QR code expired\", tap Generate new QR code with the phone in your hand."
       },
       "CONNECT": "Connect WhatsApp API",
       "SCAN_TITLE": "Scan the QR code with this inbox's WhatsApp Business",
@@ -1096,7 +1096,8 @@
         "CANCEL": "Cancel",
         "PAUSED_TITLE": "WhatsApp API paused",
         "PAUSED_HELP": "Everything is going through the official API. After 24 hours, only approved messages. The phone stays linked.",
-        "RESUME": "Resume"
+        "RESUME": "Resume",
+        "PAUSED_PREPARING": "When you resume, we still need to finish getting this number's connection ready. It may take a while, and this screen lets you know when it is ready."
       },
       "CONNECT_ORDER": {
         "TITLE": "Follow this order",
@@ -1139,9 +1140,10 @@
         "LABEL": "Give up on WhatsApp API",
         "CONFIRM": {
           "TITLE": "Give up on WhatsApp API?",
-          "TEXT": "We stop getting this number's connection ready. Your conversations keep arriving through the official inbox. To try again, tap Connect WhatsApp API.",
+          "TEXT": "We will stop getting this number's connection ready. Your conversations keep arriving through the official inbox. If you change your mind, just tap Connect WhatsApp API.",
           "CONFIRM": "Give up"
-        }
+        },
+        "DONE": "Done. We stopped getting WhatsApp API ready. Your conversations keep going through the official inbox."
       }
     },
     "TABS": {

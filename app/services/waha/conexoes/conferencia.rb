@@ -110,11 +110,19 @@ class Waha::Conexoes::Conferencia
       numero_trocado!(inbox)
       conexao.conectada!
     else
-      conexao.fora!(segurar: segurando, desde: caiu_desde(inbox, conexao))
+      queda!(inbox, conexao, segurando)
     end
     Waha::Conexoes::Aviso.new(conexao).enviar_se_for_hora! unless segurando
   rescue StandardError => e
     Rails.logger.error("[waha][conferencia] falhou inbox=#{inbox.id}: #{e.class}")
+  end
+
+  # #3451: parada esperando o IP da Webshare (WhatsappProxy::Hold) não é queda. Sem isso, o menu acenderia "não conectado"
+  # enquanto a tela diz que não há o que fazer.
+  def queda!(inbox, conexao, segurando)
+    return if WhatsappProxy::Hold.held?(sessao_da(inbox))
+
+    conexao.fora!(segurar: segurando, desde: caiu_desde(inbox, conexao))
   end
 
   def numero_trocado!(inbox)

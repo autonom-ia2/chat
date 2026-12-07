@@ -783,25 +783,25 @@ onBeforeUnmount(() => {
         v-else-if="status === 'preparing'"
         role="status"
         data-conexao="preparando"
-        class="flex flex-col items-center gap-3 px-4 py-8 text-center border rounded-lg border-n-weak"
+        class="flex flex-col items-start gap-2 px-5 py-6 border rounded-lg border-n-weak"
       >
         <span
           class="i-lucide-clock-3 size-8 text-n-slate-10"
           aria-hidden="true"
         />
-        <p class="mb-0 text-base font-medium text-n-slate-12">
+        <p class="mb-0 text-lg font-semibold text-n-slate-12 text-balance">
           {{ tk('WAITING_IP.TITLE') }}
         </p>
-        <p class="max-w-md mb-0 text-sm text-n-slate-12">
+        <p class="mb-0 text-base leading-relaxed text-n-slate-12">
           {{ tk('WAITING_IP.HELP') }}
         </p>
-        <p class="max-w-md mb-0 text-sm text-n-slate-12">
-          {{ tk('WAITING_IP.TEAM') }}
-        </p>
-        <p class="max-w-md mb-0 text-sm text-n-slate-12">
+        <p class="mb-0 text-base leading-relaxed text-n-slate-12">
           {{ t('CONVERSA_CANAL.WHATSAPP_BLOQUEADO.NOSSO_LADO.CELULAR') }}
         </p>
-        <p class="max-w-md mb-0 text-sm text-n-slate-11">
+        <p class="mb-0 text-sm text-n-slate-11">
+          {{ tk('WAITING_IP.TEAM') }}
+        </p>
+        <p class="mb-0 text-sm text-n-slate-11">
           {{
             t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.AJUDA_SE_QUISER', {
               caixa: inbox.name,

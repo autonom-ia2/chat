@@ -260,10 +260,13 @@ const resume = () =>
     'RESUME'
   );
 
+// #3451: desistir da espera pelo IP diz que deu certo; a tela seguinte só mostra "Não conectado".
 const disconnect = () =>
   run(async () => {
+    const gaveUp = phase.value === 'preparing';
     await WhatsappHybridAPI.disconnect(props.inbox.id);
     await load();
+    if (gaveUp) useAlert(tk('GIVE_UP.DONE'));
   }, 'ERRORS.DISCONNECT');
 
 // Pareando: consulta a cada 3 s. Conectado: a cada 30 s, para a tela mostrar na hora
@@ -393,6 +396,7 @@ onBeforeUnmount(() => {
         <WhatsappHybridPaused
           v-else-if="paused"
           :is-busy="isBusy"
+          :preparing="Boolean(state.preparing)"
           @resume="resume"
         />
         <div

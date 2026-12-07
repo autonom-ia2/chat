@@ -924,8 +924,8 @@
       "TIME_LEFT": "Tempo para ler: cerca de {time}",
       "WAITING_IP": {
         "TITLE": "Estamos preparando o seu WhatsApp",
-        "HELP": "Sua caixa já foi criada. Agora estamos deixando a conexão deste número pronta. Você não precisa fazer nada.",
-        "TEAM": "Nossa equipe já foi avisada. Quando ficar pronto, esta tela muda sozinha e avisamos na lista de conversas."
+        "HELP": "Sua caixa já foi criada. Agora estamos deixando a conexão deste número pronta. Aqui no painel você não precisa fazer nada.",
+        "TEAM": "Nossa equipe já foi avisada. Quando ficar pronto, esta tela muda sozinha e avisamos nas conversas desta caixa."
       },
       "PREPARING": "Preparando o código…",
       "EXPIRED_TITLE": "O QR Code expirou",
@@ -948,7 +948,7 @@
       "WAITING_IP": {
         "TITLE": "Estamos preparando o seu WhatsApp API",
         "HELP": "Estamos deixando a conexão deste número pronta. Quando ficar pronta, esta tela muda sozinha. Se aparecer um QR Code, é só ler com o WhatsApp Business deste número.",
-        "TEAM": "Nossa equipe já foi avisada e está cuidando disso. Pode sair desta tela e voltar depois."
+        "TEAM": "Nossa equipe já foi avisada e está cuidando disso. Pode sair desta tela. Quando voltar, se aparecer \"O QR Code expirou\", toque em Gerar novo QR Code com o celular na mão."
       },
       "CONNECT": "Conectar WhatsApp API",
       "SCAN_TITLE": "Leia o QR Code com o WhatsApp Business desta caixa",
@@ -1097,7 +1097,8 @@
         "CANCEL": "Cancelar",
         "PAUSED_TITLE": "WhatsApp API pausado",
         "PAUSED_HELP": "Tudo está saindo pela API oficial. Fora de 24 h, só mensagem aprovada. O celular continua conectado.",
-        "RESUME": "Retomar"
+        "RESUME": "Retomar",
+        "PAUSED_PREPARING": "Quando você retomar, ainda vamos terminar de preparar a conexão deste número. Pode levar um tempo, e esta tela avisa quando ficar pronto."
       },
       "CONNECT_ORDER": {
         "TITLE": "Siga esta ordem",
@@ -1140,9 +1141,10 @@
         "LABEL": "Desistir do WhatsApp API",
         "CONFIRM": {
           "TITLE": "Desistir do WhatsApp API?",
-          "TEXT": "Paramos de preparar a conexão deste número. Suas conversas continuam chegando pela caixa oficial. Para tentar de novo, toque em Conectar WhatsApp API.",
+          "TEXT": "Vamos parar de preparar a conexão deste número. Suas conversas continuam chegando pela caixa oficial. Se mudar de ideia, é só tocar em Conectar WhatsApp API.",
           "CONFIRM": "Desistir"
-        }
+        },
+        "DONE": "Pronto. Paramos de preparar o WhatsApp API. Suas conversas continuam pela caixa oficial."
       }
     },
     "TABS": {

@@ -297,6 +297,19 @@ describe('WhatsappHybridPage (chat#1487, gold standard)', () => {
     await flushPromises();
 
     expect(WhatsappHybridAPI.disconnect).toHaveBeenCalledWith(7);
+    expect(useAlert).toHaveBeenCalledWith(`${KEY}.GIVE_UP.DONE`);
+  });
+
+  it('paused while waiting for the IP: warns that Resume still leads to a wait', async () => {
+    WhatsappHybridAPI.show.mockResolvedValue({
+      data: { ...pausedState, preparing: true },
+    });
+    const wrapper = mountPage();
+    await flushPromises();
+
+    expect(wrapper.find('[data-paused-preparing]').text()).toBe(
+      `${KEY}.PAUSE.PAUSED_PREPARING`
+    );
   });
 
   it('keeps one main action for a stopped connection: a new QR code', async () => {
