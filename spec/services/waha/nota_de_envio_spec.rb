@@ -31,7 +31,8 @@ describe Waha::NotaDeEnvio do
   end
   let(:link_do_job) { 'https://wa-hub.example/jobs/queue/chatwoot.waha%20%7C%20inbox/6149' }
   let(:desconectada) do
-    'O WhatsApp desta caixa está desconectado. Reconecte pelo aviso no alto da lista de conversas e toque em Enviar de novo.'
+    'O WhatsApp desta caixa está desconectado. Quem cuida da caixa precisa reconectar. Se não for você, avise essa pessoa. ' \
+      'Depois, toque em Enviar de novo.'
   end
   let(:geral) { 'Toque em Enviar de novo. Se não sair outra vez, responda pelo celular deste WhatsApp.' }
 
@@ -109,6 +110,30 @@ describe Waha::NotaDeEnvio do
     criar(content: nota(erro_da_sessao.sub('"FAILED"', '"WORKING"')))
 
     expect(resposta.reload.external_error).to eq(geral)
+  end
+
+  it 'a sessão reiniciando (STARTING) é passageira: vai com o texto geral' do
+    criar(content: nota(erro_da_sessao.sub('"FAILED"', '"STARTING"')))
+
+    expect(resposta.reload.external_error).to eq(geral)
+  end
+
+  %w[STOPPED SCAN_QR_CODE].each do |estado|
+    it "a sessão #{estado} também é caixa desconectada" do
+      criar(content: nota(erro_da_sessao.sub('"FAILED"', %("#{estado}"))))
+
+      expect(resposta.reload.external_error).to eq(desconectada)
+    end
+  end
+
+  it 'o erro que impede a troca vai ao log com o motivo, sem o texto da nota' do
+    allow(Rails.logger).to receive(:error)
+    allow(described_class).to receive(:marcar_nao_enviada).and_raise(ActiveRecord::StatementInvalid, 'lock timeout')
+
+    criar
+
+    expect(Rails.logger).to have_received(:error).with(include('ActiveRecord::StatementInvalid: lock timeout'))
+    expect(Rails.logger).not_to have_received(:error).with(include('Session status'))
   end
 
   it 'a resposta que já estava como não enviada guarda o motivo dela e só perde a nota' do

@@ -24,7 +24,7 @@ en:
       view_once: "View once message saved"
       send_failed: "A reply did not go out on WhatsApp"
     send_failed:
-      disconnected: "The WhatsApp of this inbox is disconnected. Reconnect it from the notice at the top of the conversation list and tap Send again."
+      disconnected: "The WhatsApp of this inbox is disconnected. Whoever manages this inbox needs to reconnect it. If that is not you, let them know. Then tap Send again."
       other: "Tap Send again. If it fails again, reply from this WhatsApp's phone."
     receive_failed: "⚠️ A WhatsApp message did not reach this conversation. Check the inbox phone."
     view_once_unavailable: "You received a view once message. For added privacy, you can only open it on your phone."

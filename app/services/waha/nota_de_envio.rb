@@ -22,6 +22,8 @@ class Waha::NotaDeEnvio
   DADOS = 'Data: '.freeze
   FIM_DO_BLOCO = '```'.freeze
   SESSAO_ATIVA = 'WORKING'.freeze
+  # Os estados do motor em que a sessão caiu e precisa de alguém. STARTING (reinício) é passageiro: vai com o texto geral.
+  SESSAO_FORA = %w[FAILED STOPPED SCAN_QR_CODE].freeze
   TEXTOS = { desconectada: 'waha.send_failed.disconnected', outro: 'waha.send_failed.other' }.freeze
   COLUNAS_DA_NOTA = %w[message_type private content content_attributes processed_message_content].freeze
 
@@ -35,7 +37,8 @@ class Waha::NotaDeEnvio
     trocar(message, alvo, texto(message.account, desconectada ? :desconectada : :outro))
     registrar(message, alvo, desconectada)
   rescue StandardError => e
-    Rails.logger.error("[waha] nota de envio do conector #{e.class}")
+    # Os logs somem e o Sentry está desligado: a mensagem do erro vai junto (curta), o texto da nota nunca.
+    Rails.logger.error("[waha] nota de envio do conector message=#{message.id.inspect} #{e.class}: #{e.message.to_s.truncate(200)}")
   end
 
   # A nota é montada antes, e a resposta é gravada por último. Um erro no meio deixa as duas como vieram: a gravação da
@@ -82,10 +85,10 @@ class Waha::NotaDeEnvio
   end
 
   # O erro que o conector repete da API do motor: "Data: {...}" com o JSON da resposta, até o fim do bloco. Sessão fora
-  # é a resposta que espera a sessão ativa ("expected": ["WORKING"]) e encontrou outro estado.
+  # é a resposta que espera a sessão ativa ("expected": ["WORKING"]) e encontrou um dos SESSAO_FORA.
   def self.sessao_desconectada?(content)
     erro = JSON.parse(content.split(DADOS, 2)[1].to_s.split(FIM_DO_BLOCO, 2).first.to_s)
-    erro.is_a?(Hash) && Array(erro['expected']).include?(SESSAO_ATIVA) && erro['status'] != SESSAO_ATIVA
+    erro.is_a?(Hash) && Array(erro['expected']).include?(SESSAO_ATIVA) && SESSAO_FORA.include?(erro['status'])
   rescue JSON::ParserError
     false
   end
