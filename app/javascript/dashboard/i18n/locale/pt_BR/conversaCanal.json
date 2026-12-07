@@ -1098,6 +1098,13 @@
       "TITULO": "O WhatsApp desta caixa ainda está sendo preparado",
       "AJUDA": "Você não precisa fazer nada. Quando chegar a hora de ler o QR Code, avisamos aqui."
     },
+    "DOCUMENTO": {
+      "ABRIR": "Abrir {nome}",
+      "BAIXAR": "Baixar",
+      "ABRINDO": "Abrindo o documento…",
+      "DEMORANDO": "Está demorando para abrir aqui. Use o botão Baixar para guardar o arquivo.",
+      "ABRIR_CURTO": "Abrir"
+    },
     "GALERIA": {
       "VOCE": "Você",
       "MAIS": "Mais opções",

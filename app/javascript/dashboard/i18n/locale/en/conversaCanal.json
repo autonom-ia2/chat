@@ -1098,6 +1098,13 @@
       "TITULO": "This inbox's WhatsApp is still being prepared",
       "AJUDA": "You do not need to do anything. When it is time to scan the QR code, we will let you know here."
     },
+    "DOCUMENTO": {
+      "ABRIR": "Open {nome}",
+      "BAIXAR": "Download",
+      "ABRINDO": "Opening the document…",
+      "DEMORANDO": "This is taking a while to open here. Use the Download button to save the file.",
+      "ABRIR_CURTO": "Open"
+    },
     "GALERIA": {
       "VOCE": "You",
       "MAIS": "More options",
