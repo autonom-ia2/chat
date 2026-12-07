@@ -1,17 +1,37 @@
 <script setup>
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
+import { useI18n } from 'vue-i18n';
 import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
 import Button from 'dashboard/components-next/button/Button.vue';
 
 // chat#1487 — desconectar tira o aparelho do celular e exige QR novo para voltar: confirma antes e lembra que
 // "Pausar" existe para parar só por um tempo.
-defineProps({
+// #3451: enquanto a conexão espera o IP (`giveUp`), não há celular ligado nem "Pausar": o botão vira "Desistir", com o
+// texto verdadeiro desse momento.
+const props = defineProps({
   isBusy: { type: Boolean, default: false },
+  giveUp: { type: Boolean, default: false },
 });
 
 const emit = defineEmits(['confirm']);
 
+const { t } = useI18n();
 const dialogRef = ref(null);
+const texts = computed(() =>
+  props.giveUp
+    ? {
+        label: t('INBOX_MGMT.WHATSAPP_HYBRID.GIVE_UP.LABEL'),
+        title: t('INBOX_MGMT.WHATSAPP_HYBRID.GIVE_UP.CONFIRM.TITLE'),
+        text: t('INBOX_MGMT.WHATSAPP_HYBRID.GIVE_UP.CONFIRM.TEXT'),
+        confirm: t('INBOX_MGMT.WHATSAPP_HYBRID.GIVE_UP.CONFIRM.CONFIRM'),
+      }
+    : {
+        label: t('INBOX_MGMT.WHATSAPP_HYBRID.DISCONNECT'),
+        title: t('INBOX_MGMT.WHATSAPP_HYBRID.DISCONNECT_CONFIRM.TITLE'),
+        text: t('INBOX_MGMT.WHATSAPP_HYBRID.DISCONNECT_CONFIRM.TEXT'),
+        confirm: t('INBOX_MGMT.WHATSAPP_HYBRID.DISCONNECT_CONFIRM.CONFIRM'),
+      }
+);
 
 const confirm = () => {
   emit('confirm');
@@ -27,17 +47,15 @@ const confirm = () => {
     variant="ghost"
     icon="i-lucide-unplug"
     class="min-h-11"
-    :label="$t('INBOX_MGMT.WHATSAPP_HYBRID.DISCONNECT')"
+    :label="texts.label"
     @click="dialogRef?.open()"
   />
   <Dialog
     ref="dialogRef"
     type="alert"
-    :title="$t('INBOX_MGMT.WHATSAPP_HYBRID.DISCONNECT_CONFIRM.TITLE')"
-    :description="$t('INBOX_MGMT.WHATSAPP_HYBRID.DISCONNECT_CONFIRM.TEXT')"
-    :confirm-button-label="
-      $t('INBOX_MGMT.WHATSAPP_HYBRID.DISCONNECT_CONFIRM.CONFIRM')
-    "
+    :title="texts.title"
+    :description="texts.text"
+    :confirm-button-label="texts.confirm"
     :cancel-button-label="$t('INBOX_MGMT.WHATSAPP_HYBRID.PAUSE.CANCEL')"
     @confirm="confirm"
   />

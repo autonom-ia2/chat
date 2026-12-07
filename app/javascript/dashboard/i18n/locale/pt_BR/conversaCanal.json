@@ -1092,6 +1092,10 @@
         "NOTA": "Nota interna"
       },
       "VOLTAR_AOS_RESULTADOS": "Voltar aos resultados de “{texto}”"
+    },
+    "WHATSAPP_PREPARANDO": {
+      "TITULO": "O WhatsApp desta caixa ainda está sendo preparado",
+      "AJUDA": "Você não precisa fazer nada. Quando chegar a hora de ler o QR Code, avisamos aqui."
     }
   }
 }

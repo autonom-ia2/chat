@@ -922,9 +922,9 @@
       "HINT": "Scan it from inside WhatsApp, not with the phone camera.",
       "TIME_LEFT": "Time left to scan: about {time}",
       "WAITING_IP": {
-        "TITLE": "We're preparing your connection",
-        "HELP": "Your inbox is already created. We're setting up a connection just for this number, and the QR code will show up here on its own as soon as it's ready.",
-        "TEAM": "Our team has already been notified and is on it. You can leave this page and come back later."
+        "TITLE": "We are getting your WhatsApp ready",
+        "HELP": "Your inbox is already created. We are now getting this number's connection ready. You do not need to do anything.",
+        "TEAM": "Our team has already been notified. When it is ready, this screen changes on its own and we let you know in the conversation list."
       },
       "PREPARING": "Preparing the code…",
       "EXPIRED_TITLE": "The QR code expired",
@@ -945,9 +945,9 @@
     "WHATSAPP_HYBRID": {
       "TITLE": "WhatsApp API on this number",
       "WAITING_IP": {
-        "TITLE": "We're preparing your connection",
-        "HELP": "We're setting up a connection just for this number, and the QR code will show up here on its own as soon as it's ready.",
-        "TEAM": "Our team has already been notified and is on it. You can leave this page and come back later."
+        "TITLE": "We are getting your WhatsApp API ready",
+        "HELP": "We are getting this number's connection ready. When it is ready, this screen changes on its own. If a QR code shows up, just scan it with this number's WhatsApp Business.",
+        "TEAM": "Our team has already been notified and is taking care of it. You can leave this screen and come back later."
       },
       "CONNECT": "Connect WhatsApp API",
       "SCAN_TITLE": "Scan the QR code with this inbox's WhatsApp Business",
@@ -1134,6 +1134,14 @@
         "TITLE": "Disconnect WhatsApp API?",
         "TEXT": "The phone is unlinked from this inbox. To turn it on again, you will need to scan a new QR code. To stop only for a while, use Pause.",
         "CONFIRM": "Disconnect"
+      },
+      "GIVE_UP": {
+        "LABEL": "Give up on WhatsApp API",
+        "CONFIRM": {
+          "TITLE": "Give up on WhatsApp API?",
+          "TEXT": "We stop getting this number's connection ready. Your conversations keep arriving through the official inbox. To try again, tap Connect WhatsApp API.",
+          "CONFIRM": "Give up"
+        }
       }
     },
     "TABS": {

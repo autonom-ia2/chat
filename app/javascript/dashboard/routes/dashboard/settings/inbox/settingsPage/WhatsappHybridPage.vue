@@ -402,7 +402,7 @@ onBeforeUnmount(() => {
           class="flex flex-col items-start gap-2"
         >
           <span
-            class="size-8 i-lucide-loader-circle animate-spin motion-reduce:animate-none text-n-slate-10"
+            class="size-8 i-lucide-clock-3 text-n-slate-10"
             aria-hidden="true"
           />
           <h2 class="m-0 text-lg font-semibold text-n-slate-12 text-balance">
@@ -416,6 +416,13 @@ onBeforeUnmount(() => {
           </p>
           <p class="mb-0 text-sm text-n-slate-11">
             {{ tk('OFFICIAL_KEEPS_WORKING') }}
+          </p>
+          <p class="mb-0 text-sm text-n-slate-11">
+            {{
+              t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.AJUDA_SE_QUISER', {
+                caixa: inbox.name,
+              })
+            }}
           </p>
         </div>
         <WhatsappHybridStopped
@@ -509,7 +516,11 @@ onBeforeUnmount(() => {
             :is-busy="isBusy"
             @confirm="pause"
           />
-          <WhatsappHybridDisconnect :is-busy="isBusy" @confirm="disconnect" />
+          <WhatsappHybridDisconnect
+            :is-busy="isBusy"
+            :give-up="phase === 'preparing'"
+            @confirm="disconnect"
+          />
         </div>
       </section>
     </template>

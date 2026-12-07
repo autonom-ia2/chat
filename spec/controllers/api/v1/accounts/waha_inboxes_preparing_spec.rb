@@ -34,6 +34,22 @@ RSpec.describe 'WAHA inbox waiting for an IP', type: :request do
     expect(response.parsed_body).not_to have_key('reconnect_via')
   end
 
+  it 'still answers preparing when the engine does not answer, so the screen offers no QR button' do
+    allow(client).to receive(:get_session).and_raise(Waha::Client::Error, 'timeout')
+
+    get "/api/v1/accounts/#{account.id}/waha_inboxes/#{inbox.id}/connection", headers: admin.create_new_auth_token, as: :json
+
+    expect(response.parsed_body).to include('status' => 'preparing', 'qr' => nil)
+  end
+
+  it 'answers preparing when the session check cannot reach the engine' do
+    allow(client).to receive(:list_apps).and_raise(Waha::Client::Error, 'timeout')
+
+    get "/api/v1/accounts/#{account.id}/waha_inboxes/#{inbox.id}/connection", headers: admin.create_new_auth_token, as: :json
+
+    expect(response.parsed_body).to include('status' => 'preparing', 'connected' => false)
+  end
+
   it 'keeps the missing session as disconnected, so the button rebuilds it' do
     allow(client).to receive(:get_session).and_raise(Waha::Client::NotFound.new('404', status: 404))
 

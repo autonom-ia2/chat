@@ -35,7 +35,8 @@ module Api::V1::Accounts::Concerns::ConectorDaCaixa
     # O número vai junto: o "Pedir ajuda" da tela do convite e do membro (#3407 frente D) o põe no e-mail para a equipe.
     render_without_connection('blocked', motivo_da_recusa(e).merge(inbox_phone: Waha::NumeroDoCelular.de(@inbox.channel)))
   rescue Waha::Client::Error, Waha::Conexoes::Conector::NaoConfirmado
-    render_without_connection('unknown')
+    # #3451: a caixa que espera IP não tem o que fazer com o motor fora: segue "preparando", sem o botão do QR Code.
+    render_without_connection(held_session? ? 'preparing' : 'unknown')
   end
 
   # #3407 frente D: de pé, a sobra parece conectada sem levar mensagem a lugar nenhum. A tela só pede o reaproveitamento, que roda
@@ -128,10 +129,15 @@ module Api::V1::Accounts::Concerns::ConectorDaCaixa
   end
 
   # #3451: a caixa existe, mas a sessão só liga quando houver IP da Webshare (WhatsappProxy::Hold). Sessão que sumiu do motor não
-  # é esta espera: o botão a refaz.
+  # é esta espera: o botão a refaz. Sem resposta do motor (`{}`), a espera continua sendo o que a pessoa precisa saber.
   def preparing?(remote)
-    remote['status'] == 'STOPPED' && !remote.equal?(NO_SESSION) &&
-      WhatsappProxy::Hold.held?(@inbox.channel.additional_attributes.to_h['session'])
+    return false if remote.equal?(NO_SESSION)
+
+    (remote.empty? || remote['status'] == 'STOPPED') && held_session?
+  end
+
+  def held_session?
+    WhatsappProxy::Hold.held?(@inbox.channel.additional_attributes.to_h['session'])
   end
 
   # Ninguém está reconectando, e a caixa está fora por queda confirmada ou com o conector desligado.
