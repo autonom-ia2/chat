@@ -3,6 +3,7 @@ import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import DialogoDaCasa from 'dashboard/routes/dashboard/settings/funcoesDaEquipe/guiada/DialogoDaCasa.vue';
 import { custoPorExecucao, oQueLigarFaz } from '../aoLigar';
+import LivreAvisoDeHorario from './LivreAvisoDeHorario.vue';
 import { custoEmTexto } from '../custoDaIa';
 
 // #2574 (F5.4) — antes de ligar a automação que manda mensagem, avisa a equipe
@@ -15,6 +16,9 @@ const props = defineProps({
   // { com_valores, custos: { <passo>: { media, vezes, tokens } },
   //   estimativa: { <tipo>: { modelo, tokens, custo_usd } } } (custos da IA).
   custos: { type: Object, default: () => ({ com_valores: false }) },
+  // #3471: as caixas sem horário de atendimento que a automação alcança; ligar
+  // com a condição "dentro do horário" nelas pede o aviso, mesmo sem mais nada.
+  semHorario: { type: Array, default: () => [] },
 });
 
 const emit = defineEmits(['ligar']);
@@ -82,5 +86,6 @@ defineExpose({ abrir: () => dialogo.value?.abrir() });
     >
       {{ linha.texto }}
     </p>
+    <LivreAvisoDeHorario v-if="semHorario.length" :caixas="semHorario" />
   </DialogoDaCasa>
 </template>

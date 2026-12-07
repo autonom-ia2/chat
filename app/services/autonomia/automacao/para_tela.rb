@@ -19,10 +19,12 @@ module Autonomia::Automacao::ParaTela
   end
 
   # O editor (abrir e salvar): com a receita, a pausa e, do gatilho de data, os cards ou contatos que ficaram de fora
-  # pela data escrita em outro formato (#2556). Só no editor: na lista, seria uma leitura no Redis por automação.
+  # pela data escrita em outro formato (#2556) e, de "dentro do horário", as caixas sem horário de atendimento (#3471). Só
+  # no editor: na lista, seria uma leitura no Redis e uma consulta por automação.
   def do_editor(automacao, account_user, **extra)
     pausa = ::Autonomia::Automacao::Pausa.das([automacao])[automacao.id]
     datas = ::Autonomia::Automacao::Tempo::DatasInvalidas.para_tela(automacao)
-    de(automacao, account_user, receita: true, pausa: pausa).merge({ datas_invalidas: datas, **extra }.compact)
+    sem_horario = ::Autonomia::Automacao::SemHorarioDeAtendimento.caixas(automacao).presence
+    de(automacao, account_user, receita: true, pausa: pausa).merge({ datas_invalidas: datas, sem_horario: sem_horario, **extra }.compact)
   end
 end

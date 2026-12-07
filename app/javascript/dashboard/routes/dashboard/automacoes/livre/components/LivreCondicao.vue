@@ -67,10 +67,16 @@ const operador = computed(() =>
   )
 );
 
-// "Maior" e "menor" comparam número: o texto vira número quando é um.
+// "Maior" e "menor" comparam número, e o valor que é número (o id do contato, o
+// valor do card) só casa com número: o texto vira número quando é um (#3471).
 const NUMERICOS = ['maior', 'menor'];
-const lerValor = (op, texto) =>
-  NUMERICOS.includes(op) && texto !== '' && Number.isFinite(Number(texto))
+const ehNumero = texto => texto !== '' && Number.isFinite(Number(texto));
+const numericoDoCampo = campo =>
+  Boolean(
+    props.catalogo.valores?.find(item => item.caminho === campo)?.numerico
+  );
+const lerValor = (op, texto, campo) =>
+  (NUMERICOS.includes(op) || numericoDoCampo(campo)) && ehNumero(texto)
     ? Number(texto)
     : texto;
 
@@ -81,7 +87,7 @@ const montar = ({ campo, op: pedido, valor }) => {
   const condicao = { campo: { $valor: campo }, op };
   const pedeValor = aceitos.find(item => item.op === op)?.pede_valor;
   return pedeValor
-    ? { ...condicao, valor: lerValor(op, valor ?? '') }
+    ? { ...condicao, valor: lerValor(op, valor ?? '', campo) }
     : condicao;
 };
 
@@ -97,6 +103,20 @@ const opcoesDeValor = computed(() =>
     label: t(item.frase),
   }))
 );
+
+// #3471: número comparado a um texto nunca casa. Escrito assim (ou vindo de uma
+// automação antiga), o campo diz o que corrigir; para o contato, aponta a
+// etiqueta, que é o que quem escreve um nome ali quer.
+const avisoDoNumero = computed(() => {
+  const { campo, valor } = atual.value;
+  if (!numericoDoCampo(campo) || valor === '' || ehNumero(String(valor)))
+    return '';
+  return t(
+    campo === 'contato.id'
+      ? 'AUTOMACAO_LIVRE.ALTERAR_PAINEL.VALOR_NUMERO_DO_CONTATO'
+      : 'AUTOMACAO_LIVRE.ALTERAR_PAINEL.VALOR_NUMERO'
+  );
+});
 
 // O valor do campo anterior não serve para o novo ("open" não é tipo de
 // mensagem): trocar o que olhar começa pela 1ª opção, ou vazio.
@@ -174,6 +194,9 @@ const mudar = (chave, novo) => {
         data-valor-condicao
         :model-value="String(atual.valor)"
         :label="$t('AUTOMACAO_LIVRE.ALTERAR_PAINEL.VALOR')"
+        :message="avisoDoNumero"
+        message-type="error"
+        wrap-message
         @update:model-value="novo => mudar('valor', novo)"
       />
     </template>

@@ -444,6 +444,12 @@
       "TITULO": "Choose the next step",
       "TEXTO": "It goes where the “+” you tapped is."
     },
+    "SEM_HORARIO": {
+      "TITULO": "The inbox has no business hours yet",
+      "TEXTO": "This automation checks whether the conversation is within business hours, but this inbox has no hours set. Without hours the inbox counts as always open, and “outside business hours” never happens in it. | This automation checks whether the conversation is within business hours, but these inboxes have no hours set. Without hours an inbox counts as always open, and “outside business hours” never happens in them.",
+      "DEFINIR": "Set the hours for {nome}",
+      "SEM_ACESSO": "If you cannot open that screen, ask an account administrator to set the hours."
+    },
     "ALTERAR_PAINEL": {
       "PASSO": "Change the step",
       "GATILHO": "Change when it starts",
@@ -457,6 +463,8 @@
       "CAMPO": "What to look at",
       "OPERADOR": "How to compare",
       "VALOR": "With what",
+      "VALOR_NUMERO": "This field is a number. Write only the number, for example 12.",
+      "VALOR_NUMERO_DO_CONTATO": "This field is the contact number, and a name never matches it. To pick a group of contacts, choose “Contact labels” under “What to look at”.",
       "ATRIBUTO": "Which custom field",
       "CHAVE_VALOR": "Value of {campo}",
       "UMA_POR_LINHA": "One option per line",

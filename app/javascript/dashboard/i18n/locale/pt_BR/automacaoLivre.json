@@ -444,6 +444,12 @@
       "TITULO": "Escolha o próximo passo",
       "TEXTO": "Ele entra no lugar do “+” que você tocou."
     },
+    "SEM_HORARIO": {
+      "TITULO": "A caixa ainda não tem horário de atendimento",
+      "TEXTO": "Esta automação olha se a conversa está no horário de atendimento, mas esta caixa não tem horário definido. Sem horário, a caixa conta como sempre aberta e “fora do horário” nunca acontece nela. | Esta automação olha se a conversa está no horário de atendimento, mas estas caixas não têm horário definido. Sem horário, a caixa conta como sempre aberta e “fora do horário” nunca acontece nelas.",
+      "DEFINIR": "Definir o horário de {nome}",
+      "SEM_ACESSO": "Se você não consegue abrir essa tela, peça a quem administra a conta para definir o horário."
+    },
     "ALTERAR_PAINEL": {
       "PASSO": "Alterar o passo",
       "GATILHO": "Alterar quando começa",
@@ -457,6 +463,8 @@
       "CAMPO": "O que olhar",
       "OPERADOR": "Como comparar",
       "VALOR": "Com o quê",
+      "VALOR_NUMERO": "Este campo é um número. Escreva só o número, por exemplo 12.",
+      "VALOR_NUMERO_DO_CONTATO": "Este campo é o número do contato, e um nome nunca casa com ele. Para pegar um grupo de contatos, escolha “Etiquetas do contato” em “O que olhar”.",
       "ATRIBUTO": "Qual campo personalizado",
       "CHAVE_VALOR": "Valor de {campo}",
       "UMA_POR_LINHA": "Uma opção por linha",

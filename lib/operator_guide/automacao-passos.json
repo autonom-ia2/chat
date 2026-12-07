@@ -707,7 +707,8 @@
       "caminho": "conversa.id",
       "base": "conversa",
       "frase": "AUTOMACAO_LIVRE.VALORES.CONVERSA_ID",
-      "na_origem": true
+      "na_origem": true,
+      "numerico": true
     },
     {
       "caminho": "conversa.status",
@@ -725,19 +726,22 @@
       "caminho": "conversa.caixa_id",
       "base": "conversa",
       "frase": "AUTOMACAO_LIVRE.VALORES.CONVERSA_CAIXA_ID",
-      "na_origem": true
+      "na_origem": true,
+      "numerico": true
     },
     {
       "caminho": "conversa.responsavel_id",
       "base": "conversa",
       "frase": "AUTOMACAO_LIVRE.VALORES.CONVERSA_RESPONSAVEL_ID",
-      "na_origem": true
+      "na_origem": true,
+      "numerico": true
     },
     {
       "caminho": "conversa.time_id",
       "base": "conversa",
       "frase": "AUTOMACAO_LIVRE.VALORES.CONVERSA_TIME_ID",
-      "na_origem": true
+      "na_origem": true,
+      "numerico": true
     },
     {
       "caminho": "conversa.etiquetas",
@@ -775,7 +779,8 @@
       "caminho": "contato.id",
       "base": "contato",
       "frase": "AUTOMACAO_LIVRE.VALORES.CONTATO_ID",
-      "na_origem": true
+      "na_origem": true,
+      "numerico": true
     },
     {
       "caminho": "contato.nome",
@@ -799,7 +804,8 @@
       "caminho": "contato.empresa_id",
       "base": "contato",
       "frase": "AUTOMACAO_LIVRE.VALORES.CONTATO_EMPRESA_ID",
-      "na_origem": true
+      "na_origem": true,
+      "numerico": true
     },
     {
       "caminho": "contato.etiquetas",
@@ -811,7 +817,8 @@
       "caminho": "card.id",
       "base": "card",
       "frase": "AUTOMACAO_LIVRE.VALORES.CARD_ID",
-      "na_origem": true
+      "na_origem": true,
+      "numerico": true
     },
     {
       "caminho": "card.titulo",
@@ -823,13 +830,15 @@
       "caminho": "card.etapa_id",
       "base": "card",
       "frase": "AUTOMACAO_LIVRE.VALORES.CARD_ETAPA_ID",
-      "na_origem": true
+      "na_origem": true,
+      "numerico": true
     },
     {
       "caminho": "card.funil_id",
       "base": "card",
       "frase": "AUTOMACAO_LIVRE.VALORES.CARD_FUNIL_ID",
-      "na_origem": true
+      "na_origem": true,
+      "numerico": true
     },
     {
       "caminho": "card.status",
@@ -842,13 +851,15 @@
       "base": "card",
       "frase": "AUTOMACAO_LIVRE.VALORES.CARD_VALOR",
       "permissao": "sales_value_view",
-      "na_origem": true
+      "na_origem": true,
+      "numerico": true
     },
     {
       "caminho": "card.responsavel_id",
       "base": "card",
       "frase": "AUTOMACAO_LIVRE.VALORES.CARD_RESPONSAVEL_ID",
-      "na_origem": true
+      "na_origem": true,
+      "numerico": true
     },
     {
       "caminho": "card.responsavel_nome",
@@ -860,13 +871,15 @@
       "caminho": "card.time_id",
       "base": "card",
       "frase": "AUTOMACAO_LIVRE.VALORES.CARD_TIME_ID",
-      "na_origem": true
+      "na_origem": true,
+      "numerico": true
     },
     {
       "caminho": "card.dias_na_etapa",
       "base": "card",
       "frase": "AUTOMACAO_LIVRE.VALORES.CARD_DIAS_NA_ETAPA",
-      "na_origem": true
+      "na_origem": true,
+      "numerico": true
     },
     {
       "caminho": "card.motivo_da_perda",
@@ -1050,13 +1063,15 @@
       "caminho": "contato.fidelidade_saldo",
       "base": "contato",
       "frase": "AUTOMACAO_LIVRE.VALORES.CONTATO_FIDELIDADE_SALDO",
-      "na_origem": true
+      "na_origem": true,
+      "numerico": true
     },
     {
       "caminho": "contato.fidelidade_faltam",
       "base": "contato",
       "frase": "AUTOMACAO_LIVRE.VALORES.CONTATO_FIDELIDADE_FALTAM",
-      "na_origem": true
+      "na_origem": true,
+      "numerico": true
     },
     {
       "caminho": "contato.fidelidade_premio",

@@ -18,7 +18,7 @@ module Autonomia::Automacao::CatalogoDeValores
     valores = ::Autonomia::Automacao::Valores
     campos = caminhos_dos_campos(valores).map do |caminho|
       { 'caminho' => caminho, 'base' => caminho.split('.').first, 'frase' => chave('VALORES', caminho), **do_fechado(caminho),
-        **do_protegido(caminho), **lugares(valores, caminho) }.compact
+        **do_protegido(caminho), **lugares(valores, caminho), 'numerico' => (true if valores::Numericos.caminho?(caminho)) }.compact
     end
     atributos = ::Autonomia::Automacao::Valores::MODELOS.map do |base, modelo|
       { 'caminho' => base, 'base' => base.split('.').first, 'atributos' => modelo, 'frase' => chave('VALORES', base),
