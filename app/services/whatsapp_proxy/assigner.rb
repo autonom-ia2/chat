@@ -38,7 +38,7 @@ class WhatsappProxy::Assigner
     owner = WhatsappProxy::SessionOwner.find(session_name)
     return warn_nil('sessão sem caixa conhecida', session_name) if owner.nil?
 
-    resolve(session_name, owner, pool(owner.pool))
+    resolve(session_name, owner, pool(owner.pool)).tap { |proxy| warn_exhausted(session_name, owner) if proxy.nil? }
   rescue Webshare::Client::Error => e
     warn_nil("lista da Webshare indisponível (#{e.message})", session_name)
   rescue StandardError => e
@@ -48,6 +48,7 @@ class WhatsappProxy::Assigner
   # Mesma decisão de `for`, com o dono já conhecido (a reconciliação busca cada plano uma vez por rodada).
   # Webshare e motor são consultados ANTES da trava; dentro dela só a tabela.
   def resolve(session_name, owner, pool)
+    exhausted.delete(session_name)
     pool.proxies
     in_engine = engine_sessions(session_name)
     WhatsappProxy::Assignment.exclusively do
@@ -56,6 +57,12 @@ class WhatsappProxy::Assigner
 
       kept(assignment, owner) || reassign(session_name, owner, assignment, pool, in_engine)
     end
+  end
+
+  # O último `resolve` desta sessão não achou IP livre na fatia (#3451). Não é falha do motor: a reconciliação não põe a
+  # sessão em recuo, e a troca sai sozinha na primeira rodada com IP livre.
+  def exhausted?(session_name)
+    exhausted.include?(session_name)
   end
 
   # O motor recebeu este proxy e a troca foi conferida: guarda o HMAC da credencial (para notar troca de usuário/senha
@@ -192,14 +199,26 @@ class WhatsappProxy::Assigner
     end
   end
 
-  # Fatia vazia já alertou `fatia_vazia`: não é "plano esgotado".
+  def exhausted
+    @exhausted ||= Set.new
+  end
+
+  # Fatia vazia já alertou `fatia_vazia`: não é "plano esgotado". O alerta fica com quem chamou: a reconciliação junta
+  # todos os números da rodada num só (`sem_ip_para_trocar`); a caixa nova avisa em `for`.
   def pool_exhausted!(session_name, pool)
     return if pool.slice.empty?
 
-    WhatsappProxy::Alert.notify!('plano_esgotado', "plano #{pool.name} sem IP do Brasil livre na fatia desta stack: " \
-                                                   "session=#{session_name} segue sem proxy. Compre mais IPs ou amplie a fatia.",
-                                 level: :error, session: session_name, pool: pool.name)
+    exhausted << session_name
+    Rails.logger.warn("[whatsapp_proxy] plano #{pool.name} sem IP do Brasil livre na fatia desta stack: session=#{session_name} espera IP")
     nil
+  end
+
+  def warn_exhausted(session_name, owner)
+    return unless exhausted?(session_name)
+
+    WhatsappProxy::Alert.notify!('plano_esgotado', "plano #{owner.pool} sem IP do Brasil livre na fatia desta stack: " \
+                                                   "session=#{session_name} segue sem proxy. Compre mais IPs ou amplie a fatia.",
+                                 level: :error, session: session_name, pool: owner.pool)
   end
 
   def warn_nil(reason, session_name)

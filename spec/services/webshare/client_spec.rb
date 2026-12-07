@@ -147,6 +147,30 @@ RSpec.describe Webshare::Client do
     end
   end
 
+  describe '#replacements (#3451)' do
+    let(:replaced_url) { "#{Webshare::Client::REPLACED_URL}&plan_id=42" }
+
+    def replaced(id, from, to, at)
+      { 'id' => id, 'reason' => 'auto_invalidated', 'proxy' => from, 'proxy_port' => 6000, 'replaced_with' => to,
+        'replaced_with_port' => 6001, 'created_at' => at }
+    end
+
+    it 'maps the IP that left to the one that came in, oldest first, across pages' do
+      stub_page(replaced_url, [replaced(2, '10.9.0.1', '10.9.0.2', '2026-12-01T04:00:00Z')],
+                next_url: 'https://proxy.webshare.io/api/v2/proxy/list/replaced/?page=2', count: 2)
+      stub_page('https://proxy.webshare.io/api/v2/proxy/list/replaced/?page=2',
+                [replaced(1, '10.0.0.1', '10.9.0.1', '2026-11-11T08:00:00Z')], count: 2)
+
+      expect(client.replacements).to eq('10.0.0.1' => ['10.9.0.1'], '10.9.0.1' => ['10.9.0.2'])
+    end
+
+    it 'never returns a partial list of replacements' do
+      stub_page(replaced_url, [replaced(1, '10.0.0.1', '10.9.0.1', '2026-11-11T08:00:00Z')], count: 2)
+
+      expect { client.replacements }.to raise_error(Webshare::Client::Error, 'webshare_replaced_incomplete')
+    end
+  end
+
   it 'never serializes the proxy credential' do
     proxy = Webshare::Proxy.from_api(webshare_api_item(1, '10.0.0.1'))
 

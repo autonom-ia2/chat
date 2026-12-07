@@ -71,7 +71,7 @@ RSpec.describe Waha::Trazidas::Fila, :aggregate_failures do
 
   it 'a caixa cuja trava foi desligada depois do pedido fica na fila, sem falar com o conector, e não segura as outras' do
     travada = na_fila(caixa)
-    canal.update!(additional_attributes: canal.additional_attributes.except(Waha::Trazidas::LIBERADA))
+    canal.update!(additional_attributes: canal.additional_attributes.merge(Waha::Trazidas::LIBERADA => false))
     segunda = na_fila(outra_caixa)
 
     rodar

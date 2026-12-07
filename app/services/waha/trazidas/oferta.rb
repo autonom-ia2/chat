@@ -33,7 +33,7 @@ class Waha::Trazidas::Oferta
   private
 
   def liberada?
-    @inbox.channel.additional_attributes[Waha::Trazidas::LIBERADA] == true
+    @inbox.channel.additional_attributes[Waha::Trazidas::LIBERADA] != false
   end
 
   def periodo

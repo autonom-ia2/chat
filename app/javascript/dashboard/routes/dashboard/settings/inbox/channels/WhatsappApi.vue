@@ -92,9 +92,11 @@ const createChannel = async () => {
       inUse.value = 'this_account';
       return;
     }
+    // #3456: a caixa só fica pronta depois de conectar o WhatsApp. A tela de conexão é o próximo passo (QR Code, ou a espera
+    // pelo IP do número): sem a tela de "caixa pronta" no meio, que dizia o contrário.
     router.replace({
-      name: 'settings_inbox_finish',
-      params: { page: 'new', inbox_id: data.id },
+      name: 'settings_inbox_show',
+      params: { inboxId: data.id, tab: 'connection' },
     });
   } catch (error) {
     const code = error?.response?.data?.error;
