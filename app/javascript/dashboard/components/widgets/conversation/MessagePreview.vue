@@ -125,7 +125,7 @@ export default {
       {{ $t('CHAT_LIST.ATTACHMENTS.image.CONTENT') }}
     </span>
     <span v-else-if="notaDoConector">
-      {{ $t('CONVERSA_CANAL.NOTA_DO_CONECTOR.AVISO') }}
+      {{ $t(notaDoConector) }}
     </span>
     <span v-else-if="textoDaPrevia">
       {{ parsedLastMessage }}
