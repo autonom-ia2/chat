@@ -56,7 +56,7 @@ class Autonomia::Agents::Tools::Encerramento
     entregou = adquiriu_o_trabalho? && etapa('entregas') { entregar_o_que_resta }
     desfecho = etapa('desfecho') { fecho(entregou) }
     tipo = etapa('evento') { desfecho.tap { |escolhido| disparar(escolhido) } }
-    agendou = etapa('entrega_tardia') { agendar_entrega_tardia(desfecho) }
+    agendou = etapa('entrega_tardia') { agendar_entrega_tardia(desfecho) } || entrega_tardia_agendada?
     etapa('nota') { anotar_para_a_equipe(tipo, agendou) }
     entregou
   rescue StandardError => e
@@ -74,7 +74,7 @@ class Autonomia::Agents::Tools::Encerramento
   def concluir(evento = nil)
     tipo = evento.presence || conclusao
     disparar(tipo)
-    agendou = etapa('entrega_tardia') { agendar_entrega_tardia(tipo) }
+    agendou = etapa('entrega_tardia') { agendar_entrega_tardia(tipo) } || entrega_tardia_agendada?
     etapa('nota') { anotar_para_a_equipe(tipo, agendou) }
     nil
   end
@@ -111,6 +111,12 @@ class Autonomia::Agents::Tools::Encerramento
   # UM AGENDAMENTO POR EXECUÇÃO: a marca `ENTREGA_TARDIA_KEY` é adquirida no banco antes de agendar. A reentrada (retry
   # depois de um processo morto no meio, motor e varredor se cruzando) encontra a marca e não abre uma segunda
   # corrente de jobs. O desfecho vem calculado à parte do disparo: o evento que cai não cala a nova tentativa.
+  # A reentrada depois de um processo morto entre agendar e anotar: a marca já está na linha, e a nota do fecho
+  # ainda deve dizer que a plataforma tenta de novo.
+  def entrega_tardia_agendada?
+    @run.handle.to_h[ENTREGA_TARDIA_KEY].present?
+  end
+
   # -> agendou? (a nota do fecho diz então que a plataforma vai tentar de novo).
   def agendar_entrega_tardia(tipo)
     return false unless tipo == 'valores_guardados' && ferramenta.present? && ferramenta.reentrega_tardia?(handle_da_ferramenta)

@@ -101,12 +101,13 @@ module Autonomia::Agents::Tools::Native::InsuranceQuote::Fecho
     Array(handle[self.class::DELIVERED_KEY]).any? && !comparativo_assumido?(handle) && !comparativo_tardio_assumido?(handle)
   end
 
-  # UM PEDIDO DO COMPARATIVO AO PORTAL, minutos depois do fecho (#3478). Em chat#585 o mesmo PDF que falhou no
-  # prazo saiu minutos depois. A identidade vai à linha ANTES de publicar (`registrar_comparativo_tardio`).
+  # O comparativo tardio já foi aceito ou já é mensagem (o retry do `EntregaTardiaJob` que caiu depois do aceite).
   def entrega_tardia_feita?(handle)
     comparativo_tardio_assumido?(handle.to_h)
   end
 
+  # UM PEDIDO DO COMPARATIVO AO PORTAL, minutos depois do fecho (#3478). Em chat#585 o mesmo PDF que falhou no
+  # prazo saiu minutos depois. A identidade vai à linha ANTES de publicar (`registrar_comparativo_tardio`).
   def entregas_tardias(handle)
     return [] unless reentrega_tardia?(handle)
 

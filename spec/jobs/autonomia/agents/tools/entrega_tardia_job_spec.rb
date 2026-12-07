@@ -155,16 +155,15 @@ RSpec.describe Autonomia::Agents::Tools::EntregaTardiaJob, type: :job do
       expect(notas_do_pdf_tardio.sole.content).to include('conseguiu mandar agora')
     end
 
-    # PESSOA NO COMANDO: o PDF não cai mudo no atendimento dela. A equipe recebe o caminho, e as tentativas param.
-    it 'com uma pessoa atendendo, nao manda o PDF e avisa a equipe' do
-      expect(portal).not_to receive(:quote_proposal)
+    # PESSOA NO COMANDO (#313): a cotação não some, o PDF sai. A Lia não fala, e a nota diz à pessoa o que é o arquivo.
+    it 'com uma pessoa atendendo, manda o PDF e diz a ela o que avisar ao cliente' do
+      portal_gera
       conversation.update!(assignee: create(:user, account: account, role: :agent))
 
       described_class.new.perform(run.id, 0)
 
-      expect(bot_messages).to be_empty
-      expect(described_class).not_to have_been_enqueued.with(run.id, 1)
-      expect(notas_do_pdf_tardio.sole.content).to include('não foi mandado ao cliente', 'gere o PDF no portal')
+      expect(bot_messages.sole.attachments).to be_present
+      expect(notas_do_pdf_tardio.sole.content).to include('você está atendendo', 'Segue em arquivo a comparação')
     end
 
     it 'nao manda um segundo PDF quando o primeiro ja foi aceito, mesmo com o portal devolvendo outra URL' do
@@ -193,7 +192,7 @@ RSpec.describe Autonomia::Agents::Tools::EntregaTardiaJob, type: :job do
       expect(bot_messages).to be_empty
       expect(described_class).not_to have_been_enqueued.with(run.id, described_class::ESPERAS.size)
       # Nenhuma tentativa deu certo: a equipe recebe o caminho, gerar no portal e mandar.
-      expect(notas_do_pdf_tardio.sole.content).to include('não foi mandado ao cliente', 'gere o PDF no portal')
+      expect(notas_do_pdf_tardio.sole.content).to include('não foi mandado ao cliente', 'gere o PDF no portal e mande já')
     end
 
     it 'nao pede ao portal pela execucao supersedida' do

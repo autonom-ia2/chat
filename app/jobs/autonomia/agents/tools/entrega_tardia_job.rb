@@ -7,15 +7,15 @@
 #
 # QUEM DECIDE O QUE VALE ENTREGAR É A FERRAMENTA (`reentrega_tardia?`, `entregas_tardias`), como no
 # encerramento. ANTES DE CHAMAR O PORTAL o job confere o que o motor confere antes de cada passada
-# (`AsyncRunJob#stop?`): execução morta (supersedida, descartada ou barrada), agente sumido, vínculo que não fala
-# mais (pessoa no comando, kill-switch da conta, agente desligado, allowlist) ou que mudou de dono. E o pedido mais novo do
+# (`AsyncRunJob#stop?`): execução morta (supersedida, descartada ou barrada), agente sumido, vínculo que não está
+# mais autorizado (kill-switch da conta, agente desligado, allowlist) ou que mudou de dono. E o pedido mais novo do
 # mesmo bem: o cliente que corrigiu o pedido depois do fecho não recebe o PDF dos dados antigos. O publicador ainda
 # reconfere a autorização sob o lock (`AutorizacaoDaExecucao`).
 #
 # O ARQUIVO SAI SEM LEGENDA, como o comparativo do fecho, e depois dele a Lia fala, num turno de evento
 # (`Evento::TARDIO`): a pessoa sabe que é a cotação que pediu. A EQUIPE FICA SABENDO DO DESFECHO, numa nota
-# interna: o arquivo chegou (não precisa mandar), ou não saiu (a última tentativa falhou, ou a IA deixou de
-# atender a conversa: pessoa no comando, agente desligado, outro dono), com o caminho para mandar. A identidade
+# interna: o arquivo chegou (não precisa mandar; com uma pessoa no comando, o que dizer ao cliente), ou não saiu (a
+# última tentativa falhou, ou o vínculo deixou de estar autorizado), com o caminho para mandar. A identidade
 # de cada comparativo tardio vai à linha antes de publicar, e é por ela que uma segunda execução não pede outro PDF
 # nem dispara outra fala.
 class Autonomia::Agents::Tools::EntregaTardiaJob < ApplicationJob
@@ -45,8 +45,9 @@ class Autonomia::Agents::Tools::EntregaTardiaJob < ApplicationJob
     # O retry do job que caiu depois do aceite: o arquivo já está lá, falta a fala e a nota (as duas idempotentes).
     return chegou(run, ferramenta) if ferramenta.entrega_tardia_feita?(handle)
     return unless ferramenta.reentrega_tardia?(handle)
-    # A IA não atende mais esta conversa (pessoa no comando, agente desligado, outro dono): não manda, e a equipe sabe.
-    return avisar_a_equipe(run, ferramenta, :nao_saiu) unless atendimento_da_ia?(run)
+    # O vínculo não está mais autorizado (kill-switch, agente desligado, allowlist) ou mudou de dono: não manda, e a
+    # equipe sabe. Pessoa no comando NÃO para a entrega (#313, `authorized_agent_inbox`): ela recebe a nota do `chegou`.
+    return avisar_a_equipe(run, ferramenta, :nao_saiu) unless vinculo_autorizado?(run)
 
     aceitas = Array(ferramenta.entregas_tardias(handle)).count { |entrega| publicar(run, entrega) }
     aceitas.zero? ? nao_saiu(run, ferramenta, tentativa) : chegou(run, ferramenta)
@@ -56,9 +57,11 @@ class Autonomia::Agents::Tools::EntregaTardiaJob < ApplicationJob
 
   # O arquivo não chega mudo: a Lia fala depois de ele virar mensagem (`EventoJob`), e a equipe sabe que não precisa
   # mandar.
+  # Com uma pessoa no comando, a Lia não fala (`EventoJob`), e a nota diz à pessoa o que é o arquivo.
   def chegou(run, ferramenta)
     ::Autonomia::Agents::Tools::Evento.disparar(run, ::Autonomia::Agents::Tools::Evento::TARDIO)
-    avisar_a_equipe(run, ferramenta, :chegou)
+    ia_no_comando = ::Autonomia::Agents::Operate.eligible_agent_inbox(run.conversation).present?
+    avisar_a_equipe(run, ferramenta, ia_no_comando ? :chegou : :chegou_com_atendente)
   end
 
   # O portal não gerou, ou gerou e o arquivo não baixou: tenta de novo na próxima espera. Na última, a equipe fica
@@ -74,10 +77,10 @@ class Autonomia::Agents::Tools::EntregaTardiaJob < ApplicationJob
     ::Autonomia::Agents::Tools::NotaInterna.postar(run, ferramenta.nota_da_entrega_tardia(estado), marca: "#{run.id}:#{MARCA_DA_NOTA}")
   end
 
-  # O vínculo que FALA nesta conversa (`eligible_agent_inbox`: sem pessoa no comando, agente ligado e autorizado) e é o
-  # mesmo que aceitou a execução.
-  def atendimento_da_ia?(run)
-    vinculo = ::Autonomia::Agents::Operate.eligible_agent_inbox(run.conversation)
+  # O vínculo autorizado nesta conversa (`authorized_agent_inbox`, o contrato do assíncrono) é o mesmo que aceitou a
+  # execução.
+  def vinculo_autorizado?(run)
+    vinculo = ::Autonomia::Agents::Operate.authorized_agent_inbox(run.conversation)
     vinculo.present? && (run.agent_inbox_id.blank? || run.agent_inbox_id == vinculo.id)
   end
 

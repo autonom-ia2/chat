@@ -35,16 +35,21 @@ module Autonomia::Agents::Tools::Native::InsuranceQuote::NotaDaEquipe
   }.freeze
   # O PDF TARDIO PARA A EQUIPE (#3478), em palavras de quem atende. `agendada` substitui a nota do fecho quando a
   # plataforma vai tentar de novo: quem lê "não chegou" e manda à mão faz o cliente receber dois arquivos. `chegou` e
-  # `nao_saiu` fecham o assunto, um ou outro, sempre.
+  # `nao_saiu` fecham o assunto, um ou outro, sempre; `chegou_com_atendente` é o `chegou` com uma pessoa no comando,
+  # que recebe o arquivo na conversa sem a palavra da IA (#313: o assíncrono entrega mesmo assim).
   ENTREGA_TARDIA = {
-    agendada: 'O PDF com a comparação da cotação de %<cotacao>s não saiu no fim da cotação. A IA manda ao cliente as ' \
-              'opções e os preços por mensagem. A plataforma vai tentar mandar o PDF sozinha na próxima hora: não ' \
+    agendada: 'O PDF com a comparação da cotação de %<cotacao>s não saiu no fim da cotação. A IA vai mandar ao cliente ' \
+              'as opções e os preços por mensagem; confira na conversa. A plataforma vai tentar mandar o PDF sozinha na próxima hora: não ' \
               'precisa fazer nada agora, e o resultado aparece aqui numa nova nota. (código interno %<run>s)',
     chegou: 'A plataforma conseguiu mandar agora ao cliente o PDF com a comparação da cotação de %<cotacao>s. Não ' \
             'precisa mandar. (código interno %<run>s)',
+    chegou_com_atendente: 'A plataforma mandou agora ao cliente o PDF com a comparação da cotação de %<cotacao>s. A IA ' \
+                          'não falou junto porque você está atendendo: se quiser, avise o cliente com uma frase como: ' \
+                          '"Segue em arquivo a comparação das opções que te passei." (código interno %<run>s)',
     nao_saiu: 'O PDF com a comparação da cotação de %<cotacao>s não foi mandado ao cliente. A IA mandou as opções e os ' \
-              'preços por mensagem no fim da cotação; confira na conversa. Se ele pedir o arquivo, gere o PDF no ' \
-              'portal e mande com uma frase como: "Segue em arquivo a comparação das opções que te passei." ' \
+              'preços por mensagem no fim da cotação; confira na conversa se o PDF já está lá e se o cliente pediu o ' \
+              'arquivo (a IA diz que manda assim que ficar pronto). Se pediu e ele não está, gere o PDF no portal e ' \
+              'mande já, com uma frase como: "Segue em arquivo a comparação das opções que te passei." ' \
               '(código interno %<run>s)'
   }.freeze
 

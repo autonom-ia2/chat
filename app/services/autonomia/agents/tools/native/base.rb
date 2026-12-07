@@ -352,8 +352,8 @@ class Autonomia::Agents::Tools::Native::Base
     false
   end
 
-  # O aviso à equipe sobre a entrega tardia: `:agendada` (no fecho, no lugar da nota do desfecho), `:chegou` ou
-  # `:nao_saiu`. nil por padrão (sem nota).
+  # O aviso à equipe sobre a entrega tardia: `:agendada` (no fecho, no lugar da nota do desfecho), `:chegou`,
+  # `:chegou_com_atendente` ou `:nao_saiu`. nil por padrão (sem nota).
   def nota_da_entrega_tardia(_estado)
     nil
   end
