@@ -21,10 +21,11 @@ const i18n = createI18n({
   messages: { pt_BR: { ...chatlist, ...richMessage, ...erroDaMeta } },
 });
 
-// Caixa 5 é WhatsApp (Cloud); caixa 6 é API.
+// Caixa 5 é WhatsApp (Cloud); caixa 6 é API; caixa 7 é WhatsApp por QR Code (WAHA).
 const CAIXAS = {
   5: { id: 5, channel_type: 'Channel::Whatsapp', provider: 'whatsapp_cloud' },
   6: { id: 6, channel_type: 'Channel::Api' },
+  7: { id: 7, channel_type: 'Channel::Api', waha_provider: true },
 };
 const store = createStore({
   getters: {
@@ -129,6 +130,16 @@ describe('motivo da falha na conversa', () => {
 
     expect(wrapper.text()).toContain(MOTIVO);
     expect(wrapper.find('button').exists()).toBe(false);
+  });
+
+  // #3464: no WhatsApp por QR Code não há janela de 24 horas; a caixa pode voltar dias depois.
+  it('no WhatsApp por QR Code, o botão continua depois de um dia', () => {
+    const { wrapper } = mountError({
+      createdAt: ref(AGORA - DOIS_DIAS),
+      inboxId: ref(7),
+    });
+
+    expect(wrapper.get('button').text()).toBe('Enviar de novo');
   });
 
   it('sem texto e sem anexo mostra o motivo, sem o botão', () => {

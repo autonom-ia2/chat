@@ -22,6 +22,10 @@ pt_BR:
       revoke_business: "Exclusão pela empresa registrada na mensagem"
       event_response: "Resposta ao evento registrada"
       view_once: "Visualização única registrada"
+      send_failed: "Uma resposta não saiu pelo WhatsApp"
+    send_failed:
+      disconnected: "O WhatsApp desta caixa está desconectado. Quem cuida da caixa precisa reconectar. Se não for você, avise essa pessoa. Depois, toque em Enviar de novo."
+      other: "Toque em Enviar de novo. Se não sair outra vez, responda pelo celular deste WhatsApp."
     receive_failed: "⚠️ Uma mensagem do WhatsApp não chegou aqui. Confira no celular da caixa."
     view_once_unavailable: "Você recebeu uma mensagem de visualização única. Por motivos de privacidade, você só pode abrir essa mensagem no seu celular."
     received_options: "Opções:"

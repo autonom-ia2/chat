@@ -83,7 +83,7 @@ import BotaoDeEncaminhar from 'dashboard/components-next/conversa-canal/encaminh
 import MarcaDeEncaminhar from 'dashboard/components-next/conversa-canal/encaminhar/MarcaDeEncaminhar.vue';
 import { useEncaminharDaMensagem } from 'dashboard/components-next/conversa-canal/encaminhar/useEncaminharDaMensagem';
 import { useBranding } from 'shared/composables/useBranding';
-import { ehNotaDoConector } from 'dashboard/components-next/conversa-canal/notaDoConector';
+import { avisoDaNotaDoConector } from 'dashboard/components-next/conversa-canal/notaDoConector';
 import { textoDaMensagem } from 'dashboard/components-next/conversa-canal/ecoDoCelular';
 import {
   useTextoDoGrupo,
@@ -198,9 +198,10 @@ const { t } = useI18n();
 const route = useRoute();
 const inboxGetter = useMapGetter('inboxes/getInbox');
 const inbox = computed(() => inboxGetter.value(props.inboxId) || {});
-// #1941: a nota técnica antiga do conector WAHA aparece como a linha de aviso.
+// #1941, #3464: a nota técnica antiga do conector WAHA aparece como a linha de aviso
+// (a chave do texto curto, ou null).
 const notaDoConector = computed(() =>
-  ehNotaDoConector({
+  avisoDaNotaDoConector({
     caixa: inbox.value,
     privada: props.private,
     conteudo: props.content,
@@ -820,9 +821,7 @@ onMounted(setupHighlightTimer);
 provideMessageContext({
   ...toRefs(props),
   content: computed(() =>
-    notaDoConector.value
-      ? t('CONVERSA_CANAL.NOTA_DO_CONECTOR.AVISO')
-      : conteudo.value
+    notaDoConector.value ? t(notaDoConector.value) : conteudo.value
   ),
   showingOriginal,
   contactSide,
