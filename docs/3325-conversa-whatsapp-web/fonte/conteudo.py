@@ -159,7 +159,7 @@ ETAPAS = [
    "Cada função nova declara a própria capacidade, e o painel só a usa quando ela existe.",
    "Nos dois servidores, o serviço volta sozinho depois de qualquer parada.",
   ],
-  nao_pode=["Trocar os dois servidores ao mesmo tempo.", "Juntar a base nova e as mudanças das etapas 5, 6 e 7 na mesma troca.", "Trocar em horário de atendimento."],
+  nao_pode=["Trocar os dois servidores ao mesmo tempo.", "Juntar a atualização da versão base na mesma troca. Exceção decidida pelo Rodrigo em 05/12: nos dois servidores, a troca foi direto da versão em uso para a `c2y-rich-9`, que já trazia a base 2026.11.1, numa troca única e com roteiro de volta testado.", "Trocar em horário de atendimento."],
   prova="Contagem de caixas conectadas antes e depois, e o roteiro completo de mensagens (#1733) no primeiro servidor.",
   volta="Voltar para a imagem em uso antes da troca, com o roteiro de volta testado antes da troca.",
   depende="OK do Rodrigo para cada servidor.",
