@@ -4,7 +4,7 @@ import Icon from 'next/icon/Icon.vue';
 import { useSnakeCase } from 'dashboard/composables/useTransformKeys';
 import { useMessageContext } from '../provider.js';
 
-import GalleryView from 'dashboard/components/widgets/conversation/components/GalleryView.vue';
+import GaleriaDaConversa from 'dashboard/components-next/conversa-canal/galeria/GaleriaDaConversa.vue';
 
 defineProps({
   attachment: {
@@ -41,7 +41,7 @@ const handleError = () => {
       @error="handleError"
     />
   </div>
-  <GalleryView
+  <GaleriaDaConversa
     v-if="showGallery"
     v-model:show="showGallery"
     :attachment="useSnakeCase(attachment)"

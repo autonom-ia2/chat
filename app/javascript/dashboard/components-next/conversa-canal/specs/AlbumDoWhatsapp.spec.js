@@ -81,7 +81,7 @@ const montar = (mensagens, { pele = PELES.WHATSAPP, enviado = false } = {}) => {
       plugins: [store, i18n],
       stubs: {
         BaseBubble: { template: '<div data-balao><slot /></div>' },
-        GalleryView: {
+        GaleriaDaConversa: {
           props: ['attachment'],
           template: '<div data-galeria>{{ attachment.data_url }}</div>',
         },

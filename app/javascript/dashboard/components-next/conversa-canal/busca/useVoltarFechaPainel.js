@@ -4,6 +4,10 @@
 import { onBeforeUnmount, onMounted, watch } from 'vue';
 import { useRouter } from 'vue-router';
 
+// #3467 — a galeria usa o mesmo passo, com outra marca. Com dois passos abertos (galeria sobre a busca), o voltar
+// fecha só o de cima, e o roteador só volta a ouvir quando não sobra nenhum.
+let passosAbertos = 0;
+
 export const useVoltarFechaPainel = (
   cobre,
   fechar,
@@ -16,20 +20,24 @@ export const useVoltarFechaPainel = (
 
   const devolverAoRoteador = () => {
     comPasso = false;
-    router.listening = true;
+    passosAbertos = Math.max(passosAbertos - 1, 0);
+    if (!passosAbertos) router.listening = true;
   };
 
   const aoVoltar = () => {
-    if (!comPasso) return;
+    // Ainda dentro do nosso passo: o voltar tirou o passo de outro painel, aberto por cima.
+    if (!comPasso || window.history.state?.[marca]) return;
     devolverAoRoteador();
-    fechar();
-    aoSair?.();
+    // Saída pedida por nós (X, seta, Esc): quem pediu já está fechando; só o voltar do aparelho fecha daqui.
+    if (aoSair) aoSair();
+    else fechar();
   };
 
   const entrar = () => {
     if (comPasso) return;
     window.history.pushState({ ...window.history.state, [marca]: true }, '');
     comPasso = true;
+    passosAbertos += 1;
     router.listening = false;
   };
 

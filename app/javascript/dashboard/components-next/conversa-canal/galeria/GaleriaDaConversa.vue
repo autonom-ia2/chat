@@ -48,11 +48,12 @@ const TIPOS_ACEITOS = Object.values(TIPOS);
 const TELA_GRANDE = '(min-width: 768px)';
 
 const anexo = ref({});
+// Pelo id do anexo: um e-mail traz vários anexos na mesma mensagem, e o message_id abriria sempre o primeiro.
+const mesmoAnexo = (a, b) =>
+  a.id && b.id ? a.id === b.id : a.message_id === b.message_id;
 const indice = ref(
   Math.max(
-    props.allAttachments.findIndex(
-      item => item.message_id === props.attachment.message_id
-    ),
+    props.allAttachments.findIndex(item => mesmoAnexo(item, props.attachment)),
     0
   )
 );
@@ -141,19 +142,20 @@ const mostrar = item => {
   estado.value = item.file_type === TIPOS.AUDIO ? 'pronta' : 'carregando';
 };
 
-const toque = useToqueNaFoto({
-  area,
-  passar: passo => irPara(indice.value + passo),
-});
-
-function irPara(novo) {
+const irPara = novo => {
   const item = props.allAttachments[novo];
   if (!item) return;
   indice.value = novo;
   mostrar(item);
   resetZoomAndRotation();
-  toque.voltarAoNormal();
-}
+};
+
+const toque = useToqueNaFoto({
+  area,
+  passar: passo => irPara(indice.value + passo),
+});
+// Outra foto começa no tamanho normal.
+watch(indice, toque.voltarAoNormal);
 
 const tentarDeNovo = () => {
   estado.value = 'carregando';
@@ -468,7 +470,7 @@ onMounted(async () => {
             >
               <img
                 ref="imageRef"
-                :key="`${anexo.message_id}-${tentativa}`"
+                :key="`${anexo.id || anexo.message_id}-${tentativa}`"
                 :src="anexo.data_url"
                 :alt="descricao"
                 :style="imageStyle"
@@ -488,7 +490,7 @@ onMounted(async () => {
 
           <video
             v-if="ehVideo && estado !== 'falhou'"
-            :key="`${anexo.message_id}-${tentativa}`"
+            :key="`${anexo.id || anexo.message_id}-${tentativa}`"
             :src="anexo.data_url"
             controls
             playsInline
@@ -501,7 +503,7 @@ onMounted(async () => {
 
           <audio
             v-if="ehAudio"
-            :key="anexo.message_id"
+            :key="anexo.id || anexo.message_id"
             controls
             :autoplay="autoPlay"
             class="w-full max-w-md"
