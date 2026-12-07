@@ -1101,7 +1101,8 @@
       "ABRIR": "Open {nome}",
       "BAIXAR": "Download",
       "ABRINDO": "Opening the document…",
-      "DEMORANDO": "This is taking a while to open here. Use the Download button to save the file."
+      "DEMORANDO": "This is taking a while to open here. Use the Download button to save the file.",
+      "ABRIR_CURTO": "Open"
     }
   }
 }
