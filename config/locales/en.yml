@@ -1037,7 +1037,7 @@ en:
         whatsapp_api_bloqueado: 'WhatsApp blocked new conversations through WhatsApp API on the inbox "%{caixa}" until %{fim}. Replies to people you already talk to keep going; for new contacts use an approved template. Want me to explain?'
         whatsapp_oficial_sem_acesso: 'The inbox "%{caixa}" lost its connection to the WhatsApp account at Meta and needs to be reconnected. Until then, messages through this inbox may not arrive or be sent. Do you want me to show you how to reconnect?'
         whatsapp_proxy:
-          plano_esgotado: 'WhatsApp proxy: the %{plano} plan has no free Brazilian IP in this stack slice. Inbox %{caixa} (account %{conta}) is running without proxy. Buy more IPs on Webshare or widen the slice.'
+          plano_esgotado: 'WhatsApp proxy: the %{plano} plan has no free Brazilian IP in this stack slice, and inbox %{caixa} (account %{conta}) is waiting for an IP. A new inbox stays stopped until it gets one, and the customer sees "We are preparing your WhatsApp". What to do (platform team): add free IPs from the plan to this stack slice or buy more on Webshare, then deploy. The inbox then gets the IP and starts on its own at the next reconciliation.'
           fatia_vazia: 'WhatsApp proxy: the %{plano} slice of this stack is empty, so no number gets a proxy from that plan. Set the slice variable.'
           ip_da_fatia_sumiu: 'WhatsApp proxy: %{n} IP(s) of the %{plano} slice vanished from Webshare with no replacement. %{servem} still work, %{livres} are free, and %{presos} number(s) are stuck on the vanished IPs. Check the slice of this stack.'
           sem_ip_para_trocar: 'WhatsApp proxy: %{n} number(s) on the %{plano} plan need a new IP and there is no free IP in this stack slice (%{parados} off right now, %{sem_proxy} without proxy, going out through the server IP). The change happens by itself as soon as there is an IP: widen the slice or buy IPs on Webshare.'
@@ -1058,7 +1058,7 @@ en:
           proxy_manual_detectado: 'WhatsApp proxy: inbox %{caixa} (account %{conta}) is now on a proxy outside Webshare (%{ip}), set by hand. It is no longer managed by the platform.'
           falha_geral_fim: 'WhatsApp proxy: the general outage (%{plano}) is over. %{n} session(s) still off are now checked one by one.'
           webshare_indisponivel: 'WhatsApp proxy: Webshare keeps failing for the %{plano} plan (%{n} errors in a row). Nothing in that plan is being fixed until it answers again.'
-          caixa_sem_proxy: 'WhatsApp proxy: inbox %{caixa} (account %{conta}) was created without proxy because Webshare did not answer. I will try again.'
+          caixa_sem_proxy: 'WhatsApp proxy: inbox %{caixa} (account %{conta}) was created without an IP from the %{plano} plan and is stopped, waiting for one; the customer sees "We are preparing your WhatsApp". The platform retries on its own at every reconciliation. What to do (platform team): if the inbox does not start within 1 hour, check that Webshare answers and that the %{plano} slice of this stack has a free IP.'
           quarentena_sem_destino: 'WhatsApp proxy: inbox %{caixa} (account %{conta}) keeps dropping on IP %{ip}, but there is no free IP to move it to. Nothing changed.'
           atribuicao_invalida: 'WhatsApp proxy: the new IP for inbox %{caixa} (account %{conta}) was refused (account or per-IP limit). Nothing changed.'
           teto_de_quarentena: 'WhatsApp proxy: the %{plano} plan already had 3 IPs quarantined today. I stopped quarantining; check Webshare.'

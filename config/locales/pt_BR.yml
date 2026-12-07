@@ -1853,7 +1853,7 @@ pt_BR:
         whatsapp_api_bloqueado: 'O WhatsApp bloqueou conversas novas pelo WhatsApp API na caixa "%{caixa}" até %{fim}. Respostas para quem já conversa com você continuam; para contatos novos, use um modelo aprovado. Quer que eu explique?'
         whatsapp_oficial_sem_acesso: 'A caixa "%{caixa}" perdeu a conexão com a conta do WhatsApp na Meta e precisa ser reconectada. Enquanto isso, as mensagens por essa caixa podem não chegar nem sair. Quer que eu mostre como reconectar?'
         whatsapp_proxy:
-          plano_esgotado: 'Proxy do WhatsApp: o plano %{plano} não tem IP do Brasil livre na fatia desta stack. A caixa %{caixa} (conta %{conta}) está sem proxy. Compre mais IPs na Webshare ou amplie a fatia.'
+          plano_esgotado: 'Proxy do WhatsApp: o plano %{plano} não tem IP do Brasil livre na fatia desta stack, e a caixa %{caixa} (conta %{conta}) está esperando IP. Caixa nova fica parada até ganhar o IP, e o cliente vê "Estamos preparando o seu WhatsApp". O que fazer (equipe da plataforma): ponha IPs livres do plano na fatia desta stack ou compre mais na Webshare, e faça o deploy. Depois disso, a caixa ganha o IP e liga sozinha na próxima reconciliação.'
           fatia_vazia: 'Proxy do WhatsApp: a fatia %{plano} desta stack está vazia, então nenhum número recebe proxy desse plano. Defina a variável da fatia.'
           ip_da_fatia_sumiu: 'Proxy do WhatsApp: %{n} IP(s) da fatia %{plano} sumiram da Webshare sem substituto. Ainda servem %{servem}, %{livres} livres, e %{presos} número(s) estão presos nos IPs que sumiram. Confira a fatia desta stack.'
           sem_ip_para_trocar: 'Proxy do WhatsApp: %{n} número(s) do plano %{plano} precisam de IP novo e não há IP livre na fatia desta stack (%{parados} fora do ar agora, %{sem_proxy} sem proxy, saindo pelo IP do servidor). A troca sai sozinha assim que houver IP: amplie a fatia ou compre IPs na Webshare.'
@@ -1874,7 +1874,7 @@ pt_BR:
           proxy_manual_detectado: 'Proxy do WhatsApp: a caixa %{caixa} (conta %{conta}) passou a usar um proxy fora da Webshare (%{ip}), posto à mão. Ela deixou de ser gerenciada pela plataforma.'
           falha_geral_fim: 'Proxy do WhatsApp: a falha geral (%{plano}) terminou. %{n} sessão(ões) ainda fora passam a ser avaliadas uma a uma.'
           webshare_indisponivel: 'Proxy do WhatsApp: a Webshare segue falhando no plano %{plano} (%{n} erros seguidos). Nada desse plano é corrigido até ela responder.'
-          caixa_sem_proxy: 'Proxy do WhatsApp: a caixa %{caixa} (conta %{conta}) nasceu sem proxy porque a Webshare não respondeu. Vou tentar de novo.'
+          caixa_sem_proxy: 'Proxy do WhatsApp: a caixa %{caixa} (conta %{conta}) foi criada sem IP do plano %{plano} e está parada esperando IP; o cliente vê "Estamos preparando o seu WhatsApp". A plataforma tenta de novo sozinha a cada reconciliação. O que fazer (equipe da plataforma): se a caixa não ligar em 1 hora, confira se a Webshare responde e se a fatia do plano %{plano} desta stack tem IP livre.'
           quarentena_sem_destino: 'Proxy do WhatsApp: a caixa %{caixa} (conta %{conta}) continua caindo no IP %{ip}, mas não há IP livre para onde mover. Nada mudou.'
           atribuicao_invalida: 'Proxy do WhatsApp: o IP novo da caixa %{caixa} (conta %{conta}) foi recusado (conta ou limite por IP). Nada mudou.'
           teto_de_quarentena: 'Proxy do WhatsApp: o plano %{plano} já teve 3 IPs em quarentena hoje. Parei de pôr em quarentena; confira a Webshare.'

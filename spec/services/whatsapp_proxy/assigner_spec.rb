@@ -60,6 +60,19 @@ RSpec.describe WhatsappProxy::Assigner do
       expect(log).to include('plano isp sem IP do Brasil livre')
     end
 
+    it 'a new inbox without a free IP alerts plano_esgotado once, without caixa_sem_proxy on top (#3451)' do
+      hybrid_session!('hybrid-5511900000001', account)
+
+      log = capture_log do
+        assigner.for('hybrid-5511900000001')
+        assigner.mark_pending!('hybrid-5511900000001')
+      end
+
+      expect(WhatsappProxy::Assignment.last).to have_attributes(session_name: 'hybrid-5511900000001', pending?: true)
+      expect(log).to include('plano_esgotado')
+      expect(log).not_to include('caixa_sem_proxy')
+    end
+
     it 'prefers São Paulo ("Sao Paolo" spelling too) among Brazilian IPs' do
       waha_session!('5511900000001', account)
       datacenter_list.push(sao_paolo)
