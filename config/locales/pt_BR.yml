@@ -1855,7 +1855,8 @@ pt_BR:
         whatsapp_proxy:
           plano_esgotado: 'Proxy do WhatsApp: o plano %{plano} não tem IP do Brasil livre na fatia desta stack. A caixa %{caixa} (conta %{conta}) está sem proxy. Compre mais IPs na Webshare ou amplie a fatia.'
           fatia_vazia: 'Proxy do WhatsApp: a fatia %{plano} desta stack está vazia, então nenhum número recebe proxy desse plano. Defina a variável da fatia.'
-          ip_da_fatia_sumiu: 'Proxy do WhatsApp: %{n} IP(s) da fatia %{plano} não estão mais na Webshare (foram trocados). Atualize a fatia desta stack.'
+          ip_da_fatia_sumiu: 'Proxy do WhatsApp: %{n} IP(s) da fatia %{plano} sumiram da Webshare sem substituto. Ainda servem %{servem}, %{livres} livres, e %{presos} número(s) estão presos nos IPs que sumiram. Confira a fatia desta stack.'
+          sem_ip_para_trocar: 'Proxy do WhatsApp: %{n} número(s) do plano %{plano} precisam de IP novo e não há IP livre na fatia desta stack (%{parados} fora do ar agora). A troca sai sozinha assim que houver IP: amplie a fatia ou compre IPs na Webshare.'
           troca_desfeita: 'Proxy do WhatsApp: a troca de IP da caixa %{caixa} (conta %{conta}) para %{ip} falhou (tentativa %{n}) e a configuração anterior voltou. Vou tentar de novo mais tarde, esperando mais a cada vez.'
           volta_falhou: 'Proxy do WhatsApp: não deu para voltar a configuração anterior da caixa %{caixa} (conta %{conta}). Confira a sessão agora.'
           sessao_instavel_trocada: 'Proxy do WhatsApp: a caixa %{caixa} (conta %{conta}) ficou caindo no IP %{ip}. O IP ficou 24 horas em quarentena e o número ganhou outro.'

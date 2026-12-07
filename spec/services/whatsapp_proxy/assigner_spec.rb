@@ -297,7 +297,7 @@ RSpec.describe WhatsappProxy::Assigner do
     end
 
     it 'returns nil when the API is down' do
-      client = instance_double(Webshare::Client, configured?: true)
+      client = instance_double(Webshare::Client, configured?: true, replacements: {})
       allow(client).to receive(:proxies).and_raise(Webshare::Client::Error, 'webshare_list_failed status=503')
       pools = { isp: fake_pool('isp', []), datacenter: WhatsappProxy::Pool.new('datacenter', client: client) }
 

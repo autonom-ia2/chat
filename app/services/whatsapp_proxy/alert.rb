@@ -12,8 +12,8 @@ module WhatsappProxy::Alert
 
   THROTTLE = 1.hour.to_i
 
-  # data: session:, ip:, pool:, count:, total:, date: — viram o texto do aviso já higienizados; subject: e window:
-  # trocam o assunto e a janela do limite de frequência.
+  # data: session:, ip:, pool:, count:, total:, date:, hours:, serving:, free:, stranded:, stopped: — viram o texto do
+  # aviso já higienizados; subject: e window: trocam o assunto e a janela do limite de frequência.
   def notify!(code, message, level: :warning, **data)
     Rails.logger.public_send(level == :error ? :error : :warn, "[whatsapp_proxy][alerta] #{code}: #{message}")
     subject = data[:subject] || data.values_at(:session, :ip, :pool, :date).compact.first
@@ -47,7 +47,8 @@ module WhatsappProxy::Alert
   def details(data)
     owner = data[:session] && WhatsappProxy::SessionOwner.find(data[:session])
     { caixa: owner&.inbox_id, conta: owner&.account_id, ip: mask(data[:ip]), plano: data[:pool], n: data[:count],
-      total: data[:total], data: data[:date], horas: data[:hours] }.transform_values { |value| value.nil? ? '—' : value }
+      total: data[:total], data: data[:date], horas: data[:hours], servem: data[:serving], livres: data[:free],
+      presos: data[:stranded], parados: data[:stopped] }.transform_values { |value| value.nil? ? '—' : value }
   end
 
   # "10.20.30.40:6000" → "10.20.x.x": dá para achar o IP no painel da Webshare sem expô-lo inteiro.

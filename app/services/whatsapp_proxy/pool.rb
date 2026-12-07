@@ -2,10 +2,15 @@
 # Cada stack usa só a sua fatia do plano: WEBSHARE_ISP_PROXY_ADDRESSES / WEBSHARE_DATACENTER_PROXY_ADDRESSES (IPs
 # separados por vírgula). Fatia vazia = nenhum candidato (log de erro): sem ela as duas stacks disputariam o mesmo IP.
 # Candidato: válido, do Brasil e dentro da fatia — nunca outro país, nunca fora da fatia, nunca reservado para outra
-# integração (WEBSHARE_RESERVED_PROXY_ADDRESSES, ex.: o IP do Instagram), nem em quarentena. IP da fatia que sumiu da
-# lista (a Webshare trocou) vira aviso alto no log.
+# integração (WEBSHARE_RESERVED_PROXY_ADDRESSES, ex.: o IP do Instagram), nem em quarentena.
+# A troca automática da Webshare substitui o IP que fica sem responder (#3451): a fatia segue cada IP da env até o
+# substituto atual, também em cadeia (A→B→C). O substituto é desta stack porque o IP que saiu era: ao montar a fatia da
+# outra stack à mão, nunca incluir o substituto de um IP desta. IP da fatia que sumiu sem substituto vira alerta, com
+# o tamanho do estrago (quantos ainda servem, livres e números presos nele).
 class WhatsappProxy::Pool
   SLICE_ENVS = { 'isp' => 'WEBSHARE_ISP_PROXY_ADDRESSES', 'datacenter' => 'WEBSHARE_DATACENTER_PROXY_ADDRESSES' }.freeze
+  # Até este tanto de IP livre na fatia, o IP sumido é urgente mesmo sem número preso nele.
+  FEW_FREE = 1
 
   attr_reader :name
 
@@ -70,19 +75,56 @@ class WhatsappProxy::Pool
     @candidates = nil
   end
 
+  # A fatia em uso: a da env, com cada IP trocado pela Webshare no lugar do substituto atual. Pede a lista de trocas
+  # (Webshare::Client::Error quando ela falha, como a lista de proxies).
   def slice
-    @slice ||= ENV.fetch(SLICE_ENVS.fetch(@name), '').split(',').map(&:strip).compact_blank
+    @slice ||= follow_replacements(env_slice)
+  end
+
+  def env_slice
+    @env_slice ||= ENV.fetch(SLICE_ENVS.fetch(@name), '').split(',').map(&:strip).compact_blank
   end
 
   private
+
+  def follow_replacements(addresses)
+    return addresses if addresses.empty?
+
+    replaced = @client.replacements
+    followed = addresses.map { |address| current_address(address, replaced) }
+    changed = addresses.zip(followed).count { |before, after| before != after }
+    if changed.positive?
+      Rails.logger.info("[whatsapp_proxy] fatia #{SLICE_ENVS.fetch(@name)}: #{changed} IP(s) trocados pela Webshare seguem o substituto")
+    end
+    followed.uniq
+  end
+
+  # Até o fim da cadeia de trocas; um laço (A→B→A) para no primeiro endereço repetido.
+  def current_address(address, replaced)
+    seen = Set.new
+    address = replaced[address] while replaced.key?(address) && seen.add?(address)
+    address
+  end
 
   def warn_missing_slice(list)
     missing = slice - list.map(&:address)
     return if missing.empty?
 
+    damage = damage_of(list, missing)
     WhatsappProxy::Alert.notify!('ip_da_fatia_sumiu',
-                                 "#{missing.size} IP(s) da fatia #{SLICE_ENVS.fetch(@name)} sumiram do plano #{@name} " \
-                                 "da Webshare (#{missing.join(', ')}): atualize a fatia desta stack",
-                                 level: :error, pool: @name, count: missing.size)
+                                 "#{missing.size} IP(s) da fatia #{SLICE_ENVS.fetch(@name)} sumiram do plano #{@name} sem " \
+                                 "substituto (#{missing.join(', ')}); servem #{damage[:serving]}, livres #{damage[:free]}, " \
+                                 "números presos neles #{damage[:stranded]}: confira a fatia desta stack",
+                                 level: damage[:stranded].positive? || damage[:free] <= FEW_FREE ? :error : :warning,
+                                 pool: @name, count: missing.size, **damage)
+  end
+
+  # Quantos IPs da fatia ainda servem, quantos estão livres (fora da tabela e da quarentena) e quantos números estão
+  # presos nos IPs que sumiram.
+  def damage_of(list, missing)
+    serving = list.select { |proxy| offerable?(proxy, ignore_quarantine: true) }.map(&:address).uniq
+    taken = WhatsappProxy::Assignment.where(pool: @name).where.not(proxy_address: nil).distinct.pluck(:proxy_address)
+    { serving: serving.size, free: (serving - taken - quarantined).size,
+      stranded: WhatsappProxy::Assignment.where(pool: @name, proxy_address: missing).count }
   end
 end

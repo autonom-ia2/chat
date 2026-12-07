@@ -1,8 +1,12 @@
 # Mantém cada número no IP certo (#1516). A cada rodada lê as sessões do motor UMA vez e cada plano da Webshare UMA vez;
 # o que fazer com cada atribuição é decidido por WhatsappProxy::Triage (caminhos tristes documentados lá) e a falha
 # geral por WhatsappProxy::Outage. Aqui: agenda a troca no motor (WhatsappProxy::ApplyJob, com espera e volta).
-# - No máximo MAX_CHANGES por rodada; sessões em recuo nem entram na conta. Urgente (IP sumido com a sessão fora do ar)
-#   sai já; o resto sai espaçado (SPACING); número irmão WORKING num IP em quarentena, no máximo 1 por rodada.
+# - No máximo MAX_CHANGES trocas agendadas por rodada; sessões em recuo nem entram na conta. Urgente (IP sumido com a
+#   sessão fora do ar) sai já; o resto sai espaçado (SPACING); número irmão WORKING num IP em quarentena, no máximo 1 por
+#   rodada.
+# - Sem IP livre na fatia (#3451) não é falha do motor: nada de recuo nem de vaga gasta; a troca sai na primeira rodada
+#   com IP livre e, enquanto isso, um alerta urgente por plano (`sem_ip_para_trocar`, 1 por hora) diz quantos números
+#   esperam IP e quantos estão fora do ar.
 # - Instável: WhatsappProxy::UnstableSwap (quarentena só com destino, teto diário, uma por sessão por dia).
 # - Erro de um plano da Webshare não para o outro; erro repetido vira alerta `webshare_indisponivel`.
 # - O status desta rodada é sempre guardado (base da próxima).
@@ -25,6 +29,7 @@ class WhatsappProxy::ReconcileJob < ApplicationJob
     pending = triage(managed)
     warn_mass_change(pending, managed)
     scheduled = schedule(pick(ready(pending)))
+    warn_waiting_for_ip
     forget_plan_errors
     Rails.logger.info("[whatsapp_proxy] reconciliação: agendadas=#{scheduled} limite=#{MAX_CHANGES}")
   rescue Waha::Client::Error => e
@@ -74,7 +79,7 @@ class WhatsappProxy::ReconcileJob < ApplicationJob
     pending.select { |(assignment, reason, _urgent)| reason != :unstable || swap.ready?(assignment) }
   end
 
-  # Urgentes primeiro; no máximo um irmão WORKING de IP em quarentena; corta em MAX_CHANGES.
+  # Urgentes primeiro; no máximo um irmão WORKING de IP em quarentena. O corte em MAX_CHANGES é em `schedule`.
   def pick(pending)
     sibling_taken = false
     ordered = pending.sort_by.with_index { |(_assignment, _reason, urgent), index| [urgent ? 0 : 1, index] }
@@ -83,16 +88,20 @@ class WhatsappProxy::ReconcileJob < ApplicationJob
       next false if sibling_taken
 
       sibling_taken = true
-    end.first(MAX_CHANGES)
+    end
   end
 
-  def schedule(batch)
+  # Até MAX_CHANGES trocas agendadas: quem não pôde ser preparado (sem IP livre, recusa) não gasta vaga.
+  def schedule(ordered)
     spaced = 0
-    batch.count do |(assignment, reason, urgent)|
-      next false unless schedulable?(assignment, reason)
+    scheduled = 0
+    ordered.each do |(assignment, reason, urgent)|
+      break if scheduled >= MAX_CHANGES
+      next unless schedulable?(assignment, reason)
 
-      enqueue_apply(assignment, urgent ? 0 : (spaced += 1) * SPACING)
+      scheduled += 1 if enqueue_apply(assignment, urgent ? 0 : (spaced += 1) * SPACING)
     end
+    scheduled
   end
 
   # Prepara a troca (IP novo atribuído); registro recusado ou plano com erro não param a rodada.
@@ -116,15 +125,38 @@ class WhatsappProxy::ReconcileJob < ApplicationJob
     false
   end
 
-  # Atribui o IP novo antes de agendar a troca. nil do Assigner (plano sem IP, Webshare fora) conta como falha (recuo).
+  # Atribui o IP novo antes de agendar a troca. Sem IP livre: espera, sem recuo (entra no alerta da rodada). Outro nil do
+  # Assigner (motor fora, proxy externo) conta como falha (recuo).
   def prepare(assignment, reason)
     return WhatsappProxy::UnstableSwap.new(@assigner).call(assignment) if reason == :unstable
 
     owner = WhatsappProxy::SessionOwner.find(assignment.session_name)
     return true if @assigner.resolve(assignment.session_name, owner, @assigner.pool(owner.pool))
+    return wait_for_ip(assignment, owner) if @assigner.exhausted?(assignment.session_name)
 
     assignment.reload.apply_failed!
     false
+  end
+
+  def waiting_for_ip
+    @waiting_for_ip ||= []
+  end
+
+  def wait_for_ip(assignment, owner)
+    waiting_for_ip << [owner.pool, assignment.session_name]
+    false
+  end
+
+  # Um alerta por plano com os números que precisam de IP e não acharam. "Fora do ar": o motor não os mostra WORKING.
+  def warn_waiting_for_ip
+    waiting_for_ip.group_by(&:first).each do |pool, list|
+      names = list.map(&:last)
+      stopped = names.count { |name| sessions_by_name.dig(name, 'status').to_s != 'WORKING' }
+      WhatsappProxy::Alert.notify!('sem_ip_para_trocar', "plano #{pool}: #{names.size} número(s) precisam de IP novo e não há IP " \
+                                                         "livre na fatia desta stack (#{stopped} fora do ar: #{names.join(', ')}). " \
+                                                         'A troca sai sozinha quando houver IP: amplie a fatia ou compre IPs.',
+                                   level: :error, pool: pool, count: names.size, stopped: stopped)
+    end
   end
 
   def failed_pools
