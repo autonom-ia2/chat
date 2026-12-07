@@ -26,7 +26,8 @@ describe('caminhoDoPrivado (#3306)', () => {
     ['image/png', 2, 'image'],
     ['image/jpeg', 9, 'button'],
     ['video/mp4', 20, 'video'],
-    ['application/pdf', 1, 'pdf'],
+    ['audio/aac', 3, 'audio'],
+    ['application/pdf', 1, 'button'],
     ['application/pdf', 30, 'button'],
     ['application/zip', 1, 'button'],
   ])('%s de %s MB chega como %s', (type, megas, esperado) => {

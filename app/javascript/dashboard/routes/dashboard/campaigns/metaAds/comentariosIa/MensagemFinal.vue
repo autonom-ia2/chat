@@ -24,7 +24,7 @@ const KEY = 'META_ADS_COMMENTS_AI.ARQUIVO';
 const chega = computed(() =>
   props.file ? comoOArquivoChega(props.file, props.direto) : null
 );
-const ICONE = { pdf: 'i-lucide-file-text', audio: 'i-lucide-audio-lines' };
+const ICONE = { audio: 'i-lucide-audio-lines' };
 const BOTAO =
   'flex min-h-11 w-full min-w-[12rem] items-center justify-center gap-2 rounded-xl bg-n-solid-1 px-3 text-center text-sm font-semibold text-n-slate-12';
 </script>
