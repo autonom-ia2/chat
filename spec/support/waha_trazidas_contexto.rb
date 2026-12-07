@@ -30,8 +30,7 @@ RSpec.shared_context 'with caixa que voltou' do
   def caixa_do_motor(conta, dono_do_token, sessao: '5511900000001')
     create(:channel_api, account: conta, webhook_url: "#{motor}webhooks/chatwoot/#{sessao}/app_#{sessao}",
                          additional_attributes: { 'provider' => 'waha', 'session' => sessao, 'app_id' => "app_#{sessao}",
-                                                  'account_token_owner_user_id' => dono_do_token.id,
-                                                  Waha::Trazidas::LIBERADA => true })
+                                                  'account_token_owner_user_id' => dono_do_token.id })
   end
 
   def motor_declara(autonomia)
