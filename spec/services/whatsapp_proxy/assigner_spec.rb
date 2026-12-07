@@ -197,7 +197,7 @@ RSpec.describe WhatsappProxy::Assigner do
 
       expect(log).to include('sumiram do plano datacenter')
       expect(log).to include('10.0.0.9')
-      expect(log).to include('atualize a fatia')
+      expect(log).to include('confira a fatia desta stack')
     end
   end
 
