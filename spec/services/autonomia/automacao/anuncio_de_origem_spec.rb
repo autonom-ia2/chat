@@ -161,8 +161,16 @@ RSpec.describe 'Automação livre: anúncio de origem (#3474)', :aggregate_failu
       expect(sem_aviso).not_to have_key(:sem_correspondencia)
     end
 
+    # A validação recusa o anúncio vazio ao salvar; o que o serviço precisa aguentar é a versão que já estava guardada com ele
+    # (salva antes da regra, ou vinda de fora). Por isso o valor vazio entra direto no banco (a versão é imutável), sem passar por ela.
     it 'fica calado no valor vazio e em campo que não é de nome' do
-      expect(avisos(filtro('card.anuncio', 'contem', ''), filtro('contato.nome', 'contem', 'zzz'))).to be_empty
+      automacao = automacao_com(filtro('card.anuncio', 'contem', 'auto'))
+      receita = automacao.versao_ativa.receita.deep_dup
+      receita['gatilho']['filtros'] = [filtro('card.anuncio', 'contem', ''), filtro('contato.nome', 'contem', 'zzz')]
+      Autonomia::Automacao::Versao.where(id: automacao.versao_ativa_id).update_all(receita: receita) # rubocop:disable Rails/SkipsModelValidations
+      automacao.reload
+
+      expect(described_class.avisos(automacao, account.account_users.find_by(user: admin))).to be_empty
     end
   end
 end

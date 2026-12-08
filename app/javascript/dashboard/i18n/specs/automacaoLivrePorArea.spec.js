@@ -41,6 +41,7 @@ const BLOCOS_POR_ARQUIVO = {
     'LIGAR',
     'CRIADO',
     'SEM_HORARIO',
+    'SEM_CORRESPONDENCIA',
   ],
   'automacaoLivreGatilhos.json': [
     'GATILHOS',
