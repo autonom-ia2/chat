@@ -39,20 +39,20 @@ module Autonomia::Agents::Tools::Native::InsuranceQuote::NotaDaEquipe
   # o publicador grava o arquivo como NOTA INTERNA para ela (#313, `AsyncPublisher#build_message!`), e é ela quem
   # o encaminha ao cliente.
   ENTREGA_TARDIA = {
-    agendada: 'O PDF com a comparação da cotação de %<cotacao>s não saiu no fim da cotação. A IA vai mandar ao cliente ' \
-              'as opções e os preços por mensagem; confira na conversa. A plataforma vai tentar mandar o PDF sozinha na próxima hora: não ' \
-              'precisa fazer nada agora, e o resultado aparece aqui numa nova nota. (código interno %<run>s)',
+    agendada: 'O PDF com a comparação da cotação de %<cotacao>s não saiu no fim da cotação. A IA disse ao cliente que ' \
+              'manda o arquivo em seguida, e só passa os preços por mensagem se ele pedir. A plataforma vai tentar mandar ' \
+              'o PDF sozinha na próxima hora: não precisa fazer nada agora, e o resultado aparece aqui numa nova nota. ' \
+              '(código interno %<run>s)',
     chegou: 'A plataforma conseguiu mandar agora ao cliente o PDF com a comparação da cotação de %<cotacao>s. Não ' \
             'precisa mandar. (código interno %<run>s)',
     chegou_com_atendente: 'O PDF com a comparação da cotação de %<cotacao>s ficou pronto e está nesta conversa, como nota ' \
                           'interna: o cliente ainda não recebeu, porque você está atendendo. Se ele ainda não tem o ' \
                           'arquivo, mande a ele com uma frase como: "Segue em arquivo a comparação das opções que te ' \
                           'passei." (código interno %<run>s)',
-    nao_saiu: 'O PDF com a comparação da cotação de %<cotacao>s não foi mandado ao cliente. A IA mandou as opções e os ' \
-              'preços por mensagem no fim da cotação; confira na conversa se o PDF já está lá e se o cliente pediu o ' \
-              'arquivo (a IA diz que manda assim que ficar pronto). Se pediu e ele não está, gere o PDF no portal e ' \
-              'mande já, com uma frase como: "Segue em arquivo a comparação das opções que te passei." ' \
-              '(código interno %<run>s)'
+    nao_saiu: 'O PDF com a comparação da cotação de %<cotacao>s não foi mandado ao cliente. Se a IA ainda atende esta ' \
+              'conversa, ela manda agora as opções e os preços por mensagem; confira na conversa. Se o cliente está sem ' \
+              'as opções ou quer o arquivo, gere o PDF no portal e mande já, com uma frase como: "Segue em arquivo a ' \
+              'comparação das opções da sua cotação." (código interno %<run>s)'
   }.freeze
 
   # -> nenhuma seguradora trouxe preço, e ao menos uma recusou escrevendo o motivo? Então o desfecho é

@@ -55,8 +55,8 @@ class Autonomia::Agents::Tools::Encerramento
   def encerrar
     entregou = adquiriu_o_trabalho? && etapa('entregas') { entregar_o_que_resta }
     desfecho = etapa('desfecho') { fecho(entregou) }
-    tipo = etapa('evento') { desfecho.tap { |escolhido| disparar(escolhido) } }
     agendou = etapa('entrega_tardia') { agendar_entrega_tardia(desfecho) } || entrega_tardia_agendada?
+    tipo = etapa('evento') { desfecho.tap { |escolhido| disparar(escolhido) } }
     etapa('nota') { anotar_para_a_equipe(tipo, agendou) }
     entregou
   rescue StandardError => e
@@ -73,8 +73,8 @@ class Autonomia::Agents::Tools::Encerramento
   # chegar ao `finish!`. Engolir aqui fecharia a linha em `done` sem desfecho.
   def concluir(evento = nil)
     tipo = evento.presence || conclusao
-    disparar(tipo)
     agendou = etapa('entrega_tardia') { agendar_entrega_tardia(tipo) } || entrega_tardia_agendada?
+    disparar(tipo)
     etapa('nota') { anotar_para_a_equipe(tipo, agendou) }
     nil
   end
@@ -111,6 +111,8 @@ class Autonomia::Agents::Tools::Encerramento
   # UM AGENDAMENTO POR EXECUÇÃO: a marca `ENTREGA_TARDIA_KEY` é adquirida no banco antes de agendar. A reentrada (retry
   # depois de um processo morto no meio, motor e varredor se cruzando) encontra a marca e não abre uma segunda
   # corrente de jobs. O desfecho vem calculado à parte do disparo: o evento que cai não cala a nova tentativa.
+  # AGENDA ANTES DE DISPARAR: os fatos do fecho leem a marca (`InsuranceQuote::Eventos`), e só com ela a Lia promete o
+  # arquivo; disparado antes, o turno do evento podia ler a linha sem a marca.
   # A reentrada depois de um processo morto entre agendar e anotar: a marca já está na linha, e a nota do fecho
   # ainda deve dizer que a plataforma tenta de novo.
   def entrega_tardia_agendada?

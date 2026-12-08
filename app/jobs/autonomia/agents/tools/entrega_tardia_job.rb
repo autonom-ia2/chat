@@ -68,11 +68,12 @@ class Autonomia::Agents::Tools::EntregaTardiaJob < ApplicationJob
     avisar_a_equipe(run, ferramenta, :chegou)
   end
 
-  # O portal não gerou, ou gerou e o arquivo não baixou: tenta de novo na próxima espera. Na última, a equipe fica
-  # sabendo, com o caminho para mandar o PDF.
+  # O portal não gerou, ou gerou e o arquivo não baixou: tenta de novo na próxima espera. Na última, a Lia, que
+  # prometeu o arquivo no fecho, manda as opções em texto (`Evento::SEM_ARQUIVO`), e a equipe fica sabendo.
   def nao_saiu(run, ferramenta, tentativa)
     return self.class.agendar(run, tentativa + 1) if ESPERAS[tentativa + 1]
 
+    ::Autonomia::Agents::Tools::Evento.disparar(run, ::Autonomia::Agents::Tools::Evento::SEM_ARQUIVO)
     avisar_a_equipe(run, ferramenta, :nao_saiu)
   end
 

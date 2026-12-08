@@ -91,6 +91,8 @@ RSpec.describe Autonomia::Agents::Tools::EntregaTardiaJob, type: :job do
       expect(run.reload.status).to eq('failed')
       expect(Rails.logger).to have_received(:warn).with(a_string_including('comparativo falhou', 'motivo=validation'))
       expect(described_class).to have_been_enqueued.with(run.id, 0).exactly(:once)
+      # O PDF é o principal: com a nova tentativa agendada antes do disparo, o fecho promete o arquivo, sem preços.
+      expect(cotacao.fatos_do_evento('valores_guardados', run.reload)).to include(cotacao::ARQUIVO_A_CAMINHO)
       # Quem lê "não chegou" manda à mão, e o cliente recebe dois PDFs: a nota diz que a plataforma tenta sozinha.
       nota_do_fecho = conversation.messages.where(private: true).sole
       expect(nota_do_fecho.content).to include('vai tentar mandar o PDF sozinha', 'não precisa fazer nada agora')
@@ -133,7 +135,7 @@ RSpec.describe Autonomia::Agents::Tools::EntregaTardiaJob, type: :job do
 
       expect(bot_messages.map(&:content)).to eq([nil, 'Te mandei em arquivo as opções, para você guardar.'])
       expect(bot_messages.last.content_attributes).to include(Autonomia::Agents::Tools::Evento::CHAVE => "#{run.id}:comparativo_tardio")
-      expect(queries_da_lia.sole).to include('A pessoa não sabia que esse arquivo viria')
+      expect(queries_da_lia.sole).to include('você disse à pessoa que mandaria o arquivo')
     end
 
     # O JOB QUE CAI DEPOIS DO ACEITE (Redis fora no disparo): o retry não pede outro PDF, e ainda entrega a fala e a nota.
@@ -213,8 +215,21 @@ RSpec.describe Autonomia::Agents::Tools::EntregaTardiaJob, type: :job do
 
       expect(bot_messages).to be_empty
       expect(described_class).not_to have_been_enqueued.with(run.id, described_class::ESPERAS.size)
-      # Nenhuma tentativa deu certo: a equipe recebe o caminho, gerar no portal e mandar.
+      # Nenhuma tentativa deu certo: a Lia, que prometeu o arquivo, manda as opções em texto, e a equipe recebe o
+      # caminho, gerar no portal e mandar.
+      expect(eventos_disparados(run)).to eq(%w[valores_guardados comparativo_nao_saiu])
       expect(notas_do_pdf_tardio.sole.content).to include('não foi mandado ao cliente', 'gere o PDF no portal e mande já')
+    end
+
+    # A FALA DE VERDADE DO ÚLTIMO RECURSO (#3478): sem o arquivo de vez, a Lia manda as opções em texto.
+    it 'na ultima tentativa sem arquivo a Lia fala com os fatos de quem vai mandar as opcoes em texto' do
+      lia_responde('O arquivo não ficou pronto; seguem as opções aqui.')
+
+      described_class.new.perform(run.id, described_class::ESPERAS.size - 1)
+      Autonomia::Agents::Operate::EventoJob.new.perform(run.id, 'comparativo_nao_saiu')
+
+      expect(bot_messages.map(&:content)).to eq(['O arquivo não ficou pronto; seguem as opções aqui.'])
+      expect(queries_da_lia.sole).to include('O arquivo não pôde ser gerado', 'Consulte agora o especialista')
     end
 
     it 'nao pede ao portal pela execucao supersedida' do
@@ -237,6 +252,7 @@ RSpec.describe Autonomia::Agents::Tools::EntregaTardiaJob, type: :job do
 
       expect(bot_messages).to be_empty
       expect(described_class).not_to have_been_enqueued.with(run.id, 1)
+      expect(eventos_disparados(run)).not_to include('comparativo_nao_saiu')
       expect(notas_do_pdf_tardio.sole.content).to include('não foi mandado ao cliente')
     end
 

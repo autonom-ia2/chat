@@ -27,6 +27,11 @@ class Autonomia::Agents::Tools::Evento
   # novo no seu retry (a fala ainda pode faltar); quem segura a repetição da fala é a MARCA na mensagem, que o
   # `EventoJob` confere sob o lock antes de falar.
   TARDIO = 'comparativo_tardio'.freeze
+  # A ÚLTIMA TENTATIVA DO ARQUIVO TAMBÉM FALHOU (`EntregaTardiaJob#nao_saiu`): a Lia prometeu o PDF no fecho, e agora
+  # manda as opções em texto. Sem slot, como o tardio; ao contrário dele, não é cortesia: sem a fala, a pessoa fica
+  # sem as opções, e o `EventoJob` escala como nos desfechos.
+  SEM_ARQUIVO = 'comparativo_nao_saiu'.freeze
+  DEPOIS_DO_FECHO = [TARDIO, SEM_ARQUIVO].freeze
   # #1430: os desfechos da ferramenta HTTP assíncrona (`HttpAssincronaJob`). Genéricos: a ferramenta é do dono da conta,
   # e o resultado pode ser de qualquer assunto. Os fatos são o que o job gravou na linha, não o catálogo das nativas.
   CONSULTA_CONCLUIDA = 'consulta_concluida'.freeze
@@ -39,7 +44,7 @@ class Autonomia::Agents::Tools::Evento
   # A lista fechada. `falta_dado` e `ramo_desconhecido` são as recusas do envio; `concluida`, `valores_guardados`,
   # `falhou`, `incerta`, `encerrada_por_prazo` e `sem_aceitacao` são os desfechos que `Tools::Encerramento` escolhe.
   TIPOS = [COMECO, 'falta_dado', 'ramo_desconhecido', 'concluida', 'valores_guardados', 'falhou', 'incerta',
-           'encerrada_por_prazo', 'sem_aceitacao', TARDIO, *CONSULTAS].freeze
+           'encerrada_por_prazo', 'sem_aceitacao', *DEPOIS_DO_FECHO, *CONSULTAS].freeze
 
   # O que o modelo lê sobre cada tipo, antes dos fatos da ferramenta. Texto para o MODELO: nenhuma palavra daqui
   # chega ao cliente como está.
@@ -55,6 +60,7 @@ class Autonomia::Agents::Tools::Evento
     # chat#612: nada falhou; nenhuma seguradora trouxe proposta. O motivo fica com a equipe (`Tools::NotaInterna`).
     'sem_aceitacao' => 'a consulta terminou e nenhuma seguradora trouxe proposta; nada chegou à pessoa.',
     TARDIO => 'o arquivo com a comparação desta cotação acabou de ser enviado nesta conversa.',
+    SEM_ARQUIVO => 'o arquivo com a comparação desta cotação, prometido à pessoa, não pôde ser gerado; o resultado está guardado.',
     CONSULTA_CONCLUIDA => 'a consulta que a pessoa pediu terminou. O resultado está no bloco abaixo e ainda não foi dito a ela.',
     CONSULTA_FALHOU => 'a consulta que a pessoa pediu não pôde ser concluída (erro ou tempo esgotado), e nada chegou a ela. ' \
                        'Diga que não conseguiu agora.'
@@ -98,9 +104,9 @@ class Autonomia::Agents::Tools::Evento
     raise
   end
 
-  # -> o slot do tipo, ou nil para o comparativo tardio (ver `TARDIO`).
+  # -> o slot do tipo, ou nil para os eventos de depois do fecho (ver `TARDIO` e `SEM_ARQUIVO`).
   def self.slot_de(tipo)
-    return nil if tipo == TARDIO
+    return nil if DEPOIS_DO_FECHO.include?(tipo)
 
     tipo == COMECO ? COMECO_KEY : FECHO_KEY
   end
@@ -141,6 +147,11 @@ class Autonomia::Agents::Tools::Evento
   # O aviso do PDF tardio é cortesia: sem nota ao atendente e sem passar a conversa quando não sai (`EventoJob`).
   def tardio?
     tipo == TARDIO
+  end
+
+  # Chega com a execução já encerrada, a qualquer hora: espera o turno do cliente em curso (`EventoJob`).
+  def depois_do_fecho?
+    DEPOIS_DO_FECHO.include?(tipo)
   end
 
   def marca
