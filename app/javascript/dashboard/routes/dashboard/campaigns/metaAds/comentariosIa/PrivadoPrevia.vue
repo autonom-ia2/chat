@@ -95,7 +95,12 @@ const caixa = computed(
       data-ia-private-phrase
       class="m-0 text-sm leading-5 text-n-slate-12"
     >
-      {{ $t(`${KEY}.IN_COMMENT`, { frase }) }}
+      {{
+        $t(
+          `${KEY}.${props.data.phrases.length > 1 ? 'IN_COMMENT_MANY' : 'IN_COMMENT'}`,
+          { frase }
+        )
+      }}
     </p>
     <p class="m-0 text-sm text-n-slate-11">
       {{ $t(`${KEY}.NO_UNDO`) }}

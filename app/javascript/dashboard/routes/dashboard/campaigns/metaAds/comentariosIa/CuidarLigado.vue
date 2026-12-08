@@ -162,10 +162,11 @@ const toSee = computed(() => props.data.to_see || []);
 const destaqueDaCaixa = computed(() => on.value && !toSee.value.length);
 // #3489: "Chamar no privado" no comentário que ficou com o dono (o servidor diz onde cabe: `can_send_private`), só para quem
 // pode mudar o cuidado. Enquanto o pedido está na fila, o botão dá lugar ao aviso; recusado, o aviso diz o que fazer e o botão
-// volta (como "Tentar de novo"), menos onde ele não ajuda: a Meta recusou esta pessoa. Com a conexão vencida, um aviso só no topo
+// volta (como "Tentar de novo"), menos onde ele não ajuda: a Meta recusou esta pessoa ou o aviso manda mudar o cuidado. Com a conexão vencida, um aviso só no topo
 // do grupo leva a conectar, e nenhum cartão oferece o botão enquanto isso (todos falhariam igual).
 const CONEXAO = ['needs_login', 'needs_permission', 'not_connected'];
-const SEM_BOTAO = ['meta_recusou'];
+const PONTO = '·';
+const SEM_BOTAO = ['meta_recusou', 'no_private_mode', 'not_on'];
 const { podeConectarCanal } = usePermissoesDaJornada();
 const privadoDe = item => props.privados[item.id];
 // O aviso fala de quem ficou sem a mensagem: só de quem pediu e a conexão recusou, pelo nome (um) ou pela conta (vários).
@@ -422,7 +423,7 @@ const startedText = computed(() => {
     <div v-else-if="Number(data.results?.sent)" class="flex flex-col gap-1">
       <p
         data-ia-result
-        class="m-0 text-2xl font-bold leading-tight tracking-tight text-n-slate-12 tabular-nums"
+        class="m-0 text-2xl font-bold leading-tight tracking-tight text-n-slate-12 tabular-nums text-balance"
       >
         <!-- Singular e plural de cada número: "1 recebeu", "2 receberam", "1 respondeu". -->
         {{ resultLine }}
@@ -610,7 +611,7 @@ const startedText = computed(() => {
           class="m-0 flex flex-wrap gap-x-1.5 text-sm font-medium text-n-slate-11"
         >
           <span>{{ handle(item) }}</span>
-          <span v-if="quando(item)" aria-hidden="true">·</span>
+          <span v-if="quando(item)" aria-hidden="true">{{ PONTO }}</span>
           <span v-if="quando(item)" data-ia-quando class="font-normal">
             {{ quando(item) }}
           </span>

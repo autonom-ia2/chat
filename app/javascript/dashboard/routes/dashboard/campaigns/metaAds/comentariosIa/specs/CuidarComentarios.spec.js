@@ -416,13 +416,13 @@ describe('CuidarComentarios (#2212)', () => {
       );
     });
 
-    it('o motivo fala do botão quando ele existe, e do comentário quando não existe', async () => {
+    it('com o botão, o motivo é curto (o botão diz o caminho); sem ele, o motivo aponta o comentário', async () => {
       ligado([esperando(), esperando({ id: 'c-2', can_send_private: false })]);
       const wrapper = await montar();
       const linhas = wrapper.findAll('[data-ia-to-see-row]');
 
       expect(linhas[0].find('[data-ia-reason]').text()).toBe(
-        'Comentou e eu não cheguei a ler, então não mandei nada. Se quiser, toque em “Chamar no privado”.'
+        'Comentou e eu não cheguei a ler, então não mandei nada.'
       );
       expect(linhas[1].find('[data-ia-reason]').text()).toContain(
         'Responda você, se quiser.'
@@ -634,7 +634,7 @@ describe('CuidarComentarios (#2212)', () => {
 
       const aviso = wrapper.find('[data-ia-private-connection]');
       expect(aviso.text()).toContain(
-        'A mensagem para @rany não foi: o Instagram desconectou. Conecte de novo e eu mando.'
+        'A mensagem para @rany não foi: o Instagram desconectou. Toque em “Conectar o Instagram”.'
       );
       expect(aviso.text()).toContain(
         'Depois, volte aqui e toque em “Chamar no privado”.'
@@ -644,7 +644,7 @@ describe('CuidarComentarios (#2212)', () => {
         .findAll('[data-ia-reason]')
         .map(motivo => motivo.text());
       expect(motivos[0]).toBe(
-        'Comentou e eu não cheguei a ler, então não mandei nada. Depois de conectar, você pode chamar no privado.'
+        'Comentou e eu não cheguei a ler, então não mandei nada.'
       );
       expect(motivos.join(' ')).not.toContain('toque em “Chamar no privado”');
       expect(aviso.classes()).toContain('bg-n-amber-2');
@@ -672,7 +672,7 @@ describe('CuidarComentarios (#2212)', () => {
       await chamar(wrapper);
 
       expect(wrapper.find('[data-ia-private-connection]').text()).toContain(
-        'A mensagem para @rany não foi: o Instagram tirou uma permissão. Conecte de novo e aceite tudo.'
+        'A mensagem para @rany não foi: o Instagram pediu sua autorização de novo. Toque em “Conectar o Instagram” e aceite tudo.'
       );
     });
 
@@ -706,7 +706,7 @@ describe('CuidarComentarios (#2212)', () => {
       montadas.push(wrapper);
 
       expect(wrapper.find('[data-ia-private-connection]').text()).toContain(
-        'As mensagens para 2 pessoas não foram: o Instagram desconectou. Conecte de novo e eu mando.'
+        'As mensagens para 2 pessoas não foram: o Instagram desconectou. Toque em “Conectar o Instagram”.'
       );
     });
 
