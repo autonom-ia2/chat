@@ -325,7 +325,7 @@ RSpec.describe Crm::MetaAds::ComentariosIa::CuidarPeloDono do
 
     it 'a IA fora do ar na escrita: o dono já decidiu, vai o que ele escreveu, e o motivo vai ao log sem o texto do cliente' do
       allow(Crm::MetaAds::ComentariosIa::Escrita).to receive(:ligada?).and_return(true)
-      allow(Crm::MetaAds::ComentariosIa::Escrita).to receive(:new).and_raise(Crm::MetaAds::ComentariosIa::Classificador::Erro)
+      allow(Crm::MetaAds::ComentariosIa::Escrita).to receive(:new).and_raise(Crm::MetaAds::ComentariosIa::Classificador::Erro.new('unavailable'))
       allow(Crm::MetaAds::ComentariosIa::Foto).to receive(:texto_para_ia)
       allow(Rails.logger).to receive(:warn)
 
