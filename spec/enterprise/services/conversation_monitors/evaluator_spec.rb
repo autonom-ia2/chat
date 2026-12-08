@@ -554,15 +554,15 @@ RSpec.describe ConversationMonitors::Evaluator do
   end
 
   it 'does not send a later batch for monitors paused during an earlier request' do
-    monitors = create_list(:conversation_monitor, 19, account: account, created_at: 1.minute.ago)
+    create_list(:conversation_monitor, 19, account: account, created_at: 1.minute.ago)
     stub_request(:post, endpoint).to_return do |request|
-      monitors.each { |entry| entry.update!(paused_at: Time.current) }
+      account.conversation_monitors.update_all(paused_at: Time.current) # rubocop:disable Rails/SkipsModelValidations
       values = JSON.parse(request.body)['questions'].keys.index_with { { type: 'noul', noul: 0.9 } }
       { status: 200, body: response_body.merge(answers: values).to_json }
     end
     evaluate.call
 
     expect(WebMock).to have_requested(:post, endpoint).once
-    expect(ConversationMonitors::Evaluation.where(monitor: monitors)).not_to exist
+    expect(ConversationMonitors::Evaluation.where(monitor: account.conversation_monitors)).not_to exist
   end
 end
