@@ -475,15 +475,17 @@ describe('useResumo (#2212, #2454)', () => {
   });
 });
 
-// #3489: "Mandar o privado" no comentário que ficou com o dono.
+// #3489: "Chamar no privado" no comentário que ficou com o dono.
 describe('useCuidado: o privado do agente (#3489)', () => {
-  const item = (kind = 'unread') => ({
+  const item = (kind = 'unread', extra = {}) => ({
     id: 'c-1',
     network: 'instagram',
     author: 'rany',
     text: 'Music',
     kind,
     can_send_private: true,
+    owner_tried_at: null,
+    ...extra,
   });
 
   beforeEach(() => {
@@ -500,33 +502,73 @@ describe('useCuidado: o privado do agente (#3489)', () => {
     await flushPromises();
     return cuidado;
   };
-
-  it('pedido aceito: fica na fila e o Painel é lido de novo até o comentário mudar', async () => {
+  const aceito = () =>
     ComentariosIaAPI.mandarPrivado.mockResolvedValue({
       data: { queued: true },
     });
+  const lista = to_see =>
+    ComentariosIaAPI.getCuidado.mockResolvedValue({ data: painel({ to_see }) });
+
+  it('pedido aceito: fica na fila, e quando o comentário sai da lista o resultado fica guardado', async () => {
+    aceito();
     const cuidado = await montar();
 
     expect(await cuidado.mandarPrivado('c-1')).toBe(true);
     expect(ComentariosIaAPI.mandarPrivado).toHaveBeenCalledWith(alvo, 'c-1');
     expect(cuidado.privados.value['c-1']).toMatchObject({
       fase: 'na_fila',
-      kind: 'unread',
+      antes: null,
+      autor: 'rany',
     });
 
     // O envio saiu: o comentário deixou a lista.
-    ComentariosIaAPI.getCuidado.mockResolvedValue({
-      data: painel({ to_see: [] }),
-    });
+    lista([]);
     await vi.advanceTimersByTimeAsync(ESPERA_DO_PRIVADO.cada);
     expect(ComentariosIaAPI.getCuidado).toHaveBeenCalledTimes(2);
-    expect(cuidado.privados.value['c-1']).toBeUndefined();
+    expect(cuidado.privados.value['c-1']).toEqual({
+      fase: 'saiu',
+      autor: 'rany',
+      network: 'instagram',
+    });
   });
 
-  it('o comentário continua igual depois do prazo: o botão volta, com o aviso de que não deu para confirmar', async () => {
-    ComentariosIaAPI.mandarPrivado.mockResolvedValue({
-      data: { queued: true },
+  it('o job terminou e o comentário continua: o motivo real, pelo desfecho que o servidor gravou', async () => {
+    aceito();
+    const cuidado = await montar();
+    await cuidado.mandarPrivado('c-1');
+
+    lista([item('failed', { owner_tried_at: '2026-12-08T10:00:00Z' })]);
+    await vi.advanceTimersByTimeAsync(ESPERA_DO_PRIVADO.cada);
+
+    expect(cuidado.privados.value['c-1']).toMatchObject({
+      fase: 'recusou',
+      erro: 'meta_recusou',
     });
+    expect(cuidado.painel.value.to_see[0].kind).toBe('failed');
+  });
+
+  it.each([
+    ['unsure', 'unsure'],
+    ['unread', 'nao_saiu'],
+  ])(
+    'o job terminou com o comentário em "%s": erro "%s"',
+    async (kind, erro) => {
+      aceito();
+      const cuidado = await montar();
+      await cuidado.mandarPrivado('c-1');
+
+      lista([item(kind, { owner_tried_at: '2026-12-08T10:00:00Z' })]);
+      await vi.advanceTimersByTimeAsync(ESPERA_DO_PRIVADO.cada);
+
+      expect(cuidado.privados.value['c-1']).toMatchObject({
+        fase: 'recusou',
+        erro,
+      });
+    }
+  );
+
+  it('o job ainda não rodou depois do prazo: o botão volta com "demorou", e nada fica lendo', async () => {
+    aceito();
     const cuidado = await montar();
 
     await cuidado.mandarPrivado('c-1');
@@ -534,37 +576,42 @@ describe('useCuidado: o privado do agente (#3489)', () => {
     expect(cuidado.privados.value['c-1'].fase).toBe('na_fila');
     await vi.advanceTimersByTimeAsync(ESPERA_DO_PRIVADO.cada * 2);
 
-    expect(cuidado.privados.value['c-1']).toEqual({
+    expect(cuidado.privados.value['c-1']).toMatchObject({
       fase: 'recusou',
-      kind: 'unread',
       erro: 'demorou',
     });
-    // Parou de ler: nada fica rodando.
     ComentariosIaAPI.getCuidado.mockClear();
     await vi.advanceTimersByTimeAsync(ESPERA_DO_PRIVADO.ate);
     expect(ComentariosIaAPI.getCuidado).not.toHaveBeenCalled();
   });
 
-  it('o motivo mudou (a Meta recusou e virou "failed"): a tela mostra o novo motivo, sem o aviso de fila', async () => {
-    ComentariosIaAPI.mandarPrivado.mockResolvedValue({
-      data: { queued: true },
+  it('a hora do desfecho que o servidor já mostrava antes do toque não vale como resposta deste pedido', async () => {
+    aceito();
+    const antes = '2026-12-08T09:00:00Z';
+    const cuidado = await montar([item('failed', { owner_tried_at: antes })]);
+
+    await cuidado.mandarPrivado('c-1');
+    await vi.advanceTimersByTimeAsync(ESPERA_DO_PRIVADO.cada);
+
+    expect(cuidado.privados.value['c-1']).toMatchObject({
+      fase: 'na_fila',
+      antes,
     });
+  });
+
+  it('segundo toque enquanto envia ou na fila: não pede de novo', async () => {
+    aceito();
     const cuidado = await montar();
 
     await cuidado.mandarPrivado('c-1');
-    ComentariosIaAPI.getCuidado.mockResolvedValue({
-      data: painel({ to_see: [item('failed')] }),
-    });
-    await vi.advanceTimersByTimeAsync(ESPERA_DO_PRIVADO.cada);
+    expect(await cuidado.mandarPrivado('c-1')).toBe(false);
 
-    expect(cuidado.privados.value['c-1']).toBeUndefined();
-    expect(cuidado.painel.value.to_see[0].kind).toBe('failed');
+    expect(ComentariosIaAPI.mandarPrivado).toHaveBeenCalledTimes(1);
+    expect(cuidado.privados.value['c-1'].fase).toBe('na_fila');
   });
 
   it('a leitura de acompanhamento que falha não troca a lista por um erro, e a seguinte tenta de novo', async () => {
-    ComentariosIaAPI.mandarPrivado.mockResolvedValue({
-      data: { queued: true },
-    });
+    aceito();
     const cuidado = await montar();
 
     await cuidado.mandarPrivado('c-1');
@@ -575,17 +622,13 @@ describe('useCuidado: o privado do agente (#3489)', () => {
     expect(cuidado.painel.value.to_see).toHaveLength(1);
     expect(cuidado.privados.value['c-1'].fase).toBe('na_fila');
 
-    ComentariosIaAPI.getCuidado.mockResolvedValue({
-      data: painel({ to_see: [] }),
-    });
+    lista([]);
     await vi.advanceTimersByTimeAsync(ESPERA_DO_PRIVADO.cada);
-    expect(cuidado.privados.value['c-1']).toBeUndefined();
+    expect(cuidado.privados.value['c-1'].fase).toBe('saiu');
   });
 
   it('dois comentários pedidos em momentos diferentes: cada um tem o seu prazo', async () => {
-    ComentariosIaAPI.mandarPrivado.mockResolvedValue({
-      data: { queued: true },
-    });
+    aceito();
     const cuidado = await montar([item(), { ...item(), id: 'c-2' }]);
 
     await cuidado.mandarPrivado('c-1');
@@ -598,15 +641,17 @@ describe('useCuidado: o privado do agente (#3489)', () => {
   });
 
   it.each([
-    [422, 'too_old', 'too_old', true],
-    [422, 'comment_not_found', 'comment_not_found', true],
-    [422, 'meta_unavailable', 'meta_unavailable', false],
-    [422, 'codigo_novo', 'rede', false],
-    [403, undefined, 'acesso', false],
-    [500, undefined, 'rede', false],
+    [422, 'meta_unavailable', 'meta_unavailable'],
+    [422, 'needs_login', 'needs_login'],
+    [422, 'ai_working', 'ai_working'],
+    [422, 'codigo_novo', 'outro'],
+    [404, undefined, 'outro'],
+    [403, undefined, 'acesso'],
+    [500, undefined, 'servidor'],
+    [503, 'meta_unavailable', 'servidor'],
   ])(
-    'recusa %s %s vira "%s" e %s relê o Painel',
-    async (status, error, erro, relê) => {
+    'recusa %s %s vira "%s" e o cartão guarda o motivo, sem reler o Painel',
+    async (status, error, erro) => {
       ComentariosIaAPI.mandarPrivado.mockRejectedValue(
         falha(status, { error })
       );
@@ -616,22 +661,71 @@ describe('useCuidado: o privado do agente (#3489)', () => {
       expect(await cuidado.mandarPrivado('c-1')).toBe(false);
       await flushPromises();
 
-      expect(cuidado.privados.value['c-1']).toEqual({
+      expect(cuidado.privados.value['c-1']).toMatchObject({
         fase: 'recusou',
-        kind: 'unread',
         erro,
       });
-      expect(ComentariosIaAPI.getCuidado).toHaveBeenCalledTimes(relê ? 1 : 0);
+      expect(ComentariosIaAPI.getCuidado).not.toHaveBeenCalled();
     }
   );
 
+  it('sem resposta nenhuma (a rede caiu): "rede"', async () => {
+    ComentariosIaAPI.mandarPrivado.mockRejectedValue(new Error('Network'));
+    const cuidado = await montar();
+
+    await cuidado.mandarPrivado('c-1');
+
+    expect(cuidado.privados.value['c-1'].erro).toBe('rede');
+  });
+
+  describe('recusa por o comentário não valer mais', () => {
+    const recusar = codigo =>
+      ComentariosIaAPI.mandarPrivado.mockRejectedValue(
+        falha(422, { error: codigo })
+      );
+
+    it.each(['not_waiting', 'comment_not_found', 'already_sent', 'too_old'])(
+      '%s com o comentário fora da lista: aviso fixo, que não morre com o cartão',
+      async codigo => {
+        recusar(codigo);
+        const cuidado = await montar();
+        lista([]);
+
+        await cuidado.mandarPrivado('c-1');
+        await flushPromises();
+
+        expect(cuidado.privados.value['c-1']).toEqual({ fase: 'sumiu' });
+      }
+    );
+
+    it('com o comentário ainda na lista e o botão liberado de novo: o estado guardado não esconde o botão', async () => {
+      recusar('already_sent');
+      const cuidado = await montar();
+
+      await cuidado.mandarPrivado('c-1');
+      await flushPromises();
+
+      expect(cuidado.privados.value['c-1']).toBeUndefined();
+    });
+
+    it('com o comentário na lista e o botão negado: o cartão diz o motivo', async () => {
+      recusar('too_old');
+      const cuidado = await montar();
+      lista([item('unread', { can_send_private: false })]);
+
+      await cuidado.mandarPrivado('c-1');
+      await flushPromises();
+
+      expect(cuidado.privados.value['c-1']).toMatchObject({
+        fase: 'recusou',
+        erro: 'too_old',
+      });
+    });
+  });
+
   it('trocar de alvo larga os avisos e as releituras pendentes', async () => {
-    ComentariosIaAPI.mandarPrivado.mockResolvedValue({
-      data: { queued: true },
-    });
-    ComentariosIaAPI.getCuidado.mockResolvedValue({
-      data: painel({ to_see: [item()] }),
-    });
+    aceito();
+    lista([item()]);
     const atual = ref(alvo);
     const cuidado = useCuidado(atual);
     await flushPromises();

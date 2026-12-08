@@ -7,10 +7,15 @@
 # comentário deixa o "Esperando você" e a conversa é a do privado), ou o motivo novo de não ter saído (recusa da Meta, a Meta
 # não respondeu, a pessoa já tem um privado deste post). O motivo de antes não vale mais, e o Painel não mostra os dois.
 #
-# Os guardas são os do motor: cuidado ligado com o modo privado, rede que libera o privado, até 7 dias, a pessoa da
-# equipe ainda não ter agido no comentário. A reserva do comentário (`ai_seen`) é a mesma: o comentário que a IA nunca leu (chegou
-# com o cuidado pausado, antes de ligar, ou a fila dela não chegou nele) passa a ser do dono, e a IA não decide por cima.
-# O envio em andamento em outro lugar (toque duplo, dois donos) não manda de novo: o privado é uma linha só por comentário.
+# Os guardas são os da régua do botão (PrivadoDoDono), a mesma que o Painel usou para mostrá-lo: cuidado ligado com o modo
+# privado, rede que libera o privado, até 7 dias, ninguém da equipe ter agido, nenhum envio em andamento e a IA não estar
+# decidindo o comentário agora. A reserva do comentário (`ai_seen`) é a mesma: o comentário que a IA nunca leu (chegou com o
+# cuidado pausado, antes de ligar, ou a fila dela não chegou nele) passa a ser do dono, e a IA não decide por cima. O envio em
+# andamento em outro lugar (toque duplo, dois donos) não manda de novo: o privado é uma linha só por comentário.
+#
+# Só se solta o que este pedido reservou: a pessoa reservada por outro envio do mesmo comentário não é apagada por um erro daqui.
+# E o pedido sempre deixa um desfecho visível (Registro::TENTOU_O_DONO, mais o que o envio gravar): sem isso o botão voltaria
+# sem dizer nada.
 class Crm::MetaAds::ComentariosIa::CuidarPeloDono < Crm::MetaAds::ComentariosIa::Cuidar
   # `care_id`: o cuidado da tela em que o dono tocou. O motor acha o cuidado pelo post; num post impulsionado pode haver o do
   # post e o do anúncio, e a mensagem que sai é a do cuidado que o dono estava vendo.
@@ -20,34 +25,77 @@ class Crm::MetaAds::ComentariosIa::CuidarPeloDono < Crm::MetaAds::ComentariosIa:
   end
 
   def call
-    return unless dono_pode_mandar?
-
-    @reservou = @registro.reservar!(registrado)
-    mandar_o_privado
-  rescue StandardError
-    soltar_leitura if @reservou && !@agiu
-    @registro.soltar_pessoa_do_comentario!(registrado) unless @agiu
+    tentar
+  rescue StandardError => e
+    soltar_o_que_e_meu
+    marcar_a_tentativa unless e.is_a?(Crm::MetaAds::ComentariosIa::Rede::Indisponivel)
     raise
   end
 
   private
 
-  def dono_pode_mandar?
-    return false if inbox.nil? || care.nil? || rede.nil? || !care.no_privado? || !rede.privado_disponivel?
-    return false unless inbox.account.feature_enabled?(FLAG)
+  def tentar
+    recusa = recusa_do_dono
+    return recusado(recusa) if recusa
 
-    na_janela? && !pessoa_agiu?
+    @reservou = @registro.reservar!(registrado)
+    # Quem chegou à reserva no meio (a IA lendo o comentário agora) deixa de ser a vez do dono.
+    recusa = recusa_do_dono unless @reservou
+    return recusado(recusa) if recusa
+
+    mandar_o_privado
+    marcar_a_tentativa
+  end
+
+  # Os mesmos guardas do botão, sobre o que está gravado agora.
+  def recusa_do_dono
+    return 'not_on' if inbox.nil? || care.nil? || rede.nil? || !inbox.account.feature_enabled?(FLAG)
+
+    regua = Crm::MetaAds::ComentariosIa::PrivadoDoDono.new(account: inbox.account, cuidado: care, inbox: inbox)
+    linha = { id: @comentario.comment_id.to_s, network: @comentario.network, momento: @comentario.momento }
+    regua.recusa(linha, regua.motivo_gravado(linha))
+  end
+
+  def recusado(recusa)
+    Rails.logger.info("[comentarios_ia] privado do dono recusado motivo=#{recusa} #{ids}")
+    marcar_a_tentativa
+  end
+
+  # A marca que falha não troca o erro de quem chamou, nem faz o pedido parecer falho depois de ter saído.
+  def marcar_a_tentativa
+    @registro.tentou_pelo_dono!(registrado)
+  rescue StandardError => e
+    ChatwootExceptionTracker.new(e, account: inbox&.account).capture_exception
+  end
+
+  def soltar_o_que_e_meu
+    return if @agiu
+
+    soltar_leitura if @reservou
+    soltar_minha_pessoa
+  end
+
+  # A pessoa que só este pedido reservou (:nova). A que já estava reservada por outro envio do comentário não é dele.
+  def soltar_minha_pessoa
+    @registro.soltar_pessoa!(registrado) if @pessoa_nossa
   end
 
   def mandar_o_privado
     lido = rede.ler
-    return sem_o_que_mandar { descartar } if lido.nil?
+    return sem_o_que_mandar('comentario_nao_lido') if lido.nil?
 
     @comentario = @comentario.lido(**lido)
-    return sem_o_que_mandar { nao_cuidou('sem_quem_comentou') } if da_conta? || @comentario.from_id.blank? || @comentario.post_id.blank?
-    return trocar_o_motivo { ja_tem_privado } unless @registro.reservar_pessoa!(registrado)
+    return sem_o_que_mandar('sem_quem_comentou') if sem_autor?
 
+    reserva = @registro.reservar_pessoa_do_dono!(registrado)
+    return trocar_o_motivo { ja_tem_privado } if reserva.nil?
+
+    @pessoa_nossa = reserva == :nova
     enviar(textos_do_dono)
+  end
+
+  def sem_autor?
+    da_conta? || @comentario.from_id.blank? || @comentario.post_id.blank?
   end
 
   def enviar(textos)
@@ -70,30 +118,42 @@ class Crm::MetaAds::ComentariosIa::CuidarPeloDono < Crm::MetaAds::ComentariosIa:
   end
 
   # Com a escrita ligada, a IA escreve a mensagem e a frase deste comentário, como no motor. Se ela não souber o que dizer ou
-  # estiver fora do ar, o dono já decidiu: vai o que ele escreveu no cuidado.
+  # estiver fora do ar, o dono já decidiu: vai o que ele escreveu no cuidado, e o motivo vai ao log, só com ids.
   def textos_do_dono
     return {} unless Crm::MetaAds::ComentariosIa::Escrita.ligada?(inbox.account)
 
     textos = textos_escritos('private')
-    textos.key?(:dono) ? {} : textos
-  rescue Crm::MetaAds::ComentariosIa::Classificador::Erro
+    return textos unless textos.key?(:dono)
+
+    Rails.logger.info("[comentarios_ia] privado do dono: o agente não soube escrever, vai o texto do dono #{ids}")
+    {}
+  rescue Crm::MetaAds::ComentariosIa::Classificador::Erro => e
+    Rails.logger.warn("[comentarios_ia] privado do dono: o agente não escreveu (#{e.class.name}), vai o texto do dono #{ids}")
     {}
   end
 
-  # Outro envio saindo ou já feito: não é falha, e nada é trocado. A recusa solta a pessoa para o próximo comentário dela.
+  # Outro envio saindo ou já feito: não é falha, e nada é trocado. A recusa solta a pessoa (se foi este pedido que a reservou)
+  # para o próximo comentário dela.
   def nao_saiu_do_dono(envio)
     return if envio.erro == Crm::MetaAds::ComentariosIa::Rede::JA_FEITO
     return trocar_o_motivo { para_voce('private_reply_unsure') } if envio.talvez_entregue
 
-    @registro.soltar_pessoa!(registrado)
+    soltar_minha_pessoa
     trocar_o_motivo { para_voce('private_reply_failed', recusa: { codigo: envio.codigo, subcodigo: envio.subcodigo }) }
   end
 
-  # O comentário continua como estava: a leitura que este toque reservou não fica sem decisão, e o motivo de antes (o dono já o
-  # vê na tela) não ganha um segundo.
-  def sem_o_que_mandar
+  # O comentário continua como estava: a leitura que este pedido reservou não fica sem decisão, e o motivo de antes (o dono já o
+  # vê na tela) não ganha um segundo. O porquê vai ao log, só com ids; a tela sabe que o pedido acabou pela hora gravada.
+  def sem_o_que_mandar(motivo)
     soltar_leitura if @reservou
-    Rails.logger.info("[comentarios_ia] privado do dono sem o que mandar #{ids}")
+    Rails.logger.info("[comentarios_ia] privado do dono sem o que mandar motivo=#{motivo} #{ids}")
+  end
+
+  # Antes de a Meta ser chamada, nada saiu: sai a linha do privado e, se foi este pedido que a reservou, a pessoa.
+  def desfazer_o_privado
+    @registro.soltar!(registrado, 'private_reply')
+    soltar_minha_pessoa
+    @agiu = false
   end
 
   def trocar_o_motivo
@@ -110,7 +170,10 @@ class Crm::MetaAds::ComentariosIa::CuidarPeloDono < Crm::MetaAds::ComentariosIa:
     @registro.gravar!(registrado, motivo, **opcoes)
   end
 
+  # Só o cuidado ligado da tela em que o dono tocou: pausado entre o toque e o envio, nada sai. Sem `care_id`, o do motor.
   def care
-    @care ||= (@care_id && Crm::MetaAdsCommentCare.find_by(id: @care_id, account_id: @comentario.account_id)) || super
+    return @care if defined?(@care)
+
+    @care = @care_id ? Crm::MetaAdsCommentCare.on.find_by(id: @care_id, account_id: @comentario.account_id) : super
   end
 end

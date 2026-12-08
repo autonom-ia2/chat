@@ -55,8 +55,9 @@ export const falhaDaEscrita = error => {
   return ESCRITA_INVALIDA.includes(codigo) ? codigo : 'rede';
 };
 
-// #3489: por que o "Mandar o privado" foi recusado, para a tela dizer o certo e o que fazer. Os códigos do servidor que a tela
-// explica (SEND_PRIVATE.ERRORS); 'acesso' (403) e 'rede' (o resto) completam.
+// #3489: por que o "Chamar no privado" foi recusado, para a tela dizer o certo e o que fazer. Os códigos do servidor que a tela
+// explica (SEND_PRIVATE.ERRORS). Sem resposta nenhuma é 'rede'; 403, 'acesso'; 5xx, 'servidor'; o código que a tela não conhece,
+// 'outro', com o genérico: nunca "confira a internet" para um erro que chegou do servidor.
 const PRIVADO_RECUSADO = [
   'not_on',
   'no_private_mode',
@@ -64,6 +65,7 @@ const PRIVADO_RECUSADO = [
   'already_sent',
   'not_waiting',
   'private_unavailable',
+  'ai_working',
   'comment_not_found',
   'needs_login',
   'needs_permission',
@@ -71,13 +73,27 @@ const PRIVADO_RECUSADO = [
   'meta_unavailable',
 ];
 export const falhaDoPrivado = error => {
-  if (error?.response?.status === 403) return 'acesso';
-  const codigo = error?.response?.data?.error;
-  return PRIVADO_RECUSADO.includes(codigo) ? codigo : 'rede';
+  const resposta = error?.response;
+  if (!resposta) return 'rede';
+  if (resposta.status === 403) return 'acesso';
+  if (resposta.status >= 500) return 'servidor';
+  return PRIVADO_RECUSADO.includes(resposta.data?.error)
+    ? resposta.data.error
+    : 'outro';
 };
+// O comentário não está mais para o dono (respondido, apagado, privado já saiu): se ele sumiu da lista, o aviso fixo do topo diz;
+// se continua, o cartão explica. Os outros códigos não dependem de o comentário ter saído.
+const DO_COMENTARIO = [
+  'not_waiting',
+  'comment_not_found',
+  'already_sent',
+  'too_old',
+];
 // O envio roda no servidor, em segundos (com a Meta fora do ar, o job tenta de novo por até ~1 min): a tela lê o Painel de
-// novo a cada ESPERA_DO_PRIVADO.cada ms e, passado `ate` ms do pedido sem o comentário mudar, deixa de esperar e diz que não
-// deu para confirmar. `ate` fica acima da trava do servidor (90 s): quando o botão volta, o servidor aceita outro pedido.
+// novo a cada ESPERA_DO_PRIVADO.cada ms. O job grava a hora em que terminou (`owner_tried_at`): mudou, o pedido acabou, e o
+// que o comentário mostra agora é o resultado (saiu da lista, a Meta recusou, não pôde). Passado `ate` ms sem o job terminar,
+// deixa de esperar e diz que ainda não conseguiu. `ate` fica acima da trava do servidor (90 s): quando o botão volta, o
+// servidor aceita outro pedido.
 export const ESPERA_DO_PRIVADO = { cada: 4000, ate: 100000 };
 
 // O mesmo alvo, comparado pelo que ele é (kind, id, perfil), não pela referência do objeto.
@@ -232,17 +248,21 @@ export function useCuidado(alvo) {
     return valeu;
   };
 
-  // #3489: o botão "Mandar o privado" do comentário que ficou com o dono. `privados` guarda, por comentário, o que a tela
-  // mostra no lugar do botão: { fase: 'enviando' | 'na_fila' | 'recusou', kind, erro, ate }. Pedido aceito (202): 'na_fila', e o
-  // Painel é lido de novo (ESPERA_DO_PRIVADO) até o comentário mudar de motivo ou sair da lista. Passado o prazo sem mudar,
-  // 'recusou' com `demorou`: o botão volta, com o aviso. Recusa: o código para a tela explicar. A leitura de acompanhamento que
-  // falha não troca a lista por um erro: o Painel que está na tela fica, e a próxima leitura tenta de novo.
+  // #3489: o botão "Chamar no privado" do comentário que ficou com o dono. `privados` guarda, por comentário, o que a tela mostra:
+  // { fase: 'enviando' | 'na_fila' | 'recusou' | 'saiu' | 'sumiu', antes, autor, network, erro, ate }.
+  // - enviando: o pedido está indo; na_fila: aceito (202), e o Painel é lido de novo até o job terminar (`antes` é a hora do
+  //   último pedido que o servidor mostrava quando o dono tocou);
+  // - saiu: o comentário deixou a lista depois do pedido (o privado e a resposta saíram); sumiu: deixou a lista sem ser por
+  //   este pedido (já respondido, apagado). Os dois ficam no aviso fixo do topo, que não morre com o cartão;
+  // - recusou: o servidor recusou ou o pedido terminou sem sair; `erro` é o texto que a tela explica. Não esconde o botão: quem
+  //   decide se ele aparece é `can_send_private`, lido do servidor a cada leitura.
+  // A leitura de acompanhamento que falha não troca a lista por um erro: o Painel que está na tela fica.
   const privados = ref({});
   const guardarPrivado = (id, estado) => {
     const { [id]: _, ...resto } = privados.value;
     privados.value = estado ? { ...resto, [id]: estado } : resto;
   };
-  const kindDe = id => painel.value?.to_see?.find(item => item.id === id)?.kind;
+  const itemDe = id => painel.value?.to_see?.find(item => item.id === id);
   const naFila = () =>
     Object.keys(privados.value).filter(
       id => privados.value[id].fase === 'na_fila'
@@ -261,40 +281,73 @@ export function useCuidado(alvo) {
       // A próxima leitura tenta de novo; o Painel na tela continua valendo.
     }
   };
+  // O que o comentário mostra depois de o job terminar e ele continuar na lista: a Meta recusou, não deu para confirmar, ou o
+  // pedido acabou sem sair.
+  const ERRO_DO_KIND = {
+    failed: 'meta_recusou',
+    no_permission: 'meta_recusou',
+    unsure: 'unsure',
+  };
+  const acabou = (id, estado, item) => {
+    if (!item) {
+      guardarPrivado(id, {
+        fase: 'saiu',
+        autor: estado.autor,
+        network: estado.network,
+      });
+    } else if ((item.owner_tried_at || null) !== (estado.antes || null)) {
+      guardarPrivado(id, {
+        ...estado,
+        fase: 'recusou',
+        erro: ERRO_DO_KIND[item.kind] || 'nao_saiu',
+      });
+    } else if (Date.now() > estado.ate) {
+      guardarPrivado(id, { ...estado, fase: 'recusou', erro: 'demorou' });
+    }
+  };
   const acompanhar = () => {
     if (relogio) return;
     relogio = setTimeout(async () => {
       relogio = null;
       if (!naFila().length) return;
       await lerSemErro();
-      naFila().forEach(id => {
-        const { kind, ate } = privados.value[id];
-        if (kindDe(id) !== kind) guardarPrivado(id, null);
-        else if (Date.now() > ate)
-          guardarPrivado(id, { fase: 'recusou', kind, erro: 'demorou' });
-      });
+      naFila().forEach(id => acabou(id, privados.value[id], itemDe(id)));
       if (naFila().length) acompanhar();
     }, ESPERA_DO_PRIVADO.cada);
   };
+  // Recusado pelo servidor. O que o comentário deixou de ser (respondido, apagado, privado já saiu) lê o Painel de novo: o que
+  // sumiu da lista vai para o aviso fixo; o que ficou diz o motivo no cartão, e o aviso some se o servidor já libera o botão de
+  // novo (o estado guardado não esconde o botão de um comentário que voltou a valer). Os outros códigos ficam no cartão.
+  const recusado = async (id, estado, codigo) => {
+    guardarPrivado(id, { ...estado, fase: 'recusou', erro: codigo });
+    if (!DO_COMENTARIO.includes(codigo)) return;
+    await lerSemErro();
+    const item = itemDe(id);
+    if (!item) guardarPrivado(id, { fase: 'sumiu' });
+    else if (item.can_send_private) guardarPrivado(id, null);
+  };
   const mandarPrivado = async id => {
+    if (['enviando', 'na_fila'].includes(privados.value[id]?.fase))
+      return false;
     const deQuem = chaveDo(target());
-    const kind = kindDe(id);
-    guardarPrivado(id, { fase: 'enviando', kind });
+    const item = itemDe(id);
+    const estado = {
+      antes: item?.owner_tried_at || null,
+      autor: item?.author,
+      network: item?.network,
+    };
+    guardarPrivado(id, { ...estado, fase: 'enviando' });
     try {
       await ComentariosIaAPI.mandarPrivado(target(), id);
     } catch (error) {
       if (deQuem !== chaveDo(target())) return false;
-      const motivoDaRecusa = falhaDoPrivado(error);
-      guardarPrivado(id, { fase: 'recusou', kind, erro: motivoDaRecusa });
-      // A tela estava velha (o comentário já foi respondido, passou dos 7 dias…): lê de novo, e a lista mostra o que vale.
-      if (!['rede', 'acesso', 'meta_unavailable'].includes(motivoDaRecusa))
-        carregar();
+      await recusado(id, estado, falhaDoPrivado(error));
       return false;
     }
     if (deQuem !== chaveDo(target())) return true;
     guardarPrivado(id, {
+      ...estado,
       fase: 'na_fila',
-      kind,
       ate: Date.now() + ESPERA_DO_PRIVADO.ate,
     });
     acompanhar();

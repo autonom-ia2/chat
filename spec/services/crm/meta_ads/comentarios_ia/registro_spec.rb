@@ -45,6 +45,25 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Registro do
     expect(Crm::MetaAdsCommentPerson.count).to eq(0)
   end
 
+  it 'o privado do dono (#3489): só quem reservou agora (:nova) pode soltar a pessoa; a que já era do comentário vem como :existente' do
+    item = Crm::MetaAds::ComentariosIa::Comentario.new(network: 'instagram', account_id: account.id, comment_id: 'c-1', post_id: '1790',
+                                                       from_id: 'igsid-1')
+
+    expect(described_class.reservar_pessoa_do_dono!(item)).to eq(:nova)
+    expect(described_class.reservar_pessoa_do_dono!(item)).to eq(:existente)
+    expect(described_class.reservar_pessoa_do_dono!(item.dup.tap { |outro| outro.comment_id = 'c-2' })).to be_nil
+  end
+
+  it 'o pedido do dono acabou (#3489): uma linha por comentário, e cada pedido troca a hora' do
+    described_class.tentou_pelo_dono!(comentario)
+    Crm::MetaAdsCommentAction.update_all(at: 1.hour.ago) # rubocop:disable Rails/SkipsModelValidations
+    described_class.tentou_pelo_dono!(comentario)
+
+    expect(Crm::MetaAdsCommentAction.where(action: 'owner_private_tried').pluck(:actor)).to eq(['ai'])
+    expect(Crm::MetaAdsCommentAction.sole.at).to be_within(5.seconds).of(Time.current)
+    expect(Crm::MetaAds::ComentariosIa::Esperando.por_anuncio(account.id, ['120'])).to eq('120' => 0)
+  end
+
   it 'a recusa do privado em resposta (#2454) fica com o código e o subcódigo da Meta, como IA' do
     described_class.recusa_do_privado!(comentario, codigo: 100, subcodigo: 2_534_023)
 

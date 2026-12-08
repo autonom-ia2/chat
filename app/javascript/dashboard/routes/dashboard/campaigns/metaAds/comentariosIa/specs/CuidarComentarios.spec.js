@@ -5,6 +5,7 @@ import ptBR from 'dashboard/i18n/locale/pt_BR/metaAdsComentariosIa.json';
 import ComentariosIaAPI from 'dashboard/api/comentariosIa';
 import { useAlert } from 'dashboard/composables';
 import CuidarComentarios from '../CuidarComentarios.vue';
+import { ESPERA_DO_PRIVADO } from '../useCuidado';
 import { painelDoCuidado, rede } from './painelDoCuidado';
 
 // #2212: a tela de cuidar com o Painel do servidor. Desligado, os passos do dono; ligado, o resultado e "Pausar".
@@ -250,8 +251,8 @@ describe('CuidarComentarios (#2212)', () => {
     expect(wrapper.emitted('back')).toBeUndefined();
   });
 
-  // #3489: o botão "Mandar o privado do agente" nos comentários que ficaram com o dono, no post e no anúncio.
-  describe('mandar o privado do agente (#3489)', () => {
+  // #3489: o botão "Chamar no privado" nos comentários que ficaram com o dono, no post e no anúncio.
+  describe('chamar no privado (#3489)', () => {
     const esperando = (extra = {}) => ({
       id: 'c-1',
       network: 'instagram',
@@ -259,22 +260,53 @@ describe('CuidarComentarios (#2212)', () => {
       text: 'Music',
       kind: 'unread',
       can_send_private: true,
+      owner_tried_at: null,
       ...extra,
     });
-    const ligado = to_see =>
+    const ligado = (to_see, extra = {}) =>
       ComentariosIaAPI.getCuidado.mockResolvedValue({
-        data: painel({ care: 'on', to_see }),
+        data: painel({
+          care: 'on',
+          to_see,
+          message: 'Oi! O catálogo está aqui.',
+          button: { title: 'Ver catálogo', url: 'https://loja.com/catalogo' },
+          ...extra,
+        }),
       });
-
-    it('onde o servidor libera, o botão pede o envio e avisa que está na fila', async () => {
-      ligado([esperando()]);
+    const aceito = () =>
       ComentariosIaAPI.mandarPrivado.mockResolvedValue({
         data: { queued: true },
       });
+    const recusa = (status, codigo) =>
+      ComentariosIaAPI.mandarPrivado.mockRejectedValue(
+        Object.assign(new Error('x'), {
+          response: { status, data: { error: codigo } },
+        })
+      );
+    const chamar = async wrapper => {
+      await wrapper.find('[data-ia-send-private]').trigger('click');
+      await wrapper.find('[data-ia-private-confirm]').trigger('click');
+      await flushPromises();
+    };
+
+    it('o botão abre a prévia do que a pessoa recebe; só "Mandar agora" pede o envio, e o cartão avisa que está na fila', async () => {
+      ligado([esperando()]);
+      aceito();
       const wrapper = await montar();
 
-      expect(wrapper.find('[data-ia-private-hint]').exists()).toBe(true);
       await wrapper.find('[data-ia-send-private]').trigger('click');
+      expect(ComentariosIaAPI.mandarPrivado).not.toHaveBeenCalled();
+      const previa = wrapper.find('[data-ia-private-preview]');
+      expect(previa.text()).toContain('Esta pessoa vai receber no privado:');
+      expect(previa.text()).toContain('Oi! O catálogo está aqui.');
+      expect(previa.text()).toContain('Ver catálogo');
+      expect(previa.text()).toContain(
+        'E no comentário eu respondo: “Te mandei no privado!”.'
+      );
+      expect(previa.text()).toContain('O agente pode trocar algumas palavras');
+      expect(previa.text()).toContain('não dá para desfazer');
+
+      await wrapper.find('[data-ia-private-confirm]').trigger('click');
       await flushPromises();
 
       expect(ComentariosIaAPI.mandarPrivado).toHaveBeenCalledWith(
@@ -282,20 +314,37 @@ describe('CuidarComentarios (#2212)', () => {
         'c-1'
       );
       expect(wrapper.find('[data-ia-private-status="na_fila"]').text()).toMatch(
-        /Em instantes/
+        /Mandando… Em até 1 minuto/
       );
       expect(wrapper.find('[data-ia-send-private]').exists()).toBe(false);
+    });
+
+    it('o botão se chama "Chamar no privado", com o nome da pessoa para o leitor de tela', async () => {
+      ligado([esperando()]);
+      const wrapper = await montar();
+      const botao = wrapper.find('[data-ia-send-private]');
+
+      expect(botao.text()).toBe('Chamar no privado');
+      expect(botao.attributes('aria-label')).toBe('Chamar @rany no privado');
+      expect(wrapper.find('[data-ia-private-hint]').exists()).toBe(false);
+    });
+
+    it('sem a escrita por IA, a prévia não promete que o agente troca palavras', async () => {
+      ligado([esperando()], { writes: false });
+      const wrapper = await montar();
+
+      expect(wrapper.find('[data-ia-private-preview]').text()).not.toContain(
+        'trocar algumas palavras'
+      );
     });
 
     it('serve para anúncio também (alvo ad)', async () => {
       const anuncio = { kind: 'ad', id: '120' };
       ligado([esperando()]);
-      ComentariosIaAPI.mandarPrivado.mockResolvedValue({
-        data: { queued: true },
-      });
+      aceito();
       const wrapper = await montar({ target: anuncio, origin: 'anuncio' });
 
-      await wrapper.find('[data-ia-send-private]').trigger('click');
+      await chamar(wrapper);
 
       expect(ComentariosIaAPI.mandarPrivado).toHaveBeenCalledWith(
         anuncio,
@@ -303,7 +352,18 @@ describe('CuidarComentarios (#2212)', () => {
       );
     });
 
-    it('sem a liberação do servidor (reclamação, já mandado, passou de 7 dias): nenhum botão', async () => {
+    it('o motivo fala do botão quando ele existe, e do comentário quando não existe', async () => {
+      ligado([esperando(), esperando({ id: 'c-2', can_send_private: false })]);
+      const wrapper = await montar();
+      const linhas = wrapper.findAll('[data-ia-to-see-row]');
+
+      expect(linhas[0].text()).toContain(
+        'Chame no privado ou responda no comentário.'
+      );
+      expect(linhas[1].text()).toContain('Responda você, se quiser.');
+    });
+
+    it('sem a liberação do servidor (reclamação, já mandado, passou de 7 dias): nenhum botão e nenhuma linha de "não dá"', async () => {
       ligado([
         esperando({ can_send_private: false, kind: 'complaint' }),
         esperando({ id: 'c-2', can_send_private: false, kind: 'older' }),
@@ -311,50 +371,212 @@ describe('CuidarComentarios (#2212)', () => {
       const wrapper = await montar();
 
       expect(wrapper.find('[data-ia-send-private]').exists()).toBe(false);
+      expect(wrapper.find('[data-ia-private-none]').exists()).toBe(false);
     });
 
-    it('quem só vê o cuidado não vê o botão', async () => {
+    it('rede sem privado: uma linha curta diz o caminho, no lugar do botão', async () => {
+      ligado([esperando({ can_send_private: false })], {
+        private_available: false,
+      });
+      const wrapper = await montar();
+
+      expect(wrapper.find('[data-ia-send-private]').exists()).toBe(false);
+      expect(wrapper.find('[data-ia-private-none]').text()).toBe(
+        'Aqui não dá para chamar no privado: responda no comentário.'
+      );
+    });
+
+    it('quem só vê o cuidado não vê o botão nem a linha', async () => {
       ligado([esperando()]);
       const wrapper = await montar({ canManage: false });
 
       expect(wrapper.find('[data-ia-send-private]').exists()).toBe(false);
+      expect(wrapper.find('[data-ia-private-none]').exists()).toBe(false);
     });
 
-    it('recusado: o aviso diz o que fazer; o que a pessoa resolve ou passa sozinho deixa tentar de novo, o resto não', async () => {
-      ligado([esperando()]);
-      const recusa = codigo =>
-        ComentariosIaAPI.mandarPrivado.mockRejectedValue(
-          Object.assign(new Error('x'), {
-            response: { status: 422, data: { error: codigo } },
-          })
+    it('com um botão principal, "Abrir na caixa" vira link de texto, e o botão fica na altura de toque', async () => {
+      ligado([esperando({ conversation_path: '/app/inbox/7/c/9' })]);
+      const wrapper = await montar();
+      const caixa = wrapper.find('[data-ia-open-inbox]');
+
+      expect(caixa.text()).toBe('Abrir na caixa');
+      expect(caixa.classes().join(' ')).toContain('text-n-slate-11');
+      expect(wrapper.find('[data-ia-send-private]').classes()).toContain(
+        '!min-h-11'
+      );
+    });
+
+    it('o comentário sai da lista: aviso fixo no topo do grupo, com o nome', async () => {
+      vi.useFakeTimers();
+      try {
+        ligado([esperando()]);
+        aceito();
+        const wrapper = await montar();
+        await chamar(wrapper);
+
+        ligado([]);
+        await vi.advanceTimersByTimeAsync(ESPERA_DO_PRIVADO.cada);
+        await flushPromises();
+
+        expect(wrapper.find('[data-ia-private-notice="saiu"]').text()).toBe(
+          'Pronto. @rany recebeu a mensagem no privado e a resposta no comentário.'
         );
-      recusa('meta_unavailable');
+        expect(
+          wrapper.find('[data-ia-private-notices]').attributes('role')
+        ).toBe('status');
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('o pedido rodou e a Meta recusou: o motivo real, sem botão para tentar de novo', async () => {
+      vi.useFakeTimers();
+      try {
+        ligado([esperando()]);
+        aceito();
+        const wrapper = await montar();
+        await chamar(wrapper);
+
+        ligado([
+          esperando({
+            kind: 'failed',
+            owner_tried_at: '2026-12-08T10:00:00Z',
+          }),
+        ]);
+        await vi.advanceTimersByTimeAsync(ESPERA_DO_PRIVADO.cada);
+        await flushPromises();
+
+        expect(wrapper.find('[data-ia-private-status="error"]').text()).toBe(
+          'A Meta não deixou mandar para esta pessoa. Responda no comentário.'
+        );
+        expect(wrapper.find('[data-ia-send-private]').exists()).toBe(false);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('o pedido ainda não rodou depois do prazo: "demorou", e o botão volta como "Tentar de novo"', async () => {
+      vi.useFakeTimers();
+      try {
+        ligado([esperando()]);
+        aceito();
+        const wrapper = await montar();
+        await chamar(wrapper);
+
+        await vi.advanceTimersByTimeAsync(ESPERA_DO_PRIVADO.ate + 10000);
+        await flushPromises();
+
+        expect(wrapper.find('[data-ia-private-status="error"]').text()).toBe(
+          'Ainda não consegui mandar. Toque em “Tentar de novo” daqui a pouco.'
+        );
+        expect(wrapper.find('[data-ia-send-private]').text()).toBe(
+          'Tentar de novo'
+        );
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('a Meta fora do ar passa sozinha: o botão volta como "Tentar de novo"', async () => {
+      ligado([esperando()]);
+      recusa(422, 'meta_unavailable');
       const wrapper = await montar();
 
-      await wrapper.find('[data-ia-send-private]').trigger('click');
-      await flushPromises();
+      await chamar(wrapper);
+
       expect(wrapper.find('[data-ia-private-status="error"]').text()).toMatch(
         /A Meta não respondeu/
       );
       expect(wrapper.find('[data-ia-send-private]').text()).toBe(
         'Tentar de novo'
       );
+    });
 
-      recusa('needs_login');
-      await wrapper.find('[data-ia-send-private]').trigger('click');
-      await flushPromises();
-      expect(wrapper.find('[data-ia-private-status="error"]').text()).toMatch(
-        /Conecte de novo/
-      );
-      expect(wrapper.find('[data-ia-send-private]').exists()).toBe(true);
+    it('a conexão venceu: o botão de conectar no lugar do de tentar de novo, e ele leva a conectar', async () => {
+      ligado([esperando()]);
+      recusa(422, 'needs_login');
+      const wrapper = await montar();
 
-      recusa('too_old');
-      await wrapper.find('[data-ia-send-private]').trigger('click');
-      await flushPromises();
-      expect(wrapper.find('[data-ia-private-status="error"]').text()).toMatch(
-        /Passou de 7 dias/
+      await chamar(wrapper);
+
+      expect(wrapper.find('[data-ia-private-status="error"]').text()).toBe(
+        'A conexão com a Meta venceu. Toque em “Conectar Instagram” e depois chame no privado de novo.'
       );
       expect(wrapper.find('[data-ia-send-private]').exists()).toBe(false);
+      const conectar = wrapper.find('[data-ia-private-connect]');
+      expect(conectar.text()).toBe('Conectar Instagram');
+      await conectar.trigger('click');
+      expect(push).toHaveBeenCalledWith({
+        name: 'settings_inbox_new',
+        params: undefined,
+        query: undefined,
+      });
+    });
+
+    it('passou de 7 dias: o aviso nomeia o botão que existe no cartão', async () => {
+      ligado([esperando()]);
+      recusa(422, 'too_old');
+      const wrapper = await montar();
+      ligado([esperando({ can_send_private: false })]);
+
+      await chamar(wrapper);
+
+      expect(wrapper.find('[data-ia-private-status="error"]').text()).toBe(
+        'Passou de 7 dias e a Meta não deixa mais mandar no privado. Toque em “Ver no post” e responda no comentário.'
+      );
+      expect(wrapper.find('[data-ia-send-private]').exists()).toBe(false);
+    });
+
+    it('o comentário já foi respondido e saiu da lista: o aviso fixo diz, e não morre com o cartão', async () => {
+      ligado([esperando()]);
+      recusa(422, 'not_waiting');
+      const wrapper = await montar();
+      ligado([]);
+
+      await chamar(wrapper);
+
+      expect(wrapper.find('[data-ia-private-notice="sumiu"]').text()).toBe(
+        'Esse comentário não precisa mais de você: já foi respondido ou apagado.'
+      );
+    });
+
+    it('erro do servidor não vira "confira a internet"', async () => {
+      ligado([esperando()]);
+      recusa(500, undefined);
+      const wrapper = await montar();
+
+      await chamar(wrapper);
+
+      expect(wrapper.find('[data-ia-private-status="error"]').text()).toBe(
+        'Deu um problema do nosso lado. Toque em “Tentar de novo”; se continuar, fale com o suporte.'
+      );
+      expect(wrapper.find('[data-ia-send-private]').text()).toBe(
+        'Tentar de novo'
+      );
+    });
+
+    it('segundo toque: enquanto o pedido vai, o botão fica desligado e nada é pedido de novo', async () => {
+      ligado([esperando()]);
+      let responder;
+      ComentariosIaAPI.mandarPrivado.mockReturnValue(
+        new Promise(resolve => {
+          responder = resolve;
+        })
+      );
+      const wrapper = await montar();
+
+      await wrapper.find('[data-ia-send-private]').trigger('click');
+      await wrapper.find('[data-ia-private-confirm]').trigger('click');
+      await flushPromises();
+      expect(
+        wrapper.find('[data-ia-send-private]').attributes('disabled')
+      ).toBeDefined();
+      await wrapper.find('[data-ia-private-confirm]').trigger('click');
+      expect(ComentariosIaAPI.mandarPrivado).toHaveBeenCalledTimes(1);
+
+      responder({ data: { queued: true } });
+      await flushPromises();
+      expect(ComentariosIaAPI.mandarPrivado).toHaveBeenCalledTimes(1);
     });
   });
 

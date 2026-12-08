@@ -3,8 +3,9 @@
 # em claro no Redis.
 #
 # A Meta que não responde à leitura tenta de novo poucas vezes. Esgotado, o comentário continua como estava, com o botão, e o dono
-# pode pedir outra vez: a pessoa que este comentário reservou fica livre (como no CuidarJob), e a tela, que passa a esperar, avisa que
-# não deu para confirmar. O envio em si não repete (o privado é uma linha só por comentário).
+# pode pedir outra vez. O pedido já soltou o que reservou (CuidarPeloDono, antes de levantar o erro): aqui só se marca que o
+# pedido acabou (a tela passa a dizer que não deu para mandar, em vez de esperar) e vai uma linha ao log. O envio em si não
+# repete (o privado é uma linha só por comentário).
 class Crm::MetaAds::ComentariosIa::MandarPrivadoJob < ApplicationJob
   queue_as :medium
 
@@ -12,7 +13,7 @@ class Crm::MetaAds::ComentariosIa::MandarPrivadoJob < ApplicationJob
 
   retry_on Crm::MetaAds::ComentariosIa::Rede::Indisponivel, wait: 30.seconds, attempts: TENTATIVAS do |job, erro|
     comentario = Crm::MetaAds::ComentariosIa::Comentario.new(**job.arguments.first.symbolize_keys)
-    Crm::MetaAds::ComentariosIa::Registro.soltar_pessoa_do_comentario!(comentario)
+    Crm::MetaAds::ComentariosIa::Registro.tentou_pelo_dono!(comentario)
     Rails.logger.warn("[comentarios_ia] #{erro.class.name} em #{TENTATIVAS} tentativas, privado do dono não saiu: " \
                       "account=#{comentario.account_id} network=#{comentario.network} comment=#{comentario.comment_id}")
   end

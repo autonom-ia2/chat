@@ -328,14 +328,18 @@ RSpec.describe 'CRM meta_ads_connection: IA cuida dos comentários do anúncio',
       expect(response.parsed_body['error']).to eq('not_on')
     end
 
-    it 'privado que já saiu ou está saindo (toque duplo): 422 already_sent, nada na fila' do
+    # No Instagram a linha `private_reply` marca o comentário e a Fonte o tira da lista (Fonte#espera?, `private_reply` não nulo):
+    # o segundo toque chega depois de ele sumir. O `already_sent` por trava e por privado em andamento no Facebook (a Fonte o mantém na
+    # lista) é do Painel, no painel_spec.
+    it 'Instagram: privado que já saiu ou está saindo tira o comentário da lista: 422 comment_not_found, nada na fila' do
       Crm::MetaAdsCommentAction.record!(account: account, network: 'instagram', comment_id: '101', action: 'private_reply', actor: 'ai')
 
       expect do
         post "#{base}/cuidado/comentarios/101/privado", headers: admin.create_new_auth_token, as: :json
       end.not_to have_enqueued_job(Crm::MetaAds::ComentariosIa::MandarPrivadoJob)
 
-      expect(response.parsed_body['error']).to eq('already_sent')
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.parsed_body['error']).to eq('comment_not_found')
     end
   end
 

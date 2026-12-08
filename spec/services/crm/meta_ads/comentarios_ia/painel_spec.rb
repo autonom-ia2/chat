@@ -16,9 +16,10 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Painel do
     { id: id, network: 'instagram', author: "pessoa#{id}", text: "texto #{id}", momento: momento, inbox_id: inbox.id, post_id: '1790' }
   end
 
-  def acao(comment_id, action, conversation: nil)
+  def acao(comment_id, action, conversation: nil, quando: nil)
     Crm::MetaAdsCommentAction.record!(account: account, network: 'instagram', comment_id: comment_id, action: action, actor: 'ai',
                                       conversation: conversation)
+                             .tap { |gravada| quando && gravada.update_columns(at: quando) } # rubocop:disable Rails/SkipsModelValidations
   end
 
   def conversa(private_reply:, respondeu: false)
@@ -62,10 +63,39 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Painel do
       acao('1', 'to_you', conversation: conversa(private_reply: nil))
       acao('2', 'ai_seen')
       acao('2', 'private_reply_failed')
+      acao('3', 'ai_seen', quando: 1.hour.ago)
 
       pode = painel.payload[:to_see].to_h { |item| [item[:id], item[:can_send_private]] }
 
       expect(pode).to eq('1' => false, '2' => true, '3' => true, '4' => true, '5' => false)
+    end
+
+    it 'a IA que leu há pouco e ainda não decidiu: sem botão, o dono espera' do
+      acao('3', 'ai_seen')
+
+      item = painel.payload[:to_see].find { |linha| linha[:id] == '3' }
+
+      expect([item[:kind], item[:can_send_private]]).to eq(['skipped', false])
+    end
+
+    it 'o privado que já saiu e deixou o comentário na lista (Facebook): sem botão' do
+      acao('3', 'ai_seen', quando: 1.hour.ago)
+      acao('3', 'private_reply', quando: 1.hour.ago)
+
+      item = painel.payload[:to_see].find { |linha| linha[:id] == '3' }
+
+      expect([item[:kind], item[:can_send_private]]).to eq(['skipped', false])
+    end
+
+    it 'diz a hora em que o último pedido do dono acabou, para a tela saber que o job rodou' do
+      acao('2', 'ai_seen', quando: 1.hour.ago)
+      acao('2', 'private_reply_failed', quando: 1.hour.ago)
+      tentou = acao('2', 'owner_private_tried', quando: 1.minute.ago)
+
+      itens = painel.payload[:to_see].index_by { |linha| linha[:id] }
+
+      expect(Time.zone.parse(itens['2'][:owner_tried_at])).to be_within(1.second).of(tentou.at)
+      expect(itens['3'][:owner_tried_at]).to be_nil
     end
 
     it 'sem o modo privado, nenhum botão' do

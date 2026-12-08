@@ -1,17 +1,19 @@
 <script setup>
-import { computed } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useAccount } from 'dashboard/composables/useAccount';
 import { usePermissionGranted } from 'dashboard/composables/useCanManage';
+import { usePermissoesDaJornada } from 'dashboard/routes/dashboard/autonomia/agentes/composables/usePermissoesDaJornada';
 import Button from 'dashboard/components-next/button/Button.vue';
 import { intlLocale, relativeTime } from '../metaAdsHelpers';
-import { linhaDoResultado } from './redes';
+import { linhaDoResultado, nomeDoAutor } from './redes';
 import CaminhoResultado from './CaminhoResultado.vue';
 import SabeDoAgente from './SabeDoAgente.vue';
 import { CONVITE, SO_SEGUIDOR } from './caminhoDoPrivado';
 import {
   NO_COMENTARIO,
   NO_PRIVADO,
+  NOMES,
   RELIGA_NA_PAGINA,
   frasesDeQuemResponde,
   semNada,
@@ -23,8 +25,9 @@ import {
 // respondeu), "Esperando você" com o que a IA deixou com você, "Chegaram antes de você ligar" com o "Ler e mandar", e
 // "Escondi" com o que ela escondeu, e "Pausar" com um toque, sem confirmação: pausar é seguro. "Mudar o que eu
 // respondo" reabre os passos preenchidos, ligado ou pausado. Sem `canManage`, a tela mostra o estado e nenhum botão
-// de escrita. #3489: em "Esperando você", onde o privado do agente resolve, o botão "Mandar o privado do agente" (o servidor
-// diz onde cabe, `can_send_private`): o agente manda a mensagem com o texto e o botão, como faria sozinho. No celular, "Ver na caixa" e "Pausar" ficam presos ao pé, ao lado do botão redondo do menu do painel.
+// de escrita. #3489: em "Esperando você", onde o privado do agente resolve, o botão "Chamar no privado" (o servidor diz onde
+// cabe, `can_send_private`): pede a confirmação com a prévia (CuidarComentarios) e o agente manda a mensagem com o texto e o
+// botão, como faria sozinho. No celular, "Ver na caixa" e "Pausar" ficam presos ao pé, ao lado do botão redondo do menu do painel.
 const props = defineProps({
   // O Painel do servidor.
   data: { type: Object, required: true },
@@ -35,7 +38,7 @@ const props = defineProps({
   // #2520: sem a tela do post por dentro (Seus posts sem seus_posts_comentarios), sem o "Ver no post".
   canReply: { type: Boolean, default: true },
   noAnuncio: { type: Boolean, default: false },
-  // #3489: o que a tela mostra no lugar do botão "Mandar o privado", por comentário (useCuidado.privados).
+  // #3489: o que a tela mostra no lugar do botão "Chamar no privado", por comentário (useCuidado.privados).
   privados: { type: Object, default: () => ({}) },
 });
 
@@ -47,6 +50,7 @@ const emit = defineEmits([
   'read-old',
   'change',
   'send-private',
+  'connect',
 ]);
 
 const { locale, t } = useI18n();
@@ -139,8 +143,7 @@ const dicaDoResultado = computed(() => {
 const respondidos = computed(() => Number(props.data.results?.public) || 0);
 const format = value =>
   new Intl.NumberFormat(intlLocale(locale.value)).format(value);
-const handle = item =>
-  item.network === 'facebook' ? item.author : `@${item.author}`;
+const handle = nomeDoAutor;
 // Há quanto tempo a pessoa espera (#2519): "há 3 horas", no idioma da tela.
 const quando = item => relativeTime(item.created_time, locale.value);
 // "Esperando você" sempre; "Escondi" só quando escondi algum. As perguntas que chegaram antes de ligar ficam num grupo
@@ -152,32 +155,103 @@ const BEFORE_KINDS = ['waiting', 'older'];
 const ALERT_KINDS = ['complaint', 'unsure', 'not_caught'];
 // Com a resposta no comentário, o que ficou de fora tem outro motivo: não era pergunta, ou passou do prazo de responder.
 const COM_RESPOSTA = { skipped: 'skipped_comment', older: 'older_comment' };
-const porque = item =>
-  (noComentario.value && COM_RESPOSTA[item.kind]) || item.kind;
 const toSee = computed(() => props.data.to_see || []);
-// #3489: "Mandar o privado" no comentário que ficou com o dono (o servidor diz onde cabe: `can_send_private`), só para quem
-// pode mudar o cuidado. Enquanto sai ou na fila, o botão dá lugar ao aviso; recusado, o aviso diz o que fazer e o botão
-// volta no que a pessoa resolve ou passa sozinho (a Meta fora do ar, a rede, reconectar, voltar a cuidar).
-const TENTA_DE_NOVO = [
-  'rede',
-  'meta_unavailable',
-  'demorou',
-  'needs_login',
-  'needs_permission',
-  'not_connected',
-  'not_on',
-];
+// #3489: "Chamar no privado" no comentário que ficou com o dono (o servidor diz onde cabe: `can_send_private`), só para quem
+// pode mudar o cuidado. Enquanto o pedido está na fila, o botão dá lugar ao aviso; recusado, o aviso diz o que fazer e o botão
+// volta (como "Tentar de novo"), menos onde ele não ajuda: a Meta recusou esta pessoa, ou o toque certo é "Conectar".
+const CONEXAO = ['needs_login', 'needs_permission', 'not_connected'];
+const SEM_BOTAO = ['meta_recusou', ...CONEXAO];
+const { podeConectarCanal } = usePermissoesDaJornada();
 const privadoDe = item => props.privados[item.id];
-const podeMandarPrivado = item =>
-  props.canManage &&
-  item.can_send_private &&
+const comBotao = item => props.canManage && item.can_send_private;
+const mostraBotao = item =>
+  comBotao(item) &&
   privadoDe(item)?.fase !== 'na_fila' &&
-  (!privadoDe(item)?.erro || TENTA_DE_NOVO.includes(privadoDe(item).erro));
+  !SEM_BOTAO.includes(privadoDe(item)?.erro);
+const mostraConectar = item =>
+  props.canManage && CONEXAO.includes(privadoDe(item)?.erro);
+const principal = item =>
+  mostraBotao(item) || (mostraConectar(item) && podeConectarCanal.value);
+// Onde a pessoa não tem como chamar no privado (a rede não libera, o cuidado está pausado), uma linha curta diz o caminho.
+const SO_ERA_PRIVADO = [
+  'unread',
+  'not_caught',
+  'waiting',
+  'failed',
+  'kept',
+  'skipped',
+];
+const semPrivado = item =>
+  props.canManage &&
+  !item.can_send_private &&
+  !privadoDe(item) &&
+  SO_ERA_PRIVADO.includes(item.kind) &&
+  (props.data.private_available === false || !on.value);
+const comAviso = item => comBotao(item) || Boolean(privadoDe(item));
 const textoDoPrivado = item => {
   const estado = privadoDe(item);
   if (estado?.fase === 'na_fila') return t(`${KEY}.SEND_PRIVATE.QUEUED`);
-  if (estado?.erro) return t(`${KEY}.SEND_PRIVATE.ERRORS.${estado.erro}`);
-  return '';
+  if (!estado?.erro) return '';
+  return t(`${KEY}.SEND_PRIVATE.ERRORS.${estado.erro}`, {
+    rede: NOMES[item.network],
+    ver: t(`${KEY}.${props.noAnuncio ? 'SEE_ON_AD' : 'SEE_ON_POST'}`),
+  });
+};
+// O que saiu da lista depois de o pedido sair ("Pronto") ou sem ser por ele ("já foi respondido"): um aviso fixo no topo
+// de "Esperando você", que não morre com o cartão.
+const avisos = computed(() =>
+  Object.entries(props.privados)
+    .filter(([, estado]) => ['saiu', 'sumiu'].includes(estado.fase))
+    .map(([id, estado]) => ({ id, ...estado }))
+);
+const textoDoAviso = aviso =>
+  aviso.fase === 'saiu'
+    ? t(`${KEY}.SEND_PRIVATE.DONE`, {
+        nome: nomeDoAutor({ author: aviso.autor, network: aviso.network }),
+      })
+    : t(`${KEY}.SEND_PRIVATE.GONE`);
+// Quando o botão some (o pedido foi para a fila, a recusa chegou, o comentário saiu da lista), o foco vai ao aviso que o
+// substitui: quem usa o teclado ou o leitor de tela não fica sem lugar.
+const avisoDoGrupo = ref([]);
+const avisosDoCartao = {};
+const guardarAviso = (id, elemento) => {
+  if (elemento) avisosDoCartao[id] = elemento;
+  else delete avisosDoCartao[id];
+};
+watch(
+  () => props.privados,
+  async (novo, antigo) => {
+    await nextTick();
+    const mudou = Object.keys(novo).filter(
+      id => novo[id].fase !== antigo?.[id]?.fase
+    );
+    const saiu = mudou.some(id => ['saiu', 'sumiu'].includes(novo[id].fase));
+    if (saiu) {
+      avisoDoGrupo.value?.[0]?.focus();
+      return;
+    }
+    const aviso = mudou.find(id =>
+      ['na_fila', 'recusou'].includes(novo[id].fase)
+    );
+    if (aviso) avisosDoCartao[aviso]?.focus();
+  }
+);
+// #3489: onde o botão existe, o motivo fala dele ("chame no privado"), e não manda só responder no comentário.
+const COM_PRIVADO = [
+  'skipped',
+  'unread',
+  'not_caught',
+  'no_private',
+  'kept',
+  'waiting',
+  'failed',
+];
+const textoDoMotivo = item => {
+  if (noComentario.value && COM_RESPOSTA[item.kind])
+    return `${KEY}.KIND.${COM_RESPOSTA[item.kind]}`;
+  if (comBotao(item) && COM_PRIVADO.includes(item.kind))
+    return `${KEY}.KIND_PRIVADO.${item.kind}`;
+  return `${KEY}.KIND.${item.kind}`;
 };
 const hidden = computed(() =>
   (props.data.hidden || []).map(item => ({ ...item, kind: 'hidden' }))
@@ -439,6 +513,30 @@ const startedText = computed(() => {
         @click="emit('read-old')"
       />
     </div>
+    <!-- #3489: o resultado de "Chamar no privado" que sai da lista fica aqui, no topo do grupo (região viva fixa, sem texto até haver). -->
+    <div
+      v-if="group.key === 'waiting'"
+      ref="avisoDoGrupo"
+      tabindex="-1"
+      role="status"
+      aria-live="polite"
+      data-ia-private-notices
+      class="flex flex-col gap-2 focus:outline-none [&:empty]:-mb-3"
+    >
+      <p
+        v-for="aviso in avisos"
+        :key="aviso.id"
+        :data-ia-private-notice="aviso.fase"
+        class="m-0 flex items-start gap-2 rounded-xl bg-n-teal-3 px-4 py-3 text-sm font-medium leading-6 text-n-teal-12"
+      >
+        <span
+          class="mt-1 size-4 shrink-0"
+          :class="aviso.fase === 'saiu' ? 'i-lucide-check' : 'i-lucide-info'"
+          aria-hidden="true"
+        />
+        {{ textoDoAviso(aviso) }}
+      </p>
+    </div>
     <p v-if="!group.items.length" class="m-0 text-sm text-n-slate-11">
       {{ $t(`${KEY}.TO_SEE_EMPTY`) }}
     </p>
@@ -469,39 +567,58 @@ const startedText = computed(() => {
                 : 'text-n-slate-11'
             "
           >
-            {{ $t(`${KEY}.KIND.${porque(item)}`) }}
+            {{ $t(textoDoMotivo(item)) }}
           </p>
+          <!-- A região viva existe antes do texto: o leitor de tela anuncia o que entra nela. -->
+          <div
+            v-if="comAviso(item)"
+            :ref="elemento => guardarAviso(item.id, elemento)"
+            tabindex="-1"
+            role="status"
+            aria-live="polite"
+            data-ia-private-live
+            class="flex flex-col gap-2 focus:outline-none [&:empty]:-mb-1"
+          >
+            <p
+              v-if="textoDoPrivado(item)"
+              :data-ia-private-status="
+                privadoDe(item).erro ? 'error' : privadoDe(item).fase
+              "
+              class="m-0 flex items-start gap-2 text-sm font-medium leading-6"
+              :class="
+                privadoDe(item).erro ? 'text-n-amber-11' : 'text-n-teal-11'
+              "
+            >
+              <span
+                class="mt-1 size-4 shrink-0"
+                :class="
+                  privadoDe(item).erro
+                    ? 'i-lucide-triangle-alert'
+                    : 'i-lucide-clock'
+                "
+                aria-hidden="true"
+              />
+              {{ textoDoPrivado(item) }}
+            </p>
+            <p
+              v-if="mostraConectar(item) && !podeConectarCanal"
+              data-ia-private-ask
+              class="m-0 text-sm text-n-slate-11"
+            >
+              {{ $t('META_ADS_COMMENTS_AI.QUEM.ASK') }}
+            </p>
+          </div>
           <p
-            v-if="podeMandarPrivado(item) && !privadoDe(item)?.erro"
-            data-ia-private-hint
+            v-if="semPrivado(item)"
+            data-ia-private-none
             class="m-0 text-sm text-n-slate-11"
           >
-            {{ $t(`${KEY}.SEND_PRIVATE.HINT`) }}
-          </p>
-          <p
-            v-if="textoDoPrivado(item)"
-            :data-ia-private-status="
-              privadoDe(item).erro ? 'error' : privadoDe(item).fase
-            "
-            :role="privadoDe(item).erro ? 'alert' : 'status'"
-            class="m-0 flex items-start gap-2 text-sm font-medium leading-6"
-            :class="privadoDe(item).erro ? 'text-n-amber-11' : 'text-n-teal-11'"
-          >
-            <span
-              class="mt-1 size-4 shrink-0"
-              :class="
-                privadoDe(item).erro
-                  ? 'i-lucide-triangle-alert'
-                  : 'i-lucide-check'
-              "
-              aria-hidden="true"
-            />
-            {{ textoDoPrivado(item) }}
+            {{ $t(`${KEY}.SEND_PRIVATE.NONE`) }}
           </p>
         </div>
-        <div class="flex shrink-0 flex-col gap-2 sm:flex-row">
+        <div class="flex shrink-0 flex-col gap-2 sm:w-44">
           <Button
-            v-if="podeMandarPrivado(item)"
+            v-if="mostraBotao(item)"
             data-ia-send-private
             icon="i-lucide-send"
             :label="
@@ -509,28 +626,43 @@ const startedText = computed(() => {
                 `${KEY}.SEND_PRIVATE.${privadoDe(item)?.erro ? 'RETRY' : 'BUTTON'}`
               )
             "
+            :aria-label="$t(`${KEY}.SEND_PRIVATE.ARIA`, { nome: handle(item) })"
             :is-loading="privadoDe(item)?.fase === 'enviando'"
-            class="!min-h-11 w-full !rounded-xl sm:w-auto"
+            :disabled="privadoDe(item)?.fase === 'enviando'"
+            class="!min-h-11 w-full !rounded-xl"
             @click="emit('send-private', item.id)"
           />
           <Button
+            v-else-if="mostraConectar(item) && podeConectarCanal"
+            data-ia-private-connect
+            icon="i-lucide-plug"
+            :label="
+              $t('META_ADS_COMMENTS_AI.QUEM.CONNECT', {
+                rede: NOMES[item.network],
+              })
+            "
+            class="!min-h-11 w-full !rounded-xl"
+            @click="emit('connect')"
+          />
+          <!-- Com um botão principal no cartão, "Abrir na caixa" vira link de texto. -->
+          <Button
             v-if="item.kind !== 'hidden' && item.conversation_path"
             data-ia-open-inbox
-            variant="faded"
+            :variant="principal(item) ? 'link' : 'faded'"
             color="slate"
-            icon="i-lucide-message-circle"
+            :icon="principal(item) ? '' : 'i-lucide-message-circle'"
             :label="$t(`${KEY}.OPEN_INBOX`)"
-            class="!min-h-11 w-full !rounded-xl sm:w-auto"
+            class="!min-h-11 w-full !rounded-xl"
             @click="emit('inbox', item.conversation_path)"
           />
           <Button
             v-else-if="item.kind !== 'hidden' && canReply"
             data-ia-reply-comment
-            variant="faded"
+            :variant="principal(item) ? 'link' : 'faded'"
             color="slate"
-            icon="i-lucide-image"
+            :icon="principal(item) ? '' : 'i-lucide-image'"
             :label="$t(`${KEY}.${noAnuncio ? 'SEE_ON_AD' : 'SEE_ON_POST'}`)"
-            class="!min-h-11 w-full !rounded-xl sm:w-auto"
+            class="!min-h-11 w-full !rounded-xl"
             @click="emit('reply')"
           />
         </div>

@@ -47,18 +47,82 @@ RSpec.describe Crm::MetaAds::ComentariosIa::PrivadoDoDono do
     expect(regua.recusa(linha, 'unread')).to eq('private_unavailable')
   end
 
-  it 'diz se o privado do comentário já está reservado ou saiu (toque duplo, outro dono, o motor)' do
-    expect(regua.em_andamento?(linha('9'))).to be(false)
+  describe 'o que já aconteceu no comentário (lido do banco)' do
+    def gravar(acao, id: '9', actor: 'ai', quando: Time.current, **extras)
+      Crm::MetaAdsCommentAction.record!(account: account, network: 'instagram', comment_id: id, action: acao, actor: actor, **extras)
+                               .tap { |gravada| gravada.update_columns(at: quando) } # rubocop:disable Rails/SkipsModelValidations
+    end
 
-    Crm::MetaAdsCommentAction.record!(account: account, network: 'instagram', comment_id: '9', action: 'private_reply', actor: 'ai')
+    it 'o privado deste comentário já reservado ou mandado (toque duplo, outro dono, o motor, o Facebook): já saiu' do
+      expect(regua.recusa(linha('9'), 'skipped')).to be_nil
 
-    expect(regua.em_andamento?(linha('9'))).to be(true)
-  end
+      gravar('private_reply')
 
-  it 'a reserva que ficou para trás (o worker caiu antes de chamar a Meta) não conta como envio em andamento' do
-    Crm::MetaAdsCommentAction.record!(account: account, network: 'instagram', comment_id: '9', action: 'private_reply', actor: 'ai')
-    Crm::MetaAdsCommentAction.where(comment_id: '9').update_all(at: 5.minutes.ago) # rubocop:disable Rails/SkipsModelValidations
+      expect(described_class.new(account: account, cuidado: cuidado, fonte: fonte).recusa(linha('9'), 'skipped')).to eq('already_sent')
+    end
 
-    expect(regua.em_andamento?(linha('9'))).to be(false)
+    it 'a reserva que ficou para trás (o worker caiu antes de chamar a Meta) não trava o dono' do
+      gravar('private_reply', quando: 5.minutes.ago)
+
+      expect(regua.recusa(linha('9'), 'skipped')).to be_nil
+    end
+
+    it 'a equipe já respondeu, escondeu ou apagou, ou a IA já respondeu no comentário: não precisa mais do privado' do
+      gravar('reply', actor: 'user')
+      gravar('reply', id: '10')
+
+      expect(regua.recusa(linha('9'), 'skipped')).to eq('not_waiting')
+      expect(regua.recusa(linha('10'), 'skipped')).to eq('not_waiting')
+    end
+
+    it 'a IA que escondeu o comentário e a equipe mostrou de novo: o dono ainda pode chamar a pessoa' do
+      gravar('ai_seen', quando: 1.hour.ago)
+      gravar('hide')
+      gravar('show', actor: 'user')
+
+      expect(regua.recusa(linha('9'), 'skipped')).to eq('not_waiting')
+    end
+
+    it 'a IA leu há pouco e não gravou desfecho: ela ainda decide, e o dono espera' do
+      gravar('ai_seen', quando: 2.minutes.ago)
+
+      expect(regua.recusa(linha('9'), 'skipped')).to eq('ai_working')
+    end
+
+    it 'a IA leu há mais que a espera dela e não agiu: o comentário é do dono' do
+      gravar('ai_seen', quando: 11.minutes.ago)
+
+      expect(regua.recusa(linha('9'), 'skipped')).to be_nil
+    end
+
+    it 'a marca do pedido do dono não conta como desfecho da IA' do
+      gravar('ai_seen', quando: 2.minutes.ago)
+      gravar('owner_private_tried')
+
+      expect(regua.recusa(linha('9'), 'skipped')).to eq('ai_working')
+    end
+
+    it 'diz o motivo gravado e a hora do último pedido do dono' do
+      gravar('ai_seen', quando: 1.hour.ago)
+      gravar('ai_unread', quando: 1.hour.ago)
+      depois = gravar('owner_private_tried', quando: 1.minute.ago)
+
+      expect(regua.motivo_gravado(linha('9'))).to eq('unread')
+      expect(regua.tentou_em(linha('9'))).to be_within(1.second).of(depois.at)
+      expect(regua.motivo_gravado(linha('8'))).to eq('waiting')
+      expect(regua.tentou_em(linha('8'))).to be_nil
+    end
+
+    it 'carrega as ações de vários comentários de uma vez' do
+      gravar('ai_seen', id: '1', quando: 1.hour.ago)
+      gravar('ai_seen', id: '2', quando: 1.hour.ago)
+      allow(Crm::MetaAdsCommentAction).to receive(:where).and_call_original
+
+      regua.carregar(%w[1 2])
+      regua.recusa(linha('1'), 'skipped')
+      regua.recusa(linha('2'), 'skipped')
+
+      expect(Crm::MetaAdsCommentAction).to have_received(:where).once
+    end
   end
 end

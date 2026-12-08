@@ -249,7 +249,6 @@ class Crm::MetaAds::ComentariosIa::Painel # rubocop:disable Metrics/ClassLength 
     @tratados = Crm::MetaAdsCommentAction.tratados_pela_pessoa(@account.id, [linha[:id]])
     recusa = privado_do_dono.recusa(linha, motivo(linha, acoes))
     raise Error, recusa if recusa
-    raise Error, 'already_sent' if privado_do_dono.em_andamento?(linha)
   end
 
   # Dois toques (outra aba, outra pessoa da equipe) não põem dois envios na fila: o primeiro leva a trava, o segundo recebe
@@ -287,6 +286,7 @@ class Crm::MetaAds::ComentariosIa::Painel # rubocop:disable Metrics/ClassLength 
   def lista(lido)
     acoes = acoes_da_ia((lido[:linhas] + lido[:escondidas]).pluck(:id))
     @tratados = Crm::MetaAdsCommentAction.tratados_pela_pessoa(@account.id, lido[:linhas].pluck(:id))
+    privado_do_dono.carregar(lido[:linhas].pluck(:id))
     to_see = lido[:linhas].filter_map { |linha| item(linha, acoes[linha[:id].to_s]) }
     esperam = Crm::MetaAds::ComentariosIa::Fonte.que_esperam(@account, lido)
     contagens(esperam).merge(status: 'ready', to_see: to_see, hidden: escondidas_pela_ia(lido[:escondidas], acoes),
@@ -309,7 +309,8 @@ class Crm::MetaAds::ComentariosIa::Painel # rubocop:disable Metrics/ClassLength 
     return if kind.nil?
 
     comentario(linha).merge(kind: kind, conversation_path: caminho(acoes.values.compact.first),
-                            can_send_private: privado_do_dono.pode?(linha, kind))
+                            can_send_private: privado_do_dono.pode?(linha, kind),
+                            owner_tried_at: privado_do_dono.tentou_em(linha)&.iso8601)
   end
 
   # Por que o comentário está com o dono (`kind`), ou nil quando ele não está.

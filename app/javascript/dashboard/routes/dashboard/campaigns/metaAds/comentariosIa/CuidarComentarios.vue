@@ -10,6 +10,7 @@ import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
 import CuidarLigado from './CuidarLigado.vue';
 import CuidarDono from './CuidarDono.vue';
 import AvisoRedeQueFaltou from './AvisoRedeQueFaltou.vue';
+import PrivadoPrevia from './PrivadoPrevia.vue';
 import {
   FOR_WHOM_LIMIT,
   FRASE_DO_DONO_LIMIT,
@@ -17,7 +18,7 @@ import {
   podeTentarDeNovo,
   useCuidado,
 } from './useCuidado';
-import { porRede } from './redes';
+import { nomeDoAutor, porRede } from './redes';
 import { NO_COMENTARIO, NO_PRIVADO } from './quemResponde';
 import { SO_SEGUIDOR } from './caminhoDoPrivado';
 
@@ -73,7 +74,7 @@ const {
   mandarPrivado,
 } = useCuidado(() => props.target);
 // #2454: "O que eu vi na foto" no passo 1, só com a flag meta_ads_comentarios_ia.
-const { isCloudFeatureEnabled } = useAccount();
+const { isCloudFeatureEnabled, accountScopedRoute } = useAccount();
 const comFoto = computed(() =>
   isCloudFeatureEnabled(FEATURE_FLAGS.META_ADS_COMENTARIOS_IA)
 );
@@ -81,6 +82,9 @@ const comFoto = computed(() =>
 const heading = ref(null);
 const started = ref(null);
 const oldDialog = ref(null);
+const privadoDialog = ref(null);
+// #3489: o comentário que o dono está prestes a chamar no privado (o diálogo mostra a prévia antes de mandar).
+const aChamar = ref(null);
 const changing = ref(false);
 
 const on = computed(() => ['on', 'paused'].includes(painel.value?.care));
@@ -235,6 +239,21 @@ const startOld = async () => {
   started.value = 'queued';
   focusHeading();
 };
+
+// #3489: "Chamar no privado" abre a prévia do que a pessoa vai receber; só "Mandar agora" pede o envio.
+const itemAChamar = computed(() =>
+  painel.value?.to_see?.find(item => item.id === aChamar.value)
+);
+const pedirPrivado = id => {
+  aChamar.value = id;
+  privadoDialog.value?.open();
+};
+const confirmarPrivado = () => {
+  privadoDialog.value?.close();
+  mandarPrivado(aChamar.value);
+};
+// A conexão com a Meta venceu: o botão "Conectar" leva a conectar de novo (a mesma tela do primeiro passo).
+const conectar = () => router.push(accountScopedRoute('settings_inbox_new'));
 
 const pause = async () => {
   started.value = null;
@@ -427,7 +446,8 @@ const textoDosAntigos = computed(() =>
         @resume="resume"
         @reply="emit('reply')"
         @read-old="oldDialog?.open()"
-        @send-private="mandarPrivado"
+        @send-private="pedirPrivado"
+        @connect="conectar"
         @inbox="openInbox"
         @change="change"
       />
@@ -517,6 +537,39 @@ const textoDosAntigos = computed(() =>
             :label="$t(`${KEY}.DONO.OLD_DIALOG.BACK`)"
             class="!min-h-11 w-full !rounded-xl"
             @click="oldDialog?.close()"
+          />
+        </div>
+      </template>
+    </Dialog>
+
+    <Dialog
+      v-if="painel && on"
+      ref="privadoDialog"
+      :title="
+        $t(`${KEY}.ON.SEND_PRIVATE.DIALOG.TITLE`, {
+          nome: itemAChamar ? nomeDoAutor(itemAChamar) : '',
+        })
+      "
+    >
+      <PrivadoPrevia :data="painel" />
+      <!-- Rodapé próprio: no celular, "Mandar agora" cabe inteiro em cima, e "Agora não" fica embaixo. -->
+      <template #footer>
+        <div class="flex w-full flex-col gap-3 sm:flex-row-reverse">
+          <Button
+            type="button"
+            data-ia-private-confirm
+            :label="$t(`${KEY}.ON.SEND_PRIVATE.DIALOG.CONFIRM`)"
+            class="!min-h-11 w-full !rounded-xl"
+            @click="confirmarPrivado"
+          />
+          <Button
+            type="button"
+            variant="faded"
+            color="slate"
+            data-ia-private-back
+            :label="$t(`${KEY}.ON.SEND_PRIVATE.DIALOG.BACK`)"
+            class="!min-h-11 w-full !rounded-xl"
+            @click="privadoDialog?.close()"
           />
         </div>
       </template>
