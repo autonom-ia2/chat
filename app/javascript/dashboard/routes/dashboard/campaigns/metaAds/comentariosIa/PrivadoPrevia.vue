@@ -42,11 +42,6 @@ const caixa = computed(
 
 <template>
   <div data-ia-private-preview class="flex flex-col gap-4">
-    <!-- A barrinha de arrastar do celular: só enfeita; fechar é "Voltar". -->
-    <span
-      class="mx-auto -mb-2 h-1 w-10 rounded-full bg-n-slate-6 sm:hidden"
-      aria-hidden="true"
-    />
     <h3
       data-ia-private-title
       class="m-0 text-base font-medium leading-6 text-n-slate-12"
@@ -87,6 +82,13 @@ const caixa = computed(
           cheio
         />
       </div>
+      <p
+        v-if="data.writes"
+        data-ia-private-may-change
+        class="m-0 text-sm text-n-slate-11"
+      >
+        {{ $t(`${KEY}.MAY_CHANGE`) }}
+      </p>
     </div>
     <p
       v-if="frase"
@@ -94,9 +96,6 @@ const caixa = computed(
       class="m-0 text-sm leading-5 text-n-slate-12"
     >
       {{ $t(`${KEY}.IN_COMMENT`, { frase }) }}
-    </p>
-    <p v-if="data.writes" class="m-0 text-xs text-n-slate-11">
-      {{ $t(`${KEY}.MAY_CHANGE`) }}
     </p>
     <p class="m-0 text-sm text-n-slate-11">
       {{ $t(`${KEY}.NO_UNDO`) }}

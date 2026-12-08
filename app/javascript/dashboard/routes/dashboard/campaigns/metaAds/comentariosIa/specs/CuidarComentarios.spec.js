@@ -5,6 +5,7 @@ import ptBR from 'dashboard/i18n/locale/pt_BR/metaAdsComentariosIa.json';
 import ComentariosIaAPI from 'dashboard/api/comentariosIa';
 import { useAlert } from 'dashboard/composables';
 import CuidarComentarios from '../CuidarComentarios.vue';
+import CuidarLigado from '../CuidarLigado.vue';
 import { ESPERA_DO_PRIVADO } from '../useCuidado';
 import { painelDoCuidado, rede } from './painelDoCuidado';
 
@@ -308,7 +309,7 @@ describe('CuidarComentarios (#2212)', () => {
       expect(ComentariosIaAPI.mandarPrivado).not.toHaveBeenCalled();
       const previa = wrapper.find('[data-ia-private-preview]');
       expect(previa.find('[data-ia-private-title]').text()).toBe(
-        'Mandar a mensagem para @rany?'
+        'Chamar @rany no privado?'
       );
       expect(previa.text()).toContain('@rany comentou: “Music”');
       expect(previa.text()).toContain('No privado, chega assim:');
@@ -324,9 +325,21 @@ describe('CuidarComentarios (#2212)', () => {
       expect(previa.find('[data-ia-private-phrase]').text()).toBe(
         'No comentário, aparece: “Te mandei no privado!”.'
       );
-      expect(previa.text()).toContain(
-        'O texto pode mudar um pouco para combinar com o comentário.'
+      const troca = previa.find('[data-ia-private-may-change]');
+      expect(troca.text()).toBe(
+        'O agente pode trocar algumas palavras da mensagem para combinar com o que a pessoa escreveu.'
       );
+      expect(troca.classes()).toContain('text-sm');
+      // O aviso fica logo abaixo da moldura da mensagem, antes da frase do comentário.
+      const html = previa.html();
+      expect(html.indexOf('data-ia-private-frame')).toBeLessThan(
+        html.indexOf('data-ia-private-may-change')
+      );
+      expect(html.indexOf('data-ia-private-may-change')).toBeLessThan(
+        html.indexOf('data-ia-private-phrase')
+      );
+      // Sem a barrinha de arrastar do celular.
+      expect(previa.find('.h-1.w-10').exists()).toBe(false);
       expect(previa.text()).toContain('Depois de mandado, não dá para apagar.');
       expect(wrapper.find('[data-ia-private-confirm]').text()).toBe('Mandar');
       expect(wrapper.find('[data-ia-private-back]').text()).toBe('Voltar');
@@ -362,7 +375,7 @@ describe('CuidarComentarios (#2212)', () => {
       await wrapper.find('[data-ia-send-private]').trigger('click');
 
       expect(wrapper.find('[data-ia-private-title]').text()).toBe(
-        'Mandar “catalogo.pdf” para @rany?'
+        'Chamar @rany no privado com “catalogo.pdf”?'
       );
       expect(wrapper.find('[data-ia-private-frame]').text()).toContain(
         'Loja no Instagram'
@@ -385,7 +398,7 @@ describe('CuidarComentarios (#2212)', () => {
       await wrapper.find('[data-ia-send-private]').trigger('click');
 
       expect(wrapper.find('[data-ia-private-preview]').text()).not.toContain(
-        'pode mudar um pouco'
+        'trocar algumas palavras'
       );
     });
 
@@ -409,7 +422,7 @@ describe('CuidarComentarios (#2212)', () => {
       const linhas = wrapper.findAll('[data-ia-to-see-row]');
 
       expect(linhas[0].find('[data-ia-reason]').text()).toBe(
-        'Comentou e eu não cheguei a ler. Por isso não mandei nada. Se quiser, chame no privado.'
+        'Comentou e eu não cheguei a ler, então não mandei nada. Se quiser, toque em “Chamar no privado”.'
       );
       expect(linhas[1].find('[data-ia-reason]').text()).toContain(
         'Responda você, se quiser.'
@@ -431,8 +444,16 @@ describe('CuidarComentarios (#2212)', () => {
       expect(acoes.className).toContain('flex-row');
       expect(acoes.className).toContain('flex-wrap');
       expect(acoes.className).not.toContain('sm:w-');
-      expect(linha.find('[data-ia-send-private]').classes()).toContain(
-        'whitespace-nowrap'
+      expect(linha.find('[data-ia-send-private]').classes()).toEqual(
+        expect.arrayContaining(['whitespace-nowrap', 'w-full', 'sm:w-auto'])
+      );
+      // No celular o cartão não é um quadro dentro de outro quadro: sem moldura própria, com linha entre os cartões.
+      expect(linha.classes()).toEqual(
+        expect.arrayContaining([
+          'max-sm:ring-0',
+          'max-sm:px-0',
+          'max-sm:border-b',
+        ])
       );
       // Ordem: autor, balão, motivo, ações.
       const html = linha.html();
@@ -613,11 +634,19 @@ describe('CuidarComentarios (#2212)', () => {
 
       const aviso = wrapper.find('[data-ia-private-connection]');
       expect(aviso.text()).toContain(
-        'O Instagram desconectou. Conecte de novo para eu mandar as mensagens.'
+        'A mensagem para @rany não foi: o Instagram desconectou. Conecte de novo e eu mando.'
       );
       expect(aviso.text()).toContain(
-        'Depois, toque de novo em “Chamar no privado”.'
+        'Depois, volte aqui e toque em “Chamar no privado”.'
       );
+      // Enquanto a conexão está vencida, o motivo do cartão não manda tocar num botão que não está lá.
+      const motivos = wrapper
+        .findAll('[data-ia-reason]')
+        .map(motivo => motivo.text());
+      expect(motivos[0]).toBe(
+        'Comentou e eu não cheguei a ler, então não mandei nada. Depois de conectar, você pode chamar no privado.'
+      );
+      expect(motivos.join(' ')).not.toContain('toque em “Chamar no privado”');
       expect(aviso.classes()).toContain('bg-n-amber-2');
       expect(aviso.text()).not.toContain('Meta');
       expect(wrapper.findAll('[data-ia-private-connection]')).toHaveLength(1);
@@ -643,7 +672,41 @@ describe('CuidarComentarios (#2212)', () => {
       await chamar(wrapper);
 
       expect(wrapper.find('[data-ia-private-connection]').text()).toContain(
-        'A permissão do Instagram foi retirada. Conecte de novo e aceite tudo.'
+        'A mensagem para @rany não foi: o Instagram tirou uma permissão. Conecte de novo e aceite tudo.'
+      );
+    });
+
+    it('vários pedidos recusados pela conexão: o aviso conta quantas pessoas ficaram sem a mensagem', () => {
+      const estado = autor => ({
+        fase: 'recusou',
+        erro: 'needs_login',
+        autor,
+        network: 'instagram',
+      });
+      const wrapper = mount(CuidarLigado, {
+        props: {
+          data: painel({
+            care: 'on',
+            to_see: [esperando(), esperando({ id: 'c-2', author: 'ana' })],
+          }),
+          canManage: true,
+          privados: { 'c-1': estado('rany'), 'c-2': estado('ana') },
+        },
+        global: {
+          plugins: [
+            createI18n({
+              legacy: false,
+              locale: 'pt_BR',
+              messages: { pt_BR: ptBR },
+            }),
+          ],
+          stubs: { 'router-link': { template: '<a><slot /></a>' } },
+        },
+      });
+      montadas.push(wrapper);
+
+      expect(wrapper.find('[data-ia-private-connection]').text()).toContain(
+        'As mensagens para 2 pessoas não foram: o Instagram desconectou. Conecte de novo e eu mando.'
       );
     });
 

@@ -168,14 +168,18 @@ const CONEXAO = ['needs_login', 'needs_permission', 'not_connected'];
 const SEM_BOTAO = ['meta_recusou'];
 const { podeConectarCanal } = usePermissoesDaJornada();
 const privadoDe = item => props.privados[item.id];
+// O aviso fala de quem ficou sem a mensagem: só de quem pediu e a conexão recusou, pelo nome (um) ou pela conta (vários).
 const conexao = computed(() => {
-  const achado = Object.values(props.privados).find(estado =>
+  const falhas = Object.values(props.privados).filter(estado =>
     CONEXAO.includes(estado.erro)
   );
-  if (!achado) return null;
+  if (!falhas.length) return null;
+  const [achado] = falhas;
   return {
     rede: NOMES[achado.network],
     chave: achado.erro === 'needs_permission' ? 'PERMISSION' : 'LOGIN',
+    count: falhas.length,
+    nome: nomeDoAutor({ author: achado.autor, network: achado.network }),
   };
 });
 const comBotao = item => props.canManage && item.can_send_private;
@@ -269,7 +273,7 @@ const textoDoMotivo = item => {
   if (noComentario.value && COM_RESPOSTA[item.kind])
     return `${KEY}.KIND.${COM_RESPOSTA[item.kind]}`;
   if (comBotao(item) && COM_PRIVADO.includes(item.kind))
-    return `${KEY}.KIND_PRIVADO.${item.kind}`;
+    return `${KEY}.${conexao.value ? 'KIND_PRIVADO_SEM_CONEXAO' : 'KIND_PRIVADO'}.${item.kind}`;
   return `${KEY}.KIND.${item.kind}`;
 };
 const hidden = computed(() =>
@@ -555,9 +559,11 @@ const startedText = computed(() => {
             aria-hidden="true"
           />
           {{
-            $t(`${KEY}.SEND_PRIVATE.CONNECT.${conexao.chave}`, {
-              rede: conexao.rede,
-            })
+            $t(
+              `${KEY}.SEND_PRIVATE.CONNECT.${conexao.chave}`,
+              { rede: conexao.rede, nome: conexao.nome, count: conexao.count },
+              conexao.count
+            )
           }}
           {{
             podeConectarCanal
@@ -593,12 +599,12 @@ const startedText = computed(() => {
     <p v-if="!group.items.length" class="m-0 text-sm text-n-slate-11">
       {{ $t(`${KEY}.TO_SEE_EMPTY`) }}
     </p>
-    <ul v-else class="m-0 flex list-none flex-col gap-3 p-0">
+    <ul v-else class="m-0 flex list-none flex-col p-0 sm:gap-3">
       <li
         v-for="item in group.items"
         :key="item.id"
         :data-ia-to-see-row="item.kind"
-        class="flex flex-col gap-3 rounded-xl p-4 ring-1 ring-inset ring-n-weak"
+        class="flex flex-col gap-3 rounded-xl p-4 ring-1 ring-inset ring-n-weak max-sm:rounded-none max-sm:border-0 max-sm:border-b max-sm:border-solid max-sm:border-n-weak max-sm:px-0 max-sm:ring-0 max-sm:last:border-b-0"
       >
         <p
           class="m-0 flex flex-wrap gap-x-1.5 text-sm font-medium text-n-slate-11"
@@ -679,7 +685,7 @@ const startedText = computed(() => {
             :aria-label="$t(`${KEY}.SEND_PRIVATE.ARIA`, { nome: handle(item) })"
             :is-loading="privadoDe(item)?.fase === 'enviando'"
             :disabled="privadoDe(item)?.fase === 'enviando'"
-            class="!min-h-11 whitespace-nowrap !rounded-xl"
+            class="!min-h-11 w-full whitespace-nowrap !rounded-xl sm:w-auto"
             @click="emit('send-private', item.id)"
           />
           <Button

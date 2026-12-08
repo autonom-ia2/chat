@@ -99,13 +99,22 @@
         "older_comment": "Older than 7 days: I no longer reply. Reply in the comment if you want."
       },
       "KIND_PRIVADO": {
-        "skipped": "The word isn’t the one you agreed on. That’s why I didn’t send. If it’s the same request, send it yourself.",
-        "unread": "Commented and I never got to read it. That’s why I sent nothing. If you want, message in private.",
-        "not_caught": "Commented and I didn’t see it in time. That’s why I sent nothing. If you want, message in private.",
-        "no_private": "Asked a question. I left it to you to choose: message in private or reply on the comment.",
-        "kept": "Asked a question I couldn’t answer. That’s why I left it to you: message in private or reply on the comment.",
-        "waiting": "Commented before the care was turned on. That’s why I sent nothing. If you want, message in private.",
-        "failed": "I tried to send in private and it didn’t work. Try again, or reply on the comment."
+        "skipped": "It didn’t look like a request, so I didn’t send. If the person wanted it, tap “Message in private”.",
+        "unread": "Commented and I never got to read it, so I sent nothing. If you want, tap “Message in private”.",
+        "not_caught": "Commented and I didn’t see it in time, so I sent nothing. If you want, tap “Message in private”.",
+        "no_private": "Asked a question and I left it to you. Tap “Message in private” or reply on the comment.",
+        "kept": "Asked a question I couldn’t answer, so I left it to you. Tap “Message in private” or reply on the comment.",
+        "waiting": "Commented before the care was turned on, so I sent nothing. If you want, tap “Message in private”.",
+        "failed": "I tried to send in private and it didn’t work. Tap “Message in private” to try again, or reply on the comment."
+      },
+      "KIND_PRIVADO_SEM_CONEXAO": {
+        "skipped": "It didn’t look like a request, so I didn’t send. Once you connect, you can message in private.",
+        "unread": "Commented and I never got to read it, so I sent nothing. Once you connect, you can message in private.",
+        "not_caught": "Commented and I didn’t see it in time, so I sent nothing. Once you connect, you can message in private.",
+        "no_private": "Asked a question and I left it to you. Once you connect, you can message in private or reply on the comment.",
+        "kept": "Asked a question I couldn’t answer, so I left it to you. Once you connect, you can message in private or reply on the comment.",
+        "waiting": "Commented before the care was turned on, so I sent nothing. Once you connect, you can message in private.",
+        "failed": "I tried to send in private and it didn’t work. Once you connect, you can try again or reply on the comment."
       },
       "OPEN_INBOX": "Open in inbox",
       "SEE_ON_POST": "See it on the post",
@@ -131,13 +140,13 @@
         "GONE": "This comment no longer needs you: it was already answered or deleted.",
         "NONE": "You can’t message in private here: reply on the comment.",
         "DIALOG": {
-          "TITLE": "Send the message to {nome}?",
-          "TITLE_FILE": "Send “{material}” to {nome}?",
+          "TITLE": "Message {nome} in private?",
+          "TITLE_FILE": "Message {nome} in private with “{material}”?",
           "COMMENTED": "{nome} commented: “{comentario}”",
           "ARRIVES": "In private, it arrives like this:",
           "CHANNEL": "{rede} · message",
           "IN_COMMENT": "On the comment, it shows: “{frase}”.",
-          "MAY_CHANGE": "The text may change a little to fit the comment.",
+          "MAY_CHANGE": "The agent may change a few words of the message to fit what the person wrote.",
           "NO_UNDO": "Once sent, it can’t be deleted.",
           "CONFIRM": "Send",
           "BACK": "Back"
@@ -162,9 +171,9 @@
           "rede": "I couldn’t send the request. Check your connection and tap “Try again”."
         },
         "CONNECT": {
-          "LOGIN": "{rede} disconnected. Connect again so I can send the messages.",
-          "PERMISSION": "The {rede} permission was removed. Connect again and accept everything.",
-          "AFTER": "Then tap “Message in private” again.",
+          "LOGIN": "The message to {nome} didn’t go: {rede} disconnected. Connect again and I’ll send it. | The messages to {count} people didn’t go: {rede} disconnected. Connect again and I’ll send them.",
+          "PERMISSION": "The message to {nome} didn’t go: {rede} removed a permission. Connect again and accept everything. | The messages to {count} people didn’t go: {rede} removed a permission. Connect again and accept everything.",
+          "AFTER": "Then come back here and tap “Message in private”.",
           "BUTTON": "Connect {rede}"
         },
         "TOAST": "Done. {nome} got the private message."

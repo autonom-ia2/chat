@@ -99,13 +99,22 @@
         "older_comment": "Mais de 7 dias: não respondo mais. Responda no comentário, se quiser."
       },
       "KIND_PRIVADO": {
-        "skipped": "A palavra não é a que você combinou. Por isso não mandei. Se for o mesmo pedido, mande você.",
-        "unread": "Comentou e eu não cheguei a ler. Por isso não mandei nada. Se quiser, chame no privado.",
-        "not_caught": "Comentou e eu não vi a tempo. Por isso não mandei nada. Se quiser, chame no privado.",
-        "no_private": "Fez uma pergunta. Deixei com você escolher: chame no privado ou responda no comentário.",
-        "kept": "Fez uma pergunta que eu não soube responder. Por isso deixei com você: chame no privado ou responda no comentário.",
-        "waiting": "Comentou antes de o cuidado ser ligado. Por isso não mandei nada. Se quiser, chame no privado.",
-        "failed": "Tentei mandar no privado e não deu. Tente de novo, ou responda no comentário."
+        "skipped": "Não parecia um pedido, então não mandei. Se a pessoa queria, toque em “Chamar no privado”.",
+        "unread": "Comentou e eu não cheguei a ler, então não mandei nada. Se quiser, toque em “Chamar no privado”.",
+        "not_caught": "Comentou e eu não vi a tempo, então não mandei nada. Se quiser, toque em “Chamar no privado”.",
+        "no_private": "Fez uma pergunta e deixei com você. Toque em “Chamar no privado” ou responda no comentário.",
+        "kept": "Fez uma pergunta que eu não soube responder, então deixei com você. Toque em “Chamar no privado” ou responda no comentário.",
+        "waiting": "Comentou antes de o cuidado ser ligado, então não mandei nada. Se quiser, toque em “Chamar no privado”.",
+        "failed": "Tentei mandar no privado e não deu. Toque em “Chamar no privado” para tentar de novo, ou responda no comentário."
+      },
+      "KIND_PRIVADO_SEM_CONEXAO": {
+        "skipped": "Não parecia um pedido, então não mandei. Depois de conectar, você pode chamar no privado.",
+        "unread": "Comentou e eu não cheguei a ler, então não mandei nada. Depois de conectar, você pode chamar no privado.",
+        "not_caught": "Comentou e eu não vi a tempo, então não mandei nada. Depois de conectar, você pode chamar no privado.",
+        "no_private": "Fez uma pergunta e deixei com você. Depois de conectar, você pode chamar no privado ou responder no comentário.",
+        "kept": "Fez uma pergunta que eu não soube responder, então deixei com você. Depois de conectar, você pode chamar no privado ou responder no comentário.",
+        "waiting": "Comentou antes de o cuidado ser ligado, então não mandei nada. Depois de conectar, você pode chamar no privado.",
+        "failed": "Tentei mandar no privado e não deu. Depois de conectar, você pode tentar de novo ou responder no comentário."
       },
       "OPEN_INBOX": "Abrir na caixa",
       "SEE_ON_POST": "Ver no post",
@@ -131,13 +140,13 @@
         "GONE": "Esse comentário não precisa mais de você: já foi respondido ou apagado.",
         "NONE": "Aqui não dá para chamar no privado: responda no comentário.",
         "DIALOG": {
-          "TITLE": "Mandar a mensagem para {nome}?",
-          "TITLE_FILE": "Mandar “{material}” para {nome}?",
+          "TITLE": "Chamar {nome} no privado?",
+          "TITLE_FILE": "Chamar {nome} no privado com “{material}”?",
           "COMMENTED": "{nome} comentou: “{comentario}”",
           "ARRIVES": "No privado, chega assim:",
           "CHANNEL": "{rede} · mensagem",
           "IN_COMMENT": "No comentário, aparece: “{frase}”.",
-          "MAY_CHANGE": "O texto pode mudar um pouco para combinar com o comentário.",
+          "MAY_CHANGE": "O agente pode trocar algumas palavras da mensagem para combinar com o que a pessoa escreveu.",
           "NO_UNDO": "Depois de mandado, não dá para apagar.",
           "CONFIRM": "Mandar",
           "BACK": "Voltar"
@@ -162,9 +171,9 @@
           "rede": "Não consegui pedir agora. Confira a internet e toque em “Tentar de novo”."
         },
         "CONNECT": {
-          "LOGIN": "O {rede} desconectou. Conecte de novo para eu mandar as mensagens.",
-          "PERMISSION": "A permissão do {rede} foi retirada. Conecte de novo e aceite tudo.",
-          "AFTER": "Depois, toque de novo em “Chamar no privado”.",
+          "LOGIN": "A mensagem para {nome} não foi: o {rede} desconectou. Conecte de novo e eu mando. | As mensagens para {count} pessoas não foram: o {rede} desconectou. Conecte de novo e eu mando.",
+          "PERMISSION": "A mensagem para {nome} não foi: o {rede} tirou uma permissão. Conecte de novo e aceite tudo. | As mensagens para {count} pessoas não foram: o {rede} tirou uma permissão. Conecte de novo e aceite tudo.",
+          "AFTER": "Depois, volte aqui e toque em “Chamar no privado”.",
           "BUTTON": "Conectar o {rede}"
         },
         "TOAST": "Pronto. {nome} recebeu no privado."
