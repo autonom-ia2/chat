@@ -114,12 +114,12 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Painel do
         .with(satisfy { |dados| dados.keys.none? { |chave| %w[text from_name].include?(chave) } }, care.id)
     end
 
-    it 'o segundo toque no mesmo comentário (outra aba, outra pessoa) recebe already_sent e não enfileira de novo' do
+    it 'o segundo toque no mesmo comentário (outra aba, outra pessoa) recebe in_progress e não enfileira de novo' do
       memoria = ActiveSupport::Cache::MemoryStore.new
       allow(Rails).to receive(:cache).and_return(memoria)
 
       painel.mandar_privado!('2')
-      expect { painel.mandar_privado!('2') }.to raise_error(described_class::Error, 'already_sent')
+      expect { painel.mandar_privado!('2') }.to raise_error(described_class::Error, 'in_progress')
 
       expect(Crm::MetaAds::ComentariosIa::MandarPrivadoJob).to have_received(:perform_later).once
     end

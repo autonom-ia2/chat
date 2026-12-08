@@ -97,7 +97,7 @@ const caixa = computed(
     >
       {{
         $t(
-          `${KEY}.${props.data.phrases.length > 1 ? 'IN_COMMENT_MANY' : 'IN_COMMENT'}`,
+          `${KEY}.${props.data.writes || props.data.phrases.length > 1 ? 'IN_COMMENT_MANY' : 'IN_COMMENT'}`,
           { frase }
         )
       }}

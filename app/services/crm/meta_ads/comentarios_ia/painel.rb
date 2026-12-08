@@ -42,8 +42,6 @@ class Crm::MetaAds::ComentariosIa::Painel # rubocop:disable Metrics/ClassLength 
 
   # Quanto o comentário espera na fila da IA antes de vir para o dono, no "Esperando você" (#2519).
   ESPERA_DA_IA = 10.minutes
-  # #3489: o privado do dono pedido há menos que isto não se pede de novo (a tela espera um pouco mais, e depois deixa tentar).
-  TRAVA_DO_PRIVADO = 90.seconds
 
   CARE_ID = Arel.sql("conversations.additional_attributes -> 'meta_ads_comment' ->> 'care_id'")
   SEM_RESULTADO = { sent: 0, replied: 0, public: 0 }.freeze
@@ -251,10 +249,10 @@ class Crm::MetaAds::ComentariosIa::Painel # rubocop:disable Metrics/ClassLength 
     raise Error, recusa if recusa
   end
 
-  # Dois toques (outra aba, outra pessoa da equipe) não põem dois envios na fila: o primeiro leva a trava, o segundo recebe
-  # `already_sent`. A trava vale um pouco mais que as tentativas do job com a Meta fora do ar passam sem acabar.
+  # Dois toques no mesmo comentário não põem dois envios na fila (TravaDoPrivado): o segundo recebe `in_progress`, e a tela
+  # o trata como pedido já na fila, não como recusa.
   def travar_o_privado!(linha)
-    raise Error, 'already_sent' unless Rails.cache.write(trava_do_privado(linha), 1, unless_exist: true, expires_in: TRAVA_DO_PRIVADO)
+    raise Error, 'in_progress' unless Crm::MetaAds::ComentariosIa::TravaDoPrivado.tomar?(@account.id, linha[:network], linha[:id])
 
     @travou = true
   end
@@ -262,12 +260,8 @@ class Crm::MetaAds::ComentariosIa::Painel # rubocop:disable Metrics/ClassLength 
   def destravar_o_privado(linha)
     return unless @travou
 
-    Rails.cache.delete(trava_do_privado(linha))
+    Crm::MetaAds::ComentariosIa::TravaDoPrivado.soltar(@account.id, linha[:network], linha[:id])
     @travou = false
-  end
-
-  def trava_do_privado(linha)
-    "comentarios_ia:privado_do_dono:#{@account.id}:#{linha[:network]}:#{linha[:id]}"
   end
 
   # Como o "Ler e mandar" põe o comentário na fila do motor: só ids e valores simples.

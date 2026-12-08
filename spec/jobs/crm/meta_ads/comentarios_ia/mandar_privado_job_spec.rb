@@ -17,14 +17,29 @@ RSpec.describe Crm::MetaAds::ComentariosIa::MandarPrivadoJob do
     expect(servico).to have_received(:call)
   end
 
+  it 'o pedido acabou: solta a trava, e quem pediu pode tocar de novo na hora' do
+    memoria = ActiveSupport::Cache::MemoryStore.new
+    allow(Rails).to receive(:cache).and_return(memoria)
+    allow(Crm::MetaAds::ComentariosIa::CuidarPeloDono).to receive(:new).and_return(servico)
+    Crm::MetaAds::ComentariosIa::TravaDoPrivado.tomar?(1, 'instagram', 'c-1')
+
+    described_class.perform_now(dados, 55)
+
+    expect(Crm::MetaAds::ComentariosIa::TravaDoPrivado.tomar?(1, 'instagram', 'c-1')).to be(true)
+  end
+
   it 'a Meta que não responde: tenta de novo e, esgotado, marca o pedido como acabado e avisa no log, sem o texto' do
     allow(Crm::MetaAds::ComentariosIa::CuidarPeloDono).to receive(:new).and_return(servico)
     allow(servico).to receive(:call).and_raise(Crm::MetaAds::ComentariosIa::Rede::Indisponivel)
     allow(Rails.logger).to receive(:warn)
+    allow(Rails).to receive(:cache).and_return(ActiveSupport::Cache::MemoryStore.new)
     conta = create(:account)
+
+    Crm::MetaAds::ComentariosIa::TravaDoPrivado.tomar?(conta.id, 'instagram', 'c-1')
 
     perform_enqueued_jobs { described_class.perform_later(dados.merge('account_id' => conta.id), 55) }
 
+    expect(Crm::MetaAds::ComentariosIa::TravaDoPrivado.tomar?(conta.id, 'instagram', 'c-1')).to be(true)
     expect(Crm::MetaAdsCommentAction.where(account: conta, comment_id: 'c-1', action: 'owner_private_tried', actor: 'ai')).to exist
     expect(Rails.logger).to have_received(:warn).with(a_string_including('comment=c-1').and(a_string_including('Indisponivel')))
   end

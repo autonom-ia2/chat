@@ -323,7 +323,7 @@ describe('CuidarComentarios (#2212)', () => {
         'Ver catálogo'
       );
       expect(previa.find('[data-ia-private-phrase]').text()).toBe(
-        'No comentário, aparece: “Te mandei no privado!”.'
+        'No comentário, aparece uma resposta como esta: “Te mandei no privado!”.'
       );
       const troca = previa.find('[data-ia-private-may-change]');
       expect(troca.text()).toBe(
@@ -547,7 +547,7 @@ describe('CuidarComentarios (#2212)', () => {
         await flushPromises();
 
         expect(wrapper.find('[data-ia-private-notice="saiu"]').text()).toBe(
-          'Pronto. @rany recebeu a mensagem no privado e a resposta no comentário.'
+          'Pronto. @rany recebeu a mensagem no privado.'
         );
         expect(
           wrapper.find('[data-ia-private-notices]').attributes('role')
@@ -560,7 +560,7 @@ describe('CuidarComentarios (#2212)', () => {
       }
     });
 
-    it('o pedido rodou e a Meta recusou: o motivo real, sem botão para tentar de novo', async () => {
+    it('o pedido rodou e a Meta recusou: o motivo real, e o botão volta como "Tentar de novo" (o servidor decide)', async () => {
       vi.useFakeTimers();
       try {
         ligado([esperando()]);
@@ -578,9 +578,11 @@ describe('CuidarComentarios (#2212)', () => {
         await flushPromises();
 
         expect(wrapper.find('[data-ia-private-status="error"]').text()).toBe(
-          'A Meta não deixou mandar para esta pessoa. Responda no comentário.'
+          'A Meta não deixou mandar agora. Toque em “Tentar de novo” ou responda no comentário.'
         );
-        expect(wrapper.find('[data-ia-send-private]').exists()).toBe(false);
+        expect(wrapper.find('[data-ia-send-private]').text()).toBe(
+          'Tentar de novo'
+        );
       } finally {
         vi.useRealTimers();
       }

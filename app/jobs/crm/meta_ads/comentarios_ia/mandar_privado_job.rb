@@ -14,12 +14,19 @@ class Crm::MetaAds::ComentariosIa::MandarPrivadoJob < ApplicationJob
   retry_on Crm::MetaAds::ComentariosIa::Rede::Indisponivel, wait: 30.seconds, attempts: TENTATIVAS do |job, erro|
     comentario = Crm::MetaAds::ComentariosIa::Comentario.new(**job.arguments.first.symbolize_keys)
     Crm::MetaAds::ComentariosIa::Registro.tentou_pelo_dono!(comentario)
+    soltar_a_trava(comentario)
     Rails.logger.warn("[comentarios_ia] #{erro.class.name} em #{TENTATIVAS} tentativas, privado do dono não saiu: " \
                       "account=#{comentario.account_id} network=#{comentario.network} comment=#{comentario.comment_id}")
+  end
+
+  # O pedido acabou (saiu, foi recusado ou esgotou as tentativas): quem pediu pode tocar de novo na hora.
+  def self.soltar_a_trava(comentario)
+    Crm::MetaAds::ComentariosIa::TravaDoPrivado.soltar(comentario.account_id, comentario.network, comentario.comment_id)
   end
 
   def perform(dados, care_id)
     comentario = Crm::MetaAds::ComentariosIa::Comentario.new(**dados.symbolize_keys)
     Crm::MetaAds::ComentariosIa::CuidarPeloDono.new(comentario, care_id: care_id).call
+    self.class.soltar_a_trava(comentario)
   end
 end

@@ -20,6 +20,7 @@ vi.mock('dashboard/api/comentariosIa', () => ({
 
 const alvo = { kind: 'post', id: '1790', perfil: 'instagram-7' };
 const painel = (extra = {}) => ({
+  status: 'ready',
   network: 'instagram',
   private_available: true,
   care: 'on',
@@ -530,6 +531,41 @@ describe('useCuidado: o privado do agente (#3489)', () => {
       autor: 'rany',
       network: 'instagram',
     });
+  });
+
+  it('leitura que não é completa (Meta fora do ar, uma rede só): o comentário que sumiu não vira "saiu"', async () => {
+    aceito();
+    const cuidado = await montar();
+    await cuidado.mandarPrivado('c-1');
+
+    ComentariosIaAPI.getCuidado.mockResolvedValue({
+      data: painel({ status: 'meta_unavailable', to_see: [] }),
+    });
+    await vi.advanceTimersByTimeAsync(ESPERA_DO_PRIVADO.cada);
+    expect(cuidado.privados.value['c-1'].fase).toBe('na_fila');
+
+    ComentariosIaAPI.getCuidado.mockResolvedValue({
+      data: painel({
+        to_see: [],
+        network_status: { instagram: 'ready', facebook: 'meta_unavailable' },
+      }),
+    });
+    await vi.advanceTimersByTimeAsync(ESPERA_DO_PRIVADO.cada);
+    expect(cuidado.privados.value['c-1'].fase).toBe('na_fila');
+
+    lista([]);
+    await vi.advanceTimersByTimeAsync(ESPERA_DO_PRIVADO.cada);
+    expect(cuidado.privados.value['c-1'].fase).toBe('saiu');
+  });
+
+  it('outro toque já pôs o pedido na fila (in_progress): a tela acompanha, sem mostrar recusa', async () => {
+    ComentariosIaAPI.mandarPrivado.mockRejectedValue(
+      falha(422, { error: 'in_progress' })
+    );
+    const cuidado = await montar();
+
+    expect(await cuidado.mandarPrivado('c-1')).toBe(true);
+    expect(cuidado.privados.value['c-1']).toMatchObject({ fase: 'na_fila' });
   });
 
   it('o job terminou e o comentário continua: o motivo real, pelo desfecho que o servidor gravou', async () => {

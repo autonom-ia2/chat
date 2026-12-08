@@ -162,11 +162,11 @@ const toSee = computed(() => props.data.to_see || []);
 const destaqueDaCaixa = computed(() => on.value && !toSee.value.length);
 // #3489: "Chamar no privado" no comentário que ficou com o dono (o servidor diz onde cabe: `can_send_private`), só para quem
 // pode mudar o cuidado. Enquanto o pedido está na fila, o botão dá lugar ao aviso; recusado, o aviso diz o que fazer e o botão
-// volta (como "Tentar de novo"), menos onde ele não ajuda: a Meta recusou esta pessoa ou o aviso manda mudar o cuidado. Com a conexão vencida, um aviso só no topo
+// volta (como "Tentar de novo"), menos onde ele não ajuda: o aviso manda mudar o cuidado. O resto (a Meta recusou esta pessoa) o servidor decide, em `can_send_private`. Com a conexão vencida, um aviso só no topo
 // do grupo leva a conectar, e nenhum cartão oferece o botão enquanto isso (todos falhariam igual).
 const CONEXAO = ['needs_login', 'needs_permission', 'not_connected'];
 const PONTO = '·';
-const SEM_BOTAO = ['meta_recusou', 'no_private_mode', 'not_on'];
+const SEM_BOTAO = ['no_private_mode', 'not_on'];
 const { podeConectarCanal } = usePermissoesDaJornada();
 const privadoDe = item => props.privados[item.id];
 // O aviso fala de quem ficou sem a mensagem: só de quem pediu e a conexão recusou, pelo nome (um) ou pela conta (vários).

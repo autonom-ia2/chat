@@ -71,6 +71,7 @@ const PRIVADO_RECUSADO = [
   'needs_permission',
   'not_connected',
   'meta_unavailable',
+  'in_progress',
 ];
 export const falhaDoPrivado = error => {
   const resposta = error?.response;
@@ -272,13 +273,23 @@ export function useCuidado(alvo) {
     clearTimeout(relogio);
     relogio = null;
   };
+  // Só a leitura completa decide o que o comentário virou: com a Meta fora do ar o servidor devolve a lista vazia, e no
+  // anúncio das duas redes, só a de uma delas. Comentário que "sumiu" numa leitura assim não saiu nem foi apagado.
+  const leituraCompleta = data =>
+    data?.status === 'ready' &&
+    Object.values(data.network_status || {}).every(
+      status => status === 'ready'
+    );
   const lerSemErro = async () => {
     const deQuem = chaveDo(target());
     try {
       const { data } = await ComentariosIaAPI.getCuidado(target());
-      if (deQuem === chaveDo(target())) painel.value = data;
+      if (deQuem !== chaveDo(target())) return false;
+      painel.value = data;
+      return leituraCompleta(data);
     } catch {
       // A próxima leitura tenta de novo; o Painel na tela continua valendo.
+      return false;
     }
   };
   // O que o comentário mostra depois de o job terminar e ele continuar na lista: a Meta recusou, não deu para confirmar, ou o
@@ -288,7 +299,8 @@ export function useCuidado(alvo) {
     no_permission: 'meta_recusou',
     unsure: 'unsure',
   };
-  const acabou = (id, estado, item) => {
+  const acabou = (id, estado, item, completa) => {
+    if (!item && !completa) return;
     if (!item) {
       guardarPrivado(id, {
         fase: 'saiu',
@@ -310,8 +322,10 @@ export function useCuidado(alvo) {
     relogio = setTimeout(async () => {
       relogio = null;
       if (!naFila().length) return;
-      await lerSemErro();
-      naFila().forEach(id => acabou(id, privados.value[id], itemDe(id)));
+      const completa = await lerSemErro();
+      naFila().forEach(id =>
+        acabou(id, privados.value[id], itemDe(id), completa)
+      );
       if (naFila().length) acompanhar();
     }, ESPERA_DO_PRIVADO.cada);
   };
@@ -321,10 +335,10 @@ export function useCuidado(alvo) {
   const recusado = async (id, estado, codigo) => {
     guardarPrivado(id, { ...estado, fase: 'recusou', erro: codigo });
     if (!DO_COMENTARIO.includes(codigo)) return;
-    await lerSemErro();
+    const completa = await lerSemErro();
     const item = itemDe(id);
-    if (!item) guardarPrivado(id, { fase: 'sumiu' });
-    else if (item.can_send_private) guardarPrivado(id, null);
+    if (!item && completa) guardarPrivado(id, { fase: 'sumiu' });
+    else if (item?.can_send_private) guardarPrivado(id, null);
   };
   const mandarPrivado = async id => {
     if (['enviando', 'na_fila'].includes(privados.value[id]?.fase))
@@ -341,8 +355,12 @@ export function useCuidado(alvo) {
       await ComentariosIaAPI.mandarPrivado(target(), id);
     } catch (error) {
       if (deQuem !== chaveDo(target())) return false;
-      await recusado(id, estado, falhaDoPrivado(error));
-      return false;
+      const codigo = falhaDoPrivado(error);
+      // Outro toque (outra aba, outra pessoa) já pôs este pedido na fila: é o mesmo envio, a tela só o acompanha.
+      if (codigo !== 'in_progress') {
+        await recusado(id, estado, codigo);
+        return false;
+      }
     }
     if (deQuem !== chaveDo(target())) return true;
     guardarPrivado(id, {

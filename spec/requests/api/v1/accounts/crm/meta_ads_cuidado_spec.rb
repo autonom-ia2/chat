@@ -329,7 +329,7 @@ RSpec.describe 'CRM meta_ads_connection: IA cuida dos comentários do anúncio',
     end
 
     # No Instagram a linha `private_reply` marca o comentário e a Fonte o tira da lista (Fonte#espera?, `private_reply` não nulo):
-    # o segundo toque chega depois de ele sumir. O `already_sent` por trava e por privado em andamento no Facebook (a Fonte o mantém na
+    # o segundo toque chega depois de ele sumir. O `in_progress` por trava e o `already_sent` por privado em andamento no Facebook (a Fonte o mantém na
     # lista) é do Painel, no painel_spec.
     it 'Instagram: privado que já saiu ou está saindo tira o comentário da lista: 422 comment_not_found, nada na fila' do
       Crm::MetaAdsCommentAction.record!(account: account, network: 'instagram', comment_id: '101', action: 'private_reply', actor: 'ai')
