@@ -81,6 +81,17 @@ describe Waha::Ligacoes::Atendimento do
       expect(em_curso.reload.status).to eq('in_progress')
     end
 
+    it 'o motor não atendeu a nova (o cliente desistiu): a ligação em curso do atendente não cai' do
+      em_curso = create(:call, account: account, inbox: inbox, conversation: create(:conversation, inbox: inbox, account: account),
+                               provider: :waha, provider_call_id: 'C0', status: 'in_progress', accepted_by_agent: agent,
+                               started_at: 1.minute.ago)
+      allow(motor).to receive(:aceitar).and_raise(Waha::Client::NotFound.new('x', status: 404))
+
+      expect { atendimento.atender }.to raise_error(Voice::CallErrors::CallAlreadyEnded)
+      expect(motor).not_to have_received(:encerrar)
+      expect(em_curso.reload.status).to eq('in_progress')
+    end
+
     it 'duas ligações ao mesmo tempo na mesma caixa, cada uma com um atendente' do
       outra = create(:call, account: account, inbox: inbox, conversation: create(:conversation, inbox: inbox, account: account),
                             provider: :waha, provider_call_id: 'C2', status: 'ringing')

@@ -148,8 +148,9 @@ const tocar = buffer => {
 
 const retomarAudio = () => sessao.contexto?.resume().catch(() => {});
 
-// Abre o áudio da ligação. aoStatus recebe o status do motor ({ status, reason }); aoFechar, o código de
-// fechamento do socket (1000 = a ligação terminou; os outros, ver o motor).
+// Abre o áudio da ligação e só resolve quando o socket abriu (se fechar antes, rejeita com o código). aoStatus
+// recebe o status do motor ({ status, reason }); aoFechar, o código de fechamento depois de aberto (1000 = a ligação
+// terminou; os outros, ver o motor).
 export const conectar = async (
   url,
   { aoStatus, aoFechar, aoTrocarMicrofone }
@@ -176,11 +177,18 @@ export const conectar = async (
     }
     tocar(data);
   };
+  sessao.socket = socket;
+  await new Promise((abriu, naoAbriu) => {
+    socket.onopen = () => abriu();
+    socket.onclose = ({ code }) => {
+      if (sessao.socket === socket) sessao.socket = null;
+      naoAbriu(Object.assign(new Error('audio socket closed'), { code }));
+    };
+  });
   socket.onclose = ({ code }) => {
     if (sessao.socket === socket) sessao.socket = null;
     aoFechar?.(code);
   };
-  sessao.socket = socket;
 };
 
 export const silenciar = silenciado => {

@@ -18,5 +18,7 @@ describe Waha::Ligacoes::TokenDoAudio do
       expect(described_class.configurado?).to be(false)
       expect { described_class.emitir(sessao: 's1', call_id: 'C1') }.to raise_error(described_class::SemSegredo)
     end
+    # O motor exige 32 ou mais: com menos, o áudio fecharia com 4403.
+    with_modified_env(C2Y_CALLS_WS_SECRET: 'x' * 31) { expect(described_class.configurado?).to be(false) }
   end
 end

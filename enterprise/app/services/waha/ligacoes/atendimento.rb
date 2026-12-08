@@ -17,10 +17,6 @@ class Waha::Ligacoes::Atendimento
     # Sem o segredo do áudio, atender deixaria o cliente numa ligação muda: o motor nem é chamado.
     raise Voice::CallErrors::CallFailed, 'Calls audio is off' unless Waha::Ligacoes::TokenDoAudio.configurado?
 
-    # Confere antes de encerrar a outra: tocar em "Atender" numa ligação que um colega já pegou não derruba a dele.
-    @call.reload
-    conferir_se_ainda_toca!
-    encerrar_a_outra_do_atendente
     @call.with_lock do
       conferir_se_ainda_toca!
       chamar_motor { @motor.aceitar(@call.provider_call_id) }
@@ -28,6 +24,8 @@ class Waha::Ligacoes::Atendimento
       assumir_conversa
       @call.broadcast_voice_call_event('accepted', accepted_by_agent_id: @agent.id, accepted_by_agent_name: @agent.available_name)
     end
+    # Só depois que o motor atendeu esta: se ela já tinha acabado ou um colega pegou, a ligação em curso não cai.
+    encerrar_a_outra_do_atendente
     Waha::Ligacoes::LinhaDaConversa.atualizar!(@call.inbox, @call.provider_call_id, 'answered', 'agente' => @agent.available_name)
     endereco_do_audio
   end

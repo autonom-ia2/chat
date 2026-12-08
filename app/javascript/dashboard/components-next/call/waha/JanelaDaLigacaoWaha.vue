@@ -189,7 +189,10 @@ const reconectar = async ligacao => {
         return;
       } catch (erro) {
         // A ligação acabou enquanto voltava: o aviso do servidor diz como.
-        if (erro?.response?.status === 409) {
+        if (
+          erro?.response?.status === 409 ||
+          FECHOU_NO_FIM.includes(erro?.code)
+        ) {
           ligacoes.terminou({
             id: ligacao.id,
             end_reason: 'agent_disconnected',
@@ -289,8 +292,10 @@ const recusar = ligacao => {
 };
 
 const encerrar = ligacao => {
+  // Provisório: se o desligar não chegar ao motor, o aviso do servidor ("caiu") ainda corrige o cartão.
   mudar(ligacao, {
     estado: ESTADOS.ENCERRADA,
+    fimProvisorio: true,
     duracaoFinal: ligacao.inicio
       ? Math.round((Date.now() - ligacao.inicio) / 1000)
       : null,

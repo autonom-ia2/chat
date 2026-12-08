@@ -12,8 +12,11 @@ module Waha::Ligacoes::TokenDoAudio
 
   module_function
 
+  # O motor recusa segredo com menos de 32 caracteres: com um curto, o áudio fecharia e o cliente ficaria mudo.
+  MINIMO = 32
+
   def configurado?
-    segredo.present?
+    segredo.to_s.length >= MINIMO
   end
 
   def emitir(sessao:, call_id:, agora: Time.current)
