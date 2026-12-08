@@ -36,17 +36,24 @@ module Waha::RichNative::Inbound::Call
     return unless data.is_a?(Hash) && data['call_id'].present?
 
     call_id = data['call_id'].to_s
-    is_video = data['is_video'] == true
     line = call_line(message.conversation, call_id)
     state = state_for(line, data)
-    at = line&.content_attributes.to_h.dig(SUMMARY_KEY, 'at').presence || Waha::RichNative::EventTime.iso8601(data['timestamp'])
-    summary = summary(call_id, state, is_video, at)
+    summary = summary(call_id, state, data['is_video'] == true, at_for(line, data))
     return show!(message, summary) if line.nil?
 
-    summary = summary.merge(line.content_attributes.to_h[SUMMARY_KEY].to_h.slice(*PAINEL_KEYS))
-
+    summary = with_painel(summary, line)
     update_line!(line, summary) unless state == 'ringing'
     Waha::RichNative::Inbound.hide!(message, 'call', SUMMARY_KEY => summary)
+  end
+
+  # A hora da linha é a do primeiro evento; sem linha, a do evento que chegou.
+  def at_for(line, data)
+    line&.content_attributes.to_h.dig(SUMMARY_KEY, 'at').presence || Waha::RichNative::EventTime.iso8601(data['timestamp'])
+  end
+
+  # Mantém o que o painel gravou na linha (PAINEL_KEYS) quando o conector a reescreve.
+  def with_painel(summary, line)
+    summary.merge(line.content_attributes.to_h[SUMMARY_KEY].to_h.slice(*PAINEL_KEYS))
   end
 
   def summary(call_id, state, is_video, at)

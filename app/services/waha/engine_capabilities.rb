@@ -61,15 +61,19 @@ module Waha::EngineCapabilities
                                                         open_timeout: OPEN_TIMEOUT, read_timeout: READ_TIMEOUT)
     return refused(engine, response.code) unless response.success?
 
-    types = declared(response.parsed_response)
-    Rails.cache.write(cache_key(engine), types, expires_in: CACHE_TTL)
-    Rails.cache.write(actions_cache_key(engine), declared_actions(response.parsed_response), expires_in: CACHE_TTL)
-    Rails.cache.write(signals_cache_key(engine), declared_signals(response.parsed_response), expires_in: CACHE_TTL)
-    Rails.cache.write(calls_cache_key(engine), declared_calls?(response.parsed_response), expires_in: CACHE_TTL)
-    types
+    remember!(engine, response.parsed_response)
   rescue StandardError => e
     Rails.logger.warn("[waha] engine capabilities unavailable engine=#{engine} #{e.class}")
     nil
+  end
+
+  # Grava por CACHE_TTL o que o motor declarou (tipos, ações, sinais e ligações) e devolve os tipos.
+  def remember!(engine, body)
+    types = declared(body)
+    valores = { cache_key(engine) => types, actions_cache_key(engine) => declared_actions(body),
+                signals_cache_key(engine) => declared_signals(body), calls_cache_key(engine) => declared_calls?(body) }
+    valores.each { |key, value| Rails.cache.write(key, value, expires_in: CACHE_TTL) }
+    types
   end
 
   # 401/403: o motor não aceita a chave do WAHA (todos os motores da lista precisam da mesma). Vai ao rastreador, no
