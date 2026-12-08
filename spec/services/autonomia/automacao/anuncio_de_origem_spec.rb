@@ -85,6 +85,97 @@ RSpec.describe 'Automação livre: anúncio de origem (#3474)', :aggregate_failu
     end
   end
 
+  # O toque do clique para o WhatsApp guarda o id do anúncio (`source_id`) e o título (`headline`), sem `ad_name`. O nome sai
+  # de onde a tela de Anúncios da Meta o lê: o cadastro de anúncios (com conexão) ou o título do clique (sem conexão).
+  describe 'card.anuncio com o toque que não tem o nome gravado' do
+    def so_id(id, quando: '2026-12-05T10:00:00Z', **resto)
+      { 'source' => 'meta_ctwa', 'source_type' => 'ad', 'source_id' => id, 'touched_at' => quando }.merge(resto)
+    end
+
+    def cadastro(id, nome, conta: account)
+      Crm::MetaAdObject.create!(account: conta, meta_object_id: id, object_type: 'ad', name: nome, fetched_at: Time.current)
+    end
+
+    it 'lê o nome do cadastro pelo id do anúncio do clique' do
+      cadastro('120200000000000001', nome_do_carro)
+
+      expect(ler(card_da(conversa_com(so_id('120200000000000001'))))).to eq(nome_do_carro)
+    end
+
+    it 'o cadastro vence o nome gravado no toque (o anúncio renomeado), e o gravado vale sem cadastro' do
+      cadastro('120200000000000001', nome_do_carro)
+
+      expect(ler(card_da(conversa_com(so_id('120200000000000001', 'ad_name' => 'Nome antigo'))))).to eq(nome_do_carro)
+      expect(ler(card_da(conversa_com(so_id('120200000000000002', 'ad_name' => 'Fale com a gente'))))).to eq('Fale com a gente')
+    end
+
+    # O caso de produção: conta sem conexão de anúncios (Anúncios sem login). O cadastro só tem a linha da foto do clique, sem
+    # nome (Crm::MetaAds::ReferralImageJob), e a tela mostra o título do clique.
+    it 'na conta sem conexão de anúncios, vale o título do clique, como na tela de Anúncios' do
+      Crm::MetaAdObject.create!(account: account, meta_object_id: '120200000000000003', object_type: 'ad')
+      carro = so_id('120200000000000003', 'headline' => nome_do_carro)
+
+      expect(ler(card_da(conversa_com(carro)))).to eq(nome_do_carro)
+      expect(ler(card_da(conversa_com(so_id('120200000000000004'))))).to be_nil
+      expect(Autonomia::Automacao::NomesDeAnuncio.da_conta(account)).to eq([nome_do_carro])
+    end
+
+    it 'sem cadastro, cada clique fica com o próprio nome, e a lista oferece os dois: cada um acha o seu card' do
+      so_titulo = conversa_com(so_id('120200000000000006', 'headline' => 'Seguro auto: cote agora'))
+      gravado = conversa_com(so_id('120200000000000006', quando: '2026-12-01T10:00:00Z').merge('ad_name' => nome_do_carro))
+
+      expect(ler(card_da(so_titulo))).to eq('Seguro auto: cote agora')
+      expect(ler(card_da(gravado))).to eq(nome_do_carro)
+      expect(Autonomia::Automacao::NomesDeAnuncio.da_conta(account)).to eq([nome_do_carro, 'Seguro auto: cote agora'])
+    end
+
+    it 'não lê o cadastro de outra conta' do
+      cadastro('120200000000000001', nome_do_carro, conta: create(:account))
+
+      expect(ler(card_da(conversa_com(so_id('120200000000000001'))))).to be_nil
+    end
+
+    it 'vale o clique mais recente, cada um com o nome do seu anúncio' do
+      cadastro('120200000000000001', 'Seguro de caminhão sem complicação')
+      cadastro('120200000000000002', nome_do_carro)
+      conversa = conversa_com(so_id('120200000000000001', quando: '2026-12-01T10:00:00Z'),
+                              so_id('120200000000000002', quando: '2026-12-04T10:00:00Z'))
+
+      expect(ler(card_da(conversa))).to eq(nome_do_carro)
+    end
+
+    it 'o clique que não é anúncio não ganha nome do cadastro' do
+      cadastro('120200000000000001', nome_do_carro)
+      organico = { 'source' => 'meta_organic', 'source_id' => '120200000000000001', 'touched_at' => '2026-12-05T10:00:00Z' }
+
+      expect(ler(card_da(conversa_com(organico)))).to be_nil
+    end
+
+    it '"contém auto" casa com o clique do anúncio de automóvel e não com o de caminhão, pelo cadastro ou pelo título' do
+      cadastro('120200000000000001', nome_do_carro)
+      filtro = { 'campo' => { '$valor' => 'card.anuncio' }, 'op' => 'contem', 'valor' => 'auto' }
+      condicao = ->(conversa) { Autonomia::Automacao::Condicao.new(filtro, Autonomia::Automacao::Valores.new(alvo: conversa, quem: admin)) }
+      carro = conversa_com(so_id('120200000000000001'))
+      carro_pelo_titulo = conversa_com(so_id('120200000000000005', 'headline' => 'Seguro auto: cote agora'))
+      caminhao = conversa_com(so_id('120200000000000002', 'headline' => 'Seguro de caminhão sem complicação'))
+      [carro, carro_pelo_titulo, caminhao].each { |conversa| card_da(conversa) }
+
+      expect(condicao.call(carro)).to be_verdadeira
+      expect(condicao.call(carro_pelo_titulo)).to be_verdadeira
+      expect(condicao.call(caminhao)).not_to be_verdadeira
+    end
+
+    it 'a lista do editor traz o nome do cadastro, sem repetir, e deixa de fora o que não é anúncio' do
+      cadastro('120200000000000001', nome_do_carro)
+      cadastro('120200000000000009', 'Publicação que não é anúncio')
+      conversa_com(so_id('120200000000000001'), so_id('120200000000000001', quando: '2026-12-06T10:00:00Z'))
+      conversa_com(so_id('120200000000000001', 'ad_name' => 'Nome antigo'))
+      conversa_com({ 'source' => 'meta_organic', 'source_id' => '120200000000000009', 'touched_at' => '2026-12-05T10:00:00Z' })
+
+      expect(Autonomia::Automacao::NomesDeAnuncio.da_conta(account)).to eq([nome_do_carro])
+    end
+  end
+
   describe 'a automação "fora do horário, só para quem veio do anúncio de auto"' do
     let(:filtros) do
       [{ 'campo' => { '$valor' => 'conversa.no_horario' }, 'op' => 'igual', 'valor' => false },
