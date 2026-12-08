@@ -230,17 +230,36 @@ class Autonomia::Automacao::Valores
   # permissões a receita lê (quem ligou a automação; no ensaio, quem pede). `nil` explícito: o valor protegido lê
   # vazio. Obrigatório, sem padrão: quem cria o Valores diz quem é, e o esquecimento quebra o spec em vez de ler vazio.
   # `espera`: a janela (Range de instantes) do "esperar até" que está conferindo a condição.
+  # `bloqueados`: os valores protegidos que `quem` não pode ler, lidos nesta execução. A condição que lê um deles é falsa em
+  # qualquer operador (Condicao): vazio não é "nenhum anúncio", é "não posso ver", e "diferente" ou "não contém" não podem
+  # passar por isso.
+  attr_reader :bloqueados
+
   def initialize(alvo:, quem:, mensagem: nil, espera: nil)
     @contexto = alvo.is_a?(::Autonomia::Automacao::Contexto) ? alvo : ::Autonomia::Automacao::Contexto.de(alvo)
     @mensagem = mensagem
     @quem = quem
     @espera = espera
     @vazios = []
+    @bloqueados = []
   end
 
   # Por que o link da agenda lido ficou vazio (`por` do LinkDaAgenda), para o passo pular com o motivo próprio. Só
   # quando ele é o único valor vazio lido: com outro vazio junto, o motivo é o geral (`faltou_valor`).
   def falta_da_agenda = (@por_da_agenda if @vazios.any? && @vazios.all? { |caminho| AGENDA.key?(caminho) || PAGINA.caminho?(caminho) })
+
+  # O caminho foi lido sem permissão? (o da origem da filha, G65, é o da origem.)
+  def bloqueado?(caminho)
+    return origem&.bloqueado?(self.class.caminho_da_origem(caminho)) || false if self.class.da_origem?(caminho)
+
+    @bloqueados.include?(caminho.to_s)
+  end
+
+  # O motivo do histórico (`autonomia.automacao.motivos`) quando uma leitura foi bloqueada; nil quando não houve.
+  def motivo_sem_acesso
+    caminho = @bloqueados.first || origem&.bloqueados&.first
+    "sem_ver_#{SEM_PERMISSAO.fetch(caminho)}" if caminho
+  end
 
   def ler(caminho)
     valor = do_passo(caminho)
@@ -262,7 +281,7 @@ class Autonomia::Automacao::Valores
   end
 
   def lido(caminho)
-    return unless permitido?(caminho)
+    return bloquear(caminho) unless permitido?(caminho)
     return @mensagem && MENSAGEM.fetch(caminho.to_s).call(@mensagem) if MENSAGEM.key?(caminho.to_s)
     return DaEspera.ler(caminho, @contexto, @espera, @quem) if DaEspera.caminho?(caminho)
     return do_campo(caminho.to_s) if campo?(caminho.to_s)
@@ -311,6 +330,11 @@ class Autonomia::Automacao::Valores
     return @origem if defined?(@origem)
 
     @origem = (contexto = @contexto.origem) && self.class.new(alvo: contexto, quem: @quem)
+  end
+
+  def bloquear(caminho)
+    @bloqueados << caminho.to_s unless @bloqueados.include?(caminho.to_s)
+    nil
   end
 
   # A pessoa só é buscada quando o caminho pede permissão.

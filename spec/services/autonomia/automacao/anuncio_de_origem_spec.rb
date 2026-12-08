@@ -102,6 +102,36 @@ RSpec.describe 'Automação livre: anúncio de origem (#3474)', :aggregate_failu
     end
   end
 
+  describe 'o anúncio que quem ligou a automação não pode ver (#3477)' do
+    let(:card) { card_da(conversa_com(toque(nome_do_carro))) }
+
+    def condicao(operador, valor, quem:)
+      Autonomia::Automacao::Condicao.new({ 'campo' => { '$valor' => 'card.anuncio' }, 'op' => operador, 'valor' => valor },
+                                         Autonomia::Automacao::Valores.new(alvo: card, quem: quem))
+    end
+
+    it 'a condição é falsa em qualquer operador: "não posso ver" não é "veio sem anúncio"' do
+      %w[igual diferente contem nao_contem vazio preenchido].each do |operador|
+        expect(condicao(operador, 'moto', quem: nil)).not_to be_verdadeira, "esperava falso em #{operador}"
+      end
+    end
+
+    it 'quem vê o anúncio lê como sempre' do
+      expect(condicao('diferente', 'moto', quem: admin)).to be_verdadeira
+      expect(condicao('nao_contem', 'moto', quem: admin)).to be_verdadeira
+      expect(condicao('contem', 'auto', quem: admin)).to be_verdadeira
+    end
+
+    it 'diz o motivo, que o histórico traduz' do
+      valores = Autonomia::Automacao::Valores.new(alvo: card, quem: nil)
+      Autonomia::Automacao::Condicao.new({ 'campo' => { '$valor' => 'card.anuncio' }, 'op' => 'diferente', 'valor' => 'moto' }, valores).verdadeira?
+
+      expect(valores.motivo_sem_acesso).to eq('sem_ver_anuncio_de_origem')
+      expect(I18n.t('autonomia.automacao.motivos.sem_ver_anuncio_de_origem', default: nil)).to be_present
+      expect(Autonomia::Automacao::Valores.new(alvo: card, quem: admin).motivo_sem_acesso).to be_nil
+    end
+  end
+
   describe Autonomia::Automacao::NomesDeAnuncio do
     it 'lista os nomes de anúncio da conta, sem repetir, e deixa de fora o que não é anúncio' do
       conversa_com(toque(nome_do_carro), toque('Fale com a gente'))
@@ -141,6 +171,13 @@ RSpec.describe 'Automação livre: anúncio de origem (#3474)', :aggregate_failu
     it 'avisa o anúncio que a conta não tem e diz quais existem' do
       expect(avisos(filtro('card.anuncio', 'contem', 'moto')))
         .to eq([{ 'tipo' => 'anuncio', 'valor' => 'moto', 'opcoes' => ['Fale com a gente', nome_do_carro], 'total' => 2 }])
+    end
+
+    it 'não avisa em "diferente" nem em "não contém": nesses o filtro casa sempre, e trocar o valor não conserta nada' do
+      create(:label, account: account, title: 'vip')
+
+      expect(avisos(filtro('conversa.etiquetas', 'nao_contem', 'spam'), filtro('contato.etiquetas', 'diferente', 'spam'),
+                    filtro('card.anuncio', 'diferente', 'moto'), filtro('card.anuncio', 'nao_contem', 'moto'))).to be_empty
     end
 
     it 'avisa a etiqueta que a conta não tem, e não a que existe', :aggregate_failures do

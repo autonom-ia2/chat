@@ -265,7 +265,7 @@ class Api::V1::Accounts::Autonomia::AutomacoesController < Api::V1::Accounts::Ba
   end
 
   # O que a tela recebe (Autonomia::Automacao::ParaTela, #2556): o editor leva também a pausa e o aviso das datas.
-  def para_o_editor(automacao, **extra) = ::Autonomia::Automacao::ParaTela.do_editor(automacao, Current.account_user, **extra)
+  def para_o_editor(automacao, **extra) = ::Autonomia::Automacao::ParaTela.do_editor(automacao, Current.account_user, Current.user, **extra)
 
   def para_tela(automacao, **opcoes) = ::Autonomia::Automacao::ParaTela.de(automacao, Current.account_user, **opcoes)
 end

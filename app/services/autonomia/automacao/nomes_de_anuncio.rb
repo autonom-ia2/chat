@@ -5,9 +5,15 @@
 #
 # Quem não pode ver o anúncio de origem (Crm::AnuncioDeOrigem) não recebe nome nenhum.
 #
+# A varredura roda na requisição do editor, então tem teto: só as conversas e os cards dos últimos `JANELA` dias (o anúncio
+# que ninguém clica há mais tempo sai da lista), e o resultado fica `VALIDADE` guardado, com `race_condition_ttl` para a
+# primeira abertura refazer a conta sozinha e as simultâneas lerem a anterior, sem repetir a consulta.
+#
 #   Autonomia::Automacao::NomesDeAnuncio.para(conta, user, account_user) -> nomes em ordem, para quem lê
 #   Autonomia::Automacao::NomesDeAnuncio.da_conta(conta)                  -> nomes em ordem, sem conferir quem lê
 module Autonomia::Automacao::NomesDeAnuncio
+  JANELA = 180.days
+  VALIDADE = 15.minutes
   NOME_DO_FORMULARIO = "metadata -> 'meta_lead_form' ->> 'ad_name'".freeze
 
   TOQUES_SQL = <<~SQL.squish.freeze
@@ -20,6 +26,7 @@ module Autonomia::Automacao::NomesDeAnuncio
             THEN jsonb_build_array(conversations.additional_attributes -> 'campaign') ELSE '[]'::jsonb END)
     ) AS toque
     WHERE conversations.account_id = :account_id
+      AND conversations.created_at >= :desde
       AND COALESCE(toque ->> 'ad_name', '') <> ''
   SQL
   private_constant :TOQUES_SQL
@@ -32,20 +39,20 @@ module Autonomia::Automacao::NomesDeAnuncio
 
   # A varredura dos toques lê o JSON das conversas da conta: guardada por alguns minutos, o editor abre sem refazê-la.
   def da_conta(conta)
-    Rails.cache.fetch(['nomes_de_anuncio', conta.id], expires_in: 5.minutes) do
+    Rails.cache.fetch(['nomes_de_anuncio', conta.id], expires_in: VALIDADE, race_condition_ttl: 30.seconds) do
       (dos_toques(conta) + dos_formularios(conta)).uniq.sort_by { |nome| [nome.downcase, nome] }
     end
   end
 
   # Cada nome vem com os sinais do toque que o trouxe (Crm::AnuncioDeOrigem::Ids.sinais_sql): só conta o que é anúncio.
   def dos_toques(conta)
-    sql = ActiveRecord::Base.sanitize_sql_array([TOQUES_SQL, { account_id: conta.id }])
+    sql = ActiveRecord::Base.sanitize_sql_array([TOQUES_SQL, { account_id: conta.id, desde: JANELA.ago }])
     ActiveRecord::Base.connection.select_rows(sql).filter_map do |nome, sinais|
       nome if ::Crm::AnuncioDeOrigem::Ids.anuncio?([JSON.parse(sinais)])
     end
   end
 
   def dos_formularios(conta)
-    conta.crm_cards.where("COALESCE(#{NOME_DO_FORMULARIO}, '') <> ''").distinct.pluck(Arel.sql(NOME_DO_FORMULARIO))
+    conta.crm_cards.where(created_at: JANELA.ago..).where("COALESCE(#{NOME_DO_FORMULARIO}, '') <> ''").distinct.pluck(Arel.sql(NOME_DO_FORMULARIO))
   end
 end

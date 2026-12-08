@@ -1483,6 +1483,8 @@ pt_BR:
         sem_acesso_agenda: 'Quem ligou a automação não vê mais as páginas de agendamento: o link da agenda não foi mandado, e o passo foi pulado.'
         agenda_de_reserva_indisponivel: 'Ninguém atende a conversa, e a página de agenda de reserva escolhida no gatilho está desligada, foi apagada ou quem ligou a automação não lê mais as páginas. O passo foi pulado. Escolha outra página no gatilho.'
         faltou_valor: 'Um valor de que este passo precisa estava vazio, e o passo foi pulado.'
+        sem_ver_anuncio_de_origem: 'Quem ligou a automação não pode ver os Anúncios da Meta, então esta condição deu "não". Peça a quem tem a permissão para ligar a automação de novo.'
+        sem_ver_valor_de_venda: 'Quem ligou a automação não pode ver os valores de venda, então esta condição deu "não". Peça a quem tem a permissão para ligar a automação de novo.'
         motor_desligado: 'As automações estão desligadas nesta conta.'
         prazo_vencido: 'A espera acabou sem a condição.'
         mensagem_do_cliente: 'O cliente escreveu durante a espera: rodaram os passos de cada mensagem do cliente.'

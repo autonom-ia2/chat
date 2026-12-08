@@ -61,6 +61,25 @@ RSpec.describe Autonomia::Automacao::Condicao do
     expect(verdadeira?(campo('contato.atributos.placa', 'preenchido'))).to be(true)
   end
 
+  it 'em número ou id, "contém" é o valor inteiro: "etapa contém 1" não acha a etapa 11' do
+    expect(described_class.contem?(11, 1)).to be(false)
+    expect(described_class.contem?(11, '1')).to be(false)
+    expect(described_class.contem?(BigDecimal('115.5'), '15')).to be(false)
+    expect(described_class.contem?(11, '11')).to be(true)
+    expect(described_class.contem?(1, '1.0')).to be(true)
+    expect(verdadeira?(campo('contato.id', 'contem', contato.id.to_s))).to be(true)
+    expect(verdadeira?(campo('contato.id', 'nao_contem', contato.id.to_s))).to be(false)
+  end
+
+  it 'em texto, "contém" segue achando o pedaço, e texto com byte inválido não derruba a condição' do
+    ruim = "Seguro \xFF Automóvel".dup.force_encoding(Encoding::UTF_8)
+
+    expect(described_class.contem?('Seguro Automóvel', 'auto')).to be(true)
+    expect(described_class.contem?(ruim, 'AUTO')).to be(true)
+    expect(described_class.contem?("Seguro Auto \xE9".b, 'auto')).to be(true)
+    expect(described_class.contem?('Seguro', "auto \xFF".dup.force_encoding(Encoding::UTF_8))).to be(false)
+  end
+
   it 'junta com todas e alguma' do
     sim = campo('conversa.status', 'igual', 'resolved')
     nao = campo('conversa.etiquetas', 'contem', 'perdido')
