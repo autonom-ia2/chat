@@ -80,7 +80,7 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Painel do
 
     it 'o privado que já saiu e deixou o comentário na lista (Facebook): sem botão' do
       acao('3', 'ai_seen', quando: 1.hour.ago)
-      acao('3', 'private_reply', quando: 1.hour.ago)
+      acao('3', 'private_reply')
 
       item = painel.payload[:to_see].find { |linha| linha[:id] == '3' }
 

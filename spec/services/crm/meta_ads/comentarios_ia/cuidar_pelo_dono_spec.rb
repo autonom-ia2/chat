@@ -13,10 +13,12 @@ RSpec.describe Crm::MetaAds::ComentariosIa::CuidarPeloDono do
   let(:conversation) { instance_double(Conversation, id: 77, created_at: 1.minute.from_now) }
   let(:enviado) { Crm::MetaAds::ComentariosIa::Rede::Envio.new(ok: true, conversation: conversation) }
 
+  let(:criado_em) { 1.hour.ago }
+
   def comentario(**mudancas)
     Crm::MetaAds::ComentariosIa::Comentario.new(
       network: 'instagram', account_id: account.id, inbox_id: inbox.id, owner_id: 'ig-1', post_id: '1790', ad_id: nil,
-      comment_id: 'c-1', parent_id: nil, from_id: 'igsid-1', created_time: 1.hour.ago, **mudancas
+      comment_id: 'c-1', parent_id: nil, from_id: 'igsid-1', created_time: criado_em, **mudancas
     )
   end
 
@@ -225,8 +227,8 @@ RSpec.describe Crm::MetaAds::ComentariosIa::CuidarPeloDono do
 
       expect(registro).to have_received(:soltar_pessoa!).with(lido)
       expect(registro).to have_received(:soltar_com_o_dono!).with(lido)
-      expect(registro).to have_received(:gravar!).with(lido, 'private_reply_failed', conversation: conversation,
-                                                                                      recusa: { codigo: 190 })
+      expect(registro).to have_received(:gravar!)
+        .with(lido, 'private_reply_failed', conversation: conversation, recusa: { codigo: 190 })
       expect(rede).not_to have_received(:responder)
       expect(registro).to have_received(:tentou_pelo_dono!)
     end

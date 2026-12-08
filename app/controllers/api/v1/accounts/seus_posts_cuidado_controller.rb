@@ -40,7 +40,8 @@
 # mudar e "Ler e mandar" ficam na Auditoria da conta, sem texto.
 class Api::V1::Accounts::SeusPostsCuidadoController < Api::V1::Accounts::SeusPostsComentariosController
   include QuemRespondeOsComentarios
-  include ComoEntregaOPrivado, MandaOPrivadoDoAgente
+  include ComoEntregaOPrivado
+  include MandaOPrivadoDoAgente
 
   AUDIT_ACTION = 'seus_posts_comment_care'.freeze
   AI_UNAVAILABLE = 'ai_unavailable'.freeze
@@ -55,7 +56,9 @@ class Api::V1::Accounts::SeusPostsCuidadoController < Api::V1::Accounts::SeusPos
   skip_before_action :ensure_manage, :ensure_inbox_member, :load_post
   before_action :ensure_flag_da_rede, unless: :pausando?
   before_action :ensure_inbox_member
+  # rubocop:disable Rails/LexicallyScopedActionFilter -- `mandar_privado` vem do MandaOPrivadoDoAgente, não desta classe
   before_action :ensure_manage, only: [:update, :previa, :rascunho, :foto, :corrigir_foto, :ler_antigos, :mudar_todos, :mandar_privado]
+  # rubocop:enable Rails/LexicallyScopedActionFilter
   # Aqui, e não no topo: as guardas dela (a chave de criar agente e a de mudar) entram antes de ler o post na Meta.
   include CriaAgenteDeComentarios
 
