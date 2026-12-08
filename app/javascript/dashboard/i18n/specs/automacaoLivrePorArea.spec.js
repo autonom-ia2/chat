@@ -40,6 +40,7 @@ const BLOCOS_POR_ARQUIVO = {
     'ALTERAR_PAINEL',
     'LIGAR',
     'CRIADO',
+    'SEM_HORARIO',
   ],
   'automacaoLivreGatilhos.json': [
     'GATILHOS',

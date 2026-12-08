@@ -853,6 +853,9 @@ en:
         card_da_conversa_so_le: 'Step %{passo}: an automation that starts on a conversation only reads the card (%{caminho}). To change the card, use an automation that starts on the card.'
         operador_fora: 'Step %{passo}: %{caminho} only compares with %{operadores}.'
         valor_fora: 'Step %{passo}: %{caminho} has no value "%{valor}". Use one of: %{opcoes}.'
+        valor_nao_numerico: 'In a filter, “%{valor}” is not a number. Write only the number, for example 12.'
+        valor_nao_numerico_do_contato: 'In the “The contact” filter, “%{valor}” is a name, and only the internal contact code fits there. To pick a group of contacts, change “What to look at” to “Contact labels”.'
+        valor_numero_faltando: 'A filter is missing its number. Write only the number, for example 12.'
         proibido: 'Step %{passo}: the automation cannot change %{campo}.'
         um_de: 'Step %{passo}: %{campo} must be one of: %{opcoes}.'
         passo_desligado: "Step %{passo}: message and alert steps are off for this account."

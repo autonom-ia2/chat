@@ -18,6 +18,7 @@ import LivreSeletorPasso from '../components/LivreSeletorPasso.vue';
 import LivreAlterar from '../components/LivreAlterar.vue';
 import LivreLigar from '../components/LivreLigar.vue';
 import LivreConfirmarLigar from '../components/LivreConfirmarLigar.vue';
+import LivreAvisoDeHorario from '../components/LivreAvisoDeHorario.vue';
 import LivreHistorico from '../components/LivreHistorico.vue';
 import LivreEnsaio from '../components/LivreEnsaio.vue';
 import LivrePortas from '../components/LivrePortas.vue';
@@ -463,8 +464,13 @@ const carregarCustos = async id => {
 // #2574 (F5.4): ligar a que manda mensagem, avisa a equipe ou usa IA pede
 // confirmação, com o custo; a que não faz nada disso liga direto.
 const confirmarLigar = ref(null);
+// #3471: a que olha "dentro do horário" numa caixa sem horário também pede o
+// aviso, com o caminho até o horário da caixa (a nova só o recebe depois de
+// guardada: o servidor é quem sabe o horário de cada caixa).
+const semHorario = computed(() => automacao.value?.sem_horario || []);
 const pedirLigar = () => {
-  if (oQueLigarFaz(receita.value).pede) confirmarLigar.value?.abrir();
+  if (oQueLigarFaz(receita.value).pede || semHorario.value.length)
+    confirmarLigar.value?.abrir();
   else editor.ligar();
 };
 
@@ -654,6 +660,8 @@ onMounted(() => {
             </ul>
           </div>
 
+          <LivreAvisoDeHorario v-if="semHorario.length" :caixas="semHorario" />
+
           <LivrePortas
             v-if="portas && catalogo"
             :receitas="catalogo.receitas"
@@ -787,6 +795,7 @@ onMounted(() => {
             ref="confirmarLigar"
             :receita="receita"
             :custos="custos"
+            :sem-horario="semHorario"
             @ligar="editor.ligar"
           />
         </template>

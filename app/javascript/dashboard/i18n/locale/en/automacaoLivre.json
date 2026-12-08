@@ -444,6 +444,12 @@
       "TITULO": "Choose the next step",
       "TEXTO": "It goes where the “+” you tapped is."
     },
+    "SEM_HORARIO": {
+      "TITULO": "The inbox has no business hours yet | These inboxes have no business hours yet",
+      "TEXTO": "This automation depends on business hours, and this inbox has none yet. Without them, the inbox is never “outside business hours”. | This automation depends on business hours, and these inboxes have none yet. Without them, they are never “outside business hours”.",
+      "DEFINIR": "Set the hours for {nome}",
+      "PEDIR": "Ask an account administrator to set the business hours for {nome}."
+    },
     "ALTERAR_PAINEL": {
       "PASSO": "Change the step",
       "GATILHO": "Change when it starts",
@@ -457,6 +463,8 @@
       "CAMPO": "What to look at",
       "OPERADOR": "How to compare",
       "VALOR": "With what",
+      "VALOR_NUMERO": "This field is a number. Write only the number, for example 12.",
+      "VALOR_NUMERO_DO_CONTATO": "The internal contact code goes here, and it is not shown on screen. To pick a group of contacts, change “What to look at” to “Contact labels”.",
       "ATRIBUTO": "Which custom field",
       "CHAVE_VALOR": "Value of {campo}",
       "UMA_POR_LINHA": "One option per line",
@@ -577,7 +585,9 @@
         "TOKENS": "About {tokens} AI tokens per run.",
         "AGENTE": "This automation hands conversations to an AI agent, who replies to your customers.",
         "CANCELAR": "Not now",
-        "LIGAR": "Turn on"
+        "LIGAR": "Turn on",
+        "SO_HORARIO_TITULO": "The inbox has no business hours",
+        "SO_HORARIO_LIGAR": "Turn on anyway"
       },
       "COMPLETAR": {
         "SE": "The “If” step is incomplete: choose the condition and add at least one step under “Then”.",

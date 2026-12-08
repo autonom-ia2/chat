@@ -57,7 +57,7 @@ class Api::V1::Accounts::Autonomia::AutomacoesController < Api::V1::Accounts::Ba
       automacao.save!
       automacao.salvar_versao!(receita: receita, autor: Current.user)
     end
-    render json: para_tela(automacao, receita: true), status: :created
+    render json: para_o_editor(automacao), status: :created
   rescue ActiveRecord::RecordInvalid => e
     recusar(e.record)
   end

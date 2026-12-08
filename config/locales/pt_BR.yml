@@ -1669,6 +1669,9 @@ pt_BR:
         card_da_conversa_so_le: 'Passo %{passo}: a automação que começa numa conversa só lê o card (%{caminho}). Para mexer no card, use uma automação que começa no card.'
         operador_fora: 'Passo %{passo}: %{caminho} só compara com %{operadores}.'
         valor_fora: 'Passo %{passo}: %{caminho} não tem o valor "%{valor}". Use um destes: %{opcoes}.'
+        valor_nao_numerico: 'Em um filtro, “%{valor}” não é um número. Escreva só o número, por exemplo 12.'
+        valor_nao_numerico_do_contato: 'No filtro “O contato”, “%{valor}” é um nome, e ali só cabe o código interno do contato. Para escolher um grupo de contatos, troque “O que olhar” para “Etiquetas do contato”.'
+        valor_numero_faltando: 'Falta escrever o número em um filtro. Escreva só o número, por exemplo 12.'
         proibido: 'Passo %{passo}: a automação não muda %{campo}.'
         um_de: 'Passo %{passo}: %{campo} tem de ser um destes: %{opcoes}.'
         passo_desligado: "Passo %{passo}: mensagem e aviso estão desligados nesta conta."

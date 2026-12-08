@@ -444,6 +444,12 @@
       "TITULO": "Escolha o próximo passo",
       "TEXTO": "Ele entra no lugar do “+” que você tocou."
     },
+    "SEM_HORARIO": {
+      "TITULO": "A caixa ainda não tem horário de atendimento | Estas caixas ainda não têm horário de atendimento",
+      "TEXTO": "Esta automação depende do horário de atendimento, e esta caixa ainda não tem horário. Sem ele, a caixa nunca fica “fora do horário”. | Esta automação depende do horário de atendimento, e estas caixas ainda não têm horário. Sem ele, elas nunca ficam “fora do horário”.",
+      "DEFINIR": "Definir o horário de {nome}",
+      "PEDIR": "Peça a quem administra a conta para definir o horário da caixa {nome}."
+    },
     "ALTERAR_PAINEL": {
       "PASSO": "Alterar o passo",
       "GATILHO": "Alterar quando começa",
@@ -457,6 +463,8 @@
       "CAMPO": "O que olhar",
       "OPERADOR": "Como comparar",
       "VALOR": "Com o quê",
+      "VALOR_NUMERO": "Este campo é um número. Escreva só o número, por exemplo 12.",
+      "VALOR_NUMERO_DO_CONTATO": "Aqui vai o código interno do contato, que não aparece na tela. Para escolher um grupo de contatos, troque “O que olhar” para “Etiquetas do contato”.",
       "ATRIBUTO": "Qual campo personalizado",
       "CHAVE_VALOR": "Valor de {campo}",
       "UMA_POR_LINHA": "Uma opção por linha",
@@ -577,7 +585,9 @@
         "TOKENS": "Cerca de {tokens} tokens de IA por execução.",
         "AGENTE": "Esta automação passa conversas para uma agente de IA, que responde aos seus clientes.",
         "CANCELAR": "Agora não",
-        "LIGAR": "Ligar"
+        "LIGAR": "Ligar",
+        "SO_HORARIO_TITULO": "Falta o horário da caixa",
+        "SO_HORARIO_LIGAR": "Ligar mesmo assim"
       },
       "COMPLETAR": {
         "SE": "Falta completar o passo “Se”: escolha a condição e ponha pelo menos um passo em “Então”.",
