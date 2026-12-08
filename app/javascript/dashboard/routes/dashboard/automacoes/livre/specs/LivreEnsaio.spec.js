@@ -131,6 +131,74 @@ describe('LivreEnsaio', () => {
     );
   });
 
+  // #3482: fora do "Só se", qual condição passou e qual não, também dentro do grupo.
+  it('fora do "Só se", diz qual condição passou e qual não, dentro do grupo também', async () => {
+    const fora = {
+      campo: { $valor: 'conversa.no_horario' },
+      op: 'igual',
+      valor: false,
+    };
+    const auto = {
+      campo: { $valor: 'card.anuncio' },
+      op: 'contem',
+      valor: 'auto',
+    };
+    const receita = {
+      ...RECEITA,
+      gatilho: {
+        tipo: 'conversa.resolvida',
+        filtros: [fora, { alguma: [auto, auto] }],
+      },
+    };
+    AutomacoesAPI.ensaiar.mockResolvedValueOnce({
+      data: {
+        conversas: [
+          conversa(1, {
+            entraria: false,
+            motivo: 'fora_do_filtro',
+            passos: [],
+            filtros: [
+              { passou: true },
+              { passou: false, filhas: [{ passou: false }, { passou: false }] },
+            ],
+          }),
+        ],
+        outras: [],
+      },
+    });
+    const wrapper = montar({ receita });
+    await flushPromises();
+
+    const linhas = wrapper.findAll('[data-ensaio-filtro]');
+    expect(linhas).toHaveLength(4);
+    expect(linhas[0].text()).toContain('AUTOMACAO_LIVRE.E_OU.PASSOU');
+    expect(linhas[1].text()).toContain(
+      'AUTOMACAO_LIVRE.E_OU.ENSAIO_ALGUMA_NAO'
+    );
+    expect(linhas[2].classes()).toContain('ms-6');
+  });
+
+  it('se o resultado não bate com a receita da tela, fica só a frase de sempre', async () => {
+    AutomacoesAPI.ensaiar.mockResolvedValueOnce({
+      data: {
+        conversas: [
+          conversa(1, {
+            entraria: false,
+            motivo: 'fora_do_filtro',
+            passos: [],
+            filtros: [{ passou: false }],
+          }),
+        ],
+        outras: [],
+      },
+    });
+    const wrapper = montar();
+    await flushPromises();
+
+    expect(wrapper.find('[data-nao-entra]').exists()).toBe(true);
+    expect(wrapper.find('[data-ensaio-filtros]').exists()).toBe(false);
+  });
+
   // #2631: no gatilho de card a lista é de cards, e o card sem a reunião do
   // gatilho diz que não há reunião.
   it('no gatilho de card, fala de cards e diz quando falta a reunião', async () => {

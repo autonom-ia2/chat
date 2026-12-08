@@ -69,6 +69,19 @@ RSpec.describe Autonomia::Automacao::Condicao do
     expect(verdadeira?({ 'alguma' => [sim, nao] })).to be(true)
   end
 
+  it 'diz qual condição passou, também dentro do grupo (#3482)' do
+    sim = campo('conversa.status', 'igual', 'resolved')
+    nao = campo('conversa.etiquetas', 'contem', 'perdido')
+    condicao = { 'todas' => [sim, { 'alguma' => [nao, sim] }, { 'alguma' => [nao] }] }
+
+    expect(described_class.new(condicao, valores).detalhe).to eq(
+      passou: false,
+      filhas: [{ passou: true }, { passou: true, filhas: [{ passou: false }, { passou: true }] },
+               { passou: false, filhas: [{ passou: false }] }]
+    )
+    expect(described_class.new(sim, valores).detalhe).to eq(passou: true)
+  end
+
   it 'lista os caminhos que lê, para o salvar conferir' do
     condicao = { 'todas' => [campo('conversa.status', 'vazio'), { 'alguma' => [campo('contato.nome', 'vazio')] }] }
 

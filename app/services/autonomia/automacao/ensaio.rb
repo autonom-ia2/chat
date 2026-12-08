@@ -114,7 +114,7 @@ class Autonomia::Automacao::Ensaio
     mensagem, fato = amostra.gatilho_de(alvo)
     base = amostra.base(alvo)
     motivo = fora(alvo, mensagem, fato)
-    return base.merge(entraria: false, motivo: motivo, passos: []) if motivo
+    return base.merge(entraria: false, motivo: motivo, passos: [], **filtros_do(motivo, alvo, mensagem, fato)) if motivo
 
     @contados = 0
     @registro = alvo
@@ -154,6 +154,14 @@ class Autonomia::Automacao::Ensaio
     valores = ::Autonomia::Automacao::Valores.new(alvo: contexto, mensagem: mensagem, quem: @usuario)
     filtros = Array(@receita.dig('gatilho', 'filtros'))
     'fora_do_filtro' unless filtros.all? { |condicao| ::Autonomia::Automacao::Condicao.new(condicao, valores).verdadeira? }
+  end
+
+  # #3482: no "fora do filtro", qual condição do "Só se" passou e qual não (Condicao#detalhe), na ordem da receita.
+  def filtros_do(motivo, alvo, mensagem, fato)
+    return {} unless motivo == 'fora_do_filtro'
+
+    valores = ::Autonomia::Automacao::Valores.new(alvo: ::Autonomia::Automacao::Contexto.de(alvo, fato: fato), mensagem: mensagem, quem: @usuario)
+    { filtros: Array(@receita.dig('gatilho', 'filtros')).map { |condicao| ::Autonomia::Automacao::Condicao.new(condicao, valores).detalhe } }
   end
 
   # A conversa em que os passos agiriam e, no card sem nenhuma e no contato, a caixa por onde o "mensagem" abriria uma
