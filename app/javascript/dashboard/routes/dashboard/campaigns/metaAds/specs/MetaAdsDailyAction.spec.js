@@ -106,6 +106,14 @@ const ON_TRACK = {
   button: { target: 'none', step: null, url: null },
 };
 
+// #3488: nenhum anúncio de conversa, mas dinheiro gasto em anúncio que leva a outro lugar.
+const NO_DATA_OUTSIDE = {
+  ...ON_TRACK,
+  kind: 'no_data',
+  variant: 'outside',
+  facts: { spend: 24.69 },
+};
+
 const advice = (actions, writer = { status: 'rule', reason: null }) => ({
   run_id: 812,
   local_date: '2026-10-07',
@@ -184,6 +192,20 @@ describe('Anúncios da Meta · o que fazer hoje, até 3 ações (#1110, F5)', ()
     expect(items[1].find('[data-daily-body]').exists()).toBe(false);
     expect(wrapper.findAll('[data-daily-ai-badge]')).toHaveLength(1);
     expect(CrmMetaAdsConnectionAPI.dailyAction).not.toHaveBeenCalled();
+  });
+
+  it('without a conversation ad but with spend on ads outside a conversation, never says there is no spend (#3488)', async () => {
+    useRealI18n('pt_BR');
+    const wrapper = await mountAction({
+      advice: advice([NO_DATA_OUTSIDE]),
+      currency: 'BRL',
+    });
+
+    const text = wrapper.find('[data-daily-text]').text();
+    expect(text).toContain('24,69');
+    expect(text).toContain('nenhum leva ao WhatsApp');
+    expect(text).not.toContain('Ainda não há gasto');
+    expect(wrapper.find('[data-daily-why]').text()).toContain('Criar anúncio');
   });
 
   // #1794: quem só tem meta_ads_view vê as ações e abre as listas, sem gesto do consultor nem passo da conexão.

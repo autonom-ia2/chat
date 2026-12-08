@@ -3007,6 +3007,7 @@
         },
         "HEADLINE": "Você investiu {spend}. Vieram {conversations} e {sales}.",
         "HEADLINE_WHATSAPP": "Pelo WhatsApp, vieram {conversations} de anúncio e {sales}.",
+        "SPEND_OUTSIDE_NOTE": "Desse total, {value} foram em anúncios que não levam ao WhatsApp.",
         "PERIOD_LABEL": "Período",
         "PERIODS": {
           "7d": {
@@ -3070,7 +3071,9 @@
           },
           "NO_DATA": {
             "TEXT": "Ainda não há gasto nem conversa de anúncio neste período.",
-            "WHY": "Por quê: os números aparecem assim que um anúncio gastar ou trouxer a primeira conversa."
+            "WHY": "Por quê: os números aparecem assim que um anúncio gastar ou trouxer a primeira conversa.",
+            "TEXT_OUTSIDE": "Seus anúncios gastaram {spend}, mas nenhum leva ao WhatsApp.",
+            "WHY_OUTSIDE": "Por quê: as conversas só aparecem para anúncio que leva ao WhatsApp. Toque em Criar anúncio para fazer um."
           },
           "SLOW_RESPONSE": {
             "TEXT": "Metade das conversas de anúncio dos últimos {windowDays} dias esperou mais de {medianSeconds} pela resposta. | Metade das conversas de anúncio dos últimos {windowDays} dias esperou mais de {medianSeconds} pela resposta, e 1 ficou sem resposta. | Metade das conversas de anúncio dos últimos {windowDays} dias esperou mais de {medianSeconds} pela resposta, e {unanswered} ficaram sem resposta.",

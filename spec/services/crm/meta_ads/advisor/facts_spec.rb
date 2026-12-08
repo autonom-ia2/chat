@@ -39,7 +39,7 @@ RSpec.describe Crm::MetaAds::Advisor::Facts do
     ad = payload[:ads].sole
 
     expect(payload.slice(:local_date, :currency)).to eq(local_date: '2026-10-07', currency: 'BRL')
-    expect(account).to include(spend_30d: 310.0, conversations_30d: 4, quotes_30d: 2, open_quotes: 1, sales_30d: 1, target_cost_per_sale: 310.0,
+    expect(account).to include(spend_30d: 310.0, other_spend_30d: 0.0, conversations_30d: 4, quotes_30d: 2, open_quotes: 1, sales_30d: 1, target_cost_per_sale: 310.0,
                                selling_ads: 1, impressions_recent: 5_000, impressions_baseline: 12_000, link_clicks_baseline: 180,
                                ctr_recent: 0.01, cpm_baseline: 17.5)
     expect(account[:stalled]).to include(count: 1, value: 1500.0, days: 3, ad_name: 'Anúncio A')

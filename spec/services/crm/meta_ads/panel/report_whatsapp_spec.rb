@@ -36,7 +36,7 @@ RSpec.describe Crm::MetaAds::Panel::Report do
 
       expect(report[:source]).to eq('whatsapp')
       expect(report).not_to have_key(:confidence)
-      expect(report[:totals]).to include(conversations: 4, spend: nil, sales: 1, sales_value: 400.0, open: 1, open_value: 1200.5, lost: 1,
+      expect(report[:totals]).to include(conversations: 4, spend: nil, conversation_spend: nil, sales: 1, sales_value: 400.0, open: 1, open_value: 1200.5, lost: 1,
                                          cost_per_sale: nil, cost_per_conversation: nil, return_per_real: nil)
       expect(report[:ads].first).to include(spend: nil, cost_per_sale: nil, verdict: nil)
       expect(Crm::MetaAds::Panel::AdDetail.new(nil, ad_id: auto, period: '30d', account: account).payload).to include(reason: nil, spend: nil)

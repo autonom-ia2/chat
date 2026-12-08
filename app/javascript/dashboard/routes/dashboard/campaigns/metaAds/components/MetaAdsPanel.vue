@@ -276,7 +276,20 @@ const canConnect = computed(
 );
 const spendStep = computed(() => {
   if (!withoutSpend.value) {
-    return [{ key: 'SPEND', value: fmt(totals.value.spend), plural: 2 }];
+    // O investido é tudo o que gastou (#3488); o que foi para anúncio sem conversa aparece dito, não escondido.
+    const outside = Number(totals.value.other_spend) || 0;
+    return [
+      {
+        key: 'SPEND',
+        value: fmt(totals.value.spend),
+        plural: 2,
+        note: outside
+          ? t('CRM_KANBAN.META_ADS_HUB.PANEL.SPEND_OUTSIDE_NOTE', {
+              value: fmt(outside),
+            })
+          : undefined,
+      },
+    ];
   }
   return canConnect.value
     ? [

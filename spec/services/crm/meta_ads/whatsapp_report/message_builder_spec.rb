@@ -155,6 +155,13 @@ RSpec.describe Crm::MetaAds::WhatsappReport::MessageBuilder do
       expect(rule_line('no_data', {}, locale: 'en')).to eq('What to do today: No ad spend or conversation in the last 30 days yet.')
     end
 
+    it 'sem anúncio de conversa e com gasto em anúncio de fora, diz quanto foi e o que fazer' do
+      expect(rule_line('no_data', { spend: 24.69 }, variant: 'outside')).to eq(
+        'O que fazer hoje: Seus anúncios gastaram R$ 24,69 nos últimos 30 dias, mas levam ao perfil ou ao site, não à conversa. ' \
+        'Para receber conversas, crie um anúncio que leve ao WhatsApp.'
+      )
+    end
+
     it 'o modelo do Oficial recebe a regra em pt_BR numa linha só' do
       action = { id: 1, kind: 'auction_pressure', source: 'rule', facts: { cpm_change_pct: 0.4, window_days: 7 } }
       builder = described_class.new(create(:account, locale: 'en'))

@@ -3006,6 +3006,7 @@
         },
         "HEADLINE": "You invested {spend}. {conversations} and {sales} came in.",
         "HEADLINE_WHATSAPP": "{conversations} came in from your ads on WhatsApp, and {sales}.",
+        "SPEND_OUTSIDE_NOTE": "Of this total, {value} went to ads that do not lead to WhatsApp.",
         "PERIOD_LABEL": "Period",
         "PERIODS": {
           "7d": {
@@ -3069,7 +3070,9 @@
           },
           "NO_DATA": {
             "TEXT": "There is no ad spend or conversation in this period yet.",
-            "WHY": "Why: the numbers show up as soon as an ad spends or brings the first conversation."
+            "WHY": "Why: the numbers show up as soon as an ad spends or brings the first conversation.",
+            "TEXT_OUTSIDE": "Your ads spent {spend}, but none of them leads to WhatsApp.",
+            "WHY_OUTSIDE": "Why: conversations only show up for ads that lead to WhatsApp. Tap Create ad to make one."
           },
           "SLOW_RESPONSE": {
             "TEXT": "Half of the ad conversations in the last {windowDays} days waited more than {medianSeconds} for an answer. | Half of the ad conversations in the last {windowDays} days waited more than {medianSeconds} for an answer, and 1 got none. | Half of the ad conversations in the last {windowDays} days waited more than {medianSeconds} for an answer, and {unanswered} got none.",

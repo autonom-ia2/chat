@@ -82,7 +82,8 @@ class Crm::MetaAds::Advisor::Facts
   def cohort_facts
     conversations = report.cohort.conversation_ads.size
     {
-      spend_30d: spend_30d, conversations_30d: conversations, cost_per_conversation_30d: ratio(spend_30d, conversations),
+      spend_30d: spend_30d, other_spend_30d: report.other_spend, conversations_30d: conversations,
+      cost_per_conversation_30d: ratio(spend_30d, conversations),
       target_cost_per_sale: report.average_cost_per_sale, selling_ads: report.ads.count { |row| row[:sales].positive? }
     }.merge(card_facts(report.cohort.cards))
   end

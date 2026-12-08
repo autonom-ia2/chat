@@ -31,7 +31,7 @@ module Crm::MetaAds::Advisor::Decision
     rules = rules.map(&:deep_symbolize_keys)
     candidates = KINDS.filter_map { |kind| candidate(kind, facts, rules, today) }
     list = fill(accepted(today, candidates), candidates, today)
-    list = [filler(facts[:ads])] if list.empty?
+    list = [filler(facts)] if list.empty?
     list.sort_by { |action| KINDS.index(action[:kind]) || KINDS.size }.each_with_index.map { |action, index| action.merge(position: index + 1) }
   end
 
@@ -157,11 +157,21 @@ module Crm::MetaAds::Advisor::Decision
   end
 
   # A mesma regra da F3 (Panel::Action.wait_payload), com o anúncio que mais trouxe conversa.
-  def filler(ads)
-    best = ads.max_by { |row| row[:conversations] }
+  def filler(facts)
+    best = facts[:ads].max_by { |row| row[:conversations] }
     payload = Crm::MetaAds::Panel::Action.wait_payload(best ? [{ name: best[:ad_name], conversations: best[:conversations] }] : [])
+    return no_data(facts) if payload[:kind] == 'no_data'
     return action(payload[:kind], {}) unless payload[:kind] == 'wait'
 
     action('wait', payload.slice(:ad_name, :missing_conversations), subject_key: "ad:#{best[:ad_id]}")
+  end
+
+  # Nenhum anúncio de conversa, mas dinheiro gasto em anúncio que não abre conversa (#3488): "ainda não há gasto" seria falso.
+  # A variante diz quanto foi, e o texto leva a pessoa ao que fazer (criar um anúncio que leve ao WhatsApp).
+  def no_data(facts)
+    outside = facts.dig(:account, :other_spend_30d).to_f
+    return action('no_data', {}) unless outside.positive?
+
+    action('no_data', { spend: outside }, variant: 'outside')
   end
 end

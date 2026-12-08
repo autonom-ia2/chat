@@ -14,9 +14,10 @@
 #
 # Com conexão (#2054), os anúncios se separam em dois blocos. `ads` são os que trazem conversa: já trouxeram alguma
 # (ligação conversa → anúncio, do WhatsApp ou do site, ou a contagem da Meta, em qualquer época) ou levam a uma
-# conversa pelo destino ou pelo objetivo do conjunto; o gasto, o custo por conversa e o custo por
-# venda saem só deles. `other_ads` são os que nunca trouxeram conversa e cujo conjunto, segundo a Meta, leva a outro
-# lugar (perfil, publicação, formulário, site, alcance…): gasto, para onde leva (`destination`) e o que a Meta mede
+# conversa pelo destino ou pelo objetivo do conjunto; o custo por conversa e o custo por venda saem só do gasto deles
+# (`totals[:conversation_spend]`). O `totals[:spend]`, o "Investido" de toda tela, soma os dois blocos (#3488): dinheiro
+# gasto em anúncio de perfil também foi investido. `other_ads` são os que nunca trouxeram conversa e cujo conjunto,
+# segundo a Meta, leva a outro lugar (perfil, publicação, formulário, site, alcance…): gasto, para onde leva (`destination`) e o que a Meta mede
 # nele (Panel::AdResults), mais as conversas do privado de um comentário deles (`private_conversations`, #2521, fora
 # da coorte), para o gasto deles não inflar o custo de quem traz conversa. Sem o destino ainda
 # (Panel::AdDestinations), o anúncio fica entre os que trazem conversa. Todo anúncio leva os `comments` que a Meta
@@ -43,7 +44,7 @@ class Crm::MetaAds::Panel::Report
 
   def payload
     base = { period: period.key, days: days, from: first_day, to: last_day, open: period.open?, currency: currency,
-             totals: totals.merge(other_spend: other_ads.sum { |row| row[:spend] }.round(2)), ads: ads, other_ads: other_ads }
+             totals: totals.merge(other_spend: other_spend), ads: ads, other_ads: other_ads }
     shown = whatsapp_only? ? whatsapp_payload(base) : base.merge(confidence: confidence)
     Crm::MetaAds::Panel::SalesValue.visible?(@visible) ? shown : without_sales_values(shown)
   end
@@ -111,6 +112,11 @@ class Crm::MetaAds::Panel::Report
     @other_ads ||= (spend_by_ad.keys - whatsapp_ad_ids).map { |ad_id| other_ad_row(ad_id) }.sort_by { |row| -row[:spend] }
   end
 
+  # O que os anúncios que não abrem conversa gastaram: a parte do `totals[:spend]` que fica fora de `conversation_spend`.
+  def other_spend
+    other_ads.sum { |row| row[:spend] }.round(2)
+  end
+
   # Custo por venda da conta, só com os anúncios que venderam; nil enquanto nenhum vendeu.
   def average_cost_per_sale
     return @average_cost_per_sale if defined?(@average_cost_per_sale)
@@ -122,7 +128,8 @@ class Crm::MetaAds::Panel::Report
   private
 
   def whatsapp_payload(base)
-    base.merge(source: 'whatsapp', totals: totals.merge(spend: nil, other_spend: nil), ads: ads.map { |ad| ad.merge(spend: nil) })
+    base.merge(source: 'whatsapp', totals: totals.merge(spend: nil, conversation_spend: nil, other_spend: nil),
+               ads: ads.map { |ad| ad.merge(spend: nil) })
   end
 
   # Sem `sales_value_view` (#2075): os outros anúncios (`other_ads`) só têm gasto e ficam como estão.
@@ -156,7 +163,8 @@ class Crm::MetaAds::Panel::Report
 
   def totals
     @totals ||= {
-      spend: total_spend.round(2), conversations: cohort.conversation_ads.size, quotes: cohort.cards.count(&:quote?),
+      spend: invested.round(2), conversation_spend: total_spend.round(2),
+      conversations: cohort.conversation_ads.size, quotes: cohort.cards.count(&:quote?),
       open_quotes: cohort.cards.count { |card| card.quote? && !card.sale? },
       cost_per_conversation: ratio(total_spend, cohort.conversation_ads.size)
     }.merge(sales_totals, outcome_counts(cohort.cards))
@@ -174,6 +182,12 @@ class Crm::MetaAds::Panel::Report
     # Sem venda não há retorno a mostrar: "voltou R$ 0" lê como prejuízo antes da hora.
     { sales: sales.size, sales_value: value.round(2), cost_per_sale: ratio(total_spend, sales.size),
       return_per_real: sales.any? ? ratio(value, total_spend) : nil }
+  end
+
+  # Tudo o que a conta investiu no período, com ou sem conversa: o "Investido" de toda tela (#3488). `spend` do totals é
+  # sempre este; o custo por conversa e por venda saem só de `total_spend`, que vai como `conversation_spend`.
+  def invested
+    spend_by_ad.values.sum
   end
 
   # Gasto dos anúncios que trazem conversa: é dele que saem o custo por conversa e por venda.
