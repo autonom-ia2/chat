@@ -1544,3 +1544,10 @@
   display_name: Agentes › pronto Seguro Auto Justos
   enabled: true
   column: feature_flags_ext_2
+# Ligação de voz da caixa WAHA atendida pelo painel (#3502): a aba Ligações, o toque e as rotas waha_calls só existem
+# na conta com esta flag. Nasce desligada; a Orquestração liga conta a conta. Primeira flag da feature_flags_ext_3:
+# posição 1 (1 << 0 = 1).
+- name: ligacoes_no_painel
+  display_name: WhatsApp por QR Code › atender a ligação pelo painel
+  enabled: false
+  column: feature_flags_ext_3

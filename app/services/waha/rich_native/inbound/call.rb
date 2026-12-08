@@ -26,6 +26,9 @@ module Waha::RichNative::Inbound::Call
   # Estado interno (o texto da linha) => outcome gravado.
   OUTCOMES = { 'ringing' => 'ringing', 'missed' => 'missed', 'declined' => 'rejected', 'answered' => 'accepted',
                'ended' => 'accepted' }.freeze
+  # Gravadas pelo atendimento no painel (#3502, Waha::Ligacoes::LinhaDaConversa): quem atendeu, quanto durou, se caiu e
+  # se foi atendida no celular. Ficam quando um evento do conector reescreve a linha.
+  PAINEL_KEYS = %w[agente duracao caiu no_celular].freeze
 
   module_function
 
@@ -33,15 +36,24 @@ module Waha::RichNative::Inbound::Call
     return unless data.is_a?(Hash) && data['call_id'].present?
 
     call_id = data['call_id'].to_s
-    is_video = data['is_video'] == true
     line = call_line(message.conversation, call_id)
     state = state_for(line, data)
-    at = line&.content_attributes.to_h.dig(SUMMARY_KEY, 'at').presence || Waha::RichNative::EventTime.iso8601(data['timestamp'])
-    summary = summary(call_id, state, is_video, at)
+    summary = summary(call_id, state, data['is_video'] == true, at_for(line, data))
     return show!(message, summary) if line.nil?
 
+    summary = with_painel(summary, line)
     update_line!(line, summary) unless state == 'ringing'
     Waha::RichNative::Inbound.hide!(message, 'call', SUMMARY_KEY => summary)
+  end
+
+  # A hora da linha é a do primeiro evento; sem linha, a do evento que chegou.
+  def at_for(line, data)
+    line&.content_attributes.to_h.dig(SUMMARY_KEY, 'at').presence || Waha::RichNative::EventTime.iso8601(data['timestamp'])
+  end
+
+  # Mantém o que o painel gravou na linha (PAINEL_KEYS) quando o conector a reescreve.
+  def with_painel(summary, line)
+    summary.merge(line.content_attributes.to_h[SUMMARY_KEY].to_h.slice(*PAINEL_KEYS))
   end
 
   def summary(call_id, state, is_video, at)
@@ -100,9 +112,20 @@ module Waha::RichNative::Inbound::Call
   end
 
   def text_for(account, summary)
+    painel = painel_text(account, summary)
+    return painel if painel
+
     state = state_of(summary)
     key = "waha.call.#{state}"
     key = "#{key}_#{summary['is_video'] ? 'video' : 'voice'}" if BY_MEDIA.include?(state)
     I18n.t(key, locale: account.locale, default: I18n.t(key))
+  end
+
+  # Atendida pelo painel (#3502): o texto diz quem atendeu, ou que caiu.
+  def painel_text(account, summary)
+    return if summary['agente'].blank?
+
+    key = summary['caiu'] == true ? 'waha.call.painel_caiu' : 'waha.call.painel_atendida'
+    I18n.t(key, locale: account.locale, nome: summary['agente'], default: I18n.t(key, nome: summary['agente']))
   end
 end

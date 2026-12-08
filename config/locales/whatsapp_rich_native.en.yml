@@ -12,6 +12,8 @@ en:
       declined_video: "Video call declined"
       answered: "Call answered on the phone"
       ended: "Call answered and ended"
+      painel_atendida: "Call answered by %{nome}"
+      painel_caiu: "The call dropped · %{nome}"
     hidden:
       reaction: "Reaction saved on the message"
       edit: "Edit saved on the message"

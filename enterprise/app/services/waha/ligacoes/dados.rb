@@ -1,0 +1,16 @@
+# O que o navegador recebe de uma ligação da caixa WAHA (#3502): no toque (voice_call.incoming), ao atender e ao
+# recarregar a página no meio da ligação.
+module Waha::Ligacoes::Dados
+  module_function
+
+  def de(call)
+    contato = call.contact
+    {
+      id: call.id, call_id: call.provider_call_id, provider: 'waha', account_id: call.account_id,
+      conversation_id: call.conversation_id, conversation_display_id: call.conversation.display_id,
+      inbox_id: call.inbox_id, inbox_name: call.inbox.name, status: call.display_status,
+      started_at: call.started_at&.to_i, accepted_by_agent_id: call.accepted_by_agent_id,
+      caller: { name: contato&.name, phone: contato&.phone_number, avatar: contato&.avatar_url }
+    }
+  end
+end

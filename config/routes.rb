@@ -1203,6 +1203,20 @@ Rails.application.routes.draw do
                 post :initiate
               end
             end
+            # #3502: ligação de voz da caixa WAHA atendida pelo painel.
+            resources :waha_calls, only: [] do
+              member do
+                post :accept
+                post :reject
+                post :terminate
+                post :audio_token
+              end
+              collection do
+                get :ativa
+                get :chave
+                patch :chave, action: :mudar_chave
+              end
+            end
           end
 
           namespace :relationships do

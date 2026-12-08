@@ -48,7 +48,8 @@ class Call < ApplicationRecord
 
   DEFAULT_STUN_URL = 'stun:stun.l.google.com:19302'.freeze
 
-  enum :provider, { twilio: 0, whatsapp: 1 }
+  # waha (#3502): ligação de voz do WhatsApp atendida pelo motor da caixa WAHA (Waha::Ligacoes).
+  enum :provider, { twilio: 0, whatsapp: 1, waha: 2 }
   enum :direction, { incoming: 0, outgoing: 1 }
 
   belongs_to :account

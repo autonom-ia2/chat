@@ -13,6 +13,7 @@ import { useMessageContext } from '../../message/provider.js';
 import { MESSAGE_TYPES } from '../../message/constants';
 import { useHoraDaPele } from '../useHoraDaPele';
 import {
+  duracaoPorExtenso,
   ligacaoPerdida,
   resumoDaLigacao,
   resumoDaLigacaoDaCloud,
@@ -51,8 +52,36 @@ const CHAVES = {
   },
 };
 
+// Atendida pelo painel (#3502): quem atendeu e quanto durou, ou que caiu.
+const atendidaNoPainel = computed(
+  () => resumo.value.resultado === 'accepted' && Boolean(resumo.value.agente)
+);
+const caiu = computed(() => atendidaNoPainel.value && resumo.value.caiu);
+
+const detalhe = computed(() => {
+  const duracao = duracaoPorExtenso(resumo.value.duracao, t);
+  if (caiu.value) {
+    return duracao
+      ? t('LIGACAO_NO_PAINEL.CONVERSA.NOME_E_DURACAO', {
+          nome: resumo.value.agente,
+          duracao,
+        })
+      : resumo.value.agente;
+  }
+  return atendidaNoPainel.value || resumo.value.noCelular ? duracao : '';
+});
+
 const titulo = computed(() => {
   const { resultado, video } = resumo.value;
+  if (caiu.value) return t('LIGACAO_NO_PAINEL.CONVERSA.CAIU');
+  if (atendidaNoPainel.value) {
+    return t('LIGACAO_NO_PAINEL.CONVERSA.ATENDIDA_POR', {
+      nome: resumo.value.agente,
+    });
+  }
+  if (resultado === 'accepted' && resumo.value.noCelular) {
+    return t('LIGACAO_NO_PAINEL.CONVERSA.NO_CELULAR');
+  }
   if (deSaida.value && resultado !== 'accepted') {
     return t('CONVERSA_CANAL.LIGACAO.VOZ_SEM_RESPOSTA');
   }
@@ -61,6 +90,7 @@ const titulo = computed(() => {
 
 const icone = computed(() => {
   if (resumo.value.video) return 'i-ph-video-camera-fill';
+  if (caiu.value) return 'i-ph-phone-disconnect-fill';
   if (deSaida.value) return 'i-ph-phone-outgoing-fill';
   return perdida.value ? 'i-ph-phone-x-fill' : 'i-ph-phone-incoming-fill';
 });
@@ -73,7 +103,7 @@ const icone = computed(() => {
       deSaida ? 'bg-[#D9FDD3] dark:bg-[#144D37]' : 'bg-white dark:bg-[#242626]'
     "
     role="note"
-    :aria-label="hora ? `${titulo}, ${hora}` : titulo"
+    :aria-label="[titulo, detalhe, hora].filter(Boolean).join(', ')"
     data-ligacao-do-whatsapp
   >
     <span
@@ -98,6 +128,13 @@ const icone = computed(() => {
         data-titulo-da-ligacao
       >
         {{ titulo }}
+      </span>
+      <span
+        v-if="detalhe"
+        class="block text-[13px] text-[#3B3B3B] dark:text-[#D1D1D1]"
+        data-detalhe-da-ligacao
+      >
+        {{ detalhe }}
       </span>
       <span
         v-if="hora"
