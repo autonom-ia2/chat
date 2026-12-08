@@ -98,12 +98,13 @@ RSpec.describe Crm::MetaAds::Relatorio::Pdf do
   it 'gastou só em anúncio que não leva ao WhatsApp: a capa diz o porquê e o que fazer' do
     connection = create_meta_ads_insights_connection(account)
     Crm::MetaAdObject.create!(account: account, meta_object_id: 'set-site', object_type: 'adset', destination_type: 'WEBSITE', fetched_at: now)
-    Crm::MetaAdInsightDaily.create!(account: account, ad_account_id: connection.ad_account_id, ad_id: '120254932730050416', date: Date.new(2026, 10, 19),
-                                    adset_id: 'set-site', currency: 'BRL', spend: 24.69, attribution_window: '7d_click', fetched_at: now)
+    Crm::MetaAdInsightDaily.create!(account: account, ad_account_id: connection.ad_account_id, ad_id: '120254932730050416',
+                                    date: Date.new(2026, 10, 19), adset_id: 'set-site', currency: 'BRL', spend: 24.69,
+                                    attribution_window: '7d_click', fetched_at: now)
 
     capa = texto(described_class.new(Crm::MetaAds::Relatorio::Dados.new(connection, period: '30d', account: account)).gerar).first
 
-    expect(capa).to include('Você investiu R$', 'crie um anúncio que leve ao WhatsApp')
+    expect(capa.squish).to include('Você investiu R$', 'crie um anúncio que leve ao WhatsApp')
   end
 
   it 'sem ninguém de anúncio no período, a capa avisa e não há outras páginas' do

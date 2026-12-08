@@ -163,17 +163,9 @@ class Crm::MetaAds::Panel::Report
 
   def totals
     @totals ||= {
-      spend: invested.round(2), conversation_spend: total_spend.round(2),
-      conversations: cohort.conversation_ads.size, quotes: cohort.cards.count(&:quote?),
-      open_quotes: cohort.cards.count { |card| card.quote? && !card.sale? },
+      spend: invested.round(2), conversation_spend: total_spend.round(2), conversations: cohort.conversation_ads.size,
       cost_per_conversation: ratio(total_spend, cohort.conversation_ads.size)
-    }.merge(sales_totals, outcome_counts(cohort.cards))
-  end
-
-  # Em negociação (card aberto, com o valor) e perdidos: o "o que virou" da frase do painel sem login (#1960).
-  def outcome_counts(cards)
-    open = cards.select(&:open?)
-    { open: open.size, open_value: open.sum(&:value).round(2), lost: cards.count(&:lost?) }
+    }.merge(Crm::MetaAds::Panel::CardTotals.new(cohort.cards).to_h, sales_totals)
   end
 
   def sales_totals
