@@ -221,7 +221,7 @@ class Crm::MetaAds::Panel::Report
       ad_id: ad_id, spend: spend.round(2), conversations: cohort.conversation_ads.values.count(ad_id),
       quotes: cards.count(&:quote?), sales: sales.size, sales_value: sales.sum(&:value).round(2), cost_per_sale: ratio(spend, sales.size),
       comments: results.for(ad_id)[:comments]
-    }.merge(ad_look(ad_id), outcome_counts(cards))
+    }.merge(ad_look(ad_id), Crm::MetaAds::Panel::CardTotals.new(cards).outcomes)
   end
 
   # Nome (o resolvido pela Meta, senão o título do clique, também logo depois de conectar, enquanto a Meta não manda
