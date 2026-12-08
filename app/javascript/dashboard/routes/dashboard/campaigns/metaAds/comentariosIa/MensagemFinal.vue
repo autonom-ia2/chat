@@ -14,6 +14,8 @@ const props = defineProps({
   perfil: { type: Boolean, default: false },
   // A bolha azul, do lado de quem manda (a prévia do jeito direto).
   azul: { type: Boolean, default: false },
+  // #3489: o balão ocupa a largura toda da moldura onde está (a prévia do "Chamar no privado").
+  cheio: { type: Boolean, default: false },
 });
 // A foto chega depois da conversa rolar: avisa para rolar de novo.
 const emit = defineEmits(['carregou']);
@@ -81,12 +83,13 @@ const BOTAO =
     </div>
     <div
       v-bind="$attrs"
-      class="flex w-fit max-w-[88%] flex-col gap-2 rounded-2xl p-2 text-sm leading-5"
-      :class="
+      class="flex flex-col gap-2 rounded-2xl p-2 text-sm leading-5"
+      :class="[
+        cheio ? 'w-full max-w-full' : 'w-fit max-w-[88%]',
         azul
           ? 'rounded-br-md bg-n-blue-9 text-white'
-          : 'rounded-bl-md bg-n-alpha-2 text-n-slate-12'
-      "
+          : 'rounded-bl-md bg-n-alpha-2 text-n-slate-12',
+      ]"
     >
       <span class="whitespace-pre-line px-1.5 py-0.5">{{ message }}</span>
       <span v-if="chega === 'button'" data-ia-arquivo="button" :class="BOTAO">

@@ -45,6 +45,25 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Registro do
     expect(Crm::MetaAdsCommentPerson.count).to eq(0)
   end
 
+  it 'o privado do dono (#3489): só quem reservou agora (:nova) pode soltar a pessoa; a que já era do comentário vem como :existente' do
+    item = Crm::MetaAds::ComentariosIa::Comentario.new(network: 'instagram', account_id: account.id, comment_id: 'c-1', post_id: '1790',
+                                                       from_id: 'igsid-1')
+
+    expect(described_class.reservar_pessoa_do_dono!(item)).to eq(:nova)
+    expect(described_class.reservar_pessoa_do_dono!(item)).to eq(:existente)
+    expect(described_class.reservar_pessoa_do_dono!(item.dup.tap { |outro| outro.comment_id = 'c-2' })).to be_nil
+  end
+
+  it 'o pedido do dono acabou (#3489): uma linha por comentário, e cada pedido troca a hora' do
+    described_class.tentou_pelo_dono!(comentario)
+    Crm::MetaAdsCommentAction.update_all(at: 1.hour.ago) # rubocop:disable Rails/SkipsModelValidations
+    described_class.tentou_pelo_dono!(comentario)
+
+    expect(Crm::MetaAdsCommentAction.where(action: 'owner_private_tried').pluck(:actor)).to eq(['ai'])
+    expect(Crm::MetaAdsCommentAction.sole.at).to be_within(5.seconds).of(Time.current)
+    expect(Crm::MetaAds::ComentariosIa::Esperando.por_anuncio(account.id, ['120'])).to eq('120' => 0)
+  end
+
   it 'a recusa do privado em resposta (#2454) fica com o código e o subcódigo da Meta, como IA' do
     described_class.recusa_do_privado!(comentario, codigo: 100, subcodigo: 2_534_023)
 
@@ -79,6 +98,32 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Registro do
     described_class.soltar!(comentario, 'private_reply')
 
     expect(Crm::MetaAdsCommentAction.pluck(:action, :actor)).to eq([%w[reply user]])
+  end
+
+  # #3489: o dono mandou o privado do agente.
+  it 'soltar_com_o_dono! tira o motivo de estar com o dono, de qualquer um, e deixa a leitura, o privado e os outros comentários' do
+    described_class.reservar!(comentario)
+    described_class.reservar!(comentario('c-2'))
+    %w[ai_unread kept_for_owner private_reply_failed private_reply_already no_care].each do |acao|
+      Crm::MetaAdsCommentAction.record!(account: account, network: 'instagram', comment_id: 'c-1', action: acao, actor: 'ai')
+    end
+    Crm::MetaAdsCommentAction.record!(account: account, network: 'instagram', comment_id: 'c-1', action: 'private_reply', actor: 'ai')
+    Crm::MetaAdsCommentAction.record!(account: account, network: 'instagram', comment_id: 'c-2', action: 'ai_unread', actor: 'ai')
+
+    described_class.soltar_com_o_dono!(comentario)
+
+    expect(Crm::MetaAdsCommentAction.where(comment_id: 'c-1').pluck(:action)).to contain_exactly('ai_seen', 'private_reply')
+    expect(Crm::MetaAdsCommentAction.where(comment_id: 'c-2').pluck(:action)).to contain_exactly('ai_seen', 'ai_unread')
+  end
+
+  it 'conversa_do_dono devolve a conversa que o motivo de antes já abriu para a equipe, ou nada' do
+    expect(described_class.conversa_do_dono(comentario)).to be_nil
+
+    conversa = create(:conversation, account: account)
+    Crm::MetaAdsCommentAction.record!(account: account, network: 'instagram', comment_id: 'c-1', action: 'private_reply_failed', actor: 'ai',
+                                      conversation: conversa)
+
+    expect(described_class.conversa_do_dono(comentario)).to eq(conversa)
   end
 
   it 'a reivindicação devolve a linha, que o adaptador confirma quando a Meta aceita' do

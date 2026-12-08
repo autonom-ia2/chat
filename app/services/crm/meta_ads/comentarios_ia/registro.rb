@@ -29,6 +29,8 @@ module Crm::MetaAds::ComentariosIa::Registro
   JA_TEM_PRIVADO = 'private_reply_already'.freeze
   # Chegou sem cuidado ligado (#2519): a IA não cuida, e o comentário fica com o dono. Antes, sumia sem registro.
   SEM_CUIDADO = 'no_care'.freeze
+  # #3489: o envio que o dono pediu pelo botão terminou (mandou, recusou ou não pôde). A tela lê a hora no Painel (`owner_tried_at`).
+  TENTOU_O_DONO = 'owner_private_tried'.freeze
   # O motivo é uma frase curta; o que passar disso é cortado.
   MOTIVO_MAXIMO = 500
 
@@ -103,6 +105,24 @@ module Crm::MetaAds::ComentariosIa::Registro
                                     comment_id: comentario.comment_id.to_s).delete_all
   end
 
+  # #3489, o privado que o dono pediu: :nova só para quem reservou agora (e só essa quem reservou pode soltar); :existente quando a
+  # pessoa já estava reservada por este mesmo comentário (sobra de um envio que morreu: o envio em si é travado pela linha
+  # `private_reply`); nil quando outro comentário dela neste post já tem o privado.
+  def reservar_pessoa_do_dono!(comentario)
+    Crm::MetaAdsCommentPerson.create!(pessoa(comentario).merge(comment_id: comentario.comment_id.to_s))
+    :nova
+  rescue ActiveRecord::RecordNotUnique
+    :existente if Crm::MetaAdsCommentPerson.exists?(pessoa(comentario).merge(comment_id: comentario.comment_id.to_s))
+  end
+
+  # #3489: o pedido do dono terminou. Uma linha por comentário; cada pedido troca a hora.
+  def tentou_pelo_dono!(comentario)
+    agora = Time.current
+    return if linha(comentario, TENTOU_O_DONO).update_all(at: agora, updated_at: agora).positive? # rubocop:disable Rails/SkipsModelValidations
+
+    registrar!(comentario, TENTOU_O_DONO)
+  end
+
   # A Meta recusou o privado: a pessoa pode receber pelo próximo comentário. Só a reserva deste comentário sai.
   def soltar_pessoa!(comentario)
     Crm::MetaAdsCommentPerson.where(pessoa(comentario)).where(comment_id: comentario.comment_id.to_s).delete_all
@@ -138,6 +158,23 @@ module Crm::MetaAds::ComentariosIa::Registro
 
   def soltar!(comentario, acao)
     linha(comentario, acao).delete_all
+  end
+
+  # O dono mandou o privado do agente (#3489, CuidarPeloDono): o que a IA tinha deixado com ele no comentário ("não cuidei",
+  # "pergunta", "não era o caso"…) deixa de valer. Sem isso, o Esperando continuaria contando um comentário que já tem resposta, e o
+  # Painel mostraria o motivo de antes, não o resultado de agora. A leitura (`ai_seen`) e o privado ficam.
+  def soltar_com_o_dono!(comentario)
+    linha_do_comentario(comentario).where(action: Crm::MetaAds::ComentariosIa::Esperando::COM_O_DONO + [SEM_CUIDADO]).delete_all
+  end
+
+  # A conversa que o motivo de antes já abriu para a equipe (a mais recente), ou nil.
+  def conversa_do_dono(comentario)
+    linha_do_comentario(comentario).where(action: Crm::MetaAds::ComentariosIa::Esperando::COM_O_DONO).where.not(conversation_id: nil)
+                                   .order(:id).last&.conversation
+  end
+
+  def linha_do_comentario(comentario)
+    acoes(comentario.account_id).where(network: comentario.network, comment_id: comentario.comment_id)
   end
 
   def linha(comentario, acao)

@@ -7,7 +7,9 @@
 # - `action`: o que a pessoa (#2196, #2197) ou a IA dos comentários (#2212) fez. `ai_seen`, `to_you`,
 #   `private_reply_failed` e `kept_for_owner` são só da IA: a leitura do comentário, a reclamação passada à pessoa, o
 #   privado recusado e a pergunta que era o caso do privado, mas ficou com o dono (o privado não sai ali). `no_care`
-#   (#2519) também: o comentário que chegou sem cuidado ligado, para não sumir sem registro.
+#   (#2519) também: o comentário que chegou sem cuidado ligado, para não sumir sem registro. `owner_private_tried` (#3489): a hora
+#   em que o envio pedido pelo dono, no botão "Chamar no privado", terminou (mandou, recusou ou não pôde); uma linha por comentário,
+#   com `at` trocado a cada pedido. Só serve para a tela saber que o pedido acabou: não é "Esperando você" nem ação na Meta.
 # - `actor`: `user` (com `user_id`) ou `ai`.
 # - `conversation_id`: na resposta no privado, a conversa da caixa onde ela continua.
 # - `ai_decision`, `ai_confidence` e `ai_reason` (#2424): só na linha `ai_seen`, o que a IA escolheu, com que certeza
@@ -32,7 +34,7 @@ class Crm::MetaAdsCommentAction < ApplicationRecord
 
   NETWORKS = %w[instagram facebook].freeze
   ACTIONS = %w[private_reply reply page_reply hide show delete ai_seen to_you private_reply_failed private_reply_unsure
-               kept_for_owner ai_unread private_reply_already no_care].freeze
+               kept_for_owner ai_unread private_reply_already no_care owner_private_tried].freeze
   ONCE = %w[private_reply ai_seen].freeze
   # O que a pessoa faz no comentário pela plataforma, fora o privado (#2519): a IA não age por cima, e o Painel não o
   # traz como "não vi a tempo". O privado da pessoa tem caminho próprio (a IA diz "já recebeu").

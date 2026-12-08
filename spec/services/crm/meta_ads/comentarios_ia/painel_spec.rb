@@ -16,9 +16,10 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Painel do
     { id: id, network: 'instagram', author: "pessoa#{id}", text: "texto #{id}", momento: momento, inbox_id: inbox.id, post_id: '1790' }
   end
 
-  def acao(comment_id, action, conversation: nil)
+  def acao(comment_id, action, conversation: nil, quando: nil)
     Crm::MetaAdsCommentAction.record!(account: account, network: 'instagram', comment_id: comment_id, action: action, actor: 'ai',
                                       conversation: conversation)
+                             .tap { |gravada| quando && gravada.update_columns(at: quando) } # rubocop:disable Rails/SkipsModelValidations
   end
 
   def conversa(private_reply:, respondeu: false)
@@ -51,6 +52,111 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Painel do
     expect(payload[:hidden].pluck(:id)).to eq(%w[6])
     expect(payload).to include(care: 'on', care_id: care.id, para_quem: 'Quem pedir o e-book', unanswered: 4, older: 1,
                                private_available: true)
+  end
+
+  # #3489: o botão "Mandar o privado do agente".
+  describe 'o privado do agente (#3489)' do
+    before { allow(Crm::MetaAds::ComentariosIa::MandarPrivadoJob).to receive(:perform_later) }
+
+    it 'cada comentário com o dono diz se o botão cabe: sim onde o privado resolve, não na reclamação e no que passou de 7 dias' do
+      acao('1', 'ai_seen')
+      acao('1', 'to_you', conversation: conversa(private_reply: nil))
+      acao('2', 'ai_seen')
+      acao('2', 'private_reply_failed')
+      acao('3', 'ai_seen', quando: 1.hour.ago)
+
+      pode = painel.payload[:to_see].to_h { |item| [item[:id], item[:can_send_private]] }
+
+      expect(pode).to eq('1' => false, '2' => true, '3' => true, '4' => true, '5' => false)
+    end
+
+    it 'a IA que leu há pouco e ainda não decidiu: sem botão, o dono espera' do
+      acao('3', 'ai_seen')
+
+      item = painel.payload[:to_see].find { |linha| linha[:id] == '3' }
+
+      expect([item[:kind], item[:can_send_private]]).to eq(['skipped', false])
+    end
+
+    it 'o privado que já saiu e deixou o comentário na lista (Facebook): sem botão' do
+      acao('3', 'ai_seen', quando: 1.hour.ago)
+      acao('3', 'private_reply')
+
+      item = painel.payload[:to_see].find { |linha| linha[:id] == '3' }
+
+      expect([item[:kind], item[:can_send_private]]).to eq(['skipped', false])
+    end
+
+    it 'diz a hora em que o último pedido do dono acabou, para a tela saber que o job rodou' do
+      acao('2', 'ai_seen', quando: 1.hour.ago)
+      acao('2', 'private_reply_failed', quando: 1.hour.ago)
+      tentou = acao('2', 'owner_private_tried', quando: 1.minute.ago)
+
+      itens = painel.payload[:to_see].index_by { |linha| linha[:id] }
+
+      expect(Time.zone.parse(itens['2'][:owner_tried_at])).to be_within(1.second).of(tentou.at)
+      expect(itens['3'][:owner_tried_at]).to be_nil
+    end
+
+    it 'sem o modo privado, nenhum botão' do
+      care.update!(modes: ['comment'])
+
+      expect(painel.payload[:to_see].pluck(:can_send_private)).to all(be(false))
+    end
+
+    it 'põe o envio na fila com ids só, o anúncio só no alvo de anúncio' do
+      painel.mandar_privado!('2')
+
+      expect(Crm::MetaAds::ComentariosIa::MandarPrivadoJob).to have_received(:perform_later)
+        .with(hash_including('comment_id' => '2', 'network' => 'instagram', 'post_id' => '1790', 'inbox_id' => inbox.id, 'ad_id' => nil),
+              care.id)
+      expect(Crm::MetaAds::ComentariosIa::MandarPrivadoJob).to have_received(:perform_later)
+        .with(satisfy { |dados| dados.keys.none? { |chave| %w[text from_name].include?(chave) } }, care.id)
+    end
+
+    it 'o segundo toque no mesmo comentário (outra aba, outra pessoa) recebe in_progress e não enfileira de novo' do
+      memoria = ActiveSupport::Cache::MemoryStore.new
+      allow(Rails).to receive(:cache).and_return(memoria)
+
+      painel.mandar_privado!('2')
+      expect { painel.mandar_privado!('2') }.to raise_error(described_class::Error, 'in_progress')
+
+      expect(Crm::MetaAds::ComentariosIa::MandarPrivadoJob).to have_received(:perform_later).once
+    end
+
+    it 'a fila que recusa solta a trava: o dono pode tentar de novo' do
+      memoria = ActiveSupport::Cache::MemoryStore.new
+      allow(Rails).to receive(:cache).and_return(memoria)
+      allow(Crm::MetaAds::ComentariosIa::MandarPrivadoJob).to receive(:perform_later).and_raise(Redis::CannotConnectError)
+
+      expect { painel.mandar_privado!('2') }.to raise_error(Redis::CannotConnectError)
+
+      allow(Crm::MetaAds::ComentariosIa::MandarPrivadoJob).to receive(:perform_later)
+      expect { painel.mandar_privado!('2') }.not_to raise_error
+    end
+
+    it 'recusa com o código que a tela explica, sem enfileirar' do
+      acao('1', 'ai_seen')
+      acao('1', 'to_you', conversation: conversa(private_reply: nil))
+
+      expect { painel.mandar_privado!('1') }.to raise_error(described_class::Error, 'not_waiting')
+      expect { painel.mandar_privado!('5') }.to raise_error(described_class::Error, 'too_old')
+      expect { painel.mandar_privado!('999') }.to raise_error(described_class::Error, 'comment_not_found')
+      expect(Crm::MetaAds::ComentariosIa::MandarPrivadoJob).not_to have_received(:perform_later)
+    end
+
+    it 'o privado já reservado ou mandado não sai outra vez (toque duplo): already_sent' do
+      acao('2', 'private_reply')
+
+      expect { painel.mandar_privado!('2') }.to raise_error(described_class::Error, 'already_sent')
+    end
+
+    it 'leitura da Meta que não ficou pronta: o código dela, sem enfileirar' do
+      allow(fonte).to receive(:ler).and_return({ status: 'meta_unavailable', linhas: [], escondidas: [] })
+
+      expect { painel.mandar_privado!('2') }.to raise_error(described_class::Error, 'meta_unavailable')
+      expect(Crm::MetaAds::ComentariosIa::MandarPrivadoJob).not_to have_received(:perform_later)
+    end
   end
 
   # #3306: onde a IA responde e quem responde.

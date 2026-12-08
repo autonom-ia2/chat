@@ -279,6 +279,70 @@ RSpec.describe 'CRM meta_ads_connection: IA cuida dos comentários do anúncio',
     expect(response.parsed_body['error']).to eq('already_read')
   end
 
+  # #3489: o botão "Mandar o privado do agente" no comentário que ficou com o dono.
+  describe 'o privado do agente num comentário (#3489)' do
+    before { put "#{base}/cuidado", params: corpo, headers: admin.create_new_auth_token, as: :json }
+
+    it 'o painel diz onde o botão cabe: o que ficou com o dono e tem até 7 dias, não o de mais de 7 dias' do
+      get "#{base}/cuidado", headers: admin.create_new_auth_token, as: :json
+
+      itens = response.parsed_body['to_see'].to_h { |item| [item['id'], item['can_send_private']] }
+      expect(itens).to eq('101' => true, '102' => true, '103' => false)
+    end
+
+    it 'enfileira o envio com os ids do anúncio, responde 202 e audita sem o texto do comentário' do
+      expect do
+        post "#{base}/cuidado/comentarios/101/privado", headers: admin.create_new_auth_token, as: :json
+      end.to have_enqueued_job(Crm::MetaAds::ComentariosIa::MandarPrivadoJob)
+        .with(hash_including('comment_id' => '101', 'ad_id' => ad_id, 'post_id' => media_id, 'inbox_id' => canal.inbox.id),
+              Crm::MetaAdsCommentCare.sole.id)
+
+      expect(response).to have_http_status(:accepted)
+      expect(response.parsed_body).to eq('queued' => true)
+      audit = Audited.audit_class.where(auditable: account, action: 'meta_ads_comment_care').order(:id).last
+      expect(audit.audited_changes).to include('action' => 'send_private', 'comment_id' => '101', 'ad_id' => ad_id)
+      expect(audit.audited_changes.to_s).not_to include('Quero o e-book')
+    end
+
+    it 'mais de 7 dias: 422 too_old, nada na fila' do
+      expect do
+        post "#{base}/cuidado/comentarios/103/privado", headers: admin.create_new_auth_token, as: :json
+      end.not_to have_enqueued_job(Crm::MetaAds::ComentariosIa::MandarPrivadoJob)
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.parsed_body['error']).to eq('too_old')
+    end
+
+    it 'comentário que não está mais na lista: 422 comment_not_found' do
+      post "#{base}/cuidado/comentarios/999/privado", headers: admin.create_new_auth_token, as: :json
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.parsed_body['error']).to eq('comment_not_found')
+    end
+
+    it 'cuidado pausado: 422 not_on' do
+      put "#{base}/cuidado", params: corpo.merge(status: 'paused'), headers: admin.create_new_auth_token, as: :json
+
+      post "#{base}/cuidado/comentarios/101/privado", headers: admin.create_new_auth_token, as: :json
+
+      expect(response.parsed_body['error']).to eq('not_on')
+    end
+
+    # No Instagram a linha `private_reply` marca o comentário e a Fonte o tira da lista (Fonte#espera?, `private_reply` não nulo):
+    # o segundo toque chega depois de ele sumir. `in_progress` (trava) e `already_sent` (privado em andamento no Facebook, a Fonte o mantém na
+    # lista) é do Painel, no painel_spec.
+    it 'Instagram: privado que já saiu ou está saindo tira o comentário da lista: 422 comment_not_found, nada na fila' do
+      Crm::MetaAdsCommentAction.record!(account: account, network: 'instagram', comment_id: '101', action: 'private_reply', actor: 'ai')
+
+      expect do
+        post "#{base}/cuidado/comentarios/101/privado", headers: admin.create_new_auth_token, as: :json
+      end.not_to have_enqueued_job(Crm::MetaAds::ComentariosIa::MandarPrivadoJob)
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.parsed_body['error']).to eq('comment_not_found')
+    end
+  end
+
   it 'prévia: decide com o "para quem" do dono e a legenda do post do anúncio (#2424)' do
     stub_request(:get, %r{#{ig}/#{media_id}\?.*fields=caption})
       .to_return(status: 200, headers: json, body: { caption: 'E-book de bolos por R$ 29' }.to_json)
@@ -361,6 +425,8 @@ RSpec.describe 'CRM meta_ads_connection: IA cuida dos comentários do anúncio',
       post "#{base}/cuidado/previa", params: { para_quem: 'x' }, headers: agente.create_new_auth_token, as: :json
       expect(response).to have_http_status(:forbidden)
       post "#{base}/cuidado/ler_antigos", headers: agente.create_new_auth_token, as: :json
+      expect(response).to have_http_status(:forbidden)
+      post "#{base}/cuidado/comentarios/101/privado", headers: agente.create_new_auth_token, as: :json
       expect(response).to have_http_status(:forbidden)
       expect(Crm::MetaAdsCommentCare.count).to eq(0)
     end
