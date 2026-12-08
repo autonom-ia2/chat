@@ -16,7 +16,7 @@ module Autonomia::Automacao::SemAcessoAoValor
     quem = automacao.ligada_por && automacao.account.account_users.find_by(user_id: automacao.ligada_por.id)
     protegidos = ::Autonomia::Automacao::ValorSemCorrespondencia.folhas_da(receita).filter_map { |folha| folha.dig('campo', '$valor') }
     protegidos.uniq.filter_map do |caminho|
-      ::Autonomia::Automacao::Valores::SEM_PERMISSAO[caminho] unless ::Autonomia::Automacao::Valores.pode_ler?(caminho, quem)
+      ::Autonomia::Automacao::Valores::SEM_PERMISSAO[caminho]&.to_s unless ::Autonomia::Automacao::Valores.pode_ler?(caminho, quem)
     end
   end
 end
