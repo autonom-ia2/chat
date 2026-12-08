@@ -186,7 +186,8 @@ RSpec.describe Autonomia::Agents::Operate::EventoJob, type: :job do
 
       expect(publicas).to be_empty
       nota = privadas.sole
-      expect(nota.content).to include("execução #{run.id}", 'fatos do dublê: falhou', 'passada para a equipe')
+      expect(nota.content).to include('fatos do dublê: falhou', 'passada para a equipe')
+      expect(nota.content).not_to include('execução')
       expect(nota.content_attributes).to include(evento::CHAVE => "#{run.id}:falhou")
       expect(conversation.reload).to have_attributes(status: 'open', assignee_agent_bot_id: agent_bot.id)
       expect(Rails.configuration.dispatcher).to have_received(:dispatch).with(Events::Types::CONVERSATION_BOT_HANDOFF, any_args)
@@ -229,6 +230,36 @@ RSpec.describe Autonomia::Agents::Operate::EventoJob, type: :job do
       described_class.new.perform(run.id, 'comparativo_tardio')
 
       expect(mensagens).to be_empty
+    end
+  end
+
+  # #3478: O ARQUIVO PROMETIDO QUE NÃO SAIU NÃO É CORTESIA. Sem a fala, a pessoa fica sem as opções: escala como os
+  # desfechos. Chega com a execução encerrada, a qualquer hora, e espera o turno do cliente em curso, como o tardio.
+  describe 'o arquivo que nao saiu de vez' do
+    after { Redis::Alfred.delete(Autonomia::Agents::Operate::TurnoEmCurso.chave(conversation.id)) }
+
+    it 'IA falhou de novo: passa a conversa, com a nota do evento' do
+      lia_responde(nil)
+      conversation.update!(ai_assignee: agent_bot, status: :pending)
+      run = execucao
+
+      described_class.new.perform(run.id, 'comparativo_nao_saiu', 0, 1)
+
+      expect(publicas).to be_empty
+      expect(privadas.sole.content_attributes).to include(evento::CHAVE => "#{run.id}:comparativo_nao_saiu")
+      expect(conversation.reload.status).to eq('open')
+      expect(Autonomia::Agents::AgentEvent.handed_off.where(agent: agent).count).to eq(1)
+    end
+
+    it 'com o cliente falando agora, espera o turno dele' do
+      Autonomia::Agents::Operate::TurnoEmCurso.abrir(conversation.id, 99)
+      run = execucao
+      allow(Autonomia::Agents::Answerer).to receive(:new).and_raise('o modelo nao devia ser chamado')
+
+      described_class.new.perform(run.id, 'comparativo_nao_saiu')
+
+      expect(mensagens).to be_empty
+      expect(reagendados).to eq([[run.id, 'comparativo_nao_saiu', 1, 0, []]])
     end
   end
 

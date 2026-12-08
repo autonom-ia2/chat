@@ -40,6 +40,7 @@ module Autonomia::Agents::Tools::Native::InsuranceQuote::Eventos
                    'Valores de cada seguradora: com o especialista, que os lê sem cotar de novo.',
     # A LIA RESOLVE SOZINHA (conversa 7057, 24/09/2026): sem o PDF ela mandava a pessoa pedir os valores, e a pessoa
     # ficava sem o que pediu. O turno de evento pode consultar o especialista (`ResponderAoEvento`), e é isso que ela faz.
+    # Vale quando NÃO há nova tentativa do arquivo; com ela, os fatos são os de `ARQUIVO_A_CAMINHO`.
     'valores_guardados' => 'A cotação terminou com preços, mas o comparativo em PDF não pôde ser enviado. Consulte agora o ' \
                            'especialista do ramo, que lê os valores sem cotar de novo, e mande à pessoa nesta resposta as ' \
                            'opções com seguradora e preço, como ele devolver. Não fale do PDF nem peça que ela peça. Se a ' \
@@ -62,21 +63,38 @@ module Autonomia::Agents::Tools::Native::InsuranceQuote::Eventos
                        'equipe olhar a melhor alternativa, sem prazo.',
     'encerrada_por_prazo' => 'Situação: terminou. Arquivo enviado nesta conversa: o comparativo em PDF das seguradoras. ' \
                              "#{ORDEM_DO_ARQUIVO} Valores de cada seguradora: com o especialista, que os lê sem cotar de novo.",
-    # O PDF QUE CHEGA DEPOIS NÃO CHEGA MUDO (#3478): a pessoa já recebeu as opções no fecho (`valores_guardados`), e o
-    # arquivo cai minutos depois. Sem a palavra da Lia ela não sabe o que é.
-    # A pessoa não sabia que viria arquivo (no fecho a Lia não fala do PDF), e as opções em texto podem não ter saído.
+    # O PDF QUE CHEGA DEPOIS NÃO CHEGA MUDO (#3478). No fecho a Lia em geral disse que mandaria o arquivo
+    # (`ARQUIVO_A_CAMINHO`), mas não sempre (fecho antes do deploy, nota ao atendente): quem confere é ela, na conversa.
     'comparativo_tardio' => 'Situação: a cotação já tinha terminado. Arquivo enviado agora nesta conversa: o PDF com a ' \
-                            'comparação das seguradoras. A pessoa não sabia que esse arquivo viria. ' \
-                            "#{ORDEM_DO_ARQUIVO} Diga numa frase curta que mandou em arquivo as opções da cotação, para " \
-                            'ela guardar ou olhar com calma. Não diga que estava faltando, que atrasou ou que houve falha. ' \
-                            'Se as opções com preço já estão na conversa, não repita os preços. Se a pessoa já se ' \
-                            'despediu, uma frase basta.'
+                            "comparação das seguradoras. #{ORDEM_DO_ARQUIVO} Diga numa frase curta que mandou o " \
+                            'arquivo com as opções da cotação: se na conversa você já tinha dito que mandaria, é essa ' \
+                            'promessa que se cumpre; se não, é para ela guardar ou olhar com calma. Não diga que atrasou ' \
+                            'ou que houve falha. Se as opções com preço já estão na conversa, não repita os preços. Se a ' \
+                            'pessoa já se despediu, uma frase basta.',
+    # O ARQUIVO PROMETIDO NÃO SAIU DE VEZ (#3478): as três tentativas do `EntregaTardiaJob` falharam. A pessoa espera o
+    # arquivo; sem esta fala, ela fica sem as opções. A Lia manda em texto, como no fecho sem nova tentativa.
+    'comparativo_nao_saiu' => 'Situação: a cotação já tinha terminado, e o arquivo com a comparação não pôde ser gerado. ' \
+                              'Se as opções com preço já estão na conversa, não as repita: se você tinha dito que mandaria ' \
+                              'o arquivo, diga numa frase curta que ele não ficou pronto e que as opções são as que já ' \
+                              'mandou; se não, não diga nada sobre arquivo. Se as opções ainda não estão na conversa, ' \
+                              'consulte agora o especialista do ramo, que lê os valores sem cotar de novo, e mande à ' \
+                              'pessoa nesta resposta as opções com seguradora e preço; se você tinha dito que mandaria o ' \
+                              'arquivo, diga numa frase curta que ele não ficou pronto e que as opções seguem aqui mesmo. ' \
+                              'Não narre o que falhou e não dê prazo.'
   }.freeze
+  # O PDF É O PRINCIPAL (decisão do Rodrigo, 08/12/2026, conversa 13 da conta 53). Com a nova tentativa do arquivo
+  # agendada (`Encerramento::ENTREGA_TARDIA_KEY`), a Lia não despeja os preços no fecho: diz que o arquivo vem em
+  # seguida, e só passa os preços em texto se a pessoa pedir. Se o arquivo não sair de vez, `comparativo_nao_saiu`.
+  ARQUIVO_A_CAMINHO = 'A cotação terminou com preços. O comparativo em PDF ainda está sendo gerado e vai ser enviado ' \
+                      'nesta conversa sozinho, quando ficar pronto. Diga numa frase curta que a cotação ficou pronta e ' \
+                      'que você manda o arquivo com as opções assim que ele ficar pronto, sem dar prazo. Não mande ' \
+                      'preços nesta resposta. Se a pessoa pedir os valores antes do arquivo, consulte o especialista do ' \
+                      'ramo, que os lê sem cotar de novo, e mande as opções com seguradora e preço.'.freeze
   # QUEM FICOU SEM PROPOSTA NÃO É ASSUNTO DO CLIENTE (chat#638, decisão do CEO de 24/09/2026): nem recusa, nem prazo, nem
   # instabilidade. A frase "não responderam a tempo, não foi recusa do risco" que estava nos fatos chegava ao cliente
   # quase igual. Quem fica sabendo é a equipe, pela nota interna (`NotaDaEquipe`).
   SEM_QUEM_FICOU_DE_FORA = 'Não fale de seguradora que ficou sem proposta, nem de prazo, recusa ou motivo.'.freeze
-  COM_RESULTADO = %w[concluida valores_guardados encerrada_por_prazo].freeze
+  COM_RESULTADO = %w[concluida valores_guardados encerrada_por_prazo comparativo_nao_saiu].freeze
   PEDIDO_AS_SEGURADORAS = 'Pedido às seguradoras, a partir do que a pessoa pediu:'.freeze
   NEM_SEMPRE_COTADO = 'O que cada seguradora cotou pode ser diferente do pedido, e está com o especialista.'.freeze
 
@@ -130,7 +148,14 @@ module Autonomia::Agents::Tools::Native::InsuranceQuote::Eventos
     # último o que a Lia não diz de quem ficou sem proposta.
     def fatos_com_resultado(tipo, run)
       sem_bonus = run.handle.to_h[self::SEM_BONUS_KEY].present?
-      [FATOS[tipo], *fatos_do_resultado(run), (SEM_BONUS if sem_bonus), SEM_QUEM_FICOU_DE_FORA].compact.join(' ')
+      [fato_principal(tipo, run), *fatos_do_resultado(run), (SEM_BONUS if sem_bonus), SEM_QUEM_FICOU_DE_FORA].compact.join(' ')
+    end
+
+    # O fecho sem PDF com a nova tentativa agendada promete o arquivo (`ARQUIVO_A_CAMINHO`); sem ela, manda os preços.
+    def fato_principal(tipo, run)
+      arquivo_a_caminho = tipo == 'valores_guardados' &&
+                          run.handle.to_h[::Autonomia::Agents::Tools::Encerramento::ENTREGA_TARDIA_KEY].present?
+      arquivo_a_caminho ? ARQUIVO_A_CAMINHO : FATOS[tipo]
     end
 
     # O QUE SÓ VALE PARA ESTA COTAÇÃO (item 6 da auditoria de voz, 26/09/2026): quantas seguradoras trouxeram preço

@@ -48,7 +48,7 @@ class Autonomia::Agents::Tools::EntregaTardiaJob < ApplicationJob
     # O vínculo não está mais autorizado (kill-switch, agente desligado, allowlist) ou mudou de dono: não manda, e a
     # equipe sabe. Pessoa no comando NÃO para a entrega (#313, `authorized_agent_inbox`): o arquivo vira nota interna
     # para ela (`AsyncPublisher`), e a nota do `chegou` diz o que fazer com ele.
-    return avisar_a_equipe(run, ferramenta, :nao_saiu) unless vinculo_autorizado?(run)
+    return avisar_a_equipe(run, ferramenta, :nao_saiu_sem_ia) unless vinculo_autorizado?(run)
 
     aceitas = Array(ferramenta.entregas_tardias(handle)).count { |entrega| publicar(run, entrega) }
     aceitas.zero? ? nao_saiu(run, ferramenta, tentativa) : chegou(run, ferramenta)
@@ -68,11 +68,12 @@ class Autonomia::Agents::Tools::EntregaTardiaJob < ApplicationJob
     avisar_a_equipe(run, ferramenta, :chegou)
   end
 
-  # O portal não gerou, ou gerou e o arquivo não baixou: tenta de novo na próxima espera. Na última, a equipe fica
-  # sabendo, com o caminho para mandar o PDF.
+  # O portal não gerou, ou gerou e o arquivo não baixou: tenta de novo na próxima espera. Na última, a Lia, que
+  # prometeu o arquivo no fecho, manda as opções em texto (`Evento::SEM_ARQUIVO`), e a equipe fica sabendo.
   def nao_saiu(run, ferramenta, tentativa)
     return self.class.agendar(run, tentativa + 1) if ESPERAS[tentativa + 1]
 
+    ::Autonomia::Agents::Tools::Evento.disparar(run, ::Autonomia::Agents::Tools::Evento::SEM_ARQUIVO)
     avisar_a_equipe(run, ferramenta, :nao_saiu)
   end
 

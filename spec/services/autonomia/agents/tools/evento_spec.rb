@@ -49,7 +49,8 @@ RSpec.describe Autonomia::Agents::Tools::Evento do
 
       expect(described_class.disparar(run, 'concluida')).to be(false)
       expect(described_class.disparar(run, 'comparativo_tardio')).to be(true)
-      expect(eventos_disparados(run)).to eq(['comparativo_tardio'])
+      expect(described_class.disparar(run, 'comparativo_nao_saiu')).to be(true)
+      expect(eventos_disparados(run)).to eq(%w[comparativo_tardio comparativo_nao_saiu])
       expect(run.reload.handle).not_to have_key(described_class::FECHO_KEY)
     end
 

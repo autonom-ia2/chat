@@ -124,10 +124,10 @@ class Autonomia::Agents::Operate::EventoJob < ApplicationJob
   # #1430: O RESULTADO DA CONSULTA HTTP NÃO ATRAVESSA O TURNO DO CLIENTE. O turno que desistiu da consulta ainda está
   # postando o "estou consultando", ou a pessoa escreveu de novo e o agente está respondendo (`Operate::TurnoEmCurso`,
   # a marca que a própria flag da consulta liga, com ou sem `agente_so_informa`): o evento espera esse turno terminar,
-  # com o teto da dependência. Só nos eventos da consulta e no aviso do PDF tardio (#3478), que chega a qualquer hora;
+  # com o teto da dependência. Só nos eventos da consulta e nos de depois do fecho (#3478), que chegam a qualquer hora;
   # onde a marca não é ligada (conta sem essas flags), a espera não age, e o aviso conta só com a cadeia do turno.
   def turno_do_cliente_em_curso?(evento, conversation, adiamentos)
-    (evento.consulta? || evento.tardio?) && adiamentos < AsyncConfig::MAX_DEPENDENCY_DEFERRALS &&
+    (evento.consulta? || evento.depois_do_fecho?) && adiamentos < AsyncConfig::MAX_DEPENDENCY_DEFERRALS &&
       ::Autonomia::Agents::Operate::TurnoEmCurso.em_curso?(conversation.id)
   end
 

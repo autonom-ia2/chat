@@ -423,6 +423,17 @@ RSpec.describe Autonomia::Agents::Tools::Native::InsuranceQuote do
       described_class.fatos_do_evento(tipo, Autonomia::Agents::ToolRun.new(handle: handle, faixa: faixa))
     end
 
+    # O PDF É O PRINCIPAL (#3478, 08/12/2026): com a nova tentativa do arquivo agendada, o fecho promete o arquivo e
+    # não manda preços; sem ela, a Lia manda os valores, como desde a conversa 7057.
+    it 'valores guardados com o arquivo a caminho prometem o arquivo; sem ele, mandam os valores' do
+      a_caminho = fatos('valores_guardados', handle: { Autonomia::Agents::Tools::Encerramento::ENTREGA_TARDIA_KEY => true })
+      expect(a_caminho).to include(described_class::ARQUIVO_A_CAMINHO)
+      expect(a_caminho).not_to include('Consulte agora o especialista')
+
+      expect(fatos('valores_guardados')).to include('Consulte agora o especialista')
+      expect(fatos('valores_guardados')).not_to include(described_class::ARQUIVO_A_CAMINHO)
+    end
+
     # O QUE DEU ERRADO VAI PARA A EQUIPE (decisão do CEO, 23/09/2026): a fala de encaminhar é o gatilho do handoff do
     # CRM. Nenhum deles oferece cotar de novo: a incerta pode já ter cotado (e pago) no portal, e o formulário
     # indisponível recusaria de novo.
@@ -441,7 +452,7 @@ RSpec.describe Autonomia::Agents::Tools::Native::InsuranceQuote do
     it 'todo desfecho com resultado manda nao falar de quem ficou sem proposta, e nenhum fala de prazo ou recusa' do
       aguardando = { described_class::RESULTADO_KEY => { '13' => { 'nome' => 'Mitsui', 'desfecho' => 'aguardando' } } }
 
-      %w[concluida valores_guardados encerrada_por_prazo].each do |tipo|
+      %w[concluida valores_guardados encerrada_por_prazo comparativo_nao_saiu].each do |tipo|
         texto = fatos(tipo, handle: aguardando)
         expect(texto).to include(described_class::SEM_QUEM_FICOU_DE_FORA)
         expect(texto).not_to include('não responderam', 'a tempo', 'recusa do risco', 'instabilidade')
