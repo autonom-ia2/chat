@@ -49,8 +49,23 @@ export const comAnuncios = dados => {
   };
 };
 
-export const carregarCatalogo = () => {
-  if (catalogo.value) return Promise.resolve(catalogo.value);
+// O catálogo fica na memória pela vida da página; só a lista de anúncios muda
+// com o tempo (um anúncio novo chega), então o editor pede `renovarAnuncios` e
+// só ela é trocada, sem refazer o resto do catálogo.
+const renovarOsAnuncios = () =>
+  AutomacoesAPI.passos().then(({ data }) => {
+    catalogo.value = comAnuncios({
+      ...catalogo.value,
+      anuncios: data.anuncios,
+    });
+    return catalogo.value;
+  });
+
+export const carregarCatalogo = ({ renovarAnuncios = false } = {}) => {
+  if (catalogo.value)
+    return renovarAnuncios
+      ? renovarOsAnuncios()
+      : Promise.resolve(catalogo.value);
   if (!carregando) {
     carregando = AutomacoesAPI.passos()
       .then(({ data }) => {

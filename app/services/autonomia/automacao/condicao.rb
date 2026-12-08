@@ -69,9 +69,11 @@ class Autonomia::Automacao::Condicao
     [condicao.dig('campo', '$valor')]
   end
 
-  def initialize(condicao, valores)
+  # `sem_bloqueio`: lê o valor protegido bloqueado como se passasse. Só para `barrada_pelo_bloqueio?`.
+  def initialize(condicao, valores, sem_bloqueio: false)
     @condicao = condicao
     @valores = valores
+    @sem_bloqueio = sem_bloqueio
   end
 
   # O ensaio (#3482) mostra qual condição passou, também dentro do grupo: a mesma forma da condição, com `passou` em cada
@@ -85,14 +87,24 @@ class Autonomia::Automacao::Condicao
   end
 
   def verdadeira?
-    return @condicao['todas'].all? { |filha| self.class.new(filha, @valores).verdadeira? } if @condicao.key?('todas')
-    return @condicao['alguma'].any? { |filha| self.class.new(filha, @valores).verdadeira? } if @condicao.key?('alguma')
+    return @condicao['todas'].all? { |filha| filha_de(filha).verdadeira? } if @condicao.key?('todas')
+    return @condicao['alguma'].any? { |filha| filha_de(filha).verdadeira? } if @condicao.key?('alguma')
 
     caminho = @condicao.dig('campo', '$valor')
     atual = @valores.ler(caminho)
     # O valor protegido que quem ligou não pode ler não é "vazio": a condição é falsa em qualquer operador (#3477).
-    return false if @valores.bloqueado?(caminho)
+    return @sem_bloqueio if @valores.bloqueado?(caminho)
 
     OPERACOES.fetch(@condicao['op']).call(atual, @condicao['valor'])
   end
+
+  # A condição deu "não" e foi uma leitura bloqueada que decidiu: com o valor liberado ela passaria. É o que o histórico
+  # diz ("quem ligou não pode ver"); um "não" que outra condição do grupo já decidia não leva esse motivo.
+  def barrada_pelo_bloqueio?
+    !verdadeira? && self.class.new(@condicao, @valores, sem_bloqueio: true).verdadeira?
+  end
+
+  private
+
+  def filha_de(filha) = self.class.new(filha, @valores, sem_bloqueio: @sem_bloqueio)
 end

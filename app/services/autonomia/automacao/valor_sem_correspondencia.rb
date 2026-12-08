@@ -34,9 +34,14 @@ module Autonomia::Automacao::ValorSemCorrespondencia
 
   # Os filtros de texto do "Só se" do gatilho, do "se" e do "esperar até", com as condições de várias partes abertas.
   def filtros(receita)
+    folhas_da(receita).select { |folha| TIPOS.key?(folha.dig('campo', '$valor')) }
+  end
+
+  # Todas as condições simples da receita: as do "Só se" do gatilho, do "se" e do "esperar até".
+  def folhas_da(receita)
     passos = ::Autonomia::Automacao::Receita.new(receita, conta: nil, account_user: nil).passos
     condicoes = [*Array(receita.dig('gatilho', 'filtros')), *passos.filter_map { |passo| passo['condicao'] }]
-    condicoes.flat_map { |condicao| folhas(condicao) }.select { |folha| TIPOS.key?(folha.dig('campo', '$valor')) }
+    condicoes.flat_map { |condicao| folhas(condicao) }
   end
 
   def folhas(condicao)

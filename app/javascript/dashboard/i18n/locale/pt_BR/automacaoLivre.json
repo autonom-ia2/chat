@@ -487,6 +487,12 @@
       "ENSAIO_TODAS_PASSOU": "Todas destas são verdade, então o grupo passa.",
       "ENSAIO_TODAS_NAO": "Nem todas destas são verdade, então o grupo não passa."
     },
+    "SEM_ACESSO": {
+      "TITULO": "Quem ligou esta automação não pode ver um valor que ela usa",
+      "ANUNCIO_DE_ORIGEM": "Quem ligou não pode ver os Anúncios da Meta, então as condições pelo anúncio de origem dão “não”.",
+      "VALOR_DE_VENDA": "Quem ligou não pode ver os valores de venda, então as condições pelo valor do card dão “não”.",
+      "O_QUE_FAZER": "Peça a quem tem a permissão para ligar esta automação de novo."
+    },
     "ALTERAR_PAINEL": {
       "PASSO": "Alterar o passo",
       "GATILHO": "Alterar quando começa",
