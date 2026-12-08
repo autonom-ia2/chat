@@ -202,10 +202,35 @@ describe('Anúncios da Meta · o que fazer hoje, até 3 ações (#1110, F5)', ()
     });
 
     const text = wrapper.find('[data-daily-text]').text();
+    expect(text).toContain('Nos últimos 30 dias');
     expect(text).toContain('24,69');
     expect(text).toContain('nenhum leva ao WhatsApp');
     expect(text).not.toContain('Ainda não há gasto');
     expect(wrapper.find('[data-daily-why]').text()).toContain('Criar anúncio');
+  });
+
+  // O texto nunca manda tocar num botão que a pessoa não tem (regra de ouro: nenhum beco sem saída).
+  it('points to "Create ad" only when that button is on the screen (#3488)', async () => {
+    useRealI18n('pt_BR');
+    const whyOf = async props => {
+      const wrapper = await mountAction({
+        advice: advice([NO_DATA_OUTSIDE]),
+        currency: 'BRL',
+        ...props,
+      });
+      const why = wrapper.find('[data-daily-why]').text();
+      wrapper.unmount();
+      return why;
+    };
+
+    expect(await whyOf({ canCreate: true })).toContain('Criar anúncio');
+    expect(await whyOf({ canCreate: false })).toContain(
+      'Gerenciador de Anúncios da Meta'
+    );
+    expect(await whyOf({ canCreate: false })).not.toContain('Criar anúncio');
+    expect(await whyOf({ readOnly: true, canCreate: false })).toContain(
+      'Peça a quem cuida'
+    );
   });
 
   // #1794: quem só tem meta_ads_view vê as ações e abre as listas, sem gesto do consultor nem passo da conexão.

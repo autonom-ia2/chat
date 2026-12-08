@@ -289,7 +289,7 @@ RSpec.describe Crm::MetaAds::Panel::Report do
 
       expect(report[:ads].pluck(:ad_id)).to eq([capa])
       expect(report[:other_ads].sole).to include(ad_id: 'alcance', spend: 500.0, destination: 'reach', private_conversations: 2, comments: 5)
-      expect(report[:totals]).to include(spend: 100.0, other_spend: 500.0, conversations: 1, cost_per_conversation: 100.0)
+      expect(report[:totals]).to include(spend: 600.0, conversation_spend: 100.0, other_spend: 500.0, conversations: 1, cost_per_conversation: 100.0)
       expect(report[:confidence]).to include(conversations: 1, ad: 1)
       expect(panel.ad('alcance')).to include(outside: true, verdict: nil, conversations: 0, private_conversations: 2)
     end

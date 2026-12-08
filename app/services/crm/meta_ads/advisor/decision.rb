@@ -170,7 +170,7 @@ module Crm::MetaAds::Advisor::Decision
   # A variante diz quanto foi, e o texto leva a pessoa ao que fazer (criar um anúncio que leve ao WhatsApp).
   def no_data(facts)
     outside = facts.dig(:account, :other_spend_30d).to_f
-    return action('no_data', {}) unless outside.positive?
+    return action('no_data', {}) unless outside.positive? && facts.dig(:account, :conversations_30d).to_i.zero?
 
     action('no_data', { spend: outside }, variant: 'outside')
   end

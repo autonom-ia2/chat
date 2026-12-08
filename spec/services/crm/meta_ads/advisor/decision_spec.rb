@@ -149,10 +149,16 @@ RSpec.describe Crm::MetaAds::Advisor::Decision do
 
   # #3488: dinheiro gasto em anúncio que não abre conversa não pode virar "ainda não há gasto".
   it 'sem anúncio de conversa, mas com gasto em anúncio de fora: o filler diz quanto foi' do
-    facts = { local_date: '2026-10-07', account: account.merge(other_spend_30d: 24.69), ads: [] }
+    facts = { local_date: '2026-10-07', account: account.merge(other_spend_30d: 24.69, conversations_30d: 0), ads: [] }
 
     expect(described_class.for(facts, account_rules, today: {}).sole)
       .to include(kind: 'no_data', variant: 'outside', facts: { 'spend' => 24.69 }, status: nil, position: 1)
+  end
+
+  it 'conversa de anúncio não identificado também desfaz a variante: ninguém diz "nenhum leva ao WhatsApp" com conversa na tela' do
+    facts = { local_date: '2026-10-07', account: account.merge(other_spend_30d: 24.69, conversations_30d: 3), ads: [] }
+
+    expect(described_class.for(facts, account_rules, today: {}).sole).to include(kind: 'no_data', variant: nil, facts: {})
   end
 
   it 'o gasto de fora só muda o filler quando não há anúncio de conversa' do

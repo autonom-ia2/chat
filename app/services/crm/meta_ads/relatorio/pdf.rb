@@ -58,12 +58,18 @@ class Crm::MetaAds::Relatorio::Pdf
   def capa
     topo = @pdf.capa(conta: @dados.account.name, titulo: t('title'), periodo: periodo,
                      rotulo: t('hero_label', name: nome_do_periodo(@dados.report)), frase: frase)
-    return @pdf.nota(t('empty'), topo: topo - 30, tamanho: 12) if totais[:conversations].to_i.zero?
+    return @pdf.nota(sem_conversa, topo: topo - 30, tamanho: 12) if totais[:conversations].to_i.zero?
 
     topo = @pdf.kpis(numeros, topo: topo + 34) - 26
     caminho(topo)
     melhores(topo)
     chamada_de_quem_espera
+  end
+
+  # Gastou e nada veio: se todo o dinheiro foi para anúncio que não abre conversa (#3488), a capa diz isso e o que fazer.
+  def sem_conversa
+    tudo_fora = totais[:other_spend].to_f.positive? && totais[:conversation_spend].to_f.zero?
+    t(tudo_fora ? 'empty_outside' : 'empty')
   end
 
   # No pé da capa: quantos esperam resposta, apontando a última página.

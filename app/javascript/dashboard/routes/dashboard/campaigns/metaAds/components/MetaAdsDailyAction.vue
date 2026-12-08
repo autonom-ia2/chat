@@ -20,6 +20,8 @@ const props = defineProps({
   // Quem só tem meta_ads_view (#1794): vê as ações e abre as listas, sem "Feito", "Dispensar", "Entendi" nem o
   // passo da conexão (esses gestos seguem do administrador).
   readOnly: { type: Boolean, default: false },
+  // Se o botão "Criar anúncio" está na tela (flag e permissão): o texto de "sem conversa" só manda tocar nele quando está.
+  canCreate: { type: Boolean, default: true },
 });
 
 const emit = defineEmits(['act', 'changed']);
@@ -168,6 +170,14 @@ const whyKey = (action, base, suffix) =>
     ? `${base}.WHY_NO_VALUE`
     : `${base}.WHY${suffix}`;
 
+// #3488: "sem anúncio de conversa" só manda tocar em "Criar anúncio" quando o botão está na tela; senão diz quem cria
+// (a equipe, ou o Gerenciador da Meta), para o texto nunca apontar para um botão que a pessoa não tem.
+const whySuffix = (action, suffix) => {
+  if (action.kind !== 'no_data' || suffix !== '_OUTSIDE') return suffix;
+  if (props.readOnly) return '_OUTSIDE_READ';
+  return props.canCreate ? suffix : '_OUTSIDE_META';
+};
+
 const ruleText = action => {
   const base = `${KEY}.${action.kind.toUpperCase()}`;
   const suffix = action.variant ? `_${action.variant.toUpperCase()}` : '';
@@ -179,7 +189,7 @@ const ruleText = action => {
   return {
     headline: t(textKey, params, pluralOf(action)),
     body: null,
-    why: t(whyKey(action, base, suffix), params),
+    why: t(whyKey(action, base, whySuffix(action, suffix)), params),
   };
 };
 

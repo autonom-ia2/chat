@@ -157,8 +157,8 @@ RSpec.describe Crm::MetaAds::WhatsappReport::MessageBuilder do
 
     it 'sem anúncio de conversa e com gasto em anúncio de fora, diz quanto foi e o que fazer' do
       expect(rule_line('no_data', { spend: 24.69 }, variant: 'outside')).to eq(
-        'O que fazer hoje: Seus anúncios gastaram R$ 24,69 nos últimos 30 dias, mas levam ao perfil ou ao site, não à conversa. ' \
-        'Para receber conversas, crie um anúncio que leve ao WhatsApp.'
+        'O que fazer hoje: Seus anúncios gastaram R$ 24,69 nos últimos 30 dias, mas nenhum leva ao WhatsApp. ' \
+        'Por isso não veio conversa. Para receber conversas, crie um anúncio que leve ao WhatsApp.'
       )
     end
 

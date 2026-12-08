@@ -226,17 +226,29 @@ const updated = computed(() =>
 const counted = (key, n) =>
   t(`CRM_KANBAN.META_ADS_HUB.PANEL.COUNT.${key}`, { n }, n);
 
+// Todo o dinheiro foi para anúncio que não leva ao WhatsApp e nenhuma conversa veio (#3488): o título diz o porquê do zero.
+const allOutside = computed(
+  () =>
+    !withoutSpend.value &&
+    !totals.value.conversations &&
+    Number(totals.value.other_spend) > 0 &&
+    !Number(totals.value.conversation_spend)
+);
+
+const headlineKey = () => {
+  if (withoutSpend.value)
+    return 'CRM_KANBAN.META_ADS_HUB.PANEL.HEADLINE_WHATSAPP';
+  return allOutside.value
+    ? 'CRM_KANBAN.META_ADS_HUB.PANEL.HEADLINE_OUTSIDE'
+    : 'CRM_KANBAN.META_ADS_HUB.PANEL.HEADLINE';
+};
+
 const headline = computed(() =>
-  t(
-    withoutSpend.value
-      ? 'CRM_KANBAN.META_ADS_HUB.PANEL.HEADLINE_WHATSAPP'
-      : 'CRM_KANBAN.META_ADS_HUB.PANEL.HEADLINE',
-    {
-      spend: fmt(totals.value.spend),
-      conversations: counted('CONVERSATIONS', totals.value.conversations || 0),
-      sales: counted('SALES', totals.value.sales || 0),
-    }
-  )
+  t(headlineKey(), {
+    spend: fmt(totals.value.spend),
+    conversations: counted('CONVERSATIONS', totals.value.conversations || 0),
+    sales: counted('SALES', totals.value.sales || 0),
+  })
 );
 
 // As ações do dia vêm prontas do servidor (Advisor::Analysis); o texto de cada uma é feito na própria lista.
@@ -274,6 +286,16 @@ const toggleList = step => {
 const canConnect = computed(
   () => panel.value?.source === 'whatsapp' && !props.readOnly && !props.sample
 );
+// "Tudo" quando o investido inteiro foi para anúncio sem conversa: o mesmo número duas vezes não ajuda.
+const outsideNote = outside => {
+  if (!outside) return undefined;
+  const all = outside >= Number(totals.value.spend);
+  return all
+    ? t('CRM_KANBAN.META_ADS_HUB.PANEL.SPEND_ALL_OUTSIDE_NOTE')
+    : t('CRM_KANBAN.META_ADS_HUB.PANEL.SPEND_OUTSIDE_NOTE', {
+        value: fmt(outside),
+      });
+};
 const spendStep = computed(() => {
   if (!withoutSpend.value) {
     // O investido é tudo o que gastou (#3488); o que foi para anúncio sem conversa aparece dito, não escondido.
@@ -283,11 +305,7 @@ const spendStep = computed(() => {
         key: 'SPEND',
         value: fmt(totals.value.spend),
         plural: 2,
-        note: outside
-          ? t('CRM_KANBAN.META_ADS_HUB.PANEL.SPEND_OUTSIDE_NOTE', {
-              value: fmt(outside),
-            })
-          : undefined,
+        note: outsideNote(outside),
       },
     ];
   }
@@ -653,6 +671,7 @@ onMounted(() => {
             :currency="panel.currency"
             :expanded="expandedTargets"
             :read-only="readOnly"
+            :can-create="canCreate"
             @act="onAdvice"
             @changed="live.reload()"
           />
