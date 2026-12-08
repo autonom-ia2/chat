@@ -98,7 +98,7 @@ describe Waha::Ligacoes::Atendimento do
 
         expect { atendimento.atender }.to raise_error(described_class::EstadoIncerto)
         expect(call.reload.status).to eq('ringing')
-      expect(call.meta.to_h).not_to have_key('atendendo')
+        expect(call.meta.to_h).not_to have_key('atendendo')
       end
     end
 
