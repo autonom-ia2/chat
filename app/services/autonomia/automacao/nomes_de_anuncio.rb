@@ -5,9 +5,10 @@
 #
 # Quem não pode ver o anúncio de origem (Crm::AnuncioDeOrigem) não recebe nome nenhum.
 #
-# A varredura roda na requisição do editor, então tem teto: só as conversas e os cards dos últimos `JANELA` dias (o anúncio
-# que ninguém clica há mais tempo sai da lista), e o resultado fica `VALIDADE` guardado, com `race_condition_ttl` para a
-# primeira abertura refazer a conta sozinha e as simultâneas lerem a anterior, sem repetir a consulta.
+# A varredura roda na requisição do editor, então tem teto: só as conversas com atividade e os cards criados nos
+# últimos `JANELA` dias (o anúncio que ninguém clica há mais tempo sai da lista; um toque novo numa conversa antiga a
+# traz de volta). O resultado fica `VALIDADE` guardado, com `race_condition_ttl` para a primeira abertura refazer a
+# conta sozinha e as simultâneas lerem a anterior, sem repetir a consulta.
 #
 #   Autonomia::Automacao::NomesDeAnuncio.para(conta, user, account_user) -> nomes em ordem, para quem lê
 #   Autonomia::Automacao::NomesDeAnuncio.da_conta(conta)                  -> nomes em ordem, sem conferir quem lê
@@ -26,7 +27,7 @@ module Autonomia::Automacao::NomesDeAnuncio
             THEN jsonb_build_array(conversations.additional_attributes -> 'campaign') ELSE '[]'::jsonb END)
     ) AS toque
     WHERE conversations.account_id = :account_id
-      AND conversations.created_at >= :desde
+      AND conversations.last_activity_at >= :desde
       AND COALESCE(toque ->> 'ad_name', '') <> ''
   SQL
   private_constant :TOQUES_SQL

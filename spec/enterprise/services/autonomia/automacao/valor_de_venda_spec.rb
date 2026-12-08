@@ -147,6 +147,45 @@ RSpec.describe 'Automação livre: valor da venda com sales_value_view (#2597)',
       expect(ler(de_fora)).to be_nil
     end
 
+    # #3477: sem a chave, o valor não é "vazio": é "não posso ver". Antes, "vazio", "diferente" e "não contém" davam
+    # verdadeiro; agora toda condição sobre o valor dá falso para quem ligou sem a chave (e sem quem ligou).
+    describe 'a condição sobre o valor sem a chave de quem ligou' do
+      def condicao(operador, valor, quem)
+        Autonomia::Automacao::Condicao.new({ 'campo' => valor_do_card, 'op' => operador, 'valor' => valor },
+                                           Autonomia::Automacao::Valores.new(alvo: card, quem: quem))
+      end
+
+      def valor_do_card = { '$valor' => 'card.valor' }
+
+      it 'é falsa em qualquer operador, inclusive vazio, diferente e não contém' do
+        [sem_chave, nil].each do |quem|
+          %w[igual diferente contem nao_contem vazio preenchido maior menor].each do |operador|
+            expect(condicao(operador, 100, quem)).not_to be_verdadeira, "esperava falso em #{operador} (quem: #{quem.inspect})"
+          end
+        end
+      end
+
+      it 'com a chave, lê como sempre' do
+        expect([condicao('vazio', nil, com_chave).verdadeira?, condicao('diferente', 100, com_chave).verdadeira?,
+                condicao('nao_contem', 100, com_chave).verdadeira?, condicao('maior', 1000, com_chave).verdadeira?])
+          .to eq([false, true, true, true])
+      end
+
+      it 'só é "barrada pelo bloqueio" quando a leitura bloqueada decidiu' do
+        outra = { 'campo' => { '$valor' => 'card.titulo' }, 'op' => 'igual', 'valor' => 'Outro' }
+        valores = ->(quem) { Autonomia::Automacao::Valores.new(alvo: card, quem: quem) }
+        bloqueada = { 'campo' => valor_do_card, 'op' => 'vazio' }
+
+        sozinha = Autonomia::Automacao::Condicao.new(bloqueada, valores.call(sem_chave))
+        com_outra_falsa = Autonomia::Automacao::Condicao.new({ 'todas' => [bloqueada, outra] }, valores.call(sem_chave))
+        com_outra_certa = Autonomia::Automacao::Condicao.new({ 'todas' => [bloqueada, outra.merge('valor' => 'Pedido')] }, valores.call(sem_chave))
+        no_grupo_que_passa = Autonomia::Automacao::Condicao.new({ 'todas' => [{ 'alguma' => [bloqueada, outra.merge('valor' => 'Pedido')] }, outra] },
+                                                                valores.call(sem_chave))
+
+        expect([sozinha, com_outra_falsa, com_outra_certa, no_grupo_que_passa].map(&:barrada_pelo_bloqueio?)).to eq([true, false, true, false])
+      end
+    end
+
     it 'os outros campos do card não mudam' do
       expect(Autonomia::Automacao::Valores.new(alvo: card, quem: sem_chave).ler('card.titulo')).to eq('Pedido')
     end
@@ -196,6 +235,50 @@ RSpec.describe 'Automação livre: valor da venda com sales_value_view (#2597)',
       expect(conversa.reload.priority).to eq('low')
       expect(registros(execucao)).to eq([%w[s1 ok sem_ver_valor_de_venda], ['a2', 'ok', nil], %w[m1 pulado faltou_valor]])
       expect(conversa.messages.where('content LIKE ? OR content LIKE ?', '%2500%', 'Valor:%')).to be_empty
+    end
+
+    it 'quem ligou perdeu a chave, mas outra condição do grupo já dava "não": o histórico não culpa a permissão' do
+      outro_titulo = { 'campo' => { '$valor' => 'card.titulo' }, 'op' => 'igual', 'valor' => 'Outro' }
+      grupo = { 'id' => 's1', 'tipo' => 'se', 'condicao' => { 'todas' => [caro['condicao'], outro_titulo] },
+                'entao' => [prioridade_passo('a1', 'high')], 'senao' => [prioridade_passo('a2', 'low')] }
+      definicao = automacao_ligada(account, dono, [grupo], gatilho: gatilho)
+      tirar_a_chave
+
+      execucao = rodar(definicao)
+
+      expect(registros(execucao)).to eq([['s1', 'ok', nil], ['a2', 'ok', nil]])
+    end
+
+    # #3477: o "Só se" do gatilho bloqueado não abre execução, então nada fica no histórico; o aviso vai para o editor.
+    describe 'o aviso do editor (SemAcessoAoValor)' do
+      def avisos(definicao) = Autonomia::Automacao::SemAcessoAoValor.avisos(definicao.reload)
+
+      it 'avisa quando quem ligou perdeu a chave de um valor que uma condição usa, e entra no editor' do
+        definicao = automacao_ligada(account, dono, [caro], gatilho: gatilho)
+        editor = -> { Autonomia::Automacao::ParaTela.do_editor(definicao.reload, na_conta(dono)) }
+        antes = editor.call
+        tirar_a_chave
+
+        expect([avisos(definicao), antes.key?(:sem_acesso), editor.call[:sem_acesso]]).to eq([%w[valor_de_venda], false, %w[valor_de_venda]])
+      end
+
+      it 'vale também para o "Só se" do gatilho e para a automação ligada por ninguém' do
+        filtro = { 'campo' => valor, 'op' => 'maior', 'valor' => 1000 }
+        definicao = automacao_ligada(account, dono, [prioridade_passo('a1', 'high')], gatilho: gatilho.merge('filtros' => [filtro]))
+        definicao.update!(ligada_por: nil)
+
+        expect(avisos(definicao)).to eq(%w[valor_de_venda])
+      end
+
+      it 'fica calado com a chave, sem o valor em condição ou com a automação desligada' do
+        outra = pessoa_com(base + %w[sales_value_view])
+        com_chave = automacao_ligada(account, dono, [caro], gatilho: gatilho)
+        sem_valor = automacao_ligada(account, pessoa_com(base), [prioridade_passo('a1', 'high')], gatilho: gatilho)
+        desligada = automacao_ligada(account, outra, [caro], gatilho: gatilho).tap { |item| item.update!(ativa: false) }
+        AccountUser.find_by(account: account, user: outra).custom_role.update!(permissions: base)
+
+        expect([com_chave, sem_valor, desligada].map { |definicao| avisos(definicao) }).to eq([[], [], []])
+      end
     end
 
     # G2 (#2601): o assunto do e-mail lê com as permissões de quem ligou, como o texto da mensagem.

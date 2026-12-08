@@ -1,6 +1,7 @@
 import { mount } from '@vue/test-utils';
 import LivreCondicao from '../components/LivreCondicao.vue';
 import LivreAvisoDeValor from '../components/LivreAvisoDeValor.vue';
+import LivreAvisoSemAcesso from '../components/LivreAvisoSemAcesso.vue';
 import { comAnuncios } from '../catalogo';
 import { fraseDaCondicao, operadoresDoValor } from '../frases';
 
@@ -198,5 +199,21 @@ describe('LivreAvisoDeValor', () => {
     expect(texto).toContain(`${P}.TITULO|2`);
     expect(texto).toContain(`${P}.ANUNCIO_NENHUM`);
     expect(texto).toContain(`${P}.ETIQUETA_NENHUMA`);
+  });
+});
+
+describe('LivreAvisoSemAcesso', () => {
+  const P = 'AUTOMACAO_LIVRE.SEM_ACESSO';
+
+  it('diz o que quem ligou não vê e o único caminho: ligar de novo, com a permissão', () => {
+    const texto = mount(LivreAvisoSemAcesso, {
+      props: { tipos: ['anuncio_de_origem', 'valor_de_venda'] },
+      global: { mocks: { $t: chave => chave } },
+    }).text();
+
+    expect(texto).toContain(`${P}.TITULO`);
+    expect(texto).toContain(`${P}.ANUNCIO_DE_ORIGEM`);
+    expect(texto).toContain(`${P}.VALOR_DE_VENDA`);
+    expect(texto).toContain(`${P}.O_QUE_FAZER`);
   });
 });

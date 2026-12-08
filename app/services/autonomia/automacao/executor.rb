@@ -147,9 +147,11 @@ class Autonomia::Automacao::Executor
 
   def se(passo)
     lidos = valores
-    ramo = condicao?(passo['condicao'], lidos) ? 'entao' : 'senao'
-    # Condição que leu um valor protegido sem permissão dá "não", e o histórico diz por quê (Valores#bloqueados).
-    registrar(passo['id'], 'ok', (lidos.motivo_sem_acesso if ramo == 'senao'), 'ramo' => ramo)
+    condicao = ::Autonomia::Automacao::Condicao.new(passo['condicao'], lidos)
+    ramo = condicao.verdadeira? ? 'entao' : 'senao'
+    # O "não" que veio de um valor protegido que quem ligou não pode ler diz por quê no histórico (Valores#bloqueados).
+    motivo = lidos.motivo_sem_acesso if ramo == 'senao' && condicao.barrada_pelo_bloqueio?
+    registrar(passo['id'], 'ok', motivo, 'ramo' => ramo)
     @roteiro.entrar(passo, ramo)
   end
 

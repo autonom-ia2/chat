@@ -458,6 +458,12 @@
       "ETIQUETA_NENHUMA": "The account has no labels yet, so the filter for “{valor}” matches nobody. Create the label in Settings, under Labels, then pick its name in the filter.",
       "MAIS": "and {n} more"
     },
+    "SEM_ACESSO": {
+      "TITULO": "Whoever turned this automation on cannot see a value it uses",
+      "ANUNCIO_DE_ORIGEM": "Whoever turned it on cannot see Meta Ads, so the conditions on the ad of origin answer “no”.",
+      "VALOR_DE_VENDA": "Whoever turned it on cannot see sales values, so the conditions on the card value answer “no”.",
+      "O_QUE_FAZER": "Ask someone with the permission to turn this automation on again."
+    },
     "ALTERAR_PAINEL": {
       "PASSO": "Change the step",
       "GATILHO": "Change when it starts",

@@ -458,6 +458,12 @@
       "ETIQUETA_NENHUMA": "A conta ainda não tem nenhuma etiqueta, então o filtro por “{valor}” não pega ninguém. Crie a etiqueta em Configurações, em Etiquetas, e depois escolha o nome no filtro.",
       "MAIS": "e mais {n}"
     },
+    "SEM_ACESSO": {
+      "TITULO": "Quem ligou esta automação não pode ver um valor que ela usa",
+      "ANUNCIO_DE_ORIGEM": "Quem ligou não pode ver os Anúncios da Meta, então as condições pelo anúncio de origem dão “não”.",
+      "VALOR_DE_VENDA": "Quem ligou não pode ver os valores de venda, então as condições pelo valor do card dão “não”.",
+      "O_QUE_FAZER": "Peça a quem tem a permissão para ligar esta automação de novo."
+    },
     "ALTERAR_PAINEL": {
       "PASSO": "Alterar o passo",
       "GATILHO": "Alterar quando começa",

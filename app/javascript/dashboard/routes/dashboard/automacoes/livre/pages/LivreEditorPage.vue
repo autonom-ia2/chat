@@ -20,6 +20,7 @@ import LivreLigar from '../components/LivreLigar.vue';
 import LivreConfirmarLigar from '../components/LivreConfirmarLigar.vue';
 import LivreAvisoDeHorario from '../components/LivreAvisoDeHorario.vue';
 import LivreAvisoDeValor from '../components/LivreAvisoDeValor.vue';
+import LivreAvisoSemAcesso from '../components/LivreAvisoSemAcesso.vue';
 import LivreHistorico from '../components/LivreHistorico.vue';
 import LivreEnsaio from '../components/LivreEnsaio.vue';
 import LivrePortas from '../components/LivrePortas.vue';
@@ -474,6 +475,9 @@ const semHorario = computed(() => automacao.value?.sem_horario || []);
 const semCorrespondencia = computed(
   () => automacao.value?.sem_correspondencia || []
 );
+// #3477: quem ligou não pode ver um valor protegido que uma condição usa: ela dá
+// "não", e só quem tem a permissão resolve ligando de novo.
+const semAcesso = computed(() => automacao.value?.sem_acesso || []);
 const pedirLigar = () => {
   if (oQueLigarFaz(receita.value).pede || semHorario.value.length)
     confirmarLigar.value?.abrir();
@@ -484,7 +488,10 @@ const pedirLigar = () => {
 // "Tentar de novo", como na lista.
 const carregarTudo = async () => {
   try {
-    await Promise.all([carregarCatalogo(), editor.carregar(route.params.id)]);
+    await Promise.all([
+      carregarCatalogo({ renovarAnuncios: true }),
+      editor.carregar(route.params.id),
+    ]);
   } catch {
     estado.value = 'erro';
     return;
@@ -667,6 +674,7 @@ onMounted(() => {
           </div>
 
           <LivreAvisoDeHorario v-if="semHorario.length" :caixas="semHorario" />
+          <LivreAvisoSemAcesso v-if="semAcesso.length" :tipos="semAcesso" />
           <LivreAvisoDeValor
             v-if="semCorrespondencia.length"
             :avisos="semCorrespondencia"
