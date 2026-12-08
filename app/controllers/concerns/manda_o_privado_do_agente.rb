@@ -19,10 +19,15 @@ module MandaOPrivadoDoAgente
   def auditar_o_privado!
     Audited.audit_class.create!(
       auditable: Current.account, user: Current.user, action: self.class::AUDIT_ACTION,
-      audited_changes: alvo.slice('perfil', 'post_id', 'ad_id', 'networks').merge('action' => 'send_private',
-                                                                                  'comment_id' => params[:comment_id].to_s)
+      audited_changes: rede_na_auditoria.merge(alvo.slice('perfil', 'post_id', 'ad_id'))
+                                        .merge('action' => 'send_private', 'comment_id' => params[:comment_id].to_s)
     )
   rescue StandardError => e
     ChatwootExceptionTracker.new(e, account: Current.account).capture_exception
+  end
+
+  # Como as outras linhas de cada tela: `network` no post, `networks` no anúncio.
+  def rede_na_auditoria
+    alvo['kind'] == 'post' ? { 'network' => alvo['networks']&.first } : alvo.slice('networks')
   end
 end

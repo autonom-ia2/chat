@@ -12,13 +12,21 @@
 # com o cuidado pausado, antes de ligar, ou a fila dela não chegou nele) passa a ser do dono, e a IA não decide por cima.
 # O envio em andamento em outro lugar (toque duplo, dois donos) não manda de novo: o privado é uma linha só por comentário.
 class Crm::MetaAds::ComentariosIa::CuidarPeloDono < Crm::MetaAds::ComentariosIa::Cuidar
+  # `care_id`: o cuidado da tela em que o dono tocou. O motor acha o cuidado pelo post; num post impulsionado pode haver o do
+  # post e o do anúncio, e a mensagem que sai é a do cuidado que o dono estava vendo.
+  def initialize(comentario, care_id: nil, **)
+    super(comentario, **)
+    @care_id = care_id
+  end
+
   def call
     return unless dono_pode_mandar?
 
-    reservou = @registro.reservar!(registrado)
+    @reservou = @registro.reservar!(registrado)
     mandar_o_privado
   rescue StandardError
-    soltar_leitura if reservou && !@agiu
+    soltar_leitura if @reservou && !@agiu
+    @registro.soltar_pessoa_do_comentario!(registrado) unless @agiu
     raise
   end
 
@@ -33,10 +41,10 @@ class Crm::MetaAds::ComentariosIa::CuidarPeloDono < Crm::MetaAds::ComentariosIa:
 
   def mandar_o_privado
     lido = rede.ler
-    return descartar if lido.nil?
+    return sem_o_que_mandar { descartar } if lido.nil?
 
     @comentario = @comentario.lido(**lido)
-    return nao_cuidou('sem_quem_comentou') if da_conta? || @comentario.from_id.blank? || @comentario.post_id.blank?
+    return sem_o_que_mandar { nao_cuidou('sem_quem_comentou') } if da_conta? || @comentario.from_id.blank? || @comentario.post_id.blank?
     return trocar_o_motivo { ja_tem_privado } unless @registro.reservar_pessoa!(registrado)
 
     enviar(textos_do_dono)
@@ -81,8 +89,28 @@ class Crm::MetaAds::ComentariosIa::CuidarPeloDono < Crm::MetaAds::ComentariosIa:
     trocar_o_motivo { para_voce('private_reply_failed', recusa: { codigo: envio.codigo, subcodigo: envio.subcodigo }) }
   end
 
+  # O comentário continua como estava: a leitura que este toque reservou não fica sem decisão, e o motivo de antes (o dono já o
+  # vê na tela) não ganha um segundo.
+  def sem_o_que_mandar
+    soltar_leitura if @reservou
+    Rails.logger.info("[comentarios_ia] privado do dono sem o que mandar #{ids}")
+  end
+
   def trocar_o_motivo
+    @conversa_do_dono = @registro.conversa_do_dono(registrado)
     @registro.soltar_com_o_dono!(registrado)
     yield
+  end
+
+  # A conversa "para você" que o motivo de antes já abriu serve ao de agora: cada toque em "Tentar de novo" não abre outra,
+  # atribuída e notificada para alguém da equipe.
+  def para_voce(motivo, recusa: {})
+    codigos = recusa.compact
+    opcoes = { conversation: @conversa_do_dono || @conversa.para_voce!(@comentario, care, motivo) }.merge(codigos.empty? ? {} : { recusa: codigos })
+    @registro.gravar!(registrado, motivo, **opcoes)
+  end
+
+  def care
+    @care ||= (@care_id && Crm::MetaAdsCommentCare.find_by(id: @care_id, account_id: @comentario.account_id)) || super
   end
 end

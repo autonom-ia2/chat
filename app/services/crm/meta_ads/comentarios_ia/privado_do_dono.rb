@@ -37,10 +37,11 @@ class Crm::MetaAds::ComentariosIa::PrivadoDoDono
     'private_unavailable' unless liberado_na_rede?(linha[:network])
   end
 
-  # O privado deste comentário já foi reservado ou mandado (toque duplo, outro dono, o próprio motor): outro não sai.
+  # O privado deste comentário já foi reservado ou mandado (toque duplo, outro dono, o próprio motor): outro não sai. A reserva
+  # que ficou para trás (o worker caiu antes de chamar a Meta) não conta: o envio a apaga ao tentar.
   def em_andamento?(linha)
-    Crm::MetaAdsCommentAction.exists?(account_id: @account.id, network: linha[:network], comment_id: linha[:id].to_s,
-                                      action: ACAO_DO_PRIVADO)
+    Crm::MetaAdsCommentAction.where(account_id: @account.id, network: linha[:network], comment_id: linha[:id].to_s,
+                                    action: ACAO_DO_PRIVADO).any? { |acao| !acao.abandoned? }
   end
 
   private

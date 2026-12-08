@@ -42,6 +42,8 @@ class Crm::MetaAds::ComentariosIa::Painel # rubocop:disable Metrics/ClassLength 
 
   # Quanto o comentário espera na fila da IA antes de vir para o dono, no "Esperando você" (#2519).
   ESPERA_DA_IA = 10.minutes
+  # #3489: o privado do dono pedido há menos que isto não se pede de novo (a tela espera um pouco mais, e depois deixa tentar).
+  TRAVA_DO_PRIVADO = 90.seconds
 
   CARE_ID = Arel.sql("conversations.additional_attributes -> 'meta_ads_comment' ->> 'care_id'")
   SEM_RESULTADO = { sent: 0, replied: 0, public: 0 }.freeze
@@ -141,13 +143,12 @@ class Crm::MetaAds::ComentariosIa::Painel # rubocop:disable Metrics/ClassLength 
   # depois, e o resultado é o que o comentário mostrar então.
   def mandar_privado!(comment_id)
     linha = linha_do_dono(comment_id.to_s)
-    acoes = acoes_da_ia([linha[:id]])[linha[:id].to_s]
-    @tratados = Crm::MetaAdsCommentAction.tratados_pela_pessoa(@account.id, [linha[:id]])
-    recusa = privado_do_dono.recusa(linha, motivo(linha, acoes))
-    raise Error, recusa if recusa
-    raise Error, 'already_sent' if privado_do_dono.em_andamento?(linha)
-
-    Crm::MetaAds::ComentariosIa::MandarPrivadoJob.perform_later(comentario_do_job(linha))
+    conferir_o_privado!(linha)
+    travar_o_privado!(linha)
+    Crm::MetaAds::ComentariosIa::MandarPrivadoJob.perform_later(comentario_do_job(linha), cuidado.id)
+  rescue StandardError
+    destravar_o_privado(linha)
+    raise
   end
 
   # A fila recusou: a marca sai, para o botão voltar e o dono tentar de novo.
@@ -240,6 +241,34 @@ class Crm::MetaAds::ComentariosIa::Painel # rubocop:disable Metrics/ClassLength 
     raise Error, lido[:status] unless lido[:status] == 'ready'
 
     lido[:linhas].find { |linha| linha[:id].to_s == comment_id } || raise(Error, 'comment_not_found')
+  end
+
+  # O que a tela mostrou pode estar velho: o motivo de o comentário estar com o dono vale como agora.
+  def conferir_o_privado!(linha)
+    acoes = acoes_da_ia([linha[:id]])[linha[:id].to_s]
+    @tratados = Crm::MetaAdsCommentAction.tratados_pela_pessoa(@account.id, [linha[:id]])
+    recusa = privado_do_dono.recusa(linha, motivo(linha, acoes))
+    raise Error, recusa if recusa
+    raise Error, 'already_sent' if privado_do_dono.em_andamento?(linha)
+  end
+
+  # Dois toques (outra aba, outra pessoa da equipe) não põem dois envios na fila: o primeiro leva a trava, o segundo recebe
+  # `already_sent`. A trava vale um pouco mais que as tentativas do job com a Meta fora do ar passam sem acabar.
+  def travar_o_privado!(linha)
+    raise Error, 'already_sent' unless Rails.cache.write(trava_do_privado(linha), 1, unless_exist: true, expires_in: TRAVA_DO_PRIVADO)
+
+    @travou = true
+  end
+
+  def destravar_o_privado(linha)
+    return unless @travou
+
+    Rails.cache.delete(trava_do_privado(linha))
+    @travou = false
+  end
+
+  def trava_do_privado(linha)
+    "comentarios_ia:privado_do_dono:#{@account.id}:#{linha[:network]}:#{linha[:id]}"
   end
 
   # Como o "Ler e mandar" põe o comentário na fila do motor: só ids e valores simples.

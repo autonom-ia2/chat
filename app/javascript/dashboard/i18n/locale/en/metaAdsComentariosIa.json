@@ -116,7 +116,7 @@
       "SEND_PRIVATE": {
         "BUTTON": "Send the agent's DM",
         "RETRY": "Try again",
-        "HINT": "It goes out the usual way: the message with the text and the button, and the reply on the comment.",
+        "HINT": "It goes out the usual way: the message with the text and the button, and the reply on the comment. If the agent doesn't know what to say, the text you left in the care goes.",
         "QUEUED": "Requested. In a moment the person gets the DM and this comment leaves this list.",
         "ERRORS": {
           "not_on": "Care is paused. Turn it back on and tap again.",
@@ -131,7 +131,8 @@
           "not_connected": "The Meta account isn't connected. Connect it and tap once more.",
           "meta_unavailable": "Meta didn't answer just now. Tap try again in a few moments.",
           "acesso": "Only people who can change the care send the DM. Ask whoever manages the account.",
-          "rede": "I couldn't send the request. Check your connection and tap try again."
+          "rede": "I couldn't send the request. Check your connection and tap try again.",
+          "demorou": "I couldn't confirm it went out. Check the inbox; if it didn't, tap try again."
         }
       }
     },

@@ -1,7 +1,7 @@
 import { flushPromises } from '@vue/test-utils';
 import { ref } from 'vue';
 import ComentariosIaAPI from 'dashboard/api/comentariosIa';
-import { useCuidado, useResumo } from '../useCuidado';
+import { ESPERA_DO_PRIVADO, useCuidado, useResumo } from '../useCuidado';
 
 // #2212: o cuidado de um post vem do Painel do servidor; as escritas regravam e devolvem o Painel novo.
 vi.mock('dashboard/api/comentariosIa', () => ({
@@ -509,7 +509,7 @@ describe('useCuidado: o privado do agente (#3489)', () => {
 
     expect(await cuidado.mandarPrivado('c-1')).toBe(true);
     expect(ComentariosIaAPI.mandarPrivado).toHaveBeenCalledWith(alvo, 'c-1');
-    expect(cuidado.privados.value['c-1']).toEqual({
+    expect(cuidado.privados.value['c-1']).toMatchObject({
       fase: 'na_fila',
       kind: 'unread',
     });
@@ -518,25 +518,31 @@ describe('useCuidado: o privado do agente (#3489)', () => {
     ComentariosIaAPI.getCuidado.mockResolvedValue({
       data: painel({ to_see: [] }),
     });
-    await vi.advanceTimersByTimeAsync(3000);
+    await vi.advanceTimersByTimeAsync(ESPERA_DO_PRIVADO.cada);
     expect(ComentariosIaAPI.getCuidado).toHaveBeenCalledTimes(2);
     expect(cuidado.privados.value['c-1']).toBeUndefined();
   });
 
-  it('o comentário continua igual depois do último prazo: o botão volta', async () => {
+  it('o comentário continua igual depois do prazo: o botão volta, com o aviso de que não deu para confirmar', async () => {
     ComentariosIaAPI.mandarPrivado.mockResolvedValue({
       data: { queued: true },
     });
     const cuidado = await montar();
 
     await cuidado.mandarPrivado('c-1');
-    await vi.advanceTimersByTimeAsync(3000);
+    await vi.advanceTimersByTimeAsync(ESPERA_DO_PRIVADO.ate - 1000);
     expect(cuidado.privados.value['c-1'].fase).toBe('na_fila');
-    await vi.advanceTimersByTimeAsync(5000);
-    await vi.advanceTimersByTimeAsync(12000);
+    await vi.advanceTimersByTimeAsync(ESPERA_DO_PRIVADO.cada * 2);
 
-    expect(ComentariosIaAPI.getCuidado).toHaveBeenCalledTimes(4);
-    expect(cuidado.privados.value['c-1']).toBeUndefined();
+    expect(cuidado.privados.value['c-1']).toEqual({
+      fase: 'recusou',
+      kind: 'unread',
+      erro: 'demorou',
+    });
+    // Parou de ler: nada fica rodando.
+    ComentariosIaAPI.getCuidado.mockClear();
+    await vi.advanceTimersByTimeAsync(ESPERA_DO_PRIVADO.ate);
+    expect(ComentariosIaAPI.getCuidado).not.toHaveBeenCalled();
   });
 
   it('o motivo mudou (a Meta recusou e virou "failed"): a tela mostra o novo motivo, sem o aviso de fila', async () => {
@@ -549,10 +555,46 @@ describe('useCuidado: o privado do agente (#3489)', () => {
     ComentariosIaAPI.getCuidado.mockResolvedValue({
       data: painel({ to_see: [item('failed')] }),
     });
-    await vi.advanceTimersByTimeAsync(3000);
+    await vi.advanceTimersByTimeAsync(ESPERA_DO_PRIVADO.cada);
 
     expect(cuidado.privados.value['c-1']).toBeUndefined();
     expect(cuidado.painel.value.to_see[0].kind).toBe('failed');
+  });
+
+  it('a leitura de acompanhamento que falha não troca a lista por um erro, e a seguinte tenta de novo', async () => {
+    ComentariosIaAPI.mandarPrivado.mockResolvedValue({
+      data: { queued: true },
+    });
+    const cuidado = await montar();
+
+    await cuidado.mandarPrivado('c-1');
+    ComentariosIaAPI.getCuidado.mockRejectedValueOnce(falha(500));
+    await vi.advanceTimersByTimeAsync(ESPERA_DO_PRIVADO.cada);
+
+    expect(cuidado.erro.value).toBeNull();
+    expect(cuidado.painel.value.to_see).toHaveLength(1);
+    expect(cuidado.privados.value['c-1'].fase).toBe('na_fila');
+
+    ComentariosIaAPI.getCuidado.mockResolvedValue({
+      data: painel({ to_see: [] }),
+    });
+    await vi.advanceTimersByTimeAsync(ESPERA_DO_PRIVADO.cada);
+    expect(cuidado.privados.value['c-1']).toBeUndefined();
+  });
+
+  it('dois comentários pedidos em momentos diferentes: cada um tem o seu prazo', async () => {
+    ComentariosIaAPI.mandarPrivado.mockResolvedValue({
+      data: { queued: true },
+    });
+    const cuidado = await montar([item(), { ...item(), id: 'c-2' }]);
+
+    await cuidado.mandarPrivado('c-1');
+    await vi.advanceTimersByTimeAsync(60000);
+    await cuidado.mandarPrivado('c-2');
+    await vi.advanceTimersByTimeAsync(45000);
+
+    expect(cuidado.privados.value['c-1'].erro).toBe('demorou');
+    expect(cuidado.privados.value['c-2'].fase).toBe('na_fila');
   });
 
   it.each([

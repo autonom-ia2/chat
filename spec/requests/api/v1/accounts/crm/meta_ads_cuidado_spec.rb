@@ -294,7 +294,8 @@ RSpec.describe 'CRM meta_ads_connection: IA cuida dos comentários do anúncio',
       expect do
         post "#{base}/cuidado/comentarios/101/privado", headers: admin.create_new_auth_token, as: :json
       end.to have_enqueued_job(Crm::MetaAds::ComentariosIa::MandarPrivadoJob)
-        .with(hash_including('comment_id' => '101', 'ad_id' => ad_id, 'post_id' => media_id, 'inbox_id' => canal.inbox.id))
+        .with(hash_including('comment_id' => '101', 'ad_id' => ad_id, 'post_id' => media_id, 'inbox_id' => canal.inbox.id),
+              Crm::MetaAdsCommentCare.sole.id)
 
       expect(response).to have_http_status(:accepted)
       expect(response.parsed_body).to eq('queued' => true)

@@ -25,13 +25,13 @@ RSpec.describe Crm::MetaAds::ComentariosIa::CuidarPeloDono do
   end
 
   def mandar(item = comentario)
-    described_class.new(item, rede: rede, conversa: conversa, registro: registro).call
+    described_class.new(item, care_id: care.id, rede: rede, conversa: conversa, registro: registro).call
   end
 
   before do
     account.enable_features!(described_class::FLAG)
     allow(registro).to receive_messages(reservar!: false, gravar!: true, vincular!: 1, soltar!: 1, vez: 0, reservar_pessoa!: true,
-                                        soltar_pessoa!: 1, soltar_com_o_dono!: 3)
+                                        soltar_pessoa!: 1, soltar_com_o_dono!: 3, conversa_do_dono: nil, soltar_pessoa_do_comentario!: 1)
     allow(conversa).to receive_messages(anotar!: conversation, para_voce!: conversation)
     allow(rede).to receive_messages(privado: enviado, ler: { text: 'Music', from_name: 'rany' })
     allow(Crm::MetaAdsCommentAction).to receive(:exists?).and_return(false)
@@ -63,13 +63,33 @@ RSpec.describe Crm::MetaAds::ComentariosIa::CuidarPeloDono do
     expect(registro).not_to have_received(:soltar!)
   end
 
-  it 'a Meta não deixa ler o comentário (apagado): nada é enviado' do
+  it 'a Meta não deixa ler o comentário (apagado): nada é enviado, nada é trocado, e a leitura que este toque reservou sai' do
     allow(rede).to receive(:ler).and_return(nil)
+    allow(registro).to receive(:reservar!).and_return(true)
 
     mandar
 
     expect(rede).not_to have_received(:privado)
     expect(registro).not_to have_received(:soltar_com_o_dono!)
+    expect(registro).to have_received(:soltar!).with(comentario, 'ai_seen')
+  end
+
+  it 'sem saber quem comentou: não manda, não grava "não cuidei" por cima do motivo de antes' do
+    allow(rede).to receive(:ler).and_return({ text: 'Music', from_name: 'rany' })
+
+    mandar(comentario(from_id: nil))
+
+    expect(rede).not_to have_received(:privado)
+    expect(registro).not_to have_received(:gravar!)
+  end
+
+  it 'o cuidado é o da tela em que o dono tocou (care_id), não o que o motor acharia pelo post' do
+    outro = create(:crm_meta_ads_comment_care, account: account, target_kind: 'ad', target_id: '120', post_ids: ['1790'], network: 'instagram')
+    allow(Crm::MetaAds::ComentariosIa::Cuidar).to receive(:cuidado_de).and_return(outro)
+
+    mandar
+
+    expect(rede).to have_received(:privado).with(care, texto: nil)
   end
 
   it 'a mesma pessoa já recebeu o privado deste post: troca o motivo por "já recebeu" e não manda outro' do
@@ -125,6 +145,17 @@ RSpec.describe Crm::MetaAds::ComentariosIa::CuidarPeloDono do
     expect(rede).not_to have_received(:responder)
   end
 
+  it 'recusa depois de uma recusa (toque em "Tentar de novo"): reaproveita a conversa que já foi aberta para a equipe' do
+    antiga = instance_double(Conversation, id: 70)
+    allow(registro).to receive(:conversa_do_dono).and_return(antiga)
+    allow(rede).to receive(:privado).and_return(Crm::MetaAds::ComentariosIa::Rede::Envio.new(ok: false, erro: '190', codigo: 190))
+
+    mandar
+
+    expect(conversa).not_to have_received(:para_voce!)
+    expect(registro).to have_received(:gravar!).with(lido, 'private_reply_failed', conversation: antiga, recusa: { codigo: 190 })
+  end
+
   it 'a Meta não respondeu: pode ter saído, a pessoa continua reservada e o dono confere no Direct' do
     allow(rede).to receive(:privado).and_return(Crm::MetaAds::ComentariosIa::Rede::Envio.new(ok: false, talvez_entregue: true))
 
@@ -151,6 +182,7 @@ RSpec.describe Crm::MetaAds::ComentariosIa::CuidarPeloDono do
 
     expect { mandar }.to raise_error(ActiveRecord::RecordInvalid)
     expect(registro).to have_received(:soltar!).with(lido, 'ai_seen')
+    expect(registro).to have_received(:soltar_pessoa_do_comentario!).with(lido)
   end
 
   it 'com a IA escrevendo, o texto dela vai; sem saber o que dizer, vai o do dono' do

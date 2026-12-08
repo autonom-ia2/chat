@@ -97,6 +97,16 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Registro do
     expect(Crm::MetaAdsCommentAction.where(comment_id: 'c-2').pluck(:action)).to contain_exactly('ai_seen', 'ai_unread')
   end
 
+  it 'conversa_do_dono devolve a conversa que o motivo de antes já abriu para a equipe, ou nada' do
+    expect(described_class.conversa_do_dono(comentario)).to be_nil
+
+    conversa = create(:conversation, account: account)
+    Crm::MetaAdsCommentAction.record!(account: account, network: 'instagram', comment_id: 'c-1', action: 'private_reply_failed', actor: 'ai',
+                                      conversation: conversa)
+
+    expect(described_class.conversa_do_dono(comentario)).to eq(conversa)
+  end
+
   it 'a reivindicação devolve a linha, que o adaptador confirma quando a Meta aceita' do
     reivindicacao = described_class.reivindicar!(comentario, 'private_reply')
 

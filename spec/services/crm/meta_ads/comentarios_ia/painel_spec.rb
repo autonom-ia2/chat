@@ -78,9 +78,31 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Painel do
       painel.mandar_privado!('2')
 
       expect(Crm::MetaAds::ComentariosIa::MandarPrivadoJob).to have_received(:perform_later)
-        .with(hash_including('comment_id' => '2', 'network' => 'instagram', 'post_id' => '1790', 'inbox_id' => inbox.id, 'ad_id' => nil))
+        .with(hash_including('comment_id' => '2', 'network' => 'instagram', 'post_id' => '1790', 'inbox_id' => inbox.id, 'ad_id' => nil),
+              care.id)
       expect(Crm::MetaAds::ComentariosIa::MandarPrivadoJob).to have_received(:perform_later)
-        .with(satisfy { |dados| dados.keys.none? { |chave| %w[text from_name].include?(chave) } })
+        .with(satisfy { |dados| dados.keys.none? { |chave| %w[text from_name].include?(chave) } }, care.id)
+    end
+
+    it 'o segundo toque no mesmo comentário (outra aba, outra pessoa) recebe already_sent e não enfileira de novo' do
+      memoria = ActiveSupport::Cache::MemoryStore.new
+      allow(Rails).to receive(:cache).and_return(memoria)
+
+      painel.mandar_privado!('2')
+      expect { painel.mandar_privado!('2') }.to raise_error(described_class::Error, 'already_sent')
+
+      expect(Crm::MetaAds::ComentariosIa::MandarPrivadoJob).to have_received(:perform_later).once
+    end
+
+    it 'a fila que recusa solta a trava: o dono pode tentar de novo' do
+      memoria = ActiveSupport::Cache::MemoryStore.new
+      allow(Rails).to receive(:cache).and_return(memoria)
+      allow(Crm::MetaAds::ComentariosIa::MandarPrivadoJob).to receive(:perform_later).and_raise(Redis::CannotConnectError)
+
+      expect { painel.mandar_privado!('2') }.to raise_error(Redis::CannotConnectError)
+
+      allow(Crm::MetaAds::ComentariosIa::MandarPrivadoJob).to receive(:perform_later)
+      expect { painel.mandar_privado!('2') }.not_to raise_error
     end
 
     it 'recusa com o código que a tela explica, sem enfileirar' do

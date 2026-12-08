@@ -75,9 +75,10 @@ export const falhaDoPrivado = error => {
   const codigo = error?.response?.data?.error;
   return PRIVADO_RECUSADO.includes(codigo) ? codigo : 'rede';
 };
-// O envio roda no servidor, em segundos: a tela lê o Painel de novo nestes momentos (ms depois do pedido) e, passado o
-// último, deixa o botão voltar (o servidor recusa o segundo envio do mesmo comentário).
-export const ESPERA_DO_PRIVADO_MS = [3000, 8000, 20000];
+// O envio roda no servidor, em segundos (com a Meta fora do ar, o job tenta de novo por até ~1 min): a tela lê o Painel de
+// novo a cada ESPERA_DO_PRIVADO.cada ms e, passado `ate` ms do pedido sem o comentário mudar, deixa de esperar e diz que não
+// deu para confirmar. `ate` fica acima da trava do servidor (90 s): quando o botão volta, o servidor aceita outro pedido.
+export const ESPERA_DO_PRIVADO = { cada: 4000, ate: 100000 };
 
 // O mesmo alvo, comparado pelo que ele é (kind, id, perfil), não pela referência do objeto.
 const chaveDo = alvo => (alvo ? `${alvo.kind}:${alvo.id}:${alvo.perfil}` : '');
@@ -232,37 +233,48 @@ export function useCuidado(alvo) {
   };
 
   // #3489: o botão "Mandar o privado" do comentário que ficou com o dono. `privados` guarda, por comentário, o que a tela
-  // mostra no lugar do botão: { fase: 'enviando' | 'na_fila' | 'recusou', kind, erro }. Pedido aceito (202): 'na_fila', e o
-  // Painel é lido de novo em ESPERA_DO_PRIVADO_MS até o comentário mudar de motivo ou sair da lista; acabou o prazo e ele
-  // continua igual, o botão volta. Recusa: o código para a tela explicar, e o botão volta ao tocar de novo.
+  // mostra no lugar do botão: { fase: 'enviando' | 'na_fila' | 'recusou', kind, erro, ate }. Pedido aceito (202): 'na_fila', e o
+  // Painel é lido de novo (ESPERA_DO_PRIVADO) até o comentário mudar de motivo ou sair da lista. Passado o prazo sem mudar,
+  // 'recusou' com `demorou`: o botão volta, com o aviso. Recusa: o código para a tela explicar. A leitura de acompanhamento que
+  // falha não troca a lista por um erro: o Painel que está na tela fica, e a próxima leitura tenta de novo.
   const privados = ref({});
   const guardarPrivado = (id, estado) => {
     const { [id]: _, ...resto } = privados.value;
     privados.value = estado ? { ...resto, [id]: estado } : resto;
   };
   const kindDe = id => painel.value?.to_see?.find(item => item.id === id)?.kind;
-  let esperas = [];
-  const parar = () => {
-    esperas.forEach(clearTimeout);
-    esperas = [];
-  };
   const naFila = () =>
     Object.keys(privados.value).filter(
       id => privados.value[id].fase === 'na_fila'
     );
-  const reler = async ultima => {
-    if (!naFila().length) return;
-    await carregar();
-    naFila().forEach(id => {
-      const mudou = kindDe(id) !== privados.value[id].kind;
-      if (mudou || ultima) guardarPrivado(id, null);
-    });
+  let relogio = null;
+  const parar = () => {
+    clearTimeout(relogio);
+    relogio = null;
+  };
+  const lerSemErro = async () => {
+    const deQuem = chaveDo(target());
+    try {
+      const { data } = await ComentariosIaAPI.getCuidado(target());
+      if (deQuem === chaveDo(target())) painel.value = data;
+    } catch {
+      // A próxima leitura tenta de novo; o Painel na tela continua valendo.
+    }
   };
   const acompanhar = () => {
-    parar();
-    esperas = ESPERA_DO_PRIVADO_MS.map((ms, i) =>
-      setTimeout(() => reler(i === ESPERA_DO_PRIVADO_MS.length - 1), ms)
-    );
+    if (relogio) return;
+    relogio = setTimeout(async () => {
+      relogio = null;
+      if (!naFila().length) return;
+      await lerSemErro();
+      naFila().forEach(id => {
+        const { kind, ate } = privados.value[id];
+        if (kindDe(id) !== kind) guardarPrivado(id, null);
+        else if (Date.now() > ate)
+          guardarPrivado(id, { fase: 'recusou', kind, erro: 'demorou' });
+      });
+      if (naFila().length) acompanhar();
+    }, ESPERA_DO_PRIVADO.cada);
   };
   const mandarPrivado = async id => {
     const deQuem = chaveDo(target());
@@ -280,7 +292,11 @@ export function useCuidado(alvo) {
       return false;
     }
     if (deQuem !== chaveDo(target())) return true;
-    guardarPrivado(id, { fase: 'na_fila', kind });
+    guardarPrivado(id, {
+      fase: 'na_fila',
+      kind,
+      ate: Date.now() + ESPERA_DO_PRIVADO.ate,
+    });
     acompanhar();
     return true;
   };

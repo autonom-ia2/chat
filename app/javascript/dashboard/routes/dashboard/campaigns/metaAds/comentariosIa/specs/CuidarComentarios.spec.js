@@ -320,13 +320,15 @@ describe('CuidarComentarios (#2212)', () => {
       expect(wrapper.find('[data-ia-send-private]').exists()).toBe(false);
     });
 
-    it('recusado: o aviso diz o que fazer; o que passa sozinho deixa tentar de novo, o resto não', async () => {
+    it('recusado: o aviso diz o que fazer; o que a pessoa resolve ou passa sozinho deixa tentar de novo, o resto não', async () => {
       ligado([esperando()]);
-      ComentariosIaAPI.mandarPrivado.mockRejectedValue(
-        Object.assign(new Error('x'), {
-          response: { status: 422, data: { error: 'meta_unavailable' } },
-        })
-      );
+      const recusa = codigo =>
+        ComentariosIaAPI.mandarPrivado.mockRejectedValue(
+          Object.assign(new Error('x'), {
+            response: { status: 422, data: { error: codigo } },
+          })
+        );
+      recusa('meta_unavailable');
       const wrapper = await montar();
 
       await wrapper.find('[data-ia-send-private]').trigger('click');
@@ -338,11 +340,15 @@ describe('CuidarComentarios (#2212)', () => {
         'Tentar de novo'
       );
 
-      ComentariosIaAPI.mandarPrivado.mockRejectedValue(
-        Object.assign(new Error('x'), {
-          response: { status: 422, data: { error: 'too_old' } },
-        })
+      recusa('needs_login');
+      await wrapper.find('[data-ia-send-private]').trigger('click');
+      await flushPromises();
+      expect(wrapper.find('[data-ia-private-status="error"]').text()).toMatch(
+        /Conecte de novo/
       );
+      expect(wrapper.find('[data-ia-send-private]').exists()).toBe(true);
+
+      recusa('too_old');
       await wrapper.find('[data-ia-send-private]').trigger('click');
       await flushPromises();
       expect(wrapper.find('[data-ia-private-status="error"]').text()).toMatch(

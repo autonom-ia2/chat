@@ -193,11 +193,12 @@ RSpec.describe 'Seus posts: IA cuida dos comentários do post', type: :request d
       expect do
         post "#{base}/cuidado/comentarios/101/privado", params: { perfil: perfil }, headers: admin.create_new_auth_token, as: :json
       end.to have_enqueued_job(Crm::MetaAds::ComentariosIa::MandarPrivadoJob)
-        .with(hash_including('comment_id' => '101', 'post_id' => post_id, 'inbox_id' => canal.inbox.id, 'ad_id' => nil))
+        .with(hash_including('comment_id' => '101', 'post_id' => post_id, 'inbox_id' => canal.inbox.id, 'ad_id' => nil),
+              Crm::MetaAdsCommentCare.sole.id)
 
       expect(response).to have_http_status(:accepted)
       audit = Audited.audit_class.where(action: 'seus_posts_comment_care').order(:id).last
-      expect(audit.audited_changes).to include('action' => 'send_private', 'comment_id' => '101', 'post_id' => post_id)
+      expect(audit.audited_changes).to include('action' => 'send_private', 'comment_id' => '101', 'post_id' => post_id, 'network' => 'instagram')
       expect(audit.audited_changes.to_s).not_to include('Quero o e-book')
     end
 

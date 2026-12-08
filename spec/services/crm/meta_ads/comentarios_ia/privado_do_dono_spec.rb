@@ -54,4 +54,11 @@ RSpec.describe Crm::MetaAds::ComentariosIa::PrivadoDoDono do
 
     expect(regua.em_andamento?(linha('9'))).to be(true)
   end
+
+  it 'a reserva que ficou para trás (o worker caiu antes de chamar a Meta) não conta como envio em andamento' do
+    Crm::MetaAdsCommentAction.record!(account: account, network: 'instagram', comment_id: '9', action: 'private_reply', actor: 'ai')
+    Crm::MetaAdsCommentAction.where(comment_id: '9').update_all(at: 5.minutes.ago) # rubocop:disable Rails/SkipsModelValidations
+
+    expect(regua.em_andamento?(linha('9'))).to be(false)
+  end
 end

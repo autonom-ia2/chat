@@ -157,8 +157,16 @@ const porque = item =>
 const toSee = computed(() => props.data.to_see || []);
 // #3489: "Mandar o privado" no comentário que ficou com o dono (o servidor diz onde cabe: `can_send_private`), só para quem
 // pode mudar o cuidado. Enquanto sai ou na fila, o botão dá lugar ao aviso; recusado, o aviso diz o que fazer e o botão
-// volta só no que passa sozinho (a Meta fora do ar, a rede).
-const TENTA_DE_NOVO = ['rede', 'meta_unavailable'];
+// volta no que a pessoa resolve ou passa sozinho (a Meta fora do ar, a rede, reconectar, voltar a cuidar).
+const TENTA_DE_NOVO = [
+  'rede',
+  'meta_unavailable',
+  'demorou',
+  'needs_login',
+  'needs_permission',
+  'not_connected',
+  'not_on',
+];
 const privadoDe = item => props.privados[item.id];
 const podeMandarPrivado = item =>
   props.canManage &&

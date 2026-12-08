@@ -147,6 +147,12 @@ module Crm::MetaAds::ComentariosIa::Registro
     linha_do_comentario(comentario).where(action: Crm::MetaAds::ComentariosIa::Esperando::COM_O_DONO + [SEM_CUIDADO]).delete_all
   end
 
+  # A conversa que o motivo de antes já abriu para a equipe (a mais recente), ou nil.
+  def conversa_do_dono(comentario)
+    linha_do_comentario(comentario).where(action: Crm::MetaAds::ComentariosIa::Esperando::COM_O_DONO).where.not(conversation_id: nil)
+                                   .order(:id).last&.conversation
+  end
+
   def linha_do_comentario(comentario)
     acoes(comentario.account_id).where(network: comentario.network, comment_id: comentario.comment_id)
   end
