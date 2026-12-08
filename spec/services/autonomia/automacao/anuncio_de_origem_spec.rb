@@ -1,7 +1,7 @@
 require 'rails_helper'
 
-# #3474: o filtro "o anúncio de onde o cliente veio" da automação. O nome vem do formulário de anúncio e, sem ele, do
-# último clique de anúncio (o que abre o WhatsApp); o "contém" de texto acha pedaço; o salvar avisa o valor que a conta
+# #3474: o filtro "o último anúncio que o cliente clicou" da automação. O nome é o do anúncio mais recente, entre o formulário
+# de anúncio e os cliques (o que abre o WhatsApp); o "contém" de texto acha pedaço; o salvar avisa o valor que a conta
 # não tem. A metade de função personalizada (quem não vê o anúncio) fica em spec/enterprise.
 RSpec.describe 'Automação livre: anúncio de origem (#3474)', :aggregate_failures, :automacao_motor do # rubocop:disable RSpec/DescribeClass
   around { |example| with_modified_env(CRM_KANBAN_ENABLED: 'true') { example.run } }
@@ -33,10 +33,25 @@ RSpec.describe 'Automação livre: anúncio de origem (#3474)', :aggregate_failu
       expect(ler(card_da(conversa_com(toque(nome_do_carro))))).to eq(nome_do_carro)
     end
 
-    it 'o formulário de anúncio vale primeiro' do
-      card = card_da(conversa_com(toque(nome_do_carro)), metadata: { 'meta_lead_form' => { 'ad_name' => 'Apartamento Jardim' } })
+    it 'vale o anúncio mais recente: quem entrou por um e depois clicou em outro fica com o segundo' do
+      conversa = conversa_com(toque(nome_do_carro, quando: '2026-12-01T10:00:00Z'), toque('Fale com a gente', quando: '2026-12-04T10:00:00Z'))
 
-      expect(ler(card)).to eq('Apartamento Jardim')
+      expect(ler(card_da(conversa))).to eq('Fale com a gente')
+    end
+
+    it 'o formulário antigo perde para o clique novo, e o formulário novo vence o clique antigo' do
+      formulario = ->(quando) { { 'meta_lead_form' => { 'ad_name' => 'Apartamento Jardim', 'captured_at' => quando } } }
+      clique = -> { conversa_com(toque(nome_do_carro, quando: '2026-12-05T10:00:00Z')) }
+
+      expect(ler(card_da(clique.call, metadata: formulario.call('2026-12-01T10:00:00Z')))).to eq(nome_do_carro)
+      expect(ler(card_da(clique.call, metadata: formulario.call('2026-12-06T10:00:00Z')))).to eq('Apartamento Jardim')
+    end
+
+    it 'o formulário sem data conta como o mais antigo; sem clique, ele vale' do
+      sem_data = { 'meta_lead_form' => { 'ad_name' => 'Apartamento Jardim' } }
+
+      expect(ler(card_da(conversa_com(toque(nome_do_carro)), metadata: sem_data))).to eq(nome_do_carro)
+      expect(ler(card_da(conversa_com, metadata: sem_data))).to eq('Apartamento Jardim')
     end
 
     it 'vale o último toque de anúncio, e o toque que não é anúncio fica de fora' do

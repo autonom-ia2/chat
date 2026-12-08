@@ -24,8 +24,8 @@ class Api::V1::Accounts::Autonomia::AutomacoesController < Api::V1::Accounts::Ba
            status: :conflict
   end
 
-  # O catálogo é o mesmo do Guia; os nomes de anúncio da conta (#3474) vão junto, para o filtro "O anúncio de origem"
-  # oferecer a escolha em vez de pedir texto. Sem a permissão de ver o anúncio de origem, a lista vai vazia.
+  # O catálogo é o mesmo do Guia; os nomes de anúncio da conta (#3474) vão junto, para o filtro "O último anúncio que o
+  # cliente clicou" oferecer a escolha em vez de pedir texto. Sem a permissão de ver o anúncio, a lista vai vazia.
   def passos
     render json: ::Autonomia::Automacao::Catalogo.todos.merge(
       'anuncios' => ::Autonomia::Automacao::NomesDeAnuncio.para(Current.account, Current.user, Current.account_user)

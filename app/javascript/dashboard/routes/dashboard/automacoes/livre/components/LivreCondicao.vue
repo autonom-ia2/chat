@@ -100,7 +100,7 @@ const atual = computed(() => ({
 }));
 
 // As opções do valor, ou null quando ele se escreve. #3474: o valor que a conta
-// lista (o anúncio de origem) traz o nome pronto (`rotulo`); o que já estava
+// lista (o último anúncio clicado) traz o nome pronto (`rotulo`); o que já estava
 // salvo e a conta não tem mais continua à vista, para a pessoa trocar.
 const valorDoCatalogo = computed(() =>
   props.catalogo.valores?.find(item => item.caminho === atual.value.campo)

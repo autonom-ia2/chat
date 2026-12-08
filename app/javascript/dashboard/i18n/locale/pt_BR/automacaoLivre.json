@@ -82,7 +82,7 @@
       "CONTATO_TEM_REUNIAO_MARCADA": "O contato tem reunião marcada (em qualquer card)",
       "CONTATO_SOLICITADOS_FALTANDO": "Quem ainda falta mandar documento (dos cards que este contato pediu)",
       "CARD_ORIGEM": "De onde o card veio",
-      "CARD_ANUNCIO": "O anúncio de onde o cliente veio",
+      "CARD_ANUNCIO": "O último anúncio que o cliente clicou",
       "CARD_ATRIBUTOS": "Campo personalizado do card",
       "MENSAGEM_TIPO": "Tipo da mensagem",
       "MENSAGEM_PRIVADA": "Mensagem interna",
@@ -489,7 +489,7 @@
     },
     "SEM_ACESSO": {
       "TITULO": "Quem ligou esta automação não pode ver um valor que ela usa",
-      "ANUNCIO_DE_ORIGEM": "Quem ligou não pode ver os Anúncios da Meta, então as condições pelo anúncio de origem dão “não”.",
+      "ANUNCIO_DE_ORIGEM": "Quem ligou não pode ver os Anúncios da Meta, então as condições pelo último anúncio clicado dão “não”.",
       "VALOR_DE_VENDA": "Quem ligou não pode ver os valores de venda, então as condições pelo valor do card dão “não”.",
       "O_QUE_FAZER": "Peça a quem tem a permissão para ligar esta automação de novo."
     },

@@ -14,7 +14,7 @@ import {
 const catalogo = ref(null);
 let carregando = null;
 
-// #3474 — o anúncio de origem se escolhe entre os anúncios que a conta já
+// #3474 — o último anúncio clicado se escolhe entre os anúncios que a conta já
 // recebeu (`anuncios`, que o servidor manda junto do catálogo, vazio para quem
 // não pode ver o anúncio). "É" e "não é" escolhem o nome inteiro da lista;
 // "contém" e "não contém" procuram um pedaço ("auto") e esse se escreve, com o
