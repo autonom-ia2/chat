@@ -39,7 +39,9 @@
         "needs_permission": "Falta uma permissão da Meta para eu ler os comentários.",
         "not_connected": "A conta de anúncios da Meta não está conectada.",
         "ad_not_found": "Não achei este anúncio na sua conta de anúncios.",
-        "meta_unavailable": "A Meta não respondeu agora."
+        "meta_unavailable": "A Meta não respondeu agora.",
+        "needs_login_instagram": "O Instagram desconectou e eu parei de ler os comentários.",
+        "needs_permission_instagram": "O Instagram pediu sua autorização de novo e eu parei de ler os comentários. Ao entrar, aceite tudo."
       },
       "PARTIAL": {
         "instagram": "Só consegui ler os comentários do Facebook. Os do Instagram ficaram de fora.",
@@ -52,9 +54,13 @@
         "TEXT": "Quem cuida dos posts da conta pode ligar."
       },
       "CONNECT": "Conectar o Instagram",
-      "RECONNECT_ERROR": "Não consegui abrir o login do Instagram agora. Toque em “Conectar o Instagram” de novo daqui a pouco.",
-      "CONNECT_AS": "Entrar de novo como {'@'}{perfil}",
-      "CONNECT_FACEBOOK": "Entrar de novo com o Facebook"
+      "CONNECT_FACEBOOK": "Entrar com o Facebook",
+      "ASK_RECONNECT": "Peça a quem cuida da conta para abrir esta tela e tocar em “Conectar o Instagram”.",
+      "RECONNECT_ERROR_RETRY": "O Instagram não respondeu agora. Toque em “{botao}” de novo em um minuto.",
+      "RECONNECT_ERROR_ASK": "Não consegui abrir o login do Instagram. Peça a quem cuida da conta para abrir esta tela e tocar em “{botao}”.",
+      "RECONNECTED": "Pronto, o Instagram está conectado de novo. Agora toque em “Chamar no privado” no comentário.",
+      "RECONNECT_FAILED": "O Instagram não foi conectado. Toque em “Conectar o Instagram” e entre com o Instagram da sua empresa.",
+      "RECONNECT_FAILED_AS": "O Instagram não foi conectado. Toque em “Conectar o Instagram” e escolha o {'@'}{perfil}. Se aparecer outro perfil, toque em “Não é você?” e troque."
     },
     "OLD_DIALOG": {
       "OLDER": "Outro comentário tem mais de 7 dias e não recebe mensagem no privado. Ele fica com você: responda no comentário. | Outros {count} comentários têm mais de 7 dias e não recebem mensagem no privado. Eles ficam com você: responda no comentário.",
@@ -180,9 +186,12 @@
           "PERMISSION": "A mensagem para {nome} não foi: o {rede} pediu sua autorização de novo. Toque em “Conectar o {rede}” e aceite tudo. | As mensagens para {count} pessoas não foram: o {rede} pediu sua autorização de novo. Toque em “Conectar o {rede}” e aceite tudo.",
           "AFTER": "Depois, volte aqui e toque em “Chamar no privado”.",
           "BUTTON": "Conectar o {rede}",
-          "AFTER_BACK": "Você volta para esta tela sozinho. Depois, toque em “Chamar no privado”.",
-          "AFTER_BACK_AS": "Entre com o {'@'}{perfil}. Você volta para esta tela sozinho; depois, toque em “Chamar no privado”.",
-          "AFTER_FACEBOOK": "O Instagram desta conta entra pelo Facebook dos anúncios: toque no botão e entre com o Facebook. Depois, volte aqui e toque em “Chamar no privado”."
+          "ENTRE_COM": "Entre com o Instagram da sua empresa, o {'@'}{perfil}.",
+          "VOLTA_SOZINHA": "Depois do login, esta tela abre de novo sozinha.",
+          "VOLTA_AQUI": "Depois, volte aqui.",
+          "PELO_FACEBOOK_AD": "Este Instagram está ligado ao Facebook que você usa nos anúncios. Toque em “Entrar com o Facebook” e entre. Depois, volte por Anúncios e abra este anúncio.",
+          "PELO_FACEBOOK_POST": "Este Instagram está ligado ao Facebook que você usa nos anúncios. Toque em “Entrar com o Facebook” e entre. Depois, volte por Seus posts e abra este post.",
+          "DEPOIS_PRIVADO": "Aí toque em “Chamar no privado”."
         },
         "TOAST": "Pronto. {nome} recebeu no privado."
       }

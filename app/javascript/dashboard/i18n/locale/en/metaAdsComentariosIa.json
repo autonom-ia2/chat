@@ -39,7 +39,9 @@
         "needs_permission": "Meta is missing a permission for me to read the comments.",
         "not_connected": "The Meta ad account isn't connected.",
         "ad_not_found": "I couldn't find this ad in your ad account.",
-        "meta_unavailable": "Meta didn't answer right now."
+        "meta_unavailable": "Meta didn't answer right now.",
+        "needs_login_instagram": "Instagram disconnected and I stopped reading the comments.",
+        "needs_permission_instagram": "Instagram asked for your permission again and I stopped reading the comments. When you sign in, accept everything."
       },
       "PARTIAL": {
         "instagram": "I could only read the Facebook comments. The Instagram ones are missing.",
@@ -52,9 +54,13 @@
         "TEXT": "Someone who manages the account's posts can turn it on."
       },
       "CONNECT": "Connect Instagram",
-      "RECONNECT_ERROR": "I couldn’t open the Instagram login right now. Tap “Connect Instagram” again in a moment.",
-      "CONNECT_AS": "Sign in again as {'@'}{perfil}",
-      "CONNECT_FACEBOOK": "Sign in again with Facebook"
+      "CONNECT_FACEBOOK": "Sign in with Facebook",
+      "ASK_RECONNECT": "Ask whoever manages the account to open this screen and tap “Connect Instagram”.",
+      "RECONNECT_ERROR_RETRY": "Instagram didn’t answer right now. Tap “{botao}” again in a minute.",
+      "RECONNECT_ERROR_ASK": "I couldn’t open the Instagram login. Ask whoever manages the account to open this screen and tap “{botao}”.",
+      "RECONNECTED": "Done, Instagram is connected again. Now tap “Message in private” on the comment.",
+      "RECONNECT_FAILED": "Instagram wasn’t connected. Tap “Connect Instagram” and sign in with your business Instagram.",
+      "RECONNECT_FAILED_AS": "Instagram wasn’t connected. Tap “Connect Instagram” and choose {'@'}{perfil}. If another profile shows up, tap “Not you?” and switch."
     },
     "OLD_DIALOG": {
       "OLDER": "1 more comment is older than 7 days and can't get a DM. It stays with you: reply in the comment. | {count} more comments are older than 7 days and can't get a DM. They stay with you: reply in the comment.",
@@ -180,9 +186,12 @@
           "PERMISSION": "The message to {nome} didn’t go: {rede} asked for your permission again. Tap “Connect {rede}” and accept everything. | The messages to {count} people didn’t go: {rede} asked for your permission again. Tap “Connect {rede}” and accept everything.",
           "AFTER": "Then come back here and tap “Message in private”.",
           "BUTTON": "Connect {rede}",
-          "AFTER_BACK": "You come back to this screen on your own. Then tap “Message in private”.",
-          "AFTER_BACK_AS": "Sign in with {'@'}{perfil}. You come back to this screen on your own; then tap “Message in private”.",
-          "AFTER_FACEBOOK": "The Instagram on this account comes in through the Facebook you use for ads: tap the button and sign in with Facebook. Then come back here and tap “Message in private”."
+          "ENTRE_COM": "Sign in with your business Instagram, {'@'}{perfil}.",
+          "VOLTA_SOZINHA": "After you sign in, this screen opens again on its own.",
+          "VOLTA_AQUI": "Then come back here.",
+          "PELO_FACEBOOK_AD": "This Instagram is linked to the Facebook you use for ads. Tap “Sign in with Facebook” and sign in. Then go back through Ads and open this ad.",
+          "PELO_FACEBOOK_POST": "This Instagram is linked to the Facebook you use for ads. Tap “Sign in with Facebook” and sign in. Then go back through Your posts and open this post.",
+          "DEPOIS_PRIVADO": "Then tap “Message in private”."
         },
         "TOAST": "Done. {nome} got the private message."
       }

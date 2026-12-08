@@ -95,7 +95,12 @@ class Instagram::Testers::OauthBinding
     return payload['return_to'] != 'meta_ads' && !payload.key?('ad_id') && !payload.key?('post_id') unless payload.key?('inbox_id')
 
     valid_inbox_target?(payload) && reauthorization_return_to?(payload['return_to']) &&
-      !payload.key?('tester_selection') && valid_ad_id?(payload) && valid_post_id?(payload)
+      !payload.key?('tester_selection') && valid_return_ids?(payload)
+  end
+
+  # Os ids da volta (#2196 e #3492): o anúncio e o post.
+  def self.valid_return_ids?(payload)
+    valid_ad_id?(payload) && valid_post_id?(payload)
   end
 
   def self.valid_inbox_target?(payload)
@@ -141,6 +146,6 @@ class Instagram::Testers::OauthBinding
   end
 
   private_class_method :authorize_connection!, :valid_context?, :validate_selection!, :valid_reauthorization?,
-                       :valid_inbox_target?, :reauthorization_return_to?, :valid_ad_id?, :valid_post_id?,
+                       :valid_inbox_target?, :reauthorization_return_to?, :valid_return_ids?, :valid_ad_id?, :valid_post_id?,
                        :volta_com?, :valid_timing?
 end

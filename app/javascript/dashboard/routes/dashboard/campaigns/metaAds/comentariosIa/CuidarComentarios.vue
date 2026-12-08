@@ -77,7 +77,7 @@ const {
   mandarPrivado,
 } = useCuidado(() => props.target);
 // #2454: "O que eu vi na foto" no passo 1, só com a flag meta_ads_comentarios_ia.
-const { isCloudFeatureEnabled } = useAccount();
+const { isCloudFeatureEnabled, accountScopedRoute } = useAccount();
 const comFoto = computed(() =>
   isCloudFeatureEnabled(FEATURE_FLAGS.META_ADS_COMENTARIOS_IA)
 );
@@ -277,27 +277,52 @@ const caixaDoInstagram = computed(() => {
     ? painel.value?.inbox_id
     : null;
 });
-const {
-  conectar,
-  podeReconectar,
-  indo: reconectando,
-  perfil: perfilDoInstagram,
-  peloFacebook,
-} = useReconectar({ target: () => props.target, inboxId: caixaDoInstagram });
-const reconectaNa = computed(() => (podeReconectar.value ? ['instagram'] : []));
+const reconectar = useReconectar({
+  target: () => props.target,
+  inboxId: caixaDoInstagram,
+});
+const reconexao = computed(() => ({
+  acao: reconectar.acao.value,
+  botao: reconectar.botao.value,
+  passo: reconectar.passo.value,
+  erro: reconectar.erro.value,
+  indo: reconectar.indo.value,
+}));
+// O Facebook (a caixa da Página) segue a tela de conectar de sempre.
+const conectar = rede =>
+  rede === 'facebook'
+    ? router.push(accountScopedRoute('settings_inbox_new'))
+    : reconectar.conectar();
+// A lista inteira não veio porque o login do Instagram venceu: o aviso fala do Instagram e traz o caminho. No anúncio
+// nas duas redes o status pode ser o do Facebook: lá fica o texto de sempre.
 const LOGIN_VENCIDO = ['needs_login', 'needs_permission'];
-// Na caixa do login único (#2406), o botão leva a "Entrar com o Facebook" na Conexão de Anúncios.
-const reconectarNaTela = computed(
+// Só com a caixa conhecida: sem ela, o botão mandaria criar uma caixa nova, e o Instagram ficaria em duas.
+const loginDoInstagram = computed(
   () =>
     LOGIN_VENCIDO.includes(painelStatus.value) &&
-    network.value !== 'facebook' &&
-    (podeReconectar.value || peloFacebook.value)
+    network.value === 'instagram' &&
+    reconexao.value.acao !== 'nova'
 );
-const textoDoReconectar = computed(() => {
-  if (peloFacebook.value) return t(`${KEY}.SCREEN.CONNECT_FACEBOOK`);
-  return perfilDoInstagram.value
-    ? t(`${KEY}.SCREEN.CONNECT_AS`, { perfil: perfilDoInstagram.value })
-    : t(`${KEY}.SCREEN.CONNECT`);
+const textoDoProblema = computed(() =>
+  loginDoInstagram.value
+    ? `${t(`${KEY}.SCREEN.PROBLEM.${painelStatus.value}_instagram`)} ${reconexao.value.passo}`
+    : problemText(painelStatus.value)
+);
+// A volta do login do Instagram (`conexao=ok|nao_deu`, Instagram::CallbacksController): o aviso fica na tela e o
+// endereço perde o parâmetro, para recarregar não repetir o aviso.
+const voltaDoLogin = ref(
+  ['ok', 'nao_deu'].includes(route.query.conexao) ? route.query.conexao : null
+);
+if (route.query.conexao) {
+  const { conexao: _conexao, ...semConexao } = route.query;
+  router.replace({ query: semConexao });
+}
+const textoDaVolta = computed(() => {
+  if (voltaDoLogin.value === 'ok') return t(`${KEY}.SCREEN.RECONNECTED`);
+  const perfil = reconectar.perfil.value;
+  return perfil
+    ? t(`${KEY}.SCREEN.RECONNECT_FAILED_AS`, { perfil })
+    : t(`${KEY}.SCREEN.RECONNECT_FAILED`);
 });
 
 const pause = async () => {
@@ -447,6 +472,51 @@ const textoDosAntigos = computed(() =>
     </div>
 
     <template v-else-if="painel">
+      <p
+        v-if="voltaDoLogin === 'ok'"
+        role="status"
+        data-ia-reconnected
+        class="m-0 flex items-start gap-2 rounded-2xl bg-n-teal-3 p-4 text-sm font-medium leading-6 text-n-teal-12"
+      >
+        <span class="i-lucide-check mt-1 size-4 shrink-0" aria-hidden="true" />
+        {{ textoDaVolta }}
+      </p>
+      <div
+        v-else-if="voltaDoLogin === 'nao_deu'"
+        role="alert"
+        data-ia-reconnect-failed
+        class="flex flex-col items-start gap-3 rounded-2xl bg-n-amber-2 p-5 ring-1 ring-inset ring-n-amber-6"
+      >
+        <p
+          class="m-0 flex items-start gap-2 text-sm font-medium leading-6 text-n-amber-12"
+        >
+          <span
+            class="i-lucide-triangle-alert mt-1 size-4 shrink-0"
+            aria-hidden="true"
+          />
+          {{
+            reconexao.acao === 'pedir'
+              ? $t(`${KEY}.SCREEN.ASK_RECONNECT`)
+              : textoDaVolta
+          }}
+        </p>
+        <Button
+          v-if="reconexao.acao !== 'pedir'"
+          data-ia-reconnect-again
+          icon="i-lucide-plug"
+          :label="reconexao.botao"
+          :is-loading="reconexao.indo"
+          class="!min-h-11 !rounded-xl"
+          @click="conectar('instagram')"
+        />
+        <p
+          v-if="reconexao.erro"
+          role="alert"
+          class="m-0 text-sm leading-6 text-n-ruby-11"
+        >
+          {{ reconexao.erro }}
+        </p>
+      </div>
       <div
         v-if="painelStatus"
         role="status"
@@ -461,7 +531,7 @@ const textoDosAntigos = computed(() =>
             class="i-lucide-triangle-alert mt-1 size-4 shrink-0"
             aria-hidden="true"
           />
-          {{ problemText(painelStatus) }}
+          {{ textoDoProblema }}
         </p>
         <Button
           v-if="canRetry(painelStatus)"
@@ -472,14 +542,22 @@ const textoDosAntigos = computed(() =>
           @click="carregar"
         />
         <Button
-          v-if="reconectarNaTela"
+          v-if="loginDoInstagram && reconexao.acao !== 'pedir'"
           data-ia-painel-connect
           icon="i-lucide-plug"
-          :label="textoDoReconectar"
-          :is-loading="reconectando"
+          :label="reconexao.botao"
+          :is-loading="reconexao.indo"
           class="!min-h-11 !rounded-xl"
           @click="conectar('instagram')"
         />
+        <p
+          v-if="loginDoInstagram && reconexao.erro"
+          role="alert"
+          data-ia-painel-connect-error
+          class="m-0 text-sm leading-6 text-n-ruby-11"
+        >
+          {{ reconexao.erro }}
+        </p>
       </div>
       <AvisoRedeQueFaltou
         :network-status="networkStatus"
@@ -496,10 +574,7 @@ const textoDosAntigos = computed(() =>
         :can-reply="canReply"
         :no-anuncio="origin === 'anuncio'"
         :privados="privados"
-        :reconecta-na="reconectaNa"
-        :reconectando="reconectando"
-        :perfil-do-instagram="perfilDoInstagram"
-        :pelo-facebook="peloFacebook"
+        :reconexao="reconexao"
         @pause="pause"
         @resume="resume"
         @reply="emit('reply')"

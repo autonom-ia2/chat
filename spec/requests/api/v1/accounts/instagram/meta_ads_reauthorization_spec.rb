@@ -99,14 +99,23 @@ RSpec.describe 'Instagram reauthorization from Meta ads (#2196)', type: :request
   end
 
   describe 'Cuidar dos comentários (#3492)' do
-    before { account.enable_features!(:meta_ads_comentarios_ia) }
+    # seus_posts ligada: o post num purpose sem `post: true` é recusado pelo post, não pelo purpose desligado.
+    before { account.enable_features!(:meta_ads_comentarios_ia, :seus_posts) }
 
-    it 'no anúncio, pede os comentários e guarda o anúncio de volta' do
+    it 'recusa a caixa do login único dos Anúncios: o login do Instagram trocaria o login dela (#2406)' do
+      pela_pagina = create(:channel_instagram, account: account, login: 'facebook', page_id: '1029384756').inbox
+      authorize(inbox_id: pela_pagina.id, return_to: 'meta_ads', purpose: 'cuidado_anuncio', ad_id: '120254710382770416')
+
+      expect(response).to have_http_status(:unprocessable_entity)
+    end
+
+    it 'no anúncio, pede números e comentários juntos e guarda o anúncio de volta' do
       authorize(inbox_id: inbox.id, return_to: 'meta_ads', purpose: 'cuidado_anuncio', ad_id: '120254710382770416')
 
       expect(response).to have_http_status(:ok)
       scopes, state = url_parts
-      expect(scopes).to eq(Instagram::IntegrationHelper::REQUIRED_SCOPES + %w[instagram_business_manage_comments])
+      expect(scopes).to eq(Instagram::IntegrationHelper::REQUIRED_SCOPES +
+                           %w[instagram_business_manage_insights instagram_business_manage_comments])
       expect(state).to include('inbox_id' => inbox.id, 'purpose' => 'cuidado_anuncio', 'ad_id' => '120254710382770416')
       expect(state).not_to have_key('post_id')
     end
@@ -127,7 +136,8 @@ RSpec.describe 'Instagram reauthorization from Meta ads (#2196)', type: :request
        { purpose: 'cuidado_post', post_id: '17?x=1' },
        { purpose: 'cuidado_anuncio', post_id: '17912345678901234', ad_id: '120254710382770416' },
        { purpose: 'cuidado_post', ad_id: '120254710382770416', post_id: '17912345678901234' },
-       { purpose: 'seus_posts', post_id: '17912345678901234' }].each do |extra|
+       { purpose: 'seus_posts', post_id: '17912345678901234' },
+       { purpose: 'meta_ads_comentarios_instagram', ad_id: '120254710382770416', post_id: '17912345678901234' }].each do |extra|
         authorize({ inbox_id: inbox.id, return_to: 'meta_ads' }.merge(extra))
         expect(response).to have_http_status(:unprocessable_entity), extra.inspect
       end

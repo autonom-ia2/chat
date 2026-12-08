@@ -1,72 +1,117 @@
-import { computed, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
-import { useAlert } from 'dashboard/composables';
 import { useAccount } from 'dashboard/composables/useAccount';
 import { usePermissionGranted } from 'dashboard/composables/useCanManage';
 import { useMapGetter } from 'dashboard/composables/store';
 import instagramClient from 'dashboard/api/channel/instagramClient';
 
-// #3492: "Conectar o Instagram" em Cuidar dos comentários reconecta a MESMA caixa do Instagram e volta para esta tela
-// (purpose cuidado_anuncio / cuidado_post; o servidor decide os escopos e o caminho de volta). Antes, o botão abria a
-// tela de nova caixa: a pessoa não tinha caminho de volta e, entrando com outro Instagram, criava uma segunda caixa.
-// Reautorizar pede integration_manage para gerar o link e inbox_manage na volta (Instagram::Testers::OauthBinding).
-// A caixa que veio do login único dos Anúncios (#2406, `instagram_login: 'facebook'`) não passa pelo login do Instagram,
-// que trocaria o login dela sem a pessoa saber: volta a ser ligada por "Entrar com o Facebook", na Conexão de Anúncios.
-// Sem a caixa do Instagram (o Facebook, ou a caixa que a tela não conhece), segue a tela de conectar de sempre.
+// #3492: "Conectar o Instagram" em Cuidar dos comentários. A ação depende da caixa e de quem toca (`acao`):
+// - 'instagram': reconecta a MESMA caixa pelo login do Instagram (purpose cuidado_anuncio / cuidado_post) e volta para
+//   esta tela, dando certo (`conexao=ok`) ou não (`conexao=nao_deu`). Pede integration_manage para gerar o link e
+//   inbox_manage na volta (Instagram::Testers::OauthBinding).
+// - 'facebook': a caixa veio do login único dos Anúncios (#2406, `instagram_login: 'facebook'`): o login do Instagram
+//   trocaria o login dela (o servidor recusa). O caminho é "Entrar com o Facebook" na Conexão de Anúncios, que pede
+//   meta_ads_manage.
+// - 'nova': a tela não conhece caixa do Instagram: conectar é criar a caixa (inbox_manage).
+// - 'pedir': quem toca não tem a permissão do caminho: a tela diz a quem pedir, sem botão.
+// `passo` traz o texto do que fazer e o rótulo do botão; `erro`, o que fazer quando o link do login não veio.
 //
 // target: () => { kind: 'ad' | 'post', id }; inboxId: computed com a caixa do Instagram do cuidado.
+const KEY = 'META_ADS_COMMENTS_AI';
+
 export const useReconectar = ({ target, inboxId }) => {
   const { t } = useI18n();
   const router = useRouter();
   const { accountScopedRoute } = useAccount();
   const podeCriarCaixa = usePermissionGranted('inbox_manage');
   const podeReautorizar = usePermissionGranted('integration_manage');
+  const podeEntrarPeloFacebook = usePermissionGranted('meta_ads_manage');
   const indo = ref(false);
-  // A caixa na store de caixas (o @ em provider_name e o login dela). Sem ela, o texto e o caminho de sempre.
+  // O código do servidor quando o link do login não veio (meta_unavailable passa sozinho; o resto, não).
+  const falha = ref(null);
+
+  // A caixa na store de caixas: o @ (provider_name) e o login dela. Sem ela, o texto sem o @.
   const caixaPorId = useMapGetter('inboxes/getInbox');
   const caixa = computed(() =>
     inboxId.value ? caixaPorId.value(Number(inboxId.value)) || {} : {}
   );
   const perfil = computed(() => caixa.value.provider_name || '');
-  const peloFacebook = computed(
-    () => caixa.value.instagram_login === 'facebook'
+
+  const acao = computed(() => {
+    if (!inboxId.value) return podeCriarCaixa.value ? 'nova' : 'pedir';
+    if (caixa.value.instagram_login === 'facebook')
+      return podeEntrarPeloFacebook.value ? 'facebook' : 'pedir';
+    return podeCriarCaixa.value && podeReautorizar.value
+      ? 'instagram'
+      : 'pedir';
+  });
+
+  const noAnuncio = () => target().kind === 'ad';
+  const botao = computed(() =>
+    acao.value === 'facebook'
+      ? t(`${KEY}.SCREEN.CONNECT_FACEBOOK`)
+      : t(`${KEY}.SCREEN.CONNECT`)
   );
+  // O que fazer, sem o fim: o aviso do comentário soma "Aí toque em “Chamar no privado”".
+  const passo = computed(() => {
+    const CONNECT = `${KEY}.ON.SEND_PRIVATE.CONNECT`;
+    if (acao.value === 'instagram')
+      return [
+        perfil.value && t(`${CONNECT}.ENTRE_COM`, { perfil: perfil.value }),
+        t(`${CONNECT}.VOLTA_SOZINHA`),
+      ]
+        .filter(Boolean)
+        .join(' ');
+    if (acao.value === 'facebook')
+      return t(
+        `${CONNECT}.${noAnuncio() ? 'PELO_FACEBOOK_AD' : 'PELO_FACEBOOK_POST'}`
+      );
+    if (acao.value === 'nova') return t(`${CONNECT}.VOLTA_AQUI`);
+    return t(`${KEY}.SCREEN.ASK_RECONNECT`);
+  });
+  const erro = computed(() => {
+    if (!falha.value) return '';
+    return falha.value === 'meta_unavailable'
+      ? t(`${KEY}.SCREEN.RECONNECT_ERROR_RETRY`, { botao: botao.value })
+      : t(`${KEY}.SCREEN.RECONNECT_ERROR_ASK`, { botao: botao.value });
+  });
 
-  const naMesmaCaixa = rede =>
-    rede === 'instagram' &&
-    !peloFacebook.value &&
-    Boolean(inboxId.value) &&
-    podeCriarCaixa.value &&
-    podeReautorizar.value;
-  const podeReconectar = computed(() => naMesmaCaixa('instagram'));
+  // Voltar do login pelo "voltar" do navegador pode trazer a página do cache, com o botão ainda girando.
+  const soltar = () => {
+    indo.value = false;
+  };
+  onMounted(() => window.addEventListener('pageshow', soltar));
+  onBeforeUnmount(() => window.removeEventListener('pageshow', soltar));
 
-  const conectar = async rede => {
-    if (rede === 'instagram' && peloFacebook.value) {
+  const conectar = async () => {
+    falha.value = null;
+    if (acao.value === 'facebook') {
       router.push(
         accountScopedRoute('campaigns_meta_ads_index', {}, { aba: 'conexao' })
       );
       return;
     }
-    if (!naMesmaCaixa(rede)) {
+    if (acao.value === 'nova') {
       router.push(accountScopedRoute('settings_inbox_new'));
       return;
     }
-    const { kind, id } = target();
+    if (acao.value !== 'instagram') return;
+    const { id } = target();
     indo.value = true;
     try {
       const { data } = await instagramClient.generateAuthorization({
         inbox_id: Number(inboxId.value),
         return_to: 'meta_ads',
-        purpose: kind === 'ad' ? 'cuidado_anuncio' : 'cuidado_post',
-        [kind === 'ad' ? 'ad_id' : 'post_id']: String(id),
+        purpose: noAnuncio() ? 'cuidado_anuncio' : 'cuidado_post',
+        [noAnuncio() ? 'ad_id' : 'post_id']: String(id),
       });
       window.location.assign(data.url);
-    } catch {
+    } catch (error) {
       indo.value = false;
-      useAlert(t('META_ADS_COMMENTS_AI.SCREEN.RECONNECT_ERROR'));
+      falha.value = error?.response?.data?.error_code || 'unknown';
     }
   };
 
-  return { conectar, podeReconectar, indo, perfil, peloFacebook };
+  return { acao, botao, passo, erro, indo, perfil, conectar };
 };

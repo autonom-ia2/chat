@@ -12,8 +12,10 @@ module Instagram::IntegrationHelper
   # - meta_ads_comentarios_instagram (#2196): comentários do anúncio, na aba Resultado; volta ao anúncio (`ad_id`, só
   #   em purpose com `ad: true`).
   # - cuidado_anuncio e cuidado_post (#3492): "Conectar o Instagram" em Cuidar dos comentários reconecta a mesma caixa
-  #   e volta para a tela do cuidado: do anúncio (`ad_id` no caminho) ou do post (`post_id`, só em purpose com
-  #   `post: true`; o perfil é o canal da própria caixa). O post pede números e comentários juntos, como Seus posts.
+  #   e volta para a tela do cuidado (`cuidado: true`), dando certo ou não: do anúncio (`ad_id` no caminho) ou do post
+  #   (`post_id`, só em purpose com `post: true`; o perfil é o canal da própria caixa). Os dois pedem números e
+  #   comentários juntos, como Seus posts, para a autorização nova não perder os números da mesma caixa. A caixa do
+  #   login único dos Anúncios (#2406) não entra por aqui: o login do Instagram trocaria o login dela.
   REAUTH_PURPOSES = {
     'meta_ads_organico' => { flag: 'meta_ads_organico', scopes: %w[instagram_business_manage_insights], return_query: 'aba=organico' },
     'seus_posts' => { flag: 'seus_posts', scopes: %w[instagram_business_manage_insights], return_path: 'seus-posts' },
@@ -22,11 +24,13 @@ module Instagram::IntegrationHelper
                                   return_path: 'seus-posts' },
     'meta_ads_comentarios_instagram' => { flag: 'meta_ads_comentarios_instagram', scopes: %w[instagram_business_manage_comments],
                                           return_query: 'aba=resultado', ad: true },
-    'cuidado_anuncio' => { flag: 'meta_ads_comentarios_ia', scopes: %w[instagram_business_manage_comments], ad: true,
-                           return_path: 'campaigns/meta-ads/anuncios/%<ad_id>s/cuidar' },
+    'cuidado_anuncio' => { flag: 'meta_ads_comentarios_ia',
+                           scopes: %w[instagram_business_manage_insights instagram_business_manage_comments],
+                           ad: true, cuidado: true, return_path: 'campaigns/meta-ads/anuncios/%<ad_id>s/cuidar' },
     'cuidado_post' => { flag: 'meta_ads_comentarios_ia',
-                        scopes: %w[instagram_business_manage_insights instagram_business_manage_comments], post: true,
-                        return_path: 'seus-posts/%<post_id>s/cuidar', return_query: 'perfil=instagram-%<canal_id>s' }
+                        scopes: %w[instagram_business_manage_insights instagram_business_manage_comments],
+                        post: true, cuidado: true, return_path: 'seus-posts/%<post_id>s/cuidar',
+                        return_query: 'perfil=instagram-%<canal_id>s' }
   }.freeze
 
   # Generates a signed JWT token for Instagram integration

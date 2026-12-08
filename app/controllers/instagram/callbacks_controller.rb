@@ -98,6 +98,9 @@ class Instagram::CallbacksController < ApplicationController
   # This ensures consistent error handling across different error scenarios
   # Frontend will handle the error page based on the error_type
   def redirect_to_error_page(error_info)
+    volta = cuidado_error_path
+    return redirect_to volta if volta
+
     redirect_to app_new_instagram_inbox_url(
       account_id: account_id,
       error_type: error_info['error_type'],
@@ -200,14 +203,28 @@ class Instagram::CallbacksController < ApplicationController
   # purpose, da lista fixa, e ao anúncio quando houver (`ad_id`, só dígitos, conferido no state por
   # Instagram::Testers::OauthBinding).
   # #3492: o caminho e a aba podem levar o anúncio e o post (conferidos no state) e o canal da caixa reautorizada
-  # (`%<ad_id>s`…): o perfil de Seus posts é `instagram-<id do canal>`.
-  def meta_ads_return_path(inbox)
+  # (`%<ad_id>s`…): o perfil de Seus posts é `instagram-<id do canal>`. No cuidado, `conexao=` diz à tela se deu certo.
+  def meta_ads_return_path(inbox, conexao: 'ok')
     purpose = REAUTH_PURPOSES[@oauth_payload['purpose']].to_h
     ids = { ad_id: @oauth_payload['ad_id'], post_id: @oauth_payload['post_id'], canal_id: inbox.channel_id }
     path = format(purpose.fetch(:return_path, 'campaigns/meta-ads'), ids)
-    query = purpose[:return_query] && format(purpose[:return_query], ids)
-    query = [query, "anuncio=#{ids[:ad_id]}"].compact.join('&') if ids[:ad_id] && !purpose[:return_path]
-    ["/app/accounts/#{account_id}/#{path}", query].compact.join('?')
+    ["/app/accounts/#{account_id}/#{path}", meta_ads_return_query(purpose, ids, conexao)].compact.join('?')
+  end
+
+  def meta_ads_return_query(purpose, ids, conexao)
+    query = [purpose[:return_query] && format(purpose[:return_query], ids)]
+    query << "anuncio=#{ids[:ad_id]}" if ids[:ad_id] && !purpose[:return_path]
+    query << "conexao=#{conexao}" if purpose[:cuidado]
+    query.compact.join('&').presence
+  end
+
+  # #3492: a reconexão que saiu do cuidado volta para ele também quando não deu (cancelou, entrou com outro @, a Meta
+  # falhou), com `conexao=nao_deu`: a tela diz o que fazer. O state já foi conferido (assinatura e ids).
+  def cuidado_error_path
+    return unless @oauth_payload && return_to == 'meta_ads' && REAUTH_PURPOSES.dig(@oauth_payload['purpose'], :cuidado)
+
+    inbox = Inbox.find_by(id: @oauth_payload['inbox_id'], account_id: account_id)
+    inbox && meta_ads_return_path(inbox, conexao: 'nao_deu')
   end
 
   def return_to

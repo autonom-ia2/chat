@@ -29,13 +29,9 @@ import {
 // cabe, `can_send_private`): pede a confirmação com a prévia (CuidarComentarios) e o agente manda a mensagem com o texto e o
 // botão, como faria sozinho. No celular, "Ver na caixa" e "Pausar" ficam presos ao pé, ao lado do botão redondo do menu do painel.
 const props = defineProps({
-  // #3492: as redes em que "Conectar" reconecta a mesma caixa e volta para esta tela (useReconectar).
-  reconectaNa: { type: Array, default: () => [] },
-  reconectando: { type: Boolean, default: false },
-  // O @ da caixa do Instagram: "Entrar de novo como @perfil" (#3492).
-  perfilDoInstagram: { type: String, default: '' },
-  // A caixa do Instagram veio do login único dos Anúncios (#2406): o caminho é "Entrar com o Facebook".
-  peloFacebook: { type: Boolean, default: false },
+  // #3492: o caminho de conectar o Instagram de novo (useReconectar): { acao, botao, passo, erro, indo }. Sem ele, o
+  // caminho de sempre (a tela de conectar, para quem pode conectar canal).
+  reconexao: { type: Object, default: null },
   // O Painel do servidor.
   data: { type: Object, required: true },
   // Aviso logo depois de ligar ('new') ou de pedir o "Ler e mandar" ('queued').
@@ -191,11 +187,32 @@ const conexao = computed(() => {
     nome: nomeDoAutor({ author: achado.autor, network: achado.network }),
   };
 });
-const reconectaAqui = computed(
-  () => conexao.value && props.reconectaNa.includes(conexao.value.network)
+// No Instagram com uma caixa conhecida (#3492), o texto e o botão são os do caminho dela; sem caixa ('nova') e na Página,
+// os de sempre.
+const reconexaoAqui = computed(() =>
+  conexao.value?.network === 'instagram' && props.reconexao?.acao !== 'nova'
+    ? props.reconexao
+    : null
 );
-const mostraConectar = computed(
-  () => reconectaAqui.value || podeConectarCanal.value
+const textoDoConectar = computed(() => {
+  const caminho = reconexaoAqui.value;
+  if (!caminho)
+    return podeConectarCanal.value
+      ? t(`${KEY}.SEND_PRIVATE.CONNECT.AFTER`)
+      : t('META_ADS_COMMENTS_AI.QUEM.ASK');
+  return caminho.acao === 'pedir'
+    ? caminho.passo
+    : `${caminho.passo} ${t(`${KEY}.SEND_PRIVATE.CONNECT.DEPOIS_PRIVADO`)}`;
+});
+const mostraConectar = computed(() =>
+  reconexaoAqui.value
+    ? reconexaoAqui.value.acao !== 'pedir'
+    : podeConectarCanal.value
+);
+const rotuloDoConectar = computed(
+  () =>
+    reconexaoAqui.value?.botao ||
+    t(`${KEY}.SEND_PRIVATE.CONNECT.BUTTON`, { rede: conexao.value?.rede })
 );
 const comBotao = item => props.canManage && item.can_send_private;
 const mostraBotao = item =>
@@ -580,31 +597,25 @@ const startedText = computed(() => {
               conexao.count
             )
           }}
-          {{
-            conexao.network === 'instagram' && peloFacebook && podeConectarCanal
-              ? $t(`${KEY}.SEND_PRIVATE.CONNECT.AFTER_FACEBOOK`)
-              : reconectaAqui
-                ? perfilDoInstagram
-                  ? $t(`${KEY}.SEND_PRIVATE.CONNECT.AFTER_BACK_AS`, {
-                      perfil: perfilDoInstagram,
-                    })
-                  : $t(`${KEY}.SEND_PRIVATE.CONNECT.AFTER_BACK`)
-                : podeConectarCanal
-                  ? $t(`${KEY}.SEND_PRIVATE.CONNECT.AFTER`)
-                  : $t('META_ADS_COMMENTS_AI.QUEM.ASK')
-          }}
+          {{ textoDoConectar }}
         </p>
         <Button
           v-if="mostraConectar"
           data-ia-private-connect
           icon="i-lucide-plug"
-          :label="
-            $t(`${KEY}.SEND_PRIVATE.CONNECT.BUTTON`, { rede: conexao.rede })
-          "
-          :is-loading="reconectaAqui && reconectando"
+          :label="rotuloDoConectar"
+          :is-loading="Boolean(reconexaoAqui?.indo)"
           class="!min-h-11 !rounded-xl"
           @click="emit('connect', conexao.network)"
         />
+        <p
+          v-if="reconexaoAqui?.erro"
+          role="alert"
+          data-ia-private-connect-error
+          class="m-0 text-sm leading-6 text-n-ruby-11"
+        >
+          {{ reconexaoAqui.erro }}
+        </p>
       </div>
       <p
         v-for="aviso in avisos"

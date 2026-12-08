@@ -349,7 +349,7 @@ RSpec.describe Instagram::CallbacksController do
       expect { get :show, params: { code: 'valid_code', state: signed_state } }.not_to change(Inbox, :count)
 
       expect(channel.reload.access_token).to eq('long_lived_test_token')
-      expect(response).to redirect_to("/app/accounts/#{account.id}/campaigns/meta-ads/anuncios/120254710382770416/cuidar")
+      expect(response).to redirect_to("/app/accounts/#{account.id}/campaigns/meta-ads/anuncios/120254710382770416/cuidar?conexao=ok")
     end
 
     it 'volta para o cuidado do post, no perfil da própria caixa (#3492)' do
@@ -360,8 +360,18 @@ RSpec.describe Instagram::CallbacksController do
 
       expect(channel.reload.access_token).to eq('long_lived_test_token')
       expect(response).to redirect_to(
-        "/app/accounts/#{account.id}/seus-posts/17912345678901234/cuidar?perfil=instagram-#{channel.id}"
+        "/app/accounts/#{account.id}/seus-posts/17912345678901234/cuidar?perfil=instagram-#{channel.id}&conexao=ok"
       )
+    end
+
+    it 'volta para o cuidado também quando a pessoa cancela no Instagram, sem trocar o token (#3492)' do
+      signed_state = controller.generate_instagram_token(account.id, 'meta_ads', actor_id: actor.id, inbox: channel.inbox,
+                                                                                 purpose: 'cuidado_anuncio', ad_id: '120254710382770416')
+
+      get :show, params: { error: 'access_denied', state: signed_state }
+
+      expect(channel.reload.access_token).to eq('old_token')
+      expect(response).to redirect_to("/app/accounts/#{account.id}/campaigns/meta-ads/anuncios/120254710382770416/cuidar?conexao=nao_deu")
     end
 
     it 'recusa o cuidado sem o id da volta ou com post num purpose de anúncio, sem trocar o token (#3492)' do
