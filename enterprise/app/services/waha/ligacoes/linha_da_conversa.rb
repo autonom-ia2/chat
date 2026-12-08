@@ -6,14 +6,17 @@ module Waha::Ligacoes::LinhaDaConversa
   SUMMARY_KEY = Waha::RichNative::Inbound::Call::SUMMARY_KEY
   # Até quando procurar a linha: a ligação mais longa que se espera atender pelo painel.
   JANELA = 6.hours
+  # `messages.content_attributes` é json gravado como texto pelo `store ... coder: JSON` do Message: o valor no banco é
+  # uma string JSON. Desembrulha antes de ler as chaves (como o scope Message.not_forwarded).
+  ATRIBUTOS = "(messages.content_attributes #>> '{}')::jsonb".freeze
 
   module_function
 
   # A linha visível desta ligação na caixa, ou nil (o conector ainda não a entregou).
   def achar(inbox, call_id)
     inbox.messages.where(message_type: :activity).where('messages.created_at > ?', JANELA.ago)
-         .where('messages.content_attributes -> ? ->> ? = ?', SUMMARY_KEY, 'call_id', call_id.to_s)
-         .where("COALESCE(messages.content_attributes ->> ?, '') <> 'true'", Waha::RichNative::Inbound::HIDDEN_KEY)
+         .where("#{ATRIBUTOS} -> ? ->> ? = ?", SUMMARY_KEY, 'call_id', call_id.to_s)
+         .where("COALESCE(#{ATRIBUTOS} ->> ?, '') <> 'true'", Waha::RichNative::Inbound::HIDDEN_KEY)
          .reorder(id: :desc).first
   end
 

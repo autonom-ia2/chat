@@ -8,7 +8,10 @@ describe Waha::Ligacoes::Status do
   let(:inbox) { channel.inbox }
   let(:account) { channel.account }
   let(:conversation) { create(:conversation, inbox: inbox, account: account) }
-  let(:agent) { create(:user, account: account, role: :agent, name: 'Marina Alves') }
+  # O painel mostra o available_name (display_name primeiro); a factory sorteia um display_name.
+  let(:agent) do
+    create(:user, account: account, role: :agent, name: 'Marina Alves', display_name: 'Marina Alves', email: 'marina@example.com')
+  end
 
   before do
     account.update!(locale: 'pt_BR')

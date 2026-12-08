@@ -7,7 +7,10 @@ RSpec.describe 'WAHA Calls API (#3502)', type: :request do
   end
   let(:inbox) { channel.inbox }
   let(:account) { channel.account }
-  let(:agent) { create(:user, account: account, role: :agent, name: 'Marina Alves') }
+  # O painel mostra o available_name (display_name primeiro); a factory sorteia um display_name.
+  let(:agent) do
+    create(:user, account: account, role: :agent, name: 'Marina Alves', display_name: 'Marina Alves', email: 'marina@example.com')
+  end
   let(:colega) { create(:user, account: account, role: :agent, name: 'Ana Souza') }
   let(:admin) { create(:user, account: account, role: :administrator) }
   let(:conversation) { create(:conversation, account: account, inbox: inbox) }
