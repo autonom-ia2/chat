@@ -372,7 +372,7 @@ const lugar = computed(() => {
 
 <template>
   <div
-    v-if="ligacoes.ligacoes.length"
+    v-show="ligacoes.ligacoes.length"
     class="fixed z-50 flex flex-col gap-3"
     :class="lugar"
   >
