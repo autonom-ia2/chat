@@ -19,11 +19,15 @@ describe Waha::Ligacoes::Status do
     allow(ActionCable.server).to receive(:broadcast)
   end
 
+  # A linha como o conector a grava (Waha::RichNative::Inbound::Call): escrita interna, senão o ContractGuard tira o
+  # waha_call_summary na criação.
   def linha(call_id = 'C1')
-    create(:message, message_type: :activity, inbox: inbox, account: account, conversation: conversation,
-                     content: 'Ligação de voz recebida',
-                     content_attributes: { 'waha_call_summary' => { 'call_id' => call_id, 'outcome' => 'ringing', 'is_video' => false,
-                                                                    'at' => Time.current.iso8601 } })
+    mensagem = build(:message, message_type: :activity, inbox: inbox, account: account, conversation: conversation,
+                               content: 'Ligação de voz recebida',
+                               content_attributes: { 'waha_call_summary' => { 'call_id' => call_id, 'outcome' => 'ringing',
+                                                                              'is_video' => false, 'at' => Time.current.iso8601 } })
+    Waha::RichNative::InternalWrite.mark!(mensagem).save!
+    mensagem
   end
 
   def evento(status, extra = {})
