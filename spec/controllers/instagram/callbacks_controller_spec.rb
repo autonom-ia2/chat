@@ -342,6 +342,40 @@ RSpec.describe Instagram::CallbacksController do
       expect(response).to redirect_to('/app')
     end
 
+    it 'volta para o cuidado do anúncio, sem caixa nova (#3492)' do
+      signed_state = controller.generate_instagram_token(account.id, 'meta_ads', actor_id: actor.id, inbox: channel.inbox,
+                                                                                 purpose: 'cuidado_anuncio', ad_id: '120254710382770416')
+
+      expect { get :show, params: { code: 'valid_code', state: signed_state } }.not_to change(Inbox, :count)
+
+      expect(channel.reload.access_token).to eq('long_lived_test_token')
+      expect(response).to redirect_to("/app/accounts/#{account.id}/campaigns/meta-ads/anuncios/120254710382770416/cuidar")
+    end
+
+    it 'volta para o cuidado do post, no perfil da própria caixa (#3492)' do
+      signed_state = controller.generate_instagram_token(account.id, 'meta_ads', actor_id: actor.id, inbox: channel.inbox,
+                                                                                 purpose: 'cuidado_post', post_id: '17912345678901234')
+
+      expect { get :show, params: { code: 'valid_code', state: signed_state } }.not_to change(Inbox, :count)
+
+      expect(channel.reload.access_token).to eq('long_lived_test_token')
+      expect(response).to redirect_to(
+        "/app/accounts/#{account.id}/seus-posts/17912345678901234/cuidar?perfil=instagram-#{channel.id}"
+      )
+    end
+
+    it 'recusa o cuidado sem o id da volta ou com post num purpose de anúncio, sem trocar o token (#3492)' do
+      [{ purpose: 'cuidado_anuncio' }, { purpose: 'cuidado_post' },
+       { purpose: 'cuidado_anuncio', ad_id: '120254710382770416', post_id: '17912345678901234' }].each do |reauth|
+        signed_state = controller.generate_instagram_token(account.id, 'meta_ads', actor_id: actor.id, inbox: channel.inbox, **reauth)
+
+        get :show, params: { code: 'valid_code', state: signed_state }
+
+        expect(channel.reload.access_token).to eq('old_token')
+        expect(response).to redirect_to('/app')
+      end
+    end
+
     it 'rejects a different returned Instagram profile without creating or updating a channel' do
       signed_state = state
       user_details['user_id'] = '54321'

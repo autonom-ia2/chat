@@ -11,6 +11,9 @@ module Instagram::IntegrationHelper
   #   comentários juntos, para a nova autorização não perder os números.
   # - meta_ads_comentarios_instagram (#2196): comentários do anúncio, na aba Resultado; volta ao anúncio (`ad_id`, só
   #   em purpose com `ad: true`).
+  # - cuidado_anuncio e cuidado_post (#3492): "Conectar o Instagram" em Cuidar dos comentários reconecta a mesma caixa
+  #   e volta para a tela do cuidado: do anúncio (`ad_id` no caminho) ou do post (`post_id`, só em purpose com
+  #   `post: true`; o perfil é o canal da própria caixa). O post pede números e comentários juntos, como Seus posts.
   REAUTH_PURPOSES = {
     'meta_ads_organico' => { flag: 'meta_ads_organico', scopes: %w[instagram_business_manage_insights], return_query: 'aba=organico' },
     'seus_posts' => { flag: 'seus_posts', scopes: %w[instagram_business_manage_insights], return_path: 'seus-posts' },
@@ -18,7 +21,12 @@ module Instagram::IntegrationHelper
                                   scopes: %w[instagram_business_manage_insights instagram_business_manage_comments],
                                   return_path: 'seus-posts' },
     'meta_ads_comentarios_instagram' => { flag: 'meta_ads_comentarios_instagram', scopes: %w[instagram_business_manage_comments],
-                                          return_query: 'aba=resultado', ad: true }
+                                          return_query: 'aba=resultado', ad: true },
+    'cuidado_anuncio' => { flag: 'meta_ads_comentarios_ia', scopes: %w[instagram_business_manage_comments], ad: true,
+                           return_path: 'campaigns/meta-ads/anuncios/%<ad_id>s/cuidar' },
+    'cuidado_post' => { flag: 'meta_ads_comentarios_ia',
+                        scopes: %w[instagram_business_manage_insights instagram_business_manage_comments], post: true,
+                        return_path: 'seus-posts/%<post_id>s/cuidar', return_query: 'perfil=instagram-%<canal_id>s' }
   }.freeze
 
   # Generates a signed JWT token for Instagram integration
@@ -27,7 +35,8 @@ module Instagram::IntegrationHelper
   # @param actor_id [Integer] The user who is authorized to manage account inboxes
   # @param return_to [String, nil] Optional onboarding return hint
   # @param reauth [Hash] inbox: a caixa que se reautoriza; purpose: a entrada de REAUTH_PURPOSES (#2199/#2196);
-  #   ad_id: o anúncio para onde a pessoa volta (#2196, só dígitos, conferido por quem chama)
+  #   ad_id: o anúncio para onde a pessoa volta (#2196, só dígitos, conferido por quem chama); post_id: o post (#3492,
+  #   idem)
   # @return [String, nil] The bound JWT token or nil if signing/configuration fails
   def generate_instagram_token(account_id, return_to = nil, actor_id:, tester_selection: nil, **reauth)
     return if client_secret.blank?
@@ -48,9 +57,10 @@ module Instagram::IntegrationHelper
     reauth_payload(payload, **reauth)
   end
 
-  def reauth_payload(payload, inbox: nil, purpose: nil, ad_id: nil)
+  def reauth_payload(payload, inbox: nil, purpose: nil, ad_id: nil, post_id: nil)
     payload[:purpose] = purpose if purpose
     payload[:ad_id] = ad_id if ad_id
+    payload[:post_id] = post_id if post_id
     if inbox
       payload[:inbox_id] = inbox.id
       payload[:instagram_id] = inbox.channel.instagram_id

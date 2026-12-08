@@ -4,6 +4,7 @@ import { createI18n } from 'vue-i18n';
 import ptBR from 'dashboard/i18n/locale/pt_BR/metaAdsComentariosIa.json';
 import ComentariosIaAPI from 'dashboard/api/comentariosIa';
 import { useAlert } from 'dashboard/composables';
+import instagramClient from 'dashboard/api/channel/instagramClient';
 import CuidarComentarios from '../CuidarComentarios.vue';
 import CuidarLigado from '../CuidarLigado.vue';
 import { ESPERA_DO_PRIVADO } from '../useCuidado';
@@ -45,6 +46,15 @@ const jornada = vi.hoisted(() => ({ conecta: true }));
 const chaves = vi.hoisted(() => ({ faltam: [] }));
 vi.mock('dashboard/composables/useCanManage', () => ({
   usePermissionGranted: chave => ({ value: !chaves.faltam.includes(chave) }),
+}));
+// #3492: as caixas da store (o @ e o login da caixa) e o link do login do Instagram.
+const caixas = vi.hoisted(() => ({ porId: {} }));
+vi.mock('dashboard/composables/store', async importOriginal => ({
+  ...(await importOriginal()),
+  useMapGetter: () => ({ value: id => caixas.porId[id] }),
+}));
+vi.mock('dashboard/api/channel/instagramClient', () => ({
+  default: { generateAuthorization: vi.fn() },
 }));
 vi.mock('dashboard/composables/useAdmin', () => ({
   useAdmin: () => ({ isAdmin: { value: true } }),
@@ -99,6 +109,7 @@ describe('CuidarComentarios (#2212)', () => {
     rota.query = {};
     chaves.faltam = [];
     jornada.conecta = true;
+    caixas.porId = {};
   });
   afterEach(() => {
     montadas.splice(0).forEach(wrapper => wrapper.unmount());
@@ -663,6 +674,153 @@ describe('CuidarComentarios (#2212)', () => {
         name: 'settings_inbox_new',
         params: undefined,
         query: undefined,
+      });
+    });
+
+    describe('conectar de novo sem sair da tela (#3492)', () => {
+      const assign = vi.fn();
+      beforeEach(() => {
+        vi.stubGlobal('location', { assign });
+        caixas.porId = {
+          7: {
+            id: 7,
+            provider_name: 'corretora',
+            instagram_login: 'instagram',
+          },
+        };
+      });
+      afterEach(() => vi.unstubAllGlobals());
+
+      it('no post: reconecta a mesma caixa e volta para o cuidado, dizendo com qual @ entrar', async () => {
+        instagramClient.generateAuthorization.mockResolvedValue({
+          data: { url: 'https://instagram.example/login' },
+        });
+        ligado([esperando()]);
+        recusa(422, 'needs_login');
+        const wrapper = await montar({ instagramInboxId: 7 });
+
+        await chamar(wrapper);
+        const aviso = wrapper.find('[data-ia-private-connection]');
+        expect(aviso.text()).toContain(
+          'Entre com o @corretora. Você volta para esta tela sozinho; depois, toque em “Chamar no privado”.'
+        );
+        await wrapper.find('[data-ia-private-connect]').trigger('click');
+        await flushPromises();
+
+        expect(instagramClient.generateAuthorization).toHaveBeenCalledWith({
+          inbox_id: 7,
+          return_to: 'meta_ads',
+          purpose: 'cuidado_post',
+          post_id: '1790',
+        });
+        expect(assign).toHaveBeenCalledWith('https://instagram.example/login');
+        expect(push).not.toHaveBeenCalled();
+      });
+
+      it('no anúncio: a caixa do Instagram vem do Painel e a volta é ao anúncio', async () => {
+        instagramClient.generateAuthorization.mockResolvedValue({
+          data: { url: 'https://instagram.example/login' },
+        });
+        ligado([esperando()], { inbox_id: 7 });
+        recusa(422, 'needs_permission');
+        const wrapper = await montar({
+          target: { kind: 'ad', id: '120254710382770416' },
+          origin: 'anuncio',
+        });
+
+        await chamar(wrapper);
+        await wrapper.find('[data-ia-private-connect]').trigger('click');
+        await flushPromises();
+
+        expect(instagramClient.generateAuthorization).toHaveBeenCalledWith({
+          inbox_id: 7,
+          return_to: 'meta_ads',
+          purpose: 'cuidado_anuncio',
+          ad_id: '120254710382770416',
+        });
+      });
+
+      it('caixa do login único dos Anúncios: leva a entrar com o Facebook, sem trocar o login dela', async () => {
+        caixas.porId[7].instagram_login = 'facebook';
+        ligado([esperando()]);
+        recusa(422, 'needs_login');
+        const wrapper = await montar({ instagramInboxId: 7 });
+
+        await chamar(wrapper);
+        expect(wrapper.find('[data-ia-private-connection]').text()).toContain(
+          'O Instagram desta conta entra pelo Facebook dos anúncios'
+        );
+        await wrapper.find('[data-ia-private-connect]').trigger('click');
+
+        expect(instagramClient.generateAuthorization).not.toHaveBeenCalled();
+        expect(push).toHaveBeenCalledWith({
+          name: 'campaigns_meta_ads_index',
+          params: {},
+          query: { aba: 'conexao' },
+        });
+      });
+
+      it('sem poder trocar a credencial da caixa: segue a tela de conectar de sempre', async () => {
+        chaves.faltam = ['integration_manage'];
+        ligado([esperando()]);
+        recusa(422, 'needs_login');
+        const wrapper = await montar({ instagramInboxId: 7 });
+
+        await chamar(wrapper);
+        expect(wrapper.find('[data-ia-private-connection]').text()).toContain(
+          'Depois, volte aqui e toque em “Chamar no privado”.'
+        );
+        await wrapper.find('[data-ia-private-connect]').trigger('click');
+
+        expect(instagramClient.generateAuthorization).not.toHaveBeenCalled();
+        expect(push).toHaveBeenCalledWith({
+          name: 'settings_inbox_new',
+          params: undefined,
+          query: undefined,
+        });
+      });
+
+      it('o link do login não veio: avisa e o botão continua lá', async () => {
+        instagramClient.generateAuthorization.mockRejectedValue(new Error('x'));
+        ligado([esperando()]);
+        recusa(422, 'needs_login');
+        const wrapper = await montar({ instagramInboxId: 7 });
+
+        await chamar(wrapper);
+        await wrapper.find('[data-ia-private-connect]').trigger('click');
+        await flushPromises();
+
+        expect(useAlert).toHaveBeenCalledWith(
+          'Não consegui abrir o login do Instagram agora. Toque em “Conectar o Instagram” de novo daqui a pouco.'
+        );
+        expect(wrapper.find('[data-ia-private-connect]').exists()).toBe(true);
+        expect(assign).not.toHaveBeenCalled();
+      });
+
+      it('Painel sem a lista (needs_login): o aviso ganha o botão de entrar de novo com o @', async () => {
+        instagramClient.generateAuthorization.mockResolvedValue({
+          data: { url: 'https://instagram.example/login' },
+        });
+        ComentariosIaAPI.getCuidado.mockResolvedValue({
+          data: painel({
+            care: 'on',
+            para_quem: 'x',
+            status: 'needs_login',
+            inbox_id: 7,
+          }),
+        });
+        const wrapper = await montar({
+          target: { kind: 'ad', id: '120254710382770416' },
+          origin: 'anuncio',
+        });
+
+        const botao = wrapper.find('[data-ia-painel-connect]');
+        expect(botao.text()).toBe('Entrar de novo como @corretora');
+        await botao.trigger('click');
+        await flushPromises();
+        expect(instagramClient.generateAuthorization).toHaveBeenCalledWith(
+          expect.objectContaining({ purpose: 'cuidado_anuncio', inbox_id: 7 })
+        );
       });
     });
 

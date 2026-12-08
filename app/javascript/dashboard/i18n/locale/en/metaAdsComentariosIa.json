@@ -50,7 +50,11 @@
       "OFF_READONLY": {
         "TITLE": "I'm not taking care of this post's comments yet.",
         "TEXT": "Someone who manages the account's posts can turn it on."
-      }
+      },
+      "CONNECT": "Connect Instagram",
+      "RECONNECT_ERROR": "I couldn’t open the Instagram login right now. Tap “Connect Instagram” again in a moment.",
+      "CONNECT_AS": "Sign in again as {'@'}{perfil}",
+      "CONNECT_FACEBOOK": "Sign in again with Facebook"
     },
     "OLD_DIALOG": {
       "OLDER": "1 more comment is older than 7 days and can't get a DM. It stays with you: reply in the comment. | {count} more comments are older than 7 days and can't get a DM. They stay with you: reply in the comment.",
@@ -175,7 +179,10 @@
           "LOGIN": "The message to {nome} didn’t go: {rede} disconnected. Tap “Connect {rede}”. | The messages to {count} people didn’t go: {rede} disconnected. Tap “Connect {rede}”.",
           "PERMISSION": "The message to {nome} didn’t go: {rede} asked for your permission again. Tap “Connect {rede}” and accept everything. | The messages to {count} people didn’t go: {rede} asked for your permission again. Tap “Connect {rede}” and accept everything.",
           "AFTER": "Then come back here and tap “Message in private”.",
-          "BUTTON": "Connect {rede}"
+          "BUTTON": "Connect {rede}",
+          "AFTER_BACK": "You come back to this screen on your own. Then tap “Message in private”.",
+          "AFTER_BACK_AS": "Sign in with {'@'}{perfil}. You come back to this screen on your own; then tap “Message in private”.",
+          "AFTER_FACEBOOK": "The Instagram on this account comes in through the Facebook you use for ads: tap the button and sign in with Facebook. Then come back here and tap “Message in private”."
         },
         "TOAST": "Done. {nome} got the private message."
       }

@@ -29,6 +29,13 @@ import {
 // cabe, `can_send_private`): pede a confirmação com a prévia (CuidarComentarios) e o agente manda a mensagem com o texto e o
 // botão, como faria sozinho. No celular, "Ver na caixa" e "Pausar" ficam presos ao pé, ao lado do botão redondo do menu do painel.
 const props = defineProps({
+  // #3492: as redes em que "Conectar" reconecta a mesma caixa e volta para esta tela (useReconectar).
+  reconectaNa: { type: Array, default: () => [] },
+  reconectando: { type: Boolean, default: false },
+  // O @ da caixa do Instagram: "Entrar de novo como @perfil" (#3492).
+  perfilDoInstagram: { type: String, default: '' },
+  // A caixa do Instagram veio do login único dos Anúncios (#2406): o caminho é "Entrar com o Facebook".
+  peloFacebook: { type: Boolean, default: false },
   // O Painel do servidor.
   data: { type: Object, required: true },
   // Aviso logo depois de ligar ('new') ou de pedir o "Ler e mandar" ('queued').
@@ -177,12 +184,19 @@ const conexao = computed(() => {
   if (!falhas.length) return null;
   const [achado] = falhas;
   return {
+    network: achado.network,
     rede: NOMES[achado.network],
     chave: achado.erro === 'needs_permission' ? 'PERMISSION' : 'LOGIN',
     count: falhas.length,
     nome: nomeDoAutor({ author: achado.autor, network: achado.network }),
   };
 });
+const reconectaAqui = computed(
+  () => conexao.value && props.reconectaNa.includes(conexao.value.network)
+);
+const mostraConectar = computed(
+  () => reconectaAqui.value || podeConectarCanal.value
+);
 const comBotao = item => props.canManage && item.can_send_private;
 const mostraBotao = item =>
   comBotao(item) &&
@@ -567,20 +581,29 @@ const startedText = computed(() => {
             )
           }}
           {{
-            podeConectarCanal
-              ? $t(`${KEY}.SEND_PRIVATE.CONNECT.AFTER`)
-              : $t('META_ADS_COMMENTS_AI.QUEM.ASK')
+            conexao.network === 'instagram' && peloFacebook && podeConectarCanal
+              ? $t(`${KEY}.SEND_PRIVATE.CONNECT.AFTER_FACEBOOK`)
+              : reconectaAqui
+                ? perfilDoInstagram
+                  ? $t(`${KEY}.SEND_PRIVATE.CONNECT.AFTER_BACK_AS`, {
+                      perfil: perfilDoInstagram,
+                    })
+                  : $t(`${KEY}.SEND_PRIVATE.CONNECT.AFTER_BACK`)
+                : podeConectarCanal
+                  ? $t(`${KEY}.SEND_PRIVATE.CONNECT.AFTER`)
+                  : $t('META_ADS_COMMENTS_AI.QUEM.ASK')
           }}
         </p>
         <Button
-          v-if="podeConectarCanal"
+          v-if="mostraConectar"
           data-ia-private-connect
           icon="i-lucide-plug"
           :label="
             $t(`${KEY}.SEND_PRIVATE.CONNECT.BUTTON`, { rede: conexao.rede })
           "
+          :is-loading="reconectaAqui && reconectando"
           class="!min-h-11 !rounded-xl"
-          @click="emit('connect')"
+          @click="emit('connect', conexao.network)"
         />
       </div>
       <p

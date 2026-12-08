@@ -21,6 +21,7 @@ import {
 import { nomeDoAutor, porRede } from './redes';
 import { NO_COMENTARIO, NO_PRIVADO } from './quemResponde';
 import { SO_SEGUIDOR } from './caminhoDoPrivado';
+import { useReconectar } from './useReconectar';
 
 // Comentários que viram cliente (#2212): "Cuidar dos comentários" de um post (Seus posts, B1) ou de um anúncio (B2).
 // Desligado, os três passos do dono (CuidarDono): a mensagem do privado, para quem, e como fica. Ligado ou pausado,
@@ -42,6 +43,8 @@ const props = defineProps({
   inboxPath: { type: String, default: '' },
   // No anúncio (B2), a caixa vem do servidor (Painel `inbox_id`): a página diz como vira endereço.
   inboxPathOf: { type: Function, default: null },
+  // #3492: no post, a caixa do Instagram do perfil (no anúncio vem do Painel, `inbox_id`), para reconectar a mesma.
+  instagramInboxId: { type: Number, default: null },
   // #2520: o "Ver no post" só quando a página tem para onde levar (CuidarLigado).
   canReply: { type: Boolean, default: true },
 });
@@ -74,7 +77,7 @@ const {
   mandarPrivado,
 } = useCuidado(() => props.target);
 // #2454: "O que eu vi na foto" no passo 1, só com a flag meta_ads_comentarios_ia.
-const { isCloudFeatureEnabled, accountScopedRoute } = useAccount();
+const { isCloudFeatureEnabled } = useAccount();
 const comFoto = computed(() =>
   isCloudFeatureEnabled(FEATURE_FLAGS.META_ADS_COMENTARIOS_IA)
 );
@@ -266,8 +269,36 @@ watch(privados, (novo, antigo) => {
       )
     );
 });
-// A conexão com a Meta venceu: o botão "Conectar" leva a conectar de novo (a mesma tela do primeiro passo).
-const conectar = () => router.push(accountScopedRoute('settings_inbox_new'));
+// A conexão com a Meta venceu: "Conectar o Instagram" reconecta a mesma caixa e volta para esta tela (#3492). No
+// anúncio, o `inbox_id` do Painel é o do Instagram quando o anúncio roda nele.
+const caixaDoInstagram = computed(() => {
+  if (props.instagramInboxId) return props.instagramInboxId;
+  return props.origin === 'anuncio' && network.value !== 'facebook'
+    ? painel.value?.inbox_id
+    : null;
+});
+const {
+  conectar,
+  podeReconectar,
+  indo: reconectando,
+  perfil: perfilDoInstagram,
+  peloFacebook,
+} = useReconectar({ target: () => props.target, inboxId: caixaDoInstagram });
+const reconectaNa = computed(() => (podeReconectar.value ? ['instagram'] : []));
+const LOGIN_VENCIDO = ['needs_login', 'needs_permission'];
+// Na caixa do login único (#2406), o botão leva a "Entrar com o Facebook" na Conexão de Anúncios.
+const reconectarNaTela = computed(
+  () =>
+    LOGIN_VENCIDO.includes(painelStatus.value) &&
+    network.value !== 'facebook' &&
+    (podeReconectar.value || peloFacebook.value)
+);
+const textoDoReconectar = computed(() => {
+  if (peloFacebook.value) return t(`${KEY}.SCREEN.CONNECT_FACEBOOK`);
+  return perfilDoInstagram.value
+    ? t(`${KEY}.SCREEN.CONNECT_AS`, { perfil: perfilDoInstagram.value })
+    : t(`${KEY}.SCREEN.CONNECT`);
+});
 
 const pause = async () => {
   started.value = null;
@@ -440,6 +471,15 @@ const textoDosAntigos = computed(() =>
           class="!min-h-11 !rounded-xl"
           @click="carregar"
         />
+        <Button
+          v-if="reconectarNaTela"
+          data-ia-painel-connect
+          icon="i-lucide-plug"
+          :label="textoDoReconectar"
+          :is-loading="reconectando"
+          class="!min-h-11 !rounded-xl"
+          @click="conectar('instagram')"
+        />
       </div>
       <AvisoRedeQueFaltou
         :network-status="networkStatus"
@@ -456,6 +496,10 @@ const textoDosAntigos = computed(() =>
         :can-reply="canReply"
         :no-anuncio="origin === 'anuncio'"
         :privados="privados"
+        :reconecta-na="reconectaNa"
+        :reconectando="reconectando"
+        :perfil-do-instagram="perfilDoInstagram"
+        :pelo-facebook="peloFacebook"
         @pause="pause"
         @resume="resume"
         @reply="emit('reply')"

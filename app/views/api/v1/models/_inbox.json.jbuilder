@@ -72,6 +72,8 @@ end
 ## Instagram Attributes
 json.reauthorization_required resource.channel.try(:reauthorization_required?) if resource.instagram?
 json.instagram_id resource.channel.try(:instagram_id) if resource.instagram?
+# #3492: de qual login veio a caixa (#2406): 'instagram' ou 'facebook' (o login único dos Anúncios).
+json.instagram_login resource.channel.try(:login) if resource.instagram?
 
 ## Tiktok Attributes
 if resource.tiktok?

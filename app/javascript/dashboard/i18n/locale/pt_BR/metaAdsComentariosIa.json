@@ -50,7 +50,11 @@
       "OFF_READONLY": {
         "TITLE": "Eu ainda não cuido dos comentários deste post.",
         "TEXT": "Quem cuida dos posts da conta pode ligar."
-      }
+      },
+      "CONNECT": "Conectar o Instagram",
+      "RECONNECT_ERROR": "Não consegui abrir o login do Instagram agora. Toque em “Conectar o Instagram” de novo daqui a pouco.",
+      "CONNECT_AS": "Entrar de novo como {'@'}{perfil}",
+      "CONNECT_FACEBOOK": "Entrar de novo com o Facebook"
     },
     "OLD_DIALOG": {
       "OLDER": "Outro comentário tem mais de 7 dias e não recebe mensagem no privado. Ele fica com você: responda no comentário. | Outros {count} comentários têm mais de 7 dias e não recebem mensagem no privado. Eles ficam com você: responda no comentário.",
@@ -175,7 +179,10 @@
           "LOGIN": "A mensagem para {nome} não foi: o {rede} desconectou. Toque em “Conectar o {rede}”. | As mensagens para {count} pessoas não foram: o {rede} desconectou. Toque em “Conectar o {rede}”.",
           "PERMISSION": "A mensagem para {nome} não foi: o {rede} pediu sua autorização de novo. Toque em “Conectar o {rede}” e aceite tudo. | As mensagens para {count} pessoas não foram: o {rede} pediu sua autorização de novo. Toque em “Conectar o {rede}” e aceite tudo.",
           "AFTER": "Depois, volte aqui e toque em “Chamar no privado”.",
-          "BUTTON": "Conectar o {rede}"
+          "BUTTON": "Conectar o {rede}",
+          "AFTER_BACK": "Você volta para esta tela sozinho. Depois, toque em “Chamar no privado”.",
+          "AFTER_BACK_AS": "Entre com o {'@'}{perfil}. Você volta para esta tela sozinho; depois, toque em “Chamar no privado”.",
+          "AFTER_FACEBOOK": "O Instagram desta conta entra pelo Facebook dos anúncios: toque no botão e entre com o Facebook. Depois, volte aqui e toque em “Chamar no privado”."
         },
         "TOAST": "Pronto. {nome} recebeu no privado."
       }
