@@ -252,6 +252,20 @@ const confirmarPrivado = () => {
   privadoDialog.value?.close();
   mandarPrivado(aChamar.value);
 };
+// Quando o privado sai e o comentário deixa a lista, além do aviso do grupo, um aviso rápido com o nome.
+watch(privados, (novo, antigo) => {
+  Object.entries(novo)
+    .filter(
+      ([id, estado]) => estado.fase === 'saiu' && antigo?.[id]?.fase !== 'saiu'
+    )
+    .forEach(([, estado]) =>
+      useAlert(
+        t(`${KEY}.ON.SEND_PRIVATE.TOAST`, {
+          nome: nomeDoAutor({ author: estado.autor, network: estado.network }),
+        })
+      )
+    );
+});
 // A conexão com a Meta venceu: o botão "Conectar" leva a conectar de novo (a mesma tela do primeiro passo).
 const conectar = () => router.push(accountScopedRoute('settings_inbox_new'));
 
@@ -304,7 +318,7 @@ const textoDosAntigos = computed(() =>
 <template>
   <section
     data-ia-care-screen
-    class="flex w-full max-w-3xl flex-col gap-5 pb-28 sm:pb-0"
+    class="flex w-full max-w-3xl flex-col gap-5 pb-40 sm:pb-0"
   >
     <button
       type="button"
@@ -542,17 +556,9 @@ const textoDosAntigos = computed(() =>
       </template>
     </Dialog>
 
-    <Dialog
-      v-if="painel && on"
-      ref="privadoDialog"
-      :title="
-        $t(`${KEY}.ON.SEND_PRIVATE.DIALOG.TITLE`, {
-          nome: itemAChamar ? nomeDoAutor(itemAChamar) : '',
-        })
-      "
-    >
-      <PrivadoPrevia :data="painel" />
-      <!-- Rodapé próprio: no celular, "Mandar agora" cabe inteiro em cima, e "Agora não" fica embaixo. -->
+    <Dialog v-if="painel && on" ref="privadoDialog" width="lg">
+      <PrivadoPrevia v-if="itemAChamar" :data="painel" :item="itemAChamar" />
+      <!-- Rodapé próprio: no celular, "Mandar" cabe inteiro em cima, e "Voltar" fica embaixo. -->
       <template #footer>
         <div class="flex w-full flex-col gap-3 sm:flex-row-reverse">
           <Button

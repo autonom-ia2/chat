@@ -99,13 +99,13 @@
         "older_comment": "Older than 7 days: I no longer reply. Reply in the comment if you want."
       },
       "KIND_PRIVADO": {
-        "skipped": "I didn’t understand the request, so I sent nothing. If the person wanted it, message in private.",
-        "unread": "I didn’t handle this comment. Message in private or reply on the comment.",
-        "not_caught": "I didn’t handle this comment. Message in private or reply on the comment.",
-        "no_private": "A question. I left it for you: message in private or reply on the comment.",
-        "kept": "I didn’t know the answer. Message in private or reply on the comment.",
-        "waiting": "Came in before you turned it on. Message in private or reply on the comment.",
-        "failed": "I couldn’t send the private message. Try again or reply on the comment."
+        "skipped": "The word isn’t the one you agreed on. That’s why I didn’t send. If it’s the same request, send it yourself.",
+        "unread": "Commented and I never got to read it. That’s why I sent nothing. If you want, message in private.",
+        "not_caught": "Commented and I didn’t see it in time. That’s why I sent nothing. If you want, message in private.",
+        "no_private": "Asked a question. I left it to you to choose: message in private or reply on the comment.",
+        "kept": "Asked a question I couldn’t answer. That’s why I left it to you: message in private or reply on the comment.",
+        "waiting": "Commented before the care was turned on. That’s why I sent nothing. If you want, message in private.",
+        "failed": "I tried to send in private and it didn’t work. Try again, or reply on the comment."
       },
       "OPEN_INBOX": "Open in inbox",
       "SEE_ON_POST": "See it on the post",
@@ -126,18 +126,21 @@
         "BUTTON": "Message in private",
         "RETRY": "Try again",
         "ARIA": "Message {nome} in private",
-        "QUEUED": "Sending… Within 1 minute the person gets it and this comment leaves the list.",
+        "QUEUED": "Sending to {nome}. In 1 minute it arrives, and this comment leaves here.",
         "DONE": "Done. {nome} got the private message and the reply on the comment.",
         "GONE": "This comment no longer needs you: it was already answered or deleted.",
         "NONE": "You can’t message in private here: reply on the comment.",
         "DIALOG": {
-          "TITLE": "Message {nome} in private?",
-          "WILL_GET": "This person will get in private:",
-          "AND_COMMENT": "And on the comment I reply: “{frase}”.",
-          "MAY_CHANGE": "The agent may change a few words to fit the comment.",
-          "NO_UNDO": "Once sent, it can’t be undone.",
-          "CONFIRM": "Send now",
-          "BACK": "Not now"
+          "TITLE": "Send the message to {nome}?",
+          "TITLE_FILE": "Send “{material}” to {nome}?",
+          "COMMENTED": "{nome} commented: “{comentario}”",
+          "ARRIVES": "In private, it arrives like this:",
+          "CHANNEL": "{rede} · message",
+          "IN_COMMENT": "On the comment, it shows: “{frase}”.",
+          "MAY_CHANGE": "The text may change a little to fit the comment.",
+          "NO_UNDO": "Once sent, it can’t be deleted.",
+          "CONFIRM": "Send",
+          "BACK": "Back"
         },
         "ERRORS": {
           "not_on": "Care is paused. Turn it back on and tap again.",
@@ -148,9 +151,6 @@
           "private_unavailable": "On this network a private message can’t be sent from here yet. Tap “{ver}” and reply on the comment.",
           "ai_working": "The agent is looking at this comment right now. Tap “Try again” in a few minutes.",
           "comment_not_found": "This comment is no longer here (deleted or already answered). The list was updated.",
-          "needs_login": "The Meta connection expired. Tap “Connect {rede}” and then message in private again.",
-          "needs_permission": "Meta removed a permission. Tap “Connect {rede}” and accept everything; then message in private again.",
-          "not_connected": "The Meta account isn’t connected. Tap “Connect {rede}” and then message in private again.",
           "meta_unavailable": "Meta didn’t answer just now. Tap “Try again” in a few moments.",
           "meta_recusou": "Meta didn’t allow a message to this person. Reply on the comment.",
           "unsure": "I’m not sure it arrived: Meta didn’t answer. Open the direct inbox and check before sending again.",
@@ -160,7 +160,14 @@
           "outro": "I couldn’t send it just now. Tap “Try again”; if it continues, reply on the comment.",
           "acesso": "Only people who can change the care message in private. Ask whoever manages the account.",
           "rede": "I couldn’t send the request. Check your connection and tap “Try again”."
-        }
+        },
+        "CONNECT": {
+          "LOGIN": "{rede} disconnected. Connect again so I can send the messages.",
+          "PERMISSION": "The {rede} permission was removed. Connect again and accept everything.",
+          "AFTER": "Then tap “Message in private” again.",
+          "BUTTON": "Connect {rede}"
+        },
+        "TOAST": "Done. {nome} got the private message."
       }
     },
     "DONO": {

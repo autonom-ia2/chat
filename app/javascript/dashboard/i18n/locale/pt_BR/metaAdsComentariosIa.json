@@ -99,13 +99,13 @@
         "older_comment": "Mais de 7 dias: não respondo mais. Responda no comentário, se quiser."
       },
       "KIND_PRIVADO": {
-        "skipped": "Não entendi o pedido, então não mandei nada. Se a pessoa queria, chame no privado.",
-        "unread": "Não cuidei deste comentário. Chame no privado ou responda no comentário.",
-        "not_caught": "Não cuidei deste comentário. Chame no privado ou responda no comentário.",
-        "no_private": "Pergunta. Deixei para você: chame no privado ou responda no comentário.",
-        "kept": "Não soube responder. Chame no privado ou responda no comentário.",
-        "waiting": "Chegou antes de você ligar. Chame no privado ou responda no comentário.",
-        "failed": "Não consegui mandar no privado. Tente de novo ou responda no comentário."
+        "skipped": "A palavra não é a que você combinou. Por isso não mandei. Se for o mesmo pedido, mande você.",
+        "unread": "Comentou e eu não cheguei a ler. Por isso não mandei nada. Se quiser, chame no privado.",
+        "not_caught": "Comentou e eu não vi a tempo. Por isso não mandei nada. Se quiser, chame no privado.",
+        "no_private": "Fez uma pergunta. Deixei com você escolher: chame no privado ou responda no comentário.",
+        "kept": "Fez uma pergunta que eu não soube responder. Por isso deixei com você: chame no privado ou responda no comentário.",
+        "waiting": "Comentou antes de o cuidado ser ligado. Por isso não mandei nada. Se quiser, chame no privado.",
+        "failed": "Tentei mandar no privado e não deu. Tente de novo, ou responda no comentário."
       },
       "OPEN_INBOX": "Abrir na caixa",
       "SEE_ON_POST": "Ver no post",
@@ -126,18 +126,21 @@
         "BUTTON": "Chamar no privado",
         "RETRY": "Tentar de novo",
         "ARIA": "Chamar {nome} no privado",
-        "QUEUED": "Mandando… Em até 1 minuto a pessoa recebe e este comentário sai da lista.",
+        "QUEUED": "Mandando para {nome}. Em 1 minuto chega, e este comentário sai daqui.",
         "DONE": "Pronto. {nome} recebeu a mensagem no privado e a resposta no comentário.",
         "GONE": "Esse comentário não precisa mais de você: já foi respondido ou apagado.",
         "NONE": "Aqui não dá para chamar no privado: responda no comentário.",
         "DIALOG": {
-          "TITLE": "Chamar {nome} no privado?",
-          "WILL_GET": "Esta pessoa vai receber no privado:",
-          "AND_COMMENT": "E no comentário eu respondo: “{frase}”.",
-          "MAY_CHANGE": "O agente pode trocar algumas palavras para combinar com o comentário.",
-          "NO_UNDO": "Depois de mandar, não dá para desfazer.",
-          "CONFIRM": "Mandar agora",
-          "BACK": "Agora não"
+          "TITLE": "Mandar a mensagem para {nome}?",
+          "TITLE_FILE": "Mandar “{material}” para {nome}?",
+          "COMMENTED": "{nome} comentou: “{comentario}”",
+          "ARRIVES": "No privado, chega assim:",
+          "CHANNEL": "{rede} · mensagem",
+          "IN_COMMENT": "No comentário, aparece: “{frase}”.",
+          "MAY_CHANGE": "O texto pode mudar um pouco para combinar com o comentário.",
+          "NO_UNDO": "Depois de mandado, não dá para apagar.",
+          "CONFIRM": "Mandar",
+          "BACK": "Voltar"
         },
         "ERRORS": {
           "not_on": "O cuidado está pausado. Volte a cuidar e toque de novo.",
@@ -148,9 +151,6 @@
           "private_unavailable": "Nesta rede ainda não dá para mandar no privado por aqui. Toque em “{ver}” e responda no comentário.",
           "ai_working": "O agente está olhando este comentário agora. Toque em “Tentar de novo” daqui a alguns minutos.",
           "comment_not_found": "Este comentário não está mais aqui (foi apagado ou já respondido). A lista foi atualizada.",
-          "needs_login": "A conexão com a Meta venceu. Toque em “Conectar {rede}” e depois chame no privado de novo.",
-          "needs_permission": "A Meta tirou uma permissão. Toque em “Conectar {rede}” e aceite tudo; depois chame no privado de novo.",
-          "not_connected": "A conta da Meta não está conectada. Toque em “Conectar {rede}” e depois chame no privado de novo.",
           "meta_unavailable": "A Meta não respondeu agora. Toque em “Tentar de novo” em alguns instantes.",
           "meta_recusou": "A Meta não deixou mandar para esta pessoa. Responda no comentário.",
           "unsure": "Não sei se chegou: a Meta não respondeu. Abra o direct e confira antes de mandar de novo.",
@@ -160,7 +160,14 @@
           "outro": "Não consegui mandar agora. Toque em “Tentar de novo”; se continuar, responda no comentário.",
           "acesso": "Só quem pode mudar o cuidado chama no privado. Peça a quem administra a conta.",
           "rede": "Não consegui pedir agora. Confira a internet e toque em “Tentar de novo”."
-        }
+        },
+        "CONNECT": {
+          "LOGIN": "O {rede} desconectou. Conecte de novo para eu mandar as mensagens.",
+          "PERMISSION": "A permissão do {rede} foi retirada. Conecte de novo e aceite tudo.",
+          "AFTER": "Depois, toque de novo em “Chamar no privado”.",
+          "BUTTON": "Conectar o {rede}"
+        },
+        "TOAST": "Pronto. {nome} recebeu no privado."
       }
     },
     "DONO": {

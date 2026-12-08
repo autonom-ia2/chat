@@ -38,6 +38,8 @@ vi.mock('vue-router', () => ({
   useRouter: () => ({ push, replace }),
   useRoute: () => rota,
 }));
+// Quem abre a tela pode (ou não) conectar a caixa (#3489: o aviso de conexão vencida).
+const jornada = vi.hoisted(() => ({ conecta: true }));
 // As chaves de permissão que faltam a quem abre a tela.
 const chaves = vi.hoisted(() => ({ faltam: [] }));
 vi.mock('dashboard/composables/useCanManage', () => ({
@@ -49,7 +51,14 @@ vi.mock('dashboard/composables/useAdmin', () => ({
 vi.mock(
   'dashboard/routes/dashboard/autonomia/agentes/composables/usePermissoesDaJornada',
   () => ({
-    usePermissoesDaJornada: () => ({ podeConectarCanal: { value: true } }),
+    usePermissoesDaJornada: () => ({
+      podeConectarCanal: {
+        __v_isRef: true,
+        get value() {
+          return jornada.conecta;
+        },
+      },
+    }),
   })
 );
 
@@ -88,6 +97,7 @@ describe('CuidarComentarios (#2212)', () => {
     vi.clearAllMocks();
     rota.query = {};
     chaves.faltam = [];
+    jornada.conecta = true;
   });
   afterEach(() => {
     montadas.splice(0).forEach(wrapper => wrapper.unmount());
@@ -289,7 +299,7 @@ describe('CuidarComentarios (#2212)', () => {
       await flushPromises();
     };
 
-    it('o botão abre a prévia do que a pessoa recebe; só "Mandar agora" pede o envio, e o cartão avisa que está na fila', async () => {
+    it('o botão abre a confirmação com a prévia; só "Mandar" pede o envio, e o cartão avisa para quem está indo', async () => {
       ligado([esperando()]);
       aceito();
       const wrapper = await montar();
@@ -297,14 +307,29 @@ describe('CuidarComentarios (#2212)', () => {
       await wrapper.find('[data-ia-send-private]').trigger('click');
       expect(ComentariosIaAPI.mandarPrivado).not.toHaveBeenCalled();
       const previa = wrapper.find('[data-ia-private-preview]');
-      expect(previa.text()).toContain('Esta pessoa vai receber no privado:');
-      expect(previa.text()).toContain('Oi! O catálogo está aqui.');
-      expect(previa.text()).toContain('Ver catálogo');
-      expect(previa.text()).toContain(
-        'E no comentário eu respondo: “Te mandei no privado!”.'
+      expect(previa.find('[data-ia-private-title]').text()).toBe(
+        'Mandar a mensagem para @rany?'
       );
-      expect(previa.text()).toContain('O agente pode trocar algumas palavras');
-      expect(previa.text()).toContain('não dá para desfazer');
+      expect(previa.text()).toContain('@rany comentou: “Music”');
+      expect(previa.text()).toContain('No privado, chega assim:');
+      expect(previa.find('[data-ia-private-frame]').text()).toContain(
+        'Instagram · mensagem'
+      );
+      expect(previa.find('[data-ia-private-frame]').text()).toContain(
+        'Oi! O catálogo está aqui.'
+      );
+      expect(previa.find('[data-ia-private-frame]').text()).toContain(
+        'Ver catálogo'
+      );
+      expect(previa.find('[data-ia-private-phrase]').text()).toBe(
+        'No comentário, aparece: “Te mandei no privado!”.'
+      );
+      expect(previa.text()).toContain(
+        'O texto pode mudar um pouco para combinar com o comentário.'
+      );
+      expect(previa.text()).toContain('Depois de mandado, não dá para apagar.');
+      expect(wrapper.find('[data-ia-private-confirm]').text()).toBe('Mandar');
+      expect(wrapper.find('[data-ia-private-back]').text()).toBe('Voltar');
 
       await wrapper.find('[data-ia-private-confirm]').trigger('click');
       await flushPromises();
@@ -313,10 +338,35 @@ describe('CuidarComentarios (#2212)', () => {
         target,
         'c-1'
       );
-      expect(wrapper.find('[data-ia-private-status="na_fila"]').text()).toMatch(
-        /Mandando… Em até 1 minuto/
+      const status = wrapper.find('[data-ia-private-status="na_fila"]');
+      expect(status.text()).toBe(
+        'Mandando para @rany. Em 1 minuto chega, e este comentário sai daqui.'
       );
+      // Na fila o motivo some: não diz "não mandei nada" ao lado de "Mandando".
+      expect(wrapper.find('[data-ia-reason]').exists()).toBe(false);
       expect(wrapper.find('[data-ia-send-private]').exists()).toBe(false);
+    });
+
+    it('com um arquivo do dono, o título nomeia o arquivo; a prévia dá o nome da caixa', async () => {
+      ligado([esperando()], {
+        file: {
+          name: 'catalogo.pdf',
+          type: 'application/pdf',
+          size: 10,
+          url: 'https://x/c.pdf',
+        },
+        responders: [rede({ caixa: 'Loja no Instagram' })],
+      });
+      const wrapper = await montar();
+
+      await wrapper.find('[data-ia-send-private]').trigger('click');
+
+      expect(wrapper.find('[data-ia-private-title]').text()).toBe(
+        'Mandar “catalogo.pdf” para @rany?'
+      );
+      expect(wrapper.find('[data-ia-private-frame]').text()).toContain(
+        'Loja no Instagram'
+      );
     });
 
     it('o botão se chama "Chamar no privado", com o nome da pessoa para o leitor de tela', async () => {
@@ -332,9 +382,10 @@ describe('CuidarComentarios (#2212)', () => {
     it('sem a escrita por IA, a prévia não promete que o agente troca palavras', async () => {
       ligado([esperando()], { writes: false });
       const wrapper = await montar();
+      await wrapper.find('[data-ia-send-private]').trigger('click');
 
       expect(wrapper.find('[data-ia-private-preview]').text()).not.toContain(
-        'trocar algumas palavras'
+        'pode mudar um pouco'
       );
     });
 
@@ -357,10 +408,66 @@ describe('CuidarComentarios (#2212)', () => {
       const wrapper = await montar();
       const linhas = wrapper.findAll('[data-ia-to-see-row]');
 
-      expect(linhas[0].text()).toContain(
-        'Chame no privado ou responda no comentário.'
+      expect(linhas[0].find('[data-ia-reason]').text()).toBe(
+        'Comentou e eu não cheguei a ler. Por isso não mandei nada. Se quiser, chame no privado.'
       );
-      expect(linhas[1].text()).toContain('Responda você, se quiser.');
+      expect(linhas[1].find('[data-ia-reason]').text()).toContain(
+        'Responda você, se quiser.'
+      );
+    });
+
+    it('o cartão: quem e quando, o comentário num balão entre aspas, o motivo e as ações embaixo, sem coluna lateral', async () => {
+      ligado([esperando({ created_time: new Date().toISOString() })]);
+      const wrapper = await montar();
+      const linha = wrapper.find('[data-ia-to-see-row]');
+
+      expect(linha.classes()).toContain('flex-col');
+      expect(linha.classes()).not.toContain('sm:flex-row');
+      expect(linha.find('[data-ia-comment]').text()).toBe('“Music”');
+      expect(linha.find('[data-ia-comment]').classes()).toEqual(
+        expect.arrayContaining(['rounded-2xl', 'bg-n-alpha-2', 'w-fit'])
+      );
+      const acoes = linha.find('[data-ia-send-private]').element.parentElement;
+      expect(acoes.className).toContain('flex-row');
+      expect(acoes.className).toContain('flex-wrap');
+      expect(acoes.className).not.toContain('sm:w-');
+      expect(linha.find('[data-ia-send-private]').classes()).toContain(
+        'whitespace-nowrap'
+      );
+      // Ordem: autor, balão, motivo, ações.
+      const html = linha.html();
+      expect(html.indexOf('data-ia-comment')).toBeLessThan(
+        html.indexOf('data-ia-reason')
+      );
+      expect(html.indexOf('data-ia-reason')).toBeLessThan(
+        html.indexOf('data-ia-send-private')
+      );
+    });
+
+    it('"Ver no post" é sempre um link ao lado do botão principal, com ícone de link externo', async () => {
+      ligado([esperando(), esperando({ id: 'c-2', can_send_private: false })]);
+      const wrapper = await montar();
+
+      const links = wrapper.findAll('[data-ia-reply-comment]');
+      expect(links).toHaveLength(2);
+      links.forEach(link => {
+        expect(link.html()).toContain('i-lucide-external-link');
+        expect(link.classes().join(' ')).toContain('text-n-slate-11');
+      });
+    });
+
+    it('com comentários esperando, "Ver na caixa" fica secundário: o azul é só do botão do cartão', async () => {
+      ligado([esperando()]);
+      const com = await montar();
+      expect(com.find('[data-ia-inbox]').classes().join(' ')).not.toContain(
+        'bg-n-blue-11'
+      );
+
+      ligado([]);
+      const sem = await montar();
+      expect(sem.find('[data-ia-inbox]').classes().join(' ')).toContain(
+        'bg-n-blue-11'
+      );
     });
 
     it('sem a liberação do servidor (reclamação, já mandado, passou de 7 dias): nenhum botão e nenhuma linha de "não dá"', async () => {
@@ -424,6 +531,9 @@ describe('CuidarComentarios (#2212)', () => {
         expect(
           wrapper.find('[data-ia-private-notices]').attributes('role')
         ).toBe('status');
+        expect(useAlert).toHaveBeenCalledWith(
+          'Pronto. @rany recebeu no privado.'
+        );
       } finally {
         vi.useRealTimers();
       }
@@ -492,25 +602,62 @@ describe('CuidarComentarios (#2212)', () => {
       );
     });
 
-    it('a conexão venceu: o botão de conectar no lugar do de tentar de novo, e ele leva a conectar', async () => {
-      ligado([esperando()]);
+    it('a conexão venceu: um aviso só no topo do grupo, com o nome da rede, e nenhum cartão oferece o botão', async () => {
+      ligado([esperando(), esperando({ id: 'c-2', author: 'ana' })]);
       recusa(422, 'needs_login');
       const wrapper = await montar();
 
-      await chamar(wrapper);
+      await wrapper.findAll('[data-ia-send-private]')[0].trigger('click');
+      await wrapper.find('[data-ia-private-confirm]').trigger('click');
+      await flushPromises();
 
-      expect(wrapper.find('[data-ia-private-status="error"]').text()).toBe(
-        'A conexão com a Meta venceu. Toque em “Conectar Instagram” e depois chame no privado de novo.'
+      const aviso = wrapper.find('[data-ia-private-connection]');
+      expect(aviso.text()).toContain(
+        'O Instagram desconectou. Conecte de novo para eu mandar as mensagens.'
       );
+      expect(aviso.text()).toContain(
+        'Depois, toque de novo em “Chamar no privado”.'
+      );
+      expect(aviso.classes()).toContain('bg-n-amber-2');
+      expect(aviso.text()).not.toContain('Meta');
+      expect(wrapper.findAll('[data-ia-private-connection]')).toHaveLength(1);
       expect(wrapper.find('[data-ia-send-private]').exists()).toBe(false);
+      expect(wrapper.find('[data-ia-private-status="error"]').exists()).toBe(
+        false
+      );
       const conectar = wrapper.find('[data-ia-private-connect]');
-      expect(conectar.text()).toBe('Conectar Instagram');
+      expect(conectar.text()).toBe('Conectar o Instagram');
       await conectar.trigger('click');
       expect(push).toHaveBeenCalledWith({
         name: 'settings_inbox_new',
         params: undefined,
         query: undefined,
       });
+    });
+
+    it('a permissão foi retirada: o mesmo aviso, com o texto da permissão', async () => {
+      ligado([esperando()]);
+      recusa(422, 'needs_permission');
+      const wrapper = await montar();
+
+      await chamar(wrapper);
+
+      expect(wrapper.find('[data-ia-private-connection]').text()).toContain(
+        'A permissão do Instagram foi retirada. Conecte de novo e aceite tudo.'
+      );
+    });
+
+    it('quem não pode conectar a caixa vê a quem pedir, sem o botão', async () => {
+      jornada.conecta = false;
+      ligado([esperando()]);
+      recusa(422, 'not_connected');
+      const wrapper = await montar();
+
+      await chamar(wrapper);
+
+      const aviso = wrapper.find('[data-ia-private-connection]');
+      expect(aviso.text()).toContain('Peça a quem cuida da conta.');
+      expect(wrapper.find('[data-ia-private-connect]').exists()).toBe(false);
     });
 
     it('passou de 7 dias: o aviso nomeia o botão que existe no cartão', async () => {
