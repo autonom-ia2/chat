@@ -5,6 +5,8 @@
 # ("diferente" e "não contém" dão verdadeiro) e, para "maior" e "menor", dão falso. "Igual" com os dois lados
 # números compara como número (10 é igual a "10.0"); senão, como texto. "Contém" numa lista (as etiquetas) procura o
 # item; num texto (#3474), procura o pedaço, sem diferenciar maiúscula nem acento: "auto" está em "Seguro Automóvel".
+# Valor protegido que quem ligou não pode ler (o anúncio, o valor de venda) deixa a condição falsa, em qualquer operador.
+# Em número ou id (a etapa, o funil, o valor) não há pedaço: "contém 1" não acha a etapa 11, só a 1.
 class Autonomia::Automacao::Condicao
   OPERACOES = {
     'igual' => ->(atual, valor) { !atual.is_a?(Array) && igual?(atual, valor) },
@@ -29,13 +31,23 @@ class Autonomia::Automacao::Condicao
   def self.contem?(atual, valor)
     return atual.map(&:to_s).include?(valor.to_s) if atual.is_a?(Array)
     return false if atual.to_s.empty? || valor.to_s.empty?
+    return igual?(atual, valor) unless atual.is_a?(String)
 
     comparavel(atual).include?(comparavel(valor))
   end
 
   # Minúsculas e sem acento, letra por letra (sem expressão regular).
   def self.comparavel(texto)
-    texto.to_s.unicode_normalize(:nfd).downcase.each_char.reject { |letra| ACENTOS.cover?(letra.ord) }.join
+    em_utf8(texto).unicode_normalize(:nfd).downcase.each_char.reject { |letra| ACENTOS.cover?(letra.ord) }.join
+  end
+
+  # Texto com byte inválido ou em outra codificação (um nome que chegou de fora) perde só o byte: `unicode_normalize`
+  # levantaria, e a condição inteira com ele.
+  def self.em_utf8(texto)
+    texto = texto.to_s
+    texto = texto.dup.force_encoding(Encoding::UTF_8) if texto.encoding == Encoding::BINARY
+    texto = texto.encode(Encoding::UTF_8, invalid: :replace, undef: :replace, replace: '') unless texto.encoding == Encoding::UTF_8
+    texto.scrub('')
   end
 
   def self.comparar(atual, valor)
@@ -76,6 +88,11 @@ class Autonomia::Automacao::Condicao
     return @condicao['todas'].all? { |filha| self.class.new(filha, @valores).verdadeira? } if @condicao.key?('todas')
     return @condicao['alguma'].any? { |filha| self.class.new(filha, @valores).verdadeira? } if @condicao.key?('alguma')
 
-    OPERACOES.fetch(@condicao['op']).call(@valores.ler(@condicao.dig('campo', '$valor')), @condicao['valor'])
+    caminho = @condicao.dig('campo', '$valor')
+    atual = @valores.ler(caminho)
+    # O valor protegido que quem ligou não pode ler não é "vazio": a condição é falsa em qualquer operador (#3477).
+    return false if @valores.bloqueado?(caminho)
+
+    OPERACOES.fetch(@condicao['op']).call(atual, @condicao['valor'])
   end
 end

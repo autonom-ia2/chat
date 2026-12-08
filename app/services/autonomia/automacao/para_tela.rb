@@ -22,11 +22,11 @@ module Autonomia::Automacao::ParaTela
   # pela data escrita em outro formato (#2556), de "dentro do horário", as caixas sem horário de atendimento (#3471) e os
   # filtros de anúncio ou etiqueta cujo valor a conta não tem (#3474). Só no editor: na lista, seria uma leitura no Redis e
   # uma consulta por automação.
-  def do_editor(automacao, account_user, **extra)
+  def do_editor(automacao, account_user, user = account_user&.user, **extra)
     pausa = ::Autonomia::Automacao::Pausa.das([automacao])[automacao.id]
     datas = ::Autonomia::Automacao::Tempo::DatasInvalidas.para_tela(automacao)
     sem_horario = ::Autonomia::Automacao::SemHorarioDeAtendimento.caixas(automacao).presence
-    sem_correspondencia = ::Autonomia::Automacao::ValorSemCorrespondencia.avisos(automacao, account_user).presence
+    sem_correspondencia = ::Autonomia::Automacao::ValorSemCorrespondencia.avisos(automacao, account_user, user).presence
     de(automacao, account_user, receita: true, pausa: pausa)
       .merge({ datas_invalidas: datas, sem_horario: sem_horario, sem_correspondencia: sem_correspondencia, **extra }.compact)
   end
