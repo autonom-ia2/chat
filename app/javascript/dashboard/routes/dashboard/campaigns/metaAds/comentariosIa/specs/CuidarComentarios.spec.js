@@ -17,6 +17,7 @@ vi.mock('dashboard/api/comentariosIa', () => ({
     previa: vi.fn(),
     rascunho: vi.fn(),
     lerAntigos: vi.fn(),
+    mandarPrivado: vi.fn(),
     getResumo: vi.fn(),
     foto: vi.fn(),
     corrigirFoto: vi.fn(),
@@ -247,6 +248,108 @@ describe('CuidarComentarios (#2212)', () => {
     await botao.trigger('click');
     expect(wrapper.emitted('reply')).toHaveLength(1);
     expect(wrapper.emitted('back')).toBeUndefined();
+  });
+
+  // #3489: o botão "Mandar o privado do agente" nos comentários que ficaram com o dono, no post e no anúncio.
+  describe('mandar o privado do agente (#3489)', () => {
+    const esperando = (extra = {}) => ({
+      id: 'c-1',
+      network: 'instagram',
+      author: 'rany',
+      text: 'Music',
+      kind: 'unread',
+      can_send_private: true,
+      ...extra,
+    });
+    const ligado = to_see =>
+      ComentariosIaAPI.getCuidado.mockResolvedValue({
+        data: painel({ care: 'on', to_see }),
+      });
+
+    it('onde o servidor libera, o botão pede o envio e avisa que está na fila', async () => {
+      ligado([esperando()]);
+      ComentariosIaAPI.mandarPrivado.mockResolvedValue({
+        data: { queued: true },
+      });
+      const wrapper = await montar();
+
+      expect(wrapper.find('[data-ia-private-hint]').exists()).toBe(true);
+      await wrapper.find('[data-ia-send-private]').trigger('click');
+      await flushPromises();
+
+      expect(ComentariosIaAPI.mandarPrivado).toHaveBeenCalledWith(
+        target,
+        'c-1'
+      );
+      expect(wrapper.find('[data-ia-private-status="na_fila"]').text()).toMatch(
+        /Em instantes/
+      );
+      expect(wrapper.find('[data-ia-send-private]').exists()).toBe(false);
+    });
+
+    it('serve para anúncio também (alvo ad)', async () => {
+      const anuncio = { kind: 'ad', id: '120' };
+      ligado([esperando()]);
+      ComentariosIaAPI.mandarPrivado.mockResolvedValue({
+        data: { queued: true },
+      });
+      const wrapper = await montar({ target: anuncio, origin: 'anuncio' });
+
+      await wrapper.find('[data-ia-send-private]').trigger('click');
+
+      expect(ComentariosIaAPI.mandarPrivado).toHaveBeenCalledWith(
+        anuncio,
+        'c-1'
+      );
+    });
+
+    it('sem a liberação do servidor (reclamação, já mandado, passou de 7 dias): nenhum botão', async () => {
+      ligado([
+        esperando({ can_send_private: false, kind: 'complaint' }),
+        esperando({ id: 'c-2', can_send_private: false, kind: 'older' }),
+      ]);
+      const wrapper = await montar();
+
+      expect(wrapper.find('[data-ia-send-private]').exists()).toBe(false);
+    });
+
+    it('quem só vê o cuidado não vê o botão', async () => {
+      ligado([esperando()]);
+      const wrapper = await montar({ canManage: false });
+
+      expect(wrapper.find('[data-ia-send-private]').exists()).toBe(false);
+    });
+
+    it('recusado: o aviso diz o que fazer; o que passa sozinho deixa tentar de novo, o resto não', async () => {
+      ligado([esperando()]);
+      ComentariosIaAPI.mandarPrivado.mockRejectedValue(
+        Object.assign(new Error('x'), {
+          response: { status: 422, data: { error: 'meta_unavailable' } },
+        })
+      );
+      const wrapper = await montar();
+
+      await wrapper.find('[data-ia-send-private]').trigger('click');
+      await flushPromises();
+      expect(wrapper.find('[data-ia-private-status="error"]').text()).toMatch(
+        /A Meta não respondeu/
+      );
+      expect(wrapper.find('[data-ia-send-private]').text()).toBe(
+        'Tentar de novo'
+      );
+
+      ComentariosIaAPI.mandarPrivado.mockRejectedValue(
+        Object.assign(new Error('x'), {
+          response: { status: 422, data: { error: 'too_old' } },
+        })
+      );
+      await wrapper.find('[data-ia-send-private]').trigger('click');
+      await flushPromises();
+      expect(wrapper.find('[data-ia-private-status="error"]').text()).toMatch(
+        /Passou de 7 dias/
+      );
+      expect(wrapper.find('[data-ia-send-private]').exists()).toBe(false);
+    });
   });
 
   // #2520: sem o post por dentro (seus_posts_comentarios), não há onde responder: o "Ver no post" some.

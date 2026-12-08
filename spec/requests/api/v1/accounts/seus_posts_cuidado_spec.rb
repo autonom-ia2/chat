@@ -181,6 +181,36 @@ RSpec.describe 'Seus posts: IA cuida dos comentários do post', type: :request d
     expect(response.parsed_body['error']).to eq('already_read')
   end
 
+  # #3489: o botão "Mandar o privado do agente" no comentário que ficou com o dono.
+  describe 'o privado do agente num comentário (#3489)' do
+    before { put "#{base}/cuidado", params: corpo, headers: admin.create_new_auth_token, as: :json }
+
+    it 'o painel diz onde o botão cabe, e o envio vai para a fila com os ids do post, com auditoria sem o texto' do
+      get "#{base}/cuidado", params: { perfil: perfil }, headers: admin.create_new_auth_token, as: :json
+      itens = response.parsed_body['to_see'].to_h { |item| [item['id'], item['can_send_private']] }
+      expect(itens).to eq('101' => true, '102' => true, '103' => false)
+
+      expect do
+        post "#{base}/cuidado/comentarios/101/privado", params: { perfil: perfil }, headers: admin.create_new_auth_token, as: :json
+      end.to have_enqueued_job(Crm::MetaAds::ComentariosIa::MandarPrivadoJob)
+        .with(hash_including('comment_id' => '101', 'post_id' => post_id, 'inbox_id' => canal.inbox.id, 'ad_id' => nil))
+
+      expect(response).to have_http_status(:accepted)
+      audit = Audited.audit_class.where(action: 'seus_posts_comment_care').order(:id).last
+      expect(audit.audited_changes).to include('action' => 'send_private', 'comment_id' => '101', 'post_id' => post_id)
+      expect(audit.audited_changes.to_s).not_to include('Quero o e-book')
+    end
+
+    it 'mais de 7 dias: 422 too_old, nada na fila' do
+      expect do
+        post "#{base}/cuidado/comentarios/103/privado", params: { perfil: perfil }, headers: admin.create_new_auth_token, as: :json
+      end.not_to have_enqueued_job(Crm::MetaAds::ComentariosIa::MandarPrivadoJob)
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.parsed_body['error']).to eq('too_old')
+    end
+  end
+
   describe 'o passo 2 com a IA escrevendo as respostas (#2458)' do
     let(:passo_2) { corpo.merge(temas: %w[link price], assunto_proibido: 'reembolso', tom: 'mais formal') }
 
@@ -418,6 +448,8 @@ RSpec.describe 'Seus posts: IA cuida dos comentários do post', type: :request d
     post "#{base}/cuidado/rascunho", params: { perfil: perfil }, headers: agente.create_new_auth_token, as: :json
     expect(response).to have_http_status(:forbidden)
     post "#{base}/cuidado/ler_antigos", params: { perfil: perfil }, headers: agente.create_new_auth_token, as: :json
+    expect(response).to have_http_status(:forbidden)
+    post "#{base}/cuidado/comentarios/101/privado", params: { perfil: perfil }, headers: agente.create_new_auth_token, as: :json
     expect(response).to have_http_status(:forbidden)
 
     expect(SeusPosts::Posts).not_to have_received(:para)

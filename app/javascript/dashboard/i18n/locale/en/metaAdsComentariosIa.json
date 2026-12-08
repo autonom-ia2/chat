@@ -112,7 +112,28 @@
       "SEE_ON_AD": "See it on the ad",
       "SAVE_AND_RESUME": "Save and resume",
       "SAVE_PAUSED": "Save and keep paused",
-      "SAVED_AND_RESUMED": "Done. I saved it and I'm taking care of the comments again."
+      "SAVED_AND_RESUMED": "Done. I saved it and I'm taking care of the comments again.",
+      "SEND_PRIVATE": {
+        "BUTTON": "Send the agent's DM",
+        "RETRY": "Try again",
+        "HINT": "It goes out the usual way: the message with the text and the button, and the reply on the comment.",
+        "QUEUED": "Requested. In a moment the person gets the DM and this comment leaves this list.",
+        "ERRORS": {
+          "not_on": "Care is paused. Turn it back on and tap again.",
+          "no_private_mode": "This care replies only on the comment. To send DMs, tap “Change what I reply”.",
+          "too_old": "Older than 7 days: Meta no longer allows a DM. Reply in the comment.",
+          "already_sent": "The DM already went out, or is going out. Continue in the inbox.",
+          "not_waiting": "This comment no longer needs you. The list was updated.",
+          "private_unavailable": "Meta doesn't allow a DM from here. Reply in the comment.",
+          "comment_not_found": "This comment is no longer here (deleted or already answered). The list was updated.",
+          "needs_login": "The Meta connection expired. Connect again and tap once more.",
+          "needs_permission": "Meta didn't let me read this comment. Grant the permission again and tap once more.",
+          "not_connected": "The Meta account isn't connected. Connect it and tap once more.",
+          "meta_unavailable": "Meta didn't answer just now. Tap try again in a few moments.",
+          "acesso": "Only people who can change the care send the DM. Ask whoever manages the account.",
+          "rede": "I couldn't send the request. Check your connection and tap try again."
+        }
+      }
     },
     "DONO": {
       "STEP": "Step {step} of {total}",

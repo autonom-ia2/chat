@@ -140,6 +140,17 @@ module Crm::MetaAds::ComentariosIa::Registro
     linha(comentario, acao).delete_all
   end
 
+  # O dono mandou o privado do agente (#3489, CuidarPeloDono): o que a IA tinha deixado com ele no comentário ("não cuidei",
+  # "pergunta", "não era o caso"…) deixa de valer. Sem isso, o Esperando continuaria contando um comentário que já tem resposta, e o
+  # Painel mostraria o motivo de antes, não o resultado de agora. A leitura (`ai_seen`) e o privado ficam.
+  def soltar_com_o_dono!(comentario)
+    linha_do_comentario(comentario).where(action: Crm::MetaAds::ComentariosIa::Esperando::COM_O_DONO + [SEM_CUIDADO]).delete_all
+  end
+
+  def linha_do_comentario(comentario)
+    acoes(comentario.account_id).where(network: comentario.network, comment_id: comentario.comment_id)
+  end
+
   def linha(comentario, acao)
     acoes(comentario.account_id).where(network: comentario.network, comment_id: comentario.comment_id, action: acao)
   end

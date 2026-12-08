@@ -53,6 +53,60 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Painel do
                                private_available: true)
   end
 
+  # #3489: o botão "Mandar o privado do agente".
+  describe 'o privado do agente (#3489)' do
+    before { allow(Crm::MetaAds::ComentariosIa::MandarPrivadoJob).to receive(:perform_later) }
+
+    it 'cada comentário com o dono diz se o botão cabe: sim onde o privado resolve, não na reclamação e no que passou de 7 dias' do
+      acao('1', 'ai_seen')
+      acao('1', 'to_you', conversation: conversa(private_reply: nil))
+      acao('2', 'ai_seen')
+      acao('2', 'private_reply_failed')
+
+      pode = painel.payload[:to_see].to_h { |item| [item[:id], item[:can_send_private]] }
+
+      expect(pode).to eq('1' => false, '2' => true, '3' => true, '4' => true, '5' => false)
+    end
+
+    it 'sem o modo privado, nenhum botão' do
+      care.update!(modes: ['comment'])
+
+      expect(painel.payload[:to_see].pluck(:can_send_private)).to all(be(false))
+    end
+
+    it 'põe o envio na fila com ids só, o anúncio só no alvo de anúncio' do
+      painel.mandar_privado!('2')
+
+      expect(Crm::MetaAds::ComentariosIa::MandarPrivadoJob).to have_received(:perform_later)
+        .with(hash_including('comment_id' => '2', 'network' => 'instagram', 'post_id' => '1790', 'inbox_id' => inbox.id, 'ad_id' => nil))
+      expect(Crm::MetaAds::ComentariosIa::MandarPrivadoJob).to have_received(:perform_later)
+        .with(satisfy { |dados| dados.keys.none? { |chave| %w[text from_name].include?(chave) } })
+    end
+
+    it 'recusa com o código que a tela explica, sem enfileirar' do
+      acao('1', 'ai_seen')
+      acao('1', 'to_you', conversation: conversa(private_reply: nil))
+
+      expect { painel.mandar_privado!('1') }.to raise_error(described_class::Error, 'not_waiting')
+      expect { painel.mandar_privado!('5') }.to raise_error(described_class::Error, 'too_old')
+      expect { painel.mandar_privado!('999') }.to raise_error(described_class::Error, 'comment_not_found')
+      expect(Crm::MetaAds::ComentariosIa::MandarPrivadoJob).not_to have_received(:perform_later)
+    end
+
+    it 'o privado já reservado ou mandado não sai outra vez (toque duplo): already_sent' do
+      acao('2', 'private_reply')
+
+      expect { painel.mandar_privado!('2') }.to raise_error(described_class::Error, 'already_sent')
+    end
+
+    it 'leitura da Meta que não ficou pronta: o código dela, sem enfileirar' do
+      allow(fonte).to receive(:ler).and_return({ status: 'meta_unavailable', linhas: [], escondidas: [] })
+
+      expect { painel.mandar_privado!('2') }.to raise_error(described_class::Error, 'meta_unavailable')
+      expect(Crm::MetaAds::ComentariosIa::MandarPrivadoJob).not_to have_received(:perform_later)
+    end
+  end
+
   # #3306: onde a IA responde e quem responde.
   describe 'a resposta no próprio comentário (#3306)' do
     def salvar(**dados)

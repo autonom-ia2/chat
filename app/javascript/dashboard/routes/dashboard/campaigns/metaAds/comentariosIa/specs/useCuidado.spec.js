@@ -11,6 +11,7 @@ vi.mock('dashboard/api/comentariosIa', () => ({
     previa: vi.fn(),
     rascunho: vi.fn(),
     lerAntigos: vi.fn(),
+    mandarPrivado: vi.fn(),
     getResumo: vi.fn(),
     foto: vi.fn(),
     corrigirFoto: vi.fn(),
@@ -471,5 +472,135 @@ describe('useResumo (#2212, #2454)', () => {
     await flushPromises();
     expect(resumo.resumo.value.waiting).toBe(4);
     expect(resumo.carregando.value).toBe(true);
+  });
+});
+
+// #3489: "Mandar o privado" no comentário que ficou com o dono.
+describe('useCuidado: o privado do agente (#3489)', () => {
+  const item = (kind = 'unread') => ({
+    id: 'c-1',
+    network: 'instagram',
+    author: 'rany',
+    text: 'Music',
+    kind,
+    can_send_private: true,
+  });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const montar = async (to_see = [item()]) => {
+    ComentariosIaAPI.getCuidado.mockResolvedValue({ data: painel({ to_see }) });
+    const cuidado = useCuidado(alvo);
+    await flushPromises();
+    return cuidado;
+  };
+
+  it('pedido aceito: fica na fila e o Painel é lido de novo até o comentário mudar', async () => {
+    ComentariosIaAPI.mandarPrivado.mockResolvedValue({
+      data: { queued: true },
+    });
+    const cuidado = await montar();
+
+    expect(await cuidado.mandarPrivado('c-1')).toBe(true);
+    expect(ComentariosIaAPI.mandarPrivado).toHaveBeenCalledWith(alvo, 'c-1');
+    expect(cuidado.privados.value['c-1']).toEqual({
+      fase: 'na_fila',
+      kind: 'unread',
+    });
+
+    // O envio saiu: o comentário deixou a lista.
+    ComentariosIaAPI.getCuidado.mockResolvedValue({
+      data: painel({ to_see: [] }),
+    });
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(ComentariosIaAPI.getCuidado).toHaveBeenCalledTimes(2);
+    expect(cuidado.privados.value['c-1']).toBeUndefined();
+  });
+
+  it('o comentário continua igual depois do último prazo: o botão volta', async () => {
+    ComentariosIaAPI.mandarPrivado.mockResolvedValue({
+      data: { queued: true },
+    });
+    const cuidado = await montar();
+
+    await cuidado.mandarPrivado('c-1');
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(cuidado.privados.value['c-1'].fase).toBe('na_fila');
+    await vi.advanceTimersByTimeAsync(5000);
+    await vi.advanceTimersByTimeAsync(12000);
+
+    expect(ComentariosIaAPI.getCuidado).toHaveBeenCalledTimes(4);
+    expect(cuidado.privados.value['c-1']).toBeUndefined();
+  });
+
+  it('o motivo mudou (a Meta recusou e virou "failed"): a tela mostra o novo motivo, sem o aviso de fila', async () => {
+    ComentariosIaAPI.mandarPrivado.mockResolvedValue({
+      data: { queued: true },
+    });
+    const cuidado = await montar();
+
+    await cuidado.mandarPrivado('c-1');
+    ComentariosIaAPI.getCuidado.mockResolvedValue({
+      data: painel({ to_see: [item('failed')] }),
+    });
+    await vi.advanceTimersByTimeAsync(3000);
+
+    expect(cuidado.privados.value['c-1']).toBeUndefined();
+    expect(cuidado.painel.value.to_see[0].kind).toBe('failed');
+  });
+
+  it.each([
+    [422, 'too_old', 'too_old', true],
+    [422, 'comment_not_found', 'comment_not_found', true],
+    [422, 'meta_unavailable', 'meta_unavailable', false],
+    [422, 'codigo_novo', 'rede', false],
+    [403, undefined, 'acesso', false],
+    [500, undefined, 'rede', false],
+  ])(
+    'recusa %s %s vira "%s" e %s relê o Painel',
+    async (status, error, erro, relê) => {
+      ComentariosIaAPI.mandarPrivado.mockRejectedValue(
+        falha(status, { error })
+      );
+      const cuidado = await montar();
+      ComentariosIaAPI.getCuidado.mockClear();
+
+      expect(await cuidado.mandarPrivado('c-1')).toBe(false);
+      await flushPromises();
+
+      expect(cuidado.privados.value['c-1']).toEqual({
+        fase: 'recusou',
+        kind: 'unread',
+        erro,
+      });
+      expect(ComentariosIaAPI.getCuidado).toHaveBeenCalledTimes(relê ? 1 : 0);
+    }
+  );
+
+  it('trocar de alvo larga os avisos e as releituras pendentes', async () => {
+    ComentariosIaAPI.mandarPrivado.mockResolvedValue({
+      data: { queued: true },
+    });
+    ComentariosIaAPI.getCuidado.mockResolvedValue({
+      data: painel({ to_see: [item()] }),
+    });
+    const atual = ref(alvo);
+    const cuidado = useCuidado(atual);
+    await flushPromises();
+    await cuidado.mandarPrivado('c-1');
+
+    atual.value = { ...alvo, id: '1791' };
+    await flushPromises();
+    ComentariosIaAPI.getCuidado.mockClear();
+    await vi.advanceTimersByTimeAsync(30000);
+
+    expect(cuidado.privados.value).toEqual({});
+    expect(ComentariosIaAPI.getCuidado).not.toHaveBeenCalled();
   });
 });

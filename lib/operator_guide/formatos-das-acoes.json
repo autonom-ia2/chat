@@ -17247,6 +17247,17 @@
     ],
     "sem_corpo": false
   },
+  "POST crm/meta_ads_connection/ads/:ad_id/cuidado/comentarios/:comment_id/privado": {
+    "completo": true,
+    "controller": "api/v1/accounts/crm/meta_ads_cuidado#mandar_privado",
+    "origem": [
+      "app/controllers/concerns/manda_o_privado_do_agente.rb:10",
+      "app/controllers/concerns/manda_o_privado_do_agente.rb:23",
+      "app/controllers/concerns/manda_o_privado_do_agente.rb:11",
+      "app/controllers/api/v1/accounts/crm/meta_ads_cuidado_controller.rb:142"
+    ],
+    "sem_corpo": true
+  },
   "POST crm/meta_ads_connection/ads/:ad_id/cuidado/foto": {
     "completo": true,
     "controller": "api/v1/accounts/crm/meta_ads_cuidado#foto",
@@ -21871,6 +21882,26 @@
       "app/controllers/api/v1/accounts/seus_posts_comentarios_controller.rb:191",
       "app/controllers/concerns/cria_agente_de_comentarios.rb:62",
       "app/controllers/concerns/cria_agente_de_comentarios.rb:71",
+      "app/controllers/api/v1/accounts/seus_posts_comentarios_controller.rb:195",
+      "app/controllers/api/v1/accounts/seus_posts_comentarios_controller.rb:122",
+      "app/controllers/api/v1/accounts/seus_posts_comentarios_controller.rb:132"
+    ],
+    "sem_corpo": false
+  },
+  "POST seus_posts/posts/:post_id/cuidado/comentarios/:comment_id/privado": {
+    "campos": {
+      "perfil": {
+        "tipo": "string",
+        "tipo_pela_leitura": "uso"
+      }
+    },
+    "completo": true,
+    "controller": "api/v1/accounts/seus_posts_cuidado#mandar_privado",
+    "origem": [
+      "app/controllers/concerns/manda_o_privado_do_agente.rb:10",
+      "app/controllers/concerns/manda_o_privado_do_agente.rb:23",
+      "app/controllers/concerns/manda_o_privado_do_agente.rb:11",
+      "app/controllers/api/v1/accounts/seus_posts_comentarios_controller.rb:191",
       "app/controllers/api/v1/accounts/seus_posts_comentarios_controller.rb:195",
       "app/controllers/api/v1/accounts/seus_posts_comentarios_controller.rb:122",
       "app/controllers/api/v1/accounts/seus_posts_comentarios_controller.rb:132"

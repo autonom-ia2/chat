@@ -55,6 +55,30 @@ export const falhaDaEscrita = error => {
   return ESCRITA_INVALIDA.includes(codigo) ? codigo : 'rede';
 };
 
+// #3489: por que o "Mandar o privado" foi recusado, para a tela dizer o certo e o que fazer. Os códigos do servidor que a tela
+// explica (SEND_PRIVATE.ERRORS); 'acesso' (403) e 'rede' (o resto) completam.
+const PRIVADO_RECUSADO = [
+  'not_on',
+  'no_private_mode',
+  'too_old',
+  'already_sent',
+  'not_waiting',
+  'private_unavailable',
+  'comment_not_found',
+  'needs_login',
+  'needs_permission',
+  'not_connected',
+  'meta_unavailable',
+];
+export const falhaDoPrivado = error => {
+  if (error?.response?.status === 403) return 'acesso';
+  const codigo = error?.response?.data?.error;
+  return PRIVADO_RECUSADO.includes(codigo) ? codigo : 'rede';
+};
+// O envio roda no servidor, em segundos: a tela lê o Painel de novo nestes momentos (ms depois do pedido) e, passado o
+// último, deixa o botão voltar (o servidor recusa o segundo envio do mesmo comentário).
+export const ESPERA_DO_PRIVADO_MS = [3000, 8000, 20000];
+
 // O mesmo alvo, comparado pelo que ele é (kind, id, perfil), não pela referência do objeto.
 const chaveDo = alvo => (alvo ? `${alvo.kind}:${alvo.id}:${alvo.perfil}` : '');
 
@@ -207,7 +231,70 @@ export function useCuidado(alvo) {
     return valeu;
   };
 
+  // #3489: o botão "Mandar o privado" do comentário que ficou com o dono. `privados` guarda, por comentário, o que a tela
+  // mostra no lugar do botão: { fase: 'enviando' | 'na_fila' | 'recusou', kind, erro }. Pedido aceito (202): 'na_fila', e o
+  // Painel é lido de novo em ESPERA_DO_PRIVADO_MS até o comentário mudar de motivo ou sair da lista; acabou o prazo e ele
+  // continua igual, o botão volta. Recusa: o código para a tela explicar, e o botão volta ao tocar de novo.
+  const privados = ref({});
+  const guardarPrivado = (id, estado) => {
+    const { [id]: _, ...resto } = privados.value;
+    privados.value = estado ? { ...resto, [id]: estado } : resto;
+  };
+  const kindDe = id => painel.value?.to_see?.find(item => item.id === id)?.kind;
+  let esperas = [];
+  const parar = () => {
+    esperas.forEach(clearTimeout);
+    esperas = [];
+  };
+  const naFila = () =>
+    Object.keys(privados.value).filter(
+      id => privados.value[id].fase === 'na_fila'
+    );
+  const reler = async ultima => {
+    if (!naFila().length) return;
+    await carregar();
+    naFila().forEach(id => {
+      const mudou = kindDe(id) !== privados.value[id].kind;
+      if (mudou || ultima) guardarPrivado(id, null);
+    });
+  };
+  const acompanhar = () => {
+    parar();
+    esperas = ESPERA_DO_PRIVADO_MS.map((ms, i) =>
+      setTimeout(() => reler(i === ESPERA_DO_PRIVADO_MS.length - 1), ms)
+    );
+  };
+  const mandarPrivado = async id => {
+    const deQuem = chaveDo(target());
+    const kind = kindDe(id);
+    guardarPrivado(id, { fase: 'enviando', kind });
+    try {
+      await ComentariosIaAPI.mandarPrivado(target(), id);
+    } catch (error) {
+      if (deQuem !== chaveDo(target())) return false;
+      const motivoDaRecusa = falhaDoPrivado(error);
+      guardarPrivado(id, { fase: 'recusou', kind, erro: motivoDaRecusa });
+      // A tela estava velha (o comentário já foi respondido, passou dos 7 dias…): lê de novo, e a lista mostra o que vale.
+      if (!['rede', 'acesso', 'meta_unavailable'].includes(motivoDaRecusa))
+        carregar();
+      return false;
+    }
+    if (deQuem !== chaveDo(target())) return true;
+    guardarPrivado(id, { fase: 'na_fila', kind });
+    acompanhar();
+    return true;
+  };
+
   watch(target, carregar, { immediate: true, deep: true });
+  // Outro alvo: o que valia para o anterior sai, e nenhuma releitura pendente cai no novo.
+  watch(
+    () => chaveDo(target()),
+    () => {
+      parar();
+      privados.value = {};
+    }
+  );
+  if (getCurrentScope()) onScopeDispose(parar);
 
   return {
     painel,
@@ -225,6 +312,8 @@ export function useCuidado(alvo) {
     foto,
     corrigirFoto,
     lerAntigos,
+    privados,
+    mandarPrivado,
   };
 }
 

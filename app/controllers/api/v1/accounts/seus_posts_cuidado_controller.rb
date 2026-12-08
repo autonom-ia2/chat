@@ -40,7 +40,7 @@
 # mudar e "Ler e mandar" ficam na Auditoria da conta, sem texto.
 class Api::V1::Accounts::SeusPostsCuidadoController < Api::V1::Accounts::SeusPostsComentariosController
   include QuemRespondeOsComentarios
-  include ComoEntregaOPrivado
+  include ComoEntregaOPrivado, MandaOPrivadoDoAgente
 
   AUDIT_ACTION = 'seus_posts_comment_care'.freeze
   AI_UNAVAILABLE = 'ai_unavailable'.freeze
@@ -55,7 +55,7 @@ class Api::V1::Accounts::SeusPostsCuidadoController < Api::V1::Accounts::SeusPos
   skip_before_action :ensure_manage, :ensure_inbox_member, :load_post
   before_action :ensure_flag_da_rede, unless: :pausando?
   before_action :ensure_inbox_member
-  before_action :ensure_manage, only: [:update, :previa, :rascunho, :foto, :corrigir_foto, :ler_antigos, :mudar_todos]
+  before_action :ensure_manage, only: [:update, :previa, :rascunho, :foto, :corrigir_foto, :ler_antigos, :mudar_todos, :mandar_privado]
   # Aqui, e não no topo: as guardas dela (a chave de criar agente e a de mudar) entram antes de ler o post na Meta.
   include CriaAgenteDeComentarios
 

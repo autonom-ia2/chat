@@ -23,7 +23,8 @@ import {
 // respondeu), "Esperando você" com o que a IA deixou com você, "Chegaram antes de você ligar" com o "Ler e mandar", e
 // "Escondi" com o que ela escondeu, e "Pausar" com um toque, sem confirmação: pausar é seguro. "Mudar o que eu
 // respondo" reabre os passos preenchidos, ligado ou pausado. Sem `canManage`, a tela mostra o estado e nenhum botão
-// de escrita. No celular, "Ver na caixa" e "Pausar" ficam presos ao pé, ao lado do botão redondo do menu do painel.
+// de escrita. #3489: em "Esperando você", onde o privado do agente resolve, o botão "Mandar o privado do agente" (o servidor
+// diz onde cabe, `can_send_private`): o agente manda a mensagem com o texto e o botão, como faria sozinho. No celular, "Ver na caixa" e "Pausar" ficam presos ao pé, ao lado do botão redondo do menu do painel.
 const props = defineProps({
   // O Painel do servidor.
   data: { type: Object, required: true },
@@ -34,6 +35,8 @@ const props = defineProps({
   // #2520: sem a tela do post por dentro (Seus posts sem seus_posts_comentarios), sem o "Ver no post".
   canReply: { type: Boolean, default: true },
   noAnuncio: { type: Boolean, default: false },
+  // #3489: o que a tela mostra no lugar do botão "Mandar o privado", por comentário (useCuidado.privados).
+  privados: { type: Object, default: () => ({}) },
 });
 
 const emit = defineEmits([
@@ -43,6 +46,7 @@ const emit = defineEmits([
   'reply',
   'read-old',
   'change',
+  'send-private',
 ]);
 
 const { locale, t } = useI18n();
@@ -151,6 +155,22 @@ const COM_RESPOSTA = { skipped: 'skipped_comment', older: 'older_comment' };
 const porque = item =>
   (noComentario.value && COM_RESPOSTA[item.kind]) || item.kind;
 const toSee = computed(() => props.data.to_see || []);
+// #3489: "Mandar o privado" no comentário que ficou com o dono (o servidor diz onde cabe: `can_send_private`), só para quem
+// pode mudar o cuidado. Enquanto sai ou na fila, o botão dá lugar ao aviso; recusado, o aviso diz o que fazer e o botão
+// volta só no que passa sozinho (a Meta fora do ar, a rede).
+const TENTA_DE_NOVO = ['rede', 'meta_unavailable'];
+const privadoDe = item => props.privados[item.id];
+const podeMandarPrivado = item =>
+  props.canManage &&
+  item.can_send_private &&
+  privadoDe(item)?.fase !== 'na_fila' &&
+  (!privadoDe(item)?.erro || TENTA_DE_NOVO.includes(privadoDe(item).erro));
+const textoDoPrivado = item => {
+  const estado = privadoDe(item);
+  if (estado?.fase === 'na_fila') return t(`${KEY}.SEND_PRIVATE.QUEUED`);
+  if (estado?.erro) return t(`${KEY}.SEND_PRIVATE.ERRORS.${estado.erro}`);
+  return '';
+};
 const hidden = computed(() =>
   (props.data.hidden || []).map(item => ({ ...item, kind: 'hidden' }))
 );
@@ -443,27 +463,69 @@ const startedText = computed(() => {
           >
             {{ $t(`${KEY}.KIND.${porque(item)}`) }}
           </p>
+          <p
+            v-if="podeMandarPrivado(item) && !privadoDe(item)?.erro"
+            data-ia-private-hint
+            class="m-0 text-sm text-n-slate-11"
+          >
+            {{ $t(`${KEY}.SEND_PRIVATE.HINT`) }}
+          </p>
+          <p
+            v-if="textoDoPrivado(item)"
+            :data-ia-private-status="
+              privadoDe(item).erro ? 'error' : privadoDe(item).fase
+            "
+            :role="privadoDe(item).erro ? 'alert' : 'status'"
+            class="m-0 flex items-start gap-2 text-sm font-medium leading-6"
+            :class="privadoDe(item).erro ? 'text-n-amber-11' : 'text-n-teal-11'"
+          >
+            <span
+              class="mt-1 size-4 shrink-0"
+              :class="
+                privadoDe(item).erro
+                  ? 'i-lucide-triangle-alert'
+                  : 'i-lucide-check'
+              "
+              aria-hidden="true"
+            />
+            {{ textoDoPrivado(item) }}
+          </p>
         </div>
-        <Button
-          v-if="item.kind !== 'hidden' && item.conversation_path"
-          data-ia-open-inbox
-          variant="faded"
-          color="slate"
-          icon="i-lucide-message-circle"
-          :label="$t(`${KEY}.OPEN_INBOX`)"
-          class="!min-h-11 shrink-0 !rounded-xl"
-          @click="emit('inbox', item.conversation_path)"
-        />
-        <Button
-          v-else-if="item.kind !== 'hidden' && canReply"
-          data-ia-reply-comment
-          variant="faded"
-          color="slate"
-          icon="i-lucide-image"
-          :label="$t(`${KEY}.${noAnuncio ? 'SEE_ON_AD' : 'SEE_ON_POST'}`)"
-          class="!min-h-11 shrink-0 !rounded-xl"
-          @click="emit('reply')"
-        />
+        <div class="flex shrink-0 flex-col gap-2 sm:flex-row">
+          <Button
+            v-if="podeMandarPrivado(item)"
+            data-ia-send-private
+            icon="i-lucide-send"
+            :label="
+              $t(
+                `${KEY}.SEND_PRIVATE.${privadoDe(item)?.erro ? 'RETRY' : 'BUTTON'}`
+              )
+            "
+            :is-loading="privadoDe(item)?.fase === 'enviando'"
+            class="!min-h-11 w-full !rounded-xl sm:w-auto"
+            @click="emit('send-private', item.id)"
+          />
+          <Button
+            v-if="item.kind !== 'hidden' && item.conversation_path"
+            data-ia-open-inbox
+            variant="faded"
+            color="slate"
+            icon="i-lucide-message-circle"
+            :label="$t(`${KEY}.OPEN_INBOX`)"
+            class="!min-h-11 w-full !rounded-xl sm:w-auto"
+            @click="emit('inbox', item.conversation_path)"
+          />
+          <Button
+            v-else-if="item.kind !== 'hidden' && canReply"
+            data-ia-reply-comment
+            variant="faded"
+            color="slate"
+            icon="i-lucide-image"
+            :label="$t(`${KEY}.${noAnuncio ? 'SEE_ON_AD' : 'SEE_ON_POST'}`)"
+            class="!min-h-11 w-full !rounded-xl sm:w-auto"
+            @click="emit('reply')"
+          />
+        </div>
       </li>
     </ul>
   </section>

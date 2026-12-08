@@ -136,6 +136,20 @@ class Crm::MetaAds::ComentariosIa::Painel # rubocop:disable Metrics/ClassLength 
     enfileirar_ler_antigos!
   end
 
+  # #3489: o privado do agente num comentário que ficou com o dono, pelo botão do cartão. A tela pode estar velha: o comentário é
+  # lido de novo, e o motivo de ele estar com o dono vale como agora (PrivadoDoDono). O envio roda no job; a tela lê o Painel
+  # depois, e o resultado é o que o comentário mostrar então.
+  def mandar_privado!(comment_id)
+    linha = linha_do_dono(comment_id.to_s)
+    acoes = acoes_da_ia([linha[:id]])[linha[:id].to_s]
+    @tratados = Crm::MetaAdsCommentAction.tratados_pela_pessoa(@account.id, [linha[:id]])
+    recusa = privado_do_dono.recusa(linha, motivo(linha, acoes))
+    raise Error, recusa if recusa
+    raise Error, 'already_sent' if privado_do_dono.em_andamento?(linha)
+
+    Crm::MetaAds::ComentariosIa::MandarPrivadoJob.perform_later(comentario_do_job(linha))
+  end
+
   # A fila recusou: a marca sai, para o botão voltar e o dono tentar de novo.
   def enfileirar_ler_antigos!
     Crm::MetaAds::ComentariosIa::LerAntigosJob.perform_later(@account.id, @alvo)
@@ -219,6 +233,23 @@ class Crm::MetaAds::ComentariosIa::Painel # rubocop:disable Metrics/ClassLength 
       .merge(escolhas(escrito))
   end
 
+  # O comentário de primeiro nível que espera o dono, lido agora na Meta. A leitura que falha (Meta fora do ar, sem permissão)
+  # vira o código dela; o comentário que não está mais na lista (privado mandado, respondido, apagado) é `comment_not_found`.
+  def linha_do_dono(comment_id)
+    lido = @fonte.ler
+    raise Error, lido[:status] unless lido[:status] == 'ready'
+
+    lido[:linhas].find { |linha| linha[:id].to_s == comment_id } || raise(Error, 'comment_not_found')
+  end
+
+  # Como o "Ler e mandar" põe o comentário na fila do motor: só ids e valores simples.
+  def comentario_do_job(linha)
+    Crm::MetaAds::ComentariosIa::Comentario.new(
+      network: linha[:network], account_id: @account.id, inbox_id: linha[:inbox_id], post_id: linha[:post_id],
+      ad_id: target_kind == 'ad' ? @alvo['ad_id'] : nil, comment_id: linha[:id].to_s, created_time: linha[:momento]
+    ).para_o_job.stringify_keys
+  end
+
   # Quem responde e como o privado chega (#3306).
   def escolhas(care)
     Crm::MetaAds::ComentariosIa::Respondentes.new(care: care, fonte: @fonte).no_painel.merge(entrega(care).no_painel)
@@ -245,10 +276,21 @@ class Crm::MetaAds::ComentariosIa::Painel # rubocop:disable Metrics/ClassLength 
 
   def item(linha, acoes)
     acoes ||= {}
-    kind = acoes.keys.filter_map { |acao| MOTIVO_DA_ACAO[acao] }.first || tipo_sem_acao(linha, acoes)
+    kind = motivo(linha, acoes)
     return if kind.nil?
 
-    comentario(linha).merge(kind: explicado(kind, linha), conversation_path: caminho(acoes.values.compact.first))
+    comentario(linha).merge(kind: kind, conversation_path: caminho(acoes.values.compact.first),
+                            can_send_private: privado_do_dono.pode?(linha, kind))
+  end
+
+  # Por que o comentário está com o dono (`kind`), ou nil quando ele não está.
+  def motivo(linha, acoes)
+    kind = acoes.keys.filter_map { |acao| MOTIVO_DA_ACAO[acao] }.first || tipo_sem_acao(linha, acoes)
+    kind && explicado(kind, linha)
+  end
+
+  def privado_do_dono
+    @privado_do_dono ||= Crm::MetaAds::ComentariosIa::PrivadoDoDono.new(account: @account, cuidado: cuidado, fonte: @fonte)
   end
 
   # O motivo que a tela explica melhor com o que se sabe do cuidado e da recusa da Meta.

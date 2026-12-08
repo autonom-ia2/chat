@@ -41,7 +41,7 @@
 # mudar e "Ler e mandar" ficam na Auditoria da conta, sem texto.
 class Api::V1::Accounts::Crm::MetaAdsCuidadoController < Api::V1::Accounts::Crm::BaseController
   include QuemRespondeOsComentarios
-  include ComoEntregaOPrivado
+  include ComoEntregaOPrivado, MandaOPrivadoDoAgente
 
   AUDIT_ACTION = 'meta_ads_comment_care'.freeze
   FLAGS = [Crm::MetaAds::ComentariosIa::Cuidar::FLAG].freeze
@@ -50,7 +50,7 @@ class Api::V1::Accounts::Crm::MetaAdsCuidadoController < Api::V1::Accounts::Crm:
 
   before_action :ensure_flags
   before_action :ensure_view
-  before_action :ensure_manage, only: [:update, :previa, :foto, :corrigir_foto, :ler_antigos]
+  before_action :ensure_manage, only: [:update, :previa, :foto, :corrigir_foto, :ler_antigos, :mandar_privado]
   # Aqui, e não no topo: as guardas dela (a chave de criar agente e a de mudar) entram antes de ler o anúncio na Meta.
   include CriaAgenteDeComentarios
 

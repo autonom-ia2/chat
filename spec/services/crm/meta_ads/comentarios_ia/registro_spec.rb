@@ -81,6 +81,22 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Registro do
     expect(Crm::MetaAdsCommentAction.pluck(:action, :actor)).to eq([%w[reply user]])
   end
 
+  # #3489: o dono mandou o privado do agente.
+  it 'soltar_com_o_dono! tira o motivo de estar com o dono, de qualquer um, e deixa a leitura, o privado e os outros comentários' do
+    described_class.reservar!(comentario)
+    described_class.reservar!(comentario('c-2'))
+    %w[ai_unread kept_for_owner private_reply_failed private_reply_already no_care].each do |acao|
+      Crm::MetaAdsCommentAction.record!(account: account, network: 'instagram', comment_id: 'c-1', action: acao, actor: 'ai')
+    end
+    Crm::MetaAdsCommentAction.record!(account: account, network: 'instagram', comment_id: 'c-1', action: 'private_reply', actor: 'ai')
+    Crm::MetaAdsCommentAction.record!(account: account, network: 'instagram', comment_id: 'c-2', action: 'ai_unread', actor: 'ai')
+
+    described_class.soltar_com_o_dono!(comentario)
+
+    expect(Crm::MetaAdsCommentAction.where(comment_id: 'c-1').pluck(:action)).to contain_exactly('ai_seen', 'private_reply')
+    expect(Crm::MetaAdsCommentAction.where(comment_id: 'c-2').pluck(:action)).to contain_exactly('ai_seen', 'ai_unread')
+  end
+
   it 'a reivindicação devolve a linha, que o adaptador confirma quando a Meta aceita' do
     reivindicacao = described_class.reivindicar!(comentario, 'private_reply')
 
