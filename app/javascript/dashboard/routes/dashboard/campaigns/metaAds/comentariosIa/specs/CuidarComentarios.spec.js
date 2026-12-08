@@ -707,7 +707,7 @@ describe('CuidarComentarios (#2212)', () => {
 
         await chamar(wrapper);
         expect(wrapper.find('[data-ia-private-connection]').text()).toContain(
-          'Entre com o Instagram da sua empresa, o @corretora. Depois do login, esta tela abre de novo sozinha. Aí toque em “Chamar no privado”.'
+          'A mensagem para @rany não foi: o Instagram desconectou. Toque em “Conectar o Instagram” e entre com o Instagram da sua empresa, o @corretora. Se ele pedir autorização, aceite tudo. Depois do login, esta tela abre de novo sozinha. Aí toque em “Chamar no privado”.'
         );
         const botao = wrapper.find('[data-ia-private-connect]');
         expect(botao.text()).toBe('Conectar o Instagram');
@@ -750,7 +750,7 @@ describe('CuidarComentarios (#2212)', () => {
 
         await chamar(wrapper);
         expect(wrapper.find('[data-ia-private-connection]').text()).toContain(
-          'Este Instagram está ligado ao Facebook que você usa nos anúncios. Toque em “Entrar com o Facebook” e entre. Depois, volte por Seus posts e abra este post. Aí toque em “Chamar no privado”.'
+          'A mensagem para @rany não foi: o Instagram desconectou. Este Instagram está ligado ao Facebook que você usa nos anúncios. Toque em “Entrar com o Facebook” e entre. Depois, abra este post de novo em Seus posts. Aí toque em “Chamar no privado”.'
         );
         const botao = wrapper.find('[data-ia-private-connect]');
         expect(botao.text()).toBe('Entrar com o Facebook');
@@ -773,7 +773,7 @@ describe('CuidarComentarios (#2212)', () => {
 
         await chamar(wrapper);
         expect(wrapper.find('[data-ia-private-connection]').text()).toContain(
-          'Peça a quem cuida da conta para abrir esta tela e tocar em “Conectar o Instagram”.'
+          'A mensagem para @rany não foi: o Instagram desconectou. Peça a quem cuida da conta para abrir este post em Seus posts, tocar em “Cuidar dos comentários” e depois em “Entrar com o Facebook”.'
         );
         expect(wrapper.find('[data-ia-private-connect]').exists()).toBe(false);
       });
@@ -786,7 +786,7 @@ describe('CuidarComentarios (#2212)', () => {
 
         await chamar(wrapper);
         expect(wrapper.find('[data-ia-private-connection]').text()).toContain(
-          'Peça a quem cuida da conta para abrir esta tela e tocar em “Conectar o Instagram”.'
+          'A mensagem para @rany não foi: o Instagram desconectou. Peça a quem cuida da conta para abrir este post em Seus posts, tocar em “Cuidar dos comentários” e depois em “Conectar o Instagram”.'
         );
         expect(wrapper.find('[data-ia-private-connect]').exists()).toBe(false);
         expect(push).not.toHaveBeenCalled();
@@ -795,11 +795,12 @@ describe('CuidarComentarios (#2212)', () => {
       it('o link do login não veio: o motivo fica no aviso, com o caminho certo, e o botão continua', async () => {
         instagramClient.generateAuthorization
           .mockRejectedValueOnce({
-            response: { data: { error_code: 'meta_unavailable' } },
+            response: { status: 422, data: { error_code: 'meta_unavailable' } },
           })
           .mockRejectedValueOnce({
-            response: { data: { error_code: 'forbidden' } },
-          });
+            response: { status: 403, data: { error_code: 'forbidden' } },
+          })
+          .mockRejectedValueOnce(new Error('Network Error'));
         ligado([esperando()]);
         recusa(422, 'needs_login');
         const wrapper = await montar({ instagramInboxId: 7 });
@@ -813,7 +814,13 @@ describe('CuidarComentarios (#2212)', () => {
         await wrapper.find('[data-ia-private-connect]').trigger('click');
         await flushPromises();
         expect(wrapper.find('[data-ia-private-connect-error]').text()).toBe(
-          'Não consegui abrir o login do Instagram. Peça a quem cuida da conta para abrir esta tela e tocar em “Conectar o Instagram”.'
+          'Não consegui abrir o login do Instagram, e tentar de novo não resolve. Fale com o suporte e diga que o botão “Conectar o Instagram” não abriu.'
+        );
+        // Sem resposta do servidor (internet caiu): tentar de novo resolve.
+        await wrapper.find('[data-ia-private-connect]').trigger('click');
+        await flushPromises();
+        expect(wrapper.find('[data-ia-private-connect-error]').text()).toBe(
+          'O Instagram não respondeu agora. Toque em “Conectar o Instagram” de novo em um minuto.'
         );
         expect(useAlert).not.toHaveBeenCalled();
         expect(assign).not.toHaveBeenCalled();
@@ -832,7 +839,7 @@ describe('CuidarComentarios (#2212)', () => {
         const wrapper = await montar(doAnuncio);
 
         expect(wrapper.find('[data-ia-painel-problem]').text()).toContain(
-          'O Instagram desconectou e eu parei de ler os comentários. Entre com o Instagram da sua empresa, o @corretora. Depois do login, esta tela abre de novo sozinha.'
+          'O Instagram desconectou e eu parei de ler os comentários. Toque em “Conectar o Instagram” e entre com o Instagram da sua empresa, o @corretora. Se ele pedir autorização, aceite tudo. Depois do login, esta tela abre de novo sozinha.'
         );
         const botao = wrapper.find('[data-ia-painel-connect]');
         expect(botao.text()).toBe('Conectar o Instagram');
@@ -851,7 +858,7 @@ describe('CuidarComentarios (#2212)', () => {
         const wrapper = await montar({ instagramInboxId: 7 });
 
         expect(wrapper.find('[data-ia-painel-problem]').text()).toContain(
-          'Peça a quem cuida da conta para abrir esta tela e tocar em “Conectar o Instagram”.'
+          'O Instagram desconectou e eu parei de ler os comentários. Peça a quem cuida da conta para abrir este post em Seus posts, tocar em “Cuidar dos comentários” e depois em “Conectar o Instagram”.'
         );
         expect(wrapper.find('[data-ia-painel-connect]').exists()).toBe(false);
       });
@@ -879,11 +886,54 @@ describe('CuidarComentarios (#2212)', () => {
         const wrapper = await montar({ instagramInboxId: 7 });
 
         expect(wrapper.find('[data-ia-reconnected]').text()).toBe(
-          'Pronto, o Instagram está conectado de novo. Agora toque em “Chamar no privado” no comentário.'
+          'Pronto, o Instagram está conectado de novo. Se você ia chamar alguém no privado, toque em “Chamar no privado” no comentário.'
         );
         expect(replace).toHaveBeenCalledWith({
           query: { perfil: 'instagram-7' },
         });
+      });
+
+      it('volta "ok" com a permissão ainda faltando: não diz "Pronto", oferece de novo', async () => {
+        rota.query = { conexao: 'ok' };
+        ComentariosIaAPI.getCuidado.mockResolvedValue({
+          data: painel({
+            care: 'on',
+            para_quem: 'x',
+            status: 'needs_permission',
+          }),
+        });
+        const wrapper = await montar({ instagramInboxId: 7 });
+
+        expect(wrapper.find('[data-ia-reconnected]').exists()).toBe(false);
+        expect(wrapper.find('[data-ia-reconnect-failed]').exists()).toBe(true);
+        expect(wrapper.findAll('[data-ia-reconnect-again]')).toHaveLength(1);
+      });
+
+      it('dois toques no botão: um login só', async () => {
+        instagramClient.generateAuthorization.mockReturnValue(
+          new Promise(() => {})
+        );
+        ligado([esperando()]);
+        recusa(422, 'needs_login');
+        const wrapper = await montar({ instagramInboxId: 7 });
+
+        await chamar(wrapper);
+        const botao = wrapper.find('[data-ia-private-connect]');
+        await botao.trigger('click');
+        await botao.trigger('click');
+        expect(instagramClient.generateAuthorization).toHaveBeenCalledTimes(1);
+      });
+
+      it('volta do login que não deu com a leitura também parada: um aviso só, com um botão só', async () => {
+        rota.query = { conexao: 'nao_deu' };
+        ComentariosIaAPI.getCuidado.mockResolvedValue({
+          data: painel({ care: 'on', para_quem: 'x', status: 'needs_login' }),
+        });
+        const wrapper = await montar({ instagramInboxId: 7 });
+
+        expect(wrapper.find('[data-ia-reconnect-failed]').exists()).toBe(true);
+        expect(wrapper.find('[data-ia-painel-problem]').exists()).toBe(false);
+        expect(wrapper.findAll('[data-ia-reconnect-again]')).toHaveLength(1);
       });
 
       it('volta do login que não deu (cancelou, outro @): diz o que fazer e oferece de novo', async () => {
@@ -893,7 +943,7 @@ describe('CuidarComentarios (#2212)', () => {
         const wrapper = await montar({ instagramInboxId: 7 });
 
         expect(wrapper.find('[data-ia-reconnect-failed]').text()).toContain(
-          'O Instagram não foi conectado. Toque em “Conectar o Instagram” e escolha o @corretora. Se aparecer outro perfil, toque em “Não é você?” e troque.'
+          'O Instagram não foi conectado. Toque em “Conectar o Instagram” e entre com o @corretora. Se o Instagram abrir em outro perfil, saia dele e entre no @corretora.'
         );
         await wrapper.find('[data-ia-reconnect-again]').trigger('click');
         await flushPromises();

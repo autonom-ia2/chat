@@ -39,7 +39,7 @@ class Instagram::CallbacksController < ApplicationController
     inbox, already_exists = find_or_create_inbox
 
     return redirect_to app_onboarding_inbox_setup_url(account_id: account_id) if return_to == 'onboarding'
-    return redirect_to meta_ads_return_path(inbox) if return_to == 'meta_ads'
+    return redirect_to Instagram::VoltaDaReautorizacao.new(@oauth_payload).caminho(canal_id: inbox.channel_id) if return_to == 'meta_ads'
 
     if already_exists
       redirect_to app_instagram_inbox_settings_url(account_id: account_id, inbox_id: inbox.id)
@@ -98,7 +98,7 @@ class Instagram::CallbacksController < ApplicationController
   # This ensures consistent error handling across different error scenarios
   # Frontend will handle the error page based on the error_type
   def redirect_to_error_page(error_info)
-    volta = cuidado_error_path
+    volta = @oauth_payload && Instagram::VoltaDaReautorizacao.new(@oauth_payload).caminho_da_falha
     return redirect_to volta if volta
 
     redirect_to app_new_instagram_inbox_url(
@@ -149,11 +149,20 @@ class Instagram::CallbacksController < ApplicationController
       unless channel && channel.instagram_id == instagram_id && user_details['user_id'].to_s == instagram_id
         raise Instagram::Testers::Error, 'invalid_selection'
       end
+      recusar_login_unico!(channel)
 
       update_channel(channel, user_details)
       channel.reauthorized!
       [inbox, true]
     end
+  end
+
+  # #3492: a caixa pode ter ido para o login único dos Anúncios (#2406) depois do link gerado; o login do Instagram pelo
+  # cuidado trocaria o login dela sem a pessoa saber.
+  def recusar_login_unico!(channel)
+    return unless channel.facebook_login? && Instagram::VoltaDaReautorizacao.new(@oauth_payload).cuidado?
+
+    raise Instagram::Testers::Error, 'invalid_selection'
   end
 
   def update_channel(channel_instagram, user_details)
@@ -197,34 +206,6 @@ class Instagram::CallbacksController < ApplicationController
 
   def account_id
     @oauth_payload&.fetch('sub')
-  end
-
-  # Reautorização que saiu de Anúncios da Meta (#2199/#2196) ou de Seus posts (#2304): volta para a tela e a aba do
-  # purpose, da lista fixa, e ao anúncio quando houver (`ad_id`, só dígitos, conferido no state por
-  # Instagram::Testers::OauthBinding).
-  # #3492: o caminho e a aba podem levar o anúncio e o post (conferidos no state) e o canal da caixa reautorizada
-  # (`%<ad_id>s`…): o perfil de Seus posts é `instagram-<id do canal>`. No cuidado, `conexao=` diz à tela se deu certo.
-  def meta_ads_return_path(inbox, conexao: 'ok')
-    purpose = REAUTH_PURPOSES[@oauth_payload['purpose']].to_h
-    ids = { ad_id: @oauth_payload['ad_id'], post_id: @oauth_payload['post_id'], canal_id: inbox.channel_id }
-    path = format(purpose.fetch(:return_path, 'campaigns/meta-ads'), ids)
-    ["/app/accounts/#{account_id}/#{path}", meta_ads_return_query(purpose, ids, conexao)].compact.join('?')
-  end
-
-  def meta_ads_return_query(purpose, ids, conexao)
-    query = [purpose[:return_query] && format(purpose[:return_query], ids)]
-    query << "anuncio=#{ids[:ad_id]}" if ids[:ad_id] && !purpose[:return_path]
-    query << "conexao=#{conexao}" if purpose[:cuidado]
-    query.compact.join('&').presence
-  end
-
-  # #3492: a reconexão que saiu do cuidado volta para ele também quando não deu (cancelou, entrou com outro @, a Meta
-  # falhou), com `conexao=nao_deu`: a tela diz o que fazer. O state já foi conferido (assinatura e ids).
-  def cuidado_error_path
-    return unless @oauth_payload && return_to == 'meta_ads' && REAUTH_PURPOSES.dig(@oauth_payload['purpose'], :cuidado)
-
-    inbox = Inbox.find_by(id: @oauth_payload['inbox_id'], account_id: account_id)
-    inbox && meta_ads_return_path(inbox, conexao: 'nao_deu')
   end
 
   def return_to

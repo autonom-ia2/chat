@@ -310,8 +310,14 @@ const textoDoProblema = computed(() =>
 );
 // A volta do login do Instagram (`conexao=ok|nao_deu`, Instagram::CallbacksController): o aviso fica na tela e o
 // endereço perde o parâmetro, para recarregar não repetir o aviso.
-const voltaDoLogin = ref(
+// Voltou "ok", mas o Painel ainda pede o login ou a permissão (desmarcou a de comentários no Instagram): não deu.
+const conexaoDaVolta = ref(
   ['ok', 'nao_deu'].includes(route.query.conexao) ? route.query.conexao : null
+);
+const voltaDoLogin = computed(() =>
+  conexaoDaVolta.value === 'ok' && loginDoInstagram.value
+    ? 'nao_deu'
+    : conexaoDaVolta.value
 );
 if (route.query.conexao) {
   const { conexao: _conexao, ...semConexao } = route.query;
@@ -494,11 +500,7 @@ const textoDosAntigos = computed(() =>
             class="i-lucide-triangle-alert mt-1 size-4 shrink-0"
             aria-hidden="true"
           />
-          {{
-            reconexao.acao === 'pedir'
-              ? $t(`${KEY}.SCREEN.ASK_RECONNECT`)
-              : textoDaVolta
-          }}
+          {{ reconexao.acao === 'pedir' ? reconexao.passo : textoDaVolta }}
         </p>
         <Button
           v-if="reconexao.acao !== 'pedir'"
@@ -509,16 +511,13 @@ const textoDosAntigos = computed(() =>
           class="!min-h-11 !rounded-xl"
           @click="conectar('instagram')"
         />
-        <p
-          v-if="reconexao.erro"
-          role="alert"
-          class="m-0 text-sm leading-6 text-n-ruby-11"
-        >
+        <p v-if="reconexao.erro" class="m-0 text-sm leading-6 text-n-ruby-11">
           {{ reconexao.erro }}
         </p>
       </div>
+      <!-- Na volta com "não deu", o aviso âmbar de cima já traz o mesmo botão: um aviso só. -->
       <div
-        v-if="painelStatus"
+        v-if="painelStatus && !(voltaDoLogin === 'nao_deu' && loginDoInstagram)"
         role="status"
         data-ia-painel-problem
         :data-status="painelStatus"
@@ -552,7 +551,6 @@ const textoDosAntigos = computed(() =>
         />
         <p
           v-if="loginDoInstagram && reconexao.erro"
-          role="alert"
           data-ia-painel-connect-error
           class="m-0 text-sm leading-6 text-n-ruby-11"
         >

@@ -28,7 +28,8 @@ export const useReconectar = ({ target, inboxId }) => {
   const podeReautorizar = usePermissionGranted('integration_manage');
   const podeEntrarPeloFacebook = usePermissionGranted('meta_ads_manage');
   const indo = ref(false);
-  // O código do servidor quando o link do login não veio (meta_unavailable passa sozinho; o resto, não).
+  // Quando o link do login não veio: 'retry' passa tentando de novo (Meta fora, rede, erro 5xx); 'suporte', não
+  // (recusa do servidor, que só a nossa equipe resolve: quem vê o botão já tem a permissão).
   const falha = ref(null);
 
   // A caixa na store de caixas: o @ (provider_name) e o login dela. Sem ela, o texto sem o @.
@@ -48,33 +49,40 @@ export const useReconectar = ({ target, inboxId }) => {
   });
 
   const noAnuncio = () => target().kind === 'ad';
-  const botao = computed(() =>
-    acao.value === 'facebook'
+  const botaoDoLogin = login =>
+    login === 'facebook'
       ? t(`${KEY}.SCREEN.CONNECT_FACEBOOK`)
-      : t(`${KEY}.SCREEN.CONNECT`)
+      : t(`${KEY}.SCREEN.CONNECT`);
+  const botao = computed(() =>
+    botaoDoLogin(acao.value === 'facebook' ? 'facebook' : 'instagram')
   );
   // O que fazer, sem o fim: o aviso do comentário soma "Aí toque em “Chamar no privado”".
   const passo = computed(() => {
     const CONNECT = `${KEY}.ON.SEND_PRIVATE.CONNECT`;
-    if (acao.value === 'instagram')
-      return [
-        perfil.value && t(`${CONNECT}.ENTRE_COM`, { perfil: perfil.value }),
-        t(`${CONNECT}.VOLTA_SOZINHA`),
-      ]
-        .filter(Boolean)
-        .join(' ');
+    if (acao.value === 'instagram') {
+      const entre = perfil.value
+        ? t(`${CONNECT}.ENTRE_COM`, {
+            botao: botao.value,
+            perfil: perfil.value,
+          })
+        : t(`${CONNECT}.ENTRE_SEM_PERFIL`, { botao: botao.value });
+      return `${entre} ${t(`${CONNECT}.VOLTA_SOZINHA`)}`;
+    }
     if (acao.value === 'facebook')
       return t(
         `${CONNECT}.${noAnuncio() ? 'PELO_FACEBOOK_AD' : 'PELO_FACEBOOK_POST'}`
       );
     if (acao.value === 'nova') return t(`${CONNECT}.VOLTA_AQUI`);
-    return t(`${KEY}.SCREEN.ASK_RECONNECT`);
+    // Quem cuida da conta vê o botão do login da caixa, não o de quem está olhando.
+    return t(`${KEY}.SCREEN.ASK_RECONNECT_${noAnuncio() ? 'AD' : 'POST'}`, {
+      botao: botaoDoLogin(caixa.value.instagram_login),
+    });
   });
   const erro = computed(() => {
     if (!falha.value) return '';
-    return falha.value === 'meta_unavailable'
+    return falha.value === 'retry'
       ? t(`${KEY}.SCREEN.RECONNECT_ERROR_RETRY`, { botao: botao.value })
-      : t(`${KEY}.SCREEN.RECONNECT_ERROR_ASK`, { botao: botao.value });
+      : t(`${KEY}.SCREEN.RECONNECT_ERROR_SUPORTE`, { botao: botao.value });
   });
 
   // Voltar do login pelo "voltar" do navegador pode trazer a página do cache, com o botão ainda girando.
@@ -85,6 +93,8 @@ export const useReconectar = ({ target, inboxId }) => {
   onBeforeUnmount(() => window.removeEventListener('pageshow', soltar));
 
   const conectar = async () => {
+    // O botão girando ainda recebe o toque: um login só por vez.
+    if (indo.value) return;
     falha.value = null;
     if (acao.value === 'facebook') {
       router.push(
@@ -109,7 +119,11 @@ export const useReconectar = ({ target, inboxId }) => {
       window.location.assign(data.url);
     } catch (error) {
       indo.value = false;
-      falha.value = error?.response?.data?.error_code || 'unknown';
+      const { status, data } = error?.response || {};
+      falha.value =
+        !status || status >= 500 || data?.error_code === 'meta_unavailable'
+          ? 'retry'
+          : 'suporte';
     }
   };
 

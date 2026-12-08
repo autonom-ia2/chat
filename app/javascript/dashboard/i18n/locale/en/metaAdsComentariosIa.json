@@ -41,7 +41,7 @@
         "ad_not_found": "I couldn't find this ad in your ad account.",
         "meta_unavailable": "Meta didn't answer right now.",
         "needs_login_instagram": "Instagram disconnected and I stopped reading the comments.",
-        "needs_permission_instagram": "Instagram asked for your permission again and I stopped reading the comments. When you sign in, accept everything."
+        "needs_permission_instagram": "Instagram asked for your permission again and I stopped reading the comments."
       },
       "PARTIAL": {
         "instagram": "I could only read the Facebook comments. The Instagram ones are missing.",
@@ -55,12 +55,13 @@
       },
       "CONNECT": "Connect Instagram",
       "CONNECT_FACEBOOK": "Sign in with Facebook",
-      "ASK_RECONNECT": "Ask whoever manages the account to open this screen and tap “Connect Instagram”.",
       "RECONNECT_ERROR_RETRY": "Instagram didn’t answer right now. Tap “{botao}” again in a minute.",
-      "RECONNECT_ERROR_ASK": "I couldn’t open the Instagram login. Ask whoever manages the account to open this screen and tap “{botao}”.",
-      "RECONNECTED": "Done, Instagram is connected again. Now tap “Message in private” on the comment.",
+      "RECONNECTED": "Done, Instagram is connected again. If you were going to message someone in private, tap “Message in private” on the comment.",
       "RECONNECT_FAILED": "Instagram wasn’t connected. Tap “Connect Instagram” and sign in with your business Instagram.",
-      "RECONNECT_FAILED_AS": "Instagram wasn’t connected. Tap “Connect Instagram” and choose {'@'}{perfil}. If another profile shows up, tap “Not you?” and switch."
+      "RECONNECT_FAILED_AS": "Instagram was not connected. Tap “Connect Instagram” and sign in with {'@'}{perfil}. If Instagram opens on another profile, sign out of it and sign in to {'@'}{perfil}.",
+      "ASK_RECONNECT_AD": "Ask whoever manages the account to open this ad in Campaigns › Ads, tap “Take care of comments” and then “{botao}”.",
+      "ASK_RECONNECT_POST": "Ask whoever manages the account to open this post in Your posts, tap “Take care of comments” and then “{botao}”.",
+      "RECONNECT_ERROR_SUPORTE": "I couldn't open the Instagram login, and trying again won't fix it. Contact support and say the “{botao}” button didn't open."
     },
     "OLD_DIALOG": {
       "OLDER": "1 more comment is older than 7 days and can't get a DM. It stays with you: reply in the comment. | {count} more comments are older than 7 days and can't get a DM. They stay with you: reply in the comment.",
@@ -186,12 +187,15 @@
           "PERMISSION": "The message to {nome} didn’t go: {rede} asked for your permission again. Tap “Connect {rede}” and accept everything. | The messages to {count} people didn’t go: {rede} asked for your permission again. Tap “Connect {rede}” and accept everything.",
           "AFTER": "Then come back here and tap “Message in private”.",
           "BUTTON": "Connect {rede}",
-          "ENTRE_COM": "Sign in with your business Instagram, {'@'}{perfil}.",
+          "ENTRE_COM": "Tap “{botao}” and sign in with your business Instagram, {'@'}{perfil}. If it asks for permission, accept everything.",
           "VOLTA_SOZINHA": "After you sign in, this screen opens again on its own.",
           "VOLTA_AQUI": "Then come back here.",
-          "PELO_FACEBOOK_AD": "This Instagram is linked to the Facebook you use for ads. Tap “Sign in with Facebook” and sign in. Then go back through Ads and open this ad.",
-          "PELO_FACEBOOK_POST": "This Instagram is linked to the Facebook you use for ads. Tap “Sign in with Facebook” and sign in. Then go back through Your posts and open this post.",
-          "DEPOIS_PRIVADO": "Then tap “Message in private”."
+          "PELO_FACEBOOK_AD": "This Instagram is linked to the Facebook you use for ads. Tap “Sign in with Facebook” and sign in. Then open this ad again in Campaigns › Ads.",
+          "PELO_FACEBOOK_POST": "This Instagram is linked to the Facebook you use for ads. Tap “Sign in with Facebook” and sign in. Then open this post again in Your posts.",
+          "DEPOIS_PRIVADO": "Then tap “Message in private”.",
+          "LOGIN_CURTO": "The message to {nome} was not sent: Instagram disconnected. | The messages to {count} people were not sent: Instagram disconnected.",
+          "PERMISSION_CURTO": "The message to {nome} was not sent: Instagram asked for your permission again. | The messages to {count} people were not sent: Instagram asked for your permission again.",
+          "ENTRE_SEM_PERFIL": "Tap “{botao}” and sign in with your business Instagram. If it asks for permission, accept everything."
         },
         "TOAST": "Done. {nome} got the private message."
       }

@@ -592,7 +592,7 @@ const startedText = computed(() => {
           />
           {{
             $t(
-              `${KEY}.SEND_PRIVATE.CONNECT.${conexao.chave}`,
+              `${KEY}.SEND_PRIVATE.CONNECT.${conexao.chave}${reconexaoAqui ? '_CURTO' : ''}`,
               { rede: conexao.rede, nome: conexao.nome, count: conexao.count },
               conexao.count
             )
@@ -610,7 +610,6 @@ const startedText = computed(() => {
         />
         <p
           v-if="reconexaoAqui?.erro"
-          role="alert"
           data-ia-private-connect-error
           class="m-0 text-sm leading-6 text-n-ruby-11"
         >
