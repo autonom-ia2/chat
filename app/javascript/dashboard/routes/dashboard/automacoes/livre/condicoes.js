@@ -59,15 +59,15 @@ const tirarDe = (lista, indice) => lista.filter((_, i) => i !== indice);
 
 const contrario = modo => (modo === ALGUMA ? TODAS : ALGUMA);
 
-// Um grupo com a mesma escolha do topo não serve para nada: ao trocar o topo, ele
-// passa para a escolha contrária (a mesma regra do grupo novo).
+// Um grupo com a mesma escolha do topo não serve para nada: "A ou (B ou C)" é
+// "A ou B ou C". Ao trocar o topo, ele se desmancha nas condições dele, o que
+// vale o mesmo que o grupo valia. Nunca inverte o grupo: isso mudaria o que a
+// automação faz sem a pessoa pedir.
 export const trocarModoDoTopo = (filtros, modo) =>
   montar(
     modo,
-    raiz(filtros).itens.map(item =>
-      grupoEditavel(item) && modoDe(item) === modo
-        ? { [contrario(modo)]: filhasDe(item) }
-        : item
+    raiz(filtros).itens.flatMap(item =>
+      grupoEditavel(item) && modoDe(item) === modo ? filhasDe(item) : [item]
     )
   );
 

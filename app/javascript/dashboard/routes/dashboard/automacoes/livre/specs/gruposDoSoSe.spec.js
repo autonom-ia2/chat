@@ -118,13 +118,23 @@ describe('condicoes: montar pela tela', () => {
     });
   });
 
-  it('trocar o topo passa o grupo de mesma escolha para a contrária', () => {
+  it('trocar o topo desmancha o grupo de mesma escolha, sem inverter o que ele fazia', () => {
+    // A e (B ou C), com o topo em "pelo menos uma": A ou B ou C.
     const lista = trocarModoDoTopo(
       [FORA, { alguma: [AUTO, CAMINHAO] }],
       'alguma'
     );
 
-    expect(lista).toEqual([{ alguma: [FORA, { todas: [AUTO, CAMINHAO] }] }]);
+    expect(lista).toEqual([{ alguma: [FORA, AUTO, CAMINHAO] }]);
+  });
+
+  it('trocar o topo de volta desmancha o grupo "e" e deixa o grupo de escolha contrária', () => {
+    const emOu = [{ alguma: [FORA, { todas: [AUTO, CAMINHAO] }] }];
+
+    expect(trocarModoDoTopo(emOu, 'todas')).toEqual([FORA, AUTO, CAMINHAO]);
+    expect(
+      trocarModoDoTopo([FORA, { todas: [AUTO, CAMINHAO] }], 'alguma')
+    ).toEqual([{ alguma: [FORA, { todas: [AUTO, CAMINHAO] }] }]);
   });
 
   it('nunca devolve grupo vazio', () => {
