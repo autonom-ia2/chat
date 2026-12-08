@@ -280,6 +280,91 @@ describe('Anúncios da Meta · painel do dia a dia (#1088)', () => {
     expect(wrapper.find('[data-panel-path="QUOTES"]').text()).toContain('9');
   });
 
+  // #3488: o investido é tudo o que gastou, e o que foi para anúncio sem conversa vem dito, não escondido.
+  it('the spend step is the whole investment and says how much went to ads outside a conversation (#3488)', async () => {
+    CrmMetaAdsConnectionAPI.panel.mockResolvedValue({
+      data: {
+        panel: {
+          ...PANEL,
+          ads: [],
+          totals: {
+            ...PANEL.totals,
+            spend: 24.69,
+            conversation_spend: 0,
+            other_spend: 24.69,
+            conversations: 0,
+          },
+        },
+      },
+    });
+    const wrapper = await mountPanel();
+
+    const step = wrapper.find('[data-panel-path="SPEND"]');
+    expect(step.text()).toContain('24');
+    expect(step.text()).toContain('PANEL.SPEND_ALL_OUTSIDE_NOTE');
+  });
+
+  it('when everything went to ads outside a conversation, the headline says why there are no conversations (#3488)', async () => {
+    CrmMetaAdsConnectionAPI.panel.mockResolvedValue({
+      data: {
+        panel: {
+          ...PANEL,
+          ads: [],
+          totals: {
+            ...PANEL.totals,
+            spend: 24.69,
+            conversation_spend: 0,
+            other_spend: 24.69,
+            conversations: 0,
+          },
+        },
+      },
+    });
+    const wrapper = await mountPanel();
+
+    expect(wrapper.find('[data-panel-headline]').text()).toContain(
+      'PANEL.HEADLINE_OUTSIDE'
+    );
+    expect(wrapper.find('[data-panel-path="SPEND"]').text()).toContain(
+      'SPEND_ALL_OUTSIDE_NOTE'
+    );
+  });
+
+  it('with some conversation spend, the headline stays the usual one and the note gives the value (#3488)', async () => {
+    CrmMetaAdsConnectionAPI.panel.mockResolvedValue({
+      data: {
+        panel: {
+          ...PANEL,
+          totals: {
+            ...PANEL.totals,
+            spend: 424.69,
+            conversation_spend: 373.86,
+            other_spend: 50.83,
+          },
+        },
+      },
+    });
+    const wrapper = await mountPanel();
+
+    expect(wrapper.find('[data-panel-headline]').text()).not.toContain(
+      'HEADLINE_OUTSIDE'
+    );
+    expect(wrapper.find('[data-panel-path="SPEND"]').text()).toContain(
+      'PANEL.SPEND_OUTSIDE_NOTE'
+    );
+    expect(wrapper.find('[data-panel-path="SPEND"]').text()).not.toContain(
+      'SPEND_ALL_OUTSIDE_NOTE'
+    );
+  });
+
+  it('the spend step has no note when every real went to ads that open a conversation (#3488)', async () => {
+    const wrapper = await mountPanel();
+
+    expect(wrapper.find('[data-panel-path="SPEND"]').text()).not.toContain(
+      'SPEND_OUTSIDE_NOTE'
+    );
+  });
+
   it('shows the action of the day and opens the stalled quotes with a link to the conversation', async () => {
     const wrapper = await mountPanel();
 

@@ -48,6 +48,11 @@ class Crm::MetaAds::Relatorio::Dados
     @report.whatsapp_only?
   end
 
+  # Gastou e nada veio porque todo o dinheiro foi para anúncio que não abre conversa (#3488).
+  def gasto_so_fora?
+    totais[:other_spend].to_f.positive? && totais[:conversation_spend].to_f.zero?
+  end
+
   def zona
     @report.zone
   end

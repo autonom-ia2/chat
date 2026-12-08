@@ -38,6 +38,7 @@ en:
       wait: "Nothing to fix. Keep the ads as they are."
       on_track: "Nothing stalled. See each ad's verdict on the dashboard."
       no_data: "No ad spend or conversation in the last 30 days yet."
+      no_data_outside: "Your ads spent %{spend} in the last 30 days, but none of them leads to WhatsApp. That is why no conversation came. To get conversations, create an ad that leads to WhatsApp."
       # F5 (#1110): the advisor kinds F4 had no rule text for. Values arrive already formatted
       # (Crm::MetaAds::Advisor::Format).
       slow_response:
