@@ -1,5 +1,6 @@
 <script setup>
 // Aba "Ligações" da caixa WAHA (#3502): lê e muda a chave no servidor. O desenho fica no LigacoesDaCaixaVisual.
+// Quem só vê a caixa lê a chave sem poder mudar; a caixa que ainda não pode ligar diz por quê e quem resolve.
 import { onMounted, ref } from 'vue';
 import Spinner from 'dashboard/components-next/spinner/Spinner.vue';
 import LigacoesWahaAPI from 'dashboard/api/ligacoesWaha';
@@ -11,15 +12,31 @@ const props = defineProps({
 
 const ligado = ref(false);
 const situacao = ref('desligado');
+const disponivel = ref(true);
+const motivo = ref('');
+const podeMudar = ref(false);
 // Até ler a chave, nada de mostrar "Desligado" nem deixar tocar na chave.
 const lida = ref(false);
 // O que a pessoa pediu por último, para o "Tentar de novo".
 const pedido = ref(true);
 
-const mostrar = valor => {
+const mostrar = data => {
   lida.value = true;
-  ligado.value = valor;
-  situacao.value = valor ? 'ligado' : 'desligado';
+  ligado.value = data.ligada;
+  disponivel.value = data.disponivel;
+  motivo.value = data.motivo || '';
+  podeMudar.value = data.pode_mudar;
+  situacao.value = data.ligada ? 'ligado' : 'desligado';
+};
+
+const ler = async () => {
+  try {
+    const { data } = await LigacoesWahaAPI.chave(props.inbox.id);
+    mostrar(data);
+  } catch (_) {
+    lida.value = true;
+    situacao.value = 'erro_leitura';
+  }
 };
 
 const mudar = async ligar => {
@@ -27,20 +44,22 @@ const mudar = async ligar => {
   situacao.value = ligar ? 'ligando' : 'desligando';
   try {
     const { data } = await LigacoesWahaAPI.mudarChave(props.inbox.id, ligar);
-    mostrar(data.ligada);
+    mostrar(data);
   } catch (_) {
     situacao.value = 'erro';
   }
 };
 
-onMounted(async () => {
-  try {
-    const { data } = await LigacoesWahaAPI.chave(props.inbox.id);
-    mostrar(data.ligada);
-  } catch (_) {
-    mostrar(false);
+const tentarDeNovo = () => {
+  if (situacao.value === 'erro_leitura') {
+    lida.value = false;
+    ler();
+    return;
   }
-});
+  mudar(pedido.value);
+};
+
+onMounted(ler);
 </script>
 
 <template>
@@ -49,7 +68,10 @@ onMounted(async () => {
     v-else
     :situacao="situacao"
     :ligado="ligado"
+    :disponivel="disponivel"
+    :motivo="motivo"
+    :pode-mudar="podeMudar"
     @alternar="mudar(!ligado)"
-    @tentar-de-novo="mudar(pedido)"
+    @tentar-de-novo="tentarDeNovo"
   />
 </template>

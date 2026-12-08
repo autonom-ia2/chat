@@ -6,6 +6,8 @@ export const ESTADOS = Object.freeze({
   SEM_MICROFONE: 'sem_microfone',
   MICROFONE_OCUPADO: 'microfone_ocupado',
   NAO_DEU: 'nao_deu',
+  // O motor não respondeu a tempo: não dá para saber se a ligação conectou aqui.
+  INCERTO: 'incerto',
   EM_LIGACAO: 'em_ligacao',
   RECONECTANDO: 'reconectando',
   ENCERRADA: 'encerrada',
@@ -24,6 +26,7 @@ export const AINDA_TOCANDO = [
   ESTADOS.SEM_MICROFONE,
   ESTADOS.MICROFONE_OCUPADO,
   ESTADOS.NAO_DEU,
+  ESTADOS.INCERTO,
 ];
 
 // Problema com o microfone: a saída é tentar de novo ou atender no celular.
@@ -32,6 +35,14 @@ export const PROBLEMA_NO_MICROFONE = [
   ESTADOS.SEM_MICROFONE,
   ESTADOS.MICROFONE_OCUPADO,
   ESTADOS.NAO_DEU,
+  ESTADOS.INCERTO,
+];
+
+// O celular vem primeiro: o painel não atendeu (ou não sabe se atendeu) e o celular é o caminho certo agora.
+export const CELULAR_PRIMEIRO = [
+  ESTADOS.MICROFONE_BLOQUEADO,
+  ESTADOS.NAO_DEU,
+  ESTADOS.INCERTO,
 ];
 
 // Acabou sem ninguém falar até o fim: a saída é escrever para o cliente.

@@ -3,7 +3,7 @@ require 'rails_helper'
 describe Waha::Ligacoes::Status do
   let(:channel) do
     create(:channel_api, webhook_url: 'https://waha.example/webhooks/chatwoot/abc',
-                         additional_attributes: { 'provider' => 'waha', 'session' => 's1' })
+                         additional_attributes: { 'provider' => 'waha', 'session' => 's1', 'c2y_calls' => true })
   end
   let(:inbox) { channel.inbox }
   let(:account) { channel.account }
@@ -70,6 +70,25 @@ describe Waha::Ligacoes::Status do
 
       expect(processar('ringing')).to be_nil
       expect(Call.count).to eq(0)
+    end
+
+    it 'com a chave da caixa desligada no painel, toca só no celular' do
+      channel.update!(additional_attributes: channel.additional_attributes.merge('c2y_calls' => false))
+      linha
+
+      expect { processar('ringing') }.not_to change(Call, :count)
+    end
+
+    it 'o fim que chega enquanto o toque cria o registro: o registro fecha sozinho, sem tocar' do
+      ring = linha
+      allow(Waha::Ligacoes::LinhaDaConversa).to receive(:achar) do
+        described_class.new(inbox: inbox, evento: evento('no_answer', 'reason' => 'caller_cancelled')).perform
+        ring
+      end
+
+      expect(processar('ringing')).to be_nil
+      expect(Call.waha.find_by(provider_call_id: 'C1')).to have_attributes(status: 'no_answer', end_reason: 'not_in_engine')
+      expect(ActionCable.server).not_to have_received(:broadcast).with(anything, hash_including(event: 'voice_call.incoming'))
     end
 
     it 'ignora vídeo e grupo, que o motor não atende' do

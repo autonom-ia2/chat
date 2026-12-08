@@ -5,6 +5,11 @@ module Waha::Client::Ligacoes
   # Atender instala a mídia da ligação no motor: dá mais tempo que o padrão.
   ACCEPT_TIMEOUT = 15
 
+  # As ligações que o motor ainda conhece (tocando, em curso, ou que acabaram há menos de 2 min).
+  def c2y_calls(session:)
+    get("/api/#{session}/c2y/calls")
+  end
+
   def c2y_call_accept(session:, call_id:)
     post("/api/#{session}/c2y/calls/#{URI.encode_www_form_component(call_id)}/accept", nil, timeout: ACCEPT_TIMEOUT)
   end

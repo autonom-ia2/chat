@@ -283,8 +283,9 @@ export default {
         },
       ];
 
-      // Atender a ligação do WhatsApp pelo painel (#3502): só quando o motor da caixa atende ligações.
-      if (this.isWahaInbox && this.inbox.waha_ligacoes_disponivel) {
+      // Atender a ligação do WhatsApp pelo painel (#3502): na conta com as ligações liberadas. A aba diz se a caixa já
+      // pode ligar a chave e, se não, por quê e quem resolve.
+      if (this.isWahaInbox && this.inbox.waha_ligacoes_na_conta) {
         visibleToAllChannelTabs.splice(
           visibleToAllChannelTabs.findIndex(aba => aba.key === 'csat'),
           0,

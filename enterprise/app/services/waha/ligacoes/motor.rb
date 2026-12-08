@@ -18,6 +18,11 @@ class Waha::Ligacoes::Motor
     client.c2y_call_end(session: sessao, call_id: call_id)
   end
 
+  # A ligação como o motor a vê agora (status no vocabulário do Call), ou nil se ele não a conhece mais.
+  def ligacao(call_id)
+    Array(client.c2y_calls(session: sessao)).find { |ligacao| ligacao['id'].to_s == call_id.to_s }
+  end
+
   def endereco_do_audio(call_id)
     client.c2y_call_audio_url(Waha::Ligacoes::TokenDoAudio.emitir(sessao: sessao, call_id: call_id))
   end

@@ -3,7 +3,7 @@ require 'rails_helper'
 describe Waha::Ligacoes::Atendimento do
   let(:channel) do
     create(:channel_api, webhook_url: 'https://waha.example/webhooks/chatwoot/abc',
-                         additional_attributes: { 'provider' => 'waha', 'session' => 's1' })
+                         additional_attributes: { 'provider' => 'waha', 'session' => 's1', 'c2y_calls' => true })
   end
   let(:inbox) { channel.inbox }
   let(:account) { channel.account }
@@ -11,7 +11,8 @@ describe Waha::Ligacoes::Atendimento do
   let(:agent) { create(:user, account: account, role: :agent, name: 'Marina Alves') }
   let(:colega) { create(:user, account: account, role: :agent, name: 'Ana Souza') }
   let(:motor) do
-    instance_double(Waha::Ligacoes::Motor, aceitar: {}, recusar: {}, encerrar: {}, endereco_do_audio: 'wss://motor/c2y/calls/audio?token=t')
+    instance_double(Waha::Ligacoes::Motor, aceitar: {}, recusar: {}, encerrar: {}, ligacao: nil,
+                                           endereco_do_audio: 'wss://motor/c2y/calls/audio?token=t')
   end
   let(:call) do
     create(:call, account: account, inbox: inbox, conversation: conversation, provider: :waha, provider_call_id: 'C1', status: 'ringing')
@@ -50,13 +51,62 @@ describe Waha::Ligacoes::Atendimento do
       expect(call.reload.status).to eq('ringing')
     end
 
-    it 'motor sem a ligação: "já terminou"; motor com erro: falhou, e nada muda' do
-      allow(motor).to receive(:aceitar).and_raise(Waha::Client::NotFound.new('x', status: 404))
-      expect { atendimento.atender }.to raise_error(Voice::CallErrors::CallAlreadyEnded)
+    it 'com a chave da caixa desligada, nem chama o motor' do
+      channel.update!(additional_attributes: channel.additional_attributes.merge('c2y_calls' => false))
 
+      expect { atendimento.atender }.to raise_error(Voice::CallErrors::CallFailed)
+      expect(motor).not_to have_received(:aceitar)
+    end
+
+    it 'o motor não conhece mais a ligação (404): fecha o registro e avisa o fim, em vez de deixar tocando' do
+      allow(motor).to receive(:aceitar).and_raise(Waha::Client::NotFound.new('x', status: 404))
+
+      expect { atendimento.atender }.to raise_error(Voice::CallErrors::CallAlreadyEnded)
+      expect(call.reload).to have_attributes(status: 'no_answer', end_reason: 'not_in_engine')
+      expect(call.meta.to_h).not_to have_key('atendendo')
+      expect(ActionCable.server).to have_received(:broadcast).with(anything, hash_including(event: 'voice_call.ended')).at_least(:once)
+    end
+
+    it 'o motor recusou e ainda toca: falhou, a reserva sai e outro atendente pode tentar' do
       allow(motor).to receive(:aceitar).and_raise(Waha::Client::Error.new('x', status: 500))
+      allow(motor).to receive(:ligacao).and_return({ 'id' => 'C1', 'status' => 'ringing' })
+
       expect { atendimento.atender }.to raise_error(Voice::CallErrors::CallFailed)
       expect(call.reload.status).to eq('ringing')
+      expect(call.meta.to_h).not_to have_key('atendendo')
+    end
+
+    describe 'atender sem resposta do motor (timeout)' do
+      before { allow(motor).to receive(:aceitar).and_raise(Waha::Client::Timeout.new('x')) }
+
+      it 'o motor diz que atendeu: segue para o áudio' do
+        allow(motor).to receive(:ligacao).and_return({ 'id' => 'C1', 'status' => 'in_progress' })
+
+        expect(atendimento.atender).to eq('wss://motor/c2y/calls/audio?token=t')
+        expect(call.reload).to have_attributes(status: 'in_progress', accepted_by_agent_id: agent.id)
+      end
+
+      it 'o motor diz que a ligação acabou: fecha como ele diz' do
+        allow(motor).to receive(:ligacao).and_return({ 'id' => 'C1', 'status' => 'no_answer', 'reason' => 'caller_cancelled' })
+
+        expect { atendimento.atender }.to raise_error(Voice::CallErrors::CallAlreadyEnded)
+        expect(call.reload).to have_attributes(status: 'no_answer', end_reason: 'caller_cancelled')
+      end
+
+      it 'não dá para saber: estado incerto, a ligação segue tocando e a reserva sai' do
+        allow(motor).to receive(:ligacao).and_raise(Waha::Client::Timeout.new('x'))
+
+        expect { atendimento.atender }.to raise_error(described_class::EstadoIncerto)
+        expect(call.reload.status).to eq('ringing')
+      expect(call.meta.to_h).not_to have_key('atendendo')
+      end
+    end
+
+    it 'enquanto um atende (o motor ainda não respondeu), o colega recebe "já atendida"' do
+      call.update!(meta: { 'atendendo' => { 'agente_id' => agent.id, 'nome' => 'Marina Alves', 'ate' => 20.seconds.from_now.to_i } })
+
+      expect { atendimento(colega).atender }.to raise_error(Voice::CallErrors::AlreadyAccepted)
+      expect(motor).not_to have_received(:aceitar)
     end
 
     it 'uma ligação por atendente: atender outra desliga a que estava em curso com ele' do
@@ -109,6 +159,18 @@ describe Waha::Ligacoes::Atendimento do
 
     expect(motor).to have_received(:recusar).with('C1')
     expect(call.reload).to have_attributes(status: 'rejected', end_reason: 'agent_rejected')
+  end
+
+  it 'recusar ou desligar a ligação que o motor não conhece mais (404) fecha o registro' do
+    allow(motor).to receive(:recusar).and_raise(Waha::Client::NotFound.new('x', status: 404))
+    atendimento.recusar
+    expect(call.reload).to have_attributes(status: 'no_answer', end_reason: 'not_in_engine')
+
+    em_curso = create(:call, account: account, inbox: inbox, conversation: conversation, provider: :waha, provider_call_id: 'C9',
+                             status: 'in_progress', accepted_by_agent: agent, started_at: 1.minute.ago)
+    allow(motor).to receive(:encerrar).and_raise(Waha::Client::NotFound.new('x', status: 404))
+    atendimento(agent, em_curso).desligar
+    expect(em_curso.reload).to have_attributes(status: 'completed', end_reason: 'not_in_engine', duration_seconds: be_between(59, 65))
   end
 
   it 'desliga a ligação em curso com a duração' do

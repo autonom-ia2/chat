@@ -37,6 +37,8 @@ class Waha::Ligacoes::Status
   end
 
   def tocou
+    # A chave da caixa desligada no painel: toca só no celular, mesmo que a sessão no motor ainda atenda.
+    return unless Waha::Ligacoes::Caixa.ligada?(@inbox)
     return if registro.present? || terminou_antes?
 
     linha = Waha::Ligacoes::LinhaDaConversa.achar(@inbox, call_id)
@@ -45,9 +47,17 @@ class Waha::Ligacoes::Status
     call = criar(linha.conversation)
     return if call.nil?
 
+    # O fim chegou entre a conferência acima e a criação: fecha já, sem tocar.
+    return fechar_o_que_ja_acabou(call) if terminou_antes?
+
     marcar_conversa(call)
     Waha::Ligacoes::Toque.new(call).tocar
     call
+  end
+
+  def fechar_o_que_ja_acabou(call)
+    call.with_lock { Waha::Ligacoes::Fim.encerrar!(call, 'no_answer', end_reason: Waha::Ligacoes::Fim::FORA_DO_MOTOR) unless call.terminal? }
+    nil
   end
 
   def criar(conversa)

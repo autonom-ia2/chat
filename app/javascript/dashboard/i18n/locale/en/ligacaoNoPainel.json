@@ -42,6 +42,8 @@
       "CELULAR_CONTINUA": "The business phone is still ringing. You can answer there if you prefer.",
       "NAO_DEU_TITULO": "Answer this one on the business phone",
       "NAO_DEU_TEXTO": "We couldn't answer from the dashboard right now. The phone is still ringing: answer there, or try again here.",
+      "INCERTO_TITULO": "We couldn't confirm the call",
+      "INCERTO_TEXTO": "WhatsApp took too long to answer, and we don't know if the call connected here. Tap Try again. If the business phone is still ringing, you can also answer there.",
       "RECONECTANDO_TITULO": "The internet dropped",
       "RECONECTANDO_TEXTO": "We are getting you back into the call. The customer is still on the line.",
       "ENCERRADA_TITULO": "Call ended",
@@ -84,7 +86,13 @@
       "DICA_PAINEL": "Keep the dashboard open on the computer: the call rings in the open tab.",
       "DICA_FONE": "Use a headset with a microphone. On the first call, the browser asks to use the microphone: tap Allow.",
       "DICA_VIDEO": "Video and group calls still ring only on the phone.",
-      "DICA_APARELHOS": "If the call doesn't ring here, it rings on the business phone."
+      "DICA_APARELHOS": "If the call doesn't ring here, it rings on the business phone.",
+      "SO_LEITURA": "Only people who manage inboxes can change this switch: the administrator, or a role with Inboxes set to Edit.",
+      "LEITURA_ERRO": "We couldn't check right now whether calls are on for this inbox. Tap Try again.",
+      "PENDENTE_TITULO": "Calls aren't ready in this inbox yet",
+      "MOTIVO_CONTA_SEM_MOTOR_PROPRIO": "The platform still needs to turn on full WhatsApp for this account. The platform team handles this: talk to us in Help.",
+      "MOTIVO_MOTOR_SEM_LIGACOES": "This inbox's WhatsApp server doesn't answer calls yet. The platform team handles this: talk to us in Help. If the team just turned it on, wait 5 minutes and open this tab again.",
+      "ENQUANTO_ISSO": "Meanwhile, calls ring on the business phone, as before."
     }
   }
 }

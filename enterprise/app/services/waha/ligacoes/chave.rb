@@ -14,9 +14,24 @@ class Waha::Ligacoes::Chave
     @motor = motor || Waha::Ligacoes::Motor.new(inbox)
   end
 
-  # A conta tem a flag (a Orquestração liga conta a conta) e o motor da caixa anuncia as ligações.
+  # A aba Ligações aparece na caixa WAHA da conta com a flag (a Orquestração liga conta a conta).
+  def na_conta?
+    @inbox.account.feature_enabled?(FLAG) && @inbox.channel.try(:waha_provider?) == true
+  end
+
+  # Dá para ligar: além da flag, a conta fala com o motor da própria caixa (whatsapp_rich_native; sem ela, o painel usa
+  # o motor padrão e o navegador não alcança o áudio) e esse motor anuncia as ligações.
   def disponivel?
-    @inbox.account.feature_enabled?(FLAG) && @inbox.channel.try(:waha_provider?) && @motor.atende_ligacoes?
+    motivo.nil?
+  end
+
+  # Por que ainda não dá, para a aba dizer o quê e quem resolve: nil quando dá.
+  def motivo
+    return 'sem_flag' unless na_conta?
+    return 'conta_sem_motor_proprio' unless @inbox.account.feature_enabled?(Waha::RichNative::FLAG)
+    return 'motor_sem_ligacoes' unless @motor.atende_ligacoes?
+
+    nil
   end
 
   def ligada?

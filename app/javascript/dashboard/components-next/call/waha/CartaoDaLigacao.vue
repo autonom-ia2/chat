@@ -14,6 +14,7 @@ import {
   AINDA_TOCANDO,
   PROBLEMA_NO_MICROFONE,
   ACABOU_SEM_CONVERSA,
+  CELULAR_PRIMEIRO,
 } from './estados';
 
 const props = defineProps({
@@ -61,7 +62,7 @@ const reconectando = computed(() => e.value === ESTADOS.RECONECTANDO);
 const problemaNoMicrofone = computed(() =>
   PROBLEMA_NO_MICROFONE.includes(e.value)
 );
-const bloqueado = computed(() => e.value === ESTADOS.MICROFONE_BLOQUEADO);
+const celularPrimeiro = computed(() => CELULAR_PRIMEIRO.includes(e.value));
 const acabouSemConversa = computed(() => ACABOU_SEM_CONVERSA.includes(e.value));
 const fechaSo = computed(() =>
   [ESTADOS.NO_CELULAR, ESTADOS.POR_COLEGA, ESTADOS.ENCERRADA].includes(e.value)
@@ -154,6 +155,13 @@ const aviso = computed(() => {
         icone: 'i-ph-device-mobile-bold',
         titulo: tx('NAO_DEU_TITULO'),
         texto: tx('NAO_DEU_TEXTO'),
+      };
+    case ESTADOS.INCERTO:
+      return {
+        tom: 'ambar',
+        icone: 'i-ph-question-bold',
+        titulo: tx('INCERTO_TITULO'),
+        texto: tx('INCERTO_TEXTO'),
       };
     case ESTADOS.RECONECTANDO:
       return {
@@ -471,20 +479,18 @@ const BOTAO = 'flex-1 !h-11';
         <NextButton
           :label="tx('ATENDER_NO_CELULAR')"
           icon="i-ph-device-mobile-bold"
-          :color="bloqueado || e === ESTADOS.NAO_DEU ? 'teal' : 'slate'"
-          :variant="bloqueado || e === ESTADOS.NAO_DEU ? 'solid' : 'faded'"
+          :color="celularPrimeiro ? 'teal' : 'slate'"
+          :variant="celularPrimeiro ? 'solid' : 'faded'"
           lg
           class="!h-11"
-          :class="
-            bloqueado || e === ESTADOS.NAO_DEU ? 'order-first' : 'order-last'
-          "
+          :class="celularPrimeiro ? 'order-first' : 'order-last'"
           @click="indoProCelular = true"
         />
         <NextButton
           :label="tx('TENTAR_DE_NOVO')"
           icon="i-ph-arrow-clockwise-bold"
-          :color="bloqueado || e === ESTADOS.NAO_DEU ? 'slate' : 'teal'"
-          :variant="bloqueado || e === ESTADOS.NAO_DEU ? 'faded' : 'solid'"
+          :color="celularPrimeiro ? 'slate' : 'teal'"
+          :variant="celularPrimeiro ? 'faded' : 'solid'"
           lg
           class="!h-11"
           @click="emit('tentarDeNovo')"

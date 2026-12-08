@@ -23,7 +23,7 @@ import {
 } from 'dashboard/composables/audioDaLigacaoWaha';
 import { EM_CURSO, useLigacoesWahaStore } from 'dashboard/stores/ligacoesWaha';
 import CartaoDaLigacao from './CartaoDaLigacao.vue';
-import { ESTADOS, RASCUNHO_DE_PERDIDA } from './estados';
+import { AINDA_TOCANDO, ESTADOS, RASCUNHO_DE_PERDIDA } from './estados';
 
 const TOQUE = '/audio/dashboard/ringtone.mp3';
 // Por quanto tempo tenta voltar para a ligação (o motor encerra com 30 s sem o atendente).
@@ -36,6 +36,8 @@ const MARCA_DA_LIGACAO = 'c2y:ligacao-waha';
 // Os avisos de que outra pessoa ou o celular atendeu somem sozinhos.
 const SOME_EM_MS = 8000;
 const SOMEM_SOZINHOS = [ESTADOS.NO_CELULAR, ESTADOS.POR_COLEGA];
+// O motor desiste do toque em 3 min. Se o aviso do fim não chegar, o cartão vira "Ligação perdida" sozinho.
+const LIMITE_DO_TOQUE_MS = 3 * 60 * 1000;
 
 const ligacoes = useLigacoesWahaStore();
 const { t } = useI18n();
@@ -124,10 +126,29 @@ watch(
 );
 
 const temporizadores = new Map();
+const limitesDoToque = new Map();
+const limitarOToque = ligacao => {
+  if (!AINDA_TOCANDO.includes(ligacao.estado)) return;
+  if (limitesDoToque.has(ligacao.id)) return;
+  const falta = LIMITE_DO_TOQUE_MS - (Date.now() - ligacao.chegouEm);
+  limitesDoToque.set(
+    ligacao.id,
+    setTimeout(
+      () => {
+        limitesDoToque.delete(ligacao.id);
+        const ainda = ligacoes.ligacoes.find(l => l.id === ligacao.id);
+        if (ainda && AINDA_TOCANDO.includes(ainda.estado))
+          ligacoes.terminou({ id: ligacao.id, end_reason: 'ringing_timeout' });
+      },
+      Math.max(0, falta)
+    )
+  );
+};
 watch(
   () => ligacoes.ligacoes.map(l => `${l.id}:${l.estado}`).join(','),
   () => {
     ligacoes.ligacoes.forEach(ligacao => {
+      limitarOToque(ligacao);
       if (!SOMEM_SOZINHOS.includes(ligacao.estado)) return;
       if (temporizadores.has(ligacao.id)) return;
       temporizadores.set(
@@ -160,6 +181,8 @@ const estadoDoErroDaApi = (erro, ligacao) => {
     return ESTADOS.POR_COLEGA;
   }
   if (erro?.response?.status === 409) return ESTADOS.JA_TERMINOU;
+  // O motor não respondeu a tempo: não dá para saber se conectou. "Tentar de novo" pergunta ao motor de novo.
+  if (corpo.error === 'unknown_state') return ESTADOS.INCERTO;
   return ESTADOS.NAO_DEU;
 };
 
@@ -361,6 +384,7 @@ onMounted(async () => {
 onBeforeUnmount(() => {
   clearInterval(relogio);
   temporizadores.forEach(clearTimeout);
+  limitesDoToque.forEach(clearTimeout);
   toque?.pause();
 });
 

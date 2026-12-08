@@ -1,14 +1,17 @@
 # Ligações de voz da caixa WAHA atendidas pelo painel (#3502): atender, recusar, desligar, senha nova do áudio, a
 # ligação em curso de quem recarregou a página, e a chave da caixa (aba Ligações). Mesmos códigos do
-# WhatsappCallsController: 409 para "já atendida" e "já terminou", 422 para o motor que não aceitou.
+# WhatsappCallsController: 409 para "já atendida" e "já terminou", 422 para o motor que não aceitou (e, com
+# `unknown_state`, para o motor que não respondeu a tempo nem disse depois se atendeu).
 class Api::V1::Accounts::WahaCallsController < Api::V1::Accounts::BaseController
   before_action :exigir_a_flag
   before_action :set_call, only: %i[accept reject terminate audio_token]
   before_action :set_inbox, only: %i[chave mudar_chave]
+  before_action :exigir_quem_gerencia_a_caixa, only: :mudar_chave
 
   rescue_from Voice::CallErrors::NotRinging, Voice::CallErrors::CallFailed, with: :render_call_error
   rescue_from Voice::CallErrors::AlreadyAccepted, with: :render_already_accepted
   rescue_from Voice::CallErrors::CallAlreadyEnded, with: :render_ended
+  rescue_from Waha::Ligacoes::Atendimento::EstadoIncerto, with: :render_unknown_state
 
   def accept
     render json: { audio_url: atendimento.atender, call: Waha::Ligacoes::Dados.de(@call) }
@@ -36,13 +39,15 @@ class Api::V1::Accounts::WahaCallsController < Api::V1::Accounts::BaseController
     render json: Waha::Ligacoes::Dados.de(call)
   end
 
+  # Quem vê a caixa lê a chave; só quem gerencia as caixas muda (`pode_mudar`). `motivo` diz por que ainda não dá.
   def chave
-    render json: { disponivel: chave_da_caixa.disponivel?, ligada: chave_da_caixa.ligada? }
+    render json: { disponivel: chave_da_caixa.disponivel?, motivo: chave_da_caixa.motivo, ligada: chave_da_caixa.ligada?,
+                   pode_mudar: policy(@inbox).update? }
   end
 
   def mudar_chave
     chave_da_caixa.mudar!(ActiveModel::Type::Boolean.new.cast(params[:ligada]) == true)
-    render json: { disponivel: true, ligada: chave_da_caixa.ligada? }
+    render json: { disponivel: true, motivo: nil, ligada: chave_da_caixa.ligada?, pode_mudar: true }
   rescue Waha::Ligacoes::Chave::Recusada => e
     Rails.logger.warn("[waha calls] chave da caixa #{@inbox.id} recusada: #{e.message}")
     render json: { error: 'not_changed' }, status: :unprocessable_entity
@@ -70,6 +75,10 @@ class Api::V1::Accounts::WahaCallsController < Api::V1::Accounts::BaseController
 
   def set_inbox
     @inbox = Current.account.inboxes.find(params[:inbox_id])
+    authorize @inbox, :show?
+  end
+
+  def exigir_quem_gerencia_a_caixa
     authorize @inbox, :update?
   end
 
@@ -77,8 +86,15 @@ class Api::V1::Accounts::WahaCallsController < Api::V1::Accounts::BaseController
     render_could_not_create_error(error.message)
   end
 
+  # Quem atendeu, ou quem está atendendo agora (o motor ainda não respondeu).
   def render_already_accepted
-    render json: { error: 'already_accepted', accepted_by_agent_name: @call.reload.accepted_by_agent&.available_name }, status: :conflict
+    @call.reload
+    nome = @call.accepted_by_agent&.available_name || @call.meta.to_h.dig(Waha::Ligacoes::Atendimento::RESERVA, 'nome')
+    render json: { error: 'already_accepted', accepted_by_agent_name: nome }, status: :conflict
+  end
+
+  def render_unknown_state
+    render json: { error: 'unknown_state' }, status: :unprocessable_entity
   end
 
   def render_ended

@@ -33,6 +33,8 @@ export const daLigacao = data => ({
     avatar: data.caller?.avatar || '',
   },
   estado: ESTADOS.TOCANDO,
+  // Quando o toque chegou aqui (ms), para o limite do toque.
+  chegouEm: Date.now(),
   // Quando a conversa começou (ms), para o relógio do cartão.
   inicio: null,
   duracaoFinal: null,

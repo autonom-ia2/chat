@@ -78,6 +78,20 @@ describe('ligações da caixa WAHA no painel (#3502)', () => {
     expect(ligacoes.ligacoes[0].estado).toBe(estado);
   });
 
+  it('o toque passou do limite sem aviso do fim (ou o atender ficou incerto): vira "Ligação perdida"', () => {
+    ligacoes.tocou(toque(1));
+    ligacoes.tocou(toque(2));
+    ligacoes.mudar(2, { estado: ESTADOS.INCERTO });
+
+    ligacoes.terminou({ id: 1, end_reason: 'ringing_timeout' });
+    ligacoes.terminou({ id: 2, end_reason: 'ringing_timeout' });
+
+    expect(ligacoes.ligacoes.map(l => l.estado)).toEqual([
+      ESTADOS.PERDIDA,
+      ESTADOS.PERDIDA,
+    ]);
+  });
+
   it('recusada (aqui ou no celular): o cartão some', () => {
     ligacoes.tocou(toque(1));
     ligacoes.terminou({ id: 1, end_reason: 'rejected_elsewhere' });

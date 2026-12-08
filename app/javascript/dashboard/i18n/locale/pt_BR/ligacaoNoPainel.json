@@ -42,6 +42,8 @@
       "CELULAR_CONTINUA": "O celular da empresa continua tocando. Se preferir, atenda por lá.",
       "NAO_DEU_TITULO": "Atenda esta no celular da empresa",
       "NAO_DEU_TEXTO": "Não deu para atender pelo painel agora. O celular ainda está tocando: atenda por lá, ou tente de novo aqui.",
+      "INCERTO_TITULO": "Não deu para confirmar a ligação",
+      "INCERTO_TEXTO": "O WhatsApp demorou para responder, e não sabemos se a ligação conectou aqui. Toque em Tentar de novo. Se o celular da empresa ainda estiver tocando, você também pode atender por lá.",
       "RECONECTANDO_TITULO": "A internet oscilou",
       "RECONECTANDO_TEXTO": "Estamos voltando para a ligação. O cliente continua na linha.",
       "ENCERRADA_TITULO": "Ligação encerrada",
@@ -84,7 +86,13 @@
       "DICA_PAINEL": "Deixe o painel aberto no computador: a ligação toca na aba aberta.",
       "DICA_FONE": "Use um fone com microfone. Na primeira ligação, o navegador pede para usar o microfone: toque em Permitir.",
       "DICA_VIDEO": "Ligação de vídeo e de grupo continua tocando só no celular.",
-      "DICA_APARELHOS": "Se a ligação não tocar aqui, ela toca no celular da empresa."
+      "DICA_APARELHOS": "Se a ligação não tocar aqui, ela toca no celular da empresa.",
+      "SO_LEITURA": "Só quem gerencia as caixas muda esta chave: o administrador, ou uma função com Caixas de entrada em Editar.",
+      "LEITURA_ERRO": "Não deu para ver agora se as ligações estão ativas nesta caixa. Toque em Tentar de novo.",
+      "PENDENTE_TITULO": "As ligações ainda não estão prontas nesta caixa",
+      "MOTIVO_CONTA_SEM_MOTOR_PROPRIO": "Falta a plataforma ativar o WhatsApp completo nesta conta. Quem resolve é a equipe da plataforma: fale com a gente em Ajuda.",
+      "MOTIVO_MOTOR_SEM_LIGACOES": "O servidor do WhatsApp desta caixa ainda não atende ligações. Quem resolve é a equipe da plataforma: fale com a gente em Ajuda. Se a equipe acabou de ativar, espere 5 minutos e abra esta aba de novo.",
+      "ENQUANTO_ISSO": "Enquanto isso, as ligações tocam no celular da empresa, como antes."
     }
   }
 }
