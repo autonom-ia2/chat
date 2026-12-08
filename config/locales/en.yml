@@ -829,7 +829,7 @@ en:
         criado_sem_passo: 'Step %{passo}: %{caminho} must point to a step of this run that creates the record that fits here ("Create card", or an action that creates a contact).'
         criado_depois: 'Step %{passo}: %{caminho} points to a step that never runs before this one. Move the step that creates the record above it.'
         valor_de_venda: 'Step %{passo}: only people who see sales values can read %{caminho}. Ask for the permission or remove this value.'
-        anuncio_de_origem: 'Only people who can see Meta Ads can use the condition “The ad the customer came from”. Remove that condition to save, or ask whoever manages the account to give you access to Meta Ads.'
+        anuncio_de_origem: 'Only people who can see Meta Ads can use the condition “The last ad the customer clicked”. Remove that condition to save, or ask whoever manages the account to give you access to Meta Ads.'
         anuncio_sem_valor: 'A condition is missing its ad. Pick one from the list; if nobody has come in through an ad yet, use “is any ad”.'
         campo_protegido: 'Step %{passo}: only people who see sales values can change the card value (%{campo}). Ask for the permission or remove this field.'
         agenda_so_na_instalacao: 'Step %{passo}: the booking page (%{caminho}) is chosen when the automation is set up in the account.'

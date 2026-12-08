@@ -5,7 +5,7 @@ import LivreAvisoSemAcesso from '../components/LivreAvisoSemAcesso.vue';
 import { comAnuncios } from '../catalogo';
 import { fraseDaCondicao, operadoresDoValor } from '../frases';
 
-// #3474 — o anúncio de origem se escolhe entre os anúncios que a conta já
+// #3474 — o último anúncio clicado se escolhe entre os anúncios que a conta já
 // recebeu, nunca se escreve; o aviso diz o que escolher quando o valor salvo
 // não existe.
 vi.mock('vue-i18n', () => ({
@@ -103,7 +103,7 @@ describe('comAnuncios', () => {
   });
 });
 
-describe('LivreCondicao com o anúncio de origem', () => {
+describe('LivreCondicao com o último anúncio clicado', () => {
   const campoDeValor = wrapper =>
     wrapper.findComponent('[data-valor-condicao]');
 

@@ -44,7 +44,7 @@ class Autonomia::Automacao::Valores
     'card.tem_reuniao_marcada' => ->(card) { ::Autonomia::Automacao::ValoresDaReuniao.marcada_no_card?(card) },
     # G29 (#2702): de onde o card veio (OrigemDoCard) e o nome do anúncio do formulário (Crm::MetaAds::LeadForms::Importer).
     'card.origem' => ->(card) { ::Autonomia::Automacao::OrigemDoCard.de(card.source) },
-    # #3474: o anúncio de origem (Valores::Anuncio): o do formulário e, sem ele, o do último clique de anúncio do card.
+    # #3474: o último anúncio que o cliente clicou (Valores::Anuncio): o mais recente entre o formulário e os cliques do card.
     'card.anuncio' => ->(card) { ::Autonomia::Automacao::Valores::Anuncio.do_card(card) },
     # G12: a reunião da atividade que disparou o gatilho de reunião (Contexto#reuniao). O início sai no fuso da reunião,
     # o mesmo do convite que o cliente recebeu.
@@ -158,7 +158,8 @@ class Autonomia::Automacao::Valores
   # a chave (`CHAVE`) que o catálogo manda ao editor, para ele não oferecer o valor a quem não pode ler.
   PROTEGIDOS = {
     'card.valor' => ::Crm::ValorDeVenda,
-    # #3474: o anúncio de origem, como no resto do CRM, só para quem o vê (Crm::AnuncioDeOrigem, `meta_ads_view`).
+    # #3474: o último anúncio clicado, como o anúncio de origem no resto do CRM, só para quem o vê (Crm::AnuncioDeOrigem,
+    # `meta_ads_view`).
     'card.anuncio' => ::Crm::AnuncioDeOrigem
   }.freeze
 

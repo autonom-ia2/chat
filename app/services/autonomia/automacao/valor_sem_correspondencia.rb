@@ -1,5 +1,5 @@
-# O filtro de texto cujo valor não é nenhum dos valores que a conta tem (#3474): "o anúncio de origem contém auto" numa conta
-# sem anúncio com esse pedaço, ou uma etiqueta que a conta não tem. A automação fica ligada e nunca casa, e a equipe só
+# O filtro de texto cujo valor não é nenhum dos valores que a conta tem (#3474): "o último anúncio clicado contém auto"
+# numa conta sem anúncio com esse pedaço, ou uma etiqueta que a conta não tem. A automação fica ligada e nunca casa, e a equipe só
 # descobre pelo cliente (a mesma classe do #3471). Devolve os filtros assim, para o editor avisar o que escolher. Não recusa:
 # o nome pode aparecer depois (o primeiro cliente de um anúncio novo, uma etiqueta que outra automação cria).
 #
@@ -7,7 +7,7 @@
 # "diferente" e "não contém" o filtro casa sempre, e mandar trocar o valor ("a conversa NÃO tem a etiqueta spam", sem a
 # etiqueta ainda) seria um aviso falso.
 #
-# Só os valores que a conta lista de verdade: o anúncio de origem (NomesDeAnuncio) e as etiquetas da conversa e do contato.
+# Só os valores que a conta lista de verdade: o último anúncio clicado (NomesDeAnuncio) e as etiquetas da conversa e do contato.
 # O nome da campanha (`mensagem.campanha`) fica de fora: a campanha que a própria automação dispara só nasce no disparo.
 # O anúncio só entra para quem pode vê-lo (Crm::AnuncioDeOrigem); sem a permissão, não há nome a sugerir.
 module Autonomia::Automacao::ValorSemCorrespondencia

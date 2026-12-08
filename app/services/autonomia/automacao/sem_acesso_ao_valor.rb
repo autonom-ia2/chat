@@ -1,5 +1,5 @@
 # O aviso do editor para a automação ligada por quem não pode ler um valor protegido que uma condição usa (#3477): o
-# anúncio de origem (`meta_ads_view`) ou o valor de venda (`sales_value_view`). Nesse caso a condição dá "não" em
+# último anúncio clicado (`meta_ads_view`) ou o valor de venda (`sales_value_view`). Nesse caso a condição dá "não" em
 # qualquer operador (Condicao), e o "Só se" do gatilho nem deixa a automação começar, sem deixar nada no histórico. Quem
 # abre o editor precisa saber antes do cliente: o conserto é alguém com a permissão ligar a automação de novo.
 #

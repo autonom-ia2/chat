@@ -1,6 +1,6 @@
-# Os nomes de anúncio que a conta já recebeu (#3474), para o editor oferecer a escolha do filtro "O anúncio de origem"
-# (`card.anuncio`) e para o salvar avisar quando o valor escrito não é nenhum deles. São os nomes dos toques de anúncio
-# das conversas da conta (`ad_name`, gravado por Crm::MetaAds::TouchEnricher) e os dos formulários de anúncio dos cards
+# Os nomes de anúncio que a conta já recebeu (#3474), para o editor oferecer a escolha do filtro "O último anúncio que o
+# cliente clicou" (`card.anuncio`) e para o salvar avisar quando o valor escrito não é nenhum deles. São os nomes dos
+# toques de anúncio das conversas da conta (`ad_name`, gravado por Crm::MetaAds::TouchEnricher) e os dos formulários de anúncio dos cards
 # (`meta_lead_form.ad_name`). Toque que não é anúncio fica de fora, como em Valores::Anuncio.
 #
 # Quem não pode ver o anúncio de origem (Crm::AnuncioDeOrigem) não recebe nome nenhum.

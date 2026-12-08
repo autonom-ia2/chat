@@ -1,14 +1,22 @@
-# #3474 — filtro de anúncio de origem, "contém" em texto e aviso de valor sem correspondência
+# #3474 — filtro "O último anúncio que o cliente clicou", "contém" em texto e aviso de valor sem correspondência
 
 Base: branch do #3471 / PR #3473 (aviso numérico), porque o aviso novo usa o mesmo lugar da tela.
 
 ## Decisões
 
-- `card.anuncio` devolve o `ad_name` do formulário do anúncio e, sem formulário (clique para o WhatsApp), o do último
-  toque de anúncio do card (`Valores::Anuncio`). Passa a ser valor protegido por `Crm::AnuncioDeOrigem` (`meta_ads_view`).
+- `card.anuncio` devolve o `ad_name` do **último anúncio que o cliente clicou** (decisão do Rodrigo, 08/12/2026: "O
+  último clicado"): o mais recente entre o formulário de anúncio (`captured_at`) e os cliques de anúncio das conversas do
+  card (`touched_at`). O formulário não vence só por existir; sem data conta como o mais antigo (como o toque legado) e,
+  empatando, vale o formulário (`Valores::Anuncio`). O filtro se chama "O último anúncio que o cliente clicou" na tela, no
+  catálogo e nos textos. Continua valor protegido por `Crm::AnuncioDeOrigem` (`meta_ads_view`).
+- Valor protegido que quem ligou não pode ler falha fechado: a condição dá "não" em qualquer operador e o histórico do
+  "se" diz o porquê, só quando a leitura bloqueada decidiu o "não". Para `card.valor` (valor de venda) isso muda o
+  significado de "vazio", "diferente" e "não contém" para quem ligou sem `sales_value_view`. O editor avisa quando a
+  automação ligada usa um valor que quem ligou não lê (`SemAcessoAoValor`), porque o "Só se" do gatilho não gera execução
+  e não deixa histórico.
 - O catálogo oferece os nomes reais da conta (`NomesDeAnuncio`, no mesmo GET `automacoes/passos`, para não criar rota
   GET nova). "É" e "não é" escolhem da lista; "contém" e "não contém" escrevem o pedaço, e o aviso diz quando nenhum
-  anúncio da conta o tem. Lista guardada por 5 minutos por conta.
+  anúncio da conta o tem. Lista guardada por 15 minutos por conta, das conversas com atividade e cards dos últimos 180 dias, renovada a cada abertura do editor.
 - `Condicao::OPERACOES['contem']` comparava o texto inteiro. Agora, em texto, acha o pedaço sem diferenciar maiúscula
   e acento. Em lista (etiquetas) continua comparando o item inteiro.
 - Aviso ao salvar (`ValorSemCorrespondencia`): não recusa, só informa (o anúncio pode aparecer depois).
