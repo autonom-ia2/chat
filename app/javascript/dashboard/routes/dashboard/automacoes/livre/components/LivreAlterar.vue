@@ -145,11 +145,19 @@ const acaoSemCampos = computed(
     !escolhasDoCaminho.value.length
 );
 
-const titulo = computed(() =>
-  alvo.value
-    ? t(`AUTOMACAO_LIVRE.ALTERAR_PAINEL.${alvo.value.tipo.toUpperCase()}`)
-    : ''
+// #3482: a condição de dentro de um grupo (nova ou não) tem o título dela.
+const noGrupo = computed(
+  () =>
+    alvo.value?.tipo === 'condicao' &&
+    (alvo.value.grupo || alvo.value.caminho?.length === 2)
 );
+const titulo = computed(() => {
+  if (!alvo.value) return '';
+  let chave = alvo.value.tipo.toUpperCase();
+  if (noGrupo.value) chave = 'CONDICAO_NO_GRUPO';
+  if (alvo.value.grupo) chave = 'CONDICAO_NOVO_GRUPO';
+  return t(`AUTOMACAO_LIVRE.ALTERAR_PAINEL.${chave}`);
+});
 
 const frase = computed(() => {
   if (!alvo.value || !rascunho.value) return '';
@@ -259,7 +267,10 @@ const tirar = () => {
 const podeTirar = computed(
   () =>
     (alvo.value?.tipo === 'passo' && !alvo.value.novo) ||
-    (alvo.value?.tipo === 'condicao' && alvo.value.indice >= 0)
+    (alvo.value?.tipo === 'condicao' &&
+      (alvo.value.caminho
+        ? !alvo.value.caminho.includes(-1)
+        : alvo.value.indice >= 0))
 );
 // O que o esquema recusaria não chega a "Salvar": a condição sem o que olhar, a
 // duração sem número, o alvo a escolher e o campo obrigatório vazios. O
@@ -480,6 +491,23 @@ defineExpose({ abrir, fechar });
             condicao: fraseDaCondicao(filtro, catalogo, t),
           })
         }}
+      </p>
+
+      <p
+        v-if="alvo.grupo && alvo.tipo === 'condicao'"
+        data-primeira-do-grupo
+        class="mb-0 text-sm text-n-slate-11"
+      >
+        {{ $t('AUTOMACAO_LIVRE.E_OU.GRUPO_PRIMEIRA') }}
+      </p>
+
+      <p
+        v-if="alvo.ultimaDoGrupo"
+        data-ultima-do-grupo
+        role="status"
+        class="px-4 py-3 mb-0 text-sm rounded-xl bg-n-amber-3 text-n-amber-12"
+      >
+        {{ $t('AUTOMACAO_LIVRE.E_OU.ULTIMA_DO_GRUPO') }}
       </p>
 
       <LivreCondicao

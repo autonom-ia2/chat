@@ -801,4 +801,109 @@ describe('LivreEditorPage', () => {
     flags.delete('automacao_gatilhos');
     catalogo.value = antes;
   });
+  // #3482: o "Só se" com "e" e "ou": o topo, o grupo e o que o painel abre.
+  describe('o "Só se" com grupos', () => {
+    const A = { campo: { $valor: 'conversa.status' }, op: 'vazio' };
+    const B = { campo: { $valor: 'conversa.status' }, op: 'preenchido' };
+    const C = { campo: { $valor: 'contato.nome' }, op: 'vazio' };
+    const comFiltros = filtros =>
+      salva({
+        versao: {
+          id: 11,
+          numero: 2,
+          receita: {
+            gatilho: { tipo: 'conversa.criada', filtros },
+            passos: [],
+          },
+        },
+      });
+    const montarComFiltros = async filtros => {
+      AutomacoesAPI.show.mockResolvedValue({ data: comFiltros(filtros) });
+      const wrapper = montar();
+      await flushPromises();
+      return wrapper;
+    };
+    const filtrosNaTela = wrapper =>
+      wrapper.findComponent(LivreConfira).props('receita').gatilho.filtros;
+
+    it('abre a linha de dentro do grupo com o caminho dela', async () => {
+      const wrapper = await montarComFiltros([A, { alguma: [B, C] }]);
+      wrapper.findComponent(LivreConfira).vm.$emit('alterar', 'condicao@1.0');
+      await flushPromises();
+
+      expect(abertos.at(-1)).toMatchObject({
+        tipo: 'condicao',
+        caminho: [1, 0],
+        valor: B,
+        ultimaDoGrupo: false,
+      });
+    });
+
+    it('a primeira condição de um grupo novo põe o grupo, com a escolha contrária à do topo', async () => {
+      const wrapper = await montarComFiltros([A]);
+      wrapper.findComponent(LivreConfira).vm.$emit('alterar', 'condicao@grupo');
+      await flushPromises();
+      expect(abertos.at(-1)).toMatchObject({ grupo: true, valor: null });
+
+      wrapper
+        .findComponent(AlterarFalso)
+        .vm.$emit('salvar', { ...abertos.at(-1), valor: B });
+      await flushPromises();
+
+      expect(filtrosNaTela(wrapper)).toEqual([A, { alguma: [B] }]);
+    });
+
+    it('soma uma linha a um grupo que existe', async () => {
+      const wrapper = await montarComFiltros([A, { alguma: [B] }]);
+      wrapper
+        .findComponent(LivreConfira)
+        .vm.$emit('alterar', 'condicao@1.novo');
+      await flushPromises();
+      wrapper
+        .findComponent(AlterarFalso)
+        .vm.$emit('salvar', { ...abertos.at(-1), valor: C });
+      await flushPromises();
+
+      expect(filtrosNaTela(wrapper)).toEqual([A, { alguma: [B, C] }]);
+    });
+
+    it('a escolha do topo vale na hora, sem abrir painel', async () => {
+      const wrapper = await montarComFiltros([A, B]);
+      wrapper
+        .findComponent(LivreConfira)
+        .vm.$emit('modo', { onde: 'topo', modo: 'alguma' });
+      await flushPromises();
+
+      expect(filtrosNaTela(wrapper)).toEqual([{ alguma: [A, B] }]);
+      expect(abertos).toHaveLength(0);
+    });
+
+    it('tirar a última linha do grupo tira o grupo, e avisa antes', async () => {
+      const wrapper = await montarComFiltros([A, { alguma: [B] }]);
+      wrapper.findComponent(LivreConfira).vm.$emit('alterar', 'condicao@1.0');
+      await flushPromises();
+      expect(abertos.at(-1).ultimaDoGrupo).toBe(true);
+
+      wrapper.findComponent(AlterarFalso).vm.$emit('tirar', abertos.at(-1));
+      await flushPromises();
+
+      expect(filtrosNaTela(wrapper)).toEqual([A]);
+    });
+
+    it('tirar o grupo inteiro deixa as outras linhas', async () => {
+      const wrapper = await montarComFiltros([A, { alguma: [B, C] }]);
+      wrapper.findComponent(LivreConfira).vm.$emit('tirarGrupo', 1);
+      await flushPromises();
+
+      expect(filtrosNaTela(wrapper)).toEqual([A]);
+    });
+
+    it('chave que não existe não abre painel', async () => {
+      const wrapper = await montarComFiltros([A]);
+      wrapper.findComponent(LivreConfira).vm.$emit('alterar', 'condicao@7.0');
+      await flushPromises();
+
+      expect(abertos).toHaveLength(0);
+    });
+  });
 });

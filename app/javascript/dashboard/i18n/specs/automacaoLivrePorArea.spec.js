@@ -38,6 +38,7 @@ const BLOCOS_POR_ARQUIVO = {
     'RAMOS',
     'SELETOR',
     'ALTERAR_PAINEL',
+    'E_OU',
     'LIGAR',
     'CRIADO',
     'SEM_HORARIO',

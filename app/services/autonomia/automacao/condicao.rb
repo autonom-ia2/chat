@@ -76,6 +76,16 @@ class Autonomia::Automacao::Condicao
     @sem_bloqueio = sem_bloqueio
   end
 
+  # O ensaio (#3482) mostra qual condição passou, também dentro do grupo: a mesma forma da condição, com `passou` em cada
+  # nó e as `filhas` nos grupos. Lê tudo (não para na primeira), para dizer de cada uma.
+  def detalhe
+    grupo = %w[todas alguma].find { |tipo| @condicao.key?(tipo) }
+    return { passou: verdadeira? } unless grupo
+
+    filhas = @condicao[grupo].map { |filha| self.class.new(filha, @valores).detalhe }
+    { passou: grupo == 'todas' ? filhas.all? { |filha| filha[:passou] } : filhas.any? { |filha| filha[:passou] }, filhas: filhas }
+  end
+
   def verdadeira?
     return @condicao['todas'].all? { |filha| filha_de(filha).verdadeira? } if @condicao.key?('todas')
     return @condicao['alguma'].any? { |filha| filha_de(filha).verdadeira? } if @condicao.key?('alguma')
