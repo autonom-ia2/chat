@@ -187,14 +187,14 @@ RSpec.describe 'Automação livre: valor da venda com sales_value_view (#2597)',
       expect(conversa.messages.outgoing.last.content).to include('2500')
     end
 
-    it 'quem ligou perdeu a chave: a condição vê vazio e a mensagem pula, sem escrever nem mandar o valor' do
+    it 'quem ligou perdeu a chave: a condição dá não e o histórico diz por quê; a mensagem pula, sem escrever nem mandar o valor' do
       definicao = automacao_ligada(account, dono, [caro, mensagem_passo('m1', 'Valor: ', valor)], gatilho: gatilho)
       tirar_a_chave
 
       execucao = rodar(definicao)
 
       expect(conversa.reload.priority).to eq('low')
-      expect(registros(execucao)).to eq([['s1', 'ok', nil], ['a2', 'ok', nil], %w[m1 pulado faltou_valor]])
+      expect(registros(execucao)).to eq([%w[s1 ok sem_ver_valor_de_venda], ['a2', 'ok', nil], %w[m1 pulado faltou_valor]])
       expect(conversa.messages.where('content LIKE ? OR content LIKE ?', '%2500%', 'Valor:%')).to be_empty
     end
 
