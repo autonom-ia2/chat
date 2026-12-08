@@ -53,7 +53,7 @@ class Autonomia::Agents::Tools::Evento
     'falta_dado' => 'a consulta não foi aberta porque falta um dado que a pessoa precisa dar.',
     'ramo_desconhecido' => 'a consulta não foi aberta porque o tipo de seguro pedido não é feito por aqui.',
     'concluida' => 'a consulta terminou, e o resultado acabou de ser enviado nesta conversa.',
-    'valores_guardados' => 'a consulta terminou com resultado, mas o arquivo não pôde ser enviado; o resultado está guardado.',
+    'valores_guardados' => 'a consulta terminou com resultado, que está guardado; o arquivo ainda não foi enviado à pessoa.',
     'falhou' => 'a consulta não pôde ser concluída, e nada chegou à pessoa.',
     'incerta' => 'não foi possível confirmar se a consulta chegou a ser feita, e nada chegou à pessoa.',
     'encerrada_por_prazo' => 'a consulta terminou, e o resultado já foi enviado nesta conversa.',

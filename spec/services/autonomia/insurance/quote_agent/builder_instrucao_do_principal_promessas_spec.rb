@@ -774,13 +774,13 @@ RSpec.describe Autonomia::Insurance::QuoteAgent::Builder do
     # Rodrigo, 08/12/2026): com a nova tentativa agendada, o PDF é o principal, e os preços só vão se a pessoa pedir. O
     # aviso do sistema e o manual dizem o mesmo; se divergissem, a regra mais perto da ação venceria.
     it 'sem o comparativo, promete o arquivo quando ele vem e manda os valores quando não vem, e o aviso diz o mesmo' do
-      expect(secao).to include('o comparativo em PDF é o principal', 'manda o arquivo em seguida',
+      expect(secao).to include('o comparativo em PDF é o principal', 'É a única promessa para depois que você faz',
                                'peça ao especialista os valores agora')
       expect(secao).not_to include('ela pode pedir aqui')
       eventos = Autonomia::Agents::Tools::Native::InsuranceQuote::Eventos
       expect(eventos::FATOS['valores_guardados']).to include('Consulte agora o especialista', 'mande à pessoa nesta resposta')
       expect(eventos::FATOS['valores_guardados']).not_to include('pode pedi-los')
-      expect(eventos::ARQUIVO_A_CAMINHO).to include('manda em seguida o arquivo', 'Não mande preços nesta resposta')
+      expect(eventos::ARQUIVO_A_CAMINHO).to include('assim que ele ficar pronto', 'Não mande preços nesta resposta')
     end
 
     # 23/09/2026 (`2b8bf39d…` -> `cc80f26b…`): "Começou" sem verbo para copiar; o prazo com comparativo não oferece
@@ -803,10 +803,11 @@ RSpec.describe Autonomia::Insurance::QuoteAgent::Builder do
     # e a contagem de seguradoras com preço do aviso é a única exceção à regra do número que não veio de ferramenta.
     # Avaliação paga no mesmo dia (`b586b10a…` -> `83c3fe7a…`): o contexto é o que a pessoa contou no pedido, e não só deste
     # bem; no último aviso ela ignorava que o apê, outro bem, era o urgente.
-    # #3478, 08/12/2026 (`83c3fe7a…` -> `07796bf2…`): o PDF é o principal. Com o arquivo a caminho, a Lia promete o
-    # arquivo e só manda preços se a pessoa pedir; o arquivo que chega depois ou não sai segue o aviso.
+    # #3478, 08/12/2026 (`83c3fe7a…` -> `db446952…`): o PDF é o principal. Com o arquivo a caminho, a Lia promete o
+    # arquivo (a única promessa para depois, porque ele chega sozinho) e só manda preços se a pessoa pedir; o arquivo
+    # que chega depois ou não sai segue o aviso.
     it 'mudou? revise este bloco e assine aqui' do
-      expect(Digest::MD5.hexdigest(secao)).to eq('07796bf27e2aa2b0dda7ba253cfd2fac')
+      expect(Digest::MD5.hexdigest(secao)).to eq('db446952b4f9deb0a640c860f4311d9f')
     end
 
     it 'não traz frase de exemplo, travessão, valor em reais nem variável' do
