@@ -39,8 +39,6 @@ const BLOCOS_POR_ARQUIVO = {
     'SELETOR',
     'ALTERAR_PAINEL',
     'E_OU',
-    'SEM_HORARIO',
-    'SEM_CORRESPONDENCIA',
     'LIGAR',
     'CRIADO',
     'SEM_HORARIO',
