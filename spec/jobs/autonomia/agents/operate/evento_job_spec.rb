@@ -206,6 +206,32 @@ RSpec.describe Autonomia::Agents::Operate::EventoJob, type: :job do
     end
   end
 
+  # #3478: O AVISO DO PDF TARDIO É CORTESIA. A equipe já tem a nota de que o arquivo chegou: sem nota ao atendente e
+  # sem passar a conversa quando ele não sai.
+  describe 'o aviso do PDF tardio' do
+    it 'IA falhou de novo: so o log, sem nota nem handoff' do
+      lia_responde(nil)
+      conversation.update!(ai_assignee: agent_bot, status: :pending)
+      run = execucao
+
+      described_class.new.perform(run.id, 'comparativo_tardio', 0, 1)
+
+      expect(mensagens).to be_empty
+      expect(conversation.reload.status).to eq('pending')
+      expect(Autonomia::Agents::AgentEvent.handed_off.count).to eq(0)
+    end
+
+    it 'com humano na conversa, nem o modelo nem a nota' do
+      conversation.update!(assignee: create(:user, account: account, role: :agent))
+      run = execucao
+      allow(Autonomia::Agents::Answerer).to receive(:new).and_raise('o modelo nao devia ser chamado')
+
+      described_class.new.perform(run.id, 'comparativo_tardio')
+
+      expect(mensagens).to be_empty
+    end
+  end
+
   describe 'quem esta no comando' do
     let(:atendente) { create(:user, account: account, role: :agent) }
 

@@ -16,6 +16,9 @@
 # Conversa com humano no comando, ou agente que deixou de poder falar: o modelo não roda, só a nota privada.
 # Nunca frase pronta ao cliente.
 #
+# O AVISO DO PDF TARDIO (`Evento::TARDIO`) É CORTESIA: a equipe já tem a nota de que o arquivo chegou. Quando ele não
+# pode sair (humano no comando, silêncio, IA que falhou duas vezes) fica só no log, sem nota e sem passar a conversa.
+#
 # Execução MORTA (supersedida por um pedido novo, descartada, barrada pelo gate da conta) não aciona turno: o
 # cliente já está noutro pedido.
 class Autonomia::Agents::Operate::EventoJob < ApplicationJob
@@ -69,13 +72,13 @@ class Autonomia::Agents::Operate::EventoJob < ApplicationJob
 
   def falar(evento, conversation, passo)
     agent_inbox = vinculo(evento.run, conversation)
-    return aviso(evento).notar('inelegivel') if agent_inbox.nil?
+    return notar(evento, 'inelegivel') if agent_inbox.nil?
 
     resultado = ::Autonomia::Agents::Operate::ResponderAoEvento.new(conversation: conversation, agent_inbox: agent_inbox,
                                                                     evento: evento).perform
     return anotar(evento.run, evento.tipo, 'falou') if resultado.status == :replied
-    return aviso(evento).notar('inelegivel') if resultado.error == 'nao_elegivel'
-    return aviso(evento).notar('silencio') if resultado.error == 'sinal'
+    return notar(evento, 'inelegivel') if resultado.error == 'nao_elegivel'
+    return notar(evento, 'silencio') if resultado.error == 'sinal'
 
     tentar_de_novo_ou_escalar(evento, agent_inbox, passo, resultado.error)
   end
@@ -86,8 +89,17 @@ class Autonomia::Agents::Operate::EventoJob < ApplicationJob
       return reagendar(evento, passo.merge(tentativa: passo[:tentativa] + 1), ESPERA_DA_NOVA_TENTATIVA)
     end
 
+    return anotar(evento.run, evento.tipo, "desistiu causa=#{motivo.presence || '-'}") if evento.tardio?
+
     anotar(evento.run, evento.tipo, "escalado causa=#{motivo.presence || '-'}")
     aviso(evento).escalar(agent_inbox)
+  end
+
+  # A nota ao atendente de que a IA não falou. O aviso do PDF tardio fica só no log (ver o cabeçalho).
+  def notar(evento, motivo)
+    return anotar(evento.run, evento.tipo, motivo) if evento.tardio?
+
+    aviso(evento).notar(motivo)
   end
 
   # O vínculo que pode falar AGORA: o contrato inteiro do atendimento (sem responsável, agente ligado e ativo,
@@ -112,9 +124,10 @@ class Autonomia::Agents::Operate::EventoJob < ApplicationJob
   # #1430: O RESULTADO DA CONSULTA HTTP NÃO ATRAVESSA O TURNO DO CLIENTE. O turno que desistiu da consulta ainda está
   # postando o "estou consultando", ou a pessoa escreveu de novo e o agente está respondendo (`Operate::TurnoEmCurso`,
   # a marca que a própria flag da consulta liga, com ou sem `agente_so_informa`): o evento espera esse turno terminar,
-  # com o teto da dependência. Só nos eventos da consulta: a Lia segue como era.
+  # com o teto da dependência. Só nos eventos da consulta e no aviso do PDF tardio (#3478), que chega a qualquer hora;
+  # onde a marca não é ligada (conta sem essas flags), a espera não age, e o aviso conta só com a cadeia do turno.
   def turno_do_cliente_em_curso?(evento, conversation, adiamentos)
-    evento.consulta? && adiamentos < AsyncConfig::MAX_DEPENDENCY_DEFERRALS &&
+    (evento.consulta? || evento.tardio?) && adiamentos < AsyncConfig::MAX_DEPENDENCY_DEFERRALS &&
       ::Autonomia::Agents::Operate::TurnoEmCurso.em_curso?(conversation.id)
   end
 

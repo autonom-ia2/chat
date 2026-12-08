@@ -335,6 +335,34 @@ class Autonomia::Agents::Tools::Native::Base
     []
   end
 
+  # DEPOIS DO FECHO AINDA VALE TENTAR UMA ENTREGA? (#3478.) O encerramento pergunta isto para agendar o
+  # `EntregaTardiaJob`, e o job pergunta de novo a cada tentativa. Falso por padrão.
+  def reentrega_tardia?(_handle)
+    false
+  end
+
+  # As entregas de arquivo que esta tentativa tardia conseguiu gerar. Vazio por padrão.
+  def entregas_tardias(_handle)
+    []
+  end
+
+  # A entrega tardia desta execução já foi aceita? O retry do job que caiu depois do aceite ainda deve a fala e a
+  # nota. Falso por padrão.
+  def entrega_tardia_feita?(_handle)
+    false
+  end
+
+  # A entrega tardia chegou ao cliente como mensagem pública? Falso por padrão.
+  def entrega_tardia_publica?(_handle)
+    false
+  end
+
+  # O aviso à equipe sobre a entrega tardia: `:agendada` (no fecho, no lugar da nota do desfecho), `:chegou`,
+  # `:chegou_com_atendente` ou `:nao_saiu`. nil por padrão (sem nota).
+  def nota_da_entrega_tardia(_estado)
+    nil
+  end
+
   # O CLIENTE JÁ TEM RESULTADO DESTA EXECUÇÃO? (entrega 8.)
   #
   # `ToolRun#delivered_count` não responde isso: ele conta QUALQUER item aceito para publicação,

@@ -43,6 +43,16 @@ RSpec.describe Autonomia::Agents::Tools::Evento do
       expect(eventos_disparados(run)).to be_empty
     end
 
+    # #3478: o aviso do PDF tardio sai com a execução já encerrada, sem slot; os outros tipos seguem barrados.
+    it 'o comparativo tardio dispara na linha encerrada, sem slot, e os outros tipos nao' do
+      run.finish!('failed')
+
+      expect(described_class.disparar(run, 'concluida')).to be(false)
+      expect(described_class.disparar(run, 'comparativo_tardio')).to be(true)
+      expect(eventos_disparados(run)).to eq(['comparativo_tardio'])
+      expect(run.reload.handle).not_to have_key(described_class::FECHO_KEY)
+    end
+
     it 'leva os tokens de depois_de ao turno' do
       described_class.disparar(run, 'concluida', depois_de: ['t-1', nil, ''])
 

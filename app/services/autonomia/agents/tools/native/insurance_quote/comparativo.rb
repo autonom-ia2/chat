@@ -138,8 +138,14 @@ module Autonomia::Agents::Tools::Native::InsuranceQuote::Comparativo
     url = proposal.to_h['url'].presence
     url && entrega_do_comparativo(url)
   rescue StandardError => e
-    Rails.logger.warn("[autonomia][insurance] comparativo falhou account=#{account.id} #{e.class}")
+    Rails.logger.warn("[autonomia][insurance] comparativo falhou account=#{account.id} #{e.class}#{etiqueta_da_falha(e)}")
     nil
+  end
+
+  # A CATEGORIA E A PORTA DA FALHA DO PORTAL (#3478), para o log dizer se foi tempo, portal fora ou recusa. Só o
+  # rótulo nosso de lista fechada (`Connector::Error#etiqueta`), nunca a mensagem, que vem do portal.
+  def etiqueta_da_falha(erro)
+    erro.respond_to?(:etiqueta) ? " motivo=#{erro.etiqueta}" : ''
   end
 
   # O PORTAL LENTO GANHA OUTRA CHANCE (chat#585). Em 21 e 22/09/2026 duas cotações com 8 e 9 preços fecharam por
