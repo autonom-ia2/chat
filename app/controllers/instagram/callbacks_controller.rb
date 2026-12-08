@@ -39,7 +39,7 @@ class Instagram::CallbacksController < ApplicationController
     inbox, already_exists = find_or_create_inbox
 
     return redirect_to app_onboarding_inbox_setup_url(account_id: account_id) if return_to == 'onboarding'
-    return redirect_to Instagram::VoltaDaReautorizacao.new(@oauth_payload).caminho(canal_id: inbox.channel_id) if return_to == 'meta_ads'
+    return redirect_to meta_ads_return_path(inbox) if return_to == 'meta_ads'
 
     if already_exists
       redirect_to app_instagram_inbox_settings_url(account_id: account_id, inbox_id: inbox.id)
@@ -98,7 +98,7 @@ class Instagram::CallbacksController < ApplicationController
   # This ensures consistent error handling across different error scenarios
   # Frontend will handle the error page based on the error_type
   def redirect_to_error_page(error_info)
-    volta = @oauth_payload && Instagram::VoltaDaReautorizacao.new(@oauth_payload).caminho_da_falha
+    volta = @oauth_payload && volta_da_reautorizacao.caminho_da_falha
     return redirect_to volta if volta
 
     redirect_to app_new_instagram_inbox_url(
@@ -149,6 +149,7 @@ class Instagram::CallbacksController < ApplicationController
       unless channel && channel.instagram_id == instagram_id && user_details['user_id'].to_s == instagram_id
         raise Instagram::Testers::Error, 'invalid_selection'
       end
+
       recusar_login_unico!(channel)
 
       update_channel(channel, user_details)
@@ -160,7 +161,7 @@ class Instagram::CallbacksController < ApplicationController
   # #3492: a caixa pode ter ido para o login único dos Anúncios (#2406) depois do link gerado; o login do Instagram pelo
   # cuidado trocaria o login dela sem a pessoa saber.
   def recusar_login_unico!(channel)
-    return unless channel.facebook_login? && Instagram::VoltaDaReautorizacao.new(@oauth_payload).cuidado?
+    return unless channel.facebook_login? && volta_da_reautorizacao.cuidado?
 
     raise Instagram::Testers::Error, 'invalid_selection'
   end
@@ -210,6 +211,14 @@ class Instagram::CallbacksController < ApplicationController
 
   def return_to
     @oauth_payload['return_to']
+  end
+
+  def volta_da_reautorizacao
+    Instagram::VoltaDaReautorizacao.new(@oauth_payload)
+  end
+
+  def meta_ads_return_path(inbox)
+    volta_da_reautorizacao.caminho(canal_id: inbox.channel_id)
   end
 
   def oauth_code
