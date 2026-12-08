@@ -23,7 +23,7 @@ class Autonomia::Automacao::Receita::Condicoes
 
     caminho = condicao.dig('campo', '$valor')
     fechado = ::Autonomia::Automacao::Valores.fechado(caminho)
-    return texto_em_numero(condicao, caminho) unless fechado
+    return texto_em_numero(condicao, caminho) + anuncio_sem_valor(condicao, caminho) unless fechado
     return [texto(:operador_fora, passo: id, caminho: caminho, operadores: fechado['operadores'].join(', '))] unless
       fechado['operadores'].include?(condicao['op'])
     return [] if fechado['opcoes'].include?(condicao['valor'])
@@ -40,6 +40,15 @@ class Autonomia::Automacao::Receita::Condicoes
     return [] if ::Autonomia::Automacao::Condicao.numero(condicao['valor'])
 
     [texto(frase_do_numero(caminho, condicao['valor']), valor: condicao['valor'])]
+  end
+
+  # #3474: "o anúncio é (nada)" casa com quem não veio de anúncio, o contrário do que a pessoa pediu.
+  COMPARA_NOME = %w[igual diferente contem nao_contem].freeze
+
+  def anuncio_sem_valor(condicao, caminho)
+    return [] unless caminho == 'card.anuncio' && COMPARA_NOME.include?(condicao['op']) && condicao['valor'].blank?
+
+    [texto(:anuncio_sem_valor)]
   end
 
   # Sem termo técnico: a pessoa lê o filtro na tela, não o caminho. O vazio e o nome no id do contato têm frase própria.

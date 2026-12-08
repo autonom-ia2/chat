@@ -82,7 +82,7 @@
       "CONTATO_TEM_REUNIAO_MARCADA": "O contato tem reunião marcada (em qualquer card)",
       "CONTATO_SOLICITADOS_FALTANDO": "Quem ainda falta mandar documento (dos cards que este contato pediu)",
       "CARD_ORIGEM": "De onde o card veio",
-      "CARD_ANUNCIO": "Anúncio do formulário",
+      "CARD_ANUNCIO": "O último anúncio que o cliente clicou",
       "CARD_ATRIBUTOS": "Campo personalizado do card",
       "MENSAGEM_TIPO": "Tipo da mensagem",
       "MENSAGEM_PRIVADA": "Mensagem interna",
@@ -450,6 +450,20 @@
       "DEFINIR": "Definir o horário de {nome}",
       "PEDIR": "Peça a quem administra a conta para definir o horário da caixa {nome}."
     },
+    "SEM_CORRESPONDENCIA": {
+      "TITULO": "Uma condição desta automação não vai casar com ninguém | {n} condições desta automação não vão casar com ninguém",
+      "ANUNCIO": "Não existe anúncio “{valor}” nesta conta, então esta condição não pega ninguém. Mude a condição e escolha um destes: {opcoes}.",
+      "ANUNCIO_NENHUM": "Ainda não chegou ninguém por um anúncio com nome, então a condição por “{valor}” não pega ninguém. Quando o primeiro cliente chegar, o nome do anúncio aparece na lista da condição.",
+      "ETIQUETA": "A etiqueta “{valor}” não existe nesta conta, então esta condição não pega ninguém. Mude a condição e use uma etiqueta que existe: {opcoes}.",
+      "ETIQUETA_NENHUMA": "A conta ainda não tem nenhuma etiqueta, então o filtro por “{valor}” não pega ninguém. Crie a etiqueta em Configurações, em Etiquetas, e depois escolha o nome no filtro.",
+      "MAIS": "e mais {n}"
+    },
+    "SEM_ACESSO": {
+      "TITULO": "Quem ligou esta automação não pode ver um valor que ela usa",
+      "ANUNCIO_DE_ORIGEM": "Quem ligou não pode ver os Anúncios da Meta, então as condições pelo último anúncio clicado dão “não”.",
+      "VALOR_DE_VENDA": "Quem ligou não pode ver os valores de venda, então as condições pelo valor do card dão “não”.",
+      "O_QUE_FAZER": "Peça a quem tem a permissão para ligar esta automação de novo."
+    },
     "ALTERAR_PAINEL": {
       "PASSO": "Alterar o passo",
       "GATILHO": "Alterar quando começa",
@@ -559,7 +573,11 @@
         "OUTRO": "Pôr um dado em “{campo}”"
       },
       "SEM_CAIXA_DE_EMAIL": "A conta ainda não tem caixa de e-mail. Crie uma em Caixas de entrada para usar este passo.",
-      "CONTATO_DO_ALVO": "O contato desta automação"
+      "CONTATO_DO_ALVO": "O contato desta automação",
+      "SEM_ANUNCIOS": "Ainda não chegou ninguém por um anúncio com nome (os Anúncios da Meta precisam estar ligados). Quando o primeiro cliente chegar, o nome aparece aqui para você escolher. Até lá, troque “Como comparar” por “é qualquer anúncio”.",
+      "ANUNCIO_SEM_CLIENTE": "nenhum cliente chegou por este anúncio",
+      "ANUNCIO_NAO_VEIO": "não existe (não veio de anúncio)",
+      "ANUNCIO_QUALQUER": "é qualquer anúncio"
     },
     "LIGAR": {
       "BOTAO": "Ligar",

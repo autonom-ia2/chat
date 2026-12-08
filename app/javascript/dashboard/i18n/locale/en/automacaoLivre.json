@@ -82,7 +82,7 @@
       "CONTATO_TEM_REUNIAO_MARCADA": "The contact has a meeting scheduled (any card)",
       "CONTATO_SOLICITADOS_FALTANDO": "Who is still missing documents (from the cards this contact asked for)",
       "CARD_ORIGEM": "Where the card came from",
-      "CARD_ANUNCIO": "Ad of the form",
+      "CARD_ANUNCIO": "The last ad the customer clicked",
       "CARD_ATRIBUTOS": "Card custom field",
       "MENSAGEM_TIPO": "Message type",
       "MENSAGEM_PRIVADA": "Private message",
@@ -450,6 +450,20 @@
       "DEFINIR": "Set the hours for {nome}",
       "PEDIR": "Ask an account administrator to set the business hours for {nome}."
     },
+    "SEM_CORRESPONDENCIA": {
+      "TITULO": "One filter in this automation will match nobody | {n} filters in this automation will match nobody",
+      "ANUNCIO": "There is no ad “{valor}” in this account, so this filter matches nobody. Edit the filter and pick one of these: {opcoes}.",
+      "ANUNCIO_NENHUM": "Nobody has come in through a named ad yet, so the filter for “{valor}” matches nobody. When the first customer arrives, the ad name shows up in the filter list.",
+      "ETIQUETA": "The label “{valor}” does not exist in this account, so this filter matches nobody. Edit the filter and use a label that exists: {opcoes}.",
+      "ETIQUETA_NENHUMA": "The account has no labels yet, so the filter for “{valor}” matches nobody. Create the label in Settings, under Labels, then pick its name in the filter.",
+      "MAIS": "and {n} more"
+    },
+    "SEM_ACESSO": {
+      "TITULO": "Whoever turned this automation on cannot see a value it uses",
+      "ANUNCIO_DE_ORIGEM": "Whoever turned it on cannot see Meta Ads, so the conditions on the last ad clicked answer “no”.",
+      "VALOR_DE_VENDA": "Whoever turned it on cannot see sales values, so the conditions on the card value answer “no”.",
+      "O_QUE_FAZER": "Ask someone with the permission to turn this automation on again."
+    },
     "ALTERAR_PAINEL": {
       "PASSO": "Change the step",
       "GATILHO": "Change when it starts",
@@ -559,7 +573,11 @@
         "OUTRO": "Add a detail to “{campo}”"
       },
       "SEM_CAIXA_DE_EMAIL": "This account has no e-mail inbox yet. Create one in Inboxes to use this step.",
-      "CONTATO_DO_ALVO": "The contact of this automation"
+      "CONTATO_DO_ALVO": "The contact of this automation",
+      "SEM_ANUNCIOS": "Nobody has come in through a named ad yet (Meta Ads must be connected). When the first customer arrives, the name shows up here for you to pick. Until then, change “How to compare” to “is any ad”.",
+      "ANUNCIO_SEM_CLIENTE": "no customer has come in through this ad",
+      "ANUNCIO_NAO_VEIO": "does not exist (did not come from an ad)",
+      "ANUNCIO_QUALQUER": "is any ad"
     },
     "LIGAR": {
       "BOTAO": "Turn on",

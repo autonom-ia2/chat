@@ -99,11 +99,52 @@ const atual = computed(() => ({
   valor: props.modelValue?.valor ?? '',
 }));
 
-const opcoesDeValor = computed(() =>
-  (opcoesDoValor(atual.value.campo, props.catalogo) || []).map(item => ({
+// As opções do valor, ou null quando ele se escreve. #3474: o valor que a conta
+// lista (o último anúncio clicado) traz o nome pronto (`rotulo`); o que já estava
+// salvo e a conta não tem mais continua à vista, para a pessoa trocar.
+const valorDoCatalogo = computed(() =>
+  props.catalogo.valores?.find(item => item.caminho === atual.value.campo)
+);
+const escolhaDoValor = computed(() => {
+  const com = valorDoCatalogo.value?.escolhe_com;
+  // "Contém" procura um pedaço: esse se escreve, não se escolhe da lista.
+  if (com && !com.includes(atual.value.op)) return null;
+  return opcoesDoValor(atual.value.campo, props.catalogo);
+});
+const opcoesDeValor = computed(() => {
+  const lista = (escolhaDoValor.value || []).map(item => ({
     value: item.valor,
-    label: t(item.frase),
-  }))
+    label: item.rotulo ?? t(item.frase),
+  }));
+  const { valor } = atual.value;
+  if (
+    !escolhaDoValor.value ||
+    valor === '' ||
+    lista.some(item => item.value === valor)
+  )
+    return lista;
+  // O valor salvo que a conta não tem: à vista, dizendo que ninguém chegou por ele.
+  const ausente = valorDoCatalogo.value?.valor_ausente;
+  return [
+    ...lista,
+    {
+      value: valor,
+      label: String(valor),
+      ...(ausente && { hint: t(ausente) }),
+    },
+  ];
+});
+const semOpcoes = computed(() => {
+  const frase = props.catalogo.valores?.find(
+    item => item.caminho === atual.value.campo
+  )?.sem_opcoes;
+  return frase ? t(frase) : '';
+});
+// Escolher da lista: há opções, ou a lista pode estar vazia e diz o porquê.
+const escolhe = computed(() =>
+  Boolean(
+    opcoesDeValor.value.length || (escolhaDoValor.value && semOpcoes.value)
+  )
 );
 
 // #3471: número comparado a um texto nunca casa. Escrito assim (ou vindo de uma
@@ -174,15 +215,22 @@ const mudar = (chave, novo) => {
           @update:model-value="novo => mudar('op', novo)"
         />
       </div>
-      <div
-        v-if="operador?.pede_valor && opcoesDeValor.length"
-        class="flex flex-col gap-1.5"
-      >
+      <div v-if="operador?.pede_valor && escolhe" class="flex flex-col gap-1.5">
         <label :for="idValor" class="text-sm text-n-slate-11">
           {{ $t('AUTOMACAO_LIVRE.ALTERAR_PAINEL.VALOR') }}
         </label>
+        <p
+          v-if="!opcoesDeValor.length"
+          data-sem-opcoes
+          role="status"
+          class="px-4 py-3 mb-0 text-sm rounded-xl bg-n-amber-3 text-n-amber-12"
+        >
+          {{ semOpcoes }}
+        </p>
         <ChoiceSelect
+          v-else
           data-valor-condicao
+          wrap-selected
           :model-value="atual.valor"
           :trigger-id="idValor"
           :aria-label="$t('AUTOMACAO_LIVRE.ALTERAR_PAINEL.VALOR')"
