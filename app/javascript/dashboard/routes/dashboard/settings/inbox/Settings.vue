@@ -35,6 +35,7 @@ import HorarioDoCanal from './components/HorarioDoCanal.vue';
 import GreetingsEditor from 'shared/components/GreetingsEditor.vue';
 import ConfigurationPage from './settingsPage/ConfigurationPage.vue';
 import ConnectionPage from './settingsPage/ConnectionPage.vue';
+import LigacoesDaCaixa from './settingsPage/waha/LigacoesDaCaixa.vue';
 import BandwidthConfiguration from './settingsPage/BandwidthConfiguration.vue';
 import InboxReconnectionRequired from './components/InboxReconnectionRequired.vue';
 import VoiceConfigurationPage from './settingsPage/VoiceConfigurationPage.vue';
@@ -83,6 +84,7 @@ export default {
     CollaboratorsPage,
     ConfigurationPage,
     ConnectionPage,
+    LigacoesDaCaixa,
     BandwidthConfiguration,
     InboxReconnectionRequired,
     VoiceConfigurationPage,
@@ -280,6 +282,15 @@ export default {
           name: this.$t('INBOX_MGMT.TABS.CSAT'),
         },
       ];
+
+      // Atender a ligação do WhatsApp pelo painel (#3502): só quando o motor da caixa atende ligações.
+      if (this.isWahaInbox && this.inbox.waha_ligacoes_disponivel) {
+        visibleToAllChannelTabs.splice(
+          visibleToAllChannelTabs.findIndex(aba => aba.key === 'csat'),
+          0,
+          { key: 'ligacoes', name: this.$t('LIGACAO_NO_PAINEL.CAIXA.ABA') }
+        );
+      }
 
       if (this.isAWebWidgetInbox) {
         visibleToAllChannelTabs = [
@@ -1629,6 +1640,9 @@ export default {
 
         <div v-if="selectedTabKey === 'connection'" class="mx-6 max-w-4xl">
           <ConnectionPage :key="inbox.id" :inbox="inbox" />
+        </div>
+        <div v-if="selectedTabKey === 'ligacoes'" class="mx-6 max-w-4xl">
+          <LigacoesDaCaixa :key="inbox.id" :inbox="inbox" />
         </div>
         <div v-if="selectedTabKey === 'collaborators'" class="mx-6 max-w-4xl">
           <CollaboratorsPage :inbox="inbox" />

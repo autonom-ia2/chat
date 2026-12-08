@@ -12,6 +12,8 @@ pt_BR:
       declined_video: "Ligação de vídeo recusada"
       answered: "Ligação atendida no celular"
       ended: "Ligação atendida e encerrada"
+      painel_atendida: "Ligação atendida por %{nome}"
+      painel_caiu: "A ligação caiu · %{nome}"
     hidden:
       reaction: "Reação registrada na mensagem"
       edit: "Edição registrada na mensagem"

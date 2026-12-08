@@ -13,7 +13,22 @@ export const resumoDaLigacao = atributos => {
     video: Boolean(resumo.isVideo),
     // `at` é iso8601; a hora do cartão usa segundos, como o created_at.
     quando: resumo.at ? Math.floor(Date.parse(resumo.at) / 1000) || null : null,
+    // Atendida pelo painel (#3502): quem atendeu, quanto durou (s), se caiu; ou atendida no celular.
+    agente: resumo.agente || '',
+    duracao: Number.isFinite(resumo.duracao) ? resumo.duracao : null,
+    caiu: resumo.caiu === true,
+    noCelular: resumo.noCelular === true,
   };
+};
+
+// "3 min 12 s" / "45 s", como o cartão do painel. `t` recebe a chave e os valores.
+export const duracaoPorExtenso = (segundos, t) => {
+  if (!Number.isFinite(segundos)) return '';
+  const minutos = Math.floor(segundos / 60);
+  const resto = String(segundos % 60).padStart(2, '0');
+  return minutos
+    ? t('LIGACAO_NO_PAINEL.CONVERSA.MINUTOS', { min: minutos, seg: resto })
+    : t('LIGACAO_NO_PAINEL.CONVERSA.SEGUNDOS', { seg: segundos });
 };
 
 // Perdida e recusada saem em vermelho, como no app.

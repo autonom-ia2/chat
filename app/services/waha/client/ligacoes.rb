@@ -1,0 +1,27 @@
+# Ligações de voz atendidas pelo motor (#3502, motor c2y-calls-1 da #3485), incluído em Waha::Client.
+# As rotas só existem no motor com C2Y_CALLS_ENABLED; sem ela o motor responde 404.
+module Waha::Client::Ligacoes
+  AUDIO_PATH = '/c2y/calls/audio'.freeze
+  # Atender instala a mídia da ligação no motor: dá mais tempo que o padrão.
+  ACCEPT_TIMEOUT = 15
+
+  def c2y_call_accept(session:, call_id:)
+    post("/api/#{session}/c2y/calls/#{URI.encode_www_form_component(call_id)}/accept", nil, timeout: ACCEPT_TIMEOUT)
+  end
+
+  def c2y_call_reject(session:, call_id:)
+    post("/api/#{session}/c2y/calls/#{URI.encode_www_form_component(call_id)}/reject")
+  end
+
+  def c2y_call_end(session:, call_id:)
+    post("/api/#{session}/c2y/calls/#{URI.encode_www_form_component(call_id)}/end")
+  end
+
+  # O endereço do áudio no mesmo motor, para o navegador (ws:// ou wss://, conforme o http:// ou https:// do motor).
+  def c2y_call_audio_url(token)
+    uri = URI.parse(@base.to_s)
+    scheme = uri.scheme == 'https' ? 'wss' : 'ws'
+    path = "#{uri.path.to_s.chomp('/')}#{AUDIO_PATH}"
+    URI::Generic.build(scheme: scheme, host: uri.host, port: uri.port, path: path, query: URI.encode_www_form(token: token)).to_s
+  end
+end

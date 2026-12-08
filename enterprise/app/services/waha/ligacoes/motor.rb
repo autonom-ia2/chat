@@ -1,0 +1,37 @@
+# O motor WAHA da caixa, para as ligações de voz (#3502): atender, recusar, desligar e o endereço do áudio. Fala com o
+# motor que serve a caixa (ConversaCanal::ClienteDoMotor), não com o WAHA_API_URL padrão.
+class Waha::Ligacoes::Motor
+  def initialize(inbox, client: nil)
+    @inbox = inbox
+    @client = client
+  end
+
+  def aceitar(call_id)
+    client.c2y_call_accept(session: sessao, call_id: call_id)
+  end
+
+  def recusar(call_id)
+    client.c2y_call_reject(session: sessao, call_id: call_id)
+  end
+
+  def encerrar(call_id)
+    client.c2y_call_end(session: sessao, call_id: call_id)
+  end
+
+  def endereco_do_audio(call_id)
+    client.c2y_call_audio_url(Waha::Ligacoes::TokenDoAudio.emitir(sessao: sessao, call_id: call_id))
+  end
+
+  # O motor da caixa atende ligações (anuncia c2y-calls-1, Waha::EngineCapabilities.calls?).
+  def atende_ligacoes?
+    Waha::EngineCapabilities.calls?(Waha::EngineCapabilities.engine_for(@inbox.channel.webhook_url))
+  end
+
+  def sessao
+    @inbox.channel.additional_attributes.to_h['session'].to_s
+  end
+
+  def client
+    @client ||= ConversaCanal::ClienteDoMotor.para(@inbox.channel)
+  end
+end

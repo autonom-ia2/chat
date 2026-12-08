@@ -26,6 +26,10 @@ const FloatingCallWidget = defineAsyncComponent(
   () => import('dashboard/components-next/call/FloatingCallWidget.vue')
 );
 
+const JanelaDaLigacaoWaha = defineAsyncComponent(
+  () => import('dashboard/components-next/call/waha/JanelaDaLigacaoWaha.vue')
+);
+
 const CrmFollowUpReminderModal = defineAsyncComponent(
   () => import('dashboard/components/crm/CrmFollowUpReminderModal.vue')
 );
@@ -61,6 +65,7 @@ export default {
     AutonomiaGuideContainer,
     GuideHighlight,
     FloatingCallWidget,
+    JanelaDaLigacaoWaha,
     CrmFollowUpReminderModal,
     EmailCampaignAiToast,
     MobileSidebarLauncher,
@@ -208,6 +213,7 @@ export default {
         <AutonomiaGuideContainer />
         <GuideHighlight />
         <FloatingCallWidget v-if="hasActiveCall || hasIncomingCall" />
+        <JanelaDaLigacaoWaha />
         <CrmFollowUpReminderModal />
         <EmailCampaignAiToast />
       </template>

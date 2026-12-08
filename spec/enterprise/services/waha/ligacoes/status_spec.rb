@@ -1,0 +1,110 @@
+require 'rails_helper'
+
+describe Waha::Ligacoes::Status do
+  let(:channel) do
+    create(:channel_api, webhook_url: 'https://waha.example/webhooks/chatwoot/abc',
+                         additional_attributes: { 'provider' => 'waha', 'session' => 's1' })
+  end
+  let(:inbox) { channel.inbox }
+  let(:account) { channel.account }
+  let(:conversation) { create(:conversation, inbox: inbox, account: account) }
+  let(:agent) { create(:user, account: account, role: :agent, name: 'Marina Alves') }
+
+  before do
+    account.update!(locale: 'pt_BR')
+    allow(ActionCable.server).to receive(:broadcast)
+  end
+
+  def linha(call_id = 'C1')
+    create(:message, message_type: :activity, inbox: inbox, account: account, conversation: conversation,
+                     content: 'Ligação de voz recebida',
+                     content_attributes: { 'waha_call_summary' => { 'call_id' => call_id, 'outcome' => 'ringing', 'is_video' => false,
+                                                                    'at' => Time.current.iso8601 } })
+  end
+
+  def evento(status, extra = {})
+    { 'id' => 'C1', 'from' => '5511900000001@c.us', 'isVideo' => false, 'isGroup' => false, 'status' => status }.merge(extra)
+  end
+
+  def processar(status, extra = {})
+    described_class.new(inbox: inbox, evento: evento(status, extra)).perform
+  end
+
+  describe 'ringing' do
+    it 'cria a ligação na conversa da linha e faz tocar para quem cuida da conversa' do
+      conversation.update!(assignee: agent)
+      linha
+
+      call = processar('ringing')
+
+      expect(call).to have_attributes(provider: 'waha', provider_call_id: 'C1', status: 'ringing', conversation_id: conversation.id,
+                                      direction: 'incoming', message_id: nil)
+      expect(ActionCable.server).to have_received(:broadcast).with(
+        agent.pubsub_token, hash_including(event: 'voice_call.incoming', data: hash_including(provider: 'waha', call_id: 'C1'))
+      )
+      expect(conversation.reload.additional_attributes).to include('call_status' => 'ringing')
+    end
+
+    it 'espera a linha do conector em vez de criar contato ou conversa' do
+      expect { expect(processar('ringing')).to eq(:espera) }.not_to change(Call, :count)
+    end
+
+    it 'não toca a ligação que já terminou antes do toque chegar' do
+      linha
+      processar('no_answer', 'reason' => 'caller_cancelled')
+
+      expect { processar('ringing') }.not_to change(Call, :count)
+    end
+
+    it 'ignora vídeo e grupo, que o motor não atende' do
+      linha
+
+      expect { processar('ringing', 'isVideo' => true) }.not_to change(Call, :count)
+    end
+  end
+
+  describe 'fim' do
+    let!(:ring) { linha }
+    let(:call) do
+      create(:call, account: account, inbox: inbox, conversation: conversation, provider: :waha, provider_call_id: 'C1',
+                    status: 'in_progress', accepted_by_agent: agent, started_at: 3.minutes.ago)
+    end
+
+    it 'encerra, avisa os navegadores e escreve na linha quem atendeu e quanto durou' do
+      call
+      processar('completed', 'reason' => 'hangup_remote', 'durationSeconds' => 192)
+
+      expect(call.reload).to have_attributes(status: 'completed', end_reason: 'hangup_remote', duration_seconds: 192)
+      expect(ActionCable.server).to have_received(:broadcast).with(
+        anything, hash_including(event: 'voice_call.ended', data: hash_including(end_reason: 'hangup_remote'))
+      ).at_least(:once)
+      expect(ring.reload.content).to eq('Ligação atendida por Marina Alves')
+      expect(ring.content_attributes['waha_call_summary']).to include('outcome' => 'accepted', 'ended' => true,
+                                                                      'agente' => 'Marina Alves', 'duracao' => 192)
+    end
+
+    it 'marca na linha a ligação que caiu' do
+      call
+      processar('failed', 'reason' => 'agent_disconnected')
+
+      expect(ring.reload.content).to eq('A ligação caiu · Marina Alves')
+      expect(ring.content_attributes['waha_call_summary']).to include('caiu' => true)
+    end
+
+    it 'marca a atendida no celular' do
+      call.update!(status: 'ringing', accepted_by_agent: nil, started_at: nil)
+      processar('completed', 'reason' => 'accepted_elsewhere')
+
+      expect(call.reload).to have_attributes(status: 'completed', end_reason: 'accepted_elsewhere')
+      expect(ring.reload.content_attributes['waha_call_summary']).to include('outcome' => 'accepted', 'no_celular' => true)
+    end
+
+    it 'aplica o fim uma vez só' do
+      call
+      processar('completed', 'reason' => 'hangup_local', 'durationSeconds' => 10)
+      processar('failed', 'reason' => 'media_failed')
+
+      expect(call.reload).to have_attributes(status: 'completed', end_reason: 'hangup_local')
+    end
+  end
+end

@@ -214,6 +214,10 @@ describe('ligação (#1702)', () => {
       resultado: 'missed',
       video: true,
       quando: Date.UTC(2026, 9, 16, 18) / 1000,
+      agente: '',
+      duracao: null,
+      caiu: false,
+      noCelular: false,
     });
     expect(ligacaoPerdida(resumo)).toBe(true);
     expect(ligacaoPerdida({ resultado: 'rejected' })).toBe(true);

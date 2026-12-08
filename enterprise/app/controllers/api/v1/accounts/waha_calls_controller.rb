@@ -1,0 +1,81 @@
+# Ligações de voz da caixa WAHA atendidas pelo painel (#3502): atender, recusar, desligar, senha nova do áudio, a
+# ligação em curso de quem recarregou a página, e a chave da caixa (aba Ligações). Mesmos códigos do
+# WhatsappCallsController: 409 para "já atendida" e "já terminou", 422 para o motor que não aceitou.
+class Api::V1::Accounts::WahaCallsController < Api::V1::Accounts::BaseController
+  before_action :set_call, only: %i[accept reject terminate audio_token]
+  before_action :set_inbox, only: %i[chave mudar_chave]
+
+  rescue_from Voice::CallErrors::NotRinging, Voice::CallErrors::CallFailed, with: :render_call_error
+  rescue_from Voice::CallErrors::AlreadyAccepted, with: :render_already_accepted
+  rescue_from Voice::CallErrors::CallAlreadyEnded, with: :render_ended
+
+  def accept
+    render json: { audio_url: atendimento.atender, call: Waha::Ligacoes::Dados.de(@call) }
+  end
+
+  def reject
+    atendimento.recusar
+    head :ok
+  end
+
+  def terminate
+    atendimento.desligar
+    head :ok
+  end
+
+  def audio_token
+    render json: { audio_url: atendimento.endereco_do_audio }
+  end
+
+  # A ligação em curso de quem pediu (a página recarregou no meio dela), ou 204.
+  def ativa
+    call = Current.account.calls.waha.where(accepted_by_agent_id: Current.user.id, status: 'in_progress').order(:id).last
+    return head :no_content if call.nil?
+
+    render json: Waha::Ligacoes::Dados.de(call)
+  end
+
+  def chave
+    render json: { disponivel: chave_da_caixa.disponivel?, ligada: chave_da_caixa.ligada? }
+  end
+
+  def mudar_chave
+    chave_da_caixa.mudar!(ActiveModel::Type::Boolean.new.cast(params[:ligada]) == true)
+    render json: { disponivel: true, ligada: chave_da_caixa.ligada? }
+  rescue Waha::Ligacoes::Chave::Recusada => e
+    Rails.logger.warn("[waha calls] chave da caixa #{@inbox.id} recusada: #{e.message}")
+    render json: { error: 'not_changed' }, status: :unprocessable_entity
+  end
+
+  private
+
+  def atendimento
+    @atendimento ||= Waha::Ligacoes::Atendimento.new(call: @call, agent: Current.user)
+  end
+
+  def chave_da_caixa
+    @chave_da_caixa ||= Waha::Ligacoes::Chave.new(@inbox)
+  end
+
+  def set_call
+    @call = Current.account.calls.waha.find(params[:id])
+    authorize @call.conversation, :show?
+  end
+
+  def set_inbox
+    @inbox = Current.account.inboxes.find(params[:inbox_id])
+    authorize @inbox, :update?
+  end
+
+  def render_call_error(error)
+    render_could_not_create_error(error.message)
+  end
+
+  def render_already_accepted
+    render json: { error: 'already_accepted', accepted_by_agent_name: @call.reload.accepted_by_agent&.available_name }, status: :conflict
+  end
+
+  def render_ended
+    render json: { error: 'already_ended' }, status: :conflict
+  end
+end

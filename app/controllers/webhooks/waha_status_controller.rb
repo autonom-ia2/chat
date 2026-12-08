@@ -15,6 +15,10 @@ class Webhooks::WahaStatusController < ActionController::API
   MAX_CLOCK_SKEW_MS = 5.minutes.in_milliseconds
   SEEN_EVENT_TTL = 10.minutes.to_i
   EVENTO = 'session.status'.freeze
+  # #3502: o estado de cada ligação de voz atendida pelo motor (c2y-calls-1). Só com o motor das ligações
+  # (WHATSAPP_HOOK_EVENTS=session.status,call.status) e só no Enterprise, que tem o registro de ligação.
+  EVENTO_DA_LIGACAO = 'call.status'.freeze
+  CAMPOS_DA_LIGACAO = %w[id from direction isVideo isGroup status reason durationSeconds startedAt answeredAt endedAt].freeze
   # Só o que Waha::Conexoes::MotivoDaQueda lê: nada de JID nem de texto do motor na fila.
   CAMPOS_DO_MOTIVO = %w[event code expireSeconds reason Code Expire Reason].freeze
   SESSOES_ALHEIAS = 'waha_status:sessoes_alheias'.freeze
@@ -27,7 +31,7 @@ class Webhooks::WahaStatusController < ActionController::API
     body = JSON.parse(request.raw_post)
     return head :bad_request unless body.is_a?(Hash) && fresh?(body)
 
-    return head :ok unless body['event'] == EVENTO && first_delivery?(body['id'])
+    return head :ok unless eventos_lidos.include?(body['event']) && first_delivery?(body['id'])
 
     caixa_nossa?(body['session']) ? enfileirar(body) : contar_alheia
     head :ok
@@ -79,8 +83,14 @@ class Webhooks::WahaStatusController < ActionController::API
     ::Redis::Alfred.expire(chave, CONTADOR_TTL)
   end
 
+  def eventos_lidos
+    ChatwootApp.enterprise? ? [EVENTO, EVENTO_DA_LIGACAO] : [EVENTO]
+  end
+
   def enfileirar(body)
     payload = body['payload'].is_a?(Hash) ? body['payload'] : {}
+    return Waha::Ligacoes::StatusJob.perform_later(body['session'], payload.slice(*CAMPOS_DA_LIGACAO)) if body['event'] == EVENTO_DA_LIGACAO
+
     Waha::Conexoes::EstadoDaSessaoJob.perform_later(body['session'], payload['status'].to_s, motivo(payload), Time.current.to_i)
   end
 

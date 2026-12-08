@@ -43,6 +43,8 @@ if resource.channel.try(:waha_provider?)
   json.waha_desconectada_desde resource.waha_conexao_aberta&.desde&.to_i if resource.waha_conexao_aberta&.queda?
   # #3419: por que caiu (`banned` ou `engine_issue`), para o menu dizer "WhatsApp bloqueado" ou "em conserto".
   json.waha_motivo resource.waha_conexao_aberta&.motivo_vigente if resource.waha_conexao_aberta&.queda?
+  # #3502: o motor da caixa atende ligações de voz (a aba Ligações aparece). Só lê o cache do motor.
+  json.waha_ligacoes_disponivel Waha::Ligacoes::Chave.new(resource).disponivel? if ChatwootApp.enterprise?
 end
 
 ## WebWidget Attributes

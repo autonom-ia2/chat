@@ -65,6 +65,7 @@ module Waha::EngineCapabilities
     Rails.cache.write(cache_key(engine), types, expires_in: CACHE_TTL)
     Rails.cache.write(actions_cache_key(engine), declared_actions(response.parsed_response), expires_in: CACHE_TTL)
     Rails.cache.write(signals_cache_key(engine), declared_signals(response.parsed_response), expires_in: CACHE_TTL)
+    Rails.cache.write(calls_cache_key(engine), declared_calls?(response.parsed_response), expires_in: CACHE_TTL)
     types
   rescue StandardError => e
     Rails.logger.warn("[waha] engine capabilities unavailable engine=#{engine} #{e.class}")
@@ -142,5 +143,23 @@ module Waha::EngineCapabilities
 
   def signals_cache_key(engine)
     "waha/engine_capabilities/signals/#{engine}"
+  end
+
+  # Ligações de voz pelo painel (#3502): o motor com C2Y_CALLS_ENABLED anuncia `autonomia.calls = "c2y-calls-1"`.
+  CALLS_PROTOCOL = 'c2y-calls-1'.freeze
+
+  def declared_calls?(body)
+    autonomia_block(body)['calls'] == CALLS_PROTOCOL
+  end
+
+  # O motor atende ligações, do cache. Sem valor = não.
+  def calls?(engine)
+    return false if engine.blank?
+
+    Rails.cache.read(calls_cache_key(engine)) == true
+  end
+
+  def calls_cache_key(engine)
+    "waha/engine_capabilities/calls/#{engine}"
   end
 end

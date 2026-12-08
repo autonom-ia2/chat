@@ -90,6 +90,17 @@ RSpec.describe 'WAHA status webhook (#3419)', type: :request do
     expect(response).to have_http_status(:ok)
   end
 
+  it 'enfileira o estado da ligação (#3502) só com os campos da ligação' do
+    ligacao = JSON.parse(body).merge('event' => 'call.status', 'payload' => {
+                                       'id' => 'C1', 'from' => '5511900000002@c.us', 'status' => 'ringing', 'isVideo' => false,
+                                       'isGroup' => false, 'protocol' => 'c2y-calls-1', 'providerReason' => 'x'
+                                     }).to_json
+
+    expect { post_signed(ligacao) }.to have_enqueued_job(Waha::Ligacoes::StatusJob)
+      .with('5511900000001', { 'id' => 'C1', 'from' => '5511900000002@c.us', 'status' => 'ringing', 'isVideo' => false, 'isGroup' => false })
+    expect(response).to have_http_status(:ok)
+  end
+
   it 'ignora outros eventos' do
     outro = JSON.parse(body).merge('event' => 'message').to_json
 

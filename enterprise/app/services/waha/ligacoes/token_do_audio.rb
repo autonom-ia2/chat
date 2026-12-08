@@ -1,0 +1,30 @@
+# A senha curta do áudio da ligação (#3502), no formato que o motor confere (c2y-calls-1):
+#   base64url(payload) + "." + base64url(HMAC-SHA256(C2Y_CALLS_WS_SECRET, base64url(payload)))
+#   payload = {"v":1,"s":"<sessão>","c":"<id da ligação>","exp":<unix segundos>}
+# Vale para uma ligação, abre o áudio uma vez só e vence antes dos 120 s que o motor aceita. O segredo é o mesmo do
+# motor e nunca sai do servidor; sem ele, as ligações pelo painel ficam desligadas.
+module Waha::Ligacoes::TokenDoAudio
+  ENV_KEY = 'C2Y_CALLS_WS_SECRET'.freeze
+  # Abaixo do teto do motor (120 s), com folga para a diferença de relógio.
+  VALIDADE = 100
+
+  SemSegredo = Class.new(StandardError)
+
+  module_function
+
+  def configurado?
+    segredo.present?
+  end
+
+  def emitir(sessao:, call_id:, agora: Time.current)
+    raise SemSegredo, ENV_KEY unless configurado?
+
+    payload = Base64.urlsafe_encode64({ v: 1, s: sessao, c: call_id, exp: agora.to_i + VALIDADE }.to_json, padding: false)
+    assinatura = Base64.urlsafe_encode64(OpenSSL::HMAC.digest('SHA256', segredo, payload), padding: false)
+    "#{payload}.#{assinatura}"
+  end
+
+  def segredo
+    ENV.fetch(ENV_KEY, '').presence
+  end
+end

@@ -507,3 +507,23 @@ da mensagem passa de 'native' a 'text'.
 pela caixa WAHA, com as mesmas condições (os tipos que o motor declara). Na lista de conversas, sem consulta ao banco
 (caixa e canal já carregados; conta do request). Sem migration. Decisão e validação:
 `docs/audit/2026-10-16-1709-ricas-waha-fase2.md`.
+
+## Ligação de voz atendida pelo painel na caixa WAHA (#3502, épico #3475)
+
+O atendente atende pelo computador a ligação de **voz 1:1** que o cliente faz para o número da caixa WAHA. O celular
+continua tocando junto, e quem atende primeiro (painel ou celular) fica com a ligação. Vídeo e grupo seguem só no
+celular.
+
+- **Quando aparece:** o motor da caixa anuncia `autonomia.calls == "c2y-calls-1"` em `GET /api/server/version`
+  (lido pelo mesmo `Waha::EngineCapabilitiesRefreshJob`), e o administrador liga a chave na aba **Ligações** da
+  caixa. A chave grava `config.c2yCalls.enabled` na sessão do motor (a sessão reinicia sozinha, sem QR) e marca a
+  caixa (`additional_attributes['c2y_calls']`). Com a chave desligada, nada muda: o painel não recebe o toque.
+- **Segredo do áudio:** `C2Y_CALLS_WS_SECRET` (≥ 32 caracteres), o **mesmo** no painel e no motor. O painel assina
+  uma senha curta (100 s, uso único) e o navegador fala direto com o motor por WebSocket (`/c2y/calls/audio`), no
+  endereço do `webhook_url` da caixa (https → wss). Sem o segredo no painel, "Atender" nem chama o motor.
+- **Eventos:** o motor manda `call.status` para `/webhooks/waha_status`; o `Waha::Ligacoes::StatusJob` cria o `Call`
+  (`provider: waha`) quando a linha da ligação já existe na conversa, avisa os atendentes (`voice_call.incoming`) e
+  fecha o registro no fim. A linha da conversa é a do conector (`waha_call_summary`), com quem atendeu, a duração e
+  se caiu; não nasce mensagem nova, então nada dispara IA nem webhook.
+- **Limite:** uma ligação por atendente (atender outra encerra a que estava em curso). A caixa pode ter várias ao
+  mesmo tempo, cada uma com um atendente.

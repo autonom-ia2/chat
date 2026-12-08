@@ -1,0 +1,590 @@
+<script setup>
+// Cartão flutuante da ligação de voz da caixa WAHA (#3502). Um estado por vez, sempre com o
+// próximo passo: botões com nome (nada de só ícone), e todo erro leva a uma ação.
+// O cartão é escuro nos dois temas (como o CallCard), então liga a paleta escura por dentro
+// (`dark`): os tons de aviso e os botões ficam com contraste no fundo escuro.
+import { computed, nextTick, ref, watch } from 'vue';
+import { useI18n } from 'vue-i18n';
+import Avatar from 'dashboard/components-next/avatar/Avatar.vue';
+import NextButton from 'dashboard/components-next/button/Button.vue';
+import Icon from 'dashboard/components-next/icon/Icon.vue';
+import Spinner from 'dashboard/components-next/spinner/Spinner.vue';
+import {
+  ESTADOS,
+  AINDA_TOCANDO,
+  PROBLEMA_NO_MICROFONE,
+  ACABOU_SEM_CONVERSA,
+} from './estados';
+
+const props = defineProps({
+  estado: { type: String, required: true },
+  contato: { type: Object, required: true },
+  caixa: { type: String, default: '' },
+  duracao: { type: String, default: '' },
+  silenciado: { type: Boolean, default: false },
+  colega: { type: String, default: '' },
+  conversaId: { type: [Number, String], default: null },
+  // 0 a 1: quanto do tempo de voltar para a ligação já passou.
+  progressoReconexao: { type: Number, default: 0 },
+  // Em ligação, o cartão pode virar uma barra fina para liberar a tela.
+  pequeno: { type: Boolean, default: false },
+  // Nome de quem está na outra ligação deste atendente (atender esta encerra aquela).
+  emOutraLigacaoCom: { type: String, default: '' },
+  // O fone saiu no meio da ligação e o áudio passou para o microfone do computador.
+  foneTrocado: { type: Boolean, default: false },
+  // A pessoa já está na conversa desta ligação: o atalho "Ir para a conversa" some.
+  naConversa: { type: Boolean, default: false },
+});
+
+const emit = defineEmits([
+  'atender',
+  'recusar',
+  'atenderNoCelular',
+  'encerrar',
+  'alternarMicrofone',
+  'tentarDeNovo',
+  'fechar',
+  'escrever',
+  'irParaConversa',
+  'diminuir',
+  'aumentar',
+]);
+
+const { t } = useI18n();
+const tx = (chave, valores) => t(`LIGACAO_NO_PAINEL.CARTAO.${chave}`, valores);
+
+const e = computed(() => props.estado);
+const tocando = computed(() => e.value === ESTADOS.TOCANDO);
+const abrindo = computed(() => e.value === ESTADOS.ABRINDO_MICROFONE);
+const emLigacao = computed(() => e.value === ESTADOS.EM_LIGACAO);
+const reconectando = computed(() => e.value === ESTADOS.RECONECTANDO);
+const problemaNoMicrofone = computed(() =>
+  PROBLEMA_NO_MICROFONE.includes(e.value)
+);
+const bloqueado = computed(() => e.value === ESTADOS.MICROFONE_BLOQUEADO);
+const acabouSemConversa = computed(() => ACABOU_SEM_CONVERSA.includes(e.value));
+const fechaSo = computed(() =>
+  [ESTADOS.NO_CELULAR, ESTADOS.POR_COLEGA, ESTADOS.ENCERRADA].includes(e.value)
+);
+const mostraIrParaConversa = computed(
+  () =>
+    props.conversaId &&
+    !props.naConversa &&
+    (tocando.value || emLigacao.value || reconectando.value)
+);
+
+// Recusar derruba a ligação também no celular: fica escondido atrás de uma confirmação.
+const confirmandoRecusa = ref(false);
+// "Vou atender no celular" não mexe na ligação: só lembra de pegar o celular e fecha o cartão.
+const indoProCelular = ref(false);
+watch(e, () => {
+  confirmandoRecusa.value = false;
+  indoProCelular.value = false;
+});
+const AINDA_PODE_IR_PRO_CELULAR = [ESTADOS.TOCANDO, ...PROBLEMA_NO_MICROFONE];
+
+// O selo do canto: o que está acontecendo agora, em uma ou duas palavras.
+const selo = computed(() => {
+  if (e.value === ESTADOS.PERDIDA)
+    return { texto: tx('PERDIDA'), cor: 'text-n-ruby-11' };
+  if (AINDA_TOCANDO.includes(e.value))
+    return { texto: tx('TOCANDO'), cor: 'text-n-teal-11', pulsa: true };
+  if (abrindo.value) return { texto: tx('ATENDENDO'), cor: 'text-n-teal-11' };
+  if (emLigacao.value)
+    return { texto: props.duracao, cor: 'text-n-teal-11', numeros: true };
+  if (reconectando.value)
+    return { texto: tx('RECONECTANDO'), cor: 'text-n-amber-11', pulsa: true };
+  if (e.value === ESTADOS.NO_CELULAR)
+    return { texto: tx('SELO_NO_CELULAR'), cor: 'text-n-teal-11' };
+  if (e.value === ESTADOS.POR_COLEGA)
+    return {
+      texto: tx('SELO_COM', { nome: props.colega }),
+      cor: 'text-n-teal-11',
+    };
+  return { texto: tx('ENCERRADA'), cor: 'text-n-slate-11' };
+});
+
+// A caixa de aviso: título, texto ou passos, e o tom.
+const aviso = computed(() => {
+  if (indoProCelular.value && AINDA_PODE_IR_PRO_CELULAR.includes(e.value))
+    return {
+      tom: 'verde',
+      icone: 'i-ph-device-mobile-bold',
+      titulo: tx('PEGUE_O_CELULAR'),
+    };
+  switch (e.value) {
+    case ESTADOS.ABRINDO_MICROFONE:
+      return {
+        tom: 'azul',
+        icone: 'i-ph-microphone-bold',
+        titulo: tx('PERMITIR_TITULO'),
+        texto: tx('PERMITIR_TEXTO'),
+      };
+    case ESTADOS.MICROFONE_BLOQUEADO:
+      return {
+        tom: 'ambar',
+        icone: 'i-ph-microphone-slash-bold',
+        titulo: tx('BLOQUEADO_TITULO'),
+        texto: tx('BLOQUEADO_TEXTO'),
+        passos: [
+          tx('BLOQUEADO_PASSO_1'),
+          tx('BLOQUEADO_PASSO_2'),
+          tx('BLOQUEADO_PASSO_3'),
+        ],
+      };
+    case ESTADOS.SEM_MICROFONE:
+      return {
+        tom: 'ambar',
+        icone: 'i-ph-headset-bold',
+        titulo: tx('SEM_MICROFONE_TITULO'),
+        texto: tx('SEM_MICROFONE_TEXTO'),
+        rodape: tx('CELULAR_CONTINUA'),
+      };
+    case ESTADOS.MICROFONE_OCUPADO:
+      return {
+        tom: 'ambar',
+        icone: 'i-ph-microphone-slash-bold',
+        titulo: tx('OCUPADO_TITULO'),
+        texto: tx('OCUPADO_TEXTO'),
+        rodape: tx('CELULAR_CONTINUA'),
+      };
+    case ESTADOS.NAO_DEU:
+      return {
+        tom: 'ambar',
+        icone: 'i-ph-device-mobile-bold',
+        titulo: tx('NAO_DEU_TITULO'),
+        texto: tx('NAO_DEU_TEXTO'),
+      };
+    case ESTADOS.RECONECTANDO:
+      return {
+        tom: 'ambar',
+        icone: 'i-ph-wifi-medium-bold',
+        titulo: tx('RECONECTANDO_TITULO'),
+        texto: tx('RECONECTANDO_TEXTO'),
+        progresso: true,
+      };
+    case ESTADOS.ENCERRADA:
+      return {
+        tom: 'neutro',
+        icone: 'i-ph-check-circle-bold',
+        titulo: tx('ENCERRADA_TITULO'),
+        texto: tx('ENCERRADA_TEXTO', { duracao: props.duracao }),
+      };
+    case ESTADOS.CAIU:
+      return {
+        tom: 'neutro',
+        icone: 'i-ph-phone-disconnect-bold',
+        titulo: tx('CAIU_TITULO'),
+        texto: tx('CAIU_TEXTO'),
+      };
+    case ESTADOS.SEM_SOM:
+      return {
+        tom: 'neutro',
+        icone: 'i-ph-speaker-simple-slash-bold',
+        titulo: tx('SEM_SOM_TITULO'),
+        texto: tx('SEM_SOM_TEXTO'),
+      };
+    case ESTADOS.PERDIDA:
+      return {
+        tom: 'neutro',
+        icone: 'i-ph-phone-x-bold',
+        titulo: tx('PERDIDA_TITULO'),
+        texto: tx('PERDIDA_TEXTO'),
+      };
+    case ESTADOS.JA_TERMINOU:
+      return {
+        tom: 'neutro',
+        icone: 'i-ph-phone-x-bold',
+        titulo: tx('JA_TERMINOU_TITULO'),
+        texto: tx('JA_TERMINOU_TEXTO'),
+      };
+    case ESTADOS.NO_CELULAR:
+      return {
+        tom: 'verde',
+        icone: 'i-ph-device-mobile-bold',
+        titulo: tx('NO_CELULAR'),
+      };
+    case ESTADOS.POR_COLEGA:
+      return {
+        tom: 'verde',
+        icone: 'i-ph-check-circle-bold',
+        titulo: tx('POR_COLEGA', { nome: props.colega }),
+      };
+    default:
+      return null;
+  }
+});
+
+const TONS = {
+  azul: 'bg-n-blue-3 outline-n-blue-6 text-n-blue-11',
+  ambar: 'bg-n-amber-3 outline-n-amber-6 text-n-amber-11',
+  verde: 'bg-n-teal-3 outline-n-teal-6 text-n-teal-11',
+  neutro: 'bg-n-alpha-2 outline-n-alpha-3 text-n-slate-12',
+};
+
+// Quando começa a tocar, o foco vai para "Atender" (teclado e leitor de tela).
+const atender = ref(null);
+watch(
+  tocando,
+  agora => {
+    if (agora) nextTick(() => atender.value?.$el?.focus?.());
+  },
+  { immediate: true }
+);
+
+const BOTAO = 'flex-1 !h-11';
+</script>
+
+<template>
+  <!-- Barra fina: em ligação, para liberar a tela de escrever -->
+  <div
+    v-if="pequeno && emLigacao"
+    class="dark flex items-center gap-3 h-14 ps-3 pe-2 bg-n-call-widget rounded-2xl shadow-xl outline outline-1 outline-n-call-widget-border"
+    role="region"
+    :aria-label="tx('TIPO')"
+  >
+    <span
+      class="size-2 rounded-full bg-n-teal-10 animate-pulse shrink-0"
+      aria-hidden="true"
+    />
+    <span
+      class="flex-1 min-w-0 truncate text-sm font-medium text-n-call-widget-text"
+    >
+      {{ contato.nome }}
+    </span>
+    <span class="text-sm tabular-nums text-n-teal-11 shrink-0">
+      {{ duracao }}
+    </span>
+    <Icon
+      v-if="silenciado"
+      icon="i-ph-microphone-slash-bold"
+      class="size-4 text-n-amber-11 shrink-0"
+    />
+    <NextButton
+      :label="tx('ABRIR')"
+      slate
+      faded
+      sm
+      class="!h-10"
+      @click="emit('aumentar')"
+    />
+    <NextButton
+      :label="tx('ENCERRAR')"
+      icon="i-ph-phone-x-bold"
+      ruby
+      faded
+      sm
+      class="!h-10 ms-1"
+      @click="emit('encerrar')"
+    />
+  </div>
+
+  <div
+    v-else
+    class="dark flex flex-col gap-4 p-4 bg-n-call-widget rounded-2xl shadow-xl outline outline-1 outline-n-call-widget-border"
+    role="dialog"
+    :aria-label="tx('TIPO')"
+  >
+    <!-- Cabeçalho: de onde vem a ligação e o que está acontecendo -->
+    <div class="flex items-center gap-2 min-w-0">
+      <Icon icon="i-ri-whatsapp-fill" class="size-4 shrink-0 text-n-teal-10" />
+      <span class="text-sm text-n-call-widget-sub-text truncate flex-1 min-w-0">
+        {{ caixa ? `${tx('TIPO')} · ${caixa}` : tx('TIPO') }}
+      </span>
+      <span
+        class="flex items-center gap-1.5 text-sm font-medium shrink-0"
+        :class="[selo.cor, selo.numeros && 'tabular-nums']"
+        :aria-live="tocando ? 'assertive' : 'polite'"
+      >
+        <span
+          v-if="selo.pulsa"
+          class="size-2 rounded-full bg-current animate-pulse"
+          aria-hidden="true"
+        />
+        {{ selo.texto }}
+      </span>
+    </div>
+
+    <!-- Quem está ligando -->
+    <div class="flex items-center gap-3 min-w-0">
+      <Avatar
+        :src="contato.avatar"
+        :name="contato.nome"
+        :size="48"
+        rounded-full
+      />
+      <div class="min-w-0 flex-1">
+        <p
+          class="mb-0 text-base font-medium text-n-call-widget-text truncate tracking-tight"
+        >
+          {{ contato.nome }}
+        </p>
+        <p
+          v-if="contato.telefone"
+          class="mb-0 text-sm text-n-call-widget-sub-text truncate"
+        >
+          {{ contato.telefone }}
+        </p>
+      </div>
+    </div>
+
+    <p
+      v-if="tocando && !indoProCelular"
+      class="mb-0 text-sm text-n-call-widget-sub-text"
+    >
+      {{
+        emOutraLigacaoCom
+          ? tx('ENCERRA_A_OUTRA', { nome: emOutraLigacaoCom })
+          : tx('TAMBEM_NO_CELULAR')
+      }}
+    </p>
+
+    <p
+      v-if="emLigacao && silenciado"
+      class="mb-0 flex items-center gap-2 text-sm text-n-amber-11"
+      role="status"
+    >
+      <Icon icon="i-ph-microphone-slash-bold" class="size-4 shrink-0" />
+      {{ tx('SILENCIADO') }}
+    </p>
+
+    <p
+      v-if="emLigacao && foneTrocado"
+      class="mb-0 flex items-center gap-2 text-sm text-n-call-widget-sub-text"
+      role="status"
+    >
+      <Icon icon="i-ph-headset-bold" class="size-4 shrink-0" />
+      {{ tx('FONE_TROCADO') }}
+    </p>
+
+    <!-- Aviso: o que aconteceu e o que fazer -->
+    <div
+      v-if="aviso"
+      class="flex gap-3 p-3 rounded-xl outline outline-1"
+      :class="TONS[aviso.tom]"
+      role="status"
+    >
+      <Spinner v-if="abrindo" class="size-5 shrink-0 mt-0.5" />
+      <Icon v-else :icon="aviso.icone" class="size-5 shrink-0 mt-0.5" />
+      <div class="min-w-0 flex-1 flex flex-col gap-1">
+        <p class="mb-0 text-sm font-semibold">{{ aviso.titulo }}</p>
+        <p v-if="aviso.texto" class="mb-0 text-sm text-n-slate-12">
+          {{ aviso.texto }}
+        </p>
+        <ol
+          v-if="aviso.passos"
+          class="mb-0 ps-4 list-decimal text-sm text-n-slate-12 flex flex-col gap-1"
+        >
+          <li v-for="passo in aviso.passos" :key="passo">{{ passo }}</li>
+        </ol>
+        <p v-if="aviso.rodape" class="mb-0 mt-1 text-sm text-n-slate-11">
+          {{ aviso.rodape }}
+        </p>
+        <div
+          v-if="aviso.progresso"
+          class="mt-2 h-1.5 rounded-full bg-n-amber-5 overflow-hidden"
+          aria-hidden="true"
+        >
+          <div
+            class="h-full bg-n-amber-9 transition-[width] duration-1000 ease-linear"
+            :style="{ width: `${Math.round((1 - progressoReconexao) * 100)}%` }"
+          />
+        </div>
+      </div>
+    </div>
+
+    <!-- Recusar: só depois de confirmar, porque derruba a ligação também no celular -->
+    <div
+      v-if="tocando && confirmandoRecusa"
+      class="flex flex-col gap-3 p-3 rounded-xl bg-n-ruby-3 outline outline-1 outline-n-ruby-6"
+      role="alertdialog"
+    >
+      <p class="mb-0 text-sm text-n-slate-12">{{ tx('RECUSAR_AVISO') }}</p>
+      <div class="flex gap-2">
+        <NextButton
+          :label="tx('RECUSAR_SIM')"
+          icon="i-ph-phone-x-bold"
+          ruby
+          :class="BOTAO"
+          @click="emit('recusar')"
+        />
+        <NextButton
+          :label="tx('VOLTAR')"
+          slate
+          faded
+          :class="BOTAO"
+          @click="confirmandoRecusa = false"
+        />
+      </div>
+    </div>
+
+    <!-- Ações: sempre com nome, alvo de 44 px -->
+    <NextButton
+      v-else-if="indoProCelular && AINDA_PODE_IR_PRO_CELULAR.includes(e)"
+      :label="tx('FECHAR')"
+      slate
+      faded
+      lg
+      class="!h-11"
+      @click="emit('atenderNoCelular')"
+    />
+
+    <div
+      v-else
+      class="flex gap-2"
+      :class="
+        (tocando || problemaNoMicrofone || acabouSemConversa) && 'flex-col'
+      "
+    >
+      <template v-if="tocando">
+        <NextButton
+          ref="atender"
+          :label="tx('ATENDER')"
+          icon="i-ph-phone-fill"
+          teal
+          lg
+          class="!h-11"
+          @click="emit('atender')"
+        />
+        <NextButton
+          :label="tx('ATENDER_NO_CELULAR')"
+          icon="i-ph-device-mobile-bold"
+          slate
+          faded
+          lg
+          class="!h-11"
+          @click="indoProCelular = true"
+        />
+      </template>
+
+      <NextButton
+        v-else-if="abrindo"
+        :label="tx('CONECTANDO')"
+        teal
+        lg
+        is-loading
+        disabled
+        :class="BOTAO"
+      />
+
+      <template v-else-if="problemaNoMicrofone">
+        <NextButton
+          :label="tx('ATENDER_NO_CELULAR')"
+          icon="i-ph-device-mobile-bold"
+          :color="bloqueado || e === ESTADOS.NAO_DEU ? 'teal' : 'slate'"
+          :variant="bloqueado || e === ESTADOS.NAO_DEU ? 'solid' : 'faded'"
+          lg
+          class="!h-11"
+          :class="
+            bloqueado || e === ESTADOS.NAO_DEU ? 'order-first' : 'order-last'
+          "
+          @click="indoProCelular = true"
+        />
+        <NextButton
+          :label="tx('TENTAR_DE_NOVO')"
+          icon="i-ph-arrow-clockwise-bold"
+          :color="bloqueado || e === ESTADOS.NAO_DEU ? 'slate' : 'teal'"
+          :variant="bloqueado || e === ESTADOS.NAO_DEU ? 'faded' : 'solid'"
+          lg
+          class="!h-11"
+          @click="emit('tentarDeNovo')"
+        />
+      </template>
+
+      <template v-else-if="emLigacao">
+        <NextButton
+          :label="silenciado ? tx('LIGAR_MICROFONE') : tx('SILENCIAR')"
+          :icon="
+            silenciado ? 'i-ph-microphone-bold' : 'i-ph-microphone-slash-bold'
+          "
+          :color="silenciado ? 'amber' : 'slate'"
+          :variant="silenciado ? 'solid' : 'faded'"
+          lg
+          class="flex-[3] !h-11"
+          :aria-pressed="silenciado"
+          @click="emit('alternarMicrofone')"
+        />
+        <NextButton
+          :label="tx('ENCERRAR')"
+          icon="i-ph-phone-x-bold"
+          ruby
+          lg
+          class="flex-[2] !h-11"
+          @click="emit('encerrar')"
+        />
+      </template>
+
+      <NextButton
+        v-else-if="reconectando"
+        :label="tx('ENCERRAR')"
+        icon="i-ph-phone-x-bold"
+        ruby
+        faded
+        lg
+        :class="BOTAO"
+        @click="emit('encerrar')"
+      />
+
+      <template v-else-if="acabouSemConversa">
+        <NextButton
+          :label="tx('ESCREVER_PARA_O_CLIENTE')"
+          icon="i-ph-chat-circle-text-bold"
+          blue
+          lg
+          class="!h-11"
+          @click="emit('escrever')"
+        />
+        <NextButton
+          :label="tx('FECHAR')"
+          slate
+          faded
+          lg
+          class="!h-11"
+          @click="emit('fechar')"
+        />
+      </template>
+
+      <NextButton
+        v-else-if="fechaSo"
+        :label="tx('FECHAR')"
+        slate
+        faded
+        lg
+        :class="BOTAO"
+        @click="emit('fechar')"
+      />
+    </div>
+
+    <!-- Rodapé: ir para a conversa; recusar (tocando) ou diminuir (em ligação) -->
+    <div
+      v-if="mostraIrParaConversa && !indoProCelular"
+      class="flex items-center justify-between gap-2 -mx-1 -mb-1"
+    >
+      <NextButton
+        :label="tx('IR_PARA_A_CONVERSA')"
+        icon="i-ph-chat-circle-text-bold"
+        slate
+        ghost
+        class="!h-11"
+        @click="emit('irParaConversa')"
+      />
+      <NextButton
+        v-if="tocando && !confirmandoRecusa"
+        :label="tx('RECUSAR')"
+        ruby
+        ghost
+        class="!h-11"
+        @click="confirmandoRecusa = true"
+      />
+      <NextButton
+        v-else-if="emLigacao"
+        :label="tx('DIMINUIR')"
+        icon="i-ph-caret-down-bold"
+        slate
+        ghost
+        class="!h-11"
+        @click="emit('diminuir')"
+      />
+    </div>
+  </div>
+</template>

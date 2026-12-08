@@ -1,4 +1,4 @@
-# Guia da Plataforma Autonom.ia — base de conhecimento (314 fluxos)
+# Guia da Plataforma Autonom.ia — base de conhecimento (315 fluxos)
 
 > ARQUIVO GERADO por `pnpm guia:build`. Não edite à mão: a rota, o endereço e a
 > permissão saem do roteador do painel, e o texto humano fica em
@@ -46,6 +46,17 @@ Cada bloco é um fluxo: intent (perguntas), onde fica, rota e gate (do código),
 - pre_requisitos: caixa de entrada ja criada
 - passos: 1. Abra Configuracoes; 2. Entre em Caixas de entrada; 3. Selecione a caixa; 4. Use as abas de configuracao; 5. Atualize os campos necessarios e salve.
 - gotchas: a rota usa `:tab?`; abas como `configuration`, `collaborators`, `business-hours` e `inbox-settings` aparecem conforme o tipo de canal.
+- leitura: caixas
+- nav_target: `settings_inbox_show`
+
+### Atender ligação do WhatsApp pelo painel
+- intent: Dá para atender a ligação do WhatsApp pelo computador?; Como ligo as ligações no painel?; Por que a ligação não toca no painel?; O que acontece se eu não atender a ligação no painel?
+- onde_fica: Configurações > Canais de atendimento > abrir a caixa do WhatsApp conectada por QR Code > aba Ligações
+- rota: `settings_inbox_show` - `/app/accounts/:accountId/settings/inboxes/:inboxId/:tab?`
+- gate: feature flag `inbox_management`; papel `administrator` ou `inbox_view` ou `inbox_manage`
+- pre_requisitos: caixa do WhatsApp conectada por QR Code, com o WhatsApp conectado; a aba Ligações só aparece quando a plataforma já atende ligações nessa caixa; ligar a chave é do administrador.
+- passos: 1. Abra a caixa e entre na aba Ligações; 2. Ligue Atender ligações pelo painel e espere alguns segundos (o WhatsApp da caixa volta sozinho, sem perder mensagem); 3. Quando um cliente ligar, o cartão aparece no canto do painel com Atender; 4. Toque em Atender e, na primeira vez, permita o microfone no navegador; 5. Para encerrar, toque em Encerrar.
+- gotchas: só ligação de voz entre o cliente e o número; vídeo e grupo continuam só no celular; a ligação toca no celular e no painel ao mesmo tempo, e quem atender primeiro fica com ela; cada atendente fica com uma ligação por vez (atender outra encerra a que estava em curso), mas a caixa pode ter várias ao mesmo tempo, cada uma com um atendente; Vou atender no celular só fecha o cartão neste painel; Recusar derruba a ligação também no celular; sem microfone liberado, o cartão explica como liberar e a ligação segue tocando no celular; a conversa ganha a linha Ligação atendida por (nome) com a duração; com a chave desligada, tudo fica como antes (a ligação só no celular e a linha na conversa).
 - leitura: caixas
 - nav_target: `settings_inbox_show`
 
