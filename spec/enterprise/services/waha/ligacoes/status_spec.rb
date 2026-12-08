@@ -12,6 +12,7 @@ describe Waha::Ligacoes::Status do
 
   before do
     account.update!(locale: 'pt_BR')
+    account.enable_features!('ligacoes_no_painel')
     allow(ActionCable.server).to receive(:broadcast)
   end
 
@@ -54,6 +55,14 @@ describe Waha::Ligacoes::Status do
       processar('no_answer', 'reason' => 'caller_cancelled')
 
       expect { processar('ringing') }.not_to change(Call, :count)
+    end
+
+    it 'conta sem a flag ligacoes_no_painel: não cria a ligação nem toca' do
+      account.disable_features!('ligacoes_no_painel')
+      linha
+
+      expect(processar('ringing')).to be_nil
+      expect(Call.count).to eq(0)
     end
 
     it 'ignora vídeo e grupo, que o motor não atende' do

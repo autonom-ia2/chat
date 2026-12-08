@@ -3,6 +3,7 @@
 # chaves que conhece e reinicia a sessão sozinho, sem QR. Só com a sessão conectada (WORKING); confere no motor depois
 # de gravar e só então marca a caixa. Falhou: nada muda na caixa, e o WhatsApp dela segue como estava.
 class Waha::Ligacoes::Chave
+  FLAG = 'ligacoes_no_painel'.freeze
   WORKING = 'WORKING'.freeze
   LEITURA = 8
 
@@ -13,8 +14,9 @@ class Waha::Ligacoes::Chave
     @motor = motor || Waha::Ligacoes::Motor.new(inbox)
   end
 
+  # A conta tem a flag (a Orquestração liga conta a conta) e o motor da caixa anuncia as ligações.
   def disponivel?
-    @inbox.channel.try(:waha_provider?) && @motor.atende_ligacoes?
+    @inbox.account.feature_enabled?(FLAG) && @inbox.channel.try(:waha_provider?) && @motor.atende_ligacoes?
   end
 
   def ligada?

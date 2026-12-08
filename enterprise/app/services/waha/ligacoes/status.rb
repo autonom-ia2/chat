@@ -22,6 +22,7 @@ class Waha::Ligacoes::Status
 
   def perform
     return if @evento['isVideo'] == true || @evento['isGroup'] == true || call_id.blank?
+    return unless @inbox.account.feature_enabled?(Waha::Ligacoes::Chave::FLAG)
 
     case @evento['status']
     when 'ringing' then tocou

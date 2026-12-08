@@ -22,10 +22,20 @@ RSpec.describe 'WAHA Calls API (#3502)', type: :request do
   around { |example| with_modified_env(C2Y_CALLS_WS_SECRET: 'x' * 40) { example.run } }
 
   before do
+    account.enable_features!('ligacoes_no_painel')
     create(:inbox_member, user: agent, inbox: inbox)
     create(:inbox_member, user: colega, inbox: inbox)
     allow(Waha::Ligacoes::Motor).to receive(:new).and_return(motor)
     allow(ActionCable.server).to receive(:broadcast)
+  end
+
+  it 'conta sem a flag ligacoes_no_painel: as rotas não existem' do
+    account.disable_features!('ligacoes_no_painel')
+
+    post "#{base}/#{call.id}/accept", headers: agent.create_new_auth_token, as: :json
+
+    expect(response).to have_http_status(:not_found)
+    expect(motor).not_to have_received(:aceitar)
   end
 
   it 'atende e devolve o endereço do áudio; o segundo recebe 409 com quem atendeu' do

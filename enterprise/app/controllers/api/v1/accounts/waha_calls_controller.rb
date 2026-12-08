@@ -2,6 +2,7 @@
 # ligação em curso de quem recarregou a página, e a chave da caixa (aba Ligações). Mesmos códigos do
 # WhatsappCallsController: 409 para "já atendida" e "já terminou", 422 para o motor que não aceitou.
 class Api::V1::Accounts::WahaCallsController < Api::V1::Accounts::BaseController
+  before_action :exigir_a_flag
   before_action :set_call, only: %i[accept reject terminate audio_token]
   before_action :set_inbox, only: %i[chave mudar_chave]
 
@@ -55,6 +56,11 @@ class Api::V1::Accounts::WahaCallsController < Api::V1::Accounts::BaseController
 
   def chave_da_caixa
     @chave_da_caixa ||= Waha::Ligacoes::Chave.new(@inbox)
+  end
+
+  # Conta sem a flag ligacoes_no_painel: as rotas não existem para ela.
+  def exigir_a_flag
+    head :not_found unless Current.account.feature_enabled?(Waha::Ligacoes::Chave::FLAG)
   end
 
   def set_call
