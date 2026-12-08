@@ -186,7 +186,8 @@ RSpec.describe Autonomia::Agents::Operate::EventoJob, type: :job do
 
       expect(publicas).to be_empty
       nota = privadas.sole
-      expect(nota.content).to include("execução #{run.id}", 'fatos do dublê: falhou', 'passada para a equipe')
+      expect(nota.content).to include('fatos do dublê: falhou', 'passada para a equipe')
+      expect(nota.content).not_to include('execução')
       expect(nota.content_attributes).to include(evento::CHAVE => "#{run.id}:falhou")
       expect(conversation.reload).to have_attributes(status: 'open', assignee_agent_bot_id: agent_bot.id)
       expect(Rails.configuration.dispatcher).to have_received(:dispatch).with(Events::Types::CONVERSATION_BOT_HANDOFF, any_args)
