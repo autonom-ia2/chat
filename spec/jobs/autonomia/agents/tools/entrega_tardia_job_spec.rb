@@ -166,16 +166,36 @@ RSpec.describe Autonomia::Agents::Tools::EntregaTardiaJob, type: :job do
       expect(bot_messages).to be_empty
       arquivo = conversation.messages.reload.where(private: true).select { |nota| nota.attachments.any? }
       expect(arquivo.size).to eq(1)
+      expect(eventos_disparados(run)).not_to include('comparativo_tardio')
       expect(notas_do_pdf_tardio.sole.content).to include('o cliente ainda não recebeu', 'Segue em arquivo a comparação')
+    end
+
+    # O PDF ficou como nota interna e a pessoa saiu antes do retry: nem fala nem "chegou ao cliente".
+    it 'no retry, o PDF que ficou como nota interna continua sem fala, mesmo com a pessoa fora' do
+      portal_gera
+      atendente = create(:user, account: account, role: :agent)
+      conversation.update!(assignee: atendente)
+      described_class.new.perform(run.id, 0)
+      conversation.update!(assignee: nil)
+
+      described_class.new.perform(run.id, 1)
+
+      expect(eventos_disparados(run)).not_to include('comparativo_tardio')
+      expect(notas_do_pdf_tardio.sole.content).to include('o cliente ainda não recebeu')
     end
 
     it 'nao manda um segundo PDF quando o primeiro ja foi aceito, mesmo com o portal devolvendo outra URL' do
       portal_gera
 
+      lia_responde('Te mandei em arquivo as opções.')
+
       described_class.new.perform(run.id, 0)
       described_class.new.perform(run.id, 1)
+      # O evento sai nas duas passadas; a fala, uma vez só (a marca na mensagem, conferida sob o lock).
+      enqueued_jobs.select { |job| job[:job] == Autonomia::Agents::Operate::EventoJob && job[:args].second == 'comparativo_tardio' }
+                   .each { |job| Autonomia::Agents::Operate::EventoJob.new.perform(*job[:args]) }
 
-      expect(bot_messages.count).to eq(1)
+      expect(bot_messages.map(&:content)).to eq([nil, 'Te mandei em arquivo as opções.'])
       expect(notas_do_pdf_tardio.size).to eq(1)
     end
 

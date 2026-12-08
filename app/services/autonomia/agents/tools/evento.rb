@@ -23,9 +23,9 @@ class Autonomia::Agents::Tools::Evento
 
   COMECO = 'cotacao_comecou'.freeze
   # #3478: o comparativo que não saiu no fecho e foi enviado depois (`EntregaTardiaJob`). SEM SLOT: a execução já está
-  # encerrada, e o `merge_handle!` do slot só escreve em linha `running`. Quem segura a repetição é o job, que só
-  # dispara na passada que teve o arquivo aceito (a identidade dele vai à linha antes, `comparativos_tardios`), e a
-  # MARCA na mensagem, que o `EventoJob` confere antes de falar.
+  # encerrada, e o `merge_handle!` do slot só escreve em linha `running`. O job dispara depois do arquivo aceito, e de
+  # novo no seu retry (a fala ainda pode faltar); quem segura a repetição da fala é a MARCA na mensagem, que o
+  # `EventoJob` confere sob o lock antes de falar.
   TARDIO = 'comparativo_tardio'.freeze
   # #1430: os desfechos da ferramenta HTTP assíncrona (`HttpAssincronaJob`). Genéricos: a ferramenta é do dono da conta,
   # e o resultado pode ser de qualquer assunto. Os fatos são o que o job gravou na linha, não o catálogo das nativas.

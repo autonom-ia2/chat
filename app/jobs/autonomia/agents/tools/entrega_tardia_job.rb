@@ -58,11 +58,14 @@ class Autonomia::Agents::Tools::EntregaTardiaJob < ApplicationJob
 
   # O arquivo não chega mudo: a Lia fala depois de ele virar mensagem (`EventoJob`), e a equipe sabe que não precisa
   # mandar.
-  # Com uma pessoa no comando, a Lia não fala (`EventoJob`), e a nota diz à pessoa que o arquivo é dela para mandar.
+  # O ARQUIVO QUE FICOU COMO NOTA INTERNA (pessoa no comando na hora de publicar, #313) não teve fala nem "chegou": a
+  # nota diz à pessoa que ele é dela para mandar. Decide pela mensagem (`entrega_tardia_publica?`).
   def chegou(run, ferramenta)
+    handle = run.reload.handle.to_h.except(*::Autonomia::Agents::Tools::AsyncRunJob::MARCAS)
+    return avisar_a_equipe(run, ferramenta, :chegou_com_atendente) unless ferramenta.entrega_tardia_publica?(handle)
+
     ::Autonomia::Agents::Tools::Evento.disparar(run, ::Autonomia::Agents::Tools::Evento::TARDIO)
-    ia_no_comando = ::Autonomia::Agents::Operate.eligible_agent_inbox(run.conversation).present?
-    avisar_a_equipe(run, ferramenta, ia_no_comando ? :chegou : :chegou_com_atendente)
+    avisar_a_equipe(run, ferramenta, :chegou)
   end
 
   # O portal não gerou, ou gerou e o arquivo não baixou: tenta de novo na próxima espera. Na última, a equipe fica

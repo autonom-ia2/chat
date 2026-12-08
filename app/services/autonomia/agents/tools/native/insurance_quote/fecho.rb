@@ -106,6 +106,15 @@ module Autonomia::Agents::Tools::Native::InsuranceQuote::Fecho
     comparativo_tardio_assumido?(handle.to_h)
   end
 
+  # O comparativo tardio chegou ao CLIENTE (mensagem pública)? Com uma pessoa no comando ele vira nota interna para
+  # ela (#313), e aí nem a fala da Lia nem a nota de "chegou" afirmam o arquivo. Decide pela mensagem, não por quem
+  # está no comando agora: no retry, ou com a pessoa saindo logo depois, as duas coisas se separam.
+  def entrega_tardia_publica?(handle)
+    Array(handle.to_h[COMPARATIVOS_TARDIOS_KEY]).any? do |token|
+      ::Autonomia::Agents::Tools::EntregaPublicada.para(run&.conversation, token)&.private == false
+    end
+  end
+
   # UM PEDIDO DO COMPARATIVO AO PORTAL, minutos depois do fecho (#3478). Em chat#585 o mesmo PDF que falhou no
   # prazo saiu minutos depois. A identidade vai à linha ANTES de publicar (`registrar_comparativo_tardio`).
   def entregas_tardias(handle)

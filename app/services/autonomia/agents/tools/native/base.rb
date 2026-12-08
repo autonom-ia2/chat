@@ -352,6 +352,11 @@ class Autonomia::Agents::Tools::Native::Base
     false
   end
 
+  # A entrega tardia chegou ao cliente como mensagem pública? Falso por padrão.
+  def entrega_tardia_publica?(_handle)
+    false
+  end
+
   # O aviso à equipe sobre a entrega tardia: `:agendada` (no fecho, no lugar da nota do desfecho), `:chegou`,
   # `:chegou_com_atendente` ou `:nao_saiu`. nil por padrão (sem nota).
   def nota_da_entrega_tardia(_estado)
