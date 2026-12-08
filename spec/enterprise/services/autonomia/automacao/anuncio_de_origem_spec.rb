@@ -57,6 +57,19 @@ RSpec.describe 'Automação livre: anúncio com meta_ads_view (#3474)', :aggrega
     expect(Autonomia::Automacao::Valores.new(alvo: card, quem: com).ler('card.anuncio')).to eq(toque['ad_name'])
   end
 
+  it 'com o nome vindo do cadastro de anúncios (toque só com o id), quem não vê continua lendo vazio' do
+    toque.delete('ad_name')
+    toque['source_id'] = '120200000000000001'
+    Crm::MetaAdObject.create!(account: account, meta_object_id: toque['source_id'], object_type: 'ad', name: 'Seguro auto sem complicação')
+    sem = pessoa_com(base)
+    com = pessoa_com([*base, 'meta_ads_view'])
+
+    expect(Autonomia::Automacao::Valores.new(alvo: card, quem: sem).ler('card.anuncio')).to be_nil
+    expect(Autonomia::Automacao::Valores.new(alvo: card, quem: com).ler('card.anuncio')).to eq('Seguro auto sem complicação')
+    expect(Autonomia::Automacao::NomesDeAnuncio.para(account, sem, na_conta(sem))).to eq([])
+    expect(Autonomia::Automacao::NomesDeAnuncio.para(account, com, na_conta(com))).to eq(['Seguro auto sem complicação'])
+  end
+
   it 'a lista de nomes só vai a quem vê o anúncio' do
     conversa
     sem = pessoa_com(base)
