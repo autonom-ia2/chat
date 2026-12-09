@@ -45,5 +45,17 @@ RSpec.describe Autonomia::Agents::LigacoesNaTela do
       expect(described_class.para(agent)['canal']).to eq('id' => inbox.id, 'nome' => 'Instagram Loja', 'recebe_ligacao' => false,
                                                           'whatsapp' => false, 'com_horario' => false)
     end
+
+    it 'sem caixa com ligações, mostra a do WhatsApp antes das outras' do
+      instagram = create(:inbox, account: account, name: 'Instagram Loja')
+      waha = create(:channel_api, account: account, webhook_url: 'https://waha.example/webhooks/chatwoot/abc',
+                                  additional_attributes: { 'provider' => 'waha', 'session' => 's1' })
+      [instagram, waha.inbox].each do |inbox|
+        Autonomia::Agents::AgentInbox.create!(agent: agent, inbox: inbox, account: account, papel: 'porta',
+                                              agent_bot: create(:agent_bot, account: account))
+      end
+
+      expect(described_class.para(agent)['canal']).to include('id' => waha.inbox.id, 'whatsapp' => true, 'recebe_ligacao' => false)
+    end
   end
 end

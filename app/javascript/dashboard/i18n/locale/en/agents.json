@@ -2074,9 +2074,10 @@
             "ERRO": "Could not save.",
             "ERRO_GARANTIA": "Nothing changed.",
             "TENTAR": "Try again",
-            "SALVO_ATIVADO_SEM_CHAVE": "Done. {nome} starts answering as soon as the account admin adds the OpenAI key."
+            "SALVO_ATIVADO_SEM_CHAVE": "Done. {nome} starts answering as soon as the account admin adds the OpenAI key.",
+            "SALVO_ATIVADO_AGENTE_PARADO": "Done. {nome} will answer calls once you turn on the switch next to the name, at the top of the page. It is on \"Stopped\" now."
           },
-          "AGENTE_DESLIGADO": "The \"{nome} answering customers\" switch, at the top of the page, is off. Until it is on again, calls ring only for the team.",
+          "AGENTE_DESLIGADO": "{nome} is not answering: the switch next to the name, at the top of the page, is on \"Stopped\". Turn it on for {nome} to answer calls again.",
           "CAIXA": {
             "VEIO": "You came from the calls of {nome}. Turn it on below and you go back there.",
             "VOLTAR": "Back to {nome}",

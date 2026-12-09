@@ -17,9 +17,10 @@ vi.mock('dashboard/composables/useIntegrationHook', () => ({
 
 const VOLTAR = '/app/accounts/1/agentes/7';
 
-const montar = ({ dispatch }) => {
+const montar = ({ dispatch, integracoes = [] }) => {
   const getters = reactive({
     'integrations/getUIFlags': { isFetching: false },
+    'integrations/getAppIntegrations': integracoes,
   });
   const store = {
     getters,
@@ -76,6 +77,22 @@ describe('IntegrationHooks (#3530)', () => {
     await wrapper
       .findAll('[data-integracao-nao-carregou] button')[1]
       .trigger('click');
+    expect(push).toHaveBeenCalledWith(VOLTAR);
+  });
+
+  it('a integração que não existe na conta diz isso e só oferece voltar', async () => {
+    integration.value = {};
+    const { wrapper, push } = montar({
+      dispatch: vi.fn(async () => {}),
+      integracoes: [{ id: 'slack' }],
+    });
+    await flushPromises();
+
+    const aviso = wrapper.find('[data-integracao-nao-carregou]');
+    expect(aviso.text()).toContain('INTEGRATION_APPS.NAO_CARREGOU.NAO_EXISTE');
+    const botoes = aviso.findAll('button');
+    expect(botoes).toHaveLength(1);
+    await botoes[0].trigger('click');
     expect(push).toHaveBeenCalledWith(VOLTAR);
   });
 });

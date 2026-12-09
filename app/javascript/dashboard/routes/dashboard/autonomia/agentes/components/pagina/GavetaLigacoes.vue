@@ -125,9 +125,12 @@ const avisoDeSalvo = () => {
     // Sem a chave da conta (a equipe não pode colocá-la), ainda não atende: não dizer que já atende.
     if (semChave)
       return t(`${NS}.SALVO_ATIVADO_SEM_CHAVE`, { nome: props.nome });
+    // Agente parado no topo da página: a regra está salva, mas a ligação ainda toca só para a equipe.
+    if (props.ligacoes.atende === false)
+      return t(`${NS}.SALVO_ATIVADO_AGENTE_PARADO`, { nome: props.nome });
     return t(`${NS}.SALVO_ATIVADO`, { nome: props.nome, canal });
   }
-  return t(`${NS}.SALVO`);
+  return t(`${NS}.SALVO`, { nome: props.nome });
 };
 
 const regra = () => ({
@@ -202,7 +205,7 @@ const CONTADOR =
               :id="`${base}-atender`"
               class="m-0 text-base font-semibold text-n-slate-12"
             >
-              {{ t(`${NS}.ATENDER`) }}
+              {{ t(`${NS}.ATENDER`, { nome }) }}
             </h3>
             <p class="m-0 text-sm text-n-slate-11">
               {{

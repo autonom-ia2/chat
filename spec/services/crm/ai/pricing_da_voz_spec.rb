@@ -17,6 +17,13 @@ RSpec.describe Crm::Ai::PricingDaVoz do
     expect(described_class.cost(model: 'gpt-realtime-2.1', usage: usage)).to be_within(1e-9).of(0.03772)
   end
 
+  it 'without the cache split by type, counts the cached total as text' do
+    sem_detalhe = usage.deep_dup
+    sem_detalhe['input_token_details'].delete('cached_tokens_details')
+    # texto: 700*4 + 300*0.4 + 100*24 = 5320; áudio: 500*32 + 300*64 = 35200
+    expect(described_class.cost(model: 'gpt-realtime-2.1', usage: sem_detalhe)).to be_within(1e-9).of(0.04052)
+  end
+
   it 'prices the live transcription by the minute' do
     expect(described_class.cost(model: 'gpt-realtime-whisper', usage: { type: 'duration', seconds: 90 })).to be_within(1e-9).of(0.0255)
   end
