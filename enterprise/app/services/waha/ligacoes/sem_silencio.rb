@@ -70,18 +70,25 @@ class Waha::Ligacoes::SemSilencio
     [duracao, silencios_de(linhas, duracao)]
   end
 
-  # "silence_start: 3.01" abre um silêncio e "silence_end: 20.00 | silence_duration: 16.99" fecha. O que ficou aberto
-  # vai até o fim do arquivo (o ffmpeg mais antigo não fecha o último).
+  # "silence_start: 3.01" abre um silêncio e "silence_end: 20.00 | silence_duration: 16.99" fecha o último aberto, linha a
+  # linha. O que ficou aberto vai até o fim do arquivo (o ffmpeg mais antigo não fecha o último); sem a duração, fica de
+  # fora (o lado vai inteiro).
   def silencios_de(linhas, duracao)
-    silencios = []
-    linhas.each do |linha|
-      silencios << [valor(linha, 'silence_start:'), nil] if linha.include?('silence_start:')
-      silencios.last[1] = valor(linha, 'silence_end:') if linha.include?('silence_end:') && silencios.any?
-    end
-    silencios.filter_map { |inicio, fim| [inicio, fim || duracao] if fim || duracao }
+    silencios = linhas.each_with_object([]) { |linha, lista| anotar(lista, linha) }
+    silencios.filter_map { |inicio, fim| fechado(inicio, fim || duracao) }
   end
 
-  def valor(linha, rotulo)
+  def anotar(silencios, linha)
+    silencios << [marca(linha, 'silence_start:'), nil] if linha.include?('silence_start:')
+    silencios.last[1] = marca(linha, 'silence_end:') if linha.include?('silence_end:') && silencios.any?
+  end
+
+  def fechado(inicio, fim)
+    [inicio, fim] if fim
+  end
+
+  # Os segundos depois do rótulo ("silence_end: 20.00 | silence_duration: …" dá 20.0).
+  def marca(linha, rotulo)
     linha.split(rotulo).last.split('|').first.to_f
   end
 
