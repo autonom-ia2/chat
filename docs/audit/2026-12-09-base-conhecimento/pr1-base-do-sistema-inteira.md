@@ -62,5 +62,5 @@ Tokens de entrada por resposta (`crm_ai_usage_events`, feature `agente_placar_re
 | **total desta rodada (opção A)** | **~3,17** |
 
 A rodada anterior do PR 1 (corte em pedaços, com resposta) gastou ~US$ 2,6 no mesmo banco (1,15 milhão de tokens de
-entrada). A linha de base gastou US$ 2,61. Somando tudo, a frente "qualidade da base de conhecimento" está em ~US$ 8,4
-de 10.
+entrada). A linha de base gastou US$ 2,61. Somando tudo, ~US$ 8,4 no teto antigo da frente (US$ 10). O Rodrigo
+corrigiu o teto: o PR 1 e o PR 2 juntos têm US$ 10 novos, dos quais esta rodada gastou 3,17.

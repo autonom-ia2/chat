@@ -55,7 +55,7 @@ module Autonomia
       # cláusulas longas; cortá-la em pedaços menores piorou a busca (medida no PR).
       def self.conteudo_do_trecho(trecho)
         conteudo = trecho.content.to_s
-        trecho.source&.base_do_sistema? ? conteudo : conteudo[0, SNIPPET_MAX_CHARS]
+        ::Autonomia::Agents::BaseDoSistema.da_fonte?(trecho.source) ? conteudo : conteudo[0, SNIPPET_MAX_CHARS]
       end
 
       # #2381 (D2 do tema 6, #1428): com a flag de conta, a mensagem de quando não souber vai ao modelo como orientação

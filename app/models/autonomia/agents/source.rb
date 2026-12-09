@@ -113,7 +113,6 @@ module Autonomia
       ].freeze
 
       validates :source_type, inclusion: { in: SOURCE_TYPES }
-
       # Validação branda dos campos de revisão: aceita nil (fontes antigas / ainda não revisadas) mas
       # rejeita valores fora do vocabulário pt-BR. allow_nil mantém a migração aditiva sem regressão.
       validates :review_status, inclusion: { in: REVIEW_STATUSES }, allow_nil: true
@@ -151,12 +150,6 @@ module Autonomia
       attr_accessor :leitura_de_imagem
 
       before_destroy :soltar_foto_da_conversa, prepend: true # antes do has_one_attached apagar o anexo
-
-      # #3570 — a base que o próprio sistema semeia: a do agente contratado (`Contratados::Base`) e a do Guia da
-      # Plataforma (`Guide::Seed`, `guide_scope`). O trecho dela chega inteiro ao modelo (PromptBuilder.conteudo_do_trecho).
-      def base_do_sistema?
-        metadata[::Autonomia::Agents::Contratados::Base::MARCA_DA_FONTE] == true || metadata['guide_scope'] == 'product'
-      end
 
       # token-guard idêntico ao padrão EmailCampaign#ai_guarded_update: marca processing + novo
       # sync_token; toda escrita posterior (mark_ready!/mark_failed!) só vence se o token ainda for
