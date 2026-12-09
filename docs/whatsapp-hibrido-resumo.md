@@ -527,3 +527,24 @@ celular.
   se caiu; não nasce mensagem nova, então nada dispara IA nem webhook.
 - **Limite:** uma ligação por atendente (atender outra encerra a que estava em curso). A caixa pode ter várias ao
   mesmo tempo, cada uma com um atendente.
+
+### O painel liga para o cliente (#3509, etapa 5)
+
+O atendente toca em **Ligar** no topo da conversa (ou na ficha do contato) e fala com o cliente pelo computador, pela
+mesma caixa WAHA e para o mesmo WhatsApp da conversa. Ninguém digita número nem escolhe caixa.
+
+- **Quando aparece:** a flag de conta `ligacoes_no_painel`, a chave da caixa ligada e o motor anunciando, além de
+  `autonomia.calls == "c2y-calls-1"`, a lista `autonomia.callsFeatures` com `"place"`. A versão continua
+  `c2y-calls-1`: trocá-la desligaria o atender de quem já usa. Motor sem `"place"`: sem botão, e a aba Ligações da
+  caixa fala só de atender.
+- **Ligar:** `POST /api/v1/accounts/:id/waha_calls` (`conversation_id`, `ref`) → `Waha::Ligacoes::Ligar`, que chama
+  `POST /api/{session}/c2y/calls` no motor com o chatId da conversa. O `ref` evita duas ligações num toque duplo.
+  Erro do motor antes de chamar o cliente: o painel tenta mais uma vez sozinho. Deu certo: `Call` com
+  `direction: outgoing` e quem ligou em `accepted_by_agent_id`, e a linha da conversa "Ligação feita por {nome}"
+  (o conector não cria linha para ligação feita). Não deu (sem WhatsApp, caixa desconectada, limite): nada é gravado.
+- **Eventos:** o mesmo `call.status`, com `direction: outgoing`. Nada toca no painel; `in_progress` marca que o
+  cliente atendeu, e o fim põe o motivo na linha (ocupado, recusou, não atendeu, não chegou, cancelada). A linha de
+  ligação feita nunca reabre a conversa.
+- **Limite opcional:** na aba Ligações da caixa, desligado por padrão (`additional_attributes['c2y_calls_limite_por_dia']`).
+  Conta só as ligações feitas no dia, no fuso da caixa. O motor não tem limite.
+- **Contrato completo:** comentário do contrato na Issue #3509.
