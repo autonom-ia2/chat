@@ -80,6 +80,8 @@ describe Waha::Ligacoes::Passagem do
     end
 
     it 'colega que o funil esconde da conversa não existe para a passagem' do
+      # A conversa nasce antes do dublê: o aviso de conversa nova também consulta o funil.
+      call
       allow(Crm::Access::Recipients).to receive(:new).and_return(instance_double(Crm::Access::Recipients, blocked_user_ids: [bruno.id]))
 
       expect { passagem(marina).iniciar(bruno, 'direto') }.to raise_error(ActiveRecord::RecordNotFound)
@@ -335,7 +337,8 @@ describe Waha::Ligacoes::Passagem do
         .to have_enqueued_job(Waha::Ligacoes::PassagemJob).with(call.id, anything, 'tocando')
       expect(guardada).to include('rodada' => 'livres', 'para' => [bruno.id], 'fase' => 'tocando')
       expect(call.reload.status).to eq('in_progress')
-      expect(ActionCable.server).to avisos_para(bruno, 'chegou')
+      # Bruno: a passagem direta, a abertura dos livres e agora a devolução da rodada.
+      expect(ActionCable.server).to avisos_para(bruno, 'chegou').exactly(3).times
     end
 
     it 'nos livres, "Agora não" depois de atender devolve a rodada; sem tempo sobrando, encerra' do
