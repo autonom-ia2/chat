@@ -32,10 +32,11 @@ class Api::V1::Accounts::WahaCallsController < Api::V1::Accounts::BaseController
   end
 
   # "Deixar com Bia" (#3530): a agente de IA da conversa atende já, sem esperar os toques. 422 quando não há agente que
-  # atenda esta ligação (desligada, sem "Atender ligações") ou ela já parou de tocar.
+  # atenda esta ligação (desligada, sem "Atender ligações", sem a chave da conta ou parada) ou ela já parou de tocar.
   def agente
-    agente = Waha::Ligacoes::Ia::Decisao.new(@call).quem_atende
-    return render json: { error: 'no_agent' }, status: :unprocessable_entity if agente.nil? || @call.status != 'ringing'
+    decisao = Waha::Ligacoes::Ia::Decisao.new(@call)
+    agente = decisao.quem_atende
+    return render json: { error: 'no_agent' }, status: :unprocessable_entity if agente.nil? || @call.status != 'ringing' || !decisao.pode_prometer?
 
     Waha::Ligacoes::AgenteAtendeJob.perform_later(@call.id, agente.id)
     head :accepted

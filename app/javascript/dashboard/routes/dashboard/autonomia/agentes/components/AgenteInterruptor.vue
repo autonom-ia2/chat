@@ -49,7 +49,7 @@ const alternar = () => {
         :class="ligado ? 'start-6' : 'start-1'"
       />
     </span>
-    <span aria-hidden="true">
+    <span aria-hidden="true" class="text-start">
       {{
         ligado
           ? textoLigado || t('AGENTS.JORNADA.STATUS.ATENDENDO')

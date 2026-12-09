@@ -2078,7 +2078,7 @@
           "LIGADA_SEM_CREDITO": "Ligada, mas parada até o crédito voltar",
           "LIGADA_CHAVE_INVALIDA": "Ligada, mas parada até trocar a chave",
           "SEM_CREDITO_TITULO": "{nome} está parada: acabou o crédito na OpenAI",
-          "SEM_CREDITO_TEXTO_ADMIN": "Ela não responde mensagens nem ligações até o crédito voltar. Leva uns minutos: é só pôr crédito na sua conta da OpenAI.",
+          "SEM_CREDITO_TEXTO_ADMIN": "Ela não responde mensagens nem ligações até o crédito voltar. Depois de pôr crédito na sua conta da OpenAI, ela volta a atender sozinha.",
           "SEM_CREDITO_TEXTO_EQUIPE": "Ela não responde mensagens nem ligações até o crédito voltar. Peça para quem administra a conta pôr crédito na OpenAI.",
           "CHAVE_INVALIDA_TITULO": "{nome} está parada: a chave da OpenAI não vale mais",
           "CHAVE_INVALIDA_TEXTO_ADMIN": "A OpenAI recusou a chave da conta. Ela não responde mensagens nem ligações até você trocar por uma chave nova.",

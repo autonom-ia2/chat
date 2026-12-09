@@ -142,7 +142,8 @@ RSpec.describe 'WAHA Calls API (#3502)', type: :request do
   describe '"Deixar com Bia" (#3530)' do
     it 'pede à agente de IA da conversa que atenda já' do
       bia = instance_double(Autonomia::Agents::Agent, id: 99)
-      allow(Waha::Ligacoes::Ia::Decisao).to receive(:new).and_return(instance_double(Waha::Ligacoes::Ia::Decisao, quem_atende: bia))
+      decisao = instance_double(Waha::Ligacoes::Ia::Decisao, quem_atende: bia, pode_prometer?: true)
+      allow(Waha::Ligacoes::Ia::Decisao).to receive(:new).and_return(decisao)
 
       expect do
         post "#{base}/#{call.id}/agente", headers: agent.create_new_auth_token, as: :json
@@ -151,7 +152,8 @@ RSpec.describe 'WAHA Calls API (#3502)', type: :request do
     end
 
     it 'sem agente que atenda, responde 422 e a ligação segue tocando' do
-      allow(Waha::Ligacoes::Ia::Decisao).to receive(:new).and_return(instance_double(Waha::Ligacoes::Ia::Decisao, quem_atende: nil))
+      decisao = instance_double(Waha::Ligacoes::Ia::Decisao, quem_atende: nil, pode_prometer?: true)
+      allow(Waha::Ligacoes::Ia::Decisao).to receive(:new).and_return(decisao)
 
       post "#{base}/#{call.id}/agente", headers: agent.create_new_auth_token, as: :json
 

@@ -66,7 +66,7 @@ const faixa = computed(() => FAIXA_DA_PARADA[props.parada] || null);
       v-if="podeColocarChave"
       data-resolver-parada
       class="shrink-0 max-sm:w-full"
-      icone="i-lucide-list-checks"
+      :icone="faixa.icone"
       @click="colocarChave"
     >
       {{ t(faixa.botao) }}

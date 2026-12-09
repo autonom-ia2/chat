@@ -67,7 +67,8 @@
       "AGENTE_ATENDEU_TITULO": "{nome} atendeu a ligação",
       "AGENTE_ATENDEU_TEXTO": "Você não precisa fazer nada. Na conversa, dá para acompanhar o que está sendo dito.",
       "DEIXAR_COM": "Deixar com {nome}",
-      "SELO_AO_VIVO": "Ao vivo"
+      "AGENTE_NAO_CONSEGUIU": "{nome} não conseguiu atender. Atenda você ou pegue o celular da empresa.",
+      "ATENDER_NO_LUGAR": "Atender no lugar de {nome}"
     },
     "CONVERSA": {
       "ATENDIDA_POR": "Ligação atendida por {nome}",
@@ -83,9 +84,10 @@
       "IA_SEM_CHAVE": "{nome} não atendeu: falta a chave da OpenAI da conta",
       "IA_SEM_CREDITO": "{nome} não atendeu: acabou o crédito na OpenAI",
       "IA_CHAVE_INVALIDA": "{nome} não atendeu: a chave da OpenAI não vale mais",
-      "IA_COLOCAR_CHAVE": "Colocar a chave para {nome} atender as próximas",
-      "IA_POR_CREDITO": "Ver como pôr crédito para {nome} atender as próximas",
-      "IA_TROCAR_CHAVE": "Trocar a chave para {nome} atender as próximas"
+      "IA_COLOCAR_CHAVE": "Colocar a chave",
+      "IA_POR_CREDITO": "Ver como pôr crédito",
+      "IA_TROCAR_CHAVE": "Trocar a chave",
+      "CLIENTE_SEM_RESPOSTA": "O cliente ficou sem resposta. Escreva para ele aqui embaixo."
     },
     "CAIXA": {
       "ABA": "Ligações",

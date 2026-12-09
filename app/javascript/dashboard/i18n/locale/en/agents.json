@@ -2078,7 +2078,7 @@
           "LIGADA_SEM_CREDITO": "On, but stopped until the credit is back",
           "LIGADA_CHAVE_INVALIDA": "On, but stopped until the key is replaced",
           "SEM_CREDITO_TITULO": "{nome} is stopped: the OpenAI credit ran out",
-          "SEM_CREDITO_TEXTO_ADMIN": "She won't answer messages or calls until the credit is back. It takes a few minutes: just add credit to your OpenAI account.",
+          "SEM_CREDITO_TEXTO_ADMIN": "She won't answer messages or calls until the credit is back. Once you add credit to your OpenAI account, she starts answering again on her own.",
           "SEM_CREDITO_TEXTO_EQUIPE": "She won't answer messages or calls until the credit is back. Ask the account admin to add OpenAI credit.",
           "CHAVE_INVALIDA_TITULO": "{nome} is stopped: the OpenAI key is no longer valid",
           "CHAVE_INVALIDA_TEXTO_ADMIN": "OpenAI rejected the account's key. She won't answer messages or calls until you replace it with a new key.",

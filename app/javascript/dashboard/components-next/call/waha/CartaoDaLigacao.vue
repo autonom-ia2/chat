@@ -41,6 +41,8 @@ const props = defineProps({
   toquesDaAgente: { type: Number, default: null },
   // Quem atendeu foi a agente de IA: a equipe só acompanha, pela conversa.
   agenteIa: { type: Boolean, default: false },
+  // A agente ia atender e não conseguiu: a ligação volta para a pessoa.
+  agenteFalhou: { type: String, default: '' },
 });
 
 const emit = defineEmits([
@@ -92,11 +94,23 @@ const confirmandoRecusa = ref(false);
 const indoProCelular = ref(false);
 // "Deixar com Bia" fica no lugar de Recusar: com a agente de IA, recusar derrubaria a ligação que ela pode atender.
 const mostraDeixarComAgente = computed(
-  () => tocando.value && Boolean(props.agente) && !confirmandoRecusa.value
+  () =>
+    tocando.value &&
+    Boolean(props.agente) &&
+    props.toquesDaAgente !== 0 &&
+    !confirmandoRecusa.value
+);
+// A agente já está atendendo: "Atender" vira a opção de passar na frente dela, sem destaque.
+const agenteAtendendo = computed(
+  () => tocando.value && Boolean(props.agente) && props.toquesDaAgente === 0
 );
 // O rodapé: "Ir para a conversa" depende de onde a pessoa está; Recusar e Diminuir, só do estado.
 const mostraRecusar = computed(
-  () => tocando.value && !props.agente && !confirmandoRecusa.value
+  () =>
+    tocando.value &&
+    !props.agente &&
+    !props.agenteFalhou &&
+    !confirmandoRecusa.value
 );
 const mostraRodape = computed(
   () =>
@@ -125,8 +139,6 @@ const selo = computed(() => {
     return { texto: tx('RECONECTANDO'), cor: 'text-n-amber-11', pulsa: true };
   if (e.value === ESTADOS.NO_CELULAR)
     return { texto: tx('SELO_NO_CELULAR'), cor: 'text-n-teal-11' };
-  if (comAgenteIa.value)
-    return { texto: tx('SELO_AO_VIVO'), cor: 'text-n-teal-11', pulsa: true };
   if (e.value === ESTADOS.POR_COLEGA)
     return {
       texto: tx('SELO_COM', { nome: props.colega }),
@@ -154,6 +166,12 @@ const aviso = computed(() => {
             props.toquesDaAgente
           )
         : tx('AGENTE_ATENDE_AGORA', { nome: props.agente }),
+    };
+  if (tocando.value && props.agenteFalhou)
+    return {
+      tom: 'ambar',
+      icone: 'i-ph-warning-bold',
+      titulo: tx('AGENTE_NAO_CONSEGUIU', { nome: props.agenteFalhou }),
     };
   if (comAgenteIa.value)
     return {
@@ -495,6 +513,18 @@ const BOTAO = 'flex-1 !h-11';
     >
       <template v-if="tocando">
         <NextButton
+          v-if="agenteAtendendo"
+          ref="atender"
+          :label="tx('ATENDER_NO_LUGAR', { nome: agente })"
+          icon="i-ph-phone-fill"
+          slate
+          faded
+          lg
+          class="!h-11"
+          @click="emit('atender')"
+        />
+        <NextButton
+          v-else
           ref="atender"
           :label="tx('ATENDER')"
           icon="i-ph-phone-fill"

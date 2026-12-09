@@ -22,7 +22,7 @@ class Waha::Ligacoes::Ia::Decisao
 
     Waha::Ligacoes::AgenteAtendeJob.set(wait: espera.seconds).perform_later(@call.id, agente.id)
     # O cartão de quem vê a ligação tocar conta os toques que faltam ("Se ninguém atender, Bia atende daqui a 2 toques").
-    @call.broadcast_voice_call_event('agente_vai_atender', agente: agente.name, segundos: espera) if espera.positive? && pode_prometer?
+    @call.broadcast_voice_call_event('agente_vai_atender', agente: agente.name, segundos: espera) if pode_prometer?
   rescue StandardError => e
     Rails.logger.error("[voz] decisão de atender falhou call=#{@call.id} #{e.class}")
     ChatwootExceptionTracker.new(e, account: @call.account).capture_exception
@@ -37,12 +37,13 @@ class Waha::Ligacoes::Ia::Decisao
     agente if agente&.atende_cliente? && agente.ligacoes&.dig('inbound')
   end
 
-  private
-
-  # Sem a chave da conta, ou com a OpenAI recusando, o cartão não promete que ela atende (o job ainda tenta).
+  # Sem a chave da conta, ou com a OpenAI recusando, o cartão não promete que ela atende (o job ainda tenta), e "Deixar
+  # com Bia" responde que ela não pode.
   def pode_prometer?
     Autonomia::Agents::Voz::Sessao.chave(@call.account).present? && Autonomia::Agents::Voz::Parada.motivo(@call.account_id).nil?
   end
+
+  private
 
   def espera(resposta)
     regra = aberta? ? resposta['business_hours'] : resposta['outside']

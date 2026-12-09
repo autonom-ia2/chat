@@ -315,13 +315,18 @@ const atender = async ligacao => {
   }
 };
 
-// A agente que ainda vale esperar: passados 15 s da hora marcada sem ela atender (sem chave, sem a ponte de voz), o
-// cartão volta a ser o de sempre, com Recusar, em vez de dizer para sempre que ela está atendendo.
+// A agente que ainda vale esperar. Passados 15 s da hora marcada sem ela atender (a ponte de voz fora, a OpenAI
+// recusou), o cartão diz que ela não conseguiu e devolve a ligação à pessoa, em vez de dizer para sempre que ela está
+// atendendo.
 const AGENTE_TOLERANCIA = 15000;
 const agenteValendo = ligacao =>
-  ligacao.agenteAte && agora.value - ligacao.agenteAte < AGENTE_TOLERANCIA
+  ligacao.agente &&
+  ligacao.agenteAte &&
+  agora.value - ligacao.agenteAte < AGENTE_TOLERANCIA
     ? ligacao.agente
     : '';
+const agenteFalhou = ligacao =>
+  ligacao.agente && !agenteValendo(ligacao) ? ligacao.agente : '';
 // Quantos toques de 5 s faltam até a agente de IA atender (null = nenhuma agente vai atender).
 const toquesDaAgente = ligacao => {
   if (!agenteValendo(ligacao)) return null;
@@ -332,7 +337,7 @@ const toquesDaAgente = ligacao => {
 const deixarComAgente = ligacao => {
   mudar(ligacao, { agenteAte: Date.now() });
   LigacoesWahaAPI.deixarComAgente(ligacao.id).catch(() => {
-    mudar(ligacao, { agente: '', agenteAte: null });
+    mudar(ligacao, { agenteAte: Date.now() - AGENTE_TOLERANCIA });
   });
 };
 
@@ -443,6 +448,7 @@ const lugar = computed(() => {
       :fone-trocado="ligacao.foneTrocado"
       :na-conversa="naConversa(ligacao)"
       :agente="agenteValendo(ligacao)"
+      :agente-falhou="agenteFalhou(ligacao)"
       :toques-da-agente="toquesDaAgente(ligacao)"
       :agente-ia="ligacao.agenteIa"
       @atender="atender(ligacao)"

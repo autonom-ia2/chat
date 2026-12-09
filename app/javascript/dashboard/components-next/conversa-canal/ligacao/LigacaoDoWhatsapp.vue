@@ -80,9 +80,7 @@ const RESOLVER_DA_IA = {
 };
 const resolverDaIa = computed(() => {
   const chave = RESOLVER_DA_IA[resumo.value?.iaNaoAtendeu?.motivo];
-  return chave && podeColocarChave.value
-    ? t(chave, { nome: resumo.value.iaNaoAtendeu.nome })
-    : '';
+  return chave && podeColocarChave.value ? t(chave) : '';
 });
 const motivoDaIa = computed(() => {
   const nao = resumo.value?.iaNaoAtendeu;
@@ -221,10 +219,17 @@ const icone = computed(() => {
       </span>
     </div>
 
+    <p
+      v-if="motivoDaIa && ligacaoPerdida(resumo)"
+      class="m-0 mt-1 ps-[52px] text-[13px] text-[#3B3B3B] dark:text-[#D1D1D1]"
+      data-cliente-sem-resposta
+    >
+      {{ t('LIGACAO_NO_PAINEL.CONVERSA.CLIENTE_SEM_RESPOSTA') }}
+    </p>
     <button
       v-if="resolverDaIa && ligacaoPerdida(resumo)"
       type="button"
-      class="flex items-center gap-1.5 min-h-11 mt-1 ps-[52px] text-start text-[13px] font-medium text-[#027EB5] dark:text-[#53BDEB] hover:underline focus-visible:underline"
+      class="flex items-center gap-1.5 min-h-11 ps-[52px] text-start text-[13px] font-medium text-[#027EB5] dark:text-[#53BDEB] hover:underline focus-visible:underline"
       data-resolver-da-ia
       @click="colocarChave"
     >

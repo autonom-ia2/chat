@@ -67,7 +67,8 @@
       "AGENTE_ATENDEU_TITULO": "{nome} answered the call",
       "AGENTE_ATENDEU_TEXTO": "You don't need to do anything. You can follow what is being said in the conversation.",
       "DEIXAR_COM": "Leave it to {nome}",
-      "SELO_AO_VIVO": "Live"
+      "AGENTE_NAO_CONSEGUIU": "{nome} couldn't answer. Answer it yourself or pick up the company phone.",
+      "ATENDER_NO_LUGAR": "Answer instead of {nome}"
     },
     "CONVERSA": {
       "ATENDIDA_POR": "Call answered by {nome}",
@@ -83,9 +84,10 @@
       "IA_SEM_CHAVE": "{nome} didn't answer: the account's OpenAI key is missing",
       "IA_SEM_CREDITO": "{nome} didn't answer: the OpenAI credit ran out",
       "IA_CHAVE_INVALIDA": "{nome} didn't answer: the OpenAI key is no longer valid",
-      "IA_COLOCAR_CHAVE": "Add the key so {nome} answers the next ones",
-      "IA_POR_CREDITO": "See how to add credit so {nome} answers the next ones",
-      "IA_TROCAR_CHAVE": "Replace the key so {nome} answers the next ones"
+      "IA_COLOCAR_CHAVE": "Add the key",
+      "IA_POR_CREDITO": "See how to add credit",
+      "IA_TROCAR_CHAVE": "Replace the key",
+      "CLIENTE_SEM_RESPOSTA": "The customer got no answer. Write to them below."
     },
     "CAIXA": {
       "ABA": "Calls",
