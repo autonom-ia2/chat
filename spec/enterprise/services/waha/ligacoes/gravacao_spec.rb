@@ -37,8 +37,8 @@ describe Waha::Ligacoes::Gravacao do
   end
 
   it 'guarda o áudio na linha da ligação, confirma ao motor e pede o resumo' do
-    expect { processar }.to have_enqueued_job(Waha::Ligacoes::ResumoJob).with(call.id)
-                                                                         .and(not_have_enqueued_job(Messages::AudioTranscriptionJob))
+    pede_o_resumo = have_enqueued_job(Waha::Ligacoes::ResumoJob).with(call.id)
+    expect { processar }.to pede_o_resumo.and(not_have_enqueued_job(Messages::AudioTranscriptionJob))
 
     anexo = linha.reload.attachments.sole
     expect(anexo).to have_attributes(file_type: 'audio')
@@ -72,13 +72,13 @@ describe Waha::Ligacoes::Gravacao do
   end
 
   it 'outro job da mesma ligação em andamento: sai sem baixar' do
-    ::Redis::Alfred.set("waha:ligacao:gravacao:#{call.id}", 1, ex: 60)
+    Redis::Alfred.set("waha:ligacao:gravacao:#{call.id}", 1, ex: 60)
 
     processar
 
     expect(motor).not_to have_received(:gravacao)
   ensure
-    ::Redis::Alfred.delete("waha:ligacao:gravacao:#{call.id}")
+    Redis::Alfred.delete("waha:ligacao:gravacao:#{call.id}")
   end
 
   it 'sem a linha na conversa, a gravação fica no registro da ligação' do

@@ -150,8 +150,8 @@ describe Waha::Ligacoes::Resumo do
   end
 
   describe '.visivel' do
-    def visivel(estado, em)
-      call.update!(meta: { 'resumo' => { 'estado' => estado, 'em' => em.to_i } })
+    def visivel(estado, quando)
+      call.update!(meta: { 'resumo' => { 'estado' => estado, 'em' => quando.to_i } })
       described_class.visivel(Call.find(call.id))['estado']
     end
 

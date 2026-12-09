@@ -9,8 +9,8 @@ module Waha::Ligacoes::GravacaoDoRegistro
   end
 
   def recording_file
-    anexo = waha? && message ? message.attachments.find(&:audio?) : nil
-    return anexo.file if anexo&.file&.attached?
+    anexo = gravacao_na_linha
+    return anexo.file if anexo
 
     recording if recording.attached?
   end
@@ -22,5 +22,14 @@ module Waha::Ligacoes::GravacaoDoRegistro
     dados = meta.to_h
     resumo = Waha::Ligacoes::Resumo.visivel(self)&.except('cadeia')
     { gravacao: dados['gravacao'], resumo: resumo, falas: dados['falas'] }.compact
+  end
+
+  private
+
+  # O áudio da linha da ligação na conversa, com o arquivo já guardado.
+  def gravacao_na_linha
+    return unless waha? && message
+
+    message.attachments.find { |anexo| anexo.audio? && anexo.file.attached? }
   end
 end

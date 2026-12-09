@@ -28,8 +28,8 @@ module Waha::Client::Ligacoes
   # ligação de 1 h tem ~14 MB. Devolve o sha256 que o motor anuncia no cabeçalho. 404: já confirmada, ou nunca houve.
   def c2y_call_recording(session:, call_id:, destino:)
     caminho = "/api/#{session}/c2y/calls/#{URI.encode_www_form_component(call_id)}/recording"
-    resposta = HTTParty.get("#{@base}#{caminho}", headers: headers.merge('Accept' => 'audio/ogg'), stream_body: true,
-                                                   timeout: RECORDING_TIMEOUT) do |pedaco|
+    opcoes = { headers: headers.merge('Accept' => 'audio/ogg'), stream_body: true, timeout: RECORDING_TIMEOUT }
+    resposta = HTTParty.get("#{@base}#{caminho}", **opcoes) do |pedaco|
       destino.write(pedaco) if pedaco.code == 200
     end
     raise NotFound.new("WAHA GET #{caminho} -> 404", status: 404) if resposta.code == 404

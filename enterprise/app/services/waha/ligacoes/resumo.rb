@@ -152,12 +152,15 @@ class Waha::Ligacoes::Resumo
   def transcrever(credencial)
     cliente = Crm::Ai::TranscriptionClient.new(credential: credencial)
     com_os_lados do |lados|
-      lados.flat_map do |lado, caminho|
-        trechos = Array(cliente.transcribe_segments(caminho)['segments'])
-        trechos.reject { |trecho| trecho['no_speech_prob'].to_f > SILENCIO || trecho['text'].to_s.strip.empty? }
-               .map { |trecho| { 't' => trecho['start'].to_f.floor, 'lado' => lado, 'texto' => trecho['text'].to_s.strip } }
-      end.sort_by { |fala| fala['t'] }
+      falas = lados.flat_map { |lado, caminho| falas_do_lado(cliente, lado, caminho) }
+      falas.sort_by { |fala| fala['t'] }
     end
+  end
+
+  def falas_do_lado(cliente, lado, caminho)
+    trechos = Array(cliente.transcribe_segments(caminho)['segments'])
+    trechos.reject { |trecho| trecho['no_speech_prob'].to_f > SILENCIO || trecho['text'].to_s.strip.empty? }
+           .map { |trecho| { 't' => trecho['start'].to_f.floor, 'lado' => lado, 'texto' => trecho['text'].to_s.strip } }
   end
 
   # Os dois lados da gravação em arquivos separados (mono), apagados no fim.

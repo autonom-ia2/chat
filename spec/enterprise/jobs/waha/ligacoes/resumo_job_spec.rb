@@ -19,8 +19,8 @@ RSpec.describe Waha::Ligacoes::ResumoJob do
   end
 
   after do
-    %w[sem_credito chave_invalida].each { |estado| ::Redis::Alfred.delete("waha:ligacao:aviso_da_chave:#{estado}:#{account.id}") }
-    ::Redis::Alfred.delete("waha:ligacao:resumo:#{call.id}")
+    %w[sem_credito chave_invalida].each { |estado| Redis::Alfred.delete("waha:ligacao:aviso_da_chave:#{estado}:#{account.id}") }
+    Redis::Alfred.delete("waha:ligacao:resumo:#{call.id}")
   end
 
   def falha(erro = nil, **opcoes)
@@ -98,7 +98,7 @@ RSpec.describe Waha::Ligacoes::ResumoJob do
     end
 
     it 'com outro job da mesma ligação rodando, sai sem fazer nada' do
-      ::Redis::Alfred.set("waha:ligacao:resumo:#{call.id}", 1, ex: 60)
+      Redis::Alfred.set("waha:ligacao:resumo:#{call.id}", 1, ex: 60)
 
       described_class.perform_now(call.id)
 

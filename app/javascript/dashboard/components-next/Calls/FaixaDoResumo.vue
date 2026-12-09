@@ -58,27 +58,30 @@ const irParaAChave = () => {
 </script>
 
 <template>
-  <div
-    v-if="textos"
-    class="flex flex-wrap items-center gap-3 p-4 mt-4 rounded-xl bg-n-alpha-1 outline outline-1 outline-n-weak"
-    role="status"
-    data-faixa-do-resumo
-  >
-    <Icon :icon="textos.icone" class="size-5 shrink-0 text-n-teal-11" />
-    <div class="flex-1 min-w-[220px]">
-      <p class="m-0 text-body-main font-medium text-n-slate-12">
-        {{ titulo }}
-      </p>
-      <p class="m-0 text-body-main text-n-slate-11">{{ texto }}</p>
+  <!-- Raiz sempre presente (vue/no-root-v-if): o que some é o conteúdo. -->
+  <div class="contents">
+    <div
+      v-if="textos"
+      class="flex flex-wrap items-center gap-3 p-4 mt-4 rounded-xl bg-n-alpha-1 outline outline-1 outline-n-weak"
+      role="status"
+      data-faixa-do-resumo
+    >
+      <Icon :icon="textos.icone" class="size-5 shrink-0 text-n-teal-11" />
+      <div class="flex-1 min-w-[220px]">
+        <p class="m-0 text-body-main font-medium text-n-slate-12">
+          {{ titulo }}
+        </p>
+        <p class="m-0 text-body-main text-n-slate-11">{{ texto }}</p>
+      </div>
+      <Button
+        v-if="resolveAChave"
+        :label="t(textos.botao)"
+        :icon="textos.iconeDoBotao"
+        size="sm"
+        class="!h-11"
+        data-ir-para-a-chave
+        @click="irParaAChave"
+      />
     </div>
-    <Button
-      v-if="resolveAChave"
-      :label="t(textos.botao)"
-      :icon="textos.iconeDoBotao"
-      size="sm"
-      class="!h-11"
-      data-ir-para-a-chave
-      @click="irParaAChave"
-    />
   </div>
 </template>

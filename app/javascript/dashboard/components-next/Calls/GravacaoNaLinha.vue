@@ -65,80 +65,83 @@ const naConversa = computed(() => ({
 </script>
 
 <template>
-  <div
-    v-if="linha"
-    class="flex items-start gap-2 pb-3 -mt-1.5 lg:ps-[34px] text-body-main"
-    data-gravacao-na-linha
-  >
-    <template v-if="textoSemAudio">
-      <Icon
-        :icon="
-          linha.tipo === 'nao_gravada'
-            ? 'i-lucide-file-x-2'
-            : 'i-lucide-audio-lines'
-        "
-        class="size-4 mt-0.5 shrink-0 text-n-slate-10"
-      />
-      <span class="text-n-slate-11" role="status">{{ textoSemAudio }}</span>
-    </template>
+  <!-- Raiz sempre presente (vue/no-root-v-if): o que some é o conteúdo. -->
+  <div class="contents">
+    <div
+      v-if="linha"
+      class="flex items-start gap-2 pb-3 -mt-1.5 lg:ps-[34px] text-body-main"
+      data-gravacao-na-linha
+    >
+      <template v-if="textoSemAudio">
+        <Icon
+          :icon="
+            linha.tipo === 'nao_gravada'
+              ? 'i-lucide-file-x-2'
+              : 'i-lucide-audio-lines'
+          "
+          class="size-4 mt-0.5 shrink-0 text-n-slate-10"
+        />
+        <span class="text-n-slate-11" role="status">{{ textoSemAudio }}</span>
+      </template>
 
-    <template v-else-if="linha.tipo === 'pronto'">
-      <Icon
-        icon="i-lucide-sparkles"
-        class="size-4 mt-0.5 shrink-0 text-n-teal-11"
-      />
-      <span class="min-w-0 flex-1 text-n-slate-12" data-resumo-na-linha>
-        {{ linha.quis }}
-        <template v-if="linha.combinado">
-          <b class="font-medium">{{
-            t('LIGACAO_NO_PAINEL.GRAVACAO.COMBINADO')
-          }}</b>
-          {{ linha.combinado }}
-        </template>
-        <RouterLink
-          :to="naConversa"
-          class="inline-flex items-center min-h-11 -my-3 ms-1 font-medium text-n-blue-11"
-          data-ver-na-conversa
-        >
-          {{ t('LIGACAO_NO_PAINEL.GRAVACAO.VER_NA_CONVERSA') }}
-        </RouterLink>
-      </span>
-    </template>
-
-    <template v-else>
-      <Icon
-        icon="i-lucide-sparkles"
-        class="size-4 mt-0.5 shrink-0 text-n-teal-11"
-      />
-      <span class="min-w-0 flex-1 text-n-slate-11" role="status">
-        <template v-if="linha.tipo === 'fazendo'">
-          {{ t('LIGACAO_NO_PAINEL.GRAVACAO.FAZENDO') }}
-        </template>
-        <template v-else>
-          <template v-if="pedidoFalhou">
-            {{ t('LIGACAO_NO_PAINEL.GRAVACAO.TENTAR_FALHOU') }}
+      <template v-else-if="linha.tipo === 'pronto'">
+        <Icon
+          icon="i-lucide-sparkles"
+          class="size-4 mt-0.5 shrink-0 text-n-teal-11"
+        />
+        <span class="min-w-0 flex-1 text-n-slate-12" data-resumo-na-linha>
+          {{ linha.quis }}
+          <template v-if="linha.combinado">
+            <b class="font-medium">{{
+              t('LIGACAO_NO_PAINEL.GRAVACAO.COMBINADO')
+            }}</b>
+            {{ linha.combinado }}
           </template>
-          <template v-else-if="linha.tipo === 'sem_resumo'">
-            {{ t('LIGACAO_NO_PAINEL.GRAVACAO.SEM_RESUMO_CURTO') }}
+          <RouterLink
+            :to="naConversa"
+            class="inline-flex items-center min-h-11 -my-3 ms-1 font-medium text-n-blue-11"
+            data-ver-na-conversa
+          >
+            {{ t('LIGACAO_NO_PAINEL.GRAVACAO.VER_NA_CONVERSA') }}
+          </RouterLink>
+        </span>
+      </template>
+
+      <template v-else>
+        <Icon
+          icon="i-lucide-sparkles"
+          class="size-4 mt-0.5 shrink-0 text-n-teal-11"
+        />
+        <span class="min-w-0 flex-1 text-n-slate-11" role="status">
+          <template v-if="linha.tipo === 'fazendo'">
+            {{ t('LIGACAO_NO_PAINEL.GRAVACAO.FAZENDO') }}
           </template>
           <template v-else>
-            {{ t('LIGACAO_NO_PAINEL.GRAVACAO.NAO_DEU') }}
+            <template v-if="pedidoFalhou">
+              {{ t('LIGACAO_NO_PAINEL.GRAVACAO.TENTAR_FALHOU') }}
+            </template>
+            <template v-else-if="linha.tipo === 'sem_resumo'">
+              {{ t('LIGACAO_NO_PAINEL.GRAVACAO.SEM_RESUMO_CURTO') }}
+            </template>
+            <template v-else>
+              {{ t('LIGACAO_NO_PAINEL.GRAVACAO.NAO_DEU') }}
+            </template>
+            <button
+              type="button"
+              class="inline-flex items-center min-h-11 -my-3 ms-1 px-0 bg-transparent font-medium text-n-blue-11"
+              :disabled="pedindo"
+              data-tentar-de-novo
+              @click="tentarDeNovo"
+            >
+              {{
+                linha.tipo === 'sem_resumo'
+                  ? t('LIGACAO_NO_PAINEL.GRAVACAO.RESUMIR')
+                  : t('LIGACAO_NO_PAINEL.GRAVACAO.TENTAR_DE_NOVO')
+              }}
+            </button>
           </template>
-          <button
-            type="button"
-            class="inline-flex items-center min-h-11 -my-3 ms-1 px-0 bg-transparent font-medium text-n-blue-11"
-            :disabled="pedindo"
-            data-tentar-de-novo
-            @click="tentarDeNovo"
-          >
-            {{
-              linha.tipo === 'sem_resumo'
-                ? t('LIGACAO_NO_PAINEL.GRAVACAO.RESUMIR')
-                : t('LIGACAO_NO_PAINEL.GRAVACAO.TENTAR_DE_NOVO')
-            }}
-          </button>
-        </template>
-      </span>
-    </template>
+        </span>
+      </template>
+    </div>
   </div>
 </template>

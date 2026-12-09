@@ -4,7 +4,7 @@ describe Waha::Ligacoes::AvisoDaEquipe do
   let(:inbox) { create(:inbox) }
 
   after do
-    %w[disco atrasada].each { |problema| ::Redis::Alfred.delete("waha:ligacao:aviso:#{problema}:#{inbox.id}") }
+    %w[disco atrasada].each { |problema| Redis::Alfred.delete("waha:ligacao:aviso:#{problema}:#{inbox.id}") }
   end
 
   def avisar(evento)

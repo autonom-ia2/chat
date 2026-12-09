@@ -5,13 +5,13 @@ describe Waha::Ligacoes::AvisoDaChave do
   let!(:admin) { create(:user, account: account, role: :administrator) }
   let!(:agente) { create(:user, account: account, role: :agent) }
 
-  after { ::Redis::Alfred.delete("waha:ligacao:aviso_da_chave:sem_credito:#{account.id}") }
+  after { Redis::Alfred.delete("waha:ligacao:aviso_da_chave:sem_credito:#{account.id}") }
 
   it 'sem a chave da conta, não há o que avisar' do
     expect { described_class.new(account, 'sem_credito').avisar }.not_to change(Notification, :count)
   end
 
-  context 'com a chave da conta' do
+  context 'with the account OpenAI key' do
     let!(:hook) do
       allow(Integrations::Openai::KeyValidator).to receive(:valid?).and_return(true)
       create(:integrations_hook, account: account, app_id: 'crm_kanban_ai', hook_type: :account, settings: { 'api_key' => 'sk-da-conta' })

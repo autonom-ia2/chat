@@ -126,9 +126,16 @@ const ouvirDe = segundos => {
   player.value?.ouvirDe(segundos);
 };
 
+const quemFalou = fala =>
+  fala.lado === 'cliente'
+    ? t('LIGACAO_NO_PAINEL.GRAVACAO.CLIENTE')
+    : t('LIGACAO_NO_PAINEL.GRAVACAO.ATENDENTE');
+
 const TEXTO = 'text-[14px] leading-[20px] text-[#0A0A0A] dark:text-[#FAFAFA]';
 const APOIO = 'text-[13px] leading-[18px] text-[#3B3B3B] dark:text-[#D1D1D1]';
 const VERDE = 'text-[#008069] dark:text-[#21C063]';
+const corDeQuemFalou = fala =>
+  fala.lado === 'cliente' ? 'text-[#0A0A0A] dark:text-[#FAFAFA]' : VERDE;
 </script>
 
 <template>
@@ -190,8 +197,8 @@ const VERDE = 'text-[#008069] dark:text-[#21C063]';
           :class="TEXTO"
         >
           <li v-for="ponto in pontos" :key="ponto.rotulo">
-            <b class="font-medium">{{ ponto.rotulo }}</b
-            >{{ ' ' }}{{ ponto.texto }}
+            <b class="font-medium">{{ ponto.rotulo }}</b>
+            <span>{{ ponto.texto }}</span>
           </li>
         </ul>
       </div>
@@ -323,21 +330,10 @@ const VERDE = 'text-[#008069] dark:text-[#21C063]';
               }}
             </button>
             <span class="min-w-0 py-0.5">
-              <b
-                class="font-medium"
-                :class="
-                  fala.lado === 'cliente'
-                    ? 'text-[#0A0A0A] dark:text-[#FAFAFA]'
-                    : VERDE
-                "
-              >
-                {{
-                  fala.lado === 'cliente'
-                    ? t('LIGACAO_NO_PAINEL.GRAVACAO.CLIENTE')
-                    : t('LIGACAO_NO_PAINEL.GRAVACAO.ATENDENTE')
-                }}</b
-              >{{ ' '
-              }}<span class="text-[#3B3B3B] dark:text-[#D1D1D1]">{{
+              <b class="font-medium" :class="corDeQuemFalou(fala)">{{
+                quemFalou(fala)
+              }}</b>
+              <span class="text-[#3B3B3B] dark:text-[#D1D1D1]">{{
                 fala.texto
               }}</span>
             </span>
