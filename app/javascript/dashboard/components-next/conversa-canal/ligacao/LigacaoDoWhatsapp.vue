@@ -1,8 +1,9 @@
 <script setup>
-// Registro de ligação com a cara do WhatsApp (#1702): um balão do lado do cliente com o
+// Registro de ligação com a cara do WhatsApp (#1702): um balão com o
 // ícone num círculo (telefone ou câmera), "Ligação de voz perdida" em vermelho quando
 // ninguém atendeu ou foi recusada, e a hora embaixo. Quem escolhe é Message.vue, com a
-// pele, para a mensagem de aviso que traz waha_call_summary. Retornar a ligação não
+// pele, para a mensagem de aviso que traz waha_call_summary, e decide o lado (#3571): a
+// ligação feita pela empresa à direita, a recebida à esquerda. Retornar a ligação não
 // existe pelo painel (a API não liga): o cartão só informa.
 // A ligação encerrada da Cloud API (voice_call) usa o mesmo cartão; a feita pela
 // empresa fica do lado dela, no verde, e a sem resposta não fica em vermelho (no app,
