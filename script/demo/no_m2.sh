@@ -44,9 +44,6 @@ ROLE=${PREFIXO_ROLE}${slug//-/_}
 # em_uso (mesmo arquivo que o bin/demo usa no Mac de onde é chamado)
 # shellcheck source=script/demo/comum.sh
 source "${BASH_SOURCE[0]%/*}/comum.sh" || falha "não carreguei comum.sh"
-# A versão do Ruby da demo vem do .ruby-version da worktree: o bin/demo a grava no kit (enviar_kit).
-RUBY_DA_DEMO=$(< "${BASH_SOURCE[0]%/*}/ruby-version") || falha "não li a versão do Ruby no kit; rode o comando de novo pelo bin/demo"
-ruby_valido "$RUBY_DA_DEMO"
 # T, R, N, PGBIN e REDISBIN: onde ficam as ferramentas (o mesmo arquivo que o bin/demo usa para conferir a máquina)
 # shellcheck source=script/demo/ferramentas.sh
 source "${BASH_SOURCE[0]%/*}/ferramentas.sh" || falha "não carreguei ferramentas.sh"
@@ -83,6 +80,18 @@ carregar_estado() {
   fi
 }
 
+# O Ruby da demo é o do .ruby-version do próprio snapshot, o código que ela roda, e não o da worktree que chamou: a
+# worktree pode ter mudado depois do up (#3557). Só quem roda Ruby chama; estado, existe, fechar e o apagar de um
+# snapshot que já sumiu seguem sem ele.
+exigir_ruby() {
+  [ -z "$R" ] || return 0
+  local versao
+  versao=$(< "$SNAP/.ruby-version") || falha "não li $SNAP/.ruby-version; sem ele não sei qual Ruby usar"
+  ruby_valido "$versao"
+  usar_ruby "$versao"
+  [ -x "$R/bin/ruby" ] || falha "falta o Ruby $versao do MacCluster neste Mac ($R/bin/ruby)"
+}
+
 psql_demo() { "$PGBIN/psql" -X -h "$PG_HOST" -p "$PG_PORT" -U postgres -v ON_ERROR_STOP=1 "$@"; }
 psql_da_role() { "$PGBIN/psql" -X -h "$PG_HOST" -p "$PG_PORT" -U "$ROLE" -v ON_ERROR_STOP=1 "$@"; }
 
@@ -105,6 +114,7 @@ criar_banco_e_role() {
   if ! banco_existe "$DB"; then
     "$PGBIN/createdb" -h "$PG_HOST" -p "$PG_PORT" -U postgres -O "$ROLE" "$DB" || falha "não criei o banco $DB"
   fi
+  exigir_ruby
   lista=$("$R/bin/ruby" "$KIT/extensoes.rb" "$SNAP/db/schema.rb") || falha "não li as extensões do db/schema.rb"
   # Linha "<extensão> [<schema>]": o Rails 8 grava o schema junto (pg_catalog.plpgsql), e cria a extensão nele.
   local esquema sql
@@ -169,6 +179,7 @@ unset DEMO_VARIAVEIS DEMO_PERMITIDAS linha nome ok permitida
 exec /usr/bin/env "$@"'
 # shellcheck disable=SC2153
 demo_env() {
+  exigir_ruby
   /usr/bin/env -i HOME="$HOME" USER="$USER" LOGNAME="$USER" \
     PATH="$R/bin:$N/bin:/usr/bin:/bin:/usr/sbin:/sbin" LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 \
     GEM_HOME="$L/gems" GEM_PATH="$L/gems:$GEMS_DO_RUBY" \
@@ -674,9 +685,11 @@ descartar_snapshot() {
 marcador_confere() {
   local dir=$1
   [ -f "$dir/.maccluster-workspace.json" ] || falha "$dir não tem o marcador do MacCluster; não apago"
-  "$R/bin/ruby" -rjson -e 'exit(JSON.parse(File.read(ARGV[0]))["snapshot_id"] == ARGV[1] ? 0 : 1)' \
-    "$dir/.maccluster-workspace.json" "${dir##*/}" ||
-    falha "o marcador de $dir não é deste snapshot (snapshot_id diferente do nome) ou não pôde ser lido; não apago"
+  # plutil (do macOS) lê o JSON: o descarte de um snapshot que não chegou inteiro não pode depender do Ruby dele.
+  local id
+  id=$(/usr/bin/plutil -extract snapshot_id raw -o - "$dir/.maccluster-workspace.json") ||
+    falha "não li o snapshot_id do marcador de $dir; não apago"
+  [ "$id" = "${dir##*/}" ] || falha "o marcador de $dir não é deste snapshot (snapshot_id diferente do nome); não apago"
 }
 
 reiniciar_rails() {
@@ -731,6 +744,7 @@ prints() {
   mkdir -p "$saida"
   # A senha vai para um arquivo 0600 (umask antes de criar) e o prints.cjs lê de lá: nunca pelo argv nem ambiente.
   local senha
+  exigir_ruby
   senha=$("$R/bin/ruby" "$KIT/senha_do_seed.rb" "$SNAP/db/seeds.rb" john@acme.inc) ||
     falha "não li a senha do seed em $SNAP/db/seeds.rb"
   [ -n "$senha" ] || falha "senha do seed vazia em $SNAP/db/seeds.rb"
@@ -787,10 +801,10 @@ gravar_variaveis() {
   # O Sidekiq e a ponte que estavam de pé leram as variáveis antigas: saem agora, com ou sem o Rails no ar.
   parar_processos_do_motor || falha "o Sidekiq ou a ponte de voz com as variáveis antigas não parou"
   if escuta "$RAILS_PORT"; then
-    echo "reiniciando o painel para ler as variáveis e subir o Sidekiq..."
+    echo "reiniciando o painel para ler as variáveis e subir o Sidekiq (e a ponte de voz, se o código a tiver)..."
     reiniciar_rails
   else
-    echo "o painel lê as variáveis e sobe o Sidekiq no próximo bin/demo up $slug"
+    echo "o painel lê as variáveis e sobe o Sidekiq (e a ponte de voz, se o código a tiver) no próximo bin/demo up $slug"
   fi
 }
 

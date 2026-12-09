@@ -3,12 +3,18 @@
 # O no_m2.sh carrega este arquivo (source). O bin/demo também o manda pelo stdin de um bash, seguido da chamada
 # `ferramentas_que_faltam`, para conferir cada máquina antes de subir: só leitura, sem deixar pasta nela.
 T=/Users/Shared/maccluster-tools
-# Ruby: a versão do .ruby-version do código da demo, que quem carrega põe em RUBY_DA_DEMO antes (#3557). O MacCluster
-# tem uma pasta por versão (ruby-3.4.4, ruby-3.4.13). Fixar a versão aqui deixou o kit parado desde que o repositório
-# passou para o 3.4.13: o Bundler recusa Ruby diferente do Gemfile ("Your Ruby version is 3.4.4").
-R=$T/ruby-${RUBY_DA_DEMO:?RUBY_DA_DEMO vazia: quem carrega o ferramentas.sh define a versão do Ruby da demo}
-# As gems moram na pasta da versão da ABI (3.4.13 usa lib/ruby/gems/3.4.0).
-GEMS_DO_RUBY=$R/lib/ruby/gems/${RUBY_DA_DEMO%.*}.0
+# Ruby: o MacCluster tem uma pasta por versão (ruby-3.4.4, ruby-3.4.13), e a demo usa a do .ruby-version do código
+# dela (#3557). Fixar a versão aqui deixou o kit parado desde que o repositório passou para o 3.4.13: o Bundler recusa
+# Ruby diferente do Gemfile ("Your Ruby version is 3.4.4"). usar_ruby <versão> põe em R o Ruby e em GEMS_DO_RUBY as
+# gems dele (a pasta da ABI: 3.4.13 usa lib/ruby/gems/3.4.0). Na conferência das máquinas, o bin/demo define
+# RUBY_DA_DEMO antes (a versão da worktree, a do snapshot que o up vai criar); o no_m2.sh escolhe pelo snapshot.
+usar_ruby() {
+  R=$T/ruby-$1
+  GEMS_DO_RUBY=$R/lib/ruby/gems/${1%.*}.0
+}
+R=''
+GEMS_DO_RUBY=''
+[ -z "${RUBY_DA_DEMO:-}" ] || usar_ruby "$RUBY_DA_DEMO"
 N=$T/node-v24.11.0
 # Cliente do Postgres (psql, createdb, dropdb): o M2 tem o 17.11; o M4 só tem o 16.15, o mesmo do servidor de teste
 # (medido em 12/11/2026). Nos dois Macs o servidor em 127.0.0.1:55432 é o 16.15.
@@ -23,6 +29,7 @@ REDISBIN=$T/deps/redis-8.10.2/bin
 # "bundler: command not found: vite".
 ferramentas_que_faltam() {
   local f
+  [ -n "$R" ] || { echo "/Users/Shared/maccluster-tools/ruby-<versão não informada>/bin/ruby"; return 0; }
   for f in "$R/bin/ruby" "$N/bin/node" "$N/bin/pnpm" "$PGBIN/psql" "$PGBIN/createdb" "$PGBIN/dropdb" \
     "$REDISBIN/redis-server" "$REDISBIN/redis-cli"; do
     [ -x "$f" ] || echo "$f"

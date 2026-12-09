@@ -49,9 +49,6 @@ MUDAS=' '
 RAIZ_DEMOS=/Users/Shared/chat2you-demos
 PREFIXO_SNAPSHOT=/Users/Shared/maccluster-workspaces/chat2you/
 KIT=$(cd "${BASH_SOURCE[0]%/*}/../script/demo" && pwd -P) || { echo "bin/demo: não achei script/demo" >&2; exit 1; }
-# Versão do Ruby da demo: a do .ruby-version da worktree de onde o comando roda, a do código da demo, e não a da pasta
-# do kit (dá para rodar o kit de uma worktree sobre o código de outra). Lida depois do comum.sh, que confere o formato.
-RUBY_DA_DEMO=''
 # Portas: Rails 4400-5196 (passo 4), Vite = Rails + 2, Redis 57400-57599. Longe das de teste (55432, 56379)
 # e das demos feitas à mão (3301-4025, 56xxx).
 FAIXAS=200
@@ -63,9 +60,6 @@ falha() { echo "bin/demo: $*" >&2; exit 1; }
 # em_uso (mesmo arquivo que o no_m2.sh usa na máquina da demo)
 # shellcheck source=script/demo/comum.sh
 source "$KIT/comum.sh"
-RAIZ_DO_CODIGO=$(/usr/bin/git rev-parse --show-toplevel) || falha "rode de dentro da worktree da demo"
-RUBY_DA_DEMO=$(< "$RAIZ_DO_CODIGO/.ruby-version") || falha "não li $RAIZ_DO_CODIGO/.ruby-version"
-ruby_valido "$RUBY_DA_DEMO"
 
 validar_slug() {
   local s=$1
@@ -165,9 +159,6 @@ enviar_kit() {
   local extrair
   extrair=$(extrair_em "$RAIZ_DEMOS/$slug/kit") || falha "não montei o comando do tar"
   /usr/bin/tar -C "$KIT" -cf - . | remoto "$extrair" || falha "não levei o kit ao $HOST"
-  # A versão do Ruby vai junto: o no_m2.sh escolhe o Ruby do MacCluster por ela.
-  printf '%s\n' "$RUBY_DA_DEMO" | remoto "/bin/cat > '$RAIZ_DEMOS/$slug/kit/ruby-version'" ||
-    falha "não levei a versão do Ruby ao $HOST"
 }
 
 # A demo $slug está registrada (demo.env) na máquina $1? Responde "sim", "nao" ou "sem-resposta" (ssh falhou ou
@@ -237,13 +228,18 @@ mostrar_vivas() { printf %s "$1" | /usr/bin/awk '{ printf "  %s no %s (ligado: %
 # Só linha que começa com "/" conta: aviso que o shell da outra máquina imprima não vira ferramenta faltando.
 # Máquina com falta não recebe demo: o up pararia no meio, com banco e snapshot já criados.
 listar_faltas() {
-  local m saida
+  local m saida raiz versao
+  # O Ruby conferido é o do .ruby-version da worktree de onde o comando roda: o código da demo que o up vai criar (dá
+  # para rodar o kit de uma worktree sobre o código de outra). A demo, depois, usa o do próprio snapshot (no_m2.sh).
+  raiz=$(/usr/bin/git rev-parse --show-toplevel) || falha "rode de dentro da worktree da demo"
+  versao=$(< "$raiz/.ruby-version") || falha "não li $raiz/.ruby-version"
+  ruby_valido "$versao"
   FALTAS=''
   COM_FALTA=' '
   [ -r "$KIT/ferramentas.sh" ] || falha "não achei $KIT/ferramentas.sh"
   for m in "${MAQUINAS[@]}"; do
     ! muda "$m" || continue
-    if ! saida=$({ printf 'RUBY_DA_DEMO=%q\n' "$RUBY_DA_DEMO" && /bin/cat "$KIT/ferramentas.sh" && echo ferramentas_que_faltam; } | sondar_em "$m" /bin/bash |
+    if ! saida=$({ printf 'RUBY_DA_DEMO=%q\n' "$versao" && /bin/cat "$KIT/ferramentas.sh" && echo ferramentas_que_faltam; } | sondar_em "$m" /bin/bash |
       /usr/bin/awk -v m="$m" 'substr($0, 1, 1) == "/" { print m, $0 }'); then
       dispensar_muda "$m" "as ferramentas do kit nele" || falha "não consegui conferir as ferramentas do kit no $m"
       continue
