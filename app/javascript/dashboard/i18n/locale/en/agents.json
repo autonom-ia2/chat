@@ -2085,7 +2085,7 @@
           "CHAVE_INVALIDA_TITULO": "{nome} is stopped: the OpenAI key is no longer valid",
           "CHAVE_INVALIDA_TEXTO_ADMIN": "OpenAI rejected the account's key. She won't answer messages or calls until you replace it with a new key.",
           "CHAVE_INVALIDA_TEXTO_EQUIPE": "OpenAI rejected the account's key. Ask the account admin to replace it.",
-          "VER_COMO_POR_CREDITO": "See how to add credit",
+          "POR_CREDITO_NA_OPENAI": "Add credit on OpenAI",
           "TROCAR_A_CHAVE": "Replace the key"
         }
       },

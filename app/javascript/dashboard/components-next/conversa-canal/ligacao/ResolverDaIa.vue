@@ -1,6 +1,6 @@
 <script setup>
-// #3530: na ligação que a agente de IA não pôde atender, o caminho de quem administra a conta (a página da chave, com o
-// guia e o Billing). A equipe só lê o motivo, na linha.
+// #3530: na ligação que a agente de IA não pôde atender, o caminho de quem administra a conta, o mesmo da gravação
+// (#3508): sem crédito, a cobrança da OpenAI; sem chave ou chave recusada, a página da chave. A equipe só lê o motivo.
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { usePermissoesDaJornada } from 'dashboard/routes/dashboard/autonomia/agentes/composables/usePermissoesDaJornada';
@@ -12,7 +12,7 @@ const props = defineProps({
 
 const { t } = useI18n();
 const { podeColocarChave } = usePermissoesDaJornada();
-const { colocarChave } = useCaminhosDasLigacoes();
+const { resolverAChave } = useCaminhosDasLigacoes();
 
 // Chaves por extenso: a trava de i18n confere cada uma.
 const TEXTO = {
@@ -31,9 +31,14 @@ const texto = computed(() =>
     type="button"
     class="flex items-center gap-1.5 min-h-11 ps-[52px] text-start text-[13px] font-medium text-[#027EB5] dark:text-[#53BDEB] hover:underline focus-visible:underline"
     data-resolver-da-ia
-    @click="colocarChave"
+    @click="resolverAChave(motivo)"
   >
     <span class="i-lucide-list-checks size-4 shrink-0" aria-hidden="true" />
     {{ texto }}
+    <span
+      v-if="motivo === 'sem_credito'"
+      class="i-lucide-external-link size-3.5 shrink-0"
+      aria-hidden="true"
+    />
   </button>
 </template>

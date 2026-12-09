@@ -85,7 +85,7 @@
       "IA_SEM_CREDITO": "{nome} didn't answer: the OpenAI credit ran out",
       "IA_CHAVE_INVALIDA": "{nome} didn't answer: the OpenAI key is no longer valid",
       "IA_COLOCAR_CHAVE": "Add the key",
-      "IA_POR_CREDITO": "See how to add credit",
+      "IA_POR_CREDITO": "Add credit on OpenAI",
       "IA_TROCAR_CHAVE": "Replace the key",
       "CLIENTE_SEM_RESPOSTA": "The customer got no answer. Write to them below."
     },

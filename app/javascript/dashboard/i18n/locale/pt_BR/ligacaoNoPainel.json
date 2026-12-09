@@ -85,7 +85,7 @@
       "IA_SEM_CREDITO": "{nome} não atendeu: acabou o crédito na OpenAI",
       "IA_CHAVE_INVALIDA": "{nome} não atendeu: a chave da OpenAI não vale mais",
       "IA_COLOCAR_CHAVE": "Colocar a chave",
-      "IA_POR_CREDITO": "Ver como pôr crédito",
+      "IA_POR_CREDITO": "Pôr crédito na OpenAI",
       "IA_TROCAR_CHAVE": "Trocar a chave",
       "CLIENTE_SEM_RESPOSTA": "O cliente ficou sem resposta. Escreva para ele aqui embaixo."
     },

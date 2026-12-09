@@ -3,6 +3,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { useStore } from 'dashboard/composables/store';
 import AutonomiaAgentsAPI from 'dashboard/api/autonomia/agents';
 import { generateMutationTypes } from 'dashboard/store/storeFactory';
+import { destinoDaChave } from 'dashboard/components-next/conversa-canal/ligacao/ligacao';
 
 // #3530 — as ligações de voz do agente: a linha e a gaveta "Ligações" da página do agente.
 //   ler:    agente.ligacoes = { regra, canal: { id, nome, recebe_ligacao, whatsapp, com_horario }, chave_propria, voz,
@@ -111,8 +112,10 @@ export function useSalvarLigacoes() {
   return { salvando, salvar };
 }
 
-// Os caminhos para fora da página. Os dois voltam sozinhos para cá: depois de colocar a chave (IntegrationHooks) e
-// depois de ligar as ligações na aba da caixa (LigacoesDaCaixa), os dois lendo `voltar`.
+// Os caminhos para fora da página. Os dois voltam sozinhos para cá: depois de salvar a chave (ChaveDaIaDaConta, pelo
+// voltarDaChave) e depois de ligar as ligações na aba da caixa (LigacoesDaCaixa), os dois lendo `voltar`.
+// `resolverAChave(motivo)` é o mesmo caminho das ligações gravadas (#3508): sem crédito abre a cobrança da OpenAI (só lá
+// se põe crédito); chave recusada vai à página da chave, que diz por que a pessoa está ali e volta para cá ao salvar.
 export function useCaminhosDasLigacoes() {
   const router = useRouter();
   const route = useRoute();
@@ -131,5 +134,12 @@ export function useCaminhosDasLigacoes() {
       query: { voltar: route.fullPath },
     });
 
-  return { colocarChave, abrirCaixa };
+  const resolverAChave = motivo => {
+    const destino = destinoDaChave(motivo, route.fullPath);
+    if (destino.link)
+      window.open(destino.link, '_blank', 'noopener,noreferrer');
+    else router.push(destino.rota);
+  };
+
+  return { colocarChave, abrirCaixa, resolverAChave };
 }

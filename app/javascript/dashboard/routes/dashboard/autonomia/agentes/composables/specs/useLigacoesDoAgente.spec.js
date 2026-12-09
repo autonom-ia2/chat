@@ -5,7 +5,14 @@ import {
   paradaDaAgente,
   regraParaEditar,
   toquesValidos,
+  useCaminhosDasLigacoes,
 } from '../useLigacoesDoAgente';
+
+const push = vi.fn();
+vi.mock('vue-router', () => ({
+  useRouter: () => ({ push }),
+  useRoute: () => ({ fullPath: '/app/accounts/1/agents/7' }),
+}));
 
 const canal = { id: 1, nome: 'Vendas Centro', recebe_ligacao: true };
 
@@ -118,5 +125,32 @@ describe('useLigacoesDoAgente', () => {
     );
     expect(paradaDaAgente({ ...ligacoes, chave_propria: false })).toBeNull();
     expect(paradaDaAgente({ ...ligacoes, parada: null })).toBeNull();
+  });
+});
+
+describe('useCaminhosDasLigacoes · resolverAChave (#3530, o mesmo caminho da gravação #3508)', () => {
+  beforeEach(() => push.mockClear());
+
+  it('sem crédito abre a cobrança da OpenAI numa aba nova, sem passar pela página da chave', () => {
+    const abrir = vi.spyOn(window, 'open').mockImplementation(() => null);
+    useCaminhosDasLigacoes().resolverAChave('sem_credito');
+    expect(abrir).toHaveBeenCalledWith(
+      expect.stringContaining(
+        'platform.openai.com/settings/organization/billing'
+      ),
+      '_blank',
+      'noopener,noreferrer'
+    );
+    expect(push).not.toHaveBeenCalled();
+    abrir.mockRestore();
+  });
+
+  it('chave recusada vai à página da chave com o motivo e a volta para a página do agente', () => {
+    useCaminhosDasLigacoes().resolverAChave('chave_invalida');
+    expect(push).toHaveBeenCalledWith({
+      name: 'settings_applications_integration',
+      params: { integration_id: 'crm_kanban_ai' },
+      query: { voltar: '/app/accounts/1/agents/7', motivo: 'chave_invalida' },
+    });
   });
 });

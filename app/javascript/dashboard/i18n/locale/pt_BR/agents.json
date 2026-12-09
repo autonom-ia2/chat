@@ -2085,7 +2085,7 @@
           "CHAVE_INVALIDA_TITULO": "{nome} está parada: a chave da OpenAI não vale mais",
           "CHAVE_INVALIDA_TEXTO_ADMIN": "A OpenAI recusou a chave da conta. Ela não responde mensagens nem ligações até você trocar por uma chave nova.",
           "CHAVE_INVALIDA_TEXTO_EQUIPE": "A OpenAI recusou a chave da conta. Peça para quem administra a conta trocar a chave.",
-          "VER_COMO_POR_CREDITO": "Ver como pôr crédito",
+          "POR_CREDITO_NA_OPENAI": "Pôr crédito na OpenAI",
           "TROCAR_A_CHAVE": "Trocar a chave"
         }
       },

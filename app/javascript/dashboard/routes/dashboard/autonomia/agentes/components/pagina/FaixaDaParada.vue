@@ -7,7 +7,7 @@ import { useCaminhosDasLigacoes } from '../../composables/useLigacoesDoAgente';
 
 // #3530 — a faixa da página quando a OpenAI recusou a chave da conta na última ligação (sem crédito ou chave que não
 // vale mais). A agente está ligada, mas parada também nas mensagens, porque a chave é a mesma. Quem administra a conta
-// tem o caminho (a página da chave, com o guia e o Billing); a equipe lê quem resolve.
+// tem o caminho (sem crédito, a cobrança da OpenAI; chave recusada, a página da chave); a equipe lê quem resolve.
 const props = defineProps({
   // 'sem_credito' | 'chave_invalida'
   parada: { type: String, required: true },
@@ -16,15 +16,16 @@ const props = defineProps({
 
 const { t } = useI18n();
 const { podeColocarChave } = usePermissoesDaJornada();
-const { colocarChave } = useCaminhosDasLigacoes();
+const { resolverAChave } = useCaminhosDasLigacoes();
 // Chaves por extenso: a trava de i18n confere cada uma.
 const FAIXA_DA_PARADA = {
   sem_credito: {
     titulo: 'AGENTS.JORNADA.PAGINA.PARADA.SEM_CREDITO_TITULO',
     textoAdmin: 'AGENTS.JORNADA.PAGINA.PARADA.SEM_CREDITO_TEXTO_ADMIN',
     textoEquipe: 'AGENTS.JORNADA.PAGINA.PARADA.SEM_CREDITO_TEXTO_EQUIPE',
-    botao: 'AGENTS.JORNADA.PAGINA.PARADA.VER_COMO_POR_CREDITO',
+    botao: 'AGENTS.JORNADA.PAGINA.PARADA.POR_CREDITO_NA_OPENAI',
     icone: 'i-lucide-wallet',
+    iconeDireita: 'i-lucide-external-link',
   },
   chave_invalida: {
     titulo: 'AGENTS.JORNADA.PAGINA.PARADA.CHAVE_INVALIDA_TITULO',
@@ -67,7 +68,8 @@ const faixa = computed(() => FAIXA_DA_PARADA[props.parada] || null);
       data-resolver-parada
       class="shrink-0 max-sm:w-full"
       :icone="faixa.icone"
-      @click="colocarChave"
+      :icone-direita="faixa.iconeDireita || ''"
+      @click="resolverAChave(parada)"
     >
       {{ t(faixa.botao) }}
     </AgenteBotao>
