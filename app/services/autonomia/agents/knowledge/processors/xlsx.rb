@@ -6,6 +6,10 @@ module Autonomia
         # da planilha, células separadas por " | "). A gem é opcional neste fork — se ausente,
         # degrada p/ UnsupportedFormat (fonte vira `failed`), sem bloquear o release.
         class Xlsx < Base
+          # #3541 — teto do XML descomprimido (anti zip-bomb), o mesmo do Word e do PowerPoint: a planilha que chega por link
+          # (ou pela tela) não abre no Roo se, expandida, passar disto. O rubyzip confere o tamanho declarado ao extrair.
+          MAX_DECOMPRESSED_BYTES = 50_000_000
+
           def extract
             ensure_gem!
             # rescue de Roo/Zip só DEPOIS do ensure_gem!: com a gem ausente, ensure_gem! levanta
@@ -13,6 +17,7 @@ module Autonomia
             begin
               blocks = []
               with_tempfile do |path|
+                conferir_tamanho!(path)
                 book = Roo::Spreadsheet.open(path, extension: :xlsx)
                 book.sheets.each { |sheet| blocks.concat(block_for(book, sheet)) }
               end
@@ -23,6 +28,12 @@ module Autonomia
           end
 
           private
+
+          def conferir_tamanho!(path)
+            Zip::File.open(path) do |zip|
+              raise ExtractionError, 'xlsx_too_large' if zip.entries.sum(&:size) > MAX_DECOMPRESSED_BYTES
+            end
+          end
 
           # Bloco de uma aba: cabeçalho markdown com o NOME DA ABA (o Chunker reconhece "## x" como
           # heading e o herda em cada chunk do corpo -> preserva o contexto da aba) seguido das

@@ -222,6 +222,14 @@ def fake_aws():
         result = envelope['InstanceInformationList'][0]['PingStatus']
     elif operation == 'send-command':
         instance = arg('--instance-ids')
+        if command_kind == 'voice-drain' and state.get('voice_drain_send_errors', 0) > 0:
+            # #3530: o erro real da AWS traz o ARN de quem chamou; o log do repositório é público.
+            state['voice_drain_send_errors'] -= 1
+            state['time'] += state.get('voice_drain_call_seconds', 0)
+            save()
+            print('\nAn error occurred (ThrottlingException) when calling the SendCommand operation: '
+                  'User: arn:aws:sts::123456789012:assumed-role/deploy/gh is throttled', file=sys.stderr)
+            sys.exit(254)
         command_id = f'command-{number}'
         state.setdefault('commands', {})[command_id] = {'kind': command_kind, 'instance': instance, 'payload': payload}
         actions = []
@@ -278,6 +286,13 @@ def fake_aws():
         query = arg('--query')
         if command['kind'] == 'voice-drain':
             assert query == 'Status' and arg('--output') == 'text'
+            if state.get('voice_drain_errors', 0) > 0:
+                state['voice_drain_errors'] -= 1
+                state['time'] += state.get('voice_drain_call_seconds', 0)
+                save()
+                print('\nAn error occurred (AccessDeniedException) when calling the GetCommandInvocation operation: '
+                      'User: arn:aws:sts::123456789012:assumed-role/deploy/gh is not authorized', file=sys.stderr)
+                sys.exit(254)
             result = envelope['Status']
         elif query == '[Status,StandardOutputContent]':
             assert arg('--output') == 'text'
@@ -1699,6 +1714,41 @@ printf 'shutdown\\n' >> "$REMOTE_LOG"
                     else:
                         # De volta no ar, a blue religa a ponte que a espera acabou de parar.
                         self.assertEqual([call[call.index('--instance-ids')+1] for call in religou], ['i-blue'])
+
+    def test_shutdown_voice_drain_retries_aws_errors_and_logs_only_the_code(self):
+        # #3530: erro passageiro da AWS não libera a parada da blue com ligação em curso, e o erro cru (com ARN) não vai
+        # ao log público. Erro que não passa espera o prazo, que é de relógio: chamada lenta não o estica além do job.
+        # O relógio é o do fake (o sleep e as chamadas lentas o avançam).
+        (self.bin / 'date').write_text(f'#!{sys.executable}\nimport json, os, sys\nfrom pathlib import Path\n'
+                                       'assert sys.argv[1:] == ["+%s"], sys.argv\n'
+                                       'print(json.loads(Path(os.environ["FAKE_STATE"]).read_text())["time"])\n')
+        (self.bin / 'date').chmod(0o700)
+        for workflow in WORKFLOWS:
+            for changes, code, confirmed in (({'voice_drain_errors': 3}, 'AccessDeniedException', True),
+                                             ({'voice_drain_send_errors': 2}, 'ThrottlingException', True),
+                                             ({'voice_drain_errors': 1000, 'voice_drain_call_seconds': 290},
+                                              'AccessDeniedException', False)):
+                with self.subTest(stack=workflow.name, changes=changes):
+                    result, state = self.shutdown(workflow, parameters={
+                        'current-tg': 'tg-green', 'current-instance': 'i-green',
+                        'previous-tg': 'tg-blue', 'previous-instance': 'i-blue'}, **changes)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    output = result.stdout + result.stderr
+                    self.assertIn(f'Erro da AWS ao acompanhar a ponte de voz da blue ({code})', output)
+                    self.assertNotIn('arn:aws', output)
+                    self.assertNotIn('123456789012', output)
+                    self.assertEqual(state['stopped'], ['i-blue'])
+                    waited = sum(event[2] for event in state['events'] if event[0] == 'sleep')
+                    if confirmed:
+                        self.assertIn('Ponte de voz da blue: Success', result.stdout)
+                    else:
+                        self.assertNotIn('Ponte de voz da blue: Success', result.stdout)
+                        self.assertIn('O prazo de 30 min passou', result.stdout)
+                        # Esperou até o prazo de 2000 s e passou dele no máximo uma volta (uma chamada lenta + a pausa).
+                        self.assertGreaterEqual(state['time'], 2000)
+                        self.assertLessEqual(state['time'], 2000 + 290 + 10)
+                        self.assertEqual(waited, 10 * 7)
+                        self.assertEqual(result.stdout.count('Erro da AWS ao acompanhar'), 1)  # o mesmo erro aparece uma vez
 
     def test_shutdown_after_newer_deploy_tolerates_instances_already_handled(self):
         newer = {'listener': 'tg-next', 'targets': {'tg-blue': 'i-blue', 'tg-green': 'i-green', 'tg-next': 'i-next',

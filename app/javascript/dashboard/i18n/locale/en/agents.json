@@ -1636,7 +1636,9 @@
             },
             "GRANDE_DEMAIS": {
               "TITULO": "This file is too big",
-              "TEXTO": "I cannot read a file this size, and {nome} still does not know what is in it. Send a smaller file, with only the pages about prices and rules."
+              "TEXTO": "I cannot read a file this size, and {nome} still does not know what is in it. Send a smaller file, with only the pages about prices and rules.",
+              "TEXTO_SITE": "What is at this address is too big for me to read, and {nome} still does not know what is in it. Tell the chat what matters, like prices and rules. Or open the address, save only the pages about prices and rules, and send that file.",
+              "TEXTO_SITE_SEM_CONVERSA": "What is at this address is too big for me to read, and {nome} still does not know what is in it. Open the address, save only the pages about prices and rules, and send that file."
             },
             "ARQUIVO_ESTRAGADO": {
               "TITULO": "I could not open this file",
@@ -1695,6 +1697,7 @@
             "TENTANDO": "It did not work this time. Trying again…",
             "AVISO": "It says little about {itens}. If {nome} needs to know, tell me in the conversation.",
             "AVISO_SEM_CONVERSA": "It says little about {itens}. If {nome} needs to know, send a file about it.",
+            "AVISO_MANTIDO": "It says little about {itens}. This material is official, and we take care of it.",
             "O_AGENTE": "the agent",
             "ACAO": {
               "CONTAR": "Tell me in the conversation",
