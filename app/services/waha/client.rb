@@ -173,6 +173,8 @@ module Waha
     include Waha::Client::Grupos
     # ---- LIGAÇÕES DE VOZ PELO PAINEL (#3502): Waha::Client::Ligacoes ----
     include Waha::Client::Ligacoes
+    # ---- ESPERA E PASSAGEM DA LIGAÇÃO (#3512): Waha::Client::Espera ----
+    include Waha::Client::Espera
 
     # ---- APPS (conector de mensagens): Waha::Client::Apps ----
     include Waha::Client::Apps

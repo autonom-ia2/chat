@@ -1,0 +1,100 @@
+# Espera com música (#3512, motor c2y-calls-3): quem está com a ligação põe o cliente na música e tira de lá. O botão
+# só aparece com o motor que anuncia a espera (`disponivel?`). A espera só vale depois do 200 do motor: falhou, o cartão
+# continua em ligação e diz que o cliente ainda ouve a pessoa.
+#
+# Tirar da espera com uma passagem em andamento é cancelar a passagem (o `resume` do motor fecha o lado extra).
+class Waha::Ligacoes::Espera
+  # Em `meta`: desde quando (unix s) o cliente está na música.
+  CHAVE = 'em_espera_desde'.freeze
+  # A troca sem o colega conectado como lado extra: o motor responde 409 e nada muda.
+  SemLado = Class.new(Voice::CallErrors::CallFailed)
+
+  def initialize(call:, agent: nil, motor: nil)
+    @call = call
+    @agent = agent
+    @motor = motor || Waha::Ligacoes::Motor.new(call.inbox)
+  end
+
+  # O que o cartão precisa saber da espera, junto dos dados da ligação (Waha::Ligacoes::Dados).
+  def self.dados(call)
+    espera = new(call: call)
+    { espera: espera.disponivel?, em_espera_desde: call.meta.to_h[CHAVE],
+      pode_passar: espera.disponivel? && call.inbox.inbox_members.count > 1 }
+  end
+
+  def disponivel?
+    Waha::EngineCapabilities.hold_calls?(Waha::EngineCapabilities.engine_for(@call.inbox.channel.webhook_url))
+  end
+
+  def segurar
+    conferir_dono!
+    no_motor { |client, sessao| client.c2y_call_hold(session: sessao, call_id: @call.provider_call_id) }
+    @call.with_lock do
+      next if @call.terminal? || @call.meta.to_h[CHAVE]
+
+      @call.update!(meta: (@call.meta || {}).merge(CHAVE => Time.zone.now.to_i))
+    end
+  end
+
+  def retomar
+    conferir_dono!
+    return Waha::Ligacoes::Passagem.new(call: @call, agent: @agent).cancelar if Waha::Ligacoes::Passagem.em_andamento?(@call)
+
+    tirar_da_espera!
+  end
+
+  # Sem conferir quem pede: a passagem que acabou devolve o cliente a quem passou.
+  def tirar_da_espera!
+    no_motor { |client, sessao| client.c2y_call_resume(session: sessao, call_id: @call.provider_call_id) }
+    limpar!
+  end
+
+  # O lado extra (o colega) vira o principal e a espera acaba, num passo só. Sem o lado extra conectado, o motor responde
+  # 409 e nada muda: SemLado.
+  def trocar!
+    no_motor { |client, sessao| client.c2y_call_handover(session: sessao, call_id: @call.provider_call_id) }
+    limpar!
+  end
+
+  def endereco_do_lado
+    sessao = @motor.sessao
+    @motor.client.c2y_call_audio_url(Waha::Ligacoes::TokenDoAudio.emitir(sessao: sessao, call_id: @call.provider_call_id,
+                                                                          lado: Waha::Ligacoes::TokenDoAudio::LADO_EXTRA))
+  end
+
+  # O principal (quem passou) ainda está no áudio, pelo que o motor diz. Sem resposta do motor, conta que está: o
+  # `resume` devolve o cliente a ele, e se ele não estiver o motor encerra em 30 s (graceNoAudio), como hoje.
+  def principal_no_audio?
+    @motor.ligacao(@call.provider_call_id).to_h.fetch('audioAttached', true) == true
+  rescue Waha::Client::Error
+    true
+  end
+
+  private
+
+  def conferir_dono!
+    raise Voice::CallErrors::CallAlreadyEnded, 'Call already ended' unless @call.in_progress?
+    raise Voice::CallErrors::AlreadyAccepted, 'Call is with another agent' unless @call.accepted_by_agent_id == @agent&.id
+    raise Voice::CallErrors::CallFailed, 'Engine without hold' unless disponivel?
+  end
+
+  def limpar!
+    @call.with_lock do
+      next unless @call.meta.to_h.key?(CHAVE)
+
+      @call.update!(meta: @call.meta.except(CHAVE))
+    end
+  end
+
+  def no_motor
+    yield @motor.client, @motor.sessao
+  rescue Waha::Client::NotFound
+    @call.with_lock { Waha::Ligacoes::Fim.sumiu!(@call) unless @call.terminal? }
+    raise Voice::CallErrors::CallAlreadyEnded, 'Call already ended'
+  rescue Waha::Client::Error => e
+    Rails.logger.error("[waha calls] espera no motor: #{e.class} #{e.status}")
+    raise SemLado, 'No side attached' if e.status == 409
+
+    raise Voice::CallErrors::CallFailed, 'Engine refused the hold action'
+  end
+end

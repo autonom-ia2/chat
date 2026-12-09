@@ -71,7 +71,8 @@ module Waha::EngineCapabilities
   def remember!(engine, body)
     types = declared(body)
     valores = { cache_key(engine) => types, actions_cache_key(engine) => declared_actions(body),
-                signals_cache_key(engine) => declared_signals(body), calls_cache_key(engine) => declared_calls?(body) }
+                signals_cache_key(engine) => declared_signals(body), calls_cache_key(engine) => declared_calls?(body),
+                hold_calls_cache_key(engine) => declared_hold_calls?(body) }
     valores.each { |key, value| Rails.cache.write(key, value, expires_in: CACHE_TTL) }
     types
   end
@@ -150,10 +151,36 @@ module Waha::EngineCapabilities
   end
 
   # Ligações de voz pelo painel (#3502): o motor com C2Y_CALLS_ENABLED anuncia `autonomia.calls = "c2y-calls-1"`.
+  # Cada versão do protocolo inclui tudo da anterior (#3512): c2y-calls-2 liga para o cliente (#3509), c2y-calls-3 põe em
+  # espera e passa a ligação para um colega. A ordem desta lista é a das versões.
   CALLS_PROTOCOL = 'c2y-calls-1'.freeze
+  HOLD_CALLS_PROTOCOL = 'c2y-calls-3'.freeze
+  CALLS_PROTOCOLS = [CALLS_PROTOCOL, 'c2y-calls-2', HOLD_CALLS_PROTOCOL].freeze
+  HOLD_CALLS_VERSION = 3
+
+  # A versão que o motor anuncia (1, 2, 3…), ou 0 sem ligações.
+  def calls_version(body)
+    indice = CALLS_PROTOCOLS.index(autonomia_block(body)['calls'])
+    indice ? indice + 1 : 0
+  end
 
   def declared_calls?(body)
-    autonomia_block(body)['calls'] == CALLS_PROTOCOL
+    calls_version(body) >= 1
+  end
+
+  def declared_hold_calls?(body)
+    calls_version(body) >= HOLD_CALLS_VERSION
+  end
+
+  # O motor põe em espera e passa a ligação (#3512), do cache. Sem valor = não: os botões Espera e Passar não aparecem.
+  def hold_calls?(engine)
+    return false if engine.blank?
+
+    Rails.cache.read(hold_calls_cache_key(engine)) == true
+  end
+
+  def hold_calls_cache_key(engine)
+    "waha/engine_capabilities/hold_calls/#{engine}"
   end
 
   # O motor atende ligações, do cache. Sem valor = não.
