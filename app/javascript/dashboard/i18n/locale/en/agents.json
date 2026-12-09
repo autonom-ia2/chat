@@ -903,7 +903,7 @@
           "DOCUMENTOS_NOTA": "It asks for them after the questions and always says that each document is usually requested and that the insurer confirms the list.",
           "PODE_MUDAR": "You can remove, edit and add.",
           "FERRAMENTAS_TITULO": "{nome}'s tools",
-          "FERRAMENTAS_NOTA": "{nome} decides by itself when to use each tool, from the meaning of the conversation. The sentence under each one is the guidance it follows.",
+          "FERRAMENTAS_NOTA": "{nome} decides when to use each tool from the meaning of the conversation. The sentence under each one says when to use it.",
           "FERRAMENTAS_PODE_ALTERAR": "It comes written for this insurance, and you can change it.",
           "EDITAR": "Edit",
           "EDITAR_SR": "Edit: {item}",

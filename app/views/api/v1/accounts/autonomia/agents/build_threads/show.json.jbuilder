@@ -25,10 +25,6 @@ json.payload do
     json.applied @thread.state['applied']
     # #2490: o canal que o dono pediu na conversa (whatsapp, instagram… ou nenhum). Leitura do Construtor, não é IP.
     json.canal_pedido @thread.state['canal_pedido'] if @thread.state.key?('canal_pedido')
-    # #3547: o nome que o dono deu na conversa, para a tela não mostrar o provisório "Novo agente" até o fechamento.
-    # Só o nome sai do `draft_config`; o resto dele (instrução, cartão, saudação…) continua fora.
-    nome_do_rascunho = @thread.state.dig('draft_config', 'name').to_s.strip
-    json.nome nome_do_rascunho if nome_do_rascunho.present?
     # #2858 F3: as ferramentas prontas do agente novo ("já vem com" e "também combina", chaves do catálogo). Não é IP.
     # #2881: com modelo pronto, as duas saem da marca do modelo (o que o dono tirou ou incluiu vale na hora).
     if modelo_pronto

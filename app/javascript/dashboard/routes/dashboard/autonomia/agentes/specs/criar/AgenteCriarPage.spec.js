@@ -1276,22 +1276,21 @@ describe('AgenteCriarPage', () => {
     wrapper.unmount();
   });
 
-  // #3547: o rascunho nasce "Novo agente" e só ganha nome no fechamento; até lá vale o nome dado na conversa.
+  // #3547: o rascunho nasce "Novo agente"; o Construtor grava nele o nome que o dono deu, e a conversa relê o agente.
   describe('Nome do agente durante a conversa (#3547)', () => {
-    const rascunhoProvisorio = () => {
+    const rascunho = nome => {
       store.state['autonomiaBuildThreads/getThread'] = { id: 7, agent_id: 90 };
       store.state['autonomiaBuildThreads/getStatus'] = null;
-      store.state['autonomiaAgents/getRecords'] = [
-        { ...AGENTE, name: 'Novo agente' },
-      ];
+      store.state['autonomiaAgents/getRecords'] = [{ ...AGENTE, name: nome }];
     };
     const legenda = wrapper =>
       wrapper.get('[data-exemplo] [data-legenda-exemplo]').text();
 
-    it('without a name given, the page talks about "the agent", never "Novo agente"', async () => {
+    it('with the temporary name, the page talks about "the agent", never "Novo agente"', async () => {
+      // A releitura do fim do turno também devolve o provisório.
+      prepararStore({ agente: { ...AGENTE, name: 'Novo agente' } });
       const wrapper = await montar();
-      rascunhoProvisorio();
-      store.state['autonomiaBuildThreads/getThreadState'] = {};
+      rascunho('Novo agente');
       await flushPromises();
 
       expect(legenda(wrapper)).toBe(
@@ -1303,27 +1302,28 @@ describe('AgenteCriarPage', () => {
       wrapper.unmount();
     });
 
-    it('uses the name the owner gave in the conversation while the draft keeps the temporary one', async () => {
+    it('reads the agent again at the end of each interview turn and shows the name the owner gave', async () => {
       const wrapper = await montar();
-      rascunhoProvisorio();
-      store.state['autonomiaBuildThreads/getThreadState'] = { nome: 'Clara' };
+      rascunho('Novo agente');
+      store.state['autonomiaBuildThreads/getStatus'] = 'processing';
+      await flushPromises();
+      store.dispatch.mockClear();
+
+      // O servidor gravou o nome no rascunho; a releitura do fim do turno o traz para a lista.
+      const comNome = { ...AGENTE, name: 'Clara' };
+      store.dispatch.mockImplementation(async acao => {
+        if (acao !== 'autonomiaAgents/show') return null;
+        store.state['autonomiaAgents/getRecords'] = [comNome];
+        return comNome;
+      });
+      store.state['autonomiaBuildThreads/getStatus'] = 'open';
       await flushPromises();
 
+      expect(store.dispatch).toHaveBeenCalledWith('autonomiaAgents/show', 90);
       expect(legenda(wrapper)).toBe('AGENTS.JORNADA.CRIAR.EXEMPLO.LEGENDA');
       const base = wrapper.findComponent(BaseDaCriacao);
       expect(base.props('nome')).toBe('Clara');
       expect(base.props('semNome')).toBe(false);
-      wrapper.unmount();
-    });
-
-    it('the name saved on the agent wins over the one from the conversation', async () => {
-      const wrapper = await montar();
-      rascunhoProvisorio();
-      store.state['autonomiaAgents/getRecords'] = [AGENTE];
-      store.state['autonomiaBuildThreads/getThreadState'] = { nome: 'Clara' };
-      await flushPromises();
-
-      expect(wrapper.findComponent(BaseDaCriacao).props('nome')).toBe('Duda');
       wrapper.unmount();
     });
   });

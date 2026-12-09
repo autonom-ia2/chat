@@ -216,9 +216,9 @@ const agente = computed(
     null
 );
 const ramo = useModeloDeRamo({ pedido: ramoPedido, conversa, agente });
-// O rascunho nasce com o nome provisório do backend (Builder#draft_agent: 'Novo agente') e só ganha
-// nome quando o Construtor fecha. #3547: até lá vale o nome que o dono deu na conversa (`state.nome`);
-// sem nenhum dos dois, a tela fala "do agente" (comparação exata, sem regex).
+// O rascunho nasce com o nome provisório do backend (Builder::NOME_PROVISORIO: 'Novo agente'). #3547: o
+// Construtor grava nele o nome que o dono deu assim que o ouve, e a página relê o agente a cada turno.
+// Com o provisório, a tela fala "do agente" (comparação exata, sem regex).
 const NOME_DO_RASCUNHO = 'Novo agente';
 const nomeProvisorio = valor =>
   [
@@ -228,11 +228,9 @@ const nomeProvisorio = valor =>
     NOME_DO_RASCUNHO,
     t('AGENTS.JORNADA.COMUM.NOVO_AGENTE'),
   ].includes(valor);
-const nomeDado = computed(() => {
-  if (!nomeProvisorio(agente.value?.name)) return agente.value.name;
-  const daConversa = estadoDaConversa.value?.nome;
-  return nomeProvisorio(daConversa) ? '' : daConversa;
-});
+const nomeDado = computed(() =>
+  nomeProvisorio(agente.value?.name) ? '' : agente.value.name
+);
 const nome = computed(
   () => nomeDado.value || t('AGENTS.JORNADA.COMUM.NOVO_AGENTE')
 );
@@ -497,6 +495,17 @@ watch(
 // Tela nova leva o foco ao título, para teclado e leitor de tela acompanharem: Pronto sempre; no
 // celular, cada etapa (é outra tela). No computador, Conte e Confira são a mesma tela e o foco fica
 // onde a pessoa estava (no campo); Comece é a folha, que cuida do próprio foco.
+// #3547: o Construtor grava no rascunho o nome que o dono deu assim que o ouve. Ao fim de cada turno da
+// entrevista, relê o agente (a lista da loja) para a tela mostrar esse nome antes do fechamento.
+watch(conversa.pensando, (agora, antes) => {
+  if (agora || !antes || conversa.fechada.value || !conversa.agenteId.value) {
+    return;
+  }
+  store
+    .dispatch('autonomiaAgents/show', conversa.agenteId.value)
+    .catch(() => null);
+});
+
 watch(etapa, async nova => {
   await nextTick();
   if (nova === ETAPA.PRONTO) {

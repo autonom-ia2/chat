@@ -1,0 +1,94 @@
+require 'rails_helper'
+
+# #3547 — o nome que o dono disse ou aceitou vai para o rascunho no turno em que o Construtor o ouve (a tela, a lista e
+# quem reabre a conversa veem o nome antes do fechamento). Um turno sem nome nunca apaga o que já está lá, e agente já
+# fechado não é tocado por aqui.
+RSpec.describe Autonomia::Agents::Builder do
+  let(:account) { create(:account) }
+  let(:thread) { Autonomia::Agents::BuildThread.create!(account: account) }
+  let(:fake_client) { instance_double(Crm::Ai::ResponsesClient) }
+  let(:respostas) { { nome_enxuta: 'Clara', nome_completa: 'Clara', fechar: false } }
+  # Métodos, não `let`: cada chamada ao modelo lê as respostas do turno (o teste as muda entre turnos).
+  def lean_payload
+    { 'name' => respostas[:nome_enxuta], 'agent_type' => 'support', 'needs_more_info' => !respostas[:fechar],
+      'next_question' => respostas[:fechar] ? '' : 'Qual o horário de atendimento?',
+      'user_asked_to_close' => respostas[:fechar], 'canal_pedido' => 'nenhum' }
+  end
+
+  def full_payload
+    {
+      'name' => respostas[:nome_completa], 'agent_type' => 'support', 'instruction' => 'Instrução completa.',
+      'scaffold' => 'andaime', 'human_card' => 'Atende os clientes da loja.', 'greeting' => 'Oi!',
+      'fallback_message' => 'Vou verificar.', 'handoff_rule' => 'Passa para humano.', 'starter_questions' => [],
+      'tone' => 'cordial', 'guardrails' => [], 'voice' => 'feminina', 'needs_more_info' => !respostas[:fechar],
+      'next_question' => respostas[:fechar] ? '' : 'Mais alguma coisa?', 'user_asked_to_close' => respostas[:fechar],
+      'canal_pedido' => 'nenhum'
+    }
+  end
+
+  before do
+    allow(Crm::Ai::ResponsesClient).to receive(:new).and_return(fake_client)
+    allow(fake_client).to receive(:create) do |**kwargs|
+      lean = kwargs[:input].last[:content].first[:text] == described_class::LEAN_TURN_NOTE
+      { text: (lean ? lean_payload : full_payload).to_json, usage: { 'output_tokens' => 100 }, tools_used: [] }
+    end
+    thread.persist_start_options!(type: 'support', with_knowledge: false)
+    thread.append_message!('user', 'Quero um agente para a minha loja. Pode chamar de Clara.')
+    thread.save!
+  end
+
+  def run_turn(fala = nil)
+    if fala
+      thread.append_message!('user', fala)
+      thread.save!
+    end
+    # Um Construtor por turno, como o job faz.
+    builder = described_class.new(account: account, build_thread: thread)
+    allow(builder).to receive(:credential).and_return({ api_key: 'chave-de-teste' })
+    with_modified_env(AI_WEB_SEARCH_ENABLED: 'false') { builder.run!(thread.begin_build!) }
+    thread.reload
+  end
+
+  it 'saves the name on the draft as soon as the owner says it' do
+    expect(run_turn.agent.name).to eq('Clara')
+    expect(thread.agent).to be_draft
+  end
+
+  it 'keeps the name when a later turn comes without one' do
+    run_turn
+    respostas[:nome_enxuta] = ''
+    expect(run_turn('Abre das 9h às 18h.').agent.name).to eq('Clara')
+  end
+
+  it 'keeps the name at closing when the closing call comes without one, instead of the default' do
+    run_turn
+    respostas.merge!(nome_enxuta: '', nome_completa: '', fechar: true)
+    expect(run_turn('Pode fechar.').agent.name).to eq('Clara')
+  end
+
+  it 'leaves the draft with the temporary name while no name was given' do
+    respostas[:nome_enxuta] = ''
+    expect(run_turn.agent.name).to eq(described_class::NOME_PROVISORIO)
+  end
+
+  context 'when the agent was already closed' do
+    let(:agente) do
+      Autonomia::Agents::Agent.create!(account: account, name: 'Duda', agent_type: 'support', mode: :guided, status: :draft,
+                                       enabled: false, instruction: 'Instrução fechada da Duda.')
+    end
+
+    before { thread.update!(agent: agente) }
+
+    it 'does not rename it from an interview turn' do
+      respostas.merge!(nome_enxuta: 'Outro', nome_completa: 'Outro')
+      expect(run_turn('Muda o horário.').agent.name).to eq('Duda')
+    end
+  end
+
+  # A sugestão do Construtor ("posso chamar de…?") sem resposta do dono não é nome: o campo name fica vazio até ele
+  # aceitar. Quem decide é o modelo; aqui só a direção que ele recebe nas duas chamadas.
+  it 'tells the model that name carries only the name the owner said or accepted' do
+    expect(described_class::LEAN_TURN_NOTE).to include('name (só o nome que o usuário disse ou aceitou)')
+    expect(described_class::MOTHER_INSTRUCTION).to include('O campo name leva só o nome que o usuário disse ou aceitou')
+  end
+end
