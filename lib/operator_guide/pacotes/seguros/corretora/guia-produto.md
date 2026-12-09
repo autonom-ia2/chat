@@ -1,4 +1,4 @@
-# Guia da Plataforma Autonom.ia — base de conhecimento (315 fluxos)
+# Guia da Plataforma Autonom.ia — base de conhecimento (316 fluxos)
 
 > ARQUIVO GERADO por `pnpm guia:build`. Não edite à mão: a rota, o endereço e a
 > permissão saem do roteador do painel, e o texto humano fica em
@@ -2616,8 +2616,18 @@ Cada bloco é um fluxo: intent (perguntas), onde fica, rota e gate (do código),
 - rota: `autonomia_insurance_agent` - `/app/accounts/:accountId/autonomia/insurance/agent`
 - gate: papel `administrator` ou `insurance_view` ou `insurance_manage`
 - pre_requisitos: conexão com a seguradora já funcionando e permissão de gerenciar o módulo de Cotação
-- passos: 1. Abra Cotação > Agente; 2. Clique em Criar Agente de Cotação; 3. Informe o nome do agente e o nome da corretora, e, se quiser, a apresentação da corretora com promoções e avisos; 4. Escolha o jeito de atender, consultivo ou objetivo; 5. Marque os dias e as horas da sua equipe; 6. Crie o agente e escolha onde ele atende, na tela que abre em seguida; 7. Para mudar depois, use Alterar no bloco Corretora e equipe, na aba Agente ou na página do agente.
+- passos: 1. Abra Cotação > Agente; 2. Clique em Criar Agente de Cotação; 3. Informe o nome do agente e o nome da corretora, e, se quiser, a apresentação da corretora com promoções e avisos; 4. Escolha o jeito de atender, consultivo ou objetivo; 5. Marque os dias e as horas da sua equipe; 6. Crie o agente e escolha onde ele atende, na tela que abre em seguida; 7. Para mudar depois, use Alterar no bloco Corretora e equipe, na aba Agente ou na página do agente
 - gotchas: é um agente de cotação por conta, e se já existir a tela mostra o que existe em vez de criar outro; nome do agente e da corretora são obrigatórios; a apresentação da corretora é informação que o agente conta ao cliente, nunca ordem, e não muda preço; o horário da equipe é quando as pessoas atendem, não quando o agente responde, e fora dele o agente continua atendendo e diz quando a equipe volta; o nome do agente se muda em Foto e nome da página dele e vale também na conversa; a jornada de cotação, os formulários e as regras de segurança são mantidos pela plataforma e não se editam aqui; nos dois jeitos o agente responde cobertura consultando as condições gerais, nunca de memória; quem só vê a Cotação lê as escolhas sem o Alterar.
+- nav_target: `autonomia_insurance_agent`
+
+### Escolher o que o agente de cotação pergunta ao cliente
+- intent: Dá para o agente de cotação perguntar mais coisas ao cliente?; Como faço o agente perguntar se o carro tem garagem?; Quero que o agente pergunte quem dirige o carro; Por que não consigo desligar a pergunta da placa?; Posso escrever uma pergunta minha para o agente de cotação?; O que o agente pergunta antes de cotar seguro de carro?
+- onde_fica: Cotação > Agente, no bloco Corretora e equipe, linha O que (nome do agente) pergunta; também na página do agente, no mesmo bloco
+- rota: `autonomia_insurance_agent` - `/app/accounts/:accountId/autonomia/insurance/agent`
+- gate: papel `administrator` ou `insurance_view` ou `insurance_manage`
+- pre_requisitos: o agente de cotação já criado e permissão de gerenciar o módulo de Cotação
+- passos: 1. Abra Cotação > Agente, ou a página do agente de cotação; 2. No bloco Corretora e equipe, ache a linha O que (nome do agente) pergunta; 3. Clique em Alterar; 4. Abra o bloco do assunto (O carro, Quem dirige, O seguro anterior) e toque na pergunta para ligar ou desligar; 5. Confira no contador quantas perguntas o cliente vai responder; 6. Toque em Pronto. A escolha grava a cada toque e vale nas próximas conversas.
+- gotchas: as perguntas com cadeado (novo ou renovação, placa, CEP e CPF) são o mínimo que a cotação precisa e não se desligam; só dá para ligar perguntas que a cotação de seguro de carro usa, e não existe pergunta escrita pela corretora; as perguntas ligadas o agente faz junto com o que faltar, numa mensagem só, antes de pedir a cotação, e não pergunta de novo o que o cliente já disse; se o cliente não souber ou não quiser responder, o agente segue e cota assim mesmo; em moto ele pula o que não vale para moto; cada pergunta ligada é uma pergunta a mais para o cliente antes do preço; por enquanto só seguro de carro tem essa lista; quem só vê a Cotação lê a linha sem o Alterar.
 - nav_target: `autonomia_insurance_agent`
 
 ### Ligar a verificação em duas etapas da sua conta

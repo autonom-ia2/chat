@@ -100,9 +100,14 @@ class Autonomia::Insurance::QuoteAgent::Builder
   # continua lendo a dele. O arquivo é lido cru: `builder_instrucao_do_especialista_spec` garante que ele
   # não tem variável para substituir.
   # -> texto do bloco comum e do manual do ramo, ou nil quando não é um especialista mantido.
+  # #3504 PR 4: com perguntas ligadas pela corretora no ramo, o anexo delas entra no fim (`Perguntas.texto_do_especialista`),
+  # para a cotação não sair antes de a Lia perguntar. Sem nenhuma ligada, o texto é o manual de sempre.
   def self.instrucao_mantida(specialist)
     dados = mantido(specialist)
-    dados && instrucao_do_especialista(dados[:arquivo])
+    return nil unless dados
+
+    anexo = ::Autonomia::Insurance::QuoteAgent::Perguntas.texto_do_especialista(specialist.agent, dados[:ramo])
+    [instrucao_do_especialista(dados[:arquivo]), anexo].compact.join("\n\n")
   end
 
   # O MANUAL DO ESPECIALISTA SÃO DOIS ARQUIVOS (#525): o bloco comum primeiro, o manual do ramo
@@ -229,8 +234,9 @@ class Autonomia::Insurance::QuoteAgent::Builder
   # monta o prompt (`Agent#instrucao_do_sistema` <- `PromptBuilder#instructions`) lê o arquivo e
   # substitui com elas a cada montagem. A coluna fica como retrato do nascimento.
   #
-  # AUDITABILIDADE: o que foi ao modelo é função de duas coisas só — o arquivo no SHA deployado e as
-  # escolhas guardadas. Com os dois, este método devolve o mesmo texto; nada mais entra na conta.
+  # AUDITABILIDADE: o que foi ao modelo é função de duas coisas só — o arquivo no SHA deployado e o que a
+  # corretora escolheu (as escolhas guardadas e, desde #3504 PR 4, as perguntas ligadas, `QuoteAgent::Perguntas`, que
+  # entram no fim). Com os dois, este método devolve o mesmo texto; nada mais entra na conta.
   #
   # -> texto do arquivo com as escolhas, ou nil quando não é o agente de cotação ou quando ele nasceu
   # antes de as escolhas serem guardadas (aí a coluna é a única fonte, e quem chama a usa). A chave
@@ -248,7 +254,8 @@ class Autonomia::Insurance::QuoteAgent::Builder
     return nil unless config.key?(ESCOLHAS_DA_CORRETORA)
 
     escolhas = ::Autonomia::Insurance::QuoteAgent::Escolhas.conferir!(config[ESCOLHAS_DA_CORRETORA])
-    substituir(texto_do_principal, ::Autonomia::Insurance::QuoteAgent::Escolhas.do_turno(agent, escolhas))
+    texto = substituir(texto_do_principal, ::Autonomia::Insurance::QuoteAgent::Escolhas.do_turno(agent, escolhas))
+    [texto, ::Autonomia::Insurance::QuoteAgent::Perguntas.texto_da_instrucao(agent)].compact.join("\n\n")
   end
 
   # Lido a cada montagem, e não fotografado no boot: é o que faz o deploy seguinte valer.

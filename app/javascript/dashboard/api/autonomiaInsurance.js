@@ -9,6 +9,8 @@ const CAMPOS_DA_LIA = {
   sobreCorretora: 'about_broker',
   comportamento: 'behavior',
   horarioEquipe: 'team_hours',
+  // #3504 PR 4: { auto: [ids ligados] }, só na alteração.
+  perguntas: 'questions',
 };
 
 const corpoDaLia = (campos = {}) =>

@@ -4646,7 +4646,7 @@
     "COTACAO": {
       "PAGINA": {
         "TITULO": "Brokerage and team",
-        "TEXTO": "How {nome} introduces your brokerage, the way of serving and your team hours.",
+        "TEXTO": "How {nome} introduces your brokerage, the way of serving, your team hours and what it asks the customer.",
         "SEM_SOBRE": "No introduction yet. {nome} only says the brokerage name.",
         "HORARIO_AJUDA": "Outside these hours, {nome} keeps answering. When the customer wants to talk to your team, {nome} says when the team is back.",
         "HORARIO_DE_ANTES": "Today it says: “{horario}”. Mark your team’s days and hours below and save.",
@@ -4655,6 +4655,46 @@
         "ALTERAR_CORRETORA_ARIA": "Change the brokerage",
         "JEITO": "Way of serving",
         "ALTERAR_JEITO_ARIA": "Change the way of serving"
+      },
+      "PERGUNTAS": {
+        "TITULO": "What {nome} asks",
+        "LINHA": "What {nome} asks",
+        "BASICO": "The basics: new or renewal, plate, ZIP code and tax ID.",
+        "SO_O_BASICO": "Only the basics",
+        "ALTERAR_ARIA": "Change what {nome} asks",
+        "NOTA": "Before quoting car insurance, {nome} asks the customer these questions. Turn on the ones you want to know more about. It takes effect right away, in the next conversations. If the customer does not know the answer, {nome} moves on and quotes anyway.",
+        "PRONTO": "Done",
+        "BLOCOS": {
+          "basico": "The basics",
+          "carro": "The car",
+          "quem_dirige": "Who drives",
+          "quem_faz_o_seguro": "The policyholder",
+          "seguro_anterior": "The previous insurance"
+        },
+        "ITENS": {
+          "novo_ou_renovacao": "Is it new insurance or a renewal?",
+          "placa": "What is the car's plate?",
+          "cep": "What is the ZIP code where the car stays overnight?",
+          "cpf": "What is the tax ID of the policyholder?",
+          "uso": "What is the car used for: personal, work, ride-hailing or taxi?",
+          "garagem_casa": "Is there a garage at home? Is the gate electronic or manual?",
+          "garagem_trabalho": "Is the car kept in a garage at work?",
+          "garagem_escola": "Is the car kept in a garage at school or college?",
+          "km_por_mes": "About how many kilometers does the car drive per month?",
+          "rastreador": "Does the car have a tracker? From which company?",
+          "kit_gas": "Does the car have a gas kit?",
+          "blindado": "Is the car armored?",
+          "estado_civil": "What is the marital status of the main driver?",
+          "habilitacao": "Since when has the main driver had a license?",
+          "jovem_condutor": "Does anyone under 26 drive the car? How old, and male or female?",
+          "pcd": "Is the policyholder a person with a disability?",
+          "sinistros": "Renewal only: did you claim on the previous insurance in the last year? How many times?"
+        },
+        "ERRO": "This list changed while the screen was open. The new list is already here: check it and turn on what you want.",
+        "RESUMO": "The basics plus {n} question | The basics plus {n} questions",
+        "CONVITE": "Tap Change to choose others.",
+        "ERRO_GRAVAR": "Couldn't save. The question went back to how it was. Tap it again.",
+        "ERRO_PERMISSAO": "You can no longer change what {nome} asks. Ask whoever manages the account."
       }
     }
   }
