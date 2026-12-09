@@ -4,9 +4,9 @@ require 'rails_helper'
 # outra referência) prova que a Universal não muda e que cada agente usa a base, a versão e a contagem do próprio modelo.
 RSpec.describe Autonomia::Agents::Contratados::Base do
   let(:account) { create(:account) }
-  # Os 16 caracteres do SHA256 dos arquivos de `base/` da Universal antes do #3273. Mudou? Então um arquivo da base da Bia
-  # mudou, e todo contratado dela vai ser re-semeado (embedding pago, com a chave de cada conta).
-  let(:versao_dourada_da_universal) { '4e722d4fd606e0c7' }
+  # Os 16 caracteres do SHA256 dos arquivos de `base/` da Universal e da versão do corte (#3570). Mudou? Então um arquivo
+  # da base da Bia ou o corte mudou, e todo contratado dela vai ser re-semeado (embedding pago, com a chave de cada conta).
+  let(:versao_dourada_da_universal) { '1fde760161d5c2fe' }
   let(:universal) { 'seguro_viagem_universal' }
   let(:tmp) { Pathname.new(Dir.mktmpdir) }
   let(:pasta_de_teste) { tmp.join('base') }
@@ -62,7 +62,7 @@ RSpec.describe Autonomia::Agents::Contratados::Base do
     Autonomia::Agents::KnowledgeEntry.where(source_id: fonte.id).order(:chunk_index).pluck(:content)
   end
 
-  it 'versão da Universal é a do arquivo e não mudou neste épico' do
+  it 'versão da Universal é a do arquivo e do corte, e não mudou sem querer' do
     expect(described_class.versao(universal)).to eq(versao_dourada_da_universal)
     expect(described_class.versao_de(described_class.pasta(universal))).to eq(versao_dourada_da_universal)
   end
@@ -94,7 +94,7 @@ RSpec.describe Autonomia::Agents::Contratados::Base do
 
     fonte = described_class.fontes(agente).sole
     expect(fonte.reference).to eq('Base de teste')
-    expect(conteudos(fonte)).to eq(["### Bloco de teste 1\nTexto um.", "### Bloco de teste 2\nTexto dois."])
+    expect(conteudos(fonte)).to eq(["### Bloco de teste 2\n\nBloco de teste 1\nTexto um.\n\nTexto dois."])
     expect(agente.reload.config['contratado_base_versao']).to eq(described_class.versao('modelo_teste'))
     expect(described_class.em_dia?(agente)).to be(true)
   end
@@ -132,7 +132,7 @@ RSpec.describe Autonomia::Agents::Contratados::Base do
 
     fonte = described_class.fontes(agente).sole
     expect(fonte.reference).to eq('Base de teste')
-    expect(conteudos(fonte)).to eq(["### Bloco de teste 1\nTexto um.", "### Bloco de teste 2\nTexto dois."])
+    expect(conteudos(fonte)).to eq(["### Bloco de teste 2\n\nBloco de teste 1\nTexto um.\n\nTexto dois."])
     expect(agente.reload.config['contratado_base_versao']).to eq(described_class.versao('modelo_teste'))
     expect(described_class.semear_se_preciso!(agente.reload)).to be(false)
     expect(embedder).to have_received(:embed_batch).once

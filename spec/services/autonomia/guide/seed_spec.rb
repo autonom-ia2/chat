@@ -128,7 +128,7 @@ RSpec.describe Autonomia::Guide::Seed do
     end
 
     def versao(base, instrucao)
-      Digest::SHA256.hexdigest(File.read(base) + instrucao)[0, 16]
+      Digest::SHA256.hexdigest(File.read(base) + instrucao + Autonomia::Agents::Knowledge::CorteDaBaseDoSistema::VERSAO)[0, 16]
     end
 
     it 'keeps the general account byte for byte as before, instruction and version', :aggregate_failures do

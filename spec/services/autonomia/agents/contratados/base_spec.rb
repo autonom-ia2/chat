@@ -75,7 +75,8 @@ RSpec.describe Autonomia::Agents::Contratados::Base do
     expect(blocos.last).to eq("### Cláusula 3\nTexto três.")
   end
 
-  it 'um texto com 3 blocos vira 3 entradas, na fonte de sistema aceita e pronta' do
+  # #3570: o bloco curto (o toco) entra no começo do seguinte, depois do título dele; o último fica como está.
+  it 'um texto com 3 blocos curtos vira 2 entradas, na fonte de sistema aceita e pronta' do
     described_class.semear!(agente, pasta: pasta)
 
     fonte = described_class.fontes(agente).sole
@@ -83,7 +84,9 @@ RSpec.describe Autonomia::Agents::Contratados::Base do
                                      status: 'ready', review_status: 'accepted')
     expect(fonte.metadata).to include('contratado_base' => true)
     expect(entradas.ready.where(source_id: fonte.id).order(:chunk_index).pluck(:content))
-      .to eq(["### Cláusula 1\n\nTexto um.", "### Cláusula 2\n\nTexto dois.", "### Cláusula 3\nTexto três."])
+      .to eq(["### Cláusula 2\n\nCláusula 1\n\nTexto um.\n\nTexto dois.", "### Cláusula 3\nTexto três."])
+    expect(entradas.order(:chunk_index).first.metadata)
+      .to include('source_type' => 'md', 'section_heading' => 'Cláusula 2', 'material_type' => 'secao', 'bloco' => 0, 'parte' => 0)
     expect(agente.reload.config[Autonomia::Agents::Contratados::BASE_VERSAO]).to eq(described_class.versao_de(pasta))
   end
 
@@ -100,7 +103,7 @@ RSpec.describe Autonomia::Agents::Contratados::Base do
 
     described_class.semear!(agente, pasta: pasta)
 
-    expect(entradas.count).to eq(3)
+    expect(entradas.count).to eq(2)
     expect(entradas.where(id: antigas)).to be_empty
     expect(Autonomia::Agents::Source.exists?(fonte_antiga.id)).to be(false)
     expect(described_class.fontes(agente).count).to eq(1)
@@ -121,6 +124,13 @@ RSpec.describe Autonomia::Agents::Contratados::Base do
     pasta.join('clausulas.md').write("#{tres_blocos}\nMais uma linha.\n")
     expect(described_class.versao_de(pasta)).not_to eq(antes)
     expect(antes.length).to eq(16)
+  end
+
+  # #3570: o código do corte muda sem mexer nos arquivos; a versão dele re-semeia os contratados.
+  it 'a versão muda quando o corte muda' do
+    antes = described_class.versao_de(pasta)
+    stub_const('Autonomia::Agents::Knowledge::CorteDaBaseDoSistema::VERSAO', 'corte-teste')
+    expect(described_class.versao_de(pasta)).not_to eq(antes)
   end
 
   it 'a versão do deploy é a dos arquivos de base/ do modelo' do

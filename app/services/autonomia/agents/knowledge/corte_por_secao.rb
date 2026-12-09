@@ -39,10 +39,12 @@ class Autonomia::Agents::Knowledge::CortePorSecao
 
   include Juncao
 
-  def initialize(blocos, documento:, maximo: MAXIMO)
+  # itens: false corta só a seção, sem os trechos de item (a base do sistema, #3570: CorteDaBaseDoSistema).
+  def initialize(blocos, documento:, maximo: MAXIMO, itens: true)
     @blocos = blocos
     @documento = documento
     @maximo = maximo
+    @itens = itens
   end
 
   def trechos
@@ -50,6 +52,8 @@ class Autonomia::Agents::Knowledge::CortePorSecao
       da_secao = trechos_da(secao)
       inicio = lista.size
       lista.concat(da_secao)
+      next unless @itens
+
       lista.concat(trechos_dos_itens(secao).map { |item| com_trecho_da_secao(item, da_secao, inicio) })
     end
   end

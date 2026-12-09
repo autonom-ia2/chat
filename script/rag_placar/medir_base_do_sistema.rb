@@ -36,7 +36,8 @@ posicao = lambda do |textos, ancoras|
 end
 
 taxa = ->(itens, &bloco) { itens.empty? ? nil : (itens.count(&bloco).to_f / itens.size).round(4) }
-mrr = ->(posicoes) { posicoes.empty? ? nil : (posicoes.sum { |p| p ? 1.0 / p : 0.0 } / posicoes.size).round(4) }
+inverso = ->(lugar) { lugar ? 1.0 / lugar : 0.0 }
+mrr = ->(posicoes) { posicoes.empty? ? nil : (posicoes.sum(&inverso) / posicoes.size).round(4) }
 
 variantes.each do |variante|
   ligar_hibrida.call(variante == 'hibrida')

@@ -14,7 +14,7 @@ abort 'uso: resumo_base_do_sistema.rb <pasta> <gabarito.yml>' unless pasta && ga
 
 def ler(caminho) = File.exist?(caminho) ? JSON.parse(File.read(caminho)) : nil
 
-itens = YAML.safe_load_file(gabarito).fetch('perguntas').to_h { |item| [item['pergunta'], item] }
+itens = YAML.safe_load_file(gabarito).fetch('perguntas').to_h { |item| [item['pergunta'], item] } # rubocop:disable Rails/IndexBy -- sem Rails
 %w[hibrida sem_hibrida].each do |variante|
   placar = ler(File.join(pasta, "placar-#{variante}.json")) or next
   puts "## #{variante}"
@@ -22,7 +22,7 @@ itens = YAML.safe_load_file(gabarito).fetch('perguntas').to_h { |item| [item['pe
        "#{placar['hit_no_prompt']['12']} MRR #{placar['mrr_no_prompt']} | achou mas cortou #{placar['achou_mas_cortou']} | " \
        "distância respondíveis #{placar.dig('distancia', 'respondiveis', 'mediana')} fora #{placar.dig('distancia', 'fora', 'mediana')}"
   resposta = ler(File.join(pasta, "resposta-#{variante}.json"))
-  vereditos = resposta ? resposta['itens'].to_h { |item| [item['pergunta'], item] } : {}
+  vereditos = resposta ? resposta['itens'].to_h { |item| [item['pergunta'], item] } : {} # rubocop:disable Rails/IndexBy -- sem Rails
   if resposta
     puts "resposta: #{resposta['respondidas']}/#{resposta['perguntas']} respondidas, acerto #{resposta['acerto']}, " \
          "recusa correta #{resposta['recusa_correta']}, de onde veio #{resposta['de_onde_veio']}, US$ #{resposta['gasto_usd']}"

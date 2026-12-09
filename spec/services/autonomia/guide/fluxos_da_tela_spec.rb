@@ -26,6 +26,18 @@ RSpec.describe Autonomia::Guide::FluxosDaTela do
     expect(described_class.para(agent, 'automacoes_nova')).not_to include(parecido)
   end
 
+  # #3570: o fluxo longo é semeado em pedaços, todos com a rota. Entra o primeiro pedaço de cada fluxo.
+  it 'traz um pedaço por fluxo, o primeiro' do
+    vetor = [1.0] + Array.new(1535, 0.0)
+    partes = [5, 6].map do |indice|
+      Autonomia::Agents::KnowledgeEntry.create!(account: account, agent: agent, source: source, chunk_index: indice, status: :ready,
+                                                content: "### Fluxo longo\n- rota: `relatorios` - `/r`\n\nparte #{indice}",
+                                                metadata: { 'bloco' => 4, 'parte' => indice - 5 }, embedding: vetor)
+    end
+
+    expect(described_class.para(agent, 'relatorios')).to eq([partes.first])
+  end
+
   it 'sem tela ou sem agente, não traz nada' do
     expect(described_class.para(agent, '')).to eq([])
     expect(described_class.para(nil, 'automacoes_nova')).to eq([])

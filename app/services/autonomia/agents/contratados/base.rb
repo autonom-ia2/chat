@@ -1,19 +1,20 @@
 # A BASE OFICIAL DO AGENTE CONTRATADO (#3211): os textos da pasta `base/` do modelo (condições gerais e folheto da
 # seguradora), mantidos pela Autonom.ia no deploy. Cada agente contratado recebe uma cópia na própria base de
-# conhecimento, numa fonte de sistema (`ready` e `accepted`, sem a IA Revisora, como a base do Guia), com um trecho por
-# bloco `### ` (cada bloco é autocontido: a busca devolve a cláusula inteira).
+# conhecimento, numa fonte de sistema (`ready` e `accepted`, sem a IA Revisora, como a base do Guia). Cada bloco `### ` é
+# autocontido; o que passa do teto do prompt vira pedaços que cabem inteiros nele, cada um com o título do bloco
+# (`Knowledge::CorteDaBaseDoSistema`, #3570).
 #
 # Cada modelo do catálogo tem a sua pasta `base/` e a sua versão (`VERSOES`, #3273): o agente é comparado com a versão
 # do próprio modelo, e a fonte leva a `referencia_da_base` dele.
 #
-# A versão é o hash dos arquivos: mudou um arquivo no deploy, o cron (`BaseEmDiaJob`) re-semeia os contratados. Semear
+# A versão é o hash dos arquivos e da versão do corte: mudou um arquivo ou o corte no deploy, o cron (`BaseEmDiaJob`)
+# re-semeia os contratados. Semear
 # passa pela chamada PAGA de embedding, por isso só roda em segundo plano (`SemearBaseJob`) e só quando a versão do
 # agente é outra. A chave é SEMPRE a da própria conta (regra do Rodrigo, 24/11): sem ela, não semeia, e a corretora põe
 # a dela; a chave da instalação nunca paga a base de um cliente.
 module Autonomia::Agents::Contratados::Base
   # A marca da fonte de sistema na `metadata` (a fonte que a semeadura apaga e recria).
   MARCA_DA_FONTE = 'contratado_base'.freeze
-  INICIO_DO_BLOCO = '### '.freeze
   TRAVA = 'autonomia:contratados:base:'.freeze
   # Por que a semeadura não aconteceu (log e retorno), nunca a mensagem do provedor.
   SEM_CHAVE_DA_CONTA = 'sem_chave_da_conta'.freeze
@@ -27,9 +28,10 @@ module Autonomia::Agents::Contratados::Base
 
   module_function
 
-  # -> 16 caracteres do SHA256 do conteúdo dos arquivos `.md` da pasta, em ordem de nome.
+  # -> 16 caracteres do SHA256 do conteúdo dos arquivos `.md` da pasta, em ordem de nome, e da versão do corte.
   def versao_de(pasta)
-    Digest::SHA256.hexdigest(arquivos(pasta).map(&:read).join("\n")).first(16)
+    Digest::SHA256.hexdigest(arquivos(pasta).map(&:read).join("\n") + Autonomia::Agents::Knowledge::CorteDaBaseDoSistema::VERSAO)
+                  .first(16)
   end
 
   def arquivos(pasta)
@@ -62,15 +64,12 @@ module Autonomia::Agents::Contratados::Base
 
   # O texto em blocos que começam por `### ` (o que vem antes do primeiro bloco, como o comentário da fonte, fica fora).
   def blocos(texto)
-    blocos = []
-    texto.each_line do |linha|
-      if linha.start_with?(INICIO_DO_BLOCO)
-        blocos << +linha
-      elsif blocos.any?
-        blocos.last << linha
-      end
-    end
-    blocos.map(&:strip)
+    Autonomia::Agents::Knowledge::CorteDaBaseDoSistema.blocos(texto)
+  end
+
+  # Os trechos da pasta, na ordem dos arquivos: `[{ text:, metadata: }]`.
+  def trechos(pasta)
+    arquivos(pasta).flat_map { |arquivo| Autonomia::Agents::Knowledge::CorteDaBaseDoSistema.new(arquivo.read).trechos }
   end
 
   def fontes(agent)
@@ -110,8 +109,8 @@ module Autonomia::Agents::Contratados::Base
 
   # -> true quando semeou; senão o motivo (`SEM_CHAVE_DA_CONTA`, `BASE_PARCIAL`), com a base anterior intacta.
   def semear_sem_trava!(agent, pasta)
-    textos = arquivos(pasta).flat_map { |arquivo| blocos(arquivo.read) }
-    return false if textos.empty?
+    trechos = trechos(pasta)
+    return false if trechos.empty?
 
     # A referência da fonte antes da chamada paga: sem ela, levanta aqui e não paga o embedding para nada.
     referencia(modelo_do(agent))
@@ -124,20 +123,20 @@ module Autonomia::Agents::Contratados::Base
     modelo = Autonomia::Agents::Config.active_embedding_model
     # Fora da transação: é a chamada externa (paga). Se falhar, a base anterior fica como estava.
     vetores = Autonomia::Agents::EmbeddingService.new(account: agent.account, model: modelo, credencial: credencial)
-                                                 .embed_batch(textos)
+                                                 .embed_batch(trechos.pluck(:text))
     # Um trecho sem vetor deixaria a base pela metade com a versão nova gravada, e o cron nunca a consertaria.
-    return BASE_PARCIAL if vetores.size != textos.size || vetores.any?(&:blank?)
+    return BASE_PARCIAL if vetores.size != trechos.size || vetores.any?(&:blank?)
 
-    trocar_base!(agent, textos, vetores, modelo, versao_de(pasta))
+    trocar_base!(agent, trechos, vetores, modelo, versao_de(pasta))
     true
   end
 
-  def trocar_base!(agent, textos, vetores, modelo, versao)
+  def trocar_base!(agent, trechos, vetores, modelo, versao)
     large = Autonomia::Agents::Config.embedding_column(modelo) == Autonomia::Agents::Config::EMBEDDING_LARGE_COLUMN
     ActiveRecord::Base.transaction do
       fontes(agent).find_each(&:destroy!)
       fonte = criar_fonte!(agent)
-      textos.each_with_index { |texto, indice| criar_entrada!(fonte, texto, vetores[indice], indice, large) }
+      trechos.each_with_index { |trecho, indice| criar_entrada!(fonte, trecho, vetores[indice], indice, large) }
       gravar_versao!(agent, versao)
     end
   end
@@ -150,11 +149,11 @@ module Autonomia::Agents::Contratados::Base
   end
 
   # Na coluna do modelo ativo, como o Guia (`Guide::Seed#create_guide_entry`): `embedding_large` (halfvec) por SQL
-  # sanitizado, que a gem neighbor não casta; `embedding` pela gem.
-  def criar_entrada!(fonte, texto, vetor, indice, large)
+  # sanitizado, que a gem neighbor não casta; `embedding` pela gem. A metadata leva o título do bloco (bônus do Retriever).
+  def criar_entrada!(fonte, trecho, vetor, indice, large)
     entrada = Autonomia::Agents::KnowledgeEntry.create!(
-      autonomia_agent_id: fonte.autonomia_agent_id, account_id: fonte.account_id, source_id: fonte.id, content: texto,
-      chunk_index: indice, status: :ready, metadata: { source_type: 'md' }, **(large ? {} : { embedding: vetor })
+      autonomia_agent_id: fonte.autonomia_agent_id, account_id: fonte.account_id, source_id: fonte.id, content: trecho[:text],
+      chunk_index: indice, status: :ready, metadata: { source_type: 'md', **trecho[:metadata] }, **(large ? {} : { embedding: vetor })
     )
     return unless large
 
