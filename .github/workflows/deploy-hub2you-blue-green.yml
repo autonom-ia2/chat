@@ -1634,6 +1634,17 @@ jobs:
                 current_instance=$(aws ssm get-parameter --name "$CURRENT_INSTANCE_PARAMETER" --query Parameter.Value --output text)
                 if [ "$DEPLOY_FREEZE" = on ] || [ "$BLUE_INSTANCE_ID" = "$ACTIVE_INSTANCE_ID" ] || [ "$BLUE_INSTANCE_ID" = "$current_instance" ]; then
                   echo "::warning::Um rollback pôs a blue de volta (ou congelou a produção) durante a espera da ponte de voz: a blue continua ligada."
+                  # A espera acabou de parar a ponte de voz da blue; o start do rollback pode ter chegado antes. De volta no
+                  # ar, ela liga a ponte de novo (só com PONTE_DE_VOZ=on).
+                  if [ "$BLUE_INSTANCE_ID" = "$ACTIVE_INSTANCE_ID" ] || [ "$BLUE_INSTANCE_ID" = "$current_instance" ]; then
+                    aws ssm send-command \
+                      --instance-ids "$BLUE_INSTANCE_ID" \
+                      --document-name AWS-RunShellScript \
+                      --parameters 'commands=["set -eu","if sudo grep -qxF PONTE_DE_VOZ=on /opt/chatwoot/.env; then sudo systemctl start --no-block chatwoot-voz.service || true; fi"]' \
+                      --query 'Command.CommandId' \
+                      --output text >/dev/null \
+                      || echo "::warning::Não deu para religar a ponte de voz da blue: rode o runbook docs/runbooks/ponte-de-voz.md."
+                  fi
                   if [ "$DEPLOY_FREEZE" = on ]; then exit 0; fi
                 else
                   aws ec2 stop-instances --instance-ids "$BLUE_INSTANCE_ID" >/dev/null
