@@ -1216,8 +1216,9 @@ Rails.application.routes.draw do
                 get :ativa
                 get :chave
                 patch :chave, action: :mudar_chave
-                # #3509: ligar para o cliente.
+                # #3509: ligar para o cliente. #3564: cancelar antes de o servidor ligar.
                 get :destino
+                post :desistir
                 patch :limite, action: :mudar_limite
               end
             end
