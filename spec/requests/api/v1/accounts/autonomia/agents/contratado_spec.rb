@@ -142,6 +142,17 @@ RSpec.describe 'Autonomia agente contratado: dados da corretora', type: :request
       expect(lista.find { |item| item['id'] == 'anuais' }).to include('tirada' => true)
     end
 
+    # A tela manda a lista vazia quando a corretora desliga todas as que dá para desligar.
+    it 'lista vazia desliga todas, menos o mínimo fixo' do
+      patch contratado_url, params: tres_campos.merge(perguntas: %w[motivo]), headers: admin.create_new_auth_token, as: :json
+      patch contratado_url, params: tres_campos.merge(perguntas: []), headers: admin.create_new_auth_token, as: :json
+
+      expect(response).to have_http_status(:ok)
+      expect(agente.reload.config.dig('contratado', 'perguntas')).to eq([])
+      ligadas = response.parsed_body.dig('contratado', 'perguntas').reject { |item| item['tirada'] }
+      expect(ligadas.pluck('id')).to eq(%w[destinos datas idades])
+    end
+
     it 'pergunta que não se liga: 422 no campo das perguntas' do
       patch contratado_url, params: tres_campos.merge(perguntas: %w[destinos]), headers: admin.create_new_auth_token, as: :json
 
