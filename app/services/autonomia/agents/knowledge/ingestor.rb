@@ -70,7 +70,7 @@ module Autonomia
         def trechos_por_secao
           secoes = @source.respond_to?(:secoes) ? Array(@source.secoes) : []
           CortePorSecao.new(@source.blocos, documento: File.basename(@source.reference.to_s, '.*').presence).trechos.map do |trecho|
-            faixa = secoes.find { |secao| Range.new(*secao['paginas']).cover?(trecho[:paginas].first) }&.dig('paginas')
+            faixa = trecho[:paginas] && secoes.find { |secao| Range.new(*secao['paginas']).cover?(trecho[:paginas].first) }&.dig('paginas')
             { text: trecho[:text], metadata: trecho[:metadata], paginas_do_trecho: trecho[:paginas], paginas: faixa }.compact
           end
         end

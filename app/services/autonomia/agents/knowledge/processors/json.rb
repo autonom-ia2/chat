@@ -11,9 +11,13 @@ module Autonomia
         # (loja, empresa) ficam cada um em sua linha "chave: valor"; arrays de escalares viram uma
         # linha "chave: a, b, c".
         class Json < Base
+          include JsonBlocos
+
           def extract
             raw = download_bytes.to_s.force_encoding('UTF-8')
             data = JSON.parse(raw)
+            # #1431 (PR 2a) — com a flag, os blocos pelas chaves (JsonBlocos); o texto é o de antes.
+            entregar_blocos { blocos_do_json(data) }
             lines(data).reject(&:empty?).join("\n")
           rescue JSON::ParserError => e
             raise ExtractionError, "invalid_json: #{e.message}"

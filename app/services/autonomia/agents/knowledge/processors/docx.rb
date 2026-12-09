@@ -6,6 +6,8 @@ module Autonomia
         # documento e extrai os nós de texto `w:t` via Nokogiri, inserindo quebras por parágrafo.
         # Se `rubyzip` não estiver disponível, degrada p/ UnsupportedFormat (fonte vira `failed`).
         class Docx < Base
+          include DocxBlocos
+
           DOCUMENT_PATH = 'word/document.xml'.freeze
           NS = { 'w' => 'http://schemas.openxmlformats.org/wordprocessingml/2006/main' }.freeze
           MAX_DECOMPRESSED_BYTES = 50_000_000 # teto do XML descomprimido (anti zip-bomb)
@@ -15,8 +17,10 @@ module Autonomia
             # rescue de Zip::Error só DEPOIS do ensure_gem!: se a gem estiver ausente, ensure_gem!
             # levanta UnsupportedFormat e a constante `Zip` (indefinida) não chega a ser avaliada.
             begin
-              xml = read_document_xml
+              xml, estilos = read_document_xml
               doc = Nokogiri::XML(xml)
+              # #1431 (PR 2a) — com a flag, os blocos pela estrutura do Word (DocxBlocos); o texto é o de antes.
+              entregar_blocos { blocos_do_docx(doc, estilos) }
               blocks_text(doc)
             rescue Zip::Error => e
               raise ExtractionError, "docx_parse_failed: #{e.message}"
@@ -51,18 +55,26 @@ module Autonomia
             cell.xpath('.//w:p', NS).map { |para| paragraph_text(para) }.reject(&:empty?).join(' ')
           end
 
+          # [document.xml, styles.xml]. O styles.xml (o nível de cada estilo de título) só é lido quando os blocos vão
+          # ser entregues, e com o mesmo teto.
           def read_document_xml
             with_tempfile do |path|
               Zip::File.open(path) do |zip|
                 entry = zip.find_entry(DOCUMENT_PATH)
                 raise ExtractionError, 'docx_missing_document' if entry.nil?
-                # Cap pelo tamanho DESCOMPRIMIDO declarado antes de ler (anti zip-bomb): um .docx de
-                # poucos KB pode declarar GBs de document.xml.
-                raise ExtractionError, 'docx_too_large' if entry.size > MAX_DECOMPRESSED_BYTES
 
-                entry.get_input_stream.read(MAX_DECOMPRESSED_BYTES).to_s.force_encoding('UTF-8')
+                [read_entry(entry), (read_entry(zip.find_entry(STYLES_PATH)) if estrutura_ligada?)]
               end
             end
+          end
+
+          # Cap pelo tamanho DESCOMPRIMIDO declarado antes de ler (anti zip-bomb): um .docx de poucos KB pode declarar
+          # GBs de document.xml.
+          def read_entry(entry)
+            return if entry.nil?
+            raise ExtractionError, 'docx_too_large' if entry.size > MAX_DECOMPRESSED_BYTES
+
+            entry.get_input_stream.read(MAX_DECOMPRESSED_BYTES).to_s.force_encoding('UTF-8')
           end
 
           def ensure_gem!

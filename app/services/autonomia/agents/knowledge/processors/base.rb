@@ -20,6 +20,28 @@ module Autonomia
 
           private
 
+          # #1431 (F1, PR 2a #3536) — a porta dos blocos para o corte por seção (Knowledge::CortePorSecao), a mesma para
+          # todo formato: material da base de um agente (Source#blocos=), fora da Lia (instrução mantida) e do Guia
+          # (system_key), com a flag rag_corte_por_estrutura na conta. O anexo da conversa e o Guia (sem agente) e a flag
+          # desligada ficam com o texto de antes, sem blocos. O bloco vem do próprio formato, e o texto devolvido não muda.
+          def entregar_blocos
+            return unless estrutura_ligada?
+
+            blocos = yield
+            @source.blocos = blocos if blocos.present?
+          end
+
+          def estrutura_ligada?
+            return false unless @source.respond_to?(:blocos=) && @source.respond_to?(:account) && agente_da_base?
+
+            @source.account&.feature_enabled?('rag_corte_por_estrutura') == true
+          end
+
+          def agente_da_base?
+            agente = @source.respond_to?(:agent) ? @source.agent : nil
+            agente.present? && agente.instrucao_mantida? != true && agente.config.to_h['system_key'].blank?
+          end
+
           # Verdadeiro se há um arquivo ActiveStorage anexado à fonte.
           def attached?
             @source.respond_to?(:file) && @source.file.respond_to?(:attached?) && @source.file.attached?

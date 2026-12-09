@@ -84,7 +84,7 @@ class Autonomia::Agents::Knowledge::CortePorSecao
 
   def trechos_da(secao)
     grupos(pedacos(secao.paragrafos)).map do |grupo|
-      paginas = grupo.flat_map { |paragrafo| [paragrafo[:pagina], paragrafo[:pagina_fim]] }.compact.minmax
+      paginas = faixa(grupo.flat_map { |paragrafo| [paragrafo[:pagina], paragrafo[:pagina_fim]] })
       trecho(secao, grupo.pluck(:texto).join("\n\n"), paginas, 'secao')
     end
   end
@@ -106,9 +106,14 @@ class Autonomia::Agents::Knowledge::CortePorSecao
 
     itens.flat_map do |abertura, item|
       fatias(item[:texto]).map do |texto|
-        trecho(secao, [abertura, texto].compact.join("\n"), [item[:pagina], item[:pagina]], 'item').merge(nucleo: texto)
+        trecho(secao, [abertura, texto].compact.join("\n"), faixa([item[:pagina]]), 'item').merge(nucleo: texto)
       end
     end
+  end
+
+  # [primeira, última] página; nil no formato sem página (DOCX, MD, JSON), em vez de [nil, nil].
+  def faixa(paginas)
+    paginas.compact.minmax if paginas.compact.any?
   end
 
   # O índice (na lista final) do trecho da seção que contém o item inteiro. O item que atravessa a divisa entre dois

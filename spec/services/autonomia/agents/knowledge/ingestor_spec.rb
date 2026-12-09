@@ -212,6 +212,21 @@ RSpec.describe Autonomia::Agents::Knowledge::Ingestor do
       expect(entries.last.metadata).to include('paginas' => [6, 10], 'paginas_do_trecho' => [9, 9])
     end
 
+    context 'with blocks without a page (DOCX, MD, JSON)' do
+      let(:blocos) do
+        [{ tipo: :titulo, nivel: 1, texto: 'COBERTURAS' },
+         { tipo: :paragrafo, texto: 'A cobertura basica protege o veiculo contra colisao, incendio e roubo total. ' * 4 }]
+      end
+
+      it 'leaves the pages out of the metadata', :aggregate_failures do
+        run!
+
+        entry = source.reload.knowledge_entries.first
+        expect(entry.metadata).not_to have_key('paginas_do_trecho')
+        expect(entry.metadata).not_to have_key('paginas')
+      end
+    end
+
     it 'leaves the document name out of the path when the material has none' do
       source.update!(reference: nil)
       run!

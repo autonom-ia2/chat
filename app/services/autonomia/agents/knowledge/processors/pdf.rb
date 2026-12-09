@@ -106,13 +106,11 @@ module Autonomia
             end
           end
 
-          # #1431 (F1) — com a flag rag_corte_por_estrutura, os blocos do PDF (PdfBlocos) para o corte por seção. Só no
-          # material da base que já sai em parágrafos; a Lia fica como está. PDF escaneado (OCR) não chega aqui.
+          # #1431 (F1) — com a flag rag_corte_por_estrutura, os blocos do PDF (PdfBlocos) para o corte por seção, pela porta
+          # comum (Base#entregar_blocos: o material da base que já sai em parágrafos; a Lia fica como está). PDF escaneado
+          # (OCR) não chega aqui (#3535).
           def registrar_blocos(paginas)
-            return unless em_paragrafos? && !agente_protegido? && @source.respond_to?(:blocos=)
-            return unless @source.account&.feature_enabled?('rag_corte_por_estrutura')
-
-            @source.blocos = blocos_em_paragrafos(paginas)
+            entregar_blocos { blocos_em_paragrafos(paginas) }
           end
 
           # O que ficou de fora desta leitura vai para o log e para o material (Source#paginas_de_fora, gravado pelo

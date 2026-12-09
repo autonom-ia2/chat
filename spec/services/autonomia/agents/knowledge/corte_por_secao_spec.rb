@@ -272,4 +272,20 @@ RSpec.describe Autonomia::Agents::Knowledge::CortePorSecao do
       )
     end
   end
+
+  # #1431 (PR 2a, #3536) — DOCX, MD e JSON não têm página: o trecho sai sem páginas, em vez de [nil, nil].
+  context 'with blocks without a page' do
+    let(:lista) { (1..8).map { |n| "Documento numero #{n} que o segurado precisa levar no dia da vistoria do carro." } }
+    let(:blocos) do
+      [{ tipo: :titulo, nivel: 1, texto: 'Documentos' },
+       { tipo: :paragrafo, texto: "Leve:\n#{lista.join("\n")}", itens: ['Leve:', *lista] }]
+    end
+
+    it 'leaves the pages out of the section piece and of the item pieces', :aggregate_failures do
+      trechos = described_class.new(blocos, documento: 'manual').trechos
+
+      expect(trechos.size).to be > 1
+      expect(trechos.pluck(:paginas)).to all(be_nil)
+    end
+  end
 end

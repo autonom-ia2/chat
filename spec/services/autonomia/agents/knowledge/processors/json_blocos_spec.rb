@@ -1,0 +1,86 @@
+require 'rails_helper'
+
+# #1431 (PR 2a, #3536) — o JSON da base é lido pelas chaves: cada chave de objeto vira uma seção (o nível é a
+# profundidade, e o caminho fica "Documento › clinica › convenios"); os campos simples de um objeto viram um parágrafo
+# com um item por campo; cada objeto de uma lista vira um item com todos os campos juntos (o nome e o preço no mesmo
+# item). Só com a flag rag_corte_por_estrutura; o texto devolvido é o de antes.
+RSpec.describe Autonomia::Agents::Knowledge::Processors::Json do
+  let(:account) { create(:account) }
+  let(:agente) { instance_double(Autonomia::Agents::Agent, instrucao_mantida?: false, config: {}) }
+  let(:dados) { {} }
+  let(:file) { double('attachment', attached?: true, download: dados.to_json) } # rubocop:disable RSpec/VerifiedDoubles
+  let(:fonte) do
+    Struct.new(:reference, :source_type, :file, :account, :agent, :blocos, keyword_init: true)
+          .new(reference: 'clinica.json', source_type: 'json', file: file, account: account, agent: agente)
+  end
+
+  def blocos
+    described_class.new(fonte).extract
+    fonte.blocos
+  end
+
+  context 'with the flag on' do
+    before { account.enable_features!('rag_corte_por_estrutura') }
+
+    context 'with nested objects and a list of objects' do
+      let(:dados) do
+        { 'clinica' => { 'nome' => 'Clinica Vida', 'horario' => 'seg a sex, 8h-18h', 'especialidades' => %w[cardio orto],
+                         'endereco' => { 'rua' => 'Rua A, 10', 'cidade' => 'Curitiba' } },
+          'convenios' => [{ 'nome' => 'Previna', 'carencia_dias' => 30, 'ativo' => true },
+                          { 'nome' => 'Saude+', 'carencia_dias' => 0, 'reembolso' => 120.5 }] }
+      end
+
+      it 'reads each key as a section, with the fields as items', :aggregate_failures do
+        expect(blocos).to eq(
+          [{ tipo: :titulo, nivel: 1, texto: 'clinica' },
+           { tipo: :paragrafo, texto: "nome: Clinica Vida\nhorario: seg a sex, 8h-18h\nespecialidades: cardio, orto",
+             itens: ['nome: Clinica Vida', 'horario: seg a sex, 8h-18h', 'especialidades: cardio, orto'] },
+           { tipo: :titulo, nivel: 2, texto: 'endereco' },
+           { tipo: :paragrafo, texto: "rua: Rua A, 10\ncidade: Curitiba", itens: ['rua: Rua A, 10', 'cidade: Curitiba'] },
+           { tipo: :titulo, nivel: 1, texto: 'convenios' },
+           { tipo: :paragrafo,
+             texto: "nome: Previna | carencia_dias: 30 | ativo: true\nnome: Saude+ | carencia_dias: 0 | reembolso: 120.5",
+             itens: ['nome: Previna | carencia_dias: 30 | ativo: true', 'nome: Saude+ | carencia_dias: 0 | reembolso: 120.5'] }]
+        )
+      end
+    end
+
+    context 'with an object inside an item of a list' do
+      let(:dados) { { 'planos' => [{ 'nome' => 'Ouro', 'precos' => { 'mensal' => 90, 'anual' => 900 }, 'extras' => [{ 'item' => 'dental' }] }] } }
+
+      it 'keeps the inner fields in the same item, with the key before them' do
+        expect(blocos.last[:itens]).to eq(['nome: Ouro | precos › mensal: 90 | precos › anual: 900 | extras › item: dental'])
+      end
+    end
+
+    context 'with a list of objects at the top' do
+      let(:dados) { [{ 'pergunta' => 'Tem estacionamento?', 'resposta' => 'Sim, gratuito.' }] }
+
+      it 'reads each object as an item under the document' do
+        expect(blocos).to eq([{ tipo: :paragrafo, texto: 'pergunta: Tem estacionamento? | resposta: Sim, gratuito.',
+                                itens: ['pergunta: Tem estacionamento? | resposta: Sim, gratuito.'] }])
+      end
+    end
+
+    context 'with empty values' do
+      let(:dados) { { 'clinica' => { 'nome' => 'Vida', 'site' => nil, 'fax' => '', 'filiais' => [] } } }
+
+      it 'leaves the empty fields out' do
+        expect(blocos.last[:itens]).to eq(['nome: Vida'])
+      end
+    end
+
+    it 'returns the same text as before' do
+      fonte.file = double('attachment', attached?: true, download: { 'loja' => 'Vida' }.to_json) # rubocop:disable RSpec/VerifiedDoubles
+      expect(described_class.new(fonte).extract).to eq('loja Vida')
+    end
+  end
+
+  context 'with the flag off' do
+    let(:dados) { { 'clinica' => { 'nome' => 'Vida' } } }
+
+    it 'leaves the blocks out' do
+      expect(blocos).to be_nil
+    end
+  end
+end

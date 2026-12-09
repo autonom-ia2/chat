@@ -2,6 +2,8 @@
 # número, junta os nós de texto `a:t` de cada parágrafo `a:p` e marca o começo de cada slide. Como o docx: no
 # nosso servidor, sem IA, com teto do XML descomprimido (anti zip-bomb).
 class Autonomia::Agents::Knowledge::Processors::Pptx < Autonomia::Agents::Knowledge::Processors::Base
+  include Autonomia::Agents::Knowledge::Processors::PptxBlocos
+
   PREFIXO = 'ppt/slides/slide'.freeze
   SUFIXO = '.xml'.freeze
   NS = { 'a' => 'http://schemas.openxmlformats.org/drawingml/2006/main' }.freeze
@@ -25,6 +27,8 @@ class Autonomia::Agents::Knowledge::Processors::Pptx < Autonomia::Agents::Knowle
         raise ExtractionError, 'pptx_missing_slides' if slides.empty?
         raise ExtractionError, 'pptx_too_large' if slides.sum(&:size) > MAX_DECOMPRESSED_BYTES
 
+        # #1431 (PR 2a) — com a flag, os blocos slide a slide (PptxBlocos); o texto é o de antes.
+        entregar_blocos { blocos_da_apresentacao(zip, slides) }
         slides.each_with_index.filter_map { |entry, index| slide_text(entry, index + 1) }.join("\n\n")
       end
     end
