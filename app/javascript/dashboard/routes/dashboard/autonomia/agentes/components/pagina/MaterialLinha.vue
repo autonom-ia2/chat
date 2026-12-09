@@ -17,6 +17,7 @@ import {
   tentandoDeNovo,
 } from '../../utils/motivoDaFonte';
 import { useFusoDaConta } from '../../composables/useFusoDaConta';
+import { usePodeColocarCredito } from '../../composables/usePodeColocarCredito';
 
 // #1181 PR3 (protótipo srcRow, T09) — um arquivo ou site do agente: o nome e o estado em palavras
 // (Lendo…, Pronto, Não consegui ler), sem nota, confiança nem percentual. Quem gerencia tem o "⋯"
@@ -62,6 +63,7 @@ const emit = defineEmits([
 
 const { t, locale } = useI18n();
 const fuso = useFusoDaConta();
+const podeColocarCredito = usePodeColocarCredito();
 
 const estado = computed(() => {
   if (props.relendo) return 'lendo';
@@ -99,6 +101,7 @@ const motivo = computed(() =>
         podeContar: props.podeContar,
         podeCorrigirEndereco: props.podeCorrigirEndereco,
         podeReler: props.podeReler,
+        podeColocarCredito: podeColocarCredito.value,
       })
     : null
 );

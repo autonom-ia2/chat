@@ -6,7 +6,8 @@
 //   endereco → o campo do site já preenchido com o endereço, para corrigir;
 //   ler      → ler de novo;
 //   foto     → mandar outra foto;
-//   credito  → abre a cobrança da OpenAI (a chave da conta ficou sem crédito, #3202).
+//   credito  → abre a cobrança da OpenAI (a chave da conta ficou sem crédito, #3202), só para quem cuida da chave
+//              (`podeColocarCredito`); os outros leem o passo de avisar o administrador da conta.
 // Onde a conversa não existe (agente que não aceita mudar conversando, material de post), "contar" vira "arquivo" e o
 // texto usa a versão _SEM_CONVERSA; onde o endereço não se corrige, "endereco" vira "arquivo"; onde não se relê, "ler"
 // sai. Nenhuma ação leva a um lugar que não existe.
@@ -21,7 +22,7 @@ export const ACAO = {
   CREDITO: 'credito',
 };
 
-// #3202 — onde se põe crédito na chave da OpenAI (o mesmo link da conversa da criação).
+// #3202 — onde se põe crédito na chave da OpenAI. Um só destino: a conversa da criação (EtapaConte) usa este também.
 export const COBRANCA_DA_OPENAI =
   'https://platform.openai.com/settings/organization/billing/overview';
 
@@ -76,7 +77,8 @@ const MOTIVOS = {
   // A chave da OpenAI da conta ficou sem crédito: pôr crédito e ler de novo (onde não se relê, mandar de novo).
   ia_sem_credito: m('IA_SEM_CREDITO', ACAO.CREDITO, ACAO.LER, {
     semReler: ACAO.ARQUIVO,
-    textoSemReler: [''],
+    textoSemReler: ['', '_AVISAR'],
+    avisarSemCredito: true,
   }),
   pouco_para_usar: m('POUCO_PARA_USAR', ACAO.ARQUIVO, ACAO.CONTAR, {
     textoDeSite: true,
@@ -98,7 +100,8 @@ export const ROTULO_DA_ACAO = {
   [ACAO.ENDERECO]: `${S}.ACAO.ENDERECO`,
   [ACAO.LER]: `${S}.ACAO.LER`,
   [ACAO.FOTO]: `${S}.ACAO.FOTO`,
-  [ACAO.CREDITO]: `${S}.ACAO.CREDITO`,
+  // O mesmo texto do botão da conversa da criação (#3202).
+  [ACAO.CREDITO]: 'AGENTS.JORNADA.CRIAR.CONTE.SEM_CREDITO_LINK',
 };
 
 const FALTOU = {
@@ -132,13 +135,19 @@ const trocarAcao = (acao, onde, motivo) => {
     return ACAO.ARQUIVO;
   }
   if (acao === ACAO.LER && !onde.podeReler) return motivo.semReler || null;
+  if (acao === ACAO.CREDITO && !onde.podeColocarCredito) return null;
   return acao;
 };
 
 // A variante do texto: a do site (o site não tem "arquivo original"), a de onde o endereço não se corrige ali e a de
 // onde não há conversa. `textoSemReler`: as variantes cujo texto manda tocar em "Ler de novo" e que têm a versão
 // _SEM_RELER para onde esse botão não existe.
-const varianteBase = (fonte, motivo, { podeContar, podeCorrigirEndereco }) => {
+const varianteBase = (
+  fonte,
+  motivo,
+  { podeContar, podeCorrigirEndereco, podeColocarCredito }
+) => {
+  if (motivo.avisarSemCredito && !podeColocarCredito) return '_AVISAR';
   if (motivo.textoDeSite && fonte.source_type === 'link') {
     return podeContar ? '_SITE' : '_SITE_SEM_CONVERSA';
   }
@@ -163,12 +172,18 @@ export const problemaDaFonte = (
     podeContar = false,
     podeCorrigirEndereco = false,
     podeReler = false,
+    podeColocarCredito = false,
     agora = new Date(),
   } = {}
 ) => {
   const motivo = motivoDe(fonte);
   if (!motivo) return null;
-  const onde = { podeContar, podeCorrigirEndereco, podeReler };
+  const onde = {
+    podeContar,
+    podeCorrigirEndereco,
+    podeReler,
+    podeColocarCredito,
+  };
   const agendado = Boolean(motivo.agendavel) && agendadaAinda(fonte, agora);
   // Com a nova leitura marcada, o sistema resolve: sem ação principal, só a conversa para quem tem pressa.
   const acoes = (

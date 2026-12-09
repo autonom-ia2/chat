@@ -5,12 +5,22 @@ const falas = [
   { de: 'assistente', texto: 'Que tipo de negócio é o seu?', chave: 't0' },
 ];
 
-const montar = props =>
+const montar = (props, permissions = []) =>
   mount(EtapaConte, {
     props: {
       falas,
       estadoDoMaterial: material => material.estado,
       ...props,
+    },
+    global: {
+      mocks: {
+        $store: {
+          getters: {
+            getCurrentUser: { accounts: [{ id: 1, permissions }] },
+            getCurrentAccountId: 1,
+          },
+        },
+      },
     },
     attachTo: document.body,
   });
@@ -21,7 +31,9 @@ describe('EtapaConte', () => {
   });
 
   it('#3202: out-of-credit key says so and links to OpenAI billing', async () => {
-    const wrapper = montar({ falhou: true, semCredito: true });
+    const wrapper = montar({ falhou: true, semCredito: true }, [
+      'administrator',
+    ]);
     const cartao = wrapper.get('[data-sem-credito]');
     expect(cartao.text()).toContain('AGENTS.JORNADA.CRIAR.CONTE.SEM_CREDITO');
     expect(cartao.text()).not.toContain('AGENTS.JORNADA.CRIAR.CONTE.ERRO');
@@ -34,6 +46,17 @@ describe('EtapaConte', () => {
 
     await cartao.get('button').trigger('click');
     expect(wrapper.emitted('tentarDeNovo')).toHaveLength(1);
+  });
+
+  it('#3532: whoever does not look after the key is told to warn the administrator, with no billing link', () => {
+    const wrapper = montar({ falhou: true, semCredito: true }, [
+      'autonomia_manage',
+    ]);
+    const cartao = wrapper.get('[data-sem-credito]');
+    expect(cartao.find('[data-link-credito]').exists()).toBe(false);
+    expect(cartao.text()).toContain(
+      'AGENTS.JORNADA.CRIAR.CONTE.SEM_CREDITO_GARANTIA_AVISAR'
+    );
   });
 
   it('#3202: any other failure keeps the usual card', () => {

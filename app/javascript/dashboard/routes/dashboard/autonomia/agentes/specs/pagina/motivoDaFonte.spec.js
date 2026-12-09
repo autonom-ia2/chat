@@ -9,7 +9,12 @@ import {
 
 // #3532 — o motivo do servidor vira título, texto e no máximo duas ações, e nenhuma ação leva a um lugar que não existe.
 const M = 'AGENTS.JORNADA.PAGINA.SABE.MOTIVO';
-const TUDO = { podeContar: true, podeCorrigirEndereco: true, podeReler: true };
+const TUDO = {
+  podeContar: true,
+  podeCorrigirEndereco: true,
+  podeReler: true,
+  podeColocarCredito: true,
+};
 const AGORA = new Date('2026-12-09T17:40:00Z');
 const site = (motivo, extra = {}) => ({
   source_type: 'link',
@@ -123,9 +128,23 @@ describe('problemaDaFonte', () => {
 
   it('out of credit: the step is putting credit; where it cannot read again, sending again', () => {
     const pdf = { ...site('ia_sem_credito'), source_type: 'pdf' };
-    expect(problemaDaFonte(pdf, { podeContar: true })).toMatchObject({
+    expect(
+      problemaDaFonte(pdf, { podeContar: true, podeColocarCredito: true })
+    ).toMatchObject({
       texto: `${M}.IA_SEM_CREDITO.TEXTO_SEM_RELER`,
       acoes: [ACAO.CREDITO, ACAO.ARQUIVO],
+    });
+  });
+
+  it('out of credit, for whoever does not look after the key: tell the administrator, no button to a page that refuses', () => {
+    const pdf = { ...site('ia_sem_credito'), source_type: 'pdf' };
+    expect(problemaDaFonte(pdf, { podeReler: true })).toMatchObject({
+      texto: `${M}.IA_SEM_CREDITO.TEXTO_AVISAR`,
+      acoes: [ACAO.LER],
+    });
+    expect(problemaDaFonte(pdf, { podeContar: true })).toMatchObject({
+      texto: `${M}.IA_SEM_CREDITO.TEXTO_AVISAR_SEM_RELER`,
+      acoes: [ACAO.ARQUIVO],
     });
   });
 

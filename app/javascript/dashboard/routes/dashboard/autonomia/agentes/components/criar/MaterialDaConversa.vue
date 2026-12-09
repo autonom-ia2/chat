@@ -15,6 +15,7 @@ import {
   tentandoDeNovo,
 } from '../../utils/motivoDaFonte';
 import { useFusoDaConta } from '../../composables/useFusoDaConta';
+import { usePodeColocarCredito } from '../../composables/usePodeColocarCredito';
 
 // #1181 PR2 (protótipo materialMsg) — um arquivo ou foto mandado na conversa da criação, com o
 // estado em palavras: lendo, pronto, na fila (antes do rascunho existir), atenção (não deu para
@@ -35,6 +36,7 @@ const emit = defineEmits(['mandarOutro', 'tirar', 'contar']);
 
 const { t, locale } = useI18n();
 const fuso = useFusoDaConta();
+const podeColocarCredito = usePodeColocarCredito();
 const NS = 'AGENTS.JORNADA.CRIAR.MATERIAL';
 
 const site = computed(() => props.material.tipo === 'site');
@@ -52,7 +54,10 @@ const TEXTO_DO_PROBLEMA = {
 };
 const motivo = computed(() =>
   props.estado === 'atencao' && props.fonte
-    ? problemaDaFonte(props.fonte, { podeContar: true })
+    ? problemaDaFonte(props.fonte, {
+        podeContar: true,
+        podeColocarCredito: podeColocarCredito.value,
+      })
     : null
 );
 const aviso = computed(() =>

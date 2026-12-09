@@ -123,4 +123,44 @@ describe('MaterialLinha com o motivo do servidor', () => {
     expect(wrapper.emitted('mandarNovo')).toHaveLength(1);
     expect(wrapper.emitted('mandarOutro')).toBeUndefined();
   });
+
+  describe('sem crédito na OpenAI (#3202)', () => {
+    const semCredito = { ...site('ia_sem_credito'), source_type: 'pdf' };
+    const comPermissoes = permissions => ({
+      global: {
+        mocks: {
+          $store: {
+            getters: {
+              getCurrentUser: { accounts: [{ id: 1, permissions }] },
+              getCurrentAccountId: 1,
+            },
+          },
+        },
+      },
+    });
+
+    it('shows "Colocar crédito na OpenAI" to whoever looks after the key', () => {
+      const wrapper = mount(MaterialLinha, {
+        props: { fonte: semCredito, nomeAgente: 'Bia', podeGerenciar: true },
+        ...comPermissoes(['administrator']),
+      });
+      expect(
+        wrapper.findAll('[data-acao]').map(a => a.attributes('data-acao'))
+      ).toEqual(['credito', 'ler']);
+      expect(wrapper.get('[data-acao="credito"]').text()).toBe(
+        'AGENTS.JORNADA.CRIAR.CONTE.SEM_CREDITO_LINK'
+      );
+    });
+
+    it('for everyone else: tell the administrator, no button to a page that refuses', () => {
+      const wrapper = mount(MaterialLinha, {
+        props: { fonte: semCredito, nomeAgente: 'Bia', podeGerenciar: true },
+        ...comPermissoes(['autonomia_manage']),
+      });
+      expect(wrapper.find('[data-acao="credito"]').exists()).toBe(false);
+      expect(wrapper.get('[data-problema]').text()).toBe(
+        `${M}.IA_SEM_CREDITO.TEXTO_AVISAR`
+      );
+    });
+  });
 });

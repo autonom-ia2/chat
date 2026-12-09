@@ -1655,8 +1655,10 @@
             },
             "IA_SEM_CREDITO": {
               "TITULO": "Acabou o crédito na OpenAI",
-              "TEXTO": "A OpenAI é quem lê os materiais para {nome}, e o crédito da sua conta lá acabou. Coloque crédito e toque em Ler de novo. Se não foi você quem criou a conta na OpenAI, peça a quem criou.",
-              "TEXTO_SEM_RELER": "A OpenAI é quem lê os materiais para {nome}, e o crédito da sua conta lá acabou. Coloque crédito e mande este material de novo. Se não foi você quem criou a conta na OpenAI, peça a quem criou."
+              "TEXTO": "A OpenAI é quem lê os materiais para {nome}, e o crédito da sua conta lá acabou. Coloque crédito e toque em Ler de novo. Se a conta na OpenAI não é sua, peça a quem a criou para colocar o crédito.",
+              "TEXTO_SEM_RELER": "A OpenAI é quem lê os materiais para {nome}, e o crédito da sua conta lá acabou. Coloque crédito e mande este material de novo. Se a conta na OpenAI não é sua, peça a quem a criou para colocar o crédito.",
+              "TEXTO_AVISAR": "A OpenAI é quem lê os materiais para {nome}, e o crédito de vocês lá acabou. Avise o administrador para colocar crédito e, depois, toque em Ler de novo.",
+              "TEXTO_AVISAR_SEM_RELER": "A OpenAI é quem lê os materiais para {nome}, e o crédito de vocês lá acabou. Avise o administrador para colocar crédito e, depois, mande este material de novo."
             },
             "FICOU_A_ANTERIOR": {
               "TITULO": "Não consegui ler a versão nova",
@@ -1703,8 +1705,7 @@
               "ARQUIVO": "Mandar arquivo",
               "ENDERECO": "Corrigir o endereço",
               "LER": "Ler de novo",
-              "FOTO": "Mandar outra foto",
-              "CREDITO": "Colocar crédito na OpenAI"
+              "FOTO": "Mandar outra foto"
             },
             "FALTOU": {
               "PRECOS": "preço",
@@ -2141,8 +2142,9 @@
           "FECHOU": "Pronto. {nome} já sabe o principal. Veja como {nome} responde.",
           "ERRO": "Não consegui responder agora.",
           "ERRO_GARANTIA": "O que você contou está guardado.",
-          "SEM_CREDITO": "A chave da OpenAI da sua conta está sem crédito.",
+          "SEM_CREDITO": "Acabou o crédito na OpenAI.",
           "SEM_CREDITO_GARANTIA": "Coloque crédito na OpenAI e toque em Tentar de novo. O que você contou está guardado.",
+          "SEM_CREDITO_GARANTIA_AVISAR": "Avise o administrador para colocar crédito e, depois, toque em Tentar de novo. O que você contou está guardado.",
           "SEM_CREDITO_LINK": "Colocar crédito na OpenAI",
           "ANEXO_FRASE": "Tem um cardápio, uma tabela ou o seu site? {acao} Não é obrigatório.",
           "ANEXO_ACAO": "Mande aqui.",

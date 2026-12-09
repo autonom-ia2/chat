@@ -5,6 +5,8 @@ import AgenteErro from '../AgenteErro.vue';
 import CompositorAA from '../CompositorAA.vue';
 import RespostasRapidas from '../RespostasRapidas.vue';
 import MaterialDaConversa from './MaterialDaConversa.vue';
+import { COBRANCA_DA_OPENAI } from '../../utils/motivoDaFonte';
+import { usePodeColocarCredito } from '../../composables/usePodeColocarCredito';
 
 // #1181 PR2 (protótipo T03) — a conversa com o Construtor, à esquerda (no celular, a tela inteira,
 // com o campo fixo embaixo). A IA fala primeiro; "ideias para começar" só antes da primeira resposta
@@ -46,9 +48,9 @@ const props = defineProps({
 const emit = defineEmits(['enviar', 'tentarDeNovo', 'tirar', 'trocar']);
 
 const { t } = useI18n();
+// #3532 — o link da cobrança só para quem cuida da chave; os outros avisam o administrador (o mesmo critério do balão).
+const podeColocarCredito = usePodeColocarCredito();
 const NS = 'AGENTS.JORNADA.CRIAR.CONTE';
-const COBRANCA_DA_OPENAI =
-  'https://platform.openai.com/settings/organization/billing/overview';
 
 const intro = computed(() => {
   if (props.ajudante) return t(`${NS}.INTRO_AJUDANTE`);
@@ -237,11 +239,16 @@ defineExpose({ abrirArquivos, focar: () => compositor.value?.focar() });
           data-erro-conversa
           data-sem-credito
           :titulo="t(`${NS}.SEM_CREDITO`)"
-          :garantia="t(`${NS}.SEM_CREDITO_GARANTIA`)"
+          :garantia="
+            podeColocarCredito
+              ? t(`${NS}.SEM_CREDITO_GARANTIA`)
+              : t(`${NS}.SEM_CREDITO_GARANTIA_AVISAR`)
+          "
           :acao="t('AGENTS.JORNADA.COMUM.TENTAR_DE_NOVO')"
           @acao="emit('tentarDeNovo')"
         >
           <a
+            v-if="podeColocarCredito"
             :href="COBRANCA_DA_OPENAI"
             target="_blank"
             rel="noopener noreferrer"

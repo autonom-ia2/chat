@@ -1655,8 +1655,10 @@
             },
             "IA_SEM_CREDITO": {
               "TITULO": "The OpenAI credit ran out",
-              "TEXTO": "OpenAI is who reads the materials for {nome}, and your account credit there ran out. Add credit and tap Read again. If you did not create the OpenAI account, ask whoever did.",
-              "TEXTO_SEM_RELER": "OpenAI is who reads the materials for {nome}, and your account credit there ran out. Add credit and send this material again. If you did not create the OpenAI account, ask whoever did."
+              "TEXTO": "OpenAI is who reads the materials for {nome}, and your account credit there ran out. Add credit and tap Read again. If the OpenAI account is not yours, ask whoever created it to add the credit.",
+              "TEXTO_SEM_RELER": "OpenAI is who reads the materials for {nome}, and your account credit there ran out. Add credit and send this material again. If the OpenAI account is not yours, ask whoever created it to add the credit.",
+              "TEXTO_AVISAR": "OpenAI is who reads the materials for {nome}, and your credit there ran out. Tell the administrator to add credit and then tap Read again.",
+              "TEXTO_AVISAR_SEM_RELER": "OpenAI is who reads the materials for {nome}, and your credit there ran out. Tell the administrator to add credit and then send this material again."
             },
             "FICOU_A_ANTERIOR": {
               "TITULO": "I couldn't read the new version",
@@ -1703,8 +1705,7 @@
               "ARQUIVO": "Send a file",
               "ENDERECO": "Fix the address",
               "LER": "Read again",
-              "FOTO": "Send another photo",
-              "CREDITO": "Add credit on OpenAI"
+              "FOTO": "Send another photo"
             },
             "FALTOU": {
               "PRECOS": "prices",
@@ -2141,8 +2142,9 @@
           "FECHOU": "Done. {nome} already knows the main things. See how {nome} answers.",
           "ERRO": "I could not answer right now.",
           "ERRO_GARANTIA": "What you told me is saved.",
-          "SEM_CREDITO": "Your account's OpenAI key is out of credit.",
+          "SEM_CREDITO": "The OpenAI credit ran out.",
           "SEM_CREDITO_GARANTIA": "Add credit on OpenAI and tap Try again. What you told me is saved.",
+          "SEM_CREDITO_GARANTIA_AVISAR": "Tell the administrator to add credit and then tap Try again. What you told is saved.",
           "SEM_CREDITO_LINK": "Add credit on OpenAI",
           "ANEXO_FRASE": "Do you have a menu, a price list or your website? {acao} It is optional.",
           "ANEXO_ACAO": "Send it here.",
