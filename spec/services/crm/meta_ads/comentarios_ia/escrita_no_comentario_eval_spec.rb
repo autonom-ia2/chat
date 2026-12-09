@@ -145,7 +145,7 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Escrita do
   def com_material!
     Autonomia::Agents::Fase2.ligar!(account)
     account.enable_features!('agente_usa_o_trecho')
-    fonte = instance_double(Autonomia::Agents::Source, reference: 'visita.pdf', external_link: nil)
+    fonte = instance_double(Autonomia::Agents::Source, reference: 'visita.pdf', external_link: nil, metadata: {})
     trecho = Struct.new(:id, :content, :source, :neighbor_distance).new(0, NoComentarioEval::TRECHO, fonte, 0.4)
     allow(Autonomia::Agents::Retriever).to receive(:new).and_return(instance_double(Autonomia::Agents::Retriever, retrieve: [trecho]))
   end
