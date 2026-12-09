@@ -1064,7 +1064,7 @@
         "HORARIO_DE_CADA": "The hours are those of each channel where {nome} receives the conversation."
       },
       "COMPOSITOR": {
-        "ESCREVA": "Write your answer",
+        "ESCREVA": "Write here",
         "ENVIAR": "Send",
         "ANEXAR": "Send a photo, file or website",
         "ANEXAR_FOTO": "Send a photo",
@@ -2012,8 +2012,8 @@
         },
         "CONTE": {
           "ROTULO": "Conversation to create the agent",
-          "INTRO": "I will ask you a few short questions. The agent only starts answering when you say so.",
-          "INTRO_COPILOTO": "I will ask you a few short questions. The agent only starts helping your team when you say so.",
+          "INTRO": "I will ask you a few short questions. The agent only starts answering at the end, when you tap Start.",
+          "INTRO_COPILOTO": "I will ask you a few short questions. The agent only starts helping your team at the end, when you tap Start.",
           "CONVERSA": "Conversation",
           "ASSISTENTE": "Creation assistant:",
           "VOCE": "You:",
@@ -2038,7 +2038,7 @@
           "TESTAR_AGORA_TEXTO": "You can tell me more later.",
           "VER_EXEMPLO": "See the example",
           "VER_COMO": "See how {nome} answers",
-          "INTRO_AJUDANTE": "I will ask you a few short questions. The agent only starts helping other agents when you say so.",
+          "INTRO_AJUDANTE": "I will ask you a few short questions. The agent only starts helping other agents at the end, when you tap Start.",
           "EXEMPLO_AJUDANTE": "E.g.: answer the hardest questions about the products for the other agents"
         },
         "MATERIAL": {

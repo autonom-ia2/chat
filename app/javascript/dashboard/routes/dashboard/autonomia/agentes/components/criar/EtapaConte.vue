@@ -279,7 +279,7 @@ defineExpose({ abrirArquivos, focar: () => compositor.value?.focar() });
         class="flex items-start gap-1.5 m-0 text-sm text-n-slate-11"
       >
         <span
-          class="i-lucide-paperclip size-4 mt-3.5 shrink-0"
+          class="i-lucide-paperclip size-4 mt-0.5 shrink-0"
           aria-hidden="true"
         />
         <I18nT :keypath="`${NS}.ANEXO_FRASE`" tag="span" scope="global">
@@ -287,7 +287,7 @@ defineExpose({ abrirArquivos, focar: () => compositor.value?.focar() });
             <button
               type="button"
               data-mande-aqui
-              class="font-semibold underline min-h-11 text-n-blue-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+              class="py-3 -my-3 font-semibold underline text-n-blue-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
               @click="abrirArquivos"
             >
               {{ t(`${NS}.ANEXO_ACAO`) }}

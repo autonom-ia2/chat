@@ -61,7 +61,7 @@ describe('cópia da criação em pt_BR', () => {
       },
     });
     expect(wrapper.text()).toContain(
-      'Vou te fazer umas perguntas curtas. O agente só começa a atender quando você mandar.'
+      'Vou te fazer umas perguntas curtas. O agente só começa a atender no fim, quando você tocar em Começar.'
     );
     expect(wrapper.get('[data-linha-anexo]').text()).toBe(
       'Tem uma tabela de preços, um folheto ou o seu site? Mande aqui. Não é obrigatório.'
@@ -202,7 +202,7 @@ describe('cópia da criação em pt_BR', () => {
       props: { falas: [], estadoDoMaterial: () => 'lendo', interno: true },
     });
     expect(conte.get('[data-intro]').text()).toBe(
-      'Vou te fazer umas perguntas curtas. O agente só começa a ajudar a equipe quando você mandar.'
+      'Vou te fazer umas perguntas curtas. O agente só começa a ajudar a equipe no fim, quando você tocar em Começar.'
     );
     semAtender(conte.text());
 
@@ -329,7 +329,7 @@ describe('cópia da criação em pt_BR', () => {
       props: { falas: [], estadoDoMaterial: () => 'lendo' },
     });
     expect(conte.get('[data-intro]').text()).toBe(
-      'Vou te fazer umas perguntas curtas. O agente só começa a atender quando você mandar.'
+      'Vou te fazer umas perguntas curtas. O agente só começa a atender no fim, quando você tocar em Começar.'
     );
     const confira = mount(EtapaConfira, {
       props: { nome: 'Duda', mensagens: respondido },

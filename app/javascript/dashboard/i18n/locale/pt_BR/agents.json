@@ -1064,7 +1064,7 @@
         "HORARIO_DE_CADA": "O horário é o de cada canal em que {nome} recebe a conversa."
       },
       "COMPOSITOR": {
-        "ESCREVA": "Escreva sua resposta",
+        "ESCREVA": "Escreva aqui",
         "ENVIAR": "Enviar",
         "ANEXAR": "Mandar foto, arquivo ou site",
         "ANEXAR_FOTO": "Mandar foto",
@@ -2012,8 +2012,8 @@
         },
         "CONTE": {
           "ROTULO": "Conversa para criar o agente",
-          "INTRO": "Vou te fazer umas perguntas curtas. O agente só começa a atender quando você mandar.",
-          "INTRO_COPILOTO": "Vou te fazer umas perguntas curtas. O agente só começa a ajudar a equipe quando você mandar.",
+          "INTRO": "Vou te fazer umas perguntas curtas. O agente só começa a atender no fim, quando você tocar em Começar.",
+          "INTRO_COPILOTO": "Vou te fazer umas perguntas curtas. O agente só começa a ajudar a equipe no fim, quando você tocar em Começar.",
           "CONVERSA": "Conversa",
           "ASSISTENTE": "Assistente de criação:",
           "VOCE": "Você:",
@@ -2038,7 +2038,7 @@
           "TESTAR_AGORA_TEXTO": "Dá para contar mais depois.",
           "VER_EXEMPLO": "Ver o exemplo",
           "VER_COMO": "Ver como {nome} responde",
-          "INTRO_AJUDANTE": "Vou te fazer umas perguntas curtas. O agente só começa a ajudar outros agentes quando você mandar.",
+          "INTRO_AJUDANTE": "Vou te fazer umas perguntas curtas. O agente só começa a ajudar outros agentes no fim, quando você tocar em Começar.",
           "EXEMPLO_AJUDANTE": "Ex.: tirar as dúvidas mais difíceis sobre os produtos para os outros agentes"
         },
         "MATERIAL": {
