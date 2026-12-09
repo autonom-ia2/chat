@@ -28,9 +28,28 @@ describe Waha::Ligacoes::Ia::EventosDaRealtime do
   end
 
   it 'a despedida recusada pela OpenAI (failed) encerra a ligação, em vez de deixar a sessão aberta' do
-    ponte.instance_variable_set(:@despedir, true)
+    ponte.send(:despedir!)
+
+    ponte.send(:tratar, { 'type' => 'response.done', 'response' => { 'status' => 'failed', 'metadata' => { 'despedida' => 'sim' } } })
+
+    expect(ponte.estado(:@encerrar)).to be(true)
+  end
+
+  it 'a pergunta do silêncio que termina depois de a despedida ser pedida não encerra antes da despedida' do
+    ponte.send(:despedir!)
 
     ponte.send(:tratar, { 'type' => 'response.done', 'response' => { 'status' => 'failed' } })
+
+    expect(ponte.estado(:@encerrar)).to be_falsey
+  end
+
+  it 'a despedida que nunca termina (a OpenAI calou): passado o prazo, a ligação encerra mesmo assim' do
+    ponte.send(:despedir!)
+    ponte.instance_variable_set(:@despedir_desde, -(described_class::PRAZO_DA_DESPEDIDA + 1))
+    voltas = 0
+    allow(ponte).to receive(:sleep) { (voltas += 1) > 1 ? raise(StopIteration) : nil }
+
+    ponte.send(:vigiar_silencio)
 
     expect(ponte.estado(:@encerrar)).to be(true)
   end
@@ -72,7 +91,7 @@ describe Waha::Ligacoes::Ia::EventosDaRealtime do
   end
 
   it 'o cliente falou por cima da despedida: a conversa continua' do
-    ponte.instance_variable_set(:@despedir, true)
+    ponte.send(:despedir!)
 
     ponte.send(:tratar, { 'type' => 'input_audio_buffer.speech_started' })
     ponte.send(:tratar, { 'type' => 'response.done', 'response' => { 'status' => 'cancelled' } })

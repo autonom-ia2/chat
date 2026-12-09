@@ -55,7 +55,10 @@ module Autonomia::Agents::Voz::Sessao
   end
 
   # A agente fala seguindo uma orientação do sistema (ex.: o cliente ficou em silêncio).
-  def orientar(orientacao)
-    { type: 'response.create', response: { instructions: orientacao } }
+  # `despedida: true` marca a resposta (metadata, que volta no response.done): só o fim dela encerra a ligação.
+  def orientar(orientacao, despedida: false)
+    resposta = { instructions: orientacao }
+    resposta[:metadata] = { 'despedida' => 'sim' } if despedida
+    { type: 'response.create', response: resposta }
   end
 end

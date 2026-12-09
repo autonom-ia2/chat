@@ -14,6 +14,8 @@ module Waha::Ligacoes::Ia::EventosDaRealtime
     'error' => :errou
   }.freeze
   SILENCIO = 10
+  # A despedida pedida e nunca terminada (a OpenAI não respondeu): passado este prazo, a ligação encerra mesmo assim.
+  PRAZO_DA_DESPEDIDA = 20
   PERGUNTA_DO_SILENCIO = 'O cliente ficou em silêncio. Pergunte, com gentileza e em uma frase, se ele ainda está na ligação.'.freeze
   DESPEDIDA_DO_SILENCIO = 'O cliente continua em silêncio. Diga que vai encerrar a ligação, que ele pode chamar de novo ' \
                           'quando quiser, e se despeça em uma frase.'.freeze
@@ -99,9 +101,10 @@ module Waha::Ligacoes::Ia::EventosDaRealtime
     custo(Autonomia::Agents::Voz::Sessao.modelo, resposta['usage'])
     falou = @falou_na_resposta
     @falou_na_resposta = false
-    # A despedida acabou: completa, ou recusada no meio (failed, incomplete). Cortada pelo cliente não chega aqui com
-    # @despedir (cliente_falou já o desligou). Sem isto, a despedida que falha deixa a sessão aberta, cobrando.
-    @encerrar = true if @despedir
+    # Só a resposta da despedida (marcada em Sessao.orientar) encerra: completa ou recusada no meio (failed,
+    # incomplete). Outra resposta que termina depois (a pergunta do silêncio atrasada) não. Cortada pelo cliente não
+    # chega aqui com @despedir (cliente_falou já o desligou).
+    @encerrar = true if @despedir && resposta.dig('metadata', 'despedida') == 'sim'
     chamadas = @chamadas
     @chamadas = []
     responder(chamadas, falou) if chamadas.any?
@@ -114,8 +117,8 @@ module Waha::Ligacoes::Ia::EventosDaRealtime
     return enviar_ia(type: 'response.create') unless encerra
     return @encerrar = true if falou
 
-    @despedir = true
-    enviar_ia(Autonomia::Agents::Voz::Sessao.orientar(DESPEDIDA))
+    despedir!
+    enviar_ia(Autonomia::Agents::Voz::Sessao.orientar(DESPEDIDA, despedida: true))
   end
 
   def devolver(chamada)
@@ -146,13 +149,20 @@ module Waha::Ligacoes::Ia::EventosDaRealtime
   def vigiar_silencio
     loop do
       sleep 1
+      @encerrar = true if @despedir && relogio - @despedir_desde > PRAZO_DA_DESPEDIDA
       next if ninguem_em_silencio? || relogio - @ultima_atividade < SILENCIO
 
-      enviar_ia(Autonomia::Agents::Voz::Sessao.orientar(@perguntou_do_silencio ? DESPEDIDA_DO_SILENCIO : PERGUNTA_DO_SILENCIO))
-      @despedir = true if @perguntou_do_silencio
+      despedida = @perguntou_do_silencio
+      enviar_ia(Autonomia::Agents::Voz::Sessao.orientar(despedida ? DESPEDIDA_DO_SILENCIO : PERGUNTA_DO_SILENCIO, despedida: despedida))
+      despedir! if despedida
       @perguntou_do_silencio = true
       @ultima_atividade = relogio
     end
+  end
+
+  def despedir!
+    @despedir = true
+    @despedir_desde = relogio
   end
 
   # A agente fala, o cliente fala, a despedida está a caminho ou uma ferramenta roda: não é silêncio.
