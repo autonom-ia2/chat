@@ -5,13 +5,24 @@
 #   virar trecho próprio na seção longa;
 # - tabela: { tipo: :tabela, texto:, itens: } com cada fileira como "Coluna: valor | Coluna: valor", como no PdfTabelas.
 # O lugar de cada bloco (a página, o número do slide) vai junto, quando o formato tem um.
+# Os tetos valem para o arquivo que chega de fora: o título vai ao caminho de cada trecho da seção, e o título da coluna a
+# cada fileira da tabela. O título longo demais é conteúdo (parágrafo), e a tabela com título de coluna longo demais fica
+# sem rótulos, com a primeira fileira junto das outras: nada some, nada se repete.
 module Autonomia::Agents::Knowledge::Processors::Blocos
   ENTRE_CELULAS = Autonomia::Agents::Knowledge::Processors::PdfTabelas::ENTRE_CELULAS
+  MAXIMO_DO_TITULO = 300
+  MAXIMO_DO_TITULO_DA_COLUNA = 120
 
   private
 
   def bloco_de_titulo(nivel, texto, **lugar)
+    return bloco_de_paragrafo(texto, **lugar) unless cabe_no_titulo?(texto)
+
     { tipo: :titulo, nivel: nivel, texto: texto, **lugar }
+  end
+
+  def cabe_no_titulo?(texto)
+    texto.length <= MAXIMO_DO_TITULO
   end
 
   def bloco_de_paragrafo(texto, **lugar)
@@ -23,8 +34,11 @@ module Autonomia::Agents::Knowledge::Processors::Blocos
   end
 
   # Nil quando nenhuma fileira tem valor. A célula vazia fica fora da fileira, e as outras continuam com o título da
-  # própria coluna.
+  # própria coluna. O cabeçalho que vira fileira entra uma vez por texto: a célula mesclada do DOCX vem repetida em cada
+  # coluna que cobre.
   def bloco_de_tabela(cabecalho, fileiras, **lugar)
+    return bloco_de_tabela([], [cabecalho.uniq, *fileiras], **lugar) if cabecalho.any? { |titulo| titulo.to_s.length > MAXIMO_DO_TITULO_DA_COLUNA }
+
     itens = fileiras.filter_map { |celulas| fileira_rotulada(cabecalho, celulas) }
     { tipo: :tabela, texto: itens.join("\n"), itens: itens, **lugar } if itens.any?
   end

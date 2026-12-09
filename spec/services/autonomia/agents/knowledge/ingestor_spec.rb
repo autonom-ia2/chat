@@ -227,6 +227,27 @@ RSpec.describe Autonomia::Agents::Knowledge::Ingestor do
       end
     end
 
+    # O título da coluna se repete em cada fileira e o caminho em cada trecho: o arquivo de fora não multiplica o texto.
+    context 'with pieces more than ten times the size of the text read' do
+      let(:fileiras) { (1..40).map { |n| "#{'Coluna de titulo comprido ' * 4}: #{n}" } }
+      let(:blocos) { [{ tipo: :titulo, nivel: 1, texto: 'TABELA' }, { tipo: :tabela, texto: fileiras.join("\n"), itens: fileiras }] }
+
+      before do
+        allow(processor).to receive(:extract) do
+          source.blocos = blocos
+          'Tabela de valores de cada plano, coluna por coluna. ' * 6
+        end
+        allow(Rails.logger).to receive(:warn)
+      end
+
+      it 'cuts the text read with the Chunker and logs the sizes', :aggregate_failures do
+        run!
+
+        expect(source.reload.knowledge_entries.pluck(:metadata)).to all(satisfy { |metadata| metadata['caminho'].nil? })
+        expect(Rails.logger).to have_received(:warn).with(a_string_including('corte_por_secao_acima_do_texto'))
+      end
+    end
+
     it 'leaves the document name out of the path when the material has none' do
       source.update!(reference: nil)
       run!

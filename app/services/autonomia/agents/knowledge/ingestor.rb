@@ -12,6 +12,7 @@ module Autonomia
         # Extração/embeddings vazios: NÃO é falha comum — o ProcessJob preserva a geração anterior
         # (não apaga, não rebaixa) em vez de marcar failed e perder o KB bom da recuperação.
         class EmptyExtraction < StandardError; end
+        AMPLIACAO_MAXIMA = 10
 
         def initialize(source:, token:)
           @source = source
@@ -53,7 +54,8 @@ module Autonomia
         # trechos levam as páginas dela (o `char_span` de cada trecho continua sendo o tamanho dele). Sem seções, o texto
         # inteiro vai ao Chunker, como antes.
         def trechos(text)
-          return trechos_por_secao if @source.respond_to?(:blocos) && @source.blocos.present?
+          por_secao = trechos_por_secao_que_cabem(text)
+          return por_secao if por_secao
 
           secoes = @source.respond_to?(:secoes) ? @source.secoes : nil
           return Chunker.new(text, source_type: @source.source_type).chunks_with_metadata if secoes.blank?
@@ -73,6 +75,22 @@ module Autonomia
             faixa = trecho[:paginas] && secoes.find { |secao| Range.new(*secao['paginas']).cover?(trecho[:paginas].first) }&.dig('paginas')
             { text: trecho[:text], metadata: trecho[:metadata], paginas_do_trecho: trecho[:paginas], paginas: faixa }.compact
           end
+        end
+
+        # #3536 — o corte por seção repete o caminho em cada trecho e o título da coluna em cada fileira; o arquivo que
+        # chega de fora não pode fazer disso mais de AMPLIACAO_MAXIMA vezes o texto lido (embedding pago por trecho). Passou,
+        # o material vai ao Chunker, como sem os blocos (nil), e o log diz quanto. A tabela de números curtos com títulos
+        # de coluna chega perto de 6 vezes: o teto fica acima disso.
+        def trechos_por_secao_que_cabem(text)
+          return unless @source.respond_to?(:blocos) && @source.blocos.present?
+
+          por_secao = trechos_por_secao
+          tamanho = por_secao.sum { |trecho| trecho[:text].to_s.length }
+          return por_secao if tamanho <= text.to_s.length * AMPLIACAO_MAXIMA
+
+          medida = { source_id: @source.id, trechos: tamanho, texto: text.to_s.length }
+          Rails.logger.warn("[autonomia] corte_por_secao_acima_do_texto #{medida.to_json}")
+          nil
         end
 
         # Apaga os entries antigos da fonte e cria os novos numa transação (re-sync idempotente).

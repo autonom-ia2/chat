@@ -83,6 +83,58 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Markdown do
       end
     end
 
+    context 'with thousands of nested quotes' do
+      let(:markdown) { "#{'> ' * 5000}fim" }
+
+      it 'reads the deep part as plain text instead of overflowing the stack' do
+        expect(blocos).to eq([{ tipo: :paragrafo, texto: 'fim' }])
+      end
+    end
+
+    context 'with thousands of nested emphases' do
+      let(:markdown) { "#{'*' * 3000}promo#{'*' * 3000}" }
+
+      it 'keeps the words' do
+        expect(blocos).to eq([{ tipo: :paragrafo, texto: 'promo' }])
+      end
+    end
+
+    context 'with a list nested deeper than the limit' do
+      let(:markdown) { (0...100).map { |nivel| "#{'  ' * nivel}- item#{nivel}" }.join("\n") }
+
+      it 'gives an item per entry up to the limit and the rest in one item, without losing any', :aggregate_failures do
+        itens = blocos.first[:itens]
+        expect(itens.first(described_class::PROFUNDIDADE_MAXIMA)).to eq((0...described_class::PROFUNDIDADE_MAXIMA).map { |nivel| "item#{nivel}" })
+        expect(itens.size).to eq(described_class::PROFUNDIDADE_MAXIMA + 1)
+        expect(itens.last).to include('item32', 'item99')
+      end
+    end
+
+    context 'with a table inside a list item' do
+      let(:markdown) { "- Planos:\n\n  | Plano | Preco |\n  |---|---|\n  | Ouro | 90 |\n- Outro\n" }
+
+      it 'keeps the cells of each row apart' do
+        expect(blocos.first[:itens]).to eq(["Planos: Plano | Preco\nOuro | 90", 'Outro'])
+      end
+    end
+
+    context 'with a title longer than the limit' do
+      let(:markdown) { "# #{'a' * 301}\n\nTexto.\n" }
+
+      it 'reads it as a paragraph' do
+        expect(blocos).to eq([{ tipo: :paragrafo, texto: 'a' * 301 }, { tipo: :paragrafo, texto: 'Texto.' }])
+      end
+    end
+
+    context 'with a column title longer than the limit' do
+      let(:titulo) { 'T' * 121 }
+      let(:markdown) { "| #{titulo} | Preco |\n|---|---|\n| Ouro | 90 |\n" }
+
+      it 'leaves the rows without labels, the header row first' do
+        expect(blocos.first[:itens]).to eq(["#{titulo} | Preco", 'Ouro | 90'])
+      end
+    end
+
     it 'returns the same text as before' do
       fonte.file = double('attachment', attached?: true, download: "## Contato\n\nFale com **a gente**.") # rubocop:disable RSpec/VerifiedDoubles
       expect(described_class.new(fonte).extract).to eq("Contato\n\nFale com a gente.")
@@ -116,6 +168,16 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Markdown do
     it 'leaves the blocks out and returns the text as before', :aggregate_failures do
       expect(described_class.new(fonte).extract).to eq("Clinica\n\nTexto.")
       expect(fonte.blocos).to be_nil
+    end
+  end
+
+  context 'with only the PDF flag on (rag_corte_por_estrutura)' do
+    let(:markdown) { "# Clinica\n\nTexto." }
+
+    before { account.enable_features!('rag_corte_por_estrutura') }
+
+    it 'leaves the blocks out' do
+      expect(blocos).to be_nil
     end
   end
 

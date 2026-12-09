@@ -5,13 +5,22 @@
 #   endereço ("Agende aqui (https://…)");
 # - lista com um item por entrada, a lista dentro da lista na sequência; o parágrafo que abre a lista entra como primeiro
 #   item (Blocos#acrescentar_lista);
-# - tabela com o cabeçalho de cada coluna;
+# - tabela com o cabeçalho de cada coluna; dentro de um item de lista, uma fileira por linha, as células separadas;
 # - citação e bloco de código como parágrafo; HTML solto, pelo texto dele.
+# A árvore é percorrida até PROFUNDIDADE_MAXIMA níveis (citação dentro de citação, ênfase dentro de ênfase, lista dentro
+# de lista); dali para baixo, o nó vira o texto puro que o próprio commonmarker gera, sem recursão em Ruby: o arquivo com
+# milhares de `>` não estoura a pilha.
 class Autonomia::Agents::Knowledge::Processors::Markdown < Autonomia::Agents::Knowledge::Processors::Text
   include Autonomia::Agents::Knowledge::Processors::Blocos
 
   EXTENSOES = %i[table strikethrough autolink].freeze
   MAILTO = 'mailto:'.freeze
+  PROFUNDIDADE_MAXIMA = 32
+  # Largura 0: o texto puro sai sem quebra de linha imposta.
+  SEM_QUEBRA = 0
+  RECIPIENTES = %i[blockquote list item].freeze
+  # O que vira sempre o mesmo texto: a quebra suave é espaço, a forçada é quebra, o HTML no meio da linha sai.
+  INLINE_FIXO = { softbreak: ' ', linebreak: "\n", html_inline: '' }.freeze
 
   private
 
@@ -23,16 +32,18 @@ class Autonomia::Agents::Knowledge::Processors::Markdown < Autonomia::Agents::Kn
   end
 
   def blocos_do_markdown(texto)
-    CommonMarker.render_doc(texto, :DEFAULT, EXTENSOES).each_with_object([]) { |nodo, blocos| acrescentar_no(blocos, nodo) }
+    CommonMarker.render_doc(texto, :DEFAULT, EXTENSOES).each_with_object([]) { |nodo, blocos| acrescentar_no(blocos, nodo, 1) }
   end
 
-  def acrescentar_no(blocos, nodo)
+  def acrescentar_no(blocos, nodo, profundidade)
+    return acrescentar_texto(blocos, texto_puro(nodo)) { |texto| bloco_de_paragrafo(texto) } if profundidade > PROFUNDIDADE_MAXIMA
+
     case nodo.type
-    when :header then acrescentar_texto(blocos, inline(nodo)) { |texto| bloco_de_titulo(nodo.header_level, texto) }
-    when :list then acrescentar_lista(blocos, itens_da_lista(nodo))
-    when :table then acrescentar_tabela(blocos, nodo)
-    when :blockquote then nodo.each { |filho| acrescentar_no(blocos, filho) }
-    else acrescentar_texto(blocos, texto_do_bloco(nodo)) { |texto| bloco_de_paragrafo(texto) }
+    when :header then acrescentar_texto(blocos, inline(nodo, profundidade)) { |texto| bloco_de_titulo(nodo.header_level, texto) }
+    when :list then acrescentar_lista(blocos, itens_da_lista(nodo, profundidade))
+    when :table then acrescentar_tabela(blocos, nodo, profundidade)
+    when :blockquote then nodo.each { |filho| acrescentar_no(blocos, filho, profundidade + 1) }
+    else acrescentar_texto(blocos, texto_do_bloco(nodo, profundidade)) { |texto| bloco_de_paragrafo(texto) }
     end
   end
 
@@ -41,49 +52,80 @@ class Autonomia::Agents::Knowledge::Processors::Markdown < Autonomia::Agents::Kn
     blocos << yield(texto) if texto.present?
   end
 
-  def acrescentar_tabela(blocos, tabela)
-    cabecalho, *fileiras = tabela.map { |fileira| fileira.map { |celula| inline(celula).strip } }
+  def acrescentar_tabela(blocos, tabela, profundidade)
+    cabecalho, *fileiras = celulas_da_tabela(tabela, profundidade)
     bloco = bloco_de_tabela(cabecalho.to_a, fileiras)
     blocos << bloco if bloco
   end
 
+  def celulas_da_tabela(tabela, profundidade)
+    tabela.map { |fileira| fileira.map { |celula| inline(celula, profundidade + 1).strip } }
+  end
+
   # Cada entrada é um item; a lista dentro dela vem logo depois, também item por item.
-  def itens_da_lista(lista)
+  def itens_da_lista(lista, profundidade)
+    return [texto_puro(lista)].compact_blank if profundidade > PROFUNDIDADE_MAXIMA
+
     lista.flat_map do |entrada|
       filhos = entrada.to_a
-      proprio = filhos.reject { |filho| filho.type == :list }.map { |filho| texto_do_bloco(filho).strip }.compact_blank.join(' ')
-      [proprio.presence, *filhos.select { |filho| filho.type == :list }.flat_map { |filho| itens_da_lista(filho) }].compact
+      proprio = filhos.reject { |filho| filho.type == :list }.map { |filho| texto_do_bloco(filho, profundidade + 1).strip }
+      dentro = filhos.select { |filho| filho.type == :list }.flat_map { |filho| itens_da_lista(filho, profundidade + 1) }
+      [proprio.compact_blank.join(' ').presence, *dentro].compact
     end
   end
 
-  def texto_do_bloco(nodo)
+  def texto_do_bloco(nodo, profundidade)
+    return texto_puro(nodo) if profundidade > PROFUNDIDADE_MAXIMA
+    return texto_dos_filhos(nodo, profundidade) if RECIPIENTES.include?(nodo.type)
+
     case nodo.type
     when :code_block then nodo.string_content
-    when :html then Nokogiri::HTML.fragment(nodo.string_content).xpath('.//text()').map { |pedaco| pedaco.text.strip }.compact_blank.join(' ')
+    when :html then texto_do_html(nodo)
     when :thematic_break then ''
-    else inline(nodo)
+    when :table then texto_da_tabela(nodo, profundidade)
+    else inline(nodo, profundidade)
     end
   end
 
-  def inline(nodo)
+  def texto_dos_filhos(nodo, profundidade)
+    nodo.map { |filho| texto_do_bloco(filho, profundidade + 1).strip }.compact_blank.join(' ')
+  end
+
+  def texto_do_html(nodo)
+    Nokogiri::HTML.fragment(nodo.string_content).xpath('.//text()').map { |pedaco| pedaco.text.strip }.compact_blank.join(' ')
+  end
+
+  # A tabela dentro de um item de lista: uma fileira por linha, as células separadas.
+  def texto_da_tabela(tabela, profundidade)
+    celulas_da_tabela(tabela, profundidade).map { |celulas| celulas.compact_blank.join(ENTRE_CELULAS) }.compact_blank.join("\n")
+  end
+
+  def inline(nodo, profundidade)
+    return texto_puro(nodo) if profundidade > PROFUNDIDADE_MAXIMA
+
     nodo.map do |filho|
+      next INLINE_FIXO[filho.type] if INLINE_FIXO.key?(filho.type)
+
       case filho.type
       when :text, :code then filho.string_content
-      when :softbreak then ' '
-      when :linebreak then "\n"
-      when :link then texto_do_link(filho)
-      when :html_inline then ''
-      else inline(filho)
+      when :link then texto_do_link(filho, profundidade + 1)
+      else inline(filho, profundidade + 1)
       end
     end.join
   end
 
   # O endereço fica junto do texto do link, salvo quando é o próprio texto (o endereço solto, o e-mail).
-  def texto_do_link(link)
-    rotulo = inline(link)
+  def texto_do_link(link, profundidade)
+    rotulo = inline(link, profundidade)
     endereco = link.url.to_s
     return rotulo if endereco.empty? || [rotulo, "#{MAILTO}#{rotulo}"].include?(endereco)
 
     rotulo.strip.empty? ? endereco : "#{rotulo} (#{endereco})"
+  end
+
+  # O texto do nó pelo renderizador do commonmarker (em C, sem recursão em Ruby), para o que passa da profundidade, numa
+  # linha só: o recuo de cada nível, que o renderizador repete, não multiplica o tamanho.
+  def texto_puro(nodo)
+    nodo.to_plaintext(:DEFAULT, SEM_QUEBRA).squish
   end
 end

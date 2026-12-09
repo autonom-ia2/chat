@@ -164,6 +164,34 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Pptx do
       end
     end
 
+    context 'with a slide title longer than the limit' do
+      let(:titulo) { 'a' * 301 }
+      let(:arquivos) { { 'ppt/slides/slide1.xml' => slide(caixa(titulo, reservado: 'title'), caixa('Texto')) } }
+
+      it 'names the section by the slide number and keeps the long title in the body' do
+        expect(blocos.first(2)).to eq([{ tipo: :titulo, nivel: 1, texto: 'Slide 1', pagina: 1 },
+                                       { tipo: :paragrafo, texto: titulo, itens: [titulo], pagina: 1 }])
+      end
+    end
+
+    # As notas cabem sozinhas no teto, mas não no que sobra dele depois do slide e das relações: ficam de fora.
+    context 'with notes that do not fit in what is left of the cap' do
+      let(:arquivos) do
+        { 'ppt/slides/slide1.xml' => slide(caixa('Planos', reservado: 'title'), caixa('Ouro')),
+          'ppt/slides/_rels/slide1.xml.rels' => relacoes(['rId2', 'notesSlide', '../notesSlides/notesSlide1.xml']),
+          'ppt/notesSlides/notesSlide1.xml' => notas('O Ouro cobre esporte radical.') }
+      end
+      let(:teto) { arquivos['ppt/slides/slide1.xml'].bytesize + arquivos['ppt/slides/_rels/slide1.xml.rels'].bytesize }
+
+      before { stub_const('Autonomia::Agents::Knowledge::Processors::Pptx::MAX_DECOMPRESSED_BYTES', teto) }
+
+      it 'reads the slide without the notes', :aggregate_failures do
+        expect(arquivos['ppt/notesSlides/notesSlide1.xml'].bytesize).to be < teto
+        expect(blocos).to eq([{ tipo: :titulo, nivel: 1, texto: 'Planos', pagina: 1 },
+                              { tipo: :paragrafo, texto: 'Ouro', itens: ['Ouro'], pagina: 1 }])
+      end
+    end
+
     context 'with a rich file' do
       let(:arquivos) do
         { 'ppt/presentation.xml' => apresentacao('rId8', 'rId7'),
@@ -185,6 +213,16 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Pptx do
 
   context 'with the flag off' do
     let(:arquivos) { { 'ppt/slides/slide1.xml' => slide(caixa('Planos', reservado: 'title')) } }
+
+    it 'leaves the blocks out' do
+      expect(blocos).to be_nil
+    end
+  end
+
+  context 'with only the PDF flag on (rag_corte_por_estrutura)' do
+    let(:arquivos) { { 'ppt/slides/slide1.xml' => slide(caixa('Planos', reservado: 'title')) } }
+
+    before { account.enable_features!('rag_corte_por_estrutura') }
 
     it 'leaves the blocks out' do
       expect(blocos).to be_nil

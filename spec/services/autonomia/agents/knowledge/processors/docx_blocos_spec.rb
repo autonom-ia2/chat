@@ -227,6 +227,23 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Docx do
       end
     end
 
+    context 'with a heading longer than the limit' do
+      let(:corpo) { para('a' * 301, estilo: 'Heading1') + para('Texto.') }
+
+      it 'reads it as a paragraph' do
+        expect(blocos.first).to eq({ tipo: :paragrafo, texto: 'a' * 301 })
+      end
+    end
+
+    context 'with a column title longer than the limit' do
+      let(:titulo) { 'T' * 121 }
+      let(:corpo) { "<w:tbl>#{linha_de_cabecalho(titulo, 'Preco')}#{linha('Ouro', 'R$ 90')}</w:tbl>" }
+
+      it 'leaves the rows without labels, the header row first' do
+        expect(blocos.first[:itens]).to eq(["#{titulo} | Preco", 'Ouro | R$ 90'])
+      end
+    end
+
     context 'with a rich file' do
       let(:estilos) { estilo('ListBullet', 'List Bullet', lista: true) }
       let(:corpo) do
@@ -246,6 +263,16 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Docx do
 
   context 'with the flag off' do
     let(:corpo) { para('Coberturas', estilo: 'Heading1') + para('Texto.') }
+
+    it 'leaves the blocks out' do
+      expect(blocos).to be_nil
+    end
+  end
+
+  context 'with only the PDF flag on (rag_corte_por_estrutura)' do
+    let(:corpo) { para('Coberturas', estilo: 'Heading1') + para('Texto.') }
+
+    before { account.enable_features!('rag_corte_por_estrutura') }
 
     it 'leaves the blocks out' do
       expect(blocos).to be_nil

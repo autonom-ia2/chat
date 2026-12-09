@@ -14,8 +14,10 @@ cd "$(dirname "$0")/../.."
 SEGREDOS=/Users/rodrigosilva/dev/claudete-ops/.secrets/credentials.env
 AMBIENTE=script/rag_placar/ambiente.sh
 
+# O VACUUM FULL reescreve a tabela: a linha apagada não fica no arquivo dela no disco do banco de teste (o WAL do
+# Postgres de teste guarda a escrita até ser reciclado, na pasta do serviço, só do dono).
 apagar_chave() {
-  "$AMBIENTE" runner "InstallationConfig.where(name: 'CAPTAIN_OPEN_AI_API_KEY').delete_all" </dev/null >/dev/null 2>&1 || true
+  "$AMBIENTE" runner "InstallationConfig.where(name: 'CAPTAIN_OPEN_AI_API_KEY').delete_all; ActiveRecord::Base.connection.execute('VACUUM FULL installation_configs')" </dev/null >/dev/null 2>&1 || true
 }
 trap apagar_chave EXIT
 # Uma rodada morta à força (kill -9) não passa pelo trap: a chave dela sai aqui, antes da nova.

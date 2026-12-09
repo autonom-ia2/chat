@@ -75,6 +75,15 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Json do
       expect(described_class.new(fonte).extract).to eq('loja Vida')
     end
 
+    context 'with a key longer than the limit' do
+      let(:chave) { 'a' * 301 }
+      let(:dados) { { chave => { 'preco' => 90 } } }
+
+      it 'reads the key as a paragraph' do
+        expect(blocos).to eq([{ tipo: :paragrafo, texto: chave }, { tipo: :paragrafo, texto: 'preco: 90', itens: ['preco: 90'] }])
+      end
+    end
+
     context 'with a rich file' do
       let(:dados) do
         { 'clinica' => { 'nome' => 'Vida', 'telefones' => %w[0800 3333], 'endereco' => { 'rua' => 'A', 'numero' => 1 } },
@@ -92,6 +101,16 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Json do
 
   context 'with the flag off' do
     let(:dados) { { 'clinica' => { 'nome' => 'Vida' } } }
+
+    it 'leaves the blocks out' do
+      expect(blocos).to be_nil
+    end
+  end
+
+  context 'with only the PDF flag on (rag_corte_por_estrutura)' do
+    let(:dados) { { 'clinica' => { 'nome' => 'Vida' } } }
+
+    before { account.enable_features!('rag_corte_por_estrutura') }
 
     it 'leaves the blocks out' do
       expect(blocos).to be_nil

@@ -59,7 +59,7 @@ module Autonomia::Agents::Knowledge::Processors::PptxBlocos
 
       paragrafos = paragrafos_da_forma(forma)
       next if paragrafos.empty?
-      next bloco_de_lista(paragrafos, pagina: numero) unless titulo.nil? && de_titulo?(forma)
+      next bloco_de_lista(paragrafos, pagina: numero) unless titulo.nil? && titulo_do_slide?(forma, paragrafos)
 
       titulo = paragrafos.join(' ')
       nil
@@ -69,6 +69,11 @@ module Autonomia::Agents::Knowledge::Processors::PptxBlocos
 
   def de_titulo?(forma)
     RESERVADOS_DE_TITULO.include?(reservado(forma))
+  end
+
+  # O título longo demais (Blocos::MAXIMO_DO_TITULO) fica no corpo, e a seção leva "Slide N".
+  def titulo_do_slide?(forma, paragrafos)
+    de_titulo?(forma) && cabe_no_titulo?(paragrafos.join(' '))
   end
 
   def reservado(forma)
