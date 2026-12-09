@@ -9,7 +9,9 @@ import ChaveDaIaDaConta from './ChaveDaIaDaConta.vue';
 import MultipleIntegrationHooks from './MultipleIntegrationHooks.vue';
 import SettingsLayout from '../SettingsLayout.vue';
 import BaseSettingsHeader from '../components/BaseSettingsHeader.vue';
+import NextButton from 'dashboard/components-next/button/Button.vue';
 import { CRM_AI_INTEGRATION_ID } from 'dashboard/helper/crmAiKey';
+import { voltarDaChave } from './voltarDaChave';
 
 export default {
   components: {
@@ -19,6 +21,7 @@ export default {
     ChaveDaIaDaConta,
     SettingsLayout,
     BaseSettingsHeader,
+    NextButton,
   },
   props: {
     integrationId: {
@@ -50,6 +53,8 @@ export default {
       showDeleteConfirmationPopup: false,
       selectedHook: {},
       alertMessage: '',
+      // #3530: a leitura das integrações já terminou (com ou sem dado).
+      carregou: false,
     };
   },
   computed: {
@@ -66,6 +71,21 @@ export default {
       return (
         this.integrationId === CRM_AI_INTEGRATION_ID &&
         this.showIntegrationHooks
+      );
+    },
+    // A leitura terminou e esta integração não veio. A store engole o erro: lista vazia é leitura que falhou (tentar
+    // de novo resolve); lista com outras integrações e sem esta é integração que não existe aqui (só voltar resolve).
+    semAIntegracao() {
+      return (
+        this.carregou &&
+        !this.uiFlags.isFetching &&
+        isEmptyObject(this.integration)
+      );
+    },
+    naoCarregou() {
+      return (
+        this.semAIntegracao &&
+        !(this.$store.getters['integrations/getAppIntegrations'] || []).length
       );
     },
     deleteTitle() {
@@ -88,9 +108,22 @@ export default {
     },
   },
   mounted() {
-    this.$store.dispatch('integrations/get');
+    this.carregar();
   },
   methods: {
+    async carregar() {
+      await this.$store.dispatch('integrations/get');
+      this.carregou = true;
+    },
+    // A volta da página da chave depois de salvar fica com ChaveDaIaDaConta (voltarDaChave); aqui, só o "Voltar" do
+    // aviso de erro, para o mesmo lugar.
+    voltar() {
+      const destino = voltarDaChave(
+        this.$route.query.voltar,
+        this.$route.params.accountId
+      );
+      this.$router.push(destino?.rota || { name: 'settings_applications' });
+    },
     openAddHookModal() {
       if (this.isCrmAiKey) {
         this.$refs.chaveDaIa?.focar();
@@ -141,7 +174,37 @@ export default {
       />
     </template>
     <template #body>
-      <div v-if="showIntegrationHooks" class="w-full">
+      <div
+        v-if="semAIntegracao"
+        class="flex flex-col items-start gap-3 w-full p-4 rounded-xl border border-n-ruby-6 bg-n-ruby-2"
+        role="alert"
+        data-integracao-nao-carregou
+      >
+        <p class="m-0 text-sm text-n-slate-12">
+          {{
+            $t(
+              naoCarregou
+                ? 'INTEGRATION_APPS.NAO_CARREGOU.TEXTO'
+                : 'INTEGRATION_APPS.NAO_CARREGOU.NAO_EXISTE'
+            )
+          }}
+        </p>
+        <div class="flex flex-wrap gap-2">
+          <NextButton
+            v-if="naoCarregou"
+            :label="$t('INTEGRATION_APPS.NAO_CARREGOU.TENTAR_DE_NOVO')"
+            icon="i-lucide-refresh-cw"
+            @click="carregar"
+          />
+          <NextButton
+            :label="$t('INTEGRATION_APPS.NAO_CARREGOU.VOLTAR')"
+            slate
+            faded
+            @click="voltar"
+          />
+        </div>
+      </div>
+      <div v-else-if="showIntegrationHooks" class="w-full">
         <div v-if="isIntegrationMultiple">
           <MultipleIntegrationHooks
             :integration-id="integrationId"

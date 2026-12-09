@@ -108,6 +108,8 @@ export const FEATURE_FLAGS = {
   AGENTE_SEGURO_VIAGEM_UNIVERSAL: 'agente_seguro_viagem_universal',
   AGENTE_SEGURO_AUTO_JUSTOS: 'agente_seguro_auto_justos',
   AGENTES_ENVIAR_LOCAL_E_CONTATO: 'agentes_enviar_local_e_contato',
+  // #3530 — o agente de IA atende ligações de voz (a linha e a gaveta "Ligações" da página do agente).
+  AGENTE_DE_VOZ: 'agente_de_voz',
   CAMPANHAS_PUBLICO_POR_CONVERSA: 'campanhas_publico_por_conversa',
   FUNCOES_GUIADAS: 'funcoes_guiadas',
   AUTOMACAO_EDITOR: 'automacao_editor',
