@@ -62,12 +62,12 @@ class Waha::Ligacoes::Espera
                                                                           lado: Waha::Ligacoes::TokenDoAudio::LADO_EXTRA))
   end
 
-  # O principal (quem passou) ainda está no áudio, pelo que o motor diz. Sem resposta do motor, conta que está: o
-  # `resume` devolve o cliente a ele, e se ele não estiver o motor encerra em 30 s (graceNoAudio), como hoje.
+  # O principal (quem passou) está no áudio: o motor diz `audioAttached: true` (o socket principal, r=main; contrato
+  # v1.1). Campo ausente ou motor sem resposta contam como fora: o resgate toca de novo para quem passou, e ele volta.
   def principal_no_audio?
-    @motor.ligacao(@call.provider_call_id).to_h.fetch('audioAttached', true) == true
+    @motor.ligacao(@call.provider_call_id).to_h['audioAttached'] == true
   rescue Waha::Client::Error
-    true
+    false
   end
 
   private

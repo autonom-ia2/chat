@@ -187,8 +187,18 @@ describe Waha::Ligacoes::Passagem do
 
     before { passagem(marina).iniciar(bruno, 'direto') }
 
-    it 'toca de novo para quem passou (30 s), depois para os livres (60 s), depois encerra' do
+    # O colega não atendeu; quem passou continua fora depois dos 5 s de tolerância.
+    def ate_o_resgate
+      passagem(marina).venceu(guardada['id'], 'tocando')
+      passagem(marina).venceu(guardada['id'], 'conferindo')
+    end
+
+    it 'confere de novo em 5 s; toca para quem passou (30 s), depois para os livres (60 s), depois encerra' do
       expect { passagem(marina).venceu(guardada['id'], 'tocando') }
+        .to have_enqueued_job(Waha::Ligacoes::PassagemJob).with(call.id, anything, 'conferindo')
+      expect(guardada).to include('fase' => 'conferindo', 'motivo' => 'nao_atendeu')
+
+      expect { passagem(marina).venceu(guardada['id'], 'conferindo') }
         .to have_enqueued_job(Waha::Ligacoes::PassagemJob).with(call.id, anything, 'tocando')
       expect(client).not_to have_received(:c2y_call_resume)
       expect(guardada).to include('rodada' => 'quem_passou', 'para' => [marina.id], 'modo' => 'direto', 'de_nome' => 'Marina Alves')
@@ -211,7 +221,7 @@ describe Waha::Ligacoes::Passagem do
     end
 
     it 'no resgate, quem recusa só sai da lista; o último a recusar passa para a próxima rodada' do
-      passagem(marina).venceu(guardada['id'], 'tocando')
+      ate_o_resgate
       passagem(marina).venceu(guardada['id'], 'tocando')
 
       passagem(ana).recusar
@@ -222,7 +232,7 @@ describe Waha::Ligacoes::Passagem do
     end
 
     it 'no resgate, quem atende fica com a ligação' do
-      passagem(marina).venceu(guardada['id'], 'tocando')
+      ate_o_resgate
       passagem(marina).venceu(guardada['id'], 'tocando')
 
       passagem(ana).aceitar
@@ -230,6 +240,22 @@ describe Waha::Ligacoes::Passagem do
 
       expect(call.reload.accepted_by_agent_id).to eq(ana.id)
       expect(ActionCable.server).to avisos_para(bruno, 'atendida')
+    end
+
+    it 'quem passou voltou ao áudio dentro dos 5 s: o cliente volta para ele, sem resgate' do
+      passagem(marina).venceu(guardada['id'], 'tocando')
+      allow(motor).to receive(:ligacao).and_return({ 'id' => 'C1', 'audioAttached' => true })
+      described_class.do_motor(call, { 'status' => 'in_progress', 'onHold' => true, 'audioAttached' => true })
+
+      expect(client).to have_received(:c2y_call_resume)
+      expect(guardada).to be_nil
+    end
+
+    it 'o motor sem o campo conta como fora (só true explícito vale)' do
+      allow(motor).to receive(:ligacao).and_return({ 'id' => 'C1' })
+
+      expect { passagem(marina).venceu(guardada['id'], 'tocando') }
+        .to have_enqueued_job(Waha::Ligacoes::PassagemJob).with(call.id, anything, 'conferindo')
     end
   end
 

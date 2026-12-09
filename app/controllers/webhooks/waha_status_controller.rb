@@ -18,9 +18,9 @@ class Webhooks::WahaStatusController < ActionController::API
   # #3502: o estado de cada ligação de voz atendida pelo motor (c2y-calls-1). Só com o motor das ligações
   # (WHATSAPP_HOOK_EVENTS=session.status,call.status) e só no Enterprise, que tem o registro de ligação.
   EVENTO_DA_LIGACAO = 'call.status'.freeze
-  # Espera e passagem (#3512): onHold, heldAt, sideAttached, handoverAt e music.
+  # Espera e passagem (#3512): onHold, heldAt, audioAttached (o socket principal), sideAttached, handoverAt e music.
   CAMPOS_DA_LIGACAO = %w[id from direction isVideo isGroup status reason durationSeconds startedAt answeredAt endedAt
-                         onHold heldAt sideAttached handoverAt music].freeze
+                         onHold heldAt audioAttached sideAttached handoverAt music].freeze
   # Só o que Waha::Conexoes::MotivoDaQueda lê: nada de JID nem de texto do motor na fila.
   CAMPOS_DO_MOTIVO = %w[event code expireSeconds reason Code Expire Reason].freeze
   SESSOES_ALHEIAS = 'waha_status:sessoes_alheias'.freeze
