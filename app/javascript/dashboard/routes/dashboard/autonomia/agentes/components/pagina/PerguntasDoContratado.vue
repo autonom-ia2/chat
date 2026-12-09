@@ -19,6 +19,8 @@ import { erroDoContratado } from '../../utils/contratado';
 // ramo, RamoNaPagina): sai só a lista dos ids ligados (sem os nomes, o servidor mantém os guardados e não desfaz uma
 // troca de nome feita em outra aba), e a página relê o agente (`atualizado`). Vale na mensagem seguinte do cliente.
 // `podeMudar` falso (quem só vê): a gaveta abre só para ler.
+// #3569 — o bloco "Depois do preço" (`depois`): o que o agente oferece ao cliente depois de mostrar o preço (Justos).
+// Mora na mesma lista e grava igual; o card conta à parte as perguntas antes de cotar e as ofertas depois do preço.
 const props = defineProps({
   agente: { type: Object, required: true },
   nome: { type: String, required: true },
@@ -39,7 +41,13 @@ watch(
     itens.value = novas || null;
   }
 );
-const ligadas = computed(() => (itens.value ? contar(itens.value).ligadas : 0));
+const doMomento = depois =>
+  (itens.value || []).filter(item => Boolean(item.depois) === depois);
+const ligadas = computed(() => contar(doMomento(false)).ligadas);
+const temOfertas = computed(() => doMomento(true).length > 0);
+const ofertas = computed(() => contar(doMomento(true)).ligadas);
+// Com o bloco "Depois do preço", os textos dizem que há também o que o agente oferece depois do preço.
+const comOfertas = chave => (temOfertas.value ? `${chave}_COM_OFERTAS` : chave);
 
 const idsLigados = lista =>
   lista.filter(item => !item.fixa && !item.tirada).map(item => item.id);
@@ -97,25 +105,40 @@ watch(
       id="perguntas-do-contratado-titulo"
       class="m-0 text-lg font-semibold text-n-slate-12"
     >
-      {{ t(`${NS}.TITULO`, { nome }) }}
+      {{ t(`${NS}.${comOfertas('TITULO')}`, { nome }) }}
     </h2>
     <p class="m-0 text-sm text-n-slate-11">
       {{
         podeMudar
-          ? t(`${NS}.NOTA_MUDA`, { nome })
-          : t(`${NS}.NOTA_VE`, { nome })
+          ? t(`${NS}.${comOfertas('NOTA_MUDA')}`, { nome })
+          : t(`${NS}.${comOfertas('NOTA_VE')}`, { nome })
       }}
     </p>
     <div
       class="flex flex-col items-stretch gap-3 pt-3 sm:flex-row sm:items-center"
     >
-      <span class="flex items-center flex-1 min-w-0 gap-3">
-        <span
-          class="i-lucide-list-checks size-5 shrink-0 text-n-slate-11"
-          aria-hidden="true"
-        />
-        <span data-quantas class="text-base text-n-slate-12">
-          {{ t(`${NS}.QUANTAS`, { n: ligadas }, ligadas) }}
+      <span class="flex flex-col flex-1 min-w-0 gap-2">
+        <span class="flex items-center gap-3">
+          <span
+            class="i-lucide-list-checks size-5 shrink-0 text-n-slate-11"
+            aria-hidden="true"
+          />
+          <span data-quantas class="text-base text-n-slate-12">
+            {{ t(`${NS}.QUANTAS`, { n: ligadas }, ligadas) }}
+          </span>
+        </span>
+        <span v-if="temOfertas" class="flex items-center gap-3">
+          <span
+            class="i-lucide-circle-plus size-5 shrink-0 text-n-slate-11"
+            aria-hidden="true"
+          />
+          <span data-ofertas class="text-base text-n-slate-12">
+            {{
+              ofertas
+                ? t(`${NS}.OFERTAS`, { n: ofertas }, ofertas)
+                : t(`${NS}.SEM_OFERTAS`)
+            }}
+          </span>
         </span>
       </span>
       <AgenteBotao
@@ -135,7 +158,7 @@ watch(
 
     <AgenteGaveta
       v-if="aberta"
-      :titulo="t(`${NS}.TITULO`, { nome })"
+      :titulo="t(`${NS}.${comOfertas('TITULO')}`, { nome })"
       :pode-fechar="podeFechar"
       guarda-no-x
       @fechar="fechar"
@@ -144,8 +167,8 @@ watch(
         <p class="m-0 text-sm leading-relaxed text-n-slate-11">
           {{
             podeMudar
-              ? t(`${NS}.GAVETA_MUDA`, { nome })
-              : t(`${NS}.GAVETA_VE`, { nome })
+              ? t(`${NS}.${comOfertas('GAVETA_MUDA')}`, { nome })
+              : t(`${NS}.${comOfertas('GAVETA_VE')}`, { nome })
           }}
         </p>
         <PerguntasEmBlocos

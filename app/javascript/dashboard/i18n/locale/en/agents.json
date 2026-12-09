@@ -945,8 +945,15 @@
             "SO_FIXAS": "The quote needs all of them",
             "LIGAR_TODAS_MUDAVEIS_SR": "Turn on the questions of {bloco} that can be changed",
             "DESLIGAR_TODAS_MUDAVEIS_SR": "Turn off the questions of {bloco} that can be changed",
+            "LIGAR_TODAS_OFERTAS_SR": "Turn on all the upgrades of {bloco}",
+            "DESLIGAR_TODAS_OFERTAS_SR": "Turn off all the upgrades of {bloco}",
             "PERGUNTA": "Asks",
-            "NAO_PERGUNTA": "Does not ask"
+            "NAO_PERGUNTA": "Does not ask",
+            "OFERECE": "Offers",
+            "NAO_OFERECE": "Does not offer",
+            "MELHORIAS": "Plus {n} upgrade offered after the price | Plus {n} upgrades offered after the price",
+            "SEM_MELHORIAS": "No upgrades offered after the price",
+            "MELHORIAS_NOTA": "After showing the price, {nome} mentions up to 3 of these upgrades, only the ones the plan does not have yet or can raise, just once. If the customer wants one, it shows the new price."
           }
         },
         "PAGINA": {
@@ -4737,8 +4744,15 @@
         "VER_ARIA": "View what {nome} asks",
         "GAVETA_MUDA": "Choose what else {nome} asks before quoting. On: {nome} asks the customer and the answer goes into the quote, which comes out more accurate. Off: {nome} does not ask.",
         "GAVETA_VE": "{nome} asks the questions that are on, one at a time, before quoting. To change this list, talk to whoever manages the agents in your account.",
-        "ERRO_ABERTA": "Could not save. The question went back to how it was. Tap it again. If it still fails, contact Autonom.ia support.",
-        "ERRO_FECHADA": "Could not save the change to {nome}'s questions. Nothing changed. Tap Change and try again. If it still fails, contact Autonom.ia support."
+        "ERRO_ABERTA": "Could not save. What you tapped went back to how it was. Tap it again. If it still fails, contact Autonom.ia support.",
+        "ERRO_FECHADA": "Could not save the change to {nome}'s questions. Nothing changed. Tap Change and try again. If it still fails, contact Autonom.ia support.",
+        "NOTA_MUDA_COM_OFERTAS": "Before quoting, {nome} asks the customer what the quote needs, one question at a time. After the price, {nome} offers the upgrades you choose. What you change here applies from the customer's next message.",
+        "NOTA_VE_COM_OFERTAS": "Before quoting, {nome} asks the customer what the quote needs, one question at a time. After the price, {nome} offers the upgrades that are on.",
+        "OFERTAS": "{n} upgrade offered after the price | {n} upgrades offered after the price",
+        "SEM_OFERTAS": "No upgrades offered after the price",
+        "GAVETA_MUDA_COM_OFERTAS": "Turn on what {nome} should do. Before quoting: {nome} asks, and the answer goes into the quote, which comes out more accurate. After the price: {nome} offers the upgrade and, if the customer wants it, shows the new price. Off: {nome} neither asks nor offers.",
+        "GAVETA_VE_COM_OFERTAS": "{nome} asks the questions that are on, one at a time: before quoting, what the quote needs; after the price, the upgrades offered to the customer. To change this list, talk to whoever manages the agents in your account.",
+        "TITULO_COM_OFERTAS": "What {nome} asks and offers"
       }
     },
     "COTACAO": {
