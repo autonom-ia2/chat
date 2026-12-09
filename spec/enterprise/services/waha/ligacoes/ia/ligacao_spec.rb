@@ -13,20 +13,21 @@ describe Waha::Ligacoes::Ia::Ligacao do
   let(:membro) { create(:user, account: account, role: :agent) }
   let(:de_fora) { create(:user, account: account, role: :agent) }
   let(:admin) { create(:user, account: account, role: :administrator) }
+  let(:streams_da_fala) { [] }
 
   before do
     create(:inbox_member, user: membro, inbox: inbox)
     de_fora
     admin
-    allow(ActionCable.server).to receive(:broadcast)
+    allow(ActionCable.server).to receive(:broadcast) do |stream, payload|
+      streams_da_fala << stream if payload[:event] == 'voice_call.fala'
+    end
   end
 
   it 'a fala vai para quem vê a conversa, nunca para o canal da conta inteira' do
     described_class.new(call, criar_principal(account, nome: 'Bia'), 'chave-de-teste').fala('cliente', 'Quero cotar', 3)
 
-    streams = []
-    expect(ActionCable.server).to have_received(:broadcast).at_least(:once) { |stream, _payload| streams << stream }
-    expect(streams).to contain_exactly(membro.pubsub_token, admin.pubsub_token)
+    expect(streams_da_fala).to contain_exactly(membro.pubsub_token, admin.pubsub_token)
     expect(call.reload.meta['falas_ao_vivo']).to eq([{ 'lado' => 'cliente', 'texto' => 'Quero cotar', 't' => 3 }])
   end
 end
