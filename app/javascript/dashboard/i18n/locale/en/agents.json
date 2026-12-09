@@ -4345,11 +4345,13 @@
         "PASSO": "Step 3 of 3: where {nome} answers."
       },
       "CORRETORA": {
+        "TITULO": "The brokerage",
         "NOME": "Brokerage name",
         "SOBRE": "About the brokerage, promotions and notices",
         "SOBRE_AJUDA": "{nome} uses this text to introduce the brokerage and mention promotions and notices. It only says what is written here. The quoted price doesn't change.",
         "CANCELAR": "Cancel",
-        "SALVAR": "Save"
+        "SALVAR": "Save",
+        "FEITO": "Done. {nome} already introduces the brokerage the new way."
       },
       "JUSTOS": {
         "CARTAO": {
@@ -4503,7 +4505,8 @@
         "CONSULTIVO_TEXTO": "Explains what the customer will get before quoting.",
         "OBJETIVO": "Objective",
         "OBJETIVO_TEXTO": "Quotes first. Explains if asked.",
-        "ERRO": "Choose one of the two ways of serving: consultative or objective."
+        "ERRO": "Choose one of the two ways of serving: consultative or objective.",
+        "FEITO": "Done. {nome} already serves the new way."
       },
       "PERGUNTAS": {
         "TITULO": "What {nome} asks",
