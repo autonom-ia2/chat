@@ -17,10 +17,12 @@ module Autonomia
           ALLOWED_TYPES = %w[application/xhtml+xml application/xml application/json].freeze
           # O que é página fica com o teto de página (MAX_BYTES), já no download.
           PAGE_TYPE_PREFIXES = (ALLOWED_TYPE_PREFIXES + ALLOWED_TYPES).freeze
-          # #3541 — o portão do que PODE ser um PDF, Word ou planilha (inclusive o servidor que os manda como binário ou zip).
-          # Quem decide o tipo são os bytes (ArquivoDoLink.tipo); vídeo e imagem continuam recusados antes de baixar.
+          # #3541 — o portão do que PODE ser um PDF, Word ou planilha (inclusive o servidor que os manda como binário, zip ou
+          # "baixar", comum em site PHP). Quem decide o tipo são os bytes (ArquivoDoLink.tipo); vídeo e imagem continuam
+          # recusados antes de baixar.
           FILE_TYPES = (ArquivoDoLink::TIPOS.keys + %w[application/x-pdf application/zip application/x-zip-compressed
-                                                       application/octet-stream binary/octet-stream]).freeze
+                                                       application/octet-stream binary/octet-stream application/force-download
+                                                       application/x-download application/download]).freeze
           NON_CONTENT = %w[script style noscript template svg iframe nav footer header].freeze
           BLOCK_TAGS = %w[address article aside blockquote dd details div dl dt figcaption figure form h1 h2 h3 h4 h5 h6
                           hr li main ol p pre section summary table title tr ul].freeze

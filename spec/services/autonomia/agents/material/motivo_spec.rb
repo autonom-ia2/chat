@@ -31,6 +31,7 @@ RSpec.describe Autonomia::Agents::Material::Motivo do
     {
       'empty_extraction' => 'arquivo_sem_texto',
       'docx_too_large' => 'grande_demais',
+      'xlsx_too_large' => 'grande_demais',
       'pdf_parse_failed: header missing' => 'arquivo_estragado',
       'invalid_json: unexpected token' => 'arquivo_estragado',
       'unsupported_format: pdf_support_unavailable' => 'erro_nosso',

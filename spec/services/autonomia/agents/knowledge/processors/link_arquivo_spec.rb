@@ -58,10 +58,12 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Link do
       expect(source.reload.source_type).to eq('link')
     end
 
-    it 'reads a PDF the server sends as a generic binary' do
+    it 'reads a PDF the server sends as a generic binary or as a forced download', :aggregate_failures do
       servido(pdf, 'application/octet-stream')
+      expect(described_class.new(source).extract).to include('Plano Basico')
 
-      expect(ler).to include('Plano Basico')
+      servido(pdf, 'application/force-download')
+      expect(described_class.new(source).extract).to include('Plano Basico')
     end
 
     it 'trusts the bytes over a server that calls a PDF a page' do

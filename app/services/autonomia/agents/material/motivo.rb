@@ -16,7 +16,7 @@ module Autonomia::Agents::Material::Motivo
 
   ERRO_DE_VAZIO = 'empty_extraction'.freeze
   LIDOS_PELAS_LETRAS = %w[pdf foto].freeze
-  GRANDE = %w[too_large docx_too_large pptx_too_large].freeze
+  GRANDE = %w[too_large docx_too_large pptx_too_large xlsx_too_large].freeze
   ESTRAGADO = %w[pdf_parse_failed docx_parse_failed xlsx_parse_failed pptx_parse_failed invalid_json docx_missing_document
                  pptx_missing_slides foto_invalida].freeze
   # HTTP que é recusa do site (login, bloqueio de robô, excesso de pedidos, censura) e não página que sumiu.
