@@ -124,14 +124,15 @@ RSpec.describe Call do
     end
 
     context 'with a WAHA call, whose inbox is an API channel without a phone number' do
-      let(:inbox) { create(:inbox, account: account, channel: create(:channel_api, account: account)) }
+      let(:inbox) { create(:channel_api, account: account).inbox }
+      let(:contact) { create(:contact, :with_phone_number, account: account) }
       let(:call) { create(:call, account: account, inbox: inbox, conversation: conversation, contact: contact, provider: :waha) }
 
       it 'renders the incoming call without the inbox number' do
         data = call.push_event_data
 
         expect(data[:to_number]).to be_nil
-        expect(data[:from_number]).to eq(contact.phone_number)
+        expect(data[:from_number]).to eq(contact.phone_number).and be_present
       end
 
       it 'renders the outgoing call without the inbox number' do
@@ -140,9 +141,12 @@ RSpec.describe Call do
         expect(call.push_event_data[:from_number]).to be_nil
       end
 
+      # A linha como o conector a grava (Waha::RichNative::Inbound::Call): escrita interna, senão o ContractGuard tira o
+      # resumo da ligação na criação.
       it 'renders the call line of the conversation, which carries this call (#3508)' do
-        linha = create(:message, account: account, inbox: inbox, conversation: conversation, message_type: :activity,
-                                 content_attributes: { Waha::Ligacoes::LinhaDaConversa::SUMMARY_KEY => { 'call_id' => call.provider_call_id } })
+        linha = build(:message, account: account, inbox: inbox, conversation: conversation, message_type: :activity,
+                                content_attributes: { Waha::Ligacoes::LinhaDaConversa::SUMMARY_KEY => { 'call_id' => call.provider_call_id } })
+        Waha::RichNative::InternalWrite.mark!(linha).save!
         call.update!(message: linha)
 
         expect(linha.reload.push_event_data[:call][:id]).to eq(call.id)
