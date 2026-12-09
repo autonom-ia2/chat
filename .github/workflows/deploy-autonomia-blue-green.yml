@@ -1603,6 +1603,24 @@ jobs:
             esac
           }
 
+          # A ponte só sobe com PONTE_DE_VOZ=on no env da stack. Sem a chave não há ligação a esperar, e a blue nem é chamada:
+          # o agente SSM dela pode não responder, e a espera seguraria a fila até o prazo. O env traz segredos: fica na
+          # variável, nunca no log. Sem conseguir lê-lo, espera (o caminho que não corta uma ligação em curso).
+          ponte_de_voz_ligada() {
+            local env_da_stack erro_do_env
+            erro_do_env=$(mktemp)
+            if ! env_da_stack=$(aws ssm get-parameter --name "$ENV_PARAMETER" --with-decryption --query Parameter.Value --output text 2>"$erro_do_env"); then
+              echo "Não deu para ler o env da stack (erro da AWS: $(codigo_do_erro_aws "$erro_do_env")): espera a ponte de voz da blue por garantia."
+              rm -f "$erro_do_env"
+              return 0
+            fi
+            rm -f "$erro_do_env"
+            case $'\n'"$env_da_stack"$'\n' in
+              *$'\nPONTE_DE_VOZ=on\n'*) return 0 ;;
+            esac
+            return 1
+          }
+
           esperar_a_ponte_de_voz() {
             local command_id='' status='' codigo erro_da_espera ultimo_erro='' fim
             erro_da_espera=$(mktemp)
@@ -1674,7 +1692,11 @@ jobs:
             instance_state "$BLUE_INSTANCE_ID"
             case "$INSTANCE_STATE" in
               pending|running)
-                esperar_a_ponte_de_voz "$BLUE_INSTANCE_ID"
+                if ponte_de_voz_ligada; then
+                  esperar_a_ponte_de_voz "$BLUE_INSTANCE_ID"
+                else
+                  echo 'Ponte de voz desligada (PONTE_DE_VOZ não é "on"): a blue para sem esperar.'
+                fi
                 # A espera pode passar de 30 min: um rollback nesse meio-tempo põe a blue de volta no ar. Relido antes
                 # de parar, para nunca desligar a instância que atende.
                 read_deploy_freeze
