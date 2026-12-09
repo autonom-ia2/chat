@@ -53,6 +53,14 @@ module Autonomia
         'deixou a escolha aberta ou so mencionou o canal sem pedir que o agente atenda nele (ex.: "meus clientes vem ' \
         'do Instagram, mas quero ele no site" e site). Nao deduza o canal pelo ramo do negocio nem pelo material.'.freeze
 
+      # #3547 (PR B), decisão do Rodrigo (09/12): o agente criado para outro assunto, fora do ramo, não leva o bloco do
+      # segmento. Quem lê a fala do dono é o modelo; o código só guarda a leitura (fora_do_ramo?). Texto lido pelo modelo:
+      # sem travessão e sem crase.
+      FORA_DO_RAMO_DESCRIPTION =
+        'So na criacao de agente numa conta com segmento (CONTEXTO DA CONTA): true quando o dono ja disse nesta conversa ' \
+        'que este agente e para outro assunto, fora do ramo; false no resto (conta sem segmento, ajuste, ou ele nao ' \
+        'disse). O agente criado com true nao leva o vocabulario nem o roteiro do ramo.'.freeze
+
       # Schema de saída estruturada (JSON Schema strict — todas as chaves required, sem props extras).
       # Mesma forma usada por Generator::GENERATE_SCHEMA; consumido por ResponsesClient#create.
       BUILDER_SCHEMA = {
@@ -87,11 +95,13 @@ module Autonomia
             # #2858 F3: as ferramentas prontas que o agente novo precisa (lista vazia = nenhuma combina).
             ferramentas_prontas: ProntasSugeridas.schema,
             # #3547: as respostas prontas da pergunta da vez, escritas junto com ela (a tela as mostra como botões).
-            opcoes_de_resposta: OpcoesDeResposta::SCHEMA_DA_CRIACAO
+            opcoes_de_resposta: OpcoesDeResposta::SCHEMA_DA_CRIACAO,
+            # #3547: a leitura do modelo de que o dono quer o agente para outro assunto, fora do ramo da conta.
+            fora_do_ramo: { type: 'boolean', description: FORA_DO_RAMO_DESCRIPTION }
           },
           required: %w[name agent_type instruction scaffold human_card greeting fallback_message
                        handoff_rule starter_questions tone guardrails voice needs_more_info next_question
-                       user_asked_to_close canal_pedido ferramentas_prontas opcoes_de_resposta],
+                       user_asked_to_close canal_pedido ferramentas_prontas opcoes_de_resposta fora_do_ramo],
           additionalProperties: false
         }
       }.freeze
@@ -111,7 +121,7 @@ module Autonomia
       # aqui, DEPOIS da última fala do dono, e com tool_choice 'none' no lugar de tirar a busca da mesa.
       LEAN_TURN_NOTE = <<~NOTE.freeze
         COLETA ENXUTA (aviso da plataforma, só nesta chamada): decida e pergunte, sem redigir a configuração.
-        Preencha needs_more_info, next_question, opcoes_de_resposta, user_asked_to_close, canal_pedido,
+        Preencha needs_more_info, next_question, opcoes_de_resposta, user_asked_to_close, canal_pedido, fora_do_ramo,
         name (só se o usuário já disse) e agent_type.
         Devolva instruction, scaffold, human_card, greeting, fallback_message, handoff_rule e tone como string vazia,
         starter_questions, guardrails e ferramentas_prontas como lista vazia, e voice com qualquer valor (é descartado). Se for hora de
@@ -667,6 +677,8 @@ module Autonomia
       def segmento_context
         partes = Autonomia::Agents::PromptParts
         agente = @thread.agent
+        return if fora_do_ramo?
+
         bloco = agente ? partes::SegmentoDoAgente.texto(agente) : partes::SegmentoDaConta.bloco_atual(@account)
         partes::SegmentoDaConta.texto(@account, bloco)
       end
@@ -786,6 +798,8 @@ module Autonomia
 
       # O roteiro do segmento só com a Fase 2 ligada, como o bloco de segmento (PromptParts::SegmentoDaConta).
       def camadas_do_roteiro
+        return [] if fora_do_ramo?
+
         ::Autonomia::Agents::Fase2.ligada?(@account) ? ::Autonomia::Segmentos::Pacotes.camadas(@account) : []
       end
 
@@ -876,8 +890,25 @@ module Autonomia
         'que o dono diz, nas palavras dele, que o agente é para outro assunto, fora do ramo.'.freeze
       FORA_DO_RAMO =
         'CONTEXTO INTERNO (não é fala do usuário). Se o dono disser que este agente é para outro assunto, fora do ramo do ' \
-        'segmento (CONTEXTO DA CONTA), siga o que ele disser: o roteiro e o vocabulário do ramo deixam de valer para este ' \
-        'agente.'.freeze
+        'segmento (CONTEXTO DA CONTA), siga o que ele disser e marque fora_do_ramo=true: o roteiro e o vocabulário do ' \
+        'ramo deixam de valer para este agente.'.freeze
+
+      # A marca de base do agente criado fora do ramo: a mesma de quem nasce numa conta sem segmento ("nasceu sem base").
+      MARCA_FORA_DO_RAMO = { 'segmento' => nil, 'versao' => nil, 'texto' => nil }.freeze
+
+      # A leitura do modelo (#3547) vale da fala em que veio até o fim da criação: o state guarda, e o turno da leitura
+      # já conta. Só na criação; o ajuste não muda a base (ela troca só pelo botão da F3).
+      def fora_do_ramo?
+        criacao? && (@fora_do_ramo_no_turno == true || @thread.state.to_h['fora_do_ramo'] == true)
+      end
+
+      # O que o agente criado fora do ramo grava no config: a marca sem texto, e a marca que esconde a linha da base de
+      # seguros da página dele (BaseDeSeguros.elegivel?). Só quando a conta grava marca (Fase 2 e segmento legível).
+      def config_fora_do_ramo
+        return {} unless fora_do_ramo? && Autonomia::Agents::PromptParts::SegmentoDoAgente.marca(@thread.account)
+
+        { 'base' => MARCA_FORA_DO_RAMO.dup, 'fora_do_ramo' => true }
+      end
 
       # V2.1 — BASE DE CONHECIMENTO desligada na criação (persistente, todos os turnos): o dono declarou
       # que o agente NÃO terá base. NÃO peça documentos/FAQs/materiais em momento algum; conduza a
@@ -1095,6 +1126,8 @@ module Autonomia
         @user_asked_to_close = parsed['user_asked_to_close'] == true || @lean_asked_to_close == true
         # #1428 — ajuste do piloto: pergunta não é pedido, só o que foi pedido é gravado, e um segundo modelo confere.
         return ajustar_pela_lista(token, parsed) if ajuste_da_fase2?
+
+        @fora_do_ramo_no_turno = parsed['fora_do_ramo'] == true
 
         # GATE (P0) + CONSTRUTOR (P1) — fechamento determinístico (defesa em profundidade): o modelo
         # PODE devolver needs_more_info=true mesmo quando deveria fechar (loop teimoso T01/T06/T08, em
@@ -1319,6 +1352,7 @@ module Autonomia
         estado = self.class.state_for(parsed)
         return estado unless criacao?
 
+        estado.merge!('fora_do_ramo' => true) if fora_do_ramo?
         estado.merge('canal_pedido' => self.class.canal_pedido_for(parsed['canal_pedido']),
                      'opcoes_de_resposta' => opcoes_da_criacao(parsed)).merge(prontas_do_turno(parsed))
       end
@@ -1378,7 +1412,7 @@ module Autonomia
         # criação: a conversa de um ajuste não fala de canal e apagaria o pedido (o merge do config preserva o que já existe).
         if criacao?
           attrs[:config]['canal_pedido'] = self.class.canal_pedido_for(parsed['canal_pedido'])
-          attrs[:config].merge!(prontas_do_turno(parsed))
+          attrs[:config].merge!(prontas_do_turno(parsed)).merge!(config_fora_do_ramo)
           # #2881: com modelo pronto, o tipo é o do modelo e o agente guarda a marca dele (as listas do dono).
           attrs = com_modelo_pronto(attrs)
         end
@@ -1416,7 +1450,7 @@ module Autonomia
         papel = @thread.state.to_h['papel']
         base = { 'with_knowledge' => with_knowledge?, 'papel' => (papel if papel == Autonomia::Agents::BuildThread::PAPEL_AJUDANTE),
                  'base' => Autonomia::Agents::PromptParts::SegmentoDoAgente.marca(@thread.account) }.compact
-        base.merge(modelo_pronto_para_o_rascunho)
+        base.merge(config_fora_do_ramo).merge(modelo_pronto_para_o_rascunho)
       end
 
       # Garante o Agent vinculado à thread (modo guided). Cria um rascunho mínimo na PRIMEIRA geração
