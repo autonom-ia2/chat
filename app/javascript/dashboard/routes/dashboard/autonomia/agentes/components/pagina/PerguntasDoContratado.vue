@@ -16,8 +16,8 @@ import { erroDoContratado } from '../../utils/contratado';
 // corretora liga ou desliga as outras; não há "Suas perguntas".
 // A lista vem no próprio agente (`contratado.perguntas`, o contrato do catálogo: { id, texto, bloco, fixa, tirada });
 // sem ela (modelo sem catálogo), o bloco não aparece. Cada toque grava na hora (como na página do agente pronto por
-// ramo, RamoNaPagina): sai a lista dos ids ligados, com os três nomes como estão (o servidor confere os três juntos),
-// e a página relê o agente (`atualizado`). Vale na mensagem seguinte do cliente.
+// ramo, RamoNaPagina): sai só a lista dos ids ligados (sem os nomes, o servidor mantém os guardados e não desfaz uma
+// troca de nome feita em outra aba), e a página relê o agente (`atualizado`). Vale na mensagem seguinte do cliente.
 // `podeMudar` falso (quem só vê): a gaveta abre só para ler.
 const props = defineProps({
   agente: { type: Object, required: true },
@@ -49,9 +49,6 @@ const aberta = ref(false);
 const { gravando, mudar } = useMudancaDasListas({
   gravar: async ({ perguntas: lista }) => {
     await ContratadosAPI.salvarDados(props.agente.id, {
-      nomeAgente: dados.value.nome_agente || '',
-      nomeCorretora: dados.value.nome_corretora || '',
-      sobreCorretora: dados.value.sobre_corretora || '',
       perguntas: idsLigados(lista),
     });
     itens.value = lista;

@@ -3,7 +3,7 @@ import { withFullI18n } from 'test-i18n';
 import PerguntasDoContratado from '../../components/pagina/PerguntasDoContratado.vue';
 
 // #3505 — "O que {nome} pergunta" na página do contratado: a lista do catálogo dele (as obrigatórias com cadeado, sem
-// "Suas perguntas"); cada toque grava os ids ligados, com os três nomes como estão. Cópia real (pt_BR).
+// "Suas perguntas"); cada toque grava só os ids ligados (o servidor mantém os nomes). Cópia real (pt_BR).
 vi.mock('dashboard/composables/store', async () => {
   const { computed } = await import('vue');
   // A gaveta abre num TeleportWithDirection, que lê a direção do texto na store.
@@ -120,16 +120,13 @@ describe('PerguntasDoContratado (#3505)', () => {
     expect(gaveta.textContent).not.toContain('Suas perguntas');
   });
 
-  it('saves the questions that are on, with the three names as they are', async () => {
+  it('saves only the questions that are on, without the names', async () => {
     const wrapper = montar();
     await abrir(wrapper);
     no('[data-pergunta="motivo"][role="switch"]').click();
     await flushPromises();
 
     expect(api.salvarDados).toHaveBeenCalledWith(9, {
-      nomeAgente: 'Bia',
-      nomeCorretora: 'Corretora Exemplo',
-      sobreCorretora: '',
       perguntas: ['motivo', 'anuais'],
     });
     expect(wrapper.emitted('atualizado')).toHaveLength(1);
@@ -165,6 +162,29 @@ describe('PerguntasDoContratado (#3505)', () => {
     ).toBe('false');
     expect(wrapper.get('[data-quantas]').text()).toBe(
       '4 perguntas antes de cotar'
+    );
+  });
+
+  it('says to tap Change again when the save fails after the drawer closed', async () => {
+    let recusar;
+    api.salvarDados.mockReturnValue(
+      new Promise((_, rejeitar) => {
+        recusar = rejeitar;
+      })
+    );
+    const wrapper = montar();
+    await abrir(wrapper);
+    no('[data-pergunta="motivo"][role="switch"]').click();
+    await flushPromises();
+    no('[data-fechar]').click();
+    await flushPromises();
+    expect(no('[role="dialog"]')).toBeNull();
+
+    recusar({ response: { status: 500 } });
+    await flushPromises();
+
+    expect(alerta).toHaveBeenCalledWith(
+      'Não deu para salvar a mudança nas perguntas de Bia. Ficou como estava. Toque em Alterar e mude de novo. Se não der, fale com o suporte da Autonom.ia.'
     );
   });
 
