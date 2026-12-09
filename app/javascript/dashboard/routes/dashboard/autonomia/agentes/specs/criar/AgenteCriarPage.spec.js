@@ -1326,6 +1326,39 @@ describe('AgenteCriarPage', () => {
       expect(base.props('semNome')).toBe(false);
       wrapper.unmount();
     });
+
+    it('does not read the agent again without a draft, nor on the turn that closes', async () => {
+      const wrapper = await montar();
+      // Turno da abertura, ainda sem rascunho (agent_id nulo).
+      store.state['autonomiaBuildThreads/getThread'] = {
+        id: 7,
+        agent_id: null,
+      };
+      store.state['autonomiaBuildThreads/getStatus'] = 'processing';
+      await flushPromises();
+      store.dispatch.mockClear();
+      store.state['autonomiaBuildThreads/getStatus'] = 'open';
+      await flushPromises();
+      expect(store.dispatch).not.toHaveBeenCalledWith(
+        'autonomiaAgents/show',
+        expect.anything()
+      );
+
+      // Turno que fecha: a fase já é `reviewing` quando o "pensando" acaba. Só a leitura do fechamento (a da
+      // conversa) acontece; a página não soma uma segunda.
+      rascunho('Novo agente');
+      store.state['autonomiaBuildThreads/getStatus'] = 'processing';
+      await flushPromises();
+      store.dispatch.mockClear();
+      store.state['autonomiaBuildThreads/getPhase'] = 'reviewing';
+      store.state['autonomiaBuildThreads/getStatus'] = 'ready';
+      await flushPromises();
+      const leituras = store.dispatch.mock.calls.filter(
+        ([acao]) => acao === 'autonomiaAgents/show'
+      );
+      expect(leituras).toEqual([['autonomiaAgents/show', 90]]);
+      wrapper.unmount();
+    });
   });
 
   // #1503 — "Base de conhecimento de {nome}" só no Conte, a mesma lista do clipe da conversa.

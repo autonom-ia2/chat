@@ -492,13 +492,18 @@ watch(
   () => teste.marcarAtualizado()
 );
 
-// Tela nova leva o foco ao título, para teclado e leitor de tela acompanharem: Pronto sempre; no
-// celular, cada etapa (é outra tela). No computador, Conte e Confira são a mesma tela e o foco fica
-// onde a pessoa estava (no campo); Comece é a folha, que cuida do próprio foco.
 // #3547: o Construtor grava no rascunho o nome que o dono deu assim que o ouve. Ao fim de cada turno da
-// entrevista, relê o agente (a lista da loja) para a tela mostrar esse nome antes do fechamento.
+// entrevista, relê o agente (a lista da loja) para a tela mostrar esse nome antes do fechamento. O turno que fecha
+// fica de fora: o status chega `ready` antes de a fase virar `reviewing`, e o fechamento já relê o agente.
+const faseDaConversa = useMapGetter('autonomiaBuildThreads/getPhase');
 watch(conversa.pensando, (agora, antes) => {
-  if (agora || !antes || conversa.fechada.value || !conversa.agenteId.value) {
+  if (
+    agora ||
+    !antes ||
+    conversa.fechada.value ||
+    faseDaConversa.value === 'reviewing' ||
+    !conversa.agenteId.value
+  ) {
     return;
   }
   store
@@ -506,6 +511,9 @@ watch(conversa.pensando, (agora, antes) => {
     .catch(() => null);
 });
 
+// Tela nova leva o foco ao título, para teclado e leitor de tela acompanharem: Pronto sempre; no
+// celular, cada etapa (é outra tela). No computador, Conte e Confira são a mesma tela e o foco fica
+// onde a pessoa estava (no campo); Comece é a folha, que cuida do próprio foco.
 watch(etapa, async nova => {
   await nextTick();
   if (nova === ETAPA.PRONTO) {

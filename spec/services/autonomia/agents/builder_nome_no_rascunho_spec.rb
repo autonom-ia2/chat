@@ -4,8 +4,11 @@ require 'rails_helper'
 # quem reabre a conversa veem o nome antes do fechamento). Um turno sem nome nunca apaga o que já está lá, e agente já
 # fechado não é tocado por aqui.
 RSpec.describe Autonomia::Agents::Builder do
+  include ModelosDeRamoHelper
+
   let(:account) { create(:account) }
   let(:thread) { Autonomia::Agents::BuildThread.create!(account: account) }
+  let(:opcoes_de_inicio) { { type: 'support', with_knowledge: false } }
   let(:fake_client) { instance_double(Crm::Ai::ResponsesClient) }
   let(:respostas) { { nome_enxuta: 'Clara', nome_completa: 'Clara', fechar: false } }
   # Métodos, não `let`: cada chamada ao modelo lê as respostas do turno (o teste as muda entre turnos).
@@ -32,7 +35,7 @@ RSpec.describe Autonomia::Agents::Builder do
       lean = kwargs[:input].last[:content].first[:text] == described_class::LEAN_TURN_NOTE
       { text: (lean ? lean_payload : full_payload).to_json, usage: { 'output_tokens' => 100 }, tools_used: [] }
     end
-    thread.persist_start_options!(type: 'support', with_knowledge: false)
+    thread.persist_start_options!(**opcoes_de_inicio)
     thread.append_message!('user', 'Quero um agente para a minha loja. Pode chamar de Clara.')
     thread.save!
   end
@@ -82,6 +85,31 @@ RSpec.describe Autonomia::Agents::Builder do
     it 'does not rename it from an interview turn' do
       respostas.merge!(nome_enxuta: 'Outro', nome_completa: 'Outro')
       expect(run_turn('Muda o horário.').agent.name).to eq('Duda')
+    end
+
+    # O ajuste fora do piloto que fecha sem name mantém o nome atual, e não o padrão do tipo.
+    it 'keeps the current name when an adjustment outside the pilot closes without one' do
+      expect(Autonomia::Agents::Fase2.ligada?(account)).to be(false)
+      respostas.merge!(nome_enxuta: '', nome_completa: '', fechar: true)
+      expect(run_turn('Muda o horário e pode fechar.').agent.name).to eq('Duda')
+    end
+  end
+
+  # Modelo pronto do ramo (#2881): sem nome dado na entrevista, o fechamento usa o nome padrão do modelo, não o provisório.
+  context 'when the conversation comes from a ready-made model' do
+    let(:thread) { conversa_com_modelo(account) }
+    let(:opcoes_de_inicio) { { type: 'custom', with_knowledge: false, modelo: 'seguro_garantia' } }
+
+    around { |example| com_pacotes_ligados { example.run } }
+
+    before { liberar_modelos(account) }
+
+    it 'closes with the default name of the model when no name was given' do
+      respostas[:nome_enxuta] = ''
+      expect(run_turn.agent.name).to eq(described_class::NOME_PROVISORIO)
+
+      respostas.merge!(nome_completa: '', fechar: true)
+      expect(run_turn('Pode criar.').agent.name).to eq(modelo_de_ramo('seguro_garantia').nome_padrao)
     end
   end
 

@@ -289,7 +289,7 @@ module Autonomia
         - needs_more_info=true SÓ se faltar info ESSENCIAL E o usuário NÃO mandou fechar. UMA pergunta objetiva em
           next_question; demais campos com o melhor rascunho atual.
         - COLETA ENXUTA: quando o input terminar com o aviso COLETA ENXUTA da plataforma, você só DECIDE e PERGUNTA:
-          needs_more_info, next_question, user_asked_to_close, `name` (só se o usuário já disse) e `agent_type`. NÃO
+          needs_more_info, next_question, user_asked_to_close, `name` (só o que o usuário disse ou aceitou) e `agent_type`. NÃO
           redija instrução, andaime nem cartão: esses campos vão vazios, como o aviso diz. Se for hora de fechar, devolva
           needs_more_info=false e next_question vazio: a plataforma pede a configuração completa em seguida, sem o
           aviso. As regras de fechar abaixo valem para as duas chamadas. O modo enxuto SÓ vale quando o aviso vier como
@@ -1432,6 +1432,10 @@ module Autonomia
       # #3547: o nome que o dono disse ou aceitou vai para o rascunho no turno em que o Construtor o ouve, para a tela,
       # a lista e quem reabre a conversa o verem antes do fechamento. Só em criação (rascunho sem instrução); um turno
       # sem nome nunca apaga o que já está lá. Chamado só depois do mark_ready! vencer (token ainda ativo).
+      # Riscos aceitos (revisão do #3548): (1) entre o mark_ready! e este update! a tela pode reler o agente com o nome
+      # antigo; o nome aparece na releitura seguinte. (2) Se outra validação do agente reprovar o update!, o SubmitJob
+      # tenta marcar falha, mas a thread já está `ready` (o guarded_update não a toca): o turno fica e só o nome se
+      # perde, até o fechamento gravar o name de novo. Sem rescue aqui de propósito.
       def guardar_nome_no_rascunho!(parsed)
         agent = @thread.agent
         nome = self.class.truncate_field(parsed['name'].to_s.strip, :name)
