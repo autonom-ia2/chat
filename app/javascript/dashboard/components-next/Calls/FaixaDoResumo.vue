@@ -19,6 +19,9 @@ const props = defineProps({
   estado: { type: String, required: true },
 });
 
+// A raiz é `contents` (some sem v-if na raiz): a margem que a página passa vai para a faixa.
+defineOptions({ inheritAttrs: false });
+
 const VOLTAR = 'ligacoes';
 
 const { t } = useI18n();
@@ -62,11 +65,15 @@ const irParaAChave = () => {
   <div class="contents">
     <div
       v-if="textos"
+      v-bind="$attrs"
       class="flex flex-wrap items-center gap-3 p-4 mt-4 rounded-xl bg-n-alpha-1 outline outline-1 outline-n-weak"
       role="status"
       data-faixa-do-resumo
     >
-      <Icon :icon="textos.icone" class="size-5 shrink-0 text-n-teal-11" />
+      <Icon
+        :icon="resolveAChave ? textos.icone : 'i-lucide-key-round'"
+        class="size-5 shrink-0 text-n-teal-11"
+      />
       <div class="flex-1 min-w-[220px]">
         <p class="m-0 text-body-main font-medium text-n-slate-12">
           {{ titulo }}

@@ -268,7 +268,7 @@ onBeforeMount(contextMenuActions.close);
           class="[&>svg]:size-4"
         />
         <div
-          v-if="inboxIcon"
+          v-if="inboxIcon && !daIaDaConta"
           v-tooltip.left="inbox?.name"
           class="flex items-center justify-center flex-shrink-0 rounded-full bg-n-alpha-2 size-4"
         >

@@ -238,7 +238,7 @@ const corDeQuemFalou = fala =>
           </template>
           <button
             type="button"
-            class="inline min-h-11 -my-3 px-0 bg-transparent text-[14px] font-medium"
+            class="inline-flex items-center min-h-11 -my-3 ms-1 px-0 bg-transparent text-[14px] font-medium"
             :class="VERDE"
             :disabled="pedindo"
             data-tentar-de-novo

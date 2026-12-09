@@ -29,6 +29,25 @@ describe('abrirAvisoDaIaDaConta', () => {
     });
   });
 
+  it('sem crédito abre a cobrança da OpenAI, não a troca da chave', async () => {
+    const store = { dispatch: vi.fn().mockResolvedValue() };
+    const router = { push: vi.fn() };
+    const abrir = vi.spyOn(window, 'open').mockImplementation(() => null);
+
+    await abrirAvisoDaIaDaConta(
+      { ...aviso, meta: { estado: 'sem_credito' } },
+      { store, router, meta }
+    );
+
+    expect(abrir).toHaveBeenCalledWith(
+      expect.stringContaining('openai.com'),
+      '_blank',
+      'noopener'
+    );
+    expect(router.push).not.toHaveBeenCalled();
+    abrir.mockRestore();
+  });
+
   it('abre a página mesmo quando marcar como lido falha', async () => {
     const store = { dispatch: vi.fn().mockRejectedValue(new Error('rede')) };
     const router = { push: vi.fn() };
