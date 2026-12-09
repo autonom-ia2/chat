@@ -133,6 +133,7 @@
       "MOTIVO_AO_LADO": "· {motivo}",
       "DETALHE": {
         "CHAMANDO": "Chamando…",
+        "EM_ANDAMENTO": "Em ligação agora",
         "ENCERRADA": "Ligação encerrada",
         "OCUPADO": "O cliente estava em outra ligação",
         "RECUSADA": "O cliente recusou",

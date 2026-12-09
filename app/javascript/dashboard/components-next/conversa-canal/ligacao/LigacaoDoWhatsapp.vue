@@ -88,6 +88,8 @@ const detalhe = computed(() => {
     if (resumo.value.resultado === 'ringing')
       return t('LIGACAO_NO_PAINEL.CONVERSA.DETALHE.CHAMANDO');
     if (resumo.value.motivo) return t(MOTIVOS[resumo.value.motivo]);
+    if (resumo.value.resultado === 'accepted' && !resumo.value.encerrada)
+      return t('LIGACAO_NO_PAINEL.CONVERSA.DETALHE.EM_ANDAMENTO');
     if (caiu.value && duracao)
       return t('LIGACAO_NO_PAINEL.CONVERSA.CAIU_DEPOIS', { duracao });
     return duracao || t('LIGACAO_NO_PAINEL.CONVERSA.DETALHE.ENCERRADA');

@@ -85,13 +85,28 @@ describe('LigacaoDoWhatsapp: o cartão da ligação feita (#3571)', () => {
     }
   );
 
-  it('atendida mostra a duração; a que caiu, "Caiu depois de…"', () => {
-    expect(detalhe({ ...FEITA, outcome: 'accepted', duracao: 192 })).toBe(
-      '3 min 12 s'
+  it('atendida e ainda falando: "Em ligação agora", nunca "encerrada"', () => {
+    expect(detalhe({ ...FEITA, outcome: 'accepted' })).toBe(
+      DETALHE.EM_ANDAMENTO
     );
+  });
+
+  it('encerrada mostra a duração; a que caiu, "Caiu depois de…"', () => {
     expect(
-      detalhe({ ...FEITA, outcome: 'accepted', duracao: 65, caiu: true })
+      detalhe({ ...FEITA, outcome: 'accepted', ended: true, duracao: 192 })
+    ).toBe('3 min 12 s');
+    expect(
+      detalhe({
+        ...FEITA,
+        outcome: 'accepted',
+        ended: true,
+        duracao: 65,
+        caiu: true,
+      })
     ).toBe('Caiu depois de 1 min 05 s');
+    expect(detalhe({ ...FEITA, outcome: 'accepted', ended: true })).toBe(
+      DETALHE.ENCERRADA
+    );
   });
 
   it('sem motivo nem duração, a linha de baixo nunca fica vazia', () => {

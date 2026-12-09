@@ -67,8 +67,9 @@ const FEITAS = {
   chamando: { outcome: 'ringing' },
   'não atendeu': { outcome: 'missed', motivo: 'nao_atendeu' },
   recusada: { outcome: 'rejected', motivo: 'recusada' },
-  atendida: { outcome: 'accepted', duracao: 95 },
-  caiu: { outcome: 'accepted', duracao: 40, caiu: true },
+  'em ligação': { outcome: 'accepted' },
+  atendida: { outcome: 'accepted', ended: true, duracao: 95 },
+  caiu: { outcome: 'accepted', ended: true, duracao: 40, caiu: true },
 };
 
 describe('Message: lado da ligação do WAHA (#3571)', () => {
