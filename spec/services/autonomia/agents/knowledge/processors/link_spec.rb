@@ -100,10 +100,24 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Link do
       expect(processor.extract).to eq('Preço do plano básico')
     end
 
-    it 'treats an unknown announced charset as not announced' do
-      stub_page('<p>Preço do plano básico</p>', charset: 'x-desconhecido')
+    it 'treats an unknown or binary announced charset as not announced', :aggregate_failures do
+      %w[x-desconhecido binary ascii-8bit].each do |charset|
+        stub_page('<p>Preço do plano básico</p>', charset: charset)
+        expect(described_class.new(source).extract).to eq('Preço do plano básico')
+      end
+    end
 
-      expect(processor.extract).to eq('Preço do plano básico')
+    # Os bytes C2 A3 são UTF-8 válido ("£") e também Shift_JIS ("ﾂ｣"): a declaração da página vale mais que o palpite.
+    it "prefers the page's meta charset over guessing UTF-8 from the bytes" do
+      stub_page("<html><head><meta charset=\"shift_jis\"></head><body><p>\xC2\xA3</p></body></html>".b)
+
+      expect(processor.extract).to eq('ﾂ｣')
+    end
+
+    it 'reads ISO-8859-1 as the web does, keeping the euro sign and curly quotes' do
+      stub_page("<p>\x80 50 \x93por m\xEAs\x94</p>".b, charset: 'iso-8859-1')
+
+      expect(processor.extract).to eq('€ 50 “por mês”')
     end
   end
 end

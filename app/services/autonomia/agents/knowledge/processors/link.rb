@@ -29,6 +29,7 @@ module Autonomia
           # Quebra de linha, tab e espaço não separável (U+00A0) do código-fonte valem um espaço comum (fora de <pre>).
           SOURCE_WHITESPACE = "\r\n\t\u00A0".freeze
           HTML_TYPES = %w[text/html application/xhtml+xml].freeze
+          OCIDENTAIS = [Encoding::ISO_8859_1, Encoding::US_ASCII].freeze
 
           # #3541 — `arquivos: false` lê só página, como antes: a ferramenta do Guia (GuiaPagina) lê no meio do atendimento, onde
           # baixar 25 MB e passar OCR num PDF escaneado não cabem no turno.
@@ -116,23 +117,28 @@ module Autonomia
           end
 
           # #3541 — o corpo chega em bytes (o tempfile do SafeFetch é binário, e o Marcel, ao olhar o tipo, também o deixa
-          # assim). Vale o charset que o servidor anunciou no Content-Type, como no navegador; sem ele, UTF-8 quando os bytes
-          # são UTF-8 válido; senão nil, e o Nokogiri lê o <meta charset> da própria página. Charset desconhecido conta como
-          # não anunciado.
+          # assim). Como no navegador: vale o charset que o servidor anunciou; sem ele, o <meta charset> da página (o mesmo
+          # detector que o Nokogiri usa); sem nenhum, UTF-8 quando os bytes são UTF-8 válido. Sem nada, nil: o Nokogiri decide,
+          # como antes.
           def codificacao(body, charset)
-            anunciado = codificacao_anunciada(charset)
-            return anunciado.name if anunciado
-
-            Encoding::UTF_8.name if body.dup.force_encoding(Encoding::UTF_8).valid_encoding?
+            (declarada(charset) || declarada(Nokogiri::HTML4::EncodingReader.detect_encoding(body)) || utf8(body))&.name
           end
 
-          def codificacao_anunciada(charset)
-            return if charset.blank?
+          # Nome desconhecido, binário ou só marcador (UTF-16 sem ordem) conta como não declarado; ISO-8859-1 e US-ASCII são
+          # lidos como Windows-1252, como a web faz (o € e as aspas curvas do Windows não viram caractere de controle).
+          def declarada(rotulo)
+            return if rotulo.blank?
 
-            encoding = Encoding.find(charset)
-            encoding unless encoding.dummy?
+            encoding = Encoding.find(rotulo.to_s.strip)
+            return if encoding.dummy? || encoding == Encoding::BINARY
+
+            OCIDENTAIS.include?(encoding) ? Encoding::Windows_1252 : encoding
           rescue ArgumentError
             nil
+          end
+
+          def utf8(body)
+            Encoding::UTF_8 if body.dup.force_encoding(Encoding::UTF_8).valid_encoding?
           end
 
           # <br> vira quebra de linha, as células de uma linha de tabela ficam separadas por " | " e cada bloco ganha uma
