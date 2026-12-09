@@ -197,7 +197,7 @@ const corDeQuemFalou = fala =>
           :class="TEXTO"
         >
           <li v-for="ponto in pontos" :key="ponto.rotulo">
-            <b class="font-medium">{{ ponto.rotulo }}</b>
+            <b class="font-medium me-1">{{ ponto.rotulo }}</b>
             <span>{{ ponto.texto }}</span>
           </li>
         </ul>
@@ -330,7 +330,7 @@ const corDeQuemFalou = fala =>
               }}
             </button>
             <span class="min-w-0 py-0.5">
-              <b class="font-medium" :class="corDeQuemFalou(fala)">{{
+              <b class="font-medium me-1" :class="corDeQuemFalou(fala)">{{
                 quemFalou(fala)
               }}</b>
               <span class="text-[#3B3B3B] dark:text-[#D1D1D1]">{{
