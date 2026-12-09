@@ -43,10 +43,22 @@ describe Waha::Ligacoes::Gravacao do
     anexo = linha.reload.attachments.sole
     expect(anexo).to have_attributes(file_type: 'audio')
     expect(anexo.meta).to include('gravacao_da_ligacao' => true)
-    expect(anexo.file.blob).to have_attributes(content_type: 'audio/ogg', checksum: Digest::MD5.base64digest(audio))
+    expect(anexo.file.blob).to have_attributes(content_type: 'audio/mpeg')
     expect(gravacao).to include('estado' => 'pronta', 'sha256' => sha, 'atrasada' => false)
     expect(motor).to have_received(:confirmar_gravacao).with('C1', sha)
     expect(call.reload.recording_url).to be_present
+  end
+
+  it 'guarda em MP3 estéreo, o arquivo que abre em qualquer aparelho; o sha256 confirmado é o do arquivo do motor' do
+    processar
+
+    arquivo = linha.reload.attachments.sole.file
+    expect(arquivo.filename.to_s).to end_with('.mp3')
+    expect(arquivo.download.first(3)).to eq('ID3')
+    canais = arquivo.open { |mp3| Open3.capture3('ffprobe', '-v', 'error', '-show_entries', 'stream=channels', '-of', 'csv=p=0', mp3.path).first }
+    expect(canais.strip).to eq('2')
+    expect(arquivo.blob.checksum).not_to eq(Digest::MD5.base64digest(audio))
+    expect(motor).to have_received(:confirmar_gravacao).with('C1', sha)
   end
 
   it 'a parcial diz até onde gravou' do
@@ -145,6 +157,58 @@ describe Waha::Ligacoes::Gravacao do
 
     expect(linha.reload.attachments.count).to eq(1)
     expect(gravacao).to include('estado' => 'pronta')
+  end
+
+  # #3565: o arquivo sobe antes do anexo existir, e nada se confirma ao motor sem ele no armazenamento.
+  def no_armazenamento?(anexo)
+    anexo.file.blob.service.exist?(anexo.file.blob.key)
+  end
+
+  it 'o callback do anexo que levanta erro não perde o arquivo; a repetição confirma sem criar outro áudio' do
+    allow_any_instance_of(Attachment).to receive(:broadcast_message_update_for_audio).and_raise('callback quebrado') # rubocop:disable RSpec/AnyInstance
+
+    expect { processar }.to raise_error(RuntimeError, 'callback quebrado')
+    expect(no_armazenamento?(linha.reload.attachments.sole)).to be(true)
+    expect(motor).not_to have_received(:confirmar_gravacao)
+
+    allow_any_instance_of(Attachment).to receive(:broadcast_message_update_for_audio).and_call_original # rubocop:disable RSpec/AnyInstance
+    processar
+
+    expect(linha.reload.attachments.count).to eq(1)
+    expect(gravacao).to include('estado' => 'pronta', 'sha256' => sha)
+    expect(motor).to have_received(:confirmar_gravacao).with('C1', sha).once
+  end
+
+  it 'a gravação pronta cujo arquivo não está no armazenamento: o lembrete baixa de novo e sobe antes de confirmar' do
+    processar
+    blob = linha.reload.attachments.sole.file.blob
+    blob.service.delete(blob.key)
+    allow(motor).to receive(:confirmar_gravacao) { expect(no_armazenamento?(linha.reload.attachments.sole)).to be(true) }
+
+    processar
+
+    expect(motor).to have_received(:gravacao).twice
+    expect(motor).to have_received(:confirmar_gravacao).with('C1', sha).twice
+    expect(linha.reload.attachments.sole.file.blob.content_type).to eq('audio/mpeg')
+    expect(gravacao).to include('estado' => 'pronta')
+  end
+
+  it 'a conversão para MP3 que falhou: nada guardado, nada confirmado, o job tenta de novo' do
+    allow(Open3).to receive(:capture3).and_return(['', 'erro do ffmpeg', instance_double(Process::Status, success?: false)])
+
+    expect { processar }.to raise_error(described_class::ConversaoFalhou)
+
+    expect(linha.reload.attachments).to be_empty
+    expect(described_class.estado(call.reload)).to be_nil
+    expect(motor).not_to have_received(:confirmar_gravacao)
+  end
+
+  it 'marca quando guardou (o resumo que nunca começou não fica prometido para sempre)' do
+    freeze_time do
+      processar
+
+      expect(gravacao).to include('guardada_em' => Time.current.to_i)
+    end
   end
 
   describe '.marcar!' do

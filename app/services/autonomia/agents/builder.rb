@@ -96,7 +96,8 @@ module Autonomia
 
       # #2489 — material "em análise" ou "a caminho" já foi recebido: o Construtor diz que está lendo, nunca que não chegou.
       MATERIAL_SENDO_LIDO = 'Material "em análise" ou "a caminho" JÁ FOI RECEBIDO e está sendo lido. Se o usuário perguntar ' \
-                            'por ele, diga que recebeu e está lendo (e que retoma quando terminar); NUNCA diga que o material ' \
+                            'por ele, diga que recebeu e está lendo, e que quando aparecer "Pronto" no material basta mandar qualquer mensagem ' \
+                            'para seguir (a conversa não segue sozinha); NUNCA diga que o material ' \
                             'não chegou, não apareceu ou não foi recebido.'.freeze
       SEM_MATERIAL_PERGUNTE_UMA_VEZ = 'NÃO há material de conhecimento. ANTES de fechar, pergunte UMA vez se pode criar o agente ' \
                                       'SEM base de conhecimento (ela encaminha para um humano quando faltar informação) e só ' \
@@ -164,7 +165,10 @@ module Autonomia
             quando passar a humano, o que NUNCA fazer. Com o suficiente, FECHE.
         5.2 NOME: pergunte como chamar o agente, NUNCA invente. Se após 2 tentativas não vier nome, sugira um padrão pelo
             tipo ("posso chamar de Assistente de Suporte?") e siga: não trave o fechamento por causa do nome.
-        5.3 MATERIAIS: se houver material, avise que há uma etapa de revisão antes de fechar. MAS se o usuário mandar fechar
+        5.3 MATERIAIS: fale de um material SÓ pelo que o STATUS DOS MATERIAIS diz. "em análise" = ainda está lendo: diga
+            isso e que, quando aparecer "Pronto" no material, basta mandar qualquer mensagem para seguir (não prometa seguir
+            sozinho); nunca adiante resultado ("precisa de revisão", "não deu") antes do veredito.
+            Material com problema: diga em 1 frase o que aconteceu e o passo, nas palavras do STATUS. MAS se o usuário mandar fechar
             com material ainda pendente, feche com o que está aceito e avise em 1 frase: "vou fechar sem o material [X] que
             ficou pendente, você revisa e reenvia depois."
         5.4 SEM MATERIAL: se NÃO houver material de conhecimento, ANTES de fechar confirme UMA vez com o usuário
@@ -1133,8 +1137,18 @@ module Autonomia
         return unless @materials_gate_decision.nil? ? materials_gate_holds? : @materials_gate_decision
 
         parsed['needs_more_info'] = true
-        parsed['next_question'] = parsed['next_question'].to_s.presence ||
-                                  'Antes de fechar, vamos revisar seus materiais para eu ajustar o agente ao que ele sabe.'
+        parsed['next_question'] = parsed['next_question'].to_s.presence || pergunta_do_portao
+      end
+
+      # #3532 — com material ainda sendo lido, o portão diz isso; "revisar" antes do veredito soava como problema.
+      def pergunta_do_portao
+        agent = @thread.agent
+        knowledge = agent ? agent.sources.da_agente.knowledge_sources.to_a : []
+        if leitura_em_andamento?(knowledge, materiais_a_caminho(knowledge))
+          'Ainda estou lendo seus materiais. Quando aparecer "Pronto" neles, me mande qualquer mensagem que eu sigo.'
+        else
+          'Antes de fechar, vamos revisar seus materiais para eu ajustar o agente ao que ele sabe.'
+        end
       end
 
       # O portão de materiais seguraria um fechamento neste turno? Uma fonte só da regra, lida pelo apply e,
@@ -1553,10 +1567,18 @@ module Autonomia
         a_caminho.any? || knowledge.any? { |s| em_analise?(s) }
       end
 
-      # O ramo "em análise" de material_state_label: chegou e ainda não tem veredito nem falha.
+      # O ramo "em análise" de material_state_label: chegou e ainda não tem veredito nem falha. #3532: o begin_ingestion! grava
+      # 'needs_review' já no começo da leitura; sem a data da revisão, é material sendo lido (o mesmo sinal da tela,
+      # aguardandoRevisao), não "confiança baixa".
       def em_analise?(source)
-        !foto_da_criacao_fora?(source) && source.status != 'failed' &&
-          %w[accepted needs_resend needs_review].exclude?(source.review_status)
+        return false if foto_da_criacao_fora?(source) || source.status == 'failed'
+        return true if source.pending?
+        # Parado além do teto da releitura (o job se perdeu) não está mais "em análise": o portão não espera para sempre.
+        return source.lendo_agora? if source.processing?
+
+        # Sem parecer e parado além do teto (o worker caiu entre a leitura e a revisão): não é mais "em análise".
+        sem_parecer = source.review_status.nil? || (source.review_status == 'needs_review' && source.reviewed_at.nil?)
+        sem_parecer && source.updated_at > Autonomia::Agents::Source::TETO_DA_RELEITURA.ago
       end
 
       def pergunta_sem_base?(knowledge, a_caminho)
@@ -1567,16 +1589,31 @@ module Autonomia
       # Rótulo curto e humano do estado de um material de conhecimento, para o Construtor citar o que
       # recebeu ("- tabela.pdf: pronto"). failed = falha técnica de leitura; review_status = veredito da
       # Revisora. Espelha os estados que o MaterialCard mostra no painel.
+      # #3532 — o problema vem do motivo estável (Material::Motivo), nas palavras de PARA_O_CONSTRUTOR: a conversa diz o
+      # mesmo que a linha do material na tela.
       def material_state_label(source)
         return 'foto já vista na conversa; fica fora da base até o dono resolver' if foto_da_criacao_fora?(source)
-        return 'falha ao ler, aguardando reenvio' if source.status == 'failed'
+        return 'em análise' if em_analise?(source)
 
-        case source.review_status
-        when 'accepted' then 'pronto'
-        when 'needs_resend' then 'precisa revisar/reenviar'
-        when 'needs_review' then 'confiança baixa'
-        else 'em análise'
-        end
+        return 'deu um problema do nosso lado agora; tento de novo sozinho daqui a pouco, não peça nada ao usuário' if source.nova_leitura_em
+
+        return 'a leitura travou do nosso lado; peça que tire o material e mande de novo' if source.processing?
+
+        motivo = Autonomia::Agents::Material::Motivo.de(source)
+        return "não consegui ler: #{Autonomia::Agents::Material::Motivo::PARA_O_CONSTRUTOR[motivo]}" if source.status == 'failed'
+        # Sem parecer nenhum e fora da leitura: material de antes da Revisora, que o agente usa (o Retriever só tira needs_review).
+        return pronto_label(source) if source.review_status.in?([nil, 'accepted'])
+
+        "pendente: #{Autonomia::Agents::Material::Motivo::PARA_O_CONSTRUTOR[motivo]}"
+      end
+
+      def pronto_label(source)
+        faltou = Array(source.metadata.to_h[Autonomia::Agents::Source::FALTOU])
+                 .filter_map { |item| Autonomia::Agents::Material::Motivo::FALTOU_PARA_O_CONSTRUTOR[item] }
+        return 'pronto' if faltou.empty? || source.review_label != 'fraca'
+
+        "pronto, mas fala pouco de #{faltou.to_sentence(words_connector: ', ', two_words_connector: ' e ', last_word_connector: ' e ')}; " \
+          'se o agente precisar saber, peça que o usuário conte na conversa'
       end
 
       # MODO AJUSTE (§6.2): quando o agente já tem instrução, injeta a CONFIG e a INSTRUÇÃO ATUAIS como
