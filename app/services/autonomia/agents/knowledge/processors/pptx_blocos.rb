@@ -39,7 +39,8 @@ module Autonomia::Agents::Knowledge::Processors::PptxBlocos
     lista = ler_parte(zip.find_entry(APRESENTACAO))&.xpath('//p:sldIdLst/p:sldId/@r:id', NS_BLOCOS)
     # O mesmo slide listado mais de uma vez entra uma vez só: a lista vem do arquivo e não pode multiplicar a leitura.
     nomes = lista.to_a.filter_map { |id| alvos[id.value]&.then { |alvo| caminho_no_zip('ppt', alvo) } }.uniq.first(slides.size)
-    ordenados = nomes.filter_map { |nome| slides.find { |entrada| entrada.name == nome } }
+    por_nome = slides.index_by(&:name)
+    ordenados = nomes.filter_map { |nome| por_nome[nome] }
     ordenados.any? ? ordenados : slides
   end
 

@@ -235,6 +235,14 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Docx do
       end
     end
 
+    context 'with heading levels beyond what Word has' do
+      let(:corpo) { para('Fundo', estilo: 'Heading3000') + para('Texto.') }
+
+      it 'keeps the title at the deepest level' do
+        expect(blocos.first).to eq({ tipo: :titulo, nivel: 9, texto: 'Fundo' })
+      end
+    end
+
     context 'with a column title longer than the limit' do
       let(:titulo) { 'T' * 121 }
       let(:corpo) { "<w:tbl>#{linha_de_cabecalho(titulo, 'Preco')}#{linha('Ouro', 'R$ 90')}</w:tbl>" }

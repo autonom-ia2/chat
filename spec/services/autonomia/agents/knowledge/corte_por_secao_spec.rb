@@ -288,4 +288,16 @@ RSpec.describe Autonomia::Agents::Knowledge::CortePorSecao do
       expect(trechos.pluck(:paginas)).to all(be_nil)
     end
   end
+
+  context 'with a budget' do
+    let(:blocos) { (1..20).flat_map { |n| [titulo("Secao #{n}", 1), paragrafo(franquia)] } }
+
+    it 'stops as soon as the pieces pass it' do
+      expect { cortar(blocos, orcamento: 1000) }.to raise_error(described_class::AcimaDoOrcamento)
+    end
+
+    it 'cuts everything when the pieces fit' do
+      expect(cortar(blocos, orcamento: 1_000_000).size).to eq(cortar(blocos).size)
+    end
+  end
 end

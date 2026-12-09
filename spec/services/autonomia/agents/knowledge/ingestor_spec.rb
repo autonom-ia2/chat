@@ -227,24 +227,38 @@ RSpec.describe Autonomia::Agents::Knowledge::Ingestor do
       end
     end
 
-    # O título da coluna se repete em cada fileira e o caminho em cada trecho: o arquivo de fora não multiplica o texto.
-    context 'with pieces more than ten times the size of the text read' do
-      let(:fileiras) { (1..40).map { |n| "#{'Coluna de titulo comprido ' * 4}: #{n}" } }
-      let(:blocos) { [{ tipo: :titulo, nivel: 1, texto: 'TABELA' }, { tipo: :tabela, texto: fileiras.join("\n"), itens: fileiras }] }
+    # O caminho se repete em cada trecho, o título da coluna em cada fileira, e a fileira de novo como trecho de item: o
+    # arquivo de fora não multiplica o texto além do orçamento. O piso é zerado para medir com material pequeno.
+    context 'with a budget for the cut by section' do
+      let(:colunas) { ['Mensalidade acomodacao apartamento (R$)', 'Mensalidade acomodacao enfermaria (R$)', 'Coparticipacao consulta (R$)'] }
+      let(:fileiras) { (1..30).map { |n| colunas.map { |coluna| "#{coluna}: #{n}0,00" }.join(' | ') } }
+      let(:blocos) { [{ tipo: :titulo, nivel: 1, texto: 'TABELA DE PRECOS' }, { tipo: :tabela, texto: fileiras.join("\n"), itens: fileiras }] }
+      let(:texto_lido) { (1..30).map { |n| (["#{n}0,00"] * 3).join(' | ') }.join("\n") }
 
       before do
+        stub_const("#{described_class}::PISO_DO_ORCAMENTO", 0)
         allow(processor).to receive(:extract) do
           source.blocos = blocos
-          'Tabela de valores de cada plano, coluna por coluna. ' * 6
+          texto_lido
         end
         allow(Rails.logger).to receive(:warn)
       end
 
-      it 'cuts the text read with the Chunker and logs the sizes', :aggregate_failures do
+      it 'keeps a price table with descriptive column titles in the cut by section' do
         run!
 
-        expect(source.reload.knowledge_entries.pluck(:metadata)).to all(satisfy { |metadata| metadata['caminho'].nil? })
-        expect(Rails.logger).to have_received(:warn).with(a_string_including('corte_por_secao_acima_do_texto'))
+        expect(source.reload.knowledge_entries.pluck(:metadata)).to all(include('caminho'))
+      end
+
+      context 'with pieces beyond the budget' do
+        let(:texto_lido) { 'Tabela de precos dos planos de saude.' }
+
+        it 'cuts the text read with the Chunker and logs the sizes', :aggregate_failures do
+          run!
+
+          expect(source.reload.knowledge_entries.pluck(:metadata)).to all(satisfy { |metadata| metadata['caminho'].nil? })
+          expect(Rails.logger).to have_received(:warn).with(a_string_including('corte_por_secao_acima_do_orcamento'))
+        end
       end
     end
 

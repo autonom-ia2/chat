@@ -36,25 +36,39 @@ class Autonomia::Agents::Knowledge::CortePorSecao
   ABRE_LISTA = ':'.freeze
 
   Secao = Struct.new(:caminho, :paragrafos, :id, :pagina, keyword_init: true)
+  # #3536 — os trechos passaram do orçamento (caracteres) de quem chamou: o corte para ali, sem montar o resto.
+  class AcimaDoOrcamento < StandardError; end
 
   include Juncao
 
-  def initialize(blocos, documento:, maximo: MAXIMO)
+  # `orcamento`: o máximo de caracteres somando todos os trechos, conferido seção a seção enquanto o corte monta; passou,
+  # AcimaDoOrcamento. Sem ele, sem teto.
+  def initialize(blocos, documento:, maximo: MAXIMO, orcamento: nil)
     @blocos = blocos
     @documento = documento
     @maximo = maximo
+    @orcamento = orcamento
   end
 
   def trechos
+    gasto = 0
     juntar_pequenas(secoes).each_with_object([]) do |secao, lista|
       da_secao = trechos_da(secao)
       inicio = lista.size
       lista.concat(da_secao)
       lista.concat(trechos_dos_itens(secao).map { |item| com_trecho_da_secao(item, da_secao, inicio) })
+      gasto = conferir_orcamento(gasto, lista.drop(inicio))
     end
   end
 
   private
+
+  def conferir_orcamento(gasto, novos)
+    gasto += novos.sum { |trecho| trecho[:text].length }
+    raise AcimaDoOrcamento, "#{gasto} caracteres, orçamento de #{@orcamento}" if @orcamento && gasto > @orcamento
+
+    gasto
+  end
 
   # As seções na ordem do documento. O texto antes do primeiro título fica sob o nome do documento.
   def secoes

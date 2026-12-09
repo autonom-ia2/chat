@@ -75,6 +75,14 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Json do
       expect(described_class.new(fonte).extract).to eq('loja Vida')
     end
 
+    context 'with keys nested deeper than the title levels' do
+      let(:dados) { (1..15).reverse_each.reduce({ 'fim' => 'sim' }) { |dentro, n| { "k#{n}" => dentro } } }
+
+      it 'keeps every title at the deepest level or above' do
+        expect(blocos.select { |bloco| bloco[:tipo] == :titulo }.pluck(:nivel).max).to eq(9)
+      end
+    end
+
     context 'with a key longer than the limit' do
       let(:chave) { 'a' * 301 }
       let(:dados) { { chave => { 'preco' => 90 } } }

@@ -7,18 +7,21 @@
 # O lugar de cada bloco (a página, o número do slide) vai junto, quando o formato tem um.
 # Os tetos valem para o arquivo que chega de fora: o título vai ao caminho de cada trecho da seção, e o título da coluna a
 # cada fileira da tabela. O título longo demais é conteúdo (parágrafo), e a tabela com título de coluna longo demais fica
-# sem rótulos, com a primeira fileira junto das outras: nada some, nada se repete.
+# sem rótulos, com a primeira fileira junto das outras: nada some, nada se repete. O nível passa de NIVEL_MAXIMO só no
+# arquivo feito para isso (o Word vai até o título 9; o JSON, até 100 chaves dentro de chaves): o título mais fundo
+# fica nesse nível, irmão do anterior, e o caminho não passa de 10 títulos.
 module Autonomia::Agents::Knowledge::Processors::Blocos
   ENTRE_CELULAS = Autonomia::Agents::Knowledge::Processors::PdfTabelas::ENTRE_CELULAS
   MAXIMO_DO_TITULO = 300
   MAXIMO_DO_TITULO_DA_COLUNA = 120
+  NIVEL_MAXIMO = 9
 
   private
 
   def bloco_de_titulo(nivel, texto, **lugar)
     return bloco_de_paragrafo(texto, **lugar) unless cabe_no_titulo?(texto)
 
-    { tipo: :titulo, nivel: nivel, texto: texto, **lugar }
+    { tipo: :titulo, nivel: nivel.clamp(0, NIVEL_MAXIMO), texto: texto, **lugar }
   end
 
   def cabe_no_titulo?(texto)

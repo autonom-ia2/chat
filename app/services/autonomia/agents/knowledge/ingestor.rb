@@ -12,7 +12,9 @@ module Autonomia
         # Extração/embeddings vazios: NÃO é falha comum — o ProcessJob preserva a geração anterior
         # (não apaga, não rebaixa) em vez de marcar failed e perder o KB bom da recuperação.
         class EmptyExtraction < StandardError; end
-        AMPLIACAO_MAXIMA = 10
+        # #3536 — o orçamento do corte por seção (trechos_por_secao_que_cabem).
+        AMPLIACAO_MAXIMA = 20
+        PISO_DO_ORCAMENTO = 200_000
 
         def initialize(source:, token:)
           @source = source
@@ -69,27 +71,27 @@ module Autonomia
         # #1431 (F1) — o processor leu os blocos do formato: corte por seção, cada trecho com o caminho e as páginas dele
         # (`paginas_do_trecho`). No material grande, o trecho leva também a seção de 25 páginas onde começa (`paginas`),
         # como no corte de hoje: é por ela que o ResumoPorSecao agrupa e o Revisor reconhece o material grande.
-        def trechos_por_secao
+        def trechos_por_secao(orcamento)
           secoes = @source.respond_to?(:secoes) ? Array(@source.secoes) : []
-          CortePorSecao.new(@source.blocos, documento: File.basename(@source.reference.to_s, '.*').presence).trechos.map do |trecho|
+          documento = File.basename(@source.reference.to_s, '.*').presence
+          CortePorSecao.new(@source.blocos, documento: documento, orcamento: orcamento).trechos.map do |trecho|
             faixa = trecho[:paginas] && secoes.find { |secao| Range.new(*secao['paginas']).cover?(trecho[:paginas].first) }&.dig('paginas')
             { text: trecho[:text], metadata: trecho[:metadata], paginas_do_trecho: trecho[:paginas], paginas: faixa }.compact
           end
         end
 
-        # #3536 — o corte por seção repete o caminho em cada trecho e o título da coluna em cada fileira; o arquivo que
-        # chega de fora não pode fazer disso mais de AMPLIACAO_MAXIMA vezes o texto lido (embedding pago por trecho). Passou,
-        # o material vai ao Chunker, como sem os blocos (nil), e o log diz quanto. A tabela de números curtos com títulos
-        # de coluna chega perto de 6 vezes: o teto fica acima disso.
+        # #3536 — o corte por seção repete o caminho em cada trecho, o título da coluna em cada fileira, e a fileira de novo
+        # como trecho de item; o arquivo que chega de fora não pode fazer disso mais que AMPLIACAO_MAXIMA vezes o texto lido
+        # (memória do worker e embedding pago por trecho). O corte confere o orçamento enquanto monta e para ali; o material
+        # vai ao Chunker, como sem os blocos (nil), e o log diz quanto. Medido: uma tabela de preço com títulos de coluna
+        # descritivos chega a ~11 vezes contando os itens; o piso deixa o material pequeno sempre no corte por seção.
         def trechos_por_secao_que_cabem(text)
           return unless @source.respond_to?(:blocos) && @source.blocos.present?
 
-          por_secao = trechos_por_secao
-          tamanho = por_secao.sum { |trecho| trecho[:text].to_s.length }
-          return por_secao if tamanho <= text.to_s.length * AMPLIACAO_MAXIMA
-
-          medida = { source_id: @source.id, trechos: tamanho, texto: text.to_s.length }
-          Rails.logger.warn("[autonomia] corte_por_secao_acima_do_texto #{medida.to_json}")
+          trechos_por_secao([text.to_s.length * AMPLIACAO_MAXIMA, PISO_DO_ORCAMENTO].max)
+        rescue CortePorSecao::AcimaDoOrcamento => e
+          medida = { source_id: @source.id, texto: text.to_s.length, motivo: e.message }
+          Rails.logger.warn("[autonomia] corte_por_secao_acima_do_orcamento #{medida.to_json}")
           nil
         end
 

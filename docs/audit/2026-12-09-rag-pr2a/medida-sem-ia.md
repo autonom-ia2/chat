@@ -64,5 +64,7 @@ bundle exec ruby script/rag_placar/medida_sem_ia.rb "$PWD" md:$PWD/app/services/
   item de lista dentro delas não é achado sozinho.
 - O corte novo divide a cláusula longa em seções de até ~1.600 caracteres com o caminho, e cada item vira trecho de
   busca. Não há repetidos.
-- A semeadura não gravava `metadata.chunk_count` (a tela e o peso do Revisor leem a chave). Consertado neste PR, em
-  commit próprio: vale a partir da próxima semeadura.
+- A semeadura não grava `metadata.chunk_count` (a tela e o peso do Revisor leem a chave). Gravar sai deste PR: o
+  `chunk_count` também pesa no `Reviewer.overall_confidence`, e a base do contratado (sem nota de qualidade) derrubaria a
+  confiança do agente que tem material do cliente. Vai em PR próprio, com a decisão de como a base do contratado entra
+  nessa conta.
