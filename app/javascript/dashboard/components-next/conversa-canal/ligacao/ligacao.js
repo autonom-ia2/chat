@@ -9,10 +9,22 @@ export const RESULTADOS = ['missed', 'rejected', 'accepted'];
 
 const naEspera = valor => valor === true || Number.isFinite(valor);
 const segundosDeEspera = valor => (Number.isFinite(valor) ? valor : null);
+// Por que a ligação feita não virou conversa (#3509).
+export const MOTIVOS_DE_SAIDA = [
+  'ocupado',
+  'recusada',
+  'nao_atendeu',
+  'nao_chegou',
+  'cancelada',
+  // O áudio não subiu ou a sessão parou antes de o cliente atender: "a ligação caiu", como no cartão.
+  'caiu',
+];
 
 export const resumoDaLigacao = atributos => {
   const resumo = atributos?.wahaCallSummary;
-  if (!resumo || !RESULTADOS.includes(resumo.outcome)) return null;
+  const chamando = resumo?.direcao === 'saida' && resumo.outcome === 'ringing';
+  if (!resumo || (!RESULTADOS.includes(resumo.outcome) && !chamando))
+    return null;
   return {
     resultado: resumo.outcome,
     video: Boolean(resumo.isVideo),
@@ -29,6 +41,9 @@ export const resumoDaLigacao = atributos => {
     desligouNaEspera: naEspera(resumo.emEspera),
     semNinguem: naEspera(resumo.semNinguem),
     esperou: segundosDeEspera(resumo.emEspera ?? resumo.semNinguem),
+    // Ligação feita pelo atendente (#3509): a linha fica do lado da empresa, com o motivo de não ter falado.
+    deSaida: resumo.direcao === 'saida',
+    motivo: MOTIVOS_DE_SAIDA.includes(resumo.motivo) ? resumo.motivo : '',
   };
 };
 

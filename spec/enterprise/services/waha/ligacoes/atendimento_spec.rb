@@ -120,6 +120,31 @@ describe Waha::Ligacoes::Atendimento do
       expect(em_curso.reload).to have_attributes(status: 'completed', end_reason: 'agent_hangup')
     end
 
+    # #3509, revisão: o cliente da ligação feita não pode atender para o silêncio.
+    it 'atender uma recebida desliga também a ligação que o atendente estava fazendo, ainda chamando' do
+      feita = create(:call, account: account, inbox: inbox, conversation: create(:conversation, inbox: inbox, account: account),
+                            provider: :waha, provider_call_id: 'S1', direction: :outgoing, status: 'ringing', accepted_by_agent: agent)
+      linha = Waha::Ligacoes::LinhaDeSaida.criar!(feita, agent)
+      de_colega = create(:call, account: account, inbox: inbox, conversation: create(:conversation, inbox: inbox, account: account),
+                                provider: :waha, provider_call_id: 'S2', direction: :outgoing, status: 'ringing', accepted_by_agent: colega)
+
+      atendimento.atender
+
+      expect(motor).to have_received(:encerrar).with('S1')
+      expect(motor).not_to have_received(:encerrar).with('S2')
+      expect(feita.reload).to have_attributes(status: 'no_answer', end_reason: 'cancelled_here')
+      expect(linha.reload.content_attributes['waha_call_summary']).to include('outcome' => 'missed', 'motivo' => 'cancelada')
+      expect(de_colega.reload.status).to eq('ringing')
+    end
+
+    it 'a ligação feita não se atende pelo painel (quem atende é o cliente)' do
+      call.update!(direction: :outgoing, accepted_by_agent: agent)
+
+      expect { atendimento.atender }.to raise_error(Voice::CallErrors::NotRinging)
+      expect(motor).not_to have_received(:aceitar)
+      expect(call.reload.status).to eq('ringing')
+    end
+
     it 'tocar em "Atender" numa ligação que um colega já pegou não derruba a do atendente' do
       em_curso = create(:call, account: account, inbox: inbox, conversation: create(:conversation, inbox: inbox, account: account),
                                provider: :waha, provider_call_id: 'C0', status: 'in_progress', accepted_by_agent: agent,
@@ -179,6 +204,40 @@ describe Waha::Ligacoes::Atendimento do
     atendimento.desligar
 
     expect(call.reload).to have_attributes(status: 'completed', end_reason: 'agent_hangup', duration_seconds: be_between(119, 125))
+  end
+
+  # #3509: cancelar a ligação feita antes de o cliente atender.
+  it 'desligar a ligação feita que ainda chama cancela e a linha diz que foi cancelada' do
+    call.update!(direction: :outgoing, accepted_by_agent: agent)
+    linha = Waha::Ligacoes::LinhaDeSaida.criar!(call, agent)
+
+    atendimento.desligar
+
+    expect(motor).to have_received(:encerrar).with('C1')
+    expect(call.reload).to have_attributes(status: 'no_answer', end_reason: 'cancelled_here')
+    expect(linha.reload.content_attributes['waha_call_summary']).to include('outcome' => 'missed', 'motivo' => 'cancelada')
+  end
+
+  it 'recusar a ligação feita é desligar: não troca quem ligou e a linha não fica chamando' do
+    call.update!(direction: :outgoing, accepted_by_agent: agent)
+    linha = Waha::Ligacoes::LinhaDeSaida.criar!(call, agent)
+
+    atendimento(colega).recusar
+
+    expect(motor).to have_received(:encerrar).with('C1')
+    expect(motor).not_to have_received(:recusar)
+    expect(call.reload).to have_attributes(status: 'no_answer', end_reason: 'cancelled_here', accepted_by_agent_id: agent.id)
+    expect(linha.reload.content_attributes['waha_call_summary']).to include('outcome' => 'missed', 'motivo' => 'cancelada')
+  end
+
+  it 'desligar a ligação feita porque o cartão desistiu de esperar: a linha diz que o cliente não atendeu' do
+    call.update!(direction: :outgoing, accepted_by_agent: agent)
+    linha = Waha::Ligacoes::LinhaDeSaida.criar!(call, agent)
+
+    atendimento.desligar(sem_resposta: true)
+
+    expect(call.reload).to have_attributes(status: 'no_answer', end_reason: 'ringing_timeout')
+    expect(linha.reload.content_attributes['waha_call_summary']).to include('motivo' => 'nao_atendeu')
   end
 
   it 'senha nova do áudio só para quem atendeu, com a ligação em curso' do

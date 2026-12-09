@@ -151,10 +151,12 @@ module Waha::EngineCapabilities
   end
 
   # Ligações de voz pelo painel (#3502): o motor com C2Y_CALLS_ENABLED anuncia `autonomia.calls = "c2y-calls-1"`. A
-  # versão não muda quando o motor aprende algo novo: cada capacidade entra como texto em `autonomia.callsFeatures`
-  # ("hold" põe em espera e passa a ligação para um colega, #3512). Um motor antigo, sem a lista, segue atendendo.
+  # versão não muda quando o motor aprende algo novo (trocar "c2y-calls-1" desligaria as ligações de quem já atende):
+  # cada capacidade entra como texto em `autonomia.callsFeatures`. "hold" põe em espera e passa a ligação para um
+  # colega (#3512); "place" liga para o cliente (#3509). Um motor antigo, sem a lista, segue atendendo.
   CALLS_PROTOCOL = 'c2y-calls-1'.freeze
   HOLD_FEATURE = 'hold'.freeze
+  CALLS_FEATURE_PLACE = 'place'.freeze
 
   def declared_calls?(body)
     autonomia_block(body)['calls'] == CALLS_PROTOCOL
@@ -182,6 +184,11 @@ module Waha::EngineCapabilities
   # O motor põe em espera e passa a ligação (#3512). Sem isso, os botões Espera e Passar não aparecem.
   def hold_calls?(engine)
     calls?(engine) && calls_features(engine).include?(HOLD_FEATURE)
+  end
+
+  # O motor liga para o cliente (#3509): atende ligações e anuncia "place". Sem isso, o botão Ligar não aparece.
+  def outgoing_calls?(engine)
+    calls?(engine) && calls_features(engine).include?(CALLS_FEATURE_PLACE)
   end
 
   # O motor atende ligações, do cache. Sem valor = não.

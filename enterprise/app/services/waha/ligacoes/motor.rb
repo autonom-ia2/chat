@@ -6,6 +6,16 @@ class Waha::Ligacoes::Motor
     @client = client
   end
 
+  # Liga para o chatId da conversa (#3509). Devolve a ligação como o motor a vê (`id`, `status`, `ref`).
+  def ligar(to:, ref:)
+    client.c2y_call_place(session: sessao, to: to, ref: ref)
+  end
+
+  # A ligação feita com este ref, para o POST que estourou o tempo (o motor guarda as ligações por 2 min).
+  def ligacao_pelo_ref(ref)
+    Array(client.c2y_calls(session: sessao)).find { |ligacao| ligacao['ref'].to_s == ref.to_s }
+  end
+
   def aceitar(call_id)
     client.c2y_call_accept(session: sessao, call_id: call_id)
   end
@@ -40,6 +50,11 @@ class Waha::Ligacoes::Motor
   # O motor da caixa atende ligações (anuncia c2y-calls-1, Waha::EngineCapabilities.calls?).
   def atende_ligacoes?
     Waha::EngineCapabilities.calls?(Waha::EngineCapabilities.engine_for(@inbox.channel.webhook_url))
+  end
+
+  # O motor da caixa liga para o cliente (anuncia "place" em `autonomia.callsFeatures`): sem isso, o botão Ligar não aparece.
+  def liga?
+    Waha::EngineCapabilities.outgoing_calls?(Waha::EngineCapabilities.engine_for(@inbox.channel.webhook_url))
   end
 
   def sessao

@@ -222,12 +222,52 @@ describe('ligação (#1702)', () => {
       desligouNaEspera: false,
       semNinguem: false,
       esperou: null,
+      deSaida: false,
+      motivo: '',
     });
     expect(ligacaoPerdida(resumo)).toBe(true);
     expect(ligacaoPerdida({ resultado: 'rejected' })).toBe(true);
     expect(ligacaoPerdida({ resultado: 'accepted' })).toBe(false);
     expect(resumoDaLigacao({ wahaCallSummary: { outcome: 'x' } })).toBeNull();
     expect(resumoDaLigacao({})).toBeNull();
+  });
+
+  it('a ligação feita pelo painel (#3509) aparece já chamando, com o motivo de não ter falado', () => {
+    const chamando = resumoDaLigacao({
+      wahaCallSummary: {
+        outcome: 'ringing',
+        direcao: 'saida',
+        agente: 'Marina',
+      },
+    });
+    expect(chamando).toMatchObject({ resultado: 'ringing', deSaida: true });
+    expect(
+      resumoDaLigacao({
+        wahaCallSummary: {
+          outcome: 'missed',
+          direcao: 'saida',
+          motivo: 'ocupado',
+        },
+      })
+    ).toMatchObject({ deSaida: true, motivo: 'ocupado' });
+    expect(
+      resumoDaLigacao({
+        wahaCallSummary: {
+          outcome: 'missed',
+          direcao: 'saida',
+          motivo: 'caiu',
+        },
+      }).motivo
+    ).toBe('caiu');
+    expect(
+      resumoDaLigacao({
+        wahaCallSummary: { outcome: 'missed', direcao: 'saida', motivo: 'x' },
+      }).motivo
+    ).toBe('');
+    // A recebida ainda tocando não vira linha.
+    expect(
+      resumoDaLigacao({ wahaCallSummary: { outcome: 'ringing' } })
+    ).toBeNull();
   });
 });
 

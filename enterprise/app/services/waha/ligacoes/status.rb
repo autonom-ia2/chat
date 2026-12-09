@@ -7,10 +7,15 @@
 # - completed, no_answer, rejected, failed: encerra o `Call` (o `reason` do motor vira o `end_reason`), avisa os
 #   navegadores e acrescenta na linha quem atendeu e quanto durou. Fim que chega antes do toque deixa uma marca, para
 #   o toque atrasado não fazer tocar uma ligação que já acabou.
-# - in_progress: quem marca é o atendimento pelo painel (Atendimento#atender), antes do motor avisar. Durante a ligação,
-#   o motor avisa a espera e o lado extra (#3512): Passagem.do_motor segue a passagem e reenvia a música que faltou.
+# - in_progress: na recebida, quem marca é o atendimento pelo painel (Atendimento#atender), antes do motor avisar.
+#   Durante a ligação, o motor avisa a espera e o lado extra (#3512): Passagem.do_motor segue a passagem e reenvia a
+#   música que faltou. Vale também para a ligação feita.
 # - Fim em espera (#3512, `onHold: true`): o cartão diz "O cliente desligou enquanto esperava", a linha guarda quanto
 #   ele esperou, e quem recebia a passagem vê que ela não aconteceu.
+# Ligação feita pelo atendente (#3509, `direction: outgoing`): o `Call` e a linha já existem (Waha::Ligacoes::Ligar).
+# Nunca toca ninguém; in_progress marca que o cliente atendeu (o tempo conta daí); o fim põe o motivo na linha
+# (Waha::Ligacoes::LinhaDeSaida). O aviso que chega antes do registro fica guardado em ordem
+# (Waha::Ligacoes::AvisosDeSaida) e quem grava o registro o aplica: o Ligar pode levar mais de 30 s.
 # Ligação de vídeo ou de grupo não é atendida pelo motor e não chega aqui com toque.
 class Waha::Ligacoes::Status
   TERMINAIS = Call::TERMINAL_STATUSES
@@ -28,16 +33,23 @@ class Waha::Ligacoes::Status
   def perform
     return if fora_do_painel?
 
-    resultado = case @evento['status']
-                when 'ringing' then tocou
-                when 'in_progress' then em_curso
-                when *TERMINAIS then terminou
-                end
+    resultado = seguir_a_ligacao
     registrar_gravacao
     resultado
   end
 
   private
+
+  # A ligação feita pelo atendente (#3509) segue o caminho dela; a gravação (#3508) vale para as duas.
+  def seguir_a_ligacao
+    return de_saida if @evento['direction'] == 'outgoing'
+
+    case @evento['status']
+    when 'ringing' then tocou
+    when 'in_progress' then em_curso
+    when *TERMINAIS then terminou
+    end
+  end
 
   # Vídeo, grupo, sem id, ou conta sem a flag: o painel não acompanha esta ligação.
   def fora_do_painel?
@@ -132,7 +144,29 @@ class Waha::Ligacoes::Status
                                              em_espera: !@esperou.nil?)
   end
 
+  def de_saida
+    call = registro
+    return guardar_para_o_registro if call.nil?
+
+    case @evento['status']
+    when 'in_progress'
+      Waha::Ligacoes::Saida.atendeu!(call, @evento)
+      em_curso
+    when *TERMINAIS then terminou
+    end
+  end
+
+  # O motor respondeu ao Ligar e já avisou, antes de o painel gravar o registro. Guarda; se o registro foi gravado
+  # entre a busca e a guarda, aplica já (o Ligar pode ter lido a lista antes de o aviso entrar).
+  def guardar_para_o_registro
+    Waha::Ligacoes::AvisosDeSaida.guardar(@inbox, @evento)
+    Waha::Ligacoes::AvisosDeSaida.aplicar!(@inbox, call_id) if Call.waha.exists?(inbox_id: @inbox.id, provider_call_id: call_id)
+    nil
+  end
+
   def acrescentar_na_linha(call)
+    return Waha::Ligacoes::LinhaDeSaida.terminou!(call) if call.outgoing?
+
     if call.accepted_by_agent_id.present?
       Waha::Ligacoes::LinhaDaConversa.atualizar!(@inbox, call_id, 'ended',
                                                  'agente' => call.accepted_by_agent&.available_name,

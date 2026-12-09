@@ -48,6 +48,35 @@ describe('abrirAvisoDaIaDaConta', () => {
     abrir.mockRestore();
   });
 
+  it('sem crédito abre a cobrança no mesmo passo do toque, antes de marcar como lido', () => {
+    // O Safari do iPhone bloqueia janela aberta depois de um await.
+    let terminarDeMarcar;
+    const store = {
+      dispatch: vi.fn(
+        () =>
+          new Promise(resolve => {
+            terminarDeMarcar = resolve;
+          })
+      ),
+    };
+    const router = { push: vi.fn() };
+    const abrir = vi.spyOn(window, 'open').mockImplementation(() => null);
+
+    const aberto = abrirAvisoDaIaDaConta(
+      { ...aviso, meta: { estado: 'sem_credito' } },
+      { store, router, meta }
+    );
+
+    expect(abrir).toHaveBeenCalledTimes(1);
+    expect(store.dispatch).toHaveBeenCalledWith(
+      'notifications/read',
+      expect.objectContaining({ id: 11 })
+    );
+    terminarDeMarcar();
+    abrir.mockRestore();
+    return aberto;
+  });
+
   it('abre a página mesmo quando marcar como lido falha', async () => {
     const store = { dispatch: vi.fn().mockRejectedValue(new Error('rede')) };
     const router = { push: vi.fn() };

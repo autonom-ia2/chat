@@ -122,6 +122,50 @@ RSpec.describe Call do
       data = call.reload.push_event_data
       expect(data[:from_number]).to be_nil
     end
+
+    context 'with a WAHA call, whose inbox is an API channel without a phone number' do
+      let(:inbox) { create(:channel_api, account: account).inbox }
+      let(:contact) { create(:contact, :with_phone_number, account: account) }
+      let(:call) { create(:call, account: account, inbox: inbox, conversation: conversation, contact: contact, provider: :waha) }
+
+      it 'renders the incoming call without the inbox number' do
+        data = call.push_event_data
+
+        expect(data[:to_number]).to be_nil
+        expect(data[:from_number]).to eq(contact.phone_number).and be_present
+      end
+
+      it 'renders the outgoing call without the inbox number' do
+        call.update!(direction: :outgoing)
+
+        expect(call.push_event_data[:from_number]).to be_nil
+      end
+
+      # A linha como o conector a grava (Waha::RichNative::Inbound::Call): escrita interna, senão o ContractGuard tira o
+      # resumo da ligação na criação.
+      it 'renders the call line of the conversation, which carries this call (#3508)' do
+        linha = build(:message, account: account, inbox: inbox, conversation: conversation, message_type: :activity,
+                                content_attributes: { Waha::Ligacoes::LinhaDaConversa::SUMMARY_KEY => { 'call_id' => call.provider_call_id } })
+        Waha::RichNative::InternalWrite.mark!(linha).save!
+        call.update!(message: linha)
+
+        expect(linha.reload.push_event_data[:call][:id]).to eq(call.id)
+      end
+
+      # A linha da ligação feita pelo atendente (Waha::Ligacoes::LinhaDeSaida): o mesmo resumo, com `direcao: 'saida'`.
+      it 'renders the line of a call made from the panel, which carries this outgoing call (#3509)' do
+        feita = create(:call, account: account, inbox: inbox, conversation: conversation, contact: contact, provider: :waha,
+                              direction: :outgoing, provider_call_id: 'M1', status: 'ringing')
+        resumo = { 'call_id' => 'M1', 'outcome' => 'ringing', 'direcao' => 'saida', 'agente' => 'Marina Alves' }
+        linha = build(:message, account: account, inbox: inbox, conversation: conversation, message_type: :activity,
+                                content_attributes: { Waha::Ligacoes::LinhaDaConversa::SUMMARY_KEY => resumo })
+        Waha::RichNative::InternalWrite.mark!(linha).save!
+        feita.update!(message: linha)
+
+        expect(linha.reload.push_event_data[:call]).to include(id: feita.id, direction: 'outgoing', from_number: nil,
+                                                               to_number: contact.phone_number)
+      end
+    end
   end
 
   describe 'agent legs' do

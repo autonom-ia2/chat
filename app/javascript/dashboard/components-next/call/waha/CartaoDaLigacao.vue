@@ -17,7 +17,15 @@ import {
   ACABOU_SEM_CONVERSA,
   CELULAR_PRIMEIRO,
   CLIENTE_NA_MUSICA,
+  CHAMANDO_O_CLIENTE,
 } from './estados';
+import {
+  ACOES_DE_SAIDA,
+  avisoDaSaida,
+  seloDaSaida,
+  textoDeChamando,
+} from './saidaDaLigacao';
+import AcoesDaSaida from './AcoesDaSaida.vue';
 
 const props = defineProps({
   estado: { type: String, required: true },
@@ -68,6 +76,8 @@ const props = defineProps({
   esperaLonga: { type: Boolean, default: false },
   // O colega escolhido ficou ocupado antes de a passagem sair: a lista abre de novo com o nome dele.
   ficouOcupado: { type: String, default: '' },
+  // Ligação feita pelo atendente (#3509, saidaDaLigacao.js): { podeReconectar, quemReconecta, outra }.
+  saida: { type: Object, default: null },
 });
 
 const emit = defineEmits([
@@ -90,6 +100,8 @@ const emit = defineEmits([
   'agoraNao',
   // A lista de colegas abriu (true) ou fechou (false): quem usa o cartão carrega e atualiza a lista.
   'lista',
+  // Ligação feita: o nome da ação escolhida em AcoesDaSaida.
+  'saida',
 ]);
 
 const { t } = useI18n();
@@ -150,7 +162,14 @@ const mostraIrParaConversa = computed(
     (tocando.value ||
       emLigacao.value ||
       reconectando.value ||
-      CLIENTE_NA_MUSICA.includes(e.value))
+      CLIENTE_NA_MUSICA.includes(e.value) ||
+      (props.saida && CHAMANDO_O_CLIENTE.includes(e.value)))
+);
+const acoesDeSaida = computed(
+  () => props.saida && ACOES_DE_SAIDA.includes(e.value)
+);
+const chamando = computed(() =>
+  props.saida ? textoDeChamando(e.value, props.contato.nome, tx) : ''
 );
 
 // Recusar derruba a ligação também no celular: fica escondido atrás de uma confirmação.
@@ -189,6 +208,8 @@ const AINDA_PODE_IR_PRO_CELULAR = [ESTADOS.TOCANDO, ...PROBLEMA_NO_MICROFONE];
 
 // O selo do canto: o que está acontecendo agora, em uma ou duas palavras.
 const selo = computed(() => {
+  const daSaida = props.saida && seloDaSaida(e.value, tx);
+  if (daSaida) return daSaida;
   if (e.value === ESTADOS.PERDIDA)
     return { texto: tx('PERDIDA'), cor: 'text-n-ruby-11' };
   if (AINDA_TOCANDO.includes(e.value))
@@ -233,6 +254,10 @@ const selo = computed(() => {
 
 // A caixa de aviso: título, texto ou passos, e o tom.
 const aviso = computed(() => {
+  if (props.saida) {
+    const daSaida = avisoDaSaida(e.value, props.saida, props.contato.nome, tx);
+    if (daSaida !== undefined) return daSaida;
+  }
   if (indoProCelular.value && AINDA_PODE_IR_PRO_CELULAR.includes(e.value))
     return {
       tom: 'verde',
@@ -364,9 +389,12 @@ const aviso = computed(() => {
       return {
         tom: 'azul',
         icone: 'i-ph-user-switch-bold',
-        titulo: tx(falarAntes.value ? 'CHAMANDO_PARA_FALAR' : 'CHAMANDO', {
-          nome: props.colega,
-        }),
+        titulo: tx(
+          falarAntes.value ? 'CHAMANDO_PARA_FALAR' : 'CHAMANDO_COLEGA',
+          {
+            nome: props.colega,
+          }
+        ),
         texto: tx('CHAMANDO_TEXTO', { nome: props.colega }),
         progressoPassagem: true,
       };
@@ -620,6 +648,14 @@ const BOTAO = 'flex-1 !h-11';
     </p>
 
     <p
+      v-if="chamando"
+      class="mb-0 text-sm text-n-call-widget-sub-text"
+      aria-live="polite"
+    >
+      {{ chamando }}
+    </p>
+
+    <p
       v-if="emLigacao && esperaFalhou && !escolhendo"
       class="mb-0 flex items-start gap-2 p-3 rounded-xl text-sm bg-n-amber-3 text-n-amber-11 outline outline-1 outline-n-amber-6"
       role="alert"
@@ -748,6 +784,13 @@ const BOTAO = 'flex-1 !h-11';
       lg
       class="!h-11"
       @click="emit('atenderNoCelular')"
+    />
+
+    <AcoesDaSaida
+      v-else-if="acoesDeSaida"
+      :estado="e"
+      :saida="saida"
+      @acao="acao => emit('saida', acao)"
     />
 
     <div
