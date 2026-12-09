@@ -33,6 +33,20 @@ RSpec.describe Autonomia::Agents::Voz::Ferramentas do
     expect(Notification.where(notification_type: 'conversation_handoff_request').count).to eq(0)
   end
 
+  %w[adiada_pelo_intervalo ja_adiada].each do |desfecho|
+    it "a avaliação da Atribuição ficou para o fim do intervalo (#{desfecho}): conta como aviso, sem pedido aos administradores" do
+      account.enable_features!(Autonomia::Agents::AgenteSoInforma::FLAG)
+      create(:user, account: account, role: :administrator)
+      allow(Autonomia::Agents::AgenteSoInforma).to receive(:fala_comecou!)
+      allow(Autonomia::Agents::AgenteSoInforma).to receive(:fala_terminou!).with(conversation).and_return(desfecho)
+
+      saida, = ferramentas.executar('chamar_alguem_da_equipe', '{"motivo":"quer falar com o gerente"}', call_id: 'c1')
+
+      expect(JSON.parse(saida)).to include('ok' => true)
+      expect(Notification.where(notification_type: 'conversation_handoff_request').count).to eq(0)
+    end
+  end
+
   it 'a Atribuição não vai avaliar (sem passagem configurada): os administradores recebem o pedido' do
     account.enable_features!(Autonomia::Agents::AgenteSoInforma::FLAG)
     admin = create(:user, account: account, role: :administrator)
@@ -81,6 +95,18 @@ RSpec.describe Autonomia::Agents::Voz::Ferramentas do
     atendente = create(:user, account: account, role: :agent)
     create(:inbox_member, inbox: inbox, user: atendente)
     conversation.update!(assignee: atendente)
+    Autonomia::Agents::AgentInbox.create!(agent: agent, inbox: inbox, account: account, agent_bot: create(:agent_bot, account: account))
+
+    saida, = ferramentas.executar('chamar_alguem_da_equipe', '{"motivo":"quer falar com o gerente"}', call_id: 'c1')
+
+    expect(JSON.parse(saida)).to include('ok' => true)
+    expect(Notification.where(notification_type: 'conversation_handoff_request').count).to eq(0)
+  end
+
+  it 'sem a flag, a conversa já espera uma pessoa: sem pedido aos administradores' do
+    account.disable_features!('agente_so_informa')
+    create(:user, account: account, role: :administrator)
+    conversation.update!(additional_attributes: { Conversation::BOT_HANDOFF_WAITING_SINCE_KEY => Time.current.iso8601 })
     Autonomia::Agents::AgentInbox.create!(agent: agent, inbox: inbox, account: account, agent_bot: create(:agent_bot, account: account))
 
     saida, = ferramentas.executar('chamar_alguem_da_equipe', '{"motivo":"quer falar com o gerente"}', call_id: 'c1')

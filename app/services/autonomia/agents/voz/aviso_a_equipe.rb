@@ -30,24 +30,30 @@ module Autonomia::Agents::Voz::AvisoAEquipe
     agent_inbox = Autonomia::Agents::AgentInbox.kept.find_by(agent: agent, inbox_id: conversation.inbox_id)
     return avisar_administradores(conversation) if agent_inbox.nil?
 
+    case passar_sob_trava(conversation, agent_inbox)
+    when true then true
+    # Sem passar porque uma pessoa já está na conversa, ou já à espera de uma: a equipe já está com o cliente. Sem
+    # passar porque a conversa não é desta agente (aberta, sem ninguém, sem o espelho dela): ninguém sabe ainda.
+    when false then pessoa_na_conversa?(conversation) || avisar_administradores(conversation)
+    else avisar_administradores(conversation)
+    end
+  end
+
+  # true: passou; false: a conversa não estava com esta agente; nil: o banco falhou (no log e no rastreador). A reserva
+  # fica fora daqui, para não rodar duas vezes quando ela mesma falha.
+  def passar_sob_trava(conversation, agent_inbox)
     passou = conversation.reload.with_lock do
       next false unless Autonomia::Agents::Operate.espelho_no_comando?(conversation, agent_inbox)
 
       conversation.bot_handoff!
       true
     end
-    if passou
-      Autonomia::Agents::NotaDoEncaminhamento.postar(conversation)
-      return true
-    end
-
-    # Sem passar porque uma pessoa já está na conversa, ou já à espera de uma: a equipe já está com o cliente. Sem
-    # passar porque a conversa não é desta agente (aberta, sem ninguém, sem o espelho dela): ninguém sabe ainda.
-    pessoa_na_conversa?(conversation) || avisar_administradores(conversation)
+    Autonomia::Agents::NotaDoEncaminhamento.postar(conversation) if passou
+    passou
   rescue ActiveRecord::ActiveRecordError => e
     Rails.logger.error("[voz] passar a conversa falhou conv=#{conversation.id} #{e.class}: #{e.message.truncate(200)}")
     ChatwootExceptionTracker.new(e, account: conversation.account).capture_exception
-    avisar_administradores(conversation)
+    nil
   end
 
   def pessoa_na_conversa?(conversation)
