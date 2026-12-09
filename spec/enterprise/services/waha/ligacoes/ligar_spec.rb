@@ -79,6 +79,7 @@ describe Waha::Ligacoes::Ligar do
 
     it 'contato criado no painel (o vínculo é um UUID) ou com o telefone trocado: liga para o telefone dele' do
       contact.update!(custom_attributes: {}, phone_number: '+5511900000002')
+      allow(motor).to receive(:endereco_do_numero).with('5511900000002').and_return('5511900000002@c.us')
 
       expect(destino).to eq('5511900000002@c.us')
       ligar
@@ -111,6 +112,123 @@ describe Waha::Ligacoes::Ligar do
       expect(described_class.disponivel?(conversation.reload)).to be(false)
       expect { ligar }.to nao_ligou('nao_ligou')
       expect(motor).not_to have_received(:ligar)
+    end
+  end
+
+  describe 'o endereço real do número, perguntado ao WhatsApp antes de ligar (#3564)' do
+    before { contact.update!(custom_attributes: { 'outro' => 'fica' }, phone_number: '+5511987654321') }
+
+    # O que o motor responde à consulta do telefone do contato (só dígitos): o endereço, nil (sem WhatsApp) ou o bloco.
+    def lido(resposta = nil, &bloco)
+      allow(motor).to receive(:endereco_do_numero).with('5511987654321', &(bloco || proc { resposta }))
+    end
+
+    it 'celular antigo com o 9 no contato e sem o 9 no WhatsApp: liga para o que o WhatsApp devolveu e guarda no contato' do
+      lido('551187654321@c.us')
+
+      ligar
+
+      expect(motor).to have_received(:ligar).with(to: '551187654321@c.us', ref: 'r1')
+      guardado = { 'waha_whatsapp_chat_id' => '551187654321@c.us', 'waha_whatsapp_jid' => '551187654321@c.us', 'outro' => 'fica' }
+      expect(contact.reload.custom_attributes).to include(guardado)
+      expect(described_class.destino_de(conversation.reload)).to eq('551187654321@c.us')
+    end
+
+    it 'o endereço guardado vale para a próxima ligação: não pergunta de novo' do
+      lido('551187654321@c.us')
+      allow(motor).to receive(:ligar).and_return({ 'id' => 'M1', 'status' => 'ringing' }, { 'id' => 'M2', 'status' => 'ringing' })
+      ligar
+      Call.last.update!(status: 'completed')
+
+      described_class.new(conversation: conversation.reload, agent: agent, ref: 'r2', motor: motor).ligar
+
+      expect(motor).to have_received(:endereco_do_numero).once
+      expect(motor).to have_received(:ligar).with(to: '551187654321@c.us', ref: 'r2')
+    end
+
+    it 'o WhatsApp devolve um @lid: liga para ele e guarda como lid' do
+      lido('123456789012345@lid')
+
+      ligar
+
+      expect(motor).to have_received(:ligar).with(to: '123456789012345@lid', ref: 'r1')
+      guardado = { 'waha_whatsapp_chat_id' => '123456789012345@lid', 'waha_whatsapp_lid' => '123456789012345@lid' }
+      expect(contact.reload.custom_attributes).to include(guardado)
+    end
+
+    it 'contato com o @lid que a WAHA já confirmou: liga para ele sem perguntar' do
+      contact.update!(custom_attributes: { 'waha_whatsapp_chat_id' => '123456789012345@lid' })
+      lido('5511987654321@c.us')
+
+      ligar
+
+      expect(motor).to have_received(:ligar).with(to: '123456789012345@lid', ref: 'r1')
+      expect(motor).not_to have_received(:endereco_do_numero)
+    end
+
+    it 'o número não tem WhatsApp: não liga, não guarda nada e não gasta a vez do limite' do
+      lido(nil)
+      Waha::Ligacoes::Limite.new(inbox).mudar!(1)
+
+      expect { ligar }.to nao_ligou('sem_whatsapp')
+
+      expect(motor).not_to have_received(:ligar)
+      expect(Call.count).to eq(0)
+      expect(contact.reload.custom_attributes).to eq('outro' => 'fica')
+      limite = Waha::Ligacoes::Limite.new(inbox)
+      expect(limite.reservar('depois')).to be(true)
+      limite.liberar('depois')
+    end
+
+    it 'a caixa está desconectada (o motor responde 422 na consulta): diz isso, para o cartão levar a reconectar' do
+      lido { raise Waha::Client::Error.new('x', status: 422) }
+
+      expect { ligar }.to nao_ligou('caixa_desconectada')
+      expect(motor).to have_received(:endereco_do_numero).once
+      expect(motor).not_to have_received(:ligar)
+    end
+
+    it 'o motor falhou na consulta: tenta mais uma vez sozinho e liga' do
+      respostas = [:erro, '551187654321@c.us']
+      lido do
+        resposta = respostas.shift
+        raise Waha::Client::Error.new('x', status: 502) if resposta == :erro
+
+        resposta
+      end
+
+      ligar
+
+      expect(motor).to have_received(:endereco_do_numero).twice
+      expect(motor).to have_received(:ligar).with(to: '551187654321@c.us', ref: 'r1')
+    end
+
+    it 'o motor falhou duas vezes, ou respondeu fora do formato: não ligou (o cartão oferece Tentar de novo), sem registro' do
+      lido { raise Waha::Client::Error.new('x', status: 502) }
+      expect { ligar }.to nao_ligou('nao_ligou')
+      expect(motor).to have_received(:endereco_do_numero).twice
+
+      lido { raise Waha::Client::InvalidResponse, 'x' }
+      expect { ligar }.to nao_ligou('nao_ligou')
+
+      expect(motor).not_to have_received(:ligar)
+      expect(Call.count).to eq(0)
+    end
+
+    it 'o motor não respondeu no prazo: não ligou, sem esperar outra vez (o pedido do painel tem 15 s)' do
+      lido { raise Waha::Client::Timeout, 'x' }
+
+      expect { ligar }.to nao_ligou('nao_ligou')
+      expect(motor).to have_received(:endereco_do_numero).once
+      expect(motor).not_to have_received(:ligar)
+    end
+
+    it 'o motor devolveu um endereço que não é de uma pessoa (grupo): não liga nem guarda' do
+      lido('120363000000000000@g.us')
+
+      expect { ligar }.to nao_ligou('nao_ligou')
+      expect(motor).not_to have_received(:ligar)
+      expect(contact.reload.custom_attributes).to eq('outro' => 'fica')
     end
   end
 

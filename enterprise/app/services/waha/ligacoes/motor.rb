@@ -1,9 +1,24 @@
 # O motor WAHA da caixa, para as ligações de voz (#3502): atender, recusar, desligar e o endereço do áudio. Fala com o
 # motor que serve a caixa (ConversaCanal::ClienteDoMotor), não com o WAHA_API_URL padrão.
 class Waha::Ligacoes::Motor
+  # A consulta do número (#3564) espera o motor mais que os 10 s que ele mesmo espera por uma sessão que não está
+  # conectada antes de responder 422: assim a caixa desconectada chega como resposta, não como falta de resposta.
+  CONSULTA_DO_NUMERO = 12
+
   def initialize(inbox, client: nil)
     @inbox = inbox
     @client = client
+  end
+
+  # O endereço do WhatsApp deste telefone (só dígitos), como o próprio WhatsApp devolve pela sessão da caixa (#3564):
+  # o número brasileiro antigo pode estar registrado sem o nono dígito. nil: o número não tem WhatsApp. Resposta fora do
+  # formato (sem objeto, ou "existe" sem endereço) não diz nada do número: InvalidResponse, como o motor que falhou.
+  def endereco_do_numero(telefone)
+    resposta = client.check_contact_exists(phone: telefone, session: sessao, timeout: CONSULTA_DO_NUMERO)
+    raise Waha::Client::InvalidResponse, 'check-exists sem objeto' unless resposta.is_a?(Hash)
+    return unless ActiveModel::Type::Boolean.new.cast(resposta['numberExists'])
+
+    resposta['chatId'].presence&.to_s || raise(Waha::Client::InvalidResponse, 'check-exists sem chatId')
   end
 
   # Liga para o chatId da conversa (#3509). Devolve a ligação como o motor a vê (`id`, `status`, `ref`).

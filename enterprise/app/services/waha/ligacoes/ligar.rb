@@ -5,6 +5,12 @@
 #   (`@c.us` ou `@lid`; o `@s.whatsapp.net` vai como `@c.us`). O contato criado no painel não tem chatId (o vínculo da
 #   caixa é um UUID), e o que teve o telefone trocado o perdeu (Waha::TelefoneNovo): o destino é o telefone dele, em
 #   `<dígitos>@c.us`. Ninguém digita número nem escolhe caixa. Grupo não liga (só 1:1), nem pelo telefone.
+# - O endereço montado do telefone é só um palpite (#3564): o número brasileiro antigo pode estar no WhatsApp sem o nono
+#   dígito, e o palpite não toca em ninguém. Antes de ligar por ele, o painel pergunta ao motor da caixa qual é o
+#   endereço real (check-exists, o mesmo do aviso do agendamento, Crm::BookingV2::Notices::WahaChat), liga para o que o
+#   WhatsApp devolveu e o guarda no contato (Waha::ContactChatId), como a WAHA faz a cada mensagem recebida: a próxima
+#   ligação e as mensagens já saem por ele. Sem WhatsApp: não liga (sem_whatsapp). Caixa desconectada (o motor responde
+#   422): caixa_desconectada. Motor com erro na hora: tenta mais uma vez sozinho; sem resposta no prazo, não ligou.
 # - Uma ligação por atendente, como no atender: com outra em curso, recusa e diz qual (o painel mostra a linha "já em
 #   ligação" com "Abrir a ligação"). Duas abas do mesmo atendente não passam juntas (Waha::Ligacoes::Trava).
 # - O limite opcional da caixa (Waha::Ligacoes::Limite) é conferido aqui, com a vez reservada enquanto o motor chama;
@@ -71,8 +77,13 @@ class Waha::Ligacoes::Ligar
     return if Crm::WhatsappGroupDetector.group_conversation?(conversation)
 
     contato = conversation.contact
-    endereco_direto(Waha::ContactChatId.values(contato, :chat_id, :jid)) || do_telefone(contato) ||
+    confirmado(contato) || do_telefone(contato) ||
       endereco_direto(Waha::ContactChatId.values(contato, :source_id, contact_inbox: conversation.contact_inbox))
+  end
+
+  # O endereço que a WAHA já confirmou para o contato (chat id ou jid), ou nil.
+  def self.confirmado(contato)
+    endereco_direto(Waha::ContactChatId.values(contato, :chat_id, :jid))
   end
 
   # O primeiro endereço 1:1 do WhatsApp. O `@s.whatsapp.net` é o mesmo número: vai como `@c.us`, o formato do contrato.
@@ -92,11 +103,12 @@ class Waha::Ligacoes::Ligar
     outra = outra_em_curso
     raise NaoLigou.new('em_ligacao', ligacao: outra) if outra
 
+    destino = destino_real
     limite = Waha::Ligacoes::Limite.new(@conversa.inbox)
     raise NaoLigou, 'limite' unless limite.reservar(@ref)
 
     begin
-      resposta(registrar(chamar_no_motor))
+      resposta(registrar(chamar_no_motor(destino)))
     ensure
       limite.liberar(@ref)
     end
@@ -113,24 +125,56 @@ class Waha::Ligacoes::Ligar
         .order(:id).last
   end
 
-  def chamar_no_motor(tentativa: 1)
-    @motor.ligar(to: self.class.destino_de(@conversa), ref: @ref)
-  rescue Waha::Client::Timeout
-    ja_ligou || (tentativa == 1 ? chamar_no_motor(tentativa: 2) : raise(NaoLigou, 'nao_ligou'))
+  # O destino de sempre, menos o palpite do telefone: esse vira o endereço que o WhatsApp devolve (#3564).
+  def destino_real
+    contato = @conversa.contact
+    return self.class.destino_de(@conversa) if self.class.confirmado(contato) || contato.phone_number.blank?
+
+    endereco_pelo_whatsapp(contato)
+  end
+
+  def endereco_pelo_whatsapp(contato, tentativa: 1)
+    endereco = @motor.endereco_do_numero(contato.phone_number.delete_prefix('+'))
+    raise NaoLigou, 'sem_whatsapp' if endereco.nil?
+
+    destino = self.class.endereco_direto([endereco])
+    raise Waha::Client::InvalidResponse, 'check-exists devolveu um endereço que não é 1:1' if destino.nil?
+
+    Waha::ContactChatId.store!(contato, endereco)
+    destino
   rescue Waha::Client::Error => e
-    depois_da_recusa_do_motor(e, tentativa)
+    depois_da_falha_na_consulta(contato, e, tentativa)
+  end
+
+  # 422: a sessão da caixa não está conectada (o motor não consulta sem ela). Falha do próprio motor na hora (5xx, sem
+  # conexão, resposta fora do formato): mais uma vez. Sem resposta no prazo, não de novo: o pedido do painel tem 15 s
+  # (Rack::Timeout), e a ligação ainda vem depois da consulta.
+  def depois_da_falha_na_consulta(contato, erro, tentativa)
+    Rails.logger.warn("[waha calls] consultar o número no motor: #{erro.class} #{erro.status}")
+    raise NaoLigou, 'caixa_desconectada' if erro.status == 422
+    raise NaoLigou, 'nao_ligou' if tentativa > 1 || erro.is_a?(Waha::Client::Timeout) || !falha_do_motor?(erro)
+
+    endereco_pelo_whatsapp(contato, tentativa: 2)
+  end
+
+  def chamar_no_motor(destino, tentativa: 1)
+    @motor.ligar(to: destino, ref: @ref)
+  rescue Waha::Client::Timeout
+    ja_ligou || (tentativa == 1 ? chamar_no_motor(destino, tentativa: 2) : raise(NaoLigou, 'nao_ligou'))
+  rescue Waha::Client::Error => e
+    depois_da_recusa_do_motor(destino, e, tentativa)
   end
 
   # O motor recusou: o motivo que muda o cartão (sem WhatsApp, caixa desconectada) vai direto; a falha do próprio
   # motor (5xx ou sem resposta HTTP) tenta mais uma vez; o resto não ligou.
-  def depois_da_recusa_do_motor(erro, tentativa)
+  def depois_da_recusa_do_motor(destino, erro, tentativa)
     motivo = MOTIVO_DO_MOTOR[erro.status]
     raise NaoLigou, motivo if motivo
 
     Rails.logger.warn("[waha calls] ligar no motor: #{erro.class} #{erro.status}")
     raise NaoLigou, 'nao_ligou' unless tentativa == 1 && falha_do_motor?(erro)
 
-    chamar_no_motor(tentativa: 2)
+    chamar_no_motor(destino, tentativa: 2)
   end
 
   def falha_do_motor?(erro)
