@@ -2,9 +2,9 @@
 # Issue #3509: POST /c2y/calls com o chatId da conversa e um `ref` de idempotência; o motor responde já tocando.
 #
 # - O destino é o chatId que a conversa usa para mensagem (Waha::ContactChatId), só se for um endereço 1:1 do WhatsApp
-#   (`@c.us`, `@s.whatsapp.net` ou `@lid`). O contato criado no painel não tem chatId (o vínculo da caixa é um UUID), e
-#   o que teve o telefone trocado o perdeu (Waha::TelefoneNovo): o destino é o telefone dele, em `<dígitos>@c.us`.
-#   Ninguém digita número nem escolhe caixa. Grupo não liga (só 1:1).
+#   (`@c.us` ou `@lid`; o `@s.whatsapp.net` vai como `@c.us`). O contato criado no painel não tem chatId (o vínculo da
+#   caixa é um UUID), e o que teve o telefone trocado o perdeu (Waha::TelefoneNovo): o destino é o telefone dele, em
+#   `<dígitos>@c.us`. Ninguém digita número nem escolhe caixa. Grupo não liga (só 1:1), nem pelo telefone.
 # - Uma ligação por atendente, como no atender: com outra em curso, recusa e diz qual (o painel mostra a linha "já em
 #   ligação" com "Abrir a ligação"). Duas abas do mesmo atendente não passam juntas (Waha::Ligacoes::Trava).
 # - O limite opcional da caixa (Waha::Ligacoes::Limite) é conferido aqui, com a vez reservada enquanto o motor chama;
@@ -19,6 +19,8 @@
 class Waha::Ligacoes::Ligar
   EM_CURSO = %w[ringing in_progress].freeze
   ENDERECOS_1A1 = Waha::CaixaDoCelularSoComTelefone::SUFIXOS_DE_CHAT
+  C_US = '@c.us'.freeze
+  JID = '@s.whatsapp.net'.freeze
   # Quanto a trava do atendente dura, no máximo: o pior caso do Ligar, com folga.
   TRAVA_DO_ATENDENTE = 90
 
@@ -63,15 +65,25 @@ class Waha::Ligacoes::Ligar
       Waha::Ligacoes::Motor.new(inbox).liga? && destino_de(conversation).present?
   end
 
+  # Ordem: o endereço que a WAHA confirmou (chat id, jid); o telefone; o vínculo da caixa. O telefone vem antes do
+  # vínculo porque o vínculo não muda quando o telefone é trocado (Waha::TelefoneNovo tira só os atributos).
   def self.destino_de(conversation)
+    return if Crm::WhatsappGroupDetector.group_conversation?(conversation)
+
     contato = conversation.contact
-    chat_ids = Waha::ContactChatId.candidates(contato, contact_inbox: conversation.contact_inbox)
-    chat_ids.find { |chat_id| ENDERECOS_1A1.any? { |sufixo| chat_id.end_with?(sufixo) } } || do_telefone(contato)
+    endereco_direto(Waha::ContactChatId.values(contato, :chat_id, :jid)) || do_telefone(contato) ||
+      endereco_direto(Waha::ContactChatId.values(contato, :source_id, contact_inbox: conversation.contact_inbox))
+  end
+
+  # O primeiro endereço 1:1 do WhatsApp. O `@s.whatsapp.net` é o mesmo número: vai como `@c.us`, o formato do contrato.
+  def self.endereco_direto(chat_ids)
+    chat_id = chat_ids.map(&:to_s).find { |id| ENDERECOS_1A1.any? { |sufixo| id.end_with?(sufixo) } }
+    chat_id&.end_with?(JID) ? "#{chat_id.delete_suffix(JID)}#{C_US}" : chat_id
   end
 
   # O telefone do contato já é E.164 (o Contact valida): sem o `+`, são os dígitos do endereço do WhatsApp.
   def self.do_telefone(contato)
-    "#{contato.phone_number.delete_prefix('+')}@c.us" if contato&.phone_number.present?
+    "#{contato.phone_number.delete_prefix('+')}#{C_US}" if contato&.phone_number.present?
   end
 
   private
@@ -134,19 +146,27 @@ class Waha::Ligacoes::Ligar
   end
 
   def registrar(ligacao)
-    call = Call.create!(account: @conversa.account, inbox: @conversa.inbox, conversation: @conversa, contact: @conversa.contact,
-                        provider: :waha, direction: :outgoing, provider_call_id: ligacao['id'].to_s, status: 'ringing',
-                        accepted_by_agent_id: @agente.id,
-                        meta: { 'ref' => @ref, 'initiated_at' => Time.zone.now.to_i })
-    # A linha fica ligada ao registro, como a da recebida (Waha::Ligacoes::Status): é por ela que a conversa mostra a
-    # gravação e o resumo (Enterprise::Message#call_do_painel), inclusive "não gravada".
-    call.update!(message: Waha::Ligacoes::LinhaDeSaida.criar!(call, @agente))
+    call = gravar_com_a_linha(ligacao['id'].to_s)
     marcar_conversa(call)
     alcancar_o_motor(call, ligacao)
     call.reload
   rescue ActiveRecord::RecordNotUnique
     # O motor devolveu a mesma ligação (mesmo ref) para dois pedidos ao mesmo tempo: o outro já registrou.
     Call.waha.find_by!(provider_call_id: ligacao['id'].to_s)
+  end
+
+  # O registro e a linha da conversa ligada a ele, como a da recebida (Waha::Ligacoes::Status): é pela linha que a
+  # conversa mostra a gravação e o resumo (Enterprise::Message#call_do_painel), inclusive "não gravada". Gravados juntos:
+  # o aviso do motor que chega nesse meio não acha o registro sem a linha; fica em Waha::Ligacoes::AvisosDeSaida e é
+  # aplicado logo depois (alcancar_o_motor).
+  def gravar_com_a_linha(provider_call_id)
+    Call.transaction do
+      call = Call.create!(account: @conversa.account, inbox: @conversa.inbox, conversation: @conversa, contact: @conversa.contact,
+                          provider: :waha, direction: :outgoing, provider_call_id: provider_call_id, status: 'ringing',
+                          accepted_by_agent_id: @agente.id, meta: { 'ref' => @ref, 'initiated_at' => Time.zone.now.to_i })
+      call.update!(message: Waha::Ligacoes::LinhaDeSaida.criar!(call, @agente))
+      call
+    end
   end
 
   # O estado que o motor devolveu (a ligação achada pelo `ref` pode já estar em curso ou encerrada) e os avisos que

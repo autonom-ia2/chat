@@ -67,11 +67,11 @@ describe Waha::Ligacoes::Ligar do
 
     before { conversation.contact_inbox.update!(source_id: SecureRandom.uuid) }
 
-    it 'o chatId, o jid ou o @lid que a WAHA confirmou' do
+    it 'o chatId, o jid ou o @lid que a WAHA confirmou; o @s.whatsapp.net vai como @c.us' do
       expect(destino).to eq('5511900000001@c.us')
 
       contact.update!(custom_attributes: { 'waha_whatsapp_jid' => '5511900000001@s.whatsapp.net' })
-      expect(destino).to eq('5511900000001@s.whatsapp.net')
+      expect(destino).to eq('5511900000001@c.us')
 
       contact.update!(custom_attributes: { 'waha_whatsapp_chat_id' => '123456789012345@lid' })
       expect(destino).to eq('123456789012345@lid')
@@ -83,6 +83,25 @@ describe Waha::Ligacoes::Ligar do
       expect(destino).to eq('5511900000002@c.us')
       ligar
       expect(motor).to have_received(:ligar).with(to: '5511900000002@c.us', ref: 'r1')
+    end
+
+    it 'telefone trocado com o número antigo no vínculo da caixa: liga para o telefone novo' do
+      conversation.contact_inbox.update!(source_id: '5511900000001@c.us')
+      contact.update!(custom_attributes: {}, phone_number: '+5511988887777')
+
+      expect(destino).to eq('5511988887777@c.us')
+    end
+
+    it 'conversa de grupo não liga, nem se o contato do grupo tiver telefone' do
+      contact.update!(custom_attributes: { 'waha_whatsapp_chat_id' => '120363000000000000@g.us' }, phone_number: '+5511900000009')
+
+      expect(destino).to be_nil
+    end
+
+    it 'atributo gravado como número (sem aspas) não derruba a conferência do botão' do
+      contact.update!(custom_attributes: { 'waha_whatsapp_jid' => 5_511_900_000_001 }, phone_number: '+5511900000002')
+
+      expect(destino).to eq('5511900000002@c.us')
     end
 
     it 'sem endereço do WhatsApp nem telefone: o botão não aparece e não liga' do
