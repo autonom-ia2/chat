@@ -1,8 +1,13 @@
 <script setup>
-import { ref, useId } from 'vue';
+import { computed, ref, useId } from 'vue';
 import { useI18n } from 'vue-i18n';
 import DiaDoHorario from 'dashboard/routes/dashboard/settings/inbox/components/DiaDoHorario.vue';
 import CampoErro from './CampoErro.vue';
+import {
+  ORDEM_DA_SEMANA,
+  resumoDoHorario,
+  horarioParaOServidor,
+} from '../utils/horarioDaEquipe';
 
 // #3505 — o horário da equipe (as pessoas da corretora), com o mesmo layout do horário da caixa: um dia por linha,
 // "o dia todo" ou abre e fecha em 24 h pelo ChoiceSelect (DiaDoHorario). É outro horário que o do agente: diz quando
@@ -10,6 +15,8 @@ import CampoErro from './CampoErro.vue';
 // reaproveitar (#3504). `modelValue`: os 7 dias da tela (utils/horarioDaEquipe). `erro`: o texto a mostrar logo abaixo
 // da ajuda, antes dos dias (a falta de dia aberto, ou a recusa do servidor): no celular os 7 dias passam da altura da
 // tela, e embaixo deles o aviso ficaria fora da vista. Quem usa decide quando mostrar.
+// Os dias vão de segunda a domingo, como a corretora lê a semana. No celular eles começam recolhidos: o resumo
+// ("Segunda a sexta, das 09:00 às 18:00") e "Mudar os dias"; com erro, abertos, para o dia em vermelho aparecer.
 const props = defineProps({
   modelValue: { type: Array, required: true },
   desabilitado: { type: Boolean, default: false },
@@ -25,6 +32,24 @@ const emit = defineEmits(['update:modelValue']);
 const { t } = useI18n();
 const base = `horario-equipe-${useId()}`;
 const grupo = ref(null);
+const aberto = ref(false);
+const mostraDias = computed(() => aberto.value || Boolean(props.erro));
+
+// Os dias na ordem da tela (segunda a domingo), cada um com a posição dele em `modelValue`.
+const diasNaOrdem = computed(() =>
+  ORDEM_DA_SEMANA.map(numero => {
+    const indice = props.modelValue.findIndex(dia => dia.dia === numero);
+    return { indice, dia: props.modelValue[indice] };
+  }).filter(({ dia }) => dia)
+);
+
+const resumo = computed(() =>
+  resumoDoHorario(
+    t,
+    'AGENTS.CONTRATADOS.HORARIO',
+    horarioParaOServidor(props.modelValue)
+  ).map(linha => linha.charAt(0).toUpperCase() + linha.slice(1))
+);
 
 const mudarDia = (indice, dia) => {
   const dias = [...props.modelValue];
@@ -70,8 +95,49 @@ defineExpose({ focar });
     </p>
     <CampoErro v-if="erro" :id="`${base}-erro`" :texto="erro" />
     <div
-      class="flex flex-col divide-y divide-n-weak rounded-xl outline outline-1 -outline-offset-1"
-      :class="erro ? 'outline-n-ruby-9' : 'outline-n-weak'"
+      v-if="!mostraDias"
+      data-horario-resumo
+      class="flex flex-col gap-2 p-4 md:hidden rounded-xl outline outline-1 -outline-offset-1 outline-n-weak"
+    >
+      <p
+        v-for="linha in resumo"
+        :key="linha"
+        class="m-0 text-sm font-medium text-n-slate-12"
+      >
+        {{ linha }}
+      </p>
+      <p v-if="!resumo.length" class="m-0 text-sm text-n-slate-11">
+        {{ t('AGENTS.CONTRATADOS.HORARIO.ERRO_SEM_DIA') }}
+      </p>
+    </div>
+    <button
+      v-if="!erro"
+      type="button"
+      data-horario-mudar-dias
+      :aria-expanded="mostraDias ? 'true' : 'false'"
+      :aria-controls="`${base}-dias`"
+      class="inline-flex items-center gap-1 px-0 text-sm font-semibold underline bg-transparent border-0 md:hidden min-h-11 w-fit text-n-blue-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+      @click="aberto = !mostraDias"
+    >
+      {{
+        mostraDias
+          ? t('AGENTS.CONTRATADOS.HORARIO.ESCONDER_DIAS')
+          : t('AGENTS.CONTRATADOS.HORARIO.MUDAR_DIAS')
+      }}
+      <span
+        class="size-4"
+        :class="mostraDias ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'"
+        aria-hidden="true"
+      />
+    </button>
+    <div
+      :id="`${base}-dias`"
+      data-horario-dias
+      class="flex-col divide-y divide-n-weak rounded-xl outline outline-1 -outline-offset-1 md:flex"
+      :class="[
+        erro ? 'outline-n-ruby-9' : 'outline-n-weak',
+        mostraDias ? 'flex' : 'hidden',
+      ]"
     >
       <div
         aria-hidden="true"
@@ -84,7 +150,7 @@ defineExpose({ focar });
         }}</span>
       </div>
       <DiaDoHorario
-        v-for="(dia, indice) in modelValue"
+        v-for="{ dia, indice } in diasNaOrdem"
         :key="dia.dia"
         :model-value="dia"
         :desabilitado="desabilitado"

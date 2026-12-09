@@ -4469,7 +4469,9 @@
         "DOIS_DIAS": "{primeiro} and {ultimo}",
         "DAS_AS": "from {abre} to {fecha}",
         "O_DIA_TODO": "all day",
-        "GRUPO": "{dias}, {horas}"
+        "GRUPO": "{dias}, {horas}",
+        "MUDAR_DIAS": "Change the days",
+        "ESCONDER_DIAS": "Hide the days"
       },
       "JEITO": {
         "ROTULO": "Way of serving",

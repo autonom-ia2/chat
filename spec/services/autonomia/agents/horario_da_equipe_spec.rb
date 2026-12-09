@@ -111,4 +111,23 @@ RSpec.describe Autonomia::Agents::HorarioDaEquipe do
       expect(described_class.contexto_do_turno(agente)).to be_nil
     end
   end
+
+  # #3504: a Lia guarda as linhas dela em outra chave e lê o horário por aqui.
+  describe '.de' do
+    let(:account) { build_stubbed(:account) }
+
+    it 'lê as linhas de qualquer agente, no fuso da conta' do
+      allow(Autonomia::FerramentasProntas).to receive(:fuso_da_conta).with(account).and_return(zona)
+
+      horario = described_class.de(semana, account)
+
+      expect(horario.fuso).to eq(zona)
+      expect(horario.texto_para_a_instrucao).to start_with('segunda a sexta, das 09:00 às 18:00')
+    end
+
+    it 'nil sem linhas que valham' do
+      expect(described_class.de(nil, account)).to be_nil
+      expect(described_class.de([dia(1)], account)).to be_nil
+    end
+  end
 end

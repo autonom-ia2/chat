@@ -4469,7 +4469,9 @@
         "DOIS_DIAS": "{primeiro} e {ultimo}",
         "DAS_AS": "das {abre} às {fecha}",
         "O_DIA_TODO": "o dia todo",
-        "GRUPO": "{dias}, {horas}"
+        "GRUPO": "{dias}, {horas}",
+        "MUDAR_DIAS": "Mudar os dias",
+        "ESCONDER_DIAS": "Esconder os dias"
       },
       "JEITO": {
         "ROTULO": "Jeito de atender",

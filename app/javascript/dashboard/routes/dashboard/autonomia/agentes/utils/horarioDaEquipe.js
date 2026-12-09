@@ -21,7 +21,8 @@ export const horarioValido = dias =>
   temDiaAberto(dias) && dias.every(diaValido);
 
 // A semana como a corretora lê: de segunda a domingo.
-const ORDEM = [1, 2, 3, 4, 5, 6, 0];
+export const ORDEM_DA_SEMANA = [1, 2, 3, 4, 5, 6, 0];
+const ORDEM = ORDEM_DA_SEMANA;
 
 const horasDe = dia => (dia.diaTodo ? 'todo' : `${dia.abre}-${dia.fecha}`);
 

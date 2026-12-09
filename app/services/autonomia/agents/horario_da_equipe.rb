@@ -32,9 +32,14 @@ class Autonomia::Agents::HorarioDaEquipe
 
   # -> o horário guardado no agente, ou nil (ninguém escolheu ainda).
   def self.do_agente(agent)
-    linhas = ::Autonomia::Agents::Contratados.marca(agent)&.dig(CHAVE)
+    de(::Autonomia::Agents::Contratados.marca(agent)&.dig(CHAVE), agent.account)
+  end
+
+  # -> o horário destas linhas (guardadas em qualquer agente: o contratado, a Lia), no fuso da conta, ou nil quando
+  # não há horário que valha.
+  def self.de(linhas, account)
     dias = conferir(linhas)
-    dias && new(dias, fuso: ::Autonomia::FerramentasProntas.fuso_da_conta(agent.account))
+    dias && new(dias, fuso: ::Autonomia::FerramentasProntas.fuso_da_conta(account))
   end
 
   # O texto da variável da instrução: o horário, ou "não informado".
