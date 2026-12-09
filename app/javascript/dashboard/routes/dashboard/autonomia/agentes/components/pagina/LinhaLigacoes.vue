@@ -29,7 +29,15 @@ const { colocarChave, abrirCaixa } = useCaminhosDasLigacoes();
 
 const estado = computed(() => estadoDasLigacoes(props.ligacoes));
 const canal = computed(() => props.ligacoes.canal?.nome || '');
-const comRegra = computed(() => ['ligado', 'sem_chave'].includes(estado.value));
+const comRegra = computed(() =>
+  ['ligado', 'sem_chave', 'agente_desligado'].includes(estado.value)
+);
+// Por que não está atendendo, na própria linha (quem chega rolando não liga à faixa do topo).
+const textoParado = computed(() =>
+  estado.value === 'agente_desligado'
+    ? t(`${NS}.AGENTE_DESLIGADO`, { nome: props.nome })
+    : t(`${NS}.PARADO`, { nome: props.nome })
+);
 const regra = computed(() => {
   const frase = fraseDaRegra(t, NS, props.ligacoes);
   const voz = props.ligacoes.voz;
@@ -121,7 +129,7 @@ const BOTAO =
               class="i-lucide-phone-off size-4 shrink-0"
               aria-hidden="true"
             />
-            {{ t(`${NS}.PARADO`, { nome }) }}
+            {{ textoParado }}
           </p>
           <p data-regra class="m-0 text-sm text-n-slate-11">{{ regra }}</p>
 
@@ -170,7 +178,7 @@ const BOTAO =
           data-abrir-caixa
           :class="BOTAO"
           variante="contorno"
-          @click="abrirCaixa(ligacoes.canal.id)"
+          @click="abrirCaixa(ligacoes.canal.id, nome)"
         >
           {{ t(`${NS}.CANAL.ABRIR_CAIXA`) }}
         </AgenteBotao>
@@ -201,7 +209,7 @@ const BOTAO =
           data-colocar-chave
           class="max-sm:w-full"
           icone="i-lucide-key-round"
-          @click="colocarChave"
+          @click="colocarChave(nome)"
         >
           {{ t(`${NS}.SEM_CHAVE.COLOCAR`) }}
         </AgenteBotao>
