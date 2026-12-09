@@ -33,7 +33,10 @@ const limiteNaoSalvo = ref(false);
 // O limite que o servidor tem gravado, para voltar a ele se a gravação não passar.
 let limiteNoServidor = null;
 
+// A caixa já recebia ligações quando a tela abriu (null até a primeira leitura).
+let chegouLigada = null;
 const mostrar = data => {
+  if (chegouLigada === null) chegouLigada = data.ligada === true;
   lida.value = true;
   ligado.value = data.ligada;
   disponivel.value = data.disponivel;
@@ -106,15 +109,15 @@ const ler = async () => {
 
 // #3530 — quem veio da linha "Ligações" de um agente (`?voltar=`, com o `nome` dele) lê de onde veio, tem sempre como
 // voltar (também quando a caixa ainda não pode ligar) e volta sozinho para lá assim que a caixa passa a receber
-// ligações, com o próximo passo. Só caminho do próprio painel.
+// ligações, com o próximo passo. Só caminho do próprio painel, na mesma conta. Quem chegou com a caixa já ligada
+// (veio ajustar o limite, por exemplo) fica na tela.
 const { t } = useI18n();
 const route = useRoute();
 const router = useRouter();
 const caminhoDeVolta = computed(() => {
   const { voltar } = route.query;
-  return typeof voltar === 'string' && voltar.startsWith('/app/accounts/')
-    ? voltar
-    : '';
+  const daConta = `/app/accounts/${route.params.accountId}/`;
+  return typeof voltar === 'string' && voltar.startsWith(daConta) ? voltar : '';
 });
 const nomeDoAgente = computed(() =>
   typeof route.query.nome === 'string' ? route.query.nome : ''
@@ -137,7 +140,7 @@ const mudar = async ligar => {
   try {
     const { data } = await LigacoesWahaAPI.mudarChave(props.inbox.id, ligar);
     mostrar(data);
-    if (data.ligada) voltarSeVeioDeFora();
+    if (data.ligada && !chegouLigada) voltarSeVeioDeFora();
   } catch (_) {
     situacao.value = 'erro';
   }

@@ -37,7 +37,7 @@ module Autonomia::Agents::LigacoesDoAgente
     bruto = config.to_h[CHAVE]
     return unless bruto.is_a?(Hash)
 
-    PADRAO.merge(bruto.slice(*PADRAO.keys)).merge('answer' => PADRAO['answer'].merge(bruto['answer'].to_h))
+    PADRAO.merge(bruto.slice(*PADRAO.keys)).merge('answer' => PADRAO['answer'].merge(bruto['answer'].is_a?(Hash) ? bruto['answer'] : {}))
   end
 
   private
