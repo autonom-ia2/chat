@@ -75,14 +75,14 @@ class Autonomia::Agents::Voz::Ferramentas
   # etapa 6 (#3512).
   def chamar_alguem(argumentos)
     motivo = ler(argumentos)['motivo'].to_s.squish.truncate(200)
-    aviso = Autonomia::Agents::Voz::AvisoAEquipe
-    avisou = aviso.avisar!(agent: @agent, conversation: @conversation, reason: 'human_requested', motivo: motivo)
+    pedido = { agent: @agent, conversation: @conversation, reason: 'human_requested', motivo: motivo }
+    avisou, anotou = Autonomia::Agents::Voz::AvisoAEquipe.avisar_e_anotar(**pedido)
     Rails.logger.info("[voz] chamou a equipe conv=#{@conversation.id} avisou=#{avisou} motivo_chars=#{motivo.length}")
     # "Vai retornar", ao telefone, soa como "vão te ligar": a equipe responde pela conversa, então a fala diz isso (#3530).
     return { ok: true, aviso: VAI_FALAR_NO_WHATSAPP }.to_json if avisou
 
     # Sem aviso, "ficou registrado" só é verdade se a nota com o pedido entrou na conversa.
-    registro = aviso.anotado?(@conversation) ? 'Diga que o pedido ficou registrado na conversa' : SEM_REGISTRO
+    registro = anotou ? 'Diga que o pedido ficou registrado na conversa' : SEM_REGISTRO
     { ok: false, aviso: "Não deu para avisar a equipe agora. #{registro} e ofereça seguir ajudando; não prometa retorno." }.to_json
   end
 

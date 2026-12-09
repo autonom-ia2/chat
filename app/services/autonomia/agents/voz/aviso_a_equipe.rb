@@ -14,14 +14,14 @@ module Autonomia::Agents::Voz::AvisoAEquipe
   module_function
 
   def avisar!(agent:, conversation:, reason:, motivo: nil)
-    avisou = avisar_quem_cuida(agent, conversation, reason)
-    anotar(agent, conversation, motivo)
-    avisou
+    avisar_e_anotar(agent: agent, conversation: conversation, reason: reason, motivo: motivo).first
   end
 
-  # A nota do pedido desta ligação entrou na conversa (o aviso que falhou ainda pode dizer "ficou registrado").
-  def anotado?(conversation)
-    conversation.messages.where(private: true, created_at: 2.minutes.ago..).any? { |nota| nota.content_attributes.to_h[MARCA_DA_NOTA] }
+  # [avisou, anotou]: se a equipe foi avisada e se a nota DESTE pedido entrou na conversa (sem aviso, a agente só diz
+  # que o pedido "ficou registrado" quando a nota dele existe).
+  def avisar_e_anotar(agent:, conversation:, reason:, motivo: nil)
+    avisou = avisar_quem_cuida(agent, conversation, reason)
+    [avisou, anotar(agent, conversation, motivo).present?]
   end
 
   def avisar_quem_cuida(agent, conversation, reason)

@@ -76,6 +76,16 @@ RSpec.describe Autonomia::Agents::Voz::Ferramentas do
     expect(JSON.parse(saida)['aviso']).to include('ficou registrado na conversa')
   end
 
+  it 'sem conseguir avisar e com a nota deste pedido falhando, não diz que ficou registrado (mesmo com outra nota recente)' do
+    allow(Autonomia::Agents::Voz::AvisoAEquipe).to receive(:avisar_quem_cuida).and_return(false)
+    ferramentas.executar('chamar_alguem_da_equipe', '{"motivo":"pedido anterior"}', call_id: 'c1')
+    allow(Messages::MessageBuilder).to receive(:new).and_raise(StandardError)
+
+    saida, = ferramentas.executar('chamar_alguem_da_equipe', '{"motivo":"pedido novo"}', call_id: 'c2')
+
+    expect(JSON.parse(saida)['aviso']).not_to include('registrado')
+  end
+
   %w[adiada_pelo_intervalo ja_adiada].each do |desfecho|
     it "a avaliação da Atribuição ficou para o fim do intervalo (#{desfecho}): conta como aviso, sem pedido aos administradores" do
       account.enable_features!(Autonomia::Agents::AgenteSoInforma::FLAG)
