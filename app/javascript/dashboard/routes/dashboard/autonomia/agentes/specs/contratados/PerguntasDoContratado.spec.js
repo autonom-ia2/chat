@@ -222,4 +222,84 @@ describe('PerguntasDoContratado (#3505)', () => {
       gaveta.querySelector('[data-pergunta="destinos"][data-fixa]')
     ).not.toBeNull();
   });
+
+  // #3569 — o bloco "Depois do preço" (Justos): conta à parte, mostra a condição e grava junto das perguntas.
+  describe('with the "Depois do preço" block', () => {
+    const COM_OFERTAS = [
+      {
+        id: 'placa',
+        texto: 'Qual a placa do carro?',
+        bloco: 'O carro',
+        fixa: true,
+        tirada: false,
+      },
+      {
+        id: 'leilao',
+        texto: 'O carro veio de leilão ou já teve perda total?',
+        bloco: 'O carro',
+        fixa: false,
+        tirada: true,
+      },
+      {
+        id: 'carro_reserva_maior',
+        texto: 'Quer carro reserva por mais dias?',
+        bloco: 'Depois do preço',
+        fixa: false,
+        tirada: true,
+        depois: true,
+        se: 'o plano que o cliente olha ainda não tiver isso. Pergunta uma vez, depois de mostrar o preço',
+      },
+      {
+        id: 'vidros',
+        texto: 'Quer incluir a assistência de vidros?',
+        bloco: 'Depois do preço',
+        fixa: false,
+        tirada: true,
+        depois: true,
+        se: 'o plano que o cliente olha ainda não tiver isso. Pergunta uma vez, depois de mostrar o preço',
+      },
+    ];
+
+    it('counts the questions before quoting apart from the offers after the price', () => {
+      const wrapper = montar({ agente: agente(COM_OFERTAS), nome: 'Juliete' });
+      expect(wrapper.get('[data-quantas]').text()).toBe(
+        '1 pergunta antes de cotar'
+      );
+      expect(wrapper.get('[data-ofertas]').text()).toBe(
+        'Nenhuma melhoria oferecida depois do preço'
+      );
+      expect(wrapper.text()).toContain(
+        'Depois do preço, Juliete oferece as melhorias que você escolher.'
+      );
+    });
+
+    it('turns an offer on and saves it with the questions', async () => {
+      const wrapper = montar({ agente: agente(COM_OFERTAS), nome: 'Juliete' });
+      await abrir(wrapper);
+      no('[data-bloco="Depois do preço"] h3 button').click();
+      await flushPromises();
+      const gaveta = no('[role="dialog"]');
+      expect(gaveta.textContent).toContain(
+        'Só pergunta se o plano que o cliente olha ainda não tiver isso.'
+      );
+      no('[data-pergunta="vidros"][role="switch"]').click();
+      await flushPromises();
+
+      expect(api.salvarDados).toHaveBeenCalledWith(9, {
+        perguntas: ['vidros'],
+      });
+      expect(wrapper.get('[data-quantas]').text()).toBe(
+        '1 pergunta antes de cotar'
+      );
+      expect(wrapper.get('[data-ofertas]').text()).toBe(
+        '1 melhoria oferecida depois do preço'
+      );
+    });
+  });
+
+  it('a model without offers keeps the old texts and no offers line', () => {
+    const wrapper = montar();
+    expect(wrapper.find('[data-ofertas]').exists()).toBe(false);
+    expect(wrapper.text()).not.toContain('Depois do preço');
+  });
 });

@@ -2295,6 +2295,8 @@ pt_BR:
           quem_dirige: "Quem dirige"
           viagem: "A viagem"
           viajantes: "Quem viaja"
+          depois_do_preco: "Depois do preço"
+        se_depois: "o plano que o cliente olha ainda não tiver isso. Pergunta uma vez, depois de mostrar o preço"
         seguro_auto_justos:
           placa: "Qual a placa do carro?"
           cep_pernoite: "Qual o CEP onde o carro dorme?"
@@ -2306,6 +2308,14 @@ pt_BR:
           leilao: "O carro veio de leilão ou já teve perda total?"
           modificado: "O carro tem alguma modificação fora do original de fábrica?"
           uso: "O carro é de aplicativo ou táxi, elétrico, blindado ou tem kit gás?"
+          carro_reserva_maior: "Quer carro reserva por mais dias?"
+          franquia_menor: "Quer uma franquia menor (a parte do conserto que você paga depois de uma batida)?"
+          mais_terceiros: "Quer mais proteção se bater em outro carro ou machucar alguém?"
+          morte_e_invalidez: "Quer um valor maior em caso de morte ou invalidez de quem está no carro?"
+          vidros: "Quer incluir a assistência de vidros?"
+          lataria: "Quer incluir a assistência de lataria e pintura?"
+          buracos: "Quer incluir a assistência contra buracos?"
+          residencial: "Quer incluir a assistência para a sua casa?"
         seguro_viagem_universal:
           destinos: "Para onde vai a viagem?"
           datas: "Quais as datas de ida e de volta?"

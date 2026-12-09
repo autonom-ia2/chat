@@ -4524,7 +4524,13 @@
         "GAVETA_MUDA": "Escolha o que mais {nome} pergunta antes de cotar. Ligada: {nome} pergunta ao cliente e a resposta entra na cotação, que sai mais certa. Desligada: {nome} não pergunta.",
         "GAVETA_VE": "{nome} faz as perguntas ligadas, uma por vez, antes de cotar. Para mudar esta lista, fale com quem cuida dos agentes na sua conta.",
         "ERRO_ABERTA": "Não deu para salvar. A pergunta voltou a ficar como estava. Toque nela de novo. Se não der, fale com o suporte da Autonom.ia.",
-        "ERRO_FECHADA": "Não deu para salvar a mudança nas perguntas de {nome}. Ficou como estava. Toque em Alterar e mude de novo. Se não der, fale com o suporte da Autonom.ia."
+        "ERRO_FECHADA": "Não deu para salvar a mudança nas perguntas de {nome}. Ficou como estava. Toque em Alterar e mude de novo. Se não der, fale com o suporte da Autonom.ia.",
+        "NOTA_MUDA_COM_OFERTAS": "Antes de cotar, {nome} pergunta ao cliente o que a cotação precisa, uma pergunta por vez. Depois do preço, {nome} oferece as melhorias que você escolher. O que você mudar vale já na próxima mensagem do cliente.",
+        "NOTA_VE_COM_OFERTAS": "Antes de cotar, {nome} pergunta ao cliente o que a cotação precisa, uma pergunta por vez. Depois do preço, {nome} oferece as melhorias ligadas.",
+        "OFERTAS": "{n} melhoria oferecida depois do preço | {n} melhorias oferecidas depois do preço",
+        "SEM_OFERTAS": "Nenhuma melhoria oferecida depois do preço",
+        "GAVETA_MUDA_COM_OFERTAS": "Escolha o que mais {nome} pergunta. Antes de cotar: a resposta entra na cotação, que sai mais certa. Depois do preço: {nome} oferece a melhoria ao cliente e, se ele quiser, mostra o preço novo. Desligada: {nome} não pergunta.",
+        "GAVETA_VE_COM_OFERTAS": "{nome} faz as perguntas ligadas, uma por vez: antes de cotar, o que a cotação precisa; depois do preço, as melhorias que oferece ao cliente. Para mudar esta lista, fale com quem cuida dos agentes na sua conta."
       }
     }
   }

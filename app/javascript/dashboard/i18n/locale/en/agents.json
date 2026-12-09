@@ -4524,7 +4524,13 @@
         "GAVETA_MUDA": "Choose what else {nome} asks before quoting. On: {nome} asks the customer and the answer goes into the quote, which comes out more accurate. Off: {nome} does not ask.",
         "GAVETA_VE": "{nome} asks the questions that are on, one at a time, before quoting. To change this list, talk to whoever manages the agents in your account.",
         "ERRO_ABERTA": "Could not save. The question went back to how it was. Tap it again. If it still fails, contact Autonom.ia support.",
-        "ERRO_FECHADA": "Could not save the change to {nome}'s questions. Nothing changed. Tap Change and try again. If it still fails, contact Autonom.ia support."
+        "ERRO_FECHADA": "Could not save the change to {nome}'s questions. Nothing changed. Tap Change and try again. If it still fails, contact Autonom.ia support.",
+        "NOTA_MUDA_COM_OFERTAS": "Before quoting, {nome} asks the customer what the quote needs, one question at a time. After the price, {nome} offers the upgrades you choose. What you change here applies from the customer's next message.",
+        "NOTA_VE_COM_OFERTAS": "Before quoting, {nome} asks the customer what the quote needs, one question at a time. After the price, {nome} offers the upgrades that are on.",
+        "OFERTAS": "{n} upgrade offered after the price | {n} upgrades offered after the price",
+        "SEM_OFERTAS": "No upgrades offered after the price",
+        "GAVETA_MUDA_COM_OFERTAS": "Choose what else {nome} asks. Before quoting: the answer goes into the quote, which comes out more accurate. After the price: {nome} offers the upgrade to the customer and, if they want it, shows the new price. Off: {nome} does not ask.",
+        "GAVETA_VE_COM_OFERTAS": "{nome} asks the questions that are on, one at a time: before quoting, what the quote needs; after the price, the upgrades offered to the customer. To change this list, talk to whoever manages the agents in your account."
       }
     }
   }

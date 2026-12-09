@@ -7,6 +7,11 @@
 #   de cotação do fornecedor já recebe (Justos: `ParametrosDaCotacaoAuto`; Universal: `CotarSeguroViagem`), para a
 #   resposta ir na cotação. `instrucao` é o que o agente lê: como perguntar e em que campo a resposta vai.
 #
+# #3569: as ofertas `depois` (bloco "Depois do preço") são o que o agente oferece ao cliente depois de mostrar o preço,
+# uma vez, e simula se ele quiser: coberturas que a ferramenta de simulação já recebe (Justos: `simular_seguro_auto`).
+# Moram na mesma lista e na mesma chave das perguntas (a tela é a mesma gaveta), mas vão ao agente noutra variável
+# (`$ofertasLigadas`), na apresentação do preço, nunca na coleta antes de cotar.
+#
 # Guardado em `config['contratado']['perguntas']`: os ids ligados. Sem a chave (o contratado de antes), nenhuma ligada,
 # e a instrução diz "nenhuma": o agente pergunta só o mínimo, como sempre. O texto que a corretora vê vem do i18n
 # (`autonomia.contratados.perguntas.<modelo>`); o do agente, daqui, em português, como a instrução.
@@ -38,7 +43,28 @@ module Autonomia::Agents::Contratados::Perguntas
                        '7.6; não: siga.' },
       { 'id' => 'uso', 'bloco' => 'carro',
         'instrucao' => 'Se o carro é usado em aplicativo ou táxi, ou se é elétrico, blindado ou tem kit gás. Sim: ' \
-                       '`fora_do_perfil` com o caso dele e siga a 7.6; não: siga.' }
+                       '`fora_do_perfil` com o caso dele e siga a 7.6; não: siga.' },
+      { 'id' => 'carro_reserva_maior', 'bloco' => 'depois_do_preco', 'depois' => true,
+        'instrucao' => 'Carro reserva por mais dias, quando o plano não tem carro reserva ou tem menos dias que o máximo. ' \
+                       'Quer: `carro_reserva: "maximo"`, ou os dias que ele disser.' },
+      { 'id' => 'franquia_menor', 'bloco' => 'depois_do_preco', 'depois' => true,
+        'instrucao' => 'Franquia menor na batida, quando o plano tem batida (colisão) com franquia maior que a reduzida. ' \
+                       'Quer: `colisao: "reduzida"`.' },
+      { 'id' => 'mais_terceiros', 'bloco' => 'depois_do_preco', 'depois' => true,
+        'instrucao' => 'Mais proteção para os outros (danos a outros carros e a outras pessoas), quando o plano tem ' \
+                       'menos que o máximo. Quer: `danos_materiais`, `danos_corporais` e `danos_morais` em "maximo", ou ' \
+                       'o valor que ele disser.' },
+      { 'id' => 'morte_e_invalidez', 'bloco' => 'depois_do_preco', 'depois' => true,
+        'instrucao' => 'Valor maior para morte ou invalidez de quem está no carro, quando o plano tem menos que o ' \
+                       'máximo. Quer: `morte_e_invalidez: "maximo"`, ou o valor que ele disser.' },
+      { 'id' => 'vidros', 'bloco' => 'depois_do_preco', 'depois' => true,
+        'instrucao' => 'Assistência de vidros, quando o plano não tem. Quer: `vidros: true`.' },
+      { 'id' => 'lataria', 'bloco' => 'depois_do_preco', 'depois' => true,
+        'instrucao' => 'Assistência de lataria e pintura, quando o plano não tem. Quer: `lataria: true`.' },
+      { 'id' => 'buracos', 'bloco' => 'depois_do_preco', 'depois' => true,
+        'instrucao' => 'Assistência contra buracos, quando o plano não tem. Quer: `buracos: true`.' },
+      { 'id' => 'residencial', 'bloco' => 'depois_do_preco', 'depois' => true,
+        'instrucao' => 'Assistência residencial (para a casa dele), quando o plano não tem. Quer: `residencial: true`.' }
     ],
     'seguro_viagem_universal' => [
       { 'id' => 'destinos', 'bloco' => 'viagem', 'fixa' => true },
@@ -93,19 +119,29 @@ module Autonomia::Agents::Contratados::Perguntas
 
     ligadas = ligadas(agent)
     itens.map do |item|
-      { 'id' => item['id'], 'texto' => I18n.t("#{I18N}.#{modelo}.#{item['id']}"),
-        'bloco' => I18n.t("#{I18N}.blocos.#{item['bloco']}"), 'fixa' => item['fixa'] == true,
-        'tirada' => !(item['fixa'] || ligadas.include?(item['id'])) }
+      linha = { 'id' => item['id'], 'texto' => I18n.t("#{I18N}.#{modelo}.#{item['id']}"),
+                'bloco' => I18n.t("#{I18N}.blocos.#{item['bloco']}"), 'fixa' => item['fixa'] == true,
+                'tirada' => !(item['fixa'] || ligadas.include?(item['id'])) }
+      item['depois'] ? linha.merge('depois' => true, 'se' => I18n.t("#{I18N}.se_depois")) : linha
     end
   end
 
-  # O texto da variável `$perguntasLigadas` da instrução: uma linha por pergunta ligada, ou "nenhuma".
+  # O texto da variável `$perguntasLigadas` da instrução: uma linha por pergunta ligada antes de cotar, ou "nenhuma".
   def texto_do_agente(agent)
-    ligadas = ligadas(agent)
-    return NENHUMA if ligadas.empty?
+    linhas(agent, depois: false)
+  end
 
-    modelo = ::Autonomia::Agents::Contratados.marca(agent)['modelo']
-    do_modelo(modelo).select { |item| ligadas.include?(item['id']) }
-                     .each_with_index.map { |item, indice| "#{indice + 1}. #{item['instrucao']}" }.join("\n")
+  # O texto da variável `$ofertasLigadas` (#3569): uma linha por oferta ligada depois do preço, ou "nenhuma".
+  def ofertas_do_agente(agent)
+    linhas(agent, depois: true)
+  end
+
+  def linhas(agent, depois:)
+    ligadas = ligadas(agent)
+    modelo = ::Autonomia::Agents::Contratados.marca(agent)&.dig('modelo')
+    escolhidas = Array(do_modelo(modelo)).select { |item| ligadas.include?(item['id']) && (item['depois'] == true) == depois }
+    return NENHUMA if escolhidas.empty?
+
+    escolhidas.each_with_index.map { |item, indice| "#{indice + 1}. #{item['instrucao']}" }.join("\n")
   end
 end
