@@ -1,6 +1,6 @@
 {
   "CALLS_PAGE": {
-    "HEADER": "Ligações",
+    "HEADER": "Chamadas",
     "ALL_CALLS": "Todas as chamadas",
     "ALL_CALLS_COUNT": "Todas as chamadas ({count})",
     "EMPTY_STATE": "Nenhuma chamada encontrada",

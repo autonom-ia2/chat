@@ -108,6 +108,7 @@ export const gravacaoDaLigacao = chamada => {
     avisada: gravacao.equipeAvisada === true,
     parouEm: gravacao.parouEm,
     resumo: guardada ? chamada.resumo?.estado || 'fazendo' : null,
+    resumoEm: chamada.resumo?.em || 0,
     quis: chamada.resumo?.quis || '',
     combinado: chamada.resumo?.combinado || '',
     falas: Array.isArray(chamada.falas) ? chamada.falas : [],
@@ -199,7 +200,7 @@ export const linhaDaGravacao = chamada => {
   if (estado.resumo === 'pronto' && estado.quis) {
     return { tipo: 'pronto', quis: estado.quis, combinado: estado.combinado };
   }
-  if (['fazendo', 'nao_deu'].includes(estado.resumo)) {
+  if (['fazendo', 'nao_deu', 'sem_resumo'].includes(estado.resumo)) {
     return { tipo: estado.resumo };
   }
   return null;

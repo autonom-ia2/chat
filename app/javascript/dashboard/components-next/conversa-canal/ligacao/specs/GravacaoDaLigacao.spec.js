@@ -153,4 +153,35 @@ describe('GravacaoDaLigacao', () => {
     expect(wrapper.find('[data-ir-para-a-chave]').exists()).toBe(false);
     expect(wrapper.get('[data-chave-atendente]').text()).toContain('Ana Souza');
   });
+
+  it('depois de "Tentar agora", o estado novo do servidor traz de volta o caminho da chave', async () => {
+    LigacoesWahaAPI.resumir.mockResolvedValue({});
+    const wrapper = montar({
+      call: gravada({ estado: 'sem_credito', em: 100 }),
+    });
+
+    await wrapper.get('[data-tentar-agora]').trigger('click');
+    await flushPromises();
+    expect(wrapper.text()).toContain(TEXTO.FAZENDO);
+    expect(wrapper.find('[data-ir-para-a-chave]').exists()).toBe(false);
+
+    await wrapper.setProps({
+      call: gravada({ estado: 'sem_credito', em: 160 }),
+    });
+    expect(wrapper.text()).toContain(TEXTO.SEM_CREDITO_TITULO);
+    expect(wrapper.find('[data-ir-para-a-chave]').exists()).toBe(true);
+  });
+
+  it('o problema da chave que a conta já resolveu vira "sem resumo", com "Resumir"', async () => {
+    LigacoesWahaAPI.resumir.mockResolvedValue({});
+    const wrapper = montar({ call: gravada({ estado: 'sem_resumo' }) });
+
+    expect(wrapper.text()).toContain(TEXTO.SEM_RESUMO);
+    expect(wrapper.find('[data-ir-para-a-chave]').exists()).toBe(false);
+    await wrapper.get('[data-tentar-de-novo]').trigger('click');
+    await flushPromises();
+
+    expect(LigacoesWahaAPI.resumir).toHaveBeenCalledWith(9);
+    expect(wrapper.text()).toContain(TEXTO.FAZENDO);
+  });
 });

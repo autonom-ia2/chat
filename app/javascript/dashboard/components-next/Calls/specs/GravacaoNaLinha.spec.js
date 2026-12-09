@@ -107,4 +107,38 @@ describe('GravacaoNaLinha', () => {
       montar({ recordingUrl: null }).find('[data-gravacao-na-linha]').exists()
     ).toBe(false);
   });
+
+  it('sem resumo (a conta já resolveu a chave): "Resumir" pede o resumo da ligação', async () => {
+    LigacoesWahaAPI.resumir.mockResolvedValue({});
+    const wrapper = montar({
+      gravacao: { estado: 'pronta' },
+      resumo: { estado: 'sem_resumo', em: 100 },
+    });
+
+    expect(wrapper.text()).toContain(TEXTO.SEM_RESUMO_CURTO);
+    await wrapper.get('[data-tentar-de-novo]').trigger('click');
+    await flushPromises();
+    expect(wrapper.text()).toBe(TEXTO.FAZENDO);
+  });
+
+  it('o resumo que volta a não sair depois do pedido mostra de novo "Tentar de novo"', async () => {
+    LigacoesWahaAPI.resumir.mockResolvedValue({});
+    const wrapper = montar({
+      gravacao: { estado: 'pronta' },
+      resumo: { estado: 'nao_deu', em: 100 },
+    });
+
+    await wrapper.get('[data-tentar-de-novo]').trigger('click');
+    await flushPromises();
+    await wrapper.setProps({
+      call: {
+        id: 9,
+        recordingUrl: 'https://painel/ligacao.ogg',
+        gravacao: { estado: 'pronta' },
+        resumo: { estado: 'nao_deu', em: 190 },
+      },
+    });
+
+    expect(wrapper.find('[data-tentar-de-novo]').exists()).toBe(true);
+  });
 });

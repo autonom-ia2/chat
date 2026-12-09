@@ -137,7 +137,10 @@
       "QUEM_ADMINISTRA": "the account administrator",
       "VER_NA_CONVERSA": "See in the conversation",
       "ATRASADA_CURTO": "The recording is late. The system keeps fetching it on its own.",
-      "ATRASADA_CURTO_AVISADA": "The recording is late. The system keeps fetching it on its own and the {marca} team has been told."
+      "ATRASADA_CURTO_AVISADA": "The recording is late. The system keeps fetching it on its own and the {marca} team has been told.",
+      "SEM_RESUMO": "This call has no summary yet.",
+      "SEM_RESUMO_CURTO": "No summary yet.",
+      "RESUMIR": "Summarize"
     },
     "PAGINA": {
       "SEM_CHAVE_TITULO_ATENDENTE": "Call summaries are not on yet",
@@ -147,7 +150,11 @@
       "OUVIR": "Listen to the call",
       "PAUSAR": "Pause",
       "POSICAO": "Position in the recording",
-      "VELOCIDADE": "Speed {velocidade}"
+      "VELOCIDADE": "Speed {velocidade}",
+      "MENU": "Calls",
+      "TITULO": "Calls",
+      "TODAS": "All calls",
+      "TODAS_CONTAGEM": "All calls ({count})"
     },
     "CHAVE_DA_IA": {
       "VEIO_DA_LIGACAO": "You came from the call with {nome}. After saving the key, you go back to it and the summary starts on its own.",

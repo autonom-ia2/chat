@@ -3,13 +3,16 @@
 // resumo em uma linha com o caminho para a conversa (onde está o texto de tudo o que foi
 // dito), ou o que está acontecendo com a gravação. Os problemas da chave da OpenAI não
 // aparecem aqui: a faixa do topo da página cuida deles, uma vez só.
-import { computed, ref } from 'vue';
+import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
 import { useMapGetter } from 'dashboard/composables/store';
-import LigacoesWahaAPI from 'dashboard/api/ligacoesWaha';
 import Icon from 'dashboard/components-next/icon/Icon.vue';
-import { linhaDaGravacao } from 'dashboard/components-next/conversa-canal/ligacao/ligacao';
+import {
+  gravacaoDaLigacao,
+  linhaDaGravacao,
+} from 'dashboard/components-next/conversa-canal/ligacao/ligacao';
+import { useResumoPedido } from 'dashboard/components-next/conversa-canal/ligacao/useResumoPedido';
 
 const props = defineProps({
   call: { type: Object, required: true },
@@ -19,13 +22,19 @@ const { t } = useI18n();
 const route = useRoute();
 const globalConfig = useMapGetter('globalConfig/get');
 
-const pedindo = ref(false);
-const pedido = ref(false);
-const pedidoFalhou = ref(false);
+const {
+  pedido,
+  pedindo,
+  pedidoFalhou,
+  pedir: tentarDeNovo,
+} = useResumoPedido(
+  () => props.call.id,
+  computed(() => gravacaoDaLigacao(props.call))
+);
 
 const linha = computed(() => {
   const atual = linhaDaGravacao(props.call);
-  if (pedido.value && atual?.tipo === 'nao_deu') return { tipo: 'fazendo' };
+  if (pedido.value && atual) return { tipo: 'fazendo' };
   return atual;
 });
 
@@ -53,19 +62,6 @@ const naConversa = computed(() => ({
   },
   query: props.call.messageId ? { messageId: props.call.messageId } : {},
 }));
-
-const tentarDeNovo = async () => {
-  pedindo.value = true;
-  pedidoFalhou.value = false;
-  try {
-    await LigacoesWahaAPI.resumir(props.call.id);
-    pedido.value = true;
-  } catch {
-    pedidoFalhou.value = true;
-  } finally {
-    pedindo.value = false;
-  }
-};
 </script>
 
 <template>
@@ -119,11 +115,15 @@ const tentarDeNovo = async () => {
           {{ t('LIGACAO_NO_PAINEL.GRAVACAO.FAZENDO') }}
         </template>
         <template v-else>
-          {{
-            pedidoFalhou
-              ? t('LIGACAO_NO_PAINEL.GRAVACAO.TENTAR_FALHOU')
-              : t('LIGACAO_NO_PAINEL.GRAVACAO.NAO_DEU')
-          }}
+          <template v-if="pedidoFalhou">
+            {{ t('LIGACAO_NO_PAINEL.GRAVACAO.TENTAR_FALHOU') }}
+          </template>
+          <template v-else-if="linha.tipo === 'sem_resumo'">
+            {{ t('LIGACAO_NO_PAINEL.GRAVACAO.SEM_RESUMO_CURTO') }}
+          </template>
+          <template v-else>
+            {{ t('LIGACAO_NO_PAINEL.GRAVACAO.NAO_DEU') }}
+          </template>
           <button
             type="button"
             class="inline-flex items-center min-h-11 -my-3 ms-1 px-0 bg-transparent font-medium text-n-blue-11"
@@ -131,7 +131,11 @@ const tentarDeNovo = async () => {
             data-tentar-de-novo
             @click="tentarDeNovo"
           >
-            {{ t('LIGACAO_NO_PAINEL.GRAVACAO.TENTAR_DE_NOVO') }}
+            {{
+              linha.tipo === 'sem_resumo'
+                ? t('LIGACAO_NO_PAINEL.GRAVACAO.RESUMIR')
+                : t('LIGACAO_NO_PAINEL.GRAVACAO.TENTAR_DE_NOVO')
+            }}
           </button>
         </template>
       </span>

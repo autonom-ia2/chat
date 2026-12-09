@@ -148,6 +148,9 @@ describe('página Ligações', () => {
     expect(linhaDaGravacao(pronta({ estado: 'fazendo' }))).toEqual({
       tipo: 'fazendo',
     });
+    expect(linhaDaGravacao(pronta({ estado: 'sem_resumo' }))).toEqual({
+      tipo: 'sem_resumo',
+    });
   });
 
   it('os problemas da chave e a ligação sem gravação não têm linha', () => {

@@ -137,7 +137,10 @@
       "QUEM_ADMINISTRA": "o administrador da conta",
       "VER_NA_CONVERSA": "Ver na conversa",
       "ATRASADA_CURTO": "A gravação está atrasada. O sistema continua buscando sozinho.",
-      "ATRASADA_CURTO_AVISADA": "A gravação está atrasada. O sistema continua buscando sozinho e a equipe da {marca} já foi avisada."
+      "ATRASADA_CURTO_AVISADA": "A gravação está atrasada. O sistema continua buscando sozinho e a equipe da {marca} já foi avisada.",
+      "SEM_RESUMO": "Esta ligação ainda não tem resumo.",
+      "SEM_RESUMO_CURTO": "Sem resumo.",
+      "RESUMIR": "Resumir"
     },
     "PAGINA": {
       "SEM_CHAVE_TITULO_ATENDENTE": "O resumo das ligações ainda não foi ativado",
@@ -147,7 +150,11 @@
       "OUVIR": "Ouvir a ligação",
       "PAUSAR": "Pausar",
       "POSICAO": "Posição na gravação",
-      "VELOCIDADE": "Velocidade {velocidade}"
+      "VELOCIDADE": "Velocidade {velocidade}",
+      "MENU": "Ligações",
+      "TITULO": "Ligações",
+      "TODAS": "Todas as ligações",
+      "TODAS_CONTAGEM": "Todas as ligações ({count})"
     },
     "CHAVE_DA_IA": {
       "VEIO_DA_LIGACAO": "Você veio da ligação com {nome}. Depois de salvar a chave, você volta para ela e o resumo começa sozinho.",

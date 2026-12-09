@@ -9,7 +9,6 @@ import { useRouter } from 'vue-router';
 import { usePermissionGranted } from 'dashboard/composables/useCanManage';
 import { useMapGetter } from 'dashboard/composables/store';
 import { emitter } from 'shared/helpers/mitt';
-import LigacoesWahaAPI from 'dashboard/api/ligacoesWaha';
 import AudioDoWhatsapp from '../audio/AudioDoWhatsapp.vue';
 import Button from 'dashboard/components-next/button/Button.vue';
 import Icon from 'dashboard/components-next/icon/Icon.vue';
@@ -23,6 +22,7 @@ import {
   nomeDeQuemAdministra,
   tempoDaFala,
 } from './ligacao';
+import { useResumoPedido } from './useResumoPedido';
 
 const props = defineProps({
   call: { type: Object, required: true },
@@ -47,13 +47,14 @@ const quemAdministra = computed(
     t('LIGACAO_NO_PAINEL.GRAVACAO.QUEM_ADMINISTRA')
 );
 const aberta = ref(false);
-const pedindo = ref(false);
-const pedidoFalhou = ref(false);
-const resumoPedido = ref(false);
+const {
+  pedido: resumoPedido,
+  pedindo,
+  pedidoFalhou,
+  pedir: tentarDeNovo,
+} = useResumoPedido(() => props.call.id, estado);
 const resumo = computed(() =>
-  resumoPedido.value && estado.value.resumo !== 'pronto'
-    ? 'fazendo'
-    : estado.value.resumo
+  resumoPedido.value ? 'fazendo' : estado.value.resumo
 );
 const problemaDaChave = computed(() =>
   PROBLEMAS_DA_CHAVE.includes(resumo.value)
@@ -118,19 +119,6 @@ const irParaAChave = () => {
   const { link, rota } = destinoDaChave(resumo.value, props.conversationId);
   if (link) window.open(link, '_blank', 'noopener');
   else router.push(rota);
-};
-
-const tentarDeNovo = async () => {
-  pedindo.value = true;
-  pedidoFalhou.value = false;
-  try {
-    await LigacoesWahaAPI.resumir(props.call.id);
-    resumoPedido.value = true;
-  } catch {
-    pedidoFalhou.value = true;
-  } finally {
-    pedindo.value = false;
-  }
 };
 
 const ouvirDe = segundos => {
@@ -221,7 +209,7 @@ const VERDE = 'text-[#008069] dark:text-[#21C063]';
         <span>{{ t('LIGACAO_NO_PAINEL.GRAVACAO.FAZENDO') }}</span>
       </p>
       <p
-        v-else-if="resumo === 'nao_deu'"
+        v-else-if="resumo === 'nao_deu' || resumo === 'sem_resumo'"
         class="m-0 flex items-start gap-1.5"
         :class="APOIO"
         role="status"
@@ -232,11 +220,15 @@ const VERDE = 'text-[#008069] dark:text-[#21C063]';
           :class="VERDE"
         />
         <span>
-          {{
-            pedidoFalhou
-              ? t('LIGACAO_NO_PAINEL.GRAVACAO.TENTAR_FALHOU')
-              : t('LIGACAO_NO_PAINEL.GRAVACAO.NAO_DEU')
-          }}
+          <template v-if="pedidoFalhou">
+            {{ t('LIGACAO_NO_PAINEL.GRAVACAO.TENTAR_FALHOU') }}
+          </template>
+          <template v-else-if="resumo === 'sem_resumo'">
+            {{ t('LIGACAO_NO_PAINEL.GRAVACAO.SEM_RESUMO') }}
+          </template>
+          <template v-else>
+            {{ t('LIGACAO_NO_PAINEL.GRAVACAO.NAO_DEU') }}
+          </template>
           <button
             type="button"
             class="inline min-h-11 -my-3 px-0 bg-transparent text-[14px] font-medium"
@@ -245,7 +237,11 @@ const VERDE = 'text-[#008069] dark:text-[#21C063]';
             data-tentar-de-novo
             @click="tentarDeNovo"
           >
-            {{ t('LIGACAO_NO_PAINEL.GRAVACAO.TENTAR_DE_NOVO') }}
+            {{
+              resumo === 'sem_resumo'
+                ? t('LIGACAO_NO_PAINEL.GRAVACAO.RESUMIR')
+                : t('LIGACAO_NO_PAINEL.GRAVACAO.TENTAR_DE_NOVO')
+            }}
           </button>
         </span>
       </p>
@@ -399,6 +395,7 @@ const VERDE = 'text-[#008069] dark:text-[#21C063]';
               size="sm"
               class="!h-11"
               :is-loading="pedindo"
+              data-tentar-agora
               @click="tentarDeNovo"
             />
           </div>

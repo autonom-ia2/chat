@@ -137,7 +137,7 @@ onMounted(async () => {
     <header class="shrink-0">
       <div class="w-full px-6 pt-6">
         <h1 class="text-xl font-medium text-n-slate-12">
-          {{ t('CALLS_PAGE.HEADER') }}
+          {{ t('LIGACAO_NO_PAINEL.PAGINA.TITULO') }}
         </h1>
       </div>
       <CallsFilterBar
