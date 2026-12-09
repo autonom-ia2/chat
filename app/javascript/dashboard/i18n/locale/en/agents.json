@@ -2178,7 +2178,7 @@
             "VOZ_TEXTO": "The voice matches the name {nome}. To hear it, save and call {canal} from another phone. To change it, edit Name and way of talking.",
             "VOZ_A_ESCOLHER": "Voice",
             "VOZ_A_ESCOLHER_TEXTO": "The voice will match the name {nome}. To hear it, save and call {canal} from another phone. To change it later, edit Name and way of talking.",
-            "PASSAR": "When the customer asks for a person, {nome} tells the team. The call goes to whoever has the panel open, in the order you choose in Assignment. If nobody has the panel open, {nome} tells the customer someone will call back, and the conversation stays open for the team.",
+            "PASSAR": "If the customer asks for a person, {nome} lets the team know and tells them someone will get back to them. The request is noted in the conversation for whoever picks it up.",
             "ESCOLHER_QUEM": "Choose who receives",
             "PRIVACIDADE": "Every call is recorded only here in the panel, with what was said and a summary. The customer gets none of it. Each minute of a call uses more OpenAI credit than a message, and the cost of each call shows in AI Management.",
             "SEM_CHAVE": "You can set everything up now. {nome} starts answering as soon as the key is added. Until then, calls ring only for the team.",

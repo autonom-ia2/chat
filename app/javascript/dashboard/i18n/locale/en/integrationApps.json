@@ -78,7 +78,7 @@
         "PASTE_HERE": "Paste the key into the OpenAI key field, here on this page, and tap Save."
       },
       "WARNINGS": {
-        "SUBSCRIPTION": "A ChatGPT Plus subscription does not work here. They are separate charges: API credit is its own thing.",
+        "SUBSCRIPTION": "A ChatGPT Plus subscription does not work here. Credit for the AI is paid separately, on the OpenAI website.",
         "CARD": "Card declined? OpenAI only accepts cards enabled for international purchases. Ask your bank to turn that on."
       },
       "LINKS": {

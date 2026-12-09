@@ -5,9 +5,21 @@
 # avisada" quando é verdade. Quando nenhum dos dois caminhos chega a uma pessoa (a Atribuição não vai avaliar, ou a
 # conversa não é desta agente e ninguém está nela), a reserva: o pedido de pessoa aos administradores.
 module Autonomia::Agents::Voz::AvisoAEquipe
+  # O que o cliente pediu, nas palavras que a agente entendeu, vira nota privada logo depois do aviso (#3530): quem abrir
+  # a conversa sabe para quê foi chamado, sem esperar o resumo da gravação. O cliente não recebe a nota. Depois, como a
+  # NotaDoEncaminhamento: a nota da agente não entra na decisão de passar nem na avaliação da Atribuição.
+  NOTA = 'Na ligação, o cliente pediu para falar com uma pessoa: %<motivo>s'.freeze
+  MARCA_DA_NOTA = 'autonomia_voz_pedido_de_pessoa'.freeze
+
   module_function
 
-  def avisar!(agent:, conversation:, reason:)
+  def avisar!(agent:, conversation:, reason:, motivo: nil)
+    avisou = avisar_quem_cuida(agent, conversation, reason)
+    anotar(agent, conversation, motivo)
+    avisou
+  end
+
+  def avisar_quem_cuida(agent, conversation, reason)
     if Autonomia::Agents::AgenteSoInforma.ligada?(conversation.account)
       Autonomia::Agents::AgenteSoInforma.fala_comecou!(agent: agent, conversation: conversation, reason: reason, message: nil)
       desfecho = Autonomia::Agents::AgenteSoInforma.fala_terminou!(conversation)
@@ -58,6 +70,23 @@ module Autonomia::Agents::Voz::AvisoAEquipe
 
   def pessoa_na_conversa?(conversation)
     conversation.assignee_id.present? || conversation.bot_handoff_waiting?
+  end
+
+  # Nunca levanta: a nota não pode impedir o aviso à equipe.
+  def anotar(agent, conversation, motivo)
+    motivo = motivo.to_s.squish
+    return if motivo.empty?
+
+    agent_inbox = Autonomia::Agents::AgentInbox.kept.find_by(agent: agent, inbox_id: conversation.inbox_id)
+    Messages::MessageBuilder.new(
+      nil, conversation,
+      ActionController::Parameters.new(content: format(NOTA, motivo: motivo), message_type: 'outgoing', private: true,
+                                       sender_type: 'AgentBot', sender_id: agent_inbox&.agent_bot_id,
+                                       content_attributes: { MARCA_DA_NOTA => true })
+    ).perform
+  rescue StandardError => e
+    Rails.logger.warn("[voz] nota do pedido de pessoa falhou conv=#{conversation.id} #{e.class}")
+    nil
   end
 
   # A reserva: a mesma notificação de pedido de pessoa que o CRM manda quando ninguém pôde ser chamado

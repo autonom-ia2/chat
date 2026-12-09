@@ -138,6 +138,20 @@ describe('ChaveDaIaDaConta', () => {
     expect(dispatch['integrations/createHook']).not.toHaveBeenCalled();
   });
 
+  it('com chave já salva, a faixa ainda tem saída: "Voltar sem trocar a chave" (#3530)', async () => {
+    const { wrapper, dispatch } = montar({
+      hooks: [{ id: 5, status: true, settings: { api_key: 'sk-velha' } }],
+      query: { voltar: '/app/accounts/1/agents/7' },
+    });
+
+    const saida = wrapper.get('[data-voltar-sem-ativar]');
+    expect(saida.text()).toBe(TEXTO.VOLTAR_SEM_TROCAR);
+    await saida.trigger('click');
+
+    expect(push).toHaveBeenCalledWith('/app/accounts/1/agents/7');
+    expect(dispatch['integrations/updateHook']).not.toHaveBeenCalled();
+  });
+
   it('trocar a chave mantém o endereço já salvo e religa a IA', async () => {
     const hook = {
       id: 5,

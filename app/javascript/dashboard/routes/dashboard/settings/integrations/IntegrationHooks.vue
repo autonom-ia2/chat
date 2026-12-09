@@ -83,7 +83,8 @@ export default {
       );
     },
     // #3530: quem chega à chave vindo de outra tela (as ligações do agente, a conversa, a página Ligações) tem um só
-    // caminho, "Salvar e voltar". O cartão da integração embaixo, com o próprio "Conectar", fica de fora.
+    // caminho, "Salvar e voltar". O cartão da integração embaixo, com o próprio "Conectar", fica de fora, e o
+    // "‹ Integrações" do cabeçalho também: a faixa de cima já leva de volta (com ou sem salvar).
     veioDeOutraTela() {
       return (
         this.isCrmAiKey &&
@@ -180,7 +181,9 @@ export default {
         :title="integration.name || ''"
         description=""
         :feature-name="integrationId"
-        :back-button-label="$t('INTEGRATION_SETTINGS.HEADER')"
+        :back-button-label="
+          veioDeOutraTela ? '' : $t('INTEGRATION_SETTINGS.HEADER')
+        "
       />
     </template>
     <template #body>

@@ -33,6 +33,32 @@ RSpec.describe Autonomia::Agents::Voz::Ferramentas do
     expect(Notification.where(notification_type: 'conversation_handoff_request').count).to eq(0)
   end
 
+  it 'o que o cliente pediu vira nota privada na conversa, para quem for atender saber para quê (#3530)' do
+    account.enable_features!(Autonomia::Agents::AgenteSoInforma::FLAG)
+    robo = create(:agent_bot, account: account)
+    Autonomia::Agents::AgentInbox.create!(agent: agent, inbox: inbox, account: account, agent_bot: robo)
+    allow(Autonomia::Agents::AgenteSoInforma).to receive(:fala_comecou!)
+    allow(Autonomia::Agents::AgenteSoInforma).to receive(:fala_terminou!).with(conversation).and_return('agendada')
+
+    ferramentas.executar('chamar_alguem_da_equipe', '{"motivo":"quer mudar a data da visita"}', call_id: 'c1')
+
+    nota = conversation.messages.where(private: true).last
+    expect(nota.content).to eq('Na ligação, o cliente pediu para falar com uma pessoa: quer mudar a data da visita')
+    expect(nota.content_attributes).to include(Autonomia::Agents::Voz::AvisoAEquipe::MARCA_DA_NOTA => true)
+    expect(nota.sender).to eq(robo)
+    expect(conversation.messages.where(private: false, message_type: :outgoing)).to be_empty
+  end
+
+  it 'sem motivo, não há nota' do
+    account.enable_features!(Autonomia::Agents::AgenteSoInforma::FLAG)
+    allow(Autonomia::Agents::AgenteSoInforma).to receive(:fala_comecou!)
+    allow(Autonomia::Agents::AgenteSoInforma).to receive(:fala_terminou!).with(conversation).and_return('agendada')
+
+    ferramentas.executar('chamar_alguem_da_equipe', '{}', call_id: 'c1')
+
+    expect(conversation.messages.where(private: true)).to be_empty
+  end
+
   %w[adiada_pelo_intervalo ja_adiada].each do |desfecho|
     it "a avaliação da Atribuição ficou para o fim do intervalo (#{desfecho}): conta como aviso, sem pedido aos administradores" do
       account.enable_features!(Autonomia::Agents::AgenteSoInforma::FLAG)

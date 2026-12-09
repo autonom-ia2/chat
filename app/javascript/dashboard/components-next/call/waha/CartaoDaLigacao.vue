@@ -952,6 +952,7 @@ const BOTAO = 'flex-1 !h-11';
           <NextButton
             v-if="mostraDeixarComAgente"
             :label="tx('PASSAR_PARA', { nome: agente })"
+            icon="i-lucide-sparkles"
             teal
             faded
             lg
@@ -1215,6 +1216,7 @@ const BOTAO = 'flex-1 !h-11';
       <NextButton
         v-if="mostraDeixarComAgente"
         :label="tx('PASSAR_PARA', { nome: agente })"
+        icon="i-lucide-sparkles"
         teal
         ghost
         class="!h-11 ms-auto"
