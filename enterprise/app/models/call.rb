@@ -237,9 +237,25 @@ class Call < ApplicationRecord
   end
 
   def recording_url
-    return nil unless recording.attached?
+    arquivo = recording_file
+    Rails.application.routes.url_helpers.rails_blob_url(arquivo) if arquivo
+  end
 
-    Rails.application.routes.url_helpers.rails_blob_url(recording)
+  # A gravação da ligação WAHA (#3508) é um anexo de áudio da linha da ligação na conversa: toca no player, entra nas
+  # Mídias e se baixa como os outros áudios. Sem a linha, fica no próprio registro, como a das outras ligações.
+  def recording_file
+    anexo = waha? && message ? message.attachments.find(&:audio?) : nil
+    return anexo.file if anexo&.file&.attached?
+
+    recording if recording.attached?
+  end
+
+  # O que a conversa e a página Ligações mostram da gravação e do resumo de uma ligação WAHA (#3508).
+  def gravacao_e_resumo
+    return {} unless waha?
+
+    dados = meta.to_h
+    { gravacao: dados['gravacao'], resumo: dados['resumo'], falas: dados['falas'] }.compact
   end
 
   def push_event_data
@@ -261,7 +277,7 @@ class Call < ApplicationRecord
       to_number: to_number,
       recording_url: recording_url,
       transcript: transcript
-    }
+    }.merge(gravacao_e_resumo)
   end
 
   # Push delivery can record devices after this instance is loaded.

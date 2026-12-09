@@ -23,6 +23,15 @@ class Waha::Ligacoes::Motor
     Array(client.c2y_calls(session: sessao)).find { |ligacao| ligacao['id'].to_s == call_id.to_s }
   end
 
+  # A gravação da ligação (#3508) escrita em `destino`; devolve o sha256 anunciado pelo motor.
+  def gravacao(call_id, destino)
+    client.c2y_call_recording(session: sessao, call_id: call_id, destino: destino)
+  end
+
+  def confirmar_gravacao(call_id, sha256)
+    client.c2y_call_recording_confirm(session: sessao, call_id: call_id, sha256: sha256)
+  end
+
   def endereco_do_audio(call_id)
     client.c2y_call_audio_url(Waha::Ligacoes::TokenDoAudio.emitir(sessao: sessao, call_id: call_id))
   end
