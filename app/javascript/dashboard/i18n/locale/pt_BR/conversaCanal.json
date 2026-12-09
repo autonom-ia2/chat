@@ -370,8 +370,10 @@
       "VIDEO_PERDIDA": "Ligação de vídeo perdida",
       "VOZ_RECUSADA": "Ligação de voz recusada",
       "VIDEO_RECUSADA": "Ligação de vídeo recusada",
-      "VOZ": "Ligação de voz",
-      "VIDEO": "Ligação de vídeo",
+      "VOZ_RECEBIDA": "Ligação de voz recebida",
+      "VIDEO_RECEBIDA": "Ligação de vídeo recebida",
+      "VOZ_FEITA": "Ligação de voz feita",
+      "VIDEO_FEITA": "Ligação de vídeo feita",
       "VOZ_SEM_RESPOSTA": "Ligação de voz sem resposta"
     },
     "ENQUETE": {

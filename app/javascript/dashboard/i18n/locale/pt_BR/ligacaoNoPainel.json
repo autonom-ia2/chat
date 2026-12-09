@@ -122,15 +122,26 @@
       "NOME_E_DURACAO": "{nome} · {duracao}",
       "MINUTOS": "{min} min {seg} s",
       "SEGUNDOS": "{seg} s",
-      "FEITA_POR": "Ligação feita por {nome}",
+      "FEITA_POR": "{nome} ligou",
       "MOTIVO_OCUPADO": "o cliente estava em outra ligação",
       "MOTIVO_RECUSADA": "o cliente recusou",
       "MOTIVO_NAO_ATENDEU": "o cliente não atendeu",
       "MOTIVO_NAO_CHEGOU": "não chegou ao celular do cliente",
       "MOTIVO_CANCELADA": "cancelada antes de o cliente atender",
       "MOTIVO_CAIU": "a ligação caiu",
-      "CAIU_DEPOIS": "caiu depois de {duracao}",
-      "MOTIVO_AO_LADO": "· {motivo}"
+      "CAIU_DEPOIS": "Caiu depois de {duracao}",
+      "MOTIVO_AO_LADO": "· {motivo}",
+      "DETALHE": {
+        "CHAMANDO": "Chamando…",
+        "EM_ANDAMENTO": "Em ligação agora",
+        "ENCERRADA": "Ligação encerrada",
+        "OCUPADO": "O cliente estava em outra ligação",
+        "RECUSADA": "O cliente recusou",
+        "NAO_ATENDEU": "O cliente não atendeu",
+        "NAO_CHEGOU": "Não chegou ao celular do cliente",
+        "CANCELADA": "Cancelada antes de o cliente atender",
+        "CAIU": "A ligação caiu"
+      }
     },
     "CAIXA": {
       "ABA": "Ligações",
