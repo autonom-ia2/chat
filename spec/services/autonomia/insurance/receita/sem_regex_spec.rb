@@ -156,7 +156,9 @@ RSpec.describe 'R18: nada de regex para entender o cliente' do # rubocop:disable
     tipos = usos.map(&:tipo).uniq
 
     expect(usos.size).to be >= RegexDaReceita::EXCECOES.size
-    expect(tipos).to include('literal', 'match?', 'gsub(constante)', 'Regexp.union', 'Regexp.escape')
+    # `Regexp.union` saiu do código vivo com a troca de marcadores sem regex (#3518): o reconhecimento dele é provado
+    # no código de mentira do exemplo seguinte.
+    expect(tipos).to include('literal', 'match?', 'gsub(constante)', 'Regexp.escape')
   end
 
   # O que a guarda reconhece como uso, provado num código de mentira: o que o Prism vê é o que a guarda cobra.
@@ -174,6 +176,7 @@ RSpec.describe 'R18: nada de regex para entender o cliente' do # rubocop:disable
           end
         end
         def f(t) = t.split(',')
+        def g(t) = Regexp.union(t)
       end
     RUBY
     raiz = Prism.parse(codigo).value
@@ -182,7 +185,8 @@ RSpec.describe 'R18: nada de regex para entender o cliente' do # rubocop:disable
 
     expect(achados.map { |achado| [achado.onde, achado.tipo] }).to contain_exactly(
       ['::Teste::PADRAO', 'literal'], ['::Teste#a', 'literal'], ['::Teste#a', '=~'], ['::Teste#b', 'Regexp.new'],
-      ['::Teste#c', 'match?'], ['::Teste#d', 'split(constante)'], ['::Teste#e', 'when'], ['::Teste#e', 'captura']
+      ['::Teste#c', 'match?'], ['::Teste#d', 'split(constante)'], ['::Teste#e', 'when'], ['::Teste#e', 'captura'],
+      ['::Teste#g', 'Regexp.union']
     )
   end
 
