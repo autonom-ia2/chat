@@ -24,6 +24,9 @@ import GavetaFotoNome from '../components/pagina/GavetaFotoNome.vue';
 import GavetaVersoes from '../components/pagina/GavetaVersoes.vue';
 import GavetaInstrucoes from '../components/pagina/GavetaInstrucoes.vue';
 import GavetaAtendimento from '../components/pagina/GavetaAtendimento.vue';
+import LinhaLigacoes from '../components/pagina/LinhaLigacoes.vue';
+import GavetaLigacoes from '../components/pagina/GavetaLigacoes.vue';
+import { lerLigacoes } from '../composables/useLigacoesDoAgente';
 import GavetaAgenda from '../components/pagina/GavetaAgenda.vue';
 import GavetaFerramentas from '../components/pagina/GavetaFerramentas.vue';
 import MudarConversando from '../components/pagina/MudarConversando.vue';
@@ -651,6 +654,19 @@ const alterarAtendimento = () => {
   if (podeGerenciar.value) aberta.value = ATENDIMENTO;
 };
 
+// #3530 — ligações de voz. O servidor só manda `agente.ligacoes` com a flag `agente_de_voz`. Fica fora o que não
+// atende cliente pelo WhatsApp com a instrução do agente: o interno, o ajudante, a Lia e o contratado.
+const LIGACOES = 'ligacoes';
+const ligacoes = computed(() => {
+  if (interno.value || ajudante.value || cotacao.value || contratado.value) {
+    return null;
+  }
+  return lerLigacoes(agente.value);
+});
+const alterarLigacoes = () => {
+  if (podeGerenciar.value && ligacoes.value) aberta.value = LIGACOES;
+};
+
 // #1433: "Mudar" de "Onde {nome} trabalha" do agente da equipe.
 const mudarEquipe = () => {
   if (!podeGerenciar.value) return;
@@ -1123,6 +1139,17 @@ const tirarPergunta = id => {
           @alterar-atendimento="alterarAtendimento"
           @alterar-contratado="abrirDoContratado"
         >
+          <template #ligacoes>
+            <LinhaLigacoes
+              v-if="ligacoes"
+              :ligacoes="ligacoes"
+              :nome="nome"
+              :pode-gerenciar="podeGerenciar"
+              @alterar="alterarLigacoes"
+              @abrir="abrir"
+              @escolher-canal="escolherCanal"
+            />
+          </template>
           <template #base>
             <BaseDoAgenteLinha
               v-if="mostraBase"
@@ -1329,6 +1356,13 @@ const tirarPergunta = id => {
         v-else-if="aberta === ATENDIMENTO"
         :agente="agente"
         :nome="nome"
+        @fechar="fechar"
+      />
+      <GavetaLigacoes
+        v-else-if="aberta === LIGACOES && ligacoes"
+        :agente="agente"
+        :nome="nome"
+        :ligacoes="ligacoes"
         @fechar="fechar"
       />
       <GavetaAgenda

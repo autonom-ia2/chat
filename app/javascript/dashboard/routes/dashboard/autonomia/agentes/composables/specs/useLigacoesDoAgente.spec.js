@@ -1,0 +1,109 @@
+import {
+  REGRA_PADRAO,
+  estadoDasLigacoes,
+  fraseDaRegra,
+  regraParaEditar,
+  toquesValidos,
+} from '../useLigacoesDoAgente';
+
+const canal = { id: 1, nome: 'Vendas Centro', recebe_ligacao: true };
+
+describe('useLigacoesDoAgente', () => {
+  it('não mostra a linha sem a flag (o servidor não manda ligacoes)', () => {
+    expect(estadoDasLigacoes(null)).toBeNull();
+  });
+
+  it('pede o canal antes de tudo, depois a ligação no canal, depois ativar', () => {
+    expect(estadoDasLigacoes({ canal: null })).toBe('sem_canal');
+    expect(
+      estadoDasLigacoes({ canal: { ...canal, recebe_ligacao: false } })
+    ).toBe('canal_sem_ligacao');
+    expect(estadoDasLigacoes({ canal, regra: null })).toBe('desligado');
+  });
+
+  it('com o agente desligado no topo da página, não diz que ele atende (nem pede a chave antes)', () => {
+    const regra = { ...REGRA_PADRAO };
+    expect(
+      estadoDasLigacoes({ canal, regra, chave_propria: false, atende: false })
+    ).toBe('agente_desligado');
+    expect(
+      estadoDasLigacoes({ canal, regra, chave_propria: true, atende: true })
+    ).toBe('ligado');
+  });
+
+  it('diz que falta a chave só com o atender ligado', () => {
+    const regra = { ...REGRA_PADRAO };
+    expect(estadoDasLigacoes({ canal, regra, chave_propria: false })).toBe(
+      'sem_chave'
+    );
+    expect(
+      estadoDasLigacoes({
+        canal,
+        regra: { ...regra, inbound: false },
+        chave_propria: false,
+      })
+    ).toBe('nao_atende');
+    expect(estadoDasLigacoes({ canal, regra, chave_propria: true })).toBe(
+      'ligado'
+    );
+  });
+
+  it('abre a gaveta com o padrão da primeira vez e completa a regra gravada', () => {
+    expect(regraParaEditar({ regra: null })).toEqual({
+      inbound: true,
+      outbound: false,
+      greeting: '',
+      answer: { business_hours: 'after_rings', outside: 'now', rings: 4 },
+    });
+    expect(
+      regraParaEditar({ regra: { inbound: false, answer: { rings: 6 } } })
+        .answer
+    ).toEqual({ business_hours: 'after_rings', outside: 'now', rings: 6 });
+  });
+
+  it('mantém os toques entre 2 e 8', () => {
+    expect(toquesValidos(1)).toBe(2);
+    expect(toquesValidos(9)).toBe(8);
+    expect(toquesValidos(5)).toBe(5);
+  });
+
+  it('escreve a regra com o fora do horário só quando a caixa tem horário', () => {
+    const t = (chave, valores) =>
+      valores ? `${chave}:${valores.toques}` : chave;
+    const regra = { ...REGRA_PADRAO };
+    expect(fraseDaRegra(t, 'NS', { regra, canal: { com_horario: true } })).toBe(
+      'NS.REGRA.AFTER_RINGS:4 NS.REGRA.FORA_NOW'
+    );
+    expect(
+      fraseDaRegra(t, 'NS', { regra, canal: { com_horario: false } })
+    ).toBe('NS.REGRA.SEM_HORARIO_AFTER_RINGS:4');
+  });
+
+  it('não diz que atende quando a regra nunca atende', () => {
+    const nunca = {
+      ...REGRA_PADRAO,
+      answer: { business_hours: 'never', outside: 'never', rings: 4 },
+    };
+    const comHorario = { ...canal, com_horario: true };
+    expect(
+      estadoDasLigacoes({
+        canal: comHorario,
+        regra: nunca,
+        chave_propria: false,
+      })
+    ).toBe('nao_atende');
+    expect(
+      estadoDasLigacoes({
+        canal: comHorario,
+        regra: { ...nunca, answer: { ...nunca.answer, outside: 'now' } },
+        chave_propria: true,
+      })
+    ).toBe('ligado');
+    expect(
+      estadoDasLigacoes({
+        canal,
+        regra: { ...nunca, answer: { ...nunca.answer, outside: 'now' } },
+      })
+    ).toBe('nao_atende');
+  });
+});

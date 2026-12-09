@@ -2,8 +2,12 @@
 // Aba "Ligações" da caixa WAHA (#3502): lê e muda a chave no servidor. O desenho fica no LigacoesDaCaixaVisual.
 // Quem só vê a caixa lê a chave sem poder mudar; a caixa que ainda não pode ligar diz por quê e quem resolve.
 // #3509: o limite opcional de ligações feitas por dia, desligado por padrão (nulo no servidor = sem limite).
-import { onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { useI18n } from 'vue-i18n';
+import { useAlert } from 'dashboard/composables';
+import { useRoute, useRouter } from 'vue-router';
 import Spinner from 'dashboard/components-next/spinner/Spinner.vue';
+import Button from 'dashboard/components-next/button/Button.vue';
 import LigacoesWahaAPI from 'dashboard/api/ligacoesWaha';
 import LigacoesDaCaixaVisual from './LigacoesDaCaixaVisual.vue';
 import MusicaDaCaixa from './MusicaDaCaixa.vue';
@@ -30,7 +34,10 @@ const limiteNaoSalvo = ref(false);
 // O limite que o servidor tem gravado, para voltar a ele se a gravação não passar.
 let limiteNoServidor = null;
 
+// A caixa já recebia ligações quando a tela abriu (null até a primeira leitura).
+let chegouLigada = null;
 const mostrar = data => {
+  if (chegouLigada === null) chegouLigada = data.ligada === true;
   lida.value = true;
   ligado.value = data.ligada;
   disponivel.value = data.disponivel;
@@ -101,12 +108,40 @@ const ler = async () => {
   }
 };
 
+// #3530 — quem veio da linha "Ligações" de um agente (`?voltar=`, com o `nome` dele) lê de onde veio, tem sempre como
+// voltar (também quando a caixa ainda não pode ligar) e volta sozinho para lá assim que a caixa passa a receber
+// ligações, com o próximo passo. Só caminho do próprio painel, na mesma conta. Quem chegou com a caixa já ligada
+// (veio ajustar o limite, por exemplo) fica na tela.
+const { t } = useI18n();
+const route = useRoute();
+const router = useRouter();
+const caminhoDeVolta = computed(() => {
+  const { voltar } = route.query;
+  const daConta = `/app/accounts/${route.params.accountId}/`;
+  return typeof voltar === 'string' && voltar.startsWith(daConta) ? voltar : '';
+});
+const nomeDoAgente = computed(() =>
+  typeof route.query.nome === 'string' ? route.query.nome : ''
+);
+const voltarSeVeioDeFora = () => {
+  if (!caminhoDeVolta.value) return;
+  if (nomeDoAgente.value) {
+    useAlert(
+      t('AGENTS.JORNADA.PAGINA.LIGACOES.CAIXA.PRONTO', {
+        nome: nomeDoAgente.value,
+      })
+    );
+  }
+  router.push(caminhoDeVolta.value);
+};
+
 const mudar = async ligar => {
   pedido.value = ligar;
   situacao.value = ligar ? 'ligando' : 'desligando';
   try {
     const { data } = await LigacoesWahaAPI.mudarChave(props.inbox.id, ligar);
     mostrar(data);
+    if (data.ligada && !chegouLigada) voltarSeVeioDeFora();
   } catch (_) {
     situacao.value = 'erro';
   }
@@ -125,29 +160,57 @@ onMounted(ler);
 </script>
 
 <template>
-  <Spinner v-if="!lida" class="size-6 text-n-slate-11" />
-  <div v-else class="flex flex-col gap-8">
-    <LigacoesDaCaixaVisual
-      :situacao="situacao"
-      :ligado="ligado"
-      :disponivel="disponivel"
-      :motivo="motivo"
-      :pode-mudar="podeMudar"
-      :liga="liga"
-      :limite-ligado="limitePorDia !== null"
-      :limite-por-dia="limitePorDia ?? LIMITE_PADRAO"
-      :feitas-hoje="feitasHoje"
-      :limite-salvo="limiteSalvo"
-      :limite-nao-salvo="limiteNaoSalvo"
-      @alternar="mudar(!ligado)"
-      @tentar-de-novo="tentarDeNovo"
-      @alternar-limite="
-        salvarLimite(limitePorDia === null ? LIMITE_PADRAO : null)
-      "
-      @mudar-limite="salvarLimite"
-      @tentar-salvar-limite="salvarLimite(limiteQueNaoPassou)"
-    />
-    <!-- #3512: a música que o cliente ouve em espera; só com as ligações pelo painel ligadas -->
-    <MusicaDaCaixa v-if="ligado" :inbox="inbox" />
+  <div>
+    <div
+      v-if="caminhoDeVolta && nomeDoAgente"
+      class="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 mb-4 rounded-xl bg-n-teal-2 outline outline-1 outline-n-teal-5"
+      data-veio-do-agente
+    >
+      <span
+        class="i-lucide-corner-up-left size-5 shrink-0 text-n-teal-11"
+        aria-hidden="true"
+      />
+      <p class="flex-1 min-w-[220px] m-0 py-2 text-sm text-n-slate-12">
+        {{
+          t('AGENTS.JORNADA.PAGINA.LIGACOES.CAIXA.VEIO', { nome: nomeDoAgente })
+        }}
+      </p>
+      <Button
+        :label="
+          t('AGENTS.JORNADA.PAGINA.LIGACOES.CAIXA.VOLTAR', {
+            nome: nomeDoAgente,
+          })
+        "
+        variant="link"
+        class="!h-11"
+        data-voltar-para-o-agente
+        @click="router.push(caminhoDeVolta)"
+      />
+    </div>
+    <Spinner v-if="!lida" class="size-6 text-n-slate-11" />
+    <div v-else class="flex flex-col gap-8">
+      <LigacoesDaCaixaVisual
+        :situacao="situacao"
+        :ligado="ligado"
+        :disponivel="disponivel"
+        :motivo="motivo"
+        :pode-mudar="podeMudar"
+        :liga="liga"
+        :limite-ligado="limitePorDia !== null"
+        :limite-por-dia="limitePorDia ?? LIMITE_PADRAO"
+        :feitas-hoje="feitasHoje"
+        :limite-salvo="limiteSalvo"
+        :limite-nao-salvo="limiteNaoSalvo"
+        @alternar="mudar(!ligado)"
+        @tentar-de-novo="tentarDeNovo"
+        @alternar-limite="
+          salvarLimite(limitePorDia === null ? LIMITE_PADRAO : null)
+        "
+        @mudar-limite="salvarLimite"
+        @tentar-salvar-limite="salvarLimite(limiteQueNaoPassou)"
+      />
+      <!-- #3512: a música que o cliente ouve em espera; só com as ligações pelo painel ligadas -->
+      <MusicaDaCaixa v-if="ligado" :inbox="inbox" />
+    </div>
   </div>
 </template>

@@ -85,6 +85,12 @@
         "BILLING": "Abrir o Billing da OpenAI",
         "KEYS": "Abrir a página de chaves"
       }
+    },
+    "NAO_CARREGOU": {
+      "TEXTO": "Não deu para abrir esta integração agora. Tente de novo daqui a pouco.",
+      "NAO_EXISTE": "Esta integração não está disponível nesta conta.",
+      "TENTAR_DE_NOVO": "Tentar de novo",
+      "VOLTAR": "Voltar"
     }
   }
 }

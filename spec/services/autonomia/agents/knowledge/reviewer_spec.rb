@@ -214,18 +214,45 @@ RSpec.describe Autonomia::Agents::Knowledge::Reviewer do
       expect(revisado.metadata).not_to have_key(Autonomia::Agents::Source::FALTOU)
     end
 
-    it 'keeps the old rule for an agent whose instruction is kept by the platform (Lia)' do
-      lia = Autonomia::Agents::Agent.create!(account: account, name: 'Lia', agent_type: 'insurance_quote')
-      fonte = Autonomia::Agents::Source.create!(account: account, agent: lia, source_type: 'txt', status: :ready,
-                                                sync_token: token, metadata: { 'chunk_count' => 1 })
+    # #3579 — decisão do Rodrigo (09/12/2026): a regra vale também para a Lia e os contratados (instrução mantida).
+    context 'when the instruction is kept by the platform' do
+      let(:lia) { Autonomia::Agents::Agent.create!(account: account, name: 'Lia', agent_type: 'insurance_quote') }
+      let(:fonte_da_lia) do
+        Autonomia::Agents::Source.create!(account: account, agent: lia, source_type: 'txt', status: :ready,
+                                          sync_token: token, metadata: { 'chunk_count' => 1 })
+      end
 
-      expect(revisar(parecer, fonte: fonte).review_status).to eq('needs_resend')
-    end
+      def contratar!
+        agent.update_columns(config: { 'contratado' => { 'modelo' => 'seguro_viagem_universal' } }) # rubocop:disable Rails/SkipsModelValidations
+      end
 
-    it 'keeps the old rule for a hired agent too' do
-      agent.update_columns(config: { 'contratado' => { 'modelo' => 'seguro_viagem_universal' } }) # rubocop:disable Rails/SkipsModelValidations
+      it 'accepts a weak but readable material of a hired agent, with what is missing' do
+        contratar!
+        revisado = revisar(parecer)
 
-      expect(revisar(parecer).review_status).to eq('needs_resend')
+        expect(revisado.review_status).to eq('accepted')
+        expect(revisado.review_label).to eq('fraca')
+        expect(revisado.metadata[Autonomia::Agents::Source::FALTOU]).to eq(%w[precos prazos])
+        expect(Autonomia::Agents::Material::Motivo.de(revisado)).to eq('aceito_com_aviso')
+      end
+
+      it 'accepts a weak but readable material of the Lia too' do
+        expect(revisar(parecer, fonte: fonte_da_lia).review_status).to eq('accepted')
+      end
+
+      it 'still turns down a material with low confidence, for the hired agent and the Lia' do
+        contratar!
+
+        expect(revisar(parecer('confidence' => 'baixa')).review_status).to eq('needs_resend')
+        expect(revisar(parecer('confidence' => 'baixa'), fonte: fonte_da_lia).review_status).to eq('needs_resend')
+      end
+
+      it 'still turns down an unreadable or empty material when the model asks for another one' do
+        contratar!
+
+        expect(revisar(parecer('recommendation' => 'reenviar', 'confidence' => 'baixa')).review_status).to eq('needs_resend')
+        expect(revisar(parecer('recommendation' => 'reenviar'), fonte: fonte_da_lia).review_status).to eq('needs_resend')
+      end
     end
   end
 end

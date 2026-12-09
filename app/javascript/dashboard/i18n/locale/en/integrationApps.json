@@ -85,6 +85,12 @@
         "BILLING": "Open OpenAI Billing",
         "KEYS": "Open the API keys page"
       }
+    },
+    "NAO_CARREGOU": {
+      "TEXTO": "We couldn't open this integration right now. Try again in a moment.",
+      "NAO_EXISTE": "This integration is not available in this account.",
+      "TENTAR_DE_NOVO": "Try again",
+      "VOLTAR": "Go back"
     }
   }
 }

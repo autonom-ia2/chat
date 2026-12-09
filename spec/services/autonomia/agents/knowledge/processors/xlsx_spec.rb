@@ -6,7 +6,9 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Xlsx do
   # Fonte com anexo ActiveStorage falso: with_tempfile (real) escreve o download num tempfile.
   # ActiveStorage delega #download dinamicamente (method_missing -> blob); verified double não o vê.
   let(:source) { double('source', reference: 'planilha.xlsx', source_type: 'xlsx', file: file) } # rubocop:disable RSpec/VerifiedDoubles
-  let(:file) { double('attachment', attached?: true, download: 'xlsx-bytes') } # rubocop:disable RSpec/VerifiedDoubles
+  let(:file) { double('attachment', attached?: true, download: planilha) } # rubocop:disable RSpec/VerifiedDoubles
+  # Uma planilha de verdade: o teto do tamanho descomprimido lê o zip antes do Roo (stubado nos exemplos de texto).
+  let(:planilha) { Axlsx::Package.new.tap { |pacote| pacote.workbook.add_worksheet { |aba| aba.add_row(%w[a b]) } }.to_stream.read }
   let(:book) { instance_double(Roo::Excelx) }
 
   def stub_book(sheets)
@@ -50,6 +52,21 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Xlsx do
 
       # Assert
       expect(result).to eq("## Dados\nx")
+    end
+
+    # #3541 — a planilha que, expandida, passa do teto não chega ao Roo (zip-bomb por link ou pela tela).
+    it 'refuses a spreadsheet that expands beyond the cap, before roo opens it' do
+      stub_const("#{described_class}::MAX_DECOMPRESSED_BYTES", 10)
+      allow(Roo::Spreadsheet).to receive(:open)
+
+      expect { processor.extract }.to raise_error(described_class::ExtractionError, 'xlsx_too_large')
+      expect(Roo::Spreadsheet).not_to have_received(:open)
+    end
+
+    it 'says a file that is not a zip did not open' do
+      allow(file).to receive(:download).and_return('xlsx-bytes')
+
+      expect { processor.extract }.to raise_error(described_class::ExtractionError, /xlsx_parse_failed/)
     end
 
     it 'raises ExtractionError when roo fails to parse' do
