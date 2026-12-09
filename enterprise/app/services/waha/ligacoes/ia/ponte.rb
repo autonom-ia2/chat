@@ -1,8 +1,7 @@
 # Uma ligação atendida pela agente de IA (#3530, contrato v1 §2, §3 e §9): liga o áudio do motor WAHA à OpenAI
 # Realtime. Roda como uma tarefa no laço de eventos da ponte (Servidor), com uma fibra por sentido do áudio.
 #
-# 1. Enquanto a ligação ainda toca, abre a sessão e pede a saudação. Chave inválida ou sem crédito aparece aqui, antes
-#    de atender, e a ligação segue tocando para a equipe.
+# 1. Enquanto a ligação ainda toca, abre a sessão e pede a saudação (SaudacaoDaRealtime).
 # 2. Atende no motor (a reserva do Ia::Atendimento: quem da equipe atendeu antes vence) e abre o áudio.
 # 3. Conversa: o áudio do cliente sobe para a OpenAI (16 → 24 kHz); a fala da agente desce para o motor (Saida), com
 #    interrupção quando o cliente fala por cima. Ferramentas, falas ao vivo e custo: EventosDaRealtime.
@@ -14,11 +13,11 @@
 # duas fibras na mesma thread disputariam a mesma conexão.
 class Waha::Ligacoes::Ia::Ponte
   include Waha::Ligacoes::Ia::EventosDaRealtime
+  include Waha::Ligacoes::Ia::SaudacaoDaRealtime
 
   Audio = Waha::Ligacoes::Ia::Audio
   Conexao = Waha::Ligacoes::Ia::Conexao
   Sessao = Autonomia::Agents::Voz::Sessao
-  PRAZO_DA_SAUDACAO = 15
   VOLTA_DO_MOTOR = 30
   # Como sai o registro quando quem desliga é a agente (o mesmo vocabulário do atendente, Atendimento#desligar).
   DESLIGOU = 'agent_hangup'.freeze
@@ -58,47 +57,6 @@ class Waha::Ligacoes::Ia::Ponte
     @openai = Conexao.abrir(fora_do_laco { Sessao.endereco(chave) }, cabecalhos: Sessao.cabecalhos(chave))
     @openai.enviar_json(fora_do_laco { @ligacao.sessao })
     @openai.enviar_json(Sessao.falar(fora_do_laco { @ligacao.saudacao }))
-  end
-
-  # O áudio da saudação, já em 16 kHz, ou nil se a OpenAI recusou (chave, crédito) ou não respondeu a tempo.
-  def gerar_saudacao
-    audio = ''.b
-    Async::Task.current.with_timeout(PRAZO_DA_SAUDACAO) do
-      while (evento = @openai.ler)
-        fim = passo_da_saudacao(evento, audio) if evento.is_a?(Hash)
-        return fim[:audio] if fim
-      end
-    end
-    nil
-  rescue Async::TimeoutError
-    Rails.logger.warn("[voz] saudação não chegou a tempo call=#{@call_id}")
-    nil
-  end
-
-  # { audio: } quando a saudação terminou (audio nil se a OpenAI recusou); nil enquanto ela chega.
-  def passo_da_saudacao(evento, audio)
-    case evento['type']
-    when 'error' then { audio: recusou_a_saudacao(evento) }
-    when 'response.done' then { audio: saudacao_pronta(audio, evento['response']) }
-    when 'response.output_audio.delta'
-      audio << Base64.decode64(evento['delta'].to_s)
-      nil
-    when 'response.output_audio_transcript.done'
-      @fala_da_saudacao = evento['transcript']
-      nil
-    end
-  end
-
-  def saudacao_pronta(audio, resposta)
-    custo(Sessao.modelo, resposta.to_h['usage'])
-    return if resposta.to_h['status'] != 'completed'
-
-    Audio.descer(audio.byteslice(0, audio.bytesize - (audio.bytesize % Audio::BLOCO_DA_DESCIDA)))
-  end
-
-  def recusou_a_saudacao(evento)
-    Rails.logger.warn("[voz] OpenAI recusou a saudação call=#{@call_id} code=#{evento.dig('error', 'code')}")
-    nil
   end
 
   def abrir_motor
