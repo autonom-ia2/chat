@@ -55,6 +55,11 @@ class Waha::Ligacoes::Ia::Ligacao
     atendimento.desligar(motivo)
   end
 
+  # Atendeu no registro, mas o áudio não abriu: a ligação fecha como não atendida.
+  def nao_falou(motivo)
+    atendimento.nao_falou(motivo)
+  end
+
   # O que o cliente e a agente disseram, para o cartão "ao vivo" da ligação (contrato §5). Não vira nota na conversa.
   def fala(lado, texto, segundos)
     texto = texto.to_s.squish
