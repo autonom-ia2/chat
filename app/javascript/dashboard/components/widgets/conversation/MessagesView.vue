@@ -51,6 +51,7 @@ import {
 import { useConversaDoInstagram } from 'dashboard/components-next/conversa-canal/instagram/useConversaDoInstagram';
 import { useImpersonation } from 'dashboard/composables/useImpersonation';
 import AvisoJanelaFechada from 'dashboard/components-next/conversa-canal/AvisoJanelaFechada.vue';
+import HistoricoQueNaoAbriu from 'dashboard/components-next/conversa-canal/HistoricoQueNaoAbriu.vue';
 import EncaminharDaConversa from 'dashboard/components-next/conversa-canal/encaminhar/EncaminharDaConversa.vue';
 import { selecao as selecaoParaEncaminhar } from 'dashboard/components-next/conversa-canal/encaminhar/selecaoParaEncaminhar';
 import FaixaDeNaoLidas from 'dashboard/components-next/conversa-canal/FaixaDeNaoLidas.vue';
@@ -91,6 +92,7 @@ export default {
     ResizableEditorWrapper,
     ReferralBubble,
     AvisoJanelaFechada,
+    HistoricoQueNaoAbriu,
     EncaminharDaConversa,
     FaixaDeNaoLidas,
     ComentarioNaConversa,
@@ -270,8 +272,17 @@ export default {
     },
     shouldShowSpinner() {
       return (
-        (this.currentChat && this.currentChat.dataFetched === undefined) ||
+        (this.currentChat &&
+          this.currentChat.dataFetched === undefined &&
+          !this.historicoFalhou) ||
         (!this.listLoadingStatus && this.isLoadingPrevious)
+      );
+    },
+    // #3561: o histórico não veio; no lugar do carregando, o aviso com a nova tentativa.
+    historicoFalhou() {
+      return (
+        this.currentChat?.dataFetched !== true &&
+        !!this.currentChat?.historicoFalhou
       );
     },
     // Check there is a instagram inbox exists with the same instagram_id
@@ -1015,10 +1026,16 @@ export default {
             class="min-h-[4rem] flex flex-shrink-0 flex-grow-0 items-center flex-auto justify-center max-w-full mt-0 mr-0 mb-1 ml-0 relative first:mt-auto last:mb-0"
             :class="{
               '!mt-0': emailNovo,
-              '!hidden': emailNovo && !shouldShowSpinner,
+              '!hidden': emailNovo && !shouldShowSpinner && !historicoFalhou,
             }"
           >
             <Spinner v-if="shouldShowSpinner" class="text-n-brand" />
+            <HistoricoQueNaoAbriu
+              v-else-if="historicoFalhou"
+              :key="currentChat.id"
+              :conversation-id="currentChat.id"
+              :pode-responder="canOperate"
+            />
           </li>
         </transition>
         <ContactConversationLink

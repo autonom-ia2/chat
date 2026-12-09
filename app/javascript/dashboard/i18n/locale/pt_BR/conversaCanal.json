@@ -162,6 +162,14 @@
       "ENQUETE_INCOMPLETA": "Escreva a pergunta e pelo menos 2 opções para ver como fica.",
       "ENQUETE_AVISO_VARIAS": "Pode escolher mais de uma"
     },
+    "HISTORICO_QUE_NAO_ABRIU": {
+      "TITULO": "As mensagens desta conversa não abriram",
+      "TEXTO": "Já estamos tentando de novo, sem você precisar fazer nada.",
+      "TEXTO_PODE_RESPONDER": "Já estamos tentando de novo, sem você precisar fazer nada. Enquanto isso, dá para responder normalmente aqui embaixo.",
+      "TENTAR_AGORA": "Tentar agora",
+      "PROXIMA": "Nova tentativa em {segundos} s",
+      "TENTANDO": "Tentando abrir…"
+    },
     "JANELA_FECHADA": {
       "TEXTO": "Já passaram 24 horas desde a última mensagem do cliente. Para voltar a falar com ele, mande um modelo.",
       "ESCOLHER_MODELO": "Escolher modelo"

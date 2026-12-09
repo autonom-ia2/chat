@@ -45,6 +45,35 @@ const MESSAGES_PER_PAGE = 20;
 
 const pendingHistoryRequests = new Map();
 
+// Busca a primeira página do histórico de uma conversa aberta. #3561: quando falha, a conversa fica marcada
+// (`historicoFalhou`), e a tela troca o carregando, que girava para sempre, pelo aviso com a nova tentativa.
+const carregarHistorico = async ({ commit, dispatch }, data, after) => {
+  // A conversation created without an initial message has nothing to anchor on.
+  const referencia = after
+    ? data.messages.findLast(jaGravada)
+    : primeiraGravada(data);
+  try {
+    const serviu = await dispatch('fetchPreviousMessages', {
+      after,
+      before: referencia?.id,
+      conversationId: data.id,
+    });
+    if (serviu === false) await dispatch('relerDoFim', data.id);
+    commit(types.SET_CHAT_DATA_FETCHED, data.id);
+    return true;
+  } catch (error) {
+    // Com o histórico já na tela (só a mensagem do link não veio), não há carregando preso a trocar.
+    if (data.dataFetched !== true) {
+      commit(types.SET_CHAT_HISTORY_FAILED, {
+        id: data.id,
+        falhou: true,
+        after,
+      });
+    }
+    return false;
+  }
+};
+
 const TERMINAL_CONTACT_INFO_REQUEST_STATES = ['shared', 'identity_conflict'];
 
 const contactInfoSourceId = message =>
@@ -590,22 +619,33 @@ const actions = {
       if (data.dataFetched === undefined) {
         commit(types.CLEAR_ALL_MESSAGES_LOADED, data.id);
       }
-      // A conversation created without an initial message has nothing to anchor on.
-      const referencia = buscarADoLink
-        ? data.messages.findLast(jaGravada)
-        : primeiraGravada(data);
-      try {
-        const serviu = await dispatch('fetchPreviousMessages', {
-          after: buscarADoLink ? after : undefined,
-          before: referencia?.id,
-          conversationId: data.id,
-        });
-        if (serviu === false) await dispatch('relerDoFim', data.id);
-        commit(types.SET_CHAT_DATA_FETCHED, data.id);
-      } catch (error) {
-        // Ignore error
+      // #3561: reabrir a conversa é tentativa nova: o carregando volta no lugar do aviso de erro.
+      if (data.historicoFalhou) {
+        commit(types.SET_CHAT_HISTORY_FAILED, { id: data.id, falhou: false });
       }
+      await carregarHistorico(
+        { commit, dispatch },
+        data,
+        buscarADoLink ? after : undefined
+      );
     }
+  },
+
+  // #3561: o histórico que não veio (erro no servidor, internet caída) é buscado de novo, sem trocar de conversa.
+  // Chamado pelo aviso da conversa, sozinho de tempos em tempos ou pelo botão. Devolve true quando carregou.
+  async tentarHistoricoDeNovo({ commit, dispatch, state }, conversationId) {
+    const chat = state.allConversations.find(({ id }) => id === conversationId);
+    if (!chat?.historicoFalhou) return true;
+    const { after } = chat.historicoFalhou;
+    const carregou = await carregarHistorico({ commit, dispatch }, chat, after);
+    // Mesmo aviso de quem abriu a conversa: a tela vai para o fim, ou até a mensagem do link.
+    if (carregou) {
+      emitter.emit(BUS_EVENTS.SCROLL_TO_MESSAGE, {
+        messageId: after,
+        conversationId,
+      });
+    }
+    return carregou;
   },
 
   assignAgent: async (

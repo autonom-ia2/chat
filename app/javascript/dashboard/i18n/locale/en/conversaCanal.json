@@ -162,6 +162,14 @@
       "ENQUETE_INCOMPLETA": "Write the question and at least 2 options to see how it looks.",
       "ENQUETE_AVISO_VARIAS": "You can choose more than one"
     },
+    "HISTORICO_QUE_NAO_ABRIU": {
+      "TITULO": "The messages in this conversation didn't open",
+      "TEXTO": "We're already trying again, no need to do anything.",
+      "TEXTO_PODE_RESPONDER": "We're already trying again, no need to do anything. Meanwhile, you can reply as usual below.",
+      "TENTAR_AGORA": "Try now",
+      "PROXIMA": "Trying again in {segundos} s",
+      "TENTANDO": "Opening…"
+    },
     "JANELA_FECHADA": {
       "TEXTO": "It has been 24 hours since the customer last wrote. To talk to them again, send a template.",
       "ESCOLHER_MODELO": "Choose template"
