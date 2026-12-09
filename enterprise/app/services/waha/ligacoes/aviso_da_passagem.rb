@@ -18,8 +18,11 @@ class Waha::Ligacoes::AvisoDaPassagem
     transmitir(passagem['para'], dados.merge(tipo: 'chegou'))
   end
 
+  # `account_id`: o painel só entrega à tela o evento da conta aberta (actionCable.js, isAValidEvent); sem ele, o aviso
+  # chegava ao navegador e era descartado (#3599).
   def para(ids, tipo, **extra)
-    transmitir(ids, { id: @call.id, call_id: @call.provider_call_id, provider: 'waha', tipo: tipo, **extra })
+    transmitir(ids, { id: @call.id, call_id: @call.provider_call_id, provider: 'waha', account_id: @call.account_id,
+                      tipo: tipo, **extra })
   end
 
   private

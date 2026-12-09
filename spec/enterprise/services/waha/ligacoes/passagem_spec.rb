@@ -42,8 +42,10 @@ describe Waha::Ligacoes::Passagem do
     described_class.new(call: call, agent: quem, motor: motor)
   end
 
+  # Com a conta: o painel descarta o evento sem o `account_id` da conta aberta (#3599).
   def avisos_para(user, tipo)
-    have_received(:broadcast).with(user.pubsub_token, hash_including(event: 'voice_call.passagem', data: hash_including(tipo: tipo)))
+    have_received(:broadcast).with(user.pubsub_token, hash_including(event: 'voice_call.passagem',
+                                                                     data: hash_including(tipo: tipo, account_id: account.id)))
   end
 
   def guardada
