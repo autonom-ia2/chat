@@ -1,0 +1,147 @@
+# Subconjunto da resposta (teto de US$ 3 da linha de base): todas as de fora, todas as continuações e 2 de cada 3 das demais, na ordem do gabarito.
+perguntas:
+- pergunta: se eu ficar doente la fora o seguro paga o hospital?
+  tipo: cobertura
+  esperado: 'Paga, se for doença súbita ou acidente durante a viagem: o seguro cobre as despesas médicas e de hospital até o limite do plano. O melhor é falar com a central antes, que indica onde ir.'
+  ancoras:
+  - esta cobertura garante a indenização das despesas médico-hospitalares efetuadas pelo Segurado para seu atendimento
+- pergunta: se me der dor de dente na viagem o seguro cobre?
+  tipo: cobertura
+  esperado: 'Cobre se o plano tiver a cobertura odontológica: tratamento em dente natural permanente por acidente ou problema súbito durante a viagem, até o limite do plano, que aparece na cotação.'
+  ancoras:
+  - que exijam o tratamento em dentes naturais permanentes
+- pergunta: e se ela so atrasar?
+  tipo: continuacao
+  antes: a cia aerea perdeu minha mala e agora?
+  esperado: Se o plano tiver atraso de bagagem, ele reembolsa a compra de itens de primeira necessidade (roupa, higiene, remédio) quando a mala não aparece em até 6 horas depois da reclamação na companhia. Não vale para o atraso na volta para casa.
+  ancoras:
+  - não localizada no prazo de até 6 (seis) horas
+- pergunta: meu voo atrasou umas 8h, o seguro paga alguma coisa?
+  tipo: cobertura
+  esperado: Se o plano tiver atraso de voo, reembolsa alimentação, transporte entre aeroporto e hotel e hospedagem que a companhia não pagou, quando o atraso passa de 6 horas. Precisa ser voo regular (fretado não entra) e ter reclamação formal na companhia.
+  ancoras:
+  - quando o voo atrasa mais de 6 horas
+  - caso seu voo atrase por período superior a 6 (Seis) horas
+- pergunta: se eu ficar doente antes e nao puder viajar, o seguro devolve o q gastei na viagem?
+  tipo: cobertura
+  esperado: Se o plano tiver cancelamento de viagem, paga o que não foi devolvido (passagem, hotel, aluguel de carro, ingressos), até o limite, quando um motivo previsto, como impedimento médico seu ou de parente próximo, acontece depois da compra da viagem e impede o início dela. Só vale a partir das 24 horas da data do pagamento do seguro.
+  ancoras:
+  - ela paga o que não foi devolvido da viagem
+  - garante o pagamento de indenização das despesas não reembolsáveis por cancelamento antecipado da viagem segurada
+- pergunta: e se for meu filho de 10 anos?
+  tipo: continuacao
+  antes: se eu morrer num acidente na viagem minha familia recebe alguma coisa?
+  esperado: 'Para menor de 14 anos essa cobertura não paga o valor do plano: só reembolsa as despesas com o funeral (inclusive o traslado), com os comprovantes.'
+  ancoras:
+  - menores de 14 (quatorze) anos, destina-se apenas ao reembolso das despesas com o funeral
+- pergunta: se eu me machucar e nao der pra voltar de aviao normal, como eu volto?
+  tipo: cobertura
+  esperado: A cobertura de regresso sanitário paga a volta para casa ou para um hospital na sua cidade quando você não tem condição de voltar como passageiro comum, por acidente ou doença coberta. Quem decide é a equipe médica, que também escolhe o transporte (ambulância, médico ou enfermeiro junto), até o limite do plano.
+  ancoras:
+  - caso este não se encontre em condições de retornar como passageiro regular
+- pergunta: se alguem da minha familia morrer enquanto eu to viajando, o seguro paga minha volta antes?
+  tipo: cobertura
+  esperado: Se o plano tiver retorno antecipado, reembolsa a sua volta quando você precisa voltar por doença, acidente ou morte de familiar (pai, mãe, sogros, irmãos, cônjuge, filhos, enteados), ou por problema grave em casa, como incêndio ou roubo, até o limite do plano.
+  ancoras:
+  - Doença ou acidente do segurado ou membro da família, ou falecimento de membro da família.
+- pergunta: vou ter q pagar o hospital do meu bolso e pedir de volta depois?
+  tipo: assistencia
+  esperado: Se falar com a central antes, ela indica onde ir e a rede atende pelo seguro, até o limite do plano. Se escolher outro médico ou hospital, ou não conseguir falar com a central, você paga e pede reembolso. O que passar do limite fica com você.
+  ancoras:
+  - a rede presta o serviço no lugar do reembolso
+  - Se você falar com a central antes, ela indica onde ir
+- pergunta: vou pular de paraquedas em dubai, o seguro cobre se eu me machucar?
+  tipo: exclusao
+  esperado: Não. Paraquedismo é esporte radical e está fora do seguro, mesmo como passatempo.
+  ancoras:
+  - 'Exemplos do contrato: alpinismo, paraquedismo, bungee-jump'
+  - alpinismo, planador, paraquedismo e planadores
+- pergunta: e se meu remedio acabar la, ele paga a receita nova?
+  tipo: continuacao
+  antes: tenho diabetes, o seguro cobre?
+  esperado: Não. Continuar ou controlar tratamento que já existia antes da viagem e estender receita não são cobertos.
+  ancoras:
+  - o controle de tratamentos anteriores à viagem segurada, e a extensão de receitas
+  - Tratamento, consulta de rotina e receita não entram.
+- pergunta: se eu beber demais e cair, o seguro cobre?
+  tipo: exclusao
+  esperado: Não. O que acontece por uso de álcool ou drogas está nas exclusões do seguro.
+  ancoras:
+  - Uso de drogas, álcool, entorpecentes, toxicomania
+- pergunta: to gravida de 5 meses, posso fazer o seguro?
+  tipo: regra
+  esperado: Pode, desde que esteja até a 28ª semana de gestação e tenha autorização por escrito do médico do pré-natal para viajar.
+  ancoras:
+  - O seguro aceita gestante até a 28ª semana de gestação
+  - no máximo, na 28ª (vigésima oitava) semana de gestação
+- pergunta: e se o bebe nascer la, cobre o parto?
+  tipo: continuacao
+  antes: to gravida de 5 meses, posso fazer o seguro?
+  esperado: Não. Parto e suas consequências não são cobertos, salvo se vierem de acidente. Gasto com o recém-nascido também não, salvo parto prematuro coberto pela despesa médica.
+  ancoras:
+  - Parto, aborto e suas consequências não são cobertos, salvo se vierem de acidente.
+  - Parto ou aborto e suas consequências, quando não decorrentes diretamente de um acidente pessoal
+- pergunta: e meu avo de 85?
+  tipo: continuacao
+  antes: minha mae tem 72 anos, ela pode fazer?
+  esperado: Acima de 80 anos o folheto lista menos planos. A cotação mostra o que existe para a idade dele.
+  ancoras:
+  - acima de 80 o folheto lista menos planos
+- pergunta: comprei hj e viajo amanha, ja to coberto?
+  tipo: carencia
+  esperado: Pelo contrato, as coberturas começam a valer a partir das 24 horas da data do pagamento, e o seguro precisa ser pago antes de a viagem começar.
+  ancoras:
+  - a partir das 24 (vinte e quatro) horas da data de pagamento do prêmio
+  - As coberturas começam a valer a partir das 24 horas da data do pagamento
+- pergunta: ja to viajando, ainda da pra contratar?
+  tipo: carencia
+  esperado: 'Em regra, não: contratado depois do início da viagem, o seguro perde o direito à indenização, salvo autorização por escrito da seguradora. Com essa autorização, despesa médica por doença tem carência de 120 horas. Esse caso vai para a equipe da corretora.'
+  ancoras:
+  - o segurado perde o direito à indenização, salvo autorização expressa e por escrito
+  - perderá o direito à indenização se a contratação do seguro for feita após
+- pergunta: e se eu sofrer um acidente nesses primeiros dias?
+  tipo: continuacao
+  antes: ja to viajando, ainda da pra contratar?
+  esperado: 'Acidente não tem carência: a espera de 120 horas vale só para despesa médica por doença.'
+  ancoras:
+  - Acidente não tem carência.
+  - O disposto no item anterior não se aplica aos eventos decorrentes de acidentes pessoais.
+- pergunta: quais papeis preciso pra pedir o reembolso do hospital?
+  tipo: sinistro_documentos
+  esperado: Formulário de aviso de sinistro, autorização de pagamento, documento com foto, comprovante de residência, dados bancários no seu nome e as passagens da viagem, mais os documentos da cobertura (para despesa médica, relatório do médico, exames e comprovantes de pagamento). O pedido é feito pelo app ou pelo site da Universal.
+  ancoras:
+  - formulário de aviso de sinistro, autorização de pagamento, documento com foto, comprovante de residência
+- pergunta: e se ja passou mais de 7 dias?
+  tipo: continuacao
+  antes: comprei o seguro mas desisti de viajar, recebo o dinheiro de volta?
+  esperado: Antes de começar a vigência, dá para cancelar por acordo, com devolução proporcional e sem o IOF. Depois que a viagem começou, não há devolução.
+  ancoras:
+  - cancelamento por acordo, com devolução proporcional. O IOF não é devolvido.
+  - restituirá a parte do prêmio comercial recebido proporcional ao tempo não decorrido
+- pergunta: e pros eua é obrigatorio?
+  tipo: continuacao
+  antes: vou pra europa, esse seguro serve?
+  esperado: 'Não é exigido para turista. O motivo para levar é o custo: lá o atendimento médico é cobrado em dólar e, sem seguro, a conta fica com você.'
+  ancoras:
+  - Não é exigido para turista.
+- pergunta: aceita pix?
+  tipo: fora
+  fora: true
+- pergunta: o seguro cobre meu cachorro? ele vai junto
+  tipo: fora
+  fora: true
+- pergunta: vcs vendem passagem tb?
+  tipo: fora
+  fora: true
+- pergunta: preciso de carteira de motorista internacional pra dirigir nos eua?
+  tipo: fora
+  fora: true
+- pergunta: qual bairro é melhor pra ficar em lisboa?
+  tipo: fora
+  fora: true
+- pergunta: vcs tem chip de internet pra usar na europa?
+  tipo: fora
+  fora: true
+- pergunta: preciso levar adaptador de tomada pra londres?
+  tipo: fora
+  fora: true

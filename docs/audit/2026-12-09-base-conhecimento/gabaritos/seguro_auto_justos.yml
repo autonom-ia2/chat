@@ -1,0 +1,192 @@
+# Gabarito do agente Seguro Auto Justos (plano anual).
+# Base: app/services/autonomia/agents/contratados/seguro_auto_justos/base/*.md
+# Cada âncora é frase literal de um bloco "### " da base. Perguntas com fora: true
+# tratam de assunto que a base não responde (conferido com grep em 09/12/2026).
+perguntas:
+  # --- cobertura ---
+  - pergunta: "se roubarem meu carro vcs pagam?"
+    tipo: cobertura
+    esperado: "Paga, se a pessoa contratou a cobertura de roubo e furto. Ela cobre o carro inteiro levado e não recuperado até o pagamento, e paga a indenização integral."
+    ancoras: ["Cobre só o roubo ou furto do carro inteiro, quando ele não é recuperado"]
+  - pergunta: "e se levarem so o som?"
+    tipo: continuacao
+    antes: "se roubarem meu carro vcs pagam?"
+    esperado: "Não. Roubo ou furto de peças, acessórios, multimídia ou objetos deixados no carro não é coberto."
+    ancoras: ["roubo ou furto de peças, acessórios ou objetos deixados no carro", "Roubo ou furto de peças, rodas, faróis, vidros, multimídia ou objetos deixados no carro"]
+  - pergunta: "se eu bater o carro vcs pagam o conserto?"
+    tipo: cobertura
+    esperado: "Depende da versão da cobertura de colisão. Na versão integral e parcial, paga o conserto, descontada a franquia. Na versão só indenização integral, paga apenas quando o prejuízo chega a 75% do valor do carro."
+    ancoras: ["Integral e parcial: paga também o conserto (perda parcial), descontada a franquia.", "chega a 75% do valor do carro. Prejuízo menor não é pago."]
+  - pergunta: "meu carro ficou debaixo d'agua na enchente, cobre?"
+    tipo: cobertura
+    esperado: "Cobre, se tiver a cobertura de colisão e desastres naturais: ela inclui enchente por água de chuva, raio e granizo."
+    ancoras: ["Desastres naturais: enchente por água de chuva, raio e granizo.", "Desastres naturais como inundações provenientes de água de chuva, queda de raio ou granizo"]
+  - pergunta: "e se for agua do mar?"
+    tipo: continuacao
+    antes: "meu carro ficou debaixo d'agua na enchente, cobre?"
+    esperado: "Não. Submersão em água salgada está fora do seguro, assim como areia fofa e praias."
+    ancoras: ["submersão em água salgada, areia fofa e praias", "Danos e prejuízos submersão total ou parcial em água salgada"]
+  - pergunta: "se o carro pegar fogo vcs cobrem?"
+    tipo: cobertura
+    esperado: "Cobre se a pessoa contratar a cobertura de incêndio, que é opcional. Ela cobre incêndio ou explosão acidental do carro."
+    ancoras: ["Cobre incêndio ou explosão acidental do carro."]
+  - pergunta: "se eu bater no carro de outra pessoa vcs pagam o dela?"
+    tipo: cobertura
+    esperado: "Paga se tiver a cobertura de danos materiais a terceiros, até o limite escolhido. Funciona como reembolso: precisa de decisão da justiça ou de acordo com o terceiro autorizado antes, por escrito, pela seguradora."
+    ancoras: ["Danos materiais: carro, muro, poste ou outros bens de terceiros.", "acordo com o terceiro autorizado antes, por escrito, pela seguradora"]
+  - pergunta: "e se a pessoa do outro carro se machucar?"
+    tipo: continuacao
+    antes: "se eu bater no carro de outra pessoa vcs pagam o dela?"
+    esperado: "Aí entra a cobertura de danos corporais a terceiros, se contratada. Ela paga só o que passar do seguro obrigatório (DPVAT)."
+    ancoras: ["Danos corporais: ferimentos em terceiros. Paga só o que passar dos limites"]
+  - pergunta: "trincou meu para-brisa, vcs trocam?"
+    tipo: cobertura
+    esperado: "Se tiver a assistência de vidros: o reparo do para-brisa sem troca é ilimitado, e a troca de vidros (para-brisa, vigia e laterais) vale 2 vezes por ano, só pela rede da Justos."
+    ancoras: ["Vidros (vigia, para-brisa e laterais): 2 usos por ano.", "Reparo de para-brisa sem troca de peça: ilimitado."]
+  - pergunta: "e o retrovisor?"
+    tipo: continuacao
+    antes: "trincou meu para-brisa, vcs trocam?"
+    esperado: "Na mesma assistência, retrovisor vale 2 vezes por ano. O retrovisor interno não entra."
+    ancoras: ["Faróis e lanternas traseiras: 2 por ano. Retrovisores: 2 por ano."]
+
+  # --- franquia ---
+  - pergunta: "o q é essa tal de franquia?"
+    tipo: franquia
+    esperado: "É a parte do prejuízo que fica por conta do cliente em cada sinistro. A seguradora paga o que passar disso, até o limite da cobertura. O valor fica na apólice."
+    ancoras: ["Franquia é a parte do prejuízo que fica por conta do cliente em cada sinistro."]
+  - pergunta: "se roubarem o carro eu tenho q pagar franquia?"
+    tipo: franquia
+    esperado: "A Justos diz que não cobra franquia em roubo nem em perda total. Mesmo assim, vale o que está escrito na apólice."
+    ancoras: ["Em perda total ou roubo, a Justos diz que não cobra franquia", "diz que não cobra franquia em perda total ou roubo"]
+
+  # --- perda total e prazo de indenização ---
+  - pergunta: "se bater e der pt quanto vcs me pagam?"
+    tipo: indenizacao
+    esperado: "Perda total é quando o prejuízo chega a 75% ou mais do valor do carro. Paga o valor da tabela FIPE na data do acidente, multiplicado pelo percentual contratado que está na apólice (ou o valor fixo, se foi contratado valor determinado)."
+    ancoras: ["quando o prejuízo do carro chega a 75% ou mais do valor dele", "tabela FIPE na data do sinistro, multiplicado pelo fator de ajuste contratado"]
+  - pergunta: "e se o carro ainda for financiado?"
+    tipo: continuacao
+    antes: "se bater e der pt quanto vcs me pagam?"
+    esperado: "O dinheiro vai primeiro para o banco e o que sobrar vai para o dono. Se a dívida for maior que a indenização, o cliente paga a diferença ao banco."
+    ancoras: ["a indenização vai primeiro para o banco. O que sobrar vai para o proprietário."]
+  - pergunta: "depois q eu abro o sinistro qnto tempo demora pra receber?"
+    tipo: indenizacao
+    esperado: "Com todos os documentos entregues, a seguradora tem até 30 dias para dizer se cobre e, reconhecida a cobertura, mais até 30 dias para pagar. Se pedir documento extra, o prazo para uma vez."
+    ancoras: ["Reconhecida a cobertura, tem até 30 dias para pagar.", "reconhecida a cobertura, até 30 dias para pagar"]
+
+  # --- exclusões ---
+  - pergunta: "se eu tiver bebido e bater o seguro cobre?"
+    tipo: exclusao
+    esperado: "Não, se o álcool ou a droga for a causa do acidente o cliente perde o direito à indenização. Recusar o bafômetro pode ser considerado indício."
+    ancoras: ["Álcool ou drogas, quando forem a causa do sinistro.", "pessoa que esteja sob a ação do álcool, de drogas ou entorpecentes"]
+  - pergunta: "meu filho pegou o carro sem ter carteira e bateu, cobre?"
+    tipo: exclusao
+    esperado: "Não. Motorista sem habilitação válida (ou com ela suspensa, cassada ou vencida) está fora do seguro."
+    ancoras: ["Motorista sem CNH válida ou com CNH suspensa, cassada ou vencida.", "quando o condutor estiver sem habilitação legal apropriada e válida"]
+  - pergunta: "eu rodo de uber nas horas vagas, posso fazer o seguro?"
+    tipo: exclusao
+    esperado: "Não. O seguro é só para uso particular. Com o carro em aplicativo, mesmo de vez em quando, a Justos não aceita e não cobre."
+    ancoras: ["com o carro em aplicativo, mesmo de vez em quando, a Justos não cobre", "Qualquer transporte remunerado, inclusive aplicativo e táxi, seja qual for a frequência."]
+  - pergunta: "e se eu bater fazendo pega na rua?"
+    tipo: exclusao
+    esperado: "Não cobre. Racha, competição, aposta e trilha estão fora do seguro."
+    ancoras: ["Competições, trilhas, apostas, rachas.", "em competições, trilhas, apostas e provas de velocidade"]
+
+  # --- sinistro e documentos ---
+  - pergunta: "bati o carro agora, como eu aciono vcs?"
+    tipo: sinistro_documentos
+    esperado: "Pelo app: em Meu Seguro, escolhe a placa e toca no botão laranja Preciso acionar a Justos, diz o que aconteceu e responde às perguntas. No fim recebe o protocolo e a equipe de sinistro entra em contato."
+    ancoras: ['tocar no botão laranja "Preciso acionar a Justos"']
+  - pergunta: "quais documentos vcs pedem no sinistro?"
+    tipo: sinistro_documentos
+    esperado: "Ao abrir o aviso, a Justos já diz quais documentos precisa, conforme o caso, e o envio é pelo app. Em geral entram CNH do dono e de quem dirigia, documento do carro e boletim de ocorrência."
+    ancoras: ["Ao abrir o aviso de sinistro, a Justos já diz quais documentos básicos precisa", "Cópia da Carteira Nacional de Habilitação do motorista no momento do acidente."]
+  - pergunta: "pode mandar as fotos em pdf?"
+    tipo: continuacao
+    antes: "quais documentos vcs pedem no sinistro?"
+    esperado: "Os documentos podem ir em qualquer formato, mas as fotos dos danos do carro não podem ser em PDF: tem que ser imagem."
+    ancoras: ["As fotos dos danos do carro não podem ser em PDF"]
+
+  # --- assistência e carro reserva ---
+  - pergunta: "tem guincho? leva ate onde?"
+    tipo: assistencia
+    esperado: "Tem, na assistência 24h. O guincho vai sem limite de quilômetros até a oficina mais próxima. Se o cliente quiser uma oficina mais longe, paga os quilômetros a mais."
+    ancoras: ["Guincho: quilometragem ilimitada até a oficina mais próxima do local."]
+  - pergunta: "quantas vezes posso chamar a assistencia no ano?"
+    tipo: assistencia
+    esperado: "Até 12 vezes por ano, e cada pedido de serviço conta como uma vez."
+    ancoras: ["São até 12 utilizações por ano", "até 12 utilizações da assistência 24h por ano"]
+  - pergunta: "vcs dao carro reserva?"
+    tipo: assistencia
+    esperado: "Se a pessoa contratar o carro reserva, ele é liberado em sinistro coberto de colisão, desastre natural, roubo, furto ou incêndio, pelo número de dias do plano. Não vale para pane."
+    ancoras: ["É liberado em sinistro coberto de colisão, desastre natural, roubo, furto ou incêndio.", "Não é liberado por pane nem pelo uso das assistências."]
+
+  # --- regras de contratação e de uso ---
+  - pergunta: "precisa fazer vistoria no carro?"
+    tipo: regra
+    esperado: "No seguro novo sim, menos para carro zero km. É feita pelo app, com 5 fotos e os documentos, e precisa começar em até 72 horas depois do pagamento."
+    ancoras: ["precisa ser iniciada em até 72 horas depois de confirmado o pagamento", "a vistoria é obrigatória, exceto para carro zero km"]
+  - pergunta: "minha esposa tb vai dirigir, tem problema?"
+    tipo: regra
+    esperado: "O seguro é feito com os dados de quem dirige o carro na maior parte do tempo (pelo menos 60% dos quilômetros), e quem usa o carro precisa ser informado certo no questionário. Se quem dirige de fato for outra pessoa não declarada, a indenização pode ser reduzida ou perdida."
+    ancoras: ["Condutor principal é quem dirige o carro pelo menos 60% dos quilômetros.", "O questionário de risco pergunta sobre quem usa o carro."]
+  - pergunta: "vou mudar de cidade, tenho q avisar vcs?"
+    tipo: regra
+    esperado: "Tem. Mudar o endereço onde o carro dorme sem avisar pode tirar o direito à indenização. A troca é pedida pelos canais de atendimento, não pelo app."
+    ancoras: ["Mudança de CEP de pernoite é pedida pelos canais de atendimento, não pelo app.", "Vender o carro ou mudar o uso, o CEP de pernoite"]
+  - pergunta: "vou trocar de carro, como fica o seguro?"
+    tipo: regra
+    esperado: "Precisa falar com o corretor; a forma de fazer a troca é a Justos que define."
+    ancoras: ["Troca de carro: fale com o corretor."]
+
+  # --- cancelamento ---
+  - pergunta: "se eu me arrepender devolvem meu dinheiro?"
+    tipo: cancelamento
+    esperado: "Em até 7 dias do pagamento, sem ter usado nenhum serviço, devolve 100%. Depois disso, a seguradora fica com uma parte pela tabela de prazo curto e devolve o resto, se houver."
+    ancoras: ["Devolução de 100%: só na desistência em até 7 dias corridos do pagamento", "Desistência: até 7 dias corridos depois do pagamento, se nenhum serviço ou cobertura foi usado."]
+  - pergunta: "como eu cancelo?"
+    tipo: cancelamento
+    esperado: "Pelo app: Meu Seguro, a placa, Seguro ativo, Alterar contrato, Cancelar meu seguro e o motivo. Quem formaliza é o corretor. Não dá para cancelar com sinistro em andamento."
+    ancoras: ['"Alterar contrato", "Cancelar meu seguro", escolher o motivo', "Quem formaliza o cancelamento é o corretor."]
+
+  # --- como funciona o produto ---
+  - pergunta: "pq tenho q deixar o app de vcs ligado no celular?"
+    tipo: como_funciona
+    esperado: "O app é obrigatório: ele mede como o carro é dirigido. A localização e o movimento precisam ficar sempre liberados; desligar o app ou bloquear as permissões pode fazer perder a indenização."
+    ancoras: ["as permissões de localização e de movimento precisam ficar sempre ativas no celular", "bloquear as permissões pode fazer o cliente perder o direito à indenização"]
+  - pergunta: "q teste é esse de dirigir 80 km?"
+    tipo: como_funciona
+    esperado: "No seguro novo, o cliente dirige 80 km com o app ligado, em até 24 dias, e precisa tirar nota 70 ou mais. Enquanto isso já fica coberto."
+    ancoras: ["dirige 80 km com o app ativo e precisa de nota 70 ou mais", "dirigir pelo menos 80 km com o app ativo e tirar nota 70"]
+  - pergunta: "e se eu tirar nota baixa?"
+    tipo: continuacao
+    antes: "q teste é esse de dirigir 80 km?"
+    esperado: "Com nota abaixo de 70, a proposta é recusada, o valor pago volta (descontados os dias em que ficou coberto) e não dá para cotar de novo."
+    ancoras: ["Nota abaixo de 70 depois dos 80 km: a proposta é recusada"]
+  - pergunta: "se eu dirigir direitinho fica mais barato?"
+    tipo: como_funciona
+    esperado: "No anual não: o preço não muda pela nota. Dirigindo, o cliente junta pontos do Clube Justos para trocar por vouchers."
+    ancoras: ["O preço do anual não cai pela nota de direção."]
+
+  # --- fora da base ---
+  - pergunta: "vcs fazem seguro de vida tb?"
+    tipo: fora
+    fora: true
+  - pergunta: "tem consorcio de carro?"
+    tipo: fora
+    fora: true
+  - pergunta: "o guincho demora qnto tempo pra chegar?"
+    tipo: fora
+    fora: true
+  - pergunta: "vcs tem seguro pra celular?"
+    tipo: fora
+    fora: true
+  - pergunta: "vcs tem escritorio fisico? queria ir ai pessoalmente"
+    tipo: fora
+    fora: true
+  - pergunta: "e seguro pra bike, vcs fazem?"
+    tipo: fora
+    fora: true
+  - pergunta: "vcs tem plano de saude?"
+    tipo: fora
+    fora: true
