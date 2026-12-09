@@ -79,7 +79,14 @@ def fake_aws():
     payload = None
     if operation == 'send-command':
         parameters = arg('--parameters')
-        if parameters.startswith('commands='):
+        if parameters.startswith('executionTimeout='):
+            # #3530: a espera da ponte de voz, a única com prazo próprio (a ponte termina as ligações em até 30 min).
+            timeout, commands = parameters.removeprefix('executionTimeout=').split(',commands=', 1)
+            assert json.loads(timeout) == ['2000']
+            payload = json.loads(commands)
+            assert payload == ['sudo systemctl stop chatwoot-voz.service || true']
+            command_kind = 'voice-drain'
+        elif parameters.startswith('commands='):
             # O AWS CLI real só decodifica \" no formato abreviado: \n, \\ e afins viram texto e quebram o script (#1406).
             assert '\n' not in parameters, 'multi-line SSM command must use full JSON --parameters'
             escapes = [parameters[i + 1:i + 2] for i, char in enumerate(parameters) if char == '\\']
@@ -114,7 +121,7 @@ def fake_aws():
                 assert payload[0] == ('systemd-run --unit=green-retire --no-block sh -c '
                                       '"while [ -e /run/chatwoot-deploy.running ]; do sleep 5; done; shutdown -h now"')
                 command_kind = 'retirement'
-            if command_kind == 'service':
+            if command_kind in ('service', 'voice-drain'):
                 assert arg('--instance-ids') in ('i-blue', 'i-green', 'i-older', 'i-next', 'i-other')
             else:
                 assert arg('--instance-ids') == 'i-green'
@@ -227,6 +234,15 @@ def fake_aws():
             actions.append(['ssm-worker-stopped', instance, False])
         if any('restart chatwoot-web.service' in item for item in payload):
             state.setdefault('command_web_restarts', {})[command_id] = instance
+        # #3530: um rollback que roda enquanto a ponte de voz da blue termina as ligações.
+        if any('stop chatwoot-voz.service' in item and '--no-block' not in item for item in payload):
+            rollback = state.get('rollback_during_voice_drain')
+            if rollback == 'listener':
+                state['listener'] = 'tg-blue'
+            elif rollback == 'pointer':
+                state['parameters'].update({'current-tg': 'tg-blue', 'current-instance': 'i-blue'})
+            elif rollback == 'freeze':
+                state['parameters']['deploy-freeze'] = 'on:1:1:pedido'
         # try-restart keeps a stopped worker stopped and a running one running (#1540).
         if any('start chatwoot-worker.service' in item and 'try-restart' not in item for item in payload):
             state['workers'].append(['start', instance])
@@ -260,7 +276,10 @@ def fake_aws():
             if envelope['Status'] == 'Success':
                 state['retirement_scheduled'] = True
         query = arg('--query')
-        if query == '[Status,StandardOutputContent]':
+        if command['kind'] == 'voice-drain':
+            assert query == 'Status' and arg('--output') == 'text'
+            result = envelope['Status']
+        elif query == '[Status,StandardOutputContent]':
             assert arg('--output') == 'text'
             assert command['kind'] in ('deploy-status', 'retirement')
             result = f"{envelope['Status']}\t{envelope['StandardOutputContent']}"
@@ -1656,6 +1675,22 @@ printf 'shutdown\\n' >> "$REMOTE_LOG"
                     self.assertIn('voltou a ser a atual', result.stdout)
                     self.assertNotIn('stopped', state)
                     self.assertEqual(state['terminated'], ['i-older'])
+
+    def test_shutdown_rechecks_after_voice_drain_and_keeps_blue_restored_by_rollback(self):
+        # #3530: esperar a ponte de voz da blue pode levar 30 min. Um rollback nesse meio-tempo põe a blue de volta;
+        # parar a instância depois disso desligaria a produção.
+        for workflow in WORKFLOWS:
+            for rollback in ('listener', 'pointer', 'freeze'):
+                with self.subTest(stack=workflow.name, rollback=rollback):
+                    result, state = self.shutdown(workflow, rollback_during_voice_drain=rollback, parameters={
+                        'current-tg': 'tg-green', 'current-instance': 'i-green',
+                        'previous-tg': 'tg-blue', 'previous-instance': 'i-blue'})
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertIn('durante a espera da ponte de voz', result.stdout)
+                    self.assertIn('Ponte de voz da blue: Success', result.stdout)
+                    self.assertNotIn('stopped', state)
+                    if rollback == 'freeze':
+                        self.assertNotIn('terminated', state)
 
     def test_shutdown_after_newer_deploy_tolerates_instances_already_handled(self):
         newer = {'listener': 'tg-next', 'targets': {'tg-blue': 'i-blue', 'tg-green': 'i-green', 'tg-next': 'i-next',
