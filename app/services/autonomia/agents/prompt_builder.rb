@@ -339,11 +339,11 @@ module Autonomia
         [agora_message, user_message(@query), (message('developer', lembrete_do_fim) if @snippets.any? && lembrete_do_fim)].compact
       end
 
-      # nil com a chave da instalação desligada ou na Lia (regra da casa: o comportamento dela não muda, o mesmo corte do
-      # segmento).
+      # nil só com a chave da instalação desligada. A Lia também recebe desde o #3504 (decisão do Rodrigo em 09/12/2026,
+      # "ligar sempre"): com a agenda e o horário da equipe, ela precisa saber o dia e a hora para entender "amanhã" ou
+      # "quinta à tarde" e dizer se a equipe está atendendo.
       def agora_message
         return unless Config.data_do_turno_enabled?
-        return if @agent.agent_type == 'insurance_quote'
 
         message('developer', PromptParts::Agora.texto(@agent.account))
       end

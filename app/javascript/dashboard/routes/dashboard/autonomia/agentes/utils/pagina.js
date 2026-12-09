@@ -89,11 +89,18 @@ export const gavetasPermitidas = (
   if (ehContratado(agente)) {
     return podeGerenciar ? [...DO_CONTRATADO] : [...DO_CONTRATADO_SO_LEITURA];
   }
+  // #3504: a Lia ganha as gavetas da página base (o que sabe e a agenda); a instrução e as versões continuam travadas.
   if (ehCotacao(agente)) {
     const daCotacao = podeGerenciar && superAdmin ? [GAVETA.FERRAMENTAS] : [];
-    return podeGerenciar
-      ? [GAVETA.ONDE, GAVETA.VOLTAR, GAVETA.FOTO, ...daCotacao]
-      : [];
+    if (!podeGerenciar) return [GAVETA.SABE];
+    return [
+      GAVETA.SABE,
+      GAVETA.ONDE,
+      GAVETA.VOLTAR,
+      GAVETA.FOTO,
+      ...(agendaNova && recebeAgenda(agente) ? [GAVETA.AGENDA] : []),
+      ...daCotacao,
+    ];
   }
   const ferramentas =
     (podeGerenciar && superAdmin) || chave ? [GAVETA.FERRAMENTAS] : [];
