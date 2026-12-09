@@ -310,9 +310,17 @@ correm).
    WAHA_API_KEY=<chave do motor local>
    WAHA_RICH_NATIVE_ENGINES=http://127.0.0.1:3010/
    C2Y_CALLS_WS_SECRET=<32+ caracteres, o mesmo do motor>
+   WAHA_STATUS_WEBHOOK_HMAC_KEY=<o mesmo WHATSAPP_HOOK_HMAC_KEY do motor>
+   CHATWOOT_BASE_URL=http://host.docker.internal:<porta do Rails>
    ```
 
-   Só esses quatro nomes passam; linha vazia e comentário (`#`) são ignorados.
+   Só esses seis nomes passam; linha vazia e comentário (`#`) são ignorados.
+   - Sem `WAHA_STATUS_WEBHOOK_HMAC_KEY`, o `/webhooks/waha_status` recusa todo aviso do motor (401), e a ligação não
+     toca no painel.
+   - `CHATWOOT_BASE_URL` é o endereço do painel visto de dentro do container do motor. O conector de mensagens usa
+     esse endereço; sem ele, cai no `FRONTEND_URL` (`localhost`), que lá dentro é o próprio container, e as mensagens
+     do cliente não chegam. Só o `Waha::Config` lê essa variável. Grave o arquivo **antes** de criar a caixa pelo QR:
+     o endereço vai para o motor na criação da caixa, e trocar depois pede recriar a caixa.
 2. `bin/demo variaveis <slug> <arquivo>`. Com o painel ligado, ele reinicia Rails e Sidekiq; desligado, o próximo
    `up` já sobe os dois. `bin/demo status <slug>` mostra `VARIAVEIS=sim`. O log do Sidekiq fica em
    `sidekiq.log`, na pasta da demo.
@@ -327,9 +335,11 @@ correm).
    Se o código da demo traz o `bin/ponte_de_voz` (agente de IA nas ligações, #3530), a ponte de voz sobe junto, do
    mesmo jeito (grupo próprio, log `voz.log`, contada no `vivas`, derrubada no `down`). Ela usa a chave OpenAI da
    própria conta da demo (integração "IA do CRM", posta pela tela), nunca uma chave do ambiente.
-4. O motor precisa alcançar o painel (webhook `call.status` em `/webhooks/waha_status`). O Rails da demo escuta só
-   em `127.0.0.1`: antes da prova, confira de dentro do container do motor que
-   `http://host.docker.internal:<porta do Rails>/app/login` responde.
+4. O motor precisa alcançar o painel (webhook `call.status` em `/webhooks/waha_status`). No container do motor:
+   `WHATSAPP_HOOK_URL=http://host.docker.internal:<porta do Rails>/webhooks/waha_status`,
+   `WHATSAPP_HOOK_EVENTS=session.status,call.status,call.recording` e `WHATSAPP_HOOK_HMAC_KEY` igual à
+   `WAHA_STATUS_WEBHOOK_HMAC_KEY` da demo. O Rails da demo escuta só em `127.0.0.1`: antes da prova, confira de
+   dentro do container do motor que `http://host.docker.internal:<porta do Rails>/app/login` responde.
 
 O arquivo some com a pasta da demo no `down --apagar`. Apague também o seu, no fim da prova.
 

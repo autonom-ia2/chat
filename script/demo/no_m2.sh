@@ -26,9 +26,11 @@ ESPERA_VITE_SEGUNDOS=120
 # Demo com o motor WAHA (prova ponta a ponta das ligações, #3557): o `bin/demo variaveis` grava aqui um arquivo 0600
 # com estes nomes, e só estes. O Rails e o Sidekiq leem os valores no próprio ambiente (CARREGAR_CHAVES), nunca pelo
 # argv, e o kit nunca imprime valor. Demo com o arquivo sobe também o Sidekiq: sem ele, o `call.status` do motor não
-# vira toque e os tempos da passagem não correm.
+# vira toque e os tempos da passagem não correm. WAHA_STATUS_WEBHOOK_HMAC_KEY: sem ela o /webhooks/waha_status recusa
+# todo aviso do motor (401). CHATWOOT_BASE_URL: o endereço do painel visto de dentro do container do motor, para o
+# conector de mensagens (sem ela vale o FRONTEND_URL, localhost, que lá dentro é o próprio container).
 VARIAVEIS=$L/variaveis
-PERMITIDAS='WAHA_API_URL WAHA_API_KEY WAHA_RICH_NATIVE_ENGINES C2Y_CALLS_WS_SECRET'
+PERMITIDAS='WAHA_API_URL WAHA_API_KEY WAHA_RICH_NATIVE_ENGINES C2Y_CALLS_WS_SECRET WAHA_STATUS_WEBHOOK_HMAC_KEY CHATWOOT_BASE_URL'
 ESPERA_SIDEKIQ_SEGUNDOS=10
 # Processos que só a demo com o arquivo de variáveis sobe, sem porta (o grupo gravado decide se estão vivos): o Sidekiq
 # e, quando o código da demo traz o bin/ponte_de_voz (agente de IA nas ligações, #3530), a ponte de voz.
