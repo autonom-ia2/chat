@@ -168,6 +168,7 @@
     "CHAVE_DA_IA": {
       "VEIO_DA_LIGACAO": "Você veio da ligação com {nome}. Depois de salvar a chave, você volta para ela e o resumo começa sozinho.",
       "VEIO_DE_UMA_LIGACAO": "Você veio de uma ligação. Depois de salvar a chave, você volta para ela e o resumo começa sozinho.",
+      "VEIO_DAS_LIGACOES_DO_AGENTE": "Você veio das ligações de {nome}. Depois de salvar a chave, você volta para lá e {nome} já pode atender.",
       "VEIO_DE_OUTRA_TELA": "Depois de salvar a chave, você volta para a tela de onde veio.",
       "SALVAR_E_VOLTAR_DE_ONDE_VEIO": "Salvar e voltar",
       "VOLTAR_SEM_ATIVAR": "Voltar sem ativar",
