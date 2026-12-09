@@ -97,13 +97,23 @@ class Waha::Ligacoes::Ligar
   rescue Waha::Client::Timeout
     ja_ligou || (tentativa == 1 ? chamar_no_motor(tentativa: 2) : raise(NaoLigou, 'nao_ligou'))
   rescue Waha::Client::Error => e
-    motivo = MOTIVO_DO_MOTOR[e.status]
+    depois_da_recusa_do_motor(e, tentativa)
+  end
+
+  # O motor recusou: o motivo que muda o cartão (sem WhatsApp, caixa desconectada) vai direto; a falha do próprio
+  # motor (5xx ou sem resposta HTTP) tenta mais uma vez; o resto não ligou.
+  def depois_da_recusa_do_motor(erro, tentativa)
+    motivo = MOTIVO_DO_MOTOR[erro.status]
     raise NaoLigou, motivo if motivo
 
-    Rails.logger.warn("[waha calls] ligar no motor: #{e.class} #{e.status}")
-    raise NaoLigou, 'nao_ligou' unless tentativa == 1 && (e.status.nil? || e.status >= 500)
+    Rails.logger.warn("[waha calls] ligar no motor: #{erro.class} #{erro.status}")
+    raise NaoLigou, 'nao_ligou' unless tentativa == 1 && falha_do_motor?(erro)
 
     chamar_no_motor(tentativa: 2)
+  end
+
+  def falha_do_motor?(erro)
+    erro.status.nil? || erro.status >= 500
   end
 
   # O POST estourou o tempo: o motor pode ter ligado. A consulta que também falha conta como "não ligou".

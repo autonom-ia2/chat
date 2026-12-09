@@ -25,7 +25,7 @@ class Waha::Ligacoes::Status
   end
 
   def perform
-    return if @evento['isVideo'] == true || @evento['isGroup'] == true || call_id.blank?
+    return if fora_do_painel?
     return unless @inbox.account.feature_enabled?(Waha::Ligacoes::Chave::FLAG)
 
     return de_saida if @evento['direction'] == 'outgoing'
@@ -37,6 +37,11 @@ class Waha::Ligacoes::Status
   end
 
   private
+
+  # Vídeo e grupo o motor não atende; sem id não há ligação para seguir.
+  def fora_do_painel?
+    @evento['isVideo'] == true || @evento['isGroup'] == true || call_id.blank?
+  end
 
   def call_id
     @evento['id'].to_s

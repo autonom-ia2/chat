@@ -66,8 +66,7 @@ class Waha::Ligacoes::Limite
   end
 
   def hoje
-    agora = Time.current.in_time_zone(fuso)
-    agora.beginning_of_day..agora.end_of_day
+    Time.current.in_time_zone(fuso).all_day
   end
 
   def fuso

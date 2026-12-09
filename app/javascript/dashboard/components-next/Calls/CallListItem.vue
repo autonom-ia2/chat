@@ -242,7 +242,11 @@ const conversationRoute = computed(() => ({
             v-if="motivoDaSaida"
             class="text-body-main truncate text-n-slate-11 min-w-0"
           >
-            · {{ motivoDaSaida }}
+            {{
+              t('LIGACAO_NO_PAINEL.CONVERSA.MOTIVO_AO_LADO', {
+                motivo: motivoDaSaida,
+              })
+            }}
           </span>
         </div>
         <span
