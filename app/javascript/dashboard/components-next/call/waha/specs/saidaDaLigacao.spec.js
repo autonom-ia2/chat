@@ -136,6 +136,24 @@ describe('o cartão da ligação feita pelo atendente (#3509)', () => {
     ).toHaveLength(3);
   });
 
+  it('microfone liberado: o aviso diz que prepara a ligação e que o celular ainda não toca (#3564)', () => {
+    expect(
+      avisoDaSaida(ESTADOS.ABRINDO_MICROFONE, {}, 'Carlos', tx).titulo
+    ).toBe('SAIDA.PERMITIR_TITULO');
+    expect(
+      avisoDaSaida(
+        ESTADOS.ABRINDO_MICROFONE,
+        { microfonePronto: true },
+        'Carlos',
+        tx
+      )
+    ).toMatchObject({
+      tom: 'azul',
+      titulo: 'SAIDA.PREPARANDO_TITULO {"nome":"Carlos"}',
+      texto: 'SAIDA.PREPARANDO_TEXTO {"nome":"Carlos"}',
+    });
+  });
+
   it('o cartão usa as ações da saída do microfone até a ligação que caiu, mas não em ligação', () => {
     expect(ACOES_DE_SAIDA).toEqual(
       expect.arrayContaining([

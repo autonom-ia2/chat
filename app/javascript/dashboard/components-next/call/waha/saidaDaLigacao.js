@@ -86,6 +86,14 @@ const textoDeJaEmLigacao = (outra, tx) => {
 const avisoDeEstado = (estado, saida, nome, tx) => {
   switch (estado) {
     case ESTADOS.ABRINDO_MICROFONE:
+      // Microfone liberado: o servidor ainda prepara a ligação (#3564), e o celular do cliente não toca ainda.
+      if (saida?.microfonePronto)
+        return {
+          tom: 'azul',
+          icone: 'i-ph-phone-outgoing-bold',
+          titulo: tx('SAIDA.PREPARANDO_TITULO', { nome }),
+          texto: tx('SAIDA.PREPARANDO_TEXTO', { nome }),
+        };
       return {
         tom: 'azul',
         icone: 'i-ph-microphone-bold',

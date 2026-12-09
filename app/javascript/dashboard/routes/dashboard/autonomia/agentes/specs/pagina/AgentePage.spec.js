@@ -1062,6 +1062,31 @@ describe('AgentePage', () => {
       wrapper.unmount();
     });
 
+    // #3518: as escolhas da corretora ficam em "Corretora e equipe", e cada "Alterar" abre a gaveta daquela parte.
+    it('shows the brokerage and team block of the quoting agent and opens its drawer', async () => {
+      preparar({
+        agente: bia({
+          agent_type: 'insurance_quote',
+          cotacao: {
+            nome_corretora: 'Corretora Exemplo',
+            comportamento: 'consultivo',
+            horario: 'de segunda a sexta, das 09h às 18h',
+          },
+        }),
+      });
+      const wrapper = await montar();
+      expect(no('[data-corretora-e-equipe]').textContent).toContain(
+        'Corretora Exemplo'
+      );
+      expect(no('[data-linha="jeito"]')).toBeNull();
+      await clicar('[data-alterar-corretora]');
+      expect(no('[data-campo="nome_corretora"]').value).toBe(
+        'Corretora Exemplo'
+      );
+      expect(no('[data-salvar-cotacao]')).not.toBeNull();
+      wrapper.unmount();
+    });
+
     it('links the performance panel for a support agent, never for the quoting agent (#2251)', async () => {
       const ligarPainel = () => {
         store.state.getCurrentAccountId = 1;

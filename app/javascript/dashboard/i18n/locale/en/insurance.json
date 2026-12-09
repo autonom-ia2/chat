@@ -141,54 +141,39 @@
     },
     "AGENT": {
       "TITLE": "Quoting Agent",
-      "DESCRIPTION": "A specialized {installationName} agent, already trained in insurance, that talks to the customer, collects what is missing, quotes with the insurers available on your AGGER account and sends the proposal. You customize only the brokerage's identity, tone and knowledge.",
+      "DESCRIPTION": "An agent from {installationName} that already understands insurance. It talks to the customer, asks only for what is missing, quotes with the insurers in your AGGER account and sends the proposal.",
       "PILLARS": {
         "COLLECT": "Identifies the line and collects only the data needed",
         "QUOTE": "Quotes with the insurers on your AGGER account and returns the prices",
         "EXPLAIN": "Answers coverage questions by checking the policy terms, never from memory",
         "HANDOFF": "Hands over to your team when the customer decides to close"
       },
-      "LOCKED_NOTE": "The quoting journey, the AGGER forms and the safety rules are maintained by {installationName}. You define the identity, the hours and the behavior — and add what is specific to your brokerage.",
+      "LOCKED_NOTE": "How to quote and the safety rules stay with {installationName}. You choose the name and the way of serving, tell about your brokerage and set your team hours.",
       "ACTIONS": {
         "CREATE": "Create Quoting Agent",
         "OPEN_AGENTS": "See my agents",
-        "CONFIGURE": "Configure and create",
         "OPEN_AGENT": "Open the agent",
         "CHOOSE_CHANNEL": "Choose where {name} answers",
-        "CANCEL": "Cancel",
-        "SUBMIT": "Create agent"
+        "RETRY": "Try again"
       },
-      "FORM": {
-        "TITLE": "How your agent introduces itself",
-        "SUBTITLE": "Four answers. Everything else comes ready.",
-        "NAME_LABEL": "Agent name",
-        "NAME_HINT": "This is how it introduces itself to the customer.",
-        "NAME_PLACEHOLDER": "Mia",
-        "BROKER_LABEL": "Brokerage name",
-        "BROKER_HINT": "The brokerage it represents in the conversation.",
-        "BROKER_PLACEHOLDER": "Example Brokerage",
-        "HOURS_LABEL": "Business hours",
-        "HOURS_HINT": "When your team takes over. Outside these hours, the agent says they will reply on the next business day.",
-        "HOURS_PLACEHOLDER": "Monday to Friday, 9am to 6pm",
-        "BEHAVIOR_LABEL": "Behavior",
-        "BEHAVIOR_HINT": "When the agent explains coverage. In both cases it never answers from memory.",
-        "BEHAVIOR_CONSULTIVO": "Consultative",
-        "BEHAVIOR_CONSULTIVO_HINT": "Explains what the customer will get before quoting.",
-        "BEHAVIOR_OBJETIVO": "Direct",
-        "BEHAVIOR_OBJETIVO_HINT": "Quotes first. Explains if asked."
+      "CREATE": {
+        "TITULO": "Create the Quoting Agent",
+        "PASSO": "It takes a minute. After creating it, you choose where it answers.",
+        "ENVIAR": "Create agent",
+        "ENVIANDO": "Creating…",
+        "FEITO": "Done, the agent {name} was created. Now choose where it answers.",
+        "FEITO_SEM_CANAL": "Done, the agent {name} was created. It still needs a place to answer: ask whoever manages the account.",
+        "NOME_SUGERIDO": "Lia"
       },
+      "NO_PERMISSION": "You cannot create this agent. Ask whoever manages the account.",
+      "LOADING": "Loading…",
+      "LOAD_FAILED": "I couldn't open it right now. Tap to try again.",
+      "ALREADY_EXISTED": "Someone in your account had already created the Quoting Agent: it is {name}. What you filled in was not used. Check it below and use Change to adjust anything.",
       "EXISTING": {
-        "TITLE": "Your Quoting Agent already exists",
+        "TITLE": "{name} is your Quoting Agent",
         "BRANCHES": "Quotes: {ramos}",
         "NO_CHANNEL": "{name} is not in any channel yet, so it does not quote for anyone. Choose where it answers to start.",
-        "ASK_ADMIN": "Ask whoever manages the account to choose where {name} answers.",
-        "NOTE": "One per account."
-      },
-      "ERRORS": {
-        "NOME_INVALIDO": "Check the agent name and the brokerage name.",
-        "HORARIO_INVALIDO": "Check the business hours: write only the days and times, without variable markers.",
-        "COMPORTAMENTO_INVALIDO": "Choose a behavior.",
-        "GENERIC": "Could not create the agent right now. Please try again shortly."
+        "ASK_ADMIN": "{name} is not answering anyone yet. Ask whoever manages the account to choose where {name} answers."
       }
     }
   }

@@ -49,6 +49,8 @@ const preserveConversationMessageState = (
   messages: existingConversation.messages,
   dataFetched: existingConversation.dataFetched,
   lacunaApos: existingConversation.lacunaApos,
+  // #3561: a lista que se atualiza não apaga o aviso de erro da conversa aberta (o carregando voltaria a girar).
+  historicoFalhou: existingConversation.historicoFalhou,
 });
 
 // mutations
@@ -153,7 +155,13 @@ export const mutations = {
     const chat = getConversationById(_state)(conversationId);
     if (chat) {
       chat.dataFetched = true;
+      chat.historicoFalhou = null;
     }
+  },
+  // #3561: `after` guarda a mensagem do link, para a nova tentativa pedir o mesmo trecho.
+  [types.SET_CHAT_HISTORY_FAILED](_state, { id, falhou, after }) {
+    const chat = getConversationById(_state)(id);
+    if (chat) chat.historicoFalhou = falhou ? { after } : null;
   },
 
   [types.SET_CURRENT_CHAT_WINDOW](_state, activeChat) {

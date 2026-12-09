@@ -88,8 +88,8 @@ watch(
 
     <NextButton
       v-else-if="e === ESTADOS.SEM_WHATSAPP"
-      :label="tx('SAIDA.ANOTAR_NO_CONTATO')"
-      icon="i-ph-note-pencil-bold"
+      :label="tx('SAIDA.CONFERIR_O_NUMERO')"
+      icon="i-ph-address-book-bold"
       blue
       lg
       :class="BOTAO"

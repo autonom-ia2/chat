@@ -35,6 +35,8 @@ export const resumoDaLigacao = atributos => {
     noCelular: resumo.noCelular === true,
     // Ligação feita pelo atendente (#3509): a linha fica do lado da empresa, com o motivo de não ter falado.
     deSaida: resumo.direcao === 'saida',
+    // A feita atendida só ganha `ended` no fim (LinhaDeSaida#terminou!): sem ele, ainda estão falando (#3571).
+    encerrada: resumo.ended === true,
     motivo: MOTIVOS_DE_SAIDA.includes(resumo.motivo) ? resumo.motivo : '',
   };
 };
