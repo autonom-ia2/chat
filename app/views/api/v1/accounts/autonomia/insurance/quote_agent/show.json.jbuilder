@@ -13,6 +13,8 @@ if @agent
     # agente, mas só cota onde a conexão tem o ramo (`Builder.disponivel?`).
     disponiveis = @agent.specialists.enabled.order(:id).select { |s| Autonomia::Insurance::QuoteAgent::Builder.disponivel?(s) }
     json.specialists(disponiveis.map { |s| { slug: s.slug, name: s.name } })
+    # #3518 — as escolhas da corretora que a tela mostra e altera (o mesmo recorte da página do agente).
+    json.cotacao Autonomia::Insurance::QuoteAgent::Escolhas.para_a_tela(@agent)
   end
 else
   json.payload nil

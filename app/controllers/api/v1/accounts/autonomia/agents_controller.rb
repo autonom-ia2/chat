@@ -65,7 +65,8 @@ class Api::V1::Accounts::Autonomia::AgentsController < Api::V1::Accounts::Autono
   # silenciosa de topic_map/knowledge_* num save do PanelTune). O update agora MESCLA (preserva o resto).
   # `agente_de_cotacao` (#380): as escolhas da corretora que o Agente de Cotação lê a cada turno
   # (`QuoteAgent::Builder::ESCOLHAS_DA_CORRETORA`) — só o Builder as escreve, sempre as quatro; uma
-  # escrita parcial por aqui pararia o agente com `EscolhasIncompletas`.
+  # escrita parcial por aqui pararia o agente com `EscolhasIncompletas`. `perguntas_da_cotacao` (#3504): as perguntas que
+  # a corretora ligou na Lia, conferidas no catálogo (`QuoteAgent::Perguntas`) pela porta da Cotação.
   # `canal_pedido` (#2490): o canal que o dono pediu ao Construtor na criação; só o Builder o escreve.
   # `ferramentas_sugeridas`, `ferramentas_tambem`, `prontas_sugestao` e `prontas_dispensadas` (#2858 F3): só o Builder e
   # a sugestão de prontas escrevem; pelo PATCH, forjar a assinatura forçaria uma nova chamada paga.
@@ -73,7 +74,7 @@ class Api::V1::Accounts::Autonomia::AgentsController < Api::V1::Accounts::Autono
     topic_map knowledge_confidence knowledge_summary knowledge_refresh_token
     with_knowledge system_key builder_active_thread_id canal_pedido
     ferramentas_sugeridas ferramentas_tambem prontas_sugestao prontas_dispensadas
-  ] + [::Autonomia::Insurance::QuoteAgent::Builder::ESCOLHAS_DA_CORRETORA]).freeze
+  ] + [::Autonomia::Insurance::QuoteAgent::Builder::ESCOLHAS_DA_CORRETORA, ::Autonomia::Insurance::QuoteAgent::Perguntas::CHAVE]).freeze
 
   # #1366 — status, enabled ou actuation mudando: tudo (assign + save!) com o AGENTE TRAVADO (with_lock relê o agente),
   # para a validação de atender (Agent#tem_onde_trabalhar?) reler os vínculos depois da trava. Sem ela, um PATCH que

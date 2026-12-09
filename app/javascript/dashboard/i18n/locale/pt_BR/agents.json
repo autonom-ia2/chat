@@ -643,7 +643,7 @@
         "ERRO_GARANTIA": "O que você escreveu continua aqui.",
         "SEM_TEXTO": "Não tem um texto pronto? Conte com suas palavras",
         "EXEMPLO": "Ex.: Você atende os clientes da minha loja. Responda com frases curtas. Se não souber, passe para alguém da equipe.",
-        "CRIADO": "{nome} foi criado. Ele ainda não atende ninguém.",
+        "CRIADO": "Agente {nome} criado. Ainda não atende ninguém.",
         "ABRIR": "Abrir {nome}",
         "SAIR": {
           "TITULO": "Sair sem criar o agente?",
@@ -898,12 +898,12 @@
           "VER_DOCUMENTOS": "Ver os documentos que {nome} pede",
           "VER_FERRAMENTAS": "Ver as ferramentas de {nome}",
           "PERGUNTAS_TITULO": "O que {nome} pergunta",
-          "PERGUNTAS_NOTA": "Ele pergunta uma coisa por vez, nesta ordem. O que uma ferramenta descobre sozinha, como o endereço pelo CEP, ele não pergunta.",
+          "PERGUNTAS_NOTA": "As perguntas vão uma de cada vez, nesta ordem. O que uma ferramenta descobre sozinha, como o endereço pelo CEP, fica de fora das perguntas.",
           "DOCUMENTOS_TITULO": "Documentos que {nome} pede",
-          "DOCUMENTOS_NOTA": "Ele pede depois das perguntas e sempre avisa que cada documento costuma ser pedido e que a seguradora confirma a lista.",
+          "DOCUMENTOS_NOTA": "Os documentos são pedidos depois das perguntas, sempre com o aviso de que cada um costuma ser pedido e de que a seguradora confirma a lista.",
           "PODE_MUDAR": "Você pode tirar, editar e incluir.",
           "FERRAMENTAS_TITULO": "Ferramentas de {nome}",
-          "FERRAMENTAS_NOTA": "{nome} decide sozinho a hora de usar cada ferramenta, pelo sentido da conversa. A frase embaixo de cada uma é a orientação que ele segue.",
+          "FERRAMENTAS_NOTA": "{nome} decide a hora de usar cada ferramenta pelo sentido da conversa. A frase embaixo de cada uma diz quando usar.",
           "FERRAMENTAS_PODE_ALTERAR": "Ela já vem escrita para este seguro, e você pode alterar.",
           "EDITAR": "Editar",
           "EDITAR_SR": "Editar: {item}",
@@ -926,7 +926,7 @@
           "ERRO_AO_MUDAR": "Não consegui guardar a mudança. Tente de novo.",
           "ERRO_JA_COMECOU": "Este agente já começou a atender. Aqui não dá mais para mudar as listas.",
           "BLOCOS": {
-            "NOTA": "Ligue só o que {nome} deve perguntar. Ele pergunta uma coisa por vez. O que uma ferramenta descobre sozinha, como o endereço pelo CEP, ele não pergunta.",
+            "NOTA": "Ligue só o que {nome} deve perguntar. As perguntas vão uma de cada vez. O que uma ferramenta descobre sozinha, como o endereço pelo CEP, fica de fora das perguntas.",
             "LIGADAS": "Perguntas ligadas",
             "RESUMO": "Todo cliente responde: {todos}. Só conforme a resposta: {conforme}.",
             "DO_BLOCO": "Ligadas: {n} de {total}",
@@ -1432,14 +1432,7 @@
           "TITULO": "Nome e jeito de falar",
           "TEXTO": "Chama-se {nome}. Para ouvir como fala, faça um teste.",
           "ALTERAR_ARIA": "Alterar nome e jeito de falar",
-          "MANUAL": "Para mudar o jeito de falar, edite as instruções.",
-          "COTACAO": "{nome} atende pela {corretora}.",
-          "JEITO": {
-            "CONSULTIVO": "Jeito de atender: consultivo. Explica a cobertura antes de cotar quando a pessoa tem dúvida.",
-            "OBJETIVO": "Jeito de atender: objetivo. Cota primeiro e explica quando perguntarem."
-          },
-          "COTACAO_SO_NOME": "Chama-se {nome}.",
-          "COTACAO_FIXO": "O nome e o jeito de atender ficam como foram escolhidos na criação de {nome}."
+          "MANUAL": "Para mudar o jeito de falar, edite as instruções."
         },
         "BLOCO_PASSA": {
           "TITULO": "Quando passa para a equipe",
@@ -2292,6 +2285,7 @@
           "TITULO": "Assim seus clientes vão ver",
           "TITULO_COPILOTO": "Assim a equipe vai usar",
           "LEGENDA": "Depois de você contar, {nome} responde do jeito do seu negócio.",
+          "LEGENDA_SEM_NOME": "Depois de você contar, o agente responde do jeito do seu negócio.",
           "COPILOTO": "Dentro de uma conversa, alguém da equipe pede ajuda e {nome} resume, sugere o próximo passo ou rascunha uma resposta. {nome} nunca fala com cliente.",
           "TITULO_AJUDANTE": "Assim os outros agentes vão usar",
           "AJUDANTE": "No meio de uma conversa, o agente principal pergunta a {nome}, recebe a resposta e responde ao cliente. {nome} nunca fala com cliente.",
@@ -2343,7 +2337,7 @@
           },
           "TESTE_OPCIONAL": "Se quiser, teste antes: faça uma pergunta e veja como {nome} responde.",
           "AJUSTES": "Fazer ajustes avançados",
-          "AJUSTES_TEXTO": "{nome} fica parado até você ligar.",
+          "AJUSTES_TEXTO": "{nome} só começa a trabalhar quando você ligar.",
           "AJUSTES_ERRO": "Não deu para abrir os ajustes de {nome} agora. Nada mudou.",
           "TITULO_AJUDANTE": "Teste como se fosse o agente principal",
           "AJUDA_AOS_AGENTES": "{nome} ajuda outros agentes"
@@ -4578,11 +4572,13 @@
         "PASSO": "Passo 3 de 3: onde {nome} atende."
       },
       "CORRETORA": {
+        "TITULO": "A corretora",
         "NOME": "Nome da corretora",
         "SOBRE": "Sobre a corretora, promoções e avisos",
         "SOBRE_AJUDA": "{nome} usa este texto para apresentar a corretora e contar promoções e avisos. Só diz o que está escrito aqui. O preço da cotação não muda.",
         "CANCELAR": "Cancelar",
-        "SALVAR": "Salvar"
+        "SALVAR": "Salvar",
+        "FEITO": "Pronto. {nome} já apresenta a corretora do jeito novo."
       },
       "JUSTOS": {
         "CARTAO": {
@@ -4736,7 +4732,8 @@
         "CONSULTIVO_TEXTO": "Explica o que o cliente vai receber antes de cotar.",
         "OBJETIVO": "Objetivo",
         "OBJETIVO_TEXTO": "Cota primeiro. Explica se perguntarem.",
-        "ERRO": "Escolha um dos dois jeitos de atender: consultivo ou objetivo."
+        "ERRO": "Escolha um dos dois jeitos de atender: consultivo ou objetivo.",
+        "FEITO": "Pronto. {nome} já atende do jeito novo."
       },
       "PERGUNTAS": {
         "TITULO": "O que {nome} pergunta",
@@ -4751,6 +4748,60 @@
         "GAVETA_VE": "{nome} faz as perguntas ligadas, uma por vez, antes de cotar. Para mudar esta lista, fale com quem cuida dos agentes na sua conta.",
         "ERRO_ABERTA": "Não deu para salvar. A pergunta voltou a ficar como estava. Toque nela de novo. Se não der, fale com o suporte da Autonom.ia.",
         "ERRO_FECHADA": "Não deu para salvar a mudança nas perguntas de {nome}. Ficou como estava. Toque em Alterar e mude de novo. Se não der, fale com o suporte da Autonom.ia."
+      }
+    },
+    "COTACAO": {
+      "PAGINA": {
+        "TITULO": "Corretora e equipe",
+        "TEXTO": "Como {nome} apresenta a sua corretora, o jeito de atender, o horário da sua equipe e o que pergunta ao cliente.",
+        "SEM_SOBRE": "Sem apresentação ainda. {nome} diz só o nome da corretora.",
+        "HORARIO_AJUDA": "Fora desse horário, {nome} continua atendendo. Quando o cliente quer falar com a equipe, {nome} avisa quando ela volta.",
+        "HORARIO_DE_ANTES": "Hoje está escrito: “{horario}”. Marque abaixo os dias e as horas da sua equipe e salve.",
+        "SEM_PERMISSAO": "Para mudar, peça a quem administra a conta.",
+        "CORRETORA": "Corretora",
+        "ALTERAR_CORRETORA_ARIA": "Alterar a corretora",
+        "JEITO": "Jeito de atender",
+        "ALTERAR_JEITO_ARIA": "Alterar o jeito de atender"
+      },
+      "PERGUNTAS": {
+        "TITULO": "O que {nome} pergunta",
+        "LINHA": "O que {nome} pergunta",
+        "BASICO": "O básico: novo ou renovação, placa, CEP e CPF.",
+        "SO_O_BASICO": "Só o básico",
+        "ALTERAR_ARIA": "Alterar o que {nome} pergunta",
+        "NOTA": "Antes de cotar o seguro do carro, {nome} faz estas perguntas ao cliente. Ligue as que você quer saber a mais. Vale na hora, nas próximas conversas. Se o cliente não souber responder, {nome} segue e cota assim mesmo.",
+        "PRONTO": "Pronto",
+        "BLOCOS": {
+          "basico": "O básico",
+          "carro": "O carro",
+          "quem_dirige": "Quem dirige",
+          "quem_faz_o_seguro": "Quem faz o seguro",
+          "seguro_anterior": "O seguro anterior"
+        },
+        "ITENS": {
+          "novo_ou_renovacao": "É seguro novo ou renovação?",
+          "placa": "Qual a placa do carro?",
+          "cep": "Qual o CEP onde o carro dorme?",
+          "cpf": "Qual o CPF (ou CNPJ) de quem faz o seguro?",
+          "uso": "Para que o carro é usado: particular, trabalho, aplicativo ou táxi?",
+          "garagem_casa": "Tem garagem em casa? O portão é eletrônico ou manual?",
+          "garagem_trabalho": "O carro fica em garagem no trabalho?",
+          "garagem_escola": "O carro fica em garagem na escola ou na faculdade?",
+          "km_por_mes": "Quantos quilômetros o carro roda por mês, mais ou menos?",
+          "rastreador": "O carro tem rastreador? De qual empresa?",
+          "kit_gas": "O carro tem kit gás?",
+          "blindado": "O carro é blindado?",
+          "estado_civil": "Qual o estado civil de quem mais dirige?",
+          "habilitacao": "Desde quando quem mais dirige tem carteira?",
+          "jovem_condutor": "Alguém com menos de 26 anos dirige o carro? Qual a idade e o sexo?",
+          "pcd": "Quem faz o seguro é pessoa com deficiência?",
+          "sinistros": "Só na renovação: acionou o seguro anterior no último ano? Quantas vezes?"
+        },
+        "ERRO": "Essa lista mudou enquanto a tela estava aberta. Já mostramos a lista nova: confira e ligue o que quiser.",
+        "RESUMO": "O básico e mais {n} pergunta | O básico e mais {n} perguntas",
+        "CONVITE": "Toque em Alterar para escolher outras.",
+        "ERRO_GRAVAR": "Não deu para guardar. A pergunta voltou a ficar como estava. Toque nela de novo.",
+        "ERRO_PERMISSAO": "Você não pode mais mudar o que {nome} pergunta. Peça a quem administra a conta."
       }
     }
   }

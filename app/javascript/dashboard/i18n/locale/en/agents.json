@@ -903,7 +903,7 @@
           "DOCUMENTOS_NOTA": "It asks for them after the questions and always says that each document is usually requested and that the insurer confirms the list.",
           "PODE_MUDAR": "You can remove, edit and add.",
           "FERRAMENTAS_TITULO": "{nome}'s tools",
-          "FERRAMENTAS_NOTA": "{nome} decides by itself when to use each tool, from the meaning of the conversation. The sentence under each one is the guidance it follows.",
+          "FERRAMENTAS_NOTA": "{nome} decides when to use each tool from the meaning of the conversation. The sentence under each one says when to use it.",
           "FERRAMENTAS_PODE_ALTERAR": "It comes written for this insurance, and you can change it.",
           "EDITAR": "Edit",
           "EDITAR_SR": "Edit: {item}",
@@ -1432,14 +1432,7 @@
           "TITULO": "Name and way of talking",
           "TEXTO": "It is called {nome}. To hear how it talks, run a test.",
           "ALTERAR_ARIA": "Change name and way of talking",
-          "MANUAL": "To change the way of talking, edit the instructions.",
-          "COTACAO": "{nome} answers for {corretora}.",
-          "JEITO": {
-            "CONSULTIVO": "Way of serving: consultative. Explains the coverage before quoting when the person has doubts.",
-            "OBJETIVO": "Way of serving: straight to the point. Quotes first and explains when asked."
-          },
-          "COTACAO_SO_NOME": "Named {nome}.",
-          "COTACAO_FIXO": "The name and the way of serving stay as chosen when {nome} was created."
+          "MANUAL": "To change the way of talking, edit the instructions."
         },
         "BLOCO_PASSA": {
           "TITULO": "When it hands off to the team",
@@ -2292,6 +2285,7 @@
           "TITULO": "This is what your customers will see",
           "TITULO_COPILOTO": "This is how your team will use it",
           "LEGENDA": "After you tell me about it, {nome} answers the way your business does.",
+          "LEGENDA_SEM_NOME": "After you tell me about it, the agent answers the way your business does.",
           "COPILOTO": "Inside a conversation, someone on the team asks for help and {nome} summarizes, suggests the next step or drafts a reply. {nome} never talks to customers.",
           "TITULO_AJUDANTE": "This is how the other agents will use it",
           "AJUDANTE": "In the middle of a conversation, the main agent asks {nome}, gets the answer and replies to the customer. {nome} never talks to customers.",
@@ -4578,11 +4572,13 @@
         "PASSO": "Step 3 of 3: where {nome} answers."
       },
       "CORRETORA": {
+        "TITULO": "The brokerage",
         "NOME": "Brokerage name",
         "SOBRE": "About the brokerage, promotions and notices",
         "SOBRE_AJUDA": "{nome} uses this text to introduce the brokerage and mention promotions and notices. It only says what is written here. The quoted price doesn't change.",
         "CANCELAR": "Cancel",
-        "SALVAR": "Save"
+        "SALVAR": "Save",
+        "FEITO": "Done. {nome} already introduces the brokerage the new way."
       },
       "JUSTOS": {
         "CARTAO": {
@@ -4736,7 +4732,8 @@
         "CONSULTIVO_TEXTO": "Explains what the customer will get before quoting.",
         "OBJETIVO": "Objective",
         "OBJETIVO_TEXTO": "Quotes first. Explains if asked.",
-        "ERRO": "Choose one of the two ways of serving: consultative or objective."
+        "ERRO": "Choose one of the two ways of serving: consultative or objective.",
+        "FEITO": "Done. {nome} already serves the new way."
       },
       "PERGUNTAS": {
         "TITULO": "What {nome} asks",
@@ -4751,6 +4748,60 @@
         "GAVETA_VE": "{nome} asks the questions that are on, one at a time, before quoting. To change this list, talk to whoever manages the agents in your account.",
         "ERRO_ABERTA": "Could not save. The question went back to how it was. Tap it again. If it still fails, contact Autonom.ia support.",
         "ERRO_FECHADA": "Could not save the change to {nome}'s questions. Nothing changed. Tap Change and try again. If it still fails, contact Autonom.ia support."
+      }
+    },
+    "COTACAO": {
+      "PAGINA": {
+        "TITULO": "Brokerage and team",
+        "TEXTO": "How {nome} introduces your brokerage, the way of serving, your team hours and what it asks the customer.",
+        "SEM_SOBRE": "No introduction yet. {nome} only says the brokerage name.",
+        "HORARIO_AJUDA": "Outside these hours, {nome} keeps answering. When the customer wants to talk to your team, {nome} says when the team is back.",
+        "HORARIO_DE_ANTES": "Today it says: “{horario}”. Mark your team’s days and hours below and save.",
+        "SEM_PERMISSAO": "To change it, ask whoever manages the account.",
+        "CORRETORA": "Brokerage",
+        "ALTERAR_CORRETORA_ARIA": "Change the brokerage",
+        "JEITO": "Way of serving",
+        "ALTERAR_JEITO_ARIA": "Change the way of serving"
+      },
+      "PERGUNTAS": {
+        "TITULO": "What {nome} asks",
+        "LINHA": "What {nome} asks",
+        "BASICO": "The basics: new or renewal, plate, ZIP code and tax ID.",
+        "SO_O_BASICO": "Only the basics",
+        "ALTERAR_ARIA": "Change what {nome} asks",
+        "NOTA": "Before quoting car insurance, {nome} asks the customer these questions. Turn on the ones you want to know more about. It takes effect right away, in the next conversations. If the customer does not know the answer, {nome} moves on and quotes anyway.",
+        "PRONTO": "Done",
+        "BLOCOS": {
+          "basico": "The basics",
+          "carro": "The car",
+          "quem_dirige": "Who drives",
+          "quem_faz_o_seguro": "The policyholder",
+          "seguro_anterior": "The previous insurance"
+        },
+        "ITENS": {
+          "novo_ou_renovacao": "Is it new insurance or a renewal?",
+          "placa": "What is the car's plate?",
+          "cep": "What is the ZIP code where the car stays overnight?",
+          "cpf": "What is the tax ID of the policyholder?",
+          "uso": "What is the car used for: personal, work, ride-hailing or taxi?",
+          "garagem_casa": "Is there a garage at home? Is the gate electronic or manual?",
+          "garagem_trabalho": "Is the car kept in a garage at work?",
+          "garagem_escola": "Is the car kept in a garage at school or college?",
+          "km_por_mes": "About how many kilometers does the car drive per month?",
+          "rastreador": "Does the car have a tracker? From which company?",
+          "kit_gas": "Does the car have a gas kit?",
+          "blindado": "Is the car armored?",
+          "estado_civil": "What is the marital status of the main driver?",
+          "habilitacao": "Since when has the main driver had a license?",
+          "jovem_condutor": "Does anyone under 26 drive the car? How old, and male or female?",
+          "pcd": "Is the policyholder a person with a disability?",
+          "sinistros": "Renewal only: did you claim on the previous insurance in the last year? How many times?"
+        },
+        "ERRO": "This list changed while the screen was open. The new list is already here: check it and turn on what you want.",
+        "RESUMO": "The basics plus {n} question | The basics plus {n} questions",
+        "CONVITE": "Tap Change to choose others.",
+        "ERRO_GRAVAR": "Couldn't save. The question went back to how it was. Tap it again.",
+        "ERRO_PERMISSAO": "You can no longer change what {nome} asks. Ask whoever manages the account."
       }
     }
   }

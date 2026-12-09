@@ -41,6 +41,8 @@ import BaseDoAgenteLinha from '../components/pagina/BaseDoAgenteLinha.vue';
 import GavetaNovaBase from '../components/pagina/GavetaNovaBase.vue';
 import GavetaDoContratado from '../components/pagina/GavetaDoContratado.vue';
 import ContratadoNaPagina from '../components/pagina/ContratadoNaPagina.vue';
+import CotacaoNaPagina from '../components/pagina/CotacaoNaPagina.vue';
+import GavetaDaCotacao from '../components/pagina/GavetaDaCotacao.vue';
 import PerguntasDoContratado from '../components/pagina/PerguntasDoContratado.vue';
 import { useBaseDoAgente } from '../composables/useBaseDoAgente';
 import {
@@ -111,6 +113,8 @@ const store = useStore();
 const route = useRoute();
 const router = useRouter();
 const podeGerenciar = useCanManage('autonomia_manage');
+// #3518 — alterar as escolhas da Lia é da Cotação (o PATCH pede `insurance_manage`, além do Editar em Agentes).
+const podeAlterarCotacao = useCanManage('insurance_manage');
 
 const idRef = toRef(props, 'agentId');
 const { agente, estado, carregar } = useAgenteDaPagina(idRef);
@@ -210,6 +214,8 @@ const contratado = computed(() => ehContratado(agente.value));
 // A parte da gaveta do contratado: o acesso (o passo 2, que abre por `?gaveta=contratado`), a corretora, o jeito de
 // atender ou o horário da equipe (#3505).
 const parteDoContratado = ref('acesso');
+// #3518 — a parte da gaveta da Lia: a corretora, o jeito de atender ou o horário da equipe.
+const parteDaCotacao = ref('corretora');
 // O passo 3 aberto pela gaveta do contratado: a gaveta de onde diz o passo, e, quando ela termina, a página
 // avisa onde ele começou a atender.
 const passoDoContratado = ref(false);
@@ -240,6 +246,7 @@ const permitidas = computed(() =>
     agendaNova: agendaNova.value,
     superAdmin: superAdmin.value,
     ferramentas: ferramentasDelegadas.value || vitrineLigada.value,
+    cotacao: podeAlterarCotacao.value,
   })
 );
 // O cadastro manual (#1430): com a flag e a chave, ou o SuperAdmin que gerencia. Sem ele, a gaveta mostra só as prontas.
@@ -776,6 +783,10 @@ const abrirDoContratado = parte => {
   parteDoContratado.value = parte;
   abrir(GAVETA.CONTRATADO);
 };
+const abrirDaCotacao = parte => {
+  parteDaCotacao.value = parte;
+  abrir(GAVETA.COTACAO);
+};
 // #3211 — o rascunho do contratado segue os passos dele também pelo bloco da página: com o acesso conferido, o
 // passo 3 (o texto do passo e o aviso de que começou a atender); sem ele, o passo 2 (o servidor só põe o contratado
 // numa caixa com o acesso conferido).
@@ -1074,6 +1085,14 @@ const tirarPergunta = id => {
           :atendendo-no="atendendoNoCanal"
           @alterar-acesso="abrirDoContratado('acesso')"
         />
+        <CotacaoNaPagina
+          v-if="cotacao && agente.cotacao"
+          :cotacao="agente.cotacao"
+          :nome="nome"
+          :pode-gerenciar="permitidas.includes(GAVETA.COTACAO)"
+          :sem-permissao="podeGerenciar && !podeAlterarCotacao"
+          @alterar="abrirDaCotacao"
+        />
         <AgenteSemana
           :numeros="semana.numerosDe(agente.id)"
           :nome="nome"
@@ -1094,9 +1113,10 @@ const tirarPergunta = id => {
           :nome="nome"
         />
         <RamoNaPagina :agente="agente" :nome="nome" :pode-mudar="podeMudar" />
-        <!-- #3505: o que o contratado pergunta antes de cotar (sem Mudar conversando: quem gerencia muda aqui). -->
+        <!-- #3505: o que o contratado pergunta antes de cotar (sem Mudar conversando: quem gerencia muda aqui). Só o
+             modelo com catálogo de perguntas tem o bloco. -->
         <PerguntasDoContratado
-          v-if="contratado"
+          v-if="contratado && agente.contratado?.perguntas"
           :agente="agente"
           :nome="nome"
           :pode-mudar="podeGerenciar"
@@ -1294,6 +1314,15 @@ const tirarPergunta = id => {
         :em-configuracao="agenteEmConfiguracao"
         @fechar="fechar"
         @escolher-canal="escolherCanalDoContratado"
+        @atualizado="relerAgente"
+      />
+      <GavetaDaCotacao
+        v-else-if="aberta === GAVETA.COTACAO"
+        :key="parteDaCotacao"
+        :cotacao="agente.cotacao"
+        :nome="nome"
+        :parte="parteDaCotacao"
+        @fechar="fechar"
         @atualizado="relerAgente"
       />
       <GavetaNovaBase
