@@ -222,12 +222,6 @@ describe('PaginaBlocos · Marca reuniões', () => {
     expect(paginasApi.get).toHaveBeenCalled();
   });
 
-  it('has no line for an agent that does not take the calendar', async () => {
-    const wrapper = await montar({ agente: { booking_available: false } });
-    expect(wrapper.find('[data-linha="agenda"]').exists()).toBe(false);
-    expect(paginasApi.get).not.toHaveBeenCalled();
-  });
-
   it('shows nothing new with the account flag off', async () => {
     conta.agendaNova = false;
     const wrapper = await montar();

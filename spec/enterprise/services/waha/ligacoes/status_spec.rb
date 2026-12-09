@@ -173,6 +173,66 @@ describe Waha::Ligacoes::Status do
       processar('completed', 'reason' => 'hangup_remote', 'recording' => 'none')
       expect(call.reload.meta).not_to have_key('gravacao')
     end
+
+    # #3512: o cliente desligou enquanto ouvia a música.
+    it 'fim em espera: o cartão sabe, a linha guarda quanto ele esperou e quem recebia a passagem é avisado' do
+      bruno = create(:user, account: account, role: :agent, name: 'Bruno Lima')
+      call.update!(meta: { Waha::Ligacoes::Espera::CHAVE => 65.seconds.ago.to_i,
+                           Waha::Ligacoes::Passagem::CHAVE => { 'id' => 'p1', 'para' => [bruno.id], 'fase' => 'tocando' } })
+
+      processar('completed', 'reason' => 'hangup_remote', 'onHold' => true)
+
+      expect(call.reload.meta).not_to include(Waha::Ligacoes::Passagem::CHAVE)
+      expect(ActionCable.server).to have_received(:broadcast).with(
+        anything, hash_including(event: 'voice_call.ended', data: hash_including(em_espera: true))
+      ).at_least(:once)
+      expect(ActionCable.server).to have_received(:broadcast).with(
+        bruno.pubsub_token, hash_including(event: 'voice_call.passagem', data: hash_including(tipo: 'desfeita', motivo: 'cliente_desligou'))
+      )
+      expect(ring.reload.content_attributes['waha_call_summary']['em_espera']).to be_within(2).of(65)
+    end
+
+    # #3530 + #3512: a ligação da agente de IA nunca diz "desligou enquanto esperava". Quem põe em espera é quem atendeu
+    # (Espera#conferir_dono!), e a da IA não tem atendente da equipe: a linha não leva em_espera nem se o motor disser onHold.
+    describe 'ligação que a agente de IA atendeu' do
+      let(:agente_ia) { criar_principal(account, nome: 'Bia') }
+
+      before { call.update!(accepted_by_agent: nil, meta: { Waha::Ligacoes::Ia::Atendimento::MARCA => agente_ia.id }) }
+
+      it 'escreve na linha a agente e quanto durou, sem espera, quando o cliente desliga' do
+        processar('completed', 'reason' => 'hangup_remote', 'durationSeconds' => 75)
+
+        resumo = ring.reload.content_attributes['waha_call_summary']
+        expect(resumo).to include('outcome' => 'accepted', 'ended' => true, 'agente' => 'Bia', 'duracao' => 75)
+        expect(resumo).not_to have_key('em_espera')
+      end
+
+      it 'não marca espera na linha nem se o motor mandar onHold' do
+        processar('completed', 'reason' => 'hangup_remote', 'durationSeconds' => 75, 'onHold' => true, 'heldAt' => 1.minute.ago.to_i)
+
+        expect(ring.reload.content_attributes['waha_call_summary']).not_to have_key('em_espera')
+      end
+    end
+  end
+
+  describe 'em curso (#3512)' do
+    it 'segue a passagem pelo aviso do motor' do
+      call = create(:call, account: account, inbox: inbox, conversation: conversation, provider: :waha, provider_call_id: 'C1',
+                           status: 'in_progress', accepted_by_agent: agent, started_at: 1.minute.ago)
+      allow(Waha::Ligacoes::Passagem).to receive(:do_motor)
+
+      processar('in_progress', 'onHold' => true, 'sideAttached' => true)
+
+      expect(Waha::Ligacoes::Passagem).to have_received(:do_motor).with(call, hash_including('sideAttached' => true))
+    end
+
+    it 'ligação que não está em curso no painel: nada' do
+      allow(Waha::Ligacoes::Passagem).to receive(:do_motor)
+
+      processar('in_progress', 'onHold' => true)
+
+      expect(Waha::Ligacoes::Passagem).not_to have_received(:do_motor)
+    end
   end
 
   # #3509: a ligação feita pelo atendente. O `Call` e a linha já existem (Waha::Ligacoes::Ligar); o motor manda
@@ -237,6 +297,22 @@ describe Waha::Ligacoes::Status do
       de_saida('no_answer', 'reason' => 'not_in_engine')
 
       expect(resumo).to include('outcome' => 'missed', 'motivo' => 'nao_atendeu')
+    end
+
+    # #3512 na ligação feita: espera e passagem.
+    it 'o cliente desligou na música: a linha guarda quanto ele esperou' do
+      de_saida('in_progress')
+      call.reload.update!(meta: { Waha::Ligacoes::Espera::CHAVE => 65.seconds.ago.to_i })
+      de_saida('completed', 'reason' => 'hangup_remote', 'onHold' => true)
+
+      expect(resumo['em_espera']).to be_within(2).of(65)
+    end
+
+    it 'passada a um colega: a linha continua dizendo quem ligou' do
+      Waha::Ligacoes::LinhaDaConversa.atualizar!(inbox, 'C1', 'answered', 'agente' => 'Bruno Lima', 'passada_por' => 'Marina Alves')
+
+      expect(linha_de_saida.reload.content).to eq('Ligação feita por Marina Alves')
+      expect(resumo).to include('agente' => 'Bruno Lima', 'feita_por' => 'Marina Alves', 'direcao' => 'saida')
     end
 
     it 'atendeu e caiu: a linha marca que caiu' do

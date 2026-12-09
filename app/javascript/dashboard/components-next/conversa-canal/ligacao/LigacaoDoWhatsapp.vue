@@ -68,6 +68,20 @@ const atendidaNoPainel = computed(
   () => resumo.value.resultado === 'accepted' && Boolean(resumo.value.agente)
 );
 const caiu = computed(() => atendidaNoPainel.value && resumo.value.caiu);
+// #3512: passada para um colega; o cliente desligou enquanto ouvia a música; ou ninguém pôde atender a passagem e o
+// painel encerrou (a conversa segue para escrever ao cliente).
+const passada = computed(
+  () => atendidaNoPainel.value && Boolean(resumo.value.passadaPor)
+);
+const desligouEsperando = computed(
+  () => atendidaNoPainel.value && resumo.value.desligouNaEspera
+);
+const ninguemAtendeu = computed(
+  () => atendidaNoPainel.value && resumo.value.semNinguem
+);
+const esperouPorExtenso = computed(() =>
+  duracaoPorExtenso(resumo.value.esperou, t)
+);
 
 // Chaves escritas por extenso: a trava de i18n confere cada uma. No cartão o motivo
 // abre a linha (maiúscula); na lista de ligações ele vem depois do "·" (MOTIVO_*).
@@ -82,6 +96,29 @@ const MOTIVOS = {
 
 const detalhe = computed(() => {
   const duracao = duracaoPorExtenso(resumo.value.duracao, t);
+  if (ninguemAtendeu.value) {
+    return esperouPorExtenso.value
+      ? t('LIGACAO_NO_PAINEL.CONVERSA.NINGUEM_ATENDEU_LINHA', {
+          tempo: esperouPorExtenso.value,
+        })
+      : t('LIGACAO_NO_PAINEL.CONVERSA.NINGUEM_ATENDEU_ESCREVA');
+  }
+  if (desligouEsperando.value) {
+    return esperouPorExtenso.value
+      ? t('LIGACAO_NO_PAINEL.CONVERSA.DESLIGOU_EM_ESPERA_LINHA', {
+          nome: resumo.value.agente,
+          tempo: esperouPorExtenso.value,
+        })
+      : resumo.value.agente;
+  }
+  if (passada.value) {
+    return duracao
+      ? t('LIGACAO_NO_PAINEL.CONVERSA.PASSADA_LINHA', {
+          quem: resumo.value.passadaPor,
+          duracao,
+        })
+      : resumo.value.passadaPor;
+  }
   // Ligação feita (#3509): o título diz quem ligou; aqui vai só o resultado, e nunca
   // fica vazio (#3571): tocando ainda é "Chamando…", para não parecer encerrada.
   if (deSaida.value && resumo.value.agente) {
@@ -107,12 +144,21 @@ const detalhe = computed(() => {
 
 const titulo = computed(() => {
   const { resultado, video } = resumo.value;
+  if (ninguemAtendeu.value)
+    return t('LIGACAO_NO_PAINEL.CONVERSA.NINGUEM_ATENDEU');
+  if (desligouEsperando.value)
+    return t('LIGACAO_NO_PAINEL.CONVERSA.DESLIGOU_EM_ESPERA');
   if (deSaida.value && resumo.value.agente) {
     return t('LIGACAO_NO_PAINEL.CONVERSA.FEITA_POR', {
-      nome: resumo.value.agente,
+      nome: resumo.value.feitaPor,
     });
   }
   if (caiu.value) return t('LIGACAO_NO_PAINEL.CONVERSA.CAIU');
+  if (passada.value) {
+    return t('LIGACAO_NO_PAINEL.CONVERSA.PASSADA_TITULO', {
+      nome: resumo.value.agente,
+    });
+  }
   if (atendidaNoPainel.value) {
     return t('LIGACAO_NO_PAINEL.CONVERSA.ATENDIDA_POR', {
       nome: resumo.value.agente,
@@ -132,6 +178,8 @@ const titulo = computed(() => {
 const icone = computed(() => {
   if (resumo.value.video) return 'i-ph-video-camera-fill';
   if (caiu.value) return 'i-ph-phone-disconnect-fill';
+  if (desligouEsperando.value || ninguemAtendeu.value)
+    return 'i-ph-phone-x-fill';
   if (deSaida.value) return 'i-ph-phone-outgoing-fill';
   return perdida.value ? 'i-ph-phone-x-fill' : 'i-ph-phone-incoming-fill';
 });

@@ -1211,11 +1211,24 @@ Rails.application.routes.draw do
                 post :terminate
                 post :audio_token
                 post :resumir
+                # #3512: espera com música e passar a ligação para um colega.
+                post :hold
+                post :resume
+                get :colegas
+                post :passagem
+                post 'passagem/aceitar', action: :aceitar_passagem
+                post 'passagem/recusar', action: :recusar_passagem
+                post 'passagem/cancelar', action: :cancelar_passagem
+                post 'passagem/conectou', action: :passagem_conectou
+                post 'passagem/concluir', action: :concluir_passagem
               end
               collection do
                 get :ativa
                 get :chave
                 patch :chave, action: :mudar_chave
+                get :musica
+                put :musica, action: :trocar_musica
+                delete :musica, action: :apagar_musica
                 # #3509: ligar para o cliente. #3564: cancelar antes de o servidor ligar.
                 get :destino
                 post :desistir

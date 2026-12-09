@@ -3,6 +3,8 @@
 // áudio (audioDaLigacaoWaha). O cartão só desenha; aqui fica o que cada botão faz.
 // Lugar: no computador, à direita, acima da caixa de escrever; no celular, embaixo enquanto toca e no alto durante a
 // ligação (a caixa de escrever fica livre).
+// Espera e passar para colega (#3512): os botões só aparecem com o motor que sabe pôr em espera; a passagem segue os
+// avisos voice_call.passagem (store) e o fechamento do áudio (4409 na troca, 4410 quando o lado extra acaba).
 // Com a chave da caixa desligada, o servidor não manda o toque: a janela fica vazia e o painel segue igual a hoje.
 // A ligação feita pelo atendente (#3509) usa o mesmo cartão; o fluxo dela fica em useLigarParaOCliente.
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
@@ -27,6 +29,7 @@ import CartaoDaLigacao from './CartaoDaLigacao.vue';
 import {
   AINDA_TOCANDO,
   CHAMANDO_O_CLIENTE,
+  CLIENTE_NA_MUSICA,
   ESTADOS,
   RASCUNHO_DE_PERDIDA,
 } from './estados';
@@ -38,11 +41,28 @@ const VOLTAR_EM_MS = 30000;
 // O motor fechou o áudio porque a ligação terminou, ou porque ela foi aberta em outro lugar.
 const FECHOU_NO_FIM = [1000, 4404];
 const ABERTA_EM_OUTRO_LUGAR = 4409;
+// No 4409, o motivo que o motor manda quando o lado extra (o colega) virou o principal: a passagem aconteceu (#3512).
+const PASSADA_AO_COLEGA = 'handed_over';
+// O lado extra (o colega que recebe a passagem) foi fechado: quem passou voltou ao cliente (#3512).
+const LADO_ENCERRADO = 4410;
+// O colega tem 30 s para atender; aos 2 min de música, o cartão lembra que o cliente espera; a linha "voltou" some em 10 s.
+const PASSAR_EM_MS = 30000;
+const ESPERA_LONGA_MS = 2 * 60 * 1000;
+const AVISO_DE_VOLTA_MS = 10000;
+// A lista de colegas aberta se atualiza sozinha.
+const ATUALIZAR_COLEGAS_MS = 10000;
+// Voltar para o cliente: 3 tentativas em 10 s.
+const TENTATIVAS_DE_VOLTAR = 3;
+const ENTRE_TENTATIVAS_MS = 3000;
 // Quem recarregou no meio da ligação volta para ela (só nesta aba).
 const MARCA_DA_LIGACAO = 'c2y:ligacao-waha';
 // Os avisos de que outra pessoa ou o celular atendeu somem sozinhos.
 const SOME_EM_MS = 8000;
-const SOMEM_SOZINHOS = [ESTADOS.NO_CELULAR, ESTADOS.POR_COLEGA];
+const SOMEM_SOZINHOS = [
+  ESTADOS.NO_CELULAR,
+  ESTADOS.POR_COLEGA,
+  ESTADOS.PASSAGEM_DESFEITA,
+];
 // O motor desiste do toque em 3 min. Se o aviso do fim não chegar, o cartão vira "Ligação perdida" sozinho.
 const LIMITE_DO_TOQUE_MS = 3 * 60 * 1000;
 
@@ -86,6 +106,27 @@ const duracaoDe = ligacao => {
   if (ligacao.duracaoFinal != null) return formatar(ligacao.duracaoFinal);
   if (!ligacao.inicio) return '';
   return formatar((agora.value - ligacao.inicio) / 1000);
+};
+
+const tempoDeEspera = ligacao =>
+  ligacao.emEsperaDesde
+    ? formatar((agora.value - ligacao.emEsperaDesde) / 1000)
+    : '';
+const esperaLonga = ligacao =>
+  Boolean(ligacao.emEsperaDesde) &&
+  agora.value - ligacao.emEsperaDesde >= ESPERA_LONGA_MS;
+const progressoPassagem = ligacao =>
+  ligacao.passagemDesde
+    ? Math.min(1, (agora.value - ligacao.passagemDesde) / PASSAR_EM_MS)
+    : 0;
+const ultimaMensagem = ligacao => {
+  const mensagem = ligacao.ultimaMensagem;
+  if (!mensagem) return '';
+  return mensagem.arquivo
+    ? t('LIGACAO_NO_PAINEL.CARTAO.ULTIMA_MENSAGEM_ARQUIVO', {
+        nome: mensagem.arquivo,
+      })
+    : mensagem.texto || '';
 };
 
 const naConversa = ligacao =>
@@ -133,6 +174,8 @@ watch(
 );
 
 const temporizadores = new Map();
+// A lista de colegas aberta em cada cartão, atualizada a cada 10 s.
+const listasAbertas = new Map();
 const limitesDoToque = new Map();
 const limitarOToque = ligacao => {
   // A ligação feita (#3509) tem o próprio limite (useLigarParaOCliente): o "não deu para ligar" não vira "não atendeu".
@@ -152,11 +195,32 @@ const limitarOToque = ligacao => {
     )
   );
 };
+const avisosDeVolta = new Map();
+const apagarOAvisoDeVolta = ligacao => {
+  if (!ligacao.avisoDeVolta || avisosDeVolta.has(ligacao.id)) return;
+  avisosDeVolta.set(
+    ligacao.id,
+    setTimeout(() => {
+      avisosDeVolta.delete(ligacao.id);
+      ligacoes.mudar(ligacao.id, { avisoDeVolta: '' });
+    }, AVISO_DE_VOLTA_MS)
+  );
+};
 watch(
-  () => ligacoes.ligacoes.map(l => `${l.id}:${l.estado}`).join(','),
+  () =>
+    ligacoes.ligacoes
+      .map(l => `${l.id}:${l.estado}:${l.avisoDeVolta}`)
+      .join(','),
   () => {
+    // O cartão saiu com a lista de colegas aberta: a atualização dela para.
+    listasAbertas.forEach((intervalo, id) => {
+      if (ligacoes.ligacoes.some(l => l.id === id)) return;
+      clearInterval(intervalo);
+      listasAbertas.delete(id);
+    });
     ligacoes.ligacoes.forEach(ligacao => {
       limitarOToque(ligacao);
+      apagarOAvisoDeVolta(ligacao);
       if (!SOMEM_SOZINHOS.includes(ligacao.estado)) return;
       if (temporizadores.has(ligacao.id)) return;
       temporizadores.set(
@@ -175,6 +239,9 @@ watch(
 const mudar = (ligacao, mudancas) => ligacoes.mudar(ligacao.id, mudancas);
 const aindaEm = (ligacao, estado) =>
   ligacoes.ligacoes.find(l => l.id === ligacao.id)?.estado === estado;
+// A resposta HTTP ainda vale: o aviso do motor não chegou antes e pôs o cartão onde ele deve estar (#3512).
+const aindaAguardando = (ligacao, acao) =>
+  ligacoes.ligacoes.find(l => l.id === ligacao.id)?.aguardando === acao;
 
 const ESTADO_DO_ERRO_DO_MICROFONE = {
   [ERRO_DO_MICROFONE.BLOQUEADO]: ESTADOS.MICROFONE_BLOQUEADO,
@@ -196,10 +263,15 @@ const estadoDoErroDaApi = (erro, ligacao) => {
 
 let ouvirAudio;
 
-// Tenta voltar ao áudio por até 30 s, com uma senha nova a cada tentativa.
+// Tenta voltar ao áudio por até 30 s, com uma senha nova a cada tentativa. Com o cliente na música, volta para lá.
+// `voltaPara` guarda para onde o cartão volta; a espera, a volta ao cliente e a passagem desfeita que chegam no meio
+// da reconexão o atualizam.
 const reconectar = async ligacao => {
+  let voltaPara = ESTADOS.EM_LIGACAO;
+  if (CLIENTE_NA_MUSICA.includes(ligacao.estado)) voltaPara = ligacao.estado;
+  else if (ligacao.emEsperaDesde) voltaPara = ESTADOS.EM_ESPERA;
   const comeco = Date.now();
-  mudar(ligacao, { estado: ESTADOS.RECONECTANDO, progresso: 0 });
+  mudar(ligacao, { estado: ESTADOS.RECONECTANDO, progresso: 0, voltaPara });
   const progresso = setInterval(() => {
     mudar(ligacao, {
       progresso: Math.min(1, (Date.now() - comeco) / VOLTAR_EM_MS),
@@ -215,8 +287,13 @@ const reconectar = async ligacao => {
         // eslint-disable-next-line no-await-in-loop
         const { data } = await LigacoesWahaAPI.enderecoDoAudio(ligacao.id);
         if (!aindaEm(ligacao, ESTADOS.RECONECTANDO)) return;
+        const atual = ligacoes.ligacoes.find(l => l.id === ligacao.id);
         // eslint-disable-next-line no-await-in-loop
-        await ouvirAudio(ligacao, data.audio_url);
+        await ouvirAudio(
+          ligacao,
+          data.audio_url,
+          atual?.voltaPara || voltaPara
+        );
         return;
       } catch (erro) {
         // A ligação acabou enquanto voltava: o aviso do servidor diz como.
@@ -248,9 +325,18 @@ const reconectar = async ligacao => {
 const marcar = ligacao =>
   sessionStorage.setItem(MARCA_DA_LIGACAO, String(ligacao.id));
 
+// O áudio do colega que recebe a passagem fechou antes de ele ficar com a ligação: a passagem não aconteceu.
+const fechouQuemRecebe = ligacao => {
+  mudar(ligacao, {
+    estado: ESTADOS.PASSAGEM_DESFEITA,
+    motivoDesfeita: 'voltou',
+  });
+  LigacoesWahaAPI.passagem(ligacao.id, 'recusar').catch(() => {});
+};
+
 // O áudio fechou depois de aberto. Na ligação feita que ainda chama, o fim vem pelo status do motor; a conexão que
 // caiu antes de o cliente atender cancela (o cliente atenderia para o silêncio).
-const aoFecharOAudio = (ligacao, codigo) => {
+const aoFecharOAudio = (ligacao, codigo, motivo) => {
   const atual = ligacao && ligacoes.ligacoes.find(l => l.id === ligacao.id);
   if (!atual || !EM_CURSO.includes(atual.estado)) return;
   if (atual.saida && CHAMANDO_O_CLIENTE.includes(atual.estado)) {
@@ -259,6 +345,28 @@ const aoFecharOAudio = (ligacao, codigo) => {
     mudar(atual, { estado: ESTADOS.NAO_LIGOU });
     return;
   }
+  if (atual.passadaPor) {
+    fechouQuemRecebe(atual);
+    return;
+  }
+  // A troca: o colega ficou com a ligação (o aviso do servidor confirma logo depois). O mesmo código com outro
+  // motivo é o áudio aberto em outro lugar, não a passagem; sem motivo (um proxy pode tirá-lo), o aviso do
+  // servidor ("passada" ou "desfeita") decide.
+  if (
+    codigo === ABERTA_EM_OUTRO_LUGAR &&
+    CLIENTE_NA_MUSICA.includes(atual.estado)
+  ) {
+    if (motivo === PASSADA_AO_COLEGA) {
+      mudar(atual, {
+        estado: ESTADOS.POR_COLEGA,
+        passada: true,
+        emEsperaDesde: null,
+      });
+      return;
+    }
+    if (!motivo) return;
+  }
+  if (codigo === LADO_ENCERRADO) return;
   if (codigo === ABERTA_EM_OUTRO_LUGAR) {
     ligacoes.remover(ligacao.id);
     return;
@@ -278,20 +386,76 @@ const aoFecharOAudio = (ligacao, codigo) => {
   reconectar(ligacao);
 };
 
-ouvirAudio = async (ligacao, url) => {
+ouvirAudio = async (ligacao, url, depois = ESTADOS.EM_LIGACAO) => {
   await conectar(url, {
     aoTrocarMicrofone: () => mudar(ligacao, { foneTrocado: true }),
-    aoFechar: codigo => aoFecharOAudio(ligacao, codigo),
+    aoFechar: (codigo, motivo) => aoFecharOAudio(ligacao, codigo, motivo),
   });
+  // Na reconexão, a espera ou a passagem que mudou enquanto o áudio abria vale mais que o destino de antes.
+  const atual = ligacoes.ligacoes.find(l => l.id === ligacao.id);
   mudar(ligacao, {
-    estado: ESTADOS.EM_LIGACAO,
+    estado:
+      atual?.estado === ESTADOS.RECONECTANDO && atual.voltaPara
+        ? atual.voltaPara
+        : depois,
     inicio: ligacao.inicio || Date.now(),
     progresso: 0,
   });
   marcar(ligacao);
 };
 
+// O colega atende a passagem (#3512): o microfone abre, o áudio entra como lado extra e o servidor sabe que conectou.
+// No direto a ligação já é dele; no falar antes, ele conversa com quem passou até a troca.
+const receber = async ligacao => {
+  mudar(ligacao, { estado: ESTADOS.ABRINDO_MICROFONE, foneTrocado: false });
+  try {
+    await abrirMicrofone();
+  } catch (erro) {
+    if (aindaEm(ligacao, ESTADOS.ABRINDO_MICROFONE))
+      mudar(ligacao, {
+        estado: ESTADO_DO_ERRO_DO_MICROFONE[motivoDoErroDoMicrofone(erro)],
+      });
+    return;
+  }
+  // Como no atender: o servidor encerra a outra ligação deste atendente; o cartão dela sai antes de o áudio abrir,
+  // para o fechamento do áudio dela não virar uma reconexão.
+  const outra = ligacoes.ligacoes.find(
+    l => l.id !== ligacao.id && EM_CURSO.includes(l.estado)
+  );
+  let url;
+  try {
+    ({
+      data: { audio_url: url },
+    } = await LigacoesWahaAPI.passagem(ligacao.id, 'aceitar'));
+  } catch (erro) {
+    if (!aindaEm(ligacao, ESTADOS.ABRINDO_MICROFONE)) return;
+    if (erro?.response?.status === 409)
+      mudar(ligacao, {
+        estado: ESTADOS.PASSAGEM_DESFEITA,
+        motivoDesfeita: 'voltou',
+      });
+    else mudar(ligacao, { estado: ESTADOS.NAO_DEU });
+    if (!ligacoes.emCurso) fecharAudio();
+    return;
+  }
+  if (outra) ligacoes.remover(outra.id);
+  const depois =
+    ligacao.modoPassagem === 'falar_antes'
+      ? ESTADOS.FALANDO_COM_COLEGA
+      : ESTADOS.EM_LIGACAO;
+  try {
+    await ouvirAudio(ligacao, url, depois);
+    LigacoesWahaAPI.passagem(ligacao.id, 'conectou').catch(() => {});
+  } catch (_) {
+    fechouQuemRecebe(ligacao);
+  }
+};
+
 const atender = async ligacao => {
+  if (ligacao.passadaPor) {
+    receber(ligacao);
+    return;
+  }
   mudar(ligacao, { estado: ESTADOS.ABRINDO_MICROFONE, foneTrocado: false });
   // O microfone abre antes de atender no motor: sem ele, a ligação segue tocando no celular.
   try {
@@ -350,6 +514,162 @@ const encerrar = ligacao => {
   LigacoesWahaAPI.desligar(ligacao.id).catch(() => {});
 };
 
+// Espera (#3512): o cartão só mostra "em espera" depois do sim do motor.
+const esperar = async ligacao => {
+  mudar(ligacao, {
+    aguardando: 'espera',
+    esperaFalhou: false,
+    avisoDeVolta: '',
+  });
+  try {
+    const { data } = await LigacoesWahaAPI.esperar(ligacao.id);
+    if (!aindaAguardando(ligacao, 'espera')) return;
+    const emEsperaDesde = data?.em_espera_desde
+      ? data.em_espera_desde * 1000
+      : Date.now();
+    // O cliente já está na música, mesmo que o cartão tenha mudado no meio (reconectando volta para a espera).
+    if (aindaEm(ligacao, ESTADOS.EM_LIGACAO))
+      mudar(ligacao, {
+        estado: ESTADOS.EM_ESPERA,
+        aguardando: '',
+        emEsperaDesde,
+        esperaMudouEm: data?.espera_mudou_em ?? null,
+      });
+    else
+      mudar(ligacao, {
+        aguardando: '',
+        emEsperaDesde,
+        esperaMudouEm: data?.espera_mudou_em ?? null,
+        voltaPara: ESTADOS.EM_ESPERA,
+      });
+  } catch (erro) {
+    if (!aindaAguardando(ligacao, 'espera')) return;
+    mudar(ligacao, {
+      aguardando: '',
+      esperaFalhou:
+        erro?.response?.status !== 409 && aindaEm(ligacao, ESTADOS.EM_LIGACAO),
+    });
+  }
+};
+
+const pausa = ms =>
+  new Promise(pronto => {
+    setTimeout(pronto, ms);
+  });
+
+// Voltar para o cliente: só volta a "em ligação" com o sim do motor; tenta 3 vezes sozinho.
+const voltarParaOCliente = async ligacao => {
+  mudar(ligacao, { aguardando: 'retomar' });
+  for (let tentativa = 0; tentativa < TENTATIVAS_DE_VOLTAR; tentativa += 1) {
+    if (!aindaEm(ligacao, ESTADOS.EM_ESPERA)) {
+      mudar(ligacao, { aguardando: '' });
+      return;
+    }
+    try {
+      // eslint-disable-next-line no-await-in-loop
+      const { data } = await LigacoesWahaAPI.voltarParaOCliente(ligacao.id);
+      if (!aindaAguardando(ligacao, 'retomar')) return;
+      // O cliente voltou, mesmo que o cartão tenha mudado no meio (reconectando volta para a ligação).
+      if (aindaEm(ligacao, ESTADOS.EM_ESPERA))
+        mudar(ligacao, {
+          estado: ESTADOS.EM_LIGACAO,
+          aguardando: '',
+          emEsperaDesde: null,
+          esperaMudouEm: data?.espera_mudou_em ?? null,
+        });
+      else
+        mudar(ligacao, {
+          aguardando: '',
+          emEsperaDesde: null,
+          esperaMudouEm: data?.espera_mudou_em ?? null,
+          voltaPara: ESTADOS.EM_LIGACAO,
+        });
+      return;
+    } catch (erro) {
+      // A ligação acabou: o aviso do servidor diz como.
+      if (erro?.response?.status === 409) {
+        mudar(ligacao, { aguardando: '' });
+        return;
+      }
+    }
+    // eslint-disable-next-line no-await-in-loop
+    await pausa(ENTRE_TENTATIVAS_MS);
+  }
+  mudar(ligacao, { aguardando: '' });
+};
+
+const daLista = colega => ({ ...colega, situacao: 'livre' });
+const carregarColegas = async ligacao => {
+  try {
+    const { data } = await LigacoesWahaAPI.colegas(ligacao.id);
+    mudar(ligacao, {
+      colegas: [
+        ...(data.livres || []).map(daLista),
+        ...(data.ocupados || []).map(colega => ({
+          ...colega,
+          situacao: colega.em_ligacao ? 'em_ligacao' : 'ocupado',
+          sugerido: false,
+        })),
+      ],
+    });
+  } catch (_) {
+    // A lista segue a última que chegou; a próxima atualização tenta de novo.
+  }
+};
+
+const lista = (ligacao, aberta) => {
+  clearInterval(listasAbertas.get(ligacao.id));
+  listasAbertas.delete(ligacao.id);
+  if (!aberta) {
+    mudar(ligacao, { ficouOcupado: '' });
+    return;
+  }
+  carregarColegas(ligacao);
+  listasAbertas.set(
+    ligacao.id,
+    setInterval(() => carregarColegas(ligacao), ATUALIZAR_COLEGAS_MS)
+  );
+};
+
+// Toque no nome: o cliente vai para a música e o cartão toca para o colega.
+const passar = async (ligacao, { id, modo }) => {
+  const nome = ligacao.colegas.find(c => c.id === id)?.nome || '';
+  mudar(ligacao, { ficouOcupado: '', esperaFalhou: false, avisoDeVolta: '' });
+  try {
+    await LigacoesWahaAPI.passar(ligacao.id, id, modo);
+    mudar(ligacao, {
+      estado: ESTADOS.PASSANDO,
+      colega: nome,
+      modoPassagem: modo,
+      passagemDesde: Date.now(),
+      emEsperaDesde: ligacao.emEsperaDesde || Date.now(),
+    });
+  } catch (erro) {
+    if (erro?.response?.data?.error === 'colega_ocupado') {
+      mudar(ligacao, { ficouOcupado: nome });
+      carregarColegas(ligacao);
+      return;
+    }
+    if (erro?.response?.status !== 409)
+      mudar(ligacao, { esperaFalhou: aindaEm(ligacao, ESTADOS.EM_LIGACAO) });
+  }
+};
+
+// Quem passou desiste: o aviso do servidor devolve o cartão para "em ligação".
+const cancelarPassagem = ligacao => {
+  LigacoesWahaAPI.passagem(ligacao.id, 'cancelar').catch(() => {});
+};
+
+const concluirPassagem = ligacao => {
+  LigacoesWahaAPI.passagem(ligacao.id, 'concluir').catch(() => {});
+};
+
+// O colega: "Agora não". O cartão some e a ligação volta para quem passou.
+const agoraNao = ligacao => {
+  ligacoes.remover(ligacao.id);
+  LigacoesWahaAPI.passagem(ligacao.id, 'recusar').catch(() => {});
+};
+
 const alternarMicrofone = ligacao => {
   const silenciado = !ligacao.silenciado;
   silenciar(silenciado);
@@ -368,6 +688,8 @@ const irParaConversa = ligacao => {
 };
 
 const rascunho = ligacao => {
+  if (ligacao.estado === ESTADOS.DESLIGOU_EM_ESPERA)
+    return 'LIGACAO_NO_PAINEL.CARTAO.RASCUNHO_ESPERA';
   if (ligacao.saida)
     return `LIGACAO_NO_PAINEL.CARTAO.SAIDA.${rascunhoDaSaida(ligacao.estado)}`;
   return RASCUNHO_DE_PERDIDA.includes(ligacao.estado)
@@ -472,6 +794,8 @@ onBeforeUnmount(() => {
   clearInterval(relogio);
   temporizadores.forEach(clearTimeout);
   limitesDoToque.forEach(clearTimeout);
+  avisosDeVolta.forEach(clearTimeout);
+  listasAbertas.forEach(clearInterval);
   toque?.pause();
 });
 
@@ -502,6 +826,21 @@ const lugar = computed(() => {
       :em-outra-ligacao-com="emOutraLigacaoCom(ligacao)"
       :fone-trocado="ligacao.foneTrocado"
       :na-conversa="naConversa(ligacao)"
+      :espera="ligacao.espera"
+      :tempo-de-espera="tempoDeEspera(ligacao)"
+      :espera-longa="esperaLonga(ligacao)"
+      :colegas="ligacao.colegas"
+      :modo-passagem="ligacao.modoPassagem"
+      :progresso-passagem="progressoPassagem(ligacao)"
+      :aviso-de-volta="ligacao.avisoDeVolta"
+      :passada-por="ligacao.passadaPor"
+      :ultima-mensagem="ultimaMensagem(ligacao)"
+      :motivo-desfeita="ligacao.motivoDesfeita"
+      :passada="ligacao.passada"
+      :pode-passar="ligacao.podePassar"
+      :aguardando="ligacao.aguardando"
+      :espera-falhou="ligacao.esperaFalhou"
+      :ficou-ocupado="ligacao.ficouOcupado"
       :saida="ligacao.saida || null"
       @atender="atender(ligacao)"
       @tentar-de-novo="atender(ligacao)"
@@ -514,6 +853,13 @@ const lugar = computed(() => {
       @ir-para-conversa="irParaConversa(ligacao)"
       @diminuir="mudar(ligacao, { pequeno: true })"
       @aumentar="mudar(ligacao, { pequeno: false })"
+      @espera="esperar(ligacao)"
+      @retomar="voltarParaOCliente(ligacao)"
+      @lista="aberta => lista(ligacao, aberta)"
+      @passar="escolha => passar(ligacao, escolha)"
+      @cancelar-passagem="cancelarPassagem(ligacao)"
+      @concluir-passagem="concluirPassagem(ligacao)"
+      @agora-nao="agoraNao(ligacao)"
       @saida="acao => naSaida(ligacao, acao)"
     />
   </div>

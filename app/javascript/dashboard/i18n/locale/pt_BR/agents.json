@@ -612,6 +612,7 @@
         "ESCREVENDO": "Escrevendo…",
         "USOU": "Usou: {arquivo}",
         "IDEIAS": "Ideias para começar",
+        "RESPOSTAS_PRONTAS": "Respostas prontas. Toque numa para responder ou escreva a sua.",
         "QUEM_DISSE": "{quem}:",
         "FOTO_ENVIADA": "Foto enviada",
         "PRINCIPAL": "Agente principal"
@@ -945,8 +946,15 @@
             "SO_FIXAS": "A cotação pede todas",
             "LIGAR_TODAS_MUDAVEIS_SR": "Ligar as perguntas de {bloco} que dá para mudar",
             "DESLIGAR_TODAS_MUDAVEIS_SR": "Desligar as perguntas de {bloco} que dá para mudar",
+            "LIGAR_TODAS_OFERTAS_SR": "Ligar todas as melhorias de {bloco}",
+            "DESLIGAR_TODAS_OFERTAS_SR": "Desligar todas as melhorias de {bloco}",
             "PERGUNTA": "Pergunta",
-            "NAO_PERGUNTA": "Não pergunta"
+            "NAO_PERGUNTA": "Não pergunta",
+            "OFERECE": "Oferece",
+            "NAO_OFERECE": "Não oferece",
+            "MELHORIAS": "Mais {n} melhoria oferecida depois do preço | Mais {n} melhorias oferecidas depois do preço",
+            "SEM_MELHORIAS": "Nenhuma melhoria oferecida depois do preço",
+            "MELHORIAS_NOTA": "Depois de mostrar o preço, {nome} cita até 3 destas melhorias, só as que o plano ainda não tem ou dá para aumentar, uma vez só. Se o cliente quiser, mostra o preço novo."
           }
         },
         "PAGINA": {
@@ -1065,7 +1073,7 @@
         "HORARIO_DE_CADA": "O horário é o de cada canal em que {nome} recebe a conversa."
       },
       "COMPOSITOR": {
-        "ESCREVA": "Escreva sua resposta",
+        "ESCREVA": "Escreva aqui",
         "ENVIAR": "Enviar",
         "ANEXAR": "Mandar foto, arquivo ou site",
         "ANEXAR_FOTO": "Mandar foto",
@@ -1770,7 +1778,6 @@
           "TESTE_TITULO": "Teste como se fosse seu cliente",
           "TESTAR_NOME": "Testar {nome}",
           "PENSANDO": "Pensando…",
-          "OPCOES_ROTULO": "Respostas prontas. Toque numa ou escreva a sua.",
           "ASSISTENTE": "Assistente de criação:",
           "VOCE": "Você:",
           "CONVERSA": "Conversa",
@@ -2222,8 +2229,8 @@
         },
         "CONTE": {
           "ROTULO": "Conversa para criar o agente",
-          "INTRO": "Vou te fazer umas perguntas curtas. O agente só começa a atender quando você mandar.",
-          "INTRO_COPILOTO": "Vou te fazer umas perguntas curtas. O agente só começa a ajudar a equipe quando você mandar.",
+          "INTRO": "Vou te fazer umas perguntas curtas. O agente só começa a atender no fim, quando você tocar em Começar.",
+          "INTRO_COPILOTO": "Vou te fazer umas perguntas curtas. O agente só começa a ajudar a equipe no fim, quando você tocar em Começar.",
           "CONVERSA": "Conversa",
           "ASSISTENTE": "Assistente de criação:",
           "VOCE": "Você:",
@@ -2239,7 +2246,7 @@
           "SEM_CREDITO_GARANTIA": "Coloque crédito na OpenAI e toque em Tentar de novo. O que você contou está guardado.",
           "SEM_CREDITO_GARANTIA_AVISAR": "Avise o administrador para colocar crédito e, depois, toque em Tentar de novo. O que você contou está guardado.",
           "SEM_CREDITO_LINK": "Colocar crédito na OpenAI",
-          "ANEXO_FRASE": "Tem um cardápio, uma tabela ou o seu site? {acao} Não é obrigatório.",
+          "ANEXO_FRASE": "Tem uma tabela de preços, um folheto ou o seu site? {acao} Não é obrigatório.",
           "ANEXO_ACAO": "Mande aqui.",
           "EXEMPLO_DO_MEU_JEITO": "Ex.: responder dúvidas de preço e entrega da minha loja",
           "EXEMPLO_COPILOTO": "Ex.: resumir as conversas e sugerir respostas para a equipe",
@@ -2249,13 +2256,7 @@
           "TESTAR_AGORA_TEXTO": "Dá para contar mais depois.",
           "VER_EXEMPLO": "Ver o exemplo",
           "VER_COMO": "Ver como {nome} responde",
-          "IDEIAS": {
-            "ROUPAS": "Loja de roupas",
-            "DOCES": "Confeitaria",
-            "ESTETICA": "Clínica de estética",
-            "OFICINA": "Oficina mecânica"
-          },
-          "INTRO_AJUDANTE": "Vou te fazer umas perguntas curtas. O agente só começa a ajudar outros agentes quando você mandar.",
+          "INTRO_AJUDANTE": "Vou te fazer umas perguntas curtas. O agente só começa a ajudar outros agentes no fim, quando você tocar em Começar.",
           "EXEMPLO_AJUDANTE": "Ex.: tirar as dúvidas mais difíceis sobre os produtos para os outros agentes"
         },
         "MATERIAL": {
@@ -4737,8 +4738,15 @@
         "VER_ARIA": "Ver o que {nome} pergunta",
         "GAVETA_MUDA": "Escolha o que mais {nome} pergunta antes de cotar. Ligada: {nome} pergunta ao cliente e a resposta entra na cotação, que sai mais certa. Desligada: {nome} não pergunta.",
         "GAVETA_VE": "{nome} faz as perguntas ligadas, uma por vez, antes de cotar. Para mudar esta lista, fale com quem cuida dos agentes na sua conta.",
-        "ERRO_ABERTA": "Não deu para salvar. A pergunta voltou a ficar como estava. Toque nela de novo. Se não der, fale com o suporte da Autonom.ia.",
-        "ERRO_FECHADA": "Não deu para salvar a mudança nas perguntas de {nome}. Ficou como estava. Toque em Alterar e mude de novo. Se não der, fale com o suporte da Autonom.ia."
+        "ERRO_ABERTA": "Não deu para salvar. O que você tocou voltou a ficar como estava. Toque de novo. Se não der, fale com o suporte da Autonom.ia.",
+        "ERRO_FECHADA": "Não deu para salvar a mudança nas perguntas de {nome}. Ficou como estava. Toque em Alterar e mude de novo. Se não der, fale com o suporte da Autonom.ia.",
+        "NOTA_MUDA_COM_OFERTAS": "Antes de cotar, {nome} pergunta ao cliente o que a cotação precisa, uma pergunta por vez. Depois do preço, {nome} oferece as melhorias que você escolher. O que você mudar vale já na próxima mensagem do cliente.",
+        "NOTA_VE_COM_OFERTAS": "Antes de cotar, {nome} pergunta ao cliente o que a cotação precisa, uma pergunta por vez. Depois do preço, {nome} oferece as melhorias ligadas.",
+        "OFERTAS": "{n} melhoria oferecida depois do preço | {n} melhorias oferecidas depois do preço",
+        "SEM_OFERTAS": "Nenhuma melhoria oferecida depois do preço",
+        "GAVETA_MUDA_COM_OFERTAS": "Ligue o que {nome} deve fazer. Antes de cotar: {nome} pergunta, e a resposta entra na cotação, que sai mais certa. Depois do preço: {nome} oferece a melhoria e, se o cliente quiser, mostra o preço novo. Desligada: {nome} não pergunta nem oferece.",
+        "GAVETA_VE_COM_OFERTAS": "{nome} faz as perguntas ligadas, uma por vez: antes de cotar, o que a cotação precisa; depois do preço, as melhorias que oferece ao cliente. Para mudar esta lista, fale com quem cuida dos agentes na sua conta.",
+        "TITULO_COM_OFERTAS": "O que {nome} pergunta e oferece"
       }
     },
     "COTACAO": {
@@ -4792,7 +4800,10 @@
         "RESUMO": "O básico e mais {n} pergunta | O básico e mais {n} perguntas",
         "CONVITE": "Toque em Alterar para escolher outras.",
         "ERRO_GRAVAR": "Não deu para guardar. A pergunta voltou a ficar como estava. Toque nela de novo.",
-        "ERRO_PERMISSAO": "Você não pode mais mudar o que {nome} pergunta. Peça a quem administra a conta."
+        "ERRO_PERMISSAO": "Você não pode mais mudar o que {nome} pergunta. Peça a quem administra a conta.",
+        "ERRO_RELER": "Essa lista mudou enquanto a tela estava aberta, e não deu para trazer a nova. Toque em Carregar a lista de novo.",
+        "ERRO_RELER_DE_NOVO": "Ainda não deu para trazer a lista nova. Feche esta janela e abra de novo daqui a pouco. Se continuar assim, fale com o suporte.",
+        "CARREGAR_DE_NOVO": "Carregar a lista de novo"
       }
     }
   }

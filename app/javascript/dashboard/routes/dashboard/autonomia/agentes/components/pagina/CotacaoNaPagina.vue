@@ -17,9 +17,8 @@ import { RAMO_DAS_PERGUNTAS, idsLigados } from '../../utils/perguntasDaLia';
 const props = defineProps({
   cotacao: { type: Object, default: () => ({}) },
   nome: { type: String, required: true },
+  // Sem ela, as linhas ficam sem "Alterar", e o bloco diz a quem pedir (#3574: sempre que o "Alterar" some).
   podeGerenciar: { type: Boolean, default: false },
-  // Quem mexe no agente mas não gerencia a Cotação lê sem o "Alterar", e o bloco diz a quem pedir.
-  semPermissao: { type: Boolean, default: false },
 });
 
 const emit = defineEmits(['alterar']);
@@ -64,6 +63,14 @@ const jeitoTexto = computed(() =>
     </h2>
     <p class="m-0 text-sm text-n-slate-11">
       {{ t(`${NS}.TEXTO`, { nome }) }}
+    </p>
+    <p
+      v-if="!podeGerenciar"
+      data-pedir-alteracao
+      class="flex items-center gap-1.5 m-0 text-sm text-n-slate-11"
+    >
+      <span class="i-lucide-lock size-4 shrink-0" aria-hidden="true" />
+      {{ t(`${NS}.SEM_PERMISSAO`) }}
     </p>
     <ul class="flex flex-col p-0 m-0 list-none divide-y divide-n-weak">
       <li
@@ -211,12 +218,5 @@ const jeitoTexto = computed(() =>
         </AgenteBotao>
       </li>
     </ul>
-    <p
-      v-if="semPermissao"
-      data-pedir-alteracao
-      class="m-0 text-sm text-n-slate-11"
-    >
-      {{ t(`${NS}.SEM_PERMISSAO`) }}
-    </p>
   </section>
 </template>

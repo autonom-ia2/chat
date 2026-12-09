@@ -45,6 +45,49 @@ class LigacoesWahaAPI extends ApiClient {
     return axios.patch(`${this.url}/chave`, { inbox_id: inboxId, ligada });
   }
 
+  // Espera com música e passar para colega (#3512).
+  esperar(id) {
+    return axios.post(`${this.url}/${id}/hold`);
+  }
+
+  voltarParaOCliente(id) {
+    return axios.post(`${this.url}/${id}/resume`);
+  }
+
+  colegas(id) {
+    return axios.get(`${this.url}/${id}/colegas`);
+  }
+
+  // modo: 'direto' | 'falar_antes'.
+  passar(id, userId, modo) {
+    return axios.post(`${this.url}/${id}/passagem`, { user_id: userId, modo });
+  }
+
+  // O colega: aceitar devolve o endereço do áudio; conectou avisa que o áudio abriu; recusar é "Agora não".
+  // Quem passou: cancelar ("Voltar para o cliente") e concluir ("Passar a ligação para Bruno").
+  passagem(id, acao) {
+    return axios.post(`${this.url}/${id}/passagem/${acao}`);
+  }
+
+  musica(inboxId) {
+    return axios.get(`${this.url}/musica`, { params: { inbox_id: inboxId } });
+  }
+
+  // `arquivo`: o WAV 16 kHz mono preparado no navegador (paraWav16k).
+  trocarMusica(inboxId, arquivo, nome) {
+    const dados = new FormData();
+    dados.append('inbox_id', inboxId);
+    dados.append('arquivo', arquivo, 'musica.wav');
+    dados.append('nome', nome);
+    return axios.put(`${this.url}/musica`, dados);
+  }
+
+  apagarMusica(inboxId) {
+    return axios.delete(`${this.url}/musica`, {
+      params: { inbox_id: inboxId },
+    });
+  }
+
   // #3509: ligar para o cliente da conversa, pela caixa dela. `ref` evita duas ligações num toque duplo.
   ligar(conversationId, ref) {
     return axios.post(this.url, { conversation_id: conversationId, ref });

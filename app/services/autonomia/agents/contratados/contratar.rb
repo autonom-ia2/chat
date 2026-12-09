@@ -45,17 +45,24 @@ class Autonomia::Agents::Contratados::Contratar
   # `COMPORTAMENTOS`) entram quando vêm; nil = não veio (quem chama sem eles não grava nem apaga o que está guardado).
   # As perguntas ligadas (`Perguntas.conferir`) também.
   def self.conferir!(account:, modelo:, nome_agente:, nome_corretora:, sobre_corretora:, # rubocop:disable Metrics/ParameterLists
-                     horario_equipe: nil, comportamento: nil, perguntas: nil)
+                     horario_equipe: nil, comportamento: nil, perguntas: nil, nomes: true)
     raise Recusado, 'indisponivel' unless Autonomia::Agents::Contratados.liberado?(account, modelo)
 
+    valores = nomes ? nomes_conferidos(nome_agente, nome_corretora, sobre_corretora) : {}
+    valores.merge(horario_conferido(horario_equipe)).merge(comportamento_conferido(comportamento))
+           .merge(perguntas_conferidas(modelo, perguntas))
+  end
+
+  # #3574: `nomes: false` (a troca só do resto, `DadosDaCorretora`) não confere os nomes guardados, que não mudam: um
+  # nome antigo fora da regra de hoje não pode travar a troca do horário ou das perguntas.
+  def self.nomes_conferidos(nome_agente, nome_corretora, sobre_corretora)
     valores = { 'nome_agente' => nome_agente, 'nome_corretora' => nome_corretora, 'sobre_corretora' => sobre_corretora }
               .transform_values { |valor| valor.to_s.strip }
     CAMPOS.each do |campo, tamanho|
       raise Recusado.new(campo, campo: campo) unless tamanho.cover?(valores[campo].length)
       raise Recusado.new('marcador', campo: campo) if Autonomia::Agents::Contratados::Instrucao.marcador_dentro?(valores[campo])
     end
-    valores.merge(horario_conferido(horario_equipe)).merge(comportamento_conferido(comportamento))
-           .merge(perguntas_conferidas(modelo, perguntas))
+    valores
   end
 
   def self.horario_conferido(horario)
@@ -73,6 +80,7 @@ class Autonomia::Agents::Contratados::Contratar
 
     { COMPORTAMENTO => comportamento.to_s }
   end
+
   def self.perguntas_conferidas(modelo, perguntas)
     return {} if perguntas.nil?
 
@@ -81,7 +89,7 @@ class Autonomia::Agents::Contratados::Contratar
 
     { PERGUNTAS => ligadas }
   end
-  private_class_method :horario_conferido, :comportamento_conferido, :perguntas_conferidas
+  private_class_method :nomes_conferidos, :horario_conferido, :comportamento_conferido, :perguntas_conferidas
 
   # rubocop:disable Metrics/ParameterLists
   def initialize(account:, user:, modelo:, nome_agente:, nome_corretora:, sobre_corretora:, horario_equipe: nil,

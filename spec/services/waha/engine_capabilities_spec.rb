@@ -57,6 +57,33 @@ RSpec.describe Waha::EngineCapabilities do
     expect(described_class.signals(engine)).to eq([])
   end
 
+  # #3512: a versão das ligações não muda; cada capacidade nova entra em `callsFeatures`.
+  it 'reads the hold feature only from an engine that takes calls, keeping c2y-calls-1' do
+    expect(described_class.hold_calls?(engine)).to be(false)
+
+    version({ calls: 'c2y-calls-1', callsFeatures: %w[recording hold] })
+    described_class.refresh!(engine)
+    expect(described_class.calls?(engine)).to be(true)
+    expect(described_class.calls_features(engine)).to eq(%w[recording hold])
+    expect(described_class.hold_calls?(engine)).to be(true)
+  end
+
+  it 'turns hold off without the feature, with another calls version, or with features that are not a list' do
+    version({ calls: 'c2y-calls-1' })
+    described_class.refresh!(engine)
+    expect(described_class.calls?(engine)).to be(true)
+    expect(described_class.hold_calls?(engine)).to be(false)
+
+    version({ calls: 'c2y-calls-3', callsFeatures: %w[hold] })
+    described_class.refresh!(engine)
+    expect(described_class.calls?(engine)).to be(false)
+    expect(described_class.hold_calls?(engine)).to be(false)
+
+    version({ calls: 'c2y-calls-1', callsFeatures: 'hold' })
+    described_class.refresh!(engine)
+    expect(described_class.hold_calls?(engine)).to be(false)
+  end
+
   # #3509: ligar para o cliente vem em `callsFeatures`; a versão continua c2y-calls-1 (trocar desligaria quem atende).
   it 'answers calls with c2y-calls-1 and places them only with "place" in callsFeatures' do
     expect(described_class.outgoing_calls?(nil)).to be(false)

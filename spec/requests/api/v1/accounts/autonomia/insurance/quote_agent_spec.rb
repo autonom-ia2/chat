@@ -111,6 +111,15 @@ RSpec.describe 'Autonomia Insurance Quote Agent API', type: :request do
       expect(response.parsed_body['detail']).to include('agente')
     end
 
+    # #3574: sem o corpo `quote_agent`, a recusa diz o que falta, com o código e o campo.
+    it 'sem o corpo quote_agent, recusa dizendo o campo' do
+      post base, params: {}, headers: admin.create_new_auth_token, as: :json
+
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(response.parsed_body).to include('error' => 'corpo_ausente', 'code' => 'quote_agent', 'campo' => 'quote_agent')
+      expect(Autonomia::Agents::Agent.count).to eq(0)
+    end
+
     # O `detail` É O NOME DO CAMPO, NUNCA O VALOR (rodada 7 de #380, P2 do Codex): até 8b9800791f a porta
     # devolvia `detail: '$nomeAgente'` — o que o cliente mandou, de volta para ele. A tela traduz pelo
     # código (`comportamento_invalido`) e não mostra o `detail`; ele serve ao log.
@@ -218,6 +227,15 @@ RSpec.describe 'Autonomia Insurance Quote Agent API', type: :request do
       expect(response).to have_http_status(:ok)
       expect(response.parsed_body.dig('payload', 'cotacao'))
         .to include('nome_corretora' => 'Corretora Exemplo', 'sobre_corretora' => 'Atendemos todo o Vale.', 'comportamento' => 'consultivo')
+    end
+
+    # #3574: sem o corpo `quote_agent`, a recusa diz o que falta, e nada muda.
+    it 'sem o corpo quote_agent, recusa dizendo o campo' do
+      post base, params: dados, headers: admin.create_new_auth_token, as: :json
+      patch base, params: {}, headers: admin.create_new_auth_token, as: :json
+
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(response.parsed_body).to include('error' => 'corpo_ausente', 'code' => 'quote_agent', 'campo' => 'quote_agent')
     end
 
     # #3504 PR 4 — as perguntas que a corretora liga, além do mínimo.

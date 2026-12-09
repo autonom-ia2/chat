@@ -18,15 +18,19 @@ import {
 // o texto que a pessoa escreveu.
 // itens: [{ id, texto, tirada }]. O item novo vai sem `id`: quem dá é o servidor.
 // `podeMudar` falso: só leitura. `gravando`: uma mudança ainda está indo, e os botões esperam.
+// `marcas` (#3574): na leitura, cada item diz se vale ou não ({ vale, tirada }: "Pergunta" e "Não pergunta"), como as
+// perguntas dos blocos (PerguntasEmBlocos), em vez do texto riscado, que parecia um item quebrado.
 const props = defineProps({
   itens: { type: Array, required: true },
   rotuloIncluir: { type: String, required: true },
   exemplo: { type: String, default: '' },
   podeMudar: { type: Boolean, default: false },
   gravando: { type: Boolean, default: false },
+  marcas: { type: Object, default: null },
 });
 
 const emit = defineEmits(['mudar']);
+const comMarca = computed(() => !props.podeMudar && Boolean(props.marcas));
 
 const { t } = useI18n();
 const NS = 'AGENTS.JORNADA.RAMOS.CONFIRA';
@@ -111,6 +115,31 @@ const incluir = () => {
               {{ t(`${NS}.CANCELAR`) }}
             </AgenteBotao>
           </div>
+        </div>
+        <div
+          v-else-if="comMarca"
+          data-so-ler
+          class="flex flex-col items-start flex-1 min-w-0 gap-1.5 sm:flex-row sm:items-center sm:gap-3"
+        >
+          <span
+            data-texto-do-item
+            class="flex-1 min-w-0 pt-0.5 text-base leading-relaxed"
+            :class="item.tirada ? 'text-n-slate-11' : 'text-n-slate-12'"
+          >
+            {{ item.texto }}
+          </span>
+          <span
+            data-marca
+            class="inline-flex items-center gap-1.5 px-2.5 py-1 text-sm font-medium rounded-lg shrink-0 bg-n-alpha-2"
+            :class="item.tirada ? 'text-n-slate-11' : 'text-n-slate-12'"
+          >
+            <span
+              class="size-4 shrink-0"
+              :class="item.tirada ? 'i-lucide-minus' : 'i-lucide-check'"
+              aria-hidden="true"
+            />
+            {{ item.tirada ? marcas.tirada : marcas.vale }}
+          </span>
         </div>
         <div v-else class="flex flex-col flex-1 min-w-0">
           <span

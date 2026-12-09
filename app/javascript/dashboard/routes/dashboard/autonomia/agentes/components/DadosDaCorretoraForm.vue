@@ -31,9 +31,8 @@ import {
 // seguro; começa no padrão) e o horário da equipe (HorarioDaEquipe; sem nada guardado, seg. a sex., 09:00 às 18:00; o
 // servidor confere de novo). No `editar`, cada "Alterar" da página abre uma `parte`: `falar` (o bloco "Nome e jeito de
 // falar": o nome do agente, o nome e a apresentação da corretora e o jeito) ou `horario` (do bloco "Quando passa para
-// a equipe"). O que a parte não mostra vai como está guardado (o servidor confere os três nomes juntos) ou não vai (o
-// jeito e o horário): assim o "Salvar" do jeito de falar nunca grava um horário que ninguém escolheu no contratado de
-// antes. #3518: a Lia abre uma parte por linha da página dela, `corretora` (o nome e a apresentação) e `jeito`; o nome
+// a equipe"). O que a parte não mostra não vai (#3574: sem os nomes, o servidor mantém os guardados sem conferi-los de
+// novo): assim o "Salvar" do jeito de falar nunca grava um horário que ninguém escolheu no contratado de antes. #3518: a Lia abre uma parte por linha da página dela, `corretora` (o nome e a apresentação) e `jeito`; o nome
 // dela fica na gaveta de foto e nome.
 const props = defineProps({
   modo: {

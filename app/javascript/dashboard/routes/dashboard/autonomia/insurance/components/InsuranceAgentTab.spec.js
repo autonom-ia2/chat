@@ -414,6 +414,36 @@ describe('InsuranceAgentTab', () => {
       const bloco = wrapper.get('[data-corretora-e-equipe]');
       expect(bloco.find('[data-alterar-corretora]').exists()).toBe(false);
       expect(bloco.find('[data-alterar-horario]').exists()).toBe(false);
+      // #3574: sem o "Alterar", o bloco diz a quem pedir.
+      expect(bloco.find('[data-pedir-alteracao]').exists()).toBe(true);
+    });
+
+    it('com quem gerencia, nao diz a quem pedir', async () => {
+      wrapper = await montar();
+
+      expect(wrapper.find('[data-pedir-alteracao]').exists()).toBe(false);
+    });
+
+    // #3574: o aviso do 409 ("o que você preencheu não foi usado") some depois de alterar.
+    it('tira o aviso de ja existia depois de alterar', async () => {
+      api.getQuoteAgent.mockResolvedValue({ data: { payload: null } });
+      api.createQuoteAgent.mockRejectedValue({
+        response: { status: 409, data: { payload: comEscolhas } },
+      });
+      api.updateQuoteAgent.mockResolvedValue({
+        data: { payload: comEscolhas },
+      });
+      wrapper = await montar();
+      await preencher(wrapper);
+      await enviar();
+      expect(wrapper.find('[data-ja-existia]').exists()).toBe(true);
+
+      await wrapper.get('[data-alterar-jeito]').trigger('click');
+      await flushPromises();
+      no('[data-salvar-cotacao]').click();
+      await flushPromises();
+
+      expect(wrapper.find('[data-ja-existia]').exists()).toBe(false);
     });
 
     it('altera o horario e mostra o que o servidor devolveu', async () => {
@@ -520,6 +550,90 @@ describe('InsuranceAgentTab', () => {
       await flushPromises();
 
       expect(api.getQuoteAgent).toHaveBeenCalledTimes(2);
+      expect(no('[data-erro-perguntas]').textContent).toContain(
+        'PERGUNTAS.ERRO'
+      );
+      // #3574: um aviso só, o da lista nova (sem o "toque de novo", que voltaria com a mesma recusa).
+      expect(no('[data-erro-perguntas]').textContent).not.toContain(
+        'ERRO_GRAVAR'
+      );
+      expect(no('[data-carregar-perguntas]')).toBeNull();
+      // É aviso, não falha: âmbar.
+      expect(no('[data-erro-perguntas]').className).toContain('bg-n-amber-2');
+    });
+
+    const abrirETocar = async () => {
+      wrapper = await montar();
+      await wrapper.get('[data-alterar-perguntas]').trigger('click');
+      await flushPromises();
+      [...document.querySelectorAll('[role="switch"]')]
+        .find(el => el.textContent.includes('ITENS.uso'))
+        .click();
+      await flushPromises();
+    };
+
+    it('quando a releitura falha de novo, diz o que fazer e mantém o botão', async () => {
+      api.getQuoteAgent
+        .mockResolvedValueOnce({ data: { payload: comPerguntas([]) } })
+        .mockRejectedValueOnce(new Error('rede'))
+        .mockRejectedValueOnce(new Error('rede'));
+      api.updateQuoteAgent.mockRejectedValue({
+        response: { status: 422, data: { code: 'perguntas' } },
+      });
+      await abrirETocar();
+      // A lista fica só para ler enquanto a certa não chega: tocar voltaria com a mesma recusa.
+      expect(document.querySelectorAll('[role="switch"]')).toHaveLength(0);
+
+      no('[data-carregar-perguntas]').click();
+      await flushPromises();
+
+      expect(no('[data-erro-perguntas]').textContent).toContain(
+        'ERRO_RELER_DE_NOVO'
+      );
+      expect(no('[data-carregar-perguntas]')).not.toBeNull();
+    });
+
+    it('quando a releitura falha por permissão, não oferece carregar de novo', async () => {
+      api.getQuoteAgent
+        .mockResolvedValueOnce({ data: { payload: comPerguntas([]) } })
+        .mockRejectedValueOnce({ response: { status: 403 } });
+      api.updateQuoteAgent.mockRejectedValue({
+        response: { status: 422, data: { code: 'perguntas' } },
+      });
+      await abrirETocar();
+
+      expect(no('[data-erro-perguntas]').textContent).toContain(
+        'ERRO_PERMISSAO'
+      );
+      expect(no('[data-carregar-perguntas]')).toBeNull();
+      // A lista antiga continua só para ler: tocar voltaria com a mesma recusa.
+      expect(document.querySelectorAll('[role="switch"]')).toHaveLength(0);
+    });
+
+    it('quando a lista mudou e a releitura falha, oferece carregar de novo', async () => {
+      api.getQuoteAgent
+        .mockResolvedValueOnce({ data: { payload: comPerguntas([]) } })
+        .mockRejectedValueOnce(new Error('rede'))
+        .mockResolvedValueOnce({ data: { payload: comPerguntas([]) } });
+      api.updateQuoteAgent.mockRejectedValue({
+        response: { status: 422, data: { code: 'perguntas' } },
+      });
+      wrapper = await montar();
+      await wrapper.get('[data-alterar-perguntas]').trigger('click');
+      await flushPromises();
+      [...document.querySelectorAll('[role="switch"]')]
+        .find(el => el.textContent.includes('ITENS.uso'))
+        .click();
+      await flushPromises();
+
+      expect(no('[data-erro-perguntas]').textContent).toContain(
+        'PERGUNTAS.ERRO_RELER'
+      );
+      no('[data-carregar-perguntas]').click();
+      await flushPromises();
+
+      expect(api.getQuoteAgent).toHaveBeenCalledTimes(3);
+      expect(no('[data-carregar-perguntas]')).toBeNull();
       expect(no('[data-erro-perguntas]').textContent).toContain(
         'PERGUNTAS.ERRO'
       );

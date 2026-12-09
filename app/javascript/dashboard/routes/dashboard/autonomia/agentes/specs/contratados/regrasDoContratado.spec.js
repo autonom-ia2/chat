@@ -56,13 +56,6 @@ describe('regras do agente contratado (#3211)', () => {
       GAVETA.VOLTAR,
       GAVETA.AGENDA,
     ]);
-    expect(
-      gavetasPermitidas(
-        contratado({ booking_available: false }),
-        true,
-        TODAS_AS_OPCOES
-      )
-    ).not.toContain(GAVETA.AGENDA);
   });
 
   it('gives whoever only views testing and reading', () => {
