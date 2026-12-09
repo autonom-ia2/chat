@@ -16,6 +16,8 @@
 #
 
 class AccessToken < ApplicationRecord
+  include ConexaoDoWhatsappSegueAChave
+
   has_secure_token :token
   belongs_to :owner, polymorphic: true
 end
