@@ -5,6 +5,18 @@
 
 export const RESULTADOS = ['missed', 'rejected', 'accepted'];
 
+// #3530: só a linha em que a agente de IA atendeu, ou ia atender e não pôde ({ nome, motivo }), traz isto. As outras
+// ficam com o resumo de sempre.
+const daAgenteIa = resumo => {
+  const extras = {};
+  if (resumo.agenteIa === true)
+    Object.assign(extras, { agenteIa: true, encerrada: resumo.ended === true });
+  if (resumo.iaNaoAtendeu?.nome) extras.iaNaoAtendeu = resumo.iaNaoAtendeu;
+  if (extras.agenteIa || extras.iaNaoAtendeu)
+    extras.callId = resumo.callId || '';
+  return extras;
+};
+
 export const resumoDaLigacao = atributos => {
   const resumo = atributos?.wahaCallSummary;
   if (!resumo || !RESULTADOS.includes(resumo.outcome)) return null;
@@ -18,11 +30,7 @@ export const resumoDaLigacao = atributos => {
     duracao: Number.isFinite(resumo.duracao) ? resumo.duracao : null,
     caiu: resumo.caiu === true,
     noCelular: resumo.noCelular === true,
-    // #3530: quem atendeu foi a agente de IA; ou ela ia atender e não pôde ({ nome, motivo }).
-    agenteIa: resumo.agenteIa === true,
-    callId: resumo.callId || '',
-    encerrada: resumo.ended === true,
-    iaNaoAtendeu: resumo.iaNaoAtendeu?.nome ? resumo.iaNaoAtendeu : null,
+    ...daAgenteIa(resumo),
   };
 };
 

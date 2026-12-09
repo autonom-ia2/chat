@@ -1,0 +1,61 @@
+<script setup>
+// #3530: o que a agente de IA e o cliente estão dizendo, enquanto as falas chegam a esta aba (voice_call.fala). Sem
+// fala ainda, nada aparece.
+import { computed } from 'vue';
+import { useI18n } from 'vue-i18n';
+import { useLigacoesWahaStore } from 'dashboard/stores/ligacoesWaha';
+
+const props = defineProps({
+  callId: { type: String, default: '' },
+  agente: { type: String, default: '' },
+});
+
+const { t } = useI18n();
+const ligacoesWaha = useLigacoesWahaStore();
+const falas = computed(() => ligacoesWaha.falas[props.callId] || []);
+</script>
+
+<template>
+  <div
+    v-if="falas.length"
+    class="flex flex-col gap-2 mt-2 pt-2 ps-1 border-t border-[#0A0A0A]/10 dark:border-white/10"
+    data-falas-ao-vivo
+  >
+    <p
+      class="flex items-center gap-1.5 m-0 text-[13px] font-medium text-[#008069] dark:text-[#25D366]"
+    >
+      <span
+        class="size-2 rounded-full bg-[#25D366] motion-safe:animate-pulse"
+        aria-hidden="true"
+      />
+      {{ t('LIGACAO_NO_PAINEL.CONVERSA.AO_VIVO') }}
+    </p>
+    <ol
+      role="log"
+      aria-live="polite"
+      class="flex flex-col gap-1.5 m-0 p-0 list-none"
+    >
+      <li
+        v-for="(fala, indice) in falas"
+        :key="indice"
+        class="text-[14px] leading-[20px] text-[#0A0A0A] dark:text-[#FAFAFA]"
+      >
+        <span
+          class="font-medium"
+          :class="
+            fala.lado === 'agente'
+              ? 'text-[#008069] dark:text-[#25D366]'
+              : 'text-[#0A0A0A] dark:text-[#FAFAFA]'
+          "
+        >
+          {{
+            fala.lado === 'agente'
+              ? `${agente}:`
+              : t('LIGACAO_NO_PAINEL.CONVERSA.CLIENTE')
+          }}
+        </span>
+        {{ fala.texto }}
+      </li>
+    </ol>
+  </div>
+</template>

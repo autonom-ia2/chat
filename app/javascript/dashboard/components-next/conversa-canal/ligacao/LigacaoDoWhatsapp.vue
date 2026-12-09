@@ -9,10 +9,9 @@
 // vermelho é a perdida de quem recebe).
 // #3530: a ligação atendida pela agente de IA traz o selo "Agente de IA" e, enquanto as falas chegam (voice_call.fala),
 // o que está sendo dito. A que a agente ia atender e não pôde diz por quê (sem chave, sem crédito, chave recusada).
+// O que depende do store e da conta (as falas, o caminho para quem administra) fica nos filhos FalasAoVivo e
+// ResolverDaIa, montados só na ligação da agente: a ligação da Cloud e a comum não mudam.
 import { computed } from 'vue';
-import { useLigacoesWahaStore } from 'dashboard/stores/ligacoesWaha';
-import { usePermissoesDaJornada } from 'dashboard/routes/dashboard/autonomia/agentes/composables/usePermissoesDaJornada';
-import { useCaminhosDasLigacoes } from 'dashboard/routes/dashboard/autonomia/agentes/composables/useLigacoesDoAgente';
 import { useI18n } from 'vue-i18n';
 import { useMessageContext } from '../../message/provider.js';
 import { MESSAGE_TYPES } from '../../message/constants';
@@ -23,12 +22,11 @@ import {
   resumoDaLigacao,
   resumoDaLigacaoDaCloud,
 } from './ligacao';
+import FalasAoVivo from './FalasAoVivo.vue';
+import ResolverDaIa from './ResolverDaIa.vue';
 
 const { contentAttributes, createdAt, call, messageType } = useMessageContext();
 const { t } = useI18n();
-const ligacoesWaha = useLigacoesWahaStore();
-const { podeColocarChave } = usePermissoesDaJornada();
-const { colocarChave } = useCaminhosDasLigacoes();
 
 const resumo = computed(
   () =>
@@ -72,16 +70,6 @@ const MOTIVO_DA_IA = {
   sem_credito: 'LIGACAO_NO_PAINEL.CONVERSA.IA_SEM_CREDITO',
   chave_invalida: 'LIGACAO_NO_PAINEL.CONVERSA.IA_CHAVE_INVALIDA',
 };
-// O caminho de quem administra a conta (a página da chave, com o guia e o Billing). A equipe só lê o motivo.
-const RESOLVER_DA_IA = {
-  sem_chave: 'LIGACAO_NO_PAINEL.CONVERSA.IA_COLOCAR_CHAVE',
-  sem_credito: 'LIGACAO_NO_PAINEL.CONVERSA.IA_POR_CREDITO',
-  chave_invalida: 'LIGACAO_NO_PAINEL.CONVERSA.IA_TROCAR_CHAVE',
-};
-const resolverDaIa = computed(() => {
-  const chave = RESOLVER_DA_IA[resumo.value?.iaNaoAtendeu?.motivo];
-  return chave && podeColocarChave.value ? t(chave) : '';
-});
 const motivoDaIa = computed(() => {
   const nao = resumo.value?.iaNaoAtendeu;
   return nao && MOTIVO_DA_IA[nao.motivo]
@@ -89,16 +77,12 @@ const motivoDaIa = computed(() => {
     : '';
 });
 
-// Ao vivo: a agente atendeu, a ligação não acabou e as falas estão chegando a esta aba.
-const falas = computed(
-  () => ligacoesWaha.falas[resumo.value?.callId || ''] || []
-);
-const aoVivo = computed(
+// A agente atendeu e a ligação não acabou: FalasAoVivo mostra o que chega a esta aba.
+const comAgenteEmCurso = computed(
   () =>
     resumo.value?.agenteIa &&
     resumo.value.resultado === 'accepted' &&
-    !resumo.value.encerrada &&
-    falas.value.length > 0
+    !resumo.value.encerrada
 );
 
 const detalhe = computed(() => {
@@ -118,7 +102,7 @@ const detalhe = computed(() => {
 const titulo = computed(() => {
   const { resultado, video } = resumo.value;
   if (caiu.value) return t('LIGACAO_NO_PAINEL.CONVERSA.CAIU');
-  if (aoVivo.value) {
+  if (comAgenteEmCurso.value) {
     return t('LIGACAO_NO_PAINEL.CONVERSA.AGENTE_NA_LIGACAO', {
       nome: resumo.value.agente,
     });
@@ -150,24 +134,22 @@ const icone = computed(() => {
     class="flex flex-col max-w-full py-2 ps-2 pe-3 rounded-[10px] shadow-[0_1px_0.5px_rgba(11,20,26,0.13)]"
     :class="[
       deSaida ? 'bg-[#D9FDD3] dark:bg-[#144D37]' : 'bg-white dark:bg-[#242626]',
-      aoVivo ? 'w-[360px]' : 'w-[260px]',
+      comAgenteEmCurso ? 'w-[360px]' : 'w-[260px]',
     ]"
+    role="note"
+    :aria-label="
+      [
+        titulo,
+        resumo.agenteIa ? t('LIGACAO_NO_PAINEL.CONVERSA.SELO_IA') : '',
+        detalhe,
+        hora,
+      ]
+        .filter(Boolean)
+        .join(', ')
+    "
     data-ligacao-do-whatsapp
   >
-    <div
-      class="flex items-center gap-3"
-      role="note"
-      :aria-label="
-        [
-          titulo,
-          resumo.agenteIa ? t('LIGACAO_NO_PAINEL.CONVERSA.SELO_IA') : '',
-          detalhe,
-          hora,
-        ]
-          .filter(Boolean)
-          .join(', ')
-      "
-    >
+    <div class="flex items-center gap-3">
       <span
         class="relative grid place-content-center size-10 shrink-0 rounded-full"
         :class="
@@ -179,7 +161,7 @@ const icone = computed(() => {
       >
         <span class="size-5" :class="icone" />
         <span
-          v-if="aoVivo"
+          v-if="comAgenteEmCurso"
           class="absolute -top-0.5 -end-0.5 size-3 rounded-full bg-[#25D366] ring-2 ring-white dark:ring-[#242626] motion-safe:animate-pulse"
         />
       </span>
@@ -226,58 +208,14 @@ const icone = computed(() => {
     >
       {{ t('LIGACAO_NO_PAINEL.CONVERSA.CLIENTE_SEM_RESPOSTA') }}
     </p>
-    <button
-      v-if="resolverDaIa && ligacaoPerdida(resumo)"
-      type="button"
-      class="flex items-center gap-1.5 min-h-11 ps-[52px] text-start text-[13px] font-medium text-[#027EB5] dark:text-[#53BDEB] hover:underline focus-visible:underline"
-      data-resolver-da-ia
-      @click="colocarChave"
-    >
-      <span class="i-lucide-list-checks size-4 shrink-0" aria-hidden="true" />
-      {{ resolverDaIa }}
-    </button>
-
-    <div
-      v-if="aoVivo"
-      class="flex flex-col gap-2 mt-2 pt-2 ps-1 border-t border-[#0A0A0A]/10 dark:border-white/10"
-      data-falas-ao-vivo
-    >
-      <p
-        class="flex items-center gap-1.5 m-0 text-[13px] font-medium text-[#008069] dark:text-[#25D366]"
-      >
-        <span
-          class="size-2 rounded-full bg-[#25D366] motion-safe:animate-pulse"
-          aria-hidden="true"
-        />
-        {{ t('LIGACAO_NO_PAINEL.CONVERSA.AO_VIVO') }}
-      </p>
-      <ol
-        role="log"
-        aria-live="polite"
-        class="flex flex-col gap-1.5 m-0 p-0 list-none"
-      >
-        <li
-          v-for="(fala, indice) in falas"
-          :key="indice"
-          class="text-[14px] leading-[20px] text-[#0A0A0A] dark:text-[#FAFAFA]"
-        >
-          <span
-            class="font-medium"
-            :class="
-              fala.lado === 'agente'
-                ? 'text-[#008069] dark:text-[#25D366]'
-                : 'text-[#0A0A0A] dark:text-[#FAFAFA]'
-            "
-          >
-            {{
-              fala.lado === 'agente'
-                ? `${resumo.agente}:`
-                : t('LIGACAO_NO_PAINEL.CONVERSA.CLIENTE')
-            }}
-          </span>
-          {{ fala.texto }}
-        </li>
-      </ol>
-    </div>
+    <ResolverDaIa
+      v-if="motivoDaIa && ligacaoPerdida(resumo)"
+      :motivo="resumo.iaNaoAtendeu.motivo"
+    />
+    <FalasAoVivo
+      v-if="comAgenteEmCurso"
+      :call-id="resumo.callId"
+      :agente="resumo.agente"
+    />
   </div>
 </template>
