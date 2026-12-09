@@ -4058,11 +4058,11 @@
       "leitura crua sem tipo: questions"
     ],
     "origem": [
-      "app/controllers/api/v1/accounts/autonomia/insurance/quote_agent_controller.rb:44",
-      "app/controllers/api/v1/accounts/autonomia/insurance/quote_agent_controller.rb:61",
+      "app/controllers/api/v1/accounts/autonomia/insurance/quote_agent_controller.rb:45",
       "app/controllers/api/v1/accounts/autonomia/insurance/quote_agent_controller.rb:68",
-      "app/controllers/api/v1/accounts/autonomia/insurance/quote_agent_controller.rb:50",
-      "app/controllers/api/v1/accounts/autonomia/insurance/quote_agent_controller.rb:82"
+      "app/controllers/api/v1/accounts/autonomia/insurance/quote_agent_controller.rb:97",
+      "app/controllers/api/v1/accounts/autonomia/insurance/quote_agent_controller.rb:75",
+      "app/controllers/api/v1/accounts/autonomia/insurance/quote_agent_controller.rb:51"
     ],
     "sem_corpo": false
   },
@@ -12673,9 +12673,9 @@
     "envelope": "quote_agent",
     "modelo": "Autonomia::Agents::Agent",
     "origem": [
-      "app/controllers/api/v1/accounts/autonomia/insurance/quote_agent_controller.rb:25",
-      "app/controllers/api/v1/accounts/autonomia/insurance/quote_agent_controller.rb:61",
-      "app/controllers/api/v1/accounts/autonomia/insurance/quote_agent_controller.rb:82"
+      "app/controllers/api/v1/accounts/autonomia/insurance/quote_agent_controller.rb:26",
+      "app/controllers/api/v1/accounts/autonomia/insurance/quote_agent_controller.rb:68",
+      "app/controllers/api/v1/accounts/autonomia/insurance/quote_agent_controller.rb:97"
     ],
     "sem_corpo": false
   },
@@ -25464,11 +25464,11 @@
       "leitura crua sem tipo: questions"
     ],
     "origem": [
-      "app/controllers/api/v1/accounts/autonomia/insurance/quote_agent_controller.rb:44",
-      "app/controllers/api/v1/accounts/autonomia/insurance/quote_agent_controller.rb:61",
+      "app/controllers/api/v1/accounts/autonomia/insurance/quote_agent_controller.rb:45",
       "app/controllers/api/v1/accounts/autonomia/insurance/quote_agent_controller.rb:68",
-      "app/controllers/api/v1/accounts/autonomia/insurance/quote_agent_controller.rb:50",
-      "app/controllers/api/v1/accounts/autonomia/insurance/quote_agent_controller.rb:82"
+      "app/controllers/api/v1/accounts/autonomia/insurance/quote_agent_controller.rb:97",
+      "app/controllers/api/v1/accounts/autonomia/insurance/quote_agent_controller.rb:75",
+      "app/controllers/api/v1/accounts/autonomia/insurance/quote_agent_controller.rb:51"
     ],
     "sem_corpo": false
   },

@@ -156,12 +156,12 @@ module Autonomia::Insurance::QuoteAgent::Perguntas
     da §3 e vale acima do "nada além dos quatro" e do "cote direto" da §3, do que vem antes do primeiro preço na §4.4 e
     do item 14 da §6.
     Mesmo que os quatro do mínimo já tenham vindo, antes de chamar cotar_seguro procure cada uma no pedido e na
-    conversa. Se alguma ainda não foi perguntada, não cote neste turno: ponha todas as que faltam no que falta perguntar
-    (§B), numa vez só. Contam como respondidas, e você cota sem elas: a que a pessoa disse que não sabe ou não quer
-    responder, e a que já foi perguntada e ficou sem resposta.
+    conversa. Se alguma ainda não foi perguntada, não cote neste turno: ponha todas as que faltam
+    no que falta perguntar (§B), numa vez só. Contam como respondidas, e você cota sem elas: a que a pessoa disse que
+    não sabe ou não quer responder, e a que já foi perguntada e ficou sem resposta.
     O veículo decide o que vale. Com a placa em mãos, consulte-a antes de dizer o que falta, e pule a que não vale para
-    o veículo (em moto, só o que vale para moto; em caminhão, só o que vale para caminhão). Sem a placa ainda, peça o
-    mínimo e deixe as da corretora para quando souber o veículo.
+    o veículo (em moto, só o que vale para moto; em caminhão, só o que vale para caminhão).
+    Sem a placa ainda, peça o mínimo e deixe as da corretora para quando souber o veículo.
     A de renovação só vale quando a apólice anterior é do segurado desta cotação e não traz o dado; aí ela vale acima
     do "sem perguntar" da §4.2. Em seguro novo, pule.
   TEXTO
