@@ -5,7 +5,7 @@ class Waha::Ligacoes::Ia::Ligacao
   FEATURE = 'agente_voz'.freeze
   FALAS = 'falas_ao_vivo'.freeze
   # A saudação quando a gaveta não tem uma (a mesma sugestão da tela).
-  SAUDACAO = 'Oi! Aqui é %<nome>s, da %<empresa>s. Em que posso ajudar?'.freeze
+  SAUDACAO = 'Oi! Aqui é %<nome>s, de %<empresa>s. Em que posso ajudar?'.freeze
 
   attr_reader :call, :agent, :chave
 
