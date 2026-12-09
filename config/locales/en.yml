@@ -1176,6 +1176,7 @@ en:
           quem_dirige: 'Who drives'
           viagem: 'The trip'
           viajantes: 'Who travels'
+          depois_do_preco: 'Upgrades after the price'
         seguro_auto_justos:
           placa: "What is the car's plate?"
           cep_pernoite: 'What is the ZIP code where the car stays overnight?'
@@ -1187,6 +1188,14 @@ en:
           leilao: 'Was the car bought at auction or ever declared a total loss?'
           modificado: 'Does the car have any change from the factory original?'
           uso: 'Is the car used for ride-hailing or as a taxi, electric, armored, or fitted with a gas kit?'
+          carro_reserva_maior: 'Do you want a rental car for more days?'
+          franquia_menor: 'Do you want a lower deductible (the part of the repair you pay after a crash)?'
+          mais_terceiros: 'Do you want more cover if you hit another car or hurt someone?'
+          morte_e_invalidez: 'Do you want a higher amount in case of death or disability of the people in the car?'
+          vidros: 'Do you want to add glass assistance?'
+          lataria: 'Do you want to add body and paint assistance?'
+          buracos: 'Do you want to add pothole assistance?'
+          residencial: 'Do you want to add home assistance?'
         seguro_viagem_universal:
           destinos: 'Where is the trip to?'
           datas: 'What are the departure and return dates?'

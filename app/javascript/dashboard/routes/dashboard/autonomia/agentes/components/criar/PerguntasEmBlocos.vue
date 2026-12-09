@@ -37,6 +37,9 @@ import {
 // #3505 (diretor de arte) — quem só vê não ganha interruptor apagado (parecia quebrado e ficava sem contraste): cada
 // linha diz "Pergunta" ou "Não pergunta". "Ligar/Desligar todas" só no bloco com mais de uma pergunta para mudar, e o
 // resumo "Só conforme a resposta" só quando há pergunta condicional.
+// #3569 — o item `depois` (o contratado com "Melhorias depois do preço") não é pergunta antes de cotar: é o que o agente
+// oferece depois de mostrar o preço. O contador grande e o resumo contam só as perguntas; as melhorias ligadas têm a
+// linha delas embaixo, o bloco delas ganha uma nota de como o agente oferece, e quem só vê lê "Oferece/Não oferece".
 const props = defineProps({
   itens: { type: Array, required: true },
   nome: { type: String, required: true },
@@ -98,7 +101,13 @@ const estado = computed(() => {
 });
 
 const blocos = computed(() => blocosDe(local.value));
-const conta = computed(() => contar(local.value));
+const perguntasDe = itens => itens.filter(item => !item.depois);
+const conta = computed(() => contar(perguntasDe(local.value)));
+const temMelhorias = computed(() => local.value.some(item => item.depois));
+const melhoriasLigadas = computed(
+  () => local.value.filter(item => item.depois && ligada(item)).length
+);
+const deMelhorias = bloco => bloco.perguntas.some(item => item.depois);
 const proprias = computed(() => soltas(local.value));
 const doModelo = computed(() => local.value.filter(item => item.bloco));
 
@@ -117,16 +126,22 @@ const idDoBloco = indice => `${idBase}-bloco-${indice}`;
 const ligadasDo = bloco => bloco.perguntas.filter(ligada).length;
 const mudaveisDo = bloco => bloco.perguntas.filter(mudavel);
 const misto = bloco => mudaveisDo(bloco).length < bloco.perguntas.length;
-const chaveSr = (bloco, chave) =>
-  misto(bloco) ? `${chave}_MUDAVEIS_SR` : `${chave}_SR`;
+// O bloco de melhorias depois do preço não tem pergunta: o leitor de tela ouve "melhorias".
+const chaveSr = (bloco, chave) => {
+  if (deMelhorias(bloco)) return `${chave}_OFERTAS_SR`;
+  return misto(bloco) ? `${chave}_MUDAVEIS_SR` : `${chave}_SR`;
+};
 // A marca da linha sem interruptor: a obrigatória (cadeado) e, para quem só vê, se a pergunta é feita ou não.
 const marca = pergunta => {
   if (pergunta.fixa) {
     return { icone: 'i-lucide-lock', texto: 'SEMPRE', sr: 'SEMPRE_SR' };
   }
+  const [sim, nao] = pergunta.depois
+    ? ['OFERECE', 'NAO_OFERECE']
+    : ['PERGUNTA', 'NAO_PERGUNTA'];
   return ligada(pergunta)
-    ? { icone: 'i-lucide-check', texto: 'PERGUNTA', sr: 'PERGUNTA' }
-    : { icone: 'i-lucide-minus', texto: 'NAO_PERGUNTA', sr: 'NAO_PERGUNTA' };
+    ? { icone: 'i-lucide-check', texto: sim, sr: sim }
+    : { icone: 'i-lucide-minus', texto: nao, sr: nao };
 };
 const todasLigadas = bloco => mudaveisDo(bloco).every(ligada);
 const nenhumaLigada = bloco => !mudaveisDo(bloco).some(ligada);
@@ -197,6 +212,21 @@ const marcasDasProprias = computed(() => ({
               })
             }}
           </span>
+          <span
+            v-if="temMelhorias"
+            data-melhorias-ligadas
+            class="text-sm leading-relaxed text-n-slate-11"
+          >
+            {{
+              melhoriasLigadas
+                ? t(
+                    `${NS}.MELHORIAS`,
+                    { n: melhoriasLigadas },
+                    melhoriasLigadas
+                  )
+                : t(`${NS}.SEM_MELHORIAS`)
+            }}
+          </span>
         </div>
       </div>
     </div>
@@ -265,6 +295,13 @@ const marcasDasProprias = computed(() => ({
           :id="idDoBloco(numero)"
           class="flex flex-col border-t border-n-weak"
         >
+          <p
+            v-if="deMelhorias(bloco)"
+            data-nota-melhorias
+            class="px-4 pt-3 m-0 text-sm leading-relaxed text-n-slate-11"
+          >
+            {{ t(`${NS}.MELHORIAS_NOTA`, { nome }) }}
+          </p>
           <div
             v-if="podeMudar && mudaveisDo(bloco).length > 1"
             class="flex flex-wrap gap-1 px-1 pt-1"

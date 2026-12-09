@@ -617,6 +617,33 @@ RSpec.describe SafeFetch do
       end
     end
 
+    # #3541 — o teto pelo tipo anunciado: a página tem o dela, o arquivo o de `max_bytes`, já no download.
+    context 'with max_bytes_by_content_type' do
+      let(:tetos) { { max_bytes: 10, max_bytes_by_content_type: { 'TEXT/' => 3 } } }
+
+      it 'caps the response whose type starts with the prefix, case ignored' do
+        stub_request(:get, url).to_return(status: 200, body: 'xxxxx', headers: { 'Content-Type' => 'text/html; charset=utf-8' })
+
+        expect { described_class.fetch(url, validate_content_type: false, **tetos) { nil } }.to raise_error do |error|
+          expect(error.class.name).to eq('SafeFetch::FileTooLargeError')
+        end
+      end
+
+      it 'refuses an announced Content-Length above the type cap before reading the body' do
+        stub_request(:get, url).to_return(status: 200, body: 'x', headers: { 'Content-Type' => 'text/html', 'Content-Length' => '4' })
+
+        expect { described_class.fetch(url, validate_content_type: false, **tetos) { nil } }.to raise_error do |error|
+          expect(error.class.name).to eq('SafeFetch::FileTooLargeError')
+        end
+      end
+
+      it 'keeps max_bytes for the other types' do
+        stub_request(:get, url).to_return(status: 200, body: 'xxxxx', headers: { 'Content-Type' => 'application/pdf' })
+
+        described_class.fetch(url, validate_content_type: false, **tetos) { |result| expect(result.tempfile.read).to eq('xxxxx') }
+      end
+    end
+
     context 'with an announced Content-Length above max_bytes' do
       it 'raises FileTooLargeError before reading the body' do
         stub_request(:get, url).to_return(status: 200, body: 'x', headers: { 'Content-Type' => 'image/png', 'Content-Length' => '3' })

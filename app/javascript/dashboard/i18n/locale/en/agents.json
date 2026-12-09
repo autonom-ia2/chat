@@ -612,6 +612,7 @@
         "ESCREVENDO": "Typing…",
         "USOU": "Used: {arquivo}",
         "IDEIAS": "Ideas to start with",
+        "RESPOSTAS_PRONTAS": "Ready answers. Tap one to reply or write your own.",
         "QUEM_DISSE": "{quem}:",
         "FOTO_ENVIADA": "Photo sent",
         "PRINCIPAL": "Main agent"
@@ -945,8 +946,15 @@
             "SO_FIXAS": "The quote needs all of them",
             "LIGAR_TODAS_MUDAVEIS_SR": "Turn on the questions of {bloco} that can be changed",
             "DESLIGAR_TODAS_MUDAVEIS_SR": "Turn off the questions of {bloco} that can be changed",
+            "LIGAR_TODAS_OFERTAS_SR": "Turn on all the upgrades of {bloco}",
+            "DESLIGAR_TODAS_OFERTAS_SR": "Turn off all the upgrades of {bloco}",
             "PERGUNTA": "Asks",
-            "NAO_PERGUNTA": "Does not ask"
+            "NAO_PERGUNTA": "Does not ask",
+            "OFERECE": "Offers",
+            "NAO_OFERECE": "Does not offer",
+            "MELHORIAS": "Plus {n} upgrade offered after the price | Plus {n} upgrades offered after the price",
+            "SEM_MELHORIAS": "No upgrades offered after the price",
+            "MELHORIAS_NOTA": "After showing the price, {nome} mentions up to 3 of these upgrades, only the ones the plan does not have yet or can raise, just once. If the customer wants one, it shows the new price."
           }
         },
         "PAGINA": {
@@ -1065,7 +1073,7 @@
         "HORARIO_DE_CADA": "The hours are those of each channel where {nome} receives the conversation."
       },
       "COMPOSITOR": {
-        "ESCREVA": "Write your answer",
+        "ESCREVA": "Write here",
         "ENVIAR": "Send",
         "ANEXAR": "Send a photo, file or website",
         "ANEXAR_FOTO": "Send a photo",
@@ -1635,7 +1643,9 @@
             },
             "GRANDE_DEMAIS": {
               "TITULO": "This file is too big",
-              "TEXTO": "I cannot read a file this size, and {nome} still does not know what is in it. Send a smaller file, with only the pages about prices and rules."
+              "TEXTO": "I cannot read a file this size, and {nome} still does not know what is in it. Send a smaller file, with only the pages about prices and rules.",
+              "TEXTO_SITE": "What is at this address is too big for me to read, and {nome} still does not know what is in it. Tell the chat what matters, like prices and rules. Or open the address, save only the pages about prices and rules, and send that file.",
+              "TEXTO_SITE_SEM_CONVERSA": "What is at this address is too big for me to read, and {nome} still does not know what is in it. Open the address, save only the pages about prices and rules, and send that file."
             },
             "ARQUIVO_ESTRAGADO": {
               "TITULO": "I could not open this file",
@@ -1694,6 +1704,7 @@
             "TENTANDO": "It did not work this time. Trying again…",
             "AVISO": "It says little about {itens}. If {nome} needs to know, tell me in the conversation.",
             "AVISO_SEM_CONVERSA": "It says little about {itens}. If {nome} needs to know, send a file about it.",
+            "AVISO_MANTIDO": "It says little about {itens}. This material is official, and we take care of it.",
             "O_AGENTE": "the agent",
             "ACAO": {
               "CONTAR": "Tell me in the conversation",
@@ -1767,7 +1778,6 @@
           "TESTE_TITULO": "Test as if you were your customer",
           "TESTAR_NOME": "Test {nome}",
           "PENSANDO": "Thinking…",
-          "OPCOES_ROTULO": "Ready answers. Tap one or write your own.",
           "ASSISTENTE": "Creation assistant:",
           "VOCE": "You:",
           "CONVERSA": "Conversation",
@@ -2098,6 +2108,101 @@
           "TEXTO": "{nome} already knows the insurers' rules and how to quote each line. {installationName} keeps this up to date.",
           "TRAVADA": "You don't need to change anything here. For {nome} to know something about your brokerage, send it in What it knows.",
           "ABRIR": "See quoting"
+        },
+        "LIGACOES": {
+          "TITULO": "Calls",
+          "ALTERAR_ARIA": "Change calls",
+          "DESLIGADO": "{nome} does not answer calls yet.",
+          "DESLIGADO_TEXTO": "When a customer calls and nobody answers, {nome} answers, talks and leaves the summary in the conversation. No call goes unanswered.",
+          "ATIVAR": "Turn on calls",
+          "LIGADO": "{nome} answers the calls of {canal}.",
+          "NAO_ATENDE": "{nome} does not answer calls. They ring only for the team.",
+          "PARADO": "{nome} is not answering calls right now.",
+          "REGRA": {
+            "NEVER": "During team hours, does not answer.",
+            "NOW": "During team hours, answers right away.",
+            "AFTER_RINGS": "During team hours, answers if nobody picks up after {toques} rings.",
+            "FORA_NEVER": "Outside hours, doesn't answer.",
+            "FORA_NOW": "Outside hours, answers right away.",
+            "SEM_HORARIO_NEVER": "Does not answer.",
+            "SEM_HORARIO_NOW": "Answers right away.",
+            "SEM_HORARIO_AFTER_RINGS": "Answers if nobody on the team picks up in {toques} rings."
+          },
+          "VOZ_FEMININA": "Female voice.",
+          "VOZ_MASCULINA": "Male voice.",
+          "SEM_CHAVE": {
+            "TITULO_ADMIN": "The account's OpenAI key is missing",
+            "TITULO_EQUIPE": "The OpenAI key is missing, and only the account admin can add it",
+            "TEXTO_ADMIN": "Without it, {nome} cannot talk on the phone. Until you add it, calls ring only for the team.",
+            "TEXTO_EQUIPE": "Ask the account admin to add the OpenAI key. Until then, calls ring only for the team, and {nome} keeps answering messages.",
+            "COLOCAR": "Add the key"
+          },
+          "CANAL": {
+            "SEM_LIGACAO": "{canal} doesn't take calls.",
+            "SEM_LIGACAO_TEXTO": "Only WhatsApp connected by phone, with the QR Code, takes calls. To answer, {nome} also needs to be in one of those.",
+            "WHATSAPP_DESLIGADO": "{canal} doesn't take calls in the dashboard yet.",
+            "WHATSAPP_DESLIGADO_TEXTO": "Open this WhatsApp settings and turn on \"Answer calls in the dashboard\". Then {nome} can answer.",
+            "WHATSAPP_DESLIGADO_EQUIPE": "Ask the account administrator to turn on \"Answer calls in the dashboard\" in this WhatsApp settings. Then {nome} can answer.",
+            "SEM_CANAL": "{nome} does not answer on any channel yet.",
+            "SEM_CANAL_TEXTO": "First choose where {nome} answers. Calls only work on WhatsApp connected by phone.",
+            "POR_NUM_WHATSAPP": "Put {nome} in a WhatsApp",
+            "ABRIR_CAIXA": "Open WhatsApp settings"
+          },
+          "GAVETA": {
+            "TITULO": "{nome}'s calls",
+            "ATENDER": "{nome} answers calls",
+            "ATENDER_TEXTO": "{nome} answers the voice calls of {canal}, with the same instruction used for messages.",
+            "ATENDER_TEXTO_NAO": "Calls to {canal} ring only for the team. Choose Yes for {nome} to answer.",
+            "SIM": "Yes",
+            "NAO": "No",
+            "NO_HORARIO": "During team hours",
+            "FORA": "Outside team hours",
+            "QUANDO_TOCAR": "When it rings",
+            "SEM_HORARIO_NOTA": "This WhatsApp has no team hours yet, so the rule applies at any time.",
+            "NEVER_TITULO": "Does not answer",
+            "NEVER_TEXTO": "The call rings only for the team.",
+            "NOW_TITULO": "Answers right away",
+            "NOW_TEXTO": "{nome} answers on the first ring. The team does not need to pick up.",
+            "AFTER_RINGS_TITULO": "Answers if nobody on the team picks up",
+            "AFTER_RINGS_TEXTO": "After {toques} rings, about {segundos} seconds.",
+            "FORA_NEVER_TEXTO": "The call stays for the team to see later.",
+            "FORA_NOW_TEXTO": "{nome} answers on the first ring.",
+            "QUANTOS_TOQUES": "How many rings",
+            "MENOS_UM": "One ring less",
+            "MAIS_UM": "One ring more",
+            "SAUDACAO": "What {nome} says when answering",
+            "SAUDACAO_DICA": "If left blank, {nome} says the sample sentence. After that, {nome} talks as usual.",
+            "SAUDACAO_PADRAO": "Hi! This is {nome}, from {empresa}. How can I help?",
+            "SAUDACAO_SEM_EMPRESA": "Hi! This is {nome}. How can I help?",
+            "VOZ_FEMININA": "Female voice",
+            "VOZ_MASCULINA": "Male voice",
+            "VOZ_TEXTO": "Matches {nome}. To change it, edit Name and way of talking.",
+            "VOZ_A_ESCOLHER": "Voice",
+            "VOZ_A_ESCOLHER_TEXTO": "We pick the voice from the name {nome} on the first call. To change it later, edit Name and way of talking.",
+            "PASSAR": "When the customer asks for a person, {nome} tells the team. The call goes to whoever is online, in the order you choose in Assignment. If nobody is online, {nome} tells the customer someone will call back, and the conversation stays open for the team.",
+            "ESCOLHER_QUEM": "Choose who receives",
+            "PRIVACIDADE": "Every call is recorded only here in the panel, with what was said and a summary. The customer gets none of it. Each minute of a call uses more OpenAI credit than a message, and the cost of each call shows in AI Management.",
+            "SEM_CHAVE": "You can set everything up now. {nome} starts answering as soon as the key is added. Until then, calls ring only for the team.",
+            "SEM_CHAVE_EQUIPE": "You can set everything up now. {nome} starts answering as soon as the account administrator makes this setting. Until then, calls ring only for the team.",
+            "SALVAR": "Save",
+            "SALVAR_E_CHAVE": "Save and add the key",
+            "ATIVAR": "Turn on calls",
+            "CANCELAR": "Cancel",
+            "SALVANDO": "Saving…",
+            "SALVO": "Done. {nome} already follows the new way of answering.",
+            "SALVO_ATIVADO": "Done. {nome} already answers calls on {canal}. To hear it, call that WhatsApp from another phone and let it ring.",
+            "ERRO": "Could not save.",
+            "ERRO_GARANTIA": "Nothing changed.",
+            "TENTAR": "Try again",
+            "SALVO_ATIVADO_SEM_CHAVE": "Done. {nome} starts answering as soon as the account admin adds the OpenAI key.",
+            "SALVO_ATIVADO_AGENTE_PARADO": "Done. {nome} will answer calls once you turn on the switch next to the name, at the top of the page. It is on \"Stopped\" now."
+          },
+          "AGENTE_DESLIGADO": "{nome} is not answering: the switch next to the name, at the top of the page, is on \"Stopped\". Turn it on for {nome} to answer calls again.",
+          "CAIXA": {
+            "VEIO": "You came from the calls of {nome}. Turn it on below and you go back there.",
+            "VOLTAR": "Back to {nome}",
+            "PRONTO": "Done. This WhatsApp now receives calls. Now turn on the calls of {nome}."
+          }
         }
       },
       "CRIAR": {
@@ -2124,8 +2229,8 @@
         },
         "CONTE": {
           "ROTULO": "Conversation to create the agent",
-          "INTRO": "I will ask you a few short questions. The agent only starts answering when you say so.",
-          "INTRO_COPILOTO": "I will ask you a few short questions. The agent only starts helping your team when you say so.",
+          "INTRO": "I will ask you a few short questions. The agent only starts answering at the end, when you tap Start.",
+          "INTRO_COPILOTO": "I will ask you a few short questions. The agent only starts helping your team at the end, when you tap Start.",
           "CONVERSA": "Conversation",
           "ASSISTENTE": "Creation assistant:",
           "VOCE": "You:",
@@ -2141,7 +2246,7 @@
           "SEM_CREDITO_GARANTIA": "Add credit on OpenAI and tap Try again. What you told me is saved.",
           "SEM_CREDITO_GARANTIA_AVISAR": "Tell the administrator to add credit and then tap Try again. What you told is saved.",
           "SEM_CREDITO_LINK": "Add credit on OpenAI",
-          "ANEXO_FRASE": "Do you have a menu, a price list or your website? {acao} It is optional.",
+          "ANEXO_FRASE": "Do you have a price list, a brochure or your website? {acao} It is optional.",
           "ANEXO_ACAO": "Send it here.",
           "EXEMPLO_DO_MEU_JEITO": "E.g.: answer price and delivery questions for my store",
           "EXEMPLO_COPILOTO": "E.g.: summarize conversations and suggest replies for the team",
@@ -2151,13 +2256,7 @@
           "TESTAR_AGORA_TEXTO": "You can tell me more later.",
           "VER_EXEMPLO": "See the example",
           "VER_COMO": "See how {nome} answers",
-          "IDEIAS": {
-            "ROUPAS": "Clothing store",
-            "DOCES": "Bakery",
-            "ESTETICA": "Beauty clinic",
-            "OFICINA": "Car repair shop"
-          },
-          "INTRO_AJUDANTE": "I will ask you a few short questions. The agent only starts helping other agents when you say so.",
+          "INTRO_AJUDANTE": "I will ask you a few short questions. The agent only starts helping other agents at the end, when you tap Start.",
           "EXEMPLO_AJUDANTE": "E.g.: answer the hardest questions about the products for the other agents"
         },
         "MATERIAL": {
@@ -4639,8 +4738,15 @@
         "VER_ARIA": "View what {nome} asks",
         "GAVETA_MUDA": "Choose what else {nome} asks before quoting. On: {nome} asks the customer and the answer goes into the quote, which comes out more accurate. Off: {nome} does not ask.",
         "GAVETA_VE": "{nome} asks the questions that are on, one at a time, before quoting. To change this list, talk to whoever manages the agents in your account.",
-        "ERRO_ABERTA": "Could not save. The question went back to how it was. Tap it again. If it still fails, contact Autonom.ia support.",
-        "ERRO_FECHADA": "Could not save the change to {nome}'s questions. Nothing changed. Tap Change and try again. If it still fails, contact Autonom.ia support."
+        "ERRO_ABERTA": "Could not save. What you tapped went back to how it was. Tap it again. If it still fails, contact Autonom.ia support.",
+        "ERRO_FECHADA": "Could not save the change to {nome}'s questions. Nothing changed. Tap Change and try again. If it still fails, contact Autonom.ia support.",
+        "NOTA_MUDA_COM_OFERTAS": "Before quoting, {nome} asks the customer what the quote needs, one question at a time. After the price, {nome} offers the upgrades you choose. What you change here applies from the customer's next message.",
+        "NOTA_VE_COM_OFERTAS": "Before quoting, {nome} asks the customer what the quote needs, one question at a time. After the price, {nome} offers the upgrades that are on.",
+        "OFERTAS": "{n} upgrade offered after the price | {n} upgrades offered after the price",
+        "SEM_OFERTAS": "No upgrades offered after the price",
+        "GAVETA_MUDA_COM_OFERTAS": "Turn on what {nome} should do. Before quoting: {nome} asks, and the answer goes into the quote, which comes out more accurate. After the price: {nome} offers the upgrade and, if the customer wants it, shows the new price. Off: {nome} neither asks nor offers.",
+        "GAVETA_VE_COM_OFERTAS": "{nome} asks the questions that are on, one at a time: before quoting, what the quote needs; after the price, the upgrades offered to the customer. To change this list, talk to whoever manages the agents in your account.",
+        "TITULO_COM_OFERTAS": "What {nome} asks and offers"
       }
     },
     "COTACAO": {

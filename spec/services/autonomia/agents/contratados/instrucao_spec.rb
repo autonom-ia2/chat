@@ -173,6 +173,23 @@ RSpec.describe Autonomia::Agents::Contratados::Instrucao do
     end
   end
 
+  # #3569: o que a corretora pediu para o agente oferecer depois do preço; sem nada ligado, "nenhuma" e nada por iniciativa.
+  describe '$ofertasLigadas' do
+    let(:justos) { marca.merge('modelo' => 'seguro_auto_justos') }
+
+    it 'sem oferta ligada: nenhuma' do
+      texto = described_class.renderizar(agente(justos.merge('perguntas' => %w[leilao])), hoje: hoje)
+      expect(texto).to include("depois do preço\n\nnenhuma\n", 'Com "nenhuma": não ofereça cobertura nenhuma')
+      expect(texto).not_to include('$ofertasLigadas', '1. Carro reserva por mais dias')
+    end
+
+    it 'com ofertas ligadas: uma linha por oferta, fora das perguntas antes de cotar' do
+      texto = described_class.renderizar(agente(justos.merge('perguntas' => %w[carro_reserva_maior])), hoje: hoje)
+      expect(texto).to include("depois do preço\n\n1. Carro reserva por mais dias",
+                               "Corretora Exemplo pediu\n\nnenhuma\n")
+    end
+  end
+
   it 'escreve a data por extenso com o dia da semana' do
     expect(described_class.data_por_extenso(hoje)).to eq('24/11/2026 (terça-feira)')
   end

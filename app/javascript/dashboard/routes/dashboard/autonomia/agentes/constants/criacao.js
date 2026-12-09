@@ -92,11 +92,6 @@ export const perguntasDoAgente = (agente, ajudante = false) => {
 export const exemploDoModelo = modelo =>
   (MODELOS.find(item => item.chave === modelo) || MODELOS[0]).i18n;
 
-// "Ideias para começar" (DECISOES.md item 3): só no primeiro turno, preenchem o campo e a pessoa pode
-// editar. Não respondem pergunta nenhuma da IA. "Do meu jeito" não tem: a pessoa conta com as
-// palavras dela (o campo traz um exemplo).
-export const IDEIAS_PARA_COMECAR = ['ROUPAS', 'DOCES', 'ESTETICA', 'OFICINA'];
-
 // Arquivo da base: mesmo teto do backend (Source::MAX_FILE_BYTES, 25 MB).
 export const MAX_ARQUIVO_BYTES = 25 * 1024 * 1024;
 

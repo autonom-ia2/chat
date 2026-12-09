@@ -1,0 +1,61 @@
+require 'rails_helper'
+
+# #3530 — o que a linha e a gaveta "Ligações" da página do agente recebem.
+RSpec.describe Autonomia::Agents::LigacoesNaTela do
+  let(:account) { conta_da_fase2 }
+  let(:agent) { criar_principal(account, config: { 'with_knowledge' => false, 'handoff_strategy' => 'none' }) }
+
+  it 'não vem sem a flag agente_de_voz' do
+    expect(described_class.para(agent)).to be_nil
+  end
+
+  it 'não vem sem as ligações do WhatsApp liberadas na conta (a caixa não teria a aba Ligações)' do
+    account.enable_features!('agente_de_voz')
+
+    expect(described_class.para(agent)).to be_nil
+  end
+
+  context 'com as duas flags' do
+    before { account.enable_features!('agente_de_voz', Waha::Ligacoes::Chave::FLAG) }
+
+    it 'diz que falta a chave própria quando a conta só teria a da plataforma' do
+      expect(described_class.para(agent)).to include('regra' => nil, 'chave_propria' => false, 'voz' => nil)
+    end
+
+    it 'diz se o agente atende cliente agora (desligado no topo da página, a ponte não o chama)' do
+      expect(described_class.para(agent)['atende']).to be(true)
+
+      agent.update!(enabled: false)
+      expect(described_class.para(agent)['atende']).to be(false)
+    end
+
+    it 'reconhece a chave de IA da conta' do
+      stub_request(:get, 'https://api.openai.com/v1/models').to_return(status: 200, body: '{}')
+      create(:integrations_hook, account: account, app_id: 'crm_kanban_ai', hook_type: :account,
+                                 settings: { 'api_key' => 'chave-de-teste' })
+
+      expect(described_class.para(agent)['chave_propria']).to be(true)
+    end
+
+    it 'mostra a caixa em que atende primeiro, que não recebe ligação quando não é o WhatsApp com ligações' do
+      inbox = create(:inbox, account: account, name: 'Instagram Loja')
+      Autonomia::Agents::AgentInbox.create!(agent: agent, inbox: inbox, account: account, papel: 'porta',
+                                            agent_bot: create(:agent_bot, account: account))
+
+      expect(described_class.para(agent)['canal']).to eq('id' => inbox.id, 'nome' => 'Instagram Loja', 'recebe_ligacao' => false,
+                                                          'whatsapp' => false, 'com_horario' => false)
+    end
+
+    it 'sem caixa com ligações, mostra a do WhatsApp antes das outras' do
+      instagram = create(:inbox, account: account, name: 'Instagram Loja')
+      waha = create(:channel_api, account: account, webhook_url: 'https://waha.example/webhooks/chatwoot/abc',
+                                  additional_attributes: { 'provider' => 'waha', 'session' => 's1' })
+      [instagram, waha.inbox].each do |inbox|
+        Autonomia::Agents::AgentInbox.create!(agent: agent, inbox: inbox, account: account, papel: 'porta',
+                                              agent_bot: create(:agent_bot, account: account))
+      end
+
+      expect(described_class.para(agent)['canal']).to include('id' => waha.inbox.id, 'whatsapp' => true, 'recebe_ligacao' => false)
+    end
+  end
+end

@@ -2,7 +2,8 @@
 // A chave da OpenAI da conta na própria página da integração (#3508), sem modal: o passo a
 // passo da OpenAI fica à vista enquanto a pessoa cria a chave, e o campo fica ao lado (embaixo
 // no celular). Quem chega de uma ligação (?voltar=<conversa>) ou da página Ligações
-// (?voltar=ligacoes) volta para lá depois de salvar, e o resumo começa sozinho no servidor.
+// (?voltar=ligacoes) volta para lá depois de salvar, e o resumo começa sozinho no servidor. Quem
+// chega de outra tela do painel (?voltar=/app/accounts/..., #3530) também volta para ela.
 // Com a chave já salva, o mesmo campo troca a chave (o que mais estava salvo vai junto) e, no
 // celular, vem antes do passo a passo: quem veio trocar já tem a chave. Sem chave, "Já tenho a
 // chave" leva direto ao campo. O sino da chave recusada chega com ?motivo=chave_invalida.
@@ -54,6 +55,13 @@ const faixa = computed(() => {
   if (voltar.value.tipo === 'ligacoes') {
     return t('LIGACAO_NO_PAINEL.CHAVE_DA_IA.VEIO_DAS_LIGACOES');
   }
+  if (voltar.value.tipo === 'caminho') {
+    // A linha "Ligações" do agente manda o nome dele (#3530): a pessoa reconhece de onde veio.
+    const { nome } = route.query;
+    return typeof nome === 'string' && nome
+      ? t('LIGACAO_NO_PAINEL.CHAVE_DA_IA.VEIO_DAS_LIGACOES_DO_AGENTE', { nome })
+      : t('LIGACAO_NO_PAINEL.CHAVE_DA_IA.VEIO_DE_OUTRA_TELA');
+  }
   const nome = conversaPeloNumero.value(voltar.value.conversa)?.meta?.sender
     ?.name;
   return nome
@@ -64,6 +72,9 @@ const faixa = computed(() => {
 const rotuloDoBotao = computed(() => {
   if (voltar.value?.tipo === 'ligacoes') {
     return t('LIGACAO_NO_PAINEL.CHAVE_DA_IA.SALVAR_E_VOLTAR_LIGACOES');
+  }
+  if (voltar.value?.tipo === 'caminho') {
+    return t('LIGACAO_NO_PAINEL.CHAVE_DA_IA.SALVAR_E_VOLTAR_DE_ONDE_VEIO');
   }
   if (voltar.value) return t('LIGACAO_NO_PAINEL.CHAVE_DA_IA.SALVAR_E_VOLTAR');
   return t('LIGACAO_NO_PAINEL.CHAVE_DA_IA.SALVAR');

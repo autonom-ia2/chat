@@ -502,12 +502,9 @@ module Autonomia
         # Defesa em profundidade do §5: confiança BAIXA (escasso/ilegível) reprova mesmo que o modelo tenha recomendado
         # "aceitar" (deriva conhecida do LLM): material que a IA não conseguiu ler de fato não alimenta o Construtor nem a
         # busca. #3532 (decisão do Rodrigo, 09/12/2026: "fraca legível passa com aviso"): o rótulo "fraca" com confiança
-        # média ou alta entra, com o aviso do que falta (`faltou`). Lia e contratados (instrução mantida pela Autonom.ia)
-        # continuam reprovando "fraca" até decisão própria.
+        # média ou alta entra, com o aviso do que falta (`faltou`). Desde o #3579 vale também para a Lia e os contratados.
         def aprova?(parsed)
-          return false unless parsed['recommendation'].to_s == 'aceitar' && parsed['confidence'].to_s != 'baixa'
-
-          parsed['label'].to_s != 'fraca' || !@agent&.instrucao_mantida?
+          parsed['recommendation'].to_s == 'aceitar' && parsed['confidence'].to_s != 'baixa'
         end
 
         # O que o parecer novo diz no metadata: o "faltou" só com os códigos conhecidos e a recomendação do modelo (#3532: o
