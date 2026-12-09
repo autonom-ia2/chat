@@ -95,9 +95,10 @@ const textoDaFalha = falha =>
   SEM_PERMISSAO.includes(falha?.response?.status)
     ? t('AGENTS.COTACAO.PERGUNTAS.ERRO_PERMISSAO', { nome: props.nome })
     : t('AGENTS.COTACAO.PERGUNTAS.ERRO_GRAVAR');
-// #3574: a lista mudou no servidor. A gaveta relê e diz isso; se a releitura falha, o aviso dá o botão de carregar
-// de novo, porque tocar na pergunta voltaria com a mesma recusa.
-const relerPerguntas = async () => {
+// #3574: a lista mudou no servidor. A gaveta relê e diz isso (aviso, em âmbar); se a releitura falha, o aviso dá o
+// botão de carregar de novo e a lista fica só para ler, porque tocar na pergunta voltaria com a mesma recusa. Na
+// segunda falha, o texto diz o que fazer além de tentar de novo; sem permissão, o botão não adiantaria e não aparece.
+const relerPerguntas = async (deNovo = false) => {
   try {
     const {
       data: { payload: agente },
@@ -106,21 +107,26 @@ const relerPerguntas = async () => {
       t,
       agente?.cotacao?.perguntas?.[RAMO_DAS_PERGUNTAS]
     );
-    erro.value = { texto: t('AGENTS.COTACAO.PERGUNTAS.ERRO') };
+    erro.value = { texto: t('AGENTS.COTACAO.PERGUNTAS.ERRO'), aviso: true };
     emit('atualizado', agente);
-  } catch {
-    erro.value = {
-      texto: t('AGENTS.COTACAO.PERGUNTAS.ERRO_RELER'),
-      reler: true,
-    };
+  } catch (falha) {
+    erro.value = SEM_PERMISSAO.includes(falha?.response?.status)
+      ? { texto: textoDaFalha(falha) }
+      : {
+          texto: t(
+            deNovo
+              ? 'AGENTS.COTACAO.PERGUNTAS.ERRO_RELER_DE_NOVO'
+              : 'AGENTS.COTACAO.PERGUNTAS.ERRO_RELER'
+          ),
+          reler: true,
+        };
   }
   useAlert(erro.value.texto);
 };
 const carregarDeNovo = async () => {
   if (salvando.value) return;
   salvando.value = true;
-  erro.value = null;
-  await relerPerguntas();
+  await relerPerguntas(true);
   salvando.value = false;
 };
 const mudarPerguntas = async (lista, aoGravar) => {
@@ -187,9 +193,21 @@ const podeFechar = () =>
         v-if="erro"
         data-erro-perguntas
         role="alert"
-        class="flex flex-col items-start gap-3 p-3 mb-4 text-sm rounded-xl bg-n-ruby-2 text-n-ruby-11"
+        class="flex flex-col items-start gap-3 p-3 mb-4 text-sm rounded-xl"
+        :class="
+          erro.aviso
+            ? 'bg-n-amber-2 text-n-slate-12'
+            : 'bg-n-ruby-2 text-n-ruby-11'
+        "
       >
-        <p class="m-0">{{ erro.texto }}</p>
+        <p class="flex items-start gap-2 m-0">
+          <span
+            v-if="erro.aviso"
+            class="i-lucide-info mt-0.5 size-4 shrink-0 text-n-amber-11"
+            aria-hidden="true"
+          />
+          {{ erro.texto }}
+        </p>
         <AgenteBotao
           v-if="erro.reler"
           data-carregar-perguntas
@@ -203,7 +221,7 @@ const podeFechar = () =>
       <PerguntasEmBlocos
         ref="blocos"
         catalogo
-        pode-mudar
+        :pode-mudar="!erro?.reler"
         :itens="perguntas"
         :nome="nome"
         rotulo-incluir=""

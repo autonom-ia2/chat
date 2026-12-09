@@ -558,6 +558,54 @@ describe('InsuranceAgentTab', () => {
         'ERRO_GRAVAR'
       );
       expect(no('[data-carregar-perguntas]')).toBeNull();
+      // É aviso, não falha: âmbar.
+      expect(no('[data-erro-perguntas]').className).toContain('bg-n-amber-2');
+    });
+
+    const abrirETocar = async () => {
+      wrapper = await montar();
+      await wrapper.get('[data-alterar-perguntas]').trigger('click');
+      await flushPromises();
+      [...document.querySelectorAll('[role="switch"]')]
+        .find(el => el.textContent.includes('ITENS.uso'))
+        .click();
+      await flushPromises();
+    };
+
+    it('quando a releitura falha de novo, diz o que fazer e mantém o botão', async () => {
+      api.getQuoteAgent
+        .mockResolvedValueOnce({ data: { payload: comPerguntas([]) } })
+        .mockRejectedValueOnce(new Error('rede'))
+        .mockRejectedValueOnce(new Error('rede'));
+      api.updateQuoteAgent.mockRejectedValue({
+        response: { status: 422, data: { code: 'perguntas' } },
+      });
+      await abrirETocar();
+      // A lista fica só para ler enquanto a certa não chega: tocar voltaria com a mesma recusa.
+      expect(document.querySelectorAll('[role="switch"]')).toHaveLength(0);
+
+      no('[data-carregar-perguntas]').click();
+      await flushPromises();
+
+      expect(no('[data-erro-perguntas]').textContent).toContain(
+        'ERRO_RELER_DE_NOVO'
+      );
+      expect(no('[data-carregar-perguntas]')).not.toBeNull();
+    });
+
+    it('quando a releitura falha por permissão, não oferece carregar de novo', async () => {
+      api.getQuoteAgent
+        .mockResolvedValueOnce({ data: { payload: comPerguntas([]) } })
+        .mockRejectedValueOnce({ response: { status: 403 } });
+      api.updateQuoteAgent.mockRejectedValue({
+        response: { status: 422, data: { code: 'perguntas' } },
+      });
+      await abrirETocar();
+
+      expect(no('[data-erro-perguntas]').textContent).toContain(
+        'ERRO_PERMISSAO'
+      );
+      expect(no('[data-carregar-perguntas]')).toBeNull();
     });
 
     it('quando a lista mudou e a releitura falha, oferece carregar de novo', async () => {

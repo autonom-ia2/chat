@@ -16,8 +16,8 @@ import { erroDoContratado } from '../../utils/contratado';
 //   do portal, AcessoDaSeguradoraForm);
 // - #3505: `falar`, do bloco "Nome e jeito de falar" da página: o nome do agente, o nome e a apresentação da corretora
 //   e o jeito de atender (com só o "Salvar" `xl bloco`);
-// - #3505: `horario` (o horário da equipe), do bloco "Quando passa para a equipe". Os nomes e a apresentação vão como
-//   estão (o servidor confere os três juntos).
+// - #3505: `horario` (o horário da equipe), do bloco "Quando passa para a equipe". #3574: sem os nomes; o servidor
+//   troca só o horário.
 // `atualizado` pede à página que releia o agente (os blocos da página e o estado do acesso).
 const props = defineProps({
   agente: { type: Object, required: true },
@@ -28,8 +28,6 @@ const props = defineProps({
     validator: v => ['acesso', 'falar', 'horario'].includes(v),
   },
   emConfiguracao: { type: Boolean, default: false },
-  // #3574: a recusa que trouxe a pessoa até aqui ({ campo, texto }), para a gaveta já abrir com o campo marcado.
-  erroInicial: { type: Object, default: null },
 });
 
 const emit = defineEmits(['fechar', 'escolherCanal', 'atualizado']);
@@ -37,7 +35,7 @@ const emit = defineEmits(['fechar', 'escolherCanal', 'atualizado']);
 const { t } = useI18n();
 const formulario = ref(null);
 const salvando = ref(false);
-const erro = ref(props.erroInicial);
+const erro = ref(null);
 
 const dados = computed(() => props.agente.contratado || {});
 const formularioDoAcesso = computed(
@@ -64,13 +62,9 @@ const salvar = async campos => {
   salvando.value = true;
   erro.value = null;
   try {
-    // O servidor confere os três nomes juntos: o que a parte não mostra vai como está guardado.
-    await ContratadosAPI.salvarDados(props.agente.id, {
-      nomeAgente: dados.value.nome_agente,
-      nomeCorretora: inicial.value.nomeCorretora,
-      sobreCorretora: inicial.value.sobreCorretora,
-      ...campos,
-    });
+    // #3574: só vai o que a parte mostra. Sem os nomes (o horário), o servidor troca só o resto e não confere de
+    // novo os nomes guardados: um nome antigo fora da regra de hoje não trava o horário.
+    await ContratadosAPI.salvarDados(props.agente.id, campos);
   } catch (falha) {
     erro.value = erroDoContratado(t, falha);
     salvando.value = false;

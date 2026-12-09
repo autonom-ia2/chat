@@ -119,7 +119,7 @@ const incluir = () => {
         <div
           v-else-if="comMarca"
           data-so-ler
-          class="flex items-center flex-1 min-w-0 gap-3"
+          class="flex flex-col items-start flex-1 min-w-0 gap-1.5 sm:flex-row sm:items-center sm:gap-3"
         >
           <span
             data-texto-do-item
