@@ -48,6 +48,13 @@ RSpec.describe Autonomia::Agents::Material::Motivo do
       expect(described_class.de(fonte(source_type: 'foto', error: 'empty_extraction'))).to eq('arquivo_sem_texto')
     end
 
+    # #3541 — o link que levou a um arquivo: o vazio é julgado pelo arquivo lido, não como "site sem texto".
+    it 'judges an empty file reached through a link by the file it read' do
+      expect(described_class.de(fonte(error: 'empty_extraction: pdf'))).to eq('arquivo_sem_texto')
+      expect(described_class.de(fonte(error: 'empty_extraction: docx'))).to eq('arquivo_vazio')
+      expect(described_class.de(fonte(error: 'empty_extraction: xlsx'))).to eq('arquivo_vazio')
+    end
+
     it 'says the agent keeps the previous version when reading an accepted material again fails' do
       expect(described_class.de(fonte(error: 'fetch_failed: total_timeout_error', review_status: 'accepted'))).to eq('ficou_a_anterior')
     end

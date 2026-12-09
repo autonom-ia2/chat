@@ -58,7 +58,11 @@ const MOTIVOS = {
   arquivo_vazio: m('ARQUIVO_VAZIO', ACAO.ARQUIVO, ACAO.CONTAR, {
     semConversa: true,
   }),
-  grande_demais: m('GRANDE_DEMAIS', ACAO.ARQUIVO),
+  // #3541 — num endereço (página enorme ou o PDF de um link), contar o que importa vem antes de recortar o arquivo.
+  grande_demais: m('GRANDE_DEMAIS', ACAO.ARQUIVO, null, {
+    textoDeSite: true,
+    acoesDeSite: [ACAO.CONTAR, ACAO.ARQUIVO],
+  }),
   arquivo_estragado: m('ARQUIVO_ESTRAGADO', ACAO.ARQUIVO),
   erro_nosso: m('ERRO_NOSSO', ACAO.CONTAR, ACAO.LER, {
     agendavel: true,
@@ -163,6 +167,12 @@ const variante = (fonte, motivo, onde, parte) => {
   return semReler ? `${base}_SEM_RELER` : base;
 };
 
+// `acoesDeSite`: os botões quando o material é um endereço, se forem outros que os do arquivo.
+const acoesDoMotivo = (fonte, motivo) =>
+  motivo.acoesDeSite && fonte.source_type === 'link'
+    ? motivo.acoesDeSite
+    : [motivo.principal, motivo.secundaria];
+
 // O que a linha (ou o balão da conversa) mostra num material que não deu para ler ou não vai ser usado: chaves de i18n
 // do título e do texto, e as ações. null quando o servidor não mandou um motivo conhecido (quem chama mantém o texto
 // de antes).
@@ -186,9 +196,7 @@ export const problemaDaFonte = (
   };
   const agendado = Boolean(motivo.agendavel) && agendadaAinda(fonte, agora);
   // Com a nova leitura marcada, o sistema resolve: sem ação principal, só a conversa para quem tem pressa.
-  const acoes = (
-    agendado ? [ACAO.CONTAR] : [motivo.principal, motivo.secundaria]
-  )
+  const acoes = (agendado ? [ACAO.CONTAR] : acoesDoMotivo(fonte, motivo))
     .map(acao => acao && trocarAcao(acao, onde, motivo))
     .filter((acao, i, lista) => acao && lista.indexOf(acao) === i)
     // "Mandar outra foto" já é mandar um arquivo: os dois botões fariam a mesma coisa.

@@ -24,7 +24,10 @@ module Autonomia
         end
 
         def perform
-          text = Processors::Dispatcher.for(@source).extract
+          processor = Processors::Dispatcher.for(@source)
+          text = processor.extract
+          # #3541 — o formato lido: o do arquivo a que um link levou, ou o da própria fonte.
+          @tipo_lido = processor.tipo_lido
           # B2.1/B2.2 — chunker ADAPTATIVO (janela por tipo/estilo via source_type + assinatura) já
           # devolvendo a metadata determinística por chunk (heading/material_type/keywords/char_span).
           entries = trechos(text)
@@ -32,7 +35,7 @@ module Autonomia
           # do MIN_CHUNK) NÃO pode virar replace_knowledge([],[]) — isso apagaria o conhecimento bom
           # anterior num re-sync ruim/transitório. Levanta ANTES de qualquer delete → o job marca a
           # fonte como `failed` e os KnowledgeEntry antigos ficam INTACTOS.
-          raise EmptyExtraction, 'empty_extraction' if entries.empty?
+          raise EmptyExtraction, vazio if entries.empty?
 
           # B2.3 — UMA classificação de IA por fonte (topics/entities/doc_style), carimbada em TODO
           # chunk. Best-effort: nunca derruba a ingestão (degrada p/ vazio).
@@ -49,6 +52,12 @@ module Autonomia
 
         private
 
+        # #3541 — o link que levou a um arquivo diz qual (empty_extraction: pdf): a tela não fala de "site sem texto" para um
+        # PDF escaneado. O prefixo é o mesmo (Material::Motivo).
+        def vazio
+          @tipo_lido == @source.source_type ? 'empty_extraction' : "empty_extraction: #{@tipo_lido}"
+        end
+
         # #1426 (t4e) — PDF grande em seções (Source#secoes, posto pelo processador): cada seção é cortada à parte e os
         # trechos levam as páginas dela (o `char_span` de cada trecho continua sendo o tamanho dele). Sem seções, o texto
         # inteiro vai ao Chunker, como antes.
@@ -57,10 +66,10 @@ module Autonomia
           return por_secao if por_secao
 
           secoes = @source.respond_to?(:secoes) ? @source.secoes : nil
-          return Chunker.new(text, source_type: @source.source_type).chunks_with_metadata if secoes.blank?
+          return Chunker.new(text, source_type: @tipo_lido).chunks_with_metadata if secoes.blank?
 
           secoes.flat_map do |secao|
-            Chunker.new(secao['texto'], source_type: @source.source_type).chunks_with_metadata
+            Chunker.new(secao['texto'], source_type: @tipo_lido).chunks_with_metadata
                    .map { |entry| entry.merge(paginas: secao['paginas']) }
           end
         end

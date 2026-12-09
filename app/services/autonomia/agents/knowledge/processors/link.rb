@@ -8,15 +8,37 @@ module Autonomia
         # teto de bytes (sem bufferizar a página inteira). Extrai o texto visível com Nokogiri.
         class Link < Base
           MAX_BYTES = 5_000_000 # teto defensivo p/ páginas gigantes (aplicado durante o streaming)
+          # #3541 — o link que leva a um PDF, Word ou planilha tem o teto do envio pela tela, também durante o download.
+          MAX_BYTES_DO_ARQUIVO = Autonomia::Agents::Source::MAX_FILE_BYTES
+          # Um servidor que goteja não prende o worker: com o teto do arquivo, o download inteiro tem prazo.
+          TOTAL_TIMEOUT = 90
           # SafeFetch valida content-type; HTML/texto são os aceitáveis para ingestão de página.
           ALLOWED_TYPE_PREFIXES = %w[text/ application/xhtml].freeze
           ALLOWED_TYPES = %w[application/xhtml+xml application/xml application/json].freeze
+          # O que é página fica com o teto de página (MAX_BYTES), já no download.
+          PAGE_TYPE_PREFIXES = (ALLOWED_TYPE_PREFIXES + ALLOWED_TYPES).freeze
+          # #3541 — o portão do que PODE ser um PDF, Word ou planilha (inclusive o servidor que os manda como binário ou zip).
+          # Quem decide o tipo são os bytes (ArquivoDoLink.tipo); vídeo e imagem continuam recusados antes de baixar.
+          FILE_TYPES = (ArquivoDoLink::TIPOS.keys + %w[application/x-pdf application/zip application/x-zip-compressed
+                                                       application/octet-stream binary/octet-stream]).freeze
           NON_CONTENT = %w[script style noscript template svg iframe nav footer header].freeze
           BLOCK_TAGS = %w[address article aside blockquote dd details div dl dt figcaption figure form h1 h2 h3 h4 h5 h6
                           hr li main ol p pre section summary table title tr ul].freeze
           # Quebra de linha, tab e espaço não separável (U+00A0) do código-fonte valem um espaço comum (fora de <pre>).
           SOURCE_WHITESPACE = "\r\n\t\u00A0".freeze
           HTML_TYPES = %w[text/html application/xhtml+xml].freeze
+
+          # #3541 — `arquivos: false` lê só página, como antes: a ferramenta do Guia (GuiaPagina) lê no meio do atendimento, onde
+          # baixar 25 MB e passar OCR num PDF escaneado não cabem no turno.
+          def initialize(source, arquivos: true)
+            super(source)
+            @arquivos = arquivos
+          end
+
+          # #3541 — o arquivo a que o link levou ('pdf', 'docx', 'xlsx'); a página segue 'link'.
+          def tipo_lido
+            @tipo_do_arquivo || super
+          end
 
           def extract
             # Pré-check barato (esquema/host óbvio); a proteção AUTORITATIVA anti-SSRF é o SafeFetch.
@@ -36,16 +58,32 @@ module Autonomia
 
           private
 
-          # Busca SSRF-safe e com cap de memória. SafeFetch faz o streaming p/ um tempfile e levanta
-          # FileTooLargeError ao passar do MAX_BYTES (nunca carrega a página inteira na memória).
+          # Busca SSRF-safe e com cap de memória. SafeFetch faz o streaming p/ um tempfile e levanta FileTooLargeError ao
+          # passar do teto do tipo anunciado (página MAX_BYTES, o resto MAX_BYTES_DO_ARQUIVO): nunca baixa tudo para medir.
           def fetch_text(url)
             SafeFetch.fetch(
               url,
-              max_bytes: MAX_BYTES,
+              max_bytes: @arquivos ? MAX_BYTES_DO_ARQUIVO : MAX_BYTES,
+              max_bytes_by_content_type: PAGE_TYPE_PREFIXES.index_with { MAX_BYTES },
+              total_timeout: TOTAL_TIMEOUT,
               headers: { 'User-Agent' => 'AutonomiaAgentBot/1.0' },
               allowed_content_type_prefixes: ALLOWED_TYPE_PREFIXES,
-              allowed_content_types: ALLOWED_TYPES
-            ) { |result| page_text(result.tempfile.read, result.content_type) }
+              allowed_content_types: @arquivos ? ALLOWED_TYPES + FILE_TYPES : ALLOWED_TYPES
+            ) { |result| ler(result) }
+          end
+
+          # #3541 — os bytes de um PDF, Word ou planilha vão ao processador do formato, mesmo que o servidor diga "página".
+          # O resto só é lido como página quando o servidor diz que é; binário ou zip que não é documento, como antes.
+          def ler(result)
+            @tipo_do_arquivo = ArquivoDoLink.tipo(result.tempfile) if @arquivos
+            return ArquivoDoLink.ler(@source, @tipo_do_arquivo, result.tempfile.read) if @tipo_do_arquivo
+            raise ExtractionError, "unsupported_type: #{result.content_type}" unless pagina?(result.content_type)
+
+            page_text(result.tempfile.read, result.content_type)
+          end
+
+          def pagina?(content_type)
+            ALLOWED_TYPE_PREFIXES.any? { |prefix| content_type.to_s.start_with?(prefix) } || ALLOWED_TYPES.include?(content_type)
           end
 
           def target_url

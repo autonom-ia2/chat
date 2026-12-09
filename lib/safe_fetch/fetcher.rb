@@ -48,6 +48,7 @@ class SafeFetch::Fetcher
       raise http_error(res, error_excerpt(res)) unless res.is_a?(Net::HTTPSuccess)
 
       validate_content_type!(res['content-type'])
+      @max_bytes = options.body_limit.for(normalized_content_type(res['content-type']))
       validate_announced_size!(res['content-length'])
       bytes_written = write_response_body(res, tempfile, bytes_written)
     end
@@ -139,9 +140,9 @@ class SafeFetch::Fetcher
   # O tamanho anunciado reprova antes do primeiro byte: um `Content-Length` acima do teto não precisa
   # ser lido para ser recusado. O teto medido (abaixo) continua valendo para quem não anuncia.
   def validate_announced_size!(content_length)
-    return if options.truncate_at_max_bytes? || content_length.blank? || content_length.to_i <= options.effective_max_bytes
+    return if options.truncate_at_max_bytes? || content_length.blank? || content_length.to_i <= @max_bytes
 
-    raise SafeFetch::FileTooLargeError, "announced #{content_length.to_i} bytes, limit #{options.effective_max_bytes}"
+    raise SafeFetch::FileTooLargeError, "announced #{content_length.to_i} bytes, limit #{@max_bytes}"
   end
 
   # O socket da resposta é o `Net::BufferedIO` da conexão enquanto o corpo é lido: é onde vive o
@@ -156,7 +157,7 @@ class SafeFetch::Fetcher
     deadline.enforce!(socket)
     response.read_body do |chunk|
       bytes_written += chunk.bytesize
-      truncate!(response, tempfile, chunk, bytes_written) if bytes_written > options.effective_max_bytes
+      truncate!(response, tempfile, chunk, bytes_written) if bytes_written > @max_bytes
 
       tempfile.write(chunk)
       deadline.enforce!(socket)
@@ -168,9 +169,9 @@ class SafeFetch::Fetcher
   # Acima do teto: recusa, ou, com `truncate_at_max_bytes`, grava só o que cabe e encerra a leitura levantando
   # `Truncated` (a resposta fica guardada para o `fetch` montar o resultado).
   def truncate!(response, tempfile, chunk, bytes_written)
-    raise SafeFetch::FileTooLargeError, "exceeded #{options.effective_max_bytes} bytes" unless options.truncate_at_max_bytes?
+    raise SafeFetch::FileTooLargeError, "exceeded #{@max_bytes} bytes" unless options.truncate_at_max_bytes?
 
-    tempfile.write(chunk.byteslice(0, chunk.bytesize - (bytes_written - options.effective_max_bytes)))
+    tempfile.write(chunk.byteslice(0, chunk.bytesize - (bytes_written - @max_bytes)))
     @truncated_response = response
     raise Truncated
   end
