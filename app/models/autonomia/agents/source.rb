@@ -163,8 +163,18 @@ module Autonomia
       # token-guard idêntico ao padrão EmailCampaign#ai_guarded_update: marca processing + novo
       # sync_token; toda escrita posterior (mark_ready!/mark_failed!) só vence se o token ainda for
       # o ativo E o status ainda for processing. Retorna o token p/ o IngestJob/ProcessJob carregarem.
+      # Review final do #3532 — o começo é serializado pela trava da linha, e o parecer anterior sai do banco (relido sob a
+      # trava), nunca do objeto em memória: um início com o objeto velho (carregado ainda `processing`, antes de outra
+      # leitura aceitar) guardaria o `prev_review` antigo, e uma falha desta leitura o restauraria sobre trechos aprovados.
+      # O `lock.find` (e não o `with_lock`) aceita objeto com mudança não gravada, como antes.
       def begin_ingestion!
         token = SecureRandom.hex(16)
+        self.class.transaction { update_columns(self.class.lock.find(id).atributos_da_nova_leitura(token)) }
+        token
+      end
+
+      # Os atributos do começo de uma leitura, a partir do estado gravado (quem chama passa a linha relida sob a trava).
+      def atributos_da_nova_leitura(token)
         # Rebaixa a fonte a NÃO-utilizável até a nova revisão vencer: no re-sync de uma fonte antes
         # 'accepted', o Ingestor recria os KnowledgeEntry (status ready) ANTES do Reviewer rodar, e o
         # Retriever (que exclui needs_review) deixaria o conteúdo re-embebido mas ainda-não-revalidado
@@ -188,13 +198,9 @@ module Autonomia
                           'reviewed_at' => reviewed_at&.iso8601 }
                       end
         prev_review = prev_review.merge('legado' => true) if !processing? && legado_sem_parecer?
-        prev_metadata = base.merge('prev_review' => prev_review)
-        update_columns(status: self.class.statuses[:processing], sync_token: token,
-                       error: nil, sync_status: nil, metadata: prev_metadata,
-                       review_status: 'needs_review', quality_score: nil, confidence: nil,
-                       review_summary: nil, review_label: nil, review_reason: nil, reviewed_at: nil,
-                       updated_at: Time.current)
-        token
+        { status: self.class.statuses[:processing], sync_token: token, error: nil, sync_status: nil,
+          metadata: base.merge('prev_review' => prev_review), review_status: 'needs_review', quality_score: nil, confidence: nil,
+          review_summary: nil, review_label: nil, review_reason: nil, reviewed_at: nil, updated_at: Time.current }
       end
 
       # Re-sync que extraiu VAZIO mas a fonte JÁ tinha conhecimento bom: volta EXATAMENTE ao parecer

@@ -88,6 +88,21 @@ RSpec.describe Autonomia::Agents::Knowledge::ProcessJob do
     expect(source.reload.sync_token).to eq(token_da_pessoa)
   end
 
+  # Revisão final (o sentido inverso): o "Ler de novo" começa com o objeto carregado ainda lendo, depois de a releitura
+  # sozinha aceitar. A falha da leitura da pessoa devolve o parecer aceito, não o velho.
+  it 'keeps the accepted verdict when a reading started with a stale object fails' do
+    token = source.begin_ingestion!
+    velha = Autonomia::Agents::Source.find(source.id) # carregada ainda `processing`
+    source.mark_ready!(token, chunk_count: 2)
+    source.mark_reviewed!(token, review_status: 'accepted', review_summary: 'Tabela de preços', quality_score: 90)
+
+    token_da_pessoa = velha.begin_ingestion!
+    expect(source.reload.metadata.dig('prev_review', 'review_status')).to eq('accepted')
+
+    source.mark_failed!(token_da_pessoa, 'fetch_failed: total_timeout_error')
+    expect(source.reload).to have_attributes(review_status: 'accepted', review_summary: 'Tabela de preços')
+  end
+
   it 'keeps the round through the tries of the last round, so it never schedules another reading' do
     falhar_com('fetch_failed: total_timeout_error')
     token = source.begin_ingestion!
