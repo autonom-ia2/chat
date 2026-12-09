@@ -6,18 +6,27 @@ module Enterprise::Notification
   end
 
   def push_message_title
+    return I18n.t('notifications.notification_title.ia_da_conta') if ia_da_conta?
     return super unless voice_call_missed?
 
     I18n.t('notifications.notification_title.voice_call_missed', inbox_name: primary_actor.inbox.name)
   end
 
   def push_message_body
+    return I18n.t("notifications.ia_da_conta.#{meta.to_h['estado']}", default: '') if ia_da_conta?
     return super unless voice_call_missed?
 
     missed_call_body
   end
 
   private
+
+  # #3508: the account's AI key notice is in-app only (push and e-mail are made for conversations).
+  def process_notification_delivery
+    return super unless ia_da_conta?
+
+    Notification::RemoveDuplicateNotificationJob.perform_later(self)
+  end
 
   def missed_call_body
     contact = conversation.contact

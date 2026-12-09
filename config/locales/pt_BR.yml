@@ -371,6 +371,10 @@ pt_BR:
       guide_alert: 'O Guia tem um aviso urgente para você'
       conversation_audience_ready: 'Seu público pelas conversas terminou'
       voice_call_missed: 'Chamada perdida · %{inbox_name}'
+      ia_da_conta: 'IA da conta'
+    ia_da_conta:
+      chave_invalida: 'A OpenAI recusou a chave. O resumo das ligações está parado até trocar a chave.'
+      sem_credito: 'Acabou o crédito na OpenAI. O resumo das ligações volta sozinho quando houver crédito.'
     attachment: 'Anexo'
     no_content: 'Sem conteúdo'
     conversation_audience:
@@ -543,9 +547,9 @@ pt_BR:
       short_description: 'Automatize seu CRM com o n8n via webhooks assinados e um token de API com escopo.'
       description: 'Conecte seu CRM Kanban ao n8n e a outras ferramentas de automação. Inscreva-se em eventos do ciclo de vida do card como webhooks de saída assinados (HMAC) e permita que sistemas externos criem, movam e fechem cards por meio de um token de API revogável e com escopo.'
     crm_kanban_ai:
-      name: 'CRM Kanban IA'
-      short_description: 'Sugestões e movimentação automática de estágios no funil comercial.'
-      description: 'Configure a chave OpenAI para o CRM Kanban. O GPT-5.4 analisa conversas e sugere ou move cards entre estágios com base nos critérios editáveis de cada etapa.'
+      name: 'IA da conta (chave da OpenAI)'
+      short_description: 'A chave da OpenAI da sua conta, para o resumo das ligações, o funil com IA, os agentes e o Guia da Plataforma.'
+      description: 'A chave da OpenAI da sua conta. Com ela funcionam o resumo das ligações, o funil com IA, os agentes e o Guia da Plataforma.'
     openai:
       name: 'OpenAI'
       short_description: 'Sugestões, resumos e aprimoramento de mensagem e resposta com IA.'
@@ -2372,3 +2376,13 @@ pt_BR:
     insurance:
       errors:
         encryption_unavailable: "O cofre de credenciais (ACTIVE_RECORD_ENCRYPTION) não está configurado nesta instalação; a senha do portal não pode ser guardada."
+  # #3508: o e-mail à equipe da plataforma quando a gravação das ligações tem um problema que só ela resolve.
+  waha_calls:
+    team_alert:
+      where: 'Conta %{account}, caixa %{inbox} (%{inbox_name}).'
+      disco:
+        subject: 'Ligações: o disco das gravações encheu'
+        body: 'O motor das ligações parou de gravar ligações novas porque o disco das gravações chegou ao teto. Libere espaço ou aumente o teto; a gravação volta sozinha.'
+      atrasada:
+        subject: 'Ligações: uma gravação espera há mais de 1 hora'
+        body: 'Uma gravação de ligação está pronta no motor há mais de 1 hora e o painel não conseguiu buscar. Confira o motor e os jobs do painel; o motor continua lembrando de hora em hora.'
