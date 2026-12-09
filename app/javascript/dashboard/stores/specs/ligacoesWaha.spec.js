@@ -1,6 +1,10 @@
 import { setActivePinia, createPinia } from 'pinia';
 import { ESTADOS } from 'dashboard/components-next/call/waha/estados';
-import { destinoDaReconexao, useLigacoesWahaStore } from '../ligacoesWaha';
+import {
+  destinoDaReconexao,
+  estadoAoAbrirOAudio,
+  useLigacoesWahaStore,
+} from '../ligacoesWaha';
 
 const toque = (id, extra = {}) => ({
   id,
@@ -606,6 +610,54 @@ describe('recarregou a página no meio da passagem (#3599)', () => {
       voltaPara: ESTADOS.EM_LIGACAO,
       avisoDeVolta: 'nao_atendeu',
     });
+  });
+
+  it('o colega atende para o falar antes enquanto o áudio de quem passou ainda abre: vai para a conversa a dois', () => {
+    ligacoes.retomar(
+      toque(1, {
+        passagem: {
+          fase: 'conectando',
+          modo: 'falar_antes',
+          colega: 'Bruno Lima',
+          desde: 1700000100,
+        },
+      })
+    );
+
+    ligacoes.passagem({ id: 1, tipo: 'falando', colega: 'Bruno Lima' });
+    // Segue reconectando; o destino é que muda.
+    expect(ligacoes.emCurso).toMatchObject({
+      estado: ESTADOS.RECONECTANDO,
+      voltaPara: ESTADOS.FALANDO_COM_COLEGA,
+    });
+    // O áudio abre: o cartão vai para a conversa a dois, não para o "chamando" que a retomada deu.
+    expect(estadoAoAbrirOAudio(ligacoes.emCurso, ESTADOS.PASSANDO, true)).toBe(
+      ESTADOS.FALANDO_COM_COLEGA
+    );
+  });
+
+  it('o colega fica com a ligação enquanto o áudio de quem passou ainda abre: o cartão não volta para a passagem', () => {
+    ligacoes.retomar(
+      toque(1, {
+        passagem: { fase: 'falando', modo: 'falar_antes', colega: 'Bruno' },
+      })
+    );
+    ligacoes.passagem({ id: 1, tipo: 'passada', colega: 'Bruno' });
+
+    expect(
+      estadoAoAbrirOAudio(
+        ligacoes.ligacoes[0],
+        ESTADOS.FALANDO_COM_COLEGA,
+        true
+      )
+    ).toBeNull();
+    // Fora da reconexão (atender, receber), o destino de quem chamou vale.
+    expect(
+      estadoAoAbrirOAudio(
+        { estado: ESTADOS.ABRINDO_MICROFONE },
+        ESTADOS.EM_LIGACAO
+      )
+    ).toBe(ESTADOS.EM_LIGACAO);
   });
 
   it('sem passagem (ou do lado do colega, que não recebe uma): volta reconectando como antes', () => {

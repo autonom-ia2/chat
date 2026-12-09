@@ -207,8 +207,8 @@ class Api::V1::Accounts::WahaCallsController < Api::V1::Accounts::BaseController
   def render_nao_ligou(erro)
     corpo = { error: erro.motivo }
     corpo.merge!(quem_reconecta) if erro.motivo == 'caixa_desconectada'
-    # Já em ligação: qual, para o cartão levar até ela ("Abrir a ligação").
-    corpo[:outra] = Waha::Ligacoes::Dados.de(erro.ligacao) if erro.ligacao
+    # Já em ligação: qual, para o cartão levar até ela ("Abrir a ligação"), com a passagem que esta pessoa começou.
+    corpo[:outra] = Waha::Ligacoes::Dados.da_retomada(erro.ligacao, Current.user) if erro.ligacao
     render json: corpo, status: :unprocessable_entity
   end
 

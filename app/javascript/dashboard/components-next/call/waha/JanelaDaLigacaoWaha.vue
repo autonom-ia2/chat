@@ -28,6 +28,7 @@ import {
 import {
   EM_CURSO,
   destinoDaReconexao,
+  estadoAoAbrirOAudio,
   useLigacoesWahaStore,
 } from 'dashboard/stores/ligacoesWaha';
 import CartaoDaLigacao from './CartaoDaLigacao.vue';
@@ -295,7 +296,8 @@ const reconectar = async ligacao => {
         await ouvirAudio(
           ligacao,
           data.audio_url,
-          atual?.voltaPara || voltaPara
+          atual?.voltaPara || voltaPara,
+          { reconexao: true }
         );
         return;
       } catch (erro) {
@@ -389,18 +391,28 @@ const aoFecharOAudio = (ligacao, codigo, motivo) => {
   reconectar(ligacao);
 };
 
-ouvirAudio = async (ligacao, url, depois = ESTADOS.EM_LIGACAO) => {
+ouvirAudio = async (
+  ligacao,
+  url,
+  depois = ESTADOS.EM_LIGACAO,
+  { reconexao = false } = {}
+) => {
   await conectar(url, {
     aoTrocarMicrofone: () => mudar(ligacao, { foneTrocado: true }),
     aoFechar: (codigo, motivo) => aoFecharOAudio(ligacao, codigo, motivo),
   });
-  // Na reconexão, a espera ou a passagem que mudou enquanto o áudio abria vale mais que o destino de antes.
-  const atual = ligacoes.ligacoes.find(l => l.id === ligacao.id);
+  const estado = estadoAoAbrirOAudio(
+    ligacoes.ligacoes.find(l => l.id === ligacao.id),
+    depois,
+    reconexao
+  );
+  // O cartão saiu da reconexão enquanto o áudio abria: o áudio que abriu tarde não fica aberto à toa.
+  if (!estado) {
+    if (!ligacoes.emCurso) fecharAudio();
+    return;
+  }
   mudar(ligacao, {
-    estado:
-      atual?.estado === ESTADOS.RECONECTANDO && atual.voltaPara
-        ? atual.voltaPara
-        : depois,
+    estado,
     inicio: ligacao.inicio || Date.now(),
     progresso: 0,
   });

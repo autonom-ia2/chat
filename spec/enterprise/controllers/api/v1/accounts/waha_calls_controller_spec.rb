@@ -201,8 +201,8 @@ RSpec.describe 'WAHA Calls API (#3502)', type: :request do
         expect(response.parsed_body['passagem']).to include('fase' => 'tocando', 'modo' => 'falar_antes',
                                                             'colega' => colega.available_name)
 
-        # O áudio do colega saiu ao recarregar: o motor desfaz a conversa a dois (AvisoDoMotor#lado_saiu), e ele não
-        # tem ligação para retomar.
+        # O colega não tem ligação para retomar: o registro é de quem passou. A conversa a dois se desfaz quando o
+        # áudio dele sai ao recarregar (AvisoDoMotor#lado_saiu, coberto em passagem_spec).
         get "#{base}/ativa", headers: colega.create_new_auth_token, as: :json
         expect(response).to have_http_status(:no_content)
       end
@@ -478,6 +478,17 @@ RSpec.describe 'WAHA Calls API (#3502)', type: :request do
       expect(response.parsed_body).to include('error' => 'em_ligacao')
       expect(response.parsed_body['outra']).to include('id' => outra.id, 'status' => 'in-progress', 'direction' => 'inbound')
       expect(motor).not_to have_received(:ligar)
+    end
+
+    it 'já em ligação no meio de uma passagem que ele começou: a outra volta com ela ("Abrir a ligação", #3599)' do
+      create(:call, account: account, inbox: inbox, conversation: conversation, provider: :waha, provider_call_id: 'C0',
+                    status: 'in_progress', accepted_by_agent: agent, started_at: 1.minute.ago,
+                    meta: { 'passagem' => { 'id' => 'p1', 'de' => agent.id, 'para' => [], 'fase' => 'falando',
+                                            'modo' => 'falar_antes', 'aceito_nome' => 'Bruno', 'desde' => 1_700_000_100 } })
+
+      ligar
+
+      expect(response.parsed_body.dig('outra', 'passagem')).to include('fase' => 'falando', 'colega' => 'Bruno')
     end
 
     it 'já em ligação feita por ele: a outra diz a direção, para voltar como feita (com "Tentar de novo")' do
