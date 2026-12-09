@@ -28,35 +28,43 @@ RSpec.describe Autonomia::Agents::Operate::Responder do
     let(:answerer) { instance_double(Autonomia::Agents::Answerer, answer: nil) }
     let(:responder) { described_class.new(conversation: conversation, agent_inbox: agent_inbox) }
 
-    it 'uses the preceding question for a numeric reply while preserving the full model history' do
+    it 'searches with the question rewritten from the conversation while preserving the full model history' do
       create(:message, account: account, conversation: conversation, message_type: :incoming, content: 'Quero analisar amostras')
       create(:message, account: account, conversation: conversation, message_type: :outgoing, content: 'Qual prazo voce prefere?')
       create(:message, account: account, conversation: conversation, message_type: :incoming, content: '3')
+      allow(Autonomia::Agents::RetrievalQuery).to receive(:reescrever).and_return('analise de amostras com prazo de 3 dias')
       original_history = responder.send(:history)
       expect(Autonomia::Agents::Answerer).to receive(:new).with(
-        hash_including(query: '3', history: original_history, retrieval_query: "3\nQuero analisar amostras\nQual prazo voce prefere?")
+        hash_including(query: '3', history: original_history, retrieval_query: ['3', 'analise de amostras com prazo de 3 dias'])
       ).and_return(answerer)
 
       responder.send(:answer)
 
+      expect(Autonomia::Agents::RetrievalQuery).to have_received(:reescrever) do |conversa:, mensagem:, **|
+        expect(conversa.pluck(:content)).to eq(['Quero analisar amostras', 'Qual prazo voce prefere?'])
+        expect(mensagem).to eq('3')
+      end
       expect(original_history.last).to eq(role: 'user', content: '3')
     end
 
     # #3211: with conversa_espera_a_fala (on by default) the query is the whole burst; this example checks the last message.
-    it 'excludes all current incoming messages from the search history for a negative reply' do
+    it 'excludes all current incoming messages from the search conversation' do
       desligar_paridade!(agent, 'conversa_espera_a_fala')
       create(:message, account: account, conversation: conversation, message_type: :incoming, content: 'Como configuro o plano Equipe?')
       create(:message, account: account, conversation: conversation, message_type: :outgoing, content: 'Voce sabe importar seus usuarios?')
       create(:message, account: account, conversation: conversation, message_type: :incoming, content: 'Ainda nao configurei')
       create(:message, account: account, conversation: conversation, message_type: :incoming, content: 'não')
+      allow(Autonomia::Agents::RetrievalQuery).to receive(:reescrever).and_return('importar usuarios no plano Equipe')
       original_history = responder.send(:history)
-      expected_query = "não\nComo configuro o plano Equipe?\nVoce sabe importar seus usuarios?"
       expect(Autonomia::Agents::Answerer).to receive(:new).with(
-        hash_including(query: 'não', history: original_history, retrieval_query: expected_query)
+        hash_including(query: 'não', history: original_history, retrieval_query: ['não', 'importar usuarios no plano Equipe'])
       ).and_return(answerer)
 
       responder.send(:answer)
 
+      expect(Autonomia::Agents::RetrievalQuery).to have_received(:reescrever) do |conversa:, **|
+        expect(conversa.pluck(:content)).to eq(['Como configuro o plano Equipe?', 'Voce sabe importar seus usuarios?'])
+      end
       expect(original_history.last(2).pluck(:content)).to eq(['Ainda nao configurei', 'não'])
     end
 
@@ -64,13 +72,15 @@ RSpec.describe Autonomia::Agents::Operate::Responder do
       create(:message, account: account, conversation: conversation, message_type: :incoming, content: '3')
       original_history = responder.send(:history)
       expect(Autonomia::Agents::Answerer).to receive(:new).with(
-        hash_including(query: '3', history: original_history, retrieval_query: '3')
+        hash_including(query: '3', history: original_history, retrieval_query: ['3'])
       ).and_return(answerer)
 
       responder.send(:answer)
+
+      expect(Autonomia::Agents::RetrievalQuery).not_to have_received(:reescrever)
     end
 
-    it 'keeps a team message mapped as user instead of reusing an older assistant question' do
+    it 'keeps a team message mapped as user in the search conversation' do
       Autonomia::Agents::Fase2.ligar!(account)
       teammate = create(:user, account: account, role: :agent)
       create(:message, account: account, conversation: conversation, message_type: :incoming, content: 'Quero analisar amostras')
@@ -81,11 +91,16 @@ RSpec.describe Autonomia::Agents::Operate::Responder do
       create(:message, account: account, conversation: conversation, message_type: :incoming, content: '3')
       original_history = responder.send(:history)
       expect(Autonomia::Agents::Answerer).to receive(:new).with(
-        hash_including(query: '3', history: original_history, retrieval_query: '3')
+        hash_including(query: '3', history: original_history, retrieval_query: ['3'])
       ).and_return(answerer)
 
       responder.send(:answer)
 
+      expect(Autonomia::Agents::RetrievalQuery).to have_received(:reescrever) do |conversa:, **|
+        # A mensagem da equipe vai com a moldura (MolduraDaEquipe), como no histórico do modelo.
+        expect(conversa.last[:role]).to eq('user')
+        expect(conversa.last[:content]).to include('da equipe, escreveu ao cliente').and end_with('Estou conferindo uma nova solicitacao.')
+      end
       expect(original_history[-2][:role]).to eq('user')
     end
   end
