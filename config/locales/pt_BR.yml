@@ -2274,6 +2274,24 @@ pt_BR:
     teste:
       foto_animada: "Mande uma foto parada. Foto animada não dá para ler."
       foto_muitas: "Mande até %{max} fotos por pergunta."
+    # #3606 — a ligação da agente de IA terminou mal: a mensagem fixa ao cliente (sem IA, nunca diz que é IA nem fala
+    # de gravação) e a nota privada à equipe.
+    voz:
+      fim_ruim:
+        cliente:
+          caiu: 'Oi! Nossa ligação caiu. Pode escrever aqui o que você precisa, que a gente continua por aqui.'
+          sem_som: 'Oi! Na ligação, sua voz não chegou até aqui. Pode escrever aqui o que você precisa, que a gente continua por aqui.'
+          sem_audio: 'Oi! Tentamos atender sua ligação, mas a linha falhou. Pode escrever aqui o que você precisa, que a gente continua por aqui.'
+        nota:
+          sem_credito: 'A ligação com %{agente} caiu: acabou o crédito da chave de IA da conta. Enquanto não houver crédito, a IA não atende ligações nem mensagens. Responda este cliente por aqui e ponha crédito na conta da OpenAI.'
+          ia_caiu: 'A ligação com %{agente} caiu: a conexão com a IA caiu no meio da conversa.'
+          motor_sumiu: 'A ligação com %{agente} caiu: a conexão com o WhatsApp caiu no meio da conversa.'
+          sem_som: 'A ligação com %{agente} terminou sem som: a voz do cliente não chegou.'
+          sem_audio: '%{agente} atendeu a ligação, mas o áudio não abriu e o cliente não foi ouvido.'
+          ponte_parou: 'A ligação com %{agente} caiu: o serviço de voz parou no meio da conversa.'
+        retorno:
+          escrito: 'O cliente recebeu uma mensagem para seguir por escrito nesta conversa.'
+          sem_retorno: 'Não deu para escrever ao cliente agora: ligue de volta ou responda assim que ele escrever.'
     # #3211 — o agente pronto contratado do catálogo.
     contratados:
       acesso_pendente: "Este agente só atende depois que o login da seguradora for conferido. Cadastre o login da seguradora na página do agente e espere a conferência."

@@ -24,6 +24,10 @@ describe Waha::Ligacoes::Ia::EventosDaRealtime do
       def enviar_ia(mensagem)
         @enviadas << mensagem
       end
+
+      def terminar(motivo)
+        @fim = motivo if @fim.nil?
+      end
     end.new
   end
 
@@ -97,5 +101,42 @@ describe Waha::Ligacoes::Ia::EventosDaRealtime do
     ponte.send(:tratar, { 'type' => 'response.done', 'response' => { 'status' => 'cancelled' } })
 
     expect(ponte.estado(:@encerrar)).to be(false)
+  end
+
+  # #3606 V1/P3 — o crédito acaba no meio da ligação: a OpenAI manda `error` (ou falha a resposta) e a agente ficaria
+  # muda. A ligação termina como "sem crédito", e o fim ruim leva o cliente para o WhatsApp e avisa a equipe.
+  it 'o erro de crédito da OpenAI termina a ligação como sem crédito' do
+    ponte.send(:tratar, { 'type' => 'error', 'error' => { 'type' => 'insufficient_quota', 'code' => 'insufficient_quota' } })
+
+    expect(ponte.estado(:@fim)).to eq(:sem_credito)
+  end
+
+  it 'a resposta que falha por crédito também termina como sem crédito' do
+    falhou = { 'status' => 'failed', 'status_details' => { 'error' => { 'code' => 'insufficient_quota' } } }
+
+    ponte.send(:tratar, { 'type' => 'response.done', 'response' => falhou })
+
+    expect(ponte.estado(:@fim)).to eq(:sem_credito)
+  end
+
+  it 'um erro comum da Realtime (um truncate fora de hora) vai ao log e a conversa segue' do
+    allow(Rails.logger).to receive(:warn)
+
+    ponte.send(:tratar, { 'type' => 'error', 'error' => { 'type' => 'invalid_request_error', 'code' => 'item_truncate_invalid' } })
+
+    expect(ponte.estado(:@fim)).to be_nil
+    expect(Rails.logger).to have_received(:warn).with(include('item_truncate_invalid'))
+  end
+
+  # #3606 V6 — "sem som" é a ligação em que nada do cliente foi transcrito: a ponte guarda se ele falou.
+  it 'a fala do cliente transcrita marca que ele falou; a transcrição vazia (ruído) não marca' do
+    allow(ponte).to receive(:fala)
+    allow(ponte).to receive(:custo)
+
+    ponte.send(:tratar, { 'type' => 'conversation.item.input_audio_transcription.completed', 'transcript' => '  ' })
+    expect(ponte.estado(:@cliente_falou)).to be_falsey
+
+    ponte.send(:tratar, { 'type' => 'conversation.item.input_audio_transcription.completed', 'transcript' => 'Alô?' })
+    expect(ponte.estado(:@cliente_falou)).to be(true)
   end
 end

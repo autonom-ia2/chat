@@ -1,6 +1,7 @@
 # Fecha a ligação da caixa WAHA que ficou tocando no painel (#3502). O motor desiste do toque em 3 min e avisa o fim;
 # se esse aviso se perdeu, nada mais tiraria o "tocando" do registro, e o atendente seguiria contado como ocupado.
-# Roda a cada minuto (config/schedule.yml). O Voice::RingingTimeoutJob do upstream não serve aqui: ele trata só
+# Roda a cada minuto (config/schedule.yml). Na mesma volta, encerra a ligação da agente de IA que ficou sem a ponte de
+# voz (#3606 V8, Ia::SemPonte). O Voice::RingingTimeoutJob do upstream não serve aqui: ele trata só
 # Meta e Twilio, e o cron dele está fora deste fork.
 # A ligação feita pelo atendente (#3509) que ficou "chamando" pergunta antes ao motor: o cliente pode ter atendido e o
 # aviso se perdido, e essa não pode virar "não atendeu". O motor diz como está (em curso, encerrada) e o registro segue
@@ -18,6 +19,7 @@ class Waha::Ligacoes::FimDoToqueJob < ApplicationJob
     Call.waha.where(status: 'ringing').where('calls.created_at < ?', LIMITE.ago).find_each do |call|
       call.outgoing? ? conferir_a_feita(call) : fechar(call)
     end
+    Waha::Ligacoes::Ia::SemPonte.varrer
   end
 
   private
