@@ -39,7 +39,7 @@ class Instagram::CallbacksController < ApplicationController
     inbox, already_exists = find_or_create_inbox
 
     return redirect_to app_onboarding_inbox_setup_url(account_id: account_id) if return_to == 'onboarding'
-    return redirect_to meta_ads_return_path if return_to == 'meta_ads'
+    return redirect_to meta_ads_return_path(inbox) if return_to == 'meta_ads'
 
     if already_exists
       redirect_to app_instagram_inbox_settings_url(account_id: account_id, inbox_id: inbox.id)
@@ -98,6 +98,9 @@ class Instagram::CallbacksController < ApplicationController
   # This ensures consistent error handling across different error scenarios
   # Frontend will handle the error page based on the error_type
   def redirect_to_error_page(error_info)
+    volta = @oauth_payload && volta_da_reautorizacao.caminho_da_falha
+    return redirect_to volta if volta
+
     redirect_to app_new_instagram_inbox_url(
       account_id: account_id,
       error_type: error_info['error_type'],
@@ -155,8 +158,10 @@ class Instagram::CallbacksController < ApplicationController
 
   def update_channel(channel_instagram, user_details)
     expires_at = Time.current + @long_lived_token_response['expires_in'].seconds
+    pela_pagina = channel_instagram.facebook_login?
 
     # Entrar pelo login do Instagram numa caixa trocada para o login do Facebook (#2406) a devolve ao login do Instagram.
+    # Pela Página, só a Página estava inscrita: o Direct passa a chegar pela inscrição do próprio Instagram (#3492).
     channel_instagram.update!(
       login: 'instagram',
       page_id: nil,
@@ -165,6 +170,7 @@ class Instagram::CallbacksController < ApplicationController
       provider_name: user_details['username'],
       app_scoped_user_id: user_details['id'].to_s
     )
+    channel_instagram.subscribe if pela_pagina
 
     channel_instagram
   end
@@ -196,18 +202,16 @@ class Instagram::CallbacksController < ApplicationController
     @oauth_payload&.fetch('sub')
   end
 
-  # Reautorização que saiu de Anúncios da Meta (#2199/#2196) ou de Seus posts (#2304): volta para a tela e a aba do
-  # purpose, da lista fixa, e ao anúncio quando houver (`ad_id`, só dígitos, conferido no state por
-  # Instagram::Testers::OauthBinding).
-  def meta_ads_return_path
-    purpose = REAUTH_PURPOSES[@oauth_payload['purpose']].to_h
-    query = purpose[:return_query]
-    query = [query, "anuncio=#{@oauth_payload['ad_id']}"].compact.join('&') if @oauth_payload['ad_id']
-    ["/app/accounts/#{account_id}/#{purpose.fetch(:return_path, 'campaigns/meta-ads')}", query].compact.join('?')
-  end
-
   def return_to
     @oauth_payload['return_to']
+  end
+
+  def volta_da_reautorizacao
+    Instagram::VoltaDaReautorizacao.new(@oauth_payload)
+  end
+
+  def meta_ads_return_path(inbox)
+    volta_da_reautorizacao.caminho(canal_id: inbox.channel_id)
   end
 
   def oauth_code

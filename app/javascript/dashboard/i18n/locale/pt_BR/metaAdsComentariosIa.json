@@ -39,7 +39,8 @@
         "needs_permission": "Falta uma permissão da Meta para eu ler os comentários.",
         "not_connected": "A conta de anúncios da Meta não está conectada.",
         "ad_not_found": "Não achei este anúncio na sua conta de anúncios.",
-        "meta_unavailable": "A Meta não respondeu agora."
+        "meta_unavailable": "A Meta não respondeu agora.",
+        "needs_login_instagram": "O Instagram precisa ser conectado de novo para eu ler os comentários."
       },
       "PARTIAL": {
         "instagram": "Só consegui ler os comentários do Facebook. Os do Instagram ficaram de fora.",
@@ -50,6 +51,35 @@
       "OFF_READONLY": {
         "TITLE": "Eu ainda não cuido dos comentários deste post.",
         "TEXT": "Quem cuida dos posts da conta pode ligar."
+      },
+      "CONNECT": "Conectar o Instagram",
+      "RECONNECT_ERROR_RETRY": "O Instagram não respondeu agora. Toque em “{botao}” de novo em um minuto.",
+      "RECONNECTED": "Pronto, o Instagram está conectado de novo. Se você ia chamar alguém no privado, toque em “Chamar no privado” no comentário.",
+      "RECONNECT_FAILED": "O Instagram não foi conectado. Toque em “Conectar o Instagram” e entre com o Instagram da sua empresa.",
+      "RECONNECT_FAILED_AS": "O Instagram não foi conectado. Toque em “Conectar o Instagram” e entre com o {'@'}{perfil}. Se o Instagram abrir em outro perfil, saia dele e entre no {'@'}{perfil}.",
+      "ASK_RECONNECT_AD": "Peça a quem cuida da conta para abrir este anúncio em Campanhas › Anúncios, tocar em “Cuidar dos comentários” e depois em “{botao}”.",
+      "ASK_RECONNECT_POST": "Peça a quem cuida da conta para abrir este post em Seus posts, tocar em “Cuidar dos comentários” e depois em “{botao}”.",
+      "RECONNECT_ERROR_SUPORTE": "Não consegui abrir o login do Instagram, e tentar de novo não resolve. Fale com o suporte e diga que o botão “{botao}” não abriu.",
+      "CADASTRO": {
+        "TEXTO": "O serviço de comentários do Instagram está em teste. Para conectar o {'@'}{perfil}, escreva para {email} e peça o cadastro.",
+        "TEXTO_SEM_PERFIL": "O serviço de comentários do Instagram está em teste. Para conectar o seu Instagram, escreva para {email} e peça o cadastro.",
+        "SEM_EMAIL": "O serviço de comentários do Instagram está em teste. Para conectar o seu Instagram, fale com o nosso suporte e peça o cadastro.",
+        "BOTAO": "Pedir o cadastro",
+        "SUPORTE": "Falar com o suporte",
+        "COPIAR": "Copiar o e-mail",
+        "COPIADO": "Copiado",
+        "NAO_COPIOU": "Não consegui copiar. Selecione o e-mail e copie.",
+        "EMAIL": {
+          "ASSUNTO": "Cadastro nos comentários do Instagram: {perfil} (conta {conta})",
+          "INTRO": "Olá! Quero usar o serviço de comentários do Instagram. Podem cadastrar o meu Instagram?",
+          "CONTA": "Conta: {nome} (ID {id})",
+          "PERFIL": "Instagram: {perfil}",
+          "QUEM": "Quem pede: {nome}",
+          "CAIXA": "a caixa {id}"
+        },
+        "ENTROU_MAS": "Você entrou no Instagram, mas os comentários dele ainda não foram liberados.",
+        "JA_CADASTRADO": "Já recebeu a resposta de que o cadastro foi feito?",
+        "SE_NAO_CONECTAR": "Entrou com o Instagram certo e mesmo assim não conectou?"
       }
     },
     "OLD_DIALOG": {
@@ -175,7 +205,14 @@
           "LOGIN": "A mensagem para {nome} não foi: o {rede} desconectou. Toque em “Conectar o {rede}”. | As mensagens para {count} pessoas não foram: o {rede} desconectou. Toque em “Conectar o {rede}”.",
           "PERMISSION": "A mensagem para {nome} não foi: o {rede} pediu sua autorização de novo. Toque em “Conectar o {rede}” e aceite tudo. | As mensagens para {count} pessoas não foram: o {rede} pediu sua autorização de novo. Toque em “Conectar o {rede}” e aceite tudo.",
           "AFTER": "Depois, volte aqui e toque em “Chamar no privado”.",
-          "BUTTON": "Conectar o {rede}"
+          "BUTTON": "Conectar o {rede}",
+          "ENTRE_COM": "Toque em “{botao}” e entre com o Instagram da sua empresa, o {'@'}{perfil}. Se ele pedir autorização, aceite tudo.",
+          "VOLTA_SOZINHA": "Depois do login, esta tela abre de novo sozinha.",
+          "VOLTA_AQUI": "Depois, volte aqui.",
+          "DEPOIS_PRIVADO": "Aí toque em “Chamar no privado”.",
+          "LOGIN_CURTO": "A mensagem para {nome} não foi: o Instagram desconectou. | As mensagens para {count} pessoas não foram: o Instagram desconectou.",
+          "ENTRE_SEM_PERFIL": "Toque em “{botao}” e entre com o Instagram da sua empresa. Se ele pedir autorização, aceite tudo.",
+          "PERMISSION_CURTO": "A mensagem para {nome} não foi enviada. | As mensagens para {count} pessoas não foram enviadas."
         },
         "TOAST": "Pronto. {nome} recebeu no privado."
       }

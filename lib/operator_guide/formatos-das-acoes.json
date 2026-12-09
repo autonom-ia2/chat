@@ -20254,6 +20254,10 @@
         "tipo": "id",
         "tipo_pela_leitura": "nome"
       },
+      "post_id": {
+        "tipo": "id",
+        "tipo_pela_leitura": "nome"
+      },
       "purpose": {},
       "return_to": {},
       "tester_authorization_attestation": {},
@@ -20268,17 +20272,18 @@
     "origem": [
       "app/controllers/api/v1/accounts/instagram/authorizations_controller.rb:10",
       "app/controllers/api/v1/accounts/instagram/authorizations_controller.rb:55",
-      "app/controllers/api/v1/accounts/instagram/authorizations_controller.rb:97",
+      "app/controllers/api/v1/accounts/instagram/authorizations_controller.rb:111",
       "app/controllers/api/v1/accounts/instagram/authorizations_controller.rb:16",
       "app/controllers/api/v1/accounts/instagram/authorizations_controller.rb:15",
       "app/controllers/api/v1/accounts/instagram/authorizations_controller.rb:14",
-      "app/controllers/api/v1/accounts/instagram/authorizations_controller.rb:90",
-      "app/controllers/api/v1/accounts/instagram/authorizations_controller.rb:88",
+      "app/controllers/api/v1/accounts/instagram/authorizations_controller.rb:104",
+      "app/controllers/api/v1/accounts/instagram/authorizations_controller.rb:102",
+      "app/controllers/api/v1/accounts/instagram/authorizations_controller.rb:72",
       "app/controllers/api/v1/accounts/instagram/authorizations_controller.rb:63",
       "app/controllers/api/v1/accounts/instagram/authorizations_controller.rb:57",
-      "app/controllers/api/v1/accounts/instagram/authorizations_controller.rb:72",
-      "app/controllers/api/v1/accounts/instagram/authorizations_controller.rb:84",
-      "app/controllers/api/v1/accounts/instagram/authorizations_controller.rb:71",
+      "app/controllers/api/v1/accounts/instagram/authorizations_controller.rb:86",
+      "app/controllers/api/v1/accounts/instagram/authorizations_controller.rb:98",
+      "app/controllers/api/v1/accounts/instagram/authorizations_controller.rb:85",
       "app/controllers/api/v1/accounts/instagram/authorizations_controller.rb:53",
       "app/controllers/api/v1/accounts/instagram/authorizations_controller.rb:44"
     ],

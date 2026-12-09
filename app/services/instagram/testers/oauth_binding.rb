@@ -92,10 +92,15 @@ class Instagram::Testers::OauthBinding
 
   def self.valid_reauthorization?(payload)
     # Sem caixa é conexão nova; a volta para Anúncios da Meta só existe reautorizando uma caixa (#2199/#2196).
-    return payload['return_to'] != 'meta_ads' && !payload.key?('ad_id') unless payload.key?('inbox_id')
+    return payload['return_to'] != 'meta_ads' && !payload.key?('ad_id') && !payload.key?('post_id') unless payload.key?('inbox_id')
 
     valid_inbox_target?(payload) && reauthorization_return_to?(payload['return_to']) &&
-      !payload.key?('tester_selection') && valid_ad_id?(payload)
+      !payload.key?('tester_selection') && valid_return_ids?(payload)
+  end
+
+  # Os ids da volta (#2196 e #3492): o anúncio e o post.
+  def self.valid_return_ids?(payload)
+    valid_ad_id?(payload) && valid_post_id?(payload)
   end
 
   def self.valid_inbox_target?(payload)
@@ -105,13 +110,26 @@ class Instagram::Testers::OauthBinding
   # O anúncio de volta (#2196) só existe na volta a Anúncios da Meta, num purpose que volta a um anúncio (`ad: true`), e
   # só de dígitos (entra no endereço de volta).
   def self.valid_ad_id?(payload)
-    return true unless payload.key?('ad_id')
+    return !volta_com?(payload, :ad_id) unless payload.key?('ad_id')
 
     payload['return_to'] == 'meta_ads' && Instagram::IntegrationHelper::REAUTH_PURPOSES.dig(payload['purpose'], :ad) == true &&
       ad_id?(payload['ad_id'])
   end
 
-  # Id de anúncio: 1 a 32 dígitos.
+  # O post de volta (#3492): o mesmo, num purpose que volta a um post (`post: true`).
+  def self.valid_post_id?(payload)
+    return !volta_com?(payload, :post_id) unless payload.key?('post_id')
+
+    payload['return_to'] == 'meta_ads' && Instagram::IntegrationHelper::REAUTH_PURPOSES.dig(payload['purpose'], :post) == true &&
+      ad_id?(payload['post_id'])
+  end
+
+  # O caminho de volta do purpose leva este id (#3492): sem ele, o endereço sairia quebrado.
+  def self.volta_com?(payload, id)
+    Instagram::IntegrationHelper::REAUTH_PURPOSES.dig(payload['purpose'], :return_path).to_s.include?("%<#{id}>")
+  end
+
+  # Id de anúncio (e de post, #3492): 1 a 32 dígitos.
   def self.ad_id?(value)
     value.is_a?(String) && value.length.between?(1, 32) && value.each_char.all? { |char| char.between?('0', '9') }
   end
@@ -128,5 +146,6 @@ class Instagram::Testers::OauthBinding
   end
 
   private_class_method :authorize_connection!, :valid_context?, :validate_selection!, :valid_reauthorization?,
-                       :valid_inbox_target?, :reauthorization_return_to?, :valid_ad_id?, :valid_timing?
+                       :valid_inbox_target?, :reauthorization_return_to?, :valid_return_ids?, :valid_ad_id?, :valid_post_id?,
+                       :volta_com?, :valid_timing?
 end

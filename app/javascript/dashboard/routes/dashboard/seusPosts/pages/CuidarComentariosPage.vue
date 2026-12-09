@@ -64,6 +64,13 @@ const caixa = computed(() =>
     : ''
 );
 
+// #3492: a caixa do Instagram do perfil, para "Conectar o Instagram" reconectar a mesma e voltar para este post.
+const caixaDoInstagram = computed(() =>
+  dados.value?.perfil?.network === 'instagram'
+    ? dados.value.perfil.inbox_id || null
+    : null
+);
+
 const { isCloudFeatureEnabled } = useAccount();
 const comPostPorDentro = computed(() =>
   isCloudFeatureEnabled(FEATURE_FLAGS.SEUS_POSTS_COMENTARIOS)
@@ -153,6 +160,7 @@ const responder = () => router.push(paraOPost());
         :back-label="deAgentes || !comPostPorDentro ? voltarLabel : ''"
         :can-manage="Boolean(dados.can_manage)"
         :inbox-path="caixa"
+        :instagram-inbox-id="caixaDoInstagram"
         :can-reply="comPostPorDentro"
         @back="voltar"
         @reply="responder"

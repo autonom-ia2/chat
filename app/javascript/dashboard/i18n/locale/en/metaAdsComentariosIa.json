@@ -39,7 +39,8 @@
         "needs_permission": "Meta is missing a permission for me to read the comments.",
         "not_connected": "The Meta ad account isn't connected.",
         "ad_not_found": "I couldn't find this ad in your ad account.",
-        "meta_unavailable": "Meta didn't answer right now."
+        "meta_unavailable": "Meta didn't answer right now.",
+        "needs_login_instagram": "Instagram needs to be connected again for me to read the comments."
       },
       "PARTIAL": {
         "instagram": "I could only read the Facebook comments. The Instagram ones are missing.",
@@ -50,6 +51,35 @@
       "OFF_READONLY": {
         "TITLE": "I'm not taking care of this post's comments yet.",
         "TEXT": "Someone who manages the account's posts can turn it on."
+      },
+      "CONNECT": "Connect Instagram",
+      "RECONNECT_ERROR_RETRY": "Instagram didn’t answer right now. Tap “{botao}” again in a minute.",
+      "RECONNECTED": "Done, Instagram is connected again. If you were going to message someone in private, tap “Message in private” on the comment.",
+      "RECONNECT_FAILED": "Instagram wasn’t connected. Tap “Connect Instagram” and sign in with your business Instagram.",
+      "RECONNECT_FAILED_AS": "Instagram was not connected. Tap “Connect Instagram” and sign in with {'@'}{perfil}. If Instagram opens on another profile, sign out of it and sign in to {'@'}{perfil}.",
+      "ASK_RECONNECT_AD": "Ask whoever manages the account to open this ad in Campaigns › Ads, tap “Take care of comments” and then “{botao}”.",
+      "ASK_RECONNECT_POST": "Ask whoever manages the account to open this post in Your posts, tap “Take care of comments” and then “{botao}”.",
+      "RECONNECT_ERROR_SUPORTE": "I couldn't open the Instagram login, and trying again won't fix it. Contact support and say the “{botao}” button didn't open.",
+      "CADASTRO": {
+        "TEXTO": "The Instagram comments service is in testing. To connect {'@'}{perfil}, write to {email} and ask to be added.",
+        "TEXTO_SEM_PERFIL": "The Instagram comments service is in testing. To connect your Instagram, write to {email} and ask to be added.",
+        "SEM_EMAIL": "The Instagram comments service is in testing. To connect your Instagram, contact our support and ask to be added.",
+        "BOTAO": "Ask to be added",
+        "SUPORTE": "Contact support",
+        "COPIAR": "Copy the email",
+        "COPIADO": "Copied",
+        "NAO_COPIOU": "I couldn't copy it. Select the email and copy it.",
+        "EMAIL": {
+          "ASSUNTO": "Instagram comments sign-up: {perfil} (account {conta})",
+          "INTRO": "Hi! I want to use the Instagram comments service. Can you add my Instagram?",
+          "CONTA": "Account: {nome} (ID {id})",
+          "PERFIL": "Instagram: {perfil}",
+          "QUEM": "Requested by: {nome}",
+          "CAIXA": "inbox {id}"
+        },
+        "ENTROU_MAS": "You signed in to Instagram, but its comments haven't been enabled yet.",
+        "JA_CADASTRADO": "Got the reply that you were added?",
+        "SE_NAO_CONECTAR": "Signed in with the right Instagram and it still didn't connect?"
       }
     },
     "OLD_DIALOG": {
@@ -175,7 +205,14 @@
           "LOGIN": "The message to {nome} didn’t go: {rede} disconnected. Tap “Connect {rede}”. | The messages to {count} people didn’t go: {rede} disconnected. Tap “Connect {rede}”.",
           "PERMISSION": "The message to {nome} didn’t go: {rede} asked for your permission again. Tap “Connect {rede}” and accept everything. | The messages to {count} people didn’t go: {rede} asked for your permission again. Tap “Connect {rede}” and accept everything.",
           "AFTER": "Then come back here and tap “Message in private”.",
-          "BUTTON": "Connect {rede}"
+          "BUTTON": "Connect {rede}",
+          "ENTRE_COM": "Tap “{botao}” and sign in with your business Instagram, {'@'}{perfil}. If it asks for permission, accept everything.",
+          "VOLTA_SOZINHA": "After you sign in, this screen opens again on its own.",
+          "VOLTA_AQUI": "Then come back here.",
+          "DEPOIS_PRIVADO": "Then tap “Message in private”.",
+          "LOGIN_CURTO": "The message to {nome} was not sent: Instagram disconnected. | The messages to {count} people were not sent: Instagram disconnected.",
+          "ENTRE_SEM_PERFIL": "Tap “{botao}” and sign in with your business Instagram. If it asks for permission, accept everything.",
+          "PERMISSION_CURTO": "The message to {nome} wasn't sent. | The messages to {count} people weren't sent."
         },
         "TOAST": "Done. {nome} got the private message."
       }
