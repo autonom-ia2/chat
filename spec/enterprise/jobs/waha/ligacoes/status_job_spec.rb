@@ -92,6 +92,14 @@ describe Waha::Ligacoes::StatusJob do
     expect(Call.waha.where(provider_call_id: 'C1').count).to eq(1)
   end
 
+  it 'a linha que chega depois do fim da ligação não faz tocar no painel' do
+    described_class.perform_now('s1', evento)
+    described_class.perform_now('s1', evento.merge('status' => 'no_answer', 'reason' => 'caller_cancelled'))
+    linha
+
+    expect { perform_enqueued_jobs(only: described_class) }.not_to change(Call, :count)
+  end
+
   it 'o desfecho escondido da ligação não dispara o toque guardado' do
     described_class.perform_now('s1', evento)
 
