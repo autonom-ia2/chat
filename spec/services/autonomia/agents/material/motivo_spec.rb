@@ -38,6 +38,10 @@ RSpec.describe Autonomia::Agents::Material::Motivo do
         expect(described_class.de(fonte(source_type: 'pdf', error: erro))).to eq(motivo)
       end
     end
+
+    it 'says the agent keeps the previous version when reading an accepted material again fails' do
+      expect(described_class.de(fonte(error: 'fetch_failed: total_timeout_error', review_status: 'accepted'))).to eq('ficou_a_anterior')
+    end
   end
 
   describe 'a material that was read' do

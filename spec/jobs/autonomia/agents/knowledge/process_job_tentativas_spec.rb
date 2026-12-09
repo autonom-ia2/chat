@@ -127,6 +127,61 @@ RSpec.describe Autonomia::Agents::Knowledge::ProcessJob do
     expect(source.reload).to be_failed
   end
 
+  it 'tries again when the embeddings provider is down, a failure on our side that passes by itself' do
+    allow(ingestor).to receive(:perform).and_raise(Autonomia::Agents::EmbeddingService::Passageira, 'provedor')
+    token = source.begin_ingestion!
+
+    expect { described_class.perform_now(source.id, token) }
+      .to have_enqueued_job(described_class).with(source.id, token, 2, 1)
+    expect(source.reload).to be_processing
+  end
+
+  it 'does not try again on a wrong AI key, which only the person can fix' do
+    allow(ingestor).to receive(:perform).and_raise(Autonomia::Agents::EmbeddingService::EmbeddingError, 'ai_not_configured')
+    token = source.begin_ingestion!
+
+    expect { described_class.perform_now(source.id, token) }.not_to have_enqueued_job
+    expect(source.reload).to be_failed
+  end
+
+  it 'does not try again on an unknown error, so a bug never turns into paid readings' do
+    allow(ingestor).to receive(:perform).and_raise(NoMethodError, 'quebrou')
+    token = source.begin_ingestion!
+
+    expect { described_class.perform_now(source.id, token) }.not_to have_enqueued_job
+    source.reload
+    expect(source).to be_failed
+    expect(source.error).to eq('ingestion_error')
+  end
+
+  it 'keeps Lia as before: the failure goes straight to the person' do
+    agent.update_columns(agent_type: 'insurance_quote') # rubocop:disable Rails/SkipsModelValidations
+    falhar_com('fetch_failed: total_timeout_error')
+    token = source.begin_ingestion!
+
+    expect { described_class.perform_now(source.id, token) }.not_to have_enqueued_job
+    expect(source.reload).to be_failed
+  end
+
+  it 'keeps the hired agents as before: the failure goes straight to the person' do
+    agent.update_columns(config: { 'contratado' => { 'modelo' => 'seguro_viagem_universal' } }) # rubocop:disable Rails/SkipsModelValidations
+    falhar_com('fetch_failed: total_timeout_error')
+    token = source.begin_ingestion!
+
+    expect { described_class.perform_now(source.id, token) }.not_to have_enqueued_job
+    expect(source.reload).to be_failed
+  end
+
+  it 'gives back the material that was already accepted right away, instead of hiding it during the tries' do
+    source.update_columns(status: Autonomia::Agents::Source.statuses[:ready], # rubocop:disable Rails/SkipsModelValidations
+                          review_status: 'accepted')
+    falhar_com('fetch_failed: total_timeout_error')
+    token = source.begin_ingestion!
+
+    expect { described_class.perform_now(source.id, token) }.not_to have_enqueued_job
+    expect(source.reload.review_status).to eq('accepted')
+  end
+
   it 'does nothing on a scheduled try when the material was read again in the meantime' do
     falhar_com('fetch_failed: total_timeout_error')
     token = source.begin_ingestion!

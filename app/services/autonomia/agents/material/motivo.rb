@@ -5,6 +5,8 @@
 # Leitura que falhou (status failed), pelo começo do `error` que os processors e o ProcessJob gravam:
 #   site_fechado · site_nao_existe · site_fora_do_ar · site_sem_texto · site_nao_e_pagina
 #   arquivo_sem_texto · grande_demais · arquivo_estragado · erro_nosso
+# Releitura que falhou num material já aceito: ficou_a_anterior (o mark_failed! devolveu o parecer de antes e o agente
+# segue usando a versão anterior; Source.servable).
 # Lido e reprovado (needs_resend): ocr e sem_cabecalho (conferência, como em Material::Problemas) ou pouco_para_usar
 # (o Revisor). Revisão que terminou sem parecer (IA fora): revisao_incompleta (não há tentativa sozinha: reler
 # revisa de novo). Lido e aceito com rótulo "fraca": aceito_com_aviso
@@ -34,6 +36,7 @@ module Autonomia::Agents::Material::Motivo
     'grande_demais' => 'o arquivo é grande demais; peça um arquivo só com as páginas de preços e regras',
     'arquivo_estragado' => 'o arquivo não abriu; peça que salve de novo como PDF e mande',
     'erro_nosso' => 'deu um problema do nosso lado ao ler; diga que o problema é nosso e que ele pode tocar em Ler de novo',
+    'ficou_a_anterior' => 'não consegui ler a versão nova e o agente continua com a que já tinha; se algo mudou, peça que conte na conversa',
     'revisao_incompleta' => 'li, mas não terminei de conferir (problema nosso); diga que ele pode tocar em Ler de novo ou contar na conversa',
     'ocr' => 'li, mas as letras saíram ruins; peça o arquivo original ou o texto colado na conversa',
     'sem_cabecalho' => 'li, mas a tabela veio sem os nomes das colunas; peça a tabela com os títulos',
@@ -45,13 +48,21 @@ module Autonomia::Agents::Material::Motivo
 
   def de(source)
     return if source.blank? || !source.kind_knowledge?
-    return do_erro(source.error, source.source_type) if source.failed?
-    return unless source.ready?
+    return do_falha(source) if source.failed?
+
+    do_lido(source) if source.ready?
+  end
+
+  def do_lido(source)
     return do_parecer(source) if source.review_status == 'needs_resend'
     # A revisão terminou sem parecer (a IA não respondeu): reler revisa de novo.
     return 'revisao_incompleta' if source.review_status == 'needs_review' && source.reviewed_at.present?
 
     'aceito_com_aviso' if source.review_status == 'accepted' && source.review_label == 'fraca'
+  end
+
+  def do_falha(source)
+    source.accepted? ? 'ficou_a_anterior' : do_erro(source.error, source.source_type)
   end
 
   def passageiro?(erro, source_type)

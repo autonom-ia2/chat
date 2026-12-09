@@ -221,5 +221,11 @@ RSpec.describe Autonomia::Agents::Knowledge::Reviewer do
 
       expect(revisar(parecer, fonte: fonte).review_status).to eq('needs_resend')
     end
+
+    it 'keeps the old rule for a hired agent too' do
+      agent.update_columns(config: { 'contratado' => { 'modelo' => 'seguro_viagem_universal' } }) # rubocop:disable Rails/SkipsModelValidations
+
+      expect(revisar(parecer).review_status).to eq('needs_resend')
+    end
   end
 end

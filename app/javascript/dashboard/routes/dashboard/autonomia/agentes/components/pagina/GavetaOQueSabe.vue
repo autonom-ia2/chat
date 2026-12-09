@@ -119,6 +119,8 @@ const salvar = async acao => {
   try {
     await acao();
     adicionando.value = false;
+    // Fechou: nenhuma troca de site fica armada para a próxima vez que o campo abrir.
+    siteASubstituir.value = null;
   } catch (erro) {
     // #1426 — recusa do servidor (422): a mensagem dele vai para a tela, sem "Tentar de novo" (repetir não adianta).
     if (erro?.status === 422) erroArquivo.value = erro.message;
@@ -156,6 +158,30 @@ const alternarAdicionar = async () => {
   botaoArquivo.value?.$el?.focus();
 };
 
+// Ao substituir, o antigo só sai depois de o novo subir; se o novo entrou e o antigo não saiu, "Tentar de novo" só tira
+// o antigo (criar de novo duplicaria o material e contaria duas vezes no limite). #3532 — com a base cheia, o servidor
+// recusaria o novo (422) antes de o antigo sair: aí o antigo, que não deu para ler ou não foi aprovado, sai primeiro.
+const trocarNaGaveta = (trocando, descritor, depois = () => {}) => {
+  const tirarAntes = Boolean(trocando) && lista.value.length >= MAX_FONTES;
+  let criado = false;
+  let tirado = !trocando;
+  salvar(async () => {
+    if (tirarAntes && !tirado) {
+      await remover(trocando);
+      tirado = true;
+    }
+    if (!criado) {
+      await criar(descritor);
+      criado = true;
+    }
+    if (!tirado) {
+      await remover(trocando);
+      tirado = true;
+    }
+    depois();
+  });
+};
+
 const escolherArquivo = (fonteASubstituir = null) => {
   substituir.value = fonteASubstituir;
   seletor.value?.click();
@@ -181,16 +207,7 @@ const aoEscolherArquivo = evento => {
     });
     return;
   }
-  // Ao substituir, se o novo entrou e o antigo não saiu, "Tentar de novo" só tira o antigo (criar de
-  // novo duplicaria o arquivo e contaria duas vezes no limite).
-  let criado = false;
-  salvar(async () => {
-    if (!criado) {
-      await criar({ file: arquivo });
-      criado = true;
-    }
-    if (trocando) await remover(trocando);
-  });
+  trocarNaGaveta(trocando, { file: arquivo });
 };
 
 const mandarSite = () => {
@@ -208,16 +225,8 @@ const mandarSite = () => {
     });
     return;
   }
-  // Como no arquivo: o novo entrou e o antigo não saiu? "Tentar de novo" só tira o antigo.
-  let criado = false;
-  salvar(async () => {
-    if (!criado) {
-      await criar({ url });
-      criado = true;
-    }
-    if (trocando) await remover(trocando);
+  trocarNaGaveta(trocando, { url }, () => {
     site.value = '';
-    siteASubstituir.value = null;
   });
 };
 

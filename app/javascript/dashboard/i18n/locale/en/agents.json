@@ -1643,8 +1643,13 @@
               "TITULO": "Something went wrong on my side",
               "AGENDADO": "I will try again on my own at {hora}. You do not need to do anything. If you are in a hurry, tell me in the conversation what is in it.",
               "AGENDADO_SEM_CONVERSA": "I will try again on my own at {hora}. You do not need to do anything. If you are in a hurry, send a file with the same content.",
-              "TEXTO": "I tried again later and could not, and {nome} still does not know what is in it. Tell me in the conversation what is in it.",
-              "TEXTO_SEM_CONVERSA": "I tried again later and could not, and {nome} still does not know what is in it. Send a file with the same content."
+              "TEXTO": "I could not read it, and {nome} still does not know what is in it. Tell me in the conversation what is in it, or tap Read again later.",
+              "TEXTO_SEM_CONVERSA": "I could not read it, and {nome} still does not know what is in it. Send a file with the same content, or tap Read again later."
+            },
+            "FICOU_A_ANTERIOR": {
+              "TITULO": "I couldn't read the new version",
+              "TEXTO": "{nome} keeps using the version it already had, so it still knows everything it knew. If the content changed, tap Read again later or tell what changed in the conversation.",
+              "TEXTO_SEM_CONVERSA": "{nome} keeps using the version it already had, so it still knows everything it knew. If the content changed, tap Read again later or send a file with the new content."
             },
             "REVISAO_INCOMPLETA": {
               "TITULO": "I read it, but did not finish checking",
@@ -1657,7 +1662,7 @@
             },
             "OCR": {
               "TITULO": "The letters came out jumbled",
-              "TEXTO": "The text could not be understood, and {nome} will not use this one. Send the original file, preferably Word or PDF."
+              "TEXTO": "The reading came out with many errors, like a blurry scanned page, and {nome} will not use this one. Send the original file, preferably Word or PDF."
             },
             "FOTO_ILEGIVEL": {
               "TITULO": "I could not make out the letters in the photo",

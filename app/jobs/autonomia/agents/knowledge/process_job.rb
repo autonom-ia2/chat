@@ -38,9 +38,7 @@ module Autonomia
           mark_failed(source, token, "unsupported_format: #{e.message}")
         rescue Processors::Base::ExtractionError,
                Autonomia::Agents::EmbeddingService::EmbeddingError => e
-          return mark_failed(source, token, e.message) unless passageira?(source, e)
-
-          falhar(source, token, e.message, tentativa, rodada)
+          falhar(source, token, e, tentativa, rodada)
         rescue StandardError => e
           # Bug ou configuração (chave de IA, anexo sumido): repetir não conserta e gastaria leitura paga.
           Rails.logger.error("[Autonomia::Agents::Knowledge::ProcessJob] source=#{source_id} #{e.class}: #{e.message}")
@@ -64,11 +62,13 @@ module Autonomia
 
         # A fonte continua `processing` com o mesmo token: uma releitura pedida no meio-tempo troca o token, e a tentativa
         # agendada vira no-op (active?).
-        def falhar(source, token, message, tentativa, rodada)
+        def falhar(source, token, erro, tentativa, rodada)
+          return mark_failed(source, token, erro.message) unless passageira?(source, erro)
+
           espera = ESPERAS[tentativa - 1]
           return tentar_de_novo(source, token, tentativa, rodada, espera) if espera
 
-          mark_failed(source, token, message)
+          mark_failed(source, token, erro.message)
           agendar_nova_leitura(source, token) if rodada < ULTIMA_RODADA
         end
 

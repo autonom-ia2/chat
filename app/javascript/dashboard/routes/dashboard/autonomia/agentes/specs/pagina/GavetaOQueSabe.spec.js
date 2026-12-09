@@ -1,7 +1,7 @@
 import { nextTick, reactive, ref } from 'vue';
 import { mount, flushPromises } from '@vue/test-utils';
 import GavetaOQueSabe from '../../components/pagina/GavetaOQueSabe.vue';
-import { MAX_ARQUIVO, MAX_FOTO } from '../../utils/pagina';
+import { MAX_ARQUIVO, MAX_FONTES, MAX_FOTO } from '../../utils/pagina';
 
 // T09 · O que sabe: arquivos e sites em palavras (sem nota nem %), mandar arquivo (até 25 MB) ou site,
 // ler de novo, tirar com confirmação, erro padrão e as perguntas de clientes (FAQ que já existe).
@@ -859,6 +859,25 @@ describe('GavetaOQueSabe', () => {
         agentId: 7,
         sourceId: 5,
       });
+      wrapper.unmount();
+    });
+
+    it('with the base full, takes the broken site out first, or the server would refuse the corrected one', async () => {
+      const cheia = Array.from({ length: MAX_FONTES - 1 }, (_, i) =>
+        fonte(100 + i)
+      );
+      preparar([quebrado, ...cheia]);
+      const wrapper = montar();
+      await clicar('[data-acao="endereco"]');
+      const campo = no('[data-site]');
+      campo.value = 'https://loja.com.br/tabela';
+      campo.dispatchEvent(new Event('input'));
+      await clicar('[data-mandar-site]');
+      expect(store.dispatch.mock.calls.map(chamada => chamada[0])).toEqual([
+        'autonomiaSources/remove',
+        'autonomiaSources/create',
+      ]);
+      expect(no('[data-erro-arquivo]')).toBeNull();
       wrapper.unmount();
     });
   });

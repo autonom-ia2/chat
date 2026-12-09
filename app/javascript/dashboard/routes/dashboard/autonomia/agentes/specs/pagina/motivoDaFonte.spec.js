@@ -30,6 +30,7 @@ describe('problemaDaFonte', () => {
     ['grande_demais', 'GRANDE_DEMAIS', [ACAO.ARQUIVO]],
     ['arquivo_estragado', 'ARQUIVO_ESTRAGADO', [ACAO.ARQUIVO]],
     ['erro_nosso', 'ERRO_NOSSO', [ACAO.CONTAR, ACAO.LER]],
+    ['ficou_a_anterior', 'FICOU_A_ANTERIOR', [ACAO.LER, ACAO.CONTAR]],
     ['pouco_para_usar', 'POUCO_PARA_USAR', [ACAO.ARQUIVO, ACAO.CONTAR]],
     ['ocr', 'OCR', [ACAO.ARQUIVO, ACAO.CONTAR]],
   ])(

@@ -50,6 +50,10 @@ const MOTIVOS = {
     agendavel: true,
     semConversa: true,
   }),
+  // Releitura de um material já aceito que falhou: o agente segue com a versão anterior, nada sumiu.
+  ficou_a_anterior: m('FICOU_A_ANTERIOR', ACAO.LER, ACAO.CONTAR, {
+    semConversa: true,
+  }),
   // A conferência não terminou (a IA não respondeu): não há tentativa sozinha, e ler de novo confere de novo.
   revisao_incompleta: m('REVISAO_INCOMPLETA', ACAO.LER, ACAO.CONTAR, {
     semConversa: true,
