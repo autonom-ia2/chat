@@ -1,7 +1,8 @@
 # shellcheck shell=bash
 # Kit de demo (#2965): lista as demos vivas desta máquina, uma por linha: "<slug> <o que está ligado>"
 # (ex.: "2140-kit rails,vite,redis"). Viva = demo registrada (demo.env) com Rails, Vite ou Redis escutando, ou com o
-# Sidekiq (demo com o motor WAHA, #3557) de pé: ele não escuta porta, então conta o grupo gravado. Só leitura.
+# Sidekiq ou a ponte de voz (demo com o motor WAHA, #3557) de pé: eles não escutam porta, então conta o grupo gravado.
+# Só leitura.
 # O bin/demo manda este arquivo pelo stdin de um bash (ssh, ou neste Mac): consulta a máquina sem deixar pasta nela.
 # Erro do lsof ou do awk, ou porta estranha num demo.env, para tudo: nunca vira "nenhuma demo viva".
 set -euo pipefail
@@ -35,14 +36,15 @@ for estado in "$RAIZ"/*/demo.env; do
     case "$porta" in '' | *[!0-9]*) falha "porta inválida em $estado (${par#*=}='$porta')" ;; esac
     case "$PORTAS" in *" $porta "*) ligado="$ligado,${par%%=*}" ;; esac
   done
-  if [ -f "$pasta/pids/sidekiq.pgid" ]; then
-    pgid=$(/bin/cat "$pasta/pids/sidekiq.pgid") || falha "não li $pasta/pids/sidekiq.pgid"
-    case "$pgid" in '' | *[!0-9]*) falha "pgid inválido em $pasta/pids/sidekiq.pgid ('$pgid')" ;; esac
+  for nome in sidekiq voz; do
+    [ -f "$pasta/pids/$nome.pgid" ] || continue
+    pgid=$(/bin/cat "$pasta/pids/$nome.pgid") || falha "não li $pasta/pids/$nome.pgid"
+    case "$pgid" in '' | *[!0-9]*) falha "pgid inválido em $pasta/pids/$nome.pgid ('$pgid')" ;; esac
     # Qualquer processo vivo do grupo conta (o líder pode ter saído e um filho ter ficado). Erro do ps para tudo.
-    grupos=$(/bin/ps -axo pgid=) || falha "ps falhou; não sei se o Sidekiq de $pasta está vivo"
+    grupos=$(/bin/ps -axo pgid=) || falha "ps falhou; não sei se o $nome de $pasta está vivo"
     if printf '%s\n' "$grupos" | /usr/bin/awk -v g="$pgid" '$1 == g { achei = 1 } END { exit !achei }'; then
-      ligado="$ligado,sidekiq"
+      ligado="$ligado,$nome"
     fi
-  fi
+  done
   [ -z "$ligado" ] || echo "${pasta##*/} ${ligado#,}"
 done

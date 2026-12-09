@@ -30,6 +30,9 @@ ESPERA_VITE_SEGUNDOS=120
 VARIAVEIS=$L/variaveis
 PERMITIDAS='WAHA_API_URL WAHA_API_KEY WAHA_RICH_NATIVE_ENGINES C2Y_CALLS_WS_SECRET'
 ESPERA_SIDEKIQ_SEGUNDOS=10
+# Processos que só a demo com o arquivo de variáveis sobe, sem porta (o grupo gravado decide se estão vivos): o Sidekiq
+# e, quando o código da demo traz o bin/ponte_de_voz (agente de IA nas ligações, #3530), a ponte de voz.
+PROCESSOS_DO_MOTOR='sidekiq voz'
 
 falha() { echo "demo[$slug]: $*" >&2; exit 1; }
 
@@ -41,6 +44,9 @@ ROLE=${PREFIXO_ROLE}${slug//-/_}
 # em_uso (mesmo arquivo que o bin/demo usa no Mac de onde é chamado)
 # shellcheck source=script/demo/comum.sh
 source "${BASH_SOURCE[0]%/*}/comum.sh" || falha "não carreguei comum.sh"
+# A versão do Ruby da demo vem do .ruby-version da worktree: o bin/demo a grava no kit (enviar_kit).
+RUBY_DA_DEMO=$(< "${BASH_SOURCE[0]%/*}/ruby-version") || falha "não li a versão do Ruby no kit; rode o comando de novo pelo bin/demo"
+ruby_valido "$RUBY_DA_DEMO"
 # T, R, N, PGBIN e REDISBIN: onde ficam as ferramentas (o mesmo arquivo que o bin/demo usa para conferir a máquina)
 # shellcheck source=script/demo/ferramentas.sh
 source "${BASH_SOURCE[0]%/*}/ferramentas.sh" || falha "não carreguei ferramentas.sh"
@@ -100,10 +106,15 @@ criar_banco_e_role() {
     "$PGBIN/createdb" -h "$PG_HOST" -p "$PG_PORT" -U postgres -O "$ROLE" "$DB" || falha "não criei o banco $DB"
   fi
   lista=$("$R/bin/ruby" "$KIT/extensoes.rb" "$SNAP/db/schema.rb") || falha "não li as extensões do db/schema.rb"
-  while IFS= read -r ext; do
+  # Linha "<extensão> [<schema>]": o Rails 8 grava o schema junto (pg_catalog.plpgsql), e cria a extensão nele.
+  local esquema sql
+  while IFS=' ' read -r ext esquema; do
     [ -n "$ext" ] || continue
     case "$ext" in *[!a-z0-9_]*) falha "extensão com nome inesperado: $ext" ;; esac
-    psql_demo -d "$DB" -c "CREATE EXTENSION IF NOT EXISTS \"$ext\"" > /dev/null || falha "não criei a extensão $ext"
+    case "$esquema" in *[!a-z0-9_]*) falha "schema com nome inesperado na extensão $ext: $esquema" ;; esac
+    sql="CREATE EXTENSION IF NOT EXISTS \"$ext\""
+    [ -z "$esquema" ] || sql="$sql SCHEMA \"$esquema\""
+    psql_demo -d "$DB" -c "$sql" > /dev/null || falha "não criei a extensão $ext"
   done <<< "$lista"
 }
 
@@ -160,11 +171,11 @@ exec /usr/bin/env "$@"'
 demo_env() {
   /usr/bin/env -i HOME="$HOME" USER="$USER" LOGNAME="$USER" \
     PATH="$R/bin:$N/bin:/usr/bin:/bin:/usr/sbin:/sbin" LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 \
-    GEM_HOME="$R/lib/ruby/gems/3.4.0" GEM_PATH="$R/lib/ruby/gems/3.4.0" \
+    GEM_HOME="$L/gems" GEM_PATH="$L/gems:$GEMS_DO_RUBY" \
     BUNDLE_GEMFILE="$SNAP/Gemfile" BUNDLE_IGNORE_CONFIG=1 BUNDLE_FROZEN=true \
     COREPACK_HOME="$T/corepack" COREPACK_ENABLE_NETWORK=0 \
     RAILS_ENV=development RACK_ENV=development NODE_ENV=development DISABLE_SPRING=1 \
-    DISABLE_MINI_PROFILER=1 AWS_EC2_METADATA_DISABLED=true \
+    DISABLE_MINI_PROFILER=1 AWS_EC2_METADATA_DISABLED=true DISABLE_SIDEKIQ_ALIVE=true \
     POSTGRES_HOST="$PG_HOST" POSTGRES_PORT="$PG_PORT" POSTGRES_DATABASE="$DB" \
     POSTGRES_USERNAME="$ROLE" POSTGRES_PASSWORD= \
     REDIS_URL="redis://127.0.0.1:$REDIS_PORT/0" REDIS_PASSWORD= \
@@ -320,6 +331,10 @@ sem_segredo() {
 # --- clonar-base: cria aqui o diretório do snapshot novo como clone APFS do snapshot chat2you mais recente ---
 # Só quando a demo roda num Mac diferente do que chamou o bin/demo (no mesmo Mac, a demo usa o snapshot no lugar).
 # O bin/demo completa a cópia com rsync (só a diferença). node_modules vem junto no clone e o pnpm acerta.
+# Sem base (nenhum snapshot chat2you com node_modules aqui; no m4 era o caso em 09/12/2026, #3557), o diretório nasce
+# vazio: o rsync leva a cópia inteira (o código, sem node_modules: ~25 mil arquivos) e o `pnpm install` do preparar
+# instala as dependências aqui, do cache do pnpm desta máquina ou da rede. A base é só um atalho, não um requisito:
+# exigir que outra demo já tivesse rodado aqui travava a primeira demo de cada máquina.
 clonar_base() {
   local destino=$1 base='' d
   snapshot_valido "$destino"
@@ -327,20 +342,31 @@ clonar_base() {
   # Um clone pendente por demo: o anterior tem de ser descartado (ou registrado) antes de outro.
   [ ! -e "$L/clone-pendente" ] ||
     falha "já há um clone pendente desta demo (caminho em $L/clone-pendente); descarte-o antes (o up falho deveria ter feito)"
-  local candidatos
-  candidatos=$(/bin/ls -td "$PREFIXO_SNAPSHOT"*/) || falha "não consegui listar os snapshots em $PREFIXO_SNAPSHOT"
+  # Lista só se houver pasta: com zero snapshots o `ls` do padrão sem casamento falharia e pararia o up.
+  local pastas=() candidatos=''
+  shopt -s nullglob
+  pastas=("$PREFIXO_SNAPSHOT"*/)
+  shopt -u nullglob
+  if [ ${#pastas[@]} -gt 0 ]; then
+    candidatos=$(/bin/ls -td "${pastas[@]}") || falha "não consegui listar os snapshots em $PREFIXO_SNAPSHOT"
+  fi
   while IFS= read -r d; do
+    [ -n "$d" ] || continue
     d=${d%/}
     if [ -f "$d/.maccluster-workspace.json" ] && [ -f "$d/src/Gemfile" ] && [ -d "$d/src/node_modules" ]; then
       base=$d
       break
     fi
   done <<< "$candidatos"
-  [ -n "$base" ] || falha "nenhum snapshot chat2you com node_modules no $ONDE para servir de base"
-  echo "base no $ONDE: $base (clone APFS)"
   # Registro do clone ainda não registrado: só o descartar-snapshot com este mesmo caminho pode apagá-lo.
   printf '%s\n' "$destino" > "$L/clone-pendente"
   mkdir -m 700 "$destino"
+  if [ -z "$base" ]; then
+    echo "nenhum snapshot chat2you com node_modules no $ONDE para servir de base: o rsync leva a cópia inteira e o pnpm install instala as dependências aqui (mais lento só desta vez)"
+    mkdir -p "$destino/src/log" "$destino/src/tmp/pids"
+    return 0
+  fi
+  echo "base no $ONDE: $base (clone APFS)"
   /bin/cp -c -R "$base/src" "$destino/src"
   # Logs, pids, caches e uploads da outra demo não vêm junto.
   /bin/rm -rf "$destino/src/log" "$destino/src/tmp" "$destino/src/storage" "$destino/src/public/vite-dev" \
@@ -395,6 +421,20 @@ subir_redis() {
   done
 }
 
+# Gem que o código da demo pede e o Ruby compartilhado do MacCluster não tem (a branch da 9a traz async-websocket,
+# #3530) vai para a pasta da demo ($L/gems, o GEM_HOME do demo_env), nunca para o Ruby compartilhado: o GEM_PATH
+# procura primeiro ali e depois nas gems do MacCluster. O Gemfile.lock não muda (BUNDLE_FROZEN). Sem gem faltando, nada
+# baixa. A pasta some com a demo no down --apagar.
+instalar_gems_que_faltam() {
+  if demo_env ruby -S bundle check > "$L/bundle.log" 2>&1; then
+    return 0
+  fi
+  echo "gems que o Ruby do MacCluster não tem: instalando só na pasta da demo ($L/gems)..."
+  demo_env ruby -S bundle install --jobs 4 >> "$L/bundle.log" 2>&1 ||
+    { /usr/bin/tail -30 "$L/bundle.log"; falha "bundle install falhou (log: $L/bundle.log)"; }
+  /usr/bin/tail -1 "$L/bundle.log"
+}
+
 preparar() {
   carregar_estado
   [ ! -f "$L/preparado" ] || return 0
@@ -407,6 +447,7 @@ preparar() {
   echo "pnpm install (playwright, para os prints)..."
   (cd tests/playwright && demo_env pnpm install --frozen-lockfile --prefer-offline --ignore-scripts) > "$L/pnpm-pw.log" 2>&1 ||
     { /usr/bin/tail -30 "$L/pnpm-pw.log"; falha "pnpm install do playwright falhou (log: $L/pnpm-pw.log)"; }
+  instalar_gems_que_faltam
   echo "role $ROLE e banco $DB (dono: $ROLE) + extensões..."
   criar_banco_e_role
   echo "banco $DB: schema:load + seed (como $ROLE)..."
@@ -426,11 +467,23 @@ _vite() { carregar_estado; cd "$SNAP"; demo_env ruby bin/vite dev; }
 # compartilhado. O Bundler acha o executável dentro da gem.
 # Só as filas critical, high e default (avisos do ActionCable, call.status, passagem, gravação, envio ao motor). Os
 # crons do config/schedule.yml caem todos em outras filas (scheduled_jobs, low, housekeeping...), então nenhum roda, e
-# os jobs que falam com serviço de fora (câmbio, IMAP, webhooks, resumo pago da IA) ficam parados na fila.
+# os jobs que falam com serviço de fora (câmbio, IMAP, webhooks, resumo pago da IA) ficam parados na fila. O
+# initializer soma o capsule `agent_tools` (#1430, ferramentas HTTP dos agentes): só chama fora se a conta da demo tiver
+# uma ferramenta cadastrada. O `sidekiq_alive` sai (DISABLE_SIDEKIQ_ALIVE no demo_env): ele abriria um healthcheck em
+# 0.0.0.0:7433, visível na rede de casa e na mesma porta para toda demo (medido no smoke de 09/12/2026, #3557).
 _sidekiq() {
   carregar_estado
   cd "$SNAP"
   COM_VARIAVEIS=$VARIAVEIS demo_env ruby -rbundler/setup -e 'load Gem.bin_path("sidekiq", "sidekiq")' -- -C config/sidekiq.yml -q critical -q high -q default
+}
+# A ponte de voz (#3530): lê a fila voz:comandos no Redis da demo e liga o áudio do motor à OpenAI Realtime com a chave
+# da conta (integração "IA do CRM"), nunca uma chave do ambiente. Mesmo código e mesmas variáveis do Sidekiq.
+_voz() { carregar_estado; cd "$SNAP"; COM_VARIAVEIS=$VARIAVEIS demo_env ruby bin/ponte_de_voz; }
+
+# O processo $1 roda nesta demo? Os dois só com o arquivo de variáveis; a ponte, só se o código a tiver.
+processo_cabe() {
+  [ -f "$VARIAVEIS" ] || return 1
+  [ "$1" != voz ] || [ -f "$SNAP/bin/ponte_de_voz" ]
 }
 
 # Sobe o servidor num grupo de processos novo (setpgrp + exec): o PID lançado é o PGID, e o descer derruba o
@@ -465,7 +518,7 @@ subir() {
     /bin/rm -f "$SNAP/tmp/pids/server.pid"
     lancar rails "$L/rails.log"
   fi
-  subir_sidekiq
+  subir_processos_do_motor
   echo "esperando o login responder em http://127.0.0.1:$RAILS_PORT/app/login (a 1a vez compila, leva minutos)..."
   local inicio=$SECONDS codigo
   while :; do
@@ -487,33 +540,48 @@ subir() {
     sleep 1
     n=$((n + 1))
   done
-  conferir_sidekiq
+  conferir_processos_do_motor
   echo "painel no ar em $((SECONDS - inicio))s"
 }
 
-# O Sidekiq só roda na demo com o arquivo de variáveis (demo com o motor WAHA). Sem o arquivo, um Sidekiq que tenha
-# ficado de antes é parado: a demo comum continua sem executar job.
-subir_sidekiq() {
-  SIDEKIQ_NOVO=false
-  grupo_da_demo sidekiq
-  if [ ! -f "$VARIAVEIS" ]; then
-    parar_servico sidekiq || falha "o Sidekiq de antes não parou"
-    return 0
-  fi
-  [ -z "$GRUPO" ] || return 0
-  parar_servico sidekiq || falha "o Sidekiq anterior não parou; não subi outro por cima"
-  lancar sidekiq "$L/sidekiq.log"
-  SIDEKIQ_NOVO=true
+# O Sidekiq e a ponte de voz só rodam na demo com o arquivo de variáveis (demo com o motor WAHA). Sem o arquivo, um que
+# tenha ficado de antes é parado: a demo comum continua sem executar job. NOVOS: os que este subir lançou.
+subir_processos_do_motor() {
+  local nome
+  NOVOS=''
+  for nome in $PROCESSOS_DO_MOTOR; do
+    grupo_da_demo "$nome"
+    if ! processo_cabe "$nome"; then
+      parar_servico "$nome" || falha "o processo $nome de antes não parou"
+      continue
+    fi
+    [ -z "$GRUPO" ] || continue
+    parar_servico "$nome" || falha "o processo $nome anterior não parou; não subi outro por cima"
+    lancar "$nome" "$L/$nome.log"
+    NOVOS="$NOVOS $nome"
+  done
 }
 
-# Sidekiq que morre no boot (config, Redis) não escuta porta: confere que o grupo segue vivo depois de uns segundos.
-# Só o que acabou de subir; o que já estava no ar não faz esperar.
-conferir_sidekiq() {
-  $SIDEKIQ_NOVO || return 0
+# Sidekiq ou ponte que morre no boot (config, Redis, gem) não escuta porta: confere que o grupo segue vivo depois de
+# uns segundos. Só os que acabaram de subir; o que já estava no ar não faz esperar.
+conferir_processos_do_motor() {
+  local nome
+  [ -n "$NOVOS" ] || return 0
   sleep "$ESPERA_SIDEKIQ_SEGUNDOS"
-  grupo_da_demo sidekiq
-  [ -n "$GRUPO" ] || { /usr/bin/tail -20 "$L/sidekiq.log"; falha "o Sidekiq não ficou de pé (log $L/sidekiq.log)"; }
-  echo "Sidekiq no ar (log $L/sidekiq.log)"
+  for nome in $NOVOS; do
+    grupo_da_demo "$nome"
+    [ -n "$GRUPO" ] || { /usr/bin/tail -20 "$L/$nome.log"; falha "o processo $nome não ficou de pé (log $L/$nome.log)"; }
+    echo "$nome no ar (log $L/$nome.log)"
+  done
+}
+
+# Para o Sidekiq e a ponte de voz (os que estiverem de pé). Devolve 1 se algum não parar.
+parar_processos_do_motor() {
+  local nome ok=true
+  for nome in $PROCESSOS_DO_MOTOR; do
+    parar_servico "$nome" || ok=false
+  done
+  $ok
 }
 
 # Para um servidor da demo pelo grupo gravado, só se o grupo_da_demo o confirmou (líder com o mesmo início e o
@@ -559,7 +627,7 @@ descer() {
   local ok=true
   parar_servico rails "$RAILS_PORT" || ok=false
   parar_servico vite "$VITE_PORT" || ok=false
-  parar_servico sidekiq || ok=false
+  parar_processos_do_motor || ok=false
   if escuta "$REDIS_PORT"; then
     redis_da_demo || falha "Redis na porta $REDIS_PORT não é desta demo; não mexi"
     "$REDISBIN/redis-cli" -p "$REDIS_PORT" shutdown nosave >/dev/null 2>&1 || true
@@ -614,8 +682,8 @@ marcador_confere() {
 reiniciar_rails() {
   carregar_estado
   parar_servico rails "$RAILS_PORT" || falha "o Rails não parou"
-  # O Sidekiq roda o mesmo código e as mesmas variáveis: volta junto.
-  parar_servico sidekiq || falha "o Sidekiq não parou"
+  # O Sidekiq e a ponte de voz rodam o mesmo código e as mesmas variáveis: voltam junto.
+  parar_processos_do_motor || falha "o Sidekiq ou a ponte de voz não parou"
   subir
 }
 
@@ -716,8 +784,8 @@ gravar_variaveis() {
   fi
   /bin/mv "$novo" "$VARIAVEIS" || falha "não troquei o arquivo de variáveis"
   echo "variáveis gravadas na demo:${VISTOS% }"
-  # O Sidekiq que estava de pé leu as variáveis antigas: sai agora, com ou sem o Rails no ar.
-  parar_servico sidekiq || falha "o Sidekiq com as variáveis antigas não parou"
+  # O Sidekiq e a ponte que estavam de pé leram as variáveis antigas: saem agora, com ou sem o Rails no ar.
+  parar_processos_do_motor || falha "o Sidekiq ou a ponte de voz com as variáveis antigas não parou"
   if escuta "$RAILS_PORT"; then
     echo "reiniciando o painel para ler as variáveis e subir o Sidekiq..."
     reiniciar_rails
@@ -822,10 +890,11 @@ case "$cmd" in
   apagar) apagar ;;
   estado) mostrar_estado ;;
   variaveis) gravar_variaveis ;;
-  parar-sidekiq) carregar_estado; parar_servico sidekiq || falha "o Sidekiq não parou" ;;
+  parar-processos) carregar_estado; parar_processos_do_motor || falha "o Sidekiq ou a ponte de voz não parou" ;;
   existe) [ -f "$L/demo.env" ] && echo sim || echo nao ;;
   _rails) _rails ;;
   _vite) _vite ;;
   _sidekiq) _sidekiq ;;
+  _voz) _voz ;;
   *) falha "comando desconhecido: $cmd" ;;
 esac

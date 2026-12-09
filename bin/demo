@@ -7,7 +7,7 @@
 #   bin/demo sync <slug>                     leva o que mudou na worktree para o snapshot da demo
 #   bin/demo flag <slug> <flag> [conta]      liga uma feature flag no banco da demo (conta 1 por padrão)
 #   bin/demo seed <slug> <arquivo.rb>        roda um seed próprio (rails runner) no banco da demo
-#   bin/demo variaveis <slug> <arquivo>      variáveis do motor WAHA (arquivo 0600 fora do git); liga o Sidekiq
+#   bin/demo variaveis <slug> <arquivo>      variáveis do motor WAHA (arquivo 0600 fora do git); liga Sidekiq e ponte
 #   bin/demo tunnel <slug>                   comando de túnel (se a demo está no outro Mac) e URL para abrir
 #   bin/demo prints <slug> <jornadas.json>   prints por jornada (1440 e 390) em docs/<pasta>/
 #   bin/demo psql <slug> "SQL"               roda um SQL no banco da demo, como a role da demo (sem superuser)
@@ -49,6 +49,9 @@ MUDAS=' '
 RAIZ_DEMOS=/Users/Shared/chat2you-demos
 PREFIXO_SNAPSHOT=/Users/Shared/maccluster-workspaces/chat2you/
 KIT=$(cd "${BASH_SOURCE[0]%/*}/../script/demo" && pwd -P) || { echo "bin/demo: não achei script/demo" >&2; exit 1; }
+# Versão do Ruby da demo: a do .ruby-version da worktree de onde o comando roda, a do código da demo, e não a da pasta
+# do kit (dá para rodar o kit de uma worktree sobre o código de outra). Lida depois do comum.sh, que confere o formato.
+RUBY_DA_DEMO=''
 # Portas: Rails 4400-5196 (passo 4), Vite = Rails + 2, Redis 57400-57599. Longe das de teste (55432, 56379)
 # e das demos feitas à mão (3301-4025, 56xxx).
 FAIXAS=200
@@ -60,6 +63,9 @@ falha() { echo "bin/demo: $*" >&2; exit 1; }
 # em_uso (mesmo arquivo que o no_m2.sh usa na máquina da demo)
 # shellcheck source=script/demo/comum.sh
 source "$KIT/comum.sh"
+RAIZ_DO_CODIGO=$(/usr/bin/git rev-parse --show-toplevel) || falha "rode de dentro da worktree da demo"
+RUBY_DA_DEMO=$(< "$RAIZ_DO_CODIGO/.ruby-version") || falha "não li $RAIZ_DO_CODIGO/.ruby-version"
+ruby_valido "$RUBY_DA_DEMO"
 
 validar_slug() {
   local s=$1
@@ -159,6 +165,9 @@ enviar_kit() {
   local extrair
   extrair=$(extrair_em "$RAIZ_DEMOS/$slug/kit") || falha "não montei o comando do tar"
   /usr/bin/tar -C "$KIT" -cf - . | remoto "$extrair" || falha "não levei o kit ao $HOST"
+  # A versão do Ruby vai junto: o no_m2.sh escolhe o Ruby do MacCluster por ela.
+  printf '%s\n' "$RUBY_DA_DEMO" | remoto "/bin/cat > '$RAIZ_DEMOS/$slug/kit/ruby-version'" ||
+    falha "não levei a versão do Ruby ao $HOST"
 }
 
 # A demo $slug está registrada (demo.env) na máquina $1? Responde "sim", "nao" ou "sem-resposta" (ssh falhou ou
@@ -234,7 +243,7 @@ listar_faltas() {
   [ -r "$KIT/ferramentas.sh" ] || falha "não achei $KIT/ferramentas.sh"
   for m in "${MAQUINAS[@]}"; do
     ! muda "$m" || continue
-    if ! saida=$({ /bin/cat "$KIT/ferramentas.sh" && echo ferramentas_que_faltam; } | sondar_em "$m" /bin/bash |
+    if ! saida=$({ printf 'RUBY_DA_DEMO=%q\n' "$RUBY_DA_DEMO" && /bin/cat "$KIT/ferramentas.sh" && echo ferramentas_que_faltam; } | sondar_em "$m" /bin/bash |
       /usr/bin/awk -v m="$m" 'substr($0, 1, 1) == "/" { print m, $0 }'); then
       dispensar_muda "$m" "as ferramentas do kit nele" || falha "não consegui conferir as ferramentas do kit no $m"
       continue
@@ -388,7 +397,9 @@ EXCLUIR_RSYNC=(--exclude=/src/node_modules --exclude=/src/tests/playwright/node_
 
 # Snapshot neste Mac (--local-only: sem fila de réplica do MacCluster). Se a demo roda aqui, ela usa esse snapshot
 # no lugar, sem cópia. Se roda no outro Mac, a cópia vai para lá pelo mesmo caminho: nasce de um clone APFS (cp -c,
-# custo ~0) do snapshot chat2you mais recente que já está lá, e o rsync --checksum --delete leva só a diferença.
+# custo ~0) do snapshot chat2you mais recente que já está lá, e o rsync --checksum --delete leva só a diferença. Sem
+# snapshot lá para servir de base, a pasta nasce vazia, o rsync leva o código inteiro e o pnpm install do preparar
+# instala as dependências lá (#3557).
 # Funciona com o outro Mac em "modo remoto", em que o MacCluster não replica snapshot (transferência grande).
 # Snapshot criado pelo up e ainda não registrado (demo.env): qualquer saída com erro até o registro o descarta nos
 # dois Macs (trap EXIT do cmd_up). Vazio = nada a descartar.
@@ -576,8 +587,8 @@ cmd_sync() {
   # pnpm install e db:migrate acima são tarefas que terminam e deixam a demo pronta para o próximo up; servidor, não.
   if { $vite || $migrar || $reiniciar; } && ! painel_ligado; then
     echo "a demo está desligada no $HOST: arquivos levados, nenhum servidor religado. Para ligar: bin/demo up $slug"
-    # Um Sidekiq que tenha ficado de pé rodaria o código velho: sai e volta no próximo up.
-    if $reiniciar || $migrar; then no_m2 parar-sidekiq "$slug"; fi
+    # Um Sidekiq ou uma ponte de voz de pé rodaria o código velho: sai e volta no próximo up.
+    if $reiniciar || $migrar; then no_m2 parar-processos "$slug"; fi
     return 0
   fi
   if $vite; then

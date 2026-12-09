@@ -227,17 +227,24 @@ entrada → todas as conversas):
 | **Selo do rack-mini-profiler nos prints** | Em development o profiler injeta o selo no canto da tela. | A demo sobe com `DISABLE_MINI_PROFILER=1` (o initializer respeita). O `prints` ainda injeta CSS que esconde `.profiler-results`. |
 | **`?demo=vazio`** | O protótipo usa um adaptador falso de dados; o Rodrigo precisa ver também a tela sem dados. | Convenção do adaptador: `?demo=vazio` na URL devolve a lista vazia. Faça uma etapa para cada estado (`/app/accounts/{conta}/minha-tela` e `...?demo=vazio`). A flag só liga rota e menu. |
 | **Snapshot não chega ao M2** ("réplica pendente: remote_mode") | Com o M2 fora de casa, o MacCluster não replica snapshot (transferência grande). | O kit tira o snapshot só no Mac de onde é chamado e monta o do outro por clone APFS + `rsync` da diferença (em geral poucos MB). |
+| **"não consegui preparar a cópia no m4"** (09/12/2026, #3557) | O `clonar-base` exigia um snapshot chat2you com `node_modules` já existindo no Mac da demo, para clonar. No m4 não havia nenhum. | Sem base, a pasta nasce vazia: o `rsync` leva o código inteiro (~25 mil arquivos, sem `node_modules`) e o `pnpm install` do `preparar` instala as dependências lá. Só a primeira demo de cada Mac demora mais. |
+| **Descarte do snapshot recusado: Spotlight lendo** (`mdworker_shared` na lista de PIDs) | O Spotlight indexa `/Users/Shared/maccluster-workspaces` apesar do `.metadata_never_index` (o macOS atual ignora o arquivo), e um snapshot recém-criado leva minutos para indexar. | Leitura do `lsof` em que todos os PIDs são do Spotlight não gasta as 20 leituras: tem teto próprio de 90 (uns 5 a 6 min). Continua contando como "em uso". Excluir a pasta da indexação é do MacCluster. |
 | **Vite demora na 1a página** | A primeira visita compila o painel. | O `up` espera até 15 min pelo login; o `prints` dá até 5 min por página (`DEMO_TIMEOUT_MS`). |
 | **Lançador de gem que falta** ("bundler: command not found: vite") | O Ruby compartilhado do MacCluster guarda um lançador por executável de gem em `ruby-3.4.4/bin`. Em 12/11/2026 o do M4 tinha 27 e o do M2, 79: as gems estavam instaladas no M4, mas sem os lançadores (entre eles `vite`, `puma`, `rackup`). O `bundle exec vite` não achou o comando. | O kit não usa mais lançador de gem: chama `ruby bin/rails` e `ruby bin/vite` do próprio app. Os lançadores que faltam no M4 são assunto do instalador do MacCluster, não do kit. |
 | **`up` parado, sem mensagem** (15/11/2026: 30 minutos) | O ssh para o outro Mac abria a conexão e ficava preso na negociação. O `ConnectTimeout` do ssh não cobre isso, e o kit esperava para sempre. | Conferência curta no outro Mac tem 15 s de limite (`/usr/bin/timeout -f`); estourou, a máquina conta como muda. Com `DEMO_MAQUINA`, o outro Mac mudo vira aviso e o `up` segue. As chamadas longas (`pnpm install`, banco, `rsync`) não levam teto, porque matar o ssh no meio deixaria o comando rodando do outro lado; antes de cada uma o kit abre uma conexão de teste com os mesmos 15 s e só segue se ela responder. Depois de conectado, o ssh derruba a conexão que parar de responder (`ServerAlive`, cerca de 1 minuto). Fica descoberto só o outro Mac travar no instante entre o teste e a chamada. |
 | **"tar: Write error"** e "não levei o kit" com a demo no próprio Mac | O `tar` que extrai sai ao achar o fim do pacote, sem ler o enchimento do último bloco; o que envia leva `EPIPE` e, com `pipefail`, o comando falha com tudo já extraído. Por ssh não aparece: o `sshd` lê a entrada toda. | Quem extrai lê o resto da entrada depois do `tar -xf -` (envio do kit, `sync`, `seed` e `prints`). |
-| **Gem nova** | O Ruby do MacCluster tem as gems do `Gemfile.lock` da `main`. | O `sync` recusa mudança de `Gemfile`; demo que precisa de gem nova não é caso deste kit. |
+| **Gem nova** | O Ruby do MacCluster tem as gems do `Gemfile.lock` da `main`. | No `up`, o kit roda `bundle check`; faltando gem (a branch da 9a traz `async-websocket`, #3530), o `bundle install` põe só as que faltam na pasta da demo (`gems/`, o `GEM_HOME` dela), nunca no Ruby compartilhado. Precisa de rede para o rubygems.org. O `sync` continua recusando mudança de `Gemfile`: gem nova entra com um `up` de demo nova. |
+| **"Your Ruby version is 3.4.4, but your Gemfile specified 3.4.13"** (09/12/2026, #3557) | O kit fixava o `ruby-3.4.4` do MacCluster, e o repositório passou para o 3.4.13. | O kit usa o Ruby do `.ruby-version` da worktree (`/Users/Shared/maccluster-tools/ruby-<versão>`); o `maquinas` acusa a versão que faltar. |
+| **"Provide a valid Bandwidth account ID..."** no seed da conta | Desde o Chatwoot 4.20.1 o `Channel::Sms` recusa canal sem as chaves da Bandwidth, e o `Seeders::InboxSeeder` criava o de exemplo sem elas. | O seeder põe chaves de exemplo (o seed nunca envia SMS). Vale também para o "Seed" do Super Admin. |
+| **`extensão com nome inesperado: pg_catalog.plpgsql`** | O Rails 8 grava a extensão com o schema na frente no `db/schema.rb`. | O kit lê "schema.extensão" e cria a extensão no schema, como o Rails. |
 
 ## Checagem de uso (`lsof +D`)
 
 Antes de apagar um snapshot, o kit confere com `lsof -t +D` quem tem arquivo aberto nele (`script/demo/comum.sh`,
 o mesmo arquivo nos dois Macs). "Livre" exige **5 leituras vazias seguidas**, com 1 s entre elas; leitura com PID
 (indexador do Spotlight, busca de disco) zera a contagem. Passando de 20 leituras sem a sequência limpa, é "em uso".
+Leitura em que todos os PIDs são do Spotlight (`Metadata.framework`: `mdworker_shared`, `mds`...) não entra nas 20:
+tem teto próprio de 90, porque o Spotlight leva minutos num snapshot novo (#3557).
 O `lsof` roda **sem `-w`** (nenhum aviso escondido): qualquer linha no stderr conta como "em uso" (e, na checagem de
 porta, como "porta ocupada"); saída acima de 1 ou falha do `mktemp` para tudo. Nunca vira "livre". O `lsof` 4.91 do
 macOS sai com 1 tanto sem nada aberto quanto achando processos, por isso quem decide é saída vazia com stderr vazio.
@@ -312,9 +319,14 @@ correm).
 3. O Sidekiq roda num grupo de processos próprio, como Rails e Vite, e o `down` derruba esse grupo junto. Ele não
    escuta porta: o `up` confere que o grupo continua vivo 10 s depois de subir, e o `vivas` o conta como demo viva.
    Ele ouve só as filas `critical`, `high` e `default`: o `call.status`, a passagem, a gravação, o envio ao motor e
-   os avisos do ActionCable. Nenhum cron do `config/schedule.yml` roda (todos caem em outras filas), e o que fala com
+   os avisos do ActionCable. O initializer soma o capsule `agent_tools` (ferramentas HTTP dos agentes, #1430), que só
+   chama fora se a conta da demo tiver ferramenta cadastrada. O healthcheck da gem `sidekiq_alive` fica desligado
+   (`DISABLE_SIDEKIQ_ALIVE=true`): ele abriria a porta 7433 em todas as interfaces. Nenhum cron do `config/schedule.yml` roda (todos caem em outras filas), e o que fala com
    serviço de fora (câmbio, IMAP, webhooks, o resumo pago da IA) e a música própria (fila `low`) ficam parados.
    Trocar as variáveis ou levar código com `sync` derruba o Sidekiq de antes, com o painel ligado ou não.
+   Se o código da demo traz o `bin/ponte_de_voz` (agente de IA nas ligações, #3530), a ponte de voz sobe junto, do
+   mesmo jeito (grupo próprio, log `voz.log`, contada no `vivas`, derrubada no `down`). Ela usa a chave OpenAI da
+   própria conta da demo (integração "IA do CRM", posta pela tela), nunca uma chave do ambiente.
 4. O motor precisa alcançar o painel (webhook `call.status` em `/webhooks/waha_status`). O Rails da demo escuta só
    em `127.0.0.1`: antes da prova, confira de dentro do container do motor que
    `http://host.docker.internal:<porta do Rails>/app/login` responde.
