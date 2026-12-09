@@ -85,11 +85,13 @@ module Autonomia
             user_asked_to_close: { type: 'boolean', description: USER_ASKED_TO_CLOSE_DESCRIPTION },
             canal_pedido: { type: 'string', enum: CANAIS_PEDIDOS + [SEM_CANAL_PEDIDO], description: CANAL_PEDIDO_DESCRIPTION },
             # #2858 F3: as ferramentas prontas que o agente novo precisa (lista vazia = nenhuma combina).
-            ferramentas_prontas: ProntasSugeridas.schema
+            ferramentas_prontas: ProntasSugeridas.schema,
+            # #3547: as respostas prontas da pergunta da vez, escritas junto com ela (a tela as mostra como botões).
+            opcoes_de_resposta: OpcoesDeResposta::SCHEMA_DA_CRIACAO
           },
           required: %w[name agent_type instruction scaffold human_card greeting fallback_message
                        handoff_rule starter_questions tone guardrails voice needs_more_info next_question
-                       user_asked_to_close canal_pedido ferramentas_prontas],
+                       user_asked_to_close canal_pedido ferramentas_prontas opcoes_de_resposta],
           additionalProperties: false
         }
       }.freeze
@@ -109,7 +111,8 @@ module Autonomia
       # aqui, DEPOIS da última fala do dono, e com tool_choice 'none' no lugar de tirar a busca da mesa.
       LEAN_TURN_NOTE = <<~NOTE.freeze
         COLETA ENXUTA (aviso da plataforma, só nesta chamada): decida e pergunte, sem redigir a configuração.
-        Preencha needs_more_info, next_question, user_asked_to_close, canal_pedido, name (só se o usuário já disse) e agent_type.
+        Preencha needs_more_info, next_question, opcoes_de_resposta, user_asked_to_close, canal_pedido,
+        name (só se o usuário já disse) e agent_type.
         Devolva instruction, scaffold, human_card, greeting, fallback_message, handoff_rule e tone como string vazia,
         starter_questions, guardrails e ferramentas_prontas como lista vazia, e voice com qualquer valor (é descartado). Se for hora de
         fechar, devolva needs_more_info=false e next_question vazio: a plataforma pede a configuração completa em seguida.
@@ -1280,13 +1283,19 @@ module Autonomia
         estado = self.class.state_for(parsed)
         return estado unless criacao?
 
-        estado.merge('canal_pedido' => self.class.canal_pedido_for(parsed['canal_pedido'])).merge(prontas_do_turno(parsed))
+        estado.merge('canal_pedido' => self.class.canal_pedido_for(parsed['canal_pedido']),
+                     'opcoes_de_resposta' => opcoes_da_criacao(parsed)).merge(prontas_do_turno(parsed))
       end
 
       # #2858 F3: o "já vem com" e o "também combina" da Confira, como o canal (no state e no config do agente).
       # #2881: com modelo pronto o turno não grava estas chaves. As do modelo (fixas, filtradas pelo que a conta tem
       # liberado) nascem com a conversa e com o rascunho, e depois só a edição do dono as muda (`ModelosDeRamo::Edicao`).
       # Gravá-las daqui, da cópia da conversa lida no começo do turno, desfaria uma mudança feita com o turno em andamento.
+      # #3547: as respostas prontas da pergunta da vez (o filtro é só de tamanho e quantidade). Sem pergunta, nenhuma.
+      def opcoes_da_criacao(parsed)
+        parsed['needs_more_info'] == true ? OpcoesDeResposta.filtrar(parsed) : []
+      end
+
       def prontas_do_turno(parsed)
         return {} if modelo_do_rascunho
 

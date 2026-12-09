@@ -25,6 +25,17 @@ module Autonomia::Agents::Builder::OpcoesDeResposta
 
   SCHEMA = { type: 'array', maxItems: MAXIMO, items: { type: 'string' }, description: DESCRIPTION }.freeze
 
+  # #3547 (PR B): na CRIAÇÃO, as respostas prontas saem junto com cada pergunta, do mesmo modelo que a escreve, em toda
+  # conta. Substituem os botões fixos da tela (loja, confeitaria…), que não sabiam do negócio nem da pergunta.
+  DESCRIPTION_DA_CRIACAO =
+    'Respostas prontas para a pergunta que voce faz em next_question (needs_more_info=true): o dono toca uma e ela vai ' \
+    'na hora como a fala dele. De 2 a 4, cada uma com ate 80 caracteres, escrita como o dono responderia, completa por ' \
+    'si e coerente com a pergunta e com o que voce ja sabe do negocio e do segmento dele. Nunca invente dado do negocio ' \
+    'que ele nao disse (preco, horario, endereco, nome). Vazia quando needs_more_info=false, quando nao ha pergunta ou ' \
+    'quando a pergunta pede algo que so o dono sabe (ex.: o nome do agente ou da empresa, um preco).'.freeze
+
+  SCHEMA_DA_CRIACAO = SCHEMA.merge(description: DESCRIPTION_DA_CRIACAO).freeze
+
   module_function
 
   # As opções que o modelo escreveu, sem disfarce (TextoSemDisfarce, #1669: sem invisíveis de formato, em NFKC e com os

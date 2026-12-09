@@ -64,7 +64,7 @@ describe('cópia da criação em pt_BR', () => {
       'Vou te fazer umas perguntas curtas. O agente só começa a atender quando você mandar.'
     );
     expect(wrapper.get('[data-linha-anexo]').text()).toBe(
-      'Tem um cardápio, uma tabela ou o seu site? Mande aqui. Não é obrigatório.'
+      'Tem uma tabela de preços, um folheto ou o seu site? Mande aqui. Não é obrigatório.'
     );
     semProibidas(wrapper.text());
   });

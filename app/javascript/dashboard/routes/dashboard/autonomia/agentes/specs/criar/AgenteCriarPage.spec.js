@@ -264,14 +264,42 @@ describe('AgenteCriarPage', () => {
     });
     expect(etapaAtual()).toBe('AGENTS.JORNADA.CRIAR.ETAPAS.CONTE');
     expect(wrapper.find('[data-exemplo]').exists()).toBe(true);
-    // #1369 — as ideias esperam a primeira pergunta do Construtor (não aparecem no "Pensando…").
-    expect(wrapper.find('[data-ideias]').exists()).toBe(false);
+    // #3547 — sem botões fixos: a pergunta chega sem respostas prontas e só o campo aparece.
+    expect(wrapper.find('[data-opcoes]').exists()).toBe(false);
     store.state['autonomiaBuildThreads/getMessages'] = [
       { role: 'assistant', content: 'Que tipo de negócio é o seu?' },
     ];
     store.state['autonomiaBuildThreads/getStatus'] = null;
     await flushPromises();
-    expect(wrapper.find('[data-ideias]').exists()).toBe(true);
+    expect(wrapper.find('[data-ideias]').exists()).toBe(false);
+    expect(wrapper.find('[data-opcoes]').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
+  // #3547 — as respostas prontas são as que o Construtor escreveu para a pergunta da vez; tocar numa envia.
+  it('offers the ready answers the Builder wrote for the question, and a tap sends it', async () => {
+    const wrapper = await montar({ query: { modelo: 'sdr' } });
+    store.state['autonomiaBuildThreads/getThread'] = { id: 7, agent_id: 90 };
+    store.state['autonomiaBuildThreads/getMessages'] = [
+      { role: 'assistant', content: 'Que tipo de negócio é o seu?' },
+    ];
+    store.state['autonomiaBuildThreads/getThreadState'] = {
+      opcoes_de_resposta: ['Loja de roupas', 'Clínica de estética'],
+    };
+    store.state['autonomiaBuildThreads/getStatus'] = null;
+    await flushPromises();
+
+    const botoes = wrapper.findAll('[data-opcoes] button');
+    expect(botoes.map(botao => botao.text())).toEqual([
+      'Loja de roupas',
+      'Clínica de estética',
+    ]);
+    await botoes[1].trigger('click');
+    await flushPromises();
+    expect(store.dispatch).toHaveBeenCalledWith(
+      'autonomiaBuildThreads/send',
+      expect.objectContaining({ content: 'Clínica de estética' })
+    );
     wrapper.unmount();
   });
 

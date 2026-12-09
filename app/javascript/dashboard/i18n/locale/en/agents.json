@@ -612,6 +612,7 @@
         "ESCREVENDO": "Typing…",
         "USOU": "Used: {arquivo}",
         "IDEIAS": "Ideas to start with",
+        "RESPOSTAS_PRONTAS": "Ready answers. Tap one to reply or write your own.",
         "QUEM_DISSE": "{quem}:",
         "FOTO_ENVIADA": "Photo sent",
         "PRINCIPAL": "Main agent"
@@ -1655,7 +1656,6 @@
           "TESTE_TITULO": "Test as if you were your customer",
           "TESTAR_NOME": "Test {nome}",
           "PENSANDO": "Thinking…",
-          "OPCOES_ROTULO": "Ready answers. Tap one or write your own.",
           "ASSISTENTE": "Creation assistant:",
           "VOCE": "You:",
           "CONVERSA": "Conversation",
@@ -2028,7 +2028,7 @@
           "SEM_CREDITO": "Your account's OpenAI key is out of credit.",
           "SEM_CREDITO_GARANTIA": "Add credit on OpenAI and tap Try again. What you told me is saved.",
           "SEM_CREDITO_LINK": "Add credit on OpenAI",
-          "ANEXO_FRASE": "Do you have a menu, a price list or your website? {acao} It is optional.",
+          "ANEXO_FRASE": "Do you have a price list, a brochure or your website? {acao} It is optional.",
           "ANEXO_ACAO": "Send it here.",
           "EXEMPLO_DO_MEU_JEITO": "E.g.: answer price and delivery questions for my store",
           "EXEMPLO_COPILOTO": "E.g.: summarize conversations and suggest replies for the team",
@@ -2038,12 +2038,6 @@
           "TESTAR_AGORA_TEXTO": "You can tell me more later.",
           "VER_EXEMPLO": "See the example",
           "VER_COMO": "See how {nome} answers",
-          "IDEIAS": {
-            "ROUPAS": "Clothing store",
-            "DOCES": "Bakery",
-            "ESTETICA": "Beauty clinic",
-            "OFICINA": "Car repair shop"
-          },
           "INTRO_AJUDANTE": "I will ask you a few short questions. The agent only starts helping other agents when you say so.",
           "EXEMPLO_AJUDANTE": "E.g.: answer the hardest questions about the products for the other agents"
         },

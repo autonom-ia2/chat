@@ -78,7 +78,7 @@ module Autonomia::Agents::Builder::AjustePorLista
     )
     { name: 'autonomia_agent_build_ajuste',
       schema: base.merge(properties: propriedades,
-                         required: base[:required] - %w[canal_pedido ferramentas_prontas] + NOVOS_CAMPOS) }.freeze
+                         required: (base[:required] - %w[canal_pedido ferramentas_prontas] + NOVOS_CAMPOS).uniq) }.freeze
   end
 
   TABELA_DE_DESTINO = <<~TXT.freeze

@@ -7,8 +7,9 @@ import RespostasRapidas from '../RespostasRapidas.vue';
 import MaterialDaConversa from './MaterialDaConversa.vue';
 
 // #1181 PR2 (protótipo T03) — a conversa com o Construtor, à esquerda (no celular, a tela inteira,
-// com o campo fixo embaixo). A IA fala primeiro; "ideias para começar" só antes da primeira resposta
-// (preenchem o campo, a pessoa edita e manda). Clipe opcional para arquivo ou foto; nada é
+// com o campo fixo embaixo). A IA fala primeiro. #3547: cada pergunta vem com as respostas prontas que o
+// próprio Construtor escreveu (`opcoes`); tocar numa envia na hora, como botão de resposta do WhatsApp. As
+// "ideias" do agente de ramo (#2881) preenchem o campo. Clipe opcional para arquivo ou foto; nada é
 // obrigatório. Falha vira cartão no lugar da resposta, com "Tentar de novo".
 // Recebe o estado pronto (useConversaDeCriacao na página) e só emite o que a pessoa fez. O texto do
 // campo é `v-model:rascunho`: a página o preenche ("Respondeu errado?") e o devolve quando o turno
@@ -27,6 +28,8 @@ const props = defineProps({
   fechada: { type: Boolean, default: false },
   respostas: { type: Number, default: 0 },
   ideias: { type: Array, default: () => [] },
+  // #3547 — as respostas prontas da pergunta da vez, do Construtor. Sem elas, só o campo.
+  opcoes: { type: Array, default: () => [] },
   exemploDoCampo: { type: String, default: '' },
   // #2881 — agente pronto por ramo: a conversa tem duas perguntas, e as ideias e o exemplo do campo acompanham cada
   // uma (a página troca os textos), não só a primeira.
@@ -61,23 +64,32 @@ const offline = computed(
     typeof navigator !== 'undefined' &&
     navigator.onLine === false
 );
-// #1369 — as ideias respondem à primeira pergunta do Construtor: só aparecem depois que ela chega
-// (não durante o "Pensando…" da abertura nem quando a abertura falhou).
-const primeiraPerguntaChegou = computed(
-  () => !props.pensando && props.falas.some(fala => fala.de === 'assistente')
+// #1369 — ideias e opções respondem à pergunta do Construtor: só com ela aberta, a última fala da conversa,
+// sem "Pensando…" e sem falha (#3547: senão a pessoa responderia a pergunta anterior debaixo do erro). Arquivo
+// mandado sem texto não é resposta (não sai turno): a pergunta continua aberta.
+const perguntaAberta = computed(
+  () =>
+    !props.pensando &&
+    !props.falhou &&
+    !props.fechada &&
+    props.falas.filter(fala => fala.de !== 'material').at(-1)?.de ===
+      'assistente'
 );
 const noComeco = computed(
   () => props.respostas === 0 || props.ideiasEmTodaPergunta
 );
 const mostrarIdeias = computed(
-  () =>
-    props.ideias.length > 0 &&
-    noComeco.value &&
-    !props.fechada &&
-    primeiraPerguntaChegou.value
+  () => props.ideias.length > 0 && noComeco.value && perguntaAberta.value
 );
+const mostrarOpcoes = computed(
+  () => props.opcoes.length > 0 && perguntaAberta.value
+);
+// #3547 — o convite do clipe aparece uma vez, logo depois da primeira resposta, e some quando algo foi mandado.
 const mostrarLinhaDoAnexo = computed(
-  () => props.respostas >= 1 && !props.fechada
+  () =>
+    props.respostas === 1 &&
+    !props.fechada &&
+    !props.falas.some(fala => fala.de === 'material')
 );
 const silencioso = computed(() => props.fechada && !props.celular);
 const placeholder = computed(() =>
@@ -95,6 +107,13 @@ const usarIdeia = async ideia => {
 const enviar = carga => {
   emit('enviar', carga);
   rascunho.value = '';
+};
+
+// A resposta pronta vai como a fala da pessoa; o que ela já tinha escrito fica no campo, e o foco volta a ele.
+const responderComOpcao = async opcao => {
+  emit('enviar', { texto: opcao, anexos: [] });
+  await nextTick();
+  compositor.value?.focar();
 };
 
 const abrirArquivos = () => compositor.value?.abrirArquivos();
@@ -242,6 +261,15 @@ defineExpose({ abrirArquivos, focar: () => compositor.value?.focar() });
         :rotulo="t('AGENTS.JORNADA.COMUM.IDEIAS')"
         :opcoes="ideias"
         @escolher="usarIdeia"
+      />
+      <RespostasRapidas
+        v-if="mostrarOpcoes"
+        data-opcoes
+        class="ps-10"
+        :empilhar="celular"
+        :rotulo="t('AGENTS.JORNADA.COMUM.RESPOSTAS_PRONTAS')"
+        :opcoes="opcoes"
+        @escolher="responderComOpcao"
       />
       <p
         v-if="mostrarLinhaDoAnexo"
