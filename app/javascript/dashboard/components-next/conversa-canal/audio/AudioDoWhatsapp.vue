@@ -164,6 +164,16 @@ const irPara = segundos => {
   atual.value = destino;
 };
 
+// #3508: o toque no tempo de uma fala da ligação gravada toca dali.
+const ouvirDe = async segundos => {
+  const el = player.value;
+  if (!el) return;
+  el.currentTime = Math.max(0, segundos);
+  atual.value = el.currentTime;
+  if (el.paused) await tocarOuPausar();
+};
+defineExpose({ ouvirDe });
+
 const irParaOPonteiro = evento => {
   const caixa = trilha.value?.getBoundingClientRect();
   if (!caixa?.width) return;
@@ -338,14 +348,19 @@ const rosto = computed(
       >
         {{ `${velocidade.toFixed(1)}×`.replace('.', ',') }}
       </button>
-      <span
+      <!-- #3508: o círculo do arquivo de áudio também toca e pausa (o alvo maior ao toque). O play ao lado
+           continua sendo o controle do teclado e do leitor de tela. -->
+      <button
         v-else-if="deArquivo"
+        type="button"
+        tabindex="-1"
         class="grid place-content-center size-[52px] flex-shrink-0 rounded-full bg-[#FF9500] text-white"
         aria-hidden="true"
         data-audio-arquivo
+        @click="tocarOuPausar"
       >
         <Icon icon="i-ph-headphones-fill" class="size-7" />
-      </span>
+      </button>
       <span v-else class="relative flex-shrink-0" aria-hidden="true">
         <Avatar v-bind="rosto" :size="52" rounded-full />
         <span

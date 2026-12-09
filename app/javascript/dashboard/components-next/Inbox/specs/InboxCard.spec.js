@@ -80,4 +80,15 @@ describe('InboxCard', () => {
     expect(mountCard().findComponent({ name: 'Avatar' }).exists()).toBe(true);
     expect(messageText(card)).toBe('Vendas: desconectado desde ontem');
   });
+
+  it('#3508: o aviso da chave da OpenAI mostra o ícone da chave no lugar da foto', () => {
+    const card = mountCard({
+      notificationType: 'ia_da_conta',
+      pushMessageBody: 'IA da conta: acabou o crédito na OpenAI.',
+      primaryActor: { id: 3, appId: 'crm_kanban_ai' },
+    });
+
+    expect(card.find('[data-aviso-da-ia-da-conta]').exists()).toBe(true);
+    expect(card.findComponent({ name: 'Avatar' }).exists()).toBe(false);
+  });
 });

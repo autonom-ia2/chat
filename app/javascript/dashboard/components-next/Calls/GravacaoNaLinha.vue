@@ -1,0 +1,140 @@
+<script setup>
+// O que a página Ligações mostra embaixo de uma ligação gravada do WhatsApp (#3508): o
+// resumo em uma linha com o caminho para a conversa (onde está o texto de tudo o que foi
+// dito), ou o que está acontecendo com a gravação. Os problemas da chave da OpenAI não
+// aparecem aqui: a faixa do topo da página cuida deles, uma vez só.
+import { computed, ref } from 'vue';
+import { useI18n } from 'vue-i18n';
+import { useRoute } from 'vue-router';
+import { useMapGetter } from 'dashboard/composables/store';
+import LigacoesWahaAPI from 'dashboard/api/ligacoesWaha';
+import Icon from 'dashboard/components-next/icon/Icon.vue';
+import { linhaDaGravacao } from 'dashboard/components-next/conversa-canal/ligacao/ligacao';
+
+const props = defineProps({
+  call: { type: Object, required: true },
+});
+
+const { t } = useI18n();
+const route = useRoute();
+const globalConfig = useMapGetter('globalConfig/get');
+
+const pedindo = ref(false);
+const pedido = ref(false);
+const pedidoFalhou = ref(false);
+
+const linha = computed(() => {
+  const atual = linhaDaGravacao(props.call);
+  if (pedido.value && atual?.tipo === 'nao_deu') return { tipo: 'fazendo' };
+  return atual;
+});
+
+const marca = computed(() => globalConfig.value?.installationName || '');
+
+const TEXTOS_SEM_AUDIO = {
+  a_caminho: 'LIGACAO_NO_PAINEL.GRAVACAO.A_CAMINHO_CURTO',
+  atrasada: 'LIGACAO_NO_PAINEL.GRAVACAO.ATRASADA_CURTO',
+  nao_gravada: 'LIGACAO_NO_PAINEL.GRAVACAO.NAO_GRAVADA_CURTO',
+};
+
+const textoSemAudio = computed(() => {
+  const chave = TEXTOS_SEM_AUDIO[linha.value?.tipo];
+  if (!chave) return '';
+  const avisada =
+    linha.value.avisada && marca.value && chave !== TEXTOS_SEM_AUDIO.a_caminho;
+  return t(avisada ? `${chave}_AVISADA` : chave, { marca: marca.value });
+});
+
+const naConversa = computed(() => ({
+  name: 'inbox_conversation',
+  params: {
+    accountId: route.params.accountId,
+    conversation_id: props.call.conversation?.displayId,
+  },
+  query: props.call.messageId ? { messageId: props.call.messageId } : {},
+}));
+
+const tentarDeNovo = async () => {
+  pedindo.value = true;
+  pedidoFalhou.value = false;
+  try {
+    await LigacoesWahaAPI.resumir(props.call.id);
+    pedido.value = true;
+  } catch {
+    pedidoFalhou.value = true;
+  } finally {
+    pedindo.value = false;
+  }
+};
+</script>
+
+<template>
+  <div
+    v-if="linha"
+    class="flex items-start gap-2 pb-3 -mt-1.5 lg:ps-[34px] text-body-main"
+    data-gravacao-na-linha
+  >
+    <template v-if="textoSemAudio">
+      <Icon
+        :icon="
+          linha.tipo === 'nao_gravada'
+            ? 'i-lucide-file-x-2'
+            : 'i-lucide-audio-lines'
+        "
+        class="size-4 mt-0.5 shrink-0 text-n-slate-10"
+      />
+      <span class="text-n-slate-11" role="status">{{ textoSemAudio }}</span>
+    </template>
+
+    <template v-else-if="linha.tipo === 'pronto'">
+      <Icon
+        icon="i-lucide-sparkles"
+        class="size-4 mt-0.5 shrink-0 text-n-teal-11"
+      />
+      <span class="min-w-0 flex-1 text-n-slate-12" data-resumo-na-linha>
+        {{ linha.quis }}
+        <template v-if="linha.combinado">
+          <b class="font-medium">{{
+            t('LIGACAO_NO_PAINEL.GRAVACAO.COMBINADO')
+          }}</b>
+          {{ linha.combinado }}
+        </template>
+        <RouterLink
+          :to="naConversa"
+          class="inline-flex items-center min-h-11 -my-3 ms-1 font-medium text-n-blue-11"
+          data-ver-na-conversa
+        >
+          {{ t('LIGACAO_NO_PAINEL.GRAVACAO.VER_NA_CONVERSA') }}
+        </RouterLink>
+      </span>
+    </template>
+
+    <template v-else>
+      <Icon
+        icon="i-lucide-sparkles"
+        class="size-4 mt-0.5 shrink-0 text-n-teal-11"
+      />
+      <span class="min-w-0 flex-1 text-n-slate-11" role="status">
+        <template v-if="linha.tipo === 'fazendo'">
+          {{ t('LIGACAO_NO_PAINEL.GRAVACAO.FAZENDO') }}
+        </template>
+        <template v-else>
+          {{
+            pedidoFalhou
+              ? t('LIGACAO_NO_PAINEL.GRAVACAO.TENTAR_FALHOU')
+              : t('LIGACAO_NO_PAINEL.GRAVACAO.NAO_DEU')
+          }}
+          <button
+            type="button"
+            class="inline-flex items-center min-h-11 -my-3 ms-1 px-0 bg-transparent font-medium text-n-blue-11"
+            :disabled="pedindo"
+            data-tentar-de-novo
+            @click="tentarDeNovo"
+          >
+            {{ t('LIGACAO_NO_PAINEL.GRAVACAO.TENTAR_DE_NOVO') }}
+          </button>
+        </template>
+      </span>
+    </template>
+  </div>
+</template>
