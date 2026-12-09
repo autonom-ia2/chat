@@ -31,12 +31,15 @@ module Autonomia
           # do corte por seção para esse texto (CortePorSecao.orcamento_para): o arquivo que chega de fora não multiplica o
           # texto (a chave repetida em cada campo, o endereço repetido em cada link, o título da coluna em cada fileira)
           # antes de o corte conferir. Passou, nenhum bloco: o material vai ao Chunker pelo texto, como sem a flag, e o log
-          # diz quanto. Quem lê o texto aos poucos (o PPTX, slide a slide) soma o que leu com #lido_para_o_orcamento.
-          def entregar_blocos(flag: FLAG_DOS_FORMATOS, referencia: nil)
+          # diz quanto. Quem lê o texto aos poucos (o PPTX, slide a slide) passa em `a_ler` o máximo que o texto ainda não
+          # lido pode ter (o tamanho do XML), e troca a previsão pelo lido com #lido_para_o_orcamento: o orçamento já nasce
+          # do documento inteiro, e no fim vale o do texto lido de fato.
+          def entregar_blocos(flag: FLAG_DOS_FORMATOS, referencia: nil, a_ler: 0)
             return unless estrutura_ligada?(flag)
 
-            @orcamento_dos_blocos = { gasto: 0, lido: referencia.length } if referencia
+            @orcamento_dos_blocos = { gasto: 0, lido: referencia.length, a_ler: a_ler } if referencia
             blocos = yield
+            gastar!('')
             @source.blocos = blocos if blocos.present?
           rescue Autonomia::Agents::Knowledge::CortePorSecao::AcimaDoOrcamento => e
             medida = { source_id: @source.id, formato: @source.source_type, motivo: e.message }
@@ -52,14 +55,18 @@ module Autonomia
             return texto if orcamento.nil?
 
             orcamento[:gasto] += texto.length
-            limite = Autonomia::Agents::Knowledge::CortePorSecao.orcamento_para(orcamento[:lido])
+            limite = Autonomia::Agents::Knowledge::CortePorSecao.orcamento_para(orcamento[:lido] + orcamento[:a_ler])
             return texto if orcamento[:gasto] <= limite
 
             raise Autonomia::Agents::Knowledge::CortePorSecao::AcimaDoOrcamento, "#{orcamento[:gasto]} caracteres, orçamento de #{limite}"
           end
 
-          def lido_para_o_orcamento(texto)
-            @orcamento_dos_blocos[:lido] += texto.to_s.length if @orcamento_dos_blocos
+          # `previsto`: o que tinha sido reservado em `a_ler` para este pedaço do texto.
+          def lido_para_o_orcamento(texto, previsto)
+            return if @orcamento_dos_blocos.nil?
+
+            @orcamento_dos_blocos[:lido] += texto.to_s.length
+            @orcamento_dos_blocos[:a_ler] -= previsto
           end
 
           def estrutura_ligada?(flag = FLAG_DOS_FORMATOS)

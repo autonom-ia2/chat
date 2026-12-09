@@ -274,6 +274,20 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Docx do
       end
     end
 
+    # #3536 — a célula enorme do cabeçalho mesclada em várias colunas virava uma cópia por coluna antes do teto.
+    context 'with a column title longer than the limit merged over many columns' do
+      let(:titulo) { 'T' * 10_000 }
+      let(:corpo) do
+        mesclada = "<w:tc><w:tcPr><w:gridSpan w:val=\"63\"/></w:tcPr>#{para(titulo)}</w:tc>"
+        "<w:tbl><w:tr><w:trPr><w:tblHeader/></w:trPr>#{mesclada}</w:tr>#{linha('Ouro', 'R$ 90')}</w:tbl>"
+      end
+
+      it 'writes the title once, in the first row without labels', :aggregate_failures do
+        expect(blocos.first[:itens]).to eq([titulo, 'Ouro | R$ 90'])
+        expect(blocos.first[:texto].length).to be < titulo.length + 100
+      end
+    end
+
     context 'with a rich file' do
       let(:estilos) { estilo('ListBullet', 'List Bullet', lista: true) }
       let(:corpo) do

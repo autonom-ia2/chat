@@ -35,11 +35,19 @@ module Autonomia::Agents::Knowledge::Processors::DocxTabelas
     # A tabela de uma linha só (a moldura que o Word usa para diagramar) é texto: um parágrafo com as células.
     return acrescentar_texto_da_fileira(blocos, fileiras.first) if fileiras.one?
 
-    de_cabecalho = fileiras_de_cabecalho(tabela, fileiras)
-    cabecalho = titulos_das_colunas(fileiras.first(de_cabecalho))
-    dados = fileiras.drop(de_cabecalho).each_with_object([]) { |fileira, grades| grades << celulas_da_fileira(fileira, acima: grades.last) }
-    bloco = bloco_de_tabela(cabecalho, dados)
+    bloco = bloco_de_tabela(*cabecalho_e_dados(tabela, fileiras))
     blocos << bloco if bloco
+  end
+
+  # [títulos das colunas, fileiras de dados]. Título de coluna longo demais: a tabela fica sem rótulos, com as linhas do
+  # cabeçalho como as outras (Blocos).
+  def cabecalho_e_dados(tabela, fileiras)
+    cabecalhos = fileiras.first(fileiras_de_cabecalho(tabela, fileiras))
+    cabecalho = titulos_das_colunas(cabecalhos.map { |fileira| celulas_da_fileira(fileira, repetir_mescladas: true) })
+    dados = fileiras.drop(cabecalhos.size).each_with_object([]) { |fileira, grades| grades << celulas_da_fileira(fileira, acima: grades.last) }
+    return [[], [*cabecalhos.map { |fileira| celulas_da_fileira(fileira) }, *dados]] if cabecalho.nil?
+
+    [cabecalho, dados]
   end
 
   def acrescentar_texto_da_fileira(blocos, fileira)
@@ -83,11 +91,19 @@ module Autonomia::Agents::Knowledge::Processors::DocxTabelas
     !marca.nil? && DESLIGADO.exclude?(marca.attribute_with_ns('val', NS_TABELA['w'])&.value.to_s)
   end
 
-  # O título de cada coluna da grade: a célula mesclada (`w:gridSpan`) cobre as colunas embaixo dela; duas linhas de
-  # cabeçalho se juntam por coluna.
-  def titulos_das_colunas(fileiras)
-    grades = fileiras.map { |fileira| celulas_da_fileira(fileira, repetir_mescladas: true) }
-    (0...grades.map(&:size).max.to_i).map { |coluna| grades.filter_map { |grade| grade[coluna].presence }.uniq.join(' ') }
+  # O título de cada coluna da grade: a célula mesclada (`w:gridSpan`) cobre as colunas embaixo dela, com o mesmo texto
+  # (a mesma string, sem cópia); duas linhas de cabeçalho se juntam por coluna. Nil quando um título passaria de
+  # Blocos::MAXIMO_DO_TITULO_DA_COLUNA: o tamanho é conferido antes de juntar, para a célula enorme mesclada em 63
+  # colunas não virar 63 cópias.
+  def titulos_das_colunas(grades)
+    colunas = (0...grades.map(&:size).max.to_i).map { |coluna| grades.filter_map { |grade| grade[coluna].presence }.uniq }
+    return if colunas.any? { |valores| titulo_longo?(valores) }
+
+    colunas.map { |valores| valores.one? ? valores.first : valores.join(' ') }
+  end
+
+  def titulo_longo?(valores)
+    valores.sum(&:length) + valores.size - 1 > MAXIMO_DO_TITULO_DA_COLUNA
   end
 
   # O texto de cada coluna da grade. Na fileira de dados, a célula mesclada fica na primeira coluna que ela cobre; a que

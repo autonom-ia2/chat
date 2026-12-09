@@ -90,6 +90,23 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Pptx do
       end
     end
 
+    # #3536 — o orçamento nasce da apresentação inteira: as notas do 1º slide não estouram antes de o 2º contar.
+    context 'with long notes on the first slide and a longer second slide' do
+      let(:arquivos) do
+        { 'ppt/slides/slide1.xml' => slide(caixa('a' * 10)),
+          'ppt/slides/_rels/slide1.xml.rels' => relacoes(['rId2', 'notesSlide', '../notesSlides/notesSlide1.xml']),
+          'ppt/notesSlides/notesSlide1.xml' => notas('n' * 200_001),
+          'ppt/slides/slide2.xml' => slide(caixa('b' * 20_000)) }
+      end
+
+      it 'keeps the notes in the blocks and the text as with the flag off', :aggregate_failures do
+        expect(blocos.pluck(:texto)).to include('n' * 200_001)
+        texto = described_class.new(fonte).extract
+        account.disable_features!('rag_corte_formatos')
+        expect(described_class.new(fonte).extract).to eq(texto)
+      end
+    end
+
     context 'with a cell merged down over the next row' do
       let(:vazia) { '<a:tc><a:txBody><a:p><a:r><a:t></a:t></a:r></a:p></a:txBody></a:tc>' }
       let(:mesclada) { '<a:tc vMerge="1"><a:txBody><a:p/></a:txBody></a:tc>' }

@@ -311,6 +311,17 @@ RSpec.describe Autonomia::Agents::Knowledge::CortePorSecao do
     end
   end
 
+  # #3536 — a fileira repetida não pode tirar o trecho da seção da fileira única que vem depois dela.
+  it 'links a row that comes after many repeated rows to the piece that holds it', :aggregate_failures do
+    fileiras = (['Plano: Ouro | Valor: 90,00 | Rede: nacional ampla'] * 160) + ['Plano: Unico | Valor: 1,00 | Rede: so esta']
+    trechos = cortar([titulo('Precos', 1), { tipo: :tabela, texto: fileiras.join("\n"), itens: fileiras, pagina: 1 }])
+    unico = trechos.find { |trecho| trecho[:metadata][:material_type] == 'item' && trecho[:text].include?('Unico') }
+
+    expect(trechos[unico[:metadata][:trecho_da_secao]][:text]).to include(fileiras.last)
+    expect(trechos.select { |trecho| trecho[:text].end_with?(fileiras.first) && trecho[:metadata][:material_type] == 'item' })
+      .to all(satisfy { |item| item[:metadata][:trecho_da_secao].zero? })
+  end
+
   it 'links every row of a table cut in many pieces to the piece of the section that holds it', :aggregate_failures do
     fileiras = (1..300).map { |n| "Plano: P#{n} | Valor: #{n},00 | Rede: regional #{n}" }
     trechos = cortar([titulo('Precos', 1), { tipo: :tabela, texto: fileiras.join("\n"), itens: fileiras, pagina: 1 }])

@@ -63,9 +63,9 @@ class Autonomia::Agents::Knowledge::CortePorSecao
   def trechos
     @gasto = 0
     juntar_pequenas(secoes).each_with_object([]) do |secao, lista|
-      grupos = grupos(pedacos(secao.paragrafos))
-      pais = PaiDoItem.new(grupos, lista.size)
-      lista.concat(trechos_da(secao, grupos))
+      da_secao = trechos_da(secao)
+      pais = PaiDoItem.new(da_secao, lista.size)
+      lista.concat(da_secao)
       lista.concat(trechos_dos_itens(secao).map { |item| pais.ligar(item) })
     end
   end
@@ -105,8 +105,8 @@ class Autonomia::Agents::Knowledge::CortePorSecao
     end
   end
 
-  def trechos_da(secao, grupos)
-    grupos.map do |grupo|
+  def trechos_da(secao)
+    grupos(pedacos(secao.paragrafos)).map do |grupo|
       paginas = faixa(grupo.flat_map { |paragrafo| [paragrafo[:pagina], paragrafo[:pagina_fim]] })
       trecho(secao, grupo.pluck(:texto).join("\n\n"), paginas, 'secao')
     end
@@ -129,7 +129,7 @@ class Autonomia::Agents::Knowledge::CortePorSecao
 
     itens.flat_map do |abertura, item|
       fatias(item[:texto]).map do |texto|
-        trecho(secao, [abertura, texto].compact.join("\n"), faixa([item[:pagina]]), 'item').merge(nucleo: texto, origem: item[:paragrafo])
+        trecho(secao, [abertura, texto].compact.join("\n"), faixa([item[:pagina]]), 'item').merge(nucleo: texto)
       end
     end
   end
@@ -189,12 +189,12 @@ class Autonomia::Agents::Knowledge::CortePorSecao
   end
 
   # Parágrafo maior que o máximo vira vários, cortados no fim de frase (ou no espaço), nunca no meio da palavra. A tabela
-  # divide entre fileiras. Cada pedaço guarda o parágrafo de onde veio (`origem`), para o item achar o trecho dele.
+  # divide entre fileiras.
   def pedacos(paragrafos)
-    paragrafos.each_with_index.flat_map do |paragrafo, indice|
+    paragrafos.flat_map do |paragrafo|
       textos = paragrafo[:tipo] == :tabela ? partes_da_tabela(paragrafo) : fatias(paragrafo[:texto])
       textos = ["#{paragrafo[:titulo]}\n#{textos.first}", *textos.drop(1)] if paragrafo[:titulo]
-      textos.map { |texto| paragrafo.merge(texto: texto, origem: indice) }
+      textos.map { |texto| paragrafo.merge(texto: texto) }
     end
   end
 
