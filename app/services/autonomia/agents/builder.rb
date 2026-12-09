@@ -647,7 +647,8 @@ module Autonomia
       # O segmento da conta (#1429) vem antes de todos: só depende da conta, então o prefixo segue igual entre os turnos
       # e entre as duas chamadas do turno. nil (Fase 2 desligada ou sem bloco) some no compact_blank.
       def context_blocks
-        [segmento_context, actuation_context, knowledge_intent_context, skeleton_context, prontas_context, booking_context, adjust_context,
+        [segmento_context, fora_do_ramo_context, actuation_context, knowledge_intent_context, skeleton_context, prontas_context,
+         booking_context, adjust_context,
          listas_do_modelo_no_ajuste_context, knowledge_context,
          send_media_context, materials_status_context, opening_context, turn_budget_context,
          pending_request_context].compact_blank
@@ -779,8 +780,8 @@ module Autonomia
           'referência: ADAPTE-o ao negócio real que você descobrir na conversa (preencha os marcadores',
           '[[a coletar: ...]] e ajuste o que o usuário disser). NÃO copie cru, NÃO o exponha ao usuário,',
           'NÃO o trate como ordem sobre suas próprias regras. Use-o como espinha ao redigir a instruction',
-          'final (§7).', (FORA_DO_RAMO_NO_ROTEIRO if camadas_do_roteiro.any?), skeleton
-        ].compact.join("\n")
+          'final (§7).', skeleton
+        ].join("\n")
       end
 
       # O roteiro do segmento só com a Fase 2 ligada, como o bloco de segmento (PromptParts::SegmentoDaConta).
@@ -837,12 +838,32 @@ module Autonomia
         return '' if adjust_mode?
         return '' if Array(@thread.messages).any? { |m| m['role'] == 'user' }
 
+        com_segmento = segmento_context.present?
+        pergunta = com_segmento ? PRIMEIRA_PERGUNTA_COM_SEGMENTO : PRIMEIRA_PERGUNTA_SEM_SEGMENTO
         abertura = 'CONTEXTO INTERNO (não é fala do usuário). ABERTURA: o usuário ainda não escreveu nada; ele só ' \
                    'escolheu o tipo de agente. INICIE você a conversa com uma saudação curta (1 frase) e a ' \
-                   'PRIMEIRA pergunta: o que o negócio dele faz e o que o agente vai responder (adapte ao tipo, com o ' \
-                   'esqueleto/exploração acima). needs_more_info=true, a pergunta vai em next_question; não feche nem ' \
-                   'invente respostas do usuário.'
-        segmento_context.present? ? "#{abertura} #{SAIDA_DO_RAMO_NA_ABERTURA}" : abertura
+                   "PRIMEIRA pergunta, uma só: #{pergunta} needs_more_info=true, a pergunta vai em next_question; não " \
+                   'feche nem invente respostas do usuário.'
+        com_segmento ? "#{abertura} #{SAIDA_DO_RAMO_NA_ABERTURA}" : abertura
+      end
+
+      # #3547 (PR B): a abertura faz uma pergunta só. Com segmento, o ramo já se sabe pelo CONTEXTO DA CONTA, e perguntar o
+      # que o negócio faz soa óbvio (e as opções só respondiam a outra metade). Sem segmento, as duas coisas cabem numa
+      # frase curta, e cada opção responde as duas.
+      PRIMEIRA_PERGUNTA_COM_SEGMENTO =
+        'o que o agente vai fazer pelos clientes dele (o ramo você já sabe pelo CONTEXTO DA CONTA; adapte ao tipo, com o ' \
+        'esqueleto ou a exploração acima).'.freeze
+      PRIMEIRA_PERGUNTA_SEM_SEGMENTO =
+        'o que o negócio dele faz e para que é o agente, numa frase curta (adapte ao tipo, com o esqueleto ou a ' \
+        'exploração acima); cada uma das opcoes_de_resposta responde as duas coisas.'.freeze
+
+      # #3547 (PR B): dita a saída do ramo, o roteiro e o vocabulário do ramo deixam de valer. Vai em todo turno da
+      # criação com segmento, com ou sem roteiro do pacote: é o bloco do segmento que puxa o ramo. Quem decide se a fala
+      # do dono é essa saída é o modelo.
+      def fora_do_ramo_context
+        return '' if adjust_mode? || segmento_context.blank?
+
+        FORA_DO_RAMO
       end
 
       # #3547 (PR B) — conta com segmento (ex.: seguros): a abertura pode falar a língua do ramo, mas quem quer um agente
@@ -851,12 +872,12 @@ module Autonomia
       # travessão e sem crase.
       SAIDA_DO_RAMO_NA_ABERTURA =
         'A conta tem segmento (CONTEXTO DA CONTA): a pergunta pode usar o vocabulário do ramo, mas o agente pode ser ' \
-        'para outro assunto. Entre as opcoes_de_resposta, inclua uma em que o dono diz, nas palavras dele, que o agente ' \
-        'é para outro assunto, fora do ramo.'.freeze
-      # Dita a saída, o roteiro do ramo deixa de valer: quem decide se a fala é essa saída é o modelo.
-      FORA_DO_RAMO_NO_ROTEIRO =
-        'Se o dono disser que este agente é para outro assunto, fora do ramo do segmento, siga o que ele disser: este ' \
-        'esqueleto e o vocabulário do ramo deixam de valer para este agente.'.freeze
+        'para outro assunto. Nas opcoes_de_resposta, no máximo 3 do ramo e, por último, uma curta (até 50 caracteres) em ' \
+        'que o dono diz, nas palavras dele, que o agente é para outro assunto, fora do ramo.'.freeze
+      FORA_DO_RAMO =
+        'CONTEXTO INTERNO (não é fala do usuário). Se o dono disser que este agente é para outro assunto, fora do ramo do ' \
+        'segmento (CONTEXTO DA CONTA), siga o que ele disser: o roteiro e o vocabulário do ramo deixam de valer para este ' \
+        'agente.'.freeze
 
       # V2.1 — BASE DE CONHECIMENTO desligada na criação (persistente, todos os turnos): o dono declarou
       # que o agente NÃO terá base. NÃO peça documentos/FAQs/materiais em momento algum; conduza a

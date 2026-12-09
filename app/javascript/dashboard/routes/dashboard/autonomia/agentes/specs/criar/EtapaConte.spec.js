@@ -107,6 +107,22 @@ describe('EtapaConte', () => {
     expect(document.activeElement).toBe(wrapper.get('textarea').element);
   });
 
+  // #3547 — no celular, tocar numa resposta pronta não abre o teclado: quem tocou não queria digitar.
+  it('on the phone, a ready answer sends without focusing the field', async () => {
+    const wrapper = montar({
+      opcoes: ['Loja de roupas', 'Clínica'],
+      celular: true,
+    });
+    await wrapper.get('[data-opcoes]').findAll('button')[0].trigger('click');
+    await wrapper.vm.$nextTick();
+
+    expect(wrapper.emitted('enviar')[0][0]).toEqual({
+      texto: 'Loja de roupas',
+      anexos: [],
+    });
+    expect(document.activeElement).not.toBe(wrapper.get('textarea').element);
+  });
+
   it('shows the ready answers only with the question open: not while thinking, after a failure or once closed', async () => {
     const wrapper = montar({ opcoes: ['Sim', 'Não'], respostas: 3 });
     expect(wrapper.findAll('[data-opcoes] button')).toHaveLength(2);

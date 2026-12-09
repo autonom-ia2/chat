@@ -31,7 +31,8 @@ module Autonomia::Agents::Builder::OpcoesDeResposta
     'Respostas prontas para a pergunta que voce faz em next_question (needs_more_info=true): o dono toca uma e ela vai ' \
     'na hora como a fala dele. De 2 a 4, cada uma com ate 80 caracteres, escrita como o dono responderia, completa por ' \
     'si e coerente com a pergunta e com o que voce ja sabe do negocio e do segmento dele. Nunca invente dado do negocio ' \
-    'que ele nao disse (preco, horario, endereco, nome). Vazia quando needs_more_info=false, quando nao ha pergunta ou ' \
+    'que ele nao disse (preco, horario, endereco, nome). Nunca uma opcao que prometa contar depois (ex.: eu conto ' \
+    'quais): o detalhe que so o dono sabe ele digita. Vazia quando needs_more_info=false, quando nao ha pergunta ou ' \
     'quando a pergunta pede algo que so o dono sabe (ex.: o nome do agente ou da empresa, um preco).'.freeze
 
   SCHEMA_DA_CRIACAO = SCHEMA.merge(description: DESCRIPTION_DA_CRIACAO).freeze

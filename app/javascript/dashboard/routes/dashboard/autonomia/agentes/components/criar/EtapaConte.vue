@@ -112,6 +112,8 @@ const enviar = carga => {
 // A resposta pronta vai como a fala da pessoa; o que ela já tinha escrito fica no campo, e o foco volta a ele.
 const responderComOpcao = async opcao => {
   emit('enviar', { texto: opcao, anexos: [] });
+  // No celular, focar o campo abre o teclado em quem tocou justamente para não digitar.
+  if (props.celular) return;
   await nextTick();
   compositor.value?.focar();
 };
