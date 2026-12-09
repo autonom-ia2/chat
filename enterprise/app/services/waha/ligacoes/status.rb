@@ -7,7 +7,11 @@
 # - completed, no_answer, rejected, failed: encerra o `Call` (o `reason` do motor vira o `end_reason`), avisa os
 #   navegadores e acrescenta na linha quem atendeu e quanto durou. Fim que chega antes do toque deixa uma marca, para
 #   o toque atrasado não fazer tocar uma ligação que já acabou.
-# - in_progress: nada na recebida; quem marca é o atendimento pelo painel (Atendimento#atender), antes do motor avisar.
+# - in_progress: na recebida, quem marca é o atendimento pelo painel (Atendimento#atender), antes do motor avisar.
+#   Durante a ligação, o motor avisa a espera e o lado extra (#3512): Passagem.do_motor segue a passagem e reenvia a
+#   música que faltou. Vale também para a ligação feita.
+# - Fim em espera (#3512, `onHold: true`): o cartão diz "O cliente desligou enquanto esperava", a linha guarda quanto
+#   ele esperou, e quem recebia a passagem vê que ela não aconteceu.
 # Ligação feita pelo atendente (#3509, `direction: outgoing`): o `Call` e a linha já existem (Waha::Ligacoes::Ligar).
 # Nunca toca ninguém; in_progress marca que o cliente atendeu (o tempo conta daí); o fim põe o motivo na linha
 # (Waha::Ligacoes::LinhaDeSaida). O aviso que chega antes do registro fica guardado em ordem
@@ -28,7 +32,6 @@ class Waha::Ligacoes::Status
 
   def perform
     return if fora_do_painel?
-    return unless @inbox.account.feature_enabled?(Waha::Ligacoes::Chave::FLAG)
 
     resultado = seguir_a_ligacao
     registrar_gravacao
@@ -43,13 +46,16 @@ class Waha::Ligacoes::Status
 
     case @evento['status']
     when 'ringing' then tocou
+    when 'in_progress' then em_curso
     when *TERMINAIS then terminou
     end
   end
 
-  # Vídeo e grupo o motor não atende; sem id não há ligação para seguir.
+  # Vídeo, grupo, sem id, ou conta sem a flag: o painel não acompanha esta ligação.
   def fora_do_painel?
-    @evento['isVideo'] == true || @evento['isGroup'] == true || call_id.blank?
+    return true if @evento['isVideo'] == true || @evento['isGroup'] == true || call_id.blank?
+
+    !@inbox.account.feature_enabled?(Waha::Ligacoes::Chave::FLAG)
   end
 
   def call_id
@@ -75,6 +81,11 @@ class Waha::Ligacoes::Status
     call
   end
 
+  def em_curso
+    call = registro
+    Waha::Ligacoes::Passagem.do_motor(call, @evento) if call&.in_progress?
+  end
+
   def fechar_o_que_ja_acabou(call)
     call.with_lock { Waha::Ligacoes::Fim.encerrar!(call, 'no_answer', end_reason: Waha::Ligacoes::Fim::FORA_DO_MOTOR) unless call.terminal? }
     nil
@@ -93,31 +104,44 @@ class Waha::Ligacoes::Status
     call = registro
     return marcar_fim_antes_do_toque if call.nil?
 
+    passagem = nil
     encerrado = call.with_lock do
       next false if call.terminal?
 
+      passagem = Waha::Ligacoes::Passagem.de(call)
       encerrar!(call)
       true
     end
     return unless encerrado
 
     avisar_fim(call)
+    Waha::Ligacoes::Passagem.acabou(call, passagem)
     acrescentar_na_linha(call)
   end
 
   def encerrar!(call)
     duracao = @evento['durationSeconds'].presence&.to_i
     duracao ||= (Time.current - call.started_at).to_i if call.in_progress? && call.started_at
+    @esperou = esperou(call)
     call.update!(status: @evento['status'], end_reason: @evento['reason'].presence, duration_seconds: duracao,
-                 meta: (call.meta || {}).merge('ended_at' => Time.zone.now.to_i))
+                 meta: (call.meta || {}).except(Waha::Ligacoes::Passagem::CHAVE).merge('ended_at' => Time.zone.now.to_i))
     marcar_conversa(call)
+  end
+
+  # Quantos segundos o cliente ficou na música, quando desligou em espera; senão nil.
+  def esperou(call)
+    return unless @evento['onHold'] == true
+
+    desde = call.meta.to_h[Waha::Ligacoes::Espera::CHAVE] || @evento['heldAt']
+    desde ? [Time.zone.now.to_i - desde.to_i, 0].max : true
   end
 
   def avisar_fim(call)
     call.broadcast_voice_call_event('ended', status: call.display_status, end_reason: call.end_reason,
                                              duration_seconds: call.duration_seconds,
                                              accepted_by_agent_id: call.accepted_by_agent_id,
-                                             accepted_by_agent_name: call.accepted_by_agent&.available_name)
+                                             accepted_by_agent_name: call.accepted_by_agent&.available_name,
+                                             em_espera: !@esperou.nil?)
   end
 
   def de_saida
@@ -125,7 +149,9 @@ class Waha::Ligacoes::Status
     return guardar_para_o_registro if call.nil?
 
     case @evento['status']
-    when 'in_progress' then Waha::Ligacoes::Saida.atendeu!(call, @evento)
+    when 'in_progress'
+      Waha::Ligacoes::Saida.atendeu!(call, @evento)
+      em_curso
     when *TERMINAIS then terminou
     end
   end
@@ -139,12 +165,13 @@ class Waha::Ligacoes::Status
   end
 
   def acrescentar_na_linha(call)
-    return Waha::Ligacoes::LinhaDeSaida.terminou!(call) if call.outgoing?
+    return Waha::Ligacoes::LinhaDeSaida.terminou!(call, esperou: @esperou) if call.outgoing?
 
     if call.accepted_by_agent_id.present?
       Waha::Ligacoes::LinhaDaConversa.atualizar!(@inbox, call_id, 'ended',
                                                  'agente' => call.accepted_by_agent&.available_name,
-                                                 'duracao' => call.duration_seconds, 'caiu' => CAIU.include?(call.end_reason) || nil)
+                                                 'duracao' => call.duration_seconds, 'caiu' => CAIU.include?(call.end_reason) || nil,
+                                                 'em_espera' => @esperou)
     elsif call.end_reason == 'accepted_elsewhere'
       Waha::Ligacoes::LinhaDaConversa.atualizar!(@inbox, call_id, 'answered', 'no_celular' => true)
     end

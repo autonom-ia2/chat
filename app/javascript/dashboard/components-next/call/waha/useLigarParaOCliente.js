@@ -85,6 +85,8 @@ export const useLigarParaOCliente = ({
       id,
       end_reason: call.reason,
       duration_seconds: call.durationSeconds ?? null,
+      // O cliente desligou na música (#3512): o cartão diz isso, como no aviso do servidor.
+      em_espera: call.onHold === true,
     });
 
   // O status do motor que chega pelo próprio socket do áudio.
@@ -201,7 +203,7 @@ export const useLigarParaOCliente = ({
     try {
       await conectar(resposta.audio_url, {
         aoStatus: aoStatus(id),
-        aoFechar: codigo => aoFecharOAudio(atual(id), codigo),
+        aoFechar: (codigo, motivo) => aoFecharOAudio(atual(id), codigo, motivo),
         aoTrocarMicrofone: () => mudar(id, { foneTrocado: true }),
       });
     } catch (_) {

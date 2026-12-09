@@ -10,6 +10,7 @@ import Spinner from 'dashboard/components-next/spinner/Spinner.vue';
 import Button from 'dashboard/components-next/button/Button.vue';
 import LigacoesWahaAPI from 'dashboard/api/ligacoesWaha';
 import LigacoesDaCaixaVisual from './LigacoesDaCaixaVisual.vue';
+import MusicaDaCaixa from './MusicaDaCaixa.vue';
 
 const props = defineProps({
   inbox: { type: Object, required: true },
@@ -187,26 +188,29 @@ onMounted(ler);
       />
     </div>
     <Spinner v-if="!lida" class="size-6 text-n-slate-11" />
-    <LigacoesDaCaixaVisual
-      v-else
-      :situacao="situacao"
-      :ligado="ligado"
-      :disponivel="disponivel"
-      :motivo="motivo"
-      :pode-mudar="podeMudar"
-      :liga="liga"
-      :limite-ligado="limitePorDia !== null"
-      :limite-por-dia="limitePorDia ?? LIMITE_PADRAO"
-      :feitas-hoje="feitasHoje"
-      :limite-salvo="limiteSalvo"
-      :limite-nao-salvo="limiteNaoSalvo"
-      @alternar="mudar(!ligado)"
-      @tentar-de-novo="tentarDeNovo"
-      @alternar-limite="
-        salvarLimite(limitePorDia === null ? LIMITE_PADRAO : null)
-      "
-      @mudar-limite="salvarLimite"
-      @tentar-salvar-limite="salvarLimite(limiteQueNaoPassou)"
-    />
+    <div v-else class="flex flex-col gap-8">
+      <LigacoesDaCaixaVisual
+        :situacao="situacao"
+        :ligado="ligado"
+        :disponivel="disponivel"
+        :motivo="motivo"
+        :pode-mudar="podeMudar"
+        :liga="liga"
+        :limite-ligado="limitePorDia !== null"
+        :limite-por-dia="limitePorDia ?? LIMITE_PADRAO"
+        :feitas-hoje="feitasHoje"
+        :limite-salvo="limiteSalvo"
+        :limite-nao-salvo="limiteNaoSalvo"
+        @alternar="mudar(!ligado)"
+        @tentar-de-novo="tentarDeNovo"
+        @alternar-limite="
+          salvarLimite(limitePorDia === null ? LIMITE_PADRAO : null)
+        "
+        @mudar-limite="salvarLimite"
+        @tentar-salvar-limite="salvarLimite(limiteQueNaoPassou)"
+      />
+      <!-- #3512: a música que o cliente ouve em espera; só com as ligações pelo painel ligadas -->
+      <MusicaDaCaixa v-if="ligado" :inbox="inbox" />
+    </div>
   </div>
 </template>
