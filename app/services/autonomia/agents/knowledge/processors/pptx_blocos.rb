@@ -1,11 +1,13 @@
 # #1431 (F1, PR 2a #3536) — os blocos da apresentação para o corte por seção: 1 slide = 1 seção.
 # - título da seção: o texto do espaço reservado de título do slide (`title` / `ctrTitle`); sem ele, "Slide N";
 # - cada caixa de texto vira um parágrafo com um item por parágrafo dela (o marcador do slide);
-# - tabela com o cabeçalho de cada coluna;
+# - tabela: a primeira linha é o cabeçalho só quando a tabela a marca como tal (`a:tblPr firstRow`, o "Linha de
+#   cabeçalho" do PowerPoint); sem a marca, as fileiras sem rótulo, como no PDF;
 # - as notas do apresentador entram no fim da seção do slide;
 # - número, data e rodapé do slide ficam fora;
 # - a ordem é a da apresentação (`ppt/presentation.xml`, pela lista de slides e as relações), e o número do slide nessa
-#   ordem vai como página de cada bloco. Sem essa lista, a ordem do número do arquivo, como no texto.
+#   ordem vai como página de cada bloco. Sem essa lista, a ordem do número do arquivo, como no texto;
+# - o que se lê além dos slides (a apresentação, as relações e as notas) divide um teto só com eles, MAX_DECOMPRESSED_BYTES.
 module Autonomia::Agents::Knowledge::Processors::PptxBlocos
   include Autonomia::Agents::Knowledge::Processors::Blocos
 
@@ -22,12 +24,13 @@ module Autonomia::Agents::Knowledge::Processors::PptxBlocos
   private
 
   def blocos_da_apresentacao(zip, slides)
+    @lido_alem_dos_slides = slides.sum(&:size)
     ordem_da_apresentacao(zip, slides).each_with_index.flat_map { |entrada, indice| blocos_do_slide(zip, entrada, indice + 1) }
   end
 
   def ordem_da_apresentacao(zip, slides)
     alvos = relacoes(zip.find_entry(RELACOES_DA_APRESENTACAO))
-    lista = ler_xml(zip.find_entry(APRESENTACAO))&.xpath('//p:sldIdLst/p:sldId/@r:id', NS_BLOCOS)
+    lista = ler_parte(zip.find_entry(APRESENTACAO))&.xpath('//p:sldIdLst/p:sldId/@r:id', NS_BLOCOS)
     nomes = lista.to_a.filter_map { |id| alvos[id.value]&.then { |alvo| caminho_no_zip('ppt', alvo) } }
     ordenados = nomes.filter_map { |nome| slides.find { |entrada| entrada.name == nome } }
     ordenados.any? ? ordenados : slides
@@ -90,13 +93,18 @@ module Autonomia::Agents::Knowledge::Processors::PptxBlocos
     end
     return if fileiras.size < 2
 
-    bloco_de_tabela(fileiras.first, fileiras.drop(1), pagina: numero)
+    de_cabecalho = cabecalho_marcado?(forma) ? 1 : 0
+    bloco_de_tabela(fileiras.first(de_cabecalho).first.to_a, fileiras.drop(de_cabecalho), pagina: numero)
+  end
+
+  def cabecalho_marcado?(forma)
+    %w[1 true].include?(forma.at_xpath('.//a:tbl/a:tblPr/@firstRow', NS_BLOCOS)&.value)
   end
 
   # As notas do apresentador do slide (o espaço reservado do corpo da página de notas).
   def caixas_das_notas(zip, entrada, numero)
     nome = relacoes(zip.find_entry(relacoes_do(entrada.name)), tipo: RELACAO_DAS_NOTAS).values.first
-    doc = nome && ler_xml(zip.find_entry(caminho_no_zip(File.dirname(entrada.name), nome)))
+    doc = nome && ler_parte(zip.find_entry(caminho_no_zip(File.dirname(entrada.name), nome)))
     return [] if doc.nil?
 
     formas(doc.at_xpath('//p:cSld/p:spTree', NS_BLOCOS)).filter_map do |forma|
@@ -109,7 +117,7 @@ module Autonomia::Agents::Knowledge::Processors::PptxBlocos
 
   # { Id => alvo } das relações de uma parte; com `tipo`, só as relações desse tipo.
   def relacoes(entrada, tipo: nil)
-    doc = ler_xml(entrada)
+    doc = ler_parte(entrada)
     return {} if doc.nil?
 
     doc.remove_namespaces!
@@ -124,6 +132,14 @@ module Autonomia::Agents::Knowledge::Processors::PptxBlocos
   # O alvo da relação é relativo à pasta da parte que aponta ("../notesSlides/notesSlide1.xml"); o absoluto começa em "/".
   def caminho_no_zip(pasta, alvo)
     Pathname.new("/#{pasta}").join(alvo).cleanpath.to_s.delete_prefix('/')
+  end
+
+  # A parte que não é slide, enquanto cabe no teto que divide com os slides; passou dele, fica de fora.
+  def ler_parte(entrada)
+    return if entrada.nil? || @lido_alem_dos_slides + entrada.size > self.class::MAX_DECOMPRESSED_BYTES
+
+    @lido_alem_dos_slides += entrada.size
+    ler_xml(entrada)
   end
 
   def ler_xml(entrada)

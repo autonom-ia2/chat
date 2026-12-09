@@ -4,13 +4,13 @@
 #   "Title" (nível 0) e "HeadingN" (nível N). O estilo "Título" do documento vale 0, acima do "Título 1";
 # - lista: o parágrafo numerado (`w:numPr`, no parágrafo ou no estilo); parágrafos seguidos da lista viram um parágrafo
 #   só, com um item por entrada;
-# - tabela: a linha marcada como cabeçalho (`w:tblHeader`) ou a primeira dá o título de cada coluna; a célula mesclada no
-#   cabeçalho (`w:gridSpan`) dá o título às colunas embaixo dela;
+# - tabela: DocxTabelas;
 # - texto: `w:tab` vira espaço e `w:br` vira quebra de linha; o conteúdo alternativo (`mc:Fallback`, a cópia da caixa de
 #   texto para leitor antigo) fica fora, para não sair duas vezes.
 # Nada aqui lê o texto da pessoa.
 module Autonomia::Agents::Knowledge::Processors::DocxBlocos
   include Autonomia::Agents::Knowledge::Processors::Blocos
+  include Autonomia::Agents::Knowledge::Processors::DocxTabelas
 
   STYLES_PATH = 'word/styles.xml'.freeze
   NS_BLOCOS = { 'w' => 'http://schemas.openxmlformats.org/wordprocessingml/2006/main',
@@ -29,7 +29,9 @@ module Autonomia::Agents::Knowledge::Processors::DocxBlocos
   private
 
   def blocos_do_docx(doc, estilos_xml)
-    @estilos = estilos_do(estilos_xml)
+    estilos = Nokogiri::XML(estilos_xml) if estilos_xml
+    @estilos = estilos_do(estilos)
+    @tabelas_com_cabecalho = tabelas_com_cabecalho(estilos)
     corpo = doc.at_xpath('/w:document/w:body', NS_BLOCOS)
     return [] if corpo.nil?
 
@@ -76,9 +78,10 @@ module Autonomia::Agents::Knowledge::Processors::DocxBlocos
     end.join.strip
   end
 
+  # O nível de tópico do próprio parágrafo vale antes do estilo, inclusive o 9 (texto do corpo num estilo de título).
   def nivel_do(paragrafo)
-    proprio = nivel_de_topico(paragrafo.at_xpath('./w:pPr/w:outlineLvl/@w:val', NS_BLOCOS))
-    return proprio if proprio
+    proprio = paragrafo.at_xpath('./w:pPr/w:outlineLvl/@w:val', NS_BLOCOS)
+    return nivel_de_topico(proprio) if proprio
 
     id = paragrafo.at_xpath('./w:pPr/w:pStyle/@w:val', NS_BLOCOS)&.value
     return if id.nil?
@@ -107,10 +110,10 @@ module Autonomia::Agents::Knowledge::Processors::DocxBlocos
   end
 
   # { id => { nivel:, lista: } } dos estilos de parágrafo, com o que cada um herda do estilo-base (`w:basedOn`).
-  def estilos_do(xml)
-    return {} if xml.nil?
+  def estilos_do(estilos)
+    return {} if estilos.nil?
 
-    proprios = Nokogiri::XML(xml).xpath('//w:style[@w:type="paragraph"]', NS_BLOCOS).to_h do |estilo|
+    proprios = estilos.xpath('//w:style[@w:type="paragraph"]', NS_BLOCOS).to_h do |estilo|
       [estilo.at_xpath('./@w:styleId', NS_BLOCOS)&.value, proprio_do_estilo(estilo)]
     end
     proprios.transform_values { |estilo| herdado(estilo, proprios) }
@@ -136,34 +139,5 @@ module Autonomia::Agents::Knowledge::Processors::DocxBlocos
     return 0 if nome == ESTILO_TITULO_DO_DOCUMENTO
 
     Integer(nome.delete_prefix(ESTILO_TITULO).strip, 10, exception: false) if nome.start_with?("#{ESTILO_TITULO} ")
-  end
-
-  def acrescentar_tabela(blocos, tabela)
-    fechar_lista(blocos)
-    fileiras = tabela.xpath('./w:tr', NS_BLOCOS).to_a
-    return if fileiras.empty?
-
-    de_cabecalho = [fileiras.take_while { |fileira| fileira.at_xpath('./w:trPr/w:tblHeader', NS_BLOCOS) }.size, 1].max
-    cabecalho = titulos_das_colunas(fileiras.first(de_cabecalho))
-    bloco = bloco_de_tabela(cabecalho, fileiras.drop(de_cabecalho).map { |fileira| celulas_da_fileira(fileira) })
-    # A tabela de uma linha só (a moldura que o Word usa para diagramar) é texto: um parágrafo com as células.
-    bloco ||= cabecalho.compact_blank.uniq.join(ENTRE_CELULAS).presence&.then { |texto| bloco_de_paragrafo(texto) }
-    blocos << bloco if bloco
-  end
-
-  # O título de cada coluna da grade: a célula mesclada (`w:gridSpan`) cobre as colunas embaixo dela; duas linhas de
-  # cabeçalho se juntam por coluna.
-  def titulos_das_colunas(fileiras)
-    grades = fileiras.map { |fileira| celulas_da_fileira(fileira, repetir_mescladas: true) }
-    (0...grades.map(&:size).max.to_i).map { |coluna| grades.filter_map { |grade| grade[coluna].presence }.uniq.join(' ') }
-  end
-
-  # O texto de cada coluna da grade. Na fileira de dados, a célula mesclada fica na primeira coluna que ela cobre.
-  def celulas_da_fileira(fileira, repetir_mescladas: false)
-    fileira.xpath('./w:tc', NS_BLOCOS).flat_map do |celula|
-      texto = celula.xpath('.//w:p', NS_BLOCOS).map { |paragrafo| texto_do(paragrafo) }.compact_blank.join(' ')
-      largura = [Integer(celula.at_xpath('./w:tcPr/w:gridSpan/@w:val', NS_BLOCOS)&.value.to_s, 10, exception: false) || 1, 1].max
-      repetir_mescladas ? Array.new(largura, texto) : [texto, *Array.new(largura - 1, '')]
-    end
   end
 end

@@ -69,13 +69,8 @@ module Autonomia
           # material da base (anexo da conversa, leitor de mídia do CRM, Guia: objetos sem agente), a Lia (instrução mantida)
           # e o Guia (system_key).
           def textos_das_paginas(paginas)
-            textos = em_paragrafos? ? textos_em_paragrafos(paginas) : paginas.map { |page| "#{page.text}\n" }
+            textos = agente_da_base? ? textos_em_paragrafos(paginas) : paginas.map { |page| "#{page.text}\n" }
             textos.map { |texto| texto.force_encoding('UTF-8').scrub('') }
-          end
-
-          def em_paragrafos?
-            agente = @source.respond_to?(:agent) ? @source.agent : nil
-            agente.present? && agente.instrucao_mantida? != true && agente.config.to_h['system_key'].blank?
           end
 
           def fase2_na_conta?

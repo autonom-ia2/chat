@@ -1,7 +1,7 @@
 require 'rails_helper'
 
 # #1431 (PR 2a, #3536) — a apresentação da base é lida slide a slide: 1 slide = 1 seção, com o título do slide (o
-# espaço reservado de título), os parágrafos de cada caixa de texto como itens, a tabela com o cabeçalho de cada coluna
+# espaço reservado de título), os parágrafos de cada caixa de texto como itens, a tabela com o cabeçalho marcado de cada coluna
 # e as notas do apresentador; a ordem é a da apresentação (presentation.xml), e o número do slide vai como página. Só com
 # a flag rag_corte_por_estrutura; o texto devolvido é o de antes. Arquivo .pptx de verdade, montado em memória.
 RSpec.describe Autonomia::Agents::Knowledge::Processors::Pptx do
@@ -38,9 +38,10 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Pptx do
     "<p:sp>#{ph}<p:txBody>#{paragrafos(*textos)}</p:txBody></p:sp>"
   end
 
-  def tabela(*linhas)
+  def tabela(*linhas, cabecalho: true)
+    propriedades = cabecalho ? '<a:tblPr firstRow="1"/>' : ''
     corpo = linhas.map { |linha| "<a:tr>#{linha.map { |texto| "<a:tc><a:txBody>#{paragrafos(texto)}</a:txBody></a:tc>" }.join}</a:tr>" }
-    "<p:graphicFrame><a:graphic><a:graphicData><a:tbl>#{corpo.join}</a:tbl></a:graphicData></a:graphic></p:graphicFrame>"
+    "<p:graphicFrame><a:graphic><a:graphicData><a:tbl>#{propriedades}#{corpo.join}</a:tbl></a:graphicData></a:graphic></p:graphicFrame>"
   end
 
   def slide(*formas)
@@ -85,6 +86,14 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Pptx do
            { tipo: :tabela, texto: 'Plano: Ouro | Preco: R$ 90', itens: ['Plano: Ouro | Preco: R$ 90'], pagina: 1 },
            { tipo: :paragrafo, texto: 'O Ouro cobre esporte radical.', itens: ['O Ouro cobre esporte radical.'], pagina: 1 }]
         )
+      end
+    end
+
+    context 'with a table not marked as having a header row' do
+      let(:arquivos) { { 'ppt/slides/slide1.xml' => slide(tabela(['Franquia', 'R$ 500'], ['Vidros', 'R$ 200'], cabecalho: false)) } }
+
+      it 'keeps every row without labels taken from the first one' do
+        expect(blocos.find { |bloco| bloco[:tipo] == :tabela }[:itens]).to eq(['Franquia | R$ 500', 'Vidros | R$ 200'])
       end
     end
 

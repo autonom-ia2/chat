@@ -45,7 +45,7 @@ def resumo(trechos)
   secao = trechos.reject { |trecho| de_item?(trecho) }
   tamanhos = secao.map { |trecho| trecho[:text].size }
   { secao: secao.size, item: trechos.size - secao.size, medio: tamanhos.sum / [tamanhos.size, 1].max,
-    minimo: tamanhos.min, maximo: tamanhos.max, repetidos: secao.size - secao.map { |trecho| trecho[:text] }.uniq.size }
+    minimo: tamanhos.min, maximo: tamanhos.max, repetidos: secao.size - secao.pluck(:text).uniq.size }
 end
 
 ARGV.each do |par|

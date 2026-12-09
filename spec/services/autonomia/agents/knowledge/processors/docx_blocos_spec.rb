@@ -43,6 +43,15 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Docx do
     "<w:tr>#{textos.map { |texto| celula(texto) }.join}</w:tr>"
   end
 
+  def linha_de_cabecalho(*textos)
+    "<w:tr><w:trPr><w:tblHeader/></w:trPr>#{textos.map { |texto| celula(texto) }.join}</w:tr>"
+  end
+
+  def linha_em_negrito(*textos)
+    celulas = textos.map { |texto| "<w:tc><w:p><w:r><w:rPr><w:b/></w:rPr><w:t>#{texto}</w:t></w:r></w:p></w:tc>" }
+    "<w:tr>#{celulas.join}</w:tr>"
+  end
+
   def estilo(id, nome, nivel: nil, lista: false)
     propriedades = [("<w:outlineLvl w:val=\"#{nivel}\"/>" if nivel),
                     ('<w:numPr><w:numId w:val="3"/></w:numPr>' if lista)].compact.join
@@ -105,8 +114,8 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Docx do
       end
     end
 
-    context 'with a table' do
-      let(:corpo) { "<w:tbl>#{linha('Plano', 'Preco')}#{linha('Ouro', 'R$ 90')}#{linha('Prata', '')}</w:tbl>" }
+    context 'with a table whose header row is marked to repeat' do
+      let(:corpo) { "<w:tbl>#{linha_de_cabecalho('Plano', 'Preco')}#{linha('Ouro', 'R$ 90')}#{linha('Prata', '')}</w:tbl>" }
 
       it 'puts the header of each column on every row, and leaves the empty cell out' do
         expect(blocos).to eq([{ tipo: :tabela, texto: "Plano: Ouro | Preco: R$ 90\nPlano: Prata",
@@ -114,14 +123,73 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Docx do
       end
     end
 
+    context 'with a bold first row' do
+      let(:corpo) { "<w:tbl>#{linha_em_negrito('Plano', 'Preco')}#{linha('Ouro', 'R$ 90')}</w:tbl>" }
+
+      it 'takes the bold row as the header' do
+        expect(blocos.first[:itens]).to eq(['Plano: Ouro | Preco: R$ 90'])
+      end
+    end
+
+    context 'with a table style that formats its first row' do
+      let(:estilos) do
+        '<w:style w:type="table" w:styleId="Grade4"><w:name w:val="Grid Table 4"/><w:tblStylePr w:type="firstRow"/></w:style>'
+      end
+      let(:corpo) do
+        '<w:tbl><w:tblPr><w:tblStyle w:val="Grade4"/><w:tblLook w:val="04A0"/></w:tblPr>' \
+          "#{linha('Plano', 'Preco')}#{linha('Ouro', 'R$ 90')}</w:tbl>"
+      end
+
+      it 'takes the first row as the header' do
+        expect(blocos.first[:itens]).to eq(['Plano: Ouro | Preco: R$ 90'])
+      end
+    end
+
+    context 'with a key and value table, no header' do
+      let(:corpo) { "<w:tbl>#{linha('Franquia', 'R$ 500')}#{linha('Vidros', 'R$ 200')}</w:tbl>" }
+
+      it 'keeps every row without labels taken from the first one' do
+        expect(blocos.first[:itens]).to eq(['Franquia | R$ 500', 'Vidros | R$ 200'])
+      end
+    end
+
+    context 'with a one-row table' do
+      let(:corpo) { "<w:tbl>#{linha('Cobre', 'Sim', 'Sim')}</w:tbl>" }
+
+      it 'is a paragraph that keeps repeated values' do
+        expect(blocos).to eq([{ tipo: :paragrafo, texto: 'Cobre | Sim | Sim' }])
+      end
+    end
+
     context 'with a merged header cell' do
       let(:corpo) do
         mesclada = "<w:tc><w:tcPr><w:gridSpan w:val=\"2\"/></w:tcPr>#{para('Franquia')}</w:tc>"
-        "<w:tbl><w:tr>#{mesclada}#{celula('Plano')}</w:tr>#{linha('Casco', '10%', 'Ouro')}</w:tbl>"
+        "<w:tbl><w:tr><w:trPr><w:tblHeader/></w:trPr>#{mesclada}#{celula('Plano')}</w:tr>#{linha('Casco', '10%', 'Ouro')}</w:tbl>"
       end
 
       it 'gives the merged title to every column under it' do
         expect(blocos.first[:itens]).to eq(['Franquia: Casco | Franquia: 10% | Plano: Ouro'])
+      end
+    end
+
+    context 'with a merged cell wider than Word allows' do
+      let(:corpo) do
+        larga = "<w:tc><w:tcPr><w:gridSpan w:val=\"100000000\"/></w:tcPr>#{para('Franquia')}</w:tc>"
+        "<w:tbl><w:tr><w:trPr><w:tblHeader/></w:trPr>#{larga}</w:tr>#{linha('Casco')}</w:tbl>"
+      end
+
+      it 'caps the width instead of building a column per declared cell' do
+        expect(blocos.first[:itens]).to eq(['Franquia: Casco'])
+      end
+    end
+
+    context 'with a heading style turned into body text on the paragraph' do
+      let(:corpo) do
+        '<w:p><w:pPr><w:pStyle w:val="Heading2"/><w:outlineLvl w:val="9"/></w:pPr><w:r><w:t>Nota</w:t></w:r></w:p>'
+      end
+
+      it 'keeps the paragraph as text' do
+        expect(blocos).to eq([{ tipo: :paragrafo, texto: 'Nota' }])
       end
     end
 
