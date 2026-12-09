@@ -118,6 +118,18 @@ describe Waha::Conexoes::DonoDaChave do
     end
   end
 
+  describe '#renovar! de quem já não é administradora' do
+    it 'em vez de renovar, passa as conexões para um administrador' do
+      rebaixar!(dona)
+      dona.access_token.regenerate_token
+
+      described_class.new(account).renovar!(dona.reload)
+
+      expect(dono_no_painel(caixa)).to eq(mais_antigo.id)
+      expect(chave_no_motor(caixa)).to eq(mais_antigo.access_token.token)
+    end
+  end
+
   describe 'quando acontece' do
     it 'rebaixar a dona a agente pede a troca, com quem fez a mudança' do
       Current.user = quem_mudou

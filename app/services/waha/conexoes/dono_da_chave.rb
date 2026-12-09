@@ -32,6 +32,8 @@ class Waha::Conexoes::DonoDaChave
 
   # A pessoa `dono` trocou a chave: as conexões dela passam a usar a nova.
   def renovar!(dono)
+    return passar!(de: dono.id) unless administradores.exists?(user_id: dono.id)
+
     apontar_todas!(caixas_de(dono.id), dono)
   end
 
