@@ -13,6 +13,9 @@ import { useCallHistoryStore } from 'dashboard/stores/callHistory';
 import CallListItem from 'dashboard/components-next/Calls/CallListItem.vue';
 import CallsEmptyState from 'dashboard/components-next/Calls/CallsEmptyState.vue';
 import CallsFilterBar from 'dashboard/components-next/Calls/CallsFilterBar.vue';
+import GravacaoNaLinha from 'dashboard/components-next/Calls/GravacaoNaLinha.vue';
+import FaixaDoResumo from 'dashboard/components-next/Calls/FaixaDoResumo.vue';
+import { problemaDaChaveNaLista } from 'dashboard/components-next/conversa-canal/ligacao/ligacao';
 import { CALL_ACTIVITY_PARAMS } from 'dashboard/components-next/Calls/constants';
 import PaginationFooter from 'dashboard/components-next/pagination/PaginationFooter.vue';
 import Spinner from 'dashboard/components-next/spinner/Spinner.vue';
@@ -48,6 +51,8 @@ const isVoiceEnabled = computed(
 );
 
 const calls = computed(() => callHistoryStore.records);
+// #3508: o resumo das ligações parado pela chave da OpenAI da conta vira uma faixa só, no topo.
+const problemaDaChave = computed(() => problemaDaChaveNaLista(calls.value));
 const meta = computed(() => callHistoryStore.meta);
 const isFetching = computed(() => callHistoryStore.uiFlags.isFetching);
 const accountUiFlags = useMapGetter('accounts/getUIFlags');
@@ -108,8 +113,8 @@ onMounted(async () => {
       until(() => accountUiFlags.value.isFetchingItem).toBe(false),
     ]);
     if (!isVoiceEnabled.value) return;
-    // Only admins see the assignee filter, so only they need the agent list.
-    if (isAdmin.value) store.dispatch('agents/get');
+    // Admins filter by agent; everyone reads in the summary notice whom to ask (#3508).
+    store.dispatch('agents/get');
     await fetchCalls();
   } finally {
     isInitializing.value = false;
@@ -132,7 +137,7 @@ onMounted(async () => {
     <header class="shrink-0">
       <div class="w-full px-6 pt-6">
         <h1 class="text-xl font-medium text-n-slate-12">
-          {{ t('CALLS_PAGE.HEADER') }}
+          {{ t('LIGACAO_NO_PAINEL.PAGINA.TITULO') }}
         </h1>
       </div>
       <CallsFilterBar
@@ -145,6 +150,11 @@ onMounted(async () => {
         :inboxes="voiceInboxes"
         :show-assignee="isAdmin"
       />
+      <FaixaDoResumo
+        v-if="problemaDaChave && !isFetching"
+        :estado="problemaDaChave"
+        class="mx-6"
+      />
     </header>
     <main class="flex-1 px-6 overflow-y-auto">
       <div class="w-full">
@@ -156,11 +166,13 @@ onMounted(async () => {
           class="flex items-center justify-center py-16"
         >
           <span class="text-base text-n-slate-11">
-            {{ t('CALLS_PAGE.EMPTY_STATE') }}
+            {{ t('LIGACAO_NO_PAINEL.PAGINA.NENHUMA') }}
           </span>
         </div>
         <template v-else>
-          <CallListItem v-for="call in calls" :key="call.id" :call="call" />
+          <CallListItem v-for="call in calls" :key="call.id" :call="call">
+            <GravacaoNaLinha :call="call" />
+          </CallListItem>
         </template>
       </div>
     </main>

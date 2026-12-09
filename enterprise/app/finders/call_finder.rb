@@ -85,8 +85,11 @@ class CallFinder
     @calls = @calls.where(created_at: Time.zone.at(@params[:since].to_i)..Time.zone.at(@params[:until].to_i))
   end
 
+  # #3508: a gravação da ligação WAHA é o áudio da linha na conversa (ou o anexo do próprio registro) e o resumo lê a
+  # chave da conta: tudo carregado de uma vez, sem uma consulta por linha da lista.
   def paginated_calls
-    @calls.includes(:contact, :conversation, :accepted_by_agent, inbox: :channel)
+    @calls.includes(:contact, :conversation, :accepted_by_agent, { inbox: :channel }, { account: :hooks },
+                    { recording_attachment: :blob }, { message: { attachments: { file_attachment: :blob } } })
           .order(created_at: :desc)
           .page(@params[:page] || 1)
           .per(RESULTS_PER_PAGE)

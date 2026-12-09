@@ -14,6 +14,7 @@ import ReplyBox from '../ReplyBox.vue';
 import AttachmentsPreview from '../../AttachmentsPreview.vue';
 import WhatsappTemplates from '../WhatsappTemplates/Modal.vue';
 import JanelaDeEmojis from 'dashboard/components-next/emoji/JanelaDeEmojis.vue';
+import { ANOTAR_LIGACAO } from 'dashboard/components-next/conversa-canal/ligacao/ligacao';
 
 // #2113: a conversa do Instagram com a cara do Direct vem da MessagesView (provide);
 // aqui ela fica desligada, como sem a tela, e cada teste do Instagram a liga.
@@ -502,6 +503,40 @@ describe('ReplyBox', () => {
         editorId: 'draft-1-REPLY',
         modelValue: 'half typed reply',
       });
+    });
+  });
+
+  describe('#3508: Anotar o que foi combinado na ligação', () => {
+    const anotar = async drafts => {
+      const { wrapper, store } = mountWith({
+        inbox: { channel_type: 'Channel::WebWidget' },
+        chat: { can_reply: true, status: 'open' },
+        drafts,
+      });
+      await nextTick();
+      emitter.emit(ANOTAR_LIGACAO, 'Combinado na ligação das 14:02: ');
+      await flushPromises();
+      return { wrapper, store };
+    };
+
+    it('abre a nota privada já começada, e a resposta guardada fica', async () => {
+      const { wrapper, store } = await anotar({
+        'draft-1-REPLY': 'resposta pela metade',
+      });
+
+      expect(topPanel(wrapper).mode).toBe(REPLY_EDITOR_MODES.NOTE);
+      expect(wrapper.vm.message).toBe('Combinado na ligação das 14:02: ');
+      expect(store.getters['draftMessages/get']('draft-1-REPLY')).toBe(
+        'resposta pela metade'
+      );
+    });
+
+    it('o que já estava na nota fica, e o começo entra embaixo', async () => {
+      const { wrapper } = await anotar({ 'draft-1-NOTE': 'ligar amanhã' });
+
+      expect(wrapper.vm.message).toBe(
+        'ligar amanhã\n\nCombinado na ligação das 14:02: '
+      );
     });
   });
 

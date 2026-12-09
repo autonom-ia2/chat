@@ -14,6 +14,8 @@ class Waha::Ligacoes::Status
   # O atendente caiu e não voltou, ou a ligação ficou sem som: na conversa, "A ligação caiu".
   CAIU = %w[agent_disconnected media_failed].freeze
   FIM_ANTES_DO_TOQUE_TTL = 10.minutes.to_i
+  # #3508: o `recording` do motor vira o estado da gravação na conversa (Gravacao). `recording` e `none` não mostram nada.
+  GRAVACAO = { 'pending' => 'a_caminho', 'skipped' => 'nao_gravada' }.freeze
 
   def initialize(inbox:, evento:)
     @inbox = inbox
@@ -24,10 +26,12 @@ class Waha::Ligacoes::Status
     return if @evento['isVideo'] == true || @evento['isGroup'] == true || call_id.blank?
     return unless @inbox.account.feature_enabled?(Waha::Ligacoes::Chave::FLAG)
 
-    case @evento['status']
-    when 'ringing' then tocou
-    when *TERMINAIS then terminou
-    end
+    resultado = case @evento['status']
+                when 'ringing' then tocou
+                when *TERMINAIS then terminou
+                end
+    registrar_gravacao
+    resultado
   end
 
   private
@@ -44,7 +48,7 @@ class Waha::Ligacoes::Status
     linha = Waha::Ligacoes::LinhaDaConversa.achar(@inbox, call_id)
     return :espera if linha.nil?
 
-    call = criar(linha.conversation)
+    call = criar(linha)
     return if call.nil?
 
     # O fim chegou entre a conferência acima e a criação: fecha já, sem tocar.
@@ -62,8 +66,9 @@ class Waha::Ligacoes::Status
     nil
   end
 
-  def criar(conversa)
-    Call.create!(account: @inbox.account, inbox: @inbox, conversation: conversa, contact: conversa.contact, provider: :waha,
+  def criar(linha)
+    Call.create!(account: @inbox.account, inbox: @inbox, conversation: linha.conversation, contact: linha.conversation.contact,
+                 message: linha, provider: :waha,
                  direction: :incoming, provider_call_id: call_id, status: 'ringing', meta: { 'initiated_at' => Time.zone.now.to_i })
   rescue ActiveRecord::RecordNotUnique
     # O mesmo toque processado duas vezes ao mesmo tempo: o outro já criou e já fez tocar.
@@ -113,6 +118,14 @@ class Waha::Ligacoes::Status
     elsif call.end_reason == 'accepted_elsewhere'
       Waha::Ligacoes::LinhaDaConversa.atualizar!(@inbox, call_id, 'answered', 'no_celular' => true)
     end
+  end
+
+  def registrar_gravacao
+    estado = GRAVACAO[@evento['recording']]
+    call = registro
+    return if estado.nil? || call.nil? || Waha::Ligacoes::Gravacao::GUARDADAS.include?(Waha::Ligacoes::Gravacao.estado(call))
+
+    Waha::Ligacoes::Gravacao.marcar!(call, estado: estado)
   end
 
   def marcar_conversa(call)

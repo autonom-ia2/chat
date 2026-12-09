@@ -101,6 +101,22 @@ describe('#actions', () => {
         { id: 7, read_at: expect.any(Date) },
       ]);
     });
+
+    it('#3508: o aviso da chave da OpenAI também é lido pelo id, sem marcar os outros', async () => {
+      axios.patch.mockResolvedValue({});
+      axios.post.mockClear();
+      await actions.read(
+        { commit },
+        {
+          id: 8,
+          unreadCount: 2,
+          primaryActorType: 'Integrations::Hook',
+          primaryActorId: 3,
+        }
+      );
+      expect(axios.patch).toHaveBeenCalledWith('/api/v1/notifications/8');
+      expect(axios.post).not.toHaveBeenCalled();
+    });
   });
 
   describe('#unread', () => {
