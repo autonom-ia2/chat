@@ -62,6 +62,20 @@ RSpec.describe Autonomia::Agents::Voz::Ferramentas do
     expect(tracker).to have_received(:capture_exception)
   end
 
+  it 'ninguém pôde ser avisado (contato bloqueado e banco falhando): a agente não diz que avisou' do
+    account.disable_features!('agente_so_informa')
+    create(:user, account: account, role: :administrator)
+    Autonomia::Agents::AgentInbox.create!(agent: agent, inbox: inbox, account: account, agent_bot: create(:agent_bot, account: account))
+    conversation.contact.update!(blocked: true)
+    allow(conversation).to receive(:with_lock).and_raise(ActiveRecord::LockWaitTimeout)
+    allow(ChatwootExceptionTracker).to receive(:new).and_return(instance_double(ChatwootExceptionTracker, capture_exception: nil))
+
+    saida, = ferramentas.executar('chamar_alguem_da_equipe', '{"motivo":"quer falar com o gerente"}', call_id: 'c1')
+
+    expect(JSON.parse(saida)).to include('ok' => false)
+    expect(Notification.where(notification_type: 'conversation_handoff_request').count).to eq(0)
+  end
+
   it 'consultar a base sem pergunta não busca nada' do
     expect(ferramentas.executar('consultar_base', '{}', call_id: 'c1')).to eq(['{"trechos":[]}', nil])
   end
