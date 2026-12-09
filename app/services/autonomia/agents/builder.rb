@@ -1352,7 +1352,7 @@ module Autonomia
         estado = self.class.state_for(parsed)
         return estado unless criacao?
 
-        estado.merge!('fora_do_ramo' => true) if fora_do_ramo?
+        estado['fora_do_ramo'] = true if fora_do_ramo?
         estado.merge('canal_pedido' => self.class.canal_pedido_for(parsed['canal_pedido']),
                      'opcoes_de_resposta' => opcoes_da_criacao(parsed)).merge(prontas_do_turno(parsed))
       end
