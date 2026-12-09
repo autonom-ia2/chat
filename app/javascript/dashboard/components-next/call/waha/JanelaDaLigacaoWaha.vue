@@ -533,11 +533,13 @@ const esperar = async ligacao => {
         estado: ESTADOS.EM_ESPERA,
         aguardando: '',
         emEsperaDesde,
+        esperaMudouEm: data?.espera_mudou_em ?? null,
       });
     else
       mudar(ligacao, {
         aguardando: '',
         emEsperaDesde,
+        esperaMudouEm: data?.espera_mudou_em ?? null,
         voltaPara: ESTADOS.EM_ESPERA,
       });
   } catch (erro) {
@@ -565,7 +567,7 @@ const voltarParaOCliente = async ligacao => {
     }
     try {
       // eslint-disable-next-line no-await-in-loop
-      await LigacoesWahaAPI.voltarParaOCliente(ligacao.id);
+      const { data } = await LigacoesWahaAPI.voltarParaOCliente(ligacao.id);
       if (!aindaAguardando(ligacao, 'retomar')) return;
       // O cliente voltou, mesmo que o cartão tenha mudado no meio (reconectando volta para a ligação).
       if (aindaEm(ligacao, ESTADOS.EM_ESPERA))
@@ -573,11 +575,13 @@ const voltarParaOCliente = async ligacao => {
           estado: ESTADOS.EM_LIGACAO,
           aguardando: '',
           emEsperaDesde: null,
+          esperaMudouEm: data?.espera_mudou_em ?? null,
         });
       else
         mudar(ligacao, {
           aguardando: '',
           emEsperaDesde: null,
+          esperaMudouEm: data?.espera_mudou_em ?? null,
           voltaPara: ESTADOS.EM_LIGACAO,
         });
       return;

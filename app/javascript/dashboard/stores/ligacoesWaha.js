@@ -54,6 +54,8 @@ export const daLigacao = data => ({
   espera: data.espera === true,
   podePassar: data.pode_passar === true,
   emEsperaDesde: data.em_espera_desde ? data.em_espera_desde * 1000 : null,
+  // Quando o painel mudou a espera pela última vez (s): aviso de espera mais velho que isto é descartado.
+  esperaMudouEm: data.espera_mudou_em ?? null,
   // 'espera' | 'retomar' | '': pedido ao servidor ainda sem resposta.
   aguardando: '',
   esperaFalhou: false,
@@ -189,17 +191,28 @@ export const useLigacoesWahaStore = defineStore('ligacoesWaha', {
       } else if (data.tipo === 'desfeita') {
         this.desfeita(ligacao, data);
       } else if (data.tipo === 'espera') {
-        this.esperaDoMotor(ligacao, data.em_espera_desde);
+        this.esperaDoMotor(ligacao, data.em_espera_desde, data.mudou_em);
       }
     },
 
     // O motor diz que a espera é outra: a resposta do "pôr em espera" (ou do "voltar para o cliente") se perdeu no
-    // caminho, e o cartão ficou dizendo o contrário do que o cliente ouve.
-    esperaDoMotor(ligacao, desde) {
+    // caminho, e o cartão ficou dizendo o contrário do que o cliente ouve. Aviso feito antes da última mudança que o
+    // cartão conhece (a ligação foi lida antes do "pôr em espera", por exemplo) não vale.
+    esperaDoMotor(ligacao, desde, mudouEm = null) {
+      if (
+        mudouEm != null &&
+        ligacao.esperaMudouEm != null &&
+        mudouEm < ligacao.esperaMudouEm
+      )
+        return;
       const emEsperaDesde = desde ? desde * 1000 : null;
       const para = emEsperaDesde ? ESTADOS.EM_ESPERA : ESTADOS.EM_LIGACAO;
       if (ligacao.estado === ESTADOS.RECONECTANDO) {
-        Object.assign(ligacao, { emEsperaDesde, voltaPara: para });
+        Object.assign(ligacao, {
+          emEsperaDesde,
+          voltaPara: para,
+          esperaMudouEm: mudouEm ?? ligacao.esperaMudouEm,
+        });
         return;
       }
       const de = emEsperaDesde ? ESTADOS.EM_LIGACAO : ESTADOS.EM_ESPERA;
@@ -207,6 +220,7 @@ export const useLigacoesWahaStore = defineStore('ligacoesWaha', {
       Object.assign(ligacao, {
         estado: para,
         emEsperaDesde,
+        esperaMudouEm: mudouEm ?? ligacao.esperaMudouEm,
         esperaFalhou: false,
         aguardando: '',
       });

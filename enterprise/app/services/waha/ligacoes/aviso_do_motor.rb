@@ -24,7 +24,9 @@ module Waha::Ligacoes::AvisoDoMotor
   def acertar_espera(call, evento)
     return unless evento.key?('onHold')
 
-    espera = Waha::Ligacoes::Espera.new(call: call)
+    # Relida agora: o job pode ter lido a ligação antes de um "pôr em espera" (o aviso leva `mudou_em`, e o cartão
+    # descarta o que for mais velho do que ele já sabe).
+    espera = Waha::Ligacoes::Espera.new(call: call.reload)
     return espera.avisar_espera if evento['onHold'] == call.meta.to_h.key?(Waha::Ligacoes::Espera::CHAVE)
 
     consultado_em = Time.zone.now.to_f

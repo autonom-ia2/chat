@@ -322,6 +322,34 @@ describe('espera e passar para colega (#3512)', () => {
     });
   });
 
+  it('aviso de espera feito antes da última mudança que o cartão conhece: não vale', () => {
+    emLigacao(1, {
+      estado: ESTADOS.EM_ESPERA,
+      emEsperaDesde: 1000,
+      esperaMudouEm: 1_765_300_010.5,
+    });
+
+    ligacoes.passagem({
+      id: 1,
+      tipo: 'espera',
+      em_espera_desde: null,
+      mudou_em: 1_765_300_000.1,
+    });
+
+    expect(ligacoes.ligacoes[0]).toMatchObject({
+      estado: ESTADOS.EM_ESPERA,
+      emEsperaDesde: 1000,
+    });
+  });
+
+  it('a ligação feita acabou com o cliente na música: "desligou enquanto esperava"', () => {
+    emLigacao(1, { estado: ESTADOS.EM_ESPERA, saida: {} });
+
+    ligacoes.terminou({ id: 1, end_reason: 'hangup_remote', em_espera: true });
+
+    expect(ligacoes.ligacoes[0].estado).toBe(ESTADOS.DESLIGOU_EM_ESPERA);
+  });
+
   it('a resposta do "voltar para o cliente" se perdeu e o motor voltou: o cartão sai da espera', () => {
     emLigacao(1, { estado: ESTADOS.EM_ESPERA, emEsperaDesde: 1000 });
 

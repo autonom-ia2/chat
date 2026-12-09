@@ -24,7 +24,7 @@ class Waha::Ligacoes::Espera
   # O que o cartão precisa saber da espera, junto dos dados da ligação (Waha::Ligacoes::Dados).
   def self.dados(call)
     espera = new(call: call)
-    { espera: espera.disponivel?, em_espera_desde: call.meta.to_h[CHAVE],
+    { espera: espera.disponivel?, em_espera_desde: call.meta.to_h[CHAVE], espera_mudou_em: call.meta.to_h[MUDOU],
       pode_passar: espera.disponivel? && call.inbox.inbox_members.count > 1 }
   end
 
@@ -96,9 +96,11 @@ class Waha::Ligacoes::Espera
     avisar_espera(desde) if gravar_espera(desde, consultado_em)
   end
 
-  # Quem está com a ligação recebe a espera do painel (o cartão acerta se a resposta HTTP se perdeu no caminho).
+  # Quem está com a ligação recebe a espera do painel (o cartão acerta se a resposta HTTP se perdeu no caminho). `mudou_em`
+  # deixa o cartão descartar um aviso feito com a ligação lida antes de uma mudança que ele já conhece.
   def avisar_espera(desde = @call.meta.to_h[CHAVE])
-    Waha::Ligacoes::AvisoDaPassagem.new(@call).para([@call.accepted_by_agent_id], 'espera', em_espera_desde: desde)
+    dados = { em_espera_desde: desde, mudou_em: @call.meta.to_h[MUDOU] }
+    Waha::Ligacoes::AvisoDaPassagem.new(@call).para([@call.accepted_by_agent_id], 'espera', **dados)
   end
 
   private
