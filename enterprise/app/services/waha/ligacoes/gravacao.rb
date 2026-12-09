@@ -25,7 +25,8 @@ class Waha::Ligacoes::Gravacao
   GUARDADAS = %w[pronta parcial].freeze
   TIPO = 'audio/mpeg'.freeze
   # Estéreo sem `joint_stereo`: cada lado fica no seu canal, sem mistura, que é como o resumo separa cliente e atendente.
-  MP3 = %w[-map 0:a:0 -c:a libmp3lame -b:a 96k -joint_stereo 0 -f mp3].freeze
+  # `-timelimit` (segundos de CPU) para o ffmpeg que travou antes de a TRAVA_TTL vencer; uma hora de ligação leva segundos.
+  MP3 = %w[-timelimit 300 -map 0:a:0 -c:a libmp3lame -b:a 96k -joint_stereo 0 -f mp3].freeze
   TRAVA_TTL = 10.minutes.to_i
 
   def self.estado(call)

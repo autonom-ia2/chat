@@ -55,6 +55,8 @@ describe Waha::Ligacoes::Gravacao do
     arquivo = linha.reload.attachments.sole.file
     expect(arquivo.filename.to_s).to end_with('.mp3')
     expect(arquivo.download.first(3)).to eq('ID3')
+    canais = arquivo.open { |mp3| Open3.capture3('ffprobe', '-v', 'error', '-show_entries', 'stream=channels', '-of', 'csv=p=0', mp3.path).first }
+    expect(canais.strip).to eq('2')
     expect(arquivo.blob.checksum).not_to eq(Digest::MD5.base64digest(audio))
     expect(motor).to have_received(:confirmar_gravacao).with('C1', sha)
   end
