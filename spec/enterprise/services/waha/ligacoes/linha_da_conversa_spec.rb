@@ -10,9 +10,12 @@ describe Waha::Ligacoes::LinhaDaConversa do
   let(:conversation) { create(:conversation, inbox: inbox, account: inbox.account) }
   let(:motivo) { { 'ia_nao_atendeu' => { 'nome' => 'Bia', 'motivo' => 'sem_credito' } } }
 
+  # Como o conector cria a linha: escrita interna (sem a marca, o Waha::RichNative::ContractGuard tira o resumo).
   def linha(resumo)
-    create(:message, account: inbox.account, inbox: inbox, conversation: conversation, message_type: :activity,
-                     content: 'Ligação', content_attributes: { 'waha_call_summary' => resumo })
+    mensagem = build(:message, account: inbox.account, inbox: inbox, conversation: conversation, message_type: :activity,
+                               content: 'Ligação', content_attributes: { 'waha_call_summary' => resumo })
+    Waha::RichNative::InternalWrite.mark!(mensagem).save!
+    mensagem
   end
 
   it 'a ligação que o conector já deu por perdida continua perdida e ganha o motivo' do
