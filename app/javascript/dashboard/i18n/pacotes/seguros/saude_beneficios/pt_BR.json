@@ -645,12 +645,6 @@
           "ANEXO_FRASE": "Tem a tabela de preços dos planos, uma lista de perguntas comuns ou o seu site? {acao} Não é obrigatório.",
           "EXEMPLO_AJUDANTE": "Ex.: explicar carência e rede com base no material da operadora, para os outros agentes",
           "EXEMPLO_DO_MEU_JEITO": "Ex.: tirar dúvidas sobre os planos de saúde e passar para a equipe",
-          "IDEIAS": {
-            "DOCES": "Corretora de planos de saúde e odonto",
-            "ESTETICA": "Corretora de planos por adesão",
-            "OFICINA": "Corretora de planos para empresas",
-            "ROUPAS": "Corretora de planos individuais e familiares"
-          },
           "EXEMPLO_COPILOTO": "Ex.: resumir a conversa e dizer o que falta para cotar"
         }
       },

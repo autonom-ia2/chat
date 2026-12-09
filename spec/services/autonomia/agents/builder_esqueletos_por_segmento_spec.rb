@@ -71,6 +71,54 @@ RSpec.describe Autonomia::Agents::Builder do
 
       expect(contexto).to include(described_class::SKELETON_INSTRUCTIONS['support'])
     end
+
+    # #3547 (PR B): quem quer um agente para outro assunto sai do ramo pelo que disser ao modelo. Vale sempre que a
+    # conta tem segmento, com ou sem roteiro do pacote: é o bloco do segmento que puxa o vocabulário do ramo.
+    describe 'saída do ramo nos turnos' do
+      def fora_do_ramo
+        described_class.new(account: account, build_thread: thread).send(:fora_do_ramo_context)
+      end
+
+      # Sem roteiro = nenhuma camada do pacote tem esqueleto para o tipo (fica o geral). As camadas continuam: é delas que
+      # sai o segmento da conta.
+      it 'manda seguir o dono quando a conta tem segmento, mesmo sem roteiro do pacote' do
+        stub_const("#{described_class}::SKELETONS_BY_LAYER", {})
+        allow(Autonomia::Agents::Fase2).to receive(:ligada?).with(account).and_return(true)
+        allow(Autonomia::Segmentos::Bloco).to receive(:for_segmento).and_return("Ramo: seguros.\n")
+
+        expect(contexto).to include(described_class::SKELETON_INSTRUCTIONS['support'])
+        expect(fora_do_ramo).to include(described_class::FORA_DO_RAMO)
+        expect(contexto).not_to include(described_class::FORA_DO_RAMO)
+      end
+
+      it 'fica de fora sem segmento' do
+        allow(Autonomia::Agents::Fase2).to receive(:ligada?).with(account).and_return(false)
+
+        expect(fora_do_ramo).to eq('')
+      end
+    end
+
+    describe 'abertura' do
+      def abertura
+        described_class.new(account: account, build_thread: thread).send(:opening_context)
+      end
+
+      it 'com segmento, pergunta só o que o agente vai fazer e pede a opção de outro assunto' do
+        allow(Autonomia::Agents::Fase2).to receive(:ligada?).with(account).and_return(true)
+        allow(Autonomia::Segmentos::Bloco).to receive(:for_segmento).and_return("Ramo: seguros.\n")
+
+        expect(abertura).to include(described_class::PRIMEIRA_PERGUNTA_COM_SEGMENTO)
+        expect(abertura).not_to include(described_class::PRIMEIRA_PERGUNTA_SEM_SEGMENTO)
+        expect(abertura).to include(described_class::SAIDA_DO_RAMO_NA_ABERTURA)
+      end
+
+      it 'sem segmento, pergunta o que o negócio faz e não pede a opção de outro assunto' do
+        allow(Autonomia::Agents::Fase2).to receive(:ligada?).with(account).and_return(false)
+
+        expect(abertura).to include(described_class::PRIMEIRA_PERGUNTA_SEM_SEGMENTO)
+        expect(abertura).not_to include(described_class::SAIDA_DO_RAMO_NA_ABERTURA)
+      end
+    end
   end
 
   describe 'escopo esperado no Revisor' do

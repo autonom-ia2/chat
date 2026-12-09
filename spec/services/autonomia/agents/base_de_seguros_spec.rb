@@ -52,6 +52,11 @@ RSpec.describe Autonomia::Agents::BaseDeSeguros do
     expect(resultado[:situacao]).to eq('sem_base')
   end
 
+  # #3547 (PR B): o agente criado para outro assunto, fora do ramo, não oferece a base de seguros.
+  it 'agente criado fora do ramo: a linha não aparece' do
+    expect(situacao_de(agente({ 'base' => marca(nil, versao: nil, texto: nil), 'fora_do_ramo' => true }))).to be_nil
+  end
+
   it 'a base atual do segmento: em_dia, sem base nova' do
     resultado = situacao_de(agente_com_base(marca(corretora)))
 

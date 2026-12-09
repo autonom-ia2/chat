@@ -645,12 +645,6 @@
           "ANEXO_FRASE": "Do you have the plan price list, a list of common questions or your website? {acao} It is optional.",
           "EXEMPLO_AJUDANTE": "E.g.: explain waiting periods and networks based on the plan provider's material, for the other agents",
           "EXEMPLO_DO_MEU_JEITO": "E.g.: answer questions about health plans and hand over to the team",
-          "IDEIAS": {
-            "DOCES": "Health and dental plan broker",
-            "ESTETICA": "Association health plan broker",
-            "OFICINA": "Business health plan broker",
-            "ROUPAS": "Individual and family health plan broker"
-          },
           "EXEMPLO_COPILOTO": "E.g.: summarize the conversation and say what is still missing for the quote"
         }
       },
