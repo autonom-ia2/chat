@@ -86,6 +86,14 @@ describe Waha::Ligacoes::Ia::Decisao do
     expect { described_class.new(call).agendar }.not_to have_enqueued_job(Waha::Ligacoes::AgenteAtendeJob)
   end
 
+  it 'nunca assume a ligação que a equipe fez para o cliente (também nasce tocando)' do
+    regra({ 'business_hours' => 'now' })
+    call.update!(direction: :outgoing)
+
+    expect(described_class.new(call).quem_atende).to be_nil
+    expect { described_class.new(call).agendar }.not_to have_enqueued_job(Waha::Ligacoes::AgenteAtendeJob)
+  end
+
   it 'não agenda com o agente pausado' do
     regra({ 'business_hours' => 'now' })
     agent.update!(enabled: false)

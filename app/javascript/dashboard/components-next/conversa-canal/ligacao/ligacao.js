@@ -7,6 +7,17 @@ import { CRM_AI_INTEGRATION_ID } from 'dashboard/helper/crmAiKey';
 
 export const RESULTADOS = ['missed', 'rejected', 'accepted'];
 
+// Por que a ligação feita não virou conversa (#3509).
+export const MOTIVOS_DE_SAIDA = [
+  'ocupado',
+  'recusada',
+  'nao_atendeu',
+  'nao_chegou',
+  'cancelada',
+  // O áudio não subiu ou a sessão parou antes de o cliente atender: "a ligação caiu", como no cartão.
+  'caiu',
+];
+
 // #3530: só a linha em que a agente de IA atendeu, ou ia atender e não pôde ({ nome, motivo }), traz isto. As outras
 // ficam com o resumo de sempre.
 const daAgenteIa = resumo => {
@@ -21,7 +32,9 @@ const daAgenteIa = resumo => {
 
 export const resumoDaLigacao = atributos => {
   const resumo = atributos?.wahaCallSummary;
-  if (!resumo || !RESULTADOS.includes(resumo.outcome)) return null;
+  const chamando = resumo?.direcao === 'saida' && resumo.outcome === 'ringing';
+  if (!resumo || (!RESULTADOS.includes(resumo.outcome) && !chamando))
+    return null;
   return {
     resultado: resumo.outcome,
     video: Boolean(resumo.isVideo),
@@ -32,6 +45,9 @@ export const resumoDaLigacao = atributos => {
     duracao: Number.isFinite(resumo.duracao) ? resumo.duracao : null,
     caiu: resumo.caiu === true,
     noCelular: resumo.noCelular === true,
+    // Ligação feita pelo atendente (#3509): a linha fica do lado da empresa, com o motivo de não ter falado.
+    deSaida: resumo.direcao === 'saida',
+    motivo: MOTIVOS_DE_SAIDA.includes(resumo.motivo) ? resumo.motivo : '',
     ...daAgenteIa(resumo),
   };
 };

@@ -20,8 +20,12 @@ class LigacoesWahaAPI extends ApiClient {
     return axios.post(`${this.url}/${id}/agente`);
   }
 
-  desligar(id) {
-    return axios.post(`${this.url}/${id}/terminate`);
+  // `semResposta` (#3509): o cartão da ligação feita desistiu de esperar o cliente; a conversa diz "não atendeu".
+  desligar(id, { semResposta = false } = {}) {
+    return axios.post(
+      `${this.url}/${id}/terminate`,
+      semResposta ? { sem_resposta: true } : undefined
+    );
   }
 
   // Senha nova para voltar ao áudio (internet caiu ou a página recarregou).
@@ -44,6 +48,25 @@ class LigacoesWahaAPI extends ApiClient {
 
   mudarChave(inboxId, ligada) {
     return axios.patch(`${this.url}/chave`, { inbox_id: inboxId, ligada });
+  }
+
+  // #3509: ligar para o cliente da conversa, pela caixa dela. `ref` evita duas ligações num toque duplo.
+  ligar(conversationId, ref) {
+    return axios.post(this.url, { conversation_id: conversationId, ref });
+  }
+
+  // Dá para ligar? Pela conversa (topo) ou pelo contato (ficha).
+  destino({ conversationId, contactId }) {
+    return axios.get(`${this.url}/destino`, {
+      params: { conversation_id: conversationId, contact_id: contactId },
+    });
+  }
+
+  mudarLimite(inboxId, limitePorDia) {
+    return axios.patch(`${this.url}/limite`, {
+      inbox_id: inboxId,
+      limite_por_dia: limitePorDia,
+    });
   }
 }
 
