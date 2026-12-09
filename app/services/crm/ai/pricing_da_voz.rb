@@ -25,10 +25,20 @@ module Crm
         return 0.0 if tarifa.nil?
 
         entrada = hash(u['input_token_details'])
-        cache = hash(entrada['cached_tokens_details'])
+        cache = cache_por_tipo(entrada)
         saida = hash(u['output_token_details'])
         (parte(tarifa[:texto], entrada['text_tokens'], cache['text_tokens'], saida['text_tokens']) +
           parte(tarifa[:audio], entrada['audio_tokens'], cache['audio_tokens'], saida['audio_tokens'])) / 1_000_000.0
+      end
+
+      # Sem o detalhamento do cache por tipo, o total em cache vai primeiro para o texto (o que a Realtime mais guarda),
+      # até os tokens de texto da entrada; o que sobra é áudio. Assim nenhum tipo fica com mais cache do que entrada.
+      def self.cache_por_tipo(entrada)
+        detalhe = hash(entrada['cached_tokens_details'])
+        return detalhe if detalhe.present?
+
+        texto = [entrada['cached_tokens'].to_i, entrada['text_tokens'].to_i].min
+        { 'text_tokens' => texto, 'audio_tokens' => entrada['cached_tokens'].to_i - texto }
       end
 
       def self.parte(tarifa, entrada, cache, saida)

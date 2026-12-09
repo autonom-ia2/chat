@@ -36,6 +36,8 @@ describe('voltarDaChave (#3508)', () => {
       '42abc',
       'https://x',
       '//x/app/accounts/1',
+      '/app/accounts/2/agents/7',
+      '/app/accounts/12/agents/7',
       ['42'],
     ].forEach(valor => expect(voltarDaChave(valor, '1')).toBeNull());
   });

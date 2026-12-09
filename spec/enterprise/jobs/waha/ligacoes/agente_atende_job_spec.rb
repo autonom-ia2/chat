@@ -13,6 +13,8 @@ describe Waha::Ligacoes::AgenteAtendeJob do
   end
   let(:agent) { criar_principal(account) }
 
+  around { |example| with_modified_env(C2Y_CALLS_WS_SECRET: 'x' * 40) { example.run } }
+
   before do
     allow(Waha::Ligacoes::Ia::Fila).to receive(:pedir_atendimento)
     allow(Autonomia::Agents::Voz::Sessao).to receive(:chave).and_return({ api_key: 'k', source: :hook })
@@ -52,6 +54,12 @@ describe Waha::Ligacoes::AgenteAtendeJob do
     2.times { described_class.perform_now(call.id, agent.id) }
 
     expect(Waha::Ligacoes::Ia::Fila).to have_received(:pedir_atendimento).once
+  end
+
+  it 'sem o segredo do áudio das ligações, não atende: atender derrubaria a ligação' do
+    with_modified_env(C2Y_CALLS_WS_SECRET: '') { described_class.perform_now(call.id, agent.id) }
+
+    expect(Waha::Ligacoes::Ia::Fila).not_to have_received(:pedir_atendimento)
   end
 
   it 'não pede com agente de outra conta' do

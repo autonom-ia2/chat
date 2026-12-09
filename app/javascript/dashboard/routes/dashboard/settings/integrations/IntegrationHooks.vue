@@ -73,12 +73,19 @@ export default {
         this.showIntegrationHooks
       );
     },
-    // A leitura das integrações falhou (a store engole o erro): a tela diz e oferece tentar de novo, em vez de ficar vazia.
-    naoCarregou() {
+    // A leitura terminou e esta integração não veio. A store engole o erro: lista vazia é leitura que falhou (tentar
+    // de novo resolve); lista com outras integrações e sem esta é integração que não existe aqui (só voltar resolve).
+    semAIntegracao() {
       return (
         this.carregou &&
         !this.uiFlags.isFetching &&
         isEmptyObject(this.integration)
+      );
+    },
+    naoCarregou() {
+      return (
+        this.semAIntegracao &&
+        !(this.$store.getters['integrations/getAppIntegrations'] || []).length
       );
     },
     deleteTitle() {
@@ -168,16 +175,23 @@ export default {
     </template>
     <template #body>
       <div
-        v-if="naoCarregou"
+        v-if="semAIntegracao"
         class="flex flex-col items-start gap-3 w-full p-4 rounded-xl border border-n-ruby-6 bg-n-ruby-2"
         role="alert"
         data-integracao-nao-carregou
       >
         <p class="m-0 text-sm text-n-slate-12">
-          {{ $t('INTEGRATION_APPS.NAO_CARREGOU.TEXTO') }}
+          {{
+            $t(
+              naoCarregou
+                ? 'INTEGRATION_APPS.NAO_CARREGOU.TEXTO'
+                : 'INTEGRATION_APPS.NAO_CARREGOU.NAO_EXISTE'
+            )
+          }}
         </p>
         <div class="flex flex-wrap gap-2">
           <NextButton
+            v-if="naoCarregou"
             :label="$t('INTEGRATION_APPS.NAO_CARREGOU.TENTAR_DE_NOVO')"
             icon="i-lucide-refresh-cw"
             @click="carregar"

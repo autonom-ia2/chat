@@ -12,10 +12,13 @@ class Waha::Ligacoes::Ia::Saida
     @item_chegando = nil
     @item_tocando = nil
     @tocado = 0
+    @cortados = Set.new # falas cortadas pelo cliente: o resto delas que ainda chega não toca
   end
 
   # Um pedaço da fala (24 kHz, base64 como vem da Realtime) do item `item_id`.
   def acrescentar(base64, item_id)
+    return if @cortados.include?(item_id)
+
     @resto = ''.b if item_id != @item_chegando
     @item_chegando = item_id
     bruto = @resto + Base64.decode64(base64.to_s)
@@ -49,10 +52,13 @@ class Waha::Ligacoes::Ia::Saida
   end
 
   # [item_id, ms já tocados] da fala cortada; nil se nada tocava ou se era a saudação (que esvazia do mesmo jeito).
+  # A fala que ainda chegava também fica cortada: os pedaços dela já a caminho não voltam à fila.
   def interromper
+    @cortados << @item_chegando if @item_chegando
     return unless tocando?
 
     item = @trechos.first[0]
+    @cortados << item if item
     cortada = [item, item == @item_tocando ? Audio.ms(@tocado) : 0] if item
     @trechos = []
     @resto = ''.b

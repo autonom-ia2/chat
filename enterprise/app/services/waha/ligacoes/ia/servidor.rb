@@ -1,3 +1,5 @@
+require 'async'
+
 # O processo da ponte de voz (#3530, contrato v1 §1), que o bin/ponte_de_voz sobe: tira os pedidos da Fila e roda cada
 # ligação numa tarefa do mesmo laço de eventos, dezenas por processo. A fila é lida numa thread própria (o BRPOP
 # bloqueia), e o laço só espera a próxima entrega dela.

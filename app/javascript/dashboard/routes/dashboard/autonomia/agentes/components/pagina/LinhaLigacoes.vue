@@ -147,10 +147,15 @@ const BOTAO =
           </p>
           <p
             v-else
-            class="flex items-center gap-1.5 m-0 text-sm font-medium text-n-ruby-11"
+            class="flex items-start gap-1.5 m-0 text-sm font-medium"
+            :class="
+              estado === 'agente_desligado'
+                ? 'text-n-amber-11'
+                : 'text-n-ruby-11'
+            "
           >
             <span
-              class="i-lucide-phone-off size-4 shrink-0"
+              class="i-lucide-phone-off size-4 mt-0.5 shrink-0"
               aria-hidden="true"
             />
             {{ textoParado }}

@@ -25,9 +25,10 @@ module Autonomia::Agents::LigacoesNaTela
   end
 
   def canal(agent)
-    caixas = agent.agent_inboxes.kept.porta.includes(inbox: :channel).map(&:inbox)
+    caixas = agent.agent_inboxes.kept.porta.includes(inbox: :channel).order(:id).map(&:inbox)
     que_liga = caixas.find { |inbox| recebe_ligacao?(inbox) }
-    caixa = que_liga || caixas.first
+    # Nenhuma liga: a caixa WhatsApp vem primeiro, porque é nela que a pessoa liga as ligações.
+    caixa = que_liga || caixas.find { |inbox| inbox.channel.try(:waha_provider?) } || caixas.first
     return if caixa.nil?
 
     { 'id' => caixa.id, 'nome' => caixa.name, 'recebe_ligacao' => que_liga.present?,

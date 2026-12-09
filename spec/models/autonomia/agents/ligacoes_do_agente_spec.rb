@@ -53,6 +53,13 @@ RSpec.describe Autonomia::Agents::LigacoesDoAgente do
     expect { agent.reload.update!(config: agent.config.merge('handoff_strategy' => 'team')) }.not_to raise_error
   end
 
+  it 'lê a regra gravada torta (answer que não é um objeto) com o padrão, sem quebrar a página' do
+    torta = agent.config.merge('calls' => { 'inbound' => true, 'answer' => 'now' })
+    agent.update_columns(config: torta) # rubocop:disable Rails/SkipsModelValidations
+
+    expect(agent.reload.ligacoes['answer']).to eq(described_class::PADRAO['answer'])
+  end
+
   it 'é nil quando o agente nunca ativou ligações' do
     expect(agent.ligacoes).to be_nil
   end

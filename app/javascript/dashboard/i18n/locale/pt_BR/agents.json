@@ -2076,9 +2076,10 @@
             "ERRO": "Não deu para salvar.",
             "ERRO_GARANTIA": "Nada mudou.",
             "TENTAR": "Tentar de novo",
-            "SALVO_ATIVADO_SEM_CHAVE": "Pronto. {nome} começa a atender assim que quem administra a conta colocar a chave da OpenAI."
+            "SALVO_ATIVADO_SEM_CHAVE": "Pronto. {nome} começa a atender assim que quem administra a conta colocar a chave da OpenAI.",
+            "SALVO_ATIVADO_AGENTE_PARADO": "Pronto. {nome} vai atender as ligações quando você ligar o botão ao lado do nome, no topo da página. Agora ele está em \"Parado\"."
           },
-          "AGENTE_DESLIGADO": "O botão \"{nome} atendendo os clientes\", no topo da página, está desligado. Até ligar de novo, as ligações tocam só para a equipe.",
+          "AGENTE_DESLIGADO": "{nome} não está atendendo: o botão ao lado do nome, no topo da página, está em \"Parado\". Ligue esse botão para {nome} voltar a atender as ligações.",
           "CAIXA": {
             "VEIO": "Você veio das ligações de {nome}. Ative abaixo e você volta para lá.",
             "VOLTAR": "Voltar para {nome}",

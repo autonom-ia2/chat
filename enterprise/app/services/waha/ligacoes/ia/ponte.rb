@@ -106,8 +106,9 @@ class Waha::Ligacoes::Ia::Ponte
   end
 
   # A OpenAI recusa a chave revogada ou errada já na abertura do WebSocket (HTTP 401), antes de qualquer evento.
+  # O ApiBaseGuard (dentro de Sessao.endereco) consulta o DNS (Resolv em Ruby puro): fora do laço, como o resto do Rails.
   def abrir_openai(chave)
-    Conexao.abrir(Sessao.endereco(chave), cabecalhos: Sessao.cabecalhos(chave))
+    Conexao.abrir(fora_do_laco { Sessao.endereco(chave) }, cabecalhos: Sessao.cabecalhos(chave))
   rescue Async::WebSocket::ConnectionError => e
     fora_do_laco { @ligacao.nao_pode_atender(Autonomia::Agents::Voz::Parada::CHAVE_INVALIDA) } if e.response&.status == 401
     raise

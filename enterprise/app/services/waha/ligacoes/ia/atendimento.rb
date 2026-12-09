@@ -17,12 +17,7 @@ class Waha::Ligacoes::Ia::Atendimento
   def atender
     return false unless reservar
 
-    @motor.aceitar(@call.provider_call_id)
-    confirmar
-  rescue Waha::Client::Error => e
-    Rails.logger.warn("[voz] motor recusou atender #{e.class}")
-    liberar
-    false
+    aceitar_no_motor ? confirmar : false
   end
 
   def endereco_do_audio
@@ -69,6 +64,24 @@ class Waha::Ligacoes::Ia::Atendimento
     end
   end
 
+  # O atender falhou ou ficou sem resposta (Timeout), mas o motor pode ter atendido: como no atendimento pela equipe
+  # (Waha::Ligacoes::Atendimento#conferir_no_motor!), pergunta a ele antes de soltar a reserva. A ligação muda vinha
+  # daqui: o motor atendia, a resposta chegava depois do prazo, a agente desistia, e ninguém mandava áudio. Agora:
+  # - em curso: a agente segue e fala;
+  # - sem resposta também: a agente segue (se o motor não tinha atendido, o áudio não abre e a ponte desliga a ligação;
+  #   ligação desligada o cliente percebe e chama de novo, ligação muda não);
+  # - ainda tocando ou acabou: a reserva volta para a equipe (a que acabou fecha pelo evento do conector).
+  def aceitar_no_motor
+    @motor.aceitar(@call.provider_call_id)
+    true
+  rescue Waha::Client::Error => e
+    Rails.logger.warn("[voz] motor recusou atender #{e.class}")
+    return true unless em_curso_no_motor? == false
+
+    liberar
+    false
+  end
+
   def liberar
     @call.with_lock do
       next unless @call.meta.to_h.dig(RESERVA, MARCA) == @agent.id
@@ -79,7 +92,9 @@ class Waha::Ligacoes::Ia::Atendimento
 
   def confirmar
     confirmou = @call.with_lock do
-      next false if @call.terminal?
+      # Conferir o motor pode passar da reserva: se alguém da equipe reservou ou atendeu nesse meio-tempo, a ligação é dela.
+      reserva = @call.meta.to_h[RESERVA]
+      next false unless @call.status == 'ringing' && (reserva.nil? || reserva[MARCA] == @agent.id)
 
       @call.update!(status: EM_CURSO, started_at: Time.current, meta: (@call.meta || {}).except(RESERVA).merge(MARCA => @agent.id))
       marcar_conversa

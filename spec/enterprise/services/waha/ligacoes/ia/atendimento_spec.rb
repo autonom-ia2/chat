@@ -40,10 +40,40 @@ describe Waha::Ligacoes::Ia::Atendimento do
 
   it 'o motor recusou: solta a reserva para a equipe poder atender' do
     allow(motor).to receive(:aceitar).and_raise(Waha::Client::Error.new('falhou'))
+    allow(motor).to receive(:ligacao).and_return({ 'status' => 'ringing' })
 
     expect(atendimento.atender).to be(false)
     expect(call.reload.status).to eq('ringing')
     expect(call.meta).not_to have_key(Waha::Ligacoes::Atendimento::RESERVA)
+  end
+
+  it 'o atender ficou sem resposta mas o motor atendeu: a agente segue, o cliente não fica numa ligação muda' do
+    allow(motor).to receive(:aceitar).and_raise(Waha::Client::Timeout.new('sem resposta'))
+
+    expect(atendimento.atender).to be(true)
+    expect(call.reload).to have_attributes(status: 'in_progress', accepted_by_agent_id: nil)
+    expect(call.meta).to include('agente_ia' => agent.id)
+  end
+
+  it 'o atender e a pergunta ao motor ficaram sem resposta: a agente segue (nunca ligação muda; sem áudio, a ponte desliga)' do
+    allow(motor).to receive(:aceitar).and_raise(Waha::Client::Timeout.new('sem resposta'))
+    allow(motor).to receive(:ligacao).and_raise(Waha::Client::Timeout.new('sem resposta'))
+
+    expect(atendimento.atender).to be(true)
+    expect(call.reload.status).to eq('in_progress')
+  end
+
+  it 'enquanto conferia o motor, alguém da equipe reservou: a ligação é da equipe' do
+    allow(motor).to receive(:aceitar) do
+      call.update!(meta: call.meta.merge(Waha::Ligacoes::Atendimento::RESERVA => { 'user_id' => 99, 'ate' => 1.minute.from_now.to_i }))
+      raise Waha::Client::Timeout, 'sem resposta'
+    end
+    allow(motor).to receive(:ligacao).and_return({ 'status' => 'in_progress' })
+
+    expect(atendimento.atender).to be(false)
+    expect(call.reload.status).to eq('ringing')
+    expect(call.meta.dig(Waha::Ligacoes::Atendimento::RESERVA, 'user_id')).to eq(99)
+    expect(call.meta).not_to have_key('agente_ia')
   end
 
   it 'desliga no motor e encerra com o motivo e a duração' do
