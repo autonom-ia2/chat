@@ -154,8 +154,8 @@ export const tempoDaFala = segundos => {
 };
 
 // #3530 — o nome de quem falou nas falas da ligação: o primeiro nome ("Carlos", "Bia"), como numa conversa. O contato
-// salvo só com o número fica com o número inteiro (o "+55" sozinho não diria nada). Vazio quando não há nome.
-const COMECO_DE_NUMERO = '+0123456789';
+// salvo só com o número ("+55…", "(11) 9…") fica com o número inteiro (o "+55" sozinho não diria nada). Vazio quando não há nome.
+const COMECO_DE_NUMERO = '+(0123456789';
 export const nomeNaFala = nome => {
   const inteiro = String(nome || '').trim();
   if (!inteiro || COMECO_DE_NUMERO.includes(inteiro[0])) return inteiro;

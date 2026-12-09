@@ -166,11 +166,14 @@ RSpec.describe 'WAHA Calls API (#3502)', type: :request do
 
   # #3530: a agente de IA não pôde atender; quem está na conversa avisa quem administra a conta.
   describe '"Avisar o administrador" (#3530)' do
+    # Como o conector grava a linha: escrita interna, senão o ContractGuard tira o waha_call_summary na criação.
     let(:linha) do
-      create(:message, account: account, inbox: inbox, conversation: conversation, message_type: :activity, content: 'Ligação',
-                       content_attributes: { 'waha_call_summary' => { 'call_id' => 'C1', 'outcome' => 'missed', 'is_video' => false,
-                                                                      'at' => 1, 'ia_nao_atendeu' => { 'nome' => 'Bia',
-                                                                                                       'motivo' => 'sem_credito' } } })
+      resumo = { 'call_id' => 'C1', 'outcome' => 'missed', 'is_video' => false, 'at' => 1,
+                 'ia_nao_atendeu' => { 'nome' => 'Bia', 'motivo' => 'sem_credito' } }
+      mensagem = build(:message, account: account, inbox: inbox, conversation: conversation, message_type: :activity,
+                                 content: 'Ligação', content_attributes: { 'waha_call_summary' => resumo })
+      Waha::RichNative::InternalWrite.mark!(mensagem).save!
+      mensagem
     end
     let(:avisos) { Notification.where(notification_type: 'conversation_handoff_request', primary_actor: conversation) }
 
@@ -188,6 +191,16 @@ RSpec.describe 'WAHA Calls API (#3502)', type: :request do
       expect(avisos.first.secondary_actor).to eq(agent)
       expect(call.reload.meta[Waha::Ligacoes::AvisoAoAdmin::MARCA]).to be_present
       expect(call.push_event_data).to include(admin_avisado: true)
+    end
+
+    it 'com administrador na caixa da ligação, só ele recebe o pedido' do
+      da_caixa = create(:user, account: account, role: :administrator)
+      create(:inbox_member, user: da_caixa, inbox: inbox)
+
+      post "#{base}/#{call.id}/avisar_admin", headers: agent.create_new_auth_token, as: :json
+
+      expect(response).to have_http_status(:ok)
+      expect(avisos.pluck(:user_id)).to eq([da_caixa.id])
     end
 
     it 'o segundo toque, de quem for, responde o mesmo sem avisar de novo' do

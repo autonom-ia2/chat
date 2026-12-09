@@ -40,8 +40,11 @@ class Waha::Ligacoes::AvisoAoAdmin
         .positive?
   end
 
+  # Os administradores da caixa da ligação ou, sem nenhum nela, os da conta: o mesmo destino do aviso automático da
+  # agente de voz (Voz::AvisoAEquipe), para o administrador de outra área não receber a ligação que não é dele.
   def administradores
-    User.where(id: AccountUser.where(account_id: @call.account_id).administrator.select(:user_id))
+    admins = AccountUser.where(account_id: @call.account_id).administrator.select(:user_id)
+    @call.inbox.members.where(id: admins).presence || User.where(id: admins)
   end
 
   def notificar(admin)
