@@ -5,6 +5,7 @@ RSpec.describe Autonomia::Agents::Voz::Sessao do
   let(:account) { create(:account) }
 
   it 'usa a chave de IA da própria conta' do
+    stub_request(:get, 'https://api.openai.com/v1/models').to_return(status: 200, body: '{}')
     create(:integrations_hook, account: account, app_id: 'crm_kanban_ai', hook_type: :account, settings: { 'api_key' => 'chave-da-conta' })
 
     expect(described_class.chave(account)).to include(api_key: 'chave-da-conta', source: :hook)
