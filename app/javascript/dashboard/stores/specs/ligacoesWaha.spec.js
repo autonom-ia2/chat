@@ -147,3 +147,118 @@ describe('ligações da caixa WAHA no painel (#3502)', () => {
     });
   });
 });
+
+describe('ligação feita pelo atendente (#3509)', () => {
+  let ligacoes;
+  const pedido = (extra = {}) => ({
+    ref: 'r-1',
+    conversationDisplayId: 42,
+    inboxId: 7,
+    caixa: 'Vendas',
+    contato: { nome: 'Carlos Pereira' },
+    ...extra,
+  });
+  const registrar = () => {
+    const provisorio = ligacoes.pedirLigacao(pedido());
+    ligacoes.registrada(provisorio, {
+      id: 90,
+      call_id: 'M90',
+      conversation_id: 500,
+    });
+  };
+
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    ligacoes = useLigacoesWahaStore();
+  });
+
+  it('o cartão aparece já, abrindo o microfone, e conta como em curso', () => {
+    const id = ligacoes.pedirLigacao(pedido());
+
+    expect(id).toBe('saida-r-1');
+    expect(ligacoes.emCurso).toMatchObject({
+      id: 'saida-r-1',
+      estado: ESTADOS.ABRINDO_MICROFONE,
+      conversationDisplayId: 42,
+      caixa: 'Vendas',
+      contato: { nome: 'Carlos Pereira', telefone: '' },
+    });
+    expect(ligacoes.emCurso.saida).toEqual({});
+  });
+
+  it('uma ligação por vez: com outra em curso, o pedido não abre cartão', () => {
+    ligacoes.tocou(toque(1));
+    ligacoes.mudar(1, { estado: ESTADOS.EM_LIGACAO, inicio: Date.now() });
+
+    expect(ligacoes.pedirLigacao(pedido())).toBeNull();
+    expect(ligacoes.ligacoes).toHaveLength(1);
+  });
+
+  it('o servidor registrou: o cartão troca para o id do registro e "chamando", ainda em curso', () => {
+    registrar();
+
+    expect(ligacoes.ligacoes).toHaveLength(1);
+    expect(ligacoes.emCurso).toMatchObject({
+      id: 90,
+      callId: 'M90',
+      conversationId: 500,
+      estado: ESTADOS.CHAMANDO,
+    });
+  });
+
+  it('o cliente atendeu: em ligação, com o relógio do servidor; o aviso repetido não muda nada', () => {
+    registrar();
+
+    ligacoes.atendida({ id: 90, started_at: 1700000000 }, 5);
+    ligacoes.atendida({ id: 90, started_at: 1800000000 }, 5);
+
+    expect(ligacoes.emCurso).toMatchObject({
+      estado: ESTADOS.EM_LIGACAO,
+      inicio: 1700000000000,
+    });
+  });
+
+  it.each([
+    ['busy', ESTADOS.OCUPADO],
+    ['rejected_remote', ESTADOS.RECUSADA],
+    ['ringing_timeout', ESTADOS.NAO_ATENDEU],
+    ['unreachable', ESTADOS.NAO_CHEGOU],
+    ['motivo_novo', ESTADOS.NAO_ATENDEU],
+    ['agent_disconnected', ESTADOS.CAIU],
+    ['media_failed', ESTADOS.CAIU],
+  ])('chamando e terminou com %s: %s', (motivo, estado) => {
+    registrar();
+
+    ligacoes.terminou({ id: 90, end_reason: motivo });
+
+    expect(ligacoes.ligacoes[0].estado).toBe(estado);
+    expect(ligacoes.emCurso).toBeUndefined();
+  });
+
+  it.each(['cancelled_here', 'agent_hangup'])(
+    'cancelada aqui (%s): o cartão some',
+    motivo => {
+      registrar();
+
+      ligacoes.terminou({ id: 90, end_reason: motivo });
+
+      expect(ligacoes.ligacoes).toHaveLength(0);
+    }
+  );
+
+  it('atendida e encerrada: como a recebida, com a duração', () => {
+    registrar();
+    ligacoes.atendida({ id: 90, started_at: 1700000000 }, 5);
+
+    ligacoes.terminou({
+      id: 90,
+      end_reason: 'hangup_remote',
+      duration_seconds: 65,
+    });
+
+    expect(ligacoes.ligacoes[0]).toMatchObject({
+      estado: ESTADOS.ENCERRADA,
+      duracaoFinal: 65,
+    });
+  });
+});

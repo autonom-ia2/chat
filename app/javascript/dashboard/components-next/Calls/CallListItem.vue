@@ -38,9 +38,28 @@ const contactName = computed(() => {
   ).replace(/^\+/, '');
 });
 
+// Ligação feita pela caixa WAHA (#3509) que não virou conversa: o motivo, ao lado de quem ligou.
+const MOTIVO_DO_MOTOR = {
+  busy: 'LIGACAO_NO_PAINEL.CONVERSA.MOTIVO_OCUPADO',
+  rejected_remote: 'LIGACAO_NO_PAINEL.CONVERSA.MOTIVO_RECUSADA',
+  ringing_timeout: 'LIGACAO_NO_PAINEL.CONVERSA.MOTIVO_NAO_ATENDEU',
+  unreachable: 'LIGACAO_NO_PAINEL.CONVERSA.MOTIVO_NAO_CHEGOU',
+  cancelled_here: 'LIGACAO_NO_PAINEL.CONVERSA.MOTIVO_CANCELADA',
+};
+const motivoDaSaida = computed(() => {
+  if (props.call.provider !== 'waha') return '';
+  if (props.call.direction !== VOICE_CALL_DIRECTION.OUTBOUND) return '';
+  const chave = MOTIVO_DO_MOTOR[props.call.endReason];
+  return chave ? t(chave) : '';
+});
+
 const agentActionLabel = computed(() => {
   if (!props.call.agent) return '';
   if (kind.value === CALL_KIND.OUTGOING) return t('CALLS_PAGE.ROW.DIALED_BY');
+  // Ligação feita pela caixa WAHA sem resposta: quem ligou e o motivo (#3509).
+  if (kind.value === CALL_KIND.NO_REPLY && motivoDaSaida.value) {
+    return t('CALLS_PAGE.ROW.DIALED_BY');
+  }
   if (kind.value === CALL_KIND.INCOMING) return t('CALLS_PAGE.ROW.PICKED_BY');
   // Ongoing collapses direction, so resolve dialed-vs-picked from the raw value.
   if (kind.value === CALL_KIND.ONGOING) {
@@ -144,6 +163,12 @@ const conversationRoute = computed(() => ({
         {{ createdAtLabel }}
       </span>
     </div>
+    <p
+      v-if="motivoDaSaida"
+      class="mb-0 text-body-main text-n-slate-11 first-letter:uppercase"
+    >
+      {{ motivoDaSaida }}
+    </p>
     <div
       v-if="call.recordingUrl"
       class="flex items-center gap-2 min-w-0 justify-between"
@@ -212,6 +237,12 @@ const conversationRoute = computed(() => ({
             >
               {{ call.agent.name }}
             </span>
+          </span>
+          <span
+            v-if="motivoDaSaida"
+            class="text-body-main truncate text-n-slate-11 min-w-0"
+          >
+            · {{ motivoDaSaida }}
           </span>
         </div>
         <span

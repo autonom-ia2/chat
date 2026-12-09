@@ -1,0 +1,133 @@
+import { ESTADOS } from '../estados';
+import {
+  ACOES_DE_SAIDA,
+  avisoDaSaida,
+  seloDaSaida,
+  textoDeChamando,
+} from '../saidaDaLigacao';
+
+// A chave e os valores, para conferir qual texto o cartão pediu.
+const tx = (chave, valores) =>
+  valores ? `${chave} ${JSON.stringify(valores)}` : chave;
+
+describe('o cartão da ligação feita pelo atendente (#3509)', () => {
+  it('o selo: preparando, chamando (pulsando), não ligou, sem resposta e recusou', () => {
+    expect(seloDaSaida(ESTADOS.ABRINDO_MICROFONE, tx)).toMatchObject({
+      texto: 'PREPARANDO',
+    });
+    expect(seloDaSaida(ESTADOS.CHAMANDO, tx)).toMatchObject({
+      texto: 'CHAMANDO',
+      pulsa: true,
+    });
+    expect(seloDaSaida(ESTADOS.TOCANDO_NO_CLIENTE, tx).texto).toBe('CHAMANDO');
+    expect(seloDaSaida(ESTADOS.LIMITE, tx).texto).toBe('NAO_LIGOU_SELO');
+    expect(seloDaSaida(ESTADOS.MICROFONE_BLOQUEADO, tx).texto).toBe(
+      'NAO_LIGOU_SELO'
+    );
+    expect(seloDaSaida(ESTADOS.OCUPADO, tx).texto).toBe('SEM_RESPOSTA_SELO');
+    expect(seloDaSaida(ESTADOS.RECUSADA, tx).texto).toBe('RECUSOU_SELO');
+  });
+
+  it('em ligação e encerrada usam o selo de quem recebe', () => {
+    expect(seloDaSaida(ESTADOS.EM_LIGACAO, tx)).toBeNull();
+    expect(seloDaSaida(ESTADOS.ENCERRADA, tx)).toBeNull();
+  });
+
+  it('chamando: o texto muda quando o celular do cliente confirma', () => {
+    expect(textoDeChamando(ESTADOS.CHAMANDO, 'Carlos', tx)).toBe(
+      'SAIDA.CHAMANDO_TEXTO {"nome":"Carlos"}'
+    );
+    expect(textoDeChamando(ESTADOS.TOCANDO_NO_CLIENTE, 'Carlos', tx)).toBe(
+      'SAIDA.TOCANDO_TEXTO {"nome":"Carlos"}'
+    );
+    expect(textoDeChamando(ESTADOS.EM_LIGACAO, 'Carlos', tx)).toBe('');
+  });
+
+  it('não falou: o mesmo cartão para os quatro motivos, só o título muda, e diz que fica registrada', () => {
+    const titulos = [
+      ESTADOS.OCUPADO,
+      ESTADOS.RECUSADA,
+      ESTADOS.NAO_ATENDEU,
+      ESTADOS.NAO_CHEGOU,
+    ].map(estado => {
+      const aviso = avisoDaSaida(estado, {}, 'Carlos', tx);
+      expect(aviso).toMatchObject({
+        tom: 'neutro',
+        rodape: 'SAIDA.FICA_REGISTRADA',
+      });
+      return aviso.titulo;
+    });
+
+    expect(new Set(titulos).size).toBe(4);
+    expect(titulos[0]).toBe('SAIDA.TITULO_OCUPADO {"nome":"Carlos"}');
+  });
+
+  it('chamando não tem caixa de aviso; em ligação usa a de quem recebe', () => {
+    expect(avisoDaSaida(ESTADOS.CHAMANDO, {}, 'Carlos', tx)).toBeNull();
+    expect(avisoDaSaida(ESTADOS.EM_LIGACAO, {}, 'Carlos', tx)).toBeUndefined();
+  });
+
+  it('caixa desconectada: quem reconecta lê como; os outros leem a quem pedir', () => {
+    expect(
+      avisoDaSaida(
+        ESTADOS.CAIXA_DESCONECTADA,
+        { podeReconectar: true },
+        'Carlos',
+        tx
+      ).texto
+    ).toBe('SAIDA.DESCONECTADA_ADMIN');
+    expect(
+      avisoDaSaida(
+        ESTADOS.CAIXA_DESCONECTADA,
+        { podeReconectar: false, quemReconecta: 'Ana, Bia' },
+        'Carlos',
+        tx
+      ).texto
+    ).toBe('SAIDA.DESCONECTADA_ATENDENTE {"nomes":"Ana, Bia"}');
+    expect(
+      avisoDaSaida(ESTADOS.CAIXA_DESCONECTADA, {}, 'Carlos', tx).texto
+    ).toBe('SAIDA.DESCONECTADA_ATENDENTE {"nomes":"SAIDA.O_ADMINISTRADOR"}');
+  });
+
+  it('sem WhatsApp: oferece o outro canal só quando a conta tem um', () => {
+    expect(avisoDaSaida(ESTADOS.SEM_WHATSAPP, {}, 'Carlos', tx).texto).toBe(
+      'SAIDA.SEM_WHATSAPP_TEXTO {"nome":"Carlos"}'
+    );
+    expect(
+      avisoDaSaida(ESTADOS.SEM_WHATSAPP, { outroCanal: 'e-mail' }, 'Carlos', tx)
+        .texto
+    ).toBe(
+      'SAIDA.SEM_WHATSAPP_COM_OUTRO_CANAL {"nome":"Carlos","canal":"e-mail"}'
+    );
+  });
+
+  it('não deu para ligar (motor, microfone): um título só, com o que fazer', () => {
+    [
+      ESTADOS.NAO_LIGOU,
+      ESTADOS.SEM_MICROFONE,
+      ESTADOS.MICROFONE_OCUPADO,
+    ].forEach(estado => {
+      expect(avisoDaSaida(estado, {}, 'Carlos', tx)).toMatchObject({
+        tom: 'ambar',
+        titulo: 'SAIDA.NAO_LIGOU_TITULO',
+      });
+    });
+    expect(
+      avisoDaSaida(ESTADOS.MICROFONE_BLOQUEADO, {}, 'Carlos', tx).passos
+    ).toHaveLength(3);
+  });
+
+  it('o cartão usa as ações da saída do microfone até a ligação que caiu, mas não em ligação', () => {
+    expect(ACOES_DE_SAIDA).toEqual(
+      expect.arrayContaining([
+        ESTADOS.ABRINDO_MICROFONE,
+        ESTADOS.CHAMANDO,
+        ESTADOS.OCUPADO,
+        ESTADOS.LIMITE,
+        ESTADOS.CAIU,
+      ])
+    );
+    expect(ACOES_DE_SAIDA).not.toContain(ESTADOS.EM_LIGACAO);
+    expect(ACOES_DE_SAIDA).not.toContain(ESTADOS.ENCERRADA);
+  });
+});

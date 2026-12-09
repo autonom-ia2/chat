@@ -4,6 +4,7 @@
 // Lugar: no computador, à direita, acima da caixa de escrever; no celular, embaixo enquanto toca e no alto durante a
 // ligação (a caixa de escrever fica livre).
 // Com a chave da caixa desligada, o servidor não manda o toque: a janela fica vazia e o painel segue igual a hoje.
+// A ligação feita pelo atendente (#3509) usa o mesmo cartão; o fluxo dela fica em useLigarParaOCliente.
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
@@ -23,7 +24,13 @@ import {
 } from 'dashboard/composables/audioDaLigacaoWaha';
 import { EM_CURSO, useLigacoesWahaStore } from 'dashboard/stores/ligacoesWaha';
 import CartaoDaLigacao from './CartaoDaLigacao.vue';
-import { AINDA_TOCANDO, ESTADOS, RASCUNHO_DE_PERDIDA } from './estados';
+import {
+  AINDA_TOCANDO,
+  CHAMANDO_O_CLIENTE,
+  ESTADOS,
+  RASCUNHO_DE_PERDIDA,
+} from './estados';
+import { rascunhoDaSaida, useLigarParaOCliente } from './useLigarParaOCliente';
 
 const TOQUE = '/audio/dashboard/ringtone.mp3';
 // Por quanto tempo tenta voltar para a ligação (o motor encerra com 30 s sem o atendente).
@@ -128,7 +135,8 @@ watch(
 const temporizadores = new Map();
 const limitesDoToque = new Map();
 const limitarOToque = ligacao => {
-  if (!AINDA_TOCANDO.includes(ligacao.estado)) return;
+  // A ligação feita (#3509) tem o próprio limite (useLigarParaOCliente): o "não deu para ligar" não vira "não atendeu".
+  if (ligacao.saida || !AINDA_TOCANDO.includes(ligacao.estado)) return;
   if (limitesDoToque.has(ligacao.id)) return;
   const falta = LIMITE_DO_TOQUE_MS - (Date.now() - ligacao.chegouEm);
   limitesDoToque.set(
@@ -237,37 +245,50 @@ const reconectar = async ligacao => {
   }
 };
 
+const marcar = ligacao =>
+  sessionStorage.setItem(MARCA_DA_LIGACAO, String(ligacao.id));
+
+// O áudio fechou depois de aberto. Na ligação feita que ainda chama, o fim vem pelo status do motor; a conexão que
+// caiu antes de o cliente atender cancela (o cliente atenderia para o silêncio).
+const aoFecharOAudio = (ligacao, codigo) => {
+  const atual = ligacao && ligacoes.ligacoes.find(l => l.id === ligacao.id);
+  if (!atual || !EM_CURSO.includes(atual.estado)) return;
+  if (atual.saida && CHAMANDO_O_CLIENTE.includes(atual.estado)) {
+    if (FECHOU_NO_FIM.includes(codigo)) return;
+    LigacoesWahaAPI.desligar(atual.id).catch(() => {});
+    mudar(atual, { estado: ESTADOS.NAO_LIGOU });
+    return;
+  }
+  if (codigo === ABERTA_EM_OUTRO_LUGAR) {
+    ligacoes.remover(ligacao.id);
+    return;
+  }
+  if (FECHOU_NO_FIM.includes(codigo)) {
+    // O aviso do servidor chega logo depois e pode trocar por "caiu" ou "sem som".
+    ligacoes.mudar(ligacao.id, {
+      estado: ESTADOS.ENCERRADA,
+      fimProvisorio: true,
+      duracaoFinal: atual.inicio
+        ? Math.round((Date.now() - atual.inicio) / 1000)
+        : null,
+      pequeno: false,
+    });
+    return;
+  }
+  reconectar(ligacao);
+};
+
 ouvirAudio = async (ligacao, url) => {
   await conectar(url, {
     aoTrocarMicrofone: () => mudar(ligacao, { foneTrocado: true }),
-    aoFechar: codigo => {
-      const atual = ligacoes.ligacoes.find(l => l.id === ligacao.id);
-      if (!atual || !EM_CURSO.includes(atual.estado)) return;
-      if (codigo === ABERTA_EM_OUTRO_LUGAR) {
-        ligacoes.remover(ligacao.id);
-        return;
-      }
-      if (FECHOU_NO_FIM.includes(codigo)) {
-        // O aviso do servidor chega logo depois e pode trocar por "caiu" ou "sem som".
-        ligacoes.mudar(ligacao.id, {
-          estado: ESTADOS.ENCERRADA,
-          fimProvisorio: true,
-          duracaoFinal: atual.inicio
-            ? Math.round((Date.now() - atual.inicio) / 1000)
-            : null,
-          pequeno: false,
-        });
-        return;
-      }
-      reconectar(ligacao);
-    },
+    aoFechar: codigo => aoFecharOAudio(ligacao, codigo),
   });
   mudar(ligacao, {
     estado: ESTADOS.EM_LIGACAO,
     inicio: ligacao.inicio || Date.now(),
     progresso: 0,
   });
-  sessionStorage.setItem(MARCA_DA_LIGACAO, String(ligacao.id));
+  marcar(ligacao);
 };
 
 const atender = async ligacao => {
@@ -344,13 +365,17 @@ const irParaConversa = ligacao => {
   );
 };
 
-// "Escrever para o cliente": a mensagem pronta já na caixa de escrever da conversa.
+const rascunho = ligacao => {
+  if (ligacao.saida)
+    return `LIGACAO_NO_PAINEL.CARTAO.SAIDA.${rascunhoDaSaida(ligacao.estado)}`;
+  return RASCUNHO_DE_PERDIDA.includes(ligacao.estado)
+    ? 'LIGACAO_NO_PAINEL.CARTAO.RASCUNHO_PERDIDA'
+    : 'LIGACAO_NO_PAINEL.CARTAO.RASCUNHO';
+};
+
+// "Escrever para o cliente": a mensagem pronta já na caixa de escrever da conversa. Nada é enviado.
 const escrever = ligacao => {
-  const texto = t(
-    RASCUNHO_DE_PERDIDA.includes(ligacao.estado)
-      ? 'LIGACAO_NO_PAINEL.CARTAO.RASCUNHO_PERDIDA'
-      : 'LIGACAO_NO_PAINEL.CARTAO.RASCUNHO'
-  );
+  const texto = t(rascunho(ligacao));
   if (naConversa(ligacao)) {
     emitter.emit(BUS_EVENTS.INSERT_INTO_RICH_EDITOR, texto);
   } else {
@@ -361,6 +386,48 @@ const escrever = ligacao => {
     irParaConversa(ligacao);
   }
   ligacoes.remover(ligacao.id);
+};
+
+// A ligação feita pelo atendente (#3509): as ações do cartão que são só dela.
+const saida = useLigarParaOCliente({
+  ligacoes,
+  aoFecharOAudio,
+  aoEntrarNaLigacao: marcar,
+});
+const irPara = rota => router.push(rota);
+const reconectarACaixa = ligacao => {
+  const params = { accountId: contaId.value, inboxId: ligacao.inboxId };
+  irPara(
+    ligacao.saida.caminho === 'gestor'
+      ? {
+          name: 'settings_inbox_show',
+          params: { ...params, tab: 'connection' },
+        }
+      : { name: 'autonomia_invite_connection', params }
+  );
+};
+const ACOES_DA_SAIDA = {
+  cancelar: saida.cancelar,
+  ligarDeNovo: saida.ligarDeNovo,
+  escrever,
+  reconectarCaixa: reconectarACaixa,
+  pedirAjuda: () => irPara({ name: 'central_de_ajuda' }),
+  // Sem WhatsApp ou sem caixa: a ficha da pessoa, onde estão os outros canais e as anotações.
+  anotarNoContato: ligacao =>
+    irPara({
+      name: 'relacionamentos_pessoa',
+      params: {
+        accountId: contaId.value,
+        contactId: ligacao.contato.contatoId,
+      },
+    }),
+  mandarPorOutroCanal: ligacao => ACOES_DA_SAIDA.anotarNoContato(ligacao),
+};
+const naSaida = (ligacao, acao) => {
+  if (acao !== 'escrever' && acao !== 'cancelar' && acao !== 'ligarDeNovo')
+    ligacoes.remover(ligacao.id);
+  if (acao === 'fechar') return;
+  ACOES_DA_SAIDA[acao](ligacao);
 };
 
 // A página recarregou no meio da ligação: volta para ela.
@@ -415,6 +482,7 @@ const lugar = computed(() => {
       :em-outra-ligacao-com="emOutraLigacaoCom(ligacao)"
       :fone-trocado="ligacao.foneTrocado"
       :na-conversa="naConversa(ligacao)"
+      :saida="ligacao.saida || null"
       @atender="atender(ligacao)"
       @tentar-de-novo="atender(ligacao)"
       @recusar="recusar(ligacao)"
@@ -426,6 +494,7 @@ const lugar = computed(() => {
       @ir-para-conversa="irParaConversa(ligacao)"
       @diminuir="mudar(ligacao, { pequeno: true })"
       @aumentar="mudar(ligacao, { pequeno: false })"
+      @saida="acao => naSaida(ligacao, acao)"
     />
   </div>
 </template>

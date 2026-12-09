@@ -5,16 +5,18 @@ import { defineStore } from 'pinia';
 import {
   ESTADOS,
   AINDA_TOCANDO,
+  CHAMANDO_O_CLIENTE,
 } from 'dashboard/components-next/call/waha/estados';
 
 // O `provider` dos avisos voice_call.* das ligações da caixa WAHA.
 export const PROVEDOR_WAHA = 'waha';
 
-// Em curso com este atendente (uma por atendente).
+// Em curso com este atendente (uma por atendente). Chamando o cliente (#3509) também conta.
 export const EM_CURSO = [
   ESTADOS.ABRINDO_MICROFONE,
   ESTADOS.EM_LIGACAO,
   ESTADOS.RECONECTANDO,
+  ...CHAMANDO_O_CLIENTE,
 ];
 
 const RECUSADA = ['agent_rejected', 'rejected_here', 'rejected_elsewhere'];
@@ -47,6 +49,15 @@ export const daLigacao = data => ({
   progresso: 0,
 });
 
+// Ligação feita (#3509): o motivo do motor de o cliente não ter falado. Cancelada aqui some.
+const SEM_RESPOSTA_DO_CLIENTE = {
+  busy: ESTADOS.OCUPADO,
+  rejected_remote: ESTADOS.RECUSADA,
+  ringing_timeout: ESTADOS.NAO_ATENDEU,
+  unreachable: ESTADOS.NAO_CHEGOU,
+};
+const CANCELADA = ['cancelled_here', 'agent_hangup'];
+
 // O cartão no fim da ligação, pelo motivo que o motor (ou o painel) deu. null = some (recusada).
 export const estadoDoFim = (ligacao, data) => {
   const motivo = data.end_reason;
@@ -57,6 +68,12 @@ export const estadoDoFim = (ligacao, data) => {
     if (motivo === 'media_failed') return ESTADOS.SEM_SOM;
     if (CAIU.includes(motivo)) return ESTADOS.CAIU;
     return ESTADOS.ENCERRADA;
+  }
+  if (ligacao.saida) {
+    if (CANCELADA.includes(motivo)) return null;
+    // O áudio deste navegador não subiu enquanto chamava: o cliente não ficou sem resposta, a ligação caiu.
+    if (CAIU.includes(motivo) || motivo === 'media_failed') return ESTADOS.CAIU;
+    return SEM_RESPOSTA_DO_CLIENTE[motivo] || ESTADOS.NAO_ATENDEU;
   }
   if (motivo === 'accepted_elsewhere') return ESTADOS.NO_CELULAR;
   if (RECUSADA.includes(motivo)) return null;
@@ -89,9 +106,48 @@ export const useLigacoesWahaStore = defineStore('ligacoesWaha', {
       });
     },
 
+    // A ligação feita por este atendente (#3509): o cartão aparece já, antes do microfone e do motor. O id
+    // provisório troca pelo do registro quando o servidor responde (`registrada`).
+    pedirLigacao({ ref, conversationDisplayId, inboxId, caixa, contato }) {
+      if (this.emCurso) return null;
+      const ligacao = {
+        ...daLigacao({}),
+        id: `saida-${ref}`,
+        ref,
+        saida: {},
+        conversationDisplayId,
+        inboxId,
+        caixa: caixa || '',
+        contato: { nome: '', telefone: '', avatar: '', ...contato },
+        estado: ESTADOS.ABRINDO_MICROFONE,
+      };
+      this.ligacoes.unshift(ligacao);
+      return ligacao.id;
+    },
+
+    registrada(idProvisorio, data) {
+      const ligacao = this.ligacoes.find(l => l.id === idProvisorio);
+      if (!ligacao) return;
+      Object.assign(ligacao, {
+        id: data.id,
+        callId: data.call_id,
+        conversationId: data.conversation_id,
+        estado: ESTADOS.CHAMANDO,
+      });
+    },
+
     // Alguém atendeu pelo painel. Se foi outra pessoa, o cartão que ainda toca aqui diz quem.
     atendida(data, eu) {
       const ligacao = this.ligacoes.find(l => l.id === data.id);
+      // O cliente atendeu a ligação feita daqui (#3509).
+      if (ligacao?.saida) {
+        if (CHAMANDO_O_CLIENTE.includes(ligacao.estado))
+          Object.assign(ligacao, {
+            estado: ESTADOS.EM_LIGACAO,
+            inicio: data.started_at ? data.started_at * 1000 : Date.now(),
+          });
+        return;
+      }
       if (!ligacao || EM_CURSO.includes(ligacao.estado)) return;
       if (data.accepted_by_agent_id === eu) {
         // Atendeu em outra aba: esta só sai do caminho.

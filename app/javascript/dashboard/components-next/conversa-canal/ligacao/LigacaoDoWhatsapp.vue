@@ -58,8 +58,24 @@ const atendidaNoPainel = computed(
 );
 const caiu = computed(() => atendidaNoPainel.value && resumo.value.caiu);
 
+// Chaves escritas por extenso: a trava de i18n confere cada uma.
+const MOTIVOS = {
+  ocupado: 'LIGACAO_NO_PAINEL.CONVERSA.MOTIVO_OCUPADO',
+  recusada: 'LIGACAO_NO_PAINEL.CONVERSA.MOTIVO_RECUSADA',
+  nao_atendeu: 'LIGACAO_NO_PAINEL.CONVERSA.MOTIVO_NAO_ATENDEU',
+  nao_chegou: 'LIGACAO_NO_PAINEL.CONVERSA.MOTIVO_NAO_CHEGOU',
+  cancelada: 'LIGACAO_NO_PAINEL.CONVERSA.MOTIVO_CANCELADA',
+};
+
 const detalhe = computed(() => {
   const duracao = duracaoPorExtenso(resumo.value.duracao, t);
+  // Ligação feita (#3509): o título diz quem ligou; aqui vai só o resultado.
+  if (deSaida.value && resumo.value.agente) {
+    if (resumo.value.motivo) return t(MOTIVOS[resumo.value.motivo]);
+    if (caiu.value && duracao)
+      return t('LIGACAO_NO_PAINEL.CONVERSA.CAIU_DEPOIS', { duracao });
+    return duracao;
+  }
   if (caiu.value) {
     return duracao
       ? t('LIGACAO_NO_PAINEL.CONVERSA.NOME_E_DURACAO', {
@@ -73,6 +89,11 @@ const detalhe = computed(() => {
 
 const titulo = computed(() => {
   const { resultado, video } = resumo.value;
+  if (deSaida.value && resumo.value.agente) {
+    return t('LIGACAO_NO_PAINEL.CONVERSA.FEITA_POR', {
+      nome: resumo.value.agente,
+    });
+  }
   if (caiu.value) return t('LIGACAO_NO_PAINEL.CONVERSA.CAIU');
   if (atendidaNoPainel.value) {
     return t('LIGACAO_NO_PAINEL.CONVERSA.ATENDIDA_POR', {
