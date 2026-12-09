@@ -17,8 +17,10 @@ class Waha::Conexoes::DonoDaChave
     @account = account
   end
 
-  # A pessoa `de` não pode mais ser dona das conexões desta conta.
+  # A pessoa `de` mudou de papel ou saiu da conta. Se ela não é mais administradora, as conexões dela passam para outra pessoa.
   def passar!(de:, quem_pediu: nil)
+    return if administradores.exists?(user_id: de)
+
     caixas = caixas_de(de)
     return if caixas.empty?
 
@@ -41,9 +43,13 @@ class Waha::Conexoes::DonoDaChave
                 .where("channel_api.additional_attributes ->> '#{DONO}' = ?", user_id.to_s).to_a
   end
 
+  def administradores
+    @account.account_users.human.administrator
+  end
+
   def sucessor(de, quem_pediu)
-    administradores = @account.account_users.human.administrator.where.not(user_id: de)
-    administradores.find_by(user_id: quem_pediu)&.user || administradores.order(:id).first&.user
+    outros = administradores.where.not(user_id: de)
+    outros.find_by(user_id: quem_pediu)&.user || outros.order(:id).first&.user
   end
 
   # Uma caixa que falhou não segura as outras. No fim, a falha sobe para o job tentar de novo: as que já passaram não aparecem mais
@@ -58,18 +64,32 @@ class Waha::Conexoes::DonoDaChave
     gravar_no_motor!(canal, chave)
     canal.update!(additional_attributes: canal.additional_attributes.merge(DONO => dono.id))
     nil
+  rescue Waha::Conexoes::SessaoDaCaixa::NaoConfere
+    # O App registrado não é o conector desta caixa: a chave não vai para ele. Tentar de novo não muda isso.
+    Rails.logger.error("[waha][dono] conector não confere, chave não enviada inbox=#{canal.inbox.id}")
+    nil
   rescue Waha::Client::Error, NaoConfirmado => e
     Rails.logger.error("[waha][dono] conexão não passou inbox=#{canal.inbox.id} #{e.class}")
     e
   end
 
   def gravar_no_motor!(canal, chave)
-    client = ConversaCanal::ClienteDoMotor.para(canal)
+    client = motor_da(canal)
     app_id = canal.additional_attributes['app_id'].presence || raise(Waha::Client::NotFound, 'caixa sem app_id')
     app = client.get_app(app_id)
+    Waha::Conexoes::SessaoDaCaixa.new(canal, client: client, limite: {}).conferir_conector!(app)
     return if app.dig('config', 'accountToken') == chave
 
     client.update_app(app_id, app.merge('config' => app['config'].merge('accountToken' => chave)))
     raise NaoConfirmado, 'chave não confirmada no motor' unless client.get_app(app_id).dig('config', 'accountToken') == chave
+  end
+
+  # O motor que serve a caixa (o do `webhook_url` dela), com ou sem a flag do envio nativo: com mais de um motor, o conector só
+  # existe no da caixa.
+  def motor_da(canal)
+    motor = Waha::EngineCapabilities.engine_for(canal.webhook_url)
+    return Waha::Client.new if motor.blank?
+
+    Waha::Client.new(config: ConversaCanal::ClienteDoMotor::Motor.new(motor.chomp('/'), Waha::Config.api_key))
   end
 end
