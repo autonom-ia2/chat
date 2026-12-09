@@ -84,15 +84,16 @@ RSpec.describe Autonomia::Agents::Knowledge::ProcessJob do
 
   it 'reads again by itself only once per failure, from the first reading to the end' do
     falhar_com('fetch_failed: total_timeout_error')
-    Autonomia::Agents::Knowledge::IngestJob.perform_now(source.id)
-
-    perform_enqueued_jobs(except: Autonomia::Agents::Knowledge::IngestJob)
+    perform_enqueued_jobs(except: Autonomia::Agents::Knowledge::IngestJob) do
+      Autonomia::Agents::Knowledge::IngestJob.perform_now(source.id)
+    end
     expect(source.reload).to be_failed
     expect(enqueued_jobs.count { |job| job[:job] == Autonomia::Agents::Knowledge::IngestJob }).to eq(1)
 
     clear_enqueued_jobs
-    Autonomia::Agents::Knowledge::IngestJob.perform_now(source.id, source.sync_token)
-    perform_enqueued_jobs(except: Autonomia::Agents::Knowledge::IngestJob)
+    perform_enqueued_jobs(except: Autonomia::Agents::Knowledge::IngestJob) do
+      Autonomia::Agents::Knowledge::IngestJob.perform_now(source.id, source.sync_token)
+    end
     expect(source.reload).to be_failed
     expect(enqueued_jobs.map { |job| job[:job] }).not_to include(Autonomia::Agents::Knowledge::IngestJob)
     expect(source.nova_leitura_em).to be_nil

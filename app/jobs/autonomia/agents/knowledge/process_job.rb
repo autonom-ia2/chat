@@ -38,10 +38,13 @@ module Autonomia
           mark_failed(source, token, "unsupported_format: #{e.message}")
         rescue Processors::Base::ExtractionError,
                Autonomia::Agents::EmbeddingService::EmbeddingError => e
+          return mark_failed(source, token, e.message) unless passageira?(source, e)
+
           falhar(source, token, e.message, tentativa, rodada)
         rescue StandardError => e
+          # Bug ou configuração (chave de IA, anexo sumido): repetir não conserta e gastaria leitura paga.
           Rails.logger.error("[Autonomia::Agents::Knowledge::ProcessJob] source=#{source_id} #{e.class}: #{e.message}")
-          falhar(source, token, 'ingestion_error', tentativa, rodada)
+          mark_failed(source, token, 'ingestion_error')
         end
 
         private
@@ -62,8 +65,6 @@ module Autonomia
         # A fonte continua `processing` com o mesmo token: uma releitura pedida no meio-tempo troca o token, e a tentativa
         # agendada vira no-op (active?).
         def falhar(source, token, message, tentativa, rodada)
-          return mark_failed(source, token, message) unless passageira?(source, message)
-
           espera = ESPERAS[tentativa - 1]
           return tentar_de_novo(source, token, tentativa, rodada, espera) if espera
 
@@ -71,8 +72,22 @@ module Autonomia
           agendar_nova_leitura(source, token) if rodada < ULTIMA_RODADA
         end
 
-        def passageira?(source, message)
-          source.present? && Autonomia::Agents::Material::Motivo.passageiro?(message, source.source_type)
+        # Passageira pela classe do erro: o provedor de embeddings fora, lento ou no limite (EmbeddingService::Passageira) ou
+        # o site que não respondeu. Chave errada, cota e bug não passam sozinhos e vão direto para a pessoa.
+        def passageira?(source, erro)
+          return false unless tenta_sozinho?(source)
+          return true if erro.is_a?(Autonomia::Agents::EmbeddingService::Passageira)
+
+          erro.is_a?(Processors::Base::ExtractionError) &&
+            Autonomia::Agents::Material::Motivo.passageiro?(erro.message, source.source_type)
+        end
+
+        # A Lia e os contratados ficam como antes (decisão do #3532). Material já aceito também: o mark_failed! devolve na
+        # hora o parecer anterior e os trechos de antes seguem na busca, em vez de sumirem durante as tentativas.
+        def tenta_sozinho?(source)
+          return false if source.blank? || source.agent.instrucao_mantida?
+
+          source.metadata.to_h.dig('prev_review', 'review_status') != 'accepted'
         end
 
         def tentar_de_novo(source, token, tentativa, rodada, espera)

@@ -19,8 +19,9 @@ module Autonomia::Agents::Material::Motivo
   # HTTP que é recusa do site (login, bloqueio de robô, excesso de pedidos, censura) e não página que sumiu.
   NAO_EXISTE = [404, 410].freeze
   REPROVADOS_NA_CONFERENCIA = %w[ocr sem_cabecalho].freeze
-  # Falhas que costumam passar sozinhas: o ProcessJob tenta de novo antes de pedir algo à pessoa.
-  PASSAGEIROS = %w[site_fora_do_ar erro_nosso].freeze
+  # Falha de site que costuma passar sozinha: o ProcessJob tenta de novo antes de pedir algo à pessoa. Do nosso lado, só o
+  # provedor de embeddings fora (EmbeddingService::Passageira, decidido pela classe no ProcessJob); erro desconhecido não.
+  PASSAGEIROS = %w[site_fora_do_ar].freeze
   # O mesmo motivo nas palavras que o Construtor usa na conversa da criação (contexto interno, nunca vai à tela como está):
   # o que aconteceu e o único passo que cabe ao usuário.
   PARA_O_CONSTRUTOR = {
