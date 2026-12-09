@@ -126,8 +126,11 @@ const idDoBloco = indice => `${idBase}-bloco-${indice}`;
 const ligadasDo = bloco => bloco.perguntas.filter(ligada).length;
 const mudaveisDo = bloco => bloco.perguntas.filter(mudavel);
 const misto = bloco => mudaveisDo(bloco).length < bloco.perguntas.length;
-const chaveSr = (bloco, chave) =>
-  misto(bloco) ? `${chave}_MUDAVEIS_SR` : `${chave}_SR`;
+// O bloco de melhorias depois do preço não tem pergunta: o leitor de tela ouve "melhorias".
+const chaveSr = (bloco, chave) => {
+  if (deMelhorias(bloco)) return `${chave}_OFERTAS_SR`;
+  return misto(bloco) ? `${chave}_MUDAVEIS_SR` : `${chave}_SR`;
+};
 // A marca da linha sem interruptor: a obrigatória (cadeado) e, para quem só vê, se a pergunta é feita ou não.
 const marca = pergunta => {
   if (pergunta.fixa) {

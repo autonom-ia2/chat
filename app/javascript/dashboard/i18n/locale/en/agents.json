@@ -945,6 +945,8 @@
             "SO_FIXAS": "The quote needs all of them",
             "LIGAR_TODAS_MUDAVEIS_SR": "Turn on the questions of {bloco} that can be changed",
             "DESLIGAR_TODAS_MUDAVEIS_SR": "Turn off the questions of {bloco} that can be changed",
+            "LIGAR_TODAS_OFERTAS_SR": "Turn on all the upgrades of {bloco}",
+            "DESLIGAR_TODAS_OFERTAS_SR": "Turn off all the upgrades of {bloco}",
             "PERGUNTA": "Asks",
             "NAO_PERGUNTA": "Does not ask",
             "OFERECE": "Offers",

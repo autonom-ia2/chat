@@ -945,6 +945,8 @@
             "SO_FIXAS": "A cotação pede todas",
             "LIGAR_TODAS_MUDAVEIS_SR": "Ligar as perguntas de {bloco} que dá para mudar",
             "DESLIGAR_TODAS_MUDAVEIS_SR": "Desligar as perguntas de {bloco} que dá para mudar",
+            "LIGAR_TODAS_OFERTAS_SR": "Ligar todas as melhorias de {bloco}",
+            "DESLIGAR_TODAS_OFERTAS_SR": "Desligar todas as melhorias de {bloco}",
             "PERGUNTA": "Pergunta",
             "NAO_PERGUNTA": "Não pergunta",
             "OFERECE": "Oferece",

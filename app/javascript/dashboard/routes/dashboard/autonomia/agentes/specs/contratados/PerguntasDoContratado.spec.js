@@ -282,6 +282,12 @@ describe('PerguntasDoContratado (#3505)', () => {
       expect(
         gaveta.querySelector('[data-melhorias-ligadas]').textContent.trim()
       ).toBe('Nenhuma melhoria oferecida depois do preço');
+      const blocoMelhorias = no('[data-bloco="Melhorias depois do preço"]');
+      expect(
+        blocoMelhorias
+          .querySelector('[data-ligar-todas]')
+          .getAttribute('aria-label')
+      ).toBe('Ligar todas as melhorias de Melhorias depois do preço');
       no('[data-pergunta="vidros"][role="switch"]').click();
       await flushPromises();
 
