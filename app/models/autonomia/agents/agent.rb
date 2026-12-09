@@ -63,6 +63,8 @@ module Autonomia
       include Autonomia::Agents::MarcaDoModeloPronto
       # #3211 — o agente contratado do catálogo: marca, acesso à seguradora e tipo fixo.
       include Autonomia::Agents::Contratado
+      # #3504/#3518 — o que só a Lia tem: as ferramentas da base e o nome único (a troca leva o nome às escolhas).
+      include Autonomia::Agents::AgenteDeCotacao
 
       belongs_to :account
       belongs_to :created_by, class_name: 'User', optional: true
@@ -269,11 +271,6 @@ module Autonomia
           ::Autonomia::Agents::Tools::Native::CartaoDaPagina.com_cartoes(
             self, ::Autonomia::Agents::Tools::Native::Agenda.com_agenda(self, ferramentas_da_base)
           )
-      end
-
-      # As do deploy no Agente de Cotação (`QuoteAgent::Builder.ferramentas_mantidas`); as escolhidas nos demais.
-      def ferramentas_da_base
-        ::Autonomia::Insurance::QuoteAgent::Builder.ferramentas_mantidas(self) || native_tool_slugs
       end
 
       # Aplica config gerada pelo Construtor (token-guarded — análogo a ai_guarded_update do

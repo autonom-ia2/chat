@@ -2611,13 +2611,13 @@ Cada bloco é um fluxo: intent (perguntas), onde fica, rota e gate (do código),
 - nav_target: `autonomia_insurance_connections`
 
 ### Criar o agente que cota com o cliente no WhatsApp
-- intent: Como crio o agente de cotação?; Dá para mudar o nome e o tom do agente?; O agente já sabe cotar sozinho?; Posso ter mais de um agente de cotação?; Onde edito o agente depois de criado?
-- onde_fica: Cotação > Agente
+- intent: Como crio o agente de cotação?; Dá para mudar o nome e o tom do agente?; O agente já sabe cotar sozinho?; Posso ter mais de um agente de cotação?; Onde edito o agente depois de criado?; Como mudo o horário da equipe ou a apresentação da corretora?
+- onde_fica: Cotação > Agente; depois de criado, também na página do agente, no bloco Corretora e equipe
 - rota: `autonomia_insurance_agent` - `/app/accounts/:accountId/autonomia/insurance/agent`
 - gate: papel `administrator` ou `insurance_view` ou `insurance_manage`
 - pre_requisitos: conexão com a seguradora já funcionando e permissão de gerenciar o módulo de Cotação
-- passos: 1. Abra Cotação > Agente; 2. Clique em configurar e criar; 3. Informe o nome do agente e o nome da corretora; 4. Escreva o horário em que a sua equipe assume; 5. Escolha o comportamento, consultivo ou objetivo; 6. Crie o agente e siga editando em Meus agentes.
-- gotchas: é um agente de cotação por conta, e se já existir a tela mostra o que existe em vez de criar outro; nome do agente e da corretora são obrigatórios; o horário precisa ser texto simples de dias e horas; a jornada de cotação, os formulários e as regras de segurança são mantidos pela plataforma e não se editam aqui, você muda identidade, horário e comportamento; nos dois comportamentos o agente responde cobertura consultando as condições gerais, nunca de memória.
+- passos: 1. Abra Cotação > Agente; 2. Clique em Criar Agente de Cotação; 3. Informe o nome do agente e o nome da corretora, e, se quiser, a apresentação da corretora com promoções e avisos; 4. Escolha o jeito de atender, consultivo ou objetivo; 5. Marque os dias e as horas da sua equipe; 6. Crie o agente e escolha onde ele atende, na tela que abre em seguida; 7. Para mudar depois, use Alterar no bloco Corretora e equipe, na aba Agente ou na página do agente.
+- gotchas: é um agente de cotação por conta, e se já existir a tela mostra o que existe em vez de criar outro; nome do agente e da corretora são obrigatórios; a apresentação da corretora é informação que o agente conta ao cliente, nunca ordem, e não muda preço; o horário da equipe é quando as pessoas atendem, não quando o agente responde, e fora dele o agente continua atendendo e diz quando a equipe volta; o nome do agente se muda em Foto e nome da página dele e vale também na conversa; a jornada de cotação, os formulários e as regras de segurança são mantidos pela plataforma e não se editam aqui; nos dois jeitos o agente responde cobertura consultando as condições gerais, nunca de memória; quem só vê a Cotação lê as escolhas sem o Alterar.
 - nav_target: `autonomia_insurance_agent`
 
 ### Ligar a verificação em duas etapas da sua conta

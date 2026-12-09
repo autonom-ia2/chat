@@ -51,6 +51,10 @@ const props = defineProps({
   nome: { type: String, default: '' },
   ocupado: { type: Boolean, default: false },
   erro: { type: Object, default: null },
+  // #3518 — a Lia (cotação) usa o mesmo formulário para nascer: `passo` troca o "Passo 1 de 3" do contratado (vazio
+  // esconde) e `acao`, o nome do botão de enviar que o texto do horário recusado manda apertar.
+  passo: { type: String, default: null },
+  acao: { type: String, default: null },
 });
 
 const emit = defineEmits(['enviar']);
@@ -80,6 +84,15 @@ const CAMPOS = {
   nome_corretora: { valor: nomeCorretora, elemento: campoCorretora },
   sobre_corretora: { valor: sobreCorretora, elemento: campoSobre },
 };
+const nomeDaAcao = computed(() => {
+  if (props.acao) return props.acao;
+  return contratar.value
+    ? t('AGENTS.CONTRATADOS.CONTRATAR.ENVIAR')
+    : t('AGENTS.CONTRATADOS.CORRETORA.SALVAR');
+});
+const textoDoPasso = computed(() =>
+  props.passo === null ? t('AGENTS.CONTRATADOS.CONTRATAR.PASSO') : props.passo
+);
 // O horário recusado diz qual dos dois problemas a pessoa tem na tela: nenhum dia marcado, ou um dia com as horas
 // trocadas (esse dia também fica marcado no DiaDoHorario). Vale para a recusa do servidor, que tem a mesma regra.
 // O texto diz o problema que a tela vê; sem nenhum (a recusa veio só do servidor), o texto geral, sem apontar um dia
@@ -89,11 +102,7 @@ const erroDoHorarioNaTela = () => {
     return t('AGENTS.CONTRATADOS.HORARIO.ERRO_SEM_DIA');
   if (!horarioValido(dias.value))
     return t('AGENTS.CONTRATADOS.HORARIO.ERRO_HORAS');
-  return t('AGENTS.CONTRATADOS.HORARIO.ERRO', {
-    acao: contratar.value
-      ? t('AGENTS.CONTRATADOS.CONTRATAR.ENVIAR')
-      : t('AGENTS.CONTRATADOS.CORRETORA.SALVAR'),
-  });
+  return t('AGENTS.CONTRATADOS.HORARIO.ERRO', { acao: nomeDaAcao.value });
 };
 const ERRO_LOCAL = {
   nome_agente: () => t('AGENTS.CONTRATADOS.CONTRATAR.NOME.ERRO'),
@@ -290,8 +299,12 @@ defineExpose({ enviar, temMudanca });
     :aria-busy="ocupado ? 'true' : undefined"
     @submit.prevent="enviar"
   >
-    <p v-if="contratar" class="m-0 text-base font-semibold text-n-blue-11">
-      {{ t('AGENTS.CONTRATADOS.CONTRATAR.PASSO') }}
+    <p
+      v-if="contratar && textoDoPasso"
+      data-passo
+      class="m-0 text-base font-semibold text-n-blue-11"
+    >
+      {{ textoDoPasso }}
     </p>
     <AgenteErro
       v-if="erroDoTopo"

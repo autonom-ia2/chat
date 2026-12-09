@@ -1423,14 +1423,7 @@
           "TITULO": "Name and way of talking",
           "TEXTO": "It is called {nome}. To hear how it talks, run a test.",
           "ALTERAR_ARIA": "Change name and way of talking",
-          "MANUAL": "To change the way of talking, edit the instructions.",
-          "COTACAO": "{nome} answers for {corretora}.",
-          "JEITO": {
-            "CONSULTIVO": "Way of serving: consultative. Explains the coverage before quoting when the person has doubts.",
-            "OBJETIVO": "Way of serving: straight to the point. Quotes first and explains when asked."
-          },
-          "COTACAO_SO_NOME": "Named {nome}.",
-          "COTACAO_FIXO": "The name and the way of serving stay as chosen when {nome} was created."
+          "MANUAL": "To change the way of talking, edit the instructions."
         },
         "BLOCO_PASSA": {
           "TITULO": "When it hands off to the team",
@@ -4497,6 +4490,16 @@
         "OBJETIVO_TEXTO": "Quotes first. Explains if asked.",
         "ERRO": "Choose one of the two ways of serving: consultative or objective.",
         "FEITO": "Done. {nome} already serves the new way."
+      }
+    },
+    "COTACAO": {
+      "PAGINA": {
+        "TITULO": "Brokerage and team",
+        "TEXTO": "How {nome} introduces your brokerage, the way of serving and your team hours.",
+        "SEM_SOBRE": "No introduction yet. {nome} only says the brokerage name.",
+        "HORARIO_AJUDA": "Outside these hours, {nome} keeps answering. When the customer wants to talk to your team, {nome} says when the team is back.",
+        "HORARIO_DE_ANTES": "Today it says: “{horario}”. Mark your team’s days and hours below and save.",
+        "SEM_PERMISSAO": "To change it, ask whoever manages the account."
       }
     }
   }

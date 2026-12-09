@@ -4021,6 +4021,38 @@
     ],
     "sem_corpo": false
   },
+  "PATCH autonomia/insurance/quote_agent": {
+    "campos": {
+      "quote_agent": {
+        "campos": {
+          "about_broker": {},
+          "behavior": {},
+          "broker_name": {},
+          "name": {},
+          "team_hours": {
+            "campos": {
+              "close_hour": {},
+              "close_minutes": {},
+              "closed_all_day": {},
+              "day_of_week": {},
+              "open_all_day": {},
+              "open_hour": {},
+              "open_minutes": {}
+            },
+            "tipo": "objeto"
+          }
+        },
+        "tipo": "objeto"
+      }
+    },
+    "completo": true,
+    "controller": "api/v1/accounts/autonomia/insurance/quote_agent#update",
+    "origem": [
+      "app/controllers/api/v1/accounts/autonomia/insurance/quote_agent_controller.rb:42",
+      "app/controllers/api/v1/accounts/autonomia/insurance/quote_agent_controller.rb:57"
+    ],
+    "sem_corpo": false
+  },
   "PATCH autonomia/prospecting/leads/:id": {
     "campos": {
       "discard_reason": {
@@ -12599,26 +12631,33 @@
     "campos": {
       "quote_agent": {
         "campos": {
+          "about_broker": {},
           "behavior": {},
           "broker_name": {},
           "business_hours": {},
-          "name": {}
+          "name": {},
+          "team_hours": {
+            "campos": {
+              "close_hour": {},
+              "close_minutes": {},
+              "closed_all_day": {},
+              "day_of_week": {},
+              "open_all_day": {},
+              "open_hour": {},
+              "open_minutes": {}
+            },
+            "tipo": "objeto"
+          }
         },
         "tipo": "objeto"
       }
     },
-    "completo": false,
+    "completo": true,
     "controller": "api/v1/accounts/autonomia/insurance/quote_agent#create",
     "modelo": "Autonomia::Agents::Agent",
-    "motivos": [
-      "leitura crua sem tipo: quote_agent.behavior (repassada a ::Autonomia::Insurance::QuoteAgent::Builder.new), quote_agent.broker_name (repassada a ::Autonomia::Insurance::QuoteAgent::Builder.new), quote_agent.business_hours (repassada a ::Autonomia::Insurance::QuoteAgent::Builder.new), quote_agent.name (repassada a ::Autonomia::Insurance::QuoteAgent::Builder.new)"
-    ],
     "origem": [
-      "app/controllers/api/v1/accounts/autonomia/insurance/quote_agent_controller.rb:15",
-      "app/controllers/api/v1/accounts/autonomia/insurance/quote_agent_controller.rb:52",
-      "app/controllers/api/v1/accounts/autonomia/insurance/quote_agent_controller.rb:51",
-      "app/controllers/api/v1/accounts/autonomia/insurance/quote_agent_controller.rb:50",
-      "app/controllers/api/v1/accounts/autonomia/insurance/quote_agent_controller.rb:49"
+      "app/controllers/api/v1/accounts/autonomia/insurance/quote_agent_controller.rb:23",
+      "app/controllers/api/v1/accounts/autonomia/insurance/quote_agent_controller.rb:57"
     ],
     "sem_corpo": false
   },

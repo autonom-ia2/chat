@@ -134,7 +134,7 @@ RSpec.describe 'Autonomia Insurance Quote Agent API', type: :request do
                  headers: admin.create_new_auth_token, as: :json
 
       expect(response).to have_http_status(:unprocessable_entity)
-      expect(response.parsed_body['error']).to eq('nome_invalido')
+      expect(response.parsed_body).to include('error' => 'nome_invalido', 'code' => 'marcador', 'campo' => 'nome_corretora')
       expect(response.parsed_body['detail']).to include('corretora')
       expect(response.body).not_to include('$horarioAtendimento')
       expect(Autonomia::Agents::Agent.count).to eq(0)
@@ -174,6 +174,74 @@ RSpec.describe 'Autonomia Insurance Quote Agent API', type: :request do
 
       expect(response).to have_http_status(:not_found).or have_http_status(:unauthorized)
       expect(Autonomia::Agents::Agent.where(account: outra)).to be_empty
+    end
+  end
+
+  # #3518 — criar com os dados novos e alterar depois.
+  describe 'POST com a apresentação e os dias da equipe' do
+    before { enable_feature! }
+
+    it 'cria com os dias e devolve as escolhas para a tela' do
+      dias = [{ day_of_week: 1, open_hour: 9, open_minutes: 0, close_hour: 18, close_minutes: 0 }]
+      post base, params: { quote_agent: { name: 'Mia', broker_name: 'Vale', about_broker: 'Desde 1998.', behavior: 'objetivo',
+                                          team_hours: dias } },
+                 headers: admin.create_new_auth_token, as: :json
+
+      expect(response).to have_http_status(:created)
+      cotacao = response.parsed_body.dig('payload', 'cotacao')
+      expect(cotacao).to include('nome_corretora' => 'Vale', 'sobre_corretora' => 'Desde 1998.', 'comportamento' => 'objetivo')
+      expect(cotacao['horario_equipe'].size).to eq(7)
+    end
+
+    it 'recusa os dias sem nenhum aberto apontando o campo' do
+      post base, params: { quote_agent: dados[:quote_agent].merge(team_hours: [{ day_of_week: 1, closed_all_day: true }]) },
+                 headers: admin.create_new_auth_token, as: :json
+
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(response.parsed_body).to include('error' => 'horario_invalido', 'code' => 'horario_equipe', 'campo' => 'horario_equipe')
+    end
+  end
+
+  describe 'PATCH' do
+    before { enable_feature! }
+
+    it 'sem Lia na conta, 404' do
+      patch base, params: { quote_agent: { broker_name: 'Outra' } }, headers: admin.create_new_auth_token, as: :json
+
+      expect(response).to have_http_status(:not_found)
+    end
+
+    it 'troca só o que veio' do
+      post base, params: dados, headers: admin.create_new_auth_token, as: :json
+      patch base, params: { quote_agent: { about_broker: 'Atendemos todo o Vale.' } }, headers: admin.create_new_auth_token, as: :json
+
+      expect(response).to have_http_status(:ok)
+      expect(response.parsed_body.dig('payload', 'cotacao'))
+        .to include('nome_corretora' => 'Corretora Exemplo', 'sobre_corretora' => 'Atendemos todo o Vale.', 'comportamento' => 'consultivo')
+    end
+
+    it 'recusa os dias fora do formato, em vez de responder 200 sem mudar nada' do
+      post base, params: dados, headers: admin.create_new_auth_token, as: :json
+      patch base, params: { quote_agent: { team_hours: 'seg a sex' } }, headers: admin.create_new_auth_token, as: :json
+
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(response.parsed_body).to include('code' => 'horario_equipe', 'campo' => 'horario_equipe')
+    end
+
+    it 'recusa nome da corretora vazio apontando o campo, sem gravar' do
+      post base, params: dados, headers: admin.create_new_auth_token, as: :json
+      patch base, params: { quote_agent: { broker_name: ' ' } }, headers: admin.create_new_auth_token, as: :json
+
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(response.parsed_body).to include('error' => 'nome_invalido', 'code' => 'nome_corretora', 'campo' => 'nome_corretora')
+      expect(Autonomia::Agents::Agent.last.config.dig('agente_de_cotacao', 'nome_corretora')).to eq('Corretora Exemplo')
+    end
+
+    it 'recusa atendente comum' do
+      post base, params: dados, headers: admin.create_new_auth_token, as: :json
+      patch base, params: { quote_agent: { broker_name: 'Outra' } }, headers: atendente.create_new_auth_token, as: :json
+
+      expect(response).to have_http_status(:unauthorized).or have_http_status(:forbidden)
     end
   end
 end

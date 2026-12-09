@@ -85,17 +85,21 @@ describe('regras do agente contratado (#3211)', () => {
     const guiado = { mode: 'guided', agent_type: 'sdr', contratado: null };
     const interno = { mode: 'guided', actuation: 'internal' };
 
-    expect(gavetasPermitidas(cotacao, true)).toEqual([
+    expect(gavetasPermitidas(cotacao, true, { cotacao: true })).toEqual([
       GAVETA.SABE,
       GAVETA.ONDE,
       GAVETA.VOLTAR,
       GAVETA.FOTO,
+      GAVETA.COTACAO,
     ]);
-    expect(gavetasPermitidas(cotacao, true, { superAdmin: true })).toEqual([
+    expect(
+      gavetasPermitidas(cotacao, true, { superAdmin: true, cotacao: true })
+    ).toEqual([
       GAVETA.SABE,
       GAVETA.ONDE,
       GAVETA.VOLTAR,
       GAVETA.FOTO,
+      GAVETA.COTACAO,
       GAVETA.FERRAMENTAS,
     ]);
     expect(gavetasPermitidas(cotacao, false)).toEqual([GAVETA.SABE]);

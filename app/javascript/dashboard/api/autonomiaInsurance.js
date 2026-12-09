@@ -3,6 +3,23 @@ import ApiClient from './ApiClient';
 
 // Módulo Cotação (Insurance). Uma conexão por provider e conta; a senha só viaja no POST de
 // criação e nunca volta em nenhuma resposta (o backend devolve apenas `username_hint`).
+const CAMPOS_DA_LIA = {
+  nomeAgente: 'name',
+  nomeCorretora: 'broker_name',
+  sobreCorretora: 'about_broker',
+  comportamento: 'behavior',
+  horarioEquipe: 'team_hours',
+};
+
+const corpoDaLia = (campos = {}) =>
+  Object.entries(CAMPOS_DA_LIA).reduce(
+    (corpo, [chave, nomeNoServidor]) =>
+      campos[chave] === undefined
+        ? corpo
+        : { ...corpo, [nomeNoServidor]: campos[chave] },
+    {}
+  );
+
 class AutonomiaInsuranceAPI extends ApiClient {
   constructor() {
     super('autonomia/insurance', { accountScoped: true });
@@ -36,14 +53,20 @@ class AutonomiaInsuranceAPI extends ApiClient {
     return axios.get(`${this.url}/quote_agent`);
   }
 
-  createQuoteAgent({ name, brokerName, businessHours, behavior }) {
+  // #3518 — criar e alterar a Lia com os campos do formulário da corretora (DadosDaCorretoraForm): o nome do agente,
+  // o nome e a apresentação da corretora, o jeito de atender e os 7 dias da equipe (formato do `working_hours`). Só vão
+  // os campos que vieram; na alteração, o que não vai fica como está guardado.
+  //   createQuoteAgent -> 201 { payload } | 409 { payload } (já existia) | 422 { error, code, campo }
+  //   updateQuoteAgent -> 200 { payload } | 404 | 422 { error, code, campo }
+  createQuoteAgent(campos) {
     return axios.post(`${this.url}/quote_agent`, {
-      quote_agent: {
-        name,
-        broker_name: brokerName,
-        business_hours: businessHours,
-        behavior,
-      },
+      quote_agent: corpoDaLia(campos),
+    });
+  }
+
+  updateQuoteAgent(campos) {
+    return axios.patch(`${this.url}/quote_agent`, {
+      quote_agent: corpoDaLia(campos),
     });
   }
 }
