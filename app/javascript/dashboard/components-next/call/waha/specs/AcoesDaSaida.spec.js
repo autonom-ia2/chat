@@ -41,9 +41,9 @@ describe('AcoesDaSaida: nenhum beco sem saída (#3509)', () => {
     expect(await clicar(wrapper, 'Try again')).toBe('ligarDeNovo');
   });
 
-  it('sem WhatsApp: só Anotar no contato (nada de outro canal)', () => {
+  it('sem WhatsApp: só Conferir o número, que leva ao contato (nada de outro canal)', () => {
     expect(rotulos(montar(ESTADOS.SEM_WHATSAPP))).toEqual([
-      'Add a note to the contact',
+      'Check the number',
       'Close',
     ]);
   });

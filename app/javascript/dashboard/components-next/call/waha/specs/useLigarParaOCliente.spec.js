@@ -113,6 +113,25 @@ describe('o atendente liga para o cliente (#3509)', () => {
     expect(cartao()).toMatchObject({ id: 90, estado: ESTADOS.CHAMANDO });
   });
 
+  it('microfone liberado: enquanto o servidor prepara a ligação, o cartão não pede mais o microfone (#3564)', async () => {
+    let responder;
+    LigacoesWahaAPI.ligar.mockReturnValue(
+      new Promise(resolve => {
+        responder = resolve;
+      })
+    );
+
+    await ligar();
+
+    expect(cartao()).toMatchObject({
+      estado: ESTADOS.ABRINDO_MICROFONE,
+      saida: expect.objectContaining({ microfonePronto: true }),
+    });
+    responder(RESPOSTA);
+    await flushPromises();
+    expect(cartao()).toMatchObject({ id: 90, estado: ESTADOS.CHAMANDO });
+  });
+
   it('microfone negado: o cliente nunca é chamado', async () => {
     abrirMicrofone.mockRejectedValue({ name: 'NotAllowedError' });
 

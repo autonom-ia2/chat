@@ -40,6 +40,18 @@ RSpec.describe Waha::Client do
         .to raise_error(described_class::Error) { |error| expect(error.status).to be_nil }
     end
 
+    it 'dentro de um pedido de tela (max_retries: 0): sem repetição do Net::HTTP, e a conexão cortada vira Timeout (#3564)' do
+      stub_request(:get, url).to_return(status: 200, headers: { 'Content-Type' => 'application/json' }, body: { numberExists: false }.to_json)
+      allow(HTTParty).to receive(:get).and_call_original
+
+      client.check_contact_exists(phone: '5511912345678', session: 'vendas', timeout: 12, max_retries: 0)
+      expect(HTTParty).to have_received(:get).with(url, hash_including(timeout: 12, max_retries: 0))
+
+      stub_request(:get, url).to_raise(Errno::ECONNRESET)
+      expect { client.check_contact_exists(phone: '5511912345678', session: 'vendas', max_retries: 0) }
+        .to raise_error(described_class::Timeout)
+    end
+
     # #1453: o motor respondeu 2xx (executou o pedido) mas o corpo não é JSON: não dá para confirmar o resultado.
     it 'raises InvalidResponse (still an Error) for a 2xx answer with an invalid JSON body' do
       stub_request(:get, url).to_return(status: 200, headers: { 'Content-Type' => 'application/json' }, body: '{quebrado')

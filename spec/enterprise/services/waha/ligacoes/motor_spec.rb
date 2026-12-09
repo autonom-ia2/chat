@@ -18,7 +18,7 @@ describe Waha::Ligacoes::Motor do
       respondeu({ 'numberExists' => true, 'chatId' => '551187654321@c.us' })
 
       expect(motor.endereco_do_numero('5511987654321')).to eq('551187654321@c.us')
-      expect(client).to have_received(:check_contact_exists).with(phone: '5511987654321', session: 's1', timeout: 12)
+      expect(client).to have_received(:check_contact_exists).with(phone: '5511987654321', session: 's1', timeout: 12, max_retries: 0)
     end
 
     it 'o número sem WhatsApp: nil' do

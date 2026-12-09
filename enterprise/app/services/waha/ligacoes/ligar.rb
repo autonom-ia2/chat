@@ -27,6 +27,8 @@ class Waha::Ligacoes::Ligar
   ENDERECOS_1A1 = Waha::CaixaDoCelularSoComTelefone::SUFIXOS_DE_CHAT
   C_US = '@c.us'.freeze
   JID = '@s.whatsapp.net'.freeze
+  # Consulta do número (#3564) mais demorada que isto não liga no mesmo pedido (ver endereco_pelo_whatsapp).
+  CONSULTA_QUE_AINDA_LIGA = 4
   # Quanto a trava do atendente dura, no máximo: o pior caso do Ligar, com folga.
   TRAVA_DO_ATENDENTE = 90
 
@@ -133,28 +135,52 @@ class Waha::Ligacoes::Ligar
     endereco_pelo_whatsapp(contato)
   end
 
-  def endereco_pelo_whatsapp(contato, tentativa: 1)
-    endereco = @motor.endereco_do_numero(contato.phone_number.delete_prefix('+'))
+  # O endereço que o WhatsApp devolveu para o telefone do contato. A consulta que demorou deixa pouco do prazo do pedido
+  # (15 s, Rack::Timeout) para o POST que liga: cortado no meio, o cliente tocaria sem registro nem áudio. Passou de
+  # CONSULTA_QUE_AINDA_LIGA, o endereço fica guardado e não liga agora; o "Tentar de novo" já sai por ele, sem consulta.
+  def endereco_pelo_whatsapp(contato)
+    telefone = contato.phone_number
+    inicio = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+    endereco = consultar(telefone, 1)
+    destino = self.class.endereco_direto([endereco])
+    # O WhatsApp respondeu, mas com um endereço que não é de uma pessoa (grupo): perguntar de novo dá o mesmo.
+    raise NaoLigou, 'nao_ligou' if destino.nil?
+
+    guardar_no_contato(contato, telefone, endereco)
+    raise NaoLigou, 'nao_ligou' if Process.clock_gettime(Process::CLOCK_MONOTONIC) - inicio > CONSULTA_QUE_AINDA_LIGA
+
+    destino
+  end
+
+  def consultar(telefone, tentativa)
+    endereco = @motor.endereco_do_numero(telefone.delete_prefix('+'))
     raise NaoLigou, 'sem_whatsapp' if endereco.nil?
 
-    destino = self.class.endereco_direto([endereco])
-    raise Waha::Client::InvalidResponse, 'check-exists devolveu um endereço que não é 1:1' if destino.nil?
-
-    Waha::ContactChatId.store!(contato, endereco)
-    destino
+    endereco
   rescue Waha::Client::Error => e
-    depois_da_falha_na_consulta(contato, e, tentativa)
+    depois_da_falha_na_consulta(telefone, e, tentativa)
+  end
+
+  # Só se o telefone ainda é o consultado: trocado no meio, o Waha::TelefoneNovo já apagou os endereços, e o achado seria
+  # do número velho. Contato que não passa nas validações (dado antigo, como e-mail repetido) fica sem o endereço guardado:
+  # a ligação sai mesmo assim, e a próxima pergunta de novo.
+  def guardar_no_contato(contato, telefone, endereco)
+    contato.with_lock do
+      Waha::ContactChatId.store!(contato, endereco) if contato.phone_number == telefone
+    end
+  rescue ActiveRecord::RecordInvalid => e
+    Rails.logger.warn("[waha calls] endereço do contato #{contato.id} não guardado: #{e.record.errors.attribute_names.join(',')}")
   end
 
   # 422: a sessão da caixa não está conectada (o motor não consulta sem ela). Falha do próprio motor na hora (5xx, sem
   # conexão, resposta fora do formato): mais uma vez. Sem resposta no prazo, não de novo: o pedido do painel tem 15 s
   # (Rack::Timeout), e a ligação ainda vem depois da consulta.
-  def depois_da_falha_na_consulta(contato, erro, tentativa)
+  def depois_da_falha_na_consulta(telefone, erro, tentativa)
     Rails.logger.warn("[waha calls] consultar o número no motor: #{erro.class} #{erro.status}")
     raise NaoLigou, 'caixa_desconectada' if erro.status == 422
     raise NaoLigou, 'nao_ligou' if tentativa > 1 || erro.is_a?(Waha::Client::Timeout) || !falha_do_motor?(erro)
 
-    endereco_pelo_whatsapp(contato, tentativa: 2)
+    consultar(telefone, 2)
   end
 
   def chamar_no_motor(destino, tentativa: 1)

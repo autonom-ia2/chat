@@ -137,6 +137,11 @@ export const useLigarParaOCliente = ({
       if (!ligacoes.emCurso) fecharAudio();
       return;
     }
+    // O microfone abriu: até o servidor responder (a consulta do número leva até 12 s, #3564), o cartão diz que está
+    // preparando a ligação, e não pede mais o microfone.
+    mudar(provisorio, {
+      saida: { ...atual(provisorio).saida, microfonePronto: true },
+    });
     let resposta;
     try {
       ({ data: resposta } = await LigacoesWahaAPI.ligar(

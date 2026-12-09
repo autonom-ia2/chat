@@ -223,11 +223,49 @@ describe Waha::Ligacoes::Ligar do
       expect(motor).not_to have_received(:ligar)
     end
 
-    it 'o motor devolveu um endereço que não é de uma pessoa (grupo): não liga nem guarda' do
+    it 'o motor devolveu um endereço que não é de uma pessoa (grupo): não liga, não guarda nem pergunta de novo' do
       lido('120363000000000000@g.us')
 
       expect { ligar }.to nao_ligou('nao_ligou')
+      expect(motor).to have_received(:endereco_do_numero).once
       expect(motor).not_to have_received(:ligar)
+      expect(contact.reload.custom_attributes).to eq('outro' => 'fica')
+    end
+
+    it 'a consulta demorou: guarda o endereço e não liga neste pedido; o Tentar de novo liga sem perguntar' do
+      lido('551187654321@c.us')
+      stub_const("#{described_class}::CONSULTA_QUE_AINDA_LIGA", -1)
+
+      expect { ligar }.to nao_ligou('nao_ligou')
+      expect(motor).not_to have_received(:ligar)
+      expect(contact.reload.custom_attributes['waha_whatsapp_chat_id']).to eq('551187654321@c.us')
+
+      described_class.new(conversation: conversation.reload, agent: agent, ref: 'r2', motor: motor).ligar
+      expect(motor).to have_received(:endereco_do_numero).once
+      expect(motor).to have_received(:ligar).with(to: '551187654321@c.us', ref: 'r2')
+    end
+
+    it 'o telefone foi trocado durante a consulta: liga, mas não guarda o endereço do número velho no contato' do
+      lido do
+        Contact.find(contact.id).update!(phone_number: '+5511900000003', custom_attributes: { 'outro' => 'fica' })
+        '551187654321@c.us'
+      end
+
+      ligar
+
+      expect(motor).to have_received(:ligar).with(to: '551187654321@c.us', ref: 'r1')
+      expect(contact.reload.custom_attributes).to eq('outro' => 'fica')
+    end
+
+    # O banco aceita o mesmo e-mail com outra caixa de letra; a validação do Contact, não.
+    it 'contato antigo que não passa nas validações (e-mail repetido): liga mesmo assim, sem guardar' do
+      create(:contact, account: account, email: 'repetido@example.com')
+      contact.update_column(:email, 'Repetido@example.com') # rubocop:disable Rails/SkipsModelValidations
+      lido('551187654321@c.us')
+
+      ligar
+
+      expect(motor).to have_received(:ligar).with(to: '551187654321@c.us', ref: 'r1')
       expect(contact.reload.custom_attributes).to eq('outro' => 'fica')
     end
   end

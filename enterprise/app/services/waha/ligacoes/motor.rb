@@ -2,7 +2,8 @@
 # motor que serve a caixa (ConversaCanal::ClienteDoMotor), não com o WAHA_API_URL padrão.
 class Waha::Ligacoes::Motor
   # A consulta do número (#3564) espera o motor mais que os 10 s que ele mesmo espera por uma sessão que não está
-  # conectada antes de responder 422: assim a caixa desconectada chega como resposta, não como falta de resposta.
+  # conectada antes de responder 422: assim a caixa desconectada chega como resposta, não como falta de resposta. Sem a
+  # repetição do Net::HTTP (`max_retries: 0`), os 12 s não viram 24 dentro do pedido do painel.
   CONSULTA_DO_NUMERO = 12
 
   def initialize(inbox, client: nil)
@@ -14,7 +15,7 @@ class Waha::Ligacoes::Motor
   # o número brasileiro antigo pode estar registrado sem o nono dígito. nil: o número não tem WhatsApp. Resposta fora do
   # formato (sem objeto, ou "existe" sem endereço) não diz nada do número: InvalidResponse, como o motor que falhou.
   def endereco_do_numero(telefone)
-    resposta = client.check_contact_exists(phone: telefone, session: sessao, timeout: CONSULTA_DO_NUMERO)
+    resposta = client.check_contact_exists(phone: telefone, session: sessao, timeout: CONSULTA_DO_NUMERO, max_retries: 0)
     raise Waha::Client::InvalidResponse, 'check-exists sem objeto' unless resposta.is_a?(Hash)
     return unless ActiveModel::Type::Boolean.new.cast(resposta['numberExists'])
 
