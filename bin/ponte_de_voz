@@ -1,0 +1,8 @@
+#!/usr/bin/env ruby
+# A ponte de voz da agente de IA (#3530): liga o áudio das ligações da caixa WAHA à OpenAI Realtime. Processo próprio,
+# ao lado do web e do worker, na mesma imagem e no mesmo código (Waha::Ligacoes::Ia::Servidor). Em produção roda como
+# a unit chatwoot-voz de cada cor; no SIGTERM espera as ligações em curso terminarem antes de sair.
+require_relative '../config/environment'
+
+abort('[voz] a ponte de voz precisa do Enterprise') unless ChatwootApp.enterprise?
+Waha::Ligacoes::Ia::Servidor.new.rodar

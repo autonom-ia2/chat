@@ -1,0 +1,156 @@
+require 'rails_helper'
+
+# #3530 — as ferramentas da agente na ligação: as do dono e as três da voz.
+RSpec.describe Autonomia::Agents::Voz::Ferramentas do
+  let(:account) { conta_da_fase2 }
+  let(:inbox) do
+    create(:channel_api, account: account, additional_attributes: { 'provider' => 'waha', 'session' => 's1', 'c2y_calls' => true }).inbox
+  end
+  # Como nasce: suja (display_id gravado pelo gatilho do banco). O código trava o registro relido e aguenta.
+  let(:conversation) { create(:conversation, inbox: inbox, account: account) }
+  let(:agent) { criar_principal(account) }
+  let(:ferramentas) { described_class.new(agent: agent, conversation: conversation) }
+
+  it 'oferece as três ferramentas da voz' do
+    expect(ferramentas.schemas.pluck(:name)).to include('consultar_base', 'chamar_alguem_da_equipe', 'encerrar_ligacao')
+  end
+
+  it 'encerrar_ligacao pede para desligar' do
+    expect(ferramentas.executar('encerrar_ligacao', '{"combinado":"visita marcada"}', call_id: 'c1')).to eq(['{"ok":true}', :encerrar])
+  end
+
+  it 'chamar alguém avisa a equipe pela Atribuição' do
+    account.enable_features!(Autonomia::Agents::AgenteSoInforma::FLAG)
+    allow(Autonomia::Agents::AgenteSoInforma).to receive(:fala_comecou!)
+    allow(Autonomia::Agents::AgenteSoInforma).to receive(:fala_terminou!).with(conversation).and_return('agendada')
+
+    saida, acao = ferramentas.executar('chamar_alguem_da_equipe', '{"motivo":"quer falar com o gerente"}', call_id: 'c1')
+
+    expect(acao).to be_nil
+    expect(JSON.parse(saida)).to include('ok' => true)
+    expect(Autonomia::Agents::AgenteSoInforma).to have_received(:fala_comecou!)
+      .with(agent: agent, conversation: conversation, reason: 'human_requested', message: nil)
+    expect(Notification.where(notification_type: 'conversation_handoff_request').count).to eq(0)
+  end
+
+  %w[adiada_pelo_intervalo ja_adiada].each do |desfecho|
+    it "a avaliação da Atribuição ficou para o fim do intervalo (#{desfecho}): conta como aviso, sem pedido aos administradores" do
+      account.enable_features!(Autonomia::Agents::AgenteSoInforma::FLAG)
+      create(:user, account: account, role: :administrator)
+      allow(Autonomia::Agents::AgenteSoInforma).to receive(:fala_comecou!)
+      allow(Autonomia::Agents::AgenteSoInforma).to receive(:fala_terminou!).with(conversation).and_return(desfecho)
+
+      saida, = ferramentas.executar('chamar_alguem_da_equipe', '{"motivo":"quer falar com o gerente"}', call_id: 'c1')
+
+      expect(JSON.parse(saida)).to include('ok' => true)
+      expect(Notification.where(notification_type: 'conversation_handoff_request').count).to eq(0)
+    end
+  end
+
+  it 'a Atribuição não vai avaliar (sem passagem configurada): os administradores recebem o pedido' do
+    account.enable_features!(Autonomia::Agents::AgenteSoInforma::FLAG)
+    admin = create(:user, account: account, role: :administrator)
+    allow(Autonomia::Agents::AgenteSoInforma).to receive(:fala_comecou!)
+    allow(Autonomia::Agents::AgenteSoInforma).to receive(:fala_terminou!).with(conversation).and_return('sem_passagem')
+
+    saida = nil
+    expect do
+      saida, = ferramentas.executar('chamar_alguem_da_equipe', '{"motivo":"quer falar com o gerente"}', call_id: 'c1')
+    end.to change { Notification.where(user: admin, notification_type: 'conversation_handoff_request', primary_actor: conversation).count }.by(1)
+    expect(JSON.parse(saida)).to include('ok' => true)
+  end
+
+  it 'sem a flag agente_so_informa, chamar alguém passa a conversa para a equipe, como no texto' do
+    account.disable_features!('agente_so_informa')
+    Autonomia::Agents::AgentInbox.create!(agent: agent, inbox: inbox, account: account, agent_bot: create(:agent_bot, account: account))
+    allow(Autonomia::Agents::AgenteSoInforma).to receive(:fala_comecou!)
+    allow(Autonomia::Agents::Operate).to receive(:espelho_no_comando?).and_return(true)
+    allow(conversation).to receive(:bot_handoff!)
+    allow(Autonomia::Agents::NotaDoEncaminhamento).to receive(:postar)
+
+    saida, = ferramentas.executar('chamar_alguem_da_equipe', '{"motivo":"quer falar com o gerente"}', call_id: 'c1')
+
+    expect(JSON.parse(saida)).to include('ok' => true)
+    expect(Autonomia::Agents::AgenteSoInforma).not_to have_received(:fala_comecou!)
+    expect(conversation).to have_received(:bot_handoff!)
+    expect(Autonomia::Agents::NotaDoEncaminhamento).to have_received(:postar).with(conversation)
+  end
+
+  it 'sem a flag, a conversa não é desta agente e ninguém está nela: os administradores recebem o pedido' do
+    account.disable_features!('agente_so_informa')
+    admin = create(:user, account: account, role: :administrator)
+    Autonomia::Agents::AgentInbox.create!(agent: agent, inbox: inbox, account: account, agent_bot: create(:agent_bot, account: account))
+
+    saida = nil
+    expect do
+      saida, = ferramentas.executar('chamar_alguem_da_equipe', '{"motivo":"quer falar com o gerente"}', call_id: 'c1')
+    end.to change { Notification.where(user: admin, notification_type: 'conversation_handoff_request', primary_actor: conversation).count }.by(1)
+    expect(JSON.parse(saida)).to include('ok' => true)
+    expect(conversation.reload.assignee_agent_bot_id).to be_nil
+  end
+
+  it 'sem a flag, uma pessoa já está na conversa: a equipe já está com o cliente, sem pedido aos administradores' do
+    account.disable_features!('agente_so_informa')
+    create(:user, account: account, role: :administrator)
+    atendente = create(:user, account: account, role: :agent)
+    create(:inbox_member, inbox: inbox, user: atendente)
+    conversation.update!(assignee: atendente)
+    Autonomia::Agents::AgentInbox.create!(agent: agent, inbox: inbox, account: account, agent_bot: create(:agent_bot, account: account))
+
+    saida, = ferramentas.executar('chamar_alguem_da_equipe', '{"motivo":"quer falar com o gerente"}', call_id: 'c1')
+
+    expect(JSON.parse(saida)).to include('ok' => true)
+    expect(Notification.where(notification_type: 'conversation_handoff_request').count).to eq(0)
+  end
+
+  it 'sem a flag, a conversa já espera uma pessoa: sem pedido aos administradores' do
+    account.disable_features!('agente_so_informa')
+    create(:user, account: account, role: :administrator)
+    conversation.update!(additional_attributes: { Conversation::BOT_HANDOFF_WAITING_SINCE_KEY => Time.current.iso8601 })
+    Autonomia::Agents::AgentInbox.create!(agent: agent, inbox: inbox, account: account, agent_bot: create(:agent_bot, account: account))
+
+    saida, = ferramentas.executar('chamar_alguem_da_equipe', '{"motivo":"quer falar com o gerente"}', call_id: 'c1')
+
+    expect(JSON.parse(saida)).to include('ok' => true)
+    expect(Notification.where(notification_type: 'conversation_handoff_request').count).to eq(0)
+  end
+
+  it 'o banco falha ao passar a conversa: os administradores recebem o pedido e o erro aparece' do
+    account.disable_features!('agente_so_informa')
+    admin = create(:user, account: account, role: :administrator)
+    Autonomia::Agents::AgentInbox.create!(agent: agent, inbox: inbox, account: account, agent_bot: create(:agent_bot, account: account))
+    allow(conversation).to receive(:with_lock).and_raise(ActiveRecord::LockWaitTimeout)
+    tracker = instance_double(ChatwootExceptionTracker, capture_exception: nil)
+    allow(ChatwootExceptionTracker).to receive(:new).and_return(tracker)
+
+    expect do
+      ferramentas.executar('chamar_alguem_da_equipe', '{"motivo":"quer falar com o gerente"}', call_id: 'c1')
+    end.to change { Notification.where(user: admin, notification_type: 'conversation_handoff_request', primary_actor: conversation).count }.by(1)
+    expect(tracker).to have_received(:capture_exception)
+  end
+
+  it 'ninguém pôde ser avisado (contato bloqueado e banco falhando): a agente não diz que avisou' do
+    account.disable_features!('agente_so_informa')
+    create(:user, account: account, role: :administrator)
+    Autonomia::Agents::AgentInbox.create!(agent: agent, inbox: inbox, account: account, agent_bot: create(:agent_bot, account: account))
+    conversation.contact.update!(blocked: true)
+    allow(conversation).to receive(:with_lock).and_raise(ActiveRecord::LockWaitTimeout)
+    allow(ChatwootExceptionTracker).to receive(:new).and_return(instance_double(ChatwootExceptionTracker, capture_exception: nil))
+
+    saida, = ferramentas.executar('chamar_alguem_da_equipe', '{"motivo":"quer falar com o gerente"}', call_id: 'c1')
+
+    expect(JSON.parse(saida)).to include('ok' => false)
+    expect(Notification.where(notification_type: 'conversation_handoff_request').count).to eq(0)
+  end
+
+  it 'consultar a base sem pergunta não busca nada' do
+    expect(ferramentas.executar('consultar_base', '{}', call_id: 'c1')).to eq(['{"trechos":[]}', nil])
+  end
+
+  it 'ferramenta que o agente não tem é recusada' do
+    saida, acao = ferramentas.executar('apagar_tudo', '{}', call_id: 'c1')
+
+    expect(acao).to be_nil
+    expect(saida).to eq(Autonomia::Agents::Tools::Recusa.saida('unknown_tool'))
+  end
+end

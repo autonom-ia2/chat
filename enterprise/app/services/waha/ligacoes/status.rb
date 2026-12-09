@@ -78,6 +78,8 @@ class Waha::Ligacoes::Status
 
     marcar_conversa(call)
     Waha::Ligacoes::Toque.new(call).tocar
+    # A agente de IA da caixa atende agora ou depois de N toques, se ninguém da equipe atender antes (#3530).
+    Waha::Ligacoes::Ia::Decisao.new(call).agendar
     call
   end
 
@@ -166,15 +168,21 @@ class Waha::Ligacoes::Status
 
   def acrescentar_na_linha(call)
     return Waha::Ligacoes::LinhaDeSaida.terminou!(call, esperou: @esperou) if call.outgoing?
+    return atendida_na_linha(call, call.accepted_by_agent&.available_name, em_espera: @esperou) if call.accepted_by_agent_id.present?
 
-    if call.accepted_by_agent_id.present?
-      Waha::Ligacoes::LinhaDaConversa.atualizar!(@inbox, call_id, 'ended',
-                                                 'agente' => call.accepted_by_agent&.available_name,
-                                                 'duracao' => call.duration_seconds, 'caiu' => CAIU.include?(call.end_reason) || nil,
-                                                 'em_espera' => @esperou)
-    elsif call.end_reason == 'accepted_elsewhere'
-      Waha::Ligacoes::LinhaDaConversa.atualizar!(@inbox, call_id, 'answered', 'no_celular' => true)
-    end
+    # A agente de IA atendeu (#3530) e o cliente desligou. Sem espera: quem põe em espera é quem atendeu
+    # (Espera#conferir_dono!), e a ligação da IA não tem atendente da equipe.
+    agente_ia = Waha::Ligacoes::Ia::Atendimento.nome_na_linha(call)
+    return atendida_na_linha(call, agente_ia, em_espera: nil) if agente_ia
+    return unless call.end_reason == 'accepted_elsewhere'
+
+    Waha::Ligacoes::LinhaDaConversa.atualizar!(@inbox, call_id, 'answered', 'no_celular' => true)
+  end
+
+  def atendida_na_linha(call, agente, em_espera:)
+    Waha::Ligacoes::LinhaDaConversa.atualizar!(@inbox, call_id, 'ended',
+                                               'agente' => agente, 'duracao' => call.duration_seconds,
+                                               'caiu' => CAIU.include?(call.end_reason) || nil, 'em_espera' => em_espera)
   end
 
   def registrar_gravacao

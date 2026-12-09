@@ -39,6 +39,17 @@ describe Waha::Ligacoes::Status do
   end
 
   describe 'ringing' do
+    it 'pergunta se a agente de IA atende (#3530), além de tocar para a equipe' do
+      decisao = instance_double(Waha::Ligacoes::Ia::Decisao, agendar: nil)
+      allow(Waha::Ligacoes::Ia::Decisao).to receive(:new).and_return(decisao)
+      linha
+
+      call = processar('ringing')
+
+      expect(Waha::Ligacoes::Ia::Decisao).to have_received(:new).with(call)
+      expect(decisao).to have_received(:agendar)
+    end
+
     it 'cria a ligação na conversa da linha e faz tocar para quem cuida da conversa' do
       conversation.update!(assignee: agent)
       mensagem = linha
@@ -179,6 +190,28 @@ describe Waha::Ligacoes::Status do
         bruno.pubsub_token, hash_including(event: 'voice_call.passagem', data: hash_including(tipo: 'desfeita', motivo: 'cliente_desligou'))
       )
       expect(ring.reload.content_attributes['waha_call_summary']['em_espera']).to be_within(2).of(65)
+    end
+
+    # #3530 + #3512: a ligação da agente de IA nunca diz "desligou enquanto esperava". Quem põe em espera é quem atendeu
+    # (Espera#conferir_dono!), e a da IA não tem atendente da equipe: a linha não leva em_espera nem se o motor disser onHold.
+    describe 'ligação que a agente de IA atendeu' do
+      let(:agente_ia) { criar_principal(account, nome: 'Bia') }
+
+      before { call.update!(accepted_by_agent: nil, meta: { Waha::Ligacoes::Ia::Atendimento::MARCA => agente_ia.id }) }
+
+      it 'escreve na linha a agente e quanto durou, sem espera, quando o cliente desliga' do
+        processar('completed', 'reason' => 'hangup_remote', 'durationSeconds' => 75)
+
+        resumo = ring.reload.content_attributes['waha_call_summary']
+        expect(resumo).to include('outcome' => 'accepted', 'ended' => true, 'agente' => 'Bia', 'duracao' => 75)
+        expect(resumo).not_to have_key('em_espera')
+      end
+
+      it 'não marca espera na linha nem se o motor mandar onHold' do
+        processar('completed', 'reason' => 'hangup_remote', 'durationSeconds' => 75, 'onHold' => true, 'heldAt' => 1.minute.ago.to_i)
+
+        expect(ring.reload.content_attributes['waha_call_summary']).not_to have_key('em_espera')
+      end
     end
   end
 
