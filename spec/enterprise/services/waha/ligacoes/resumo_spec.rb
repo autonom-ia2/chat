@@ -68,6 +68,42 @@ describe Waha::Ligacoes::Resumo do
       expect(ia).not_to have_received(:create)
     end
 
+    it 'a nova tentativa usa as falas já transcritas: só refaz o resumo, sem pagar a transcrição de novo' do
+      chave_da_conta
+      call.merge_meta!('falas' => [{ 't' => 0, 'lado' => 'cliente', 'texto' => 'Quero mudar o plano.' }])
+      allow(transcricao).to receive(:transcribe_segments)
+      allow(ia).to receive(:create).and_return(text: { quis: 'Mudar o plano.', combinado: '' }.to_json)
+
+      described_class.new(call).perform
+
+      expect(transcricao).not_to have_received(:transcribe_segments)
+      expect(call.reload.meta['resumo']).to include('estado' => 'pronto', 'quis' => 'Mudar o plano.')
+    end
+
+    it 'a resposta vazia da IA levanta o erro de leitura, com as falas já guardadas' do
+      chave_da_conta
+      allow(transcricao).to receive(:transcribe_segments).and_return(trechos([0, 'Quero mudar o plano.']))
+      allow(ia).to receive(:create).and_return(text: '')
+
+      expect { described_class.new(call).perform }.to raise_error(JSON::ParserError)
+      expect(call.reload.meta['falas']).to be_present
+    end
+
+    it 'a resposta sem o objeto do resumo também é erro de leitura' do
+      chave_da_conta
+      allow(transcricao).to receive(:transcribe_segments).and_return(trechos([0, 'Oi']))
+      allow(ia).to receive(:create).and_return(text: '"recusado"')
+
+      expect { described_class.new(call).perform }.to raise_error(TypeError)
+    end
+
+    it 'sem o arquivo da gravação: "não deu"' do
+      chave_da_conta
+      call.recording.purge
+
+      expect { described_class.new(call).perform }.to raise_error(described_class::Parou) { |erro| expect(erro.estado).to eq('nao_deu') }
+    end
+
     it 'o ffmpeg que não separa os lados vira "não deu"' do
       chave_da_conta
       allow(Open3).to receive(:capture3).and_return(['', 'Invalid data', instance_double(Process::Status, success?: false)])
@@ -94,6 +130,48 @@ describe Waha::Ligacoes::Resumo do
 
       expect(described_class.natureza(sem_credito)).to eq('sem_credito')
       expect(described_class.natureza(recusada)).to eq('chave_invalida')
+    end
+  end
+
+  describe '.feito_ou_fazendo?' do
+    it 'pronto, ou fazendo há pouco; o "fazendo" preso há mais que a trava pode ser pedido de novo' do
+      call.update!(meta: { 'resumo' => { 'estado' => 'pronto' } })
+      expect(described_class.feito_ou_fazendo?(call)).to be(true)
+
+      call.update!(meta: { 'resumo' => { 'estado' => 'fazendo', 'em' => Time.current.to_i } })
+      expect(described_class.feito_ou_fazendo?(call)).to be(true)
+
+      call.update!(meta: { 'resumo' => { 'estado' => 'fazendo', 'em' => 1.hour.ago.to_i } })
+      expect(described_class.feito_ou_fazendo?(call)).to be(false)
+
+      call.update!(meta: { 'resumo' => { 'estado' => 'sem_credito', 'em' => Time.current.to_i } })
+      expect(described_class.feito_ou_fazendo?(call)).to be(false)
+    end
+  end
+
+  describe '.visivel' do
+    def visivel(estado, em)
+      call.update!(meta: { 'resumo' => { 'estado' => estado, 'em' => em.to_i } })
+      described_class.visivel(Call.find(call.id))['estado']
+    end
+
+    it 'sem chave ativa agora, é "sem chave", qualquer que tenha sido o problema' do
+      expect(visivel('chave_invalida', Time.current)).to eq('sem_chave')
+    end
+
+    it 'o problema anterior à última troca da chave vira "sem resumo"; o de depois continua' do
+      hook = travel_to(1.hour.ago) { chave_da_conta }
+
+      expect(visivel('sem_credito', 2.hours.ago)).to eq('sem_resumo')
+      expect(visivel('sem_chave', 2.hours.ago)).to eq('sem_resumo')
+      expect(visivel('sem_credito', Time.current)).to eq('sem_credito')
+
+      hook.update!(status: 'disabled')
+      expect(visivel('sem_credito', Time.current)).to eq('sem_chave')
+    end
+
+    it 'os outros estados passam como estão' do
+      expect(visivel('pronto', Time.current)).to eq('pronto')
     end
   end
 end

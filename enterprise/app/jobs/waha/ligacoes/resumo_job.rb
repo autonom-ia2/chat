@@ -1,6 +1,11 @@
 # Faz o resumo e o texto de uma ligação gravada (#3508, Waha::Ligacoes::Resumo) e decide o que fazer quando a IA falha:
 # a falha passageira tenta de novo pelas ESPERAS (depois, "Não deu"); sem crédito, de hora em hora por um dia; chave
-# recusada para e avisa os administradores (salvar a chave refaz sozinho, Waha::Ligacoes::ResumosParadosJob).
+# recusada para e avisa os administradores (salvar a chave refaz sozinho, Waha::Ligacoes::ResumosParadosJob). A resposta
+# que não dá para ler e o arquivo que sumiu param em "Não deu", com "Tentar de novo", sem o Sidekiq repetir.
+#
+# Um resumo por ligação, nunca dois (a conta pagaria duas vezes): a TRAVA segura a ligação enquanto o job roda, o que já
+# está pronto não se refaz, e cada nova tentativa agendada leva a sua `cadeia`, gravada no estado do resumo. Quando a
+# pessoa pede de novo ou a chave é salva, o estado muda e a tentativa agendada antes sai sem fazer nada.
 class Waha::Ligacoes::ResumoJob < ApplicationJob
   queue_as :low
 
@@ -8,38 +13,73 @@ class Waha::Ligacoes::ResumoJob < ApplicationJob
   SEM_CREDITO_ESPERA = 1.hour
   SEM_CREDITO_TENTATIVAS = 24
 
-  def perform(call_id, tentativa = 0)
+  # `passageiras` e `sem_credito` contam as tentativas de cada espera em separado.
+  def perform(call_id, passageiras = 0, sem_credito = 0, cadeia = nil)
     call = Call.waha.find_by(id: call_id)
-    return if call.nil?
+    return if call.nil? || Waha::Ligacoes::Resumo.estado(call) == 'pronto'
+    return if cadeia.present? && call.meta.to_h.dig(Waha::Ligacoes::Resumo::CHAVE, 'cadeia') != cadeia
 
-    @resumo = Waha::Ligacoes::Resumo.new(call)
-    @resumo.perform
-  rescue Waha::Ligacoes::Resumo::Parou => e
-    parar(call, e.estado)
-  rescue *Crm::Ai::FalhaDaMidia::FALHAS_DA_LEITURA => e
-    Rails.logger.warn("[waha][resumo] call=#{call_id} tentativa=#{tentativa} erro=#{e.class}")
-    falhou(call, Waha::Ligacoes::Resumo.natureza(e), tentativa)
+    @call = call
+    @passageiras = passageiras
+    @sem_credito = sem_credito
+    travar { resumir }
   end
 
   private
 
-  def falhou(call, natureza, tentativa)
+  def resumir
+    @resumo = Waha::Ligacoes::Resumo.new(@call)
+    @resumo.perform
+  rescue Waha::Ligacoes::Resumo::Parou => e
+    parar(e.estado)
+  rescue *Waha::Ligacoes::Resumo::NAO_DEU => e
+    Rails.logger.warn("[waha][resumo] call=#{@call.id} erro=#{e.class}")
+    parar('nao_deu')
+  rescue *Crm::Ai::FalhaDaMidia::FALHAS_DA_LEITURA => e
+    Rails.logger.warn("[waha][resumo] call=#{@call.id} passageiras=#{@passageiras} sem_credito=#{@sem_credito} erro=#{e.class}")
+    falhou(Waha::Ligacoes::Resumo.natureza(e))
+  end
+
+  def falhou(natureza)
     case natureza
     when 'passageira'
-      espera = ESPERAS[tentativa]
-      return parar(call, 'nao_deu') if espera.nil?
+      espera = ESPERAS[@passageiras]
+      return parar('nao_deu') if espera.nil?
 
-      self.class.set(wait: espera).perform_later(call.id, tentativa + 1)
+      agendar(espera, 'fazendo', @passageiras + 1, @sem_credito)
     when 'sem_credito'
-      parar(call, natureza)
-      self.class.set(wait: SEM_CREDITO_ESPERA).perform_later(call.id, tentativa + 1) if tentativa < SEM_CREDITO_TENTATIVAS
+      return parar(natureza) if @sem_credito >= SEM_CREDITO_TENTATIVAS
+
+      agendar(SEM_CREDITO_ESPERA, natureza, @passageiras, @sem_credito + 1)
+      avisar(natureza)
     else
-      parar(call, natureza)
+      parar(natureza)
     end
   end
 
-  def parar(call, estado)
+  def agendar(espera, estado, passageiras, sem_credito)
+    cadeia = SecureRandom.hex(6)
+    @resumo.marcar!(estado: estado, cadeia: cadeia)
+    self.class.set(wait: espera).perform_later(@call.id, passageiras, sem_credito, cadeia)
+  end
+
+  def parar(estado)
     @resumo.marcar!(estado: estado)
-    Waha::Ligacoes::AvisoDaChave.new(call.account, estado).avisar if %w[chave_invalida sem_credito].include?(estado)
+    avisar(estado)
+  end
+
+  def avisar(estado)
+    Waha::Ligacoes::AvisoDaChave.new(@call.account, estado).avisar if %w[chave_invalida sem_credito].include?(estado)
+  end
+
+  def travar
+    chave = "waha:ligacao:resumo:#{@call.id}"
+    return unless ::Redis::Alfred.set(chave, 1, nx: true, ex: Waha::Ligacoes::Resumo::TRAVA_TTL)
+
+    begin
+      yield
+    ensure
+      ::Redis::Alfred.delete(chave)
+    end
   end
 end

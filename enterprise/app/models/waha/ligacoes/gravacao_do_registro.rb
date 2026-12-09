@@ -1,0 +1,26 @@
+# A gravação e o resumo de uma ligação no registro `Call` (#3508), fora do model para ele não crescer.
+#
+# A gravação da ligação WAHA é um anexo de áudio da linha da ligação na conversa: toca no player, entra nas Mídias e se
+# baixa como os outros áudios. Sem a linha, fica no próprio registro, como a das outras ligações.
+module Waha::Ligacoes::GravacaoDoRegistro
+  def recording_url
+    arquivo = recording_file
+    Rails.application.routes.url_helpers.rails_blob_url(arquivo) if arquivo
+  end
+
+  def recording_file
+    anexo = waha? && message ? message.attachments.find(&:audio?) : nil
+    return anexo.file if anexo&.file&.attached?
+
+    recording if recording.attached?
+  end
+
+  # O que a conversa e a página Ligações mostram da gravação e do resumo de uma ligação WAHA.
+  def gravacao_e_resumo
+    return {} unless waha?
+
+    dados = meta.to_h
+    resumo = Waha::Ligacoes::Resumo.visivel(self)&.except('cadeia')
+    { gravacao: dados['gravacao'], resumo: resumo, falas: dados['falas'] }.compact
+  end
+end

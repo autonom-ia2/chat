@@ -160,4 +160,22 @@ RSpec.describe 'WAHA Calls API (#3502)', type: :request do
       .not_to have_enqueued_job(Waha::Ligacoes::ResumoJob)
     expect(response).to have_http_status(:unauthorized)
   end
+
+  it 'não começa um segundo resumo: o que está sendo feito agora ou já pronto responde 409' do
+    call.update!(status: 'completed', meta: { 'gravacao' => { 'estado' => 'pronta' },
+                                              'resumo' => { 'estado' => 'fazendo', 'em' => Time.current.to_i } })
+
+    expect { post "#{base}/#{call.id}/resumir", headers: agent.create_new_auth_token, as: :json }
+      .not_to have_enqueued_job(Waha::Ligacoes::ResumoJob)
+    expect(response).to have_http_status(:conflict)
+
+    call.update!(meta: call.meta.merge('resumo' => { 'estado' => 'pronto' }))
+    post "#{base}/#{call.id}/resumir", headers: agent.create_new_auth_token, as: :json
+    expect(response).to have_http_status(:conflict)
+
+    call.update!(meta: call.meta.merge('resumo' => { 'estado' => 'fazendo', 'em' => 1.hour.ago.to_i }))
+    expect { post "#{base}/#{call.id}/resumir", headers: agent.create_new_auth_token, as: :json }
+      .to have_enqueued_job(Waha::Ligacoes::ResumoJob).with(call.id)
+    expect(response).to have_http_status(:accepted)
+  end
 end

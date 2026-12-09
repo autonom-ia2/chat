@@ -119,4 +119,52 @@ describe Waha::Ligacoes::Gravacao do
     expect(described_class.new(inbox: inbox, evento: { 'id' => 'OUTRA' }).perform).to be_nil
     expect(motor).not_to have_received(:gravacao)
   end
+
+  # Revisão do PR #3525.
+  it 'o DELETE ao motor que falhou uma vez: o lembrete seguinte ainda pede o resumo' do
+    allow(motor).to receive(:confirmar_gravacao).and_raise(Waha::Client::Error, 'fora do ar')
+    expect { processar }.to raise_error(Waha::Client::Error)
+    allow(motor).to receive(:confirmar_gravacao).and_return(nil)
+
+    expect { processar }.to have_enqueued_job(Waha::Ligacoes::ResumoJob).with(call.id)
+    expect(motor).to have_received(:gravacao).once
+  end
+
+  it 'o lembrete da ligação que já tem resumo não pede outro' do
+    processar
+    call.reload.merge_meta!('resumo' => { 'estado' => 'pronto', 'em' => Time.current.to_i })
+
+    expect { processar }.not_to have_enqueued_job(Waha::Ligacoes::ResumoJob)
+  end
+
+  it 'o job que repete depois de anexar não cria um segundo áudio na linha' do
+    linha.attachments.create!(account_id: account.id, file_type: :audio, meta: { 'gravacao_da_ligacao' => true },
+                              file: { io: StringIO.new(audio), filename: 'ligacao.ogg', content_type: 'audio/ogg' })
+
+    processar
+
+    expect(linha.reload.attachments.count).to eq(1)
+    expect(gravacao).to include('estado' => 'pronta')
+  end
+
+  describe '.marcar!' do
+    it 'o aviso atrasado do fim não apaga a gravação guardada nem a volta para "a caminho"' do
+      antiga = Call.find(call.id)
+      processar
+
+      described_class.marcar!(antiga, estado: 'a_caminho', atrasada: true)
+
+      expect(gravacao).to include('estado' => 'pronta', 'sha256' => sha)
+      expect(gravacao).not_to include('atrasada' => true)
+    end
+
+    it 'junta ao que está gravado agora, não ao que estava na memória' do
+      antiga = Call.find(call.id)
+      described_class.marcar!(Call.find(call.id), estado: 'a_caminho')
+
+      described_class.marcar!(antiga, equipe_avisada: true)
+
+      expect(gravacao).to include('estado' => 'a_caminho', 'equipe_avisada' => true)
+    end
+  end
 end

@@ -21,9 +21,17 @@ class Waha::Ligacoes::Gravacao
     call.meta.to_h.dig(CHAVE, 'estado')
   end
 
-  # Junta `valores` ao estado da gravação e atualiza a linha na conversa de quem está com ela aberta.
+  # Junta `valores` ao estado da gravação e atualiza a linha na conversa de quem está com ela aberta. Lê o estado com a
+  # linha travada: o aviso de fim (StatusJob) e a gravação (GravacaoJob) chegam em paralelo, e o que chega atrasado não
+  # apaga o que o outro gravou. A gravação guardada (pronta ou parcial) não volta para "a caminho" nem "não gravada".
   def self.marcar!(call, valores)
-    call.merge_meta!(CHAVE => call.meta.to_h.fetch(CHAVE, {}).merge(valores.compact.stringify_keys))
+    novos = valores.compact.stringify_keys
+    call.with_lock do
+      atual = call.meta.to_h.fetch(CHAVE, {})
+      next if GUARDADAS.include?(atual['estado']) && novos.key?('estado') && GUARDADAS.exclude?(novos['estado'])
+
+      call.merge_meta!(CHAVE => atual.merge(novos))
+    end
     call.message&.send_update_event
   end
 
@@ -38,7 +46,7 @@ class Waha::Ligacoes::Gravacao
 
     equipe_avisada = Waha::Ligacoes::AvisoDaEquipe.new(@inbox, @evento).avisar
     return self.class.marcar!(call, estado: 'nao_gravada', equipe_avisada: equipe_avisada) if @evento['status'] == 'skipped'
-    return confirmar(call) if guardada?(call)
+    return confirmar_guardada(call) if guardada?(call)
 
     self.class.marcar!(call, estado: 'a_caminho', atrasada: true, equipe_avisada: equipe_avisada) if @evento['overdue'] == true
     travar(call) { guardar(call) }
@@ -62,15 +70,23 @@ class Waha::Ligacoes::Gravacao
       self.class.marcar!(call, estado: parcial? ? 'parcial' : 'pronta', sha256: sha, atrasada: false,
                                parou_em: (@evento['durationSeconds'].to_i if parcial?))
     end
+    confirmar_guardada(call)
+  end
+
+  # O resumo é pedido antes da confirmação ao motor: se o DELETE falha, o lembrete seguinte do motor passa por aqui de
+  # novo, e a ligação ainda sem resumo ganha o pedido (o ResumoJob faz um só por ligação).
+  def confirmar_guardada(call)
+    Waha::Ligacoes::ResumoJob.perform_later(call.id) if Waha::Ligacoes::Resumo.estado(call).nil?
     confirmar(call)
-    Waha::Ligacoes::ResumoJob.perform_later(call.id)
   end
 
   # Sem a linha na conversa (o conector não a entregou), a gravação fica no registro da ligação: toca na página Ligações.
+  # Uma gravação só: o job repetido depois de anexar (falhou o que vem depois) não cria um segundo áudio.
   def anexar(call, arquivo)
     dados = { io: arquivo, filename: nome_do_arquivo(call), content_type: TIPO }
     linha = linha_de(call)
-    return call.recording.attach(dados) if linha.nil?
+    return call.recording.attach(dados) if linha.nil? && !call.recording.attached?
+    return if linha.nil? || linha.attachments.any? { |anexo| anexo.meta.to_h['gravacao_da_ligacao'] == true }
 
     linha.attachments.create!(account_id: call.account_id, file_type: :audio, file: dados, meta: { 'gravacao_da_ligacao' => true })
   end

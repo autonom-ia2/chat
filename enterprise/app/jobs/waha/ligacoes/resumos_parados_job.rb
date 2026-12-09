@@ -4,12 +4,11 @@ class Waha::Ligacoes::ResumosParadosJob < ApplicationJob
   queue_as :low
 
   JANELA = 7.days
-  FEITOS = %w[pronto fazendo].freeze
 
   def perform(account_id)
     Call.waha.where(account_id: account_id, created_at: JANELA.ago..).find_each do |call|
       next unless Waha::Ligacoes::Gravacao::GUARDADAS.include?(Waha::Ligacoes::Gravacao.estado(call))
-      next if FEITOS.include?(Waha::Ligacoes::Resumo.estado(call))
+      next if Waha::Ligacoes::Resumo.feito_ou_fazendo?(call)
 
       Waha::Ligacoes::ResumoJob.perform_later(call.id)
     end

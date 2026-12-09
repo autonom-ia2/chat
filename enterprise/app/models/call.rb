@@ -60,6 +60,8 @@ class Call < ApplicationRecord
   belongs_to :accepted_by_agent, class_name: 'User', optional: true
 
   has_one_attached :recording
+  # #3508: a gravação (recording_url) e o resumo da ligação WAHA.
+  include Waha::Ligacoes::GravacaoDoRegistro
 
   # Snapshot the inbox's "Record calls" setting so every leg of a call agrees and a mid-call toggle can't change it.
   before_create { self.recording_enabled = inbox.channel.try(:recording_enabled?) }
@@ -234,28 +236,6 @@ class Call < ApplicationRecord
 
   def to_number
     incoming? ? inbox.channel&.phone_number : contact&.phone_number
-  end
-
-  def recording_url
-    arquivo = recording_file
-    Rails.application.routes.url_helpers.rails_blob_url(arquivo) if arquivo
-  end
-
-  # A gravação da ligação WAHA (#3508) é um anexo de áudio da linha da ligação na conversa: toca no player, entra nas
-  # Mídias e se baixa como os outros áudios. Sem a linha, fica no próprio registro, como a das outras ligações.
-  def recording_file
-    anexo = waha? && message ? message.attachments.find(&:audio?) : nil
-    return anexo.file if anexo&.file&.attached?
-
-    recording if recording.attached?
-  end
-
-  # O que a conversa e a página Ligações mostram da gravação e do resumo de uma ligação WAHA (#3508).
-  def gravacao_e_resumo
-    return {} unless waha?
-
-    dados = meta.to_h
-    { gravacao: dados['gravacao'], resumo: dados['resumo'], falas: dados['falas'] }.compact
   end
 
   def push_event_data
