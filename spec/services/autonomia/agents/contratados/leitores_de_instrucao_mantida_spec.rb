@@ -135,11 +135,11 @@ RSpec.describe 'Leitores de Agent#instrucao_mantida? com o agente contratado' do
       expect(fotos.call(comum).send(:criacao_na_fase2?)).to be(true)
     end
 
-    it 'knowledge/processors/pdf.rb:78,87: o PDF fica com a leitura da main, como a Lia' do
+    it 'knowledge/processors/base.rb e pdf.rb: o PDF fica com a leitura da main, como a Lia' do
       pdf = ->(agente) { Autonomia::Agents::Knowledge::Processors::Pdf.new(material(agente)) }
-      expect(pdf.call(contratado).send(:em_paragrafos?)).to be(false)
+      expect(pdf.call(contratado).send(:agente_da_base?)).to be(false)
       expect(pdf.call(contratado).send(:agente_protegido?)).to be(true)
-      expect(pdf.call(comum).send(:em_paragrafos?)).to be(true)
+      expect(pdf.call(comum).send(:agente_da_base?)).to be(true)
       expect(pdf.call(comum).send(:agente_protegido?)).to be(false)
     end
 

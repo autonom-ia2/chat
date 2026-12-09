@@ -25,6 +25,8 @@ module Autonomia
           # material inteiro, não só o começo. O material pequeno fica como antes.
           PAGINAS_DE_MATERIAL_GRANDE = 50
           PAGINAS_POR_SECAO = 25
+          # #1431 (F1) — o PDF tem a flag dele; os outros formatos, Base::FLAG_DOS_FORMATOS (#3536).
+          FLAG_DO_PDF = 'rag_corte_por_estrutura'.freeze
 
           # OCR é OPCIONAL porque o custo dele não tem teto: rasteriza página por página a 300 DPI e
           # passa cada uma pelo tesseract. Num PDF escaneado de poucos MB isso são dezenas de páginas
@@ -69,13 +71,8 @@ module Autonomia
           # material da base (anexo da conversa, leitor de mídia do CRM, Guia: objetos sem agente), a Lia (instrução mantida)
           # e o Guia (system_key).
           def textos_das_paginas(paginas)
-            textos = em_paragrafos? ? textos_em_paragrafos(paginas) : paginas.map { |page| "#{page.text}\n" }
+            textos = agente_da_base? ? textos_em_paragrafos(paginas) : paginas.map { |page| "#{page.text}\n" }
             textos.map { |texto| texto.force_encoding('UTF-8').scrub('') }
-          end
-
-          def em_paragrafos?
-            agente = @source.respond_to?(:agent) ? @source.agent : nil
-            agente.present? && agente.instrucao_mantida? != true && agente.config.to_h['system_key'].blank?
           end
 
           def fase2_na_conta?
@@ -106,13 +103,11 @@ module Autonomia
             end
           end
 
-          # #1431 (F1) — com a flag rag_corte_por_estrutura, os blocos do PDF (PdfBlocos) para o corte por seção. Só no
-          # material da base que já sai em parágrafos; a Lia fica como está. PDF escaneado (OCR) não chega aqui.
+          # #1431 (F1) — com a flag rag_corte_por_estrutura, os blocos do PDF (PdfBlocos) para o corte por seção, pela porta
+          # comum (Base#entregar_blocos: o material da base que já sai em parágrafos; a Lia fica como está). PDF escaneado
+          # (OCR) não chega aqui (#3535).
           def registrar_blocos(paginas)
-            return unless em_paragrafos? && !agente_protegido? && @source.respond_to?(:blocos=)
-            return unless @source.account&.feature_enabled?('rag_corte_por_estrutura')
-
-            @source.blocos = blocos_em_paragrafos(paginas)
+            entregar_blocos(flag: FLAG_DO_PDF) { blocos_em_paragrafos(paginas) }
           end
 
           # O que ficou de fora desta leitura vai para o log e para o material (Source#paginas_de_fora, gravado pelo

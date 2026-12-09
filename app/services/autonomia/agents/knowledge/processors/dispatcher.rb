@@ -9,7 +9,7 @@ module Autonomia
           MAP = {
             'link' => Link,
             'txt'  => Text,
-            'md'   => Text,
+            'md'   => Markdown,
             'json' => Json,
             'pdf'  => Pdf,
             'xlsx' => Xlsx,
