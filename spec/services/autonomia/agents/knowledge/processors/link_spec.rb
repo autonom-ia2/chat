@@ -114,6 +114,12 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Link do
       expect(processor.extract).to eq('ﾂ｣')
     end
 
+    it 'ignores a meta tag written inside a JSON or text page' do
+      stub_page(%({"nota": "<meta charset='windows-1252'>", "plano": "Preço básico"}), content_type: 'application/json')
+
+      expect(processor.extract).to include('Preço básico')
+    end
+
     it 'reads ISO-8859-1 as the web does, keeping the euro sign and curly quotes' do
       stub_page("<p>\x80 50 \x93por m\xEAs\x94</p>".b, charset: 'iso-8859-1')
 

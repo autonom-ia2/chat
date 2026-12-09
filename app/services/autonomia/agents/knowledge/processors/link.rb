@@ -30,6 +30,8 @@ module Autonomia
           SOURCE_WHITESPACE = "\r\n\t\u00A0".freeze
           HTML_TYPES = %w[text/html application/xhtml+xml].freeze
           OCIDENTAIS = [Encoding::ISO_8859_1, Encoding::US_ASCII].freeze
+          # O navegador procura o <meta charset> só no começo da página (WHATWG: 1024 bytes).
+          INICIO_DO_META = 1024
 
           # #3541 — `arquivos: false` lê só página, como antes: a ferramenta do Guia (GuiaPagina) lê no meio do atendimento, onde
           # baixar 25 MB e passar OCR num PDF escaneado não cabem no turno.
@@ -96,8 +98,9 @@ module Autonomia
           # Só HTML passa pela separação de blocos; texto, JSON e XML seguem como antes, com as quebras de linha do
           # próprio arquivo (#3531).
           def page_text(body, content_type, charset)
-            encoding = codificacao(body, charset)
-            return visible_text(body, encoding) if HTML_TYPES.include?(content_type)
+            html = HTML_TYPES.include?(content_type)
+            encoding = codificacao(body, charset, html: html)
+            return visible_text(body, encoding) if html
 
             doc = Nokogiri::HTML(body, nil, encoding)
             doc.search(*NON_CONTENT).remove
@@ -117,11 +120,15 @@ module Autonomia
           end
 
           # #3541 — o corpo chega em bytes (o tempfile do SafeFetch é binário, e o Marcel, ao olhar o tipo, também o deixa
-          # assim). Como no navegador: vale o charset que o servidor anunciou; sem ele, o <meta charset> da página (o mesmo
-          # detector que o Nokogiri usa); sem nenhum, UTF-8 quando os bytes são UTF-8 válido. Sem nada, nil: o Nokogiri decide,
-          # como antes.
-          def codificacao(body, charset)
-            (declarada(charset) || declarada(Nokogiri::HTML4::EncodingReader.detect_encoding(body)) || utf8(body))&.name
+          # assim). Como no navegador: vale o charset que o servidor anunciou; sem ele, num HTML, o <meta charset> dos
+          # primeiros INICIO_DO_META bytes (o detector do Nokogiri); sem nenhum, UTF-8 quando os bytes são UTF-8 válido. Sem
+          # nada, nil: o Nokogiri decide, como antes. Texto e JSON não têm meta: um "<meta charset>" escrito dentro deles não conta.
+          def codificacao(body, charset, html:)
+            (declarada(charset) || (declarada(meta_charset(body)) if html) || utf8(body))&.name
+          end
+
+          def meta_charset(body)
+            Nokogiri::HTML4::EncodingReader.detect_encoding(body.byteslice(0, INICIO_DO_META))
           end
 
           # Nome desconhecido, binário ou só marcador (UTF-16 sem ordem) conta como não declarado; ISO-8859-1 e US-ASCII são
