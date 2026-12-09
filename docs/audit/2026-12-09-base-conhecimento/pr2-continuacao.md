@@ -1,7 +1,8 @@
 # #3590, PR 2: a busca da continuação leva o assunto da conversa (09/12/2026)
 
 Em todo turno com conversa antes, o gpt-6-luna reescreve a mensagem nova como uma pergunta de busca que se entende
-sozinha (`RetrievalQuery`). Quem decide se ela depende da conversa é o modelo; as regex de número, sim/não e quantidade
+sozinha (`RetrievalQuery`), e a busca procura com a mensagem como veio e com a reescrita, juntando os achados (ver "B e
+D" abaixo). Quem decide se ela depende da conversa é o modelo; as regex de número, sim/não e quantidade
 saíram. A pergunta que vai ao modelo da resposta não muda. Vale no `Answerer`, no `Operate::Responder` (WhatsApp) e no
 `Guide::Chat`. Sem conversa, em agente sem base, sem chave, com erro ou passados 3 s, a busca usa a mensagem como veio,
 e o log conta a vez (sem o texto). Medido em cima do PR 1 (#3585), no M4, banco de teste, busca híbrida.
@@ -33,6 +34,51 @@ anterior do gabarito, que é de outro assunto: isso mede se a reescrita puxa o a
   nas duas rodadas e também no PR 1.
 - No Guia, a continuação estava em 2/7 na linha de base por causa do corte de 1.500 caracteres; o PR 1 levou a 6/7 e
   este PR a 7/7.
+
+## A reescrita inventa: instrução mais firme (B) e busca dupla (D)
+
+Nas rodadas acima, a reescrita contaminou ~7 de 54 perguntas "outras" (puxou o assunto da pergunta anterior). Uma vez
+inventou "eu, que tenho 85 anos". Duas saídas, nesta ordem:
+
+**B — instrução mais firme.** Uma regra nova: junte só o que falta para a mensagem se entender, e pessoa, idade, lugar,
+data, doença ou situação de antes não entram, a não ser que a mensagem fale deles sem dizer quais ("ele", "lá"). Mais 2
+exemplos (pet shop e escola de inglês). Duas rodadas, busca híbrida:
+
+| | continuação | outras (PR 1: Guia 22/28, Justos 26/28, Universal 24/26) |
+|---|---|---|
+| Guia | 7/7, 7/7 | 24/28, 24/28 |
+| Justos | 7/7, 7/7 | 26/28, 27/28 |
+| Universal | 7/8, 7/8 | 24/26, **23/26** |
+
+Reprovada: Universal ficou abaixo do PR 1 numa rodada, e a reescrita ainda inventa (lido à mão, sem lista de palavras):
+- Justos: "depois q eu abro o sinistro" virou "...do carro financiado"; "precisa fazer vistoria no carro?" virou "...para
+  ter carro reserva"; "se eu me arrepender" virou "...de trocar de carro"; "e se eu bater fazendo pega na rua?" virou
+  "...enquanto trabalho de Uber"; "bati o carro agora" virou "...após bater fazendo pega na rua".
+- Guia: "onde eu coloco o horario q a corretora atende" virou "...para distribuir as conversas novas automaticamente".
+
+**D — a busca procura com as duas.** `RetrievalQuery#call` devolve a mensagem como veio e a reescrita; o `Retriever` faz
+uma busca com cada uma e junta os achados pela posição (`FusaoDasBuscas`, RRF com k = 60, peso igual). A reescrita acha a
+continuação; a mensagem como veio segura o trecho certo quando a reescrita puxa o que a mensagem não disse. As duas buscas
+dividem o orçamento do embedding do turno (4,5 s): a segunda só começa se uma tentativa inteira ainda couber, e a busca que
+falhar fica de fora sem derrubar a outra. A instrução B fica. Três rodadas, busca híbrida:
+
+| | continuação | outras | hit@12 no prompt |
+|---|---|---|---|
+| Guia | 7/7, 7/7, 7/7 | 22/28, 22/28, 22/28 | 0,829 (PR 1: 0,80) |
+| Justos | 7/7, 7/7, 7/7 | 26/28, 26/28, 26/28 | 0,943 (PR 1: 0,943) |
+| Universal | 7/8, 7/8, 7/8 | 24/26, 24/26, 24/26 | 0,912 (PR 1: 0,912) |
+
+- As "outras" ficam iguais ao PR 1 nas 9 medidas, e a continuação fica igual ou melhor, sem oscilar entre as rodadas.
+- A reescrita continua inventando às vezes, com a mesma instrução: "tenho diabetes" virou "O seguro para pular de
+  paraquedas em Dubai cobre diabetes?"; "minha mae tem 72 anos" virou "...pode fazer o parto lá?". Com a D, isso não
+  tira mais o trecho certo da busca, e a reescrita nunca vai ao modelo da resposta.
+- "e se meu remedio acabar la" voltou a achar o trecho (com a reescrita sozinha, virava "...para diabetes" e perdia).
+- "e meu avo de 85?" continua errando, como no PR 1: a reescrita acerta e a busca não acha.
+- Sem a busca híbrida: Guia 7/7 e 24/28, Justos 7/7 e 28/28, Universal 7/8 e 23/26 nas 3 rodadas.
+- Tempo da busca medido pelo placar (`ms`, média por pergunta): 508 a 833 ms com a D, 517 a 572 ms com uma busca só (B).
+  A reescrita segue com mediana de 1,0 a 2,0 s.
+- Custo a mais por turno: um embedding da pergunta (~20 tokens), desprezível perto da reescrita (~US$ 0,00007).
+- Gasto de B + D: ~US$ 0,05 (5 rodadas de reescrita, ~615 chamadas, e os embeddings).
 
 ## Resposta e o juiz
 
@@ -71,4 +117,4 @@ fora", "doente antes de viajar") batem com o esperado quando lidas à mão.
 | embeddings | ~0,01 |
 | **total** | **~3,25** |
 
-PR 1 + PR 2: ~US$ 6,42 de 10.
+PR 1 + PR 2: ~US$ 6,42 de 10. Com B + D: ~US$ 6,5 de 10.

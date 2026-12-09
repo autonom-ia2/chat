@@ -83,7 +83,7 @@ module Autonomia
           # tem 7.589 caracteres e vem ANTES da pergunta; o Retriever corta preservando o começo,
           # então o embedding sairia do catálogo e a pergunta ficaria de fora. Vinham fluxos
           # irrelevantes: tela errada no botão e confiança baixa, que o portão transforma em
-          # "o guia está indisponível". #3590: a pergunta reescrita com o assunto da conversa ("e o retrovisor?").
+          # "o guia está indisponível". #3590: a pergunta e ela reescrita com o assunto da conversa ("e o retrovisor?").
           retrieval_query: ::Autonomia::Agents::RetrievalQuery.new(agent: agent, query: @message, history: sanitized_history).call,
           # Os fluxos da tela em que a pessoa está entram sempre: a busca pelo texto do pedido pode
           # não trazê-los (pedido longo, cheio de palavras de outro assunto).

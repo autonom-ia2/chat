@@ -12,29 +12,32 @@ RSpec.describe Autonomia::Agents::RetrievalQuery do
   end
 
   describe '#call' do
-    it 'searches with the rewritten question when there is a conversation before' do
+    it 'searches with the message and the rewritten question when there is a conversation before' do
       allow(described_class).to receive(:reescrever).and_return('a assistência de vidros cobre o retrovisor?')
 
       expect(described_class.new(agent: agent, query: 'e o retrovisor?', history: history).call)
-        .to eq('a assistência de vidros cobre o retrovisor?')
+        .to eq(['e o retrovisor?', 'a assistência de vidros cobre o retrovisor?'])
       expect(described_class).to have_received(:reescrever)
         .with(agent: agent, conversa: history, mensagem: 'e o retrovisor?')
     end
 
     it 'keeps the message and makes no call on the first turn' do
-      expect(described_class.new(agent: agent, query: 'quanto custa?').call).to eq('quanto custa?')
+      expect(described_class.new(agent: agent, query: 'quanto custa?').call).to eq(['quanto custa?'])
       expect(described_class).not_to have_received(:reescrever)
     end
 
     it 'makes no call for an agent without a knowledge base' do
       agent.update!(config: { 'with_knowledge' => false })
 
-      expect(described_class.new(agent: agent, query: 'e o retrovisor?', history: history).call).to eq('e o retrovisor?')
+      expect(described_class.new(agent: agent, query: 'e o retrovisor?', history: history).call).to eq(['e o retrovisor?'])
       expect(described_class).not_to have_received(:reescrever)
     end
 
-    it 'keeps the message when the rewrite gives nothing' do
-      expect(described_class.new(agent: agent, query: 'e o retrovisor?', history: history).call).to eq('e o retrovisor?')
+    it 'keeps only the message when the rewrite gives nothing or gives it back as it came' do
+      expect(described_class.new(agent: agent, query: 'e o retrovisor?', history: history).call).to eq(['e o retrovisor?'])
+
+      allow(described_class).to receive(:reescrever).and_return('e o retrovisor?')
+      expect(described_class.new(agent: agent, query: 'e o retrovisor?', history: history).call).to eq(['e o retrovisor?'])
     end
 
     it 'sends only the last messages, each one bounded, and never the system or tool turns' do

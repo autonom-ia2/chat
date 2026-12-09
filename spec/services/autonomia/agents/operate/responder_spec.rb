@@ -35,7 +35,7 @@ RSpec.describe Autonomia::Agents::Operate::Responder do
       allow(Autonomia::Agents::RetrievalQuery).to receive(:reescrever).and_return('analise de amostras com prazo de 3 dias')
       original_history = responder.send(:history)
       expect(Autonomia::Agents::Answerer).to receive(:new).with(
-        hash_including(query: '3', history: original_history, retrieval_query: 'analise de amostras com prazo de 3 dias')
+        hash_including(query: '3', history: original_history, retrieval_query: ['3', 'analise de amostras com prazo de 3 dias'])
       ).and_return(answerer)
 
       responder.send(:answer)
@@ -57,7 +57,7 @@ RSpec.describe Autonomia::Agents::Operate::Responder do
       allow(Autonomia::Agents::RetrievalQuery).to receive(:reescrever).and_return('importar usuarios no plano Equipe')
       original_history = responder.send(:history)
       expect(Autonomia::Agents::Answerer).to receive(:new).with(
-        hash_including(query: 'não', history: original_history, retrieval_query: 'importar usuarios no plano Equipe')
+        hash_including(query: 'não', history: original_history, retrieval_query: ['não', 'importar usuarios no plano Equipe'])
       ).and_return(answerer)
 
       responder.send(:answer)
@@ -72,7 +72,7 @@ RSpec.describe Autonomia::Agents::Operate::Responder do
       create(:message, account: account, conversation: conversation, message_type: :incoming, content: '3')
       original_history = responder.send(:history)
       expect(Autonomia::Agents::Answerer).to receive(:new).with(
-        hash_including(query: '3', history: original_history, retrieval_query: '3')
+        hash_including(query: '3', history: original_history, retrieval_query: ['3'])
       ).and_return(answerer)
 
       responder.send(:answer)
@@ -91,7 +91,7 @@ RSpec.describe Autonomia::Agents::Operate::Responder do
       create(:message, account: account, conversation: conversation, message_type: :incoming, content: '3')
       original_history = responder.send(:history)
       expect(Autonomia::Agents::Answerer).to receive(:new).with(
-        hash_including(query: '3', history: original_history, retrieval_query: '3')
+        hash_including(query: '3', history: original_history, retrieval_query: ['3'])
       ).and_return(answerer)
 
       responder.send(:answer)

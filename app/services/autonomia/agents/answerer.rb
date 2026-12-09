@@ -103,8 +103,9 @@ module Autonomia
         # Quando a query composta embute contexto ANTES da pergunta real (ex.: copiloto chat com
         # transcrição), o truncamento do Retriever (que preserva o começo) cortaria a pergunta fora
         # do embedding. O caller passa aqui só a pergunta, usada exclusivamente no retrieval.
-        # Sem override, a busca usa a mensagem reescrita com o assunto da conversa (#3590); a pergunta ao modelo não muda.
-        @retrieval_query = retrieval_query.to_s.presence || RetrievalQuery.new(agent: agent, query: @query, history: history).call
+        # Sem override, a busca procura com a mensagem e com ela reescrita com o assunto da conversa (#3590, uma lista); a
+        # pergunta ao modelo não muda.
+        @retrieval_query = retrieval_query.presence || RetrievalQuery.new(agent: agent, query: @query, history: history).call
         # Trechos que entram sempre, antes dos que a busca achar (o Guia: os fluxos da tela em que a
         # pessoa está). Vazio para os demais agentes: nada muda para eles.
         @fixos = Array(fixos)
@@ -356,7 +357,7 @@ module Autonomia
         ids = snippets.map(&:id)
         Rails.logger.info({
           event: 'autonomia.agents.retrieval', agent_id: @agent.id, feature: @feature,
-          retrieval_query_overridden: @retrieval_query != @query,
+          retrieval_query_overridden: Array(@retrieval_query) != [@query],
           retrieved_snippet_ids: ids, used_snippet_ids: ids & Array(parsed&.dig('used_snippet_ids')),
           model_handoff: parsed&.dig('should_handoff') == true,
           answered_from_knowledge: parsed&.dig('answered_from_knowledge') == true,

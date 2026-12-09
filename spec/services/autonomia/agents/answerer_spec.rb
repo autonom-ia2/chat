@@ -159,7 +159,7 @@ RSpec.describe Autonomia::Agents::Answerer do
 
       result = described_class.new(agent: agent, query: 'Posso imprimir o kit em A4?').answer
 
-      expect(retriever).to have_received(:retrieve).with('Posso imprimir o kit em A4?', top_k: anything, por_palavra_sem_vetor: true)
+      expect(retriever).to have_received(:retrieve).with(['Posso imprimir o kit em A4?'], top_k: anything, por_palavra_sem_vetor: true)
       expect(result.reply).to eq('O kit pode ser impresso em papel A4.')
       expect(result.handoff[:should]).to be(false)
     end
@@ -216,7 +216,7 @@ RSpec.describe Autonomia::Agents::Answerer do
   end
 
   describe 'retrieval_query override' do
-    it 'searches with the question rewritten from the conversation while the model gets the original, in the simulator too',
+    it 'searches with the message and with it rewritten from the conversation while the model gets the original, in the simulator too',
        :aggregate_failures do
       agent = create_agent('with_knowledge' => true)
       history = [{ role: 'user', content: 'Quero fazer analise de amostras' },
@@ -232,7 +232,7 @@ RSpec.describe Autonomia::Agents::Answerer do
       expect(Autonomia::Agents::RetrievalQuery).to have_received(:reescrever)
         .with(agent: agent, conversa: history, mensagem: '3').twice
       expect(retriever).to have_received(:retrieve)
-        .with('analise de amostras com prazo de 3 dias', top_k: Autonomia::Agents::Config::ANSWER_TOP_K, por_palavra_sem_vetor: true)
+        .with(['3', 'analise de amostras com prazo de 3 dias'], top_k: Autonomia::Agents::Config::ANSWER_TOP_K, por_palavra_sem_vetor: true)
         .twice
     end
 
@@ -271,7 +271,7 @@ RSpec.describe Autonomia::Agents::Answerer do
       retriever = instance_double(Autonomia::Agents::Retriever)
       allow(Autonomia::Agents::Retriever).to receive(:new).and_return(retriever)
       expect(retriever).to receive(:retrieve)
-        .with('oi', top_k: Autonomia::Agents::Config::ANSWER_TOP_K, por_palavra_sem_vetor: true).and_return([])
+        .with(['oi'], top_k: Autonomia::Agents::Config::ANSWER_TOP_K, por_palavra_sem_vetor: true).and_return([])
 
       # Act
       described_class.new(agent: agent, query: 'oi', trust_instruction: true).answer

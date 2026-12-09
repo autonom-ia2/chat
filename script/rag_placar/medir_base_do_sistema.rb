@@ -9,7 +9,8 @@
 #   (padrão: a primeira), com as perguntas de RESPOSTA_PERGUNTAS (padrão: o gabarito inteiro). A pergunta de
 #   continuação (`antes:` no gabarito) vai com a pergunta anterior no histórico, como no atendimento.
 # - A busca passa pela reescrita da pergunta (`RetrievalQuery`, #3590, IA paga e barata): o `hit` do PlacarDaBase segue
-#   a pergunta crua; `hit_no_prompt` e os hit12 por grupo seguem a busca reescrita.
+#   a pergunta crua; `hit_no_prompt` e os hit12 por grupo seguem a busca do atendimento (a pergunta crua e a reescrita,
+#   fundidas pelo Retriever).
 # O detalhe por pergunta (trechos que chegaram, tamanhos, posições) vai para SAIDA, fora de qualquer repositório.
 abort 'Só em teste' unless Rails.env.test?
 
