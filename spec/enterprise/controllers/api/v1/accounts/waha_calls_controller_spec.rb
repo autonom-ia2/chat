@@ -244,7 +244,7 @@ RSpec.describe 'WAHA Calls API (#3502)', type: :request do
         end
 
         it 'sem passagem: 409 passagem_mudou, sem job' do
-          em_curso.update!(meta: em_curso.meta.except(Waha::Ligacoes::Passagem::CHAVE))
+          em_curso.reload.update!(meta: em_curso.meta.except(Waha::Ligacoes::Passagem::CHAVE))
 
           expect do
             post "#{base}/#{em_curso.id}/passagem/recusar", headers: colega.create_new_auth_token, as: :json
