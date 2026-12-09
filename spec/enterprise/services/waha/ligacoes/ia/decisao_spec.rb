@@ -3,7 +3,10 @@ require 'rails_helper'
 # #3530 — quando a agente de IA atende a ligação que começou a tocar.
 describe Waha::Ligacoes::Ia::Decisao do
   let(:account) { conta_da_fase2 }
-  let(:inbox) { create(:inbox, account: account) }
+  # A caixa WAHA de verdade (Channel::Api com provider waha): é por onde a ligação passa em produção.
+  let(:inbox) do
+    create(:channel_api, account: account, additional_attributes: { 'provider' => 'waha', 'session' => 's1', 'c2y_calls' => true }).inbox
+  end
   let(:conversation) { create(:conversation, inbox: inbox, account: account) }
   let(:call) { create(:call, account: account, inbox: inbox, conversation: conversation, provider: :waha, provider_call_id: 'C1', status: 'ringing') }
   let(:agent) { criar_principal(account, config: { 'with_knowledge' => false }) }

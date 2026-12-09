@@ -3,7 +3,9 @@ require 'rails_helper'
 # #3530 — as ferramentas da agente na ligação: as do dono e as três da voz.
 RSpec.describe Autonomia::Agents::Voz::Ferramentas do
   let(:account) { conta_da_fase2 }
-  let(:inbox) { create(:inbox, account: account) }
+  let(:inbox) do
+    create(:channel_api, account: account, additional_attributes: { 'provider' => 'waha', 'session' => 's1', 'c2y_calls' => true }).inbox
+  end
   let(:conversation) { create(:conversation, inbox: inbox, account: account) }
   let(:agent) { criar_principal(account) }
   let(:ferramentas) { described_class.new(agent: agent, conversation: conversation) }
