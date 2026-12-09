@@ -35,6 +35,9 @@ ESPERA_SIDEKIQ_SEGUNDOS=10
 # Processos que só a demo com o arquivo de variáveis sobe, sem porta (o grupo gravado decide se estão vivos): o Sidekiq
 # e, quando o código da demo traz o bin/ponte_de_voz (agente de IA nas ligações, #3530), a ponte de voz.
 PROCESSOS_DO_MOTOR='sidekiq voz'
+# Os únicos crons do config/schedule.yml que a demo liga (lib/demo_crons.rb), cada um uma vez ao subir o Sidekiq: a
+# capacidade do motor (sem ela a chave das ligações recusa com "motor sem ligações") e a varredura do toque perdido.
+CRONS_DA_DEMO='waha_engine_capabilities_refresh_job,waha_ligacoes_fim_do_toque_job'
 
 falha() { echo "demo[$slug]: $*" >&2; exit 1; }
 
@@ -192,6 +195,7 @@ demo_env() {
     POSTGRES_HOST="$PG_HOST" POSTGRES_PORT="$PG_PORT" POSTGRES_DATABASE="$DB" \
     POSTGRES_USERNAME="$ROLE" POSTGRES_PASSWORD= \
     REDIS_URL="redis://127.0.0.1:$REDIS_PORT/0" REDIS_PASSWORD= \
+    DEMO_CACHE_REDIS_URL="redis://127.0.0.1:$REDIS_PORT/1" DEMO_CRONS="$CRONS_DA_DEMO" \
     DEMO_CHAVES="$L/chaves" DEMO_VARIAVEIS="${COM_VARIAVEIS:-}" DEMO_PERMITIDAS="$PERMITIDAS" \
     FRONTEND_URL="http://localhost:$RAILS_PORT" ENABLE_ACCOUNT_SIGNUP=false \
     VITE_RUBY_PORT="$VITE_PORT" VITE_RUBY_HOST=localhost VITE_RUBY_AUTO_BUILD=false \
@@ -478,16 +482,20 @@ _rails() { carregar_estado; cd "$SNAP"; COM_VARIAVEIS=$VARIAVEIS demo_env ruby b
 _vite() { carregar_estado; cd "$SNAP"; demo_env ruby bin/vite dev; }
 # Sem `bundle exec sidekiq` pelo mesmo motivo do Rails e do Vite: o lançador da gem pode não estar no bin/ do Ruby
 # compartilhado. O Bundler acha o executável dentro da gem.
-# Só as filas critical, high e default (avisos do ActionCable, call.status, passagem, gravação, envio ao motor). Os
-# crons do config/schedule.yml caem todos em outras filas (scheduled_jobs, low, housekeeping...), então nenhum roda, e
-# os jobs que falam com serviço de fora (câmbio, IMAP, webhooks, resumo pago da IA) ficam parados na fila. O
-# initializer soma o capsule `agent_tools` (#1430, ferramentas HTTP dos agentes): só chama fora se a conta da demo tiver
-# uma ferramenta cadastrada. O `sidekiq_alive` sai (DISABLE_SIDEKIQ_ALIVE no demo_env): ele abriria um healthcheck em
-# 0.0.0.0:7433, visível na rede de casa e na mesma porta para toda demo (medido no smoke de 09/12/2026, #3557).
+# Filas critical, high e default (avisos do ActionCable, call.status, passagem, gravação, envio ao motor) e
+# scheduled_jobs, mas nela só os crons de CRONS_DA_DEMO (DEMO_CRONS no demo_env, filtro em lib/demo_crons.rb): o
+# refresh da capacidade do motor, que a tela lê do cache para ligar a chave das ligações, e a varredura do toque
+# perdido (#3502). Os outros 75 crons da agenda não entram, e os das filas low e housekeeping nem são ouvidos: os que
+# falam com serviço de fora (câmbio, IMAP, webhooks, resumo pago da IA) não rodam. Job posto em scheduled_jobs por uma
+# ação na tela roda. O initializer soma o capsule `agent_tools` (#1430, ferramentas HTTP dos agentes): só chama fora
+# se a conta da demo tiver uma ferramenta cadastrada. O `sidekiq_alive` sai (DISABLE_SIDEKIQ_ALIVE no demo_env): ele
+# abriria um healthcheck em 0.0.0.0:7433, visível na rede de casa e na mesma porta para toda demo (medido no smoke de
+# 09/12/2026, #3557).
 _sidekiq() {
   carregar_estado
   cd "$SNAP"
-  COM_VARIAVEIS=$VARIAVEIS demo_env ruby -rbundler/setup -e 'load Gem.bin_path("sidekiq", "sidekiq")' -- -C config/sidekiq.yml -q critical -q high -q default
+  COM_VARIAVEIS=$VARIAVEIS demo_env ruby -rbundler/setup -e 'load Gem.bin_path("sidekiq", "sidekiq")' -- -C config/sidekiq.yml \
+    -q critical -q high -q default -q scheduled_jobs
 }
 # A ponte de voz (#3530): lê a fila voz:comandos no Redis da demo e liga o áudio do motor à OpenAI Realtime com a chave
 # da conta (integração "IA do CRM"), nunca uma chave do ambiente. Mesmo código e mesmas variáveis do Sidekiq.

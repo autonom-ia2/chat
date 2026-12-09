@@ -326,11 +326,16 @@ correm).
    `sidekiq.log`, na pasta da demo.
 3. O Sidekiq roda num grupo de processos próprio, como Rails e Vite, e o `down` derruba esse grupo junto. Ele não
    escuta porta: o `up` confere que o grupo continua vivo 10 s depois de subir, e o `vivas` o conta como demo viva.
-   Ele ouve só as filas `critical`, `high` e `default`: o `call.status`, a passagem, a gravação, o envio ao motor e
-   os avisos do ActionCable. O initializer soma o capsule `agent_tools` (ferramentas HTTP dos agentes, #1430), que só
-   chama fora se a conta da demo tiver ferramenta cadastrada. O healthcheck da gem `sidekiq_alive` fica desligado
-   (`DISABLE_SIDEKIQ_ALIVE=true`): ele abriria a porta 7433 em todas as interfaces. Nenhum cron do `config/schedule.yml` roda (todos caem em outras filas), e o que fala com
-   serviço de fora (câmbio, IMAP, webhooks, o resumo pago da IA) e a música própria (fila `low`) ficam parados.
+   Ele ouve as filas `critical`, `high` e `default` (o `call.status`, a passagem, a gravação, o envio ao motor e
+   os avisos do ActionCable) e a `scheduled_jobs`, mas nela só dois crons do `config/schedule.yml` (`DEMO_CRONS`,
+   `lib/demo_crons.rb`): o refresh da capacidade do motor e a varredura do toque perdido (#3502). Os dois rodam uma
+   vez assim que o Sidekiq sobe, e a chave das ligações já aceita ligar sem esperar o primeiro ciclo de 5 min. Os
+   outros crons não entram, e o que fala com serviço de fora (câmbio, IMAP, webhooks, o resumo pago da IA) e a música
+   própria (fila `low`) ficam parados. O painel e o Sidekiq leem o mesmo cache, no Redis da demo
+   (`DEMO_CACHE_REDIS_URL`, db 1): sem isso, a capacidade que o Sidekiq grava não chegaria à tela (em development o
+   cache padrão é `null_store`). O initializer soma o capsule `agent_tools` (ferramentas HTTP dos agentes, #1430),
+   que só chama fora se a conta da demo tiver ferramenta cadastrada. O healthcheck da gem `sidekiq_alive` fica
+   desligado (`DISABLE_SIDEKIQ_ALIVE=true`): ele abriria a porta 7433 em todas as interfaces.
    Trocar as variáveis ou levar código com `sync` derruba o Sidekiq de antes, com o painel ligado ou não.
    Se o código da demo traz o `bin/ponte_de_voz` (agente de IA nas ligações, #3530), a ponte de voz sobe junto, do
    mesmo jeito (grupo próprio, log `voz.log`, contada no `vivas`, derrubada no `down`). Ela usa a chave OpenAI da
