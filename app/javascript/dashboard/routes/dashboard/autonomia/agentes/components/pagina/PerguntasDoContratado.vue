@@ -44,6 +44,8 @@ const ligadas = computed(() => (itens.value ? contar(itens.value).ligadas : 0));
 const idsLigados = lista =>
   lista.filter(item => !item.fixa && !item.tirada).map(item => item.id);
 
+const aberta = ref(false);
+
 const { gravando, mudar } = useMudancaDasListas({
   gravar: async ({ perguntas: lista }) => {
     await ContratadosAPI.salvarDados(props.agente.id, {
@@ -56,12 +58,19 @@ const { gravando, mudar } = useMudancaDasListas({
     emit('atualizado');
   },
   pode: () => Boolean(itens.value),
-  aoFalhar: erro => useAlert(erroDoContratado(t, erro).texto),
+  aoFalhar: erro => {
+    const { code, texto } = erroDoContratado(t, erro);
+    // A lista do servidor mudou (outro modelo de catálogo): relê o agente, e a gaveta mostra a lista nova.
+    if (code === 'perguntas') emit('atualizado');
+    // Sem código (rede, 5xx): o texto desta tela, que diz onde tocar de novo; com a gaveta aberta ou fechada.
+    if (code) useAlert(texto);
+    else if (aberta.value) useAlert(t(`${NS}.ERRO_ABERTA`));
+    else useAlert(t(`${NS}.ERRO_FECHADA`, { nome: props.nome }));
+  },
 });
 
 // A gaveta guarda o toque feito enquanto o anterior ainda grava (`pendente`): fechar nessa hora perderia o toque. Ela
 // espera ele sair e fecha sozinha (o mesmo da ProntoDoRamo).
-const aberta = ref(false);
 const blocos = ref(null);
 const querFechar = ref(false);
 const podeFechar = () => {
@@ -90,7 +99,7 @@ watch(
   >
     <h2
       id="perguntas-do-contratado-titulo"
-      class="m-0 text-base font-semibold text-n-slate-12"
+      class="m-0 text-lg font-semibold text-n-slate-12"
     >
       {{ t(`${NS}.TITULO`, { nome }) }}
     </h2>
@@ -109,7 +118,7 @@ watch(
           class="i-lucide-list-checks size-5 shrink-0 text-n-slate-11"
           aria-hidden="true"
         />
-        <span data-quantas class="text-sm text-n-slate-12">
+        <span data-quantas class="text-base text-n-slate-12">
           {{ t(`${NS}.QUANTAS`, { n: ligadas }, ligadas) }}
         </span>
       </span>

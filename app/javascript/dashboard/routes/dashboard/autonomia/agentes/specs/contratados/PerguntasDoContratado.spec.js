@@ -33,7 +33,7 @@ const PERGUNTAS = [
   },
   {
     id: 'motivo',
-    texto: 'A viagem é de passeio, estudo, trabalho ou cruzeiro?',
+    texto: 'É viagem a passeio, estudo, trabalho ou cruzeiro?',
     bloco: 'A viagem',
     fixa: false,
     tirada: true,
@@ -110,7 +110,7 @@ describe('PerguntasDoContratado (#3505)', () => {
     const wrapper = montar();
     await abrir(wrapper);
     const gaveta = no('[role="dialog"]');
-    expect(gaveta.textContent).toContain('A resposta do cliente já vai');
+    expect(gaveta.textContent).toContain('Desligada: Bia não pergunta.');
     expect(
       gaveta.querySelector('[data-pergunta="destinos"][data-fixa]')
     ).not.toBeNull();
@@ -157,7 +157,7 @@ describe('PerguntasDoContratado (#3505)', () => {
     await flushPromises();
 
     expect(alerta).toHaveBeenCalledWith(
-      expect.stringContaining('fale com o suporte')
+      'Não deu para salvar. A pergunta voltou a ficar como estava. Toque nela de novo. Se não der, fale com o suporte da Autonom.ia.'
     );
     expect(wrapper.emitted('atualizado')).toBeUndefined();
     expect(
@@ -168,15 +168,38 @@ describe('PerguntasDoContratado (#3505)', () => {
     );
   });
 
-  it('only shows the list to whoever only views', async () => {
+  it('re-reads the agent when the server says the question list changed', async () => {
+    api.salvarDados.mockRejectedValue({
+      response: {
+        status: 422,
+        data: { code: 'perguntas', campo: 'perguntas' },
+      },
+    });
+    const wrapper = montar();
+    await abrir(wrapper);
+    no('[data-pergunta="motivo"][role="switch"]').click();
+    await flushPromises();
+
+    expect(wrapper.emitted('atualizado')).toHaveLength(1);
+    expect(alerta).toHaveBeenCalledWith(
+      'A lista de perguntas mudou. A lista nova já está na tela: toque na pergunta de novo.'
+    );
+  });
+
+  it('only shows the list to whoever only views: no switch, each row says if it is asked', async () => {
     const wrapper = montar({ podeMudar: false });
     expect(wrapper.get('[data-abrir-perguntas]').text()).toBe('Ver');
     await abrir(wrapper);
-    expect(no('[role="dialog"]').textContent).toContain(
-      'Quem cuida dos agentes na sua conta muda esta lista.'
+    const gaveta = no('[role="dialog"]');
+    expect(gaveta.textContent).toContain(
+      'Para mudar esta lista, fale com quem cuida dos agentes na sua conta.'
     );
+    expect(gaveta.querySelector('[role="switch"]')).toBeNull();
     expect(
-      no('[data-pergunta="motivo"][role="switch"]').hasAttribute('disabled')
-    ).toBe(true);
+      gaveta.querySelector('[data-pergunta="motivo"][data-so-ler]').textContent
+    ).toContain('Não pergunta');
+    expect(
+      gaveta.querySelector('[data-pergunta="destinos"][data-fixa]')
+    ).not.toBeNull();
   });
 });
