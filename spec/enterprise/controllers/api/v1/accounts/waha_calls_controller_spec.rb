@@ -166,6 +166,21 @@ RSpec.describe 'WAHA Calls API (#3502)', type: :request do
       expect(response.parsed_body['call']).to include('id' => call.id, 'conversation_display_id' => conversation.display_id)
     end
 
+    # A caixa WAHA é um canal API, sem número: a linha da ligação feita leva a ligação, e a conversa abre sem erro (#3555).
+    it 'depois de ligar, a conversa e as mensagens abrem com a linha levando a ligação feita' do
+      ligar
+      call = Call.last
+      conversa = "/api/v1/accounts/#{account.id}/conversations/#{conversation.display_id}"
+
+      get "#{conversa}/messages", headers: agent.create_new_auth_token, as: :json
+      expect(response).to have_http_status(:ok)
+      linha = response.parsed_body['payload'].find { |mensagem| mensagem['id'] == call.message_id }
+      expect(linha['call']).to include('id' => call.id, 'direction' => 'outgoing', 'from_number' => nil)
+
+      get conversa, headers: agent.create_new_auth_token, as: :json
+      expect(response).to have_http_status(:ok)
+    end
+
     it 'conta sem a flag: a rota não existe' do
       account.disable_features!('ligacoes_no_painel')
 
