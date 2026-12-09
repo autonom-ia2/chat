@@ -50,6 +50,10 @@ const MOTIVOS = {
     agendavel: true,
     semConversa: true,
   }),
+  // A conferência não terminou (a IA não respondeu): não há tentativa sozinha, e ler de novo confere de novo.
+  revisao_incompleta: m('REVISAO_INCOMPLETA', ACAO.LER, ACAO.CONTAR, {
+    semConversa: true,
+  }),
   pouco_para_usar: m('POUCO_PARA_USAR', ACAO.ARQUIVO, ACAO.CONTAR),
   ocr: m('OCR', ACAO.ARQUIVO, ACAO.CONTAR),
 };
@@ -121,7 +125,9 @@ export const problemaDaFonte = (
     agendado ? [ACAO.CONTAR] : [motivo.principal, motivo.secundaria]
   )
     .map(acao => acao && trocarAcao(acao, onde))
-    .filter((acao, i, lista) => acao && lista.indexOf(acao) === i);
+    .filter((acao, i, lista) => acao && lista.indexOf(acao) === i)
+    // "Mandar outra foto" já é mandar um arquivo: os dois botões fariam a mesma coisa.
+    .filter((acao, _, lista) => acao !== ACAO.ARQUIVO || !lista.includes(ACAO.FOTO));
   const parte = agendado ? 'AGENDADO' : 'TEXTO';
   const semConversa = !podeContar && motivo.semConversa ? '_SEM_CONVERSA' : '';
   return {
@@ -156,6 +162,19 @@ export const horaDaNovaLeitura = (fonte, { fuso, idioma }) =>
         minute: '2-digit',
       }).format(new Date(fonte.nova_leitura_em))
     : '';
+
+// Quanto falta (ms) para a próxima nova leitura sozinha da lista, com uma folga para ela começar; null se não há. Quem
+// mostra a lista a relê nessa hora: o material falho não é relido sozinho pela store, e sem isso a tela ficaria parada
+// em "vou tentar de novo às 15:40".
+const FOLGA_DA_NOVA_LEITURA_MS = 60 * 1000;
+export const esperaAteANovaLeitura = (fontes, agora = Date.now()) => {
+  const horas = (fontes || [])
+    .map(fonte => fonte?.nova_leitura_em && Date.parse(fonte.nova_leitura_em))
+    .filter(hora => hora && hora > agora);
+  return horas.length
+    ? Math.min(...horas) - agora + FOLGA_DA_NOVA_LEITURA_MS
+    : null;
+};
 
 // O servidor lendo de novo depois de uma falha passageira ("Demorou. Tentando de novo…").
 export const tentandoDeNovo = fonte =>

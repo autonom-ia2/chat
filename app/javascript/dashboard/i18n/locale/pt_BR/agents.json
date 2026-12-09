@@ -1646,6 +1646,11 @@
               "TEXTO": "Tentei de novo mais tarde e não consegui, e {nome} ainda não sabe o que está nele. Conte na conversa o que tem nele.",
               "TEXTO_SEM_CONVERSA": "Tentei de novo mais tarde e não consegui, e {nome} ainda não sabe o que está nele. Mande um arquivo com o mesmo conteúdo."
             },
+            "REVISAO_INCOMPLETA": {
+              "TITULO": "Li, mas não terminei de conferir",
+              "TEXTO": "Deu um problema do meu lado ao conferir, e {nome} ainda não está usando este. Toque em Ler de novo. Se tiver pressa, conte na conversa o que tem nele.",
+              "TEXTO_SEM_CONVERSA": "Deu um problema do meu lado ao conferir, e {nome} ainda não está usando este. Toque em Ler de novo."
+            },
             "POUCO_PARA_USAR": {
               "TITULO": "Li, mas quase nada dá para usar",
               "TEXTO": "O texto veio pouco ou embaralhado, e {nome} não vai usar este. Mande o arquivo original, de preferência Word ou PDF."

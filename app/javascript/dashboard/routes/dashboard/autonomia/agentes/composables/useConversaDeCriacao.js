@@ -11,6 +11,7 @@ import {
 import { MAX_FONTES, ehSite, nomeDaFonte } from '../utils/pagina';
 import { estadoDoMaterial as estadoReal } from '../utils/estadoDoMaterial';
 import { useFase2 } from './useFase2';
+import { esperaAteANovaLeitura } from '../utils/motivoDaFonte';
 
 // #1181 PR2 — a conversa da etapa Conte com o Construtor, pela store autonomiaBuildThreads (sem
 // editá-la): start/send/retry/completeMaterials, e stopPolling ao sair (a store tem um poll único).
@@ -306,6 +307,17 @@ export function useConversaDeCriacao({
     return lendoBase;
   };
 
+  // #3532 — na hora da nova leitura sozinha, relê a base: a store não relê um material falho, e a tela ficaria em
+  // "vou tentar de novo às 15:40" depois de ele já ter sido lido.
+  let relogioDaNovaLeitura = null;
+  watch(fontes, lista => {
+    clearTimeout(relogioDaNovaLeitura);
+    const espera = esperaAteANovaLeitura(lista);
+    relogioDaNovaLeitura =
+      espera === null ? null : setTimeout(carregarBase, espera);
+  });
+  onBeforeUnmount(() => clearTimeout(relogioDaNovaLeitura));
+
   const continuar = agente => {
     agenteExistente.value = agente;
     carregarBase();
@@ -439,10 +451,24 @@ export function useConversaDeCriacao({
   const base = computed(() => materiais.value.filter(m => m.tipo !== 'foto'));
   const semVaga = () => base.value.filter(ocupaVaga).length >= MAX_FONTES;
 
+  // #3532 — o novo entra no lugar de um material com problema: o antigo só sai depois de o novo subir (se a subida
+  // falhar, os dois ficam e o novo mostra a falha). A troca não ocupa vaga nova.
+  const noLugarDe = (antigo, dados, descritor) => {
+    const material = novoMaterial(dados, { estado: 'enviando' });
+    mandarParaBase(material, descritor).then(subiu => {
+      if (subiu) tirar(antigo);
+    });
+    return material;
+  };
+  const trocando = antigo => Boolean(antigo?.fonteId && agenteId.value);
+
   // Também pelo clipe da conversa: grande demais ou sem vaga não sobe (o material diz por quê).
-  const anexarArquivo = arquivo => {
+  const anexarArquivo = (arquivo, antigo = null) => {
     if (arquivo.size > MAX_ARQUIVO_BYTES) {
       return novoMaterial(doArquivo(arquivo), { estado: 'grande' });
+    }
+    if (trocando(antigo)) {
+      return noLugarDe(antigo, doArquivo(arquivo), { file: arquivo });
     }
     if (semVaga()) {
       return novoMaterial(doArquivo(arquivo), { estado: 'limite' });
@@ -451,11 +477,11 @@ export function useConversaDeCriacao({
   };
 
   // `endereco` já conferido (enderecoDoSite): a caixa só manda endereço válido.
-  const anexarSite = endereco =>
-    paraBase(
-      { nome: nomeDoSite(endereco), tipo: 'site', endereco },
-      { url: endereco }
-    );
+  const anexarSite = (endereco, antigo = null) => {
+    const dados = { nome: nomeDoSite(endereco), tipo: 'site', endereco };
+    if (trocando(antigo)) return noLugarDe(antigo, dados, { url: endereco });
+    return paraBase(dados, { url: endereco });
+  };
 
   // #2489 — antes do rascunho, o que espera na fila vai pelo nome no turno: o Construtor sabe que o
   // material está a caminho e não diz que não chegou.
@@ -556,7 +582,9 @@ export function useConversaDeCriacao({
     aviso.value = null;
     falhaAoSubir.value = null;
     subirFila();
-    anexos.filter(arquivo => !ehFoto(arquivo)).forEach(anexarArquivo);
+    anexos
+      .filter(arquivo => !ehFoto(arquivo))
+      .forEach(arquivo => anexarArquivo(arquivo));
     const fotos = anexos.filter(ehFoto);
     const conteudo =
       texto.trim() ||

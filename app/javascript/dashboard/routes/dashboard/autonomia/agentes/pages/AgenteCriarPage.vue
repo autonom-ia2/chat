@@ -1107,6 +1107,7 @@ onMounted(() => {
           @enviar="enviarNaConversa"
           @tentar-de-novo="conversa.tentarDeNovo"
           @tirar="conversa.tirar"
+          @trocar="conversa.anexarArquivo"
         >
           <template v-if="celular" #barra>
             <AgenteBotao

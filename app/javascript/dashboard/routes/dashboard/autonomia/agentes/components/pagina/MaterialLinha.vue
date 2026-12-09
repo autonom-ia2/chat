@@ -55,6 +55,8 @@ const emit = defineEmits([
   'mandarOutro',
   'contar',
   'corrigirEndereco',
+  // O aviso do "Pronto" (fala pouco de preço…): mandar um arquivo A MAIS, sem tirar o material bom.
+  'mandarNovo',
 ]);
 
 const { t, locale } = useI18n();
@@ -134,6 +136,10 @@ const AO_AGIR = {
   [ACAO.LER]: () => emit('lerDeNovo', props.fonte),
 };
 const agir = acao => AO_AGIR[acao]();
+const agirNoAviso = acao => {
+  if (acao === ACAO.CONTAR) emit('contar', props.fonte);
+  else emit('mandarNovo');
+};
 // #1426 — o que aparece embaixo da linha amarela: o motivo da revisão (curto e em linguagem simples, escrito pelo
 // Revisor) ou, sem ele, o texto padrão; o cartão "um problema por vez" vem no PR 2.
 const textoDoProblema = computed(() => {
@@ -327,7 +333,7 @@ const escolher = chave => {
         class="ms-4"
         variante="fantasma"
         :data-acao="aviso.acao"
-        @click="agir(aviso.acao)"
+        @click="agirNoAviso(aviso.acao)"
       >
         {{ t(ROTULO_DA_ACAO[aviso.acao]) }}
       </AgenteBotao>

@@ -1646,6 +1646,11 @@
               "TEXTO": "I tried again later and could not, and {nome} still does not know what is in it. Tell me in the conversation what is in it.",
               "TEXTO_SEM_CONVERSA": "I tried again later and could not, and {nome} still does not know what is in it. Send a file with the same content."
             },
+            "REVISAO_INCOMPLETA": {
+              "TITULO": "I read it, but did not finish checking",
+              "TEXTO": "Something went wrong on my side while checking, and {nome} is not using this one yet. Tap Read again. If you are in a hurry, tell me in the conversation what is in it.",
+              "TEXTO_SEM_CONVERSA": "Something went wrong on my side while checking, and {nome} is not using this one yet. Tap Read again."
+            },
             "POUCO_PARA_USAR": {
               "TITULO": "I read it, but almost nothing is usable",
               "TEXTO": "The text came out short or jumbled, and {nome} will not use this one. Send the original file, preferably Word or PDF."

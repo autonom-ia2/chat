@@ -6,7 +6,8 @@
 #   site_fechado · site_nao_existe · site_fora_do_ar · site_sem_texto · site_nao_e_pagina
 #   arquivo_sem_texto · grande_demais · arquivo_estragado · erro_nosso
 # Lido e reprovado (needs_resend): ocr e sem_cabecalho (conferência, como em Material::Problemas) ou pouco_para_usar
-# (o Revisor). Revisão que terminou sem parecer (IA fora): erro_nosso. Lido e aceito com rótulo "fraca": aceito_com_aviso
+# (o Revisor). Revisão que terminou sem parecer (IA fora): revisao_incompleta (não há tentativa sozinha: reler
+# revisa de novo). Lido e aceito com rótulo "fraca": aceito_com_aviso
 # (a tela soma o `faltou` do parecer).
 module Autonomia::Agents::Material::Motivo
   module_function
@@ -32,6 +33,7 @@ module Autonomia::Agents::Material::Motivo
     'grande_demais' => 'o arquivo é grande demais; peça um arquivo só com as páginas de preços e regras',
     'arquivo_estragado' => 'o arquivo não abriu; peça que salve de novo como PDF e mande',
     'erro_nosso' => 'deu um problema do nosso lado ao ler; diga que o problema é nosso e que ele pode tocar em Ler de novo',
+    'revisao_incompleta' => 'li, mas não terminei de conferir (problema nosso); diga que ele pode tocar em Ler de novo ou contar na conversa',
     'ocr' => 'li, mas as letras saíram ruins; peça o arquivo original ou o texto colado na conversa',
     'sem_cabecalho' => 'li, mas a tabela veio sem os nomes das colunas; peça a tabela com os títulos',
     'pouco_para_usar' => 'li, mas quase nada dá para usar; peça o arquivo original ou o texto colado na conversa'
@@ -46,7 +48,7 @@ module Autonomia::Agents::Material::Motivo
     return unless source.ready?
     return do_parecer(source) if source.review_status == 'needs_resend'
     # A revisão terminou sem parecer (a IA não respondeu): reler revisa de novo.
-    return 'erro_nosso' if source.review_status == 'needs_review' && source.reviewed_at.present?
+    return 'revisao_incompleta' if source.review_status == 'needs_review' && source.reviewed_at.present?
 
     'aceito_com_aviso' if source.review_status == 'accepted' && source.review_label == 'fraca'
   end

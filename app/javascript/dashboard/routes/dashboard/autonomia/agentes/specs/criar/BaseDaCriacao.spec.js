@@ -139,7 +139,7 @@ describe('BaseDaCriacao', () => {
     );
     const arquivo = arquivoDe('Cardápio.pdf');
     await escolherArquivo(wrapper, arquivo);
-    expect(wrapper.emitted('anexar')).toEqual([[arquivo]]);
+    expect(wrapper.emitted('anexar')).toEqual([[arquivo, null]]);
     await flushPromises();
     expect(wrapper.find('[data-base-adicionar]').exists()).toBe(false);
     // O painel sumiu: o foco volta ao botão de adicionar, não cai no body.
@@ -185,7 +185,7 @@ describe('BaseDaCriacao', () => {
 
     await campo.setValue('www.loja.com.br');
     await wrapper.get('[data-base-adicionar] form').trigger('submit');
-    expect(wrapper.emitted('site')).toEqual([['https://www.loja.com.br/']]);
+    expect(wrapper.emitted('site')).toEqual([['https://www.loja.com.br/', null]]);
     await flushPromises();
     expect(wrapper.find('[data-base-adicionar]').exists()).toBe(false);
     expect(document.activeElement).toBe(
@@ -406,10 +406,12 @@ describe('BaseDaCriacao', () => {
       expect(campo.element.value).toBe('https://loja.com.br/precos');
       await campo.setValue('https://loja.com.br/tabela');
       await wrapper.get('[data-base-mandar-site]').trigger('click');
+      // O antigo vai junto: quem sobe tira o antigo só depois de o novo entrar.
       expect(wrapper.emitted('site')[0]).toEqual([
         'https://loja.com.br/tabela',
+        site,
       ]);
-      expect(wrapper.emitted('tirar')[0]).toEqual([site]);
+      expect(wrapper.emitted('tirar')).toBeUndefined();
       wrapper.unmount();
     });
 
@@ -426,8 +428,8 @@ describe('BaseDaCriacao', () => {
       const wrapper = comFontes([arquivo]);
       await linha(wrapper, 3).get('[data-acao="arquivo"]').trigger('click');
       await escolherArquivo(wrapper, arquivoDe('Regras-nova.pdf'));
-      expect(wrapper.emitted('anexar')).toHaveLength(1);
-      expect(wrapper.emitted('tirar')[0]).toEqual([arquivo]);
+      expect(wrapper.emitted('anexar')[0][1]).toEqual(arquivo);
+      expect(wrapper.emitted('tirar')).toBeUndefined();
       wrapper.unmount();
     });
 

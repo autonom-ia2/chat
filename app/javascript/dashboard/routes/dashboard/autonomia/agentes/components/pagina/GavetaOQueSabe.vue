@@ -22,6 +22,7 @@ import {
 } from '../../utils/estadoDoMaterial';
 import { TETO_DA_RELEITURA_MS } from 'dashboard/store/modules/autonomiaSources';
 import { descritorDe } from '../../constants/contratados';
+import { esperaAteANovaLeitura } from '../../utils/motivoDaFonte';
 
 // #1181 PR3 (protótipo T09) — "O que {nome} sabe": o resumo, os arquivos e sites (lendo, pronto ou
 // não consegui ler) e, para quem gerencia, mandar arquivo (até 25 MB) ou site, ler de novo, tirar e
@@ -287,6 +288,21 @@ const acompanharLeitura = () => {
 watch(lista, acompanharLeitura);
 onBeforeUnmount(() => clearTimeout(relogioReleitura));
 
+// #3532 — na hora da nova leitura sozinha, a página relê a lista: sem isso a linha ficaria em "vou tentar de novo às
+// 15:40" depois de o material já ter sido lido (a store não relê sozinha um material que falhou).
+let relogioDaNovaLeitura = null;
+watch(
+  lista,
+  fontes => {
+    clearTimeout(relogioDaNovaLeitura);
+    const espera = esperaAteANovaLeitura(fontes);
+    relogioDaNovaLeitura =
+      espera === null ? null : setTimeout(() => emit('reler'), espera);
+  },
+  { immediate: true }
+);
+onBeforeUnmount(() => clearTimeout(relogioDaNovaLeitura));
+
 const lerDeNovo = fonte =>
   salvar(async () => {
     await store.dispatch('autonomiaSources/resync', {
@@ -508,6 +524,7 @@ const tudoCerto = computed(
         @mandar-outro="escolherArquivo"
         @contar="emit('corrigir')"
         @corrigir-endereco="corrigirEndereco"
+        @mandar-novo="escolherArquivo()"
       />
     </ul>
     <div

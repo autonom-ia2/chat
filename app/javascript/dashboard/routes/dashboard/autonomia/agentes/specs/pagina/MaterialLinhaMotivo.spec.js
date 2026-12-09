@@ -111,4 +111,16 @@ describe('MaterialLinha com o motivo do servidor', () => {
     expect(wrapper.find('[data-mandar-outro]').exists()).toBe(true);
     expect(wrapper.find('[data-acao]').exists()).toBe(false);
   });
+
+  it('the warning of a Ready material adds a file and never replaces the good one', async () => {
+    const wrapper = montar(
+      site('aceito_com_aviso', {
+        status: 'ready',
+        review: { status: 'accepted', label: 'fraca', faltou: ['precos'] },
+      })
+    );
+    await wrapper.get('[data-aviso] [data-acao="arquivo"]').trigger('click');
+    expect(wrapper.emitted('mandarNovo')).toHaveLength(1);
+    expect(wrapper.emitted('mandarOutro')).toBeUndefined();
+  });
 });

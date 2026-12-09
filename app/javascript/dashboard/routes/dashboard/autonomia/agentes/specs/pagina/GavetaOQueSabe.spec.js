@@ -862,4 +862,43 @@ describe('GavetaOQueSabe', () => {
       wrapper.unmount();
     });
   });
+
+  describe('aviso e nova leitura (#3532)', () => {
+    it('the warning of a Ready material sends a new file without removing the good one', async () => {
+      preparar([
+        fonte(8, {
+          source_type: 'link',
+          reference: 'https://loja.com.br',
+          motivo: 'aceito_com_aviso',
+          review: { status: 'accepted', label: 'fraca', faltou: ['precos'] },
+        }),
+      ]);
+      const wrapper = montar();
+      await clicar('[data-aviso] [data-acao="arquivo"]');
+      escolherArquivo({ name: 'precos.pdf', size: 10 });
+      await flushPromises();
+      expect(store.dispatch.mock.calls.map(chamada => chamada[0])).toEqual([
+        'autonomiaSources/create',
+      ]);
+      wrapper.unmount();
+    });
+
+    it('asks the page to reread the list when the reading by itself is due', () => {
+      vi.useFakeTimers();
+      preparar([
+        fonte(9, {
+          status: 'failed',
+          motivo: 'erro_nosso',
+          nova_leitura_em: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+        }),
+      ]);
+      const wrapper = montar();
+      vi.advanceTimersByTime(60 * 60 * 1000);
+      expect(wrapper.emitted('reler')).toBeUndefined();
+      vi.advanceTimersByTime(61 * 1000);
+      expect(wrapper.emitted('reler')).toHaveLength(1);
+      wrapper.unmount();
+      vi.useRealTimers();
+    });
+  });
 });

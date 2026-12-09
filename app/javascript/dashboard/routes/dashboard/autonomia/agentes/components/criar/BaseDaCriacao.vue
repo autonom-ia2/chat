@@ -113,11 +113,12 @@ const escolherArquivo = (material = null) => {
   seletor.value?.click();
 };
 
-// O novo entrou: o que ele substitui sai da base (sem perguntar: foi a própria pessoa que pediu a troca).
-const tirarOSubstituido = () => {
+// O que o novo substitui vai junto (`anexar`/`site`, segundo argumento): quem sobe tira o antigo só depois de o novo
+// entrar, sem perguntar (foi a própria pessoa que pediu a troca).
+const levarOSubstituido = () => {
   const antigo = substituindo.value;
   substituindo.value = null;
-  if (antigo) emit('tirar', antigo);
+  return antigo;
 };
 
 // O painel some depois de mandar: o foco volta ao botão que o abriu (não cai no body).
@@ -140,8 +141,7 @@ const aoEscolherArquivo = evento => {
     aviso.value = t(`${SABE}.GRANDE`);
     return;
   }
-  emit('anexar', arquivo);
-  tirarOSubstituido();
+  emit('anexar', arquivo, levarOSubstituido());
   anuncio.value = t(`${NS}.ENTROU`, { item: arquivo.name });
   fecharAdicionar();
 };
@@ -157,8 +157,7 @@ const mandarSite = () => {
     aviso.value = t(`${SABE}.LIMITE`, { n: MAX_FONTES });
     return;
   }
-  emit('site', endereco);
-  tirarOSubstituido();
+  emit('site', endereco, levarOSubstituido());
   anuncio.value = t(`${NS}.ENTROU`, { item: site.value.trim() });
   site.value = '';
   fecharAdicionar();
@@ -295,6 +294,7 @@ const aoTeclarConfirmacao = evento => {
         @mandar-outro="mandarOutro(material)"
         @contar="emit('contar')"
         @corrigir-endereco="corrigirEndereco(material)"
+        @mandar-novo="escolherArquivo()"
       >
         <div
           v-if="confirmando === material.id"

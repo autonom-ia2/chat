@@ -1,6 +1,7 @@
 import {
   ACAO,
   avisoDaFonte,
+  esperaAteANovaLeitura,
   horaDaNovaLeitura,
   problemaDaFonte,
   tentandoDeNovo,
@@ -161,4 +162,40 @@ describe('tentandoDeNovo', () => {
       false
     );
   });
+
+describe('revisão que não terminou', () => {
+  it('offers reading again, never says it already tried', () => {
+    const fonte = { source_type: 'pdf', status: 'ready', motivo: 'revisao_incompleta' };
+    expect(problemaDaFonte(fonte, TUDO)).toMatchObject({
+      titulo: `${M}.REVISAO_INCOMPLETA.TITULO`,
+      texto: `${M}.REVISAO_INCOMPLETA.TEXTO`,
+      acoes: [ACAO.LER, ACAO.CONTAR],
+    });
+  });
+});
+
+describe('foto sem a conversa', () => {
+  it('shows only "send another photo", not two buttons that do the same', () => {
+    const foto = { source_type: 'foto', status: 'ready', motivo: 'ocr' };
+    expect(problemaDaFonte(foto, {}).acoes).toEqual([ACAO.FOTO]);
+  });
+});
+
+describe('esperaAteANovaLeitura', () => {
+  it('waits until the earliest reading by itself, with a margin', () => {
+    const agora = Date.parse('2026-12-09T17:40:00Z');
+    expect(
+      esperaAteANovaLeitura(
+        [
+          { nova_leitura_em: '2026-12-09T18:40:00Z' },
+          { nova_leitura_em: '2026-12-09T18:00:00Z' },
+          { nova_leitura_em: '2026-12-09T17:00:00Z' },
+          {},
+        ],
+        agora
+      )
+    ).toBe(20 * 60 * 1000 + 60 * 1000);
+    expect(esperaAteANovaLeitura([{}], agora)).toBeNull();
+  });
+});
 });

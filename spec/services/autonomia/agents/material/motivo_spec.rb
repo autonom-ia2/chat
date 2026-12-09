@@ -61,7 +61,7 @@ RSpec.describe Autonomia::Agents::Material::Motivo do
     end
 
     it 'treats a review that ended without an answer as our problem' do
-      expect(described_class.de(fonte(status: :ready, review_status: 'needs_review', reviewed_at: Time.current))).to eq('erro_nosso')
+      expect(described_class.de(fonte(status: :ready, review_status: 'needs_review', reviewed_at: Time.current))).to eq('revisao_incompleta')
     end
   end
 end

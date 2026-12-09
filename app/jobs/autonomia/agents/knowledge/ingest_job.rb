@@ -27,7 +27,7 @@ module Autonomia
         end
 
         def mandado_de_novo?(source)
-          source.agent.sources.where(reference: source.reference).where('id > ?', source.id).exists?
+          source.agent.sources.where(reference: source.reference, care_id: source.care_id).where('id > ?', source.id).exists?
         end
       end
     end

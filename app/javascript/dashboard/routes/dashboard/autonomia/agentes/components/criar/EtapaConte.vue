@@ -42,7 +42,8 @@ const props = defineProps({
   ajudante: { type: Boolean, default: false },
 });
 
-const emit = defineEmits(['enviar', 'tentarDeNovo', 'tirar']);
+// `trocar` (arquivo, material): "Mandar arquivo" no balão de um material com problema; o novo entra no lugar dele.
+const emit = defineEmits(['enviar', 'tentarDeNovo', 'tirar', 'trocar']);
 
 const { t } = useI18n();
 const NS = 'AGENTS.JORNADA.CRIAR.CONTE';
@@ -102,6 +103,25 @@ const enviar = carga => {
 
 const abrirArquivos = () => compositor.value?.abrirArquivos();
 
+// #3532 — "Mandar arquivo" no balão de um arquivo ou site com problema troca o material, como na caixa da base. A foto
+// segue pelo clipe da conversa (ela não vai para a base).
+const seletorDaTroca = ref(null);
+const trocando = ref(null);
+const mandarOutro = material => {
+  if (material.tipo === 'foto') {
+    abrirArquivos();
+    return;
+  }
+  trocando.value = material;
+  seletorDaTroca.value?.click();
+};
+const aoEscolherATroca = evento => {
+  const [arquivo] = evento.target.files || [];
+  evento.target.value = '';
+  if (arquivo) emit('trocar', arquivo, trocando.value);
+  trocando.value = null;
+};
+
 // A conversa acompanha o fim a cada fala nova.
 watch(
   () => [props.falas.length, props.pensando, props.falhou],
@@ -152,7 +172,7 @@ defineExpose({ abrirArquivos, focar: () => compositor.value?.focar() });
             :estado="estadoDoMaterial(fala.material)"
             :fonte="fonteDoMaterial(fala.material)"
             :nome-agente="nomeDoAgente"
-            @mandar-outro="abrirArquivos"
+            @mandar-outro="mandarOutro(fala.material)"
             @tirar="emit('tirar', $event)"
             @contar="compositor?.focar()"
           />
@@ -284,6 +304,13 @@ defineExpose({ abrirArquivos, focar: () => compositor.value?.focar() });
       <p v-if="silencioso" class="px-1 m-0 text-sm text-n-slate-11">
         {{ t(`${NS}.MAIS`) }}
       </p>
+      <input
+        ref="seletorDaTroca"
+        data-seletor-da-troca
+        type="file"
+        class="hidden"
+        @change="aoEscolherATroca"
+      />
       <CompositorAA
         ref="compositor"
         v-model="rascunho"

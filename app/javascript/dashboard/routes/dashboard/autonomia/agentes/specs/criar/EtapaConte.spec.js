@@ -225,4 +225,26 @@ describe('EtapaConte', () => {
   it('never renders a native select', () => {
     expect(montar().find('select').exists()).toBe(false);
   });
+
+  // #3532 — "Mandar arquivo" no balão de um material com problema troca o material, como na caixa da base.
+  it('replaces the material from its bubble', async () => {
+    const material = { id: 3, nome: 'loja.com.br', tipo: 'site', estado: 'atencao' };
+    const wrapper = montar({
+      falas: [...falas, { de: 'material', material, chave: 'm3' }],
+      fonteDoMaterial: () => ({
+        source_type: 'link',
+        status: 'failed',
+        motivo: 'site_fechado',
+      }),
+    });
+    await wrapper.get('[data-acao="arquivo"]').trigger('click');
+    const seletor = wrapper.get('[data-seletor-da-troca]');
+    const novo = new File(['x'], 'precos.pdf', { type: 'application/pdf' });
+    Object.defineProperty(seletor.element, 'files', {
+      value: [novo],
+      configurable: true,
+    });
+    await seletor.trigger('change');
+    expect(wrapper.emitted('trocar')[0]).toEqual([novo, material]);
+  });
 });
