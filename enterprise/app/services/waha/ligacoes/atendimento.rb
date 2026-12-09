@@ -8,6 +8,9 @@
 #
 # Limite: uma ligação por atendente (regra do Rodrigo), não por caixa. Atender outra encerra a que estava em curso
 # com ele. O motor não tem limite por caixa: duas ligações ao mesmo tempo na mesma caixa, com dois atendentes, valem.
+#
+# Ligação feita pelo atendente (#3509): desligar enquanto chama cancela (`cancelled_here`), a linha da conversa recebe
+# o fim pela LinhaDeSaida.
 class Waha::Ligacoes::Atendimento
   # Em `meta`: quem está atendendo enquanto o motor não responde.
   RESERVA = 'atendendo'.freeze
@@ -54,7 +57,7 @@ class Waha::Ligacoes::Atendimento
       elsif @call.in_progress?
         Waha::Ligacoes::Fim.encerrar!(@call, 'completed', end_reason: 'agent_hangup', duration_seconds: duracao)
       else
-        Waha::Ligacoes::Fim.encerrar!(@call, 'no_answer', end_reason: 'agent_hangup')
+        Waha::Ligacoes::Fim.encerrar!(@call, 'no_answer', end_reason: @call.outgoing? ? 'cancelled_here' : 'agent_hangup')
       end
     end
     contar_na_linha
@@ -159,6 +162,7 @@ class Waha::Ligacoes::Atendimento
   end
 
   def contar_na_linha
+    return Waha::Ligacoes::LinhaDeSaida.terminou!(@call) if @call.outgoing? && @call.terminal?
     return unless @call.status == 'completed' && @call.accepted_by_agent_id.present?
 
     Waha::Ligacoes::LinhaDaConversa.atualizar!(@call.inbox, @call.provider_call_id, 'ended',

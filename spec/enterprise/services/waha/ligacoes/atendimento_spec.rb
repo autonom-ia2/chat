@@ -181,6 +181,18 @@ describe Waha::Ligacoes::Atendimento do
     expect(call.reload).to have_attributes(status: 'completed', end_reason: 'agent_hangup', duration_seconds: be_between(119, 125))
   end
 
+  # #3509: cancelar a ligação feita antes de o cliente atender.
+  it 'desligar a ligação feita que ainda chama cancela e a linha diz que foi cancelada' do
+    call.update!(direction: :outgoing, accepted_by_agent: agent)
+    linha = Waha::Ligacoes::LinhaDeSaida.criar!(call, agent)
+
+    atendimento.desligar
+
+    expect(motor).to have_received(:encerrar).with('C1')
+    expect(call.reload).to have_attributes(status: 'no_answer', end_reason: 'cancelled_here')
+    expect(linha.reload.content_attributes['waha_call_summary']).to include('outcome' => 'missed', 'motivo' => 'cancelada')
+  end
+
   it 'senha nova do áudio só para quem atendeu, com a ligação em curso' do
     call.update!(status: 'in_progress', accepted_by_agent: agent, started_at: Time.current)
 

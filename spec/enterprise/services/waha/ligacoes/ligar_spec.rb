@@ -1,0 +1,152 @@
+require 'rails_helper'
+
+# #3509: o atendente liga para o cliente pelo painel.
+describe Waha::Ligacoes::Ligar do
+  let(:channel) do
+    create(:channel_api, webhook_url: 'https://waha.example/webhooks/chatwoot/abc',
+                         additional_attributes: { 'provider' => 'waha', 'session' => 's1', 'c2y_calls' => true })
+  end
+  let(:inbox) { channel.inbox }
+  let(:account) { channel.account }
+  let(:contact) do
+    create(:contact, account: account, name: 'Carlos Pereira', custom_attributes: { 'waha_whatsapp_chat_id' => '5511900000001@c.us' })
+  end
+  let(:conversation) { create(:conversation, account: account, inbox: inbox, contact: contact) }
+  let(:agent) do
+    create(:user, account: account, role: :agent, name: 'Marina Alves', display_name: 'Marina Alves', email: 'marina@example.com')
+  end
+  let(:motor) do
+    instance_double(Waha::Ligacoes::Motor, liga?: true, ligacao_pelo_ref: nil, endereco_do_audio: 'wss://motor/c2y/calls/audio?token=t')
+  end
+
+  around { |example| with_modified_env(C2Y_CALLS_WS_SECRET: 'x' * 40) { example.run } }
+
+  before do
+    account.update!(locale: 'pt_BR')
+    allow(Waha::Ligacoes::Motor).to receive(:new).and_return(motor)
+    allow(motor).to receive(:ligar).and_return({ 'id' => 'M1', 'status' => 'ringing', 'reason' => 'calling', 'ref' => 'r1' })
+    allow(ActionCable.server).to receive(:broadcast)
+  end
+
+  def ligar(ref = 'r1', quem = agent)
+    described_class.new(conversation: conversation, agent: quem, ref: ref, motor: motor).ligar
+  end
+
+  def nao_ligou(motivo)
+    raise_error(described_class::NaoLigou) { |erro| expect(erro.motivo).to eq(motivo) }
+  end
+
+  it 'liga para o chatId da conversa, registra quem ligou, cria a linha e devolve o áudio' do
+    resposta = ligar
+
+    expect(motor).to have_received(:ligar).with(to: '5511900000001@c.us', ref: 'r1')
+    call = Call.last
+    expect(call).to have_attributes(provider: 'waha', direction: 'outgoing', provider_call_id: 'M1', status: 'ringing',
+                                    accepted_by_agent_id: agent.id, conversation_id: conversation.id)
+    expect(call.meta).to include('ref' => 'r1')
+    expect(resposta).to include(audio_url: 'wss://motor/c2y/calls/audio?token=t', call: hash_including(id: call.id, call_id: 'M1'))
+    linha = Waha::Ligacoes::LinhaDaConversa.achar(inbox, 'M1')
+    expect(linha.content).to eq('Ligação feita por Marina Alves')
+    expect(linha.content_attributes['waha_call_summary']).to include('direcao' => 'saida', 'outcome' => 'ringing')
+    expect(conversation.reload.assignee).to eq(agent)
+  end
+
+  it 'toque duplo (mesmo ref): devolve a mesma ligação sem chamar o motor de novo' do
+    ligar
+    expect { ligar }.not_to change(Call, :count)
+
+    expect(motor).to have_received(:ligar).once
+  end
+
+  it 'não troca quem já cuida da conversa' do
+    colega = create(:user, account: account, role: :agent)
+    conversation.update!(assignee: colega)
+
+    ligar
+
+    expect(conversation.reload.assignee).to eq(colega)
+  end
+
+  it 'com outra ligação em curso deste atendente, não liga' do
+    create(:call, account: account, inbox: inbox, conversation: conversation, provider: :waha, provider_call_id: 'C0',
+                  status: 'in_progress', accepted_by_agent: agent)
+
+    expect { ligar('r2') }.to nao_ligou('em_ligacao')
+    expect(motor).not_to have_received(:ligar)
+  end
+
+  it 'limite da caixa esgotado: não liga' do
+    Waha::Ligacoes::Limite.new(inbox).mudar!(1)
+    create(:call, account: account, inbox: inbox, conversation: conversation, provider: :waha, provider_call_id: 'C0',
+                  direction: :outgoing, status: 'completed')
+
+    expect { ligar }.to nao_ligou('limite')
+    expect(motor).not_to have_received(:ligar)
+  end
+
+  it 'sem o motor que liga, sem a chave da caixa ou para um grupo: não liga' do
+    allow(motor).to receive(:liga?).and_return(false)
+    expect { ligar }.to nao_ligou('nao_ligou')
+
+    allow(motor).to receive(:liga?).and_return(true)
+    channel.update!(additional_attributes: channel.additional_attributes.merge('c2y_calls' => false))
+    expect { ligar }.to nao_ligou('nao_ligou')
+
+    channel.update!(additional_attributes: channel.additional_attributes.merge('c2y_calls' => true))
+    contact.update!(custom_attributes: { 'waha_whatsapp_chat_id' => '120363000000000000@g.us' })
+    expect { ligar }.to nao_ligou('nao_ligou')
+    expect(motor).not_to have_received(:ligar)
+  end
+
+  it 'o motor diz que o número não tem WhatsApp ou que a caixa está desconectada: nada é registrado' do
+    allow(motor).to receive(:ligar).and_raise(Waha::Client::Error.new('x', status: 404))
+    expect { ligar }.to nao_ligou('sem_whatsapp')
+
+    allow(motor).to receive(:ligar).and_raise(Waha::Client::Error.new('x', status: 409))
+    expect { ligar }.to nao_ligou('caixa_desconectada')
+
+    expect(Call.count).to eq(0)
+    expect(conversation.messages.where(message_type: :activity).count).to eq(0)
+  end
+
+  it 'erro do motor antes de chamar o cliente: tenta mais uma vez sozinho' do
+    respostas = [:erro, { 'id' => 'M1', 'status' => 'ringing' }]
+    allow(motor).to receive(:ligar) do
+      resposta = respostas.shift
+      raise Waha::Client::Error.new('x', status: 502) if resposta == :erro
+
+      resposta
+    end
+
+    ligar
+
+    expect(motor).to have_received(:ligar).twice
+    expect(Call.last.provider_call_id).to eq('M1')
+  end
+
+  it 'erro do motor duas vezes: não ligou, sem registro' do
+    allow(motor).to receive(:ligar).and_raise(Waha::Client::Error.new('x', status: 502))
+
+    expect { ligar }.to nao_ligou('nao_ligou')
+    expect(motor).to have_received(:ligar).twice
+    expect(Call.count).to eq(0)
+  end
+
+  it 'o POST estourou o tempo: acha a ligação pelo ref antes de tentar de novo' do
+    allow(motor).to receive(:ligar).and_raise(Waha::Client::Timeout.new('x'))
+    allow(motor).to receive(:ligacao_pelo_ref).with('r1').and_return({ 'id' => 'M1', 'status' => 'ringing', 'ref' => 'r1' })
+
+    ligar
+
+    expect(motor).to have_received(:ligar).once
+    expect(Call.last.provider_call_id).to eq('M1')
+  end
+
+  it 'o POST estourou o tempo e a consulta também falhou: tenta uma vez mais e desiste sem erro de servidor' do
+    allow(motor).to receive(:ligar).and_raise(Waha::Client::Timeout.new('x'))
+    allow(motor).to receive(:ligacao_pelo_ref).and_raise(Waha::Client::Timeout.new('x'))
+
+    expect { ligar }.to nao_ligou('nao_ligou')
+    expect(motor).to have_received(:ligar).twice
+  end
+end

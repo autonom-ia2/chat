@@ -142,4 +142,93 @@ describe Waha::Ligacoes::Status do
       expect(call.reload).to have_attributes(status: 'completed', end_reason: 'hangup_local')
     end
   end
+
+  # #3509: a ligação feita pelo atendente. O `Call` e a linha já existem (Waha::Ligacoes::Ligar); o motor manda
+  # `direction: outgoing`.
+  describe 'ligação feita (direction: outgoing)' do
+    let(:call) do
+      create(:call, account: account, inbox: inbox, conversation: conversation, provider: :waha, provider_call_id: 'C1',
+                    direction: :outgoing, status: 'ringing', accepted_by_agent: agent)
+    end
+    let(:linha_de_saida) { Waha::Ligacoes::LinhaDeSaida.criar!(call, agent) }
+
+    def de_saida(status, extra = {})
+      processar(status, { 'direction' => 'outgoing' }.merge(extra))
+    end
+
+    def resumo
+      linha_de_saida.reload.content_attributes['waha_call_summary']
+    end
+
+    before { linha_de_saida }
+
+    it 'a linha nasce chamando, com quem ligou' do
+      expect(linha_de_saida.content).to eq('Ligação feita por Marina Alves')
+      expect(resumo).to include('call_id' => 'C1', 'outcome' => 'ringing', 'direcao' => 'saida', 'agente' => 'Marina Alves')
+    end
+
+    it 'chamando e tocando no cliente não fazem tocar ninguém no painel' do
+      de_saida('ringing', 'reason' => 'calling')
+      de_saida('ringing', 'reason' => 'peer_ringing')
+
+      expect(ActionCable.server).not_to have_received(:broadcast).with(anything, hash_including(event: 'voice_call.incoming'))
+      expect(call.reload.status).to eq('ringing')
+    end
+
+    it 'o cliente atendeu: em curso desde o answeredAt, avisa o navegador e a linha passa a atendida' do
+      de_saida('in_progress', 'answeredAt' => 1_700_000_000)
+
+      expect(call.reload).to have_attributes(status: 'in_progress', started_at: Time.zone.at(1_700_000_000))
+      expect(ActionCable.server).to have_received(:broadcast).with(
+        anything, hash_including(event: 'voice_call.accepted', data: hash_including(id: call.id, accepted_by_agent_id: agent.id))
+      ).at_least(:once)
+      expect(resumo).to include('outcome' => 'accepted', 'direcao' => 'saida')
+    end
+
+    it 'atendeu e encerrou: a linha guarda a duração' do
+      de_saida('in_progress', 'answeredAt' => 2.minutes.ago.to_i)
+      de_saida('completed', 'reason' => 'hangup_remote', 'durationSeconds' => 192)
+
+      expect(call.reload).to have_attributes(status: 'completed', end_reason: 'hangup_remote', duration_seconds: 192)
+      expect(resumo).to include('outcome' => 'accepted', 'ended' => true, 'duracao' => 192)
+      expect(linha_de_saida.reload.content).to eq('Ligação feita por Marina Alves')
+    end
+
+    it 'atendeu e caiu: a linha marca que caiu' do
+      de_saida('in_progress')
+      de_saida('failed', 'reason' => 'agent_disconnected')
+
+      expect(resumo).to include('ended' => true, 'caiu' => true)
+    end
+
+    {
+      %w[no_answer busy] => %w[missed ocupado],
+      %w[rejected rejected_remote] => %w[rejected recusada],
+      %w[no_answer ringing_timeout] => %w[missed nao_atendeu],
+      %w[no_answer unreachable] => %w[missed nao_chegou],
+      %w[no_answer cancelled_here] => %w[missed cancelada]
+    }.each do |(status, motivo), (outcome, na_linha)|
+      it "não falou (#{status}/#{motivo}): encerra e a linha diz por quê" do
+        de_saida(status, 'reason' => motivo)
+
+        expect(call.reload).to have_attributes(status: status, end_reason: motivo)
+        expect(resumo).to include('outcome' => outcome, 'motivo' => na_linha, 'direcao' => 'saida')
+        expect(ActionCable.server).to have_received(:broadcast).with(
+          anything, hash_including(event: 'voice_call.ended', data: hash_including(end_reason: motivo))
+        ).at_least(:once)
+      end
+    end
+
+    it 'a linha da ligação feita sem resposta nunca reabre a conversa' do
+      de_saida('no_answer', 'reason' => 'ringing_timeout')
+
+      expect(Waha::RichNative::CallReopen.reopens?(linha_de_saida.reload)).to be(false)
+    end
+
+    it 'o aviso que chega antes do registro espera, sem criar nada' do
+      evento_cedo = evento('in_progress', 'id' => 'C9', 'direction' => 'outgoing')
+
+      expect { expect(described_class.new(inbox: inbox, evento: evento_cedo).perform).to eq(:espera) }.not_to change(Call, :count)
+    end
+  end
 end

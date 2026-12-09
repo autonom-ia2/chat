@@ -7,7 +7,10 @@
 # - completed, no_answer, rejected, failed: encerra o `Call` (o `reason` do motor vira o `end_reason`), avisa os
 #   navegadores e acrescenta na linha quem atendeu e quanto durou. Fim que chega antes do toque deixa uma marca, para
 #   o toque atrasado não fazer tocar uma ligação que já acabou.
-# - in_progress: nada; quem marca é o atendimento pelo painel (Atendimento#atender), antes do motor avisar.
+# - in_progress: nada na recebida; quem marca é o atendimento pelo painel (Atendimento#atender), antes do motor avisar.
+# Ligação feita pelo atendente (#3509, `direction: outgoing`): o `Call` e a linha já existem (Waha::Ligacoes::Ligar).
+# Nunca toca ninguém; in_progress marca que o cliente atendeu (o tempo conta daí); o fim põe o motivo na linha
+# (Waha::Ligacoes::LinhaDeSaida). O fim que chega antes do registro espera, como o toque sem linha.
 # Ligação de vídeo ou de grupo não é atendida pelo motor e não chega aqui com toque.
 class Waha::Ligacoes::Status
   TERMINAIS = Call::TERMINAL_STATUSES
@@ -23,6 +26,8 @@ class Waha::Ligacoes::Status
   def perform
     return if @evento['isVideo'] == true || @evento['isGroup'] == true || call_id.blank?
     return unless @inbox.account.feature_enabled?(Waha::Ligacoes::Chave::FLAG)
+
+    return de_saida if @evento['direction'] == 'outgoing'
 
     case @evento['status']
     when 'ringing' then tocou
@@ -99,7 +104,20 @@ class Waha::Ligacoes::Status
                                              accepted_by_agent_name: call.accepted_by_agent&.available_name)
   end
 
+  def de_saida
+    call = registro
+    # O motor respondeu ao POST e já avisou, antes de o painel gravar o registro: espera um pouco.
+    return :espera if call.nil?
+
+    case @evento['status']
+    when 'in_progress' then Waha::Ligacoes::Saida.atendeu!(call, @evento)
+    when *TERMINAIS then terminou
+    end
+  end
+
   def acrescentar_na_linha(call)
+    return Waha::Ligacoes::LinhaDeSaida.terminou!(call) if call.outgoing?
+
     if call.accepted_by_agent_id.present?
       Waha::Ligacoes::LinhaDaConversa.atualizar!(@inbox, call_id, 'ended',
                                                  'agente' => call.accepted_by_agent&.available_name,
