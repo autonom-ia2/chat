@@ -6,6 +6,7 @@ RSpec.describe Autonomia::Agents::Voz::Ferramentas do
   let(:inbox) do
     create(:channel_api, account: account, additional_attributes: { 'provider' => 'waha', 'session' => 's1', 'c2y_calls' => true }).inbox
   end
+  # Como nasce: suja (display_id gravado pelo gatilho do banco). O código trava o registro relido e aguenta.
   let(:conversation) { create(:conversation, inbox: inbox, account: account) }
   let(:agent) { criar_principal(account) }
   let(:ferramentas) { described_class.new(agent: agent, conversation: conversation) }
@@ -19,6 +20,7 @@ RSpec.describe Autonomia::Agents::Voz::Ferramentas do
   end
 
   it 'chamar alguém avisa a equipe pela Atribuição' do
+    account.enable_features!(Autonomia::Agents::AgenteSoInforma::FLAG)
     allow(Autonomia::Agents::AgenteSoInforma).to receive(:fala_comecou!)
     allow(Autonomia::Agents::AgenteSoInforma).to receive(:fala_terminou!)
 
@@ -44,6 +46,34 @@ RSpec.describe Autonomia::Agents::Voz::Ferramentas do
     expect(Autonomia::Agents::AgenteSoInforma).not_to have_received(:fala_comecou!)
     expect(conversation).to have_received(:bot_handoff!)
     expect(Autonomia::Agents::NotaDoEncaminhamento).to have_received(:postar).with(conversation)
+  end
+
+  it 'o banco falha ao passar a conversa: os administradores recebem o pedido e o erro aparece' do
+    account.disable_features!('agente_so_informa')
+    admin = create(:user, account: account, role: :administrator)
+    Autonomia::Agents::AgentInbox.create!(agent: agent, inbox: inbox, account: account, agent_bot: create(:agent_bot, account: account))
+    allow(conversation).to receive(:with_lock).and_raise(ActiveRecord::LockWaitTimeout)
+    tracker = instance_double(ChatwootExceptionTracker, capture_exception: nil)
+    allow(ChatwootExceptionTracker).to receive(:new).and_return(tracker)
+
+    expect do
+      ferramentas.executar('chamar_alguem_da_equipe', '{"motivo":"quer falar com o gerente"}', call_id: 'c1')
+    end.to change { Notification.where(user: admin, notification_type: 'conversation_handoff_request', primary_actor: conversation).count }.by(1)
+    expect(tracker).to have_received(:capture_exception)
+  end
+
+  it 'ninguém pôde ser avisado (contato bloqueado e banco falhando): a agente não diz que avisou' do
+    account.disable_features!('agente_so_informa')
+    create(:user, account: account, role: :administrator)
+    Autonomia::Agents::AgentInbox.create!(agent: agent, inbox: inbox, account: account, agent_bot: create(:agent_bot, account: account))
+    conversation.contact.update!(blocked: true)
+    allow(conversation).to receive(:with_lock).and_raise(ActiveRecord::LockWaitTimeout)
+    allow(ChatwootExceptionTracker).to receive(:new).and_return(instance_double(ChatwootExceptionTracker, capture_exception: nil))
+
+    saida, = ferramentas.executar('chamar_alguem_da_equipe', '{"motivo":"quer falar com o gerente"}', call_id: 'c1')
+
+    expect(JSON.parse(saida)).to include('ok' => false)
+    expect(Notification.where(notification_type: 'conversation_handoff_request').count).to eq(0)
   end
 
   it 'consultar a base sem pergunta não busca nada' do

@@ -9,7 +9,7 @@ describe Waha::Ligacoes::Ia::Ponte do
   before { ponte.instance_variable_set(:@ligacao, ligacao) }
 
   it 'o áudio do motor não abriu: fecha como não atendida e avisa a equipe' do
-    allow(ponte).to receive(:abrir_motor).and_raise(Waha::Ligacoes::Ia::Conexao::Fechada)
+    allow(ponte).to receive(:abrir_motor).and_raise(Waha::Ligacoes::Ia::Conexao::Fechada.new('o motor fechou'))
 
     expect { ponte.send(:abrir_motor_ou_marcar) }.to raise_error(Waha::Ligacoes::Ia::Conexao::Fechada)
     ponte.send(:desligar_conforme_o_fim)
