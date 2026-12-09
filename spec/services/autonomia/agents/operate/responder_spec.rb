@@ -97,7 +97,9 @@ RSpec.describe Autonomia::Agents::Operate::Responder do
       responder.send(:answer)
 
       expect(Autonomia::Agents::RetrievalQuery).to have_received(:reescrever) do |conversa:, **|
-        expect(conversa.last).to eq(role: 'user', content: 'Estou conferindo uma nova solicitacao.')
+        # A mensagem da equipe vai com a moldura (MolduraDaEquipe), como no histórico do modelo.
+        expect(conversa.last[:role]).to eq('user')
+        expect(conversa.last[:content]).to include('da equipe, escreveu ao cliente').and end_with('Estou conferindo uma nova solicitacao.')
       end
       expect(original_history[-2][:role]).to eq('user')
     end
