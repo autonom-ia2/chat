@@ -310,9 +310,11 @@ correm).
    `up` já sobe os dois. `bin/demo status <slug>` mostra `VARIAVEIS=sim`. O log do Sidekiq fica em
    `sidekiq.log`, na pasta da demo.
 3. O Sidekiq roda num grupo de processos próprio, como Rails e Vite, e o `down` derruba esse grupo junto. Ele não
-   escuta porta: o `up` confere que o grupo continua vivo 10 s depois de subir. Ele roda também os crons do
-   `config/schedule.yml`; o ambiente da demo não tem chave de serviço externo (só as do motor local), então os que
-   dependem de uma falham no `sidekiq.log`, sem sair para fora.
+   escuta porta: o `up` confere que o grupo continua vivo 10 s depois de subir, e o `vivas` o conta como demo viva.
+   Ele ouve só as filas `critical`, `high` e `default`: o `call.status`, a passagem, a gravação, o envio ao motor e
+   os avisos do ActionCable. Nenhum cron do `config/schedule.yml` roda (todos caem em outras filas), e o que fala com
+   serviço de fora (câmbio, IMAP, webhooks, o resumo pago da IA) e a música própria (fila `low`) ficam parados.
+   Trocar as variáveis ou levar código com `sync` derruba o Sidekiq de antes, com o painel ligado ou não.
 4. O motor precisa alcançar o painel (webhook `call.status` em `/webhooks/waha_status`). O Rails da demo escuta só
    em `127.0.0.1`: antes da prova, confira de dentro do container do motor que
    `http://host.docker.internal:<porta do Rails>/app/login` responde.

@@ -148,11 +148,13 @@ if [ -f "$DEMO_VARIAVEIS" ]; then
   while IFS= read -r linha || [ -n "$linha" ]; do
     case "$linha" in "" | "#"*) continue ;; esac
     nome=${linha%%=*}
-    case " $DEMO_PERMITIDAS " in *" $nome "*) ;; *) echo "variável fora da lista: $nome" >&2; exit 1 ;; esac
+    ok=false
+    for permitida in $DEMO_PERMITIDAS; do [ "$nome" != "$permitida" ] || ok=true; done
+    $ok || { echo "arquivo de variáveis com nome fora da lista; rode bin/demo variaveis de novo" >&2; exit 1; }
     export "$nome=${linha#*=}"
   done < "$DEMO_VARIAVEIS"
 fi
-unset DEMO_VARIAVEIS DEMO_PERMITIDAS linha nome
+unset DEMO_VARIAVEIS DEMO_PERMITIDAS linha nome ok permitida
 exec /usr/bin/env "$@"'
 # shellcheck disable=SC2153
 demo_env() {
@@ -422,10 +424,13 @@ _rails() { carregar_estado; cd "$SNAP"; COM_VARIAVEIS=$VARIAVEIS demo_env ruby b
 _vite() { carregar_estado; cd "$SNAP"; demo_env ruby bin/vite dev; }
 # Sem `bundle exec sidekiq` pelo mesmo motivo do Rails e do Vite: o lançador da gem pode não estar no bin/ do Ruby
 # compartilhado. O Bundler acha o executável dentro da gem.
+# Só as filas critical, high e default (avisos do ActionCable, call.status, passagem, gravação, envio ao motor). Os
+# crons do config/schedule.yml caem todos em outras filas (scheduled_jobs, low, housekeeping...), então nenhum roda, e
+# os jobs que falam com serviço de fora (câmbio, IMAP, webhooks, resumo pago da IA) ficam parados na fila.
 _sidekiq() {
   carregar_estado
   cd "$SNAP"
-  COM_VARIAVEIS=$VARIAVEIS demo_env ruby -rbundler/setup -e 'load Gem.bin_path("sidekiq", "sidekiq")' -- -C config/sidekiq.yml
+  COM_VARIAVEIS=$VARIAVEIS demo_env ruby -rbundler/setup -e 'load Gem.bin_path("sidekiq", "sidekiq")' -- -C config/sidekiq.yml -q critical -q high -q default
 }
 
 # Sobe o servidor num grupo de processos novo (setpgrp + exec): o PID lançado é o PGID, e o descer derruba o
@@ -669,6 +674,13 @@ prints() {
 }
 
 # --- variaveis: grava o arquivo de variáveis que chega pela entrada (bin/demo variaveis) ---
+# Igualdade exata com um nome da lista (nunca pedaço de texto: "WAHA_API_URL WAHA_API_KEY" não é nome).
+permitido() {
+  local p
+  for p in $PERMITIDAS; do [ "$1" != "$p" ] || return 0; done
+  return 1
+}
+
 # Confere cada linha antes de gravar: NOME=valor, nome de PERMITIDAS, sem repetir, valor não vazio, sem aspas e
 # sem \r. Linha vazia e comentário (#) passam. As mensagens dizem a linha e o nome, nunca o valor.
 conferir_variaveis() {
@@ -680,10 +692,7 @@ conferir_variaveis() {
     case "$linha" in *=*) ;; *) echo "linha $n sem '=' (formato: NOME=valor)" >&2; return 1 ;; esac
     nome=${linha%%=*}
     valor=${linha#*=}
-    case " $PERMITIDAS " in
-      *" $nome "*) ;;
-      *) echo "linha $n: '$nome' não está na lista ($PERMITIDAS)" >&2; return 1 ;;
-    esac
+    permitido "$nome" || { echo "linha $n: nome fora da lista ($PERMITIDAS)" >&2; return 1; }
     case "$VISTOS" in *" $nome "*) echo "linha $n: $nome repetida" >&2; return 1 ;; esac
     [ -n "$valor" ] || { echo "linha $n: $nome sem valor" >&2; return 1; }
     case "$valor" in
@@ -707,6 +716,8 @@ gravar_variaveis() {
   fi
   /bin/mv "$novo" "$VARIAVEIS" || falha "não troquei o arquivo de variáveis"
   echo "variáveis gravadas na demo:${VISTOS% }"
+  # O Sidekiq que estava de pé leu as variáveis antigas: sai agora, com ou sem o Rails no ar.
+  parar_servico sidekiq || falha "o Sidekiq com as variáveis antigas não parou"
   if escuta "$RAILS_PORT"; then
     echo "reiniciando o painel para ler as variáveis e subir o Sidekiq..."
     reiniciar_rails
@@ -811,6 +822,7 @@ case "$cmd" in
   apagar) apagar ;;
   estado) mostrar_estado ;;
   variaveis) gravar_variaveis ;;
+  parar-sidekiq) carregar_estado; parar_servico sidekiq || falha "o Sidekiq não parou" ;;
   existe) [ -f "$L/demo.env" ] && echo sim || echo nao ;;
   _rails) _rails ;;
   _vite) _vite ;;

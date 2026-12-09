@@ -576,6 +576,8 @@ cmd_sync() {
   # pnpm install e db:migrate acima são tarefas que terminam e deixam a demo pronta para o próximo up; servidor, não.
   if { $vite || $migrar || $reiniciar; } && ! painel_ligado; then
     echo "a demo está desligada no $HOST: arquivos levados, nenhum servidor religado. Para ligar: bin/demo up $slug"
+    # Um Sidekiq que tenha ficado de pé rodaria o código velho: sai e volta no próximo up.
+    if $reiniciar || $migrar; then no_m2 parar-sidekiq "$slug"; fi
     return 0
   fi
   if $vite; then
