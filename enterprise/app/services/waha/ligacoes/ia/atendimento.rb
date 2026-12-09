@@ -65,15 +65,18 @@ class Waha::Ligacoes::Ia::Atendimento
   end
 
   # O atender falhou ou ficou sem resposta (Timeout), mas o motor pode ter atendido: como no atendimento pela equipe
-  # (Waha::Ligacoes::Atendimento#conferir_no_motor!), pergunta a ele antes de soltar a reserva. Em curso, a agente segue
-  # e fala: o cliente nunca fica numa ligação muda. Ainda tocando, acabou ou sem resposta, a reserva volta para a equipe
-  # (a ligação que acabou fecha pelo evento do conector, como sempre).
+  # (Waha::Ligacoes::Atendimento#conferir_no_motor!), pergunta a ele antes de soltar a reserva. A ligação muda vinha
+  # daqui: o motor atendia, a resposta chegava depois do prazo, a agente desistia, e ninguém mandava áudio. Agora:
+  # - em curso: a agente segue e fala;
+  # - sem resposta também: a agente segue (se o motor não tinha atendido, o áudio não abre e a ponte desliga a ligação;
+  #   ligação desligada o cliente percebe e chama de novo, ligação muda não);
+  # - ainda tocando ou acabou: a reserva volta para a equipe (a que acabou fecha pelo evento do conector).
   def aceitar_no_motor
     @motor.aceitar(@call.provider_call_id)
     true
   rescue Waha::Client::Error => e
     Rails.logger.warn("[voz] motor recusou atender #{e.class}")
-    return true if em_curso_no_motor?
+    return true unless em_curso_no_motor? == false
 
     liberar
     false
@@ -89,7 +92,9 @@ class Waha::Ligacoes::Ia::Atendimento
 
   def confirmar
     confirmou = @call.with_lock do
-      next false if @call.terminal?
+      # Conferir o motor pode passar da reserva: se alguém da equipe reservou ou atendeu nesse meio-tempo, a ligação é dela.
+      reserva = @call.meta.to_h[RESERVA]
+      next false unless @call.status == 'ringing' && (reserva.nil? || reserva[MARCA] == @agent.id)
 
       @call.update!(status: EM_CURSO, started_at: Time.current, meta: (@call.meta || {}).except(RESERVA).merge(MARCA => @agent.id))
       marcar_conversa

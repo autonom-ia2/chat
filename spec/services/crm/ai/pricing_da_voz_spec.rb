@@ -24,6 +24,12 @@ RSpec.describe Crm::Ai::PricingDaVoz do
     expect(described_class.cost(model: 'gpt-realtime-2.1', usage: sem_detalhe)).to be_within(1e-9).of(0.04052)
   end
 
+  it 'without the split, the cache beyond the text tokens goes to audio, never more cache than input of a type' do
+    pouco_texto = { 'input_token_details' => { 'text_tokens' => 100, 'audio_tokens' => 900, 'cached_tokens' => 500 } }
+    # texto: 0*4 + 100*0.4 = 40; áudio: 500*32 + 400*0.4 = 16160
+    expect(described_class.cost(model: 'gpt-realtime-2.1', usage: pouco_texto)).to be_within(1e-9).of(0.0162)
+  end
+
   it 'prices the live transcription by the minute' do
     expect(described_class.cost(model: 'gpt-realtime-whisper', usage: { type: 'duration', seconds: 90 })).to be_within(1e-9).of(0.0255)
   end
