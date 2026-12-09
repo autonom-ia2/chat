@@ -10,7 +10,8 @@ import MultipleIntegrationHooks from './MultipleIntegrationHooks.vue';
 import SettingsLayout from '../SettingsLayout.vue';
 import BaseSettingsHeader from '../components/BaseSettingsHeader.vue';
 import NextButton from 'dashboard/components-next/button/Button.vue';
-import { CRM_AI_INTEGRATION_ID, isHookActive } from 'dashboard/helper/crmAiKey';
+import { CRM_AI_INTEGRATION_ID } from 'dashboard/helper/crmAiKey';
+import { voltarDaChave } from './voltarDaChave';
 
 export default {
   components: {
@@ -52,8 +53,7 @@ export default {
       showDeleteConfirmationPopup: false,
       selectedHook: {},
       alertMessage: '',
-      // #3530: a página só volta sozinha depois de ver a conta sem a chave dela e, em seguida, com ela.
-      viuSemChaveDaConta: false,
+      // #3530: a leitura das integrações já terminou (com ou sem dado).
       carregou: false,
     };
   },
@@ -73,15 +73,6 @@ export default {
         this.showIntegrationHooks
       );
     },
-    // #3530: a chave da própria conta (o hook), não a da instalação: é a que a agente de voz usa. null enquanto carrega.
-    chaveDaConta() {
-      if (
-        this.integrationId !== CRM_AI_INTEGRATION_ID ||
-        !this.showIntegrationHooks
-      )
-        return null;
-      return (this.integration.hooks || []).some(isHookActive);
-    },
     // A leitura das integrações falhou (a store engole o erro): a tela diz e oferece tentar de novo, em vez de ficar vazia.
     naoCarregou() {
       return (
@@ -89,12 +80,6 @@ export default {
         !this.uiFlags.isFetching &&
         isEmptyObject(this.integration)
       );
-    },
-    caminhoDeVolta() {
-      const { voltar } = this.$route.query;
-      return typeof voltar === 'string' && voltar.startsWith('/app/accounts/')
-        ? voltar
-        : '';
     },
     deleteTitle() {
       return this.isHookTypeInbox
@@ -115,17 +100,6 @@ export default {
       return this.$t('INTEGRATION_APPS.DELETE.CANCEL_BUTTON_TEXT');
     },
   },
-  watch: {
-    // #3530 — quem veio de outra tela para pôr a chave (ex.: a linha "Ligações" do agente, com `?voltar=`) volta
-    // sozinho para ela assim que a chave entra. Só caminho do próprio painel.
-    // Olha a chave da conta, não o passo a passo: a recarga da lista esconde o passo a passo por um instante, e a chave
-    // da instalação deixa a integração "ligada" sem a chave que a voz usa.
-    chaveDaConta(tem) {
-      if (tem === false) this.viuSemChaveDaConta = true;
-      if (tem === true && this.viuSemChaveDaConta && this.caminhoDeVolta)
-        this.$router.push(this.caminhoDeVolta);
-    },
-  },
   mounted() {
     this.carregar();
   },
@@ -134,9 +108,14 @@ export default {
       await this.$store.dispatch('integrations/get');
       this.carregou = true;
     },
+    // A volta da página da chave depois de salvar fica com ChaveDaIaDaConta (voltarDaChave); aqui, só o "Voltar" do
+    // aviso de erro, para o mesmo lugar.
     voltar() {
-      if (this.caminhoDeVolta) this.$router.push(this.caminhoDeVolta);
-      else this.$router.push({ name: 'settings_applications' });
+      const destino = voltarDaChave(
+        this.$route.query.voltar,
+        this.$route.params.accountId
+      );
+      this.$router.push(destino?.rota || { name: 'settings_applications' });
     },
     openAddHookModal() {
       if (this.isCrmAiKey) {
