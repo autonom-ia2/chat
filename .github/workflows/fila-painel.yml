@@ -9,9 +9,11 @@ name: Fila - painel
 #   - deploy disparado à mão (workflow_dispatch) gera alerta no painel.
 #
 # Eventos de PR chegam por `pull_request`, não `pull_request_target`: desde 02/12/2026 o GitHub bloqueia
-# `pull_request_target` por padrão em repositório público (#3577). Não faz checkout, não roda código do PR e não usa
-# secret: só lê metadados e escreve rótulos e comentários com o GITHUB_TOKEN, que em PR de branch deste repositório
-# tem a escrita pedida em `permissions` (PR de fork recebe token só de leitura e fica sem as travas).
+# `pull_request_target` por padrão em repositório público (#3577). Não faz checkout nem roda código da aplicação e não
+# usa secret: só lê metadados e escreve rótulos e comentários com o GITHUB_TOKEN, que em PR de branch deste repositório
+# tem a escrita pedida em `permissions`. Com `pull_request`, vale a versão deste arquivo que está no PR: PR que mexer
+# aqui precisa de revisão. Sem as travas ficam: PR de fork (token só de leitura), PR com conflito e push com `[skip ci]`
+# (o GitHub não dispara o evento; o próximo push sem conflito tira o `fila:pedido`).
 # Liberar = enfileirar: nenhum rótulo muda nessa hora, porque cada rótulo novo refaz os checks obrigatórios do Guia e
 # da Central e segura o PR fora da fila (lote de 10/10). O repositório é público: título de PR entra no painel sem
 # markdown ativo, menção nem link.
