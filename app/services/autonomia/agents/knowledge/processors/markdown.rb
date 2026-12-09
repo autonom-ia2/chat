@@ -2,7 +2,8 @@
 # rag_corte_formatos, os blocos saem da árvore do próprio Markdown (commonmarker), não do texto:
 # - título (`#`) com o nível;
 # - parágrafo com o texto como escrito: o `_` de `primeira_consulta` e do e-mail fica, a ênfase sai, o link fica com o
-#   endereço ("Agende aqui (https://…)");
+#   endereço ("Agende aqui (https://…)"), até MAXIMO_DO_ENDERECO: o endereço maior fica fora, como no texto de antes (o
+#   mesmo endereço repetido em milhares de links multiplicaria o texto);
 # - lista com um item por entrada, a lista dentro da lista na sequência; o parágrafo que abre a lista entra como primeiro
 #   item (Blocos#acrescentar_lista);
 # - tabela com o cabeçalho de cada coluna; dentro de um item de lista, uma fileira por linha, as células separadas;
@@ -19,6 +20,7 @@ class Autonomia::Agents::Knowledge::Processors::Markdown < Autonomia::Agents::Kn
   # Largura 0: o texto puro sai sem quebra de linha imposta.
   SEM_QUEBRA = 0
   RECIPIENTES = %i[blockquote list item].freeze
+  MAXIMO_DO_ENDERECO = 300
   # O que vira sempre o mesmo texto: a quebra suave é espaço, a forçada é quebra, o HTML no meio da linha sai.
   INLINE_FIXO = { softbreak: ' ', linebreak: "\n", html_inline: '' }.freeze
 
@@ -27,8 +29,9 @@ class Autonomia::Agents::Knowledge::Processors::Markdown < Autonomia::Agents::Kn
   # O Text decodifica os bytes e chama este método só no material md: os blocos saem do mesmo texto decodificado (o que o
   # Text fizer com a codificação vale aqui também), e o texto devolvido segue o de antes.
   def strip_markdown(texto)
-    entregar_blocos { blocos_do_markdown(texto) }
-    super
+    lido = super
+    entregar_blocos(referencia: lido) { blocos_do_markdown(texto) }
+    lido
   end
 
   def blocos_do_markdown(texto)
@@ -114,13 +117,15 @@ class Autonomia::Agents::Knowledge::Processors::Markdown < Autonomia::Agents::Kn
     end.join
   end
 
-  # O endereço fica junto do texto do link, salvo quando é o próprio texto (o endereço solto, o e-mail).
+  # O endereço fica junto do texto do link, salvo quando é o próprio texto (o endereço solto, o e-mail) ou passa de
+  # MAXIMO_DO_ENDERECO; o link sem texto fica com o endereço. Cada link gasta o orçamento dos blocos.
   def texto_do_link(link, profundidade)
     rotulo = inline(link, profundidade)
     endereco = link.url.to_s
-    return rotulo if endereco.empty? || [rotulo, "#{MAILTO}#{rotulo}"].include?(endereco)
+    return gastar!(rotulo.strip.empty? ? endereco : rotulo) if endereco.length > MAXIMO_DO_ENDERECO
+    return gastar!(rotulo) if endereco.empty? || [rotulo, "#{MAILTO}#{rotulo}"].include?(endereco)
 
-    rotulo.strip.empty? ? endereco : "#{rotulo} (#{endereco})"
+    gastar!(rotulo.strip.empty? ? endereco : "#{rotulo} (#{endereco})")
   end
 
   # O texto do nó pelo renderizador do commonmarker (em C, sem recursão em Ruby), para o que passa da profundidade, numa

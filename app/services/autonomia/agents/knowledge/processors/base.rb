@@ -27,11 +27,39 @@ module Autonomia
           # (system_key), com a flag do formato na conta (rag_corte_formatos; o PDF passa a rag_corte_por_estrutura). O
           # anexo da conversa e o Guia (sem agente) e a flag desligada ficam com o texto de antes, sem blocos. O bloco vem
           # do próprio formato, e o texto devolvido não muda.
-          def entregar_blocos(flag: FLAG_DOS_FORMATOS)
+          # #3536 — com `referencia` (o texto devolvido), os blocos gastam um orçamento enquanto montam (#gastar!), o mesmo
+          # do corte por seção para esse texto (CortePorSecao.orcamento_para): o arquivo que chega de fora não multiplica o
+          # texto (a chave repetida em cada campo, o endereço repetido em cada link, o título da coluna em cada fileira)
+          # antes de o corte conferir. Passou, nenhum bloco: o material vai ao Chunker pelo texto, como sem a flag, e o log
+          # diz quanto. Quem lê o texto aos poucos (o PPTX, slide a slide) soma o que leu com #lido_para_o_orcamento.
+          def entregar_blocos(flag: FLAG_DOS_FORMATOS, referencia: nil)
             return unless estrutura_ligada?(flag)
 
+            @orcamento_dos_blocos = { gasto: 0, lido: referencia.length } if referencia
             blocos = yield
             @source.blocos = blocos if blocos.present?
+          rescue Autonomia::Agents::Knowledge::CortePorSecao::AcimaDoOrcamento => e
+            medida = { source_id: @source.id, formato: @source.source_type, motivo: e.message }
+            Rails.logger.warn("[autonomia] blocos_acima_do_orcamento #{medida.to_json}")
+            nil
+          ensure
+            @orcamento_dos_blocos = nil
+          end
+
+          # Devolve o próprio texto, para quem monta o bloco gastar e usar na mesma linha. Sem orçamento, não conta.
+          def gastar!(texto)
+            orcamento = @orcamento_dos_blocos
+            return texto if orcamento.nil?
+
+            orcamento[:gasto] += texto.length
+            limite = Autonomia::Agents::Knowledge::CortePorSecao.orcamento_para(orcamento[:lido])
+            return texto if orcamento[:gasto] <= limite
+
+            raise Autonomia::Agents::Knowledge::CortePorSecao::AcimaDoOrcamento, "#{orcamento[:gasto]} caracteres, orçamento de #{limite}"
+          end
+
+          def lido_para_o_orcamento(texto)
+            @orcamento_dos_blocos[:lido] += texto.to_s.length if @orcamento_dos_blocos
           end
 
           def estrutura_ligada?(flag = FLAG_DOS_FORMATOS)

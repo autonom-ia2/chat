@@ -90,6 +90,16 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Pptx do
       end
     end
 
+    context 'with a cell merged down over the next row' do
+      let(:vazia) { '<a:tc><a:txBody><a:p><a:r><a:t></a:t></a:r></a:p></a:txBody></a:tc>' }
+      let(:mesclada) { '<a:tc vMerge="1"><a:txBody><a:p/></a:txBody></a:tc>' }
+      let(:arquivos) { { 'ppt/slides/slide1.xml' => slide(tabela(%w[Plano Rede], %w[Ouro Nacional], ['', 'Regional']).sub(vazia, mesclada)) } }
+
+      it 'repeats the merged value on every row it covers' do
+        expect(blocos.find { |bloco| bloco[:tipo] == :tabela }[:itens]).to eq(['Plano: Ouro | Rede: Nacional', 'Plano: Ouro | Rede: Regional'])
+      end
+    end
+
     context 'with a table not marked as having a header row' do
       let(:arquivos) { { 'ppt/slides/slide1.xml' => slide(tabela(['Franquia', 'R$ 500'], ['Vidros', 'R$ 200'], cabecalho: false)) } }
 

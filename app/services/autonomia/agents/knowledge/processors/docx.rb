@@ -20,8 +20,9 @@ module Autonomia
               xml, estilos = read_document_xml
               doc = Nokogiri::XML(xml)
               # #1431 (PR 2a) — com a flag, os blocos pela estrutura do Word (DocxBlocos); o texto é o de antes.
-              entregar_blocos { blocos_do_docx(doc, estilos) }
-              blocks_text(doc)
+              texto = blocks_text(doc)
+              entregar_blocos(referencia: texto) { blocos_do_docx(doc, estilos) }
+              texto
             rescue Zip::Error => e
               raise ExtractionError, "docx_parse_failed: #{e.message}"
             end

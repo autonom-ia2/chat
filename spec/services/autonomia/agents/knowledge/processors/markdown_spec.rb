@@ -9,7 +9,7 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Markdown do
   let(:markdown) { '' }
   let(:file) { double('attachment', attached?: true, download: markdown.dup.force_encoding('ASCII-8BIT')) } # rubocop:disable RSpec/VerifiedDoubles
   let(:fonte) do
-    Struct.new(:reference, :source_type, :file, :account, :agent, :blocos, keyword_init: true)
+    Struct.new(:id, :reference, :source_type, :file, :account, :agent, :blocos, keyword_init: true)
           .new(reference: 'clinica.md', source_type: 'md', file: file, account: account, agent: agente)
   end
 
@@ -71,6 +71,46 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Markdown do
       it 'puts the header of each column on every row, and leaves the empty cell out' do
         expect(blocos).to eq([{ tipo: :tabela, texto: "Plano: Ouro | Preco: R$ 90\nPlano: Prata",
                                 itens: ['Plano: Ouro | Preco: R$ 90', 'Plano: Prata'] }])
+      end
+    end
+
+    # #3536 — o endereço de um link de referência se repetiria em cada link que aponta para ele.
+    context 'with many links to one address longer than the limit' do
+      let(:markdown) { "#{'[x][r] ' * 200}\n\n[r]: https://e.com/#{'u' * 400}\n" }
+
+      it 'keeps the text of each link without repeating the address' do
+        expect(blocos.sole[:texto]).to eq((['x'] * 200).join(' '))
+      end
+    end
+
+    context 'with column titles that multiply the text beyond the budget' do
+      let(:markdown) { "| Mensalidade do plano |\n|---|\n#{(1..50).map { |n| "| #{n} |" }.join("\n")}\n" }
+
+      before do
+        stub_const('Autonomia::Agents::Knowledge::CortePorSecao::AMPLIACAO_MAXIMA', 2)
+        stub_const('Autonomia::Agents::Knowledge::CortePorSecao::PISO_DO_ORCAMENTO', 0)
+        allow(Rails.logger).to receive(:warn)
+      end
+
+      it 'gives no blocks and logs the sizes', :aggregate_failures do
+        expect(blocos).to be_nil
+        expect(Rails.logger).to have_received(:warn).with(a_string_including('blocos_acima_do_orcamento'))
+      end
+    end
+
+    context 'with a table of only a header' do
+      let(:markdown) { "Texto antes.\n\n| Telefone |\n|---|\n" }
+
+      it 'keeps the titles as a paragraph' do
+        expect(blocos).to eq([{ tipo: :paragrafo, texto: 'Texto antes.' }, { tipo: :paragrafo, texto: 'Telefone' }])
+      end
+    end
+
+    context 'with a column empty on every row' do
+      let(:markdown) { "| Plano | Exclusao |\n|---|---|\n| Ouro | |\n| Prata | |\n" }
+
+      it 'keeps its title once, on the first line' do
+        expect(blocos).to eq([{ tipo: :tabela, texto: "Exclusao\nPlano: Ouro\nPlano: Prata", itens: ['Exclusao', 'Plano: Ouro', 'Plano: Prata'] }])
       end
     end
 

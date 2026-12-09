@@ -5,6 +5,9 @@
 # - cada objeto de uma lista vira um item com todos os campos juntos ("nome: Previna | carencia_dias: 30"), para o nome e
 #   o preço não se separarem; o objeto dentro do item fica no mesmo item, com a chave antes ("precos › mensal: 90");
 # - valor vazio (nulo, texto vazio, lista vazia) fica fora; a chave aparece como foi escrita.
+# #3536 — o caminho de chaves que se repete em cada campo do item ("precos › mensal") vai até o teto do título da coluna
+# (Blocos::MAXIMO_DO_TITULO_DA_COLUNA); passou, ele entra uma vez no item, sozinho, e os campos de dentro vêm sem ele. Cada
+# campo gasta o orçamento dos blocos enquanto monta.
 module Autonomia::Agents::Knowledge::Processors::JsonBlocos
   include Autonomia::Agents::Knowledge::Processors::Blocos
 
@@ -49,15 +52,23 @@ module Autonomia::Agents::Knowledge::Processors::JsonBlocos
     objeto.flat_map do |chave, valor|
       rotulo = [prefixo, chave].compact.join(ENTRE_CHAVES)
       next [campo(rotulo, valor)].compact if simples?(valor)
-      next pares(valor, rotulo) if valor.is_a?(Hash)
+      next pares_de_dentro(valor, rotulo) if rotulo.length <= MAXIMO_DO_TITULO_DA_COLUNA
 
-      valor.flat_map { |dentro| dentro.is_a?(Hash) ? pares(dentro, rotulo) : [campo(rotulo, item_do_json(dentro))].compact }
+      [gastar!(rotulo), *pares_de_dentro(valor, nil)]
     end
+  end
+
+  def pares_de_dentro(valor, rotulo)
+    return pares(valor, rotulo) if valor.is_a?(Hash)
+
+    valor.flat_map { |dentro| dentro.is_a?(Hash) ? pares(dentro, rotulo) : [campo(rotulo, item_do_json(dentro))].compact }
   end
 
   def campo(chave, valor)
     texto = valor.is_a?(Array) ? valor.map(&:to_s).compact_blank.join(ENTRE_VALORES) : valor.to_s
-    "#{chave}: #{texto}" if texto.present?
+    return if texto.blank?
+
+    gastar!(chave.nil? ? texto : "#{chave}: #{texto}")
   end
 
   def simples?(valor)

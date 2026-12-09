@@ -236,7 +236,7 @@ RSpec.describe Autonomia::Agents::Knowledge::Ingestor do
       let(:texto_lido) { (1..30).map { |n| (["#{n}0,00"] * 3).join(' | ') }.join("\n") }
 
       before do
-        stub_const("#{described_class}::PISO_DO_ORCAMENTO", 0)
+        stub_const('Autonomia::Agents::Knowledge::CortePorSecao::PISO_DO_ORCAMENTO', 0)
         allow(processor).to receive(:extract) do
           source.blocos = blocos
           texto_lido

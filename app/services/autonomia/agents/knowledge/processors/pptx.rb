@@ -27,11 +27,23 @@ class Autonomia::Agents::Knowledge::Processors::Pptx < Autonomia::Agents::Knowle
         raise ExtractionError, 'pptx_missing_slides' if slides.empty?
         raise ExtractionError, 'pptx_too_large' if slides.sum(&:size) > MAX_DECOMPRESSED_BYTES
 
-        # #1431 (PR 2a) — com a flag, os blocos slide a slide (PptxBlocos); o texto é o de antes.
-        entregar_blocos { blocos_da_apresentacao(zip, slides) }
-        slides.each_with_index.filter_map { |entry, index| slide_text(entry, index + 1) }.join("\n\n")
+        textos_dos_slides(zip, slides).join("\n\n")
       end
     end
+  end
+
+  # #1431 (PR 2a) — com a flag, os blocos slide a slide (PptxBlocos); o texto é o de antes. #3536: cada slide é lido uma
+  # vez, e o texto dele sai do mesmo XML dos blocos e soma no orçamento deles; o slide que os blocos não leram (a flag
+  # desligada, o slide fora da lista da apresentação, o orçamento estourado) é lido aqui. O texto segue a ordem do arquivo.
+  def textos_dos_slides(zip, slides)
+    numeros = slides.each_with_index.to_h { |entry, index| [entry.name, index + 1] }
+    textos = {}
+    ao_ler = lambda do |entry, doc|
+      textos[entry.name] = slide_text(doc, numeros[entry.name])
+      lido_para_o_orcamento(textos[entry.name])
+    end
+    entregar_blocos(referencia: '') { blocos_da_apresentacao(zip, slides, ao_ler: ao_ler) }
+    slides.filter_map { |entry| textos.fetch(entry.name) { slide_text(ler_xml(entry), numeros[entry.name]) } }
   end
 
   # Os slides pelo número do nome (slide2 antes de slide10), não pela ordem do zip. `ppt/slides/_rels/...` e
@@ -49,8 +61,9 @@ class Autonomia::Agents::Knowledge::Processors::Pptx < Autonomia::Agents::Knowle
     Integer(nome.delete_prefix(PREFIXO).delete_suffix(SUFIXO), 10, exception: false)
   end
 
-  def slide_text(entry, numero)
-    doc = Nokogiri::XML(entry.get_input_stream.read(MAX_DECOMPRESSED_BYTES).to_s.force_encoding('UTF-8'))
+  def slide_text(doc, numero)
+    return if doc.nil?
+
     paragrafos = doc.xpath('//a:p', NS).map { |para| para.xpath('.//a:t', NS).map(&:text).join.strip }.reject(&:empty?)
     "Slide #{numero}:\n#{paragrafos.join("\n")}" if paragrafos.any?
   end

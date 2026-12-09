@@ -7,7 +7,8 @@
 # - número e data do slide ficam fora; o rodapé e o cabeçalho entram uma vez só (o mesmo texto se repete em todo slide,
 #   e o telefone do rodapé não pode sumir da base);
 # - a forma dentro de `mc:AlternateContent` entra pela escolha principal (`mc:Choice`), não pela cópia (`mc:Fallback`);
-# - a tabela de uma linha só é um parágrafo com as células;
+# - a tabela de uma linha só é um parágrafo com as células; a célula mesclada na vertical (`a:tc vMerge`) repete o valor
+#   de cima em cada fileira que cobre;
 # - a ordem é a da apresentação (`ppt/presentation.xml`, pela lista de slides e as relações), e o número do slide nessa
 #   ordem vai como página de cada bloco. Sem essa lista, a ordem do número do arquivo, como no texto;
 # - o que se lê além dos slides (a apresentação, as relações e as notas) divide um teto só com eles, MAX_DECOMPRESSED_BYTES.
@@ -25,13 +26,16 @@ module Autonomia::Agents::Knowledge::Processors::PptxBlocos
   PASTA_DAS_NOTAS = 'ppt/notesSlides/'.freeze
   RELACAO_DAS_NOTAS = '/notesSlide'.freeze
   ROTULO_DO_SLIDE = 'Slide'.freeze
+  MESCLADA_ACIMA = %w[1 true].freeze
 
   private
 
-  def blocos_da_apresentacao(zip, slides)
+  # Cada slide é lido uma vez: `ao_ler` recebe o slide lido (a entrada e o XML), para quem chamou tirar dele o que mais
+  # precisar (o texto de antes, no Pptx).
+  def blocos_da_apresentacao(zip, slides, ao_ler: nil)
     @lido_alem_dos_slides = slides.sum(&:size)
     @rodape_visto = Set.new
-    ordem_da_apresentacao(zip, slides).each_with_index.flat_map { |entrada, indice| blocos_do_slide(zip, entrada, indice + 1) }
+    ordem_da_apresentacao(zip, slides).each_with_index.flat_map { |entrada, indice| blocos_do_slide(zip, entrada, indice + 1, ao_ler) }
   end
 
   def ordem_da_apresentacao(zip, slides)
@@ -44,8 +48,10 @@ module Autonomia::Agents::Knowledge::Processors::PptxBlocos
     ordenados.any? ? ordenados : slides
   end
 
-  def blocos_do_slide(zip, entrada, numero)
-    titulo, corpo = titulo_e_corpo(ler_xml(entrada), numero)
+  def blocos_do_slide(zip, entrada, numero, ao_ler)
+    doc = ler_xml(entrada)
+    ao_ler&.call(entrada, doc)
+    titulo, corpo = titulo_e_corpo(doc, numero)
     corpo += caixas_das_notas(zip, entrada, numero)
     return [] if titulo.nil? && corpo.empty?
 
@@ -106,14 +112,23 @@ module Autonomia::Agents::Knowledge::Processors::PptxBlocos
   end
 
   def tabela_do_slide(forma, numero)
-    fileiras = forma.xpath('.//a:tbl/a:tr', NS_BLOCOS).map do |fileira|
-      fileira.xpath('./a:tc', NS_BLOCOS).map { |celula| celula.xpath('.//a:t', NS_BLOCOS).map(&:text).join(' ').strip }
-    end
+    fileiras = fileiras_da_tabela(forma)
     return paragrafo_da_fileira(fileiras.first, numero) if fileiras.one?
     return if fileiras.empty?
 
     de_cabecalho = cabecalho_marcado?(forma) ? 1 : 0
     bloco_de_tabela(fileiras.first(de_cabecalho).first.to_a, fileiras.drop(de_cabecalho), pagina: numero)
+  end
+
+  # O texto de cada célula; a que continua a mesclagem vertical da fileira de cima, sem texto próprio, fica com o dela.
+  def fileiras_da_tabela(forma)
+    forma.xpath('.//a:tbl/a:tr', NS_BLOCOS).each_with_object([]) do |fileira, lista|
+      acima = lista.last
+      lista << fileira.xpath('./a:tc', NS_BLOCOS).each_with_index.map do |celula, coluna|
+        texto = celula.xpath('.//a:t', NS_BLOCOS).map(&:text).join(' ').strip
+        texto.empty? && MESCLADA_ACIMA.include?(celula['vMerge']) ? acima.to_a[coluna].to_s : texto
+      end
+    end
   end
 
   def paragrafo_da_fileira(celulas, numero)

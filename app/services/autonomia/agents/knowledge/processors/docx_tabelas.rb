@@ -2,7 +2,10 @@
 # - o cabeçalho são as linhas marcadas para repetir (`w:tblHeader`) ou, sem elas, a primeira em destaque (todo o
 #   texto em negrito, ou o estilo da tabela com formato próprio na primeira linha, ligado em `w:tblLook`), como no PDF
 #   (PdfTabelas: sem destaque, nenhuma linha vira cabeçalho, para não rotular a tabela de chave e valor com os dados da
-#   primeira linha); a célula mesclada no cabeçalho (`w:gridSpan`) dá o título às colunas embaixo dela;
+#   primeira linha); a célula mesclada no cabeçalho (`w:gridSpan`) dá o título às colunas embaixo dela; a marca desligada
+#   (`w:val` 0, false ou off) não conta;
+# - a célula mesclada na vertical (`w:vMerge`) repete o valor de cima em cada fileira que cobre: a fileira de baixo é do
+#   mesmo plano que a de cima;
 # - a tabela de uma linha só (a moldura que o Word usa para diagramar) é um parágrafo com as células.
 module Autonomia::Agents::Knowledge::Processors::DocxTabelas
   include Autonomia::Agents::Knowledge::Processors::Blocos
@@ -34,7 +37,8 @@ module Autonomia::Agents::Knowledge::Processors::DocxTabelas
 
     de_cabecalho = fileiras_de_cabecalho(tabela, fileiras)
     cabecalho = titulos_das_colunas(fileiras.first(de_cabecalho))
-    bloco = bloco_de_tabela(cabecalho, fileiras.drop(de_cabecalho).map { |fileira| celulas_da_fileira(fileira) })
+    dados = fileiras.drop(de_cabecalho).each_with_object([]) { |fileira, grades| grades << celulas_da_fileira(fileira, acima: grades.last) }
+    bloco = bloco_de_tabela(cabecalho, dados)
     blocos << bloco if bloco
   end
 
@@ -46,7 +50,7 @@ module Autonomia::Agents::Knowledge::Processors::DocxTabelas
   # As linhas marcadas para repetir no alto de cada página ou, sem elas, a primeira em destaque. Toda linha marcada é
   # tabela sem dados: nenhum cabeçalho.
   def fileiras_de_cabecalho(tabela, fileiras)
-    marcadas = fileiras.take_while { |fileira| fileira.at_xpath('./w:trPr/w:tblHeader', NS_TABELA) }.size
+    marcadas = fileiras.take_while { |fileira| ligado?(fileira.at_xpath('./w:trPr/w:tblHeader', NS_TABELA)) }.size
     return (marcadas < fileiras.size ? marcadas : 0) if marcadas.positive?
 
     primeira_em_destaque?(tabela, fileiras.first) ? 1 : 0
@@ -71,10 +75,12 @@ module Autonomia::Agents::Knowledge::Processors::DocxTabelas
   # Todo pedaço de texto da linha em negrito (`w:b` ligado no próprio trecho).
   def em_negrito?(fileira)
     trechos = fileira.xpath('.//w:r[w:t[normalize-space()]]', NS_TABELA)
-    trechos.any? && trechos.all? do |trecho|
-      negrito = trecho.at_xpath('./w:rPr/w:b', NS_TABELA)
-      negrito && DESLIGADO.exclude?(negrito.attribute_with_ns('val', NS_TABELA['w'])&.value.to_s)
-    end
+    trechos.any? && trechos.all? { |trecho| ligado?(trecho.at_xpath('./w:rPr/w:b', NS_TABELA)) }
+  end
+
+  # A marca do Word presente e sem `w:val` desligado.
+  def ligado?(marca)
+    !marca.nil? && DESLIGADO.exclude?(marca.attribute_with_ns('val', NS_TABELA['w'])&.value.to_s)
   end
 
   # O título de cada coluna da grade: a célula mesclada (`w:gridSpan`) cobre as colunas embaixo dela; duas linhas de
@@ -84,15 +90,27 @@ module Autonomia::Agents::Knowledge::Processors::DocxTabelas
     (0...grades.map(&:size).max.to_i).map { |coluna| grades.filter_map { |grade| grade[coluna].presence }.uniq.join(' ') }
   end
 
-  # O texto de cada coluna da grade. Na fileira de dados, a célula mesclada fica na primeira coluna que ela cobre.
-  def celulas_da_fileira(fileira, repetir_mescladas: false)
-    filhos(fileira, 'tc').flat_map do |celula|
-      # O parágrafo da caixa de texto dentro de outro parágrafo já sai no texto deste.
-      texto = celula.xpath('.//w:p[not(ancestor::w:p)]', NS_TABELA).map { |paragrafo| texto_do(paragrafo) }.compact_blank.join(' ')
+  # O texto de cada coluna da grade. Na fileira de dados, a célula mesclada fica na primeira coluna que ela cobre; a que
+  # continua a mesclagem vertical da fileira de cima (`acima`) e não tem texto próprio fica com o valor dela.
+  def celulas_da_fileira(fileira, repetir_mescladas: false, acima: nil)
+    filhos(fileira, 'tc').each_with_object([]) do |celula, grade|
+      texto = texto_da_celula(celula)
+      texto = acima.to_a[grade.size].to_s if texto.empty? && continua_a_de_cima?(celula)
       largura = (Integer(celula.at_xpath('./w:tcPr/w:gridSpan/@w:val', NS_TABELA)&.value.to_s, 10, exception: false) || 1)
                 .clamp(1, MAX_COLUNAS)
-      repetir_mescladas ? Array.new(largura, texto) : [texto, *Array.new(largura - 1, '')]
+      grade.concat(repetir_mescladas ? Array.new(largura, texto) : [texto, *Array.new(largura - 1, '')])
     end
+  end
+
+  # O parágrafo da caixa de texto dentro de outro parágrafo já sai no texto deste.
+  def texto_da_celula(celula)
+    celula.xpath('.//w:p[not(ancestor::w:p)]', NS_TABELA).map { |paragrafo| texto_do(paragrafo) }.compact_blank.join(' ')
+  end
+
+  # `w:vMerge` sem `w:val` ou com "continue" continua a de cima; "restart" começa uma mesclagem nova.
+  def continua_a_de_cima?(celula)
+    mesclagem = celula.at_xpath('./w:tcPr/w:vMerge', NS_TABELA)
+    !mesclagem.nil? && mesclagem.attribute_with_ns('val', NS_TABELA['w'])&.value.to_s != 'restart'
   end
 
   # Os filhos com o nome dado, de dentro dos envoltórios também.

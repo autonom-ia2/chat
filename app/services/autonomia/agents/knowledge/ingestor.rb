@@ -12,9 +12,6 @@ module Autonomia
         # Extração/embeddings vazios: NÃO é falha comum — o ProcessJob preserva a geração anterior
         # (não apaga, não rebaixa) em vez de marcar failed e perder o KB bom da recuperação.
         class EmptyExtraction < StandardError; end
-        # #3536 — o orçamento do corte por seção (trechos_por_secao_que_cabem).
-        AMPLIACAO_MAXIMA = 20
-        PISO_DO_ORCAMENTO = 200_000
 
         def initialize(source:, token:)
           @source = source
@@ -81,14 +78,14 @@ module Autonomia
         end
 
         # #3536 — o corte por seção repete o caminho em cada trecho, o título da coluna em cada fileira, e a fileira de novo
-        # como trecho de item; o arquivo que chega de fora não pode fazer disso mais que AMPLIACAO_MAXIMA vezes o texto lido
-        # (memória do worker e embedding pago por trecho). O corte confere o orçamento enquanto monta e para ali; o material
+        # como trecho de item; o arquivo que chega de fora não pode fazer disso mais que CortePorSecao::AMPLIACAO_MAXIMA vezes
+        # o texto lido (memória do worker e embedding pago por trecho). O corte confere o orçamento trecho a trecho e para ali; o material
         # vai ao Chunker, como sem os blocos (nil), e o log diz quanto. Medido: uma tabela de preço com títulos de coluna
         # descritivos chega a ~11 vezes contando os itens; o piso deixa o material pequeno sempre no corte por seção.
         def trechos_por_secao_que_cabem(text)
           return unless @source.respond_to?(:blocos) && @source.blocos.present?
 
-          trechos_por_secao([text.to_s.length * AMPLIACAO_MAXIMA, PISO_DO_ORCAMENTO].max)
+          trechos_por_secao(CortePorSecao.orcamento_para(text.to_s.length))
         rescue CortePorSecao::AcimaDoOrcamento => e
           medida = { source_id: @source.id, texto: text.to_s.length, motivo: e.message }
           Rails.logger.warn("[autonomia] corte_por_secao_acima_do_orcamento #{medida.to_json}")

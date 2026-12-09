@@ -123,6 +123,28 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Docx do
       end
     end
 
+    context 'with a row marked to repeat but switched off' do
+      let(:corpo) do
+        "<w:tbl><w:tr><w:trPr><w:tblHeader w:val=\"0\"/></w:trPr>#{celula('Ouro')}#{celula('100')}</w:tr>#{linha('Prata', '90')}</w:tbl>"
+      end
+
+      it 'reads it as a row of data' do
+        expect(blocos.first[:itens]).to eq(['Ouro | 100', 'Prata | 90'])
+      end
+    end
+
+    context 'with a cell merged down over the next row' do
+      let(:corpo) do
+        "<w:tbl>#{linha_de_cabecalho('Plano', 'Rede')}" \
+          "<w:tr><w:tc><w:tcPr><w:vMerge w:val=\"restart\"/></w:tcPr>#{para('Ouro')}</w:tc>#{celula('Nacional')}</w:tr>" \
+          "<w:tr><w:tc><w:tcPr><w:vMerge/></w:tcPr>#{para('')}</w:tc>#{celula('Regional')}</w:tr></w:tbl>"
+      end
+
+      it 'repeats the merged value on every row it covers' do
+        expect(blocos.first[:itens]).to eq(['Plano: Ouro | Rede: Nacional', 'Plano: Ouro | Rede: Regional'])
+      end
+    end
+
     context 'with a bold first row' do
       let(:corpo) { "<w:tbl>#{linha_em_negrito('Plano', 'Preco')}#{linha('Ouro', 'R$ 90')}</w:tbl>" }
 

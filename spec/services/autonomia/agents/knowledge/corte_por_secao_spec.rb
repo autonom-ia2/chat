@@ -299,5 +299,24 @@ RSpec.describe Autonomia::Agents::Knowledge::CortePorSecao do
     it 'cuts everything when the pieces fit' do
       expect(cortar(blocos, orcamento: 1_000_000).size).to eq(cortar(blocos).size)
     end
+
+    # #3536 — antes, a seção inteira (os trechos dela e os de cada fileira) era montada antes de conferir o orçamento.
+    it 'stops at the piece that passes it, without cutting the rest of a long table', :aggregate_failures do
+      fileiras = (1..1000).map { |n| "#{'C' * 120}: valor #{n}" }
+      allow(Autonomia::Agents::Knowledge::Chunker).to receive(:keywords_for).and_call_original
+
+      expect { cortar([titulo('Precos', 1), { tipo: :tabela, texto: fileiras.join("\n"), itens: fileiras, pagina: 1 }], orcamento: 50_000) }
+        .to raise_error(described_class::AcimaDoOrcamento) { |erro| expect(erro.message.to_i).to be <= 50_000 + (described_class::MAXIMO * 2) }
+      expect(Autonomia::Agents::Knowledge::Chunker).to have_received(:keywords_for).at_most(fileiras.size / 10).times
+    end
+  end
+
+  it 'links every row of a table cut in many pieces to the piece of the section that holds it', :aggregate_failures do
+    fileiras = (1..300).map { |n| "Plano: P#{n} | Valor: #{n},00 | Rede: regional #{n}" }
+    trechos = cortar([titulo('Precos', 1), { tipo: :tabela, texto: fileiras.join("\n"), itens: fileiras, pagina: 1 }])
+    itens = trechos.select { |trecho| trecho[:metadata][:material_type] == 'item' }
+
+    expect(itens.size).to eq(300)
+    expect(itens).to all(satisfy { |item| trechos[item[:metadata][:trecho_da_secao]][:text].include?(item[:text].split("\n\n", 2).last) })
   end
 end

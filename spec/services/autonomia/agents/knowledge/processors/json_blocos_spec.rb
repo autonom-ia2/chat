@@ -10,7 +10,7 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Json do
   let(:dados) { {} }
   let(:file) { double('attachment', attached?: true, download: dados.to_json) } # rubocop:disable RSpec/VerifiedDoubles
   let(:fonte) do
-    Struct.new(:reference, :source_type, :file, :account, :agent, :blocos, keyword_init: true)
+    Struct.new(:id, :reference, :source_type, :file, :account, :agent, :blocos, keyword_init: true)
           .new(reference: 'clinica.json', source_type: 'json', file: file, account: account, agent: agente)
   end
 
@@ -80,6 +80,29 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Json do
 
       it 'keeps every title at the deepest level or above' do
         expect(blocos.select { |bloco| bloco[:tipo] == :titulo }.pluck(:nivel).max).to eq(9)
+      end
+    end
+
+    # #3536 — a chave que se repetiria antes de cada campo do item multiplicava o texto antes do orçamento do corte.
+    context 'with a list item whose key is far longer than a column title' do
+      let(:chave) { 'K' * 100_000 }
+      let(:dados) { [{ chave => (1..2_000).to_h { |n| ["f#{n}", 'x'] } }] }
+
+      it 'writes the key once in the item instead of before every field', :aggregate_failures do
+        item = blocos.sole[:itens].sole
+        expect(item).to start_with("#{chave} | f1: x | f2: x")
+        expect(item.length).to be < chave.length + 20_000
+      end
+    end
+
+    context 'with fields that multiply the text beyond the budget' do
+      let(:dados) { [{ 'K' * 110 => (1..30_000).to_h { |n| ["f#{n}", 'x'] } }] }
+
+      before { allow(Rails.logger).to receive(:warn) }
+
+      it 'gives no blocks and logs the sizes', :aggregate_failures do
+        expect(blocos).to be_nil
+        expect(Rails.logger).to have_received(:warn).with(a_string_including('blocos_acima_do_orcamento'))
       end
     end
 
