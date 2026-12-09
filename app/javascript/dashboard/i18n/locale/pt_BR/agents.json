@@ -1635,7 +1635,9 @@
             },
             "GRANDE_DEMAIS": {
               "TITULO": "Este arquivo é grande demais",
-              "TEXTO": "Não consigo ler um arquivo desse tamanho, e {nome} ainda não sabe o que está nele. Mande um arquivo menor, só com as páginas de preços e regras."
+              "TEXTO": "Não consigo ler um arquivo desse tamanho, e {nome} ainda não sabe o que está nele. Mande um arquivo menor, só com as páginas de preços e regras.",
+              "TEXTO_SITE": "O que está neste endereço é grande demais para eu ler, e {nome} ainda não sabe o que tem nele. Conte na conversa o que importa, como preços e regras. Ou abra o endereço, salve só as páginas de preços e regras e mande esse arquivo.",
+              "TEXTO_SITE_SEM_CONVERSA": "O que está neste endereço é grande demais para eu ler, e {nome} ainda não sabe o que tem nele. Abra o endereço, salve só as páginas de preços e regras e mande esse arquivo."
             },
             "ARQUIVO_ESTRAGADO": {
               "TITULO": "Não consegui abrir este arquivo",

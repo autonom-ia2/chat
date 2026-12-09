@@ -32,7 +32,6 @@ describe('problemaDaFonte', () => {
     ['site_fora_do_ar', 'SITE_FORA_DO_AR', [ACAO.CONTAR, ACAO.ARQUIVO]],
     ['site_nao_e_pagina', 'SITE_NAO_E_PAGINA', [ACAO.CONTAR, ACAO.ARQUIVO]],
     ['arquivo_sem_texto', 'ARQUIVO_SEM_TEXTO', [ACAO.ARQUIVO, ACAO.CONTAR]],
-    ['grande_demais', 'GRANDE_DEMAIS', [ACAO.ARQUIVO]],
     ['arquivo_estragado', 'ARQUIVO_ESTRAGADO', [ACAO.ARQUIVO]],
     ['erro_nosso', 'ERRO_NOSSO', [ACAO.CONTAR, ACAO.LER]],
     ['ficou_a_anterior', 'FICOU_A_ANTERIOR', [ACAO.LER, ACAO.CONTAR]],
@@ -117,6 +116,23 @@ describe('problemaDaFonte', () => {
     expect(problemaDaFonte(pdf, TUDO)).toMatchObject({
       texto: `${M}.POUCO_PARA_USAR.TEXTO`,
       acoes: [ACAO.ARQUIVO, ACAO.CONTAR],
+    });
+  });
+
+  // #3541 — o PDF de um link (ou a página enorme): a pessoa não tem o arquivo à mão; contar o que importa vem primeiro.
+  it('too big at an address: tells what matters first, or saves only the pages that matter', () => {
+    expect(problemaDaFonte(site('grande_demais'), TUDO)).toMatchObject({
+      texto: `${M}.GRANDE_DEMAIS.TEXTO_SITE`,
+      acoes: [ACAO.CONTAR, ACAO.ARQUIVO],
+    });
+    expect(problemaDaFonte(site('grande_demais'), {})).toMatchObject({
+      texto: `${M}.GRANDE_DEMAIS.TEXTO_SITE_SEM_CONVERSA`,
+      acoes: [ACAO.ARQUIVO],
+    });
+    const pdf = { ...site('grande_demais'), source_type: 'pdf' };
+    expect(problemaDaFonte(pdf, TUDO)).toMatchObject({
+      texto: `${M}.GRANDE_DEMAIS.TEXTO`,
+      acoes: [ACAO.ARQUIVO],
     });
   });
 

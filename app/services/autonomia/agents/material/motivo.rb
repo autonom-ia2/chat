@@ -17,7 +17,7 @@ module Autonomia::Agents::Material::Motivo
 
   ERRO_DE_VAZIO = 'empty_extraction'.freeze
   LIDOS_PELAS_LETRAS = %w[pdf foto].freeze
-  GRANDE = %w[too_large docx_too_large pptx_too_large].freeze
+  GRANDE = %w[too_large docx_too_large pptx_too_large xlsx_too_large].freeze
   ESTRAGADO = %w[pdf_parse_failed docx_parse_failed xlsx_parse_failed pptx_parse_failed invalid_json docx_missing_document
                  pptx_missing_slides foto_invalida].freeze
   # HTTP que é recusa do site (login, bloqueio de robô, excesso de pedidos, censura) e não página que sumiu.
@@ -82,7 +82,7 @@ module Autonomia::Agents::Material::Motivo
 
   def do_erro(erro, source_type)
     prefixo, resto = erro.to_s.split(':', 2).map(&:strip)
-    return vazio(source_type) if prefixo == ERRO_DE_VAZIO
+    return vazio(source_type, resto) if prefixo == ERRO_DE_VAZIO
     return 'grande_demais' if GRANDE.include?(prefixo)
     return 'arquivo_estragado' if ESTRAGADO.include?(prefixo)
 
@@ -94,11 +94,13 @@ module Autonomia::Agents::Material::Motivo
     prefixo == Autonomia::Agents::EmbeddingService::SEM_CREDITO ? 'ia_sem_credito' : 'erro_nosso'
   end
 
-  # Só a foto e o PDF (escaneado) são lidos pelas letras; o Word, a planilha ou o texto vazio veio sem nada escrito.
-  def vazio(source_type)
-    return 'site_sem_texto' if source_type == 'link'
+  # Só a foto e o PDF (escaneado) são lidos pelas letras; o Word, a planilha ou o texto vazio veio sem nada escrito. O link
+  # que levou a um arquivo grava o tipo lido depois do prefixo ("empty_extraction: pdf", #3541) e é julgado como o arquivo.
+  def vazio(source_type, tipo_do_arquivo = nil)
+    tipo = tipo_do_arquivo.presence || source_type
+    return 'site_sem_texto' if tipo == 'link'
 
-    LIDOS_PELAS_LETRAS.include?(source_type) ? 'arquivo_sem_texto' : 'arquivo_vazio'
+    LIDOS_PELAS_LETRAS.include?(tipo) ? 'arquivo_sem_texto' : 'arquivo_vazio'
   end
 
   def do_site(prefixo, resto)
