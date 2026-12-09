@@ -95,7 +95,7 @@ describe('ResolverDaIa', () => {
       LigacoesWahaAPI.avisarAdmin.mockReset();
     });
 
-    it('o toque avisa pelo servidor e o botão vira "Avisamos Ana Souza"', async () => {
+    it('o toque avisa pelo servidor e o botão dá lugar a "Avisamos Ana Souza"', async () => {
       LigacoesWahaAPI.avisarAdmin.mockResolvedValue({
         data: { avisado: true },
       });
@@ -107,15 +107,17 @@ describe('ResolverDaIa', () => {
       await flushPromises();
 
       expect(LigacoesWahaAPI.avisarAdmin).toHaveBeenCalledWith(31);
-      expect(botao().text()).toContain('Avisamos Ana Souza');
-      expect(botao().attributes('disabled')).toBeDefined();
+      expect(wrapper.find('[data-avisar-admin]').exists()).toBe(false);
+      expect(wrapper.get('[data-avisamos]').text()).toContain(
+        'Avisamos Ana Souza'
+      );
     });
 
-    it('já avisado por alguém, o botão abre dizendo "Avisamos" e não avisa de novo', async () => {
+    it('já avisado por alguém, abre com a confirmação "Avisamos", sem botão', async () => {
       const wrapper = montar({ props: { avisado: true } });
 
-      await wrapper.get('[data-avisar-admin]').trigger('click');
-      expect(wrapper.get('[data-avisar-admin]').text()).toContain(
+      expect(wrapper.find('[data-avisar-admin]').exists()).toBe(false);
+      expect(wrapper.get('[data-avisamos]').text()).toContain(
         'Avisamos Ana Souza'
       );
       expect(LigacoesWahaAPI.avisarAdmin).not.toHaveBeenCalled();

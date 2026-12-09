@@ -2,7 +2,8 @@
 // As ligações de voz das caixas WAHA no painel (#3502): um CartaoDaLigacao por ligação, o toque, o relógio e o
 // áudio (audioDaLigacaoWaha). O cartão só desenha; aqui fica o que cada botão faz.
 // Lugar: com a conversa da ligação aberta, o cartão entra na coluna dela, acima da caixa de escrever, e não cobre as
-// mensagens (#3530, lugarDaLigacao.js). Fora dela: no computador, à direita, acima da caixa de escrever; no celular,
+// mensagens (#3530, lugarDaLigacao.js): na largura da coluna, deitado enquanto toca, e sai depois que a agente de IA
+// atende (o balão da ligação já mostra as falas ao vivo). Fora dela: no computador, à direita, acima da caixa de escrever; no celular,
 // embaixo enquanto toca e no alto durante a ligação (a caixa de escrever fica livre).
 // Com a chave da caixa desligada, o servidor não manda o toque: a janela fica vazia e o painel segue igual a hoje.
 // A ligação feita pelo atendente (#3509) usa o mesmo cartão; o fluxo dela fica em useLigarParaOCliente.
@@ -25,7 +26,7 @@ import {
 } from 'dashboard/composables/audioDaLigacaoWaha';
 import { EM_CURSO, useLigacoesWahaStore } from 'dashboard/stores/ligacoesWaha';
 import CartaoDaLigacao from './CartaoDaLigacao.vue';
-import { lugarNaConversa } from './lugarDaLigacao';
+import { lugarNaConversa, saiDaConversa } from './lugarDaLigacao';
 import {
   AINDA_TOCANDO,
   CHAMANDO_O_CLIENTE,
@@ -535,10 +536,10 @@ const lugar = computed(() => {
       :to="lugarNaConversa || 'body'"
       :disabled="!vaiNaConversa(ligacao)"
     >
+      <!-- Na conversa: na largura da coluna, deitado; some depois que a agente de IA atende (o balão diz). -->
       <div
-        :class="
-          vaiNaConversa(ligacao) && 'w-full max-w-[440px] ms-auto px-4 pb-2'
-        "
+        v-if="!(vaiNaConversa(ligacao) && saiDaConversa(ligacao))"
+        :class="vaiNaConversa(ligacao) && 'w-full px-4 pt-1 pb-2'"
       >
         <CartaoDaLigacao
           :estado="ligacao.estado"

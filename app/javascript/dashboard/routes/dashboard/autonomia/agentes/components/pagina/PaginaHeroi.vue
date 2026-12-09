@@ -140,22 +140,21 @@ const aoVoltar = evento => {
             </p>
           </div>
         </div>
-        <!-- #3530: parada pela chave da conta, o interruptor fica travado (apertar não resolve e podia pausar a
-             agente) e o caminho aparece embaixo dele. -->
+        <!-- #3530: parada pela chave da conta, no lugar do interruptor fica um selo que não se aperta (ligar e
+             desligar não resolve e podia pausar a agente); o caminho está no aviso logo abaixo. -->
         <div
           v-if="podeGerenciar && estado !== ESTADO.FALTA_TERMINAR"
           class="flex flex-col gap-1 [grid-area:sw] justify-self-start lg:ps-20"
         >
+          <ParadaNoHeroi v-if="TEXTO_PARADA[parada]" :parada="parada" />
           <AgenteInterruptor
+            v-else
             data-interruptor
             :ligado="TRABALHANDO.includes(estado)"
-            :alerta="Boolean(TEXTO_PARADA[parada])"
             :texto-ligado="
-              TEXTO_PARADA[parada]
-                ? t(TEXTO_PARADA[parada])
-                : TEXTO_LIGADO[estado]
-                  ? t(`AGENTS.JORNADA.STATUS.${TEXTO_LIGADO[estado]}`)
-                  : ''
+              TEXTO_LIGADO[estado]
+                ? t(`AGENTS.JORNADA.STATUS.${TEXTO_LIGADO[estado]}`)
+                : ''
             "
             :rotulo="
               rotuloInterruptor ||
@@ -163,10 +162,9 @@ const aoVoltar = evento => {
                 nome,
               })
             "
-            :desabilitado="alternando || Boolean(TEXTO_PARADA[parada])"
+            :desabilitado="alternando"
             @alternar="emit('alternar', $event)"
           />
-          <ParadaNoHeroi v-if="TEXTO_PARADA[parada]" :parada="parada" />
         </div>
         <div
           v-if="podeGerenciar && acaoPrincipal"

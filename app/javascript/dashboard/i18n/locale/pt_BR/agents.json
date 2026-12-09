@@ -2211,7 +2211,6 @@
           "CHAVE_INVALIDA_TEXTO_EQUIPE": "A OpenAI recusou a chave da conta. {nome} não responde mensagens nem ligações até {admin}, que cuida da conta, trocar a chave.",
           "POR_CREDITO_NA_OPENAI": "Colocar crédito na OpenAI",
           "TROCAR_A_CHAVE": "Trocar a chave",
-          "VER_COMO_POR_CREDITO": "Ver como pôr crédito",
           "QUEM_RESOLVE": "Quem resolve: {nome}"
         }
       },

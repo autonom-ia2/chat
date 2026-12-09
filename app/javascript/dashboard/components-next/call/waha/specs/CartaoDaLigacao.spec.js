@@ -86,18 +86,29 @@ describe('CartaoDaLigacao: a agente de IA (#3530)', () => {
     expect(wrapper.emitted('deixarComAgente')).toHaveLength(1);
   });
 
-  it('a agente atendeu e a pessoa está na conversa: o cartão vira uma linha com Fechar', async () => {
+  it('na conversa, tocando: deitado, com o selo na linha de quem liga e os botões lado a lado', async () => {
     const wrapper = montar({
-      estado: ESTADOS.POR_COLEGA,
-      agenteIa: true,
-      colega: 'Bia',
+      estado: ESTADOS.TOCANDO,
+      caixa: 'WhatsApp Vendas Centro',
+      agente: 'Bia',
+      toquesDaAgente: 4,
       naConversa: true,
     });
 
-    const linha = wrapper.get('[data-linha-da-agente]');
-    expect(linha.text()).toContain('Bia is on the call');
-    await botao(wrapper, 'Close').trigger('click');
-    expect(wrapper.emitted('fechar')).toHaveLength(1);
+    expect(wrapper.find('[data-deitado]').exists()).toBe(true);
+    // Sem o cabeçalho do canal e sem o texto do celular: a conversa já diz de onde é.
+    expect(wrapper.text()).not.toContain('WhatsApp Vendas Centro');
+    expect(wrapper.text()).toContain('Ringing');
+    const linha = botao(wrapper, 'Answer').element.parentElement;
+    expect(linha.className).not.toContain('flex-col');
+    await botao(wrapper, 'Hand over to Bia').trigger('click');
+    expect(wrapper.emitted('deixarComAgente')).toHaveLength(1);
+  });
+
+  it('fora da conversa, tocando: o cartão de sempre, em pé', () => {
+    const wrapper = montar({ estado: ESTADOS.TOCANDO, naConversa: false });
+
+    expect(wrapper.find('[data-deitado]').exists()).toBe(false);
   });
 
   it('a agente atendeu e a pessoa está fora da conversa: o cartão inteiro, com Acompanhar na conversa', () => {
@@ -108,7 +119,6 @@ describe('CartaoDaLigacao: a agente de IA (#3530)', () => {
       naConversa: false,
     });
 
-    expect(wrapper.find('[data-linha-da-agente]').exists()).toBe(false);
     expect(wrapper.find('[data-acompanhar-na-conversa]').exists()).toBe(true);
   });
 

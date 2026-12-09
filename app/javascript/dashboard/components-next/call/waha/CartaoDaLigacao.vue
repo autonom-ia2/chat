@@ -110,9 +110,10 @@ const chamando = computed(() =>
 const acompanharNaConversa = computed(
   () => comAgenteIa.value && Boolean(props.conversaId) && !props.naConversa
 );
-// Na própria conversa, a agente já atendendo: o cartão vira uma linha ("Bia está na ligação · Fechar"), e as falas
-// ao vivo da conversa ficam à vista.
-const linhaDaAgente = computed(() => comAgenteIa.value && props.naConversa);
+// Na própria conversa, tocando: o cartão fica deitado na largura da coluna, baixo, para não esconder as mensagens.
+// Uma linha com quem liga e "Tocando", o aviso da agente (se houver) e os botões lado a lado. Depois que a agente de
+// IA atende, o cartão sai da conversa (JanelaDaLigacaoWaha): o balão da ligação, com as falas ao vivo, está ali.
+const deitado = computed(() => props.naConversa && tocando.value);
 // Recusar derruba a ligação também no celular: fica escondido atrás de uma confirmação.
 const confirmandoRecusa = ref(false);
 // "Vou atender no celular" não mexe na ligação: só lembra de pegar o celular e fecha o cartão.
@@ -389,37 +390,16 @@ const BOTAO = 'flex-1 !h-11';
     />
   </div>
 
-  <!-- Uma linha: a agente de IA atendeu e a pessoa já está na conversa da ligação -->
-  <div
-    v-else-if="linhaDaAgente"
-    class="dark flex items-center gap-3 h-14 ps-3 pe-2 bg-n-call-widget rounded-2xl shadow-xl outline outline-1 outline-n-call-widget-border"
-    role="status"
-    data-linha-da-agente
-  >
-    <Icon icon="i-ph-sparkle-bold" class="size-5 shrink-0 text-n-teal-11" />
-    <span
-      class="flex-1 min-w-0 truncate text-sm font-medium text-n-call-widget-text"
-    >
-      {{ t('LIGACAO_NO_PAINEL.CONVERSA.AGENTE_NA_LIGACAO', { nome: colega }) }}
-    </span>
-    <NextButton
-      :label="tx('FECHAR')"
-      slate
-      faded
-      sm
-      class="!h-11"
-      @click="emit('fechar')"
-    />
-  </div>
-
   <div
     v-else
-    class="dark flex flex-col gap-4 p-4 bg-n-call-widget rounded-2xl shadow-xl outline outline-1 outline-n-call-widget-border"
+    class="dark flex flex-col p-4 bg-n-call-widget rounded-2xl shadow-xl outline outline-1 outline-n-call-widget-border"
+    :class="deitado ? 'gap-3' : 'gap-4'"
     role="dialog"
     :aria-label="tx('TIPO')"
+    :data-deitado="deitado ? '' : undefined"
   >
-    <!-- Cabeçalho: de onde vem a ligação e o que está acontecendo -->
-    <div class="flex items-center gap-2 min-w-0">
+    <!-- Cabeçalho: de onde vem a ligação e o que está acontecendo (deitado, o selo vai na linha de quem liga) -->
+    <div v-if="!deitado" class="flex items-center gap-2 min-w-0">
       <Icon icon="i-ri-whatsapp-fill" class="size-4 shrink-0 text-n-teal-10" />
       <span class="text-sm text-n-call-widget-sub-text truncate flex-1 min-w-0">
         {{ caixa || tx('TIPO') }}
@@ -443,7 +423,7 @@ const BOTAO = 'flex-1 !h-11';
       <Avatar
         :src="contato.avatar"
         :name="contato.nome"
-        :size="48"
+        :size="deitado ? 40 : 48"
         rounded-full
       />
       <div class="min-w-0 flex-1">
@@ -459,10 +439,22 @@ const BOTAO = 'flex-1 !h-11';
           {{ contato.telefone }}
         </p>
       </div>
+      <span
+        v-if="deitado"
+        class="flex items-center gap-1.5 text-sm font-medium shrink-0"
+        :class="selo.cor"
+        aria-live="assertive"
+      >
+        <span
+          class="size-2 rounded-full bg-current animate-pulse"
+          aria-hidden="true"
+        />
+        {{ selo.texto }}
+      </span>
     </div>
 
     <p
-      v-if="tocando && !indoProCelular"
+      v-if="tocando && !indoProCelular && !deitado"
       class="mb-0 text-sm text-n-call-widget-sub-text"
     >
       {{
@@ -501,8 +493,8 @@ const BOTAO = 'flex-1 !h-11';
     <!-- Aviso: o que aconteceu e o que fazer -->
     <div
       v-if="aviso"
-      class="flex gap-3 p-3 rounded-xl outline outline-1"
-      :class="TONS[aviso.tom]"
+      class="flex gap-3 rounded-xl outline outline-1"
+      :class="[TONS[aviso.tom], deitado ? 'px-3 py-2.5' : 'p-3']"
       role="status"
     >
       <Spinner v-if="abrindo" class="size-5 shrink-0 mt-0.5" />
@@ -580,9 +572,11 @@ const BOTAO = 'flex-1 !h-11';
     <div
       v-else
       class="flex gap-2"
-      :class="
-        (tocando || problemaNoMicrofone || acabouSemConversa) && 'flex-col'
-      "
+      :class="[
+        ((tocando && !deitado) || problemaNoMicrofone || acabouSemConversa) &&
+          'flex-col',
+        deitado && 'flex-wrap',
+      ]"
     >
       <template v-if="tocando">
         <NextButton
@@ -594,6 +588,7 @@ const BOTAO = 'flex-1 !h-11';
           faded
           lg
           class="!h-11"
+          :class="deitado && 'flex-1'"
           @click="emit('atender')"
         />
         <NextButton
@@ -604,6 +599,7 @@ const BOTAO = 'flex-1 !h-11';
           teal
           lg
           class="!h-11"
+          :class="deitado && 'flex-1'"
           @click="emit('atender')"
         />
         <NextButton
@@ -613,8 +609,31 @@ const BOTAO = 'flex-1 !h-11';
           faded
           lg
           class="!h-11"
+          :class="deitado && 'flex-1'"
           @click="indoProCelular = true"
         />
+        <!-- Deitado, o "Passar para Bia" (ou Recusar) fica na mesma linha dos outros botões -->
+        <template v-if="deitado">
+          <NextButton
+            v-if="mostraDeixarComAgente"
+            :label="tx('PASSAR_PARA', { nome: agente })"
+            teal
+            faded
+            lg
+            class="!h-11 flex-1"
+            data-deixar-com-agente
+            @click="emit('deixarComAgente')"
+          />
+          <NextButton
+            v-else-if="mostraRecusar"
+            :label="tx('RECUSAR')"
+            ruby
+            faded
+            lg
+            class="!h-11 flex-1"
+            @click="confirmandoRecusa = true"
+          />
+        </template>
       </template>
 
       <NextButton
@@ -735,7 +754,7 @@ const BOTAO = 'flex-1 !h-11';
 
     <!-- Rodapé: ir para a conversa; recusar (tocando) ou diminuir (em ligação) -->
     <div
-      v-if="mostraRodape"
+      v-if="mostraRodape && !deitado"
       class="flex items-center justify-between gap-2 -mx-1 -mb-1"
     >
       <NextButton

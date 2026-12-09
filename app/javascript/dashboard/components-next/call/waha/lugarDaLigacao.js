@@ -3,5 +3,11 @@
 // JanelaDaLigacaoWaha leva para lá, com Teleport, o cartão da ligação desta conversa, que assim não fica por cima das
 // mensagens. Sem conversa aberta, o cartão segue flutuando no canto.
 import { shallowRef } from 'vue';
+import { ESTADOS } from './estados';
 
 export const lugarNaConversa = shallowRef(null);
+
+// Na conversa da ligação, depois que a agente de IA atendeu, o cartão sai: o balão da ligação, com as falas ao vivo,
+// já diz que ela está na ligação. Fora da conversa, o cartão continua ("Acompanhar na conversa").
+export const saiDaConversa = ligacao =>
+  ligacao.agenteIa === true && ligacao.estado === ESTADOS.POR_COLEGA;

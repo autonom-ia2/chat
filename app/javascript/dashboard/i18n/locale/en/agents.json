@@ -2211,7 +2211,6 @@
           "CHAVE_INVALIDA_TEXTO_EQUIPE": "OpenAI rejected the account's key. {nome} won't answer messages or calls until {admin}, who runs the account, replaces it.",
           "POR_CREDITO_NA_OPENAI": "Add credit on OpenAI",
           "TROCAR_A_CHAVE": "Replace the key",
-          "VER_COMO_POR_CREDITO": "See how to add credit",
           "QUEM_RESOLVE": "Who fixes it: {nome}"
         }
       },

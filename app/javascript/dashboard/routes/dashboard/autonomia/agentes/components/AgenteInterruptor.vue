@@ -12,14 +12,12 @@ const props = defineProps({
   desabilitado: { type: Boolean, default: false },
   // #1433: o estado ligado escrito ao lado, quando não é "Atendendo" (o agente da equipe: "Na equipe").
   textoLigado: { type: String, default: '' },
-  // #3530: ligado, mas parado (a OpenAI recusou a chave da conta): a chave fica amarela.
-  alerta: { type: Boolean, default: false },
 });
 
 const emit = defineEmits(['alternar']);
 
 const { t } = useI18n();
-// O estado escrito ao lado ("Sem atender até o crédito voltar") é lido pelo leitor de tela como descrição do botão.
+// O estado escrito ao lado ("Na equipe") é lido pelo leitor de tela como descrição do botão.
 const estadoId = `interruptor-estado-${useId()}`;
 
 const alternar = () => {
@@ -42,11 +40,7 @@ const alternar = () => {
     <span
       aria-hidden="true"
       class="relative inline-flex items-center h-7 transition rounded-full w-12 shrink-0"
-      :class="{
-        'bg-n-amber-9': ligado && alerta,
-        'bg-n-teal-9': ligado && !alerta,
-        'bg-white/30': !ligado,
-      }"
+      :class="ligado ? 'bg-n-teal-9' : 'bg-white/30'"
     >
       <span
         class="absolute bg-white rounded-full shadow size-5 transition-all"

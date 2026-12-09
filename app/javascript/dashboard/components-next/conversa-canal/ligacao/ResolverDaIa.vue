@@ -4,7 +4,8 @@
 // o mesmo da gravação (#3508): sem crédito, a cobrança da OpenAI; sem chave ou chave recusada, a página da chave; e
 // lê que a agente volta sozinha depois. A equipe lê quem resolve, pelo nome de quem administra a conta, e tem
 // "Avisar {admin}": os administradores recebem o pedido no sino (POST waha_calls/:id/avisar_admin, uma vez por ligação,
-// o servidor garante). Depois do toque, o botão diz "Avisamos {admin}"; sem resposta boa, a tela diz o que fazer.
+// o servidor garante). Depois do toque, o botão dá lugar à confirmação "Avisamos {admin}"; sem resposta boa, a tela diz
+// o que fazer.
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { emitter } from 'shared/helpers/mitt';
@@ -79,10 +80,6 @@ const avisar = async () => {
   }
 };
 const rotuloDoAviso = computed(() => {
-  if (jaAvisado.value)
-    return t('LIGACAO_NO_PAINEL.CONVERSA.IA_AVISAMOS', {
-      admin: quemAdministra.value,
-    });
   if (avisando.value) return t('LIGACAO_NO_PAINEL.CONVERSA.IA_AVISANDO');
   return t('LIGACAO_NO_PAINEL.CONVERSA.IA_AVISAR_ADMIN', {
     admin: quemAdministra.value,
@@ -141,12 +138,26 @@ const escrever = () =>
       >
         {{ t(SO_ADMIN[motivo], { admin: quemAdministra, nome }) }}
       </p>
+      <!-- Avisado: uma confirmação (check verde e texto escuro), não um botão desligado. -->
+      <p
+        v-if="podeAvisar && jaAvisado"
+        role="status"
+        class="flex items-center gap-1.5 m-0 min-h-11 text-[13px] font-medium leading-[18px] text-[#0A0A0A] dark:text-[#FAFAFA]"
+        data-avisamos
+      >
+        <span
+          class="i-lucide-circle-check size-4 shrink-0 text-[#008069] dark:text-[#21C063]"
+          aria-hidden="true"
+        />
+        {{
+          t('LIGACAO_NO_PAINEL.CONVERSA.IA_AVISAMOS', { admin: quemAdministra })
+        }}
+      </p>
       <Button
-        v-if="podeAvisar"
+        v-else-if="podeAvisar"
         :label="rotuloDoAviso"
-        :icon="jaAvisado ? 'i-lucide-check' : 'i-lucide-bell'"
+        icon="i-lucide-bell"
         :is-loading="avisando"
-        :disabled="jaAvisado"
         size="sm"
         variant="outline"
         color="slate"

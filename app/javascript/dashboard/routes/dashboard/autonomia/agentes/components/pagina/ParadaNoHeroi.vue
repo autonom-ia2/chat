@@ -1,11 +1,11 @@
 <script setup>
-// #3530 — ao lado do interruptor do topo, quando a agente está parada pela chave da OpenAI da conta (sem crédito ou
-// chave recusada). O interruptor fica travado (apertar não resolve e podia pausar a agente); aqui vai o caminho:
-// quem administra a conta abre onde se resolve, e a equipe lê quem resolve, pelo nome.
+// #3530 — no topo da página, quando a agente está parada pela chave da OpenAI da conta (sem crédito ou chave
+// recusada): no lugar do interruptor, um selo que não se aperta ("Parada: sem crédito"), porque ligar e desligar não
+// resolve e podia pausar a agente. O caminho fica no aviso logo abaixo (FaixaDaParada), para quem administra; a equipe
+// lê aqui quem resolve, pelo nome.
 import { useI18n } from 'vue-i18n';
 import { useQuemAdministra } from 'dashboard/components-next/conversa-canal/ligacao/useQuemAdministra';
 import { usePermissoesDaJornada } from '../../composables/usePermissoesDaJornada';
-import { useCaminhosDasLigacoes } from '../../composables/useLigacoesDoAgente';
 
 defineProps({
   // 'sem_credito' | 'chave_invalida'
@@ -14,34 +14,34 @@ defineProps({
 
 const { t } = useI18n();
 const { podeColocarChave } = usePermissoesDaJornada();
-const { resolverAChave } = useCaminhosDasLigacoes();
 const quemAdministra = useQuemAdministra();
 
 // Chaves por extenso: a trava de i18n confere cada uma.
-const CAMINHO = {
-  sem_credito: 'AGENTS.JORNADA.PAGINA.PARADA.VER_COMO_POR_CREDITO',
-  chave_invalida: 'AGENTS.JORNADA.PAGINA.PARADA.TROCAR_A_CHAVE',
+const SELO = {
+  sem_credito: 'AGENTS.JORNADA.PAGINA.PARADA.LIGADA_SEM_CREDITO',
+  chave_invalida: 'AGENTS.JORNADA.PAGINA.PARADA.LIGADA_CHAVE_INVALIDA',
 };
 </script>
 
 <template>
-  <button
-    v-if="podeColocarChave"
-    type="button"
-    data-caminho-da-parada
-    class="inline-flex items-center gap-1.5 px-2 text-sm font-semibold underline rounded-xl min-h-11 w-fit text-white hover:text-white/85 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
-    @click="resolverAChave(parada)"
-  >
-    {{ t(CAMINHO[parada]) }}
-    <span
-      v-if="parada === 'sem_credito'"
-      class="i-lucide-external-link size-4 shrink-0"
-      aria-hidden="true"
-    />
-  </button>
-  <p v-else data-quem-resolve class="px-2 m-0 text-sm text-white/85">
-    {{
-      t('AGENTS.JORNADA.PAGINA.PARADA.QUEM_RESOLVE', { nome: quemAdministra })
-    }}
-  </p>
+  <div class="flex flex-col items-start gap-1">
+    <!-- Branco com texto âmbar escuro: contraste AA em cima do fundo escuro do topo, nos dois temas. -->
+    <p
+      role="status"
+      data-selo-da-parada
+      class="inline-flex items-center gap-2 px-3 m-0 text-sm font-semibold bg-white rounded-full min-h-11 text-[#7C2D12]"
+    >
+      <span class="i-lucide-circle-pause size-4 shrink-0" aria-hidden="true" />
+      {{ t(SELO[parada]) }}
+    </p>
+    <p
+      v-if="!podeColocarChave"
+      data-quem-resolve
+      class="px-1 m-0 text-sm text-white/85"
+    >
+      {{
+        t('AGENTS.JORNADA.PAGINA.PARADA.QUEM_RESOLVE', { nome: quemAdministra })
+      }}
+    </p>
+  </div>
 </template>

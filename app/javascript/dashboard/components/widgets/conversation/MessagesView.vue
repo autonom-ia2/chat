@@ -1063,8 +1063,9 @@ export default {
         />
       </template>
     </MessageList>
-    <!-- #3530: o cartão da ligação desta conversa entra aqui, acima da caixa de escrever, sem cobrir as mensagens. -->
-    <LugarDaLigacaoNaConversa />
+    <!-- #3530: o cartão da ligação desta conversa entra aqui, acima da caixa de escrever, sem cobrir as mensagens,
+    com o mesmo fundo da caixa de escrever (o papel de parede, na pele do WhatsApp). -->
+    <LugarDaLigacaoNaConversa :class="classesDaBarra" />
     <div
       class="flex relative flex-col bg-n-surface-1"
       :class="[
