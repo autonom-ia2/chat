@@ -38,5 +38,11 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Text do
         expect(processor.extract).to eq("Condições\nAtenção à carência.")
       end
     end
+
+    it 'converts only the broken lines of a mostly UTF-8 file' do
+      stub_bytes("Proteção contra roubo.\n".b + "Cobertura até R$ 50 mil.\n".encode('Windows-1252').b)
+
+      expect(processor.extract).to eq("Proteção contra roubo.\nCobertura até R$ 50 mil.\n")
+    end
   end
 end

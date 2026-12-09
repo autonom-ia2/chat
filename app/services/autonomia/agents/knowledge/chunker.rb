@@ -15,15 +15,14 @@ module Autonomia
       # cabeçalho/sumário, nunca o conteúdo (recall-miss real: "PLUS REASON" em 4 de 2124 chunks).
       # Normaliza whitespace e descarta chunks < MIN_CHUNK chars.
       class Chunker
+        include Janela
+
         MIN_CHUNK = 20
         # Abaixo deste tamanho o chunk acumulado é "pequeno demais p/ ficar sozinho": NÃO fecha,
         # acumula com a próxima unidade (cola título/linha órfã/registro curto ao vizinho) até cruzar
         # o piso. Acima, vira chunk mono-tópico isolado. Calibrado p/ seções curtas de política
         # (frete/troca/parcelamento ~50-90 chars) ficarem cada uma em SEU chunk (recall do sub-tópico).
         MERGE_FLOOR = 45
-        # Procura uma fronteira natural nesta janela final do chunk (em chars) antes do corte duro.
-        BOUNDARY_LOOKBACK = 200
-        BOUNDARIES = ["\n\n", '. ', ".\n", '; ', "\n"].freeze
         # Itens de lista (markdown/numerados) — cada item é uma unidade mono-tópico.
         LIST_ITEM = /\A\s*(?:[-*•]|\d+[.)])\s+/
         # Cabeçalho de seção: unidade curta com cara de título (markdown "#", numeração "47-"/"12."
@@ -104,6 +103,8 @@ module Autonomia
           units.each do |text, record|
             buffer = if heading?(text, record)
                        open_section(result, buffer, text)
+                     elsif record == :question
+                       open_untitled_section(result, buffer, text)
                      elsif text.length > @max
                        emit_long_unit(result, buffer, text)
                      else
@@ -139,6 +140,14 @@ module Autonomia
           buffer = flush(result, buffer) if buffer.strip.length >= MIN_CHUNK
           @heading = text
           append(buffer, text)
+        end
+
+        # #3531: pergunta acima do teto do cabeçalho abre uma seção SEM título herdado. Ela fica no buffer e a resposta
+        # cola nela no mesmo chunk (não vaza para a pergunta anterior); acima do teto do trecho, vai para a janela.
+        def open_untitled_section(result, buffer, text)
+          buffer = flush(result, buffer) if buffer.strip.length >= MIN_CHUNK
+          @heading = nil
+          text.length > @max ? emit_long_unit(result, buffer, text) : append(buffer, text)
         end
 
         # Título recém-visto ainda sozinho no buffer NÃO vira chunk órfão: ele será herdado por
@@ -272,44 +281,6 @@ module Autonomia
             line.include?(' | ') || line =~ /\A[^:\n]{1,60}:\s/ || line =~ LIST_ITEM
           end
           hits >= (lines.size / 2.0).ceil
-        end
-
-        # Fallback p/ unidade única acima de CHUNK_MAX: janela deslizante por chars com overlap,
-        # quebrando em fronteira natural próxima ao fim da janela (lógica original do chunker).
-        # CADA janela herda o cabeçalho da seção corrente; a janela encolhe pelo tamanho do título
-        # p/ o chunk final (título + pedaço) não estourar @max.
-        # #3531: a janela nunca fica menor que metade do teto, e cada volta anda pelo menos metade do trecho que
-        # emite (título + janela), com a fronteira natural valendo só a partir daí: o total fica perto de 2x o corpo.
-        # Antes a janela caía para 20 com cabeçalho longo e o cursor andava 1 caractere por volta.
-        def split_long_unit(unit)
-          reserve = @heading ? @heading.length + 1 : 0
-          window = [@max - reserve, @max / 2, MIN_CHUNK].max
-          min_step = [(window + reserve + 1) / 2, window].min
-          pieces = []
-          cursor = 0
-          length = unit.length
-          while cursor < length
-            stop = boundary_stop(unit, cursor + min_step, [cursor + window, length].min, length)
-            piece = unit[cursor...stop].strip
-            pieces << Chunk.new(text: inherit_heading(piece), heading: @heading, keyword_source: piece) if piece.length >= MIN_CHUNK
-            break if stop >= length
-
-            cursor = [stop - @overlap, cursor + min_step].max
-          end
-          pieces
-        end
-
-        # Tenta terminar o chunk numa fronteira natural dentro dos últimos BOUNDARY_LOOKBACK chars, nunca antes
-        # de earliest; senão corta no limite duro.
-        def boundary_stop(text, earliest, hard_stop, length)
-          return hard_stop if hard_stop >= length
-
-          window_start = [hard_stop - BOUNDARY_LOOKBACK, earliest].max
-          best = BOUNDARIES.filter_map do |sep|
-            idx = text.rindex(sep, hard_stop - 1)
-            idx + sep.length if idx && idx >= window_start
-          end.max
-          best || hard_stop
         end
       end
     end

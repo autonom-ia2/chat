@@ -286,6 +286,8 @@ RSpec.describe Autonomia::Agents::Knowledge::Chunker do
 
       expect(entries.map { |e| e[:metadata][:section_heading].to_s.length }).to all(be <= 240)
       expect(entries.pluck(:text).join).to include('quer saber como funciona?')
+      glued = entries.select { |e| e[:text].include?('Checklist em 18 itens') }
+      expect(glued).to all(satisfy { |e| e[:metadata][:section_heading].nil? && !e[:text].start_with?('Curso?') })
     end
 
     it 'never repeats more than 2x the input, whatever the shape of the text' do
@@ -301,6 +303,21 @@ RSpec.describe Autonomia::Agents::Knowledge::Chunker do
         total = total_chars(described_class.new(input, source_type: source_type).chunks)
         expect(total).to be <= 2 * input.length, "#{source_type}: #{total} > 2x #{input.length}"
       end
+    end
+
+    it 'keeps an over-cap question in the same chunk as its answer, without the previous heading' do
+      long_q = "Em quais situacoes #{'de emergencia medica durante a viagem internacional ' * 5}o segurado tem reembolso?"
+      text = 'Voces entregam no domingo? Sim, das oito as doze horas. Qual o prazo de troca? Trinta dias corridos. ' \
+             'O seguro cobre COVID? Sim, ate o limite do plano. Quem pode ser beneficiario? Qualquer pessoa fisica. ' \
+             "Tem carencia? Nao ha carencia. #{long_q} Sempre que a rede credenciada nao estiver disponivel."
+
+      entries = described_class.new(text, source_type: 'pdf').chunks_with_metadata
+
+      expect(long_q.length).to be_between(241, 700)
+      pair = entries.find { |e| e[:text].include?('o segurado tem reembolso?') }
+      expect(pair[:text]).to include('Sempre que a rede credenciada')
+      expect(pair[:text]).not_to include('Tem carencia?')
+      expect(pair[:metadata][:section_heading]).to be_nil
     end
   end
 end
