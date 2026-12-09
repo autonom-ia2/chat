@@ -127,7 +127,9 @@ export const problemaDaFonte = (
     .map(acao => acao && trocarAcao(acao, onde))
     .filter((acao, i, lista) => acao && lista.indexOf(acao) === i)
     // "Mandar outra foto" já é mandar um arquivo: os dois botões fariam a mesma coisa.
-    .filter((acao, _, lista) => acao !== ACAO.ARQUIVO || !lista.includes(ACAO.FOTO));
+    .filter(
+      (acao, _, lista) => acao !== ACAO.ARQUIVO || !lista.includes(ACAO.FOTO)
+    );
   const parte = agendado ? 'AGENDADO' : 'TEXTO';
   const semConversa = !podeContar && motivo.semConversa ? '_SEM_CONVERSA' : '';
   return {

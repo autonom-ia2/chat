@@ -228,7 +228,12 @@ describe('EtapaConte', () => {
 
   // #3532 — "Mandar arquivo" no balão de um material com problema troca o material, como na caixa da base.
   it('replaces the material from its bubble', async () => {
-    const material = { id: 3, nome: 'loja.com.br', tipo: 'site', estado: 'atencao' };
+    const material = {
+      id: 3,
+      nome: 'loja.com.br',
+      tipo: 'site',
+      estado: 'atencao',
+    };
     const wrapper = montar({
       falas: [...falas, { de: 'material', material, chave: 'm3' }],
       fonteDoMaterial: () => ({

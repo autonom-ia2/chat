@@ -451,6 +451,15 @@ export function useConversaDeCriacao({
   const base = computed(() => materiais.value.filter(m => m.tipo !== 'foto'));
   const semVaga = () => base.value.filter(ocupaVaga).length >= MAX_FONTES;
 
+  const tirar = material => {
+    falhaAoTirar.value = null;
+    falhaAoSubir.value = null;
+    filaDaBase.delete(material.id);
+    materiais.value = materiais.value.filter(m => m.id !== material.id);
+    if (material.fonteId && agenteId.value) return tirarDoServidor(material);
+    return Promise.resolve();
+  };
+
   // #3532 — o novo entra no lugar de um material com problema: o antigo só sai depois de o novo subir (se a subida
   // falhar, os dois ficam e o novo mostra a falha). A troca não ocupa vaga nova.
   const noLugarDe = (antigo, dados, descritor) => {
@@ -727,15 +736,6 @@ export function useConversaDeCriacao({
     AutonomiaBuildThreadsAPI.sendMessage(threadId.value, sinalDeFechar(), {
       force_close: true,
     }).catch(() => null);
-  };
-
-  const tirar = material => {
-    falhaAoTirar.value = null;
-    falhaAoSubir.value = null;
-    filaDaBase.delete(material.id);
-    materiais.value = materiais.value.filter(m => m.id !== material.id);
-    if (material.fonteId && agenteId.value) return tirarDoServidor(material);
-    return Promise.resolve();
   };
 
   // Fecha (ou conta mais uma atualização) uma vez por geração: observa a fase e o agent_id da

@@ -185,7 +185,9 @@ describe('BaseDaCriacao', () => {
 
     await campo.setValue('www.loja.com.br');
     await wrapper.get('[data-base-adicionar] form').trigger('submit');
-    expect(wrapper.emitted('site')).toEqual([['https://www.loja.com.br/', null]]);
+    expect(wrapper.emitted('site')).toEqual([
+      ['https://www.loja.com.br/', null],
+    ]);
     await flushPromises();
     expect(wrapper.find('[data-base-adicionar]').exists()).toBe(false);
     expect(document.activeElement).toBe(

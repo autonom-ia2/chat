@@ -1147,8 +1147,9 @@ describe('useConversaDeCriacao', () => {
       comThread();
       criarFonte();
       const { conversa } = montar();
-      const antigo = conversa.anexarSite('https://www.loja.com.br/precos');
+      conversa.anexarSite('https://www.loja.com.br/precos');
       await flushPromises();
+      const [antigo] = conversa.base.value;
       conversa.anexarArquivo(arquivo('Tabela.pdf', 'application/pdf'), antigo);
       await flushPromises();
 
@@ -1162,8 +1163,9 @@ describe('useConversaDeCriacao', () => {
       comThread();
       criarFonte();
       const { conversa } = montar();
-      const antigo = conversa.anexarSite('https://www.loja.com.br/precos');
+      conversa.anexarSite('https://www.loja.com.br/precos');
       await flushPromises();
+      const [antigo] = conversa.base.value;
       store.dispatch.mockRejectedValueOnce(new Error('422'));
       conversa.anexarSite('https://www.loja.com.br/tabela', antigo);
       await flushPromises();
