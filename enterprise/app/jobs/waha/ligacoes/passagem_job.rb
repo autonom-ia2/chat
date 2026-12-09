@@ -8,5 +8,8 @@ class Waha::Ligacoes::PassagemJob < ApplicationJob
     return if call.nil?
 
     Waha::Ligacoes::Passagem.new(call: call).venceu(passagem_id, fase)
+  rescue Waha::Ligacoes::Passagem::Mudou
+    # A troca que o vigia tentou (o lado extra chegou atrasado) não saiu: a passagem já voltou para quem passou.
+    nil
   end
 end

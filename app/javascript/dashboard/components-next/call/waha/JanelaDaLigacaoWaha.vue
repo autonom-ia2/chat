@@ -335,18 +335,21 @@ ouvirAudio = async (ligacao, url, depois = ESTADOS.EM_LIGACAO) => {
         return;
       }
       // A troca: o colega ficou com a ligação (o aviso do servidor confirma logo depois). O mesmo código com outro
-      // motivo é o áudio aberto em outro lugar, não a passagem.
+      // motivo é o áudio aberto em outro lugar, não a passagem; sem motivo (um proxy pode tirá-lo), o aviso do
+      // servidor ("passada" ou "desfeita") decide.
       if (
         codigo === ABERTA_EM_OUTRO_LUGAR &&
-        motivo === PASSADA_AO_COLEGA &&
         CLIENTE_NA_MUSICA.includes(atual.estado)
       ) {
-        mudar(atual, {
-          estado: ESTADOS.POR_COLEGA,
-          passada: true,
-          emEsperaDesde: null,
-        });
-        return;
+        if (motivo === PASSADA_AO_COLEGA) {
+          mudar(atual, {
+            estado: ESTADOS.POR_COLEGA,
+            passada: true,
+            emEsperaDesde: null,
+          });
+          return;
+        }
+        if (!motivo) return;
       }
       if (codigo === LADO_ENCERRADO) return;
       if (codigo === ABERTA_EM_OUTRO_LUGAR) {

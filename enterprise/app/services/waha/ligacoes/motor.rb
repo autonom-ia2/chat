@@ -18,9 +18,10 @@ class Waha::Ligacoes::Motor
     client.c2y_call_end(session: sessao, call_id: call_id)
   end
 
-  # A ligação como o motor a vê agora (status no vocabulário do Call), ou nil se ele não a conhece mais.
-  def ligacao(call_id)
-    Array(client.c2y_calls(session: sessao)).find { |ligacao| ligacao['id'].to_s == call_id.to_s }
+  # A ligação como o motor a vê agora (status no vocabulário do Call), ou nil se ele não a conhece mais. Dentro de um
+  # pedido de tela, `limite` é o Waha::Client::LIMITE_DA_TELA.
+  def ligacao(call_id, **limite)
+    Array(client.c2y_calls(session: sessao, **limite)).find { |ligacao| ligacao['id'].to_s == call_id.to_s }
   end
 
   # A gravação da ligação (#3508) escrita em `destino`; devolve o sha256 anunciado pelo motor.

@@ -8,8 +8,8 @@ module Waha::Client::Ligacoes
   RECORDING_TIMEOUT = 120
 
   # As ligações que o motor ainda conhece (tocando, em curso, ou que acabaram há menos de 2 min).
-  def c2y_calls(session:)
-    get("/api/#{session}/c2y/calls")
+  def c2y_calls(session:, **limite)
+    get("/api/#{session}/c2y/calls", **limite)
   end
 
   def c2y_call_accept(session:, call_id:)

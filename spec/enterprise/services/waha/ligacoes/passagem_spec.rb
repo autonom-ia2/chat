@@ -196,6 +196,17 @@ describe Waha::Ligacoes::Passagem do
       expect(call.reload.accepted_by_agent_id).to eq(bruno.id)
     end
 
+    it 'o aviso do motor atrasou além dos 10 s, mas o lado extra está lá: o vigia confere e a ligação passa' do
+      allow(motor).to receive(:ligacao).and_return({ 'id' => 'C1', 'audioAttached' => true, 'sideAttached' => false })
+      passagem(bruno).aceitar
+      passagem(bruno).conectou
+      allow(motor).to receive(:ligacao).and_return({ 'id' => 'C1', 'audioAttached' => true, 'sideAttached' => true })
+
+      passagem(marina).venceu(guardada['id'], 'conectando')
+
+      expect(call.reload.accepted_by_agent_id).to eq(bruno.id)
+    end
+
     it 'a troca marca o vigia da fase "trocando"' do
       passagem(bruno).aceitar
 
@@ -290,7 +301,7 @@ describe Waha::Ligacoes::Passagem do
   describe 'quem passou sumiu (regra de 09/12)' do
     let(:motor) do
       instance_double(Waha::Ligacoes::Motor, client: client, sessao: 's1', encerrar: {},
-                                             ligacao: { 'id' => 'C1', 'audioAttached' => false })
+                                             ligacao: { 'id' => 'C1', 'audioAttached' => false, 'sideAttached' => true })
     end
 
     before { passagem(marina).iniciar(bruno, 'direto') }
@@ -364,6 +375,7 @@ describe Waha::Ligacoes::Passagem do
       ate_o_resgate
       passagem(marina).venceu(guardada['id'], 'tocando')
       passagem(ana).aceitar
+      allow(motor).to receive(:ligacao).and_return({ 'id' => 'C1', 'audioAttached' => false, 'sideAttached' => false })
 
       expect { passagem(marina).venceu(guardada['id'], 'conectando') }
         .to have_enqueued_job(Waha::Ligacoes::PassagemJob).with(call.id, anything, 'tocando')

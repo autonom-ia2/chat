@@ -73,13 +73,13 @@ class Waha::Ligacoes::Espera
 
   # O lado extra (o colega) existe no motor: `sideAttached: true`. O socket do navegador abrir não basta: o lado só
   # entra no motor depois. Motor sem resposta conta como fora.
-  def lado_no_motor?
-    agora_no_motor['sideAttached'] == true
+  def lado_no_motor?(**limite)
+    agora_no_motor(**limite)['sideAttached'] == true
   end
 
   # A ligação como o motor a vê agora ({} sem resposta ou sem a ligação).
-  def agora_no_motor
-    @motor.ligacao(@call.provider_call_id).to_h
+  def agora_no_motor(**limite)
+    @motor.ligacao(@call.provider_call_id, **limite).to_h
   rescue Waha::Client::Error
     {}
   end

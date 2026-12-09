@@ -94,9 +94,9 @@ class Waha::Ligacoes::Passagem
   # O áudio do colega conectou. No direto (e no resgate), a ligação passa já; no falar antes, os dois conversam.
   # O navegador avisa quando o socket abre, mas o lado extra só existe no motor quando ele diz `sideAttached` (o aviso
   # dele chama este passo já `confirmado`). Sem o lado no motor, nada muda aqui: a troca sairia antes e o motor
-  # responderia no_side. O aviso do motor, ou o tempo de conectar, decide.
+  # responderia no_side. O aviso do motor decide, ou o vigia dos 10 s, que confere o motor antes de desfazer.
   def conectou(confirmado: false)
-    return unless confirmado || espera.lado_no_motor?
+    return unless confirmado || espera.lado_no_motor?(**Waha::Client::LIMITE_DA_TELA)
 
     atual = mudar!(fases: %w[conectando]) do |passagem|
       raise Mudou, 'not for this agent' unless passagem['aceito_por'] == @agent.id
@@ -142,6 +142,7 @@ class Waha::Ligacoes::Passagem
     return unless @call.in_progress? && passagem.to_h.values_at('id', 'fase') == [id, fase]
     return resgate.conferir(id) if fase == 'conferindo'
     return desfazer('falhou', id, trocando: true) if fase == 'trocando'
+    return Waha::Ligacoes::AvisoDoMotor.lado_entrou(@call, passagem) if fase == 'conectando' && espera.lado_no_motor?
 
     vencer_o_toque(passagem, id, fase)
   end
