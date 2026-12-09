@@ -11,15 +11,21 @@
 # de um callback do Enterprise já impediu o envio). E nada se confirma ao motor sem o arquivo lá: o registro que ficou
 # sem ele baixa de novo do motor e sobe outra vez.
 #
+# O motor entrega OGG; o painel guarda em MP3, o formato que abre em qualquer celular e computador de quem baixa a
+# gravação. O sha256 conferido e confirmado ao motor é o do arquivo dele, antes da conversão.
+#
 # O estado que a conversa mostra fica em `meta['gravacao']` do `Call`:
 #   estado: a_caminho | nao_gravada | pronta | parcial; atrasada: true (o motor marcou `overdue`);
 #   parou_em: segundos gravados (parcial); equipe_avisada: true (a equipe da plataforma recebe o aviso).
 class Waha::Ligacoes::Gravacao
   class ShaDiferente < StandardError; end
+  class ConversaoFalhou < StandardError; end
 
   CHAVE = 'gravacao'.freeze
   GUARDADAS = %w[pronta parcial].freeze
-  TIPO = 'audio/ogg'.freeze
+  TIPO = 'audio/mpeg'.freeze
+  # Estéreo sem `joint_stereo`: cada lado fica no seu canal, sem mistura, que é como o resumo separa cliente e atendente.
+  MP3 = %w[-map 0:a:0 -c:a libmp3lame -b:a 96k -joint_stereo 0 -f mp3].freeze
   TRAVA_TTL = 10.minutes.to_i
 
   def self.estado(call)
@@ -94,12 +100,21 @@ class Waha::Ligacoes::Gravacao
     existente = gravacao_existente(call, linha)
     return if existente && no_armazenamento?(existente)
 
-    blob = ActiveStorage::Blob.create_and_upload!(io: arquivo, filename: nome_do_arquivo(call), content_type: TIPO)
+    blob = subir_em_mp3(call, arquivo.path)
     # `update!`, não `attach`: o `attach` que não salva devolve nil calado, e a gravação seria confirmada sem o arquivo.
     return existente.record.update!(existente.name => blob) if existente
     return call.update!(recording: blob) if linha.nil?
 
     linha.attachments.create!(account_id: call.account_id, file_type: :audio, file: blob, meta: { 'gravacao_da_ligacao' => true })
+  end
+
+  def subir_em_mp3(call, original)
+    Tempfile.create(%w[ligacao .mp3], binmode: true) do |mp3|
+      _saida, erro, status = Open3.capture3('ffmpeg', '-nostdin', '-loglevel', 'error', '-y', '-i', original, *MP3, mp3.path)
+      raise ConversaoFalhou, erro.to_s.lines.first.to_s.strip unless status.success?
+
+      File.open(mp3.path, 'rb') { |io| ActiveStorage::Blob.create_and_upload!(io: io, filename: nome_do_arquivo(call), content_type: TIPO) }
+    end
   end
 
   def gravacao_existente(call, linha)
@@ -137,7 +152,7 @@ class Waha::Ligacoes::Gravacao
   end
 
   def nome_do_arquivo(call)
-    "ligacao-#{call.created_at.in_time_zone(Time.zone).strftime('%Y-%m-%d-%H%M')}.ogg"
+    "ligacao-#{call.created_at.in_time_zone(Time.zone).strftime('%Y-%m-%d-%H%M')}.mp3"
   end
 
   def parcial?

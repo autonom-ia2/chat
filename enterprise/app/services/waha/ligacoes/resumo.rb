@@ -183,7 +183,7 @@ class Waha::Ligacoes::Resumo
   # Os dois lados da gravação em arquivos separados (mono), apagados no fim.
   def com_os_lados
     Dir.mktmpdir('ligacao') do |pasta|
-      original = File.join(pasta, 'ligacao.ogg')
+      original = File.join(pasta, "ligacao#{arquivo.filename.extension_with_delimiter}")
       File.binwrite(original, arquivo.download)
       lados = LADOS.to_h { |lado, _| [lado, File.join(pasta, "#{lado}.ogg")] }
       separar(original, lados)

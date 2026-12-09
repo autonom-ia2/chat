@@ -13,6 +13,7 @@ A causa: `Waha::Ligacoes::Gravacao#anexar` criava o anexo com `io:`, e o ActiveS
 - **O anexo que ficou sem arquivo recebe o novo com `update!`**, não `attach`: o `attach` que não salva devolve `nil` calado, e a gravação seria confirmada sem o arquivo.
 - **Nenhuma promessa eterna no resumo.** `Resumo.visivel` mostra `nao_deu` ("Tentar de novo", que já existia) para o `fazendo` mais velho que a `TRAVA_TTL` (30 min), e para a gravação guardada há mais que isso sem resumo nenhum (`guardada_em`, novo na gravação). O `feito_ou_fazendo?` usa o mesmo critério, então o botão funciona onde aparece, e o pedido novo troca a `cadeia`: a tentativa agendada antes sai sem fazer nada e a conta não paga duas vezes.
 - **O `ResumoJob` relê o estado já com a trava.** Antes, o "pronto" e a `cadeia` eram lidos antes de pegar a trava: o job que pegava a vez logo depois de outro terminar refazia o resumo, e a conta pagava duas vezes (achado do Codex, anterior a esta entrega). Com o "Tentar de novo" agora visível também durante as esperas, esse caminho ficou mais provável, então entrou aqui.
+- **A gravação é guardada em MP3** (pedido do Rodrigo, 09/12/2026, no mesmo PR). O motor entrega OGG, que muita gente não consegue abrir no computador ou no celular ao baixar. O painel converte com o ffmpeg da imagem (`libmp3lame`, 96 kbps, estéreo sem `joint_stereo`, para cada lado ficar no seu canal: é assim que o resumo separa cliente e atendente). O sha256 conferido e confirmado ao motor continua sendo o do arquivo dele. Se a conversão falhar, nada é guardado nem confirmado: o job tenta de novo, e o motor repete o aviso. As gravações já guardadas continuam em OGG, e o resumo lê os dois formatos.
 - **O caminho compartilhado de anexo de áudio fica igual.** `Enterprise::Concerns::Attachment` não mudou; WhatsApp oficial (Cloud direto e coexistência) e as demais entradas de áudio seguem como estão.
 
 ## O que ficou de fora
@@ -25,6 +26,6 @@ A causa: `Waha::Ligacoes::Gravacao#anexar` criava o anexo com `io:`, e o ActiveS
 
 ## Validação
 
-- RuboCop 1.75.6 (Ruby 3.4.4 no M4) nos seis arquivos Ruby alterados: sem ocorrências.
+- RuboCop 1.75.6 (Ruby 3.4.4 no M4) nos arquivos Ruby alterados: sem ocorrências. A conversão (OGG → MP3 → os dois lados em mono) foi testada com o ffmpeg local no `spec/assets/sample.ogg`.
 - RSpec só roda na CI (sem Ruby 3.4.13 local).
 - Revisão: `/code-review` (4 achados menores, registrados acima) e Codex. O Codex apontou um spec que falharia (um blob sem arquivo e sem identificação quebra já na preparação; ele foi trocado pelo arquivo apagado do armazenamento depois de guardado) e a corrida de cobrança do `ResumoJob` (consertada).
