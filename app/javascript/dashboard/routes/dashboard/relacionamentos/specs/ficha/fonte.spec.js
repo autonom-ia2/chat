@@ -12,7 +12,18 @@ const ID_QUE_NAO_EXISTE = 9999;
 
 const fonte = fichaFonte({ demo: 'cheio', atraso: 0 });
 
-beforeEach(esquecerEscritas);
+// Os horários da demonstração são "tantos dias atrás" a partir de agora, e
+// cada leitura recalcula: com o relógio parado (só a data; o setTimeout do
+// atraso continua de verdade), duas leituras seguidas não cruzam a virada de
+// um segundo (#3520).
+beforeEach(() => {
+  esquecerEscritas();
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-11-11T12:00:00Z'));
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 describe('fichaFonte sem demonstração', () => {
   // O que a fonte real faz está em fonteReal.spec.js.
@@ -44,16 +55,6 @@ describe('fichaFonte com ?demo=vazio', () => {
 });
 
 describe('dados da demonstração', () => {
-  // Os horários são "tantos dias atrás" a partir de agora: com o relógio
-  // parado, duas leituras seguidas não cruzam a virada de um segundo.
-  beforeEach(() => {
-    vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(new Date('2026-11-11T12:00:00Z'));
-  });
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
   it('são sempre os mesmos para o mesmo id', async () => {
     expect(await fonte.conversas(ID_CLIENTE_COMPLETO)).toEqual(
       await fonte.conversas(ID_CLIENTE_COMPLETO)

@@ -70,8 +70,10 @@ RSpec.describe Featurable do
     end
   end
 
-  it 'keeps feature_flags_ext_3 empty until an extension column is needed' do
-    expect(described_class.feature_flag_mappings_for(described_class::FEATURE_LIST)['feature_flags_ext_3']).to eq({})
+  it 'keeps every flag of feature_flags_ext_3 at its recorded position' do
+    # #3502: ligacoes_no_painel é a primeira da ext_3.
+    expect(described_class.feature_flag_mappings_for(described_class::FEATURE_LIST)['feature_flags_ext_3'])
+      .to eq({ 1 => :feature_ligacoes_no_painel })
   end
 
   it 'brings the flags of the upstream 4.19.1 and 4.20.1 turned off' do

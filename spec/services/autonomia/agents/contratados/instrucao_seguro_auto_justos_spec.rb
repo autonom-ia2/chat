@@ -63,9 +63,11 @@ RSpec.describe Autonomia::Agents::Contratados::Instrucao do
   end
 
   # Aceite 4, 12 e 13 do plano de produto e R-J7/R-P21: o que a instrução precisa dizer para o teste ao vivo passar.
-  it 'só anual, nunca pergunta do condutor jovem, nome do CPF nunca dito e proposta só depois do resumo confirmado' do
+  # #3505: a pergunta do condutor jovem só quando a corretora a liga (7.3.1).
+  it 'só anual, condutor jovem só pela lista da corretora, nome do CPF nunca dito e proposta só depois do resumo confirmado' do
     expect(texto).to include('Você vende só o seguro anual',
-                             'Nunca pergunte se alguém com menos de 24 anos dirige o carro.',
+                             'Fora da lista da 7.3.1, não pergunte garagem',
+                             'nunca pergunte se alguém com menos de 24 anos dirige o carro ou se outra pessoa dirige mais.',
                              'nunca chegam a você e você nunca os diz',
                              '`condutor_jovem_no_preco`', '`cliente_confirmou_resumo: true`',
                              'Com `pdf_vai_junto` false, nunca diga que mandou PDF',
@@ -135,7 +137,8 @@ RSpec.describe Autonomia::Agents::Contratados::Instrucao do
   # ou é desistida não deixa o cliente pagar antes da equipe.
   it 'uma pergunta por vez na coleta, condutor verdadeiro e espera da equipe antes de pagar' do
     expect(texto).to include('cumprimente e peça só a placa do carro',
-                             'por último, sozinha: "O carro já tem seguro hoje?"',
+                             'depois, sozinha: "O carro já tem seguro hoje?"',
+                             'por último, as perguntas que a Corretora Exemplo pediu para você fazer (7.3.1)',
                              'não tire o dado verdadeiro',
                              'que ele espere a equipe antes de pagar no app',
                              'sem pagamento nada é cobrado e a proposta vence sozinha em 24 dias',

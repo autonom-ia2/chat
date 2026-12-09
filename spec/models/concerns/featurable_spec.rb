@@ -162,12 +162,14 @@ RSpec.describe Featurable do
         described_class::FEATURES_BY_COLUMN.slice('feature_flags', 'feature_flags_ext_1').values.flat_map(&:values)
       end
       let(:flags_da_ext_2) { described_class::FEATURES_BY_COLUMN['feature_flags_ext_2'].values }
+      # #3502: a ext_3 também entra na lista de todas (ligacoes_no_painel).
+      let(:flags_da_ext_3) { described_class::FEATURES_BY_COLUMN['feature_flags_ext_3'].values }
 
       it 'lists the feature_flags_ext_2 flags among all, and selects only the ext_1 one that was turned on' do
         account.enable_features!('data_import')
 
         expect(flags_da_ext_2).to include(:feature_contato_relacao)
-        expect(account.all_feature_flags).to match_array(flags_das_outras_colunas + flags_da_ext_2)
+        expect(account.all_feature_flags).to match_array(flags_das_outras_colunas + flags_da_ext_2 + flags_da_ext_3)
         expect(account.reload.selected_feature_flags).to include(:feature_data_import)
         expect(account.selected_feature_flags - flags_das_outras_colunas).to be_empty
         expect(account.feature_flags_ext_2).to eq(0)

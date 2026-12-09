@@ -3,18 +3,37 @@ import { computed, nextTick, ref, useId, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import AgenteErro from './AgenteErro.vue';
 import CampoErro from './CampoErro.vue';
-import { MAX_NOME, MAX_SOBRE } from '../constants/contratados';
+import EscolhaRadio from './EscolhaRadio.vue';
+import HorarioDaEquipe from './HorarioDaEquipe.vue';
+import {
+  COMPORTAMENTOS,
+  COMPORTAMENTO_PADRAO,
+  MAX_NOME,
+  MAX_SOBRE,
+} from '../constants/contratados';
 import { CLASSE_DO_CAMPO, anelDoCampo } from '../utils/campo';
+import {
+  diasDaEquipe,
+  horarioParaOServidor,
+  horarioValido,
+  temDiaAberto,
+} from '../utils/horarioDaEquipe';
 
 // #3211 — os dados da corretora no agente contratado (mockup aprovado, estados 03, 04 e 15). Um componente só para
 // os dois usos:
 // - `contratar` (passo 1 da página do modelo): o nome do agente, o nome e a apresentação da corretora;
-// - `editar` (gaveta "Corretora" da página do agente): só os dois da corretora; o nome do agente fica na gaveta de
-//   foto e nome. `inicial` traz o que está gravado.
+// - `editar` (gaveta da página do agente): a `parte` que o "Alterar" abriu. `inicial` traz o que está gravado.
 // O botão de enviar fica no rodapé da gaveta de quem usa, que chama `enviar()` (exposto). Os obrigatórios vazios
 // bloqueiam o envio aqui mesmo; a recusa do servidor chega por `erro` ({ campo, texto }, utils/contratado): com
 // `campo`, o campo fica marcado com o texto embaixo; sem `campo`, ou com um campo que esta tela não mostra (o nome do
 // agente no `editar`), o texto vai para o topo do formulário.
+// #3505: o contratar leva também o jeito de atender (consultivo ou objetivo, o par da Lia: quando o agente explica o
+// seguro; começa no padrão) e o horário da equipe (HorarioDaEquipe; sem nada guardado, seg. a sex., 09:00 às 18:00; o
+// servidor confere de novo). No `editar`, cada "Alterar" da página abre uma `parte`: `falar` (o bloco "Nome e jeito de
+// falar": o nome do agente, o nome e a apresentação da corretora e o jeito) ou `horario` (do bloco "Quando passa para
+// a equipe"). O que a parte não mostra vai como está guardado (o servidor confere os três nomes juntos) ou não vai (o
+// jeito e o horário): assim o "Salvar" do jeito de falar nunca grava um horário que ninguém escolheu no contratado de
+// antes.
 const props = defineProps({
   modo: {
     type: String,
@@ -22,7 +41,14 @@ const props = defineProps({
     validator: v => ['contratar', 'editar'].includes(v),
   },
   inicial: { type: Object, default: () => ({}) },
-  // O nome do agente, para a ajuda da apresentação no `editar`.
+  // Só no `editar`: o assunto da gaveta.
+  parte: {
+    type: String,
+    default: 'falar',
+    validator: v => ['falar', 'horario'].includes(v),
+  },
+  // O nome do agente, para as ajudas da parte que não mostra o campo do nome (o horário); onde ele aparece, vale o que
+  // a pessoa escreve nele.
   nome: { type: String, default: '' },
   ocupado: { type: Boolean, default: false },
   erro: { type: Object, default: null },
@@ -33,46 +59,94 @@ const emit = defineEmits(['enviar']);
 const { t } = useI18n();
 const base = `corretora-${useId()}`;
 const contratar = computed(() => props.modo === 'contratar');
+// Os assuntos de cada parte do `editar`; o contratar mostra todos.
+const DA_PARTE = {
+  falar: ['nome', 'corretora', 'jeito'],
+  horario: ['horario'],
+};
+const mostra = bloco =>
+  contratar.value || DA_PARTE[props.parte].includes(bloco);
 
 const nomeAgente = ref(props.inicial.nomeAgente || '');
 const nomeCorretora = ref(props.inicial.nomeCorretora || '');
 const sobreCorretora = ref(props.inicial.sobreCorretora || '');
+const dias = ref(diasDaEquipe(props.inicial.horarioEquipe));
+const comportamentoInicial = COMPORTAMENTOS.includes(
+  props.inicial.comportamento
+)
+  ? props.inicial.comportamento
+  : COMPORTAMENTO_PADRAO;
+const comportamento = ref(comportamentoInicial);
 const campoNome = ref(null);
 const campoCorretora = ref(null);
 const campoSobre = ref(null);
+const campoHorario = ref(null);
 
 const CAMPOS = {
   nome_agente: { valor: nomeAgente, elemento: campoNome },
   nome_corretora: { valor: nomeCorretora, elemento: campoCorretora },
   sobre_corretora: { valor: sobreCorretora, elemento: campoSobre },
 };
+// O horário recusado diz qual dos dois problemas a pessoa tem na tela: nenhum dia marcado, ou um dia com as horas
+// trocadas (esse dia também fica marcado no DiaDoHorario). Vale para a recusa do servidor, que tem a mesma regra.
+// O texto diz o problema que a tela vê; sem nenhum (a recusa veio só do servidor), o texto geral, sem apontar um dia
+// vermelho que não existe.
+const erroDoHorarioNaTela = () => {
+  if (!temDiaAberto(dias.value))
+    return t('AGENTS.CONTRATADOS.HORARIO.ERRO_SEM_DIA');
+  if (!horarioValido(dias.value))
+    return t('AGENTS.CONTRATADOS.HORARIO.ERRO_HORAS');
+  return t('AGENTS.CONTRATADOS.HORARIO.ERRO', {
+    acao: contratar.value
+      ? t('AGENTS.CONTRATADOS.CONTRATAR.ENVIAR')
+      : t('AGENTS.CONTRATADOS.CORRETORA.SALVAR'),
+  });
+};
 const ERRO_LOCAL = {
   nome_agente: () => t('AGENTS.CONTRATADOS.CONTRATAR.NOME.ERRO'),
   nome_corretora: () => t('AGENTS.CONTRATADOS.CONTRATAR.CORRETORA.ERRO'),
+  horario_equipe: erroDoHorarioNaTela,
 };
 const obrigatorios = computed(() =>
-  contratar.value ? ['nome_agente', 'nome_corretora'] : ['nome_corretora']
+  mostra('nome') ? ['nome_agente', 'nome_corretora'] : []
 );
 // Os campos que esta tela mostra: a recusa de outro campo não pode sumir sem mensagem.
-const exibidos = computed(() => [...obrigatorios.value, 'sobre_corretora']);
+const exibidos = computed(() => [
+  ...obrigatorios.value,
+  ...(mostra('corretora') ? ['sobre_corretora'] : []),
+  ...(mostra('jeito') ? ['comportamento'] : []),
+  ...(mostra('horario') ? ['horario_equipe'] : []),
+]);
 const recusaNaTela = erro =>
   Boolean(erro?.campo) && exibidos.value.includes(erro.campo);
+
+// O nome do agente nas ajudas, o mesmo das outras telas: no contratar, o que a pessoa já escreveu no primeiro campo;
+// vazio, as ajudas falam em "o agente".
+const nomeDaAjuda = computed(() =>
+  mostra('nome') ? nomeAgente.value.trim() : props.nome
+);
+const sobreAjuda = computed(() =>
+  nomeDaAjuda.value
+    ? t('AGENTS.CONTRATADOS.CORRETORA.SOBRE_AJUDA', { nome: nomeDaAjuda.value })
+    : t('AGENTS.CONTRATADOS.CONTRATAR.SOBRE.AJUDA')
+);
+const jeitoAjuda = computed(() =>
+  nomeDaAjuda.value
+    ? t('AGENTS.CONTRATADOS.JEITO.AJUDA_DO_AGENTE', { nome: nomeDaAjuda.value })
+    : t('AGENTS.CONTRATADOS.JEITO.AJUDA')
+);
 
 const rotulos = computed(() =>
   contratar.value
     ? {
         corretora: t('AGENTS.CONTRATADOS.CONTRATAR.CORRETORA.ROTULO'),
         sobre: t('AGENTS.CONTRATADOS.CONTRATAR.SOBRE.ROTULO'),
-        sobreAjuda: t('AGENTS.CONTRATADOS.CONTRATAR.SOBRE.AJUDA'),
         exemplo: t('AGENTS.CONTRATADOS.CONTRATAR.SOBRE.EXEMPLO'),
       }
     : {
         corretora: t('AGENTS.CONTRATADOS.CORRETORA.NOME'),
         sobre: t('AGENTS.CONTRATADOS.CORRETORA.SOBRE'),
-        sobreAjuda: t('AGENTS.CONTRATADOS.CORRETORA.SOBRE_AJUDA', {
-          nome: props.nome,
-        }),
-        exemplo: undefined,
+        exemplo: t('AGENTS.CONTRATADOS.CONTRATAR.SOBRE.EXEMPLO'),
       }
 );
 
@@ -81,22 +155,57 @@ const faltando = ref([]);
 // A recusa do servidor à vista: sai quando a pessoa mexe no campo que ela marcou.
 const doServidor = ref(props.erro);
 
-const focar = campo => CAMPOS[campo]?.elemento.value?.focus();
+const opcoesDoJeito = computed(() =>
+  COMPORTAMENTOS.map(valor => ({
+    valor,
+    titulo:
+      valor === 'objetivo'
+        ? t('AGENTS.CONTRATADOS.JEITO.OBJETIVO')
+        : t('AGENTS.CONTRATADOS.JEITO.CONSULTIVO'),
+    texto:
+      valor === 'objetivo'
+        ? t('AGENTS.CONTRATADOS.JEITO.OBJETIVO_TEXTO')
+        : t('AGENTS.CONTRATADOS.JEITO.CONSULTIVO_TEXTO'),
+  }))
+);
+const campoJeito = ref(null);
+const erroNoTopo = ref(null);
+
+const focar = campo => {
+  if (campo === 'comportamento') {
+    campoJeito.value?.querySelector('[role="radio"][tabindex="0"]')?.focus();
+    return;
+  }
+  if (campo === 'horario_equipe') {
+    campoHorario.value?.focar();
+    return;
+  }
+  CAMPOS[campo]?.elemento.value?.focus();
+};
 
 watch(
   () => props.erro,
   async erro => {
     doServidor.value = erro;
-    if (!recusaNaTela(erro)) return;
+    if (!erro) return;
     await nextTick();
-    focar(erro.campo);
+    // O erro geral (a rede caiu, ou um campo que esta tela não mostra) fica no topo; no celular o botão está lá
+    // embaixo, e sem rolar parece que nada aconteceu.
+    if (recusaNaTela(erro)) focar(erro.campo);
+    else
+      erroNoTopo.value?.$el?.scrollIntoView?.({
+        block: 'start',
+        behavior: 'smooth',
+      });
   }
 );
 
 const erroDe = campo => {
   if (faltando.value.includes(campo)) return ERRO_LOCAL[campo]();
-  if (doServidor.value?.campo === campo) return doServidor.value.texto;
-  return '';
+  if (doServidor.value?.campo !== campo) return '';
+  return campo === 'horario_equipe'
+    ? erroDoHorarioNaTela()
+    : doServidor.value.texto;
 };
 const erroDoTopo = computed(() =>
   doServidor.value && !recusaNaTela(doServidor.value)
@@ -115,6 +224,17 @@ const mexeu = campo => {
   if (doServidor.value?.campo === campo) doServidor.value = null;
 };
 
+const mudouHorario = novos => {
+  dias.value = novos;
+  mexeu('horario_equipe');
+};
+const erroDoHorario = computed(() => erroDe('horario_equipe'));
+
+const mudouJeito = valor => {
+  comportamento.value = valor;
+  mexeu('comportamento');
+};
+
 const limpos = () => ({
   nomeAgente: nomeAgente.value.trim(),
   nomeCorretora: nomeCorretora.value.trim(),
@@ -127,27 +247,34 @@ const enviar = () => {
   faltando.value = obrigatorios.value.filter(
     campo => !CAMPOS[campo].valor.value.trim()
   );
+  if (mostra('horario') && !horarioValido(dias.value)) {
+    faltando.value.push('horario_equipe');
+  }
   if (faltando.value.length) {
     focar(faltando.value[0]);
     return;
   }
   doServidor.value = null;
-  emit(
-    'enviar',
-    contratar.value
-      ? valores
-      : {
-          nomeCorretora: valores.nomeCorretora,
-          sobreCorretora: valores.sobreCorretora,
-        }
-  );
+  const campos = mostra('nome') ? { ...valores } : {};
+  if (mostra('jeito')) campos.comportamento = comportamento.value;
+  if (mostra('horario')) {
+    campos.horarioEquipe = horarioParaOServidor(dias.value);
+  }
+  emit('enviar', campos);
 };
 
-// Para a gaveta não fechar por Esc ou clique fora com o que a pessoa escreveu.
+// Para a gaveta não fechar por Esc ou clique fora com o que a pessoa escreveu ou marcou.
+const horarioInicial = JSON.stringify(
+  horarioParaOServidor(diasDaEquipe(props.inicial.horarioEquipe))
+);
 const temMudanca = () => {
   const valores = limpos();
-  return Object.keys(valores).some(
-    chave => valores[chave] !== (props.inicial[chave] || '').trim()
+  return (
+    Object.keys(valores).some(
+      chave => valores[chave] !== (props.inicial[chave] || '').trim()
+    ) ||
+    JSON.stringify(horarioParaOServidor(dias.value)) !== horarioInicial ||
+    comportamento.value !== comportamentoInicial
   );
 };
 
@@ -169,11 +296,12 @@ defineExpose({ enviar, temMudanca });
     </p>
     <AgenteErro
       v-if="erroDoTopo"
+      ref="erroNoTopo"
       data-erro-do-formulario
       :titulo="erroDoTopo"
     />
 
-    <div v-if="contratar" class="flex flex-col gap-1">
+    <div v-if="mostra('nome')" class="flex flex-col gap-1">
       <label :for="`${base}-nome`" class="text-sm font-medium text-n-slate-12">
         {{ t('AGENTS.CONTRATADOS.CONTRATAR.NOME.ROTULO') }}
       </label>
@@ -200,7 +328,7 @@ defineExpose({ enviar, temMudanca });
       </p>
     </div>
 
-    <div class="flex flex-col gap-1">
+    <div v-if="mostra('corretora')" class="flex flex-col gap-1">
       <label
         :for="`${base}-corretora`"
         class="text-sm font-medium text-n-slate-12"
@@ -227,7 +355,7 @@ defineExpose({ enviar, temMudanca });
       />
     </div>
 
-    <div class="flex flex-col gap-1">
+    <div v-if="mostra('corretora')" class="flex flex-col gap-1">
       <label :for="`${base}-sobre`" class="text-sm font-medium text-n-slate-12">
         {{ rotulos.sobre }}
       </label>
@@ -259,7 +387,7 @@ defineExpose({ enviar, temMudanca });
       />
       <div class="flex items-start justify-between gap-3">
         <p :id="`${base}-sobre-ajuda`" class="m-0 text-sm text-n-slate-11">
-          {{ rotulos.sobreAjuda }}
+          {{ sobreAjuda }}
         </p>
         <p
           :id="`${base}-sobre-contador`"
@@ -275,5 +403,42 @@ defineExpose({ enviar, temMudanca });
         </p>
       </div>
     </div>
+
+    <div
+      v-if="mostra('jeito')"
+      ref="campoJeito"
+      data-jeito-de-atender
+      class="relative flex flex-col gap-2"
+    >
+      <p :id="`${base}-jeito`" class="m-0 text-sm font-medium text-n-slate-12">
+        {{ t('AGENTS.CONTRATADOS.JEITO.ROTULO') }}
+      </p>
+      <p :id="`${base}-jeito-ajuda`" class="m-0 text-sm text-n-slate-11">
+        {{ jeitoAjuda }}
+      </p>
+      <CampoErro
+        v-if="erroDe('comportamento')"
+        :id="`${base}-comportamento-erro`"
+        :texto="erroDe('comportamento')"
+      />
+      <EscolhaRadio
+        :model-value="comportamento"
+        :rotulo="t('AGENTS.CONTRATADOS.JEITO.ROTULO')"
+        :opcoes="opcoesDoJeito"
+        @update:model-value="mudouJeito"
+      />
+    </div>
+
+    <HorarioDaEquipe
+      v-if="mostra('horario')"
+      ref="campoHorario"
+      :nome="nomeDaAjuda"
+      :rotulo-oculto="!contratar"
+      :recolher-no-celular="contratar"
+      :model-value="dias"
+      :desabilitado="ocupado"
+      :erro="erroDoHorario"
+      @update:model-value="mudouHorario"
+    />
   </form>
 </template>

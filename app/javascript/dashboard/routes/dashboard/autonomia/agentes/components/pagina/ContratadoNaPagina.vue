@@ -12,7 +12,9 @@ import { descritorDe } from '../../constants/contratados';
 // - #3270: a faixa do período grátis (FaixaDoPlano), primeiro: quantos dias faltam, ou que o agente está pausado;
 // - o aviso de que começou a atender, logo depois do último passo (`atendendoNo`: o nome da caixa, ou vazio);
 // - o aviso da Universal que recusou o acesso depois (a senha mudou), com "Cadastrar a senha nova";
-// - "Corretora e acesso": o nome da corretora e o estado do acesso ao portal, cada um com "Alterar";
+// - o acesso ao fornecedor: o estado dele, com "Alterar" (ou "Cadastrar"), que abre a gaveta do acesso. #3505: a
+//   corretora e o jeito foram para o bloco "Nome e jeito de falar" e o horário da equipe para "Quando passa para a
+//   equipe" (PaginaBlocos), como na página dos outros agentes;
 // - "O que {nome} faz".
 // Quem só vê lê tudo, sem os botões. O acesso ao portal é só do administrador (Tarefa 21): quem gerencia sem ser
 // administrador não ganha "Cadastrar a senha nova" nem "Alterar" do acesso (abririam uma gaveta sem saída), e lê
@@ -26,12 +28,11 @@ const props = defineProps({
   atendendoNo: { type: String, default: '' },
 });
 
-const emit = defineEmits(['alterarCorretora', 'alterarAcesso']);
+const emit = defineEmits(['alterarAcesso']);
 
 const { t } = useI18n();
 const { isAdmin } = useAdmin();
 const mudaAcesso = computed(() => props.podeGerenciar && isAdmin.value);
-const soAdmin = computed(() => props.podeGerenciar && !isAdmin.value);
 
 const dados = computed(() => props.agente.contratado || {});
 const prefixo = computed(() => descritorDe(dados.value.modelo)?.prefixo);
@@ -40,8 +41,24 @@ const tDoModelo = (chave, ...valores) =>
 const acesso = computed(() => dados.value.acesso || null);
 const recusado = computed(() => acesso.value?.estado === 'recusado');
 const conferido = computed(() => acesso.value?.estado === 'ok');
+// #3505: quem só vê também lê quem resolve, quando o acesso não está conferido (sem isso, o "Recusado" fica sem saída).
+// No recusado, quem resolve já está no aviso de cima (GARANTIA_SEM_ACESSO): o cartão não repete.
+const soAdmin = computed(
+  () =>
+    !isAdmin.value &&
+    !recusado.value &&
+    (props.podeGerenciar || !conferido.value)
+);
 // Só o login que a Universal aceitou fica guardado (com a dica): sem ele, não há o que alterar, e o botão cadastra.
 const cadastrado = computed(() => Boolean(acesso.value?.login_dica));
+
+// O mesmo nome do aviso quando recusado ("Cadastrar a senha nova"); sem login guardado, "Cadastrar".
+const rotuloDoAcesso = computed(() => {
+  if (recusado.value) return tDoModelo('PAGINA.AVISO_RECUSADO.ACAO');
+  return cadastrado.value
+    ? t('AGENTS.CONTRATADOS.PAGINA.ALTERAR')
+    : t('AGENTS.CONTRATADOS.PAGINA.CADASTRAR');
+});
 
 const itensFaz = computed(() => [
   { chave: 'duvidas', texto: tDoModelo('MODELO.FAZ.DUVIDAS') },
@@ -69,48 +86,32 @@ const itensFaz = computed(() => [
     v-if="recusado"
     data-aviso-recusado
     :titulo="tDoModelo('PAGINA.AVISO_RECUSADO.TITULO', { nome })"
-    :garantia="tDoModelo('PAGINA.AVISO_RECUSADO.GARANTIA')"
+    :garantia="
+      mudaAcesso
+        ? tDoModelo('PAGINA.AVISO_RECUSADO.GARANTIA')
+        : tDoModelo('PAGINA.AVISO_RECUSADO.GARANTIA_SEM_ACESSO')
+    "
     :acao="mudaAcesso ? tDoModelo('PAGINA.AVISO_RECUSADO.ACAO') : ''"
     icone-acao="i-lucide-key-round"
     @acao="emit('alterarAcesso')"
   />
 
   <section
-    data-corretora-e-acesso
-    aria-labelledby="corretora-e-acesso-titulo"
+    data-acesso-do-contratado
+    aria-labelledby="acesso-do-contratado-titulo"
     class="flex flex-col gap-1 p-5 shadow-sm rounded-2xl bg-n-solid-1 ring-1 ring-inset ring-n-weak dark:ring-n-slate-6"
   >
     <h2
-      id="corretora-e-acesso-titulo"
+      id="acesso-do-contratado-titulo"
       class="m-0 text-lg font-semibold text-n-slate-12"
     >
-      {{ t('AGENTS.CONTRATADOS.PAGINA.CORRETORA_E_ACESSO') }}
+      {{ tDoModelo('PAGINA.ACESSO_TITULO') }}
     </h2>
-    <ul class="flex flex-col p-0 m-0 list-none divide-y divide-n-weak">
-      <li class="flex items-center justify-between gap-3 py-3">
+    <ul class="flex flex-col p-0 m-0 list-none">
+      <li
+        class="flex flex-col items-start gap-3 py-3 sm:flex-row sm:items-center sm:justify-between"
+      >
         <span class="flex flex-col min-w-0 gap-0.5">
-          <span class="text-sm text-n-slate-11">
-            {{ t('AGENTS.CONTRATADOS.PAGINA.CORRETORA') }}
-          </span>
-          <span class="text-base font-medium truncate text-n-slate-12">
-            {{ dados.nome_corretora }}
-          </span>
-        </span>
-        <AgenteBotao
-          v-if="podeGerenciar"
-          data-alterar-corretora
-          variante="contorno"
-          :aria-label="t('AGENTS.CONTRATADOS.PAGINA.ALTERAR_CORRETORA_ARIA')"
-          @click="emit('alterarCorretora')"
-        >
-          {{ t('AGENTS.CONTRATADOS.PAGINA.ALTERAR') }}
-        </AgenteBotao>
-      </li>
-      <li class="flex items-center justify-between gap-3 py-3">
-        <span class="flex flex-col min-w-0 gap-0.5">
-          <span class="text-sm text-n-slate-11">
-            {{ tDoModelo('PAGINA.PORTAL') }}
-          </span>
           <span
             v-if="recusado"
             class="flex items-center gap-1.5 text-base font-medium text-n-ruby-11"
@@ -152,7 +153,8 @@ const itensFaz = computed(() => [
         <AgenteBotao
           v-if="mudaAcesso"
           data-alterar-acesso-pagina
-          variante="contorno"
+          class="max-sm:w-full max-sm:ring-1 max-sm:ring-inset max-sm:ring-n-blue-9 shrink-0"
+          variante="fantasma"
           :aria-label="
             cadastrado
               ? tDoModelo('PAGINA.ALTERAR_ACESSO_ARIA')
@@ -160,11 +162,7 @@ const itensFaz = computed(() => [
           "
           @click="emit('alterarAcesso')"
         >
-          {{
-            cadastrado
-              ? t('AGENTS.CONTRATADOS.PAGINA.ALTERAR')
-              : t('AGENTS.CONTRATADOS.PAGINA.CADASTRAR')
-          }}
+          {{ rotuloDoAcesso }}
         </AgenteBotao>
       </li>
     </ul>

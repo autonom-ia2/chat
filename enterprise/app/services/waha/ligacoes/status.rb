@@ -1,0 +1,134 @@
+# O `call.status` do motor (#3502, c2y-calls-1) vira o registro de ligação do painel (`Call`, provider waha).
+#
+# - ringing: cria o `Call` na conversa da linha da ligação (a que o conector da caixa já criou, LinhaDaConversa) e faz
+#   tocar no painel. Sem a linha ainda, devolve :espera: o StatusJob guarda o toque e a linha, quando chega, o dispara
+#   (Waha::Ligacoes::ToquePendente, #3506). O painel nunca cria contato nem conversa por conta própria (o conector cria,
+#   e dois criando duplicariam o contato). Sem linha dentro do tempo do toque, a ligação toca só no celular, como antes.
+# - completed, no_answer, rejected, failed: encerra o `Call` (o `reason` do motor vira o `end_reason`), avisa os
+#   navegadores e acrescenta na linha quem atendeu e quanto durou. Fim que chega antes do toque deixa uma marca, para
+#   o toque atrasado não fazer tocar uma ligação que já acabou.
+# - in_progress: nada; quem marca é o atendimento pelo painel (Atendimento#atender), antes do motor avisar.
+# Ligação de vídeo ou de grupo não é atendida pelo motor e não chega aqui com toque.
+class Waha::Ligacoes::Status
+  TERMINAIS = Call::TERMINAL_STATUSES
+  # O atendente caiu e não voltou, ou a ligação ficou sem som: na conversa, "A ligação caiu".
+  CAIU = %w[agent_disconnected media_failed].freeze
+  FIM_ANTES_DO_TOQUE_TTL = 10.minutes.to_i
+
+  def initialize(inbox:, evento:)
+    @inbox = inbox
+    @evento = evento.to_h.stringify_keys
+  end
+
+  def perform
+    return if @evento['isVideo'] == true || @evento['isGroup'] == true || call_id.blank?
+    return unless @inbox.account.feature_enabled?(Waha::Ligacoes::Chave::FLAG)
+
+    case @evento['status']
+    when 'ringing' then tocou
+    when *TERMINAIS then terminou
+    end
+  end
+
+  private
+
+  def call_id
+    @evento['id'].to_s
+  end
+
+  def tocou
+    # A chave da caixa desligada no painel: toca só no celular, mesmo que a sessão no motor ainda atenda.
+    return unless Waha::Ligacoes::Caixa.ligada?(@inbox)
+    return if registro.present? || terminou_antes?
+
+    linha = Waha::Ligacoes::LinhaDaConversa.achar(@inbox, call_id)
+    return :espera if linha.nil?
+
+    call = criar(linha.conversation)
+    return if call.nil?
+
+    # O fim chegou entre a conferência acima e a criação: fecha já, sem tocar.
+    return fechar_o_que_ja_acabou(call) if terminou_antes?
+
+    marcar_conversa(call)
+    Waha::Ligacoes::Toque.new(call).tocar
+    call
+  end
+
+  def fechar_o_que_ja_acabou(call)
+    call.with_lock { Waha::Ligacoes::Fim.encerrar!(call, 'no_answer', end_reason: Waha::Ligacoes::Fim::FORA_DO_MOTOR) unless call.terminal? }
+    nil
+  end
+
+  def criar(conversa)
+    Call.create!(account: @inbox.account, inbox: @inbox, conversation: conversa, contact: conversa.contact, provider: :waha,
+                 direction: :incoming, provider_call_id: call_id, status: 'ringing', meta: { 'initiated_at' => Time.zone.now.to_i })
+  rescue ActiveRecord::RecordNotUnique
+    # O mesmo toque processado duas vezes ao mesmo tempo: o outro já criou e já fez tocar.
+    nil
+  end
+
+  def terminou
+    call = registro
+    return marcar_fim_antes_do_toque if call.nil?
+
+    encerrado = call.with_lock do
+      next false if call.terminal?
+
+      encerrar!(call)
+      true
+    end
+    return unless encerrado
+
+    avisar_fim(call)
+    acrescentar_na_linha(call)
+  end
+
+  def encerrar!(call)
+    duracao = @evento['durationSeconds'].presence&.to_i
+    duracao ||= (Time.current - call.started_at).to_i if call.in_progress? && call.started_at
+    call.update!(status: @evento['status'], end_reason: @evento['reason'].presence, duration_seconds: duracao,
+                 meta: (call.meta || {}).merge('ended_at' => Time.zone.now.to_i))
+    marcar_conversa(call)
+  end
+
+  def avisar_fim(call)
+    call.broadcast_voice_call_event('ended', status: call.display_status, end_reason: call.end_reason,
+                                             duration_seconds: call.duration_seconds,
+                                             accepted_by_agent_id: call.accepted_by_agent_id,
+                                             accepted_by_agent_name: call.accepted_by_agent&.available_name)
+  end
+
+  def acrescentar_na_linha(call)
+    if call.accepted_by_agent_id.present?
+      Waha::Ligacoes::LinhaDaConversa.atualizar!(@inbox, call_id, 'ended',
+                                                 'agente' => call.accepted_by_agent&.available_name,
+                                                 'duracao' => call.duration_seconds, 'caiu' => CAIU.include?(call.end_reason) || nil)
+    elsif call.end_reason == 'accepted_elsewhere'
+      Waha::Ligacoes::LinhaDaConversa.atualizar!(@inbox, call_id, 'answered', 'no_celular' => true)
+    end
+  end
+
+  def marcar_conversa(call)
+    conversa = call.conversation
+    conversa.update!(additional_attributes: (conversa.additional_attributes || {}).merge(
+      'call_status' => call.display_status, 'call_direction' => call.direction_label
+    ))
+  end
+
+  def registro
+    @registro ||= Call.waha.find_by(inbox_id: @inbox.id, provider_call_id: call_id)
+  end
+
+  def chave_do_fim
+    "waha:ligacao:fim:#{@inbox.id}:#{call_id}"
+  end
+
+  def marcar_fim_antes_do_toque
+    ::Redis::Alfred.setex(chave_do_fim, 1, FIM_ANTES_DO_TOQUE_TTL)
+  end
+
+  def terminou_antes?
+    ::Redis::Alfred.get(chave_do_fim).present?
+  end
+end

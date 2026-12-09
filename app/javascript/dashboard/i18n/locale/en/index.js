@@ -2,6 +2,7 @@ import financial from './financial.json';
 import relationships from './relationships.json';
 import richMessage from './richMessage.json';
 import conversaCanal from './conversaCanal.json';
+import ligacaoNoPainel from './ligacaoNoPainel.json';
 import advancedFilters from './advancedFilters.json';
 import agentBots from './agentBots.json';
 import agentMgmt from './agentMgmt.json';
@@ -107,6 +108,7 @@ export default {
   ...relationships,
   ...richMessage,
   ...conversaCanal,
+  ...ligacaoNoPainel,
   ...advancedFilters,
   ...agentBots,
   ...agentMgmt,

@@ -2283,12 +2283,40 @@ pt_BR:
       # #3270: a nota privada à equipe quando o agente contratado está pausado (dias grátis acabaram, conta sem liberação).
       pausado:
         nota: "Os dias grátis acabaram. O agente está pausado e não responde aos clientes. A conversa veio para a equipe: responda por aqui. Para liberar o agente, fale com a Hub2You."
+      # #3505: o que o agente contratado pergunta, na tela "O que {nome} pergunta" (Contratados::Perguntas).
+      perguntas:
+        blocos:
+          carro: "O carro"
+          cliente: "O cliente"
+          quem_dirige: "Quem dirige"
+          viagem: "A viagem"
+          viajantes: "Quem viaja"
+        seguro_auto_justos:
+          placa: "Qual a placa do carro?"
+          cep_pernoite: "Qual o CEP onde o carro dorme?"
+          cpf: "Qual o CPF de quem vai ser o dono do seguro?"
+          ja_tem_seguro: "O carro já tem seguro hoje?"
+          cep_residencia: "Mora no mesmo CEP onde o carro dorme? Se não, qual o CEP de casa?"
+          menor_de_24: "Alguém com menos de 24 anos dirige o carro?"
+          condutor_principal: "Outra pessoa dirige o carro mais que o dono do seguro?"
+          leilao: "O carro veio de leilão ou já teve perda total?"
+          modificado: "O carro tem alguma modificação fora do original de fábrica?"
+          uso: "O carro é de aplicativo ou táxi, elétrico, blindado ou tem kit gás?"
+        seguro_viagem_universal:
+          destinos: "Para onde vai a viagem?"
+          datas: "Quais as datas de ida e de volta?"
+          idades: "Qual a idade de cada viajante?"
+          motivo: "A viagem é de passeio, estudo, trabalho ou cruzeiro? Alguma viajante está grávida?"
+          anuais: "Viaja várias vezes no ano? (a cotação mostra também os planos anuais)"
       recusa:
         indisponivel: "Este agente pronto não está disponível para esta conta agora. Fale com o suporte da Autonom.ia."
         sem_chave_de_ia: "Falta ligar a inteligência artificial da sua conta. Nada foi criado. Quem administra a conta liga em Configurações, na parte Integrações."
         nome_agente: "Escreva o nome do agente, com até %{maximo} caracteres."
         nome_corretora: "Escreva o nome da corretora, com até %{maximo} caracteres."
         sobre_corretora: "A apresentação da corretora pode ter até %{maximo} caracteres."
+        horario_equipe: "Marque pelo menos um dia em que a sua equipe atende, com a hora de fechar depois da hora de abrir."
+        comportamento: "Escolha um jeito de atender: consultivo ou objetivo."
+        perguntas: "Não deu para salvar as perguntas. Abra a lista de novo e escolha as perguntas outra vez."
         marcador: "Este texto tem um código reservado (uma palavra que começa com $). Tire esse trecho e tente de novo."
         # #3273: a comissão da corretora no agente pronto (só quem administra a conta troca, na tela).
         acesso_pendente: "Cadastre primeiro o acesso à seguradora. A comissão se troca depois que o acesso for conferido."

@@ -84,16 +84,16 @@ RSpec.describe Autonomia::Agents::Tools::Native::Agenda do
       expect { agent.update!(config: agent.config.merge('response_window' => 'always')) }.not_to raise_error
     end
 
-    it 'Agente de Cotação: não aceita página e, com uma gravada, não recebe a instrução sem as ferramentas' do
+    # #3504 (decisão do Rodrigo em 09/12/2026): a Lia marca reuniões; a agenda se soma às ferramentas de cotação do deploy.
+    it 'Agente de Cotação: aceita a página e recebe as ferramentas e a instrução da agenda' do
       quote = Autonomia::Agents::Agent.create!(account: account, name: 'Lia', agent_type: 'insurance_quote', status: :active,
                                                enabled: true, instruction: 'Atenda.')
 
-      expect { quote.update!(config: quote.config.merge('booking_page_id' => profile.id)) }.to raise_error(ActiveRecord::RecordInvalid)
+      quote.update!(config: quote.config.merge('booking_page_id' => profile.id))
 
-      quote.update_columns(config: quote.config.merge('booking_page_id' => profile.id)) # rubocop:disable Rails/SkipsModelValidations
-      expect(quote.reload.ferramentas_nativas).not_to include(*described_class::SLUGS)
-      expect(described_class.instrucao(quote)).to be_nil
-      expect(described_class.instrucao(agent)).to include('# Agenda')
+      expect(quote.reload.ferramentas_nativas).to include(*described_class::SLUGS,
+                                                          *Autonomia::Insurance::QuoteAgent::Builder.ferramentas_mantidas(quote))
+      expect(described_class.instrucao(quote)).to include('# Agenda')
     end
 
     it 'leva a instrução da agenda ao prompt só quando a agenda está ligada' do

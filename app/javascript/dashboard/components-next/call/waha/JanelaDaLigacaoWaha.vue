@@ -1,0 +1,431 @@
+<script setup>
+// As ligações de voz das caixas WAHA no painel (#3502): um CartaoDaLigacao por ligação, o toque, o relógio e o
+// áudio (audioDaLigacaoWaha). O cartão só desenha; aqui fica o que cada botão faz.
+// Lugar: no computador, à direita, acima da caixa de escrever; no celular, embaixo enquanto toca e no alto durante a
+// ligação (a caixa de escrever fica livre).
+// Com a chave da caixa desligada, o servidor não manda o toque: a janela fica vazia e o painel segue igual a hoje.
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { useI18n } from 'vue-i18n';
+import { useRoute, useRouter } from 'vue-router';
+import { useStore } from 'vuex';
+import { useWindowSize } from '@vueuse/core';
+import { emitter } from 'shared/helpers/mitt';
+import { BUS_EVENTS } from 'shared/constants/busEvents';
+import { conversationUrl, frontendURL } from 'dashboard/helper/URLHelper';
+import LigacoesWahaAPI from 'dashboard/api/ligacoesWaha';
+import {
+  ERRO_DO_MICROFONE,
+  abrirMicrofone,
+  conectar,
+  fecharAudio,
+  motivoDoErroDoMicrofone,
+  silenciar,
+} from 'dashboard/composables/audioDaLigacaoWaha';
+import { EM_CURSO, useLigacoesWahaStore } from 'dashboard/stores/ligacoesWaha';
+import CartaoDaLigacao from './CartaoDaLigacao.vue';
+import { AINDA_TOCANDO, ESTADOS, RASCUNHO_DE_PERDIDA } from './estados';
+
+const TOQUE = '/audio/dashboard/ringtone.mp3';
+// Por quanto tempo tenta voltar para a ligação (o motor encerra com 30 s sem o atendente).
+const VOLTAR_EM_MS = 30000;
+// O motor fechou o áudio porque a ligação terminou, ou porque ela foi aberta em outro lugar.
+const FECHOU_NO_FIM = [1000, 4404];
+const ABERTA_EM_OUTRO_LUGAR = 4409;
+// Quem recarregou no meio da ligação volta para ela (só nesta aba).
+const MARCA_DA_LIGACAO = 'c2y:ligacao-waha';
+// Os avisos de que outra pessoa ou o celular atendeu somem sozinhos.
+const SOME_EM_MS = 8000;
+const SOMEM_SOZINHOS = [ESTADOS.NO_CELULAR, ESTADOS.POR_COLEGA];
+// O motor desiste do toque em 3 min. Se o aviso do fim não chegar, o cartão vira "Ligação perdida" sozinho.
+const LIMITE_DO_TOQUE_MS = 3 * 60 * 1000;
+
+const ligacoes = useLigacoesWahaStore();
+const { t } = useI18n();
+const route = useRoute();
+const router = useRouter();
+const store = useStore();
+const { width } = useWindowSize();
+
+const celular = computed(() => width.value < 768);
+const contaId = computed(() => store.getters.getCurrentAccountId);
+
+// O relógio dos cartões em ligação.
+const agora = ref(Date.now());
+let relogio = null;
+watch(
+  () => ligacoes.emCurso?.inicio,
+  inicio => {
+    clearInterval(relogio);
+    relogio = null;
+    if (!inicio) return;
+    relogio = setInterval(() => {
+      agora.value = Date.now();
+    }, 1000);
+  },
+  { immediate: true }
+);
+
+const doisDigitos = n => String(n).padStart(2, '0');
+const formatar = segundos => {
+  const total = Math.max(0, Math.round(segundos || 0));
+  const horas = Math.floor(total / 3600);
+  const minutos = Math.floor((total % 3600) / 60);
+  const resto = total % 60;
+  return horas
+    ? `${horas}:${doisDigitos(minutos)}:${doisDigitos(resto)}`
+    : `${doisDigitos(minutos)}:${doisDigitos(resto)}`;
+};
+const duracaoDe = ligacao => {
+  if (ligacao.duracaoFinal != null) return formatar(ligacao.duracaoFinal);
+  if (!ligacao.inicio) return '';
+  return formatar((agora.value - ligacao.inicio) / 1000);
+};
+
+const naConversa = ligacao =>
+  String(route.params.conversation_id || '') ===
+  String(ligacao.conversationDisplayId);
+
+const emOutraLigacaoCom = ligacao => {
+  const emCurso = ligacoes.emCurso;
+  if (!emCurso || emCurso.id === ligacao.id) return '';
+  return ligacao.estado === ESTADOS.TOCANDO ? emCurso.contato.nome : '';
+};
+
+// O toque segue enquanto houver uma ligação tocando e ninguém em ligação aqui.
+// Criado só no primeiro toque: sem ligação, a janela não carrega nada.
+let toque = null;
+const tocando = computed(
+  () =>
+    !ligacoes.emCurso &&
+    ligacoes.ligacoes.some(l => l.estado === ESTADOS.TOCANDO)
+);
+watch(
+  tocando,
+  sim => {
+    if (sim) {
+      toque ||= Object.assign(new Audio(TOQUE), { loop: true });
+      toque.play().catch(() => {});
+      return;
+    }
+    if (!toque) return;
+    toque.pause();
+    toque.currentTime = 0;
+  },
+  { immediate: true }
+);
+
+// Saiu da ligação (encerrou, caiu, terminou): fecha o microfone e o áudio.
+watch(
+  () => ligacoes.emCurso?.id,
+  (agoraEm, antes) => {
+    if (antes && !agoraEm) {
+      fecharAudio();
+      sessionStorage.removeItem(MARCA_DA_LIGACAO);
+    }
+  }
+);
+
+const temporizadores = new Map();
+const limitesDoToque = new Map();
+const limitarOToque = ligacao => {
+  if (!AINDA_TOCANDO.includes(ligacao.estado)) return;
+  if (limitesDoToque.has(ligacao.id)) return;
+  const falta = LIMITE_DO_TOQUE_MS - (Date.now() - ligacao.chegouEm);
+  limitesDoToque.set(
+    ligacao.id,
+    setTimeout(
+      () => {
+        limitesDoToque.delete(ligacao.id);
+        const ainda = ligacoes.ligacoes.find(l => l.id === ligacao.id);
+        if (ainda && AINDA_TOCANDO.includes(ainda.estado))
+          ligacoes.terminou({ id: ligacao.id, end_reason: 'ringing_timeout' });
+      },
+      Math.max(0, falta)
+    )
+  );
+};
+watch(
+  () => ligacoes.ligacoes.map(l => `${l.id}:${l.estado}`).join(','),
+  () => {
+    ligacoes.ligacoes.forEach(ligacao => {
+      limitarOToque(ligacao);
+      if (!SOMEM_SOZINHOS.includes(ligacao.estado)) return;
+      if (temporizadores.has(ligacao.id)) return;
+      temporizadores.set(
+        ligacao.id,
+        setTimeout(() => {
+          temporizadores.delete(ligacao.id);
+          const ainda = ligacoes.ligacoes.find(l => l.id === ligacao.id);
+          if (ainda && SOMEM_SOZINHOS.includes(ainda.estado))
+            ligacoes.remover(ligacao.id);
+        }, SOME_EM_MS)
+      );
+    });
+  }
+);
+
+const mudar = (ligacao, mudancas) => ligacoes.mudar(ligacao.id, mudancas);
+const aindaEm = (ligacao, estado) =>
+  ligacoes.ligacoes.find(l => l.id === ligacao.id)?.estado === estado;
+
+const ESTADO_DO_ERRO_DO_MICROFONE = {
+  [ERRO_DO_MICROFONE.BLOQUEADO]: ESTADOS.MICROFONE_BLOQUEADO,
+  [ERRO_DO_MICROFONE.SEM_MICROFONE]: ESTADOS.SEM_MICROFONE,
+  [ERRO_DO_MICROFONE.OCUPADO]: ESTADOS.MICROFONE_OCUPADO,
+};
+
+const estadoDoErroDaApi = (erro, ligacao) => {
+  const corpo = erro?.response?.data || {};
+  if (erro?.response?.status === 409 && corpo.error === 'already_accepted') {
+    mudar(ligacao, { colega: corpo.accepted_by_agent_name || '' });
+    return ESTADOS.POR_COLEGA;
+  }
+  if (erro?.response?.status === 409) return ESTADOS.JA_TERMINOU;
+  // O motor não respondeu a tempo: não dá para saber se conectou. "Tentar de novo" pergunta ao motor de novo.
+  if (corpo.error === 'unknown_state') return ESTADOS.INCERTO;
+  return ESTADOS.NAO_DEU;
+};
+
+let ouvirAudio;
+
+// Tenta voltar ao áudio por até 30 s, com uma senha nova a cada tentativa.
+const reconectar = async ligacao => {
+  const comeco = Date.now();
+  mudar(ligacao, { estado: ESTADOS.RECONECTANDO, progresso: 0 });
+  const progresso = setInterval(() => {
+    mudar(ligacao, {
+      progresso: Math.min(1, (Date.now() - comeco) / VOLTAR_EM_MS),
+    });
+  }, 500);
+  let espera = 1000;
+  try {
+    while (
+      aindaEm(ligacao, ESTADOS.RECONECTANDO) &&
+      Date.now() - comeco < VOLTAR_EM_MS
+    ) {
+      try {
+        // eslint-disable-next-line no-await-in-loop
+        const { data } = await LigacoesWahaAPI.enderecoDoAudio(ligacao.id);
+        if (!aindaEm(ligacao, ESTADOS.RECONECTANDO)) return;
+        // eslint-disable-next-line no-await-in-loop
+        await ouvirAudio(ligacao, data.audio_url);
+        return;
+      } catch (erro) {
+        // A ligação acabou enquanto voltava: o aviso do servidor diz como.
+        if (
+          erro?.response?.status === 409 ||
+          FECHOU_NO_FIM.includes(erro?.code)
+        ) {
+          ligacoes.terminou({
+            id: ligacao.id,
+            end_reason: 'agent_disconnected',
+          });
+          return;
+        }
+      }
+      const atraso = espera;
+      // eslint-disable-next-line no-await-in-loop
+      await new Promise(pronto => {
+        setTimeout(pronto, atraso);
+      });
+      espera = Math.min(espera * 2, 5000);
+    }
+    if (aindaEm(ligacao, ESTADOS.RECONECTANDO))
+      ligacoes.terminou({ id: ligacao.id, end_reason: 'agent_disconnected' });
+  } finally {
+    clearInterval(progresso);
+  }
+};
+
+ouvirAudio = async (ligacao, url) => {
+  await conectar(url, {
+    aoTrocarMicrofone: () => mudar(ligacao, { foneTrocado: true }),
+    aoFechar: codigo => {
+      const atual = ligacoes.ligacoes.find(l => l.id === ligacao.id);
+      if (!atual || !EM_CURSO.includes(atual.estado)) return;
+      if (codigo === ABERTA_EM_OUTRO_LUGAR) {
+        ligacoes.remover(ligacao.id);
+        return;
+      }
+      if (FECHOU_NO_FIM.includes(codigo)) {
+        // O aviso do servidor chega logo depois e pode trocar por "caiu" ou "sem som".
+        ligacoes.mudar(ligacao.id, {
+          estado: ESTADOS.ENCERRADA,
+          fimProvisorio: true,
+          duracaoFinal: atual.inicio
+            ? Math.round((Date.now() - atual.inicio) / 1000)
+            : null,
+          pequeno: false,
+        });
+        return;
+      }
+      reconectar(ligacao);
+    },
+  });
+  mudar(ligacao, {
+    estado: ESTADOS.EM_LIGACAO,
+    inicio: ligacao.inicio || Date.now(),
+    progresso: 0,
+  });
+  sessionStorage.setItem(MARCA_DA_LIGACAO, String(ligacao.id));
+};
+
+const atender = async ligacao => {
+  mudar(ligacao, { estado: ESTADOS.ABRINDO_MICROFONE, foneTrocado: false });
+  // O microfone abre antes de atender no motor: sem ele, a ligação segue tocando no celular.
+  try {
+    await abrirMicrofone();
+  } catch (erro) {
+    if (aindaEm(ligacao, ESTADOS.ABRINDO_MICROFONE))
+      mudar(ligacao, {
+        estado: ESTADO_DO_ERRO_DO_MICROFONE[motivoDoErroDoMicrofone(erro)],
+      });
+    return;
+  }
+  if (!aindaEm(ligacao, ESTADOS.ABRINDO_MICROFONE)) {
+    if (!ligacoes.emCurso) fecharAudio();
+    return;
+  }
+  // Atender esta encerra a outra deste atendente (o servidor desliga; aqui o cartão dela fecha).
+  const outra = ligacoes.ligacoes.find(
+    l => l.id !== ligacao.id && EM_CURSO.includes(l.estado)
+  );
+  let url;
+  try {
+    ({
+      data: { audio_url: url },
+    } = await LigacoesWahaAPI.atender(ligacao.id));
+  } catch (erro) {
+    if (aindaEm(ligacao, ESTADOS.ABRINDO_MICROFONE))
+      mudar(ligacao, { estado: estadoDoErroDaApi(erro, ligacao) });
+    if (!ligacoes.emCurso) fecharAudio();
+    return;
+  }
+  if (outra) ligacoes.remover(outra.id);
+  try {
+    await ouvirAudio(ligacao, url);
+  } catch (_) {
+    reconectar(ligacao);
+  }
+};
+
+const recusar = ligacao => {
+  ligacoes.remover(ligacao.id);
+  LigacoesWahaAPI.recusar(ligacao.id).catch(() => {});
+};
+
+const encerrar = ligacao => {
+  // Provisório: se o desligar não chegar ao motor, o aviso do servidor ("caiu") ainda corrige o cartão.
+  mudar(ligacao, {
+    estado: ESTADOS.ENCERRADA,
+    fimProvisorio: true,
+    duracaoFinal: ligacao.inicio
+      ? Math.round((Date.now() - ligacao.inicio) / 1000)
+      : null,
+    pequeno: false,
+  });
+  LigacoesWahaAPI.desligar(ligacao.id).catch(() => {});
+};
+
+const alternarMicrofone = ligacao => {
+  const silenciado = !ligacao.silenciado;
+  silenciar(silenciado);
+  mudar(ligacao, { silenciado });
+};
+
+const irParaConversa = ligacao => {
+  router.push(
+    frontendURL(
+      conversationUrl({
+        accountId: contaId.value,
+        id: ligacao.conversationDisplayId,
+      })
+    )
+  );
+};
+
+// "Escrever para o cliente": a mensagem pronta já na caixa de escrever da conversa.
+const escrever = ligacao => {
+  const texto = t(
+    RASCUNHO_DE_PERDIDA.includes(ligacao.estado)
+      ? 'LIGACAO_NO_PAINEL.CARTAO.RASCUNHO_PERDIDA'
+      : 'LIGACAO_NO_PAINEL.CARTAO.RASCUNHO'
+  );
+  if (naConversa(ligacao)) {
+    emitter.emit(BUS_EVENTS.INSERT_INTO_RICH_EDITOR, texto);
+  } else {
+    store.dispatch('draftMessages/set', {
+      key: `draft-${ligacao.conversationDisplayId}-reply`,
+      message: texto,
+    });
+    irParaConversa(ligacao);
+  }
+  ligacoes.remover(ligacao.id);
+};
+
+// A página recarregou no meio da ligação: volta para ela.
+onMounted(async () => {
+  if (!sessionStorage.getItem(MARCA_DA_LIGACAO)) return;
+  try {
+    const { data, status } = await LigacoesWahaAPI.ativa();
+    if (status === 204 || !data?.id) {
+      sessionStorage.removeItem(MARCA_DA_LIGACAO);
+      return;
+    }
+    ligacoes.retomar(data);
+    const ligacao = ligacoes.ligacoes.find(l => l.id === data.id);
+    await abrirMicrofone();
+    reconectar(ligacao);
+  } catch (_) {
+    sessionStorage.removeItem(MARCA_DA_LIGACAO);
+  }
+});
+
+onBeforeUnmount(() => {
+  clearInterval(relogio);
+  temporizadores.forEach(clearTimeout);
+  limitesDoToque.forEach(clearTimeout);
+  toque?.pause();
+});
+
+const lugar = computed(() => {
+  if (!celular.value) return 'right-4 bottom-36 w-[400px]';
+  return ligacoes.emCurso ? 'inset-x-3 top-24' : 'inset-x-3 bottom-3';
+});
+</script>
+
+<template>
+  <div
+    v-show="ligacoes.ligacoes.length"
+    class="fixed z-50 flex flex-col gap-3"
+    :class="lugar"
+  >
+    <CartaoDaLigacao
+      v-for="ligacao in ligacoes.ligacoes"
+      :key="ligacao.id"
+      :estado="ligacao.estado"
+      :contato="ligacao.contato"
+      :caixa="ligacao.caixa"
+      :duracao="duracaoDe(ligacao)"
+      :silenciado="ligacao.silenciado"
+      :colega="ligacao.colega"
+      :conversa-id="ligacao.conversationDisplayId"
+      :progresso-reconexao="ligacao.progresso"
+      :pequeno="ligacao.pequeno"
+      :em-outra-ligacao-com="emOutraLigacaoCom(ligacao)"
+      :fone-trocado="ligacao.foneTrocado"
+      :na-conversa="naConversa(ligacao)"
+      @atender="atender(ligacao)"
+      @tentar-de-novo="atender(ligacao)"
+      @recusar="recusar(ligacao)"
+      @atender-no-celular="ligacoes.remover(ligacao.id)"
+      @encerrar="encerrar(ligacao)"
+      @alternar-microfone="alternarMicrofone(ligacao)"
+      @fechar="ligacoes.remover(ligacao.id)"
+      @escrever="escrever(ligacao)"
+      @ir-para-conversa="irParaConversa(ligacao)"
+      @diminuir="mudar(ligacao, { pequeno: true })"
+      @aumentar="mudar(ligacao, { pequeno: false })"
+    />
+  </div>
+</template>

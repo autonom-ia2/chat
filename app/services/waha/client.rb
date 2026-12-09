@@ -171,6 +171,8 @@ module Waha
     include Waha::Client::Agenda
     # ---- PESSOAS DO GRUPO (#3329): Waha::Client::Grupos ----
     include Waha::Client::Grupos
+    # ---- LIGAÇÕES DE VOZ PELO PAINEL (#3502): Waha::Client::Ligacoes ----
+    include Waha::Client::Ligacoes
 
     # ---- APPS (conector de mensagens): Waha::Client::Apps ----
     include Waha::Client::Apps

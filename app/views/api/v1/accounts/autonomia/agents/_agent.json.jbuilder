@@ -36,13 +36,21 @@ json.config agent.config.to_h.slice('handoff_strategy', 'handoff_target_id',
 # #3211 — o agente contratado do catálogo: o modelo, os dados da corretora e o estado do login na seguradora. Do acesso,
 # só o `payload_publico` (a dica do login, nunca o login nem a senha). nil para quem não é contratado.
 # #3273: a comissão (financeiro) vai no `acesso` só para quem administra a conta.
+# #3505: `horario_equipe`, os 7 dias da equipe no formato do `working_hours` da caixa (ausente = ainda não escolhido), e
+# `comportamento`, o jeito de atender (o padrão para o contratado de antes, que é o que a instrução dele lê).
 # #3270: `plano`, o preço e o estado do modelo na conta (dias grátis, pausado ou liberado), para a faixa da página.
+# #3505: `perguntas`, o que o agente pergunta para cotar (`Contratados::Perguntas`): { id, texto, bloco, fixa, tirada }.
 marca = agent.marca_do_contratado
-json.contratado(marca&.slice('modelo', 'nome_agente', 'nome_corretora', 'sobre_corretora')
-                     &.merge('acesso' => agent.acesso_da_seguradora&.payload_publico(administrador: Current.account_user&.administrator?),
-                             'plano' => Autonomia::Agents::Contratados::Gratis.para_tela(agent.account, marca['modelo'])))
-# #1196: o agente recebe a agenda da IA (o Agente de Cotação, de ferramentas mantidas, não). O PanelTune esconde a
-# escolha da página quando é false.
+json.contratado(marca&.slice('modelo', 'nome_agente', 'nome_corretora', 'sobre_corretora', 'horario_equipe')
+                     &.merge('comportamento' => marca['comportamento'].presence ||
+                                                Autonomia::Agents::Contratados::Contratar::COMPORTAMENTO_PADRAO,
+                             'acesso' => agent.acesso_da_seguradora&.payload_publico(administrador: Current.account_user&.administrator?),
+                             'plano' => Autonomia::Agents::Contratados::Gratis.para_tela(agent.account, marca['modelo']),
+                             'perguntas' => Autonomia::Agents::Contratados::Perguntas.para_tela(agent)))
+# #3504 — a Lia: o nome da corretora e o jeito de atender que ela escolheu, para a página base. nil nos demais.
+escolhas = agent.agent_type == 'insurance_quote' ? agent.config.to_h[Autonomia::Insurance::QuoteAgent::Builder::ESCOLHAS_DA_CORRETORA] : nil
+json.cotacao(escolhas.is_a?(Hash) ? escolhas.slice('nome_corretora', 'comportamento') : nil)
+# #1196: o agente recebe a agenda da IA (`Agenda.aceita?`). O PanelTune esconde a escolha da página quando é false.
 json.booking_available Autonomia::Agents::Tools::Native::Agenda.aceita?(agent)
 # Revisor v2: MAPA DE TEMAS + confiança geral + resumo da base (UI de Conhecimento). Seguros de
 # expor (vêm do jsonb `config`, NUNCA de instruction/scaffold). Já estão dentro de `config`; expô-los

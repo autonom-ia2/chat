@@ -3606,16 +3606,34 @@
   },
   "PATCH autonomia/agents/:agent_id/contratado": {
     "campos": {
+      "comportamento": {},
+      "horario_equipe": {
+        "campos": {
+          "close_hour": {},
+          "close_minutes": {},
+          "closed_all_day": {},
+          "day_of_week": {},
+          "open_all_day": {},
+          "open_hour": {},
+          "open_minutes": {}
+        },
+        "tipo": "objeto"
+      },
       "nome_agente": {},
       "nome_corretora": {},
+      "perguntas": {
+        "tipo": "lista"
+      },
       "sobre_corretora": {}
     },
     "completo": true,
     "controller": "api/v1/accounts/autonomia/agents/contratado#update",
     "origem": [
       "app/controllers/api/v1/accounts/autonomia/agents/contratado_controller.rb:12",
-      "app/controllers/concerns/autonomia/dados_do_contratado.rb:24",
-      "app/controllers/concerns/autonomia/dados_do_contratado.rb:18"
+      "app/controllers/concerns/autonomia/dados_do_contratado.rb:28",
+      "app/controllers/concerns/autonomia/dados_do_contratado.rb:43",
+      "app/controllers/concerns/autonomia/dados_do_contratado.rb:35",
+      "app/controllers/concerns/autonomia/dados_do_contratado.rb:20"
     ],
     "sem_corpo": false
   },
@@ -12211,15 +12229,33 @@
   },
   "POST autonomia/contratados/:modelo": {
     "campos": {
+      "comportamento": {},
+      "horario_equipe": {
+        "campos": {
+          "close_hour": {},
+          "close_minutes": {},
+          "closed_all_day": {},
+          "day_of_week": {},
+          "open_all_day": {},
+          "open_hour": {},
+          "open_minutes": {}
+        },
+        "tipo": "objeto"
+      },
       "nome_agente": {},
       "nome_corretora": {},
+      "perguntas": {
+        "tipo": "lista"
+      },
       "sobre_corretora": {}
     },
     "completo": true,
     "controller": "api/v1/accounts/autonomia/contratados#create",
     "origem": [
       "app/controllers/api/v1/accounts/autonomia/contratados_controller.rb:24",
-      "app/controllers/concerns/autonomia/dados_do_contratado.rb:24",
+      "app/controllers/concerns/autonomia/dados_do_contratado.rb:28",
+      "app/controllers/concerns/autonomia/dados_do_contratado.rb:43",
+      "app/controllers/concerns/autonomia/dados_do_contratado.rb:35",
       "app/controllers/api/v1/accounts/autonomia/contratados_controller.rb:26"
     ],
     "sem_corpo": false

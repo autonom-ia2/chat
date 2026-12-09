@@ -7,8 +7,8 @@ import {
 } from '../../utils/pagina';
 
 // #3211 (Tarefa 28) — as regras da página do agente contratado: só as gavetas que ele usa (sem Instruções, Versões,
-// Conversas, Agenda nem Ferramentas, que a API recusa para ele), a gaveta própria (dados da corretora e acesso) e
-// nada de mudar conversando (o Construtor recusa o contratado com 422).
+// Conversas nem Ferramentas, que a API recusa para ele), a gaveta própria (dados da corretora e acesso) e nada de
+// mudar conversando (o Construtor recusa o contratado com 422). #3505: a agenda, com a regra do agente comum.
 const contratado = extra => ({
   id: 9,
   mode: 'guided',
@@ -38,7 +38,7 @@ describe('regras do agente contratado (#3211)', () => {
     expect(ehContratado(null)).toBe(false);
   });
 
-  it('gives whoever manages exactly its own drawers, Saber read-only and no Tools', () => {
+  it('gives whoever manages exactly its own drawers, Saber read-only, the agenda and no Tools', () => {
     expect(gavetasPermitidas(contratado(), true)).toEqual([
       GAVETA.CONTRATADO,
       GAVETA.ONDE,
@@ -54,7 +54,15 @@ describe('regras do agente contratado (#3211)', () => {
       GAVETA.SABE,
       GAVETA.FOTO,
       GAVETA.VOLTAR,
+      GAVETA.AGENDA,
     ]);
+    expect(
+      gavetasPermitidas(
+        contratado({ booking_available: false }),
+        true,
+        TODAS_AS_OPCOES
+      )
+    ).not.toContain(GAVETA.AGENDA);
   });
 
   it('gives whoever only views testing and reading', () => {
@@ -79,23 +87,26 @@ describe('regras do agente contratado (#3211)', () => {
   });
 
   // Os outros agentes seguem com as listas de antes desta tarefa.
-  it('keeps the quote agent (Lia) and the ordinary agents with the same drawers as before', () => {
+  // #3504: a Lia ganhou as gavetas da página base (o que sabe; a agenda com a agenda nova).
+  it('keeps the quote agent (Lia) on the base page drawers and the ordinary agents as before', () => {
     const cotacao = { agent_type: 'insurance_quote' };
     const guiado = { mode: 'guided', agent_type: 'sdr', contratado: null };
     const interno = { mode: 'guided', actuation: 'internal' };
 
     expect(gavetasPermitidas(cotacao, true)).toEqual([
+      GAVETA.SABE,
       GAVETA.ONDE,
       GAVETA.VOLTAR,
       GAVETA.FOTO,
     ]);
     expect(gavetasPermitidas(cotacao, true, { superAdmin: true })).toEqual([
+      GAVETA.SABE,
       GAVETA.ONDE,
       GAVETA.VOLTAR,
       GAVETA.FOTO,
       GAVETA.FERRAMENTAS,
     ]);
-    expect(gavetasPermitidas(cotacao, false)).toEqual([]);
+    expect(gavetasPermitidas(cotacao, false)).toEqual([GAVETA.SABE]);
 
     expect(gavetasPermitidas(guiado, false)).toEqual([
       GAVETA.TESTAR,
