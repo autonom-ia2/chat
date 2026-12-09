@@ -130,14 +130,18 @@ RSpec.describe Autonomia::Agents::Builder do
 
   # Modelo pronto do ramo (#2881): sem nome dado na entrevista, o fechamento usa o nome padrão do modelo, não o provisório.
   context 'when the conversation comes from a ready-made model' do
-    let(:thread) { conversa_com_modelo(account) }
+    # A conta libera os modelos ANTES de a conversa nascer (como na produção): o `before` deste contexto roda depois
+    # do de fora, que já cria a conversa, e aí a marca do modelo não seria gravada no início dela.
+    let(:thread) do
+      liberar_modelos(account)
+      conversa_com_modelo(account)
+    end
     let(:opcoes_de_inicio) { { type: 'custom', with_knowledge: false, modelo: 'seguro_garantia' } }
 
     around { |example| com_pacotes_ligados { example.run } }
 
-    before { liberar_modelos(account) }
-
     it 'closes with the default name of the model when no name was given' do
+      expect(thread.state).to have_key(Autonomia::Agents::ModelosDeRamo::Marca::CHAVE)
       respostas[:nome_enxuta] = ''
       expect(run_turn.agent.name).to eq(described_class::NOME_PROVISORIO)
 
