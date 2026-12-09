@@ -42,8 +42,10 @@ describe Waha::Ligacoes::Passagem do
     described_class.new(call: call, agent: quem, motor: motor)
   end
 
+  # Com a conta: o painel descarta o evento sem o `account_id` da conta aberta (#3599).
   def avisos_para(user, tipo)
-    have_received(:broadcast).with(user.pubsub_token, hash_including(event: 'voice_call.passagem', data: hash_including(tipo: tipo)))
+    have_received(:broadcast).with(user.pubsub_token, hash_including(event: 'voice_call.passagem',
+                                                                     data: hash_including(tipo: tipo, account_id: account.id)))
   end
 
   def guardada
@@ -55,7 +57,7 @@ describe Waha::Ligacoes::Passagem do
       expect { passagem(marina).iniciar(bruno, 'direto') }
         .to have_enqueued_job(Waha::Ligacoes::PassagemJob).with(call.id, anything, 'tocando')
 
-      expect(client).to have_received(:c2y_call_hold).with(session: 's1', call_id: 'C1')
+      expect(client).to have_received(:c2y_call_hold).with(session: 's1', call_id: 'C1', timeout: 3, max_retries: 0)
       expect(guardada).to include('de' => marina.id, 'de_nome' => 'Marina Alves', 'para' => [bruno.id], 'modo' => 'direto',
                                   'fase' => 'tocando')
       expect(call.meta[Waha::Ligacoes::Espera::CHAVE]).to be_present
@@ -360,6 +362,20 @@ describe Waha::Ligacoes::Passagem do
       expect(call.reload.status).to eq('completed')
     end
 
+    it 'no resgate, o último recusou mas outro já atendeu no meio: a ligação não cai (#3599)' do
+      ate_o_resgate
+      passagem(marina).venceu(guardada['id'], 'tocando')
+      lida = guardada
+      passagem(ana).recusar
+      passagem(bruno).aceitar
+
+      # A recusa de Bruno lida antes de ele mesmo atender em outra aba: a passagem já não está mais tocando.
+      expect { passagem(bruno).send(:sair_do_resgate, lida.merge('para' => [bruno.id])) }.to raise_error(described_class::Mudou)
+
+      expect(call.reload.status).to eq('in_progress')
+      expect(guardada).to include('fase' => 'conectando', 'aceito_por' => bruno.id)
+    end
+
     it 'no resgate, quem atende fica com a ligação' do
       ate_o_resgate
       passagem(marina).venceu(guardada['id'], 'tocando')
@@ -431,6 +447,40 @@ describe Waha::Ligacoes::Passagem do
 
       expect { passagem(marina).venceu(guardada['id'], 'tocando') }
         .to have_enqueued_job(Waha::Ligacoes::PassagemJob).with(call.id, anything, 'conferindo')
+    end
+  end
+
+  describe 'recarregou a página no meio da passagem (Dados.da_retomada, #3599)' do
+    def retomada(quem)
+      Waha::Ligacoes::Dados.da_retomada(call.reload, quem)[:passagem]
+    end
+
+    it 'quem passou volta chamando o colega, e depois conversando com ele no falar antes' do
+      passagem(marina).iniciar(bruno, 'falar_antes')
+      expect(retomada(marina)).to include(fase: 'tocando', modo: 'falar_antes', colega: 'Bruno Lima', desde: be_present)
+
+      passagem(bruno).aceitar
+      passagem(bruno).conectou
+      expect(retomada(marina)).to include(fase: 'falando', colega: 'Bruno Lima')
+    end
+
+    it 'só para quem passou: o colega, o toque e quem vê a conversa não recebem a passagem' do
+      passagem(marina).iniciar(bruno, 'direto')
+
+      expect(retomada(bruno)).to be_nil
+      expect(Waha::Ligacoes::Dados.de(call.reload)).not_to have_key(:passagem)
+    end
+
+    it 'no resgate e conferindo, o cartão volta para a espera (sem passagem)' do
+      allow(motor).to receive(:ligacao).and_return({ 'id' => 'C1', 'audioAttached' => false })
+      passagem(marina).iniciar(bruno, 'direto')
+      passagem(marina).venceu(guardada['id'], 'tocando')
+      expect(guardada).to include('fase' => 'conferindo')
+      expect(retomada(marina)).to be_nil
+
+      passagem(marina).venceu(guardada['id'], 'conferindo')
+      expect(guardada).to include('rodada' => 'quem_passou')
+      expect(retomada(marina)).to be_nil
     end
   end
 

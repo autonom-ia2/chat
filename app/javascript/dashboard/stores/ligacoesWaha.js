@@ -121,6 +121,24 @@ export const estadoDoFim = (ligacao, data) => {
   return ESTADOS.PERDIDA;
 };
 
+// Para onde o cartão volta quando o áudio reconectar. Com o cliente na música, para lá; a página recarregada já volta
+// reconectando, com o destino que o servidor deu (a passagem em curso, #3599).
+export const destinoDaReconexao = ligacao => {
+  if (CLIENTE_NA_MUSICA.includes(ligacao.estado)) return ligacao.estado;
+  if (ligacao.estado === ESTADOS.RECONECTANDO && ligacao.voltaPara)
+    return ligacao.voltaPara;
+  return ligacao.emEsperaDesde ? ESTADOS.EM_ESPERA : ESTADOS.EM_LIGACAO;
+};
+
+// Para onde o cartão vai quando o áudio abre. Na reconexão, a espera ou a passagem que mudou enquanto o áudio abria
+// vale mais que o destino de antes, e o cartão que já saiu de "reconectando" (o colega ficou com a ligação, a ligação
+// acabou) fica onde o aviso o pôs: null.
+export const estadoAoAbrirOAudio = (atual, depois, reconexao = false) => {
+  const reconectando = atual?.estado === ESTADOS.RECONECTANDO;
+  if (reconexao && !reconectando) return null;
+  return reconectando && atual.voltaPara ? atual.voltaPara : depois;
+};
+
 // Só muda o cartão que ainda esperava o fim: os já encerrados ficam como estão.
 const ESPERA_O_FIM = [...AINDA_TOCANDO, ...EM_CURSO];
 
@@ -138,14 +156,25 @@ export const useLigacoesWahaStore = defineStore('ligacoesWaha', {
     },
 
     // A ligação em curso de quem recarregou a página: volta reconectando (e para a espera, se o cliente estava nela).
-    // A feita pelo atendente (#3509) volta como feita, com as ações e as mensagens prontas dela.
+    // A feita pelo atendente (#3509) volta como feita, com as ações e as mensagens prontas dela. A passagem que ele
+    // começou (#3599) volta com ela: chamando o colega, ou conversando com ele no falar antes.
     retomar(data) {
       this.remover(data.id);
+      const { passagem } = data;
       this.ligacoes.unshift({
         ...daLigacao(data),
         ...(data.direction === 'outbound' && { saida: {} }),
         estado: ESTADOS.RECONECTANDO,
         inicio: data.started_at ? data.started_at * 1000 : Date.now(),
+        ...(passagem && {
+          voltaPara:
+            passagem.fase === 'falando'
+              ? ESTADOS.FALANDO_COM_COLEGA
+              : ESTADOS.PASSANDO,
+          colega: passagem.colega || '',
+          modoPassagem: passagem.modo || 'direto',
+          passagemDesde: passagem.desde ? passagem.desde * 1000 : null,
+        }),
       });
     },
 
@@ -170,8 +199,11 @@ export const useLigacoesWahaStore = defineStore('ligacoesWaha', {
           colega: data.colega,
         });
       } else if (data.tipo === 'falando' && !recebo) {
+        // Reconectando (a página recarregou no meio da passagem, #3599): o cartão vai para lá quando o áudio abrir.
         Object.assign(ligacao, {
-          estado: ESTADOS.FALANDO_COM_COLEGA,
+          ...(ligacao.estado === ESTADOS.RECONECTANDO
+            ? { voltaPara: ESTADOS.FALANDO_COM_COLEGA }
+            : { estado: ESTADOS.FALANDO_COM_COLEGA }),
           colega: data.colega || ligacao.colega,
         });
       } else if (data.tipo === 'passada' && recebo) {

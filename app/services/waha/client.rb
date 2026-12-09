@@ -215,17 +215,24 @@ module Waha
       { 'X-Api-Key' => @key, 'Content-Type' => 'application/json', 'Accept' => 'application/json' }
     end
 
-    def post(path, body = nil, timeout: DEFAULT_TIMEOUT)
-      request(:post, path, body, timeout: timeout)
+    # `opcoes`: LIMITE_DA_TELA quando o pedido é feito dentro de um pedido de tela (o POST nunca é repetido pelo Net::HTTP).
+    def post(path, body = nil, timeout: DEFAULT_TIMEOUT, **opcoes)
+      request(:post, path, body, timeout: timeout, **opcoes)
+    rescue SystemCallError, IOError, OpenSSL::SSL::SSLError => e
+      sem_resposta!(:post, path, e, opcoes)
     end
 
     def get(path, timeout: DEFAULT_TIMEOUT, **opcoes)
       request(:get, path, timeout: timeout, **opcoes)
     rescue SystemCallError, IOError, OpenSSL::SSL::SSLError => e
-      # Sem a repetição do Net::HTTP, a conexão cortada no meio chega aqui. Para a tela, é o mesmo que o motor não responder.
-      raise unless opcoes[:max_retries]&.zero?
+      sem_resposta!(:get, path, e, opcoes)
+    end
 
-      raise Timeout, "WAHA GET #{path} sem resposta: #{e.class}"
+    # Sem a repetição do Net::HTTP, a conexão cortada no meio chega aqui. Para a tela, é o mesmo que o motor não responder.
+    def sem_resposta!(metodo, path, erro, opcoes)
+      raise erro unless opcoes[:max_retries]&.zero?
+
+      raise Timeout, "WAHA #{metodo.upcase} #{path} sem resposta: #{erro.class}"
     end
 
     def put(path, body, timeout: DEFAULT_TIMEOUT)

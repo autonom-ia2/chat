@@ -15,6 +15,7 @@ import { useWindowSize } from '@vueuse/core';
 import { emitter } from 'shared/helpers/mitt';
 import { BUS_EVENTS } from 'shared/constants/busEvents';
 import { conversationUrl, frontendURL } from 'dashboard/helper/URLHelper';
+import { consultaEmLaco } from 'dashboard/helper/consultaEmLaco';
 import LigacoesWahaAPI from 'dashboard/api/ligacoesWaha';
 import {
   ERRO_DO_MICROFONE,
@@ -24,7 +25,12 @@ import {
   motivoDoErroDoMicrofone,
   silenciar,
 } from 'dashboard/composables/audioDaLigacaoWaha';
-import { EM_CURSO, useLigacoesWahaStore } from 'dashboard/stores/ligacoesWaha';
+import {
+  EM_CURSO,
+  destinoDaReconexao,
+  estadoAoAbrirOAudio,
+  useLigacoesWahaStore,
+} from 'dashboard/stores/ligacoesWaha';
 import CartaoDaLigacao from './CartaoDaLigacao.vue';
 import {
   AINDA_TOCANDO,
@@ -174,7 +180,7 @@ watch(
 );
 
 const temporizadores = new Map();
-// A lista de colegas aberta em cada cartão, atualizada a cada 10 s.
+// A lista de colegas aberta em cada cartão, atualizada a cada 10 s: a função que para a atualização (consultaEmLaco).
 const listasAbertas = new Map();
 const limitesDoToque = new Map();
 const limitarOToque = ligacao => {
@@ -213,9 +219,9 @@ watch(
       .join(','),
   () => {
     // O cartão saiu com a lista de colegas aberta: a atualização dela para.
-    listasAbertas.forEach((intervalo, id) => {
+    listasAbertas.forEach((parar, id) => {
       if (ligacoes.ligacoes.some(l => l.id === id)) return;
-      clearInterval(intervalo);
+      parar();
       listasAbertas.delete(id);
     });
     ligacoes.ligacoes.forEach(ligacao => {
@@ -267,9 +273,7 @@ let ouvirAudio;
 // `voltaPara` guarda para onde o cartão volta; a espera, a volta ao cliente e a passagem desfeita que chegam no meio
 // da reconexão o atualizam.
 const reconectar = async ligacao => {
-  let voltaPara = ESTADOS.EM_LIGACAO;
-  if (CLIENTE_NA_MUSICA.includes(ligacao.estado)) voltaPara = ligacao.estado;
-  else if (ligacao.emEsperaDesde) voltaPara = ESTADOS.EM_ESPERA;
+  const voltaPara = destinoDaReconexao(ligacao);
   const comeco = Date.now();
   mudar(ligacao, { estado: ESTADOS.RECONECTANDO, progresso: 0, voltaPara });
   const progresso = setInterval(() => {
@@ -292,7 +296,8 @@ const reconectar = async ligacao => {
         await ouvirAudio(
           ligacao,
           data.audio_url,
-          atual?.voltaPara || voltaPara
+          atual?.voltaPara || voltaPara,
+          { reconexao: true }
         );
         return;
       } catch (erro) {
@@ -386,18 +391,28 @@ const aoFecharOAudio = (ligacao, codigo, motivo) => {
   reconectar(ligacao);
 };
 
-ouvirAudio = async (ligacao, url, depois = ESTADOS.EM_LIGACAO) => {
+ouvirAudio = async (
+  ligacao,
+  url,
+  depois = ESTADOS.EM_LIGACAO,
+  { reconexao = false } = {}
+) => {
   await conectar(url, {
     aoTrocarMicrofone: () => mudar(ligacao, { foneTrocado: true }),
     aoFechar: (codigo, motivo) => aoFecharOAudio(ligacao, codigo, motivo),
   });
-  // Na reconexão, a espera ou a passagem que mudou enquanto o áudio abria vale mais que o destino de antes.
-  const atual = ligacoes.ligacoes.find(l => l.id === ligacao.id);
+  const estado = estadoAoAbrirOAudio(
+    ligacoes.ligacoes.find(l => l.id === ligacao.id),
+    depois,
+    reconexao
+  );
+  // O cartão saiu da reconexão enquanto o áudio abria: o áudio que abriu tarde não fica aberto à toa.
+  if (!estado) {
+    if (!ligacoes.emCurso) fecharAudio();
+    return;
+  }
   mudar(ligacao, {
-    estado:
-      atual?.estado === ESTADOS.RECONECTANDO && atual.voltaPara
-        ? atual.voltaPara
-        : depois,
+    estado,
     inicio: ligacao.inicio || Date.now(),
     progresso: 0,
   });
@@ -586,7 +601,8 @@ const voltarParaOCliente = async ligacao => {
         });
       return;
     } catch (erro) {
-      // A ligação acabou: o aviso do servidor diz como.
+      // A ligação acabou, ou havia uma passagem e o cancelamento dela foi para um job (#3599): nos dois casos o aviso
+      // do servidor leva o cartão.
       if (erro?.response?.status === 409) {
         mudar(ligacao, { aguardando: '' });
         return;
@@ -617,17 +633,17 @@ const carregarColegas = async ligacao => {
   }
 };
 
+// A lista aberta se atualiza sem atropelar a consulta anterior e para com a aba escondida (#3599).
 const lista = (ligacao, aberta) => {
-  clearInterval(listasAbertas.get(ligacao.id));
+  listasAbertas.get(ligacao.id)?.();
   listasAbertas.delete(ligacao.id);
   if (!aberta) {
     mudar(ligacao, { ficouOcupado: '' });
     return;
   }
-  carregarColegas(ligacao);
   listasAbertas.set(
     ligacao.id,
-    setInterval(() => carregarColegas(ligacao), ATUALIZAR_COLEGAS_MS)
+    consultaEmLaco(() => carregarColegas(ligacao), ATUALIZAR_COLEGAS_MS)
   );
 };
 
@@ -795,7 +811,7 @@ onBeforeUnmount(() => {
   temporizadores.forEach(clearTimeout);
   limitesDoToque.forEach(clearTimeout);
   avisosDeVolta.forEach(clearTimeout);
-  listasAbertas.forEach(clearInterval);
+  listasAbertas.forEach(parar => parar());
   toque?.pause();
 });
 

@@ -49,7 +49,7 @@ module Waha::Ligacoes::AvisoDoMotor
 
   def lado_entrou(call, passagem)
     colega = User.find_by(id: passagem['aceito_por'])
-    Waha::Ligacoes::Passagem.new(call: call, agent: colega).conectou(confirmado: true) if colega
+    Waha::Ligacoes::Passagem.new(call: call, agent: colega).conectou(confirmado: true, id: passagem['id']) if colega
   end
 
   def lado_saiu(call, passagem)

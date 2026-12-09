@@ -179,7 +179,80 @@ RSpec.describe 'WAHA Calls API (#3502)', type: :request do
 
         post "#{base}/#{em_curso.id}/resume", headers: agent.create_new_auth_token, as: :json
         expect(response.parsed_body).to include('em_espera_desde' => nil)
-        expect(client).to have_received(:c2y_call_resume).with(session: 's1', call_id: 'C1')
+        # #3599: dentro do pedido da tela, o motor é esperado só pelo limite da tela.
+        expect(client).to have_received(:c2y_call_hold).with(session: 's1', call_id: 'C1', timeout: 3, max_retries: 0)
+        expect(client).to have_received(:c2y_call_resume).with(session: 's1', call_id: 'C1', timeout: 3, max_retries: 0)
+      end
+
+      it 'motor sem resposta no tempo da tela: 422 (o cartão diz que o cliente ainda ouve), e nada muda (#3599)' do
+        allow(client).to receive(:c2y_call_hold).and_raise(Waha::Client::Timeout, 'sem resposta')
+
+        post "#{base}/#{em_curso.id}/hold", headers: agent.create_new_auth_token, as: :json
+
+        expect(response).to have_http_status(:unprocessable_entity)
+        expect(em_curso.reload.meta.to_h).not_to have_key(Waha::Ligacoes::Espera::CHAVE)
+      end
+
+      it 'recarregou no meio da passagem: quem passou volta com ela; o colega do falar antes não retoma (#3599)' do
+        post "#{base}/#{em_curso.id}/passagem", params: { user_id: colega.id, modo: 'falar_antes' },
+                                                headers: agent.create_new_auth_token, as: :json
+
+        get "#{base}/ativa", headers: agent.create_new_auth_token, as: :json
+        expect(response.parsed_body['passagem']).to include('fase' => 'tocando', 'modo' => 'falar_antes',
+                                                            'colega' => colega.available_name)
+
+        # O colega não tem ligação para retomar: o registro é de quem passou. A conversa a dois se desfaz quando o
+        # áudio dele sai ao recarregar (AvisoDoMotor#lado_saiu, coberto em passagem_spec).
+        get "#{base}/ativa", headers: colega.create_new_auth_token, as: :json
+        expect(response).to have_http_status(:no_content)
+      end
+
+      describe 'pedidos da passagem que falam com o motor: num job, sem prender a tela (#3599)' do
+        before do
+          allow(client).to receive(:c2y_call_audio_url).and_return('wss://motor/c2y/calls/audio?token=lado')
+          post "#{base}/#{em_curso.id}/passagem", params: { user_id: colega.id }, headers: agent.create_new_auth_token, as: :json
+        end
+
+        def passagem_id
+          Waha::Ligacoes::Passagem.de(em_curso.reload)['id']
+        end
+
+        { 'recusar' => :colega, 'conectou' => :colega, 'cancelar' => :agent, 'concluir' => :agent }.each do |acao, quem|
+          it "#{acao}: 202 e o job, sem chamar o motor no pedido" do
+            pessoa = public_send(quem)
+            id = passagem_id
+
+            expect do
+              post "#{base}/#{em_curso.id}/passagem/#{acao}", headers: pessoa.create_new_auth_token, as: :json
+            end.to have_enqueued_job(Waha::Ligacoes::PedidoDaPassagemJob).with(em_curso.id, pessoa.id, acao, id)
+
+            expect(response).to have_http_status(:accepted)
+            expect(client).not_to have_received(:c2y_call_resume)
+            expect(client).not_to have_received(:c2y_call_handover)
+            expect(motor).not_to have_received(:ligacao)
+          end
+        end
+
+        it '"Voltar para o cliente" durante a passagem também vai para o job; o cartão segue o aviso (409)' do
+          expect do
+            post "#{base}/#{em_curso.id}/resume", headers: agent.create_new_auth_token, as: :json
+          end.to have_enqueued_job(Waha::Ligacoes::PedidoDaPassagemJob).with(em_curso.id, agent.id, 'cancelar', passagem_id)
+
+          expect(response).to have_http_status(:conflict)
+          expect(response.parsed_body).to eq('error' => 'passagem_mudou')
+          expect(client).not_to have_received(:c2y_call_resume)
+        end
+
+        it 'sem passagem: 409 passagem_mudou, sem job' do
+          em_curso.reload.update!(meta: em_curso.meta.except(Waha::Ligacoes::Passagem::CHAVE))
+
+          expect do
+            post "#{base}/#{em_curso.id}/passagem/recusar", headers: colega.create_new_auth_token, as: :json
+          end.not_to have_enqueued_job(Waha::Ligacoes::PedidoDaPassagemJob)
+
+          expect(response).to have_http_status(:conflict)
+          expect(response.parsed_body).to eq('error' => 'passagem_mudou')
+        end
       end
 
       it 'lista os colegas livres e passa; o colega que ficou ocupado volta 409' do
@@ -405,6 +478,17 @@ RSpec.describe 'WAHA Calls API (#3502)', type: :request do
       expect(response.parsed_body).to include('error' => 'em_ligacao')
       expect(response.parsed_body['outra']).to include('id' => outra.id, 'status' => 'in-progress', 'direction' => 'inbound')
       expect(motor).not_to have_received(:ligar)
+    end
+
+    it 'já em ligação no meio de uma passagem que ele começou: a outra volta com ela ("Abrir a ligação", #3599)' do
+      create(:call, account: account, inbox: inbox, conversation: conversation, provider: :waha, provider_call_id: 'C0',
+                    status: 'in_progress', accepted_by_agent: agent, started_at: 1.minute.ago,
+                    meta: { 'passagem' => { 'id' => 'p1', 'de' => agent.id, 'para' => [], 'fase' => 'falando',
+                                            'modo' => 'falar_antes', 'aceito_nome' => 'Bruno', 'desde' => 1_700_000_100 } })
+
+      ligar
+
+      expect(response.parsed_body.dig('outra', 'passagem')).to include('fase' => 'falando', 'colega' => 'Bruno')
     end
 
     it 'já em ligação feita por ele: a outra diz a direção, para voltar como feita (com "Tentar de novo")' do

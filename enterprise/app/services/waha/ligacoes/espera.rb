@@ -3,7 +3,14 @@
 # continua em ligação e diz que o cliente ainda ouve a pessoa.
 #
 # Tirar da espera com uma passagem em andamento é cancelar a passagem (o `resume` do motor fecha o lado extra).
+#
+# Pôr em espera e voltar para o cliente são pedidos da tela: esperam o motor no máximo o limite da tela (3 s, sem repetir,
+# #3599), para não prender uma linha do servidor web. Sem resposta, o cartão diz que o cliente ainda ouve a pessoa e deixa
+# tentar de novo; se o motor fez mesmo assim, o aviso dele acerta o cartão (acertar!).
 class Waha::Ligacoes::Espera
+  TELA = Waha::Client::LIMITE_DA_TELA
+  # Quem passou ainda está no áudio? Consulta feita num job, curta e sem repetir: motor sem resposta conta como fora.
+  CONSULTA_DO_RESGATE = { timeout: 5, max_retries: 0 }.freeze
   # Em `meta`: desde quando (unix s) o cliente está na música.
   CHAVE = 'em_espera_desde'.freeze
   # Em `meta`: quando (unix s, com fração) o painel mudou a espera pela última vez. Uma consulta ao motor feita antes
@@ -34,7 +41,7 @@ class Waha::Ligacoes::Espera
 
   def segurar
     conferir_dono!
-    no_motor { |client, sessao| client.c2y_call_hold(session: sessao, call_id: @call.provider_call_id) }
+    no_motor { |client, sessao| client.c2y_call_hold(session: sessao, call_id: @call.provider_call_id, **TELA) }
     @call.with_lock do
       next if @call.terminal?
 
@@ -45,14 +52,16 @@ class Waha::Ligacoes::Espera
 
   def retomar
     conferir_dono!
-    return Waha::Ligacoes::Passagem.new(call: @call, agent: @agent).cancelar if Waha::Ligacoes::Passagem.em_andamento?(@call)
+    # Cancelar a passagem fala com o motor fora do pedido da tela (#3599): 409 passagem_mudou, e o aviso da passagem
+    # leva o cartão (a ligação, lida agora, ainda está em espera).
+    raise Waha::Ligacoes::Passagem::Mudou, 'cancel queued' if Waha::Ligacoes::PedidoDaPassagemJob.pedir(@call, @agent, 'cancelar')
 
-    tirar_da_espera!
+    tirar_da_espera!(**TELA)
   end
 
-  # Sem conferir quem pede: a passagem que acabou devolve o cliente a quem passou.
-  def tirar_da_espera!
-    no_motor { |client, sessao| client.c2y_call_resume(session: sessao, call_id: @call.provider_call_id) }
+  # Sem conferir quem pede: a passagem que acabou devolve o cliente a quem passou (num job, sem `limite`).
+  def tirar_da_espera!(**limite)
+    no_motor { |client, sessao| client.c2y_call_resume(session: sessao, call_id: @call.provider_call_id, **limite) }
     limpar!
   end
 
@@ -71,8 +80,9 @@ class Waha::Ligacoes::Espera
 
   # O principal (quem passou) está no áudio: o motor diz `audioAttached: true` (o socket principal, r=main; contrato
   # v1.1). Campo ausente ou motor sem resposta contam como fora: o resgate toca de novo para quem passou, e ele volta.
+  # Consulta curta (#3599): motor sem resposta em 5 s já conta como fora, em vez de o cliente esperar a música por 40 s.
   def principal_no_audio?
-    agora_no_motor['audioAttached'] == true
+    agora_no_motor(**CONSULTA_DO_RESGATE)['audioAttached'] == true
   end
 
   # O lado extra (o colega) existe no motor: `sideAttached: true`. O socket do navegador abrir não basta: o lado só
@@ -138,5 +148,9 @@ class Waha::Ligacoes::Espera
     raise Voice::CallErrors::CallAlreadyEnded, 'Call already ended' if e.motivo == ACABOU
 
     raise Voice::CallErrors::CallFailed, 'Engine refused the hold action'
+  rescue SystemCallError, IOError => e
+    # A conexão cortada no meio de um POST sem o limite da tela chega crua do cliente: é o motor que não respondeu.
+    Rails.logger.error("[waha calls] espera no motor sem resposta: #{e.class}")
+    raise Voice::CallErrors::CallFailed, 'Engine did not answer the hold action'
   end
 end

@@ -80,12 +80,12 @@ class Api::V1::Accounts::WahaCallsController < Api::V1::Accounts::BaseController
     head :accepted
   end
 
-  # A ligação em curso de quem pediu (a página recarregou no meio dela), ou 204.
+  # A ligação em curso de quem pediu (a página recarregou no meio dela), ou 204. Com a passagem que ele começou (#3599).
   def ativa
     call = Current.account.calls.waha.where(accepted_by_agent_id: Current.user.id, status: 'in_progress').order(:id).last
     return head :no_content if call.nil?
 
-    render json: Waha::Ligacoes::Dados.de(call)
+    render json: Waha::Ligacoes::Dados.da_retomada(call, Current.user)
   end
 
   # Quem vê a caixa lê a chave; só quem gerencia as caixas muda (`pode_mudar`). `motivo` diz por que ainda não dá.
@@ -207,8 +207,10 @@ class Api::V1::Accounts::WahaCallsController < Api::V1::Accounts::BaseController
   def render_nao_ligou(erro)
     corpo = { error: erro.motivo }
     corpo.merge!(quem_reconecta) if erro.motivo == 'caixa_desconectada'
-    # Já em ligação: qual, para o cartão levar até ela ("Abrir a ligação").
-    corpo[:outra] = Waha::Ligacoes::Dados.de(erro.ligacao) if erro.ligacao
+    # Já em ligação: qual, para o cartão levar até ela ("Abrir a ligação"), com a passagem que esta pessoa começou.
+    # A outra é sempre de quem pediu (Ligar#outra_em_curso). Current.user não serve: o rescue_from roda depois do
+    # `Current.reset` do handle_with_exception.
+    corpo[:outra] = Waha::Ligacoes::Dados.da_retomada(erro.ligacao, erro.ligacao.accepted_by_agent) if erro.ligacao
     render json: corpo, status: :unprocessable_entity
   end
 
