@@ -606,6 +606,8 @@ describe('InsuranceAgentTab', () => {
         'ERRO_PERMISSAO'
       );
       expect(no('[data-carregar-perguntas]')).toBeNull();
+      // A lista antiga continua só para ler: tocar voltaria com a mesma recusa.
+      expect(document.querySelectorAll('[role="switch"]')).toHaveLength(0);
     });
 
     it('quando a lista mudou e a releitura falha, oferece carregar de novo', async () => {

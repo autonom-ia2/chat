@@ -70,9 +70,10 @@ module Autonomia::Insurance::QuoteAgent::Escolhas
   # mensagem, só o campo e o motivo, nunca o valor. `horario_equipe` (#3518): os 7 dias no formato do `working_hours`
   # (`HorarioDaEquipe.conferir`); com eles, o `horario` em texto passa a ser o deles, por extenso. Sem eles, o texto
   # que veio, ou o padrão.
-  # #3574 `ja_aceitos`: os textos que a troca não mandou e que vêm do guardado. Não são conferidos de novo: uma Lia
-  # renomeada antes da regra, com 130 caracteres, travava todas as gavetas (a do horário recusava o nome, que ela nem
-  # mostra). Vazio continua recusado: o guardado que falta não vira escolha.
+  # #3574 `ja_aceitos`: os textos que a troca não mandou e que vêm do guardado. O tamanho deles não é conferido de novo:
+  # uma Lia renomeada antes da regra, com 130 caracteres, travava todas as gavetas (a do horário recusava o nome, que
+  # ela nem mostra). Vazio e marcador continuam recusados: o guardado que falta não vira escolha, e um marcador gravado
+  # antes da regra quebraria o turno seguinte (`conferir!` no Builder), em vez de voltar recusado aqui.
   def self.conferir_dados!(account:, nome_agente:, nome_corretora:, sobre_corretora: nil, horario: nil, # rubocop:disable Metrics/ParameterLists
                            horario_equipe: nil, comportamento: nil, ja_aceitos: [])
     comportamento = (comportamento.presence || B::COMPORTAMENTO_PADRAO).to_s
@@ -86,19 +87,18 @@ module Autonomia::Insurance::QuoteAgent::Escolhas
 
   def self.conferir_textos!(escolhas, ja_aceitos)
     { 'nome_agente' => 'nome do agente', 'nome_corretora' => 'nome da corretora' }.each do |campo, nome|
-      raise B::NomeInvalido.new("#{nome} vazio", campo: campo) if escolhas[campo].blank?
-
-      conferir_nome!(campo, nome, escolhas[campo]) unless ja_aceitos.include?(campo)
+      conferir_nome!(campo, nome, escolhas[campo], tamanho: ja_aceitos.exclude?(campo))
     end
-    return if ja_aceitos.include?('sobre_corretora')
-
     sobre = escolhas['sobre_corretora']
-    raise B::SobreInvalido.new("apresentação acima de #{MAX_SOBRE} caracteres", campo: 'sobre_corretora') if sobre.length > MAX_SOBRE
+    if ja_aceitos.exclude?('sobre_corretora') && sobre.length > MAX_SOBRE
+      raise B::SobreInvalido.new("apresentação acima de #{MAX_SOBRE} caracteres", campo: 'sobre_corretora')
+    end
     raise B::SobreInvalido.new('apresentação contém um marcador reservado', campo: 'sobre_corretora', codigo: 'marcador') if marcador_dentro?(sobre)
   end
 
-  def self.conferir_nome!(campo, nome, valor)
-    raise B::NomeInvalido.new("#{nome} acima de #{B::MAX_NOME} caracteres", campo: campo) if valor.length > B::MAX_NOME
+  def self.conferir_nome!(campo, nome, valor, tamanho:)
+    raise B::NomeInvalido.new("#{nome} vazio", campo: campo) if valor.blank?
+    raise B::NomeInvalido.new("#{nome} acima de #{B::MAX_NOME} caracteres", campo: campo) if tamanho && valor.length > B::MAX_NOME
     raise B::NomeInvalido.new("#{nome} contém um marcador reservado", campo: campo, codigo: 'marcador') if marcador_dentro?(valor)
   end
 

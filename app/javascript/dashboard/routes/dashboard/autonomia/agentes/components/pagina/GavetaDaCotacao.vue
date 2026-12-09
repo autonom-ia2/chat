@@ -97,7 +97,8 @@ const textoDaFalha = falha =>
     : t('AGENTS.COTACAO.PERGUNTAS.ERRO_GRAVAR');
 // #3574: a lista mudou no servidor. A gaveta relê e diz isso (aviso, em âmbar); se a releitura falha, o aviso dá o
 // botão de carregar de novo e a lista fica só para ler, porque tocar na pergunta voltaria com a mesma recusa. Na
-// segunda falha, o texto diz o que fazer além de tentar de novo; sem permissão, o botão não adiantaria e não aparece.
+// segunda falha, o texto diz o que fazer além de tentar de novo; sem permissão, o botão não adiantaria e não aparece,
+// e a lista continua só para ler (`travada`): a antiga voltaria com a mesma recusa.
 const relerPerguntas = async (deNovo = false) => {
   try {
     const {
@@ -111,7 +112,7 @@ const relerPerguntas = async (deNovo = false) => {
     emit('atualizado', agente);
   } catch (falha) {
     erro.value = SEM_PERMISSAO.includes(falha?.response?.status)
-      ? { texto: textoDaFalha(falha) }
+      ? { texto: textoDaFalha(falha), travada: true }
       : {
           texto: t(
             deNovo
@@ -119,6 +120,7 @@ const relerPerguntas = async (deNovo = false) => {
               : 'AGENTS.COTACAO.PERGUNTAS.ERRO_RELER'
           ),
           reler: true,
+          travada: true,
         };
   }
   useAlert(erro.value.texto);
@@ -221,7 +223,7 @@ const podeFechar = () =>
       <PerguntasEmBlocos
         ref="blocos"
         catalogo
-        :pode-mudar="!erro?.reler"
+        :pode-mudar="!erro?.travada"
         :itens="perguntas"
         :nome="nome"
         rotulo-incluir=""

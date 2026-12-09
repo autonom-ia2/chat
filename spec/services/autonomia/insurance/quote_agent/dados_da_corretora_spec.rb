@@ -184,6 +184,16 @@ RSpec.describe Autonomia::Insurance::QuoteAgent::DadosDaCorretora do
       expect { described_class.new(agent: lia, nome_agente: longo).call }
         .to raise_error(builder::NomeInvalido) { |erro| expect(erro.campo).to eq('nome_agente') }
     end
+
+    # O marcador guardado continua recusado: nas escolhas, ele quebraria o turno seguinte (`Escolhas.conferir!`).
+    it 'recusa o nome guardado com marcador, sem gravar' do
+      lia.update_columns(name: 'Bia $nomeCorretora') # rubocop:disable Rails/SkipsModelValidations
+      antes = lia.reload.config[chave]
+
+      expect { described_class.new(agent: lia, comportamento: 'objetivo').call }
+        .to raise_error(builder::NomeInvalido) { |erro| expect([erro.campo, erro.codigo]).to eq(%w[nome_agente marcador]) }
+      expect(lia.reload.config[chave]).to eq(antes)
+    end
   end
 
   describe 'o horário da equipe no turno' do

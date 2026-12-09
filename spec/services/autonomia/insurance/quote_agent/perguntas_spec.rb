@@ -56,13 +56,14 @@ RSpec.describe Autonomia::Insurance::QuoteAgent::Perguntas do
                                '2. Se alguém com menos de 26 anos dirige o carro e, se dirige, a idade e o sexo dessa pessoa.')
     end
 
-    # #3574: a Lia e o especialista combinam o momento. Sem a placa, ela não sabe o veículo; e a pergunta de opções
-    # segue a §4 (uma escolha por mensagem).
-    it 'a Lia espera a placa ou o pedido do especialista, e não empilha escolhas' do
+    # #3574: a Lia e o especialista combinam o momento. Quem consulta a placa é o especialista: ela manda o mínimo a
+    # ele primeiro e pergunta quando ele pedir (ou quando a pessoa já disse o veículo); a pergunta de opções segue a §4.
+    it 'a Lia manda o mínimo ao especialista primeiro, e não empilha escolhas' do
       described_class.trocar!(lia, { 'auto' => %w[uso garagem_casa] })
 
       instrucao = lia.reload.instrucao_do_sistema
-      expect(instrucao).to include('Pergunte quando a', 'ou quando o especialista pedir',
+      expect(instrucao).to include('mande ao especialista primeiro', 'Pergunte quando ele',
+                                   'se a pessoa já disse qual é o veículo',
                                    'Sem a placa, peça só o mínimo e deixe estas para depois.',
                                    'segue a seção 4: uma escolha por mensagem')
       expect(instrucao).not_to include('Pergunte junto')
