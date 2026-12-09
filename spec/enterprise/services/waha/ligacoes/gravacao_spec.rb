@@ -167,30 +167,17 @@ describe Waha::Ligacoes::Gravacao do
     expect(motor).to have_received(:confirmar_gravacao).with('C1', sha).once
   end
 
-  it 'a gravação marcada pronta cujo arquivo nunca chegou ao armazenamento: baixa de novo e sobe antes de confirmar' do
-    sem_arquivo = ActiveStorage::Blob.create_before_direct_upload!(
-      filename: 'ligacao.ogg', byte_size: audio.bytesize, checksum: Digest::MD5.base64digest(audio), content_type: 'audio/ogg'
-    )
-    linha.attachments.create!(account_id: account.id, file_type: :audio, file: sem_arquivo, meta: { 'gravacao_da_ligacao' => true })
-    call.merge_meta!('gravacao' => { 'estado' => 'pronta', 'sha256' => sha })
+  it 'a gravação pronta cujo arquivo não está no armazenamento: o lembrete baixa de novo e sobe antes de confirmar' do
+    processar
+    blob = linha.reload.attachments.sole.file.blob
+    blob.service.delete(blob.key)
     allow(motor).to receive(:confirmar_gravacao) { expect(no_armazenamento?(linha.reload.attachments.sole)).to be(true) }
 
     processar
 
-    expect(motor).to have_received(:gravacao).once
-    expect(motor).to have_received(:confirmar_gravacao).with('C1', sha).once
-    expect(linha.reload.attachments.sole.file.blob.checksum).to eq(Digest::MD5.base64digest(audio))
-  end
-
-  it 'o arquivo que sumiu do armazenamento depois de guardado: o lembrete do motor sobe de novo' do
-    processar
-    blob = linha.reload.attachments.sole.file.blob
-    blob.service.delete(blob.key)
-
-    processar
-
     expect(motor).to have_received(:gravacao).twice
-    expect(no_armazenamento?(linha.reload.attachments.sole)).to be(true)
+    expect(motor).to have_received(:confirmar_gravacao).with('C1', sha).twice
+    expect(linha.reload.attachments.sole.file.blob.checksum).to eq(Digest::MD5.base64digest(audio))
     expect(gravacao).to include('estado' => 'pronta')
   end
 
