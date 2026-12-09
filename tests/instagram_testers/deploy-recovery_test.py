@@ -1689,8 +1689,14 @@ printf 'shutdown\\n' >> "$REMOTE_LOG"
                     self.assertIn('durante a espera da ponte de voz', result.stdout)
                     self.assertIn('Ponte de voz da blue: Success', result.stdout)
                     self.assertNotIn('stopped', state)
+                    religou = [call for call in state['calls'] if call[1] == 'send-command' and
+                               'start --no-block chatwoot-voz.service' in call[call.index('--parameters')+1]]
                     if rollback == 'freeze':
                         self.assertNotIn('terminated', state)
+                        self.assertEqual(religou, [])
+                    else:
+                        # De volta no ar, a blue religa a ponte que a espera acabou de parar.
+                        self.assertEqual([call[call.index('--instance-ids')+1] for call in religou], ['i-blue'])
 
     def test_shutdown_after_newer_deploy_tolerates_instances_already_handled(self):
         newer = {'listener': 'tg-next', 'targets': {'tg-blue': 'i-blue', 'tg-green': 'i-green', 'tg-next': 'i-next',
