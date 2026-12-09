@@ -66,7 +66,9 @@ RSpec.describe Waha::EngineCapabilities do
     expect(described_class.calls?(engine)).to be(true)
     expect(described_class.calls_features(engine)).to eq(%w[recording hold])
     expect(described_class.hold_calls?(engine)).to be(true)
+  end
 
+  it 'turns hold off without the feature, with another calls version, or with features that are not a list' do
     version({ calls: 'c2y-calls-1' })
     described_class.refresh!(engine)
     expect(described_class.calls?(engine)).to be(true)

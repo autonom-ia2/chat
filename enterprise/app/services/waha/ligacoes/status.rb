@@ -24,8 +24,7 @@ class Waha::Ligacoes::Status
   end
 
   def perform
-    return if @evento['isVideo'] == true || @evento['isGroup'] == true || call_id.blank?
-    return unless @inbox.account.feature_enabled?(Waha::Ligacoes::Chave::FLAG)
+    return if fora_do_painel?
 
     case @evento['status']
     when 'ringing' then tocou
@@ -35,6 +34,13 @@ class Waha::Ligacoes::Status
   end
 
   private
+
+  # Vídeo, grupo, sem id, ou conta sem a flag: o painel não acompanha esta ligação.
+  def fora_do_painel?
+    return true if @evento['isVideo'] == true || @evento['isGroup'] == true || call_id.blank?
+
+    !@inbox.account.feature_enabled?(Waha::Ligacoes::Chave::FLAG)
+  end
 
   def call_id
     @evento['id'].to_s

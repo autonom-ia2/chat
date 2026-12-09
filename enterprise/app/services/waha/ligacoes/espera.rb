@@ -57,9 +57,9 @@ class Waha::Ligacoes::Espera
   end
 
   def endereco_do_lado
-    sessao = @motor.sessao
-    @motor.client.c2y_call_audio_url(Waha::Ligacoes::TokenDoAudio.emitir(sessao: sessao, call_id: @call.provider_call_id,
-                                                                          lado: Waha::Ligacoes::TokenDoAudio::LADO_EXTRA))
+    token = Waha::Ligacoes::TokenDoAudio.emitir(sessao: @motor.sessao, call_id: @call.provider_call_id,
+                                                lado: Waha::Ligacoes::TokenDoAudio::LADO_EXTRA)
+    @motor.client.c2y_call_audio_url(token)
   end
 
   # O principal (quem passou) está no áudio: o motor diz `audioAttached: true` (o socket principal, r=main; contrato

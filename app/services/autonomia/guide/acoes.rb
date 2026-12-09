@@ -137,15 +137,9 @@ class Autonomia::Guide::Acoes
   # #3119: as rotas que o upgrade 4.19.1 trouxe para recursos sem uso ficam fora como antes dele (ver o módulo).
   # #3326: trazer as conversas do período desconectado (ver o módulo).
   # #3408: a lupa dentro da conversa (ver o serviço).
-  # #3502: a ligação da caixa WAHA pelo painel. Atender precisa do microfone de quem está na tela, e a chave reinicia
-  # a sessão do WhatsApp da caixa: as duas ficam com a pessoa, na tela. #3512: espera e passagem acontecem durante a
-  # ligação, no cartão, e a música de espera é um arquivo convertido no navegador: também só na tela.
-  LIGACOES_WAHA = [*%w[accept reject terminate audio_token hold resume passagem].map { |acao| "POST waha_calls/:id/#{acao}" },
-                   *%w[aceitar recusar cancelar conectou concluir].map { |acao| "POST waha_calls/:id/passagem/#{acao}" },
-                   'GET waha_calls/:id/colegas', 'GET waha_calls/ativa', 'GET waha_calls/chave', 'PATCH waha_calls/chave',
-                   'GET waha_calls/musica', 'PUT waha_calls/musica', 'DELETE waha_calls/musica'].freeze
+  # #3502 e #3512: a ligação da caixa WAHA pelo painel (ver Autonomia::Guide::LigacoesWaha).
   FORA_DO_GUIA = ['POST client_errors', *::Autonomia::Guide::RotasDoUpgradeFora::ACOES, *::Waha::Trazidas::FORA_DO_GUIA,
-                  *::SearchService::MensagensDaConversa::FORA_DO_GUIA, *LIGACOES_WAHA].freeze
+                  *::SearchService::MensagensDaConversa::FORA_DO_GUIA, *::Autonomia::Guide::LigacoesWaha::ACOES].freeze
 
   def self.fora_do_catalogo?(acao) = SO_NA_TELA.key?(acao.to_s) || FORA_DO_GUIA.include?(acao.to_s)
 

@@ -9,9 +9,9 @@ describe Waha::Ligacoes::Passagem do
   let(:inbox) { channel.inbox }
   let(:account) { channel.account }
   let(:conversation) { create(:conversation, inbox: inbox, account: account, assignee: marina) }
-  let(:marina) { create(:user, account: account, role: :agent, name: 'Marina Alves', display_name: 'Marina Alves') }
-  let(:bruno) { create(:user, account: account, role: :agent, name: 'Bruno Lima', display_name: 'Bruno Lima') }
-  let(:ana) { create(:user, account: account, role: :agent, name: 'Ana Souza', display_name: 'Ana Souza') }
+  let(:marina) { create(:user, account: account, role: :agent, name: 'Marina Alves', display_name: 'Marina Alves', email: 'marina@example.com') }
+  let(:bruno) { create(:user, account: account, role: :agent, name: 'Bruno Lima', display_name: 'Bruno Lima', email: 'bruno@example.com') }
+  let(:ana) { create(:user, account: account, role: :agent, name: 'Ana Souza', display_name: 'Ana Souza', email: 'ana@example.com') }
   let(:client) do
     instance_double(Waha::Client, c2y_call_hold: {}, c2y_call_resume: {}, c2y_call_handover: {},
                                   c2y_call_audio_url: 'wss://motor/c2y/calls/audio?token=lado')
@@ -101,14 +101,17 @@ describe Waha::Ligacoes::Passagem do
   describe 'no direto' do
     before { passagem(marina).iniciar(bruno, 'direto') }
 
-    it 'o colega atende com o áudio de lado extra; conectou, a ligação e a conversa passam para ele' do
+    it 'o colega atende com o áudio de lado extra' do
       expect(passagem(bruno).aceitar).to eq('wss://motor/c2y/calls/audio?token=lado')
       expect(client).to have_received(:c2y_call_audio_url) do |token|
         payload = JSON.parse(Base64.urlsafe_decode64(token.split('.').first))
         expect(payload).to include('v' => 2, 'r' => 'side', 'c' => 'C1')
       end
       expect(guardada).to include('fase' => 'conectando', 'aceito_por' => bruno.id)
+    end
 
+    it 'conectou, a ligação e a conversa passam para o colega' do
+      passagem(bruno).aceitar
       passagem(bruno).conectou
 
       expect(client).to have_received(:c2y_call_handover).with(session: 's1', call_id: 'C1')
@@ -264,21 +267,31 @@ describe Waha::Ligacoes::Passagem do
       passagem(marina).venceu(guardada['id'], 'conferindo')
     end
 
-    it 'confere de novo em 5 s; toca para quem passou (30 s), depois para os livres (60 s), depois encerra' do
+    it 'confere de novo em 5 s se quem passou voltou' do
       expect { passagem(marina).venceu(guardada['id'], 'tocando') }
         .to have_enqueued_job(Waha::Ligacoes::PassagemJob).with(call.id, anything, 'conferindo')
       expect(guardada).to include('fase' => 'conferindo', 'motivo' => 'nao_atendeu')
+    end
 
+    it 'quem passou continua fora: toca de novo para ele por 30 s' do
+      passagem(marina).venceu(guardada['id'], 'tocando')
       expect { passagem(marina).venceu(guardada['id'], 'conferindo') }
         .to have_enqueued_job(Waha::Ligacoes::PassagemJob).with(call.id, anything, 'tocando')
       expect(client).not_to have_received(:c2y_call_resume)
       expect(guardada).to include('rodada' => 'quem_passou', 'para' => [marina.id], 'modo' => 'direto', 'de_nome' => 'Marina Alves')
       expect(ActionCable.server).to avisos_para(marina, 'chegou')
+    end
 
+    it 'depois toca para os livres da caixa por 60 s' do
+      ate_o_resgate
       passagem(marina).venceu(guardada['id'], 'tocando')
       expect(guardada).to include('rodada' => 'livres')
       expect(guardada['para']).to contain_exactly(bruno.id, ana.id)
+    end
 
+    it 'sem ninguém nos livres, o painel encerra e a linha diz que ninguém pôde atender' do
+      ate_o_resgate
+      passagem(marina).venceu(guardada['id'], 'tocando')
       allow(Waha::Ligacoes::LinhaDaConversa).to receive(:atualizar!)
       passagem(marina).venceu(guardada['id'], 'tocando')
       expect(motor).to have_received(:encerrar).with('C1')

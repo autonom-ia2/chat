@@ -71,7 +71,7 @@ describe Waha::Ligacoes::Musica do
 
   it 'o reenvio depois do fallback sai uma vez por janela' do
     musica.trocar!(wav(1), 'minha.wav')
-    ::Redis::Alfred.delete("waha:ligacao:musica:#{inbox.id}")
+    Redis::Alfred.delete("waha:ligacao:musica:#{inbox.id}")
 
     expect { 2.times { described_class.new(inbox.reload, motor: motor).reenviar_depois } }
       .to have_enqueued_job(Waha::Ligacoes::MusicaJob).with(inbox.id).once

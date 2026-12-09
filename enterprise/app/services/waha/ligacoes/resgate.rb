@@ -68,7 +68,7 @@ class Waha::Ligacoes::Resgate
     passagem = @call.with_lock do
       next nil unless @call.in_progress? && !Waha::Ligacoes::Passagem.em_andamento?(@call)
 
-      rodada_nova = nova(de: nil, de_nome: anterior['de_nome'], para: para, modo: 'direto', rodada: rodada)
+      rodada_nova = nova(de_quem: nil, de_nome: anterior['de_nome'], para: para, modo: 'direto', rodada: rodada)
       gravar!(desde ? rodada_nova.merge('desde' => desde) : rodada_nova)
     end
     return if passagem.nil?

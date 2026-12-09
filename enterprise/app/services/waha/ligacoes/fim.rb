@@ -24,11 +24,7 @@ module Waha::Ligacoes::Fim
   SEM_NINGUEM = 'hold_abandoned'.freeze
 
   def sem_ninguem!(call, motor)
-    begin
-      motor.encerrar(call.provider_call_id)
-    rescue Waha::Client::Error => e
-      Rails.logger.warn("[waha calls] ligação #{call.id}: encerrar sem ninguém no motor (#{e.class})")
-    end
+    encerrar_no_motor(call, motor)
     desde = nil
     encerrou = call.with_lock do
       next false if call.terminal?
@@ -41,8 +37,14 @@ module Waha::Ligacoes::Fim
 
     # Não foi o cliente que desligou: a linha diz que ninguém pôde atender (segundos de espera, ou true sem a marca).
     esperou = desde ? [Time.zone.now.to_i - desde.to_i, 0].max : true
-    Waha::Ligacoes::LinhaDaConversa.atualizar!(call.inbox, call.provider_call_id, 'ended', 'sem_ninguem' => esperou,
-                                                                                          'duracao' => call.duration_seconds)
+    Waha::Ligacoes::LinhaDaConversa.atualizar!(call.inbox, call.provider_call_id, 'ended',
+                                               { 'sem_ninguem' => esperou, 'duracao' => call.duration_seconds })
+  end
+
+  def encerrar_no_motor(call, motor)
+    motor.encerrar(call.provider_call_id)
+  rescue Waha::Client::Error => e
+    Rails.logger.warn("[waha calls] ligação #{call.id}: encerrar sem ninguém no motor (#{e.class})")
   end
 
   # O motor perdeu a ligação. Com o estado que ele ainda guarda (acabou há menos de 2 min), fecha como ele diz; sem

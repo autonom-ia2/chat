@@ -43,24 +43,9 @@ class Waha::Ligacoes::Passagem
     passagem['fase'] == 'tocando' ? Array(passagem['para']) : [passagem['aceito_por']].compact
   end
 
-  # O `call.status` do motor durante a ligação (Waha::Ligacoes::Status): o lado extra que entrou conta como o
-  # "conectou" do navegador do colega (o que chegar primeiro vale); o colega que caiu no falar antes desfaz a passagem; a
-  # música própria que faltou no motor é enviada de novo.
+  # O `call.status` do motor durante a ligação (Waha::Ligacoes::Status): ver Waha::Ligacoes::AvisoDoMotor.
   def self.do_motor(call, evento)
-    Waha::Ligacoes::Musica.new(call.inbox).reenviar_depois if evento['music'] == 'fallback'
-    passagem = de(call)
-    return if passagem.nil?
-
-    if passagem['fase'] == 'conectando' && evento['sideAttached'] == true
-      colega = User.find_by(id: passagem['aceito_por'])
-      new(call: call, agent: colega).conectou if colega
-    elsif passagem['fase'] == 'falando' && evento['sideAttached'] == false
-      new(call: call).desfazer('saiu', passagem['id'])
-    elsif passagem['fase'] == 'conferindo' && evento['audioAttached'] == true
-      new(call: call).venceu(passagem['id'], 'conferindo')
-    end
-  rescue Mudou
-    nil
+    Waha::Ligacoes::AvisoDoMotor.seguir(call, evento)
   end
 
   # A ligação acabou (o cliente desligou) com uma passagem em andamento: quem a recebia vê que ela não aconteceu.
@@ -131,8 +116,7 @@ class Waha::Ligacoes::Passagem
   # O colega tocou em "Agora não" (ou o áudio dele não abriu). No resgate, só sai da lista de quem vê tocar.
   def recusar
     passagem = Waha::Ligacoes::Passagem.de(@call)
-    raise Mudou, 'no passagem' unless passagem && passagem['fase'] != 'conferindo' &&
-                                      (passagem['para'].include?(@agent.id) || passagem['aceito_por'] == @agent.id)
+    raise Mudou, 'no passagem' unless recebe?(passagem)
     return sair_do_resgate(passagem) if passagem['rodada'].present? && passagem['fase'] == 'tocando'
 
     desfazer(passagem['fase'] == 'tocando' ? 'nao_pode' : 'saiu', passagem['id'])
@@ -150,12 +134,11 @@ class Waha::Ligacoes::Passagem
   # O tempo de uma fase acabou (PassagemJob). Só age se a passagem ainda for a mesma e estiver na mesma fase.
   def venceu(id, fase)
     passagem = Waha::Ligacoes::Passagem.de(@call)
-    return unless @call.in_progress? && passagem && passagem['id'] == id && passagem['fase'] == fase
+    return unless @call.in_progress? && passagem.to_h.values_at('id', 'fase') == [id, fase]
     return resgate.conferir(id) if fase == 'conferindo'
     return desfazer('falhou', id, trocando: true) if fase == 'trocando'
-    return resgate.proxima(passagem, id) if passagem['rodada'].present? && fase == 'tocando'
 
-    desfazer(fase == 'tocando' ? 'nao_atendeu' : 'saiu', id)
+    vencer_o_toque(passagem, id, fase)
   end
 
   # A passagem acabou sem a troca: quem recebia vê que voltou; o cliente volta para quem passou (Resgate#devolver). No
@@ -173,16 +156,30 @@ class Waha::Ligacoes::Passagem
 
   private
 
+  def vencer_o_toque(passagem, id, fase)
+    return resgate.proxima(passagem, id) if passagem['rodada'].present? && fase == 'tocando'
+
+    desfazer(fase == 'tocando' ? 'nao_atendeu' : 'saiu', id)
+  end
+
+  # Quem pede está recebendo esta passagem (e ela não está sendo conferida).
+  def recebe?(passagem)
+    return false if passagem.nil? || passagem['fase'] == 'conferindo'
+
+    passagem['para'].include?(@agent.id) || passagem['aceito_por'] == @agent.id
+  end
+
   def abrir!(colega, modo)
     @call.with_lock do
       raise Voice::CallErrors::CallAlreadyEnded, 'Call already ended' unless @call.in_progress?
       raise Voice::CallErrors::AlreadyAccepted, 'Call is with another agent' unless @call.accepted_by_agent_id == @agent.id
       raise Mudou, 'already passing' if Waha::Ligacoes::Passagem.em_andamento?(@call)
+
       colegas = Waha::Ligacoes::Colegas.new(call: @call, agent: @agent)
       raise ActiveRecord::RecordNotFound, 'not a colleague of this inbox' unless colegas.candidato?(colega)
       raise ColegaOcupado, 'colleague busy' unless colegas.livre?(colega)
 
-      gravar!(nova(de: @agent, para: [colega.id], modo: modo))
+      gravar!(nova(de_quem: @agent, para: [colega.id], modo: modo))
     end
   end
 

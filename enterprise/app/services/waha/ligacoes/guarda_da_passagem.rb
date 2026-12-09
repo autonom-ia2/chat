@@ -5,8 +5,8 @@ module Waha::Ligacoes::GuardaDaPassagem
 
   private
 
-  def nova(de:, para:, modo:, rodada: nil, de_nome: nil)
-    { 'id' => SecureRandom.hex(6), 'de' => de&.id, 'de_nome' => de_nome || de&.available_name, 'para' => para,
+  def nova(de_quem:, para:, modo:, rodada: nil, de_nome: nil)
+    { 'id' => SecureRandom.hex(6), 'de' => de_quem&.id, 'de_nome' => de_nome || de_quem&.available_name, 'para' => para,
       'modo' => modo, 'fase' => 'tocando', 'rodada' => rodada, 'desde' => Time.zone.now.to_i }
   end
 

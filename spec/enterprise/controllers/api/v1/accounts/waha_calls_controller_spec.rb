@@ -164,7 +164,7 @@ RSpec.describe 'WAHA Calls API (#3502)', type: :request do
       expect(response.parsed_body).to include('espera' => false, 'pode_passar' => false)
     end
 
-    context 'com o motor que anuncia "hold"' do
+    context 'with the engine announcing "hold"' do
       before { allow(Waha::EngineCapabilities).to receive(:hold_calls?).and_return(true) }
 
       it 'põe e tira da espera, só para quem está com a ligação' do

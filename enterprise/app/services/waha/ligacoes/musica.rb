@@ -96,18 +96,27 @@ class Waha::Ligacoes::Musica
 
   # Lê os blocos do RIFF: "fmt " (PCM, 1 canal, 16 kHz, 16 bits) e "data". nil se não for esse WAV.
   def self.duracao_do_wav(io)
-    return unless io.read(4) == 'RIFF' && io.read(4)&.bytesize == 4 && io.read(4) == 'WAVE'
+    return unless riff_wave?(io)
 
     formato_ok = false
-    while (cabecalho = io.read(8)) && cabecalho.bytesize == 8
-      nome = cabecalho.byteslice(0, 4)
-      tamanho = cabecalho.byteslice(4, 4).unpack1('V')
+    each_bloco(io) do |nome, tamanho|
       return (formato_ok ? (tamanho.to_f / BYTES_POR_SEGUNDO).round : nil) if nome == 'data'
 
       corpo = io.read(tamanho + (tamanho % 2)).to_s
       formato_ok = formato_pcm?(corpo) if nome == 'fmt '
     end
     nil
+  end
+
+  def self.riff_wave?(io)
+    io.read(4) == 'RIFF' && io.read(4)&.bytesize == 4 && io.read(4) == 'WAVE'
+  end
+
+  # Cada bloco do RIFF: o nome (4 letras) e o tamanho do corpo, que quem chama lê ou pula.
+  def self.each_bloco(io)
+    while (cabecalho = io.read(8)) && cabecalho.bytesize == 8
+      yield cabecalho.byteslice(0, 4), cabecalho.byteslice(4, 4).unpack1('V')
+    end
   end
 
   def self.formato_pcm?(corpo)
