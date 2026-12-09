@@ -1,6 +1,6 @@
 class Autonomia::Agents::EmbeddingService
   class EmbeddingError < StandardError
-    ROTULOS = %w[ai_not_configured invalid_api_base rede].freeze
+    ROTULOS = %w[ai_not_configured invalid_api_base rede ia_sem_credito sem_credito_da_plataforma].freeze
 
     # #2850 — rótulo curto para log e telemetria. Nunca a mensagem do provedor, que pode trazer um pedaço da chave.
     def motivo
@@ -22,6 +22,12 @@ class Autonomia::Agents::EmbeddingService
       super("Failed to create an embedding: #{motivo}")
     end
   end
+
+  # #3532 — a chave da conta sem crédito (#3202) não passa sozinha: a OpenAI responde 429 (RateLimitError) ou 402 com o
+  # código no corpo. Mesmo critério do Crm::Ai::ResponsesClient::Error#sem_credito?. Só a chave da conta (hook) vira o
+  # passo do cliente; a da instalação sem crédito é problema nosso (como o SubmitJob do #3202).
+  SEM_CREDITO = 'ia_sem_credito'.freeze
+  SEM_CREDITO_DA_PLATAFORMA = 'sem_credito_da_plataforma'.freeze
 
   # O erro de prazo e de conexão vem do Faraday, sem passar pelo RubyLLM::Error.
   PASSAGEIRAS = {
@@ -72,16 +78,8 @@ class Autonomia::Agents::EmbeddingService
     # conexão do banco quebrada pelo resto do job.
     contexto = context
     dentro_do_prazo { contexto.embed(text, model: @model).vectors }
-  rescue *PASSAGEIRAS.keys => e
-    log_failure(e, started_at: started_at)
-    raise Passageira, PASSAGEIRAS.find { |classe, _motivo| e.is_a?(classe) }.last
-  rescue Faraday::Error => e
-    # O resto do Faraday (resposta cortada, por exemplo) não é RubyLLM::Error: sem isto escaparia sem log nem motivo.
-    log_failure(e, started_at: started_at)
-    raise EmbeddingError, 'rede'
-  rescue RubyLLM::Error => e
-    log_failure(e, started_at: started_at)
-    raise EmbeddingError, "Failed to create an embedding: #{e.message}"
+  rescue *PASSAGEIRAS.keys, Faraday::Error, RubyLLM::Error => e
+    raise erro_de_embedding(e, started_at)
   end
 
   # Array<String> -> Array<Array<Float>>, alinhado 1:1 com a entrada (texto vazio -> []). Faz UMA
@@ -107,9 +105,34 @@ class Autonomia::Agents::EmbeddingService
     started_at = Process.clock_gettime(Process::CLOCK_MONOTONIC)
     vectors = context.embed(texts, model: @model).vectors
     vectors.first.is_a?(Array) ? vectors : [vectors]
-  rescue RubyLLM::Error => e
-    log_failure(e, started_at: started_at)
-    raise EmbeddingError, "Failed to create an embedding: #{e.message}"
+  rescue *PASSAGEIRAS.keys, Faraday::Error, RubyLLM::Error => e
+    # #3532 — a leitura do material (lote) dá à falha o mesmo nome que a pergunta: sem crédito, passageira ou não.
+    raise erro_de_embedding(e, started_at)
+  end
+
+  # A falha do provedor no erro que quem chama trata: a chave sem crédito (não passa sozinha), a passageira (pode passar
+  # numa nova tentativa), o resto do Faraday (resposta cortada, sem RubyLLM::Error) ou a recusa do provedor.
+  def erro_de_embedding(erro, started_at)
+    log_failure(erro, started_at: started_at)
+    return EmbeddingError.new(chave_da_conta? ? SEM_CREDITO : SEM_CREDITO_DA_PLATAFORMA) if sem_credito?(erro)
+
+    passageira = PASSAGEIRAS.find { |classe, _motivo| erro.is_a?(classe) }&.last
+    return Passageira.new(passageira) if passageira
+    return EmbeddingError.new('rede') if erro.is_a?(Faraday::Error)
+
+    EmbeddingError.new("Failed to create an embedding: #{erro.message}")
+  end
+
+  def sem_credito?(erro)
+    return true if erro.is_a?(RubyLLM::PaymentRequiredError)
+    return false unless erro.is_a?(RubyLLM::RateLimitError)
+
+    corpo = erro.response&.body
+    corpo = JSON.parse(corpo) if corpo.is_a?(String)
+    dados = corpo.is_a?(Hash) ? corpo['error'].to_h : {}
+    Crm::Ai::ResponsesClient::Error::SEM_CREDITO.intersect?([dados['code'], dados['type']])
+  rescue JSON::ParserError
+    false
   end
 
   # Contexto RubyLLM com a chave da conta. Memoizado (reusado no batch). Não repassa o api_base
@@ -142,7 +165,11 @@ class Autonomia::Agents::EmbeddingService
 
   # A passada por quem chama (#3211) ou, sem ela, a do resolvedor (que pode ser a da instalação).
   def credencial_da_chamada
-    @credencial || Crm::Ai::CredentialResolver.new(account: @account).resolve
+    @credencial_da_chamada ||= @credencial || Crm::Ai::CredentialResolver.new(account: @account).resolve
+  end
+
+  def chave_da_conta?
+    credencial_da_chamada&.dig(:source) == :hook
   end
 
   # #2850 — com prazo, a tentativa inteira cabe nele (o Timeout, como no `total_timeout` do Crm::Ai::ResponsesClient).

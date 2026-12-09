@@ -874,7 +874,8 @@ sudo() { fake_step "$@" || return $?; if [ "$1" = tee ]; then cat >/dev/null; fi
                         if fail_step:
                             self.assertEqual(steps, fail_step)
                         else:
-                            self.assertGreaterEqual(steps, len(commands))
+                            # Each mandatory command is one sudo; an optional one runs all of its sudos when they succeed.
+                            self.assertEqual(steps, len(mandatory) + sum(command.count('sudo ') for command in optional))
                 if optional:
                     # Every sudo in the optional steps fails in turn: the payload still succeeds.
                     log = self.directory / 'remote-steps'
@@ -1186,8 +1187,9 @@ sudo() { fake_step "$@" || return $?; if [ "$1" = tee ]; then cat >/dev/null; fi
                     self.assertIn('ca.crt:/run/igcoord/ca.crt:ro', line)
                     self.assertLess(line.index('instagram-tester.env'), line.index('igcoord/redis.env'))
             self.assertLess(source.index('"$APP_DIR/igcoord/check.sh"'), source.index('rails db:chatwoot_prepare'))
-            self.assertEqual(source.count('Wants=instagram-coordination-tunnel.service'), 2)
-            self.assertEqual(source.count('After=docker.service network-online.target instagram-coordination-tunnel.service'), 2)
+            # web, worker and the voice bridge (#3530).
+            self.assertEqual(source.count('Wants=instagram-coordination-tunnel.service'), 3)
+            self.assertEqual(source.count('After=docker.service network-online.target instagram-coordination-tunnel.service'), 3)
 
     def test_previous_is_written_only_after_confirmed_green_and_never_on_failed_switch(self):
         for workflow in WORKFLOWS:

@@ -718,7 +718,8 @@ jobs:
           systemctl restart chatwoot-web.service
           if [ "$START_WORKER_AFTER_DEPLOY" = "true" ]; then
             systemctl restart chatwoot-worker.service
-            if grep -qxF PONTE_DE_VOZ=on "$APP_DIR/.env"; then systemctl restart --no-block chatwoot-voz.service || true; fi
+            if grep -qxF PONTE_DE_VOZ=on "$APP_DIR/.env"; then systemctl restart --no-block chatwoot-voz.service || true
+            elif grep -q '^PONTE_DE_VOZ=' "$APP_DIR/.env"; then echo 'PONTE_DE_VOZ existe mas não é exatamente "on": a ponte de voz fica desligada' >&2; fi
           else
             systemctl stop chatwoot-worker.service || true
             systemctl stop --no-block chatwoot-voz.service || true
@@ -765,13 +766,28 @@ jobs:
           WantedBy=multi-user.target
           EOF
 
-          # #3530 ponte de voz: a unit do worker com outro comando e até 30 min para drenar; só liga com PONTE_DE_VOZ=on
-          # no env (docs/runbooks/ponte-de-voz.md). Os greps quebram o boot se a unit do worker mudar e o sed não pegar.
-          sed -e 's/chatwoot-worker/chatwoot-voz/g' -e 's/^Description=.*/Description=Chatwoot ponte de voz/' -e 's|sidekiq -C config/sidekiq.yml|bin/ponte_de_voz|' \
-            -e 's/stop -t 30 /stop -t 1860 /' -e 's/^RestartSec=10$/&\nTimeoutStopSec=1890/' \
-            /etc/systemd/system/chatwoot-worker.service > /etc/systemd/system/chatwoot-voz.service
-          grep -qF 'bin/ponte_de_voz' /etc/systemd/system/chatwoot-voz.service
-          grep -qF 'stop -t 1860 chatwoot-voz' /etc/systemd/system/chatwoot-voz.service
+          # #3530 ponte de voz: o mesmo contêiner do worker com outro comando e até 30 min para terminar as ligações
+          # (docker stop -t 1860 dentro do TimeoutStopSec=1890 do systemd). Só liga com PONTE_DE_VOZ=on no env
+          # (docs/runbooks/ponte-de-voz.md). Ao mudar a unit do worker, mude esta junto.
+          cat > /etc/systemd/system/chatwoot-voz.service <<'EOF'
+          [Unit]
+          Description=Chatwoot ponte de voz
+          After=docker.service network-online.target instagram-coordination-tunnel.service
+          Wants=instagram-coordination-tunnel.service
+          Requires=docker.service
+
+          [Service]
+          Restart=always
+          RestartSec=10
+          TimeoutStopSec=1890
+          EnvironmentFile=/opt/chatwoot/runtime.env
+          ExecStartPre=-/usr/bin/docker rm -f chatwoot-voz
+          ExecStart=/usr/bin/docker run --rm --name chatwoot-voz --env-file /opt/chatwoot/.env --env-file /opt/chatwoot/instagram-tester.env --env-file /opt/chatwoot/igcoord/redis.env --add-host ig-coord.internal:host-gateway --add-host ig-proxy.internal:host-gateway -v /opt/chatwoot/igcoord/ca.crt:/run/igcoord/ca.crt:ro $IMAGE_URI bundle exec bin/ponte_de_voz
+          ExecStop=/usr/bin/docker stop -t 1860 chatwoot-voz
+
+          [Install]
+          WantedBy=multi-user.target
+          EOF
 
           systemctl daemon-reload
           systemctl enable chatwoot-web.service
@@ -1584,7 +1600,8 @@ jobs:
           # #3530: a ponte de voz da blue recebeu o SIGTERM na troca dos workers e termina as ligações em curso (até 30 min
           # depois da troca). Parar a instância antes cortaria essas ligações. Sem ligação, ela já saiu e isto volta na hora.
           esperar_a_ponte_de_voz() {
-            local command_id status
+            local command_id status erro_da_espera
+            erro_da_espera=$(mktemp)
             command_id=$(aws ssm send-command \
               --instance-ids "$1" \
               --document-name AWS-RunShellScript \
@@ -1592,8 +1609,17 @@ jobs:
               --query 'Command.CommandId' \
               --output text) || return 0
             for _ in $(seq 1 200); do
-              status=$(aws ssm get-command-invocation --command-id "$command_id" --instance-id "$1" \
-                --query Status --output text 2>/dev/null || echo Pending)
+              # Só "ainda não existe" é espera; outro erro (permissão, credencial) aparece e encerra a espera.
+              if ! status=$(aws ssm get-command-invocation --command-id "$command_id" --instance-id "$1" \
+                --query Status --output text 2>"$erro_da_espera"); then
+                if grep -qF InvocationDoesNotExist "$erro_da_espera"; then
+                  status=Pending
+                else
+                  cat "$erro_da_espera" >&2
+                  echo "::warning::Não deu para acompanhar a ponte de voz da blue; parar a instância pode cortar ligações."
+                  return 0
+                fi
+              fi
               case "$status" in
                 Pending|InProgress|Delayed|Cancelling) sleep 10 ;;
                 *) echo "Ponte de voz da blue: $status"; return 0 ;;

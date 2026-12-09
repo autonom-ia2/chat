@@ -53,7 +53,8 @@ module Autonomia
         # trechos levam as páginas dela (o `char_span` de cada trecho continua sendo o tamanho dele). Sem seções, o texto
         # inteiro vai ao Chunker, como antes.
         def trechos(text)
-          return trechos_por_secao if @source.respond_to?(:blocos) && @source.blocos.present?
+          por_secao = trechos_por_secao_que_cabem(text)
+          return por_secao if por_secao
 
           secoes = @source.respond_to?(:secoes) ? @source.secoes : nil
           return Chunker.new(text, source_type: @source.source_type).chunks_with_metadata if secoes.blank?
@@ -67,12 +68,28 @@ module Autonomia
         # #1431 (F1) — o processor leu os blocos do formato: corte por seção, cada trecho com o caminho e as páginas dele
         # (`paginas_do_trecho`). No material grande, o trecho leva também a seção de 25 páginas onde começa (`paginas`),
         # como no corte de hoje: é por ela que o ResumoPorSecao agrupa e o Revisor reconhece o material grande.
-        def trechos_por_secao
+        def trechos_por_secao(orcamento)
           secoes = @source.respond_to?(:secoes) ? Array(@source.secoes) : []
-          CortePorSecao.new(@source.blocos, documento: File.basename(@source.reference.to_s, '.*').presence).trechos.map do |trecho|
-            faixa = secoes.find { |secao| Range.new(*secao['paginas']).cover?(trecho[:paginas].first) }&.dig('paginas')
+          documento = File.basename(@source.reference.to_s, '.*').presence
+          CortePorSecao.new(@source.blocos, documento: documento, orcamento: orcamento).trechos.map do |trecho|
+            faixa = trecho[:paginas] && secoes.find { |secao| Range.new(*secao['paginas']).cover?(trecho[:paginas].first) }&.dig('paginas')
             { text: trecho[:text], metadata: trecho[:metadata], paginas_do_trecho: trecho[:paginas], paginas: faixa }.compact
           end
+        end
+
+        # #3536 — o corte por seção repete o caminho em cada trecho, o título da coluna em cada fileira, e a fileira de novo
+        # como trecho de item; o arquivo que chega de fora não pode fazer disso mais que CortePorSecao::AMPLIACAO_MAXIMA vezes
+        # o texto lido (memória do worker e embedding pago por trecho). O corte confere o orçamento trecho a trecho e para ali; o material
+        # vai ao Chunker, como sem os blocos (nil), e o log diz quanto. Medido: uma tabela de preço com títulos de coluna
+        # descritivos chega a ~11 vezes contando os itens; o piso deixa o material pequeno sempre no corte por seção.
+        def trechos_por_secao_que_cabem(text)
+          return unless @source.respond_to?(:blocos) && @source.blocos.present?
+
+          trechos_por_secao(CortePorSecao.orcamento_para(text.to_s.length))
+        rescue CortePorSecao::AcimaDoOrcamento => e
+          medida = { source_id: @source.id, texto: text.to_s.length, motivo: e.message }
+          Rails.logger.warn("[autonomia] corte_por_secao_acima_do_orcamento #{medida.to_json}")
+          nil
         end
 
         # Apaga os entries antigos da fonte e cria os novos numa transação (re-sync idempotente).
