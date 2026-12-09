@@ -11,6 +11,9 @@ describe Waha::Ligacoes::Ia::Decisao do
   let(:call) { create(:call, account: account, inbox: inbox, conversation: conversation, provider: :waha, provider_call_id: 'C1', status: 'ringing') }
   let(:agent) { criar_principal(account, config: { 'with_knowledge' => false }) }
 
+  # A chave geral dos Agentes (produção: ligada); Operate.authorized_agent_inbox a lê.
+  around { |example| with_modified_env(AUTONOMIA_AGENTS_ENABLED: 'true') { example.run } }
+
   before do
     account.enable_features!(Autonomia::Agents::LigacoesNaTela::FLAG)
     Autonomia::Agents::AgentInbox.create!(agent: agent, inbox: inbox, account: account, papel: 'porta',
@@ -45,6 +48,8 @@ describe Waha::Ligacoes::Ia::Decisao do
     described_class.new(call).agendar
 
     expect(call).to have_received(:broadcast_voice_call_event).with('agente_vai_atender', agente: agent.name, segundos: 20)
+    # A promessa fica na ligação: vai no toque e em quem abre a página com ela tocando.
+    expect(call.reload.meta[described_class::PROMESSA]).to include('nome' => agent.name)
   end
 
   it 'sem a chave da conta não promete no cartão (o job ainda confere)' do
@@ -99,5 +104,36 @@ describe Waha::Ligacoes::Ia::Decisao do
     agent.update!(enabled: false)
 
     expect { described_class.new(call).agendar }.not_to have_enqueued_job(Waha::Ligacoes::AgenteAtendeJob)
+  end
+
+  context 'when quem fala é decidido como no texto (Operate.authorized_agent_inbox)' do
+    before { regra({ 'business_hours' => 'now' }) }
+
+    it 'com o número do cliente fora da lista de teste do piloto, a ligação toca só para a equipe' do
+      agent.update!(config: agent.config.merge('test_allowlist_phones' => ['+5511900000099']))
+      conversation.contact.update!(phone_number: '+5511900000001')
+
+      expect(described_class.new(call).quem_atende).to be_nil
+      expect { described_class.new(call).agendar }.not_to have_enqueued_job(Waha::Ligacoes::AgenteAtendeJob)
+    end
+
+    it 'com o contratado pausado (acabaram os dias grátis), a ligação toca só para a equipe' do
+      allow(Autonomia::Agents::Contratados::Gratis).to receive(:pausado?).and_return(true)
+
+      expect(described_class.new(call).quem_atende).to be_nil
+    end
+
+    it 'com Agentes desligados na conta, a ligação toca só para a equipe' do
+      account.update!(internal_attributes: account.internal_attributes.merge('autonomia_agents_enabled' => false))
+
+      expect(described_class.new(call).quem_atende).to be_nil
+    end
+
+    it 'com o número na lista de teste, a agente atende' do
+      agent.update!(config: agent.config.merge('test_allowlist_phones' => ['+5511900000001']))
+      conversation.contact.update!(phone_number: '+5511900000001')
+
+      expect(described_class.new(call).quem_atende).to eq(agent)
+    end
   end
 end

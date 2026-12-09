@@ -24,7 +24,19 @@ const marcarComoLido = async (aviso, store, meta) => {
   }
 };
 
+// #3530: o aviso de quem tocou "Avisar" na ligação que a agente de IA não atendeu abre a página da agente, onde está
+// o botão que resolve (colocar crédito, colocar ou trocar a chave) e o que acontece depois.
+const AVISO_DA_LIGACAO = 'ligacao';
+
 export const abrirAvisoDaIaDaConta = async (aviso, { store, router, meta }) => {
+  if (aviso.meta?.origem === AVISO_DA_LIGACAO && aviso.meta?.agente_id) {
+    await marcarComoLido(aviso, store, meta);
+    router.push({
+      name: 'autonomia_agent_panel',
+      params: { agentId: aviso.meta.agente_id },
+    });
+    return;
+  }
   // A cobrança da OpenAI abre antes de qualquer await: o Safari do iPhone só deixa abrir
   // janela nova no mesmo passo do toque, e depois de um await o toque no sino não fazia nada.
   const { link } = destinoDaChave(aviso.meta?.estado);

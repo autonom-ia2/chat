@@ -3,7 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { createStore } from 'vuex';
 import { withFullI18n } from 'test-i18n';
 import { emitter } from 'shared/helpers/mitt';
-import { BUS_EVENTS } from 'shared/constants/busEvents';
+import { ESCREVER_PARA_O_CLIENTE } from '../ligacao';
 import ptBR from 'dashboard/i18n/locale/pt_BR/ligacaoNoPainel.json';
 import LigacoesWahaAPI from 'dashboard/api/ligacoesWaha';
 import ResolverDaIa from '../ResolverDaIa.vue';
@@ -33,13 +33,17 @@ const pedido = vi.fn();
 const montar = ({
   agentes = [{ role: 'administrator', name: 'Ana Souza' }],
   props = {},
+  conversa = null,
 } = {}) =>
   mount(ResolverDaIa, {
     props: { motivo: 'sem_credito', nome: 'Bia', callId: 31, ...props },
     global: {
       plugins: [
         createStore({
-          getters: { 'agents/getAgents': () => agentes },
+          getters: {
+            'agents/getAgents': () => agentes,
+            getSelectedChat: () => conversa,
+          },
           actions: { 'agents/get': pedido },
         }),
       ],
@@ -65,28 +69,59 @@ describe('ResolverDaIa', () => {
 
     expect(wrapper.find('[data-resolver-da-ia]').exists()).toBe(false);
     expect(wrapper.get('[data-avise-o-admin]').text()).toContain(
-      'Só Ana Souza, que cuida da conta, pode colocar crédito'
+      'Só Ana Souza pode colocar crédito'
     );
   });
 
-  it('sem a lista de pessoas, a equipe lê "o administrador da conta" e a lista é pedida', () => {
+  it('sem a lista de pessoas, a equipe lê "quem cuida da conta" e a lista é pedida', () => {
     podeColocarChave.value = false;
     const wrapper = montar({ agentes: [] });
 
     expect(wrapper.get('[data-avise-o-admin]').text()).toContain(
-      TEXTO.GRAVACAO.QUEM_ADMINISTRA
+      `Só ${TEXTO.CONVERSA.QUEM_CUIDA_DA_CONTA} pode colocar crédito`
     );
     expect(pedido).toHaveBeenCalled();
   });
 
-  it('"Escrever para o cliente" põe a mensagem pronta na caixa de escrever, sem enviar', async () => {
-    const inserida = vi.fn();
-    emitter.on(BUS_EVENTS.INSERT_INTO_RICH_EDITOR, inserida);
-    const wrapper = montar();
+  it('com mais de um administrador, o botão diz "Avisar quem cuida da conta" (o aviso vai a todos)', () => {
+    podeColocarChave.value = false;
+    const wrapper = montar({
+      agentes: [
+        { role: 'administrator', name: 'Ana Souza' },
+        { role: 'administrator', name: 'Rui Lima' },
+        { role: 'agent', name: 'Leo' },
+      ],
+    });
+
+    expect(wrapper.get('[data-avisar-admin]').text()).toBe(
+      'Avisar quem cuida da conta'
+    );
+  });
+
+  it('"Escrever para o cliente" põe a mensagem da agente parada na caixa, em "Responder", sem enviar', async () => {
+    const pedida = vi.fn();
+    emitter.on(ESCREVER_PARA_O_CLIENTE, pedida);
+    const wrapper = montar({
+      conversa: { meta: { sender: { name: 'Carla Dias' } } },
+    });
 
     await wrapper.get('[data-escrever-para-o-cliente]').trigger('click');
-    expect(inserida).toHaveBeenCalledWith(TEXTO.CARTAO.RASCUNHO_PERDIDA);
-    emitter.off(BUS_EVENTS.INSERT_INTO_RICH_EDITOR, inserida);
+    expect(pedida).toHaveBeenCalledWith(
+      'Oi, Carla! Vi que você ligou e não consegui atender agora. Me conta aqui o que você precisa que eu já te respondo.'
+    );
+    emitter.off(ESCREVER_PARA_O_CLIENTE, pedida);
+  });
+
+  it('o contato só com o número: a mensagem começa com "Oi!", sem o número', async () => {
+    const pedida = vi.fn();
+    emitter.on(ESCREVER_PARA_O_CLIENTE, pedida);
+    const wrapper = montar({
+      conversa: { meta: { sender: { name: '+55 11 90000-0001' } } },
+    });
+
+    await wrapper.get('[data-escrever-para-o-cliente]').trigger('click');
+    expect(pedida).toHaveBeenCalledWith(TEXTO.CARTAO.RASCUNHO_PARADA_SEM_NOME);
+    emitter.off(ESCREVER_PARA_O_CLIENTE, pedida);
   });
 
   describe('"Avisar" quem administra (#3530)', () => {

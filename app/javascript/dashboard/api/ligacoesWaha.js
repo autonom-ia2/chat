@@ -43,8 +43,12 @@ class LigacoesWahaAPI extends ApiClient {
     return axios.post(`${this.url}/${id}/avisar_admin`);
   }
 
-  ativa() {
-    return axios.get(`${this.url}/ativa`);
+  // `tocando`: a ligação que já está tocando para esta pessoa (#3530), em vez da que está em curso.
+  ativa({ tocando = false } = {}) {
+    return axios.get(
+      `${this.url}/ativa`,
+      tocando ? { params: { tocando: 1 } } : {}
+    );
   }
 
   chave(inboxId) {

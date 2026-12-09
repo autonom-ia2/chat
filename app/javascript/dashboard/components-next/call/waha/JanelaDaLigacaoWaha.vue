@@ -15,7 +15,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { useStore } from 'vuex';
 import { useWindowSize } from '@vueuse/core';
 import { emitter } from 'shared/helpers/mitt';
-import { BUS_EVENTS } from 'shared/constants/busEvents';
+import { ESCREVER_PARA_O_CLIENTE } from 'dashboard/components-next/conversa-canal/ligacao/ligacao';
 import { conversationUrl, frontendURL } from 'dashboard/helper/URLHelper';
 import { consultaEmLaco } from 'dashboard/helper/consultaEmLaco';
 import LigacoesWahaAPI from 'dashboard/api/ligacoesWaha';
@@ -760,7 +760,7 @@ const rascunho = ligacao => {
 const escrever = ligacao => {
   const texto = t(rascunho(ligacao));
   if (naConversa(ligacao)) {
-    emitter.emit(BUS_EVENTS.INSERT_INTO_RICH_EDITOR, texto);
+    emitter.emit(ESCREVER_PARA_O_CLIENTE, texto);
   } else {
     store.dispatch('draftMessages/set', {
       key: `draft-${ligacao.conversationDisplayId}-reply`,
@@ -834,9 +834,30 @@ const naSaida = (ligacao, acao) => {
   ACOES_DA_SAIDA[acao](ligacao);
 };
 
+// Quem abre ou recarrega a página com uma ligação já tocando para ele (#3530): o cartão aparece, com a agente de IA e
+// os toques que faltam, como para quem já estava na tela.
+const buscarOQueToca = async () => {
+  if (!store.getters.getCurrentUserReceivesCalls) return;
+  // Só nas contas com as ligações no painel: nas outras, nenhuma busca a mais ao abrir a página.
+  const comLigacoes = store.getters['accounts/isFeatureEnabledonAccount'](
+    contaId.value,
+    'ligacoes_no_painel'
+  );
+  if (!comLigacoes) return;
+  try {
+    const { data, status } = await LigacoesWahaAPI.ativa({ tocando: true });
+    if (status !== 204 && data?.id) ligacoes.tocou(data);
+  } catch (_) {
+    // Sem a busca, a ligação segue tocando no celular e para quem já estava na tela.
+  }
+};
+
 // A página recarregou no meio da ligação: volta para ela.
 onMounted(async () => {
-  if (!sessionStorage.getItem(MARCA_DA_LIGACAO)) return;
+  if (!sessionStorage.getItem(MARCA_DA_LIGACAO)) {
+    buscarOQueToca();
+    return;
+  }
   try {
     const { data, status } = await LigacoesWahaAPI.ativa();
     if (status === 204 || !data?.id) {

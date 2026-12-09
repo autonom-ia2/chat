@@ -47,7 +47,7 @@ describe Waha::Ligacoes::AgenteAtendeJob do
 
     expect(Waha::Ligacoes::Ia::Fila).not_to have_received(:pedir_atendimento)
     expect(Waha::Ligacoes::LinhaDaConversa).to have_received(:acrescentar!)
-      .with(inbox, 'C1', 'ia_nao_atendeu' => { 'nome' => agent.name, 'motivo' => 'sem_chave' })
+      .with(inbox, 'C1', 'ia_nao_atendeu' => { 'nome' => agent.name, 'motivo' => 'sem_chave', 'agente_id' => agent.id })
   end
 
   it '"Deixar com Bia" e a hora marcada pedem uma vez só' do

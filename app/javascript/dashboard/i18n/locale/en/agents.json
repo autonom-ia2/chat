@@ -2208,10 +2208,10 @@
           "LIGADA_CHAVE_INVALIDA": "Key refused: not answering",
           "SEM_CREDITO_TITULO": "The AI credit ran out",
           "SEM_CREDITO_TEXTO_ADMIN": "{nome} won't answer messages or calls until the credit is back. Once you add credit to your OpenAI account, {nome} starts answering again with nothing else for you to do. This notice goes away on its own once the credit is back.",
-          "SEM_CREDITO_TEXTO_EQUIPE": "{nome} won't answer messages or calls until the credit is back. Ask {admin}, who runs the account, to add OpenAI credit.",
+          "SEM_CREDITO_TEXTO_EQUIPE": "{nome} won't answer messages or calls until the credit is back. Ask {admin} to add OpenAI credit.",
           "CHAVE_INVALIDA_TITULO": "The AI key is no longer valid",
           "CHAVE_INVALIDA_TEXTO_ADMIN": "OpenAI rejected the account's key. {nome} won't answer messages or calls until you replace it with a new key. Once replaced, {nome} starts answering again with nothing else for you to do.",
-          "CHAVE_INVALIDA_TEXTO_EQUIPE": "OpenAI rejected the account's key. {nome} won't answer messages or calls until {admin}, who runs the account, replaces it.",
+          "CHAVE_INVALIDA_TEXTO_EQUIPE": "OpenAI rejected the account's key. {nome} won't answer messages or calls until {admin} replaces it.",
           "POR_CREDITO_NA_OPENAI": "Add credit on OpenAI",
           "TROCAR_A_CHAVE": "Replace the key",
           "QUEM_RESOLVE": "Who fixes it: {nome}"

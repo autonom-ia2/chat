@@ -102,7 +102,7 @@ class Waha::Ligacoes::Ia::Ligacao
 
   def self.contar_que_nao_atendeu(call, agent, motivo)
     Waha::Ligacoes::LinhaDaConversa.acrescentar!(call.inbox, call.provider_call_id,
-                                                 'ia_nao_atendeu' => { 'nome' => agent.name, 'motivo' => motivo })
+                                                 'ia_nao_atendeu' => { 'nome' => agent.name, 'motivo' => motivo, 'agente_id' => agent.id })
   end
 
   # A OpenAI caiu no meio: a ligação fecha como "caiu" e a equipe é avisada pelo mesmo caminho do texto

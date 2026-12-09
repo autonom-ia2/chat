@@ -440,9 +440,14 @@ en:
       conversation_audience_ready: 'Your audience from conversations is done'
       voice_call_missed: 'Missed call · %{inbox_name}'
       ia_da_conta: 'Account AI'
+      ia_da_conta_ligacao: '%{agente} stopped answering calls'
     ia_da_conta:
       chave_invalida: 'The OpenAI key was refused. Call summaries are stopped until the key is changed.'
       sem_credito: 'The OpenAI credit ran out. Call summaries come back on their own once there is credit.'
+      ligacao:
+        sem_chave: "The account's AI key is missing. Tap to open %{agente}'s page and add it."
+        sem_credito: "The AI credit ran out. Tap to open %{agente}'s page and add credit."
+        chave_invalida: "The AI key no longer works. Tap to open %{agente}'s page and replace it."
     attachment: 'Attachment'
     no_content: 'No content'
     conversation_audience:

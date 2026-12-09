@@ -103,7 +103,11 @@ class Api::V1::Accounts::WahaCallsController < Api::V1::Accounts::BaseController
   end
 
   # A ligação em curso de quem pediu (a página recarregou no meio dela), ou 204. Com a passagem que ele começou (#3599).
+  # `tocando=1` (#3530): quem abre ou recarrega a página com uma ligação já tocando para ele recebe o toque, com a agente
+  # de IA e a hora em que ela atende.
   def ativa
+    return tocando_agora if params[:tocando].present?
+
     call = Current.account.calls.waha.where(accepted_by_agent_id: Current.user.id, status: 'in_progress').order(:id).last
     return head :no_content if call.nil?
 
@@ -153,6 +157,11 @@ class Api::V1::Accounts::WahaCallsController < Api::V1::Accounts::BaseController
   end
 
   private
+
+  def tocando_agora
+    call = Waha::Ligacoes::Toque.tocando_para(Current.account, Current.user)
+    call ? render(json: Waha::Ligacoes::Dados.de(call)) : head(:no_content)
+  end
 
   def musica_da_caixa
     @musica_da_caixa ||= Waha::Ligacoes::Musica.new(@inbox)

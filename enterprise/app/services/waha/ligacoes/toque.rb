@@ -2,6 +2,15 @@
 # cuida da conversa; sem ninguém, os atendentes online da caixa; sem ninguém online, os da caixa e os administradores.
 # Quem o funil esconde não recebe (Crm::Access::Recipients, #1148).
 class Waha::Ligacoes::Toque
+  # O motor desiste do toque em 3 min: o que toca há mais tempo que isso já não é toque.
+  VALE = 3.minutes
+
+  # A ligação que está tocando agora para esta pessoa, ou nil: quem abre ou recarrega a página no meio do toque (#3530).
+  def self.tocando_para(account, user)
+    account.calls.waha.incoming.where(status: 'ringing', created_at: VALE.ago..).order(id: :desc)
+           .find { |call| Waha::Ligacoes::Caixa.ligada?(call.inbox) && new(call).para?(user) }
+  end
+
   def initialize(call)
     @call = call
   end
@@ -9,6 +18,11 @@ class Waha::Ligacoes::Toque
   def tocar
     payload = { event: 'voice_call.incoming', data: Waha::Ligacoes::Dados.de(@call) }
     canais.each { |canal| ActionCable.server.broadcast(canal, payload) }
+  end
+
+  # Esta ligação toca para esta pessoa (quem abre a página com ela já tocando, #3530)?
+  def para?(user)
+    user.pubsub_token.present? && canais.include?(user.pubsub_token)
   end
 
   private

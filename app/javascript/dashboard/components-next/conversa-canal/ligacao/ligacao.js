@@ -123,6 +123,9 @@ export const ligacaoDaCloudNoCartao = ({ chamada, enviada, anexos }) => {
 // #3508 — a gravação e o resumo da ligação de voz do WhatsApp (o `call` da linha da ligação).
 // O botão "Anotar o que foi combinado" pede à caixa de escrever uma nota privada já começada.
 export const ANOTAR_LIGACAO = 'conversaCanal:anotarLigacao';
+// #3530: "Escrever para o cliente" põe a mensagem pronta na caixa de escrever já em "Responder" (saindo da nota
+// privada, se estava nela), para a mensagem não virar nota sem ninguém perceber.
+export const ESCREVER_PARA_O_CLIENTE = 'conversaCanal:escreverParaOCliente';
 
 export const GRAVACAO_GUARDADA = ['pronta', 'parcial'];
 export const PROBLEMAS_DA_CHAVE = [
@@ -172,6 +175,12 @@ export const nomeNaFala = nome => {
   const inteiro = String(nome || '').trim();
   if (!inteiro || COMECO_DE_NUMERO.includes(inteiro[0])) return inteiro;
   return inteiro.split(' ')[0];
+};
+
+// O primeiro nome do cliente para a mensagem pronta ("Oi, Carla!"); vazio quando o contato só tem o número.
+export const primeiroNomeDoCliente = nome => {
+  const primeiro = nomeNaFala(nome);
+  return primeiro && !COMECO_DE_NUMERO.includes(primeiro[0]) ? primeiro : '';
 };
 
 // Quem administra a conta, para o atendente saber a quem pedir.

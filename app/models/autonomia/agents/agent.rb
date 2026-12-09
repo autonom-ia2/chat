@@ -48,6 +48,11 @@ module Autonomia
         deleted_at.present?
       end
 
+      # #3530: a agente é o ator do aviso "parou de atender ligações" no sino (Notification#push_event_data).
+      def push_event_data
+        { id: id, name: name }
+      end
+
       include Avatarable
       # #1428 — versões do agente inteiro (gravar, voltar, versão da aplicação do Construtor).
       include Autonomia::Agents::AgentVersioning

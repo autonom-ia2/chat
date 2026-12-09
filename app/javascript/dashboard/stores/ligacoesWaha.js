@@ -73,9 +73,10 @@ export const daLigacao = data => ({
   passadaPor: '',
   ultimaMensagem: null,
   motivoDesfeita: '',
-  // #3530: a agente de IA que atende se ninguém atender (o nome) e quando (ms); e se quem atendeu foi ela.
-  agente: '',
-  agenteAte: null,
+  // #3530: a agente de IA que atende se ninguém atender (o nome) e quando (ms); e se quem atendeu foi ela. Vêm já no
+  // toque (e em quem abre a página com a ligação tocando): o cartão nunca abre com "Recusar" numa ligação que ela atende.
+  agente: data.agente || '',
+  agenteAte: data.agente_ate ? data.agente_ate * 1000 : null,
   agenteIa: false,
 });
 

@@ -77,9 +77,10 @@ class Waha::Ligacoes::Status
     return fechar_o_que_ja_acabou(call) if terminou_antes?
 
     marcar_conversa(call)
-    Waha::Ligacoes::Toque.new(call).tocar
-    # A agente de IA da caixa atende agora ou depois de N toques, se ninguém da equipe atender antes (#3530).
+    # A agente de IA da caixa atende agora ou depois de N toques, se ninguém da equipe atender antes (#3530). Decide antes
+    # de tocar: o toque já leva quem atende e quando, e o cartão nunca abre com "Recusar" numa ligação que ela atende.
     Waha::Ligacoes::Ia::Decisao.new(call).agendar
+    Waha::Ligacoes::Toque.new(call).tocar
     call
   end
 

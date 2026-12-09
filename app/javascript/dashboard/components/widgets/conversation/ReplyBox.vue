@@ -91,6 +91,7 @@ import { respondeComOpcao } from 'dashboard/components-next/conversa-canal/opcao
 import { ABRIR_MODELOS_DO_WHATSAPP } from 'dashboard/components-next/conversa-canal/pele';
 import {
   ANOTAR_LIGACAO,
+  ESCREVER_PARA_O_CLIENTE,
   notaDaLigacao,
 } from 'dashboard/components-next/conversa-canal/ligacao/ligacao';
 import GravadorDoWhatsapp from 'dashboard/components-next/conversa-canal/GravadorDoWhatsapp.vue';
@@ -905,6 +906,7 @@ export default {
     emitter.on(MODELOS_DO_EMAIL, this.inserirModeloDoEmail);
     emitter.on(MODELO_DE_CAMPANHA, this.carregarModeloDeCampanha);
     emitter.on(ANOTAR_LIGACAO, this.anotarLigacao);
+    emitter.on(ESCREVER_PARA_O_CLIENTE, this.escreverParaOCliente);
 
     // A hacky fix to solve the drag and drop
     // Is showing on top of new conversation modal drag and drop
@@ -925,6 +927,7 @@ export default {
     emitter.off(MODELOS_DO_EMAIL, this.inserirModeloDoEmail);
     emitter.off(MODELO_DE_CAMPANHA, this.carregarModeloDeCampanha);
     emitter.off(ANOTAR_LIGACAO, this.anotarLigacao);
+    emitter.off(ESCREVER_PARA_O_CLIENTE, this.escreverParaOCliente);
     emitter.off(
       BUS_EVENTS.NEW_CONVERSATION_MODAL,
       this.onNewConversationModalActive
@@ -2111,6 +2114,18 @@ export default {
           this.messageEditor?.focusEditorInputField?.('end')
         );
       });
+    },
+    // #3530: "Escrever para o cliente" (ligação) põe a mensagem pronta em "Responder". Na nota, sai dela antes: a
+    // troca carrega o rascunho da resposta no próximo ciclo, e o texto entra depois, sem apagar o que já estava ali.
+    escreverParaOCliente(texto) {
+      const inserir = () =>
+        emitter.emit(BUS_EVENTS.INSERT_INTO_RICH_EDITOR, texto);
+      if (!this.isPrivate) {
+        inserir();
+        return;
+      }
+      this.setReplyMode(REPLY_EDITOR_MODES.REPLY);
+      this.$nextTick(inserir);
     },
     onReplyToMessage({ responder = false } = {}) {
       // #3327: a opção tocada é resposta. Sai da nota antes de escrever; o rascunho dela fica.

@@ -9,13 +9,13 @@
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { emitter } from 'shared/helpers/mitt';
-import { BUS_EVENTS } from 'shared/constants/busEvents';
 import Button from 'dashboard/components-next/button/Button.vue';
 import LigacoesWahaAPI from 'dashboard/api/ligacoesWaha';
 import { usePermissoesDaJornada } from 'dashboard/routes/dashboard/autonomia/agentes/composables/usePermissoesDaJornada';
 import { useCaminhosDasLigacoes } from 'dashboard/routes/dashboard/autonomia/agentes/composables/useLigacoesDoAgente';
-import { useSoLeitura } from '../conversaDaTela';
+import { useConversaDaTela, useSoLeitura } from '../conversaDaTela';
 import { useQuemAdministra } from './useQuemAdministra';
+import { ESCREVER_PARA_O_CLIENTE, primeiroNomeDoCliente } from './ligacao';
 
 const props = defineProps({
   motivo: { type: String, required: true },
@@ -30,6 +30,7 @@ const { t } = useI18n();
 const { podeColocarChave } = usePermissoesDaJornada();
 const { resolverAChave } = useCaminhosDasLigacoes();
 const soLeitura = useSoLeitura();
+const conversa = useConversaDaTela();
 const quemAdministra = useQuemAdministra();
 
 // Chaves por extenso: a trava de i18n confere cada uma.
@@ -86,12 +87,17 @@ const rotuloDoAviso = computed(() => {
   });
 });
 
-// "Escrever para o cliente": a mensagem pronta na caixa de escrever desta conversa. Nada é enviado.
-const escrever = () =>
+// "Escrever para o cliente": a mensagem pronta na caixa de escrever desta conversa, em "Responder". Nada é enviado.
+// A agente parou: a mensagem não pede para o cliente ligar de novo (ninguém atenderia), pede para ele escrever.
+const escrever = () => {
+  const nome = primeiroNomeDoCliente(conversa.value?.meta?.sender?.name);
   emitter.emit(
-    BUS_EVENTS.INSERT_INTO_RICH_EDITOR,
-    t('LIGACAO_NO_PAINEL.CARTAO.RASCUNHO_PERDIDA')
+    ESCREVER_PARA_O_CLIENTE,
+    nome
+      ? t('LIGACAO_NO_PAINEL.CARTAO.RASCUNHO_PARADA', { nome })
+      : t('LIGACAO_NO_PAINEL.CARTAO.RASCUNHO_PARADA_SEM_NOME')
   );
+};
 </script>
 
 <template>

@@ -29,6 +29,31 @@ describe('abrirAvisoDaIaDaConta', () => {
     });
   });
 
+  it('o aviso da ligação que a agente não atendeu (#3530) abre a página da agente, onde está o botão que resolve', async () => {
+    const store = { dispatch: vi.fn().mockResolvedValue() };
+    const router = { push: vi.fn() };
+    const abrir = vi.spyOn(window, 'open').mockImplementation(() => null);
+
+    await abrirAvisoDaIaDaConta(
+      {
+        ...aviso,
+        meta: { estado: 'sem_credito', origem: 'ligacao', agente_id: 7 },
+      },
+      { store, router, meta }
+    );
+
+    expect(abrir).not.toHaveBeenCalled();
+    expect(store.dispatch).toHaveBeenCalledWith(
+      'notifications/read',
+      expect.objectContaining({ id: 11 })
+    );
+    expect(router.push).toHaveBeenCalledWith({
+      name: 'autonomia_agent_panel',
+      params: { agentId: 7 },
+    });
+    abrir.mockRestore();
+  });
+
   it('sem crédito abre a cobrança da OpenAI, não a troca da chave', async () => {
     const store = { dispatch: vi.fn().mockResolvedValue() };
     const router = { push: vi.fn() };

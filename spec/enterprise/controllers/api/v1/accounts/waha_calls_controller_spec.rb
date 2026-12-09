@@ -97,6 +97,25 @@ RSpec.describe 'WAHA Calls API (#3502)', type: :request do
                                             'conversation_display_id' => conversation.display_id, 'direction' => 'inbound')
   end
 
+  it 'quem abre a página com a ligação já tocando para ele recebe o toque, com a agente e a hora em que ela atende (#3530)' do
+    get "#{base}/ativa", params: { tocando: 1 }, headers: agent.create_new_auth_token
+    expect(response).to have_http_status(:no_content)
+
+    call.update!(meta: call.meta.merge(Waha::Ligacoes::Ia::Decisao::PROMESSA => { 'nome' => 'Bia', 'ate' => 1_800_000_000 }))
+    get "#{base}/ativa", params: { tocando: 1 }, headers: agent.create_new_auth_token
+
+    expect(response.parsed_body).to include('id' => call.id, 'status' => 'ringing', 'agente' => 'Bia', 'agente_ate' => 1_800_000_000)
+  end
+
+  it 'a ligação tocando com alguém da equipe na conversa não toca para outro que abre a página' do
+    call
+    conversation.update!(assignee: colega)
+
+    get "#{base}/ativa", params: { tocando: 1 }, headers: agent.create_new_auth_token
+
+    expect(response).to have_http_status(:no_content)
+  end
+
   it 'quem só vê a caixa lê a chave sem poder mudar; mudar é de quem gerencia a caixa' do
     account.enable_features!('whatsapp_rich_native')
     get "#{base}/chave", params: { inbox_id: inbox.id }, headers: agent.create_new_auth_token, as: :json
@@ -167,15 +186,16 @@ RSpec.describe 'WAHA Calls API (#3502)', type: :request do
   # #3530: a agente de IA não pôde atender; quem está na conversa avisa quem administra a conta.
   describe '"Avisar o administrador" (#3530)' do
     # Como o conector grava a linha: escrita interna, senão o ContractGuard tira o waha_call_summary na criação.
+    let(:bia) { criar_principal(account, nome: 'Bia') }
     let(:linha) do
       resumo = { 'call_id' => 'C1', 'outcome' => 'missed', 'is_video' => false, 'at' => 1,
-                 'ia_nao_atendeu' => { 'nome' => 'Bia', 'motivo' => 'sem_credito' } }
+                 'ia_nao_atendeu' => { 'nome' => 'Bia', 'motivo' => 'sem_credito', 'agente_id' => bia.id } }
       mensagem = build(:message, account: account, inbox: inbox, conversation: conversation, message_type: :activity,
                                  content: 'Ligação', content_attributes: { 'waha_call_summary' => resumo })
       Waha::RichNative::InternalWrite.mark!(mensagem).save!
       mensagem
     end
-    let(:avisos) { Notification.where(notification_type: 'conversation_handoff_request', primary_actor: conversation) }
+    let(:avisos) { Notification.where(notification_type: 'ia_da_conta', primary_actor: bia) }
 
     before do
       admin
@@ -191,6 +211,15 @@ RSpec.describe 'WAHA Calls API (#3502)', type: :request do
       expect(avisos.first.secondary_actor).to eq(agent)
       expect(call.reload.meta[Waha::Ligacoes::AvisoAoAdmin::MARCA]).to be_present
       expect(call.push_event_data).to include(admin_avisado: true)
+    end
+
+    it 'o aviso diz quem parou e por quê, e leva à página da agente (não "um cliente precisa de um humano")' do
+      post "#{base}/#{call.id}/avisar_admin", headers: agent.create_new_auth_token, as: :json
+
+      aviso = avisos.first
+      expect(aviso.meta).to include('estado' => 'sem_credito', 'origem' => 'ligacao', 'agente_id' => bia.id)
+      expect(aviso.push_message_title).to eq('Bia stopped answering calls')
+      expect(aviso.push_message_body).to eq("The AI credit ran out. Tap to open Bia's page and add credit.")
     end
 
     it 'o segundo toque, de quem for, responde o mesmo sem avisar de novo' do

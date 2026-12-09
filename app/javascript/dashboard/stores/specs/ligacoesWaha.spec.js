@@ -37,6 +37,20 @@ describe('ligações da caixa WAHA no painel (#3502)', () => {
     });
   });
 
+  it('o toque já traz a agente de IA e a hora em que ela atende (#3530): o cartão não abre com "Recusar"', () => {
+    ligacoes.tocou(toque(1, { agente: 'Bia', agente_ate: 1800000000 }));
+    ligacoes.tocou(toque(2));
+
+    expect(ligacoes.ligacoes.find(l => l.id === 1)).toMatchObject({
+      agente: 'Bia',
+      agenteAte: 1800000000000,
+    });
+    expect(ligacoes.ligacoes.find(l => l.id === 2)).toMatchObject({
+      agente: '',
+      agenteAte: null,
+    });
+  });
+
   it('um colega atendeu: o cartão que ainda toca diz quem; eu em outra aba: sai do caminho', () => {
     ligacoes.tocou(toque(1));
     ligacoes.tocou(toque(2));

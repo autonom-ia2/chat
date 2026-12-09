@@ -2208,10 +2208,10 @@
           "LIGADA_CHAVE_INVALIDA": "Chave recusada: não está atendendo",
           "SEM_CREDITO_TITULO": "Acabou o crédito da IA",
           "SEM_CREDITO_TEXTO_ADMIN": "{nome} não responde mensagens nem ligações até o crédito voltar. Depois de colocar crédito na sua conta da OpenAI, {nome} volta a atender sem você fazer mais nada. Este aviso some sozinho quando o crédito voltar.",
-          "SEM_CREDITO_TEXTO_EQUIPE": "{nome} não responde mensagens nem ligações até o crédito voltar. Peça para {admin}, que cuida da conta, colocar crédito na OpenAI.",
+          "SEM_CREDITO_TEXTO_EQUIPE": "{nome} não responde mensagens nem ligações até o crédito voltar. Peça para {admin} colocar crédito na OpenAI.",
           "CHAVE_INVALIDA_TITULO": "A chave da IA não vale mais",
           "CHAVE_INVALIDA_TEXTO_ADMIN": "A OpenAI recusou a chave da conta. {nome} não responde mensagens nem ligações até você trocar por uma chave nova. Depois de trocar, {nome} volta a atender sem você fazer mais nada.",
-          "CHAVE_INVALIDA_TEXTO_EQUIPE": "A OpenAI recusou a chave da conta. {nome} não responde mensagens nem ligações até {admin}, que cuida da conta, trocar a chave.",
+          "CHAVE_INVALIDA_TEXTO_EQUIPE": "A OpenAI recusou a chave da conta. {nome} não responde mensagens nem ligações até {admin} trocar a chave.",
           "POR_CREDITO_NA_OPENAI": "Colocar crédito na OpenAI",
           "TROCAR_A_CHAVE": "Trocar a chave",
           "QUEM_RESOLVE": "Quem resolve: {nome}"
