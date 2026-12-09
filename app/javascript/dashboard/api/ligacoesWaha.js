@@ -15,6 +15,11 @@ class LigacoesWahaAPI extends ApiClient {
     return axios.post(`${this.url}/${id}/reject`);
   }
 
+  // "Deixar com Bia" (#3530): a agente de IA atende já.
+  deixarComAgente(id) {
+    return axios.post(`${this.url}/${id}/agente`);
+  }
+
   desligar(id) {
     return axios.post(`${this.url}/${id}/terminate`);
   }

@@ -21,20 +21,23 @@ class Waha::Ligacoes::Ia::Decisao
     return if espera.nil?
 
     Waha::Ligacoes::AgenteAtendeJob.set(wait: espera.seconds).perform_later(@call.id, agente.id)
+    # O cartão de quem vê a ligação tocar conta os toques que faltam ("Se ninguém atender, Bia atende daqui a 2 toques").
+    @call.broadcast_voice_call_event('agente_vai_atender', agente: agente.name, segundos: espera) if espera.positive?
   rescue StandardError => e
     Rails.logger.error("[voz] decisão de atender falhou call=#{@call.id} #{e.class}")
     ChatwootExceptionTracker.new(e, account: @call.account).capture_exception
     nil
   end
 
-  private
-
+  # A agente que atende esta ligação, ou nil. "Passar para Bia" no cartão usa para atender já.
   def quem_atende
     return unless @call.account.feature_enabled?(Autonomia::Agents::LigacoesNaTela::FLAG)
 
     agente = Autonomia::Agents::QuemResponde.agent_inbox(@call.conversation)&.agent
     agente if agente&.atende_cliente? && agente.ligacoes&.dig('inbound')
   end
+
+  private
 
   def espera(resposta)
     regra = aberta? ? resposta['business_hours'] : resposta['outside']

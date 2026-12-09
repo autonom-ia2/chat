@@ -99,6 +99,8 @@ class ActionCableConnector extends BaseActionCableConnector {
       'voice_call.outbound_connected': this.onVoiceCallOutboundConnected,
       'voice_call.outbound_accepted': this.onVoiceCallOutboundAccepted,
       'voice_call.ended': this.onVoiceCallEnded,
+      'voice_call.fala': this.onVoiceCallFala,
+      'voice_call.agente_vai_atender': this.onVoiceCallAgenteVaiAtender,
       'crm.card.created': data =>
         this.onCrmCardChanged('crm.card.created', data),
       'crm.card.updated': data =>
@@ -617,6 +619,20 @@ class ActionCableConnector extends BaseActionCableConnector {
     if (!store.calls.some(c => c.callSid === data.call_id)) return;
     store.setCallActive(data.call_id);
     armOutboundRecorder();
+  };
+
+  // #3530: o que a agente de IA e o cliente disseram, para a linha da ligação na conversa.
+  // eslint-disable-next-line class-methods-use-this
+  onVoiceCallFala = data => {
+    if (data?.provider !== PROVEDOR_WAHA) return;
+    useLigacoesWahaStore().fala(data);
+  };
+
+  // #3530: o cartão que toca conta os toques até a agente de IA atender.
+  // eslint-disable-next-line class-methods-use-this
+  onVoiceCallAgenteVaiAtender = data => {
+    if (data?.provider !== PROVEDOR_WAHA) return;
+    useLigacoesWahaStore().agenteVaiAtender(data);
   };
 
   // eslint-disable-next-line class-methods-use-this

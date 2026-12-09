@@ -11,6 +11,8 @@ const props = defineProps({
   desabilitado: { type: Boolean, default: false },
   // #1433: o estado ligado escrito ao lado, quando não é "Atendendo" (o agente da equipe: "Na equipe").
   textoLigado: { type: String, default: '' },
+  // #3530: ligado, mas parado (a OpenAI recusou a chave da conta): a chave fica amarela.
+  alerta: { type: Boolean, default: false },
 });
 
 const emit = defineEmits(['alternar']);
@@ -36,7 +38,11 @@ const alternar = () => {
     <span
       aria-hidden="true"
       class="relative inline-flex items-center h-7 transition rounded-full w-12 shrink-0"
-      :class="ligado ? 'bg-n-teal-9' : 'bg-white/30'"
+      :class="{
+        'bg-n-amber-9': ligado && alerta,
+        'bg-n-teal-9': ligado && !alerta,
+        'bg-white/30': !ligado,
+      }"
     >
       <span
         class="absolute bg-white rounded-full shadow size-5 transition-all"

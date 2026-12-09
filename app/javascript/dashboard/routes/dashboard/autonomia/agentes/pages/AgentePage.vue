@@ -25,8 +25,12 @@ import GavetaVersoes from '../components/pagina/GavetaVersoes.vue';
 import GavetaInstrucoes from '../components/pagina/GavetaInstrucoes.vue';
 import GavetaAtendimento from '../components/pagina/GavetaAtendimento.vue';
 import LinhaLigacoes from '../components/pagina/LinhaLigacoes.vue';
+import FaixaDaParada from '../components/pagina/FaixaDaParada.vue';
 import GavetaLigacoes from '../components/pagina/GavetaLigacoes.vue';
-import { lerLigacoes } from '../composables/useLigacoesDoAgente';
+import {
+  lerLigacoes,
+  paradaDaAgente,
+} from '../composables/useLigacoesDoAgente';
 import GavetaAgenda from '../components/pagina/GavetaAgenda.vue';
 import GavetaFerramentas from '../components/pagina/GavetaFerramentas.vue';
 import MudarConversando from '../components/pagina/MudarConversando.vue';
@@ -655,6 +659,11 @@ const ligacoes = computed(() => {
   }
   return lerLigacoes(agente.value);
 });
+// A OpenAI recusou a chave da conta na última ligação (sem crédito ou chave que não vale mais): a agente está ligada,
+// mas parada também nas mensagens, porque a chave é a mesma. O topo fica amarelo e a faixa leva a resolver.
+const parada = computed(() =>
+  trabalhando.value ? paradaDaAgente(ligacoes.value) : null
+);
 const alterarLigacoes = () => {
   if (podeGerenciar.value && ligacoes.value) aberta.value = LIGACOES;
 };
@@ -1021,6 +1030,7 @@ const tirarPergunta = id => {
           :alternando="alternando"
           :ajudante="ajudante"
           :contratado="contratado"
+          :parada="parada || ''"
           @voltar-lista="irParaLista"
           @alternar="alternar"
           @acao-principal="acaoDoHeroi"
@@ -1037,6 +1047,7 @@ const tirarPergunta = id => {
           />
           {{ t('AGENTS.JORNADA.PAGINA.PARADO_FAIXA', { nome }) }}
         </p>
+        <FaixaDaParada v-if="parada" :parada="parada" :nome="nome" />
         <p
           v-if="!podeGerenciar"
           data-faixa-so-ver

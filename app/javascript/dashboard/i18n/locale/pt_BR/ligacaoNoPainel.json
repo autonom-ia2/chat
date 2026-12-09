@@ -61,7 +61,13 @@
       "RASCUNHO": "Oi! A ligação caiu por aqui. Pode me ligar de novo, por favor?",
       "RASCUNHO_PERDIDA": "Oi! Vi que você me ligou e não consegui atender. Pode me ligar de novo, ou me dizer aqui como posso ajudar?",
       "PEGUE_O_CELULAR": "Pegue o celular da empresa: a ligação está tocando lá.",
-      "PERDIDA": "Perdida"
+      "PERDIDA": "Perdida",
+      "AGENTE_ATENDE_EM": "Se ninguém atender, {nome} atende daqui a {n} toque. | Se ninguém atender, {nome} atende daqui a {n} toques.",
+      "AGENTE_ATENDE_AGORA": "{nome} está atendendo agora.",
+      "AGENTE_ATENDEU_TITULO": "{nome} atendeu a ligação",
+      "AGENTE_ATENDEU_TEXTO": "Você não precisa fazer nada. Na conversa, dá para acompanhar o que está sendo dito.",
+      "DEIXAR_COM": "Deixar com {nome}",
+      "SELO_AO_VIVO": "Ao vivo"
     },
     "CONVERSA": {
       "ATENDIDA_POR": "Ligação atendida por {nome}",
@@ -69,7 +75,17 @@
       "CAIU": "A ligação caiu",
       "NOME_E_DURACAO": "{nome} · {duracao}",
       "MINUTOS": "{min} min {seg} s",
-      "SEGUNDOS": "{seg} s"
+      "SEGUNDOS": "{seg} s",
+      "AGENTE_NA_LIGACAO": "{nome} está na ligação",
+      "SELO_IA": "Agente de IA",
+      "AO_VIVO": "Ao vivo: o que está sendo dito",
+      "CLIENTE": "Cliente:",
+      "IA_SEM_CHAVE": "{nome} não atendeu: falta a chave da OpenAI da conta",
+      "IA_SEM_CREDITO": "{nome} não atendeu: acabou o crédito na OpenAI",
+      "IA_CHAVE_INVALIDA": "{nome} não atendeu: a chave da OpenAI não vale mais",
+      "IA_COLOCAR_CHAVE": "Colocar a chave para {nome} atender as próximas",
+      "IA_POR_CREDITO": "Ver como pôr crédito para {nome} atender as próximas",
+      "IA_TROCAR_CHAVE": "Trocar a chave para {nome} atender as próximas"
     },
     "CAIXA": {
       "ABA": "Ligações",

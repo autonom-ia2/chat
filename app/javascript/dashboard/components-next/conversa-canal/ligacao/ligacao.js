@@ -18,6 +18,11 @@ export const resumoDaLigacao = atributos => {
     duracao: Number.isFinite(resumo.duracao) ? resumo.duracao : null,
     caiu: resumo.caiu === true,
     noCelular: resumo.noCelular === true,
+    // #3530: quem atendeu foi a agente de IA; ou ela ia atender e não pôde ({ nome, motivo }).
+    agenteIa: resumo.agenteIa === true,
+    callId: resumo.callId || '',
+    encerrada: resumo.ended === true,
+    iaNaoAtendeu: resumo.iaNaoAtendeu?.nome ? resumo.iaNaoAtendeu : null,
   };
 };
 

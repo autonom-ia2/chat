@@ -92,11 +92,14 @@ class Waha::Ligacoes::Ia::Ponte
     custo(Sessao.modelo, resposta.to_h['usage'])
     return if resposta.to_h['status'] != 'completed'
 
+    fora_do_laco { @ligacao.saudacao_deu_certo }
     Audio.descer(audio.byteslice(0, audio.bytesize - (audio.bytesize % Audio::BLOCO_DA_DESCIDA)))
   end
 
   def recusou_a_saudacao(evento)
     Rails.logger.warn("[voz] OpenAI recusou a saudação call=#{@call_id} code=#{evento.dig('error', 'code')}")
+    motivo = Autonomia::Agents::Voz::Parada.motivo_do_erro(evento['error'])
+    fora_do_laco { @ligacao.nao_pode_atender(motivo) } if motivo
     nil
   end
 

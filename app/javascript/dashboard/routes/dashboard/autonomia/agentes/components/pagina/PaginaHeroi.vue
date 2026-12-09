@@ -30,6 +30,8 @@ defineProps({
   rotuloInterruptor: { type: String, default: '' },
   // #3211 — o agente contratado: o rascunho dele mostra "Falta terminar" também para quem gerencia.
   contratado: { type: Boolean, default: false },
+  // #3530 — 'sem_credito' | 'chave_invalida': ligada, mas a OpenAI recusou a chave da conta.
+  parada: { type: String, default: '' },
 });
 
 const emit = defineEmits(['voltarLista', 'alternar', 'acaoPrincipal', 'mais']);
@@ -48,6 +50,11 @@ const textoDaAcao = (acao, passo) => {
   return acao === 'mudar' ? t(`${NS}.MUDAR`) : t(`${NS}.EDITAR_INSTRUCOES`);
 };
 // O estado ligado escrito ao lado do interruptor, quando não é "Atendendo".
+// Chaves por extenso: a trava de i18n confere cada uma.
+const TEXTO_PARADA = {
+  sem_credito: `${NS}.PARADA.LIGADA_SEM_CREDITO`,
+  chave_invalida: `${NS}.PARADA.LIGADA_CHAVE_INVALIDA`,
+};
 const TEXTO_LIGADO = {
   [ESTADO.NA_EQUIPE]: 'NA_EQUIPE',
   [ESTADO.AJUDANDO]: 'AJUDANDO',
@@ -139,10 +146,13 @@ const aoVoltar = evento => {
           <AgenteInterruptor
             data-interruptor
             :ligado="TRABALHANDO.includes(estado)"
+            :alerta="Boolean(TEXTO_PARADA[parada])"
             :texto-ligado="
-              TEXTO_LIGADO[estado]
-                ? t(`AGENTS.JORNADA.STATUS.${TEXTO_LIGADO[estado]}`)
-                : ''
+              TEXTO_PARADA[parada]
+                ? t(TEXTO_PARADA[parada])
+                : TEXTO_LIGADO[estado]
+                  ? t(`AGENTS.JORNADA.STATUS.${TEXTO_LIGADO[estado]}`)
+                  : ''
             "
             :rotulo="
               rotuloInterruptor ||

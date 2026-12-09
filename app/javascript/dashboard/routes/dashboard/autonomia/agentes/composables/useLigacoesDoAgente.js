@@ -5,7 +5,8 @@ import AutonomiaAgentsAPI from 'dashboard/api/autonomia/agents';
 import { generateMutationTypes } from 'dashboard/store/storeFactory';
 
 // #3530 — as ligações de voz do agente: a linha e a gaveta "Ligações" da página do agente.
-//   ler:    agente.ligacoes = { regra, canal: { id, nome, recebe_ligacao, whatsapp, com_horario }, chave_propria, voz }
+//   ler:    agente.ligacoes = { regra, canal: { id, nome, recebe_ligacao, whatsapp, com_horario }, chave_propria, voz,
+//           parada } (`parada`: 'sem_credito' ou 'chave_invalida' quando a OpenAI recusou a última ligação)
 //           (só vem com a flag `agente_de_voz`; `regra` é nil enquanto o agente nunca ativou ligações)
 //   salvar: PATCH do agente com { config: { calls: regra } }; o servidor mescla com o resto do config e confere a regra
 //           (Autonomia::Agents::LigacoesDoAgente).
@@ -30,6 +31,14 @@ export const REGRA_PADRAO = Object.freeze({
 
 export const lerLigacoes = agente => agente?.ligacoes || null;
 
+// A OpenAI recusou a chave da conta na última ligação: a agente está ligada, mas parada (mensagens e ligações).
+export const PARADAS = ['sem_credito', 'chave_invalida'];
+// A parada da página inteira (o topo e a faixa), ou null.
+export const paradaDaAgente = ligacoes =>
+  ligacoes?.chave_propria && PARADAS.includes(ligacoes.parada)
+    ? ligacoes.parada
+    : null;
+
 // A regra para a gaveta: a gravada, ou o padrão da primeira vez.
 export const regraParaEditar = ligacoes => {
   const regra = ligacoes?.regra;
@@ -48,7 +57,7 @@ const nuncaAtende = ligacoes => {
 };
 
 // O estado da linha, na ordem em que a pessoa precisa resolver: sem canal, canal sem ligação, nunca ativou, desligou
-// o atender, falta a chave da conta, tudo certo.
+// o atender, falta a chave da conta, a OpenAI recusou a chave (sem crédito ou chave que não vale mais), tudo certo.
 export const estadoDasLigacoes = ligacoes => {
   if (!ligacoes) return null;
   if (!ligacoes.canal) return 'sem_canal';
@@ -56,6 +65,7 @@ export const estadoDasLigacoes = ligacoes => {
   if (!ligacoes.regra) return 'desligado';
   if (!ligacoes.regra.inbound || nuncaAtende(ligacoes)) return 'nao_atende';
   if (!ligacoes.chave_propria) return 'sem_chave';
+  if (PARADAS.includes(ligacoes.parada)) return ligacoes.parada;
   return 'ligado';
 };
 

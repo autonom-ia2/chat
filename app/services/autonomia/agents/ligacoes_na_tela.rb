@@ -7,6 +7,7 @@
 #   `com_horario` (a caixa tem horário da equipe: sem ele, a gaveta mostra uma regra só, que vale a qualquer hora);
 # - `chave_propria`: a conta tem a chave de IA dela (`crm_kanban_ai`). A voz nunca usa a chave da plataforma;
 # - `voz`: 'feminina' ou 'masculina' quando já escolhida (`config['voice']`); nil = escolhida na primeira ligação.
+# - `parada`: 'sem_credito' ou 'chave_invalida' quando a OpenAI recusou a última ligação (Voz::Parada), senão nil.
 module Autonomia::Agents::LigacoesNaTela
   FLAG = 'agente_de_voz'.freeze
 
@@ -17,7 +18,8 @@ module Autonomia::Agents::LigacoesNaTela
     return unless ChatwootApp.enterprise?
     return unless agent.account.feature_enabled?(FLAG) && agent.account.feature_enabled?(Waha::Ligacoes::Chave::FLAG)
 
-    { 'regra' => agent.ligacoes, 'canal' => canal(agent), 'chave_propria' => chave_propria?(agent.account), 'voz' => voz(agent) }
+    { 'regra' => agent.ligacoes, 'canal' => canal(agent), 'chave_propria' => chave_propria?(agent.account), 'voz' => voz(agent),
+      'parada' => Autonomia::Agents::Voz::Parada.motivo(agent.account_id) }
   end
 
   def canal(agent)

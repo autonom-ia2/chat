@@ -1,16 +1,36 @@
 # Chegou a hora de a agente de IA atender (#3530, Waha::Ligacoes::Ia::Decisao): confere, na hora, que a ligação ainda
 # toca e que ninguém da equipe está atendendo, e pede à ponte de voz. Sem a chave de IA da própria conta, a agente não
-# atende e a ligação segue tocando para a equipe: a chave da plataforma nunca é usada.
+# atende e a ligação segue tocando para a equipe: a chave da plataforma nunca é usada; a linha da ligação na conversa
+# diz por que ela não atendeu. A agente é pedida uma vez por ligação: "Passar para Bia" no cartão e a hora marcada não
+# abrem duas sessões na OpenAI.
 class Waha::Ligacoes::AgenteAtendeJob < ApplicationJob
   queue_as :high
+
+  PEDIDA = 'agente_ia_pedida'.freeze
 
   def perform(call_id, agent_id)
     call = Call.waha.find_by(id: call_id)
     agent = Autonomia::Agents::Agent.find_by(id: agent_id, account_id: call&.account_id)
     return if call.nil? || agent.nil? || call.status != 'ringing'
     return if call.meta.to_h.dig(Waha::Ligacoes::Atendimento::RESERVA, 'ate').to_i > Time.zone.now.to_i
-    return Rails.logger.info("[voz] sem chave própria, não atende call=#{call.id}") if Autonomia::Agents::Voz::Sessao.chave(call.account).nil?
+    return sem_chave(call, agent) if Autonomia::Agents::Voz::Sessao.chave(call.account).nil?
+    return unless primeira_vez?(call)
 
     Waha::Ligacoes::Ia::Fila.pedir_atendimento(call, agent)
+  end
+
+  private
+
+  def sem_chave(call, agent)
+    Rails.logger.info("[voz] sem chave própria, não atende call=#{call.id}")
+    Waha::Ligacoes::Ia::Ligacao.contar_que_nao_atendeu(call, agent, Autonomia::Agents::Voz::Parada::SEM_CHAVE)
+  end
+
+  def primeira_vez?(call)
+    call.with_lock do
+      next false if call.meta.to_h[PEDIDA]
+
+      call.update!(meta: (call.meta || {}).merge(PEDIDA => true))
+    end
   end
 end

@@ -12,7 +12,9 @@ import {
 // #3530 — a linha "Ligações" no resumo da página do agente, com o mesmo desenho das outras linhas: ícone, título, a
 // frase do estado real e um botão. Cada estado leva a um caminho: sem canal, escolher onde atende; canal que não é
 // WhatsApp, pôr o agente também num WhatsApp; WhatsApp sem ligações, abrir os ajustes da caixa; sem a chave da conta,
-// colocá-la (só o administrador; a equipe lê quem resolve). "Fazer ligações" só aparece com a etapa 5 (#3524).
+// colocá-la (só o administrador; a equipe lê quem resolve). Sem crédito ou chave recusada pela OpenAI, a linha só diz que
+// ela não atende: o caminho fica na faixa do topo da página (FaixaDaParada), que vale também para as mensagens.
+// "Fazer ligações" só aparece com a etapa 5 (#3524).
 const props = defineProps({
   ligacoes: { type: Object, required: true },
   nome: { type: String, required: true },
@@ -29,7 +31,24 @@ const { colocarChave, abrirCaixa } = useCaminhosDasLigacoes();
 
 const estado = computed(() => estadoDasLigacoes(props.ligacoes));
 const canal = computed(() => props.ligacoes.canal?.nome || '');
-const comRegra = computed(() => ['ligado', 'sem_chave'].includes(estado.value));
+const comRegra = computed(() =>
+  ['ligado', 'sem_chave', 'sem_credito', 'chave_invalida'].includes(
+    estado.value
+  )
+);
+// O aviso de quando falta a chave. Chaves por extenso: a trava de i18n confere cada uma.
+const AVISOS = {
+  sem_chave: {
+    icone: 'i-lucide-key-round',
+    tituloAdmin: `${NS}.SEM_CHAVE.TITULO_ADMIN`,
+    tituloEquipe: `${NS}.SEM_CHAVE.TITULO_EQUIPE`,
+    textoAdmin: `${NS}.SEM_CHAVE.TEXTO_ADMIN`,
+    textoEquipe: `${NS}.SEM_CHAVE.TEXTO_EQUIPE`,
+    botao: `${NS}.SEM_CHAVE.COLOCAR`,
+    iconeBotao: 'i-lucide-key-round',
+  },
+};
+const aviso = computed(() => AVISOS[estado.value] || null);
 const regra = computed(() => {
   const frase = fraseDaRegra(t, NS, props.ligacoes);
   const voz = props.ligacoes.voz;
@@ -126,27 +145,23 @@ const BOTAO =
           <p data-regra class="m-0 text-sm text-n-slate-11">{{ regra }}</p>
 
           <div
-            v-if="estado === 'sem_chave'"
+            v-if="aviso"
             data-aviso-chave
             class="flex flex-col gap-1 p-3 mt-2 max-sm:-ms-12 text-sm rounded-xl bg-n-amber-2 ring-1 ring-inset ring-n-amber-6 text-n-slate-12"
           >
             <p class="flex items-start gap-1.5 m-0 font-medium">
               <span
-                class="i-lucide-key-round size-4 mt-0.5 shrink-0 text-n-amber-11"
+                class="size-4 mt-0.5 shrink-0 text-n-amber-11"
+                :class="aviso.icone"
                 aria-hidden="true"
               />
-              {{
-                t(
-                  `${NS}.SEM_CHAVE.${podeColocarChave ? 'TITULO_ADMIN' : 'TITULO_EQUIPE'}`
-                )
-              }}
+              {{ t(podeColocarChave ? aviso.tituloAdmin : aviso.tituloEquipe) }}
             </p>
             <p class="m-0 text-n-slate-11 ps-[22px]">
               {{
-                t(
-                  `${NS}.SEM_CHAVE.${podeColocarChave ? 'TEXTO_ADMIN' : 'TEXTO_EQUIPE'}`,
-                  { nome }
-                )
+                t(podeColocarChave ? aviso.textoAdmin : aviso.textoEquipe, {
+                  nome,
+                })
               }}
             </p>
           </div>
@@ -194,16 +209,16 @@ const BOTAO =
         {{ t(`${NS}.ATIVAR`) }}
       </AgenteBotao>
       <div
-        v-else-if="estado === 'sem_chave' && podeColocarChave"
+        v-else-if="aviso && podeColocarChave"
         class="flex flex-col items-end gap-2 shrink-0 max-sm:w-full max-sm:items-stretch"
       >
         <AgenteBotao
           data-colocar-chave
           class="max-sm:w-full"
-          icone="i-lucide-key-round"
+          :icone="aviso.iconeBotao"
           @click="colocarChave"
         >
-          {{ t(`${NS}.SEM_CHAVE.COLOCAR`) }}
+          {{ t(aviso.botao) }}
         </AgenteBotao>
         <AgenteBotao
           data-alterar="ligacoes"

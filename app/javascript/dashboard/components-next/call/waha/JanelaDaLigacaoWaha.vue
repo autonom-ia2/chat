@@ -52,12 +52,18 @@ const contaId = computed(() => store.getters.getCurrentAccountId);
 // O relógio dos cartões em ligação.
 const agora = ref(Date.now());
 let relogio = null;
+// Também conta os toques até a agente de IA atender (#3530).
+const precisaDoRelogio = computed(
+  () =>
+    Boolean(ligacoes.emCurso?.inicio) ||
+    ligacoes.ligacoes.some(l => l.agenteAte && AINDA_TOCANDO.includes(l.estado))
+);
 watch(
-  () => ligacoes.emCurso?.inicio,
-  inicio => {
+  precisaDoRelogio,
+  precisa => {
     clearInterval(relogio);
     relogio = null;
-    if (!inicio) return;
+    if (!precisa) return;
     relogio = setInterval(() => {
       agora.value = Date.now();
     }, 1000);
@@ -309,6 +315,20 @@ const atender = async ligacao => {
   }
 };
 
+// Quantos toques de 5 s faltam até a agente de IA atender (null = nenhuma agente vai atender).
+const toquesDaAgente = ligacao => {
+  if (!ligacao.agenteAte) return null;
+  return Math.max(0, Math.ceil((ligacao.agenteAte - agora.value) / 5000));
+};
+
+// "Deixar com Bia": a agente atende já. Se não der, o cartão segue tocando e a pessoa ainda pode atender.
+const deixarComAgente = ligacao => {
+  mudar(ligacao, { agenteAte: Date.now() });
+  LigacoesWahaAPI.deixarComAgente(ligacao.id).catch(() => {
+    mudar(ligacao, { agente: '', agenteAte: null });
+  });
+};
+
 const recusar = ligacao => {
   ligacoes.remover(ligacao.id);
   LigacoesWahaAPI.recusar(ligacao.id).catch(() => {});
@@ -415,9 +435,13 @@ const lugar = computed(() => {
       :em-outra-ligacao-com="emOutraLigacaoCom(ligacao)"
       :fone-trocado="ligacao.foneTrocado"
       :na-conversa="naConversa(ligacao)"
+      :agente="ligacao.agente"
+      :toques-da-agente="toquesDaAgente(ligacao)"
+      :agente-ia="ligacao.agenteIa"
       @atender="atender(ligacao)"
       @tentar-de-novo="atender(ligacao)"
       @recusar="recusar(ligacao)"
+      @deixar-com-agente="deixarComAgente(ligacao)"
       @atender-no-celular="ligacoes.remover(ligacao.id)"
       @encerrar="encerrar(ligacao)"
       @alternar-microfone="alternarMicrofone(ligacao)"

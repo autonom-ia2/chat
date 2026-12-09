@@ -61,7 +61,13 @@
       "RASCUNHO": "Hi! The call dropped on my side. Could you call me again, please?",
       "RASCUNHO_PERDIDA": "Hi! I saw you called and couldn't pick up. Could you call me again, or tell me here how I can help?",
       "PEGUE_O_CELULAR": "Pick up the business phone: the call is ringing there.",
-      "PERDIDA": "Missed"
+      "PERDIDA": "Missed",
+      "AGENTE_ATENDE_EM": "If no one answers, {nome} picks up in {n} ring. | If no one answers, {nome} picks up in {n} rings.",
+      "AGENTE_ATENDE_AGORA": "{nome} is picking up now.",
+      "AGENTE_ATENDEU_TITULO": "{nome} answered the call",
+      "AGENTE_ATENDEU_TEXTO": "You don't need to do anything. You can follow what is being said in the conversation.",
+      "DEIXAR_COM": "Leave it to {nome}",
+      "SELO_AO_VIVO": "Live"
     },
     "CONVERSA": {
       "ATENDIDA_POR": "Call answered by {nome}",
@@ -69,7 +75,17 @@
       "CAIU": "The call dropped",
       "NOME_E_DURACAO": "{nome} · {duracao}",
       "MINUTOS": "{min} min {seg} s",
-      "SEGUNDOS": "{seg} s"
+      "SEGUNDOS": "{seg} s",
+      "AGENTE_NA_LIGACAO": "{nome} is on the call",
+      "SELO_IA": "AI agent",
+      "AO_VIVO": "Live: what is being said",
+      "CLIENTE": "Customer:",
+      "IA_SEM_CHAVE": "{nome} didn't answer: the account's OpenAI key is missing",
+      "IA_SEM_CREDITO": "{nome} didn't answer: the OpenAI credit ran out",
+      "IA_CHAVE_INVALIDA": "{nome} didn't answer: the OpenAI key is no longer valid",
+      "IA_COLOCAR_CHAVE": "Add the key so {nome} answers the next ones",
+      "IA_POR_CREDITO": "See how to add credit so {nome} answers the next ones",
+      "IA_TROCAR_CHAVE": "Replace the key so {nome} answers the next ones"
     },
     "CAIXA": {
       "ABA": "Calls",

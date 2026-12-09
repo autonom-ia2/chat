@@ -2,6 +2,7 @@ import {
   REGRA_PADRAO,
   estadoDasLigacoes,
   fraseDaRegra,
+  paradaDaAgente,
   regraParaEditar,
   toquesValidos,
 } from '../useLigacoesDoAgente';
@@ -95,5 +96,27 @@ describe('useLigacoesDoAgente', () => {
         regra: { ...nunca, answer: { ...nunca.answer, outside: 'now' } },
       })
     ).toBe('nao_atende');
+  });
+
+  it('#3530: a OpenAI recusou a chave: a linha e a página dizem que ela está parada', () => {
+    const regra = { ...REGRA_PADRAO };
+    const ligacoes = {
+      canal,
+      regra,
+      chave_propria: true,
+      parada: 'sem_credito',
+    };
+
+    expect(estadoDasLigacoes(ligacoes)).toBe('sem_credito');
+    expect(paradaDaAgente(ligacoes)).toBe('sem_credito');
+    expect(estadoDasLigacoes({ ...ligacoes, parada: 'chave_invalida' })).toBe(
+      'chave_invalida'
+    );
+    // Sem chave nenhuma, o caminho é colocar a chave, não pôr crédito.
+    expect(estadoDasLigacoes({ ...ligacoes, chave_propria: false })).toBe(
+      'sem_chave'
+    );
+    expect(paradaDaAgente({ ...ligacoes, chave_propria: false })).toBeNull();
+    expect(paradaDaAgente({ ...ligacoes, parada: null })).toBeNull();
   });
 });

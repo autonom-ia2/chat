@@ -27,8 +27,10 @@ module Waha::RichNative::Inbound::Call
   OUTCOMES = { 'ringing' => 'ringing', 'missed' => 'missed', 'declined' => 'rejected', 'answered' => 'accepted',
                'ended' => 'accepted' }.freeze
   # Gravadas pelo atendimento no painel (#3502, Waha::Ligacoes::LinhaDaConversa): quem atendeu, quanto durou, se caiu e
-  # se foi atendida no celular. Ficam quando um evento do conector reescreve a linha.
-  PAINEL_KEYS = %w[agente duracao caiu no_celular].freeze
+  # se foi atendida no celular. Ficam quando um evento do conector reescreve a linha. #3530: `agente_ia` (quem atendeu
+  # foi a agente de IA) e `ia_nao_atendeu` ({ nome, motivo }: a agente ia atender e não pôde, por falta de chave ou de
+  # crédito na OpenAI).
+  PAINEL_KEYS = %w[agente duracao caiu no_celular agente_ia ia_nao_atendeu].freeze
 
   module_function
 

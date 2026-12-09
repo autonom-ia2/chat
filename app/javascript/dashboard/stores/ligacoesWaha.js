@@ -45,6 +45,10 @@ export const daLigacao = data => ({
   silenciado: false,
   foneTrocado: false,
   progresso: 0,
+  // #3530: a agente de IA que atende se ninguém atender (o nome) e quando (ms); e se quem atendeu foi ela.
+  agente: '',
+  agenteAte: null,
+  agenteIa: false,
 });
 
 // O cartão no fim da ligação, pelo motivo que o motor (ou o painel) deu. null = some (recusada).
@@ -67,7 +71,9 @@ export const estadoDoFim = (ligacao, data) => {
 const ESPERA_O_FIM = [...AINDA_TOCANDO, ...EM_CURSO];
 
 export const useLigacoesWahaStore = defineStore('ligacoesWaha', {
-  state: () => ({ ligacoes: [] }),
+  // `falas`: o que é dito nas ligações que a agente de IA atendeu (#3530), por `call_id` do motor, para a linha da
+  // ligação na conversa mostrar ao vivo. Some no fim da ligação: o registro completo fica na ligação.
+  state: () => ({ ligacoes: [], falas: {} }),
 
   getters: {
     emCurso: state => state.ligacoes.find(l => EM_CURSO.includes(l.estado)),
@@ -101,10 +107,38 @@ export const useLigacoesWahaStore = defineStore('ligacoesWaha', {
       Object.assign(ligacao, {
         estado: ESTADOS.POR_COLEGA,
         colega: data.accepted_by_agent_name || '',
+        agenteIa: data.agente_ia === true,
+        agenteAte: null,
       });
     },
 
+    // A agente de IA vai atender esta ligação daqui a `segundos`, se ninguém da equipe atender antes.
+    agenteVaiAtender(data) {
+      const ligacao = this.ligacoes.find(l => l.id === data.id);
+      if (!ligacao || !AINDA_TOCANDO.includes(ligacao.estado)) return;
+      Object.assign(ligacao, {
+        agente: data.agente || '',
+        agenteAte: Date.now() + (data.segundos || 0) * 1000,
+      });
+    },
+
+    fala(data) {
+      if (!data.call_id || !data.texto) return;
+      const falas = this.falas[data.call_id] || [];
+      this.falas = {
+        ...this.falas,
+        [data.call_id]: [
+          ...falas,
+          { lado: data.lado, texto: data.texto, t: data.t },
+        ],
+      };
+    },
+
     terminou(data) {
+      if (this.falas[data.call_id]) {
+        const { [data.call_id]: _fim, ...resto } = this.falas;
+        this.falas = resto;
+      }
       const ligacao = this.ligacoes.find(l => l.id === data.id);
       if (!ligacao) return;
       if (!ESPERA_O_FIM.includes(ligacao.estado) && !ligacao.fimProvisorio)

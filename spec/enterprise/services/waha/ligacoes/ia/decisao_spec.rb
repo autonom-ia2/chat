@@ -33,6 +33,16 @@ describe Waha::Ligacoes::Ia::Decisao do
     end
   end
 
+  it 'avisa o cartão que toca em quantos segundos a agente atende' do
+    regra({ 'business_hours' => 'after_rings', 'rings' => 4 })
+    com_caixa(true)
+    allow(call).to receive(:broadcast_voice_call_event)
+
+    described_class.new(call).agendar
+
+    expect(call).to have_received(:broadcast_voice_call_event).with('agente_vai_atender', agente: agent.name, segundos: 20)
+  end
+
   it 'fora do horário vale a regra de fora' do
     regra({ 'business_hours' => 'never', 'outside' => 'now' })
     com_caixa(false)

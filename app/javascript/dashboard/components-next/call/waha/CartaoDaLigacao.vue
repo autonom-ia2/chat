@@ -36,6 +36,11 @@ const props = defineProps({
   // A pessoa já está na conversa desta ligação: o atalho "Ir para a conversa" some (Recusar
   // e Diminuir ficam).
   naConversa: { type: Boolean, default: false },
+  // #3530: a agente de IA que atende se ninguém atender ('' = nenhuma) e em quantos toques (0 = já vai atender).
+  agente: { type: String, default: '' },
+  toquesDaAgente: { type: Number, default: null },
+  // Quem atendeu foi a agente de IA: a equipe só acompanha, pela conversa.
+  agenteIa: { type: Boolean, default: false },
 });
 
 const emit = defineEmits([
@@ -48,6 +53,7 @@ const emit = defineEmits([
   'fechar',
   'escrever',
   'irParaConversa',
+  'deixarComAgente',
   'diminuir',
   'aumentar',
 ]);
@@ -68,23 +74,37 @@ const acabouSemConversa = computed(() => ACABOU_SEM_CONVERSA.includes(e.value));
 const fechaSo = computed(() =>
   [ESTADOS.NO_CELULAR, ESTADOS.POR_COLEGA, ESTADOS.ENCERRADA].includes(e.value)
 );
+const comAgenteIa = computed(
+  () => e.value === ESTADOS.POR_COLEGA && props.agenteIa
+);
 const mostraIrParaConversa = computed(
   () =>
     props.conversaId &&
     !props.naConversa &&
-    (tocando.value || emLigacao.value || reconectando.value)
+    (tocando.value ||
+      emLigacao.value ||
+      reconectando.value ||
+      comAgenteIa.value)
 );
-
 // Recusar derruba a ligação também no celular: fica escondido atrás de uma confirmação.
 const confirmandoRecusa = ref(false);
 // "Vou atender no celular" não mexe na ligação: só lembra de pegar o celular e fecha o cartão.
 const indoProCelular = ref(false);
+// "Deixar com Bia" fica no lugar de Recusar: com a agente de IA, recusar derrubaria a ligação que ela pode atender.
+const mostraDeixarComAgente = computed(
+  () => tocando.value && Boolean(props.agente) && !confirmandoRecusa.value
+);
 // O rodapé: "Ir para a conversa" depende de onde a pessoa está; Recusar e Diminuir, só do estado.
-const mostraRecusar = computed(() => tocando.value && !confirmandoRecusa.value);
+const mostraRecusar = computed(
+  () => tocando.value && !props.agente && !confirmandoRecusa.value
+);
 const mostraRodape = computed(
   () =>
     !indoProCelular.value &&
-    (mostraIrParaConversa.value || mostraRecusar.value || emLigacao.value)
+    (mostraIrParaConversa.value ||
+      mostraRecusar.value ||
+      mostraDeixarComAgente.value ||
+      emLigacao.value)
 );
 watch(e, () => {
   confirmandoRecusa.value = false;
@@ -105,6 +125,8 @@ const selo = computed(() => {
     return { texto: tx('RECONECTANDO'), cor: 'text-n-amber-11', pulsa: true };
   if (e.value === ESTADOS.NO_CELULAR)
     return { texto: tx('SELO_NO_CELULAR'), cor: 'text-n-teal-11' };
+  if (comAgenteIa.value)
+    return { texto: tx('SELO_AO_VIVO'), cor: 'text-n-teal-11', pulsa: true };
   if (e.value === ESTADOS.POR_COLEGA)
     return {
       texto: tx('SELO_COM', { nome: props.colega }),
@@ -120,6 +142,25 @@ const aviso = computed(() => {
       tom: 'verde',
       icone: 'i-ph-device-mobile-bold',
       titulo: tx('PEGUE_O_CELULAR'),
+    };
+  if (tocando.value && props.agente && props.toquesDaAgente !== null)
+    return {
+      tom: 'verde',
+      icone: 'i-ph-sparkle-bold',
+      titulo: props.toquesDaAgente
+        ? t(
+            'LIGACAO_NO_PAINEL.CARTAO.AGENTE_ATENDE_EM',
+            { nome: props.agente, n: props.toquesDaAgente },
+            props.toquesDaAgente
+          )
+        : tx('AGENTE_ATENDE_AGORA', { nome: props.agente }),
+    };
+  if (comAgenteIa.value)
+    return {
+      tom: 'verde',
+      icone: 'i-ph-sparkle-bold',
+      titulo: tx('AGENTE_ATENDEU_TITULO', { nome: props.colega }),
+      texto: tx('AGENTE_ATENDEU_TEXTO'),
     };
   switch (e.value) {
     case ESTADOS.ABRINDO_MICROFONE:
@@ -584,7 +625,16 @@ const BOTAO = 'flex-1 !h-11';
         @click="emit('irParaConversa')"
       />
       <NextButton
-        v-if="mostraRecusar"
+        v-if="mostraDeixarComAgente"
+        :label="tx('DEIXAR_COM', { nome: agente })"
+        teal
+        ghost
+        class="!h-11 ms-auto"
+        data-deixar-com-agente
+        @click="emit('deixarComAgente')"
+      />
+      <NextButton
+        v-else-if="mostraRecusar"
         :label="tx('RECUSAR')"
         ruby
         ghost

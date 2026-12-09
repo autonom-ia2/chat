@@ -138,4 +138,25 @@ RSpec.describe 'WAHA Calls API (#3502)', type: :request do
     expect(response).to have_http_status(:unprocessable_entity)
     expect(channel.reload.additional_attributes['c2y_calls']).to be(true)
   end
+
+  describe '"Deixar com Bia" (#3530)' do
+    it 'pede à agente de IA da conversa que atenda já' do
+      bia = instance_double(Autonomia::Agents::Agent, id: 99)
+      allow(Waha::Ligacoes::Ia::Decisao).to receive(:new).and_return(instance_double(Waha::Ligacoes::Ia::Decisao, quem_atende: bia))
+
+      expect do
+        post "#{base}/#{call.id}/agente", headers: agent.create_new_auth_token, as: :json
+      end.to have_enqueued_job(Waha::Ligacoes::AgenteAtendeJob).with(call.id, 99)
+      expect(response).to have_http_status(:accepted)
+    end
+
+    it 'sem agente que atenda, responde 422 e a ligação segue tocando' do
+      allow(Waha::Ligacoes::Ia::Decisao).to receive(:new).and_return(instance_double(Waha::Ligacoes::Ia::Decisao, quem_atende: nil))
+
+      post "#{base}/#{call.id}/agente", headers: agent.create_new_auth_token, as: :json
+
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(call.reload.status).to eq('ringing')
+    end
+  end
 end

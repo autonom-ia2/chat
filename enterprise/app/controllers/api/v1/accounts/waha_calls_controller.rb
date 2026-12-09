@@ -4,7 +4,7 @@
 # `unknown_state`, para o motor que não respondeu a tempo nem disse depois se atendeu).
 class Api::V1::Accounts::WahaCallsController < Api::V1::Accounts::BaseController
   before_action :exigir_a_flag
-  before_action :set_call, only: %i[accept reject terminate audio_token]
+  before_action :set_call, only: %i[accept reject terminate audio_token agente]
   before_action :set_inbox, only: %i[chave mudar_chave]
   before_action :exigir_quem_gerencia_a_caixa, only: :mudar_chave
 
@@ -29,6 +29,16 @@ class Api::V1::Accounts::WahaCallsController < Api::V1::Accounts::BaseController
 
   def audio_token
     render json: { audio_url: atendimento.endereco_do_audio }
+  end
+
+  # "Deixar com Bia" (#3530): a agente de IA da conversa atende já, sem esperar os toques. 422 quando não há agente que
+  # atenda esta ligação (desligada, sem "Atender ligações") ou ela já parou de tocar.
+  def agente
+    agente = Waha::Ligacoes::Ia::Decisao.new(@call).quem_atende
+    return render json: { error: 'no_agent' }, status: :unprocessable_entity if agente.nil? || @call.status != 'ringing'
+
+    Waha::Ligacoes::AgenteAtendeJob.perform_later(@call.id, agente.id)
+    head :accepted
   end
 
   # A ligação em curso de quem pediu (a página recarregou no meio dela), ou 204.

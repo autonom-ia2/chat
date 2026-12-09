@@ -35,11 +35,20 @@ describe Waha::Ligacoes::AgenteAtendeJob do
     expect(Waha::Ligacoes::Ia::Fila).not_to have_received(:pedir_atendimento)
   end
 
-  it 'sem a chave de IA da própria conta, não atende' do
+  it 'sem a chave de IA da própria conta, não atende e a linha da ligação diz por quê' do
     allow(Autonomia::Agents::Voz::Sessao).to receive(:chave).and_return(nil)
+    allow(Waha::Ligacoes::LinhaDaConversa).to receive(:acrescentar!)
     described_class.perform_now(call.id, agent.id)
 
     expect(Waha::Ligacoes::Ia::Fila).not_to have_received(:pedir_atendimento)
+    expect(Waha::Ligacoes::LinhaDaConversa).to have_received(:acrescentar!)
+      .with(inbox, 'C1', 'ia_nao_atendeu' => { 'nome' => agent.name, 'motivo' => 'sem_chave' })
+  end
+
+  it '"Deixar com Bia" e a hora marcada pedem uma vez só' do
+    2.times { described_class.perform_now(call.id, agent.id) }
+
+    expect(Waha::Ligacoes::Ia::Fila).to have_received(:pedir_atendimento).once
   end
 
   it 'não pede com agente de outra conta' do
