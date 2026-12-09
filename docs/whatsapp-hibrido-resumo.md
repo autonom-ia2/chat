@@ -544,7 +544,16 @@ mesma caixa WAHA e para o mesmo WhatsApp da conversa. Ninguém digita número ne
   (o conector não cria linha para ligação feita). Não deu (sem WhatsApp, caixa desconectada, limite): nada é gravado.
 - **Eventos:** o mesmo `call.status`, com `direction: outgoing`. Nada toca no painel; `in_progress` marca que o
   cliente atendeu, e o fim põe o motivo na linha (ocupado, recusou, não atendeu, não chegou, cancelada). A linha de
-  ligação feita nunca reabre a conversa.
+  ligação feita nunca reabre a conversa. O aviso que chega antes de o painel gravar a ligação fica guardado no Redis
+  por 10 min (`Waha::Ligacoes::AvisosDeSaida`) e é aplicado na gravação; a ligação achada pelo `ref` depois de um
+  pedido sem resposta já entra no estado que o motor devolveu (em curso ou encerrada).
+- **Uma por atendente:** como no atender. Duas abas não passam juntas (trava no Redis, `Waha::Ligacoes::Trava`); a
+  recusa diz qual é a outra, e a em curso abre na aba nova ("Abrir a ligação"). Atender uma recebida desliga a que
+  ele estava fazendo, ainda chamando. A ligação feita só é desligada por quem ligou ou pelo administrador.
+- **Esquecida chamando:** o `FimDoToqueJob` pergunta ao motor antes de fechar (o cliente pode ter atendido e o aviso
+  ter se perdido); sem resposta do motor, fecha depois de 15 min. O cartão que desiste de esperar (2 min) desliga no
+  servidor como "não atendeu".
 - **Limite opcional:** na aba Ligações da caixa, desligado por padrão (`additional_attributes['c2y_calls_limite_por_dia']`).
-  Conta só as ligações feitas no dia, no fuso da caixa. O motor não tem limite.
+  Conta só as ligações feitas no dia, no fuso da caixa, mais a vez reservada de quem está ligando agora (dois no
+  último lugar do dia não passam os dois). O motor não tem limite.
 - **Contrato completo:** comentário do contrato na Issue #3509.
