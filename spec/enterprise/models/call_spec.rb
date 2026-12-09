@@ -122,6 +122,32 @@ RSpec.describe Call do
       data = call.reload.push_event_data
       expect(data[:from_number]).to be_nil
     end
+
+    context 'with a WAHA call, whose inbox is an API channel without a phone number' do
+      let(:inbox) { create(:inbox, account: account, channel: create(:channel_api, account: account)) }
+      let(:call) { create(:call, account: account, inbox: inbox, conversation: conversation, contact: contact, provider: :waha) }
+
+      it 'renders the incoming call without the inbox number' do
+        data = call.push_event_data
+
+        expect(data[:to_number]).to be_nil
+        expect(data[:from_number]).to eq(contact.phone_number)
+      end
+
+      it 'renders the outgoing call without the inbox number' do
+        call.update!(direction: :outgoing)
+
+        expect(call.push_event_data[:from_number]).to be_nil
+      end
+
+      it 'renders the call line of the conversation, which carries this call (#3508)' do
+        linha = create(:message, account: account, inbox: inbox, conversation: conversation, message_type: :activity,
+                                 content_attributes: { Waha::Ligacoes::LinhaDaConversa::SUMMARY_KEY => { 'call_id' => call.provider_call_id } })
+        call.update!(message: linha)
+
+        expect(linha.reload.push_event_data[:call][:id]).to eq(call.id)
+      end
+    end
   end
 
   describe 'agent legs' do
