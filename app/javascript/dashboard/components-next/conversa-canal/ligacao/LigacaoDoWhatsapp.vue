@@ -57,9 +57,30 @@ const atendidaNoPainel = computed(
   () => resumo.value.resultado === 'accepted' && Boolean(resumo.value.agente)
 );
 const caiu = computed(() => atendidaNoPainel.value && resumo.value.caiu);
+// #3512: passada para um colega, ou o cliente desligou enquanto ouvia a música.
+const passada = computed(
+  () => atendidaNoPainel.value && Boolean(resumo.value.passadaPor)
+);
+const desligouEsperando = computed(
+  () => atendidaNoPainel.value && resumo.value.esperou !== null
+);
 
 const detalhe = computed(() => {
   const duracao = duracaoPorExtenso(resumo.value.duracao, t);
+  if (desligouEsperando.value) {
+    return t('LIGACAO_NO_PAINEL.CONVERSA.DESLIGOU_EM_ESPERA_LINHA', {
+      nome: resumo.value.agente,
+      tempo: duracaoPorExtenso(resumo.value.esperou, t),
+    });
+  }
+  if (passada.value) {
+    return duracao
+      ? t('LIGACAO_NO_PAINEL.CONVERSA.PASSADA_LINHA', {
+          quem: resumo.value.passadaPor,
+          duracao,
+        })
+      : resumo.value.passadaPor;
+  }
   if (caiu.value) {
     return duracao
       ? t('LIGACAO_NO_PAINEL.CONVERSA.NOME_E_DURACAO', {
@@ -73,7 +94,14 @@ const detalhe = computed(() => {
 
 const titulo = computed(() => {
   const { resultado, video } = resumo.value;
+  if (desligouEsperando.value)
+    return t('LIGACAO_NO_PAINEL.CONVERSA.DESLIGOU_EM_ESPERA');
   if (caiu.value) return t('LIGACAO_NO_PAINEL.CONVERSA.CAIU');
+  if (passada.value) {
+    return t('LIGACAO_NO_PAINEL.CONVERSA.PASSADA_TITULO', {
+      nome: resumo.value.agente,
+    });
+  }
   if (atendidaNoPainel.value) {
     return t('LIGACAO_NO_PAINEL.CONVERSA.ATENDIDA_POR', {
       nome: resumo.value.agente,
@@ -91,6 +119,7 @@ const titulo = computed(() => {
 const icone = computed(() => {
   if (resumo.value.video) return 'i-ph-video-camera-fill';
   if (caiu.value) return 'i-ph-phone-disconnect-fill';
+  if (desligouEsperando.value) return 'i-ph-phone-x-fill';
   if (deSaida.value) return 'i-ph-phone-outgoing-fill';
   return perdida.value ? 'i-ph-phone-x-fill' : 'i-ph-phone-incoming-fill';
 });

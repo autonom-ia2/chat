@@ -18,6 +18,9 @@ export const resumoDaLigacao = atributos => {
     duracao: Number.isFinite(resumo.duracao) ? resumo.duracao : null,
     caiu: resumo.caiu === true,
     noCelular: resumo.noCelular === true,
+    // Espera e passagem (#3512): quem passou a ligação; e quantos segundos o cliente esperou, se desligou na música.
+    passadaPor: resumo.passadaPor || '',
+    esperou: Number.isFinite(resumo.emEspera) ? resumo.emEspera : null,
   };
 };
 

@@ -14,6 +14,8 @@ const props = defineProps({
   nomeDoArquivo: { type: String, default: '' },
   duracao: { type: String, default: '' },
   tocando: { type: Boolean, default: false },
+  // A padrão mora no motor e o painel não tem o arquivo dela: só a própria dá para ouvir aqui.
+  podeOuvir: { type: Boolean, default: true },
 });
 
 const emit = defineEmits(['ouvir', 'trocar', 'voltarParaPadrao']);
@@ -74,6 +76,7 @@ const escolheu = evento => {
           </span>
         </div>
         <NextButton
+          v-if="podeOuvir"
           :label="tocando ? tx('MUSICA_PARAR') : tx('MUSICA_OUVIR')"
           :icon="tocando ? 'i-ph-stop-bold' : 'i-ph-play-bold'"
           slate

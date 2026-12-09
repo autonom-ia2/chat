@@ -22,6 +22,22 @@ describe('linha da ligação atendida pelo painel (#3502)', () => {
     });
   });
 
+  it('traz quem passou e quanto o cliente esperou (#3512)', () => {
+    expect(
+      resumoDaLigacao({
+        wahaCallSummary: {
+          outcome: 'accepted',
+          agente: 'Bruno Lima',
+          passadaPor: 'Marina Alves',
+          emEspera: 125,
+        },
+      })
+    ).toMatchObject({ passadaPor: 'Marina Alves', esperou: 125 });
+    expect(
+      resumoDaLigacao({ wahaCallSummary: { outcome: 'accepted' } })
+    ).toMatchObject({ passadaPor: '', esperou: null });
+  });
+
   it('sem o painel, fica como hoje', () => {
     expect(
       resumoDaLigacao({ wahaCallSummary: { outcome: 'missed' } })

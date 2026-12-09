@@ -5,6 +5,7 @@ import { onMounted, ref } from 'vue';
 import Spinner from 'dashboard/components-next/spinner/Spinner.vue';
 import LigacoesWahaAPI from 'dashboard/api/ligacoesWaha';
 import LigacoesDaCaixaVisual from './LigacoesDaCaixaVisual.vue';
+import MusicaDaCaixa from './MusicaDaCaixa.vue';
 
 const props = defineProps({
   inbox: { type: Object, required: true },
@@ -64,14 +65,17 @@ onMounted(ler);
 
 <template>
   <Spinner v-if="!lida" class="size-6 text-n-slate-11" />
-  <LigacoesDaCaixaVisual
-    v-else
-    :situacao="situacao"
-    :ligado="ligado"
-    :disponivel="disponivel"
-    :motivo="motivo"
-    :pode-mudar="podeMudar"
-    @alternar="mudar(!ligado)"
-    @tentar-de-novo="tentarDeNovo"
-  />
+  <div v-else class="flex flex-col gap-8">
+    <LigacoesDaCaixaVisual
+      :situacao="situacao"
+      :ligado="ligado"
+      :disponivel="disponivel"
+      :motivo="motivo"
+      :pode-mudar="podeMudar"
+      @alternar="mudar(!ligado)"
+      @tentar-de-novo="tentarDeNovo"
+    />
+    <!-- #3512: a música que o cliente ouve em espera; só com as ligações pelo painel ligadas -->
+    <MusicaDaCaixa v-if="ligado" :inbox="inbox" />
+  </div>
 </template>

@@ -38,6 +38,8 @@ const props = defineProps({
   // A pessoa já está na conversa desta ligação: o atalho "Ir para a conversa" some.
   naConversa: { type: Boolean, default: false },
   // Espera e passar para colega (#3512).
+  // O motor da caixa sabe pôr em espera (anuncia "hold"): sem isso, os botões Espera e Passar não aparecem.
+  espera: { type: Boolean, default: false },
   // Quanto tempo o cliente já está na música (mm:ss).
   tempoDeEspera: { type: String, default: '' },
   // Quem pode receber a ligação: [{ id, nome, avatar, situacao, sugerido }].
@@ -85,6 +87,8 @@ const emit = defineEmits([
   'cancelarPassagem',
   'concluirPassagem',
   'agoraNao',
+  // A lista de colegas abriu (true) ou fechou (false): quem usa o cartão carrega e atualiza a lista.
+  'lista',
 ]);
 
 const { t } = useI18n();
@@ -112,6 +116,7 @@ watch(
   },
   { immediate: true }
 );
+watch(escolhendo, aberta => emit('lista', aberta));
 // Fechar a lista devolve o foco ao botão que a abriu.
 const fecharLista = () => {
   escolhendo.value = false;
@@ -807,7 +812,7 @@ const BOTAO = 'flex-1 !h-11';
 
       <div v-else-if="emLigacao" class="flex flex-col gap-2 w-full">
         <!-- Colunas alinhadas: os rótulos longos (Passar, Ligar microfone) à esquerda -->
-        <div class="flex gap-2">
+        <div v-if="espera" class="flex gap-2">
           <NextButton
             v-if="podePassar"
             ref="botaoPassar"

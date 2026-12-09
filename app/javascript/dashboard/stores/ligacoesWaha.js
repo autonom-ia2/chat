@@ -5,16 +5,18 @@ import { defineStore } from 'pinia';
 import {
   ESTADOS,
   AINDA_TOCANDO,
+  CLIENTE_NA_MUSICA,
 } from 'dashboard/components-next/call/waha/estados';
 
 // O `provider` dos avisos voice_call.* das ligações da caixa WAHA.
 export const PROVEDOR_WAHA = 'waha';
 
-// Em curso com este atendente (uma por atendente).
+// Em curso com este atendente (uma por atendente). Com o cliente na música (#3512), a ligação continua com ele.
 export const EM_CURSO = [
   ESTADOS.ABRINDO_MICROFONE,
   ESTADOS.EM_LIGACAO,
   ESTADOS.RECONECTANDO,
+  ...CLIENTE_NA_MUSICA,
 ];
 
 const RECUSADA = ['agent_rejected', 'rejected_here', 'rejected_elsewhere'];
@@ -45,15 +47,47 @@ export const daLigacao = data => ({
   silenciado: false,
   foneTrocado: false,
   progresso: 0,
+  // Espera e passar para colega (#3512). O motor da caixa sabe pôr em espera: sem isso, os botões não aparecem.
+  espera: data.espera === true,
+  podePassar: data.pode_passar === true,
+  emEsperaDesde: data.em_espera_desde ? data.em_espera_desde * 1000 : null,
+  // 'espera' | 'retomar' | '': pedido ao servidor ainda sem resposta.
+  aguardando: '',
+  esperaFalhou: false,
+  colegas: [],
+  ficouOcupado: '',
+  modoPassagem: 'direto',
+  // Quando a passagem começou a tocar para o colega (ms), para a barra de 30 s.
+  passagemDesde: null,
+  // A passagem voltou: 'nao_atendeu' | 'agora_nao' (some em 10 s).
+  avisoDeVolta: '',
+  passada: false,
+  // Do lado do colega que recebe: quem passou, a última mensagem do cliente e por que não aconteceu.
+  passadaPor: '',
+  ultimaMensagem: null,
+  motivoDesfeita: '',
 });
+
+// A passagem não aconteceu e o cliente voltou para quem passou: a linha do cartão dele.
+const AVISO_DE_VOLTA = {
+  nao_atendeu: 'nao_atendeu',
+  nao_pode: 'agora_nao',
+  saiu: 'agora_nao',
+};
 
 // O cartão no fim da ligação, pelo motivo que o motor (ou o painel) deu. null = some (recusada).
 export const estadoDoFim = (ligacao, data) => {
   const motivo = data.end_reason;
+  // O colega que ia receber a ligação: ela não chegou a ele.
+  if (ligacao.passadaPor && !EM_CURSO.includes(ligacao.estado))
+    return ESTADOS.PASSAGEM_DESFEITA;
   const conversaram =
     ligacao.fimProvisorio ||
-    [ESTADOS.EM_LIGACAO, ESTADOS.RECONECTANDO].includes(ligacao.estado);
+    [ESTADOS.EM_LIGACAO, ESTADOS.RECONECTANDO, ...CLIENTE_NA_MUSICA].includes(
+      ligacao.estado
+    );
   if (conversaram) {
+    if (data.em_espera) return ESTADOS.DESLIGOU_EM_ESPERA;
     if (motivo === 'media_failed') return ESTADOS.SEM_SOM;
     if (CAIU.includes(motivo)) return ESTADOS.CAIU;
     return ESTADOS.ENCERRADA;
@@ -79,13 +113,77 @@ export const useLigacoesWahaStore = defineStore('ligacoesWaha', {
       this.ligacoes.unshift(daLigacao(data));
     },
 
-    // A ligação em curso de quem recarregou a página: volta reconectando.
+    // A ligação em curso de quem recarregou a página: volta reconectando (e para a espera, se o cliente estava nela).
     retomar(data) {
       this.remover(data.id);
       this.ligacoes.unshift({
         ...daLigacao(data),
         estado: ESTADOS.RECONECTANDO,
         inicio: data.started_at ? data.started_at * 1000 : Date.now(),
+      });
+    },
+
+    // Os avisos da passagem (voice_call.passagem, #3512), só para quem participa dela.
+    passagem(data) {
+      if (data.tipo === 'chegou') {
+        this.remover(data.id);
+        this.ligacoes.unshift({
+          ...daLigacao(data),
+          passadaPor: data.de_nome || '',
+          modoPassagem: data.modo || 'direto',
+          ultimaMensagem: data.ultima_mensagem || null,
+        });
+        return;
+      }
+      const ligacao = this.ligacoes.find(l => l.id === data.id);
+      if (!ligacao) return;
+      const recebo = Boolean(ligacao.passadaPor);
+      if (data.tipo === 'atendida' && recebo && data.colega) {
+        Object.assign(ligacao, {
+          estado: ESTADOS.POR_COLEGA,
+          colega: data.colega,
+        });
+      } else if (data.tipo === 'falando' && !recebo) {
+        Object.assign(ligacao, {
+          estado: ESTADOS.FALANDO_COM_COLEGA,
+          colega: data.colega || ligacao.colega,
+        });
+      } else if (data.tipo === 'passada' && recebo) {
+        // Quem recebeu agora está com a ligação.
+        Object.assign(ligacao, {
+          estado: ESTADOS.EM_LIGACAO,
+          passadaPor: '',
+          emEsperaDesde: null,
+        });
+      } else if (data.tipo === 'passada') {
+        Object.assign(ligacao, {
+          estado: ESTADOS.POR_COLEGA,
+          passada: true,
+          colega: data.colega || ligacao.colega,
+          emEsperaDesde: null,
+        });
+      } else if (data.tipo === 'desfeita') {
+        this.desfeita(ligacao, data);
+      }
+    },
+
+    desfeita(ligacao, data) {
+      if (ligacao.passadaPor) {
+        Object.assign(ligacao, {
+          estado: ESTADOS.PASSAGEM_DESFEITA,
+          motivoDesfeita:
+            data.motivo === 'cliente_desligou' ? 'cliente_desligou' : 'voltou',
+        });
+        return;
+      }
+      if (!CLIENTE_NA_MUSICA.includes(ligacao.estado)) return;
+      Object.assign(ligacao, {
+        estado: ESTADOS.EM_LIGACAO,
+        emEsperaDesde: null,
+        passagemDesde: null,
+        aguardando: '',
+        colega: data.colega || ligacao.colega,
+        avisoDeVolta: AVISO_DE_VOLTA[data.motivo] || '',
       });
     },
 
@@ -121,6 +219,10 @@ export const useLigacoesWahaStore = defineStore('ligacoesWaha', {
           : null);
       Object.assign(ligacao, {
         estado,
+        motivoDesfeita:
+          estado === ESTADOS.PASSAGEM_DESFEITA
+            ? 'cliente_desligou'
+            : ligacao.motivoDesfeita,
         fimProvisorio: false,
         duracaoFinal: ligacao.inicio ? duracao : null,
         pequeno: false,
