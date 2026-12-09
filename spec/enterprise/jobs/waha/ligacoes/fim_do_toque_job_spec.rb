@@ -34,4 +34,18 @@ describe Waha::Ligacoes::FimDoToqueJob do
     expect(recente.reload.status).to eq('ringing')
     expect(atendendo.reload.status).to eq('ringing')
   end
+
+  # #3509: a ligação feita que ficou "chamando" sem o aviso do fim não prende o atendente.
+  it 'fecha a ligação feita esquecida chamando e põe na linha que o cliente não atendeu' do
+    agente = create(:user, account: account, role: :agent, name: 'Marina Alves')
+    feita = create(:call, account: account, inbox: inbox, conversation: create(:conversation, inbox: inbox, account: account),
+                          provider: :waha, provider_call_id: 'C9', direction: :outgoing, status: 'ringing',
+                          accepted_by_agent: agente, created_at: 4.minutes.ago)
+    linha = Waha::Ligacoes::LinhaDeSaida.criar!(feita, agente)
+
+    described_class.perform_now
+
+    expect(feita.reload).to have_attributes(status: 'no_answer', end_reason: 'ringing_timeout')
+    expect(linha.reload.content_attributes['waha_call_summary']).to include('outcome' => 'missed', 'motivo' => 'nao_atendeu')
+  end
 end
