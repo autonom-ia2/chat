@@ -1,8 +1,10 @@
 # O atendente liga para o cliente pelo painel (#3509), na caixa WAHA da conversa. Contrato com o motor ("place" em callsFeatures) na
 # Issue #3509: POST /c2y/calls com o chatId da conversa e um `ref` de idempotência; o motor responde já tocando.
 #
-# - O destino é sempre o chatId que a conversa usa para mensagem (Waha::ContactChatId): ninguém digita número nem
-#   escolhe caixa. Grupo não liga (só 1:1).
+# - O destino é o chatId que a conversa usa para mensagem (Waha::ContactChatId), só se for um endereço 1:1 do WhatsApp
+#   (`@c.us`, `@s.whatsapp.net` ou `@lid`). O contato criado no painel não tem chatId (o vínculo da caixa é um UUID), e
+#   o que teve o telefone trocado o perdeu (Waha::TelefoneNovo): o destino é o telefone dele, em `<dígitos>@c.us`.
+#   Ninguém digita número nem escolhe caixa. Grupo não liga (só 1:1).
 # - Uma ligação por atendente, como no atender: com outra em curso, recusa e diz qual (o painel mostra a linha "já em
 #   ligação" com "Abrir a ligação"). Duas abas do mesmo atendente não passam juntas (Waha::Ligacoes::Trava).
 # - O limite opcional da caixa (Waha::Ligacoes::Limite) é conferido aqui, com a vez reservada enquanto o motor chama;
@@ -16,7 +18,7 @@
 # Nada é criado quando o cliente não foi chamado: erro do POST não deixa registro.
 class Waha::Ligacoes::Ligar
   EM_CURSO = %w[ringing in_progress].freeze
-  GRUPO = '@g.us'.freeze
+  ENDERECOS_1A1 = Waha::CaixaDoCelularSoComTelefone::SUFIXOS_DE_CHAT
   # Quanto a trava do atendente dura, no máximo: o pior caso do Ligar, com folga.
   TRAVA_DO_ATENDENTE = 90
 
@@ -62,8 +64,14 @@ class Waha::Ligacoes::Ligar
   end
 
   def self.destino_de(conversation)
-    chat_id = Waha::ContactChatId.primary(conversation.contact, contact_inbox: conversation.contact_inbox).to_s
-    chat_id.end_with?(GRUPO) ? nil : chat_id.presence
+    contato = conversation.contact
+    chat_ids = Waha::ContactChatId.candidates(contato, contact_inbox: conversation.contact_inbox)
+    chat_ids.find { |chat_id| ENDERECOS_1A1.any? { |sufixo| chat_id.end_with?(sufixo) } } || do_telefone(contato)
+  end
+
+  # O telefone do contato já é E.164 (o Contact valida): sem o `+`, são os dígitos do endereço do WhatsApp.
+  def self.do_telefone(contato)
+    "#{contato.phone_number.delete_prefix('+')}@c.us" if contato&.phone_number.present?
   end
 
   private
@@ -130,7 +138,9 @@ class Waha::Ligacoes::Ligar
                         provider: :waha, direction: :outgoing, provider_call_id: ligacao['id'].to_s, status: 'ringing',
                         accepted_by_agent_id: @agente.id,
                         meta: { 'ref' => @ref, 'initiated_at' => Time.zone.now.to_i })
-    Waha::Ligacoes::LinhaDeSaida.criar!(call, @agente)
+    # A linha fica ligada ao registro, como a da recebida (Waha::Ligacoes::Status): é por ela que a conversa mostra a
+    # gravação e o resumo (Enterprise::Message#call_do_painel), inclusive "não gravada".
+    call.update!(message: Waha::Ligacoes::LinhaDeSaida.criar!(call, @agente))
     marcar_conversa(call)
     alcancar_o_motor(call, ligacao)
     call.reload

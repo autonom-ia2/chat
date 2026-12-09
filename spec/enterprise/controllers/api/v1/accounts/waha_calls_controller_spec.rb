@@ -227,8 +227,18 @@ RSpec.describe 'WAHA Calls API (#3502)', type: :request do
 
       expect(response).to have_http_status(:unprocessable_entity)
       expect(response.parsed_body).to include('error' => 'em_ligacao')
-      expect(response.parsed_body['outra']).to include('id' => outra.id, 'status' => 'in-progress')
+      expect(response.parsed_body['outra']).to include('id' => outra.id, 'status' => 'in-progress', 'direction' => 'inbound')
       expect(motor).not_to have_received(:ligar)
+    end
+
+    it 'já em ligação feita por ele: a outra diz a direção, para voltar como feita (com "Tentar de novo")' do
+      create(:call, account: account, inbox: inbox, conversation: conversation, provider: :waha, provider_call_id: 'M0',
+                    direction: :outgoing, status: 'in_progress', accepted_by_agent: agent, started_at: 1.minute.ago)
+
+      ligar
+
+      expect(response.parsed_body).to include('error' => 'em_ligacao')
+      expect(response.parsed_body['outra']).to include('call_id' => 'M0', 'direction' => 'outbound')
     end
 
     describe 'a ligação feita é de quem ligou (#3509, revisão)' do

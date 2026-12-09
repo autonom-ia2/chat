@@ -51,6 +51,50 @@ describe Waha::Ligacoes::Ligar do
     expect(conversation.reload.assignee).to eq(agent)
   end
 
+  it 'a linha fica ligada ao registro: a conversa mostra a gravação, inclusive "não gravada"' do
+    ligar
+    call = Call.last
+
+    expect(call.message).to eq(Waha::Ligacoes::LinhaDaConversa.achar(inbox, 'M1'))
+    Waha::Ligacoes::Gravacao.marcar!(call, estado: 'nao_gravada')
+    expect(call.message.reload.push_event_data[:call]).to include(id: call.id, gravacao: hash_including('estado' => 'nao_gravada'))
+  end
+
+  describe 'o destino: só um endereço 1:1 do WhatsApp (#3509, revisão)' do
+    def destino
+      described_class.destino_de(conversation.reload)
+    end
+
+    before { conversation.contact_inbox.update!(source_id: SecureRandom.uuid) }
+
+    it 'o chatId, o jid ou o @lid que a WAHA confirmou' do
+      expect(destino).to eq('5511900000001@c.us')
+
+      contact.update!(custom_attributes: { 'waha_whatsapp_jid' => '5511900000001@s.whatsapp.net' })
+      expect(destino).to eq('5511900000001@s.whatsapp.net')
+
+      contact.update!(custom_attributes: { 'waha_whatsapp_chat_id' => '123456789012345@lid' })
+      expect(destino).to eq('123456789012345@lid')
+    end
+
+    it 'contato criado no painel (o vínculo é um UUID) ou com o telefone trocado: liga para o telefone dele' do
+      contact.update!(custom_attributes: {}, phone_number: '+5511900000002')
+
+      expect(destino).to eq('5511900000002@c.us')
+      ligar
+      expect(motor).to have_received(:ligar).with(to: '5511900000002@c.us', ref: 'r1')
+    end
+
+    it 'sem endereço do WhatsApp nem telefone: o botão não aparece e não liga' do
+      contact.update!(custom_attributes: {})
+
+      expect(destino).to be_nil
+      expect(described_class.disponivel?(conversation.reload)).to be(false)
+      expect { ligar }.to nao_ligou('nao_ligou')
+      expect(motor).not_to have_received(:ligar)
+    end
+  end
+
   it 'toque duplo (mesmo ref): devolve a mesma ligação sem chamar o motor de novo' do
     ligar
     expect { ligar }.not_to change(Call, :count)

@@ -68,8 +68,7 @@ class Api::V1::Accounts::WahaCallsController < Api::V1::Accounts::BaseController
     call = Current.account.calls.waha.where(accepted_by_agent_id: Current.user.id, status: 'in_progress').order(:id).last
     return head :no_content if call.nil?
 
-    # A direção diz ao painel se a ligação retomada foi feita pelo atendente (#3509).
-    render json: Waha::Ligacoes::Dados.de(call).merge(direction: call.direction_label)
+    render json: Waha::Ligacoes::Dados.de(call)
   end
 
   # Quem vê a caixa lê a chave; só quem gerencia as caixas muda (`pode_mudar`). `motivo` diz por que ainda não dá.
