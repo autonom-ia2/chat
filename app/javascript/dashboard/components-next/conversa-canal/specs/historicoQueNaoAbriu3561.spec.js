@@ -184,6 +184,65 @@ describe('histórico que não abriu (#3561): a conversa na tela', () => {
   });
 });
 
+describe('histórico que não abriu (#3561): o pedido de mensagem espera a recuperação', () => {
+  const { onScrollToMessage, citadaDestaConversa } = MessagesView.methods;
+  const tela = ({ pele = false } = {}) => {
+    const ctx = {
+      currentChat: { id: CONVERSA },
+      historicoFalhou: true,
+      pele,
+      citadaPendente: null,
+      $nextTick: fazer => fazer(),
+      irParaCitada: vi.fn(),
+      irParaOFim: vi.fn(),
+      rolarNaPele: vi.fn(),
+      makeMessagesRead: vi.fn(),
+    };
+    ctx.citadaDestaConversa = citadaDestaConversa.bind(ctx);
+    ctx.aoRolar = onScrollToMessage.bind(ctx);
+    return ctx;
+  };
+
+  it('sem a pele: o link aberto durante o erro não busca nem alerta; a recuperação leva até ele', () => {
+    const ctx = tela();
+
+    ctx.aoRolar({ messageId: '90', conversationId: CONVERSA });
+    ctx.aoRolar({ messageId: '95', conversationId: CONVERSA });
+    expect(ctx.irParaCitada).not.toHaveBeenCalled();
+    expect(ctx.makeMessagesRead).not.toHaveBeenCalled();
+
+    ctx.historicoFalhou = false;
+    ctx.aoRolar({ conversationId: CONVERSA });
+
+    // A pedida por último, não a do primeiro link (Codex, #3561).
+    expect(ctx.irParaCitada).toHaveBeenCalledWith('95');
+    expect(ctx.irParaOFim).not.toHaveBeenCalled();
+    expect(ctx.citadaPendente).toBeNull();
+  });
+
+  it('sem pedido de mensagem, a recuperação vai para o fim', () => {
+    const ctx = tela();
+    ctx.historicoFalhou = false;
+
+    ctx.aoRolar({ conversationId: CONVERSA });
+
+    expect(ctx.irParaOFim).toHaveBeenCalled();
+  });
+
+  it('com a pele: o pedido fica guardado para o rolarNaPele, que a recuperação chama sem mensagem', () => {
+    const ctx = tela({ pele: true });
+
+    ctx.aoRolar({ messageId: '90', conversationId: CONVERSA });
+    expect(ctx.rolarNaPele).not.toHaveBeenCalled();
+    expect(ctx.citadaDestaConversa()).toBe('90');
+
+    ctx.historicoFalhou = false;
+    ctx.aoRolar({ conversationId: CONVERSA });
+
+    expect(ctx.rolarNaPele).toHaveBeenCalledWith('');
+  });
+});
+
 describe('histórico que não abriu (#3561): o aviso', () => {
   let tentar;
   let wrapper;

@@ -529,6 +529,17 @@ export default {
       // #2211: o aviso de abrir com ?messageId= diz de qual conversa é; se outra já está na
       // tela (troca rápida), ele não vale para ela.
       if (conversationId && conversationId !== this.currentChat.id) return;
+      // #3561: o histórico não abriu. O pedido de mensagem (link, busca) fica guardado, e a recuperação, que avisa sem
+      // mensagem, leva até ele (com a pele, pelo rolarNaPele). Buscar agora só daria o alerta de "sem rede".
+      if (this.historicoFalhou) {
+        if (messageId) {
+          this.citadaPendente = {
+            conversaId: this.currentChat.id,
+            id: messageId,
+          };
+        }
+        return;
+      }
       if (voltaDaConexao && !releuDoFim) {
         this.$nextTick(() => this.mostrarOQueChegouNaQueda());
         return;
@@ -544,17 +555,20 @@ export default {
         if (marcarLida) this.makeMessagesRead();
         return;
       }
+      // #3561: sem a pele, a recuperação do histórico vai até o pedido que esperava por ela.
+      const pedida = messageId || this.citadaDestaConversa();
+      if (!messageId) this.citadaPendente = null;
       this.$nextTick(() => {
-        const messageElement = document.getElementById('message' + messageId);
+        const messageElement = document.getElementById('message' + pedida);
         if (messageElement) {
           this.isProgrammaticScroll = true;
           this.seguidorDeMidia?.foiLevada();
           messageElement.scrollIntoView({ behavior: 'smooth' });
-          if (messageId) destacarMensagem(messageId);
+          if (pedida) destacarMensagem(pedida);
           this.fetchPreviousMessages();
-        } else if (messageId) {
+        } else if (pedida) {
           // #3408: a mensagem pedida (lupa, citação, busca) ainda não veio: busca e vai até ela, como com a pele.
-          this.irParaCitada(messageId);
+          this.irParaCitada(pedida);
         } else {
           this.irParaOFim();
         }
