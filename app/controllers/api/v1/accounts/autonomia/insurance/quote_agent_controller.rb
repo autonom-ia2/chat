@@ -5,7 +5,8 @@
 #
 # #3518 — o corpo: `quote_agent { name, broker_name, about_broker, behavior, team_hours }`. `team_hours` são os 7
 # dias da equipe no formato do `working_hours` da caixa (`HorarioDaEquipe`); `business_hours` (o horário em texto) só
-# na criação, para quem ainda manda o formulário antigo. Na alteração, o que não veio fica como está guardado.
+# na criação, para quem ainda manda o formulário antigo; na alteração ele é recusado (422), para a troca não responder
+# 200 sem mudar nada. Na alteração, o que não veio fica como está guardado.
 # #3504 PR 4 — `questions { auto: [ids] }`: as perguntas que a corretora liga, além do mínimo (`QuoteAgent::Perguntas`),
 # só na alteração. Sem os dados da corretora no corpo, só as perguntas mudam.
 class Api::V1::Accounts::Autonomia::Insurance::QuoteAgentController <
@@ -45,9 +46,12 @@ class Api::V1::Accounts::Autonomia::Insurance::QuoteAgentController <
     agente = agente_existente
     raise ActiveRecord::RecordNotFound if agente.nil?
 
+    recusar_horario_em_texto!
+    # As perguntas recusadas não podem deixar os dados da corretora gravados pela metade: conferidas antes de tudo.
+    novas = ::Autonomia::Insurance::QuoteAgent::Perguntas.conferir_todas!(perguntas) if params[:quote_agent].key?(:questions)
     @agent = agente
     @agent = ::Autonomia::Insurance::QuoteAgent::DadosDaCorretora.new(agent: agente, **dados).call if dados.values.any? { |valor| !valor.nil? }
-    @agent = ::Autonomia::Insurance::QuoteAgent::Perguntas.trocar!(agente, perguntas) if params[:quote_agent].key?(:questions)
+    @agent = ::Autonomia::Insurance::QuoteAgent::Perguntas.trocar!(agente, novas) if novas
     render :show
   end
 
@@ -74,6 +78,14 @@ class Api::V1::Accounts::Autonomia::Insurance::QuoteAgentController <
     corpo = dados_do_corpo
     { nome_agente: corpo[:name], nome_corretora: corpo[:broker_name], sobre_corretora: corpo[:about_broker],
       comportamento: corpo[:behavior], horario_equipe: dias_da_equipe(corpo) }
+  end
+
+  def recusar_horario_em_texto!
+    return unless dados_do_corpo.key?(:business_hours)
+
+    raise ::Autonomia::Insurance::QuoteAgent::Builder::HorarioInvalido.new(
+      'business_hours só vale na criação; na alteração, o horário vai em team_hours', campo: 'horario_equipe'
+    )
   end
 
   # `team_hours` que veio fora do formato (texto, um dia solto) o strong params descarta, e pareceria "não veio": a

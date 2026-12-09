@@ -72,7 +72,7 @@ const jeitoTexto = computed(() =>
       >
         <span class="flex flex-col min-w-0 gap-0.5">
           <span class="text-sm text-n-slate-11">
-            {{ t('AGENTS.CONTRATADOS.PAGINA.CORRETORA') }}
+            {{ t(`${NS}.CORRETORA`) }}
           </span>
           <span class="text-base font-medium truncate text-n-slate-12">
             {{ dados.nome_corretora }}
@@ -93,7 +93,7 @@ const jeitoTexto = computed(() =>
           data-alterar-corretora
           variante="contorno"
           class="shrink-0"
-          :aria-label="t('AGENTS.CONTRATADOS.PAGINA.ALTERAR_CORRETORA_ARIA')"
+          :aria-label="t(`${NS}.ALTERAR_CORRETORA_ARIA`)"
           @click="emit('alterar', 'corretora')"
         >
           {{ t('AGENTS.CONTRATADOS.PAGINA.ALTERAR') }}
@@ -105,7 +105,7 @@ const jeitoTexto = computed(() =>
       >
         <span class="flex flex-col min-w-0 gap-0.5">
           <span class="text-sm text-n-slate-11">
-            {{ t('AGENTS.CONTRATADOS.PAGINA.JEITO') }}
+            {{ t(`${NS}.JEITO`) }}
           </span>
           <span class="text-base font-medium text-n-slate-12">
             {{ jeito }}
@@ -117,7 +117,7 @@ const jeitoTexto = computed(() =>
           data-alterar-jeito
           variante="contorno"
           class="shrink-0"
-          :aria-label="t('AGENTS.CONTRATADOS.PAGINA.ALTERAR_JEITO_ARIA')"
+          :aria-label="t(`${NS}.ALTERAR_JEITO_ARIA`)"
           @click="emit('alterar', 'jeito')"
         >
           {{ t('AGENTS.CONTRATADOS.PAGINA.ALTERAR') }}

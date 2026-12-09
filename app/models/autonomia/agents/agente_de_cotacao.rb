@@ -41,11 +41,26 @@ module Autonomia::Agents::AgenteDeCotacao
   end
 
   # A Lia de antes de #380, sem escolhas guardadas, lê a coluna: não há o que levar.
+  # Lê o `config` do banco sob a trava da linha (o save já está numa transação): o objeto em memória pode ter sido lido
+  # antes de outra gaveta gravar (as escolhas, as perguntas), e regravá-lo inteiro apagaria o que ela gravou. Só a chave
+  # das escolhas muda; o resto vem do banco, ou do que este mesmo save muda no `config`.
   def levar_nome_da_lia_as_escolhas
-    escolhas = ::Autonomia::Insurance::QuoteAgent::Escolhas.da_lia(self)
-    return if escolhas.nil? || escolhas['nome_agente'] == name
+    chave = ::Autonomia::Insurance::QuoteAgent::Builder::ESCOLHAS_DA_CORRETORA
+    no_banco = self.class.where(id: id).lock.pick(:config).to_h
+    escolhas = no_banco[chave]
+    nome = name.to_s.strip
+    return if !escolhas.is_a?(Hash) || escolhas['nome_agente'] == nome
 
-    self.config = config.to_h.merge(::Autonomia::Insurance::QuoteAgent::Builder::ESCOLHAS_DA_CORRETORA =>
-                                      escolhas.merge('nome_agente' => name))
+    self.config = com_o_que_este_save_muda(no_banco).merge(chave => escolhas.merge('nome_agente' => nome))
+  end
+
+  # O `config` do banco com as chaves que este save muda (as que mudaram em memória desde a leitura).
+  def com_o_que_este_save_muda(no_banco)
+    return no_banco unless will_save_change_to_config?
+
+    lido = config_in_database.to_h
+    agora = config.to_h
+    mudadas = (lido.keys | agora.keys).reject { |chave| lido[chave] == agora[chave] }
+    no_banco.merge(agora.slice(*mudadas)).except(*(mudadas - agora.keys))
   end
 end

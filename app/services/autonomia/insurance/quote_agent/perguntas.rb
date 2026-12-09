@@ -8,7 +8,10 @@
 #   (`DadosDaCorretora` reescreve aquela chave inteira).
 # - Quem pergunta é a Lia (o agente principal), e não o especialista (decisão do Rodrigo): as ligadas entram no fim da
 #   instrução dela (`texto_da_instrucao`), e as respostas vão ao especialista no pedido, como todo dado da conversa.
-#   O manual do especialista continua sem perguntar nada além do mínimo por iniciativa própria.
+# - O especialista também recebe a lista (decisão do Rodrigo, 09/12, (b)): o manual dele manda cotar direto com os
+#   quatro dados do mínimo, e sem a lista a cotação sairia antes de a Lia perguntar. O anexo (`texto_do_especialista`)
+#   entra no fim do manual montado (`Builder.instrucao_mantida`), e ele devolve o que falta perguntar antes de cotar.
+#   Só ele sabe o veículo (pela placa): é ele quem pula a pergunta que não vale para moto ou caminhão.
 # - O texto que a corretora lê é da tela (i18n `AGENTS.COTACAO.PERGUNTAS`, pelo id). O `pergunte` é o que a Lia lê.
 module Autonomia::Insurance::QuoteAgent::Perguntas
   CHAVE = 'perguntas_da_cotacao'.freeze
@@ -33,10 +36,14 @@ module Autonomia::Insurance::QuoteAgent::Perguntas
       { id: 'blindado', bloco: 'carro', pergunte: 'se o carro é blindado' },
       { id: 'estado_civil', bloco: 'quem_dirige', pergunte: 'o estado civil de quem mais dirige o carro' },
       { id: 'habilitacao', bloco: 'quem_dirige', pergunte: 'desde quando quem mais dirige tem carteira de motorista' },
+      # O AGGER recusa o condutor jovem sem a idade e o sexo: os dois vão na mesma pergunta.
       { id: 'jovem_condutor', bloco: 'quem_dirige',
-        pergunte: 'se alguém com menos de 26 anos dirige o carro e, se dirige, a idade dessa pessoa' },
-      { id: 'pcd', bloco: 'quem_dirige', pergunte: 'se quem dirige é pessoa com deficiência' },
-      { id: 'sinistros', bloco: 'seguro_anterior', pergunte: 'se acionou o seguro anterior no último ano, e quantas vezes' }
+        pergunte: 'se alguém com menos de 26 anos dirige o carro e, se dirige, a idade e o sexo dessa pessoa' },
+      # PCD é do segurado no formulário (`insured.isPcd`), não de quem dirige.
+      { id: 'pcd', bloco: 'quem_dirige', pergunte: 'se o titular do seguro é pessoa com deficiência' },
+      # Só existe seguro anterior na renovação.
+      { id: 'sinistros', bloco: 'seguro_anterior',
+        pergunte: 'se for renovação, se acionou o seguro anterior no último ano, e quantas vezes (em seguro novo, não pergunte)' }
     ].freeze
   }.freeze
   RAMOS = CATALOGO.keys.freeze
@@ -57,12 +64,18 @@ module Autonomia::Insurance::QuoteAgent::Perguntas
     validos & ids.map(&:to_s)
   end
 
+  # -> `{ ramo => ids }` conferidos, sem gravar: quem grava as perguntas junto com outra coisa confere antes, para a
+  # recusa não deixar a outra gravada pela metade.
+  def self.conferir_todas!(por_ramo)
+    raise PerguntaInvalida.new('perguntas fora do formato', campo: 'perguntas') unless por_ramo.is_a?(Hash)
+
+    por_ramo.to_h { |ramo, ids| [ramo.to_s, conferir!(ramo.to_s, ids)] }
+  end
+
   # -> o agente, com os ids ligados de cada ramo que veio (`{ 'auto' => [ids] }`). O ramo que não veio fica como está.
   # Sob a trava do agente, como `DadosDaCorretora`: duas gavetas salvando juntas não apagam uma o que a outra gravou.
   def self.trocar!(agent, por_ramo)
-    raise PerguntaInvalida.new('perguntas fora do formato', campo: 'perguntas') unless por_ramo.is_a?(Hash)
-
-    novos = por_ramo.to_h { |ramo, ids| [ramo.to_s, conferir!(ramo.to_s, ids)] }
+    novos = conferir_todas!(por_ramo)
     agent.with_lock do
       config = agent.config.to_h
       agent.update!(config: config.merge(CHAVE => ligadas_guardadas(config).merge(novos)))
@@ -97,16 +110,28 @@ module Autonomia::Insurance::QuoteAgent::Perguntas
   # -> a seção que vai no fim da instrução da Lia, ou nil quando a corretora não ligou nada (o texto fica o de sempre).
   def self.texto_da_instrucao(agent)
     ramos = RAMOS.filter_map do |ramo|
-      ids = ligadas(agent, ramo)
-      next if ids.empty?
-
-      itens = ligaveis(ramo).select { |item| ids.include?(item[:id]) }
-      lista = itens.each_with_index.map { |item, indice| "#{indice + 1}. #{item[:pergunte].upcase_first}." }
-      "Quando for cotar #{NOME_DO_RAMO.fetch(ramo)}:\n#{lista.join("\n")}"
+      lista = lista_numerada(agent, ramo)
+      lista && "Quando for cotar #{NOME_DO_RAMO.fetch(ramo)}:\n#{lista}"
     end
     return nil if ramos.empty?
 
     [CABECALHO, *ramos, RODAPE].join("\n\n")
+  end
+
+  # -> o anexo que vai no fim do manual do especialista do ramo, ou nil sem pergunta ligada (o manual fica o de sempre).
+  def self.texto_do_especialista(agent, ramo)
+    return nil unless RAMOS.include?(ramo)
+
+    lista = lista_numerada(agent, ramo)
+    lista && [ANEXO_DO_ESPECIALISTA, lista].join("\n\n")
+  end
+
+  def self.lista_numerada(agent, ramo)
+    ids = ligadas(agent, ramo)
+    return nil if ids.empty?
+
+    itens = ligaveis(ramo).select { |item| ids.include?(item[:id]) }
+    itens.each_with_index.map { |item, indice| "#{indice + 1}. #{item[:pergunte].upcase_first}." }.join("\n")
   end
 
   CABECALHO = <<~TEXTO.strip.freeze
@@ -117,10 +142,20 @@ module Autonomia::Insurance::QuoteAgent::Perguntas
     não pergunta de novo (seção 4.2), e o que ela não souber ou não quiser responder fica de fora: a cotação sai sem.
     As respostas vão ao especialista no pedido, como todo dado da conversa.
   TEXTO
-  # O especialista de auto cota moto sem perguntar nada a mais (`especialista_auto.md` §3): a lista é de carro, e no
-  # veículo em que uma pergunta não faz sentido ela fica de fora.
+  # A Lia não sabe se é moto antes da placa: quem pula a pergunta que não vale para o veículo é o especialista (no anexo
+  # dele), e ela pergunta o que ele disser que falta.
   RODAPE = <<~TEXTO.strip.freeze
-    Pule a pergunta que não faz sentido para o veículo: em moto, só pergunte o que vale para moto. Fora dessas e do que o
-    especialista pedir, nada mais se pergunta por iniciativa sua.
+    Se o especialista disser que uma delas não vale para o veículo, não pergunte. Fora dessas e do que o especialista
+    pedir, nada mais se pergunta por iniciativa sua.
+  TEXTO
+  ANEXO_DO_ESPECIALISTA = <<~TEXTO.strip.freeze
+    ## O que a corretora desta conta pede para saber antes de cotar
+
+    A corretora pediu que a cotação saia também com as respostas abaixo. Isto soma ao mínimo da §3 e vale acima do
+    "nada além dos quatro": é ela quem pede, não você. Mesmo que os quatro do mínimo já tenham vindo, antes de chamar
+    `cotar_seguro` procure cada uma no pedido e na conversa. Se alguma ainda não foi perguntada, não cote neste turno:
+    ponha todas as que faltam no que falta perguntar (§B), numa vez só. A que a pessoa já disse que não sabe ou não quer
+    responder conta como respondida: cote sem ela. Pule a que não vale para o veículo que a placa mostrou (em moto, só o
+    que vale para moto; em caminhão, só o que vale para caminhão), e a de renovação quando o seguro é novo.
   TEXTO
 end

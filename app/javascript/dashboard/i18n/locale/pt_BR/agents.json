@@ -4527,7 +4527,11 @@
         "SEM_SOBRE": "Sem apresentação ainda. {nome} diz só o nome da corretora.",
         "HORARIO_AJUDA": "Fora desse horário, {nome} continua atendendo. Quando o cliente quer falar com a equipe, {nome} avisa quando ela volta.",
         "HORARIO_DE_ANTES": "Hoje está escrito: “{horario}”. Marque abaixo os dias e as horas da sua equipe e salve.",
-        "SEM_PERMISSAO": "Para mudar, peça a quem administra a conta."
+        "SEM_PERMISSAO": "Para mudar, peça a quem administra a conta.",
+        "CORRETORA": "Corretora",
+        "ALTERAR_CORRETORA_ARIA": "Alterar a corretora",
+        "JEITO": "Jeito de atender",
+        "ALTERAR_JEITO_ARIA": "Alterar o jeito de atender"
       },
       "PERGUNTAS": {
         "TITULO": "O que {nome} pergunta",
@@ -4558,9 +4562,9 @@
           "blindado": "O carro é blindado?",
           "estado_civil": "Qual o estado civil de quem mais dirige?",
           "habilitacao": "Desde quando quem mais dirige tem carteira?",
-          "jovem_condutor": "Alguém com menos de 26 anos dirige o carro? Com que idade?",
-          "pcd": "Quem dirige é pessoa com deficiência?",
-          "sinistros": "Acionou o seguro anterior no último ano? Quantas vezes?"
+          "jovem_condutor": "Alguém com menos de 26 anos dirige o carro? Qual a idade e o sexo?",
+          "pcd": "O titular do seguro é pessoa com deficiência?",
+          "sinistros": "Só na renovação: acionou o seguro anterior no último ano? Quantas vezes?"
         },
         "ERRO": "Essa lista mudou enquanto a tela estava aberta. Já mostramos a lista nova: confira e ligue o que quiser.",
         "RESUMO": "O básico e mais {n} pergunta | O básico e mais {n} perguntas",

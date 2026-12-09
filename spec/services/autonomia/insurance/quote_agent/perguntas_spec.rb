@@ -30,6 +30,43 @@ RSpec.describe Autonomia::Insurance::QuoteAgent::Perguntas do
                                  '2. Quantos quilômetros o carro roda por mês, mais ou menos.')
   end
 
+  # Decisão do Rodrigo (b): o especialista recebe a lista ligada. O manual dele manda cotar direto com os quatro do
+  # mínimo; quando os quatro vêm na primeira mensagem, sem a lista a cotação sairia antes de a Lia perguntar.
+  describe 'no turno do especialista de auto' do
+    let(:especialista) { Autonomia::Agents::Specialist.find_by!(agent: lia, slug: 'cotacao_auto') }
+    let(:manual) { Autonomia::Insurance::QuoteAgent::Builder.instrucao_do_especialista('especialista_auto.md') }
+
+    it 'sem pergunta ligada, recebe o manual de sempre' do
+      expect(especialista.instrucao_do_sistema).to eq(manual)
+    end
+
+    it 'com perguntas ligadas, não cota com os quatro do mínimo antes de elas serem perguntadas' do
+      described_class.trocar!(lia, { 'auto' => %w[uso jovem_condutor] })
+
+      texto = especialista.reload.instrucao_do_sistema
+      expect(texto).to start_with(manual)
+      anexo = texto.delete_prefix(manual)
+      expect(anexo).to include('Mesmo que os quatro do mínimo já tenham vindo, antes de chamar',
+                               'Se alguma ainda não foi perguntada, não cote neste turno',
+                               'no que falta perguntar (§B)', 'em moto, só o que vale para moto')
+      expect(anexo).to include("1. Para que o carro é usado: particular, trabalho, aplicativo ou táxi.\n" \
+                               '2. Se alguém com menos de 26 anos dirige o carro e, se dirige, a idade e o sexo dessa pessoa.')
+    end
+
+    it 'a Lia não filtra moto: quem sabe o veículo é o especialista' do
+      described_class.trocar!(lia, { 'auto' => %w[uso] })
+
+      expect(lia.reload.instrucao_do_sistema).not_to include('em moto')
+      expect(lia.instrucao_do_sistema).to include('Se o especialista disser que uma delas não vale para o veículo')
+    end
+  end
+
+  it 'confere tudo antes de gravar qualquer coisa' do
+    expect { described_class.conferir_todas!({ 'auto' => %w[uso placa] }) }.to raise_error(described_class::PerguntaInvalida)
+    expect(described_class.conferir_todas!({ 'auto' => %w[km_por_mes uso] })).to eq('auto' => %w[uso km_por_mes])
+    expect(lia.reload.config).not_to have_key(described_class::CHAVE)
+  end
+
   it 'desliga tudo com a lista vazia, e a instrução volta a ser a de sempre' do
     described_class.trocar!(lia, { 'auto' => %w[uso] })
     described_class.trocar!(lia, { 'auto' => [] })

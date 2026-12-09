@@ -100,9 +100,14 @@ class Autonomia::Insurance::QuoteAgent::Builder
   # continua lendo a dele. O arquivo é lido cru: `builder_instrucao_do_especialista_spec` garante que ele
   # não tem variável para substituir.
   # -> texto do bloco comum e do manual do ramo, ou nil quando não é um especialista mantido.
+  # #3504 PR 4: com perguntas ligadas pela corretora no ramo, o anexo delas entra no fim (`Perguntas.texto_do_especialista`),
+  # para a cotação não sair antes de a Lia perguntar. Sem nenhuma ligada, o texto é o manual de sempre.
   def self.instrucao_mantida(specialist)
     dados = mantido(specialist)
-    dados && instrucao_do_especialista(dados[:arquivo])
+    return nil unless dados
+
+    anexo = ::Autonomia::Insurance::QuoteAgent::Perguntas.texto_do_especialista(specialist.agent, dados[:ramo])
+    [instrucao_do_especialista(dados[:arquivo]), anexo].compact.join("\n\n")
   end
 
   # O MANUAL DO ESPECIALISTA SÃO DOIS ARQUIVOS (#525): o bloco comum primeiro, o manual do ramo

@@ -240,6 +240,28 @@ RSpec.describe 'Autonomia Insurance Quote Agent API', type: :request do
       expect(response.parsed_body).to include('code' => 'perguntas', 'campo' => 'perguntas')
     end
 
+    it 'desliga todas com a lista vazia' do
+      post base, params: dados, headers: admin.create_new_auth_token, as: :json
+      patch base, params: { quote_agent: { questions: { auto: %w[uso] } } }, headers: admin.create_new_auth_token, as: :json
+      patch base, params: { quote_agent: { questions: { auto: [] } } }, headers: admin.create_new_auth_token, as: :json
+
+      expect(response).to have_http_status(:ok)
+      perguntas = response.parsed_body.dig('payload', 'cotacao', 'perguntas', 'auto')
+      expect(perguntas.reject { |item| item['fixa'] }.pluck('tirada')).to all(be(true))
+      expect(Autonomia::Agents::Agent.last.config.dig('perguntas_da_cotacao', 'auto')).to eq([])
+    end
+
+    # A recusa das perguntas não pode deixar os dados da corretora gravados pela metade.
+    it 'com dados e perguntas juntos, a pergunta recusada não deixa os dados gravados' do
+      post base, params: dados, headers: admin.create_new_auth_token, as: :json
+      patch base, params: { quote_agent: { broker_name: 'Outra', questions: { auto: %w[cor_do_carro] } } },
+                  headers: admin.create_new_auth_token, as: :json
+
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(response.parsed_body).to include('campo' => 'perguntas')
+      expect(Autonomia::Agents::Agent.last.config.dig('agente_de_cotacao', 'nome_corretora')).to eq('Corretora Exemplo')
+    end
+
     it 'recusa os dias fora do formato, em vez de responder 200 sem mudar nada' do
       post base, params: dados, headers: admin.create_new_auth_token, as: :json
       patch base, params: { quote_agent: { team_hours: 'seg a sex' } }, headers: admin.create_new_auth_token, as: :json
@@ -262,6 +284,30 @@ RSpec.describe 'Autonomia Insurance Quote Agent API', type: :request do
       patch base, params: { quote_agent: { broker_name: 'Outra' } }, headers: atendente.create_new_auth_token, as: :json
 
       expect(response).to have_http_status(:unauthorized).or have_http_status(:forbidden)
+    end
+
+    it 'recusa a função que só vê a Cotação (insurance_view), sem gravar' do
+      post base, params: dados, headers: admin.create_new_auth_token, as: :json
+      papel = create(:custom_role, account: account, permissions: ['insurance_view'])
+      atendente.account_users.find_by(account: account).update!(custom_role: papel)
+
+      get base, headers: atendente.create_new_auth_token, as: :json
+      expect(response).to have_http_status(:ok)
+
+      patch base, params: { quote_agent: { broker_name: 'Outra' } }, headers: atendente.create_new_auth_token, as: :json
+      expect(response).to have_http_status(:unauthorized).or have_http_status(:forbidden)
+      expect(Autonomia::Agents::Agent.last.config.dig('agente_de_cotacao', 'nome_corretora')).to eq('Corretora Exemplo')
+    end
+
+    # O horário em texto só vale na criação: na alteração, aceitar e ignorar responderia 200 sem mudar nada.
+    it 'recusa o horário em texto apontando o campo do horário, sem gravar' do
+      post base, params: dados, headers: admin.create_new_auth_token, as: :json
+      patch base, params: { quote_agent: { broker_name: 'Outra', business_hours: 'das 8h às 20h' } },
+                  headers: admin.create_new_auth_token, as: :json
+
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(response.parsed_body).to include('error' => 'horario_invalido', 'campo' => 'horario_equipe')
+      expect(Autonomia::Agents::Agent.last.config.dig('agente_de_cotacao', 'nome_corretora')).to eq('Corretora Exemplo')
     end
   end
 end

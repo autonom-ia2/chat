@@ -4527,7 +4527,11 @@
         "SEM_SOBRE": "No introduction yet. {nome} only says the brokerage name.",
         "HORARIO_AJUDA": "Outside these hours, {nome} keeps answering. When the customer wants to talk to your team, {nome} says when the team is back.",
         "HORARIO_DE_ANTES": "Today it says: “{horario}”. Mark your team’s days and hours below and save.",
-        "SEM_PERMISSAO": "To change it, ask whoever manages the account."
+        "SEM_PERMISSAO": "To change it, ask whoever manages the account.",
+        "CORRETORA": "Brokerage",
+        "ALTERAR_CORRETORA_ARIA": "Change the brokerage",
+        "JEITO": "Way of serving",
+        "ALTERAR_JEITO_ARIA": "Change the way of serving"
       },
       "PERGUNTAS": {
         "TITULO": "What {nome} asks",
@@ -4558,9 +4562,9 @@
           "blindado": "Is the car armored?",
           "estado_civil": "What is the marital status of the main driver?",
           "habilitacao": "Since when has the main driver had a license?",
-          "jovem_condutor": "Does anyone under 26 drive the car? How old?",
-          "pcd": "Is the driver a person with a disability?",
-          "sinistros": "Did you claim on the previous insurance in the last year? How many times?"
+          "jovem_condutor": "Does anyone under 26 drive the car? How old, and male or female?",
+          "pcd": "Is the policyholder a person with a disability?",
+          "sinistros": "Renewal only: did you claim on the previous insurance in the last year? How many times?"
         },
         "ERRO": "This list changed while the screen was open. The new list is already here: check it and turn on what you want.",
         "RESUMO": "The basics plus {n} question | The basics plus {n} questions",
