@@ -66,13 +66,12 @@ class Autonomia::Agents::Voz::Ferramentas
     Autonomia::Agents::AgentInbox.kept.find_by(agent: @agent, inbox_id: @conversation.inbox_id)
   end
 
-  # O agente só informa; quem decide quem recebe é a IA de Atribuição (#2154), como no texto. A passagem ao vivo para
-  # um colega (com a ligação em espera) vem com a etapa 6 (#3512).
+  # Como no texto: com `agente_so_informa`, quem decide quem recebe é a IA de Atribuição (#2154); sem ela, a conversa
+  # passa para a equipe (Voz::AvisoAEquipe). A passagem ao vivo para um colega (com a ligação em espera) vem com a
+  # etapa 6 (#3512).
   def chamar_alguem(argumentos)
     motivo = ler(argumentos)['motivo'].to_s.squish.truncate(200)
-    Autonomia::Agents::AgenteSoInforma.fala_comecou!(agent: @agent, conversation: @conversation, reason: 'human_requested',
-                                                     message: nil)
-    Autonomia::Agents::AgenteSoInforma.fala_terminou!(@conversation)
+    Autonomia::Agents::Voz::AvisoAEquipe.avisar!(agent: @agent, conversation: @conversation, reason: 'human_requested')
     Rails.logger.info("[voz] chamou a equipe conv=#{@conversation.id} motivo_chars=#{motivo.length}")
     { ok: true, aviso: 'A equipe foi avisada. Diga que alguém vai retornar, sem prometer quem nem quando.' }.to_json
   end
