@@ -64,7 +64,6 @@ const anexo = computed(() => ({
   id: props.call.id,
   dataUrl: props.call.recordingUrl,
   fileType: 'audio',
-  extension: 'ogg',
   meta: { isVoiceMessage: false },
 }));
 const linkParaBaixar = computed(() =>
