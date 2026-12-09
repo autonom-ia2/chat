@@ -81,7 +81,7 @@ RSpec.describe Autonomia::Agents::Contratados::Base do
     fonte = described_class.fontes(agente).sole
     expect(fonte).to have_attributes(source_type: 'md', kind: 'knowledge', reference: 'Base oficial Universal',
                                      status: 'ready', review_status: 'accepted')
-    expect(fonte.metadata).to include('contratado_base' => true)
+    expect(fonte.metadata).to include('contratado_base' => true, 'chunk_count' => 3)
     expect(entradas.ready.where(source_id: fonte.id).order(:chunk_index).pluck(:content))
       .to eq(["### Cláusula 1\n\nTexto um.", "### Cláusula 2\n\nTexto dois.", "### Cláusula 3\nTexto três."])
     expect(agente.reload.config[Autonomia::Agents::Contratados::BASE_VERSAO]).to eq(described_class.versao_de(pasta))
