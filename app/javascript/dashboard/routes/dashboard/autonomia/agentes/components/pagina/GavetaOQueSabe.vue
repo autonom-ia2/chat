@@ -538,6 +538,7 @@ const tudoCerto = computed(
         :reler-parado="escreve && paradoAlemDoTeto(fonte)"
         :pode-gerenciar="escreve"
         :pode-contar="podeContar"
+        :mantido="somenteLeitura"
         pode-corrigir-endereco
         @ler-de-novo="lerDeNovo"
         @tirar="pedirTirar"

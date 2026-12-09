@@ -1701,6 +1701,7 @@
             "TENTANDO": "It did not work this time. Trying again…",
             "AVISO": "It says little about {itens}. If {nome} needs to know, tell me in the conversation.",
             "AVISO_SEM_CONVERSA": "It says little about {itens}. If {nome} needs to know, send a file about it.",
+            "AVISO_MANTIDO": "It says little about {itens}. This material is official, and we take care of it.",
             "O_AGENTE": "the agent",
             "ACAO": {
               "CONTAR": "Tell me in the conversation",

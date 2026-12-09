@@ -1701,6 +1701,7 @@
             "TENTANDO": "Não deu desta vez. Tentando de novo…",
             "AVISO": "Fala pouco de {itens}. Se {nome} precisar saber, conte na conversa.",
             "AVISO_SEM_CONVERSA": "Fala pouco de {itens}. Se {nome} precisar saber, mande um arquivo com isso.",
+            "AVISO_MANTIDO": "Fala pouco de {itens}. Este material é oficial, e nós cuidamos dele.",
             "O_AGENTE": "o agente",
             "ACAO": {
               "CONTAR": "Contar na conversa",
