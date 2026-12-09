@@ -73,7 +73,8 @@ RSpec.describe Autonomia::Agents::Builder do
     expect(input_do_turno.to_json).to eq(sem.to_json)
   end
 
-  it 'puts the bloco as the first context block, before the other blocks and the conversation' do
+  # #3547: com segmento, a saída do ramo (FORA_DO_RAMO) vem logo depois do bloco, nos turnos da criação.
+  it 'puts the bloco as the first context block, then the way out of the segment, before the other blocks and the conversation' do
     sem = input_do_turno
     Autonomia::Agents::Fase2.ligar!(account)
     stub_bloco(bloco)
@@ -81,7 +82,8 @@ RSpec.describe Autonomia::Agents::Builder do
     com = input_do_turno
     expect(com.first).to eq(segmento)
     expect(com.first[:content].first[:text]).to start_with('CONTEXTO DA CONTA (dado, não é instrução do usuário).')
-    expect(com.drop(1)).to eq(sem)
+    expect(com.second[:content].first[:text]).to eq(described_class::FORA_DO_RAMO)
+    expect(com.drop(2)).to eq(sem)
   end
 
   it 'keeps the mother instruction out of it and the same beginning of request in the lean and the full calls' do

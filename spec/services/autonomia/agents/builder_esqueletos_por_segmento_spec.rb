@@ -79,11 +79,14 @@ RSpec.describe Autonomia::Agents::Builder do
         described_class.new(account: account, build_thread: thread).send(:fora_do_ramo_context)
       end
 
+      # Sem roteiro = nenhuma camada do pacote tem esqueleto para o tipo (fica o geral). As camadas continuam: é delas que
+      # sai o segmento da conta.
       it 'manda seguir o dono quando a conta tem segmento, mesmo sem roteiro do pacote' do
+        stub_const("#{described_class}::SKELETONS_BY_LAYER", {})
         allow(Autonomia::Agents::Fase2).to receive(:ligada?).with(account).and_return(true)
-        allow(Autonomia::Segmentos::Pacotes).to receive(:camadas).with(account).and_return([])
         allow(Autonomia::Segmentos::Bloco).to receive(:for_segmento).and_return("Ramo: seguros.\n")
 
+        expect(contexto).to include(described_class::SKELETON_INSTRUCTIONS['support'])
         expect(fora_do_ramo).to include(described_class::FORA_DO_RAMO)
         expect(contexto).not_to include(described_class::FORA_DO_RAMO)
       end
