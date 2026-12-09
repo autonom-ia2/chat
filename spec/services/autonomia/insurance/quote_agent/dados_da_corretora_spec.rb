@@ -136,6 +136,18 @@ RSpec.describe Autonomia::Insurance::QuoteAgent::DadosDaCorretora do
       expect(config.dig(chave, 'nome_agente')).to eq('Bia')
     end
 
+    it 'troca o nome e as outras escolhas no mesmo pedido, sem voltar as outras às de antes' do
+      lia = criar_lia
+
+      described_class.new(agent: lia, nome_agente: 'Bia', nome_corretora: 'Vale Seguros', sobre_corretora: 'Desde 1998.',
+                          comportamento: 'objetivo').call
+
+      escolhas = lia.reload.config[chave]
+      expect(lia.name).to eq('Bia')
+      expect(escolhas).to include('nome_agente' => 'Bia', 'nome_corretora' => 'Vale Seguros',
+                                  'sobre_corretora' => 'Desde 1998.', 'comportamento' => 'objetivo')
+    end
+
     it 'recusa nome com marcador da instrução' do
       lia = criar_lia
 
