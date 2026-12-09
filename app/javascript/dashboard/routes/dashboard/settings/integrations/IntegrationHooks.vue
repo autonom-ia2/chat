@@ -9,9 +9,11 @@ import OpenAiKeyGuide from './OpenAiKeyGuide.vue';
 import MultipleIntegrationHooks from './MultipleIntegrationHooks.vue';
 import SettingsLayout from '../SettingsLayout.vue';
 import BaseSettingsHeader from '../components/BaseSettingsHeader.vue';
+import NextButton from 'dashboard/components-next/button/Button.vue';
 import {
   CRM_AI_INTEGRATION_ID,
   isCrmAiKeyPending,
+  isHookActive,
 } from 'dashboard/helper/crmAiKey';
 
 export default {
@@ -22,6 +24,7 @@ export default {
     OpenAiKeyGuide,
     SettingsLayout,
     BaseSettingsHeader,
+    NextButton,
   },
   props: {
     integrationId: {
@@ -53,6 +56,9 @@ export default {
       showDeleteConfirmationPopup: false,
       selectedHook: {},
       alertMessage: '',
+      // #3530: a página só volta sozinha depois de ver a conta sem a chave dela e, em seguida, com ela.
+      viuSemChaveDaConta: false,
+      carregou: false,
     };
   },
   computed: {
@@ -72,6 +78,29 @@ export default {
         this.showIntegrationHooks &&
         isCrmAiKeyPending(this.integration)
       );
+    },
+    // #3530: a chave da própria conta (o hook), não a da instalação: é a que a agente de voz usa. null enquanto carrega.
+    chaveDaConta() {
+      if (
+        this.integrationId !== CRM_AI_INTEGRATION_ID ||
+        !this.showIntegrationHooks
+      )
+        return null;
+      return (this.integration.hooks || []).some(isHookActive);
+    },
+    // A leitura das integrações falhou (a store engole o erro): a tela diz e oferece tentar de novo, em vez de ficar vazia.
+    naoCarregou() {
+      return (
+        this.carregou &&
+        !this.uiFlags.isFetching &&
+        isEmptyObject(this.integration)
+      );
+    },
+    caminhoDeVolta() {
+      const { voltar } = this.$route.query;
+      return typeof voltar === 'string' && voltar.startsWith('/app/accounts/')
+        ? voltar
+        : '';
     },
     deleteTitle() {
       return this.isHookTypeInbox
@@ -95,16 +124,26 @@ export default {
   watch: {
     // #3530 — quem veio de outra tela para pôr a chave (ex.: a linha "Ligações" do agente, com `?voltar=`) volta
     // sozinho para ela assim que a chave entra. Só caminho do próprio painel.
-    showOpenAiKeyGuide(pendente, estavaPendente) {
-      const { voltar } = this.$route.query;
-      if (!estavaPendente || pendente || typeof voltar !== 'string') return;
-      if (voltar.startsWith('/app/accounts/')) this.$router.push(voltar);
+    // Olha a chave da conta, não o passo a passo: a recarga da lista esconde o passo a passo por um instante, e a chave
+    // da instalação deixa a integração "ligada" sem a chave que a voz usa.
+    chaveDaConta(tem) {
+      if (tem === false) this.viuSemChaveDaConta = true;
+      if (tem === true && this.viuSemChaveDaConta && this.caminhoDeVolta)
+        this.$router.push(this.caminhoDeVolta);
     },
   },
   mounted() {
-    this.$store.dispatch('integrations/get');
+    this.carregar();
   },
   methods: {
+    async carregar() {
+      await this.$store.dispatch('integrations/get');
+      this.carregou = true;
+    },
+    voltar() {
+      if (this.caminhoDeVolta) this.$router.push(this.caminhoDeVolta);
+      else this.$router.push({ name: 'settings_applications' });
+    },
     openAddHookModal() {
       this.showAddHookModal = true;
     },
@@ -151,7 +190,30 @@ export default {
       />
     </template>
     <template #body>
-      <div v-if="showIntegrationHooks" class="w-full">
+      <div
+        v-if="naoCarregou"
+        class="flex flex-col items-start gap-3 w-full p-4 rounded-xl border border-n-ruby-6 bg-n-ruby-2"
+        role="alert"
+        data-integracao-nao-carregou
+      >
+        <p class="m-0 text-sm text-n-slate-12">
+          {{ $t('INTEGRATION_APPS.NAO_CARREGOU.TEXTO') }}
+        </p>
+        <div class="flex flex-wrap gap-2">
+          <NextButton
+            :label="$t('INTEGRATION_APPS.NAO_CARREGOU.TENTAR_DE_NOVO')"
+            icon="i-lucide-refresh-cw"
+            @click="carregar"
+          />
+          <NextButton
+            :label="$t('INTEGRATION_APPS.NAO_CARREGOU.VOLTAR')"
+            slate
+            faded
+            @click="voltar"
+          />
+        </div>
+      </div>
+      <div v-else-if="showIntegrationHooks" class="w-full">
         <div v-if="isIntegrationMultiple">
           <MultipleIntegrationHooks
             :integration-id="integrationId"
