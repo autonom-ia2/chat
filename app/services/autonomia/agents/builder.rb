@@ -1142,6 +1142,7 @@ module Autonomia
 
       # #3532 — com material ainda sendo lido, o portão diz isso; "revisar" antes do veredito soava como problema.
       def pergunta_do_portao
+        agent = @thread.agent
         knowledge = agent ? agent.sources.da_agente.knowledge_sources.to_a : []
         if leitura_em_andamento?(knowledge, materiais_a_caminho(knowledge))
           'Ainda estou lendo seus materiais. Quando aparecer "Pronto" neles, me mande qualquer mensagem que eu sigo.'
@@ -1611,7 +1612,7 @@ module Autonomia
                  .filter_map { |item| Autonomia::Agents::Material::Motivo::FALTOU_PARA_O_CONSTRUTOR[item] }
         return 'pronto' if faltou.empty? || source.review_label != 'fraca'
 
-        "pronto, mas fala pouco de #{faltou.to_sentence(words_connector: ', ', last_word_connector: ' e ')}; " \
+        "pronto, mas fala pouco de #{faltou.to_sentence(words_connector: ', ', two_words_connector: ' e ', last_word_connector: ' e ')}; " \
           'se o agente precisar saber, peça que o usuário conte na conversa'
       end
 
