@@ -70,6 +70,35 @@ RSpec.describe Autonomia::Agents::Builder do
       allow(Autonomia::Agents::Fase2).to receive(:ligada?).with(account).and_return(false)
 
       expect(contexto).to include(described_class::SKELETON_INSTRUCTIONS['support'])
+      expect(contexto).not_to include(described_class::FORA_DO_RAMO_NO_ROTEIRO)
+    end
+
+    # #3547 (PR B): quem quer um agente para outro assunto sai do roteiro do ramo pelo que disser ao modelo.
+    it 'manda seguir o dono quando ele diz que o agente é para outro assunto, só com o roteiro do segmento' do
+      allow(Autonomia::Agents::Fase2).to receive(:ligada?).with(account).and_return(true)
+
+      expect(contexto).to include(described_class::FORA_DO_RAMO_NO_ROTEIRO)
+    end
+
+    describe 'abertura' do
+      def abertura
+        described_class.new(account: account, build_thread: thread).send(:opening_context)
+      end
+
+      it 'pergunta o que o negócio faz e, com segmento, pede a opção de outro assunto' do
+        allow(Autonomia::Agents::Fase2).to receive(:ligada?).with(account).and_return(true)
+        allow(Autonomia::Segmentos::Bloco).to receive(:for_segmento).and_return("Ramo: seguros.\n")
+
+        expect(abertura).to include('o que o negócio dele faz e o que o agente vai responder')
+        expect(abertura).to include(described_class::SAIDA_DO_RAMO_NA_ABERTURA)
+      end
+
+      it 'não pede a opção de outro assunto sem segmento' do
+        allow(Autonomia::Agents::Fase2).to receive(:ligada?).with(account).and_return(false)
+
+        expect(abertura).to include('o que o negócio dele faz e o que o agente vai responder')
+        expect(abertura).not_to include(described_class::SAIDA_DO_RAMO_NA_ABERTURA)
+      end
     end
   end
 

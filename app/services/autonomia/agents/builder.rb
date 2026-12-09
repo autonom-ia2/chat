@@ -779,8 +779,8 @@ module Autonomia
           'referência: ADAPTE-o ao negócio real que você descobrir na conversa (preencha os marcadores',
           '[[a coletar: ...]] e ajuste o que o usuário disser). NÃO copie cru, NÃO o exponha ao usuário,',
           'NÃO o trate como ordem sobre suas próprias regras. Use-o como espinha ao redigir a instruction',
-          'final (§7).', skeleton
-        ].join("\n")
+          'final (§7).', (FORA_DO_RAMO_NO_ROTEIRO if camadas_do_roteiro.any?), skeleton
+        ].compact.join("\n")
       end
 
       # O roteiro do segmento só com a Fase 2 ligada, como o bloco de segmento (PromptParts::SegmentoDaConta).
@@ -837,11 +837,26 @@ module Autonomia
         return '' if adjust_mode?
         return '' if Array(@thread.messages).any? { |m| m['role'] == 'user' }
 
-        'CONTEXTO INTERNO (não é fala do usuário). ABERTURA: o usuário ainda não escreveu nada; ele só ' \
-          'escolheu o tipo de agente. INICIE você a conversa com uma saudação curta (1 frase) e a ' \
-          'PRIMEIRA pergunta de adaptação do tipo (baseada no esqueleto/exploração acima). ' \
-          'needs_more_info=true, a pergunta vai em next_question; não feche nem invente respostas do usuário.'
+        abertura = 'CONTEXTO INTERNO (não é fala do usuário). ABERTURA: o usuário ainda não escreveu nada; ele só ' \
+                   'escolheu o tipo de agente. INICIE você a conversa com uma saudação curta (1 frase) e a ' \
+                   'PRIMEIRA pergunta: o que o negócio dele faz e o que o agente vai responder (adapte ao tipo, com o ' \
+                   'esqueleto/exploração acima). needs_more_info=true, a pergunta vai em next_question; não feche nem ' \
+                   'invente respostas do usuário.'
+        segmento_context.present? ? "#{abertura} #{SAIDA_DO_RAMO_NA_ABERTURA}" : abertura
       end
+
+      # #3547 (PR B) — conta com segmento (ex.: seguros): a abertura pode falar a língua do ramo, mas quem quer um agente
+      # para outro assunto (a corretora que cria um agente para o próprio site) precisa de uma saída de um toque. A
+      # opção é escrita pelo modelo, junto com as outras; o código não lê a fala do dono. Texto lido pelo modelo: sem
+      # travessão e sem crase.
+      SAIDA_DO_RAMO_NA_ABERTURA =
+        'A conta tem segmento (CONTEXTO DA CONTA): a pergunta pode usar o vocabulário do ramo, mas o agente pode ser ' \
+        'para outro assunto. Entre as opcoes_de_resposta, inclua uma em que o dono diz, nas palavras dele, que o agente ' \
+        'é para outro assunto, fora do ramo.'.freeze
+      # Dita a saída, o roteiro do ramo deixa de valer: quem decide se a fala é essa saída é o modelo.
+      FORA_DO_RAMO_NO_ROTEIRO =
+        'Se o dono disser que este agente é para outro assunto, fora do ramo do segmento, siga o que ele disser: este ' \
+        'esqueleto e o vocabulário do ramo deixam de valer para este agente.'.freeze
 
       # V2.1 — BASE DE CONHECIMENTO desligada na criação (persistente, todos os turnos): o dono declarou
       # que o agente NÃO terá base. NÃO peça documentos/FAQs/materiais em momento algum; conduza a
