@@ -147,6 +147,61 @@ describe Waha::Ligacoes::Gravacao do
     expect(gravacao).to include('estado' => 'pronta')
   end
 
+  # #3565: o arquivo sobe antes do anexo existir, e nada se confirma ao motor sem ele no armazenamento.
+  def no_armazenamento?(anexo)
+    anexo.file.blob.service.exist?(anexo.file.blob.key)
+  end
+
+  it 'o callback do anexo que levanta erro não perde o arquivo; a repetição confirma sem criar outro áudio' do
+    allow_any_instance_of(Attachment).to receive(:broadcast_message_update_for_audio).and_raise('callback quebrado') # rubocop:disable RSpec/AnyInstance
+
+    expect { processar }.to raise_error(RuntimeError, 'callback quebrado')
+    expect(no_armazenamento?(linha.reload.attachments.sole)).to be(true)
+    expect(motor).not_to have_received(:confirmar_gravacao)
+
+    allow_any_instance_of(Attachment).to receive(:broadcast_message_update_for_audio).and_call_original # rubocop:disable RSpec/AnyInstance
+    processar
+
+    expect(linha.reload.attachments.count).to eq(1)
+    expect(gravacao).to include('estado' => 'pronta', 'sha256' => sha)
+    expect(motor).to have_received(:confirmar_gravacao).with('C1', sha).once
+  end
+
+  it 'a gravação marcada pronta cujo arquivo nunca chegou ao armazenamento: baixa de novo e sobe antes de confirmar' do
+    sem_arquivo = ActiveStorage::Blob.create_before_direct_upload!(
+      filename: 'ligacao.ogg', byte_size: audio.bytesize, checksum: Digest::MD5.base64digest(audio), content_type: 'audio/ogg'
+    )
+    linha.attachments.create!(account_id: account.id, file_type: :audio, file: sem_arquivo, meta: { 'gravacao_da_ligacao' => true })
+    call.merge_meta!('gravacao' => { 'estado' => 'pronta', 'sha256' => sha })
+    allow(motor).to receive(:confirmar_gravacao) { expect(no_armazenamento?(linha.reload.attachments.sole)).to be(true) }
+
+    processar
+
+    expect(motor).to have_received(:gravacao).once
+    expect(motor).to have_received(:confirmar_gravacao).with('C1', sha).once
+    expect(linha.reload.attachments.sole.file.blob.checksum).to eq(Digest::MD5.base64digest(audio))
+  end
+
+  it 'o arquivo que sumiu do armazenamento depois de guardado: o lembrete do motor sobe de novo' do
+    processar
+    blob = linha.reload.attachments.sole.file.blob
+    blob.service.delete(blob.key)
+
+    processar
+
+    expect(motor).to have_received(:gravacao).twice
+    expect(no_armazenamento?(linha.reload.attachments.sole)).to be(true)
+    expect(gravacao).to include('estado' => 'pronta')
+  end
+
+  it 'marca quando guardou (o resumo que nunca começou não fica prometido para sempre)' do
+    freeze_time do
+      processar
+
+      expect(gravacao).to include('guardada_em' => Time.current.to_i)
+    end
+  end
+
   describe '.marcar!' do
     it 'o aviso atrasado do fim não apaga a gravação guardada nem a volta para "a caminho"' do
       antiga = Call.find(call.id)
