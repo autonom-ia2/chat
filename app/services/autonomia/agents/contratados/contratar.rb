@@ -6,8 +6,8 @@
 # corretora).
 class Autonomia::Agents::Contratados::Contratar
   # A recusa leva o motivo (`indisponivel`, `sem_chave_de_ia`, `nome_agente`, `nome_corretora`, `sobre_corretora`,
-  # `horario_equipe`, `comportamento` ou `marcador`) e o campo da tela que a causou (R14), para a tela destacar o campo.
-  # `campo` é nil no `indisponivel` e no `sem_chave_de_ia` (nenhum campo resolve).
+  # `horario_equipe`, `comportamento`, `perguntas` ou `marcador`) e o campo da tela que a causou (R14), para a tela
+  # destacar o campo. `campo` é nil no `indisponivel` e no `sem_chave_de_ia` (nenhum campo resolve).
   class Recusado < StandardError
     attr_reader :motivo, :campo
 
@@ -31,6 +31,8 @@ class Autonomia::Agents::Contratados::Contratar
   COMPORTAMENTO = 'comportamento'.freeze
   COMPORTAMENTOS = Autonomia::Insurance::QuoteAgent::Builder::COMPORTAMENTOS
   COMPORTAMENTO_PADRAO = Autonomia::Insurance::QuoteAgent::Builder::COMPORTAMENTO_PADRAO
+  # #3505: as perguntas que a corretora ligou, além do mínimo do modelo (`Contratados::Perguntas`).
+  PERGUNTAS = Autonomia::Agents::Contratados::Perguntas::CHAVE
 
   USAR_QUANDO = {
     'cep' => 'na proposta, para achar o endereço do titular pelo CEP',
@@ -41,7 +43,9 @@ class Autonomia::Agents::Contratados::Contratar
   # Recusa o primeiro campo fora do tamanho ou com um marcador da instrução dentro (um nome com `$nomeAgente` mudaria o
   # texto que o modelo lê). #3505: o horário da equipe (`HorarioDaEquipe.conferir`) e o jeito de atender (um dos
   # `COMPORTAMENTOS`) entram quando vêm; nil = não veio (quem chama sem eles não grava nem apaga o que está guardado).
-  def self.conferir!(account:, modelo:, nome_agente:, nome_corretora:, sobre_corretora:, horario_equipe: nil, comportamento: nil) # rubocop:disable Metrics/ParameterLists
+  # As perguntas ligadas (`Perguntas.conferir`) também.
+  def self.conferir!(account:, modelo:, nome_agente:, nome_corretora:, sobre_corretora:, # rubocop:disable Metrics/ParameterLists
+                     horario_equipe: nil, comportamento: nil, perguntas: nil)
     raise Recusado, 'indisponivel' unless Autonomia::Agents::Contratados.liberado?(account, modelo)
 
     valores = { 'nome_agente' => nome_agente, 'nome_corretora' => nome_corretora, 'sobre_corretora' => sobre_corretora }
@@ -51,6 +55,7 @@ class Autonomia::Agents::Contratados::Contratar
       raise Recusado.new('marcador', campo: campo) if Autonomia::Agents::Contratados::Instrucao.marcador_dentro?(valores[campo])
     end
     valores.merge(horario_conferido(horario_equipe)).merge(comportamento_conferido(comportamento))
+           .merge(perguntas_conferidas(modelo, perguntas))
   end
 
   def self.horario_conferido(horario)
@@ -68,16 +73,26 @@ class Autonomia::Agents::Contratados::Contratar
 
     { COMPORTAMENTO => comportamento.to_s }
   end
-  private_class_method :horario_conferido, :comportamento_conferido
+  def self.perguntas_conferidas(modelo, perguntas)
+    return {} if perguntas.nil?
 
-  def initialize(account:, user:, modelo:, nome_agente:, nome_corretora:, sobre_corretora:, horario_equipe: nil, # rubocop:disable Metrics/ParameterLists
-                 comportamento: nil)
+    ligadas = Autonomia::Agents::Contratados::Perguntas.conferir(modelo, perguntas)
+    raise Recusado.new(PERGUNTAS, campo: PERGUNTAS) if ligadas.nil?
+
+    { PERGUNTAS => ligadas }
+  end
+  private_class_method :horario_conferido, :comportamento_conferido, :perguntas_conferidas
+
+  # rubocop:disable Metrics/ParameterLists
+  def initialize(account:, user:, modelo:, nome_agente:, nome_corretora:, sobre_corretora:, horario_equipe: nil,
+                 comportamento: nil, perguntas: nil)
     @account = account
     @user = user
     @chave = modelo.to_s
     @dados = { nome_agente: nome_agente, nome_corretora: nome_corretora, sobre_corretora: sobre_corretora,
-               horario_equipe: horario_equipe, comportamento: comportamento }
+               horario_equipe: horario_equipe, comportamento: comportamento, perguntas: perguntas }
   end
+  # rubocop:enable Metrics/ParameterLists
 
   # Contratar exige a chave de IA da própria conta (`Contratados.disponivel?`): sem ela o agente nasceria para conversar
   # com a chave da instalação. Trocar os dados da corretora (`DadosDaCorretora`) não chama a IA e não a exige.

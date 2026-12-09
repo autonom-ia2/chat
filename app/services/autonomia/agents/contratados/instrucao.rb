@@ -2,6 +2,7 @@
 # variáveis pelos dados da marca. #3505: `$horarioDaEquipe` é o horário da equipe e a situação dele agora
 # (`HorarioDaEquipe.texto_do_agente`), ou "não informado" para quem ainda não escolheu; a instrução diz o que fazer nos
 # dois casos. `$comportamento` é o jeito de atender (consultivo ou objetivo), o padrão para quem ainda não escolheu.
+# `$perguntasLigadas`: as perguntas que a corretora ligou além do mínimo (`Contratados::Perguntas`), ou "nenhuma".
 # Uma passada só e sem regex: o valor inserido nunca é relido, então um nome de
 # corretora com `$nomeAgente` dentro não vira outro marcador.
 module Autonomia::Agents::Contratados::Instrucao
@@ -11,7 +12,8 @@ module Autonomia::Agents::Contratados::Instrucao
     '$sobreCorretora' => 'sobre_corretora',
     '$dataDeHoje' => :hoje,
     '$horarioDaEquipe' => :horario,
-    '$comportamento' => :comportamento
+    '$comportamento' => :comportamento,
+    '$perguntasLigadas' => :perguntas
   }.freeze
   MAX_NOME = 120
   MAX_SOBRE = 1_000
@@ -38,7 +40,8 @@ module Autonomia::Agents::Contratados::Instrucao
     marca.slice(*VARIAVEIS.values.grep(String)).merge(
       :hoje => data_por_extenso(hoje),
       :horario => Autonomia::Agents::HorarioDaEquipe.texto_do_agente(agent),
-      :comportamento => marca['comportamento'].presence || Autonomia::Agents::Contratados::Contratar::COMPORTAMENTO_PADRAO
+      :comportamento => marca['comportamento'].presence || Autonomia::Agents::Contratados::Contratar::COMPORTAMENTO_PADRAO,
+      :perguntas => Autonomia::Agents::Contratados::Perguntas.texto_do_agente(agent)
     )
   end
 

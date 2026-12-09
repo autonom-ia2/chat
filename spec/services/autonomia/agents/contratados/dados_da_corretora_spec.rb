@@ -111,4 +111,26 @@ RSpec.describe Autonomia::Agents::Contratados::DadosDaCorretora do
         }
     end
   end
+
+  # #3505: as perguntas que a corretora liga além do mínimo; sem elas, o guardado fica.
+  describe 'perguntas ligadas' do
+    it 'guarda na ordem do catálogo, desliga todas com a lista vazia e mantém quando a troca vem sem elas' do
+      trocar(perguntas: %w[anuais motivo])
+      expect(agente.reload.config.dig('contratado', 'perguntas')).to eq(%w[motivo anuais])
+
+      trocar(nome_corretora: 'Mais Uma Corretora')
+      expect(agente.reload.config.dig('contratado', 'perguntas')).to eq(%w[motivo anuais])
+
+      trocar(perguntas: [])
+      expect(agente.reload.config.dig('contratado', 'perguntas')).to eq([])
+    end
+
+    it 'recusa pergunta que não se liga neste modelo, com o campo, e não grava nada' do
+      expect { trocar(perguntas: %w[menor_de_24]) }
+        .to raise_error(Autonomia::Agents::Contratados::Contratar::Recusado) { |e|
+          expect([e.motivo, e.campo]).to eq(%w[perguntas perguntas])
+        }
+      expect(agente.reload.config['contratado']).not_to include('perguntas')
+    end
+  end
 end
