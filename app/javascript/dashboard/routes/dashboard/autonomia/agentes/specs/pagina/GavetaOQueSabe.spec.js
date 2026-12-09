@@ -821,6 +821,7 @@ describe('GavetaOQueSabe', () => {
       reference: 'https://loja.com.br/precos',
       status: 'failed',
       motivo: 'site_nao_existe',
+      review: { status: 'needs_review', reviewed_at: null },
     });
     const fechado = fonte(6, {
       source_type: 'link',

@@ -55,6 +55,13 @@ RSpec.describe Autonomia::Agents::Material::Motivo do
       expect(described_class.de(lida)).to eq('ocr')
     end
 
+    it 'says a readable weak material covers little when the old rule (Lia, hired agents) turned it down' do
+      fraca = fonte(status: :ready, review_status: 'needs_resend', review_label: 'fraca',
+                    metadata: { Autonomia::Agents::Source::RECOMENDACAO => 'aceitar' })
+
+      expect(described_class.de(fraca)).to eq('cobre_pouco')
+    end
+
     it 'warns when a weak material was accepted' do
       expect(described_class.de(fonte(status: :ready, review_status: 'accepted', review_label: 'fraca'))).to eq('aceito_com_aviso')
     end

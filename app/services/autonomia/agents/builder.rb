@@ -1569,7 +1569,9 @@ module Autonomia
       # aguardandoRevisao), não "confiança baixa".
       def em_analise?(source)
         return false if foto_da_criacao_fora?(source) || source.status == 'failed'
-        return true if %w[pending processing].include?(source.status)
+        return true if source.pending?
+        # Parado além do teto da releitura (o job se perdeu) não está mais "em análise": o portão não espera para sempre.
+        return source.lendo_agora? if source.processing?
 
         source.review_status.nil? || (source.review_status == 'needs_review' && source.reviewed_at.nil?)
       end
@@ -1589,6 +1591,8 @@ module Autonomia
         return 'em análise' if em_analise?(source)
 
         return 'não consegui ler agora; leio de novo sozinho daqui a pouco, não peça nada ao usuário' if source.nova_leitura_em
+
+        return 'a leitura travou do nosso lado; peça que tire o material e mande de novo' if source.processing?
 
         motivo = Autonomia::Agents::Material::Motivo.de(source)
         return "não consegui ler: #{Autonomia::Agents::Material::Motivo::PARA_O_CONSTRUTOR[motivo]}" if source.status == 'failed'

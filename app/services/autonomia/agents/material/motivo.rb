@@ -7,10 +7,10 @@
 #   arquivo_sem_texto · grande_demais · arquivo_estragado · erro_nosso
 # Releitura que falhou num material já aceito: ficou_a_anterior (o mark_failed! devolveu o parecer de antes e o agente
 # segue usando a versão anterior; Source.servable).
-# Lido e reprovado (needs_resend): ocr e sem_cabecalho (conferência, como em Material::Problemas) ou pouco_para_usar
-# (o Revisor). Revisão que terminou sem parecer (IA fora): revisao_incompleta (não há tentativa sozinha: reler
-# revisa de novo). Lido e aceito com rótulo "fraca": aceito_com_aviso
-# (a tela soma o `faltou` do parecer).
+# Lido e reprovado (needs_resend): ocr e sem_cabecalho (conferência, como em Material::Problemas), pouco_para_usar
+# (o Revisor) ou cobre_pouco (legível e "fraca", reprovado pela regra antiga da Lia e dos contratados). Revisão que
+# terminou sem parecer (IA fora): revisao_incompleta (não há tentativa sozinha: reler revisa de novo). Lido e aceito com
+# rótulo "fraca": aceito_com_aviso (a tela soma o `faltou` do parecer).
 module Autonomia::Agents::Material::Motivo
   module_function
 
@@ -35,12 +35,13 @@ module Autonomia::Agents::Material::Motivo
     'arquivo_sem_texto' => 'não deu para ler as letras (foto ou escaneado escuro ou borrado); peça outra foto ou o arquivo original',
     'grande_demais' => 'o arquivo é grande demais; peça um arquivo só com as páginas de preços e regras',
     'arquivo_estragado' => 'o arquivo não abriu; peça que salve de novo como PDF e mande',
-    'erro_nosso' => 'deu um problema do nosso lado ao ler; diga que o problema é nosso e que ele pode tocar em Ler de novo',
-    'ficou_a_anterior' => 'não consegui ler a versão nova e o agente continua com a que já tinha; se algo mudou, peça que conte na conversa',
-    'revisao_incompleta' => 'li, mas não terminei de conferir (problema nosso); diga que ele pode tocar em Ler de novo ou contar na conversa',
+    'erro_nosso' => 'deu um problema do nosso lado ao ler; diga que o problema é nosso e peça que conte na conversa o que tem nele',
+    'ficou_a_anterior' => 'a versão nova não abriu e o agente continua com a que já tinha; se algo mudou, peça que conte na conversa',
+    'revisao_incompleta' => 'li, mas não terminei de conferir (problema nosso); peça que conte na conversa o que tem nele',
     'ocr' => 'li, mas as letras saíram ruins; peça o arquivo original ou o texto colado na conversa',
     'sem_cabecalho' => 'li, mas a tabela veio sem os nomes das colunas; peça a tabela com os títulos',
-    'pouco_para_usar' => 'li, mas quase nada dá para usar; peça o arquivo original ou o texto colado na conversa'
+    'pouco_para_usar' => 'li, mas quase nada dá para usar; peça o arquivo original ou o texto colado na conversa',
+    'cobre_pouco' => 'dá para ler, mas fala pouco do que o cliente pergunta; peça um material mais completo'
   }.freeze
   FALTOU_PARA_O_CONSTRUTOR = { 'precos' => 'preço', 'pagamento' => 'forma de pagamento', 'prazos' => 'prazos',
                                'regras' => 'regras', 'produtos' => 'produtos', 'horarios' => 'horário',
@@ -105,8 +106,14 @@ module Autonomia::Agents::Material::Motivo
     resto.to_s.end_with?('_unavailable') ? 'erro_nosso' : 'arquivo_estragado'
   end
 
+  # Legível e "fraca" que o modelo aceitou, mas a regra antiga reprovou (Lia e contratados, `instrucao_mantida?`): cobre
+  # pouco, não veio embaralhado.
   def do_parecer(source)
-    problema = source.metadata.to_h.dig('conferencia', 'problema')
-    REPROVADOS_NA_CONFERENCIA.include?(problema) ? problema : 'pouco_para_usar'
+    metadata = source.metadata.to_h
+    problema = metadata.dig('conferencia', 'problema')
+    return problema if REPROVADOS_NA_CONFERENCIA.include?(problema)
+    return 'cobre_pouco' if source.review_label == 'fraca' && metadata[Autonomia::Agents::Source::RECOMENDACAO] == 'aceitar'
+
+    'pouco_para_usar'
   end
 end

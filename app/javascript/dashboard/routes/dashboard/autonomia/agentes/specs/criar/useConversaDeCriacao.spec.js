@@ -6,6 +6,7 @@ import {
   PRAZO_DA_RESPOSTA_MS,
   PRAZO_DAS_SUBIDAS_MS,
 } from '../../composables/useConversaDeCriacao';
+import { MAX_FONTES } from '../../utils/pagina';
 
 const store = vi.hoisted(() => ({
   dispatch: vi.fn(),
@@ -1172,6 +1173,26 @@ describe('useConversaDeCriacao', () => {
 
       expect(chamadas('autonomiaSources/remove')).toHaveLength(0);
       expect(conversa.base.value).toHaveLength(2);
+    });
+
+    it('with the base full, takes the old material out first, or the server would refuse the new one', async () => {
+      comThread();
+      criarFonte();
+      const { conversa } = montar();
+      Array.from({ length: MAX_FONTES }, (_, i) =>
+        conversa.anexarSite(`https://www.loja.com.br/p${i}`)
+      );
+      await flushPromises();
+      const [antigo] = conversa.base.value;
+      store.dispatch.mockClear();
+      conversa.anexarSite('https://www.loja.com.br/tabela', antigo);
+      await flushPromises();
+
+      expect(store.dispatch.mock.calls.map(chamada => chamada[0])).toEqual([
+        'autonomiaSources/remove',
+        'autonomiaSources/create',
+      ]);
+      expect(conversa.base.value).toHaveLength(MAX_FONTES);
     });
 
     it('rereads the base when the reading by itself is due', async () => {

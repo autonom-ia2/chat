@@ -461,9 +461,15 @@ export function useConversaDeCriacao({
   };
 
   // #3532 — o novo entra no lugar de um material com problema: o antigo só sai depois de o novo subir (se a subida
-  // falhar, os dois ficam e o novo mostra a falha). A troca não ocupa vaga nova.
+  // falhar, os dois ficam e o novo mostra a falha). A troca não ocupa vaga nova. Com a base cheia, o servidor recusaria o
+  // novo antes de o antigo sair: aí o antigo, que tem problema, sai primeiro (como na gaveta da página).
   const noLugarDe = (antigo, dados, descritor) => {
+    const tirarAntes = semVaga();
     const material = novoMaterial(dados, { estado: 'enviando' });
+    if (tirarAntes) {
+      tirar(antigo).then(() => mandarParaBase(material, descritor));
+      return material;
+    }
     mandarParaBase(material, descritor).then(subiu => {
       if (subiu) tirar(antigo);
     });

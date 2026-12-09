@@ -59,6 +59,10 @@ const MOTIVOS = {
     semConversa: true,
   }),
   pouco_para_usar: m('POUCO_PARA_USAR', ACAO.ARQUIVO, ACAO.CONTAR),
+  // Legível, mas fala pouco: a Lia e os contratados ainda não usam o "fraca" (regra antiga).
+  cobre_pouco: m('COBRE_POUCO', ACAO.ARQUIVO, ACAO.CONTAR, {
+    semConversa: true,
+  }),
   ocr: m('OCR', ACAO.ARQUIVO, ACAO.CONTAR),
 };
 // A foto de um papel não tem "arquivo original": o caminho é outra foto.

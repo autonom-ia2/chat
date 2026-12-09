@@ -160,9 +160,13 @@ const alternarAdicionar = async () => {
 
 // Ao substituir, o antigo só sai depois de o novo subir; se o novo entrou e o antigo não saiu, "Tentar de novo" só tira
 // o antigo (criar de novo duplicaria o material e contaria duas vezes no limite). #3532 — com a base cheia, o servidor
-// recusaria o novo (422) antes de o antigo sair: aí o antigo, que não deu para ler ou não foi aprovado, sai primeiro.
+// recusaria o novo (422) antes de o antigo sair: aí o antigo que não está em uso (não deu para ler ou não foi aprovado)
+// sai primeiro. O que ainda está em uso (releitura que falhou num material aceito) só sai depois de o novo subir.
 const trocarNaGaveta = (trocando, descritor, depois = () => {}) => {
-  const tirarAntes = Boolean(trocando) && lista.value.length >= MAX_FONTES;
+  const tirarAntes =
+    Boolean(trocando) &&
+    trocando.review?.status !== 'accepted' &&
+    lista.value.length >= MAX_FONTES;
   let criado = false;
   let tirado = !trocando;
   salvar(async () => {

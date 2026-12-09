@@ -456,6 +456,13 @@ RSpec.describe Autonomia::Agents::Builder do
         expect(status).to include('aguardando revisão/reenvio: 1')
         expect(status).to include(described_class::MATERIAL_SENDO_LIDO)
       end
+
+      # #3532 — parado além do teto da releitura (o job se perdeu): o portão não diz "ainda estou lendo" para sempre.
+      it 'stops calling it "em análise" once the reading is stuck' do
+        agent.sources.update_all(updated_at: 1.hour.ago) # rubocop:disable Rails/SkipsModelValidations
+
+        expect(builder.send(:materials_status_context)).to include('- tabela.pdf: a leitura travou do nosso lado')
+      end
     end
 
     # #3532 — a leitura de verdade começa pelo begin_ingestion!, que já grava 'needs_review': ainda é "em análise", nunca

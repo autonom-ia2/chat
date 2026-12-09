@@ -1614,8 +1614,8 @@
               "TITULO": "The site did not open",
               "AGENDADO": "I tried 3 times and it did not answer. I will try again on my own at {hora}. If you are in a hurry, tell me in the conversation what is on it.",
               "AGENDADO_SEM_CONVERSA": "I tried 3 times and it did not answer. I will try again on my own at {hora}. If you are in a hurry, send a file with the same content.",
-              "TEXTO": "I tried again later and it still does not answer, and {nome} still does not know what is on it. If the site opens on your phone, copy the text and paste it in the conversation. If it does not, send a file with the same content.",
-              "TEXTO_SEM_CONVERSA": "I tried again later and it still does not answer, and {nome} still does not know what is on it. Send a file with the same content."
+              "TEXTO": "It did not answer, and {nome} still does not know what is on it. If the site opens on your phone, copy the text and paste it in the conversation. If it does not, send a file with the same content.",
+              "TEXTO_SEM_CONVERSA": "It did not answer, and {nome} still does not know what is on it. Send a file with the same content."
             },
             "SITE_SEM_TEXTO": {
               "TITULO": "I could not read this site from here",
@@ -1643,22 +1643,27 @@
               "TITULO": "Something went wrong on my side",
               "AGENDADO": "I will try again on my own at {hora}. You do not need to do anything. If you are in a hurry, tell me in the conversation what is in it.",
               "AGENDADO_SEM_CONVERSA": "I will try again on my own at {hora}. You do not need to do anything. If you are in a hurry, send a file with the same content.",
-              "TEXTO": "I could not read it, and {nome} still does not know what is in it. Tell me in the conversation what is in it, or tap Read again later.",
-              "TEXTO_SEM_CONVERSA": "I could not read it, and {nome} still does not know what is in it. Send a file with the same content, or tap Read again later."
+              "TEXTO": "I could not read it, and {nome} still does not know what is in it. Tell me in the conversation what is in it.",
+              "TEXTO_SEM_CONVERSA": "I could not read it, and {nome} still does not know what is in it. Send a file with the same content."
             },
             "FICOU_A_ANTERIOR": {
               "TITULO": "I couldn't read the new version",
-              "TEXTO": "{nome} keeps using the version it already had, so it still knows everything it knew. If the content changed, tap Read again later or tell what changed in the conversation.",
-              "TEXTO_SEM_CONVERSA": "{nome} keeps using the version it already had, so it still knows everything it knew. If the content changed, tap Read again later or send a file with the new content."
+              "TEXTO": "{nome} keeps using the version it already had, so it still knows everything it knew. If the content changed, tell what changed in the conversation.",
+              "TEXTO_SEM_CONVERSA": "{nome} keeps using the version it already had, so it still knows everything it knew. If the content changed, send a file with the new content."
             },
             "REVISAO_INCOMPLETA": {
               "TITULO": "I read it, but did not finish checking",
-              "TEXTO": "Something went wrong on my side while checking, and {nome} is not using this one yet. Tap Read again. If you are in a hurry, tell me in the conversation what is in it.",
-              "TEXTO_SEM_CONVERSA": "Something went wrong on my side while checking, and {nome} is not using this one yet. Tap Read again."
+              "TEXTO": "Something went wrong on my side while checking, and {nome} is not using this one yet. Tell me in the conversation what is in it.",
+              "TEXTO_SEM_CONVERSA": "Something went wrong on my side while checking, and {nome} is not using this one yet. Send the same file again."
             },
             "POUCO_PARA_USAR": {
               "TITULO": "I read it, but almost nothing is usable",
               "TEXTO": "The text came out short or jumbled, and {nome} will not use this one. Send the original file, preferably Word or PDF."
+            },
+            "COBRE_POUCO": {
+              "TITULO": "I read it, but it says little of what customers ask",
+              "TEXTO": "It is readable, but covers little, and {nome} will not use this one. Send a more complete material or tell in the conversation what is missing.",
+              "TEXTO_SEM_CONVERSA": "It is readable, but covers little, and {nome} will not use this one. Send a more complete material."
             },
             "OCR": {
               "TITULO": "The letters came out jumbled",
@@ -1668,7 +1673,7 @@
               "TITULO": "I could not make out the letters in the photo",
               "TEXTO": "The photo came out dark, blurry or crooked, and {nome} will not use this one. Take another one with good light, up close and straight."
             },
-            "TENTANDO": "It took long. Trying again…",
+            "TENTANDO": "It did not work this time. Trying again…",
             "AVISO": "It says little about {itens}. If {nome} needs to know, tell me in the conversation.",
             "AVISO_SEM_CONVERSA": "It says little about {itens}. If {nome} needs to know, send a file about it.",
             "O_AGENTE": "the agent",
