@@ -193,16 +193,6 @@ RSpec.describe 'WAHA Calls API (#3502)', type: :request do
       expect(call.push_event_data).to include(admin_avisado: true)
     end
 
-    it 'com administrador na caixa da ligação, só ele recebe o pedido' do
-      da_caixa = create(:user, account: account, role: :administrator)
-      create(:inbox_member, user: da_caixa, inbox: inbox)
-
-      post "#{base}/#{call.id}/avisar_admin", headers: agent.create_new_auth_token, as: :json
-
-      expect(response).to have_http_status(:ok)
-      expect(avisos.pluck(:user_id)).to eq([da_caixa.id])
-    end
-
     it 'o segundo toque, de quem for, responde o mesmo sem avisar de novo' do
       post "#{base}/#{call.id}/avisar_admin", headers: agent.create_new_auth_token, as: :json
       post "#{base}/#{call.id}/avisar_admin", headers: colega.create_new_auth_token, as: :json

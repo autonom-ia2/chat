@@ -25,13 +25,16 @@ const SELO = {
 
 <template>
   <div class="flex flex-col items-start gap-1">
-    <!-- Branco com texto âmbar escuro: contraste AA em cima do fundo escuro do topo, nos dois temas. -->
+    <!-- Um aviso, não um botão: contorno claro e texto branco em cima do fundo escuro do topo, ícone âmbar. -->
     <p
       role="status"
       data-selo-da-parada
-      class="inline-flex items-center gap-2 px-3 m-0 text-sm font-semibold bg-white rounded-full min-h-11 text-[#7C2D12]"
+      class="inline-flex items-center gap-2 px-3 py-1.5 m-0 text-sm font-semibold text-white rounded-full ring-1 ring-inset ring-white/40"
     >
-      <span class="i-lucide-circle-pause size-4 shrink-0" aria-hidden="true" />
+      <span
+        class="i-lucide-circle-pause size-4 shrink-0 text-n-amber-9"
+        aria-hidden="true"
+      />
       {{ t(SELO[parada]) }}
     </p>
     <p
