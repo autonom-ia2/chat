@@ -1,0 +1,64 @@
+require 'rails_helper'
+
+# #3530 — a agente de IA atende pela mesma reserva e o mesmo motor do atendente.
+describe Waha::Ligacoes::Ia::Atendimento do
+  let(:channel) do
+    create(:channel_api, webhook_url: 'https://waha.example/webhooks/chatwoot/abc',
+                         additional_attributes: { 'provider' => 'waha', 'session' => 's1', 'c2y_calls' => true })
+  end
+  let(:inbox) { channel.inbox }
+  let(:account) { channel.account }
+  let(:conversation) { create(:conversation, inbox: inbox, account: account) }
+  let(:agent) { criar_principal(account, nome: 'Bia') }
+  let(:motor) { instance_double(Waha::Ligacoes::Motor, aceitar: {}, encerrar: {}, ligacao: { 'status' => 'in_progress' }) }
+  let(:call) do
+    create(:call, account: account, inbox: inbox, conversation: conversation, provider: :waha, provider_call_id: 'C1', status: 'ringing')
+  end
+  let(:atendimento) { described_class.new(call: call, agent: agent, motor: motor) }
+
+  before do
+    allow(ActionCable.server).to receive(:broadcast)
+    allow(Waha::Ligacoes::LinhaDaConversa).to receive(:atualizar!)
+  end
+
+  it 'atende no motor e marca a ligação como da agente, sem atendente da equipe' do
+    expect(atendimento.atender).to be(true)
+
+    expect(motor).to have_received(:aceitar).with('C1')
+    expect(call.reload).to have_attributes(status: 'in_progress', accepted_by_agent_id: nil, started_at: be_present)
+    expect(call.meta).to include('agente_ia' => agent.id)
+    expect(call.meta).not_to have_key(Waha::Ligacoes::Atendimento::RESERVA)
+    expect(Waha::Ligacoes::LinhaDaConversa).to have_received(:atualizar!).with(inbox, 'C1', 'answered', 'agente' => 'Bia')
+  end
+
+  it 'desiste em silêncio quando alguém da equipe reservou antes' do
+    call.update!(meta: { Waha::Ligacoes::Atendimento::RESERVA => { 'agent_id' => 1, 'ate' => 1.minute.from_now.to_i } })
+
+    expect(atendimento.atender).to be(false)
+    expect(motor).not_to have_received(:aceitar)
+  end
+
+  it 'o motor recusou: solta a reserva para a equipe poder atender' do
+    allow(motor).to receive(:aceitar).and_raise(Waha::Client::Error.new('falhou'))
+
+    expect(atendimento.atender).to be(false)
+    expect(call.reload.status).to eq('ringing')
+    expect(call.meta).not_to have_key(Waha::Ligacoes::Atendimento::RESERVA)
+  end
+
+  it 'desliga no motor e encerra com o motivo e a duração' do
+    atendimento.atender
+    travel(42.seconds) { atendimento.desligar('agent_hangup') }
+
+    expect(motor).to have_received(:encerrar).with('C1')
+    expect(call.reload).to have_attributes(status: 'completed', end_reason: 'agent_hangup', duration_seconds: 42)
+    expect(described_class.nome_na_linha(call)).to eq('Bia')
+  end
+
+  it 'desligar a ligação que já acabou não chama o motor' do
+    call.update!(status: 'completed')
+    atendimento.desligar('agent_hangup')
+
+    expect(motor).not_to have_received(:encerrar)
+  end
+end

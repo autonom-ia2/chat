@@ -1,0 +1,97 @@
+# O lado Rails de uma ligação atendida pela agente de IA (#3530): banco, motor, ferramentas e custo. A Ponte chama tudo
+# daqui fora do laço de eventos, numa thread (as conexões do ActiveRecord são por thread). Nada aqui fala com a OpenAI.
+class Waha::Ligacoes::Ia::Ligacao
+  Sessao = Autonomia::Agents::Voz::Sessao
+  FEATURE = 'agente_voz'.freeze
+  FALAS = 'falas_ao_vivo'.freeze
+  # A saudação quando a gaveta não tem uma (a mesma sugestão da tela).
+  SAUDACAO = 'Oi! Aqui é %<nome>s, da %<empresa>s. Em que posso ajudar?'.freeze
+
+  attr_reader :call, :agent, :chave
+
+  # nil quando a agente não pode atender esta (a ligação parou de tocar, a conta perdeu a chave, a agente desligou).
+  def self.preparar(call_id, agent_id)
+    call = Call.waha.find_by(id: call_id)
+    return if call.nil? || call.status != 'ringing'
+
+    agent = Autonomia::Agents::Agent.find_by(id: agent_id, account_id: call.account_id)
+    chave = Sessao.chave(call.account)
+    return if agent.nil? || chave.nil? || !agent.atende_cliente?
+
+    new(call, agent, chave)
+  end
+
+  def initialize(call, agent, chave)
+    @call = call
+    @agent = agent
+    @chave = chave
+    @ferramentas = Autonomia::Agents::Voz::Ferramentas.new(agent: agent, conversation: call.conversation)
+    @custo = 0.0
+  end
+
+  def sessao
+    instrucoes = Autonomia::Agents::Voz::Instrucao.para(agent: @agent, conversation: @call.conversation)
+    Sessao.configurar(agent: @agent, instrucoes: instrucoes, ferramentas: @ferramentas.schemas)
+  end
+
+  def saudacao
+    @agent.ligacoes&.dig('greeting').presence || format(SAUDACAO, nome: @agent.name, empresa: @call.account.name)
+  end
+
+  def atender
+    atendimento.atender
+  end
+
+  def endereco_do_audio
+    atendimento.endereco_do_audio
+  end
+
+  def em_curso_no_motor?
+    atendimento.em_curso_no_motor?
+  end
+
+  def desligar(motivo)
+    atendimento.desligar(motivo)
+  end
+
+  # O que o cliente e a agente disseram, para o cartão "ao vivo" da ligação (contrato §5). Não vira nota na conversa.
+  def fala(lado, texto, segundos)
+    texto = texto.to_s.squish
+    return if texto.empty?
+
+    @call.with_lock do
+      falas = Array(@call.meta.to_h[FALAS]) + [{ 'lado' => lado, 'texto' => texto, 't' => segundos }]
+      @call.update!(meta: (@call.meta || {}).merge(FALAS => falas))
+    end
+    @call.broadcast_voice_call_event('fala', lado: lado, texto: texto, t: segundos)
+  end
+
+  def custo(modelo, usage)
+    return if usage.blank?
+
+    evento = Crm::Ai::UsageRecorder.record(account: @call.account, feature: FEATURE, model: modelo, usage: usage, agent: @agent)
+    @custo += evento.cost_estimate.to_f if evento
+  end
+
+  # O total da ligação, junto do registro (contrato §10). O detalhe fica em Gestão de IA, por agente.
+  def gravar_custo
+    @call.with_lock { @call.update!(meta: (@call.meta || {}).merge('custo_ia' => @custo.round(6))) }
+  end
+
+  def executar(nome, argumentos, call_id)
+    @ferramentas.executar(nome, argumentos, call_id: call_id)
+  end
+
+  # A OpenAI caiu no meio: a ligação fecha como "caiu" e a IA de Atribuição decide quem retorna (#2154).
+  def avisar_equipe
+    Autonomia::Agents::AgenteSoInforma.fala_comecou!(agent: @agent, conversation: @call.conversation, reason: 'ai_unavailable',
+                                                     message: nil)
+    Autonomia::Agents::AgenteSoInforma.fala_terminou!(@call.conversation)
+  end
+
+  private
+
+  def atendimento
+    @atendimento ||= Waha::Ligacoes::Ia::Atendimento.new(call: @call, agent: @agent)
+  end
+end

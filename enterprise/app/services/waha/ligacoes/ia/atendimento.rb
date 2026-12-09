@@ -1,0 +1,107 @@
+# A agente de IA atende a ligação da caixa WAHA (#3530, contrato v1 §2.1): a mesma reserva do atendente
+# (Waha::Ligacoes::Atendimento), para quem tocar "Atender" no mesmo instante receber o 409 com o nome da agente, e o
+# mesmo motor. Quem atendeu antes vence: a agente desiste em silêncio e o cartão segue como está. Depois, a ligação fica
+# `in_progress` com `meta['agente_ia']` e sem `accepted_by_agent_id` (não é uma pessoa da equipe).
+class Waha::Ligacoes::Ia::Atendimento
+  RESERVA = Waha::Ligacoes::Atendimento::RESERVA
+  MARCA = 'agente_ia'.freeze
+  EM_CURSO = Waha::Ligacoes::Atendimento::EM_CURSO
+
+  def initialize(call:, agent:, motor: nil)
+    @call = call
+    @agent = agent
+    @motor = motor || Waha::Ligacoes::Motor.new(call.inbox)
+  end
+
+  # true quando atendeu. false quando a ligação já não toca, alguém reservou antes ou o motor recusou.
+  def atender
+    return false unless reservar
+
+    @motor.aceitar(@call.provider_call_id)
+    confirmar
+  rescue Waha::Client::Error => e
+    Rails.logger.warn("[voz] motor recusou atender #{e.class}")
+    liberar
+    false
+  end
+
+  def endereco_do_audio
+    @motor.endereco_do_audio(@call.provider_call_id)
+  end
+
+  # A ligação como o motor a vê agora: `in_progress` enquanto segue (a ponte pode voltar ao áudio).
+  def em_curso_no_motor?
+    @motor.ligacao(@call.provider_call_id).to_h['status'] == EM_CURSO
+  rescue Waha::Client::Error
+    false
+  end
+
+  # A agente desliga (despedida, silêncio do cliente, falha da OpenAI). `motivo` vira o `end_reason`.
+  def desligar(motivo)
+    @call.with_lock do
+      next if @call.terminal?
+
+      begin
+        @motor.encerrar(@call.provider_call_id)
+      rescue Waha::Client::Error => e
+        Rails.logger.warn("[voz] motor não desligou #{e.class}")
+      end
+      Waha::Ligacoes::Fim.encerrar!(@call, 'completed', end_reason: motivo, duration_seconds: duracao)
+    end
+    linha_do_fim
+  end
+
+  def self.nome_na_linha(call)
+    Autonomia::Agents::Agent.find_by(id: call.meta.to_h[MARCA])&.name
+  end
+
+  private
+
+  def reservar
+    @call.with_lock do
+      next false unless @call.status == 'ringing'
+      next false if @call.meta.to_h.dig(RESERVA, 'ate').to_i > Time.zone.now.to_i
+
+      reserva = { MARCA => @agent.id, 'nome' => @agent.name, 'ate' => Time.zone.now.to_i + Waha::Ligacoes::Atendimento::RESERVA_VALE }
+      @call.update!(meta: (@call.meta || {}).merge(RESERVA => reserva))
+      true
+    end
+  end
+
+  def liberar
+    @call.with_lock do
+      next unless @call.meta.to_h.dig(RESERVA, MARCA) == @agent.id
+
+      @call.update!(meta: @call.meta.except(RESERVA))
+    end
+  end
+
+  def confirmar
+    confirmou = @call.with_lock do
+      next false if @call.terminal?
+
+      @call.update!(status: EM_CURSO, started_at: Time.current, meta: (@call.meta || {}).except(RESERVA).merge(MARCA => @agent.id))
+      marcar_conversa
+      @call.broadcast_voice_call_event('accepted', accepted_by_agent_id: nil, accepted_by_agent_name: @agent.name, agente_ia: true)
+      true
+    end
+    Waha::Ligacoes::LinhaDaConversa.atualizar!(@call.inbox, @call.provider_call_id, 'answered', 'agente' => @agent.name) if confirmou
+    confirmou
+  end
+
+  def marcar_conversa
+    conversa = @call.conversation
+    conversa.update!(additional_attributes: (conversa.additional_attributes || {}).merge('call_status' => @call.display_status))
+  end
+
+  def linha_do_fim
+    return unless @call.status == 'completed'
+
+    Waha::Ligacoes::LinhaDaConversa.atualizar!(@call.inbox, @call.provider_call_id, 'ended',
+                                               'agente' => @agent.name, 'duracao' => @call.duration_seconds)
+  end
+
+  def duracao
+    @call.started_at ? (Time.current - @call.started_at).to_i : nil
+  end
+end

@@ -39,6 +39,17 @@ describe Waha::Ligacoes::Status do
   end
 
   describe 'ringing' do
+    it 'pergunta se a agente de IA atende (#3530), além de tocar para a equipe' do
+      decisao = instance_double(Waha::Ligacoes::Ia::Decisao, agendar: nil)
+      allow(Waha::Ligacoes::Ia::Decisao).to receive(:new).and_return(decisao)
+      linha
+
+      call = processar('ringing')
+
+      expect(Waha::Ligacoes::Ia::Decisao).to have_received(:new).with(call)
+      expect(decisao).to have_received(:agendar)
+    end
+
     it 'cria a ligação na conversa da linha e faz tocar para quem cuida da conversa' do
       conversation.update!(assignee: agent)
       linha

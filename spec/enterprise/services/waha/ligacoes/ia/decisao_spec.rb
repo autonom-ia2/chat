@@ -1,0 +1,71 @@
+require 'rails_helper'
+
+# #3530 — quando a agente de IA atende a ligação que começou a tocar.
+describe Waha::Ligacoes::Ia::Decisao do
+  let(:account) { conta_da_fase2 }
+  let(:inbox) { create(:inbox, account: account) }
+  let(:conversation) { create(:conversation, inbox: inbox, account: account) }
+  let(:call) { create(:call, account: account, inbox: inbox, conversation: conversation, provider: :waha, provider_call_id: 'C1', status: 'ringing') }
+  let(:agent) { criar_principal(account, config: { 'with_knowledge' => false }) }
+
+  before do
+    account.enable_features!(Autonomia::Agents::LigacoesNaTela::FLAG)
+    Autonomia::Agents::AgentInbox.create!(agent: agent, inbox: inbox, account: account, papel: 'porta',
+                                          agent_bot: create(:agent_bot, account: account))
+  end
+
+  def regra(answer, inbound: true)
+    agent.update!(config: agent.config.merge('calls' => { 'inbound' => inbound, 'answer' => answer }))
+  end
+
+  def com_caixa(aberta)
+    horario = instance_double(Autonomia::Agents::Operate::HorarioDaCaixa, aberta_agora: aberta)
+    allow(Autonomia::Agents::Operate::HorarioDaCaixa).to receive(:new).and_return(horario)
+  end
+
+  it 'no horário, "depois de 4 toques" agenda para 20 s' do
+    regra({ 'business_hours' => 'after_rings', 'rings' => 4 })
+    com_caixa(true)
+
+    freeze_time do
+      expect { described_class.new(call).agendar }
+        .to have_enqueued_job(Waha::Ligacoes::AgenteAtendeJob).with(call.id, agent.id).at(20.seconds.from_now)
+    end
+  end
+
+  it 'fora do horário vale a regra de fora' do
+    regra({ 'business_hours' => 'never', 'outside' => 'now' })
+    com_caixa(false)
+
+    freeze_time do
+      expect { described_class.new(call).agendar }.to have_enqueued_job(Waha::Ligacoes::AgenteAtendeJob).at(Time.current)
+    end
+  end
+
+  it 'a caixa sem horário usa a regra do horário' do
+    regra({ 'business_hours' => 'never', 'outside' => 'now' })
+    com_caixa(nil)
+
+    expect { described_class.new(call).agendar }.not_to have_enqueued_job(Waha::Ligacoes::AgenteAtendeJob)
+  end
+
+  it 'não agenda com "Atender ligações" desligado' do
+    regra({ 'business_hours' => 'now' }, inbound: false)
+
+    expect { described_class.new(call).agendar }.not_to have_enqueued_job(Waha::Ligacoes::AgenteAtendeJob)
+  end
+
+  it 'não agenda sem a flag agente_de_voz' do
+    regra({ 'business_hours' => 'now' })
+    account.disable_features!(Autonomia::Agents::LigacoesNaTela::FLAG)
+
+    expect { described_class.new(call).agendar }.not_to have_enqueued_job(Waha::Ligacoes::AgenteAtendeJob)
+  end
+
+  it 'não agenda com o agente pausado' do
+    regra({ 'business_hours' => 'now' })
+    agent.update!(enabled: false)
+
+    expect { described_class.new(call).agendar }.not_to have_enqueued_job(Waha::Ligacoes::AgenteAtendeJob)
+  end
+end
