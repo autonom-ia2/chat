@@ -51,4 +51,16 @@ describe('HorarioDaEquipe (#3505)', () => {
     expect(wrapper.find('[data-horario-mudar-dias]').exists()).toBe(false);
     expect(wrapper.get('[data-horario-dias]').classes()).toContain('flex');
   });
+
+  it('keeps the days open after the error goes away, while the person fixes them', async () => {
+    const comErro = montar({ recolherNoCelular: true, erro: 'Arrume o dia' });
+    await comErro.setProps({ erro: '' });
+    expect(comErro.find('[data-horario-resumo]').exists()).toBe(false);
+    expect(comErro.get('[data-horario-dias]').classes()).toContain('flex');
+
+    const recusado = montar({ recolherNoCelular: true });
+    await recusado.setProps({ erro: 'Arrume o dia' });
+    await recusado.setProps({ erro: '' });
+    expect(recusado.get('[data-horario-dias]').classes()).toContain('flex');
+  });
 });

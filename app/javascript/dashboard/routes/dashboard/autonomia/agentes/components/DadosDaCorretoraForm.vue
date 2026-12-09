@@ -47,7 +47,7 @@ const props = defineProps({
     default: 'corretora',
     validator: v => ['corretora', 'jeito', 'horario'].includes(v),
   },
-  // O nome do agente, para a ajuda da apresentação e do horário no `editar`.
+  // O nome do agente, para as ajudas no `editar` (no contratar, vale o que a pessoa escreve no primeiro campo).
   nome: { type: String, default: '' },
   ocupado: { type: Boolean, default: false },
   erro: { type: Object, default: null },
@@ -89,7 +89,11 @@ const erroDoHorarioNaTela = () => {
     return t('AGENTS.CONTRATADOS.HORARIO.ERRO_SEM_DIA');
   if (!horarioValido(dias.value))
     return t('AGENTS.CONTRATADOS.HORARIO.ERRO_HORAS');
-  return t('AGENTS.CONTRATADOS.HORARIO.ERRO');
+  return t('AGENTS.CONTRATADOS.HORARIO.ERRO', {
+    acao: contratar.value
+      ? t('AGENTS.CONTRATADOS.CONTRATAR.ENVIAR')
+      : t('AGENTS.CONTRATADOS.CORRETORA.SALVAR'),
+  });
 };
 const ERRO_LOCAL = {
   nome_agente: () => t('AGENTS.CONTRATADOS.CONTRATAR.NOME.ERRO'),
@@ -110,20 +114,32 @@ const exibidos = computed(() => [
 const recusaNaTela = erro =>
   Boolean(erro?.campo) && exibidos.value.includes(erro.campo);
 
+// O nome do agente nas ajudas, o mesmo das outras telas: no contratar, o que a pessoa já escreveu no primeiro campo;
+// vazio, as ajudas falam em "o agente".
+const nomeDaAjuda = computed(() =>
+  contratar.value ? nomeAgente.value.trim() : props.nome
+);
+const sobreAjuda = computed(() =>
+  nomeDaAjuda.value
+    ? t('AGENTS.CONTRATADOS.CORRETORA.SOBRE_AJUDA', { nome: nomeDaAjuda.value })
+    : t('AGENTS.CONTRATADOS.CONTRATAR.SOBRE.AJUDA')
+);
+const jeitoAjuda = computed(() =>
+  nomeDaAjuda.value
+    ? t('AGENTS.CONTRATADOS.JEITO.AJUDA_DO_AGENTE', { nome: nomeDaAjuda.value })
+    : t('AGENTS.CONTRATADOS.JEITO.AJUDA')
+);
+
 const rotulos = computed(() =>
   contratar.value
     ? {
         corretora: t('AGENTS.CONTRATADOS.CONTRATAR.CORRETORA.ROTULO'),
         sobre: t('AGENTS.CONTRATADOS.CONTRATAR.SOBRE.ROTULO'),
-        sobreAjuda: t('AGENTS.CONTRATADOS.CONTRATAR.SOBRE.AJUDA'),
         exemplo: t('AGENTS.CONTRATADOS.CONTRATAR.SOBRE.EXEMPLO'),
       }
     : {
         corretora: t('AGENTS.CONTRATADOS.CORRETORA.NOME'),
         sobre: t('AGENTS.CONTRATADOS.CORRETORA.SOBRE'),
-        sobreAjuda: t('AGENTS.CONTRATADOS.CORRETORA.SOBRE_AJUDA', {
-          nome: props.nome,
-        }),
         exemplo: t('AGENTS.CONTRATADOS.CONTRATAR.SOBRE.EXEMPLO'),
       }
 );
@@ -147,6 +163,7 @@ const opcoesDoJeito = computed(() =>
   }))
 );
 const campoJeito = ref(null);
+const erroNoTopo = ref(null);
 
 const focar = campo => {
   if (campo === 'comportamento') {
@@ -164,9 +181,16 @@ watch(
   () => props.erro,
   async erro => {
     doServidor.value = erro;
-    if (!recusaNaTela(erro)) return;
+    if (!erro) return;
     await nextTick();
-    focar(erro.campo);
+    // O erro geral (a rede caiu, ou um campo que esta tela não mostra) fica no topo; no celular o botão está lá
+    // embaixo, e sem rolar parece que nada aconteceu.
+    if (recusaNaTela(erro)) focar(erro.campo);
+    else
+      erroNoTopo.value?.$el?.scrollIntoView?.({
+        block: 'start',
+        behavior: 'smooth',
+      });
   }
 );
 
@@ -271,6 +295,7 @@ defineExpose({ enviar, temMudanca });
     </p>
     <AgenteErro
       v-if="erroDoTopo"
+      ref="erroNoTopo"
       data-erro-do-formulario
       :titulo="erroDoTopo"
     />
@@ -361,7 +386,7 @@ defineExpose({ enviar, temMudanca });
       />
       <div class="flex items-start justify-between gap-3">
         <p :id="`${base}-sobre-ajuda`" class="m-0 text-sm text-n-slate-11">
-          {{ rotulos.sobreAjuda }}
+          {{ sobreAjuda }}
         </p>
         <p
           :id="`${base}-sobre-contador`"
@@ -382,7 +407,7 @@ defineExpose({ enviar, temMudanca });
       v-if="mostra('jeito')"
       ref="campoJeito"
       data-jeito-de-atender
-      class="flex flex-col gap-2"
+      class="relative flex flex-col gap-2"
     >
       <p
         :id="`${base}-jeito`"
@@ -392,7 +417,7 @@ defineExpose({ enviar, temMudanca });
         {{ t('AGENTS.CONTRATADOS.JEITO.ROTULO') }}
       </p>
       <p :id="`${base}-jeito-ajuda`" class="m-0 text-sm text-n-slate-11">
-        {{ t('AGENTS.CONTRATADOS.JEITO.AJUDA') }}
+        {{ jeitoAjuda }}
       </p>
       <CampoErro
         v-if="erroDe('comportamento')"
@@ -410,7 +435,7 @@ defineExpose({ enviar, temMudanca });
     <HorarioDaEquipe
       v-if="mostra('horario')"
       ref="campoHorario"
-      :nome="contratar ? '' : nome"
+      :nome="nomeDaAjuda"
       :rotulo-oculto="!contratar"
       :recolher-no-celular="contratar"
       :model-value="dias"

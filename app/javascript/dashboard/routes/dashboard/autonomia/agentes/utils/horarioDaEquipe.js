@@ -62,7 +62,9 @@ export const resumoDoHorario = (t, ns, horario) => {
   return gruposDoHorario(diasDaEquipe(horario)).map(grupo => {
     const { dias } = grupo;
     let nomes = dia(dias[0]);
-    if (dias.length === 2) {
+    if (dias.length === ORDEM.length) {
+      nomes = t(`${ns}.TODOS_OS_DIAS`);
+    } else if (dias.length === 2) {
       nomes = t(`${ns}.DOIS_DIAS`, {
         primeiro: dia(dias[0]),
         ultimo: dia(dias[1]),

@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref, useId } from 'vue';
+import { computed, ref, useId, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import DiaDoHorario from 'dashboard/routes/dashboard/settings/inbox/components/DiaDoHorario.vue';
 import CampoErro from './CampoErro.vue';
@@ -22,7 +22,7 @@ const props = defineProps({
   modelValue: { type: Array, required: true },
   desabilitado: { type: Boolean, default: false },
   erro: { type: String, default: '' },
-  // O nome do agente (no `editar`), para a ajuda falar dele; vazio no contratar, que ainda não tem nome.
+  // O nome do agente, para a ajuda falar dele; vazio enquanto não há nome (no contratar, antes de a pessoa escrever).
   nome: { type: String, default: '' },
   // Na gaveta só do horário, o título dela já diz "Horário da equipe": o rótulo fica só para o leitor de tela.
   rotuloOculto: { type: Boolean, default: false },
@@ -37,6 +37,15 @@ const grupo = ref(null);
 const aberto = ref(false);
 const mostraDias = computed(
   () => !props.recolherNoCelular || aberto.value || Boolean(props.erro)
+);
+// Chegou um erro: os dias ficam abertos depois que ele some (no primeiro toque do conserto), para o que a pessoa está
+// arrumando não virar resumo no meio do caminho.
+watch(
+  () => props.erro,
+  erro => {
+    if (erro) aberto.value = true;
+  },
+  { immediate: true }
 );
 
 // Os dias na ordem da tela (segunda a domingo), cada um com a posição dele em `modelValue`.
@@ -79,7 +88,7 @@ defineExpose({ focar });
       [`${base}-ajuda`, erro ? `${base}-erro` : ''].filter(Boolean).join(' ')
     "
     :aria-invalid="erro ? 'true' : undefined"
-    class="flex flex-col gap-2 p-0 m-0 border-0 outline-none min-w-0"
+    class="relative flex flex-col gap-2 p-0 m-0 border-0 outline-none min-w-0"
   >
     <legend
       class="p-0 mb-1 text-sm font-medium text-n-slate-12"
