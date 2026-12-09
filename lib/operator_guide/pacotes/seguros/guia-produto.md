@@ -1,4 +1,4 @@
-# Guia da Plataforma Autonom.ia — base de conhecimento (315 fluxos)
+# Guia da Plataforma Autonom.ia — base de conhecimento (316 fluxos)
 
 > ARQUIVO GERADO por `pnpm guia:build`. Não edite à mão: a rota, o endereço e a
 > permissão saem do roteador do painel, e o texto humano fica em
@@ -1485,6 +1485,16 @@ Cada bloco é um fluxo: intent (perguntas), onde fica, rota e gate (do código),
 - pre_requisitos: agente existente; arquivo suportado ou URL para fonte.
 - passos: Abra o agente; entre em Conhecimento; arraste arquivos ou clique Adicionar; escolha link ou arquivo; acompanhe status do revisor e barra de confiança; use Reenviar para reprocessar ou remover para excluir fonte. Na jornada nova, abra O que sabe > Arquivos e sites e use Abrir arquivo original, ao lado do documento, para abrir o PDF ou baixar outros formatos.
 - gotchas: remover/adicionar fonte recalcula a confiança e pode atualizar a instrução de agentes finalizados; a aba "Mídias para enviar" só aparece quando existir fonte desse tipo; formatos aceitos no diálogo são `.pdf`, `.txt`, `.md`, `.json`, `.xlsx`, `.docx`. Abrir o original exige permissão para ver agentes, não para editá-los; o link é temporário e não serve para compartilhar com clientes ou alimentar o Guia; sites e fontes sem anexo original não têm esse botão. Se o arquivo não estiver mais disponível no armazenamento, peça ao administrador para anexá-lo novamente.
+- nav_target: `autonomia_agent_panel`
+
+### Configurar as ligações de voz do agente de IA
+- intent: O agente de IA pode atender ligação do WhatsApp?; Como faço o agente atender quando ninguém da equipe atende?; Quantos toques o agente espera antes de atender?; O que o agente fala quando atende?; Por que o agente não atende as ligações?
+- onde_fica: Sidebar > Agentes de IA > Meus agentes > abrir agente > linha Ligações > Ativar ligações (ou Alterar)
+- rota: `autonomia_agent_panel` - `/app/accounts/:accountId/agents/:agentId/:tab(test|knowledge|channels|performance|tune|publish)?`
+- gate: papel `administrator` ou `autonomia_view` ou `autonomia_manage`
+- pre_requisitos: a plataforma liberou as ligações com agente para a conta (sem isso a linha Ligações não aparece); o agente atende num WhatsApp conectado por QR Code com Atender ligações pelo painel ligado na aba Ligações da caixa; a chave da OpenAI da própria conta em Configurações > Integrações (a voz nunca usa a chave da plataforma); mudar é de quem gerencia os agentes.
+- passos: 1. Abra o agente e encontre a linha Ligações; 2. Toque em Ativar ligações (da primeira vez tudo já vem marcado: atende se ninguém da equipe atender em 4 toques e, fora do horário da equipe, na hora); 3. Escolha quando atender no horário da equipe e fora dele, e quantos toques esperar; 4. Ajuste o que o agente fala ao atender; 5. Toque em Ativar ligações (ou Salvar). Se faltar a chave da conta, o administrador toca em Salvar e colocar a chave, coloca a chave e volta sozinho para a página do agente.
+- gotchas: cada toque conta uns 5 segundos, de 2 a 8 toques; caixa sem horário da equipe tem uma regra só, que vale a qualquer hora; o agente atende com a mesma instrução que usa nas mensagens; a voz (feminina ou masculina) sai de Nome e jeito de falar, não se escolhe na gaveta; quando o cliente pede uma pessoa, a ligação vai para quem estiver online, na ordem da Atribuição; sem a chave da conta o agente não fala ao telefone e as ligações tocam só para a equipe, e só o administrador coloca a chave (quem não é administrador lê que precisa pedir a quem administra a conta); se o canal do agente não é WhatsApp, a linha leva a pôr o agente também num WhatsApp; se é WhatsApp sem as ligações ligadas, leva à aba Ligações da caixa; o interno, o ajudante, a Lia e os agentes contratados não atendem ligação; toda ligação fica gravada só no painel, e o gasto com a OpenAI aparece em Gestão de IA; fazer ligações para o cliente ainda não está disponível.
 - nav_target: `autonomia_agent_panel`
 
 ### Conectar ou desconectar agente de uma caixa

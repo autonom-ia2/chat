@@ -1,0 +1,35 @@
+require 'rails_helper'
+
+# #3530 — o que a linha e a gaveta "Ligações" da página do agente recebem.
+RSpec.describe Autonomia::Agents::LigacoesNaTela do
+  let(:account) { conta_da_fase2 }
+  let(:agent) { criar_principal(account, config: { 'with_knowledge' => false, 'handoff_strategy' => 'none' }) }
+
+  it 'não vem sem a flag agente_de_voz' do
+    expect(described_class.para(agent)).to be_nil
+  end
+
+  context 'com a flag' do
+    before { account.enable_features!('agente_de_voz') }
+
+    it 'diz que falta a chave própria quando a conta só teria a da plataforma' do
+      expect(described_class.para(agent)).to include('regra' => nil, 'chave_propria' => false, 'voz' => nil)
+    end
+
+    it 'reconhece a chave de IA da conta' do
+      create(:integrations_hook, account: account, app_id: 'crm_kanban_ai', hook_type: :account,
+                                 settings: { 'api_key' => 'chave-de-teste' })
+
+      expect(described_class.para(agent)['chave_propria']).to be(true)
+    end
+
+    it 'mostra a caixa em que atende primeiro, que não recebe ligação quando não é o WhatsApp com ligações' do
+      inbox = create(:inbox, account: account, name: 'Instagram Loja')
+      Autonomia::Agents::AgentInbox.create!(agent: agent, inbox: inbox, account: account, papel: 'porta',
+                                            agent_bot: create(:agent_bot, account: account))
+
+      expect(described_class.para(agent)['canal']).to eq('id' => inbox.id, 'nome' => 'Instagram Loja', 'recebe_ligacao' => false,
+                                                          'whatsapp' => false, 'com_horario' => false)
+    end
+  end
+end

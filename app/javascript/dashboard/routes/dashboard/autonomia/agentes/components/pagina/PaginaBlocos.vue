@@ -561,6 +561,9 @@ const horarioDaEquipe = computed(() =>
         </template>
       </div>
 
+      <!-- #3530: a linha "Ligações" (LinhaLigacoes), logo depois de onde e quando responde, quando a página a manda. -->
+      <slot name="ligacoes" />
+
       <div
         data-linha="jeito"
         role="group"

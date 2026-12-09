@@ -92,6 +92,15 @@ export default {
       return this.$t('INTEGRATION_APPS.DELETE.CANCEL_BUTTON_TEXT');
     },
   },
+  watch: {
+    // #3530 — quem veio de outra tela para pôr a chave (ex.: a linha "Ligações" do agente, com `?voltar=`) volta
+    // sozinho para ela assim que a chave entra. Só caminho do próprio painel.
+    showOpenAiKeyGuide(pendente, estavaPendente) {
+      const { voltar } = this.$route.query;
+      if (!estavaPendente || pendente || typeof voltar !== 'string') return;
+      if (voltar.startsWith('/app/accounts/')) this.$router.push(voltar);
+    },
+  },
   mounted() {
     this.$store.dispatch('integrations/get');
   },

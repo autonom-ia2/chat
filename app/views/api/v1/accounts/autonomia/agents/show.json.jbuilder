@@ -17,3 +17,7 @@ json.ultima_mudanca_desfazivel ultima_mudanca if ultima_mudanca
 # #1430: quantas ferramentas estão ligadas, para quem vê o agente sem a chave de ferramentas. Só o número: endereço,
 # cabeçalho e nome ficam na API de ferramentas. #2858: a pronta conta só quando entra no turno (flag ligada, fora da Lia).
 json.ferramentas_ligadas(@agent.tools.enabled.count { |tool| Autonomia::FerramentasProntas.no_turno?(tool, @agent) })
+# #3530 — a linha e a gaveta "Ligações": a regra, o canal que recebe ligação e se a conta tem a chave de IA dela. Só aqui,
+# não na listagem (lê as caixas e a chave). Sem a flag `agente_de_voz`, não vem.
+ligacoes = Autonomia::Agents::LigacoesNaTela.para(@agent)
+json.ligacoes ligacoes if ligacoes
