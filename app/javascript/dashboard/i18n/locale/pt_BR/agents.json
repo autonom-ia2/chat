@@ -938,7 +938,13 @@
             "SALVANDO": "Salvando…",
             "SALVO": "Salvo",
             "SUAS": "Suas perguntas",
-            "SUAS_NOTA": "Falta alguma pergunta? Escreva a sua. {nome} pergunta depois das outras."
+            "SUAS_NOTA": "Falta alguma pergunta? Escreva a sua. {nome} pergunta depois das outras.",
+            "SEMPRE": "Obrigatória",
+            "SEMPRE_SR": "Obrigatória. A cotação não sai sem esta resposta.",
+            "FIXAS_NOTA": "As perguntas com cadeado a cotação precisa. Elas ficam sempre ligadas.",
+            "SO_FIXAS": "A cotação pede todas",
+            "LIGAR_TODAS_MUDAVEIS_SR": "Ligar as perguntas de {bloco} que dá para mudar",
+            "DESLIGAR_TODAS_MUDAVEIS_SR": "Desligar as perguntas de {bloco} que dá para mudar"
           }
         },
         "PAGINA": {

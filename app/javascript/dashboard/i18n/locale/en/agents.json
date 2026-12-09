@@ -938,7 +938,13 @@
             "SALVANDO": "Saving…",
             "SALVO": "Saved",
             "SUAS": "Your questions",
-            "SUAS_NOTA": "Is a question missing? Write your own. {nome} asks it after the others."
+            "SUAS_NOTA": "Is a question missing? Write your own. {nome} asks it after the others.",
+            "SEMPRE": "Required",
+            "SEMPRE_SR": "Required. The quote does not go out without this answer.",
+            "FIXAS_NOTA": "The quote needs the questions with a lock. They are always on.",
+            "SO_FIXAS": "The quote needs all of them",
+            "LIGAR_TODAS_MUDAVEIS_SR": "Turn on the questions of {bloco} that can be changed",
+            "DESLIGAR_TODAS_MUDAVEIS_SR": "Turn off the questions of {bloco} that can be changed"
           }
         },
         "PAGINA": {
