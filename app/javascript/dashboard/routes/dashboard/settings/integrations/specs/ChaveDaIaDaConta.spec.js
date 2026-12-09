@@ -113,7 +113,7 @@ describe('ChaveDaIaDaConta', () => {
 
     expect(wrapper.find('[data-passos]').exists()).toBe(true);
     expect(wrapper.get('[data-veio-da-ligacao]').text()).toContain(
-      'Você veio das ligações de Bia.'
+      'Bia já pode atender as ligações.'
     );
     expect(wrapper.get('[data-salvar-chave]').text()).toContain(
       TEXTO.SALVAR_E_VOLTAR_DE_ONDE_VEIO

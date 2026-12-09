@@ -4,6 +4,8 @@
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useLigacoesWahaStore } from 'dashboard/stores/ligacoesWaha';
+import { useConversaDaTela } from '../conversaDaTela';
+import { nomeNaFala } from './ligacao';
 
 const props = defineProps({
   callId: { type: String, default: '' },
@@ -13,6 +15,12 @@ const props = defineProps({
 const { t } = useI18n();
 const ligacoesWaha = useLigacoesWahaStore();
 const falas = computed(() => ligacoesWaha.falas[props.callId] || []);
+// O cliente pelo nome ("Carlos:"), como a agente; "Cliente:" só quando o nome não chega.
+const conversa = useConversaDaTela();
+const cliente = computed(() => {
+  const nome = nomeNaFala(conversa.value?.meta?.sender?.name);
+  return nome ? `${nome}:` : t('LIGACAO_NO_PAINEL.CONVERSA.CLIENTE');
+});
 </script>
 
 <template>
@@ -54,11 +62,7 @@ const falas = computed(() => ligacoesWaha.falas[props.callId] || []);
               : 'text-[#0A0A0A] dark:text-[#FAFAFA]'
           "
         >
-          {{
-            fala.lado === 'agente'
-              ? `${agente}:`
-              : t('LIGACAO_NO_PAINEL.CONVERSA.CLIENTE')
-          }}
+          {{ fala.lado === 'agente' ? `${nomeNaFala(agente)}:` : cliente }}
         </span>
         {{ fala.texto }}
       </li>

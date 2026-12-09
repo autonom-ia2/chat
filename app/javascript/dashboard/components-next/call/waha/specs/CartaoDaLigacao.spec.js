@@ -73,3 +73,52 @@ describe('CartaoDaLigacao: rodapé', () => {
     expect(botao(wrapper, 'Decline')).toBeUndefined();
   });
 });
+
+describe('CartaoDaLigacao: a agente de IA (#3530)', () => {
+  it('tocando com a agente marcada: o botão é "Passar para Bia"', async () => {
+    const wrapper = montar({
+      estado: ESTADOS.TOCANDO,
+      agente: 'Bia',
+      toquesDaAgente: 3,
+    });
+
+    await botao(wrapper, 'Hand over to Bia').trigger('click');
+    expect(wrapper.emitted('deixarComAgente')).toHaveLength(1);
+  });
+
+  it('a agente atendeu e a pessoa está na conversa: o cartão vira uma linha com Fechar', async () => {
+    const wrapper = montar({
+      estado: ESTADOS.POR_COLEGA,
+      agenteIa: true,
+      colega: 'Bia',
+      naConversa: true,
+    });
+
+    const linha = wrapper.get('[data-linha-da-agente]');
+    expect(linha.text()).toContain('Bia is on the call');
+    await botao(wrapper, 'Close').trigger('click');
+    expect(wrapper.emitted('fechar')).toHaveLength(1);
+  });
+
+  it('a agente atendeu e a pessoa está fora da conversa: o cartão inteiro, com Acompanhar na conversa', () => {
+    const wrapper = montar({
+      estado: ESTADOS.POR_COLEGA,
+      agenteIa: true,
+      colega: 'Bia',
+      naConversa: false,
+    });
+
+    expect(wrapper.find('[data-linha-da-agente]').exists()).toBe(false);
+    expect(wrapper.find('[data-acompanhar-na-conversa]').exists()).toBe(true);
+  });
+
+  it('o cabeçalho diz só o canal, sem "Ligação de voz ·"', () => {
+    const wrapper = montar({
+      estado: ESTADOS.TOCANDO,
+      caixa: 'WhatsApp Vendas Centro',
+    });
+
+    expect(wrapper.text()).toContain('WhatsApp Vendas Centro');
+    expect(wrapper.text()).not.toContain('Voice call ·');
+  });
+});

@@ -153,6 +153,15 @@ export const tempoDaFala = segundos => {
   return h ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`;
 };
 
+// #3530 — o nome de quem falou nas falas da ligação: o primeiro nome ("Carlos", "Bia"), como numa conversa. O contato
+// salvo só com o número fica com o número inteiro (o "+55" sozinho não diria nada). Vazio quando não há nome.
+const COMECO_DE_NUMERO = '+0123456789';
+export const nomeNaFala = nome => {
+  const inteiro = String(nome || '').trim();
+  if (!inteiro || COMECO_DE_NUMERO.includes(inteiro[0])) return inteiro;
+  return inteiro.split(' ')[0];
+};
+
 // Quem administra a conta, para o atendente saber a quem pedir.
 export const nomeDeQuemAdministra = agentes => {
   const admin = (agentes || []).find(agente => agente.role === 'administrator');

@@ -164,6 +164,61 @@ RSpec.describe 'WAHA Calls API (#3502)', type: :request do
     end
   end
 
+  # #3530: a agente de IA não pôde atender; quem está na conversa avisa quem administra a conta.
+  describe '"Avisar o administrador" (#3530)' do
+    let(:linha) do
+      create(:message, account: account, inbox: inbox, conversation: conversation, message_type: :activity, content: 'Ligação',
+                       content_attributes: { 'waha_call_summary' => { 'call_id' => 'C1', 'outcome' => 'missed', 'is_video' => false,
+                                                                      'at' => 1, 'ia_nao_atendeu' => { 'nome' => 'Bia',
+                                                                                                       'motivo' => 'sem_credito' } } })
+    end
+    let(:avisos) { Notification.where(notification_type: 'conversation_handoff_request', primary_actor: conversation) }
+
+    before do
+      admin
+      call.update!(message: linha)
+    end
+
+    it 'o primeiro toque avisa os administradores da conta, com quem pediu' do
+      post "#{base}/#{call.id}/avisar_admin", headers: agent.create_new_auth_token, as: :json
+
+      expect(response).to have_http_status(:ok)
+      expect(response.parsed_body).to eq('avisado' => true)
+      expect(avisos.pluck(:user_id)).to eq([admin.id])
+      expect(avisos.first.secondary_actor).to eq(agent)
+      expect(call.reload.meta[Waha::Ligacoes::AvisoAoAdmin::MARCA]).to be_present
+      expect(call.push_event_data).to include(admin_avisado: true)
+    end
+
+    it 'o segundo toque, de quem for, responde o mesmo sem avisar de novo' do
+      post "#{base}/#{call.id}/avisar_admin", headers: agent.create_new_auth_token, as: :json
+      post "#{base}/#{call.id}/avisar_admin", headers: colega.create_new_auth_token, as: :json
+
+      expect(response).to have_http_status(:ok)
+      expect(response.parsed_body).to eq('avisado' => true)
+      expect(avisos.count).to eq(1)
+    end
+
+    it 'quem não participa da conversa é recusado e ninguém é avisado' do
+      de_fora = create(:user, account: account, role: :agent)
+
+      post "#{base}/#{call.id}/avisar_admin", headers: de_fora.create_new_auth_token, as: :json
+
+      expect(response).to have_http_status(:unauthorized)
+      expect(avisos.count).to eq(0)
+      expect(call.reload.meta[Waha::Ligacoes::AvisoAoAdmin::MARCA]).to be_nil
+    end
+
+    it 'na ligação em que a agente não ficou parada, não há o que avisar' do
+      linha.update!(content_attributes: { 'waha_call_summary' => { 'call_id' => 'C1', 'outcome' => 'missed', 'is_video' => false, 'at' => 1 } })
+
+      post "#{base}/#{call.id}/avisar_admin", headers: agent.create_new_auth_token, as: :json
+
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(avisos.count).to eq(0)
+    end
+  end
+
   # #3509: o atendente liga para o cliente.
   describe 'ligar para o cliente' do
     let(:contact) do

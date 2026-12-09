@@ -31,6 +31,10 @@ const { contentAttributes, createdAt, call, messageType, conversationId } =
   useMessageContext();
 // #3508: com a gravação (ou o aviso dela), o cartão cresce e mostra o player e o resumo embaixo.
 const comGravacao = computed(() => Boolean(gravacaoDaLigacao(call?.value)));
+// Com o player à vista, a duração fica só nele (#3530: não repete "3 min 12 s" no cabeçalho).
+const comPlayer = computed(() =>
+  Boolean(gravacaoDaLigacao(call?.value)?.guardada)
+);
 const { t } = useI18n();
 
 const resumo = computed(
@@ -109,7 +113,9 @@ const larguraDoBalao = computed(() => {
 
 const detalhe = computed(() => {
   if (motivoDaIa.value && ligacaoPerdida(resumo.value)) return motivoDaIa.value;
-  const duracao = duracaoPorExtenso(resumo.value.duracao, t);
+  const duracao = comPlayer.value
+    ? ''
+    : duracaoPorExtenso(resumo.value.duracao, t);
   // Ligação feita (#3509): o título diz quem ligou; aqui vai só o resultado.
   if (deSaida.value && resumo.value.agente) {
     if (resumo.value.motivo) return t(MOTIVOS[resumo.value.motivo]);
@@ -245,6 +251,9 @@ const icone = computed(() => {
     <ResolverDaIa
       v-if="motivoDaIa && ligacaoPerdida(resumo)"
       :motivo="resumo.iaNaoAtendeu.motivo"
+      :nome="resumo.iaNaoAtendeu.nome"
+      :call-id="call?.id || null"
+      :avisado="call?.adminAvisado === true"
     />
     <FalasAoVivo
       v-if="comAgenteEmCurso"
@@ -256,6 +265,7 @@ const icone = computed(() => {
         :call="call"
         :conversation-id="conversationId"
         :hora="hora"
+        :quem-atendeu="resumo.agente || ''"
       />
     </div>
   </div>

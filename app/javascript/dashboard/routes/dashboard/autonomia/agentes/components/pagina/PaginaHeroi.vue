@@ -5,6 +5,7 @@ import AgenteStatus from '../AgenteStatus.vue';
 import AgenteInterruptor from '../AgenteInterruptor.vue';
 import AgenteBotao from '../AgenteBotao.vue';
 import MaisOpcoes from './MaisOpcoes.vue';
+import ParadaNoHeroi from './ParadaNoHeroi.vue';
 import { ESTADO, TRABALHANDO } from '../../utils/estadoDoAgente';
 
 // #1181 PR3 (protótipo T07, heroT07) — o único bloco navy da página: volta para a lista, foto, nome e
@@ -139,9 +140,11 @@ const aoVoltar = evento => {
             </p>
           </div>
         </div>
+        <!-- #3530: parada pela chave da conta, o interruptor fica travado (apertar não resolve e podia pausar a
+             agente) e o caminho aparece embaixo dele. -->
         <div
           v-if="podeGerenciar && estado !== ESTADO.FALTA_TERMINAR"
-          class="[grid-area:sw] justify-self-start lg:ps-20"
+          class="flex flex-col gap-1 [grid-area:sw] justify-self-start lg:ps-20"
         >
           <AgenteInterruptor
             data-interruptor
@@ -160,9 +163,10 @@ const aoVoltar = evento => {
                 nome,
               })
             "
-            :desabilitado="alternando"
+            :desabilitado="alternando || Boolean(TEXTO_PARADA[parada])"
             @alternar="emit('alternar', $event)"
           />
+          <ParadaNoHeroi v-if="TEXTO_PARADA[parada]" :parada="parada" />
         </div>
         <div
           v-if="podeGerenciar && acaoPrincipal"

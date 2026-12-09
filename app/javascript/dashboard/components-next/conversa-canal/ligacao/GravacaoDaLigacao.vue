@@ -3,12 +3,20 @@
 // player de áudio da conversa com o "Baixar" ao lado, e o que foi dito, recolhido. Sem áudio, diz o
 // que está acontecendo e dá o caminho (anotar o combinado). Sem resumo por causa da chave da OpenAI,
 // o administrador tem um passo; o atendente sabe a quem pedir.
+// #3530: quem vê os custos da conta (financial_view) tem "Ver custo na Gestão de IA", que abre a tela dos gastos da IA.
+// O custo não vem na ligação (ela vai para todo mundo da conta): o link só aparece quando essa tela abre para a pessoa.
 import { computed, ref, useTemplateRef } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
 import { usePermissionGranted } from 'dashboard/composables/useCanManage';
+import { getUserPermissions } from 'dashboard/helper/permissionsHelper';
+import {
+  isCrmKanbanEnabled,
+  routeIsAccessibleFor,
+} from 'dashboard/helper/routeHelpers';
 import { useMapGetter } from 'dashboard/composables/store';
 import { emitter } from 'shared/helpers/mitt';
+import { useConversaDaTela } from '../conversaDaTela';
 import AudioDoWhatsapp from '../audio/AudioDoWhatsapp.vue';
 import Button from 'dashboard/components-next/button/Button.vue';
 import Icon from 'dashboard/components-next/icon/Icon.vue';
@@ -20,6 +28,7 @@ import {
   destinoDaChave,
   gravacaoDaLigacao,
   nomeDeQuemAdministra,
+  nomeNaFala,
   tempoDaFala,
 } from './ligacao';
 import { useResumoPedido } from './useResumoPedido';
@@ -28,6 +37,8 @@ const props = defineProps({
   call: { type: Object, required: true },
   conversationId: { type: Number, default: null },
   hora: { type: String, default: '' },
+  // #3530: quem atendeu a ligação (a agente de IA ou a pessoa do painel), o nome que a linha da ligação já traz.
+  quemAtendeu: { type: String, default: '' },
 });
 
 const { t } = useI18n();
@@ -35,8 +46,24 @@ const router = useRouter();
 // Quem troca a chave da conta: o administrador ou a função com integration_manage.
 const resolveAChave = usePermissionGranted('integration_manage');
 const agentes = useMapGetter('agents/getAgents');
+const veCusto = usePermissionGranted('financial_view');
+const usuario = useMapGetter('getCurrentUser');
+const contaId = useMapGetter('getCurrentAccountId');
+// A Gestão de IA mora no CRM e só abre com a IA do CRM ligada e para quem a rota aceita: sem isso, o link levaria para
+// uma tela que manda a pessoa de volta.
+const linkDoCusto = computed(() => {
+  if (!veCusto.value || !isCrmKanbanEnabled()) return null;
+  if (window.globalConfig?.CRM_AI_ENABLED !== 'true') return null;
+  const rota = router.resolve({
+    name: 'crm_ai_usage_index',
+    params: { accountId: contaId.value },
+  });
+  const permissoes = getUserPermissions(usuario.value, contaId.value);
+  return routeIsAccessibleFor(rota, permissoes) ? rota.href : null;
+});
 const globalConfig = useMapGetter('globalConfig/get');
 const player = useTemplateRef('player');
+const conversa = useConversaDaTela();
 
 const estado = computed(() => gravacaoDaLigacao(props.call));
 const marca = computed(() => globalConfig.value?.installationName || '');
@@ -125,10 +152,24 @@ const ouvirDe = segundos => {
   player.value?.ouvirDe(segundos);
 };
 
-const quemFalou = fala =>
-  fala.lado === 'cliente'
-    ? t('LIGACAO_NO_PAINEL.GRAVACAO.CLIENTE')
+// "Carlos:" e "Bia:", os mesmos nomes da ligação ao vivo. "Cliente:" e "Atendente:" só quando o nome não chega.
+const nomeDoCliente = computed(() =>
+  nomeNaFala(conversa.value?.meta?.sender?.name)
+);
+const nomeDeQuemAtendeu = computed(() => nomeNaFala(props.quemAtendeu));
+const quemFalou = fala => {
+  if (fala.lado === 'cliente')
+    return nomeDoCliente.value
+      ? `${nomeDoCliente.value}:`
+      : t('LIGACAO_NO_PAINEL.GRAVACAO.CLIENTE');
+  return nomeDeQuemAtendeu.value
+    ? `${nomeDeQuemAtendeu.value}:`
     : t('LIGACAO_NO_PAINEL.GRAVACAO.ATENDENTE');
+};
+// No player, quem atendeu com o telefone (no lugar do círculo laranja do arquivo de áudio).
+const rostoDaLigacao = computed(() =>
+  props.quemAtendeu ? { name: props.quemAtendeu, src: '' } : null
+);
 
 const TEXTO = 'text-[14px] leading-[20px] text-[#0A0A0A] dark:text-[#FAFAFA]';
 const APOIO = 'text-[13px] leading-[18px] text-[#3B3B3B] dark:text-[#D1D1D1]';
@@ -256,7 +297,11 @@ const corDeQuemFalou = fala =>
       <!-- 2. Um toque para ouvir, e o Baixar ao lado -->
       <div class="flex items-center gap-1 -mx-1">
         <div class="min-w-0 flex-1">
-          <AudioDoWhatsapp ref="player" :attachment="anexo" />
+          <AudioDoWhatsapp
+            ref="player"
+            :attachment="anexo"
+            :rosto-da-ligacao="rostoDaLigacao"
+          />
         </div>
         <a
           v-if="linkParaBaixar"
@@ -270,6 +315,16 @@ const corDeQuemFalou = fala =>
           <Icon icon="i-lucide-download" class="size-5" />
         </a>
       </div>
+      <a
+        v-if="linkDoCusto"
+        :href="linkDoCusto"
+        class="self-start inline-flex items-center gap-1 min-h-11 -my-2 text-[14px] font-medium hover:underline"
+        :class="VERDE"
+        data-ver-custo
+      >
+        <Icon icon="i-lucide-receipt" class="size-4" />
+        {{ t('LIGACAO_NO_PAINEL.GRAVACAO.VER_CUSTO') }}
+      </a>
       <template v-if="estado.estado === 'parcial'">
         <p class="m-0 -mt-1" :class="APOIO">{{ parouEm }}</p>
         <Button

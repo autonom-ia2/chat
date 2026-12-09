@@ -1,13 +1,15 @@
 <script setup>
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useQuemAdministra } from 'dashboard/components-next/conversa-canal/ligacao/useQuemAdministra';
 import AgenteBotao from '../AgenteBotao.vue';
 import { usePermissoesDaJornada } from '../../composables/usePermissoesDaJornada';
 import { useCaminhosDasLigacoes } from '../../composables/useLigacoesDoAgente';
 
 // #3530 — a faixa da página quando a OpenAI recusou a chave da conta na última ligação (sem crédito ou chave que não
 // vale mais). A agente está ligada, mas parada também nas mensagens, porque a chave é a mesma. Quem administra a conta
-// tem o caminho (sem crédito, a cobrança da OpenAI; chave recusada, a página da chave); a equipe lê quem resolve.
+// tem o caminho (sem crédito, a cobrança da OpenAI; chave recusada, a página da chave); a equipe lê quem resolve, pelo
+// nome de quem administra a conta.
 const props = defineProps({
   // 'sem_credito' | 'chave_invalida'
   parada: { type: String, required: true },
@@ -17,6 +19,7 @@ const props = defineProps({
 const { t } = useI18n();
 const { podeColocarChave } = usePermissoesDaJornada();
 const { resolverAChave } = useCaminhosDasLigacoes();
+const quemAdministra = useQuemAdministra();
 // Chaves por extenso: a trava de i18n confere cada uma.
 const FAIXA_DA_PARADA = {
   sem_credito: {
@@ -58,7 +61,10 @@ const faixa = computed(() => FAIXA_DA_PARADA[props.parada] || null);
         </p>
         <p class="m-0 text-n-slate-11">
           {{
-            t(podeColocarChave ? faixa.textoAdmin : faixa.textoEquipe, { nome })
+            t(podeColocarChave ? faixa.textoAdmin : faixa.textoEquipe, {
+              nome,
+              admin: quemAdministra,
+            })
           }}
         </p>
       </div>

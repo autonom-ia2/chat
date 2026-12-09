@@ -17,7 +17,7 @@ vi.mock('dashboard/composables/useIntegrationHook', () => ({
 
 const VOLTAR = '/app/accounts/1/agentes/7';
 
-const montar = ({ dispatch, integracoes = [] }) => {
+const montar = ({ dispatch, integracoes = [], query = { voltar: VOLTAR } }) => {
   const getters = reactive({
     'integrations/getUIFlags': { isFetching: false },
     'integrations/getAppIntegrations': integracoes,
@@ -37,7 +37,7 @@ const montar = ({ dispatch, integracoes = [] }) => {
       mocks: {
         $t: key => key,
         $store: store,
-        $route: { query: { voltar: VOLTAR }, params: { accountId: '1' } },
+        $route: { query, params: { accountId: '1' } },
         $router: { push },
       },
       stubs: {
@@ -94,5 +94,25 @@ describe('IntegrationHooks (#3530)', () => {
     expect(botoes).toHaveLength(1);
     await botoes[0].trigger('click');
     expect(push).toHaveBeenCalledWith(VOLTAR);
+  });
+
+  it('quem veio de outra tela vê só "Salvar e voltar": o cartão com "Conectar" fica de fora', async () => {
+    integration.value = { id: 'crm_kanban_ai', hooks: [] };
+    const integracoes = [{ id: 'crm_kanban_ai' }];
+    const veio = montar({ dispatch: vi.fn(async () => {}), integracoes });
+    await flushPromises();
+    expect(
+      veio.wrapper.findComponent({ name: 'SingleIntegrationHooks' }).exists()
+    ).toBe(false);
+
+    const direto = montar({
+      dispatch: vi.fn(async () => {}),
+      integracoes,
+      query: {},
+    });
+    await flushPromises();
+    expect(
+      direto.wrapper.findComponent({ name: 'SingleIntegrationHooks' }).exists()
+    ).toBe(true);
   });
 });

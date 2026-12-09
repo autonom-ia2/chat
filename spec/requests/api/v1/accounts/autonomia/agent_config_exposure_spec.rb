@@ -80,6 +80,28 @@ RSpec.describe 'Autonomia agent config exposure', type: :request do
     end
   end
 
+  # #3530: o cartão da lista diz "· atende ligações"; a lista traz as ligações de cada agente, como a página dele.
+  describe 'GET /api/v1/accounts/:account_id/autonomia/agents (ligações)' do
+    def ligacoes_na_lista
+      get "/api/v1/accounts/#{account.id}/autonomia/agents", headers: administrator.create_new_auth_token, as: :json
+      expect(response).to have_http_status(:success)
+      response.parsed_body['payload'].find { |item| item['id'] == agent.id }
+    end
+
+    it 'não traz as ligações sem as flags do agente de voz' do
+      expect(ligacoes_na_lista).not_to have_key('ligacoes')
+    end
+
+    it 'com as flags, traz as ligações no mesmo formato da página do agente' do
+      account.enable_features!('agente_de_voz', Waha::Ligacoes::Chave::FLAG)
+
+      ligacoes = ligacoes_na_lista['ligacoes']
+
+      expect(ligacoes.keys).to match_array(%w[regra canal chave_propria voz atende parada])
+      expect(ligacoes).to include('regra' => nil, 'canal' => nil, 'chave_propria' => false)
+    end
+  end
+
   describe 'PATCH /api/v1/accounts/:account_id/autonomia/agents/:id' do
     # #2490: só o Construtor escreve o canal pedido; a API de edição não o troca.
     it 'keeps the channel asked to the Builder when the config is saved through the API' do

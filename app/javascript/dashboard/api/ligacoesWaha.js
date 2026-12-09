@@ -38,6 +38,11 @@ class LigacoesWahaAPI extends ApiClient {
     return axios.post(`${this.url}/${id}/resumir`);
   }
 
+  // #3530: a agente de IA não pôde atender; avisa quem administra a conta (uma vez por ligação, o servidor garante).
+  avisarAdmin(id) {
+    return axios.post(`${this.url}/${id}/avisar_admin`);
+  }
+
   ativa() {
     return axios.get(`${this.url}/ativa`);
   }

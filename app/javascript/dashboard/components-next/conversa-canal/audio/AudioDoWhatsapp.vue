@@ -26,6 +26,9 @@ import { useRostoDoEco } from '../useRostoDoEco';
 
 const props = defineProps({
   attachment: { type: Object, required: true },
+  // #3530: a gravação de uma ligação mostra quem atendeu ({ name, src }) com o telefone, no lugar do círculo laranja
+  // do arquivo de áudio. null nos outros áudios.
+  rostoDaLigacao: { type: Object, default: null },
 });
 
 const { t } = useI18n();
@@ -350,6 +353,19 @@ const rosto = computed(
       </button>
       <!-- #3508: o círculo do arquivo de áudio também toca e pausa (o alvo maior ao toque). O play ao lado
            continua sendo o controle do teclado e do leitor de tela. -->
+      <span
+        v-else-if="rostoDaLigacao"
+        class="relative flex-shrink-0"
+        aria-hidden="true"
+        data-rosto-da-ligacao
+      >
+        <Avatar v-bind="rostoDaLigacao" :size="52" rounded-full />
+        <span
+          class="absolute bottom-0 grid place-content-center size-[22px] rounded-full bg-white dark:bg-[#242626] text-[#008069] dark:text-[#21C063] ltr:left-0 rtl:right-0"
+        >
+          <Icon icon="i-ph-phone-fill" class="size-[14px]" />
+        </span>
+      </span>
       <button
         v-else-if="deArquivo"
         type="button"

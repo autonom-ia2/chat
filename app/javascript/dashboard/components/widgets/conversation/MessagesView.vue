@@ -16,6 +16,7 @@ import Banner from 'dashboard/components/ui/Banner.vue';
 import Spinner from 'dashboard/components-next/spinner/Spinner.vue';
 import ResizableEditorWrapper from './ResizableEditorWrapper.vue';
 import ReferralBubble from 'dashboard/components-next/Conversation/ReferralBubble.vue';
+import LugarDaLigacaoNaConversa from 'dashboard/components-next/call/waha/LugarDaLigacaoNaConversa.vue';
 
 // stores and apis
 import { mapGetters } from 'vuex';
@@ -94,6 +95,7 @@ export default {
     EncaminharDaConversa,
     FaixaDeNaoLidas,
     ComentarioNaConversa,
+    LugarDaLigacaoNaConversa,
   },
   mixins: [inboxMixin],
   setup() {
@@ -1061,6 +1063,8 @@ export default {
         />
       </template>
     </MessageList>
+    <!-- #3530: o cartão da ligação desta conversa entra aqui, acima da caixa de escrever, sem cobrir as mensagens. -->
+    <LugarDaLigacaoNaConversa />
     <div
       class="flex relative flex-col bg-n-surface-1"
       :class="[

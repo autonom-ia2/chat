@@ -5,7 +5,7 @@
 # `unknown_state`, para o motor que não respondeu a tempo nem disse depois se atendeu).
 class Api::V1::Accounts::WahaCallsController < Api::V1::Accounts::BaseController
   before_action :exigir_a_flag
-  before_action :set_call, only: %i[accept reject terminate audio_token agente resumir]
+  before_action :set_call, only: %i[accept reject terminate audio_token agente resumir avisar_admin]
   before_action :exigir_quem_fez, only: %i[accept reject terminate]
   before_action :set_inbox, only: %i[chave mudar_chave mudar_limite]
   before_action :exigir_quem_gerencia_a_caixa, only: %i[mudar_chave mudar_limite]
@@ -72,6 +72,17 @@ class Api::V1::Accounts::WahaCallsController < Api::V1::Accounts::BaseController
     Waha::Ligacoes::Resumo.new(@call).marcar!(estado: 'fazendo')
     Waha::Ligacoes::ResumoJob.perform_later(@call.id)
     head :accepted
+  end
+
+  # #3530: a agente de IA não pôde atender (sem a chave da conta, sem crédito, chave recusada) e quem está na conversa
+  # toca "Avisar {admin}": os administradores da conta recebem o pedido. Uma vez por ligação, com a marca no registro:
+  # o segundo toque, de quem for, responde o mesmo sem avisar de novo. 422 na ligação em que a agente não ficou parada.
+  def avisar_admin
+    aviso = Waha::Ligacoes::AvisoAoAdmin.new(@call, Current.user)
+    return render json: { error: 'nothing_to_report' }, status: :unprocessable_entity unless aviso.cabe?
+
+    aviso.avisar!
+    render json: { avisado: true }
   end
 
   # A ligação em curso de quem pediu (a página recarregou no meio dela), ou 204.

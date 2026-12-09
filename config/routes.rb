@@ -1212,6 +1212,8 @@ Rails.application.routes.draw do
                 post :audio_token
                 post :agente
                 post :resumir
+                # #3530: a agente de IA não pôde atender; quem está na conversa avisa o administrador.
+                post :avisar_admin
               end
               collection do
                 get :ativa

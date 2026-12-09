@@ -82,6 +82,16 @@ export default {
         isEmptyObject(this.integration)
       );
     },
+    // #3530: quem chega à chave vindo de outra tela (as ligações do agente, a conversa, a página Ligações) tem um só
+    // caminho, "Salvar e voltar". O cartão da integração embaixo, com o próprio "Conectar", fica de fora.
+    veioDeOutraTela() {
+      return (
+        this.isCrmAiKey &&
+        Boolean(
+          voltarDaChave(this.$route.query.voltar, this.$route.params.accountId)
+        )
+      );
+    },
     naoCarregou() {
       return (
         this.semAIntegracao &&
@@ -216,7 +226,7 @@ export default {
 
         <ChaveDaIaDaConta v-if="isCrmAiKey" ref="chaveDaIa" class="mb-4" />
 
-        <div v-if="isIntegrationSingle">
+        <div v-if="isIntegrationSingle && !veioDeOutraTela">
           <SingleIntegrationHooks
             :integration-id="integrationId"
             @add="openAddHookModal"

@@ -10,7 +10,13 @@ import GravacaoDaLigacao from '../GravacaoDaLigacao.vue';
 import { ANOTAR_LIGACAO, LINK_CREDITO_DA_OPENAI } from '../ligacao';
 
 const push = vi.fn();
-vi.mock('vue-router', () => ({ useRouter: () => ({ push }) }));
+const GESTAO_DE_IA = {
+  href: '/app/accounts/1/crm/ai-usage',
+  meta: { permissions: ['administrator', 'agent', 'crm_view_reports'] },
+};
+vi.mock('vue-router', () => ({
+  useRouter: () => ({ push, resolve: () => GESTAO_DE_IA }),
+}));
 vi.mock('dashboard/api/ligacoesWaha', () => ({
   default: { resumir: vi.fn() },
 }));
@@ -21,9 +27,14 @@ const TEXTO = ptBR.LIGACAO_NO_PAINEL.GRAVACAO;
 const ADMIN = { id: 1, accounts: [{ id: 1, permissions: ['administrator'] }] };
 const AGENTE = { id: 2, accounts: [{ id: 1, permissions: ['agent'] }] };
 
-const montar = ({ call, usuario = ADMIN } = {}) =>
+const montar = ({
+  call,
+  usuario = ADMIN,
+  cliente = null,
+  quemAtendeu = '',
+} = {}) =>
   mount(GravacaoDaLigacao, {
-    props: { call, conversationId: 42, hora: '14:02' },
+    props: { call, conversationId: 42, hora: '14:02', quemAtendeu },
     global: {
       plugins: [
         createStore({
@@ -31,6 +42,8 @@ const montar = ({ call, usuario = ADMIN } = {}) =>
             getCurrentUser: () => usuario,
             getCurrentAccountId: () => 1,
             getCurrentCustomRoleId: () => null,
+            getSelectedChat: () =>
+              cliente ? { meta: { sender: { name: cliente } } } : {},
             'agents/getAgents': () => [
               { role: 'administrator', name: 'Ana Souza' },
             ],
@@ -74,6 +87,65 @@ describe('GravacaoDaLigacao', () => {
 
     await wrapper.get('[data-ver-falas]').trigger('click');
     expect(wrapper.get('[data-falas]').text()).toContain('Quero mudar.');
+  });
+
+  describe('o custo na Gestão de IA (#3530)', () => {
+    const pronta = () =>
+      gravada({ estado: 'pronto', quis: 'Mudar o plano.' }, { falas: [] });
+    afterEach(() => {
+      window.globalConfig = {};
+    });
+
+    it('quem vê os custos da conta tem o link para a Gestão de IA', () => {
+      window.globalConfig = {
+        CRM_KANBAN_ENABLED: 'true',
+        CRM_AI_ENABLED: 'true',
+      };
+      const wrapper = montar({ call: pronta() });
+
+      const link = wrapper.get('[data-ver-custo]');
+      expect(link.attributes('href')).toBe(GESTAO_DE_IA.href);
+      expect(link.text()).toContain(TEXTO.VER_CUSTO);
+    });
+
+    it('quem não vê os custos não vê nada', () => {
+      window.globalConfig = {
+        CRM_KANBAN_ENABLED: 'true',
+        CRM_AI_ENABLED: 'true',
+      };
+      const wrapper = montar({ call: pronta(), usuario: AGENTE });
+
+      expect(wrapper.find('[data-ver-custo]').exists()).toBe(false);
+    });
+
+    it('sem a IA do CRM ligada, a tela não abriria: sem link', () => {
+      window.globalConfig = { CRM_KANBAN_ENABLED: 'true' };
+      const wrapper = montar({ call: pronta() });
+
+      expect(wrapper.find('[data-ver-custo]').exists()).toBe(false);
+    });
+  });
+
+  it('o que foi dito diz o nome de quem falou: o cliente e a agente (#3530)', async () => {
+    const wrapper = montar({
+      cliente: 'Carlos Pereira',
+      quemAtendeu: 'Bia',
+      call: gravada(
+        { estado: 'pronto', quis: 'Mudar o plano.' },
+        {
+          falas: [
+            { t: 7, lado: 'cliente', texto: 'Quero mudar.' },
+            { t: 9, lado: 'atendente', texto: 'Claro, vamos ver.' },
+          ],
+        }
+      ),
+    });
+
+    await wrapper.get('[data-ver-falas]').trigger('click');
+    const falas = wrapper.get('[data-falas]').text();
+    expect(falas).toContain('Carlos:');
+    expect(falas).toContain('Bia:');
+    expect(falas).not.toContain(TEXTO.CLIENTE);
   });
 
   it('não gravada: diz que a equipe foi avisada e o Anotar abre a nota começada', async () => {

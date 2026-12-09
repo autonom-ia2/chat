@@ -110,11 +110,14 @@ const chamando = computed(() =>
 const acompanharNaConversa = computed(
   () => comAgenteIa.value && Boolean(props.conversaId) && !props.naConversa
 );
+// Na própria conversa, a agente já atendendo: o cartão vira uma linha ("Bia está na ligação · Fechar"), e as falas
+// ao vivo da conversa ficam à vista.
+const linhaDaAgente = computed(() => comAgenteIa.value && props.naConversa);
 // Recusar derruba a ligação também no celular: fica escondido atrás de uma confirmação.
 const confirmandoRecusa = ref(false);
 // "Vou atender no celular" não mexe na ligação: só lembra de pegar o celular e fecha o cartão.
 const indoProCelular = ref(false);
-// "Deixar com Bia" fica no lugar de Recusar: com a agente de IA, recusar derrubaria a ligação que ela pode atender.
+// "Passar para Bia" fica no lugar de Recusar: com a agente de IA, recusar derrubaria a ligação que ela pode atender.
 const mostraDeixarComAgente = computed(
   () =>
     tocando.value &&
@@ -386,6 +389,29 @@ const BOTAO = 'flex-1 !h-11';
     />
   </div>
 
+  <!-- Uma linha: a agente de IA atendeu e a pessoa já está na conversa da ligação -->
+  <div
+    v-else-if="linhaDaAgente"
+    class="dark flex items-center gap-3 h-14 ps-3 pe-2 bg-n-call-widget rounded-2xl shadow-xl outline outline-1 outline-n-call-widget-border"
+    role="status"
+    data-linha-da-agente
+  >
+    <Icon icon="i-ph-sparkle-bold" class="size-5 shrink-0 text-n-teal-11" />
+    <span
+      class="flex-1 min-w-0 truncate text-sm font-medium text-n-call-widget-text"
+    >
+      {{ t('LIGACAO_NO_PAINEL.CONVERSA.AGENTE_NA_LIGACAO', { nome: colega }) }}
+    </span>
+    <NextButton
+      :label="tx('FECHAR')"
+      slate
+      faded
+      sm
+      class="!h-11"
+      @click="emit('fechar')"
+    />
+  </div>
+
   <div
     v-else
     class="dark flex flex-col gap-4 p-4 bg-n-call-widget rounded-2xl shadow-xl outline outline-1 outline-n-call-widget-border"
@@ -396,7 +422,7 @@ const BOTAO = 'flex-1 !h-11';
     <div class="flex items-center gap-2 min-w-0">
       <Icon icon="i-ri-whatsapp-fill" class="size-4 shrink-0 text-n-teal-10" />
       <span class="text-sm text-n-call-widget-sub-text truncate flex-1 min-w-0">
-        {{ caixa ? `${tx('TIPO')} · ${caixa}` : tx('TIPO') }}
+        {{ caixa || tx('TIPO') }}
       </span>
       <span
         class="flex items-center gap-1.5 text-sm font-medium shrink-0"
@@ -723,7 +749,7 @@ const BOTAO = 'flex-1 !h-11';
       />
       <NextButton
         v-if="mostraDeixarComAgente"
-        :label="tx('DEIXAR_COM', { nome: agente })"
+        :label="tx('PASSAR_PARA', { nome: agente })"
         teal
         ghost
         class="!h-11 ms-auto"

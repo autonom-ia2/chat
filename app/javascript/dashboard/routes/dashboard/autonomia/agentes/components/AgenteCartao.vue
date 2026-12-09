@@ -8,6 +8,7 @@ import AgenteMenuMais from './AgenteMenuMais.vue';
 import AgenteEsperando from './AgenteEsperando.vue';
 import { ESTADO, TRABALHANDO, estadoDoAgente } from '../utils/estadoDoAgente';
 import { ehAjudante, nomesQueAjuda } from '../utils/ajudante';
+import { estadoDasLigacoes } from '../composables/useLigacoesDoAgente';
 
 // #1181 (protótipo T02) — cartão do agente na lista.
 // - Atendendo/Parado: o cartão inteiro abre o agente. Atendendo mostra onde responde (nome do canal
@@ -19,6 +20,7 @@ import { ehAjudante, nomesQueAjuda } from '../utils/ajudante';
 // L2, só o papel). Não mostra os números da semana do principal nem "Responde no".
 // Tema 14 (#1434) — o ajudante diz quem ajuda ("Ajuda: Clara, Bruno"), ligado ou parado, e não leva o selo
 // do Copiloto da equipe: ele é interno, mas ajuda agentes, não a equipe.
+// #3530 — quem atende ligações de verdade (regra ativa, chave da conta, sem parada) diz isso ao lado de onde responde.
 const props = defineProps({
   agente: { type: Object, required: true },
   numeros: { type: Object, default: null },
@@ -69,6 +71,12 @@ const onde = computed(() => {
   }
   return t('AGENTS.JORNADA.CARTAO.ONDE_N_CANAIS', { n: total }, total);
 });
+
+const ondeELigacoes = computed(() =>
+  estadoDasLigacoes(props.agente.ligacoes) === 'ligado'
+    ? t('AGENTS.JORNADA.CARTAO.ONDE_E_LIGACOES', { onde: onde.value })
+    : onde.value
+);
 
 // O agente que só responde comentários: de quantos posts e anúncios cuida. Os posts dele não viram cartão em "Todos".
 const cuida = computed(() =>
@@ -218,7 +226,9 @@ const itensDoMenu = computed(() => [
         >{{ linha }}</span
       >
       <template v-if="atendendo && !interno">
-        <span data-onde class="text-sm text-n-slate-12">{{ onde }}</span>
+        <span data-onde class="text-sm text-n-slate-12">{{
+          ondeELigacoes
+        }}</span>
         <span
           v-if="numeros && semConversas"
           data-semana
