@@ -13,8 +13,12 @@ const TEXTO_DO_CODIGO = {
     t('AGENTS.CONTRATADOS.ERRO.NOME_CORRETORA', { maximo: MAX_NOME }),
   sobre_corretora: t =>
     t('AGENTS.CONTRATADOS.ERRO.SOBRE_CORRETORA', { maximo: MAX_SOBRE }),
-  // #3505 — o horário da equipe (nenhum dia aberto, ou fecha antes de abrir).
-  horario_equipe: t => t('AGENTS.CONTRATADOS.HORARIO.ERRO'),
+  // #3505 — o horário da equipe (nenhum dia aberto, ou fecha antes de abrir). O botão é o "Salvar" da gaveta: no
+  // contratar, o formulário troca este texto pelo dele, com "Contratar".
+  horario_equipe: t =>
+    t('AGENTS.CONTRATADOS.HORARIO.ERRO', {
+      acao: t('AGENTS.CONTRATADOS.CORRETORA.SALVAR'),
+    }),
   // #3505 — o jeito de atender fora dos dois valores.
   comportamento: t => t('AGENTS.CONTRATADOS.JEITO.ERRO'),
   acesso_incompleto: t => t('AGENTS.CONTRATADOS.ERRO.ACESSO_INCOMPLETO'),

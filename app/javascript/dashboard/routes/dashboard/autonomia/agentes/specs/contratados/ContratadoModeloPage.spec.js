@@ -194,8 +194,13 @@ describe('ContratadoModeloPage (#3211)', () => {
         '[data-horario-equipe] [data-dia] input[type="checkbox"]'
       ),
     ].filter(caixa => caixa.checked);
-    marcados.forEach(caixa => caixa.click());
-    await nextTick();
+    // Um toque por vez, como a pessoa faz: cada um parte dos dias que o anterior deixou.
+    // eslint-disable-next-line no-restricted-syntax
+    for (const caixa of marcados) {
+      caixa.click();
+      // eslint-disable-next-line no-await-in-loop
+      await nextTick();
+    }
     await enviar();
 
     expect(api.contratar).not.toHaveBeenCalled();

@@ -19,6 +19,7 @@ const TEXTOS = {
   'H.DAS_AS': 'das {abre} às {fecha}',
   'H.O_DIA_TODO': 'o dia todo',
   'H.GRUPO': '{dias}, {horas}',
+  'H.TODOS_OS_DIAS': 'todos os dias',
 };
 const t = (chave, valores = {}) =>
   Object.entries(valores).reduce(
@@ -80,6 +81,13 @@ describe('horarioDaEquipe (#3505)', () => {
     });
     expect(resumoDoHorario(t, 'H', fimDeSemana)).toEqual([
       'sábado e domingo, o dia todo',
+    ]);
+    const semanaToda = comDias({
+      6: { ligado: true },
+      0: { ligado: true },
+    });
+    expect(resumoDoHorario(t, 'H', semanaToda)).toEqual([
+      'todos os dias, das 09:00 às 18:00',
     ]);
   });
 

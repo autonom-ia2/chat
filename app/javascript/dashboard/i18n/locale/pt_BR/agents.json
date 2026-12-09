@@ -4218,7 +4218,7 @@
       },
       "CONTRATAR": {
         "TITULO": "Contratar o agente",
-        "PASSO": "Passo 1 de 3: sobre a sua corretora.",
+        "PASSO": "Passo 1 de 3: a sua corretora e o jeito de atender.",
         "ENVIAR": "Contratar",
         "ENVIANDO": "Contratando…",
         "NOME": {
@@ -4233,7 +4233,7 @@
         "SOBRE": {
           "ROTULO": "Sobre a corretora, promoções e avisos (pode deixar para depois)",
           "EXEMPLO": "Ex.: Corretora em Campinas desde 2010. Atendemos famílias e empresas. Até o fim de dezembro, temos condição especial para famílias.",
-          "AJUDA": "O agente usa este texto para apresentar a corretora e contar promoções e avisos. Ele só diz o que está escrito aqui. O preço da cotação não muda.",
+          "AJUDA": "O agente usa este texto para apresentar a corretora e contar promoções e avisos. Só diz o que está escrito aqui. O preço da cotação não muda.",
           "CONTADOR": "{atual} de {maximo}"
         }
       },
@@ -4247,7 +4247,7 @@
         "ACESSO_INCOMPLETO": "Preencha o login e a senha da seguradora.",
         "COMISSAO_FORA_DA_FAIXA": "Escolha uma das comissões da lista.",
         "ACESSO_PENDENTE": "Cadastre e confira o acesso primeiro. Depois dá para trocar a comissão.",
-        "GENERICO": "Não deu certo agora. Tente de novo em alguns minutos."
+        "GENERICO": "Não deu certo agora. O que você preencheu continua aqui. Tente de novo em alguns minutos."
       },
       "ACESSO": {
         "TITULO": "Acesso ao portal da Universal",
@@ -4328,7 +4328,7 @@
         "TITULO": "Corretora",
         "NOME": "Nome da corretora",
         "SOBRE": "Sobre a corretora, promoções e avisos",
-        "SOBRE_AJUDA": "{nome} usa na conversa: para apresentar a corretora e, na hora certa, para contar uma promoção ou aviso. Só diz o que estiver escrito aqui e nunca muda o preço da cotação.",
+        "SOBRE_AJUDA": "{nome} usa este texto para apresentar a corretora e contar promoções e avisos. Só diz o que está escrito aqui. O preço da cotação não muda.",
         "CANCELAR": "Cancelar",
         "SALVAR": "Salvar",
         "FEITO": "Pronto. {nome} já usa os dados novos da corretora."
@@ -4452,7 +4452,7 @@
         "AJUDA": "Os dias e as horas em que alguém da corretora responde o cliente. Fora desse horário, quando o agente chamar a equipe, ele conta ao cliente quando vocês voltam. Isso não muda quando o agente atende.",
         "AJUDA_DO_AGENTE": "Os dias e as horas em que alguém da corretora responde o cliente. Fora desse horário, quando {nome} chamar a equipe, conta ao cliente quando vocês voltam. Isso não muda quando {nome} atende.",
         "FUSO": "As horas valem no fuso horário da sua conta.",
-        "ERRO": "Não conseguimos salvar este horário. Toque em Salvar de novo. Se não der, chame o suporte pelo botão de ajuda.",
+        "ERRO": "Não deu para guardar este horário. Confira os dias e aperte {acao} de novo. Se continuar, fale com o suporte da Autonom.ia.",
         "ERRO_SEM_DIA": "Marque pelo menos um dia em que a sua equipe atende.",
         "ERRO_HORAS": "Num dos dias, a hora de fechar ficou antes da hora de abrir. Arrume o dia marcado em vermelho.",
         "FEITO": "Pronto. {nome} já usa o horário novo da equipe.",
@@ -4471,11 +4471,13 @@
         "O_DIA_TODO": "o dia todo",
         "GRUPO": "{dias}, {horas}",
         "MUDAR_DIAS": "Mudar os dias",
-        "ESCONDER_DIAS": "Esconder os dias"
+        "ESCONDER_DIAS": "Esconder os dias",
+        "TODOS_OS_DIAS": "todos os dias"
       },
       "JEITO": {
         "ROTULO": "Jeito de atender",
         "AJUDA": "Escolha como o agente explica o seguro. Nos dois jeitos ele só diz o que está nas regras oficiais e cota com os dados do cliente.",
+        "AJUDA_DO_AGENTE": "Escolha como {nome} explica o seguro. Nos dois jeitos, só diz o que está nas regras oficiais e cota com os dados do cliente.",
         "CONSULTIVO": "Consultivo",
         "CONSULTIVO_TEXTO": "Explica o que o cliente vai receber antes de cotar.",
         "OBJETIVO": "Objetivo",
