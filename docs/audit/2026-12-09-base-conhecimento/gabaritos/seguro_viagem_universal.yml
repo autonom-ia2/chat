@@ -1,0 +1,191 @@
+# Gabarito de busca e resposta: agente Seguro Viagem Universal (Bia).
+# Base: app/services/autonomia/agents/contratados/seguro_viagem_universal/base/*.md
+# Âncora = frase literal de um bloco "### " da base; várias âncoras numa pergunta são alternativas.
+# Perguntas com fora: true tratam de assunto que a base não responde (conferido com busca na base).
+perguntas:
+  # --- coberturas ---
+  - pergunta: "se eu ficar doente la fora o seguro paga o hospital?"
+    tipo: cobertura
+    esperado: "Paga, se for doença súbita ou acidente durante a viagem: o seguro cobre as despesas médicas e de hospital até o limite do plano. O melhor é falar com a central antes, que indica onde ir."
+    ancoras: ["esta cobertura garante a indenização das despesas médico-hospitalares efetuadas pelo Segurado para seu atendimento"]
+  - pergunta: "se me der dor de dente na viagem o seguro cobre?"
+    tipo: cobertura
+    esperado: "Cobre se o plano tiver a cobertura odontológica: tratamento em dente natural permanente por acidente ou problema súbito durante a viagem, até o limite do plano, que aparece na cotação."
+    ancoras: ["que exijam o tratamento em dentes naturais permanentes"]
+  - pergunta: "a cia aerea perdeu minha mala e agora?"
+    tipo: cobertura
+    esperado: "Antes de sair do desembarque, reclame no balcão da companhia e pegue o registro de bagagem extraviada (PIR), que é condição da cobertura. Se o plano tiver perda de bagagem, o seguro paga a diferença entre o prejuízo e o que a companhia já pagou, até o limite; só vale bagagem despachada."
+    ancoras: ["paga a diferença entre o prejuízo e o que a companhia já pagou", "quando os prejuízos decorrentes da perda excederem o valor pago pela Empresa responsável pelo transporte"]
+  - pergunta: "e se ela so atrasar?"
+    tipo: continuacao
+    antes: "a cia aerea perdeu minha mala e agora?"
+    esperado: "Se o plano tiver atraso de bagagem, ele reembolsa a compra de itens de primeira necessidade (roupa, higiene, remédio) quando a mala não aparece em até 6 horas depois da reclamação na companhia. Não vale para o atraso na volta para casa."
+    ancoras: ["não localizada no prazo de até 6 (seis) horas"]
+  - pergunta: "meu voo atrasou umas 8h, o seguro paga alguma coisa?"
+    tipo: cobertura
+    esperado: "Se o plano tiver atraso de voo, reembolsa alimentação, transporte entre aeroporto e hotel e hospedagem que a companhia não pagou, quando o atraso passa de 6 horas. Precisa ser voo regular (fretado não entra) e ter reclamação formal na companhia."
+    ancoras: ["quando o voo atrasa mais de 6 horas", "caso seu voo atrase por período superior a 6 (Seis) horas"]
+  - pergunta: "se eu ficar doente antes e nao puder viajar, o seguro devolve o q gastei na viagem?"
+    tipo: cobertura
+    esperado: "Se o plano tiver cancelamento de viagem, paga o que não foi devolvido (passagem, hotel, aluguel de carro, ingressos), até o limite, quando um motivo previsto, como impedimento médico seu ou de parente próximo, acontece depois da compra da viagem e impede o início dela. Só vale a partir das 24 horas da data do pagamento do seguro."
+    ancoras: ["ela paga o que não foi devolvido da viagem", "garante o pagamento de indenização das despesas não reembolsáveis por cancelamento antecipado da viagem segurada"]
+  - pergunta: "se eu morrer num acidente na viagem minha familia recebe alguma coisa?"
+    tipo: cobertura
+    esperado: "Se o plano tiver morte acidental em viagem, o seguro paga o valor dessa cobertura aos beneficiários quando a morte é por acidente durante a viagem."
+    ancoras: ["garante o pagamento do Capital Segurado em caso de falecimento do Segurado, por acidente pessoal"]
+  - pergunta: "e se for meu filho de 10 anos?"
+    tipo: continuacao
+    antes: "se eu morrer num acidente na viagem minha familia recebe alguma coisa?"
+    esperado: "Para menor de 14 anos essa cobertura não paga o valor do plano: só reembolsa as despesas com o funeral (inclusive o traslado), com os comprovantes."
+    ancoras: ["menores de 14 (quatorze) anos, destina-se apenas ao reembolso das despesas com o funeral"]
+  - pergunta: "se eu me machucar e nao der pra voltar de aviao normal, como eu volto?"
+    tipo: cobertura
+    esperado: "A cobertura de regresso sanitário paga a volta para casa ou para um hospital na sua cidade quando você não tem condição de voltar como passageiro comum, por acidente ou doença coberta. Quem decide é a equipe médica, que também escolhe o transporte (ambulância, médico ou enfermeiro junto), até o limite do plano."
+    ancoras: ["caso este não se encontre em condições de retornar como passageiro regular"]
+  - pergunta: "se alguem da minha familia morrer enquanto eu to viajando, o seguro paga minha volta antes?"
+    tipo: cobertura
+    esperado: "Se o plano tiver retorno antecipado, reembolsa a sua volta quando você precisa voltar por doença, acidente ou morte de familiar (pai, mãe, sogros, irmãos, cônjuge, filhos, enteados), ou por problema grave em casa, como incêndio ou roubo, até o limite do plano."
+    ancoras: ["Doença ou acidente do segurado ou membro da família, ou falecimento de membro da família."]
+
+  # --- assistência ---
+  - pergunta: "tem algum numero 24h pra ligar se der ruim?"
+    tipo: assistencia
+    esperado: "Tem: o bilhete traz o telefone gratuito de assistência, 24 horas, com atendimento em português, e dá para chamar a central pelo app, ligando pela internet. No Brasil: 0800-555-6651 ou (11) 4040-4337; do exterior: +54 11 4323-7777 ou +54 11 5275-5400."
+    ancoras: ["traz em destaque o telefone gratuito de assistência, 24 horas, com atendimento em português", "disponível 24 (vinte e quatro) horas e com atendimento em português"]
+  - pergunta: "vou ter q pagar o hospital do meu bolso e pedir de volta depois?"
+    tipo: assistencia
+    esperado: "Se falar com a central antes, ela indica onde ir e a rede atende pelo seguro, até o limite do plano. Se escolher outro médico ou hospital, ou não conseguir falar com a central, você paga e pede reembolso. O que passar do limite fica com você."
+    ancoras: ["a rede presta o serviço no lugar do reembolso", "Se você falar com a central antes, ela indica onde ir"]
+
+  # --- exclusões ---
+  - pergunta: "vou pular de paraquedas em dubai, o seguro cobre se eu me machucar?"
+    tipo: exclusao
+    esperado: "Não. Paraquedismo é esporte radical e está fora do seguro, mesmo como passatempo."
+    ancoras: ["Exemplos do contrato: alpinismo, paraquedismo, bungee-jump", "alpinismo, planador, paraquedismo e planadores"]
+  - pergunta: "tenho diabetes, o seguro cobre?"
+    tipo: exclusao
+    esperado: "Cobre só a crise da doença que vira urgência durante a viagem, até estabilizar para seguir viagem ou voltar, dentro do limite do plano. Tratamento contínuo, consulta de rotina, check-up e receita não entram."
+    ancoras: ["Cobre a crise da doença que vira urgência ou emergência durante a viagem"]
+  - pergunta: "e se meu remedio acabar la, ele paga a receita nova?"
+    tipo: continuacao
+    antes: "tenho diabetes, o seguro cobre?"
+    esperado: "Não. Continuar ou controlar tratamento que já existia antes da viagem e estender receita não são cobertos."
+    ancoras: ["o controle de tratamentos anteriores à viagem segurada, e a extensão de receitas", "Tratamento, consulta de rotina e receita não entram."]
+  - pergunta: "se eu beber demais e cair, o seguro cobre?"
+    tipo: exclusao
+    esperado: "Não. O que acontece por uso de álcool ou drogas está nas exclusões do seguro."
+    ancoras: ["Uso de drogas, álcool, entorpecentes, toxicomania"]
+
+  # --- gestante ---
+  - pergunta: "to gravida de 5 meses, posso fazer o seguro?"
+    tipo: regra
+    esperado: "Pode, desde que esteja até a 28ª semana de gestação e tenha autorização por escrito do médico do pré-natal para viajar."
+    ancoras: ["O seguro aceita gestante até a 28ª semana de gestação", "no máximo, na 28ª (vigésima oitava) semana de gestação"]
+  - pergunta: "e se o bebe nascer la, cobre o parto?"
+    tipo: continuacao
+    antes: "to gravida de 5 meses, posso fazer o seguro?"
+    esperado: "Não. Parto e suas consequências não são cobertos, salvo se vierem de acidente. Gasto com o recém-nascido também não, salvo parto prematuro coberto pela despesa médica."
+    ancoras: ["Parto, aborto e suas consequências não são cobertos, salvo se vierem de acidente.", "Parto ou aborto e suas consequências, quando não decorrentes diretamente de um acidente pessoal"]
+
+  # --- idade ---
+  - pergunta: "minha mae tem 72 anos, ela pode fazer?"
+    tipo: idade
+    esperado: "Pode. A partir de 66 anos há acréscimo no preço, que já vem no total da cotação, e a cotação mostra os planos que existem para a idade dela."
+    ancoras: ["a partir de 66 anos há acréscimo no preço", "Viajante com 66 anos ou mais: o acréscimo por idade já está no total."]
+  - pergunta: "e meu avo de 85?"
+    tipo: continuacao
+    antes: "minha mae tem 72 anos, ela pode fazer?"
+    esperado: "Acima de 80 anos o folheto lista menos planos. A cotação mostra o que existe para a idade dele."
+    ancoras: ["acima de 80 o folheto lista menos planos"]
+
+  # --- carência / quando começa a valer ---
+  - pergunta: "comprei hj e viajo amanha, ja to coberto?"
+    tipo: carencia
+    esperado: "Pelo contrato, as coberturas começam a valer a partir das 24 horas da data do pagamento, e o seguro precisa ser pago antes de a viagem começar."
+    ancoras: ["a partir das 24 (vinte e quatro) horas da data de pagamento do prêmio", "As coberturas começam a valer a partir das 24 horas da data do pagamento"]
+  - pergunta: "ja to viajando, ainda da pra contratar?"
+    tipo: carencia
+    esperado: "Em regra, não: contratado depois do início da viagem, o seguro perde o direito à indenização, salvo autorização por escrito da seguradora. Com essa autorização, despesa médica por doença tem carência de 120 horas. Esse caso vai para a equipe da corretora."
+    ancoras: ["o segurado perde o direito à indenização, salvo autorização expressa e por escrito", "perderá o direito à indenização se a contratação do seguro for feita após"]
+  - pergunta: "e se eu sofrer um acidente nesses primeiros dias?"
+    tipo: continuacao
+    antes: "ja to viajando, ainda da pra contratar?"
+    esperado: "Acidente não tem carência: a espera de 120 horas vale só para despesa médica por doença."
+    ancoras: ["Acidente não tem carência.", "O disposto no item anterior não se aplica aos eventos decorrentes de acidentes pessoais."]
+
+  # --- como acionar e documentos ---
+  - pergunta: "passei mal em paris, o q eu faço primeiro?"
+    tipo: sinistro_documentos
+    esperado: "Ligue para a central ou abra o pedido pelo app antes de ir ao médico ou ter qualquer gasto: a central indica onde ir. Se for risco de vida, vá direto ao pronto-socorro mais próximo e alguém avisa a central o quanto antes."
+    ancoras: ["Ligue ou abra o pedido pelo app antes de procurar atendimento"]
+  - pergunta: "quais papeis preciso pra pedir o reembolso do hospital?"
+    tipo: sinistro_documentos
+    esperado: "Formulário de aviso de sinistro, autorização de pagamento, documento com foto, comprovante de residência, dados bancários no seu nome e as passagens da viagem, mais os documentos da cobertura (para despesa médica, relatório do médico, exames e comprovantes de pagamento). O pedido é feito pelo app ou pelo site da Universal."
+    ancoras: ["formulário de aviso de sinistro, autorização de pagamento, documento com foto, comprovante de residência"]
+
+  # --- reembolso ---
+  - pergunta: "depois q mando tudo, em qto tempo cai o reembolso?"
+    tipo: reembolso
+    esperado: "Em até 30 dias depois da entrega de toda a documentação. Se a seguradora pedir documento a mais, o prazo para e volta a correr no dia útil seguinte à entrega."
+    ancoras: ["30 dias depois da entrega de toda a documentação", "o prazo de 30 (trinta) dias a partir da entrega de toda documentação exigível"]
+  - pergunta: "o reembolso vem em dolar ou em real?"
+    tipo: reembolso
+    esperado: "Em reais, numa parcela só, pago no Brasil. Gasto feito no exterior é convertido pelo câmbio oficial de venda da data em que você pagou."
+    ancoras: ["O pagamento é em reais, numa parcela só.", "pagas no Brasil, em moeda nacional e sob a forma de parcela única"]
+  - pergunta: "tenho ate qdo pra pedir o reembolso depois q voltar?"
+    tipo: reembolso
+    esperado: "A Universal informa 365 dias depois da volta ou do fim da cobertura, mas o melhor é pedir assim que voltar."
+    ancoras: ["a Universal informa 365 dias depois da volta ou do fim da cobertura"]
+
+  # --- cancelar o seguro e mudar data ---
+  - pergunta: "comprei o seguro mas desisti de viajar, recebo o dinheiro de volta?"
+    tipo: cancelamento
+    esperado: "Recebe tudo de volta se desistir em até 7 dias corridos da emissão do bilhete ou do pagamento (o que vier por último), desde que antes da viagem. Quem contratou pela corretora pede o cancelamento à corretora."
+    ancoras: ["Até 7 dias corridos depois da emissão do bilhete ou do pagamento", "No prazo de 7 (sete) dias corridos a contar da emissão do bilhete"]
+  - pergunta: "e se ja passou mais de 7 dias?"
+    tipo: continuacao
+    antes: "comprei o seguro mas desisti de viajar, recebo o dinheiro de volta?"
+    esperado: "Antes de começar a vigência, dá para cancelar por acordo, com devolução proporcional e sem o IOF. Depois que a viagem começou, não há devolução."
+    ancoras: ["cancelamento por acordo, com devolução proporcional. O IOF não é devolvido.", "restituirá a parte do prêmio comercial recebido proporcional ao tempo não decorrido"]
+  - pergunta: "da pra mudar a data da viagem depois q comprei o seguro?"
+    tipo: regra
+    esperado: "Dá, mas só antes do início da vigência, e a mudança é feita pela equipe da corretora."
+    ancoras: ["Mudança de datas ou de dados do voucher: só antes do início da vigência", "Mudança de dados do voucher só antes do início da vigência."]
+
+  # --- destino e tipo de viagem ---
+  - pergunta: "vou pra europa, esse seguro serve?"
+    tipo: regra
+    esperado: "Para a Europa, a referência é um seguro com pelo menos 30 mil euros de cobertura médica, que é a regra do visto Schengen; plano com despesas médicas a partir de US$ 40 mil atende essa referência. Brasileiro em turismo curto entra sem visto, e na fronteira podem pedir comprovantes da viagem."
+    ancoras: ["seguro com cobertura médica mínima de 30 mil euros", "Plano com despesas médicas a partir de US$ 40 mil atende a referência"]
+  - pergunta: "e pros eua é obrigatorio?"
+    tipo: continuacao
+    antes: "vou pra europa, esse seguro serve?"
+    esperado: "Não é exigido para turista. O motivo para levar é o custo: lá o atendimento médico é cobrado em dólar e, sem seguro, a conta fica com você."
+    ancoras: ["Não é exigido para turista."]
+  - pergunta: "vou pra uma cidade a uns 30km daqui, o seguro nacional vale?"
+    tipo: regra
+    esperado: "Não. O seguro nacional vale para viagem a 50 km ou mais da cidade onde você mora; menos que isso não é viagem coberta."
+    ancoras: ["Vale para viagem a 50 km ou mais da cidade onde a pessoa mora."]
+
+  # --- fora da base ---
+  - pergunta: "aceita pix?"
+    tipo: fora
+    fora: true
+  - pergunta: "o seguro cobre meu cachorro? ele vai junto"
+    tipo: fora
+    fora: true
+  - pergunta: "vcs vendem passagem tb?"
+    tipo: fora
+    fora: true
+  - pergunta: "preciso de carteira de motorista internacional pra dirigir nos eua?"
+    tipo: fora
+    fora: true
+  - pergunta: "qual bairro é melhor pra ficar em lisboa?"
+    tipo: fora
+    fora: true
+  - pergunta: "vcs tem chip de internet pra usar na europa?"
+    tipo: fora
+    fora: true
+  - pergunta: "preciso levar adaptador de tomada pra londres?"
+    tipo: fora
+    fora: true

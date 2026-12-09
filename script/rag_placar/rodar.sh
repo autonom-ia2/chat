@@ -32,6 +32,15 @@ GRAVAR='c = InstallationConfig.find_or_initialize_by(name: %q(CAPTAIN_OPEN_AI_AP
 for base in "$@"; do
   IFS=: read -r tipo arquivos perguntas <<<"$base"
   IFS=, read -r -a lista <<<"$arquivos"
+  # Base do sistema (linha de base de 09/12): `guia:<guia-produto.md>:<perguntas>` e `contratado/<modelo>::<perguntas>`
+  # semeiam pelo caminho real de produção (semear_base_do_sistema.rb) e medem com o corte do prompt e com e sem a busca
+  # híbrida (medir_base_do_sistema.rb).
+  if [ "$tipo" = guia ] || [ "${tipo#contratado/}" != "$tipo" ]; then
+    agente=$("$AMBIENTE" runner script/rag_placar/semear_base_do_sistema.rb "$tipo" ${lista[@]+"${lista[@]}"} | tail -1 | ruby -rjson -e 'puts JSON.parse($stdin.read)["agente"]')
+    echo "== $tipo agente=$agente"
+    AGENTE=$agente PERGUNTAS=$perguntas SAIDA="$SAIDA/${tipo//\//-}" "$AMBIENTE" runner script/rag_placar/medir_base_do_sistema.rb
+    continue
+  fi
   agente=$("$AMBIENTE" runner script/rag_placar/ingerir.rb "$tipo" "${lista[@]}" | tail -1 | ruby -rjson -e 'puts JSON.parse($stdin.read)["agente"]')
   echo "== $tipo (${#lista[@]} arquivo(s)) agente=$agente"
   AGENTES=$agente PERGUNTAS=$perguntas SAIDA="$SAIDA/$tipo" "$AMBIENTE" rake autonomia:rag:placar

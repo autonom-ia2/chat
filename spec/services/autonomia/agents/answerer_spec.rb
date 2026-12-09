@@ -112,7 +112,7 @@ RSpec.describe Autonomia::Agents::Answerer do
       allow(agent).to receive(:accepted_sources).and_return(instance_double(ActiveRecord::Relation, exists?: true))
       agent
     end
-    let(:source) { instance_double(Autonomia::Agents::Source, reference: 'manual.pdf', external_link: nil) }
+    let(:source) { instance_double(Autonomia::Agents::Source, reference: 'manual.pdf', external_link: nil, metadata: {}) }
     let(:snippet) do
       knowledge_snippet(123, 'O kit pode ser impresso em papel A4.', 0.2)
     end
