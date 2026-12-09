@@ -60,7 +60,8 @@ TETO_USD=0.30 RESPOSTA=1 SAIDA=$TMPDIR/rag_placar/saida script/rag_placar/rodar.
   fictício (`formatos/conteudo.yml`) em TXT, PDF, DOCX, MD, JSON, PPTX e XLSX; o gabarito é
   `docs/audit/2026-12-09-base-conhecimento/gabaritos/formatos.yml`. `MEDIR_COMO_SISTEMA=1` mede cada base pelo
   `medir_base_do_sistema.rb` (continuação com `antes:`, reescrita da busca e corte do prompt, só com a busca híbrida), e
-  `RODADAS=2` repete a medida e a resposta (o juiz oscila, #3583). `tipo+rotulo:` dá nome à base quando o mesmo tipo
+  `RODADAS=2` repete a medida e a resposta (o juiz oscila, #3583). Com `RODADAS`, o `TETO_USD` vale para cada
+  base em cada rodada: a base pode gastar até `RODADAS` vezes o teto. `tipo+rotulo:` dá nome à base quando o mesmo tipo
   entra mais de uma vez (`link+pdf-certo:...`).
 - **Link para arquivo.** `link:http://127.0.0.1:<porta>/<arquivo>:<perguntas>` baixa de verdade de um servidor de teste
   local (SafeFetch e ArquivoDoLink); só a trava de endereço local sai, e só no processo da régua.
