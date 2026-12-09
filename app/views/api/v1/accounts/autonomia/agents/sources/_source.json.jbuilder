@@ -10,6 +10,10 @@ json.file_attached source.file.attached?
 json.status source.status
 json.sync_status source.sync_status
 json.error source.error
+# #3532 — por que o material não está (ou está pela metade) no que o agente sabe, em código estável (Material::Motivo).
+json.motivo Autonomia::Agents::Material::Motivo.de(source)
+# Falha passageira: quando o material vai ser lido de novo, sozinho (nil se não vai).
+json.nova_leitura_em source.nova_leitura_em&.iso8601
 json.metadata do
   json.chunk_count source.metadata['chunk_count']
   json.byte_size source.metadata['byte_size']
@@ -28,6 +32,8 @@ json.review do
   json.label source.review_label
   json.reason source.review_reason
   json.summary source.review_summary
+  # #3532 — o que o cliente costuma perguntar e o material não traz (códigos de Source::ITENS_QUE_FALTAM).
+  json.faltou Array(source.metadata[Autonomia::Agents::Source::FALTOU])
   json.reviewed_at source.reviewed_at
 end
 json.synced_at source.synced_at
