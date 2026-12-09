@@ -552,6 +552,13 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Pdf do
     end
   end
 
+  it 'gives no blocks with only the flag of the other formats on (rag_corte_formatos)' do
+    account.enable_features!('rag_corte_formatos')
+    described_class.new(source).extract
+
+    expect(source).not_to have_received(:blocos=)
+  end
+
   it 'gives no blocks with the flag off' do
     described_class.new(source).extract
 

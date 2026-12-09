@@ -10,7 +10,9 @@
 #   fazendo | pronto | nao_deu (sem fala, resposta da IA vazia, arquivo sumido ou recusado: "Tentar de novo")
 #   sem_chave | chave_invalida | sem_credito (o que só o administrador resolve; salvar a chave refaz sozinho).
 # A conversa e a página Ligações leem o estado por `.visivel`: o problema da chave que a conta já resolveu vira
-# `sem_resumo` ("Resumir"), e sem chave ativa agora é sempre `sem_chave`.
+# `sem_resumo` ("Resumir"), e sem chave ativa agora é sempre `sem_chave`. Nenhuma promessa eterna (#3565): o `fazendo`
+# mais velho que a TRAVA_TTL, e a gravação guardada há mais que isso sem resumo nenhum, aparecem como `nao_deu`
+# ("Tentar de novo"); o job que ainda estiver agendado termina o resumo sozinho e a tela passa a mostrá-lo.
 # Falha passageira (rede, IA fora do ar) tenta de novo pelas ESPERAS; sem crédito, de hora em hora.
 # As falas transcritas ficam guardadas antes do resumo: a nova tentativa só refaz o resumo, sem pagar a transcrição de novo.
 class Waha::Ligacoes::Resumo
@@ -62,7 +64,12 @@ class Waha::Ligacoes::Resumo
   def self.feito_ou_fazendo?(call)
     return true if estado(call) == 'pronto'
 
-    estado(call) == 'fazendo' && em(call) > TRAVA_TTL.seconds.ago.to_i
+    estado(call) == 'fazendo' && !preso?(call)
+  end
+
+  # O `fazendo` que passou da trava: o job morreu no meio ou nunca rodou. Pode ser pedido de novo.
+  def self.preso?(call)
+    estado(call) == 'fazendo' && em(call) <= TRAVA_TTL.seconds.ago.to_i
   end
 
   # O estado do resumo que a conversa e a página Ligações mostram, pela chave que a conta tem AGORA: sem chave ativa é
@@ -70,6 +77,8 @@ class Waha::Ligacoes::Resumo
   # de mais de 7 dias não é refeita sozinha, então "Resumir" fica à mão).
   def self.visivel(call)
     resumo = call.meta.to_h[CHAVE]
+    return esquecido(call) if resumo.nil?
+    return resumo.merge('estado' => 'nao_deu') if preso?(call)
     return resumo unless resumo.is_a?(Hash) && PARADOS.include?(resumo['estado'])
 
     hook = chave_ativa(call.account)
@@ -77,6 +86,14 @@ class Waha::Ligacoes::Resumo
     return resumo.merge('estado' => 'sem_resumo') if hook.updated_at.to_i > resumo['em'].to_i
 
     resumo
+  end
+
+  # A gravação guardada há mais que a TRAVA_TTL e o resumo nunca começou (o pedido se perdeu): "Não deu", com o caminho.
+  def self.esquecido(call)
+    guardada_em = call.meta.to_h.dig(Waha::Ligacoes::Gravacao::CHAVE, 'guardada_em').to_i
+    return if guardada_em.zero? || guardada_em > TRAVA_TTL.seconds.ago.to_i
+
+    { 'estado' => 'nao_deu', 'em' => guardada_em }
   end
 
   # O hook da chave da conta, ligado e com a chave. Lê a associação já carregada: na lista, uma consulta por conta.
@@ -180,7 +197,7 @@ class Waha::Ligacoes::Resumo
   # Os dois lados da gravação em arquivos separados (mono), apagados no fim.
   def com_os_lados
     Dir.mktmpdir('ligacao') do |pasta|
-      original = File.join(pasta, 'ligacao.ogg')
+      original = File.join(pasta, "ligacao#{arquivo.filename.extension_with_delimiter}")
       File.binwrite(original, arquivo.download)
       lados = LADOS.to_h { |lado, _| [lado, File.join(pasta, "#{lado}.ogg")] }
       separar(original, lados)

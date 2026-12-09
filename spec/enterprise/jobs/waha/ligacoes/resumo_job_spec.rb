@@ -105,6 +105,18 @@ RSpec.describe Waha::Ligacoes::ResumoJob do
       expect(resumo).not_to have_received(:perform)
     end
 
+    # #3565: o estado é relido já com a trava.
+    it 'o resumo que outro job terminou logo antes de este pegar a trava não se refaz' do
+      allow(Redis::Alfred).to receive(:set).and_wrap_original do |original, *args, **opcoes|
+        Call.find(call.id).merge_meta!('resumo' => { 'estado' => 'pronto' })
+        original.call(*args, **opcoes)
+      end
+
+      described_class.perform_now(call.id)
+
+      expect(resumo).not_to have_received(:perform)
+    end
+
     it 'a tentativa agendada antes de um pedido novo sai sem fazer nada' do
       call.update!(meta: call.meta.merge('resumo' => { 'estado' => 'fazendo', 'cadeia' => 'nova' }))
 

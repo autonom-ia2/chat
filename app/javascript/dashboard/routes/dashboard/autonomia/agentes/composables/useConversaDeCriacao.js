@@ -11,6 +11,7 @@ import {
 import { MAX_FONTES, ehSite, nomeDaFonte } from '../utils/pagina';
 import { estadoDoMaterial as estadoReal } from '../utils/estadoDoMaterial';
 import { useFase2 } from './useFase2';
+import { esperaAteANovaLeitura } from '../utils/motivoDaFonte';
 
 // #1181 PR2 — a conversa da etapa Conte com o Construtor, pela store autonomiaBuildThreads (sem
 // editá-la): start/send/retry/completeMaterials, e stopPolling ao sair (a store tem um poll único).
@@ -221,6 +222,12 @@ export function useConversaDeCriacao({
     return estadosDasFontes.value[material.fonteId] || estadoDaFonte(null);
   };
 
+  // #3532 — o material como o servidor o vê (motivo, nova leitura, o que faltou), para a caixa e o balão dizerem o porquê.
+  const fonteDoMaterial = material =>
+    (material.fonteId &&
+      (fontes.value || []).find(fonte => fonte.id === material.fonteId)) ||
+    null;
+
   const opcoesDeInicio = () => {
     if (agenteExistente.value) return { agentId: agenteExistente.value.id };
     const ajudante = papel() === PAPEL_AJUDANTE_NA_QUERY;
@@ -299,6 +306,17 @@ export function useConversaDeCriacao({
     }
     return lendoBase;
   };
+
+  // #3532 — na hora da nova leitura sozinha, relê a base: a store não relê um material falho, e a tela ficaria em
+  // "vou tentar de novo às 15:40" depois de ele já ter sido lido.
+  let relogioDaNovaLeitura = null;
+  watch(fontes, lista => {
+    clearTimeout(relogioDaNovaLeitura);
+    const espera = esperaAteANovaLeitura(lista);
+    relogioDaNovaLeitura =
+      espera === null ? null : setTimeout(carregarBase, espera);
+  });
+  onBeforeUnmount(() => clearTimeout(relogioDaNovaLeitura));
 
   const continuar = agente => {
     agenteExistente.value = agente;
@@ -386,12 +404,13 @@ export function useConversaDeCriacao({
   // do 1º turno, clipe ou caixa de materiais): o turno espera todas antes de sair. A promessa nunca
   // rejeita (a falha vira false e o material mostra o erro).
   const subidasEmAndamento = new Map();
-  const mandarParaBase = (material, descritor) => {
-    const subida = subirParaBase(material, descritor);
+  const registrarSubida = (subida, material) => {
     subidasEmAndamento.set(subida, material);
     subida.finally(() => subidasEmAndamento.delete(subida));
     return subida;
   };
+  const mandarParaBase = (material, descritor) =>
+    registrarSubida(subirParaBase(material, descritor), material);
 
   // Espera as subidas em andamento até o prazo. `falhas`: as que não subiram DURANTE esta espera (uma
   // falha antiga já saiu do registro e não retém o turno). `aindaSubindo`: os nomes do que o prazo
@@ -433,10 +452,43 @@ export function useConversaDeCriacao({
   const base = computed(() => materiais.value.filter(m => m.tipo !== 'foto'));
   const semVaga = () => base.value.filter(ocupaVaga).length >= MAX_FONTES;
 
+  const tirar = material => {
+    falhaAoTirar.value = null;
+    falhaAoSubir.value = null;
+    filaDaBase.delete(material.id);
+    materiais.value = materiais.value.filter(m => m.id !== material.id);
+    if (material.fonteId && agenteId.value) return tirarDoServidor(material);
+    return Promise.resolve();
+  };
+
+  // #3532 — o novo entra no lugar de um material com problema: o antigo só sai depois de o novo subir (se a subida
+  // falhar, os dois ficam e o novo mostra a falha). A troca não ocupa vaga nova. Com a base cheia, o servidor recusaria o
+  // novo antes de o antigo sair: aí o antigo, que tem problema, sai primeiro (como na gaveta da página).
+  const noLugarDe = (antigo, dados, descritor) => {
+    const tirarAntes = semVaga();
+    const material = novoMaterial(dados, { estado: 'enviando' });
+    if (tirarAntes) {
+      // A subida conta desde já (tirar + subir): o turno que sai agora espera por ela também.
+      registrarSubida(
+        tirar(antigo).then(() => subirParaBase(material, descritor)),
+        material
+      );
+      return material;
+    }
+    mandarParaBase(material, descritor).then(subiu => {
+      if (subiu) tirar(antigo);
+    });
+    return material;
+  };
+  const trocando = antigo => Boolean(antigo?.fonteId && agenteId.value);
+
   // Também pelo clipe da conversa: grande demais ou sem vaga não sobe (o material diz por quê).
-  const anexarArquivo = arquivo => {
+  const anexarArquivo = (arquivo, antigo = null) => {
     if (arquivo.size > MAX_ARQUIVO_BYTES) {
       return novoMaterial(doArquivo(arquivo), { estado: 'grande' });
+    }
+    if (trocando(antigo)) {
+      return noLugarDe(antigo, doArquivo(arquivo), { file: arquivo });
     }
     if (semVaga()) {
       return novoMaterial(doArquivo(arquivo), { estado: 'limite' });
@@ -445,11 +497,11 @@ export function useConversaDeCriacao({
   };
 
   // `endereco` já conferido (enderecoDoSite): a caixa só manda endereço válido.
-  const anexarSite = endereco =>
-    paraBase(
-      { nome: nomeDoSite(endereco), tipo: 'site', endereco },
-      { url: endereco }
-    );
+  const anexarSite = (endereco, antigo = null) => {
+    const dados = { nome: nomeDoSite(endereco), tipo: 'site', endereco };
+    if (trocando(antigo)) return noLugarDe(antigo, dados, { url: endereco });
+    return paraBase(dados, { url: endereco });
+  };
 
   // #2489 — antes do rascunho, o que espera na fila vai pelo nome no turno: o Construtor sabe que o
   // material está a caminho e não diz que não chegou.
@@ -550,7 +602,9 @@ export function useConversaDeCriacao({
     aviso.value = null;
     falhaAoSubir.value = null;
     subirFila();
-    anexos.filter(arquivo => !ehFoto(arquivo)).forEach(anexarArquivo);
+    anexos
+      .filter(arquivo => !ehFoto(arquivo))
+      .forEach(arquivo => anexarArquivo(arquivo));
     const fotos = anexos.filter(ehFoto);
     const conteudo =
       texto.trim() ||
@@ -695,15 +749,6 @@ export function useConversaDeCriacao({
     }).catch(() => null);
   };
 
-  const tirar = material => {
-    falhaAoTirar.value = null;
-    falhaAoSubir.value = null;
-    filaDaBase.delete(material.id);
-    materiais.value = materiais.value.filter(m => m.id !== material.id);
-    if (material.fonteId && agenteId.value) return tirarDoServidor(material);
-    return Promise.resolve();
-  };
-
   // Fecha (ou conta mais uma atualização) uma vez por geração: observa a fase e o agent_id da
   // thread, cada um pelo valor. A store faz SET_PHASE('reviewing') e só depois do GET do agente o
   // SET_AGENT, que não pode contar de novo. Se esse GET falhou (a store engole), o agente é lido à
@@ -759,6 +804,7 @@ export function useConversaDeCriacao({
     falhaAoSubir,
     carregarBase,
     estadoDoMaterial,
+    fonteDoMaterial,
     agenteId,
     agenteGerado,
     fechada,

@@ -69,7 +69,9 @@ module Autonomia
           raise BlockedUrl, 'invalid_url' unless uri.is_a?(URI::HTTP) || uri.is_a?(URI::HTTPS)
           raise BlockedUrl, 'invalid_url' if uri.host.blank? || uri.userinfo.present?
           raise BlockedUrl, 'blocked_host' if blocked_host?(uri.host)
-          raise BlockedUrl, 'blocked_host' if blocked_resolved_host?(uri.host)
+
+          erro_do_dns = erro_do_host_resolvido(uri.host)
+          raise BlockedUrl, erro_do_dns if erro_do_dns
 
           @url
         rescue URI::InvalidURIError
@@ -85,16 +87,18 @@ module Autonomia
           blocked_ip?(normalized)
         end
 
-        def blocked_resolved_host?(host)
+        # nil = pode seguir. O host que não resolve continua bloqueado, com um código próprio (#3532): o endereço digitado
+        # errado não é um site que recusa a leitura, e a tela oferece corrigir o endereço.
+        def erro_do_host_resolvido(host)
           normalized = normalize_host(host)
-          return false if ip_address?(normalized)
+          return if ip_address?(normalized)
 
           addresses = Resolv.getaddresses(normalized)
-          return true if addresses.empty?
+          return 'host_not_found' if addresses.empty?
 
-          addresses.any? { |address| blocked_ip?(address, reject_invalid: true) }
+          'blocked_host' if addresses.any? { |address| blocked_ip?(address, reject_invalid: true) }
         rescue Resolv::ResolvError, ArgumentError
-          true
+          'host_not_found'
         end
 
         def normalize_host(host)

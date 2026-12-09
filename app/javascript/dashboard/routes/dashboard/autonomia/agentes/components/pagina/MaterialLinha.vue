@@ -6,6 +6,18 @@ import AgenteBotao from '../AgenteBotao.vue';
 import ArquivoOriginal from './ArquivoOriginal.vue';
 import { ehSite, estadoDaFonte, nomeDaFonte } from '../../utils/pagina';
 import { ehFotoDaBase } from '../../utils/estadoDoMaterial';
+import {
+  ACAO,
+  COBRANCA_DA_OPENAI,
+  ROTULO_DA_ACAO,
+  TENTANDO_DE_NOVO,
+  avisoDaFonte,
+  horaDaNovaLeitura,
+  problemaDaFonte,
+  tentandoDeNovo,
+} from '../../utils/motivoDaFonte';
+import { useFusoDaConta } from '../../composables/useFusoDaConta';
+import { usePodeColocarCredito } from '../../composables/usePodeColocarCredito';
 
 // #1181 PR3 (protótipo srcRow, T09) — um arquivo ou site do agente: o nome e o estado em palavras
 // (Lendo…, Pronto, Não consegui ler), sem nota, confiança nem percentual. Quem gerencia tem o "⋯"
@@ -33,11 +45,25 @@ const props = defineProps({
   // #1426 — arquivo ou foto parado em "Lendo…" ou "Revisando…" além do teto da releitura (o worker caiu): libera
   // "Ler de novo".
   relerParado: { type: Boolean, default: false },
+  // #3532 — onde quem usa sabe levar à conversa ("Contar na conversa": o campo da conversa na criação, "Mudar {nome}" na
+  // página) e ao campo do site preenchido ("Corrigir o endereço"). Sem eles, o caminho é o arquivo.
+  podeContar: { type: Boolean, default: false },
+  podeCorrigirEndereco: { type: Boolean, default: false },
 });
 
-const emit = defineEmits(['lerDeNovo', 'tirar', 'mandarOutro']);
+const emit = defineEmits([
+  'lerDeNovo',
+  'tirar',
+  'mandarOutro',
+  'contar',
+  'corrigirEndereco',
+  // O aviso do "Pronto" (fala pouco de preço…): mandar um arquivo A MAIS, sem tirar o material bom.
+  'mandarNovo',
+]);
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
+const fuso = useFusoDaConta();
+const podeColocarCredito = usePodeColocarCredito();
 
 const estado = computed(() => {
   if (props.relendo) return 'lendo';
@@ -66,6 +92,60 @@ const ICONE_DO_ESTADO = {
   falha: 'i-lucide-triangle-alert',
 };
 const nome = computed(() => nomeDaFonte(props.fonte));
+
+// #3532 — o motivo que o servidor manda (Material::Motivo) diz o que houve e o passo, com as ações que existem aqui.
+// Sem motivo conhecido (material de antes, problema da própria criação), fica o texto de antes.
+const motivo = computed(() =>
+  amarelo.value
+    ? problemaDaFonte(props.fonte, {
+        podeContar: props.podeContar,
+        podeCorrigirEndereco: props.podeCorrigirEndereco,
+        podeReler: props.podeReler,
+        podeColocarCredito: podeColocarCredito.value,
+      })
+    : null
+);
+const aviso = computed(() =>
+  estado.value === 'pronto'
+    ? avisoDaFonte(props.fonte, { podeContar: props.podeContar })
+    : null
+);
+const idioma = computed(() => String(locale.value).replace('_', '-'));
+const textoDoMotivo = computed(() =>
+  t(motivo.value.texto, {
+    nome: props.nomeAgente,
+    hora: horaDaNovaLeitura(props.fonte, {
+      fuso: fuso.value,
+      idioma: idioma.value,
+    }),
+  })
+);
+const textoDoAviso = computed(() =>
+  t(aviso.value.texto, {
+    nome: props.nomeAgente,
+    itens: new Intl.ListFormat(idioma.value, { type: 'conjunction' }).format(
+      aviso.value.itens.map(item => t(item))
+    ),
+  })
+);
+// O endereço que não existe aparece inteiro: é nele que a pessoa acha o erro.
+const nomeInteiro = computed(
+  () => props.nomeEmDuasLinhas || props.fonte.motivo === 'site_nao_existe'
+);
+const AO_AGIR = {
+  [ACAO.CONTAR]: () => emit('contar', props.fonte),
+  [ACAO.ARQUIVO]: () => emit('mandarOutro', props.fonte),
+  [ACAO.FOTO]: () => emit('mandarOutro', props.fonte),
+  [ACAO.ENDERECO]: () => emit('corrigirEndereco', props.fonte),
+  [ACAO.LER]: () => emit('lerDeNovo', props.fonte),
+  [ACAO.CREDITO]: () =>
+    window.open(COBRANCA_DA_OPENAI, '_blank', 'noopener,noreferrer'),
+};
+const agir = acao => AO_AGIR[acao]();
+const agirNoAviso = acao => {
+  if (acao === ACAO.CONTAR) emit('contar', props.fonte);
+  else emit('mandarNovo');
+};
 // #1426 — o que aparece embaixo da linha amarela: o motivo da revisão (curto e em linguagem simples, escrito pelo
 // Revisor) ou, sem ele, o texto padrão; o cartão "um problema por vez" vem no PR 2.
 const textoDoProblema = computed(() => {
@@ -118,9 +198,7 @@ const escolher = chave => {
         <span
           class="text-sm font-medium text-n-slate-12"
           :class="
-            nomeEmDuasLinhas
-              ? 'line-clamp-2 [overflow-wrap:anywhere]'
-              : 'truncate'
+            nomeInteiro ? 'line-clamp-2 [overflow-wrap:anywhere]' : 'truncate'
           "
           :title="nome"
         >
@@ -129,6 +207,7 @@ const escolher = chave => {
         <!-- #1369 — o estado é anunciado quando muda (Lendo…, Pronto); o aria-busy fica no "⋯", fora
              da região viva, para não segurar o anúncio. -->
         <span
+          v-if="!motivo"
           data-estado-texto
           role="status"
           aria-live="polite"
@@ -152,6 +231,9 @@ const escolher = chave => {
           />
           <template v-if="progresso">
             {{ t('AGENTS.JORNADA.PAGINA.SABE.LENDO_PAGINA', progresso) }}
+          </template>
+          <template v-else-if="estado === 'lendo' && tentandoDeNovo(fonte)">
+            {{ t(TENTANDO_DE_NOVO) }}
           </template>
           <template v-else-if="estado === 'lendo'">
             {{
@@ -190,7 +272,44 @@ const escolher = chave => {
         @escolher="escolher"
       />
     </div>
-    <div v-if="amarelo" class="flex flex-col items-start gap-2">
+    <div v-if="motivo" class="flex flex-col items-start gap-1">
+      <p
+        data-estado-texto
+        role="status"
+        aria-live="polite"
+        class="flex items-start gap-2 m-0 text-sm font-semibold text-n-slate-12"
+      >
+        <span
+          aria-hidden="true"
+          class="size-4 shrink-0 mt-0.5 text-n-amber-11"
+          :class="
+            motivo.agendado ? 'i-lucide-clock' : 'i-lucide-triangle-alert'
+          "
+        />
+        {{ t(motivo.titulo) }}
+      </p>
+      <p data-problema class="m-0 text-sm text-n-slate-12 ps-6">
+        {{ textoDoMotivo }}
+      </p>
+      <div
+        v-if="podeGerenciar && motivo.acoes.length"
+        class="flex flex-wrap items-center mt-1 gap-x-4 gap-y-1 ps-6"
+      >
+        <AgenteBotao
+          v-for="(acao, posicao) in motivo.acoes"
+          :key="acao"
+          :data-acao="acao"
+          :variante="
+            posicao === 0 && !motivo.agendado ? 'contorno' : 'fantasma'
+          "
+          :icone="acao === 'ler' ? 'i-lucide-rotate-cw' : ''"
+          @click="agir(acao)"
+        >
+          {{ t(ROTULO_DA_ACAO[acao]) }}
+        </AgenteBotao>
+      </div>
+    </div>
+    <div v-else-if="amarelo" class="flex flex-col items-start gap-2">
       <p data-problema class="m-0 text-sm text-n-slate-12">
         {{ textoDoProblema }}
       </p>
@@ -201,6 +320,28 @@ const escolher = chave => {
         @click="emit('mandarOutro', fonte)"
       >
         {{ t('AGENTS.JORNADA.PAGINA.SABE.MANDAR_OUTRO') }}
+      </AgenteBotao>
+    </div>
+    <div
+      v-else-if="aviso"
+      data-aviso
+      class="flex flex-col items-start gap-1 px-3 py-2 rounded-lg bg-n-amber-2"
+    >
+      <p class="flex gap-2 m-0 text-sm text-n-slate-12">
+        <span
+          aria-hidden="true"
+          class="i-lucide-lightbulb size-4 shrink-0 mt-0.5 text-n-amber-11"
+        />
+        {{ textoDoAviso }}
+      </p>
+      <AgenteBotao
+        v-if="podeGerenciar"
+        class="ms-4"
+        variante="fantasma"
+        :data-acao="aviso.acao"
+        @click="agirNoAviso(aviso.acao)"
+      >
+        {{ t(ROTULO_DA_ACAO[aviso.acao]) }}
       </AgenteBotao>
     </div>
     <slot />
