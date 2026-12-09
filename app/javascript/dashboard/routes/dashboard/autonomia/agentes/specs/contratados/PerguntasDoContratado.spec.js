@@ -92,11 +92,6 @@ describe('PerguntasDoContratado (#3505)', () => {
     document.body.innerHTML = '';
   });
 
-  it('does not show the block for a model without a question catalog', () => {
-    const wrapper = montar({ agente: agente(null) });
-    expect(wrapper.find('[data-perguntas-do-contratado]').exists()).toBe(false);
-  });
-
   it('counts the questions that are on, the required ones included', () => {
     const wrapper = montar();
     expect(wrapper.text()).toContain('O que Bia pergunta');

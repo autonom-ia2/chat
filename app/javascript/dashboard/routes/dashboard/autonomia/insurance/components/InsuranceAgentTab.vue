@@ -6,15 +6,27 @@ import NextButton from 'dashboard/components-next/button/Button.vue';
 import AutonomiaInsuranceAPI from 'dashboard/api/autonomiaInsurance';
 import { useCanManage } from 'dashboard/composables/useCanManage';
 import { useBranding } from 'shared/composables/useBranding';
+import { useAlert } from 'dashboard/composables';
+import AgenteGaveta from '../../agentes/components/AgenteGaveta.vue';
+import AgenteBotao from '../../agentes/components/AgenteBotao.vue';
+import DadosDaCorretoraForm from '../../agentes/components/DadosDaCorretoraForm.vue';
+import CotacaoNaPagina from '../../agentes/components/pagina/CotacaoNaPagina.vue';
+import GavetaDaCotacao from '../../agentes/components/pagina/GavetaDaCotacao.vue';
+import { erroDoContratado } from '../../agentes/utils/contratado';
 
 // Aba Agente (PRD §18-19). Até 08/09/2026 era um CARTAZ: o botão "Criar Agente de Cotação" apenas
 // navegava para o construtor conversacional, e quem clicasse saía de lá com um agente `custom` sem
 // ferramenta de cotação nenhuma — igual a qualquer outro, e sem saber cotar.
 //
 // Agora ela cria de verdade. O agente nasce com a instrução que a Autonom.ia mantém, o especialista
-// de auto e a ferramenta de cotação já ligados; a corretora responde quatro perguntas e nada mais.
-// A montagem inteira mora no backend (`Insurance::QuoteAgent::Builder`), porque um agente montado a
-// partir do que a tela mandar seria diferente a cada versão do frontend.
+// de auto e a ferramenta de cotação já ligados. A montagem inteira mora no backend
+// (`Insurance::QuoteAgent::Builder`), porque um agente montado a partir do que a tela mandar seria diferente a cada
+// versão do frontend.
+// #3518 — a corretora cria a Lia com o mesmo formulário do agente contratado (DadosDaCorretoraForm, numa gaveta): o
+// nome do agente, o nome e a apresentação da corretora, o jeito de atender e o horário da equipe (os 7 dias). Criada,
+// a tela leva quem pode à página dela já na escolha do canal (o resultado é ela atendendo, não o agente existir).
+// Depois, "Corretora e equipe" (CotacaoNaPagina) mostra as escolhas, com "Alterar" (GavetaDaCotacao), igual à
+// página da Lia. A recusa do servidor (422) volta ao campo que ele apontou (`erroDoContratado`).
 const { t } = useI18n();
 // Nome da instalação (Hub2You numa stack, Autonomia na outra): nenhuma marca fixa no texto.
 const { installationName } = useBranding();
@@ -25,27 +37,20 @@ const canManage = useCanManage('insurance_manage');
 // gate da rota e da gaveta). Sem ela, a aba avisa a quem pedir em vez de levar a uma página sem a escolha.
 const canManageAgents = useCanManage('autonomia_manage');
 
-const BEHAVIORS = ['consultivo', 'objetivo'];
 const PILLARS = ['COLLECT', 'QUOTE', 'EXPLAIN', 'HANDOFF'];
 
 const agent = ref(null);
 const loading = ref(true);
+// A leitura falhou: a aba não sabe se a Lia existe, e não oferece "Criar" por engano.
+const falhou = ref(false);
+const criando = ref(false);
 const saving = ref(false);
-const showForm = ref(false);
-const errorKey = ref('');
-
-const form = ref({
-  name: '',
-  brokerName: '',
-  businessHours: '',
-  behavior: 'consultivo',
-});
-
-// O botão só habilita com os dois nomes preenchidos — o backend recusa vazio, e deixar o clique
-// disponível para receber um erro previsível é atrito sem causa.
-const canSubmit = computed(
-  () => form.value.name.trim() !== '' && form.value.brokerName.trim() !== ''
-);
+const erro = ref(null);
+const formulario = ref(null);
+// A parte aberta de "Corretora e equipe" (null = nenhuma gaveta).
+const parte = ref(null);
+// O 409: alguém da conta já tinha criado. O que a pessoa preencheu não foi usado, e a aba diz isso.
+const jaExistia = ref(false);
 
 // #1525 — o agente nasce parado e sem canal (como todo agente externo): a aba convida a escolher onde ele
 // atende, e o botão leva à página do agente já na escolha de canal (o `:tab` channels, o fluxo da própria página).
@@ -57,11 +62,14 @@ const branchNames = computed(() =>
 );
 
 const load = async () => {
+  loading.value = true;
+  falhou.value = false;
   try {
     const { data } = await AutonomiaInsuranceAPI.getQuoteAgent();
     agent.value = data.payload;
   } catch (e) {
     agent.value = null;
+    falhou.value = true;
   } finally {
     loading.value = false;
   }
@@ -69,40 +77,62 @@ const load = async () => {
 
 onMounted(load);
 
-const openForm = () => {
-  errorKey.value = '';
-  showForm.value = true;
+// Sem canal, a página do agente abre já na escolha de canal; com canal, só a página.
+const openAgent = () => {
+  const params = semCanal.value
+    ? { agentId: agent.value.id, tab: 'channels' }
+    : { agentId: agent.value.id };
+  router.push({ name: 'autonomia_agent_panel', params });
 };
 
-// O erro vira mensagem por CÓDIGO, não pelo texto que o backend mandou: o `detail` diz qual campo
-// está errado e serve no log, mas a tela fala a língua do produto. Cada código que o backend
-// responde tem a sua linha aqui: um que caísse em GENERIC diria «tente de novo em instantes» para
-// um erro que tentar de novo não resolve (o `horario_invalido` de #380 é o horário com um marcador
-// reservado dentro, `$nomeAgente` — o corretor precisa mudar o texto, não esperar).
-const messageFor = error => {
-  const code = error?.response?.data?.error;
-  if (code === 'nome_invalido') return 'NOME_INVALIDO';
-  if (code === 'horario_invalido') return 'HORARIO_INVALIDO';
-  if (code === 'comportamento_invalido') return 'COMPORTAMENTO_INVALIDO';
-  return 'GENERIC';
+const abrirCriar = () => {
+  erro.value = null;
+  criando.value = true;
 };
 
-const submit = async () => {
-  if (!canSubmit.value || saving.value) return;
+// Esc e o clique fora não fecham com o que a pessoa escreveu (o X continua fechando), nem enquanto cria.
+const podeFechar = () => !saving.value && !formulario.value?.temMudanca();
+
+const fecharCriar = () => {
+  if (saving.value) return;
+  criando.value = false;
+};
+
+// Criada, quem pode escolher o canal vai direto para lá; quem não pode fica na aba, que diz a quem pedir.
+// O aviso diz que deu certo e o passo seguinte, porque a gaveta fecha e a tela muda.
+const criada = payload => {
+  agent.value = payload || null;
+  criando.value = false;
+  if (!agent.value) return;
+  const nome = { name: agent.value.name };
+  if (canManageAgents.value) {
+    useAlert(t('INSURANCE.AGENT.CREATE.FEITO', nome));
+    openAgent();
+  } else {
+    useAlert(t('INSURANCE.AGENT.CREATE.FEITO_SEM_CANAL', nome));
+  }
+};
+
+// Já existia (o 409 traz a que existe, e não é erro de quem clicou): a aba mostra a que existe e avisa que o que a
+// pessoa preencheu não foi usado, em vez de levá-la à página de outro agente como se fosse o dela.
+const existia = payload => {
+  agent.value = payload || null;
+  criando.value = false;
+  jaExistia.value = Boolean(agent.value);
+};
+
+const criar = async campos => {
+  if (saving.value) return;
   saving.value = true;
-  errorKey.value = '';
+  erro.value = null;
   try {
-    const { data } = await AutonomiaInsuranceAPI.createQuoteAgent(form.value);
-    agent.value = data.payload;
-    showForm.value = false;
-  } catch (error) {
-    // 409 não é falha: já existe um, e a tela mostra o que existe em vez de um erro sobre algo que
-    // ela mesma pediu.
-    if (error?.response?.status === 409) {
-      agent.value = error.response.data?.payload || null;
-      showForm.value = false;
+    const { data } = await AutonomiaInsuranceAPI.createQuoteAgent(campos);
+    criada(data.payload);
+  } catch (falha) {
+    if (falha?.response?.status === 409) {
+      existia(falha.response.data?.payload);
     } else {
-      errorKey.value = messageFor(error);
+      erro.value = erroDoContratado(t, falha);
     }
   } finally {
     saving.value = false;
@@ -113,12 +143,8 @@ const goToAgents = () => {
   router.push({ name: 'autonomia_agents_index' });
 };
 
-// Sem canal, a página do agente abre já na escolha de canal; com canal, só a página.
-const openAgent = () => {
-  const params = semCanal.value
-    ? { agentId: agent.value.id, tab: 'channels' }
-    : { agentId: agent.value.id };
-  router.push({ name: 'autonomia_agent_panel', params });
+const alterado = payload => {
+  if (payload) agent.value = payload;
 };
 </script>
 
@@ -141,7 +167,8 @@ const openAgent = () => {
         </div>
       </div>
 
-      <ul class="grid gap-3 mt-5 sm:grid-cols-2">
+      <!-- Depois de criada, o status e "Corretora e equipe" vêm primeiro: a apresentação do produto sai. -->
+      <ul v-if="!agent" class="grid gap-3 mt-5 sm:grid-cols-2">
         <li
           v-for="key in PILLARS"
           :key="key"
@@ -154,25 +181,65 @@ const openAgent = () => {
         </li>
       </ul>
 
-      <p class="mt-5 text-xs text-n-slate-11">
+      <p v-if="!agent" class="mt-5 text-xs text-n-slate-11">
         {{ t('INSURANCE.AGENT.LOCKED_NOTE', brand) }}
+      </p>
+
+      <p
+        v-if="loading"
+        data-carregando
+        role="status"
+        class="mt-5 text-sm text-n-slate-11"
+      >
+        {{ t('INSURANCE.AGENT.LOADING') }}
+      </p>
+      <div
+        v-else-if="falhou"
+        data-leitura-falhou
+        role="alert"
+        class="flex flex-wrap items-center gap-3 mt-5"
+      >
+        <p class="m-0 text-sm text-n-slate-12">
+          {{ t('INSURANCE.AGENT.LOAD_FAILED') }}
+        </p>
+        <NextButton
+          faded
+          slate
+          icon="i-lucide-refresh-cw"
+          :label="t('INSURANCE.AGENT.ACTIONS.RETRY')"
+          @click="load"
+        />
+      </div>
+
+      <p
+        v-if="jaExistia && agent"
+        data-ja-existia
+        role="status"
+        class="mt-5 text-sm text-n-slate-12"
+      >
+        {{ t('INSURANCE.AGENT.ALREADY_EXISTED', { name: agent.name }) }}
       </p>
 
       <!-- Já existe: um por conta, e a tela mostra qual é em vez de oferecer criar de novo. -->
       <div
         v-if="!loading && agent"
+        data-agente-existe
         class="flex flex-col gap-2 mt-5 px-4 py-3 rounded-lg bg-n-teal-2 border border-n-teal-5"
       >
         <div class="flex items-center gap-2">
           <span class="i-lucide-circle-check size-4 text-n-teal-11 shrink-0" />
           <span class="text-sm font-medium text-n-slate-12">
-            {{ `${t('INSURANCE.AGENT.EXISTING.TITLE')} — ${agent.name}` }}
+            {{ t('INSURANCE.AGENT.EXISTING.TITLE', { name: agent.name }) }}
           </span>
         </div>
         <p v-if="branchNames" class="text-sm text-n-slate-11">
           {{ t('INSURANCE.AGENT.EXISTING.BRANCHES', { ramos: branchNames }) }}
         </p>
-        <p v-if="semCanal" data-sem-canal class="text-sm text-n-slate-12">
+        <p
+          v-if="semCanal && canManageAgents"
+          data-sem-canal
+          class="text-sm text-n-slate-12"
+        >
           {{ t('INSURANCE.AGENT.EXISTING.NO_CHANNEL', { name: agent.name }) }}
         </p>
         <p
@@ -182,22 +249,28 @@ const openAgent = () => {
         >
           {{ t('INSURANCE.AGENT.EXISTING.ASK_ADMIN', { name: agent.name }) }}
         </p>
-        <p class="text-xs text-n-slate-11">
-          {{ t('INSURANCE.AGENT.EXISTING.NOTE') }}
-        </p>
       </div>
 
+      <p
+        v-if="!loading && !falhou && !agent && !canManage"
+        data-sem-permissao
+        class="mt-5 text-sm text-n-slate-12"
+      >
+        {{ t('INSURANCE.AGENT.NO_PERMISSION') }}
+      </p>
+
       <div
-        v-if="!loading && !showForm"
+        v-if="!loading && !falhou"
         class="flex flex-wrap items-center gap-2 mt-5"
       >
         <NextButton
           v-if="!agent && canManage"
+          data-criar-lia
           solid
           blue
           icon="i-lucide-sparkles"
-          :label="t('INSURANCE.AGENT.ACTIONS.CONFIGURE')"
-          @click="openForm"
+          :label="t('INSURANCE.AGENT.ACTIONS.CREATE')"
+          @click="abrirCriar"
         />
         <NextButton
           v-else-if="agent && canManageAgents"
@@ -223,126 +296,53 @@ const openAgent = () => {
       </div>
     </section>
 
-    <!-- As quatro perguntas. Tudo o mais vem pronto do backend. -->
-    <section
-      v-if="showForm"
-      class="rounded-xl border border-n-weak bg-n-solid-1 px-5 py-5 flex flex-col gap-5"
+    <!-- #3518: o que a corretora escolheu, com "Alterar" em cada linha (o mesmo bloco da página da Lia). -->
+    <CotacaoNaPagina
+      v-if="!loading && agent && agent.cotacao"
+      :cotacao="agent.cotacao"
+      :nome="agent.name"
+      :pode-gerenciar="canManage"
+      @alterar="parte = $event"
+    />
+
+    <GavetaDaCotacao
+      v-if="parte && agent"
+      :key="parte"
+      :cotacao="agent.cotacao"
+      :nome="agent.name"
+      :parte="parte"
+      @fechar="parte = null"
+      @atualizado="alterado"
+    />
+
+    <AgenteGaveta
+      v-if="criando"
+      :titulo="t('INSURANCE.AGENT.CREATE.TITULO')"
+      :pode-fechar="podeFechar"
+      @fechar="fecharCriar"
     >
-      <div class="flex flex-col gap-1">
-        <h3 class="text-sm font-medium text-n-slate-12">
-          {{ t('INSURANCE.AGENT.FORM.TITLE') }}
-        </h3>
-        <p class="text-sm text-n-slate-11">
-          {{ t('INSURANCE.AGENT.FORM.SUBTITLE') }}
-        </p>
-      </div>
-
-      <label class="flex flex-col gap-1">
-        <span class="text-sm font-medium text-n-slate-12">
-          {{ t('INSURANCE.AGENT.FORM.NAME_LABEL') }}
-        </span>
-        <input
-          v-model="form.name"
-          type="text"
-          maxlength="120"
-          :placeholder="t('INSURANCE.AGENT.FORM.NAME_PLACEHOLDER')"
-          class="w-full px-3 py-2 text-sm rounded-lg border border-n-weak bg-n-solid-2 text-n-slate-12"
-        />
-        <span class="text-xs text-n-slate-11">
-          {{ t('INSURANCE.AGENT.FORM.NAME_HINT') }}
-        </span>
-      </label>
-
-      <label class="flex flex-col gap-1">
-        <span class="text-sm font-medium text-n-slate-12">
-          {{ t('INSURANCE.AGENT.FORM.BROKER_LABEL') }}
-        </span>
-        <input
-          v-model="form.brokerName"
-          type="text"
-          maxlength="120"
-          :placeholder="t('INSURANCE.AGENT.FORM.BROKER_PLACEHOLDER')"
-          class="w-full px-3 py-2 text-sm rounded-lg border border-n-weak bg-n-solid-2 text-n-slate-12"
-        />
-        <span class="text-xs text-n-slate-11">
-          {{ t('INSURANCE.AGENT.FORM.BROKER_HINT') }}
-        </span>
-      </label>
-
-      <label class="flex flex-col gap-1">
-        <span class="text-sm font-medium text-n-slate-12">
-          {{ t('INSURANCE.AGENT.FORM.HOURS_LABEL') }}
-        </span>
-        <input
-          v-model="form.businessHours"
-          type="text"
-          maxlength="120"
-          :placeholder="t('INSURANCE.AGENT.FORM.HOURS_PLACEHOLDER')"
-          class="w-full px-3 py-2 text-sm rounded-lg border border-n-weak bg-n-solid-2 text-n-slate-12"
-        />
-        <span class="text-xs text-n-slate-11">
-          {{ t('INSURANCE.AGENT.FORM.HOURS_HINT') }}
-        </span>
-      </label>
-
-      <!-- Botão de escolha, e não texto livre: o comportamento é uma de duas, e escrever livre aqui
-           produziria instrução que a Autonom.ia não sabe interpretar. -->
-      <div class="flex flex-col gap-2">
-        <span class="text-sm font-medium text-n-slate-12">
-          {{ t('INSURANCE.AGENT.FORM.BEHAVIOR_LABEL') }}
-        </span>
-        <div class="grid gap-2 sm:grid-cols-2">
-          <button
-            v-for="value in BEHAVIORS"
-            :key="value"
-            type="button"
-            :aria-pressed="form.behavior === value"
-            class="flex flex-col gap-1 px-3 py-2 text-left rounded-lg border transition-colors"
-            :class="
-              form.behavior === value
-                ? 'border-n-brand bg-n-alpha-2'
-                : 'border-n-weak bg-n-solid-2 hover:border-n-strong'
-            "
-            @click="form.behavior = value"
-          >
-            <span class="text-sm font-medium text-n-slate-12">
-              {{ t(`INSURANCE.AGENT.FORM.BEHAVIOR_${value.toUpperCase()}`) }}
-            </span>
-            <span class="text-xs text-n-slate-11">
-              {{
-                t(`INSURANCE.AGENT.FORM.BEHAVIOR_${value.toUpperCase()}_HINT`)
-              }}
-            </span>
-          </button>
-        </div>
-        <span class="text-xs text-n-slate-11">
-          {{ t('INSURANCE.AGENT.FORM.BEHAVIOR_HINT') }}
-        </span>
-      </div>
-
-      <p
-        v-if="errorKey"
-        class="px-3 py-2 text-sm rounded-lg bg-n-ruby-2 text-n-ruby-11 border border-n-ruby-5"
-      >
-        {{ t(`INSURANCE.AGENT.ERRORS.${errorKey}`) }}
-      </p>
-
-      <div class="flex flex-wrap items-center gap-2">
-        <NextButton
-          solid
-          blue
-          :is-loading="saving"
-          :disabled="!canSubmit || saving"
-          :label="t('INSURANCE.AGENT.ACTIONS.SUBMIT')"
-          @click="submit"
-        />
-        <NextButton
-          faded
-          slate
-          :label="t('INSURANCE.AGENT.ACTIONS.CANCEL')"
-          @click="showForm = false"
-        />
-      </div>
-    </section>
+      <DadosDaCorretoraForm
+        ref="formulario"
+        modo="contratar"
+        :inicial="{ nomeAgente: t('INSURANCE.AGENT.CREATE.NOME_SUGERIDO') }"
+        :passo="t('INSURANCE.AGENT.CREATE.PASSO')"
+        :acao="t('INSURANCE.AGENT.CREATE.ENVIAR')"
+        :ocupado="saving"
+        :erro="erro"
+        @enviar="criar"
+      />
+      <template #rodape>
+        <AgenteBotao
+          data-criar-enviar
+          tamanho="xl"
+          bloco
+          :carregando="saving"
+          :rotulo-carregando="t('INSURANCE.AGENT.CREATE.ENVIANDO')"
+          @click="formulario?.enviar()"
+        >
+          {{ t('INSURANCE.AGENT.CREATE.ENVIAR') }}
+        </AgenteBotao>
+      </template>
+    </AgenteGaveta>
   </div>
 </template>
