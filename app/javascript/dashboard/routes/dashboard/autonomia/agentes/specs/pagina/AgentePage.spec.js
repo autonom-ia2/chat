@@ -1043,16 +1043,17 @@ describe('AgentePage', () => {
   });
 
   describe('cotação e interno', () => {
-    it('keeps the quoting agent to name, photo, hours, status and numbers', async () => {
+    // #3504: a Lia tem a página base dos modelos, com a base oficial travada; a instrução e as versões não mudam.
+    it('gives the quoting agent the base page, with the official base locked', async () => {
       preparar({ agente: bia({ agent_type: 'insurance_quote' }) });
       const wrapper = await montar();
       expect(no('[data-bloco="testar"]')).toBeNull();
       expect(no('[data-acao-principal]')).toBeNull();
-      expect(no('[data-linha="sabe"]')).toBeNull();
+      expect(no('[data-linha="sabe"]')).not.toBeNull();
       expect(no('[data-linha="onde"]')).not.toBeNull();
-      expect(no('[data-abrir-cotacao]').getAttribute('href')).toBe(
-        '/app/autonomia_insurance_agent'
-      );
+      expect(no('[data-linha="base-oficial"]')).not.toBeNull();
+      // "Ver a cotação" só para quem abre a Cotação (este usuário não tem a permissão).
+      expect(no('[data-abrir-cotacao]')).toBeNull();
       await clicar('[data-mais]');
       expect(todos('[role="menuitem"]').map(i => i.dataset.item)).toEqual([
         'foto',
@@ -1197,12 +1198,12 @@ describe('AgentePage', () => {
       wrapper.unmount();
     });
 
-    it('has no booking line for the quoting agent', async () => {
+    // #3504: a Lia marca reuniões como os outros agentes.
+    it('has the booking line for the quoting agent too', async () => {
       preparar({ agente: bia({ agent_type: 'insurance_quote' }) });
       ligarAgendaNova(true);
       const wrapper = await montar();
-      expect(no('[data-linha="agenda"]')).toBeNull();
-      expect(paginasApi.get).not.toHaveBeenCalled();
+      expect(no('[data-linha="agenda"]')).not.toBeNull();
       wrapper.unmount();
     });
   });

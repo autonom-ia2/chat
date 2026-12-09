@@ -1386,6 +1386,7 @@
         "MAIS": "More options",
         "PARADO_FAIXA": "{nome} is not answering anyone right now.",
         "SO_VER": "You can view and test. Whoever manages the account decides when to answer and what to change.",
+        "SO_VER_COTACAO": "You can see how {nome} works. Whoever manages the account decides where it serves and what to change.",
         "SO_VER_COM_FERRAMENTAS": "You can view, test and take care of the tools. Everything else is up to whoever manages the account.",
         "ALTERAR": "Change",
         "VER": "View",
@@ -1405,7 +1406,10 @@
           "N_FONTES": "1 file or website | {n} files and websites",
           "SO_CONVERSA": "Only what you told in the conversation",
           "N_PERGUNTAS": "There is 1 customer question to check. | There are {n} customer questions to check.",
-          "N_PROBLEMAS": "1 thing in the material needs you. | {n} things in the material need you."
+          "N_PROBLEMAS": "1 thing in the material needs you. | {n} things in the material need you.",
+          "COTACAO_TEXTO": "Besides the official base, {nome} uses what your brokerage sends: files and sites.",
+          "COTACAO_COM_FONTES": "{nome} uses the official base and what your brokerage sent.",
+          "COTACAO_NADA": "Nothing from your brokerage yet"
         },
         "BLOCO_ONDE": {
           "TITULO": "Where and when it answers",
@@ -1427,18 +1431,21 @@
           "TITULO": "Name and way of talking",
           "TEXTO": "It is called {nome}. To hear how it talks, run a test.",
           "ALTERAR_ARIA": "Change name and way of talking",
-          "MANUAL": "To change the way of talking, edit the instructions."
+          "MANUAL": "To change the way of talking, edit the instructions.",
+          "COTACAO": "{nome} answers for {corretora}.",
+          "JEITO": {
+            "CONSULTIVO": "Way of serving: consultative. Explains the coverage before quoting when the person has doubts.",
+            "OBJETIVO": "Way of serving: straight to the point. Quotes first and explains when asked."
+          },
+          "COTACAO_SO_NOME": "Named {nome}.",
+          "COTACAO_FIXO": "The name and the way of serving stay as chosen when {nome} was created."
         },
         "BLOCO_PASSA": {
           "TITULO": "When it hands off to the team",
           "TEXTO": "When it does not know, {nome} hands the conversation to the team. Who receives it is set in Assignment.",
           "MUDAR": "To change when {nome} hands off, use Change by chatting.",
-          "MANUAL": "To change when {nome} hands off, use Edit instructions."
-        },
-        "BLOCO_COTACAO": {
-          "TITULO": "What it knows and how it answers",
-          "TEXTO": "What {nome} knows and how it answers live in the quoting module.",
-          "ABRIR": "Open in the quoting module"
+          "MANUAL": "To change when {nome} hands off, use Edit instructions.",
+          "COTACAO": "{nome} hands the conversation to the team when the person wants to close, already has insurance and needs help (accident, towing, bill, cancellation) or asks for something that can't be solved safely. This rule is fixed."
         },
         "BLOCO_AGENDA": {
           "TITULO": "Books meetings",
@@ -1975,6 +1982,12 @@
             "TELEFONE_RECUSADO": "This phone does not look right. Check the number or leave it blank.",
             "ENDERECO_RECUSADO": "This address is too long. Make it shorter."
           }
+        },
+        "BASE_OFICIAL": {
+          "TITULO": "Base",
+          "TEXTO": "{nome} already knows the insurers' rules and how to quote each line. {installationName} keeps this up to date.",
+          "TRAVADA": "You don't need to change anything here. For {nome} to know something about your brokerage, send it in What it knows.",
+          "ABRIR": "See quoting"
         }
       },
       "CRIAR": {

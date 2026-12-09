@@ -87,23 +87,26 @@ describe('regras do agente contratado (#3211)', () => {
   });
 
   // Os outros agentes seguem com as listas de antes desta tarefa.
-  it('keeps the quote agent (Lia) and the ordinary agents with the same drawers as before', () => {
+  // #3504: a Lia ganhou as gavetas da página base (o que sabe; a agenda com a agenda nova).
+  it('keeps the quote agent (Lia) on the base page drawers and the ordinary agents as before', () => {
     const cotacao = { agent_type: 'insurance_quote' };
     const guiado = { mode: 'guided', agent_type: 'sdr', contratado: null };
     const interno = { mode: 'guided', actuation: 'internal' };
 
     expect(gavetasPermitidas(cotacao, true)).toEqual([
+      GAVETA.SABE,
       GAVETA.ONDE,
       GAVETA.VOLTAR,
       GAVETA.FOTO,
     ]);
     expect(gavetasPermitidas(cotacao, true, { superAdmin: true })).toEqual([
+      GAVETA.SABE,
       GAVETA.ONDE,
       GAVETA.VOLTAR,
       GAVETA.FOTO,
       GAVETA.FERRAMENTAS,
     ]);
-    expect(gavetasPermitidas(cotacao, false)).toEqual([]);
+    expect(gavetasPermitidas(cotacao, false)).toEqual([GAVETA.SABE]);
 
     expect(gavetasPermitidas(guiado, false)).toEqual([
       GAVETA.TESTAR,
