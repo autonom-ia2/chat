@@ -1210,6 +1210,7 @@ Rails.application.routes.draw do
                 post :reject
                 post :terminate
                 post :audio_token
+                post :resumir
               end
               collection do
                 get :ativa

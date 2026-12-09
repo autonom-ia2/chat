@@ -23,6 +23,8 @@ const CAMPOS_DA_CORRETORA = {
   horarioEquipe: 'horario_equipe',
   // #3505: o jeito de atender ('consultivo' ou 'objetivo', constants/contratados).
   comportamento: 'comportamento',
+  // #3505: os ids das perguntas que a corretora ligou (Contratados::Perguntas).
+  perguntas: 'perguntas',
 };
 
 // Só os campos que vieram, com o nome que o servidor lê.

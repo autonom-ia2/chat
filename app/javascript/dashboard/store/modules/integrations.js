@@ -13,6 +13,7 @@ const state = {
     isUpdating: false,
     isCreatingHook: false,
     isDeletingHook: false,
+    isUpdatingHook: false,
     isCreatingSlack: false,
     isUpdatingSlack: false,
     isFetchingSlackChannels: false,
@@ -137,6 +138,18 @@ export const actions = {
       throw error;
     }
   },
+  // #3508: a chave da OpenAI da conta trocada no lugar. O erro sobe com a resposta, para a
+  // tela dizer se a OpenAI recusou a chave.
+  updateHook: async ({ commit, dispatch }, { hookId, ...hookData }) => {
+    commit(types.default.SET_INTEGRATIONS_UI_FLAG, { isUpdatingHook: true });
+    try {
+      const response = await IntegrationsAPI.updateHook(hookId, hookData);
+      commit(types.default.UPDATE_INTEGRATION_HOOK, response.data);
+      await refreshAccountFlags(dispatch);
+    } finally {
+      commit(types.default.SET_INTEGRATIONS_UI_FLAG, { isUpdatingHook: false });
+    }
+  },
   deleteHook: async ({ commit, dispatch }, { appId, hookId }) => {
     commit(types.default.SET_INTEGRATIONS_UI_FLAG, { isDeletingHook: true });
     try {
@@ -168,6 +181,16 @@ export const mutations = {
         };
       }
       return record;
+    });
+  },
+  [types.default.UPDATE_INTEGRATION_HOOK]: ($state, data) => {
+    $state.records = $state.records.map(record => {
+      if (record.id !== data.app_id) return record;
+      return {
+        ...record,
+        enabled: true,
+        hooks: record.hooks.map(hook => (hook.id === data.id ? data : hook)),
+      };
     });
   },
   [types.default.DELETE_INTEGRATION_HOOKS]: ($state, { appId, hookId }) => {

@@ -104,11 +104,14 @@ RSpec.describe 'Autonomia agentes contratados: catálogo e contratar', type: :re
       post contratar_url, params: tres_campos, headers: admin.create_new_auth_token, as: :json
 
       expect(response).to have_http_status(:created)
-      expect(response.parsed_body['contratado']).to eq(
+      contratado = response.parsed_body['contratado']
+      expect(contratado.except('perguntas')).to eq(
         'modelo' => 'seguro_viagem_universal', 'nome_agente' => 'Bia', 'nome_corretora' => 'Corretora Exemplo',
         'sobre_corretora' => 'Corretora de seguros desde 2010.', 'comportamento' => 'consultivo', 'acesso' => nil,
         'plano' => plano_novo
       )
+      # #3505: a lista do catálogo, só com o mínimo fixo ligado.
+      expect(contratado['perguntas'].reject { |item| item['tirada'] }.pluck('id')).to eq(%w[destinos datas idades])
       expect(response.parsed_body).to include('name' => 'Bia', 'status' => 'draft')
       expect(Autonomia::Agents::Agent.find(response.parsed_body['id']).created_by).to eq(admin)
     end

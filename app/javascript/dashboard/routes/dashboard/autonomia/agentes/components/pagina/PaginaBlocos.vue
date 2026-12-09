@@ -17,6 +17,8 @@ import {
   formatarNoPais,
   separarTelefone,
 } from 'dashboard/components-next/conversa-canal/mais/telefoneDoPais';
+import { descritorDe } from '../../constants/contratados';
+import { resumoDoHorario } from '../../utils/horarioDaEquipe';
 
 // #1181 PR3 (protótipo T07, blocksT07) — os blocos claros da página do agente:
 // - Testar: a pergunta vai para a gaveta Testar;
@@ -56,8 +58,11 @@ const props = defineProps({
   fase2: { type: Boolean, default: false },
   // Tema 14: { principais: [{ id, name }], quando } quando o agente é ajudante, ou null.
   ajuda: { type: Object, default: null },
-  // #3211 — o agente contratado já vem pronto: sem "Nome e jeito de falar", "Endereço e telefone" nem a agenda (o
-  // bloco "Corretora e acesso" fica na página, ContratadoNaPagina).
+  // #3505 — o agente contratado tem a mesma página dos outros. "Nome e jeito de falar" mostra o nome, a corretora e o
+  // jeito de atender e abre a gaveta do contratado (`alterarContratado`, 'falar'); "Endereço e telefone" e "Marca
+  // reuniões" valem como no agente comum (o servidor soma a agenda e os cartões às ferramentas do modelo); a base é a
+  // oficial do modelo, travada (sem Atualizar: a Base de seguros geral poderia contradizer regra do fornecedor); e
+  // "Quando passa para a equipe" traz o horário da equipe ('horario'). Sem Mudar conversando: a instrução é nossa.
   contratado: { type: Boolean, default: false },
 });
 
@@ -70,6 +75,7 @@ const emit = defineEmits([
   'mudarEquipe',
   'mudarAjuda',
   'alterarAtendimento',
+  'alterarContratado',
 ]);
 
 const { t } = useI18n();
@@ -91,7 +97,7 @@ const pergunta = ref('');
 const comAtendimento = useDadosDoAtendimentoLigado();
 const atendimento = computed(() => {
   if (!comAtendimento.value || !props.fase2) return null;
-  if (props.interno || props.ajuda || props.contratado) return null;
+  if (props.interno || props.ajuda) return null;
   const { endereco, telefone } = lerAtendimento(props.agente);
   const separado = telefone ? separarTelefone(telefone) : null;
   const formatado = separado
@@ -120,6 +126,10 @@ const perguntar = () => {
 // #3504: a Lia não nasce de conversa; ela usa a base oficial e o que a corretora mandar.
 const textoSabe = computed(() => {
   if (props.agente.knowledge_summary) return props.agente.knowledge_summary;
+  // #3505: o contratado não aprende conversando; sabe o material oficial do modelo.
+  if (props.contratado) {
+    return t('AGENTS.CONTRATADOS.PAGINA.SABE_TEXTO', { nome: props.nome });
+  }
   if (props.cotacao) {
     return t(
       `${NS}.BLOCO_SABE.${props.quantasFontes ? 'COTACAO_COM_FONTES' : 'COTACAO_TEXTO'}`,
@@ -137,11 +147,11 @@ const textoSabe = computed(() => {
 });
 
 // #1253 — Marca reuniões: a mesma regra do "Marcar reuniões" do painel antigo (useAgendaDoAgente).
-// Só com a agenda nova na conta (`crm_booking_v2`); some no contratado, no agente sem agenda e quando
-// a API de páginas responde erro (inclusive para quem não vê Agendamento). A Lia entra desde o #3504.
+// Só com a agenda nova na conta (`crm_booking_v2`); some no agente sem agenda e quando a API de páginas
+// responde erro (inclusive para quem não vê Agendamento). A Lia entra desde o #3504; o contratado, desde o #3505.
 const agendaNaConta = useAgendaNovaNaConta();
 const agenda = useAgendaDoAgente(() => props.agente);
-const comAgenda = computed(() => agendaNaConta.value && !props.contratado);
+const comAgenda = computed(() => agendaNaConta.value);
 const mostrarAgenda = computed(
   () => comAgenda.value && agenda.disponivel.value
 );
@@ -160,6 +170,35 @@ const linkPaginas = computed(() =>
 onMounted(() => {
   if (comAgenda.value) agenda.carregar();
 });
+
+// #3505 — o que o contratado mostra no lugar do que o agente comum muda conversando. O material dele é só de ler:
+// "O que sabe" diz "Ver", mesmo para quem gerencia.
+const mudaSabe = computed(() => props.podeGerenciar && !props.contratado);
+const doContratado = computed(() => props.agente.contratado || {});
+const objetivo = computed(
+  () => doContratado.value.comportamento === 'objetivo'
+);
+const jeitoDoContratado = computed(() =>
+  t('AGENTS.CONTRATADOS.PAGINA.FALAR_JEITO', {
+    jeito: objetivo.value
+      ? t('AGENTS.CONTRATADOS.JEITO.OBJETIVO')
+      : t('AGENTS.CONTRATADOS.JEITO.CONSULTIVO'),
+    texto: objetivo.value
+      ? t('AGENTS.CONTRATADOS.JEITO.OBJETIVO_TEXTO')
+      : t('AGENTS.CONTRATADOS.JEITO.CONSULTIVO_TEXTO'),
+  })
+);
+const baseOficial = computed(() => {
+  const prefixo = descritorDe(doContratado.value.modelo)?.prefixo;
+  return prefixo ? t(`${prefixo}.PAGINA.BASE_OFICIAL`) : '';
+});
+const horarioDaEquipe = computed(() =>
+  resumoDoHorario(
+    t,
+    'AGENTS.CONTRATADOS.HORARIO',
+    doContratado.value.horario_equipe
+  )
+);
 </script>
 
 <template>
@@ -305,13 +344,13 @@ onMounted(() => {
           class="max-sm:w-full max-sm:ring-1 max-sm:ring-inset max-sm:ring-n-blue-9 shrink-0"
           variante="fantasma"
           :aria-label="
-            podeGerenciar
+            mudaSabe
               ? t(`${NS}.BLOCO_SABE.ALTERAR_ARIA`)
               : t(`${NS}.BLOCO_SABE.VER_ARIA`)
           "
           @click="emit('abrir', 'sabe')"
         >
-          {{ podeGerenciar ? t(`${NS}.ALTERAR`) : t(`${NS}.VER`) }}
+          {{ mudaSabe ? t(`${NS}.ALTERAR`) : t(`${NS}.VER`) }}
         </AgenteBotao>
       </div>
 
@@ -517,7 +556,7 @@ onMounted(() => {
       </div>
 
       <div
-        v-if="!contratado && !cotacao"
+        v-if="!cotacao"
         data-linha="jeito"
         role="group"
         :aria-labelledby="`${base}-jeito`"
@@ -537,7 +576,33 @@ onMounted(() => {
             >
               {{ t(`${NS}.BLOCO_JEITO.TITULO`) }}
             </h3>
-            <p class="m-0 text-sm text-n-slate-12">
+            <template v-if="contratado">
+              <p class="m-0 text-sm text-n-slate-12">
+                {{
+                  t('AGENTS.CONTRATADOS.PAGINA.FALAR_NOME', {
+                    nome,
+                    corretora: doContratado.nome_corretora,
+                  })
+                }}
+              </p>
+              <p data-resumo-jeito class="m-0 text-sm text-n-slate-11">
+                {{ jeitoDoContratado }}
+              </p>
+              <p
+                data-resumo-sobre
+                class="m-0 text-sm text-n-slate-11"
+                :class="{ 'line-clamp-2': doContratado.sobre_corretora }"
+              >
+                {{
+                  doContratado.sobre_corretora
+                    ? t('AGENTS.CONTRATADOS.PAGINA.FALAR_SOBRE', {
+                        sobre: doContratado.sobre_corretora,
+                      })
+                    : t('AGENTS.CONTRATADOS.PAGINA.FALAR_SEM_SOBRE', { nome })
+                }}
+              </p>
+            </template>
+            <p v-else class="m-0 text-sm text-n-slate-12">
               {{ t(`${NS}.BLOCO_JEITO.TEXTO`, { nome }) }}
             </p>
             <p
@@ -552,7 +617,17 @@ onMounted(() => {
             </p>
           </div>
         </div>
-        <template v-if="podeGerenciar">
+        <AgenteBotao
+          v-if="podeGerenciar && contratado"
+          data-alterar="falar"
+          class="max-sm:w-full max-sm:ring-1 max-sm:ring-inset max-sm:ring-n-blue-9 shrink-0"
+          variante="fantasma"
+          :aria-label="t(`${NS}.BLOCO_JEITO.ALTERAR_ARIA`)"
+          @click="emit('alterarContratado', 'falar')"
+        >
+          {{ t(`${NS}.ALTERAR`) }}
+        </AgenteBotao>
+        <template v-else-if="podeGerenciar">
           <AgenteBotao
             v-if="manual"
             data-alterar="instrucoes"
@@ -713,6 +788,36 @@ onMounted(() => {
       </div>
 
       <div
+        v-if="contratado && baseOficial"
+        data-linha="base-oficial"
+        role="group"
+        :aria-labelledby="`${base}-base-oficial`"
+        class="flex items-start gap-3 p-5"
+      >
+        <span
+          class="grid rounded-lg place-items-center size-9 shrink-0 bg-n-alpha-2"
+          aria-hidden="true"
+        >
+          <span class="i-lucide-shield-check size-5 text-n-slate-11" />
+        </span>
+        <div class="flex flex-col flex-1 min-w-0 gap-1">
+          <h3
+            :id="`${base}-base-oficial`"
+            class="m-0 text-sm font-semibold text-n-slate-11"
+          >
+            {{ t('AGENTS.CONTRATADOS.PAGINA.BASE_TITULO') }}
+          </h3>
+          <p class="flex items-start gap-1 m-0 text-sm text-n-slate-12">
+            <span
+              class="i-lucide-lock size-4 shrink-0 mt-0.5 text-n-slate-11"
+              aria-hidden="true"
+            />
+            {{ baseOficial }}
+          </p>
+        </div>
+      </div>
+
+      <div
         v-if="mostrarAgenda"
         data-linha="agenda"
         role="group"
@@ -801,7 +906,67 @@ onMounted(() => {
       >
         {{ t('AGENTS.JORNADA.ONDE_QUANDO.QUEM_RECEBE_SEM_PERMISSAO') }}
       </p>
-      <p v-if="podeGerenciar && !cotacao" class="m-0 text-sm text-n-slate-11">
+      <div
+        v-if="contratado"
+        data-horario-da-equipe
+        role="group"
+        :aria-labelledby="`${base}-horario`"
+        class="flex flex-col items-stretch gap-3 pt-3 border-t sm:flex-row sm:items-start border-n-weak"
+      >
+        <div class="flex flex-col flex-1 min-w-0 gap-1 pl-12">
+          <h3
+            :id="`${base}-horario`"
+            class="m-0 text-sm font-semibold text-n-slate-11"
+          >
+            {{ t('AGENTS.CONTRATADOS.PAGINA.HORARIO') }}
+          </h3>
+          <template v-if="horarioDaEquipe.length">
+            <p
+              v-for="grupo in horarioDaEquipe"
+              :key="grupo"
+              class="m-0 text-sm text-n-slate-12 first-letter:uppercase"
+            >
+              {{ grupo }}
+            </p>
+          </template>
+          <template v-else>
+            <p
+              class="flex items-center gap-1.5 m-0 text-sm font-medium text-n-slate-12"
+            >
+              <span
+                class="i-lucide-circle-dashed size-4 shrink-0 text-n-amber-11"
+                aria-hidden="true"
+              />
+              {{ t('AGENTS.CONTRATADOS.PAGINA.HORARIO_NAO_INFORMADO') }}
+            </p>
+            <p class="m-0 text-sm text-n-slate-11">
+              {{ t('AGENTS.CONTRATADOS.PAGINA.HORARIO_SEM', { nome }) }}
+            </p>
+          </template>
+        </div>
+        <AgenteBotao
+          v-if="podeGerenciar"
+          data-alterar-horario
+          class="max-sm:w-full max-sm:ring-1 max-sm:ring-inset max-sm:ring-n-blue-9 shrink-0"
+          variante="fantasma"
+          :aria-label="
+            horarioDaEquipe.length
+              ? t('AGENTS.CONTRATADOS.PAGINA.ALTERAR_HORARIO_ARIA')
+              : t('AGENTS.CONTRATADOS.PAGINA.INFORMAR_HORARIO_ARIA')
+          "
+          @click="emit('alterarContratado', 'horario')"
+        >
+          {{
+            horarioDaEquipe.length
+              ? t(`${NS}.ALTERAR`)
+              : t('AGENTS.CONTRATADOS.PAGINA.INFORMAR')
+          }}
+        </AgenteBotao>
+      </div>
+      <p
+        v-if="podeGerenciar && !contratado && !cotacao"
+        class="m-0 text-sm text-n-slate-11"
+      >
         {{
           manual
             ? t(`${NS}.BLOCO_PASSA.MANUAL`, { nome })

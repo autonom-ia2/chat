@@ -2,8 +2,9 @@
 #
 # O contratado é um agente comum (`sdr`) com a marca `config['contratado']`: o modelo do catálogo
 # (`Autonomia::Agents::Contratados::MODELOS`), o nome do agente e o nome e a apresentação da corretora. A instrução e
-# as ferramentas vêm do catálogo a cada turno (`Agent#instrucao_do_sistema`, `Agent#ferramentas_nativas`), e a
-# instrução é mantida pela Autonom.ia como a da Lia (`Agent#instrucao_mantida?`).
+# as ferramentas vêm do catálogo a cada turno (`Agent#instrucao_do_sistema`, `Agent#ferramentas_nativas`; #3505: mais a
+# agenda e os cartões que a conta liga na página), e a instrução é mantida pela Autonom.ia como a da Lia
+# (`Agent#instrucao_mantida?`).
 #
 # O que mora aqui:
 # - o tipo não muda depois de contratado (o catálogo diz o tipo; trocá-lo desmontaria as guardas);

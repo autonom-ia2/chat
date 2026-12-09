@@ -39,12 +39,14 @@ json.config agent.config.to_h.slice('handoff_strategy', 'handoff_target_id',
 # #3505: `horario_equipe`, os 7 dias da equipe no formato do `working_hours` da caixa (ausente = ainda não escolhido), e
 # `comportamento`, o jeito de atender (o padrão para o contratado de antes, que é o que a instrução dele lê).
 # #3270: `plano`, o preço e o estado do modelo na conta (dias grátis, pausado ou liberado), para a faixa da página.
+# #3505: `perguntas`, o que o agente pergunta para cotar (`Contratados::Perguntas`): { id, texto, bloco, fixa, tirada }.
 marca = agent.marca_do_contratado
 json.contratado(marca&.slice('modelo', 'nome_agente', 'nome_corretora', 'sobre_corretora', 'horario_equipe')
                      &.merge('comportamento' => marca['comportamento'].presence ||
                                                 Autonomia::Agents::Contratados::Contratar::COMPORTAMENTO_PADRAO,
                              'acesso' => agent.acesso_da_seguradora&.payload_publico(administrador: Current.account_user&.administrator?),
-                             'plano' => Autonomia::Agents::Contratados::Gratis.para_tela(agent.account, marca['modelo'])))
+                             'plano' => Autonomia::Agents::Contratados::Gratis.para_tela(agent.account, marca['modelo']),
+                             'perguntas' => Autonomia::Agents::Contratados::Perguntas.para_tela(agent)))
 # #3504 — a Lia: as escolhas da corretora (#3518: a apresentação e o horário da equipe também), para a página base. nil
 # nos demais.
 json.cotacao Autonomia::Insurance::QuoteAgent::Escolhas.para_a_tela(agent)

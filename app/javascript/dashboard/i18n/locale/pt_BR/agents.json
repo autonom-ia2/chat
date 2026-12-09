@@ -4266,7 +4266,7 @@
         "CRIADA": "O agente {nome} foi criado. Ele começa parado. Falta o acesso à Universal e o canal.",
         "PASSO": "Passo 2 de 3: acesso à Universal.",
         "EXPLICA": "{nome} entra no portal da Universal com o login da sua corretora para cotar e fazer a proposta.",
-        "SO_ADMIN": "Só quem administra a conta cadastra o login e a senha da Universal.",
+        "SO_ADMIN": "Só quem administra a conta cadastra o login e a senha da Universal. Avise essa pessoa.",
         "CONFERIDO": {
           "TITULO": "Acesso conferido",
           "TEXTO": "{nome} já pode cotar e mandar o link de pagamento."
@@ -4307,9 +4307,6 @@
       "PAGINA": {
         "ATENDENDO": "{nome} está atendendo no {canal}.",
         "FAZ_TITULO": "O que {nome} faz",
-        "CORRETORA_E_ACESSO": "Corretora e acesso",
-        "CORRETORA": "Corretora",
-        "PORTAL": "Portal da Universal",
         "RECUSADO": "Recusado",
         "CONFERIDO": "Conferido",
         "NAO_CONFERIDO": "Falta cadastrar",
@@ -4317,11 +4314,11 @@
         "CADASTRAR": "Cadastrar",
         "CADASTRAR_ACESSO_ARIA": "Cadastrar o acesso ao portal da Universal",
         "CONTINUAR": "Continuar: passo {passo} de 3",
-        "ALTERAR_CORRETORA_ARIA": "Alterar a corretora",
         "ALTERAR_ACESSO_ARIA": "Alterar o acesso ao portal da Universal",
         "AVISO_RECUSADO": {
           "TITULO": "A Universal recusou o acesso de {nome}.",
           "GARANTIA": "A senha pode ter mudado. Enquanto isso, quem quiser cotar passa para a sua equipe.",
+          "GARANTIA_SEM_ACESSO": "A senha pode ter mudado. Enquanto isso, quem quiser cotar passa para a sua equipe. Avise quem administra a conta para cadastrar a senha nova.",
           "ACAO": "Cadastrar a senha nova"
         },
         "HORARIO": "Horário da equipe",
@@ -4330,20 +4327,26 @@
         "INFORMAR": "Informar",
         "ALTERAR_HORARIO_ARIA": "Alterar o horário da equipe",
         "INFORMAR_HORARIO_ARIA": "Informar o horário da equipe",
-        "JEITO": "Jeito de atender",
-        "ALTERAR_JEITO_ARIA": "Alterar o jeito de atender"
+        "ACESSO_TITULO": "Acesso à Universal",
+        "FALAR_NOME": "Chama-se {nome}. Corretora: {corretora}.",
+        "FALAR_JEITO": "Jeito de atender: {jeito}. {texto}",
+        "FALAR_SOBRE": "Sobre a corretora: {sobre}",
+        "FALAR_SEM_SOBRE": "Ainda sem texto sobre a corretora. Se quiser, escreva uma apresentação, uma promoção ou um aviso para {nome} contar ao cliente.",
+        "FALAR_FEITO": "Pronto. {nome} já atende com o nome, a corretora e o jeito novos.",
+        "BASE_TITULO": "Base de seguros",
+        "SABE_TEXTO": "{nome} sabe as regras oficiais do seguro e o que você escreveu sobre a corretora.",
+        "BASE_OFICIAL": "Oficial da Universal, mantida por nós. Não precisa atualizar.",
+        "SABE_OFICIAL": "Este material é oficial da Universal e nós o mantemos em dia. Para contar uma promoção ou um aviso da sua corretora, use Nome e jeito de falar, na página de {nome}."
       },
       "ONDE": {
         "PASSO": "Passo 3 de 3: onde {nome} atende."
       },
       "CORRETORA": {
-        "TITULO": "Corretora",
         "NOME": "Nome da corretora",
         "SOBRE": "Sobre a corretora, promoções e avisos",
         "SOBRE_AJUDA": "{nome} usa este texto para apresentar a corretora e contar promoções e avisos. Só diz o que está escrito aqui. O preço da cotação não muda.",
         "CANCELAR": "Cancelar",
-        "SALVAR": "Salvar",
-        "FEITO": "Pronto. {nome} já usa os dados novos da corretora."
+        "SALVAR": "Salvar"
       },
       "JUSTOS": {
         "CARTAO": {
@@ -4449,12 +4452,15 @@
           "CANCELAR": "Cancelar"
         },
         "PAGINA": {
-          "PORTAL": "Acesso à Justos",
+          "ACESSO_TITULO": "Acesso à Justos",
+          "BASE_OFICIAL": "Oficial da Justos, mantida por nós. Não precisa atualizar.",
+          "SABE_OFICIAL": "Este material é oficial da Justos e nós o mantemos em dia. Para contar uma promoção ou um aviso da sua corretora, use Nome e jeito de falar, na página de {nome}.",
           "CADASTRAR_ACESSO_ARIA": "Cadastrar o acesso à Justos",
           "ALTERAR_ACESSO_ARIA": "Alterar o acesso à Justos",
           "AVISO_RECUSADO": {
             "TITULO": "A Justos recusou o acesso de {nome}.",
             "GARANTIA": "O ID ou o CNPJ pode ter mudado. Enquanto isso, quem quiser cotar passa para a sua equipe.",
+            "GARANTIA_SEM_ACESSO": "O ID ou o CNPJ pode ter mudado. Enquanto isso, quem quiser cotar passa para a sua equipe. Avise quem administra a conta para cadastrar de novo.",
             "ACAO": "Cadastrar de novo"
           }
         }
@@ -4494,8 +4500,7 @@
         "CONSULTIVO_TEXTO": "Explica o que o cliente vai receber antes de cotar.",
         "OBJETIVO": "Objetivo",
         "OBJETIVO_TEXTO": "Cota primeiro. Explica se perguntarem.",
-        "ERRO": "Escolha um dos dois jeitos de atender: consultivo ou objetivo.",
-        "FEITO": "Pronto. {nome} já atende do jeito novo."
+        "ERRO": "Escolha um dos dois jeitos de atender: consultivo ou objetivo."
       }
     },
     "COTACAO": {
