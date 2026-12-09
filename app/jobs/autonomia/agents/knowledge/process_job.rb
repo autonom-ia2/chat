@@ -60,8 +60,10 @@ module Autonomia
         # #3532 — a IA estava fora e a revisão terminou sem parecer: o sistema confere de novo sozinho, uma vez, na mesma hora
         # da nova leitura. A nova conferência (ConferirDeNovoJob) não passa por aqui, então não se repete. A Lia e os
         # contratados ficam como antes.
+        # O PDF lido por OCR fica de fora: a origem da leitura (Source#leitura_de_imagem) só existe nesta leitura, e uma
+        # hora depois o Revisor o conferiria como "camada de texto". Fica com o passo na tela ("Ler de novo").
         def agendar_nova_conferencia(source, token)
-          return if source.agent.instrucao_mantida?
+          return if source.agent.instrucao_mantida? || source.leitura_de_imagem
           return unless Autonomia::Agents::Material::Motivo.de(source.reload) == 'revisao_incompleta'
 
           quando = NOVA_LEITURA.from_now

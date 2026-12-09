@@ -14,13 +14,19 @@ module Autonomia
         def perform(source_id, token_da_falha = nil)
           source = Autonomia::Agents::Source.for_kept_agents.find_by(id: source_id)
           return if source.blank?
-          return if token_da_falha && !nova_leitura_vale?(source, token_da_falha)
+          return ProcessJob.perform_later(source.id, source.begin_ingestion!) if token_da_falha.nil?
 
-          token = source.begin_ingestion!
-          token_da_falha ? ProcessJob.perform_later(source.id, token, 1, ProcessJob::ULTIMA_RODADA) : ProcessJob.perform_later(source.id, token)
+          token = releitura_sozinha(source, token_da_falha)
+          ProcessJob.perform_later(source.id, token, 1, ProcessJob::ULTIMA_RODADA) if token
         end
 
         private
+
+        # A conferência e o começo da leitura na mesma trava da linha (relida do banco): um "Ler de novo" da pessoa no mesmo
+        # instante ou já trocou o token (esta não acontece) ou espera esta começar e a substitui. Nunca o contrário.
+        def releitura_sozinha(source, token_da_falha)
+          source.with_lock { source.begin_ingestion! if nova_leitura_vale?(source, token_da_falha) }
+        end
 
         def nova_leitura_vale?(source, token)
           source.failed? && source.sync_token == token && !mandado_de_novo?(source)

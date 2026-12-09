@@ -1576,8 +1576,8 @@ module Autonomia
         return source.lendo_agora? if source.processing?
 
         # Sem parecer e parado além do teto (o worker caiu entre a leitura e a revisão): não é mais "em análise".
-        source.review_status.nil? ||
-          (source.review_status == 'needs_review' && source.reviewed_at.nil? && source.updated_at > Autonomia::Agents::Source::TETO_DA_RELEITURA.ago)
+        sem_parecer = source.review_status.nil? || (source.review_status == 'needs_review' && source.reviewed_at.nil?)
+        sem_parecer && source.updated_at > Autonomia::Agents::Source::TETO_DA_RELEITURA.ago
       end
 
       def pergunta_sem_base?(knowledge, a_caminho)
@@ -1600,7 +1600,8 @@ module Autonomia
 
         motivo = Autonomia::Agents::Material::Motivo.de(source)
         return "não consegui ler: #{Autonomia::Agents::Material::Motivo::PARA_O_CONSTRUTOR[motivo]}" if source.status == 'failed'
-        return pronto_label(source) if source.review_status == 'accepted'
+        # Sem parecer nenhum e fora da leitura: material de antes da Revisora, que o agente usa (o Retriever só tira needs_review).
+        return pronto_label(source) if source.review_status.in?([nil, 'accepted'])
 
         "pendente: #{Autonomia::Agents::Material::Motivo::PARA_O_CONSTRUTOR[motivo]}"
       end

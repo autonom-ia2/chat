@@ -482,6 +482,24 @@ RSpec.describe Autonomia::Agents::Builder do
       end
     end
 
+    # Review final: lido e sem parecer nenhum (o worker caiu antes de a revisão gravar), parado além do teto, não segura o
+    # portão para sempre.
+    context 'when a read source never got a verdict and is stuck' do
+      before do
+        thread.update!(agent: agent)
+        Autonomia::Agents::Source.create!(account: account, agent: agent, source_type: 'pdf', reference: 'tabela.pdf',
+                                          status: :ready, review_status: nil)
+        agent.sources.update_all(updated_at: 1.hour.ago) # rubocop:disable Rails/SkipsModelValidations
+      end
+
+      it 'stops saying it is still being read: the agent already uses it' do
+        status = builder.send(:materials_status_context)
+
+        expect(status).to include('- tabela.pdf: pronto')
+        expect(status).not_to include(described_class::MATERIAL_SENDO_LIDO)
+      end
+    end
+
     # #3532 — depois do veredito, a conversa diz o mesmo motivo que a linha do material na tela.
     context 'when the reading is over' do
       before { thread.update!(agent: agent) }

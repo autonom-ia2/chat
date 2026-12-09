@@ -1,6 +1,6 @@
 class Autonomia::Agents::EmbeddingService
   class EmbeddingError < StandardError
-    ROTULOS = %w[ai_not_configured invalid_api_base rede ia_sem_credito].freeze
+    ROTULOS = %w[ai_not_configured invalid_api_base rede ia_sem_credito sem_credito_da_plataforma].freeze
 
     # #2850 — rótulo curto para log e telemetria. Nunca a mensagem do provedor, que pode trazer um pedaço da chave.
     def motivo
@@ -24,8 +24,10 @@ class Autonomia::Agents::EmbeddingService
   end
 
   # #3532 — a chave da conta sem crédito (#3202) não passa sozinha: a OpenAI responde 429 (RateLimitError) ou 402 com o
-  # código no corpo. Mesmo critério do Crm::Ai::ResponsesClient::Error#sem_credito?.
+  # código no corpo. Mesmo critério do Crm::Ai::ResponsesClient::Error#sem_credito?. Só a chave da conta (hook) vira o
+  # passo do cliente; a da instalação sem crédito é problema nosso (como o SubmitJob do #3202).
   SEM_CREDITO = 'ia_sem_credito'.freeze
+  SEM_CREDITO_DA_PLATAFORMA = 'sem_credito_da_plataforma'.freeze
 
   # O erro de prazo e de conexão vem do Faraday, sem passar pelo RubyLLM::Error.
   PASSAGEIRAS = {
@@ -112,7 +114,7 @@ class Autonomia::Agents::EmbeddingService
   # numa nova tentativa), o resto do Faraday (resposta cortada, sem RubyLLM::Error) ou a recusa do provedor.
   def erro_de_embedding(erro, started_at)
     log_failure(erro, started_at: started_at)
-    return EmbeddingError.new(SEM_CREDITO) if sem_credito?(erro)
+    return EmbeddingError.new(chave_da_conta? ? SEM_CREDITO : SEM_CREDITO_DA_PLATAFORMA) if sem_credito?(erro)
 
     passageira = PASSAGEIRAS.find { |classe, _motivo| erro.is_a?(classe) }&.last
     return Passageira.new(passageira) if passageira
@@ -163,7 +165,11 @@ class Autonomia::Agents::EmbeddingService
 
   # A passada por quem chama (#3211) ou, sem ela, a do resolvedor (que pode ser a da instalação).
   def credencial_da_chamada
-    @credencial || Crm::Ai::CredentialResolver.new(account: @account).resolve
+    @credencial_da_chamada ||= @credencial || Crm::Ai::CredentialResolver.new(account: @account).resolve
+  end
+
+  def chave_da_conta?
+    credencial_da_chamada&.dig(:source) == :hook
   end
 
   # #2850 — com prazo, a tentativa inteira cabe nele (o Timeout, como no `total_timeout` do Crm::Ai::ResponsesClient).

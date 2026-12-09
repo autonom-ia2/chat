@@ -35,7 +35,8 @@ RSpec.describe Autonomia::Agents::Material::Motivo do
       'invalid_json: unexpected token' => 'arquivo_estragado',
       'unsupported_format: pdf_support_unavailable' => 'erro_nosso',
       'unsupported_format: unsupported_source_type: rar' => 'arquivo_estragado',
-      'ia_sem_credito' => 'ia_sem_credito'
+      'ia_sem_credito' => 'ia_sem_credito',
+      'sem_credito_da_plataforma' => 'erro_nosso'
     }.each do |erro, motivo|
       it "turns the file error #{erro.inspect} into #{motivo}" do
         expect(described_class.de(fonte(source_type: 'pdf', error: erro))).to eq(motivo)
