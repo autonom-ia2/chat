@@ -81,7 +81,7 @@ module Autonomia
             return ArquivoDoLink.ler(@source, @tipo_do_arquivo, result.tempfile.read) if @tipo_do_arquivo
             raise ExtractionError, "unsupported_type: #{result.content_type}" unless pagina?(result.content_type)
 
-            page_text(result.tempfile.read, result.content_type)
+            page_text(result.tempfile.read, result.content_type, result.charset)
           end
 
           def pagina?(content_type)
@@ -94,24 +94,45 @@ module Autonomia
 
           # Só HTML passa pela separação de blocos; texto, JSON e XML seguem como antes, com as quebras de linha do
           # próprio arquivo (#3531).
-          def page_text(body, content_type)
-            return visible_text(body) if HTML_TYPES.include?(content_type)
+          def page_text(body, content_type, charset)
+            encoding = codificacao(body, charset)
+            return visible_text(body, encoding) if HTML_TYPES.include?(content_type)
 
-            doc = Nokogiri::HTML(body)
+            doc = Nokogiri::HTML(body, nil, encoding)
             doc.search(*NON_CONTENT).remove
             doc.text.gsub(/[ \t]+/, ' ').gsub(/\n{2,}/, "\n\n").strip
           end
 
           # #3531: doc.text grudava os blocos ("repetitivo.Quem decide é você.Eu começo"). Pela árvore do Nokogiri, a
           # quebra de linha do código-fonte vira espaço (menos em <pre>) e cada bloco vira um parágrafo.
-          def visible_text(html)
-            doc = Nokogiri::HTML(html)
+          def visible_text(html, encoding)
+            doc = Nokogiri::HTML(html, nil, encoding)
             doc.search(*NON_CONTENT).remove
             doc.xpath('//text()[not(ancestor::pre)]').each do |node|
               node.content = node.content.tr(SOURCE_WHITESPACE, '    ')
             end
             mark_blocks(doc)
             paragraphs(doc.text)
+          end
+
+          # #3541 — o corpo chega em bytes (o tempfile do SafeFetch é binário, e o Marcel, ao olhar o tipo, também o deixa
+          # assim). Vale o charset que o servidor anunciou no Content-Type, como no navegador; sem ele, UTF-8 quando os bytes
+          # são UTF-8 válido; senão nil, e o Nokogiri lê o <meta charset> da própria página. Charset desconhecido conta como
+          # não anunciado.
+          def codificacao(body, charset)
+            anunciado = codificacao_anunciada(charset)
+            return anunciado.name if anunciado
+
+            Encoding::UTF_8.name if body.dup.force_encoding(Encoding::UTF_8).valid_encoding?
+          end
+
+          def codificacao_anunciada(charset)
+            return if charset.blank?
+
+            encoding = Encoding.find(charset)
+            encoding unless encoding.dummy?
+          rescue ArgumentError
+            nil
           end
 
           # <br> vira quebra de linha, as células de uma linha de tabela ficam separadas por " | " e cada bloco ganha uma

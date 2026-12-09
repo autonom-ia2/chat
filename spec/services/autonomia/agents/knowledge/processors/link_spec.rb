@@ -6,8 +6,9 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Link do
   # IP público literal: o UrlGuard não resolve DNS, e o SafeFetch é stubado (sem rede no spec).
   let(:source) { double('source', external_link: 'https://93.184.216.34/', reference: nil) } # rubocop:disable RSpec/VerifiedDoubles
 
-  def stub_page(html, content_type: 'text/html')
-    result = double('result', tempfile: StringIO.new(html), content_type: content_type) # rubocop:disable RSpec/VerifiedDoubles
+  # Como o SafeFetch entrega: o tempfile é binário, e o charset é o do Content-Type (nil quando o servidor não diz).
+  def stub_page(html, content_type: 'text/html', charset: nil)
+    result = SafeFetch::Result.new(tempfile: StringIO.new(html.b), filename: 'pagina', content_type: content_type, charset: charset)
     allow(SafeFetch).to receive(:fetch).and_yield(result)
   end
 
@@ -72,6 +73,37 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Link do
       stub_page("Nome: Plano Basico\nPreco: R$ 50\nCarencia: nenhuma", content_type: 'text/plain')
 
       expect(processor.extract).to eq("Nome: Plano Basico\nPreco: R$ 50\nCarencia: nenhuma")
+    end
+  end
+
+  # #3541 — o corpo chega em bytes. Antes, a página UTF-8 sem <meta charset> saía com o acento quebrado ("BÃ¡sico").
+  describe 'the charset of the page' do
+    let(:latin1) { "<p>Pre\xE7o do plano b\xE1sico</p>".b }
+
+    it 'reads UTF-8 bytes as UTF-8 when nothing is announced' do
+      stub_page('<p>Preço do plano básico</p>')
+
+      expect(processor.extract).to eq('Preço do plano básico')
+    end
+
+    it 'uses the charset the server announced', :aggregate_failures do
+      stub_page(latin1, charset: 'iso-8859-1')
+      expect(processor.extract).to eq('Preço do plano básico')
+
+      stub_page(latin1, content_type: 'text/plain', charset: 'windows-1252')
+      expect(described_class.new(source).extract).to eq('Preço do plano básico')
+    end
+
+    it "falls back to the page's own meta charset when the server says nothing" do
+      stub_page("<html><head><meta charset=\"iso-8859-1\"></head><body>#{latin1}</body></html>".b)
+
+      expect(processor.extract).to eq('Preço do plano básico')
+    end
+
+    it 'treats an unknown announced charset as not announced' do
+      stub_page('<p>Preço do plano básico</p>', charset: 'x-desconhecido')
+
+      expect(processor.extract).to eq('Preço do plano básico')
     end
   end
 end

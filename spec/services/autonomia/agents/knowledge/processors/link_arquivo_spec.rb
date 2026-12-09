@@ -27,12 +27,13 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Link do
     end.string
   end
 
-  def docx(texto)
+  def docx(texto, estilo: nil)
+    paragrafo = estilo ? "<w:pPr><w:pStyle w:val=\"#{estilo}\"/></w:pPr>" : ''
     zipado(
       '[Content_Types].xml' => '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>',
       '_rels/.rels' => '<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"/>',
       'word/document.xml' => '<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/' \
-                             "wordprocessingml/2006/main\"><w:body><w:p><w:r><w:t>#{texto}</w:t></w:r></w:p></w:body></w:document>"
+                             "wordprocessingml/2006/main\"><w:body><w:p>#{paragrafo}<w:r><w:t>#{texto}</w:t></w:r></w:p></w:body></w:document>"
     )
   end
 
@@ -71,6 +72,16 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Link do
 
       expect(ler).to include('Plano Basico')
       expect(processor.tipo_lido).to eq('pdf')
+    end
+
+    # #3536 no ar com rag_corte_formatos: o Word do link entrega os blocos à própria fonte, e o Ingestor corta por seção.
+    it 'hands the blocks of a Word document to the material when the account cuts by structure' do
+      account.enable_features!('rag_corte_formatos')
+      servido(docx('Coberturas', estilo: 'Heading1'), 'application/octet-stream')
+
+      ler
+
+      expect(source.blocos).to include(hash_including(tipo: :titulo, texto: 'Coberturas'))
     end
 
     it 'reads a Word document, also when the server sends it as a zip' do
