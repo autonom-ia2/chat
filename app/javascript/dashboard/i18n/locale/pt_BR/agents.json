@@ -4345,11 +4345,13 @@
         "PASSO": "Passo 3 de 3: onde {nome} atende."
       },
       "CORRETORA": {
+        "TITULO": "A corretora",
         "NOME": "Nome da corretora",
         "SOBRE": "Sobre a corretora, promoções e avisos",
         "SOBRE_AJUDA": "{nome} usa este texto para apresentar a corretora e contar promoções e avisos. Só diz o que está escrito aqui. O preço da cotação não muda.",
         "CANCELAR": "Cancelar",
-        "SALVAR": "Salvar"
+        "SALVAR": "Salvar",
+        "FEITO": "Pronto. {nome} já apresenta a corretora do jeito novo."
       },
       "JUSTOS": {
         "CARTAO": {
@@ -4503,7 +4505,8 @@
         "CONSULTIVO_TEXTO": "Explica o que o cliente vai receber antes de cotar.",
         "OBJETIVO": "Objetivo",
         "OBJETIVO_TEXTO": "Cota primeiro. Explica se perguntarem.",
-        "ERRO": "Escolha um dos dois jeitos de atender: consultivo ou objetivo."
+        "ERRO": "Escolha um dos dois jeitos de atender: consultivo ou objetivo.",
+        "FEITO": "Pronto. {nome} já atende do jeito novo."
       },
       "PERGUNTAS": {
         "TITULO": "O que {nome} pergunta",
