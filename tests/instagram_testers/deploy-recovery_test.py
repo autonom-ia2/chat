@@ -4,6 +4,7 @@ Only selected run blocks/functions are executed, never user-data/bootstrap.
 Absolute publisher executables are replaced with fakes before Bash runs.
 AWS fakes return API envelopes and apply only the workflow's exact projections.
 """
+import gzip
 import json
 import os
 import shutil
@@ -826,6 +827,11 @@ publisher_setup() {
                     payloads.append(json.loads(line.split(prefix, 1)[1].split("'", 1)[0]))
             for payload in payloads:
                 commands = payload[1:]
+                # Optional steps (the voice bridge, #3530) end in "|| true" and come after every mandatory step: a
+                # failure there must not abort, and a failure in a mandatory step must stop before them.
+                optional = [command for command in commands if '|| true' in command]
+                mandatory = [command for command in commands if '|| true' not in command]
+                self.assertEqual(commands, mandatory + optional, workflow.name)
                 preamble = '''
 count=0
 fake_step() {
@@ -837,7 +843,7 @@ sudo() { fake_step "$@" || return $?; if [ "$1" = tee ]; then cat >/dev/null; fi
                 # In a pipeline sudo tee runs in a subshell, so count by shared log.
                 preamble = preamble.replace('count=$((count+1));', 'count=$(wc -l < "$STEP_LOG"); count=$((count+1));')
                 preamble = preamble.replace('[ "$count" != "$FAIL_STEP" ]\n}', '[ "$count" != "$FAIL_STEP" ] || return 77\n}')
-                for fail_step in range(len(commands)+1):
+                for fail_step in range(len(mandatory)+1):
                     log = self.directory / 'remote-steps'
                     log.write_text('')
                     result = subprocess.run(['/bin/bash', '-c', preamble + '\n' + '\n'.join(payload)],
@@ -845,7 +851,21 @@ sudo() { fake_step "$@" || return $?; if [ "$1" = tee ]; then cat >/dev/null; fi
                         capture_output=True, timeout=5)
                     with self.subTest(stack=workflow.name, commands=len(commands), fail_at=fail_step):
                         self.assertEqual(result.returncode == 0, fail_step == 0, result.stderr)
-                        self.assertEqual(len(log.read_text().splitlines()), len(commands) if fail_step == 0 else fail_step)
+                        steps = len(log.read_text().splitlines())
+                        if fail_step:
+                            self.assertEqual(steps, fail_step)
+                        else:
+                            self.assertGreaterEqual(steps, len(commands))
+                if optional:
+                    # Every sudo in the optional steps fails in turn: the payload still succeeds.
+                    log = self.directory / 'remote-steps'
+                    for fail_step in range(len(mandatory) + 1, len(mandatory) + 4):
+                        log.write_text('')
+                        result = subprocess.run(['/bin/bash', '-c', preamble + '\n' + '\n'.join(payload)],
+                            env={**self.env, 'STEP_LOG': str(log), 'FAIL_STEP': str(fail_step)}, text=True,
+                            capture_output=True, timeout=5)
+                        with self.subTest(stack=workflow.name, optional_fail_at=fail_step):
+                            self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_all_run_blocks_and_nested_shells_parse_without_execution(self):
         for workflow in WORKFLOWS:
@@ -2468,8 +2488,12 @@ class GreenBootInstagramTest(unittest.TestCase):
             source = workflow.read_text()
             userdata = source.split("          cat > \"$RUNNER_TEMP/green-user-data.sh\" <<'USERDATA'\n", 1)[1].split('          USERDATA\n', 1)[0]
             rendered = '\n'.join(line[10:] for line in userdata.splitlines()) + '\n'
-            # EC2 rejects user data above 16 KB; leave room for the substituted image and registry.
-            self.assertLess(len(rendered.encode()), 16384 - 512, workflow.name)
+            # EC2 rejects user data above 16 KB (raw bytes); the script goes gzipped (#3530) and cloud-init unpacks it.
+            # Leave room for the substituted image and registry.
+            self.assertIn('--user-data "fileb://$RUNNER_TEMP/green-user-data.sh.gz"', source, workflow.name)
+            self.assertIn('gzip -9 -n -c "$RUNNER_TEMP/green-user-data.sh" > "$RUNNER_TEMP/green-user-data.sh.gz"', source,
+                          workflow.name)
+            self.assertLess(len(gzip.compress(rendered.encode(), 9, mtime=0)), 16384 - 512, workflow.name)
 
 
 if __name__ == '__main__':

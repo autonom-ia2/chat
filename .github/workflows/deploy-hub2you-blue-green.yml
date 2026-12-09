@@ -815,6 +815,9 @@ jobs:
           sed -i "s|__ECR_REGISTRY__|$ECR_REGISTRY|g" "$RUNNER_TEMP/green-user-data.sh"
           sed -i "s|__ENV_PARAMETER__|$ENV_PARAMETER|g" "$RUNNER_TEMP/green-user-data.sh"
           sed -i "s|__IMAGE_URI__|$IMAGE_URI|g" "$RUNNER_TEMP/green-user-data.sh"
+          # #3530: o EC2 limita o user-data a 16 KB crus e o script já passava de 15,7 KB. Vai em gzip (~4,3 KB): o
+          # cloud-init reconhece o gzip e descompacta sozinho. -n tira nome e hora, para o arquivo sair igual a cada deploy.
+          gzip -9 -n -c "$RUNNER_TEMP/green-user-data.sh" > "$RUNNER_TEMP/green-user-data.sh.gz"
 
       # #1350: green ligada há mais de 2 h que não é a atual nem o rollback (a previous) é esquecida, como a que ficou
       # dois dias ligada depois de um build falho. Aqui só avisa: quem termina é uma pessoa, depois de conferir.
@@ -914,7 +917,7 @@ jobs:
             --subnet-id "$SUBNET_ID" \
             --security-group-ids $SECURITY_GROUP_IDS \
             --iam-instance-profile "Name=$IAM_PROFILE_NAME" \
-            --user-data "file://$RUNNER_TEMP/green-user-data.sh" \
+            --user-data "fileb://$RUNNER_TEMP/green-user-data.sh.gz" \
             --block-device-mappings "[{\"DeviceName\":\"$ROOT_DEVICE_NAME\",\"Ebs\":{\"VolumeSize\":${ROOT_VOLUME_SIZE_GB},\"VolumeType\":\"gp3\",\"Encrypted\":true,\"DeleteOnTermination\":true}}]" \
             --tag-specifications "ResourceType=instance,Tags=[{Key=Name,Value=chatwoot-hub2you-prod-ec2-green-${GITHUB_RUN_ID}},{Key=Project,Value=chatwoot-autonomia},{Key=Environment,Value=prod},{Key=ManagedBy,Value=github-actions},{Key=BlueGreenRole,Value=green}]" "ResourceType=volume,Tags=[{Key=Name,Value=chatwoot-hub2you-prod-ec2-green-${GITHUB_RUN_ID}-root},{Key=Project,Value=chatwoot-autonomia},{Key=Environment,Value=prod},{Key=ManagedBy,Value=github-actions},{Key=BlueGreenRole,Value=green}]" \
             --query 'Instances[0].InstanceId' \
