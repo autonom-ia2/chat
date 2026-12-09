@@ -22,18 +22,18 @@ import {
 // #3211 — os dados da corretora no agente contratado (mockup aprovado, estados 03, 04 e 15). Um componente só para
 // os dois usos:
 // - `contratar` (passo 1 da página do modelo): o nome do agente, o nome e a apresentação da corretora;
-// - `editar` (gaveta "Corretora" da página do agente): só os dois da corretora; o nome do agente fica na gaveta de
-//   foto e nome. `inicial` traz o que está gravado.
+// - `editar` (gaveta da página do agente): a `parte` que o "Alterar" abriu. `inicial` traz o que está gravado.
 // O botão de enviar fica no rodapé da gaveta de quem usa, que chama `enviar()` (exposto). Os obrigatórios vazios
 // bloqueiam o envio aqui mesmo; a recusa do servidor chega por `erro` ({ campo, texto }, utils/contratado): com
 // `campo`, o campo fica marcado com o texto embaixo; sem `campo`, ou com um campo que esta tela não mostra (o nome do
 // agente no `editar`), o texto vai para o topo do formulário.
 // #3505: o contratar leva também o jeito de atender (consultivo ou objetivo, o par da Lia: quando o agente explica o
 // seguro; começa no padrão) e o horário da equipe (HorarioDaEquipe; sem nada guardado, seg. a sex., 09:00 às 18:00; o
-// servidor confere de novo). No `editar`, cada "Alterar" da página abre uma `parte` com um assunto só: `corretora` (o
-// nome e a apresentação), `jeito` ou `horario`. O que a parte não mostra vai como está guardado (o servidor confere o
-// nome e a apresentação juntos) ou não vai (o jeito e o horário): assim o "Salvar" da corretora nunca grava um horário
-// que ninguém escolheu no contratado de antes.
+// servidor confere de novo). No `editar`, cada "Alterar" da página abre uma `parte`: `falar` (o bloco "Nome e jeito de
+// falar": o nome do agente, o nome e a apresentação da corretora e o jeito) ou `horario` (do bloco "Quando passa para
+// a equipe"). O que a parte não mostra vai como está guardado (o servidor confere os três nomes juntos) ou não vai (o
+// jeito e o horário): assim o "Salvar" do jeito de falar nunca grava um horário que ninguém escolheu no contratado de
+// antes.
 const props = defineProps({
   modo: {
     type: String,
@@ -44,10 +44,11 @@ const props = defineProps({
   // Só no `editar`: o assunto da gaveta.
   parte: {
     type: String,
-    default: 'corretora',
-    validator: v => ['corretora', 'jeito', 'horario'].includes(v),
+    default: 'falar',
+    validator: v => ['falar', 'horario'].includes(v),
   },
-  // O nome do agente, para as ajudas no `editar` (no contratar, vale o que a pessoa escreve no primeiro campo).
+  // O nome do agente, para as ajudas da parte que não mostra o campo do nome (o horário); onde ele aparece, vale o que
+  // a pessoa escreve nele.
   nome: { type: String, default: '' },
   ocupado: { type: Boolean, default: false },
   erro: { type: Object, default: null },
@@ -58,7 +59,13 @@ const emit = defineEmits(['enviar']);
 const { t } = useI18n();
 const base = `corretora-${useId()}`;
 const contratar = computed(() => props.modo === 'contratar');
-const mostra = bloco => contratar.value || props.parte === bloco;
+// Os assuntos de cada parte do `editar`; o contratar mostra todos.
+const DA_PARTE = {
+  falar: ['nome', 'corretora', 'jeito'],
+  horario: ['horario'],
+};
+const mostra = bloco =>
+  contratar.value || DA_PARTE[props.parte].includes(bloco);
 
 const nomeAgente = ref(props.inicial.nomeAgente || '');
 const nomeCorretora = ref(props.inicial.nomeCorretora || '');
@@ -100,10 +107,9 @@ const ERRO_LOCAL = {
   nome_corretora: () => t('AGENTS.CONTRATADOS.CONTRATAR.CORRETORA.ERRO'),
   horario_equipe: erroDoHorarioNaTela,
 };
-const obrigatorios = computed(() => {
-  if (contratar.value) return ['nome_agente', 'nome_corretora'];
-  return mostra('corretora') ? ['nome_corretora'] : [];
-});
+const obrigatorios = computed(() =>
+  mostra('nome') ? ['nome_agente', 'nome_corretora'] : []
+);
 // Os campos que esta tela mostra: a recusa de outro campo não pode sumir sem mensagem.
 const exibidos = computed(() => [
   ...obrigatorios.value,
@@ -117,7 +123,7 @@ const recusaNaTela = erro =>
 // O nome do agente nas ajudas, o mesmo das outras telas: no contratar, o que a pessoa já escreveu no primeiro campo;
 // vazio, as ajudas falam em "o agente".
 const nomeDaAjuda = computed(() =>
-  contratar.value ? nomeAgente.value.trim() : props.nome
+  mostra('nome') ? nomeAgente.value.trim() : props.nome
 );
 const sobreAjuda = computed(() =>
   nomeDaAjuda.value
@@ -249,12 +255,7 @@ const enviar = () => {
     return;
   }
   doServidor.value = null;
-  const campos = contratar.value
-    ? { ...valores }
-    : {
-        nomeCorretora: valores.nomeCorretora,
-        sobreCorretora: valores.sobreCorretora,
-      };
+  const campos = mostra('nome') ? { ...valores } : {};
   if (mostra('jeito')) campos.comportamento = comportamento.value;
   if (mostra('horario')) {
     campos.horarioEquipe = horarioParaOServidor(dias.value);
@@ -300,7 +301,7 @@ defineExpose({ enviar, temMudanca });
       :titulo="erroDoTopo"
     />
 
-    <div v-if="contratar" class="flex flex-col gap-1">
+    <div v-if="mostra('nome')" class="flex flex-col gap-1">
       <label :for="`${base}-nome`" class="text-sm font-medium text-n-slate-12">
         {{ t('AGENTS.CONTRATADOS.CONTRATAR.NOME.ROTULO') }}
       </label>
@@ -409,11 +410,7 @@ defineExpose({ enviar, temMudanca });
       data-jeito-de-atender
       class="relative flex flex-col gap-2"
     >
-      <p
-        :id="`${base}-jeito`"
-        class="m-0 text-sm font-medium text-n-slate-12"
-        :class="{ 'sr-only': !contratar }"
-      >
+      <p :id="`${base}-jeito`" class="m-0 text-sm font-medium text-n-slate-12">
         {{ t('AGENTS.CONTRATADOS.JEITO.ROTULO') }}
       </p>
       <p :id="`${base}-jeito-ajuda`" class="m-0 text-sm text-n-slate-11">

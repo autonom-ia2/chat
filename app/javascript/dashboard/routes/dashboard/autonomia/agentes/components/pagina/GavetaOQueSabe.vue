@@ -21,6 +21,7 @@ import {
   estadoDoMaterial,
 } from '../../utils/estadoDoMaterial';
 import { TETO_DA_RELEITURA_MS } from 'dashboard/store/modules/autonomiaSources';
+import { descritorDe } from '../../constants/contratados';
 
 // #1181 PR3 (protótipo T09) — "O que {nome} sabe": o resumo, os arquivos e sites (lendo, pronto ou
 // não consegui ler) e, para quem gerencia, mandar arquivo (até 25 MB) ou site, ler de novo, tirar e
@@ -90,6 +91,14 @@ const paradoAlemDoTeto = fonte =>
 
 // "Além da conversa, {nome} usa estes arquivos e sites…" só quando há arquivo ou site; sem eles, o
 // vazio já diz que sabe só o que foi contado.
+// #3505 — no contratado, o material é do fornecedor: diz quem cuida dele e onde a corretora conta o que é dela.
+const avisoDoContratado = computed(() => {
+  const prefixo = descritorDe(props.agente?.contratado?.modelo)?.prefixo;
+  return props.somenteLeitura && prefixo
+    ? t(`${prefixo}.PAGINA.SABE_OFICIAL`, { nome: props.nome })
+    : '';
+});
+
 const resumo = computed(() => {
   if (props.agente.knowledge_summary) return props.agente.knowledge_summary;
   return lista.value.length
@@ -316,6 +325,17 @@ const tudoCerto = computed(
     :titulo="t('AGENTS.JORNADA.PAGINA.SABE.TITULO', { nome })"
     @fechar="emit('fechar')"
   >
+    <p
+      v-if="avisoDoContratado"
+      data-sabe-oficial
+      class="flex items-start gap-2 p-3 m-0 text-sm rounded-xl bg-n-alpha-2 text-n-slate-12"
+    >
+      <span
+        class="i-lucide-lock size-4 shrink-0 mt-0.5 text-n-slate-11"
+        aria-hidden="true"
+      />
+      {{ avisoDoContratado }}
+    </p>
     <p v-if="resumo" data-resumo class="m-0 text-sm text-n-slate-11">
       {{ resumo }}
     </p>
