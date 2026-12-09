@@ -162,6 +162,18 @@
       "ENQUETE_INCOMPLETA": "Escreva a pergunta e pelo menos 2 opções para ver como fica.",
       "ENQUETE_AVISO_VARIAS": "Pode escolher mais de uma"
     },
+    "HISTORICO_QUE_NAO_ABRIU": {
+      "TITULO": "As mensagens anteriores desta conversa não abriram",
+      "TEXTO": "Já estamos tentando de novo, sem você precisar fazer nada.",
+      "TEXTO_PODE_RESPONDER": "Já estamos tentando de novo, sem você precisar fazer nada. Enquanto isso, você pode responder aqui embaixo.",
+      "TEXTO_DEMORANDO": "Já faz alguns minutos e ainda não abriu. Continuamos tentando. Se você precisa ver essas mensagens agora, fale com o suporte.",
+      "TEXTO_DEMORANDO_PODE_RESPONDER": "Já faz alguns minutos e ainda não abriu. Você pode responder aqui embaixo. Se precisa ver essas mensagens agora, fale com o suporte.",
+      "TENTAR_AGORA": "Tentar agora",
+      "PROXIMA": "Tentando de novo em {segundos} segundo | Tentando de novo em {segundos} segundos",
+      "AINDA_NAO": "Ainda não abriu. Tentando de novo em {segundos} segundo | Ainda não abriu. Tentando de novo em {segundos} segundos",
+      "AINDA_NAO_CURTO": "Ainda não abriu.",
+      "TENTANDO": "Tentando abrir…"
+    },
     "JANELA_FECHADA": {
       "TEXTO": "Já passaram 24 horas desde a última mensagem do cliente. Para voltar a falar com ele, mande um modelo.",
       "ESCOLHER_MODELO": "Escolher modelo"
