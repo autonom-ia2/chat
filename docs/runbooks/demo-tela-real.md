@@ -65,6 +65,7 @@ bin/demo flag 2079-instagram crm      # liga a flag na conta 1 (ou: ... <flag> <
 bin/demo seed 2079-instagram docs/x/seed_demo.rb   # dados do caso (rails runner no banco da demo)
 bin/demo tunnel 2079-instagram      # URL para abrir (e o comando de túnel, se a demo está no outro Mac)
 bin/demo sync 2079-instagram        # depois de editar: leva só o que mudou
+bin/demo variaveis 3512-ligacoes ~/.config/chat2you-demo/ligacoes.env   # só com o motor WAHA; liga o Sidekiq
 bin/demo prints 2079-instagram docs/x/jornadas.json   # PNGs em 1440 e 390 em docs/<pasta>/
 bin/demo down 2079-instagram        # desliga os servidores (banco e snapshot ficam)
 bin/demo down 2079-instagram --apagar   # apaga banco, snapshot (o da demo e o deste Mac) e a pasta da demo
@@ -86,6 +87,7 @@ podem ser a mesma. Os textos abaixo que dizem "no M2" valem para a máquina da d
 | `sync` | este Mac → a demo | Copia o que difere do commit do snapshot (alterados, novos, não rastreados) e apaga o que a worktree apagou. Mudou `.rb`, `config/*.yml` ou `lib/`: reinicia só o Rails. Mudou migration: roda `db:migrate` no banco da demo e reinicia. Mudou `pnpm-lock.yaml`: refaz o `pnpm install`. Mudou `Gemfile`: para e pede demo nova. Front puro: o Vite recarrega sozinho. Com a demo desligada, leva os arquivos (e roda `pnpm install`/`db:migrate`, se for o caso) e não liga servidor nenhum. |
 | `flag` | a demo | `Account#enable_features!` na conta (1 por padrão). Flag que não existe falha. |
 | `seed` | a demo | Copia o `.rb` para a pasta da demo e roda com `rails runner`. `ENV['DEMO_PASTA']` aponta a pasta da demo na máquina dela (para mídia, por exemplo). |
+| `variaveis` | este Mac → a demo | Só para a demo com o motor WAHA (seção "Demo com o motor WAHA"). Confere que o arquivo é seu, tem permissão 600 ou 400 e não está dentro de um repositório git. Manda o conteúdo pela entrada do comando (nunca pelo argv). Na demo, confere cada linha, grava `variaveis` (0600) na pasta da demo e, com o painel ligado, reinicia Rails e Sidekiq. As mensagens dizem linha e nome, nunca o valor. |
 | `tunnel` | — | Demo em outro Mac: imprime o `ssh -L` das duas portas (Rails e Vite) e a URL. Demo neste Mac: só a URL, sem túnel. |
 | `prints` | a demo → este Mac | Roda `script/demo/prints.cjs` com o Playwright do snapshot e o Chrome da máquina da demo, contra o painel local. Traz só os PNGs para `docs/<pasta>/` da worktree; o `relato.json` (URLs locais e erros) fica na máquina da demo, na pasta da demo. Recusa `pasta` que já tenha arquivo versionado, que passe por link simbólico (ela ou qualquer ancestral até a worktree) ou cujo caminho real saia da worktree. |
 | `down` | a demo (e este Mac) | Desliga Rails, Vite e Redis da demo **pela identidade**: cada servidor sobe num grupo de processos próprio; o PGID fica em `pids/<nome>.pgid` e o instante em que o líder nasceu (`ps -o lstart`) em `pids/<nome>.inicio`. O grupo só recebe sinal se o líder ainda existe, nasceu nesse instante e o comando dele é exatamente `/bin/bash <kit>/no_m2.sh _<nome> <slug>` (PGID reaproveitado depois de reboot ou morte não confere: ninguém recebe sinal). Registro que não confere nunca dá OK sozinho: sem mandar sinal, o kit conta os processos vivos do PGID gravado; com zero, apaga o registro e a porta decide; com algum, falha e pede conferência à mão. O `ps` do início roda com `LC_ALL=C TZ=UTC`, ao gravar e ao conferir. Quem escuta na porta fora desse grupo faz o comando falhar sem mexer. Derruba o grupo inteiro e confere, com 30 s de prazo, que a porta parou de escutar e que nenhum processo do grupo sobrou; se não, falha. Com `--apagar`: confere o snapshot do M4 sem apagar; no M2 (a) desce de forma verificada, (b) roda a checagem de uso no snapshot **sem exceção nenhuma** e, se algo ainda o segura, para com "demo parada, nada apagado" (reversível: `up` de novo); (c) só então faz `dropdb` e apaga o snapshot, deixando o marcador `apagado-no-m2` e o `demo.env`. Depois apaga o snapshot do M4 e, por último, a pasta da demo no M2. Com o marcador, todo comando que não seja `down --apagar` ou `status` responde "demo em remoção: rode down --apagar"; repetir `down --apagar` termina. |
@@ -122,7 +124,8 @@ podem ser a mesma. Os textos abaixo que dizem "no M2" valem para a máquina da d
 - **Ambiente**: `env -i` com Ruby e Node de `/Users/Shared/maccluster-tools`, `RAILS_ENV=development`,
   `DISABLE_MINI_PROFILER=1`. Nada sai para fora: `WHATSAPP_CLOUD_BASE_URL` e o SMTP (`SMTP_ADDRESS=127.0.0.1`,
   `SMTP_PORT=9`) apontam para uma porta morta. Sem `SMTP_ADDRESS` o Rails usaria `sendmail`, que entrega de verdade.
-  O Sidekiq não roda na demo: job enfileirado não executa.
+  O Sidekiq não roda na demo comum: job enfileirado não executa. Só a demo com o arquivo de variáveis do motor WAHA
+  sobe o Sidekiq (seção "Demo com o motor WAHA").
 - **Interruptores da instalação**: o painel sobe com `CRM_KANBAN_ENABLED`, `AUTONOMIA_PACOTES_ENABLED`,
   `CRM_CALENDAR_MEETINGS_ENABLED` e `AUTONOMIA_AGENTS_ENABLED` ligados. Não edite o kit para ligar nenhum deles.
 - **Agentes de IA**: `AUTONOMIA_AGENTS_ENABLED` tem padrão `true` nas duas produções (`infra/*/variables.tf`) e só
@@ -224,17 +227,24 @@ entrada → todas as conversas):
 | **Selo do rack-mini-profiler nos prints** | Em development o profiler injeta o selo no canto da tela. | A demo sobe com `DISABLE_MINI_PROFILER=1` (o initializer respeita). O `prints` ainda injeta CSS que esconde `.profiler-results`. |
 | **`?demo=vazio`** | O protótipo usa um adaptador falso de dados; o Rodrigo precisa ver também a tela sem dados. | Convenção do adaptador: `?demo=vazio` na URL devolve a lista vazia. Faça uma etapa para cada estado (`/app/accounts/{conta}/minha-tela` e `...?demo=vazio`). A flag só liga rota e menu. |
 | **Snapshot não chega ao M2** ("réplica pendente: remote_mode") | Com o M2 fora de casa, o MacCluster não replica snapshot (transferência grande). | O kit tira o snapshot só no Mac de onde é chamado e monta o do outro por clone APFS + `rsync` da diferença (em geral poucos MB). |
+| **"não consegui preparar a cópia no m4"** (09/12/2026, #3557) | O `clonar-base` exigia um snapshot chat2you com `node_modules` já existindo no Mac da demo, para clonar. No m4 não havia nenhum. | Sem base, a pasta nasce vazia: o `rsync` leva o código inteiro (~25 mil arquivos, sem `node_modules`) e o `pnpm install` do `preparar` instala as dependências lá. Só a primeira demo de cada Mac demora mais. |
+| **Descarte do snapshot recusado: Spotlight lendo** (`mdworker_shared` na lista de PIDs) | O Spotlight indexa `/Users/Shared/maccluster-workspaces` apesar do `.metadata_never_index` (o macOS atual ignora o arquivo), e um snapshot recém-criado leva minutos para indexar. | Leitura do `lsof` em que todos os PIDs são do Spotlight não gasta as 20 leituras: tem teto próprio de 90 (uns 5 a 6 min). Continua contando como "em uso". Excluir a pasta da indexação é do MacCluster. |
 | **Vite demora na 1a página** | A primeira visita compila o painel. | O `up` espera até 15 min pelo login; o `prints` dá até 5 min por página (`DEMO_TIMEOUT_MS`). |
 | **Lançador de gem que falta** ("bundler: command not found: vite") | O Ruby compartilhado do MacCluster guarda um lançador por executável de gem em `ruby-3.4.4/bin`. Em 12/11/2026 o do M4 tinha 27 e o do M2, 79: as gems estavam instaladas no M4, mas sem os lançadores (entre eles `vite`, `puma`, `rackup`). O `bundle exec vite` não achou o comando. | O kit não usa mais lançador de gem: chama `ruby bin/rails` e `ruby bin/vite` do próprio app. Os lançadores que faltam no M4 são assunto do instalador do MacCluster, não do kit. |
 | **`up` parado, sem mensagem** (15/11/2026: 30 minutos) | O ssh para o outro Mac abria a conexão e ficava preso na negociação. O `ConnectTimeout` do ssh não cobre isso, e o kit esperava para sempre. | Conferência curta no outro Mac tem 15 s de limite (`/usr/bin/timeout -f`); estourou, a máquina conta como muda. Com `DEMO_MAQUINA`, o outro Mac mudo vira aviso e o `up` segue. As chamadas longas (`pnpm install`, banco, `rsync`) não levam teto, porque matar o ssh no meio deixaria o comando rodando do outro lado; antes de cada uma o kit abre uma conexão de teste com os mesmos 15 s e só segue se ela responder. Depois de conectado, o ssh derruba a conexão que parar de responder (`ServerAlive`, cerca de 1 minuto). Fica descoberto só o outro Mac travar no instante entre o teste e a chamada. |
 | **"tar: Write error"** e "não levei o kit" com a demo no próprio Mac | O `tar` que extrai sai ao achar o fim do pacote, sem ler o enchimento do último bloco; o que envia leva `EPIPE` e, com `pipefail`, o comando falha com tudo já extraído. Por ssh não aparece: o `sshd` lê a entrada toda. | Quem extrai lê o resto da entrada depois do `tar -xf -` (envio do kit, `sync`, `seed` e `prints`). |
-| **Gem nova** | O Ruby do MacCluster tem as gems do `Gemfile.lock` da `main`. | O `sync` recusa mudança de `Gemfile`; demo que precisa de gem nova não é caso deste kit. |
+| **Gem nova** | O Ruby do MacCluster tem as gems do `Gemfile.lock` da `main`. | No `up`, o kit roda `bundle check`; faltando gem (a branch da 9a traz `async-websocket`, #3530), o `bundle install` põe só as que faltam na pasta da demo (`gems/`, o `GEM_HOME` dela), nunca no Ruby compartilhado. Precisa de rede para o rubygems.org. O `sync` continua recusando mudança de `Gemfile`: gem nova entra com um `up` de demo nova. |
+| **"Your Ruby version is 3.4.4, but your Gemfile specified 3.4.13"** (09/12/2026, #3557) | O kit fixava o `ruby-3.4.4` do MacCluster, e o repositório passou para o 3.4.13. | A demo usa o Ruby do `.ruby-version` do próprio snapshot (`/Users/Shared/maccluster-tools/ruby-<versão>`); o `maquinas` e o `up` conferem o da worktree e acusam a versão que faltar. |
+| **"Provide a valid Bandwidth account ID..."** no seed da conta | Desde o Chatwoot 4.20.1 o `Channel::Sms` recusa canal sem as chaves da Bandwidth, e o `Seeders::InboxSeeder` criava o de exemplo sem elas. | O seeder põe chaves de exemplo (o seed nunca envia SMS). Vale também para o "Seed" do Super Admin. |
+| **`extensão com nome inesperado: pg_catalog.plpgsql`** | O Rails 8 grava a extensão com o schema na frente no `db/schema.rb`. | O kit lê "schema.extensão" e cria a extensão no schema, como o Rails. |
 
 ## Checagem de uso (`lsof +D`)
 
 Antes de apagar um snapshot, o kit confere com `lsof -t +D` quem tem arquivo aberto nele (`script/demo/comum.sh`,
 o mesmo arquivo nos dois Macs). "Livre" exige **5 leituras vazias seguidas**, com 1 s entre elas; leitura com PID
 (indexador do Spotlight, busca de disco) zera a contagem. Passando de 20 leituras sem a sequência limpa, é "em uso".
+Leitura em que todos os PIDs são do Spotlight (`Metadata.framework`: `mdworker_shared`, `mds`...) não entra nas 20:
+tem teto próprio de 90, porque o Spotlight leva minutos num snapshot novo (#3557).
 O `lsof` roda **sem `-w`** (nenhum aviso escondido): qualquer linha no stderr conta como "em uso" (e, na checagem de
 porta, como "porta ocupada"); saída acima de 1 ou falha do `mktemp` para tudo. Nunca vira "livre". O `lsof` 4.91 do
 macOS sai com 1 tanto sem nada aberto quanto achando processos, por isso quem decide é saída vazia com stderr vazio.
@@ -285,6 +295,58 @@ rm /Users/Shared/chat2you-demos/<slug>/pids/<nome>.pgid   # se existir
 ```
 
 Depois, `bin/demo up <slug>` religa já no formato novo, e `bin/demo down <slug> --apagar` apaga normalmente.
+
+## Demo com o motor WAHA (prova ponta a ponta das ligações)
+
+Regra do Rodrigo (09/12/2026): nenhuma chave das ligações entra ligada em produção sem uma ligação real ponta a
+ponta, painel com motor, no painel local (#3557). Para isso a demo precisa de duas coisas que a demo comum não tem:
+as variáveis do motor e o Sidekiq (sem ele, o `call.status` do motor não vira toque e os tempos da passagem não
+correm).
+
+1. Monte o arquivo **fora de qualquer repositório**, só seu (`chmod 600`), uma variável por linha, sem aspas:
+
+   ```text
+   WAHA_API_URL=http://127.0.0.1:3010
+   WAHA_API_KEY=<chave do motor local>
+   WAHA_RICH_NATIVE_ENGINES=http://127.0.0.1:3010/
+   C2Y_CALLS_WS_SECRET=<32+ caracteres, o mesmo do motor>
+   WAHA_STATUS_WEBHOOK_HMAC_KEY=<o mesmo WHATSAPP_HOOK_HMAC_KEY do motor>
+   CHATWOOT_BASE_URL=http://host.docker.internal:<porta do Rails>
+   ```
+
+   Só esses seis nomes passam; linha vazia e comentário (`#`) são ignorados.
+   - Sem `WAHA_STATUS_WEBHOOK_HMAC_KEY`, o `/webhooks/waha_status` recusa todo aviso do motor (401), e a ligação não
+     toca no painel.
+   - `CHATWOOT_BASE_URL` é o endereço do painel visto de dentro do container do motor. O conector de mensagens usa
+     esse endereço; sem ele, cai no `FRONTEND_URL` (`localhost`), que lá dentro é o próprio container, e as mensagens
+     do cliente não chegam. Só o `Waha::Config` lê essa variável. Grave o arquivo **antes** de criar a caixa pelo QR:
+     o endereço vai para o motor na criação da caixa, e trocar depois pede recriar a caixa.
+2. `bin/demo variaveis <slug> <arquivo>`. Com o painel ligado, ele reinicia Rails e Sidekiq; desligado, o próximo
+   `up` já sobe os dois. `bin/demo status <slug>` mostra `VARIAVEIS=sim`. O log do Sidekiq fica em
+   `sidekiq.log`, na pasta da demo.
+3. O Sidekiq roda num grupo de processos próprio, como Rails e Vite, e o `down` derruba esse grupo junto. Ele não
+   escuta porta: o `up` confere que o grupo continua vivo 10 s depois de subir, e o `vivas` o conta como demo viva.
+   Ele ouve as filas `critical`, `high` e `default` (o `call.status`, a passagem, a gravação, o envio ao motor e
+   os avisos do ActionCable) e a `scheduled_jobs`, mas nela só dois crons do `config/schedule.yml` (`DEMO_CRONS`,
+   `lib/demo_crons.rb`): o refresh da capacidade do motor e a varredura do toque perdido (#3502). Os dois rodam uma
+   vez assim que o Sidekiq sobe, e a chave das ligações já aceita ligar sem esperar o primeiro ciclo de 5 min. Os
+   outros crons não entram, e o que fala com serviço de fora (câmbio, IMAP, webhooks, o resumo pago da IA) e a música
+   própria (fila `low`) ficam parados. O painel e o Sidekiq leem o mesmo cache, no Redis da demo
+   (`DEMO_CACHE_REDIS_URL`, db 1): sem isso, a capacidade que o Sidekiq grava não chegaria à tela (em development o
+   cache padrão é `null_store`). O initializer soma o capsule `agent_tools` (ferramentas HTTP dos agentes, #1430),
+   que só chama fora se a conta da demo tiver ferramenta cadastrada. O healthcheck da gem `sidekiq_alive` fica
+   desligado (`DISABLE_SIDEKIQ_ALIVE=true`): ele abriria a porta 7433 em todas as interfaces.
+   Trocar as variáveis ou levar código com `sync` derruba o Sidekiq de antes, com o painel ligado ou não.
+   Se o código da demo traz o `bin/ponte_de_voz` (agente de IA nas ligações, #3530), a ponte de voz sobe junto, do
+   mesmo jeito (grupo próprio, log `voz.log`, contada no `vivas`, derrubada no `down`). Ela usa a chave OpenAI da
+   própria conta da demo (integração "IA do CRM", posta pela tela), nunca uma chave do ambiente.
+4. O motor precisa alcançar o painel (webhook `call.status` em `/webhooks/waha_status`). No container do motor:
+   `WHATSAPP_HOOK_URL=http://host.docker.internal:<porta do Rails>/webhooks/waha_status`,
+   `WHATSAPP_HOOK_EVENTS=session.status,call.status,call.recording` e `WHATSAPP_HOOK_HMAC_KEY` igual à
+   `WAHA_STATUS_WEBHOOK_HMAC_KEY` da demo. O Rails da demo escuta só em `127.0.0.1`: antes da prova, confira de
+   dentro do container do motor que `http://host.docker.internal:<porta do Rails>/app/login` responde.
+
+O arquivo some com a pasta da demo no `down --apagar`. Apague também o seu, no fim da prova.
 
 ## Limpeza (obrigatória)
 
