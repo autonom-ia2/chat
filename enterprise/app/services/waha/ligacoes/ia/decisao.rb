@@ -27,14 +27,15 @@ class Waha::Ligacoes::Ia::Decisao
     nil
   end
 
-  private
-
+  # Público: o AgenteAtendeJob confere de novo, na hora de atender, se ela ainda é quem atende (#3530).
   def quem_atende
     return unless @call.account.feature_enabled?(Autonomia::Agents::LigacoesNaTela::FLAG)
 
     agente = Autonomia::Agents::QuemResponde.agent_inbox(@call.conversation)&.agent
     agente if agente&.atende_cliente? && agente.ligacoes&.dig('inbound')
   end
+
+  private
 
   def espera(resposta)
     regra = aberta? ? resposta['business_hours'] : resposta['outside']

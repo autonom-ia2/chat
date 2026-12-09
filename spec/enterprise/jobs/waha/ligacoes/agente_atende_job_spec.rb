@@ -3,7 +3,10 @@ require 'rails_helper'
 # #3530 — na hora de atender, a agente confere que a ligação ainda toca e que a conta tem a chave de IA própria.
 describe Waha::Ligacoes::AgenteAtendeJob do
   let(:account) { create(:account) }
-  let(:inbox) { create(:inbox, account: account) }
+  # A caixa WAHA de verdade (Channel::Api com provider waha): é por onde a ligação passa em produção.
+  let(:inbox) do
+    create(:channel_api, account: account, additional_attributes: { 'provider' => 'waha', 'session' => 's1', 'c2y_calls' => true }).inbox
+  end
   let(:call) do
     create(:call, account: account, inbox: inbox, conversation: create(:conversation, inbox: inbox, account: account),
                   provider: :waha, provider_call_id: 'C1', status: 'ringing')

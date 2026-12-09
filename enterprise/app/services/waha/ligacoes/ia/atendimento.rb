@@ -30,10 +30,11 @@ class Waha::Ligacoes::Ia::Atendimento
   end
 
   # A ligação como o motor a vê agora: `in_progress` enquanto segue (a ponte pode voltar ao áudio).
+  # nil quando o motor não respondeu: não dá para saber se o cliente desligou.
   def em_curso_no_motor?
     @motor.ligacao(@call.provider_call_id).to_h['status'] == EM_CURSO
   rescue Waha::Client::Error
-    false
+    nil
   end
 
   # A agente desliga (despedida, silêncio do cliente, falha da OpenAI). `motivo` vira o `end_reason`.
@@ -98,7 +99,8 @@ class Waha::Ligacoes::Ia::Atendimento
     return unless @call.status == 'completed'
 
     Waha::Ligacoes::LinhaDaConversa.atualizar!(@call.inbox, @call.provider_call_id, 'ended',
-                                               'agente' => @agent.name, 'duracao' => @call.duration_seconds)
+                                               'agente' => @agent.name, 'duracao' => @call.duration_seconds,
+                                               'caiu' => Waha::Ligacoes::Status::CAIU.include?(@call.end_reason) || nil)
   end
 
   def duracao
