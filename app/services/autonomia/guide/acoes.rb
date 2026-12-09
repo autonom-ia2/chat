@@ -138,8 +138,9 @@ class Autonomia::Guide::Acoes
   # #3326: trazer as conversas do período desconectado (ver o módulo).
   # #3408: a lupa dentro da conversa (ver o serviço).
   # #3502: a ligação da caixa WAHA pelo painel. Atender precisa do microfone de quem está na tela, e a chave reinicia
-  # a sessão do WhatsApp da caixa: as duas ficam com a pessoa, na tela.
-  LIGACOES_WAHA = [*%w[accept reject terminate audio_token].map { |acao| "POST waha_calls/:id/#{acao}" },
+  # a sessão do WhatsApp da caixa: as duas ficam com a pessoa, na tela. #3508: "Tentar de novo" o resumo gasta a IA paga
+  # da conta, então também só pelo botão da ligação.
+  LIGACOES_WAHA = [*%w[accept reject terminate audio_token resumir].map { |acao| "POST waha_calls/:id/#{acao}" },
                    'GET waha_calls/ativa', 'GET waha_calls/chave', 'PATCH waha_calls/chave'].freeze
   FORA_DO_GUIA = ['POST client_errors', *::Autonomia::Guide::RotasDoUpgradeFora::ACOES, *::Waha::Trazidas::FORA_DO_GUIA,
                   *::SearchService::MensagensDaConversa::FORA_DO_GUIA, *LIGACOES_WAHA].freeze

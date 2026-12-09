@@ -42,7 +42,7 @@ const montar = ({ dispatch }) => {
       stubs: {
         SettingsLayout: { template: '<div><slot name="body" /></div>' },
         BaseSettingsHeader: true,
-        OpenAiKeyGuide: true,
+        ChaveDaIaDaConta: true,
         SingleIntegrationHooks: true,
         MultipleIntegrationHooks: true,
         NewHook: true,

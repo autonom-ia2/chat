@@ -21,5 +21,7 @@ export const NOTIFICATION_TYPES_MAPPING = {
   CARTEIRA_RENOVACAO: ['i-lucide-shield-check', 'text-n-blue-11'],
   // #3326 — o WhatsApp de uma caixa caiu, continua fora ou voltou.
   WHATSAPP_CONEXAO: ['i-lucide-plug', 'text-n-ruby-11'],
+  // #3508 — o resumo das ligações parou pela chave da OpenAI da conta.
+  IA_DA_CONTA: ['i-lucide-key-round', 'text-n-amber-11'],
   VOICE_CALL_MISSED: ['i-lucide-phone-missed', 'text-n-ruby-11'],
 };

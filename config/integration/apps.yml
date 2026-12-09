@@ -58,14 +58,8 @@ crm_kanban_ai:
         'name': 'api_key',
         'validation': 'required',
       },
-      {
-        'label': 'API Base URL',
-        'type': 'text',
-        'name': 'api_base',
-        'validation': '',
-        'help': 'Optional. Defaults to https://api.openai.com',
-      },
     ]
+  # #3508: `api_base` left the form; a value already saved stays (the key page sends it back when the key changes).
   visible_properties: ['api_base', 'enabled']
 openai:
   id: openai

@@ -154,15 +154,8 @@ module Autonomia
       # Quem atende: `operating?`, `atende_cliente?` e, desde o #1366, `tem_onde_trabalhar?` (validação de ativar e parada
       # automática). Moram juntos em Autonomia::Agents::OndeTrabalhar.
       include ::Autonomia::Agents::OndeTrabalhar
-
-      # #1035 — quando o agente DEIXA de atender (pausa, desliga) as conversas que estavam com ele voltam
-      # para a equipe e o espelho da caixa fica inativo (conversa nova nasce sem bot); quando VOLTA a
-      # atender, o espelho é reativado. Antes, pausar deixava a conversa com o bot, que não responde, e a
-      # distribuição automática a pulava. Dentro da transação do save: se falhar, a pausa não grava.
-      after_update :sync_mirror_bots, if: :operating_changed?
-      # Excluir também devolve as conversas (o after_destroy do AgentInbox só apaga o espelho).
-      # prepend: roda antes do dependent: :destroy de agent_inboxes.
-      before_destroy :release_bot_conversations, prepend: true
+      # O espelho (AgentBot) de cada vínculo segue o agente: liga/desliga, nome e conversas ao excluir. Autonomia::Agents::Espelhos.
+      include ::Autonomia::Agents::Espelhos
 
       store_accessor :config, :model, :temperature, :business_hours, :max_turns, :guardrails
       # V2.1 — hint de construção: o dono declarou que o agente terá (ou não) base de conhecimento.
@@ -328,7 +321,7 @@ module Autonomia
       # coluna `instruction` (oculta); `config` — topic_map/knowledge_summary/confidence — acabou de
       # ser gravado por recompute_overall! no mesmo agente, então NÃO é tocado (preservado por
       # omissão). Não dispara recompute_overall! de volta (não mexe em config/sources): sem loop.
-      # Agent não tem callbacks → update_all é seguro. Retorna true se ganhou a escrita.
+      # Nenhum callback do Agent (Espelhos) depende de `instruction` → update_all é seguro. Retorna true se ganhou a escrita.
       def refresh_instruction!(new_instruction, expected_instruction:)
         recusar_se_instrucao_mantida!
         rows = self.class.kept.where(id: id, mode: self.class.modes[:guided], instruction: expected_instruction)
@@ -341,7 +334,7 @@ module Autonomia
       # Usado por RefreshInstructionJob.enqueue p/ deduplicar a rajada de uploads. P2 (Onda 6) —
       # escrita ATÔMICA por chave (jsonb_set): toca SÓ `knowledge_refresh_token`, sem read-modify-write,
       # fechando a corrida de config end-to-end (não clobbera topic_map/knowledge_* nem um save do
-      # PanelTune que ocorra entre o reload e o write). Agent não tem callbacks → update_all é seguro.
+      # PanelTune que ocorra entre o reload e o write). Nenhum callback do Agent depende do token → update_all é seguro.
       def bump_knowledge_refresh_token!
         token = SecureRandom.hex(8)
         self.class.kept.where(id: id).update_all(
@@ -369,23 +362,6 @@ module Autonomia
             true
           end
         end
-      end
-
-      def operating_changed?
-        return false unless saved_change_to_enabled? || saved_change_to_status?
-
-        was_enabled = attribute_before_last_save(:enabled)
-        was_active = attribute_before_last_save(:status).to_s == 'active'
-        (was_enabled && was_active) != operating?
-      end
-
-      def sync_mirror_bots
-        agent_inboxes.kept.find_each { |agent_inbox| agent_inbox.sync_mirror!(operating: operating?) }
-      end
-
-      # #1433: sendo porta, as áreas da caixa ficam (a caixa passa a ser só de pessoas); saem só as conversas dele.
-      def release_bot_conversations
-        agent_inboxes.kept.find_each(&:release_bot_conversations!)
       end
 
       # O modo manual é o que expõe a coluna no jbuilder e a aceita pela API; um agente de instrução
