@@ -205,12 +205,27 @@ RSpec.describe 'Public Inbox Contact Conversations API', type: :request do
       end
     end
 
-    # Conta também as consultas que o cache do pedido respondeu: elas são o trabalho por mensagem que o preload tira.
+    # Conta também as consultas que o cache do pedido respondeu: elas são o trabalho por mensagem que o preload tira. Guarda o
+    # nome de cada uma (`User Load`, `AccountUser Load`...) para a falha dizer qual consulta cresceu com as mensagens.
     def consultas
-      feitas = 0
-      contar = ->(*, dados) { feitas += 1 unless %w[SCHEMA TRANSACTION].include?(dados[:name]) }
+      feitas = []
+      contar = lambda do |*, dados|
+        next if %w[SCHEMA TRANSACTION].include?(dados[:name])
+
+        feitas << "#{dados[:name].presence || dados[:sql].to_s.first(60)}#{' (cache)' if dados[:cached]}"
+      end
       ActiveSupport::Notifications.subscribed(contar, 'sql.active_record') { yield }
-      feitas
+      feitas.tally
+    end
+
+    def a_mais(muitas, poucas)
+      muitas.to_h do |nome, feitas|
+        [nome, feitas.to_h { |consulta, n| [consulta, n - poucas[nome].fetch(consulta, 0)] }.reject { |_, diferenca| diferenca.zero? }]
+      end
+    end
+
+    def total(por_pedido)
+      por_pedido.transform_values { |feitas| feitas.values.sum }
     end
 
     def pedidos
@@ -255,7 +270,7 @@ RSpec.describe 'Public Inbox Contact Conversations API', type: :request do
         [nome, feitas]
       end
 
-      expect(muitas).to eq(poucas)
+      expect(total(muitas)).to eq(total(poucas)), -> { "consultas a mais com 10 mensagens: #{a_mais(muitas, poucas)}" }
     end
 
     it 'devolve as mesmas mensagens, na mesma ordem e com os mesmos campos, no index, no show e no create' do
