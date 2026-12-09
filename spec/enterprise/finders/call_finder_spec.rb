@@ -226,4 +226,17 @@ describe CallFinder do
       expect(perform(admin)[:count]).to eq(0)
     end
   end
+
+  # #3508: a gravação e o resumo da ligação WAHA na lista, sem uma consulta por linha.
+  it 'carrega a gravação da linha na conversa e a chave da conta junto da lista' do
+    linha = create(:message, conversation: conversation, account: account, inbox: inbox, message_type: :activity, content: 'Ligação')
+    create(:call, account: account, inbox: inbox, conversation: conversation, contact: conversation.contact, message: linha)
+
+    call = perform(admin)[:calls].first
+
+    expect(call.association(:message)).to be_loaded
+    expect(call.message.association(:attachments)).to be_loaded
+    expect(call.association(:recording_attachment)).to be_loaded
+    expect(call.account.association(:hooks)).to be_loaded
+  end
 end

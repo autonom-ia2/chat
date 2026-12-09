@@ -12,14 +12,19 @@ import { useI18n } from 'vue-i18n';
 import { useMessageContext } from '../../message/provider.js';
 import { MESSAGE_TYPES } from '../../message/constants';
 import { useHoraDaPele } from '../useHoraDaPele';
+import GravacaoDaLigacao from './GravacaoDaLigacao.vue';
 import {
   duracaoPorExtenso,
+  gravacaoDaLigacao,
   ligacaoPerdida,
   resumoDaLigacao,
   resumoDaLigacaoDaCloud,
 } from './ligacao';
 
-const { contentAttributes, createdAt, call, messageType } = useMessageContext();
+const { contentAttributes, createdAt, call, messageType, conversationId } =
+  useMessageContext();
+// #3508: com a gravação (ou o aviso dela), o cartão cresce e mostra o player e o resumo embaixo.
+const comGravacao = computed(() => Boolean(gravacaoDaLigacao(call?.value)));
 const { t } = useI18n();
 
 const resumo = computed(
@@ -119,50 +124,60 @@ const icone = computed(() => {
 
 <template>
   <div
-    class="flex items-center gap-3 w-[260px] max-w-full py-2 ps-2 pe-3 rounded-[10px] shadow-[0_1px_0.5px_rgba(11,20,26,0.13)]"
-    :class="
-      deSaida ? 'bg-[#D9FDD3] dark:bg-[#144D37]' : 'bg-white dark:bg-[#242626]'
-    "
+    class="flex flex-col max-w-full py-2 ps-2 pe-3 rounded-[10px] shadow-[0_1px_0.5px_rgba(11,20,26,0.13)]"
+    :class="[
+      deSaida ? 'bg-[#D9FDD3] dark:bg-[#144D37]' : 'bg-white dark:bg-[#242626]',
+      comGravacao ? 'w-[360px]' : 'w-[260px]',
+    ]"
     role="note"
     :aria-label="[titulo, detalhe, hora].filter(Boolean).join(', ')"
     data-ligacao-do-whatsapp
   >
-    <span
-      class="grid place-content-center size-10 shrink-0 rounded-full"
-      :class="
-        perdida
-          ? 'bg-[#FDE7E9] dark:bg-[#3B1F24] text-[#EA0038] dark:text-[#F15C6D]'
-          : 'bg-[#0A0A0A]/[0.06] dark:bg-white/10 text-[#3B3B3B] dark:text-[#FAFAFA]'
-      "
-      aria-hidden="true"
-    >
-      <span class="size-5" :class="icone" />
-    </span>
-    <span class="min-w-0" aria-hidden="true">
+    <div class="flex items-center gap-3">
       <span
-        class="block text-[14.2px] leading-[19px] font-medium"
+        class="grid place-content-center size-10 shrink-0 rounded-full"
         :class="
           perdida
-            ? 'text-[#EA0038] dark:text-[#F15C6D]'
-            : 'text-[#0A0A0A] dark:text-[#FAFAFA]'
+            ? 'bg-[#FDE7E9] dark:bg-[#3B1F24] text-[#EA0038] dark:text-[#F15C6D]'
+            : 'bg-[#0A0A0A]/[0.06] dark:bg-white/10 text-[#3B3B3B] dark:text-[#FAFAFA]'
         "
-        data-titulo-da-ligacao
+        aria-hidden="true"
       >
-        {{ titulo }}
+        <span class="size-5" :class="icone" />
       </span>
-      <span
-        v-if="detalhe"
-        class="block text-[13px] text-[#3B3B3B] dark:text-[#D1D1D1]"
-        data-detalhe-da-ligacao
-      >
-        {{ detalhe }}
+      <span class="min-w-0" aria-hidden="true">
+        <span
+          class="block text-[14.2px] leading-[19px] font-medium"
+          :class="
+            perdida
+              ? 'text-[#EA0038] dark:text-[#F15C6D]'
+              : 'text-[#0A0A0A] dark:text-[#FAFAFA]'
+          "
+          data-titulo-da-ligacao
+        >
+          {{ titulo }}
+        </span>
+        <span
+          v-if="detalhe"
+          class="block text-[13px] text-[#3B3B3B] dark:text-[#D1D1D1]"
+          data-detalhe-da-ligacao
+        >
+          {{ detalhe }}
+        </span>
+        <span
+          v-if="hora"
+          class="block text-[12px] text-[#666666] dark:text-[#A7A8A8]"
+        >
+          {{ hora }}
+        </span>
       </span>
-      <span
-        v-if="hora"
-        class="block text-[12px] text-[#666666] dark:text-[#A7A8A8]"
-      >
-        {{ hora }}
-      </span>
-    </span>
+    </div>
+    <div v-if="comGravacao" class="ps-1">
+      <GravacaoDaLigacao
+        :call="call"
+        :conversation-id="conversationId"
+        :hora="hora"
+      />
+    </div>
   </div>
 </template>

@@ -6,7 +6,8 @@
 # motor de entrega (#1454), sem pessoa no nome. "Fora do horário" e a hora da volta saem do HorarioDaCaixa, o mesmo
 # leitor do EngagementGate: a IA nunca anuncia uma hora diferente da que o gate usa. Fuso: o da fonte (o calendário do
 # CRM da caixa, ou `inbox.timezone`, que sem a flag `horario_unico_caixa` é o fuso gravado na caixa e, com ela, o da
-# conta). Só com a Fase 2 (quem chama checa), para todo agente da conta, a Lia inclusive (decisão do Rodrigo, 16/10/2026,
+# conta). Exceção (#3505): o agente com horário da equipe escolhido (`HorarioDaEquipe`) anuncia a volta das pessoas por
+# esse horário, no fuso da conta; o gate (`response_window`, quando o agente fica ligado) continua no da caixa. Só com a Fase 2 (quem chama checa), para todo agente da conta, a Lia inclusive (decisão do Rodrigo, 16/10/2026,
 # como no #1710).
 #
 # O instante é o relógio de agora (Time.current, lido uma vez pelo HorarioDaCaixa); nos specs, com travel_to.
@@ -23,9 +24,23 @@ class Autonomia::Agents::Operate::EsperaForaDoHorario
                'A hora que vale é a deste horário de atendimento: se outra mensagem da conversa citar outra hora, siga ' \
                'esta. Ofereça ajuda com o que você souber.'.freeze
 
-  def initialize(conversation:)
+  # #3505: o agente com horário da equipe escolhido (`HorarioDaEquipe`, hoje o do contratado) usa esse horário; os demais,
+  # e o contratado que ainda não escolheu, o da caixa, como sempre. Os dois respondem às mesmas três perguntas.
+  def initialize(conversation:, agent: nil)
     @conversation = conversation
-    @horario = ::Autonomia::Agents::Operate::HorarioDaCaixa.new(conversation: conversation)
+    @horario = (agent && ::Autonomia::Agents::HorarioDaEquipe.do_agente(agent)) ||
+               ::Autonomia::Agents::Operate::HorarioDaCaixa.new(conversation: conversation)
+  end
+
+  # "amanhã (sexta-feira, 16/10) às 09:00", ou, com `atual`, "quinta-feira, 15/10, 22:10". `local`: agora, no mesmo fuso.
+  def self.quando(hora, local, atual: false)
+    hora_texto = hora.strftime('%H:%M')
+    dia = "#{DIAS_DA_SEMANA[hora.wday]}, #{hora.strftime('%d/%m')}"
+    return "#{dia}, #{hora_texto}" if atual
+
+    distancia = (hora.to_date - local.to_date).to_i
+    relativo = { 0 => 'hoje', 1 => 'amanhã' }[distancia]
+    relativo ? "#{relativo} (#{dia}) às #{hora_texto}" : "#{dia}, às #{hora_texto}"
   end
 
   # O texto do contexto do turno, ou nil quando a conversa não espera pessoa ou a caixa está no horário (ou não tem
@@ -46,12 +61,6 @@ class Autonomia::Agents::Operate::EsperaForaDoHorario
   end
 
   def quando(hora, atual: false)
-    hora_texto = hora.strftime('%H:%M')
-    dia = "#{DIAS_DA_SEMANA[hora.wday]}, #{hora.strftime('%d/%m')}"
-    return "#{dia}, #{hora_texto}" if atual
-
-    distancia = (hora.to_date - @horario.local.to_date).to_i
-    relativo = { 0 => 'hoje', 1 => 'amanhã' }[distancia]
-    relativo ? "#{relativo} (#{dia}) às #{hora_texto}" : "#{dia}, às #{hora_texto}"
+    self.class.quando(hora, @horario.local, atual: atual)
   end
 end

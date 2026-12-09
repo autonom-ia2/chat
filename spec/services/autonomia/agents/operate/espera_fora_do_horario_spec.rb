@@ -95,6 +95,42 @@ RSpec.describe Autonomia::Agents::Operate::EsperaForaDoHorario do
     end
   end
 
+  # #3505: o contratado com horário da equipe usa esse horário, não o da caixa; sem ele, o da caixa, como sempre.
+  describe 'agente contratado' do
+    let(:marca) { { 'modelo' => 'seguro_viagem_universal', 'nome_agente' => 'Bia', 'nome_corretora' => 'Corretora Exemplo' } }
+    let(:sabado) { [{ 'day_of_week' => 6, 'open_hour' => 8, 'open_minutes' => 0, 'close_hour' => 12, 'close_minutes' => 0 }] }
+
+    before { allow(Autonomia::FerramentasProntas).to receive(:fuso_da_conta).and_return(zona) }
+
+    def contratado(com_horario)
+      config = { 'contratado' => com_horario ? marca.merge('horario_equipe' => sabado) : marca }
+      Autonomia::Agents::Agent.new(account: account, config: config)
+    end
+
+    it 'com horário da equipe: a volta é a dele (sábado às 08:00), e não a da caixa' do
+      em(2026, 10, 15, 22, 10) do
+        esperando!
+        texto = described_class.new(conversation: conversation, agent: contratado(true)).texto
+        expect(texto).to include('A equipe volta sábado, 17/10, às 08:00.')
+      end
+    end
+
+    it 'com horário da equipe, dentro dele: nil, mesmo com a caixa fechada' do
+      em(2026, 10, 17, 9, 0) do
+        esperando!
+        expect(described_class.new(conversation: conversation, agent: contratado(true)).texto).to be_nil
+      end
+    end
+
+    it 'sem horário escolhido: o da caixa, como sempre' do
+      em(2026, 10, 15, 22, 10) do
+        esperando!
+        texto = described_class.new(conversation: conversation, agent: contratado(false)).texto
+        expect(texto).to include('A equipe volta amanhã (sexta-feira, 16/10) às 09:00.')
+      end
+    end
+  end
+
   # Revisão do 95d90020ad, item 1 e item 6: a volta não vira promessa, a IA não fala pela equipe e a hora que vale é a do
   # horário de atendimento, mesmo que outra mensagem (a de fora do horário da caixa) cite outra.
   it 'o texto proíbe prometer resposta no horário exato da volta e falar em nome da equipe, e diz qual hora vale' do

@@ -75,7 +75,7 @@
         "AUTO_RECHARGE": "Leave auto recharge off. You spend only what you added and decide when to top up.",
         "CREATE_KEY": "Create a new key and choose no expiration. A key with an end date stops working on its own, mid conversation.",
         "COPY_NOW": "Copy the key the moment it appears. OpenAI never shows it again: close the window and you have to create another one.",
-        "PASTE_HERE": "Come back here, click Connect and paste the key into the API Key field."
+        "PASTE_HERE": "Paste the key into the OpenAI key field, here on this page, and tap Save."
       },
       "WARNINGS": {
         "SUBSCRIPTION": "A ChatGPT Plus subscription does not work here. They are separate charges: API credit is its own thing.",

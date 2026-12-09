@@ -2144,7 +2144,7 @@ describe('AgentePage', () => {
 
       expect(no('[data-acao-principal]')).toBeNull();
       expect(no('[data-alterar="jeito"]')).toBeNull();
-      expect(no('[data-corretora-e-acesso]')).not.toBeNull();
+      expect(no('[data-acesso-do-contratado]')).not.toBeNull();
       await clicar('[data-mais]');
       expect(todos('[role="menuitem"]').map(i => i.dataset.item)).toEqual([
         'foto',
@@ -2170,7 +2170,8 @@ describe('AgentePage', () => {
       wrapper.unmount();
     });
 
-    it('opens the brokerage drawer from "Corretora e acesso"', async () => {
+    // #3505: "Nome e jeito de falar" abre a gaveta do nome, da corretora e do jeito; o horário abre a dele.
+    it('opens the name and brokerage drawer from "Nome e jeito de falar"', async () => {
       preparar({
         agente: contratada(ACESSO_OK, {
           status: 'active',
@@ -2180,13 +2181,32 @@ describe('AgentePage', () => {
         }),
       });
       const wrapper = await montar();
-      await clicar('[data-alterar-corretora]');
+      await clicar('[data-alterar="falar"]');
       expect(no('[role="dialog"]').textContent).toContain(
-        'CONTRATADOS.CORRETORA.TITULO'
+        'PAGINA.BLOCO_JEITO.TITULO'
       );
       expect(no('[data-campo="nome_corretora"]').value).toBe(
         'Corretora Exemplo'
       );
+      expect(no('[data-campo="nome_agente"]').value).toBe('Bia');
+      wrapper.unmount();
+    });
+
+    it('opens the team hours drawer from "Quando passa para a equipe"', async () => {
+      preparar({
+        agente: contratada(ACESSO_OK, {
+          status: 'active',
+          enabled: true,
+          channels_count: 1,
+          tem_onde_trabalhar: true,
+        }),
+      });
+      const wrapper = await montar();
+      await clicar('[data-alterar-horario]');
+      expect(no('[role="dialog"]').textContent).toContain(
+        'CONTRATADOS.HORARIO.ROTULO'
+      );
+      expect(no('[data-horario-equipe]')).not.toBeNull();
       wrapper.unmount();
     });
   });

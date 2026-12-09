@@ -1,3 +1,5 @@
+import { CRM_AI_INTEGRATION_ID } from 'dashboard/helper/crmAiKey';
+
 // Registro de ligação do WhatsApp (#1702). O servidor grava uma mensagem de aviso
 // (activity) com content_attributes.waha_call_summary =
 // { call_id, outcome: 'missed' | 'rejected' | 'accepted', is_video, at }.
@@ -89,4 +91,161 @@ export const ligacaoDaCloudNoCartao = ({ chamada, enviada, anexos }) => {
     (anexos || []).some(anexo => anexo.fileType === 'audio');
   if (gravacao) return false;
   return resumo.deSaida || resumo.resultado === 'accepted';
+};
+
+// #3508 — a gravação e o resumo da ligação de voz do WhatsApp (o `call` da linha da ligação).
+// O botão "Anotar o que foi combinado" pede à caixa de escrever uma nota privada já começada.
+export const ANOTAR_LIGACAO = 'conversaCanal:anotarLigacao';
+
+export const GRAVACAO_GUARDADA = ['pronta', 'parcial'];
+export const PROBLEMAS_DA_CHAVE = [
+  'sem_chave',
+  'chave_invalida',
+  'sem_credito',
+];
+
+// O que o cartão mostra: o estado da gravação e o do resumo. Gravação guardada ainda sem
+// resumo é o resumo começando (o servidor marca "fazendo" logo em seguida).
+export const gravacaoDaLigacao = chamada => {
+  const gravacao = chamada?.gravacao;
+  if (!gravacao?.estado) return null;
+  const guardada =
+    GRAVACAO_GUARDADA.includes(gravacao.estado) && !!chamada.recordingUrl;
+  const estado =
+    gravacao.estado === 'a_caminho' && gravacao.atrasada
+      ? 'atrasada'
+      : gravacao.estado;
+  return {
+    estado:
+      guardada || !GRAVACAO_GUARDADA.includes(estado) ? estado : 'a_caminho',
+    guardada,
+    avisada: gravacao.equipeAvisada === true,
+    parouEm: gravacao.parouEm,
+    resumo: guardada ? chamada.resumo?.estado || 'fazendo' : null,
+    resumoEm: chamada.resumo?.em || 0,
+    quis: chamada.resumo?.quis || '',
+    combinado: chamada.resumo?.combinado || '',
+    falas: Array.isArray(chamada.falas) ? chamada.falas : [],
+  };
+};
+
+// 0:07, 3:12, 1:02:05
+export const tempoDaFala = segundos => {
+  const total = Math.max(0, Math.floor(Number(segundos) || 0));
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = String(total % 60).padStart(2, '0');
+  return h ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`;
+};
+
+// Quem administra a conta, para o atendente saber a quem pedir.
+export const nomeDeQuemAdministra = agentes => {
+  const admin = (agentes || []).find(agente => agente.role === 'administrator');
+  return admin?.available_name || admin?.name || '';
+};
+
+// O começo da nota privada do "Anotar o que foi combinado". O que já estava escrito na
+// nota fica, e o começo entra numa linha nova embaixo.
+export const notaDaLigacao = (atual, inicio) => {
+  const escrito = (atual || '').trimEnd();
+  return escrito ? `${escrito}\n\n${inicio}` : inicio;
+};
+
+// O que fazer quando o resumo parou pela chave da OpenAI da conta: o texto de quem resolve
+// e o botão dele. Vale para o cartão da conversa e para a faixa da página Ligações.
+export const LINK_CREDITO_DA_OPENAI =
+  'https://platform.openai.com/settings/organization/billing/overview';
+
+export const TEXTOS_DA_CHAVE = {
+  sem_chave: {
+    titulo: 'LIGACAO_NO_PAINEL.GRAVACAO.SEM_CHAVE_TITULO',
+    texto: 'LIGACAO_NO_PAINEL.GRAVACAO.SEM_CHAVE_TEXTO',
+    botao: 'LIGACAO_NO_PAINEL.GRAVACAO.ATIVAR',
+    icone: 'i-lucide-sparkles',
+    iconeDoBotao: 'i-lucide-key-round',
+  },
+  chave_invalida: {
+    titulo: 'LIGACAO_NO_PAINEL.GRAVACAO.CHAVE_INVALIDA_TITULO',
+    texto: 'LIGACAO_NO_PAINEL.GRAVACAO.CHAVE_INVALIDA_TEXTO',
+    botao: 'LIGACAO_NO_PAINEL.GRAVACAO.TROCAR_CHAVE',
+    icone: 'i-lucide-key-round',
+    iconeDoBotao: 'i-lucide-key-round',
+  },
+  sem_credito: {
+    titulo: 'LIGACAO_NO_PAINEL.GRAVACAO.SEM_CREDITO_TITULO',
+    texto: 'LIGACAO_NO_PAINEL.GRAVACAO.SEM_CREDITO_TEXTO',
+    botao: 'LIGACAO_NO_PAINEL.GRAVACAO.POR_CREDITO',
+    icone: 'i-lucide-wallet',
+    iconeDoBotao: 'i-lucide-external-link',
+  },
+};
+
+// Para onde leva o botão: sem crédito, a cobrança da OpenAI (só lá se põe crédito); nos
+// outros, a página da chave, que volta para `voltar` depois de salvar (a conversa, pelo
+// número, ou "ligacoes", a página Ligações).
+export const destinoDaChave = (estado, voltar) => {
+  if (estado === 'sem_credito') return { link: LINK_CREDITO_DA_OPENAI };
+  return {
+    rota: {
+      name: 'settings_applications_integration',
+      params: { integration_id: CRM_AI_INTEGRATION_ID },
+      query: {
+        ...(voltar ? { voltar: String(voltar) } : {}),
+        // A página da chave diz por que a pessoa está ali (#3508).
+        ...(estado === 'chave_invalida' ? { motivo: estado } : {}),
+      },
+    },
+  };
+};
+
+// A faixa da página Ligações: um aviso só, no topo, com o estado da chave da ligação
+// gravada mais recente que parou por ela. A lista vem da mais nova para a mais antiga.
+export const problemaDaChaveNaLista = chamadas => {
+  const parada = (chamadas || [])
+    .map(gravacaoDaLigacao)
+    .find(estado => PROBLEMAS_DA_CHAVE.includes(estado?.resumo));
+  return parada?.resumo || null;
+};
+
+// A linha embaixo da ligação na página Ligações. Nada quando não há gravação, e nada nos
+// problemas da chave (a faixa do topo cuida deles).
+export const linhaDaGravacao = chamada => {
+  const estado = gravacaoDaLigacao(chamada);
+  if (!estado) return null;
+  if (!estado.guardada) {
+    return { tipo: estado.estado, avisada: estado.avisada };
+  }
+  if (estado.resumo === 'pronto' && estado.quis) {
+    return { tipo: 'pronto', quis: estado.quis, combinado: estado.combinado };
+  }
+  if (['fazendo', 'nao_deu', 'sem_resumo'].includes(estado.resumo)) {
+    return { tipo: estado.resumo };
+  }
+  return null;
+};
+
+// #3508 — a hora de cada ligação na página Ligações no jeito do idioma da conta (13:58 em
+// pt_BR, 1:58 PM em en), sem mexer no relativeDayTimestamp global: hoje, a hora; ontem, o
+// rótulo que a página passa; neste ano, dia e mês; antes, com o ano.
+export const quandoFoiALigacao = (
+  segundos,
+  ontem,
+  idioma,
+  agora = new Date()
+) => {
+  const data = new Date(segundos * 1000);
+  const local = String(idioma || 'en').replace('_', '-');
+  const mesmoDia = (a, b) => a.toDateString() === b.toDateString();
+  if (mesmoDia(data, agora)) {
+    return new Intl.DateTimeFormat(local, {
+      hour: 'numeric',
+      minute: '2-digit',
+    }).format(data);
+  }
+  const vespera = new Date(agora);
+  vespera.setDate(agora.getDate() - 1);
+  if (mesmoDia(data, vespera)) return ontem;
+  const opcoes = { day: 'numeric', month: 'short' };
+  if (data.getFullYear() !== agora.getFullYear()) opcoes.year = 'numeric';
+  return new Intl.DateTimeFormat(local, opcoes).format(data);
 };

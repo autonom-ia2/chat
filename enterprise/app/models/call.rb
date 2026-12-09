@@ -60,6 +60,8 @@ class Call < ApplicationRecord
   belongs_to :accepted_by_agent, class_name: 'User', optional: true
 
   has_one_attached :recording
+  # #3508: a gravação (recording_url) e o resumo da ligação WAHA.
+  include Waha::Ligacoes::GravacaoDoRegistro
 
   # Snapshot the inbox's "Record calls" setting so every leg of a call agrees and a mid-call toggle can't change it.
   before_create { self.recording_enabled = inbox.channel.try(:recording_enabled?) }
@@ -236,12 +238,6 @@ class Call < ApplicationRecord
     incoming? ? inbox.channel&.phone_number : contact&.phone_number
   end
 
-  def recording_url
-    return nil unless recording.attached?
-
-    Rails.application.routes.url_helpers.rails_blob_url(recording)
-  end
-
   def push_event_data
     {
       id: id,
@@ -261,7 +257,7 @@ class Call < ApplicationRecord
       to_number: to_number,
       recording_url: recording_url,
       transcript: transcript
-    }
+    }.merge(gravacao_e_resumo)
   end
 
   # Push delivery can record devices after this instance is loaded.

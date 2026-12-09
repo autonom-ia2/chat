@@ -107,6 +107,72 @@ RSpec.describe Autonomia::Agents::Contratados::Instrucao do
     expect(texto).not_to include('6. o link das condições gerais (4.1).')
   end
 
+  # #3505: o horário da equipe (a situação de agora vai no contexto do turno); quem ainda não escolheu fica "não informado".
+  describe '$horarioDaEquipe' do
+    let(:zona) { ActiveSupport::TimeZone['America/Sao_Paulo'] }
+    let(:seg_a_sex) do
+      (1..5).map { |dia| { 'day_of_week' => dia, 'open_hour' => 9, 'open_minutes' => 0, 'close_hour' => 18, 'close_minutes' => 0 } }
+    end
+
+    before { allow(Autonomia::FerramentasProntas).to receive(:fuso_da_conta).and_return(zona) }
+
+    it 'sem horário guardado: não informado, e a instrução manda não inventar horário' do
+      texto = described_class.renderizar(agente(marca), hoje: hoje)
+      expect(texto).to include('(das pessoas, não o seu): não informado', 'Com "não informado": não invente horário')
+      expect(texto).not_to include('$horarioDaEquipe')
+    end
+
+    it 'com horário: o mesmo texto a qualquer hora (a situação de agora vem no turno)' do
+      com_horario = agente(marca.merge('horario_equipe' => seg_a_sex))
+      de_dia = travel_to(zona.local(2026, 12, 8, 10, 0)) { described_class.renderizar(com_horario, hoje: hoje) }
+      de_noite = travel_to(zona.local(2026, 12, 8, 22, 10)) { described_class.renderizar(com_horario, hoje: hoje) }
+      expect(de_dia).to include('(das pessoas, não o seu): segunda a sexta, das 09:00 às 18:00 (no fuso da conta)',
+                                'HORÁRIO DA EQUIPE NESTE TURNO')
+      expect(de_noite).to eq(de_dia)
+    end
+
+    it 'o texto da corretora pode trazer promoção, sem inventar condição nem mexer no preço' do
+      texto = described_class.renderizar(agente(marca), hoje: hoje)
+      expect(texto).to include('trazer uma promoção, um aviso ou algo do momento', 'sem inventar desconto',
+                               'nunca aplique nem calcule desconto do texto')
+      expect(texto).not_to include('Use esse texto só quando o cliente perguntar')
+    end
+  end
+
+  # #3505: o jeito de atender, o par da Lia; o contratado de antes, sem ele, lê o padrão (consultivo).
+  describe '$comportamento' do
+    it 'sem escolha guardada: consultivo, com a regra dos dois jeitos' do
+      texto = described_class.renderizar(agente(marca), hoje: hoje)
+      expect(texto).to include('O seu jeito de atender: consultivo', '**Se objetivo:**')
+      expect(texto).not_to include('$comportamento')
+    end
+
+    it 'com objetivo guardado' do
+      texto = described_class.renderizar(agente(marca.merge('comportamento' => 'objetivo')), hoje: hoje)
+      expect(texto).to include('O seu jeito de atender: objetivo')
+    end
+  end
+
+  # #3505: as perguntas que a corretora ligou; sem nenhuma, "nenhuma" e a coleta de sempre.
+  describe '$perguntasLigadas' do
+    it 'sem pergunta ligada: nenhuma' do
+      texto = described_class.renderizar(agente(marca), hoje: hoje)
+      expect(texto).to include("Perguntas que a Corretora Exemplo pediu\n\nnenhuma\n", 'Com "nenhuma": não há pergunta a mais')
+      expect(texto).not_to include('$perguntasLigadas')
+    end
+
+    it 'com perguntas ligadas: uma linha por pergunta, nas duas instruções' do
+      viagem = described_class.renderizar(agente(marca.merge('perguntas' => %w[anuais])), hoje: hoje)
+      expect(viagem).to include('1. Se ele viaja várias vezes no ano. Sim: `incluir_anuais: true`')
+
+      auto = described_class.renderizar(agente(marca.merge('modelo' => 'seguro_auto_justos', 'perguntas' => %w[leilao])),
+                                        hoje: hoje)
+      expect(auto).to include('1. Se o carro veio de leilão ou já teve perda total. Sim: `leilao: true`',
+                              'Fora da lista da 7.3.1, não pergunte garagem')
+      expect(auto).not_to include('$perguntasLigadas')
+    end
+  end
+
   it 'escreve a data por extenso com o dia da semana' do
     expect(described_class.data_por_extenso(hoje)).to eq('24/11/2026 (terça-feira)')
   end

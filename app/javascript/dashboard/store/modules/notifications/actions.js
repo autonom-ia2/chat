@@ -6,6 +6,8 @@ const LIDOS_PELO_ID = [
   'ConversationAudienceSearch',
   'Autonomia::Automacao::Registro',
   'Waha::Conexao',
+  // #3508: o aviso da chave da OpenAI da conta (o ator é o hook da integração).
+  'Integrations::Hook',
 ];
 
 export const actions = {

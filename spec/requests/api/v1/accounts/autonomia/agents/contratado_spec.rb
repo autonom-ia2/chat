@@ -109,6 +109,69 @@ RSpec.describe 'Autonomia agente contratado: dados da corretora', type: :request
       expect(agente.reload.config['contratado']).to eq(marca)
     end
 
+    # #3505: o horário da equipe vai junto, no formato do `working_hours` da caixa, e volta no `contratado`.
+    it 'troca o horário da equipe e devolve os 7 dias' do
+      dias = (1..5).map do |dia|
+        { day_of_week: dia, closed_all_day: false, open_all_day: false, open_hour: 9, open_minutes: 0, close_hour: 18,
+          close_minutes: 0 }
+      end
+      patch contratado_url, params: tres_campos.merge(horario_equipe: dias), headers: admin.create_new_auth_token, as: :json
+
+      expect(response).to have_http_status(:ok)
+      expect(response.parsed_body.dig('contratado', 'horario_equipe').size).to eq(7)
+      expect(response.parsed_body.dig('contratado', 'horario_equipe', 0)).to include('day_of_week' => 0, 'closed_all_day' => true)
+    end
+
+    it 'horário que fecha antes de abrir: 422 no campo do horário' do
+      dia = { day_of_week: 1, open_hour: 18, open_minutes: 0, close_hour: 9, close_minutes: 0 }
+      patch contratado_url, params: tres_campos.merge(horario_equipe: [dia]), headers: admin.create_new_auth_token, as: :json
+
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(response.parsed_body.slice('code', 'campo')).to eq('code' => 'horario_equipe', 'campo' => 'horario_equipe')
+      expect(agente.reload.config['contratado']).to eq(marca)
+    end
+
+    # #3505: as perguntas ligadas vão junto e voltam na lista da tela.
+    it 'liga perguntas e devolve a lista com o mínimo fixo' do
+      patch contratado_url, params: tres_campos.merge(perguntas: %w[motivo]), headers: admin.create_new_auth_token, as: :json
+
+      expect(response).to have_http_status(:ok)
+      lista = response.parsed_body.dig('contratado', 'perguntas')
+      expect(lista.pluck('id')).to eq(%w[destinos datas idades motivo anuais])
+      expect(lista.find { |item| item['id'] == 'motivo' }).to include('fixa' => false, 'tirada' => false)
+      expect(lista.find { |item| item['id'] == 'anuais' }).to include('tirada' => true)
+    end
+
+    # A tela manda a lista vazia quando a corretora desliga todas as que dá para desligar.
+    it 'lista vazia desliga todas, menos o mínimo fixo' do
+      patch contratado_url, params: tres_campos.merge(perguntas: %w[motivo]), headers: admin.create_new_auth_token, as: :json
+      patch contratado_url, params: tres_campos.merge(perguntas: []), headers: admin.create_new_auth_token, as: :json
+
+      expect(response).to have_http_status(:ok)
+      expect(agente.reload.config.dig('contratado', 'perguntas')).to eq([])
+      ligadas = response.parsed_body.dig('contratado', 'perguntas').reject { |item| item['tirada'] }
+      expect(ligadas.pluck('id')).to eq(%w[destinos datas idades])
+    end
+
+    # A tela das perguntas manda só as perguntas: os nomes ficam os guardados, mesmo trocados depois de a tela ler.
+    it 'só as perguntas: mantém os três nomes guardados' do
+      agente.update!(name: 'Ana', config: agente.config.merge('contratado' => marca.merge('nome_agente' => 'Ana')))
+
+      patch contratado_url, params: { perguntas: %w[motivo] }, headers: admin.create_new_auth_token, as: :json
+
+      expect(response).to have_http_status(:ok)
+      expect(agente.reload.name).to eq('Ana')
+      expect(agente.config['contratado']).to eq(marca.merge('nome_agente' => 'Ana', 'perguntas' => %w[motivo]))
+    end
+
+    it 'pergunta que não se liga: 422 no campo das perguntas' do
+      patch contratado_url, params: tres_campos.merge(perguntas: %w[destinos]), headers: admin.create_new_auth_token, as: :json
+
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(response.parsed_body.slice('code', 'campo')).to eq('code' => 'perguntas', 'campo' => 'perguntas')
+      expect(agente.reload.config['contratado']).to eq(marca)
+    end
+
     it 'agente sem função não troca os dados' do
       patch contratado_url, params: tres_campos, headers: agente_sem_funcao.create_new_auth_token, as: :json
 

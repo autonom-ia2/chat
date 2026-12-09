@@ -218,7 +218,7 @@ describe('ContratadoNaPagina with the plan (#3270)', () => {
     expect(semNbsp(faixa.text())).toContain('Faltam 2 dias grátis');
     const html = wrapper.html();
     expect(html.indexOf('data-faixa-plano')).toBeLessThan(
-      html.indexOf('data-corretora-e-acesso')
+      html.indexOf('data-acesso-do-contratado')
     );
   });
 

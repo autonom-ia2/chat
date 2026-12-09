@@ -47,6 +47,23 @@ RSpec.describe Autonomia::Agents::Contratado do
                                                 situacao_do_pagamento segunda_via_do_voucher coberturas_dos_planos])
   end
 
+  # #3505: os blocos "Marca reuniões" e "Endereço e telefone" da página dão a ferramenta de verdade, por cima das do
+  # modelo, pelas mesmas portas do agente comum (`Agenda.com_agenda`, `CartaoDaPagina.com_cartoes`).
+  it 'com a página de agendamento escolhida, soma a agenda às do modelo' do
+    agente = build_agent(config: { 'contratado' => marca, 'booking_page_id' => 42 })
+    expect(agente.ferramentas_nativas).to start_with('cotar_seguro_viagem')
+    expect(agente.ferramentas_nativas).to include('horarios_disponiveis', 'agendar_reuniao')
+  end
+
+  it 'com o telefone do atendimento e a conta ligada, soma o cartão de contato' do
+    conta = conta_da_fase2.tap { |c| c.enable_features!('agentes_enviar_local_e_contato') }
+    agente = Autonomia::Agents::Agent.new(account: conta, name: 'Bia', agent_type: 'sdr',
+                                          config: { 'contratado' => marca,
+                                                    'atendimento' => { 'telefone' => '+5511987654321' } })
+    expect(agente.ferramentas_nativas).to include('cotar_seguro_viagem', 'enviar_contato')
+    expect(agente.ferramentas_nativas).not_to include('agendar_reuniao')
+  end
+
   it 'o tipo não muda depois de contratado' do
     agente = criar_contratado
     agente.agent_type = 'custom'

@@ -57,7 +57,9 @@ class Notification < ApplicationRecord
     # Upgrade 4.19.1: the upstream uses 9 for this one, which the fork already gave to crm_followup_reminder.
     voice_call_missed: 15,
     # #3326 — the WhatsApp of a WAHA inbox went down or came back (the actor is the `Waha::Conexao`). In-app only.
-    whatsapp_conexao: 16
+    whatsapp_conexao: 16,
+    # #3508 — the account's OpenAI key was refused or ran out of credit (the actor is the `crm_kanban_ai` hook). In-app only.
+    ia_da_conta: 17
 
   }.freeze
 
