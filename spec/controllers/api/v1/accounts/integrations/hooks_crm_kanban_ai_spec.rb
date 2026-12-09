@@ -44,4 +44,21 @@ RSpec.describe 'CRM Kanban AI integration hook API', type: :request do
     expect(response.parsed_body['message']).to include('OpenAI')
     expect(account.hooks.where(app_id: 'crm_kanban_ai')).to be_empty
   end
+
+  # #3508: a página da chave troca a chave no lugar, sem desconectar; o endereço já salvo vai junto.
+  it 'swaps the key in place, keeps the saved address and summarizes the stopped calls' do
+    hook = create(:integrations_hook, account: account, app_id: 'crm_kanban_ai', hook_type: :account,
+                                      settings: { 'api_key' => 'sk-antiga', 'api_base' => 'https://proxy.example', 'enabled' => true })
+
+    expect do
+      patch api_v1_account_integrations_hook_url(account_id: account.id, id: hook.id),
+            params: { status: 'enabled', settings: { api_base: 'https://proxy.example', api_key: 'sk-nova', enabled: true } },
+            headers: admin.create_new_auth_token,
+            as: :json
+    end.to have_enqueued_job(Waha::Ligacoes::ResumosParadosJob).with(account.id)
+
+    expect(response).to have_http_status(:success)
+    expect(response.body).not_to include('sk-nova')
+    expect(hook.reload.settings).to include('api_key' => 'sk-nova', 'api_base' => 'https://proxy.example', 'enabled' => true)
+  end
 end

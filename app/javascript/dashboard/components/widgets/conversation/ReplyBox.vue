@@ -89,6 +89,10 @@ import { useInstagramDaConversa } from 'dashboard/components-next/conversa-canal
 import { GRAVADOR_DO_INSTAGRAM } from 'dashboard/components-next/conversa-canal/instagram/visualInstagram';
 import { respondeComOpcao } from 'dashboard/components-next/conversa-canal/opcaoNaResposta';
 import { ABRIR_MODELOS_DO_WHATSAPP } from 'dashboard/components-next/conversa-canal/pele';
+import {
+  ANOTAR_LIGACAO,
+  notaDaLigacao,
+} from 'dashboard/components-next/conversa-canal/ligacao/ligacao';
 import GravadorDoWhatsapp from 'dashboard/components-next/conversa-canal/GravadorDoWhatsapp.vue';
 import AvisoSemPessoas from 'dashboard/components-next/conversa-canal/marcar-no-grupo/AvisoSemPessoas.vue';
 import { useMarcarNoGrupo } from 'dashboard/components-next/conversa-canal/marcar-no-grupo/useMarcarNoGrupo';
@@ -900,6 +904,7 @@ export default {
     emitter.on(DESCARTAR_EMAIL, this.descartarEmail);
     emitter.on(MODELOS_DO_EMAIL, this.inserirModeloDoEmail);
     emitter.on(MODELO_DE_CAMPANHA, this.carregarModeloDeCampanha);
+    emitter.on(ANOTAR_LIGACAO, this.anotarLigacao);
 
     // A hacky fix to solve the drag and drop
     // Is showing on top of new conversation modal drag and drop
@@ -919,6 +924,7 @@ export default {
     emitter.off(DESCARTAR_EMAIL, this.descartarEmail);
     emitter.off(MODELOS_DO_EMAIL, this.inserirModeloDoEmail);
     emitter.off(MODELO_DE_CAMPANHA, this.carregarModeloDeCampanha);
+    emitter.off(ANOTAR_LIGACAO, this.anotarLigacao);
     emitter.off(
       BUS_EVENTS.NEW_CONVERSATION_MODAL,
       this.onNewConversationModalActive
@@ -2092,6 +2098,18 @@ export default {
           return true;
         }
         return false;
+      });
+    },
+    // #3508: "Anotar o que foi combinado" no cartão da ligação abre a nota privada já
+    // começada, com o cursor no fim. O que já estava escrito na nota fica.
+    anotarLigacao(inicio) {
+      if (!this.isPrivate) this.setReplyMode(REPLY_EDITOR_MODES.NOTE);
+      // A troca de modo carrega o rascunho da nota no próximo ciclo; o começo entra depois.
+      this.$nextTick(() => {
+        this.message = notaDaLigacao(this.message, inicio);
+        this.$nextTick(() =>
+          this.messageEditor?.focusEditorInputField?.('end')
+        );
       });
     },
     onReplyToMessage({ responder = false } = {}) {

@@ -5,21 +5,18 @@ import { useAlert } from 'dashboard/composables';
 import { useIntegrationHook } from 'dashboard/composables/useIntegrationHook';
 import NewHook from './NewHook.vue';
 import SingleIntegrationHooks from './SingleIntegrationHooks.vue';
-import OpenAiKeyGuide from './OpenAiKeyGuide.vue';
+import ChaveDaIaDaConta from './ChaveDaIaDaConta.vue';
 import MultipleIntegrationHooks from './MultipleIntegrationHooks.vue';
 import SettingsLayout from '../SettingsLayout.vue';
 import BaseSettingsHeader from '../components/BaseSettingsHeader.vue';
-import {
-  CRM_AI_INTEGRATION_ID,
-  isCrmAiKeyPending,
-} from 'dashboard/helper/crmAiKey';
+import { CRM_AI_INTEGRATION_ID } from 'dashboard/helper/crmAiKey';
 
 export default {
   components: {
     NewHook,
     SingleIntegrationHooks,
     MultipleIntegrationHooks,
-    OpenAiKeyGuide,
+    ChaveDaIaDaConta,
     SettingsLayout,
     BaseSettingsHeader,
   },
@@ -63,14 +60,12 @@ export default {
     showAddButton() {
       return this.showIntegrationHooks && this.isIntegrationMultiple;
     },
-    // O passo a passo da OpenAI aparece enquanto a conta não tem a chave
-    // ligada. Com a chave no lugar ele vira ruído; quem for trocar a chave
-    // desconecta primeiro e o passo a passo volta.
-    showOpenAiKeyGuide() {
+    // #3508: a chave da OpenAI da conta se cola (e se troca) na própria página, sem modal,
+    // ao lado do passo a passo. ChaveDaIaDaConta decide quando o passo a passo aparece.
+    isCrmAiKey() {
       return (
         this.integrationId === CRM_AI_INTEGRATION_ID &&
-        this.showIntegrationHooks &&
-        isCrmAiKeyPending(this.integration)
+        this.showIntegrationHooks
       );
     },
     deleteTitle() {
@@ -97,6 +92,10 @@ export default {
   },
   methods: {
     openAddHookModal() {
+      if (this.isCrmAiKey) {
+        this.$refs.chaveDaIa?.focar();
+        return;
+      }
       this.showAddHookModal = true;
     },
     hideAddHookModal() {
@@ -152,7 +151,7 @@ export default {
           />
         </div>
 
-        <OpenAiKeyGuide v-if="showOpenAiKeyGuide" class="mb-4" />
+        <ChaveDaIaDaConta v-if="isCrmAiKey" ref="chaveDaIa" class="mb-4" />
 
         <div v-if="isIntegrationSingle">
           <SingleIntegrationHooks
