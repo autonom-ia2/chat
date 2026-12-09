@@ -8,7 +8,16 @@ module Autonomia
       class ProcessJob < ApplicationJob
         queue_as :medium
 
-        def perform(source_id, token)
+        # #3532 — falha passageira (site fora do ar, erro nosso) é tentada de novo antes de pedir algo à pessoa: até 3
+        # leituras, com estas esperas entre elas. A soma fica bem abaixo do teto da releitura (Source::TETO_DA_RELEITURA),
+        # para o material não parecer parado enquanto espera.
+        ESPERAS = [30.seconds, 2.minutes].freeze
+        # Esgotadas as tentativas, a falha passageira ganha mais uma rodada, sozinha, depois desta espera (IngestJob). A tela
+        # diz quando (Source::NOVA_LEITURA_EM). Na última rodada, a falha fica com a pessoa.
+        NOVA_LEITURA = 1.hour
+        ULTIMA_RODADA = 2
+
+        def perform(source_id, token, tentativa = 1, rodada = 1)
           source = Autonomia::Agents::Source.for_kept_agents.find_by(id: source_id)
           return if source.blank? || !active?(source, token)
 
@@ -29,8 +38,9 @@ module Autonomia
           mark_failed(source, token, "unsupported_format: #{e.message}")
         rescue Processors::Base::ExtractionError,
                Autonomia::Agents::EmbeddingService::EmbeddingError => e
-          mark_failed(source, token, e.message)
+          falhar(source, token, e, tentativa, rodada)
         rescue StandardError => e
+          # Bug ou configuração (chave de IA, anexo sumido): repetir não conserta e gastaria leitura paga.
           Rails.logger.error("[Autonomia::Agents::Knowledge::ProcessJob] source=#{source_id} #{e.class}: #{e.message}")
           mark_failed(source, token, 'ingestion_error')
         end
@@ -44,10 +54,64 @@ module Autonomia
           Reviewer.new(source: source, token: token).review_source!
           # #2487: o material só de um post ou anúncio não mexe na base do agente (mapa de temas, instrução, conferências).
           Reviewer.recompute_overall!(source.agent) if source.care_id.nil?
+          agendar_nova_conferencia(source, token)
+        end
+
+        # #3532 — a IA estava fora e a revisão terminou sem parecer: o sistema confere de novo sozinho, uma vez, na mesma hora
+        # da nova leitura. A nova conferência (ConferirDeNovoJob) não passa por aqui, então não se repete. A Lia e os
+        # contratados ficam como antes.
+        # O PDF lido por OCR fica de fora: a origem da leitura (Source#leitura_de_imagem) só existe nesta leitura, e uma
+        # hora depois o Revisor o conferiria como "camada de texto". Fica com o passo na tela ("Ler de novo").
+        def agendar_nova_conferencia(source, token)
+          return if source.agent.instrucao_mantida? || source.leitura_de_imagem
+          return unless Autonomia::Agents::Material::Motivo.de(source.reload) == 'revisao_incompleta'
+
+          quando = NOVA_LEITURA.from_now
+          ConferirDeNovoJob.set(wait_until: quando).perform_later(source.id, token) if source.anotar_nova_conferencia!(token, quando)
         end
 
         def active?(source, token)
           source.processing? && source.sync_token == token
+        end
+
+        # A fonte continua `processing` com o mesmo token: uma releitura pedida no meio-tempo troca o token, e a tentativa
+        # agendada vira no-op (active?).
+        def falhar(source, token, erro, tentativa, rodada)
+          return mark_failed(source, token, erro.message) unless passageira?(source, erro)
+
+          espera = ESPERAS[tentativa - 1]
+          return tentar_de_novo(source, token, tentativa, rodada, espera) if espera
+
+          mark_failed(source, token, erro.message)
+          agendar_nova_leitura(source, token) if rodada < ULTIMA_RODADA
+        end
+
+        # Passageira pela classe do erro: o provedor de embeddings fora, lento ou no limite (EmbeddingService::Passageira) ou
+        # o site que não respondeu. Chave errada, cota e bug não passam sozinhos e vão direto para a pessoa.
+        def passageira?(source, erro)
+          return false unless tenta_sozinho?(source)
+          return true if erro.is_a?(Autonomia::Agents::EmbeddingService::Passageira)
+
+          erro.is_a?(Processors::Base::ExtractionError) &&
+            Autonomia::Agents::Material::Motivo.passageiro?(erro.message, source.source_type)
+        end
+
+        # A Lia e os contratados ficam como antes (decisão do #3532). Material já aceito também: o mark_failed! devolve na
+        # hora o parecer anterior e os trechos de antes seguem na busca, em vez de sumirem durante as tentativas.
+        def tenta_sozinho?(source)
+          return false if source.blank? || source.agent.instrucao_mantida?
+
+          source.metadata.to_h.dig('prev_review', 'review_status') != 'accepted'
+        end
+
+        def tentar_de_novo(source, token, tentativa, rodada, espera)
+          source.anotar_tentativa!(tentativa + 1)
+          self.class.set(wait: espera).perform_later(source.id, token, tentativa + 1, rodada)
+        end
+
+        def agendar_nova_leitura(source, token)
+          quando = NOVA_LEITURA.from_now
+          IngestJob.set(wait_until: quando).perform_later(source.id, token) if source.anotar_nova_leitura!(token, quando)
         end
 
         def mark_failed(source, token, message)

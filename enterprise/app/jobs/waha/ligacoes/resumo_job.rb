@@ -15,17 +15,24 @@ class Waha::Ligacoes::ResumoJob < ApplicationJob
 
   # `passageiras` e `sem_credito` contam as tentativas de cada espera em separado.
   def perform(call_id, passageiras = 0, sem_credito = 0, cadeia = nil)
-    call = Call.waha.find_by(id: call_id)
-    return if call.nil? || Waha::Ligacoes::Resumo.estado(call) == 'pronto'
-    return if cadeia.present? && call.meta.to_h.dig(Waha::Ligacoes::Resumo::CHAVE, 'cadeia') != cadeia
+    @call = Call.waha.find_by(id: call_id)
+    return if @call.nil?
 
-    @call = call
     @passageiras = passageiras
     @sem_credito = sem_credito
-    travar { resumir }
+    travar { resumir if vale?(cadeia) }
   end
 
   private
+
+  # Lido já com a trava (#3565): o job que pegou a vez logo depois de outro terminar não refaz o resumo pronto, e a
+  # tentativa agendada que um pedido novo trocou sai sem fazer nada. Antes da trava, a conta podia pagar duas vezes.
+  def vale?(cadeia)
+    @call.reload
+    return false if Waha::Ligacoes::Resumo.estado(@call) == 'pronto'
+
+    cadeia.blank? || @call.meta.to_h.dig(Waha::Ligacoes::Resumo::CHAVE, 'cadeia') == cadeia
+  end
 
   def resumir
     @resumo = Waha::Ligacoes::Resumo.new(@call)

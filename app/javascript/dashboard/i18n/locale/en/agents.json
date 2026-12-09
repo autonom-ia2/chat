@@ -941,10 +941,12 @@
             "SUAS_NOTA": "Is a question missing? Write your own. {nome} asks it after the others.",
             "SEMPRE": "Required",
             "SEMPRE_SR": "Required. The quote does not go out without this answer.",
-            "FIXAS_NOTA": "The quote needs the questions with a lock. They are always on.",
+            "FIXAS_NOTA": "The questions with a lock are required: without the answer, the quote does not go out. They always stay on.",
             "SO_FIXAS": "The quote needs all of them",
             "LIGAR_TODAS_MUDAVEIS_SR": "Turn on the questions of {bloco} that can be changed",
-            "DESLIGAR_TODAS_MUDAVEIS_SR": "Turn off the questions of {bloco} that can be changed"
+            "DESLIGAR_TODAS_MUDAVEIS_SR": "Turn off the questions of {bloco} that can be changed",
+            "PERGUNTA": "Asks",
+            "NAO_PERGUNTA": "Does not ask"
           }
         },
         "PAGINA": {
@@ -1568,6 +1570,7 @@
           "GRANDE": "This file is larger than 25 MB. Try a smaller one.",
           "FOTO_GRANDE": "This photo is larger than 5 MB. Send a smaller one.",
           "LIMITE": "There are already {n} files and websites. Remove one to send another.",
+          "LIMITE_TROCA": "The base already has {n} files and sites, the maximum. To replace {item}, first take out one that is no longer useful. Until then, {nome} keeps using {item}.",
           "LENDO": "Reading…",
           "PRONTO": "Ready",
           "FALHA_ARQUIVO": "I could not read this file",
@@ -1599,7 +1602,123 @@
           "ATENCAO": "Needs you",
           "ATENCAO_TEXTO": "{nome} does not use this material until you send another one.",
           "LENDO_FOTO": "Reading the text in the photo…",
-          "LENDO_PAGINA": "Reading page {pagina} of {total}…"
+          "LENDO_PAGINA": "Reading page {pagina} of {total}…",
+          "MOTIVO": {
+            "SITE_FECHADO": {
+              "TITULO": "This site does not allow reading",
+              "TEXTO": "Many sites block automatic reading, and {nome} still does not know what is on it. Open the site, copy the text and paste it in the conversation.",
+              "TEXTO_SEM_CONVERSA": "Many sites block automatic reading, and {nome} still does not know what is on it. Send a file with the same content."
+            },
+            "SITE_NAO_EXISTE": {
+              "TITULO": "This page does not exist",
+              "TEXTO": "Check that the address is right. If it does not open on your phone either, send a file with the same content.",
+              "TEXTO_SEM_ENDERECO": "Check the address is right: tap \"Base\" and, on this site, \"Fix the address\". If the site does not open even on your phone, send a file with the same content."
+            },
+            "SITE_FORA_DO_AR": {
+              "TITULO": "The site did not open",
+              "AGENDADO": "I tried 3 times and it did not answer. I will try again on my own at {hora}. If you are in a hurry, tell me in the conversation what is on it.",
+              "AGENDADO_SEM_CONVERSA": "I tried 3 times and it did not answer. I will try again on my own at {hora}. If you are in a hurry, send a file with the same content.",
+              "TEXTO": "It did not answer, and {nome} still does not know what is on it. If the site opens on your phone, copy the text and paste it in the conversation. If it does not, send a file with the same content.",
+              "TEXTO_SEM_CONVERSA": "It did not answer, and {nome} still does not know what is on it. Send a file with the same content."
+            },
+            "SITE_SEM_TEXTO": {
+              "TITULO": "I could not read this site from here",
+              "TEXTO": "It does not show its text to automatic reading, and {nome} still does not know what is on it. Open the site and copy the text into the conversation. If you cannot copy it, take a screenshot and send it as a photo.",
+              "TEXTO_SEM_CONVERSA": "It does not show its text to automatic reading, and {nome} still does not know what is on it. Send a file with the same content, or a screenshot as a photo."
+            },
+            "SITE_NAO_E_PAGINA": {
+              "TITULO": "This address is not a page",
+              "TEXTO": "It leads to a video, a photo or a file to download, and {nome} still does not know what is in it. Tell me in the conversation what matters.",
+              "TEXTO_SEM_CONVERSA": "It leads to a video, a photo or a file to download, and {nome} still does not know what is in it. Send a file with the same content."
+            },
+            "ARQUIVO_SEM_TEXTO": {
+              "TITULO": "I could not read the letters in this file",
+              "TEXTO": "The photo or scan came out dark or blurry, and {nome} still does not know what is in it. Take another photo with good light and up close, or send the original file."
+            },
+            "ARQUIVO_VAZIO": {
+              "TITULO": "This file came blank",
+              "TEXTO": "I found no letters in it, and {nome} will not use this one. If it is the right file, save it as PDF and send it again, or tell in the conversation what is in it.",
+              "TEXTO_SEM_CONVERSA": "I found no letters in it, and {nome} will not use this one. If it is the right file, save it as PDF and send it again."
+            },
+            "GRANDE_DEMAIS": {
+              "TITULO": "This file is too big",
+              "TEXTO": "I cannot read a file this size, and {nome} still does not know what is in it. Send a smaller file, with only the pages about prices and rules."
+            },
+            "ARQUIVO_ESTRAGADO": {
+              "TITULO": "I could not open this file",
+              "TEXTO": "Open the file on your phone or computer. If it opens, save it as PDF and send it again. If it does not, ask whoever sent it for another copy."
+            },
+            "ERRO_NOSSO": {
+              "TITULO": "Something went wrong on my side",
+              "AGENDADO": "I will try again on my own at {hora}. You do not need to do anything. If you are in a hurry, tell me in the conversation what is in it.",
+              "AGENDADO_SEM_CONVERSA": "I will try again on my own at {hora}. You do not need to do anything. If you are in a hurry, send a file with the same content.",
+              "TEXTO": "I could not read it, and {nome} still does not know what is in it. Tell me in the conversation what is in it.",
+              "TEXTO_SEM_CONVERSA": "I could not read it, and {nome} still does not know what is in it. Send a file with the same content."
+            },
+            "IA_SEM_CREDITO": {
+              "TITULO": "The OpenAI credit ran out",
+              "TEXTO": "OpenAI is who reads the materials for {nome}, and your account credit there ran out. Add credit and tap Read again. If the OpenAI account is not yours, ask whoever created it to add the credit.",
+              "TEXTO_SEM_RELER": "OpenAI is who reads the materials for {nome}, and your account credit there ran out. Add credit and send this material again. If the OpenAI account is not yours, ask whoever created it to add the credit.",
+              "TEXTO_AVISAR": "OpenAI is who reads the materials for {nome}, and your credit there ran out. Tell the administrator to add credit and then tap Read again.",
+              "TEXTO_AVISAR_SEM_RELER": "OpenAI is who reads the materials for {nome}, and your credit there ran out. Tell the administrator to add credit and then send this material again."
+            },
+            "FICOU_A_ANTERIOR": {
+              "TITULO": "I couldn't read the new version",
+              "TEXTO": "{nome} keeps using the version it already had, so it still knows everything it knew. If the content changed, tell what changed in the conversation.",
+              "TEXTO_SEM_CONVERSA": "{nome} keeps using the version it already had, so it still knows everything it knew. If the content changed, send a file with the new content."
+            },
+            "REVISAO_INCOMPLETA": {
+              "TITULO": "I read it, but did not finish checking",
+              "TEXTO": "Something went wrong on my side while checking, and {nome} is not using this one yet. Tell me in the conversation what is in it.",
+              "TEXTO_SEM_CONVERSA": "Something went wrong on my side while checking, and {nome} does not use this one yet. Tap Read again.",
+              "AGENDADO": "I will check again on my own at {hora}. Until then, {nome} does not use this one yet. You do not need to do anything. If you are in a hurry, tell me in the conversation what is in it.",
+              "AGENDADO_SEM_CONVERSA": "I will check again on my own at {hora}. Until then, {nome} does not use this one yet. You do not need to do anything.",
+              "TEXTO_SEM_CONVERSA_SEM_RELER": "Something went wrong on my side while checking, and {nome} does not use this one yet. Send the same material again."
+            },
+            "POUCO_PARA_USAR": {
+              "TITULO": "I read it, but almost nothing is usable",
+              "TEXTO": "The text came out short or jumbled, and {nome} will not use this one. Send the original file, preferably Word or PDF.",
+              "TEXTO_SITE": "I read the site, but it had little or jumbled text, and {nome} will not use this one. Send a file with the same content, or copy the text of the site and paste it in the conversation.",
+              "TEXTO_SITE_SEM_CONVERSA": "I read the site, but it had little or jumbled text, and {nome} will not use this one. Send a file with the same content."
+            },
+            "COBRE_POUCO": {
+              "TITULO": "I read it, but it says little of what customers ask",
+              "TEXTO": "It is readable, but covers little, and {nome} will not use this one. Send a more complete material or tell in the conversation what is missing.",
+              "TEXTO_SEM_CONVERSA": "It is readable, but covers little, and {nome} will not use this one. Send a more complete material."
+            },
+            "OCR": {
+              "TITULO": "The letters came out jumbled",
+              "TEXTO": "The reading came out with many errors, like a blurry scanned page, and {nome} will not use this one. Send the original file, preferably Word or PDF."
+            },
+            "FOTO_ILEGIVEL": {
+              "TITULO": "I could not make out the letters in the photo",
+              "TEXTO": "The photo came out dark, blurry or crooked, and {nome} will not use this one. Take another one with good light, up close and straight."
+            },
+            "FOTO_ESTRAGADA": {
+              "TITULO": "I could not open this photo",
+              "TEXTO": "The file did not open, and {nome} will not use this one. Take a new photo with the phone camera and send it."
+            },
+            "TENTANDO": "It did not work this time. Trying again…",
+            "AVISO": "It says little about {itens}. If {nome} needs to know, tell me in the conversation.",
+            "AVISO_SEM_CONVERSA": "It says little about {itens}. If {nome} needs to know, send a file about it.",
+            "O_AGENTE": "the agent",
+            "ACAO": {
+              "CONTAR": "Tell me in the conversation",
+              "ARQUIVO": "Send a file",
+              "ENDERECO": "Fix the address",
+              "LER": "Read again",
+              "FOTO": "Send another photo"
+            },
+            "FALTOU": {
+              "PRECOS": "prices",
+              "PAGAMENTO": "payment methods",
+              "PRAZOS": "deadlines",
+              "REGRAS": "rules",
+              "PRODUTOS": "products",
+              "HORARIOS": "opening hours",
+              "CONTATO": "contact"
+            }
+          }
         },
         "ONDE": {
           "TITULO": "Where and when {nome} answers",
@@ -2025,8 +2144,9 @@
           "FECHOU": "Done. {nome} already knows the main things. See how {nome} answers.",
           "ERRO": "I could not answer right now.",
           "ERRO_GARANTIA": "What you told me is saved.",
-          "SEM_CREDITO": "Your account's OpenAI key is out of credit.",
+          "SEM_CREDITO": "The OpenAI credit ran out.",
           "SEM_CREDITO_GARANTIA": "Add credit on OpenAI and tap Try again. What you told me is saved.",
+          "SEM_CREDITO_GARANTIA_AVISAR": "Tell the administrator to add credit and then tap Try again. What you told is saved.",
           "SEM_CREDITO_LINK": "Add credit on OpenAI",
           "ANEXO_FRASE": "Do you have a menu, a price list or your website? {acao} It is optional.",
           "ANEXO_ACAO": "Send it here.",
@@ -2053,6 +2173,7 @@
           "PRONTO": "Ready",
           "FILA": "I will read it as soon as we start",
           "ATENCAO": "I could not read this file",
+          "ATENCAO_SITE": "I could not read this site",
           "ATENCAO_TEXTO": "Send another file or tell me in the conversation.",
           "GRANDE": "This file is over 25 MB. Try a smaller one.",
           "MANDAR_OUTRO": "Send another",
@@ -4267,7 +4388,8 @@
         "ACESSO_INCOMPLETO": "Fill in the insurer's login and password.",
         "COMISSAO_FORA_DA_FAIXA": "Choose one of the commissions in the list.",
         "ACESSO_PENDENTE": "Register and check the access first. Then you can change the commission.",
-        "GENERICO": "That didn't work right now. What you filled in is still here. Press the button again. If it still fails, contact Autonom.ia support."
+        "GENERICO": "That didn't work right now. What you filled in is still here. Press the button again. If it still fails, contact Autonom.ia support.",
+        "PERGUNTAS": "The question list changed. The new list is already on screen: tap the question again."
       },
       "ACESSO": {
         "TITULO": "Access to the Universal portal",
@@ -4509,6 +4631,20 @@
         "OBJETIVO": "Objective",
         "OBJETIVO_TEXTO": "Quotes first. Explains if asked.",
         "ERRO": "Choose one of the two ways of serving: consultative or objective."
+      },
+      "PERGUNTAS": {
+        "TITULO": "What {nome} asks",
+        "NOTA_MUDA": "Before quoting, {nome} asks the customer what the quote needs, one question at a time. What you change here applies from the customer's next message.",
+        "NOTA_VE": "Before quoting, {nome} asks the customer what the quote needs, one question at a time.",
+        "QUANTAS": "{n} question before quoting | {n} questions before quoting",
+        "ALTERAR": "Change",
+        "VER": "View",
+        "ALTERAR_ARIA": "Change what {nome} asks",
+        "VER_ARIA": "View what {nome} asks",
+        "GAVETA_MUDA": "Choose what else {nome} asks before quoting. On: {nome} asks the customer and the answer goes into the quote, which comes out more accurate. Off: {nome} does not ask.",
+        "GAVETA_VE": "{nome} asks the questions that are on, one at a time, before quoting. To change this list, talk to whoever manages the agents in your account.",
+        "ERRO_ABERTA": "Could not save. The question went back to how it was. Tap it again. If it still fails, contact Autonom.ia support.",
+        "ERRO_FECHADA": "Could not save the change to {nome}'s questions. Nothing changed. Tap Change and try again. If it still fails, contact Autonom.ia support."
       }
     }
   }

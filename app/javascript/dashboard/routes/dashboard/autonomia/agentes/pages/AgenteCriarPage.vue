@@ -579,7 +579,18 @@ const propsDaBase = computed(() => ({
   podeGerenciar: podeGerenciar.value,
   erroAoLer: conversa.erroDaBase.value,
   falhaAoTirar: conversa.falhaAoTirar.value,
+  fonteDoMaterial: conversa.fonteDoMaterial,
 }));
+// #3532 — o nome nos textos do material: "o agente" enquanto o rascunho não tem nome.
+const nomeNosMateriais = computed(() =>
+  semNome.value ? t('AGENTS.JORNADA.PAGINA.SABE.MOTIVO.O_AGENTE') : nome.value
+);
+// "Contar na conversa" na caixa da base: fecha a gaveta (no celular) e põe o cursor no campo da conversa.
+const contarNaConversa = async () => {
+  baseAberta.value = false;
+  await nextTick();
+  etapaConte.value?.focar();
+};
 const tituloDaBase = computed(() =>
   semNome.value
     ? t('AGENTS.JORNADA.CRIAR.BASE.TITULO_SEM_NOME')
@@ -1105,6 +1116,8 @@ onMounted(() => {
           v-model:rascunho="rascunhoDaConversa"
           :falas="conversa.falas.value"
           :estado-do-material="conversa.estadoDoMaterial"
+          :fonte-do-material="conversa.fonteDoMaterial"
+          :nome-do-agente="nomeNosMateriais"
           :pensando="conversa.pensando.value"
           :demorando="conversa.demorando.value"
           :falhou="conversa.falhou.value"
@@ -1122,6 +1135,7 @@ onMounted(() => {
           @enviar="enviarNaConversa"
           @tentar-de-novo="conversa.tentarDeNovo"
           @tirar="conversa.tirar"
+          @trocar="conversa.anexarArquivo"
         >
           <template v-if="celular" #barra>
             <AgenteBotao
@@ -1281,6 +1295,7 @@ onMounted(() => {
             @site="conversa.anexarSite"
             @tirar="conversa.tirar"
             @reler="conversa.carregarBase"
+            @contar="contarNaConversa"
           />
         </aside>
       </div>
@@ -1350,6 +1365,7 @@ onMounted(() => {
         @site="conversa.anexarSite"
         @tirar="conversa.tirar"
         @reler="conversa.carregarBase"
+        @contar="contarNaConversa"
       />
     </AgenteGaveta>
 
