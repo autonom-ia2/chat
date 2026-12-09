@@ -22,6 +22,7 @@ import {
 } from '../../utils/estadoDoMaterial';
 import { TETO_DA_RELEITURA_MS } from 'dashboard/store/modules/autonomiaSources';
 import { descritorDe } from '../../constants/contratados';
+import { esperaAteANovaLeitura } from '../../utils/motivoDaFonte';
 
 // #1181 PR3 (protótipo T09) — "O que {nome} sabe": o resumo, os arquivos e sites (lendo, pronto ou
 // não consegui ler) e, para quem gerencia, mandar arquivo (até 25 MB) ou site, ler de novo, tirar e
@@ -46,6 +47,9 @@ const props = defineProps({
   // #3211 — a base do agente contratado é a oficial da seguradora, mantida pela Autonom.ia: quem gerencia lê a lista,
   // sem mandar, tirar, ler de novo nem conferir perguntas (a API recusa desde a Tarefa 9).
   somenteLeitura: { type: Boolean, default: false },
+  // #3532 — o agente aceita mudar conversando: "Contar na conversa" abre "Mudar {nome}" (o mesmo `corrigir`). Sem isso,
+  // o caminho de cada material é o arquivo.
+  podeContar: { type: Boolean, default: false },
 });
 
 const emit = defineEmits(['fechar', 'perguntaResolvida', 'reler', 'corrigir']);
@@ -63,6 +67,9 @@ const falhaSalvar = ref(null);
 const salvando = ref(false);
 const seletor = ref(null);
 const substituir = ref(null);
+// #3532 — "Corrigir o endereço": o site que não existe volta ao campo, e o corrigido entra no lugar dele.
+const siteASubstituir = ref(null);
+const campoSite = ref(null);
 const tirando = ref(null);
 const dialogoTirar = ref(null);
 const botaoArquivo = ref(null);
@@ -112,6 +119,8 @@ const salvar = async acao => {
   try {
     await acao();
     adicionando.value = false;
+    // Fechou: nenhuma troca de site fica armada para a próxima vez que o campo abrir.
+    siteASubstituir.value = null;
   } catch (erro) {
     // #1426 — recusa do servidor (422): a mensagem dele vai para a tela, sem "Tentar de novo" (repetir não adianta).
     if (erro?.status === 422) erroArquivo.value = erro.message;
@@ -143,9 +152,45 @@ const remover = fonte =>
 
 const alternarAdicionar = async () => {
   adicionando.value = !adicionando.value;
+  siteASubstituir.value = null;
   if (!adicionando.value) return;
   await nextTick();
   botaoArquivo.value?.$el?.focus();
+};
+
+// Ao substituir, o antigo só sai depois de o novo subir; se o novo entrou e o antigo não saiu, "Tentar de novo" só tira
+// o antigo (criar de novo duplicaria o material e contaria duas vezes no limite). #3532 — com a base cheia, o servidor
+// recusaria o novo (422) antes de o antigo sair: aí o antigo que não está em uso (não deu para ler ou não foi aprovado)
+// sai primeiro. O que ainda está em uso (releitura que falhou num material aceito) só sai depois de o novo subir.
+const trocarNaGaveta = (trocando, descritor, depois = () => {}) => {
+  const cheia = lista.value.length >= MAX_FONTES;
+  // O que está em uso não sai antes de o novo subir, e com a base cheia o novo não sobe: o caminho é tirar outro.
+  if (trocando?.review?.status === 'accepted' && cheia) {
+    erroArquivo.value = t('AGENTS.JORNADA.PAGINA.SABE.LIMITE_TROCA', {
+      n: MAX_FONTES,
+      nome: props.nome,
+      item: nomeDaFonte(trocando),
+    });
+    return;
+  }
+  const tirarAntes = Boolean(trocando) && cheia;
+  let criado = false;
+  let tirado = !trocando;
+  salvar(async () => {
+    if (tirarAntes && !tirado) {
+      await remover(trocando);
+      tirado = true;
+    }
+    if (!criado) {
+      await criar(descritor);
+      criado = true;
+    }
+    if (!tirado) {
+      await remover(trocando);
+      tirado = true;
+    }
+    depois();
+  });
 };
 
 const escolherArquivo = (fonteASubstituir = null) => {
@@ -173,16 +218,7 @@ const aoEscolherArquivo = evento => {
     });
     return;
   }
-  // Ao substituir, se o novo entrou e o antigo não saiu, "Tentar de novo" só tira o antigo (criar de
-  // novo duplicaria o arquivo e contaria duas vezes no limite).
-  let criado = false;
-  salvar(async () => {
-    if (!criado) {
-      await criar({ file: arquivo });
-      criado = true;
-    }
-    if (trocando) await remover(trocando);
-  });
+  trocarNaGaveta(trocando, { file: arquivo });
 };
 
 const mandarSite = () => {
@@ -193,16 +229,25 @@ const mandarSite = () => {
   }
   erroSite.value = '';
   erroArquivo.value = '';
-  if (lista.value.length >= MAX_FONTES) {
+  const trocando = siteASubstituir.value;
+  if (!trocando && lista.value.length >= MAX_FONTES) {
     erroArquivo.value = t('AGENTS.JORNADA.PAGINA.SABE.LIMITE', {
       n: MAX_FONTES,
     });
     return;
   }
-  salvar(async () => {
-    await criar({ url });
+  trocarNaGaveta(trocando, { url }, () => {
     site.value = '';
   });
+};
+
+const corrigirEndereco = async fonte => {
+  siteASubstituir.value = fonte;
+  site.value = fonte.reference;
+  erroSite.value = '';
+  adicionando.value = true;
+  await nextTick();
+  campoSite.value?.focus();
 };
 
 // #1369 — "Ler de novo": a API aceita o pedido (202) e devolve o site como estava ("Pronto" ou
@@ -262,6 +307,21 @@ const acompanharLeitura = () => {
 
 watch(lista, acompanharLeitura);
 onBeforeUnmount(() => clearTimeout(relogioReleitura));
+
+// #3532 — na hora da nova leitura sozinha, a página relê a lista: sem isso a linha ficaria em "vou tentar de novo às
+// 15:40" depois de o material já ter sido lido (a store não relê sozinha um material que falhou).
+let relogioDaNovaLeitura = null;
+watch(
+  lista,
+  fontes => {
+    clearTimeout(relogioDaNovaLeitura);
+    const espera = esperaAteANovaLeitura(fontes);
+    relogioDaNovaLeitura =
+      espera === null ? null : setTimeout(() => emit('reler'), espera);
+  },
+  { immediate: true }
+);
+onBeforeUnmount(() => clearTimeout(relogioDaNovaLeitura));
 
 const lerDeNovo = fonte =>
   salvar(async () => {
@@ -407,6 +467,7 @@ const tudoCerto = computed(
         <div class="flex gap-2">
           <input
             :id="`${base}-site`"
+            ref="campoSite"
             v-model="site"
             data-site
             inputmode="url"
@@ -476,9 +537,14 @@ const tudoCerto = computed(
         :estado="estadoDe(fonte)"
         :reler-parado="escreve && paradoAlemDoTeto(fonte)"
         :pode-gerenciar="escreve"
+        :pode-contar="podeContar"
+        pode-corrigir-endereco
         @ler-de-novo="lerDeNovo"
         @tirar="pedirTirar"
         @mandar-outro="escolherArquivo"
+        @contar="emit('corrigir')"
+        @corrigir-endereco="corrigirEndereco"
+        @mandar-novo="escolherArquivo()"
       />
     </ul>
     <div

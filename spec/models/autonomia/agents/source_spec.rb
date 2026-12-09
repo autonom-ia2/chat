@@ -30,7 +30,8 @@ RSpec.describe Autonomia::Agents::Source do
       allow(Autonomia::Agents::Knowledge::Ingestor).to receive(:new).and_return(ingestor)
       allow(ingestor).to receive(:perform)
         .and_raise(Autonomia::Agents::EmbeddingService::EmbeddingError, 'embedding_down')
-      Autonomia::Agents::Knowledge::ProcessJob.perform_now(source.id, token)
+      # #3532 — a falha passageira é tentada de novo; aqui, a última tentativa (a que marca a falha).
+      Autonomia::Agents::Knowledge::ProcessJob.perform_now(source.id, token, 3)
     end
 
     it 'restores the previous accepted review when embedding fails during resync' do

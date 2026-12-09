@@ -45,6 +45,8 @@ export const resumoDaLigacao = atributos => {
     deSaida: resumo.direcao === 'saida',
     // Quem ligou: depois de passada a um colega, `agente` é quem ficou com a ligação.
     feitaPor: resumo.feitaPor || resumo.agente || '',
+    // A feita atendida só ganha `ended` no fim (LinhaDeSaida#terminou!): sem ele, ainda estão falando (#3571).
+    encerrada: resumo.ended === true,
     motivo: MOTIVOS_DE_SAIDA.includes(resumo.motivo) ? resumo.motivo : '',
   };
 };

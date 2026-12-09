@@ -1,10 +1,12 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { nextTick } from 'vue';
 import { mount, flushPromises } from '@vue/test-utils';
 import InsuranceAgentTab from './InsuranceAgentTab.vue';
 
 const api = vi.hoisted(() => ({
   getQuoteAgent: vi.fn(),
   createQuoteAgent: vi.fn(),
+  updateQuoteAgent: vi.fn(),
 }));
 // Permissões por chave: `insurance_manage` (criar) e `autonomia_manage` (abrir o agente e escolher o canal).
 const permissoes = vi.hoisted(() => ({
@@ -17,6 +19,13 @@ vi.mock('dashboard/composables/useCanManage', async () => {
 });
 
 vi.mock('dashboard/api/autonomiaInsurance', () => ({ default: api }));
+const useAlert = vi.hoisted(() => vi.fn());
+vi.mock('dashboard/composables', () => ({ useAlert }));
+// A gaveta (TeleportWithDirection) lê a direção do texto na loja.
+vi.mock('dashboard/composables/store', async () => {
+  const { computed } = await import('vue');
+  return { useMapGetter: () => computed(() => false) };
+});
 vi.mock('shared/composables/useBranding', async () => {
   const { ref } = await import('vue');
   return { useBranding: () => ({ installationName: ref('Hub2You') }) };
@@ -29,8 +38,9 @@ vi.mock('vue-router', () => ({ useRouter: () => ({ push }) }));
 // construtor conversacional, e quem clicasse saía de lá com um agente `custom` sem ferramenta de
 // cotação — igual a qualquer outro, e sem saber cotar.
 //
-// Estes exemplos travam que ela CRIA, que não deixa criar dois, e que a mensagem de erro é a do
-// produto e não a do backend.
+// Estes exemplos travam que ela CRIA, que não deixa criar dois, e que a recusa do servidor volta ao campo que ele
+// apontou. #3518: a criação é a gaveta com o formulário da corretora (DadosDaCorretoraForm), e depois de criada a aba
+// mostra "Corretora e equipe" com "Alterar".
 const criado = {
   id: 1,
   name: 'Mia',
@@ -45,6 +55,7 @@ const criado = {
 // `copy.spec.js` da aba Conexões, que monta o i18n completo.
 const montar = async () => {
   const wrapper = mount(InsuranceAgentTab, {
+    attachTo: document.body,
     global: {
       stubs: {
         NextButton: {
@@ -62,15 +73,37 @@ const montar = async () => {
 const botao = (wrapper, chave) =>
   wrapper.findAll('button').find(b => b.text().includes(chave));
 
-const preencher = async wrapper => {
-  await botao(wrapper, 'ACTIONS.CONFIGURE').trigger('click');
-  const campos = wrapper.findAll('input');
-  await campos[0].setValue('Mia');
-  await campos[1].setValue('Corretora Exemplo');
-  return campos;
+// A gaveta vai para o body (TeleportWithDirection).
+const no = seletor => document.querySelector(seletor);
+const digitar = async (nome, valor) => {
+  const elemento = no(`[data-campo="${nome}"]`);
+  elemento.value = valor;
+  elemento.dispatchEvent(new Event('input'));
+  await nextTick();
 };
 
+const abrirCriar = async wrapper => {
+  await wrapper.get('[data-criar-lia]').trigger('click');
+  await flushPromises();
+};
+
+const preencher = async wrapper => {
+  await abrirCriar(wrapper);
+  await digitar('nome_agente', 'Mia');
+  await digitar('nome_corretora', 'Corretora Exemplo');
+};
+
+const enviar = async () => {
+  no('[data-criar-enviar]').click();
+  await flushPromises();
+};
+
+const recusa = dados =>
+  Object.assign(new Error('422'), { response: { status: 422, data: dados } });
+
 describe('InsuranceAgentTab', () => {
+  let wrapper;
+
   beforeEach(() => {
     Object.values(api).forEach(fn => fn.mockReset());
     push.mockReset();
@@ -79,76 +112,128 @@ describe('InsuranceAgentTab', () => {
     api.getQuoteAgent.mockResolvedValue({ data: { payload: null } });
   });
 
+  afterEach(() => {
+    wrapper?.unmount();
+    document.body.innerHTML = '';
+  });
+
   it('nao mostra o formulario antes de alguem pedir', async () => {
-    const wrapper = await montar();
+    wrapper = await montar();
 
-    expect(wrapper.findAll('input')).toHaveLength(0);
-    expect(botao(wrapper, 'ACTIONS.CONFIGURE')).toBeTruthy();
+    expect(no('[data-campo="nome_agente"]')).toBeNull();
+    expect(wrapper.find('[data-criar-lia]').exists()).toBe(true);
   });
 
-  it('abre as quatro perguntas ao configurar', async () => {
-    const wrapper = await montar();
-    await botao(wrapper, 'ACTIONS.CONFIGURE').trigger('click');
+  // #3518: o mesmo formulário do agente contratado, sem o "Passo 1 de 3" dele.
+  it('abre o formulario da corretora na gaveta ao pedir para criar', async () => {
+    wrapper = await montar();
+    await abrirCriar(wrapper);
 
-    // Três campos de texto mais os dois botões de comportamento: quatro respostas.
-    expect(wrapper.findAll('input')).toHaveLength(3);
-    expect(wrapper.findAll('button[aria-pressed]')).toHaveLength(2);
+    ['nome_agente', 'nome_corretora', 'sobre_corretora'].forEach(campo =>
+      expect(no(`[data-campo="${campo}"]`)).not.toBeNull()
+    );
+    expect(no('[data-jeito-de-atender]')).not.toBeNull();
+    expect(no('[data-passo]').textContent).toContain('CREATE.PASSO');
   });
 
-  // O backend recusa nome vazio. Deixar o clique disponível para receber um erro previsível é
-  // atrito sem causa.
-  it('so habilita criar com os dois nomes preenchidos', async () => {
-    const wrapper = await montar();
-    await botao(wrapper, 'ACTIONS.CONFIGURE').trigger('click');
-    const criar = () => botao(wrapper, 'ACTIONS.SUBMIT');
+  // O servidor recusa nome vazio; o formulário pega antes e não chama a API.
+  it('nao cria sem o nome da corretora', async () => {
+    wrapper = await montar();
+    await abrirCriar(wrapper);
+    await enviar();
 
-    expect(criar().attributes('disabled')).toBeDefined();
-    await wrapper.findAll('input')[0].setValue('Mia');
-    expect(criar().attributes('disabled')).toBeDefined();
-    await wrapper.findAll('input')[1].setValue('Corretora Exemplo');
-    expect(criar().attributes('disabled')).toBeUndefined();
+    expect(api.createQuoteAgent).not.toHaveBeenCalled();
+    // O nome do agente vem sugerido; o da corretora, não.
+    expect(no('[data-campo="nome_agente"]').value).not.toBe('');
+    expect(
+      no('[data-campo="nome_corretora"]').getAttribute('aria-invalid')
+    ).toBe('true');
   });
 
-  it('manda o que a corretora respondeu, e nada mais', async () => {
+  it('manda o que a corretora respondeu, com o jeito e os dias da equipe', async () => {
     api.createQuoteAgent.mockResolvedValue({ data: { payload: criado } });
-    const wrapper = await montar();
-    const campos = await preencher(wrapper);
-    await campos[2].setValue('todo dia, das 08h às 20h');
-    await wrapper.findAll('button[aria-pressed]')[1].trigger('click');
-    await botao(wrapper, 'ACTIONS.SUBMIT').trigger('click');
-    await flushPromises();
-
-    expect(api.createQuoteAgent).toHaveBeenCalledWith({
-      name: 'Mia',
-      brokerName: 'Corretora Exemplo',
-      businessHours: 'todo dia, das 08h às 20h',
-      behavior: 'objetivo',
-    });
-  });
-
-  it('fecha o formulario e mostra o agente com os ramos que ele cota', async () => {
-    api.createQuoteAgent.mockResolvedValue({ data: { payload: criado } });
-    const wrapper = await montar();
+    wrapper = await montar();
     await preencher(wrapper);
-    await botao(wrapper, 'ACTIONS.SUBMIT').trigger('click');
-    await flushPromises();
+    await enviar();
 
-    expect(wrapper.findAll('input')).toHaveLength(0);
-    // O nome do agente é interpolado direto no template e aparece; o dos ramos entra por
-    // `t(..., { ramos })`, e o i18n do vitest não interpola — por isso o teste procura a chave.
-    expect(wrapper.text()).toContain('Mia');
-    expect(wrapper.text()).toContain('EXISTING.BRANCHES');
+    const [campos] = api.createQuoteAgent.mock.calls[0];
+    expect(campos).toMatchObject({
+      nomeAgente: 'Mia',
+      nomeCorretora: 'Corretora Exemplo',
+      sobreCorretora: '',
+      comportamento: 'consultivo',
+    });
+    expect(campos.horarioEquipe).toHaveLength(7);
+  });
+
+  // O objetivo é a Lia atendendo: criada sem canal, quem pode escolher vai direto para a escolha.
+  it('criada, leva quem pode a escolher onde ela atende', async () => {
+    api.createQuoteAgent.mockResolvedValue({
+      data: { payload: { ...criado, tem_onde_trabalhar: false } },
+    });
+    wrapper = await montar();
+    await preencher(wrapper);
+    await enviar();
+
+    expect(push).toHaveBeenCalledWith({
+      name: 'autonomia_agent_panel',
+      params: { agentId: 1, tab: 'channels' },
+    });
+    expect(no('[data-campo="nome_agente"]')).toBeNull();
+  });
+
+  it('criada por quem nao escolhe canal, mostra o agente e a quem pedir', async () => {
+    permissoes.autonomia_manage = false;
+    api.createQuoteAgent.mockResolvedValue({
+      data: { payload: { ...criado, tem_onde_trabalhar: false } },
+    });
+    wrapper = await montar();
+    await preencher(wrapper);
+    await enviar();
+
+    expect(push).not.toHaveBeenCalled();
+    expect(wrapper.find('[data-agente-existe]').exists()).toBe(true);
+    expect(wrapper.find('[data-pedir-canal]').exists()).toBe(true);
+  });
+
+  it('diz que criou e o passo seguinte', async () => {
+    api.createQuoteAgent.mockResolvedValue({ data: { payload: criado } });
+    wrapper = await montar();
+    await preencher(wrapper);
+    await enviar();
+
+    expect(useAlert).toHaveBeenCalledWith('INSURANCE.AGENT.CREATE.FEITO');
+  });
+
+  // Sem a leitura, a aba não sabe se a Lia existe: não oferece "Criar" por engano, e oferece tentar de novo.
+  it('quando a leitura falha, nao oferece criar e tenta de novo', async () => {
+    api.getQuoteAgent.mockRejectedValueOnce(new Error('rede'));
+    wrapper = await montar();
+
+    expect(wrapper.find('[data-criar-lia]').exists()).toBe(false);
+    expect(wrapper.find('[data-leitura-falhou]').exists()).toBe(true);
+    await botao(wrapper, 'ACTIONS.RETRY').trigger('click');
+    await flushPromises();
+    expect(wrapper.find('[data-criar-lia]').exists()).toBe(true);
   });
 
   // Um por conta. Oferecer "criar" a quem já tem produziria o 409 na cara do usuário.
   it('nao oferece criar quando ja existe', async () => {
     api.getQuoteAgent.mockResolvedValue({ data: { payload: criado } });
-    const wrapper = await montar();
+    wrapper = await montar();
 
-    expect(botao(wrapper, 'ACTIONS.CONFIGURE')).toBeFalsy();
+    expect(wrapper.find('[data-criar-lia]').exists()).toBe(false);
     expect(botao(wrapper, 'ACTIONS.OPEN_AGENT')).toBeTruthy();
-    expect(wrapper.text()).toContain('Mia');
+    expect(wrapper.find('[data-agente-existe]').exists()).toBe(true);
     expect(wrapper.find('[data-sem-canal]').exists()).toBe(false);
+  });
+
+  it('sem permissao da Cotacao e sem agente, diz a quem pedir', async () => {
+    permissoes.insurance_manage = false;
+    wrapper = await montar();
+
+    expect(wrapper.find('[data-criar-lia]').exists()).toBe(false);
+    expect(wrapper.find('[data-sem-permissao]').exists()).toBe(true);
   });
 
   // #1525 — "Abrir o agente" levava à lista, e o cartão da lista voltava para cá. Com canal, leva à
@@ -159,7 +244,7 @@ describe('InsuranceAgentTab', () => {
         payload: { ...criado, status: 'active', tem_onde_trabalhar: true },
       },
     });
-    const wrapper = await montar();
+    wrapper = await montar();
 
     await botao(wrapper, 'ACTIONS.OPEN_AGENT').trigger('click');
 
@@ -181,7 +266,7 @@ describe('InsuranceAgentTab', () => {
         },
       },
     });
-    const wrapper = await montar();
+    wrapper = await montar();
 
     expect(wrapper.find('[data-sem-canal]').text()).toContain(
       'EXISTING.NO_CHANNEL'
@@ -213,7 +298,7 @@ describe('InsuranceAgentTab', () => {
         },
       },
     });
-    const wrapper = await montar();
+    wrapper = await montar();
 
     const rotulos = wrapper.findAll('button').map(b => b.text());
     expect(rotulos).not.toContain('INSURANCE.AGENT.ACTIONS.CHOOSE_CHANNEL');
@@ -221,6 +306,8 @@ describe('InsuranceAgentTab', () => {
     expect(wrapper.find('[data-pedir-canal]').text()).toContain(
       'EXISTING.ASK_ADMIN'
     );
+    // Um texto só: sem a escolha de canal, a aba não manda escolher o canal.
+    expect(wrapper.find('[data-sem-canal]').exists()).toBe(false);
     expect(push).not.toHaveBeenCalled();
   });
 
@@ -231,7 +318,7 @@ describe('InsuranceAgentTab', () => {
         payload: { ...criado, status: 'active', tem_onde_trabalhar: true },
       },
     });
-    const wrapper = await montar();
+    wrapper = await montar();
 
     const rotulos = wrapper.findAll('button').map(b => b.text());
     expect(rotulos).not.toContain('INSURANCE.AGENT.ACTIONS.OPEN_AGENT');
@@ -240,73 +327,137 @@ describe('InsuranceAgentTab', () => {
 
   // 409 não é falha: alguém clicou duas vezes, ou já havia um. Mostrar erro sobre algo que a própria
   // tela pediu seria culpar o usuário pelo que o sistema já sabia.
-  it('trata "ja existe" mostrando o que existe, sem erro', async () => {
+  it('trata "ja existe" mostrando o que existe e avisando, sem levar a outro agente', async () => {
     api.createQuoteAgent.mockRejectedValue({
       response: {
         status: 409,
         data: { payload: { ...criado, name: 'Clara' } },
       },
     });
-    const wrapper = await montar();
+    wrapper = await montar();
     await preencher(wrapper);
-    await botao(wrapper, 'ACTIONS.SUBMIT').trigger('click');
-    await flushPromises();
+    await enviar();
 
-    expect(wrapper.text()).toContain('Clara');
-    expect(wrapper.findAll('input')).toHaveLength(0);
+    expect(wrapper.find('[data-agente-existe]').exists()).toBe(true);
+    expect(wrapper.find('[data-ja-existia]').exists()).toBe(true);
+    expect(push).not.toHaveBeenCalled();
+    expect(no('[data-campo="nome_agente"]')).toBeNull();
   });
 
-  it('mostra a mensagem do produto quando o backend recusa o nome', async () => {
-    api.createQuoteAgent.mockRejectedValue({
-      response: {
-        status: 422,
-        data: { error: 'nome_invalido', detail: 'nome do agente vazio' },
-      },
-    });
-    const wrapper = await montar();
+  // A recusa volta ao campo que o servidor apontou, com o texto do produto e nunca o `detail` do servidor.
+  it('marca o campo que o servidor recusou, sem mostrar o detalhe', async () => {
+    api.createQuoteAgent.mockRejectedValue(
+      recusa({
+        error: 'nome_invalido',
+        code: 'marcador',
+        campo: 'nome_corretora',
+        detail: 'nome da corretora contém um marcador reservado',
+      })
+    );
+    wrapper = await montar();
     await preencher(wrapper);
-    await botao(wrapper, 'ACTIONS.SUBMIT').trigger('click');
-    await flushPromises();
+    await enviar();
 
-    // O `detail` do backend serve no log; a tela fala a língua do produto.
-    expect(wrapper.text()).toContain('ERRORS.NOME_INVALIDO');
-    expect(wrapper.text()).not.toContain('nome do agente vazio');
+    expect(
+      no('[data-campo="nome_corretora"]').getAttribute('aria-invalid')
+    ).toBe('true');
+    expect(document.body.textContent).not.toContain('marcador reservado');
+    // O formulário fica aberto, com o que a pessoa escreveu.
+    expect(no('[data-campo="nome_agente"]').value).toBe('Mia');
   });
 
-  // #380 (rodada 6): o horário com um marcador reservado dentro (`$nomeAgente`) é recusado pelo backend
-  // com `horario_invalido`. Sem a linha própria ele cairia em GENERIC — «tente de novo em instantes»
-  // para um erro que tentar de novo não resolve.
-  it('mostra a mensagem do produto quando o backend recusa o horario', async () => {
-    api.createQuoteAgent.mockRejectedValue({
-      response: {
-        status: 422,
-        data: {
-          error: 'horario_invalido',
-          detail: 'horário contém um marcador reservado',
-        },
-      },
-    });
-    const wrapper = await montar();
-    await preencher(wrapper);
-    await botao(wrapper, 'ACTIONS.SUBMIT').trigger('click');
-    await flushPromises();
-
-    expect(wrapper.text()).toContain('ERRORS.HORARIO_INVALIDO');
-    expect(wrapper.text()).not.toContain('ERRORS.GENERIC');
-    expect(wrapper.text()).not.toContain('marcador reservado');
-  });
-
-  it('cai na mensagem geral quando o erro nao tem codigo conhecido', async () => {
+  it('sem resposta do servidor, a mensagem geral no topo e o formulario aberto', async () => {
     api.createQuoteAgent.mockRejectedValue({
       response: { status: 500, data: {} },
     });
-    const wrapper = await montar();
+    wrapper = await montar();
     await preencher(wrapper);
-    await botao(wrapper, 'ACTIONS.SUBMIT').trigger('click');
-    await flushPromises();
+    await enviar();
 
-    expect(wrapper.text()).toContain('ERRORS.GENERIC');
-    // O formulário fica aberto: o usuário precisa poder tentar de novo sem redigitar.
-    expect(wrapper.findAll('input')).toHaveLength(3);
+    expect(no('[data-erro-do-formulario]')).not.toBeNull();
+    expect(no('[data-campo="nome_corretora"]').value).toBe('Corretora Exemplo');
+  });
+
+  // #3518 — depois de criada: "Corretora e equipe" com "Alterar" em cada linha, e a gaveta grava pelo PATCH.
+  describe('com a Lia criada', () => {
+    const comEscolhas = {
+      ...criado,
+      tem_onde_trabalhar: true,
+      cotacao: {
+        nome_corretora: 'Corretora Exemplo',
+        sobre_corretora: '',
+        comportamento: 'objetivo',
+        horario: 'de segunda a sexta, das 09h às 18h',
+      },
+    };
+
+    beforeEach(() => {
+      api.getQuoteAgent.mockResolvedValue({ data: { payload: comEscolhas } });
+    });
+
+    it('mostra a corretora, o jeito e o horario em texto da Lia antiga', async () => {
+      wrapper = await montar();
+
+      const bloco = wrapper.get('[data-corretora-e-equipe]');
+      expect(bloco.text()).toContain('Corretora Exemplo');
+      expect(bloco.find('[data-horario-em-texto]').text()).toBe(
+        'de segunda a sexta, das 09h às 18h'
+      );
+      expect(bloco.find('[data-sem-sobre]').exists()).toBe(true);
+      expect(bloco.find('[data-alterar-corretora]').exists()).toBe(true);
+    });
+
+    it('quem so ve a Cotacao le sem os botoes', async () => {
+      permissoes.insurance_manage = false;
+      wrapper = await montar();
+
+      const bloco = wrapper.get('[data-corretora-e-equipe]');
+      expect(bloco.find('[data-alterar-corretora]').exists()).toBe(false);
+      expect(bloco.find('[data-alterar-horario]').exists()).toBe(false);
+    });
+
+    it('altera o horario e mostra o que o servidor devolveu', async () => {
+      api.updateQuoteAgent.mockResolvedValue({
+        data: {
+          payload: {
+            ...comEscolhas,
+            cotacao: { ...comEscolhas.cotacao, horario: 'novo' },
+          },
+        },
+      });
+      wrapper = await montar();
+      await wrapper.get('[data-alterar-horario]').trigger('click');
+      await flushPromises();
+      // A Lia antiga tem o horário só em texto: a gaveta mostra o que está escrito antes dos dias.
+      expect(no('[data-horario-de-antes]').textContent).toContain(
+        'HORARIO_DE_ANTES'
+      );
+      no('[data-salvar-cotacao]').click();
+      await flushPromises();
+
+      // Só o horário vai: o servidor mantém o nome, a apresentação e o jeito como estão guardados.
+      const [campos] = api.updateQuoteAgent.mock.calls[0];
+      expect(Object.keys(campos)).toEqual(['horarioEquipe']);
+      expect(campos.horarioEquipe).toHaveLength(7);
+      expect(no('[data-salvar-cotacao]')).toBeNull();
+      expect(wrapper.get('[data-horario-em-texto]').text()).toBe('novo');
+    });
+
+    it('altera a corretora sem mandar o nome do agente', async () => {
+      api.updateQuoteAgent.mockResolvedValue({
+        data: { payload: comEscolhas },
+      });
+      wrapper = await montar();
+      await wrapper.get('[data-alterar-corretora]').trigger('click');
+      await flushPromises();
+      await digitar('sobre_corretora', 'Atendemos todo o Vale.');
+      no('[data-salvar-cotacao]').click();
+      await flushPromises();
+
+      expect(api.updateQuoteAgent).toHaveBeenCalledWith({
+        nomeCorretora: 'Corretora Exemplo',
+        sobreCorretora: 'Atendemos todo o Vale.',
+      });
+    });
   });
 });
