@@ -38,7 +38,12 @@ const montar = ({ call, usuario = ADMIN } = {}) =>
           },
         }),
       ],
-      stubs: { AudioDoWhatsapp: { template: '<div data-player />' } },
+      stubs: {
+        AudioDoWhatsapp: {
+          props: { semFoto: Boolean },
+          template: '<div data-player :data-sem-foto="semFoto" />',
+        },
+      },
     },
   });
 
@@ -67,6 +72,10 @@ describe('GravacaoDaLigacao', () => {
     expect(wrapper.get('[data-resumo]').text()).toContain('Mudar o plano.');
     expect(wrapper.get('[data-resumo]').text()).toContain(TEXTO.COMBINADO);
     expect(wrapper.find('[data-player]').exists()).toBe(true);
+    // #3571: no cartão, o player sem o círculo laranja: só o ▶ e o Baixar.
+    expect(wrapper.get('[data-player]').attributes('data-sem-foto')).toBe(
+      'true'
+    );
     expect(wrapper.get('[data-baixar-gravacao]').attributes('href')).toBe(
       'https://painel.example/ligacao.ogg'
     );

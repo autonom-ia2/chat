@@ -897,7 +897,7 @@ Rails.application.routes.draw do
               end
               # O Agente de Cotação da conta. `show` responde se já existe (a tela decide entre
               # criar e abrir); `create` o monta pronto, com o especialista e as instruções.
-              resource :quote_agent, only: [:show, :create], controller: :quote_agent
+              resource :quote_agent, only: [:show, :create, :update], controller: :quote_agent
               # A MEDIDA (entrega 7): quantas cotações e quantas SEGURADORAS foram acionadas no
               # período. Leitura, nunca freio — quem decide volume é a corretora que paga.
               resource :measurement, only: [:show], controller: :measurement
@@ -1216,8 +1216,9 @@ Rails.application.routes.draw do
                 get :ativa
                 get :chave
                 patch :chave, action: :mudar_chave
-                # #3509: ligar para o cliente.
+                # #3509: ligar para o cliente. #3564: cancelar antes de o servidor ligar.
                 get :destino
+                post :desistir
                 patch :limite, action: :mudar_limite
               end
             end

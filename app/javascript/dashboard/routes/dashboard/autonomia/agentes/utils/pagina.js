@@ -15,6 +15,8 @@ export const GAVETA = {
   FERRAMENTAS: 'ferramentas',
   // #3211 — os dados da corretora e o acesso à seguradora do agente contratado.
   CONTRATADO: 'contratado',
+  // #3518 — as escolhas da Lia (cotação): a corretora, o jeito de atender e o horário da equipe.
+  COTACAO: 'cotacao',
 };
 
 // O `:tab` da página antiga (links do Guia, da Central e de favoritos) abre a gaveta equivalente.
@@ -84,7 +86,12 @@ const DO_CONTRATADO_SO_LEITURA = [GAVETA.TESTAR, GAVETA.SABE];
 export const gavetasPermitidas = (
   agente,
   podeGerenciar,
-  { agendaNova = false, superAdmin = false, ferramentas: chave = false } = {}
+  {
+    agendaNova = false,
+    superAdmin = false,
+    ferramentas: chave = false,
+    cotacao: alteraCotacao = false,
+  } = {}
 ) => {
   if (agente?.so_comentarios) return podeGerenciar ? [GAVETA.FOTO] : [];
   if (ehContratado(agente)) {
@@ -95,6 +102,8 @@ export const gavetasPermitidas = (
     ];
   }
   // #3504: a Lia ganha as gavetas da página base (o que sabe e a agenda); a instrução e as versões continuam travadas.
+  // #3518: e a das escolhas da corretora (GAVETA.COTACAO), só para quem também gerencia a Cotação (`cotacao`: a chave
+  // `insurance_manage`, que o PATCH pede); sem ela, nem o `?gaveta=cotacao` abre uma gaveta que não salvaria.
   if (ehCotacao(agente)) {
     const daCotacao = podeGerenciar && superAdmin ? [GAVETA.FERRAMENTAS] : [];
     if (!podeGerenciar) return [GAVETA.SABE];
@@ -103,6 +112,7 @@ export const gavetasPermitidas = (
       GAVETA.ONDE,
       GAVETA.VOLTAR,
       GAVETA.FOTO,
+      ...(alteraCotacao ? [GAVETA.COTACAO] : []),
       ...(agendaNova && recebeAgenda(agente) ? [GAVETA.AGENDA] : []),
       ...daCotacao,
     ];

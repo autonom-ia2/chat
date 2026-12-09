@@ -9,8 +9,8 @@
 # horário para a instrução (`texto_para_a_instrucao`), que muda só quando a corretora muda o horário, e a situação de
 # agora para o contexto do turno (`contexto_do_turno`): na instrução, ela mudaria o texto (e o hash que a Ficha de
 # desempenho compara) a cada abertura e fechamento. Fuso: o da conta.
-# Hoje quem guarda é o contratado (`config['contratado']['horario_equipe']`); fica fora de `Contratados` para a Lia
-# reaproveitar (#3504).
+# Quem guarda: o contratado (`config['contratado']['horario_equipe']`) e, desde #3518, a Lia, nas escolhas da corretora
+# (`config['agente_de_cotacao']['horario_equipe']`).
 class Autonomia::Agents::HorarioDaEquipe
   CHAVE = 'horario_equipe'.freeze
   NOMES = %w[domingo segunda terça quarta quinta sexta sábado].freeze
@@ -30,9 +30,11 @@ class Autonomia::Agents::HorarioDaEquipe
     semana_com_dia_aberto(dias)
   end
 
-  # -> o horário guardado no agente, ou nil (ninguém escolheu ainda).
+  # -> o horário guardado no agente (o contratado ou a Lia), ou nil (ninguém escolheu ainda).
   def self.do_agente(agent)
-    de(::Autonomia::Agents::Contratados.marca(agent)&.dig(CHAVE), agent.account)
+    guardado = ::Autonomia::Agents::Contratados.marca(agent) ||
+               ::Autonomia::Insurance::QuoteAgent::Escolhas.da_lia(agent)
+    de(guardado&.dig(CHAVE), agent.account)
   end
 
   # -> o horário destas linhas (guardadas em qualquer agente: o contratado, a Lia), no fuso da conta, ou nil quando

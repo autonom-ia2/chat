@@ -439,9 +439,23 @@ const destacadaPelaCitacao = computed(
   () => mensagemDestacada.value === props.id
 );
 // #1702: o aviso de ligação vira o cartão de ligação do app (só com a pele).
-const ligacao = computed(
-  () => !!pele.value && !!resumoDaLigacao(props.contentAttributes)
+const resumoDaLinhaDeLigacao = computed(() =>
+  pele.value ? resumoDaLigacao(props.contentAttributes) : null
 );
+const ligacao = computed(() => !!resumoDaLinhaDeLigacao.value);
+// #3571: a ligação feita pela empresa (#3509) fica do lado dela, como a bolha enviada:
+// à direita. A recebida, à esquerda. O cartão só existe com a pele, que tira a coluna do
+// avatar (FUNDO_DA_CONVERSA): sem recuo, ele encosta onde encosta a bolha enviada.
+const ladoDaLigacao = computed(() => {
+  if (!ligacao.value) return null;
+  return resumoDaLinhaDeLigacao.value.deSaida
+    ? ORIENTATION.RIGHT
+    : ORIENTATION.LEFT;
+});
+const CLASSE_DO_LADO_DA_LIGACAO = {
+  [ORIENTATION.RIGHT]: 'flex w-full justify-end',
+  [ORIENTATION.LEFT]: 'flex w-full justify-start',
+};
 // #1709: o aviso de mensagens temporárias vira a frase do app (só com a pele).
 const temporarias = computed(
   () => !!pele.value && !!avisoDeTemporarias(props.contentAttributes)
@@ -860,7 +874,8 @@ provideMessageContext({
     />
     <div
       v-if="variant === MESSAGE_VARIANTS.ACTIVITY"
-      :class="{ 'flex w-full justify-start': ligacao }"
+      :class="CLASSE_DO_LADO_DA_LIGACAO[ladoDaLigacao]"
+      :data-lado-da-ligacao="ladoDaLigacao"
     >
       <LigacaoDoWhatsapp v-if="ligacao" />
       <AvisoDeTemporarias v-else-if="temporarias" />

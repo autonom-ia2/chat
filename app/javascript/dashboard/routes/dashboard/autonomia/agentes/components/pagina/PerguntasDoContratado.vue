@@ -89,7 +89,6 @@ watch(
 
 <template>
   <section
-    v-if="itens"
     data-perguntas-do-contratado
     aria-labelledby="perguntas-do-contratado-titulo"
     class="flex flex-col gap-1 p-5 shadow-sm rounded-2xl bg-n-solid-1 ring-1 ring-inset ring-n-weak dark:ring-n-slate-6"

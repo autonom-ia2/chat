@@ -315,7 +315,9 @@ describe('ligação da Cloud API (#1702)', () => {
       direction: 'outbound',
     }).find('[data-ligacao-do-whatsapp]');
     expect(cartao.exists()).toBe(true);
-    expect(cartao.find('[data-titulo-da-ligacao]').text()).toBe('Voice call');
+    expect(cartao.find('[data-titulo-da-ligacao]').text()).toBe(
+      'Outgoing voice call'
+    );
     expect(cartao.text()).toContain('14:00');
     expect(cartao.classes()).toContain('bg-[#D9FDD3]');
     expect(cartao.find('.i-ph-phone-outgoing-fill').exists()).toBe(true);
@@ -341,6 +343,10 @@ describe('ligação da Cloud API (#1702)', () => {
     ).find('[data-ligacao-do-whatsapp]');
     expect(cartao.classes()).toContain('bg-white');
     expect(cartao.find('.i-ph-phone-incoming-fill').exists()).toBe(true);
+    // #3571: "recebida" no título, não só o lado e a seta.
+    expect(cartao.find('[data-titulo-da-ligacao]').text()).toBe(
+      'Incoming voice call'
+    );
   });
 
   it('com ação no balão do Chatwoot (perdida, gravação, tocando), ele fica', () => {
