@@ -431,6 +431,7 @@ module Autonomia
         @calls = []
         @built_input = nil
         @lean_asked_to_close = nil
+        @lean_fora_do_ramo = nil
         @full_asked_to_close = nil
         @user_asked_to_close = nil
         @materials_gate_decision = nil
@@ -530,6 +531,7 @@ module Autonomia
       def lean_wants_full_call?(lean)
         @lean_asked_to_close = lean['user_asked_to_close'] == true
         @user_asked_to_close = @lean_asked_to_close
+        @lean_fora_do_ramo = lean['fora_do_ramo'] == true
         closing = lean['needs_more_info'] == false || force_close?
         closing && !decide_materials_gate
       end
@@ -1136,7 +1138,9 @@ module Autonomia
         # #1428 — ajuste do piloto: pergunta não é pedido, só o que foi pedido é gravado, e um segundo modelo confere.
         return ajustar_pela_lista(token, parsed) if ajuste_da_fase2?
 
-        @fora_do_ramo_no_turno = parsed['fora_do_ramo'] == true
+        # #3547: a leitura de "outro assunto" da ENXUTA vale também quando a completa não a repete (mesma regra da ordem
+        # de fechar acima): o state guarda a leitura e ela nunca volta atrás.
+        @fora_do_ramo_no_turno = parsed['fora_do_ramo'] == true || @lean_fora_do_ramo == true
 
         # GATE (P0) + CONSTRUTOR (P1) — fechamento determinístico (defesa em profundidade): o modelo
         # PODE devolver needs_more_info=true mesmo quando deveria fechar (loop teimoso T01/T06/T08, em

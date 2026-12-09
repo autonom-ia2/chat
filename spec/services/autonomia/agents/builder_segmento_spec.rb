@@ -252,6 +252,18 @@ RSpec.describe Autonomia::Agents::Builder do
         expect(thread.state['fora_do_ramo']).to be(true)
       end
 
+      it 'a leitura da enxuta vale no fechamento, mesmo que a completa não a repita' do
+        lean_payload['fora_do_ramo'] = true
+        full_payload['fora_do_ramo'] = false
+
+        run_turn
+
+        expect(calls.size).to eq(2)
+        expect(agente_criado.config['base']).to eq('segmento' => nil, 'versao' => nil, 'texto' => nil)
+        expect(agente_criado.config['fora_do_ramo']).to be(true)
+        expect(thread.state['fora_do_ramo']).to be(true)
+      end
+
       it 'a leitura de um turno anterior vale até o fim, mesmo que o modelo não a repita' do
         thread.update!(state: thread.state.to_h.merge('fora_do_ramo' => true))
 
