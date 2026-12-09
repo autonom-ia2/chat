@@ -89,15 +89,20 @@ class Waha::Ligacoes::Espera
   # andamento, quem cuida da espera é ela.
   def acertar!(no_motor)
     desde = no_motor['onHold'] == true ? (no_motor['heldAt'] || Time.zone.now.to_i) : nil
-    mudou = @call.with_lock do
-      next false if @call.terminal? || Waha::Ligacoes::Passagem.em_andamento?(@call) || @call.meta.to_h.key?(CHAVE) == desde.present?
-
-      @call.update!(meta: desde ? (@call.meta || {}).merge(CHAVE => desde) : @call.meta.except(CHAVE))
-    end
-    Waha::Ligacoes::AvisoDaPassagem.new(@call).para([@call.accepted_by_agent_id], 'espera', em_espera_desde: desde) if mudou
+    Waha::Ligacoes::AvisoDaPassagem.new(@call).para([@call.accepted_by_agent_id], 'espera', em_espera_desde: desde) if gravar_espera(desde)
   end
 
   private
+
+  # false quando nada muda: a ligação acabou, uma passagem cuida da espera, ou o painel já diz o mesmo que o motor.
+  def gravar_espera(desde)
+    @call.with_lock do
+      next false if @call.terminal? || Waha::Ligacoes::Passagem.em_andamento?(@call) || @call.meta.to_h.key?(CHAVE) == desde.present?
+
+      meta = @call.meta.to_h
+      @call.update!(meta: desde ? meta.merge(CHAVE => desde) : meta.except(CHAVE))
+    end
+  end
 
   def conferir_dono!
     raise Voice::CallErrors::CallAlreadyEnded, 'Call already ended' unless @call.in_progress?
