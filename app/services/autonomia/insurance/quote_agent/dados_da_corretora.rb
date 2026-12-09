@@ -3,9 +3,12 @@
 # conferências da criação (`Escolhas.conferir_dados!`). O que não veio (nil) fica como está guardado; o nome que não
 # veio é o da coluna, que é o que vale (`Agent#nome_da_lia`). A instrução do turno seguinte já sai com os dados novos
 # (`Builder.instrucao_do_principal` lê as escolhas a cada montagem). Os especialistas e as ferramentas não mudam.
+# #3574: só o texto que veio é conferido; o guardado já passou pela conferência quando entrou.
 class Autonomia::Insurance::QuoteAgent::DadosDaCorretora
   Builder = ::Autonomia::Insurance::QuoteAgent::Builder
   Escolhas = ::Autonomia::Insurance::QuoteAgent::Escolhas
+  # O dado da troca -> o campo das escolhas, para os textos que não vieram (`Escolhas.conferir_dados!(ja_aceitos:)`).
+  TEXTOS = { nome_agente: 'nome_agente', nome_corretora: 'nome_corretora', sobre_corretora: 'sobre_corretora' }.freeze
 
   def initialize(agent:, nome_agente: nil, nome_corretora: nil, sobre_corretora: nil, horario_equipe: nil, # rubocop:disable Metrics/ParameterLists
                  comportamento: nil)
@@ -18,14 +21,20 @@ class Autonomia::Insurance::QuoteAgent::DadosDaCorretora
   # que a outra gravou (cada uma manda só o assunto dela).
   def call
     @agent.with_lock do
-      valores = Escolhas.conferir_dados!(account: @agent.account, **com_o_guardado(Escolhas.da_lia(@agent) || {}))
-      @agent.update!(name: valores['nome_agente'],
-                     config: @agent.config.to_h.merge(Builder::ESCOLHAS_DA_CORRETORA => valores))
+      guardado = Escolhas.da_lia(@agent) || {}
+      valores = Escolhas.conferir_dados!(account: @agent.account, **com_o_guardado(guardado), ja_aceitos: ja_aceitos)
+      novo = { config: @agent.config.to_h.merge(Builder::ESCOLHAS_DA_CORRETORA => valores) }
+      novo[:name] = valores['nome_agente'] unless @dados[:nome_agente].nil?
+      @agent.update!(novo)
     end
     @agent
   end
 
   private
+
+  def ja_aceitos
+    TEXTOS.filter_map { |dado, campo| campo if @dados[dado].nil? }
+  end
 
   def com_o_guardado(guardado)
     {

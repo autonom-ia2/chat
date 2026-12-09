@@ -56,6 +56,28 @@ RSpec.describe Autonomia::Insurance::QuoteAgent::Perguntas do
                                '2. Se alguém com menos de 26 anos dirige o carro e, se dirige, a idade e o sexo dessa pessoa.')
     end
 
+    # #3574: a Lia e o especialista combinam o momento. Quem consulta a placa é o especialista: ela manda o mínimo a
+    # ele primeiro e pergunta quando ele pedir (ou quando a pessoa já disse o veículo); a pergunta de opções segue a §4.
+    it 'a Lia manda o mínimo ao especialista primeiro, e não empilha escolhas' do
+      described_class.trocar!(lia, { 'auto' => %w[uso garagem_casa] })
+
+      instrucao = lia.reload.instrucao_do_sistema
+      expect(instrucao).to include('mande ao especialista primeiro', 'Pergunte quando ele',
+                                   'se a pessoa já disse qual é o veículo',
+                                   'Sem a placa, peça só o mínimo e deixe estas para depois.',
+                                   'segue a seção 4: uma escolha por mensagem')
+      expect(instrucao).not_to include('Pergunte junto')
+    end
+
+    # #3574: a Lia de antes do #380 lê a instrução da coluna, sem a seção 15. O especialista não pode esperar
+    # perguntas que ela nunca faria.
+    it 'na Lia sem as escolhas guardadas, o especialista recebe o manual de sempre' do
+      described_class.trocar!(lia, { 'auto' => %w[uso] })
+      lia.update_columns(config: lia.reload.config.except(Autonomia::Insurance::QuoteAgent::Builder::ESCOLHAS_DA_CORRETORA)) # rubocop:disable Rails/SkipsModelValidations
+
+      expect(especialista.reload.instrucao_do_sistema).to eq(manual)
+    end
+
     it 'a Lia pula a que não vale quando a pessoa disse o veículo, ou quando o especialista diz' do
       described_class.trocar!(lia, { 'auto' => %w[uso] })
 

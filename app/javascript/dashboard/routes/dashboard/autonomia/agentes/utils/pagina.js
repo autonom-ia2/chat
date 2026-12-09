@@ -56,9 +56,6 @@ export const estadoDeOperacao = agente => estadoDeAtendimento(agente);
 export const podeMudarConversando = agente =>
   !ehManual(agente) && !ehCotacao(agente) && !ehContratado(agente);
 
-// O agente recebe a agenda da IA (#1196): o servidor manda `booking_available: false` quando não.
-export const recebeAgenda = agente => agente?.booking_available !== false;
-
 // Quem vê "Ferramentas": o SuperAdmin que gerencia, em qualquer tipo de agente (cotação e interno inclusive), como a
 // aba do painel antigo (AgentPanelPage). Com a flag agente_ferramentas_delegadas (#1430), também o administrador e quem
 // tem a chave autonomia_tools_manage (`ferramentas`), mesmo sem Editar em Agentes; a Lia (cotação) fica de fora, com a
@@ -67,7 +64,7 @@ export const ehSuperAdmin = usuario => usuario?.type === 'SuperAdmin';
 
 // Gavetas que cada tipo de agente e cada papel podem abrir. Quem só vê testa e lê; a cotação mostra
 // só nome, foto, horário, estado e números; o interno não tem canal. A agenda (#1253) só abre para
-// quem gerencia, com a agenda nova na conta e para o agente que recebe a agenda. Ferramentas, só
+// quem gerencia, com a agenda nova na conta (todo agente recebe a agenda desde o #3505). Ferramentas, só
 // para o SuperAdmin que gerencia e, com a flag da conta, para quem tem a chave de ferramentas.
 // #3211 — o contratado tem a gaveta própria (dados da corretora e acesso), o canal, o teste, a base só para ler e
 // foto e nome; nada de Instruções, Versões, Conversas nem Ferramentas (a API recusa para ele). #3505: a agenda, com a
@@ -96,24 +93,23 @@ export const gavetasPermitidas = (
   if (agente?.so_comentarios) return podeGerenciar ? [GAVETA.FOTO] : [];
   if (ehContratado(agente)) {
     if (!podeGerenciar) return [...DO_CONTRATADO_SO_LEITURA];
-    return [
-      ...DO_CONTRATADO,
-      ...(agendaNova && recebeAgenda(agente) ? [GAVETA.AGENDA] : []),
-    ];
+    return [...DO_CONTRATADO, ...(agendaNova ? [GAVETA.AGENDA] : [])];
   }
   // #3504: a Lia ganha as gavetas da página base (o que sabe e a agenda); a instrução e as versões continuam travadas.
   // #3518: e a das escolhas da corretora (GAVETA.COTACAO), só para quem também gerencia a Cotação (`cotacao`: a chave
   // `insurance_manage`, que o PATCH pede); sem ela, nem o `?gaveta=cotacao` abre uma gaveta que não salvaria.
+  // #3574: e só ela basta (o servidor não pede o Editar em Agentes para as escolhas da Lia).
   if (ehCotacao(agente)) {
     const daCotacao = podeGerenciar && superAdmin ? [GAVETA.FERRAMENTAS] : [];
-    if (!podeGerenciar) return [GAVETA.SABE];
+    if (!podeGerenciar)
+      return [GAVETA.SABE, ...(alteraCotacao ? [GAVETA.COTACAO] : [])];
     return [
       GAVETA.SABE,
       GAVETA.ONDE,
       GAVETA.VOLTAR,
       GAVETA.FOTO,
       ...(alteraCotacao ? [GAVETA.COTACAO] : []),
-      ...(agendaNova && recebeAgenda(agente) ? [GAVETA.AGENDA] : []),
+      ...(agendaNova ? [GAVETA.AGENDA] : []),
       ...daCotacao,
     ];
   }
@@ -126,7 +122,7 @@ export const gavetasPermitidas = (
     GAVETA.FOTO,
     GAVETA.INSTRUCOES,
     ...(ehInterno(agente) ? [] : [GAVETA.ONDE, GAVETA.VOLTAR]),
-    ...(agendaNova && recebeAgenda(agente) ? [GAVETA.AGENDA] : []),
+    ...(agendaNova ? [GAVETA.AGENDA] : []),
     ...ferramentas,
   ];
   return [...leitura, ...escrita];

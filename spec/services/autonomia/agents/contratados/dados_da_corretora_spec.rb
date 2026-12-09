@@ -61,6 +61,24 @@ RSpec.describe Autonomia::Agents::Contratados::DadosDaCorretora do
                                                    'sobre_corretora' => 'Desde 1999.', 'perguntas' => %w[motivo])
   end
 
+  # #3574: um nome guardado antes da regra de hoje (acima do teto) não trava a troca do resto.
+  it 'sem os nomes, troca as perguntas mesmo com um nome guardado fora da regra' do
+    longo = 'B' * (Autonomia::Agents::Contratados::Contratar::CAMPOS['nome_agente'].max + 5)
+    marca = Autonomia::Agents::Contratados.marca(agente).merge('nome_agente' => longo)
+    agente.update_columns(config: agente.config.merge(Autonomia::Agents::Contratados::MARCA => marca)) # rubocop:disable Rails/SkipsModelValidations
+
+    described_class.new(agent: agente.reload, nome_agente: nil, nome_corretora: nil, sobre_corretora: nil,
+                        perguntas: %w[motivo]).call
+
+    expect(agente.reload.config['contratado']).to include('nome_agente' => longo, 'perguntas' => %w[motivo])
+  end
+
+  it 'com os nomes, o nome fora da regra continua recusado' do
+    longo = 'B' * (Autonomia::Agents::Contratados::Contratar::CAMPOS['nome_agente'].max + 5)
+    expect { trocar(nome_agente: longo) }
+      .to raise_error(Autonomia::Agents::Contratados::Contratar::Recusado) { |e| expect(e.campo).to eq('nome_agente') }
+  end
+
   it 'recusa com o campo, como o Contratar (R14), e não grava nada' do
     expect { trocar(sobre_corretora: 'fale com $nomeCorretora') }
       .to raise_error(Autonomia::Agents::Contratados::Contratar::Recusado) { |e|

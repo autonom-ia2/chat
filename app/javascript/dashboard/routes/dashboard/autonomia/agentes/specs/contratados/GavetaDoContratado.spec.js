@@ -140,8 +140,8 @@ describe('GavetaDoContratado (#3211)', () => {
     wrapper.unmount();
   });
 
-  // #3505: a gaveta do horário abre com o guardado e manda o horário com os dados da corretora como estão.
-  it('opens the team hours drawer with the stored hours and sends them with the brokerage as it is', async () => {
+  // #3505: a gaveta do horário abre com o guardado e manda só o horário (#3574).
+  it('opens the team hours drawer with the stored hours and sends only them', async () => {
     const sabado = horarioParaOServidor(
       diasDaEquipe().map(dia => ({ ...dia, ligado: dia.dia === 6 }))
     );
@@ -159,12 +159,8 @@ describe('GavetaDoContratado (#3211)', () => {
     no('[data-salvar-corretora]').click();
     await flushPromises();
 
-    expect(api.salvarDados).toHaveBeenCalledWith(9, {
-      nomeAgente: 'Bia',
-      nomeCorretora: 'Corretora Exemplo',
-      sobreCorretora: 'Corretora em Campinas desde 2010.',
-      horarioEquipe: sabado,
-    });
+    // #3574: sem os nomes; o servidor troca só o horário e não confere de novo os nomes guardados.
+    expect(api.salvarDados).toHaveBeenCalledWith(9, { horarioEquipe: sabado });
     expect(alerta).toHaveBeenCalledWith('AGENTS.CONTRATADOS.HORARIO.FEITO');
     wrapper.unmount();
   });

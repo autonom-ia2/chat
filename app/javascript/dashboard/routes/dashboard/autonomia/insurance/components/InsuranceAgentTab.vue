@@ -64,6 +64,7 @@ const branchNames = computed(() =>
 const load = async () => {
   loading.value = true;
   falhou.value = false;
+  jaExistia.value = false;
   try {
     const { data } = await AutonomiaInsuranceAPI.getQuoteAgent();
     agent.value = data.payload;
@@ -143,8 +144,10 @@ const goToAgents = () => {
   router.push({ name: 'autonomia_agents_index' });
 };
 
+// Alterou: o aviso do 409 ("o que você preencheu não foi usado") já não vale (#3574).
 const alterado = payload => {
   if (payload) agent.value = payload;
+  jaExistia.value = false;
 };
 </script>
 

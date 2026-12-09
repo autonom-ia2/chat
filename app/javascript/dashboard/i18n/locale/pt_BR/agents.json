@@ -4800,7 +4800,10 @@
         "RESUMO": "O básico e mais {n} pergunta | O básico e mais {n} perguntas",
         "CONVITE": "Toque em Alterar para escolher outras.",
         "ERRO_GRAVAR": "Não deu para guardar. A pergunta voltou a ficar como estava. Toque nela de novo.",
-        "ERRO_PERMISSAO": "Você não pode mais mudar o que {nome} pergunta. Peça a quem administra a conta."
+        "ERRO_PERMISSAO": "Você não pode mais mudar o que {nome} pergunta. Peça a quem administra a conta.",
+        "ERRO_RELER": "Essa lista mudou enquanto a tela estava aberta, e não deu para trazer a nova. Toque em Carregar a lista de novo.",
+        "ERRO_RELER_DE_NOVO": "Ainda não deu para trazer a lista nova. Feche esta janela e abra de novo daqui a pouco. Se continuar assim, fale com o suporte.",
+        "CARREGAR_DE_NOVO": "Carregar a lista de novo"
       }
     }
   }

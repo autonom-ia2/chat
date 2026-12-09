@@ -19,6 +19,7 @@ import { erroDoContratado } from '../../utils/contratado';
 // ramo, RamoNaPagina): sai só a lista dos ids ligados (sem os nomes, o servidor mantém os guardados e não desfaz uma
 // troca de nome feita em outra aba), e a página relê o agente (`atualizado`). Vale na mensagem seguinte do cliente.
 // `podeMudar` falso (quem só vê): a gaveta abre só para ler.
+// #3574 — sem os nomes, o servidor não os confere de novo: um nome guardado antes da regra de hoje não trava as perguntas.
 // #3569 — o bloco "Depois do preço" (`depois`): o que o agente oferece ao cliente depois de mostrar o preço (Justos).
 // Mora na mesma lista e grava igual; o card conta à parte as perguntas antes de cotar e as ofertas depois do preço.
 const props = defineProps({

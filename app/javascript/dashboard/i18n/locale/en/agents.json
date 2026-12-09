@@ -4800,7 +4800,10 @@
         "RESUMO": "The basics plus {n} question | The basics plus {n} questions",
         "CONVITE": "Tap Change to choose others.",
         "ERRO_GRAVAR": "Couldn't save. The question went back to how it was. Tap it again.",
-        "ERRO_PERMISSAO": "You can no longer change what {nome} asks. Ask whoever manages the account."
+        "ERRO_PERMISSAO": "You can no longer change what {nome} asks. Ask whoever manages the account.",
+        "ERRO_RELER": "This list changed while the screen was open, and we couldn't bring the new one. Tap Load the list again.",
+        "ERRO_RELER_DE_NOVO": "We still couldn't bring the new list. Close this window and open it again in a moment. If it keeps happening, talk to support.",
+        "CARREGAR_DE_NOVO": "Load the list again"
       }
     }
   }
