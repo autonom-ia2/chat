@@ -36,8 +36,6 @@ module RegexDaReceita
   P = '::Autonomia::Agents::Tools::Native::InsuranceQuoteProposal'.freeze
   SYNC = 'app/services/autonomia/insurance/connections/sync.rb'.freeze
   S = '::Autonomia::Insurance::Connections::Sync'.freeze
-  BUILDER = 'app/services/autonomia/insurance/quote_agent/builder.rb'.freeze
-  B = '::Autonomia::Insurance::QuoteAgent::Builder'.freeze
 
   # O fatiador divide a RESPOSTA DO MODELO em mensagens de WhatsApp: forma do texto (parágrafo, item de lista,
   # abreviação, valor que não pode ser partido), nunca o que o cliente quis dizer.
@@ -105,18 +103,6 @@ module RegexDaReceita
     { arquivo: 'app/services/autonomia/insurance/connector/mock/leituras.rb',
       onde: '::Autonomia::Insurance::Connector::Mock::Leituras#vehicle_lookup', tipo: 'literal', trecho: '/[^A-Za-z0-9]/',
       pessoa: :sem_interpretar, motivo: 'o dublê do adapter (teste e desenvolvimento) normaliza a placa como o adapter real' },
-    { arquivo: BUILDER, onde: "#{B}#substituir", tipo: 'gsub(constante)', trecho: 'gsub(MARCADOR)', pessoa: :nao,
-      motivo: 'troca os marcadores nossos do manual da Lia pelas escolhas da corretora, numa passada só' },
-    { arquivo: BUILDER, onde: "#{B}#conferir_escolhas!", tipo: 'match?', trecho: 'MARCADOR.match?(valor.to_s)',
-      pessoa: :sem_interpretar, motivo: 'recusa marcador reservado dentro do nome ou horário que a corretora digitou' },
-    { arquivo: BUILDER, onde: "#{B}::MARCADOR", tipo: 'literal', trecho: '/(?:#{Regexp.union(VARIAVEIS.keys).source})\b/', # rubocop:disable Lint/InterpolationCheck
-      pessoa: :nao, motivo: 'os quatro marcadores nossos do manual da Lia, com fronteira de palavra' },
-    { arquivo: BUILDER, onde: "#{B}::MARCADOR", tipo: 'Regexp.union', trecho: 'Regexp.union(VARIAVEIS.keys)', pessoa: :nao,
-      motivo: 'os quatro marcadores nossos do manual da Lia, com fronteira de palavra' },
-    { arquivo: BUILDER, onde: "#{B}#validar_escolhas!", tipo: 'match?', trecho: 'MARCADOR.match?(valor)', pessoa: :sem_interpretar,
-      motivo: 'recusa marcador reservado dentro do nome que a corretora digitou' },
-    { arquivo: BUILDER, onde: "#{B}#validar_escolhas!", tipo: 'match?', trecho: 'MARCADOR.match?(@horario)', pessoa: :sem_interpretar,
-      motivo: 'recusa marcador reservado dentro do horário que a corretora digitou' },
     { arquivo: 'app/services/autonomia/insurance/quote_input.rb', onde: '::Autonomia::Insurance::QuoteInput#digitos',
       tipo: 'literal', trecho: '/\D/', pessoa: :sem_interpretar,
       motivo: 'só os dígitos do CPF, CNPJ ou CEP que o modelo escreveu; String#delete faria o mesmo sem regex' }
@@ -170,7 +156,9 @@ RSpec.describe 'R18: nada de regex para entender o cliente' do # rubocop:disable
     tipos = usos.map(&:tipo).uniq
 
     expect(usos.size).to be >= RegexDaReceita::EXCECOES.size
-    expect(tipos).to include('literal', 'match?', 'gsub(constante)', 'Regexp.union', 'Regexp.escape')
+    # `Regexp.union` saiu do código vivo com a troca de marcadores sem regex (#3518): o reconhecimento dele é provado
+    # no código de mentira do exemplo seguinte.
+    expect(tipos).to include('literal', 'match?', 'gsub(constante)', 'Regexp.escape')
   end
 
   # O que a guarda reconhece como uso, provado num código de mentira: o que o Prism vê é o que a guarda cobra.
@@ -188,6 +176,7 @@ RSpec.describe 'R18: nada de regex para entender o cliente' do # rubocop:disable
           end
         end
         def f(t) = t.split(',')
+        def g(t) = Regexp.union(t)
       end
     RUBY
     raiz = Prism.parse(codigo).value
@@ -196,7 +185,8 @@ RSpec.describe 'R18: nada de regex para entender o cliente' do # rubocop:disable
 
     expect(achados.map { |achado| [achado.onde, achado.tipo] }).to contain_exactly(
       ['::Teste::PADRAO', 'literal'], ['::Teste#a', 'literal'], ['::Teste#a', '=~'], ['::Teste#b', 'Regexp.new'],
-      ['::Teste#c', 'match?'], ['::Teste#d', 'split(constante)'], ['::Teste#e', 'when'], ['::Teste#e', 'captura']
+      ['::Teste#c', 'match?'], ['::Teste#d', 'split(constante)'], ['::Teste#e', 'when'], ['::Teste#e', 'captura'],
+      ['::Teste#g', 'Regexp.union']
     )
   end
 

@@ -1431,14 +1431,7 @@
           "TITULO": "Nome e jeito de falar",
           "TEXTO": "Chama-se {nome}. Para ouvir como fala, faça um teste.",
           "ALTERAR_ARIA": "Alterar nome e jeito de falar",
-          "MANUAL": "Para mudar o jeito de falar, edite as instruções.",
-          "COTACAO": "{nome} atende pela {corretora}.",
-          "JEITO": {
-            "CONSULTIVO": "Jeito de atender: consultivo. Explica a cobertura antes de cotar quando a pessoa tem dúvida.",
-            "OBJETIVO": "Jeito de atender: objetivo. Cota primeiro e explica quando perguntarem."
-          },
-          "COTACAO_SO_NOME": "Chama-se {nome}.",
-          "COTACAO_FIXO": "O nome e o jeito de atender ficam como foram escolhidos na criação de {nome}."
+          "MANUAL": "Para mudar o jeito de falar, edite as instruções."
         },
         "BLOCO_PASSA": {
           "TITULO": "Quando passa para a equipe",
@@ -4471,11 +4464,13 @@
         "PASSO": "Passo 3 de 3: onde {nome} atende."
       },
       "CORRETORA": {
+        "TITULO": "A corretora",
         "NOME": "Nome da corretora",
         "SOBRE": "Sobre a corretora, promoções e avisos",
         "SOBRE_AJUDA": "{nome} usa este texto para apresentar a corretora e contar promoções e avisos. Só diz o que está escrito aqui. O preço da cotação não muda.",
         "CANCELAR": "Cancelar",
-        "SALVAR": "Salvar"
+        "SALVAR": "Salvar",
+        "FEITO": "Pronto. {nome} já apresenta a corretora do jeito novo."
       },
       "JUSTOS": {
         "CARTAO": {
@@ -4629,7 +4624,8 @@
         "CONSULTIVO_TEXTO": "Explica o que o cliente vai receber antes de cotar.",
         "OBJETIVO": "Objetivo",
         "OBJETIVO_TEXTO": "Cota primeiro. Explica se perguntarem.",
-        "ERRO": "Escolha um dos dois jeitos de atender: consultivo ou objetivo."
+        "ERRO": "Escolha um dos dois jeitos de atender: consultivo ou objetivo.",
+        "FEITO": "Pronto. {nome} já atende do jeito novo."
       },
       "PERGUNTAS": {
         "TITULO": "O que {nome} pergunta",
@@ -4644,6 +4640,20 @@
         "GAVETA_VE": "{nome} faz as perguntas ligadas, uma por vez, antes de cotar. Para mudar esta lista, fale com quem cuida dos agentes na sua conta.",
         "ERRO_ABERTA": "Não deu para salvar. A pergunta voltou a ficar como estava. Toque nela de novo. Se não der, fale com o suporte da Autonom.ia.",
         "ERRO_FECHADA": "Não deu para salvar a mudança nas perguntas de {nome}. Ficou como estava. Toque em Alterar e mude de novo. Se não der, fale com o suporte da Autonom.ia."
+      }
+    },
+    "COTACAO": {
+      "PAGINA": {
+        "TITULO": "Corretora e equipe",
+        "TEXTO": "Como {nome} apresenta a sua corretora, o jeito de atender e o horário da sua equipe.",
+        "SEM_SOBRE": "Sem apresentação ainda. {nome} diz só o nome da corretora.",
+        "HORARIO_AJUDA": "Fora desse horário, {nome} continua atendendo. Quando o cliente quer falar com a equipe, {nome} avisa quando ela volta.",
+        "HORARIO_DE_ANTES": "Hoje está escrito: “{horario}”. Marque abaixo os dias e as horas da sua equipe e salve.",
+        "SEM_PERMISSAO": "Para mudar, peça a quem administra a conta.",
+        "CORRETORA": "Corretora",
+        "ALTERAR_CORRETORA_ARIA": "Alterar a corretora",
+        "JEITO": "Jeito de atender",
+        "ALTERAR_JEITO_ARIA": "Alterar o jeito de atender"
       }
     }
   }

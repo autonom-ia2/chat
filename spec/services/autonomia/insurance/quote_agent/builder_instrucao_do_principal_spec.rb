@@ -33,6 +33,7 @@ RSpec.describe Autonomia::Insurance::QuoteAgent::Builder do
   let(:esperado) do
     arquivo.gsub('$nomeAgente', 'Clara').gsub('$nomeCorretora', 'Seguros do Vale')
            .gsub('$horarioAtendimento', 'todo dia, das 08h às 20h').gsub('$comportamento', 'objetivo')
+           .gsub('$sobreCorretora', '')
   end
 
   def construir(**extra)
@@ -56,7 +57,7 @@ RSpec.describe Autonomia::Insurance::QuoteAgent::Builder do
 
   describe 'as escolhas da corretora ficam guardadas (termo 1)' do
     it 'grava os quatro valores no config, na chave própria — o texto deixa de ser a única fonte' do
-      expect(construir.config[chave]).to eq(escolhas)
+      expect(construir.config[chave]).to eq(escolhas.merge('sobre_corretora' => ''))
     end
 
     it 'guarda o horário e o comportamento padrão quando a corretora não escolhe' do
