@@ -21,15 +21,20 @@ vi.mock('../../useHoraDaPele', () => ({ useHoraDaPele: () => ref('10:30') }));
 withFullI18n('pt_BR');
 
 const CONVERSA = ptBR.LIGACAO_NO_PAINEL.CONVERSA;
+const { DETALHE } = CONVERSA;
 
-const detalhe = linha => {
+const montar = linha => {
   resumo.value = linha;
   return mount(LigacaoDoWhatsapp, {
     global: { stubs: { GravacaoDaLigacao: true } },
-  })
-    .find('[data-detalhe-da-ligacao]')
-    .text();
+  });
 };
+const detalhe = linha => {
+  const node = montar(linha).find('[data-detalhe-da-ligacao]');
+  return node.exists() ? node.text() : '';
+};
+const titulo = linha => montar(linha).find('[data-titulo-da-ligacao]').text();
+const FEITA = { direcao: 'saida', agente: 'Marina' };
 
 describe('LigacaoDoWhatsapp: o motivo da ligação feita (#3509)', () => {
   it('a ligação feita que caiu antes de o cliente atender diz "a ligação caiu"', () => {
@@ -40,7 +45,7 @@ describe('LigacaoDoWhatsapp: o motivo da ligação feita (#3509)', () => {
         agente: 'Marina',
         motivo: 'caiu',
       })
-    ).toBe(CONVERSA.MOTIVO_CAIU);
+    ).toBe(DETALHE.CAIU);
   });
 
   it('o cliente que não atendeu continua "o cliente não atendeu"', () => {
@@ -51,6 +56,60 @@ describe('LigacaoDoWhatsapp: o motivo da ligação feita (#3509)', () => {
         agente: 'Marina',
         motivo: 'nao_atendeu',
       })
-    ).toBe(CONVERSA.MOTIVO_NAO_ATENDEU);
+    ).toBe(DETALHE.NAO_ATENDEU);
+  });
+});
+
+describe('LigacaoDoWhatsapp: o cartão da ligação feita (#3571)', () => {
+  it('o título diz quem ligou numa frase curta', () => {
+    expect(titulo({ ...FEITA, outcome: 'accepted', duracao: 95 })).toBe(
+      'Marina ligou'
+    );
+  });
+
+  it('ainda tocando, diz "Chamando…" e não parece encerrada', () => {
+    expect(detalhe({ ...FEITA, outcome: 'ringing' })).toBe(DETALHE.CHAMANDO);
+  });
+
+  it.each([
+    ['recusou', 'rejected', 'recusada', DETALHE.RECUSADA],
+    ['estava em outra ligação', 'missed', 'ocupado', DETALHE.OCUPADO],
+    ['não chegou', 'missed', 'nao_chegou', DETALHE.NAO_CHEGOU],
+    ['cancelada', 'missed', 'cancelada', DETALHE.CANCELADA],
+  ])(
+    'o motivo (%s) abre a linha com maiúscula',
+    (_m, outcome, motivo, texto) => {
+      const linha = detalhe({ ...FEITA, outcome, motivo });
+      expect(linha).toBe(texto);
+      expect(linha[0]).toBe(linha[0].toLocaleUpperCase('pt-BR'));
+    }
+  );
+
+  it('atendida e ainda falando: "Em ligação agora", nunca "encerrada"', () => {
+    expect(detalhe({ ...FEITA, outcome: 'accepted' })).toBe(
+      DETALHE.EM_ANDAMENTO
+    );
+  });
+
+  it('encerrada mostra a duração; a que caiu, "Caiu depois de…"', () => {
+    expect(
+      detalhe({ ...FEITA, outcome: 'accepted', ended: true, duracao: 192 })
+    ).toBe('3 min 12 s');
+    expect(
+      detalhe({
+        ...FEITA,
+        outcome: 'accepted',
+        ended: true,
+        duracao: 65,
+        caiu: true,
+      })
+    ).toBe('Caiu depois de 1 min 05 s');
+    expect(detalhe({ ...FEITA, outcome: 'accepted', ended: true })).toBe(
+      DETALHE.ENCERRADA
+    );
+  });
+
+  it('sem motivo nem duração, a linha de baixo nunca fica vazia', () => {
+    expect(detalhe({ ...FEITA, outcome: 'missed' })).toBe(DETALHE.ENCERRADA);
   });
 });

@@ -1,8 +1,9 @@
 <script setup>
-// Registro de ligação com a cara do WhatsApp (#1702): um balão do lado do cliente com o
+// Registro de ligação com a cara do WhatsApp (#1702): um balão com o
 // ícone num círculo (telefone ou câmera), "Ligação de voz perdida" em vermelho quando
 // ninguém atendeu ou foi recusada, e a hora embaixo. Quem escolhe é Message.vue, com a
-// pele, para a mensagem de aviso que traz waha_call_summary. Retornar a ligação não
+// pele, para a mensagem de aviso que traz waha_call_summary, e decide o lado (#3571): a
+// ligação feita pela empresa à direita, a recebida à esquerda. Retornar a ligação não
 // existe pelo painel (a API não liga): o cartão só informa.
 // A ligação encerrada da Cloud API (voice_call) usa o mesmo cartão; a feita pela
 // empresa fica do lado dela, no verde, e a sem resposta não fica em vermelho (no app,
@@ -52,9 +53,14 @@ const CHAVES = {
     video: 'CONVERSA_CANAL.LIGACAO.VIDEO_RECUSADA',
   },
   accepted: {
-    voz: 'CONVERSA_CANAL.LIGACAO.VOZ',
-    video: 'CONVERSA_CANAL.LIGACAO.VIDEO',
+    voz: 'CONVERSA_CANAL.LIGACAO.VOZ_RECEBIDA',
+    video: 'CONVERSA_CANAL.LIGACAO.VIDEO_RECEBIDA',
   },
+};
+// A feita pela empresa e atendida, sem o nome de quem ligou (Cloud API, #3571).
+const CHAVES_DA_FEITA = {
+  voz: 'CONVERSA_CANAL.LIGACAO.VOZ_FEITA',
+  video: 'CONVERSA_CANAL.LIGACAO.VIDEO_FEITA',
 };
 
 // Atendida pelo painel (#3502): quem atendeu e quanto durou, ou que caiu.
@@ -63,24 +69,30 @@ const atendidaNoPainel = computed(
 );
 const caiu = computed(() => atendidaNoPainel.value && resumo.value.caiu);
 
-// Chaves escritas por extenso: a trava de i18n confere cada uma.
+// Chaves escritas por extenso: a trava de i18n confere cada uma. No cartão o motivo
+// abre a linha (maiúscula); na lista de ligações ele vem depois do "·" (MOTIVO_*).
 const MOTIVOS = {
-  ocupado: 'LIGACAO_NO_PAINEL.CONVERSA.MOTIVO_OCUPADO',
-  recusada: 'LIGACAO_NO_PAINEL.CONVERSA.MOTIVO_RECUSADA',
-  nao_atendeu: 'LIGACAO_NO_PAINEL.CONVERSA.MOTIVO_NAO_ATENDEU',
-  nao_chegou: 'LIGACAO_NO_PAINEL.CONVERSA.MOTIVO_NAO_CHEGOU',
-  cancelada: 'LIGACAO_NO_PAINEL.CONVERSA.MOTIVO_CANCELADA',
-  caiu: 'LIGACAO_NO_PAINEL.CONVERSA.MOTIVO_CAIU',
+  ocupado: 'LIGACAO_NO_PAINEL.CONVERSA.DETALHE.OCUPADO',
+  recusada: 'LIGACAO_NO_PAINEL.CONVERSA.DETALHE.RECUSADA',
+  nao_atendeu: 'LIGACAO_NO_PAINEL.CONVERSA.DETALHE.NAO_ATENDEU',
+  nao_chegou: 'LIGACAO_NO_PAINEL.CONVERSA.DETALHE.NAO_CHEGOU',
+  cancelada: 'LIGACAO_NO_PAINEL.CONVERSA.DETALHE.CANCELADA',
+  caiu: 'LIGACAO_NO_PAINEL.CONVERSA.DETALHE.CAIU',
 };
 
 const detalhe = computed(() => {
   const duracao = duracaoPorExtenso(resumo.value.duracao, t);
-  // Ligação feita (#3509): o título diz quem ligou; aqui vai só o resultado.
+  // Ligação feita (#3509): o título diz quem ligou; aqui vai só o resultado, e nunca
+  // fica vazio (#3571): tocando ainda é "Chamando…", para não parecer encerrada.
   if (deSaida.value && resumo.value.agente) {
+    if (resumo.value.resultado === 'ringing')
+      return t('LIGACAO_NO_PAINEL.CONVERSA.DETALHE.CHAMANDO');
     if (resumo.value.motivo) return t(MOTIVOS[resumo.value.motivo]);
+    if (resumo.value.resultado === 'accepted' && !resumo.value.encerrada)
+      return t('LIGACAO_NO_PAINEL.CONVERSA.DETALHE.EM_ANDAMENTO');
     if (caiu.value && duracao)
       return t('LIGACAO_NO_PAINEL.CONVERSA.CAIU_DEPOIS', { duracao });
-    return duracao;
+    return duracao || t('LIGACAO_NO_PAINEL.CONVERSA.DETALHE.ENCERRADA');
   }
   if (caiu.value) {
     return duracao
@@ -112,6 +124,8 @@ const titulo = computed(() => {
   if (deSaida.value && resultado !== 'accepted') {
     return t('CONVERSA_CANAL.LIGACAO.VOZ_SEM_RESPOSTA');
   }
+  // #3571: "feita" e "recebida" no título, e não só o lado e a seta, separam as duas.
+  if (deSaida.value) return t(CHAVES_DA_FEITA[video ? 'video' : 'voz']);
   return t(CHAVES[resultado][video ? 'video' : 'voz']);
 });
 
