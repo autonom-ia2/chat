@@ -6,6 +6,7 @@
 class Api::V1::Accounts::WahaCallsController < Api::V1::Accounts::BaseController
   before_action :exigir_a_flag
   before_action :set_call, only: %i[accept reject terminate audio_token]
+  before_action :exigir_quem_fez, only: %i[accept reject terminate]
   before_action :set_inbox, only: %i[chave mudar_chave mudar_limite]
   before_action :exigir_quem_gerencia_a_caixa, only: %i[mudar_chave mudar_limite]
 
@@ -39,8 +40,9 @@ class Api::V1::Accounts::WahaCallsController < Api::V1::Accounts::BaseController
     head :ok
   end
 
+  # `sem_resposta`: o cartão da ligação feita desistiu de esperar o cliente (#3509); a conversa diz "não atendeu".
   def terminate
-    atendimento.desligar
+    atendimento.desligar(sem_resposta: ActiveModel::Type::Boolean.new.cast(params[:sem_resposta]) == true)
     head :ok
   end
 
@@ -113,6 +115,14 @@ class Api::V1::Accounts::WahaCallsController < Api::V1::Accounts::BaseController
     authorize @call.conversation, :show?
   end
 
+  # A ligação feita (#3509) é de quem ligou: só ele, ou o administrador da conta, atende, recusa ou desliga.
+  def exigir_quem_fez
+    return unless @call.outgoing?
+    return if @call.accepted_by_agent_id == Current.user.id || Current.account_user&.administrator?
+
+    raise Pundit::NotAuthorizedError, 'Only the agent who placed the call'
+  end
+
   def set_inbox
     @inbox = Current.account.inboxes.find(params[:inbox_id])
     authorize @inbox, :show?
@@ -141,6 +151,8 @@ class Api::V1::Accounts::WahaCallsController < Api::V1::Accounts::BaseController
   def render_nao_ligou(erro)
     corpo = { error: erro.motivo }
     corpo.merge!(quem_reconecta) if erro.motivo == 'caixa_desconectada'
+    # Já em ligação: qual, para o cartão levar até ela ("Abrir a ligação").
+    corpo[:outra] = Waha::Ligacoes::Dados.de(erro.ligacao) if erro.ligacao
     render json: corpo, status: :unprocessable_entity
   end
 

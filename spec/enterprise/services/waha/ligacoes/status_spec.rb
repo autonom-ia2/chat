@@ -225,10 +225,39 @@ describe Waha::Ligacoes::Status do
       expect(Waha::RichNative::CallReopen.reopens?(linha_de_saida.reload)).to be(false)
     end
 
-    it 'o aviso que chega antes do registro espera, sem criar nada' do
+    it 'o aviso que chega antes do registro fica guardado, sem criar nada nem pedir para tentar de novo' do
       evento_cedo = evento('in_progress', 'id' => 'C9', 'direction' => 'outgoing')
 
-      expect { expect(described_class.new(inbox: inbox, evento: evento_cedo).perform).to eq(:espera) }.not_to change(Call, :count)
+      expect { expect(described_class.new(inbox: inbox, evento: evento_cedo).perform).to be_nil }.not_to change(Call, :count)
+      guardados = Redis::Alfred.lrange(Waha::Ligacoes::AvisosDeSaida.chave(inbox.id, 'C9'))
+      expect(guardados.map { |aviso| JSON.parse(aviso) }).to contain_exactly(include('status' => 'in_progress', 'id' => 'C9'))
+      expect(guardados.first).not_to include('5511900000001')
+    ensure
+      Redis::Alfred.delete(Waha::Ligacoes::AvisosDeSaida.chave(inbox.id, 'C9'))
+    end
+
+    it 'o aviso guardado é aplicado quando o registro aparece, mesmo minutos depois (o Ligar pode levar mais de 30 s)' do
+      evento_cedo = evento('in_progress', 'id' => 'C9', 'direction' => 'outgoing', 'answeredAt' => 1_700_000_000)
+      described_class.new(inbox: inbox, evento: evento_cedo).perform
+      depois = create(:call, account: account, inbox: inbox, conversation: conversation, provider: :waha, provider_call_id: 'C9',
+                             direction: :outgoing, status: 'ringing', accepted_by_agent: agent)
+      Waha::Ligacoes::LinhaDeSaida.criar!(depois, agent)
+
+      travel(2.minutes) { Waha::Ligacoes::AvisosDeSaida.aplicar!(inbox, 'C9') }
+
+      expect(depois.reload).to have_attributes(status: 'in_progress', started_at: Time.zone.at(1_700_000_000))
+      expect(Redis::Alfred.get(Waha::Ligacoes::AvisosDeSaida.chave(inbox.id, 'C9'))).to be_nil
+    end
+
+    it 'o registro gravado entre a busca e a guarda: o aviso é aplicado na hora' do
+      depois = create(:call, account: account, inbox: inbox, conversation: conversation, provider: :waha, provider_call_id: 'C9',
+                             direction: :outgoing, status: 'ringing', accepted_by_agent: agent)
+      status = described_class.new(inbox: inbox, evento: evento('no_answer', 'id' => 'C9', 'direction' => 'outgoing', 'reason' => 'busy'))
+      allow(status).to receive(:registro).and_return(nil)
+
+      status.perform
+
+      expect(depois.reload).to have_attributes(status: 'no_answer', end_reason: 'busy')
     end
   end
 end

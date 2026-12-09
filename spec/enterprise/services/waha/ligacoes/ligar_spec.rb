@@ -67,12 +67,35 @@ describe Waha::Ligacoes::Ligar do
     expect(conversation.reload.assignee).to eq(colega)
   end
 
-  it 'com outra ligação em curso deste atendente, não liga' do
-    create(:call, account: account, inbox: inbox, conversation: conversation, provider: :waha, provider_call_id: 'C0',
-                  status: 'in_progress', accepted_by_agent: agent)
+  it 'com outra ligação em curso deste atendente, não liga e diz qual' do
+    outra = create(:call, account: account, inbox: inbox, conversation: conversation, provider: :waha, provider_call_id: 'C0',
+                          status: 'in_progress', accepted_by_agent: agent)
+
+    expect { ligar('r2') }.to raise_error(described_class::NaoLigou) { |erro| expect(erro).to have_attributes(motivo: 'em_ligacao', ligacao: outra) }
+    expect(motor).not_to have_received(:ligar)
+  end
+
+  it 'duas abas do mesmo atendente ao mesmo tempo: a segunda não passa pela conferência junto' do
+    chave = "waha:ligacao:ligar:agente:#{agent.id}"
+    Redis::Alfred.set(chave, 'outra-aba', nx: true, ex: 90)
 
     expect { ligar('r2') }.to nao_ligou('em_ligacao')
     expect(motor).not_to have_received(:ligar)
+  ensure
+    Redis::Alfred.delete(chave)
+  end
+
+  it 'limite: a vez reservada por outro atendente no último lugar do dia conta; a própria vez sai depois de registrar' do
+    limite = Waha::Ligacoes::Limite.new(inbox)
+    limite.mudar!(2)
+    expect(limite.reservar('de-um-colega')).to be(true)
+
+    ligar
+    colega = create(:user, account: account, role: :agent)
+    expect { ligar('r2', colega) }.to nao_ligou('limite')
+
+    limite.liberar('de-um-colega')
+    expect(Redis::Alfred.with { |conn| conn.zcard("waha:ligacao:limite:reservas:#{inbox.id}") }).to eq(0)
   end
 
   it 'limite da caixa esgotado: não liga' do
@@ -148,5 +171,46 @@ describe Waha::Ligacoes::Ligar do
 
     expect { ligar }.to nao_ligou('nao_ligou')
     expect(motor).to have_received(:ligar).twice
+  end
+
+  describe 'o motor andou antes de o registro ser gravado (#3509, revisão)' do
+    before { account.enable_features!('ligacoes_no_painel') }
+
+    it 'o POST estourou o tempo e a ligação achada pelo ref já foi atendida: registro em curso, linha atendida' do
+      allow(motor).to receive(:ligar).and_raise(Waha::Client::Timeout.new('x'))
+      allow(motor).to receive(:ligacao_pelo_ref)
+        .and_return({ 'id' => 'M1', 'status' => 'in_progress', 'answeredAt' => 1_700_000_000, 'ref' => 'r1' })
+
+      resposta = ligar
+
+      expect(Call.last).to have_attributes(status: 'in_progress', started_at: Time.zone.at(1_700_000_000))
+      expect(resposta[:call]).to include(estado: 'in_progress')
+      expect(Waha::Ligacoes::LinhaDaConversa.achar(inbox, 'M1').content_attributes['waha_call_summary']).to include('outcome' => 'accepted')
+    end
+
+    it 'o POST estourou o tempo e a ligação achada pelo ref já acabou (ocupado): fim registrado, sem áudio' do
+      allow(motor).to receive(:ligar).and_raise(Waha::Client::Timeout.new('x'))
+      allow(motor).to receive(:ligacao_pelo_ref).and_return({ 'id' => 'M1', 'status' => 'no_answer', 'reason' => 'busy', 'ref' => 'r1' })
+
+      resposta = ligar
+
+      expect(Call.last).to have_attributes(status: 'no_answer', end_reason: 'busy')
+      expect(resposta).to include(audio_url: nil, call: hash_including(estado: 'no_answer', end_reason: 'busy'))
+      expect(Waha::Ligacoes::LinhaDaConversa.achar(inbox, 'M1').content_attributes['waha_call_summary'])
+        .to include('outcome' => 'missed', 'motivo' => 'ocupado')
+    end
+
+    it 'o aviso do motor chegou antes do registro: é aplicado quando o registro é gravado' do
+      allow(motor).to receive(:ligar) do
+        evento = { 'id' => 'M1', 'direction' => 'outgoing', 'status' => 'in_progress', 'answeredAt' => 1_700_000_000 }
+        Waha::Ligacoes::Status.new(inbox: inbox, evento: evento).perform
+        { 'id' => 'M1', 'status' => 'ringing', 'reason' => 'calling', 'ref' => 'r1' }
+      end
+
+      resposta = ligar
+
+      expect(Call.last).to have_attributes(status: 'in_progress', started_at: Time.zone.at(1_700_000_000))
+      expect(resposta[:call]).to include(estado: 'in_progress')
+    end
   end
 end

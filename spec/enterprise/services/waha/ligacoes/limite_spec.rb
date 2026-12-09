@@ -64,4 +64,43 @@ describe Waha::Ligacoes::Limite do
       expect(limite.esgotado?).to be(false)
     end
   end
+
+  describe 'a vez reservada enquanto o motor chama (#3509, revisão)' do
+    after { Redis::Alfred.delete("waha:ligacao:limite:reservas:#{inbox.id}") }
+
+    it 'sem limite, sempre há vez e nada fica reservado' do
+      expect(limite.reservar('r1')).to be(true)
+      expect(Redis::Alfred.get("waha:ligacao:limite:reservas:#{inbox.id}")).to be_nil
+    end
+
+    it 'dois no último lugar do dia: só o primeiro passa; liberada, a vez volta' do
+      limite.mudar!(2)
+      ligacao
+
+      expect(limite.reservar('r1')).to be(true)
+      expect(described_class.new(inbox).reservar('r2')).to be(false)
+
+      limite.liberar('r1')
+      expect(described_class.new(inbox).reservar('r2')).to be(true)
+    end
+
+    it 'a reserva esquecida (o processo caiu) vence sozinha' do
+      limite.mudar!(1)
+      limite.reservar('r1')
+
+      travel(described_class::RESERVA_VALE + 1) do
+        expect(described_class.new(inbox).reservar('r2')).to be(true)
+      end
+    end
+
+    it 'a trava ocupada por muito tempo: não há vez, sem passar do limite' do
+      limite.mudar!(5)
+      Redis::Alfred.set("waha:ligacao:limite:trava:#{inbox.id}", 'outro', nx: true, ex: 5)
+      allow(Waha::Ligacoes::Trava).to receive(:sleep)
+
+      expect(limite.reservar('r1')).to be(false)
+    ensure
+      Redis::Alfred.delete("waha:ligacao:limite:trava:#{inbox.id}")
+    end
+  end
 end

@@ -6,6 +6,8 @@ class Waha::Ligacoes::Limite
   CHAVE = 'c2y_calls_limite_por_dia'.freeze
   MINIMO = 1
   MAXIMO = 999
+  # O pior caso do Ligar (duas tentativas de 15 s e a consulta pelo `ref`), com folga.
+  RESERVA_VALE = 90
 
   def initialize(inbox)
     @inbox = inbox
@@ -26,6 +28,29 @@ class Waha::Ligacoes::Limite
     limite.present? && feitas_hoje >= limite
   end
 
+  # Guarda a vez desta ligação (`ref`) enquanto o motor chama: dois atendentes no último lugar do dia não passam os
+  # dois. As reservas contam junto com as feitas até o registro ser gravado (`liberar`) ou vencer. Sem limite: sempre.
+  def reservar(ref)
+    limite = por_dia
+    return true if limite.nil?
+
+    resultado = Waha::Ligacoes::Trava.esperar("waha:ligacao:limite:trava:#{@inbox.id}") do
+      agora = Time.current.to_i
+      ::Redis::Alfred.zremrangebyscore(chave_das_reservas, '-inf', agora)
+      livre = feitas_hoje + ::Redis::Alfred.zcount(chave_das_reservas, agora, '+inf') < limite
+      if livre
+        ::Redis::Alfred.zadd(chave_das_reservas, agora + RESERVA_VALE, ref.to_s)
+        ::Redis::Alfred.expire(chave_das_reservas, RESERVA_VALE)
+      end
+      livre
+    end
+    resultado == true
+  end
+
+  def liberar(ref)
+    ::Redis::Alfred.with { |conn| conn.zrem(chave_das_reservas, ref.to_s) }
+  end
+
   # nil desliga; um número entre MINIMO e MAXIMO liga com esse valor.
   def mudar!(valor)
     canal = @inbox.channel
@@ -35,6 +60,10 @@ class Waha::Ligacoes::Limite
   end
 
   private
+
+  def chave_das_reservas
+    "waha:ligacao:limite:reservas:#{@inbox.id}"
+  end
 
   def hoje
     agora = Time.current.in_time_zone(fuso)

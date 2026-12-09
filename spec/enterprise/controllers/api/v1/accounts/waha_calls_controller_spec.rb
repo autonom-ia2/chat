@@ -203,6 +203,52 @@ RSpec.describe 'WAHA Calls API (#3502)', type: :request do
       expect(response.parsed_body['ask_names']).to include('Rita Dona')
     end
 
+    it 'já em ligação (em outra aba ou aparelho): diz qual, para o cartão levar até ela' do
+      outra = create(:call, account: account, inbox: inbox, conversation: conversation, provider: :waha, provider_call_id: 'C0',
+                            status: 'in_progress', accepted_by_agent: agent, started_at: 1.minute.ago)
+
+      ligar
+
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(response.parsed_body).to include('error' => 'em_ligacao')
+      expect(response.parsed_body['outra']).to include('id' => outra.id, 'status' => 'in-progress')
+      expect(motor).not_to have_received(:ligar)
+    end
+
+    describe 'a ligação feita é de quem ligou (#3509, revisão)' do
+      let(:feita) do
+        create(:call, account: account, inbox: inbox, conversation: conversation, provider: :waha, provider_call_id: 'M1',
+                      direction: :outgoing, status: 'ringing', accepted_by_agent: agent)
+      end
+
+      it 'o colega não atende, não recusa nem desliga' do
+        %w[accept reject terminate].each do |acao|
+          post "#{base}/#{feita.id}/#{acao}", headers: colega.create_new_auth_token, as: :json
+
+          expect(response).to have_http_status(:unauthorized)
+        end
+        expect(motor).not_to have_received(:encerrar)
+        expect(feita.reload).to have_attributes(status: 'ringing', accepted_by_agent_id: agent.id)
+      end
+
+      it 'o administrador desliga; quem ligou não "atende" a própria ligação' do
+        post "#{base}/#{feita.id}/accept", headers: agent.create_new_auth_token, as: :json
+        expect(response).to have_http_status(:unprocessable_entity)
+        expect(motor).not_to have_received(:aceitar)
+
+        post "#{base}/#{feita.id}/terminate", headers: admin.create_new_auth_token, as: :json
+        expect(response).to have_http_status(:ok)
+        expect(feita.reload).to have_attributes(status: 'no_answer', end_reason: 'cancelled_here', accepted_by_agent_id: agent.id)
+      end
+
+      it 'o cartão desistiu de esperar: desliga como "não atendeu"' do
+        post "#{base}/#{feita.id}/terminate", params: { sem_resposta: true }, headers: agent.create_new_auth_token, as: :json
+
+        expect(response).to have_http_status(:ok)
+        expect(feita.reload).to have_attributes(status: 'no_answer', end_reason: 'ringing_timeout')
+      end
+    end
+
     it 'destino: diz se dá para ligar, pela conversa ou pelo contato' do
       get "#{base}/destino", params: { conversation_id: conversation.display_id }, headers: agent.create_new_auth_token, as: :json
       expect(response.parsed_body).to eq('pode_ligar' => true, 'conversation_id' => conversation.display_id, 'inbox_id' => inbox.id)

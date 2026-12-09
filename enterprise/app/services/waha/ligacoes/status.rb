@@ -10,7 +10,8 @@
 # - in_progress: nada na recebida; quem marca é o atendimento pelo painel (Atendimento#atender), antes do motor avisar.
 # Ligação feita pelo atendente (#3509, `direction: outgoing`): o `Call` e a linha já existem (Waha::Ligacoes::Ligar).
 # Nunca toca ninguém; in_progress marca que o cliente atendeu (o tempo conta daí); o fim põe o motivo na linha
-# (Waha::Ligacoes::LinhaDeSaida). O fim que chega antes do registro espera, como o toque sem linha.
+# (Waha::Ligacoes::LinhaDeSaida). O aviso que chega antes do registro fica guardado em ordem
+# (Waha::Ligacoes::AvisosDeSaida) e quem grava o registro o aplica: o Ligar pode levar mais de 30 s.
 # Ligação de vídeo ou de grupo não é atendida pelo motor e não chega aqui com toque.
 class Waha::Ligacoes::Status
   TERMINAIS = Call::TERMINAL_STATUSES
@@ -106,13 +107,20 @@ class Waha::Ligacoes::Status
 
   def de_saida
     call = registro
-    # O motor respondeu ao POST e já avisou, antes de o painel gravar o registro: espera um pouco.
-    return :espera if call.nil?
+    return guardar_para_o_registro if call.nil?
 
     case @evento['status']
     when 'in_progress' then Waha::Ligacoes::Saida.atendeu!(call, @evento)
     when *TERMINAIS then terminou
     end
+  end
+
+  # O motor respondeu ao Ligar e já avisou, antes de o painel gravar o registro. Guarda; se o registro foi gravado
+  # entre a busca e a guarda, aplica já (o Ligar pode ter lido a lista antes de o aviso entrar).
+  def guardar_para_o_registro
+    Waha::Ligacoes::AvisosDeSaida.guardar(@inbox, @evento)
+    Waha::Ligacoes::AvisosDeSaida.aplicar!(@inbox, call_id) if Call.waha.exists?(inbox_id: @inbox.id, provider_call_id: call_id)
+    nil
   end
 
   def acrescentar_na_linha(call)

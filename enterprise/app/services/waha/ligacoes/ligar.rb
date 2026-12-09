@@ -3,24 +3,32 @@
 #
 # - O destino é sempre o chatId que a conversa usa para mensagem (Waha::ContactChatId): ninguém digita número nem
 #   escolhe caixa. Grupo não liga (só 1:1).
-# - Uma ligação por atendente, como no atender: com outra em curso, recusa (o painel mostra a linha "já em ligação").
-# - O limite opcional da caixa (Waha::Ligacoes::Limite) é conferido aqui; o motor não tem limite.
+# - Uma ligação por atendente, como no atender: com outra em curso, recusa e diz qual (o painel mostra a linha "já em
+#   ligação" com "Abrir a ligação"). Duas abas do mesmo atendente não passam juntas (Waha::Ligacoes::Trava).
+# - O limite opcional da caixa (Waha::Ligacoes::Limite) é conferido aqui, com a vez reservada enquanto o motor chama;
+#   o motor não tem limite.
 # - Erro do motor antes de chamar o cliente: tenta mais uma vez com o mesmo ref, sem mostrar nada. O POST que estoura
 #   o tempo pergunta ao motor pelo ref antes de desistir (o motor pode ter ligado).
-# - Deu certo: cria o `Call` (provider waha, outgoing, quem ligou em `accepted_by_agent_id`), a linha da conversa e
-#   devolve o endereço do áudio. O navegador conecta logo, com a ligação ainda tocando.
+# - Deu certo: cria o `Call` (provider waha, outgoing, quem ligou em `accepted_by_agent_id`) e a linha da conversa,
+#   aplica o estado que o motor devolveu (a ligação achada pelo `ref` pode já ter sido atendida ou encerrada) e os
+#   avisos que chegaram antes do registro (Waha::Ligacoes::AvisosDeSaida), e devolve o endereço do áudio. O navegador
+#   conecta logo, com a ligação ainda tocando.
 # Nada é criado quando o cliente não foi chamado: erro do POST não deixa registro.
 class Waha::Ligacoes::Ligar
   EM_CURSO = %w[ringing in_progress].freeze
   GRUPO = '@g.us'.freeze
+  # Quanto a trava do atendente dura, no máximo: o pior caso do Ligar, com folga.
+  TRAVA_DO_ATENDENTE = 90
 
-  # Por que não ligou, para o cartão dizer o que fazer. `motivo` vai na resposta da API.
+  # Por que não ligou, para o cartão dizer o que fazer. `motivo` vai na resposta da API; `ligacao` é a outra ligação
+  # em curso deste atendente (motivo em_ligacao), quando já existe.
   class NaoLigou < StandardError
-    attr_reader :motivo
+    attr_reader :motivo, :ligacao
 
-    def initialize(motivo)
+    def initialize(motivo, ligacao: nil)
       super("call not placed: #{motivo}")
       @motivo = motivo
+      @ligacao = ligacao
     end
   end
 
@@ -35,11 +43,15 @@ class Waha::Ligacoes::Ligar
   end
 
   def ligar
-    conferir!
+    raise NaoLigou, 'nao_ligou' unless self.class.disponivel?(@conversa)
+
     ja_feita = ligacao_deste_ref
     return resposta(ja_feita) if ja_feita
 
-    resposta(registrar(chamar_no_motor))
+    resultado = Waha::Ligacoes::Trava.tentar("waha:ligacao:ligar:agente:#{@agente.id}", TRAVA_DO_ATENDENTE) { ligar_com_a_vez }
+    raise NaoLigou, 'em_ligacao' if resultado == Waha::Ligacoes::Trava::OCUPADA
+
+    resultado
   end
 
   # Dá para mostrar o botão Ligar nesta conversa: a chave da caixa, o motor que liga e um destino 1:1.
@@ -56,10 +68,18 @@ class Waha::Ligacoes::Ligar
 
   private
 
-  def conferir!
-    raise NaoLigou, 'nao_ligou' unless self.class.disponivel?(@conversa)
-    raise NaoLigou, 'em_ligacao' if outra_em_curso?
-    raise NaoLigou, 'limite' if Waha::Ligacoes::Limite.new(@conversa.inbox).esgotado?
+  def ligar_com_a_vez
+    outra = outra_em_curso
+    raise NaoLigou.new('em_ligacao', ligacao: outra) if outra
+
+    limite = Waha::Ligacoes::Limite.new(@conversa.inbox)
+    raise NaoLigou, 'limite' unless limite.reservar(@ref)
+
+    begin
+      resposta(registrar(chamar_no_motor))
+    ensure
+      limite.liberar(@ref)
+    end
   end
 
   # A mesma ligação pedida de novo (toque duplo, rede que repetiu o pedido): devolve a que já existe.
@@ -68,8 +88,8 @@ class Waha::Ligacoes::Ligar
         .find_by("meta ->> 'ref' = ?", @ref)
   end
 
-  def outra_em_curso?
-    Call.waha.where(accepted_by_agent_id: @agente.id, status: EM_CURSO).where("meta ->> 'ref' IS DISTINCT FROM ?", @ref).exists?
+  def outra_em_curso
+    Call.waha.where(accepted_by_agent_id: @agente.id, status: EM_CURSO).where("meta ->> 'ref' IS DISTINCT FROM ?", @ref).last
   end
 
   def chamar_no_motor(tentativa: 1)
@@ -101,10 +121,20 @@ class Waha::Ligacoes::Ligar
                         meta: { 'ref' => @ref, 'initiated_at' => Time.zone.now.to_i })
     Waha::Ligacoes::LinhaDeSaida.criar!(call, @agente)
     marcar_conversa(call)
-    call
+    alcancar_o_motor(call, ligacao)
+    call.reload
   rescue ActiveRecord::RecordNotUnique
     # O motor devolveu a mesma ligação (mesmo ref) para dois pedidos ao mesmo tempo: o outro já registrou.
     Call.waha.find_by!(provider_call_id: ligacao['id'].to_s)
+  end
+
+  # O estado que o motor devolveu (a ligação achada pelo `ref` pode já estar em curso ou encerrada) e os avisos que
+  # chegaram antes do registro, pelo mesmo caminho dos avisos do motor (Waha::Ligacoes::Status).
+  def alcancar_o_motor(call, ligacao)
+    inbox = @conversa.inbox
+    evento = ligacao.to_h.stringify_keys.merge('id' => call.provider_call_id, 'direction' => 'outgoing')
+    Waha::Ligacoes::Status.new(inbox: inbox, evento: evento).perform unless evento['status'].blank? || evento['status'] == 'ringing'
+    Waha::Ligacoes::AvisosDeSaida.aplicar!(inbox, call.provider_call_id)
   end
 
   def marcar_conversa(call)
@@ -115,7 +145,10 @@ class Waha::Ligacoes::Ligar
     @conversa.update!(atributos)
   end
 
+  # `estado`, `end_reason` e `duration_seconds`: o cartão já começa no estado certo quando o motor andou antes da
+  # resposta. Ligação já encerrada não tem áudio.
   def resposta(call)
-    { call: Waha::Ligacoes::Dados.de(call), audio_url: @motor.endereco_do_audio(call.provider_call_id) }
+    dados = Waha::Ligacoes::Dados.de(call).merge(estado: call.status, end_reason: call.end_reason, duration_seconds: call.duration_seconds)
+    { call: dados, audio_url: call.terminal? ? nil : @motor.endereco_do_audio(call.provider_call_id) }
   end
 end
