@@ -121,6 +121,24 @@ export const useLigarParaOCliente = ({
     });
   };
 
+  // O servidor achou o endereço do cliente, mas a consulta demorou e ele não ligou no mesmo pedido (#3564,
+  // `tentar_ja`): o mesmo pedido, uma vez mais, já sai pelo endereço guardado. Quem ligou não vê falha nenhuma.
+  const pedirAoServidor = async (ligacao, tentativa = 1) => {
+    try {
+      return await LigacoesWahaAPI.ligar(
+        ligacao.conversationDisplayId,
+        ligacao.ref
+      );
+    } catch (erro) {
+      const deNovo =
+        tentativa === 1 &&
+        erro?.response?.data?.error === 'tentar_ja' &&
+        atual(ligacao.id);
+      if (!deNovo) throw erro;
+      return pedirAoServidor(ligacao, 2);
+    }
+  };
+
   const iniciar = async ligacao => {
     const provisorio = ligacao.id;
     iniciadas.add(provisorio);
@@ -144,10 +162,7 @@ export const useLigarParaOCliente = ({
     });
     let resposta;
     try {
-      ({ data: resposta } = await LigacoesWahaAPI.ligar(
-        ligacao.conversationDisplayId,
-        ligacao.ref
-      ));
+      ({ data: resposta } = await pedirAoServidor(ligacao));
     } catch (erro) {
       if (atual(provisorio)) erroDaApi(provisorio, erro);
       else if (!ligacoes.emCurso) fecharAudio();
@@ -244,9 +259,11 @@ export const useLigarParaOCliente = ({
 
   const cancelar = ligacao => {
     ligacoes.remover(ligacao.id);
-    // Ainda sem registro: o pedido em andamento vê o cartão sumir e desliga sozinho.
+    // Ainda sem registro: o servidor fica sabendo pelo `ref` e não liga (#3564); se já tiver ligado, o pedido em
+    // andamento vê o cartão sumir e desliga sozinho.
     if (typeof ligacao.id === 'number')
       LigacoesWahaAPI.desligar(ligacao.id).catch(() => {});
+    else LigacoesWahaAPI.desistir(ligacao.ref).catch(() => {});
     if (!ligacoes.emCurso) fecharAudio();
   };
 

@@ -12,7 +12,7 @@ import { ESTADOS } from '../estados';
 import { rascunhoDaSaida, useLigarParaOCliente } from '../useLigarParaOCliente';
 
 vi.mock('dashboard/api/ligacoesWaha', () => ({
-  default: { ligar: vi.fn(), desligar: vi.fn() },
+  default: { ligar: vi.fn(), desligar: vi.fn(), desistir: vi.fn() },
 }));
 
 vi.mock('dashboard/composables/audioDaLigacaoWaha', () => ({
@@ -80,6 +80,7 @@ describe('o atendente liga para o cliente (#3509)', () => {
     abrirMicrofone.mockResolvedValue({});
     LigacoesWahaAPI.ligar.mockResolvedValue(RESPOSTA);
     LigacoesWahaAPI.desligar.mockResolvedValue({});
+    LigacoesWahaAPI.desistir.mockResolvedValue({});
     conectar.mockImplementation(async (_url, opcoes) => {
       opcoesDoAudio = opcoes;
     });
@@ -130,6 +131,50 @@ describe('o atendente liga para o cliente (#3509)', () => {
     responder(RESPOSTA);
     await flushPromises();
     expect(cartao()).toMatchObject({ id: 90, estado: ESTADOS.CHAMANDO });
+  });
+
+  it('o servidor achou o número, mas a consulta demorou (tentar_ja): pede de novo sozinho, uma vez, sem mostrar falha (#3564)', async () => {
+    const demorou = { response: { data: { error: 'tentar_ja' } } };
+    LigacoesWahaAPI.ligar
+      .mockRejectedValueOnce(demorou)
+      .mockResolvedValueOnce(RESPOSTA);
+
+    await ligar();
+
+    expect(LigacoesWahaAPI.ligar).toHaveBeenCalledTimes(2);
+    expect(LigacoesWahaAPI.ligar).toHaveBeenLastCalledWith(42, 'r-1');
+    expect(cartao()).toMatchObject({ id: 90, estado: ESTADOS.CHAMANDO });
+  });
+
+  it('tentar_ja de novo na segunda vez: não insiste, e o cartão diz que não deu', async () => {
+    LigacoesWahaAPI.ligar.mockRejectedValue({
+      response: { data: { error: 'tentar_ja' } },
+    });
+
+    await ligar();
+
+    expect(LigacoesWahaAPI.ligar).toHaveBeenCalledTimes(2);
+    expect(cartao().estado).toBe(ESTADOS.NAO_LIGOU);
+  });
+
+  it('cancelou durante a consulta e o servidor respondeu tentar_ja: não pede de novo nem abre o áudio', async () => {
+    let recusar;
+    LigacoesWahaAPI.ligar.mockReturnValue(
+      new Promise((_, reject) => {
+        recusar = reject;
+      })
+    );
+    await ligar();
+    expect(cartao().saida.microfonePronto).toBe(true);
+
+    fluxo.cancelar(cartao());
+    recusar({ response: { data: { error: 'tentar_ja' } } });
+    await flushPromises();
+
+    expect(LigacoesWahaAPI.desistir).toHaveBeenCalledWith('r-1');
+    expect(LigacoesWahaAPI.ligar).toHaveBeenCalledTimes(1);
+    expect(ligacoes.ligacoes).toHaveLength(0);
+    expect(conectar).not.toHaveBeenCalled();
   });
 
   it('microfone negado: o cliente nunca é chamado', async () => {

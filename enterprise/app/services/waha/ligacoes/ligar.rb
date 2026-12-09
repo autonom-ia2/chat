@@ -9,7 +9,8 @@
 #   dígito, e o palpite não toca em ninguém. Antes de ligar por ele, o painel pergunta ao motor da caixa qual é o
 #   endereço real (check-exists, o mesmo do aviso do agendamento, Crm::BookingV2::Notices::WahaChat), liga para o que o
 #   WhatsApp devolveu e o guarda no contato (Waha::ContactChatId), como a WAHA faz a cada mensagem recebida: a próxima
-#   ligação e as mensagens já saem por ele. Sem WhatsApp: não liga (sem_whatsapp). Caixa desconectada (o motor responde
+#   ligação e as mensagens já saem por ele. Quem cancelou no cartão durante a consulta não liga (desistir!).
+#   Sem WhatsApp: não liga (sem_whatsapp). Caixa desconectada (o motor responde
 #   422): caixa_desconectada. Motor com erro na hora: tenta mais uma vez sozinho; sem resposta no prazo, não ligou.
 # - Uma ligação por atendente, como no atender: com outra em curso, recusa e diz qual (o painel mostra a linha "já em
 #   ligação" com "Abrir a ligação"). Duas abas do mesmo atendente não passam juntas (Waha::Ligacoes::Trava).
@@ -31,6 +32,8 @@ class Waha::Ligacoes::Ligar
   CONSULTA_QUE_AINDA_LIGA = 4
   # Quanto a trava do atendente dura, no máximo: o pior caso do Ligar, com folga.
   TRAVA_DO_ATENDENTE = 90
+  # Quanto vale o cancelamento que chegou antes de o servidor ligar (#3564): mais que o pior caso do pedido.
+  DESISTIU_POR = 120
 
   # Por que não ligou, para o cartão dizer o que fazer. `motivo` vai na resposta da API; `ligacao` é a outra ligação
   # em curso deste atendente (motivo em_ligacao), quando já existe.
@@ -81,6 +84,16 @@ class Waha::Ligacoes::Ligar
     contato = conversation.contact
     confirmado(contato) || do_telefone(contato) ||
       endereco_direto(Waha::ContactChatId.values(contato, :source_id, contact_inbox: conversation.contact_inbox))
+  end
+
+  # Quem cancelou no cartão enquanto o servidor preparava a ligação (#3564: a consulta do número leva alguns segundos).
+  # O pedido em andamento com este `ref` confere a marca antes de ligar e não chama o cliente.
+  def self.desistir!(agent:, ref:)
+    ::Redis::Alfred.setex(chave_da_desistencia(agent.id, ref), '1', DESISTIU_POR)
+  end
+
+  def self.chave_da_desistencia(agente_id, ref)
+    "waha:ligacao:desistiu:agente:#{agente_id}:#{ref}"
   end
 
   # O endereço que a WAHA já confirmou para o contato (chat id ou jid), ou nil.
@@ -137,7 +150,8 @@ class Waha::Ligacoes::Ligar
 
   # O endereço que o WhatsApp devolveu para o telefone do contato. A consulta que demorou deixa pouco do prazo do pedido
   # (15 s, Rack::Timeout) para o POST que liga: cortado no meio, o cliente tocaria sem registro nem áudio. Passou de
-  # CONSULTA_QUE_AINDA_LIGA, o endereço fica guardado e não liga agora; o "Tentar de novo" já sai por ele, sem consulta.
+  # CONSULTA_QUE_AINDA_LIGA, o endereço fica guardado e não liga agora (`tentar_ja`): o painel repete o pedido sozinho,
+  # uma vez, e ele já sai pelo endereço guardado, sem consulta.
   def endereco_pelo_whatsapp(contato)
     telefone = contato.phone_number
     inicio = Process.clock_gettime(Process::CLOCK_MONOTONIC)
@@ -147,7 +161,7 @@ class Waha::Ligacoes::Ligar
     raise NaoLigou, 'nao_ligou' if destino.nil?
 
     guardar_no_contato(contato, telefone, endereco)
-    raise NaoLigou, 'nao_ligou' if Process.clock_gettime(Process::CLOCK_MONOTONIC) - inicio > CONSULTA_QUE_AINDA_LIGA
+    raise NaoLigou, 'tentar_ja' if Process.clock_gettime(Process::CLOCK_MONOTONIC) - inicio > CONSULTA_QUE_AINDA_LIGA
 
     destino
   end
@@ -183,7 +197,10 @@ class Waha::Ligacoes::Ligar
     consultar(telefone, 2)
   end
 
+  # Antes de cada tentativa (a primeira e a repetida): quem cancelou no cartão enquanto o servidor preparava não liga.
   def chamar_no_motor(destino, tentativa: 1)
+    raise NaoLigou, 'cancelada' if ::Redis::Alfred.exists?(self.class.chave_da_desistencia(@agente.id, @ref))
+
     @motor.ligar(to: destino, ref: @ref)
   rescue Waha::Client::Timeout
     ja_ligou || (tentativa == 1 ? chamar_no_motor(destino, tentativa: 2) : raise(NaoLigou, 'nao_ligou'))

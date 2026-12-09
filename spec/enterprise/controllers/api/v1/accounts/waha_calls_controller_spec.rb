@@ -277,6 +277,25 @@ RSpec.describe 'WAHA Calls API (#3502)', type: :request do
         expect(response.parsed_body).to eq('error' => 'nao_ligou')
         expect(Call.count).to eq(0)
       end
+
+      it 'cancelou no cartão antes de o servidor ligar: o pedido com aquele ref não chama o cliente' do
+        allow(motor).to receive(:endereco_do_numero).and_return('551187654321@c.us')
+
+        post "#{base}/desistir", params: { ref: 'r1' }, headers: agent.create_new_auth_token, as: :json
+        expect(response).to have_http_status(:no_content)
+        ligar
+
+        expect(response).to have_http_status(:unprocessable_entity)
+        expect(response.parsed_body).to eq('error' => 'cancelada')
+        expect(motor).not_to have_received(:ligar)
+        expect(Call.count).to eq(0)
+      end
+
+      it 'ref maior que um uuid: recusa sem gravar a marca' do
+        post "#{base}/desistir", params: { ref: 'x' * 65 }, headers: agent.create_new_auth_token, as: :json
+
+        expect(response).to have_http_status(:unprocessable_entity)
+      end
     end
 
     it 'já em ligação (em outra aba ou aparelho): diz qual, para o cartão levar até ela' do
