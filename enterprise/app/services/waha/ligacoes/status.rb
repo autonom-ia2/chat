@@ -142,18 +142,20 @@ class Waha::Ligacoes::Status
 
   def acrescentar_na_linha(call)
     return Waha::Ligacoes::LinhaDeSaida.terminou!(call) if call.outgoing?
+    return atendida_na_linha(call, call.accepted_by_agent&.available_name) if call.accepted_by_agent_id.present?
 
-    if call.accepted_by_agent_id.present?
-      Waha::Ligacoes::LinhaDaConversa.atualizar!(@inbox, call_id, 'ended',
-                                                 'agente' => call.accepted_by_agent&.available_name,
-                                                 'duracao' => call.duration_seconds, 'caiu' => CAIU.include?(call.end_reason) || nil)
-    elsif (agente_ia = Waha::Ligacoes::Ia::Atendimento.nome_na_linha(call))
-      # A agente de IA atendeu (#3530) e o cliente desligou.
-      Waha::Ligacoes::LinhaDaConversa.atualizar!(@inbox, call_id, 'ended', 'agente' => agente_ia, 'duracao' => call.duration_seconds,
-                                                                     'caiu' => CAIU.include?(call.end_reason) || nil)
-    elsif call.end_reason == 'accepted_elsewhere'
-      Waha::Ligacoes::LinhaDaConversa.atualizar!(@inbox, call_id, 'answered', 'no_celular' => true)
-    end
+    # A agente de IA atendeu (#3530) e o cliente desligou.
+    agente_ia = Waha::Ligacoes::Ia::Atendimento.nome_na_linha(call)
+    return atendida_na_linha(call, agente_ia) if agente_ia
+    return unless call.end_reason == 'accepted_elsewhere'
+
+    Waha::Ligacoes::LinhaDaConversa.atualizar!(@inbox, call_id, 'answered', 'no_celular' => true)
+  end
+
+  def atendida_na_linha(call, agente)
+    Waha::Ligacoes::LinhaDaConversa.atualizar!(@inbox, call_id, 'ended',
+                                               'agente' => agente, 'duracao' => call.duration_seconds,
+                                               'caiu' => CAIU.include?(call.end_reason) || nil)
   end
 
   def registrar_gravacao

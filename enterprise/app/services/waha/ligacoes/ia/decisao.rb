@@ -37,7 +37,7 @@ class Waha::Ligacoes::Ia::Decisao
     return unless @call.account.feature_enabled?(Autonomia::Agents::LigacoesNaTela::FLAG)
 
     agente = Autonomia::Agents::QuemResponde.agent_inbox(@call.conversation)&.agent
-    agente if agente&.atende_cliente? && agente.ligacoes&.dig('inbound')
+    agente if atende_ligacoes?(agente)
   end
 
   # Sem a chave da conta, ou com a OpenAI recusando, o cartão não promete que ela atende (o job ainda tenta), e "Deixar
@@ -47,6 +47,11 @@ class Waha::Ligacoes::Ia::Decisao
   end
 
   private
+
+  # A agente que atende o cliente e tem as ligações recebidas ligadas.
+  def atende_ligacoes?(agente)
+    agente&.atende_cliente? && agente.ligacoes&.dig('inbound')
+  end
 
   def espera(resposta)
     regra = aberta? ? resposta['business_hours'] : resposta['outside']
