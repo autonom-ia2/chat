@@ -26,9 +26,12 @@ const props = defineProps({
   semNome: { type: Boolean, default: false },
   // O servidor não tirou um item ({ nome }): ele voltou para a lista e a caixa avisa.
   falhaAoTirar: { type: Object, default: null },
+  // #3532 — o material como o servidor o vê (useConversaDeCriacao `fonteDoMaterial`): o motivo diz o que houve e o passo.
+  fonteDoMaterial: { type: Function, default: () => null },
 });
 
-const emit = defineEmits(['anexar', 'site', 'tirar', 'reler']);
+// `contar`: "Contar na conversa" leva ao campo da conversa (quem usa a caixa sabe onde ele está).
+const emit = defineEmits(['anexar', 'site', 'tirar', 'reler', 'contar']);
 
 const { t } = useI18n();
 const NS = 'AGENTS.JORNADA.CRIAR.BASE';
@@ -53,6 +56,8 @@ const botaoArquivo = ref(null);
 const cancelar = ref(null);
 // Elemento de cada linha, para devolver o foco ao "⋯" dela (não reativo: só o foco usa).
 const linhas = {};
+// #3532 — "Mandar arquivo" e "Corrigir o endereço" num material com problema: o novo entra no lugar dele.
+const substituindo = ref(null);
 
 // O estado da conversa em três palavras: lendo (enviando, na fila ou sendo lido), pronto e problema
 // (não deu para ler, ou grande demais e nem foi mandado).
@@ -65,11 +70,16 @@ const ESTADO_NA_CAIXA = {
 const estadoNaCaixa = material =>
   ESTADO_NA_CAIXA[props.estadoDoMaterial(material)] || 'lendo';
 
-const linhaDe = material => ({
-  id: material.id,
-  reference: material.nome,
-  source_type: material.tipo === 'site' ? 'link' : 'file',
-});
+const linhaDe = material => {
+  const fonte = props.fonteDoMaterial(material);
+  return {
+    ...fonte,
+    id: material.id,
+    reference: material.nome,
+    source_type:
+      fonte?.source_type || (material.tipo === 'site' ? 'link' : 'file'),
+  };
+};
 
 const problemaDe = material => {
   const estado = props.estadoDoMaterial(material);
@@ -79,9 +89,11 @@ const problemaDe = material => {
 };
 
 // Só conta o que ocupa vaga no servidor (grande demais ou que nem subiu fica de fora).
-const cheia = computed(
+const lotada = computed(
   () => props.itens.filter(ocupaVaga).length >= MAX_FONTES
 );
+// Trocar um material não ocupa vaga nova.
+const cheia = computed(() => lotada.value && !substituindo.value);
 
 const guardarLinha = material => elemento => {
   linhas[material.id] = elemento?.$el || null;
@@ -89,13 +101,24 @@ const guardarLinha = material => elemento => {
 
 const alternarAdicionar = async () => {
   aviso.value = '';
+  substituindo.value = null;
   adicionando.value = !adicionando.value;
   if (!adicionando.value) return;
   await nextTick();
   botaoArquivo.value?.$el?.focus();
 };
 
-const escolherArquivo = () => seletor.value?.click();
+const escolherArquivo = (material = null) => {
+  substituindo.value = material;
+  seletor.value?.click();
+};
+
+// O novo entrou: o que ele substitui sai da base (sem perguntar: foi a própria pessoa que pediu a troca).
+const tirarOSubstituido = () => {
+  const antigo = substituindo.value;
+  substituindo.value = null;
+  if (antigo) emit('tirar', antigo);
+};
 
 // O painel some depois de mandar: o foco volta ao botão que o abriu (não cai no body).
 const fecharAdicionar = async () => {
@@ -118,6 +141,7 @@ const aoEscolherArquivo = evento => {
     return;
   }
   emit('anexar', arquivo);
+  tirarOSubstituido();
   anuncio.value = t(`${NS}.ENTROU`, { item: arquivo.name });
   fecharAdicionar();
 };
@@ -134,20 +158,36 @@ const mandarSite = () => {
     return;
   }
   emit('site', endereco);
+  tirarOSubstituido();
   anuncio.value = t(`${NS}.ENTROU`, { item: site.value.trim() });
   site.value = '';
   fecharAdicionar();
 };
 
-const mandarOutro = async material => {
-  if (material.tipo !== 'site') {
-    escolherArquivo();
-    return;
-  }
+const abrirCampoDoSite = async (material, endereco = '') => {
+  substituindo.value = material;
+  site.value = endereco;
+  erroSite.value = '';
   adicionando.value = true;
   await nextTick();
   campoSite.value?.focus();
 };
+
+// O site sem motivo do servidor (de antes do #3532) continua indo para o campo do site; com motivo, "Mandar arquivo" é
+// mesmo um arquivo.
+const mandarOutro = material => {
+  if (material.tipo === 'site' && !props.fonteDoMaterial(material)?.motivo) {
+    abrirCampoDoSite(null);
+    return;
+  }
+  escolherArquivo(material);
+};
+
+const corrigirEndereco = material =>
+  abrirCampoDoSite(
+    material,
+    props.fonteDoMaterial(material)?.reference || material.nome
+  );
 
 // Ref dentro do v-for vem como lista; só uma confirmação fica aberta por vez.
 const pedirTirar = async material => {
@@ -243,12 +283,18 @@ const aoTeclarConfirmacao = evento => {
         :fonte="linhaDe(material)"
         :estado="estadoNaCaixa(material)"
         :problema="problemaDe(material)"
-        :nome-agente="nome"
+        :nome-agente="
+          semNome ? t('AGENTS.JORNADA.PAGINA.SABE.MOTIVO.O_AGENTE') : nome
+        "
         :pode-gerenciar="podeGerenciar"
         :pode-reler="false"
+        pode-contar
+        pode-corrigir-endereco
         nome-em-duas-linhas
         @tirar="pedirTirar(material)"
         @mandar-outro="mandarOutro(material)"
+        @contar="emit('contar')"
+        @corrigir-endereco="corrigirEndereco(material)"
       >
         <div
           v-if="confirmando === material.id"

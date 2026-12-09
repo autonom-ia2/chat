@@ -1137,6 +1137,7 @@ const tirarPergunta = id => {
         :erro-ler="fontesFalharam"
         :fase2="fase2"
         :conferencias="comConferencias ? conferencias : null"
+        :pode-contar="podeMudar"
         @fechar="fechar"
         @corrigir="corrigirDoMaterial"
         @reler="lerFontes"

@@ -812,4 +812,54 @@ describe('GavetaOQueSabe', () => {
       lendo.unmount();
     });
   });
+
+  // #3532 — na página do agente pronto: "Contar na conversa" abre "Mudar {nome}" (o mesmo `corrigir` do cartão) só no
+  // agente que aceita mudar conversando, e "Corrigir o endereço" troca o site que não existe pelo corrigido.
+  describe('com o motivo do servidor', () => {
+    const quebrado = fonte(5, {
+      source_type: 'link',
+      reference: 'https://loja.com.br/precos',
+      status: 'failed',
+      motivo: 'site_nao_existe',
+    });
+    const fechado = fonte(6, {
+      source_type: 'link',
+      reference: 'https://loja.com.br',
+      status: 'failed',
+      motivo: 'site_fechado',
+    });
+
+    it('leads to "Mudar" only on an agent that changes by conversation', async () => {
+      preparar([fechado]);
+      const wrapper = montar({ podeContar: true });
+      await clicar('[data-acao="contar"]');
+      expect(wrapper.emitted('corrigir')).toHaveLength(1);
+      wrapper.unmount();
+
+      const semConversa = montar();
+      expect(no('[data-acao="contar"]')).toBeNull();
+      expect(no('[data-acao="arquivo"]')).not.toBeNull();
+      semConversa.unmount();
+    });
+
+    it('fixes the address: the field comes filled, the corrected site goes in and the old one goes out', async () => {
+      preparar([quebrado]);
+      const wrapper = montar();
+      await clicar('[data-acao="endereco"]');
+      const campo = no('[data-site]');
+      expect(campo.value).toBe('https://loja.com.br/precos');
+      campo.value = 'https://loja.com.br/tabela';
+      campo.dispatchEvent(new Event('input'));
+      await clicar('[data-mandar-site]');
+      expect(store.dispatch.mock.calls.map(chamada => chamada[0])).toEqual([
+        'autonomiaSources/create',
+        'autonomiaSources/remove',
+      ]);
+      expect(store.dispatch.mock.calls[1][1]).toEqual({
+        agentId: 7,
+        sourceId: 5,
+      });
+      wrapper.unmount();
+    });
+  });
 });

@@ -16,6 +16,9 @@ import MaterialDaConversa from './MaterialDaConversa.vue';
 const props = defineProps({
   falas: { type: Array, required: true },
   estadoDoMaterial: { type: Function, required: true },
+  // #3532 — o material como o servidor o vê (motivo, nova leitura, o que faltou) e o nome que os balões usam.
+  fonteDoMaterial: { type: Function, default: () => null },
+  nomeDoAgente: { type: String, default: '' },
   pensando: { type: Boolean, default: false },
   demorando: { type: Boolean, default: false },
   falhou: { type: Boolean, default: false },
@@ -147,8 +150,11 @@ defineExpose({ abrirArquivos, focar: () => compositor.value?.focar() });
             v-if="fala.de === 'material'"
             :material="fala.material"
             :estado="estadoDoMaterial(fala.material)"
+            :fonte="fonteDoMaterial(fala.material)"
+            :nome-agente="nomeDoAgente"
             @mandar-outro="abrirArquivos"
             @tirar="emit('tirar', $event)"
+            @contar="compositor?.focar()"
           />
           <div
             v-else

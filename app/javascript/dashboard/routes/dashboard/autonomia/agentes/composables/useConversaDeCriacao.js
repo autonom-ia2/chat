@@ -221,6 +221,12 @@ export function useConversaDeCriacao({
     return estadosDasFontes.value[material.fonteId] || estadoDaFonte(null);
   };
 
+  // #3532 — o material como o servidor o vê (motivo, nova leitura, o que faltou), para a caixa e o balão dizerem o porquê.
+  const fonteDoMaterial = material =>
+    (material.fonteId &&
+      (fontes.value || []).find(fonte => fonte.id === material.fonteId)) ||
+    null;
+
   const opcoesDeInicio = () => {
     if (agenteExistente.value) return { agentId: agenteExistente.value.id };
     const ajudante = papel() === PAPEL_AJUDANTE_NA_QUERY;
@@ -759,6 +765,7 @@ export function useConversaDeCriacao({
     falhaAoSubir,
     carregarBase,
     estadoDoMaterial,
+    fonteDoMaterial,
     agenteId,
     agenteGerado,
     fechada,

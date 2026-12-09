@@ -1,0 +1,164 @@
+import {
+  ACAO,
+  avisoDaFonte,
+  horaDaNovaLeitura,
+  problemaDaFonte,
+  tentandoDeNovo,
+} from '../../utils/motivoDaFonte';
+
+// #3532 — o motivo do servidor vira título, texto e no máximo duas ações, e nenhuma ação leva a um lugar que não existe.
+const M = 'AGENTS.JORNADA.PAGINA.SABE.MOTIVO';
+const TUDO = { podeContar: true, podeCorrigirEndereco: true, podeReler: true };
+const AGORA = new Date('2026-12-09T17:40:00Z');
+const site = (motivo, extra = {}) => ({
+  source_type: 'link',
+  reference: 'https://loja.com.br',
+  status: 'failed',
+  motivo,
+  ...extra,
+});
+
+describe('problemaDaFonte', () => {
+  it.each([
+    ['site_fechado', 'SITE_FECHADO', [ACAO.CONTAR, ACAO.ARQUIVO]],
+    ['site_sem_texto', 'SITE_SEM_TEXTO', [ACAO.CONTAR, ACAO.ARQUIVO]],
+    ['site_nao_existe', 'SITE_NAO_EXISTE', [ACAO.ENDERECO, ACAO.ARQUIVO]],
+    ['site_fora_do_ar', 'SITE_FORA_DO_AR', [ACAO.CONTAR, ACAO.ARQUIVO]],
+    ['site_nao_e_pagina', 'SITE_NAO_E_PAGINA', [ACAO.CONTAR, ACAO.ARQUIVO]],
+    ['arquivo_sem_texto', 'ARQUIVO_SEM_TEXTO', [ACAO.ARQUIVO, ACAO.CONTAR]],
+    ['grande_demais', 'GRANDE_DEMAIS', [ACAO.ARQUIVO]],
+    ['arquivo_estragado', 'ARQUIVO_ESTRAGADO', [ACAO.ARQUIVO]],
+    ['erro_nosso', 'ERRO_NOSSO', [ACAO.CONTAR, ACAO.LER]],
+    ['pouco_para_usar', 'POUCO_PARA_USAR', [ACAO.ARQUIVO, ACAO.CONTAR]],
+    ['ocr', 'OCR', [ACAO.ARQUIVO, ACAO.CONTAR]],
+  ])(
+    'says what happened with %s and gives the step',
+    (motivo, chave, acoes) => {
+      expect(problemaDaFonte(site(motivo), { ...TUDO, agora: AGORA })).toEqual({
+        titulo: `${M}.${chave}.TITULO`,
+        texto: `${M}.${chave}.TEXTO`,
+        acoes,
+        agendado: false,
+      });
+    }
+  );
+
+  it('keeps the old text when the server sent no known reason', () => {
+    expect(problemaDaFonte(site(null), TUDO)).toBeNull();
+    expect(problemaDaFonte(site('sem_cabecalho'), TUDO)).toBeNull();
+    expect(problemaDaFonte(site('aceito_com_aviso'), TUDO)).toBeNull();
+  });
+
+  it('while the reading by itself is still ahead, asks nothing and only offers the conversation', () => {
+    const fonte = site('site_fora_do_ar', {
+      nova_leitura_em: '2026-12-09T18:40:00Z',
+    });
+    expect(problemaDaFonte(fonte, { ...TUDO, agora: AGORA })).toEqual({
+      titulo: `${M}.SITE_FORA_DO_AR.TITULO`,
+      texto: `${M}.SITE_FORA_DO_AR.AGENDADO`,
+      acoes: [ACAO.CONTAR],
+      agendado: true,
+    });
+  });
+
+  it('once the time passed without the reading starting, shows the final text with its actions', () => {
+    const fonte = site('erro_nosso', {
+      nova_leitura_em: '2026-12-09T17:00:00Z',
+    });
+    const problema = problemaDaFonte(fonte, { ...TUDO, agora: AGORA });
+    expect(problema.agendado).toBe(false);
+    expect(problema.texto).toBe(`${M}.ERRO_NOSSO.TEXTO`);
+    expect(problema.acoes).toEqual([ACAO.CONTAR, ACAO.LER]);
+  });
+
+  it('without the conversation, leads to a file and the text says so', () => {
+    const problema = problemaDaFonte(site('site_fechado'), {
+      podeCorrigirEndereco: true,
+      podeReler: true,
+    });
+    expect(problema.texto).toBe(`${M}.SITE_FECHADO.TEXTO_SEM_CONVERSA`);
+    expect(problema.acoes).toEqual([ACAO.ARQUIVO]);
+
+    const agendado = problemaDaFonte(
+      site('erro_nosso', { nova_leitura_em: '2026-12-09T18:40:00Z' }),
+      { agora: AGORA }
+    );
+    expect(agendado.texto).toBe(`${M}.ERRO_NOSSO.AGENDADO_SEM_CONVERSA`);
+    expect(agendado.acoes).toEqual([ACAO.ARQUIVO]);
+  });
+
+  it('where the address cannot be fixed or the material read again, those buttons do not show', () => {
+    expect(problemaDaFonte(site('site_nao_existe'), {}).acoes).toEqual([
+      ACAO.ARQUIVO,
+    ]);
+    expect(
+      problemaDaFonte(site('erro_nosso'), { podeContar: true }).acoes
+    ).toEqual([ACAO.CONTAR]);
+  });
+
+  it('asks for another photo when the letters of a photo could not be read', () => {
+    const foto = {
+      source_type: 'foto',
+      status: 'ready',
+      motivo: 'ocr',
+      reference: 'cardapio.jpg',
+    };
+    expect(problemaDaFonte(foto, TUDO)).toMatchObject({
+      titulo: `${M}.FOTO_ILEGIVEL.TITULO`,
+      acoes: [ACAO.FOTO, ACAO.CONTAR],
+    });
+  });
+});
+
+describe('avisoDaFonte', () => {
+  const fraca = faltou => ({
+    status: 'ready',
+    motivo: 'aceito_com_aviso',
+    review: { status: 'accepted', label: 'fraca', faltou },
+  });
+
+  it('says what is missing in a weak material that went in', () => {
+    expect(
+      avisoDaFonte(fraca(['precos', 'prazos']), { podeContar: true })
+    ).toEqual({
+      texto: `${M}.AVISO`,
+      itens: [`${M}.FALTOU.PRECOS`, `${M}.FALTOU.PRAZOS`],
+      acao: ACAO.CONTAR,
+    });
+    expect(avisoDaFonte(fraca(['precos']))).toMatchObject({
+      texto: `${M}.AVISO_SEM_CONVERSA`,
+      acao: ACAO.ARQUIVO,
+    });
+  });
+
+  it('without the list, shows only Ready', () => {
+    expect(avisoDaFonte(fraca([]), { podeContar: true })).toBeNull();
+    expect(
+      avisoDaFonte(fraca(['desconhecido']), { podeContar: true })
+    ).toBeNull();
+  });
+});
+
+describe('horaDaNovaLeitura', () => {
+  it('shows the time in the account time zone, not the device one', () => {
+    const fonte = { nova_leitura_em: '2026-12-09T18:40:00Z' };
+    expect(
+      horaDaNovaLeitura(fonte, { fuso: 'America/Sao_Paulo', idioma: 'pt-BR' })
+    ).toBe('15:40');
+    expect(
+      horaDaNovaLeitura(fonte, { fuso: 'Europe/Lisbon', idioma: 'pt-BR' })
+    ).toBe('18:40');
+    expect(horaDaNovaLeitura({}, { fuso: 'UTC', idioma: 'pt-BR' })).toBe('');
+  });
+});
+
+describe('tentandoDeNovo', () => {
+  it('knows when the server is reading again by itself', () => {
+    expect(tentandoDeNovo({ metadata: { progresso: { tentativa: 2 } } })).toBe(
+      true
+    );
+    expect(tentandoDeNovo({ metadata: { progresso: { pagina: 1 } } })).toBe(
+      false
+    );
+  });
+});

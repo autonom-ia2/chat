@@ -1599,7 +1599,86 @@
           "ATENCAO": "Precisa de você",
           "ATENCAO_TEXTO": "{nome} não usa este material até você mandar outro.",
           "LENDO_FOTO": "Lendo o texto da foto…",
-          "LENDO_PAGINA": "Lendo a página {pagina} de {total}…"
+          "LENDO_PAGINA": "Lendo a página {pagina} de {total}…",
+          "MOTIVO": {
+            "SITE_FECHADO": {
+              "TITULO": "Este site não deixa ler",
+              "TEXTO": "Muitos sites bloqueiam a leitura automática, e {nome} ainda não sabe o que está nele. Abra o site, copie o texto e cole na conversa.",
+              "TEXTO_SEM_CONVERSA": "Muitos sites bloqueiam a leitura automática, e {nome} ainda não sabe o que está nele. Mande um arquivo com o mesmo conteúdo."
+            },
+            "SITE_NAO_EXISTE": {
+              "TITULO": "Esta página não existe",
+              "TEXTO": "Confira se o endereço está certo. Se ele não abrir nem no seu celular, mande um arquivo com o mesmo conteúdo."
+            },
+            "SITE_FORA_DO_AR": {
+              "TITULO": "O site não abriu",
+              "AGENDADO": "Tentei 3 vezes e ele não respondeu. Vou tentar de novo sozinho às {hora}. Se tiver pressa, conte na conversa o que tem nele.",
+              "AGENDADO_SEM_CONVERSA": "Tentei 3 vezes e ele não respondeu. Vou tentar de novo sozinho às {hora}. Se tiver pressa, mande um arquivo com o mesmo conteúdo.",
+              "TEXTO": "Tentei de novo mais tarde e ele continua sem responder, e {nome} ainda não sabe o que está nele. Se o site abrir no seu celular, copie o texto e cole na conversa. Se não abrir, mande um arquivo com o mesmo conteúdo.",
+              "TEXTO_SEM_CONVERSA": "Tentei de novo mais tarde e ele continua sem responder, e {nome} ainda não sabe o que está nele. Mande um arquivo com o mesmo conteúdo."
+            },
+            "SITE_SEM_TEXTO": {
+              "TITULO": "Não consegui ler este site por aqui",
+              "TEXTO": "Ele não mostra o texto para a leitura automática, e {nome} ainda não sabe o que está nele. Abra o site e copie o texto para a conversa. Se não der para copiar, tire um print da tela e mande como foto.",
+              "TEXTO_SEM_CONVERSA": "Ele não mostra o texto para a leitura automática, e {nome} ainda não sabe o que está nele. Mande um arquivo com o mesmo conteúdo, ou um print da tela como foto."
+            },
+            "SITE_NAO_E_PAGINA": {
+              "TITULO": "Este endereço não é uma página",
+              "TEXTO": "Ele leva a um vídeo, uma foto ou um arquivo para baixar, e {nome} ainda não sabe o que tem nele. Conte na conversa o que importa.",
+              "TEXTO_SEM_CONVERSA": "Ele leva a um vídeo, uma foto ou um arquivo para baixar, e {nome} ainda não sabe o que tem nele. Mande um arquivo com o mesmo conteúdo."
+            },
+            "ARQUIVO_SEM_TEXTO": {
+              "TITULO": "Não deu para ler as letras deste arquivo",
+              "TEXTO": "A foto ou o escaneado saiu escuro ou borrado, e {nome} ainda não sabe o que está nele. Tire outra foto com boa luz e de perto, ou mande o arquivo original."
+            },
+            "GRANDE_DEMAIS": {
+              "TITULO": "Este arquivo é grande demais",
+              "TEXTO": "Não consigo ler um arquivo desse tamanho, e {nome} ainda não sabe o que está nele. Mande um arquivo menor, só com as páginas de preços e regras."
+            },
+            "ARQUIVO_ESTRAGADO": {
+              "TITULO": "Não consegui abrir este arquivo",
+              "TEXTO": "Abra o arquivo no celular ou no computador. Se abrir, salve como PDF e mande de novo. Se não abrir, peça outra cópia a quem mandou."
+            },
+            "ERRO_NOSSO": {
+              "TITULO": "Deu um problema do meu lado",
+              "AGENDADO": "Vou tentar de novo sozinho às {hora}. Não precisa fazer nada. Se tiver pressa, conte na conversa o que tem nele.",
+              "AGENDADO_SEM_CONVERSA": "Vou tentar de novo sozinho às {hora}. Não precisa fazer nada. Se tiver pressa, mande um arquivo com o mesmo conteúdo.",
+              "TEXTO": "Tentei de novo mais tarde e não consegui, e {nome} ainda não sabe o que está nele. Conte na conversa o que tem nele.",
+              "TEXTO_SEM_CONVERSA": "Tentei de novo mais tarde e não consegui, e {nome} ainda não sabe o que está nele. Mande um arquivo com o mesmo conteúdo."
+            },
+            "POUCO_PARA_USAR": {
+              "TITULO": "Li, mas quase nada dá para usar",
+              "TEXTO": "O texto veio pouco ou embaralhado, e {nome} não vai usar este. Mande o arquivo original, de preferência Word ou PDF."
+            },
+            "OCR": {
+              "TITULO": "As letras saíram embaralhadas",
+              "TEXTO": "Não deu para entender o texto, e {nome} não vai usar este. Mande o arquivo original, de preferência Word ou PDF."
+            },
+            "FOTO_ILEGIVEL": {
+              "TITULO": "Não deu para entender as letras da foto",
+              "TEXTO": "A foto saiu escura, borrada ou torta, e {nome} não vai usar esta. Tire outra com boa luz, de perto e reta."
+            },
+            "TENTANDO": "Demorou. Tentando de novo…",
+            "AVISO": "Fala pouco de {itens}. Se {nome} precisar saber, conte na conversa.",
+            "AVISO_SEM_CONVERSA": "Fala pouco de {itens}. Se {nome} precisar saber, mande um arquivo com isso.",
+            "O_AGENTE": "o agente",
+            "ACAO": {
+              "CONTAR": "Contar na conversa",
+              "ARQUIVO": "Mandar arquivo",
+              "ENDERECO": "Corrigir o endereço",
+              "LER": "Ler de novo",
+              "FOTO": "Mandar outra foto"
+            },
+            "FALTOU": {
+              "PRECOS": "preço",
+              "PAGAMENTO": "forma de pagamento",
+              "PRAZOS": "prazos",
+              "REGRAS": "regras",
+              "PRODUTOS": "produtos",
+              "HORARIOS": "horário",
+              "CONTATO": "contato"
+            }
+          }
         },
         "ONDE": {
           "TITULO": "Onde e quando {nome} responde",
@@ -2053,6 +2132,7 @@
           "PRONTO": "Pronto",
           "FILA": "Vou ler assim que começarmos",
           "ATENCAO": "Não consegui ler este arquivo",
+          "ATENCAO_SITE": "Não consegui ler este site",
           "ATENCAO_TEXTO": "Mande outro arquivo ou conte na conversa.",
           "GRANDE": "Este arquivo passa de 25 MB. Tente um menor.",
           "MANDAR_OUTRO": "Mandar outro",

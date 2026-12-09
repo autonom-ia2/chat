@@ -74,6 +74,50 @@ RSpec.describe Autonomia::Agents::Knowledge::ProcessJob do
     expect { Autonomia::Agents::Knowledge::IngestJob.perform_now(source.id, token) }.not_to have_enqueued_job(described_class)
   end
 
+  it 'keeps the round through the tries of the last round, so it never schedules another reading' do
+    falhar_com('fetch_failed: total_timeout_error')
+    token = source.begin_ingestion!
+
+    expect { described_class.perform_now(source.id, token, 1, described_class::ULTIMA_RODADA) }
+      .to have_enqueued_job(described_class).with(source.id, token, 2, described_class::ULTIMA_RODADA)
+  end
+
+  it 'reads again by itself only once per failure, from the first reading to the end' do
+    falhar_com('fetch_failed: total_timeout_error')
+    Autonomia::Agents::Knowledge::IngestJob.perform_now(source.id)
+
+    perform_enqueued_jobs(except: Autonomia::Agents::Knowledge::IngestJob)
+    expect(source.reload).to be_failed
+    expect(enqueued_jobs.count { |job| job[:job] == Autonomia::Agents::Knowledge::IngestJob }).to eq(1)
+
+    clear_enqueued_jobs
+    Autonomia::Agents::Knowledge::IngestJob.perform_now(source.id, source.sync_token)
+    perform_enqueued_jobs(except: Autonomia::Agents::Knowledge::IngestJob)
+    expect(source.reload).to be_failed
+    expect(enqueued_jobs.map { |job| job[:job] }).not_to include(Autonomia::Agents::Knowledge::IngestJob)
+    expect(source.nova_leitura_em).to be_nil
+  end
+
+  it 'does not read again when the person took the material out' do
+    falhar_com('fetch_failed: total_timeout_error')
+    token = source.begin_ingestion!
+    described_class.perform_now(source.id, token, 3)
+    source.destroy!
+
+    expect { Autonomia::Agents::Knowledge::IngestJob.perform_now(source.id, token) }.not_to have_enqueued_job(described_class)
+  end
+
+  it 'does not read again when the person sent the same material again' do
+    falhar_com('fetch_failed: total_timeout_error')
+    token = source.begin_ingestion!
+    described_class.perform_now(source.id, token, 3)
+    Autonomia::Agents::Source.create!(account: account, agent: agent, source_type: 'link', reference: source.reference,
+                                      status: :pending)
+
+    expect { Autonomia::Agents::Knowledge::IngestJob.perform_now(source.id, token) }.not_to have_enqueued_job(described_class)
+    expect(source.reload).to be_failed
+  end
+
   it 'does not try again when the site refuses the reading' do
     falhar_com('http_error: 403 Forbidden')
     token = source.begin_ingestion!

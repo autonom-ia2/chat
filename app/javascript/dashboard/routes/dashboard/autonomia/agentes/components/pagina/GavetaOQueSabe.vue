@@ -46,6 +46,9 @@ const props = defineProps({
   // #3211 — a base do agente contratado é a oficial da seguradora, mantida pela Autonom.ia: quem gerencia lê a lista,
   // sem mandar, tirar, ler de novo nem conferir perguntas (a API recusa desde a Tarefa 9).
   somenteLeitura: { type: Boolean, default: false },
+  // #3532 — o agente aceita mudar conversando: "Contar na conversa" abre "Mudar {nome}" (o mesmo `corrigir`). Sem isso,
+  // o caminho de cada material é o arquivo.
+  podeContar: { type: Boolean, default: false },
 });
 
 const emit = defineEmits(['fechar', 'perguntaResolvida', 'reler', 'corrigir']);
@@ -63,6 +66,9 @@ const falhaSalvar = ref(null);
 const salvando = ref(false);
 const seletor = ref(null);
 const substituir = ref(null);
+// #3532 — "Corrigir o endereço": o site que não existe volta ao campo, e o corrigido entra no lugar dele.
+const siteASubstituir = ref(null);
+const campoSite = ref(null);
 const tirando = ref(null);
 const dialogoTirar = ref(null);
 const botaoArquivo = ref(null);
@@ -143,6 +149,7 @@ const remover = fonte =>
 
 const alternarAdicionar = async () => {
   adicionando.value = !adicionando.value;
+  siteASubstituir.value = null;
   if (!adicionando.value) return;
   await nextTick();
   botaoArquivo.value?.$el?.focus();
@@ -193,16 +200,33 @@ const mandarSite = () => {
   }
   erroSite.value = '';
   erroArquivo.value = '';
-  if (lista.value.length >= MAX_FONTES) {
+  const trocando = siteASubstituir.value;
+  if (!trocando && lista.value.length >= MAX_FONTES) {
     erroArquivo.value = t('AGENTS.JORNADA.PAGINA.SABE.LIMITE', {
       n: MAX_FONTES,
     });
     return;
   }
+  // Como no arquivo: o novo entrou e o antigo não saiu? "Tentar de novo" só tira o antigo.
+  let criado = false;
   salvar(async () => {
-    await criar({ url });
+    if (!criado) {
+      await criar({ url });
+      criado = true;
+    }
+    if (trocando) await remover(trocando);
     site.value = '';
+    siteASubstituir.value = null;
   });
+};
+
+const corrigirEndereco = async fonte => {
+  siteASubstituir.value = fonte;
+  site.value = fonte.reference;
+  erroSite.value = '';
+  adicionando.value = true;
+  await nextTick();
+  campoSite.value?.focus();
 };
 
 // #1369 — "Ler de novo": a API aceita o pedido (202) e devolve o site como estava ("Pronto" ou
@@ -407,6 +431,7 @@ const tudoCerto = computed(
         <div class="flex gap-2">
           <input
             :id="`${base}-site`"
+            ref="campoSite"
             v-model="site"
             data-site
             inputmode="url"
@@ -476,9 +501,13 @@ const tudoCerto = computed(
         :estado="estadoDe(fonte)"
         :reler-parado="escreve && paradoAlemDoTeto(fonte)"
         :pode-gerenciar="escreve"
+        :pode-contar="podeContar"
+        pode-corrigir-endereco
         @ler-de-novo="lerDeNovo"
         @tirar="pedirTirar"
         @mandar-outro="escolherArquivo"
+        @contar="emit('corrigir')"
+        @corrigir-endereco="corrigirEndereco"
       />
     </ul>
     <div

@@ -370,4 +370,77 @@ describe('BaseDaCriacao', () => {
     const wrapper = montar({ itens: VARIOS });
     expect(wrapper.find('select').exists()).toBe(false);
   });
+
+  // #3532 — o motivo do servidor na caixa da criação: "Contar na conversa" vai ao campo da conversa, "Corrigir o
+  // endereço" põe o endereço no campo do site, e o novo entra no lugar do antigo.
+  describe('com o motivo do servidor', () => {
+    const site = material(3, {
+      nome: 'loja.com.br/precos',
+      tipo: 'site',
+      fonteId: 30,
+    });
+    const fontes = {
+      30: {
+        id: 30,
+        source_type: 'link',
+        reference: 'https://loja.com.br/precos',
+        status: 'failed',
+        motivo: 'site_nao_existe',
+      },
+      31: {
+        id: 31,
+        source_type: 'pdf',
+        reference: 'Regras.pdf',
+        status: 'failed',
+        motivo: 'site_fechado',
+      },
+    };
+    const comFontes = itens =>
+      montar({ itens, fonteDoMaterial: item => fontes[item.fonteId] || null });
+
+    it('fixes the address in place: the field comes filled and the corrected site replaces the old one', async () => {
+      const wrapper = comFontes([site]);
+      await linha(wrapper, 3).get('[data-acao="endereco"]').trigger('click');
+      await flushPromises();
+      const campo = wrapper.get('[data-base-site]');
+      expect(campo.element.value).toBe('https://loja.com.br/precos');
+      await campo.setValue('https://loja.com.br/tabela');
+      await wrapper.get('[data-base-mandar-site]').trigger('click');
+      expect(wrapper.emitted('site')[0]).toEqual([
+        'https://loja.com.br/tabela',
+      ]);
+      expect(wrapper.emitted('tirar')[0]).toEqual([site]);
+      wrapper.unmount();
+    });
+
+    it('sends the person to the conversation field', async () => {
+      const arquivo = material(3, { nome: 'Regras.pdf', fonteId: 31 });
+      const wrapper = comFontes([arquivo]);
+      await linha(wrapper, 3).get('[data-acao="contar"]').trigger('click');
+      expect(wrapper.emitted('contar')).toHaveLength(1);
+      wrapper.unmount();
+    });
+
+    it('a new file sent from the line replaces the one that could not be read', async () => {
+      const arquivo = material(3, { nome: 'Regras.pdf', fonteId: 31 });
+      const wrapper = comFontes([arquivo]);
+      await linha(wrapper, 3).get('[data-acao="arquivo"]').trigger('click');
+      await escolherArquivo(wrapper, arquivoDe('Regras-nova.pdf'));
+      expect(wrapper.emitted('anexar')).toHaveLength(1);
+      expect(wrapper.emitted('tirar')[0]).toEqual([arquivo]);
+      wrapper.unmount();
+    });
+
+    it('calls the unnamed draft "the agent" in the texts', () => {
+      const wrapper = montar({
+        itens: [material(3, { nome: 'Regras.pdf', fonteId: 31 })],
+        fonteDoMaterial: item => fontes[item.fonteId],
+        semNome: true,
+      });
+      expect(wrapper.findComponent(MaterialLinha).props('nomeAgente')).toBe(
+        'AGENTS.JORNADA.PAGINA.SABE.MOTIVO.O_AGENTE'
+      );
+      wrapper.unmount();
+    });
+  });
 });
