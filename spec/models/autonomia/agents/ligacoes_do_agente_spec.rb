@@ -55,7 +55,7 @@ RSpec.describe Autonomia::Agents::LigacoesDoAgente do
 
   it 'lê a regra gravada torta (answer que não é um objeto) com o padrão, sem quebrar a página' do
     torta = agent.config.merge('calls' => { 'inbound' => true, 'answer' => 'now' })
-    agent.update_columns(config: torta)
+    agent.update_columns(config: torta) # rubocop:disable Rails/SkipsModelValidations
 
     expect(agent.reload.ligacoes['answer']).to eq(described_class::PADRAO['answer'])
   end
