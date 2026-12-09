@@ -2,6 +2,10 @@ import { nextTick } from 'vue';
 import { mount, flushPromises } from '@vue/test-utils';
 import GavetaDoContratado from '../../components/pagina/GavetaDoContratado.vue';
 import ContratadoNaPagina from '../../components/pagina/ContratadoNaPagina.vue';
+import {
+  diasDaEquipe,
+  horarioParaOServidor,
+} from '../../utils/horarioDaEquipe';
 
 // #3211 (Tarefa 28) — a gaveta do contratado (o acesso ou os dados da corretora) e o bloco "Corretora e acesso" da
 // página (mockup aprovado, estados 13 a 16).
@@ -106,9 +110,101 @@ describe('GavetaDoContratado (#3211)', () => {
       nomeCorretora: 'Corretora Nova',
       sobreCorretora: 'Corretora em Campinas desde 2010.',
     });
+    // #3505: a gaveta da corretora não mostra nem manda o horário e o jeito: o contratado de antes não ganha um horário
+    // que ninguém escolheu.
+    expect(no('[data-horario-equipe]')).toBeNull();
+    expect(no('[data-jeito-de-atender]')).toBeNull();
     expect(alerta).toHaveBeenCalledWith('AGENTS.CONTRATADOS.CORRETORA.FEITO');
     expect(wrapper.emitted('atualizado')).toHaveLength(1);
     expect(wrapper.emitted('fechar')).toHaveLength(1);
+    wrapper.unmount();
+  });
+
+  // #3505: a gaveta do horário abre com o guardado e manda o horário com os dados da corretora como estão.
+  it('opens the team hours drawer with the stored hours and sends them with the brokerage as it is', async () => {
+    const sabado = horarioParaOServidor(
+      diasDaEquipe().map(dia => ({ ...dia, ligado: dia.dia === 6 }))
+    );
+    const wrapper = montarGaveta({
+      parte: 'horario',
+      agente: {
+        ...agente(),
+        contratado: { ...agente().contratado, horario_equipe: sabado },
+      },
+    });
+    expect(no('[role="dialog"]').textContent).toContain(
+      'AGENTS.CONTRATADOS.HORARIO.ROTULO'
+    );
+    expect(no('[data-campo="nome_corretora"]')).toBeNull();
+    no('[data-salvar-corretora]').click();
+    await flushPromises();
+
+    expect(api.salvarDados).toHaveBeenCalledWith(9, {
+      nomeAgente: 'Bia',
+      nomeCorretora: 'Corretora Exemplo',
+      sobreCorretora: 'Corretora em Campinas desde 2010.',
+      horarioEquipe: sabado,
+    });
+    expect(alerta).toHaveBeenCalledWith('AGENTS.CONTRATADOS.HORARIO.FEITO');
+    wrapper.unmount();
+  });
+
+  // #3505: o contratado de antes, sem horário, abre a gaveta do horário com o padrão para escolher.
+  it('opens the team hours drawer with the default for an agent without hours', async () => {
+    const wrapper = montarGaveta({ parte: 'horario' });
+    no('[data-salvar-corretora]').click();
+    await flushPromises();
+
+    expect(api.salvarDados).toHaveBeenCalledWith(
+      9,
+      expect.objectContaining({
+        horarioEquipe: horarioParaOServidor(diasDaEquipe()),
+      })
+    );
+    wrapper.unmount();
+  });
+
+  // #3505: a gaveta do jeito de atender começa no guardado (ou no padrão) e manda a escolha.
+  it('changes the way of serving in its own drawer', async () => {
+    const wrapper = montarGaveta({ parte: 'jeito' });
+    const opcoes = document.querySelectorAll(
+      '[data-jeito-de-atender] [role="radio"]'
+    );
+    expect(opcoes[0].getAttribute('aria-checked')).toBe('true');
+    opcoes[1].click();
+    await nextTick();
+    no('[data-salvar-corretora]').click();
+    await flushPromises();
+
+    expect(api.salvarDados).toHaveBeenCalledWith(9, {
+      nomeAgente: 'Bia',
+      nomeCorretora: 'Corretora Exemplo',
+      sobreCorretora: 'Corretora em Campinas desde 2010.',
+      comportamento: 'objetivo',
+    });
+    expect(alerta).toHaveBeenCalledWith('AGENTS.CONTRATADOS.JEITO.FEITO');
+    wrapper.unmount();
+  });
+
+  it('shows the server refusal of the team hours under them', async () => {
+    api.salvarDados.mockRejectedValue(
+      Object.assign(new Error('422'), {
+        response: {
+          status: 422,
+          data: { error: 'x', code: 'horario_equipe', campo: 'horario_equipe' },
+        },
+      })
+    );
+    const wrapper = montarGaveta({ parte: 'horario' });
+    no('[data-salvar-corretora]').click();
+    await flushPromises();
+
+    const horario = no('[data-horario-equipe]');
+    expect(horario.getAttribute('aria-invalid')).toBe('true');
+    // A tela não vê problema nos dias: o texto geral, sem apontar um dia vermelho que não existe.
+    expect(horario.textContent).toContain('AGENTS.CONTRATADOS.HORARIO.ERRO');
+    expect(horario.textContent).not.toContain('ERRO_HORAS');
+    expect(wrapper.emitted('fechar')).toBeUndefined();
     wrapper.unmount();
   });
 
@@ -184,6 +280,54 @@ describe('ContratadoNaPagina (#3211)', () => {
     await wrapper.get('[data-alterar-acesso-pagina]').trigger('click');
     expect(wrapper.emitted('alterarCorretora')).toHaveLength(1);
     expect(wrapper.emitted('alterarAcesso')).toHaveLength(1);
+  });
+
+  // #3505: o contratado de antes não tem horário da equipe: a linha diz o que isso muda e "Informar" abre a gaveta.
+  it('shows the team hours, or "not set" with what it changes', async () => {
+    const semHorario = montarBloco();
+    const linha = semHorario.get('[data-horario-da-equipe]');
+    expect(linha.text()).toContain(
+      'AGENTS.CONTRATADOS.PAGINA.HORARIO_NAO_INFORMADO'
+    );
+    expect(linha.text()).toContain('AGENTS.CONTRATADOS.PAGINA.HORARIO_SEM');
+    await semHorario.get('[data-alterar-horario]').trigger('click');
+    expect(semHorario.emitted('alterarHorario')).toHaveLength(1);
+    expect(semHorario.emitted('alterarCorretora')).toBeUndefined();
+
+    const comHorario = montarBloco({
+      agente: {
+        ...agente(),
+        contratado: {
+          ...agente().contratado,
+          horario_equipe: horarioParaOServidor(diasDaEquipe()),
+        },
+      },
+    });
+    expect(comHorario.get('[data-horario-da-equipe]').text()).toContain(
+      'AGENTS.CONTRATADOS.HORARIO.GRUPO'
+    );
+    expect(comHorario.get('[data-alterar-horario]').text()).toContain(
+      'AGENTS.CONTRATADOS.PAGINA.ALTERAR'
+    );
+  });
+
+  // #3505: o jeito de atender, com o padrão para o contratado de antes, e "Alterar" abre a gaveta dele.
+  it('shows the way of serving and opens its drawer', async () => {
+    const wrapper = montarBloco();
+    const linha = wrapper.get('[data-jeito-de-atender]');
+    expect(linha.text()).toContain('AGENTS.CONTRATADOS.JEITO.CONSULTIVO');
+    await wrapper.get('[data-alterar-jeito]').trigger('click');
+    expect(wrapper.emitted('alterarJeito')).toHaveLength(1);
+
+    const objetivo = montarBloco({
+      agente: {
+        ...agente(),
+        contratado: { ...agente().contratado, comportamento: 'objetivo' },
+      },
+    });
+    expect(objetivo.get('[data-jeito-de-atender]').text()).toContain(
+      'AGENTS.CONTRATADOS.JEITO.OBJETIVO'
+    );
   });
 
   it('warns on the page when Universal refused the access later, with "Cadastrar a senha nova"', async () => {

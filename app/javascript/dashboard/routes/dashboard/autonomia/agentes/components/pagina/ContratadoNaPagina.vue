@@ -7,12 +7,15 @@ import AgenteErro from '../AgenteErro.vue';
 import FaixaDoPlano from './FaixaDoPlano.vue';
 import { mostraFaixa } from '../../utils/planoDoContratado';
 import { descritorDe } from '../../constants/contratados';
+import { resumoDoHorario } from '../../utils/horarioDaEquipe';
 
 // #3211 (Tarefa 28) — o que só o agente contratado tem na página (mockup aprovado, estados 13, 14 e 16):
 // - #3270: a faixa do período grátis (FaixaDoPlano), primeiro: quantos dias faltam, ou que o agente está pausado;
 // - o aviso de que começou a atender, logo depois do último passo (`atendendoNo`: o nome da caixa, ou vazio);
 // - o aviso da Universal que recusou o acesso depois (a senha mudou), com "Cadastrar a senha nova";
-// - "Corretora e acesso": o nome da corretora e o estado do acesso ao portal, cada um com "Alterar";
+// - "Corretora e acesso": o nome da corretora, o jeito de atender e o horário da equipe (#3505; o horário "Não
+//   informado" no contratado de antes, com "Informar") e o estado do acesso ao portal, cada um com "Alterar", que abre
+//   a gaveta só daquele assunto;
 // - "O que {nome} faz".
 // Quem só vê lê tudo, sem os botões. O acesso ao portal é só do administrador (Tarefa 21): quem gerencia sem ser
 // administrador não ganha "Cadastrar a senha nova" nem "Alterar" do acesso (abririam uma gaveta sem saída), e lê
@@ -26,7 +29,12 @@ const props = defineProps({
   atendendoNo: { type: String, default: '' },
 });
 
-const emit = defineEmits(['alterarCorretora', 'alterarAcesso']);
+const emit = defineEmits([
+  'alterarCorretora',
+  'alterarJeito',
+  'alterarHorario',
+  'alterarAcesso',
+]);
 
 const { t } = useI18n();
 const { isAdmin } = useAdmin();
@@ -42,6 +50,20 @@ const recusado = computed(() => acesso.value?.estado === 'recusado');
 const conferido = computed(() => acesso.value?.estado === 'ok');
 // Só o login que a Universal aceitou fica guardado (com a dica): sem ele, não há o que alterar, e o botão cadastra.
 const cadastrado = computed(() => Boolean(acesso.value?.login_dica));
+
+const horario = computed(() =>
+  resumoDoHorario(t, 'AGENTS.CONTRATADOS.HORARIO', dados.value.horario_equipe)
+);
+const jeito = computed(() =>
+  dados.value.comportamento === 'objetivo'
+    ? t('AGENTS.CONTRATADOS.JEITO.OBJETIVO')
+    : t('AGENTS.CONTRATADOS.JEITO.CONSULTIVO')
+);
+const jeitoTexto = computed(() =>
+  dados.value.comportamento === 'objetivo'
+    ? t('AGENTS.CONTRATADOS.JEITO.OBJETIVO_TEXTO')
+    : t('AGENTS.CONTRATADOS.JEITO.CONSULTIVO_TEXTO')
+);
 
 const itensFaz = computed(() => [
   { chave: 'duvidas', texto: tDoModelo('MODELO.FAZ.DUVIDAS') },
@@ -104,6 +126,79 @@ const itensFaz = computed(() => [
           @click="emit('alterarCorretora')"
         >
           {{ t('AGENTS.CONTRATADOS.PAGINA.ALTERAR') }}
+        </AgenteBotao>
+      </li>
+      <li
+        data-jeito-de-atender
+        class="flex items-center justify-between gap-3 py-3"
+      >
+        <span class="flex flex-col min-w-0 gap-0.5">
+          <span class="text-sm text-n-slate-11">
+            {{ t('AGENTS.CONTRATADOS.PAGINA.JEITO') }}
+          </span>
+          <span class="text-base font-medium text-n-slate-12">
+            {{ jeito }}
+          </span>
+          <span class="text-sm text-n-slate-11">{{ jeitoTexto }}</span>
+        </span>
+        <AgenteBotao
+          v-if="podeGerenciar"
+          data-alterar-jeito
+          variante="contorno"
+          :aria-label="t('AGENTS.CONTRATADOS.PAGINA.ALTERAR_JEITO_ARIA')"
+          @click="emit('alterarJeito')"
+        >
+          {{ t('AGENTS.CONTRATADOS.PAGINA.ALTERAR') }}
+        </AgenteBotao>
+      </li>
+      <li
+        data-horario-da-equipe
+        class="flex items-center justify-between gap-3 py-3"
+      >
+        <span class="flex flex-col min-w-0 gap-0.5">
+          <span class="text-sm text-n-slate-11">
+            {{ t('AGENTS.CONTRATADOS.PAGINA.HORARIO') }}
+          </span>
+          <template v-if="horario.length">
+            <span
+              v-for="grupo in horario"
+              :key="grupo"
+              class="text-base font-medium text-n-slate-12 first-letter:uppercase"
+            >
+              {{ grupo }}
+            </span>
+          </template>
+          <template v-else>
+            <span
+              class="flex items-center gap-1.5 text-base font-medium text-n-slate-12"
+            >
+              <span
+                class="i-lucide-circle-dashed size-4 shrink-0 text-n-amber-11"
+                aria-hidden="true"
+              />
+              {{ t('AGENTS.CONTRATADOS.PAGINA.HORARIO_NAO_INFORMADO') }}
+            </span>
+            <span class="text-sm text-n-slate-11">
+              {{ t('AGENTS.CONTRATADOS.PAGINA.HORARIO_SEM', { nome }) }}
+            </span>
+          </template>
+        </span>
+        <AgenteBotao
+          v-if="podeGerenciar"
+          data-alterar-horario
+          variante="contorno"
+          :aria-label="
+            horario.length
+              ? t('AGENTS.CONTRATADOS.PAGINA.ALTERAR_HORARIO_ARIA')
+              : t('AGENTS.CONTRATADOS.PAGINA.INFORMAR_HORARIO_ARIA')
+          "
+          @click="emit('alterarHorario')"
+        >
+          {{
+            horario.length
+              ? t('AGENTS.CONTRATADOS.PAGINA.ALTERAR')
+              : t('AGENTS.CONTRATADOS.PAGINA.INFORMAR')
+          }}
         </AgenteBotao>
       </li>
       <li class="flex items-center justify-between gap-3 py-3">

@@ -1,12 +1,17 @@
 # A INSTRUÇÃO DO AGENTE CONTRATADO, montada a cada turno: lê o arquivo do modelo (o deploy seguinte vale) e troca as
-# quatro variáveis pelos dados da marca. Uma passada só e sem regex: o valor inserido nunca é relido, então um nome de
+# variáveis pelos dados da marca. #3505: `$horarioDaEquipe` é o horário da equipe e a situação dele agora
+# (`HorarioDaEquipe.texto_do_agente`), ou "não informado" para quem ainda não escolheu; a instrução diz o que fazer nos
+# dois casos. `$comportamento` é o jeito de atender (consultivo ou objetivo), o padrão para quem ainda não escolheu.
+# Uma passada só e sem regex: o valor inserido nunca é relido, então um nome de
 # corretora com `$nomeAgente` dentro não vira outro marcador.
 module Autonomia::Agents::Contratados::Instrucao
   VARIAVEIS = {
     '$nomeAgente' => 'nome_agente',
     '$nomeCorretora' => 'nome_corretora',
     '$sobreCorretora' => 'sobre_corretora',
-    '$dataDeHoje' => :hoje
+    '$dataDeHoje' => :hoje,
+    '$horarioDaEquipe' => :horario,
+    '$comportamento' => :comportamento
   }.freeze
   MAX_NOME = 120
   MAX_SOBRE = 1_000
@@ -24,8 +29,17 @@ module Autonomia::Agents::Contratados::Instrucao
       raise Autonomia::Agents::Contratados::DadosIncompletos, campo if marca[campo].to_s.strip.empty?
     end
     hoje ||= Autonomia::FerramentasProntas.fuso_da_conta(agent.account).today
-    valores = marca.slice(*VARIAVEIS.values.grep(String)).merge(:hoje => data_por_extenso(hoje))
-    substituir(modelo[:pasta].join(modelo[:arquivo]).read, valores)
+    substituir(modelo[:pasta].join(modelo[:arquivo]).read, valores(agent, marca, hoje))
+  end
+
+  # Os valores das variáveis: os campos da marca, a data, o horário da equipe e o jeito de atender (o padrão no
+  # contratado de antes, que não tem um).
+  def valores(agent, marca, hoje)
+    marca.slice(*VARIAVEIS.values.grep(String)).merge(
+      :hoje => data_por_extenso(hoje),
+      :horario => Autonomia::Agents::HorarioDaEquipe.texto_do_agente(agent),
+      :comportamento => marca['comportamento'].presence || Autonomia::Agents::Contratados::Contratar::COMPORTAMENTO_PADRAO
+    )
   end
 
   def substituir(texto, valores)

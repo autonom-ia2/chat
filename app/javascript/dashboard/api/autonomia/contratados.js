@@ -19,6 +19,10 @@ const CAMPOS_DA_CORRETORA = {
   nomeAgente: 'nome_agente',
   nomeCorretora: 'nome_corretora',
   sobreCorretora: 'sobre_corretora',
+  // #3505: os 7 dias da equipe no formato do `working_hours` da caixa (utils/horarioDaEquipe).
+  horarioEquipe: 'horario_equipe',
+  // #3505: o jeito de atender ('consultivo' ou 'objetivo', constants/contratados).
+  comportamento: 'comportamento',
 };
 
 // Só os campos que vieram, com o nome que o servidor lê.
@@ -40,10 +44,19 @@ class ContratadosAPI extends ApiClient {
     return axios.get(`${this.url}/contratados`);
   }
 
-  contratar(modelo, { nomeAgente, nomeCorretora, sobreCorretora }) {
+  contratar(
+    modelo,
+    { nomeAgente, nomeCorretora, sobreCorretora, horarioEquipe, comportamento }
+  ) {
     return axios.post(
       `${this.url}/contratados/${encodeURIComponent(modelo)}`,
-      corpoDaCorretora({ nomeAgente, nomeCorretora, sobreCorretora })
+      corpoDaCorretora({
+        nomeAgente,
+        nomeCorretora,
+        sobreCorretora,
+        horarioEquipe,
+        comportamento,
+      })
     );
   }
 

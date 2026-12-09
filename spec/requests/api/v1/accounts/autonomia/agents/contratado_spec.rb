@@ -109,6 +109,28 @@ RSpec.describe 'Autonomia agente contratado: dados da corretora', type: :request
       expect(agente.reload.config['contratado']).to eq(marca)
     end
 
+    # #3505: o horário da equipe vai junto, no formato do `working_hours` da caixa, e volta no `contratado`.
+    it 'troca o horário da equipe e devolve os 7 dias' do
+      dias = (1..5).map do |dia|
+        { day_of_week: dia, closed_all_day: false, open_all_day: false, open_hour: 9, open_minutes: 0, close_hour: 18,
+          close_minutes: 0 }
+      end
+      patch contratado_url, params: tres_campos.merge(horario_equipe: dias), headers: admin.create_new_auth_token, as: :json
+
+      expect(response).to have_http_status(:ok)
+      expect(response.parsed_body.dig('contratado', 'horario_equipe').size).to eq(7)
+      expect(response.parsed_body.dig('contratado', 'horario_equipe', 0)).to include('day_of_week' => 0, 'closed_all_day' => true)
+    end
+
+    it 'horário que fecha antes de abrir: 422 no campo do horário' do
+      dia = { day_of_week: 1, open_hour: 18, open_minutes: 0, close_hour: 9, close_minutes: 0 }
+      patch contratado_url, params: tres_campos.merge(horario_equipe: [dia]), headers: admin.create_new_auth_token, as: :json
+
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(response.parsed_body.slice('code', 'campo')).to eq('code' => 'horario_equipe', 'campo' => 'horario_equipe')
+      expect(agente.reload.config['contratado']).to eq(marca)
+    end
+
     it 'agente sem função não troca os dados' do
       patch contratado_url, params: tres_campos, headers: agente_sem_funcao.create_new_auth_token, as: :json
 

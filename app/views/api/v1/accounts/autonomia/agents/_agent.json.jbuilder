@@ -36,10 +36,14 @@ json.config agent.config.to_h.slice('handoff_strategy', 'handoff_target_id',
 # #3211 — o agente contratado do catálogo: o modelo, os dados da corretora e o estado do login na seguradora. Do acesso,
 # só o `payload_publico` (a dica do login, nunca o login nem a senha). nil para quem não é contratado.
 # #3273: a comissão (financeiro) vai no `acesso` só para quem administra a conta.
+# #3505: `horario_equipe`, os 7 dias da equipe no formato do `working_hours` da caixa (ausente = ainda não escolhido), e
+# `comportamento`, o jeito de atender (o padrão para o contratado de antes, que é o que a instrução dele lê).
 # #3270: `plano`, o preço e o estado do modelo na conta (dias grátis, pausado ou liberado), para a faixa da página.
 marca = agent.marca_do_contratado
-json.contratado(marca&.slice('modelo', 'nome_agente', 'nome_corretora', 'sobre_corretora')
-                     &.merge('acesso' => agent.acesso_da_seguradora&.payload_publico(administrador: Current.account_user&.administrator?),
+json.contratado(marca&.slice('modelo', 'nome_agente', 'nome_corretora', 'sobre_corretora', 'horario_equipe')
+                     &.merge('comportamento' => marca['comportamento'].presence ||
+                                                Autonomia::Agents::Contratados::Contratar::COMPORTAMENTO_PADRAO,
+                             'acesso' => agent.acesso_da_seguradora&.payload_publico(administrador: Current.account_user&.administrator?),
                              'plano' => Autonomia::Agents::Contratados::Gratis.para_tela(agent.account, marca['modelo'])))
 # #3504 — a Lia: o nome da corretora e o jeito de atender que ela escolheu, para a página base. nil nos demais.
 escolhas = agent.agent_type == 'insurance_quote' ? agent.config.to_h[Autonomia::Insurance::QuoteAgent::Builder::ESCOLHAS_DA_CORRETORA] : nil

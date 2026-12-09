@@ -1,6 +1,10 @@
 import { nextTick } from 'vue';
 import { mount, flushPromises } from '@vue/test-utils';
 import ContratadoModeloPage from '../../pages/ContratadoModeloPage.vue';
+import {
+  diasDaEquipe,
+  horarioParaOServidor,
+} from '../../utils/horarioDaEquipe';
 
 // #3211 (Tarefa 27) — a página do agente pronto e o passo 1 (os dados da corretora). O servidor recusa com
 // 422 { error, code, campo } (R14): o campo destacado é o `campo` da resposta; `campo` nulo vai para o topo.
@@ -19,6 +23,8 @@ const api = vi.hoisted(() => ({ contratar: vi.fn(), lista: vi.fn() }));
 vi.mock('dashboard/api/autonomia/contratados', () => ({ default: api }));
 
 const UNIVERSAL = 'seguro_viagem_universal';
+// #3505: sem mexer no horário da equipe, vai o padrão (seg. a sex., 09:00 às 18:00).
+const HORARIO_PADRAO = horarioParaOServidor(diasDaEquipe());
 // O plano do modelo como o catálogo manda (#3270): sem ele, a página não deixa contratar.
 const PLANO = {
   dias_gratis: 7,
@@ -137,7 +143,7 @@ describe('ContratadoModeloPage (#3211)', () => {
     wrapper.unmount();
   });
 
-  it('sends exactly the three fields, without spaces at the ends', async () => {
+  it('sends the three fields, without spaces at the ends, and the team hours', async () => {
     const wrapper = await montar();
     await abrirFormulario(wrapper);
     await digitar('nome_agente', '  Bia ');
@@ -150,7 +156,59 @@ describe('ContratadoModeloPage (#3211)', () => {
       nomeAgente: 'Bia',
       nomeCorretora: 'Corretora Exemplo',
       sobreCorretora: 'Corretora em Campinas desde 2010.',
+      horarioEquipe: HORARIO_PADRAO,
+      comportamento: 'consultivo',
     });
+    expect(HORARIO_PADRAO.filter(dia => !dia.closed_all_day)).toHaveLength(5);
+    wrapper.unmount();
+  });
+
+  // #3505: o jeito de atender começa em consultivo e vai o que a pessoa marcar.
+  it('sends the chosen way of serving', async () => {
+    const wrapper = await montar();
+    await abrirFormulario(wrapper);
+    await preencher();
+    const opcoes = document.querySelectorAll(
+      '[data-jeito-de-atender] [role="radio"]'
+    );
+    expect(opcoes).toHaveLength(2);
+    expect(opcoes[0].getAttribute('aria-checked')).toBe('true');
+    opcoes[1].click();
+    await nextTick();
+    await enviar();
+
+    expect(api.contratar).toHaveBeenCalledWith(
+      UNIVERSAL,
+      expect.objectContaining({ comportamento: 'objetivo' })
+    );
+    wrapper.unmount();
+  });
+
+  // #3505: sem nenhum dia marcado, o horário da equipe é recusado aqui mesmo, com o texto embaixo, e nada é enviado.
+  it('refuses team hours without any open day, before calling the server', async () => {
+    const wrapper = await montar();
+    await abrirFormulario(wrapper);
+    await preencher();
+    const marcados = [
+      ...document.querySelectorAll(
+        '[data-horario-equipe] [data-dia] input[type="checkbox"]'
+      ),
+    ].filter(caixa => caixa.checked);
+    // Um toque por vez, como a pessoa faz: cada um parte dos dias que o anterior deixou.
+    // eslint-disable-next-line no-restricted-syntax
+    for (const caixa of marcados) {
+      caixa.click();
+      // eslint-disable-next-line no-await-in-loop
+      await nextTick();
+    }
+    await enviar();
+
+    expect(api.contratar).not.toHaveBeenCalled();
+    const horario = no('[data-horario-equipe]');
+    expect(horario.getAttribute('aria-invalid')).toBe('true');
+    expect(horario.textContent).toContain(
+      'AGENTS.CONTRATADOS.HORARIO.ERRO_SEM_DIA'
+    );
     wrapper.unmount();
   });
 

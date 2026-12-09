@@ -4237,7 +4237,7 @@
       },
       "CONTRATAR": {
         "TITULO": "Hire the agent",
-        "PASSO": "Step 1 of 3: about your brokerage.",
+        "PASSO": "Step 1 of 3: your brokerage and how to serve.",
         "ENVIAR": "Hire",
         "ENVIANDO": "Hiring…",
         "NOME": {
@@ -4250,9 +4250,9 @@
           "ERRO": "Write the brokerage's name."
         },
         "SOBRE": {
-          "ROTULO": "About the brokerage (you can leave it for later)",
-          "EXEMPLO": "E.g.: Brokerage in Campinas since 2010. We serve families and companies.",
-          "AJUDA": "The agent uses it to introduce itself.",
+          "ROTULO": "About the brokerage, promotions and notices (you can leave it for later)",
+          "EXEMPLO": "E.g.: Brokerage in Campinas since 2010. We serve families and companies. Until the end of December, we have a special offer for families.",
+          "AJUDA": "The agent uses this text to introduce the brokerage and mention promotions and notices. It only says what is written here. The quoted price doesn't change.",
           "CONTADOR": "{atual} of {maximo}"
         }
       },
@@ -4266,7 +4266,7 @@
         "ACESSO_INCOMPLETO": "Fill in the insurer's login and password.",
         "COMISSAO_FORA_DA_FAIXA": "Choose one of the commissions in the list.",
         "ACESSO_PENDENTE": "Register and check the access first. Then you can change the commission.",
-        "GENERICO": "That didn't work right now. Try again in a few minutes."
+        "GENERICO": "That didn't work right now. What you filled in is still here. Press the button again. If it still fails, contact Autonom.ia support."
       },
       "ACESSO": {
         "TITULO": "Access to the Universal portal",
@@ -4330,7 +4330,15 @@
           "TITULO": "Universal refused the access of {nome}.",
           "GARANTIA": "The password may have changed. Meanwhile, anyone who wants a quote is handed to your team.",
           "ACAO": "Register the new password"
-        }
+        },
+        "HORARIO": "Team hours",
+        "HORARIO_NAO_INFORMADO": "Not set",
+        "HORARIO_SEM": "Set it so {nome} can tell the customer when the team is back.",
+        "INFORMAR": "Set",
+        "ALTERAR_HORARIO_ARIA": "Change the team hours",
+        "INFORMAR_HORARIO_ARIA": "Set the team hours",
+        "JEITO": "Way of serving",
+        "ALTERAR_JEITO_ARIA": "Change the way of serving"
       },
       "ONDE": {
         "PASSO": "Step 3 of 3: where {nome} answers."
@@ -4338,8 +4346,8 @@
       "CORRETORA": {
         "TITULO": "Brokerage",
         "NOME": "Brokerage name",
-        "SOBRE": "About the brokerage",
-        "SOBRE_AJUDA": "{nome} uses it to introduce itself.",
+        "SOBRE": "About the brokerage, promotions and notices",
+        "SOBRE_AJUDA": "{nome} uses this text to introduce the brokerage and mention promotions and notices. It only says what is written here. The quoted price doesn't change.",
         "CANCELAR": "Cancel",
         "SALVAR": "Save",
         "FEITO": "Done. {nome} already uses the brokerage's new details."
@@ -4457,6 +4465,44 @@
             "ACAO": "Register again"
           }
         }
+      },
+      "HORARIO": {
+        "ROTULO": "Team hours",
+        "AJUDA": "The days and hours when someone at the brokerage answers the customer. Outside these hours, when the agent calls the team, it tells the customer when you're back. This doesn't change when the agent works.",
+        "AJUDA_DO_AGENTE": "The days and hours when someone at the brokerage answers the customer. Outside these hours, when {nome} calls the team, it tells the customer when you're back. This doesn't change when {nome} works.",
+        "FUSO": "Times follow your account's time zone.",
+        "ERRO": "We couldn't save these hours. Check the days and press {acao} again. If it keeps happening, contact Autonom.ia support.",
+        "ERRO_SEM_DIA": "Mark at least one day when your team works.",
+        "ERRO_HORAS": "On one of the days, the closing time is before the opening time. Fix the day marked in red.",
+        "FEITO": "Done. {nome} already uses the new team hours.",
+        "NOME_DO_DIA": {
+          "D0": "Sunday",
+          "D1": "Monday",
+          "D2": "Tuesday",
+          "D3": "Wednesday",
+          "D4": "Thursday",
+          "D5": "Friday",
+          "D6": "Saturday"
+        },
+        "DE_A": "{primeiro} to {ultimo}",
+        "DOIS_DIAS": "{primeiro} and {ultimo}",
+        "DAS_AS": "from {abre} to {fecha}",
+        "O_DIA_TODO": "all day",
+        "GRUPO": "{dias}, {horas}",
+        "MUDAR_DIAS": "Change the days",
+        "ESCONDER_DIAS": "Hide the days",
+        "TODOS_OS_DIAS": "every day"
+      },
+      "JEITO": {
+        "ROTULO": "Way of serving",
+        "AJUDA": "Choose how the agent explains the insurance. Either way it only says what is in the official rules and quotes with the customer's data.",
+        "AJUDA_DO_AGENTE": "Choose how {nome} explains the insurance. Either way, it only says what is in the official rules and quotes with the customer's data.",
+        "CONSULTIVO": "Consultative",
+        "CONSULTIVO_TEXTO": "Explains what the customer will get before quoting.",
+        "OBJETIVO": "Objective",
+        "OBJETIVO_TEXTO": "Quotes first. Explains if asked.",
+        "ERRO": "Choose one of the two ways of serving: consultative or objective.",
+        "FEITO": "Done. {nome} already serves the new way."
       }
     }
   }

@@ -1000,7 +1000,7 @@ module Autonomia
           email = email_autoria.regra(recent_messages)
           return email unless equipe.aplica?
 
-          espera = ::Autonomia::Agents::Operate::EsperaForaDoHorario.new(conversation: @conversation).texto
+          espera = ::Autonomia::Agents::Operate::EsperaForaDoHorario.new(conversation: @conversation, agent: @agent).texto
           [equipe.regra(recent_messages), espera, email].compact.join("\n\n").presence
         end
 
@@ -1009,9 +1009,12 @@ module Autonomia
         # #1479 PR-C: e, se o cliente tocou numa opção que este agente ofereceu, o dado do toque (`contexto_do_toque`).
         # #1479 F2: e, se o cliente mandou a localização que este agente pediu, o dado dela (`Interacao::LocalizacaoRecebida`).
         # #3281: e, no contratado com cotação guardada nesta conversa, a cotação em andamento (`Contratados.contexto_da_cotacao`).
+        # #3505: e, no agente com horário da equipe escolhido, se a equipe está no horário agora ou quando volta
+        # (`HorarioDaEquipe.contexto_do_turno`): fica no turno, e não na instrução, para ela não mudar a cada hora.
         def contexto_do_turno_com_passagem
           [contexto_do_turno, contexto_da_passagem, contexto_do_toque, contexto_da_localizacao,
-           ::Autonomia::Agents::Contratados.contexto_da_cotacao(@agent, @conversation)].compact.join("\n\n").presence
+           ::Autonomia::Agents::Contratados.contexto_da_cotacao(@agent, @conversation),
+           ::Autonomia::Agents::HorarioDaEquipe.contexto_do_turno(@agent)].compact.join("\n\n").presence
         end
 
         def contexto_da_localizacao
