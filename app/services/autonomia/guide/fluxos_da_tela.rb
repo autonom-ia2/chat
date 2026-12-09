@@ -7,9 +7,6 @@
 #
 # A tela de cada fluxo vem do mapa gerado (`- rota:`) e as outras telas que ele atende, do campo
 # `- cobre:` de porques.md. Conferência por igualdade de texto, nunca por padrão.
-#
-# O fluxo longo é semeado em pedaços, todos com a rota (#3570). Entra um pedaço por fluxo, o primeiro (o começo do
-# fluxo, como antes), e o teto continua sendo de MAX fluxos: o resto do fluxo vem pela busca, se a pergunta for sobre ele.
 module Autonomia::Guide::FluxosDaTela
   MAX = 4
   ROTA = '- rota: `'.freeze
@@ -26,17 +23,10 @@ module Autonomia::Guide::FluxosDaTela
     trecho = "%#{::ActiveRecord::Base.sanitize_sql_like(nome)}%"
     ::Autonomia::Agents::KnowledgeEntry.where(autonomia_agent_id: agent.id, status: :ready)
                                        .where('content LIKE ?', trecho)
-                                       .select(:id, :content, :source_id, :chunk_index, :metadata, distancia)
+                                       .select(:id, :content, :source_id, :chunk_index, distancia)
                                        .order(:chunk_index)
                                        .select { |entrada| atende?(entrada.content, nome) }
-                                       .uniq { |entrada| fluxo_de(entrada) }
                                        .first(MAX)
-  end
-
-  # O bloco `### ` do pedaço (`CorteDaBaseDoSistema`); trecho semeado antes do #3570 não tem: cada um é um fluxo.
-  def fluxo_de(entrada)
-    bloco = entrada.metadata.to_h['bloco']
-    bloco.nil? ? [:trecho, entrada.id] : [entrada.source_id, bloco]
   end
 
   # A confiança da resposta lê `neighbor_distance` de cada trecho usado, e só a busca por vetor traz

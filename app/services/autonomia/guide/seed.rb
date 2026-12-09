@@ -1,8 +1,7 @@
 module Autonomia
   module Guide
     # Cria/garante o agente "Guia da Plataforma" de uma conta e ingere a base de conhecimento
-    # (os fluxos de guia-produto.md) com chunking POR FLUXO para retrieval exato: o fluxo que cabe no teto do
-    # prompt é um trecho; o maior vira pedaços que cabem inteiros, cada um com o título e as linhas da tela (#3570).
+    # (os fluxos de guia-produto.md) com chunking POR FLUXO (1 fluxo = 1 KnowledgeEntry) para retrieval exato.
     #
     # GLOBAL / AUTO-ON: o Guia nasce sozinho em QUALQUER conta elegível (Autonomia habilitada =
     # ENV master + chave de IA do Kanban resolvível). Idempotente: chamado no boot do chat (lazy)
@@ -109,13 +108,13 @@ module Autonomia
         nil
       end
 
-      # Versão de freshness = hash do KB + da INSTRUÇÃO + da versão do corte (#3570). Assim, editar a instrução (não só o KB) muda a
+      # Versão de freshness = hash do KB + da INSTRUÇÃO. Assim, editar a instrução (não só o KB) muda a
       # versão → fresh? falha → canonicalize! relê a instrução → a mudança chega em prod sem deploy.
       # Com a conta, o KB é o do pacote dela (kb_path_for); conta geral, ou interruptor desligado, tem o mesmo
-      # arquivo e o mesmo hash da geral. Mudar a versão do corte re-semeia uma vez o Guia de todas as contas.
+      # arquivo e o mesmo hash de antes, e o Guia dela não é re-semeado.
       def self.kb_version(account = nil)
         caminho = account ? kb_path_for(account) : KB_PATH
-        Digest::SHA256.hexdigest(File.read(caminho) + instrucao_para(account) + ::Autonomia::Agents::Knowledge::CorteDaBaseDoSistema::VERSAO)[0, 16]
+        Digest::SHA256.hexdigest(File.read(caminho) + instrucao_para(account))[0, 16]
       rescue StandardError
         'unknown'
       end
@@ -209,10 +208,10 @@ module Autonomia
         )
       end
 
-      # Chunking POR FLUXO: divide o KB nos blocos `### ` (cada fluxo é autocontido); o fluxo maior que o teto do prompt
-      # vira pedaços com o título e as linhas da tela (`TrechosDoGuia`, #3570), para o modelo ler o fluxo inteiro.
+      # Chunking POR FLUXO: divide o KB nos blocos `### ` (cada fluxo é autocontido) e cria uma
+      # KnowledgeEntry por fluxo → o retrieval devolve o fluxo INTEIRO, não pedaços.
       def ensure_knowledge(agent)
-        flows = guide_flows
+        flows = split_flows(File.read(self.class.kb_path_for(@account)))
         return if flows.empty?
 
         # B1 — o Guia grava na MESMA tabela e é lido pelo MESMO Retriever (que usa o modelo GLOBAL).
@@ -221,34 +220,30 @@ module Autonomia
         # vector(1536) e/ou ficaria sem embedding_large (retrieval do Guia vazio).
         model = ::Autonomia::Agents::Config.active_embedding_model
         large = ::Autonomia::Agents::Config.embedding_column(model) == ::Autonomia::Agents::Config::EMBEDDING_LARGE_COLUMN
-        vectors = ::Autonomia::Agents::EmbeddingService.new(account: @account, model: model).embed_batch(flows.pluck(:text))
+        vectors = ::Autonomia::Agents::EmbeddingService.new(account: @account, model: model).embed_batch(flows)
         source = ensure_source(agent)
 
         ::Autonomia::Agents::KnowledgeEntry.transaction do
           # Purga TODO o conhecimento do agente Guia (não só desta fonte): o Retriever lê todas as
           # entries ready do agente, então qualquer entry estranha/antiga (de um row adulterado) some.
           ::Autonomia::Agents::KnowledgeEntry.where(autonomia_agent_id: agent.id).delete_all
-          flows.each_with_index do |flow, index|
+          flows.each_with_index do |content, index|
             vector = vectors[index]
             next if vector.blank?
 
-            create_guide_entry(source, flow, vector, index, large)
+            create_guide_entry(source, content, vector, index, large)
           end
         end
 
         agent.update!(config: agent.config.to_h.merge('guide_kb_version' => self.class.kb_version(@account)))
       end
 
-      def guide_flows
-        ::Autonomia::Guide::TrechosDoGuia.de(File.read(self.class.kb_path_for(@account)))
-      end
-
       # Grava uma entry do Guia na coluna do modelo ativo (mesma regra do Ingestor). large -> halfvec
       # via SQL sanitizado (a gem neighbor não casta halfvec); small -> :embedding pela gem.
-      def create_guide_entry(source, flow, vector, index, large)
+      def create_guide_entry(source, content, vector, index, large)
         record = ::Autonomia::Agents::KnowledgeEntry.create!(
           autonomia_agent_id: source.agent.id, account_id: @account.id, source_id: source.id,
-          content: flow[:text], chunk_index: index, status: :ready, metadata: { source_type: 'md', **flow[:metadata] },
+          content: content, chunk_index: index, status: :ready, metadata: { source_type: 'md' },
           **(large ? {} : { embedding: vector })
         )
         return unless large
@@ -274,6 +269,10 @@ module Autonomia
         source.update_columns(status: ::Autonomia::Agents::Source.statuses[:ready],
                               review_status: 'accepted', error: nil)
         source
+      end
+
+      def split_flows(text)
+        text.split(/^(?=### )/).map(&:strip).select { |b| b.start_with?('### ') }
       end
     end
   end

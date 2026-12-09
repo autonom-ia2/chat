@@ -2,7 +2,6 @@
 # gabarito, os trechos da base que contêm a âncora (o mesmo corte da semeadura: um trecho por bloco `### `), o tamanho
 # deles, onde a âncora termina e se ela sobrevive ao corte do prompt (`PromptBuilder::SNIPPET_MAX_CHARS`, 1.500).
 #   ruby script/rag_placar/medida_sem_ia_base_do_sistema.rb <gabarito.yml> <arquivo.md|pasta com .md> [corte]
-#   bin/rails runner script/rag_placar/medida_sem_ia_base_do_sistema.rb ...   (o corte novo, #3570)
 # Imprime uma linha por pergunta e o resumo. Âncora comparada como no placar (`PlacarDaBase.contem_ancora?`): sem
 # maiúscula, sem acento e com os espaços juntos.
 require 'yaml'
@@ -30,20 +29,7 @@ def blocos(texto)
 end
 
 arquivos = File.directory?(origem) ? Dir.glob(File.join(origem, '*.md')) : [origem]
-# #3570: rodado pelo `rails runner`, o corte é o da semeadura de hoje (`CorteDaBaseDoSistema`, com as linhas fixas do Guia
-# quando o arquivo é um guia-produto.md); em Ruby puro, o de antes (um trecho por bloco), o da linha de base.
-def trechos_do(arquivo)
-  texto = File.read(arquivo)
-  return blocos(texto) unless defined?(Rails)
-
-  trechos = if File.basename(arquivo) == 'guia-produto.md'
-              Autonomia::Guide::TrechosDoGuia.de(texto)
-            else
-              Autonomia::Agents::Knowledge::CorteDaBaseDoSistema.new(texto).trechos
-            end
-  trechos.pluck(:text)
-end
-trechos = arquivos.flat_map { |arquivo| trechos_do(arquivo).map { |texto| { arquivo: File.basename(arquivo), texto: texto } } }
+trechos = arquivos.flat_map { |arquivo| blocos(File.read(arquivo)).map { |texto| { arquivo: File.basename(arquivo), texto: texto } } }
 
 # O menor prefixo do trecho que já contém a âncora: onde ela termina, em caracteres do trecho original.
 def fim_da_ancora(texto, ancora)

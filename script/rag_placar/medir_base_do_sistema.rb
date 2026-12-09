@@ -1,6 +1,7 @@
 # Linha de base da base de conhecimento (09/12/2026) — o placar de um agente semeado pelo semear_base_do_sistema.rb,
-# com o que o placar da F0 não mede: se a âncora CHEGA AO MODELO depois do corte do prompt (`SNIPPET_MAX_CHARS`, o
-# `PromptBuilder#snippet_content`), e a busca com e sem a busca híbrida.
+# com o que o placar da F0 não mede: se a âncora CHEGA AO MODELO depois do corte do prompt
+# (`PromptBuilder.conteudo_do_trecho`: a base do sistema inteira, o resto até `SNIPPET_MAX_CHARS`), e a busca com e sem
+# a busca híbrida.
 #   AGENTE=12 PERGUNTAS=gabarito.yml SAIDA=/fora/do/repo [RESPOSTA=1 TETO_USD=1] \
 #     script/rag_placar/ambiente.sh runner script/rag_placar/medir_base_do_sistema.rb
 # - VARIANTES (padrão "hibrida,sem_hibrida"): liga ou desliga `rag_busca_hibrida` na conta antes de cada rodada da busca.
@@ -44,17 +45,17 @@ variantes.each do |variante|
   placar = Autonomia::Agents::PlacarDaBase.new(agent: agente, perguntas: perguntas).medir
   itens = perguntas.map do |pergunta|
     trechos = Autonomia::Agents::Retriever.new(agent: agente).retrieve!(pergunta.texto, top_k: top_k)
-    no_prompt = trechos.map { |trecho| trecho.content.to_s[0, corte] }
+    no_prompt = trechos.map { |trecho| Autonomia::Agents::PromptBuilder.conteudo_do_trecho(trecho) }
     {
       pergunta: pergunta.texto, tipo: tipos[pergunta.texto], fora: pergunta.fora,
       posicao: pergunta.fora ? nil : posicao.call(trechos.map(&:content), pergunta.ancoras),
       posicao_no_prompt: pergunta.fora ? nil : posicao.call(no_prompt, pergunta.ancoras),
-      trechos: trechos.map do |trecho|
+      trechos: trechos.zip(no_prompt).map do |trecho, texto_no_prompt|
         { id: trecho.id, indice: trecho.chunk_index, tamanho: trecho.content.to_s.size,
           titulo: trecho.content.to_s.lines.first.to_s.strip.first(120),
           distancia: trecho.has_attribute?(:neighbor_distance) ? trecho.neighbor_distance&.to_f&.round(4) : nil,
           tem_ancora: !pergunta.fora && Autonomia::Agents::PlacarDaBase.contem_ancora?(trecho.content, pergunta.ancoras),
-          ancora_no_prompt: !pergunta.fora && Autonomia::Agents::PlacarDaBase.contem_ancora?(trecho.content.to_s[0, corte], pergunta.ancoras) }
+          ancora_no_prompt: !pergunta.fora && Autonomia::Agents::PlacarDaBase.contem_ancora?(texto_no_prompt, pergunta.ancoras) }
       end
     }
   end

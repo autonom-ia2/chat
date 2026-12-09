@@ -50,6 +50,14 @@ module Autonomia
       # adaptativos maiores). A janela de contexto do modelo acomoda 12 trechos × 1500 com folga.
       SNIPPET_MAX_CHARS = 1500
 
+      # #3570 — o trecho como o modelo o lê: o da base do sistema (contratado e Guia) inteiro, o material do cliente até
+      # SNIPPET_MAX_CHARS. A base do sistema é um bloco `### ` por trecho, e o corte em 1.500 escondia a resposta das
+      # cláusulas longas; cortá-la em pedaços menores piorou a busca (medida no PR).
+      def self.conteudo_do_trecho(trecho)
+        conteudo = trecho.content.to_s
+        trecho.source&.base_do_sistema? ? conteudo : conteudo[0, SNIPPET_MAX_CHARS]
+      end
+
       # #2381 (D2 do tema 6, #1428): com a flag de conta, a mensagem de quando não souber vai ao modelo como orientação
       # (`fallback_block`). Desligada, o bloco fica byte a byte o de antes.
       FLAG_DIZ_QUANDO_NAO_SABE = 'agente_diz_quando_nao_sabe'.freeze
@@ -507,7 +515,7 @@ module Autonomia
       end
 
       def snippet_content(snippet)
-        snippet.content.to_s[0, SNIPPET_MAX_CHARS]
+        self.class.conteudo_do_trecho(snippet)
       end
 
       def source_label(snippet)

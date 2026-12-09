@@ -113,6 +113,12 @@ module Autonomia
       ].freeze
 
       validates :source_type, inclusion: { in: SOURCE_TYPES }
+
+      # #3570 — a base que o próprio sistema semeia: a do agente contratado (`Contratados::Base`) e a do Guia da
+      # Plataforma (`Guide::Seed`, `guide_scope`). O trecho dela chega inteiro ao modelo (PromptBuilder.conteudo_do_trecho).
+      def base_do_sistema?
+        metadata[::Autonomia::Agents::Contratados::Base::MARCA_DA_FONTE] == true || metadata['guide_scope'] == 'product'
+      end
       # Validação branda dos campos de revisão: aceita nil (fontes antigas / ainda não revisadas) mas
       # rejeita valores fora do vocabulário pt-BR. allow_nil mantém a migração aditiva sem regressão.
       validates :review_status, inclusion: { in: REVIEW_STATUSES }, allow_nil: true
