@@ -7,7 +7,7 @@ class Api::V1::Accounts::WahaCallsController < Api::V1::Accounts::BaseController
   include Api::V1::Accounts::Concerns::EsperaDaLigacao
 
   before_action :exigir_a_flag
-  before_action :set_call, only: %i[accept reject terminate audio_token] + ESPERA_E_PASSAGEM
+  before_action :set_call, only: %i[accept reject terminate audio_token resumir] + ESPERA_E_PASSAGEM
   before_action :set_inbox, only: %i[chave mudar_chave musica trocar_musica apagar_musica]
   before_action :exigir_quem_gerencia_a_caixa, only: %i[mudar_chave trocar_musica apagar_musica]
 
@@ -32,6 +32,17 @@ class Api::V1::Accounts::WahaCallsController < Api::V1::Accounts::BaseController
 
   def audio_token
     render json: { audio_url: atendimento.endereco_do_audio }
+  end
+
+  # #3508: "Tentar de novo" o resumo de uma ligação gravada (desistiu, ou a conta já pôs crédito na OpenAI). O que já
+  # tem resumo, ou está sendo feito agora, não começa outro: a conta pagaria duas vezes.
+  def resumir
+    return head :unprocessable_entity unless Waha::Ligacoes::Gravacao::GUARDADAS.include?(Waha::Ligacoes::Gravacao.estado(@call))
+    return head :conflict if Waha::Ligacoes::Resumo.feito_ou_fazendo?(@call)
+
+    Waha::Ligacoes::Resumo.new(@call).marcar!(estado: 'fazendo')
+    Waha::Ligacoes::ResumoJob.perform_later(@call.id)
+    head :accepted
   end
 
   # A ligação em curso de quem pediu (a página recarregou no meio dela), ou 204.

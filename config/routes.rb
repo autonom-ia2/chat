@@ -1210,6 +1210,7 @@ Rails.application.routes.draw do
                 post :reject
                 post :terminate
                 post :audio_token
+                post :resumir
                 # #3512: espera com música e passar a ligação para um colega.
                 post :hold
                 post :resume

@@ -31,6 +31,22 @@ RSpec.describe 'Notifications API', type: :request do
         expect(response_json['data']['payload'].first['id']).to eq notification2.id
         expect(response_json['data']['payload'].first['primary_actor']).not_to be_nil
       end
+
+      # #3508: o aviso da chave da OpenAI da conta tem o hook da integração como ator.
+      it 'lists the account AI key notice with the integration as the actor' do
+        allow(Integrations::Openai::KeyValidator).to receive(:valid?).and_return(true)
+        hook = create(:integrations_hook, account: account, app_id: 'crm_kanban_ai', hook_type: :account,
+                                          settings: { 'api_key' => 'sk-da-conta' })
+        create(:notification, account: account, user: admin, notification_type: :ia_da_conta, primary_actor: hook,
+                              meta: { 'estado' => 'chave_invalida' })
+
+        get "/api/v1/accounts/#{account.id}/notifications", headers: admin.create_new_auth_token, as: :json
+
+        aviso = response.parsed_body['data']['payload'].first
+        expect(aviso).to include('notification_type' => 'ia_da_conta', 'primary_actor' => { 'id' => hook.id, 'app_id' => 'crm_kanban_ai' })
+        expect(aviso['push_message_body']).to include('OpenAI')
+        expect(response.body).not_to include('sk-da-conta')
+      end
     end
   end
 

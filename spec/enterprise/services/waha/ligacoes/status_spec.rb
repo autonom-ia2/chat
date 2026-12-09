@@ -41,12 +41,13 @@ describe Waha::Ligacoes::Status do
   describe 'ringing' do
     it 'cria a ligação na conversa da linha e faz tocar para quem cuida da conversa' do
       conversation.update!(assignee: agent)
-      linha
+      mensagem = linha
 
       call = processar('ringing')
 
+      # #3508: a ligação nasce presa à linha da conversa, onde a gravação vai entrar como anexo.
       expect(call).to have_attributes(provider: 'waha', provider_call_id: 'C1', status: 'ringing', conversation_id: conversation.id,
-                                      direction: 'incoming', message_id: nil)
+                                      direction: 'incoming', message_id: mensagem.id)
       expect(ActionCable.server).to have_received(:broadcast).with(
         agent.pubsub_token, hash_including(event: 'voice_call.incoming', data: hash_including(provider: 'waha', call_id: 'C1'))
       )
@@ -140,6 +141,26 @@ describe Waha::Ligacoes::Status do
       processar('failed', 'reason' => 'media_failed')
 
       expect(call.reload).to have_attributes(status: 'completed', end_reason: 'hangup_local')
+    end
+
+    # #3508: o fim diz se a gravação vem (pending) ou se não houve (skipped); a conversa mostra isso até ela chegar.
+    it 'marca a gravação a caminho, ou não gravada' do
+      call
+      processar('completed', 'reason' => 'hangup_remote', 'recording' => 'pending')
+      expect(Waha::Ligacoes::Gravacao.estado(call.reload)).to eq('a_caminho')
+
+      processar('completed', 'reason' => 'hangup_remote', 'recording' => 'skipped')
+      expect(Waha::Ligacoes::Gravacao.estado(call.reload)).to eq('nao_gravada')
+    end
+
+    it 'não volta a gravação já guardada para "a caminho", e "none" não mostra nada' do
+      call.update!(meta: { 'gravacao' => { 'estado' => 'pronta', 'sha256' => 'abc' } })
+      processar('completed', 'reason' => 'hangup_remote', 'recording' => 'pending')
+      expect(Waha::Ligacoes::Gravacao.estado(call.reload)).to eq('pronta')
+
+      call.update!(meta: {})
+      processar('completed', 'reason' => 'hangup_remote', 'recording' => 'none')
+      expect(call.reload.meta).not_to have_key('gravacao')
     end
 
     # #3512: o cliente desligou enquanto ouvia a música.

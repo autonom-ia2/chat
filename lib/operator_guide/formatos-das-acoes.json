@@ -3621,6 +3621,9 @@
       },
       "nome_agente": {},
       "nome_corretora": {},
+      "perguntas": {
+        "tipo": "lista"
+      },
       "sobre_corretora": {}
     },
     "completo": true,
@@ -3628,7 +3631,8 @@
     "origem": [
       "app/controllers/api/v1/accounts/autonomia/agents/contratado_controller.rb:12",
       "app/controllers/concerns/autonomia/dados_do_contratado.rb:28",
-      "app/controllers/concerns/autonomia/dados_do_contratado.rb:34",
+      "app/controllers/concerns/autonomia/dados_do_contratado.rb:43",
+      "app/controllers/concerns/autonomia/dados_do_contratado.rb:35",
       "app/controllers/concerns/autonomia/dados_do_contratado.rb:20"
     ],
     "sem_corpo": false
@@ -12240,6 +12244,9 @@
       },
       "nome_agente": {},
       "nome_corretora": {},
+      "perguntas": {
+        "tipo": "lista"
+      },
       "sobre_corretora": {}
     },
     "completo": true,
@@ -12247,7 +12254,8 @@
     "origem": [
       "app/controllers/api/v1/accounts/autonomia/contratados_controller.rb:24",
       "app/controllers/concerns/autonomia/dados_do_contratado.rb:28",
-      "app/controllers/concerns/autonomia/dados_do_contratado.rb:34",
+      "app/controllers/concerns/autonomia/dados_do_contratado.rb:43",
+      "app/controllers/concerns/autonomia/dados_do_contratado.rb:35",
       "app/controllers/api/v1/accounts/autonomia/contratados_controller.rb:26"
     ],
     "sem_corpo": false
