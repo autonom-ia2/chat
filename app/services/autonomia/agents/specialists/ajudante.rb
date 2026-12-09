@@ -31,7 +31,9 @@ class Autonomia::Agents::Specialists::Ajudante
                                             .retrieve(pedido, top_k: ::Autonomia::Agents::Config::ANSWER_TOP_K)
     return [] if trechos.empty?
 
-    corpo = trechos.map do |trecho|
+    # A fonte diz se o trecho chega inteiro (base do sistema) ou cortado: uma consulta só para os trechos todos.
+    ActiveRecord::Associations::Preloader.new(records: trechos, associations: :source).call
+    corpo =trechos.map do |trecho|
       "<trecho>\n#{desarmar(::Autonomia::Agents::PromptBuilder.conteudo_do_trecho(trecho), *MARCAS_DO_TRECHO)}\n</trecho>"
     end
     [::Autonomia::Agents::PromptParts::Mensagem.montar('user', "#{BASE}\n\n#{corpo.join("\n\n")}")]
