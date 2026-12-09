@@ -29,6 +29,11 @@ class LigacoesWahaAPI extends ApiClient {
     return axios.post(`${this.url}/${id}/audio_token`);
   }
 
+  // #3508: pedir de novo o resumo da ligação gravada.
+  resumir(id) {
+    return axios.post(`${this.url}/${id}/resumir`);
+  }
+
   ativa() {
     return axios.get(`${this.url}/ativa`);
   }

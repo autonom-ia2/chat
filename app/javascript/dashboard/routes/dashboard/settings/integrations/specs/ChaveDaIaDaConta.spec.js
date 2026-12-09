@@ -1,0 +1,180 @@
+// #3508 — a chave da OpenAI da conta colada e trocada na própria página, sem modal, e a volta
+// para a ligação (ou para a página Ligações) depois de salvar.
+import { flushPromises, mount } from '@vue/test-utils';
+import { createStore } from 'vuex';
+import { withFullI18n } from 'test-i18n';
+import ptBR from 'dashboard/i18n/locale/pt_BR/ligacaoNoPainel.json';
+import ChaveDaIaDaConta from '../ChaveDaIaDaConta.vue';
+
+const rota = { params: { accountId: '1' }, query: {} };
+const push = vi.fn();
+vi.mock('vue-router', () => ({
+  useRoute: () => rota,
+  useRouter: () => ({ push }),
+}));
+const alerta = vi.fn();
+vi.mock('dashboard/composables', () => ({ useAlert: texto => alerta(texto) }));
+
+withFullI18n('pt_BR');
+
+const TEXTO = ptBR.LIGACAO_NO_PAINEL.CHAVE_DA_IA;
+
+const montar = ({
+  hooks = [],
+  enabled = false,
+  query = {},
+  acoes = {},
+} = {}) => {
+  rota.query = query;
+  const dispatch = {
+    'integrations/createHook': vi.fn(),
+    'integrations/updateHook': vi.fn(),
+    ...acoes,
+  };
+  const store = createStore({
+    getters: {
+      'integrations/getIntegration': () => () => ({
+        id: 'crm_kanban_ai',
+        enabled,
+        hooks,
+      }),
+      getConversationById: () => id =>
+        id === 42 ? { meta: { sender: { name: 'Carlos Pereira' } } } : null,
+    },
+    actions: Object.fromEntries(
+      Object.entries(dispatch).map(([nome, fn]) => [
+        nome,
+        (_contexto, dados) => fn(dados),
+      ])
+    ),
+  });
+  const wrapper = mount(ChaveDaIaDaConta, {
+    global: {
+      plugins: [store],
+      stubs: { OpenAiKeyGuide: { template: '<div data-passos />' } },
+    },
+  });
+  return { wrapper, dispatch };
+};
+
+const colar = async (wrapper, chave) => {
+  await wrapper.get('input').setValue(chave);
+  await wrapper.get('[data-salvar-chave]').trigger('click');
+  await flushPromises();
+};
+
+describe('ChaveDaIaDaConta', () => {
+  beforeEach(() => {
+    push.mockClear();
+    alerta.mockClear();
+  });
+
+  it('sem chave: passo a passo e campo à vista, e salvar cria a chave', async () => {
+    const { wrapper, dispatch } = montar();
+
+    expect(wrapper.find('[data-passos]').exists()).toBe(true);
+    expect(wrapper.text()).toContain(TEXTO.COLE_AQUI);
+    expect(wrapper.find('[data-veio-da-ligacao]').exists()).toBe(false);
+
+    await colar(wrapper, '  sk-nova  ');
+
+    expect(dispatch['integrations/createHook']).toHaveBeenCalledWith({
+      app_id: 'crm_kanban_ai',
+      settings: { api_key: 'sk-nova' },
+    });
+    expect(alerta).toHaveBeenCalledWith(TEXTO.SALVA);
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it('veio da ligação: diz de onde, salva e volta para a conversa', async () => {
+    const { wrapper } = montar({ query: { voltar: '42' } });
+
+    expect(wrapper.get('[data-veio-da-ligacao]').text()).toContain(
+      'Você veio da ligação com Carlos Pereira.'
+    );
+    expect(wrapper.get('[data-salvar-chave]').text()).toContain(
+      TEXTO.SALVAR_E_VOLTAR
+    );
+
+    await colar(wrapper, 'sk-nova');
+
+    expect(push).toHaveBeenCalledWith({
+      name: 'inbox_conversation',
+      params: { accountId: '1', conversation_id: 42 },
+    });
+  });
+
+  it('"Voltar sem ativar" volta para a página Ligações sem salvar nada', async () => {
+    const { wrapper, dispatch } = montar({ query: { voltar: 'ligacoes' } });
+
+    expect(wrapper.text()).toContain(TEXTO.VEIO_DAS_LIGACOES);
+    await wrapper.get('[data-voltar-sem-ativar]').trigger('click');
+
+    expect(push).toHaveBeenCalledWith({
+      name: 'calls_dashboard_index',
+      params: { accountId: '1' },
+    });
+    expect(dispatch['integrations/createHook']).not.toHaveBeenCalled();
+  });
+
+  it('trocar a chave mantém o endereço já salvo e religa a IA', async () => {
+    const hook = {
+      id: 5,
+      settings: { api_base: 'https://proxy.example', enabled: false },
+    };
+    const { wrapper, dispatch } = montar({
+      hooks: [hook],
+      enabled: true,
+      query: { chave: 'trocar' },
+    });
+
+    expect(wrapper.text()).toContain(TEXTO.TROCAR_TITULO);
+    expect(wrapper.find('[data-passos]').exists()).toBe(true);
+    await colar(wrapper, 'sk-trocada');
+
+    expect(dispatch['integrations/updateHook']).toHaveBeenCalledWith({
+      hookId: 5,
+      status: 'enabled',
+      settings: {
+        api_base: 'https://proxy.example',
+        api_key: 'sk-trocada',
+        enabled: true,
+      },
+    });
+  });
+
+  it('com a chave funcionando, só o campo de troca, sem o passo a passo', () => {
+    const { wrapper } = montar({
+      hooks: [{ id: 5, settings: { enabled: true } }],
+      enabled: true,
+    });
+
+    expect(wrapper.find('[data-passos]').exists()).toBe(false);
+    expect(wrapper.text()).toContain(TEXTO.SUBSTITUI);
+  });
+
+  it('chave recusada pela OpenAI diz o que conferir e fica na página', async () => {
+    const recusada = vi.fn().mockRejectedValue({ response: { status: 422 } });
+    const { wrapper } = montar({
+      query: { voltar: '42' },
+      acoes: { 'integrations/createHook': recusada },
+    });
+
+    await colar(wrapper, 'sk-errada');
+
+    expect(wrapper.text()).toContain(TEXTO.RECUSADA);
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it('falha de rede pede para tocar em Salvar de novo', async () => {
+    const semRede = vi.fn().mockRejectedValue(new Error('rede'));
+    const { wrapper } = montar({
+      acoes: { 'integrations/createHook': semRede },
+    });
+
+    await colar(wrapper, 'sk-nova');
+
+    expect(wrapper.text()).toContain(TEXTO.NAO_SALVOU);
+    expect(wrapper.text().toLowerCase()).not.toContain('erro');
+  });
+});

@@ -1211,6 +1211,7 @@ Rails.application.routes.draw do
                 post :terminate
                 post :audio_token
                 post :agente
+                post :resumir
               end
               collection do
                 get :ativa

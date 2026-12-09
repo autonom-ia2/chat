@@ -4,7 +4,7 @@
 # `unknown_state`, para o motor que não respondeu a tempo nem disse depois se atendeu).
 class Api::V1::Accounts::WahaCallsController < Api::V1::Accounts::BaseController
   before_action :exigir_a_flag
-  before_action :set_call, only: %i[accept reject terminate audio_token agente]
+  before_action :set_call, only: %i[accept reject terminate audio_token agente resumir]
   before_action :set_inbox, only: %i[chave mudar_chave]
   before_action :exigir_quem_gerencia_a_caixa, only: :mudar_chave
 
@@ -39,6 +39,17 @@ class Api::V1::Accounts::WahaCallsController < Api::V1::Accounts::BaseController
     return render json: { error: 'no_agent' }, status: :unprocessable_entity if agente.nil? || @call.status != 'ringing' || !decisao.pode_prometer?
 
     Waha::Ligacoes::AgenteAtendeJob.perform_later(@call.id, agente.id)
+    head :accepted
+  end
+
+  # #3508: "Tentar de novo" o resumo de uma ligação gravada (desistiu, ou a conta já pôs crédito na OpenAI). O que já
+  # tem resumo, ou está sendo feito agora, não começa outro: a conta pagaria duas vezes.
+  def resumir
+    return head :unprocessable_entity unless Waha::Ligacoes::Gravacao::GUARDADAS.include?(Waha::Ligacoes::Gravacao.estado(@call))
+    return head :conflict if Waha::Ligacoes::Resumo.feito_ou_fazendo?(@call)
+
+    Waha::Ligacoes::Resumo.new(@call).marcar!(estado: 'fazendo')
+    Waha::Ligacoes::ResumoJob.perform_later(@call.id)
     head :accepted
   end
 

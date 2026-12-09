@@ -941,10 +941,12 @@
             "SUAS_NOTA": "Falta alguma pergunta? Escreva a sua. {nome} pergunta depois das outras.",
             "SEMPRE": "Obrigatória",
             "SEMPRE_SR": "Obrigatória. A cotação não sai sem esta resposta.",
-            "FIXAS_NOTA": "As perguntas com cadeado a cotação precisa. Elas ficam sempre ligadas.",
+            "FIXAS_NOTA": "As perguntas com cadeado são obrigatórias: sem a resposta, a cotação não sai. Elas ficam sempre ligadas.",
             "SO_FIXAS": "A cotação pede todas",
             "LIGAR_TODAS_MUDAVEIS_SR": "Ligar as perguntas de {bloco} que dá para mudar",
-            "DESLIGAR_TODAS_MUDAVEIS_SR": "Desligar as perguntas de {bloco} que dá para mudar"
+            "DESLIGAR_TODAS_MUDAVEIS_SR": "Desligar as perguntas de {bloco} que dá para mudar",
+            "PERGUNTA": "Pergunta",
+            "NAO_PERGUNTA": "Não pergunta"
           }
         },
         "PAGINA": {
@@ -4365,7 +4367,8 @@
         "ACESSO_INCOMPLETO": "Preencha o login e a senha da seguradora.",
         "COMISSAO_FORA_DA_FAIXA": "Escolha uma das comissões da lista.",
         "ACESSO_PENDENTE": "Cadastre e confira o acesso primeiro. Depois dá para trocar a comissão.",
-        "GENERICO": "Não deu certo agora. O que você preencheu continua aqui. Aperte o botão de novo. Se não der, fale com o suporte da Autonom.ia."
+        "GENERICO": "Não deu certo agora. O que você preencheu continua aqui. Aperte o botão de novo. Se não der, fale com o suporte da Autonom.ia.",
+        "PERGUNTAS": "A lista de perguntas mudou. A lista nova já está na tela: toque na pergunta de novo."
       },
       "ACESSO": {
         "TITULO": "Acesso ao portal da Universal",
@@ -4607,6 +4610,20 @@
         "OBJETIVO": "Objetivo",
         "OBJETIVO_TEXTO": "Cota primeiro. Explica se perguntarem.",
         "ERRO": "Escolha um dos dois jeitos de atender: consultivo ou objetivo."
+      },
+      "PERGUNTAS": {
+        "TITULO": "O que {nome} pergunta",
+        "NOTA_MUDA": "Antes de cotar, {nome} pergunta ao cliente o que a cotação precisa, uma pergunta por vez. O que você mudar vale já na próxima mensagem do cliente.",
+        "NOTA_VE": "Antes de cotar, {nome} pergunta ao cliente o que a cotação precisa, uma pergunta por vez.",
+        "QUANTAS": "{n} pergunta antes de cotar | {n} perguntas antes de cotar",
+        "ALTERAR": "Alterar",
+        "VER": "Ver",
+        "ALTERAR_ARIA": "Alterar o que {nome} pergunta",
+        "VER_ARIA": "Ver o que {nome} pergunta",
+        "GAVETA_MUDA": "Escolha o que mais {nome} pergunta antes de cotar. Ligada: {nome} pergunta ao cliente e a resposta entra na cotação, que sai mais certa. Desligada: {nome} não pergunta.",
+        "GAVETA_VE": "{nome} faz as perguntas ligadas, uma por vez, antes de cotar. Para mudar esta lista, fale com quem cuida dos agentes na sua conta.",
+        "ERRO_ABERTA": "Não deu para salvar. A pergunta voltou a ficar como estava. Toque nela de novo. Se não der, fale com o suporte da Autonom.ia.",
+        "ERRO_FECHADA": "Não deu para salvar a mudança nas perguntas de {nome}. Ficou como estava. Toque em Alterar e mude de novo. Se não der, fale com o suporte da Autonom.ia."
       }
     }
   }

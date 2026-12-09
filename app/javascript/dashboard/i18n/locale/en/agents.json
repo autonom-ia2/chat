@@ -941,10 +941,12 @@
             "SUAS_NOTA": "Is a question missing? Write your own. {nome} asks it after the others.",
             "SEMPRE": "Required",
             "SEMPRE_SR": "Required. The quote does not go out without this answer.",
-            "FIXAS_NOTA": "The quote needs the questions with a lock. They are always on.",
+            "FIXAS_NOTA": "The questions with a lock are required: without the answer, the quote does not go out. They always stay on.",
             "SO_FIXAS": "The quote needs all of them",
             "LIGAR_TODAS_MUDAVEIS_SR": "Turn on the questions of {bloco} that can be changed",
-            "DESLIGAR_TODAS_MUDAVEIS_SR": "Turn off the questions of {bloco} that can be changed"
+            "DESLIGAR_TODAS_MUDAVEIS_SR": "Turn off the questions of {bloco} that can be changed",
+            "PERGUNTA": "Asks",
+            "NAO_PERGUNTA": "Does not ask"
           }
         },
         "PAGINA": {
@@ -4365,7 +4367,8 @@
         "ACESSO_INCOMPLETO": "Fill in the insurer's login and password.",
         "COMISSAO_FORA_DA_FAIXA": "Choose one of the commissions in the list.",
         "ACESSO_PENDENTE": "Register and check the access first. Then you can change the commission.",
-        "GENERICO": "That didn't work right now. What you filled in is still here. Press the button again. If it still fails, contact Autonom.ia support."
+        "GENERICO": "That didn't work right now. What you filled in is still here. Press the button again. If it still fails, contact Autonom.ia support.",
+        "PERGUNTAS": "The question list changed. The new list is already on screen: tap the question again."
       },
       "ACESSO": {
         "TITULO": "Access to the Universal portal",
@@ -4607,6 +4610,20 @@
         "OBJETIVO": "Objective",
         "OBJETIVO_TEXTO": "Quotes first. Explains if asked.",
         "ERRO": "Choose one of the two ways of serving: consultative or objective."
+      },
+      "PERGUNTAS": {
+        "TITULO": "What {nome} asks",
+        "NOTA_MUDA": "Before quoting, {nome} asks the customer what the quote needs, one question at a time. What you change here applies from the customer's next message.",
+        "NOTA_VE": "Before quoting, {nome} asks the customer what the quote needs, one question at a time.",
+        "QUANTAS": "{n} question before quoting | {n} questions before quoting",
+        "ALTERAR": "Change",
+        "VER": "View",
+        "ALTERAR_ARIA": "Change what {nome} asks",
+        "VER_ARIA": "View what {nome} asks",
+        "GAVETA_MUDA": "Choose what else {nome} asks before quoting. On: {nome} asks the customer and the answer goes into the quote, which comes out more accurate. Off: {nome} does not ask.",
+        "GAVETA_VE": "{nome} asks the questions that are on, one at a time, before quoting. To change this list, talk to whoever manages the agents in your account.",
+        "ERRO_ABERTA": "Could not save. The question went back to how it was. Tap it again. If it still fails, contact Autonom.ia support.",
+        "ERRO_FECHADA": "Could not save the change to {nome}'s questions. Nothing changed. Tap Change and try again. If it still fails, contact Autonom.ia support."
       }
     }
   }

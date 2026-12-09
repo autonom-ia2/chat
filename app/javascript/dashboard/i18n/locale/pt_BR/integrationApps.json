@@ -73,9 +73,9 @@
         "ACCOUNT": "Crie uma conta em platform.openai.com. É a plataforma de desenvolvedor, diferente do site do ChatGPT.",
         "BILLING": "Em Billing, adicione entre US$ 5 e US$ 10 com um cartão internacional. Sem crédito, a chave existe mas não responde.",
         "AUTO_RECHARGE": "Deixe a recarga automática desligada. Assim você gasta só o que colocou e decide quando repor.",
-        "CREATE_KEY": "Crie uma chave nova e escolha sem expiração. Chave com prazo para de funcionar sozinha, no meio do seu atendimento.",
+        "CREATE_KEY": "Crie uma chave nova e escolha sem expiração. Se tiver prazo, a chave para de funcionar sozinha, no meio do seu atendimento.",
         "COPY_NOW": "Copie a chave na hora em que ela aparecer. A OpenAI não mostra de novo: se você fechar a janela, precisa criar outra.",
-        "PASTE_HERE": "Volte aqui, clique em Conectar e cole a chave no campo API Key."
+        "PASTE_HERE": "Cole a chave no campo Chave da OpenAI, aqui nesta página, e toque em Salvar."
       },
       "WARNINGS": {
         "SUBSCRIPTION": "A assinatura do ChatGPT Plus não serve. São cobranças separadas: o crédito da API é outro.",

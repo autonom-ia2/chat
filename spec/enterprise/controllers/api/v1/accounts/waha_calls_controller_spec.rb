@@ -161,4 +161,44 @@ RSpec.describe 'WAHA Calls API (#3502)', type: :request do
       expect(call.reload.status).to eq('ringing')
     end
   end
+
+  # #3508: "Tentar de novo" o resumo de uma ligação gravada.
+  it 'pede o resumo de novo e a conversa já mostra que está sendo feito' do
+    call.update!(status: 'completed', meta: { 'gravacao' => { 'estado' => 'pronta' }, 'resumo' => { 'estado' => 'nao_deu' } })
+
+    expect { post "#{base}/#{call.id}/resumir", headers: agent.create_new_auth_token, as: :json }
+      .to have_enqueued_job(Waha::Ligacoes::ResumoJob).with(call.id)
+
+    expect(response).to have_http_status(:accepted)
+    expect(Waha::Ligacoes::Resumo.estado(call.reload)).to eq('fazendo')
+  end
+
+  it 'sem a gravação guardada não há o que resumir, e quem não vê a conversa não pede' do
+    post "#{base}/#{call.id}/resumir", headers: agent.create_new_auth_token, as: :json
+    expect(response).to have_http_status(:unprocessable_entity)
+
+    call.update!(meta: { 'gravacao' => { 'estado' => 'pronta' } })
+    de_fora = create(:user, account: account, role: :agent)
+    expect { post "#{base}/#{call.id}/resumir", headers: de_fora.create_new_auth_token, as: :json }
+      .not_to have_enqueued_job(Waha::Ligacoes::ResumoJob)
+    expect(response).to have_http_status(:unauthorized)
+  end
+
+  it 'não começa um segundo resumo: o que está sendo feito agora ou já pronto responde 409' do
+    call.update!(status: 'completed', meta: { 'gravacao' => { 'estado' => 'pronta' },
+                                              'resumo' => { 'estado' => 'fazendo', 'em' => Time.current.to_i } })
+
+    expect { post "#{base}/#{call.id}/resumir", headers: agent.create_new_auth_token, as: :json }
+      .not_to have_enqueued_job(Waha::Ligacoes::ResumoJob)
+    expect(response).to have_http_status(:conflict)
+
+    call.update!(meta: call.meta.merge('resumo' => { 'estado' => 'pronto' }))
+    post "#{base}/#{call.id}/resumir", headers: agent.create_new_auth_token, as: :json
+    expect(response).to have_http_status(:conflict)
+
+    call.update!(meta: call.meta.merge('resumo' => { 'estado' => 'fazendo', 'em' => 1.hour.ago.to_i }))
+    expect { post "#{base}/#{call.id}/resumir", headers: agent.create_new_auth_token, as: :json }
+      .to have_enqueued_job(Waha::Ligacoes::ResumoJob).with(call.id)
+    expect(response).to have_http_status(:accepted)
+  end
 end

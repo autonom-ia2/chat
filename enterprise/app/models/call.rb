@@ -60,6 +60,8 @@ class Call < ApplicationRecord
   belongs_to :accepted_by_agent, class_name: 'User', optional: true
 
   has_one_attached :recording
+  # #3508: a gravação (recording_url) e o resumo da ligação WAHA.
+  include Waha::Ligacoes::GravacaoDoRegistro
 
   # Snapshot the inbox's "Record calls" setting so every leg of a call agrees and a mid-call toggle can't change it.
   before_create { self.recording_enabled = inbox.channel.try(:recording_enabled?) }
@@ -228,18 +230,14 @@ class Call < ApplicationRecord
     (streams || Crm::Access::CallStreams.for(conversation)).each { |stream| ActionCable.server.broadcast(stream, payload) }
   end
 
+  # O canal da caixa WAHA é um canal API, sem número: `try` em vez de chamar direto. A linha da ligação na conversa passou
+  # a levar a ligação (#3508), e o erro aqui derrubava a conversa inteira.
   def from_number
-    incoming? ? contact&.phone_number : inbox.channel&.phone_number
+    incoming? ? contact&.phone_number : inbox.channel.try(:phone_number)
   end
 
   def to_number
-    incoming? ? inbox.channel&.phone_number : contact&.phone_number
-  end
-
-  def recording_url
-    return nil unless recording.attached?
-
-    Rails.application.routes.url_helpers.rails_blob_url(recording)
+    incoming? ? inbox.channel.try(:phone_number) : contact&.phone_number
   end
 
   def push_event_data
@@ -261,7 +259,7 @@ class Call < ApplicationRecord
       to_number: to_number,
       recording_url: recording_url,
       transcript: transcript
-    }
+    }.merge(gravacao_e_resumo)
   end
 
   # Push delivery can record devices after this instance is loaded.

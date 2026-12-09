@@ -21,6 +21,10 @@ import {
   AVISO_DA_CONEXAO,
   abrirAvisoDaConexao,
 } from 'dashboard/components-next/conversa-canal/faixa-whatsapp/avisoDaConexao';
+import {
+  AVISO_DA_IA_DA_CONTA,
+  abrirAvisoDaIaDaConta,
+} from 'dashboard/components-next/conversa-canal/ligacao/avisoDaIaDaConta';
 
 const { t } = useI18n();
 const route = useRoute();
@@ -243,6 +247,11 @@ const openConversation = async notificationItem => {
   // #3326 — o aviso de WhatsApp desconectado abre a caixa, pelo módulo dele.
   if (notificationItem.notificationType === AVISO_DA_CONEXAO) {
     await abrirAvisoDaConexao(notificationItem, { store, router, route, meta });
+    return;
+  }
+  // #3508 — o aviso da chave da OpenAI abre a página da chave, pelo módulo dele.
+  if (notificationItem.notificationType === AVISO_DA_IA_DA_CONTA) {
+    await abrirAvisoDaIaDaConta(notificationItem, { store, router, meta });
     return;
   }
   if (notificationItem.notificationType === 'automacao_aprovacao') {

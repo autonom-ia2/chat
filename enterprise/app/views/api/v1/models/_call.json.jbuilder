@@ -9,6 +9,7 @@ json.started_at call.started_at&.to_i
 json.created_at call.created_at.to_i
 json.message_id call.message_id
 json.recording_url call.recording_url
+json.merge! call.gravacao_e_resumo.slice(:gravacao, :resumo)
 json.transcript call.transcript
 
 json.conversation do

@@ -16,8 +16,10 @@ import { useI18n } from 'vue-i18n';
 import { useMessageContext } from '../../message/provider.js';
 import { MESSAGE_TYPES } from '../../message/constants';
 import { useHoraDaPele } from '../useHoraDaPele';
+import GravacaoDaLigacao from './GravacaoDaLigacao.vue';
 import {
   duracaoPorExtenso,
+  gravacaoDaLigacao,
   ligacaoPerdida,
   resumoDaLigacao,
   resumoDaLigacaoDaCloud,
@@ -25,7 +27,10 @@ import {
 import FalasAoVivo from './FalasAoVivo.vue';
 import ResolverDaIa from './ResolverDaIa.vue';
 
-const { contentAttributes, createdAt, call, messageType } = useMessageContext();
+const { contentAttributes, createdAt, call, messageType, conversationId } =
+  useMessageContext();
+// #3508: com a gravação (ou o aviso dela), o cartão cresce e mostra o player e o resumo embaixo.
+const comGravacao = computed(() => Boolean(gravacaoDaLigacao(call?.value)));
 const { t } = useI18n();
 
 const resumo = computed(
@@ -134,7 +139,7 @@ const icone = computed(() => {
     class="flex flex-col max-w-full py-2 ps-2 pe-3 rounded-[10px] shadow-[0_1px_0.5px_rgba(11,20,26,0.13)]"
     :class="[
       deSaida ? 'bg-[#D9FDD3] dark:bg-[#144D37]' : 'bg-white dark:bg-[#242626]',
-      comAgenteEmCurso ? 'w-[360px]' : 'w-[260px]',
+      comAgenteEmCurso || comGravacao ? 'w-[360px]' : 'w-[260px]',
     ]"
     role="note"
     :aria-label="
@@ -217,5 +222,12 @@ const icone = computed(() => {
       :call-id="resumo.callId"
       :agente="resumo.agente"
     />
+    <div v-if="comGravacao" class="ps-1">
+      <GravacaoDaLigacao
+        :call="call"
+        :conversation-id="conversationId"
+        :hora="hora"
+      />
+    </div>
   </div>
 </template>
