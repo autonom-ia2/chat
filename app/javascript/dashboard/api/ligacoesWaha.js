@@ -93,6 +93,11 @@ class LigacoesWahaAPI extends ApiClient {
     return axios.post(this.url, { conversation_id: conversationId, ref });
   }
 
+  // #3564: cancelou antes de o servidor ligar (a consulta do número leva alguns segundos): o pedido com este `ref` não liga.
+  desistir(ref) {
+    return axios.post(`${this.url}/desistir`, { ref });
+  }
+
   // Dá para ligar? Pela conversa (topo) ou pelo contato (ficha).
   destino({ conversationId, contactId }) {
     return axios.get(`${this.url}/destino`, {

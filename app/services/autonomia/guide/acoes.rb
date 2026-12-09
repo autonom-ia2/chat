@@ -137,7 +137,7 @@ class Autonomia::Guide::Acoes
   # #3119: as rotas que o upgrade 4.19.1 trouxe para recursos sem uso ficam fora como antes dele (ver o módulo).
   # #3326: trazer as conversas do período desconectado (ver o módulo).
   # #3408: a lupa dentro da conversa (ver o serviço).
-  # #3502, #3508 e #3512: a ligação da caixa WAHA pelo painel (ver Autonomia::Guide::LigacoesWaha).
+  # #3502, #3508, #3512 e #3564: a ligação da caixa WAHA pelo painel (ver Autonomia::Guide::LigacoesWaha).
   FORA_DO_GUIA = ['POST client_errors', *::Autonomia::Guide::RotasDoUpgradeFora::ACOES, *::Waha::Trazidas::FORA_DO_GUIA,
                   *::SearchService::MensagensDaConversa::FORA_DO_GUIA, *::Autonomia::Guide::LigacoesWaha::ACOES].freeze
 

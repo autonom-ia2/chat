@@ -182,9 +182,11 @@ module Waha
     include Waha::Client::Apps
 
     # timeout: segundos de espera desta consulta (quem chama dentro de um lote, como o cron de avisos, usa menos).
-    def check_contact_exists(phone:, session:, timeout: DEFAULT_TIMEOUT)
+    # `max_retries: 0` (consulta dentro de um pedido de tela, #3564): o Net::HTTP não repete a leitura que estourou o
+    # prazo, e a conexão cortada no meio chega como Timeout.
+    def check_contact_exists(phone:, session:, timeout: DEFAULT_TIMEOUT, **)
       query = URI.encode_www_form(phone: phone, session: session)
-      get("/api/contacts/check-exists?#{query}", timeout: timeout)
+      get("/api/contacts/check-exists?#{query}", timeout: timeout, **)
     end
 
     # Read-only capability probe. When the module is enabled but no App is configured

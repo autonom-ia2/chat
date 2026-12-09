@@ -1229,8 +1229,9 @@ Rails.application.routes.draw do
                 get :musica
                 put :musica, action: :trocar_musica
                 delete :musica, action: :apagar_musica
-                # #3509: ligar para o cliente.
+                # #3509: ligar para o cliente. #3564: cancelar antes de o servidor ligar.
                 get :destino
+                post :desistir
                 patch :limite, action: :mudar_limite
               end
             end

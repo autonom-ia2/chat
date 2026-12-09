@@ -443,6 +443,88 @@ describe('InsuranceAgentTab', () => {
       expect(wrapper.get('[data-horario-em-texto]').text()).toBe('novo');
     });
 
+    // #3504 PR 4 — o que a Lia pergunta: o básico com cadeado e as que a corretora liga, gravadas no toque.
+    const perguntas = ligadas => ({
+      auto: [
+        { id: 'placa', bloco: 'basico', fixa: true, tirada: false },
+        {
+          id: 'uso',
+          bloco: 'carro',
+          fixa: false,
+          tirada: !ligadas.includes('uso'),
+        },
+        {
+          id: 'kit_gas',
+          bloco: 'carro',
+          fixa: false,
+          tirada: !ligadas.includes('kit_gas'),
+        },
+      ],
+    });
+    const comPerguntas = ligadas => ({
+      ...comEscolhas,
+      cotacao: { ...comEscolhas.cotacao, perguntas: perguntas(ligadas) },
+    });
+
+    it('mostra o que a Lia pergunta e quantas a corretora ligou', async () => {
+      api.getQuoteAgent.mockResolvedValue({
+        data: { payload: comPerguntas(['uso']) },
+      });
+      wrapper = await montar();
+
+      const linha = wrapper.get('[data-perguntas-da-lia]');
+      expect(linha.text()).toContain('PERGUNTAS.BASICO');
+      expect(linha.get('[data-a-mais]').text()).toContain('PERGUNTAS.RESUMO');
+      expect(linha.find('[data-alterar-perguntas]').exists()).toBe(true);
+    });
+
+    it('liga uma pergunta no toque e manda so os ids ligados', async () => {
+      api.getQuoteAgent.mockResolvedValue({
+        data: { payload: comPerguntas([]) },
+      });
+      api.updateQuoteAgent.mockResolvedValue({
+        data: { payload: comPerguntas(['uso']) },
+      });
+      wrapper = await montar();
+      expect(wrapper.get('[data-a-mais]').text()).toContain('SO_O_BASICO');
+      await wrapper.get('[data-alterar-perguntas]').trigger('click');
+      await flushPromises();
+
+      const uso = [...document.querySelectorAll('[role="switch"]')].find(el =>
+        el.textContent.includes('ITENS.uso')
+      );
+      uso.click();
+      await flushPromises();
+
+      expect(api.updateQuoteAgent).toHaveBeenCalledWith({
+        perguntas: { auto: ['uso'] },
+      });
+      // A gaveta fica aberta e a página já conta a ligada.
+      expect(no('[data-perguntas-pronto]')).not.toBeNull();
+      expect(wrapper.get('[data-a-mais]').text()).toContain('RESUMO');
+    });
+
+    it('quando a lista mudou no servidor, rele e avisa em vez de pedir para tentar de novo', async () => {
+      api.getQuoteAgent.mockResolvedValue({
+        data: { payload: comPerguntas([]) },
+      });
+      api.updateQuoteAgent.mockRejectedValue({
+        response: { status: 422, data: { code: 'perguntas' } },
+      });
+      wrapper = await montar();
+      await wrapper.get('[data-alterar-perguntas]').trigger('click');
+      await flushPromises();
+      [...document.querySelectorAll('[role="switch"]')]
+        .find(el => el.textContent.includes('ITENS.uso'))
+        .click();
+      await flushPromises();
+
+      expect(api.getQuoteAgent).toHaveBeenCalledTimes(2);
+      expect(no('[data-erro-perguntas]').textContent).toContain(
+        'PERGUNTAS.ERRO'
+      );
+    });
+
     it('altera a corretora sem mandar o nome do agente', async () => {
       api.updateQuoteAgent.mockResolvedValue({
         data: { payload: comEscolhas },

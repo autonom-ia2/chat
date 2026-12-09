@@ -3,6 +3,7 @@ import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import AgenteBotao from '../AgenteBotao.vue';
 import { resumoDoHorario } from '../../utils/horarioDaEquipe';
+import { RAMO_DAS_PERGUNTAS, idsLigados } from '../../utils/perguntasDaLia';
 
 // #3518 — "Corretora e equipe" da Lia (agente de cotação): o que a corretora escolheu quando criou a Lia, com
 // "Alterar" em cada linha, que abre a gaveta só daquele assunto (GavetaDaCotacao). O mesmo desenho do bloco do
@@ -11,6 +12,8 @@ import { resumoDoHorario } from '../../utils/horarioDaEquipe';
 // (`Escolhas.para_a_tela`): nome_corretora, sobre_corretora, comportamento, horario (texto) e horario_equipe (os 7
 // dias). A Lia de antes do #3518 tem o horário só em texto: a linha mostra o texto como foi escrito, e "Alterar"
 // leva aos dias.
+// #3504 PR 4 — a quarta linha, "O que {nome} pergunta": o básico da cotação e quantas a corretora ligou a mais
+// (`cotacao.perguntas`); "Alterar" abre a gaveta das perguntas.
 const props = defineProps({
   cotacao: { type: Object, default: () => ({}) },
   nome: { type: String, required: true },
@@ -36,6 +39,10 @@ const jeito = computed(() =>
     ? t('AGENTS.CONTRATADOS.JEITO.OBJETIVO')
     : t('AGENTS.CONTRATADOS.JEITO.CONSULTIVO')
 );
+const perguntas = computed(
+  () => dados.value.perguntas?.[RAMO_DAS_PERGUNTAS] || null
+);
+const aMais = computed(() => idsLigados(perguntas.value || []).length);
 const jeitoTexto = computed(() =>
   objetivo.value
     ? t('AGENTS.CONTRATADOS.JEITO.OBJETIVO_TEXTO')
@@ -165,6 +172,40 @@ const jeitoTexto = computed(() =>
           class="shrink-0"
           :aria-label="t('AGENTS.CONTRATADOS.PAGINA.ALTERAR_HORARIO_ARIA')"
           @click="emit('alterar', 'horario')"
+        >
+          {{ t('AGENTS.CONTRATADOS.PAGINA.ALTERAR') }}
+        </AgenteBotao>
+      </li>
+      <li
+        v-if="perguntas"
+        data-perguntas-da-lia
+        class="flex items-center justify-between gap-3 py-3"
+      >
+        <span class="flex flex-col min-w-0 gap-0.5">
+          <span class="text-sm text-n-slate-11">
+            {{ t('AGENTS.COTACAO.PERGUNTAS.LINHA', { nome }) }}
+          </span>
+          <span data-a-mais class="text-base font-medium text-n-slate-12">
+            {{
+              aMais
+                ? t('AGENTS.COTACAO.PERGUNTAS.RESUMO', { n: aMais }, aMais)
+                : t('AGENTS.COTACAO.PERGUNTAS.SO_O_BASICO')
+            }}
+          </span>
+          <span class="text-sm text-n-slate-11">
+            {{ t('AGENTS.COTACAO.PERGUNTAS.BASICO') }}
+          </span>
+          <span v-if="podeGerenciar && !aMais" class="text-sm text-n-slate-11">
+            {{ t('AGENTS.COTACAO.PERGUNTAS.CONVITE') }}
+          </span>
+        </span>
+        <AgenteBotao
+          v-if="podeGerenciar"
+          data-alterar-perguntas
+          variante="contorno"
+          class="shrink-0"
+          :aria-label="t('AGENTS.COTACAO.PERGUNTAS.ALTERAR_ARIA', { nome })"
+          @click="emit('alterar', 'perguntas')"
         >
           {{ t('AGENTS.CONTRATADOS.PAGINA.ALTERAR') }}
         </AgenteBotao>

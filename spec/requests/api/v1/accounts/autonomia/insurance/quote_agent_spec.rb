@@ -220,6 +220,48 @@ RSpec.describe 'Autonomia Insurance Quote Agent API', type: :request do
         .to include('nome_corretora' => 'Corretora Exemplo', 'sobre_corretora' => 'Atendemos todo o Vale.', 'comportamento' => 'consultivo')
     end
 
+    # #3504 PR 4 — as perguntas que a corretora liga, além do mínimo.
+    it 'liga perguntas do catálogo sem mexer nos dados da corretora' do
+      post base, params: dados, headers: admin.create_new_auth_token, as: :json
+      patch base, params: { quote_agent: { questions: { auto: %w[uso] } } }, headers: admin.create_new_auth_token, as: :json
+
+      expect(response).to have_http_status(:ok)
+      perguntas = response.parsed_body.dig('payload', 'cotacao', 'perguntas', 'auto')
+      expect(perguntas.find { |item| item['id'] == 'uso' }).to include('tirada' => false, 'fixa' => false)
+      expect(perguntas.find { |item| item['id'] == 'placa' }).to include('fixa' => true, 'tirada' => false)
+      expect(response.parsed_body.dig('payload', 'cotacao', 'nome_corretora')).to eq(dados[:quote_agent][:broker_name])
+    end
+
+    it 'recusa pergunta fora do catálogo apontando o campo' do
+      post base, params: dados, headers: admin.create_new_auth_token, as: :json
+      patch base, params: { quote_agent: { questions: { auto: %w[cor_do_carro] } } }, headers: admin.create_new_auth_token, as: :json
+
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(response.parsed_body).to include('code' => 'perguntas', 'campo' => 'perguntas')
+    end
+
+    it 'desliga todas com a lista vazia' do
+      post base, params: dados, headers: admin.create_new_auth_token, as: :json
+      patch base, params: { quote_agent: { questions: { auto: %w[uso] } } }, headers: admin.create_new_auth_token, as: :json
+      patch base, params: { quote_agent: { questions: { auto: [] } } }, headers: admin.create_new_auth_token, as: :json
+
+      expect(response).to have_http_status(:ok)
+      perguntas = response.parsed_body.dig('payload', 'cotacao', 'perguntas', 'auto')
+      expect(perguntas.reject { |item| item['fixa'] }.pluck('tirada')).to all(be(true))
+      expect(Autonomia::Agents::Agent.last.config.dig('perguntas_da_cotacao', 'auto')).to eq([])
+    end
+
+    # A recusa das perguntas não pode deixar os dados da corretora gravados pela metade.
+    it 'com dados e perguntas juntos, a pergunta recusada não deixa os dados gravados' do
+      post base, params: dados, headers: admin.create_new_auth_token, as: :json
+      patch base, params: { quote_agent: { broker_name: 'Outra', questions: { auto: %w[cor_do_carro] } } },
+                  headers: admin.create_new_auth_token, as: :json
+
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(response.parsed_body).to include('campo' => 'perguntas')
+      expect(Autonomia::Agents::Agent.last.config.dig('agente_de_cotacao', 'nome_corretora')).to eq('Corretora Exemplo')
+    end
+
     it 'recusa os dias fora do formato, em vez de responder 200 sem mudar nada' do
       post base, params: dados, headers: admin.create_new_auth_token, as: :json
       patch base, params: { quote_agent: { team_hours: 'seg a sex' } }, headers: admin.create_new_auth_token, as: :json
