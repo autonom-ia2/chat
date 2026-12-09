@@ -118,7 +118,8 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Link do
         expect(opcoes[:max_bytes]).to eq(Autonomia::Agents::Source::MAX_FILE_BYTES)
         expect(opcoes[:max_bytes_by_content_type]).to include('text/' => described_class::MAX_BYTES)
         expect(opcoes[:total_timeout]).to eq(described_class::TOTAL_TIMEOUT)
-        expect(opcoes[:allowed_content_types]).to include('application/pdf', 'application/zip', 'application/octet-stream')
+        expect(opcoes[:allowed_content_types]).to include('application/pdf', 'application/zip', 'application/octet-stream',
+                                                          'application/force-download', 'application/x-download')
         expect(opcoes[:allowed_content_types].none? { |tipo| tipo.start_with?('video/', 'image/') }).to be(true)
         expect(opcoes[:allowed_content_type_prefixes]).to eq(%w[text/ application/xhtml])
       end
