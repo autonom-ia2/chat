@@ -412,6 +412,7 @@ defineExpose({ enviar, temMudanca });
       ref="campoHorario"
       :nome="contratar ? '' : nome"
       :rotulo-oculto="!contratar"
+      :recolher-no-celular="contratar"
       :model-value="dias"
       :desabilitado="ocupado"
       :erro="erroDoHorario"

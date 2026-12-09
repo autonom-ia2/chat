@@ -15,8 +15,9 @@ import {
 // reaproveitar (#3504). `modelValue`: os 7 dias da tela (utils/horarioDaEquipe). `erro`: o texto a mostrar logo abaixo
 // da ajuda, antes dos dias (a falta de dia aberto, ou a recusa do servidor): no celular os 7 dias passam da altura da
 // tela, e embaixo deles o aviso ficaria fora da vista. Quem usa decide quando mostrar.
-// Os dias vão de segunda a domingo, como a corretora lê a semana. No celular eles começam recolhidos: o resumo
-// ("Segunda a sexta, das 09:00 às 18:00") e "Mudar os dias"; com erro, abertos, para o dia em vermelho aparecer.
+// Os dias vão de segunda a domingo, como a corretora lê a semana. Com `recolherNoCelular` (o formulário longo do
+// contratar), no celular eles começam recolhidos: o resumo ("Segunda a sexta, das 09:00 às 18:00") e "Mudar os dias";
+// com erro, abertos, para o dia em vermelho aparecer. Na gaveta só do horário, abertos.
 const props = defineProps({
   modelValue: { type: Array, required: true },
   desabilitado: { type: Boolean, default: false },
@@ -25,6 +26,7 @@ const props = defineProps({
   nome: { type: String, default: '' },
   // Na gaveta só do horário, o título dela já diz "Horário da equipe": o rótulo fica só para o leitor de tela.
   rotuloOculto: { type: Boolean, default: false },
+  recolherNoCelular: { type: Boolean, default: false },
 });
 
 const emit = defineEmits(['update:modelValue']);
@@ -33,7 +35,9 @@ const { t } = useI18n();
 const base = `horario-equipe-${useId()}`;
 const grupo = ref(null);
 const aberto = ref(false);
-const mostraDias = computed(() => aberto.value || Boolean(props.erro));
+const mostraDias = computed(
+  () => !props.recolherNoCelular || aberto.value || Boolean(props.erro)
+);
 
 // Os dias na ordem da tela (segunda a domingo), cada um com a posição dele em `modelValue`.
 const diasNaOrdem = computed(() =>
@@ -111,7 +115,7 @@ defineExpose({ focar });
       </p>
     </div>
     <button
-      v-if="!erro"
+      v-if="recolherNoCelular && !erro"
       type="button"
       data-horario-mudar-dias
       :aria-expanded="mostraDias ? 'true' : 'false'"

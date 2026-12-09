@@ -2,8 +2,8 @@ import { mount } from '@vue/test-utils';
 import HorarioDaEquipe from '../../components/HorarioDaEquipe.vue';
 import { diasDaEquipe } from '../../utils/horarioDaEquipe';
 
-// #3505 (diretor de arte) — os dias vão de segunda a domingo e, no celular, começam recolhidos no resumo, com
-// "Mudar os dias"; com erro, abertos, para o dia em vermelho aparecer.
+// #3505 (diretor de arte) — os dias vão de segunda a domingo e, no contratar (`recolherNoCelular`), no celular começam
+// recolhidos no resumo, com "Mudar os dias"; com erro, abertos, para o dia em vermelho aparecer. Na gaveta, abertos.
 const montar = (props = {}) =>
   mount(HorarioDaEquipe, {
     props: { modelValue: diasDaEquipe(), ...props },
@@ -25,8 +25,15 @@ describe('HorarioDaEquipe (#3505)', () => {
     expect(mudado[1]).toMatchObject({ dia: 1, ligado: true });
   });
 
-  it('starts with the days folded into the summary on the phone', async () => {
+  it('shows the days open in the team hours drawer', () => {
     const wrapper = montar();
+    expect(wrapper.find('[data-horario-resumo]').exists()).toBe(false);
+    expect(wrapper.find('[data-horario-mudar-dias]').exists()).toBe(false);
+    expect(wrapper.get('[data-horario-dias]').classes()).toContain('flex');
+  });
+
+  it('starts with the days folded into the summary on the phone when hiring', async () => {
+    const wrapper = montar({ recolherNoCelular: true });
     expect(wrapper.find('[data-horario-resumo]').text()).toContain('GRUPO');
     expect(wrapper.get('[data-horario-dias]').classes()).toContain('hidden');
     const botao = wrapper.get('[data-horario-mudar-dias]');
@@ -39,7 +46,7 @@ describe('HorarioDaEquipe (#3505)', () => {
   });
 
   it('opens the days when there is an error', () => {
-    const wrapper = montar({ erro: 'Arrume o dia' });
+    const wrapper = montar({ recolherNoCelular: true, erro: 'Arrume o dia' });
     expect(wrapper.find('[data-horario-resumo]').exists()).toBe(false);
     expect(wrapper.find('[data-horario-mudar-dias]').exists()).toBe(false);
     expect(wrapper.get('[data-horario-dias]').classes()).toContain('flex');

@@ -6,7 +6,8 @@
 # motor de entrega (#1454), sem pessoa no nome. "Fora do horário" e a hora da volta saem do HorarioDaCaixa, o mesmo
 # leitor do EngagementGate: a IA nunca anuncia uma hora diferente da que o gate usa. Fuso: o da fonte (o calendário do
 # CRM da caixa, ou `inbox.timezone`, que sem a flag `horario_unico_caixa` é o fuso gravado na caixa e, com ela, o da
-# conta). Só com a Fase 2 (quem chama checa), para todo agente da conta, a Lia inclusive (decisão do Rodrigo, 16/10/2026,
+# conta). Exceção (#3505): o agente com horário da equipe escolhido (`HorarioDaEquipe`) anuncia a volta das pessoas por
+# esse horário, no fuso da conta; o gate (`response_window`, quando o agente fica ligado) continua no da caixa. Só com a Fase 2 (quem chama checa), para todo agente da conta, a Lia inclusive (decisão do Rodrigo, 16/10/2026,
 # como no #1710).
 #
 # O instante é o relógio de agora (Time.current, lido uma vez pelo HorarioDaCaixa); nos specs, com travel_to.
