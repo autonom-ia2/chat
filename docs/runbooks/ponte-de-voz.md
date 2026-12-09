@@ -50,6 +50,12 @@ quando há ligação em andamento.
   instância antiga, ou quando o docker chega ao `SIGKILL`: a ponte não fecha o registro. O cliente para de ouvir a
   agente e desliga, e o `Waha::Ligacoes::StatusJob` fecha o registro quando o motor avisa o fim. A equipe não recebe o
   aviso da Atribuição.
+- **Se a AWS falhar ao acompanhar a ponte** (limite de chamadas, falha passageira), a espera tenta de novo a cada 10 s até
+  o prazo, e a blue não para antes. O log mostra só o código do erro (por exemplo `ThrottlingException`), nunca a
+  mensagem crua, que traz o ARN de quem chamou (#2032). Se o erro não passar, a blue para no fim do prazo (2.000 s de
+  relógio desde o começo da espera, mesmo com chamada lenta), quando a ponte já encerrou as ligações sozinha. Um erro
+  que não passa nunca (permissão do SSM, agente do SSM fora do ar na blue) custa esses ~33 min em todo deploy: o aviso
+  com o código aparece no job, e quem corrige é a infraestrutura.
 - **Se a ponte da blue não terminar dentro do prazo do job `Desligar a blue`**, aparece o aviso "A ponte de voz da blue
   não terminou a tempo", e a instância para assim mesmo. As ligações que sobraram caem como no item anterior.
 
