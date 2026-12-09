@@ -56,10 +56,12 @@ module Waha::Ligacoes::Ia::EventosDaRealtime
   end
 
   def comecou_a_falar(_evento)
+    @cliente_falando = true
     cliente_falou(interrompe: true)
   end
 
   def parou_de_falar(_evento)
+    @cliente_falando = false
     cliente_falou(interrompe: false)
   end
 
@@ -97,7 +99,9 @@ module Waha::Ligacoes::Ia::EventosDaRealtime
     custo(Autonomia::Agents::Voz::Sessao.modelo, resposta['usage'])
     falou = @falou_na_resposta
     @falou_na_resposta = false
-    @encerrar = true if @despedir && resposta['status'] == 'completed'
+    # A despedida acabou: completa, ou recusada no meio (failed, incomplete). Cortada pelo cliente não chega aqui com
+    # @despedir (cliente_falou já o desligou). Sem isto, a despedida que falha deixa a sessão aberta, cobrando.
+    @encerrar = true if @despedir
     chamadas = @chamadas
     @chamadas = []
     responder(chamadas, falou) if chamadas.any?
@@ -137,17 +141,23 @@ module Waha::Ligacoes::Ia::EventosDaRealtime
     @ultima_atividade = relogio
   end
 
-  # 10 s de silêncio: "Você ainda está aí?". Mais 10 s: despedida e fim.
+  # 10 s de silêncio: "Você ainda está aí?". Mais 10 s: despedida e fim. Enquanto o cliente fala (entre o início e o
+  # fim da fala dele), não é silêncio, por mais longa que seja a fala.
   def vigiar_silencio
     loop do
       sleep 1
-      next if @saida.tocando? || @despedir || @ferramenta_rodando || relogio - @ultima_atividade < SILENCIO
+      next if ninguem_em_silencio? || relogio - @ultima_atividade < SILENCIO
 
       enviar_ia(Autonomia::Agents::Voz::Sessao.orientar(@perguntou_do_silencio ? DESPEDIDA_DO_SILENCIO : PERGUNTA_DO_SILENCIO))
       @despedir = true if @perguntou_do_silencio
       @perguntou_do_silencio = true
       @ultima_atividade = relogio
     end
+  end
+
+  # A agente fala, o cliente fala, a despedida está a caminho ou uma ferramenta roda: não é silêncio.
+  def ninguem_em_silencio?
+    @saida.tocando? || @cliente_falando || @despedir || @ferramenta_rodando
   end
 
   def fala(lado, texto)

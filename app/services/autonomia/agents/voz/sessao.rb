@@ -20,9 +20,12 @@ module Autonomia::Agents::Voz::Sessao
     credencial if credencial&.dig(:source) == :hook
   end
 
+  # O endereço da Realtime, sempre wss. O `api_base` é da conta: passa pela mesma trava dos outros caminhos de IA
+  # (Crm::Ai::ApiBaseGuard: só https, nunca endereço interno, nem depois do DNS). Recusado, levanta
+  # Crm::Ai::ApiBaseGuard::BlockedError e a ponte não abre a sessão: a ligação segue tocando para a equipe.
   def endereco(chave)
-    base = URI.parse(chave[:api_base].to_s.chomp('/'))
-    base.scheme = base.scheme == 'http' ? 'ws' : 'wss'
+    base = URI.parse(Crm::Ai::ApiBaseGuard.validate!(chave[:api_base].presence || 'https://api.openai.com'))
+    base.scheme = 'wss'
     "#{base}/v1/realtime?#{URI.encode_www_form(model: modelo)}"
   end
 

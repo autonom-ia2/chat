@@ -19,9 +19,15 @@ RSpec.describe Autonomia::Agents::Voz::Sessao do
   end
 
   it 'monta o endereço WebSocket da Realtime com o modelo' do
+    allow(Crm::Ai::ApiBaseGuard).to receive(:validate!).with('https://api.openai.com/').and_return('https://api.openai.com')
     with_modified_env(AGENTE_VOZ_MODELO: 'gpt-realtime-x') do
       expect(described_class.endereco(api_base: 'https://api.openai.com/')).to eq('wss://api.openai.com/v1/realtime?model=gpt-realtime-x')
     end
+  end
+
+  it 'o endereço da conta passa pela trava dos outros caminhos de IA: http e endereço interno são recusados' do
+    expect { described_class.endereco(api_base: 'http://api.openai.com') }.to raise_error(Crm::Ai::ApiBaseGuard::BlockedError)
+    expect { described_class.endereco(api_base: 'https://169.254.169.254') }.to raise_error(Crm::Ai::ApiBaseGuard::BlockedError)
   end
 
   it 'configura a sessão de áudio a 24 kHz com as ferramentas' do

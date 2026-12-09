@@ -30,6 +30,22 @@ RSpec.describe Autonomia::Agents::Voz::Ferramentas do
       .with(agent: agent, conversation: conversation, reason: 'human_requested', message: nil)
   end
 
+  it 'sem a flag agente_so_informa, chamar alguém passa a conversa para a equipe, como no texto' do
+    account.disable_features!('agente_so_informa')
+    Autonomia::Agents::AgentInbox.create!(agent: agent, inbox: inbox, account: account, agent_bot: create(:agent_bot, account: account))
+    allow(Autonomia::Agents::AgenteSoInforma).to receive(:fala_comecou!)
+    allow(Autonomia::Agents::Operate).to receive(:espelho_no_comando?).and_return(true)
+    allow(conversation).to receive(:bot_handoff!)
+    allow(Autonomia::Agents::NotaDoEncaminhamento).to receive(:postar)
+
+    saida, = ferramentas.executar('chamar_alguem_da_equipe', '{"motivo":"quer falar com o gerente"}', call_id: 'c1')
+
+    expect(JSON.parse(saida)).to include('ok' => true)
+    expect(Autonomia::Agents::AgenteSoInforma).not_to have_received(:fala_comecou!)
+    expect(conversation).to have_received(:bot_handoff!)
+    expect(Autonomia::Agents::NotaDoEncaminhamento).to have_received(:postar).with(conversation)
+  end
+
   it 'consultar a base sem pergunta não busca nada' do
     expect(ferramentas.executar('consultar_base', '{}', call_id: 'c1')).to eq(['{"trechos":[]}', nil])
   end

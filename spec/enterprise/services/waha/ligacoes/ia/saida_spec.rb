@@ -50,6 +50,27 @@ describe Waha::Ligacoes::Ia::Saida do
     expect(saida.interromper).to eq(['item_2', 60])
   end
 
+  it 'depois do corte, o resto da fala cortada que ainda chega não toca; a fala nova toca' do
+    saida.acrescentar(pedaco, 'item_1')
+    saida.quadro
+    saida.interromper
+
+    saida.acrescentar(pedaco, 'item_1')
+    expect(saida).not_to be_tocando
+
+    saida.acrescentar(pedaco, 'item_2')
+    expect(saida).to be_tocando
+  end
+
+  it 'a fala que ainda chegava, sem nada tocando, também fica cortada' do
+    saida.acrescentar(pedaco, 'item_1')
+    2.times { saida.quadro }
+    saida.interromper
+
+    saida.acrescentar(pedaco, 'item_1')
+    expect(saida).not_to be_tocando
+  end
+
   it 'a próxima fala ainda não começou: corta no zero' do
     saida.acrescentar(pedaco, 'item_1')
     saida.acrescentar(pedaco, 'item_2')

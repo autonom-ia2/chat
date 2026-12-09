@@ -84,11 +84,10 @@ class Waha::Ligacoes::Ia::Ligacao
     @ferramentas.executar(nome, argumentos, call_id: call_id)
   end
 
-  # A OpenAI caiu no meio: a ligação fecha como "caiu" e a IA de Atribuição decide quem retorna (#2154).
+  # A OpenAI caiu no meio: a ligação fecha como "caiu" e a equipe é avisada pelo mesmo caminho do texto
+  # (Voz::AvisoAEquipe: a IA de Atribuição decide quem retorna, #2154, ou a conversa passa para a equipe).
   def avisar_equipe
-    Autonomia::Agents::AgenteSoInforma.fala_comecou!(agent: @agent, conversation: @call.conversation, reason: 'ai_unavailable',
-                                                     message: nil)
-    Autonomia::Agents::AgenteSoInforma.fala_terminou!(@call.conversation)
+    Autonomia::Agents::Voz::AvisoAEquipe.avisar!(agent: @agent, conversation: @call.conversation, reason: 'ai_unavailable')
   end
 
   private

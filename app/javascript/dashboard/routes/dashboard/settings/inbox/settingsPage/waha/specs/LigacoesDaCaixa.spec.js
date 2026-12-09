@@ -6,7 +6,7 @@ import ptBR from 'dashboard/i18n/locale/pt_BR/ligacaoNoPainel.json';
 import en from 'dashboard/i18n/locale/en/ligacaoNoPainel.json';
 
 // #3530: quem veio da linha "Ligações" de um agente traz `voltar` e `nome` na query.
-const rota = { query: {} };
+const rota = { query: {}, params: { accountId: '1' } };
 const push = vi.fn();
 vi.mock('vue-router', () => ({
   useRoute: () => rota,
@@ -158,5 +158,51 @@ describe('LigacoesDaCaixa: quem veio das ligações de um agente (#3530)', () =>
 
     expect(wrapper.find('[data-veio-do-agente]').exists()).toBe(false);
     wrapper.unmount();
+  });
+
+  it('a volta para outra conta não vale', async () => {
+    rota.query = { voltar: '/app/accounts/2/agents/7', nome: 'Bia' };
+    LigacoesWahaAPI.chave.mockResolvedValue({ data: CHAVE });
+    const wrapper = mount(LigacoesDaCaixa, {
+      props: { inbox: { id: 7 } },
+      global: { stubs: { LigacoesDaCaixaVisual: true, Spinner: true } },
+    });
+    await flushPromises();
+
+    expect(wrapper.find('[data-veio-do-agente]').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
+  const ligarACaixa = async chegouLigada => {
+    rota.query = { voltar: '/app/accounts/1/agents/7', nome: 'Bia' };
+    LigacoesWahaAPI.chave.mockResolvedValue({
+      data: { ...CHAVE, ligada: chegouLigada },
+    });
+    LigacoesWahaAPI.mudarChave.mockResolvedValue({
+      data: { ...CHAVE, ligada: true },
+    });
+    const wrapper = mount(LigacoesDaCaixa, {
+      props: { inbox: { id: 7 } },
+      global: { stubs: { LigacoesDaCaixaVisual: true, Spinner: true } },
+    });
+    await flushPromises();
+    push.mockClear();
+    if (chegouLigada) {
+      wrapper.findComponent(LigacoesDaCaixaVisual).vm.$emit('alternar');
+      await flushPromises();
+    }
+    wrapper.findComponent(LigacoesDaCaixaVisual).vm.$emit('alternar');
+    await flushPromises();
+    wrapper.unmount();
+  };
+
+  it('ligou a caixa que chegou desligada: volta sozinho para o agente', async () => {
+    await ligarACaixa(false);
+    expect(push).toHaveBeenCalledWith('/app/accounts/1/agents/7');
+  });
+
+  it('a caixa já chegou ligada: fica na tela', async () => {
+    await ligarACaixa(true);
+    expect(push).not.toHaveBeenCalled();
   });
 });
