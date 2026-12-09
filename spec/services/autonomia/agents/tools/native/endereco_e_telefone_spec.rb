@@ -3,7 +3,7 @@ require 'rails_helper'
 # #1479 / #2723 — o agente sabe, em TEXTO, o endereço e o telefone do atendimento (os do agente e os endereços dos locais
 # presenciais da página de agendamento), só com a Fase 2 e a flag `agentes_enviar_local_e_contato`. O cartão de contato
 # leva o telefone do AGENTE primeiro, depois o da página; o agente sem página mas com telefone ganha `enviar_contato`.
-# O endereço do agente não vira mapa. A Lia fica fora.
+# O endereço do agente não vira mapa. A Lia entra desde o #3504.
 RSpec.describe Autonomia::Agents::Tools::Native::EnderecoETelefone do
   let(:account) { conta_da_fase2.tap { |conta| conta.enable_features!('agentes_enviar_local_e_contato') } }
   let(:host) { create(:user, account: account, role: :agent) }
@@ -73,11 +73,11 @@ RSpec.describe Autonomia::Agents::Tools::Native::EnderecoETelefone do
       expect(described_class.instrucao(vazio)).to be_nil
     end
 
-    it 'a Lia fica fora' do
+    it 'a Lia entra (#3504): o bloco dela vai como o dos outros agentes' do
       lia = Autonomia::Agents::Agent.create!(account: account, name: 'Lia', agent_type: 'insurance_quote', status: :active,
                                              enabled: true, instruction: 'Atenda.')
       lia.update_columns(config: lia.config.to_h.merge('atendimento' => dados)) # rubocop:disable Rails/SkipsModelValidations
-      expect(described_class.instrucao(lia.reload)).to be_nil
+      expect(described_class.instrucao(lia.reload)).to include(dados['endereco'], dados['telefone'])
     end
   end
 
@@ -187,12 +187,14 @@ RSpec.describe Autonomia::Agents::Tools::Native::EnderecoETelefone do
       expect(localizacao.available_for?(agent.reload)).to be(false)
     end
 
-    it 'a Lia fica fora, mesmo com telefone gravado' do
+    it 'a Lia com telefone ganha o cartão de contato, e as ferramentas de cotação ficam as do deploy (#3504)' do
       lia = Autonomia::Agents::Agent.create!(account: account, name: 'Lia', agent_type: 'insurance_quote', status: :active,
                                              enabled: true, instruction: 'Atenda.')
       lia.update_columns(config: lia.config.to_h.merge('atendimento' => dados)) # rubocop:disable Rails/SkipsModelValidations
-      expect(Array(lia.reload.ferramentas_nativas)).not_to include('enviar_contato')
-      expect(contato.available_for?(lia)).to be(false)
+      ferramentas = Array(lia.reload.ferramentas_nativas)
+
+      expect(ferramentas).to include('enviar_contato', *Autonomia::Insurance::QuoteAgent::Builder.ferramentas_mantidas(lia))
+      expect(contato.available_for?(lia)).to be(true)
     end
   end
 
@@ -214,12 +216,14 @@ RSpec.describe Autonomia::Agents::Tools::Native::EnderecoETelefone do
       expect(cartoes.sole['rich_message']).to include('name' => account.name, 'phone' => dados['telefone'])
     end
 
-    it 'a Lia não resolve cartão' do
+    it 'a Lia resolve o cartão pelo telefone dela (#3504)' do
       lia = Autonomia::Agents::Agent.create!(account: account, name: 'Lia', agent_type: 'insurance_quote', status: :active,
                                              enabled: true, instruction: 'Atenda.')
       lia.update_columns(config: lia.config.to_h.merge('atendimento' => dados, 'booking_page_id' => pagina.id)) # rubocop:disable Rails/SkipsModelValidations
+      cartoes, perdidos = resolver.resolver([referencia], lia.reload)
 
-      expect(resolver.resolver([referencia], lia.reload)).to eq([[], 1])
+      expect(perdidos).to eq(0)
+      expect(cartoes.sole['rich_message']['phone']).to eq(dados['telefone'])
     end
 
     it 'o telefone do agente sumiu e não há página: o cartão fica fora' do

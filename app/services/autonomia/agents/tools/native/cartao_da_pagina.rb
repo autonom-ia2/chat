@@ -7,8 +7,8 @@
 #
 # ZERO CONFIGURAÇÃO, como a agenda: com a Fase 2 e a flag `agentes_enviar_local_e_contato`, o agente que tem página
 # ganha os dois slugs (`com_cartoes`, lido por `Agent#ferramentas_nativas`), e cada ferramenta só entra no turno quando
-# a página tem o dado dela (`available_for?`). Quem não fala com o cliente fica fora (`fora?`): a Lia, o interno, o
-# ajudante e o agente de sistema.
+# a página tem o dado dela (`available_for?`). Quem não fala com o cliente fica fora (`fora?`): o interno, o ajudante e
+# o agente de sistema. A Lia entra desde o #3504.
 #
 # O TELEFONE DO AGENTE VEM PRIMEIRO (#1479, bloco "Endereço e telefone"): o cartão de contato leva o
 # `config['atendimento']['telefone']` do agente e, sem ele, o `contact_phone` da página (`contato_do_agente`). O agente
@@ -24,7 +24,6 @@
 module Autonomia::Agents::Tools::Native::CartaoDaPagina
   FLAG = 'agentes_enviar_local_e_contato'.freeze
   SLUGS = %w[enviar_localizacao enviar_contato].freeze
-  LIA = 'insurance_quote'.freeze
   PRESENCIAL = 'in_person'.freeze
   DIGITOS = '0123456789'.freeze
   # O id de um local é o começo do digest do endereço: não muda quando a ordem da lista muda, e um endereço trocado
@@ -51,11 +50,11 @@ module Autonomia::Agents::Tools::Native::CartaoDaPagina
     (Array(slugs) + extras).uniq
   end
 
-  # Quem não fala com o cliente fica fora do mapa, do cartão e do bloco "Endereço e telefone": a Lia (a lista dela é a
-  # do deploy), o interno (copiloto), o ajudante e o agente de sistema.
+  # Quem não fala com o cliente fica fora do mapa, do cartão e do bloco "Endereço e telefone": o interno (copiloto), o
+  # ajudante e o agente de sistema. A Lia entra (#3504, decisão do Rodrigo em 09/12/2026): ela fala com o cliente, e o
+  # bloco "Endereço e telefone" da página dela passa a valer como nos outros agentes.
   def fora?(agent)
-    agent.agent_type == LIA || agent.actuation_internal? || agent.ajudante_de_origem? ||
-      agent.config.to_h['system_key'].present?
+    agent.actuation_internal? || agent.ajudante_de_origem? || agent.config.to_h['system_key'].present?
   end
 
   def slugs_extras(agent)
