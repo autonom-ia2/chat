@@ -229,8 +229,9 @@ class Autonomia::Insurance::QuoteAgent::Builder
   # monta o prompt (`Agent#instrucao_do_sistema` <- `PromptBuilder#instructions`) lê o arquivo e
   # substitui com elas a cada montagem. A coluna fica como retrato do nascimento.
   #
-  # AUDITABILIDADE: o que foi ao modelo é função de duas coisas só — o arquivo no SHA deployado e as
-  # escolhas guardadas. Com os dois, este método devolve o mesmo texto; nada mais entra na conta.
+  # AUDITABILIDADE: o que foi ao modelo é função de duas coisas só — o arquivo no SHA deployado e o que a
+  # corretora escolheu (as escolhas guardadas e, desde #3504 PR 4, as perguntas ligadas, `QuoteAgent::Perguntas`, que
+  # entram no fim). Com os dois, este método devolve o mesmo texto; nada mais entra na conta.
   #
   # -> texto do arquivo com as escolhas, ou nil quando não é o agente de cotação ou quando ele nasceu
   # antes de as escolhas serem guardadas (aí a coluna é a única fonte, e quem chama a usa). A chave
@@ -248,7 +249,8 @@ class Autonomia::Insurance::QuoteAgent::Builder
     return nil unless config.key?(ESCOLHAS_DA_CORRETORA)
 
     escolhas = ::Autonomia::Insurance::QuoteAgent::Escolhas.conferir!(config[ESCOLHAS_DA_CORRETORA])
-    substituir(texto_do_principal, ::Autonomia::Insurance::QuoteAgent::Escolhas.do_turno(agent, escolhas))
+    texto = substituir(texto_do_principal, ::Autonomia::Insurance::QuoteAgent::Escolhas.do_turno(agent, escolhas))
+    [texto, ::Autonomia::Insurance::QuoteAgent::Perguntas.texto_da_instrucao(agent)].compact.join("\n\n")
   end
 
   # Lido a cada montagem, e não fotografado no boot: é o que faz o deploy seguinte valer.

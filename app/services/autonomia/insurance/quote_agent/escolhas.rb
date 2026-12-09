@@ -128,8 +128,10 @@ module Autonomia::Insurance::QuoteAgent::Escolhas
 
   # -> o que a tela mostra e altera das escolhas (#3518): o nome da corretora, a apresentação, o jeito de atender e os
   # dias da equipe (ausentes = ainda não escolhidos; a Lia de antes usa o `horario` em texto). nil fora da Lia.
+  # #3504 PR 4: e as perguntas de cada ramo, com as fixas e as que a corretora ligou (`Perguntas.para_a_tela`).
   def self.para_a_tela(agent)
     escolhas = da_lia(agent)
     escolhas&.slice('nome_corretora', 'sobre_corretora', 'comportamento', 'horario', ::Autonomia::Agents::HorarioDaEquipe::CHAVE)
+            &.merge('perguntas' => ::Autonomia::Insurance::QuoteAgent::Perguntas.para_a_tela(agent))
   end
 end

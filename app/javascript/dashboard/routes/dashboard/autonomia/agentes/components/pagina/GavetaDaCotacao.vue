@@ -6,7 +6,13 @@ import AutonomiaInsuranceAPI from 'dashboard/api/autonomiaInsurance';
 import AgenteGaveta from '../AgenteGaveta.vue';
 import AgenteBotao from '../AgenteBotao.vue';
 import DadosDaCorretoraForm from '../DadosDaCorretoraForm.vue';
+import PerguntasEmBlocos from '../criar/PerguntasEmBlocos.vue';
 import { erroDoContratado } from '../../utils/contratado';
+import {
+  RAMO_DAS_PERGUNTAS,
+  idsLigados,
+  itensDaLia,
+} from '../../utils/perguntasDaLia';
 
 // #3518 — a gaveta que altera uma escolha da Lia (o "Alterar" de cada linha de CotacaoNaPagina): `corretora` (o nome
 // e a apresentação), `jeito` ou `horario`. O mesmo formulário do agente contratado (DadosDaCorretoraForm, modo
@@ -14,13 +20,16 @@ import { erroDoContratado } from '../../utils/contratado';
 // guardados quando a parte não os mostra; o jeito e o horário só vão na parte deles, e o servidor mantém o resto. A
 // recusa (422) volta para o campo que o servidor apontou. `atualizado` leva o agente novo (`payload`) para quem abriu
 // reler a tela.
+// #3504 PR 4 — `perguntas`: o que a Lia pergunta, na PerguntasEmBlocos em modo catálogo (o mínimo com cadeado, as
+// demais para ligar). Cada toque grava na hora (sem botão de salvar, como nos agentes prontos): a lista nova sai como os
+// ids ligados, e a gaveta fica aberta. A recusa aparece no topo e a lista volta a ser a do servidor.
 const props = defineProps({
   cotacao: { type: Object, default: () => ({}) },
   nome: { type: String, required: true },
   parte: {
     type: String,
     default: 'corretora',
-    validator: v => ['corretora', 'jeito', 'horario'].includes(v),
+    validator: v => ['corretora', 'jeito', 'horario', 'perguntas'].includes(v),
   },
 });
 
@@ -32,6 +41,7 @@ const salvando = ref(false);
 const erro = ref(null);
 
 const TITULO = {
+  perguntas: 'AGENTS.COTACAO.PERGUNTAS.TITULO',
   corretora: 'AGENTS.CONTRATADOS.CORRETORA.TITULO',
   jeito: 'AGENTS.CONTRATADOS.JEITO.ROTULO',
   horario: 'AGENTS.CONTRATADOS.HORARIO.ROTULO',
@@ -76,14 +86,69 @@ const salvar = async campos => {
   emit('fechar');
 };
 
-// Esc e o clique fora não fecham com o que a pessoa mudou, nem enquanto salva (o X continua fechando).
-const podeFechar = () => !salvando.value && !formulario.value?.temMudanca();
+const perguntas = ref(
+  itensDaLia(t, props.cotacao?.perguntas?.[RAMO_DAS_PERGUNTAS])
+);
+const blocos = ref(null);
+const SEM_PERMISSAO = [401, 403];
+const textoDaFalha = falha =>
+  SEM_PERMISSAO.includes(falha?.response?.status)
+    ? t('AGENTS.COTACAO.PERGUNTAS.ERRO_PERMISSAO', { nome: props.nome })
+    : t('AGENTS.COTACAO.PERGUNTAS.ERRO_GRAVAR');
+const relerPerguntas = async () => {
+  try {
+    const {
+      data: { payload: agente },
+    } = await AutonomiaInsuranceAPI.getQuoteAgent();
+    perguntas.value = itensDaLia(
+      t,
+      agente?.cotacao?.perguntas?.[RAMO_DAS_PERGUNTAS]
+    );
+    erro.value = { texto: t('AGENTS.COTACAO.PERGUNTAS.ERRO') };
+    useAlert(erro.value.texto);
+    emit('atualizado', agente);
+  } catch {
+    // Sem a lista nova, fica a mensagem da recusa.
+  }
+};
+const mudarPerguntas = async (lista, aoGravar) => {
+  salvando.value = true;
+  erro.value = null;
+  try {
+    const {
+      data: { payload: agente },
+    } = await AutonomiaInsuranceAPI.updateQuoteAgent({
+      perguntas: { [RAMO_DAS_PERGUNTAS]: idsLigados(lista) },
+    });
+    perguntas.value = itensDaLia(
+      t,
+      agente?.cotacao?.perguntas?.[RAMO_DAS_PERGUNTAS]
+    );
+    aoGravar();
+    emit('atualizado', agente);
+  } catch (falha) {
+    // O interruptor volta sozinho: o texto diz isso, e o aviso flutuante aparece em qualquer ponto da rolagem.
+    erro.value = { texto: textoDaFalha(falha) };
+    useAlert(erro.value.texto);
+    // A recusa de uma pergunta (o catálogo mudou com a gaveta aberta) não se resolve tentando de novo: a gaveta relê a
+    // lista do servidor e diz o que houve.
+    if (falha?.response?.data?.code === 'perguntas') await relerPerguntas();
+  } finally {
+    salvando.value = false;
+  }
+};
+
+// Esc e o clique fora não fecham com o que a pessoa mudou, nem enquanto salva (o X continua fechando). Nas perguntas,
+// o toque que ainda vai sair também segura a gaveta.
+const podeFechar = () =>
+  !salvando.value && !formulario.value?.temMudanca() && !blocos.value?.pendente;
 </script>
 
 <template>
   <AgenteGaveta
-    :titulo="t(TITULO[parte])"
+    :titulo="t(TITULO[parte], { nome })"
     :pode-fechar="podeFechar"
+    :guarda-no-x="parte === 'perguntas'"
     @fechar="emit('fechar')"
   >
     <p
@@ -99,7 +164,31 @@ const podeFechar = () => !salvando.value && !formulario.value?.temMudanca();
         t('AGENTS.COTACAO.PAGINA.HORARIO_DE_ANTES', { horario: horarioEmTexto })
       }}
     </p>
+    <template v-if="parte === 'perguntas'">
+      <p class="m-0 mb-4 text-sm text-n-slate-11">
+        {{ t('AGENTS.COTACAO.PERGUNTAS.NOTA', { nome }) }}
+      </p>
+      <p
+        v-if="erro"
+        data-erro-perguntas
+        role="alert"
+        class="p-3 m-0 mb-4 text-sm rounded-xl bg-n-ruby-2 text-n-ruby-11"
+      >
+        {{ erro.texto }}
+      </p>
+      <PerguntasEmBlocos
+        ref="blocos"
+        catalogo
+        pode-mudar
+        :itens="perguntas"
+        :nome="nome"
+        rotulo-incluir=""
+        :gravando="salvando"
+        @mudar="mudarPerguntas"
+      />
+    </template>
     <DadosDaCorretoraForm
+      v-else
       ref="formulario"
       modo="editar"
       :parte="parte"
@@ -111,6 +200,17 @@ const podeFechar = () => !salvando.value && !formulario.value?.temMudanca();
     />
     <template #rodape>
       <AgenteBotao
+        v-if="parte === 'perguntas'"
+        data-perguntas-pronto
+        tamanho="xl"
+        bloco
+        :carregando="salvando"
+        @click="emit('fechar')"
+      >
+        {{ t('AGENTS.COTACAO.PERGUNTAS.PRONTO') }}
+      </AgenteBotao>
+      <AgenteBotao
+        v-else
         data-salvar-cotacao
         tamanho="xl"
         bloco

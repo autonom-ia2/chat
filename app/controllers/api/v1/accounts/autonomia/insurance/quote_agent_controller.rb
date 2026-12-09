@@ -6,6 +6,8 @@
 # #3518 — o corpo: `quote_agent { name, broker_name, about_broker, behavior, team_hours }`. `team_hours` são os 7
 # dias da equipe no formato do `working_hours` da caixa (`HorarioDaEquipe`); `business_hours` (o horário em texto) só
 # na criação, para quem ainda manda o formulário antigo. Na alteração, o que não veio fica como está guardado.
+# #3504 PR 4 — `questions { auto: [ids] }`: as perguntas que a corretora liga, além do mínimo (`QuoteAgent::Perguntas`),
+# só na alteração. Sem os dados da corretora no corpo, só as perguntas mudam.
 class Api::V1::Accounts::Autonomia::Insurance::QuoteAgentController <
   Api::V1::Accounts::Autonomia::Insurance::BaseController
   CAMPOS_DO_DIA = ::Autonomia::DadosDoContratado::CAMPOS_DO_DIA
@@ -43,7 +45,9 @@ class Api::V1::Accounts::Autonomia::Insurance::QuoteAgentController <
     agente = agente_existente
     raise ActiveRecord::RecordNotFound if agente.nil?
 
-    @agent = ::Autonomia::Insurance::QuoteAgent::DadosDaCorretora.new(agent: agente, **dados).call
+    @agent = agente
+    @agent = ::Autonomia::Insurance::QuoteAgent::DadosDaCorretora.new(agent: agente, **dados).call if dados.values.any? { |valor| !valor.nil? }
+    @agent = ::Autonomia::Insurance::QuoteAgent::Perguntas.trocar!(agente, perguntas) if params[:quote_agent].key?(:questions)
     render :show
   end
 
@@ -56,6 +60,13 @@ class Api::V1::Accounts::Autonomia::Insurance::QuoteAgentController <
   def dados_do_corpo
     @dados_do_corpo ||= params.require(:quote_agent).permit(:name, :broker_name, :about_broker, :business_hours, :behavior,
                                                             team_hours: CAMPOS_DO_DIA)
+  end
+
+  # `{ 'auto' => [ids] }`. Sem strong params de propósito: tudo que vem é conferido contra o catálogo
+  # (`Perguntas.conferir!`), e o que o permit descartaria em silêncio (um texto no lugar da lista) volta como recusa.
+  def perguntas
+    bruto = params[:quote_agent][:questions]
+    bruto.respond_to?(:to_unsafe_h) ? bruto.to_unsafe_h : bruto
   end
 
   # Os campos que vieram (nil = não veio). `team_hours` vazio continua sendo um horário, e a conferência o recusa.
