@@ -100,6 +100,18 @@ RSpec.describe 'Autonomia agent config exposure', type: :request do
       expect(ligacoes.keys).to match_array(%w[regra canal chave_propria voz atende parada])
       expect(ligacoes).to include('regra' => nil, 'canal' => nil, 'chave_propria' => false)
     end
+
+    it 'lê a chave e a parada da conta uma vez para a lista toda, não uma por agente' do
+      account.enable_features!('agente_de_voz', Waha::Ligacoes::Chave::FLAG)
+      criar_principal(account, nome: 'Outra')
+      allow(Autonomia::Agents::LigacoesNaTela).to receive(:da_conta).and_call_original
+      allow(Autonomia::Agents::Voz::Parada).to receive(:motivo).and_call_original
+
+      ligacoes_na_lista
+
+      expect(Autonomia::Agents::LigacoesNaTela).to have_received(:da_conta).once
+      expect(Autonomia::Agents::Voz::Parada).to have_received(:motivo).once
+    end
   end
 
   describe 'PATCH /api/v1/accounts/:account_id/autonomia/agents/:id' do
