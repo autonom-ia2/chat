@@ -26,7 +26,7 @@ module Autonomia::Agents::Voz::Parada
   end
 
   def marcar(account_id, motivo)
-    Redis::Alfred.setex(chave(account_id), "#{motivo}:#{Time.current.to_i}", VALE)
+    Redis::Alfred.setex(chave(account_id), "#{motivo}:#{Time.current.to_f}", VALE)
   end
 
   def limpar(account_id)
@@ -36,11 +36,12 @@ module Autonomia::Agents::Voz::Parada
   # O motivo, ou nil. A marca anterior à última vez que a chave da conta foi salva não vale: quem trocou a chave ou pôs
   # crédito e salvou de novo não vê "parada".
   def motivo(account_id)
-    motivo, quando = Redis::Alfred.get(chave(account_id)).to_s.split(':')
+    motivo, quando = Redis::Alfred.get(chave(account_id)).to_s.split(':', 2)
     return unless [SEM_CREDITO, CHAVE_INVALIDA].include?(motivo)
 
     salva = Integrations::Hook.where(account_id: account_id, app_id: 'crm_kanban_ai').maximum(:updated_at)
-    motivo if salva.nil? || salva.to_i <= quando.to_i
+    # Com fração de segundo: a chave trocada no mesmo segundo da falha já vale.
+    motivo if salva.nil? || salva.to_f < quando.to_f
   end
 
   def chave(account_id)

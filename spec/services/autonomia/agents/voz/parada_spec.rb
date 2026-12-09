@@ -35,4 +35,17 @@ describe Autonomia::Agents::Voz::Parada do
   ensure
     described_class.limpar(account.id)
   end
+
+  it 'a chave trocada no mesmo segundo da falha, depois dela, já apaga a parada' do
+    account = create(:account)
+    stub_request(:get, 'https://api.openai.com/v1/models').to_return(status: 200, body: '{}')
+    hook = create(:integrations_hook, account: account, app_id: 'crm_kanban_ai', hook_type: :account, settings: { 'api_key' => 'chave-de-teste' })
+    falha = Time.zone.at(1_800_000_000.2)
+    Redis::Alfred.setex(described_class.chave(account.id), "sem_credito:#{falha.to_f}", 1.hour.to_i)
+    hook.update_column(:updated_at, falha + 0.5) # rubocop:disable Rails/SkipsModelValidations
+
+    expect(described_class.motivo(account.id)).to be_nil
+  ensure
+    described_class.limpar(account.id)
+  end
 end

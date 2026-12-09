@@ -135,7 +135,7 @@
       "SELO_IA": "AI agent",
       "AO_VIVO": "Live: what is being said",
       "CLIENTE": "Customer:",
-      "IA_SEM_CHAVE": "{nome} didn't answer: the account's OpenAI key is missing",
+      "IA_SEM_CHAVE": "{nome} didn't answer: the account doesn't have an OpenAI key yet",
       "IA_SEM_CREDITO": "{nome} didn't answer: the OpenAI credit ran out",
       "IA_CHAVE_INVALIDA": "{nome} didn't answer: the OpenAI key is no longer valid",
       "IA_COLOCAR_CHAVE": "Add the key",
@@ -151,7 +151,8 @@
       "MOTIVO_CANCELADA": "cancelled before the customer answered",
       "MOTIVO_CAIU": "the call dropped",
       "CAIU_DEPOIS": "dropped after {duracao}",
-      "MOTIVO_AO_LADO": "· {motivo}"
+      "MOTIVO_AO_LADO": "· {motivo}",
+      "IA_AVISE_ADMIN": "Let the account admin know."
     },
     "CAIXA": {
       "ABA": "Calls",

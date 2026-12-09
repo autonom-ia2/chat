@@ -100,6 +100,13 @@ const comAgenteEmCurso = computed(
     !resumo.value.encerrada
 );
 
+// A gravação e as falas ao vivo pedem mais espaço; o motivo da IA com o caminho cabe em 320 px sem sair do balão.
+const larguraDoBalao = computed(() => {
+  if (comAgenteEmCurso.value || comGravacao.value) return 'w-[360px]';
+  if (motivoDaIa.value && ligacaoPerdida(resumo.value)) return 'w-[320px]';
+  return 'w-[260px]';
+});
+
 const detalhe = computed(() => {
   if (motivoDaIa.value && ligacaoPerdida(resumo.value)) return motivoDaIa.value;
   const duracao = duracaoPorExtenso(resumo.value.duracao, t);
@@ -161,7 +168,7 @@ const icone = computed(() => {
     class="flex flex-col max-w-full py-2 ps-2 pe-3 rounded-[10px] shadow-[0_1px_0.5px_rgba(11,20,26,0.13)]"
     :class="[
       deSaida ? 'bg-[#D9FDD3] dark:bg-[#144D37]' : 'bg-white dark:bg-[#242626]',
-      comAgenteEmCurso || comGravacao ? 'w-[360px]' : 'w-[260px]',
+      larguraDoBalao,
     ]"
     role="note"
     :aria-label="

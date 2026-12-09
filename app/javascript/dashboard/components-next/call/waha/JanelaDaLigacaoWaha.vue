@@ -71,6 +71,8 @@ watch(
     clearInterval(relogio);
     relogio = null;
     if (!precisa) return;
+    // O relógio pode ter ficado parado há horas: acerta já, para o primeiro segundo não contar toques do passado.
+    agora.value = Date.now();
     relogio = setInterval(() => {
       agora.value = Date.now();
     }, 1000);
@@ -338,10 +340,12 @@ const atender = async ligacao => {
   }
 };
 
-// A agente que ainda vale esperar. Passados 15 s da hora marcada sem ela atender (a ponte de voz fora, a OpenAI
+// A agente que ainda vale esperar. Passados 40 s da hora marcada sem ela atender (a ponte de voz fora, a OpenAI
 // recusou), o cartão diz que ela não conseguiu e devolve a ligação à pessoa, em vez de dizer para sempre que ela está
-// atendendo.
-const AGENTE_TOLERANCIA = 15000;
+// atendendo. Os 40 s cobrem o caminho inteiro no servidor: a fila do job, abrir a sessão na OpenAI e até 15 s de
+// saudação (Waha::Ligacoes::Ia::Ponte::PRAZO_DA_SAUDACAO). Quando o servidor já sabe que ela não atende, a linha da
+// conversa diz o motivo (ia_nao_atendeu).
+const AGENTE_TOLERANCIA = 40000;
 const agenteValendo = ligacao =>
   ligacao.agente &&
   ligacao.agenteAte &&

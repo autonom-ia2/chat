@@ -128,11 +128,7 @@ const agenteAtendendo = computed(
 );
 // O rodapé: "Ir para a conversa" depende de onde a pessoa está; Recusar e Diminuir, só do estado.
 const mostraRecusar = computed(
-  () =>
-    tocando.value &&
-    !props.agente &&
-    !props.agenteFalhou &&
-    !confirmandoRecusa.value
+  () => tocando.value && !props.agente && !confirmandoRecusa.value
 );
 const mostraRodape = computed(
   () =>

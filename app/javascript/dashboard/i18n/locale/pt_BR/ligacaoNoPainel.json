@@ -135,7 +135,7 @@
       "SELO_IA": "Agente de IA",
       "AO_VIVO": "Ao vivo: o que está sendo dito",
       "CLIENTE": "Cliente:",
-      "IA_SEM_CHAVE": "{nome} não atendeu: falta a chave da OpenAI da conta",
+      "IA_SEM_CHAVE": "{nome} não atendeu: a conta ainda não tem a chave da OpenAI",
       "IA_SEM_CREDITO": "{nome} não atendeu: acabou o crédito na OpenAI",
       "IA_CHAVE_INVALIDA": "{nome} não atendeu: a chave da OpenAI não vale mais",
       "IA_COLOCAR_CHAVE": "Colocar a chave",
@@ -151,7 +151,8 @@
       "MOTIVO_CANCELADA": "cancelada antes de o cliente atender",
       "MOTIVO_CAIU": "a ligação caiu",
       "CAIU_DEPOIS": "caiu depois de {duracao}",
-      "MOTIVO_AO_LADO": "· {motivo}"
+      "MOTIVO_AO_LADO": "· {motivo}",
+      "IA_AVISE_ADMIN": "Avise quem administra a conta."
     },
     "CAIXA": {
       "ABA": "Ligações",

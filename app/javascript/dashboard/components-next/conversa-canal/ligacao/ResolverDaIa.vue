@@ -28,13 +28,17 @@ const ICONE = {
 const texto = computed(() =>
   TEXTO[props.motivo] && podeColocarChave.value ? t(TEXTO[props.motivo]) : ''
 );
+// Quem não pode resolver lê a quem pedir, em vez de ficar sem caminho.
+const paraAEquipe = computed(
+  () => Boolean(TEXTO[props.motivo]) && !podeColocarChave.value
+);
 </script>
 
 <template>
   <button
     v-if="texto"
     type="button"
-    class="flex items-center gap-1.5 min-h-11 ps-[52px] text-start whitespace-nowrap text-[13px] font-medium text-[#027EB5] dark:text-[#53BDEB] hover:underline focus-visible:underline"
+    class="flex flex-wrap items-center gap-x-1.5 min-h-11 ps-[52px] text-start leading-[18px] text-[13px] font-medium text-[#027EB5] dark:text-[#53BDEB] hover:underline focus-visible:underline"
     data-resolver-da-ia
     @click="resolverAChave(motivo)"
   >
@@ -46,4 +50,11 @@ const texto = computed(() =>
       aria-hidden="true"
     />
   </button>
+  <p
+    v-else-if="paraAEquipe"
+    class="m-0 ps-[52px] py-1 text-[13px] leading-[18px] text-[#0A0A0A]/70 dark:text-[#FAFAFA]/70"
+    data-avise-o-admin
+  >
+    {{ t('LIGACAO_NO_PAINEL.CONVERSA.IA_AVISE_ADMIN') }}
+  </p>
 </template>

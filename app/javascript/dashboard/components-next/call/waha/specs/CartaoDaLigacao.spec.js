@@ -48,6 +48,16 @@ describe('CartaoDaLigacao: rodapé', () => {
     expect(wrapper.emitted('diminuir')).toHaveLength(1);
   });
 
+  it('a agente de IA não conseguiu atender: a pessoa ainda pode recusar (#3530)', () => {
+    const wrapper = montar({
+      estado: ESTADOS.TOCANDO,
+      naConversa: true,
+      agenteFalhou: 'Bia',
+    });
+
+    expect(botao(wrapper, 'Decline')).toBeDefined();
+  });
+
   it('fora da conversa, tocando: Ir para a conversa e Recusar', () => {
     const wrapper = montar({ estado: ESTADOS.TOCANDO });
 
