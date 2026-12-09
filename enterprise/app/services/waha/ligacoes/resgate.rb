@@ -43,7 +43,9 @@ class Waha::Ligacoes::Resgate
 
   # A rodada acabou sem ninguém (`id`: a passagem ainda guardada, que sai agora e avisa quem a via tocar).
   def proxima(passagem, id = nil)
-    tirar!(id) if id
+    # Já não é a passagem `id` (outra aba atendeu no meio): nada a fazer, a ligação segue com quem atendeu.
+    return if id && tirar!(id).nil?
+
     return encerrar if passagem['rodada'] == 'livres'
 
     aviso.para(destinatarios(passagem), 'desfeita', motivo: 'nao_atendeu') if id
@@ -52,7 +54,8 @@ class Waha::Ligacoes::Resgate
 
   # Quem atendeu na rodada não conectou ou saiu: toca de novo para os outros da rodada pelo tempo que falta.
   def continuar(passagem, id = nil)
-    tirar!(id) if id
+    return if id && tirar!(id).nil?
+
     falta = passagem['desde'].to_i + RODADAS.fetch(passagem['rodada']).to_i - Time.zone.now.to_i
     restantes = passagem['para'] - [passagem['aceito_por']]
     return proxima(passagem) if restantes.empty? || falta <= 0

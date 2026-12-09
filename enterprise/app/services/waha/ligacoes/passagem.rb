@@ -240,11 +240,11 @@ class Waha::Ligacoes::Passagem
     end
   end
 
+  # Sai da lista sob a trava (a passagem ainda tocando, a mesma do pedido); o último a sair passa para a próxima rodada.
+  # Ler e decidir fora da trava deixava a recusa atrasada derrubar a ligação que outro já tinha atendido (#3599).
   def sair_do_resgate(passagem)
-    restantes = passagem['para'] - [@agent.id]
-    return resgate.proxima(passagem, passagem['id']) if restantes.empty?
-
-    mudar!(fases: %w[tocando], id: passagem['id']) { |atual| atual.merge('para' => atual['para'] - [@agent.id]) }
+    atual = mudar!(fases: %w[tocando], id: passagem['id']) { |agora| agora.merge('para' => agora['para'] - [@agent.id]) }
+    resgate.proxima(atual, atual['id']) if atual['para'].empty?
   end
 
   def avisar(ids, tipo, **extra)

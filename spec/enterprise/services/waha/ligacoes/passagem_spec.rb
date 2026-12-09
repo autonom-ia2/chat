@@ -360,6 +360,20 @@ describe Waha::Ligacoes::Passagem do
       expect(call.reload.status).to eq('completed')
     end
 
+    it 'no resgate, o último recusou mas outro já atendeu no meio: a ligação não cai (#3599)' do
+      ate_o_resgate
+      passagem(marina).venceu(guardada['id'], 'tocando')
+      lida = guardada
+      passagem(ana).recusar
+      passagem(bruno).aceitar
+
+      # A recusa de Bruno lida antes de ele mesmo atender em outra aba: a passagem já não está mais tocando.
+      expect { passagem(bruno).send(:sair_do_resgate, lida.merge('para' => [bruno.id])) }.to raise_error(described_class::Mudou)
+
+      expect(call.reload.status).to eq('in_progress')
+      expect(guardada).to include('fase' => 'conectando', 'aceito_por' => bruno.id)
+    end
+
     it 'no resgate, quem atende fica com a ligação' do
       ate_o_resgate
       passagem(marina).venceu(guardada['id'], 'tocando')
