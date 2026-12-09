@@ -7,6 +7,7 @@
 #   bin/demo sync <slug>                     leva o que mudou na worktree para o snapshot da demo
 #   bin/demo flag <slug> <flag> [conta]      liga uma feature flag no banco da demo (conta 1 por padrão)
 #   bin/demo seed <slug> <arquivo.rb>        roda um seed próprio (rails runner) no banco da demo
+#   bin/demo variaveis <slug> <arquivo>      variáveis do motor WAHA (arquivo 0600 fora do git); liga o Sidekiq
 #   bin/demo tunnel <slug>                   comando de túnel (se a demo está no outro Mac) e URL para abrir
 #   bin/demo prints <slug> <jornadas.json>   prints por jornada (1440 e 390) em docs/<pasta>/
 #   bin/demo psql <slug> "SQL"               roda um SQL no banco da demo, como a role da demo (sem superuser)
@@ -54,7 +55,7 @@ FAIXAS=200
 BASE_RAILS=4400
 BASE_REDIS=57400
 
-uso() { /usr/bin/sed -n '2,18p' "${BASH_SOURCE[0]}" | /usr/bin/cut -c3-; exit 2; }
+uso() { /usr/bin/sed -n '2,19p' "${BASH_SOURCE[0]}" | /usr/bin/cut -c3-; exit 2; }
 falha() { echo "bin/demo: $*" >&2; exit 1; }
 # em_uso (mesmo arquivo que o no_m2.sh usa na máquina da demo)
 # shellcheck source=script/demo/comum.sh
@@ -608,6 +609,31 @@ cmd_seed() {
   no_m2 semear "$slug" "$nome"
 }
 
+# Leva à demo o arquivo de variáveis do motor WAHA (prova ponta a ponta das ligações, #3557). O arquivo fica fora do
+# git, só com permissão do dono (600 ou 400): segredo do áudio e chave do WAHA. Vai pela entrada do comando, nunca
+# pelo argv; a máquina da demo confere nomes e formato, grava 0600 e reinicia o painel com o Sidekiq. Nenhum valor
+# aparece na tela.
+cmd_variaveis() {
+  local arquivo=${1:?uso: bin/demo variaveis <slug> <arquivo>} modo dono eu pasta
+  [ -f "$arquivo" ] || falha "arquivo não existe: $arquivo"
+  modo=$(/usr/bin/stat -f '%Lp' "$arquivo") || falha "stat falhou em $arquivo"
+  dono=$(/usr/bin/stat -f '%u' "$arquivo") || falha "stat falhou em $arquivo"
+  eu=$(/usr/bin/id -u) || falha "id falhou; não sei quem sou"
+  [ "$dono" = "$eu" ] || falha "$arquivo não é seu (dono $dono)"
+  case "$modo" in 600 | 400) ;; *) falha "$arquivo com permissão $modo; deixe só para você: chmod 600 '$arquivo'" ;; esac
+  # Segredo não mora em pasta de repositório: um `git add .` levaria junto. Sobe pelas pastas procurando um .git
+  # (pasta no repositório principal, arquivo numa worktree).
+  pasta=$(cd "$(/usr/bin/dirname "$arquivo")" && pwd -P) || falha "não achei a pasta de $arquivo"
+  while :; do
+    [ ! -e "$pasta/.git" ] || falha "$arquivo está dentro de um repositório git ($pasta); guarde fora (ex.: ~/.config/chat2you-demo/)"
+    [ -n "$pasta" ] && [ "$pasta" != / ] || break
+    pasta=${pasta%/*}
+  done
+  exigir_demo
+  enviar_kit
+  no_m2 variaveis "$slug" < "$arquivo"
+}
+
 cmd_tunnel() {
   local rails vite
   rails=$(valor_do_estado RAILS_PORT) || falha "não li a porta do Rails"
@@ -799,6 +825,7 @@ case "$cmd" in
   sync) cmd_sync ;;
   flag) cmd_flag "$@" ;;
   seed) cmd_seed "$@" ;;
+  variaveis) cmd_variaveis "$@" ;;
   tunnel) exigir_demo; cmd_tunnel ;;
   prints) cmd_prints "$@" ;;
   psql) exigir_demo; enviar_kit; no_m2 psql "$slug" "${1:-}" ;;

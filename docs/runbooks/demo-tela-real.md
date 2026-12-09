@@ -65,6 +65,7 @@ bin/demo flag 2079-instagram crm      # liga a flag na conta 1 (ou: ... <flag> <
 bin/demo seed 2079-instagram docs/x/seed_demo.rb   # dados do caso (rails runner no banco da demo)
 bin/demo tunnel 2079-instagram      # URL para abrir (e o comando de túnel, se a demo está no outro Mac)
 bin/demo sync 2079-instagram        # depois de editar: leva só o que mudou
+bin/demo variaveis 3512-ligacoes ~/.config/chat2you-demo/ligacoes.env   # só com o motor WAHA; liga o Sidekiq
 bin/demo prints 2079-instagram docs/x/jornadas.json   # PNGs em 1440 e 390 em docs/<pasta>/
 bin/demo down 2079-instagram        # desliga os servidores (banco e snapshot ficam)
 bin/demo down 2079-instagram --apagar   # apaga banco, snapshot (o da demo e o deste Mac) e a pasta da demo
@@ -86,6 +87,7 @@ podem ser a mesma. Os textos abaixo que dizem "no M2" valem para a máquina da d
 | `sync` | este Mac → a demo | Copia o que difere do commit do snapshot (alterados, novos, não rastreados) e apaga o que a worktree apagou. Mudou `.rb`, `config/*.yml` ou `lib/`: reinicia só o Rails. Mudou migration: roda `db:migrate` no banco da demo e reinicia. Mudou `pnpm-lock.yaml`: refaz o `pnpm install`. Mudou `Gemfile`: para e pede demo nova. Front puro: o Vite recarrega sozinho. Com a demo desligada, leva os arquivos (e roda `pnpm install`/`db:migrate`, se for o caso) e não liga servidor nenhum. |
 | `flag` | a demo | `Account#enable_features!` na conta (1 por padrão). Flag que não existe falha. |
 | `seed` | a demo | Copia o `.rb` para a pasta da demo e roda com `rails runner`. `ENV['DEMO_PASTA']` aponta a pasta da demo na máquina dela (para mídia, por exemplo). |
+| `variaveis` | este Mac → a demo | Só para a demo com o motor WAHA (seção "Demo com o motor WAHA"). Confere que o arquivo é seu, tem permissão 600 ou 400 e não está dentro de um repositório git. Manda o conteúdo pela entrada do comando (nunca pelo argv). Na demo, confere cada linha, grava `variaveis` (0600) na pasta da demo e, com o painel ligado, reinicia Rails e Sidekiq. As mensagens dizem linha e nome, nunca o valor. |
 | `tunnel` | — | Demo em outro Mac: imprime o `ssh -L` das duas portas (Rails e Vite) e a URL. Demo neste Mac: só a URL, sem túnel. |
 | `prints` | a demo → este Mac | Roda `script/demo/prints.cjs` com o Playwright do snapshot e o Chrome da máquina da demo, contra o painel local. Traz só os PNGs para `docs/<pasta>/` da worktree; o `relato.json` (URLs locais e erros) fica na máquina da demo, na pasta da demo. Recusa `pasta` que já tenha arquivo versionado, que passe por link simbólico (ela ou qualquer ancestral até a worktree) ou cujo caminho real saia da worktree. |
 | `down` | a demo (e este Mac) | Desliga Rails, Vite e Redis da demo **pela identidade**: cada servidor sobe num grupo de processos próprio; o PGID fica em `pids/<nome>.pgid` e o instante em que o líder nasceu (`ps -o lstart`) em `pids/<nome>.inicio`. O grupo só recebe sinal se o líder ainda existe, nasceu nesse instante e o comando dele é exatamente `/bin/bash <kit>/no_m2.sh _<nome> <slug>` (PGID reaproveitado depois de reboot ou morte não confere: ninguém recebe sinal). Registro que não confere nunca dá OK sozinho: sem mandar sinal, o kit conta os processos vivos do PGID gravado; com zero, apaga o registro e a porta decide; com algum, falha e pede conferência à mão. O `ps` do início roda com `LC_ALL=C TZ=UTC`, ao gravar e ao conferir. Quem escuta na porta fora desse grupo faz o comando falhar sem mexer. Derruba o grupo inteiro e confere, com 30 s de prazo, que a porta parou de escutar e que nenhum processo do grupo sobrou; se não, falha. Com `--apagar`: confere o snapshot do M4 sem apagar; no M2 (a) desce de forma verificada, (b) roda a checagem de uso no snapshot **sem exceção nenhuma** e, se algo ainda o segura, para com "demo parada, nada apagado" (reversível: `up` de novo); (c) só então faz `dropdb` e apaga o snapshot, deixando o marcador `apagado-no-m2` e o `demo.env`. Depois apaga o snapshot do M4 e, por último, a pasta da demo no M2. Com o marcador, todo comando que não seja `down --apagar` ou `status` responde "demo em remoção: rode down --apagar"; repetir `down --apagar` termina. |
@@ -122,7 +124,8 @@ podem ser a mesma. Os textos abaixo que dizem "no M2" valem para a máquina da d
 - **Ambiente**: `env -i` com Ruby e Node de `/Users/Shared/maccluster-tools`, `RAILS_ENV=development`,
   `DISABLE_MINI_PROFILER=1`. Nada sai para fora: `WHATSAPP_CLOUD_BASE_URL` e o SMTP (`SMTP_ADDRESS=127.0.0.1`,
   `SMTP_PORT=9`) apontam para uma porta morta. Sem `SMTP_ADDRESS` o Rails usaria `sendmail`, que entrega de verdade.
-  O Sidekiq não roda na demo: job enfileirado não executa.
+  O Sidekiq não roda na demo comum: job enfileirado não executa. Só a demo com o arquivo de variáveis do motor WAHA
+  sobe o Sidekiq (seção "Demo com o motor WAHA").
 - **Interruptores da instalação**: o painel sobe com `CRM_KANBAN_ENABLED`, `AUTONOMIA_PACOTES_ENABLED`,
   `CRM_CALENDAR_MEETINGS_ENABLED` e `AUTONOMIA_AGENTS_ENABLED` ligados. Não edite o kit para ligar nenhum deles.
 - **Agentes de IA**: `AUTONOMIA_AGENTS_ENABLED` tem padrão `true` nas duas produções (`infra/*/variables.tf`) e só
@@ -285,6 +288,36 @@ rm /Users/Shared/chat2you-demos/<slug>/pids/<nome>.pgid   # se existir
 ```
 
 Depois, `bin/demo up <slug>` religa já no formato novo, e `bin/demo down <slug> --apagar` apaga normalmente.
+
+## Demo com o motor WAHA (prova ponta a ponta das ligações)
+
+Regra do Rodrigo (09/12/2026): nenhuma chave das ligações entra ligada em produção sem uma ligação real ponta a
+ponta, painel com motor, no painel local (#3557). Para isso a demo precisa de duas coisas que a demo comum não tem:
+as variáveis do motor e o Sidekiq (sem ele, o `call.status` do motor não vira toque e os tempos da passagem não
+correm).
+
+1. Monte o arquivo **fora de qualquer repositório**, só seu (`chmod 600`), uma variável por linha, sem aspas:
+
+   ```text
+   WAHA_API_URL=http://127.0.0.1:3010
+   WAHA_API_KEY=<chave do motor local>
+   WAHA_RICH_NATIVE_ENGINES=http://127.0.0.1:3010/
+   C2Y_CALLS_WS_SECRET=<32+ caracteres, o mesmo do motor>
+   ```
+
+   Só esses quatro nomes passam; linha vazia e comentário (`#`) são ignorados.
+2. `bin/demo variaveis <slug> <arquivo>`. Com o painel ligado, ele reinicia Rails e Sidekiq; desligado, o próximo
+   `up` já sobe os dois. `bin/demo status <slug>` mostra `VARIAVEIS=sim`. O log do Sidekiq fica em
+   `sidekiq.log`, na pasta da demo.
+3. O Sidekiq roda num grupo de processos próprio, como Rails e Vite, e o `down` derruba esse grupo junto. Ele não
+   escuta porta: o `up` confere que o grupo continua vivo 10 s depois de subir. Ele roda também os crons do
+   `config/schedule.yml`; o ambiente da demo não tem chave de serviço externo (só as do motor local), então os que
+   dependem de uma falham no `sidekiq.log`, sem sair para fora.
+4. O motor precisa alcançar o painel (webhook `call.status` em `/webhooks/waha_status`). O Rails da demo escuta só
+   em `127.0.0.1`: antes da prova, confira de dentro do container do motor que
+   `http://host.docker.internal:<porta do Rails>/app/login` responde.
+
+O arquivo some com a pasta da demo no `down --apagar`. Apague também o seu, no fim da prova.
 
 ## Limpeza (obrigatória)
 

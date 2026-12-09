@@ -23,6 +23,13 @@ PREFIXO_ROLE=kitdemo_
 PREFIXO_SNAPSHOT=/Users/Shared/maccluster-workspaces/chat2you/
 ESPERA_RAILS_SEGUNDOS=900
 ESPERA_VITE_SEGUNDOS=120
+# Demo com o motor WAHA (prova ponta a ponta das ligações, #3557): o `bin/demo variaveis` grava aqui um arquivo 0600
+# com estes nomes, e só estes. O Rails e o Sidekiq leem os valores no próprio ambiente (CARREGAR_CHAVES), nunca pelo
+# argv, e o kit nunca imprime valor. Demo com o arquivo sobe também o Sidekiq: sem ele, o `call.status` do motor não
+# vira toque e os tempos da passagem não correm.
+VARIAVEIS=$L/variaveis
+PERMITIDAS='WAHA_API_URL WAHA_API_KEY WAHA_RICH_NATIVE_ENGINES C2Y_CALLS_WS_SECRET'
+ESPERA_SIDEKIQ_SEGUNDOS=10
 
 falha() { echo "demo[$slug]: $*" >&2; exit 1; }
 
@@ -119,6 +126,8 @@ banco_existe() {
 # As chaves (SECRET_KEY_BASE e as do Active Record) nunca passam pelo argv, que qualquer usuário vê no `ps`: o
 # bash abaixo lê cada uma do arquivo 0600 em $L/chaves e exporta no próprio ambiente, que o processo herda.
 # Arquivo ausente ou vazio para tudo. O `env` final aceita VAR=valor antes do comando (DEMO_FLAG=... no flag).
+# O arquivo de variáveis da demo ($VARIAVEIS), se existir, entra do mesmo jeito: linha a linha, só nomes de
+# PERMITIDAS (o gravar_variaveis já conferiu; aqui a lista vale de novo para arquivo mexido à mão).
 # Rails e Vite sobem por `ruby bin/rails` e `ruby bin/vite`, os binstubs do próprio app (quem chama já está em
 # $SNAP), e não por `bundle exec rails|vite`: o `bundle exec` procura o lançador da gem no bin/ do Ruby
 # compartilhado, e esse lançador pode não existir (M4, 12/11/2026: "bundler: command not found: vite"). O binstub
@@ -133,6 +142,15 @@ ACTIVE_RECORD_ENCRYPTION_KEY_DERIVATION_SALT=$(ler enc_s) || exit 1
 export SECRET_KEY_BASE ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY ACTIVE_RECORD_ENCRYPTION_DETERMINISTIC_KEY
 export ACTIVE_RECORD_ENCRYPTION_KEY_DERIVATION_SALT
 unset DEMO_CHAVES
+if [ -f "$DEMO_VARIAVEIS" ]; then
+  while IFS= read -r linha || [ -n "$linha" ]; do
+    case "$linha" in "" | "#"*) continue ;; esac
+    nome=${linha%%=*}
+    case " $DEMO_PERMITIDAS " in *" $nome "*) ;; *) echo "variável fora da lista: $nome" >&2; exit 1 ;; esac
+    export "$nome=${linha#*=}"
+  done < "$DEMO_VARIAVEIS"
+fi
+unset DEMO_VARIAVEIS DEMO_PERMITIDAS linha nome
 exec /usr/bin/env "$@"'
 # shellcheck disable=SC2153
 demo_env() {
@@ -146,7 +164,7 @@ demo_env() {
     POSTGRES_HOST="$PG_HOST" POSTGRES_PORT="$PG_PORT" POSTGRES_DATABASE="$DB" \
     POSTGRES_USERNAME="$ROLE" POSTGRES_PASSWORD= \
     REDIS_URL="redis://127.0.0.1:$REDIS_PORT/0" REDIS_PASSWORD= \
-    DEMO_CHAVES="$L/chaves" \
+    DEMO_CHAVES="$L/chaves" DEMO_VARIAVEIS="$VARIAVEIS" DEMO_PERMITIDAS="$PERMITIDAS" \
     FRONTEND_URL="http://localhost:$RAILS_PORT" ENABLE_ACCOUNT_SIGNUP=false \
     VITE_RUBY_PORT="$VITE_PORT" VITE_RUBY_HOST=localhost VITE_RUBY_AUTO_BUILD=false \
     VITE_RUBY_DEV_SERVER_CONNECT_TIMEOUT=2 NODE_OPTIONS=--max-old-space-size=4096 \
@@ -400,6 +418,13 @@ preparar() {
 # Processos de longa duração: o subir chama estes por nohup, cada um num grupo de processos próprio.
 _rails() { carregar_estado; cd "$SNAP"; demo_env ruby bin/rails s -p "$RAILS_PORT" -b 127.0.0.1; }
 _vite() { carregar_estado; cd "$SNAP"; demo_env ruby bin/vite dev; }
+# Sem `bundle exec sidekiq` pelo mesmo motivo do Rails e do Vite: o lançador da gem pode não estar no bin/ do Ruby
+# compartilhado. O Bundler acha o executável dentro da gem.
+_sidekiq() {
+  carregar_estado
+  cd "$SNAP"
+  demo_env ruby -rbundler/setup -e 'load Gem.bin_path("sidekiq", "sidekiq")' -- -C config/sidekiq.yml
+}
 
 # Sobe o servidor num grupo de processos novo (setpgrp + exec): o PID lançado é o PGID, e o descer derruba o
 # grupo inteiro (wrapper, Rails/Vite e filhos como esbuild e fsevent_watch) e confere que todos morreram.
@@ -433,6 +458,7 @@ subir() {
     /bin/rm -f "$SNAP/tmp/pids/server.pid"
     lancar rails "$L/rails.log"
   fi
+  subir_sidekiq
   echo "esperando o login responder em http://127.0.0.1:$RAILS_PORT/app/login (a 1a vez compila, leva minutos)..."
   local inicio=$SECONDS codigo
   while :; do
@@ -454,16 +480,40 @@ subir() {
     sleep 1
     n=$((n + 1))
   done
+  conferir_sidekiq
   echo "painel no ar em $((SECONDS - inicio))s"
+}
+
+# O Sidekiq só roda na demo com o arquivo de variáveis (demo com o motor WAHA). Sem o arquivo, um Sidekiq que tenha
+# ficado de antes é parado: a demo comum continua sem executar job.
+subir_sidekiq() {
+  grupo_da_demo sidekiq
+  if [ ! -f "$VARIAVEIS" ]; then
+    parar_servico sidekiq || falha "o Sidekiq de antes não parou"
+    return 0
+  fi
+  [ -z "$GRUPO" ] || return 0
+  parar_servico sidekiq || falha "o Sidekiq anterior não parou; não subi outro por cima"
+  lancar sidekiq "$L/sidekiq.log"
+}
+
+# Sidekiq que morre no boot (config, Redis) não escuta porta: confere que o grupo segue vivo depois de uns segundos.
+conferir_sidekiq() {
+  [ -f "$VARIAVEIS" ] || return 0
+  sleep "$ESPERA_SIDEKIQ_SEGUNDOS"
+  grupo_da_demo sidekiq
+  [ -n "$GRUPO" ] || { /usr/bin/tail -20 "$L/sidekiq.log"; falha "o Sidekiq não ficou de pé (log $L/sidekiq.log)"; }
+  echo "Sidekiq no ar (log $L/sidekiq.log)"
 }
 
 # Para um servidor da demo pelo grupo gravado, só se o grupo_da_demo o confirmou (líder com o mesmo início e o
 # mesmo comando). Registro que não confere nunca dá OK sozinho: sem mandar sinal, conta os processos vivos do PGID
 # gravado; só com zero o registro sai (e a porta decide), senão falha.
 # Devolve 1 (sem matar mais nada) se a porta continuar escutando ou sobrar processo do grupo depois de 30 s.
+# Sem porta ($2 vazio, o Sidekiq): só o grupo decide.
 parar_servico() {
-  local nome=$1 porta=$2 grupo n=0 vivos
-  porta_nossa_ou_livre "$nome" "$porta"
+  local nome=$1 porta=${2:-} grupo n=0 vivos
+  if [ -n "$porta" ]; then porta_nossa_ou_livre "$nome" "$porta"; else grupo_da_demo "$nome"; fi
   grupo=$GRUPO
   if [ "$GRUPO_SITUACAO" = nao-confere ]; then
     membros_do_grupo "$GRUPO_GRAVADO"
@@ -479,7 +529,8 @@ parar_servico() {
     MEMBROS=''
     [ -z "$grupo" ] || membros_do_grupo "$grupo"
     vivos=$MEMBROS
-    escutando "$porta"
+    ESCUTA=''
+    [ -z "$porta" ] || escutando "$porta"
     [ -n "$vivos" ] || [ -n "$ESCUTA" ] || break
     if [ $n -ge 30 ]; then
       echo "$nome: depois de 30 s, porta $porta escutando=[${ESCUTA//$'\n'/ }]" \
@@ -498,6 +549,7 @@ descer() {
   local ok=true
   parar_servico rails "$RAILS_PORT" || ok=false
   parar_servico vite "$VITE_PORT" || ok=false
+  parar_servico sidekiq || ok=false
   if escuta "$REDIS_PORT"; then
     redis_da_demo || falha "Redis na porta $REDIS_PORT não é desta demo; não mexi"
     "$REDISBIN/redis-cli" -p "$REDIS_PORT" shutdown nosave >/dev/null 2>&1 || true
@@ -552,6 +604,8 @@ marcador_confere() {
 reiniciar_rails() {
   carregar_estado
   parar_servico rails "$RAILS_PORT" || falha "o Rails não parou"
+  # O Sidekiq roda o mesmo código e as mesmas variáveis: volta junto.
+  parar_servico sidekiq || falha "o Sidekiq não parou"
   subir
 }
 
@@ -609,6 +663,52 @@ prints() {
     "$N/bin/node" "$KIT/prints.cjs" "$jornadas" "$saida"
 }
 
+# --- variaveis: grava o arquivo de variáveis que chega pela entrada (bin/demo variaveis) ---
+# Confere cada linha antes de gravar: NOME=valor, nome de PERMITIDAS, sem repetir, valor não vazio, sem aspas e
+# sem \r. Linha vazia e comentário (#) passam. As mensagens dizem a linha e o nome, nunca o valor.
+conferir_variaveis() {
+  local linha nome valor n=0
+  VISTOS=' '
+  while IFS= read -r linha || [ -n "$linha" ]; do
+    n=$((n + 1))
+    case "$linha" in '' | '#'*) continue ;; esac
+    case "$linha" in *=*) ;; *) echo "linha $n sem '=' (formato: NOME=valor)" >&2; return 1 ;; esac
+    nome=${linha%%=*}
+    valor=${linha#*=}
+    case " $PERMITIDAS " in
+      *" $nome "*) ;;
+      *) echo "linha $n: '$nome' não está na lista ($PERMITIDAS)" >&2; return 1 ;;
+    esac
+    case "$VISTOS" in *" $nome "*) echo "linha $n: $nome repetida" >&2; return 1 ;; esac
+    [ -n "$valor" ] || { echo "linha $n: $nome sem valor" >&2; return 1; }
+    case "$valor" in
+      \"* | \'*) echo "linha $n: $nome com aspas; escreva o valor sem aspas" >&2; return 1 ;;
+      *$'\r'*) echo "linha $n: $nome com fim de linha do Windows (CRLF); salve o arquivo com LF" >&2; return 1 ;;
+    esac
+    VISTOS="$VISTOS$nome "
+  done < "$1"
+  [ "$VISTOS" != ' ' ] || { echo "nenhuma variável no arquivo" >&2; return 1; }
+}
+
+gravar_variaveis() {
+  carregar_estado
+  local novo=$L/variaveis.novo
+  (umask 077 && /bin/cat > "$novo") || { /bin/rm -f "$novo"; falha "não gravei o arquivo de variáveis"; }
+  /bin/chmod 600 "$novo" || { /bin/rm -f "$novo"; falha "não ajustei a permissão do arquivo de variáveis"; }
+  if ! conferir_variaveis "$novo"; then
+    /bin/rm -f "$novo"
+    falha "arquivo de variáveis recusado; nada mudou na demo"
+  fi
+  /bin/mv "$novo" "$VARIAVEIS" || falha "não troquei o arquivo de variáveis"
+  echo "variáveis gravadas na demo:${VISTOS% }"
+  if escuta "$RAILS_PORT"; then
+    echo "reiniciando o painel para ler as variáveis e subir o Sidekiq..."
+    reiniciar_rails
+  else
+    echo "o painel lê as variáveis e sobe o Sidekiq no próximo bin/demo up $slug"
+  fi
+}
+
 # Valores do demo.env, um por linha e sem escape (o bin/demo lê com awk).
 # shellcheck disable=SC2153
 mostrar_estado() {
@@ -616,6 +716,7 @@ mostrar_estado() {
   printf '%s=%s\n' SLUG "$SLUG" SNAP "$SNAP" BASE_SHA "$BASE_SHA" ORIGEM "$ORIGEM" DB "$DB" \
     RAILS_PORT "$RAILS_PORT" VITE_PORT "$VITE_PORT" REDIS_PORT "$REDIS_PORT"
   if [ -f "$L/apagado-no-m2" ]; then echo "EM_REMOCAO=sim"; else echo "EM_REMOCAO=nao"; fi
+  if [ -f "$VARIAVEIS" ]; then echo "VARIAVEIS=sim"; else echo "VARIAVEIS=nao"; fi
 }
 
 # Um SQL no banco da demo, como a role da demo (sem superuser, sem CREATEDB): ela não cria nem apaga outro banco
@@ -703,8 +804,10 @@ case "$cmd" in
   psql) psql_cmd "$@" ;;
   apagar) apagar ;;
   estado) mostrar_estado ;;
+  variaveis) gravar_variaveis ;;
   existe) [ -f "$L/demo.env" ] && echo sim || echo nao ;;
   _rails) _rails ;;
   _vite) _vite ;;
+  _sidekiq) _sidekiq ;;
   *) falha "comando desconhecido: $cmd" ;;
 esac
