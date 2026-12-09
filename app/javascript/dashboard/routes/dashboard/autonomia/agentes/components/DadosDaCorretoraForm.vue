@@ -33,7 +33,8 @@ import {
 // falar": o nome do agente, o nome e a apresentação da corretora e o jeito) ou `horario` (do bloco "Quando passa para
 // a equipe"). O que a parte não mostra vai como está guardado (o servidor confere os três nomes juntos) ou não vai (o
 // jeito e o horário): assim o "Salvar" do jeito de falar nunca grava um horário que ninguém escolheu no contratado de
-// antes.
+// antes. #3518: a Lia abre uma parte por linha da página dela, `corretora` (o nome e a apresentação) e `jeito`; o nome
+// dela fica na gaveta de foto e nome.
 const props = defineProps({
   modo: {
     type: String,
@@ -45,7 +46,7 @@ const props = defineProps({
   parte: {
     type: String,
     default: 'falar',
-    validator: v => ['falar', 'horario'].includes(v),
+    validator: v => ['falar', 'horario', 'corretora', 'jeito'].includes(v),
   },
   // O nome do agente, para as ajudas da parte que não mostra o campo do nome (o horário); onde ele aparece, vale o que
   // a pessoa escreve nele.
@@ -67,6 +68,8 @@ const contratar = computed(() => props.modo === 'contratar');
 const DA_PARTE = {
   falar: ['nome', 'corretora', 'jeito'],
   horario: ['horario'],
+  corretora: ['corretora'],
+  jeito: ['jeito'],
 };
 const mostra = bloco =>
   contratar.value || DA_PARTE[props.parte].includes(bloco);
@@ -116,9 +119,10 @@ const ERRO_LOCAL = {
   nome_corretora: () => t('AGENTS.CONTRATADOS.CONTRATAR.CORRETORA.ERRO'),
   horario_equipe: erroDoHorarioNaTela,
 };
-const obrigatorios = computed(() =>
-  mostra('nome') ? ['nome_agente', 'nome_corretora'] : []
-);
+const obrigatorios = computed(() => [
+  ...(mostra('nome') ? ['nome_agente'] : []),
+  ...(mostra('corretora') ? ['nome_corretora'] : []),
+]);
 // Os campos que esta tela mostra: a recusa de outro campo não pode sumir sem mensagem.
 const exibidos = computed(() => [
   ...obrigatorios.value,
@@ -264,7 +268,12 @@ const enviar = () => {
     return;
   }
   doServidor.value = null;
-  const campos = mostra('nome') ? { ...valores } : {};
+  const campos = {};
+  if (mostra('nome')) campos.nomeAgente = valores.nomeAgente;
+  if (mostra('corretora')) {
+    campos.nomeCorretora = valores.nomeCorretora;
+    campos.sobreCorretora = valores.sobreCorretora;
+  }
   if (mostra('jeito')) campos.comportamento = comportamento.value;
   if (mostra('horario')) {
     campos.horarioEquipe = horarioParaOServidor(dias.value);

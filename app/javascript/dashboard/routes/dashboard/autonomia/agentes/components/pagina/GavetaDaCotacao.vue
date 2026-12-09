@@ -10,8 +10,8 @@ import { erroDoContratado } from '../../utils/contratado';
 
 // #3518 — a gaveta que altera uma escolha da Lia (o "Alterar" de cada linha de CotacaoNaPagina): `corretora` (o nome
 // e a apresentação), `jeito` ou `horario`. O mesmo formulário do agente contratado (DadosDaCorretoraForm, modo
-// editar), gravado pelo PATCH da Cotação (`updateQuoteAgent`): o nome e a apresentação da corretora vão como estão
-// guardados quando a parte não os mostra; o jeito e o horário só vão na parte deles, e o servidor mantém o resto. A
+// editar), gravado pelo PATCH da Cotação (`updateQuoteAgent`): cada parte manda só o que mostra, e o servidor mantém o
+// resto como está guardado (`QuoteAgent::DadosDaCorretora`). A
 // recusa (422) volta para o campo que o servidor apontou. `atualizado` leva o agente novo (`payload`) para quem abriu
 // reler a tela.
 const props = defineProps({
