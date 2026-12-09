@@ -4254,7 +4254,7 @@
         "CRIADA": "The agent {nome} was created. It starts paused. It still needs the Universal access and the channel.",
         "PASSO": "Step 2 of 3: Universal access.",
         "EXPLICA": "{nome} signs in to the Universal portal with your brokerage's login to quote and write the proposal.",
-        "SO_ADMIN": "Only the account administrators register the Universal login and password.",
+        "SO_ADMIN": "Only the account administrators register the Universal login and password. Let them know.",
         "CONFERIDO": {
           "TITULO": "Access checked",
           "TEXTO": "{nome} can now quote and send the payment link."
@@ -4295,9 +4295,6 @@
       "PAGINA": {
         "ATENDENDO": "{nome} is answering on {canal}.",
         "FAZ_TITULO": "What {nome} does",
-        "CORRETORA_E_ACESSO": "Brokerage and access",
-        "CORRETORA": "Brokerage",
-        "PORTAL": "Universal portal",
         "RECUSADO": "Refused",
         "CONFERIDO": "Checked",
         "NAO_CONFERIDO": "Not registered yet",
@@ -4305,11 +4302,11 @@
         "CADASTRAR": "Add",
         "CADASTRAR_ACESSO_ARIA": "Add the access to the Universal portal",
         "CONTINUAR": "Continue: step {passo} of 3",
-        "ALTERAR_CORRETORA_ARIA": "Change the brokerage",
         "ALTERAR_ACESSO_ARIA": "Change the access to the Universal portal",
         "AVISO_RECUSADO": {
           "TITULO": "Universal refused the access of {nome}.",
           "GARANTIA": "The password may have changed. Meanwhile, anyone who wants a quote is handed to your team.",
+          "GARANTIA_SEM_ACESSO": "The password may have changed. Meanwhile, anyone who wants a quote is handed to your team. Ask an account administrator to register the new password.",
           "ACAO": "Register the new password"
         },
         "HORARIO": "Team hours",
@@ -4318,20 +4315,26 @@
         "INFORMAR": "Set",
         "ALTERAR_HORARIO_ARIA": "Change the team hours",
         "INFORMAR_HORARIO_ARIA": "Set the team hours",
-        "JEITO": "Way of serving",
-        "ALTERAR_JEITO_ARIA": "Change the way of serving"
+        "ACESSO_TITULO": "Universal access",
+        "FALAR_NOME": "Named {nome}. Brokerage: {corretora}.",
+        "FALAR_JEITO": "Way of serving: {jeito}. {texto}",
+        "FALAR_SOBRE": "About the brokerage: {sobre}",
+        "FALAR_SEM_SOBRE": "No text about the brokerage yet. If you want, write an introduction, a promotion or a notice for {nome} to tell the customer.",
+        "FALAR_FEITO": "Done. {nome} now serves with the new name, brokerage and way.",
+        "BASE_TITULO": "Insurance base",
+        "SABE_TEXTO": "{nome} knows the official insurance rules and what you wrote about the brokerage.",
+        "BASE_OFICIAL": "Official from Universal, maintained by us. No need to update.",
+        "SABE_OFICIAL": "This material is official from Universal and we keep it up to date. To tell a promotion or a notice from your brokerage, use Name and way of talking, on {nome}'s page."
       },
       "ONDE": {
         "PASSO": "Step 3 of 3: where {nome} answers."
       },
       "CORRETORA": {
-        "TITULO": "Brokerage",
         "NOME": "Brokerage name",
         "SOBRE": "About the brokerage, promotions and notices",
         "SOBRE_AJUDA": "{nome} uses this text to introduce the brokerage and mention promotions and notices. It only says what is written here. The quoted price doesn't change.",
         "CANCELAR": "Cancel",
-        "SALVAR": "Save",
-        "FEITO": "Done. {nome} already uses the brokerage's new details."
+        "SALVAR": "Save"
       },
       "JUSTOS": {
         "CARTAO": {
@@ -4437,12 +4440,15 @@
           "CANCELAR": "Cancel"
         },
         "PAGINA": {
-          "PORTAL": "Justos access",
+          "ACESSO_TITULO": "Justos access",
+          "BASE_OFICIAL": "Official from Justos, maintained by us. No need to update.",
+          "SABE_OFICIAL": "This material is official from Justos and we keep it up to date. To tell a promotion or a notice from your brokerage, use Name and way of talking, on {nome}'s page.",
           "CADASTRAR_ACESSO_ARIA": "Register the Justos access",
           "ALTERAR_ACESSO_ARIA": "Change the Justos access",
           "AVISO_RECUSADO": {
             "TITULO": "Justos refused the access of {nome}.",
             "GARANTIA": "The ID or the CNPJ may have changed. Meanwhile, anyone who wants a quote goes to your team.",
+            "GARANTIA_SEM_ACESSO": "The ID or the CNPJ may have changed. Meanwhile, anyone who wants a quote goes to your team. Ask an account administrator to register it again.",
             "ACAO": "Register again"
           }
         }
@@ -4482,8 +4488,7 @@
         "CONSULTIVO_TEXTO": "Explains what the customer will get before quoting.",
         "OBJETIVO": "Objective",
         "OBJETIVO_TEXTO": "Quotes first. Explains if asked.",
-        "ERRO": "Choose one of the two ways of serving: consultative or objective.",
-        "FEITO": "Done. {nome} already serves the new way."
+        "ERRO": "Choose one of the two ways of serving: consultative or objective."
       }
     }
   }

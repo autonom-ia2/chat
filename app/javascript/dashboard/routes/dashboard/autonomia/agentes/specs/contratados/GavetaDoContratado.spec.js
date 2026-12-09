@@ -7,8 +7,9 @@ import {
   horarioParaOServidor,
 } from '../../utils/horarioDaEquipe';
 
-// #3211 (Tarefa 28) — a gaveta do contratado (o acesso ou os dados da corretora) e o bloco "Corretora e acesso" da
-// página (mockup aprovado, estados 13 a 16).
+// #3211 (Tarefa 28) — a gaveta do contratado (o acesso, o jeito de falar ou o horário) e o bloco do acesso da página.
+// #3505: o nome, a corretora e o jeito estão no bloco "Nome e jeito de falar" e o horário em "Quando passa para a
+// equipe" (PaginaBlocos.spec).
 vi.mock('dashboard/composables/store', async () => {
   const { computed } = await import('vue');
   return { useMapGetter: () => computed(() => false) };
@@ -59,7 +60,7 @@ const digitar = async (seletor, valor) => {
 const montarGaveta = props =>
   mount(GavetaDoContratado, {
     attachTo: document.body,
-    props: { agente: agente(), nome: 'Bia', parte: 'corretora', ...props },
+    props: { agente: agente(), nome: 'Bia', parte: 'falar', ...props },
   });
 
 describe('GavetaDoContratado (#3211)', () => {
@@ -81,13 +82,19 @@ describe('GavetaDoContratado (#3211)', () => {
     wrapper.unmount();
   });
 
-  it('changes only the brokerage, with a single "Salvar" button', async () => {
+  // #3505: "Nome e jeito de falar" abre uma gaveta só, com o nome do agente, a corretora e o jeito.
+  it('opens the name, the brokerage and the way of serving in one drawer, with a single "Salvar" button', async () => {
     const wrapper = montarGaveta();
     const gaveta = no('[role="dialog"]');
 
-    expect(gaveta.textContent).toContain('AGENTS.CONTRATADOS.CORRETORA.TITULO');
-    expect(no('[data-campo="nome_agente"]')).toBeNull();
+    expect(gaveta.textContent).toContain(
+      'AGENTS.JORNADA.PAGINA.BLOCO_JEITO.TITULO'
+    );
+    expect(no('[data-campo="nome_agente"]').value).toBe('Bia');
     expect(no('[data-campo="nome_corretora"]').value).toBe('Corretora Exemplo');
+    expect(no('[data-jeito-de-atender]')).not.toBeNull();
+    // O horário não aparece nem vai: o contratado de antes não ganha um horário que ninguém escolheu.
+    expect(no('[data-horario-equipe]')).toBeNull();
     const botoes = [...gaveta.querySelectorAll('footer button')];
     expect(botoes).toHaveLength(1);
     expect(botoes[0].textContent).toContain(
@@ -98,25 +105,38 @@ describe('GavetaDoContratado (#3211)', () => {
     wrapper.unmount();
   });
 
-  // O servidor confere as três chaves juntas (a ausente vira nil e é recusada): o nome do agente vai como está.
-  it('sends the three fields, with the agent name as it is, and tells the page', async () => {
+  it('sends the name, the brokerage and the way of serving, and tells the page', async () => {
     const wrapper = montarGaveta();
+    await digitar('[data-campo="nome_agente"]', 'Luna');
     await digitar('[data-campo="nome_corretora"]', 'Corretora Nova');
     no('[data-salvar-corretora]').click();
     await flushPromises();
 
     expect(api.salvarDados).toHaveBeenCalledWith(9, {
-      nomeAgente: 'Bia',
+      nomeAgente: 'Luna',
       nomeCorretora: 'Corretora Nova',
       sobreCorretora: 'Corretora em Campinas desde 2010.',
+      comportamento: 'consultivo',
     });
-    // #3505: a gaveta da corretora não mostra nem manda o horário e o jeito: o contratado de antes não ganha um horário
-    // que ninguém escolheu.
-    expect(no('[data-horario-equipe]')).toBeNull();
-    expect(no('[data-jeito-de-atender]')).toBeNull();
-    expect(alerta).toHaveBeenCalledWith('AGENTS.CONTRATADOS.CORRETORA.FEITO');
+    // O aviso usa o nome que acabou de ser salvo.
+    expect(alerta).toHaveBeenCalledWith(
+      'AGENTS.CONTRATADOS.PAGINA.FALAR_FEITO'
+    );
     expect(wrapper.emitted('atualizado')).toHaveLength(1);
     expect(wrapper.emitted('fechar')).toHaveLength(1);
+    wrapper.unmount();
+  });
+
+  it('does not save without the agent name', async () => {
+    const wrapper = montarGaveta();
+    await digitar('[data-campo="nome_agente"]', '  ');
+    no('[data-salvar-corretora]').click();
+    await flushPromises();
+
+    expect(api.salvarDados).not.toHaveBeenCalled();
+    expect(no('[data-campo="nome_agente"]').getAttribute('aria-invalid')).toBe(
+      'true'
+    );
     wrapper.unmount();
   });
 
@@ -164,9 +184,9 @@ describe('GavetaDoContratado (#3211)', () => {
     wrapper.unmount();
   });
 
-  // #3505: a gaveta do jeito de atender começa no guardado (ou no padrão) e manda a escolha.
-  it('changes the way of serving in its own drawer', async () => {
-    const wrapper = montarGaveta({ parte: 'jeito' });
+  // #3505: o jeito de atender começa no guardado (ou no padrão) e manda a escolha.
+  it('changes the way of serving', async () => {
+    const wrapper = montarGaveta();
     const opcoes = document.querySelectorAll(
       '[data-jeito-de-atender] [role="radio"]'
     );
@@ -182,7 +202,9 @@ describe('GavetaDoContratado (#3211)', () => {
       sobreCorretora: 'Corretora em Campinas desde 2010.',
       comportamento: 'objetivo',
     });
-    expect(alerta).toHaveBeenCalledWith('AGENTS.CONTRATADOS.JEITO.FEITO');
+    expect(alerta).toHaveBeenCalledWith(
+      'AGENTS.CONTRATADOS.PAGINA.FALAR_FEITO'
+    );
     wrapper.unmount();
   });
 
@@ -231,7 +253,7 @@ describe('GavetaDoContratado (#3211)', () => {
     wrapper.unmount();
   });
 
-  // O nome do agente não aparece nesta gaveta: a recusa dele não pode sumir sem mensagem.
+  // A gaveta do horário não mostra o nome do agente: a recusa dele não pode sumir sem mensagem.
   it('shows at the top a refusal of a field this drawer does not show', async () => {
     api.salvarDados.mockRejectedValue(
       Object.assign(new Error('422'), {
@@ -241,16 +263,14 @@ describe('GavetaDoContratado (#3211)', () => {
         },
       })
     );
-    const wrapper = montarGaveta();
+    const wrapper = montarGaveta({ parte: 'horario' });
     no('[data-salvar-corretora]').click();
     await flushPromises();
 
     expect(no('[data-erro-do-formulario]').textContent).toContain(
       'AGENTS.CONTRATADOS.ERRO.NOME_AGENTE'
     );
-    expect(
-      no('[data-campo="nome_corretora"]').getAttribute('aria-invalid')
-    ).toBe('false');
+    expect(no('[data-campo="nome_agente"]')).toBeNull();
     expect(wrapper.emitted('fechar')).toBeUndefined();
     wrapper.unmount();
   });
@@ -266,68 +286,22 @@ describe('ContratadoNaPagina (#3211)', () => {
       props: { agente: agente(), nome: 'Bia', podeGerenciar: true, ...props },
     });
 
-  it('lists what the agent does and the brokerage with the checked access', async () => {
+  // #3505: o bloco fica só com o acesso; a corretora, o jeito e o horário estão nos blocos da página.
+  it('lists what the agent does and the checked access, without the brokerage rows', async () => {
     const wrapper = montarBloco();
 
     expect(wrapper.text()).toContain('AGENTS.CONTRATADOS.PAGINA.FAZ_TITULO');
     expect(wrapper.findAll('[data-faz] li')).toHaveLength(4);
-    const bloco = wrapper.get('[data-corretora-e-acesso]');
-    expect(bloco.text()).toContain('Corretora Exemplo');
+    const bloco = wrapper.get('[data-acesso-do-contratado]');
+    expect(bloco.text()).toContain('AGENTS.CONTRATADOS.PAGINA.ACESSO_TITULO');
     expect(bloco.text()).toContain('AGENTS.CONTRATADOS.PAGINA.CONFERIDO');
+    expect(bloco.text()).not.toContain('Corretora Exemplo');
+    expect(wrapper.find('[data-horario-da-equipe]').exists()).toBe(false);
+    expect(wrapper.find('[data-jeito-de-atender]').exists()).toBe(false);
     expect(wrapper.find('[data-aviso-recusado]').exists()).toBe(false);
 
-    await wrapper.get('[data-alterar-corretora]').trigger('click');
     await wrapper.get('[data-alterar-acesso-pagina]').trigger('click');
-    expect(wrapper.emitted('alterarCorretora')).toHaveLength(1);
     expect(wrapper.emitted('alterarAcesso')).toHaveLength(1);
-  });
-
-  // #3505: o contratado de antes não tem horário da equipe: a linha diz o que isso muda e "Informar" abre a gaveta.
-  it('shows the team hours, or "not set" with what it changes', async () => {
-    const semHorario = montarBloco();
-    const linha = semHorario.get('[data-horario-da-equipe]');
-    expect(linha.text()).toContain(
-      'AGENTS.CONTRATADOS.PAGINA.HORARIO_NAO_INFORMADO'
-    );
-    expect(linha.text()).toContain('AGENTS.CONTRATADOS.PAGINA.HORARIO_SEM');
-    await semHorario.get('[data-alterar-horario]').trigger('click');
-    expect(semHorario.emitted('alterarHorario')).toHaveLength(1);
-    expect(semHorario.emitted('alterarCorretora')).toBeUndefined();
-
-    const comHorario = montarBloco({
-      agente: {
-        ...agente(),
-        contratado: {
-          ...agente().contratado,
-          horario_equipe: horarioParaOServidor(diasDaEquipe()),
-        },
-      },
-    });
-    expect(comHorario.get('[data-horario-da-equipe]').text()).toContain(
-      'AGENTS.CONTRATADOS.HORARIO.GRUPO'
-    );
-    expect(comHorario.get('[data-alterar-horario]').text()).toContain(
-      'AGENTS.CONTRATADOS.PAGINA.ALTERAR'
-    );
-  });
-
-  // #3505: o jeito de atender, com o padrão para o contratado de antes, e "Alterar" abre a gaveta dele.
-  it('shows the way of serving and opens its drawer', async () => {
-    const wrapper = montarBloco();
-    const linha = wrapper.get('[data-jeito-de-atender]');
-    expect(linha.text()).toContain('AGENTS.CONTRATADOS.JEITO.CONSULTIVO');
-    await wrapper.get('[data-alterar-jeito]').trigger('click');
-    expect(wrapper.emitted('alterarJeito')).toHaveLength(1);
-
-    const objetivo = montarBloco({
-      agente: {
-        ...agente(),
-        contratado: { ...agente().contratado, comportamento: 'objetivo' },
-      },
-    });
-    expect(objetivo.get('[data-jeito-de-atender]').text()).toContain(
-      'AGENTS.CONTRATADOS.JEITO.OBJETIVO'
-    );
   });
 
   it('warns on the page when Universal refused the access later, with "Cadastrar a senha nova"', async () => {
@@ -342,7 +316,7 @@ describe('ContratadoNaPagina (#3211)', () => {
     expect(aviso.text()).toContain(
       'AGENTS.CONTRATADOS.PAGINA.AVISO_RECUSADO.GARANTIA'
     );
-    expect(wrapper.get('[data-corretora-e-acesso]').text()).toContain(
+    expect(wrapper.get('[data-acesso-do-contratado]').text()).toContain(
       'AGENTS.CONTRATADOS.PAGINA.RECUSADO'
     );
     await aviso.get('button').trigger('click');
@@ -357,6 +331,38 @@ describe('ContratadoNaPagina (#3211)', () => {
     expect(wrapper.get('[data-contratado-atendendo]').text()).toContain(
       'AGENTS.CONTRATADOS.PAGINA.ATENDENDO'
     );
+  });
+
+  // #3505: o botão do recusado diz o mesmo que o aviso; quem só vê lê quem resolve.
+  it('names the refused access button like the warning', () => {
+    const wrapper = montarBloco({
+      agente: agente({ ...OK, estado: 'recusado', motivo: 'acesso_recusado' }),
+    });
+    expect(wrapper.get('[data-alterar-acesso-pagina]').text()).toContain(
+      'AGENTS.CONTRATADOS.PAGINA.AVISO_RECUSADO.ACAO'
+    );
+  });
+
+  it('tells whoever only views who fixes a refused access', () => {
+    papel.admin = false;
+    const wrapper = montarBloco({
+      podeGerenciar: false,
+      agente: agente({ ...OK, estado: 'recusado', motivo: 'acesso_recusado' }),
+    });
+    // O aviso de cima já diz quem resolve; o cartão não repete.
+    expect(wrapper.get('[data-aviso-recusado]').text()).toContain(
+      'AGENTS.CONTRATADOS.PAGINA.AVISO_RECUSADO.GARANTIA_SEM_ACESSO'
+    );
+    expect(wrapper.find('[data-so-admin-pagina]').exists()).toBe(false);
+    const semConferir = montarBloco({
+      podeGerenciar: false,
+      agente: agente(null),
+    });
+    expect(semConferir.get('[data-so-admin-pagina]').text()).toContain(
+      'AGENTS.CONTRATADOS.ACESSO.SO_ADMIN'
+    );
+    const conferido = montarBloco({ podeGerenciar: false });
+    expect(conferido.find('[data-so-admin-pagina]').exists()).toBe(false);
   });
 
   it('has no button for whoever only views', () => {
@@ -381,15 +387,14 @@ describe('ContratadoNaPagina (#3211)', () => {
     expect(wrapper.get('[data-aviso-recusado]').find('button').exists()).toBe(
       false
     );
-    expect(wrapper.get('[data-so-admin-pagina]').text()).toContain(
-      'AGENTS.CONTRATADOS.ACESSO.SO_ADMIN'
+    expect(wrapper.get('[data-aviso-recusado]').text()).toContain(
+      'AGENTS.CONTRATADOS.PAGINA.AVISO_RECUSADO.GARANTIA_SEM_ACESSO'
     );
-    expect(wrapper.find('[data-alterar-corretora]').exists()).toBe(true);
   });
 
   it('says the access is still missing before the first check, and the button adds it', () => {
     const wrapper = montarBloco({ agente: agente(null) });
-    expect(wrapper.get('[data-corretora-e-acesso]').text()).toContain(
+    expect(wrapper.get('[data-acesso-do-contratado]').text()).toContain(
       'AGENTS.CONTRATADOS.PAGINA.NAO_CONFERIDO'
     );
     const botao = wrapper.get('[data-alterar-acesso-pagina]');

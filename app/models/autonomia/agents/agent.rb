@@ -262,12 +262,18 @@ module Autonomia
       # A agenda (#1196) liga junto com a escolha da página (`config['booking_page_id']`): escolher a página é ligar.
       # O mapa e o contato da página (#1479 F3) ligam do mesmo jeito, com a flag da conta (`CartaoDaPagina.com_cartoes`).
       # O contratado do catálogo (#3211): as do modelo, fixas (`Contratados.ferramentas`), nunca `native_tool_slugs`.
+      # #3505: por cima delas, a agenda e os cartões, como no agente comum (os blocos "Marca reuniões" e "Endereço e
+      # telefone" da página): ligar o bloco dá a ferramenta de verdade, sem tocar na instrução do modelo.
       def ferramentas_nativas
-        ::Autonomia::Agents::Contratados.ferramentas(self) ||
-          ::Autonomia::Insurance::QuoteAgent::Builder.ferramentas_mantidas(self) ||
+        ::Autonomia::Insurance::QuoteAgent::Builder.ferramentas_mantidas(self) ||
           ::Autonomia::Agents::Tools::Native::CartaoDaPagina.com_cartoes(
-            self, ::Autonomia::Agents::Tools::Native::Agenda.com_agenda(self, native_tool_slugs)
+            self, ::Autonomia::Agents::Tools::Native::Agenda.com_agenda(self, ferramentas_de_base)
           )
+      end
+
+      # As que valem antes da agenda e dos cartões: as do modelo no contratado; as escolhidas no agente comum.
+      def ferramentas_de_base
+        ::Autonomia::Agents::Contratados.ferramentas(self) || native_tool_slugs
       end
 
       # Aplica config gerada pelo Construtor (token-guarded — análogo a ai_guarded_update do
