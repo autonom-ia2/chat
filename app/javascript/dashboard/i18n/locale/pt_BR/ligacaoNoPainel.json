@@ -108,6 +108,7 @@
       "FALAR_ANTES": "Falar antes",
       "OCUPADOS": "Ocupados agora",
       "EM_LIGACAO": "Em outra ligação",
+      "INDISPONIVEL": "Indisponível agora",
       "NINGUEM_TITULO": "Ninguém está livre agora",
       "NINGUEM_TEXTO": "Continue com o cliente e toque em Passar para colega daqui a pouco.",
       "VOLTAR": "Voltar",
@@ -127,7 +128,10 @@
       "PASSADA_TITULO": "{nome} atendeu a ligação",
       "PASSADA_LINHA": "Passada por {quem} · {duracao}",
       "DESLIGOU_EM_ESPERA": "O cliente desligou enquanto esperava",
-      "DESLIGOU_EM_ESPERA_LINHA": "Com {nome} · esperou {tempo}"
+      "DESLIGOU_EM_ESPERA_LINHA": "Com {nome} · esperou {tempo}",
+      "NINGUEM_ATENDEU": "Ninguém pôde atender o cliente",
+      "NINGUEM_ATENDEU_LINHA": "Esperou {tempo} · escreva para o cliente",
+      "NINGUEM_ATENDEU_ESCREVA": "Escreva para o cliente"
     },
     "CAIXA": {
       "ABA": "Ligações",

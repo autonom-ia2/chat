@@ -110,7 +110,7 @@ class Waha::Ligacoes::Status
     return unless @evento['onHold'] == true
 
     desde = call.meta.to_h[Waha::Ligacoes::Espera::CHAVE] || @evento['heldAt']
-    desde ? [Time.zone.now.to_i - desde.to_i, 0].max : 0
+    desde ? [Time.zone.now.to_i - desde.to_i, 0].max : true
   end
 
   def avisar_fim(call)

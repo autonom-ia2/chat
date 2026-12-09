@@ -5,6 +5,9 @@
 
 export const RESULTADOS = ['missed', 'rejected', 'accepted'];
 
+const naEspera = valor => valor === true || Number.isFinite(valor);
+const segundosDeEspera = valor => (Number.isFinite(valor) ? valor : null);
+
 export const resumoDaLigacao = atributos => {
   const resumo = atributos?.wahaCallSummary;
   if (!resumo || !RESULTADOS.includes(resumo.outcome)) return null;
@@ -18,9 +21,12 @@ export const resumoDaLigacao = atributos => {
     duracao: Number.isFinite(resumo.duracao) ? resumo.duracao : null,
     caiu: resumo.caiu === true,
     noCelular: resumo.noCelular === true,
-    // Espera e passagem (#3512): quem passou a ligação; e quantos segundos o cliente esperou, se desligou na música.
+    // Espera e passagem (#3512): quem passou a ligação; se o cliente desligou na música, ou se ninguém pôde atender e
+    // o painel encerrou. O servidor grava os segundos de espera, ou true quando não sabe quanto foi.
     passadaPor: resumo.passadaPor || '',
-    esperou: Number.isFinite(resumo.emEspera) ? resumo.emEspera : null,
+    desligouNaEspera: naEspera(resumo.emEspera),
+    semNinguem: naEspera(resumo.semNinguem),
+    esperou: segundosDeEspera(resumo.emEspera ?? resumo.semNinguem),
   };
 };
 

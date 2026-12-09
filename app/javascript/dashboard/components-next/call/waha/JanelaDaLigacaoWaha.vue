@@ -524,7 +524,7 @@ const carregarColegas = async ligacao => {
         ...(data.livres || []).map(daLista),
         ...(data.ocupados || []).map(colega => ({
           ...colega,
-          situacao: 'em_ligacao',
+          situacao: colega.em_ligacao ? 'em_ligacao' : 'ocupado',
           sugerido: false,
         })),
       ],

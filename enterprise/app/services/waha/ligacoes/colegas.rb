@@ -3,7 +3,7 @@
 #   sem ligação em curso nem passagem tocando para ele.
 # - Sugerido: quem a Atribuição da caixa escolheria agora entre os livres (rodízio da caixa e, no Enterprise, a
 #   capacidade). Só lê a fila do rodízio: mostrar a lista não gasta a vez de ninguém.
-# - Ocupados: online, mas em ligação ou marcados como ocupados. Aparecem apagados, sem botão.
+# - Ocupados: online, mas em ligação (`em_ligacao`) ou marcados como ocupados. Aparecem apagados, sem botão.
 # Quem o funil esconde da conversa não aparece (Crm::Access::Recipients, #1148).
 class Waha::Ligacoes::Colegas
   def initialize(call:, agent:)
@@ -14,9 +14,10 @@ class Waha::Ligacoes::Colegas
   def lista
     livres = ordenar(membros.select { |user| livre?(user) })
     sugerido = sugerido_entre(livres)
+    primeiro, outros = livres.partition { |user| user.id == sugerido }
     {
-      livres: livres.map { |user| de(user, sugerido: user.id == sugerido) }.sort_by { |colega| colega[:sugerido] ? 0 : 1 },
-      ocupados: membros.select { |user| ocupado?(user) }.map { |user| de(user) }
+      livres: (primeiro + outros).map { |user| de(user, sugerido: user.id == sugerido) },
+      ocupados: membros.select { |user| ocupado?(user) }.map { |user| de(user).merge(em_ligacao: ids_em_ligacao.include?(user.id)) }
     }
   end
 

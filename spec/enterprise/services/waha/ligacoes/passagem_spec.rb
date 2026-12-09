@@ -198,9 +198,16 @@ describe Waha::Ligacoes::Passagem do
       expect(guardada).to include('rodada' => 'livres')
       expect(guardada['para']).to contain_exactly(bruno.id, ana.id)
 
+      allow(Waha::Ligacoes::LinhaDaConversa).to receive(:atualizar!)
       passagem(marina).venceu(guardada['id'], 'tocando')
       expect(motor).to have_received(:encerrar).with('C1')
       expect(call.reload).to have_attributes(status: 'completed', end_reason: 'hold_abandoned')
+      # Quem encerrou foi o painel: a linha diz que ninguém pôde atender, não que o cliente desligou na espera.
+      expect(Waha::Ligacoes::LinhaDaConversa).to have_received(:atualizar!) do |_inbox, id, estado, campos|
+        expect([id, estado]).to eq(%w[C1 ended])
+        expect(campos).to include('sem_ninguem' => be_present)
+        expect(campos).not_to have_key('em_espera')
+      end
     end
 
     it 'no resgate, quem recusa só sai da lista; o último a recusar passa para a próxima rodada' do

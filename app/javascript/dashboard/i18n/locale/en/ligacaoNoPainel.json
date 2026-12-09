@@ -108,6 +108,7 @@
       "FALAR_ANTES": "Talk first",
       "OCUPADOS": "Busy now",
       "EM_LIGACAO": "On another call",
+      "INDISPONIVEL": "Unavailable now",
       "NINGUEM_TITULO": "Nobody is free right now",
       "NINGUEM_TEXTO": "Keep going with the customer and tap Pass to a teammate in a little while.",
       "VOLTAR": "Back",
@@ -127,7 +128,10 @@
       "PASSADA_TITULO": "{nome} answered the call",
       "PASSADA_LINHA": "Passed by {quem} · {duracao}",
       "DESLIGOU_EM_ESPERA": "The customer hung up while on hold",
-      "DESLIGOU_EM_ESPERA_LINHA": "With {nome} · waited {tempo}"
+      "DESLIGOU_EM_ESPERA_LINHA": "With {nome} · waited {tempo}",
+      "NINGUEM_ATENDEU": "No one could take the call",
+      "NINGUEM_ATENDEU_LINHA": "Waited {tempo} · write to the customer",
+      "NINGUEM_ATENDEU_ESCREVA": "Write to the customer"
     },
     "CAIXA": {
       "ABA": "Calls",

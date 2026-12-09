@@ -10,7 +10,7 @@ import NextButton from 'dashboard/components-next/button/Button.vue';
 import Icon from 'dashboard/components-next/icon/Icon.vue';
 
 const props = defineProps({
-  // [{ id, nome, avatar, situacao: 'livre' | 'em_ligacao', sugerido }]
+  // [{ id, nome, avatar, situacao: 'livre' | 'em_ligacao' | 'ocupado', sugerido }]
   colegas: { type: Array, default: () => [] },
   // A lista foi aberta com o cliente já na música (não está ouvindo quem atende).
   daEspera: { type: Boolean, default: false },
@@ -145,7 +145,11 @@ onMounted(() => nextTick(() => titulo.value?.focus()));
               {{ colega.nome }}
             </span>
             <span class="text-sm text-n-call-widget-sub-text">
-              {{ tx('EM_LIGACAO') }}
+              {{
+                colega.situacao === 'em_ligacao'
+                  ? tx('EM_LIGACAO')
+                  : tx('INDISPONIVEL')
+              }}
             </span>
           </span>
         </li>

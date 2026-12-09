@@ -39,8 +39,9 @@ module Waha::Ligacoes::Fim
     end
     return unless encerrou
 
-    esperou = desde ? [Time.zone.now.to_i - desde.to_i, 0].max : 0
-    Waha::Ligacoes::LinhaDaConversa.atualizar!(call.inbox, call.provider_call_id, 'ended', 'em_espera' => esperou,
+    # Não foi o cliente que desligou: a linha diz que ninguém pôde atender (segundos de espera, ou true sem a marca).
+    esperou = desde ? [Time.zone.now.to_i - desde.to_i, 0].max : true
+    Waha::Ligacoes::LinhaDaConversa.atualizar!(call.inbox, call.provider_call_id, 'ended', 'sem_ninguem' => esperou,
                                                                                           'duracao' => call.duration_seconds)
   end
 

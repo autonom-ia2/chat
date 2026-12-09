@@ -57,21 +57,37 @@ const atendidaNoPainel = computed(
   () => resumo.value.resultado === 'accepted' && Boolean(resumo.value.agente)
 );
 const caiu = computed(() => atendidaNoPainel.value && resumo.value.caiu);
-// #3512: passada para um colega, ou o cliente desligou enquanto ouvia a música.
+// #3512: passada para um colega; o cliente desligou enquanto ouvia a música; ou ninguém pôde atender a passagem e o
+// painel encerrou (a conversa segue para escrever ao cliente).
 const passada = computed(
   () => atendidaNoPainel.value && Boolean(resumo.value.passadaPor)
 );
 const desligouEsperando = computed(
-  () => atendidaNoPainel.value && resumo.value.esperou !== null
+  () => atendidaNoPainel.value && resumo.value.desligouNaEspera
+);
+const ninguemAtendeu = computed(
+  () => atendidaNoPainel.value && resumo.value.semNinguem
+);
+const esperouPorExtenso = computed(() =>
+  duracaoPorExtenso(resumo.value.esperou, t)
 );
 
 const detalhe = computed(() => {
   const duracao = duracaoPorExtenso(resumo.value.duracao, t);
+  if (ninguemAtendeu.value) {
+    return esperouPorExtenso.value
+      ? t('LIGACAO_NO_PAINEL.CONVERSA.NINGUEM_ATENDEU_LINHA', {
+          tempo: esperouPorExtenso.value,
+        })
+      : t('LIGACAO_NO_PAINEL.CONVERSA.NINGUEM_ATENDEU_ESCREVA');
+  }
   if (desligouEsperando.value) {
-    return t('LIGACAO_NO_PAINEL.CONVERSA.DESLIGOU_EM_ESPERA_LINHA', {
-      nome: resumo.value.agente,
-      tempo: duracaoPorExtenso(resumo.value.esperou, t),
-    });
+    return esperouPorExtenso.value
+      ? t('LIGACAO_NO_PAINEL.CONVERSA.DESLIGOU_EM_ESPERA_LINHA', {
+          nome: resumo.value.agente,
+          tempo: esperouPorExtenso.value,
+        })
+      : resumo.value.agente;
   }
   if (passada.value) {
     return duracao
@@ -94,6 +110,8 @@ const detalhe = computed(() => {
 
 const titulo = computed(() => {
   const { resultado, video } = resumo.value;
+  if (ninguemAtendeu.value)
+    return t('LIGACAO_NO_PAINEL.CONVERSA.NINGUEM_ATENDEU');
   if (desligouEsperando.value)
     return t('LIGACAO_NO_PAINEL.CONVERSA.DESLIGOU_EM_ESPERA');
   if (caiu.value) return t('LIGACAO_NO_PAINEL.CONVERSA.CAIU');
@@ -119,7 +137,8 @@ const titulo = computed(() => {
 const icone = computed(() => {
   if (resumo.value.video) return 'i-ph-video-camera-fill';
   if (caiu.value) return 'i-ph-phone-disconnect-fill';
-  if (desligouEsperando.value) return 'i-ph-phone-x-fill';
+  if (desligouEsperando.value || ninguemAtendeu.value)
+    return 'i-ph-phone-x-fill';
   if (deSaida.value) return 'i-ph-phone-outgoing-fill';
   return perdida.value ? 'i-ph-phone-x-fill' : 'i-ph-phone-incoming-fill';
 });

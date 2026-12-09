@@ -32,11 +32,11 @@ module Api::V1::Accounts::Concerns::EsperaDaLigacao
   end
 
   def passagem
-    colega = Current.account.users.find(params.require(:user_id))
-    passagem_da_ligacao.iniciar(colega, params[:modo].to_s.presence || 'direto')
+    modo = params[:modo].to_s.presence || 'direto'
+    return render json: { error: 'modo' }, status: :unprocessable_entity unless Waha::Ligacoes::Passagem::MODOS.include?(modo)
+
+    passagem_da_ligacao.iniciar(Current.account.users.find(params.require(:user_id)), modo)
     head :ok
-  rescue ArgumentError
-    render json: { error: 'modo' }, status: :unprocessable_entity
   end
 
   def aceitar_passagem

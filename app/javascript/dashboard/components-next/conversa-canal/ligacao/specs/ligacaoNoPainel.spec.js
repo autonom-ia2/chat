@@ -32,10 +32,41 @@ describe('linha da ligação atendida pelo painel (#3502)', () => {
           emEspera: 125,
         },
       })
-    ).toMatchObject({ passadaPor: 'Marina Alves', esperou: 125 });
+    ).toMatchObject({
+      passadaPor: 'Marina Alves',
+      desligouNaEspera: true,
+      semNinguem: false,
+      esperou: 125,
+    });
     expect(
       resumoDaLigacao({ wahaCallSummary: { outcome: 'accepted' } })
-    ).toMatchObject({ passadaPor: '', esperou: null });
+    ).toMatchObject({
+      passadaPor: '',
+      desligouNaEspera: false,
+      semNinguem: false,
+      esperou: null,
+    });
+  });
+
+  it('ninguém pôde atender a passagem, com ou sem o tempo de espera (#3512)', () => {
+    expect(
+      resumoDaLigacao({
+        wahaCallSummary: {
+          outcome: 'accepted',
+          agente: 'Marina',
+          semNinguem: 95,
+        },
+      })
+    ).toMatchObject({ semNinguem: true, desligouNaEspera: false, esperou: 95 });
+    expect(
+      resumoDaLigacao({
+        wahaCallSummary: {
+          outcome: 'accepted',
+          agente: 'Marina',
+          emEspera: true,
+        },
+      })
+    ).toMatchObject({ desligouNaEspera: true, esperou: null });
   });
 
   it('sem o painel, fica como hoje', () => {

@@ -29,7 +29,7 @@ module Waha::RichNative::Inbound::Call
   # Gravadas pelo atendimento no painel (#3502, Waha::Ligacoes::LinhaDaConversa): quem atendeu, quanto durou, se caiu e
   # se foi atendida no celular. Ficam quando um evento do conector reescreve a linha. Espera e passagem (#3512): quem
   # passou a ligação e, quando o cliente desligou na música, quantos segundos ele esperou.
-  PAINEL_KEYS = %w[agente duracao caiu no_celular passada_por em_espera].freeze
+  PAINEL_KEYS = %w[agente duracao caiu no_celular passada_por em_espera sem_ninguem].freeze
 
   module_function
 
