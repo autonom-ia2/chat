@@ -3,7 +3,8 @@
 # novo (ela não depende desses dados). A instrução do turno seguinte já sai com os dados novos (`Contratados::Instrucao`).
 # #3505: e o horário da equipe, o jeito de atender e as perguntas ligadas; sem eles (nil), o guardado fica como está.
 # #3505: sem os três nomes (nil), a troca é só do resto, e os nomes ficam os guardados, relidos sob a trava: a tela das
-# perguntas não manda os nomes que leu, para não desfazer uma troca de nome feita em outra aba.
+# perguntas não manda os nomes que leu, para não desfazer uma troca de nome feita em outra aba. #3574: e os guardados
+# não são conferidos de novo, para um nome antigo fora da regra de hoje não travar a troca do resto.
 class Autonomia::Agents::Contratados::DadosDaCorretora
   Recusado = Autonomia::Agents::Contratados::Contratar::Recusado
   NOMES = Autonomia::Agents::Contratados::Contratar::CAMPOS.keys.freeze
@@ -20,8 +21,7 @@ class Autonomia::Agents::Contratados::DadosDaCorretora
 
     marca = Autonomia::Agents::Contratados.marca(@agent)
     valores = Autonomia::Agents::Contratados::Contratar.conferir!(account: @agent.account, modelo: marca['modelo'],
-                                                                  **@dados.merge(nomes_guardados(marca)))
-    valores = valores.except(*NOMES) if sem_nomes?
+                                                                  nomes: !sem_nomes?, **@dados)
     # Relida sob a trava: a versão da base, gravada à parte (`Base.semear!`), não pode voltar à que foi lida antes.
     @agent.with_lock do
       raise Recusado, 'indisponivel' if @agent.deleted? || !@agent.contratado?
@@ -37,10 +37,5 @@ class Autonomia::Agents::Contratados::DadosDaCorretora
 
   def sem_nomes?
     NOMES.all? { |campo| @dados[campo.to_sym].nil? }
-  end
-
-  # A conferência do `Contratar` olha os três nomes: sem eles, vão os guardados (só para conferir; não são gravados).
-  def nomes_guardados(marca)
-    sem_nomes? ? NOMES.to_h { |campo| [campo.to_sym, marca[campo]] } : {}
   end
 end

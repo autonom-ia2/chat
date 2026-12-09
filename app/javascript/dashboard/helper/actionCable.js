@@ -99,6 +99,7 @@ class ActionCableConnector extends BaseActionCableConnector {
       'voice_call.outbound_connected': this.onVoiceCallOutboundConnected,
       'voice_call.outbound_accepted': this.onVoiceCallOutboundAccepted,
       'voice_call.ended': this.onVoiceCallEnded,
+      'voice_call.passagem': this.onVoiceCallPassagem,
       'crm.card.created': data =>
         this.onCrmCardChanged('crm.card.created', data),
       'crm.card.updated': data =>
@@ -617,6 +618,13 @@ class ActionCableConnector extends BaseActionCableConnector {
     if (!store.calls.some(c => c.callSid === data.call_id)) return;
     store.setCallActive(data.call_id);
     armOutboundRecorder();
+  };
+
+  // Passar a ligação da caixa WAHA para um colega (#3512): só para quem participa da passagem.
+  // eslint-disable-next-line class-methods-use-this
+  onVoiceCallPassagem = data => {
+    if (data?.provider !== PROVEDOR_WAHA) return;
+    useLigacoesWahaStore().passagem(data);
   };
 
   // eslint-disable-next-line class-methods-use-this

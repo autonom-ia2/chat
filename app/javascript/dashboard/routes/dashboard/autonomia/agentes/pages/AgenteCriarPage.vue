@@ -19,7 +19,6 @@ import { useModeloDeRamo } from '../composables/useModeloDeRamo';
 import {
   ATUACAO,
   ETAPA,
-  IDEIAS_PARA_COMECAR,
   PAPEL_AJUDANTE_NA_QUERY,
   PAPEL_AREA_NA_QUERY,
   atuacaoDaQuery,
@@ -140,12 +139,6 @@ const CONVERSA_DO_MODELO = {
     cliente: t('AGENTS.JORNADA.MODELOS.RECEPTION.CLIENTE'),
     agente: t('AGENTS.JORNADA.MODELOS.RECEPTION.AGENTE'),
   }),
-};
-const IDEIA = {
-  ROUPAS: () => t('AGENTS.JORNADA.CRIAR.CONTE.IDEIAS.ROUPAS'),
-  DOCES: () => t('AGENTS.JORNADA.CRIAR.CONTE.IDEIAS.DOCES'),
-  ESTETICA: () => t('AGENTS.JORNADA.CRIAR.CONTE.IDEIAS.ESTETICA'),
-  OFICINA: () => t('AGENTS.JORNADA.CRIAR.CONTE.IDEIAS.OFICINA'),
 };
 
 const celular = useMediaQuery('(max-width: 767px)');
@@ -554,13 +547,13 @@ const exemploInterno = computed(() => {
     : t('AGENTS.JORNADA.CRIAR.EXEMPLO.COPILOTO', { nome: nome.value });
 });
 // #2881: no agente de ramo, as ideias e o exemplo do campo são os da pergunta da vez (useModeloDeRamo).
-const ideias = computed(() => {
-  if (idInicial) return [];
-  if (ramo.ativo.value) return ramo.ideias.value;
-  return interno.value || modelo.value === MODELO_DO_MEU_JEITO
-    ? []
-    : IDEIAS_PARA_COMECAR.map(chave => IDEIA[chave]());
-});
+const ideias = computed(() =>
+  !idInicial && ramo.ativo.value ? ramo.ideias.value : []
+);
+// #3547: fora do ramo, as respostas prontas que o Construtor escreveu com a pergunta da vez (nunca botões fixos).
+const opcoes = computed(() =>
+  ramo.ativo.value ? [] : estadoDaConversa.value?.opcoes_de_resposta || []
+);
 const exemploDoCampo = computed(() => {
   if (idInicial) return '';
   if (ramo.ativo.value) return ramo.exemploDoCampo.value;
@@ -1127,6 +1120,7 @@ onMounted(() => {
           :fechada="conversa.fechada.value"
           :respostas="conversa.respostas.value"
           :ideias="ideias"
+          :opcoes="opcoes"
           :exemplo-do-campo="exemploDoCampo"
           :ideias-em-toda-pergunta="ramo.ativo.value"
           :celular="celular"

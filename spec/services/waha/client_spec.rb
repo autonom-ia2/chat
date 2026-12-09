@@ -180,6 +180,16 @@ RSpec.describe Waha::Client do
     }
   end
 
+  it 'keeps the reason the engine gives in the body of a refusal (#3512)' do
+    stub_request(:post, 'https://waha.example/api/s1/c2y/calls/C1/handover')
+      .to_return(status: 409, headers: { 'Content-Type' => 'application/json' },
+                 body: { error: 'no_side', message: 'Nobody joined the call on hold yet: nothing changed.' }.to_json)
+
+    expect { client.c2y_call_handover(session: 's1', call_id: 'C1') }.to raise_error(described_class::Error) { |error|
+      expect([error.status, error.motivo]).to eq([409, 'no_side'])
+    }
+  end
+
   it 'never puts the proxy credential in the error when the engine echoes it (#1516)' do
     config = { ignore: {}, proxy: { server: '10.0.0.9:6000', username: 'user-9', password: 'senha-9' } }
     stub_request(:post, 'https://waha.example/api/sessions')

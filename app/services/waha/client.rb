@@ -5,12 +5,14 @@ module Waha
   # Waha::Client::Error em qualquer falha, com status + corpo para diagnóstico.
   class Client
     # status: o código HTTP quando a WAHA respondeu; nil quando não houve resposta (conexão, timeout).
+    # motivo: o `error` do corpo da resposta, quando o motor diz por que recusou (ex.: o 409 da espera, #3512).
     class Error < StandardError
-      attr_reader :status
+      attr_reader :status, :motivo
 
-      def initialize(message = nil, status: nil)
+      def initialize(message = nil, status: nil, motivo: nil)
         super(message)
         @status = status
+        @motivo = motivo
       end
     end
 
@@ -173,6 +175,8 @@ module Waha
     include Waha::Client::Grupos
     # ---- LIGAÇÕES DE VOZ PELO PAINEL (#3502): Waha::Client::Ligacoes ----
     include Waha::Client::Ligacoes
+    # ---- ESPERA E PASSAGEM DA LIGAÇÃO (#3512): Waha::Client::Espera ----
+    include Waha::Client::Espera
 
     # ---- APPS (conector de mensagens): Waha::Client::Apps ----
     include Waha::Client::Apps
@@ -239,7 +243,8 @@ module Waha
       )
       unless response.success?
         error_class = response.code == 404 ? NotFound : Error
-        raise error_class.new("WAHA #{method.upcase} #{path} -> #{error_detail(response, body)}", status: response.code)
+        mensagem = "WAHA #{method.upcase} #{path} -> #{error_detail(response, body)}"
+        raise error_class.new(mensagem, status: response.code, motivo: motivo_do_corpo(response))
       end
 
       response.parsed_response
@@ -254,6 +259,11 @@ module Waha
 
     def error_detail(response, body)
       scrub(scrub("#{response.code}: #{response.body.to_s[0, 300]}", body), parsed_or_nil(response))
+    end
+
+    def motivo_do_corpo(response)
+      corpo = parsed_or_nil(response)
+      corpo['error'].to_s.presence if corpo.is_a?(Hash)
     end
 
     def parsed_or_nil(response)

@@ -107,6 +107,91 @@ describe('EtapaConte', () => {
     expect(wrapper.find('[data-ideias]').exists()).toBe(true);
   });
 
+  // #3547 — as respostas prontas vêm do Construtor, para a pergunta da vez; tocar numa envia na hora.
+  it('a ready answer from the Builder sends at once, keeps the typed draft and focuses the field', async () => {
+    const wrapper = montar({
+      opcoes: ['Loja de roupas', 'Clínica'],
+      rascunho: 'meio escrito',
+    });
+    const opcoes = wrapper.get('[data-opcoes]');
+    expect(opcoes.attributes('role')).toBe('group');
+    expect(opcoes.attributes('aria-label')).toBe(
+      'AGENTS.JORNADA.COMUM.RESPOSTAS_PRONTAS'
+    );
+    expect(wrapper.find('[data-ideias]').exists()).toBe(false);
+
+    await opcoes.findAll('button')[1].trigger('click');
+    await wrapper.vm.$nextTick();
+    expect(wrapper.emitted('enviar')[0][0]).toEqual({
+      texto: 'Clínica',
+      anexos: [],
+    });
+    expect(wrapper.get('textarea').element.value).toBe('meio escrito');
+    expect(document.activeElement).toBe(wrapper.get('textarea').element);
+  });
+
+  // #3547 — no celular, tocar numa resposta pronta não abre o teclado: quem tocou não queria digitar.
+  it('on the phone, a ready answer sends without focusing the field', async () => {
+    const wrapper = montar({
+      opcoes: ['Loja de roupas', 'Clínica'],
+      celular: true,
+    });
+    await wrapper.get('[data-opcoes]').findAll('button')[0].trigger('click');
+    await wrapper.vm.$nextTick();
+
+    expect(wrapper.emitted('enviar')[0][0]).toEqual({
+      texto: 'Loja de roupas',
+      anexos: [],
+    });
+    expect(document.activeElement).not.toBe(wrapper.get('textarea').element);
+  });
+
+  it('shows the ready answers only with the question open: not while thinking, after a failure or once closed', async () => {
+    const wrapper = montar({ opcoes: ['Sim', 'Não'], respostas: 3 });
+    expect(wrapper.findAll('[data-opcoes] button')).toHaveLength(2);
+
+    await wrapper.setProps({ pensando: true });
+    expect(wrapper.find('[data-opcoes]').exists()).toBe(false);
+    await wrapper.setProps({ pensando: false, falhou: true });
+    expect(wrapper.find('[data-opcoes]').exists()).toBe(false);
+    await wrapper.setProps({ falhou: false, fechada: true });
+    expect(wrapper.find('[data-opcoes]').exists()).toBe(false);
+
+    // Arquivo mandado sem texto não responde a pergunta: as opções continuam.
+    await wrapper.setProps({
+      fechada: false,
+      falas: [
+        ...falas,
+        {
+          de: 'material',
+          material: { id: 1, nome: 'a.pdf', estado: 'lendo' },
+          chave: 'm1',
+        },
+      ],
+    });
+    expect(wrapper.find('[data-opcoes]').exists()).toBe(true);
+
+    // A última fala é da pessoa (a resposta saiu, a pergunta nova ainda não veio): nada para responder.
+    await wrapper.setProps({
+      falas: [...falas, { de: 'voce', texto: 'Sim', chave: 'u1' }],
+    });
+    expect(wrapper.find('[data-opcoes]').exists()).toBe(false);
+  });
+
+  it('without ready answers from the Builder, only the field shows', () => {
+    const wrapper = montar();
+    expect(wrapper.find('[data-opcoes]').exists()).toBe(false);
+    expect(wrapper.find('[data-ideias]').exists()).toBe(false);
+    expect(wrapper.find('textarea').exists()).toBe(true);
+  });
+
+  it('stacks the ready answers one per line on the phone', async () => {
+    const wrapper = montar({ opcoes: ['Sim', 'Não'] });
+    expect(wrapper.get('[data-opcoes]').classes()).not.toContain('flex-col');
+    await wrapper.setProps({ celular: true });
+    expect(wrapper.get('[data-opcoes]').classes()).toContain('flex-col');
+  });
+
   it('sends what was typed, with optional attachments, and clears the field', async () => {
     const wrapper = montar();
     await wrapper.get('textarea').setValue('Loja de roupas');
@@ -128,7 +213,7 @@ describe('EtapaConte', () => {
     expect(wrapper.emitted('update:rascunho').at(-1)).toEqual(['Outro texto']);
   });
 
-  it('keeps the clip optional and offers it again after the first answer', async () => {
+  it('keeps the clip optional and invites to it once, right after the first answer', async () => {
     const wrapper = montar();
     expect(wrapper.find('[data-anexar]').exists()).toBe(true);
     expect(wrapper.find('[data-linha-anexo]').exists()).toBe(false);
@@ -138,6 +223,22 @@ describe('EtapaConte', () => {
       'AGENTS.JORNADA.CRIAR.CONTE.ANEXO_FRASE'
     );
     await wrapper.setProps({ fechada: true });
+    expect(wrapper.find('[data-linha-anexo]').exists()).toBe(false);
+
+    // #3547 — uma vez só: some na segunda resposta e quando algo já foi mandado.
+    await wrapper.setProps({ fechada: false, respostas: 2 });
+    expect(wrapper.find('[data-linha-anexo]').exists()).toBe(false);
+    await wrapper.setProps({
+      respostas: 1,
+      falas: [
+        ...falas,
+        {
+          de: 'material',
+          material: { id: 1, nome: 'a.pdf', estado: 'lendo' },
+          chave: 'm1',
+        },
+      ],
+    });
     expect(wrapper.find('[data-linha-anexo]').exists()).toBe(false);
   });
 

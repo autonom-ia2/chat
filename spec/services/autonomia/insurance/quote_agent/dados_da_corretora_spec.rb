@@ -155,12 +155,44 @@ RSpec.describe Autonomia::Insurance::QuoteAgent::DadosDaCorretora do
       expect(lia.errors[:name]).to be_present
     end
 
-    # Um nome maior que o da criação passaria e travaria toda troca seguinte das escolhas, que confere o nome junto.
+    # Um nome maior que o da criação passaria e voltaria recusado na próxima troca do nome.
     it 'recusa nome maior que o da criação' do
       lia = criar_lia
 
       expect(lia.update(name: 'B' * (Autonomia::Insurance::QuoteAgent::Builder::MAX_NOME + 1))).to be(false)
       expect(lia.reload.config.dig('agente_de_cotacao', 'nome_agente')).not_to start_with('BBB')
+    end
+  end
+
+  # #3574: a Lia renomeada antes da regra, com o nome acima do teto, recebia 422 em `nome_agente` na gaveta da
+  # corretora, do jeito e do horário, que não mostram o nome. O guardado não é conferido de novo; o que vem, sim.
+  describe 'a Lia com o nome de antes da regra' do
+    let(:longo) { 'B' * (Autonomia::Insurance::QuoteAgent::Builder::MAX_NOME + 10) }
+    let(:lia) do
+      criar_lia.tap { |agente| agente.update_columns(name: longo) } # rubocop:disable Rails/SkipsModelValidations
+    end
+
+    it 'salva o jeito, o horário e a corretora sem tocar no nome' do
+      described_class.new(agent: lia, comportamento: 'objetivo', horario_equipe: dias_uteis, nome_corretora: 'Vale Seguros').call
+
+      expect(lia.reload.name).to eq(longo)
+      expect(lia.config[chave]).to include('comportamento' => 'objetivo', 'nome_corretora' => 'Vale Seguros')
+      expect(lia.config.dig(chave, 'horario_equipe').size).to eq(7)
+    end
+
+    it 'confere o nome quando ele vem' do
+      expect { described_class.new(agent: lia, nome_agente: longo).call }
+        .to raise_error(builder::NomeInvalido) { |erro| expect(erro.campo).to eq('nome_agente') }
+    end
+
+    # O marcador guardado continua recusado: nas escolhas, ele quebraria o turno seguinte (`Escolhas.conferir!`).
+    it 'recusa o nome guardado com marcador, sem gravar' do
+      lia.update_columns(name: 'Bia $nomeCorretora') # rubocop:disable Rails/SkipsModelValidations
+      antes = lia.reload.config[chave]
+
+      expect { described_class.new(agent: lia, comportamento: 'objetivo').call }
+        .to raise_error(builder::NomeInvalido) { |erro| expect([erro.campo, erro.codigo]).to eq(%w[nome_agente marcador]) }
+      expect(lia.reload.config[chave]).to eq(antes)
     end
   end
 

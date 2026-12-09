@@ -7,6 +7,7 @@
 #   bin/demo sync <slug>                     leva o que mudou na worktree para o snapshot da demo
 #   bin/demo flag <slug> <flag> [conta]      liga uma feature flag no banco da demo (conta 1 por padrão)
 #   bin/demo seed <slug> <arquivo.rb>        roda um seed próprio (rails runner) no banco da demo
+#   bin/demo variaveis <slug> <arquivo>      variáveis do motor WAHA (arquivo 0600 fora do git); liga Sidekiq e ponte
 #   bin/demo tunnel <slug>                   comando de túnel (se a demo está no outro Mac) e URL para abrir
 #   bin/demo prints <slug> <jornadas.json>   prints por jornada (1440 e 390) em docs/<pasta>/
 #   bin/demo psql <slug> "SQL"               roda um SQL no banco da demo, como a role da demo (sem superuser)
@@ -54,7 +55,7 @@ FAIXAS=200
 BASE_RAILS=4400
 BASE_REDIS=57400
 
-uso() { /usr/bin/sed -n '2,18p' "${BASH_SOURCE[0]}" | /usr/bin/cut -c3-; exit 2; }
+uso() { /usr/bin/sed -n '2,19p' "${BASH_SOURCE[0]}" | /usr/bin/cut -c3-; exit 2; }
 falha() { echo "bin/demo: $*" >&2; exit 1; }
 # em_uso (mesmo arquivo que o no_m2.sh usa na máquina da demo)
 # shellcheck source=script/demo/comum.sh
@@ -227,13 +228,18 @@ mostrar_vivas() { printf %s "$1" | /usr/bin/awk '{ printf "  %s no %s (ligado: %
 # Só linha que começa com "/" conta: aviso que o shell da outra máquina imprima não vira ferramenta faltando.
 # Máquina com falta não recebe demo: o up pararia no meio, com banco e snapshot já criados.
 listar_faltas() {
-  local m saida
+  local m saida raiz versao
+  # O Ruby conferido é o do .ruby-version da worktree de onde o comando roda: o código da demo que o up vai criar (dá
+  # para rodar o kit de uma worktree sobre o código de outra). A demo, depois, usa o do próprio snapshot (no_m2.sh).
+  raiz=$(/usr/bin/git rev-parse --show-toplevel) || falha "rode de dentro da worktree da demo"
+  versao=$(< "$raiz/.ruby-version") || falha "não li $raiz/.ruby-version"
+  ruby_valido "$versao"
   FALTAS=''
   COM_FALTA=' '
   [ -r "$KIT/ferramentas.sh" ] || falha "não achei $KIT/ferramentas.sh"
   for m in "${MAQUINAS[@]}"; do
     ! muda "$m" || continue
-    if ! saida=$({ /bin/cat "$KIT/ferramentas.sh" && echo ferramentas_que_faltam; } | sondar_em "$m" /bin/bash |
+    if ! saida=$({ printf 'RUBY_DA_DEMO=%q\n' "$versao" && /bin/cat "$KIT/ferramentas.sh" && echo ferramentas_que_faltam; } | sondar_em "$m" /bin/bash |
       /usr/bin/awk -v m="$m" 'substr($0, 1, 1) == "/" { print m, $0 }'); then
       dispensar_muda "$m" "as ferramentas do kit nele" || falha "não consegui conferir as ferramentas do kit no $m"
       continue
@@ -387,7 +393,9 @@ EXCLUIR_RSYNC=(--exclude=/src/node_modules --exclude=/src/tests/playwright/node_
 
 # Snapshot neste Mac (--local-only: sem fila de réplica do MacCluster). Se a demo roda aqui, ela usa esse snapshot
 # no lugar, sem cópia. Se roda no outro Mac, a cópia vai para lá pelo mesmo caminho: nasce de um clone APFS (cp -c,
-# custo ~0) do snapshot chat2you mais recente que já está lá, e o rsync --checksum --delete leva só a diferença.
+# custo ~0) do snapshot chat2you mais recente que já está lá, e o rsync --checksum --delete leva só a diferença. Sem
+# snapshot lá para servir de base, a pasta nasce vazia, o rsync leva o código inteiro e o pnpm install do preparar
+# instala as dependências lá (#3557).
 # Funciona com o outro Mac em "modo remoto", em que o MacCluster não replica snapshot (transferência grande).
 # Snapshot criado pelo up e ainda não registrado (demo.env): qualquer saída com erro até o registro o descarta nos
 # dois Macs (trap EXIT do cmd_up). Vazio = nada a descartar.
@@ -575,6 +583,8 @@ cmd_sync() {
   # pnpm install e db:migrate acima são tarefas que terminam e deixam a demo pronta para o próximo up; servidor, não.
   if { $vite || $migrar || $reiniciar; } && ! painel_ligado; then
     echo "a demo está desligada no $HOST: arquivos levados, nenhum servidor religado. Para ligar: bin/demo up $slug"
+    # Um Sidekiq ou uma ponte de voz de pé rodaria o código velho: sai e volta no próximo up.
+    if $reiniciar || $migrar; then no_m2 parar-processos "$slug"; fi
     return 0
   fi
   if $vite; then
@@ -606,6 +616,33 @@ cmd_seed() {
   extrair=$(extrair_em "$RAIZ_DEMOS/$slug/seeds") || falha "não montei o comando do tar"
   /usr/bin/tar -C "$pasta" -cf - -- "$nome" | remoto "$extrair" || falha "não levei o seed ao $HOST"
   no_m2 semear "$slug" "$nome"
+}
+
+# Leva à demo o arquivo de variáveis do motor WAHA (prova ponta a ponta das ligações, #3557). O arquivo fica fora do
+# git, só com permissão do dono (600 ou 400): segredo do áudio e chave do WAHA. Vai pela entrada do comando, nunca
+# pelo argv; a máquina da demo confere nomes e formato, grava 0600 e reinicia o painel com o Sidekiq. Nenhum valor
+# aparece na tela.
+cmd_variaveis() {
+  local arquivo=${1:?uso: bin/demo variaveis <slug> <arquivo>} modo dono eu pasta
+  [ -f "$arquivo" ] || falha "arquivo não existe: $arquivo"
+  # Link simbólico: as conferências abaixo olhariam o link, não o arquivo para onde ele aponta.
+  [ ! -L "$arquivo" ] || falha "$arquivo é um link simbólico; passe o caminho do arquivo de verdade"
+  modo=$(/usr/bin/stat -f '%Lp' "$arquivo") || falha "stat falhou em $arquivo"
+  dono=$(/usr/bin/stat -f '%u' "$arquivo") || falha "stat falhou em $arquivo"
+  eu=$(/usr/bin/id -u) || falha "id falhou; não sei quem sou"
+  [ "$dono" = "$eu" ] || falha "$arquivo não é seu (dono $dono)"
+  case "$modo" in 600 | 400) ;; *) falha "$arquivo com permissão $modo; deixe só para você: chmod 600 '$arquivo'" ;; esac
+  # Segredo não mora em pasta de repositório: um `git add .` levaria junto. Sobe pelas pastas procurando um .git
+  # (pasta no repositório principal, arquivo numa worktree).
+  pasta=$(cd "$(/usr/bin/dirname "$arquivo")" && pwd -P) || falha "não achei a pasta de $arquivo"
+  while :; do
+    [ ! -e "$pasta/.git" ] || falha "$arquivo está dentro de um repositório git ($pasta); guarde fora (ex.: ~/.config/chat2you-demo/)"
+    [ -n "$pasta" ] && [ "$pasta" != / ] || break
+    pasta=${pasta%/*}
+  done
+  exigir_demo
+  enviar_kit
+  no_m2 variaveis "$slug" < "$arquivo"
 }
 
 cmd_tunnel() {
@@ -799,6 +836,7 @@ case "$cmd" in
   sync) cmd_sync ;;
   flag) cmd_flag "$@" ;;
   seed) cmd_seed "$@" ;;
+  variaveis) cmd_variaveis "$@" ;;
   tunnel) exigir_demo; cmd_tunnel ;;
   prints) cmd_prints "$@" ;;
   psql) exigir_demo; enviar_kit; no_m2 psql "$slug" "${1:-}" ;;

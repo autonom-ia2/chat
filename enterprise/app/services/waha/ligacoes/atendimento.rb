@@ -191,6 +191,8 @@ class Waha::Ligacoes::Atendimento
       nil
     end
   end
+  # Também quem recebe a passagem de um colega (#3512, Waha::Ligacoes::Passagem#aceitar).
+  public :encerrar_a_outra_do_atendente
 
   def assumir_conversa
     conversa = @call.conversation

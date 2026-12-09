@@ -70,27 +70,36 @@ module Autonomia::Insurance::QuoteAgent::Escolhas
   # mensagem, só o campo e o motivo, nunca o valor. `horario_equipe` (#3518): os 7 dias no formato do `working_hours`
   # (`HorarioDaEquipe.conferir`); com eles, o `horario` em texto passa a ser o deles, por extenso. Sem eles, o texto
   # que veio, ou o padrão.
+  # #3574 `ja_aceitos`: os textos que a troca não mandou e que vêm do guardado. O tamanho deles não é conferido de novo:
+  # uma Lia renomeada antes da regra, com 130 caracteres, travava todas as gavetas (a do horário recusava o nome, que
+  # ela nem mostra). Vazio e marcador continuam recusados: o guardado que falta não vira escolha, e um marcador gravado
+  # antes da regra quebraria o turno seguinte (`conferir!` no Builder), em vez de voltar recusado aqui.
   def self.conferir_dados!(account:, nome_agente:, nome_corretora:, sobre_corretora: nil, horario: nil, # rubocop:disable Metrics/ParameterLists
-                           horario_equipe: nil, comportamento: nil)
+                           horario_equipe: nil, comportamento: nil, ja_aceitos: [])
     comportamento = (comportamento.presence || B::COMPORTAMENTO_PADRAO).to_s
     raise B::ComportamentoInvalido.new('comportamento', campo: 'comportamento') unless B::COMPORTAMENTOS.include?(comportamento)
 
     escolhas = { 'nome_agente' => nome_agente.to_s.strip, 'nome_corretora' => nome_corretora.to_s.strip,
                  'sobre_corretora' => sobre_corretora.to_s.strip }
-    conferir_textos!(escolhas)
+    conferir_textos!(escolhas, ja_aceitos)
     escolhas.merge(conferir_horario!(account, horario, horario_equipe)).merge('comportamento' => comportamento)
   end
 
-  def self.conferir_textos!(escolhas)
+  def self.conferir_textos!(escolhas, ja_aceitos)
     { 'nome_agente' => 'nome do agente', 'nome_corretora' => 'nome da corretora' }.each do |campo, nome|
-      valor = escolhas[campo]
-      raise B::NomeInvalido.new("#{nome} vazio", campo: campo) if valor.blank?
-      raise B::NomeInvalido.new("#{nome} acima de #{B::MAX_NOME} caracteres", campo: campo) if valor.length > B::MAX_NOME
-      raise B::NomeInvalido.new("#{nome} contém um marcador reservado", campo: campo, codigo: 'marcador') if marcador_dentro?(valor)
+      conferir_nome!(campo, nome, escolhas[campo], tamanho: ja_aceitos.exclude?(campo))
     end
     sobre = escolhas['sobre_corretora']
-    raise B::SobreInvalido.new("apresentação acima de #{MAX_SOBRE} caracteres", campo: 'sobre_corretora') if sobre.length > MAX_SOBRE
+    if ja_aceitos.exclude?('sobre_corretora') && sobre.length > MAX_SOBRE
+      raise B::SobreInvalido.new("apresentação acima de #{MAX_SOBRE} caracteres", campo: 'sobre_corretora')
+    end
     raise B::SobreInvalido.new('apresentação contém um marcador reservado', campo: 'sobre_corretora', codigo: 'marcador') if marcador_dentro?(sobre)
+  end
+
+  def self.conferir_nome!(campo, nome, valor, tamanho:)
+    raise B::NomeInvalido.new("#{nome} vazio", campo: campo) if valor.blank?
+    raise B::NomeInvalido.new("#{nome} acima de #{B::MAX_NOME} caracteres", campo: campo) if tamanho && valor.length > B::MAX_NOME
+    raise B::NomeInvalido.new("#{nome} contém um marcador reservado", campo: campo, codigo: 'marcador') if marcador_dentro?(valor)
   end
 
   def self.conferir_horario!(account, horario, horario_equipe)
@@ -106,7 +115,7 @@ module Autonomia::Insurance::QuoteAgent::Escolhas
 
     { 'horario' => texto }
   end
-  private_class_method :conferir_textos!, :conferir_horario!
+  private_class_method :conferir_textos!, :conferir_nome!, :conferir_horario!
 
   # #3518 — o que muda entre o guardado e o texto: a apresentação da corretora vazia na Lia que não tem uma, e o
   # horário da equipe escrito por extenso quando a corretora escolheu os dias (`HorarioDaEquipe`); sem os dias, o

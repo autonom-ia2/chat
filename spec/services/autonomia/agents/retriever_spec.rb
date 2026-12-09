@@ -49,6 +49,50 @@ RSpec.describe Autonomia::Agents::Retriever do
     end
   end
 
+  # #3590 — a mensagem como veio e a reescrita: cada uma faz a sua busca (a fusão: fusao_das_buscas_spec.rb).
+  describe 'more than one question' do
+    let(:embedded_texts) { [] }
+
+    before do
+      service = instance_double(Autonomia::Agents::EmbeddingService)
+      allow(service).to receive(:embed) do |text|
+        embedded_texts << text
+        []
+      end
+      allow(Autonomia::Agents::EmbeddingService).to receive(:new).and_return(service)
+    end
+
+    it 'searches with each one, in both paths' do
+      perguntas = ['e se meu remedio acabar la?', 'o seguro paga a receita nova se o remedio acabar na viagem?']
+
+      expect(described_class.new(agent: agent).retrieve(perguntas)).to eq([])
+      expect(described_class.new(agent: agent).retrieve!(perguntas)).to eq([])
+      expect(embedded_texts).to eq(perguntas + perguntas)
+    end
+
+    it 'goes on with the search that worked when the other one fails, and fails only when both do', :aggregate_failures do
+      falha = Autonomia::Agents::EmbeddingService::EmbeddingError.new('network_timeout')
+      perguntas = %w[primeira segunda]
+      service = instance_double(Autonomia::Agents::EmbeddingService)
+      allow(Autonomia::Agents::EmbeddingService).to receive(:new).and_return(service)
+      allow(service).to receive(:embed) { |text| text == 'segunda' ? raise(falha) : [] }
+      allow(Autonomia::Agents::FusaoDasBuscas).to receive(:fundir).and_call_original
+
+      expect(described_class.new(agent: agent).retrieve(perguntas)).to eq([])
+      expect(Autonomia::Agents::FusaoDasBuscas).to have_received(:fundir).with([[]])
+      expect { described_class.new(agent: agent).retrieve!(perguntas) }.to raise_error(Autonomia::Agents::EmbeddingService::EmbeddingError)
+
+      allow(service).to receive(:embed).and_raise(falha)
+      expect(described_class.new(agent: agent).retrieve(perguntas)).to eq([])
+    end
+
+    it 'searches once when the list has one question' do
+      described_class.new(agent: agent).retrieve(['e se meu remedio acabar la?'])
+
+      expect(embedded_texts).to eq(['e se meu remedio acabar la?'])
+    end
+  end
+
   describe 'embedding failure' do
     before do
       service = instance_double(Autonomia::Agents::EmbeddingService)

@@ -15,6 +15,12 @@ class Autonomia::Agents::VetorDaPergunta
     Process.clock_gettime(Process::CLOCK_MONOTONIC)
   end
 
+  # Cabe mais uma tentativa inteira no orçamento contado desde `inicio`? #3590: as buscas do mesmo turno (a mensagem e a
+  # reescrita) dividem um orçamento só.
+  def self.cabe_no_orcamento?(inicio)
+    agora - inicio + Autonomia::Agents::Config::PRAZO_DO_EMBEDDING_S <= Autonomia::Agents::Config::ORCAMENTO_DO_EMBEDDING_S
+  end
+
   def self.chave(account_id, motivo, segue, dia = Date.current)
     "autonomia:retriever:sem_vetor:#{dia.iso8601}:#{account_id}:#{motivo}:#{segue}"
   end
@@ -27,8 +33,9 @@ class Autonomia::Agents::VetorDaPergunta
   end
 
   # -> Array<Float> ([] para pergunta vazia), ou nil quando a busca segue só pela palavra.
-  def calcular(query, so_palavra_sem_vetor:)
-    inicio = self.class.agora
+  # `inicio`: de quando conta o orçamento (#3590: o da 1ª busca do turno). nil: agora.
+  def calcular(query, so_palavra_sem_vetor:, inicio: nil)
+    inicio ||= self.class.agora
     tentativas = 0
     begin
       tentativas += 1
@@ -43,8 +50,7 @@ class Autonomia::Agents::VetorDaPergunta
   private
 
   def cabe_outra_tentativa?(tentativas, inicio)
-    tentativas < MAX_TENTATIVAS &&
-      self.class.agora - inicio + Autonomia::Agents::Config::PRAZO_DO_EMBEDDING_S <= Autonomia::Agents::Config::ORCAMENTO_DO_EMBEDDING_S
+    tentativas < MAX_TENTATIVAS && self.class.cabe_no_orcamento?(inicio)
   end
 
   def sem_vetor(erro, tentativas, inicio, so_palavra_sem_vetor)

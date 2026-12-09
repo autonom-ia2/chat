@@ -14,6 +14,8 @@ class Api::V1::Accounts::Autonomia::Insurance::QuoteAgentController <
   CAMPOS_DO_DIA = ::Autonomia::DadosDoContratado::CAMPOS_DO_DIA
 
   rescue_from ::Autonomia::Insurance::QuoteAgent::Builder::EscolhaInvalidaError, with: :render_recusa
+  # #3574: sem o corpo `quote_agent`, a recusa diz o que falta (`code` e `campo`), como as outras desta porta.
+  around_action :recusar_sem_corpo, only: %i[create update]
 
   # GET — existe? A tela decide entre oferecer "criar" e oferecer "abrir".
   def show
@@ -105,6 +107,16 @@ class Api::V1::Accounts::Autonomia::Insurance::QuoteAgentController <
   # por quê, nunca o valor digitado (o `detail` serve ao log).
   def render_recusa(error)
     render json: { error: error.class.name.demodulize.underscore, code: error.codigo, campo: error.campo, detail: error.message },
+           status: :unprocessable_entity
+  end
+
+  # O `require(:quote_agent)` fica: é por ele que o Guia sabe que os campos vão dentro de `quote_agent` (#900). Um
+  # `rescue_from` não serve: o `handle_with_exception` (around_action do ApplicationController, por fora deste) pega o
+  # ParameterMissing antes e responde só a mensagem crua, sem `code` nem `campo`.
+  def recusar_sem_corpo
+    yield
+  rescue ActionController::ParameterMissing
+    render json: { error: 'corpo_ausente', code: 'quote_agent', campo: 'quote_agent', detail: 'falta o corpo quote_agent' },
            status: :unprocessable_entity
   end
 end
