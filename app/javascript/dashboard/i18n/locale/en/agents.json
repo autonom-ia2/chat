@@ -1993,7 +1993,7 @@
           "TITULO": "Calls",
           "ALTERAR_ARIA": "Change calls",
           "DESLIGADO": "{nome} does not answer calls yet.",
-          "DESLIGADO_TEXTO": "{nome} can answer WhatsApp voice calls, with the same instruction used for messages.",
+          "DESLIGADO_TEXTO": "When a customer calls and nobody answers, {nome} answers, talks and leaves the summary in the conversation. No call goes unanswered.",
           "ATIVAR": "Turn on calls",
           "LIGADO": "{nome} answers the calls of {canal}.",
           "NAO_ATENDE": "{nome} does not answer calls. They ring only for the team.",
@@ -2012,9 +2012,9 @@
           "VOZ_MASCULINA": "Male voice.",
           "SEM_CHAVE": {
             "TITULO_ADMIN": "The account's OpenAI key is missing",
-            "TITULO_EQUIPE": "A setting only the account admin can do is missing",
+            "TITULO_EQUIPE": "The OpenAI key is missing, and only the account admin can add it",
             "TEXTO_ADMIN": "Without it, {nome} cannot talk on the phone. Until you add it, calls ring only for the team.",
-            "TEXTO_EQUIPE": "Without it, {nome} cannot talk on the phone. Ask the account admin. Until then, calls ring only for the team, and {nome} keeps answering messages.",
+            "TEXTO_EQUIPE": "Ask the account admin to add the OpenAI key. Until then, calls ring only for the team, and {nome} keeps answering messages.",
             "COLOCAR": "Add the key"
           },
           "CANAL": {
@@ -2030,7 +2030,7 @@
           },
           "GAVETA": {
             "TITULO": "{nome}'s calls",
-            "ATENDER": "Answer calls",
+            "ATENDER": "{nome} answers calls",
             "ATENDER_TEXTO": "{nome} answers the voice calls of {canal}, with the same instruction used for messages.",
             "ATENDER_TEXTO_NAO": "Calls to {canal} ring only for the team. Choose Yes for {nome} to answer.",
             "SIM": "Yes",
@@ -2051,8 +2051,8 @@
             "MENOS_UM": "One ring less",
             "MAIS_UM": "One ring more",
             "SAUDACAO": "What {nome} says when answering",
-            "SAUDACAO_DICA": "After that, {nome} talks as usual.",
-            "SAUDACAO_PADRAO": "Hi! This is {nome} from {empresa}. How can I help?",
+            "SAUDACAO_DICA": "If left blank, {nome} says the sample sentence. After that, {nome} talks as usual.",
+            "SAUDACAO_PADRAO": "Hi! This is {nome}, from {empresa}. How can I help?",
             "SAUDACAO_SEM_EMPRESA": "Hi! This is {nome}. How can I help?",
             "VOZ_FEMININA": "Female voice",
             "VOZ_MASCULINA": "Male voice",
@@ -2061,7 +2061,7 @@
             "VOZ_A_ESCOLHER_TEXTO": "We pick the voice from the name {nome} on the first call. To change it later, edit Name and way of talking.",
             "PASSAR": "When the customer asks for a person, {nome} tells the team. The call goes to whoever is online, in the order you choose in Assignment. If nobody is online, {nome} tells the customer someone will call back, and the conversation stays open for the team.",
             "ESCOLHER_QUEM": "Choose who receives",
-            "PRIVACIDADE": "Every call is recorded only here in the dashboard, with what was said and a summary. The customer receives none of this. The OpenAI spend shows in AI Management.",
+            "PRIVACIDADE": "Every call is recorded only here in the panel, with what was said and a summary. The customer gets none of it. Each minute of a call uses more OpenAI credit than a message, and the cost of each call shows in AI Management.",
             "SEM_CHAVE": "You can set everything up now. {nome} starts answering as soon as the key is added. Until then, calls ring only for the team.",
             "SEM_CHAVE_EQUIPE": "You can set everything up now. {nome} starts answering as soon as the account administrator makes this setting. Until then, calls ring only for the team.",
             "SALVAR": "Save",
@@ -2069,11 +2069,18 @@
             "ATIVAR": "Turn on calls",
             "CANCELAR": "Cancel",
             "SALVANDO": "Saving…",
-            "SALVO": "Saved. The Calls line already shows the new rule.",
-            "SALVO_ATIVADO": "Done. {nome} now answers calls to {canal}.",
+            "SALVO": "Done. {nome} already follows the new way of answering.",
+            "SALVO_ATIVADO": "Done. {nome} already answers calls on {canal}. To hear it, call that WhatsApp from another phone and let it ring.",
             "ERRO": "Could not save.",
             "ERRO_GARANTIA": "Nothing changed.",
-            "TENTAR": "Try again"
+            "TENTAR": "Try again",
+            "SALVO_ATIVADO_SEM_CHAVE": "Done. {nome} starts answering as soon as the account admin adds the OpenAI key."
+          },
+          "AGENTE_DESLIGADO": "The \"{nome} answering customers\" switch, at the top of the page, is off. Until it is on again, calls ring only for the team.",
+          "CAIXA": {
+            "VEIO": "You came from the calls of {nome}. Turn it on below and you go back there.",
+            "VOLTAR": "Back to {nome}",
+            "PRONTO": "Done. This WhatsApp now receives calls. Now turn on the calls of {nome}."
           }
         }
       },

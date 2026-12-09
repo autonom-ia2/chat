@@ -21,6 +21,16 @@ describe('useLigacoesDoAgente', () => {
     expect(estadoDasLigacoes({ canal, regra: null })).toBe('desligado');
   });
 
+  it('com o agente desligado no topo da página, não diz que ele atende (nem pede a chave antes)', () => {
+    const regra = { ...REGRA_PADRAO };
+    expect(
+      estadoDasLigacoes({ canal, regra, chave_propria: false, atende: false })
+    ).toBe('agente_desligado');
+    expect(
+      estadoDasLigacoes({ canal, regra, chave_propria: true, atende: true })
+    ).toBe('ligado');
+  });
+
   it('diz que falta a chave só com o atender ligado', () => {
     const regra = { ...REGRA_PADRAO };
     expect(estadoDasLigacoes({ canal, regra, chave_propria: false })).toBe(

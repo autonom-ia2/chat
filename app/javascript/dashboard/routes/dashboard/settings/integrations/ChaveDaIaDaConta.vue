@@ -56,7 +56,11 @@ const faixa = computed(() => {
     return t('LIGACAO_NO_PAINEL.CHAVE_DA_IA.VEIO_DAS_LIGACOES');
   }
   if (voltar.value.tipo === 'caminho') {
-    return t('LIGACAO_NO_PAINEL.CHAVE_DA_IA.VEIO_DE_OUTRA_TELA');
+    // A linha "Ligações" do agente manda o nome dele (#3530): a pessoa reconhece de onde veio.
+    const { nome } = route.query;
+    return typeof nome === 'string' && nome
+      ? t('LIGACAO_NO_PAINEL.CHAVE_DA_IA.VEIO_DAS_LIGACOES_DO_AGENTE', { nome })
+      : t('LIGACAO_NO_PAINEL.CHAVE_DA_IA.VEIO_DE_OUTRA_TELA');
   }
   const nome = conversaPeloNumero.value(voltar.value.conversa)?.meta?.sender
     ?.name;

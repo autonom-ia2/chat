@@ -48,13 +48,14 @@ const nuncaAtende = ligacoes => {
 };
 
 // O estado da linha, na ordem em que a pessoa precisa resolver: sem canal, canal sem ligação, nunca ativou, desligou
-// o atender, falta a chave da conta, tudo certo.
+// o atender, o agente desligado no topo da página (`atende: false`), falta a chave da conta, tudo certo.
 export const estadoDasLigacoes = ligacoes => {
   if (!ligacoes) return null;
   if (!ligacoes.canal) return 'sem_canal';
   if (!ligacoes.canal.recebe_ligacao) return 'canal_sem_ligacao';
   if (!ligacoes.regra) return 'desligado';
   if (!ligacoes.regra.inbound || nuncaAtende(ligacoes)) return 'nao_atende';
+  if (ligacoes.atende === false) return 'agente_desligado';
   if (!ligacoes.chave_propria) return 'sem_chave';
   return 'ligado';
 };
@@ -107,18 +108,19 @@ export function useCaminhosDasLigacoes() {
   const router = useRouter();
   const route = useRoute();
 
-  const colocarChave = () =>
+  // `nome` (do agente) leva a página de lá a dizer de onde a pessoa veio e para onde volta.
+  const colocarChave = nome =>
     router.push({
       name: 'settings_applications_integration',
       params: { integration_id: 'crm_kanban_ai' },
-      query: { voltar: route.fullPath },
+      query: { voltar: route.fullPath, ...(nome ? { nome } : {}) },
     });
 
-  const abrirCaixa = inboxId =>
+  const abrirCaixa = (inboxId, nome) =>
     router.push({
       name: 'settings_inbox_show',
       params: { inboxId, tab: 'ligacoes' },
-      query: { voltar: route.fullPath },
+      query: { voltar: route.fullPath, ...(nome ? { nome } : {}) },
     });
 
   return { colocarChave, abrirCaixa };

@@ -122,6 +122,9 @@ const rotuloSalvar = computed(() => {
 });
 const avisoDeSalvo = () => {
   if (primeiraVez && atender.value) {
+    // Sem a chave da conta (a equipe não pode colocá-la), ainda não atende: não dizer que já atende.
+    if (semChave)
+      return t(`${NS}.SALVO_ATIVADO_SEM_CHAVE`, { nome: props.nome });
     return t(`${NS}.SALVO_ATIVADO`, { nome: props.nome, canal });
   }
   return t(`${NS}.SALVO`);
@@ -145,7 +148,7 @@ const salvar = async () => {
   try {
     await gravar(props.agente, regra());
     if (vaiParaAChave.value) {
-      colocarChave();
+      colocarChave(props.nome);
       return;
     }
     useAlert(avisoDeSalvo());
@@ -312,6 +315,7 @@ const CONTADOR =
             data-saudacao
             rows="2"
             :maxlength="MAX_SAUDACAO"
+            :placeholder="sugestao()"
             :aria-describedby="`${base}-saudacao-dica`"
             class="w-full px-3 py-2.5 text-base rounded-xl bg-n-solid-1 ring-1 ring-inset ring-n-slate-7 border-0 !mb-0 text-n-slate-12 resize-none"
           />
