@@ -17,6 +17,8 @@ class Api::V1::Accounts::WahaCallsController < Api::V1::Accounts::BaseController
   rescue_from Waha::Ligacoes::Ligar::NaoLigou, with: :render_nao_ligou
 
   # Ligar para o cliente da conversa, pela caixa dela. `ref` (uuid do navegador) evita duas ligações num toque duplo.
+  # `show?` é a regra de operar a conversa (a mesma do botão, canOperateConversation): quem só lê (conversation_view,
+  # que passa por `view?`) é recusado.
   def create
     @conversa = Current.account.conversations.find_by!(display_id: params[:conversation_id])
     authorize @conversa, :show?

@@ -182,6 +182,22 @@ RSpec.describe 'WAHA Calls API (#3502)', type: :request do
       expect(motor).not_to have_received(:ligar)
     end
 
+    it 'quem só lê a conversa (conversation_view) não liga nem vê o botão' do
+      leitor = create(:user, account: account, role: :agent)
+      create(:inbox_member, user: leitor, inbox: inbox)
+      funcao = create(:custom_role, account: account, permissions: ['conversation_view'])
+      leitor.account_users.find_by(account: account).update!(custom_role: funcao)
+
+      ligar(leitor)
+
+      expect(response).to have_http_status(:unauthorized)
+      expect(motor).not_to have_received(:ligar)
+      expect(Call.count).to eq(0)
+
+      get "#{base}/destino", params: { conversation_id: conversation.display_id }, headers: leitor.create_new_auth_token, as: :json
+      expect(response.parsed_body).to eq('pode_ligar' => false)
+    end
+
     it 'o número sem WhatsApp volta como motivo, sem registro' do
       allow(motor).to receive(:ligar).and_raise(Waha::Client::Error.new('x', status: 404))
 
