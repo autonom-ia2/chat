@@ -938,7 +938,13 @@
             "SALVANDO": "Salvando…",
             "SALVO": "Salvo",
             "SUAS": "Suas perguntas",
-            "SUAS_NOTA": "Falta alguma pergunta? Escreva a sua. {nome} pergunta depois das outras."
+            "SUAS_NOTA": "Falta alguma pergunta? Escreva a sua. {nome} pergunta depois das outras.",
+            "SEMPRE": "Obrigatória",
+            "SEMPRE_SR": "Obrigatória. A cotação não sai sem esta resposta.",
+            "FIXAS_NOTA": "As perguntas com cadeado a cotação precisa. Elas ficam sempre ligadas.",
+            "SO_FIXAS": "A cotação pede todas",
+            "LIGAR_TODAS_MUDAVEIS_SR": "Ligar as perguntas de {bloco} que dá para mudar",
+            "DESLIGAR_TODAS_MUDAVEIS_SR": "Desligar as perguntas de {bloco} que dá para mudar"
           }
         },
         "PAGINA": {
@@ -4253,7 +4259,7 @@
         "ACESSO_INCOMPLETO": "Preencha o login e a senha da seguradora.",
         "COMISSAO_FORA_DA_FAIXA": "Escolha uma das comissões da lista.",
         "ACESSO_PENDENTE": "Cadastre e confira o acesso primeiro. Depois dá para trocar a comissão.",
-        "GENERICO": "Não deu certo agora. O que você preencheu continua aqui. Tente de novo em alguns minutos."
+        "GENERICO": "Não deu certo agora. O que você preencheu continua aqui. Aperte o botão de novo. Se não der, fale com o suporte da Autonom.ia."
       },
       "ACESSO": {
         "TITULO": "Acesso ao portal da Universal",

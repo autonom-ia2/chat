@@ -31,9 +31,10 @@ RSpec.describe Autonomia::Agents::Contratados::DadosDaCorretora do
 
     agente.reload
     expect(agente.name).to eq('Rui')
+    # #3505: o jeito de atender que o Contratar gravou (o padrão) fica como estava.
     expect(agente.config['contratado']).to eq('modelo' => 'seguro_viagem_universal', 'nome_agente' => 'Rui',
                                               'nome_corretora' => 'Outra Corretora Exemplo',
-                                              'sobre_corretora' => 'Desde 1999.')
+                                              'sobre_corretora' => 'Desde 1999.', 'comportamento' => 'consultivo')
     expect(agente.instrucao_do_sistema).to include('Rui', 'Outra Corretora Exemplo', 'Desde 1999.')
   end
 

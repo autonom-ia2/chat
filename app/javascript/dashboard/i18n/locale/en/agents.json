@@ -938,7 +938,13 @@
             "SALVANDO": "Saving…",
             "SALVO": "Saved",
             "SUAS": "Your questions",
-            "SUAS_NOTA": "Is a question missing? Write your own. {nome} asks it after the others."
+            "SUAS_NOTA": "Is a question missing? Write your own. {nome} asks it after the others.",
+            "SEMPRE": "Required",
+            "SEMPRE_SR": "Required. The quote does not go out without this answer.",
+            "FIXAS_NOTA": "The quote needs the questions with a lock. They are always on.",
+            "SO_FIXAS": "The quote needs all of them",
+            "LIGAR_TODAS_MUDAVEIS_SR": "Turn on the questions of {bloco} that can be changed",
+            "DESLIGAR_TODAS_MUDAVEIS_SR": "Turn off the questions of {bloco} that can be changed"
           }
         },
         "PAGINA": {
@@ -4253,7 +4259,7 @@
         "ACESSO_INCOMPLETO": "Fill in the insurer's login and password.",
         "COMISSAO_FORA_DA_FAIXA": "Choose one of the commissions in the list.",
         "ACESSO_PENDENTE": "Register and check the access first. Then you can change the commission.",
-        "GENERICO": "That didn't work right now. What you filled in is still here. Try again in a few minutes."
+        "GENERICO": "That didn't work right now. What you filled in is still here. Press the button again. If it still fails, contact Autonom.ia support."
       },
       "ACESSO": {
         "TITULO": "Access to the Universal portal",
