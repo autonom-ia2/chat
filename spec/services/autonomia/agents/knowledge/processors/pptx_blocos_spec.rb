@@ -3,7 +3,7 @@ require 'rails_helper'
 # #1431 (PR 2a, #3536) — a apresentação da base é lida slide a slide: 1 slide = 1 seção, com o título do slide (o
 # espaço reservado de título), os parágrafos de cada caixa de texto como itens, a tabela com o cabeçalho marcado de cada coluna
 # e as notas do apresentador; a ordem é a da apresentação (presentation.xml), e o número do slide vai como página. Só com
-# a flag rag_corte_por_estrutura; o texto devolvido é o de antes. Arquivo .pptx de verdade, montado em memória.
+# a flag rag_corte_formatos; o texto devolvido é o de antes. Arquivo .pptx de verdade, montado em memória.
 RSpec.describe Autonomia::Agents::Knowledge::Processors::Pptx do
   let(:account) { create(:account) }
   let(:agente) { instance_double(Autonomia::Agents::Agent, instrucao_mantida?: false, config: {}) }
@@ -70,7 +70,7 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Pptx do
   end
 
   context 'with the flag on' do
-    before { account.enable_features!('rag_corte_por_estrutura') }
+    before { account.enable_features!('rag_corte_formatos') }
 
     context 'with a title, a text box with bullets, a table and notes' do
       let(:arquivos) do
@@ -177,7 +177,7 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Pptx do
 
       it 'returns the same text as with the flag off' do
         ligado = described_class.new(fonte).extract
-        account.disable_features!('rag_corte_por_estrutura')
+        account.disable_features!('rag_corte_formatos')
         expect(described_class.new(fonte).extract).to eq(ligado)
       end
     end
@@ -195,7 +195,7 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Pptx do
     let(:agente) { instance_double(Autonomia::Agents::Agent, instrucao_mantida?: false, config: { 'system_key' => 'guia' }) }
     let(:arquivos) { { 'ppt/slides/slide1.xml' => slide(caixa('Planos', reservado: 'title')) } }
 
-    before { account.enable_features!('rag_corte_por_estrutura') }
+    before { account.enable_features!('rag_corte_formatos') }
 
     it 'leaves the blocks out' do
       expect(blocos).to be_nil
@@ -206,7 +206,7 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Pptx do
     let(:agente) { nil }
     let(:arquivos) { { 'ppt/slides/slide1.xml' => slide(caixa('Planos', reservado: 'title')) } }
 
-    before { account.enable_features!('rag_corte_por_estrutura') }
+    before { account.enable_features!('rag_corte_formatos') }
 
     it 'leaves the blocks out' do
       expect(blocos).to be_nil

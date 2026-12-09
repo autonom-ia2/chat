@@ -2,7 +2,7 @@ require 'rails_helper'
 
 # #1431 (PR 2a, #3536) — o Markdown da base é lido pela árvore do próprio Markdown (commonmarker): o título com o nível,
 # a lista com um item por entrada, a tabela com o cabeçalho de cada coluna, e o texto intacto (o `_` de
-# `primeira_consulta` e do e-mail fica). Só com a flag rag_corte_por_estrutura; o texto devolvido é o de antes.
+# `primeira_consulta` e do e-mail fica). Só com a flag rag_corte_formatos; o texto devolvido é o de antes.
 RSpec.describe Autonomia::Agents::Knowledge::Processors::Markdown do
   let(:account) { create(:account) }
   let(:agente) { instance_double(Autonomia::Agents::Agent, instrucao_mantida?: false, config: {}) }
@@ -23,7 +23,7 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Markdown do
   end
 
   context 'with the flag on' do
-    before { account.enable_features!('rag_corte_por_estrutura') }
+    before { account.enable_features!('rag_corte_formatos') }
 
     context 'with titles, paragraphs and words with underscore' do
       let(:markdown) do
@@ -104,7 +104,7 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Markdown do
 
       it 'returns the same text as with the flag off' do
         ligado = described_class.new(fonte).extract
-        account.disable_features!('rag_corte_por_estrutura')
+        account.disable_features!('rag_corte_formatos')
         expect(described_class.new(fonte).extract).to eq(ligado)
       end
     end
@@ -123,7 +123,7 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Markdown do
     let(:agente) { instance_double(Autonomia::Agents::Agent, instrucao_mantida?: false, config: { 'system_key' => 'guia' }) }
     let(:markdown) { "# Clinica\n\nTexto." }
 
-    before { account.enable_features!('rag_corte_por_estrutura') }
+    before { account.enable_features!('rag_corte_formatos') }
 
     it 'leaves the blocks out' do
       expect(blocos).to be_nil
@@ -134,7 +134,7 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Markdown do
     let(:agente) { nil }
     let(:markdown) { "# Clinica\n\nTexto." }
 
-    before { account.enable_features!('rag_corte_por_estrutura') }
+    before { account.enable_features!('rag_corte_formatos') }
 
     it 'leaves the blocks out' do
       expect(blocos).to be_nil

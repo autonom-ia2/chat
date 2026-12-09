@@ -5,7 +5,7 @@ Refs #1431, #3536. Data: 09/12/2026. Custo: zero (sem chamada paga, sem banco, s
 ## O que foi medido
 
 O corte de hoje (Chunker sobre o texto do leitor) contra o corte pela estrutura (CortePorSecao sobre os blocos que o
-leitor passa a entregar com a flag `rag_corte_por_estrutura`), nas bases sintéticas do placar
+leitor passa a entregar com a flag `rag_corte_formatos`), nas bases sintéticas do placar
 (`script/rag_placar/bases/`). Mesmo commit, flag desligada (antes) e ligada (depois).
 
 ```bash

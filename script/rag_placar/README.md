@@ -37,6 +37,8 @@ TETO_USD=0.30 RESPOSTA=1 SAIDA=$TMPDIR/rag_placar/saida script/rag_placar/rodar.
   atualize a lista.
 - **Com e sem a mudança.** `RAG_FLAGS=<flag_em_teste>` liga flags a mais na conta da rodada; sem ela, a rodada
   mede o caminho de hoje. As duas rodadas no mesmo código comparam a mudança contra a main.
+  Os formatos além do PDF (#3536) leem pela estrutura só com `RAG_FLAGS=rag_corte_formatos`, que nasce desligada e
+  ainda não está na lista de produção.
 - **Segmento.** `RAG_SEGMENTO=seguros/corretora` faz o agente nascer com a marca de base desse segmento, como numa
   conta de seguros em produção, e a resposta recebe o bloco do segmento. Sem ela, o agente fica sem base. O segmento
   depende da base, não é flag: nas condições gerais de seguro baixadas por `baixar_reais.sh` (`pdf.pdf`, auto,

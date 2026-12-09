@@ -1,5 +1,5 @@
 # #1431 (F1, PR 2a #3536) — o Markdown da base. O texto devolvido é o do Text (a marcação tirada, como antes); com a flag
-# rag_corte_por_estrutura, os blocos saem da árvore do próprio Markdown (commonmarker), não do texto:
+# rag_corte_formatos, os blocos saem da árvore do próprio Markdown (commonmarker), não do texto:
 # - título (`#`) com o nível;
 # - parágrafo com o texto como escrito: o `_` de `primeira_consulta` e do e-mail fica, a ênfase sai, o link fica com o
 #   endereço ("Agende aqui (https://…)");

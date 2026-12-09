@@ -3,7 +3,7 @@ require 'rails_helper'
 # #1431 (PR 2a, #3536) — o JSON da base é lido pelas chaves: cada chave de objeto vira uma seção (o nível é a
 # profundidade, e o caminho fica "Documento › clinica › convenios"); os campos simples de um objeto viram um parágrafo
 # com um item por campo; cada objeto de uma lista vira um item com todos os campos juntos (o nome e o preço no mesmo
-# item). Só com a flag rag_corte_por_estrutura; o texto devolvido é o de antes.
+# item). Só com a flag rag_corte_formatos; o texto devolvido é o de antes.
 RSpec.describe Autonomia::Agents::Knowledge::Processors::Json do
   let(:account) { create(:account) }
   let(:agente) { instance_double(Autonomia::Agents::Agent, instrucao_mantida?: false, config: {}) }
@@ -20,7 +20,7 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Json do
   end
 
   context 'with the flag on' do
-    before { account.enable_features!('rag_corte_por_estrutura') }
+    before { account.enable_features!('rag_corte_formatos') }
 
     context 'with nested objects and a list of objects' do
       let(:dados) do
@@ -84,7 +84,7 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Json do
 
       it 'returns the same text as with the flag off' do
         ligado = described_class.new(fonte).extract
-        account.disable_features!('rag_corte_por_estrutura')
+        account.disable_features!('rag_corte_formatos')
         expect(described_class.new(fonte).extract).to eq(ligado)
       end
     end
@@ -102,7 +102,7 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Json do
     let(:agente) { instance_double(Autonomia::Agents::Agent, instrucao_mantida?: false, config: { 'system_key' => 'guia' }) }
     let(:dados) { { 'clinica' => { 'nome' => 'Vida' } } }
 
-    before { account.enable_features!('rag_corte_por_estrutura') }
+    before { account.enable_features!('rag_corte_formatos') }
 
     it 'leaves the blocks out' do
       expect(blocos).to be_nil
@@ -113,7 +113,7 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Json do
     let(:agente) { nil }
     let(:dados) { { 'clinica' => { 'nome' => 'Vida' } } }
 
-    before { account.enable_features!('rag_corte_por_estrutura') }
+    before { account.enable_features!('rag_corte_formatos') }
 
     it 'leaves the blocks out' do
       expect(blocos).to be_nil

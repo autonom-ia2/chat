@@ -1,6 +1,6 @@
 require 'rails_helper'
 
-# #1431 (PR 2a, #3536) — com a flag rag_corte_por_estrutura, o DOCX da base entrega os blocos pela estrutura do Word: o
+# #1431 (PR 2a, #3536) — com a flag rag_corte_formatos, o DOCX da base entrega os blocos pela estrutura do Word: o
 # título pelo nível de tópico do estilo (o mesmo que monta o sumário do Word, em qualquer idioma), a lista pela numeração
 # do parágrafo, a tabela com o cabeçalho de cada coluna. O texto devolvido continua o de antes. Arquivo .docx de verdade,
 # montado em memória.
@@ -64,7 +64,7 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Docx do
   end
 
   context 'with the flag on' do
-    before { account.enable_features!('rag_corte_por_estrutura') }
+    before { account.enable_features!('rag_corte_formatos') }
 
     context 'with Word headings' do
       let(:corpo) do
@@ -238,7 +238,7 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Docx do
 
       it 'returns the same text as with the flag off' do
         ligado = described_class.new(fonte).extract
-        account.disable_features!('rag_corte_por_estrutura')
+        account.disable_features!('rag_corte_formatos')
         expect(described_class.new(fonte).extract).to eq(ligado)
       end
     end
@@ -256,7 +256,7 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Docx do
     let(:agente) { instance_double(Autonomia::Agents::Agent, instrucao_mantida?: true, config: {}) }
     let(:corpo) { para('Coberturas', estilo: 'Heading1') + para('Texto.') }
 
-    before { account.enable_features!('rag_corte_por_estrutura') }
+    before { account.enable_features!('rag_corte_formatos') }
 
     it 'leaves the blocks out' do
       expect(blocos).to be_nil
@@ -267,7 +267,7 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Docx do
     let(:agente) { instance_double(Autonomia::Agents::Agent, instrucao_mantida?: false, config: { 'system_key' => 'guia' }) }
     let(:corpo) { para('Coberturas', estilo: 'Heading1') + para('Texto.') }
 
-    before { account.enable_features!('rag_corte_por_estrutura') }
+    before { account.enable_features!('rag_corte_formatos') }
 
     it 'leaves the blocks out' do
       expect(blocos).to be_nil
@@ -278,7 +278,7 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Docx do
     let(:agente) { nil }
     let(:corpo) { para('Coberturas', estilo: 'Heading1') + para('Texto.') }
 
-    before { account.enable_features!('rag_corte_por_estrutura') }
+    before { account.enable_features!('rag_corte_formatos') }
 
     it 'leaves the blocks out' do
       expect(blocos).to be_nil

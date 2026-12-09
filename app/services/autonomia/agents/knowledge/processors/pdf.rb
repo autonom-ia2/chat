@@ -25,6 +25,8 @@ module Autonomia
           # material inteiro, não só o começo. O material pequeno fica como antes.
           PAGINAS_DE_MATERIAL_GRANDE = 50
           PAGINAS_POR_SECAO = 25
+          # #1431 (F1) — o PDF tem a flag dele; os outros formatos, Base::FLAG_DOS_FORMATOS (#3536).
+          FLAG_DO_PDF = 'rag_corte_por_estrutura'.freeze
 
           # OCR é OPCIONAL porque o custo dele não tem teto: rasteriza página por página a 300 DPI e
           # passa cada uma pelo tesseract. Num PDF escaneado de poucos MB isso são dezenas de páginas
@@ -105,7 +107,7 @@ module Autonomia
           # comum (Base#entregar_blocos: o material da base que já sai em parágrafos; a Lia fica como está). PDF escaneado
           # (OCR) não chega aqui (#3535).
           def registrar_blocos(paginas)
-            entregar_blocos { blocos_em_paragrafos(paginas) }
+            entregar_blocos(flag: FLAG_DO_PDF) { blocos_em_paragrafos(paginas) }
           end
 
           # O que ficou de fora desta leitura vai para o log e para o material (Source#paginas_de_fora, gravado pelo

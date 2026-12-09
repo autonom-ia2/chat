@@ -8,6 +8,8 @@ module Autonomia
         class Base
           class UnsupportedFormat < StandardError; end
           class ExtractionError < StandardError; end
+          # #3536 — a flag dos formatos além do PDF; o PDF segue na rag_corte_por_estrutura (Pdf#registrar_blocos).
+          FLAG_DOS_FORMATOS = 'rag_corte_formatos'.freeze
 
           def initialize(source)
             @source = source
@@ -22,19 +24,20 @@ module Autonomia
 
           # #1431 (F1, PR 2a #3536) — a porta dos blocos para o corte por seção (Knowledge::CortePorSecao), a mesma para
           # todo formato: material da base de um agente (Source#blocos=), fora da Lia (instrução mantida) e do Guia
-          # (system_key), com a flag rag_corte_por_estrutura na conta. O anexo da conversa e o Guia (sem agente) e a flag
-          # desligada ficam com o texto de antes, sem blocos. O bloco vem do próprio formato, e o texto devolvido não muda.
-          def entregar_blocos
-            return unless estrutura_ligada?
+          # (system_key), com a flag do formato na conta (rag_corte_formatos; o PDF passa a rag_corte_por_estrutura). O
+          # anexo da conversa e o Guia (sem agente) e a flag desligada ficam com o texto de antes, sem blocos. O bloco vem
+          # do próprio formato, e o texto devolvido não muda.
+          def entregar_blocos(flag: FLAG_DOS_FORMATOS)
+            return unless estrutura_ligada?(flag)
 
             blocos = yield
             @source.blocos = blocos if blocos.present?
           end
 
-          def estrutura_ligada?
+          def estrutura_ligada?(flag = FLAG_DOS_FORMATOS)
             return false unless @source.respond_to?(:blocos=) && @source.respond_to?(:account) && agente_da_base?
 
-            @source.account&.feature_enabled?('rag_corte_por_estrutura') == true
+            @source.account&.feature_enabled?(flag) == true
           end
 
           def agente_da_base?
