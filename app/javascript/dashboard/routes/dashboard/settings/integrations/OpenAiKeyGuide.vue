@@ -68,7 +68,7 @@ const LINK_BILLING =
       </li>
     </ul>
 
-    <div class="flex flex-wrap gap-4">
+    <div class="flex flex-wrap gap-x-4 gap-y-0">
       <a
         :href="LINK_BILLING"
         target="_blank"
@@ -76,6 +76,7 @@ const LINK_BILLING =
         class="inline-flex items-center gap-1 min-h-11 text-sm font-medium text-n-blue-11 underline underline-offset-2"
       >
         {{ t('INTEGRATION_APPS.OPENAI_KEY_GUIDE.LINKS.BILLING') }}
+        <span class="i-lucide-external-link size-3.5" aria-hidden="true" />
       </a>
       <a
         :href="LINK_CHAVES"
@@ -84,6 +85,7 @@ const LINK_BILLING =
         class="inline-flex items-center gap-1 min-h-11 text-sm font-medium text-n-blue-11 underline underline-offset-2"
       >
         {{ t('INTEGRATION_APPS.OPENAI_KEY_GUIDE.LINKS.KEYS') }}
+        <span class="i-lucide-external-link size-3.5" aria-hidden="true" />
       </a>
     </div>
   </section>

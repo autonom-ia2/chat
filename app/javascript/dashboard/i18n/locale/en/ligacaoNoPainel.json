@@ -182,8 +182,7 @@
       "TROCAR_TITULO": "Change the key",
       "SUBSTITUI": "The new key replaces the saved one. It starts with sk-.",
       "EXEMPLO": "sk-...",
-      "MOTIVO_RECUSADA": "OpenAI refused the saved key, so call summaries are paused. Create a new key and paste it in the field.",
-      "IR_PARA_O_CAMPO": "Paste the new key",
+      "MOTIVO_RECUSADA": "OpenAI refused the saved key, so call summaries are paused. Create a new key and paste it in the OpenAI key field.",
       "JA_TENHO_A_CHAVE": "I already have the key"
     }
   }

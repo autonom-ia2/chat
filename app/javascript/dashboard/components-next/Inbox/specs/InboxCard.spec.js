@@ -84,7 +84,7 @@ describe('InboxCard', () => {
   it('#3508: o aviso da chave da OpenAI mostra o ícone da chave no lugar da foto', () => {
     const card = mountCard({
       notificationType: 'ia_da_conta',
-      pushMessageBody: 'IA da conta: acabou o crédito na OpenAI.',
+      pushMessageBody: 'Acabou o crédito na OpenAI.',
       primaryActor: { id: 3, appId: 'crm_kanban_ai' },
     });
 

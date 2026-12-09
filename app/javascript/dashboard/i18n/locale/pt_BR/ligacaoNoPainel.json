@@ -182,8 +182,7 @@
       "TROCAR_TITULO": "Trocar a chave",
       "SUBSTITUI": "A chave nova substitui a que está salva. Ela começa com sk-.",
       "EXEMPLO": "sk-...",
-      "MOTIVO_RECUSADA": "A OpenAI recusou a chave salva, e o resumo das ligações está parado. Crie uma chave nova e cole no campo.",
-      "IR_PARA_O_CAMPO": "Colar a chave nova",
+      "MOTIVO_RECUSADA": "A OpenAI recusou a chave salva, e o resumo das ligações está parado. Crie uma chave nova e cole no campo Chave da OpenAI.",
       "JA_TENHO_A_CHAVE": "Já tenho a chave"
     }
   }

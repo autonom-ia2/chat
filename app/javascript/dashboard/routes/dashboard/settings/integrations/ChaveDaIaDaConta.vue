@@ -123,14 +123,6 @@ defineExpose({ focar });
       <p class="flex-1 min-w-[220px] m-0 py-2 text-body-main text-n-slate-12">
         {{ t('LIGACAO_NO_PAINEL.CHAVE_DA_IA.MOTIVO_RECUSADA') }}
       </p>
-      <Button
-        :label="t('LIGACAO_NO_PAINEL.CHAVE_DA_IA.IR_PARA_O_CAMPO')"
-        icon="i-lucide-arrow-down"
-        size="sm"
-        class="!h-11"
-        data-ir-para-o-campo
-        @click="focar"
-      />
     </div>
 
     <Button
@@ -190,7 +182,7 @@ defineExpose({ focar });
           </h3>
           <p class="m-0 text-body-main text-n-slate-11">
             {{
-              mostrarPassos
+              mostrarPassos && !hook
                 ? t('LIGACAO_NO_PAINEL.CHAVE_DA_IA.PASSO')
                 : t('LIGACAO_NO_PAINEL.CHAVE_DA_IA.SUBSTITUI')
             }}

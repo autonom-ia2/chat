@@ -111,7 +111,17 @@ const conversationRoute = computed(() => ({
         >
           {{ contactName }}
         </span>
-        <CallStatusBadge :kind="kind" class="ms-auto shrink-0" />
+        <!-- A hora fica sempre aqui, no mesmo lugar em toda ligação (#3508). -->
+        <span
+          v-tooltip.top="{
+            content: createdAtTooltip,
+            delay: { show: 500, hide: 0 },
+          }"
+          class="ms-auto shrink-0 text-label-small text-n-slate-11 tabular-nums"
+        >
+          {{ createdAtLabel }}
+        </span>
+        <CallStatusBadge :kind="kind" class="shrink-0" />
         <RouterLink
           :to="conversationRoute"
           class="inline-flex items-center h-6 gap-1 px-2 text-label-small outline outline-1 -outline-offset-1 rounded-md outline-n-weak text-n-slate-11 hover:bg-n-alpha-1 shrink-0"
@@ -151,16 +161,6 @@ const conversationRoute = computed(() => ({
         <span class="text-body-main text-n-slate-11 min-w-0 break-words">
           {{ call.inbox.name }}
         </span>
-        <span
-          v-if="!call.recordingUrl"
-          v-tooltip.top="{
-            content: createdAtTooltip,
-            delay: { show: 500, hide: 0 },
-          }"
-          class="ms-auto shrink-0 text-label-small text-n-slate-11 tabular-nums"
-        >
-          {{ createdAtLabel }}
-        </span>
       </div>
       <div
         v-if="call.recordingUrl"
@@ -172,15 +172,6 @@ const conversationRoute = computed(() => ({
           grande
           class="flex-1 sm:flex-[0.7] min-w-0"
         />
-        <span
-          v-tooltip.top="{
-            content: createdAtTooltip,
-            delay: { show: 500, hide: 0 },
-          }"
-          class="shrink-0 text-label-small text-n-slate-11 tabular-nums"
-        >
-          {{ createdAtLabel }}
-        </span>
       </div>
     </div>
 
