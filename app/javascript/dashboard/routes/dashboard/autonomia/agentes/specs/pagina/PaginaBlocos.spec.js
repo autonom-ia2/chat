@@ -11,6 +11,7 @@ import {
 const conta = vi.hoisted(() => ({
   agendaNova: true,
   podeAbrirAgendamento: true,
+  podeAbrirCotacao: true,
   atendimento: false,
 }));
 vi.mock('dashboard/composables/store', async () => {
@@ -35,6 +36,7 @@ vi.mock('../../composables/usePermissoesDaJornada', async () => {
     usePermissoesDaJornada: () => ({
       podeEscolherQuemRecebe: computed(() => false),
       podeAbrirAgendamento: computed(() => conta.podeAbrirAgendamento),
+      podeAbrirCotacao: computed(() => conta.podeAbrirCotacao),
       crmLigado: computed(() => false),
     }),
   };
@@ -213,10 +215,11 @@ describe('PaginaBlocos · Marca reuniões', () => {
     expect(linha(apagada).text()).not.toContain('Choose');
   });
 
-  it('has no line, and reads no pages, for the quoting agent', async () => {
+  // #3504: a Lia marca reuniões como os outros agentes.
+  it('shows the line, and reads the pages, for the quoting agent too', async () => {
     const wrapper = await montar({ cotacao: true });
-    expect(wrapper.find('[data-linha="agenda"]').exists()).toBe(false);
-    expect(paginasApi.get).not.toHaveBeenCalled();
+    expect(wrapper.find('[data-linha="agenda"]').exists()).toBe(true);
+    expect(paginasApi.get).toHaveBeenCalled();
   });
 
   it('has no line for an agent that does not take the calendar', async () => {
@@ -361,13 +364,14 @@ describe('PaginaBlocos · Endereço e telefone', () => {
     expect(linha(wrapper).exists()).toBe(false);
   });
 
-  it('não aparece na cotação', async () => {
+  // #3504: a Lia manda o endereço e o telefone ao cliente como os outros agentes.
+  it('aparece na cotação', async () => {
     const wrapper = await montar({
       agente: COM_DADOS,
       fase2: true,
       cotacao: true,
     });
-    expect(linha(wrapper).exists()).toBe(false);
+    expect(linha(wrapper).exists()).toBe(true);
   });
 
   it('não aparece no agente interno nem no ajudante', async () => {
@@ -515,5 +519,81 @@ describe('PaginaBlocos · agente contratado (#3505)', () => {
     expect(wrapper.find('[data-alterar="falar"]').exists()).toBe(false);
     expect(wrapper.find('[data-alterar-horario]').exists()).toBe(false);
     expect(wrapper.get('[data-horario-da-equipe]').text()).toContain('Not set');
+  });
+});
+
+// #3504 — a página base da Lia: os blocos dos modelos, com a base oficial travada no lugar da base de seguros.
+describe('PaginaBlocos · a Lia (cotação)', () => {
+  const lia = {
+    agent_type: 'insurance_quote',
+    cotacao: { nome_corretora: 'Corretora Exemplo', comportamento: 'objetivo' },
+  };
+
+  it('shows what she knows, her broker, her way of serving and when she hands off', async () => {
+    const wrapper = await montar({ agente: lia, nome: 'Lia', cotacao: true });
+
+    expect(wrapper.find('[data-linha="sabe"]').exists()).toBe(true);
+    expect(wrapper.get('[data-jeito-da-lia]').text()).toBe(
+      'Lia answers for Corretora Exemplo.'
+    );
+    expect(wrapper.get('[data-linha="jeito"]').text()).toContain(
+      'Way of serving: straight to the point.'
+    );
+    expect(wrapper.find('[data-alterar="jeito"]').exists()).toBe(false);
+    expect(wrapper.get('[data-jeito-fixo]').text()).toBe(
+      'The name and the way of serving stay as chosen when Lia was created.'
+    );
+    expect(wrapper.get('[data-linha="sabe"]').text()).toContain(
+      'Besides the official base, Lia uses what your brokerage sends'
+    );
+    expect(wrapper.get('[data-linha="sabe"]').text()).toContain(
+      'Nothing from your brokerage yet'
+    );
+    const passa = wrapper.get('[data-bloco="passa"]').text();
+    expect(passa).toContain(
+      'Lia hands the conversation to the team when the person wants to close'
+    );
+    expect(passa).toContain('This rule is fixed.');
+    expect(passa).not.toContain('When it does not know');
+    expect(wrapper.find('[data-bloco="testar"]').exists()).toBe(false);
+  });
+
+  it('shows the official base locked, with no update, and the way to quoting', async () => {
+    const wrapper = await montar({ agente: lia, nome: 'Lia', cotacao: true });
+    const linha = wrapper.get('[data-linha="base-oficial"]');
+
+    expect(linha.text()).toContain(
+      "Lia already knows the insurers' rules and how to quote each line."
+    );
+    expect(linha.text()).toContain('send it in What it knows');
+    expect(linha.find('button').exists()).toBe(false);
+    expect(linha.get('[data-abrir-cotacao]').exists()).toBe(true);
+  });
+
+  it('hides the way to quoting from who cannot open it', async () => {
+    conta.podeAbrirCotacao = false;
+    const wrapper = await montar({ agente: lia, nome: 'Lia', cotacao: true });
+    conta.podeAbrirCotacao = true;
+
+    expect(wrapper.find('[data-linha="base-oficial"]').exists()).toBe(true);
+    expect(wrapper.find('[data-abrir-cotacao]').exists()).toBe(false);
+  });
+
+  it('a Lia without the saved choices shows only the name, without guessing', async () => {
+    const wrapper = await montar({
+      agente: { agent_type: 'insurance_quote' },
+      nome: 'Lia',
+      cotacao: true,
+    });
+    const linha = wrapper.get('[data-linha="jeito"]').text();
+
+    expect(wrapper.get('[data-jeito-da-lia]').text()).toBe('Named Lia.');
+    expect(linha).not.toContain('Way of serving');
+    expect(linha).not.toContain('run a test');
+  });
+
+  it('other agents have no official base line', async () => {
+    const wrapper = await montar();
+    expect(wrapper.find('[data-linha="base-oficial"]').exists()).toBe(false);
   });
 });

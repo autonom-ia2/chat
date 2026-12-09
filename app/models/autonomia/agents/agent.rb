@@ -264,16 +264,19 @@ module Autonomia
       # O contratado do catálogo (#3211): as do modelo, fixas (`Contratados.ferramentas`), nunca `native_tool_slugs`.
       # #3505: por cima delas, a agenda e os cartões, como no agente comum (os blocos "Marca reuniões" e "Endereço e
       # telefone" da página): ligar o bloco dá a ferramenta de verdade, sem tocar na instrução do modelo.
+      # #3504: na Lia, a agenda e o mapa e o contato se somam às do deploy, pelos mesmos gatilhos dos outros agentes (a
+      # página escolhida, o telefone do bloco "Endereço e telefone"). As de cotação continuam as do deploy.
       def ferramentas_nativas
-        ::Autonomia::Insurance::QuoteAgent::Builder.ferramentas_mantidas(self) ||
-          ::Autonomia::Agents::Tools::Native::CartaoDaPagina.com_cartoes(
-            self, ::Autonomia::Agents::Tools::Native::Agenda.com_agenda(self, ferramentas_de_base)
-          )
+        ::Autonomia::Agents::Tools::Native::CartaoDaPagina.com_cartoes(
+          self, ::Autonomia::Agents::Tools::Native::Agenda.com_agenda(self, ferramentas_da_base)
+        )
       end
 
-      # As que valem antes da agenda e dos cartões: as do modelo no contratado; as escolhidas no agente comum.
-      def ferramentas_de_base
-        ::Autonomia::Agents::Contratados.ferramentas(self) || native_tool_slugs
+      # As que valem antes da agenda e dos cartões: as do deploy no Agente de Cotação
+      # (`QuoteAgent::Builder.ferramentas_mantidas`); as do modelo no contratado; as escolhidas nos demais.
+      def ferramentas_da_base
+        ::Autonomia::Insurance::QuoteAgent::Builder.ferramentas_mantidas(self) ||
+          ::Autonomia::Agents::Contratados.ferramentas(self) || native_tool_slugs
       end
 
       # Aplica config gerada pelo Construtor (token-guarded — análogo a ai_guarded_update do

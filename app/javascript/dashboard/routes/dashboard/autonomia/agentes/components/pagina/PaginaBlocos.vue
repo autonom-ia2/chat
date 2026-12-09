@@ -2,6 +2,7 @@
 import { computed, onMounted, ref, useId } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
+import { useBranding } from 'shared/composables/useBranding';
 import AgenteBotao from '../AgenteBotao.vue';
 import AgendaEstado from './AgendaEstado.vue';
 import ResumoOndeTrabalha from '../onde/ResumoOndeTrabalha.vue';
@@ -24,8 +25,11 @@ import { resumoDoHorario } from '../../utils/horarioDaEquipe';
 // - resumo com "Alterar": O que sabe, Onde e quando responde, Nome e jeito de falar;
 // - Quando passa para a equipe: a frase da Atribuição e "Escolher quem recebe" só para quem pode
 //   (DECISOES.md item 8); quem recebe é definido lá, de propósito.
-// Agente escrito à mão troca "Mudar conversando" por "Editar instruções". Cotação mostra só onde e
-// quando e leva o resto ao módulo de cotação. Interno não tem onde e quando. Quem só vê lê e testa.
+// Agente escrito à mão troca "Mudar conversando" por "Editar instruções". Interno não tem onde e quando. Quem só vê lê
+// e testa.
+// #3504 — a Lia (cotação) tem a mesma página base dos modelos: O que sabe, Onde e quando, Nome e jeito de falar,
+// Endereço e telefone, Marca reuniões e Quando passa para a equipe. A base do agente é a oficial, mantida por nós e
+// travada (a linha "Base", sem "Atualizar"). Sem "Testar" (a Lia fica fora do playground, decisão de 30/10, D6).
 // #1433 (tema 13): o agente da equipe troca "Onde e quando responde" por "Onde {nome} trabalha" (caixa e
 // papel); "Mudar" abre direto nos passos do agente da equipe.
 // Tema 14 (#1434): o ajudante não fala com cliente: sem "Testar" (como cliente) e sem "Quando passa para a
@@ -75,20 +79,24 @@ const emit = defineEmits([
 
 const { t } = useI18n();
 const router = useRouter();
-const { podeEscolherQuemRecebe, podeAbrirAgendamento, crmLigado } =
-  usePermissoesDaJornada();
+const {
+  podeEscolherQuemRecebe,
+  podeAbrirAgendamento,
+  podeAbrirCotacao,
+  crmLigado,
+} = usePermissoesDaJornada();
 const NS = 'AGENTS.JORNADA.PAGINA';
 const base = `blocos-${useId()}`;
 const pergunta = ref('');
 
 // #1479 (opção B): com a flag E a Fase 2, bloco próprio "Endereço e telefone", nos dois modos (manual e conversando).
-// Fica fora da cotação (a Lia não recebe as ferramentas), do interno (copiloto) e do ajudante: nenhum fala com o
-// cliente, e o servidor também os pula. Lidos de agente.config.atendimento (useDadosDoAtendimento). Telefone gravado
+// Fica fora do interno (copiloto) e do ajudante: nenhum fala com o cliente, e o servidor também os pula. A Lia entra
+// desde o #3504, com o cartão de contato e o mapa de verdade. Lidos de agente.config.atendimento (useDadosDoAtendimento). Telefone gravado
 // que não formata no país aparece como está (E.164), nunca como "ainda não tem telefone".
 const comAtendimento = useDadosDoAtendimentoLigado();
 const atendimento = computed(() => {
   if (!comAtendimento.value || !props.fase2) return null;
-  if (props.cotacao || props.interno || props.ajuda) return null;
+  if (props.interno || props.ajuda) return null;
   const { endereco, telefone } = lerAtendimento(props.agente);
   const separado = telefone ? separarTelefone(telefone) : null;
   const formatado = separado
@@ -100,6 +108,14 @@ const atendimento = computed(() => {
 const linkQuemRecebe = computed(
   () => router.resolve({ name: 'crm_handoff_settings_index' }).href
 );
+const { installationName } = useBranding();
+// #3504 — o jeito de atender que a corretora escolheu na Lia (`agente.cotacao`), em palavras de gente. Sem a escolha
+// gravada (Lia antiga), não chuta: a linha do jeito não aparece.
+const JEITOS = ['consultivo', 'objetivo'];
+const jeitoDaLia = computed(() => {
+  const jeito = props.agente.cotacao?.comportamento;
+  return JEITOS.includes(jeito) ? jeito.toUpperCase() : null;
+});
 const linkCotacao = computed(
   () => router.resolve({ name: 'autonomia_insurance_agent' }).href
 );
@@ -113,11 +129,18 @@ const perguntar = () => {
 
 // #1369 — sem o resumo da IA (ele só chega depois que os arquivos e sites são revisados), a frase
 // segue a contagem logo abaixo: com arquivo ou site, não diz que sabe só a conversa.
+// #3504: a Lia não nasce de conversa; ela usa a base oficial e o que a corretora mandar.
 const textoSabe = computed(() => {
   if (props.agente.knowledge_summary) return props.agente.knowledge_summary;
   // #3505: o contratado não aprende conversando; sabe o material oficial do modelo.
   if (props.contratado) {
     return t('AGENTS.CONTRATADOS.PAGINA.SABE_TEXTO', { nome: props.nome });
+  }
+  if (props.cotacao) {
+    return t(
+      `${NS}.BLOCO_SABE.${props.quantasFontes ? 'COTACAO_COM_FONTES' : 'COTACAO_TEXTO'}`,
+      { nome: props.nome }
+    );
   }
   if (!props.quantasFontes) {
     return t(`${NS}.BLOCO_SABE.TEXTO`, { nome: props.nome });
@@ -130,11 +153,11 @@ const textoSabe = computed(() => {
 });
 
 // #1253 — Marca reuniões: a mesma regra do "Marcar reuniões" do painel antigo (useAgendaDoAgente).
-// Só com a agenda nova na conta (`crm_booking_v2`); some na cotação, no agente sem agenda e quando
-// a API de páginas responde erro (inclusive para quem não vê Agendamento).
+// Só com a agenda nova na conta (`crm_booking_v2`); some no agente sem agenda e quando a API de páginas
+// responde erro (inclusive para quem não vê Agendamento). A Lia entra desde o #3504; o contratado, desde o #3505.
 const agendaNaConta = useAgendaNovaNaConta();
 const agenda = useAgendaDoAgente(() => props.agente);
-const comAgenda = computed(() => agendaNaConta.value && !props.cotacao);
+const comAgenda = computed(() => agendaNaConta.value);
 const mostrarAgenda = computed(
   () => comAgenda.value && agenda.disponivel.value
 );
@@ -244,7 +267,6 @@ const horarioDaEquipe = computed(() =>
       class="flex flex-col shadow-sm divide-y rounded-2xl bg-n-solid-1 ring-1 ring-inset ring-n-weak dark:ring-n-slate-6 divide-n-weak"
     >
       <div
-        v-if="!cotacao"
         data-linha="sabe"
         role="group"
         :aria-labelledby="`${base}-sabe`"
@@ -282,7 +304,9 @@ const horarioDaEquipe = computed(() =>
                       { n: quantasFontes },
                       quantasFontes
                     )
-                  : t(`${NS}.BLOCO_SABE.SO_CONVERSA`)
+                  : t(
+                      `${NS}.BLOCO_SABE.${cotacao ? 'COTACAO_NADA' : 'SO_CONVERSA'}`
+                    )
               }}
             </p>
             <p
@@ -538,7 +562,6 @@ const horarioDaEquipe = computed(() =>
       </div>
 
       <div
-        v-if="!cotacao"
         data-linha="jeito"
         role="group"
         :aria-labelledby="`${base}-jeito`"
@@ -584,11 +607,36 @@ const horarioDaEquipe = computed(() =>
                 }}
               </p>
             </template>
+            <template v-else-if="cotacao">
+              <p data-jeito-da-lia class="m-0 text-sm text-n-slate-12">
+                {{
+                  agente.cotacao?.nome_corretora
+                    ? t(`${NS}.BLOCO_JEITO.COTACAO`, {
+                        nome,
+                        corretora: agente.cotacao.nome_corretora,
+                      })
+                    : t(`${NS}.BLOCO_JEITO.COTACAO_SO_NOME`, { nome })
+                }}
+              </p>
+              <p v-if="jeitoDaLia" class="m-0 text-sm text-n-slate-11">
+                {{ t(`${NS}.BLOCO_JEITO.JEITO.${jeitoDaLia}`) }}
+              </p>
+              <p
+                data-jeito-fixo
+                class="flex items-start gap-1 m-0 text-sm text-n-slate-11"
+              >
+                <span
+                  class="i-lucide-lock size-4 shrink-0 mt-0.5"
+                  aria-hidden="true"
+                />
+                {{ t(`${NS}.BLOCO_JEITO.COTACAO_FIXO`, { nome }) }}
+              </p>
+            </template>
             <p v-else class="m-0 text-sm text-n-slate-12">
               {{ t(`${NS}.BLOCO_JEITO.TEXTO`, { nome }) }}
             </p>
             <p
-              v-if="manual"
+              v-if="manual && !cotacao"
               class="flex items-center gap-1 m-0 text-sm text-n-slate-11"
             >
               <span
@@ -609,7 +657,7 @@ const horarioDaEquipe = computed(() =>
         >
           {{ t(`${NS}.ALTERAR`) }}
         </AgenteBotao>
-        <template v-else-if="podeGerenciar">
+        <template v-else-if="podeGerenciar && !cotacao">
           <AgenteBotao
             v-if="manual"
             data-alterar="instrucoes"
@@ -716,6 +764,59 @@ const horarioDaEquipe = computed(() =>
       <!-- #1429 F3: a linha "Base de seguros" (BaseDoAgenteLinha), quando a página a manda. -->
       <slot name="base" />
 
+      <!-- #3504: na Lia, a base oficial (condições gerais e manual de cotação), mantida por nós e travada. -->
+      <div
+        v-if="cotacao"
+        data-linha="base-oficial"
+        role="group"
+        :aria-labelledby="`${base}-base-oficial`"
+        class="flex flex-col gap-3 p-5 sm:flex-row sm:items-start"
+      >
+        <div class="flex items-start flex-1 min-w-0 gap-3">
+          <span
+            class="grid rounded-lg place-items-center size-9 shrink-0 bg-n-alpha-2"
+            aria-hidden="true"
+          >
+            <span class="i-lucide-shield-check size-5 text-n-slate-11" />
+          </span>
+          <div class="flex flex-col flex-1 min-w-0 gap-1">
+            <h3
+              :id="`${base}-base-oficial`"
+              class="m-0 text-sm font-semibold text-n-slate-11"
+            >
+              {{ t(`${NS}.BASE_OFICIAL.TITULO`) }}
+            </h3>
+            <p class="m-0 text-sm text-n-slate-12">
+              {{
+                t(`${NS}.BASE_OFICIAL.TEXTO`, {
+                  nome,
+                  installationName,
+                })
+              }}
+            </p>
+            <p class="flex items-start gap-1 m-0 text-sm text-n-slate-11">
+              <span
+                class="i-lucide-lock size-4 shrink-0 mt-0.5"
+                aria-hidden="true"
+              />
+              {{ t(`${NS}.BASE_OFICIAL.TRAVADA`) }}
+            </p>
+          </div>
+        </div>
+        <a
+          v-if="podeAbrirCotacao"
+          data-abrir-cotacao
+          :href="linkCotacao"
+          class="inline-flex items-center gap-1 text-sm font-semibold underline min-h-11 shrink-0 text-n-blue-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+        >
+          {{ t(`${NS}.BASE_OFICIAL.ABRIR`) }}
+          <span
+            class="i-lucide-arrow-right size-4 rtl:rotate-180"
+            aria-hidden="true"
+          />
+        </a>
+      </div>
+
       <div
         v-if="contratado && baseOficial"
         data-linha="base-oficial"
@@ -790,35 +891,7 @@ const horarioDaEquipe = computed(() =>
     </section>
 
     <section
-      v-if="cotacao"
-      data-bloco="cotacao"
-      :aria-labelledby="`${base}-cotacao`"
-      class="flex flex-col items-start gap-3 p-5 shadow-sm rounded-2xl bg-n-solid-1 ring-1 ring-inset ring-n-weak dark:ring-n-slate-6"
-    >
-      <h2
-        :id="`${base}-cotacao`"
-        class="m-0 text-base font-semibold text-n-slate-12"
-      >
-        {{ t(`${NS}.BLOCO_COTACAO.TITULO`) }}
-      </h2>
-      <p class="m-0 text-sm text-n-slate-11">
-        {{ t(`${NS}.BLOCO_COTACAO.TEXTO`, { nome }) }}
-      </p>
-      <a
-        data-abrir-cotacao
-        :href="linkCotacao"
-        class="inline-flex items-center gap-1 text-sm font-semibold underline min-h-11 text-n-blue-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
-      >
-        {{ t(`${NS}.BLOCO_COTACAO.ABRIR`) }}
-        <span
-          class="i-lucide-arrow-right size-4 rtl:rotate-180"
-          aria-hidden="true"
-        />
-      </a>
-    </section>
-
-    <section
-      v-else-if="!ajuda"
+      v-if="!ajuda"
       data-bloco="passa"
       :aria-labelledby="`${base}-passa`"
       class="flex flex-col gap-3 p-5 shadow-sm rounded-2xl bg-n-solid-1 ring-1 ring-inset ring-n-weak dark:ring-n-slate-6"
@@ -838,7 +911,9 @@ const horarioDaEquipe = computed(() =>
             {{ t(`${NS}.BLOCO_PASSA.TITULO`) }}
           </h2>
           <p class="m-0 text-sm text-n-slate-11">
-            {{ t(`${NS}.BLOCO_PASSA.TEXTO`, { nome }) }}
+            {{
+              t(`${NS}.BLOCO_PASSA.${cotacao ? 'COTACAO' : 'TEXTO'}`, { nome })
+            }}
           </p>
         </div>
       </div>
@@ -919,7 +994,7 @@ const horarioDaEquipe = computed(() =>
         </AgenteBotao>
       </div>
       <p
-        v-if="podeGerenciar && !contratado"
+        v-if="podeGerenciar && !contratado && !cotacao"
         class="m-0 text-sm text-n-slate-11"
       >
         {{

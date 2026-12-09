@@ -6,6 +6,7 @@ import {
 } from 'dashboard/helper/permissionsHelper';
 import {
   CRM_MANAGE_AI_PERMISSION,
+  INSURANCE_PERMISSIONS,
   SCHEDULING_PERMISSIONS,
 } from 'dashboard/constants/permissions';
 
@@ -13,10 +14,12 @@ import {
 // abri-las. As listas repetem o `meta.permissions` das rotas de destino:
 // settings_inbox_new (inbox.routes.js) e crm_handoff_settings_index (assignmentPolicy.routes.js,
 // que também exige CRM e IA do CRM ligados na instalação) e settings_booking (booking.routes.js,
-// Páginas de agendamento: mora no CRM, então exige o CRM ligado na instalação).
+// Páginas de agendamento: mora no CRM, então exige o CRM ligado na instalação) e autonomia_insurance_agent
+// (autonomia.routes.js, a Cotação: #3504, o link "Ver a cotação" da página da Lia).
 const CONECTAR_CANAL = ['administrator', 'inbox_manage'];
 const QUEM_RECEBE = ['administrator', CRM_MANAGE_AI_PERMISSION];
 const AGENDAMENTO = ['administrator', ...SCHEDULING_PERMISSIONS];
+const COTACAO = ['administrator', ...INSURANCE_PERMISSIONS];
 
 const crmComIaLigado = () =>
   window.globalConfig?.CRM_KANBAN_ENABLED === 'true' &&
@@ -43,6 +46,10 @@ export function usePermissoesDaJornada() {
       hasPermissions(AGENDAMENTO, permissoes.value)
   );
 
+  const podeAbrirCotacao = computed(() =>
+    hasPermissions(COTACAO, permissoes.value)
+  );
+
   // Sem CRM e IA do CRM na instalação, a tela de Atribuição não existe: quem usa esconde o "Peça a
   // um administrador", que só faz sentido quando falta permissão.
   const crmLigado = computed(() => crmComIaLigado());
@@ -51,6 +58,7 @@ export function usePermissoesDaJornada() {
     podeConectarCanal,
     podeEscolherQuemRecebe,
     podeAbrirAgendamento,
+    podeAbrirCotacao,
     crmLigado,
   };
 }
