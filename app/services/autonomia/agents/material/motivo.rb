@@ -8,7 +8,8 @@
 # Releitura que falhou num material já aceito: ficou_a_anterior (o mark_failed! devolveu o parecer de antes e o agente
 # segue usando a versão anterior; Source.servable).
 # Lido e reprovado (needs_resend): ocr e sem_cabecalho (conferência, como em Material::Problemas), pouco_para_usar
-# (o Revisor) ou cobre_pouco (legível e "fraca", reprovado pela regra antiga da Lia e dos contratados). Revisão que
+# (o Revisor) ou cobre_pouco (legível e "fraca", reprovado pela regra antiga da Lia e dos contratados, até o #3579: só
+# material revisado antes dela, até ser lido de novo). Revisão que
 # terminou sem parecer (IA fora): revisao_incompleta (não há tentativa sozinha: reler revisa de novo). Lido e aceito com
 # rótulo "fraca": aceito_com_aviso (a tela soma o `faltou` do parecer).
 module Autonomia::Agents::Material::Motivo
@@ -128,8 +129,8 @@ module Autonomia::Agents::Material::Motivo
     resto.to_s.end_with?('_unavailable') ? 'erro_nosso' : 'arquivo_estragado'
   end
 
-  # Legível e "fraca" que o modelo aceitou, mas a regra antiga reprovou (Lia e contratados, `instrucao_mantida?`): cobre
-  # pouco, não veio embaralhado.
+  # Legível e "fraca" que o modelo aceitou, mas a regra antiga reprovou (Lia e contratados, `instrucao_mantida?`, até o
+  # #3579): cobre pouco, não veio embaralhado. Parecer novo não cai mais aqui; fica para o material revisado antes.
   def do_parecer(source)
     metadata = source.metadata.to_h
     problema = metadata.dig('conferencia', 'problema')

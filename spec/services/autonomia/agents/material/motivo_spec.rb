@@ -64,7 +64,7 @@ RSpec.describe Autonomia::Agents::Material::Motivo do
       expect(described_class.de(lida)).to eq('ocr')
     end
 
-    it 'says a readable weak material covers little when the old rule (Lia, hired agents) turned it down' do
+    it 'says a readable weak material covers little when the old rule (Lia, hired agents, before #3579) turned it down' do
       fraca = fonte(status: :ready, review_status: 'needs_resend', review_label: 'fraca', confidence: 'media',
                     metadata: { Autonomia::Agents::Source::RECOMENDACAO => 'aceitar' })
 

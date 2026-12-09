@@ -83,7 +83,7 @@ const MOTIVOS = {
   pouco_para_usar: m('POUCO_PARA_USAR', ACAO.ARQUIVO, ACAO.CONTAR, {
     textoDeSite: true,
   }),
-  // Legível, mas fala pouco: a Lia e os contratados ainda não usam o "fraca" (regra antiga).
+  // Legível, mas fala pouco: material da Lia ou de um contratado revisado antes do #3579 (regra antiga, até ser relido).
   cobre_pouco: m('COBRE_POUCO', ACAO.ARQUIVO, ACAO.CONTAR, {
     semConversa: true,
   }),
@@ -205,13 +205,19 @@ export const problemaDaFonte = (
 };
 
 // "Pronto", mas fraco: o Revisor aceitou e disse o que falta (preço, prazos…). Sem a lista, só "Pronto".
-export const avisoDaFonte = (fonte, { podeContar = false } = {}) => {
+// `mantido`: material que nós cuidamos (o oficial do contratado). Diz o que falta e quem cuida, sem pedir à pessoa um
+// arquivo que ela não tem como mandar (#3579).
+export const avisoDaFonte = (
+  fonte,
+  { podeContar = false, mantido = false } = {}
+) => {
   const itens = (
     fonte?.motivo === 'aceito_com_aviso' ? fonte.review?.faltou || [] : []
   )
     .map(item => FALTOU[item])
     .filter(Boolean);
   if (!itens.length) return null;
+  if (mantido) return { texto: `${S}.AVISO_MANTIDO`, itens, acao: null };
   return {
     texto: `${S}.${podeContar ? 'AVISO' : 'AVISO_SEM_CONVERSA'}`,
     itens,

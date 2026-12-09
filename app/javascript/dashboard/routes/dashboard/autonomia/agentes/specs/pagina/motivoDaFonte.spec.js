@@ -193,6 +193,17 @@ describe('avisoDaFonte', () => {
     });
   });
 
+  // #3579 — o oficial do contratado: diz quem cuida, sem pedir um arquivo que a pessoa não tem como mandar.
+  it('on a material we take care of, says so and asks for nothing', () => {
+    expect(
+      avisoDaFonte(fraca(['precos']), { podeContar: true, mantido: true })
+    ).toEqual({
+      texto: `${M}.AVISO_MANTIDO`,
+      itens: [`${M}.FALTOU.PRECOS`],
+      acao: null,
+    });
+  });
+
   it('without the list, shows only Ready', () => {
     expect(avisoDaFonte(fraca([]), { podeContar: true })).toBeNull();
     expect(

@@ -30,6 +30,8 @@ const props = defineProps({
   fonte: { type: Object, required: true },
   nomeAgente: { type: String, required: true },
   podeGerenciar: { type: Boolean, default: false },
+  // #3579 — material que nós cuidamos (o oficial do contratado): o aviso diz quem cuida, sem pedir arquivo.
+  mantido: { type: Boolean, default: false },
   // The agent drawer uses the agent endpoint; post material belongs to a different API.
   mostrarOriginal: { type: Boolean, default: false },
   // #1369 — "Ler de novo" pedido e o site ainda não voltou da leitura: mostra "Lendo…".
@@ -107,7 +109,10 @@ const motivo = computed(() =>
 );
 const aviso = computed(() =>
   estado.value === 'pronto'
-    ? avisoDaFonte(props.fonte, { podeContar: props.podeContar })
+    ? avisoDaFonte(props.fonte, {
+        podeContar: props.podeContar,
+        mantido: props.mantido,
+      })
     : null
 );
 const idioma = computed(() => String(locale.value).replace('_', '-'));
@@ -335,7 +340,7 @@ const escolher = chave => {
         {{ textoDoAviso }}
       </p>
       <AgenteBotao
-        v-if="podeGerenciar"
+        v-if="podeGerenciar && aviso.acao"
         class="ms-4"
         variante="fantasma"
         :data-acao="aviso.acao"
