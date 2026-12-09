@@ -4495,6 +4495,18 @@
         "OBJETIVO": "Objetivo",
         "OBJETIVO_TEXTO": "Cota primeiro. Explica se perguntarem.",
         "ERRO": "Escolha um dos dois jeitos de atender: consultivo ou objetivo."
+      },
+      "PERGUNTAS": {
+        "TITULO": "O que {nome} pergunta",
+        "NOTA_MUDA": "Antes de cotar, {nome} faz as perguntas ligadas, uma por vez. O que você mudar aqui já vale na próxima mensagem do cliente.",
+        "NOTA_VE": "Antes de cotar, {nome} faz estas perguntas, uma por vez.",
+        "QUANTAS": "{n} pergunta antes de cotar | {n} perguntas antes de cotar",
+        "ALTERAR": "Alterar",
+        "VER": "Ver",
+        "ALTERAR_ARIA": "Alterar o que {nome} pergunta",
+        "VER_ARIA": "Ver o que {nome} pergunta",
+        "GAVETA_MUDA": "Ligue as perguntas que {nome} deve fazer. A resposta do cliente já vai na cotação. As que têm cadeado a cotação precisa: ficam sempre ligadas.",
+        "GAVETA_VE": "{nome} faz as perguntas ligadas, uma por vez, antes de cotar. Quem cuida dos agentes na sua conta muda esta lista."
       }
     }
   }

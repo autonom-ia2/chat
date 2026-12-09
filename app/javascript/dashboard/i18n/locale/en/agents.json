@@ -4495,6 +4495,18 @@
         "OBJETIVO": "Objective",
         "OBJETIVO_TEXTO": "Quotes first. Explains if asked.",
         "ERRO": "Choose one of the two ways of serving: consultative or objective."
+      },
+      "PERGUNTAS": {
+        "TITULO": "What {nome} asks",
+        "NOTA_MUDA": "Before quoting, {nome} asks the questions that are on, one at a time. What you change here applies from the customer's next message.",
+        "NOTA_VE": "Before quoting, {nome} asks these questions, one at a time.",
+        "QUANTAS": "{n} question before quoting | {n} questions before quoting",
+        "ALTERAR": "Change",
+        "VER": "View",
+        "ALTERAR_ARIA": "Change what {nome} asks",
+        "VER_ARIA": "View what {nome} asks",
+        "GAVETA_MUDA": "Turn on the questions {nome} should ask. The customer's answer goes straight into the quote. The ones with a lock are required by the quote: they always stay on.",
+        "GAVETA_VE": "{nome} asks the questions that are on, one at a time, before quoting. Whoever manages the agents in your account changes this list."
       }
     }
   }
