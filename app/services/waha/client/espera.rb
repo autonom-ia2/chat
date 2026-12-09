@@ -1,4 +1,4 @@
-# Espera com música e passagem da ligação para um colega (#3512, motor c2y-calls-3), incluído em Waha::Client.
+# Espera com música e passagem da ligação para um colega (#3512, motor com `callsFeatures: ["hold"]`), incluído em Waha::Client.
 # Contrato: comentário da #3512. O motor não conhece atendentes: só põe em espera, tira da espera (fechando o lado
 # extra) e troca o lado extra pelo principal. Quem passa, para quem e os tempos-limite ficam no painel.
 module Waha::Client::Espera

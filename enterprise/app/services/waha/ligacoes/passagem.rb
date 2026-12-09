@@ -1,4 +1,4 @@
-# Passar a ligação da caixa WAHA para um colega (#3512, motor c2y-calls-3). Contrato: comentário da #3512, seções 5,
+# Passar a ligação da caixa WAHA para um colega (#3512, motor com `callsFeatures: ["hold"]`). Contrato: comentário da #3512, seções 5,
 # 7 e 9. O motor só põe em espera, recebe o colega como lado extra e troca os lados; o resto mora aqui, em
 # `call.meta['passagem']`, sob a trava da linha do `Call`:
 #   id, de (quem passou), de_nome, para (ids que veem o cartão tocar), modo (direto | falar_antes),
@@ -13,15 +13,11 @@
 #   depois para todos os livres da caixa, o sugerido primeiro (60 s). Sem ninguém, o painel encerra (regra do Rodrigo).
 # O motor é chamado sem a trava (pode levar segundos); a fase "trocando" impede que outro aviso desfaça a troca no meio.
 class Waha::Ligacoes::Passagem
-  CHAVE = 'passagem'.freeze
+  include Waha::Ligacoes::GuardaDaPassagem
+
   MODOS = %w[direto falar_antes].freeze
   PARA_ATENDER = 30.seconds
   PARA_CONECTAR = 10.seconds
-  # Quem passou sumiu: quanto tempo toca para ele, e depois para os livres.
-  RODADAS = { 'quem_passou' => 30.seconds, 'livres' => 60.seconds }.freeze
-  # O fim que o painel dá quando ninguém pegou a ligação que estava na música (mesmo nome do motor).
-  SEM_NINGUEM = 'hold_abandoned'.freeze
-
   # O colega deixou de estar livre entre a lista e o toque: a lista abre de novo.
   ColegaOcupado = Class.new(StandardError)
   # A passagem já mudou (acabou, outro atendeu, venceu): o cartão segue o aviso que chega pelo ActionCable.
@@ -41,14 +37,30 @@ class Waha::Ligacoes::Passagem
     passagem['fase'] == 'tocando' ? Array(passagem['para']) : [passagem['aceito_por']].compact
   end
 
-  # O `call.status` do motor durante a ligação (Waha::Ligacoes::Status): o colega que caiu no falar antes desfaz a
-  # passagem; a música própria que faltou no motor é enviada de novo.
+  # O `call.status` do motor durante a ligação (Waha::Ligacoes::Status): o lado extra que entrou conta como o
+  # "conectou" do navegador do colega (o que chegar primeiro vale); o colega que caiu no falar antes desfaz a passagem; a
+  # música própria que faltou no motor é enviada de novo.
   def self.do_motor(call, evento)
     Waha::Ligacoes::Musica.new(call.inbox).reenviar_depois if evento['music'] == 'fallback'
     passagem = de(call)
-    return unless passagem && passagem['fase'] == 'falando' && evento['sideAttached'] == false
+    return if passagem.nil?
 
-    new(call: call).desfazer('saiu', passagem['id'])
+    if passagem['fase'] == 'conectando' && evento['sideAttached'] == true
+      colega = User.find_by(id: passagem['aceito_por'])
+      new(call: call, agent: colega).conectou if colega
+    elsif passagem['fase'] == 'falando' && evento['sideAttached'] == false
+      new(call: call).desfazer('saiu', passagem['id'])
+    end
+  rescue Mudou
+    nil
+  end
+
+  # A ligação acabou (o cliente desligou) com uma passagem em andamento: quem a recebia vê que ela não aconteceu.
+  def self.acabou(call, passagem)
+    return if passagem.nil?
+
+    Waha::Ligacoes::AvisoDaPassagem.new(call).para([*passagem['para'], passagem['aceito_por']].compact.uniq, 'desfeita',
+                                                   motivo: 'cliente_desligou')
   end
 
   def initialize(call:, agent: nil, motor: nil)
@@ -68,7 +80,7 @@ class Waha::Ligacoes::Passagem
       tirar!(passagem['id'])
       raise
     end
-    avisar_chegada(passagem)
+    aviso.chegou(passagem)
     agendar(passagem, PARA_ATENDER)
   end
 
@@ -128,7 +140,7 @@ class Waha::Ligacoes::Passagem
   def venceu(id, fase)
     passagem = Waha::Ligacoes::Passagem.de(@call)
     return unless @call.in_progress? && passagem && passagem['id'] == id && passagem['fase'] == fase
-    return proxima_rodada(passagem, id) if passagem['rodada'].present?
+    return resgate.proxima(passagem, id) if passagem['rodada'].present?
 
     desfazer(fase == 'tocando' ? 'nao_atendeu' : 'saiu', id)
   end
@@ -139,8 +151,8 @@ class Waha::Ligacoes::Passagem
     return if passagem.nil?
 
     avisar(destinatarios(passagem), 'desfeita', motivo: motivo)
-    return proxima_rodada(passagem) if passagem['rodada'].present?
-    return resgatar(passagem, 'quem_passou') unless espera.principal_no_audio?
+    return resgate.proxima(passagem) if passagem['rodada'].present?
+    return resgate.comecar(passagem) unless espera.principal_no_audio?
 
     devolver_a_quem_passou(passagem, motivo)
   end
@@ -158,41 +170,11 @@ class Waha::Ligacoes::Passagem
     end
   end
 
-  def nova(de:, para:, modo:, rodada: nil, de_nome: nil)
-    { 'id' => SecureRandom.hex(6), 'de' => de&.id, 'de_nome' => de_nome || de&.available_name, 'para' => para,
-      'modo' => modo, 'fase' => 'tocando', 'rodada' => rodada, 'desde' => Time.zone.now.to_i }
-  end
-
-  # Troca a passagem sob a trava, só nas `fases` dadas; devolve a nova.
-  def mudar!(fases:)
-    @call.with_lock do
-      atual = Waha::Ligacoes::Passagem.de(@call)
-      raise Mudou, 'passagem changed' unless @call.in_progress? && atual && fases.include?(atual['fase'])
-
-      gravar!(yield(atual))
-    end
-  end
-
-  def gravar!(passagem)
-    @call.update!(meta: (@call.meta || {}).merge(CHAVE => passagem))
-    passagem
-  end
-
-  # Tira a passagem `id` (se ainda for ela e não estiver no meio da troca) e a devolve.
-  def tirar!(id)
-    @call.with_lock do
-      atual = Waha::Ligacoes::Passagem.de(@call)
-      next nil unless atual && atual['id'] == id && atual['fase'] != 'trocando'
-
-      @call.update!(meta: @call.meta.except(CHAVE))
-      atual
-    end
-  end
-
   def trocar(passagem)
     espera.trocar!
     confirmar_troca!(passagem)
-    avisar([passagem['de']], 'passada', colega: passagem['aceito_nome'])
+    # Quem passou vê com quem ficou; quem recebeu passa a estar com a ligação (no falar antes, sai da conversa a dois).
+    avisar([passagem['de'], passagem['aceito_por']], 'passada', colega: passagem['aceito_nome'])
     Waha::Ligacoes::LinhaDaConversa.atualizar!(@call.inbox, @call.provider_call_id, 'answered',
                                                'agente' => passagem['aceito_nome'], 'passada_por' => passagem['de_nome'])
   rescue Waha::Ligacoes::Espera::SemLado
@@ -228,90 +210,23 @@ class Waha::Ligacoes::Passagem
     Rails.logger.warn("[waha calls] passagem #{@call.id}: o cliente não voltou para quem passou (#{e.class})")
   end
 
-  # Quem passou sumiu: toca de novo para ele, depois para os livres da caixa. Sem ninguém, encerra.
-  def resgatar(anterior, rodada)
-    para = rodada == 'quem_passou' ? [anterior['de']].compact : Waha::Ligacoes::Colegas.new(call: @call, agent: nil).lista[:livres].pluck(:id)
-    return encerrar_sem_ninguem if para.empty?
-
-    passagem = @call.with_lock do
-      next nil unless @call.in_progress? && !Waha::Ligacoes::Passagem.em_andamento?(@call)
-
-      gravar!(nova(de: nil, de_nome: anterior['de_nome'], para: para, modo: 'direto', rodada: rodada))
-    end
-    return if passagem.nil?
-
-    avisar_chegada(passagem)
-    agendar(passagem, RODADAS.fetch(rodada))
-  end
-
-  def proxima_rodada(passagem, id = nil)
-    tirar!(id) if id
-    return encerrar_sem_ninguem if passagem['rodada'] == 'livres'
-
-    avisar(destinatarios(passagem), 'desfeita', motivo: 'nao_atendeu') if id
-    resgatar(passagem, 'livres')
-  end
-
   def sair_do_resgate(passagem)
     restantes = passagem['para'] - [@agent.id]
-    return proxima_rodada(passagem, passagem['id']) if restantes.empty?
+    return resgate.proxima(passagem, passagem['id']) if restantes.empty?
 
     mudar!(fases: %w[tocando]) { |atual| atual.merge('para' => atual['para'] - [@agent.id]) }
   end
 
-  def encerrar_sem_ninguem
-    begin
-      @motor.encerrar(@call.provider_call_id)
-    rescue Waha::Client::Error => e
-      Rails.logger.warn("[waha calls] passagem #{@call.id}: encerrar sem ninguém no motor (#{e.class})")
-    end
-    @call.with_lock do
-      next if @call.terminal?
-
-      duracao = @call.started_at && (Time.current - @call.started_at).to_i
-      Waha::Ligacoes::Fim.encerrar!(@call, 'completed', end_reason: SEM_NINGUEM, duration_seconds: duracao)
-    end
-    Waha::Ligacoes::LinhaDaConversa.atualizar!(@call.inbox, @call.provider_call_id, 'ended', 'em_espera' => true,
-                                                                                            'duracao' => @call.duration_seconds)
-  end
-
-  def destinatarios(passagem)
-    [*passagem['para'], passagem['aceito_por']].compact.uniq
-  end
-
-  def avisar_chegada(passagem)
-    dados = Waha::Ligacoes::Dados.de(@call).merge(
-      direction: @call.direction_label, passagem_id: passagem['id'], de_nome: passagem['de_nome'], modo: passagem['modo'],
-      resgate: passagem['rodada'].present?, ultima_mensagem: ultima_mensagem
-    )
-    transmitir(passagem['para'], dados.merge(tipo: 'chegou'))
-  end
-
   def avisar(ids, tipo, **extra)
-    transmitir(ids, { id: @call.id, call_id: @call.provider_call_id, provider: 'waha', tipo: tipo, **extra })
+    aviso.para(ids, tipo, **extra)
   end
 
-  def transmitir(ids, dados)
-    User.where(id: Array(ids).compact).pluck(:pubsub_token).compact.each do |token|
-      ActionCable.server.broadcast(token, { event: 'voice_call.passagem', data: dados })
-    end
-  end
-
-  # A última mensagem do cliente, para o colega saber do que se trata antes de atender.
-  def ultima_mensagem
-    mensagem = @call.conversation.messages.incoming.reorder(id: :desc).first
-    return if mensagem.nil?
-
-    anexo = mensagem.attachments.first
-    { texto: mensagem.content.to_s.truncate(160), arquivo: anexo && (anexo.file.attached? ? anexo.file.filename.to_s : anexo.file_type) }
+  def resgate
+    @resgate ||= Waha::Ligacoes::Resgate.new(call: @call, motor: @motor)
   end
 
   def nome_de(user_id)
     User.find_by(id: user_id)&.available_name
-  end
-
-  def agendar(passagem, tempo)
-    Waha::Ligacoes::PassagemJob.set(wait: tempo).perform_later(@call.id, passagem['id'], passagem['fase'])
   end
 
   def espera

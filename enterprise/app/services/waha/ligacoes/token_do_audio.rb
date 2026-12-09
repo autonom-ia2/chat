@@ -21,7 +21,7 @@ module Waha::Ligacoes::TokenDoAudio
     segredo.to_s.length >= MINIMO
   end
 
-  # lado 'side' (#3512, c2y-calls-3): o colega que recebe a passagem entra como lado extra, só com a ligação em espera.
+  # lado 'side' (#3512, motor com "hold"): o colega que recebe a passagem entra como lado extra, só com a ligação em espera.
   # O principal segue no formato v1, que o motor de antes também aceita.
   def emitir(sessao:, call_id:, agora: Time.current, lado: nil)
     raise SemSegredo, ENV_KEY unless configurado?

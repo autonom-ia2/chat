@@ -19,6 +19,31 @@ module Waha::Ligacoes::Fim
                                              accepted_by_agent_name: call.accepted_by_agent&.available_name)
   end
 
+  # Quem passou a ligação sumiu e ninguém da caixa a pegou com o cliente na música (#3512): o painel encerra no motor
+  # e na conversa, que fica com "Escrever para o cliente". Mesmo motivo do motor quando a espera fica sem ninguém.
+  SEM_NINGUEM = 'hold_abandoned'.freeze
+
+  def sem_ninguem!(call, motor)
+    begin
+      motor.encerrar(call.provider_call_id)
+    rescue Waha::Client::Error => e
+      Rails.logger.warn("[waha calls] ligação #{call.id}: encerrar sem ninguém no motor (#{e.class})")
+    end
+    desde = nil
+    encerrou = call.with_lock do
+      next false if call.terminal?
+
+      desde = call.meta.to_h[Waha::Ligacoes::Espera::CHAVE]
+      encerrar!(call, 'completed', end_reason: SEM_NINGUEM, duration_seconds: call.started_at && (Time.current - call.started_at).to_i)
+      true
+    end
+    return unless encerrou
+
+    esperou = desde ? [Time.zone.now.to_i - desde.to_i, 0].max : 0
+    Waha::Ligacoes::LinhaDaConversa.atualizar!(call.inbox, call.provider_call_id, 'ended', 'em_espera' => esperou,
+                                                                                          'duracao' => call.duration_seconds)
+  end
+
   # O motor perdeu a ligação. Com o estado que ele ainda guarda (acabou há menos de 2 min), fecha como ele diz; sem
   # nada, a em curso vira encerrada (com a duração) e a que tocava vira perdida.
   def sumiu!(call, estado = nil)

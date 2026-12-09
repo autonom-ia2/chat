@@ -141,5 +141,43 @@ describe Waha::Ligacoes::Status do
 
       expect(call.reload).to have_attributes(status: 'completed', end_reason: 'hangup_local')
     end
+
+    # #3512: o cliente desligou enquanto ouvia a música.
+    it 'fim em espera: o cartão sabe, a linha guarda quanto ele esperou e quem recebia a passagem é avisado' do
+      bruno = create(:user, account: account, role: :agent, name: 'Bruno Lima')
+      call.update!(meta: { Waha::Ligacoes::Espera::CHAVE => 65.seconds.ago.to_i,
+                           Waha::Ligacoes::Passagem::CHAVE => { 'id' => 'p1', 'para' => [bruno.id], 'fase' => 'tocando' } })
+
+      processar('completed', 'reason' => 'hangup_remote', 'onHold' => true)
+
+      expect(call.reload.meta).not_to include(Waha::Ligacoes::Passagem::CHAVE)
+      expect(ActionCable.server).to have_received(:broadcast).with(
+        anything, hash_including(event: 'voice_call.ended', data: hash_including(em_espera: true))
+      ).at_least(:once)
+      expect(ActionCable.server).to have_received(:broadcast).with(
+        bruno.pubsub_token, hash_including(event: 'voice_call.passagem', data: hash_including(tipo: 'desfeita', motivo: 'cliente_desligou'))
+      )
+      expect(ring.reload.content_attributes['waha_call_summary']['em_espera']).to be_within(2).of(65)
+    end
+  end
+
+  describe 'em curso (#3512)' do
+    it 'segue a passagem pelo aviso do motor' do
+      call = create(:call, account: account, inbox: inbox, conversation: conversation, provider: :waha, provider_call_id: 'C1',
+                           status: 'in_progress', accepted_by_agent: agent, started_at: 1.minute.ago)
+      allow(Waha::Ligacoes::Passagem).to receive(:do_motor)
+
+      processar('in_progress', 'onHold' => true, 'sideAttached' => true)
+
+      expect(Waha::Ligacoes::Passagem).to have_received(:do_motor).with(call, hash_including('sideAttached' => true))
+    end
+
+    it 'ligação que não está em curso no painel: nada' do
+      allow(Waha::Ligacoes::Passagem).to receive(:do_motor)
+
+      processar('in_progress', 'onHold' => true)
+
+      expect(Waha::Ligacoes::Passagem).not_to have_received(:do_motor)
+    end
   end
 end

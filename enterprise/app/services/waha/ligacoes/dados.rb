@@ -10,7 +10,8 @@ module Waha::Ligacoes::Dados
       conversation_id: call.conversation_id, conversation_display_id: call.conversation.display_id,
       inbox_id: call.inbox_id, inbox_name: call.inbox.name, status: call.display_status,
       started_at: call.started_at&.to_i, accepted_by_agent_id: call.accepted_by_agent_id,
-      caller: { name: contato&.name, phone: contato&.phone_number, avatar: contato&.avatar_url }
-    }
+      caller: { name: contato&.name, phone: contato&.phone_number, avatar: contato&.avatar_url },
+      passada_por: call.meta.to_h['passada_por']
+    }.merge(Waha::Ligacoes::Espera.dados(call))
   end
 end

@@ -1,4 +1,4 @@
-# Espera com música (#3512, motor c2y-calls-3): quem está com a ligação põe o cliente na música e tira de lá. O botão
+# Espera com música (#3512, motor com `callsFeatures: ["hold"]`): quem está com a ligação põe o cliente na música e tira de lá. O botão
 # só aparece com o motor que anuncia a espera (`disponivel?`). A espera só vale depois do 200 do motor: falhou, o cartão
 # continua em ligação e diz que o cliente ainda ouve a pessoa.
 #

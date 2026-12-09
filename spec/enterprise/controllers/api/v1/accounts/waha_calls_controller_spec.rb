@@ -138,4 +138,89 @@ RSpec.describe 'WAHA Calls API (#3502)', type: :request do
     expect(response).to have_http_status(:unprocessable_entity)
     expect(channel.reload.additional_attributes['c2y_calls']).to be(true)
   end
+
+  describe 'espera e passagem (#3512)' do
+    let(:client) { instance_double(Waha::Client, c2y_call_hold: {}, c2y_call_resume: {}, c2y_call_handover: {}) }
+    let(:em_curso) do
+      call.update!(status: 'in_progress', accepted_by_agent_id: agent.id, started_at: 1.minute.ago)
+      call
+    end
+
+    before do
+      allow(motor).to receive_messages(sessao: 's1', client: client)
+      allow(OnlineStatusTracker).to receive(:get_available_users)
+        .and_return({ agent.id.to_s => 'online', colega.id.to_s => 'online' })
+    end
+
+    it 'motor sem "hold": a espera não acontece e o cartão não mostra os botões' do
+      allow(Waha::EngineCapabilities).to receive(:hold_calls?).and_return(false)
+
+      post "#{base}/#{em_curso.id}/hold", headers: agent.create_new_auth_token, as: :json
+
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(client).not_to have_received(:c2y_call_hold)
+
+      get "#{base}/ativa", headers: agent.create_new_auth_token, as: :json
+      expect(response.parsed_body).to include('espera' => false, 'pode_passar' => false)
+    end
+
+    context 'com o motor que anuncia "hold"' do
+      before { allow(Waha::EngineCapabilities).to receive(:hold_calls?).and_return(true) }
+
+      it 'põe e tira da espera, só para quem está com a ligação' do
+        post "#{base}/#{em_curso.id}/hold", headers: colega.create_new_auth_token, as: :json
+        expect(response).to have_http_status(:conflict)
+
+        post "#{base}/#{em_curso.id}/hold", headers: agent.create_new_auth_token, as: :json
+        expect(response).to have_http_status(:ok)
+        expect(response.parsed_body).to include('espera' => true, 'pode_passar' => true, 'em_espera_desde' => be_present)
+
+        post "#{base}/#{em_curso.id}/resume", headers: agent.create_new_auth_token, as: :json
+        expect(response.parsed_body).to include('em_espera_desde' => nil)
+        expect(client).to have_received(:c2y_call_resume).with(session: 's1', call_id: 'C1')
+      end
+
+      it 'lista os colegas livres e passa; o colega que ficou ocupado volta 409' do
+        get "#{base}/#{em_curso.id}/colegas", headers: agent.create_new_auth_token, as: :json
+        expect(response.parsed_body['livres']).to contain_exactly(include('id' => colega.id, 'nome' => colega.available_name))
+
+        post "#{base}/#{em_curso.id}/passagem", params: { user_id: colega.id, modo: 'direto' },
+                                                headers: agent.create_new_auth_token, as: :json
+        expect(response).to have_http_status(:ok)
+
+        post "#{base}/#{em_curso.id}/passagem", params: { user_id: colega.id, modo: 'direto' },
+                                                headers: agent.create_new_auth_token, as: :json
+        expect(response).to have_http_status(:conflict)
+        expect(response.parsed_body).to eq('error' => 'passagem_mudou')
+      end
+
+      it 'colega que saiu do ar entre a lista e o toque: colega_ocupado' do
+        allow(OnlineStatusTracker).to receive(:get_available_users).and_return({ agent.id.to_s => 'online' })
+
+        post "#{base}/#{em_curso.id}/passagem", params: { user_id: colega.id }, headers: agent.create_new_auth_token, as: :json
+
+        expect(response).to have_http_status(:conflict)
+        expect(response.parsed_body).to eq('error' => 'colega_ocupado')
+      end
+
+      it 'o colega aceita e recebe o endereço do áudio' do
+        allow(client).to receive(:c2y_call_audio_url).and_return('wss://motor/c2y/calls/audio?token=lado')
+        post "#{base}/#{em_curso.id}/passagem", params: { user_id: colega.id }, headers: agent.create_new_auth_token, as: :json
+
+        post "#{base}/#{em_curso.id}/passagem/aceitar", headers: colega.create_new_auth_token, as: :json
+
+        expect(response.parsed_body).to include('audio_url' => 'wss://motor/c2y/calls/audio?token=lado')
+      end
+    end
+
+    it 'música: quem vê a caixa lê; só quem gerencia troca' do
+      allow(Waha::EngineCapabilities).to receive(:hold_calls?).and_return(true)
+
+      get "#{base}/musica", params: { inbox_id: inbox.id }, headers: agent.create_new_auth_token, as: :json
+      expect(response.parsed_body).to include('disponivel' => true, 'propria' => false, 'pode_mudar' => false)
+
+      delete "#{base}/musica", params: { inbox_id: inbox.id }, headers: agent.create_new_auth_token, as: :json
+      expect(response).to have_http_status(:unauthorized)
+    end
+  end
 end

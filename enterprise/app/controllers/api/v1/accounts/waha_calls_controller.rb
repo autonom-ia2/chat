@@ -2,11 +2,14 @@
 # ligação em curso de quem recarregou a página, e a chave da caixa (aba Ligações). Mesmos códigos do
 # WhatsappCallsController: 409 para "já atendida" e "já terminou", 422 para o motor que não aceitou (e, com
 # `unknown_state`, para o motor que não respondeu a tempo nem disse depois se atendeu).
+# Espera e passagem (#3512) ficam no Concerns::EsperaDaLigacao; a música de espera da caixa, aqui.
 class Api::V1::Accounts::WahaCallsController < Api::V1::Accounts::BaseController
+  include Api::V1::Accounts::Concerns::EsperaDaLigacao
+
   before_action :exigir_a_flag
-  before_action :set_call, only: %i[accept reject terminate audio_token]
-  before_action :set_inbox, only: %i[chave mudar_chave]
-  before_action :exigir_quem_gerencia_a_caixa, only: :mudar_chave
+  before_action :set_call, only: %i[accept reject terminate audio_token] + ESPERA_E_PASSAGEM
+  before_action :set_inbox, only: %i[chave mudar_chave musica trocar_musica apagar_musica]
+  before_action :exigir_quem_gerencia_a_caixa, only: %i[mudar_chave trocar_musica apagar_musica]
 
   rescue_from Voice::CallErrors::NotRinging, Voice::CallErrors::CallFailed, with: :render_call_error
   rescue_from Voice::CallErrors::AlreadyAccepted, with: :render_already_accepted
@@ -53,7 +56,33 @@ class Api::V1::Accounts::WahaCallsController < Api::V1::Accounts::BaseController
     render json: { error: 'not_changed' }, status: :unprocessable_entity
   end
 
+  # A música de espera da caixa (#3512): a padrão, ou a própria que quem gerencia a caixa enviou.
+  def musica
+    render json: musica_da_caixa.dados.merge(pode_mudar: policy(@inbox).update?)
+  end
+
+  # `arquivo`: o WAV 16 kHz mono que o navegador preparou; `nome`: o nome do arquivo que a pessoa escolheu.
+  def trocar_musica
+    musica_da_caixa.trocar!(params.require(:arquivo), params[:nome].to_s)
+    render json: musica_da_caixa.dados.merge(pode_mudar: true)
+  rescue Waha::Ligacoes::Musica::Invalida => e
+    render json: { error: e.message }, status: :unprocessable_entity
+  rescue Waha::Ligacoes::Musica::Recusada
+    render json: { error: 'envio' }, status: :unprocessable_entity
+  end
+
+  def apagar_musica
+    musica_da_caixa.voltar_para_padrao!
+    render json: musica_da_caixa.dados.merge(propria: false, nome: nil, duracao_segundos: nil, ouvir_url: nil, pode_mudar: true)
+  rescue Waha::Ligacoes::Musica::Recusada
+    render json: { error: 'envio' }, status: :unprocessable_entity
+  end
+
   private
+
+  def musica_da_caixa
+    @musica_da_caixa ||= Waha::Ligacoes::Musica.new(@inbox)
+  end
 
   def atendimento
     @atendimento ||= Waha::Ligacoes::Atendimento.new(call: @call, agent: Current.user)
