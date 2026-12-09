@@ -17,7 +17,9 @@ describe Waha::Ligacoes::Resumo do
   end
 
   def trechos(*lista)
-    { 'segments' => lista.map { |inicio, texto, silencio = 0.1| { 'start' => inicio, 'text' => texto, 'no_speech_prob' => silencio } } }
+    { 'segments' => lista.map do |inicio, texto, silencio = 0.1, campos = {}|
+      { 'start' => inicio, 'text' => texto, 'no_speech_prob' => silencio, 'compression_ratio' => 1.3, 'avg_logprob' => -0.3 }.merge(campos)
+    end }
   end
 
   before do
@@ -47,14 +49,59 @@ describe Waha::Ligacoes::Resumo do
       end
       allow(ia).to receive(:create).and_return(text: { quis: 'Mudar o plano.', combinado: 'Proposta na sexta.' }.to_json)
 
+      chamadas = []
+      allow(Open3).to receive(:capture3) do |*args|
+        chamadas << args
+        ['', '', ffmpeg_ok]
+      end
+
       described_class.new(call).perform
 
       call.reload
       expect(call.meta['falas'].pluck('lado', 't')).to eq([['cliente', 0], ['atendente', 4], ['cliente', 9]])
       expect(call.transcript).to eq("Cliente: Quero mudar o plano.\nAtendente: Mando a proposta na sexta.\nCliente: Obrigado")
       expect(call.meta['resumo']).to include('estado' => 'pronto', 'quis' => 'Mudar o plano.', 'combinado' => 'Proposta na sexta.')
-      expect(Open3).to have_received(:capture3) { |*args| expect(args).to include('ffmpeg', 'pan=mono|c0=c0', 'pan=mono|c0=c1') }
+      expect(chamadas.flatten).to include('pan=mono|c0=c0', 'pan=mono|c0=c1')
       expect(Crm::Ai::TranscriptionClient).to have_received(:new).with(credential: hash_including(api_key: 'sk-da-conta', source: :hook))
+    end
+
+    # #3567, a prova de 09/12 (uma pessoa contando): o modelo repetiu o "33" e o "180" dezenas de vezes no silêncio.
+    it 'deixa de fora a repetição inventada e o trecho em que o modelo não confia, e o resumo não vê nenhum dos dois' do
+      chave_da_conta
+      allow(transcricao).to receive(:transcribe_segments) do |caminho|
+        if caminho.end_with?('cliente.ogg')
+          trechos([0, '25, 26, 27, 28, 29, 30.'], [31, "180, #{'180, ' * 40}180", 0.2, { 'compression_ratio' => 9.6, 'avg_logprob' => -0.1 }])
+        else
+          trechos([2, "31, 32, #{'33, ' * 40}33", 0.1, { 'compression_ratio' => 7.4 }], [70, 'Me passa o seu CEP?'],
+                  [80, 'Obrigado pela atenção.', 0.3, { 'avg_logprob' => -1.4 }])
+        end
+      end
+      allow(ia).to receive(:create).and_return(text: { quis: 'Contou até 30.', combinado: '' }.to_json)
+
+      described_class.new(call).perform
+
+      expect(call.reload.meta['falas'].pluck('lado', 'texto'))
+        .to eq([['cliente', '25, 26, 27, 28, 29, 30.'], ['atendente', 'Me passa o seu CEP?']])
+      expect(ia).to have_received(:create).with(hash_including(input: "Cliente: 25, 26, 27, 28, 29, 30.\nAtendente: Me passa o seu CEP?"))
+    end
+
+    it 'o lado mudo (o atendente na espera) nem vai para a IA, e o tempo do outro lado volta ao tempo da gravação' do
+      chave_da_conta
+      allow(Open3).to receive(:capture3) do |*args|
+        filtro = args.include?('-af') ? args[args.index('-af') + 1] : ''
+        log = "  Duration: 00:01:00.00, start: 0.000000\n"
+        log += "silence_start: 10\nsilence_end: 40 | silence_duration: 30\n" if filtro.start_with?('pan=mono|c0=c0,silencedetect')
+        log += "silence_start: 0\nsilence_end: 60 | silence_duration: 60\n" if filtro.start_with?('pan=mono|c0=c1,silencedetect')
+        ['', log, ffmpeg_ok]
+      end
+      allow(transcricao).to receive(:transcribe_segments).and_return(trechos([0, 'Alô?'], [11, 'Voltei, desculpe a demora.']))
+      allow(ia).to receive(:create).and_return(text: { quis: 'Esperou.', combinado: '' }.to_json)
+
+      described_class.new(call).perform
+
+      expect(transcricao).to have_received(:transcribe_segments).once.with(end_with('cliente.ogg'))
+      # 30 s de silêncio cortados menos a folga de meio segundo em cada ponta: o 11 do áudio cortado é o 40 da gravação.
+      expect(call.reload.meta['falas'].pluck('t', 'texto')).to eq([[0, 'Alô?'], [40, 'Voltei, desculpe a demora.']])
     end
 
     it 'sem fala nos dois lados: "não deu", sem gastar o resumo' do
