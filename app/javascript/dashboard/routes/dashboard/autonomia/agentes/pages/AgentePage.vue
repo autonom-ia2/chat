@@ -198,7 +198,8 @@ const ajuda = computed(() =>
 );
 const cotacao = computed(() => ehCotacao(agente.value));
 const contratado = computed(() => ehContratado(agente.value));
-// A parte da gaveta do contratado: o acesso (o passo 2, que abre por `?gaveta=contratado`) ou a corretora.
+// A parte da gaveta do contratado: o acesso (o passo 2, que abre por `?gaveta=contratado`), a corretora, o jeito de
+// atender ou o horário da equipe (#3505).
 const parteDoContratado = ref('acesso');
 // O passo 3 aberto pela gaveta do contratado: a gaveta de onde diz o passo, e, quando ela termina, a página
 // avisa onde ele começou a atender.
@@ -1041,6 +1042,8 @@ const tirarPergunta = id => {
           :pode-gerenciar="podeGerenciar"
           :atendendo-no="atendendoNoCanal"
           @alterar-corretora="abrirDoContratado('corretora')"
+          @alterar-jeito="abrirDoContratado('jeito')"
+          @alterar-horario="abrirDoContratado('horario')"
           @alterar-acesso="abrirDoContratado('acesso')"
         />
         <AgenteSemana

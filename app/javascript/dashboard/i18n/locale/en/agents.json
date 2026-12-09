@@ -4231,9 +4231,9 @@
           "ERRO": "Write the brokerage's name."
         },
         "SOBRE": {
-          "ROTULO": "About the brokerage (you can leave it for later)",
-          "EXEMPLO": "E.g.: Brokerage in Campinas since 2010. We serve families and companies.",
-          "AJUDA": "The agent uses it to introduce itself.",
+          "ROTULO": "About the brokerage, promotions and notices (you can leave it for later)",
+          "EXEMPLO": "E.g.: Brokerage in Campinas since 2010. We serve families and companies. Until the end of December, we have a special offer for families.",
+          "AJUDA": "The agent uses this text to introduce the brokerage and mention promotions and notices. It only says what is written here. The quoted price doesn't change.",
           "CONTADOR": "{atual} of {maximo}"
         }
       },
@@ -4311,7 +4311,15 @@
           "TITULO": "Universal refused the access of {nome}.",
           "GARANTIA": "The password may have changed. Meanwhile, anyone who wants a quote is handed to your team.",
           "ACAO": "Register the new password"
-        }
+        },
+        "HORARIO": "Team hours",
+        "HORARIO_NAO_INFORMADO": "Not set",
+        "HORARIO_SEM": "Set it so {nome} can tell the customer when the team is back.",
+        "INFORMAR": "Set",
+        "ALTERAR_HORARIO_ARIA": "Change the team hours",
+        "INFORMAR_HORARIO_ARIA": "Set the team hours",
+        "JEITO": "Way of serving",
+        "ALTERAR_JEITO_ARIA": "Change the way of serving"
       },
       "ONDE": {
         "PASSO": "Step 3 of 3: where {nome} answers."
@@ -4319,8 +4327,8 @@
       "CORRETORA": {
         "TITULO": "Brokerage",
         "NOME": "Brokerage name",
-        "SOBRE": "About the brokerage",
-        "SOBRE_AJUDA": "{nome} uses it to introduce itself.",
+        "SOBRE": "About the brokerage, promotions and notices",
+        "SOBRE_AJUDA": "{nome} uses it in the conversation: to introduce the brokerage and, at the right moment, to mention a promotion or notice. It only says what is written here and never changes the quoted price.",
         "CANCELAR": "Cancel",
         "SALVAR": "Save",
         "FEITO": "Done. {nome} already uses the brokerage's new details."
@@ -4438,6 +4446,40 @@
             "ACAO": "Register again"
           }
         }
+      },
+      "HORARIO": {
+        "ROTULO": "Team hours",
+        "AJUDA": "The days and hours when someone at the brokerage answers the customer. Outside these hours, when the agent calls the team, it tells the customer when you're back. This doesn't change when the agent works.",
+        "AJUDA_DO_AGENTE": "The days and hours when someone at the brokerage answers the customer. Outside these hours, when {nome} calls the team, it tells the customer when you're back. This doesn't change when {nome} works.",
+        "FUSO": "Times follow your account's time zone.",
+        "ERRO": "We could not save these hours. Tap Save again. If it still fails, contact support with the help button.",
+        "ERRO_SEM_DIA": "Mark at least one day when your team works.",
+        "ERRO_HORAS": "On one of the days, the closing time is before the opening time. Fix the day marked in red.",
+        "FEITO": "Done. {nome} already uses the new team hours.",
+        "NOME_DO_DIA": {
+          "D0": "Sunday",
+          "D1": "Monday",
+          "D2": "Tuesday",
+          "D3": "Wednesday",
+          "D4": "Thursday",
+          "D5": "Friday",
+          "D6": "Saturday"
+        },
+        "DE_A": "{primeiro} to {ultimo}",
+        "DOIS_DIAS": "{primeiro} and {ultimo}",
+        "DAS_AS": "from {abre} to {fecha}",
+        "O_DIA_TODO": "all day",
+        "GRUPO": "{dias}, {horas}"
+      },
+      "JEITO": {
+        "ROTULO": "Way of serving",
+        "AJUDA": "Choose how the agent explains the insurance. Either way it only says what is in the official rules and quotes with the customer's data.",
+        "CONSULTIVO": "Consultative",
+        "CONSULTIVO_TEXTO": "Explains what the customer will get before quoting.",
+        "OBJETIVO": "Objective",
+        "OBJETIVO_TEXTO": "Quotes first. Explains if asked.",
+        "ERRO": "Choose one of the two ways of serving: consultative or objective.",
+        "FEITO": "Done. {nome} already serves the new way."
       }
     }
   }

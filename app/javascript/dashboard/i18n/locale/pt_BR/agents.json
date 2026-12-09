@@ -4231,9 +4231,9 @@
           "ERRO": "Escreva o nome da corretora."
         },
         "SOBRE": {
-          "ROTULO": "Sobre a corretora (pode deixar para depois)",
-          "EXEMPLO": "Ex.: Corretora em Campinas desde 2010. Atendemos famílias e empresas.",
-          "AJUDA": "O agente usa para se apresentar.",
+          "ROTULO": "Sobre a corretora, promoções e avisos (pode deixar para depois)",
+          "EXEMPLO": "Ex.: Corretora em Campinas desde 2010. Atendemos famílias e empresas. Até o fim de dezembro, temos condição especial para famílias.",
+          "AJUDA": "O agente usa este texto para apresentar a corretora e contar promoções e avisos. Ele só diz o que está escrito aqui. O preço da cotação não muda.",
           "CONTADOR": "{atual} de {maximo}"
         }
       },
@@ -4311,7 +4311,15 @@
           "TITULO": "A Universal recusou o acesso de {nome}.",
           "GARANTIA": "A senha pode ter mudado. Enquanto isso, quem quiser cotar passa para a sua equipe.",
           "ACAO": "Cadastrar a senha nova"
-        }
+        },
+        "HORARIO": "Horário da equipe",
+        "HORARIO_NAO_INFORMADO": "Não informado",
+        "HORARIO_SEM": "Informe para {nome} poder dizer ao cliente quando a equipe volta.",
+        "INFORMAR": "Informar",
+        "ALTERAR_HORARIO_ARIA": "Alterar o horário da equipe",
+        "INFORMAR_HORARIO_ARIA": "Informar o horário da equipe",
+        "JEITO": "Jeito de atender",
+        "ALTERAR_JEITO_ARIA": "Alterar o jeito de atender"
       },
       "ONDE": {
         "PASSO": "Passo 3 de 3: onde {nome} atende."
@@ -4319,8 +4327,8 @@
       "CORRETORA": {
         "TITULO": "Corretora",
         "NOME": "Nome da corretora",
-        "SOBRE": "Sobre a corretora",
-        "SOBRE_AJUDA": "{nome} usa para se apresentar.",
+        "SOBRE": "Sobre a corretora, promoções e avisos",
+        "SOBRE_AJUDA": "{nome} usa na conversa: para apresentar a corretora e, na hora certa, para contar uma promoção ou aviso. Só diz o que estiver escrito aqui e nunca muda o preço da cotação.",
         "CANCELAR": "Cancelar",
         "SALVAR": "Salvar",
         "FEITO": "Pronto. {nome} já usa os dados novos da corretora."
@@ -4438,6 +4446,40 @@
             "ACAO": "Cadastrar de novo"
           }
         }
+      },
+      "HORARIO": {
+        "ROTULO": "Horário da equipe",
+        "AJUDA": "Os dias e as horas em que alguém da corretora responde o cliente. Fora desse horário, quando o agente chamar a equipe, ele conta ao cliente quando vocês voltam. Isso não muda quando o agente atende.",
+        "AJUDA_DO_AGENTE": "Os dias e as horas em que alguém da corretora responde o cliente. Fora desse horário, quando {nome} chamar a equipe, conta ao cliente quando vocês voltam. Isso não muda quando {nome} atende.",
+        "FUSO": "As horas valem no fuso horário da sua conta.",
+        "ERRO": "Não conseguimos salvar este horário. Toque em Salvar de novo. Se não der, chame o suporte pelo botão de ajuda.",
+        "ERRO_SEM_DIA": "Marque pelo menos um dia em que a sua equipe atende.",
+        "ERRO_HORAS": "Num dos dias, a hora de fechar ficou antes da hora de abrir. Arrume o dia marcado em vermelho.",
+        "FEITO": "Pronto. {nome} já usa o horário novo da equipe.",
+        "NOME_DO_DIA": {
+          "D0": "domingo",
+          "D1": "segunda",
+          "D2": "terça",
+          "D3": "quarta",
+          "D4": "quinta",
+          "D5": "sexta",
+          "D6": "sábado"
+        },
+        "DE_A": "{primeiro} a {ultimo}",
+        "DOIS_DIAS": "{primeiro} e {ultimo}",
+        "DAS_AS": "das {abre} às {fecha}",
+        "O_DIA_TODO": "o dia todo",
+        "GRUPO": "{dias}, {horas}"
+      },
+      "JEITO": {
+        "ROTULO": "Jeito de atender",
+        "AJUDA": "Escolha como o agente explica o seguro. Nos dois jeitos ele só diz o que está nas regras oficiais e cota com os dados do cliente.",
+        "CONSULTIVO": "Consultivo",
+        "CONSULTIVO_TEXTO": "Explica o que o cliente vai receber antes de cotar.",
+        "OBJETIVO": "Objetivo",
+        "OBJETIVO_TEXTO": "Cota primeiro. Explica se perguntarem.",
+        "ERRO": "Escolha um dos dois jeitos de atender: consultivo ou objetivo.",
+        "FEITO": "Pronto. {nome} já atende do jeito novo."
       }
     }
   }

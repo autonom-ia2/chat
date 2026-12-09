@@ -106,10 +106,37 @@ RSpec.describe 'Autonomia agentes contratados: catálogo e contratar', type: :re
       expect(response).to have_http_status(:created)
       expect(response.parsed_body['contratado']).to eq(
         'modelo' => 'seguro_viagem_universal', 'nome_agente' => 'Bia', 'nome_corretora' => 'Corretora Exemplo',
-        'sobre_corretora' => 'Corretora de seguros desde 2010.', 'acesso' => nil, 'plano' => plano_novo
+        'sobre_corretora' => 'Corretora de seguros desde 2010.', 'comportamento' => 'consultivo', 'acesso' => nil,
+        'plano' => plano_novo
       )
       expect(response.parsed_body).to include('name' => 'Bia', 'status' => 'draft')
       expect(Autonomia::Agents::Agent.find(response.parsed_body['id']).created_by).to eq(admin)
+    end
+
+    # #3505: o horário da equipe e o jeito de atender entram no contratar.
+    it 'contrata com o horário da equipe e o jeito de atender' do
+      horario = [{ day_of_week: 1, closed_all_day: false, open_all_day: false, open_hour: 9, open_minutes: 0, close_hour: 18,
+                   close_minutes: 0 }]
+      post contratar_url, params: tres_campos.merge(horario_equipe: horario, comportamento: 'objetivo'),
+                          headers: admin.create_new_auth_token, as: :json
+
+      expect(response).to have_http_status(:created)
+      contratado = response.parsed_body['contratado']
+      expect(contratado['comportamento']).to eq('objetivo')
+      expect(contratado['horario_equipe'].size).to eq(7)
+      expect(contratado['horario_equipe'][1]).to include('open_hour' => 9, 'close_hour' => 18)
+    end
+
+    it 'horário que não é lista ou jeito fora dos dois: recusa com o campo' do
+      [[{ horario_equipe: 'seg a sex' }, 'horario_equipe'], [{ horario_equipe: { day_of_week: 1 } }, 'horario_equipe'],
+       [{ comportamento: 'formal' }, 'comportamento']].each do |extra, campo|
+        post contratar_url, params: tres_campos.merge(extra), headers: admin.create_new_auth_token, as: :json
+
+        expect(response).to have_http_status(:unprocessable_entity)
+        expect(response.parsed_body.slice('code', 'campo')).to eq('code' => campo, 'campo' => campo)
+        expect(response.parsed_body['error']).not_to include('Translation missing')
+      end
+      expect(Autonomia::Agents::Agent.count).to eq(0)
     end
 
     it 'agente de quem só vê não contrata' do

@@ -1,12 +1,14 @@
 # A CORRETORA TROCA OS SEUS DADOS NO AGENTE CONTRATADO (#3211): o nome do agente e o nome e a apresentação da
 # corretora, com as mesmas conferências do `Contratar`. O modelo da marca não muda, e a base oficial não é semeada de
 # novo (ela não depende desses dados). A instrução do turno seguinte já sai com os dados novos (`Contratados::Instrucao`).
+# #3505: e o horário da equipe e o jeito de atender; sem eles (nil), o guardado fica como está.
 class Autonomia::Agents::Contratados::DadosDaCorretora
   Recusado = Autonomia::Agents::Contratados::Contratar::Recusado
 
-  def initialize(agent:, nome_agente:, nome_corretora:, sobre_corretora:)
+  def initialize(agent:, nome_agente:, nome_corretora:, sobre_corretora:, horario_equipe: nil, comportamento: nil) # rubocop:disable Metrics/ParameterLists
     @agent = agent
-    @dados = { nome_agente: nome_agente, nome_corretora: nome_corretora, sobre_corretora: sobre_corretora }
+    @dados = { nome_agente: nome_agente, nome_corretora: nome_corretora, sobre_corretora: sobre_corretora,
+               horario_equipe: horario_equipe, comportamento: comportamento }
   end
 
   def call

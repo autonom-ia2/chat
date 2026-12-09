@@ -69,4 +69,46 @@ RSpec.describe Autonomia::Agents::Contratados::DadosDaCorretora do
       expect(e.motivo).to eq('indisponivel')
     }
   end
+
+  # #3505: o horário da equipe entra com os outros dados; sem ele, o guardado fica.
+  describe 'horário da equipe' do
+    let(:seg_a_sex) do
+      (1..5).map { |dia| { 'day_of_week' => dia, 'open_hour' => 9, 'open_minutes' => 0, 'close_hour' => 18, 'close_minutes' => 0 } }
+    end
+
+    it 'guarda os 7 dias limpos e mantém o guardado quando a troca vem sem ele' do
+      trocar(horario_equipe: seg_a_sex)
+      expect(agente.reload.config.dig('contratado', 'horario_equipe').size).to eq(7)
+
+      trocar(nome_corretora: 'Mais Uma Corretora')
+      expect(agente.reload.config['contratado']).to include('nome_corretora' => 'Mais Uma Corretora')
+      expect(agente.config.dig('contratado', 'horario_equipe', 1)).to include('open_hour' => 9, 'close_hour' => 18)
+    end
+
+    it 'recusa o horário sem nenhum dia aberto, com o campo, e não grava nada' do
+      expect { trocar(horario_equipe: [{ 'day_of_week' => 1, 'closed_all_day' => true }]) }
+        .to raise_error(Autonomia::Agents::Contratados::Contratar::Recusado) { |e|
+          expect([e.motivo, e.campo]).to eq(%w[horario_equipe horario_equipe])
+        }
+      expect(agente.reload.config['contratado']).not_to include('horario_equipe')
+    end
+  end
+
+  # #3505: o jeito de atender, um dos dois; sem ele, o guardado fica.
+  describe 'jeito de atender' do
+    it 'troca para objetivo e mantém quando a troca vem sem ele' do
+      trocar(comportamento: 'objetivo')
+      expect(agente.reload.config.dig('contratado', 'comportamento')).to eq('objetivo')
+
+      trocar(nome_corretora: 'Mais Uma Corretora')
+      expect(agente.reload.config.dig('contratado', 'comportamento')).to eq('objetivo')
+    end
+
+    it 'recusa o que não é um dos dois, com o campo' do
+      expect { trocar(comportamento: 'formal') }
+        .to raise_error(Autonomia::Agents::Contratados::Contratar::Recusado) { |e|
+          expect([e.motivo, e.campo]).to eq(%w[comportamento comportamento])
+        }
+    end
+  end
 end

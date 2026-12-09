@@ -15,7 +15,9 @@ import { erroDoContratado } from '../../utils/contratado';
 //   formulário vem do jeito de acesso do descritor do modelo (FORMULARIOS_DO_ACESSO; a Universal é o login e a senha
 //   do portal, AcessoDaSeguradoraForm);
 // - `corretora`: o nome e a apresentação da corretora (mockup aprovado, estado 15, com só o "Salvar" `xl bloco`). O
-//   nome do agente fica na gaveta de foto e nome; o servidor confere as três chaves juntas, então ele vai como está.
+//   nome do agente fica na gaveta de foto e nome; o servidor confere as três chaves juntas, então ele vai como está;
+// - #3505: `jeito` (o jeito de atender) e `horario` (o horário da equipe), cada um com a gaveta só dele, aberta pelo
+//   "Alterar" da linha na página. O nome e a apresentação vão como estão.
 // `atualizado` pede à página que releia o agente (o bloco "Corretora e acesso" e o estado do acesso).
 const props = defineProps({
   agente: { type: Object, required: true },
@@ -23,7 +25,7 @@ const props = defineProps({
   parte: {
     type: String,
     default: 'acesso',
-    validator: v => ['acesso', 'corretora'].includes(v),
+    validator: v => ['acesso', 'corretora', 'jeito', 'horario'].includes(v),
   },
   emConfiguracao: { type: Boolean, default: false },
 });
@@ -39,9 +41,21 @@ const dados = computed(() => props.agente.contratado || {});
 const formularioDoAcesso = computed(
   () => FORMULARIOS_DO_ACESSO[descritorDe(dados.value.modelo)?.acesso]
 );
+const TITULO = {
+  corretora: 'AGENTS.CONTRATADOS.CORRETORA.TITULO',
+  jeito: 'AGENTS.CONTRATADOS.JEITO.ROTULO',
+  horario: 'AGENTS.CONTRATADOS.HORARIO.ROTULO',
+};
+const FEITO = {
+  corretora: 'AGENTS.CONTRATADOS.CORRETORA.FEITO',
+  jeito: 'AGENTS.CONTRATADOS.JEITO.FEITO',
+  horario: 'AGENTS.CONTRATADOS.HORARIO.FEITO',
+};
 const inicial = computed(() => ({
   nomeCorretora: dados.value.nome_corretora || '',
   sobreCorretora: dados.value.sobre_corretora || '',
+  horarioEquipe: dados.value.horario_equipe,
+  comportamento: dados.value.comportamento,
 }));
 
 const salvar = async campos => {
@@ -59,7 +73,7 @@ const salvar = async campos => {
     return;
   }
   salvando.value = false;
-  useAlert(t('AGENTS.CONTRATADOS.CORRETORA.FEITO', { nome: props.nome }));
+  useAlert(t(FEITO[props.parte], { nome: props.nome }));
   emit('atualizado');
   emit('fechar');
 };
@@ -81,13 +95,14 @@ const podeFechar = () => !salvando.value && !formulario.value?.temMudanca();
   />
   <AgenteGaveta
     v-else
-    :titulo="t('AGENTS.CONTRATADOS.CORRETORA.TITULO')"
+    :titulo="t(TITULO[parte])"
     :pode-fechar="podeFechar"
     @fechar="emit('fechar')"
   >
     <DadosDaCorretoraForm
       ref="formulario"
       modo="editar"
+      :parte="parte"
       :inicial="inicial"
       :nome="nome"
       :ocupado="salvando"

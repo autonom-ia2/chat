@@ -23,9 +23,23 @@ class Autonomia::Agents::Operate::EsperaForaDoHorario
                'A hora que vale é a deste horário de atendimento: se outra mensagem da conversa citar outra hora, siga ' \
                'esta. Ofereça ajuda com o que você souber.'.freeze
 
-  def initialize(conversation:)
+  # #3505: o agente com horário da equipe escolhido (`HorarioDaEquipe`, hoje o do contratado) usa esse horário; os demais,
+  # e o contratado que ainda não escolheu, o da caixa, como sempre. Os dois respondem às mesmas três perguntas.
+  def initialize(conversation:, agent: nil)
     @conversation = conversation
-    @horario = ::Autonomia::Agents::Operate::HorarioDaCaixa.new(conversation: conversation)
+    @horario = (agent && ::Autonomia::Agents::HorarioDaEquipe.do_agente(agent)) ||
+               ::Autonomia::Agents::Operate::HorarioDaCaixa.new(conversation: conversation)
+  end
+
+  # "amanhã (sexta-feira, 16/10) às 09:00", ou, com `atual`, "quinta-feira, 15/10, 22:10". `local`: agora, no mesmo fuso.
+  def self.quando(hora, local, atual: false)
+    hora_texto = hora.strftime('%H:%M')
+    dia = "#{DIAS_DA_SEMANA[hora.wday]}, #{hora.strftime('%d/%m')}"
+    return "#{dia}, #{hora_texto}" if atual
+
+    distancia = (hora.to_date - local.to_date).to_i
+    relativo = { 0 => 'hoje', 1 => 'amanhã' }[distancia]
+    relativo ? "#{relativo} (#{dia}) às #{hora_texto}" : "#{dia}, às #{hora_texto}"
   end
 
   # O texto do contexto do turno, ou nil quando a conversa não espera pessoa ou a caixa está no horário (ou não tem
@@ -46,12 +60,6 @@ class Autonomia::Agents::Operate::EsperaForaDoHorario
   end
 
   def quando(hora, atual: false)
-    hora_texto = hora.strftime('%H:%M')
-    dia = "#{DIAS_DA_SEMANA[hora.wday]}, #{hora.strftime('%d/%m')}"
-    return "#{dia}, #{hora_texto}" if atual
-
-    distancia = (hora.to_date - @horario.local.to_date).to_i
-    relativo = { 0 => 'hoje', 1 => 'amanhã' }[distancia]
-    relativo ? "#{relativo} (#{dia}) às #{hora_texto}" : "#{dia}, às #{hora_texto}"
+    self.class.quando(hora, @horario.local, atual: atual)
   end
 end
