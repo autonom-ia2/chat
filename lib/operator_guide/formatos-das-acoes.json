@@ -4048,8 +4048,8 @@
     "completo": true,
     "controller": "api/v1/accounts/autonomia/insurance/quote_agent#update",
     "origem": [
-      "app/controllers/api/v1/accounts/autonomia/insurance/quote_agent_controller.rb:42",
-      "app/controllers/api/v1/accounts/autonomia/insurance/quote_agent_controller.rb:57"
+      "app/controllers/api/v1/accounts/autonomia/insurance/quote_agent_controller.rb:44",
+      "app/controllers/api/v1/accounts/autonomia/insurance/quote_agent_controller.rb:61"
     ],
     "sem_corpo": false
   },
@@ -12656,8 +12656,8 @@
     "controller": "api/v1/accounts/autonomia/insurance/quote_agent#create",
     "modelo": "Autonomia::Agents::Agent",
     "origem": [
-      "app/controllers/api/v1/accounts/autonomia/insurance/quote_agent_controller.rb:23",
-      "app/controllers/api/v1/accounts/autonomia/insurance/quote_agent_controller.rb:57"
+      "app/controllers/api/v1/accounts/autonomia/insurance/quote_agent_controller.rb:25",
+      "app/controllers/api/v1/accounts/autonomia/insurance/quote_agent_controller.rb:61"
     ],
     "sem_corpo": false
   },
