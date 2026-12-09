@@ -35,26 +35,49 @@ class Autonomia::Agents::Knowledge::CortePorSecao
   MAXIMO_DA_ABERTURA = 400
   ABRE_LISTA = ':'.freeze
 
+  # #3536 — o orçamento: o texto lido pode crescer até AMPLIACAO_MAXIMA vezes (o caminho em cada trecho, a fileira com os
+  # títulos das colunas, o item junto do trecho da seção), e nunca fica abaixo do PISO_DO_ORCAMENTO.
+  AMPLIACAO_MAXIMA = 20
+  PISO_DO_ORCAMENTO = 200_000
+
   Secao = Struct.new(:caminho, :paragrafos, :id, :pagina, keyword_init: true)
+  # #3536 — o texto montado passou do orçamento (caracteres) de quem chamou: quem monta para ali, sem montar o resto.
+  class AcimaDoOrcamento < StandardError; end
 
   include Juncao
 
-  def initialize(blocos, documento:, maximo: MAXIMO)
+  # O orçamento para o texto lido com este tamanho: o mesmo no processor (os blocos) e no Ingestor (os trechos).
+  def self.orcamento_para(tamanho)
+    [tamanho * AMPLIACAO_MAXIMA, PISO_DO_ORCAMENTO].max
+  end
+
+  # `orcamento`: o máximo de caracteres somando todos os trechos, conferido trecho a trecho enquanto o corte monta;
+  # passou, AcimaDoOrcamento, antes de montar o trecho seguinte. Sem ele, sem teto.
+  def initialize(blocos, documento:, maximo: MAXIMO, orcamento: nil)
     @blocos = blocos
     @documento = documento
     @maximo = maximo
+    @orcamento = orcamento
   end
 
   def trechos
+    @gasto = 0
     juntar_pequenas(secoes).each_with_object([]) do |secao, lista|
       da_secao = trechos_da(secao)
-      inicio = lista.size
+      pais = PaiDoItem.new(da_secao, lista.size)
       lista.concat(da_secao)
-      lista.concat(trechos_dos_itens(secao).map { |item| com_trecho_da_secao(item, da_secao, inicio) })
+      lista.concat(trechos_dos_itens(secao).map { |item| pais.ligar(item) })
     end
   end
 
   private
+
+  def gastar!(texto)
+    @gasto += texto.length
+    raise AcimaDoOrcamento, "#{@gasto} caracteres, orçamento de #{@orcamento}" if @orcamento && @gasto > @orcamento
+
+    texto
+  end
 
   # As seções na ordem do documento. O texto antes do primeiro título fica sob o nome do documento.
   def secoes
@@ -84,7 +107,7 @@ class Autonomia::Agents::Knowledge::CortePorSecao
 
   def trechos_da(secao)
     grupos(pedacos(secao.paragrafos)).map do |grupo|
-      paginas = grupo.flat_map { |paragrafo| [paragrafo[:pagina], paragrafo[:pagina_fim]] }.compact.minmax
+      paginas = faixa(grupo.flat_map { |paragrafo| [paragrafo[:pagina], paragrafo[:pagina_fim]] })
       trecho(secao, grupo.pluck(:texto).join("\n\n"), paginas, 'secao')
     end
   end
@@ -94,7 +117,7 @@ class Autonomia::Agents::Knowledge::CortePorSecao
   def trecho(secao, corpo, paginas, tipo)
     caminho = [@documento.presence, *secao.caminho].compact
     rotulo = tipo == 'item' ? secao.caminho.last : caminho.join(SEPARADOR)
-    { text: [rotulo.presence, corpo].compact.join("\n\n"), paginas: paginas,
+    { text: gastar!([rotulo.presence, corpo].compact.join("\n\n")), paginas: paginas,
       metadata: { section_heading: secao.caminho.last, material_type: tipo, char_span: corpo.length,
                   keywords: Autonomia::Agents::Knowledge::Chunker.keywords_for("#{secao.caminho.last} #{corpo}"),
                   caminho: caminho, secao_id: secao.id } }
@@ -106,17 +129,14 @@ class Autonomia::Agents::Knowledge::CortePorSecao
 
     itens.flat_map do |abertura, item|
       fatias(item[:texto]).map do |texto|
-        trecho(secao, [abertura, texto].compact.join("\n"), [item[:pagina], item[:pagina]], 'item').merge(nucleo: texto)
+        trecho(secao, [abertura, texto].compact.join("\n"), faixa([item[:pagina]]), 'item').merge(nucleo: texto)
       end
     end
   end
 
-  # O índice (na lista final) do trecho da seção que contém o item inteiro. O item que atravessa a divisa entre dois
-  # trechos da seção fica sem ele: a busca devolve o próprio item, que tem o texto inteiro.
-  def com_trecho_da_secao(item, da_secao, inicio)
-    pai = da_secao.index { |trecho| trecho[:text].include?(item[:nucleo]) }
-    metadata = pai ? item[:metadata].merge(trecho_da_secao: inicio + pai) : item[:metadata]
-    item.except(:nucleo).merge(metadata: metadata)
+  # [primeira, última] página; nil no formato sem página (DOCX, MD, JSON), em vez de [nil, nil].
+  def faixa(paginas)
+    paginas.compact.minmax if paginas.compact.any?
   end
 
   # [abertura, item]: cada item com a abertura do mesmo parágrafo. A abertura não vira item (está no trecho da seção), e a

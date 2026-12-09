@@ -1,9 +1,13 @@
 # Ligações de voz da caixa WAHA atendidas pelo painel (#3502): atender, recusar, desligar, senha nova do áudio, a
 # ligação em curso de quem recarregou a página, e a chave da caixa (aba Ligações). #3509: ligar para o cliente
-# (`create`), se dá para ligar numa conversa ou para um contato (`destino`) e o limite opcional da caixa (`limite`). Mesmos códigos do
+# (`create`; #3564: `desistir`, o cancelamento antes de ligar), se dá para ligar numa conversa ou para um contato
+# (`destino`) e o limite opcional da caixa (`limite`). Mesmos códigos do
 # WhatsappCallsController: 409 para "já atendida" e "já terminou", 422 para o motor que não aceitou (e, com
 # `unknown_state`, para o motor que não respondeu a tempo nem disse depois se atendeu).
 class Api::V1::Accounts::WahaCallsController < Api::V1::Accounts::BaseController
+  # O `ref` é um uuid do navegador (36 caracteres); maior que isto, a marca do cancelamento não é gravada.
+  TAMANHO_DO_REF = 64
+
   before_action :exigir_a_flag
   before_action :set_call, only: %i[accept reject terminate audio_token resumir]
   before_action :exigir_quem_fez, only: %i[accept reject terminate]
@@ -23,6 +27,16 @@ class Api::V1::Accounts::WahaCallsController < Api::V1::Accounts::BaseController
     @conversa = Current.account.conversations.find_by!(display_id: params[:conversation_id])
     authorize @conversa, :show?
     render json: Waha::Ligacoes::Ligar.new(conversation: @conversa, agent: Current.user, ref: params.require(:ref)).ligar
+  end
+
+  # Cancelou no cartão antes de o servidor ligar (#3564): o pedido em andamento com este `ref` não chama o cliente.
+  # A marca é só das ligações de quem cancelou.
+  def desistir
+    ref = params.require(:ref).to_s
+    return head :unprocessable_entity if ref.length > TAMANHO_DO_REF
+
+    Waha::Ligacoes::Ligar.desistir!(agent: Current.user, ref: ref)
+    head :no_content
   end
 
   # Dá para ligar? Pela conversa (botão do topo) ou pelo contato (ficha: a conversa mais recente dele numa caixa que liga).

@@ -64,7 +64,6 @@ const anexo = computed(() => ({
   id: props.call.id,
   dataUrl: props.call.recordingUrl,
   fileType: 'audio',
-  extension: 'ogg',
   meta: { isVoiceMessage: false },
 }));
 const linkParaBaixar = computed(() =>
@@ -257,7 +256,7 @@ const corDeQuemFalou = fala =>
       <!-- 2. Um toque para ouvir, e o Baixar ao lado -->
       <div class="flex items-center gap-1 -mx-1">
         <div class="min-w-0 flex-1">
-          <AudioDoWhatsapp ref="player" :attachment="anexo" />
+          <AudioDoWhatsapp ref="player" :attachment="anexo" sem-foto />
         </div>
         <a
           v-if="linkParaBaixar"

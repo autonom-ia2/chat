@@ -234,6 +234,70 @@ RSpec.describe 'WAHA Calls API (#3502)', type: :request do
       expect(response.parsed_body['ask_names']).to include('Rita Dona')
     end
 
+    describe 'contato só com o telefone: o endereço real vem do WhatsApp (#3564)' do
+      before { contact.update!(custom_attributes: {}, phone_number: '+5511987654321') }
+
+      it 'liga para o endereço que o WhatsApp devolveu (sem o nono dígito) e o guarda no contato' do
+        allow(motor).to receive(:endereco_do_numero).with('5511987654321').and_return('551187654321@c.us')
+
+        ligar
+
+        expect(response).to have_http_status(:ok)
+        expect(motor).to have_received(:ligar).with(to: '551187654321@c.us', ref: 'r1')
+        expect(contact.reload.custom_attributes['waha_whatsapp_chat_id']).to eq('551187654321@c.us')
+      end
+
+      it 'número sem WhatsApp: sem_whatsapp, sem ligar' do
+        allow(motor).to receive(:endereco_do_numero).and_return(nil)
+
+        ligar
+
+        expect(response).to have_http_status(:unprocessable_entity)
+        expect(response.parsed_body).to eq('error' => 'sem_whatsapp')
+        expect(motor).not_to have_received(:ligar)
+      end
+
+      it 'caixa desconectada na consulta: diz a quem pedir, como na ligação' do
+        create(:user, account: account, role: :administrator, name: 'Rita Dona', confirmed_at: Time.current)
+        allow(motor).to receive(:endereco_do_numero).and_raise(Waha::Client::Error.new('x', status: 422))
+
+        ligar
+
+        expect(response).to have_http_status(:unprocessable_entity)
+        expect(response.parsed_body).to include('error' => 'caixa_desconectada', 'inbox_id' => inbox.id)
+        expect(response.parsed_body['ask_names']).to include('Rita Dona')
+      end
+
+      it 'motor sem resposta na consulta: nao_ligou (o cartão oferece Tentar de novo), não erro de servidor' do
+        allow(motor).to receive(:endereco_do_numero).and_raise(Waha::Client::Timeout.new('x'))
+
+        ligar
+
+        expect(response).to have_http_status(:unprocessable_entity)
+        expect(response.parsed_body).to eq('error' => 'nao_ligou')
+        expect(Call.count).to eq(0)
+      end
+
+      it 'cancelou no cartão antes de o servidor ligar: o pedido com aquele ref não chama o cliente' do
+        allow(motor).to receive(:endereco_do_numero).and_return('551187654321@c.us')
+
+        post "#{base}/desistir", params: { ref: 'r1' }, headers: agent.create_new_auth_token, as: :json
+        expect(response).to have_http_status(:no_content)
+        ligar
+
+        expect(response).to have_http_status(:unprocessable_entity)
+        expect(response.parsed_body).to eq('error' => 'cancelada')
+        expect(motor).not_to have_received(:ligar)
+        expect(Call.count).to eq(0)
+      end
+
+      it 'ref maior que um uuid: recusa sem gravar a marca' do
+        post "#{base}/desistir", params: { ref: 'x' * 65 }, headers: agent.create_new_auth_token, as: :json
+
+        expect(response).to have_http_status(:unprocessable_entity)
+      end
+    end
+
     it 'já em ligação (em outra aba ou aparelho): diz qual, para o cartão levar até ela' do
       outra = create(:call, account: account, inbox: inbox, conversation: conversation, provider: :waha, provider_call_id: 'C0',
                             status: 'in_progress', accepted_by_agent: agent, started_at: 1.minute.ago)

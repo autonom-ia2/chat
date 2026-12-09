@@ -212,6 +212,56 @@ RSpec.describe Autonomia::Agents::Knowledge::Ingestor do
       expect(entries.last.metadata).to include('paginas' => [6, 10], 'paginas_do_trecho' => [9, 9])
     end
 
+    context 'with blocks without a page (DOCX, MD, JSON)' do
+      let(:blocos) do
+        [{ tipo: :titulo, nivel: 1, texto: 'COBERTURAS' },
+         { tipo: :paragrafo, texto: 'A cobertura basica protege o veiculo contra colisao, incendio e roubo total. ' * 4 }]
+      end
+
+      it 'leaves the pages out of the metadata', :aggregate_failures do
+        run!
+
+        entry = source.reload.knowledge_entries.first
+        expect(entry.metadata).not_to have_key('paginas_do_trecho')
+        expect(entry.metadata).not_to have_key('paginas')
+      end
+    end
+
+    # O caminho se repete em cada trecho, o título da coluna em cada fileira, e a fileira de novo como trecho de item: o
+    # arquivo de fora não multiplica o texto além do orçamento. O piso é zerado para medir com material pequeno.
+    context 'with a budget for the cut by section' do
+      let(:colunas) { ['Mensalidade acomodacao apartamento (R$)', 'Mensalidade acomodacao enfermaria (R$)', 'Coparticipacao consulta (R$)'] }
+      let(:fileiras) { (1..30).map { |n| colunas.map { |coluna| "#{coluna}: #{n}0,00" }.join(' | ') } }
+      let(:blocos) { [{ tipo: :titulo, nivel: 1, texto: 'TABELA DE PRECOS' }, { tipo: :tabela, texto: fileiras.join("\n"), itens: fileiras }] }
+      let(:texto_lido) { (1..30).map { |n| (["#{n}0,00"] * 3).join(' | ') }.join("\n") }
+
+      before do
+        stub_const('Autonomia::Agents::Knowledge::CortePorSecao::PISO_DO_ORCAMENTO', 0)
+        allow(processor).to receive(:extract) do
+          source.blocos = blocos
+          texto_lido
+        end
+        allow(Rails.logger).to receive(:warn)
+      end
+
+      it 'keeps a price table with descriptive column titles in the cut by section' do
+        run!
+
+        expect(source.reload.knowledge_entries.pluck(:metadata)).to all(include('caminho'))
+      end
+
+      context 'with pieces beyond the budget' do
+        let(:texto_lido) { 'Tabela de precos dos planos de saude.' }
+
+        it 'cuts the text read with the Chunker and logs the sizes', :aggregate_failures do
+          run!
+
+          expect(source.reload.knowledge_entries.pluck(:metadata)).to all(satisfy { |metadata| metadata['caminho'].nil? })
+          expect(Rails.logger).to have_received(:warn).with(a_string_including('corte_por_secao_acima_do_orcamento'))
+        end
+      end
+    end
+
     it 'leaves the document name out of the path when the material has none' do
       source.update!(reference: nil)
       run!
