@@ -109,6 +109,7 @@ onBeforeUnmount(parar);
     <MusicaDeEspera
       v-if="visivel"
       :situacao="situacao"
+      :propria="Boolean(dados.propria)"
       :nome-do-arquivo="dados.nome || ''"
       :duracao="duracao"
       :tocando="tocando"

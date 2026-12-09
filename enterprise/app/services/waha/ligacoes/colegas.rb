@@ -21,8 +21,13 @@ class Waha::Ligacoes::Colegas
     }
   end
 
+  # Quem a lista mostraria: membro da caixa, fora quem pede e quem o funil esconde da conversa.
+  def candidato?(user)
+    membros.any? { |membro| membro.id == user.id }
+  end
+
   def livre?(user)
-    presenca[user.id] == 'online' && recebe_conversas.include?(user.id) && ids_em_ligacao.exclude?(user.id)
+    candidato?(user) && presenca[user.id] == 'online' && recebe_conversas.include?(user.id) && ids_em_ligacao.exclude?(user.id)
   end
 
   def ids_livres

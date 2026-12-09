@@ -278,6 +278,34 @@ describe('espera e passar para colega (#3512)', () => {
     });
   });
 
+  it('a troca falhou no motor: quem passou volta com a linha de "não deu"', () => {
+    emLigacao(1, { estado: ESTADOS.FALANDO_COM_COLEGA, colega: 'Bruno Lima' });
+
+    ligacoes.passagem({ id: 1, tipo: 'desfeita', motivo: 'falhou' });
+
+    expect(ligacoes.ligacoes[0]).toMatchObject({
+      estado: ESTADOS.EM_LIGACAO,
+      avisoDeVolta: 'nao_deu',
+    });
+  });
+
+  it('a passagem desfeita no meio da reconexão: o cartão volta para a ligação, não para a música', () => {
+    emLigacao(1, {
+      estado: ESTADOS.RECONECTANDO,
+      voltaPara: ESTADOS.PASSANDO,
+      emEsperaDesde: 1000,
+    });
+
+    ligacoes.passagem({ id: 1, tipo: 'desfeita', motivo: 'nao_atendeu' });
+
+    expect(ligacoes.ligacoes[0]).toMatchObject({
+      estado: ESTADOS.RECONECTANDO,
+      voltaPara: ESTADOS.EM_LIGACAO,
+      emEsperaDesde: null,
+      avisoDeVolta: 'nao_atendeu',
+    });
+  });
+
   it('no resgate, outro colega atendeu: o cartão diz quem', () => {
     ligacoes.passagem(toque(1, { tipo: 'chegou', de_nome: 'Marina Alves' }));
 

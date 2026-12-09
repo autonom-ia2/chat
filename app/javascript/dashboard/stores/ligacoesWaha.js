@@ -59,8 +59,10 @@ export const daLigacao = data => ({
   modoPassagem: 'direto',
   // Quando a passagem começou a tocar para o colega (ms), para a barra de 30 s.
   passagemDesde: null,
-  // A passagem voltou: 'nao_atendeu' | 'agora_nao' (some em 10 s).
+  // A passagem voltou: 'nao_atendeu' | 'agora_nao' | 'nao_deu' (some em 10 s).
   avisoDeVolta: '',
+  // Reconectando: para onde o cartão volta quando o áudio abrir (a espera e a passagem que mudam no meio o atualizam).
+  voltaPara: '',
   passada: false,
   // Do lado do colega que recebe: quem passou, a última mensagem do cliente e por que não aconteceu.
   passadaPor: '',
@@ -73,6 +75,7 @@ const AVISO_DE_VOLTA = {
   nao_atendeu: 'nao_atendeu',
   nao_pode: 'agora_nao',
   saiu: 'agora_nao',
+  falhou: 'nao_deu',
 };
 
 // O cartão no fim da ligação, pelo motivo que o motor (ou o painel) deu. null = some (recusada).
@@ -176,9 +179,13 @@ export const useLigacoesWahaStore = defineStore('ligacoesWaha', {
         });
         return;
       }
-      if (!CLIENTE_NA_MUSICA.includes(ligacao.estado)) return;
+      // Reconectando: o cartão volta para a ligação (não para a música) quando o áudio abrir.
+      const reconectando = ligacao.estado === ESTADOS.RECONECTANDO;
+      if (!reconectando && !CLIENTE_NA_MUSICA.includes(ligacao.estado)) return;
       Object.assign(ligacao, {
-        estado: ESTADOS.EM_LIGACAO,
+        ...(reconectando
+          ? { voltaPara: ESTADOS.EM_LIGACAO }
+          : { estado: ESTADOS.EM_LIGACAO }),
         emEsperaDesde: null,
         passagemDesde: null,
         aguardando: '',

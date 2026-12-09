@@ -8,12 +8,13 @@
 # - Passar: o cliente vai para a música e o cartão toca só para o colega (voice_call.passagem, tipo "chegou").
 # - Atender: o colega recebe o endereço do áudio como lado extra; conectou, no direto a troca sai na hora, e no falar
 #   antes quem passou decide ("Passar a ligação para Bruno").
-# - Toda passagem acaba: colega não atendeu em 30 s, tocou em "Agora não", ou o áudio dele não conectou em 10 s → o
-#   cliente volta para quem passou (`resume`), com uma linha dizendo por quê.
+# - Toda passagem acaba: colega não atendeu em 30 s, tocou em "Agora não", o áudio dele não conectou em 10 s, ou a
+#   troca falhou no motor (duas tentativas; vigia de 30 s na fase "trocando") → o cliente volta para quem passou
+#   (`resume`), com uma linha dizendo por quê.
 # - Quem passou sumiu (aba fechada, internet caiu) quando a passagem falha: a ligação toca de novo para ele (30 s),
 #   depois para todos os livres da caixa, o sugerido primeiro (60 s). Sem ninguém, o painel encerra (regra do Rodrigo).
-#   "Sumiu" é o motor sem `audioAttached: true` (o socket principal) por mais de 5 s: na primeira vez, a passagem fica
-#   em "conferindo" com o cliente na música e confere de novo (tolerância de reconexão; contrato v1.1).
+#   "Sumiu" é o motor sem `audioAttached: true` (o socket principal) por mais de 5 s (Waha::Ligacoes::Resgate).
+# - Só recebe a passagem quem a lista de colegas mostraria: membro da caixa, sem o funil escondendo a conversa.
 # O motor é chamado sem a trava (pode levar segundos); a fase "trocando" impede que outro aviso desfaça a troca no meio.
 class Waha::Ligacoes::Passagem
   include Waha::Ligacoes::GuardaDaPassagem
@@ -21,7 +22,8 @@ class Waha::Ligacoes::Passagem
   MODOS = %w[direto falar_antes].freeze
   PARA_ATENDER = 30.seconds
   PARA_CONECTAR = 10.seconds
-  TOLERANCIA = 5.seconds
+  # Duas tentativas de troca (6 s cada) cabem com folga; passou disso, a troca falhou.
+  PARA_TROCAR = 30.seconds
   # O colega deixou de estar livre entre a lista e o toque: a lista abre de novo.
   ColegaOcupado = Class.new(StandardError)
   # A passagem já mudou (acabou, outro atendeu, venceu): o cartão segue o aviso que chega pelo ActionCable.
@@ -99,6 +101,8 @@ class Waha::Ligacoes::Passagem
     end
     avisar(passagem['para'] - [@agent.id], 'atendida', colega: @agent.available_name)
     agendar(passagem, PARA_CONECTAR)
+    # Como no atender (#3502): a outra ligação deste atendente acaba antes de o áudio dele abrir aqui.
+    Waha::Ligacoes::Atendimento.new(call: @call, agent: @agent, motor: @motor).encerrar_a_outra_do_atendente
     espera.endereco_do_lado
   end
 
@@ -147,29 +151,24 @@ class Waha::Ligacoes::Passagem
   def venceu(id, fase)
     passagem = Waha::Ligacoes::Passagem.de(@call)
     return unless @call.in_progress? && passagem && passagem['id'] == id && passagem['fase'] == fase
-    return conferir_quem_passou(id) if fase == 'conferindo'
-    return resgate.proxima(passagem, id) if passagem['rodada'].present?
+    return resgate.conferir(id) if fase == 'conferindo'
+    return desfazer('falhou', id, trocando: true) if fase == 'trocando'
+    return resgate.proxima(passagem, id) if passagem['rodada'].present? && fase == 'tocando'
 
     desfazer(fase == 'tocando' ? 'nao_atendeu' : 'saiu', id)
   end
 
-  # A passagem acabou sem a troca: quem recebia vê que voltou; o cliente volta para quem passou, se ele ainda estiver.
-  def desfazer(motivo, id)
-    passagem = tirar!(id)
+  # A passagem acabou sem a troca: quem recebia vê que voltou; o cliente volta para quem passou (Resgate#devolver). No
+  # resgate, a rodada toca de novo para os outros pelo tempo que falta.
+  def desfazer(motivo, id, trocando: false)
+    passagem = tirar!(id, trocando: trocando)
     return if passagem.nil?
 
     avisar(destinatarios(passagem), 'desfeita', motivo: motivo)
-    return resgate.proxima(passagem) if passagem['rodada'].present?
-    return devolver_a_quem_passou(passagem, motivo) if espera.principal_no_audio?
+    # Quem passou cancelou: ele está aqui, mesmo no meio de uma rodada.
+    return resgate.continuar(passagem) if passagem['rodada'].present? && motivo != 'cancelou'
 
-    # Quem passou não está no áudio: confere de novo daqui a 5 s, com o cliente na música e ninguém vendo tocar (o
-    # colega já recebeu o "desfeita" e não conta mais como ocupado).
-    conferindo = @call.with_lock do
-      next unless @call.in_progress? && !Waha::Ligacoes::Passagem.em_andamento?(@call)
-
-      gravar!(passagem.merge('fase' => 'conferindo', 'aceito_por' => nil, 'motivo' => motivo))
-    end
-    agendar(conferindo, TOLERANCIA) if conferindo
+    resgate.devolver(passagem, motivo)
   end
 
   private
@@ -179,14 +178,17 @@ class Waha::Ligacoes::Passagem
       raise Voice::CallErrors::CallAlreadyEnded, 'Call already ended' unless @call.in_progress?
       raise Voice::CallErrors::AlreadyAccepted, 'Call is with another agent' unless @call.accepted_by_agent_id == @agent.id
       raise Mudou, 'already passing' if Waha::Ligacoes::Passagem.em_andamento?(@call)
-      raise ColegaOcupado, 'colleague busy' unless Waha::Ligacoes::Colegas.new(call: @call, agent: @agent).livre?(colega)
+      colegas = Waha::Ligacoes::Colegas.new(call: @call, agent: @agent)
+      raise ActiveRecord::RecordNotFound, 'not a colleague of this inbox' unless colegas.candidato?(colega)
+      raise ColegaOcupado, 'colleague busy' unless colegas.livre?(colega)
 
       gravar!(nova(de: @agent, para: [colega.id], modo: modo))
     end
   end
 
   def trocar(passagem)
-    espera.trocar!
+    agendar(passagem, PARA_TROCAR)
+    trocar_no_motor!
     confirmar_troca!(passagem)
     # Quem passou vê com quem ficou; quem recebeu passa a estar com a ligação (no falar antes, sai da conversa a dois).
     avisar([passagem['de'], passagem['aceito_por']], 'passada', colega: passagem['aceito_nome'])
@@ -196,6 +198,18 @@ class Waha::Ligacoes::Passagem
     # O lado extra caiu antes da troca: nada mudou no motor.
     voltar_da_troca(passagem)
     raise Mudou, 'side left'
+  rescue Voice::CallErrors::CallFailed
+    # O motor falhou nas duas tentativas (5xx, tempo): a ligação volta para quem passou, ou segue o resgate.
+    desfazer('falhou', passagem['id'], trocando: true)
+    raise Mudou, 'handover failed'
+  end
+
+  def trocar_no_motor!
+    espera.trocar!
+  rescue Waha::Ligacoes::Espera::SemLado
+    raise
+  rescue Voice::CallErrors::CallFailed
+    espera.trocar!
   end
 
   def voltar_da_troca(passagem)
@@ -218,21 +232,6 @@ class Waha::Ligacoes::Passagem
     end
   end
 
-  def devolver_a_quem_passou(passagem, motivo)
-    espera.tirar_da_espera!
-    avisar([passagem['de']], 'desfeita', motivo: motivo, colega: passagem['aceito_nome'] || nome_de(passagem['para'].first))
-  rescue Voice::CallErrors::CallFailed, Voice::CallErrors::CallAlreadyEnded => e
-    Rails.logger.warn("[waha calls] passagem #{@call.id}: o cliente não voltou para quem passou (#{e.class})")
-  end
-
-  def conferir_quem_passou(id)
-    passagem = tirar!(id)
-    return if passagem.nil?
-    return devolver_a_quem_passou(passagem, passagem['motivo']) if espera.principal_no_audio?
-
-    resgate.comecar(passagem)
-  end
-
   def sair_do_resgate(passagem)
     restantes = passagem['para'] - [@agent.id]
     return resgate.proxima(passagem, passagem['id']) if restantes.empty?
@@ -246,10 +245,6 @@ class Waha::Ligacoes::Passagem
 
   def resgate
     @resgate ||= Waha::Ligacoes::Resgate.new(call: @call, motor: @motor)
-  end
-
-  def nome_de(user_id)
-    User.find_by(id: user_id)&.available_name
   end
 
   def espera

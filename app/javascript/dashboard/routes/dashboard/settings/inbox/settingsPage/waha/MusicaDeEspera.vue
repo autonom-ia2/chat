@@ -11,6 +11,8 @@ import NextButton from 'dashboard/components-next/button/Button.vue';
 
 const props = defineProps({
   situacao: { type: String, default: 'padrao' },
+  // A música salva na caixa é a própria (não muda enquanto uma nova é preparada ou falha no envio).
+  propria: { type: Boolean, default: false },
   nomeDoArquivo: { type: String, default: '' },
   duracao: { type: String, default: '' },
   tocando: { type: Boolean, default: false },
@@ -23,7 +25,6 @@ const emit = defineEmits(['ouvir', 'trocar', 'voltarParaPadrao']);
 const { t } = useI18n();
 const tx = (chave, valores) => t(`LIGACAO_NO_PAINEL.CAIXA.${chave}`, valores);
 
-const propria = computed(() => ['propria', 'pronta'].includes(props.situacao));
 // Voltar para a padrão apaga a música enviada: pede confirmação antes.
 const confirmandoPadrao = ref(false);
 const preparando = computed(() => props.situacao === 'preparando');

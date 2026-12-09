@@ -1,30 +1,44 @@
-# Quem passou a ligação sumiu (aba fechada, internet caiu) e a passagem falhou com o cliente na música (#3512, regra
-# aprovada pelo Rodrigo em 09/12): a ligação toca de novo para quem passou (30 s); depois, para todos os livres da
-# caixa, o sugerido da Atribuição primeiro (60 s). Ninguém atendeu: o painel encerra a ligação, e a conversa fica com
-# "Escrever para o cliente". Cada rodada é uma passagem no modo direto, com `rodada` preenchida.
+# A passagem da ligação (#3512) acabou sem a troca, com o cliente na música: ele volta para quem passou. Se quem passou
+# sumiu (aba fechada, internet caiu; o motor sem `audioAttached: true` por mais de 5 s, contrato v1.1), a regra
+# aprovada pelo Rodrigo em 09/12: a ligação toca de novo para quem passou (30 s); depois, para todos os livres da caixa,
+# o sugerido da Atribuição primeiro (60 s). Ninguém atendeu: o painel encerra a ligação, e a conversa fica com
+# "Escrever para o cliente". Cada rodada é uma passagem no modo direto, com `rodada` preenchida; quem atende e não
+# conecta (ou sai) devolve a rodada aos outros pelo tempo que falta.
 class Waha::Ligacoes::Resgate
   include Waha::Ligacoes::GuardaDaPassagem
 
   RODADAS = { 'quem_passou' => 30.seconds, 'livres' => 60.seconds }.freeze
+  TOLERANCIA = 5.seconds
 
   def initialize(call:, motor:)
     @call = call
     @motor = motor
   end
 
-  def comecar(anterior, rodada = 'quem_passou')
-    para = rodada == 'quem_passou' ? [anterior['de']].compact : livres
-    return encerrar if para.empty?
+  # Fora do resgate: quem passou está no áudio, o cliente volta para ele; senão, a passagem fica em "conferindo" (com
+  # o cliente na música e ninguém vendo tocar) e confere de novo em 5 s.
+  def devolver(passagem, motivo)
+    return voltar_para_quem_passou(passagem, motivo) if espera.principal_no_audio?
 
-    passagem = @call.with_lock do
-      next nil unless @call.in_progress? && !Waha::Ligacoes::Passagem.em_andamento?(@call)
+    conferindo = @call.with_lock do
+      next unless @call.in_progress? && !Waha::Ligacoes::Passagem.em_andamento?(@call)
 
-      gravar!(nova(de: nil, de_nome: anterior['de_nome'], para: para, modo: 'direto', rodada: rodada))
+      gravar!(passagem.merge('fase' => 'conferindo', 'aceito_por' => nil, 'motivo' => motivo))
     end
-    return if passagem.nil?
+    agendar(conferindo, TOLERANCIA) if conferindo
+  end
 
-    aviso.chegou(passagem)
-    agendar(passagem, RODADAS.fetch(rodada))
+  # Os 5 s de "conferindo" acabaram (ou o motor disse que quem passou voltou ao áudio).
+  def conferir(id)
+    passagem = tirar!(id)
+    return if passagem.nil?
+    return voltar_para_quem_passou(passagem, passagem['motivo']) if espera.principal_no_audio?
+
+    comecar(passagem)
+  end
+
+  def comecar(anterior, rodada = 'quem_passou')
+    tocar(anterior, rodada, rodada == 'quem_passou' ? [anterior['de']].compact : livres, RODADAS.fetch(rodada))
   end
 
   # A rodada acabou sem ninguém (`id`: a passagem ainda guardada, que sai agora e avisa quem a via tocar).
@@ -36,7 +50,44 @@ class Waha::Ligacoes::Resgate
     comecar(passagem, 'livres')
   end
 
+  # Quem atendeu na rodada não conectou ou saiu: toca de novo para os outros da rodada pelo tempo que falta.
+  def continuar(passagem, id = nil)
+    tirar!(id) if id
+    falta = passagem['desde'].to_i + RODADAS.fetch(passagem['rodada']).to_i - Time.zone.now.to_i
+    restantes = passagem['para'] - [passagem['aceito_por']]
+    return proxima(passagem) if restantes.empty? || falta <= 0
+
+    tocar(passagem, passagem['rodada'], restantes, falta.seconds, desde: passagem['desde'])
+  end
+
   private
+
+  def tocar(anterior, rodada, para, tempo, desde: nil)
+    return encerrar if para.empty?
+
+    passagem = @call.with_lock do
+      next nil unless @call.in_progress? && !Waha::Ligacoes::Passagem.em_andamento?(@call)
+
+      rodada_nova = nova(de: nil, de_nome: anterior['de_nome'], para: para, modo: 'direto', rodada: rodada)
+      gravar!(desde ? rodada_nova.merge('desde' => desde) : rodada_nova)
+    end
+    return if passagem.nil?
+
+    aviso.chegou(passagem)
+    agendar(passagem, tempo)
+  end
+
+  # Sem o `resume` (o motor falhou), segue o resgate: ninguém fica preso na música.
+  def voltar_para_quem_passou(passagem, motivo)
+    espera.tirar_da_espera!
+    aviso.para([passagem['de']], 'desfeita', motivo: motivo,
+                                             colega: passagem['aceito_nome'] || User.find_by(id: passagem['para'].first)&.available_name)
+  rescue Voice::CallErrors::CallAlreadyEnded
+    nil
+  rescue Voice::CallErrors::CallFailed => e
+    Rails.logger.warn("[waha calls] passagem #{@call.id}: o cliente não voltou para quem passou (#{e.class})")
+    comecar(passagem)
+  end
 
   def livres
     Waha::Ligacoes::Colegas.new(call: @call, agent: nil).lista[:livres].pluck(:id)
@@ -44,5 +95,9 @@ class Waha::Ligacoes::Resgate
 
   def encerrar
     Waha::Ligacoes::Fim.sem_ninguem!(@call, @motor)
+  end
+
+  def espera
+    @espera ||= Waha::Ligacoes::Espera.new(call: @call, motor: @motor)
   end
 end

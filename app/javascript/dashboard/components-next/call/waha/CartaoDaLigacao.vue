@@ -3,7 +3,7 @@
 // próximo passo: botões com nome (nada de só ícone), e todo erro leva a uma ação.
 // O cartão é escuro nos dois temas (como o CallCard), então liga a paleta escura por dentro
 // (`dark`): os tons de aviso e os botões ficam com contraste no fundo escuro.
-import { computed, nextTick, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import Avatar from 'dashboard/components-next/avatar/Avatar.vue';
 import NextButton from 'dashboard/components-next/button/Button.vue';
@@ -117,6 +117,13 @@ watch(
   { immediate: true }
 );
 watch(escolhendo, aberta => emit('lista', aberta));
+// A lista fecha quando o cartão não está mais em ligação nem em espera, ou some: a atualização dos colegas para.
+watch(podeEscolher, pode => {
+  if (!pode) escolhendo.value = false;
+});
+onBeforeUnmount(() => {
+  if (escolhendo.value) emit('lista', false);
+});
 // Fechar a lista devolve o foco ao botão que a abriu.
 const fecharLista = () => {
   escolhendo.value = false;
@@ -401,15 +408,39 @@ const aviso = computed(() => {
 });
 
 // A passagem não deu certo e a ligação voltou sozinha: uma linha só, sem tirar a pessoa da conversa.
+const TEXTO_DE_VOLTA = {
+  nao_atendeu: 'VOLTOU_NAO_ATENDEU',
+  agora_nao: 'VOLTOU_NAO_PODE',
+  nao_deu: 'VOLTOU_NAO_DEU',
+};
 const textoDeVolta = computed(() =>
   props.avisoDeVolta && emLigacao.value
-    ? tx(
-        props.avisoDeVolta === 'nao_atendeu'
-          ? 'VOLTOU_NAO_ATENDEU'
-          : 'VOLTOU_NAO_PODE',
-        { nome: props.colega }
-      )
+    ? tx(TEXTO_DE_VOLTA[props.avisoDeVolta] || 'VOLTOU_NAO_PODE', {
+        nome: props.colega,
+      })
     : ''
+);
+// A barra do tempo da passagem anda em doze passos de classe Tailwind (sem estilo solto).
+const PASSOS_DA_BARRA = [
+  'w-0',
+  'w-1/12',
+  'w-2/12',
+  'w-3/12',
+  'w-4/12',
+  'w-5/12',
+  'w-6/12',
+  'w-7/12',
+  'w-8/12',
+  'w-9/12',
+  'w-10/12',
+  'w-11/12',
+  'w-full',
+];
+const larguraDaPassagem = computed(
+  () =>
+    PASSOS_DA_BARRA[
+      Math.min(12, Math.max(0, Math.round((1 - props.progressoPassagem) * 12)))
+    ]
 );
 
 const TONS = {
@@ -661,7 +692,7 @@ const BOTAO = 'flex-1 !h-11';
         >
           <div
             class="h-full bg-n-blue-9 transition-[width] duration-1000 ease-linear"
-            :style="{ width: `${Math.round((1 - progressoPassagem) * 100)}%` }"
+            :class="larguraDaPassagem"
           />
         </div>
       </div>

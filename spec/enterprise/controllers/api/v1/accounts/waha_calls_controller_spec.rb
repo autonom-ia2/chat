@@ -203,6 +203,18 @@ RSpec.describe 'WAHA Calls API (#3502)', type: :request do
         expect(response.parsed_body).to eq('error' => 'colega_ocupado')
       end
 
+      it 'alguém da conta fora da caixa não recebe a passagem: 404, sem tocar e sem mexer no motor' do
+        de_fora = create(:user, account: account, role: :agent)
+        allow(OnlineStatusTracker).to receive(:get_available_users)
+          .and_return({ agent.id.to_s => 'online', de_fora.id.to_s => 'online' })
+
+        post "#{base}/#{em_curso.id}/passagem", params: { user_id: de_fora.id }, headers: agent.create_new_auth_token, as: :json
+
+        expect(response).to have_http_status(:not_found)
+        expect(client).not_to have_received(:c2y_call_hold)
+        expect(Waha::Ligacoes::Passagem.de(em_curso.reload)).to be_nil
+      end
+
       it 'o colega aceita e recebe o endereço do áudio' do
         allow(client).to receive(:c2y_call_audio_url).and_return('wss://motor/c2y/calls/audio?token=lado')
         post "#{base}/#{em_curso.id}/passagem", params: { user_id: colega.id }, headers: agent.create_new_auth_token, as: :json

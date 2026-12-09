@@ -70,6 +70,22 @@ describe Waha::Ligacoes::Passagem do
       expect(guardada).to be_nil
     end
 
+    it 'colega de fora da caixa não existe para a passagem (404) e nada muda no motor' do
+      de_fora = create(:user, account: account, role: :agent)
+      online[de_fora.id.to_s] = 'online'
+
+      expect { passagem(marina).iniciar(de_fora, 'direto') }.to raise_error(ActiveRecord::RecordNotFound)
+      expect(client).not_to have_received(:c2y_call_hold)
+      expect(guardada).to be_nil
+    end
+
+    it 'colega que o funil esconde da conversa não existe para a passagem' do
+      allow(Crm::Access::Recipients).to receive(:new).and_return(instance_double(Crm::Access::Recipients, blocked_user_ids: [bruno.id]))
+
+      expect { passagem(marina).iniciar(bruno, 'direto') }.to raise_error(ActiveRecord::RecordNotFound)
+      expect(ActionCable.server).not_to avisos_para(bruno, 'chegou')
+    end
+
     it 'só quem está com a ligação passa' do
       expect { passagem(ana).iniciar(bruno, 'direto') }.to raise_error(Voice::CallErrors::AlreadyAccepted)
     end
@@ -149,6 +165,61 @@ describe Waha::Ligacoes::Passagem do
       expect { passagem(bruno).conectou }.to raise_error(described_class::Mudou)
       expect(call.reload.accepted_by_agent_id).to eq(marina.id)
       expect(client).to have_received(:c2y_call_resume)
+    end
+
+    it 'a troca marca o vigia da fase "trocando"' do
+      passagem(bruno).aceitar
+
+      expect { passagem(bruno).conectou }.to have_enqueued_job(Waha::Ligacoes::PassagemJob).with(call.id, anything, 'trocando')
+    end
+
+    it 'a troca falhou no motor (5xx): tenta de novo uma vez e, na segunda falha, o cliente volta para quem passou' do
+      allow(client).to receive(:c2y_call_handover).and_raise(Waha::Client::Error.new('boom', status: 500))
+      passagem(bruno).aceitar
+
+      expect { passagem(bruno).conectou }.to raise_error(described_class::Mudou)
+      expect(client).to have_received(:c2y_call_handover).twice
+      expect(guardada).to be_nil
+      expect(call.reload.accepted_by_agent_id).to eq(marina.id)
+      expect(client).to have_received(:c2y_call_resume)
+      expect(ActionCable.server).to have_received(:broadcast)
+        .with(marina.pubsub_token, hash_including(data: hash_including(tipo: 'desfeita', motivo: 'falhou')))
+    end
+
+    it 'a primeira tentativa da troca falhou e a segunda deu certo: a ligação passa' do
+      tentativas = 0
+      allow(client).to receive(:c2y_call_handover) do
+        tentativas += 1
+        raise Waha::Client::Error.new('boom', status: 502) if tentativas == 1
+
+        {}
+      end
+      passagem(bruno).aceitar
+      passagem(bruno).conectou
+
+      expect(call.reload.accepted_by_agent_id).to eq(bruno.id)
+    end
+
+    it 'a troca ficou presa sem resposta do motor: o vigia devolve o cliente a quem passou' do
+      passagem(bruno).aceitar
+      presa = guardada.merge('fase' => 'trocando')
+      call.update!(meta: call.meta.merge(described_class::CHAVE => presa))
+
+      passagem(marina).venceu(presa['id'], 'trocando')
+
+      expect(guardada).to be_nil
+      expect(client).to have_received(:c2y_call_resume)
+    end
+
+    it 'quem recebe a passagem e estava em outra ligação: a outra acaba antes de o áudio dele abrir' do
+      outra = create(:call, account: account, inbox: inbox, provider: :waha, provider_call_id: 'C2', status: 'in_progress',
+                            conversation: create(:conversation, inbox: inbox, account: account),
+                            accepted_by_agent_id: bruno.id, started_at: 2.minutes.ago)
+
+      passagem(bruno).aceitar
+
+      expect(motor).to have_received(:encerrar).with('C2')
+      expect(outra.reload.status).to eq('completed')
     end
   end
 
@@ -240,6 +311,42 @@ describe Waha::Ligacoes::Passagem do
 
       expect(call.reload.accepted_by_agent_id).to eq(ana.id)
       expect(ActionCable.server).to avisos_para(bruno, 'atendida')
+    end
+
+    it 'nos livres, quem atende e não conecta em 10 s devolve a rodada aos outros pelo tempo que falta' do
+      ate_o_resgate
+      passagem(marina).venceu(guardada['id'], 'tocando')
+      passagem(ana).aceitar
+
+      expect { passagem(marina).venceu(guardada['id'], 'conectando') }
+        .to have_enqueued_job(Waha::Ligacoes::PassagemJob).with(call.id, anything, 'tocando')
+      expect(guardada).to include('rodada' => 'livres', 'para' => [bruno.id], 'fase' => 'tocando')
+      expect(call.reload.status).to eq('in_progress')
+      expect(ActionCable.server).to avisos_para(bruno, 'chegou')
+    end
+
+    it 'nos livres, "Agora não" depois de atender devolve a rodada; sem tempo sobrando, encerra' do
+      ate_o_resgate
+      passagem(marina).venceu(guardada['id'], 'tocando')
+      passagem(ana).aceitar
+      passagem(ana).recusar
+      expect(guardada).to include('para' => [bruno.id])
+
+      travel(61.seconds) do
+        passagem(bruno).aceitar
+        passagem(bruno).recusar
+      end
+
+      expect(call.reload).to have_attributes(status: 'completed', end_reason: 'hold_abandoned')
+    end
+
+    it 'a volta para quem passou falhou no motor: segue o resgate, ninguém fica preso na música' do
+      allow(motor).to receive(:ligacao).and_return({ 'id' => 'C1', 'audioAttached' => true })
+      allow(client).to receive(:c2y_call_resume).and_raise(Waha::Client::Error.new('boom', status: 500))
+
+      passagem(marina).venceu(guardada['id'], 'tocando')
+
+      expect(guardada).to include('rodada' => 'quem_passou', 'para' => [marina.id])
     end
 
     it 'quem passou voltou ao áudio dentro dos 5 s: o cliente volta para ele, sem resgate' do

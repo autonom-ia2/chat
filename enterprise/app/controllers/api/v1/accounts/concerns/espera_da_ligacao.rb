@@ -35,6 +35,7 @@ module Api::V1::Accounts::Concerns::EsperaDaLigacao
     modo = params[:modo].to_s.presence || 'direto'
     return render json: { error: 'modo' }, status: :unprocessable_entity unless Waha::Ligacoes::Passagem::MODOS.include?(modo)
 
+    # Fora da caixa ou escondido pelo funil: 404, como quem não existe (Passagem#abrir! confere com a lista de colegas).
     passagem_da_ligacao.iniciar(Current.account.users.find(params.require(:user_id)), modo)
     head :ok
   end

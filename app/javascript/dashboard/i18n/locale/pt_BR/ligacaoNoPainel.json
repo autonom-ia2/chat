@@ -95,6 +95,7 @@
       "VOLTANDO_TITULO": "Voltando para o cliente…",
       "VOLTANDO_TEXTO": "Já estamos tirando o cliente da música. Fique na linha.",
       "VOLTOU_NAO_PODE": "{nome} não pode pegar agora. Você está de volta com o cliente.",
+      "VOLTOU_NAO_DEU": "Não deu para passar para {nome}. Você está de volta com o cliente.",
       "ATENDER_E_FALAR_COM": "Atender e falar com {nome}",
       "RECEBE_PROBLEMA_TITULO": "Não deu para atender aqui",
       "RECEBE_PROBLEMA_TEXTO": "Libere o microfone e toque em Tentar de novo. Se não der, toque em Agora não: a ligação volta para {nome}.",

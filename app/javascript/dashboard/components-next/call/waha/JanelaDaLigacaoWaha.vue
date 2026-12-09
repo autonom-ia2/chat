@@ -169,6 +169,8 @@ watch(
 );
 
 const temporizadores = new Map();
+// A lista de colegas aberta em cada cartão, atualizada a cada 10 s.
+const listasAbertas = new Map();
 const limitesDoToque = new Map();
 const limitarOToque = ligacao => {
   if (!AINDA_TOCANDO.includes(ligacao.estado)) return;
@@ -204,6 +206,12 @@ watch(
       .map(l => `${l.id}:${l.estado}:${l.avisoDeVolta}`)
       .join(','),
   () => {
+    // O cartão saiu com a lista de colegas aberta: a atualização dela para.
+    listasAbertas.forEach((intervalo, id) => {
+      if (ligacoes.ligacoes.some(l => l.id === id)) return;
+      clearInterval(intervalo);
+      listasAbertas.delete(id);
+    });
     ligacoes.ligacoes.forEach(ligacao => {
       limitarOToque(ligacao);
       apagarOAvisoDeVolta(ligacao);
@@ -247,12 +255,14 @@ const estadoDoErroDaApi = (erro, ligacao) => {
 let ouvirAudio;
 
 // Tenta voltar ao áudio por até 30 s, com uma senha nova a cada tentativa. Com o cliente na música, volta para lá.
+// `voltaPara` guarda para onde o cartão volta; a espera, a volta ao cliente e a passagem desfeita que chegam no meio
+// da reconexão o atualizam.
 const reconectar = async ligacao => {
-  let depois = ESTADOS.EM_LIGACAO;
-  if (CLIENTE_NA_MUSICA.includes(ligacao.estado)) depois = ligacao.estado;
-  else if (ligacao.emEsperaDesde) depois = ESTADOS.EM_ESPERA;
+  let voltaPara = ESTADOS.EM_LIGACAO;
+  if (CLIENTE_NA_MUSICA.includes(ligacao.estado)) voltaPara = ligacao.estado;
+  else if (ligacao.emEsperaDesde) voltaPara = ESTADOS.EM_ESPERA;
   const comeco = Date.now();
-  mudar(ligacao, { estado: ESTADOS.RECONECTANDO, progresso: 0 });
+  mudar(ligacao, { estado: ESTADOS.RECONECTANDO, progresso: 0, voltaPara });
   const progresso = setInterval(() => {
     mudar(ligacao, {
       progresso: Math.min(1, (Date.now() - comeco) / VOLTAR_EM_MS),
@@ -268,8 +278,13 @@ const reconectar = async ligacao => {
         // eslint-disable-next-line no-await-in-loop
         const { data } = await LigacoesWahaAPI.enderecoDoAudio(ligacao.id);
         if (!aindaEm(ligacao, ESTADOS.RECONECTANDO)) return;
+        const atual = ligacoes.ligacoes.find(l => l.id === ligacao.id);
         // eslint-disable-next-line no-await-in-loop
-        await ouvirAudio(ligacao, data.audio_url, depois);
+        await ouvirAudio(
+          ligacao,
+          data.audio_url,
+          atual?.voltaPara || voltaPara
+        );
         return;
       } catch (erro) {
         // A ligação acabou enquanto voltava: o aviso do servidor diz como.
@@ -370,6 +385,11 @@ const receber = async ligacao => {
       });
     return;
   }
+  // Como no atender: o servidor encerra a outra ligação deste atendente; o cartão dela sai antes de o áudio abrir,
+  // para o fechamento do áudio dela não virar uma reconexão.
+  const outra = ligacoes.ligacoes.find(
+    l => l.id !== ligacao.id && EM_CURSO.includes(l.estado)
+  );
   let url;
   try {
     ({
@@ -386,6 +406,7 @@ const receber = async ligacao => {
     if (!ligacoes.emCurso) fecharAudio();
     return;
   }
+  if (outra) ligacoes.remover(outra.id);
   const depois =
     ligacao.modoPassagem === 'falar_antes'
       ? ESTADOS.FALANDO_COM_COLEGA
@@ -468,14 +489,22 @@ const esperar = async ligacao => {
   });
   try {
     const { data } = await LigacoesWahaAPI.esperar(ligacao.id);
-    if (!aindaEm(ligacao, ESTADOS.EM_LIGACAO)) return;
-    mudar(ligacao, {
-      estado: ESTADOS.EM_ESPERA,
-      aguardando: '',
-      emEsperaDesde: data?.em_espera_desde
-        ? data.em_espera_desde * 1000
-        : Date.now(),
-    });
+    const emEsperaDesde = data?.em_espera_desde
+      ? data.em_espera_desde * 1000
+      : Date.now();
+    // O cliente já está na música, mesmo que o cartão tenha mudado no meio (reconectando volta para a espera).
+    if (aindaEm(ligacao, ESTADOS.EM_LIGACAO))
+      mudar(ligacao, {
+        estado: ESTADOS.EM_ESPERA,
+        aguardando: '',
+        emEsperaDesde,
+      });
+    else
+      mudar(ligacao, {
+        aguardando: '',
+        emEsperaDesde,
+        voltaPara: ESTADOS.EM_ESPERA,
+      });
   } catch (erro) {
     mudar(ligacao, {
       aguardando: '',
@@ -494,20 +523,33 @@ const pausa = ms =>
 const voltarParaOCliente = async ligacao => {
   mudar(ligacao, { aguardando: 'retomar' });
   for (let tentativa = 0; tentativa < TENTATIVAS_DE_VOLTAR; tentativa += 1) {
-    if (!aindaEm(ligacao, ESTADOS.EM_ESPERA)) return;
+    if (!aindaEm(ligacao, ESTADOS.EM_ESPERA)) {
+      mudar(ligacao, { aguardando: '' });
+      return;
+    }
     try {
       // eslint-disable-next-line no-await-in-loop
       await LigacoesWahaAPI.voltarParaOCliente(ligacao.id);
+      // O cliente voltou, mesmo que o cartão tenha mudado no meio (reconectando volta para a ligação).
       if (aindaEm(ligacao, ESTADOS.EM_ESPERA))
         mudar(ligacao, {
           estado: ESTADOS.EM_LIGACAO,
           aguardando: '',
           emEsperaDesde: null,
         });
+      else
+        mudar(ligacao, {
+          aguardando: '',
+          emEsperaDesde: null,
+          voltaPara: ESTADOS.EM_LIGACAO,
+        });
       return;
     } catch (erro) {
       // A ligação acabou: o aviso do servidor diz como.
-      if (erro?.response?.status === 409) return;
+      if (erro?.response?.status === 409) {
+        mudar(ligacao, { aguardando: '' });
+        return;
+      }
     }
     // eslint-disable-next-line no-await-in-loop
     await pausa(ENTRE_TENTATIVAS_MS);
@@ -534,7 +576,6 @@ const carregarColegas = async ligacao => {
   }
 };
 
-const listasAbertas = new Map();
 const lista = (ligacao, aberta) => {
   clearInterval(listasAbertas.get(ligacao.id));
   listasAbertas.delete(ligacao.id);

@@ -95,6 +95,7 @@
       "VOLTANDO_TITULO": "Going back to the customer…",
       "VOLTANDO_TEXTO": "We're taking the customer off the music. Stay on the line.",
       "VOLTOU_NAO_PODE": "{nome} can't take it now. You are back with the customer.",
+      "VOLTOU_NAO_DEU": "Couldn't pass the call to {nome}. You're back with the customer.",
       "ATENDER_E_FALAR_COM": "Answer and talk to {nome}",
       "RECEBE_PROBLEMA_TITULO": "Couldn't answer here",
       "RECEBE_PROBLEMA_TEXTO": "Allow the microphone and tap Try again. If it doesn't work, tap Not now: the call goes back to {nome}.",

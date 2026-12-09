@@ -25,11 +25,11 @@ module Waha::Ligacoes::GuardaDaPassagem
     passagem
   end
 
-  # Tira a passagem `id` (se ainda for ela e não estiver no meio da troca) e a devolve.
-  def tirar!(id)
+  # Tira a passagem `id` (se ainda for ela e não estiver no meio da troca, salvo quando a troca falhou) e a devolve.
+  def tirar!(id, trocando: false)
     @call.with_lock do
       atual = @call.meta.to_h[CHAVE]
-      next nil unless atual && atual['id'] == id && atual['fase'] != 'trocando'
+      next nil unless atual && atual['id'] == id && (trocando || atual['fase'] != 'trocando')
 
       @call.update!(meta: @call.meta.except(CHAVE))
       atual

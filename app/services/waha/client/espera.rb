@@ -10,9 +10,10 @@ module Waha::Client::Espera
     post("/api/#{session}/c2y/calls/#{URI.encode_www_form_component(call_id)}/resume")
   end
 
-  # 409 quando o lado extra não está conectado: nada muda no motor.
+  # 409 quando o lado extra não está conectado: nada muda no motor. Tempo curto: o painel tenta duas vezes dentro da
+  # requisição do navegador (Waha::Ligacoes::Passagem#trocar).
   def c2y_call_handover(session:, call_id:)
-    post("/api/#{session}/c2y/calls/#{URI.encode_www_form_component(call_id)}/handover")
+    post("/api/#{session}/c2y/calls/#{URI.encode_www_form_component(call_id)}/handover", timeout: 6)
   end
 
   # O motor baixa a música (até 10 s), confere o sha256 e o formato; com erro, a música da sessão não muda.
