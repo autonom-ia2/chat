@@ -193,6 +193,20 @@ RSpec.describe 'WAHA Calls API (#3502)', type: :request do
         expect(em_curso.reload.meta.to_h).not_to have_key(Waha::Ligacoes::Espera::CHAVE)
       end
 
+      it 'recarregou no meio da passagem: quem passou volta com ela; o colega do falar antes não retoma (#3599)' do
+        post "#{base}/#{em_curso.id}/passagem", params: { user_id: colega.id, modo: 'falar_antes' },
+                                                headers: agent.create_new_auth_token, as: :json
+
+        get "#{base}/ativa", headers: agent.create_new_auth_token, as: :json
+        expect(response.parsed_body['passagem']).to include('fase' => 'tocando', 'modo' => 'falar_antes',
+                                                            'colega' => colega.available_name)
+
+        # O áudio do colega saiu ao recarregar: o motor desfaz a conversa a dois (AvisoDoMotor#lado_saiu), e ele não
+        # tem ligação para retomar.
+        get "#{base}/ativa", headers: colega.create_new_auth_token, as: :json
+        expect(response).to have_http_status(:no_content)
+      end
+
       describe 'pedidos da passagem que falam com o motor: num job, sem prender a tela (#3599)' do
         before do
           allow(client).to receive(:c2y_call_audio_url).and_return('wss://motor/c2y/calls/audio?token=lado')

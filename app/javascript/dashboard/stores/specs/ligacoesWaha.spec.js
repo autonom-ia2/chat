@@ -1,6 +1,6 @@
 import { setActivePinia, createPinia } from 'pinia';
 import { ESTADOS } from 'dashboard/components-next/call/waha/estados';
-import { useLigacoesWahaStore } from '../ligacoesWaha';
+import { destinoDaReconexao, useLigacoesWahaStore } from '../ligacoesWaha';
 
 const toque = (id, extra = {}) => ({
   id,
@@ -537,5 +537,85 @@ describe('ligação feita pelo atendente (#3509)', () => {
       estado: ESTADOS.ENCERRADA,
       duracaoFinal: 65,
     });
+  });
+});
+
+describe('recarregou a página no meio da passagem (#3599)', () => {
+  let ligacoes;
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    ligacoes = useLigacoesWahaStore();
+  });
+
+  it('quem passou no falar antes: volta para a conversa a dois, com o botão de passar para o colega', () => {
+    ligacoes.retomar(
+      toque(1, {
+        started_at: 1700000000,
+        em_espera_desde: 1700000100,
+        passagem: {
+          fase: 'falando',
+          modo: 'falar_antes',
+          colega: 'Bruno Lima',
+          desde: 1700000100,
+        },
+      })
+    );
+
+    expect(ligacoes.emCurso).toMatchObject({
+      estado: ESTADOS.RECONECTANDO,
+      voltaPara: ESTADOS.FALANDO_COM_COLEGA,
+      colega: 'Bruno Lima',
+      modoPassagem: 'falar_antes',
+    });
+    // A reconexão segue o destino que a retomada deu, não a espera.
+    expect(destinoDaReconexao(ligacoes.emCurso)).toBe(
+      ESTADOS.FALANDO_COM_COLEGA
+    );
+
+    // O aviso de que a passagem aconteceu, chegando ainda na reconexão, vale.
+    ligacoes.passagem({ id: 1, tipo: 'passada', colega: 'Bruno Lima' });
+    expect(ligacoes.ligacoes[0]).toMatchObject({
+      estado: ESTADOS.POR_COLEGA,
+      passada: true,
+    });
+  });
+
+  it('quem passou enquanto o colega ainda não atendeu: volta chamando, com a barra do toque de onde estava', () => {
+    ligacoes.retomar(
+      toque(1, {
+        em_espera_desde: 1700000100,
+        passagem: {
+          fase: 'tocando',
+          modo: 'direto',
+          colega: 'Bruno Lima',
+          desde: 1700000100,
+        },
+      })
+    );
+
+    expect(ligacoes.emCurso).toMatchObject({
+      voltaPara: ESTADOS.PASSANDO,
+      colega: 'Bruno Lima',
+      passagemDesde: 1700000100000,
+    });
+
+    // O colega não atendeu: o cartão volta para a ligação quando o áudio abrir.
+    ligacoes.passagem({ id: 1, tipo: 'desfeita', motivo: 'nao_atendeu' });
+    expect(ligacoes.emCurso).toMatchObject({
+      estado: ESTADOS.RECONECTANDO,
+      voltaPara: ESTADOS.EM_LIGACAO,
+      avisoDeVolta: 'nao_atendeu',
+    });
+  });
+
+  it('sem passagem (ou do lado do colega, que não recebe uma): volta reconectando como antes', () => {
+    ligacoes.retomar(toque(1, { em_espera_desde: 1700000100 }));
+
+    expect(ligacoes.emCurso).toMatchObject({
+      estado: ESTADOS.RECONECTANDO,
+      voltaPara: '',
+      colega: '',
+    });
+    expect(destinoDaReconexao(ligacoes.emCurso)).toBe(ESTADOS.EM_ESPERA);
   });
 });

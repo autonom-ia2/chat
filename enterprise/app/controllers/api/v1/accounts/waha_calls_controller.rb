@@ -80,12 +80,12 @@ class Api::V1::Accounts::WahaCallsController < Api::V1::Accounts::BaseController
     head :accepted
   end
 
-  # A ligação em curso de quem pediu (a página recarregou no meio dela), ou 204.
+  # A ligação em curso de quem pediu (a página recarregou no meio dela), ou 204. Com a passagem que ele começou (#3599).
   def ativa
     call = Current.account.calls.waha.where(accepted_by_agent_id: Current.user.id, status: 'in_progress').order(:id).last
     return head :no_content if call.nil?
 
-    render json: Waha::Ligacoes::Dados.de(call)
+    render json: Waha::Ligacoes::Dados.da_retomada(call, Current.user)
   end
 
   # Quem vê a caixa lê a chave; só quem gerencia as caixas muda (`pode_mudar`). `motivo` diz por que ainda não dá.

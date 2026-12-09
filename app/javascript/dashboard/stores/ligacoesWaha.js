@@ -121,6 +121,15 @@ export const estadoDoFim = (ligacao, data) => {
   return ESTADOS.PERDIDA;
 };
 
+// Para onde o cartão volta quando o áudio reconectar. Com o cliente na música, para lá; a página recarregada já volta
+// reconectando, com o destino que o servidor deu (a passagem em curso, #3599).
+export const destinoDaReconexao = ligacao => {
+  if (CLIENTE_NA_MUSICA.includes(ligacao.estado)) return ligacao.estado;
+  if (ligacao.estado === ESTADOS.RECONECTANDO && ligacao.voltaPara)
+    return ligacao.voltaPara;
+  return ligacao.emEsperaDesde ? ESTADOS.EM_ESPERA : ESTADOS.EM_LIGACAO;
+};
+
 // Só muda o cartão que ainda esperava o fim: os já encerrados ficam como estão.
 const ESPERA_O_FIM = [...AINDA_TOCANDO, ...EM_CURSO];
 
@@ -138,14 +147,25 @@ export const useLigacoesWahaStore = defineStore('ligacoesWaha', {
     },
 
     // A ligação em curso de quem recarregou a página: volta reconectando (e para a espera, se o cliente estava nela).
-    // A feita pelo atendente (#3509) volta como feita, com as ações e as mensagens prontas dela.
+    // A feita pelo atendente (#3509) volta como feita, com as ações e as mensagens prontas dela. A passagem que ele
+    // começou (#3599) volta com ela: chamando o colega, ou conversando com ele no falar antes.
     retomar(data) {
       this.remover(data.id);
+      const { passagem } = data;
       this.ligacoes.unshift({
         ...daLigacao(data),
         ...(data.direction === 'outbound' && { saida: {} }),
         estado: ESTADOS.RECONECTANDO,
         inicio: data.started_at ? data.started_at * 1000 : Date.now(),
+        ...(passagem && {
+          voltaPara:
+            passagem.fase === 'falando'
+              ? ESTADOS.FALANDO_COM_COLEGA
+              : ESTADOS.PASSANDO,
+          colega: passagem.colega || '',
+          modoPassagem: passagem.modo || 'direto',
+          passagemDesde: passagem.desde ? passagem.desde * 1000 : null,
+        }),
       });
     },
 

@@ -450,6 +450,40 @@ describe Waha::Ligacoes::Passagem do
     end
   end
 
+  describe 'recarregou a página no meio da passagem (Dados.da_retomada, #3599)' do
+    def retomada(quem)
+      Waha::Ligacoes::Dados.da_retomada(call.reload, quem)[:passagem]
+    end
+
+    it 'quem passou volta chamando o colega, e depois conversando com ele no falar antes' do
+      passagem(marina).iniciar(bruno, 'falar_antes')
+      expect(retomada(marina)).to include(fase: 'tocando', modo: 'falar_antes', colega: 'Bruno Lima', desde: be_present)
+
+      passagem(bruno).aceitar
+      passagem(bruno).conectou
+      expect(retomada(marina)).to include(fase: 'falando', colega: 'Bruno Lima')
+    end
+
+    it 'só para quem passou: o colega, o toque e quem vê a conversa não recebem a passagem' do
+      passagem(marina).iniciar(bruno, 'direto')
+
+      expect(retomada(bruno)).to be_nil
+      expect(Waha::Ligacoes::Dados.de(call.reload)).not_to have_key(:passagem)
+    end
+
+    it 'no resgate e conferindo, o cartão volta para a espera (sem passagem)' do
+      allow(motor).to receive(:ligacao).and_return({ 'id' => 'C1', 'audioAttached' => false })
+      passagem(marina).iniciar(bruno, 'direto')
+      passagem(marina).venceu(guardada['id'], 'tocando')
+      expect(guardada).to include('fase' => 'conferindo')
+      expect(retomada(marina)).to be_nil
+
+      passagem(marina).venceu(guardada['id'], 'conferindo')
+      expect(guardada).to include('rodada' => 'quem_passou')
+      expect(retomada(marina)).to be_nil
+    end
+  end
+
   describe '.do_motor' do
     it 'o lado extra entrou: vale como o "conectou" do navegador do colega' do
       passagem(marina).iniciar(bruno, 'direto')

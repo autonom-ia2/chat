@@ -25,7 +25,11 @@ import {
   motivoDoErroDoMicrofone,
   silenciar,
 } from 'dashboard/composables/audioDaLigacaoWaha';
-import { EM_CURSO, useLigacoesWahaStore } from 'dashboard/stores/ligacoesWaha';
+import {
+  EM_CURSO,
+  destinoDaReconexao,
+  useLigacoesWahaStore,
+} from 'dashboard/stores/ligacoesWaha';
 import CartaoDaLigacao from './CartaoDaLigacao.vue';
 import {
   AINDA_TOCANDO,
@@ -268,9 +272,7 @@ let ouvirAudio;
 // `voltaPara` guarda para onde o cartão volta; a espera, a volta ao cliente e a passagem desfeita que chegam no meio
 // da reconexão o atualizam.
 const reconectar = async ligacao => {
-  let voltaPara = ESTADOS.EM_LIGACAO;
-  if (CLIENTE_NA_MUSICA.includes(ligacao.estado)) voltaPara = ligacao.estado;
-  else if (ligacao.emEsperaDesde) voltaPara = ESTADOS.EM_ESPERA;
+  const voltaPara = destinoDaReconexao(ligacao);
   const comeco = Date.now();
   mudar(ligacao, { estado: ESTADOS.RECONECTANDO, progresso: 0, voltaPara });
   const progresso = setInterval(() => {
