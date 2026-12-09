@@ -1618,8 +1618,18 @@ jobs:
             case "$INSTANCE_STATE" in
               pending|running)
                 esperar_a_ponte_de_voz "$BLUE_INSTANCE_ID"
-                aws ec2 stop-instances --instance-ids "$BLUE_INSTANCE_ID" >/dev/null
-                aws ec2 wait instance-stopped --instance-ids "$BLUE_INSTANCE_ID"
+                # A espera pode passar de 30 min: um rollback nesse meio-tempo põe a blue de volta no ar. Relido antes
+                # de parar, para nunca desligar a instância que atende.
+                read_deploy_freeze
+                read_listener_destination "$LISTENER_ARN"
+                current_instance=$(aws ssm get-parameter --name "$CURRENT_INSTANCE_PARAMETER" --query Parameter.Value --output text)
+                if [ "$DEPLOY_FREEZE" = on ] || [ "$BLUE_INSTANCE_ID" = "$ACTIVE_INSTANCE_ID" ] || [ "$BLUE_INSTANCE_ID" = "$current_instance" ]; then
+                  echo "::warning::Um rollback pôs a blue de volta (ou congelou a produção) durante a espera da ponte de voz: a blue continua ligada."
+                  if [ "$DEPLOY_FREEZE" = on ]; then exit 0; fi
+                else
+                  aws ec2 stop-instances --instance-ids "$BLUE_INSTANCE_ID" >/dev/null
+                  aws ec2 wait instance-stopped --instance-ids "$BLUE_INSTANCE_ID"
+                fi
                 ;;
               stopping)
                 aws ec2 wait instance-stopped --instance-ids "$BLUE_INSTANCE_ID"

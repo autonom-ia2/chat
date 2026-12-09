@@ -29,7 +29,8 @@ class Waha::Ligacoes::Ia::Decisao
     nil
   end
 
-  # A agente que atende esta ligação, ou nil. "Passar para Bia" no cartão usa para atender já.
+  # A agente que atende esta ligação, ou nil. "Deixar com Bia" no cartão usa para atender já, e a ponte confere de novo
+  # na hora de atender (#3530).
   def quem_atende
     return unless @call.account.feature_enabled?(Autonomia::Agents::LigacoesNaTela::FLAG)
 

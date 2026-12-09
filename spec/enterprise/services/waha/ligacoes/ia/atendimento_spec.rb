@@ -50,7 +50,8 @@ describe Waha::Ligacoes::Ia::Atendimento do
     # Relógio parado já no atender: o travel zera os microssegundos e a duração sairia 41 com o started_at fracionado.
     freeze_time do
       atendimento.atender
-      travel(42.seconds) { atendimento.desligar('agent_hangup') }
+      travel(42.seconds)
+      atendimento.desligar('agent_hangup')
     end
 
     expect(motor).to have_received(:encerrar).with('C1')
@@ -63,5 +64,23 @@ describe Waha::Ligacoes::Ia::Atendimento do
     atendimento.desligar('agent_hangup')
 
     expect(motor).not_to have_received(:encerrar)
+  end
+
+  # #3530: o dado novo (quem atendeu é a agente, sem atendente da equipe) passa pela linha WAHA de verdade e pelo que
+  # o painel serializa da conversa e da mensagem. Sem stub: foi assim que o Call#to_number da caixa WAHA escapou (#3555).
+  it 'a linha WAHA de verdade recebe a agente e a conversa e a mensagem continuam serializando' do
+    allow(Waha::Ligacoes::LinhaDaConversa).to receive(:atualizar!).and_call_original
+    resumo = { 'call_id' => 'C1', 'outcome' => 'ringing', 'is_video' => false, 'at' => Time.current.iso8601 }
+    linha = build(:message, message_type: :activity, inbox: inbox, account: account, conversation: conversation,
+                            content: 'Ligação de voz recebida', content_attributes: { 'waha_call_summary' => resumo })
+    Waha::RichNative::InternalWrite.mark!(linha).save!
+
+    atendimento.atender
+    atendimento.desligar('agent_disconnected')
+
+    expect(linha.reload.content_attributes['waha_call_summary']).to include('outcome' => 'accepted', 'agente' => 'Bia', 'caiu' => true)
+    expect { linha.push_event_data.to_json }.not_to raise_error
+    expect { conversation.reload.push_event_data.to_json }.not_to raise_error
+    expect { Waha::Ligacoes::Dados.de(call.reload).to_json }.not_to raise_error
   end
 end

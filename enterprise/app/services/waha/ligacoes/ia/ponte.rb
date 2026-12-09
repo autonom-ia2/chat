@@ -164,7 +164,11 @@ class Waha::Ligacoes::Ia::Ponte
       dado = ler_do_motor
       next enviar_ia(type: 'input_audio_buffer.append', audio: Base64.strict_encode64(Audio.subir(dado))) if dado.is_a?(String)
       next if dado.is_a?(Hash)
-      return terminar(:cliente) unless voltar_ao_motor
+
+      volta = voltar_ao_motor
+      # Só o motor dizendo que a ligação acabou é "o cliente desligou". Sem resposta dele, a agente desliga e avisa a
+      # equipe: senão o registro ficaria "em andamento" esperando um aviso que pode não vir.
+      return terminar(volta == :encerrada ? :cliente : :motor_sumiu) unless volta == true
     end
   end
 
@@ -174,15 +178,17 @@ class Waha::Ligacoes::Ia::Ponte
     nil
   end
 
-  # O áudio do motor caiu: volta com senha nova enquanto o motor disser que a ligação segue (até 30 s).
+  # O áudio do motor caiu: volta com senha nova enquanto o motor disser que a ligação segue (até 30 s). true quando
+  # voltou, :encerrada quando o motor diz que ela acabou, false quando o prazo passou sem resposta.
   def voltar_ao_motor
     limite = relogio + VOLTA_DO_MOTOR
     @motor&.fechar
     @motor = nil
     while relogio < limite
-      return false unless fora_do_laco { @ligacao.em_curso_no_motor? }
+      em_curso = fora_do_laco { @ligacao.em_curso_no_motor? }
+      return :encerrada if em_curso == false
 
-      @motor = tentar_abrir_motor
+      @motor = tentar_abrir_motor if em_curso
       return true if @motor
 
       sleep 1

@@ -9,14 +9,15 @@ class Waha::Ligacoes::Ia::Ligacao
 
   attr_reader :call, :agent, :chave
 
-  # nil quando a agente não pode atender esta (a ligação parou de tocar, a conta perdeu a chave, a agente desligou).
+  # nil quando a agente não pode atender esta (a ligação parou de tocar, a conta perdeu a chave, a agente desligou ou
+  # deixou de atender ligações, outra agente passou a responder pela conversa).
   def self.preparar(call_id, agent_id)
     call = Call.waha.find_by(id: call_id)
     return if call.nil? || call.status != 'ringing'
 
-    agent = Autonomia::Agents::Agent.find_by(id: agent_id, account_id: call.account_id)
     chave = Sessao.chave(call.account)
-    return if agent.nil? || chave.nil? || !agent.atende_cliente?
+    agent = Waha::Ligacoes::Ia::Decisao.new(call).quem_atende
+    return if chave.nil? || agent.nil? || agent.id != agent_id.to_i
 
     new(call, agent, chave)
   end
@@ -63,7 +64,8 @@ class Waha::Ligacoes::Ia::Ligacao
       falas = Array(@call.meta.to_h[FALAS]) + [{ 'lado' => lado, 'texto' => texto, 't' => segundos }]
       @call.update!(meta: (@call.meta || {}).merge(FALAS => falas))
     end
-    @call.broadcast_voice_call_event('fala', lado: lado, texto: texto, t: segundos)
+    @call.broadcast_voice_call_event('fala', streams: Crm::Access::CallStreams.do_conteudo(@call.conversation),
+                                             lado: lado, texto: texto, t: segundos)
   end
 
   def custo(modelo, usage)

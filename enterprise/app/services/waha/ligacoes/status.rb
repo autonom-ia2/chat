@@ -108,7 +108,8 @@ class Waha::Ligacoes::Status
                                                  'duracao' => call.duration_seconds, 'caiu' => CAIU.include?(call.end_reason) || nil)
     elsif (agente_ia = Waha::Ligacoes::Ia::Atendimento.nome_na_linha(call))
       # A agente de IA atendeu (#3530) e o cliente desligou.
-      Waha::Ligacoes::LinhaDaConversa.atualizar!(@inbox, call_id, 'ended', 'agente' => agente_ia, 'duracao' => call.duration_seconds)
+      Waha::Ligacoes::LinhaDaConversa.atualizar!(@inbox, call_id, 'ended', 'agente' => agente_ia, 'duracao' => call.duration_seconds,
+                                                                     'caiu' => CAIU.include?(call.end_reason) || nil)
     elsif call.end_reason == 'accepted_elsewhere'
       Waha::Ligacoes::LinhaDaConversa.atualizar!(@inbox, call_id, 'answered', 'no_celular' => true)
     end
