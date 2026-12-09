@@ -216,21 +216,27 @@ const agente = computed(
     null
 );
 const ramo = useModeloDeRamo({ pedido: ramoPedido, conversa, agente });
-const nome = computed(
-  () => agente.value?.name || t('AGENTS.JORNADA.COMUM.NOVO_AGENTE')
-);
 // O rascunho nasce com o nome provisório do backend (Builder#draft_agent: 'Novo agente') e só ganha
-// nome quando o Construtor fecha. Até lá a base fala "do agente" (comparação exata, sem regex).
+// nome quando o Construtor fecha. #3547: até lá vale o nome que o dono deu na conversa (`state.nome`);
+// sem nenhum dos dois, a tela fala "do agente" (comparação exata, sem regex).
 const NOME_DO_RASCUNHO = 'Novo agente';
-const semNome = computed(() =>
+const nomeProvisorio = valor =>
   [
     undefined,
     null,
     '',
     NOME_DO_RASCUNHO,
     t('AGENTS.JORNADA.COMUM.NOVO_AGENTE'),
-  ].includes(agente.value?.name)
+  ].includes(valor);
+const nomeDado = computed(() => {
+  if (!nomeProvisorio(agente.value?.name)) return agente.value.name;
+  const daConversa = estadoDaConversa.value?.nome;
+  return nomeProvisorio(daConversa) ? '' : daConversa;
+});
+const nome = computed(
+  () => nomeDado.value || t('AGENTS.JORNADA.COMUM.NOVO_AGENTE')
 );
+const semNome = computed(() => !nomeDado.value);
 const modelo = computed(() =>
   modeloDoTipo(agente.value?.agent_type, modeloPedido)
 );
@@ -516,6 +522,11 @@ const tituloDoExemplo = computed(() => {
     ? t('AGENTS.JORNADA.CRIAR.EXEMPLO.TITULO_COPILOTO')
     : t('AGENTS.JORNADA.CRIAR.EXEMPLO.TITULO');
 });
+const legendaDoExemplo = computed(() =>
+  semNome.value
+    ? t('AGENTS.JORNADA.CRIAR.EXEMPLO.LEGENDA_SEM_NOME')
+    : t('AGENTS.JORNADA.CRIAR.EXEMPLO.LEGENDA', { nome: nome.value })
+);
 // O exemplo do agente que não fala com cliente é uma frase, não um celular.
 const exemploInterno = computed(() => {
   if (ajudante.value && semNome.value) {
@@ -1229,8 +1240,8 @@ onMounted(() => {
               :rotulo-sr="t('AGENTS.JORNADA.MODELOS.EXEMPLO_SR')"
             />
             <RamoJaSabe v-if="ramo.ativo.value" :ramo="ramo.ramo.value" />
-            <p v-else class="m-0 text-sm text-n-slate-11">
-              {{ t('AGENTS.JORNADA.CRIAR.EXEMPLO.LEGENDA', { nome }) }}
+            <p v-else data-legenda-exemplo class="m-0 text-sm text-n-slate-11">
+              {{ legendaDoExemplo }}
             </p>
           </template>
           <template v-if="conversa.podeTestarAgora.value">
@@ -1289,8 +1300,8 @@ onMounted(() => {
           :rotulo-sr="t('AGENTS.JORNADA.MODELOS.EXEMPLO_SR')"
         />
         <RamoJaSabe v-if="ramo.ativo.value" :ramo="ramo.ramo.value" />
-        <p v-else class="m-0 text-sm text-n-slate-11">
-          {{ t('AGENTS.JORNADA.CRIAR.EXEMPLO.LEGENDA', { nome }) }}
+        <p v-else data-legenda-exemplo class="m-0 text-sm text-n-slate-11">
+          {{ legendaDoExemplo }}
         </p>
       </template>
       <template v-if="conversa.podeTestarAgora.value">

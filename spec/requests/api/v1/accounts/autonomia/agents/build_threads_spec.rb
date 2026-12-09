@@ -61,6 +61,24 @@ RSpec.describe 'Autonomia agent build threads', type: :request do
       thread.update!(state: thread.state.to_h.merge('canal_pedido' => 'instagram'))
       expect(get_thread.call['canal_pedido']).to eq('instagram')
     end
+
+    # #3547: a tela mostra o nome que o dono deu na conversa; só o nome sai do rascunho, nunca o resto dele.
+    it 'returns only the draft name from draft_config, and only when it was given' do
+      get_thread = lambda do
+        get "/api/v1/accounts/#{account.id}/autonomia/build_threads/#{thread.id}",
+            headers: administrator.create_new_auth_token, as: :json
+        response.parsed_body['payload']['state']
+      end
+
+      thread.update!(state: thread.state.to_h.merge('draft_config' => { 'name' => '   ', 'greeting' => 'saudacao-do-rascunho' }))
+      expect(get_thread.call).not_to have_key('nome')
+
+      thread.update!(state: thread.state.to_h.merge('draft_config' => { 'name' => ' Clara ', 'greeting' => 'saudacao-do-rascunho' }))
+      state = get_thread.call
+      expect(state['nome']).to eq('Clara')
+      expect(state).not_to have_key('draft_config')
+      expect(state.to_json).not_to include('saudacao-do-rascunho')
+    end
   end
 
   describe 'POST /autonomia/build_threads/:id/messages (E3)' do

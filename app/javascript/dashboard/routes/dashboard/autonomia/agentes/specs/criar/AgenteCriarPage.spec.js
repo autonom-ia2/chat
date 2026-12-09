@@ -1,6 +1,7 @@
 import { nextTick, reactive, ref } from 'vue';
 import { mount, flushPromises } from '@vue/test-utils';
 import AgenteCriarPage from '../../pages/AgenteCriarPage.vue';
+import BaseDaCriacao from '../../components/criar/BaseDaCriacao.vue';
 
 const store = vi.hoisted(() => ({
   dispatch: vi.fn(),
@@ -1273,6 +1274,58 @@ describe('AgenteCriarPage', () => {
     const wrapper = await montar({ query: { agente: '90' } });
     expect(corpo().querySelector('select')).toBeNull();
     wrapper.unmount();
+  });
+
+  // #3547: o rascunho nasce "Novo agente" e só ganha nome no fechamento; até lá vale o nome dado na conversa.
+  describe('Nome do agente durante a conversa (#3547)', () => {
+    const rascunhoProvisorio = () => {
+      store.state['autonomiaBuildThreads/getThread'] = { id: 7, agent_id: 90 };
+      store.state['autonomiaBuildThreads/getStatus'] = null;
+      store.state['autonomiaAgents/getRecords'] = [
+        { ...AGENTE, name: 'Novo agente' },
+      ];
+    };
+    const legenda = wrapper =>
+      wrapper.get('[data-exemplo] [data-legenda-exemplo]').text();
+
+    it('without a name given, the page talks about "the agent", never "Novo agente"', async () => {
+      const wrapper = await montar();
+      rascunhoProvisorio();
+      store.state['autonomiaBuildThreads/getThreadState'] = {};
+      await flushPromises();
+
+      expect(legenda(wrapper)).toBe(
+        'AGENTS.JORNADA.CRIAR.EXEMPLO.LEGENDA_SEM_NOME'
+      );
+      expect(wrapper.get('[data-exemplo] [data-base] h2').text()).toBe(
+        'AGENTS.JORNADA.CRIAR.BASE.TITULO_SEM_NOME'
+      );
+      wrapper.unmount();
+    });
+
+    it('uses the name the owner gave in the conversation while the draft keeps the temporary one', async () => {
+      const wrapper = await montar();
+      rascunhoProvisorio();
+      store.state['autonomiaBuildThreads/getThreadState'] = { nome: 'Clara' };
+      await flushPromises();
+
+      expect(legenda(wrapper)).toBe('AGENTS.JORNADA.CRIAR.EXEMPLO.LEGENDA');
+      const base = wrapper.findComponent(BaseDaCriacao);
+      expect(base.props('nome')).toBe('Clara');
+      expect(base.props('semNome')).toBe(false);
+      wrapper.unmount();
+    });
+
+    it('the name saved on the agent wins over the one from the conversation', async () => {
+      const wrapper = await montar();
+      rascunhoProvisorio();
+      store.state['autonomiaAgents/getRecords'] = [AGENTE];
+      store.state['autonomiaBuildThreads/getThreadState'] = { nome: 'Clara' };
+      await flushPromises();
+
+      expect(wrapper.findComponent(BaseDaCriacao).props('nome')).toBe('Duda');
+      wrapper.unmount();
+    });
   });
 
   // #1503 — "Base de conhecimento de {nome}" só no Conte, a mesma lista do clipe da conversa.

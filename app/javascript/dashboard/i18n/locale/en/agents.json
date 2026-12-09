@@ -2064,6 +2064,7 @@
           "TITULO": "This is what your customers will see",
           "TITULO_COPILOTO": "This is how your team will use it",
           "LEGENDA": "After you tell me about it, {nome} answers the way your business does.",
+          "LEGENDA_SEM_NOME": "After you tell me about it, the agent answers the way your business does.",
           "COPILOTO": "Inside a conversation, someone on the team asks for help and {nome} summarizes, suggests the next step or drafts a reply. {nome} never talks to customers.",
           "TITULO_AJUDANTE": "This is how the other agents will use it",
           "AJUDANTE": "In the middle of a conversation, the main agent asks {nome}, gets the answer and replies to the customer. {nome} never talks to customers.",
