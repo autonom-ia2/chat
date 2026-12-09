@@ -142,6 +142,11 @@ const mostraCondicao = (bloco, indice) => {
 
 const mudarProprias = (novas, aoGravar) =>
   enviar([...doModelo.value, ...novas], aoGravar);
+// Quem só vê lê "Suas perguntas" como as do modelo: "Pergunta" ou "Não pergunta" (#3574).
+const marcasDasProprias = computed(() => ({
+  vale: t(`${NS}.PERGUNTA`),
+  tirada: t(`${NS}.NAO_PERGUNTA`),
+}));
 </script>
 
 <template>
@@ -425,6 +430,7 @@ const mudarProprias = (novas, aoGravar) =>
         :exemplo="exemplo"
         :pode-mudar="podeMudar"
         :gravando="gravando"
+        :marcas="marcasDasProprias"
         @mudar="mudarProprias"
       />
     </section>

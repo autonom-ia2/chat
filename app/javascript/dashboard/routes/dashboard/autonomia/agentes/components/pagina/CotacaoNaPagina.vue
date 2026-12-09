@@ -17,9 +17,8 @@ import { RAMO_DAS_PERGUNTAS, idsLigados } from '../../utils/perguntasDaLia';
 const props = defineProps({
   cotacao: { type: Object, default: () => ({}) },
   nome: { type: String, required: true },
+  // Sem ela, as linhas ficam sem "Alterar", e o bloco diz a quem pedir (#3574: sempre que o "Alterar" some).
   podeGerenciar: { type: Boolean, default: false },
-  // Quem mexe no agente mas não gerencia a Cotação lê sem o "Alterar", e o bloco diz a quem pedir.
-  semPermissao: { type: Boolean, default: false },
 });
 
 const emit = defineEmits(['alterar']);
@@ -212,7 +211,7 @@ const jeitoTexto = computed(() =>
       </li>
     </ul>
     <p
-      v-if="semPermissao"
+      v-if="!podeGerenciar"
       data-pedir-alteracao
       class="m-0 text-sm text-n-slate-11"
     >

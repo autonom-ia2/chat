@@ -4520,7 +4520,8 @@
         "GAVETA_MUDA": "Escolha o que mais {nome} pergunta antes de cotar. Ligada: {nome} pergunta ao cliente e a resposta entra na cotação, que sai mais certa. Desligada: {nome} não pergunta.",
         "GAVETA_VE": "{nome} faz as perguntas ligadas, uma por vez, antes de cotar. Para mudar esta lista, fale com quem cuida dos agentes na sua conta.",
         "ERRO_ABERTA": "Não deu para salvar. A pergunta voltou a ficar como estava. Toque nela de novo. Se não der, fale com o suporte da Autonom.ia.",
-        "ERRO_FECHADA": "Não deu para salvar a mudança nas perguntas de {nome}. Ficou como estava. Toque em Alterar e mude de novo. Se não der, fale com o suporte da Autonom.ia."
+        "ERRO_FECHADA": "Não deu para salvar a mudança nas perguntas de {nome}. Ficou como estava. Toque em Alterar e mude de novo. Se não der, fale com o suporte da Autonom.ia.",
+        "CONSERTAR_NOMES": "Para guardar as perguntas, corrija antes o nome de {nome} ou os dados da corretora. Abrimos essa parte para você: o campo marcado é o que precisa mudar."
       }
     },
     "COTACAO": {
@@ -4574,7 +4575,9 @@
         "RESUMO": "O básico e mais {n} pergunta | O básico e mais {n} perguntas",
         "CONVITE": "Toque em Alterar para escolher outras.",
         "ERRO_GRAVAR": "Não deu para guardar. A pergunta voltou a ficar como estava. Toque nela de novo.",
-        "ERRO_PERMISSAO": "Você não pode mais mudar o que {nome} pergunta. Peça a quem administra a conta."
+        "ERRO_PERMISSAO": "Você não pode mais mudar o que {nome} pergunta. Peça a quem administra a conta.",
+        "ERRO_RELER": "Essa lista mudou enquanto a tela estava aberta, e não deu para trazer a nova. Toque em Carregar a lista de novo.",
+        "CARREGAR_DE_NOVO": "Carregar a lista de novo"
       }
     }
   }

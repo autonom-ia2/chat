@@ -28,6 +28,8 @@ const props = defineProps({
     validator: v => ['acesso', 'falar', 'horario'].includes(v),
   },
   emConfiguracao: { type: Boolean, default: false },
+  // #3574: a recusa que trouxe a pessoa até aqui ({ campo, texto }), para a gaveta já abrir com o campo marcado.
+  erroInicial: { type: Object, default: null },
 });
 
 const emit = defineEmits(['fechar', 'escolherCanal', 'atualizado']);
@@ -35,7 +37,7 @@ const emit = defineEmits(['fechar', 'escolherCanal', 'atualizado']);
 const { t } = useI18n();
 const formulario = ref(null);
 const salvando = ref(false);
-const erro = ref(null);
+const erro = ref(props.erroInicial);
 
 const dados = computed(() => props.agente.contratado || {});
 const formularioDoAcesso = computed(

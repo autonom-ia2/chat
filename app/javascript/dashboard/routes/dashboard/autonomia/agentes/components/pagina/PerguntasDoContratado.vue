@@ -19,13 +19,17 @@ import { erroDoContratado } from '../../utils/contratado';
 // ramo, RamoNaPagina): sai só a lista dos ids ligados (sem os nomes, o servidor mantém os guardados e não desfaz uma
 // troca de nome feita em outra aba), e a página relê o agente (`atualizado`). Vale na mensagem seguinte do cliente.
 // `podeMudar` falso (quem só vê): a gaveta abre só para ler.
+// #3574 — o servidor confere os nomes guardados junto com as perguntas. Quando eles não passam mais (um nome longo
+// demais, gravado antes da regra), tocar de novo não resolve: a gaveta fecha e a página abre "Nome e jeito de falar"
+// com o campo marcado (`consertar`, com a recusa).
 const props = defineProps({
   agente: { type: Object, required: true },
   nome: { type: String, required: true },
   podeMudar: { type: Boolean, default: false },
 });
 
-const emit = defineEmits(['atualizado']);
+const emit = defineEmits(['atualizado', 'consertar']);
+const NOMES = ['nome_agente', 'nome_corretora', 'sobre_corretora'];
 
 const { t } = useI18n();
 const NS = 'AGENTS.CONTRATADOS.PERGUNTAS';
@@ -56,7 +60,14 @@ const { gravando, mudar } = useMudancaDasListas({
   },
   pode: () => Boolean(itens.value),
   aoFalhar: erro => {
-    const { code, texto } = erroDoContratado(t, erro);
+    const recusa = erroDoContratado(t, erro);
+    const { code, texto, campo } = recusa;
+    if (NOMES.includes(campo)) {
+      useAlert(t(`${NS}.CONSERTAR_NOMES`, { nome: props.nome }));
+      aberta.value = false;
+      emit('consertar', recusa);
+      return;
+    }
     // A lista do servidor mudou (outro modelo de catálogo): relê o agente, e a gaveta mostra a lista nova.
     if (code === 'perguntas') emit('atualizado');
     // Sem código (rede, 5xx): o texto desta tela, que diz onde tocar de novo; com a gaveta aberta ou fechada.

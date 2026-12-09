@@ -95,6 +95,8 @@ const textoDaFalha = falha =>
   SEM_PERMISSAO.includes(falha?.response?.status)
     ? t('AGENTS.COTACAO.PERGUNTAS.ERRO_PERMISSAO', { nome: props.nome })
     : t('AGENTS.COTACAO.PERGUNTAS.ERRO_GRAVAR');
+// #3574: a lista mudou no servidor. A gaveta relê e diz isso; se a releitura falha, o aviso dá o botão de carregar
+// de novo, porque tocar na pergunta voltaria com a mesma recusa.
 const relerPerguntas = async () => {
   try {
     const {
@@ -105,11 +107,21 @@ const relerPerguntas = async () => {
       agente?.cotacao?.perguntas?.[RAMO_DAS_PERGUNTAS]
     );
     erro.value = { texto: t('AGENTS.COTACAO.PERGUNTAS.ERRO') };
-    useAlert(erro.value.texto);
     emit('atualizado', agente);
   } catch {
-    // Sem a lista nova, fica a mensagem da recusa.
+    erro.value = {
+      texto: t('AGENTS.COTACAO.PERGUNTAS.ERRO_RELER'),
+      reler: true,
+    };
   }
+  useAlert(erro.value.texto);
+};
+const carregarDeNovo = async () => {
+  if (salvando.value) return;
+  salvando.value = true;
+  erro.value = null;
+  await relerPerguntas();
+  salvando.value = false;
 };
 const mudarPerguntas = async (lista, aoGravar) => {
   salvando.value = true;
@@ -127,12 +139,15 @@ const mudarPerguntas = async (lista, aoGravar) => {
     aoGravar();
     emit('atualizado', agente);
   } catch (falha) {
+    // A recusa de uma pergunta (o catálogo mudou com a gaveta aberta) não se resolve tentando de novo: a gaveta relê a
+    // lista do servidor e diz o que houve, com um aviso só (#3574).
+    if (falha?.response?.data?.code === 'perguntas') {
+      await relerPerguntas();
+      return;
+    }
     // O interruptor volta sozinho: o texto diz isso, e o aviso flutuante aparece em qualquer ponto da rolagem.
     erro.value = { texto: textoDaFalha(falha) };
     useAlert(erro.value.texto);
-    // A recusa de uma pergunta (o catálogo mudou com a gaveta aberta) não se resolve tentando de novo: a gaveta relê a
-    // lista do servidor e diz o que houve.
-    if (falha?.response?.data?.code === 'perguntas') await relerPerguntas();
   } finally {
     salvando.value = false;
   }
@@ -168,14 +183,23 @@ const podeFechar = () =>
       <p class="m-0 mb-4 text-sm text-n-slate-11">
         {{ t('AGENTS.COTACAO.PERGUNTAS.NOTA', { nome }) }}
       </p>
-      <p
+      <div
         v-if="erro"
         data-erro-perguntas
         role="alert"
-        class="p-3 m-0 mb-4 text-sm rounded-xl bg-n-ruby-2 text-n-ruby-11"
+        class="flex flex-col items-start gap-3 p-3 mb-4 text-sm rounded-xl bg-n-ruby-2 text-n-ruby-11"
       >
-        {{ erro.texto }}
-      </p>
+        <p class="m-0">{{ erro.texto }}</p>
+        <AgenteBotao
+          v-if="erro.reler"
+          data-carregar-perguntas
+          variante="contorno"
+          :carregando="salvando"
+          @click="carregarDeNovo"
+        >
+          {{ t('AGENTS.COTACAO.PERGUNTAS.CARREGAR_DE_NOVO') }}
+        </AgenteBotao>
+      </div>
       <PerguntasEmBlocos
         ref="blocos"
         catalogo

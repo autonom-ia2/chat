@@ -201,6 +201,28 @@ describe('PerguntasDoContratado (#3505)', () => {
     );
   });
 
+  // #3574: os nomes guardados não passam mais na conferência. Tocar de novo não resolve: a gaveta fecha e a página
+  // abre a parte que conserta, com o campo marcado.
+  it('takes the person to the part that fixes the stored names', async () => {
+    api.salvarDados.mockRejectedValue({
+      response: {
+        status: 422,
+        data: { code: 'nome_corretora', campo: 'nome_corretora' },
+      },
+    });
+    const wrapper = montar();
+    await abrir(wrapper);
+    no('[data-pergunta="motivo"][role="switch"]').click();
+    await flushPromises();
+
+    const [[recusa]] = wrapper.emitted('consertar');
+    expect(recusa.campo).toBe('nome_corretora');
+    expect(alerta).toHaveBeenCalledWith(
+      'Para guardar as perguntas, corrija antes o nome de Bia ou os dados da corretora. Abrimos essa parte para você: o campo marcado é o que precisa mudar.'
+    );
+    expect(no('[data-pergunta="motivo"]')).toBeNull();
+  });
+
   it('only shows the list to whoever only views: no switch, each row says if it is asked', async () => {
     const wrapper = montar({ podeMudar: false });
     expect(wrapper.get('[data-abrir-perguntas]').text()).toBe('Ver');

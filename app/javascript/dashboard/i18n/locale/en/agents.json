@@ -4520,7 +4520,8 @@
         "GAVETA_MUDA": "Choose what else {nome} asks before quoting. On: {nome} asks the customer and the answer goes into the quote, which comes out more accurate. Off: {nome} does not ask.",
         "GAVETA_VE": "{nome} asks the questions that are on, one at a time, before quoting. To change this list, talk to whoever manages the agents in your account.",
         "ERRO_ABERTA": "Could not save. The question went back to how it was. Tap it again. If it still fails, contact Autonom.ia support.",
-        "ERRO_FECHADA": "Could not save the change to {nome}'s questions. Nothing changed. Tap Change and try again. If it still fails, contact Autonom.ia support."
+        "ERRO_FECHADA": "Could not save the change to {nome}'s questions. Nothing changed. Tap Change and try again. If it still fails, contact Autonom.ia support.",
+        "CONSERTAR_NOMES": "To save the questions, first fix {nome}'s name or the brokerage details. We opened that part for you: the marked field is the one to change."
       }
     },
     "COTACAO": {
@@ -4574,7 +4575,9 @@
         "RESUMO": "The basics plus {n} question | The basics plus {n} questions",
         "CONVITE": "Tap Change to choose others.",
         "ERRO_GRAVAR": "Couldn't save. The question went back to how it was. Tap it again.",
-        "ERRO_PERMISSAO": "You can no longer change what {nome} asks. Ask whoever manages the account."
+        "ERRO_PERMISSAO": "You can no longer change what {nome} asks. Ask whoever manages the account.",
+        "ERRO_RELER": "This list changed while the screen was open, and we couldn't bring the new one. Tap Load the list again.",
+        "CARREGAR_DE_NOVO": "Load the list again"
       }
     }
   }

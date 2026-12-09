@@ -207,6 +207,8 @@ const contratado = computed(() => ehContratado(agente.value));
 // A parte da gaveta do contratado: o acesso (o passo 2, que abre por `?gaveta=contratado`), a corretora, o jeito de
 // atender ou o horário da equipe (#3505).
 const parteDoContratado = ref('acesso');
+// #3574 — a recusa que levou à gaveta (os nomes guardados que não passam mais): ela abre com o campo marcado.
+const erroDoContratadoAberto = ref(null);
 // #3518 — a parte da gaveta da Lia: a corretora, o jeito de atender ou o horário da equipe.
 const parteDaCotacao = ref('corretora');
 // O passo 3 aberto pela gaveta do contratado: a gaveta de onde diz o passo, e, quando ela termina, a página
@@ -754,8 +756,9 @@ const escolherCanalDoContratado = () => {
   passoDoContratado.value = true;
   abrir(gavetaDoCanal());
 };
-const abrirDoContratado = parte => {
+const abrirDoContratado = (parte, erro = null) => {
   parteDoContratado.value = parte;
+  erroDoContratadoAberto.value = erro;
   abrir(GAVETA.CONTRATADO);
 };
 const abrirDaCotacao = parte => {
@@ -1063,7 +1066,6 @@ const tirarPergunta = id => {
           :cotacao="agente.cotacao"
           :nome="nome"
           :pode-gerenciar="permitidas.includes(GAVETA.COTACAO)"
-          :sem-permissao="podeGerenciar && !podeAlterarCotacao"
           @alterar="abrirDaCotacao"
         />
         <AgenteSemana
@@ -1094,6 +1096,7 @@ const tirarPergunta = id => {
           :nome="nome"
           :pode-mudar="podeGerenciar"
           @atualizado="relerAgente"
+          @consertar="abrirDoContratado('falar', $event)"
         />
         <PaginaBlocos
           :agente="agente"
@@ -1272,6 +1275,7 @@ const tirarPergunta = id => {
         :agente="agente"
         :nome="nome"
         :parte="parteDoContratado"
+        :erro-inicial="erroDoContratadoAberto"
         :em-configuracao="agenteEmConfiguracao"
         @fechar="fechar"
         @escolher-canal="escolherCanalDoContratado"
