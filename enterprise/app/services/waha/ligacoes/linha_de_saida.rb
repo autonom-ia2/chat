@@ -5,10 +5,12 @@
 # atendeu". Atividade: não vai a webhook, não dispara a IA e não reabre a conversa (Waha::RichNative::CallReopen).
 module Waha::Ligacoes::LinhaDeSaida
   SUMMARY_KEY = Waha::RichNative::Inbound::Call::SUMMARY_KEY
-  # O `end_reason` do motor (contrato da #3509) vira o motivo da linha.
+  # O `end_reason` do motor (contrato da #3509) vira o motivo da linha. O áudio que não subiu ou a sessão que parou
+  # antes de o cliente atender é "a ligação caiu", como no cartão (stores/ligacoesWaha: estadoDoFim), nunca "não atendeu".
   MOTIVOS = {
     'busy' => 'ocupado', 'rejected_remote' => 'recusada', 'ringing_timeout' => 'nao_atendeu',
-    'unreachable' => 'nao_chegou', 'cancelled_here' => 'cancelada'
+    'unreachable' => 'nao_chegou', 'cancelled_here' => 'cancelada',
+    'agent_disconnected' => 'caiu', 'session_stopped' => 'caiu', 'media_failed' => 'caiu'
   }.freeze
   CAIU = Waha::Ligacoes::Status::CAIU
 

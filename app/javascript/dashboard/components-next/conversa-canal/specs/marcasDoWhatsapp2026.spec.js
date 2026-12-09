@@ -248,6 +248,15 @@ describe('ligação (#1702)', () => {
     ).toMatchObject({ deSaida: true, motivo: 'ocupado' });
     expect(
       resumoDaLigacao({
+        wahaCallSummary: {
+          outcome: 'missed',
+          direcao: 'saida',
+          motivo: 'caiu',
+        },
+      }).motivo
+    ).toBe('caiu');
+    expect(
+      resumoDaLigacao({
         wahaCallSummary: { outcome: 'missed', direcao: 'saida', motivo: 'x' },
       }).motivo
     ).toBe('');

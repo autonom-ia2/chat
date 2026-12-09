@@ -14,6 +14,8 @@ export const MOTIVOS_DE_SAIDA = [
   'nao_atendeu',
   'nao_chegou',
   'cancelada',
+  // O áudio não subiu ou a sessão parou antes de o cliente atender: "a ligação caiu", como no cartão.
+  'caiu',
 ];
 
 export const resumoDaLigacao = atributos => {

@@ -128,6 +128,7 @@
       "MOTIVO_NAO_ATENDEU": "the customer didn't answer",
       "MOTIVO_NAO_CHEGOU": "didn't reach the customer's phone",
       "MOTIVO_CANCELADA": "cancelled before the customer answered",
+      "MOTIVO_CAIU": "the call dropped",
       "CAIU_DEPOIS": "dropped after {duracao}",
       "MOTIVO_AO_LADO": "· {motivo}"
     },

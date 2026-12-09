@@ -128,6 +128,7 @@
       "MOTIVO_NAO_ATENDEU": "o cliente não atendeu",
       "MOTIVO_NAO_CHEGOU": "não chegou ao celular do cliente",
       "MOTIVO_CANCELADA": "cancelada antes de o cliente atender",
+      "MOTIVO_CAIU": "a ligação caiu",
       "CAIU_DEPOIS": "caiu depois de {duracao}",
       "MOTIVO_AO_LADO": "· {motivo}"
     },

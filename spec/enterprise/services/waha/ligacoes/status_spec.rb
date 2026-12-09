@@ -240,7 +240,11 @@ describe Waha::Ligacoes::Status do
       %w[rejected rejected_remote] => %w[rejected recusada],
       %w[no_answer ringing_timeout] => %w[missed nao_atendeu],
       %w[no_answer unreachable] => %w[missed nao_chegou],
-      %w[no_answer cancelled_here] => %w[missed cancelada]
+      %w[no_answer cancelled_here] => %w[missed cancelada],
+      # O áudio que não subiu ou a sessão que parou antes de o cliente atender: "a ligação caiu", como no cartão.
+      %w[failed agent_disconnected] => %w[missed caiu],
+      %w[failed session_stopped] => %w[missed caiu],
+      %w[failed media_failed] => %w[missed caiu]
     }.each do |(status, motivo), (outcome, na_linha)|
       it "não falou (#{status}/#{motivo}): encerra e a linha diz por quê" do
         de_saida(status, 'reason' => motivo)
