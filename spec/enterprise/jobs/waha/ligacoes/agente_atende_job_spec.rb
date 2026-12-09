@@ -22,7 +22,7 @@ describe Waha::Ligacoes::AgenteAtendeJob do
   end
 
   it 'não pede quando a ligação já parou de tocar' do
-    call.update!(status: 'missed')
+    call.update!(status: 'no_answer')
     described_class.perform_now(call.id, agent.id)
 
     expect(Waha::Ligacoes::Ia::Fila).not_to have_received(:pedir_atendimento)

@@ -47,8 +47,11 @@ describe Waha::Ligacoes::Ia::Atendimento do
   end
 
   it 'desliga no motor e encerra com o motivo e a duração' do
-    atendimento.atender
-    travel(42.seconds) { atendimento.desligar('agent_hangup') }
+    # Relógio parado já no atender: o travel zera os microssegundos e a duração sairia 41 com o started_at fracionado.
+    freeze_time do
+      atendimento.atender
+      travel(42.seconds) { atendimento.desligar('agent_hangup') }
+    end
 
     expect(motor).to have_received(:encerrar).with('C1')
     expect(call.reload).to have_attributes(status: 'completed', end_reason: 'agent_hangup', duration_seconds: 42)
