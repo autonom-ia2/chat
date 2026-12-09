@@ -151,6 +151,20 @@ RSpec.describe Call do
 
         expect(linha.reload.push_event_data[:call][:id]).to eq(call.id)
       end
+
+      # A linha da ligação feita pelo atendente (Waha::Ligacoes::LinhaDeSaida): o mesmo resumo, com `direcao: 'saida'`.
+      it 'renders the line of a call made from the panel, which carries this outgoing call (#3509)' do
+        feita = create(:call, account: account, inbox: inbox, conversation: conversation, contact: contact, provider: :waha,
+                              direction: :outgoing, provider_call_id: 'M1', status: 'ringing')
+        resumo = { 'call_id' => 'M1', 'outcome' => 'ringing', 'direcao' => 'saida', 'agente' => 'Marina Alves' }
+        linha = build(:message, account: account, inbox: inbox, conversation: conversation, message_type: :activity,
+                                content_attributes: { Waha::Ligacoes::LinhaDaConversa::SUMMARY_KEY => resumo })
+        Waha::RichNative::InternalWrite.mark!(linha).save!
+        feita.update!(message: linha)
+
+        expect(linha.reload.push_event_data[:call]).to include(id: feita.id, direction: 'outgoing', from_number: nil,
+                                                               to_number: contact.phone_number)
+      end
     end
   end
 

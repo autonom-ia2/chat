@@ -163,4 +163,139 @@ describe Waha::Ligacoes::Status do
       expect(call.reload.meta).not_to have_key('gravacao')
     end
   end
+
+  # #3509: a ligação feita pelo atendente. O `Call` e a linha já existem (Waha::Ligacoes::Ligar); o motor manda
+  # `direction: outgoing`.
+  describe 'ligação feita (direction: outgoing)' do
+    let(:call) do
+      create(:call, account: account, inbox: inbox, conversation: conversation, provider: :waha, provider_call_id: 'C1',
+                    direction: :outgoing, status: 'ringing', accepted_by_agent: agent)
+    end
+    let(:linha_de_saida) { Waha::Ligacoes::LinhaDeSaida.criar!(call, agent) }
+
+    def de_saida(status, extra = {})
+      processar(status, { 'direction' => 'outgoing' }.merge(extra))
+    end
+
+    def resumo
+      linha_de_saida.reload.content_attributes['waha_call_summary']
+    end
+
+    before { linha_de_saida }
+
+    it 'a linha nasce chamando, com quem ligou' do
+      expect(linha_de_saida.content).to eq('Ligação feita por Marina Alves')
+      expect(resumo).to include('call_id' => 'C1', 'outcome' => 'ringing', 'direcao' => 'saida', 'agente' => 'Marina Alves')
+    end
+
+    it 'chamando e tocando no cliente não fazem tocar ninguém no painel' do
+      de_saida('ringing', 'reason' => 'calling')
+      de_saida('ringing', 'reason' => 'peer_ringing')
+
+      expect(ActionCable.server).not_to have_received(:broadcast).with(anything, hash_including(event: 'voice_call.incoming'))
+      expect(call.reload.status).to eq('ringing')
+    end
+
+    it 'o cliente atendeu: em curso desde o answeredAt, avisa o navegador e a linha passa a atendida' do
+      de_saida('in_progress', 'answeredAt' => 1_700_000_000)
+
+      expect(call.reload).to have_attributes(status: 'in_progress', started_at: Time.zone.at(1_700_000_000))
+      expect(ActionCable.server).to have_received(:broadcast).with(
+        anything, hash_including(event: 'voice_call.accepted', data: hash_including(id: call.id, accepted_by_agent_id: agent.id))
+      ).at_least(:once)
+      expect(resumo).to include('outcome' => 'accepted', 'direcao' => 'saida')
+    end
+
+    it 'atendeu e encerrou: a linha guarda a duração' do
+      de_saida('in_progress', 'answeredAt' => 2.minutes.ago.to_i)
+      de_saida('completed', 'reason' => 'hangup_remote', 'durationSeconds' => 192)
+
+      expect(call.reload).to have_attributes(status: 'completed', end_reason: 'hangup_remote', duration_seconds: 192)
+      expect(resumo).to include('outcome' => 'accepted', 'ended' => true, 'duracao' => 192)
+      expect(linha_de_saida.reload.content).to eq('Ligação feita por Marina Alves')
+    end
+
+    it 'o aviso de que atendeu se perdeu, mas encerrou com duração: a linha guarda a conversa, não "não atendeu"' do
+      de_saida('completed', 'reason' => 'hangup_remote', 'durationSeconds' => 192)
+
+      expect(resumo).to include('outcome' => 'accepted', 'ended' => true, 'duracao' => 192)
+      expect(resumo).not_to have_key('motivo')
+    end
+
+    it 'fim com motivo que a linha não conhece (o motor perdeu a ligação): a linha ainda diz que não houve conversa' do
+      de_saida('no_answer', 'reason' => 'not_in_engine')
+
+      expect(resumo).to include('outcome' => 'missed', 'motivo' => 'nao_atendeu')
+    end
+
+    it 'atendeu e caiu: a linha marca que caiu' do
+      de_saida('in_progress')
+      de_saida('failed', 'reason' => 'agent_disconnected')
+
+      expect(resumo).to include('ended' => true, 'caiu' => true)
+    end
+
+    {
+      %w[no_answer busy] => %w[missed ocupado],
+      %w[rejected rejected_remote] => %w[rejected recusada],
+      %w[no_answer ringing_timeout] => %w[missed nao_atendeu],
+      %w[no_answer unreachable] => %w[missed nao_chegou],
+      %w[no_answer cancelled_here] => %w[missed cancelada],
+      # O áudio que não subiu ou a sessão que parou antes de o cliente atender: "a ligação caiu", como no cartão.
+      %w[failed agent_disconnected] => %w[missed caiu],
+      %w[failed session_stopped] => %w[missed caiu],
+      %w[failed media_failed] => %w[missed caiu]
+    }.each do |(status, motivo), (outcome, na_linha)|
+      it "não falou (#{status}/#{motivo}): encerra e a linha diz por quê" do
+        de_saida(status, 'reason' => motivo)
+
+        expect(call.reload).to have_attributes(status: status, end_reason: motivo)
+        expect(resumo).to include('outcome' => outcome, 'motivo' => na_linha, 'direcao' => 'saida')
+        expect(ActionCable.server).to have_received(:broadcast).with(
+          anything, hash_including(event: 'voice_call.ended', data: hash_including(end_reason: motivo))
+        ).at_least(:once)
+      end
+    end
+
+    it 'a linha da ligação feita sem resposta nunca reabre a conversa' do
+      de_saida('no_answer', 'reason' => 'ringing_timeout')
+
+      expect(Waha::RichNative::CallReopen.reopens?(linha_de_saida.reload)).to be(false)
+    end
+
+    it 'o aviso que chega antes do registro fica guardado, sem criar nada nem pedir para tentar de novo' do
+      evento_cedo = evento('in_progress', 'id' => 'C9', 'direction' => 'outgoing')
+
+      expect { expect(described_class.new(inbox: inbox, evento: evento_cedo).perform).to be_nil }.not_to change(Call, :count)
+      guardados = Redis::Alfred.lrange(Waha::Ligacoes::AvisosDeSaida.chave(inbox.id, 'C9'))
+      expect(guardados.map { |aviso| JSON.parse(aviso) }).to contain_exactly(include('status' => 'in_progress', 'id' => 'C9'))
+      expect(guardados.first).not_to include('5511900000001')
+    ensure
+      Redis::Alfred.delete(Waha::Ligacoes::AvisosDeSaida.chave(inbox.id, 'C9'))
+    end
+
+    it 'o aviso guardado é aplicado quando o registro aparece, mesmo minutos depois (o Ligar pode levar mais de 30 s)' do
+      evento_cedo = evento('in_progress', 'id' => 'C9', 'direction' => 'outgoing', 'answeredAt' => 1_700_000_000)
+      described_class.new(inbox: inbox, evento: evento_cedo).perform
+      depois = create(:call, account: account, inbox: inbox, conversation: conversation, provider: :waha, provider_call_id: 'C9',
+                             direction: :outgoing, status: 'ringing', accepted_by_agent: agent)
+      Waha::Ligacoes::LinhaDeSaida.criar!(depois, agent)
+
+      travel(2.minutes) { Waha::Ligacoes::AvisosDeSaida.aplicar!(inbox, 'C9') }
+
+      expect(depois.reload).to have_attributes(status: 'in_progress', started_at: Time.zone.at(1_700_000_000))
+      expect(Redis::Alfred.get(Waha::Ligacoes::AvisosDeSaida.chave(inbox.id, 'C9'))).to be_nil
+    end
+
+    it 'o registro gravado entre a busca e a guarda: o aviso é aplicado na hora' do
+      depois = create(:call, account: account, inbox: inbox, conversation: conversation, provider: :waha, provider_call_id: 'C9',
+                             direction: :outgoing, status: 'ringing', accepted_by_agent: agent)
+      status = described_class.new(inbox: inbox, evento: evento('no_answer', 'id' => 'C9', 'direction' => 'outgoing', 'reason' => 'busy'))
+      allow(status).to receive(:registro).and_return(nil)
+
+      status.perform
+
+      expect(depois.reload).to have_attributes(status: 'no_answer', end_reason: 'busy')
+    end
+  end
 end

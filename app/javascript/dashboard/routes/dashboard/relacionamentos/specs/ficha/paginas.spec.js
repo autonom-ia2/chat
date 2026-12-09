@@ -36,6 +36,10 @@ vi.mock('vue-router', () => ({
   useRouter: () => ({ push: contexto.empurrar }),
 }));
 vi.mock('dashboard/composables', () => ({ useAlert: vi.fn() }));
+// #3509 — o "Ligar" do WhatsApp da caixa WAHA pergunta ao servidor se aparece; aqui fica de fora.
+vi.mock('dashboard/components-next/call/waha/BotaoLigarWaha.vue', () => ({
+  default: { render: () => null },
+}));
 // A conta destes testes não tem a carteira de seguros (a aba e o bloco Seguros
 // têm teste próprio em specs/carteira). Quem diz isso é a conta, pelo caminho
 // de verdade: o estado da demonstração (`CHEIA`) e, fora dela, o que o servidor

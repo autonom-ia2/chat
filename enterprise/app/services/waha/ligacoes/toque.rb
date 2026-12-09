@@ -7,7 +7,7 @@ class Waha::Ligacoes::Toque
   end
 
   def tocar
-    payload = { event: 'voice_call.incoming', data: Waha::Ligacoes::Dados.de(@call).merge(direction: @call.direction_label) }
+    payload = { event: 'voice_call.incoming', data: Waha::Ligacoes::Dados.de(@call) }
     canais.each { |canal| ActionCable.server.broadcast(canal, payload) }
   end
 

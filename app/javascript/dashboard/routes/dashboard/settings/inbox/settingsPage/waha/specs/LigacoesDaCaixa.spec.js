@@ -1,0 +1,162 @@
+import { mount, flushPromises } from '@vue/test-utils';
+import LigacoesWahaAPI from 'dashboard/api/ligacoesWaha';
+import LigacoesDaCaixa from '../LigacoesDaCaixa.vue';
+import LigacoesDaCaixaVisual from '../LigacoesDaCaixaVisual.vue';
+import ptBR from 'dashboard/i18n/locale/pt_BR/ligacaoNoPainel.json';
+import en from 'dashboard/i18n/locale/en/ligacaoNoPainel.json';
+
+// #3530: quem veio da linha "Ligações" de um agente traz `voltar` e `nome` na query.
+const rota = { query: {} };
+const push = vi.fn();
+vi.mock('vue-router', () => ({
+  useRoute: () => rota,
+  useRouter: () => ({ push }),
+}));
+
+vi.mock('dashboard/api/ligacoesWaha', () => ({
+  default: { chave: vi.fn(), mudarChave: vi.fn(), mudarLimite: vi.fn() },
+}));
+
+const CHAVE = {
+  disponivel: true,
+  motivo: null,
+  ligada: true,
+  pode_mudar: true,
+  liga: true,
+  limite_por_dia: 20,
+  feitas_hoje: 3,
+};
+
+describe('LigacoesDaCaixa: o limite de ligações por dia (#3509)', () => {
+  let wrapper;
+  const visual = () => wrapper.findComponent(LigacoesDaCaixaVisual);
+
+  beforeEach(async () => {
+    vi.useFakeTimers();
+    vi.clearAllMocks();
+    LigacoesWahaAPI.chave.mockResolvedValue({ data: CHAVE });
+    wrapper = mount(LigacoesDaCaixa, {
+      props: { inbox: { id: 7 } },
+      global: { stubs: { LigacoesDaCaixaVisual: true, Spinner: true } },
+    });
+    await flushPromises();
+  });
+
+  afterEach(() => {
+    wrapper.unmount();
+    vi.useRealTimers();
+  });
+
+  it('vários toques no + e no −: a tela muda na hora e o servidor recebe só o último, uma vez', async () => {
+    LigacoesWahaAPI.mudarLimite.mockResolvedValue({
+      data: { ...CHAVE, limite_por_dia: 23 },
+    });
+
+    visual().vm.$emit('mudarLimite', 21);
+    visual().vm.$emit('mudarLimite', 22);
+    visual().vm.$emit('mudarLimite', 23);
+    await flushPromises();
+    expect(visual().props('limitePorDia')).toBe(23);
+    expect(LigacoesWahaAPI.mudarLimite).not.toHaveBeenCalled();
+
+    vi.advanceTimersByTime(600);
+    await flushPromises();
+
+    expect(LigacoesWahaAPI.mudarLimite).toHaveBeenCalledTimes(1);
+    expect(LigacoesWahaAPI.mudarLimite).toHaveBeenCalledWith(7, 23);
+    expect(visual().props('limiteSalvo')).toBe(true);
+  });
+
+  it('um pedido por vez: o número escolhido durante o envio vai depois, e é o que fica', async () => {
+    let responder;
+    LigacoesWahaAPI.mudarLimite
+      .mockReturnValueOnce(
+        new Promise(resolve => {
+          responder = resolve;
+        })
+      )
+      .mockResolvedValueOnce({ data: { ...CHAVE, limite_por_dia: 30 } });
+
+    visual().vm.$emit('mudarLimite', 25);
+    vi.advanceTimersByTime(600);
+    visual().vm.$emit('mudarLimite', 30);
+    vi.advanceTimersByTime(600);
+    expect(LigacoesWahaAPI.mudarLimite).toHaveBeenCalledTimes(1);
+
+    responder({ data: { ...CHAVE, limite_por_dia: 25 } });
+    await flushPromises();
+
+    expect(LigacoesWahaAPI.mudarLimite).toHaveBeenCalledTimes(2);
+    expect(LigacoesWahaAPI.mudarLimite).toHaveBeenLastCalledWith(7, 30);
+    expect(visual().props('limitePorDia')).toBe(30);
+  });
+
+  it('não gravou: o número volta ao do servidor e a tela oferece Tentar de novo', async () => {
+    LigacoesWahaAPI.mudarLimite
+      .mockRejectedValueOnce(new Error('rede'))
+      .mockResolvedValueOnce({ data: { ...CHAVE, limite_por_dia: 21 } });
+
+    visual().vm.$emit('mudarLimite', 21);
+    vi.advanceTimersByTime(600);
+    await flushPromises();
+
+    expect(visual().props('limitePorDia')).toBe(20);
+    expect(visual().props('limiteNaoSalvo')).toBe(true);
+
+    visual().vm.$emit('tentarSalvarLimite');
+    vi.advanceTimersByTime(600);
+    await flushPromises();
+
+    expect(LigacoesWahaAPI.mudarLimite).toHaveBeenLastCalledWith(7, 21);
+    expect(visual().props('limiteNaoSalvo')).toBe(false);
+    expect(visual().props('limitePorDia')).toBe(21);
+  });
+
+  it.each([
+    ['pt_BR', ptBR, 'erro', 'Tentar de novo'],
+    ['en', en, 'error', 'Try again'],
+  ])(
+    'o aviso (%s) diz o que fazer, sem a palavra "erro"',
+    (_, catalogo, palavra, botao) => {
+      const aviso = catalogo.LIGACAO_NO_PAINEL.CAIXA.LIMITE_NAO_SALVO;
+      expect(aviso.toLowerCase()).not.toContain(palavra);
+      expect(aviso).toContain(botao);
+    }
+  );
+});
+
+describe('LigacoesDaCaixa: quem veio das ligações de um agente (#3530)', () => {
+  afterEach(() => {
+    rota.query = {};
+  });
+
+  it('diz de onde a pessoa veio e o botão volta para a página do agente', async () => {
+    rota.query = { voltar: '/app/accounts/1/agents/7', nome: 'Bia' };
+    LigacoesWahaAPI.chave.mockResolvedValue({
+      data: { ...CHAVE, ligada: false },
+    });
+    const wrapper = mount(LigacoesDaCaixa, {
+      props: { inbox: { id: 7 } },
+      global: { stubs: { LigacoesDaCaixaVisual: true, Spinner: true } },
+    });
+    await flushPromises();
+
+    expect(wrapper.find('[data-veio-do-agente]').exists()).toBe(true);
+    await wrapper.get('[data-voltar-para-o-agente]').trigger('click');
+    expect(push).toHaveBeenCalledWith('/app/accounts/1/agents/7');
+    wrapper.unmount();
+  });
+
+  it('sem a volta do painel, não mostra a faixa', async () => {
+    rota.query = { voltar: 'https://fora.example/x', nome: 'Bia' };
+    LigacoesWahaAPI.chave.mockResolvedValue({ data: CHAVE });
+    const wrapper = mount(LigacoesDaCaixa, {
+      props: { inbox: { id: 7 } },
+      global: { stubs: { LigacoesDaCaixaVisual: true, Spinner: true } },
+    });
+    await flushPromises();
+
+    expect(wrapper.find('[data-veio-do-agente]').exists()).toBe(false);
+    wrapper.unmount();
+  });
+});

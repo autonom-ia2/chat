@@ -8,7 +8,7 @@ import { reportarSemDados } from 'dashboard/helper/sentryPrivacy';
 // está certa: abre a cobrança da OpenAI, como o cartão e a faixa (trocar a chave não resolveria). A lista de avisos do Chatwoot (inbox/InboxList.vue) só chama.
 export const AVISO_DA_IA_DA_CONTA = 'ia_da_conta';
 
-export const abrirAvisoDaIaDaConta = async (aviso, { store, router, meta }) => {
+const marcarComoLido = async (aviso, store, meta) => {
   const { id, primaryActorId, primaryActorType } = aviso;
   try {
     await store.dispatch('notifications/read', {
@@ -22,11 +22,15 @@ export const abrirAvisoDaIaDaConta = async (aviso, { store, router, meta }) => {
     // A página abre mesmo assim; marcar como lido fica para a próxima.
     reportarSemDados(erro, { tela: 'aviso_da_ia_da_conta' });
   }
+};
+
+export const abrirAvisoDaIaDaConta = async (aviso, { store, router, meta }) => {
+  // A cobrança da OpenAI abre antes de qualquer await: o Safari do iPhone só deixa abrir
+  // janela nova no mesmo passo do toque, e depois de um await o toque no sino não fazia nada.
   const { link } = destinoDaChave(aviso.meta?.estado);
-  if (link) {
-    window.open(link, '_blank', 'noopener');
-    return;
-  }
+  if (link) window.open(link, '_blank', 'noopener');
+  await marcarComoLido(aviso, store, meta);
+  if (link) return;
   router.push({
     name: 'settings_applications_integration',
     params: { integration_id: CRM_AI_INTEGRATION_ID },

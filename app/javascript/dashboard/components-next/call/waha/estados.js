@@ -17,7 +17,43 @@ export const ESTADOS = Object.freeze({
   JA_TERMINOU: 'ja_terminou',
   NO_CELULAR: 'no_celular',
   POR_COLEGA: 'por_colega',
+  // Ligação feita pelo atendente (#3509).
+  CHAMANDO: 'chamando',
+  TOCANDO_NO_CLIENTE: 'tocando_no_cliente',
+  OCUPADO: 'ocupado',
+  RECUSADA: 'recusada',
+  NAO_ATENDEU: 'nao_atendeu',
+  NAO_CHEGOU: 'nao_chegou',
+  SEM_WHATSAPP: 'sem_whatsapp',
+  NAO_LIGOU: 'nao_ligou',
+  CAIXA_DESCONECTADA: 'caixa_desconectada',
+  LIMITE: 'limite',
+  // O servidor recusou porque esta pessoa já está numa ligação (outra aba ou aparelho).
+  JA_EM_LIGACAO: 'ja_em_ligacao',
 });
+
+// Ligação feita: o cliente está sendo chamado (o celular dele ainda não atendeu).
+export const CHAMANDO_O_CLIENTE = [
+  ESTADOS.CHAMANDO,
+  ESTADOS.TOCANDO_NO_CLIENTE,
+];
+
+// Ligação feita que o cliente não atendeu: fica registrada e a saída é escrever (ou ligar de novo).
+export const SEM_RESPOSTA = [
+  ESTADOS.OCUPADO,
+  ESTADOS.RECUSADA,
+  ESTADOS.NAO_ATENDEU,
+  ESTADOS.NAO_CHEGOU,
+];
+
+// Ligação feita que nem saiu: o cliente não foi chamado.
+export const NAO_SAIU = [
+  ESTADOS.SEM_WHATSAPP,
+  ESTADOS.NAO_LIGOU,
+  ESTADOS.CAIXA_DESCONECTADA,
+  ESTADOS.LIMITE,
+  ESTADOS.JA_EM_LIGACAO,
+];
 
 // Ainda tocando no celular: o painel não atendeu (microfone ou motor), então o selo segue "Tocando".
 export const AINDA_TOCANDO = [
