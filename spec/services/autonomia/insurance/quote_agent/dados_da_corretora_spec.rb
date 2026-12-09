@@ -124,6 +124,18 @@ RSpec.describe Autonomia::Insurance::QuoteAgent::DadosDaCorretora do
       expect(config['perguntas_da_cotacao']).to eq('auto' => ['uso'])
     end
 
+    it 'no mesmo save, leva também o que ele muda no config, sem apagar o que a outra gaveta gravou' do
+      lia = criar_lia
+      lido_antes = Autonomia::Agents::Agent.find(lia.id)
+      lia.update!(config: lia.config.merge('perguntas_da_cotacao' => { 'auto' => ['uso'] }))
+
+      lido_antes.update!(name: 'Bia', config: lido_antes.config.merge('sinal' => 'novo'))
+
+      config = lia.reload.config
+      expect(config).to include('sinal' => 'novo', 'perguntas_da_cotacao' => { 'auto' => ['uso'] })
+      expect(config.dig(chave, 'nome_agente')).to eq('Bia')
+    end
+
     it 'recusa nome com marcador da instrução' do
       lia = criar_lia
 

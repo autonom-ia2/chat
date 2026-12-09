@@ -51,7 +51,16 @@ module Autonomia::Agents::AgenteDeCotacao
     nome = name.to_s.strip
     return if !escolhas.is_a?(Hash) || escolhas['nome_agente'] == nome
 
-    base = will_save_change_to_config? ? config.to_h : no_banco
-    self.config = base.merge(chave => escolhas.merge('nome_agente' => nome))
+    self.config = com_o_que_este_save_muda(no_banco).merge(chave => escolhas.merge('nome_agente' => nome))
+  end
+
+  # O `config` do banco com as chaves que este save muda (as que mudaram em memória desde a leitura).
+  def com_o_que_este_save_muda(no_banco)
+    return no_banco unless will_save_change_to_config?
+
+    lido = config_in_database.to_h
+    agora = config.to_h
+    mudadas = (lido.keys | agora.keys).reject { |chave| lido[chave] == agora[chave] }
+    no_banco.merge(agora.slice(*mudadas)).except(*(mudadas - agora.keys))
   end
 end
