@@ -2310,7 +2310,7 @@ pt_BR:
           destinos: "Para onde vai a viagem?"
           datas: "Quais as datas de ida e de volta?"
           idades: "Qual a idade de cada viajante?"
-          motivo: "A viagem é de passeio, estudo, trabalho ou cruzeiro? Alguma viajante está grávida?"
+          motivo: "É viagem a passeio, estudo, trabalho ou cruzeiro? Alguma viajante está grávida?"
           anuais: "Viaja várias vezes no ano? (a cotação mostra também os planos anuais)"
       recusa:
         indisponivel: "Este agente pronto não está disponível para esta conta agora. Fale com o suporte da Autonom.ia."

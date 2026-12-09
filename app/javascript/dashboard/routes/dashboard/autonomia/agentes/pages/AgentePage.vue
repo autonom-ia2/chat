@@ -36,6 +36,7 @@ import GavetaDoContratado from '../components/pagina/GavetaDoContratado.vue';
 import ContratadoNaPagina from '../components/pagina/ContratadoNaPagina.vue';
 import CotacaoNaPagina from '../components/pagina/CotacaoNaPagina.vue';
 import GavetaDaCotacao from '../components/pagina/GavetaDaCotacao.vue';
+import PerguntasDoContratado from '../components/pagina/PerguntasDoContratado.vue';
 import { useBaseDoAgente } from '../composables/useBaseDoAgente';
 import {
   ESTADO_PAGINA,
@@ -1085,6 +1086,14 @@ const tirarPergunta = id => {
           :nome="nome"
         />
         <RamoNaPagina :agente="agente" :nome="nome" :pode-mudar="podeMudar" />
+        <!-- #3505: o que o contratado pergunta antes de cotar (sem Mudar conversando: quem gerencia muda aqui). -->
+        <PerguntasDoContratado
+          v-if="contratado"
+          :agente="agente"
+          :nome="nome"
+          :pode-mudar="podeGerenciar"
+          @atualizado="relerAgente"
+        />
         <PaginaBlocos
           :agente="agente"
           :nome="nome"
