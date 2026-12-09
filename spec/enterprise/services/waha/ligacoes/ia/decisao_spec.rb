@@ -37,10 +37,21 @@ describe Waha::Ligacoes::Ia::Decisao do
     regra({ 'business_hours' => 'after_rings', 'rings' => 4 })
     com_caixa(true)
     allow(call).to receive(:broadcast_voice_call_event)
+    allow(Autonomia::Agents::Voz::Sessao).to receive(:chave).and_return({ api_key: 'k', source: :hook })
 
     described_class.new(call).agendar
 
     expect(call).to have_received(:broadcast_voice_call_event).with('agente_vai_atender', agente: agent.name, segundos: 20)
+  end
+
+  it 'sem a chave da conta não promete no cartão (o job ainda confere)' do
+    regra({ 'business_hours' => 'after_rings', 'rings' => 4 })
+    com_caixa(true)
+    allow(call).to receive(:broadcast_voice_call_event)
+    allow(Autonomia::Agents::Voz::Sessao).to receive(:chave).and_return(nil)
+
+    expect { described_class.new(call).agendar }.to have_enqueued_job(Waha::Ligacoes::AgenteAtendeJob)
+    expect(call).not_to have_received(:broadcast_voice_call_event)
   end
 
   it 'fora do horário vale a regra de fora' do

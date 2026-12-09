@@ -16,7 +16,12 @@ class Waha::Ligacoes::AgenteAtendeJob < ApplicationJob
     return sem_chave(call, agent) if Autonomia::Agents::Voz::Sessao.chave(call.account).nil?
     return unless primeira_vez?(call)
 
-    Waha::Ligacoes::Ia::Fila.pedir_atendimento(call, agent)
+    begin
+      Waha::Ligacoes::Ia::Fila.pedir_atendimento(call, agent)
+    rescue StandardError
+      call.with_lock { call.update!(meta: call.meta.except(PEDIDA)) }
+      raise
+    end
   end
 
   private

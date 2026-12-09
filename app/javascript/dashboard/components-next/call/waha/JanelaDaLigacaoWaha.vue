@@ -315,9 +315,16 @@ const atender = async ligacao => {
   }
 };
 
+// A agente que ainda vale esperar: passados 15 s da hora marcada sem ela atender (sem chave, sem a ponte de voz), o
+// cartão volta a ser o de sempre, com Recusar, em vez de dizer para sempre que ela está atendendo.
+const AGENTE_TOLERANCIA = 15000;
+const agenteValendo = ligacao =>
+  ligacao.agenteAte && agora.value - ligacao.agenteAte < AGENTE_TOLERANCIA
+    ? ligacao.agente
+    : '';
 // Quantos toques de 5 s faltam até a agente de IA atender (null = nenhuma agente vai atender).
 const toquesDaAgente = ligacao => {
-  if (!ligacao.agenteAte) return null;
+  if (!agenteValendo(ligacao)) return null;
   return Math.max(0, Math.ceil((ligacao.agenteAte - agora.value) / 5000));
 };
 
@@ -435,7 +442,7 @@ const lugar = computed(() => {
       :em-outra-ligacao-com="emOutraLigacaoCom(ligacao)"
       :fone-trocado="ligacao.foneTrocado"
       :na-conversa="naConversa(ligacao)"
-      :agente="ligacao.agente"
+      :agente="agenteValendo(ligacao)"
       :toques-da-agente="toquesDaAgente(ligacao)"
       :agente-ia="ligacao.agenteIa"
       @atender="atender(ligacao)"

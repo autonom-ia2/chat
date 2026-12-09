@@ -1,7 +1,8 @@
 # Por que a agente de IA da conta não conseguiu atender a última ligação (#3530, telas 06/07 e 30/31): a OpenAI
 # recusou a saudação por falta de crédito ou por chave que não vale mais. A página da agente mostra "parada" até uma
-# saudação dar certo (a ponte apaga) ou o prazo passar. O prazo existe porque o crédito pode voltar sem nenhuma
-# ligação nova, e a página não pode ficar dizendo "parada" para sempre.
+# saudação dar certo (a ponte apaga), a chave da conta ser trocada ou salva de novo depois da marca, ou o prazo
+# passar. O prazo existe porque o crédito pode voltar sem nenhuma ligação nova nem troca de chave; a próxima ligação
+# tenta de novo mesmo com a marca, e a saudação que der certo apaga.
 #
 # A chave é da conta, a mesma do texto: sem crédito, as mensagens também param. Por isso a marca é da conta, não da
 # agente.
@@ -10,7 +11,7 @@ module Autonomia::Agents::Voz::Parada
   CHAVE_INVALIDA = 'chave_invalida'.freeze
   # A falta de chave própria não precisa de marca: a página já sabe pelo CredentialResolver.
   SEM_CHAVE = 'sem_chave'.freeze
-  VALE = 1.day
+  VALE = 6.hours
   CODIGOS_DE_CHAVE_INVALIDA = %w[invalid_api_key].freeze
 
   module_function
@@ -25,16 +26,21 @@ module Autonomia::Agents::Voz::Parada
   end
 
   def marcar(account_id, motivo)
-    Redis::Alfred.setex(chave(account_id), motivo, VALE)
+    Redis::Alfred.setex(chave(account_id), "#{motivo}:#{Time.current.to_i}", VALE)
   end
 
   def limpar(account_id)
     Redis::Alfred.delete(chave(account_id))
   end
 
+  # O motivo, ou nil. A marca anterior à última vez que a chave da conta foi salva não vale: quem trocou a chave ou pôs
+  # crédito e salvou de novo não vê "parada".
   def motivo(account_id)
-    valor = Redis::Alfred.get(chave(account_id))
-    valor if [SEM_CREDITO, CHAVE_INVALIDA].include?(valor)
+    motivo, quando = Redis::Alfred.get(chave(account_id)).to_s.split(':')
+    return unless [SEM_CREDITO, CHAVE_INVALIDA].include?(motivo)
+
+    salva = Integrations::Hook.where(account_id: account_id, app_id: 'crm_kanban_ai').maximum(:updated_at)
+    motivo if salva.nil? || salva.to_i <= quando.to_i
   end
 
   def chave(account_id)

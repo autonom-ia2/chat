@@ -22,4 +22,16 @@ describe Autonomia::Agents::Voz::Parada do
     described_class.limpar(1)
     expect(described_class.motivo(1)).to be_nil
   end
+
+  it 'a chave salva depois da marca apaga a parada' do
+    account = create(:account)
+    described_class.marcar(account.id, 'sem_credito')
+    travel(1.minute) do
+      create(:integrations_hook, account: account, app_id: 'crm_kanban_ai', hook_type: :account, settings: { 'api_key' => 'chave-de-teste' })
+    end
+
+    expect(described_class.motivo(account.id)).to be_nil
+  ensure
+    described_class.limpar(account.id)
+  end
 end

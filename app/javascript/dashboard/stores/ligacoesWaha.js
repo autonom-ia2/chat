@@ -124,14 +124,11 @@ export const useLigacoesWahaStore = defineStore('ligacoesWaha', {
 
     fala(data) {
       if (!data.call_id || !data.texto) return;
-      const falas = this.falas[data.call_id] || [];
-      this.falas = {
-        ...this.falas,
-        [data.call_id]: [
-          ...falas,
-          { lado: data.lado, texto: data.texto, t: data.t },
-        ],
-      };
+      // As últimas 50 bastam para acompanhar; a conversa inteira fica no registro da ligação.
+      if (!this.falas[data.call_id]) this.falas[data.call_id] = [];
+      const falas = this.falas[data.call_id];
+      falas.push({ lado: data.lado, texto: data.texto, t: data.t });
+      if (falas.length > 50) falas.splice(0, falas.length - 50);
     },
 
     terminou(data) {
