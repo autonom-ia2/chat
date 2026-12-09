@@ -50,8 +50,11 @@ class Api::V1::Accounts::Autonomia::Insurance::QuoteAgentController <
     # As perguntas recusadas não podem deixar os dados da corretora gravados pela metade: conferidas antes de tudo.
     novas = ::Autonomia::Insurance::QuoteAgent::Perguntas.conferir_todas!(perguntas) if params[:quote_agent].key?(:questions)
     @agent = agente
-    @agent = ::Autonomia::Insurance::QuoteAgent::DadosDaCorretora.new(agent: agente, **dados).call if dados.values.any? { |valor| !valor.nil? }
-    @agent = ::Autonomia::Insurance::QuoteAgent::Perguntas.trocar!(agente, novas) if novas
+    # Numa transação só: se a troca das perguntas falhar ao gravar, os dados da corretora também voltam.
+    agente.with_lock do
+      @agent = ::Autonomia::Insurance::QuoteAgent::DadosDaCorretora.new(agent: agente, **dados).call if dados.values.any? { |valor| !valor.nil? }
+      @agent = ::Autonomia::Insurance::QuoteAgent::Perguntas.trocar!(agente, novas) if novas
+    end
     render :show
   end
 

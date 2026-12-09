@@ -4545,6 +4545,7 @@
           "basico": "O básico",
           "carro": "O carro",
           "quem_dirige": "Quem dirige",
+          "quem_faz_o_seguro": "Quem faz o seguro",
           "seguro_anterior": "O seguro anterior"
         },
         "ITENS": {
@@ -4563,7 +4564,7 @@
           "estado_civil": "Qual o estado civil de quem mais dirige?",
           "habilitacao": "Desde quando quem mais dirige tem carteira?",
           "jovem_condutor": "Alguém com menos de 26 anos dirige o carro? Qual a idade e o sexo?",
-          "pcd": "O titular do seguro é pessoa com deficiência?",
+          "pcd": "Quem faz o seguro é pessoa com deficiência?",
           "sinistros": "Só na renovação: acionou o seguro anterior no último ano? Quantas vezes?"
         },
         "ERRO": "Essa lista mudou enquanto a tela estava aberta. Já mostramos a lista nova: confira e ligue o que quiser.",

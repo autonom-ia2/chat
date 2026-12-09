@@ -39,8 +39,8 @@ module Autonomia::Insurance::QuoteAgent::Perguntas
       # O AGGER recusa o condutor jovem sem a idade e o sexo: os dois vão na mesma pergunta.
       { id: 'jovem_condutor', bloco: 'quem_dirige',
         pergunte: 'se alguém com menos de 26 anos dirige o carro e, se dirige, a idade e o sexo dessa pessoa' },
-      # PCD é do segurado no formulário (`insured.isPcd`), não de quem dirige.
-      { id: 'pcd', bloco: 'quem_dirige', pergunte: 'se o titular do seguro é pessoa com deficiência' },
+      # PCD é do segurado no formulário (`insured.isPcd`), não de quem dirige: grupo próprio na tela.
+      { id: 'pcd', bloco: 'quem_faz_o_seguro', pergunte: 'se quem faz o seguro é pessoa com deficiência' },
       # Só existe seguro anterior na renovação.
       { id: 'sinistros', bloco: 'seguro_anterior',
         pergunte: 'se for renovação, se acionou o seguro anterior no último ano, e quantas vezes (em seguro novo, não pergunte)' }
@@ -142,20 +142,27 @@ module Autonomia::Insurance::QuoteAgent::Perguntas
     não pergunta de novo (seção 4.2), e o que ela não souber ou não quiser responder fica de fora: a cotação sai sem.
     As respostas vão ao especialista no pedido, como todo dado da conversa.
   TEXTO
-  # A Lia não sabe se é moto antes da placa: quem pula a pergunta que não vale para o veículo é o especialista (no anexo
-  # dele), e ela pergunta o que ele disser que falta.
+  # A Lia não sabe o veículo antes da placa: o especialista (no anexo dele) diz o que não vale para o veículo. Quando a
+  # pessoa já disse que é moto ou caminhão, ela não espera por ele.
   RODAPE = <<~TEXTO.strip.freeze
-    Se o especialista disser que uma delas não vale para o veículo, não pergunte. Fora dessas e do que o especialista
-    pedir, nada mais se pergunta por iniciativa sua.
+    Se a pessoa disse que o seguro é de moto ou de caminhão, ou se o especialista disser que uma delas não vale para o
+    veículo, não pergunte essa. Fora dessas e do que o especialista pedir, nada mais se pergunta por iniciativa sua.
   TEXTO
+  # Sem crase nem travessão, como os manuais: o modelo copia o que lê (§B.1 do comum).
   ANEXO_DO_ESPECIALISTA = <<~TEXTO.strip.freeze
     ## O que a corretora desta conta pede para saber antes de cotar
 
-    A corretora pediu que a cotação saia também com as respostas abaixo. Isto soma ao mínimo da §3 e vale acima do
-    "nada além dos quatro": é ela quem pede, não você. Mesmo que os quatro do mínimo já tenham vindo, antes de chamar
-    `cotar_seguro` procure cada uma no pedido e na conversa. Se alguma ainda não foi perguntada, não cote neste turno:
-    ponha todas as que faltam no que falta perguntar (§B), numa vez só. A que a pessoa já disse que não sabe ou não quer
-    responder conta como respondida: cote sem ela. Pule a que não vale para o veículo que a placa mostrou (em moto, só o
-    que vale para moto; em caminhão, só o que vale para caminhão), e a de renovação quando o seguro é novo.
+    A corretora pediu que a cotação saia também com as respostas abaixo. É ela quem pede, não você: isto soma ao mínimo
+    da §3 e vale acima do "nada além dos quatro" e do "cote direto" da §3, do que vem antes do primeiro preço na §4.4 e
+    do item 14 da §6.
+    Mesmo que os quatro do mínimo já tenham vindo, antes de chamar cotar_seguro procure cada uma no pedido e na
+    conversa. Se alguma ainda não foi perguntada, não cote neste turno: ponha todas as que faltam no que falta perguntar
+    (§B), numa vez só. Contam como respondidas, e você cota sem elas: a que a pessoa disse que não sabe ou não quer
+    responder, e a que já foi perguntada e ficou sem resposta.
+    O veículo decide o que vale. Com a placa em mãos, consulte-a antes de dizer o que falta, e pule a que não vale para
+    o veículo (em moto, só o que vale para moto; em caminhão, só o que vale para caminhão). Sem a placa ainda, peça o
+    mínimo e deixe as da corretora para quando souber o veículo.
+    A de renovação só vale quando a apólice anterior é do segurado desta cotação e não traz o dado; aí ela vale acima
+    do "sem perguntar" da §4.2. Em seguro novo, pule.
   TEXTO
 end

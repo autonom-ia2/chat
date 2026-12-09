@@ -4545,6 +4545,7 @@
           "basico": "The basics",
           "carro": "The car",
           "quem_dirige": "Who drives",
+          "quem_faz_o_seguro": "The policyholder",
           "seguro_anterior": "The previous insurance"
         },
         "ITENS": {

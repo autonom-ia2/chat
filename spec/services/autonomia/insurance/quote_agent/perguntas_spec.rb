@@ -48,16 +48,20 @@ RSpec.describe Autonomia::Insurance::QuoteAgent::Perguntas do
       anexo = texto.delete_prefix(manual)
       expect(anexo).to include('Mesmo que os quatro do mínimo já tenham vindo, antes de chamar',
                                'Se alguma ainda não foi perguntada, não cote neste turno',
-                               'no que falta perguntar (§B)', 'em moto, só o que vale para moto')
+                               'no que falta perguntar (§B)', 'em moto, só o que vale para moto',
+                               'do item 14 da §6', 'Sem a placa ainda, peça o mínimo')
+      # Sem crase nem travessão: o modelo copia o que lê (§B.1 do comum).
+      expect(anexo).not_to include('`', '—', '–')
       expect(anexo).to include("1. Para que o carro é usado: particular, trabalho, aplicativo ou táxi.\n" \
                                '2. Se alguém com menos de 26 anos dirige o carro e, se dirige, a idade e o sexo dessa pessoa.')
     end
 
-    it 'a Lia não filtra moto: quem sabe o veículo é o especialista' do
+    it 'a Lia pula a que não vale quando a pessoa disse o veículo, ou quando o especialista diz' do
       described_class.trocar!(lia, { 'auto' => %w[uso] })
 
-      expect(lia.reload.instrucao_do_sistema).not_to include('em moto')
-      expect(lia.instrucao_do_sistema).to include('Se o especialista disser que uma delas não vale para o veículo')
+      expect(lia.reload.instrucao_do_sistema).to include(
+        'Se a pessoa disse que o seguro é de moto ou de caminhão, ou se o especialista disser que uma delas não vale'
+      )
     end
   end
 
