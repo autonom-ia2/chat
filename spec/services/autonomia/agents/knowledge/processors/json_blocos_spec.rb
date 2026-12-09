@@ -88,10 +88,8 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Json do
       let(:chave) { 'K' * 100_000 }
       let(:dados) { [{ chave => (1..2_000).to_h { |n| ["f#{n}", 'x'] } }] }
 
-      it 'writes the key once in the item instead of before every field', :aggregate_failures do
-        item = blocos.sole[:itens].sole
-        expect(item).to start_with("#{chave} | f1: x | f2: x")
-        expect(item.length).to be < chave.length + 20_000
+      it 'writes the key once in the item instead of before every field' do
+        expect(blocos.sole[:itens].sole).to eq([chave, *(1..2_000).map { |n| "f#{n}: x" }].join(' | '))
       end
     end
 
