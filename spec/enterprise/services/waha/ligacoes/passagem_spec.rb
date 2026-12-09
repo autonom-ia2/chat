@@ -465,6 +465,29 @@ describe Waha::Ligacoes::Passagem do
       expect(ActionCable.server).to avisos_para(marina, 'espera')
     end
 
+    it 'sem passagem: o painel mudou a espera durante a consulta ao motor: a consulta velha não grava' do
+      allow(motor).to receive(:ligacao) do
+        call.reload.update!(meta: { Waha::Ligacoes::Espera::MUDOU => Time.zone.now.to_f + 1 })
+        { 'id' => 'C1', 'onHold' => true, 'heldAt' => 1_765_300_000 }
+      end
+
+      described_class.do_motor(call, { 'status' => 'in_progress', 'onHold' => true })
+
+      expect(call.reload.meta).not_to have_key(Waha::Ligacoes::Espera::CHAVE)
+      expect(ActionCable.server).not_to avisos_para(marina, 'espera')
+    end
+
+    it 'sem passagem: motor e painel concordam: o aviso repete a espera ao cartão, sem consultar o motor' do
+      call.update!(meta: { Waha::Ligacoes::Espera::CHAVE => 1_765_300_000 })
+
+      described_class.do_motor(call, { 'status' => 'in_progress', 'onHold' => true })
+
+      expect(motor).not_to have_received(:ligacao)
+      expect(ActionCable.server).to have_received(:broadcast).with(
+        marina.pubsub_token, hash_including(data: hash_including(tipo: 'espera', em_espera_desde: 1_765_300_000))
+      )
+    end
+
     it 'sem passagem: aviso atrasado de espera que o motor já não confirma: nada muda' do
       allow(motor).to receive(:ligacao).and_return({ 'id' => 'C1', 'onHold' => false })
 

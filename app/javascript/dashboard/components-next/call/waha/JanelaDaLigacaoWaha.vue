@@ -235,6 +235,9 @@ watch(
 const mudar = (ligacao, mudancas) => ligacoes.mudar(ligacao.id, mudancas);
 const aindaEm = (ligacao, estado) =>
   ligacoes.ligacoes.find(l => l.id === ligacao.id)?.estado === estado;
+// A resposta HTTP ainda vale: o aviso do motor não chegou antes e pôs o cartão onde ele deve estar (#3512).
+const aindaAguardando = (ligacao, acao) =>
+  ligacoes.ligacoes.find(l => l.id === ligacao.id)?.aguardando === acao;
 
 const ESTADO_DO_ERRO_DO_MICROFONE = {
   [ERRO_DO_MICROFONE.BLOQUEADO]: ESTADOS.MICROFONE_BLOQUEADO,
@@ -371,8 +374,13 @@ ouvirAudio = async (ligacao, url, depois = ESTADOS.EM_LIGACAO) => {
       reconectar(ligacao);
     },
   });
+  // Na reconexão, a espera ou a passagem que mudou enquanto o áudio abria vale mais que o destino de antes.
+  const atual = ligacoes.ligacoes.find(l => l.id === ligacao.id);
   mudar(ligacao, {
-    estado: depois,
+    estado:
+      atual?.estado === ESTADOS.RECONECTANDO && atual.voltaPara
+        ? atual.voltaPara
+        : depois,
     inicio: ligacao.inicio || Date.now(),
     progresso: 0,
   });
@@ -496,6 +504,7 @@ const esperar = async ligacao => {
   });
   try {
     const { data } = await LigacoesWahaAPI.esperar(ligacao.id);
+    if (!aindaAguardando(ligacao, 'espera')) return;
     const emEsperaDesde = data?.em_espera_desde
       ? data.em_espera_desde * 1000
       : Date.now();
@@ -513,6 +522,7 @@ const esperar = async ligacao => {
         voltaPara: ESTADOS.EM_ESPERA,
       });
   } catch (erro) {
+    if (!aindaAguardando(ligacao, 'espera')) return;
     mudar(ligacao, {
       aguardando: '',
       esperaFalhou:
@@ -537,6 +547,7 @@ const voltarParaOCliente = async ligacao => {
     try {
       // eslint-disable-next-line no-await-in-loop
       await LigacoesWahaAPI.voltarParaOCliente(ligacao.id);
+      if (!aindaAguardando(ligacao, 'retomar')) return;
       // O cliente voltou, mesmo que o cartão tenha mudado no meio (reconectando volta para a ligação).
       if (aindaEm(ligacao, ESTADOS.EM_ESPERA))
         mudar(ligacao, {

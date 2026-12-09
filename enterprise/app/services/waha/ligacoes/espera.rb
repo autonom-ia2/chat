@@ -6,6 +6,9 @@
 class Waha::Ligacoes::Espera
   # Em `meta`: desde quando (unix s) o cliente está na música.
   CHAVE = 'em_espera_desde'.freeze
+  # Em `meta`: quando (unix s, com fração) o painel mudou a espera pela última vez. Uma consulta ao motor feita antes
+  # disso ficou velha e não grava nada (acertar!).
+  MUDOU = 'espera_mudou_em'.freeze
   # A troca sem o colega conectado como lado extra: o motor responde 409 `no_side` e nada muda.
   SemLado = Class.new(Voice::CallErrors::CallFailed)
   # O `error` do 409 do motor: só `no_side` é a falta do lado extra; `call_ended` é a ligação que acabou.
@@ -33,9 +36,10 @@ class Waha::Ligacoes::Espera
     conferir_dono!
     no_motor { |client, sessao| client.c2y_call_hold(session: sessao, call_id: @call.provider_call_id) }
     @call.with_lock do
-      next if @call.terminal? || @call.meta.to_h[CHAVE]
+      next if @call.terminal?
 
-      @call.update!(meta: (@call.meta || {}).merge(CHAVE => Time.zone.now.to_i))
+      meta = @call.meta.to_h
+      @call.update!(meta: meta.merge(CHAVE => meta[CHAVE] || Time.zone.now.to_i, MUDOU => Time.zone.now.to_f))
     end
   end
 
@@ -84,23 +88,30 @@ class Waha::Ligacoes::Espera
     {}
   end
 
-  # A espera que o motor diz agora (`onHold`, `heldAt` em unix s), quando o cartão ficou diferente: a resposta do
-  # hold ou do resume se perdeu com o motor tendo feito. Grava e avisa quem está com a ligação. Com uma passagem em
-  # andamento, quem cuida da espera é ela.
-  def acertar!(no_motor)
+  # A espera que o motor diz agora (`onHold`, `heldAt` em unix s, consultado em `consultado_em`), quando o painel
+  # ficou diferente: a resposta do hold ou do resume se perdeu com o motor tendo feito. Grava e avisa quem está com a
+  # ligação. Com uma passagem em andamento, quem cuida da espera é ela.
+  def acertar!(no_motor, consultado_em:)
     desde = no_motor['onHold'] == true ? (no_motor['heldAt'] || Time.zone.now.to_i) : nil
-    Waha::Ligacoes::AvisoDaPassagem.new(@call).para([@call.accepted_by_agent_id], 'espera', em_espera_desde: desde) if gravar_espera(desde)
+    avisar_espera(desde) if gravar_espera(desde, consultado_em)
+  end
+
+  # Quem está com a ligação recebe a espera do painel (o cartão acerta se a resposta HTTP se perdeu no caminho).
+  def avisar_espera(desde = @call.meta.to_h[CHAVE])
+    Waha::Ligacoes::AvisoDaPassagem.new(@call).para([@call.accepted_by_agent_id], 'espera', em_espera_desde: desde)
   end
 
   private
 
-  # false quando nada muda: a ligação acabou, uma passagem cuida da espera, ou o painel já diz o mesmo que o motor.
-  def gravar_espera(desde)
+  # false quando nada muda: a ligação acabou, uma passagem cuida da espera, o painel mudou a espera depois da consulta
+  # ao motor, ou o painel já diz o mesmo que o motor.
+  def gravar_espera(desde, consultado_em)
     @call.with_lock do
-      next false if @call.terminal? || Waha::Ligacoes::Passagem.em_andamento?(@call) || @call.meta.to_h.key?(CHAVE) == desde.present?
-
       meta = @call.meta.to_h
-      @call.update!(meta: desde ? meta.merge(CHAVE => desde) : meta.except(CHAVE))
+      next false if @call.terminal? || Waha::Ligacoes::Passagem.em_andamento?(@call) || meta[MUDOU].to_f > consultado_em
+      next false if meta.key?(CHAVE) == desde.present?
+
+      @call.update!(meta: (desde ? meta.merge(CHAVE => desde) : meta.except(CHAVE)).merge(MUDOU => Time.zone.now.to_f))
     end
   end
 
@@ -111,11 +122,7 @@ class Waha::Ligacoes::Espera
   end
 
   def limpar!
-    @call.with_lock do
-      next unless @call.meta.to_h.key?(CHAVE)
-
-      @call.update!(meta: @call.meta.except(CHAVE))
-    end
+    @call.with_lock { @call.update!(meta: @call.meta.to_h.except(CHAVE).merge(MUDOU => Time.zone.now.to_f)) }
   end
 
   def no_motor

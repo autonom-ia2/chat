@@ -19,12 +19,17 @@ module Waha::Ligacoes::AvisoDoMotor
     nil
   end
 
-  # A resposta do hold (ou do resume) se perdeu com o motor tendo feito: o cartão diz uma coisa e o motor outra.
+  # A resposta do hold (ou do resume) se perdeu: entre o motor e o painel, o painel diz outra coisa e o motor, consultado
+  # agora, acerta; entre o painel e o navegador, o aviso repete ao cartão o que o painel já sabe.
   def acertar_espera(call, evento)
-    return unless evento.key?('onHold') && evento['onHold'] != call.meta.to_h.key?(Waha::Ligacoes::Espera::CHAVE)
+    return unless evento.key?('onHold')
 
-    no_motor = agora(call)
-    Waha::Ligacoes::Espera.new(call: call).acertar!(no_motor) if no_motor['onHold'] == evento['onHold']
+    espera = Waha::Ligacoes::Espera.new(call: call)
+    return espera.avisar_espera if evento['onHold'] == call.meta.to_h.key?(Waha::Ligacoes::Espera::CHAVE)
+
+    consultado_em = Time.zone.now.to_f
+    no_motor = espera.agora_no_motor
+    espera.acertar!(no_motor, consultado_em: consultado_em) if no_motor['onHold'] == evento['onHold']
   end
 
   def agora(call)
