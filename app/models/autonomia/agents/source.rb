@@ -134,6 +134,10 @@ module Autonomia
       # o mark_ready! grava o da leitura nova (ou tira o da anterior, se a nova não tem). A falha e a volta à geração anterior
       # mantêm o da anterior, que descreve os trechos que continuam servidos.
       RESUMO_POR_SECAO = 'resumo_por_secao'.freeze
+      # #3532 — o que o cliente costuma perguntar e o material aceito não traz (lista do Revisor, só destes códigos). A tela
+      # monta o aviso "Faltou preço e prazos: conte na conversa." Gravado pelo parecer; sai quando o parecer novo não traz.
+      FALTOU = 'faltou'.freeze
+      ITENS_QUE_FALTAM = %w[precos pagamento prazos regras produtos horarios contato].freeze
       # #1426 — teto da releitura, o mesmo do painel (TETO_DA_RELEITURA_MS em autonomiaSources.js).
       TETO_DA_RELEITURA = 10.minutes
       attr_accessor :paginas_de_fora
@@ -217,6 +221,15 @@ module Autonomia
         progresso = { 'pagina' => pagina, 'total' => total }.to_json
         rows = self.class.where(id: id, sync_token: sync_token, status: self.class.statuses[:processing])
                    .update_all(["metadata = jsonb_set(metadata, '{#{PROGRESSO}}', ?::jsonb), updated_at = ?", progresso, Time.current])
+        rows.positive?
+      end
+
+      # #3532 — a falha passageira vai ser tentada de novo (Knowledge::ProcessJob): a tela diz "Tentando de novo…" no lugar
+      # de "Lendo…". Mesma chave e mesma guarda do progresso do OCR, que a escrita de fim de leitura tira.
+      def anotar_tentativa!(tentativa)
+        rows = self.class.where(id: id, sync_token: sync_token, status: self.class.statuses[:processing])
+                   .update_all(["metadata = jsonb_set(metadata, '{#{PROGRESSO}}', ?::jsonb), updated_at = ?",
+                                { 'tentativa' => tentativa }.to_json, Time.current])
         rows.positive?
       end
 

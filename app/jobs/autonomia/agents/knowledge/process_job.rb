@@ -8,7 +8,12 @@ module Autonomia
       class ProcessJob < ApplicationJob
         queue_as :medium
 
-        def perform(source_id, token)
+        # #3532 — falha passageira (site fora do ar, erro nosso) é tentada de novo antes de pedir algo à pessoa: até 3
+        # leituras, com estas esperas entre elas. A soma fica bem abaixo do teto da releitura (Source::TETO_DA_RELEITURA),
+        # para o material não parecer parado enquanto espera.
+        ESPERAS = [30.seconds, 2.minutes].freeze
+
+        def perform(source_id, token, tentativa = 1)
           source = Autonomia::Agents::Source.for_kept_agents.find_by(id: source_id)
           return if source.blank? || !active?(source, token)
 
@@ -29,10 +34,10 @@ module Autonomia
           mark_failed(source, token, "unsupported_format: #{e.message}")
         rescue Processors::Base::ExtractionError,
                Autonomia::Agents::EmbeddingService::EmbeddingError => e
-          mark_failed(source, token, e.message)
+          falhar(source, token, e.message, tentativa)
         rescue StandardError => e
           Rails.logger.error("[Autonomia::Agents::Knowledge::ProcessJob] source=#{source_id} #{e.class}: #{e.message}")
-          mark_failed(source, token, 'ingestion_error')
+          falhar(source, token, 'ingestion_error', tentativa)
         end
 
         private
@@ -48,6 +53,20 @@ module Autonomia
 
         def active?(source, token)
           source.processing? && source.sync_token == token
+        end
+
+        # A fonte continua `processing` com o mesmo token: uma releitura pedida no meio-tempo troca o token, e a tentativa
+        # agendada vira no-op (active?).
+        def falhar(source, token, message, tentativa)
+          espera = ESPERAS[tentativa - 1]
+          return mark_failed(source, token, message) unless tentar_de_novo?(source, message, espera)
+
+          source.anotar_tentativa!(tentativa + 1)
+          self.class.set(wait: espera).perform_later(source.id, token, tentativa + 1)
+        end
+
+        def tentar_de_novo?(source, message, espera)
+          source.present? && espera.present? && Autonomia::Agents::Material::Motivo.passageiro?(message, source.source_type)
         end
 
         def mark_failed(source, token, message)

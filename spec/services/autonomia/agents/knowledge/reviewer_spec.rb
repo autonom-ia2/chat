@@ -148,4 +148,74 @@ RSpec.describe Autonomia::Agents::Knowledge::Reviewer do
       expect(described_class.new(source: source, token: 'tok').send(:review_input_text)).not_to include('Páginas')
     end
   end
+
+  # #3532 — decisão do Rodrigo (09/12/2026): "fraca legível passa com aviso". Reprova só defeito técnico.
+  describe '#review_source! (regra do §5)' do
+    let(:account) { create(:account) }
+    let(:agent) { Autonomia::Agents::Agent.create!(account: account, name: 'Agente Teste', agent_type: 'support') }
+    let(:token) { 'tok-3532' }
+    let(:source) do
+      Autonomia::Agents::Source.create!(account: account, agent: agent, source_type: 'link', status: :ready,
+                                        reference: 'https://www.loja.com.br', sync_token: token,
+                                        metadata: { 'chunk_count' => 3 })
+    end
+
+    def parecer(**campos)
+      { 'quality_score' => 48, 'confidence' => 'media', 'label' => 'fraca', 'reason' => 'Fala pouco de preços.',
+        'recommendation' => 'aceitar', 'summary' => 'História da loja.', 'faltou' => %w[precos prazos] }.merge(campos.stringify_keys)
+    end
+
+    def revisar(resposta, fonte: source)
+      revisor = described_class.new(source: fonte, token: token)
+      allow(revisor).to receive(:request_review).and_return(resposta)
+      revisor.review_source!
+      fonte.reload
+    end
+
+    it 'accepts a weak but readable material and keeps what is missing' do
+      revisado = revisar(parecer)
+
+      expect(revisado.review_status).to eq('accepted')
+      expect(revisado.review_label).to eq('fraca')
+      expect(revisado.review_summary).to eq('História da loja.')
+      expect(revisado.metadata[Autonomia::Agents::Source::FALTOU]).to eq(%w[precos prazos])
+      expect(revisado.metadata['chunk_count']).to eq(3)
+    end
+
+    it 'still asks for another material when the confidence is low, even if the model said accept' do
+      revisado = revisar(parecer('confidence' => 'baixa'))
+
+      expect(revisado.review_status).to eq('needs_resend')
+      expect(revisado.review_summary).to be_nil
+      expect(revisado.metadata).not_to have_key(Autonomia::Agents::Source::FALTOU)
+    end
+
+    it 'asks for another material when the model asks for it' do
+      expect(revisar(parecer('recommendation' => 'reenviar')).review_status).to eq('needs_resend')
+    end
+
+    it 'keeps only the known codes of what is missing and drops the old list on a new review' do
+      source.update!(metadata: source.metadata.merge(Autonomia::Agents::Source::FALTOU => ['horarios']))
+
+      revisado = revisar(parecer('label' => 'boa', 'faltou' => %w[precos inventado precos]))
+
+      expect(revisado.metadata[Autonomia::Agents::Source::FALTOU]).to eq(['precos'])
+    end
+
+    it 'drops the old list when the new review has nothing missing' do
+      source.update!(metadata: source.metadata.merge(Autonomia::Agents::Source::FALTOU => ['horarios']))
+
+      revisado = revisar(parecer('label' => 'otima', 'faltou' => []))
+
+      expect(revisado.metadata).not_to have_key(Autonomia::Agents::Source::FALTOU)
+    end
+
+    it 'keeps the old rule for an agent whose instruction is kept by the platform (Lia)' do
+      lia = Autonomia::Agents::Agent.create!(account: account, name: 'Lia', agent_type: 'insurance_quote')
+      fonte = Autonomia::Agents::Source.create!(account: account, agent: lia, source_type: 'txt', status: :ready,
+                                                sync_token: token, metadata: { 'chunk_count' => 1 })
+
+      expect(revisar(parecer, fonte: fonte).review_status).to eq('needs_resend')
+    end
+  end
 end
