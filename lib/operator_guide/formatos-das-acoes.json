@@ -4023,33 +4023,36 @@
   },
   "PATCH autonomia/insurance/quote_agent": {
     "campos": {
-      "quote_agent": {
+      "about_broker": {},
+      "behavior": {},
+      "broker_name": {},
+      "business_hours": {},
+      "name": {
+        "nao_pode_ficar_vazio": true,
+        "tipo": "string"
+      },
+      "team_hours": {
         "campos": {
-          "about_broker": {},
-          "behavior": {},
-          "broker_name": {},
-          "name": {},
-          "team_hours": {
-            "campos": {
-              "close_hour": {},
-              "close_minutes": {},
-              "closed_all_day": {},
-              "day_of_week": {},
-              "open_all_day": {},
-              "open_hour": {},
-              "open_minutes": {}
-            },
-            "tipo": "objeto"
-          }
+          "close_hour": {},
+          "close_minutes": {},
+          "closed_all_day": {},
+          "day_of_week": {},
+          "open_all_day": {},
+          "open_hour": {},
+          "open_minutes": {}
         },
         "tipo": "objeto"
       }
     },
     "completo": true,
     "controller": "api/v1/accounts/autonomia/insurance/quote_agent#update",
+    "corpo_plano": true,
+    "envelope": "quote_agent",
+    "modelo": "Autonomia::Agents::Agent",
     "origem": [
       "app/controllers/api/v1/accounts/autonomia/insurance/quote_agent_controller.rb:42",
-      "app/controllers/api/v1/accounts/autonomia/insurance/quote_agent_controller.rb:57"
+      "app/controllers/api/v1/accounts/autonomia/insurance/quote_agent_controller.rb:57",
+      "app/controllers/api/v1/accounts/autonomia/insurance/quote_agent_controller.rb:71"
     ],
     "sem_corpo": false
   },
@@ -12629,35 +12632,36 @@
   },
   "POST autonomia/insurance/quote_agent": {
     "campos": {
-      "quote_agent": {
+      "about_broker": {},
+      "behavior": {},
+      "broker_name": {},
+      "business_hours": {},
+      "name": {
+        "obrigatorio": "pelo_modelo",
+        "tipo": "string"
+      },
+      "team_hours": {
         "campos": {
-          "about_broker": {},
-          "behavior": {},
-          "broker_name": {},
-          "business_hours": {},
-          "name": {},
-          "team_hours": {
-            "campos": {
-              "close_hour": {},
-              "close_minutes": {},
-              "closed_all_day": {},
-              "day_of_week": {},
-              "open_all_day": {},
-              "open_hour": {},
-              "open_minutes": {}
-            },
-            "tipo": "objeto"
-          }
+          "close_hour": {},
+          "close_minutes": {},
+          "closed_all_day": {},
+          "day_of_week": {},
+          "open_all_day": {},
+          "open_hour": {},
+          "open_minutes": {}
         },
         "tipo": "objeto"
       }
     },
     "completo": true,
     "controller": "api/v1/accounts/autonomia/insurance/quote_agent#create",
+    "corpo_plano": true,
+    "envelope": "quote_agent",
     "modelo": "Autonomia::Agents::Agent",
     "origem": [
       "app/controllers/api/v1/accounts/autonomia/insurance/quote_agent_controller.rb:23",
-      "app/controllers/api/v1/accounts/autonomia/insurance/quote_agent_controller.rb:57"
+      "app/controllers/api/v1/accounts/autonomia/insurance/quote_agent_controller.rb:57",
+      "app/controllers/api/v1/accounts/autonomia/insurance/quote_agent_controller.rb:71"
     ],
     "sem_corpo": false
   },
@@ -25410,6 +25414,41 @@
       "app/controllers/api/v1/accounts/autonomia/quem_atende_controller.rb:68",
       "app/controllers/api/v1/accounts/autonomia/quem_atende_controller.rb:52",
       "app/controllers/api/v1/accounts/autonomia/quem_atende_controller.rb:42"
+    ],
+    "sem_corpo": false
+  },
+  "PUT autonomia/insurance/quote_agent": {
+    "campos": {
+      "about_broker": {},
+      "behavior": {},
+      "broker_name": {},
+      "business_hours": {},
+      "name": {
+        "nao_pode_ficar_vazio": true,
+        "tipo": "string"
+      },
+      "team_hours": {
+        "campos": {
+          "close_hour": {},
+          "close_minutes": {},
+          "closed_all_day": {},
+          "day_of_week": {},
+          "open_all_day": {},
+          "open_hour": {},
+          "open_minutes": {}
+        },
+        "tipo": "objeto"
+      }
+    },
+    "completo": true,
+    "controller": "api/v1/accounts/autonomia/insurance/quote_agent#update",
+    "corpo_plano": true,
+    "envelope": "quote_agent",
+    "modelo": "Autonomia::Agents::Agent",
+    "origem": [
+      "app/controllers/api/v1/accounts/autonomia/insurance/quote_agent_controller.rb:42",
+      "app/controllers/api/v1/accounts/autonomia/insurance/quote_agent_controller.rb:57",
+      "app/controllers/api/v1/accounts/autonomia/insurance/quote_agent_controller.rb:71"
     ],
     "sem_corpo": false
   },
