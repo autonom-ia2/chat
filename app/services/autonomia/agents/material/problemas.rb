@@ -22,7 +22,8 @@ class Autonomia::Agents::Material::Problemas
   private
 
   def vazios
-    @fontes.select { |fonte| fonte.failed? && fonte.error == ERRO_DE_VAZIO }
+    # #3541 — pelo começo do erro: o link que levou a um arquivo diz qual ("empty_extraction: pdf").
+    @fontes.select { |fonte| fonte.failed? && fonte.error.to_s.split(':').first == ERRO_DE_VAZIO }
            .map { |fonte| { 'id' => "vazio-#{fonte.id}", 'tipo' => 'vazio', 'fontes' => [fonte.id], 'nome' => nome(fonte) } }
   end
 

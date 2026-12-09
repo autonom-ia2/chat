@@ -20,6 +20,13 @@ RSpec.describe Autonomia::Agents::Material::Problemas do
     expect(do_tipo('vazio')).to eq([{ 'id' => "vazio-#{ficha.id}", 'tipo' => 'vazio', 'fontes' => [ficha.id], 'nome' => 'ficha.pdf' }])
   end
 
+  # #3541 — o link que levou a um PDF sem texto grava o tipo lido depois do prefixo.
+  it 'vazio: também o link que levou a um arquivo sem texto' do
+    tabela = material('tabela.pdf', status: :failed, error: 'empty_extraction: pdf', trechos: [])
+
+    expect(do_tipo('vazio').pluck('fontes')).to eq([[tabela.id]])
+  end
+
   it 'leitura ruim e tabela sem cabeçalho: só enquanto a reprovação for a da conferência', :aggregate_failures do
     foto = material('tabela.jpg', source_type: 'foto', review_status: 'needs_resend',
                                   metadata: { 'conferencia' => { 'problema' => 'ocr', 'amostra' => [] } })
