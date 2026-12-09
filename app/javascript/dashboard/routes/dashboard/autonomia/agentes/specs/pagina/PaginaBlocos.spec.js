@@ -529,20 +529,12 @@ describe('PaginaBlocos · a Lia (cotação)', () => {
     cotacao: { nome_corretora: 'Corretora Exemplo', comportamento: 'objetivo' },
   };
 
-  it('shows what she knows, her broker, her way of serving and when she hands off', async () => {
+  // #3518: o nome da corretora e o jeito de atender ficam no bloco "Corretora e equipe" (CotacaoNaPagina).
+  it('shows what she knows and when she hands off, without the name and way line', async () => {
     const wrapper = await montar({ agente: lia, nome: 'Lia', cotacao: true });
 
     expect(wrapper.find('[data-linha="sabe"]').exists()).toBe(true);
-    expect(wrapper.get('[data-jeito-da-lia]').text()).toBe(
-      'Lia answers for Corretora Exemplo.'
-    );
-    expect(wrapper.get('[data-linha="jeito"]').text()).toContain(
-      'Way of serving: straight to the point.'
-    );
-    expect(wrapper.find('[data-alterar="jeito"]').exists()).toBe(false);
-    expect(wrapper.get('[data-jeito-fixo]').text()).toBe(
-      'The name and the way of serving stay as chosen when Lia was created.'
-    );
+    expect(wrapper.find('[data-linha="jeito"]').exists()).toBe(false);
     expect(wrapper.get('[data-linha="sabe"]').text()).toContain(
       'Besides the official base, Lia uses what your brokerage sends'
     );
@@ -577,19 +569,6 @@ describe('PaginaBlocos · a Lia (cotação)', () => {
 
     expect(wrapper.find('[data-linha="base-oficial"]').exists()).toBe(true);
     expect(wrapper.find('[data-abrir-cotacao]').exists()).toBe(false);
-  });
-
-  it('a Lia without the saved choices shows only the name, without guessing', async () => {
-    const wrapper = await montar({
-      agente: { agent_type: 'insurance_quote' },
-      nome: 'Lia',
-      cotacao: true,
-    });
-    const linha = wrapper.get('[data-linha="jeito"]').text();
-
-    expect(wrapper.get('[data-jeito-da-lia]').text()).toBe('Named Lia.');
-    expect(linha).not.toContain('Way of serving');
-    expect(linha).not.toContain('run a test');
   });
 
   it('other agents have no official base line', async () => {

@@ -1,6 +1,7 @@
 import { nextTick, reactive, ref } from 'vue';
 import { mount, flushPromises } from '@vue/test-utils';
 import AgenteCriarPage from '../../pages/AgenteCriarPage.vue';
+import BaseDaCriacao from '../../components/criar/BaseDaCriacao.vue';
 
 const store = vi.hoisted(() => ({
   dispatch: vi.fn(),
@@ -1301,6 +1302,91 @@ describe('AgenteCriarPage', () => {
     const wrapper = await montar({ query: { agente: '90' } });
     expect(corpo().querySelector('select')).toBeNull();
     wrapper.unmount();
+  });
+
+  // #3547: o rascunho nasce "Novo agente"; o Construtor grava nele o nome que o dono deu, e a conversa relê o agente.
+  describe('Nome do agente durante a conversa (#3547)', () => {
+    const rascunho = nome => {
+      store.state['autonomiaBuildThreads/getThread'] = { id: 7, agent_id: 90 };
+      store.state['autonomiaBuildThreads/getStatus'] = null;
+      store.state['autonomiaAgents/getRecords'] = [{ ...AGENTE, name: nome }];
+    };
+    const legenda = wrapper =>
+      wrapper.get('[data-exemplo] [data-legenda-exemplo]').text();
+
+    it('with the temporary name, the page talks about "the agent", never "Novo agente"', async () => {
+      // A releitura do fim do turno também devolve o provisório.
+      prepararStore({ agente: { ...AGENTE, name: 'Novo agente' } });
+      const wrapper = await montar();
+      rascunho('Novo agente');
+      await flushPromises();
+
+      expect(legenda(wrapper)).toBe(
+        'AGENTS.JORNADA.CRIAR.EXEMPLO.LEGENDA_SEM_NOME'
+      );
+      expect(wrapper.get('[data-exemplo] [data-base] h2').text()).toBe(
+        'AGENTS.JORNADA.CRIAR.BASE.TITULO_SEM_NOME'
+      );
+      wrapper.unmount();
+    });
+
+    it('reads the agent again at the end of each interview turn and shows the name the owner gave', async () => {
+      const wrapper = await montar();
+      rascunho('Novo agente');
+      store.state['autonomiaBuildThreads/getStatus'] = 'processing';
+      await flushPromises();
+      store.dispatch.mockClear();
+
+      // O servidor gravou o nome no rascunho; a releitura do fim do turno o traz para a lista.
+      const comNome = { ...AGENTE, name: 'Clara' };
+      store.dispatch.mockImplementation(async acao => {
+        if (acao !== 'autonomiaAgents/show') return null;
+        store.state['autonomiaAgents/getRecords'] = [comNome];
+        return comNome;
+      });
+      store.state['autonomiaBuildThreads/getStatus'] = 'open';
+      await flushPromises();
+
+      expect(store.dispatch).toHaveBeenCalledWith('autonomiaAgents/show', 90);
+      expect(legenda(wrapper)).toBe('AGENTS.JORNADA.CRIAR.EXEMPLO.LEGENDA');
+      const base = wrapper.findComponent(BaseDaCriacao);
+      expect(base.props('nome')).toBe('Clara');
+      expect(base.props('semNome')).toBe(false);
+      wrapper.unmount();
+    });
+
+    it('does not read the agent again without a draft, nor on the turn that closes', async () => {
+      const wrapper = await montar();
+      // Turno da abertura, ainda sem rascunho (agent_id nulo).
+      store.state['autonomiaBuildThreads/getThread'] = {
+        id: 7,
+        agent_id: null,
+      };
+      store.state['autonomiaBuildThreads/getStatus'] = 'processing';
+      await flushPromises();
+      store.dispatch.mockClear();
+      store.state['autonomiaBuildThreads/getStatus'] = 'open';
+      await flushPromises();
+      expect(store.dispatch).not.toHaveBeenCalledWith(
+        'autonomiaAgents/show',
+        expect.anything()
+      );
+
+      // Turno que fecha: a fase já é `reviewing` quando o "pensando" acaba. Só a leitura do fechamento (a da
+      // conversa) acontece; a página não soma uma segunda.
+      rascunho('Novo agente');
+      store.state['autonomiaBuildThreads/getStatus'] = 'processing';
+      await flushPromises();
+      store.dispatch.mockClear();
+      store.state['autonomiaBuildThreads/getPhase'] = 'reviewing';
+      store.state['autonomiaBuildThreads/getStatus'] = 'ready';
+      await flushPromises();
+      const leituras = store.dispatch.mock.calls.filter(
+        ([acao]) => acao === 'autonomiaAgents/show'
+      );
+      expect(leituras).toEqual([['autonomiaAgents/show', 90]]);
+      wrapper.unmount();
+    });
   });
 
   // #1503 — "Base de conhecimento de {nome}" só no Conte, a mesma lista do clipe da conversa.

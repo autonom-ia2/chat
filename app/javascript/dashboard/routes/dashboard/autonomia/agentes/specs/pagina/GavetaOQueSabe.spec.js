@@ -1,7 +1,7 @@
 import { nextTick, reactive, ref } from 'vue';
 import { mount, flushPromises } from '@vue/test-utils';
 import GavetaOQueSabe from '../../components/pagina/GavetaOQueSabe.vue';
-import { MAX_ARQUIVO, MAX_FOTO } from '../../utils/pagina';
+import { MAX_ARQUIVO, MAX_FONTES, MAX_FOTO } from '../../utils/pagina';
 
 // T09 · O que sabe: arquivos e sites em palavras (sem nota nem %), mandar arquivo (até 25 MB) ou site,
 // ler de novo, tirar com confirmação, erro padrão e as perguntas de clientes (FAQ que já existe).
@@ -810,6 +810,141 @@ describe('GavetaOQueSabe', () => {
       const lendo = montar({ fase2: true, conferencias: conferenciasCom() });
       expect(no('[data-tudo-certo]')).toBeNull();
       lendo.unmount();
+    });
+  });
+
+  // #3532 — na página do agente pronto: "Contar na conversa" abre "Mudar {nome}" (o mesmo `corrigir` do cartão) só no
+  // agente que aceita mudar conversando, e "Corrigir o endereço" troca o site que não existe pelo corrigido.
+  describe('com o motivo do servidor', () => {
+    const quebrado = fonte(5, {
+      source_type: 'link',
+      reference: 'https://loja.com.br/precos',
+      status: 'failed',
+      motivo: 'site_nao_existe',
+      review: { status: 'needs_review', reviewed_at: null },
+    });
+    const fechado = fonte(6, {
+      source_type: 'link',
+      reference: 'https://loja.com.br',
+      status: 'failed',
+      motivo: 'site_fechado',
+    });
+
+    it('leads to "Mudar" only on an agent that changes by conversation', async () => {
+      preparar([fechado]);
+      const wrapper = montar({ podeContar: true });
+      await clicar('[data-acao="contar"]');
+      expect(wrapper.emitted('corrigir')).toHaveLength(1);
+      wrapper.unmount();
+
+      const semConversa = montar();
+      expect(no('[data-acao="contar"]')).toBeNull();
+      expect(no('[data-acao="arquivo"]')).not.toBeNull();
+      semConversa.unmount();
+    });
+
+    it('fixes the address: the field comes filled, the corrected site goes in and the old one goes out', async () => {
+      preparar([quebrado]);
+      const wrapper = montar();
+      await clicar('[data-acao="endereco"]');
+      const campo = no('[data-site]');
+      expect(campo.value).toBe('https://loja.com.br/precos');
+      campo.value = 'https://loja.com.br/tabela';
+      campo.dispatchEvent(new Event('input'));
+      await clicar('[data-mandar-site]');
+      expect(store.dispatch.mock.calls.map(chamada => chamada[0])).toEqual([
+        'autonomiaSources/create',
+        'autonomiaSources/remove',
+      ]);
+      expect(store.dispatch.mock.calls[1][1]).toEqual({
+        agentId: 7,
+        sourceId: 5,
+      });
+      wrapper.unmount();
+    });
+
+    it('with the base full, takes the broken site out first, or the server would refuse the corrected one', async () => {
+      const cheia = Array.from({ length: MAX_FONTES - 1 }, (_, i) =>
+        fonte(100 + i)
+      );
+      preparar([quebrado, ...cheia]);
+      const wrapper = montar();
+      await clicar('[data-acao="endereco"]');
+      const campo = no('[data-site]');
+      campo.value = 'https://loja.com.br/tabela';
+      campo.dispatchEvent(new Event('input'));
+      await clicar('[data-mandar-site]');
+      expect(store.dispatch.mock.calls.map(chamada => chamada[0])).toEqual([
+        'autonomiaSources/remove',
+        'autonomiaSources/create',
+      ]);
+      expect(no('[data-erro-arquivo]')).toBeNull();
+      wrapper.unmount();
+    });
+
+    it('with the base full, a material still in use is not swapped: the step is to take another one out', async () => {
+      const emUso = fonte(9, {
+        status: 'failed',
+        motivo: 'ficou_a_anterior',
+        review: { status: 'accepted', quality_score: 87, confidence: 0.9 },
+      });
+      const cheia = Array.from({ length: MAX_FONTES - 1 }, (_, i) =>
+        fonte(100 + i)
+      );
+      preparar([emUso, ...cheia]);
+      const wrapper = montar();
+      await clicar('[data-acao="arquivo"]');
+      escolherArquivo({ name: 'novo.pdf', size: 10 });
+      await flushPromises();
+      expect(store.dispatch).not.toHaveBeenCalledWith(
+        'autonomiaSources/create',
+        expect.anything()
+      );
+      expect(store.dispatch).not.toHaveBeenCalledWith(
+        'autonomiaSources/remove',
+        expect.anything()
+      );
+      expect(no('[data-erro-arquivo]')).not.toBeNull();
+      wrapper.unmount();
+    });
+  });
+
+  describe('aviso e nova leitura (#3532)', () => {
+    it('the warning of a Ready material sends a new file without removing the good one', async () => {
+      preparar([
+        fonte(8, {
+          source_type: 'link',
+          reference: 'https://loja.com.br',
+          motivo: 'aceito_com_aviso',
+          review: { status: 'accepted', label: 'fraca', faltou: ['precos'] },
+        }),
+      ]);
+      const wrapper = montar();
+      await clicar('[data-aviso] [data-acao="arquivo"]');
+      escolherArquivo({ name: 'precos.pdf', size: 10 });
+      await flushPromises();
+      expect(store.dispatch.mock.calls.map(chamada => chamada[0])).toEqual([
+        'autonomiaSources/create',
+      ]);
+      wrapper.unmount();
+    });
+
+    it('asks the page to reread the list when the reading by itself is due', () => {
+      vi.useFakeTimers();
+      preparar([
+        fonte(9, {
+          status: 'failed',
+          motivo: 'erro_nosso',
+          nova_leitura_em: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+        }),
+      ]);
+      const wrapper = montar();
+      vi.advanceTimersByTime(60 * 60 * 1000);
+      expect(wrapper.emitted('reler')).toBeUndefined();
+      vi.advanceTimersByTime(61 * 1000);
+      expect(wrapper.emitted('reler')).toHaveLength(1);
+      wrapper.unmount();
+      vi.useRealTimers();
     });
   });
 });

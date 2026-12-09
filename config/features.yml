@@ -1551,3 +1551,22 @@
   display_name: WhatsApp por QR Code › atender a ligação pelo painel
   enabled: false
   column: feature_flags_ext_3
+# Agente de IA atende ligações de voz (#3530): a linha e a gaveta "Ligações" da página do agente e, nos PRs seguintes,
+# a ponte de voz. Vale junto com a ligacoes_no_painel. Nasce desligada; a Orquestração liga conta a conta. Posição 2 da
+# feature_flags_ext_3 (1 << 1 = 2), logo depois da ligacoes_no_painel.
+- name: agente_de_voz
+  display_name: Agentes › atender ligações de voz
+  enabled: false
+  column: feature_flags_ext_3
+# RAG v2, F1, PR 2 (#3536): os formatos além do PDF (DOCX, MD, JSON e PPTX; depois XLSX, CSV, TXT e site) entregam os
+# blocos da própria estrutura ao corte por seção. O PPTX só entra como material da base no 2b: até lá, fora do nome.
+# Ligada: o material novo, ou lido de novo, desses formatos entra pelo corte por seção. Desligada: o corte de hoje. O PDF
+# segue na rag_corte_por_estrutura, e desligar esta não mexe nele. Rollback: desligar a flag na conta e ler de novo os
+# materiais desses formatos lidos com ela ligada (os trechos gravados não mudam sozinhos). Sem migration. Nasce
+# desligada; a Orquestração liga conta a conta, com o OK do Rodrigo, depois do placar. Posição 3 da feature_flags_ext_3
+# (1 << 2 = 4), dada pela coordenadora: a posição 2 é da agente_de_voz (#3533), e a entrada dela acima é a mesma do PR
+# dela, para os bits não trocarem se este entrar antes (quem entrar depois mantém uma cópia só).
+- name: rag_corte_formatos
+  display_name: Agentes › base lida pela estrutura (DOCX, MD, JSON)
+  enabled: false
+  column: feature_flags_ext_3

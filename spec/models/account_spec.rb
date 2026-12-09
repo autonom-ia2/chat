@@ -394,6 +394,10 @@ RSpec.describe Account do
         # #3273: agente_seguro_auto_justos depois dela, 63 (1 << 62); a ext_2 fica cheia.
         feature_agente_seguro_auto_justos: 4_611_686_018_427_387_904
       )
+      # ext_3: #3502 ligacoes_no_painel (1), #3530 agente_de_voz (2), #3536 rag_corte_formatos (3, 1 << 2 = 4).
+      expect(described_class.flag_mapping['feature_flags_ext_3']).to eq(
+        feature_ligacoes_no_painel: 1, feature_agente_de_voz: 2, feature_rag_corte_formatos: 4
+      )
     end
 
     it 'keeps Relationships opt-in and each extension independent of existing flags' do

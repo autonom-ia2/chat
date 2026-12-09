@@ -209,21 +209,25 @@ const agente = computed(
     null
 );
 const ramo = useModeloDeRamo({ pedido: ramoPedido, conversa, agente });
-const nome = computed(
-  () => agente.value?.name || t('AGENTS.JORNADA.COMUM.NOVO_AGENTE')
-);
-// O rascunho nasce com o nome provisório do backend (Builder#draft_agent: 'Novo agente') e só ganha
-// nome quando o Construtor fecha. Até lá a base fala "do agente" (comparação exata, sem regex).
+// O rascunho nasce com o nome provisório do backend (Builder::NOME_PROVISORIO: 'Novo agente'). #3547: o
+// Construtor grava nele o nome que o dono deu assim que o ouve, e a página relê o agente a cada turno.
+// Com o provisório, a tela fala "do agente" (comparação exata, sem regex).
 const NOME_DO_RASCUNHO = 'Novo agente';
-const semNome = computed(() =>
+const nomeProvisorio = valor =>
   [
     undefined,
     null,
     '',
     NOME_DO_RASCUNHO,
     t('AGENTS.JORNADA.COMUM.NOVO_AGENTE'),
-  ].includes(agente.value?.name)
+  ].includes(valor);
+const nomeDado = computed(() =>
+  nomeProvisorio(agente.value?.name) ? '' : agente.value.name
 );
+const nome = computed(
+  () => nomeDado.value || t('AGENTS.JORNADA.COMUM.NOVO_AGENTE')
+);
+const semNome = computed(() => !nomeDado.value);
 const modelo = computed(() =>
   modeloDoTipo(agente.value?.agent_type, modeloPedido)
 );
@@ -481,6 +485,25 @@ watch(
   () => teste.marcarAtualizado()
 );
 
+// #3547: o Construtor grava no rascunho o nome que o dono deu assim que o ouve. Ao fim de cada turno da
+// entrevista, relê o agente (a lista da loja) para a tela mostrar esse nome antes do fechamento. O turno que fecha
+// fica de fora: o status chega `ready` antes de a fase virar `reviewing`, e o fechamento já relê o agente.
+const faseDaConversa = useMapGetter('autonomiaBuildThreads/getPhase');
+watch(conversa.pensando, (agora, antes) => {
+  if (
+    agora ||
+    !antes ||
+    conversa.fechada.value ||
+    faseDaConversa.value === 'reviewing' ||
+    !conversa.agenteId.value
+  ) {
+    return;
+  }
+  store
+    .dispatch('autonomiaAgents/show', conversa.agenteId.value)
+    .catch(() => null);
+});
+
 // Tela nova leva o foco ao título, para teclado e leitor de tela acompanharem: Pronto sempre; no
 // celular, cada etapa (é outra tela). No computador, Conte e Confira são a mesma tela e o foco fica
 // onde a pessoa estava (no campo); Comece é a folha, que cuida do próprio foco.
@@ -509,6 +532,11 @@ const tituloDoExemplo = computed(() => {
     ? t('AGENTS.JORNADA.CRIAR.EXEMPLO.TITULO_COPILOTO')
     : t('AGENTS.JORNADA.CRIAR.EXEMPLO.TITULO');
 });
+const legendaDoExemplo = computed(() =>
+  semNome.value
+    ? t('AGENTS.JORNADA.CRIAR.EXEMPLO.LEGENDA_SEM_NOME')
+    : t('AGENTS.JORNADA.CRIAR.EXEMPLO.LEGENDA', { nome: nome.value })
+);
 // O exemplo do agente que não fala com cliente é uma frase, não um celular.
 const exemploInterno = computed(() => {
   if (ajudante.value && semNome.value) {
@@ -544,7 +572,18 @@ const propsDaBase = computed(() => ({
   podeGerenciar: podeGerenciar.value,
   erroAoLer: conversa.erroDaBase.value,
   falhaAoTirar: conversa.falhaAoTirar.value,
+  fonteDoMaterial: conversa.fonteDoMaterial,
 }));
+// #3532 — o nome nos textos do material: "o agente" enquanto o rascunho não tem nome.
+const nomeNosMateriais = computed(() =>
+  semNome.value ? t('AGENTS.JORNADA.PAGINA.SABE.MOTIVO.O_AGENTE') : nome.value
+);
+// "Contar na conversa" na caixa da base: fecha a gaveta (no celular) e põe o cursor no campo da conversa.
+const contarNaConversa = async () => {
+  baseAberta.value = false;
+  await nextTick();
+  etapaConte.value?.focar();
+};
 const tituloDaBase = computed(() =>
   semNome.value
     ? t('AGENTS.JORNADA.CRIAR.BASE.TITULO_SEM_NOME')
@@ -1070,6 +1109,8 @@ onMounted(() => {
           v-model:rascunho="rascunhoDaConversa"
           :falas="conversa.falas.value"
           :estado-do-material="conversa.estadoDoMaterial"
+          :fonte-do-material="conversa.fonteDoMaterial"
+          :nome-do-agente="nomeNosMateriais"
           :pensando="conversa.pensando.value"
           :demorando="conversa.demorando.value"
           :falhou="conversa.falhou.value"
@@ -1088,6 +1129,7 @@ onMounted(() => {
           @enviar="enviarNaConversa"
           @tentar-de-novo="conversa.tentarDeNovo"
           @tirar="conversa.tirar"
+          @trocar="conversa.anexarArquivo"
         >
           <template v-if="celular" #barra>
             <AgenteBotao
@@ -1223,8 +1265,8 @@ onMounted(() => {
               :rotulo-sr="t('AGENTS.JORNADA.MODELOS.EXEMPLO_SR')"
             />
             <RamoJaSabe v-if="ramo.ativo.value" :ramo="ramo.ramo.value" />
-            <p v-else class="m-0 text-sm text-n-slate-11">
-              {{ t('AGENTS.JORNADA.CRIAR.EXEMPLO.LEGENDA', { nome }) }}
+            <p v-else data-legenda-exemplo class="m-0 text-sm text-n-slate-11">
+              {{ legendaDoExemplo }}
             </p>
           </template>
           <template v-if="conversa.podeTestarAgora.value">
@@ -1247,6 +1289,7 @@ onMounted(() => {
             @site="conversa.anexarSite"
             @tirar="conversa.tirar"
             @reler="conversa.carregarBase"
+            @contar="contarNaConversa"
           />
         </aside>
       </div>
@@ -1283,8 +1326,8 @@ onMounted(() => {
           :rotulo-sr="t('AGENTS.JORNADA.MODELOS.EXEMPLO_SR')"
         />
         <RamoJaSabe v-if="ramo.ativo.value" :ramo="ramo.ramo.value" />
-        <p v-else class="m-0 text-sm text-n-slate-11">
-          {{ t('AGENTS.JORNADA.CRIAR.EXEMPLO.LEGENDA', { nome }) }}
+        <p v-else data-legenda-exemplo class="m-0 text-sm text-n-slate-11">
+          {{ legendaDoExemplo }}
         </p>
       </template>
       <template v-if="conversa.podeTestarAgora.value">
@@ -1316,6 +1359,7 @@ onMounted(() => {
         @site="conversa.anexarSite"
         @tirar="conversa.tirar"
         @reler="conversa.carregarBase"
+        @contar="contarNaConversa"
       />
     </AgenteGaveta>
 

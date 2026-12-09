@@ -8,6 +8,11 @@
 #
 # Limite: uma ligação por atendente (regra do Rodrigo), não por caixa. Atender outra encerra a que estava em curso
 # com ele. O motor não tem limite por caixa: duas ligações ao mesmo tempo na mesma caixa, com dois atendentes, valem.
+#
+# Ligação feita pelo atendente (#3509): não se atende (quem atende é o cliente); recusar é o mesmo que desligar, sem
+# trocar quem ligou. Desligar enquanto chama cancela (`cancelled_here`, ou `ringing_timeout` quando o cartão desistiu de
+# esperar), e a linha da conversa recebe o fim pela LinhaDeSaida. Atender uma recebida desliga também a ligação que o
+# atendente estava fazendo, ainda chamando.
 class Waha::Ligacoes::Atendimento
   # Em `meta`: quem está atendendo enquanto o motor não responde.
   RESERVA = 'atendendo'.freeze
@@ -26,6 +31,8 @@ class Waha::Ligacoes::Atendimento
 
   # Devolve o endereço do áudio (com a senha curta) para o navegador de quem atendeu.
   def atender
+    raise Voice::CallErrors::NotRinging, 'Outgoing call is answered by the customer' if @call.outgoing?
+
     conferir_se_pode_atender!
     reservar!
     aceitar_no_motor
@@ -37,6 +44,8 @@ class Waha::Ligacoes::Atendimento
   end
 
   def recusar
+    return desligar if @call.outgoing?
+
     @call.with_lock do
       next if @call.terminal? || @call.in_progress?
       next Waha::Ligacoes::Fim.sumiu!(@call) if chamar_motor { @motor.recusar(@call.provider_call_id) } == :sumiu
@@ -45,7 +54,7 @@ class Waha::Ligacoes::Atendimento
     end
   end
 
-  def desligar
+  def desligar(sem_resposta: false)
     @call.with_lock do
       next if @call.terminal?
 
@@ -54,7 +63,7 @@ class Waha::Ligacoes::Atendimento
       elsif @call.in_progress?
         Waha::Ligacoes::Fim.encerrar!(@call, 'completed', end_reason: 'agent_hangup', duration_seconds: duracao)
       else
-        Waha::Ligacoes::Fim.encerrar!(@call, 'no_answer', end_reason: 'agent_hangup')
+        Waha::Ligacoes::Fim.encerrar!(@call, 'no_answer', end_reason: motivo_de_desligar_sem_conversa(sem_resposta))
       end
     end
     contar_na_linha
@@ -159,6 +168,7 @@ class Waha::Ligacoes::Atendimento
   end
 
   def contar_na_linha
+    return Waha::Ligacoes::LinhaDeSaida.terminou!(@call) if @call.outgoing? && @call.terminal?
     return unless @call.status == 'completed' && @call.accepted_by_agent_id.present?
 
     Waha::Ligacoes::LinhaDaConversa.atualizar!(@call.inbox, @call.provider_call_id, 'ended',
@@ -166,8 +176,16 @@ class Waha::Ligacoes::Atendimento
                                                'duracao' => @call.duration_seconds)
   end
 
+  def motivo_de_desligar_sem_conversa(sem_resposta)
+    return 'agent_hangup' unless @call.outgoing?
+
+    sem_resposta ? 'ringing_timeout' : 'cancelled_here'
+  end
+
+  # A em curso, e a que ele estava fazendo e ainda chama (#3509): o cliente dela não pode atender para o silêncio.
   def encerrar_a_outra_do_atendente
-    Call.waha.where(accepted_by_agent_id: @agent.id, status: EM_CURSO).where.not(id: @call.id).find_each do |outra|
+    dele = Call.waha.where(accepted_by_agent_id: @agent.id).where.not(id: @call.id)
+    dele.where(status: EM_CURSO).or(dele.outgoing.where(status: 'ringing')).find_each do |outra|
       self.class.new(call: outra, agent: @agent, motor: outra.inbox_id == @call.inbox_id ? @motor : nil).desligar
     rescue Voice::CallErrors::CallFailed, Voice::CallErrors::CallAlreadyEnded
       nil

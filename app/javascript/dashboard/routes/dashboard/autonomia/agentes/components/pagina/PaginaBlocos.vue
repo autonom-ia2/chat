@@ -27,8 +27,9 @@ import { resumoDoHorario } from '../../utils/horarioDaEquipe';
 //   (DECISOES.md item 8); quem recebe é definido lá, de propósito.
 // Agente escrito à mão troca "Mudar conversando" por "Editar instruções". Interno não tem onde e quando. Quem só vê lê
 // e testa.
-// #3504 — a Lia (cotação) tem a mesma página base dos modelos: O que sabe, Onde e quando, Nome e jeito de falar,
-// Endereço e telefone, Marca reuniões e Quando passa para a equipe. A base do agente é a oficial, mantida por nós e
+// #3504 — a Lia (cotação) tem a mesma página base dos modelos: O que sabe, Onde e quando, Endereço e telefone, Marca
+// reuniões e Quando passa para a equipe. #3518: o nome da corretora e o jeito de atender saem de "Nome e jeito de
+// falar" para o bloco "Corretora e equipe" da página (CotacaoNaPagina), com "Alterar". A base do agente é a oficial, mantida por nós e
 // travada (a linha "Base", sem "Atualizar"). Sem "Testar" (a Lia fica fora do playground, decisão de 30/10, D6).
 // #1433 (tema 13): o agente da equipe troca "Onde e quando responde" por "Onde {nome} trabalha" (caixa e
 // papel); "Mudar" abre direto nos passos do agente da equipe.
@@ -109,13 +110,6 @@ const linkQuemRecebe = computed(
   () => router.resolve({ name: 'crm_handoff_settings_index' }).href
 );
 const { installationName } = useBranding();
-// #3504 — o jeito de atender que a corretora escolheu na Lia (`agente.cotacao`), em palavras de gente. Sem a escolha
-// gravada (Lia antiga), não chuta: a linha do jeito não aparece.
-const JEITOS = ['consultivo', 'objetivo'];
-const jeitoDaLia = computed(() => {
-  const jeito = props.agente.cotacao?.comportamento;
-  return JEITOS.includes(jeito) ? jeito.toUpperCase() : null;
-});
 const linkCotacao = computed(
   () => router.resolve({ name: 'autonomia_insurance_agent' }).href
 );
@@ -562,6 +556,7 @@ const horarioDaEquipe = computed(() =>
       </div>
 
       <div
+        v-if="!cotacao"
         data-linha="jeito"
         role="group"
         :aria-labelledby="`${base}-jeito`"
@@ -607,36 +602,11 @@ const horarioDaEquipe = computed(() =>
                 }}
               </p>
             </template>
-            <template v-else-if="cotacao">
-              <p data-jeito-da-lia class="m-0 text-sm text-n-slate-12">
-                {{
-                  agente.cotacao?.nome_corretora
-                    ? t(`${NS}.BLOCO_JEITO.COTACAO`, {
-                        nome,
-                        corretora: agente.cotacao.nome_corretora,
-                      })
-                    : t(`${NS}.BLOCO_JEITO.COTACAO_SO_NOME`, { nome })
-                }}
-              </p>
-              <p v-if="jeitoDaLia" class="m-0 text-sm text-n-slate-11">
-                {{ t(`${NS}.BLOCO_JEITO.JEITO.${jeitoDaLia}`) }}
-              </p>
-              <p
-                data-jeito-fixo
-                class="flex items-start gap-1 m-0 text-sm text-n-slate-11"
-              >
-                <span
-                  class="i-lucide-lock size-4 shrink-0 mt-0.5"
-                  aria-hidden="true"
-                />
-                {{ t(`${NS}.BLOCO_JEITO.COTACAO_FIXO`, { nome }) }}
-              </p>
-            </template>
             <p v-else class="m-0 text-sm text-n-slate-12">
               {{ t(`${NS}.BLOCO_JEITO.TEXTO`, { nome }) }}
             </p>
             <p
-              v-if="manual && !cotacao"
+              v-if="manual"
               class="flex items-center gap-1 m-0 text-sm text-n-slate-11"
             >
               <span
@@ -657,7 +627,7 @@ const horarioDaEquipe = computed(() =>
         >
           {{ t(`${NS}.ALTERAR`) }}
         </AgenteBotao>
-        <template v-else-if="podeGerenciar && !cotacao">
+        <template v-else-if="podeGerenciar">
           <AgenteBotao
             v-if="manual"
             data-alterar="instrucoes"

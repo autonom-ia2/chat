@@ -19,6 +19,7 @@ RSpec.describe 'WAHA Calls API (#3502)', type: :request do
   end
   let(:motor) do
     instance_double(Waha::Ligacoes::Motor, aceitar: {}, recusar: {}, encerrar: {}, ligacao: nil, atende_ligacoes?: true,
+                                           liga?: false, ligacao_pelo_ref: nil,
                                            endereco_do_audio: 'wss://motor/c2y/calls/audio?token=t')
   end
   let(:base) { "/api/v1/accounts/#{account.id}/waha_calls" }
@@ -93,14 +94,15 @@ RSpec.describe 'WAHA Calls API (#3502)', type: :request do
     get "#{base}/ativa", headers: agent.create_new_auth_token, as: :json
 
     expect(response.parsed_body).to include('id' => call.id, 'call_id' => 'C1', 'provider' => 'waha',
-                                            'conversation_display_id' => conversation.display_id)
+                                            'conversation_display_id' => conversation.display_id, 'direction' => 'inbound')
   end
 
   it 'quem só vê a caixa lê a chave sem poder mudar; mudar é de quem gerencia a caixa' do
     account.enable_features!('whatsapp_rich_native')
     get "#{base}/chave", params: { inbox_id: inbox.id }, headers: agent.create_new_auth_token, as: :json
 
-    expect(response.parsed_body).to eq('disponivel' => true, 'motivo' => nil, 'ligada' => true, 'pode_mudar' => false)
+    expect(response.parsed_body).to eq('disponivel' => true, 'motivo' => nil, 'ligada' => true, 'pode_mudar' => false,
+                                       'liga' => false, 'limite_por_dia' => nil, 'feitas_hoje' => 0)
 
     patch "#{base}/chave", params: { inbox_id: inbox.id, ligada: false }, headers: agent.create_new_auth_token, as: :json
 
@@ -127,7 +129,7 @@ RSpec.describe 'WAHA Calls API (#3502)', type: :request do
 
     patch "#{base}/chave", params: { inbox_id: inbox.id, ligada: true }, headers: admin.create_new_auth_token, as: :json
 
-    expect(response.parsed_body).to eq('disponivel' => true, 'motivo' => nil, 'ligada' => true, 'pode_mudar' => true)
+    expect(response.parsed_body).to include('disponivel' => true, 'motivo' => nil, 'ligada' => true, 'pode_mudar' => true)
     expect(client).to have_received(:update_session)
       .with('s1', config: { 'proxy' => { 'server' => 'p' }, 'c2yCalls' => { 'enabled' => true } })
     expect(channel.reload.additional_attributes['c2y_calls']).to be(true)
@@ -137,6 +139,255 @@ RSpec.describe 'WAHA Calls API (#3502)', type: :request do
 
     expect(response).to have_http_status(:unprocessable_entity)
     expect(channel.reload.additional_attributes['c2y_calls']).to be(true)
+  end
+
+  # #3509: o atendente liga para o cliente.
+  describe 'ligar para o cliente' do
+    let(:contact) do
+      create(:contact, account: account, name: 'Carlos Pereira', custom_attributes: { 'waha_whatsapp_chat_id' => '5511900000001@c.us' })
+    end
+    let(:conversation) { create(:conversation, account: account, inbox: inbox, contact: contact) }
+
+    before do
+      allow(motor).to receive_messages(liga?: true, ligar: { 'id' => 'M1', 'status' => 'ringing', 'ref' => 'r1' })
+    end
+
+    def ligar(quem = agent, ref: 'r1')
+      post base, params: { conversation_id: conversation.display_id, ref: ref }, headers: quem.create_new_auth_token, as: :json
+    end
+
+    it 'liga, registra a ligação feita e devolve o endereço do áudio' do
+      ligar
+
+      expect(response).to have_http_status(:ok)
+      call = Call.last
+      expect(call).to have_attributes(direction: 'outgoing', provider_call_id: 'M1', accepted_by_agent_id: agent.id)
+      expect(response.parsed_body).to include('audio_url' => 'wss://motor/c2y/calls/audio?token=t')
+      expect(response.parsed_body['call']).to include('id' => call.id, 'conversation_display_id' => conversation.display_id)
+    end
+
+    # A caixa WAHA é um canal API, sem número: a linha da ligação feita leva a ligação, e a conversa abre sem erro (#3555).
+    it 'depois de ligar, a conversa e as mensagens abrem com a linha levando a ligação feita' do
+      ligar
+      call = Call.last
+      conversa = "/api/v1/accounts/#{account.id}/conversations/#{conversation.display_id}"
+
+      get "#{conversa}/messages", headers: agent.create_new_auth_token, as: :json
+      expect(response).to have_http_status(:ok)
+      linha = response.parsed_body['payload'].find { |mensagem| mensagem['id'] == call.message_id }
+      expect(linha['call']).to include('id' => call.id, 'direction' => 'outgoing', 'from_number' => nil)
+
+      get conversa, headers: agent.create_new_auth_token, as: :json
+      expect(response).to have_http_status(:ok)
+    end
+
+    it 'conta sem a flag: a rota não existe' do
+      account.disable_features!('ligacoes_no_painel')
+
+      ligar
+
+      expect(response).to have_http_status(:not_found)
+      expect(motor).not_to have_received(:ligar)
+    end
+
+    it 'quem não vê a conversa não liga' do
+      ligar(create(:user, account: account, role: :agent))
+
+      expect(response).to have_http_status(:unauthorized)
+      expect(motor).not_to have_received(:ligar)
+    end
+
+    it 'quem só lê a conversa (conversation_view) não liga nem vê o botão' do
+      leitor = create(:user, account: account, role: :agent)
+      create(:inbox_member, user: leitor, inbox: inbox)
+      funcao = create(:custom_role, account: account, permissions: ['conversation_view'])
+      leitor.account_users.find_by(account: account).update!(custom_role: funcao)
+
+      ligar(leitor)
+
+      expect(response).to have_http_status(:unauthorized)
+      expect(motor).not_to have_received(:ligar)
+      expect(Call.count).to eq(0)
+
+      get "#{base}/destino", params: { conversation_id: conversation.display_id }, headers: leitor.create_new_auth_token, as: :json
+      expect(response.parsed_body).to eq('pode_ligar' => false)
+    end
+
+    it 'o número sem WhatsApp volta como motivo, sem registro' do
+      allow(motor).to receive(:ligar).and_raise(Waha::Client::Error.new('x', status: 404))
+
+      ligar
+
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(response.parsed_body).to eq('error' => 'sem_whatsapp')
+      expect(Call.count).to eq(0)
+    end
+
+    it 'caixa desconectada: diz a quem pedir para quem não reconecta' do
+      create(:user, account: account, role: :administrator, name: 'Rita Dona', confirmed_at: Time.current)
+      allow(motor).to receive(:ligar).and_raise(Waha::Client::Error.new('x', status: 409))
+
+      ligar
+
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(response.parsed_body).to include('error' => 'caixa_desconectada', 'reconnect_via' => nil, 'inbox_id' => inbox.id)
+      expect(response.parsed_body['ask_names']).to include('Rita Dona')
+    end
+
+    describe 'contato só com o telefone: o endereço real vem do WhatsApp (#3564)' do
+      before { contact.update!(custom_attributes: {}, phone_number: '+5511987654321') }
+
+      it 'liga para o endereço que o WhatsApp devolveu (sem o nono dígito) e o guarda no contato' do
+        allow(motor).to receive(:endereco_do_numero).with('5511987654321').and_return('551187654321@c.us')
+
+        ligar
+
+        expect(response).to have_http_status(:ok)
+        expect(motor).to have_received(:ligar).with(to: '551187654321@c.us', ref: 'r1')
+        expect(contact.reload.custom_attributes['waha_whatsapp_chat_id']).to eq('551187654321@c.us')
+      end
+
+      it 'número sem WhatsApp: sem_whatsapp, sem ligar' do
+        allow(motor).to receive(:endereco_do_numero).and_return(nil)
+
+        ligar
+
+        expect(response).to have_http_status(:unprocessable_entity)
+        expect(response.parsed_body).to eq('error' => 'sem_whatsapp')
+        expect(motor).not_to have_received(:ligar)
+      end
+
+      it 'caixa desconectada na consulta: diz a quem pedir, como na ligação' do
+        create(:user, account: account, role: :administrator, name: 'Rita Dona', confirmed_at: Time.current)
+        allow(motor).to receive(:endereco_do_numero).and_raise(Waha::Client::Error.new('x', status: 422))
+
+        ligar
+
+        expect(response).to have_http_status(:unprocessable_entity)
+        expect(response.parsed_body).to include('error' => 'caixa_desconectada', 'inbox_id' => inbox.id)
+        expect(response.parsed_body['ask_names']).to include('Rita Dona')
+      end
+
+      it 'motor sem resposta na consulta: nao_ligou (o cartão oferece Tentar de novo), não erro de servidor' do
+        allow(motor).to receive(:endereco_do_numero).and_raise(Waha::Client::Timeout.new('x'))
+
+        ligar
+
+        expect(response).to have_http_status(:unprocessable_entity)
+        expect(response.parsed_body).to eq('error' => 'nao_ligou')
+        expect(Call.count).to eq(0)
+      end
+
+      it 'cancelou no cartão antes de o servidor ligar: o pedido com aquele ref não chama o cliente' do
+        allow(motor).to receive(:endereco_do_numero).and_return('551187654321@c.us')
+
+        post "#{base}/desistir", params: { ref: 'r1' }, headers: agent.create_new_auth_token, as: :json
+        expect(response).to have_http_status(:no_content)
+        ligar
+
+        expect(response).to have_http_status(:unprocessable_entity)
+        expect(response.parsed_body).to eq('error' => 'cancelada')
+        expect(motor).not_to have_received(:ligar)
+        expect(Call.count).to eq(0)
+      end
+
+      it 'ref maior que um uuid: recusa sem gravar a marca' do
+        post "#{base}/desistir", params: { ref: 'x' * 65 }, headers: agent.create_new_auth_token, as: :json
+
+        expect(response).to have_http_status(:unprocessable_entity)
+      end
+    end
+
+    it 'já em ligação (em outra aba ou aparelho): diz qual, para o cartão levar até ela' do
+      outra = create(:call, account: account, inbox: inbox, conversation: conversation, provider: :waha, provider_call_id: 'C0',
+                            status: 'in_progress', accepted_by_agent: agent, started_at: 1.minute.ago)
+
+      ligar
+
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(response.parsed_body).to include('error' => 'em_ligacao')
+      expect(response.parsed_body['outra']).to include('id' => outra.id, 'status' => 'in-progress', 'direction' => 'inbound')
+      expect(motor).not_to have_received(:ligar)
+    end
+
+    it 'já em ligação feita por ele: a outra diz a direção, para voltar como feita (com "Tentar de novo")' do
+      create(:call, account: account, inbox: inbox, conversation: conversation, provider: :waha, provider_call_id: 'M0',
+                    direction: :outgoing, status: 'in_progress', accepted_by_agent: agent, started_at: 1.minute.ago)
+
+      ligar
+
+      expect(response.parsed_body).to include('error' => 'em_ligacao')
+      expect(response.parsed_body['outra']).to include('call_id' => 'M0', 'direction' => 'outbound')
+    end
+
+    describe 'a ligação feita é de quem ligou (#3509, revisão)' do
+      let(:feita) do
+        create(:call, account: account, inbox: inbox, conversation: conversation, provider: :waha, provider_call_id: 'M1',
+                      direction: :outgoing, status: 'ringing', accepted_by_agent: agent)
+      end
+
+      it 'o colega não atende, não recusa nem desliga' do
+        %w[accept reject terminate].each do |acao|
+          post "#{base}/#{feita.id}/#{acao}", headers: colega.create_new_auth_token, as: :json
+
+          expect(response).to have_http_status(:unauthorized)
+        end
+        expect(motor).not_to have_received(:encerrar)
+        expect(feita.reload).to have_attributes(status: 'ringing', accepted_by_agent_id: agent.id)
+      end
+
+      it 'o administrador desliga; quem ligou não "atende" a própria ligação' do
+        post "#{base}/#{feita.id}/accept", headers: agent.create_new_auth_token, as: :json
+        expect(response).to have_http_status(:unprocessable_entity)
+        expect(motor).not_to have_received(:aceitar)
+
+        post "#{base}/#{feita.id}/terminate", headers: admin.create_new_auth_token, as: :json
+        expect(response).to have_http_status(:ok)
+        expect(feita.reload).to have_attributes(status: 'no_answer', end_reason: 'cancelled_here', accepted_by_agent_id: agent.id)
+      end
+
+      it 'o cartão desistiu de esperar: desliga como "não atendeu"' do
+        post "#{base}/#{feita.id}/terminate", params: { sem_resposta: true }, headers: agent.create_new_auth_token, as: :json
+
+        expect(response).to have_http_status(:ok)
+        expect(feita.reload).to have_attributes(status: 'no_answer', end_reason: 'ringing_timeout')
+      end
+    end
+
+    it 'destino: diz se dá para ligar, pela conversa ou pelo contato' do
+      get "#{base}/destino", params: { conversation_id: conversation.display_id }, headers: agent.create_new_auth_token, as: :json
+      expect(response.parsed_body).to eq('pode_ligar' => true, 'conversation_id' => conversation.display_id, 'inbox_id' => inbox.id)
+
+      get "#{base}/destino", params: { contact_id: contact.id }, headers: agent.create_new_auth_token, as: :json
+      expect(response.parsed_body).to include('pode_ligar' => true, 'conversation_id' => conversation.display_id)
+
+      allow(motor).to receive(:liga?).and_return(false)
+      get "#{base}/destino", params: { conversation_id: conversation.display_id }, headers: agent.create_new_auth_token, as: :json
+      expect(response.parsed_body).to eq('pode_ligar' => false)
+    end
+
+    it 'destino: conversa que a pessoa não vê não conta' do
+      de_fora = create(:user, account: account, role: :agent)
+
+      get "#{base}/destino", params: { contact_id: contact.id }, headers: de_fora.create_new_auth_token, as: :json
+
+      expect(response.parsed_body).to eq('pode_ligar' => false)
+    end
+  end
+
+  describe 'limite de ligações feitas por dia (#3509)' do
+    it 'quem gerencia a caixa liga, muda e desliga; quem só vê não muda' do
+      patch "#{base}/limite", params: { inbox_id: inbox.id, limite_por_dia: 20 }, headers: admin.create_new_auth_token, as: :json
+
+      expect(response.parsed_body).to include('limite_por_dia' => 20, 'feitas_hoje' => 0, 'pode_mudar' => true)
+
+      patch "#{base}/limite", params: { inbox_id: inbox.id, limite_por_dia: nil }, headers: admin.create_new_auth_token, as: :json
+      expect(response.parsed_body).to include('limite_por_dia' => nil)
+
+      patch "#{base}/limite", params: { inbox_id: inbox.id, limite_por_dia: 5 }, headers: agent.create_new_auth_token, as: :json
+      expect(response).to have_http_status(:unauthorized)
+      expect(Waha::Ligacoes::Limite.new(inbox.reload).por_dia).to be_nil
+    end
   end
 
   # #3508: "Tentar de novo" o resumo de uma ligação gravada.

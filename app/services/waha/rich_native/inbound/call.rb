@@ -28,7 +28,8 @@ module Waha::RichNative::Inbound::Call
                'ended' => 'accepted' }.freeze
   # Gravadas pelo atendimento no painel (#3502, Waha::Ligacoes::LinhaDaConversa): quem atendeu, quanto durou, se caiu e
   # se foi atendida no celular. Ficam quando um evento do conector reescreve a linha.
-  PAINEL_KEYS = %w[agente duracao caiu no_celular].freeze
+  # A ligação feita pelo atendente (#3509) grava também a direção e o motivo de não ter falado.
+  PAINEL_KEYS = %w[agente duracao caiu no_celular direcao motivo].freeze
 
   module_function
 
@@ -121,11 +122,12 @@ module Waha::RichNative::Inbound::Call
     I18n.t(key, locale: account.locale, default: I18n.t(key))
   end
 
-  # Atendida pelo painel (#3502): o texto diz quem atendeu, ou que caiu.
+  # Atendida pelo painel (#3502): o texto diz quem atendeu, ou que caiu. Feita pelo painel (#3509): quem ligou.
   def painel_text(account, summary)
     return if summary['agente'].blank?
 
     key = summary['caiu'] == true ? 'waha.call.painel_caiu' : 'waha.call.painel_atendida'
+    key = 'waha.call.painel_feita' if summary['direcao'] == 'saida'
     I18n.t(key, locale: account.locale, nome: summary['agente'], default: I18n.t(key, nome: summary['agente']))
   end
 end

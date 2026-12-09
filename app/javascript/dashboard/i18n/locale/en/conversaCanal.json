@@ -370,8 +370,10 @@
       "VIDEO_PERDIDA": "Missed video call",
       "VOZ_RECUSADA": "Declined voice call",
       "VIDEO_RECUSADA": "Declined video call",
-      "VOZ": "Voice call",
-      "VIDEO": "Video call",
+      "VOZ_RECEBIDA": "Incoming voice call",
+      "VIDEO_RECEBIDA": "Incoming video call",
+      "VOZ_FEITA": "Outgoing voice call",
+      "VIDEO_FEITA": "Outgoing video call",
       "VOZ_SEM_RESPOSTA": "Voice call, no answer"
     },
     "ENQUETE": {

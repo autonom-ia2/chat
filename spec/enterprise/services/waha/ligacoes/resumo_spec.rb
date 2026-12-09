@@ -173,5 +173,22 @@ describe Waha::Ligacoes::Resumo do
     it 'os outros estados passam como estão' do
       expect(visivel('pronto', Time.current)).to eq('pronto')
     end
+
+    # #3565: nenhuma promessa eterna.
+    it 'o "fazendo" preso há mais que a trava aparece como "não deu", com o "Tentar de novo"' do
+      expect(visivel('fazendo', 5.minutes.ago)).to eq('fazendo')
+      expect(visivel('fazendo', 1.hour.ago)).to eq('nao_deu')
+    end
+
+    it 'gravação guardada há mais que a trava e o resumo que nunca começou: "não deu"' do
+      call.update!(meta: { 'gravacao' => { 'estado' => 'pronta', 'guardada_em' => 1.hour.ago.to_i } })
+      expect(described_class.visivel(Call.find(call.id))).to include('estado' => 'nao_deu')
+
+      call.update!(meta: { 'gravacao' => { 'estado' => 'pronta', 'guardada_em' => 1.minute.ago.to_i } })
+      expect(described_class.visivel(Call.find(call.id))).to be_nil
+
+      call.update!(meta: { 'gravacao' => { 'estado' => 'pronta' } })
+      expect(described_class.visivel(Call.find(call.id))).to be_nil
+    end
   end
 end

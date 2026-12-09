@@ -14,6 +14,7 @@ en:
       ended: "Call answered and ended"
       painel_atendida: "Call answered by %{nome}"
       painel_caiu: "The call dropped · %{nome}"
+      painel_feita: "Call placed by %{nome}"
     hidden:
       reaction: "Reaction saved on the message"
       edit: "Edit saved on the message"

@@ -5,6 +5,8 @@ import AgenteErro from '../AgenteErro.vue';
 import CompositorAA from '../CompositorAA.vue';
 import RespostasRapidas from '../RespostasRapidas.vue';
 import MaterialDaConversa from './MaterialDaConversa.vue';
+import { COBRANCA_DA_OPENAI } from '../../utils/motivoDaFonte';
+import { usePodeColocarCredito } from '../../composables/usePodeColocarCredito';
 
 // #1181 PR2 (protótipo T03) — a conversa com o Construtor, à esquerda (no celular, a tela inteira,
 // com o campo fixo embaixo). A IA fala primeiro. #3547: cada pergunta vem com as respostas prontas que o
@@ -17,6 +19,9 @@ import MaterialDaConversa from './MaterialDaConversa.vue';
 const props = defineProps({
   falas: { type: Array, required: true },
   estadoDoMaterial: { type: Function, required: true },
+  // #3532 — o material como o servidor o vê (motivo, nova leitura, o que faltou) e o nome que os balões usam.
+  fonteDoMaterial: { type: Function, default: () => null },
+  nomeDoAgente: { type: String, default: '' },
   pensando: { type: Boolean, default: false },
   demorando: { type: Boolean, default: false },
   falhou: { type: Boolean, default: false },
@@ -42,12 +47,13 @@ const props = defineProps({
   ajudante: { type: Boolean, default: false },
 });
 
-const emit = defineEmits(['enviar', 'tentarDeNovo', 'tirar']);
+// `trocar` (arquivo, material): "Mandar arquivo" no balão de um material com problema; o novo entra no lugar dele.
+const emit = defineEmits(['enviar', 'tentarDeNovo', 'tirar', 'trocar']);
 
 const { t } = useI18n();
+// #3532 — o link da cobrança só para quem cuida da chave; os outros avisam o administrador (o mesmo critério do balão).
+const podeColocarCredito = usePodeColocarCredito();
 const NS = 'AGENTS.JORNADA.CRIAR.CONTE';
-const COBRANCA_DA_OPENAI =
-  'https://platform.openai.com/settings/organization/billing/overview';
 
 const intro = computed(() => {
   if (props.ajudante) return t(`${NS}.INTRO_AJUDANTE`);
@@ -120,6 +126,25 @@ const responderComOpcao = async opcao => {
 
 const abrirArquivos = () => compositor.value?.abrirArquivos();
 
+// #3532 — "Mandar arquivo" no balão de um arquivo ou site com problema troca o material, como na caixa da base. A foto
+// segue pelo clipe da conversa (ela não vai para a base).
+const seletorDaTroca = ref(null);
+const trocando = ref(null);
+const mandarOutro = material => {
+  if (material.tipo === 'foto') {
+    abrirArquivos();
+    return;
+  }
+  trocando.value = material;
+  seletorDaTroca.value?.click();
+};
+const aoEscolherATroca = evento => {
+  const [arquivo] = evento.target.files || [];
+  evento.target.value = '';
+  if (arquivo) emit('trocar', arquivo, trocando.value);
+  trocando.value = null;
+};
+
 // A conversa acompanha o fim a cada fala nova.
 watch(
   () => [props.falas.length, props.pensando, props.falhou],
@@ -168,8 +193,11 @@ defineExpose({ abrirArquivos, focar: () => compositor.value?.focar() });
             v-if="fala.de === 'material'"
             :material="fala.material"
             :estado="estadoDoMaterial(fala.material)"
-            @mandar-outro="abrirArquivos"
+            :fonte="fonteDoMaterial(fala.material)"
+            :nome-agente="nomeDoAgente"
+            @mandar-outro="mandarOutro(fala.material)"
             @tirar="emit('tirar', $event)"
+            @contar="compositor?.focar()"
           />
           <div
             v-else
@@ -232,11 +260,16 @@ defineExpose({ abrirArquivos, focar: () => compositor.value?.focar() });
           data-erro-conversa
           data-sem-credito
           :titulo="t(`${NS}.SEM_CREDITO`)"
-          :garantia="t(`${NS}.SEM_CREDITO_GARANTIA`)"
+          :garantia="
+            podeColocarCredito
+              ? t(`${NS}.SEM_CREDITO_GARANTIA`)
+              : t(`${NS}.SEM_CREDITO_GARANTIA_AVISAR`)
+          "
           :acao="t('AGENTS.JORNADA.COMUM.TENTAR_DE_NOVO')"
           @acao="emit('tentarDeNovo')"
         >
           <a
+            v-if="podeColocarCredito"
             :href="COBRANCA_DA_OPENAI"
             target="_blank"
             rel="noopener noreferrer"
@@ -308,6 +341,13 @@ defineExpose({ abrirArquivos, focar: () => compositor.value?.focar() });
       <p v-if="silencioso" class="px-1 m-0 text-sm text-n-slate-11">
         {{ t(`${NS}.MAIS`) }}
       </p>
+      <input
+        ref="seletorDaTroca"
+        data-seletor-da-troca
+        type="file"
+        class="hidden"
+        @change="aoEscolherATroca"
+      />
       <CompositorAA
         ref="compositor"
         v-model="rascunho"
