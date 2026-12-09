@@ -41,7 +41,7 @@ class Waha::Ligacoes::Ia::Ponte
     return if saudacao.nil? || !fora_do_laco { @ligacao.atender }
 
     @atendida_em = relogio
-    @motor = abrir_motor
+    @motor = abrir_motor_ou_marcar
     @saida.acrescentar_pcm(saudacao)
     conversar
   rescue StandardError => e
@@ -116,6 +116,15 @@ class Waha::Ligacoes::Ia::Ponte
 
   def abrir_motor
     Conexao.abrir(fora_do_laco { @ligacao.endereco_do_audio })
+  end
+
+  # O áudio do motor não abriu depois de atender (o motor não tinha atendido de fato, ou caiu): ninguém falou com o
+  # cliente. O fim marca a ligação como não atendida, e não como "atendida pela agente e caiu".
+  def abrir_motor_ou_marcar
+    abrir_motor
+  rescue StandardError
+    @fim = :sem_audio
+    raise
   end
 
   # Cada parte numa tarefa; a primeira que chega a um fim (terminar) acorda esta, que para as outras. Parar a tarefa é
@@ -226,7 +235,7 @@ class Waha::Ligacoes::Ia::Ponte
     return if @fim == :cliente
     return @ligacao.desligar(DESLIGOU) if @fim == :despedida
 
-    @ligacao.desligar(CAIU)
+    @fim == :sem_audio ? @ligacao.nao_falou(CAIU) : @ligacao.desligar(CAIU)
     @ligacao.avisar_equipe
   end
 

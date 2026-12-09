@@ -47,6 +47,23 @@ class Waha::Ligacoes::Ia::Atendimento
     linha_do_fim
   end
 
+  # O áudio não abriu depois de atender: ninguém falou com o cliente. Desliga no motor e fecha como não atendida, com
+  # a linha da conversa em "perdida" (o cliente fica com a ligação perdida e a equipe é avisada por quem chamou).
+  def nao_falou(motivo)
+    encerrou = @call.with_lock do
+      next false if @call.terminal?
+
+      begin
+        @motor.encerrar(@call.provider_call_id)
+      rescue Waha::Client::Error => e
+        Rails.logger.warn("[voz] motor não desligou #{e.class}")
+      end
+      Waha::Ligacoes::Fim.encerrar!(@call, 'no_answer', end_reason: motivo)
+      true
+    end
+    Waha::Ligacoes::LinhaDaConversa.atualizar!(@call.inbox, @call.provider_call_id, 'missed', {}) if encerrou
+  end
+
   def self.nome_na_linha(call)
     Autonomia::Agents::Agent.find_by(id: call.meta.to_h[MARCA])&.name
   end

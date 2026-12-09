@@ -76,6 +76,18 @@ describe Waha::Ligacoes::Ia::Atendimento do
     expect(call.meta).not_to have_key('agente_ia')
   end
 
+  it 'atendeu no registro mas o áudio não abriu: fecha como não atendida e a linha fica perdida' do
+    allow(motor).to receive(:encerrar)
+    allow(Waha::Ligacoes::LinhaDaConversa).to receive(:atualizar!)
+    atendimento.atender
+
+    atendimento.nao_falou('agent_disconnected')
+
+    expect(motor).to have_received(:encerrar).with('C1')
+    expect(call.reload).to have_attributes(status: 'no_answer', end_reason: 'agent_disconnected')
+    expect(Waha::Ligacoes::LinhaDaConversa).to have_received(:atualizar!).with(inbox, 'C1', 'missed', {})
+  end
+
   it 'desliga no motor e encerra com o motivo e a duração' do
     # Relógio parado já no atender: o travel zera os microssegundos e a duração sairia 41 com o started_at fracionado.
     freeze_time do
