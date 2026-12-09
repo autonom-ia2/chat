@@ -15,7 +15,8 @@ import {
 } from 'dashboard/composables/audioDaLigacaoWaha';
 import { ESTADOS, CHAMANDO_O_CLIENTE, SEM_RESPOSTA } from './estados';
 
-// Se o motor e o servidor não avisarem o fim, o cartão "chamando" não fica para sempre (o motor desiste antes).
+// Se o motor e o servidor não avisarem o fim, o cartão "chamando" não fica para sempre (o motor desiste antes): o
+// cartão diz "não atendeu" e o servidor desliga, para o celular do cliente não seguir tocando para ninguém.
 const LIMITE_DE_CHAMADA_MS = 2 * 60 * 1000;
 const TERMINAIS = ['completed', 'no_answer', 'rejected', 'failed'];
 
@@ -30,6 +31,7 @@ const ESTADO_DO_ERRO = {
   sem_whatsapp: ESTADOS.SEM_WHATSAPP,
   caixa_desconectada: ESTADOS.CAIXA_DESCONECTADA,
   limite: ESTADOS.LIMITE,
+  em_ligacao: ESTADOS.JA_EM_LIGACAO,
 };
 
 // A mensagem pronta do "Mandar mensagem": nunca diz que tentou ligar quando o cliente não foi chamado.
@@ -113,6 +115,8 @@ export const useLigarParaOCliente = ({
         podeReconectar: Boolean(corpo.reconnect_via),
         caminho: corpo.reconnect_via || null,
         quemReconecta: (corpo.ask_names || []).join(', '),
+        // Já em ligação (em outra aba ou aparelho): qual, para "Abrir a ligação".
+        outra: corpo.outra || null,
       },
     });
   };
@@ -126,6 +130,11 @@ export const useLigarParaOCliente = ({
     } catch (erro) {
       if (atual(provisorio)?.estado === ESTADOS.ABRINDO_MICROFONE)
         naoSaiu(provisorio, ESTADO_DO_MICROFONE[motivoDoErroDoMicrofone(erro)]);
+      return;
+    }
+    // Cancelou enquanto o navegador perguntava do microfone: o cliente não é chamado.
+    if (atual(provisorio)?.estado !== ESTADOS.ABRINDO_MICROFONE) {
+      if (!ligacoes.emCurso) fecharAudio();
       return;
     }
     let resposta;
@@ -147,12 +156,26 @@ export const useLigarParaOCliente = ({
       return;
     }
     ligacoes.registrada(provisorio, resposta.call);
+    // O motor andou antes da resposta (a ligação achada depois de um pedido sem resposta): o cartão já começa nele.
+    if (TERMINAIS.includes(resposta.call.estado)) {
+      ligacoes.terminou({
+        id,
+        end_reason: resposta.call.end_reason,
+        duration_seconds: resposta.call.duration_seconds ?? null,
+      });
+      if (!ligacoes.emCurso) fecharAudio();
+      return;
+    }
+    if (resposta.call.estado === 'in_progress')
+      ligacoes.atendida({ id, started_at: resposta.call.started_at }, null);
     limites.set(
       id,
       setTimeout(() => {
         limites.delete(id);
-        if (CHAMANDO_O_CLIENTE.includes(atual(id)?.estado))
-          ligacoes.terminou({ id, end_reason: 'ringing_timeout' });
+        if (!CHAMANDO_O_CLIENTE.includes(atual(id)?.estado)) return;
+        ligacoes.terminou({ id, end_reason: 'ringing_timeout' });
+        LigacoesWahaAPI.desligar(id, { semResposta: true }).catch(() => {});
+        if (!ligacoes.emCurso) fecharAudio();
       }, LIMITE_DE_CHAMADA_MS)
     );
     try {

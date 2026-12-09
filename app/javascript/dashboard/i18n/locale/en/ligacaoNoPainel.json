@@ -82,7 +82,7 @@
         "NAO_LIGOU_TEXTO": "The customer was not called. We already retried for you and it didn't work. Tap Try again in a minute. Meanwhile, send the customer a message.",
         "DESCONECTADA_TITULO": "This inbox's WhatsApp is disconnected",
         "DESCONECTADA_ADMIN": "The customer was not called. Reconnect by scanning the QR code with the company phone and try again.",
-        "DESCONECTADA_ATENDENTE": "The customer was not called. Nothing goes out through this inbox right now: no calls, no messages. Ask {nomes} to reconnect. When it's back, tap Call again.",
+        "DESCONECTADA_ATENDENTE": "The customer was not called. Nothing goes out through this inbox right now: no calls, no messages. Ask {nomes} to reconnect. When it's back, tap Try again.",
         "RECONECTAR_CAIXA": "Reconnect the inbox",
         "LIMITE_TITULO": "This inbox's calls for today are used up",
         "LIMITE_TEXTO": "Your company chose a number of calls per day. Send a message; tomorrow you can call again.",
@@ -99,8 +99,6 @@
         "MOTIVO_NAO_ATENDEU": "It rang and nobody answered. Send a message: the customer sees it when they pick up the phone.",
         "MOTIVO_NAO_CHEGOU": "The phone may be off or offline. The message arrives as soon as it's back online.",
         "BLOQUEADO_TEXTO": "The customer was not called: the browser blocked the microphone. To allow it:",
-        "SEM_WHATSAPP_COM_OUTRO_CANAL": "So you can't call here. You can reach {nome} by {canal}.",
-        "MANDAR_POR": "Send by {canal}",
         "ANOTAR_NO_CONTATO": "Add a note to the contact",
         "NA_LIGACAO": "On the call",
         "TITULO_OCUPADO": "{nome} was on another call",
@@ -109,7 +107,11 @@
         "O_ADMINISTRADOR": "the account administrator",
         "PEDIR_AJUDA": "Ask the team for help",
         "RASCUNHO_QUERO_LIGAR": "Hi! I'd like to talk to you on a call. What's the best time for me to call you? If you prefer, we can keep going here.",
-        "CHAMANDO_BOTAO": "Calling…"
+        "CHAMANDO_BOTAO": "Calling…",
+        "JA_EM_LIGACAO_TITULO": "You're already on a call",
+        "JA_EM_LIGACAO_TEXTO": "With {atual}, in another tab or device. Tap Open the call to continue here.",
+        "JA_CHAMANDO_TEXTO": "You're calling {atual} in another tab or device. When that one ends, tap Try again.",
+        "JA_EM_LIGACAO_SEM_NOME": "In another tab or device. When that one ends, tap Try again."
       },
       "RECUSOU_SELO": "Declined"
     },
@@ -162,7 +164,8 @@
       "LIMITE_HOJE": "Today: {feitas} of {limite}. When the limit is reached, the Call button tells the agent and suggests sending a message. Resets at midnight.",
       "SEM_LIMITE": "No limit: the team calls as often as needed.",
       "DICA_LIGAR": "To call, tap Call in the conversation or on the contact's page.",
-      "LIMITE_SALVO": "Saved."
+      "LIMITE_SALVO": "Saved.",
+      "LIMITE_NAO_SALVO": "The limit wasn't saved and went back to what it was. Check the internet and tap Try again."
     },
     "JA_EM_LIGACAO": {
       "LINHA": "You're on a call with {atual}. Hang up that call to call someone else.",

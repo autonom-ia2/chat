@@ -2,6 +2,7 @@ import { ESTADOS } from '../estados';
 import {
   ACOES_DE_SAIDA,
   avisoDaSaida,
+  outraEmCurso,
   seloDaSaida,
   textoDeChamando,
 } from '../saidaDaLigacao';
@@ -89,16 +90,34 @@ describe('o cartão da ligação feita pelo atendente (#3509)', () => {
     ).toBe('SAIDA.DESCONECTADA_ATENDENTE {"nomes":"SAIDA.O_ADMINISTRADOR"}');
   });
 
-  it('sem WhatsApp: oferece o outro canal só quando a conta tem um', () => {
+  it('sem WhatsApp: confere o número e anota no contato', () => {
     expect(avisoDaSaida(ESTADOS.SEM_WHATSAPP, {}, 'Carlos', tx).texto).toBe(
       'SAIDA.SEM_WHATSAPP_TEXTO {"nome":"Carlos"}'
     );
+  });
+
+  it('já em ligação: em curso abre aqui; chamando espera; sem saber qual, tenta de novo', () => {
+    const emCurso = { status: 'in-progress', caller: { name: 'Ana' } };
+    const chamando = { status: 'ringing', caller: { phone: '+5511' } };
+
+    expect(outraEmCurso(emCurso)).toBe(true);
+    expect(outraEmCurso(chamando)).toBe(false);
+    expect(outraEmCurso(null)).toBe(false);
     expect(
-      avisoDaSaida(ESTADOS.SEM_WHATSAPP, { outroCanal: 'e-mail' }, 'Carlos', tx)
+      avisoDaSaida(ESTADOS.JA_EM_LIGACAO, { outra: emCurso }, 'Carlos', tx)
+    ).toMatchObject({
+      tom: 'ambar',
+      titulo: 'SAIDA.JA_EM_LIGACAO_TITULO',
+      texto: 'SAIDA.JA_EM_LIGACAO_TEXTO {"atual":"Ana"}',
+    });
+    expect(
+      avisoDaSaida(ESTADOS.JA_EM_LIGACAO, { outra: chamando }, 'Carlos', tx)
         .texto
-    ).toBe(
-      'SAIDA.SEM_WHATSAPP_COM_OUTRO_CANAL {"nome":"Carlos","canal":"e-mail"}'
-    );
+    ).toBe('SAIDA.JA_CHAMANDO_TEXTO {"atual":"+5511"}');
+    expect(
+      avisoDaSaida(ESTADOS.JA_EM_LIGACAO, { outra: null }, 'Carlos', tx).texto
+    ).toBe('SAIDA.JA_EM_LIGACAO_SEM_NOME');
+    expect(ACOES_DE_SAIDA).toContain(ESTADOS.JA_EM_LIGACAO);
   });
 
   it('não deu para ligar (motor, microfone): um título só, com o que fazer', () => {

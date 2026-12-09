@@ -1,0 +1,71 @@
+import { mount } from '@vue/test-utils';
+import { withFullI18n } from 'test-i18n';
+import AcoesDaSaida from '../AcoesDaSaida.vue';
+import { ESTADOS } from '../estados';
+
+withFullI18n();
+
+const montar = (estado, saida = {}) =>
+  mount(AcoesDaSaida, {
+    props: { estado, saida },
+    global: { stubs: { NextButton: false } },
+  });
+
+const rotulos = wrapper => wrapper.findAll('button').map(b => b.text());
+const clicar = async (wrapper, texto) => {
+  await wrapper
+    .findAll('button')
+    .find(b => b.text() === texto)
+    .trigger('click');
+  return wrapper.emitted('acao').at(-1)[0];
+};
+
+describe('AcoesDaSaida: nenhum beco sem saída (#3509)', () => {
+  it('caixa desconectada, quem reconecta: Reconectar a caixa', async () => {
+    const wrapper = montar(ESTADOS.CAIXA_DESCONECTADA, {
+      podeReconectar: true,
+    });
+
+    expect(rotulos(wrapper)).toEqual(['Reconnect the inbox', 'Close']);
+    expect(await clicar(wrapper, 'Reconnect the inbox')).toBe(
+      'reconectarCaixa'
+    );
+  });
+
+  it('caixa desconectada, quem não reconecta: Tentar de novo depois que a caixa voltar', async () => {
+    const wrapper = montar(ESTADOS.CAIXA_DESCONECTADA, {
+      podeReconectar: false,
+    });
+
+    expect(rotulos(wrapper)).toEqual(['Try again', 'Close']);
+    expect(await clicar(wrapper, 'Try again')).toBe('ligarDeNovo');
+  });
+
+  it('sem WhatsApp: só Anotar no contato (nada de outro canal)', () => {
+    expect(rotulos(montar(ESTADOS.SEM_WHATSAPP))).toEqual([
+      'Add a note to the contact',
+      'Close',
+    ]);
+  });
+
+  it('já em ligação em outra aba, em curso: Abrir a ligação', async () => {
+    const wrapper = montar(ESTADOS.JA_EM_LIGACAO, {
+      outra: { id: 77, status: 'in-progress' },
+    });
+
+    expect(rotulos(wrapper)).toEqual(['Open the call', 'Close']);
+    expect(await clicar(wrapper, 'Open the call')).toBe('abrirAOutra');
+  });
+
+  it('já em ligação em outra aba, ainda chamando (ou sem saber qual): Tentar de novo', async () => {
+    expect(
+      rotulos(
+        montar(ESTADOS.JA_EM_LIGACAO, { outra: { id: 77, status: 'ringing' } })
+      )
+    ).toEqual(['Try again', 'Close']);
+    expect(rotulos(montar(ESTADOS.JA_EM_LIGACAO, { outra: null }))).toEqual([
+      'Try again',
+      'Close',
+    ]);
+  });
+});

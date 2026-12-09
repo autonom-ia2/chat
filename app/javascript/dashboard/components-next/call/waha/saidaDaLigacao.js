@@ -73,6 +73,16 @@ const COMO_RESOLVER = {
   [ESTADOS.NAO_LIGOU]: 'SAIDA.NAO_LIGOU_TEXTO',
 };
 
+// A outra ligação desta pessoa, em outra aba ou aparelho: em curso dá para abrir aqui; chamando, espera acabar.
+export const outraEmCurso = outra => outra?.status === 'in-progress';
+const textoDeJaEmLigacao = (outra, tx) => {
+  if (!outra) return tx('SAIDA.JA_EM_LIGACAO_SEM_NOME');
+  const atual = outra.caller?.name || outra.caller?.phone || '';
+  return outraEmCurso(outra)
+    ? tx('SAIDA.JA_EM_LIGACAO_TEXTO', { atual })
+    : tx('SAIDA.JA_CHAMANDO_TEXTO', { atual });
+};
+
 const avisoDeEstado = (estado, saida, nome, tx) => {
   switch (estado) {
     case ESTADOS.ABRINDO_MICROFONE:
@@ -99,12 +109,7 @@ const avisoDeEstado = (estado, saida, nome, tx) => {
         tom: 'ambar',
         icone: 'i-ph-address-book-bold',
         titulo: tx('SAIDA.SEM_WHATSAPP_TITULO', { nome }),
-        texto: saida.outroCanal
-          ? tx('SAIDA.SEM_WHATSAPP_COM_OUTRO_CANAL', {
-              nome,
-              canal: saida.outroCanal,
-            })
-          : tx('SAIDA.SEM_WHATSAPP_TEXTO', { nome }),
+        texto: tx('SAIDA.SEM_WHATSAPP_TEXTO', { nome }),
       };
     case ESTADOS.CAIXA_DESCONECTADA:
       return {
@@ -124,6 +129,13 @@ const avisoDeEstado = (estado, saida, nome, tx) => {
         titulo: tx('SAIDA.LIMITE_TITULO'),
         texto: tx('SAIDA.LIMITE_TEXTO'),
       };
+    case ESTADOS.JA_EM_LIGACAO:
+      return {
+        tom: 'ambar',
+        icone: 'i-ph-phone-call-bold',
+        titulo: tx('SAIDA.JA_EM_LIGACAO_TITULO'),
+        texto: textoDeJaEmLigacao(saida.outra, tx),
+      };
     case ESTADOS.CAIU:
     case ESTADOS.SEM_SOM:
       return {
@@ -138,7 +150,7 @@ const avisoDeEstado = (estado, saida, nome, tx) => {
 };
 
 // A caixa de aviso da ligação feita: { tom, icone, titulo, texto, passos?, rodape? }, null para nenhuma, ou undefined
-// para usar a de quem recebe. `saida` = { outroCanal, podeReconectar, quemReconecta }.
+// para usar a de quem recebe. `saida` = { podeReconectar, quemReconecta, outra }.
 export const avisoDaSaida = (estado, saida, nome, tx) => {
   if (CHAMANDO_O_CLIENTE.includes(estado)) return null;
   if (SEM_RESPOSTA.includes(estado))

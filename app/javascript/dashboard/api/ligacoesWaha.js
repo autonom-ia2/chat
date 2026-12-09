@@ -15,8 +15,12 @@ class LigacoesWahaAPI extends ApiClient {
     return axios.post(`${this.url}/${id}/reject`);
   }
 
-  desligar(id) {
-    return axios.post(`${this.url}/${id}/terminate`);
+  // `semResposta` (#3509): o cartão da ligação feita desistiu de esperar o cliente; a conversa diz "não atendeu".
+  desligar(id, { semResposta = false } = {}) {
+    return axios.post(
+      `${this.url}/${id}/terminate`,
+      semResposta ? { sem_resposta: true } : undefined
+    );
   }
 
   // Senha nova para voltar ao áudio (internet caiu ou a página recarregou).

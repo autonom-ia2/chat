@@ -24,6 +24,8 @@ const props = defineProps({
   feitasHoje: { type: Number, default: 0 },
   // Acabou de salvar o número: confirma na hora, sem botão de salvar.
   limiteSalvo: { type: Boolean, default: false },
+  // O servidor não gravou o limite: o número voltou ao que estava e a pessoa pode tentar de novo.
+  limiteNaoSalvo: { type: Boolean, default: false },
 });
 
 const emit = defineEmits([
@@ -31,6 +33,7 @@ const emit = defineEmits([
   'tentarDeNovo',
   'alternarLimite',
   'mudarLimite',
+  'tentarSalvarLimite',
 ]);
 
 const LIMITE_MINIMO = 1;
@@ -291,6 +294,21 @@ const valor = computed({
       >
         <Icon icon="i-ph-infinity-bold" class="size-4 shrink-0 mt-0.5" />
         <span class="flex-1">{{ tx('SEM_LIMITE') }}</span>
+      </div>
+      <div
+        v-if="limiteNaoSalvo"
+        class="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl bg-n-amber-2 px-3 py-2 text-sm text-n-amber-12 outline outline-1 outline-n-amber-6"
+        role="status"
+      >
+        <Icon icon="i-ph-warning-circle-bold" class="size-4 shrink-0" />
+        <span class="flex-1">{{ tx('LIMITE_NAO_SALVO') }}</span>
+        <NextButton
+          :label="t('LIGACAO_NO_PAINEL.CARTAO.TENTAR_DE_NOVO')"
+          slate
+          faded
+          class="!h-11"
+          @click="emit('tentarSalvarLimite')"
+        />
       </div>
     </div>
 

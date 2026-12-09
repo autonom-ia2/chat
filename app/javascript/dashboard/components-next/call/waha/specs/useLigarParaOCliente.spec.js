@@ -160,7 +160,7 @@ describe('o atendente liga para o cliente (#3509)', () => {
     ['sem_whatsapp', ESTADOS.SEM_WHATSAPP],
     ['limite', ESTADOS.LIMITE],
     ['nao_ligou', ESTADOS.NAO_LIGOU],
-    ['em_ligacao', ESTADOS.NAO_LIGOU],
+    ['em_ligacao', ESTADOS.JA_EM_LIGACAO],
   ])('o servidor não ligou (%s): %s, sem áudio', async (erro, estado) => {
     LigacoesWahaAPI.ligar.mockRejectedValue({
       response: { status: 422, data: { error: erro } },
@@ -191,6 +191,90 @@ describe('o atendente liga para o cliente (#3509)', () => {
       estado: ESTADOS.CAIXA_DESCONECTADA,
       saida: { podeReconectar: false, quemReconecta: 'Ana, Bia' },
     });
+  });
+
+  it('já em ligação em outra aba: o cartão leva a ligação de lá para "Abrir a ligação"', async () => {
+    const outra = {
+      id: 77,
+      status: 'in-progress',
+      caller: { name: 'Ana Souza' },
+    };
+    LigacoesWahaAPI.ligar.mockRejectedValue({
+      response: { status: 422, data: { error: 'em_ligacao', outra } },
+    });
+
+    await ligar();
+
+    expect(cartao()).toMatchObject({
+      estado: ESTADOS.JA_EM_LIGACAO,
+      saida: { outra },
+    });
+  });
+
+  it('cancelou enquanto o navegador perguntava do microfone: depois de Permitir, o cliente não é chamado', async () => {
+    let permitir;
+    abrirMicrofone.mockReturnValue(
+      new Promise(resolve => {
+        permitir = resolve;
+      })
+    );
+    await ligar();
+
+    fluxo.cancelar(cartao());
+    permitir({});
+    await flushPromises();
+
+    expect(LigacoesWahaAPI.ligar).not.toHaveBeenCalled();
+    expect(ligacoes.ligacoes).toHaveLength(0);
+    expect(fecharAudio).toHaveBeenCalled();
+  });
+
+  it('o cliente não atendeu em 2 minutos: o cartão diz e o servidor desliga como "não atendeu"', async () => {
+    vi.useFakeTimers();
+    try {
+      await ligar();
+
+      vi.advanceTimersByTime(2 * 60 * 1000);
+
+      expect(cartao().estado).toBe(ESTADOS.NAO_ATENDEU);
+      expect(LigacoesWahaAPI.desligar).toHaveBeenCalledWith(90, {
+        semResposta: true,
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('a ligação que o servidor achou já encerrada: o cartão de fim, sem áudio', async () => {
+    LigacoesWahaAPI.ligar.mockResolvedValue({
+      data: {
+        call: {
+          ...RESPOSTA.data.call,
+          estado: 'no_answer',
+          end_reason: 'busy',
+        },
+        audio_url: null,
+      },
+    });
+
+    await ligar();
+
+    expect(cartao().estado).toBe(ESTADOS.OCUPADO);
+    expect(conectar).not.toHaveBeenCalled();
+  });
+
+  it('a ligação que o servidor achou já atendida: o cartão já está em ligação', async () => {
+    LigacoesWahaAPI.ligar.mockResolvedValue({
+      data: {
+        call: { ...RESPOSTA.data.call, estado: 'in_progress' },
+        audio_url: RESPOSTA.data.audio_url,
+      },
+    });
+
+    await ligar();
+
+    expect(cartao().estado).toBe(ESTADOS.EM_LIGACAO);
+    expect(conectar).toHaveBeenCalled();
   });
 
   it('cancelou enquanto o servidor chamava: desliga a ligação que acabou de sair', async () => {

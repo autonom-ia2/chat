@@ -44,7 +44,7 @@ const props = defineProps({
   // A pessoa já está na conversa desta ligação: o atalho "Ir para a conversa" some (Recusar
   // e Diminuir ficam).
   naConversa: { type: Boolean, default: false },
-  // Ligação feita pelo atendente (#3509, saidaDaLigacao.js): { outroCanal, podeReconectar, quemReconecta }.
+  // Ligação feita pelo atendente (#3509, saidaDaLigacao.js): { podeReconectar, quemReconecta, outra }.
   saida: { type: Object, default: null },
 });
 

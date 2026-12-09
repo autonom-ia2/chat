@@ -2,7 +2,7 @@
 // Aba "Ligações" da caixa WAHA (#3502): lê e muda a chave no servidor. O desenho fica no LigacoesDaCaixaVisual.
 // Quem só vê a caixa lê a chave sem poder mudar; a caixa que ainda não pode ligar diz por quê e quem resolve.
 // #3509: o limite opcional de ligações feitas por dia, desligado por padrão (nulo no servidor = sem limite).
-import { onMounted, ref } from 'vue';
+import { onBeforeUnmount, onMounted, ref } from 'vue';
 import Spinner from 'dashboard/components-next/spinner/Spinner.vue';
 import LigacoesWahaAPI from 'dashboard/api/ligacoesWaha';
 import LigacoesDaCaixaVisual from './LigacoesDaCaixaVisual.vue';
@@ -25,6 +25,9 @@ const liga = ref(false);
 const limitePorDia = ref(null);
 const feitasHoje = ref(0);
 const limiteSalvo = ref(false);
+const limiteNaoSalvo = ref(false);
+// O limite que o servidor tem gravado, para voltar a ele se a gravação não passar.
+let limiteNoServidor = null;
 
 const mostrar = data => {
   lida.value = true;
@@ -36,21 +39,56 @@ const mostrar = data => {
   liga.value = data.liga === true;
   limitePorDia.value = data.limite_por_dia ?? null;
   feitasHoje.value = data.feitas_hoje ?? 0;
+  limiteNoServidor = limitePorDia.value;
 };
 
-// O "Salvo." aparece depois de o servidor gravar; erro volta ao que estava.
-const salvarLimite = async valor => {
-  limiteSalvo.value = false;
-  const antes = limitePorDia.value;
-  limitePorDia.value = valor;
+// O número muda na tela na hora; o servidor recebe só o último, um pouco depois de a pessoa parar de tocar no + e no
+// −, e um pedido por vez (o que chegar por último no servidor é sempre o último que a pessoa escolheu). O "Salvo."
+// aparece depois de gravar; se não gravar, o número volta ao que o servidor tem e a tela diz como tentar de novo.
+const ESPERA_PARA_SALVAR_MS = 600;
+let relogioDoLimite = null;
+let salvando = false;
+// undefined = nada esperando para ir ao servidor (null é "sem limite").
+let limiteAEnviar;
+let limiteQueNaoPassou = null;
+
+const enviarLimite = async () => {
+  if (salvando || limiteAEnviar === undefined) return;
+  const valor = limiteAEnviar;
+  limiteAEnviar = undefined;
+  salvando = true;
   try {
     const { data } = await LigacoesWahaAPI.mudarLimite(props.inbox.id, valor);
-    mostrar(data);
-    limiteSalvo.value = true;
+    if (limiteAEnviar === undefined) {
+      mostrar(data);
+      limiteSalvo.value = true;
+    } else limiteNoServidor = data.limite_por_dia ?? null;
   } catch (_) {
-    limitePorDia.value = antes;
+    if (limiteAEnviar === undefined) {
+      limiteQueNaoPassou = valor;
+      limitePorDia.value = limiteNoServidor;
+      limiteNaoSalvo.value = true;
+    }
+  } finally {
+    salvando = false;
+    enviarLimite();
   }
 };
+
+const salvarLimite = valor => {
+  limiteSalvo.value = false;
+  limiteNaoSalvo.value = false;
+  limitePorDia.value = valor;
+  limiteAEnviar = valor;
+  clearTimeout(relogioDoLimite);
+  relogioDoLimite = setTimeout(enviarLimite, ESPERA_PARA_SALVAR_MS);
+};
+
+// Saiu da aba antes de o relógio vencer: o último número escolhido ainda vai.
+onBeforeUnmount(() => {
+  clearTimeout(relogioDoLimite);
+  enviarLimite();
+});
 
 const ler = async () => {
   try {
@@ -99,11 +137,13 @@ onMounted(ler);
     :limite-por-dia="limitePorDia ?? LIMITE_PADRAO"
     :feitas-hoje="feitasHoje"
     :limite-salvo="limiteSalvo"
+    :limite-nao-salvo="limiteNaoSalvo"
     @alternar="mudar(!ligado)"
     @tentar-de-novo="tentarDeNovo"
     @alternar-limite="
       salvarLimite(limitePorDia === null ? LIMITE_PADRAO : null)
     "
     @mudar-limite="salvarLimite"
+    @tentar-salvar-limite="salvarLimite(limiteQueNaoPassou)"
   />
 </template>

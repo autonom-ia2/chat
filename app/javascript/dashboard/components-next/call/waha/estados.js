@@ -28,6 +28,8 @@ export const ESTADOS = Object.freeze({
   NAO_LIGOU: 'nao_ligou',
   CAIXA_DESCONECTADA: 'caixa_desconectada',
   LIMITE: 'limite',
+  // O servidor recusou porque esta pessoa já está numa ligação (outra aba ou aparelho).
+  JA_EM_LIGACAO: 'ja_em_ligacao',
 });
 
 // Ligação feita: o cliente está sendo chamado (o celular dele ainda não atendeu).
@@ -50,6 +52,7 @@ export const NAO_SAIU = [
   ESTADOS.NAO_LIGOU,
   ESTADOS.CAIXA_DESCONECTADA,
   ESTADOS.LIMITE,
+  ESTADOS.JA_EM_LIGACAO,
 ];
 
 // Ainda tocando no celular: o painel não atendeu (microfone ou motor), então o selo segue "Tocando".

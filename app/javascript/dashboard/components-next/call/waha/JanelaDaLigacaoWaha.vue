@@ -307,7 +307,9 @@ const atender = async ligacao => {
     if (!ligacoes.emCurso) fecharAudio();
     return;
   }
-  // Atender esta encerra a outra deste atendente (o servidor desliga; aqui o cartão dela fecha).
+  // Atender esta encerra a outra deste atendente, inclusive a que ele estava fazendo e ainda chama o cliente (o
+  // servidor desliga no motor e no registro; aqui o cartão dela fecha). A feita que ainda não tinha registro vê o
+  // cartão sumir e desliga sozinha (useLigarParaOCliente).
   const outra = ligacoes.ligacoes.find(
     l => l.id !== ligacao.id && EM_CURSO.includes(l.estado)
   );
@@ -406,6 +408,14 @@ const reconectarACaixa = ligacao => {
       : { name: 'autonomia_invite_connection', params }
   );
 };
+// Volta para a ligação em curso desta pessoa, com o áudio nesta aba (reconectando, com senha nova).
+const voltarParaALigacao = async data => {
+  ligacoes.retomar(data);
+  const ligacao = ligacoes.ligacoes.find(l => l.id === data.id);
+  await abrirMicrofone();
+  reconectar(ligacao);
+};
+
 const ACOES_DA_SAIDA = {
   cancelar: saida.cancelar,
   ligarDeNovo: saida.ligarDeNovo,
@@ -421,11 +431,24 @@ const ACOES_DA_SAIDA = {
         contactId: ligacao.contato.contatoId,
       },
     }),
-  mandarPorOutroCanal: ligacao => ACOES_DA_SAIDA.anotarNoContato(ligacao),
-};
-const naSaida = (ligacao, acao) => {
-  if (acao !== 'escrever' && acao !== 'cancelar' && acao !== 'ligarDeNovo')
+  // Já em ligação em outra aba ou aparelho: a ligação passa para esta aba (como ao recarregar a página). Sem
+  // microfone, o cartão diz como liberar e fica para tentar de novo.
+  abrirAOutra: async ligacao => {
+    try {
+      await abrirMicrofone();
+    } catch (erro) {
+      mudar(ligacao, {
+        estado: ESTADO_DO_ERRO_DO_MICROFONE[motivoDoErroDoMicrofone(erro)],
+      });
+      return;
+    }
     ligacoes.remover(ligacao.id);
+    voltarParaALigacao(ligacao.saida.outra);
+  },
+};
+const FICA_NO_CARTAO = ['escrever', 'cancelar', 'ligarDeNovo', 'abrirAOutra'];
+const naSaida = (ligacao, acao) => {
+  if (!FICA_NO_CARTAO.includes(acao)) ligacoes.remover(ligacao.id);
   if (acao === 'fechar') return;
   ACOES_DA_SAIDA[acao](ligacao);
 };
@@ -439,10 +462,7 @@ onMounted(async () => {
       sessionStorage.removeItem(MARCA_DA_LIGACAO);
       return;
     }
-    ligacoes.retomar(data);
-    const ligacao = ligacoes.ligacoes.find(l => l.id === data.id);
-    await abrirMicrofone();
-    reconectar(ligacao);
+    await voltarParaALigacao(data);
   } catch (_) {
     sessionStorage.removeItem(MARCA_DA_LIGACAO);
   }

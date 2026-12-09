@@ -82,7 +82,7 @@
         "NAO_LIGOU_TEXTO": "O cliente não foi chamado. Já tentamos de novo por você e não deu. Toque em Tentar de novo daqui a um minuto. Enquanto isso, mande uma mensagem para o cliente.",
         "DESCONECTADA_TITULO": "O WhatsApp desta caixa está desconectado",
         "DESCONECTADA_ADMIN": "O cliente não foi chamado. Reconecte lendo o QR Code no celular da empresa e tente de novo.",
-        "DESCONECTADA_ATENDENTE": "O cliente não foi chamado. Agora nada sai por esta caixa: nem ligação, nem mensagem. Peça para {nomes} reconectar. Quando voltar, toque em Ligar de novo.",
+        "DESCONECTADA_ATENDENTE": "O cliente não foi chamado. Agora nada sai por esta caixa: nem ligação, nem mensagem. Peça para {nomes} reconectar. Quando voltar, toque em Tentar de novo.",
         "RECONECTAR_CAIXA": "Reconectar a caixa",
         "LIMITE_TITULO": "As ligações de hoje desta caixa acabaram",
         "LIMITE_TEXTO": "Sua empresa escolheu um número de ligações por dia. Mande uma mensagem; amanhã dá para ligar de novo.",
@@ -99,8 +99,6 @@
         "MOTIVO_NAO_ATENDEU": "Tocou e ninguém atendeu. Mande uma mensagem: o cliente vê quando pegar o celular.",
         "MOTIVO_NAO_CHEGOU": "O celular pode estar desligado ou sem internet. A mensagem chega assim que voltar a ficar online.",
         "BLOQUEADO_TEXTO": "O cliente não foi chamado: o navegador bloqueou o microfone. Para liberar:",
-        "SEM_WHATSAPP_COM_OUTRO_CANAL": "Por isso não dá para ligar por aqui. Dá para falar com {nome} por {canal}.",
-        "MANDAR_POR": "Mandar por {canal}",
         "ANOTAR_NO_CONTATO": "Anotar no contato",
         "NA_LIGACAO": "Na ligação",
         "TITULO_OCUPADO": "{nome} estava em outra ligação",
@@ -109,7 +107,11 @@
         "O_ADMINISTRADOR": "o administrador da conta",
         "PEDIR_AJUDA": "Pedir ajuda à equipe",
         "RASCUNHO_QUERO_LIGAR": "Oi! Quero falar com você por ligação. Qual o melhor horário para eu te ligar? Se preferir, seguimos por aqui.",
-        "CHAMANDO_BOTAO": "Chamando…"
+        "CHAMANDO_BOTAO": "Chamando…",
+        "JA_EM_LIGACAO_TITULO": "Você já está numa ligação",
+        "JA_EM_LIGACAO_TEXTO": "Com {atual}, em outra aba ou aparelho. Toque em Abrir a ligação para continuar por aqui.",
+        "JA_CHAMANDO_TEXTO": "Você está chamando {atual} em outra aba ou aparelho. Quando essa terminar, toque em Tentar de novo.",
+        "JA_EM_LIGACAO_SEM_NOME": "Em outra aba ou aparelho. Quando essa terminar, toque em Tentar de novo."
       },
       "RECUSOU_SELO": "Recusou"
     },
@@ -162,7 +164,8 @@
       "LIMITE_HOJE": "Hoje: {feitas} de {limite}. Ao chegar no limite, o botão Ligar avisa e sugere mandar uma mensagem. Volta a zero à meia-noite.",
       "SEM_LIMITE": "Sem limite: a equipe liga quantas vezes precisar.",
       "DICA_LIGAR": "Para ligar, toque em Ligar na conversa ou na ficha do contato.",
-      "LIMITE_SALVO": "Salvo."
+      "LIMITE_SALVO": "Salvo.",
+      "LIMITE_NAO_SALVO": "O limite não foi salvo e voltou ao que estava. Confira a internet e toque em Tentar de novo."
     },
     "JA_EM_LIGACAO": {
       "LINHA": "Você está numa ligação com {atual}. Desligue essa ligação para ligar para outra pessoa.",
