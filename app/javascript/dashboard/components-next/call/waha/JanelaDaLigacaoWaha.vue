@@ -38,6 +38,8 @@ const VOLTAR_EM_MS = 30000;
 // O motor fechou o áudio porque a ligação terminou, ou porque ela foi aberta em outro lugar.
 const FECHOU_NO_FIM = [1000, 4404];
 const ABERTA_EM_OUTRO_LUGAR = 4409;
+// No 4409, o motivo que o motor manda quando o lado extra (o colega) virou o principal: a passagem aconteceu (#3512).
+const PASSADA_AO_COLEGA = 'handed_over';
 // O lado extra (o colega que recebe a passagem) foi fechado: quem passou voltou ao cliente (#3512).
 const LADO_ENCERRADO = 4410;
 // O colega tem 30 s para atender; aos 2 min de música, o cartão lembra que o cliente espera; a linha "voltou" some em 10 s.
@@ -325,16 +327,18 @@ const fechouQuemRecebe = ligacao => {
 ouvirAudio = async (ligacao, url, depois = ESTADOS.EM_LIGACAO) => {
   await conectar(url, {
     aoTrocarMicrofone: () => mudar(ligacao, { foneTrocado: true }),
-    aoFechar: codigo => {
+    aoFechar: (codigo, motivo) => {
       const atual = ligacoes.ligacoes.find(l => l.id === ligacao.id);
       if (!atual || !EM_CURSO.includes(atual.estado)) return;
       if (atual.passadaPor) {
         fechouQuemRecebe(atual);
         return;
       }
-      // A troca: o colega ficou com a ligação (o aviso do servidor confirma logo depois).
+      // A troca: o colega ficou com a ligação (o aviso do servidor confirma logo depois). O mesmo código com outro
+      // motivo é o áudio aberto em outro lugar, não a passagem.
       if (
         codigo === ABERTA_EM_OUTRO_LUGAR &&
+        motivo === PASSADA_AO_COLEGA &&
         CLIENTE_NA_MUSICA.includes(atual.estado)
       ) {
         mudar(atual, {

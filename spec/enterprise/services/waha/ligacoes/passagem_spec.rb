@@ -16,9 +16,10 @@ describe Waha::Ligacoes::Passagem do
     instance_double(Waha::Client, c2y_call_hold: {}, c2y_call_resume: {}, c2y_call_handover: {},
                                   c2y_call_audio_url: 'wss://motor/c2y/calls/audio?token=lado')
   end
+  # O motor, consultado agora: quem passou e o colega (lado extra) estão no áudio.
   let(:motor) do
     instance_double(Waha::Ligacoes::Motor, client: client, sessao: 's1', encerrar: {},
-                                           ligacao: { 'id' => 'C1', 'audioAttached' => true })
+                                           ligacao: { 'id' => 'C1', 'audioAttached' => true, 'sideAttached' => true })
   end
   let(:call) do
     create(:call, account: account, inbox: inbox, conversation: conversation, provider: :waha, provider_call_id: 'C1',
@@ -164,12 +165,35 @@ describe Waha::Ligacoes::Passagem do
     end
 
     it 'o lado extra caiu antes da troca: o motor responde 409 e o cliente volta para quem passou' do
-      allow(client).to receive(:c2y_call_handover).and_raise(Waha::Client::Error.new('no_side', status: 409))
+      allow(client).to receive(:c2y_call_handover).and_raise(Waha::Client::Error.new('x', status: 409, motivo: 'no_side'))
       passagem(bruno).aceitar
 
       expect { passagem(bruno).conectou }.to raise_error(described_class::Mudou)
       expect(call.reload.accepted_by_agent_id).to eq(marina.id)
       expect(client).to have_received(:c2y_call_resume)
+    end
+
+    it 'a ligação acabou no meio da troca (409 call_ended): a passagem não volta para quem passou' do
+      allow(client).to receive(:c2y_call_handover).and_raise(Waha::Client::Error.new('x', status: 409, motivo: 'call_ended'))
+      passagem(bruno).aceitar
+
+      expect { passagem(bruno).conectou }.to raise_error(described_class::Mudou)
+      expect(client).not_to have_received(:c2y_call_resume)
+      expect(client).to have_received(:c2y_call_handover).once
+    end
+
+    it 'o socket do colega abriu, mas o lado extra ainda não está no motor: nada muda até o aviso do motor' do
+      allow(motor).to receive(:ligacao).and_return({ 'id' => 'C1', 'audioAttached' => true, 'sideAttached' => false })
+      passagem(bruno).aceitar
+      passagem(bruno).conectou
+
+      expect(client).not_to have_received(:c2y_call_handover)
+      expect(guardada).to include('fase' => 'conectando')
+
+      allow(motor).to receive(:ligacao).and_return({ 'id' => 'C1', 'audioAttached' => true, 'sideAttached' => true })
+      described_class.do_motor(call, { 'status' => 'in_progress', 'onHold' => true, 'sideAttached' => true })
+
+      expect(call.reload.accepted_by_agent_id).to eq(bruno.id)
     end
 
     it 'a troca marca o vigia da fase "trocando"' do
@@ -248,10 +272,18 @@ describe Waha::Ligacoes::Passagem do
     end
 
     it 'o colega saiu do áudio (sideAttached false): a passagem se desfaz' do
+      allow(motor).to receive(:ligacao).and_return({ 'id' => 'C1', 'audioAttached' => true, 'sideAttached' => false })
       described_class.do_motor(call, { 'status' => 'in_progress', 'onHold' => true, 'sideAttached' => false })
 
       expect(guardada).to be_nil
       expect(client).to have_received(:c2y_call_resume)
+    end
+
+    it 'aviso atrasado do motor (sideAttached false de antes do colega entrar): a conversa a dois segue' do
+      described_class.do_motor(call, { 'status' => 'in_progress', 'onHold' => true, 'sideAttached' => false })
+
+      expect(guardada).to include('fase' => 'falando')
+      expect(client).not_to have_received(:c2y_call_resume)
     end
   end
 
@@ -365,6 +397,14 @@ describe Waha::Ligacoes::Passagem do
       expect(guardada).to include('rodada' => 'quem_passou', 'para' => [marina.id])
     end
 
+    it 'a ligação acabou enquanto voltava para quem passou (409 call_ended): não toca de novo para ninguém' do
+      allow(motor).to receive(:ligacao).and_return({ 'id' => 'C1', 'audioAttached' => true })
+      allow(client).to receive(:c2y_call_resume).and_raise(Waha::Client::Error.new('x', status: 409, motivo: 'call_ended'))
+
+      expect { passagem(marina).venceu(guardada['id'], 'tocando') }.not_to have_enqueued_job(Waha::Ligacoes::PassagemJob)
+      expect(guardada.to_h).not_to include('rodada')
+    end
+
     it 'quem passou voltou ao áudio dentro dos 5 s: o cliente volta para ele, sem resgate' do
       passagem(marina).venceu(guardada['id'], 'tocando')
       allow(motor).to receive(:ligacao).and_return({ 'id' => 'C1', 'audioAttached' => true })
@@ -390,6 +430,36 @@ describe Waha::Ligacoes::Passagem do
       described_class.do_motor(call, { 'status' => 'in_progress', 'onHold' => true, 'sideAttached' => true })
 
       expect(call.reload.accepted_by_agent_id).to eq(bruno.id)
+    end
+
+    it 'sem passagem: a resposta do "pôr em espera" se perdeu e o motor pôs: o cartão de quem está com a ligação fica em espera' do
+      allow(motor).to receive(:ligacao).and_return({ 'id' => 'C1', 'onHold' => true, 'heldAt' => 1_765_300_000 })
+
+      described_class.do_motor(call, { 'status' => 'in_progress', 'onHold' => true })
+
+      expect(call.reload.meta[Waha::Ligacoes::Espera::CHAVE]).to eq(1_765_300_000)
+      expect(ActionCable.server).to have_received(:broadcast).with(
+        marina.pubsub_token, hash_including(data: hash_including(tipo: 'espera', em_espera_desde: 1_765_300_000))
+      )
+    end
+
+    it 'sem passagem: a resposta do "voltar para o cliente" se perdeu e o motor voltou: o cartão sai da espera' do
+      call.update!(meta: { Waha::Ligacoes::Espera::CHAVE => 1_765_300_000 })
+      allow(motor).to receive(:ligacao).and_return({ 'id' => 'C1', 'onHold' => false })
+
+      described_class.do_motor(call, { 'status' => 'in_progress', 'onHold' => false })
+
+      expect(call.reload.meta).not_to have_key(Waha::Ligacoes::Espera::CHAVE)
+      expect(ActionCable.server).to avisos_para(marina, 'espera')
+    end
+
+    it 'sem passagem: aviso atrasado de espera que o motor já não confirma: nada muda' do
+      allow(motor).to receive(:ligacao).and_return({ 'id' => 'C1', 'onHold' => false })
+
+      described_class.do_motor(call, { 'status' => 'in_progress', 'onHold' => true })
+
+      expect(call.reload.meta.to_h).not_to have_key(Waha::Ligacoes::Espera::CHAVE)
+      expect(ActionCable.server).not_to avisos_para(marina, 'espera')
     end
 
     it 'a música própria faltou no motor: pede o reenvio' do

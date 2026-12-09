@@ -92,7 +92,12 @@ class Waha::Ligacoes::Passagem
   end
 
   # O áudio do colega conectou. No direto (e no resgate), a ligação passa já; no falar antes, os dois conversam.
-  def conectou
+  # O navegador avisa quando o socket abre, mas o lado extra só existe no motor quando ele diz `sideAttached` (o aviso
+  # dele chama este passo já `confirmado`). Sem o lado no motor, nada muda aqui: a troca sairia antes e o motor
+  # responderia no_side. O aviso do motor, ou o tempo de conectar, decide.
+  def conectou(confirmado: false)
+    return unless confirmado || espera.lado_no_motor?
+
     atual = mudar!(fases: %w[conectando]) do |passagem|
       raise Mudou, 'not for this agent' unless passagem['aceito_por'] == @agent.id
 
@@ -195,6 +200,9 @@ class Waha::Ligacoes::Passagem
     # O lado extra caiu antes da troca: nada mudou no motor.
     voltar_da_troca(passagem)
     raise Mudou, 'side left'
+  rescue Voice::CallErrors::CallAlreadyEnded
+    # O cliente desligou: o fim que o motor avisa encerra a ligação e a passagem (Passagem.acabou).
+    raise Mudou, 'call ended'
   rescue Voice::CallErrors::CallFailed
     # O motor falhou nas duas tentativas (5xx, tempo): a ligação volta para quem passou, ou segue o resgate.
     desfazer('falhou', passagem['id'], trocando: true)

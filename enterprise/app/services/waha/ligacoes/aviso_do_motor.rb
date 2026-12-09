@@ -2,16 +2,33 @@
 module Waha::Ligacoes::AvisoDoMotor
   module_function
 
-  # O `call.status` do motor durante a ligação (Waha::Ligacoes::Status): o lado extra que entrou conta como o
-  # "conectou" do navegador do colega (o que chegar primeiro vale); o colega que caiu no falar antes desfaz a passagem; a
-  # música própria que faltou no motor é enviada de novo.
+  # O `call.status` do motor durante a ligação (Waha::Ligacoes::Status): o lado extra que entrou é o "conectou" do
+  # colega; o colega que caiu no falar antes desfaz a passagem; a música própria que faltou no motor é enviada de novo.
+  # Sem passagem, a espera do cartão segue a do motor.
+  #
+  # Os avisos podem chegar fora de ordem (o StatusJob roda em paralelo): um aviso só muda alguma coisa se o motor,
+  # consultado agora, pede a mesma mudança. Motor sem resposta: nada muda (os tempos da passagem cobrem).
   def seguir(call, evento)
     Waha::Ligacoes::Musica.new(call.inbox).reenviar_depois if evento['music'] == 'fallback'
     passagem = Waha::Ligacoes::Passagem.de(call)
-    acao = passagem && acao_do_motor(passagem['fase'], evento)
-    acao && public_send(acao, call, passagem)
-  rescue Waha::Ligacoes::Passagem::Mudou
+    return acertar_espera(call, evento) if passagem.nil?
+
+    acao = acao_do_motor(passagem['fase'], evento)
+    acao && acao_do_motor(passagem['fase'], agora(call)) == acao && public_send(acao, call, passagem)
+  rescue Waha::Ligacoes::Passagem::Mudou, Voice::CallErrors::CallAlreadyEnded
     nil
+  end
+
+  # A resposta do hold (ou do resume) se perdeu com o motor tendo feito: o cartão diz uma coisa e o motor outra.
+  def acertar_espera(call, evento)
+    return unless evento.key?('onHold') && evento['onHold'] != call.meta.to_h.key?(Waha::Ligacoes::Espera::CHAVE)
+
+    no_motor = agora(call)
+    Waha::Ligacoes::Espera.new(call: call).acertar!(no_motor) if no_motor['onHold'] == evento['onHold']
+  end
+
+  def agora(call)
+    Waha::Ligacoes::Espera.new(call: call).agora_no_motor
   end
 
   # O que o aviso do motor muda na fase em que a passagem está (nil: nada).
@@ -25,7 +42,7 @@ module Waha::Ligacoes::AvisoDoMotor
 
   def lado_entrou(call, passagem)
     colega = User.find_by(id: passagem['aceito_por'])
-    Waha::Ligacoes::Passagem.new(call: call, agent: colega).conectou if colega
+    Waha::Ligacoes::Passagem.new(call: call, agent: colega).conectou(confirmado: true) if colega
   end
 
   def lado_saiu(call, passagem)

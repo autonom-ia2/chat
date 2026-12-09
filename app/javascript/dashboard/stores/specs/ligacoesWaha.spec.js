@@ -306,6 +306,51 @@ describe('espera e passar para colega (#3512)', () => {
     });
   });
 
+  it('a resposta do "pôr em espera" se perdeu e o motor pôs: o cartão vai para a espera', () => {
+    emLigacao(1, { esperaFalhou: true });
+
+    ligacoes.passagem({
+      id: 1,
+      tipo: 'espera',
+      em_espera_desde: 1_765_300_000,
+    });
+
+    expect(ligacoes.ligacoes[0]).toMatchObject({
+      estado: ESTADOS.EM_ESPERA,
+      emEsperaDesde: 1_765_300_000_000,
+      esperaFalhou: false,
+    });
+  });
+
+  it('a resposta do "voltar para o cliente" se perdeu e o motor voltou: o cartão sai da espera', () => {
+    emLigacao(1, { estado: ESTADOS.EM_ESPERA, emEsperaDesde: 1000 });
+
+    ligacoes.passagem({ id: 1, tipo: 'espera', em_espera_desde: null });
+
+    expect(ligacoes.ligacoes[0]).toMatchObject({
+      estado: ESTADOS.EM_LIGACAO,
+      emEsperaDesde: null,
+    });
+  });
+
+  it('a espera mudou no motor no meio da reconexão: o cartão volta para a espera quando o áudio abrir', () => {
+    emLigacao(1, {
+      estado: ESTADOS.RECONECTANDO,
+      voltaPara: ESTADOS.EM_LIGACAO,
+    });
+
+    ligacoes.passagem({
+      id: 1,
+      tipo: 'espera',
+      em_espera_desde: 1_765_300_000,
+    });
+
+    expect(ligacoes.ligacoes[0]).toMatchObject({
+      estado: ESTADOS.RECONECTANDO,
+      voltaPara: ESTADOS.EM_ESPERA,
+    });
+  });
+
   it('no resgate, outro colega atendeu: o cartão diz quem', () => {
     ligacoes.passagem(toque(1, { tipo: 'chegou', de_nome: 'Marina Alves' }));
 

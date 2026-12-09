@@ -167,7 +167,28 @@ export const useLigacoesWahaStore = defineStore('ligacoesWaha', {
         });
       } else if (data.tipo === 'desfeita') {
         this.desfeita(ligacao, data);
+      } else if (data.tipo === 'espera') {
+        this.esperaDoMotor(ligacao, data.em_espera_desde);
       }
+    },
+
+    // O motor diz que a espera é outra: a resposta do "pôr em espera" (ou do "voltar para o cliente") se perdeu no
+    // caminho, e o cartão ficou dizendo o contrário do que o cliente ouve.
+    esperaDoMotor(ligacao, desde) {
+      const emEsperaDesde = desde ? desde * 1000 : null;
+      const para = emEsperaDesde ? ESTADOS.EM_ESPERA : ESTADOS.EM_LIGACAO;
+      if (ligacao.estado === ESTADOS.RECONECTANDO) {
+        Object.assign(ligacao, { emEsperaDesde, voltaPara: para });
+        return;
+      }
+      const de = emEsperaDesde ? ESTADOS.EM_LIGACAO : ESTADOS.EM_ESPERA;
+      if (ligacao.estado !== de) return;
+      Object.assign(ligacao, {
+        estado: para,
+        emEsperaDesde,
+        esperaFalhou: false,
+        aguardando: '',
+      });
     },
 
     desfeita(ligacao, data) {

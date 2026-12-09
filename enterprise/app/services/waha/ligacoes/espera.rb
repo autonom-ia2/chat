@@ -6,8 +6,11 @@
 class Waha::Ligacoes::Espera
   # Em `meta`: desde quando (unix s) o cliente está na música.
   CHAVE = 'em_espera_desde'.freeze
-  # A troca sem o colega conectado como lado extra: o motor responde 409 e nada muda.
+  # A troca sem o colega conectado como lado extra: o motor responde 409 `no_side` e nada muda.
   SemLado = Class.new(Voice::CallErrors::CallFailed)
+  # O `error` do 409 do motor: só `no_side` é a falta do lado extra; `call_ended` é a ligação que acabou.
+  SEM_LADO = 'no_side'.freeze
+  ACABOU = 'call_ended'.freeze
 
   def initialize(call:, agent: nil, motor: nil)
     @call = call
@@ -65,9 +68,33 @@ class Waha::Ligacoes::Espera
   # O principal (quem passou) está no áudio: o motor diz `audioAttached: true` (o socket principal, r=main; contrato
   # v1.1). Campo ausente ou motor sem resposta contam como fora: o resgate toca de novo para quem passou, e ele volta.
   def principal_no_audio?
-    @motor.ligacao(@call.provider_call_id).to_h['audioAttached'] == true
+    agora_no_motor['audioAttached'] == true
+  end
+
+  # O lado extra (o colega) existe no motor: `sideAttached: true`. O socket do navegador abrir não basta: o lado só
+  # entra no motor depois. Motor sem resposta conta como fora.
+  def lado_no_motor?
+    agora_no_motor['sideAttached'] == true
+  end
+
+  # A ligação como o motor a vê agora ({} sem resposta ou sem a ligação).
+  def agora_no_motor
+    @motor.ligacao(@call.provider_call_id).to_h
   rescue Waha::Client::Error
-    false
+    {}
+  end
+
+  # A espera que o motor diz agora (`onHold`, `heldAt` em unix s), quando o cartão ficou diferente: a resposta do
+  # hold ou do resume se perdeu com o motor tendo feito. Grava e avisa quem está com a ligação. Com uma passagem em
+  # andamento, quem cuida da espera é ela.
+  def acertar!(no_motor)
+    desde = no_motor['onHold'] == true ? (no_motor['heldAt'] || Time.zone.now.to_i) : nil
+    mudou = @call.with_lock do
+      next false if @call.terminal? || Waha::Ligacoes::Passagem.em_andamento?(@call) || @call.meta.to_h.key?(CHAVE) == desde.present?
+
+      @call.update!(meta: desde ? (@call.meta || {}).merge(CHAVE => desde) : @call.meta.except(CHAVE))
+    end
+    Waha::Ligacoes::AvisoDaPassagem.new(@call).para([@call.accepted_by_agent_id], 'espera', em_espera_desde: desde) if mudou
   end
 
   private
@@ -92,8 +119,9 @@ class Waha::Ligacoes::Espera
     @call.with_lock { Waha::Ligacoes::Fim.sumiu!(@call) unless @call.terminal? }
     raise Voice::CallErrors::CallAlreadyEnded, 'Call already ended'
   rescue Waha::Client::Error => e
-    Rails.logger.error("[waha calls] espera no motor: #{e.class} #{e.status}")
-    raise SemLado, 'No side attached' if e.status == 409
+    Rails.logger.error("[waha calls] espera no motor: #{e.class} #{e.status} #{e.motivo}")
+    raise SemLado, 'No side attached' if e.motivo == SEM_LADO
+    raise Voice::CallErrors::CallAlreadyEnded, 'Call already ended' if e.motivo == ACABOU
 
     raise Voice::CallErrors::CallFailed, 'Engine refused the hold action'
   end
