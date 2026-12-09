@@ -1432,16 +1432,28 @@ module Autonomia
       # #3547: o nome que o dono disse ou aceitou vai para o rascunho no turno em que o Construtor o ouve, para a tela,
       # a lista e quem reabre a conversa o verem antes do fechamento. Só em criação (rascunho sem instrução); um turno
       # sem nome nunca apaga o que já está lá. Chamado só depois do mark_ready! vencer (token ainda ativo).
-      # Riscos aceitos (revisão do #3548): (1) entre o mark_ready! e este update! a tela pode reler o agente com o nome
-      # antigo; o nome aparece na releitura seguinte. (2) Se outra validação do agente reprovar o update!, o SubmitJob
-      # tenta marcar falha, mas a thread já está `ready` (o guarded_update não a toca): o turno fica e só o nome se
-      # perde, até o fechamento gravar o name de novo. Sem rescue aqui de propósito.
+      # Precedência igual à do Agent#apply_builder_config!: se o rascunho tem conversa mais nova (duas abas), esta
+      # não grava, para um turno antigo que termina por último não desfazer o nome escolhido na conversa nova. Com a
+      # trava do agente, a checagem e a escrita não se cruzam. Grava sem as validações do agente (presença e tamanho
+      # do nome já garantidos aqui): outra validação reprovada não pode fazer o nome se perder em silêncio, com o
+      # turno já `ready`. Os callbacks rodam (o espelho da caixa segue o nome). Risco aceito (revisão do #3548): entre
+      # o mark_ready! e esta escrita a tela pode reler o agente com o nome antigo; o nome aparece na releitura seguinte.
       def guardar_nome_no_rascunho!(parsed)
         agent = @thread.agent
         nome = self.class.truncate_field(parsed['name'].to_s.strip, :name)
-        return if agent.blank? || nome.blank? || !agent.draft? || agent.instruction.present? || agent.name == nome
+        return if agent.blank? || nome.blank?
 
-        agent.update!(name: nome)
+        agent.with_lock do
+          next unless agent.draft? && agent.instruction.blank? && agent.name != nome
+          next if conversa_mais_nova_do_rascunho?(agent)
+
+          agent.name = nome
+          agent.save!(validate: false)
+        end
+      end
+
+      def conversa_mais_nova_do_rascunho?(agent)
+        agent.build_threads.where(account_id: agent.account_id).where('id > ?', @thread.id).exists?
       end
 
       # O nome já gravado no rascunho, se não for o provisório.

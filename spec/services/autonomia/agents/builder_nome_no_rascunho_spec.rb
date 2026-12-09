@@ -40,16 +40,16 @@ RSpec.describe Autonomia::Agents::Builder do
     thread.save!
   end
 
-  def run_turn(fala = nil)
+  def run_turn(fala = nil, conversa: thread)
     if fala
-      thread.append_message!('user', fala)
-      thread.save!
+      conversa.append_message!('user', fala)
+      conversa.save!
     end
     # Um Construtor por turno, como o job faz.
-    builder = described_class.new(account: account, build_thread: thread)
+    builder = described_class.new(account: account, build_thread: conversa)
     allow(builder).to receive(:credential).and_return({ api_key: 'chave-de-teste' })
-    with_modified_env(AI_WEB_SEARCH_ENABLED: 'false') { builder.run!(thread.begin_build!) }
-    thread.reload
+    with_modified_env(AI_WEB_SEARCH_ENABLED: 'false') { builder.run!(conversa.begin_build!) }
+    conversa.reload
   end
 
   it 'saves the name on the draft as soon as the owner says it' do
@@ -67,6 +67,39 @@ RSpec.describe Autonomia::Agents::Builder do
     run_turn
     respostas.merge!(nome_enxuta: '', nome_completa: '', fechar: true)
     expect(run_turn('Pode fechar.').agent.name).to eq('Clara')
+  end
+
+  # Gravar o nome não passa pelas validações do agente: outra que reprove não faz o nome se perder em silêncio.
+  it 'saves the name even when another field of the draft would fail validation' do
+    run_turn
+    thread.agent.update_columns(tone: 'x' * (Autonomia::Agents::Agent::MAX_TONE_LENGTH + 1))
+    respostas[:nome_enxuta] = 'Duda'
+    expect(run_turn('Na verdade, chama de Duda.').agent.reload.name).to eq('Duda')
+  end
+
+  # Duas abas no mesmo rascunho: o turno da conversa antiga que termina por último não desfaz o nome da nova.
+  context 'when two conversations of the same draft run at the same time' do
+    let(:rascunho) do
+      Autonomia::Agents::Agent.create!(account: account, name: described_class::NOME_PROVISORIO, agent_type: 'support',
+                                       mode: :guided, status: :draft, enabled: false)
+    end
+    let(:nova) { Autonomia::Agents::BuildThread.create!(account: account, agent: rascunho) }
+
+    before do
+      thread.update!(agent: rascunho)
+      nova.persist_start_options!(**opcoes_de_inicio)
+      nova.append_message!('user', 'Pode chamar de Duda.')
+      nova.save!
+    end
+
+    it 'keeps the name of the newer conversation when the older one finishes last' do
+      expect(nova.id).to be > thread.id
+      respostas[:nome_enxuta] = 'Duda'
+      run_turn(conversa: nova)
+      respostas[:nome_enxuta] = 'Clara'
+      run_turn
+      expect(rascunho.reload.name).to eq('Duda')
+    end
   end
 
   it 'leaves the draft with the temporary name while no name was given' do
