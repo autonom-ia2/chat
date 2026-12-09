@@ -203,7 +203,7 @@ class Waha::Ligacoes::Resumo
   end
 
   def separar(original, canal, destino)
-    audio = Waha::Ligacoes::SemSilencio.new(original, canal)
+    audio = Waha::Ligacoes::SemSilencio.new(original, canal, @call.id)
     return [nil, audio] if audio.mudo?
 
     audio.gravar(destino)

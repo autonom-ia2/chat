@@ -51,6 +51,13 @@ describe Waha::Ligacoes::SemSilencio do
     expect(described_class.new(original, 'c1')).to be_mudo
   end
 
+  it 'o lado que só diz um "sim" curto não é mudo' do
+    sim = File.join(pasta, 'sim.mp3')
+    ffmpeg('-f', 'lavfi', '-i', 'sine=f=300:d=30', '-af', "volume='between(t,10,10.3)':eval=frame", '-ac', '2', sim)
+
+    expect(described_class.new(sim, 'c0')).not_to be_mudo
+  end
+
   it 'sem silêncio longo, o lado vai inteiro' do
     falando = File.join(pasta, 'falando.mp3')
     ffmpeg('-f', 'lavfi', '-i', 'sine=f=300:d=10', '-ac', '2', falando)

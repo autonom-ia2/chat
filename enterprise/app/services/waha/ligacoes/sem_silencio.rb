@@ -13,17 +13,20 @@ class Waha::Ligacoes::SemSilencio
   LIMIAR = '-45dB'.freeze
   MINIMO = 2
   FOLGA = 0.5
+  # Menos som que isso no lado inteiro é estalo, não palavra (um "sim" curto tem uns 0,3 s).
+  SOM = 0.1
   OPUS = ['-c:a', 'libopus', '-b:a', '24k'].freeze
 
-  def initialize(original, canal)
+  def initialize(original, canal, call_id = nil)
     @original = original
     @canal = canal
+    @call_id = call_id
     @duracao, @silencios = detectar
   end
 
-  # Menos de FOLGA segundo com som no lado inteiro: não tem fala.
+  # Sem som no lado inteiro (o atendente na espera): não tem fala.
   def mudo?
-    @duracao.present? && @duracao - @silencios.sum { |inicio, fim| fim - inicio } < FOLGA
+    @duracao.present? && @duracao - @silencios.sum { |inicio, fim| fim - inicio } < SOM
   end
 
   # Grava em `destino` este canal, mono e sem os silêncios longos.
@@ -96,7 +99,7 @@ class Waha::Ligacoes::SemSilencio
     _saida, erro, status = Open3.capture3('ffmpeg', '-nostdin', '-y', *argumentos)
     return erro if status.success?
 
-    Rails.logger.warn("[waha][resumo] ffmpeg #{@canal}: #{erro.to_s.lines.last}")
+    Rails.logger.warn("[waha][resumo] ffmpeg call=#{@call_id} canal=#{@canal}: #{erro.to_s.lines.last}")
     raise Waha::Ligacoes::Resumo::Parou, 'nao_deu'
   end
 end
