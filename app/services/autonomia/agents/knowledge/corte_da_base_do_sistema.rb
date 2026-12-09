@@ -20,6 +20,7 @@ class Autonomia::Agents::Knowledge::CorteDaBaseDoSistema
   TETO = Autonomia::Agents::PromptBuilder::SNIPPET_MAX_CHARS
   INICIO_DO_BLOCO = '### '.freeze
   ITEM_DE_LISTA = '- '.freeze
+  LINHA_DE_TABELA = '|'.freeze
   # Entre o cabeçalho e o corpo do pedaço (`CortePorSecao#trecho`).
   SEPARADOR = "\n\n".freeze
   # Com menos corpo que isto por pedaço, as linhas fixas descem para o corpo: melhor o pedaço sem elas que dezenas de
@@ -74,8 +75,8 @@ class Autonomia::Agents::Knowledge::CorteDaBaseDoSistema
                                                             itens: false).trechos.pluck(:text)
   end
 
-  # Os parágrafos do corpo (separados por linha em branco). A lista em que toda linha é item vira um parágrafo por item:
-  # o corte cai entre dois itens, não no meio de um.
+  # Os parágrafos do corpo (separados por linha em branco). A lista em que toda linha é item, e a tabela em que toda
+  # linha é fileira, viram um parágrafo por item ou fileira: o corte cai entre dois, não no meio de um.
   def paragrafos(linhas)
     grupos = linhas.slice_when { |anterior, linha| em_branco?(anterior) || em_branco?(linha) }
                    .reject { |grupo| grupo.all? { |linha| em_branco?(linha) } }
@@ -87,7 +88,7 @@ class Autonomia::Agents::Knowledge::CorteDaBaseDoSistema
   end
 
   def lista?(grupo)
-    grupo.all? { |linha| linha.start_with?(ITEM_DE_LISTA) }
+    grupo.all? { |linha| linha.start_with?(ITEM_DE_LISTA) } || grupo.all? { |linha| linha.start_with?(LINHA_DE_TABELA) }
   end
 
   # O toco entra no começo do bloco seguinte, depois do título dele (o pedaço começa sempre pelo título do bloco). Uma

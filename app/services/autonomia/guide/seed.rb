@@ -112,7 +112,7 @@ module Autonomia
       # Versão de freshness = hash do KB + da INSTRUÇÃO + da versão do corte (#3570). Assim, editar a instrução (não só o KB) muda a
       # versão → fresh? falha → canonicalize! relê a instrução → a mudança chega em prod sem deploy.
       # Com a conta, o KB é o do pacote dela (kb_path_for); conta geral, ou interruptor desligado, tem o mesmo
-      # arquivo e o mesmo hash de antes, e o Guia dela não é re-semeado.
+      # arquivo e o mesmo hash da geral. Mudar a versão do corte re-semeia uma vez o Guia de todas as contas.
       def self.kb_version(account = nil)
         caminho = account ? kb_path_for(account) : KB_PATH
         Digest::SHA256.hexdigest(File.read(caminho) + instrucao_para(account) + ::Autonomia::Agents::Knowledge::CorteDaBaseDoSistema::VERSAO)[0, 16]
