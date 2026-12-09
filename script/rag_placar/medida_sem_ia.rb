@@ -3,7 +3,7 @@
 #
 #   bundle exec ruby script/rag_placar/medida_sem_ia.rb "$PWD" docx:docx.docx md:md.md json:json.json
 #
-# Cada par é tipo:arquivo dentro de script/rag_placar/bases. Imprime, para cada lado, os trechos de seção e os de item,
+# Cada par é tipo:arquivo dentro de script/rag_placar/bases, ou tipo:/caminho/absoluto. Imprime, para cada lado, os trechos de seção e os de item,
 # o tamanho médio, mínimo e máximo e quantos trechos se repetem. Não imprime o texto da base.
 require 'bundler/setup'
 require 'active_support'
@@ -50,7 +50,7 @@ end
 
 ARGV.each do |par|
   tipo, nome = par.split(':')
-  caminho = File.join(RAIZ, 'script/rag_placar/bases', nome)
+  caminho = nome.start_with?('/') ? nome : File.join(RAIZ, 'script/rag_placar/bases', nome)
   texto, = ler(caminho, tipo, false)
   antes = Autonomia::Agents::Knowledge::Chunker.new(texto, source_type: tipo).chunks_with_metadata
   _, blocos = ler(caminho, tipo, true)
@@ -58,4 +58,6 @@ ARGV.each do |par|
   puts "== #{tipo} (#{texto.size} caracteres)"
   puts "antes:  #{resumo(antes)}"
   puts "depois: #{resumo(depois)}"
+  puts "  títulos antes: #{antes.filter_map { |trecho| trecho.dig(:metadata, :section_heading) }.uniq.size}, " \
+       "caminhos depois: #{depois.map { |trecho| trecho.dig(:metadata, :caminho) }.uniq.size}"
 end
