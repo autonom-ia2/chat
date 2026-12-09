@@ -30,15 +30,15 @@ TETO_USD=0.30 RESPOSTA=1 SAIDA=$TMPDIR/rag_placar/saida script/rag_placar/rodar.
 
 - **Flags de produção.** A conta da rodada nasce com as flags de RAG e da resposta que valem nas contas ativas
   (`FLAGS_DE_PRODUCAO` em `ingerir.rb`, hoje `rag_busca_hibrida`, `rag_corte_por_estrutura`,
-  `agente_material_primeiro` e `agente_usa_o_trecho`; as duas últimas ligadas em todas as contas ativas pela regra de
-  07/11, depois do deploy). Para medir o "antes" de uma delas, rode num commit anterior. Sem a busca híbrida, a busca
+  `agente_material_primeiro`, `agente_usa_o_trecho` e `rag_corte_formatos`; as duas do meio ligadas em todas as contas
+  ativas pela regra de 07/11, depois do deploy, e a última em todas as contas desde 09/12/2026). Para medir o "antes" de uma delas, rode num commit anterior. Sem a busca híbrida, a busca
   ordena pelo bônus por metadado, um caminho que a produção não usa. Até 10/11/2026 a régua rodou assim, e os números
   medidos antes disso não valem para comparar com a produção. Ao ligar ou desligar uma dessas flags em produção,
   atualize a lista.
 - **Com e sem a mudança.** `RAG_FLAGS=<flag_em_teste>` liga flags a mais na conta da rodada; sem ela, a rodada
   mede o caminho de hoje. As duas rodadas no mesmo código comparam a mudança contra a main.
-  Os formatos além do PDF (#3536) leem pela estrutura só com `RAG_FLAGS=rag_corte_formatos`, que nasce desligada e
-  ainda não está na lista de produção.
+  Os formatos além do PDF (#3536) leem pela estrutura com `rag_corte_formatos`, que está na lista de produção desde
+  09/12/2026: para medir o caminho antigo, rode num commit anterior a ela.
 - **Segmento.** `RAG_SEGMENTO=seguros/corretora` faz o agente nascer com a marca de base desse segmento, como numa
   conta de seguros em produção, e a resposta recebe o bloco do segmento. Sem ela, o agente fica sem base. O segmento
   depende da base, não é flag: nas condições gerais de seguro baixadas por `baixar_reais.sh` (`pdf.pdf`, auto,
@@ -56,3 +56,13 @@ TETO_USD=0.30 RESPOSTA=1 SAIDA=$TMPDIR/rag_placar/saida script/rag_placar/rodar.
   há specs que contam anexos.
 - **Foto.** As fotos vão separadas por vírgula (`foto:bases/foto-1.jpg,bases/foto-2.jpg:...`) e viram materiais do
   mesmo agente.
+- **Medida por formato (09/12/2026).** `script/rag_placar/formatos/gerar.rb <pasta>` grava o mesmo material de seguro
+  fictício (`formatos/conteudo.yml`) em TXT, PDF, DOCX, MD, JSON, PPTX e XLSX; o gabarito é
+  `docs/audit/2026-12-09-base-conhecimento/gabaritos/formatos.yml`. `MEDIR_COMO_SISTEMA=1` mede cada base pelo
+  `medir_base_do_sistema.rb` (continuação com `antes:`, reescrita da busca e corte do prompt, só com a busca híbrida), e
+  `RODADAS=2` repete a medida e a resposta (o juiz oscila, #3583). `tipo+rotulo:` dá nome à base quando o mesmo tipo
+  entra mais de uma vez (`link+pdf-certo:...`).
+- **Link para arquivo.** `link:http://127.0.0.1:<porta>/<arquivo>:<perguntas>` baixa de verdade de um servidor de teste
+  local (SafeFetch e ArquivoDoLink); só a trava de endereço local sai, e só no processo da régua.
+- **PPTX.** A leitura existe, mas o envio pela tela ainda recusa o tipo (2b): a régua grava a fonte sem a validação do
+  tipo e marca o resultado com `pptx_fora_da_tela`.

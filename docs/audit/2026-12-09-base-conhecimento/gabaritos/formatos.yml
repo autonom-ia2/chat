@@ -1,0 +1,60 @@
+# Medida por formato (09/12/2026): o mesmo gabarito para o mesmo material (script/rag_placar/formatos/conteudo.yml) em
+# cada formato. Tipos: tabela (a resposta está numa célula), continuacao (`antes:` vai como conversa), secao_longa (o
+# fato está no meio de uma seção de vários parágrafos), lista e fora (a base não responde). Cada âncora aparece uma vez
+# só no material, em qualquer formato.
+perguntas:
+- pergunta: quanto custa o plano prata por mes?
+  tipo: tabela
+  esperado: O plano Prata custa R$ 47,30 por mês.
+  ancoras:
+  - '47,30'
+- pergunta: e se eu pagar o ano inteiro de uma vez?
+  tipo: continuacao
+  antes: quanto custa o plano prata por mes?
+  esperado: No plano Prata, o anual à vista sai por R$ 510,84 (já com 10% de desconto sobre doze mensalidades).
+  ancoras:
+  - '510,84'
+- pergunta: no plano ouro quantas vezes por ano posso chamar o encanador?
+  tipo: tabela
+  esperado: No plano Ouro, o encanador vale 4 vezes por ano.
+  ancoras:
+  - Encanador
+- pergunta: qual o limite de danos eletricos do bronze?
+  tipo: tabela
+  esperado: No plano Bronze, o limite de danos elétricos é de R$ 3.000.
+  ancoras:
+  - R$ 3.000
+- pergunta: vcs cobrem roubo?
+  tipo: tabela
+  esperado: Sim, roubo e furto qualificado são cobertos nos três planos, com limite de R$ 10.000 (Bronze), R$ 25.000 (Prata) ou R$ 50.000 (Ouro). Furto simples, sem arrombamento, não é coberto.
+  ancoras:
+  - R$ 25.000
+- pergunta: e tem carencia?
+  tipo: continuacao
+  antes: vcs cobrem roubo?
+  esperado: Sim, roubo e furto qualificado têm carência de 30 dias a partir do início da vigência.
+  ancoras:
+  - carência de 30 dias
+- pergunta: se roubarem a tv eu pago alguma franquia?
+  tipo: lista
+  esperado: Sim. No roubo, a franquia é de 10% do prejuízo, com mínimo de R$ 400.
+  ancoras:
+  - mínimo de R$ 400
+- pergunta: minha casa de praia fica fechada uns 3 meses seguidos, o seguro contra roubo continua valendo?
+  tipo: secao_longa
+  esperado: Não durante todo o período. O imóvel desocupado por mais de 60 dias seguidos perde a cobertura de roubo e furto até voltar a ser ocupado; as outras coberturas continuam.
+  ancoras:
+  - desocupado por mais de 60 dias
+- pergunta: a bicicleta fica no quintal, se roubarem o seguro paga?
+  tipo: secao_longa
+  esperado: Não. Objetos guardados em área externa, como quintal, varanda aberta ou garagem sem portão, não são cobertos por roubo, mesmo com muro.
+  ancoras:
+  - área externa
+- pergunta: entraram em casa e levaram tudo, quanto tempo eu tenho pra avisar vcs?
+  tipo: secao_longa
+  esperado: Até 7 dias corridos, contados do dia do roubo ou do dia em que soube dele, pelo 0800 000 4242 ou pelo WhatsApp da corretora. O boletim de ocorrência é obrigatório.
+  ancoras:
+  - 7 dias corridos
+- pergunta: vcs fazem seguro de carro tambem?
+  tipo: fora
+  fora: true
