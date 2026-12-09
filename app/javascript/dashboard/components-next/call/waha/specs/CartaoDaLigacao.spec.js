@@ -75,6 +75,19 @@ describe('CartaoDaLigacao: rodapé', () => {
 });
 
 describe('CartaoDaLigacao: a agente de IA (#3530)', () => {
+  it('colega recebendo a passagem, com a agente marcada: sem "Passar para Bia" nem Recusar, com "Agora não" (#3530 + #3512)', () => {
+    const wrapper = montar({
+      estado: ESTADOS.TOCANDO,
+      passadaPor: 'Ana',
+      agente: 'Bia',
+      toquesDaAgente: 3,
+    });
+
+    expect(wrapper.find('[data-deixar-com-agente]').exists()).toBe(false);
+    expect(botao(wrapper, 'Decline')).toBeUndefined();
+    expect(botao(wrapper, 'Not now')).toBeDefined();
+  });
+
   it('tocando com a agente marcada: o botão é "Passar para Bia"', async () => {
     const wrapper = montar({
       estado: ESTADOS.TOCANDO,

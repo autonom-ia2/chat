@@ -19,6 +19,11 @@ module Autonomia::Agents::Voz::AvisoAEquipe
     avisou
   end
 
+  # A nota do pedido desta ligação entrou na conversa (o aviso que falhou ainda pode dizer "ficou registrado").
+  def anotado?(conversation)
+    conversation.messages.where(private: true, created_at: 2.minutes.ago..).any? { |nota| nota.content_attributes.to_h[MARCA_DA_NOTA] }
+  end
+
   def avisar_quem_cuida(agent, conversation, reason)
     if Autonomia::Agents::AgenteSoInforma.ligada?(conversation.account)
       Autonomia::Agents::AgenteSoInforma.fala_comecou!(agent: agent, conversation: conversation, reason: reason, message: nil)

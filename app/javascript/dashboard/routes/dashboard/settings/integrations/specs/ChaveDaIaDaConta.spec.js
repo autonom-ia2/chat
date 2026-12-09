@@ -141,6 +141,7 @@ describe('ChaveDaIaDaConta', () => {
   it('com chave já salva, a faixa ainda tem saída: "Voltar sem trocar a chave" (#3530)', async () => {
     const { wrapper, dispatch } = montar({
       hooks: [{ id: 5, status: true, settings: { api_key: 'sk-velha' } }],
+      enabled: true,
       query: { voltar: '/app/accounts/1/agents/7' },
     });
 
@@ -150,6 +151,18 @@ describe('ChaveDaIaDaConta', () => {
 
     expect(push).toHaveBeenCalledWith('/app/accounts/1/agents/7');
     expect(dispatch['integrations/updateHook']).not.toHaveBeenCalled();
+  });
+
+  it('chave recusada (o registro fica, a IA desligada): a saída continua "Voltar sem ativar"', () => {
+    const { wrapper } = montar({
+      hooks: [{ id: 5, status: true, settings: { api_key: 'sk-velha' } }],
+      enabled: false,
+      query: { voltar: '/app/accounts/1/agents/7', motivo: 'chave_invalida' },
+    });
+
+    expect(wrapper.get('[data-voltar-sem-ativar]').text()).toBe(
+      TEXTO.VOLTAR_SEM_ATIVAR
+    );
   });
 
   it('trocar a chave mantém o endereço já salvo e religa a IA', async () => {

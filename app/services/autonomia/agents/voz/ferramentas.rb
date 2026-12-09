@@ -66,18 +66,24 @@ class Autonomia::Agents::Voz::Ferramentas
     Autonomia::Agents::AgentInbox.kept.find_by(agent: @agent, inbox_id: @conversation.inbox_id)
   end
 
+  VAI_FALAR_NO_WHATSAPP = 'A equipe foi avisada. Diga que alguém da equipe vai falar com o cliente aqui no WhatsApp, sem ' \
+                          'prometer quem nem quando, e sem prometer ligação.'.freeze
+  SEM_REGISTRO = 'Diga com calma que não conseguiu chamar alguém agora'.freeze
+
   # Como no texto: com `agente_so_informa`, quem decide quem recebe é a IA de Atribuição (#2154); sem ela, a conversa
   # passa para a equipe (Voz::AvisoAEquipe). A passagem ao vivo para um colega (com a ligação em espera) vem com a
   # etapa 6 (#3512).
   def chamar_alguem(argumentos)
     motivo = ler(argumentos)['motivo'].to_s.squish.truncate(200)
-    avisou = Autonomia::Agents::Voz::AvisoAEquipe.avisar!(agent: @agent, conversation: @conversation, reason: 'human_requested',
-                                                          motivo: motivo)
+    aviso = Autonomia::Agents::Voz::AvisoAEquipe
+    avisou = aviso.avisar!(agent: @agent, conversation: @conversation, reason: 'human_requested', motivo: motivo)
     Rails.logger.info("[voz] chamou a equipe conv=#{@conversation.id} avisou=#{avisou} motivo_chars=#{motivo.length}")
-    return { ok: true, aviso: 'A equipe foi avisada. Diga que alguém vai retornar, sem prometer quem nem quando.' }.to_json if avisou
+    # "Vai retornar", ao telefone, soa como "vão te ligar": a equipe responde pela conversa, então a fala diz isso (#3530).
+    return { ok: true, aviso: VAI_FALAR_NO_WHATSAPP }.to_json if avisou
 
-    { ok: false, aviso: 'Não deu para avisar a equipe agora. Diga que o pedido ficou registrado na conversa e ofereça ' \
-                        'seguir ajudando; não prometa retorno.' }.to_json
+    # Sem aviso, "ficou registrado" só é verdade se a nota com o pedido entrou na conversa.
+    registro = aviso.anotado?(@conversation) ? 'Diga que o pedido ficou registrado na conversa' : SEM_REGISTRO
+    { ok: false, aviso: "Não deu para avisar a equipe agora. #{registro} e ofereça seguir ajudando; não prometa retorno." }.to_json
   end
 
   def consultar_base(argumentos)
