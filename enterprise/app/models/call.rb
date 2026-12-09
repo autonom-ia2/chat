@@ -230,12 +230,14 @@ class Call < ApplicationRecord
     Crm::Access::CallStreams.for(conversation).each { |stream| ActionCable.server.broadcast(stream, payload) }
   end
 
+  # O canal da caixa WAHA é um canal API, sem número: `try` em vez de chamar direto. A linha da ligação na conversa passou
+  # a levar a ligação (#3508), e o erro aqui derrubava a conversa inteira.
   def from_number
-    incoming? ? contact&.phone_number : inbox.channel&.phone_number
+    incoming? ? contact&.phone_number : inbox.channel.try(:phone_number)
   end
 
   def to_number
-    incoming? ? inbox.channel&.phone_number : contact&.phone_number
+    incoming? ? inbox.channel.try(:phone_number) : contact&.phone_number
   end
 
   def push_event_data
