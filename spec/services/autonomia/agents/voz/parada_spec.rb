@@ -25,6 +25,7 @@ describe Autonomia::Agents::Voz::Parada do
 
   it 'a chave salva depois da marca apaga a parada' do
     account = create(:account)
+    stub_request(:get, 'https://api.openai.com/v1/models').to_return(status: 200, body: '{}')
     described_class.marcar(account.id, 'sem_credito')
     travel(1.minute) do
       create(:integrations_hook, account: account, app_id: 'crm_kanban_ai', hook_type: :account, settings: { 'api_key' => 'chave-de-teste' })
