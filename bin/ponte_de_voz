@@ -5,4 +5,7 @@
 require_relative '../config/environment'
 
 abort('[voz] a ponte de voz precisa do Enterprise') unless ChatwootApp.enterprise?
+# A ponte e a conexão ficam fora do eager_load do web e do worker (config/initializers/ponte_de_voz.rb): aqui carregam
+# agora, antes do laço de eventos, e não na primeira ligação.
+Waha::Ligacoes::Ia::Ponte.const_get(:Conexao)
 Waha::Ligacoes::Ia::Servidor.new.rodar

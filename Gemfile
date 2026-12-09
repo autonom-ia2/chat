@@ -254,7 +254,8 @@ gem 'css_parser', '~> 3.2'
 # A ponte de voz (bin/ponte_de_voz) segura dois WebSockets por ligação (o áudio do motor WAHA e a OpenAI Realtime), com
 # quadros de 60 ms, durante minutos, e dezenas de ligações num processo só: pede um laço de eventos com fibras. O
 # websocket-driver do ActionCable só traduz o protocolo; o socket, o TLS, o aperto de mão e o laço de leitura ficariam
-# por nossa conta. Quem carrega é a conexão da ponte (Waha::Ligacoes::Ia::Conexao). MIT.
+# por nossa conta. Quem carrega são a conexão e o servidor da ponte (Waha::Ligacoes::Ia::Conexao e ::Servidor), que
+# ficam fora do eager_load (config/initializers/ponte_de_voz.rb): o web e o worker não carregam a async. MIT.
 gem 'async-websocket', '~> 0.30', require: false
 
 ### Gems required only in specific deployment environments ###
