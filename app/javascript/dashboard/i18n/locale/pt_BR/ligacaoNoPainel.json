@@ -168,6 +168,8 @@
     "CHAVE_DA_IA": {
       "VEIO_DA_LIGACAO": "Você veio da ligação com {nome}. Depois de salvar a chave, você volta para ela e o resumo começa sozinho.",
       "VEIO_DE_UMA_LIGACAO": "Você veio de uma ligação. Depois de salvar a chave, você volta para ela e o resumo começa sozinho.",
+      "VEIO_DE_OUTRA_TELA": "Depois de salvar a chave, você volta para a tela de onde veio.",
+      "SALVAR_E_VOLTAR_DE_ONDE_VEIO": "Salvar e voltar",
       "VOLTAR_SEM_ATIVAR": "Voltar sem ativar",
       "COLE_AQUI": "Cole a chave aqui",
       "PASSO": "É o passo 6. A chave começa com sk-.",

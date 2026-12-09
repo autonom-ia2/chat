@@ -168,6 +168,8 @@
     "CHAVE_DA_IA": {
       "VEIO_DA_LIGACAO": "You came from the call with {nome}. After saving the key, you go back to it and the summary starts on its own.",
       "VEIO_DE_UMA_LIGACAO": "You came from a call. After saving the key, you go back to it and the summary starts on its own.",
+      "VEIO_DE_OUTRA_TELA": "After saving the key, you go back to the screen you came from.",
+      "SALVAR_E_VOLTAR_DE_ONDE_VEIO": "Save and go back",
       "VOLTAR_SEM_ATIVAR": "Go back without turning on",
       "COLE_AQUI": "Paste the key here",
       "PASSO": "It is step 6. The key starts with sk-.",

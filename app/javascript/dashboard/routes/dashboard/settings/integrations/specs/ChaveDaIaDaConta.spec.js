@@ -104,6 +104,27 @@ describe('ChaveDaIaDaConta', () => {
     });
   });
 
+  it('veio de outra tela do painel (#3530): passo a passo à vista, troca a chave e volta para lá', async () => {
+    const { wrapper, dispatch } = montar({
+      hooks: [{ id: 5, status: true, settings: { api_key: 'sk-velha' } }],
+      enabled: true,
+      query: { voltar: '/app/accounts/1/agents/7' },
+    });
+
+    expect(wrapper.find('[data-passos]').exists()).toBe(true);
+    expect(wrapper.get('[data-veio-da-ligacao]').text()).toContain(
+      TEXTO.VEIO_DE_OUTRA_TELA
+    );
+    expect(wrapper.get('[data-salvar-chave]').text()).toContain(
+      TEXTO.SALVAR_E_VOLTAR_DE_ONDE_VEIO
+    );
+
+    await colar(wrapper, 'sk-nova');
+
+    expect(dispatch['integrations/updateHook']).toHaveBeenCalled();
+    expect(push).toHaveBeenCalledWith('/app/accounts/1/agents/7');
+  });
+
   it('"Voltar sem ativar" volta para a página Ligações sem salvar nada', async () => {
     const { wrapper, dispatch } = montar({ query: { voltar: 'ligacoes' } });
 
