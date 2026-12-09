@@ -567,7 +567,7 @@ module Autonomia
             agent: @agent,
             query: question,
             history: turns,
-            retrieval_query: ::Autonomia::Agents::RetrievalQuery.new(query: question, history: historico_da_busca(turns)).call,
+            retrieval_query: ::Autonomia::Agents::RetrievalQuery.new(agent: @agent, query: question, history: historico_da_busca(turns)).call,
             images: media.images,
             documents: media.documents,
             trust_instruction: true,

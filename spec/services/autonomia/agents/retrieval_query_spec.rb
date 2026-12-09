@@ -1,202 +1,111 @@
 require 'rails_helper'
 
 RSpec.describe Autonomia::Agents::RetrievalQuery do
-  let(:subject_question) { 'Qual o valor da analise codigo 2468 para 125 amostras?' }
+  let(:account) { create(:account) }
+  let(:agent) do
+    Autonomia::Agents::Agent.create!(account: account, name: 'Bia', agent_type: 'custom', status: :active, enabled: true,
+                                     instruction: 'Atenda o cliente.', config: {})
+  end
   let(:history) do
-    [{ role: 'user', content: subject_question }, { role: 'assistant', content: 'O valor e R$ 42 por amostra.' }]
+    [{ role: 'user', content: 'trincou meu para-brisa, vcs trocam?' },
+     { role: 'assistant', content: 'Troco sim, com a assistência de vidros.' }]
   end
 
-  it 'preserves the service when the customer changes the quantity in a sentence' do
-    query = 'Vou fazer só de 10.'
+  describe '#call' do
+    it 'searches with the rewritten question when there is a conversation before' do
+      allow(described_class).to receive(:reescrever).and_return('a assistência de vidros cobre o retrovisor?')
 
-    expect(described_class.new(query: query, history: history).call).to eq("#{query}\n#{subject_question}")
-  end
+      expect(described_class.new(agent: agent, query: 'e o retrovisor?', history: history).call)
+        .to eq('a assistência de vidros cobre o retrovisor?')
+      expect(described_class).to have_received(:reescrever)
+        .with(agent: agent, conversa: history, mensagem: 'e o retrovisor?')
+    end
 
-  it 'works for another segment without importing the previous assistant price' do
-    turns = [{ role: 'user', content: 'Qual o valor do plano Equipe para 15 usuarios?' },
-             { role: 'assistant', content: 'Custa R$ 80 por usuario.' }]
+    it 'keeps the message and makes no call on the first turn' do
+      expect(described_class.new(agent: agent, query: 'quanto custa?').call).to eq('quanto custa?')
+      expect(described_class).not_to have_received(:reescrever)
+    end
 
-    result = described_class.new(query: 'Na verdade, serão só 2 usuários.', history: turns).call
+    it 'makes no call for an agent without a knowledge base' do
+      agent.update!(config: { 'with_knowledge' => false })
 
-    expect(result).to eq("Na verdade, serão só 2 usuários.\nQual o valor do plano Equipe para 15 usuarios?")
-    expect(result).not_to include('R$ 80')
-  end
+      expect(described_class.new(agent: agent, query: 'e o retrovisor?', history: history).call).to eq('e o retrovisor?')
+      expect(described_class).not_to have_received(:reescrever)
+    end
 
-  it 'supports an English quantity correction' do
-    turns = [{ role: 'user', content: 'How much for 15 licenses of Team?' },
-             { role: 'assistant', content: 'Each license is $80.' }]
+    it 'keeps the message when the rewrite gives nothing' do
+      expect(described_class.new(agent: agent, query: 'e o retrovisor?', history: history).call).to eq('e o retrovisor?')
+    end
 
-    expect(described_class.new(query: 'Actually, make it just 3 licenses.', history: turns).call)
-      .to eq("Actually, make it just 3 licenses.\nHow much for 15 licenses of Team?")
-  end
+    it 'sends only the last messages, each one bounded, and never the system or tool turns' do
+      allow(described_class).to receive(:reescrever).and_return('x')
+      longa = "começo #{'a' * 1_000} fim?"
+      turns = Array.new(described_class::MENSAGENS + 2) { |indice| { role: 'user', content: "pergunta #{indice}" } } +
+              [{ role: 'system', content: 'regra' }, { role: 'assistant', content: longa }]
 
-  it 'keeps the bare-number reply after a quantity question working' do
-    turns = [{ role: 'user', content: 'Quanto custa a assinatura Equipe?' },
-             { role: 'assistant', content: 'Quantos usuarios voce precisa?' }]
+      described_class.new(agent: agent, query: '3', history: turns).call
 
-    expect(described_class.new(query: '2', history: turns).call)
-      .to eq("2\nQuanto custa a assinatura Equipe?\nQuantos usuarios voce precisa?")
-  end
-
-  it 'can use a quantity question as a search hint without a previous user turn' do
-    turns = [{ role: 'assistant', content: 'How many licenses of Team do you need?' }]
-
-    expect(described_class.new(query: '3', history: turns).call).to eq("3\nHow many licenses of Team do you need?")
-  end
-
-  it 'keeps the service and customer details when a number selects a deadline instead of a quantity' do
-    turns = [{ role: 'user', content: 'Quero fazer analise de amostras' },
-             { role: 'assistant', content: 'Qual o material e quantas amostras?' },
-             { role: 'user', content: 'sangue.3' },
-             { role: 'assistant', content: 'Temos prazos de 1, 3 e 7 dias. Qual prazo voce prefere?' }]
-
-    expect(described_class.new(query: '3', history: turns).call)
-      .to eq("3\nsangue.3\nQuero fazer analise de amostras\nQual prazo voce prefere?")
-  end
-
-  it 'uses the latest question for a negative answer about a procedure' do
-    turns = [{ role: 'user', content: 'Quero fazer analise de amostras' },
-             { role: 'assistant', content: 'Voce ja sabe como realizar a coleta?' }]
-
-    expect(described_class.new(query: 'não', history: turns).call)
-      .to eq("não\nQuero fazer analise de amostras\nVoce ja sabe como realizar a coleta?")
-  end
-
-  it 'supports yes and no in another segment without copying the previous quote' do
-    turns = [{ role: 'user', content: 'Como configuro o plano Equipe?' },
-             { role: 'assistant', content: 'O preco anterior era R$ 80. Voce sabe importar seus usuarios?' }]
-
-    %w[sim não yes no].each do |query|
-      expect(described_class.new(query: query, history: turns).call)
-        .to eq("#{query}\nComo configuro o plano Equipe?\nVoce sabe importar seus usuarios?")
+      expect(described_class).to have_received(:reescrever) do |conversa:, **|
+        expect(conversa.size).to eq(described_class::MENSAGENS)
+        expect(conversa.pluck(:role)).not_to include('system')
+        expect(conversa.last[:content]).to start_with('começo').and end_with('fim?')
+        expect(conversa.last[:content].length).to be < described_class::CARACTERES + 10
+      end
     end
   end
 
-  it 'ignores previous short replies when finding the customer subject' do
-    turns = [{ role: 'user', content: 'Como configuro o plano Equipe?' },
-             { role: 'assistant', content: 'Ja criou o cadastro?' },
-             { role: 'user', content: 'sim' },
-             { role: 'assistant', content: 'Voce sabe importar seus usuarios?' }]
+  describe '.reescrever', :reescrita_da_busca do
+    let(:client) { instance_double(Crm::Ai::ResponsesClient) }
 
-    expect(described_class.new(query: 'não.', history: turns).call)
-      .to eq("não.\nComo configuro o plano Equipe?\nVoce sabe importar seus usuarios?")
-  end
-
-  it 'does not carry a yes or no into a conversation without a question' do
-    %w[sim não yes no].each do |query|
-      expect(described_class.new(query: query, history: history).call).to eq(query)
-    end
-  end
-
-  it 'bounds each customer detail as well as the last question' do
-    question = "Qual #{'x' * 600}?"
-    turns = [{ role: 'user', content: subject_question }, { role: 'assistant', content: question }]
-
-    expect(described_class.new(query: '3', history: turns).call)
-      .to eq("3\n#{subject_question}\n#{question[0, described_class::HISTORY_ITEM_CHARS]}")
-  end
-
-  it 'retains the original subject through repeated corrections and split assistant replies' do
-    turns = history + [{ role: 'assistant', content: 'O prazo e 4 dias.' },
-                       { role: 'user', content: 'Vou fazer só de 10.' },
-                       { role: 'assistant', content: 'O total anterior era R$ 420.' }]
-
-    expect(described_class.new(query: 'Na verdade, serão só 2 amostras.', history: turns).call)
-      .to eq("Na verdade, serão só 2 amostras.\n#{subject_question}")
-  end
-
-  it 'uses the latest customer subject rather than an older topic' do
-    turns = history + [{ role: 'user', content: 'Quanto custa o plano Empresa para 20 usuarios?' },
-                       { role: 'assistant', content: 'Vou consultar.' }]
-
-    expect(described_class.new(query: 'Serão apenas 5 usuários.', history: turns).call)
-      .to eq("Serão apenas 5 usuários.\nQuanto custa o plano Empresa para 20 usuarios?")
-  end
-
-  it 'does not change a standalone question, an unrelated number or a new topic' do
-    ['Oi', '2', 'Qual o prazo de entrega?', 'Quero 2 pastilhas para outra moto.',
-     'Meu telefone é 5511999999999', 'Na verdade, meu CEP é 12345678', 'Na verdade, quero 2,5 litros.'].each do |query|
-      expect(described_class.new(query: query, history: history).call).to eq(query)
-    end
-  end
-
-  it 'does not construct context without a subject or quantity question' do
-    expect(described_class.new(query: 'Vou fazer só de 10.').call).to eq('Vou fazer só de 10.')
-    expect(described_class.new(query: '2').call).to eq('2')
-    expect(described_class.new(query: 'Serão apenas 5.', history: [{ role: 'assistant', content: 'Custa R$ 42.' }]).call)
-      .to eq('Serão apenas 5.')
-  end
-
-  it 'keeps the service and detail through 3 to 10 to 2 with split replies' do
-    turns = [{ role: 'user', content: 'Quero fazer analise de amostras' },
-             { role: 'assistant', content: 'Qual o material e quantas amostras?' },
-             { role: 'user', content: 'sangue.3' },
-             { role: 'assistant', content: 'Temos diferentes prazos.' },
-             { role: 'assistant', content: 'Qual prazo voce prefere?' },
-             { role: 'user', content: '3' },
-             { role: 'assistant', content: 'O valor anterior era R$ 42 por amostra.' },
-             { role: 'assistant', content: 'Voce ja sabe como realizar a coleta?' },
-             { role: 'user', content: 'Na verdade, serão só 10 amostras.' },
-             { role: 'assistant', content: 'O total anterior era R$ 420.' },
-             { role: 'assistant', content: 'Voce ja sabe como realizar a coleta?' }]
-
-    expect(described_class.new(query: 'Serão apenas 2 amostras.', history: turns).call)
-      .to eq("Serão apenas 2 amostras.\nsangue.3\nQuero fazer analise de amostras")
-  end
-
-  it 'does not append an unrelated assistant question to a quantity correction' do
-    turns = history + [{ role: 'assistant', content: 'Voce sabe realizar a coleta?' }]
-
-    expect(described_class.new(query: 'Serão apenas 2 amostras.', history: turns).call)
-      .to eq("Serão apenas 2 amostras.\n#{subject_question}")
-  end
-
-  it 'counts customer interactions rather than assistant bubbles at the interaction boundary' do
-    corrections = Array.new(Autonomia::Agents::Config::HISTORY_MAX_INTERACOES - 1) do
-      [{ role: 'user', content: 'Vou fazer só de 10.' }, { role: 'assistant', content: 'Certo.' }]
-    end.flatten
-
-    expect(described_class.new(query: 'Serão apenas 2.', history: history + corrections).call)
-      .to eq("Serão apenas 2.\n#{subject_question}")
-  end
-
-  it 'does not look beyond the customer interaction window' do
-    corrections = Array.new(Autonomia::Agents::Config::HISTORY_MAX_INTERACOES) do
-      { role: 'user', content: 'Vou fazer só de 10.' }
+    before do
+      allow(Crm::Ai::CredentialResolver).to receive(:new)
+        .and_return(instance_double(Crm::Ai::CredentialResolver, resolve: { api_key: 'chave-de-teste' }))
+      allow(Crm::Ai::ResponsesClient).to receive(:new).and_return(client)
     end
 
-    expect(described_class.new(query: 'Serão apenas 2.', history: history + corrections).call).to eq('Serão apenas 2.')
-  end
-
-  it 'does not look beyond the raw message safety limit' do
-    turns = [history.first] + Array.new(Autonomia::Agents::Config::HISTORY_MAX_MESSAGES - 1) do
-      { role: 'assistant', content: 'Certo.' }
+    def reescrever
+      described_class.reescrever(agent: agent, conversa: history, mensagem: 'e o retrovisor?')
     end
 
-    expect(described_class.new(query: 'Vou fazer só de 10.', history: turns).call)
-      .to eq("Vou fazer só de 10.\n#{subject_question}")
-    expect(described_class.new(query: 'Vou fazer só de 10.', history: turns + [history.last]).call).to eq('Vou fazer só de 10.')
-  end
+    it 'asks the small model with the conversation as data and a short deadline' do
+      allow(client).to receive(:create).and_return(text: { pergunta: 'a assistência de vidros cobre o retrovisor?' }.to_json)
 
-  it 'uses the latest topic and its detail after many assistant bubbles' do
-    turns = history + [{ role: 'user', content: 'Quero contratar o plano Empresa' },
-                       { role: 'assistant', content: 'Qual modalidade?' },
-                       { role: 'user', content: 'anual' }] +
-            Array.new(10) { { role: 'assistant', content: 'Certo.' } }
+      expect(reescrever).to eq('a assistência de vidros cobre o retrovisor?')
+      expect(Crm::Ai::ResponsesClient).to have_received(:new)
+        .with(hash_including(feature: described_class::FEATURE, account: account, max_retries: 0, log_so_tipo_e_status: true))
+      expect(client).to have_received(:create) do |model:, input:, timeout:, total_timeout:, **|
+        expect(model).to eq(described_class::MODELO)
+        expect([timeout, total_timeout]).to eq([described_class::PRAZO_S, described_class::PRAZO_S])
+        expect(input.to_json).to include('trincou meu para-brisa').and include('e o retrovisor?')
+      end
+    end
 
-    expect(described_class.new(query: 'Serão apenas 2 usuários.', history: turns).call)
-      .to eq("Serão apenas 2 usuários.\nanual\nQuero contratar o plano Empresa")
-  end
+    it 'falls back to the raw message and logs the count without the text when the model fails' do
+      allow(client).to receive(:create).and_raise(Crm::Ai::ResponsesClient::Error.new('network_timeout', rede: true, tempo_esgotado: true))
+      allow(Rails.logger).to receive(:warn)
 
-  it 'bounds the search hint without mutating the original messages' do
-    question = "Qual o valor do plano Equipe? #{'x' * 1000}"
-    turns = [{ role: 'user', content: question }]
-    query = 'Vou fazer só de 10.'
+      expect(reescrever).to be_nil
+      expect(Rails.logger).to have_received(:warn).with(include('[autonomia][pergunta_da_busca] mensagem_crua'))
+      expect(Rails.logger).not_to have_received(:warn).with(include('retrovisor'))
+    end
 
-    result = described_class.new(query: query, history: turns).call
+    it 'falls back when the answer is not the expected shape' do
+      allow(client).to receive(:create).and_return(text: '["solto"]')
 
-    expect(result).to eq("#{query}\n#{question[0, described_class::HISTORY_ITEM_CHARS]}")
-    expect(turns.first[:content]).to eq(question)
-    expect(query).to eq('Vou fazer só de 10.')
+      expect(reescrever).to be_nil
+    end
+
+    it 'falls back when the rewrite is longer than a search question' do
+      allow(client).to receive(:create).and_return(text: { pergunta: 'a' * (described_class::LIMITE_DA_PERGUNTA + 1) }.to_json)
+
+      expect(reescrever).to be_nil
+    end
+
+    it 'makes no call without the account key' do
+      allow(Crm::Ai::CredentialResolver).to receive(:new).and_return(instance_double(Crm::Ai::CredentialResolver, resolve: nil))
+
+      expect(reescrever).to be_nil
+      expect(Crm::Ai::ResponsesClient).not_to have_received(:new)
+    end
   end
 end
