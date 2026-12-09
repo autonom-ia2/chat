@@ -83,10 +83,11 @@ const mostraIrParaConversa = computed(
   () =>
     props.conversaId &&
     !props.naConversa &&
-    (tocando.value ||
-      emLigacao.value ||
-      reconectando.value ||
-      comAgenteIa.value)
+    (tocando.value || emLigacao.value || reconectando.value)
+);
+// Quem atendeu foi a agente de IA: acompanhar na conversa é o passo principal, e Fechar fica ao lado.
+const acompanharNaConversa = computed(
+  () => comAgenteIa.value && Boolean(props.conversaId) && !props.naConversa
 );
 // Recusar derruba a ligação também no celular: fica escondido atrás de uma confirmação.
 const confirmandoRecusa = ref(false);
@@ -153,7 +154,15 @@ const aviso = computed(() => {
     return {
       tom: 'verde',
       icone: 'i-ph-device-mobile-bold',
-      titulo: tx('PEGUE_O_CELULAR'),
+      // Com a agente marcada, a pessoa sabe quanto tempo tem antes de ela atender.
+      titulo:
+        props.agente && props.toquesDaAgente
+          ? t(
+              'LIGACAO_NO_PAINEL.CARTAO.PEGUE_O_CELULAR_COM_AGENTE',
+              { nome: props.agente, n: props.toquesDaAgente },
+              props.toquesDaAgente
+            )
+          : tx('PEGUE_O_CELULAR'),
     };
   if (tocando.value && props.agente && props.toquesDaAgente !== null)
     return {
@@ -618,6 +627,26 @@ const BOTAO = 'flex-1 !h-11';
           lg
           class="!h-11"
           @click="emit('escrever')"
+        />
+        <NextButton
+          :label="tx('FECHAR')"
+          slate
+          faded
+          lg
+          class="!h-11"
+          @click="emit('fechar')"
+        />
+      </template>
+
+      <template v-else-if="acompanharNaConversa">
+        <NextButton
+          :label="tx('ACOMPANHAR_NA_CONVERSA')"
+          icon="i-ph-chat-circle-text-bold"
+          blue
+          lg
+          class="!h-11"
+          data-acompanhar-na-conversa
+          @click="emit('irParaConversa')"
         />
         <NextButton
           :label="tx('FECHAR')"

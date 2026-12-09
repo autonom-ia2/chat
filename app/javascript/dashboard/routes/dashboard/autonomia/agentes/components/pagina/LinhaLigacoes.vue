@@ -54,10 +54,13 @@ const AVISOS = {
 };
 const aviso = computed(() => AVISOS[estado.value] || null);
 // Por que não está atendendo, na própria linha (quem chega rolando não liga à faixa do topo).
+const PARADOS = {
+  agente_desligado: `${NS}.AGENTE_DESLIGADO`,
+  sem_credito: `${NS}.PARADO_SEM_CREDITO`,
+  chave_invalida: `${NS}.PARADO_CHAVE_INVALIDA`,
+};
 const textoParado = computed(() =>
-  estado.value === 'agente_desligado'
-    ? t(`${NS}.AGENTE_DESLIGADO`, { nome: props.nome })
-    : t(`${NS}.PARADO`, { nome: props.nome })
+  t(PARADOS[estado.value] || `${NS}.PARADO`, { nome: props.nome })
 );
 const regra = computed(() => {
   const frase = fraseDaRegra(t, NS, props.ligacoes);

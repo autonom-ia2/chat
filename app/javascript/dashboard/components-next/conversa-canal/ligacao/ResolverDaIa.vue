@@ -20,6 +20,11 @@ const TEXTO = {
   sem_credito: 'LIGACAO_NO_PAINEL.CONVERSA.IA_POR_CREDITO',
   chave_invalida: 'LIGACAO_NO_PAINEL.CONVERSA.IA_TROCAR_CHAVE',
 };
+const ICONE = {
+  sem_chave: 'i-lucide-key-round',
+  sem_credito: 'i-lucide-wallet',
+  chave_invalida: 'i-lucide-key-round',
+};
 const texto = computed(() =>
   TEXTO[props.motivo] && podeColocarChave.value ? t(TEXTO[props.motivo]) : ''
 );
@@ -29,11 +34,11 @@ const texto = computed(() =>
   <button
     v-if="texto"
     type="button"
-    class="flex items-center gap-1.5 min-h-11 ps-[52px] text-start text-[13px] font-medium text-[#027EB5] dark:text-[#53BDEB] hover:underline focus-visible:underline"
+    class="flex items-center gap-1.5 min-h-11 ps-[52px] text-start whitespace-nowrap text-[13px] font-medium text-[#027EB5] dark:text-[#53BDEB] hover:underline focus-visible:underline"
     data-resolver-da-ia
     @click="resolverAChave(motivo)"
   >
-    <span class="i-lucide-list-checks size-4 shrink-0" aria-hidden="true" />
+    <span :class="ICONE[motivo]" class="size-4 shrink-0" aria-hidden="true" />
     {{ texto }}
     <span
       v-if="motivo === 'sem_credito'"

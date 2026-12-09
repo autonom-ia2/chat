@@ -22258,15 +22258,6 @@
     ],
     "sem_corpo": false
   },
-  "POST waha_calls/:id/agente": {
-    "completo": true,
-    "controller": "api/v1/accounts/waha_calls#agente",
-    "origem": [
-      "enterprise/app/controllers/api/v1/accounts/waha_calls_controller.rb:36",
-      "enterprise/app/controllers/api/v1/accounts/waha_calls_controller.rb:83"
-    ],
-    "sem_corpo": true
-  },
   "POST waha_inboxes": {
     "campos": {
       "ai_agent": {},
