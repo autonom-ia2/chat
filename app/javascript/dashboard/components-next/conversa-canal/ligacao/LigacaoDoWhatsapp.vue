@@ -138,7 +138,7 @@ const titulo = computed(() => {
     return t('LIGACAO_NO_PAINEL.CONVERSA.DESLIGOU_EM_ESPERA');
   if (deSaida.value && resumo.value.agente) {
     return t('LIGACAO_NO_PAINEL.CONVERSA.FEITA_POR', {
-      nome: resumo.value.agente,
+      nome: resumo.value.feitaPor,
     });
   }
   if (caiu.value) return t('LIGACAO_NO_PAINEL.CONVERSA.CAIU');

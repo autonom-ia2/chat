@@ -165,7 +165,7 @@ class Waha::Ligacoes::Status
   end
 
   def acrescentar_na_linha(call)
-    return Waha::Ligacoes::LinhaDeSaida.terminou!(call) if call.outgoing?
+    return Waha::Ligacoes::LinhaDeSaida.terminou!(call, esperou: @esperou) if call.outgoing?
 
     if call.accepted_by_agent_id.present?
       Waha::Ligacoes::LinhaDaConversa.atualizar!(@inbox, call_id, 'ended',

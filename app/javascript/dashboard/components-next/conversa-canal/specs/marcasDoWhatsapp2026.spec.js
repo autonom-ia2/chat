@@ -223,6 +223,7 @@ describe('ligação (#1702)', () => {
       semNinguem: false,
       esperou: null,
       deSaida: false,
+      feitaPor: '',
       motivo: '',
     });
     expect(ligacaoPerdida(resumo)).toBe(true);

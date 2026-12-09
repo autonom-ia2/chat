@@ -263,6 +263,9 @@ export const useLigacoesWahaStore = defineStore('ligacoesWaha', {
         callId: data.call_id,
         conversationId: data.conversation_id,
         estado: ESTADOS.CHAMANDO,
+        // Espera e passar (#3512) valem também na ligação feita.
+        espera: data.espera === true,
+        podePassar: data.pode_passar === true,
       });
     },
 

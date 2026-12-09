@@ -29,8 +29,9 @@ module Waha::RichNative::Inbound::Call
   # Gravadas pelo atendimento no painel (#3502, Waha::Ligacoes::LinhaDaConversa): quem atendeu, quanto durou, se caiu e
   # se foi atendida no celular. Ficam quando um evento do conector reescreve a linha. Espera e passagem (#3512): quem
   # passou a ligação e, quando o cliente desligou na música, quantos segundos ele esperou. A ligação feita pelo
-  # atendente (#3509) grava também a direção e o motivo de não ter falado.
-  PAINEL_KEYS = %w[agente duracao caiu no_celular passada_por em_espera sem_ninguem direcao motivo].freeze
+  # atendente (#3509) grava também a direção, quem ligou (`feita_por`: depois de passada, `agente` é o colega) e o
+  # motivo de não ter falado.
+  PAINEL_KEYS = %w[agente duracao caiu no_celular passada_por em_espera sem_ninguem direcao feita_por motivo].freeze
 
   module_function
 
@@ -128,7 +129,11 @@ module Waha::RichNative::Inbound::Call
     return if summary['agente'].blank?
 
     key = summary['caiu'] == true ? 'waha.call.painel_caiu' : 'waha.call.painel_atendida'
-    key = 'waha.call.painel_feita' if summary['direcao'] == 'saida'
-    I18n.t(key, locale: account.locale, nome: summary['agente'], default: I18n.t(key, nome: summary['agente']))
+    nome = summary['agente']
+    if summary['direcao'] == 'saida'
+      key = 'waha.call.painel_feita'
+      nome = summary['feita_por'].presence || nome
+    end
+    I18n.t(key, locale: account.locale, nome: nome, default: I18n.t(key, nome: nome))
   end
 end

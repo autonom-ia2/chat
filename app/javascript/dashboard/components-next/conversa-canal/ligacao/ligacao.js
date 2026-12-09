@@ -43,6 +43,8 @@ export const resumoDaLigacao = atributos => {
     esperou: segundosDeEspera(resumo.emEspera ?? resumo.semNinguem),
     // Ligação feita pelo atendente (#3509): a linha fica do lado da empresa, com o motivo de não ter falado.
     deSaida: resumo.direcao === 'saida',
+    // Quem ligou: depois de passada a um colega, `agente` é quem ficou com a ligação.
+    feitaPor: resumo.feitaPor || resumo.agente || '',
     motivo: MOTIVOS_DE_SAIDA.includes(resumo.motivo) ? resumo.motivo : '',
   };
 };

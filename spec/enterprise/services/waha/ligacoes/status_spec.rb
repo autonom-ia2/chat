@@ -266,6 +266,22 @@ describe Waha::Ligacoes::Status do
       expect(resumo).to include('outcome' => 'missed', 'motivo' => 'nao_atendeu')
     end
 
+    # #3512 na ligação feita: espera e passagem.
+    it 'o cliente desligou na música: a linha guarda quanto ele esperou' do
+      de_saida('in_progress')
+      call.reload.update!(meta: { Waha::Ligacoes::Espera::CHAVE => 65.seconds.ago.to_i })
+      de_saida('completed', 'reason' => 'hangup_remote', 'onHold' => true)
+
+      expect(resumo['em_espera']).to be_within(2).of(65)
+    end
+
+    it 'passada a um colega: a linha continua dizendo quem ligou' do
+      Waha::Ligacoes::LinhaDaConversa.atualizar!(inbox, 'C1', 'answered', 'agente' => 'Bruno Lima', 'passada_por' => 'Marina Alves')
+
+      expect(linha_de_saida.reload.content).to eq('Ligação feita por Marina Alves')
+      expect(resumo).to include('agente' => 'Bruno Lima', 'feita_por' => 'Marina Alves', 'direcao' => 'saida')
+    end
+
     it 'atendeu e caiu: a linha marca que caiu' do
       de_saida('in_progress')
       de_saida('failed', 'reason' => 'agent_disconnected')
