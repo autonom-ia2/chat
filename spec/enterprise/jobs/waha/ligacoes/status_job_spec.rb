@@ -53,13 +53,18 @@ describe Waha::Ligacoes::StatusJob do
   end
 
   it 'toque antes da linha: o painel toca assim que a linha chega' do
+    # O Toque toca para quem cuida da conversa (sem ninguém na conta, não haveria para quem tocar).
+    agente = create(:user, account: account, role: :agent)
+    conversation.update!(assignee: agente)
     described_class.perform_now('s1', evento)
     linha
 
     perform_enqueued_jobs(only: described_class)
 
     expect(ligacao).to have_attributes(status: 'ringing', conversation_id: conversation.id)
-    expect(ActionCable.server).to have_received(:broadcast).with(anything, hash_including(event: 'voice_call.incoming')).at_least(:once)
+    expect(ActionCable.server).to have_received(:broadcast).with(
+      agente.pubsub_token, hash_including(event: 'voice_call.incoming', data: hash_including(provider: 'waha', call_id: 'C1'))
+    )
   end
 
   it 'linha antes do toque: toca na hora e não guarda nada' do
