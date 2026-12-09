@@ -36,4 +36,13 @@ RSpec.describe DemoCrons do
       expect(described_class.filtrar(agenda).keys).to eq(%w[waha_engine_capabilities_refresh_job waha_ligacoes_fim_do_toque_job])
     end
   end
+
+  it 'aponta como sobra só a classe dos crons fora da lista' do
+    agenda_com_classes = agenda.merge('fetch_imap_email_inboxes_job' => { 'class' => 'Inboxes::FetchImapEmailInboxesJob' },
+                                      'waha_engine_capabilities_refresh_job' => { 'class' => 'Waha::EngineCapabilitiesRefreshJob' })
+
+    with_modified_env(DEMO_CRONS: 'waha_engine_capabilities_refresh_job') do
+      expect(described_class.classes_fora(agenda_com_classes)).to eq(Set['Inboxes::FetchImapEmailInboxesJob'])
+    end
+  end
 end

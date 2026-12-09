@@ -4,12 +4,18 @@ require Rails.root.join('lib/agent_tools_queue')
 require Rails.root.join('lib/demo_crons')
 
 schedule_file = 'config/schedule.yml'
+# Parsed the same way as sidekiq-cron's own startup loader
+agenda = -> { Sidekiq::Cron::Support.load_yaml(ERB.new(File.read(schedule_file)).result) }
 
-# Kit de demo (#3557, lib/demo_crons.rb): só os crons de DEMO_CRONS, cada um uma vez ao subir. Fora da demo, nada muda.
+# Kit de demo (#3557, lib/demo_crons.rb): só os crons de DEMO_CRONS, cada um uma vez ao subir, e as sobras dos outros
+# saem das filas. Fora da demo, nada muda.
 if DemoCrons.ativo?
   Sidekiq::Cron.configure { |cron| cron.cron_schedule_file = DemoCrons::SEM_AGENDA }
   Sidekiq.configure_server do |config|
-    config.on(:startup) { DemoCrons.nomes.each { |nome| Sidekiq::Cron::Job.find(nome)&.enqueue! } }
+    config.on(:startup) do
+      DemoCrons.limpar_sobras(agenda.call)
+      DemoCrons.nomes.each { |nome| Sidekiq::Cron::Job.find(nome)&.enqueue! }
+    end
   end
 end
 
@@ -89,8 +95,7 @@ Rails.application.reloader.to_prepare do
   # jobs that share the same source tag but are no longer in the file.
   # This ensures deleted schedule entries are cleaned up on deploy.
   if File.exist?(schedule_file) && Sidekiq.server?
-    # Parsed the same way as sidekiq-cron's own startup loader, which reloads this file after us
-    schedule = DemoCrons.filtrar(Sidekiq::Cron::Support.load_yaml(ERB.new(File.read(schedule_file)).result))
+    schedule = DemoCrons.filtrar(agenda.call)
 
     # Cron entries removed from schedule.yml but possibly still in Redis
     # with source:'dynamic' (predating the source tag). load_from_hash!

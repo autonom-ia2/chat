@@ -22,4 +22,17 @@ module DemoCrons
 
     schedule.slice(*nomes(env))
   end
+
+  # As classes dos crons que ficam de fora da demo.
+  def classes_fora(schedule, env = ENV)
+    schedule.except(*nomes(env)).values.filter_map { |cron| cron['class'] }.to_set
+  end
+
+  # O kit de antes deixava o poller enfileirar a agenda inteira em filas que ninguém ouvia. Com o Redis da demo de pé,
+  # essas sobras rodariam agora (câmbio, IMAP...): saem antes, pela classe.
+  def limpar_sobras(schedule, env = ENV)
+    require 'sidekiq/api'
+    fora = classes_fora(schedule, env)
+    Sidekiq::Queue.all.each { |fila| fila.each { |job| job.delete if fora.include?(job.display_class) } }
+  end
 end
