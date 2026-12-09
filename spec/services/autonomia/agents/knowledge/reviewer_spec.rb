@@ -180,6 +180,7 @@ RSpec.describe Autonomia::Agents::Knowledge::Reviewer do
       expect(revisado.review_summary).to eq('História da loja.')
       expect(revisado.metadata[Autonomia::Agents::Source::FALTOU]).to eq(%w[precos prazos])
       expect(revisado.metadata['chunk_count']).to eq(3)
+      expect(revisado.metadata[Autonomia::Agents::Source::RECOMENDACAO]).to eq('aceitar')
     end
 
     it 'still asks for another material when the confidence is low, even if the model said accept' do
@@ -190,8 +191,11 @@ RSpec.describe Autonomia::Agents::Knowledge::Reviewer do
       expect(revisado.metadata).not_to have_key(Autonomia::Agents::Source::FALTOU)
     end
 
-    it 'asks for another material when the model asks for it' do
-      expect(revisar(parecer('recommendation' => 'reenviar')).review_status).to eq('needs_resend')
+    it 'asks for another material when the model asks for it, and keeps what the model recommended' do
+      revisado = revisar(parecer('recommendation' => 'reenviar'))
+
+      expect(revisado.review_status).to eq('needs_resend')
+      expect(revisado.metadata[Autonomia::Agents::Source::RECOMENDACAO]).to eq('reenviar')
     end
 
     it 'keeps only the known codes of what is missing and drops the old list on a new review' do

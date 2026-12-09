@@ -96,7 +96,8 @@ module Autonomia
               deve ser isolada do conhecimento do agente; use-a com parcimônia e só para negócio claramente alheio.
           6.7 FALTOU (não rebaixa a nota): em `faltou`, liste o que um cliente deste agente costuma perguntar e o material
               NÃO traz, SÓ destes códigos: precos, pagamento, prazos, regras, produtos, horarios, contato. Lista vazia se o
-              material cobre bem o que o cliente pergunta, ou se a recomendação for reenviar. Não liste o que está nos trechos.
+              material cobre bem o que o cliente pergunta, ou se a recomendação for reenviar. Não liste o que está nos trechos
+              nem o que não faz sentido para o propósito do agente (ex.: preço num site institucional que não vende).
 
           ## 7. VERACIDADE
           7.1 Avalie/resuma SOMENTE o que está nos trechos. Não invente, não presuma, não complete lacunas.
@@ -495,7 +496,7 @@ module Autonomia
             review_summary: accepted ? parsed['summary'].to_s.presence : nil,
             review_label: label_for(parsed['label']),
             review_reason: parsed['reason'].to_s.presence
-          }.merge(metadata_do_faltou(accepted ? parsed['faltou'] : nil))
+          }.merge(metadata_do_parecer(faltou: accepted ? parsed['faltou'] : nil, recomendacao: parsed['recommendation']))
         end
 
         # Defesa em profundidade do §5: confiança BAIXA (escasso/ilegível) reprova mesmo que o modelo tenha recomendado
@@ -509,15 +510,17 @@ module Autonomia
           parsed['label'].to_s != 'fraca' || !@agent&.instrucao_mantida?
         end
 
-        # O "faltou" do parecer novo no metadata, só com os códigos conhecidos. O do parecer anterior sai sempre; sem nada a
-        # gravar nem a tirar, o metadata nem entra na escrita.
-        def metadata_do_faltou(faltou)
-          itens = Array(faltou).map(&:to_s).uniq & Autonomia::Agents::Source::ITENS_QUE_FALTAM
+        # O que o parecer novo diz no metadata: o "faltou" só com os códigos conhecidos e a recomendação do modelo (#3532: o
+        # diagnóstico de um "reenviar" não depende de palpite). Os do parecer anterior saem sempre; sem nada a gravar nem a
+        # tirar, o metadata nem entra na escrita.
+        def metadata_do_parecer(faltou: nil, recomendacao: nil)
+          chaves = [Autonomia::Agents::Source::FALTOU, Autonomia::Agents::Source::RECOMENDACAO]
+          novo = { Autonomia::Agents::Source::FALTOU => Array(faltou).map(&:to_s).uniq & Autonomia::Agents::Source::ITENS_QUE_FALTAM,
+                   Autonomia::Agents::Source::RECOMENDACAO => recomendacao.to_s.presence }.compact_blank
           metadata = @source.metadata || {}
-          return {} if itens.empty? && !metadata.key?(Autonomia::Agents::Source::FALTOU)
+          return {} if novo.empty? && (metadata.keys & chaves).empty?
 
-          limpo = metadata.except(Autonomia::Agents::Source::FALTOU)
-          { metadata: itens.any? ? limpo.merge(Autonomia::Agents::Source::FALTOU => itens) : limpo }
+          { metadata: metadata.except(*chaves).merge(novo) }
         end
 
         # Default PO-safe quando a IA está indisponível: não bloqueia o agente (conhecimento já
@@ -530,7 +533,7 @@ module Autonomia
             review_summary: nil,
             review_label: nil,
             review_reason: nil
-          }.merge(metadata_do_faltou(nil))
+          }.merge(metadata_do_parecer)
         end
 
         # #1426 (tema 4b) — na Fase 2 (fora da Lia), a conferência do material entra ANTES de o parecer ser gravado: o

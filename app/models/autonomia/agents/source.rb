@@ -137,6 +137,11 @@ module Autonomia
       # #3532 — o que o cliente costuma perguntar e o material aceito não traz (lista do Revisor, só destes códigos). A tela
       # monta o aviso "Faltou preço e prazos: conte na conversa." Gravado pelo parecer; sai quando o parecer novo não traz.
       FALTOU = 'faltou'.freeze
+      # #3532 — a recomendação do Revisor ('aceitar' | 'reenviar'), para o diagnóstico não depender de palpite.
+      RECOMENDACAO = 'recomendacao'.freeze
+      # #3532 — quando o ProcessJob vai ler de novo, sozinho, o material que falhou por motivo passageiro (ISO 8601). Sai em
+      # toda leitura nova (begin_ingestion!).
+      NOVA_LEITURA_EM = 'nova_leitura_em'.freeze
       ITENS_QUE_FALTAM = %w[precos pagamento prazos regras produtos horarios contato].freeze
       # #1426 — teto da releitura, o mesmo do painel (TETO_DA_RELEITURA_MS em autonomiaSources.js).
       TETO_DA_RELEITURA = 10.minutes
@@ -170,7 +175,7 @@ module Autonomia
         # needs_review+failed (e mesmo restaurando só o status, sem review_summary o Retriever perderia
         # a exclusão "fora do negócio" e o Construtor leria contexto em branco). Restaura tudo.
         # #1426 — as páginas de fora da leitura anterior saem já aqui: a leitura nova escreve as dela no fim.
-        base = (metadata || {}).except(PAGINAS_DE_FORA, PROGRESSO)
+        base = (metadata || {}).except(PAGINAS_DE_FORA, PROGRESSO, NOVA_LEITURA_EM)
         # CORRIDA: se a fonte JÁ estava `processing` (um re-sync anterior em curso), os campos de
         # review já estão rebaixados/em branco — NÃO os capture (preservaria lixo). Mantém o
         # prev_review verdadeiro do re-sync anterior. Só captura snapshot fresco quando não-processing.
@@ -231,6 +236,20 @@ module Autonomia
                    .update_all(["metadata = jsonb_set(metadata, '{#{PROGRESSO}}', ?::jsonb), updated_at = ?",
                                 { 'tentativa' => tentativa }.to_json, Time.current])
         rows.positive?
+      end
+
+      # Anota, no material que acabou de falhar desta leitura (mesmo token), quando vem a nova leitura. true se anotou.
+      def anotar_nova_leitura!(token, quando)
+        rows = self.class.where(id: id, sync_token: token, status: self.class.statuses[:failed])
+                   .update_all(["metadata = jsonb_set(metadata, '{#{NOVA_LEITURA_EM}}', ?::jsonb), updated_at = ?",
+                                quando.iso8601.to_json, Time.current])
+        rows.positive?
+      end
+
+      # A nova leitura sozinha que ainda vai acontecer (nil se não há ou se a hora já passou).
+      def nova_leitura_em
+        quando = Time.zone.parse((metadata || {})[NOVA_LEITURA_EM].to_s)
+        quando if failed? && quando&.future?
       end
 
       # #1426 — lendo agora, e não parado: começou há menos que o teto da releitura (o mesmo TETO_DA_RELEITURA_MS do painel,

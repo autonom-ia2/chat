@@ -12,6 +12,8 @@ json.sync_status source.sync_status
 json.error source.error
 # #3532 — por que o material não está (ou está pela metade) no que o agente sabe, em código estável (Material::Motivo).
 json.motivo Autonomia::Agents::Material::Motivo.de(source)
+# Falha passageira: quando o material vai ser lido de novo, sozinho (nil se não vai).
+json.nova_leitura_em source.nova_leitura_em&.iso8601
 json.metadata do
   json.chunk_count source.metadata['chunk_count']
   json.byte_size source.metadata['byte_size']

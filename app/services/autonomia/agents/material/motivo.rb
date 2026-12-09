@@ -20,6 +20,25 @@ module Autonomia::Agents::Material::Motivo
   REPROVADOS_NA_CONFERENCIA = %w[ocr sem_cabecalho].freeze
   # Falhas que costumam passar sozinhas: o ProcessJob tenta de novo antes de pedir algo à pessoa.
   PASSAGEIROS = %w[site_fora_do_ar erro_nosso].freeze
+  # O mesmo motivo nas palavras que o Construtor usa na conversa da criação (contexto interno, nunca vai à tela como está):
+  # o que aconteceu e o único passo que cabe ao usuário.
+  PARA_O_CONSTRUTOR = {
+    'site_fechado' => 'o site bloqueia a leitura automática; peça que abra o site, copie o texto e cole na conversa',
+    'site_nao_existe' => 'a página não existe (endereço errado ou removido); peça que confira o endereço',
+    'site_fora_do_ar' => 'o site não respondeu; peça que copie o texto do site e cole na conversa',
+    'site_sem_texto' => 'o site só mostra o conteúdo no navegador e não deu para ler daqui; peça que copie o texto e cole na conversa',
+    'site_nao_e_pagina' => 'o endereço leva a um vídeo, foto ou arquivo para baixar; peça o arquivo ou o texto colado na conversa',
+    'arquivo_sem_texto' => 'não deu para ler as letras (foto ou escaneado escuro ou borrado); peça outra foto ou o arquivo original',
+    'grande_demais' => 'o arquivo é grande demais; peça um arquivo só com as páginas de preços e regras',
+    'arquivo_estragado' => 'o arquivo não abriu; peça que salve de novo como PDF e mande',
+    'erro_nosso' => 'deu um problema do nosso lado ao ler; diga que o problema é nosso e que ele pode tocar em Ler de novo',
+    'ocr' => 'li, mas as letras saíram ruins; peça o arquivo original ou o texto colado na conversa',
+    'sem_cabecalho' => 'li, mas a tabela veio sem os nomes das colunas; peça a tabela com os títulos',
+    'pouco_para_usar' => 'li, mas quase nada dá para usar; peça o arquivo original ou o texto colado na conversa'
+  }.freeze
+  FALTOU_PARA_O_CONSTRUTOR = { 'precos' => 'preço', 'pagamento' => 'forma de pagamento', 'prazos' => 'prazos',
+                               'regras' => 'regras', 'produtos' => 'produtos', 'horarios' => 'horário',
+                               'contato' => 'contato' }.freeze
 
   def de(source)
     return if source.blank? || !source.kind_knowledge?

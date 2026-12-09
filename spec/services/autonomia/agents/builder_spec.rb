@@ -458,6 +458,47 @@ RSpec.describe Autonomia::Agents::Builder do
       end
     end
 
+    # #3532 — a leitura de verdade começa pelo begin_ingestion!, que já grava 'needs_review': ainda é "em análise", nunca
+    # "confiança baixa" (o Construtor dizia que o material "precisa de revisão" antes de o veredito existir).
+    context 'when the source was just sent and the reading started for real' do
+      before do
+        thread.update!(agent: agent)
+        Autonomia::Agents::Source.create!(account: account, agent: agent, source_type: 'link', reference: 'https://loja.com.br',
+                                          status: :pending).begin_ingestion!
+      end
+
+      it 'says it is still being read' do
+        status = builder.send(:materials_status_context)
+
+        expect(status).to include('- https://loja.com.br: em análise')
+        expect(status).to include(described_class::MATERIAL_SENDO_LIDO)
+      end
+    end
+
+    # #3532 — depois do veredito, a conversa diz o mesmo motivo que a linha do material na tela.
+    context 'when the reading is over' do
+      before { thread.update!(agent: agent) }
+
+      def fonte(**atributos)
+        Autonomia::Agents::Source.create!({ account: account, agent: agent, source_type: 'link',
+                                            reference: 'https://loja.com.br', status: :ready }.merge(atributos))
+      end
+
+      it 'tells why a site could not be read and what to ask for' do
+        fonte(status: :failed, error: 'http_error: 403 Forbidden')
+
+        expect(builder.send(:materials_status_context))
+          .to include("- https://loja.com.br: não consegui ler: #{Autonomia::Agents::Material::Motivo::PARA_O_CONSTRUTOR['site_fechado']}")
+      end
+
+      it 'says a weak material is ready and what it barely covers' do
+        fonte(review_status: 'accepted', review_label: 'fraca', reviewed_at: Time.current,
+              metadata: { Autonomia::Agents::Source::FALTOU => %w[precos prazos] })
+
+        expect(builder.send(:materials_status_context)).to include('- https://loja.com.br: pronto, mas fala pouco de preço e prazos')
+      end
+    end
+
     context 'when every source is already reviewed' do
       before do
         thread.update!(agent: agent)

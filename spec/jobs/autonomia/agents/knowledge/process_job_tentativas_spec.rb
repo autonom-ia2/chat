@@ -5,6 +5,8 @@ require 'rails_helper'
 RSpec.describe Autonomia::Agents::Knowledge::ProcessJob do
   include ActiveJob::TestHelper
 
+  RSpec::Matchers.define_negated_matcher :not_have_enqueued_job, :have_enqueued_job
+
   let(:account) { create(:account) }
   let(:agent) { Autonomia::Agents::Agent.create!(account: account, name: 'Agente Teste', agent_type: 'support') }
   let(:source) do
@@ -25,23 +27,51 @@ RSpec.describe Autonomia::Agents::Knowledge::ProcessJob do
     token = source.begin_ingestion!
 
     expect { described_class.perform_now(source.id, token) }
-      .to have_enqueued_job(described_class).with(source.id, token, 2)
+      .to have_enqueued_job(described_class).with(source.id, token, 2, 1)
 
     source.reload
     expect(source).to be_processing
     expect(source.metadata[Autonomia::Agents::Source::PROGRESSO]).to eq('tentativa' => 2)
   end
 
-  it 'gives up after the third reading and keeps the error for the reason on the screen' do
+  it 'after the third reading, marks the failure and schedules one more reading by itself an hour later' do
     falhar_com('http_error: 503 Service Unavailable')
     token = source.begin_ingestion!
 
-    expect { described_class.perform_now(source.id, token, 3) }.not_to have_enqueued_job(described_class)
+    freeze_time do
+      expect { described_class.perform_now(source.id, token, 3) }
+        .to have_enqueued_job(Autonomia::Agents::Knowledge::IngestJob).with(source.id, token).at(1.hour.from_now)
+        .and(not_have_enqueued_job(described_class))
 
-    source.reload
-    expect(source).to be_failed
-    expect(source.error).to eq('http_error: 503 Service Unavailable')
-    expect(source.metadata).not_to have_key(Autonomia::Agents::Source::PROGRESSO)
+      source.reload
+      expect(source).to be_failed
+      expect(source.error).to eq('http_error: 503 Service Unavailable')
+      expect(source.metadata).not_to have_key(Autonomia::Agents::Source::PROGRESSO)
+      expect(source.nova_leitura_em).to eq(1.hour.from_now.change(usec: 0))
+    end
+  end
+
+  it 'leaves the failure to the person after the last round' do
+    falhar_com('fetch_failed: total_timeout_error')
+    token = source.begin_ingestion!
+
+    expect { described_class.perform_now(source.id, token, 3, described_class::ULTIMA_RODADA) }
+      .not_to have_enqueued_job(Autonomia::Agents::Knowledge::IngestJob)
+    expect(source.reload).to be_failed
+    expect(source.nova_leitura_em).to be_nil
+  end
+
+  it 'reads again in the last round only if nobody touched the material in the meantime' do
+    falhar_com('fetch_failed: total_timeout_error')
+    token = source.begin_ingestion!
+    described_class.perform_now(source.id, token, 3)
+
+    expect { Autonomia::Agents::Knowledge::IngestJob.perform_now(source.id, token) }
+      .to have_enqueued_job(described_class).with(source.id, anything, 1, described_class::ULTIMA_RODADA)
+    expect(source.reload).to be_processing
+    expect(source.metadata).not_to have_key(Autonomia::Agents::Source::NOVA_LEITURA_EM)
+
+    expect { Autonomia::Agents::Knowledge::IngestJob.perform_now(source.id, token) }.not_to have_enqueued_job(described_class)
   end
 
   it 'does not try again when the site refuses the reading' do
