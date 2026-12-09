@@ -15,7 +15,8 @@ module Instagram::IntegrationHelper
   #   e volta para a tela do cuidado (`cuidado: true`), dando certo ou não: do anúncio (`ad_id` no caminho) ou do post
   #   (`post_id`, só em purpose com `post: true`; o perfil é o canal da própria caixa). Os dois pedem números e
   #   comentários juntos, como Seus posts, para a autorização nova não perder os números da mesma caixa. A caixa do
-  #   login único dos Anúncios (#2406) não entra por aqui: o login do Instagram trocaria o login dela.
+  #   login único dos Anúncios (#2406) também entra: a volta a leva ao login do Instagram, que tem a permissão de
+  #   comentários (a volta documentada do #2406).
   REAUTH_PURPOSES = {
     'meta_ads_organico' => { flag: 'meta_ads_organico', scopes: %w[instagram_business_manage_insights], return_query: 'aba=organico' },
     'seus_posts' => { flag: 'seus_posts', scopes: %w[instagram_business_manage_insights], return_path: 'seus-posts' },

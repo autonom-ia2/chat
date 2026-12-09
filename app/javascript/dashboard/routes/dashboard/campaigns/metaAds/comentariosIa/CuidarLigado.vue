@@ -195,11 +195,9 @@ const reconexaoAqui = computed(() =>
     ? props.reconexao
     : null
 );
-// Sem a permissão de comentários no Instagram, reconectar não resolve: a Meta ainda não liberou os comentários para todos
-// (só para os Instagrams cadastrados no teste). O caminho é pedir o cadastro.
-const emTesteAqui = computed(
-  () => Boolean(reconexaoAqui.value) && conexao.value?.chave === 'PERMISSION'
-);
+// Já entrou de novo pelo Instagram nesta tela e ainda não deu: a Meta ainda não liberou os comentários dele (só os
+// Instagrams cadastrados no teste têm). O caminho é pedir o cadastro.
+const emTesteAqui = computed(() => Boolean(reconexaoAqui.value?.jaTentou));
 const textoDoConectar = computed(() => {
   const caminho = reconexaoAqui.value;
   if (emTesteAqui.value) return '';
@@ -621,6 +619,7 @@ const startedText = computed(() => {
           v-if="emTesteAqui"
           class="pl-6"
           :perfil="reconexaoAqui.perfil"
+          :caixa-id="reconexaoAqui.caixaId"
           :reconexao="reconexaoAqui"
           @conectar="emit('connect', conexao.network)"
         />

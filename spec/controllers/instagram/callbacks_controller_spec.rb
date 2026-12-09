@@ -378,10 +378,13 @@ RSpec.describe Instagram::CallbacksController do
       channel.update!(login: 'facebook', page_id: '104000000000001')
       signed_state = controller.generate_instagram_token(account.id, 'meta_ads', actor_id: actor.id, inbox: channel.inbox,
                                                                                  purpose: 'cuidado_anuncio', ad_id: '120254710382770416')
+      # A inscrição da criação da caixa não conta: só a da volta.
+      WebMock::RequestRegistry.instance.reset!
 
       expect { get :show, params: { code: 'valid_code', state: signed_state } }.not_to change(Inbox, :count)
 
       expect(channel.reload).to have_attributes(access_token: 'long_lived_test_token', login: 'instagram', page_id: nil)
+      expect(a_request(:post, %r{/subscribed_apps})).to have_been_made.once
       expect(response).to redirect_to("/app/accounts/#{account.id}/campaigns/meta-ads/anuncios/120254710382770416/cuidar?conexao=ok")
     end
 

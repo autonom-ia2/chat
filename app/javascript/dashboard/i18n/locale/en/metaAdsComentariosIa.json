@@ -40,7 +40,7 @@
         "not_connected": "The Meta ad account isn't connected.",
         "ad_not_found": "I couldn't find this ad in your ad account.",
         "meta_unavailable": "Meta didn't answer right now.",
-        "needs_login_instagram": "Instagram disconnected and I stopped reading the comments."
+        "needs_login_instagram": "Instagram needs to be connected again for me to read the comments."
       },
       "PARTIAL": {
         "instagram": "I could only read the Facebook comments. The Instagram ones are missing.",
@@ -74,10 +74,12 @@
           "INTRO": "Hi! I want to use the Instagram comments service. Can you add my Instagram?",
           "CONTA": "Account: {nome} (ID {id})",
           "PERFIL": "Instagram: {perfil}",
-          "QUEM": "Requested by: {nome}"
+          "QUEM": "Requested by: {nome}",
+          "CAIXA": "inbox {id}"
         },
         "ENTROU_MAS": "You signed in to Instagram, but its comments haven't been enabled yet.",
-        "JA_CADASTRADO": "Got the reply that you were added?"
+        "JA_CADASTRADO": "Got the reply that you were added?",
+        "SE_NAO_CONECTAR": "Signed in with the right Instagram and it still didn't connect?"
       }
     },
     "OLD_DIALOG": {

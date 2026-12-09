@@ -6,7 +6,7 @@
 // WhatsApp). Sem ele, o botão abre a Central de Ajuda. Quem usa o e-mail no navegador e vê nada abrir tem o endereço
 // escrito e o Copiar. Depois do cadastro feito, o login antigo não ganha a permissão sozinho: embaixo fica o "Conectar o
 // Instagram" (`reconexao`, de useReconectar), como segundo passo.
-import { computed, onBeforeUnmount, ref } from 'vue';
+import { computed, nextTick, onBeforeUnmount, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 import { useMapGetter } from 'dashboard/composables/store';
@@ -16,12 +16,17 @@ import Button from 'dashboard/components-next/button/Button.vue';
 
 const props = defineProps({
   perfil: { type: String, default: '' },
+  // Sem o @ (quem não participa da caixa), o e-mail leva o id da caixa: o suporte acha o Instagram por ele.
+  caixaId: { type: Number, default: null },
   // { acao, botao, passo, erro, indo } de useReconectar. Sem ela, só o pedido do cadastro.
   reconexao: { type: Object, default: null },
   // No aviso do topo da tela, o triângulo dos outros avisos âmbar.
   icone: { type: Boolean, default: false },
   // Acabou de voltar do login com tudo certo, mas sem os comentários: diz que a entrada funcionou.
   entrou: { type: Boolean, default: false },
+  // Na volta de um login que não deu, o primeiro passo é tentar de novo (cancelou, outro @): o cadastro vem embaixo,
+  // para quem entra com o Instagram certo e mesmo assim não conecta.
+  secundario: { type: Boolean, default: false },
 });
 const emit = defineEmits(['conectar']);
 
@@ -48,7 +53,9 @@ const mailto = computed(() => {
   const conta = getAccount.value?.(Number(accountId)) || {};
   const quem =
     currentUser.value?.available_name || currentUser.value?.name || '';
-  const perfil = props.perfil ? `@${props.perfil}` : '';
+  const perfil = props.perfil
+    ? `@${props.perfil}`
+    : t(`${KEY}.EMAIL.CAIXA`, { id: props.caixaId || '' });
   const linhas = [
     t(`${KEY}.EMAIL.INTRO`),
     '',
@@ -60,7 +67,8 @@ const mailto = computed(() => {
   return `mailto:${endereco.value}?subject=${encodeURIComponent(assunto)}&body=${encodeURIComponent(linhas.join('\r\n'))}`;
 });
 
-const pedir = () => {
+const raiz = ref(null);
+const pedir = async () => {
   if (!endereco.value) {
     router.push({
       name: 'central_de_ajuda',
@@ -70,6 +78,9 @@ const pedir = () => {
   }
   // Em outra aba: quem usa o e-mail no navegador não perde esta tela.
   window.open(mailto.value, '_blank', 'noopener');
+  // O link não diz se o e-mail abriu: o foco vai para o Copiar, o próximo passo de quem não viu nada abrir.
+  await nextTick();
+  raiz.value?.querySelector('[data-ia-pedir-cadastro-copiar]')?.focus();
 };
 
 const copiado = ref(false);
@@ -90,7 +101,11 @@ onBeforeUnmount(() => clearTimeout(voltaDoCopiado));
 </script>
 
 <template>
-  <div data-ia-pedir-cadastro class="flex flex-col items-start gap-3">
+  <div
+    ref="raiz"
+    data-ia-pedir-cadastro
+    class="flex flex-col items-start gap-3"
+  >
     <p
       v-if="entrou"
       data-ia-pedir-cadastro-entrou
@@ -112,12 +127,19 @@ onBeforeUnmount(() => clearTimeout(voltaDoCopiado));
         class="i-lucide-triangle-alert mt-1 size-4 shrink-0"
         aria-hidden="true"
       />
-      <span data-ia-pedir-cadastro-texto>{{ texto }}</span>
+      <span>
+        <template v-if="secundario"
+          >{{ t(`${KEY}.SE_NAO_CONECTAR`) }}
+        </template>
+        <span data-ia-pedir-cadastro-texto>{{ texto }}</span>
+      </span>
     </p>
     <div class="flex flex-wrap items-center gap-2">
       <Button
         type="button"
         data-ia-pedir-cadastro-botao
+        :color="secundario ? 'slate' : 'blue'"
+        :variant="secundario ? 'faded' : 'solid'"
         :icon="endereco ? 'i-lucide-mail' : 'i-lucide-life-buoy'"
         :label="endereco ? t(`${KEY}.BOTAO`) : t(`${KEY}.SUPORTE`)"
         class="!min-h-11 !rounded-xl"

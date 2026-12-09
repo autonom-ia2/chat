@@ -158,8 +158,10 @@ class Instagram::CallbacksController < ApplicationController
 
   def update_channel(channel_instagram, user_details)
     expires_at = Time.current + @long_lived_token_response['expires_in'].seconds
+    pela_pagina = channel_instagram.facebook_login?
 
     # Entrar pelo login do Instagram numa caixa trocada para o login do Facebook (#2406) a devolve ao login do Instagram.
+    # Pela Página, só a Página estava inscrita: o Direct passa a chegar pela inscrição do próprio Instagram (#3492).
     channel_instagram.update!(
       login: 'instagram',
       page_id: nil,
@@ -168,6 +170,7 @@ class Instagram::CallbacksController < ApplicationController
       provider_name: user_details['username'],
       app_scoped_user_id: user_details['id'].to_s
     )
+    channel_instagram.subscribe if pela_pagina
 
     channel_instagram
   end

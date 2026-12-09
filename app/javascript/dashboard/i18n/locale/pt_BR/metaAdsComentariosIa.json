@@ -40,7 +40,7 @@
         "not_connected": "A conta de anúncios da Meta não está conectada.",
         "ad_not_found": "Não achei este anúncio na sua conta de anúncios.",
         "meta_unavailable": "A Meta não respondeu agora.",
-        "needs_login_instagram": "O Instagram desconectou e eu parei de ler os comentários."
+        "needs_login_instagram": "O Instagram precisa ser conectado de novo para eu ler os comentários."
       },
       "PARTIAL": {
         "instagram": "Só consegui ler os comentários do Facebook. Os do Instagram ficaram de fora.",
@@ -74,10 +74,12 @@
           "INTRO": "Olá! Quero usar o serviço de comentários do Instagram. Podem cadastrar o meu Instagram?",
           "CONTA": "Conta: {nome} (ID {id})",
           "PERFIL": "Instagram: {perfil}",
-          "QUEM": "Quem pede: {nome}"
+          "QUEM": "Quem pede: {nome}",
+          "CAIXA": "a caixa {id}"
         },
         "ENTROU_MAS": "Você entrou no Instagram, mas os comentários dele ainda não foram liberados.",
-        "JA_CADASTRADO": "Já recebeu a resposta de que o cadastro foi feito?"
+        "JA_CADASTRADO": "Já recebeu a resposta de que o cadastro foi feito?",
+        "SE_NAO_CONECTAR": "Entrou com o Instagram certo e mesmo assim não conectou?"
       }
     },
     "OLD_DIALOG": {
