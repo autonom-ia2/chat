@@ -116,7 +116,7 @@ class Waha::Ligacoes::Resumo
     raise Parou, 'sem_chave' if credencial.nil?
 
     marcar!(estado: 'fazendo')
-    falas = falas_guardadas.presence || transcrever_e_guardar(credencial)
+    falas = falas_guardadas.presence || falas_da_agente || transcrever_e_guardar(credencial)
     return marcar!(estado: 'nao_deu') if falas.empty?
 
     resumo = resumir(credencial, falas)
@@ -132,6 +132,20 @@ class Waha::Ligacoes::Resumo
 
   def falas_guardadas
     Array(@call.meta.to_h[FALAS])
+  end
+
+  # A ligação que a agente de IA atendeu (#3530) já tem as falas dos dois lados, transcritas pela Realtime durante a
+  # ligação: o resumo usa essas e não paga a transcrição do áudio de novo na chave da conta. nil quando não há.
+  def falas_da_agente
+    falas = Array(@call.meta.to_h[Waha::Ligacoes::Ia::Ligacao::FALAS]).filter_map do |fala|
+      texto = fala['texto'].to_s.strip
+      { 't' => fala['t'].to_i, 'lado' => fala['lado'] == 'cliente' ? 'cliente' : 'atendente', 'texto' => texto } if texto.present?
+    end
+    return if falas.empty?
+
+    @call.update!(transcript: conversa(falas))
+    @call.merge_meta!(FALAS => falas)
+    falas
   end
 
   def transcrever_e_guardar(credencial)

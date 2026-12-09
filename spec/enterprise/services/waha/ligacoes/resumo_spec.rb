@@ -57,6 +57,27 @@ describe Waha::Ligacoes::Resumo do
       expect(Crm::Ai::TranscriptionClient).to have_received(:new).with(credential: hash_including(api_key: 'sk-da-conta', source: :hook))
     end
 
+    it 'na ligação que a agente de IA atendeu (caixa WAHA), usa as falas da ligação e não transcreve o áudio de novo' do
+      inbox = create(:inbox, account: account, channel: create(:channel_api, account: account))
+      da_caixa = create(:conversation, account: account, inbox: inbox)
+      ligacao_da_ia = create(:call, account: account, inbox: inbox, conversation: da_caixa, contact: da_caixa.contact, provider: :waha,
+                                    provider_call_id: 'C9', status: 'completed', meta: { 'gravacao' => { 'estado' => 'pronta' } })
+      ligacao_da_ia.recording.attach(io: Rails.root.join('spec/assets/sample.ogg').open, filename: 'ligacao.ogg', content_type: 'audio/ogg')
+      ligacao_da_ia.merge_meta!('falas_ao_vivo' => [{ 'lado' => 'agente', 'texto' => 'Oi! Aqui é a Bia.', 't' => 1 },
+                                                    { 'lado' => 'cliente', 'texto' => 'Quero visitar o apartamento.', 't' => 6 }])
+      chave_da_conta
+      allow(transcricao).to receive(:transcribe_segments)
+      allow(ia).to receive(:create).and_return(text: { quis: 'Visitar o apartamento.', combinado: '' }.to_json)
+
+      described_class.new(ligacao_da_ia).perform
+
+      ligacao_da_ia.reload
+      expect(transcricao).not_to have_received(:transcribe_segments)
+      expect(ligacao_da_ia.meta['falas'].pluck('lado', 't')).to eq([['atendente', 1], ['cliente', 6]])
+      expect(ligacao_da_ia.transcript).to eq("Atendente: Oi! Aqui é a Bia.\nCliente: Quero visitar o apartamento.")
+      expect(ligacao_da_ia.meta['resumo']).to include('estado' => 'pronto', 'quis' => 'Visitar o apartamento.')
+    end
+
     it 'sem fala nos dois lados: "não deu", sem gastar o resumo' do
       chave_da_conta
       allow(transcricao).to receive(:transcribe_segments).and_return(trechos([0, 'Tchau', 0.95]))
