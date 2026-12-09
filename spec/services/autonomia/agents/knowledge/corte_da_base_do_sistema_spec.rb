@@ -59,6 +59,13 @@ RSpec.describe Autonomia::Agents::Knowledge::CorteDaBaseDoSistema do
     expect(textos.map(&:length)).to all(be <= teto)
   end
 
+  it 'cabe no teto mesmo com o título enorme' do
+    textos = described_class.new("### #{'T' * 1497}\n\n#{frase(1)}\n").trechos.pluck(:text)
+
+    expect(textos.map(&:length)).to all(be <= teto)
+    expect(textos.join).to include(frase(1))
+  end
+
   it 'corta as bases de verdade (contratados e Guia) dentro do teto', :aggregate_failures do
     bases = Dir[Rails.root.join('app/services/autonomia/agents/contratados/*/base/*.md')] +
             [Autonomia::Guide::Seed::KB_PATH.to_s, *Dir[Rails.root.join('lib/operator_guide/pacotes/**/guia-produto.md')]]

@@ -66,13 +66,17 @@ class Autonomia::Agents::Knowledge::CorteDaBaseDoSistema
     primeira, *linhas = bloco.lines.map(&:rstrip)
     fixas, corpo = @fixa ? linhas.partition { |linha| @fixa.call(linha) } : [[], linhas]
     cabecalho = [primeira, *fixas].join("\n")
-    if TETO - cabecalho.length - SEPARADOR.length < CORPO_MINIMO
-      cabecalho = primeira
-      corpo = linhas
-    end
+    cabecalho, corpo = sem_fixas(primeira, linhas) if TETO - cabecalho.length - SEPARADOR.length < CORPO_MINIMO
     blocos = [{ tipo: :titulo, nivel: 1, texto: cabecalho }] + paragrafos(corpo).map { |texto| { tipo: :paragrafo, texto: texto } }
     Autonomia::Agents::Knowledge::CortePorSecao.new(blocos, documento: nil, maximo: TETO - cabecalho.length - SEPARADOR.length,
                                                             itens: false).trechos.pluck(:text)
+  end
+
+  # Cabeçalho longo demais: as fixas descem para o corpo; e o título que sozinho não deixa CORPO_MINIMO (nenhuma base de
+  # hoje) vai inteiro ao corpo, com o começo dele no cabeçalho, para o corte nunca receber máximo zero.
+  def sem_fixas(primeira, linhas)
+    limite = TETO - SEPARADOR.length - CORPO_MINIMO
+    primeira.length <= limite ? [primeira, linhas] : [primeira[0, limite], [primeira, *linhas]]
   end
 
   # Os parágrafos do corpo (separados por linha em branco). A lista em que toda linha é item, e a tabela em que toda
