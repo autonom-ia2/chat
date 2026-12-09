@@ -45,3 +45,13 @@ tabela; uma de 5.000 slides; o glossário em PDF; e tabelas e listas longas sint
 - `bundle exec rubocop` nos 18 arquivos Ruby tocados: sem ofensas.
 - Specs novos (um por ALTO, um por MÉDIO) conferidos pelo mesmo script contra o código antigo e o novo; a suíte roda
   na CI.
+
+## Rodada 2 do Codex (127f2d01a5)
+
+| Achado | Conserto | Prova |
+|---|---|---|
+| ALTO: cabeçalho DOCX com gridSpan copiava a célula por coluna antes do teto | `titulos_das_colunas` confere o tamanho antes de juntar e reaproveita a mesma string; título longo decide "sem rótulos" antes de expandir | célula de 8 MB × 63 colunas: +103 MB (antes +563 MB), mesmo texto |
+| MÉDIO (regressão no PDF): item repetido prendia o cursor do `PaiDoItem` | `PaiDoItem` volta à regra do 896d368f5c (1º trecho da seção com o item inteiro), com uma busca `byteindex` no texto da seção e memo por item | trechos **e `trecho_da_secao`** idênticos ao 896d368f5c em docx/json/md/pptx, PDF do glossário, tabelas de 1.000 e 20.000 fileiras e nas duas sondas (160 fileiras repetidas + 1; 170 itens repetidos + 1) |
+| MÉDIO: notas do 1º slide do PPTX estouravam o orçamento parcial | orçamento nasce do máximo previsto da apresentação inteira (XML de cada slide + margem), trocado pelo lido slide a slide | slide 10 + notas 200.001 + slide 20k: blocos com as notas, texto igual ao da flag desligada |
+
+Specs novos: um por achado (docx_blocos, corte_por_secao, pptx_blocos). Rubocop limpo nos arquivos alterados. Placar pago não rodou: o corte do material medido não mudou.

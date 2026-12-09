@@ -96,10 +96,14 @@ module Autonomia::Agents::Knowledge::Processors::DocxTabelas
   # Blocos::MAXIMO_DO_TITULO_DA_COLUNA: o tamanho é conferido antes de juntar, para a célula enorme mesclada em 63
   # colunas não virar 63 cópias.
   def titulos_das_colunas(grades)
-    colunas = (0...grades.map(&:size).max.to_i).map { |coluna| grades.filter_map { |grade| grade[coluna].presence }.uniq }
+    colunas = (0...grades.map(&:size).max.to_i).map { |coluna| valores_da_coluna(grades, coluna) }
     return if colunas.any? { |valores| titulo_longo?(valores) }
 
     colunas.map { |valores| valores.one? ? valores.first : valores.join(' ') }
+  end
+
+  def valores_da_coluna(grades, coluna)
+    grades.filter_map { |grade| grade[coluna].presence }.uniq
   end
 
   def titulo_longo?(valores)
