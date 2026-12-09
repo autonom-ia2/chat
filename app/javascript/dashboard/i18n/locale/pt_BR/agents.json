@@ -946,7 +946,12 @@
             "LIGAR_TODAS_MUDAVEIS_SR": "Ligar as perguntas de {bloco} que dá para mudar",
             "DESLIGAR_TODAS_MUDAVEIS_SR": "Desligar as perguntas de {bloco} que dá para mudar",
             "PERGUNTA": "Pergunta",
-            "NAO_PERGUNTA": "Não pergunta"
+            "NAO_PERGUNTA": "Não pergunta",
+            "OFERECE": "Oferece",
+            "NAO_OFERECE": "Não oferece",
+            "MELHORIAS": "Mais {n} melhoria oferecida depois do preço | Mais {n} melhorias oferecidas depois do preço",
+            "SEM_MELHORIAS": "Nenhuma melhoria oferecida depois do preço",
+            "MELHORIAS_NOTA": "Depois de mostrar o preço, {nome} cita até 3 destas melhorias, só as que o plano ainda não tem ou dá para aumentar, uma vez só. Se o cliente quiser, mostra o preço novo."
           }
         },
         "PAGINA": {
@@ -4523,14 +4528,15 @@
         "VER_ARIA": "Ver o que {nome} pergunta",
         "GAVETA_MUDA": "Escolha o que mais {nome} pergunta antes de cotar. Ligada: {nome} pergunta ao cliente e a resposta entra na cotação, que sai mais certa. Desligada: {nome} não pergunta.",
         "GAVETA_VE": "{nome} faz as perguntas ligadas, uma por vez, antes de cotar. Para mudar esta lista, fale com quem cuida dos agentes na sua conta.",
-        "ERRO_ABERTA": "Não deu para salvar. A pergunta voltou a ficar como estava. Toque nela de novo. Se não der, fale com o suporte da Autonom.ia.",
+        "ERRO_ABERTA": "Não deu para salvar. O que você tocou voltou a ficar como estava. Toque de novo. Se não der, fale com o suporte da Autonom.ia.",
         "ERRO_FECHADA": "Não deu para salvar a mudança nas perguntas de {nome}. Ficou como estava. Toque em Alterar e mude de novo. Se não der, fale com o suporte da Autonom.ia.",
         "NOTA_MUDA_COM_OFERTAS": "Antes de cotar, {nome} pergunta ao cliente o que a cotação precisa, uma pergunta por vez. Depois do preço, {nome} oferece as melhorias que você escolher. O que você mudar vale já na próxima mensagem do cliente.",
         "NOTA_VE_COM_OFERTAS": "Antes de cotar, {nome} pergunta ao cliente o que a cotação precisa, uma pergunta por vez. Depois do preço, {nome} oferece as melhorias ligadas.",
         "OFERTAS": "{n} melhoria oferecida depois do preço | {n} melhorias oferecidas depois do preço",
         "SEM_OFERTAS": "Nenhuma melhoria oferecida depois do preço",
-        "GAVETA_MUDA_COM_OFERTAS": "Escolha o que mais {nome} pergunta. Antes de cotar: a resposta entra na cotação, que sai mais certa. Depois do preço: {nome} oferece a melhoria ao cliente e, se ele quiser, mostra o preço novo. Desligada: {nome} não pergunta.",
-        "GAVETA_VE_COM_OFERTAS": "{nome} faz as perguntas ligadas, uma por vez: antes de cotar, o que a cotação precisa; depois do preço, as melhorias que oferece ao cliente. Para mudar esta lista, fale com quem cuida dos agentes na sua conta."
+        "GAVETA_MUDA_COM_OFERTAS": "Ligue o que {nome} deve fazer. Antes de cotar: {nome} pergunta, e a resposta entra na cotação, que sai mais certa. Depois do preço: {nome} oferece a melhoria e, se o cliente quiser, mostra o preço novo. Desligada: {nome} não pergunta nem oferece.",
+        "GAVETA_VE_COM_OFERTAS": "{nome} faz as perguntas ligadas, uma por vez: antes de cotar, o que a cotação precisa; depois do preço, as melhorias que oferece ao cliente. Para mudar esta lista, fale com quem cuida dos agentes na sua conta.",
+        "TITULO_COM_OFERTAS": "O que {nome} pergunta e oferece"
       }
     }
   }

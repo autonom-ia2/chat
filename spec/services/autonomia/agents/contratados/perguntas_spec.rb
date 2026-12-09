@@ -51,15 +51,14 @@ RSpec.describe Autonomia::Agents::Contratados::Perguntas do
       expect(lista.find { |item| item['id'] == 'anuais' }).to include('fixa' => false, 'tirada' => false)
     end
 
-    # #3569: as ofertas depois do preço vêm no bloco próprio, marcadas `depois`, com a condição de quando o agente oferece.
-    it 'marca as ofertas depois do preço com o bloco e a condição' do
+    # #3569: as ofertas depois do preço vêm no bloco próprio, marcadas `depois`.
+    it 'marca as ofertas depois do preço com o bloco delas' do
       lista = I18n.with_locale(:pt_BR) { described_class.para_tela(agente('seguro_auto_justos', %w[vidros])) }
 
-      vidros = lista.find { |item| item['id'] == 'vidros' }
-      expect(vidros).to include('texto' => 'Quer incluir a assistência de vidros?', 'bloco' => 'Depois do preço',
-                                'fixa' => false, 'tirada' => false, 'depois' => true)
-      expect(vidros['se']).to start_with('o plano que o cliente olha ainda não tiver isso')
-      expect(lista.find { |item| item['id'] == 'leilao' }.keys).not_to include('depois', 'se')
+      expect(lista.find { |item| item['id'] == 'vidros' })
+        .to eq('id' => 'vidros', 'texto' => 'Quer incluir a assistência de vidros?', 'bloco' => 'Melhorias depois do preço',
+               'fixa' => false, 'tirada' => false, 'depois' => true)
+      expect(lista.find { |item| item['id'] == 'leilao' }.keys).not_to include('depois')
     end
 
     it 'nil para quem não é contratado' do

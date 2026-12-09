@@ -154,7 +154,7 @@ describe('PerguntasDoContratado (#3505)', () => {
     await flushPromises();
 
     expect(alerta).toHaveBeenCalledWith(
-      'Não deu para salvar. A pergunta voltou a ficar como estava. Toque nela de novo. Se não der, fale com o suporte da Autonom.ia.'
+      'Não deu para salvar. O que você tocou voltou a ficar como estava. Toque de novo. Se não der, fale com o suporte da Autonom.ia.'
     );
     expect(wrapper.emitted('atualizado')).toBeUndefined();
     expect(
@@ -223,7 +223,7 @@ describe('PerguntasDoContratado (#3505)', () => {
     ).not.toBeNull();
   });
 
-  // #3569 — o bloco "Depois do preço" (Justos): conta à parte, mostra a condição e grava junto das perguntas.
+  // #3569 — o bloco "Depois do preço" (Justos): conta à parte, explica como oferece e grava junto das perguntas.
   describe('with the "Depois do preço" block', () => {
     const COM_OFERTAS = [
       {
@@ -243,20 +243,18 @@ describe('PerguntasDoContratado (#3505)', () => {
       {
         id: 'carro_reserva_maior',
         texto: 'Quer carro reserva por mais dias?',
-        bloco: 'Depois do preço',
+        bloco: 'Melhorias depois do preço',
         fixa: false,
         tirada: true,
         depois: true,
-        se: 'o plano que o cliente olha ainda não tiver isso. Pergunta uma vez, depois de mostrar o preço',
       },
       {
         id: 'vidros',
         texto: 'Quer incluir a assistência de vidros?',
-        bloco: 'Depois do preço',
+        bloco: 'Melhorias depois do preço',
         fixa: false,
         tirada: true,
         depois: true,
-        se: 'o plano que o cliente olha ainda não tiver isso. Pergunta uma vez, depois de mostrar o preço',
       },
     ];
 
@@ -268,6 +266,7 @@ describe('PerguntasDoContratado (#3505)', () => {
       expect(wrapper.get('[data-ofertas]').text()).toBe(
         'Nenhuma melhoria oferecida depois do preço'
       );
+      expect(wrapper.text()).toContain('O que Juliete pergunta e oferece');
       expect(wrapper.text()).toContain(
         'Depois do preço, Juliete oferece as melhorias que você escolher.'
       );
@@ -276,12 +275,18 @@ describe('PerguntasDoContratado (#3505)', () => {
     it('turns an offer on and saves it with the questions', async () => {
       const wrapper = montar({ agente: agente(COM_OFERTAS), nome: 'Juliete' });
       await abrir(wrapper);
-      no('[data-bloco="Depois do preço"] h3 button').click();
+      no('[data-bloco="Melhorias depois do preço"] h3 button').click();
       await flushPromises();
       const gaveta = no('[role="dialog"]');
       expect(gaveta.textContent).toContain(
-        'Só pergunta se o plano que o cliente olha ainda não tiver isso.'
+        'Depois de mostrar o preço, Juliete cita até 3 destas melhorias'
       );
+      expect(gaveta.querySelector('[data-ligadas]').textContent.trim()).toBe(
+        '1'
+      );
+      expect(
+        gaveta.querySelector('[data-melhorias-ligadas]').textContent.trim()
+      ).toBe('Nenhuma melhoria oferecida depois do preço');
       no('[data-pergunta="vidros"][role="switch"]').click();
       await flushPromises();
 
@@ -294,6 +299,23 @@ describe('PerguntasDoContratado (#3505)', () => {
       expect(wrapper.get('[data-ofertas]').text()).toBe(
         '1 melhoria oferecida depois do preço'
       );
+      expect(no('[data-melhorias-ligadas]').textContent.trim()).toBe(
+        'Mais 1 melhoria oferecida depois do preço'
+      );
+    });
+
+    it('whoever only views reads "Oferece" or "Não oferece" on the upgrades', async () => {
+      const wrapper = montar({
+        agente: agente(COM_OFERTAS),
+        nome: 'Juliete',
+        podeMudar: false,
+      });
+      await abrir(wrapper);
+      no('[data-bloco="Melhorias depois do preço"] h3 button').click();
+      await flushPromises();
+      expect(no('[data-pergunta="vidros"][data-so-ler]').textContent).toContain(
+        'Não oferece'
+      );
     });
   });
 
@@ -301,5 +323,6 @@ describe('PerguntasDoContratado (#3505)', () => {
     const wrapper = montar();
     expect(wrapper.find('[data-ofertas]').exists()).toBe(false);
     expect(wrapper.text()).not.toContain('Depois do preço');
+    expect(wrapper.text()).toContain('O que Bia pergunta');
   });
 });

@@ -1176,8 +1176,7 @@ en:
           quem_dirige: 'Who drives'
           viagem: 'The trip'
           viajantes: 'Who travels'
-          depois_do_preco: 'After the price'
-        se_depois: "the plan the customer is looking at doesn't have it yet. Asks once, after showing the price"
+          depois_do_preco: 'Upgrades after the price'
         seguro_auto_justos:
           placa: "What is the car's plate?"
           cep_pernoite: 'What is the ZIP code where the car stays overnight?'

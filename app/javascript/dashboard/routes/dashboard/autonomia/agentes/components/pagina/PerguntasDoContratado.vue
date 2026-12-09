@@ -106,7 +106,7 @@ watch(
       id="perguntas-do-contratado-titulo"
       class="m-0 text-lg font-semibold text-n-slate-12"
     >
-      {{ t(`${NS}.TITULO`, { nome }) }}
+      {{ t(`${NS}.${comOfertas('TITULO')}`, { nome }) }}
     </h2>
     <p class="m-0 text-sm text-n-slate-11">
       {{
@@ -159,7 +159,7 @@ watch(
 
     <AgenteGaveta
       v-if="aberta"
-      :titulo="t(`${NS}.TITULO`, { nome })"
+      :titulo="t(`${NS}.${comOfertas('TITULO')}`, { nome })"
       :pode-fechar="podeFechar"
       guarda-no-x
       @fechar="fechar"

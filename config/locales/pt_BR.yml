@@ -2295,8 +2295,7 @@ pt_BR:
           quem_dirige: "Quem dirige"
           viagem: "A viagem"
           viajantes: "Quem viaja"
-          depois_do_preco: "Depois do preço"
-        se_depois: "o plano que o cliente olha ainda não tiver isso. Pergunta uma vez, depois de mostrar o preço"
+          depois_do_preco: "Melhorias depois do preço"
         seguro_auto_justos:
           placa: "Qual a placa do carro?"
           cep_pernoite: "Qual o CEP onde o carro dorme?"

@@ -45,17 +45,17 @@ module Autonomia::Agents::Contratados::Perguntas
         'instrucao' => 'Se o carro é usado em aplicativo ou táxi, ou se é elétrico, blindado ou tem kit gás. Sim: ' \
                        '`fora_do_perfil` com o caso dele e siga a 7.6; não: siga.' },
       { 'id' => 'carro_reserva_maior', 'bloco' => 'depois_do_preco', 'depois' => true,
-        'instrucao' => 'Carro reserva por mais dias, quando o plano não tem carro reserva ou tem menos dias que o máximo. ' \
-                       'Quer: `carro_reserva: "maximo"`, ou os dias que ele disser.' },
+        'instrucao' => 'Carro reserva por mais dias, a não ser que ele já tenha pedido o máximo. Quer: ' \
+                       '`carro_reserva: "maximo"`, ou os dias que ele disser.' },
       { 'id' => 'franquia_menor', 'bloco' => 'depois_do_preco', 'depois' => true,
         'instrucao' => 'Franquia menor na batida, quando o plano tem batida (colisão) com franquia maior que a reduzida. ' \
                        'Quer: `colisao: "reduzida"`.' },
       { 'id' => 'mais_terceiros', 'bloco' => 'depois_do_preco', 'depois' => true,
-        'instrucao' => 'Mais proteção para os outros (danos a outros carros e a outras pessoas), quando o plano tem ' \
-                       'menos que o máximo. Quer: `danos_materiais`, `danos_corporais` e `danos_morais` em "maximo", ou ' \
-                       'o valor que ele disser.' },
+        'instrucao' => 'Mais proteção para os outros (danos a outros carros e a outras pessoas), a não ser que ele já ' \
+                       'tenha pedido o máximo. Quer: `danos_materiais` e `danos_corporais` em "maximo", ou o valor que ' \
+                       'ele disser.' },
       { 'id' => 'morte_e_invalidez', 'bloco' => 'depois_do_preco', 'depois' => true,
-        'instrucao' => 'Valor maior para morte ou invalidez de quem está no carro, quando o plano tem menos que o ' \
+        'instrucao' => 'Valor maior para morte ou invalidez de quem está no carro, a não ser que ele já tenha pedido o ' \
                        'máximo. Quer: `morte_e_invalidez: "maximo"`, ou o valor que ele disser.' },
       { 'id' => 'vidros', 'bloco' => 'depois_do_preco', 'depois' => true,
         'instrucao' => 'Assistência de vidros, quando o plano não tem. Quer: `vidros: true`.' },
@@ -122,7 +122,7 @@ module Autonomia::Agents::Contratados::Perguntas
       linha = { 'id' => item['id'], 'texto' => I18n.t("#{I18N}.#{modelo}.#{item['id']}"),
                 'bloco' => I18n.t("#{I18N}.blocos.#{item['bloco']}"), 'fixa' => item['fixa'] == true,
                 'tirada' => !(item['fixa'] || ligadas.include?(item['id'])) }
-      item['depois'] ? linha.merge('depois' => true, 'se' => I18n.t("#{I18N}.se_depois")) : linha
+      item['depois'] ? linha.merge('depois' => true) : linha
     end
   end
 
