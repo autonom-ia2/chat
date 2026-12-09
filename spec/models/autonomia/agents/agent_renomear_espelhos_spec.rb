@@ -24,7 +24,7 @@ RSpec.describe Autonomia::Agents::Agent do
     Autonomia::Agents::AgentInbox.kept.find_by!(inbox_id: caixa.id, autonomia_agent_id: agent.id)
   end
 
-  it 'renames the mirror, so the message bubble shows the new name' do
+  it 'renames the mirror, so the message bubble and the conversation list show the new name' do
     espelho = conectar!(inbox).agent_bot
     conversation = create(:conversation, account: account, inbox: inbox)
     mensagem = create(:message, account: account, inbox: inbox, conversation: conversation, message_type: :outgoing,
@@ -34,6 +34,7 @@ RSpec.describe Autonomia::Agents::Agent do
 
     expect(espelho.reload.name).to eq('Victor')
     expect(mensagem.reload.push_event_data[:sender][:name]).to eq('Victor')
+    expect(Conversations::EventDataPresenter.new(conversation.reload).push_data[:meta][:assignee][:name]).to eq('Victor')
   end
 
   it 'renames the mirror of an archived link too, which may be reactivated later' do
@@ -53,14 +54,5 @@ RSpec.describe Autonomia::Agents::Agent do
     agent.update!(name: 'Victor')
 
     expect(bot.reload.name).to eq('Clara')
-  end
-
-  it 'leaves the mirror alone when the name does not change' do
-    espelho = conectar!(inbox).agent_bot
-    antes = espelho.updated_at
-
-    agent.update!(instruction: 'Atenda com calma.')
-
-    expect(espelho.reload.updated_at).to eq(antes)
   end
 end

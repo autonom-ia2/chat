@@ -319,7 +319,7 @@ module Autonomia
       # coluna `instruction` (oculta); `config` — topic_map/knowledge_summary/confidence — acabou de
       # ser gravado por recompute_overall! no mesmo agente, então NÃO é tocado (preservado por
       # omissão). Não dispara recompute_overall! de volta (não mexe em config/sources): sem loop.
-      # Agent não tem callbacks → update_all é seguro. Retorna true se ganhou a escrita.
+      # Nenhum callback do Agent (Espelhos) depende de `instruction` → update_all é seguro. Retorna true se ganhou a escrita.
       def refresh_instruction!(new_instruction, expected_instruction:)
         recusar_se_instrucao_mantida!
         rows = self.class.kept.where(id: id, mode: self.class.modes[:guided], instruction: expected_instruction)
@@ -332,7 +332,7 @@ module Autonomia
       # Usado por RefreshInstructionJob.enqueue p/ deduplicar a rajada de uploads. P2 (Onda 6) —
       # escrita ATÔMICA por chave (jsonb_set): toca SÓ `knowledge_refresh_token`, sem read-modify-write,
       # fechando a corrida de config end-to-end (não clobbera topic_map/knowledge_* nem um save do
-      # PanelTune que ocorra entre o reload e o write). Agent não tem callbacks → update_all é seguro.
+      # PanelTune que ocorra entre o reload e o write). Nenhum callback do Agent depende do token → update_all é seguro.
       def bump_knowledge_refresh_token!
         token = SecureRandom.hex(8)
         self.class.kept.where(id: id).update_all(
