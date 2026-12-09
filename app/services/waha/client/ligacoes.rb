@@ -10,6 +10,12 @@ module Waha::Client::Ligacoes
     get("/api/#{session}/c2y/calls")
   end
 
+  # Ligar para o cliente (#3509, motor com "place" em callsFeatures): o motor consulta o número e manda a oferta. `ref` é a chave de
+  # idempotência do painel: o mesmo ref em até 2 min devolve a mesma ligação, sem outra oferta.
+  def c2y_call_place(session:, to:, ref:)
+    post("/api/#{session}/c2y/calls", { to: to, ref: ref }, timeout: ACCEPT_TIMEOUT)
+  end
+
   def c2y_call_accept(session:, call_id:)
     post("/api/#{session}/c2y/calls/#{URI.encode_www_form_component(call_id)}/accept", nil, timeout: ACCEPT_TIMEOUT)
   end
