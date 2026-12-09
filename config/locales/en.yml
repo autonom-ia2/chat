@@ -1164,6 +1164,31 @@ en:
       # #3270: the private note to the team when the hired agent is paused (free days over, account not released).
       pausado:
         nota: 'The free days are over. The agent is paused and does not answer customers. The conversation came to the team: answer it here. To release the agent, talk to Hub2You.'
+      # #3505: what the ready-made agent asks, on the "What {nome} asks" screen (Contratados::Perguntas).
+      perguntas:
+        blocos:
+          carro: 'The car'
+          cliente: 'The customer'
+          quem_dirige: 'Who drives'
+          viagem: 'The trip'
+          viajantes: 'Who travels'
+        seguro_auto_justos:
+          placa: "What is the car's plate?"
+          cep_pernoite: 'What is the ZIP code where the car stays overnight?'
+          cpf: 'What is the CPF of the person who will own the insurance?'
+          ja_tem_seguro: 'Is the car insured today?'
+          cep_residencia: 'Do you live at the same ZIP code where the car stays overnight? If not, what is your home ZIP code?'
+          menor_de_24: 'Does anyone under 24 drive the car?'
+          condutor_principal: 'Does someone else drive the car more than the insurance owner?'
+          leilao: 'Was the car bought at auction or ever declared a total loss?'
+          modificado: 'Does the car have any change from the factory original?'
+          uso: 'Is the car used for ride-hailing or as a taxi, electric, armored, or fitted with a gas kit?'
+        seguro_viagem_universal:
+          destinos: 'Where is the trip to?'
+          datas: 'What are the departure and return dates?'
+          idades: 'How old is each traveler?'
+          motivo: 'Is the trip for leisure, study, work or a cruise? Is any traveler pregnant?'
+          anuais: 'Do you travel several times a year? (the quote also shows the annual plans)'
       recusa:
         indisponivel: 'This ready-made agent is not available for this account right now. Contact Autonom.ia support.'
         sem_chave_de_ia: "Your account's artificial intelligence is not turned on yet. Nothing was created. Whoever manages the account turns it on in Settings, under Integrations."
@@ -1172,6 +1197,7 @@ en:
         sobre_corretora: 'The brokerage introduction can have up to %{maximo} characters.'
         horario_equipe: 'Mark at least one day when your team works, with the closing time after the opening time.'
         comportamento: 'Choose a way of serving: consultative or objective.'
+        perguntas: 'We could not save the questions. Open the list again and choose the questions once more.'
         marcador: 'This text has a reserved code (a word starting with $). Remove it and try again.'
         # #3273: the brokerage commission of the ready-made agent (only the account admin changes it, on screen).
         acesso_pendente: 'Save the insurer access first. The commission can be changed once the access is checked.'
