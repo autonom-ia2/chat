@@ -4054,9 +4054,9 @@
     "envelope": "quote_agent",
     "modelo": "Autonomia::Agents::Agent",
     "origem": [
-      "app/controllers/api/v1/accounts/autonomia/insurance/quote_agent_controller.rb:42",
-      "app/controllers/api/v1/accounts/autonomia/insurance/quote_agent_controller.rb:57",
-      "app/controllers/api/v1/accounts/autonomia/insurance/quote_agent_controller.rb:71"
+      "app/controllers/api/v1/accounts/autonomia/insurance/quote_agent_controller.rb:43",
+      "app/controllers/api/v1/accounts/autonomia/insurance/quote_agent_controller.rb:59",
+      "app/controllers/api/v1/accounts/autonomia/insurance/quote_agent_controller.rb:81"
     ],
     "sem_corpo": false
   },
@@ -12667,9 +12667,9 @@
     "envelope": "quote_agent",
     "modelo": "Autonomia::Agents::Agent",
     "origem": [
-      "app/controllers/api/v1/accounts/autonomia/insurance/quote_agent_controller.rb:23",
-      "app/controllers/api/v1/accounts/autonomia/insurance/quote_agent_controller.rb:57",
-      "app/controllers/api/v1/accounts/autonomia/insurance/quote_agent_controller.rb:71"
+      "app/controllers/api/v1/accounts/autonomia/insurance/quote_agent_controller.rb:24",
+      "app/controllers/api/v1/accounts/autonomia/insurance/quote_agent_controller.rb:59",
+      "app/controllers/api/v1/accounts/autonomia/insurance/quote_agent_controller.rb:81"
     ],
     "sem_corpo": false
   },
@@ -25454,9 +25454,9 @@
     "envelope": "quote_agent",
     "modelo": "Autonomia::Agents::Agent",
     "origem": [
-      "app/controllers/api/v1/accounts/autonomia/insurance/quote_agent_controller.rb:42",
-      "app/controllers/api/v1/accounts/autonomia/insurance/quote_agent_controller.rb:57",
-      "app/controllers/api/v1/accounts/autonomia/insurance/quote_agent_controller.rb:71"
+      "app/controllers/api/v1/accounts/autonomia/insurance/quote_agent_controller.rb:43",
+      "app/controllers/api/v1/accounts/autonomia/insurance/quote_agent_controller.rb:59",
+      "app/controllers/api/v1/accounts/autonomia/insurance/quote_agent_controller.rb:81"
     ],
     "sem_corpo": false
   },

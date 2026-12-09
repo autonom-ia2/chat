@@ -243,5 +243,29 @@ RSpec.describe 'Autonomia Insurance Quote Agent API', type: :request do
 
       expect(response).to have_http_status(:unauthorized).or have_http_status(:forbidden)
     end
+
+    it 'recusa a função que só vê a Cotação (insurance_view), sem gravar' do
+      post base, params: dados, headers: admin.create_new_auth_token, as: :json
+      papel = create(:custom_role, account: account, permissions: ['insurance_view'])
+      atendente.account_users.find_by(account: account).update!(custom_role: papel)
+
+      get base, headers: atendente.create_new_auth_token, as: :json
+      expect(response).to have_http_status(:ok)
+
+      patch base, params: { quote_agent: { broker_name: 'Outra' } }, headers: atendente.create_new_auth_token, as: :json
+      expect(response).to have_http_status(:unauthorized).or have_http_status(:forbidden)
+      expect(Autonomia::Agents::Agent.last.config.dig('agente_de_cotacao', 'nome_corretora')).to eq('Corretora Exemplo')
+    end
+
+    # O horário em texto só vale na criação: na alteração, aceitar e ignorar responderia 200 sem mudar nada.
+    it 'recusa o horário em texto apontando o campo do horário, sem gravar' do
+      post base, params: dados, headers: admin.create_new_auth_token, as: :json
+      patch base, params: { quote_agent: { broker_name: 'Outra', business_hours: 'das 8h às 20h' } },
+                  headers: admin.create_new_auth_token, as: :json
+
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(response.parsed_body).to include('error' => 'horario_invalido', 'campo' => 'horario_equipe')
+      expect(Autonomia::Agents::Agent.last.config.dig('agente_de_cotacao', 'nome_corretora')).to eq('Corretora Exemplo')
+    end
   end
 end

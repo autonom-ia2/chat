@@ -108,6 +108,22 @@ RSpec.describe Autonomia::Insurance::QuoteAgent::DadosDaCorretora do
       expect(lia.instrucao_do_sistema).to include('Você é Bia, e atende pela corretora Seguros do Vale.')
     end
 
+    # Corrida: o agente da tela "Foto e nome" foi lido antes de outra gaveta gravar; trocar o nome não pode regravar o
+    # `config` velho por cima do que ela gravou.
+    it 'não apaga o que outra gaveta gravou depois que o agente foi lido' do
+      lia = criar_lia
+      lido_antes = Autonomia::Agents::Agent.find(lia.id)
+      described_class.new(agent: lia, sobre_corretora: 'Atendemos todo o Vale.').call
+      lia.reload.update!(config: lia.config.merge('perguntas_da_cotacao' => { 'auto' => ['uso'] }))
+
+      lido_antes.update!(name: '  Bia  ')
+
+      config = lia.reload.config
+      expect(config.dig(chave, 'nome_agente')).to eq('Bia')
+      expect(config.dig(chave, 'sobre_corretora')).to eq('Atendemos todo o Vale.')
+      expect(config['perguntas_da_cotacao']).to eq('auto' => ['uso'])
+    end
+
     it 'recusa nome com marcador da instrução' do
       lia = criar_lia
 

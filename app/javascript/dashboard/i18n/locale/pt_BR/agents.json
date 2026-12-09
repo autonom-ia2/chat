@@ -4527,7 +4527,11 @@
         "SEM_SOBRE": "Sem apresentação ainda. {nome} diz só o nome da corretora.",
         "HORARIO_AJUDA": "Fora desse horário, {nome} continua atendendo. Quando o cliente quer falar com a equipe, {nome} avisa quando ela volta.",
         "HORARIO_DE_ANTES": "Hoje está escrito: “{horario}”. Marque abaixo os dias e as horas da sua equipe e salve.",
-        "SEM_PERMISSAO": "Para mudar, peça a quem administra a conta."
+        "SEM_PERMISSAO": "Para mudar, peça a quem administra a conta.",
+        "CORRETORA": "Corretora",
+        "ALTERAR_CORRETORA_ARIA": "Alterar a corretora",
+        "JEITO": "Jeito de atender",
+        "ALTERAR_JEITO_ARIA": "Alterar o jeito de atender"
       }
     }
   }

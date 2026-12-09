@@ -41,11 +41,17 @@ module Autonomia::Agents::AgenteDeCotacao
   end
 
   # A Lia de antes de #380, sem escolhas guardadas, lê a coluna: não há o que levar.
+  # Lê o `config` do banco sob a trava da linha (o save já está numa transação): o objeto em memória pode ter sido lido
+  # antes de outra gaveta gravar (as escolhas, as perguntas), e regravá-lo inteiro apagaria o que ela gravou. Só a chave
+  # das escolhas muda; o resto vem do banco, ou do que este mesmo save muda no `config`.
   def levar_nome_da_lia_as_escolhas
-    escolhas = ::Autonomia::Insurance::QuoteAgent::Escolhas.da_lia(self)
-    return if escolhas.nil? || escolhas['nome_agente'] == name
+    chave = ::Autonomia::Insurance::QuoteAgent::Builder::ESCOLHAS_DA_CORRETORA
+    no_banco = self.class.where(id: id).lock.pick(:config).to_h
+    escolhas = no_banco[chave]
+    nome = name.to_s.strip
+    return if !escolhas.is_a?(Hash) || escolhas['nome_agente'] == nome
 
-    self.config = config.to_h.merge(::Autonomia::Insurance::QuoteAgent::Builder::ESCOLHAS_DA_CORRETORA =>
-                                      escolhas.merge('nome_agente' => name))
+    base = will_save_change_to_config? ? config.to_h : no_banco
+    self.config = base.merge(chave => escolhas.merge('nome_agente' => nome))
   end
 end
