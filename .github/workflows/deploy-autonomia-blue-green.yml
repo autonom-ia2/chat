@@ -707,10 +707,16 @@ jobs:
           docker run --rm --env-file "$APP_DIR/.env" --env-file "$APP_DIR/instagram-tester.env" --env-file "$APP_DIR/igcoord/redis.env" --add-host ig-coord.internal:host-gateway --add-host ig-proxy.internal:host-gateway -v "$APP_DIR/igcoord/ca.crt:/run/igcoord/ca.crt:ro" "$IMAGE_URI" bundle exec rails db:chatwoot_prepare
           docker run --rm --env-file "$APP_DIR/.env" --env-file "$APP_DIR/instagram-tester.env" --env-file "$APP_DIR/igcoord/redis.env" --add-host ig-coord.internal:host-gateway --add-host ig-proxy.internal:host-gateway -v "$APP_DIR/igcoord/ca.crt:/run/igcoord/ca.crt:ro" "$IMAGE_URI" bundle exec rails runner 'EmailCampaigns::Reputation::ProviderMonitor.new.call; abort("SES provider preflight failed") if EmailCampaigns::Reputation::ProviderGate.protection.present?'
           systemctl restart chatwoot-web.service
+          # O aviso fica fora do ramo do worker: no blue-green o worker liga depois, pelo SSM, e o valor errado passaria calado.
+          if grep -q '^PONTE_DE_VOZ=' "$APP_DIR/.env" && ! grep -qxF PONTE_DE_VOZ=on "$APP_DIR/.env"; then
+            echo 'PONTE_DE_VOZ existe mas não é exatamente "on": a ponte de voz fica desligada' >&2
+          fi
           if [ "$START_WORKER_AFTER_DEPLOY" = "true" ]; then
             systemctl restart chatwoot-worker.service
+            if grep -qxF PONTE_DE_VOZ=on "$APP_DIR/.env"; then systemctl restart --no-block chatwoot-voz.service || true; fi
           else
             systemctl stop chatwoot-worker.service || true
+            systemctl stop --no-block chatwoot-voz.service || true
           fi
           docker image prune -f
           EOF
@@ -749,6 +755,29 @@ jobs:
           ExecStartPre=-/usr/bin/docker rm -f chatwoot-worker
           ExecStart=/usr/bin/docker run --rm --name chatwoot-worker --env-file /opt/chatwoot/.env --env-file /opt/chatwoot/instagram-tester.env --env-file /opt/chatwoot/igcoord/redis.env --add-host ig-coord.internal:host-gateway --add-host ig-proxy.internal:host-gateway -v /opt/chatwoot/igcoord/ca.crt:/run/igcoord/ca.crt:ro $IMAGE_URI bundle exec sidekiq -C config/sidekiq.yml
           ExecStop=/usr/bin/docker stop -t 30 chatwoot-worker
+
+          [Install]
+          WantedBy=multi-user.target
+          EOF
+
+          # #3530 ponte de voz: o mesmo contêiner do worker com outro comando e até 30 min para terminar as ligações
+          # (docker stop -t 1860 dentro do TimeoutStopSec=1890 do systemd). Só liga com PONTE_DE_VOZ=on no env
+          # (docs/runbooks/ponte-de-voz.md). Ao mudar a unit do worker, mude esta junto.
+          cat > /etc/systemd/system/chatwoot-voz.service <<'EOF'
+          [Unit]
+          Description=Chatwoot ponte de voz
+          After=docker.service network-online.target instagram-coordination-tunnel.service
+          Wants=instagram-coordination-tunnel.service
+          Requires=docker.service
+
+          [Service]
+          Restart=always
+          RestartSec=10
+          TimeoutStopSec=1890
+          EnvironmentFile=/opt/chatwoot/runtime.env
+          ExecStartPre=-/usr/bin/docker rm -f chatwoot-voz
+          ExecStart=/usr/bin/docker run --rm --name chatwoot-voz --env-file /opt/chatwoot/.env --env-file /opt/chatwoot/instagram-tester.env --env-file /opt/chatwoot/igcoord/redis.env --add-host ig-coord.internal:host-gateway --add-host ig-proxy.internal:host-gateway -v /opt/chatwoot/igcoord/ca.crt:/run/igcoord/ca.crt:ro $IMAGE_URI bundle exec bin/ponte_de_voz
+          ExecStop=/usr/bin/docker stop -t 1860 chatwoot-voz
 
           [Install]
           WantedBy=multi-user.target
@@ -796,6 +825,9 @@ jobs:
           sed -i "s|__ECR_REGISTRY__|$ECR_REGISTRY|g" "$RUNNER_TEMP/green-user-data.sh"
           sed -i "s|__ENV_PARAMETER__|$ENV_PARAMETER|g" "$RUNNER_TEMP/green-user-data.sh"
           sed -i "s|__IMAGE_URI__|$IMAGE_URI|g" "$RUNNER_TEMP/green-user-data.sh"
+          # #3530: o EC2 limita o user-data a 16 KB crus e o script já passava de 15,7 KB. Vai em gzip (~4,3 KB): o
+          # cloud-init reconhece o gzip e descompacta sozinho. -n tira nome e hora, para o arquivo sair igual a cada deploy.
+          gzip -9 -n -c "$RUNNER_TEMP/green-user-data.sh" > "$RUNNER_TEMP/green-user-data.sh.gz"
 
       # #1350: green ligada há mais de 2 h que não é a atual nem o rollback (a previous) é esquecida, como a que ficou
       # dois dias ligada depois de um build falho. Aqui só avisa: quem termina é uma pessoa, depois de conferir.
@@ -895,7 +927,7 @@ jobs:
             --subnet-id "$SUBNET_ID" \
             --security-group-ids $SECURITY_GROUP_IDS \
             --iam-instance-profile "Name=$IAM_PROFILE_NAME" \
-            --user-data "file://$RUNNER_TEMP/green-user-data.sh" \
+            --user-data "fileb://$RUNNER_TEMP/green-user-data.sh.gz" \
             --block-device-mappings "[{\"DeviceName\":\"$ROOT_DEVICE_NAME\",\"Ebs\":{\"VolumeSize\":${ROOT_VOLUME_SIZE_GB},\"VolumeType\":\"gp3\",\"Encrypted\":true,\"DeleteOnTermination\":true}}]" \
             --tag-specifications "ResourceType=instance,Tags=[{Key=Name,Value=chatwoot-autonomia-prod-ec2-green-${GITHUB_RUN_ID}},{Key=Project,Value=chatwoot-autonomia},{Key=Environment,Value=prod},{Key=ManagedBy,Value=github-actions},{Key=BlueGreenRole,Value=green}]" "ResourceType=volume,Tags=[{Key=Name,Value=chatwoot-autonomia-prod-ec2-green-${GITHUB_RUN_ID}-root},{Key=Project,Value=chatwoot-autonomia},{Key=Environment,Value=prod},{Key=ManagedBy,Value=github-actions},{Key=BlueGreenRole,Value=green}]" \
             --query 'Instances[0].InstanceId' \
@@ -1104,7 +1136,7 @@ jobs:
           blue_command_id=$(aws ssm send-command \
             --instance-ids "$BLUE_INSTANCE_ID" \
             --document-name AWS-RunShellScript \
-            --parameters 'commands=["set -eu","sudo systemctl stop chatwoot-worker.service"]' \
+            --parameters 'commands=["set -eu","sudo systemctl stop chatwoot-worker.service","sudo systemctl stop --no-block chatwoot-voz.service || true"]' \
             --query 'Command.CommandId' \
             --output text)
 
@@ -1122,7 +1154,7 @@ jobs:
           green_command_id=$(aws ssm send-command \
             --instance-ids "$GREEN_INSTANCE_ID" \
             --document-name AWS-RunShellScript \
-            --parameters 'commands=["set -eu","sudo sed -i /^START_WORKER_AFTER_DEPLOY=/d /opt/chatwoot/runtime.env","echo START_WORKER_AFTER_DEPLOY=true | sudo tee -a /opt/chatwoot/runtime.env","sudo systemctl enable chatwoot-worker.service","sudo systemctl start chatwoot-worker.service","sudo systemctl is-active --quiet chatwoot-worker.service"]' \
+            --parameters 'commands=["set -eu","sudo sed -i /^START_WORKER_AFTER_DEPLOY=/d /opt/chatwoot/runtime.env","echo START_WORKER_AFTER_DEPLOY=true | sudo tee -a /opt/chatwoot/runtime.env","sudo systemctl enable chatwoot-worker.service","sudo systemctl start chatwoot-worker.service","sudo systemctl is-active --quiet chatwoot-worker.service","if sudo grep -qxF PONTE_DE_VOZ=on /opt/chatwoot/.env; then sudo systemctl enable chatwoot-voz.service && sudo systemctl start --no-block chatwoot-voz.service || true; fi"]' \
             --query 'Command.CommandId' \
             --output text)
 
@@ -1328,7 +1360,7 @@ jobs:
             green_stop_command_id=$(aws ssm send-command \
               --instance-ids "$GREEN_INSTANCE_ID" \
               --document-name AWS-RunShellScript \
-              --parameters 'commands=["set -eu","sudo sed -i /^START_WORKER_AFTER_DEPLOY=/d /opt/chatwoot/runtime.env","echo START_WORKER_AFTER_DEPLOY=false | sudo tee -a /opt/chatwoot/runtime.env","sudo systemctl stop chatwoot-worker.service"]' \
+              --parameters 'commands=["set -eu","sudo sed -i /^START_WORKER_AFTER_DEPLOY=/d /opt/chatwoot/runtime.env","echo START_WORKER_AFTER_DEPLOY=false | sudo tee -a /opt/chatwoot/runtime.env","sudo systemctl stop chatwoot-worker.service","sudo systemctl stop --no-block chatwoot-voz.service || true"]' \
               --query 'Command.CommandId' \
               --output text)
             aws ssm wait command-executed \
@@ -1353,7 +1385,7 @@ jobs:
             blue_restore_command_id=$(aws ssm send-command \
               --instance-ids "$BLUE_INSTANCE_ID" \
               --document-name AWS-RunShellScript \
-              --parameters 'commands=["set -eu","sudo sed -i /^START_WORKER_AFTER_DEPLOY=/d /opt/chatwoot/runtime.env","echo START_WORKER_AFTER_DEPLOY=true | sudo tee -a /opt/chatwoot/runtime.env","sudo systemctl enable chatwoot-worker.service","sudo systemctl restart chatwoot-worker.service","sudo systemctl is-active --quiet chatwoot-worker.service"]' \
+              --parameters 'commands=["set -eu","sudo sed -i /^START_WORKER_AFTER_DEPLOY=/d /opt/chatwoot/runtime.env","echo START_WORKER_AFTER_DEPLOY=true | sudo tee -a /opt/chatwoot/runtime.env","sudo systemctl enable chatwoot-worker.service","sudo systemctl restart chatwoot-worker.service","sudo systemctl is-active --quiet chatwoot-worker.service","if sudo grep -qxF PONTE_DE_VOZ=on /opt/chatwoot/.env; then sudo systemctl enable chatwoot-voz.service && sudo systemctl start --no-block chatwoot-voz.service || true; fi"]' \
               --query 'Command.CommandId' \
               --output text)
             aws ssm wait command-executed \
@@ -1559,6 +1591,83 @@ jobs:
           fi
           echo "Rollback policy: keep only this immediately previous instance; terminate any older rollback instance recorded before this deploy."
 
+          # #3530: a ponte de voz da blue recebeu o SIGTERM na troca dos workers e termina as ligações em curso (até 30 min
+          # depois da troca). Parar a instância antes cortaria essas ligações. Sem ligação, ela já saiu e isto volta na hora.
+          # O erro cru da AWS pode trazer o ARN de quem chamou, e o log deste repositório é público (#2032): só o código vai.
+          codigo_do_erro_aws() {
+            local texto
+            texto=$(cat "$1")
+            case "$texto" in
+              *'An error occurred ('*')'*) texto=${texto#*'An error occurred ('}; echo "${texto%%')'*}" ;;
+              *) echo desconhecido ;;
+            esac
+          }
+
+          # A ponte só sobe com PONTE_DE_VOZ=on no env da stack. Sem a chave não há ligação a esperar, e a blue nem é chamada:
+          # o agente SSM dela pode não responder, e a espera seguraria a fila até o prazo. O env traz segredos: fica na
+          # variável, nunca no log. Sem conseguir lê-lo, espera (o caminho que não corta uma ligação em curso).
+          ponte_de_voz_ligada() {
+            local env_da_stack erro_do_env
+            erro_do_env=$(mktemp)
+            if ! env_da_stack=$(aws ssm get-parameter --name "$ENV_PARAMETER" --with-decryption --query Parameter.Value --output text 2>"$erro_do_env"); then
+              echo "Não deu para ler o env da stack (erro da AWS: $(codigo_do_erro_aws "$erro_do_env")): espera a ponte de voz da blue por garantia."
+              rm -f "$erro_do_env"
+              return 0
+            fi
+            rm -f "$erro_do_env"
+            case $'\n'"$env_da_stack"$'\n' in
+              *$'\nPONTE_DE_VOZ=on\n'*) return 0 ;;
+            esac
+            return 1
+          }
+
+          esperar_a_ponte_de_voz() {
+            local command_id='' status='' codigo erro_da_espera ultimo_erro='' fim
+            erro_da_espera=$(mktemp)
+            # Erro da AWS (falha passageira, limite de chamadas) não libera a parada: tenta de novo até o prazo. Passado o
+            # prazo, a ponte já encerrou as ligações sozinha (30 min desde a troca dos workers). O prazo é de relógio, não
+            # de voltas: chamada lenta (a AWS repete sozinha quando limita) não estica a espera além do job.
+            fim=$(( $(date +%s) + 2000 ))
+            while [ "$(date +%s)" -lt "$fim" ]; do
+              status=Erro
+              if [ -z "$command_id" ] && ! command_id=$(aws ssm send-command \
+                --instance-ids "$1" \
+                --document-name AWS-RunShellScript \
+                --parameters 'executionTimeout=["2000"],commands=["sudo systemctl stop chatwoot-voz.service || true"]' \
+                --query 'Command.CommandId' \
+                --output text 2>"$erro_da_espera"); then
+                command_id=''
+              elif ! status=$(aws ssm get-command-invocation --command-id "$command_id" \
+                --instance-id "$1" --query Status --output text 2>"$erro_da_espera"); then
+                status=Erro
+              fi
+              if [ "$status" = Erro ]; then
+                codigo=$(codigo_do_erro_aws "$erro_da_espera")
+                # "Ainda não existe" é só o SSM atrasado: espera normal.
+                if [ "$codigo" != InvocationDoesNotExist ] && [ "$codigo" != "$ultimo_erro" ]; then
+                  echo "Erro da AWS ao acompanhar a ponte de voz da blue ($codigo): tentando de novo até o prazo."
+                  ultimo_erro=$codigo
+                fi
+                status=Pending
+              fi
+              case "$status" in
+                Pending|InProgress|Delayed|Cancelling) sleep 10 ;;
+                *) break ;;
+              esac
+            done
+            rm -f "$erro_da_espera"
+            case "$status" in
+              Pending|InProgress|Delayed|Cancelling|'')
+                if [ -n "$ultimo_erro" ]; then
+                  echo "::warning::Não deu para acompanhar a ponte de voz da blue (erro da AWS: $ultimo_erro). O prazo de 30 min passou e ela já encerrou as ligações; a blue para agora."
+                else
+                  echo "::warning::A ponte de voz da blue não terminou a tempo; parar a instância corta as ligações que sobraram."
+                fi
+                ;;
+              *) echo "Ponte de voz da blue: $status" ;;
+            esac
+          }
+
           # Quem está no ar e quem é o rollback AGORA: um deploy ou um rollback pode ter rodado durante a janela.
           read_listener_destination "$LISTENER_ARN"
           current_instance=$(aws ssm get-parameter --name "$CURRENT_INSTANCE_PARAMETER" --query Parameter.Value --output text)
@@ -1583,8 +1692,36 @@ jobs:
             instance_state "$BLUE_INSTANCE_ID"
             case "$INSTANCE_STATE" in
               pending|running)
-                aws ec2 stop-instances --instance-ids "$BLUE_INSTANCE_ID" >/dev/null
-                aws ec2 wait instance-stopped --instance-ids "$BLUE_INSTANCE_ID"
+                if ponte_de_voz_ligada; then
+                  esperar_a_ponte_de_voz "$BLUE_INSTANCE_ID"
+                else
+                  echo 'Ponte de voz desligada (PONTE_DE_VOZ não é "on"): a blue para sem esperar.'
+                fi
+                # A espera pode passar de 30 min: um rollback nesse meio-tempo põe a blue de volta no ar. Relido antes
+                # de parar, para nunca desligar a instância que atende.
+                read_deploy_freeze
+                read_listener_destination "$LISTENER_ARN"
+                current_instance=$(aws ssm get-parameter --name "$CURRENT_INSTANCE_PARAMETER" --query Parameter.Value --output text)
+                if [ "$DEPLOY_FREEZE" = on ] || [ "$BLUE_INSTANCE_ID" = "$ACTIVE_INSTANCE_ID" ] || [ "$BLUE_INSTANCE_ID" = "$current_instance" ]; then
+                  echo "::warning::Um rollback pôs a blue de volta (ou congelou a produção) durante a espera da ponte de voz: a blue continua ligada."
+                  # A espera acabou de parar a ponte de voz da blue; o start do rollback pode ter chegado antes. De volta no
+                  # ar, ela liga a ponte de novo (só com PONTE_DE_VOZ=on).
+                  if [ "$BLUE_INSTANCE_ID" = "$ACTIVE_INSTANCE_ID" ] || [ "$BLUE_INSTANCE_ID" = "$current_instance" ]; then
+                    erro_ao_religar=$(mktemp)
+                    aws ssm send-command \
+                      --instance-ids "$BLUE_INSTANCE_ID" \
+                      --document-name AWS-RunShellScript \
+                      --parameters 'commands=["set -eu","if sudo grep -qxF PONTE_DE_VOZ=on /opt/chatwoot/.env; then sudo systemctl start --no-block chatwoot-voz.service || true; fi"]' \
+                      --query 'Command.CommandId' \
+                      --output text >/dev/null 2>"$erro_ao_religar" \
+                      || echo "::warning::Não deu para religar a ponte de voz da blue (erro da AWS: $(codigo_do_erro_aws "$erro_ao_religar")): rode o runbook docs/runbooks/ponte-de-voz.md."
+                    rm -f "$erro_ao_religar"
+                  fi
+                  if [ "$DEPLOY_FREEZE" = on ]; then exit 0; fi
+                else
+                  aws ec2 stop-instances --instance-ids "$BLUE_INSTANCE_ID" >/dev/null
+                  aws ec2 wait instance-stopped --instance-ids "$BLUE_INSTANCE_ID"
+                fi
                 ;;
               stopping)
                 aws ec2 wait instance-stopped --instance-ids "$BLUE_INSTANCE_ID"
@@ -1871,7 +2008,7 @@ jobs:
             current_command_id=$(aws ssm send-command \
               --instance-ids "$current_instance_id" \
               --document-name AWS-RunShellScript \
-              --parameters 'commands=["set -eu","sudo sed -i /^START_WORKER_AFTER_DEPLOY=/d /opt/chatwoot/runtime.env","echo START_WORKER_AFTER_DEPLOY=false | sudo tee -a /opt/chatwoot/runtime.env","sudo systemctl stop chatwoot-worker.service"]' \
+              --parameters 'commands=["set -eu","sudo sed -i /^START_WORKER_AFTER_DEPLOY=/d /opt/chatwoot/runtime.env","echo START_WORKER_AFTER_DEPLOY=false | sudo tee -a /opt/chatwoot/runtime.env","sudo systemctl stop chatwoot-worker.service","sudo systemctl stop --no-block chatwoot-voz.service || true"]' \
               --query 'Command.CommandId' \
               --output text)
 
@@ -1925,7 +2062,7 @@ jobs:
           previous_command_id=$(aws ssm send-command \
             --instance-ids "$previous_instance_id" \
             --document-name AWS-RunShellScript \
-            --parameters 'commands=["set -eu","sudo sed -i /^START_WORKER_AFTER_DEPLOY=/d /opt/chatwoot/runtime.env","echo START_WORKER_AFTER_DEPLOY=true | sudo tee -a /opt/chatwoot/runtime.env","sudo systemctl enable chatwoot-worker.service","sudo systemctl restart chatwoot-worker.service","sudo systemctl is-active --quiet chatwoot-worker.service"]' \
+            --parameters 'commands=["set -eu","sudo sed -i /^START_WORKER_AFTER_DEPLOY=/d /opt/chatwoot/runtime.env","echo START_WORKER_AFTER_DEPLOY=true | sudo tee -a /opt/chatwoot/runtime.env","sudo systemctl enable chatwoot-worker.service","sudo systemctl restart chatwoot-worker.service","sudo systemctl is-active --quiet chatwoot-worker.service","if sudo grep -qxF PONTE_DE_VOZ=on /opt/chatwoot/.env; then sudo systemctl enable chatwoot-voz.service && sudo systemctl start --no-block chatwoot-voz.service || true; fi"]' \
             --query 'Command.CommandId' \
             --output text)
 
