@@ -6,10 +6,12 @@ import ListaDoRamo from './ListaDoRamo.vue';
 import {
   alternarPergunta,
   blocosDe,
+  comFixasLigadas,
   comToques,
   contar,
   ligada,
   mudarBloco,
+  mudavel,
   soltas,
   toquesEntre,
 } from '../../utils/perguntasEmBlocos';
@@ -29,13 +31,17 @@ import {
 // Não há botão de salvar: ao lado do título do contador a tela diz "Salvando…" enquanto a mudança vai e "Salvo"
 // quando o servidor guardou (o aviso de "gravou", o segundo valor do `mudar`). O contador fica preso no topo da gaveta:
 // a pessoa rola os blocos sem perder de vista quantas perguntas o cliente dela vai responder.
+// #3511 — nos agentes de estrutura travada (a Lia, a Universal, a Justos) só entra o que a cotação aceita: `catalogo`
+// tira "Suas perguntas", e a pergunta `fixa` (o padrão que a cotação exige) fica sempre ligada, sem botão, com a marca
+// "Sempre". "Ligar todas" e "Desligar todas" olham só as que dá para mudar.
 const props = defineProps({
   itens: { type: Array, required: true },
   nome: { type: String, required: true },
-  rotuloIncluir: { type: String, required: true },
+  rotuloIncluir: { type: String, default: '' },
   exemplo: { type: String, default: '' },
   podeMudar: { type: Boolean, default: false },
   gravando: { type: Boolean, default: false },
+  catalogo: { type: Boolean, default: false },
 });
 
 const emit = defineEmits(['mudar']);
@@ -51,7 +57,7 @@ const salvo = ref(false);
 // Manda a lista e, junto, o aviso de "gravou": só ele acende o "Salvo". `depois`: o aviso de quem pediu (ListaDoRamo).
 const enviar = (lista, depois) => {
   salvo.value = false;
-  emit('mudar', lista, () => {
+  emit('mudar', comFixasLigadas(lista), () => {
     salvo.value = true;
     depois?.();
   });
@@ -93,8 +99,11 @@ const conta = computed(() => contar(local.value));
 const proprias = computed(() => soltas(local.value));
 const doModelo = computed(() => local.value.filter(item => item.bloco));
 
-// O primeiro bloco já vem aberto, para a pessoa ver como funciona.
-const abertos = ref(blocos.value.length ? [blocos.value[0].nome] : []);
+// O primeiro bloco já vem aberto, para a pessoa ver como funciona: o primeiro que tem pergunta para ligar e desligar.
+const primeiro =
+  blocos.value.find(bloco => bloco.perguntas.some(mudavel)) || blocos.value[0];
+const abertos = ref(primeiro ? [primeiro.nome] : []);
+const temFixa = computed(() => local.value.some(item => item.fixa));
 const aberto = nome => abertos.value.includes(nome);
 const abrirOuFechar = nome => {
   abertos.value = aberto(nome)
@@ -103,6 +112,12 @@ const abrirOuFechar = nome => {
 };
 const idDoBloco = indice => `${idBase}-bloco-${indice}`;
 const ligadasDo = bloco => bloco.perguntas.filter(ligada).length;
+const mudaveisDo = bloco => bloco.perguntas.filter(mudavel);
+const misto = bloco => mudaveisDo(bloco).length < bloco.perguntas.length;
+const chaveSr = (bloco, chave) =>
+  misto(bloco) ? `${chave}_MUDAVEIS_SR` : `${chave}_SR`;
+const todasLigadas = bloco => mudaveisDo(bloco).every(ligada);
+const nenhumaLigada = bloco => !mudaveisDo(bloco).some(ligada);
 
 // A condição aparece uma vez: a pergunta que segue outra com a mesma condição da de cima não a repete na tela (o
 // leitor de tela ouve a condição em todas).
@@ -166,6 +181,15 @@ const mudarProprias = (novas, aoGravar) =>
       </div>
     </div>
 
+    <p
+      v-if="temFixa"
+      data-nota-fixas
+      class="flex items-start gap-2 m-0 text-sm leading-relaxed text-n-slate-11"
+    >
+      <span class="mt-0.5 i-lucide-lock size-4 shrink-0" aria-hidden="true" />
+      {{ t(`${NS}.FIXAS_NOTA`) }}
+    </p>
+
     <section
       v-for="(bloco, numero) in blocos"
       :key="bloco.nome"
@@ -188,13 +212,19 @@ const mudarProprias = (novas, aoGravar) =>
             <span
               data-ligadas-do-bloco
               class="text-sm"
-              :class="ligadasDo(bloco) ? 'text-n-blue-11' : 'text-n-slate-11'"
+              :class="
+                ligadasDo(bloco) && mudaveisDo(bloco).length
+                  ? 'text-n-blue-11'
+                  : 'text-n-slate-11'
+              "
             >
               {{
-                t(`${NS}.DO_BLOCO`, {
-                  n: ligadasDo(bloco),
-                  total: bloco.perguntas.length,
-                })
+                mudaveisDo(bloco).length
+                  ? t(`${NS}.DO_BLOCO`, {
+                      n: ligadasDo(bloco),
+                      total: bloco.perguntas.length,
+                    })
+                  : t(`${NS}.SO_FIXAS`)
               }}
             </span>
           </span>
@@ -215,12 +245,19 @@ const mudarProprias = (novas, aoGravar) =>
           :id="idDoBloco(numero)"
           class="flex flex-col border-t border-n-weak"
         >
-          <div v-if="podeMudar" class="flex flex-wrap gap-1 px-1 pt-1">
+          <div
+            v-if="podeMudar && mudaveisDo(bloco).length"
+            class="flex flex-wrap gap-1 px-1 pt-1"
+          >
             <AgenteBotao
               data-ligar-todas
               variante="fantasma"
-              :inativo="ligadasDo(bloco) === bloco.perguntas.length"
-              :aria-label="t(`${NS}.LIGAR_TODAS_SR`, { bloco: bloco.nome })"
+              :inativo="todasLigadas(bloco)"
+              :aria-label="
+                t(`${NS}.${chaveSr(bloco, 'LIGAR_TODAS')}`, {
+                  bloco: bloco.nome,
+                })
+              "
               @click="mudar(mudarBloco(local, bloco.nome, true))"
             >
               {{ t(`${NS}.LIGAR_TODAS`) }}
@@ -228,8 +265,12 @@ const mudarProprias = (novas, aoGravar) =>
             <AgenteBotao
               data-desligar-todas
               variante="fantasma"
-              :inativo="ligadasDo(bloco) === 0"
-              :aria-label="t(`${NS}.DESLIGAR_TODAS_SR`, { bloco: bloco.nome })"
+              :inativo="nenhumaLigada(bloco)"
+              :aria-label="
+                t(`${NS}.${chaveSr(bloco, 'DESLIGAR_TODAS')}`, {
+                  bloco: bloco.nome,
+                })
+              "
               @click="mudar(mudarBloco(local, bloco.nome, false))"
             >
               {{ t(`${NS}.DESLIGAR_TODAS`) }}
@@ -240,7 +281,48 @@ const mudarProprias = (novas, aoGravar) =>
               v-for="(pergunta, indice) in bloco.perguntas"
               :key="pergunta.id"
             >
+              <div
+                v-if="pergunta.fixa"
+                :data-pergunta="pergunta.id"
+                data-fixa
+                class="flex items-center w-full gap-3 py-3 pe-4 min-h-12"
+                :class="pergunta.segue ? 'ps-6' : 'ps-4'"
+              >
+                <span
+                  v-if="pergunta.segue"
+                  data-segue
+                  class="self-start mt-1 size-4 shrink-0 text-n-slate-9 i-lucide-corner-down-right rtl:-scale-x-100"
+                  aria-hidden="true"
+                />
+                <span class="relative flex flex-col flex-1 min-w-0 gap-0.5">
+                  <span
+                    data-texto-da-pergunta
+                    class="text-base leading-snug text-n-slate-12"
+                  >
+                    {{ pergunta.texto }}
+                  </span>
+                  <span
+                    v-if="mostraCondicao(bloco, indice)"
+                    data-condicao
+                    class="text-sm text-n-slate-11"
+                  >
+                    {{ t(`${NS}.SO_SE`, { condicao: pergunta.se }) }}
+                  </span>
+                  <span v-else-if="pergunta.se" class="sr-only">
+                    {{ t(`${NS}.SO_SE`, { condicao: pergunta.se }) }}
+                  </span>
+                  <span class="sr-only">{{ t(`${NS}.SEMPRE_SR`) }}</span>
+                </span>
+                <span
+                  aria-hidden="true"
+                  class="inline-flex items-center gap-1.5 px-2.5 py-1 text-sm font-medium rounded-lg shrink-0 bg-n-alpha-2 text-n-slate-12"
+                >
+                  <span class="i-lucide-lock size-4 shrink-0" />
+                  {{ t(`${NS}.SEMPRE`) }}
+                </span>
+              </div>
               <button
+                v-else
                 type="button"
                 role="switch"
                 :data-pergunta="pergunta.id"
@@ -307,7 +389,7 @@ const mudarProprias = (novas, aoGravar) =>
     </section>
 
     <section
-      v-if="podeMudar || proprias.length"
+      v-if="!catalogo && (podeMudar || proprias.length)"
       data-suas-perguntas
       class="flex flex-col gap-3 p-4 rounded-2xl bg-n-solid-2 ring-1 ring-inset ring-n-weak"
     >

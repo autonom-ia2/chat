@@ -41,7 +41,8 @@ const props = defineProps({
   emOutraLigacaoCom: { type: String, default: '' },
   // O fone saiu no meio da ligação e o áudio passou para o microfone do computador.
   foneTrocado: { type: Boolean, default: false },
-  // A pessoa já está na conversa desta ligação: o atalho "Ir para a conversa" some.
+  // A pessoa já está na conversa desta ligação: o atalho "Ir para a conversa" some (Recusar
+  // e Diminuir ficam).
   naConversa: { type: Boolean, default: false },
   // Ligação feita pelo atendente (#3509, saidaDaLigacao.js): { outroCanal, podeReconectar, quemReconecta }.
   saida: { type: Object, default: null },
@@ -99,6 +100,13 @@ const chamando = computed(() =>
 const confirmandoRecusa = ref(false);
 // "Vou atender no celular" não mexe na ligação: só lembra de pegar o celular e fecha o cartão.
 const indoProCelular = ref(false);
+// O rodapé: "Ir para a conversa" depende de onde a pessoa está; Recusar e Diminuir, só do estado.
+const mostraRecusar = computed(() => tocando.value && !confirmandoRecusa.value);
+const mostraRodape = computed(
+  () =>
+    !indoProCelular.value &&
+    (mostraIrParaConversa.value || mostraRecusar.value || emLigacao.value)
+);
 watch(e, () => {
   confirmandoRecusa.value = false;
   indoProCelular.value = false;
@@ -605,10 +613,11 @@ const BOTAO = 'flex-1 !h-11';
 
     <!-- Rodapé: ir para a conversa; recusar (tocando) ou diminuir (em ligação) -->
     <div
-      v-if="mostraIrParaConversa && !indoProCelular"
+      v-if="mostraRodape"
       class="flex items-center justify-between gap-2 -mx-1 -mb-1"
     >
       <NextButton
+        v-if="mostraIrParaConversa"
         :label="tx('IR_PARA_A_CONVERSA')"
         icon="i-ph-chat-circle-text-bold"
         slate
@@ -617,11 +626,11 @@ const BOTAO = 'flex-1 !h-11';
         @click="emit('irParaConversa')"
       />
       <NextButton
-        v-if="tocando && !confirmandoRecusa"
+        v-if="mostraRecusar"
         :label="tx('RECUSAR')"
         ruby
         ghost
-        class="!h-11"
+        class="!h-11 ms-auto"
         @click="confirmandoRecusa = true"
       />
       <NextButton
@@ -630,7 +639,7 @@ const BOTAO = 'flex-1 !h-11';
         icon="i-ph-caret-down-bold"
         slate
         ghost
-        class="!h-11"
+        class="!h-11 ms-auto"
         @click="emit('diminuir')"
       />
     </div>

@@ -1,9 +1,9 @@
 # O `call.status` do motor (#3502, c2y-calls-1) vira o registro de ligação do painel (`Call`, provider waha).
 #
 # - ringing: cria o `Call` na conversa da linha da ligação (a que o conector da caixa já criou, LinhaDaConversa) e faz
-#   tocar no painel. Sem a linha ainda, devolve :espera e o StatusJob tenta de novo em instantes; o painel nunca cria
-#   contato nem conversa por conta própria (o conector cria, e dois criando duplicariam o contato). Sem linha depois
-#   das tentativas, a ligação toca só no celular, como antes.
+#   tocar no painel. Sem a linha ainda, devolve :espera: o StatusJob guarda o toque e a linha, quando chega, o dispara
+#   (Waha::Ligacoes::ToquePendente, #3506). O painel nunca cria contato nem conversa por conta própria (o conector cria,
+#   e dois criando duplicariam o contato). Sem linha dentro do tempo do toque, a ligação toca só no celular, como antes.
 # - completed, no_answer, rejected, failed: encerra o `Call` (o `reason` do motor vira o `end_reason`), avisa os
 #   navegadores e acrescenta na linha quem atendeu e quanto durou. Fim que chega antes do toque deixa uma marca, para
 #   o toque atrasado não fazer tocar uma ligação que já acabou.
