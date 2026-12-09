@@ -29,7 +29,8 @@ RSpec.describe Autonomia::Agents::Contratados::Contratar do
     agente = contratar.call
     expect(agente).to have_attributes(agent_type: 'sdr', status: 'draft', enabled: false, mode: 'guided', name: 'Bia')
     expect(agente.config['contratado']).to eq('modelo' => 'seguro_viagem_universal', 'nome_agente' => 'Bia',
-                                              'nome_corretora' => 'Corretora Exemplo', 'sobre_corretora' => 'Desde 2010.')
+                                              'nome_corretora' => 'Corretora Exemplo', 'sobre_corretora' => 'Desde 2010.',
+                                              'comportamento' => 'consultivo')
     expect(agente.config).to include('humanize_delivery' => true, 'voice_reply' => true)
     expect(agente.tools.pluck(:fonte_pronta)).to contain_exactly('cep', 'cpf')
     expect(Autonomia::FerramentasProntas.rodadas(agente)).to include(max_rodadas: 3, uma_escrita_por_turno: true)

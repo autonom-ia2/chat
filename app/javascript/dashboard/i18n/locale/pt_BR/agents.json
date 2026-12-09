@@ -938,7 +938,13 @@
             "SALVANDO": "Salvando…",
             "SALVO": "Salvo",
             "SUAS": "Suas perguntas",
-            "SUAS_NOTA": "Falta alguma pergunta? Escreva a sua. {nome} pergunta depois das outras."
+            "SUAS_NOTA": "Falta alguma pergunta? Escreva a sua. {nome} pergunta depois das outras.",
+            "SEMPRE": "Obrigatória",
+            "SEMPRE_SR": "Obrigatória. A cotação não sai sem esta resposta.",
+            "FIXAS_NOTA": "As perguntas com cadeado a cotação precisa. Elas ficam sempre ligadas.",
+            "SO_FIXAS": "A cotação pede todas",
+            "LIGAR_TODAS_MUDAVEIS_SR": "Ligar as perguntas de {bloco} que dá para mudar",
+            "DESLIGAR_TODAS_MUDAVEIS_SR": "Desligar as perguntas de {bloco} que dá para mudar"
           }
         },
         "PAGINA": {
@@ -1378,6 +1384,7 @@
         "MAIS": "Mais opções",
         "PARADO_FAIXA": "{nome} não está respondendo ninguém agora.",
         "SO_VER": "Você pode ver e testar. Quem administra a conta decide quando atender e o que mudar.",
+        "SO_VER_COTACAO": "Você pode ver como {nome} trabalha. Quem administra a conta decide onde {nome} atende e o que mudar.",
         "SO_VER_COM_FERRAMENTAS": "Você pode ver, testar e cuidar das ferramentas. O resto fica com quem administra a conta.",
         "ALTERAR": "Alterar",
         "VER": "Ver",
@@ -1397,7 +1404,10 @@
           "N_FONTES": "1 arquivo ou site | {n} arquivos e sites",
           "SO_CONVERSA": "Só o que você contou na conversa",
           "N_PERGUNTAS": "Há 1 pergunta de cliente para conferir. | Há {n} perguntas de clientes para conferir.",
-          "N_PROBLEMAS": "1 coisa no material precisa de você. | {n} coisas no material precisam de você."
+          "N_PROBLEMAS": "1 coisa no material precisa de você. | {n} coisas no material precisam de você.",
+          "COTACAO_TEXTO": "Além da base oficial, {nome} usa o que a sua corretora mandar: arquivos e sites.",
+          "COTACAO_COM_FONTES": "{nome} usa a base oficial e o que a sua corretora mandou.",
+          "COTACAO_NADA": "Nada da sua corretora ainda"
         },
         "BLOCO_ONDE": {
           "TITULO": "Onde e quando responde",
@@ -1419,18 +1429,21 @@
           "TITULO": "Nome e jeito de falar",
           "TEXTO": "Chama-se {nome}. Para ouvir como fala, faça um teste.",
           "ALTERAR_ARIA": "Alterar nome e jeito de falar",
-          "MANUAL": "Para mudar o jeito de falar, edite as instruções."
+          "MANUAL": "Para mudar o jeito de falar, edite as instruções.",
+          "COTACAO": "{nome} atende pela {corretora}.",
+          "JEITO": {
+            "CONSULTIVO": "Jeito de atender: consultivo. Explica a cobertura antes de cotar quando a pessoa tem dúvida.",
+            "OBJETIVO": "Jeito de atender: objetivo. Cota primeiro e explica quando perguntarem."
+          },
+          "COTACAO_SO_NOME": "Chama-se {nome}.",
+          "COTACAO_FIXO": "O nome e o jeito de atender ficam como foram escolhidos na criação de {nome}."
         },
         "BLOCO_PASSA": {
           "TITULO": "Quando passa para a equipe",
           "TEXTO": "Quando não souber, {nome} passa a conversa para a equipe. Quem recebe é definido em Atribuição.",
           "MUDAR": "Para mudar quando {nome} passa, use Mudar conversando.",
-          "MANUAL": "Para mudar quando {nome} passa, use Editar instruções."
-        },
-        "BLOCO_COTACAO": {
-          "TITULO": "O que sabe e como responde",
-          "TEXTO": "O que {nome} sabe e como responde fica no módulo de cotação.",
-          "ABRIR": "Abrir no módulo de cotação"
+          "MANUAL": "Para mudar quando {nome} passa, use Editar instruções.",
+          "COTACAO": "{nome} passa a conversa para a equipe quando a pessoa quer fechar, já tem seguro e precisa de ajuda (batida, guincho, boleto, cancelamento) ou pede algo que não dá para resolver com segurança. Essa regra é fixa."
         },
         "BLOCO_AGENDA": {
           "TITULO": "Marca reuniões",
@@ -1967,6 +1980,12 @@
             "TELEFONE_RECUSADO": "Este telefone não parece certo. Confira o número ou deixe em branco.",
             "ENDERECO_RECUSADO": "Este endereço está longo demais. Deixe mais curto."
           }
+        },
+        "BASE_OFICIAL": {
+          "TITULO": "Base",
+          "TEXTO": "{nome} já vem sabendo as regras das seguradoras e como cotar cada ramo. Quem mantém isso em dia é a {installationName}.",
+          "TRAVADA": "Você não precisa mexer aqui. Para {nome} saber algo da sua corretora, mande em O que sabe.",
+          "ABRIR": "Ver a cotação"
         }
       },
       "CRIAR": {
@@ -4218,7 +4237,7 @@
       },
       "CONTRATAR": {
         "TITULO": "Contratar o agente",
-        "PASSO": "Passo 1 de 3: sobre a sua corretora.",
+        "PASSO": "Passo 1 de 3: a sua corretora e o jeito de atender.",
         "ENVIAR": "Contratar",
         "ENVIANDO": "Contratando…",
         "NOME": {
@@ -4231,9 +4250,9 @@
           "ERRO": "Escreva o nome da corretora."
         },
         "SOBRE": {
-          "ROTULO": "Sobre a corretora (pode deixar para depois)",
-          "EXEMPLO": "Ex.: Corretora em Campinas desde 2010. Atendemos famílias e empresas.",
-          "AJUDA": "O agente usa para se apresentar.",
+          "ROTULO": "Sobre a corretora, promoções e avisos (pode deixar para depois)",
+          "EXEMPLO": "Ex.: Corretora em Campinas desde 2010. Atendemos famílias e empresas. Até o fim de dezembro, temos condição especial para famílias.",
+          "AJUDA": "O agente usa este texto para apresentar a corretora e contar promoções e avisos. Só diz o que está escrito aqui. O preço da cotação não muda.",
           "CONTADOR": "{atual} de {maximo}"
         }
       },
@@ -4247,14 +4266,14 @@
         "ACESSO_INCOMPLETO": "Preencha o login e a senha da seguradora.",
         "COMISSAO_FORA_DA_FAIXA": "Escolha uma das comissões da lista.",
         "ACESSO_PENDENTE": "Cadastre e confira o acesso primeiro. Depois dá para trocar a comissão.",
-        "GENERICO": "Não deu certo agora. Tente de novo em alguns minutos."
+        "GENERICO": "Não deu certo agora. O que você preencheu continua aqui. Aperte o botão de novo. Se não der, fale com o suporte da Autonom.ia."
       },
       "ACESSO": {
         "TITULO": "Acesso ao portal da Universal",
         "CRIADA": "O agente {nome} foi criado. Ele começa parado. Falta o acesso à Universal e o canal.",
         "PASSO": "Passo 2 de 3: acesso à Universal.",
         "EXPLICA": "{nome} entra no portal da Universal com o login da sua corretora para cotar e fazer a proposta.",
-        "SO_ADMIN": "Só quem administra a conta cadastra o login e a senha da Universal.",
+        "SO_ADMIN": "Só quem administra a conta cadastra o login e a senha da Universal. Avise essa pessoa.",
         "CONFERIDO": {
           "TITULO": "Acesso conferido",
           "TEXTO": "{nome} já pode cotar e mandar o link de pagamento."
@@ -4295,9 +4314,6 @@
       "PAGINA": {
         "ATENDENDO": "{nome} está atendendo no {canal}.",
         "FAZ_TITULO": "O que {nome} faz",
-        "CORRETORA_E_ACESSO": "Corretora e acesso",
-        "CORRETORA": "Corretora",
-        "PORTAL": "Portal da Universal",
         "RECUSADO": "Recusado",
         "CONFERIDO": "Conferido",
         "NAO_CONFERIDO": "Falta cadastrar",
@@ -4305,25 +4321,39 @@
         "CADASTRAR": "Cadastrar",
         "CADASTRAR_ACESSO_ARIA": "Cadastrar o acesso ao portal da Universal",
         "CONTINUAR": "Continuar: passo {passo} de 3",
-        "ALTERAR_CORRETORA_ARIA": "Alterar a corretora",
         "ALTERAR_ACESSO_ARIA": "Alterar o acesso ao portal da Universal",
         "AVISO_RECUSADO": {
           "TITULO": "A Universal recusou o acesso de {nome}.",
           "GARANTIA": "A senha pode ter mudado. Enquanto isso, quem quiser cotar passa para a sua equipe.",
+          "GARANTIA_SEM_ACESSO": "A senha pode ter mudado. Enquanto isso, quem quiser cotar passa para a sua equipe. Avise quem administra a conta para cadastrar a senha nova.",
           "ACAO": "Cadastrar a senha nova"
-        }
+        },
+        "HORARIO": "Horário da equipe",
+        "HORARIO_NAO_INFORMADO": "Não informado",
+        "HORARIO_SEM": "Informe para {nome} poder dizer ao cliente quando a equipe volta.",
+        "INFORMAR": "Informar",
+        "ALTERAR_HORARIO_ARIA": "Alterar o horário da equipe",
+        "INFORMAR_HORARIO_ARIA": "Informar o horário da equipe",
+        "ACESSO_TITULO": "Acesso à Universal",
+        "FALAR_NOME": "Chama-se {nome}. Corretora: {corretora}.",
+        "FALAR_JEITO": "Jeito de atender: {jeito}. {texto}",
+        "FALAR_SOBRE": "Sobre a corretora: {sobre}",
+        "FALAR_SEM_SOBRE": "Ainda sem texto sobre a corretora. Se quiser, escreva uma apresentação, uma promoção ou um aviso para {nome} contar ao cliente.",
+        "FALAR_FEITO": "Pronto. {nome} já atende com o nome, a corretora e o jeito novos.",
+        "BASE_TITULO": "Base de seguros",
+        "SABE_TEXTO": "{nome} sabe as regras oficiais do seguro e o que você escreveu sobre a corretora.",
+        "BASE_OFICIAL": "Oficial da Universal, mantida por nós. Não precisa atualizar.",
+        "SABE_OFICIAL": "Este material é oficial da Universal e nós o mantemos em dia. Para contar uma promoção ou um aviso da sua corretora, use Nome e jeito de falar, na página de {nome}."
       },
       "ONDE": {
         "PASSO": "Passo 3 de 3: onde {nome} atende."
       },
       "CORRETORA": {
-        "TITULO": "Corretora",
         "NOME": "Nome da corretora",
-        "SOBRE": "Sobre a corretora",
-        "SOBRE_AJUDA": "{nome} usa para se apresentar.",
+        "SOBRE": "Sobre a corretora, promoções e avisos",
+        "SOBRE_AJUDA": "{nome} usa este texto para apresentar a corretora e contar promoções e avisos. Só diz o que está escrito aqui. O preço da cotação não muda.",
         "CANCELAR": "Cancelar",
-        "SALVAR": "Salvar",
-        "FEITO": "Pronto. {nome} já usa os dados novos da corretora."
+        "SALVAR": "Salvar"
       },
       "JUSTOS": {
         "CARTAO": {
@@ -4429,15 +4459,55 @@
           "CANCELAR": "Cancelar"
         },
         "PAGINA": {
-          "PORTAL": "Acesso à Justos",
+          "ACESSO_TITULO": "Acesso à Justos",
+          "BASE_OFICIAL": "Oficial da Justos, mantida por nós. Não precisa atualizar.",
+          "SABE_OFICIAL": "Este material é oficial da Justos e nós o mantemos em dia. Para contar uma promoção ou um aviso da sua corretora, use Nome e jeito de falar, na página de {nome}.",
           "CADASTRAR_ACESSO_ARIA": "Cadastrar o acesso à Justos",
           "ALTERAR_ACESSO_ARIA": "Alterar o acesso à Justos",
           "AVISO_RECUSADO": {
             "TITULO": "A Justos recusou o acesso de {nome}.",
             "GARANTIA": "O ID ou o CNPJ pode ter mudado. Enquanto isso, quem quiser cotar passa para a sua equipe.",
+            "GARANTIA_SEM_ACESSO": "O ID ou o CNPJ pode ter mudado. Enquanto isso, quem quiser cotar passa para a sua equipe. Avise quem administra a conta para cadastrar de novo.",
             "ACAO": "Cadastrar de novo"
           }
         }
+      },
+      "HORARIO": {
+        "ROTULO": "Horário da equipe",
+        "AJUDA": "Os dias e as horas em que alguém da corretora responde o cliente. Fora desse horário, quando o agente chamar a equipe, ele conta ao cliente quando vocês voltam. Isso não muda quando o agente atende.",
+        "AJUDA_DO_AGENTE": "Os dias e as horas em que alguém da corretora responde o cliente. Fora desse horário, quando {nome} chamar a equipe, conta ao cliente quando vocês voltam. Isso não muda quando {nome} atende.",
+        "FUSO": "As horas valem no fuso horário da sua conta.",
+        "ERRO": "Não deu para guardar este horário. Confira os dias e aperte {acao} de novo. Se continuar, fale com o suporte da Autonom.ia.",
+        "ERRO_SEM_DIA": "Marque pelo menos um dia em que a sua equipe atende.",
+        "ERRO_HORAS": "Num dos dias, a hora de fechar ficou antes da hora de abrir. Arrume o dia marcado em vermelho.",
+        "FEITO": "Pronto. {nome} já usa o horário novo da equipe.",
+        "NOME_DO_DIA": {
+          "D0": "domingo",
+          "D1": "segunda",
+          "D2": "terça",
+          "D3": "quarta",
+          "D4": "quinta",
+          "D5": "sexta",
+          "D6": "sábado"
+        },
+        "DE_A": "{primeiro} a {ultimo}",
+        "DOIS_DIAS": "{primeiro} e {ultimo}",
+        "DAS_AS": "das {abre} às {fecha}",
+        "O_DIA_TODO": "o dia todo",
+        "GRUPO": "{dias}, {horas}",
+        "MUDAR_DIAS": "Mudar os dias",
+        "ESCONDER_DIAS": "Esconder os dias",
+        "TODOS_OS_DIAS": "todos os dias"
+      },
+      "JEITO": {
+        "ROTULO": "Jeito de atender",
+        "AJUDA": "Escolha como o agente explica o seguro. Nos dois jeitos ele só diz o que está nas regras oficiais e cota com os dados do cliente.",
+        "AJUDA_DO_AGENTE": "Escolha como {nome} explica o seguro. Nos dois jeitos, só diz o que está nas regras oficiais e cota com os dados do cliente.",
+        "CONSULTIVO": "Consultivo",
+        "CONSULTIVO_TEXTO": "Explica o que o cliente vai receber antes de cotar.",
+        "OBJETIVO": "Objetivo",
+        "OBJETIVO_TEXTO": "Cota primeiro. Explica se perguntarem.",
+        "ERRO": "Escolha um dos dois jeitos de atender: consultivo ou objetivo."
       }
     }
   }

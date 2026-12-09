@@ -1,6 +1,7 @@
 import {
   alternarPergunta,
   blocosDe,
+  comFixasLigadas,
   comToques,
   contar,
   mudarBloco,
@@ -117,5 +118,58 @@ describe('perguntasEmBlocos', () => {
       { id: 'p3', texto: 'Nova?', tirada: false },
     ]);
     expect(nova[0].tirada).toBe(false);
+  });
+});
+
+// #3511 — a pergunta fixa: o padrão que a cotação exige nos agentes de estrutura travada.
+describe('fixed questions (#3511)', () => {
+  const COTACAO = [
+    {
+      id: 'placa',
+      texto: 'Qual a placa?',
+      tirada: false,
+      bloco: 'Carro',
+      fixa: true,
+    },
+    {
+      id: 'blindado_valor',
+      texto: 'Quanto vale a blindagem?',
+      tirada: true,
+      bloco: 'Carro',
+      segue: true,
+    },
+    { id: 'uso', texto: 'É de uso particular?', tirada: true, bloco: 'Carro' },
+  ];
+
+  it('is always on and counts as on, even if the list says it was taken out', () => {
+    const lista = [{ ...COTACAO[0], tirada: true }, COTACAO[2]];
+    expect(contar(lista).ligadas).toBe(1);
+  });
+
+  it('does not change on a tap', () => {
+    expect(alternarPergunta(COTACAO, 'placa')).toBe(COTACAO);
+  });
+
+  it('turning on a question that follows a fixed one changes only that question', () => {
+    const nova = alternarPergunta(COTACAO, 'blindado_valor');
+    expect(nova.map(item => item.tirada)).toEqual([false, false, true]);
+  });
+
+  it('turning the whole block off leaves the fixed one on', () => {
+    const tudo = mudarBloco(mudarBloco(COTACAO, 'Carro', true), 'Carro', false);
+    expect(tudo.map(item => item.tirada)).toEqual([false, true, true]);
+  });
+});
+
+describe('comFixasLigadas (#3511)', () => {
+  it('sends a fixed question always on, and leaves the others as they are', () => {
+    const lista = [
+      { id: 'a', texto: 'A?', tirada: true, fixa: true },
+      { id: 'b', texto: 'B?', tirada: true },
+    ];
+    expect(comFixasLigadas(lista).map(item => item.tirada)).toEqual([
+      false,
+      true,
+    ]);
   });
 });

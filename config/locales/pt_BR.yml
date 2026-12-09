@@ -2289,6 +2289,8 @@ pt_BR:
         nome_agente: "Escreva o nome do agente, com até %{maximo} caracteres."
         nome_corretora: "Escreva o nome da corretora, com até %{maximo} caracteres."
         sobre_corretora: "A apresentação da corretora pode ter até %{maximo} caracteres."
+        horario_equipe: "Marque pelo menos um dia em que a sua equipe atende, com a hora de fechar depois da hora de abrir."
+        comportamento: "Escolha um jeito de atender: consultivo ou objetivo."
         marcador: "Este texto tem um código reservado (uma palavra que começa com $). Tire esse trecho e tente de novo."
         # #3273: a comissão da corretora no agente pronto (só quem administra a conta troca, na tela).
         acesso_pendente: "Cadastre primeiro o acesso à seguradora. A comissão se troca depois que o acesso for conferido."

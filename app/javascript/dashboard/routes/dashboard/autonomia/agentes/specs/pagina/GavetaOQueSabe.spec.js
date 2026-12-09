@@ -612,6 +612,29 @@ describe('GavetaOQueSabe', () => {
     wrapper.unmount();
   });
 
+  // #3505: no contratado, a gaveta diz quem cuida do material e onde a corretora conta o que é dela.
+  it('says the hired agent material is official and where to write the brokerage notes', async () => {
+    preparar([fonte(4)]);
+    const contratado = montar({
+      somenteLeitura: true,
+      agente: {
+        id: 7,
+        name: 'Bia',
+        contratado: { modelo: 'seguro_auto_justos' },
+      },
+    });
+    await nextTick();
+    expect(no('[data-sabe-oficial]').textContent).toContain(
+      'JUSTOS.PAGINA.SABE_OFICIAL'
+    );
+    contratado.unmount();
+
+    const comum = montar({});
+    await nextTick();
+    expect(no('[data-sabe-oficial]')).toBeNull();
+    comum.unmount();
+  });
+
   it('shows the read error with a retry', async () => {
     const wrapper = montar({ erroLer: true });
     await clicar('[data-erro-ler] button');

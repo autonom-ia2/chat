@@ -4,8 +4,8 @@
 # A PÁGINA VEM SÓ DA CONFIGURAÇÃO DO AGENTE (`config['booking_page_id']`), nunca de parâmetro do modelo, e só vale
 # página nova da MESMA conta: id de outra conta, página antiga ou apagada é "sem página". Escolher a página é o que
 # liga as duas ferramentas (`Agent#ferramentas_nativas`); a flag da conta (`crm_booking_v2`) e o CRM ligado decidem
-# se elas aparecem no turno (`disponivel?`). Agente cujas ferramentas são mantidas pelo deploy (o Agente de Cotação)
-# não recebe a agenda: não aceita página (`aceita?`) e não recebe a instrução (`ligada?`).
+# se elas aparecem no turno (`disponivel?`). A Lia (#3504, decisão do Rodrigo em 09/12/2026) e o contratado do catálogo
+# (#3505) também recebem: a agenda se soma às ferramentas do deploy ou às fixas do modelo (`Agent#ferramentas_nativas`).
 #
 # A REGRA DE HORÁRIO É A DA PÁGINA PÚBLICA (J6-A1): o mesmo `Crm::BookingV2::Slots`, com o mesmo responsável que a
 # página atende. Página `per_agent`: com quem marcar é decisão do MODELO entre as pessoas liberadas (ver PESSOAS
@@ -114,9 +114,10 @@ module Autonomia::Agents::Tools::Native::Agenda
     page_id(agent).blank? ? slugs : (Array(slugs) + SLUGS).uniq
   end
 
-  # O agente pode receber a agenda: as ferramentas dele não são as mantidas pelo deploy (Agente de Cotação).
-  def self.aceita?(agent)
-    ::Autonomia::Insurance::QuoteAgent::Builder.ferramentas_mantidas(agent).nil?
+  # Todo agente recebe a agenda desde o #3504 (Lia) e o #3505 (contratado). Fica pelo contrato da API
+  # (`booking_available`, que o painel lê) e pela gravação da página (`pagina_valida?`).
+  def self.aceita?(_agent)
+    true
   end
 
   # Gravação da config (`Agent`): sem página, ou página nova da própria conta num agente que recebe a agenda. Só

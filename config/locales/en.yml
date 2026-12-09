@@ -1170,6 +1170,8 @@ en:
         nome_agente: "Write the agent's name, up to %{maximo} characters."
         nome_corretora: "Write the brokerage's name, up to %{maximo} characters."
         sobre_corretora: 'The brokerage introduction can have up to %{maximo} characters.'
+        horario_equipe: 'Mark at least one day when your team works, with the closing time after the opening time.'
+        comportamento: 'Choose a way of serving: consultative or objective.'
         marcador: 'This text has a reserved code (a word starting with $). Remove it and try again.'
         # #3273: the brokerage commission of the ready-made agent (only the account admin changes it, on screen).
         acesso_pendente: 'Save the insurer access first. The commission can be changed once the access is checked.'

@@ -14,16 +14,18 @@ import { erroDoContratado } from '../../utils/contratado';
 // - `acesso`: o acesso ao fornecedor (passo 2), a que abre por `?gaveta=contratado` logo depois do Contratar. #3273: o
 //   formulário vem do jeito de acesso do descritor do modelo (FORMULARIOS_DO_ACESSO; a Universal é o login e a senha
 //   do portal, AcessoDaSeguradoraForm);
-// - `corretora`: o nome e a apresentação da corretora (mockup aprovado, estado 15, com só o "Salvar" `xl bloco`). O
-//   nome do agente fica na gaveta de foto e nome; o servidor confere as três chaves juntas, então ele vai como está.
-// `atualizado` pede à página que releia o agente (o bloco "Corretora e acesso" e o estado do acesso).
+// - #3505: `falar`, do bloco "Nome e jeito de falar" da página: o nome do agente, o nome e a apresentação da corretora
+//   e o jeito de atender (com só o "Salvar" `xl bloco`);
+// - #3505: `horario` (o horário da equipe), do bloco "Quando passa para a equipe". Os nomes e a apresentação vão como
+//   estão (o servidor confere os três juntos).
+// `atualizado` pede à página que releia o agente (os blocos da página e o estado do acesso).
 const props = defineProps({
   agente: { type: Object, required: true },
   nome: { type: String, required: true },
   parte: {
     type: String,
     default: 'acesso',
-    validator: v => ['acesso', 'corretora'].includes(v),
+    validator: v => ['acesso', 'falar', 'horario'].includes(v),
   },
   emConfiguracao: { type: Boolean, default: false },
 });
@@ -39,9 +41,20 @@ const dados = computed(() => props.agente.contratado || {});
 const formularioDoAcesso = computed(
   () => FORMULARIOS_DO_ACESSO[descritorDe(dados.value.modelo)?.acesso]
 );
+const TITULO = {
+  falar: 'AGENTS.JORNADA.PAGINA.BLOCO_JEITO.TITULO',
+  horario: 'AGENTS.CONTRATADOS.HORARIO.ROTULO',
+};
+const FEITO = {
+  falar: 'AGENTS.CONTRATADOS.PAGINA.FALAR_FEITO',
+  horario: 'AGENTS.CONTRATADOS.HORARIO.FEITO',
+};
 const inicial = computed(() => ({
+  nomeAgente: dados.value.nome_agente || '',
   nomeCorretora: dados.value.nome_corretora || '',
   sobreCorretora: dados.value.sobre_corretora || '',
+  horarioEquipe: dados.value.horario_equipe,
+  comportamento: dados.value.comportamento,
 }));
 
 const salvar = async campos => {
@@ -49,8 +62,11 @@ const salvar = async campos => {
   salvando.value = true;
   erro.value = null;
   try {
+    // O servidor confere os três nomes juntos: o que a parte não mostra vai como está guardado.
     await ContratadosAPI.salvarDados(props.agente.id, {
       nomeAgente: dados.value.nome_agente,
+      nomeCorretora: inicial.value.nomeCorretora,
+      sobreCorretora: inicial.value.sobreCorretora,
       ...campos,
     });
   } catch (falha) {
@@ -59,7 +75,8 @@ const salvar = async campos => {
     return;
   }
   salvando.value = false;
-  useAlert(t('AGENTS.CONTRATADOS.CORRETORA.FEITO', { nome: props.nome }));
+  // O nome que acabou de ser salvo, não o de antes.
+  useAlert(t(FEITO[props.parte], { nome: campos.nomeAgente || props.nome }));
   emit('atualizado');
   emit('fechar');
 };
@@ -81,13 +98,14 @@ const podeFechar = () => !salvando.value && !formulario.value?.temMudanca();
   />
   <AgenteGaveta
     v-else
-    :titulo="t('AGENTS.CONTRATADOS.CORRETORA.TITULO')"
+    :titulo="t(TITULO[parte])"
     :pode-fechar="podeFechar"
     @fechar="emit('fechar')"
   >
     <DadosDaCorretoraForm
       ref="formulario"
       modo="editar"
+      :parte="parte"
       :inicial="inicial"
       :nome="nome"
       :ocupado="salvando"
