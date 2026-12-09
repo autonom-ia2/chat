@@ -1195,6 +1195,26 @@ describe('useConversaDeCriacao', () => {
       expect(conversa.base.value).toHaveLength(MAX_FONTES);
     });
 
+    it('with the base full, the next turn waits for the swap (take out, then send) to finish', async () => {
+      comThread();
+      criarFonte();
+      const { conversa } = montar();
+      Array.from({ length: MAX_FONTES }, (_, i) =>
+        conversa.anexarSite(`https://www.loja.com.br/p${i}`)
+      );
+      await flushPromises();
+      const [antigo] = conversa.base.value;
+      const create = createPendente();
+      conversa.anexarSite('https://www.loja.com.br/tabela', antigo);
+      const envio = conversa.enviar({ texto: 'Segue o site novo' });
+      await flushPromises();
+      expect(chamadas('autonomiaBuildThreads/send')).toHaveLength(0);
+
+      create.resolver({ id: 77 });
+      expect(await envio).toBe(true);
+      expect(chamadas('autonomiaBuildThreads/send')).toHaveLength(1);
+    });
+
     it('rereads the base when the reading by itself is due', async () => {
       comThread();
       const { conversa } = montar();

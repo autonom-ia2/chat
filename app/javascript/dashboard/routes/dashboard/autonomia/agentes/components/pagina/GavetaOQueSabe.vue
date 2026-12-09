@@ -163,10 +163,17 @@ const alternarAdicionar = async () => {
 // recusaria o novo (422) antes de o antigo sair: aí o antigo que não está em uso (não deu para ler ou não foi aprovado)
 // sai primeiro. O que ainda está em uso (releitura que falhou num material aceito) só sai depois de o novo subir.
 const trocarNaGaveta = (trocando, descritor, depois = () => {}) => {
-  const tirarAntes =
-    Boolean(trocando) &&
-    trocando.review?.status !== 'accepted' &&
-    lista.value.length >= MAX_FONTES;
+  const cheia = lista.value.length >= MAX_FONTES;
+  // O que está em uso não sai antes de o novo subir, e com a base cheia o novo não sobe: o caminho é tirar outro.
+  if (trocando?.review?.status === 'accepted' && cheia) {
+    erroArquivo.value = t('AGENTS.JORNADA.PAGINA.SABE.LIMITE_TROCA', {
+      n: MAX_FONTES,
+      nome: props.nome,
+      item: nomeDaFonte(trocando),
+    });
+    return;
+  }
+  const tirarAntes = Boolean(trocando) && cheia;
   let criado = false;
   let tirado = !trocando;
   salvar(async () => {

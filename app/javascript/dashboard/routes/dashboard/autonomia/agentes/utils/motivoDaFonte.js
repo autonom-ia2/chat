@@ -5,7 +5,8 @@
 //   arquivo  → escolher um arquivo (troca o material, como o "Mandar outro" de antes);
 //   endereco → o campo do site já preenchido com o endereço, para corrigir;
 //   ler      → ler de novo;
-//   foto     → mandar outra foto.
+//   foto     → mandar outra foto;
+//   credito  → abre a cobrança da OpenAI (a chave da conta ficou sem crédito, #3202).
 // Onde a conversa não existe (agente que não aceita mudar conversando, material de post), "contar" vira "arquivo" e o
 // texto usa a versão _SEM_CONVERSA; onde o endereço não se corrige, "endereco" vira "arquivo"; onde não se relê, "ler"
 // sai. Nenhuma ação leva a um lugar que não existe.
@@ -17,7 +18,12 @@ export const ACAO = {
   ENDERECO: 'endereco',
   LER: 'ler',
   FOTO: 'foto',
+  CREDITO: 'credito',
 };
+
+// #3202 — onde se põe crédito na chave da OpenAI (o mesmo link da conversa da criação).
+export const COBRANCA_DA_OPENAI =
+  'https://platform.openai.com/settings/organization/billing/overview';
 
 const m = (chave, principal, secundaria = null, extra = {}) => ({
   chave,
@@ -32,7 +38,10 @@ const MOTIVOS = {
   site_fechado: m('SITE_FECHADO', ACAO.CONTAR, ACAO.ARQUIVO, {
     semConversa: true,
   }),
-  site_nao_existe: m('SITE_NAO_EXISTE', ACAO.ENDERECO, ACAO.ARQUIVO),
+  // Onde o endereço não se corrige ali (o balão da conversa), o texto leva à Base, que corrige.
+  site_nao_existe: m('SITE_NAO_EXISTE', ACAO.ENDERECO, ACAO.ARQUIVO, {
+    semEndereco: true,
+  }),
   site_fora_do_ar: m('SITE_FORA_DO_AR', ACAO.CONTAR, ACAO.ARQUIVO, {
     agendavel: true,
     semConversa: true,
@@ -44,6 +53,10 @@ const MOTIVOS = {
     semConversa: true,
   }),
   arquivo_sem_texto: m('ARQUIVO_SEM_TEXTO', ACAO.ARQUIVO, ACAO.CONTAR),
+  // Word, planilha, texto… que veio sem nada escrito: não é foto escura.
+  arquivo_vazio: m('ARQUIVO_VAZIO', ACAO.ARQUIVO, ACAO.CONTAR, {
+    semConversa: true,
+  }),
   grande_demais: m('GRANDE_DEMAIS', ACAO.ARQUIVO),
   arquivo_estragado: m('ARQUIVO_ESTRAGADO', ACAO.ARQUIVO),
   erro_nosso: m('ERRO_NOSSO', ACAO.CONTAR, ACAO.LER, {
@@ -54,11 +67,20 @@ const MOTIVOS = {
   ficou_a_anterior: m('FICOU_A_ANTERIOR', ACAO.LER, ACAO.CONTAR, {
     semConversa: true,
   }),
-  // A conferência não terminou (a IA não respondeu): não há tentativa sozinha, e ler de novo confere de novo.
+  // A conferência não terminou (a IA não respondeu): o servidor confere de novo sozinho uma vez (`nova_leitura_em`).
   revisao_incompleta: m('REVISAO_INCOMPLETA', ACAO.LER, ACAO.CONTAR, {
+    agendavel: true,
     semConversa: true,
+    textoSemReler: ['_SEM_CONVERSA'],
   }),
-  pouco_para_usar: m('POUCO_PARA_USAR', ACAO.ARQUIVO, ACAO.CONTAR),
+  // A chave da OpenAI da conta ficou sem crédito: pôr crédito e ler de novo (onde não se relê, mandar de novo).
+  ia_sem_credito: m('IA_SEM_CREDITO', ACAO.CREDITO, ACAO.LER, {
+    semReler: ACAO.ARQUIVO,
+    textoSemReler: [''],
+  }),
+  pouco_para_usar: m('POUCO_PARA_USAR', ACAO.ARQUIVO, ACAO.CONTAR, {
+    textoDeSite: true,
+  }),
   // Legível, mas fala pouco: a Lia e os contratados ainda não usam o "fraca" (regra antiga).
   cobre_pouco: m('COBRE_POUCO', ACAO.ARQUIVO, ACAO.CONTAR, {
     semConversa: true,
@@ -67,6 +89,8 @@ const MOTIVOS = {
 };
 // A foto de um papel não tem "arquivo original": o caminho é outra foto.
 const FOTO_ILEGIVEL = m('FOTO_ILEGIVEL', ACAO.FOTO, ACAO.CONTAR);
+// A foto que não abriu (não é imagem, animada, grande demais): outra foto, não "salvar como PDF".
+const FOTO_ESTRAGADA = m('FOTO_ESTRAGADA', ACAO.FOTO, ACAO.CONTAR);
 
 export const ROTULO_DA_ACAO = {
   [ACAO.CONTAR]: `${S}.ACAO.CONTAR`,
@@ -74,6 +98,7 @@ export const ROTULO_DA_ACAO = {
   [ACAO.ENDERECO]: `${S}.ACAO.ENDERECO`,
   [ACAO.LER]: `${S}.ACAO.LER`,
   [ACAO.FOTO]: `${S}.ACAO.FOTO`,
+  [ACAO.CREDITO]: `${S}.ACAO.CREDITO`,
 };
 
 const FALTOU = {
@@ -89,11 +114,9 @@ const FALTOU = {
 export const TENTANDO_DE_NOVO = `${S}.TENTANDO`;
 
 const motivoDe = fonte => {
-  if (
-    fonte?.source_type === 'foto' &&
-    ['ocr', 'pouco_para_usar'].includes(fonte.motivo)
-  ) {
-    return FOTO_ILEGIVEL;
+  if (fonte?.source_type === 'foto') {
+    if (['ocr', 'pouco_para_usar'].includes(fonte.motivo)) return FOTO_ILEGIVEL;
+    if (fonte.motivo === 'arquivo_estragado') return FOTO_ESTRAGADA;
   }
   return MOTIVOS[fonte?.motivo] || null;
 };
@@ -103,13 +126,32 @@ const motivoDe = fonte => {
 const agendadaAinda = (fonte, agora) =>
   Boolean(fonte.nova_leitura_em) && new Date(fonte.nova_leitura_em) > agora;
 
-const trocarAcao = (acao, onde) => {
+const trocarAcao = (acao, onde, motivo) => {
   if (acao === ACAO.CONTAR && !onde.podeContar) return ACAO.ARQUIVO;
   if (acao === ACAO.ENDERECO && !onde.podeCorrigirEndereco) {
     return ACAO.ARQUIVO;
   }
-  if (acao === ACAO.LER && !onde.podeReler) return null;
+  if (acao === ACAO.LER && !onde.podeReler) return motivo.semReler || null;
   return acao;
+};
+
+// A variante do texto: a do site (o site não tem "arquivo original"), a de onde o endereço não se corrige ali e a de
+// onde não há conversa. `textoSemReler`: as variantes cujo texto manda tocar em "Ler de novo" e que têm a versão
+// _SEM_RELER para onde esse botão não existe.
+const varianteBase = (fonte, motivo, { podeContar, podeCorrigirEndereco }) => {
+  if (motivo.textoDeSite && fonte.source_type === 'link') {
+    return podeContar ? '_SITE' : '_SITE_SEM_CONVERSA';
+  }
+  if (motivo.semEndereco && !podeCorrigirEndereco) return '_SEM_ENDERECO';
+  return !podeContar && motivo.semConversa ? '_SEM_CONVERSA' : '';
+};
+const variante = (fonte, motivo, onde, parte) => {
+  const base = varianteBase(fonte, motivo, onde);
+  const semReler =
+    parte === 'TEXTO' &&
+    !onde.podeReler &&
+    (motivo.textoSemReler || []).includes(base);
+  return semReler ? `${base}_SEM_RELER` : base;
 };
 
 // O que a linha (ou o balão da conversa) mostra num material que não deu para ler ou não vai ser usado: chaves de i18n
@@ -132,17 +174,16 @@ export const problemaDaFonte = (
   const acoes = (
     agendado ? [ACAO.CONTAR] : [motivo.principal, motivo.secundaria]
   )
-    .map(acao => acao && trocarAcao(acao, onde))
+    .map(acao => acao && trocarAcao(acao, onde, motivo))
     .filter((acao, i, lista) => acao && lista.indexOf(acao) === i)
     // "Mandar outra foto" já é mandar um arquivo: os dois botões fariam a mesma coisa.
     .filter(
       (acao, _, lista) => acao !== ACAO.ARQUIVO || !lista.includes(ACAO.FOTO)
     );
   const parte = agendado ? 'AGENDADO' : 'TEXTO';
-  const semConversa = !podeContar && motivo.semConversa ? '_SEM_CONVERSA' : '';
   return {
     titulo: `${S}.${motivo.chave}.TITULO`,
-    texto: `${S}.${motivo.chave}.${parte}${semConversa}`,
+    texto: `${S}.${motivo.chave}.${parte}${variante(fonte, motivo, onde, parte)}`,
     acoes,
     agendado,
   };

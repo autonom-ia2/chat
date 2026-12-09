@@ -8,6 +8,7 @@ import { ehSite, estadoDaFonte, nomeDaFonte } from '../../utils/pagina';
 import { ehFotoDaBase } from '../../utils/estadoDoMaterial';
 import {
   ACAO,
+  COBRANCA_DA_OPENAI,
   ROTULO_DA_ACAO,
   TENTANDO_DE_NOVO,
   avisoDaFonte,
@@ -134,6 +135,8 @@ const AO_AGIR = {
   [ACAO.FOTO]: () => emit('mandarOutro', props.fonte),
   [ACAO.ENDERECO]: () => emit('corrigirEndereco', props.fonte),
   [ACAO.LER]: () => emit('lerDeNovo', props.fonte),
+  [ACAO.CREDITO]: () =>
+    window.open(COBRANCA_DA_OPENAI, '_blank', 'noopener,noreferrer'),
 };
 const agir = acao => AO_AGIR[acao]();
 const agirNoAviso = acao => {

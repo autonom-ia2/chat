@@ -404,12 +404,13 @@ export function useConversaDeCriacao({
   // do 1º turno, clipe ou caixa de materiais): o turno espera todas antes de sair. A promessa nunca
   // rejeita (a falha vira false e o material mostra o erro).
   const subidasEmAndamento = new Map();
-  const mandarParaBase = (material, descritor) => {
-    const subida = subirParaBase(material, descritor);
+  const registrarSubida = (subida, material) => {
     subidasEmAndamento.set(subida, material);
     subida.finally(() => subidasEmAndamento.delete(subida));
     return subida;
   };
+  const mandarParaBase = (material, descritor) =>
+    registrarSubida(subirParaBase(material, descritor), material);
 
   // Espera as subidas em andamento até o prazo. `falhas`: as que não subiram DURANTE esta espera (uma
   // falha antiga já saiu do registro e não retém o turno). `aindaSubindo`: os nomes do que o prazo
@@ -467,7 +468,11 @@ export function useConversaDeCriacao({
     const tirarAntes = semVaga();
     const material = novoMaterial(dados, { estado: 'enviando' });
     if (tirarAntes) {
-      tirar(antigo).then(() => mandarParaBase(material, descritor));
+      // A subida conta desde já (tirar + subir): o turno que sai agora espera por ela também.
+      registrarSubida(
+        tirar(antigo).then(() => subirParaBase(material, descritor)),
+        material
+      );
       return material;
     }
     mandarParaBase(material, descritor).then(subiu => {

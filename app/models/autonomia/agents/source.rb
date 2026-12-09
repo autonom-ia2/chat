@@ -223,33 +223,30 @@ module Autonomia
       # lendo): um job superado não escreve. Escreve só a chave do progresso (o resto do metadata fica) e renova o
       # updated_at: material avançando não é material parado. A escrita de fim de leitura tira a chave.
       def anotar_progresso!(pagina:, total:)
-        progresso = { 'pagina' => pagina, 'total' => total }.to_json
-        rows = self.class.where(id: id, sync_token: sync_token, status: self.class.statuses[:processing])
-                   .update_all(["metadata = jsonb_set(metadata, '{#{PROGRESSO}}', ?::jsonb), updated_at = ?", progresso, Time.current])
-        rows.positive?
+        anotar!(PROGRESSO, { 'pagina' => pagina, 'total' => total }, status: :processing, sync_token: sync_token)
       end
 
       # #3532 — a falha passageira vai ser tentada de novo (Knowledge::ProcessJob): a tela diz "Tentando de novo…" no lugar
       # de "Lendo…". Mesma chave e mesma guarda do progresso do OCR, que a escrita de fim de leitura tira.
       def anotar_tentativa!(tentativa)
-        rows = self.class.where(id: id, sync_token: sync_token, status: self.class.statuses[:processing])
-                   .update_all(["metadata = jsonb_set(metadata, '{#{PROGRESSO}}', ?::jsonb), updated_at = ?",
-                                { 'tentativa' => tentativa }.to_json, Time.current])
-        rows.positive?
+        anotar!(PROGRESSO, { 'tentativa' => tentativa }, status: :processing, sync_token: sync_token)
       end
 
       # Anota, no material que acabou de falhar desta leitura (mesmo token), quando vem a nova leitura. true se anotou.
       def anotar_nova_leitura!(token, quando)
-        rows = self.class.where(id: id, sync_token: token, status: self.class.statuses[:failed])
-                   .update_all(["metadata = jsonb_set(metadata, '{#{NOVA_LEITURA_EM}}', ?::jsonb), updated_at = ?",
-                                quando.iso8601.to_json, Time.current])
-        rows.positive?
+        anotar!(NOVA_LEITURA_EM, quando.iso8601, status: :failed, sync_token: token)
       end
 
-      # A nova leitura sozinha que ainda vai acontecer (nil se não há ou se a hora já passou).
+      # Anota, no material lido cuja revisão terminou sem parecer (mesmo token), quando vem a nova conferência sozinha.
+      def anotar_nova_conferencia!(token, quando)
+        anotar!(NOVA_LEITURA_EM, quando.iso8601, status: :ready, sync_token: token, review_status: 'needs_review')
+      end
+
+      # A nova leitura (material falho) ou a nova conferência (lido, revisão sem parecer) que ainda vai acontecer sozinha.
+      # nil se não há, se a hora já passou ou se o material já tem parecer.
       def nova_leitura_em
         quando = Time.zone.parse((metadata || {})[NOVA_LEITURA_EM].to_s)
-        quando if failed? && quando&.future?
+        quando if (failed? || (ready? && review_status == 'needs_review')) && quando&.future?
       end
 
       # #1426 — lendo agora, e não parado: começou há menos que o teto da releitura (o mesmo TETO_DA_RELEITURA_MS do painel,
@@ -301,6 +298,14 @@ module Autonomia
       end
 
       private
+
+      # Grava uma chave do metadata só se o material continua como esperado (mesma leitura, mesmo estado). true se gravou.
+      def anotar!(chave, valor, status:, **onde)
+        rows = self.class.where(id: id, status: self.class.statuses[status], **onde)
+                   .update_all(["metadata = jsonb_set(COALESCE(metadata, '{}'::jsonb), '{#{chave}}', ?::jsonb), updated_at = ?",
+                                valor.to_json, Time.current])
+        rows.positive?
+      end
 
       # Snapshot do parecer anterior (metadata['prev_review'], gravado por begin_ingestion!) mapeado
       # de volta para as colunas de review — fonte ÚNICA de verdade da restauração, usada por

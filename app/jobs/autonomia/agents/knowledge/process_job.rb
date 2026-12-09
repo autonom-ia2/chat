@@ -54,6 +54,18 @@ module Autonomia
           Reviewer.new(source: source, token: token).review_source!
           # #2487: o material só de um post ou anúncio não mexe na base do agente (mapa de temas, instrução, conferências).
           Reviewer.recompute_overall!(source.agent) if source.care_id.nil?
+          agendar_nova_conferencia(source, token)
+        end
+
+        # #3532 — a IA estava fora e a revisão terminou sem parecer: o sistema confere de novo sozinho, uma vez, na mesma hora
+        # da nova leitura. A nova conferência (ConferirDeNovoJob) não passa por aqui, então não se repete. A Lia e os
+        # contratados ficam como antes.
+        def agendar_nova_conferencia(source, token)
+          return if source.agent.instrucao_mantida?
+          return unless Autonomia::Agents::Material::Motivo.de(source.reload) == 'revisao_incompleta'
+
+          quando = NOVA_LEITURA.from_now
+          ConferirDeNovoJob.set(wait_until: quando).perform_later(source.id, token) if source.anotar_nova_conferencia!(token, quando)
         end
 
         def active?(source, token)

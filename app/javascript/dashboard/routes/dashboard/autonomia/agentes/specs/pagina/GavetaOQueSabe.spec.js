@@ -881,6 +881,32 @@ describe('GavetaOQueSabe', () => {
       expect(no('[data-erro-arquivo]')).toBeNull();
       wrapper.unmount();
     });
+
+    it('with the base full, a material still in use is not swapped: the step is to take another one out', async () => {
+      const emUso = fonte(9, {
+        status: 'failed',
+        motivo: 'ficou_a_anterior',
+        review: { status: 'accepted', quality_score: 87, confidence: 0.9 },
+      });
+      const cheia = Array.from({ length: MAX_FONTES - 1 }, (_, i) =>
+        fonte(100 + i)
+      );
+      preparar([emUso, ...cheia]);
+      const wrapper = montar();
+      await clicar('[data-acao="arquivo"]');
+      escolherArquivo({ name: 'novo.pdf', size: 10 });
+      await flushPromises();
+      expect(store.dispatch).not.toHaveBeenCalledWith(
+        'autonomiaSources/create',
+        expect.anything()
+      );
+      expect(store.dispatch).not.toHaveBeenCalledWith(
+        'autonomiaSources/remove',
+        expect.anything()
+      );
+      expect(no('[data-erro-arquivo]')).not.toBeNull();
+      wrapper.unmount();
+    });
   });
 
   describe('aviso e nova leitura (#3532)', () => {

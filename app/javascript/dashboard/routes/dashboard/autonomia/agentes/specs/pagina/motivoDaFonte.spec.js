@@ -31,9 +31,10 @@ describe('problemaDaFonte', () => {
     ['arquivo_estragado', 'ARQUIVO_ESTRAGADO', [ACAO.ARQUIVO]],
     ['erro_nosso', 'ERRO_NOSSO', [ACAO.CONTAR, ACAO.LER]],
     ['ficou_a_anterior', 'FICOU_A_ANTERIOR', [ACAO.LER, ACAO.CONTAR]],
-    ['pouco_para_usar', 'POUCO_PARA_USAR', [ACAO.ARQUIVO, ACAO.CONTAR]],
     ['cobre_pouco', 'COBRE_POUCO', [ACAO.ARQUIVO, ACAO.CONTAR]],
     ['ocr', 'OCR', [ACAO.ARQUIVO, ACAO.CONTAR]],
+    ['arquivo_vazio', 'ARQUIVO_VAZIO', [ACAO.ARQUIVO, ACAO.CONTAR]],
+    ['ia_sem_credito', 'IA_SEM_CREDITO', [ACAO.CREDITO, ACAO.LER]],
   ])(
     'says what happened with %s and gives the step',
     (motivo, chave, acoes) => {
@@ -97,6 +98,45 @@ describe('problemaDaFonte', () => {
     expect(
       problemaDaFonte(site('erro_nosso'), { podeContar: true }).acoes
     ).toEqual([ACAO.CONTAR]);
+  });
+
+  it('a site never talks about an "original file"', () => {
+    expect(problemaDaFonte(site('pouco_para_usar'), TUDO).texto).toBe(
+      `${M}.POUCO_PARA_USAR.TEXTO_SITE`
+    );
+    // Sem a conversa, o texto não manda colar o site nela.
+    expect(problemaDaFonte(site('pouco_para_usar'), {}).texto).toBe(
+      `${M}.POUCO_PARA_USAR.TEXTO_SITE_SEM_CONVERSA`
+    );
+    const pdf = { ...site('pouco_para_usar'), source_type: 'pdf' };
+    expect(problemaDaFonte(pdf, TUDO)).toMatchObject({
+      texto: `${M}.POUCO_PARA_USAR.TEXTO`,
+      acoes: [ACAO.ARQUIVO, ACAO.CONTAR],
+    });
+  });
+
+  it('where the address cannot be fixed, the text leads to the Base, which fixes it', () => {
+    expect(
+      problemaDaFonte(site('site_nao_existe'), { podeContar: true }).texto
+    ).toBe(`${M}.SITE_NAO_EXISTE.TEXTO_SEM_ENDERECO`);
+  });
+
+  it('out of credit: the step is putting credit; where it cannot read again, sending again', () => {
+    const pdf = { ...site('ia_sem_credito'), source_type: 'pdf' };
+    expect(problemaDaFonte(pdf, { podeContar: true })).toMatchObject({
+      texto: `${M}.IA_SEM_CREDITO.TEXTO_SEM_RELER`,
+      acoes: [ACAO.CREDITO, ACAO.ARQUIVO],
+    });
+  });
+
+  it('a photo that did not open asks for another photo, not a PDF', () => {
+    const foto = { source_type: 'foto', status: 'failed', reference: 'a.jpg' };
+    expect(
+      problemaDaFonte({ ...foto, motivo: 'arquivo_estragado' }, TUDO)
+    ).toMatchObject({
+      titulo: `${M}.FOTO_ESTRAGADA.TITULO`,
+      acoes: [ACAO.FOTO, ACAO.CONTAR],
+    });
   });
 
   it('asks for another photo when the letters of a photo could not be read', () => {
@@ -176,6 +216,39 @@ describe('tentandoDeNovo', () => {
         titulo: `${M}.REVISAO_INCOMPLETA.TITULO`,
         texto: `${M}.REVISAO_INCOMPLETA.TEXTO`,
         acoes: [ACAO.LER, ACAO.CONTAR],
+      });
+    });
+
+    it('with the new check scheduled, says the time and asks nothing', () => {
+      const fonte = {
+        source_type: 'pdf',
+        status: 'ready',
+        motivo: 'revisao_incompleta',
+        nova_leitura_em: '2026-12-09T18:40:00Z',
+      };
+      expect(problemaDaFonte(fonte, { ...TUDO, agora: AGORA })).toMatchObject({
+        texto: `${M}.REVISAO_INCOMPLETA.AGENDADO`,
+        acoes: [ACAO.CONTAR],
+        agendado: true,
+      });
+      expect(problemaDaFonte(fonte, { agora: AGORA }).texto).toBe(
+        `${M}.REVISAO_INCOMPLETA.AGENDADO_SEM_CONVERSA`
+      );
+    });
+
+    it('without the conversation, points to Read again only where that button exists', () => {
+      const fonte = {
+        source_type: 'pdf',
+        status: 'ready',
+        motivo: 'revisao_incompleta',
+      };
+      expect(problemaDaFonte(fonte, { podeReler: true })).toMatchObject({
+        texto: `${M}.REVISAO_INCOMPLETA.TEXTO_SEM_CONVERSA`,
+        acoes: [ACAO.LER, ACAO.ARQUIVO],
+      });
+      expect(problemaDaFonte(fonte, {})).toMatchObject({
+        texto: `${M}.REVISAO_INCOMPLETA.TEXTO_SEM_CONVERSA_SEM_RELER`,
+        acoes: [ACAO.ARQUIVO],
       });
     });
   });

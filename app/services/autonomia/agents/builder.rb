@@ -96,7 +96,8 @@ module Autonomia
 
       # #2489 — material "em análise" ou "a caminho" já foi recebido: o Construtor diz que está lendo, nunca que não chegou.
       MATERIAL_SENDO_LIDO = 'Material "em análise" ou "a caminho" JÁ FOI RECEBIDO e está sendo lido. Se o usuário perguntar ' \
-                            'por ele, diga que recebeu e está lendo (e que retoma quando terminar); NUNCA diga que o material ' \
+                            'por ele, diga que recebeu e está lendo, e que quando aparecer "Pronto" no material basta mandar qualquer mensagem ' \
+                            'para seguir (a conversa não segue sozinha); NUNCA diga que o material ' \
                             'não chegou, não apareceu ou não foi recebido.'.freeze
       SEM_MATERIAL_PERGUNTE_UMA_VEZ = 'NÃO há material de conhecimento. ANTES de fechar, pergunte UMA vez se pode criar o agente ' \
                                       'SEM base de conhecimento (ela encaminha para um humano quando faltar informação) e só ' \
@@ -165,7 +166,8 @@ module Autonomia
         5.2 NOME: pergunte como chamar o agente, NUNCA invente. Se após 2 tentativas não vier nome, sugira um padrão pelo
             tipo ("posso chamar de Assistente de Suporte?") e siga: não trave o fechamento por causa do nome.
         5.3 MATERIAIS: fale de um material SÓ pelo que o STATUS DOS MATERIAIS diz. "em análise" = ainda está lendo: diga
-            isso e que segue quando terminar; nunca adiante resultado ("precisa de revisão", "não deu") antes do veredito.
+            isso e que, quando aparecer "Pronto" no material, basta mandar qualquer mensagem para seguir (não prometa seguir
+            sozinho); nunca adiante resultado ("precisa de revisão", "não deu") antes do veredito.
             Material com problema: diga em 1 frase o que aconteceu e o passo, nas palavras do STATUS. MAS se o usuário mandar fechar
             com material ainda pendente, feche com o que está aceito e avise em 1 frase: "vou fechar sem o material [X] que
             ficou pendente, você revisa e reenvia depois."
@@ -1142,7 +1144,7 @@ module Autonomia
       def pergunta_do_portao
         knowledge = agent ? agent.sources.da_agente.knowledge_sources.to_a : []
         if leitura_em_andamento?(knowledge, materiais_a_caminho(knowledge))
-          'Ainda estou lendo seus materiais. Assim que terminar, sigo daqui.'
+          'Ainda estou lendo seus materiais. Quando aparecer "Pronto" neles, me mande qualquer mensagem que eu sigo.'
         else
           'Antes de fechar, vamos revisar seus materiais para eu ajustar o agente ao que ele sabe.'
         end
@@ -1573,7 +1575,9 @@ module Autonomia
         # Parado além do teto da releitura (o job se perdeu) não está mais "em análise": o portão não espera para sempre.
         return source.lendo_agora? if source.processing?
 
-        source.review_status.nil? || (source.review_status == 'needs_review' && source.reviewed_at.nil?)
+        # Sem parecer e parado além do teto (o worker caiu entre a leitura e a revisão): não é mais "em análise".
+        source.review_status.nil? ||
+          (source.review_status == 'needs_review' && source.reviewed_at.nil? && source.updated_at > Autonomia::Agents::Source::TETO_DA_RELEITURA.ago)
       end
 
       def pergunta_sem_base?(knowledge, a_caminho)
@@ -1590,7 +1594,7 @@ module Autonomia
         return 'foto já vista na conversa; fica fora da base até o dono resolver' if foto_da_criacao_fora?(source)
         return 'em análise' if em_analise?(source)
 
-        return 'não consegui ler agora; leio de novo sozinho daqui a pouco, não peça nada ao usuário' if source.nova_leitura_em
+        return 'deu um problema do nosso lado agora; tento de novo sozinho daqui a pouco, não peça nada ao usuário' if source.nova_leitura_em
 
         return 'a leitura travou do nosso lado; peça que tire o material e mande de novo' if source.processing?
 

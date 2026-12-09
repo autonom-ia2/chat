@@ -197,6 +197,25 @@ RSpec.describe Autonomia::Agents::EmbeddingService do
       expect(described_class::EmbeddingError.new('Failed to create an embedding: Incorrect API key sk-xx').motivo).to eq('provedor_recusou')
     end
 
+    # #3532 — sem crédito na chave da conta não é passageira: nem a pergunta nem a leitura do material tentam de novo.
+    it 'names the missing credit of the account key, in the question and in the reading of a material', :aggregate_failures do
+      corpo = { 'error' => { 'code' => 'insufficient_quota', 'type' => 'insufficient_quota' } }.to_json
+      resposta = instance_double(Faraday::Response, body: corpo, status: 429)
+      allow(ctx).to receive(:embed).and_raise(RubyLLM::RateLimitError.new('quota', response: resposta))
+
+      [-> { service.embed('pergunta') }, -> { service.embed_batch(['trecho']) }].each do |chamada|
+        expect(&chamada).to raise_error(described_class::EmbeddingError) do |falha|
+          expect([falha.class, falha.message]).to eq([described_class::EmbeddingError, 'ia_sem_credito'])
+        end
+      end
+    end
+
+    it 'keeps a plain rate limit as a passing failure in the reading of a material' do
+      allow(ctx).to receive(:embed).and_raise(RubyLLM::RateLimitError.new('slow down'))
+
+      expect { service.embed_batch(['trecho']) }.to raise_error(described_class::Passageira)
+    end
+
     it 'keeps a lasting failure (wrong key) as a plain embedding error' do
       allow(ctx).to receive(:embed).and_raise(RubyLLM::UnauthorizedError.new('bad key'))
 

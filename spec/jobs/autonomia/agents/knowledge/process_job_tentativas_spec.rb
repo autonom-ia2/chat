@@ -182,6 +182,23 @@ RSpec.describe Autonomia::Agents::Knowledge::ProcessJob do
     expect(source.reload.review_status).to eq('accepted')
   end
 
+  it 'checks again by itself an hour later when the AI was out during the review' do
+    allow(ingestor).to receive(:perform).and_return(3)
+    allow(Autonomia::Agents::Knowledge::ResumoPorSecao).to receive(:new)
+      .and_return(instance_double(Autonomia::Agents::Knowledge::ResumoPorSecao, resumir!: nil))
+    revisor = instance_double(Autonomia::Agents::Knowledge::Reviewer)
+    allow(Autonomia::Agents::Knowledge::Reviewer).to receive(:new).and_return(revisor)
+    allow(Autonomia::Agents::Knowledge::Reviewer).to receive(:recompute_overall!)
+    token = source.begin_ingestion!
+    allow(revisor).to receive(:review_source!) { source.mark_reviewed!(token, review_status: 'needs_review') }
+
+    freeze_time do
+      expect { described_class.perform_now(source.id, token) }
+        .to have_enqueued_job(Autonomia::Agents::Knowledge::ConferirDeNovoJob).with(source.id, token).at(1.hour.from_now)
+      expect(source.reload.nova_leitura_em).to eq(1.hour.from_now.change(usec: 0))
+    end
+  end
+
   it 'does nothing on a scheduled try when the material was read again in the meantime' do
     falhar_com('fetch_failed: total_timeout_error')
     token = source.begin_ingestion!

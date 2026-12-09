@@ -5,6 +5,8 @@ import Spinner from 'dashboard/components-next/spinner/Spinner.vue';
 import { nomeSemExtensao } from '../../utils/nomeDoArquivo';
 import { MAX_FONTES } from '../../utils/pagina';
 import {
+  ACAO,
+  COBRANCA_DA_OPENAI,
   ROTULO_DA_ACAO,
   TENTANDO_DE_NOVO,
   avisoDaFonte,
@@ -80,8 +82,10 @@ const textoDoAviso = computed(() =>
   })
 );
 const agir = acao => {
-  if (acao === 'contar') emit('contar');
-  else emit('mandarOutro');
+  if (acao === ACAO.CONTAR) emit('contar');
+  else if (acao === ACAO.CREDITO) {
+    window.open(COBRANCA_DA_OPENAI, '_blank', 'noopener,noreferrer');
+  } else emit('mandarOutro');
 };
 const icone = computed(() => {
   if (motivo.value?.agendado) return 'i-lucide-clock text-n-amber-11';

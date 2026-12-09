@@ -1568,6 +1568,7 @@
           "GRANDE": "This file is larger than 25 MB. Try a smaller one.",
           "FOTO_GRANDE": "This photo is larger than 5 MB. Send a smaller one.",
           "LIMITE": "There are already {n} files and websites. Remove one to send another.",
+          "LIMITE_TROCA": "The base already has {n} files and sites, the maximum. To replace {item}, first take out one that is no longer useful. Until then, {nome} keeps using {item}.",
           "LENDO": "Reading…",
           "PRONTO": "Ready",
           "FALHA_ARQUIVO": "I could not read this file",
@@ -1608,7 +1609,8 @@
             },
             "SITE_NAO_EXISTE": {
               "TITULO": "This page does not exist",
-              "TEXTO": "Check that the address is right. If it does not open on your phone either, send a file with the same content."
+              "TEXTO": "Check that the address is right. If it does not open on your phone either, send a file with the same content.",
+              "TEXTO_SEM_ENDERECO": "Check the address is right: tap \"Base\" and, on this site, \"Fix the address\". If the site does not open even on your phone, send a file with the same content."
             },
             "SITE_FORA_DO_AR": {
               "TITULO": "The site did not open",
@@ -1631,6 +1633,11 @@
               "TITULO": "I could not read the letters in this file",
               "TEXTO": "The photo or scan came out dark or blurry, and {nome} still does not know what is in it. Take another photo with good light and up close, or send the original file."
             },
+            "ARQUIVO_VAZIO": {
+              "TITULO": "This file came blank",
+              "TEXTO": "I found no letters in it, and {nome} will not use this one. If it is the right file, save it as PDF and send it again, or tell in the conversation what is in it.",
+              "TEXTO_SEM_CONVERSA": "I found no letters in it, and {nome} will not use this one. If it is the right file, save it as PDF and send it again."
+            },
             "GRANDE_DEMAIS": {
               "TITULO": "This file is too big",
               "TEXTO": "I cannot read a file this size, and {nome} still does not know what is in it. Send a smaller file, with only the pages about prices and rules."
@@ -1646,6 +1653,11 @@
               "TEXTO": "I could not read it, and {nome} still does not know what is in it. Tell me in the conversation what is in it.",
               "TEXTO_SEM_CONVERSA": "I could not read it, and {nome} still does not know what is in it. Send a file with the same content."
             },
+            "IA_SEM_CREDITO": {
+              "TITULO": "The OpenAI credit ran out",
+              "TEXTO": "OpenAI is who reads the materials for {nome}, and your account credit there ran out. Add credit and tap Read again. If you did not create the OpenAI account, ask whoever did.",
+              "TEXTO_SEM_RELER": "OpenAI is who reads the materials for {nome}, and your account credit there ran out. Add credit and send this material again. If you did not create the OpenAI account, ask whoever did."
+            },
             "FICOU_A_ANTERIOR": {
               "TITULO": "I couldn't read the new version",
               "TEXTO": "{nome} keeps using the version it already had, so it still knows everything it knew. If the content changed, tell what changed in the conversation.",
@@ -1654,11 +1666,16 @@
             "REVISAO_INCOMPLETA": {
               "TITULO": "I read it, but did not finish checking",
               "TEXTO": "Something went wrong on my side while checking, and {nome} is not using this one yet. Tell me in the conversation what is in it.",
-              "TEXTO_SEM_CONVERSA": "Something went wrong on my side while checking, and {nome} is not using this one yet. Send the same file again."
+              "TEXTO_SEM_CONVERSA": "Something went wrong on my side while checking, and {nome} does not use this one yet. Tap Read again.",
+              "AGENDADO": "I will check again on my own at {hora}. Until then, {nome} does not use this one yet. You do not need to do anything. If you are in a hurry, tell me in the conversation what is in it.",
+              "AGENDADO_SEM_CONVERSA": "I will check again on my own at {hora}. Until then, {nome} does not use this one yet. You do not need to do anything.",
+              "TEXTO_SEM_CONVERSA_SEM_RELER": "Something went wrong on my side while checking, and {nome} does not use this one yet. Send the same material again."
             },
             "POUCO_PARA_USAR": {
               "TITULO": "I read it, but almost nothing is usable",
-              "TEXTO": "The text came out short or jumbled, and {nome} will not use this one. Send the original file, preferably Word or PDF."
+              "TEXTO": "The text came out short or jumbled, and {nome} will not use this one. Send the original file, preferably Word or PDF.",
+              "TEXTO_SITE": "I read the site, but it had little or jumbled text, and {nome} will not use this one. Send a file with the same content, or copy the text of the site and paste it in the conversation.",
+              "TEXTO_SITE_SEM_CONVERSA": "I read the site, but it had little or jumbled text, and {nome} will not use this one. Send a file with the same content."
             },
             "COBRE_POUCO": {
               "TITULO": "I read it, but it says little of what customers ask",
@@ -1673,6 +1690,10 @@
               "TITULO": "I could not make out the letters in the photo",
               "TEXTO": "The photo came out dark, blurry or crooked, and {nome} will not use this one. Take another one with good light, up close and straight."
             },
+            "FOTO_ESTRAGADA": {
+              "TITULO": "I could not open this photo",
+              "TEXTO": "The file did not open, and {nome} will not use this one. Take a new photo with the phone camera and send it."
+            },
             "TENTANDO": "It did not work this time. Trying again…",
             "AVISO": "It says little about {itens}. If {nome} needs to know, tell me in the conversation.",
             "AVISO_SEM_CONVERSA": "It says little about {itens}. If {nome} needs to know, send a file about it.",
@@ -1682,7 +1703,8 @@
               "ARQUIVO": "Send a file",
               "ENDERECO": "Fix the address",
               "LER": "Read again",
-              "FOTO": "Send another photo"
+              "FOTO": "Send another photo",
+              "CREDITO": "Add credit on OpenAI"
             },
             "FALTOU": {
               "PRECOS": "prices",

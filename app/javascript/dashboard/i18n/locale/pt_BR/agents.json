@@ -1568,6 +1568,7 @@
           "GRANDE": "Este arquivo passa de 25 MB. Tente um menor.",
           "FOTO_GRANDE": "Esta foto passa de 5 MB. Mande uma menor.",
           "LIMITE": "Já são {n} arquivos e sites. Tire um para mandar outro.",
+          "LIMITE_TROCA": "A base já tem {n} arquivos e sites, o máximo. Para trocar {item}, tire antes um que não serve mais. Até lá, {nome} continua usando {item}.",
           "LENDO": "Lendo…",
           "PRONTO": "Pronto",
           "FALHA_ARQUIVO": "Não consegui ler este arquivo",
@@ -1608,7 +1609,8 @@
             },
             "SITE_NAO_EXISTE": {
               "TITULO": "Esta página não existe",
-              "TEXTO": "Confira se o endereço está certo. Se ele não abrir nem no seu celular, mande um arquivo com o mesmo conteúdo."
+              "TEXTO": "Confira se o endereço está certo. Se ele não abrir nem no seu celular, mande um arquivo com o mesmo conteúdo.",
+              "TEXTO_SEM_ENDERECO": "Confira se o endereço está certo: toque em \"Base\" e, neste site, em \"Corrigir o endereço\". Se o site não abrir nem no seu celular, mande um arquivo com o mesmo conteúdo."
             },
             "SITE_FORA_DO_AR": {
               "TITULO": "O site não abriu",
@@ -1631,6 +1633,11 @@
               "TITULO": "Não deu para ler as letras deste arquivo",
               "TEXTO": "A foto ou o escaneado saiu escuro ou borrado, e {nome} ainda não sabe o que está nele. Tire outra foto com boa luz e de perto, ou mande o arquivo original."
             },
+            "ARQUIVO_VAZIO": {
+              "TITULO": "Este arquivo veio em branco",
+              "TEXTO": "Não achei letras nele, e {nome} não vai usar este. Se for o arquivo certo, salve como PDF e mande de novo, ou conte na conversa o que está nele.",
+              "TEXTO_SEM_CONVERSA": "Não achei letras nele, e {nome} não vai usar este. Se for o arquivo certo, salve como PDF e mande de novo."
+            },
             "GRANDE_DEMAIS": {
               "TITULO": "Este arquivo é grande demais",
               "TEXTO": "Não consigo ler um arquivo desse tamanho, e {nome} ainda não sabe o que está nele. Mande um arquivo menor, só com as páginas de preços e regras."
@@ -1646,6 +1653,11 @@
               "TEXTO": "Não consegui ler, e {nome} ainda não sabe o que está nele. Conte na conversa o que tem nele.",
               "TEXTO_SEM_CONVERSA": "Não consegui ler, e {nome} ainda não sabe o que está nele. Mande um arquivo com o mesmo conteúdo."
             },
+            "IA_SEM_CREDITO": {
+              "TITULO": "Acabou o crédito na OpenAI",
+              "TEXTO": "A OpenAI é quem lê os materiais para {nome}, e o crédito da sua conta lá acabou. Coloque crédito e toque em Ler de novo. Se não foi você quem criou a conta na OpenAI, peça a quem criou.",
+              "TEXTO_SEM_RELER": "A OpenAI é quem lê os materiais para {nome}, e o crédito da sua conta lá acabou. Coloque crédito e mande este material de novo. Se não foi você quem criou a conta na OpenAI, peça a quem criou."
+            },
             "FICOU_A_ANTERIOR": {
               "TITULO": "Não consegui ler a versão nova",
               "TEXTO": "{nome} continua usando a versão que já tinha, nada sumiu. Se o conteúdo mudou, conte na conversa o que mudou.",
@@ -1654,11 +1666,16 @@
             "REVISAO_INCOMPLETA": {
               "TITULO": "Li, mas não terminei de conferir",
               "TEXTO": "Deu um problema do meu lado ao conferir, e {nome} ainda não está usando este. Conte na conversa o que tem nele.",
-              "TEXTO_SEM_CONVERSA": "Deu um problema do meu lado ao conferir, e {nome} ainda não está usando este. Mande o mesmo arquivo de novo."
+              "TEXTO_SEM_CONVERSA": "Deu um problema do meu lado ao conferir, e {nome} ainda não usa este. Toque em Ler de novo.",
+              "AGENDADO": "Vou conferir de novo sozinho às {hora}. Até lá, {nome} ainda não usa este. Não precisa fazer nada. Se tiver pressa, conte na conversa o que tem nele.",
+              "AGENDADO_SEM_CONVERSA": "Vou conferir de novo sozinho às {hora}. Até lá, {nome} ainda não usa este. Não precisa fazer nada.",
+              "TEXTO_SEM_CONVERSA_SEM_RELER": "Deu um problema do meu lado ao conferir, e {nome} ainda não usa este. Mande o mesmo material de novo."
             },
             "POUCO_PARA_USAR": {
               "TITULO": "Li, mas quase nada dá para usar",
-              "TEXTO": "O texto veio pouco ou embaralhado, e {nome} não vai usar este. Mande o arquivo original, de preferência Word ou PDF."
+              "TEXTO": "O texto veio pouco ou embaralhado, e {nome} não vai usar este. Mande o arquivo original, de preferência Word ou PDF.",
+              "TEXTO_SITE": "Li o site, mas veio pouco texto ou texto embaralhado, e {nome} não vai usar este. Mande um arquivo com o mesmo conteúdo, ou copie o texto do site e cole na conversa.",
+              "TEXTO_SITE_SEM_CONVERSA": "Li o site, mas veio pouco texto ou texto embaralhado, e {nome} não vai usar este. Mande um arquivo com o mesmo conteúdo."
             },
             "COBRE_POUCO": {
               "TITULO": "Li, mas fala pouco do que o cliente pergunta",
@@ -1673,6 +1690,10 @@
               "TITULO": "Não deu para entender as letras da foto",
               "TEXTO": "A foto saiu escura, borrada ou torta, e {nome} não vai usar esta. Tire outra com boa luz, de perto e reta."
             },
+            "FOTO_ESTRAGADA": {
+              "TITULO": "Não consegui abrir esta foto",
+              "TEXTO": "O arquivo não abriu, e {nome} não vai usar esta. Tire uma foto nova com a câmera do celular e mande."
+            },
             "TENTANDO": "Não deu desta vez. Tentando de novo…",
             "AVISO": "Fala pouco de {itens}. Se {nome} precisar saber, conte na conversa.",
             "AVISO_SEM_CONVERSA": "Fala pouco de {itens}. Se {nome} precisar saber, mande um arquivo com isso.",
@@ -1682,7 +1703,8 @@
               "ARQUIVO": "Mandar arquivo",
               "ENDERECO": "Corrigir o endereço",
               "LER": "Ler de novo",
-              "FOTO": "Mandar outra foto"
+              "FOTO": "Mandar outra foto",
+              "CREDITO": "Colocar crédito na OpenAI"
             },
             "FALTOU": {
               "PRECOS": "preço",
