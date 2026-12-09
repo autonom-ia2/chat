@@ -1086,9 +1086,10 @@ const tirarPergunta = id => {
           :nome="nome"
         />
         <RamoNaPagina :agente="agente" :nome="nome" :pode-mudar="podeMudar" />
-        <!-- #3505: o que o contratado pergunta antes de cotar (sem Mudar conversando: quem gerencia muda aqui). -->
+        <!-- #3505: o que o contratado pergunta antes de cotar (sem Mudar conversando: quem gerencia muda aqui). Só o
+             modelo com catálogo de perguntas tem o bloco. -->
         <PerguntasDoContratado
-          v-if="contratado"
+          v-if="contratado && agente.contratado?.perguntas"
           :agente="agente"
           :nome="nome"
           :pode-mudar="podeGerenciar"
