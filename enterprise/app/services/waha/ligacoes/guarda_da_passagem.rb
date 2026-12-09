@@ -10,11 +10,12 @@ module Waha::Ligacoes::GuardaDaPassagem
       'modo' => modo, 'fase' => 'tocando', 'rodada' => rodada, 'desde' => Time.zone.now.to_i }
   end
 
-  # Troca a passagem sob a trava, só nas `fases` dadas; devolve a nova.
-  def mudar!(fases:)
+  # Troca a passagem sob a trava, só nas `fases` dadas (e só a passagem `id`, quando dado); devolve a nova.
+  def mudar!(fases:, id: nil)
     @call.with_lock do
       atual = @call.meta.to_h[CHAVE]
       raise Waha::Ligacoes::Passagem::Mudou, 'passagem changed' unless @call.in_progress? && atual && fases.include?(atual['fase'])
+      raise Waha::Ligacoes::Passagem::Mudou, 'another passagem' unless id.nil? || atual['id'] == id
 
       gravar!(yield(atual))
     end

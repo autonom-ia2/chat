@@ -219,12 +219,13 @@ RSpec.describe 'WAHA Calls API (#3502)', type: :request do
           end
         end
 
-        it '"Voltar para o cliente" durante a passagem também vai para o job' do
+        it '"Voltar para o cliente" durante a passagem também vai para o job; o cartão segue o aviso (409)' do
           expect do
             post "#{base}/#{em_curso.id}/resume", headers: agent.create_new_auth_token, as: :json
           end.to have_enqueued_job(Waha::Ligacoes::PedidoDaPassagemJob).with(em_curso.id, agent.id, 'cancelar', passagem_id)
 
-          expect(response).to have_http_status(:ok)
+          expect(response).to have_http_status(:conflict)
+          expect(response.parsed_body).to eq('error' => 'passagem_mudou')
           expect(client).not_to have_received(:c2y_call_resume)
         end
 

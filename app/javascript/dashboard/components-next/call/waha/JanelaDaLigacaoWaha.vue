@@ -214,9 +214,9 @@ watch(
       .join(','),
   () => {
     // O cartão saiu com a lista de colegas aberta: a atualização dela para.
-    listasAbertas.forEach((intervalo, id) => {
+    listasAbertas.forEach((parar, id) => {
       if (ligacoes.ligacoes.some(l => l.id === id)) return;
-      clearInterval(intervalo);
+      parar();
       listasAbertas.delete(id);
     });
     ligacoes.ligacoes.forEach(ligacao => {

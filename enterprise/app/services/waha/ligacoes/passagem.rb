@@ -95,10 +95,12 @@ class Waha::Ligacoes::Passagem
   # O navegador avisa quando o socket abre, mas o lado extra só existe no motor quando ele diz `sideAttached` (o aviso
   # dele chama este passo já `confirmado`). Sem o lado no motor, nada muda aqui: a troca sairia antes e o motor
   # responderia no_side. O aviso do motor decide, ou o vigia dos 10 s, que confere o motor antes de desfazer.
-  def conectou(confirmado: false)
+  # `id`: só a passagem em que o pedido foi feito (Waha::Ligacoes::PedidoDaPassagemJob), conferida sob a trava; vale
+  # também para concluir, recusar e cancelar.
+  def conectou(confirmado: false, id: nil)
     return unless confirmado || espera.lado_no_motor?(**Waha::Client::LIMITE_DA_TELA)
 
-    atual = mudar!(fases: %w[conectando]) do |passagem|
+    atual = mudar!(fases: %w[conectando], id: id) do |passagem|
       raise Mudou, 'not for this agent' unless passagem['aceito_por'] == @agent.id
 
       passagem.merge('fase' => passagem['modo'] == 'direto' ? 'trocando' : 'falando')
@@ -109,8 +111,8 @@ class Waha::Ligacoes::Passagem
   end
 
   # Falar antes: quem passou toca em "Passar a ligação para Bruno".
-  def concluir
-    atual = mudar!(fases: %w[falando]) do |passagem|
+  def concluir(id: nil)
+    atual = mudar!(fases: %w[falando], id: id) do |passagem|
       raise Mudou, 'not the one who passed' unless passagem['de'] == @agent.id
 
       passagem.merge('fase' => 'trocando')
@@ -119,18 +121,18 @@ class Waha::Ligacoes::Passagem
   end
 
   # O colega tocou em "Agora não" (ou o áudio dele não abriu). No resgate, só sai da lista de quem vê tocar.
-  def recusar
+  def recusar(id: nil)
     passagem = Waha::Ligacoes::Passagem.de(@call)
-    raise Mudou, 'no passagem' unless recebe?(passagem)
+    raise Mudou, 'no passagem' unless recebe?(passagem) && (id.nil? || passagem['id'] == id)
     return sair_do_resgate(passagem) if passagem['rodada'].present? && passagem['fase'] == 'tocando'
 
     desfazer(passagem['fase'] == 'tocando' ? 'nao_pode' : 'saiu', passagem['id'])
   end
 
   # Quem passou desistiu ("Voltar para o cliente").
-  def cancelar
+  def cancelar(id: nil)
     passagem = Waha::Ligacoes::Passagem.de(@call)
-    raise Mudou, 'no passagem' if passagem.nil? || passagem['fase'] == 'trocando'
+    raise Mudou, 'no passagem' if passagem.nil? || passagem['fase'] == 'trocando' || (id && passagem['id'] != id)
     raise Mudou, 'not the one who passed' unless @call.accepted_by_agent_id == @agent.id
 
     desfazer('cancelou', passagem['id'])
@@ -242,7 +244,7 @@ class Waha::Ligacoes::Passagem
     restantes = passagem['para'] - [@agent.id]
     return resgate.proxima(passagem, passagem['id']) if restantes.empty?
 
-    mudar!(fases: %w[tocando]) { |atual| atual.merge('para' => atual['para'] - [@agent.id]) }
+    mudar!(fases: %w[tocando], id: passagem['id']) { |atual| atual.merge('para' => atual['para'] - [@agent.id]) }
   end
 
   def avisar(ids, tipo, **extra)

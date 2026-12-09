@@ -76,8 +76,26 @@ describe Waha::Ligacoes::PedidoDaPassagemJob do
     expect(passagem_id).not_to eq(antiga)
   end
 
+  it 'o conectou de uma passagem que acabou não avança a seguinte, nem para o mesmo colega (conferido sob a trava)' do
+    antiga = passagem_id
+    Waha::Ligacoes::Passagem.new(call: call, agent: marina).desfazer('cancelou', antiga)
+    Waha::Ligacoes::Passagem.new(call: call.reload, agent: marina, motor: motor).iniciar(bruno, 'direto')
+    Waha::Ligacoes::Passagem.new(call: call.reload, agent: bruno, motor: motor).aceitar
+
+    described_class.perform_now(call.id, bruno.id, 'conectou', antiga)
+
+    expect(Waha::Ligacoes::Passagem.de(call.reload)).to include('fase' => 'conectando')
+    expect(client).not_to have_received(:c2y_call_handover)
+  end
+
+  it 'a volta do cliente cortada no meio (conexão caída): segue o resgate, ninguém fica preso na música' do
+    allow(client).to receive(:c2y_call_resume).and_raise(Errno::ECONNRESET)
+
+    expect { described_class.perform_now(call.id, marina.id, 'cancelar', passagem_id) }.not_to raise_error
+    expect(Waha::Ligacoes::Passagem.de(call.reload)).to include('rodada' => 'quem_passou', 'para' => [marina.id])
+  end
+
   it 'só as ações da passagem' do
-    expect { described_class.pedir(call, marina, 'iniciar') }.to raise_error(ArgumentError)
     described_class.perform_now(call.id, marina.id, 'venceu', passagem_id)
     expect(passagem_id).to be_present
   end

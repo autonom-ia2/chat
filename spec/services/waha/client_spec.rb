@@ -195,6 +195,8 @@ RSpec.describe Waha::Client do
 
     it 'o hold espera só o limite da tela; sem limite, fica o padrão' do
       stub_request(:post, url).to_return(status: 200, headers: { 'Content-Type' => 'application/json' }, body: '{}')
+      stub_request(:post, 'https://waha.example/api/s1/c2y/calls/C1/resume')
+        .to_return(status: 200, headers: { 'Content-Type' => 'application/json' }, body: '{}')
       allow(HTTParty).to receive(:post).and_call_original
 
       client.c2y_call_hold(session: 's1', call_id: 'C1', **described_class::LIMITE_DA_TELA)
