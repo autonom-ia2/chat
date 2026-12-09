@@ -6,9 +6,9 @@
 # agente diz o endereço por escrito quando o canal não manda mapa, ou quando o local não tem coordenada. Nenhuma
 # coordenada, nenhuma busca de mapa: só o texto que já está gravado.
 #
-# Só com a Fase 2 e a flag `agentes_enviar_local_e_contato` (`CartaoDaPagina.ligado?`). Ficam fora a Lia
-# (`insurance_quote`), o agente interno (copiloto da equipe), o ajudante (tema 14) e o de sistema (o Guia): nenhum deles
-# fala com o cliente. Sem nada para dizer, nil: o prompt fica byte a byte o de antes. Tetos: até MAX_LOCAIS locais e
+# Só com a Fase 2 e a flag `agentes_enviar_local_e_contato` (`CartaoDaPagina.ligado?`). Ficam fora o agente interno
+# (copiloto da equipe), o ajudante (tema 14) e o de sistema (o Guia): nenhum deles fala com o cliente. A Lia entra desde
+# o #3504. Sem nada para dizer, nil: o prompt fica byte a byte o de antes. Tetos: até MAX_LOCAIS locais e
 # cada endereço até `DadosDoAtendimento::MAX_ENDERECO` caracteres.
 #
 # O texto é do dono: vai como FATO-ÂNCORA (dado do negócio), em uma linha cada (`squish`), nunca como ordem.
