@@ -182,4 +182,63 @@ RSpec.describe 'Public Inbox Contact Conversations API', type: :request do
       expect(response.parsed_body.pluck('id')).to eq([conversation.display_id])
     end
   end
+
+  # #3595: o motor do WhatsApp chamava o POST em laço, e cada pedido renderizava a conversa inteira com N+1 (conversa, anexos e
+  # quem mandou de cada mensagem). O número de consultas não pode crescer com o número de mensagens, e a resposta não muda.
+  describe 'consultas da conversa com muitas mensagens (#3595)' do
+    let(:conversation) { create(:conversation, contact_inbox: contact_inbox, inbox: api_channel.inbox, account: api_channel.account) }
+    let(:agent) { create(:user, account: api_channel.account) }
+    let(:base) { "/public/api/v1/inboxes/#{api_channel.identifier}/contacts/#{contact_inbox.source_id}/conversations" }
+
+    def mensagens!(quantas)
+      quantas.times do |i|
+        de_quem = i.even? ? { sender: contact, message_type: :incoming } : { sender: agent, message_type: :outgoing }
+        mensagem = create(:message, account: conversation.account, inbox: conversation.inbox, conversation: conversation, **de_quem)
+        anexo = mensagem.attachments.new(account_id: conversation.account_id, file_type: :file)
+        anexo.file.attach(io: Rails.root.join('spec/assets/sample.pdf').open, filename: "f#{i}.pdf", content_type: 'application/pdf',
+                          identify: false)
+        anexo.save!
+      end
+    end
+
+    def consultas
+      feitas = 0
+      contar = ->(*, dados) { feitas += 1 unless dados[:cached] || %w[SCHEMA TRANSACTION].include?(dados[:name]) }
+      ActiveSupport::Notifications.subscribed(contar, 'sql.active_record') { yield }
+      feitas
+    end
+
+    def pedidos
+      {
+        index: -> { get base },
+        show: -> { get "#{base}/#{conversation.display_id}" },
+        create: -> { post base }
+      }
+    end
+
+    before { api_channel.inbox.update!(lock_to_single_conversation: true) }
+
+    it 'não cresce com o número de mensagens no index, no show e no create' do
+      mensagens!(2)
+      poucas = pedidos.transform_values { |pedido| consultas { pedido.call } }
+
+      mensagens!(8)
+      muitas = pedidos.transform_values { |pedido| consultas { pedido.call } }
+
+      expect(muitas).to eq(poucas)
+    end
+
+    it 'devolve cada mensagem com a conversa, o anexo e quem mandou' do
+      mensagens!(2)
+
+      post base
+
+      expect(response).to have_http_status(:success)
+      data = response.parsed_body
+      expect(data['id']).to eq(conversation.display_id)
+      expect(data['messages'].pluck('conversation_id')).to all(eq(conversation.display_id))
+      expect(data['messages'].map { |m| m['attachments'].first['file_type'] }).to all(eq('file'))
+      expect(data['messages'].map { |m| m.dig('sender', 'id') }).to eq([contact.id, agent.id])
+    end
+  end
 end
