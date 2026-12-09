@@ -13,6 +13,8 @@ module Autonomia::Agents::LigacoesNaTela
   module_function
 
   def para(agent)
+    # As ligações do WhatsApp moram no Enterprise (Waha::Ligacoes), como a aba da caixa (_inbox.json.jbuilder).
+    return unless ChatwootApp.enterprise?
     return unless agent.account.feature_enabled?(FLAG) && agent.account.feature_enabled?(Waha::Ligacoes::Chave::FLAG)
 
     { 'regra' => agent.ligacoes, 'canal' => canal(agent), 'chave_propria' => chave_propria?(agent.account), 'voz' => voz(agent) }

@@ -40,6 +40,13 @@ export const regraParaEditar = ligacoes => {
   };
 };
 
+// Regra que nunca atende: "Não atende" no horário e fora dele (ou só no horário, na caixa sem horário da equipe).
+const nuncaAtende = ligacoes => {
+  const { answer } = regraParaEditar(ligacoes);
+  if (answer.business_hours !== 'never') return false;
+  return !ligacoes.canal?.com_horario || answer.outside === 'never';
+};
+
 // O estado da linha, na ordem em que a pessoa precisa resolver: sem canal, canal sem ligação, nunca ativou, desligou
 // o atender, falta a chave da conta, tudo certo.
 export const estadoDasLigacoes = ligacoes => {
@@ -47,7 +54,7 @@ export const estadoDasLigacoes = ligacoes => {
   if (!ligacoes.canal) return 'sem_canal';
   if (!ligacoes.canal.recebe_ligacao) return 'canal_sem_ligacao';
   if (!ligacoes.regra) return 'desligado';
-  if (!ligacoes.regra.inbound) return 'nao_atende';
+  if (!ligacoes.regra.inbound || nuncaAtende(ligacoes)) return 'nao_atende';
   if (!ligacoes.chave_propria) return 'sem_chave';
   return 'ligado';
 };

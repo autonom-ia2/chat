@@ -84,7 +84,11 @@ module Autonomia::Agents::LigacoesDoAgente
     return false unless resposta.is_a?(Hash)
 
     NO_HORARIO.include?(resposta.fetch('business_hours', 'after_rings')) && FORA.include?(resposta.fetch('outside', 'now')) &&
-      TOQUES.cover?(resposta.fetch('rings', 4))
+      toques_validos?(resposta.fetch('rings', 4))
+  end
+
+  def toques_validos?(toques)
+    toques.is_a?(Integer) && TOQUES.cover?(toques)
   end
 
   def erro_das_ligacoes

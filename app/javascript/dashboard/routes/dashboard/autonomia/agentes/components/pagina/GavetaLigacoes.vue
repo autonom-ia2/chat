@@ -55,14 +55,17 @@ const atender = ref(inicial.inbound);
 const noHorario = ref(inicial.answer.business_hours);
 const fora = ref(inicial.answer.outside);
 const toques = ref(toquesValidos(inicial.answer.rings));
-// A saudação sugerida diz o nome da empresa (a conta), não o da caixa ("WhatsApp Vendas Centro").
+// A saudação sugerida (só da primeira vez) diz o nome da empresa (a conta), não o da caixa ("WhatsApp Vendas Centro").
+// Depois, vale o que está gravado, até vazio.
 const { currentAccount } = useAccount();
-const empresa = currentAccount.value?.name;
+const sugestao = () => {
+  const empresa = currentAccount.value?.name;
+  return empresa
+    ? t(`${NS}.SAUDACAO_PADRAO`, { nome: props.nome, empresa })
+    : t(`${NS}.SAUDACAO_SEM_EMPRESA`, { nome: props.nome });
+};
 const saudacao = ref(
-  inicial.greeting ||
-    (empresa
-      ? t(`${NS}.SAUDACAO_PADRAO`, { nome: props.nome, empresa })
-      : t(`${NS}.SAUDACAO_SEM_EMPRESA`, { nome: props.nome }))
+  primeiraVez ? inicial.greeting || sugestao() : inicial.greeting
 );
 const falhou = ref(false);
 const tituloDoErro = ref('');

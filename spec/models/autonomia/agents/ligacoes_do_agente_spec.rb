@@ -29,8 +29,9 @@ RSpec.describe Autonomia::Agents::LigacoesDoAgente do
   end
 
   it 'recusa toques fora de 2 a 8, opção desconhecida e valor que não é sim ou não' do
-    [{ 'answer' => { 'rings' => 9 } }, { 'answer' => { 'rings' => 1 } }, { 'answer' => { 'outside' => 'after_rings' } },
-     { 'answer' => { 'business_hours' => 'sempre' } }, { 'inbound' => 'sim' }, 'ligado'].each do |calls|
+    [{ 'answer' => { 'rings' => 9 } }, { 'answer' => { 'rings' => 1 } }, { 'answer' => { 'rings' => 4.5 } },
+     { 'answer' => { 'outside' => 'after_rings' } }, { 'answer' => { 'business_hours' => 'sempre' } },
+     { 'inbound' => 'sim' }, 'ligado'].each do |calls|
       agent.reload
       agent.config = agent.config.merge('calls' => calls)
 

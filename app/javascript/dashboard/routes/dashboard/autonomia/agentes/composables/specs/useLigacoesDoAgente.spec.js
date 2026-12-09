@@ -68,4 +68,32 @@ describe('useLigacoesDoAgente', () => {
       fraseDaRegra(t, 'NS', { regra, canal: { com_horario: false } })
     ).toBe('NS.REGRA.SEM_HORARIO_AFTER_RINGS:4');
   });
+
+  it('não diz que atende quando a regra nunca atende', () => {
+    const nunca = {
+      ...REGRA_PADRAO,
+      answer: { business_hours: 'never', outside: 'never', rings: 4 },
+    };
+    const comHorario = { ...canal, com_horario: true };
+    expect(
+      estadoDasLigacoes({
+        canal: comHorario,
+        regra: nunca,
+        chave_propria: false,
+      })
+    ).toBe('nao_atende');
+    expect(
+      estadoDasLigacoes({
+        canal: comHorario,
+        regra: { ...nunca, answer: { ...nunca.answer, outside: 'now' } },
+        chave_propria: true,
+      })
+    ).toBe('ligado');
+    expect(
+      estadoDasLigacoes({
+        canal,
+        regra: { ...nunca, answer: { ...nunca.answer, outside: 'now' } },
+      })
+    ).toBe('nao_atende');
+  });
 });
