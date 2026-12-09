@@ -136,16 +136,17 @@ module Autonomia::Agents::Contratados::Base
     large = Autonomia::Agents::Config.embedding_column(modelo) == Autonomia::Agents::Config::EMBEDDING_LARGE_COLUMN
     ActiveRecord::Base.transaction do
       fontes(agent).find_each(&:destroy!)
-      fonte = criar_fonte!(agent)
+      fonte = criar_fonte!(agent, textos.size)
       textos.each_with_index { |texto, indice| criar_entrada!(fonte, texto, vetores[indice], indice, large) }
       gravar_versao!(agent, versao)
     end
   end
 
   # Fonte de SISTEMA (conteúdo nosso): direto a `ready` e `accepted`, como a do Guia. O Retriever ignora `needs_review`.
-  def criar_fonte!(agent)
+  # Sem passar pelo ProcessJob, a contagem de trechos (`chunk_count`, que a tela e o peso do Revisor leem) vai aqui.
+  def criar_fonte!(agent, trechos)
     agent.sources.create!(account_id: agent.account_id, source_type: 'md', kind: :knowledge,
-                          reference: referencia(modelo_do(agent)), metadata: { MARCA_DA_FONTE => true },
+                          reference: referencia(modelo_do(agent)), metadata: { MARCA_DA_FONTE => true, 'chunk_count' => trechos },
                           status: :ready, review_status: 'accepted')
   end
 
