@@ -31,6 +31,7 @@ RSpec.describe Autonomia::Agents::Material::Motivo do
     {
       'empty_extraction' => 'arquivo_sem_texto',
       'docx_too_large' => 'grande_demais',
+      'xlsx_too_large' => 'grande_demais',
       'pdf_parse_failed: header missing' => 'arquivo_estragado',
       'invalid_json: unexpected token' => 'arquivo_estragado',
       'unsupported_format: pdf_support_unavailable' => 'erro_nosso',
@@ -46,6 +47,13 @@ RSpec.describe Autonomia::Agents::Material::Motivo do
     it 'tells an empty Word or spreadsheet from a dark photo' do
       expect(described_class.de(fonte(source_type: 'docx', error: 'empty_extraction'))).to eq('arquivo_vazio')
       expect(described_class.de(fonte(source_type: 'foto', error: 'empty_extraction'))).to eq('arquivo_sem_texto')
+    end
+
+    # #3541 — o link que levou a um arquivo: o vazio é julgado pelo arquivo lido, não como "site sem texto".
+    it 'judges an empty file reached through a link by the file it read' do
+      expect(described_class.de(fonte(error: 'empty_extraction: pdf'))).to eq('arquivo_sem_texto')
+      expect(described_class.de(fonte(error: 'empty_extraction: docx'))).to eq('arquivo_vazio')
+      expect(described_class.de(fonte(error: 'empty_extraction: xlsx'))).to eq('arquivo_vazio')
     end
 
     it 'says the agent keeps the previous version when reading an accepted material again fails' do
@@ -64,7 +72,7 @@ RSpec.describe Autonomia::Agents::Material::Motivo do
       expect(described_class.de(lida)).to eq('ocr')
     end
 
-    it 'says a readable weak material covers little when the old rule (Lia, hired agents) turned it down' do
+    it 'says a readable weak material covers little when the old rule (Lia, hired agents, before #3579) turned it down' do
       fraca = fonte(status: :ready, review_status: 'needs_resend', review_label: 'fraca', confidence: 'media',
                     metadata: { Autonomia::Agents::Source::RECOMENDACAO => 'aceitar' })
 

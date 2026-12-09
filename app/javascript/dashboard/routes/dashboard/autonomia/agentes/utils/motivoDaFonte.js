@@ -58,7 +58,11 @@ const MOTIVOS = {
   arquivo_vazio: m('ARQUIVO_VAZIO', ACAO.ARQUIVO, ACAO.CONTAR, {
     semConversa: true,
   }),
-  grande_demais: m('GRANDE_DEMAIS', ACAO.ARQUIVO),
+  // #3541 — num endereço (página enorme ou o PDF de um link), contar o que importa vem antes de recortar o arquivo.
+  grande_demais: m('GRANDE_DEMAIS', ACAO.ARQUIVO, null, {
+    textoDeSite: true,
+    acoesDeSite: [ACAO.CONTAR, ACAO.ARQUIVO],
+  }),
   arquivo_estragado: m('ARQUIVO_ESTRAGADO', ACAO.ARQUIVO),
   erro_nosso: m('ERRO_NOSSO', ACAO.CONTAR, ACAO.LER, {
     agendavel: true,
@@ -83,7 +87,7 @@ const MOTIVOS = {
   pouco_para_usar: m('POUCO_PARA_USAR', ACAO.ARQUIVO, ACAO.CONTAR, {
     textoDeSite: true,
   }),
-  // Legível, mas fala pouco: a Lia e os contratados ainda não usam o "fraca" (regra antiga).
+  // Legível, mas fala pouco: material da Lia ou de um contratado revisado antes do #3579 (regra antiga, até ser relido).
   cobre_pouco: m('COBRE_POUCO', ACAO.ARQUIVO, ACAO.CONTAR, {
     semConversa: true,
   }),
@@ -163,6 +167,12 @@ const variante = (fonte, motivo, onde, parte) => {
   return semReler ? `${base}_SEM_RELER` : base;
 };
 
+// `acoesDeSite`: os botões quando o material é um endereço, se forem outros que os do arquivo.
+const acoesDoMotivo = (fonte, motivo) =>
+  motivo.acoesDeSite && fonte.source_type === 'link'
+    ? motivo.acoesDeSite
+    : [motivo.principal, motivo.secundaria];
+
 // O que a linha (ou o balão da conversa) mostra num material que não deu para ler ou não vai ser usado: chaves de i18n
 // do título e do texto, e as ações. null quando o servidor não mandou um motivo conhecido (quem chama mantém o texto
 // de antes).
@@ -186,9 +196,7 @@ export const problemaDaFonte = (
   };
   const agendado = Boolean(motivo.agendavel) && agendadaAinda(fonte, agora);
   // Com a nova leitura marcada, o sistema resolve: sem ação principal, só a conversa para quem tem pressa.
-  const acoes = (
-    agendado ? [ACAO.CONTAR] : [motivo.principal, motivo.secundaria]
-  )
+  const acoes = (agendado ? [ACAO.CONTAR] : acoesDoMotivo(fonte, motivo))
     .map(acao => acao && trocarAcao(acao, onde, motivo))
     .filter((acao, i, lista) => acao && lista.indexOf(acao) === i)
     // "Mandar outra foto" já é mandar um arquivo: os dois botões fariam a mesma coisa.
@@ -205,13 +213,19 @@ export const problemaDaFonte = (
 };
 
 // "Pronto", mas fraco: o Revisor aceitou e disse o que falta (preço, prazos…). Sem a lista, só "Pronto".
-export const avisoDaFonte = (fonte, { podeContar = false } = {}) => {
+// `mantido`: material que nós cuidamos (o oficial do contratado). Diz o que falta e quem cuida, sem pedir à pessoa um
+// arquivo que ela não tem como mandar (#3579).
+export const avisoDaFonte = (
+  fonte,
+  { podeContar = false, mantido = false } = {}
+) => {
   const itens = (
     fonte?.motivo === 'aceito_com_aviso' ? fonte.review?.faltou || [] : []
   )
     .map(item => FALTOU[item])
     .filter(Boolean);
   if (!itens.length) return null;
+  if (mantido) return { texto: `${S}.AVISO_MANTIDO`, itens, acao: null };
   return {
     texto: `${S}.${podeContar ? 'AVISO' : 'AVISO_SEM_CONVERSA'}`,
     itens,

@@ -20,6 +20,11 @@ module Autonomia
             raise NotImplementedError
           end
 
+          # #3541 — o formato que o #extract leu, para o Ingestor cortar por ele. O Link diz o do arquivo a que levou.
+          def tipo_lido
+            @source.source_type.to_s
+          end
+
           private
 
           # #1431 (F1, PR 2a #3536) — a porta dos blocos para o corte por seção (Knowledge::CortePorSecao), a mesma para

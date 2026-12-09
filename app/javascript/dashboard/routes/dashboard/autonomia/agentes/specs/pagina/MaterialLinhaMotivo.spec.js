@@ -96,6 +96,18 @@ describe('MaterialLinha com o motivo do servidor', () => {
     expect(wrapper.emitted('contar')).toHaveLength(1);
   });
 
+  it('a weak official material of a hired agent says who takes care of it, with no button (#3579)', () => {
+    const wrapper = montar(
+      site('aceito_com_aviso', {
+        status: 'ready',
+        review: { status: 'accepted', label: 'fraca', faltou: ['precos'] },
+      }),
+      { mantido: true, podeGerenciar: true }
+    );
+    expect(wrapper.get('[data-aviso]').text()).toContain(`${M}.AVISO_MANTIDO`);
+    expect(wrapper.find('[data-aviso] [data-acao]').exists()).toBe(false);
+  });
+
   it('says it is trying again while the server reads by itself', () => {
     const wrapper = montar(
       site(null, {
