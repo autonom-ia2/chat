@@ -153,6 +153,17 @@ RSpec.describe 'Autonomia agente contratado: dados da corretora', type: :request
       expect(ligadas.pluck('id')).to eq(%w[destinos datas idades])
     end
 
+    # A tela das perguntas manda só as perguntas: os nomes ficam os guardados, mesmo trocados depois de a tela ler.
+    it 'só as perguntas: mantém os três nomes guardados' do
+      agente.update!(name: 'Ana', config: agente.config.merge('contratado' => marca.merge('nome_agente' => 'Ana')))
+
+      patch contratado_url, params: { perguntas: %w[motivo] }, headers: admin.create_new_auth_token, as: :json
+
+      expect(response).to have_http_status(:ok)
+      expect(agente.reload.name).to eq('Ana')
+      expect(agente.config['contratado']).to eq(marca.merge('nome_agente' => 'Ana', 'perguntas' => %w[motivo]))
+    end
+
     it 'pergunta que não se liga: 422 no campo das perguntas' do
       patch contratado_url, params: tres_campos.merge(perguntas: %w[destinos]), headers: admin.create_new_auth_token, as: :json
 

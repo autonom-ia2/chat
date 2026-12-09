@@ -47,6 +47,19 @@ RSpec.describe Autonomia::Agents::Contratados::DadosDaCorretora do
                                             'humanize_delivery' => true, 'with_knowledge' => true)
   end
 
+  # #3505 — sem os três nomes, a troca é só do resto: o nome trocado depois de lido o agente não volta.
+  it 'sem os nomes, troca só as perguntas e mantém os nomes relidos sob a trava' do
+    lido = Autonomia::Agents::Agent.find(agente.id)
+    trocar
+
+    described_class.new(agent: lido, nome_agente: nil, nome_corretora: nil, sobre_corretora: nil, perguntas: %w[motivo]).call
+
+    agente.reload
+    expect(agente.name).to eq('Rui')
+    expect(agente.config['contratado']).to include('nome_agente' => 'Rui', 'nome_corretora' => 'Outra Corretora Exemplo',
+                                                   'sobre_corretora' => 'Desde 1999.', 'perguntas' => %w[motivo])
+  end
+
   it 'recusa com o campo, como o Contratar (R14), e não grava nada' do
     expect { trocar(sobre_corretora: 'fale com $nomeCorretora') }
       .to raise_error(Autonomia::Agents::Contratados::Contratar::Recusado) { |e|
