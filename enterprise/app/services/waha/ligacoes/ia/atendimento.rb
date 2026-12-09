@@ -17,12 +17,7 @@ class Waha::Ligacoes::Ia::Atendimento
   def atender
     return false unless reservar
 
-    @motor.aceitar(@call.provider_call_id)
-    confirmar
-  rescue Waha::Client::Error => e
-    Rails.logger.warn("[voz] motor recusou atender #{e.class}")
-    liberar
-    false
+    aceitar_no_motor ? confirmar : false
   end
 
   def endereco_do_audio
@@ -67,6 +62,21 @@ class Waha::Ligacoes::Ia::Atendimento
       @call.update!(meta: (@call.meta || {}).merge(RESERVA => reserva))
       true
     end
+  end
+
+  # O atender falhou ou ficou sem resposta (Timeout), mas o motor pode ter atendido: como no atendimento pela equipe
+  # (Waha::Ligacoes::Atendimento#conferir_no_motor!), pergunta a ele antes de soltar a reserva. Em curso, a agente segue
+  # e fala: o cliente nunca fica numa ligação muda. Ainda tocando, acabou ou sem resposta, a reserva volta para a equipe
+  # (a ligação que acabou fecha pelo evento do conector, como sempre).
+  def aceitar_no_motor
+    @motor.aceitar(@call.provider_call_id)
+    true
+  rescue Waha::Client::Error => e
+    Rails.logger.warn("[voz] motor recusou atender #{e.class}")
+    return true if em_curso_no_motor?
+
+    liberar
+    false
   end
 
   def liberar
