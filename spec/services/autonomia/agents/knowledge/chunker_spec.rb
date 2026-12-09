@@ -250,4 +250,57 @@ RSpec.describe Autonomia::Agents::Knowledge::Chunker do
       expect(covid[:text]).not_to include('Em quais situacoes de emergencia')
     end
   end
+
+  # #3531: a leitura de site grudava os blocos do HTML e o FAQ via uma "pergunta" de ~970 caracteres. Ela virava
+  # cabeçalho sem teto, a janela caía para 20 caracteres e o cortador andava 1 caractere por volta: 601 trechos
+  # para ~15 mil caracteres de texto (conta 24, material 42).
+  describe 'runaway slicing guard (#3531)' do
+    let(:glued_block) do
+      ('Checklist em 18 itens.Para corretora que quer começar.Teste na tela e mostre o número ' * 11) +
+        'e agora, quer saber como funciona?'
+    end
+    let(:site_like_text) do
+      'Palestra? Chama no Direct. Workshop? Turma fechada para a sua equipe. ' \
+        'Consultoria? Começo pelo trabalho que mais se repete. Mentoria? Encontros quinzenais. ' \
+        "Curso? Aulas gravadas com exercícios. #{glued_block} " +
+        ('Resposta longa sobre o checklist com os passos da operação e o que muda no dia a dia. ' * 12)
+    end
+
+    def total_chars(chunks)
+      chunks.sum(&:length)
+    end
+
+    it 'keeps the total chunk size under 2x the input for a FAQ with a long glued block' do
+      chunker = described_class.new(site_like_text, source_type: 'link')
+      chunks = chunker.chunks
+
+      expect(chunker.material_type).to eq(:faq)
+      expect(glued_block.length).to be > 900
+      expect(total_chars(chunks)).to be <= 2 * site_like_text.length
+      expect(chunks.map(&:length)).to all(be <= 700)
+      expect(chunks.uniq.size).to eq(chunks.size)
+    end
+
+    it 'treats a question longer than the heading cap as body, not as the inherited heading' do
+      entries = described_class.new(site_like_text, source_type: 'link').chunks_with_metadata
+
+      expect(entries.map { |e| e[:metadata][:section_heading].to_s.length }).to all(be <= 240)
+      expect(entries.pluck(:text).join).to include('quer saber como funciona?')
+    end
+
+    it 'never repeats more than 2x the input, whatever the shape of the text' do
+      inputs = [
+        site_like_text,
+        'x' * 5000,
+        "#{'Pergunta sem fim ' * 300}?",
+        "TITULO GRITADO\n\n#{'palavra ' * 800}",
+        Array.new(40) { |i| "Pergunta #{i}? #{'resposta ' * 30}" }.join(' ')
+      ]
+
+      inputs.product(%w[link pdf txt xlsx]).each do |input, source_type|
+        total = total_chars(described_class.new(input, source_type: source_type).chunks)
+        expect(total).to be <= 2 * input.length, "#{source_type}: #{total} > 2x #{input.length}"
+      end
+    end
+  end
 end

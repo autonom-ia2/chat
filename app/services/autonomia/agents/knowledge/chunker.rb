@@ -33,6 +33,10 @@ module Autonomia
         MARKDOWN_HEADING = /\A\#{1,6}\s+\S/
         NUMBERED_HEADING = /\A\d{1,4}\s*[-–.)]\s*\S/
         TERMINAL_PUNCT = /[.!?:;,]\z/
+        # Teto do cabeçalho herdado (#3531). Pergunta de FAQ acima disso é corpo, não cabeçalho: herdada por cada
+        # janela, ela comia a janela inteira e o cortador repetia o mesmo trecho centenas de vezes. O teto também
+        # nunca passa de um terço do tamanho do trecho, para sobrar corpo em cada janela.
+        QUESTION_HEADING_MAX = 240
 
         # KB-quality Bloco B / B2.2 — palavras-chave por chunk. Espelha Retriever#lexical_terms /
         # STOPWORDS_PT (mesma tokenização) p/ o termo indexado no chunk casar com o termo da query. NÃO
@@ -192,7 +196,7 @@ module Autonomia
           # Fix GTA 2026-07-04: em material FAQ, a PERGUNTA é o cabeçalho da seção — a resposta herda a
           # pergunta em todo chunk (inclusive respostas longas fatiadas), e section_heading deixa de sair
           # vazio. Era o recall-miss do estilo P+R: janela cega cortava resposta longe da sua pergunta.
-          return true if record == :question
+          return text.length <= heading_cap if record == :question
           return false if record || text.length > HEADING_MAX
           return true if text.match?(MARKDOWN_HEADING)
           # Numeração ("47-", "12.") só é título se NÃO terminar em pontuação de
@@ -201,6 +205,10 @@ module Autonomia
           return true if text.match?(NUMBERED_HEADING) && !text.match?(TERMINAL_PUNCT)
 
           shouted_line?(text)
+        end
+
+        def heading_cap
+          [QUESTION_HEADING_MAX, @max / 3].min
         end
 
         # Linha "gritada" (sem minúsculas, sem pontuação final) tem cara de título de seção de
@@ -270,29 +278,33 @@ module Autonomia
         # quebrando em fronteira natural próxima ao fim da janela (lógica original do chunker).
         # CADA janela herda o cabeçalho da seção corrente; a janela encolhe pelo tamanho do título
         # p/ o chunk final (título + pedaço) não estourar @max.
+        # #3531: a janela nunca fica menor que metade do teto, e cada volta anda pelo menos metade do trecho que
+        # emite (título + janela), com a fronteira natural valendo só a partir daí: o total fica perto de 2x o corpo.
+        # Antes a janela caía para 20 com cabeçalho longo e o cursor andava 1 caractere por volta.
         def split_long_unit(unit)
           reserve = @heading ? @heading.length + 1 : 0
-          window = [@max - reserve, MIN_CHUNK].max
+          window = [@max - reserve, @max / 2, MIN_CHUNK].max
+          min_step = [(window + reserve + 1) / 2, window].min
           pieces = []
           cursor = 0
           length = unit.length
           while cursor < length
-            stop = boundary_stop(unit, cursor, [cursor + window, length].min, length)
+            stop = boundary_stop(unit, cursor + min_step, [cursor + window, length].min, length)
             piece = unit[cursor...stop].strip
             pieces << Chunk.new(text: inherit_heading(piece), heading: @heading, keyword_source: piece) if piece.length >= MIN_CHUNK
             break if stop >= length
 
-            cursor = [stop - @overlap, cursor + 1].max
+            cursor = [stop - @overlap, cursor + min_step].max
           end
           pieces
         end
 
-        # Tenta terminar o chunk numa fronteira natural dentro dos últimos BOUNDARY_LOOKBACK chars;
-        # senão corta no limite duro.
-        def boundary_stop(text, start, hard_stop, length)
+        # Tenta terminar o chunk numa fronteira natural dentro dos últimos BOUNDARY_LOOKBACK chars, nunca antes
+        # de earliest; senão corta no limite duro.
+        def boundary_stop(text, earliest, hard_stop, length)
           return hard_stop if hard_stop >= length
 
-          window_start = [hard_stop - BOUNDARY_LOOKBACK, start + MIN_CHUNK].max
+          window_start = [hard_stop - BOUNDARY_LOOKBACK, earliest].max
           best = BOUNDARIES.filter_map do |sep|
             idx = text.rindex(sep, hard_stop - 1)
             idx + sep.length if idx && idx >= window_start

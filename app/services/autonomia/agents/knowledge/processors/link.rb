@@ -12,6 +12,10 @@ module Autonomia
           ALLOWED_TYPE_PREFIXES = %w[text/ application/xhtml].freeze
           ALLOWED_TYPES = %w[application/xhtml+xml application/xml application/json].freeze
           NON_CONTENT = %w[script style noscript template svg iframe nav footer header].freeze
+          BLOCK_TAGS = %w[address article aside blockquote dd details div dl dt figcaption figure form h1 h2 h3 h4 h5 h6
+                          hr li main ol p pre section summary table tr ul].freeze
+          # Quebra de linha, tab e espaço não separável (U+00A0) do código-fonte valem um espaço comum.
+          SOURCE_WHITESPACE = "\r\n\t\u00A0".freeze
 
           def extract
             # Pré-check barato (esquema/host óbvio); a proteção AUTORITATIVA anti-SSRF é o SafeFetch.
@@ -47,10 +51,27 @@ module Autonomia
             @source.external_link.presence || @source.reference
           end
 
+          # #3531: doc.text grudava os blocos ("repetitivo.Quem decide é você.Eu começo"). Pela árvore do Nokogiri:
+          # a quebra de linha do código-fonte vira espaço, cada bloco vira um parágrafo, <br> vira quebra de linha e
+          # as células de uma linha de tabela ficam separadas por " | ".
           def visible_text(html)
             doc = Nokogiri::HTML(html)
             doc.search(*NON_CONTENT).remove
-            doc.text.gsub(/[ \t]+/, ' ').gsub(/\n{2,}/, "\n\n").strip
+            doc.xpath('//text()').each { |node| node.content = node.content.tr(SOURCE_WHITESPACE, '    ') }
+            doc.css('br').each { |node| node.replace(doc.create_text_node("\n")) }
+            doc.css('td, th').each { |node| node.add_next_sibling(doc.create_text_node(' | ')) }
+            doc.css(BLOCK_TAGS.join(',')).each do |node|
+              node.add_previous_sibling(doc.create_text_node("\n\n"))
+              node.add_next_sibling(doc.create_text_node("\n\n"))
+            end
+            paragraphs(doc.text)
+          end
+
+          def paragraphs(text)
+            text.split("\n\n").filter_map do |paragraph|
+              lines = paragraph.split("\n").map { |line| line.split.join(' ').delete_suffix(' |') }.reject(&:empty?)
+              lines.join("\n").presence
+            end.join("\n\n")
           end
         end
       end
