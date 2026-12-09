@@ -439,6 +439,10 @@ en:
       guide_alert: 'The Guide has an urgent warning for you'
       conversation_audience_ready: 'Your audience from conversations is done'
       voice_call_missed: 'Missed call · %{inbox_name}'
+      ia_da_conta: 'Account AI'
+    ia_da_conta:
+      chave_invalida: 'The OpenAI key was refused. Call summaries are stopped until the key is changed.'
+      sem_credito: 'The OpenAI credit ran out. Call summaries come back on their own once there is credit.'
     attachment: 'Attachment'
     no_content: 'No content'
     conversation_audience:
@@ -625,9 +629,9 @@ en:
       short_description: 'Automate your CRM with n8n via signed webhooks and a scoped API token.'
       description: 'Connect your CRM Kanban to n8n and other automation tools. Subscribe to card lifecycle events as signed (HMAC) outbound webhooks, and let external systems create, move, and close cards through a revocable, scoped API token.'
     crm_kanban_ai:
-      name: 'CRM Kanban AI'
-      short_description: 'AI stage suggestions and auto-move for CRM Kanban pipelines.'
-      description: 'Configure OpenAI credentials for CRM Kanban. GPT-5.4 classifies conversations and suggests or auto-moves cards between pipeline stages based on editable stage criteria.'
+      name: 'Account AI (OpenAI key)'
+      short_description: "Your account's OpenAI key, for call summaries, the AI pipeline, agents and the Platform Guide."
+      description: "Your account's OpenAI key. It powers call summaries, the AI pipeline, the agents and the Platform Guide."
     openai:
       name: 'OpenAI'
       short_description: 'AI-powered reply suggestions, summarization, and message enhancement.'
@@ -1164,6 +1168,31 @@ en:
       # #3270: the private note to the team when the hired agent is paused (free days over, account not released).
       pausado:
         nota: 'The free days are over. The agent is paused and does not answer customers. The conversation came to the team: answer it here. To release the agent, talk to Hub2You.'
+      # #3505: what the ready-made agent asks, on the "What {nome} asks" screen (Contratados::Perguntas).
+      perguntas:
+        blocos:
+          carro: 'The car'
+          cliente: 'The customer'
+          quem_dirige: 'Who drives'
+          viagem: 'The trip'
+          viajantes: 'Who travels'
+        seguro_auto_justos:
+          placa: "What is the car's plate?"
+          cep_pernoite: 'What is the ZIP code where the car stays overnight?'
+          cpf: 'What is the CPF of the person who will own the insurance?'
+          ja_tem_seguro: 'Is the car insured today?'
+          cep_residencia: 'Do you live at the same ZIP code where the car stays overnight? If not, what is your home ZIP code?'
+          menor_de_24: 'Does anyone under 24 drive the car?'
+          condutor_principal: 'Does someone else drive the car more than the insurance owner?'
+          leilao: 'Was the car bought at auction or ever declared a total loss?'
+          modificado: 'Does the car have any change from the factory original?'
+          uso: 'Is the car used for ride-hailing or as a taxi, electric, armored, or fitted with a gas kit?'
+        seguro_viagem_universal:
+          destinos: 'Where is the trip to?'
+          datas: 'What are the departure and return dates?'
+          idades: 'How old is each traveler?'
+          motivo: 'Is the trip for leisure, study, work or a cruise? Is any traveler pregnant?'
+          anuais: 'Do you travel several times a year? (the quote also shows the annual plans)'
       recusa:
         indisponivel: 'This ready-made agent is not available for this account right now. Contact Autonom.ia support.'
         sem_chave_de_ia: "Your account's artificial intelligence is not turned on yet. Nothing was created. Whoever manages the account turns it on in Settings, under Integrations."
@@ -1172,6 +1201,7 @@ en:
         sobre_corretora: 'The brokerage introduction can have up to %{maximo} characters.'
         horario_equipe: 'Mark at least one day when your team works, with the closing time after the opening time.'
         comportamento: 'Choose a way of serving: consultative or objective.'
+        perguntas: 'We could not save the questions. Open the list again and choose the questions once more.'
         marcador: 'This text has a reserved code (a word starting with $). Remove it and try again.'
         # #3273: the brokerage commission of the ready-made agent (only the account admin changes it, on screen).
         acesso_pendente: 'Save the insurer access first. The commission can be changed once the access is checked.'
@@ -2518,3 +2548,13 @@ en:
         test_email:
           queued: 'Test email on its way to %{email}. Ask the user to check their inbox and spam folder.'
           subject: 'Test email from %{brand_name} support'
+  # #3508: the e-mail to the platform team when call recordings have a problem only the team can fix.
+  waha_calls:
+    team_alert:
+      where: 'Account %{account}, inbox %{inbox} (%{inbox_name}).'
+      disco:
+        subject: 'Calls: the recording disk is full'
+        body: 'The call engine stopped recording new calls because its recording disk reached the limit. Free space or raise the limit; recordings resume on their own.'
+      atrasada:
+        subject: 'Calls: a recording has been waiting for over 1 hour'
+        body: 'A call recording has been ready in the engine for over 1 hour and the panel could not fetch it. Check the engine and the panel jobs; the engine keeps reminding every hour.'

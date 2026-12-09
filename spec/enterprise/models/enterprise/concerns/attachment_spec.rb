@@ -23,5 +23,13 @@ RSpec.describe Attachment do
 
       expect { message.save! }.to have_enqueued_job(Messages::AudioTranscriptionJob).once
     end
+
+    # #3508: a gravação da ligação é transcrita por lado, na chave da própria conta (Waha::Ligacoes::Resumo).
+    it 'does not transcribe the call recording on the platform credits' do
+      message = build_audio_message
+      message.attachments.first.meta = { 'gravacao_da_ligacao' => true }
+
+      expect { message.save! }.not_to have_enqueued_job(Messages::AudioTranscriptionJob)
+    end
   end
 end

@@ -153,6 +153,26 @@ RSpec.describe Autonomia::Agents::Contratados::Instrucao do
     end
   end
 
+  # #3505: as perguntas que a corretora ligou; sem nenhuma, "nenhuma" e a coleta de sempre.
+  describe '$perguntasLigadas' do
+    it 'sem pergunta ligada: nenhuma' do
+      texto = described_class.renderizar(agente(marca), hoje: hoje)
+      expect(texto).to include("Perguntas que a Corretora Exemplo pediu\n\nnenhuma\n", 'Com "nenhuma": não há pergunta a mais')
+      expect(texto).not_to include('$perguntasLigadas')
+    end
+
+    it 'com perguntas ligadas: uma linha por pergunta, nas duas instruções' do
+      viagem = described_class.renderizar(agente(marca.merge('perguntas' => %w[anuais])), hoje: hoje)
+      expect(viagem).to include('1. Se ele viaja várias vezes no ano. Sim: `incluir_anuais: true`')
+
+      auto = described_class.renderizar(agente(marca.merge('modelo' => 'seguro_auto_justos', 'perguntas' => %w[leilao])),
+                                        hoje: hoje)
+      expect(auto).to include('1. Se o carro veio de leilão ou já teve perda total. Sim: `leilao: true`',
+                              'Fora da lista da 7.3.1, não pergunte garagem')
+      expect(auto).not_to include('$perguntasLigadas')
+    end
+  end
+
   it 'escreve a data por extenso com o dia da semana' do
     expect(described_class.data_por_extenso(hoje)).to eq('24/11/2026 (terça-feira)')
   end

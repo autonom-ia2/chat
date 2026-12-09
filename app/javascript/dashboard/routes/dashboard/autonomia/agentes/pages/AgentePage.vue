@@ -36,6 +36,7 @@ import GavetaDoContratado from '../components/pagina/GavetaDoContratado.vue';
 import ContratadoNaPagina from '../components/pagina/ContratadoNaPagina.vue';
 import CotacaoNaPagina from '../components/pagina/CotacaoNaPagina.vue';
 import GavetaDaCotacao from '../components/pagina/GavetaDaCotacao.vue';
+import PerguntasDoContratado from '../components/pagina/PerguntasDoContratado.vue';
 import { useBaseDoAgente } from '../composables/useBaseDoAgente';
 import {
   ESTADO_PAGINA,
@@ -92,8 +93,9 @@ import { caixaDaFoto, usaFotoDoCanal } from '../utils/fotoDoCanal';
 // Tema 14 (#1434): o ajudante aparece "Ajudando", sem "Testar" (como cliente) e sem "Quando passa para a
 // equipe"; "Quem {nome} ajuda" e "Quando chamar" ("GET /ajuda") com "Mudar" abrindo os passos do ajudante.
 // #3211 (Tarefa 28): o agente contratado tem a gaveta própria (GavetaDoContratado: o acesso à seguradora ou os
-// dados da corretora) e o bloco "Corretora e acesso" (ContratadoNaPagina). Não tem Mudar conversando, Instruções,
-// Versões, Conversas, Agenda nem Ferramentas (a API recusa todas para ele); a base ele só lê.
+// dados da corretora) e o bloco do acesso ao fornecedor (ContratadoNaPagina). Não tem Mudar conversando, Instruções,
+// Versões, Conversas nem Ferramentas (a API recusa todas para ele); a base ele só lê. #3505: a agenda e o endereço e
+// telefone valem como no agente comum; "Nome e jeito de falar" e o horário da equipe abrem a gaveta dele (PaginaBlocos).
 const props = defineProps({
   agentId: { type: [String, Number], required: true },
   gaveta: { type: String, default: null },
@@ -738,7 +740,7 @@ const depoisDeMudarOnde = async () => {
 };
 
 // #3211 — a gaveta do contratado: "Escolher o canal" (passo 3) abre a gaveta de onde com o texto do passo;
-// "Alterar" do bloco "Corretora e acesso" abre a parte certa. Depois de gravar, a página relê o agente.
+// cada "Alterar" do contratado (acesso, "Nome e jeito de falar", horário da equipe) abre a parte certa. Depois de gravar, a página relê o agente.
 const agenteEmConfiguracao = computed(() => agente.value?.status === 'draft');
 const atendendoNoCanal = computed(() =>
   contratadoComecou.value && atendendo.value ? umCanal.value || '' : ''
@@ -1054,9 +1056,6 @@ const tirarPergunta = id => {
           :nome="nome"
           :pode-gerenciar="podeGerenciar"
           :atendendo-no="atendendoNoCanal"
-          @alterar-corretora="abrirDoContratado('corretora')"
-          @alterar-jeito="abrirDoContratado('jeito')"
-          @alterar-horario="abrirDoContratado('horario')"
           @alterar-acesso="abrirDoContratado('acesso')"
         />
         <CotacaoNaPagina
@@ -1087,6 +1086,14 @@ const tirarPergunta = id => {
           :nome="nome"
         />
         <RamoNaPagina :agente="agente" :nome="nome" :pode-mudar="podeMudar" />
+        <!-- #3505: o que o contratado pergunta antes de cotar (sem Mudar conversando: quem gerencia muda aqui). -->
+        <PerguntasDoContratado
+          v-if="contratado"
+          :agente="agente"
+          :nome="nome"
+          :pode-mudar="podeGerenciar"
+          @atualizado="relerAgente"
+        />
         <PaginaBlocos
           :agente="agente"
           :nome="nome"
@@ -1113,6 +1120,7 @@ const tirarPergunta = id => {
           @mudar-equipe="mudarEquipe"
           @mudar-ajuda="mudarAjuda"
           @alterar-atendimento="alterarAtendimento"
+          @alterar-contratado="abrirDoContratado"
         >
           <template #base>
             <BaseDoAgenteLinha

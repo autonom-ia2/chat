@@ -16,9 +16,13 @@ class Webhooks::WahaStatusController < ActionController::API
   SEEN_EVENT_TTL = 10.minutes.to_i
   EVENTO = 'session.status'.freeze
   # #3502: o estado de cada ligação de voz atendida pelo motor (c2y-calls-1). Só com o motor das ligações
-  # (WHATSAPP_HOOK_EVENTS=session.status,call.status) e só no Enterprise, que tem o registro de ligação.
+  # (WHATSAPP_HOOK_EVENTS=session.status,call.status,call.recording) e só no Enterprise, que tem o registro de ligação.
   EVENTO_DA_LIGACAO = 'call.status'.freeze
-  CAMPOS_DA_LIGACAO = %w[id from direction isVideo isGroup status reason durationSeconds startedAt answeredAt endedAt].freeze
+  CAMPOS_DA_LIGACAO = %w[id from direction isVideo isGroup status reason durationSeconds startedAt answeredAt endedAt recording].freeze
+  # #3508: a gravação de uma ligação está pronta no motor (ou não deu para gravar). Sem o `from`: o painel não precisa do
+  # número para buscar o arquivo, e o job não o carrega.
+  EVENTO_DA_GRAVACAO = 'call.recording'.freeze
+  CAMPOS_DA_GRAVACAO = %w[id status partial reason sha256 bytes durationSeconds overdue health].freeze
   # Só o que Waha::Conexoes::MotivoDaQueda lê: nada de JID nem de texto do motor na fila.
   CAMPOS_DO_MOTIVO = %w[event code expireSeconds reason Code Expire Reason].freeze
   SESSOES_ALHEIAS = 'waha_status:sessoes_alheias'.freeze
@@ -84,12 +88,13 @@ class Webhooks::WahaStatusController < ActionController::API
   end
 
   def eventos_lidos
-    ChatwootApp.enterprise? ? [EVENTO, EVENTO_DA_LIGACAO] : [EVENTO]
+    ChatwootApp.enterprise? ? [EVENTO, EVENTO_DA_LIGACAO, EVENTO_DA_GRAVACAO] : [EVENTO]
   end
 
   def enfileirar(body)
     payload = body['payload'].is_a?(Hash) ? body['payload'] : {}
     return Waha::Ligacoes::StatusJob.perform_later(body['session'], payload.slice(*CAMPOS_DA_LIGACAO)) if body['event'] == EVENTO_DA_LIGACAO
+    return Waha::Ligacoes::GravacaoJob.perform_later(body['session'], payload.slice(*CAMPOS_DA_GRAVACAO)) if body['event'] == EVENTO_DA_GRAVACAO
 
     Waha::Conexoes::EstadoDaSessaoJob.perform_later(body['session'], payload['status'].to_s, motivo(payload), Time.current.to_i)
   end

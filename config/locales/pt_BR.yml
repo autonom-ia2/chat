@@ -371,6 +371,10 @@ pt_BR:
       guide_alert: 'O Guia tem um aviso urgente para você'
       conversation_audience_ready: 'Seu público pelas conversas terminou'
       voice_call_missed: 'Chamada perdida · %{inbox_name}'
+      ia_da_conta: 'IA da conta'
+    ia_da_conta:
+      chave_invalida: 'A OpenAI recusou a chave. O resumo das ligações está parado até trocar a chave.'
+      sem_credito: 'Acabou o crédito na OpenAI. O resumo das ligações volta sozinho quando houver crédito.'
     attachment: 'Anexo'
     no_content: 'Sem conteúdo'
     conversation_audience:
@@ -543,9 +547,9 @@ pt_BR:
       short_description: 'Automatize seu CRM com o n8n via webhooks assinados e um token de API com escopo.'
       description: 'Conecte seu CRM Kanban ao n8n e a outras ferramentas de automação. Inscreva-se em eventos do ciclo de vida do card como webhooks de saída assinados (HMAC) e permita que sistemas externos criem, movam e fechem cards por meio de um token de API revogável e com escopo.'
     crm_kanban_ai:
-      name: 'CRM Kanban IA'
-      short_description: 'Sugestões e movimentação automática de estágios no funil comercial.'
-      description: 'Configure a chave OpenAI para o CRM Kanban. O GPT-5.4 analisa conversas e sugere ou move cards entre estágios com base nos critérios editáveis de cada etapa.'
+      name: 'IA da conta (chave da OpenAI)'
+      short_description: 'A chave da OpenAI da sua conta, para o resumo das ligações, o funil com IA, os agentes e o Guia da Plataforma.'
+      description: 'A chave da OpenAI da sua conta. Com ela funcionam o resumo das ligações, o funil com IA, os agentes e o Guia da Plataforma.'
     openai:
       name: 'OpenAI'
       short_description: 'Sugestões, resumos e aprimoramento de mensagem e resposta com IA.'
@@ -2283,6 +2287,31 @@ pt_BR:
       # #3270: a nota privada à equipe quando o agente contratado está pausado (dias grátis acabaram, conta sem liberação).
       pausado:
         nota: "Os dias grátis acabaram. O agente está pausado e não responde aos clientes. A conversa veio para a equipe: responda por aqui. Para liberar o agente, fale com a Hub2You."
+      # #3505: o que o agente contratado pergunta, na tela "O que {nome} pergunta" (Contratados::Perguntas).
+      perguntas:
+        blocos:
+          carro: "O carro"
+          cliente: "O cliente"
+          quem_dirige: "Quem dirige"
+          viagem: "A viagem"
+          viajantes: "Quem viaja"
+        seguro_auto_justos:
+          placa: "Qual a placa do carro?"
+          cep_pernoite: "Qual o CEP onde o carro dorme?"
+          cpf: "Qual o CPF de quem vai ser o dono do seguro?"
+          ja_tem_seguro: "O carro já tem seguro hoje?"
+          cep_residencia: "Mora no mesmo CEP onde o carro dorme? Se não, qual o CEP de casa?"
+          menor_de_24: "Alguém com menos de 24 anos dirige o carro?"
+          condutor_principal: "Outra pessoa dirige o carro mais que o dono do seguro?"
+          leilao: "O carro veio de leilão ou já teve perda total?"
+          modificado: "O carro tem alguma modificação fora do original de fábrica?"
+          uso: "O carro é de aplicativo ou táxi, elétrico, blindado ou tem kit gás?"
+        seguro_viagem_universal:
+          destinos: "Para onde vai a viagem?"
+          datas: "Quais as datas de ida e de volta?"
+          idades: "Qual a idade de cada viajante?"
+          motivo: "É viagem a passeio, estudo, trabalho ou cruzeiro? Alguma viajante está grávida?"
+          anuais: "Viaja várias vezes no ano? (a cotação mostra também os planos anuais)"
       recusa:
         indisponivel: "Este agente pronto não está disponível para esta conta agora. Fale com o suporte da Autonom.ia."
         sem_chave_de_ia: "Falta ligar a inteligência artificial da sua conta. Nada foi criado. Quem administra a conta liga em Configurações, na parte Integrações."
@@ -2291,6 +2320,7 @@ pt_BR:
         sobre_corretora: "A apresentação da corretora pode ter até %{maximo} caracteres."
         horario_equipe: "Marque pelo menos um dia em que a sua equipe atende, com a hora de fechar depois da hora de abrir."
         comportamento: "Escolha um jeito de atender: consultivo ou objetivo."
+        perguntas: "Não deu para salvar as perguntas. Abra a lista de novo e escolha as perguntas outra vez."
         marcador: "Este texto tem um código reservado (uma palavra que começa com $). Tire esse trecho e tente de novo."
         # #3273: a comissão da corretora no agente pronto (só quem administra a conta troca, na tela).
         acesso_pendente: "Cadastre primeiro o acesso à seguradora. A comissão se troca depois que o acesso for conferido."
@@ -2346,3 +2376,13 @@ pt_BR:
     insurance:
       errors:
         encryption_unavailable: "O cofre de credenciais (ACTIVE_RECORD_ENCRYPTION) não está configurado nesta instalação; a senha do portal não pode ser guardada."
+  # #3508: o e-mail à equipe da plataforma quando a gravação das ligações tem um problema que só ela resolve.
+  waha_calls:
+    team_alert:
+      where: 'Conta %{account}, caixa %{inbox} (%{inbox_name}).'
+      disco:
+        subject: 'Ligações: o disco das gravações encheu'
+        body: 'O motor das ligações parou de gravar ligações novas porque o disco das gravações chegou ao teto. Libere espaço ou aumente o teto; a gravação volta sozinha.'
+      atrasada:
+        subject: 'Ligações: uma gravação espera há mais de 1 hora'
+        body: 'Uma gravação de ligação está pronta no motor há mais de 1 hora e o painel não conseguiu buscar. Confira o motor e os jobs do painel; o motor continua lembrando de hora em hora.'

@@ -909,7 +909,7 @@ const menuItems = computed(() => {
       ? [
           {
             name: 'Calls',
-            label: t('SIDEBAR.CALLS'),
+            label: t('LIGACAO_NO_PAINEL.PAGINA.MENU'),
             icon: 'i-lucide-phone',
             to: accountScopedRoute('calls_dashboard_index'),
             activeOn: ['calls_dashboard_index'],

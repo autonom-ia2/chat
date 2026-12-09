@@ -19,9 +19,11 @@ module Autonomia::Agents::AgenteDeCotacao
     before_update :levar_nome_da_lia_as_escolhas, if: :nome_da_lia_muda?
   end
 
-  # As do deploy no Agente de Cotação (`QuoteAgent::Builder.ferramentas_mantidas`); as escolhidas nos demais.
+  # As que valem antes da agenda e dos cartões: as do deploy no Agente de Cotação
+  # (`QuoteAgent::Builder.ferramentas_mantidas`); as do modelo no contratado; as escolhidas nos demais.
   def ferramentas_da_base
-    ::Autonomia::Insurance::QuoteAgent::Builder.ferramentas_mantidas(self) || native_tool_slugs
+    ::Autonomia::Insurance::QuoteAgent::Builder.ferramentas_mantidas(self) ||
+      ::Autonomia::Agents::Contratados.ferramentas(self) || native_tool_slugs
   end
 
   private

@@ -70,7 +70,8 @@ export const ehSuperAdmin = usuario => usuario?.type === 'SuperAdmin';
 // quem gerencia, com a agenda nova na conta e para o agente que recebe a agenda. Ferramentas, só
 // para o SuperAdmin que gerencia e, com a flag da conta, para quem tem a chave de ferramentas.
 // #3211 — o contratado tem a gaveta própria (dados da corretora e acesso), o canal, o teste, a base só para ler e
-// foto e nome; nada de Instruções, Versões, Conversas, Agenda nem Ferramentas (a API recusa para ele).
+// foto e nome; nada de Instruções, Versões, Conversas nem Ferramentas (a API recusa para ele). #3505: a agenda, com a
+// mesma regra do agente comum (o servidor soma a agenda às ferramentas do modelo).
 const DO_CONTRATADO = [
   GAVETA.CONTRATADO,
   GAVETA.ONDE,
@@ -94,7 +95,11 @@ export const gavetasPermitidas = (
 ) => {
   if (agente?.so_comentarios) return podeGerenciar ? [GAVETA.FOTO] : [];
   if (ehContratado(agente)) {
-    return podeGerenciar ? [...DO_CONTRATADO] : [...DO_CONTRATADO_SO_LEITURA];
+    if (!podeGerenciar) return [...DO_CONTRATADO_SO_LEITURA];
+    return [
+      ...DO_CONTRATADO,
+      ...(agendaNova && recebeAgenda(agente) ? [GAVETA.AGENDA] : []),
+    ];
   }
   // #3504: a Lia ganha as gavetas da página base (o que sabe e a agenda); a instrução e as versões continuam travadas.
   // #3518: e a das escolhas da corretora (GAVETA.COTACAO), só para quem também gerencia a Cotação (`cotacao`: a chave

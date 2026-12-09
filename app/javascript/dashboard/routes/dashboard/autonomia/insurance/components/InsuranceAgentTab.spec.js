@@ -435,14 +435,9 @@ describe('InsuranceAgentTab', () => {
       no('[data-salvar-cotacao]').click();
       await flushPromises();
 
-      // O nome e a apresentação da corretora vão como estão guardados; o jeito, só na gaveta dele.
+      // Só o horário vai: o servidor mantém o nome, a apresentação e o jeito como estão guardados.
       const [campos] = api.updateQuoteAgent.mock.calls[0];
-      expect(Object.keys(campos).sort()).toEqual([
-        'horarioEquipe',
-        'nomeCorretora',
-        'sobreCorretora',
-      ]);
-      expect(campos.nomeCorretora).toBe('Corretora Exemplo');
+      expect(Object.keys(campos)).toEqual(['horarioEquipe']);
       expect(campos.horarioEquipe).toHaveLength(7);
       expect(no('[data-salvar-cotacao]')).toBeNull();
       expect(wrapper.get('[data-horario-em-texto]').text()).toBe('novo');

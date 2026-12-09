@@ -246,11 +246,16 @@ describe('PerguntasEmBlocos', () => {
     expect(lista[5]).toEqual({ texto: 'Tem piscina?', tirada: false });
   });
 
-  it('who can only look sees the switches without being able to change them', async () => {
+  // #3505 — quem só vê não ganha interruptor apagado: cada linha diz se a pergunta é feita.
+  it('who can only look sees, with no switch, whether each question is asked', async () => {
     const wrapper = montar({ podeMudar: false });
 
-    expect(pergunta(wrapper, 'p1').attributes('disabled')).toBeDefined();
+    expect(wrapper.find('[role="switch"]').exists()).toBe(false);
     expect(wrapper.find('[data-desligar-todas]').exists()).toBe(false);
+    expect(pergunta(wrapper, 'p1').attributes('data-so-ler')).toBeDefined();
+    expect(pergunta(wrapper, 'p1').text()).toContain('Pergunta');
+    await bloco(wrapper, 'O prédio').get('[data-abrir-bloco]').trigger('click');
+    expect(pergunta(wrapper, 'p3').text()).toContain('Não pergunta');
     await pergunta(wrapper, 'p1').trigger('click');
     expect(wrapper.emitted('mudar')).toBeUndefined();
   });
@@ -277,6 +282,12 @@ describe('PerguntasEmBlocos', () => {
         tirada: false,
         bloco: 'Quem contrata',
         fixa: true,
+      },
+      {
+        id: 'garagem',
+        texto: 'O carro dorme na garagem?',
+        tirada: true,
+        bloco: 'O carro',
       },
     ];
     const catalogo = (props = {}) =>
@@ -310,13 +321,25 @@ describe('PerguntasEmBlocos', () => {
         'placa',
         'uso',
         'cpf',
+        'garagem',
       ]);
       await carro.get('[data-desligar-todas]').trigger('click');
       expect(wrapper.emitted('mudar')[1][0].map(item => item.tirada)).toEqual([
         false,
         true,
         false,
+        true,
       ]);
+    });
+
+    // #3505 — com uma só pergunta para mudar, o interruptor dela já é o "todas".
+    it('a block with a single question to change has no turn all on or off buttons', () => {
+      const carro = bloco(
+        catalogo({ itens: [CATALOGO[0], CATALOGO[1]] }),
+        'O carro'
+      );
+      expect(carro.find('[data-ligar-todas]').exists()).toBe(false);
+      expect(carro.find('[data-desligar-todas]').exists()).toBe(false);
     });
 
     it('a block with only fixed questions has no turn all on or off buttons', async () => {
@@ -334,7 +357,7 @@ describe('PerguntasEmBlocos', () => {
 
     it('says in plain sight why the locked questions cannot be turned off', () => {
       expect(catalogo().get('[data-nota-fixas]').text()).toBe(
-        'As perguntas com cadeado a cotação precisa. Elas ficam sempre ligadas.'
+        'As perguntas com cadeado são obrigatórias: sem a resposta, a cotação não sai. Elas ficam sempre ligadas.'
       );
       expect(montar().find('[data-nota-fixas]').exists()).toBe(false);
     });

@@ -101,6 +101,18 @@ RSpec.describe 'WAHA status webhook (#3419)', type: :request do
     expect(response).to have_http_status(:ok)
   end
 
+  it 'enfileira a gravação pronta da ligação (#3508) sem o número de quem ligou' do
+    gravacao = JSON.parse(body).merge('event' => 'call.recording', 'payload' => {
+                                        'id' => 'C1', 'from' => '5511900000002@c.us', 'partial' => false, 'sha256' => 'a' * 64,
+                                        'bytes' => 1024, 'durationSeconds' => 192, 'overdue' => false
+                                      }).to_json
+
+    expect { post_signed(gravacao) }.to have_enqueued_job(Waha::Ligacoes::GravacaoJob)
+      .with('5511900000001', { 'id' => 'C1', 'partial' => false, 'sha256' => 'a' * 64, 'bytes' => 1024, 'durationSeconds' => 192,
+                               'overdue' => false })
+    expect(response).to have_http_status(:ok)
+  end
+
   it 'ignora outros eventos' do
     outro = JSON.parse(body).merge('event' => 'message').to_json
 
