@@ -120,13 +120,15 @@ RSpec.describe Autonomia::Agents::Tools::Native::CartaoDaPagina do
       expect(catalogo).to include(localizacao)
     end
 
-    it 'a Lia fica fora, mesmo com a página gravada' do
+    it 'a Lia com a página gravada ganha o mapa, o contato e a agenda, somados às de cotação do deploy (#3504)' do
       lia = Autonomia::Agents::Agent.create!(account: account, name: 'Lia', agent_type: 'insurance_quote', status: :active,
                                              enabled: true, instruction: 'Atenda.')
       lia.update_columns(config: lia.config.to_h.merge('booking_page_id' => pagina.id)) # rubocop:disable Rails/SkipsModelValidations
-      expect(lia.reload.ferramentas_nativas).not_to include('enviar_localizacao', 'enviar_contato')
-      expect(localizacao.available_for?(lia)).to be(false)
-      expect(contato.available_for?(lia)).to be(false)
+      ferramentas = lia.reload.ferramentas_nativas
+
+      expect(ferramentas).to include('enviar_localizacao', 'enviar_contato', 'horarios_disponiveis', 'agendar_reuniao',
+                                     *Autonomia::Insurance::QuoteAgent::Builder.ferramentas_mantidas(lia))
+      expect(contato.available_for?(lia)).to be(true)
     end
 
     it 'página de outra conta não vale' do
