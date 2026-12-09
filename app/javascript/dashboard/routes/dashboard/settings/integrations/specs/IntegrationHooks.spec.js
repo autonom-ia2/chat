@@ -1,9 +1,9 @@
 import { mount, flushPromises } from '@vue/test-utils';
-import { ref, reactive, nextTick } from 'vue';
+import { ref, reactive } from 'vue';
 import IntegrationHooks from '../IntegrationHooks.vue';
 
-// #3530: quem veio pôr a chave (?voltar=) volta sozinho só quando a chave da conta entra; e a leitura que falha não
-// deixa a tela vazia.
+// #3530: a leitura que falha não deixa a tela vazia, e o "Voltar" do aviso leva para a tela de onde a pessoa veio
+// (?voltar=). A volta depois de salvar a chave fica com ChaveDaIaDaConta.
 const integration = ref({});
 
 vi.mock('dashboard/composables/useIntegrationHook', () => ({
@@ -36,7 +36,7 @@ const montar = ({ dispatch }) => {
       mocks: {
         $t: key => key,
         $store: store,
-        $route: { query: { voltar: VOLTAR } },
+        $route: { query: { voltar: VOLTAR }, params: { accountId: '1' } },
         $router: { push },
       },
       stubs: {
@@ -60,34 +60,6 @@ const montar = ({ dispatch }) => {
 };
 
 describe('IntegrationHooks (#3530)', () => {
-  it('não volta só porque a lista recarregou, e volta quando a chave da conta entra', async () => {
-    integration.value = { id: 'crm_kanban_ai', enabled: false, hooks: [] };
-    const { push } = montar({ dispatch: async () => {} });
-    await flushPromises();
-    expect(push).not.toHaveBeenCalled();
-
-    integration.value = {
-      id: 'crm_kanban_ai',
-      enabled: true,
-      hooks: [{ id: 1, status: true, settings: {} }],
-    };
-    await nextTick();
-    expect(push).toHaveBeenCalledWith(VOLTAR);
-  });
-
-  it('com a chave da instalação ligada, volta quando a chave da conta entra', async () => {
-    integration.value = { id: 'crm_kanban_ai', enabled: true, hooks: [] };
-    const { push } = montar({ dispatch: async () => {} });
-    await flushPromises();
-    integration.value = {
-      id: 'crm_kanban_ai',
-      enabled: true,
-      hooks: [{ id: 1, status: true, settings: {} }],
-    };
-    await nextTick();
-    expect(push).toHaveBeenCalledWith(VOLTAR);
-  });
-
   it('a leitura que falhou diz o que houve e deixa tentar de novo ou voltar', async () => {
     integration.value = {};
     const dispatch = vi.fn(async () => {});
