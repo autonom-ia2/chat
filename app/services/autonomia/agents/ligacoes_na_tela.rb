@@ -44,8 +44,11 @@ module Autonomia::Agents::LigacoesNaTela
       'whatsapp' => caixa.channel.try(:waha_provider?) == true, 'com_horario' => caixa.working_hours_enabled? }
   end
 
+  # A lista já traz caixa e canal; na página (show) o Preloader os carrega de uma vez (e pula o que já veio).
   def portas(agent)
-    agent.agent_inboxes.select { |vinculo| vinculo.deleted_at.nil? && vinculo.porta? }.sort_by(&:id).map(&:inbox)
+    vinculos = agent.agent_inboxes.select { |vinculo| vinculo.deleted_at.nil? && vinculo.porta? }.sort_by(&:id)
+    ActiveRecord::Associations::Preloader.new(records: vinculos, associations: { inbox: :channel }).call
+    vinculos.map(&:inbox)
   end
 
   def recebe_ligacao?(inbox)
