@@ -254,4 +254,109 @@ describe('PerguntasEmBlocos', () => {
     await pergunta(wrapper, 'p1').trigger('click');
     expect(wrapper.emitted('mudar')).toBeUndefined();
   });
+
+  // #3511 — o modo catálogo dos agentes de estrutura travada: só o que a cotação aceita.
+  describe('catalog mode (#3511)', () => {
+    const CATALOGO = [
+      {
+        id: 'placa',
+        texto: 'Qual a placa do carro?',
+        tirada: false,
+        bloco: 'O carro',
+        fixa: true,
+      },
+      {
+        id: 'uso',
+        texto: 'O carro é de uso particular?',
+        tirada: true,
+        bloco: 'O carro',
+      },
+      {
+        id: 'cpf',
+        texto: 'Qual o CPF?',
+        tirada: false,
+        bloco: 'Quem contrata',
+        fixa: true,
+      },
+    ];
+    const catalogo = (props = {}) =>
+      montar({ itens: CATALOGO, catalogo: true, rotuloIncluir: '', ...props });
+
+    it('has no "Your questions" section, even for who can change', () => {
+      expect(catalogo().find('[data-suas-perguntas]').exists()).toBe(false);
+    });
+
+    it('shows the fixed question as always on, with no switch, and counts it', () => {
+      const wrapper = catalogo();
+      const placa = pergunta(wrapper, 'placa');
+
+      expect(placa.attributes('data-fixa')).toBeDefined();
+      expect(placa.attributes('role')).toBeUndefined();
+      expect(placa.find('button').exists()).toBe(false);
+      expect(placa.text()).toContain('Obrigatória');
+      expect(placa.text()).toContain('A cotação não sai sem esta resposta.');
+      expect(wrapper.get('[data-ligadas]').text()).toBe('2');
+    });
+
+    it('"Turn all off" leaves the fixed question on', async () => {
+      const wrapper = catalogo();
+      const carro = bloco(wrapper, 'O carro');
+
+      expect(
+        carro.get('[data-desligar-todas]').attributes('aria-disabled')
+      ).toBe('true');
+      await carro.get('[data-ligar-todas]').trigger('click');
+      expect(ligadas(wrapper.emitted('mudar')[0][0])).toEqual([
+        'placa',
+        'uso',
+        'cpf',
+      ]);
+      await carro.get('[data-desligar-todas]').trigger('click');
+      expect(wrapper.emitted('mudar')[1][0].map(item => item.tirada)).toEqual([
+        false,
+        true,
+        false,
+      ]);
+    });
+
+    it('a block with only fixed questions has no turn all on or off buttons', async () => {
+      const wrapper = catalogo();
+      await bloco(wrapper, 'Quem contrata')
+        .get('[data-abrir-bloco]')
+        .trigger('click');
+
+      const quem = bloco(wrapper, 'Quem contrata');
+      expect(quem.find('[data-ligar-todas]').exists()).toBe(false);
+      expect(quem.get('[data-ligadas-do-bloco]').text()).toBe(
+        'A cotação pede todas'
+      );
+    });
+
+    it('says in plain sight why the locked questions cannot be turned off', () => {
+      expect(catalogo().get('[data-nota-fixas]').text()).toBe(
+        'As perguntas com cadeado a cotação precisa. Elas ficam sempre ligadas.'
+      );
+      expect(montar().find('[data-nota-fixas]').exists()).toBe(false);
+    });
+
+    it('opens first the block that has a question to change', () => {
+      const wrapper = catalogo({
+        itens: [CATALOGO[2], CATALOGO[0], CATALOGO[1]],
+      });
+
+      expect(
+        wrapper
+          .findAll('[data-abrir-bloco]')
+          .map(botao => botao.attributes('aria-expanded'))
+      ).toEqual(['false', 'true']);
+    });
+
+    it('in a mixed block the screen reader hears that only the changeable ones change', () => {
+      const carro = bloco(catalogo(), 'O carro');
+
+      expect(carro.get('[data-desligar-todas]').attributes('aria-label')).toBe(
+        'Desligar as perguntas de O carro que dá para mudar'
+      );
+    });
+  });
 });
