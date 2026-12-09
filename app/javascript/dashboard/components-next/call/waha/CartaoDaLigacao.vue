@@ -9,12 +9,14 @@ import Avatar from 'dashboard/components-next/avatar/Avatar.vue';
 import NextButton from 'dashboard/components-next/button/Button.vue';
 import Icon from 'dashboard/components-next/icon/Icon.vue';
 import Spinner from 'dashboard/components-next/spinner/Spinner.vue';
+import EscolherColega from './EscolherColega.vue';
 import {
   ESTADOS,
   AINDA_TOCANDO,
   PROBLEMA_NO_MICROFONE,
   ACABOU_SEM_CONVERSA,
   CELULAR_PRIMEIRO,
+  CLIENTE_NA_MUSICA,
 } from './estados';
 
 const props = defineProps({
@@ -35,6 +37,34 @@ const props = defineProps({
   foneTrocado: { type: Boolean, default: false },
   // A pessoa já está na conversa desta ligação: o atalho "Ir para a conversa" some.
   naConversa: { type: Boolean, default: false },
+  // Espera e passar para colega (#3512).
+  // Quanto tempo o cliente já está na música (mm:ss).
+  tempoDeEspera: { type: String, default: '' },
+  // Quem pode receber a ligação: [{ id, nome, avatar, situacao, sugerido }].
+  colegas: { type: Array, default: () => [] },
+  // 'direto' (um toque no nome) ou 'falar_antes'.
+  modoPassagem: { type: String, default: 'direto' },
+  // 0 a 1: quanto do tempo de o colega atender já passou.
+  progressoPassagem: { type: Number, default: 0 },
+  // A passagem não deu certo e a ligação voltou: 'nao_atendeu' | 'agora_nao' | 'saiu'.
+  avisoDeVolta: { type: String, default: '' },
+  // No cartão do colega: quem passou a ligação, e a última mensagem do cliente na conversa.
+  passadaPor: { type: String, default: '' },
+  ultimaMensagem: { type: String, default: '' },
+  // Por que a passagem não chegou ao colega: 'cliente_desligou' | 'voltou' | 'tempo'.
+  motivoDesfeita: { type: String, default: '' },
+  // A ligação foi passada por esta pessoa e o colega já atendeu (POR_COLEGA com o texto da passagem).
+  passada: { type: Boolean, default: false },
+  // Há outro colega livre na caixa; sem ninguém além de quem atende, "Passar para colega" some.
+  podePassar: { type: Boolean, default: true },
+  // Espera ou retomada pedida ao servidor e ainda sem resposta: 'espera' | 'retomar' | ''.
+  aguardando: { type: String, default: '' },
+  // A espera não entrou (o cliente ainda ouve quem atende).
+  esperaFalhou: { type: Boolean, default: false },
+  // O cliente está na música há mais de 2 min.
+  esperaLonga: { type: Boolean, default: false },
+  // O colega escolhido ficou ocupado antes de a passagem sair: a lista abre de novo com o nome dele.
+  ficouOcupado: { type: String, default: '' },
 });
 
 const emit = defineEmits([
@@ -49,6 +79,12 @@ const emit = defineEmits([
   'irParaConversa',
   'diminuir',
   'aumentar',
+  'espera',
+  'retomar',
+  'passar',
+  'cancelarPassagem',
+  'concluirPassagem',
+  'agoraNao',
 ]);
 
 const { t } = useI18n();
@@ -59,19 +95,49 @@ const tocando = computed(() => e.value === ESTADOS.TOCANDO);
 const abrindo = computed(() => e.value === ESTADOS.ABRINDO_MICROFONE);
 const emLigacao = computed(() => e.value === ESTADOS.EM_LIGACAO);
 const reconectando = computed(() => e.value === ESTADOS.RECONECTANDO);
+const emEspera = computed(() => e.value === ESTADOS.EM_ESPERA);
+const passando = computed(() => e.value === ESTADOS.PASSANDO);
+const comColega = computed(() => e.value === ESTADOS.FALANDO_COM_COLEGA);
+// O cartão é do colega que recebe a ligação (não de quem passou).
+const souQuemRecebe = computed(() => Boolean(props.passadaPor));
+const falarAntes = computed(() => props.modoPassagem === 'falar_antes');
+// Lista de colegas aberta (em ligação ou em espera). Abrir não põe o cliente em espera.
+const escolhendo = ref(false);
+const podeEscolher = computed(() => emLigacao.value || emEspera.value);
+const botaoPassar = ref(null);
+watch(
+  () => props.ficouOcupado,
+  nome => {
+    if (nome && podeEscolher.value) escolhendo.value = true;
+  },
+  { immediate: true }
+);
+// Fechar a lista devolve o foco ao botão que a abriu.
+const fecharLista = () => {
+  escolhendo.value = false;
+  nextTick(() => botaoPassar.value?.$el?.focus?.());
+};
 const problemaNoMicrofone = computed(() =>
   PROBLEMA_NO_MICROFONE.includes(e.value)
 );
 const celularPrimeiro = computed(() => CELULAR_PRIMEIRO.includes(e.value));
 const acabouSemConversa = computed(() => ACABOU_SEM_CONVERSA.includes(e.value));
 const fechaSo = computed(() =>
-  [ESTADOS.NO_CELULAR, ESTADOS.POR_COLEGA, ESTADOS.ENCERRADA].includes(e.value)
+  [
+    ESTADOS.NO_CELULAR,
+    ESTADOS.POR_COLEGA,
+    ESTADOS.ENCERRADA,
+    ESTADOS.PASSAGEM_DESFEITA,
+  ].includes(e.value)
 );
 const mostraIrParaConversa = computed(
   () =>
     props.conversaId &&
     !props.naConversa &&
-    (tocando.value || emLigacao.value || reconectando.value)
+    (tocando.value ||
+      emLigacao.value ||
+      reconectando.value ||
+      CLIENTE_NA_MUSICA.includes(e.value))
 );
 
 // Recusar derruba a ligação também no celular: fica escondido atrás de uma confirmação.
@@ -81,7 +147,16 @@ const indoProCelular = ref(false);
 watch(e, () => {
   confirmandoRecusa.value = false;
   indoProCelular.value = false;
+  if (!podeEscolher.value) escolhendo.value = false;
 });
+const passar = (id, modo) => {
+  escolhendo.value = false;
+  emit('passar', { id, modo });
+};
+// O colega que recebe não tem celular tocando: o problema no microfone tem outra saída.
+const problemaAoReceber = computed(
+  () => souQuemRecebe.value && problemaNoMicrofone.value
+);
 const AINDA_PODE_IR_PRO_CELULAR = [ESTADOS.TOCANDO, ...PROBLEMA_NO_MICROFONE];
 
 // O selo do canto: o que está acontecendo agora, em uma ou duas palavras.
@@ -93,6 +168,29 @@ const selo = computed(() => {
   if (abrindo.value) return { texto: tx('ATENDENDO'), cor: 'text-n-teal-11' };
   if (emLigacao.value)
     return { texto: props.duracao, cor: 'text-n-teal-11', numeros: true };
+  if (emEspera.value)
+    return {
+      texto: tx('SELO_EM_ESPERA', { tempo: props.tempoDeEspera }),
+      cor: 'text-n-amber-11',
+      pulsa: true,
+      numeros: true,
+    };
+  if (passando.value)
+    return { texto: tx('SELO_CHAMANDO'), cor: 'text-n-amber-11', pulsa: true };
+  // Sem selo: o aviso já diz tudo (e o nome não se repete três vezes).
+  if (
+    e.value === ESTADOS.PASSAGEM_DESFEITA ||
+    (e.value === ESTADOS.POR_COLEGA && props.passada)
+  )
+    return { texto: '' };
+  // Conversa entre os dois: o que importa é quanto tempo o cliente já espera.
+  if (comColega.value)
+    return {
+      texto: tx('SELO_CLIENTE_ESPERANDO', { tempo: props.tempoDeEspera }),
+      cor: 'text-n-amber-11',
+      pulsa: true,
+      numeros: true,
+    };
   if (reconectando.value)
     return { texto: tx('RECONECTANDO'), cor: 'text-n-amber-11', pulsa: true };
   if (e.value === ESTADOS.NO_CELULAR)
@@ -112,6 +210,13 @@ const aviso = computed(() => {
       tom: 'verde',
       icone: 'i-ph-device-mobile-bold',
       titulo: tx('PEGUE_O_CELULAR'),
+    };
+  if (problemaAoReceber.value)
+    return {
+      tom: 'ambar',
+      icone: 'i-ph-microphone-slash-bold',
+      titulo: tx('RECEBE_PROBLEMA_TITULO'),
+      texto: tx('RECEBE_PROBLEMA_TEXTO', { nome: props.passadaPor }),
     };
   switch (e.value) {
     case ESTADOS.ABRINDO_MICROFONE:
@@ -206,6 +311,70 @@ const aviso = computed(() => {
         titulo: tx('JA_TERMINOU_TITULO'),
         texto: tx('JA_TERMINOU_TEXTO'),
       };
+    case ESTADOS.EM_ESPERA:
+      if (props.aguardando === 'retomar')
+        return {
+          tom: 'azul',
+          carregando: true,
+          titulo: tx('VOLTANDO_TITULO'),
+          texto: tx('VOLTANDO_TEXTO'),
+        };
+      return props.esperaLonga
+        ? {
+            tom: 'ambar',
+            icone: 'i-ph-clock-bold',
+            titulo: tx('ESPERA_LONGA_TITULO', { tempo: props.tempoDeEspera }),
+            texto: tx('ESPERA_TEXTO'),
+          }
+        : {
+            tom: 'azul',
+            icone: 'i-ph-music-notes-bold',
+            titulo: tx('ESPERA_TITULO'),
+            texto: tx('ESPERA_TEXTO'),
+          };
+    case ESTADOS.PASSANDO:
+      return {
+        tom: 'azul',
+        icone: 'i-ph-user-switch-bold',
+        titulo: tx(falarAntes.value ? 'CHAMANDO_PARA_FALAR' : 'CHAMANDO', {
+          nome: props.colega,
+        }),
+        texto: tx('CHAMANDO_TEXTO', { nome: props.colega }),
+        progressoPassagem: true,
+      };
+    case ESTADOS.FALANDO_COM_COLEGA:
+      return souQuemRecebe.value
+        ? {
+            tom: 'azul',
+            icone: 'i-ph-users-bold',
+            titulo: tx('COM_COLEGA_TITULO', { nome: props.passadaPor }),
+            texto: tx('COM_COLEGA_TEXTO_RECEBE', {
+              nome: props.passadaPor,
+              cliente: props.contato.nome,
+            }),
+          }
+        : {
+            tom: 'azul',
+            icone: 'i-ph-users-bold',
+            titulo: tx('COM_COLEGA_TITULO', { nome: props.colega }),
+            texto: tx('COM_COLEGA_TEXTO'),
+          };
+    case ESTADOS.DESLIGOU_EM_ESPERA:
+      return {
+        tom: 'neutro',
+        icone: 'i-ph-phone-x-bold',
+        titulo: tx('DESLIGOU_EM_ESPERA_TITULO'),
+        texto: tx('DESLIGOU_EM_ESPERA_TEXTO'),
+      };
+    case ESTADOS.PASSAGEM_DESFEITA:
+      return {
+        tom: 'neutro',
+        icone: 'i-ph-arrow-u-up-left-bold',
+        titulo:
+          props.motivoDesfeita === 'cliente_desligou'
+            ? tx('DESFEITA_CLIENTE_DESLIGOU')
+            : tx('DESFEITA_VOLTOU', { nome: props.passadaPor }),
+      };
     case ESTADOS.NO_CELULAR:
       return {
         tom: 'verde',
@@ -217,11 +386,26 @@ const aviso = computed(() => {
         tom: 'verde',
         icone: 'i-ph-check-circle-bold',
         titulo: tx('POR_COLEGA', { nome: props.colega }),
+        texto: props.passada
+          ? tx('PASSADA_TEXTO', { nome: props.colega })
+          : undefined,
       };
     default:
       return null;
   }
 });
+
+// A passagem não deu certo e a ligação voltou sozinha: uma linha só, sem tirar a pessoa da conversa.
+const textoDeVolta = computed(() =>
+  props.avisoDeVolta && emLigacao.value
+    ? tx(
+        props.avisoDeVolta === 'nao_atendeu'
+          ? 'VOLTOU_NAO_ATENDEU'
+          : 'VOLTOU_NAO_PODE',
+        { nome: props.colega }
+      )
+    : ''
+);
 
 const TONS = {
   azul: 'bg-n-blue-3 outline-n-blue-6 text-n-blue-11',
@@ -300,6 +484,7 @@ const BOTAO = 'flex-1 !h-11';
         {{ caixa ? `${tx('TIPO')} · ${caixa}` : tx('TIPO') }}
       </span>
       <span
+        v-if="selo.texto"
         class="flex items-center gap-1.5 text-sm font-medium shrink-0"
         :class="[selo.cor, selo.numeros && 'tabular-nums']"
         :aria-live="tocando ? 'assertive' : 'polite'"
@@ -336,8 +521,43 @@ const BOTAO = 'flex-1 !h-11';
       </div>
     </div>
 
+    <!-- Colega recebendo: quem passou e o contexto da conversa -->
+    <div v-if="tocando && souQuemRecebe" class="flex flex-col gap-3">
+      <p
+        class="mb-0 flex items-start gap-2 text-sm font-medium text-n-call-widget-text"
+      >
+        <Icon
+          icon="i-ph-user-switch-bold"
+          class="size-4 shrink-0 mt-0.5 text-n-teal-11"
+        />
+        {{
+          tx(falarAntes ? 'RECEBE_FALAR_ANTES' : 'RECEBE_PASSADA', {
+            nome: passadaPor,
+          })
+        }}
+      </p>
+      <div
+        v-if="ultimaMensagem"
+        class="flex flex-col gap-1 p-3 rounded-xl bg-n-alpha-2 outline outline-1 outline-n-alpha-3"
+      >
+        <span class="text-xs font-medium text-n-call-widget-sub-text">
+          {{ tx('ULTIMA_MENSAGEM') }}
+        </span>
+        <span class="text-sm text-n-slate-12 line-clamp-2">
+          {{ ultimaMensagem }}
+        </span>
+      </div>
+      <p class="mb-0 text-sm text-n-call-widget-sub-text">
+        {{
+          emOutraLigacaoCom
+            ? tx('ENCERRA_A_OUTRA', { nome: emOutraLigacaoCom })
+            : tx(falarAntes ? 'RECEBE_CLIENTE_ESPERA' : 'RECEBE_TEXTO')
+        }}
+      </p>
+    </div>
+
     <p
-      v-if="tocando && !indoProCelular"
+      v-else-if="tocando && !indoProCelular"
       class="mb-0 text-sm text-n-call-widget-sub-text"
     >
       {{
@@ -345,6 +565,24 @@ const BOTAO = 'flex-1 !h-11';
           ? tx('ENCERRA_A_OUTRA', { nome: emOutraLigacaoCom })
           : tx('TAMBEM_NO_CELULAR')
       }}
+    </p>
+
+    <p
+      v-if="emLigacao && esperaFalhou && !escolhendo"
+      class="mb-0 flex items-start gap-2 p-3 rounded-xl text-sm bg-n-amber-3 text-n-amber-11 outline outline-1 outline-n-amber-6"
+      role="alert"
+    >
+      <Icon icon="i-ph-warning-circle-bold" class="size-4 shrink-0 mt-0.5" />
+      {{ tx('ESPERA_FALHOU') }}
+    </p>
+
+    <p
+      v-if="textoDeVolta && !escolhendo"
+      class="mb-0 flex items-start gap-2 p-3 rounded-xl text-sm bg-n-amber-3 text-n-amber-11 outline outline-1 outline-n-amber-6"
+      role="status"
+    >
+      <Icon icon="i-ph-arrow-u-up-left-bold" class="size-4 shrink-0 mt-0.5" />
+      {{ textoDeVolta }}
     </p>
 
     <p
@@ -366,13 +604,26 @@ const BOTAO = 'flex-1 !h-11';
     </p>
 
     <!-- Aviso: o que aconteceu e o que fazer -->
+    <EscolherColega
+      v-if="escolhendo && podeEscolher"
+      :colegas="colegas"
+      :da-espera="emEspera"
+      :ficou-ocupado="ficouOcupado"
+      @passar="id => passar(id, 'direto')"
+      @falar-antes="id => passar(id, 'falar_antes')"
+      @voltar="fecharLista"
+    />
+
     <div
-      v-if="aviso"
+      v-else-if="aviso"
       class="flex gap-3 p-3 rounded-xl outline outline-1"
       :class="TONS[aviso.tom]"
       role="status"
     >
-      <Spinner v-if="abrindo" class="size-5 shrink-0 mt-0.5" />
+      <Spinner
+        v-if="abrindo || aviso.carregando"
+        class="size-5 shrink-0 mt-0.5"
+      />
       <Icon v-else :icon="aviso.icone" class="size-5 shrink-0 mt-0.5" />
       <div class="min-w-0 flex-1 flex flex-col gap-1">
         <p class="mb-0 text-sm font-semibold">{{ aviso.titulo }}</p>
@@ -396,6 +647,16 @@ const BOTAO = 'flex-1 !h-11';
           <div
             class="h-full bg-n-amber-9 transition-[width] duration-1000 ease-linear"
             :style="{ width: `${Math.round((1 - progressoReconexao) * 100)}%` }"
+          />
+        </div>
+        <div
+          v-if="aviso.progressoPassagem"
+          class="mt-2 h-1.5 rounded-full bg-n-blue-5 overflow-hidden"
+          aria-hidden="true"
+        >
+          <div
+            class="h-full bg-n-blue-9 transition-[width] duration-1000 ease-linear"
+            :style="{ width: `${Math.round((1 - progressoPassagem) * 100)}%` }"
           />
         </div>
       </div>
@@ -438,13 +699,41 @@ const BOTAO = 'flex-1 !h-11';
     />
 
     <div
-      v-else
+      v-else-if="!escolhendo"
       class="flex gap-2"
       :class="
-        (tocando || problemaNoMicrofone || acabouSemConversa) && 'flex-col'
+        (tocando ||
+          problemaNoMicrofone ||
+          acabouSemConversa ||
+          CLIENTE_NA_MUSICA.includes(e)) &&
+        'flex-col'
       "
     >
-      <template v-if="tocando">
+      <template v-if="tocando && souQuemRecebe">
+        <NextButton
+          ref="atender"
+          :label="
+            falarAntes
+              ? tx('ATENDER_E_FALAR_COM', { nome: passadaPor })
+              : tx('ATENDER')
+          "
+          icon="i-ph-phone-fill"
+          teal
+          lg
+          class="!h-11"
+          @click="emit('atender')"
+        />
+        <NextButton
+          :label="tx('AGORA_NAO')"
+          slate
+          faded
+          lg
+          class="!h-11"
+          @click="emit('agoraNao')"
+        />
+      </template>
+
+      <template v-else-if="tocando">
         <NextButton
           ref="atender"
           :label="tx('ATENDER')"
@@ -475,6 +764,25 @@ const BOTAO = 'flex-1 !h-11';
         :class="BOTAO"
       />
 
+      <template v-else-if="problemaAoReceber">
+        <NextButton
+          :label="tx('TENTAR_DE_NOVO')"
+          icon="i-ph-arrow-clockwise-bold"
+          teal
+          lg
+          class="!h-11"
+          @click="emit('tentarDeNovo')"
+        />
+        <NextButton
+          :label="tx('AGORA_NAO')"
+          slate
+          faded
+          lg
+          class="!h-11"
+          @click="emit('agoraNao')"
+        />
+      </template>
+
       <template v-else-if="problemaNoMicrofone">
         <NextButton
           :label="tx('ATENDER_NO_CELULAR')"
@@ -497,26 +805,118 @@ const BOTAO = 'flex-1 !h-11';
         />
       </template>
 
-      <template v-else-if="emLigacao">
+      <div v-else-if="emLigacao" class="flex flex-col gap-2 w-full">
+        <!-- Colunas alinhadas: os rótulos longos (Passar, Ligar microfone) à esquerda -->
+        <div class="flex gap-2">
+          <NextButton
+            v-if="podePassar"
+            ref="botaoPassar"
+            :label="tx('PASSAR_PARA_COLEGA')"
+            icon="i-ph-user-switch-bold"
+            slate
+            faded
+            lg
+            class="flex-[3] min-w-0 !h-11 !px-2.5 !gap-1.5"
+            @click="escolhendo = true"
+          />
+          <NextButton
+            :label="tx('ESPERA')"
+            icon="i-ph-pause-bold"
+            slate
+            faded
+            lg
+            :is-loading="aguardando === 'espera'"
+            :disabled="aguardando === 'espera'"
+            class="flex-[2] min-w-0 !h-11 !px-2.5 !gap-1.5"
+            @click="emit('espera')"
+          />
+        </div>
+        <div class="flex gap-2">
+          <NextButton
+            :label="silenciado ? tx('LIGAR_MICROFONE') : tx('SILENCIAR')"
+            :icon="
+              silenciado ? 'i-ph-microphone-bold' : 'i-ph-microphone-slash-bold'
+            "
+            :color="silenciado ? 'amber' : 'slate'"
+            :variant="silenciado ? 'solid' : 'faded'"
+            lg
+            class="flex-[3] min-w-0 !h-11 !px-2.5 !gap-1.5"
+            :aria-pressed="silenciado"
+            @click="emit('alternarMicrofone')"
+          />
+          <NextButton
+            :label="tx('ENCERRAR')"
+            icon="i-ph-phone-x-bold"
+            ruby
+            lg
+            class="flex-[2] min-w-0 !h-11 !px-2.5 !gap-1.5"
+            @click="emit('encerrar')"
+          />
+        </div>
+      </div>
+
+      <template v-else-if="emEspera">
         <NextButton
-          :label="silenciado ? tx('LIGAR_MICROFONE') : tx('SILENCIAR')"
-          :icon="
-            silenciado ? 'i-ph-microphone-bold' : 'i-ph-microphone-slash-bold'
-          "
-          :color="silenciado ? 'amber' : 'slate'"
-          :variant="silenciado ? 'solid' : 'faded'"
+          :label="tx('VOLTAR_PARA_O_CLIENTE')"
+          icon="i-ph-play-bold"
+          teal
           lg
-          class="flex-[3] !h-11"
-          :aria-pressed="silenciado"
-          @click="emit('alternarMicrofone')"
+          :is-loading="aguardando === 'retomar'"
+          :disabled="aguardando === 'retomar'"
+          class="!h-11"
+          @click="emit('retomar')"
         />
         <NextButton
-          :label="tx('ENCERRAR')"
-          icon="i-ph-phone-x-bold"
-          ruby
+          v-if="podePassar"
+          ref="botaoPassar"
+          :label="tx('PASSAR_PARA_COLEGA')"
+          icon="i-ph-user-switch-bold"
+          slate
+          faded
           lg
-          class="flex-[2] !h-11"
-          @click="emit('encerrar')"
+          class="!h-11"
+          @click="escolhendo = true"
+        />
+      </template>
+
+      <NextButton
+        v-else-if="passando"
+        :label="tx('VOLTAR_PARA_O_CLIENTE')"
+        icon="i-ph-play-bold"
+        slate
+        faded
+        lg
+        class="!h-11"
+        @click="emit('cancelarPassagem')"
+      />
+
+      <NextButton
+        v-else-if="comColega && souQuemRecebe"
+        :label="tx('AGORA_NAO')"
+        slate
+        faded
+        lg
+        class="!h-11"
+        @click="emit('agoraNao')"
+      />
+
+      <template v-else-if="comColega">
+        <NextButton
+          :label="tx('PASSAR_A_LIGACAO', { nome: colega })"
+          icon="i-ph-user-switch-bold"
+          teal
+          lg
+          class="!h-11"
+          @click="emit('concluirPassagem')"
+        />
+        <NextButton
+          :label="tx('VOLTAR_PARA_O_CLIENTE')"
+          icon="i-ph-play-bold"
+          slate
+          faded
+          lg
+          class="!h-11"
+          @click="emit('cancelarPassagem')"
         />
       </template>
 
@@ -563,7 +963,7 @@ const BOTAO = 'flex-1 !h-11';
 
     <!-- Rodapé: ir para a conversa; recusar (tocando) ou diminuir (em ligação) -->
     <div
-      v-if="mostraIrParaConversa && !indoProCelular"
+      v-if="mostraIrParaConversa && !indoProCelular && !escolhendo"
       class="flex items-center justify-between gap-2 -mx-1 -mb-1"
     >
       <NextButton
@@ -575,12 +975,21 @@ const BOTAO = 'flex-1 !h-11';
         @click="emit('irParaConversa')"
       />
       <NextButton
-        v-if="tocando && !confirmandoRecusa"
+        v-if="tocando && !confirmandoRecusa && !souQuemRecebe"
         :label="tx('RECUSAR')"
         ruby
         ghost
         class="!h-11"
         @click="confirmandoRecusa = true"
+      />
+      <NextButton
+        v-else-if="emEspera"
+        :label="tx('ENCERRAR')"
+        icon="i-ph-phone-x-bold"
+        ruby
+        ghost
+        class="!h-11"
+        @click="emit('encerrar')"
       />
       <NextButton
         v-else-if="emLigacao"

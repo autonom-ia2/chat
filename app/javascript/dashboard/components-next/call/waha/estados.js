@@ -17,6 +17,13 @@ export const ESTADOS = Object.freeze({
   JA_TERMINOU: 'ja_terminou',
   NO_CELULAR: 'no_celular',
   POR_COLEGA: 'por_colega',
+  // Espera e passar para colega (#3512).
+  EM_ESPERA: 'em_espera',
+  PASSANDO: 'passando',
+  FALANDO_COM_COLEGA: 'falando_com_colega',
+  DESLIGOU_EM_ESPERA: 'desligou_em_espera',
+  // Do lado do colega: a passagem não aconteceu (o cliente desligou, quem passou voltou, o tempo acabou).
+  PASSAGEM_DESFEITA: 'passagem_desfeita',
 });
 
 // Ainda tocando no celular: o painel não atendeu (microfone ou motor), então o selo segue "Tocando".
@@ -48,6 +55,7 @@ export const CELULAR_PRIMEIRO = [
 // Acabou sem ninguém falar até o fim: a saída é escrever para o cliente.
 export const ACABOU_SEM_CONVERSA = [
   ESTADOS.CAIU,
+  ESTADOS.DESLIGOU_EM_ESPERA,
   ESTADOS.SEM_SOM,
   ESTADOS.PERDIDA,
   ESTADOS.JA_TERMINOU,
@@ -55,3 +63,10 @@ export const ACABOU_SEM_CONVERSA = [
 
 // Ligação perdida: o rascunho pede para o cliente ligar de novo, sem dizer que caiu.
 export const RASCUNHO_DE_PERDIDA = [ESTADOS.PERDIDA, ESTADOS.JA_TERMINOU];
+
+// O cliente ouve a música: quem atende pode sair do áudio sem a ligação cair.
+export const CLIENTE_NA_MUSICA = [
+  ESTADOS.EM_ESPERA,
+  ESTADOS.PASSANDO,
+  ESTADOS.FALANDO_COM_COLEGA,
+];
