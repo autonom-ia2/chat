@@ -4,13 +4,15 @@ module Crm
     # BEST-EFFORT: NUNCA levanta — telemetria não pode quebrar o fluxo de IA. Só metadados:
     # NUNCA prompt, instrução nem resposta.
     class UsageRecorder
-      def self.record(account:, feature:, model:, usage: {}, reasoning_effort: nil, latency_ms: nil, pipeline: nil)
+      def self.record(account:, feature:, model:, usage: {}, reasoning_effort: nil, latency_ms: nil, pipeline: nil,
+                      agent: nil)
         return if account.blank? || feature.blank? || model.blank?
 
         tokens = extract_tokens(usage)
         event = Crm::AiUsageEvent.create!(
           account_id: id_of(account),
           pipeline_id: id_of(pipeline),
+          agent_id: id_of(agent),
           feature: feature.to_s,
           model: model.to_s,
           reasoning_effort: reasoning_effort.presence&.to_s,
@@ -18,7 +20,7 @@ module Crm
           cached_tokens: tokens[:cached],
           cache_write_tokens: tokens[:cache_write],
           output_tokens: tokens[:output],
-          cost_estimate: cost_for(model, tokens),
+          cost_estimate: cost_for(model, tokens, usage),
           latency_ms: latency_ms,
           created_at: Time.current
         )
@@ -29,7 +31,10 @@ module Crm
         nil
       end
 
-      def self.cost_for(model, tokens)
+      # A voz (#3530) tem tarifa por tipo de token e por minuto: a PricingDaVoz lê o usage inteiro.
+      def self.cost_for(model, tokens, usage = {})
+        return PricingDaVoz.cost(model: model, usage: usage) if PricingDaVoz.cobra?(model)
+
         Pricing.cost(model: model, input_tokens: tokens[:input], cached_tokens: tokens[:cached],
                      cache_write_tokens: tokens[:cache_write], output_tokens: tokens[:output])
       end
@@ -58,7 +63,9 @@ module Crm
       # String/symbol keys. `cache_write_tokens` só existe na família 5.6; ausente vira 0.
       def self.extract_tokens(usage)
         u = (usage || {}).to_h.transform_keys(&:to_s)
-        details = (u['input_tokens_details'] || u['prompt_tokens_details'] || {}).to_h.transform_keys(&:to_s)
+        # `input_token_details` (sem o "s") é o shape da Realtime (#3530).
+        details = u.values_at('input_tokens_details', 'prompt_tokens_details', 'input_token_details').compact.first
+        details = (details || {}).to_h.transform_keys(&:to_s)
         {
           input: (u['input_tokens'] || u['prompt_tokens']).to_i,
           output: (u['output_tokens'] || u['completion_tokens']).to_i,
