@@ -10,6 +10,7 @@ import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
 import CuidarLigado from './CuidarLigado.vue';
 import CuidarDono from './CuidarDono.vue';
 import AvisoRedeQueFaltou from './AvisoRedeQueFaltou.vue';
+import PedirCadastroDoInstagram from './PedirCadastroDoInstagram.vue';
 import PrivadoPrevia from './PrivadoPrevia.vue';
 import {
   FOR_WHOM_LIMIT,
@@ -287,38 +288,44 @@ const reconexao = computed(() => ({
   passo: reconectar.passo.value,
   erro: reconectar.erro.value,
   indo: reconectar.indo.value,
+  perfil: reconectar.perfil.value,
 }));
 // O Facebook (a caixa da Página) segue a tela de conectar de sempre.
 const conectar = rede =>
   rede === 'facebook'
     ? router.push(accountScopedRoute('settings_inbox_new'))
     : reconectar.conectar();
-// A lista inteira não veio porque o login do Instagram venceu: o aviso fala do Instagram e traz o caminho. No anúncio
-// nas duas redes o status pode ser o do Facebook: lá fica o texto de sempre.
-const LOGIN_VENCIDO = ['needs_login', 'needs_permission'];
-// Só com a caixa conhecida: sem ela, o botão mandaria criar uma caixa nova, e o Instagram ficaria em duas.
+// A lista inteira não veio por causa do Instagram. No anúncio nas duas redes o status pode ser o do Facebook: lá fica o
+// texto de sempre. Só com a caixa conhecida: sem ela, o botão mandaria criar uma caixa nova, e o Instagram ficaria em duas.
+const doInstagram = computed(
+  () => network.value === 'instagram' && reconexao.value.acao !== 'nova'
+);
+// O login venceu: "Conectar o Instagram" resolve.
 const loginDoInstagram = computed(
-  () =>
-    LOGIN_VENCIDO.includes(painelStatus.value) &&
-    network.value === 'instagram' &&
-    reconexao.value.acao !== 'nova'
+  () => painelStatus.value === 'needs_login' && doInstagram.value
 );
-const textoDoProblema = computed(() =>
-  loginDoInstagram.value
-    ? `${t(`${KEY}.SCREEN.PROBLEM.${painelStatus.value}_instagram`)} ${reconexao.value.passo}`
-    : problemText(painelStatus.value)
+// Falta a permissão de comentários: a Meta ainda não liberou para todos (só para os Instagrams cadastrados no teste), e
+// reconectar não resolve. O caminho é pedir o cadastro (PedirCadastroDoInstagram).
+const emTeste = computed(
+  () => painelStatus.value === 'needs_permission' && doInstagram.value
 );
+const textoDoProblema = computed(() => {
+  if (loginDoInstagram.value)
+    return `${t(`${KEY}.SCREEN.PROBLEM.needs_login_instagram`)} ${reconexao.value.passo}`;
+  return emTeste.value ? '' : problemText(painelStatus.value);
+});
 // A volta do login do Instagram (`conexao=ok|nao_deu`, Instagram::CallbacksController): o aviso fica na tela e o
 // endereço perde o parâmetro, para recarregar não repetir o aviso.
-// Voltou "ok", mas o Painel ainda pede o login ou a permissão (desmarcou a de comentários no Instagram): não deu.
+// Voltou "ok", mas o Painel ainda pede o login: não deu. Ainda sem a permissão de comentários: o aviso do Painel (em teste)
+// diz o caminho, sem o "Pronto".
 const conexaoDaVolta = ref(
   ['ok', 'nao_deu'].includes(route.query.conexao) ? route.query.conexao : null
 );
-const voltaDoLogin = computed(() =>
-  conexaoDaVolta.value === 'ok' && loginDoInstagram.value
-    ? 'nao_deu'
-    : conexaoDaVolta.value
-);
+const voltaDoLogin = computed(() => {
+  if (conexaoDaVolta.value !== 'ok') return conexaoDaVolta.value;
+  if (emTeste.value) return null;
+  return loginDoInstagram.value ? 'nao_deu' : 'ok';
+});
 if (route.query.conexao) {
   const { conexao: _conexao, ...semConexao } = route.query;
   router.replace({ query: semConexao });
@@ -493,37 +500,51 @@ const textoDosAntigos = computed(() =>
         data-ia-reconnect-failed
         class="flex flex-col items-start gap-3 rounded-2xl bg-n-amber-2 p-5 ring-1 ring-inset ring-n-amber-6"
       >
-        <p
-          class="m-0 flex items-start gap-2 text-sm font-medium leading-6 text-n-amber-12"
-        >
-          <span
-            class="i-lucide-triangle-alert mt-1 size-4 shrink-0"
-            aria-hidden="true"
-          />
-          {{ reconexao.acao === 'pedir' ? reconexao.passo : textoDaVolta }}
-        </p>
-        <Button
-          v-if="reconexao.acao !== 'pedir'"
-          data-ia-reconnect-again
-          icon="i-lucide-plug"
-          :label="reconexao.botao"
-          :is-loading="reconexao.indo"
-          class="!min-h-11 !rounded-xl"
-          @click="conectar('instagram')"
+        <!-- Ainda falta a permissão: tentar o login de novo não resolve. O destaque é o cadastro; o login fica embaixo. -->
+        <PedirCadastroDoInstagram
+          v-if="emTeste"
+          icone
+          :perfil="reconexao.perfil"
+          :reconexao="reconexao"
+          @conectar="conectar('instagram')"
         />
-        <p v-if="reconexao.erro" class="m-0 text-sm leading-6 text-n-ruby-11">
-          {{ reconexao.erro }}
-        </p>
+        <template v-else>
+          <p
+            class="m-0 flex items-start gap-2 text-sm font-medium leading-6 text-n-amber-12"
+          >
+            <span
+              class="i-lucide-triangle-alert mt-1 size-4 shrink-0"
+              aria-hidden="true"
+            />
+            {{ reconexao.acao === 'pedir' ? reconexao.passo : textoDaVolta }}
+          </p>
+          <Button
+            v-if="reconexao.acao !== 'pedir'"
+            data-ia-reconnect-again
+            icon="i-lucide-plug"
+            :label="reconexao.botao"
+            :is-loading="reconexao.indo"
+            class="!min-h-11 !rounded-xl"
+            @click="conectar('instagram')"
+          />
+          <p v-if="reconexao.erro" class="m-0 text-sm leading-6 text-n-ruby-11">
+            {{ reconexao.erro }}
+          </p>
+        </template>
       </div>
-      <!-- Na volta com "não deu", o aviso âmbar de cima já traz o mesmo botão: um aviso só. -->
+      <!-- Na volta com "não deu", o aviso âmbar de cima já traz os caminhos: um aviso só. -->
       <div
-        v-if="painelStatus && !(voltaDoLogin === 'nao_deu' && loginDoInstagram)"
+        v-if="
+          painelStatus &&
+          !(voltaDoLogin === 'nao_deu' && (loginDoInstagram || emTeste))
+        "
         role="status"
         data-ia-painel-problem
         :data-status="painelStatus"
         class="flex flex-col items-start gap-3 rounded-2xl bg-n-amber-2 p-5 ring-1 ring-inset ring-n-amber-6"
       >
         <p
+          v-if="textoDoProblema"
           class="m-0 flex items-start gap-2 text-sm font-medium leading-6 text-n-amber-12"
         >
           <span
@@ -532,6 +553,14 @@ const textoDosAntigos = computed(() =>
           />
           {{ textoDoProblema }}
         </p>
+        <PedirCadastroDoInstagram
+          v-if="emTeste"
+          icone
+          :entrou="conexaoDaVolta === 'ok'"
+          :perfil="reconexao.perfil"
+          :reconexao="reconexao"
+          @conectar="conectar('instagram')"
+        />
         <Button
           v-if="canRetry(painelStatus)"
           icon="i-lucide-refresh-cw"

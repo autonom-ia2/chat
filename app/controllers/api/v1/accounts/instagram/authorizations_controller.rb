@@ -89,14 +89,7 @@ class Api::V1::Accounts::Instagram::AuthorizationsController < Api::V1::Accounts
     inbox = Current.account.inboxes.find_by(id: inbox_id, channel_type: 'Channel::Instagram')
     raise Instagram::Testers::Error, 'invalid_selection' unless inbox
 
-    recusar_login_unico!(inbox)
     inbox
-  end
-
-  # #3492: a caixa do login único dos Anúncios (#2406) volta pelo "Entrar com o Facebook"; o login do Instagram pelo
-  # cuidado trocaria o login dela sem a pessoa saber.
-  def recusar_login_unico!(inbox)
-    raise Instagram::Testers::Error, 'invalid_selection' if reauth_purpose&.dig(:cuidado) && inbox.channel.facebook_login?
   end
 
   # Reautorizar a caixa: pela própria caixa ('inbox') ou por Anúncios da Meta ('meta_ads') com um `purpose` da lista

@@ -43,6 +43,8 @@ if resource.channel.try(:waha_provider?)
   json.waha_desconectada_desde resource.waha_conexao_aberta&.desde&.to_i if resource.waha_conexao_aberta&.queda?
   # #3419: por que caiu (`banned` ou `engine_issue`), para o menu dizer "WhatsApp bloqueado" ou "em conserto".
   json.waha_motivo resource.waha_conexao_aberta&.motivo_vigente if resource.waha_conexao_aberta&.queda?
+  # #3502: a conta tem as ligações pelo painel (a aba Ligações aparece e diz se a caixa já pode ligar a chave).
+  json.waha_ligacoes_na_conta Waha::Ligacoes::Chave.new(resource).na_conta? if ChatwootApp.enterprise?
 end
 
 ## WebWidget Attributes
@@ -72,8 +74,6 @@ end
 ## Instagram Attributes
 json.reauthorization_required resource.channel.try(:reauthorization_required?) if resource.instagram?
 json.instagram_id resource.channel.try(:instagram_id) if resource.instagram?
-# #3492: de qual login veio a caixa (#2406): 'instagram' ou 'facebook' (o login único dos Anúncios).
-json.instagram_login resource.channel.try(:login) if resource.instagram?
 
 ## Tiktok Attributes
 if resource.tiktok?

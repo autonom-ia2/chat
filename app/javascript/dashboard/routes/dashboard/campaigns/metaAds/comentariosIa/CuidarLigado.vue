@@ -9,6 +9,7 @@ import { intlLocale, relativeTime } from '../metaAdsHelpers';
 import { linhaDoResultado, nomeDoAutor } from './redes';
 import CaminhoResultado from './CaminhoResultado.vue';
 import SabeDoAgente from './SabeDoAgente.vue';
+import PedirCadastroDoInstagram from './PedirCadastroDoInstagram.vue';
 import { CONVITE, SO_SEGUIDOR } from './caminhoDoPrivado';
 import {
   NO_COMENTARIO,
@@ -194,8 +195,14 @@ const reconexaoAqui = computed(() =>
     ? props.reconexao
     : null
 );
+// Sem a permissão de comentários no Instagram, reconectar não resolve: a Meta ainda não liberou os comentários para todos
+// (só para os Instagrams cadastrados no teste). O caminho é pedir o cadastro.
+const emTesteAqui = computed(
+  () => Boolean(reconexaoAqui.value) && conexao.value?.chave === 'PERMISSION'
+);
 const textoDoConectar = computed(() => {
   const caminho = reconexaoAqui.value;
+  if (emTesteAqui.value) return '';
   if (!caminho)
     return podeConectarCanal.value
       ? t(`${KEY}.SEND_PRIVATE.CONNECT.AFTER`)
@@ -205,9 +212,11 @@ const textoDoConectar = computed(() => {
     : `${caminho.passo} ${t(`${KEY}.SEND_PRIVATE.CONNECT.DEPOIS_PRIVADO`)}`;
 });
 const mostraConectar = computed(() =>
-  reconexaoAqui.value
-    ? reconexaoAqui.value.acao !== 'pedir'
-    : podeConectarCanal.value
+  emTesteAqui.value
+    ? false
+    : reconexaoAqui.value
+      ? reconexaoAqui.value.acao !== 'pedir'
+      : podeConectarCanal.value
 );
 const rotuloDoConectar = computed(
   () =>
@@ -608,8 +617,15 @@ const startedText = computed(() => {
           class="!min-h-11 !rounded-xl"
           @click="emit('connect', conexao.network)"
         />
+        <PedirCadastroDoInstagram
+          v-if="emTesteAqui"
+          class="pl-6"
+          :perfil="reconexaoAqui.perfil"
+          :reconexao="reconexaoAqui"
+          @conectar="emit('connect', conexao.network)"
+        />
         <p
-          v-if="reconexaoAqui?.erro"
+          v-if="reconexaoAqui?.erro && !emTesteAqui"
           data-ia-private-connect-error
           class="m-0 text-sm leading-6 text-n-ruby-11"
         >

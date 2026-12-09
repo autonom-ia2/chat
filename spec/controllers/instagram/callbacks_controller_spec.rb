@@ -374,15 +374,15 @@ RSpec.describe Instagram::CallbacksController do
       expect(response).to redirect_to("/app/accounts/#{account.id}/campaigns/meta-ads/anuncios/120254710382770416/cuidar?conexao=nao_deu")
     end
 
-    it 'recusa no cuidado a caixa que foi para o login único depois do link, sem trocar o login dela (#3492)' do
+    it 'no cuidado, a caixa do login único volta ao login do Instagram, na mesma caixa (#3492, volta do #2406)' do
+      channel.update!(login: 'facebook', page_id: '104000000000001')
       signed_state = controller.generate_instagram_token(account.id, 'meta_ads', actor_id: actor.id, inbox: channel.inbox,
                                                                                  purpose: 'cuidado_anuncio', ad_id: '120254710382770416')
-      channel.update!(login: 'facebook', page_id: '104000000000001')
 
-      get :show, params: { code: 'valid_code', state: signed_state }
+      expect { get :show, params: { code: 'valid_code', state: signed_state } }.not_to change(Inbox, :count)
 
-      expect(channel.reload).to have_attributes(access_token: 'old_token', login: 'facebook', page_id: '104000000000001')
-      expect(response).to redirect_to("/app/accounts/#{account.id}/campaigns/meta-ads/anuncios/120254710382770416/cuidar?conexao=nao_deu")
+      expect(channel.reload).to have_attributes(access_token: 'long_lived_test_token', login: 'instagram', page_id: nil)
+      expect(response).to redirect_to("/app/accounts/#{account.id}/campaigns/meta-ads/anuncios/120254710382770416/cuidar?conexao=ok")
     end
 
     it 'recusa o cuidado sem o id da volta ou com post num purpose de anúncio, sem trocar o token (#3492)' do

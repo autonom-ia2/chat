@@ -9,10 +9,8 @@ import instagramClient from 'dashboard/api/channel/instagramClient';
 // #3492: "Conectar o Instagram" em Cuidar dos comentários. A ação depende da caixa e de quem toca (`acao`):
 // - 'instagram': reconecta a MESMA caixa pelo login do Instagram (purpose cuidado_anuncio / cuidado_post) e volta para
 //   esta tela, dando certo (`conexao=ok`) ou não (`conexao=nao_deu`). Pede integration_manage para gerar o link e
-//   inbox_manage na volta (Instagram::Testers::OauthBinding).
-// - 'facebook': a caixa veio do login único dos Anúncios (#2406, `instagram_login: 'facebook'`): o login do Instagram
-//   trocaria o login dela (o servidor recusa). O caminho é "Entrar com o Facebook" na Conexão de Anúncios, que pede
-//   meta_ads_manage.
+//   inbox_manage na volta (Instagram::Testers::OauthBinding). Vale também para a caixa do login único dos Anúncios
+//   (#2406): o login do Facebook não tem a permissão de comentários, e entrar pelo Instagram é a volta documentada dela.
 // - 'nova': a tela não conhece caixa do Instagram: conectar é criar a caixa (inbox_manage).
 // - 'pedir': quem toca não tem a permissão do caminho: a tela diz a quem pedir, sem botão.
 // `passo` traz o texto do que fazer e o rótulo do botão; `erro`, o que fazer quando o link do login não veio.
@@ -26,13 +24,12 @@ export const useReconectar = ({ target, inboxId }) => {
   const { accountScopedRoute } = useAccount();
   const podeCriarCaixa = usePermissionGranted('inbox_manage');
   const podeReautorizar = usePermissionGranted('integration_manage');
-  const podeEntrarPeloFacebook = usePermissionGranted('meta_ads_manage');
   const indo = ref(false);
   // Quando o link do login não veio: 'retry' passa tentando de novo (Meta fora, rede, erro 5xx); 'suporte', não
   // (recusa do servidor, que só a nossa equipe resolve: quem vê o botão já tem a permissão).
   const falha = ref(null);
 
-  // A caixa na store de caixas: o @ (provider_name) e o login dela. Sem ela, o texto sem o @.
+  // A caixa na store de caixas: o @ (provider_name). Sem ela, o texto sem o @.
   const caixaPorId = useMapGetter('inboxes/getInbox');
   const caixa = computed(() =>
     inboxId.value ? caixaPorId.value(Number(inboxId.value)) || {} : {}
@@ -41,21 +38,13 @@ export const useReconectar = ({ target, inboxId }) => {
 
   const acao = computed(() => {
     if (!inboxId.value) return podeCriarCaixa.value ? 'nova' : 'pedir';
-    if (caixa.value.instagram_login === 'facebook')
-      return podeEntrarPeloFacebook.value ? 'facebook' : 'pedir';
     return podeCriarCaixa.value && podeReautorizar.value
       ? 'instagram'
       : 'pedir';
   });
 
   const noAnuncio = () => target().kind === 'ad';
-  const botaoDoLogin = login =>
-    login === 'facebook'
-      ? t(`${KEY}.SCREEN.CONNECT_FACEBOOK`)
-      : t(`${KEY}.SCREEN.CONNECT`);
-  const botao = computed(() =>
-    botaoDoLogin(acao.value === 'facebook' ? 'facebook' : 'instagram')
-  );
+  const botao = computed(() => t(`${KEY}.SCREEN.CONNECT`));
   // O que fazer, sem o fim: o aviso do comentário soma "Aí toque em “Chamar no privado”".
   const passo = computed(() => {
     const CONNECT = `${KEY}.ON.SEND_PRIVATE.CONNECT`;
@@ -68,14 +57,9 @@ export const useReconectar = ({ target, inboxId }) => {
         : t(`${CONNECT}.ENTRE_SEM_PERFIL`, { botao: botao.value });
       return `${entre} ${t(`${CONNECT}.VOLTA_SOZINHA`)}`;
     }
-    if (acao.value === 'facebook')
-      return t(
-        `${CONNECT}.${noAnuncio() ? 'PELO_FACEBOOK_AD' : 'PELO_FACEBOOK_POST'}`
-      );
     if (acao.value === 'nova') return t(`${CONNECT}.VOLTA_AQUI`);
-    // Quem cuida da conta vê o botão do login da caixa, não o de quem está olhando.
     return t(`${KEY}.SCREEN.ASK_RECONNECT_${noAnuncio() ? 'AD' : 'POST'}`, {
-      botao: botaoDoLogin(caixa.value.instagram_login),
+      botao: botao.value,
     });
   });
   const erro = computed(() => {
@@ -96,12 +80,6 @@ export const useReconectar = ({ target, inboxId }) => {
     // O botão girando ainda recebe o toque: um login só por vez.
     if (indo.value) return;
     falha.value = null;
-    if (acao.value === 'facebook') {
-      router.push(
-        accountScopedRoute('campaigns_meta_ads_index', {}, { aba: 'conexao' })
-      );
-      return;
-    }
     if (acao.value === 'nova') {
       router.push(accountScopedRoute('settings_inbox_new'));
       return;

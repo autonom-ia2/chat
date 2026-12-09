@@ -150,20 +150,10 @@ class Instagram::CallbacksController < ApplicationController
         raise Instagram::Testers::Error, 'invalid_selection'
       end
 
-      recusar_login_unico!(channel)
-
       update_channel(channel, user_details)
       channel.reauthorized!
       [inbox, true]
     end
-  end
-
-  # #3492: a caixa pode ter ido para o login único dos Anúncios (#2406) depois do link gerado; o login do Instagram pelo
-  # cuidado trocaria o login dela sem a pessoa saber.
-  def recusar_login_unico!(channel)
-    return unless channel.facebook_login? && volta_da_reautorizacao.cuidado?
-
-    raise Instagram::Testers::Error, 'invalid_selection'
   end
 
   def update_channel(channel_instagram, user_details)
