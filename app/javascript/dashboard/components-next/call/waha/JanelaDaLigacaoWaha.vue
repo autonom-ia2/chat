@@ -15,6 +15,7 @@ import { useWindowSize } from '@vueuse/core';
 import { emitter } from 'shared/helpers/mitt';
 import { BUS_EVENTS } from 'shared/constants/busEvents';
 import { conversationUrl, frontendURL } from 'dashboard/helper/URLHelper';
+import { consultaEmLaco } from 'dashboard/helper/consultaEmLaco';
 import LigacoesWahaAPI from 'dashboard/api/ligacoesWaha';
 import {
   ERRO_DO_MICROFONE,
@@ -174,7 +175,7 @@ watch(
 );
 
 const temporizadores = new Map();
-// A lista de colegas aberta em cada cartão, atualizada a cada 10 s.
+// A lista de colegas aberta em cada cartão, atualizada a cada 10 s: a função que para a atualização (consultaEmLaco).
 const listasAbertas = new Map();
 const limitesDoToque = new Map();
 const limitarOToque = ligacao => {
@@ -617,17 +618,17 @@ const carregarColegas = async ligacao => {
   }
 };
 
+// A lista aberta se atualiza sem atropelar a consulta anterior e para com a aba escondida (#3599).
 const lista = (ligacao, aberta) => {
-  clearInterval(listasAbertas.get(ligacao.id));
+  listasAbertas.get(ligacao.id)?.();
   listasAbertas.delete(ligacao.id);
   if (!aberta) {
     mudar(ligacao, { ficouOcupado: '' });
     return;
   }
-  carregarColegas(ligacao);
   listasAbertas.set(
     ligacao.id,
-    setInterval(() => carregarColegas(ligacao), ATUALIZAR_COLEGAS_MS)
+    consultaEmLaco(() => carregarColegas(ligacao), ATUALIZAR_COLEGAS_MS)
   );
 };
 
@@ -795,7 +796,7 @@ onBeforeUnmount(() => {
   temporizadores.forEach(clearTimeout);
   limitesDoToque.forEach(clearTimeout);
   avisosDeVolta.forEach(clearTimeout);
-  listasAbertas.forEach(clearInterval);
+  listasAbertas.forEach(parar => parar());
   toque?.pause();
 });
 

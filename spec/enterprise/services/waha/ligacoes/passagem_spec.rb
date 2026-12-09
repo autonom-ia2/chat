@@ -55,7 +55,7 @@ describe Waha::Ligacoes::Passagem do
       expect { passagem(marina).iniciar(bruno, 'direto') }
         .to have_enqueued_job(Waha::Ligacoes::PassagemJob).with(call.id, anything, 'tocando')
 
-      expect(client).to have_received(:c2y_call_hold).with(session: 's1', call_id: 'C1')
+      expect(client).to have_received(:c2y_call_hold).with(session: 's1', call_id: 'C1', timeout: 3, max_retries: 0)
       expect(guardada).to include('de' => marina.id, 'de_nome' => 'Marina Alves', 'para' => [bruno.id], 'modo' => 'direto',
                                   'fase' => 'tocando')
       expect(call.meta[Waha::Ligacoes::Espera::CHAVE]).to be_present

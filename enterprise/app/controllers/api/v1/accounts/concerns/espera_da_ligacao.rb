@@ -4,8 +4,13 @@
 # - colegas: quem pode receber (livres, o sugerido da Atribuição primeiro) e quem está ocupado.
 # - passagem {user_id, modo}: o cliente vai para a música e o cartão toca só para o colega. 409 `colega_ocupado` quando
 #   ele deixou de estar livre.
-# - passagem/aceitar|conectou|recusar (colega), passagem/cancelar|concluir (quem passou). 409 `passagem_mudou` quando a
-#   passagem já não está onde o cartão pensa: o aviso pelo ActionCable diz o que aconteceu.
+# - passagem/aceitar (colega). 409 `passagem_mudou` quando a passagem já não está onde o cartão pensa: o aviso pelo
+#   ActionCable diz o que aconteceu.
+# - passagem/conectou|recusar (colega), passagem/cancelar|concluir (quem passou): 202, feitos num job (#3599), porque falam
+#   com o motor por mais tempo do que um pedido de tela pode esperar. O cartão segue o aviso pelo ActionCable. 409
+#   `passagem_mudou` quando não há passagem.
+# Hold e resume esperam o motor só o limite da tela (Waha::Ligacoes::Espera::TELA): sem resposta, 422 e o cartão diz que
+# o cliente ainda ouve a pessoa, com o botão para tentar de novo.
 module Api::V1::Accounts::Concerns::EsperaDaLigacao
   extend ActiveSupport::Concern
 
@@ -45,29 +50,31 @@ module Api::V1::Accounts::Concerns::EsperaDaLigacao
   end
 
   def passagem_conectou
-    passagem_da_ligacao.conectou
-    head :ok
+    pedir_na_passagem('conectou')
   end
 
   def recusar_passagem
-    passagem_da_ligacao.recusar
-    head :ok
+    pedir_na_passagem('recusar')
   end
 
   def cancelar_passagem
-    passagem_da_ligacao.cancelar
-    head :ok
+    pedir_na_passagem('cancelar')
   end
 
   def concluir_passagem
-    passagem_da_ligacao.concluir
-    head :ok
+    pedir_na_passagem('concluir')
   end
 
   private
 
   def espera
     @espera ||= Waha::Ligacoes::Espera.new(call: @call, agent: Current.user)
+  end
+
+  def pedir_na_passagem(acao)
+    return render_passagem_mudou unless Waha::Ligacoes::PedidoDaPassagemJob.pedir(@call, Current.user, acao)
+
+    head :accepted
   end
 
   def passagem_da_ligacao
