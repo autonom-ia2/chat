@@ -18,7 +18,7 @@ module Waha::Ligacoes::LinhaDeSaida
 
   def criar!(call, agente)
     resumo = { 'call_id' => call.provider_call_id, 'outcome' => 'ringing', 'is_video' => false, 'at' => Time.current.iso8601,
-               'direcao' => 'saida', 'agente' => agente.available_name }
+               'direcao' => 'saida', 'agente' => agente.available_name, 'feita_por' => agente.available_name }
     linha = call.conversation.messages.build(account_id: call.account_id, inbox_id: call.inbox_id, message_type: :activity,
                                              content: Waha::RichNative::Inbound::Call.text_for(call.account, resumo),
                                              content_attributes: { SUMMARY_KEY => resumo })
@@ -32,9 +32,11 @@ module Waha::Ligacoes::LinhaDeSaida
     atualizar!(call, 'outcome' => 'accepted')
   end
 
-  # O fim, pelo status e pelo motivo do motor.
-  def terminou!(call)
-    return atualizar!(call, 'outcome' => 'accepted', 'ended' => true, 'duracao' => call.duration_seconds) if conversaram?(call)
+  # O fim, pelo status e pelo motivo do motor. `esperou`: o cliente desligou na música (#3512), em segundos (ou true).
+  def terminou!(call, esperou: nil)
+    if conversaram?(call)
+      return atualizar!(call, 'outcome' => 'accepted', 'ended' => true, 'duracao' => call.duration_seconds, 'em_espera' => esperou)
+    end
 
     outcome = call.end_reason == 'rejected_remote' ? 'rejected' : 'missed'
     # Fim sem motivo conhecido (o motor perdeu a ligação, o áudio não subiu): a linha ainda diz que não houve conversa.

@@ -54,8 +54,12 @@ quando há ligação em andamento.
   o prazo, e a blue não para antes. O log mostra só o código do erro (por exemplo `ThrottlingException`), nunca a
   mensagem crua, que traz o ARN de quem chamou (#2032). Se o erro não passar, a blue para no fim do prazo (2.000 s de
   relógio desde o começo da espera, mesmo com chamada lenta), quando a ponte já encerrou as ligações sozinha. Um erro
-  que não passa nunca (permissão do SSM, agente do SSM fora do ar na blue) custa esses ~33 min em todo deploy: o aviso
-  com o código aparece no job, e quem corrige é a infraestrutura.
+  que não passa nunca (permissão do SSM, agente do SSM fora do ar na blue) custa esses ~33 min em todo deploy com a
+  ponte ligada: o aviso com o código aparece no job, e quem corrige é a infraestrutura.
+- **Com a ponte desligada** (sem `PONTE_DE_VOZ=on` no env da stack), o job `Desligar a blue` lê o env no SSM e para a
+  blue sem esperar, sem chamar a blue: não há ponte nela. O valor do env não vai ao log. Se não conseguir ler o env, ele
+  espera a ponte como se estivesse ligada, para não cortar uma ligação em curso. Ao desligar a chave com ligações da agente
+  em curso, o próximo deploy não as espera: desligue fora do horário de ligações, ou espere 30 min antes do deploy.
 - **Se a ponte da blue não terminar dentro do prazo do job `Desligar a blue`**, aparece o aviso "A ponte de voz da blue
   não terminou a tempo", e a instância para assim mesmo. As ligações que sobraram caem como no item anterior.
 

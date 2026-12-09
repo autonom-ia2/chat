@@ -5,17 +5,20 @@ import { defineStore } from 'pinia';
 import {
   ESTADOS,
   AINDA_TOCANDO,
+  CLIENTE_NA_MUSICA,
   CHAMANDO_O_CLIENTE,
 } from 'dashboard/components-next/call/waha/estados';
 
 // O `provider` dos avisos voice_call.* das ligações da caixa WAHA.
 export const PROVEDOR_WAHA = 'waha';
 
-// Em curso com este atendente (uma por atendente). Chamando o cliente (#3509) também conta.
+// Em curso com este atendente (uma por atendente). Com o cliente na música (#3512), a ligação continua com ele;
+// chamando o cliente (#3509) também conta.
 export const EM_CURSO = [
   ESTADOS.ABRINDO_MICROFONE,
   ESTADOS.EM_LIGACAO,
   ESTADOS.RECONECTANDO,
+  ...CLIENTE_NA_MUSICA,
   ...CHAMANDO_O_CLIENTE,
 ];
 
@@ -47,12 +50,42 @@ export const daLigacao = data => ({
   silenciado: false,
   foneTrocado: false,
   progresso: 0,
+  // Espera e passar para colega (#3512). O motor da caixa sabe pôr em espera: sem isso, os botões não aparecem.
+  espera: data.espera === true,
+  podePassar: data.pode_passar === true,
+  emEsperaDesde: data.em_espera_desde ? data.em_espera_desde * 1000 : null,
+  // Quando o painel mudou a espera pela última vez (s): aviso de espera mais velho que isto é descartado.
+  esperaMudouEm: data.espera_mudou_em ?? null,
+  // 'espera' | 'retomar' | '': pedido ao servidor ainda sem resposta.
+  aguardando: '',
+  esperaFalhou: false,
+  colegas: [],
+  ficouOcupado: '',
+  modoPassagem: 'direto',
+  // Quando a passagem começou a tocar para o colega (ms), para a barra de 30 s.
+  passagemDesde: null,
+  // A passagem voltou: 'nao_atendeu' | 'agora_nao' | 'nao_deu' (some em 10 s).
+  avisoDeVolta: '',
+  // Reconectando: para onde o cartão volta quando o áudio abrir (a espera e a passagem que mudam no meio o atualizam).
+  voltaPara: '',
+  passada: false,
+  // Do lado do colega que recebe: quem passou, a última mensagem do cliente e por que não aconteceu.
+  passadaPor: '',
+  ultimaMensagem: null,
+  motivoDesfeita: '',
   // #3530: a agente de IA que atende se ninguém atender (o nome) e quando (ms); e se quem atendeu foi ela.
   agente: '',
   agenteAte: null,
   agenteIa: false,
 });
 
+// A passagem não aconteceu e o cliente voltou para quem passou: a linha do cartão dele.
+const AVISO_DE_VOLTA = {
+  nao_atendeu: 'nao_atendeu',
+  nao_pode: 'agora_nao',
+  saiu: 'agora_nao',
+  falhou: 'nao_deu',
+};
 // Ligação feita (#3509): o motivo do motor de o cliente não ter falado. Cancelada aqui some.
 const SEM_RESPOSTA_DO_CLIENTE = {
   busy: ESTADOS.OCUPADO,
@@ -65,12 +98,18 @@ const CANCELADA = ['cancelled_here', 'agent_hangup'];
 // O cartão no fim da ligação, pelo motivo que o motor (ou o painel) deu. null = some (recusada).
 export const estadoDoFim = (ligacao, data) => {
   const motivo = data.end_reason;
+  // O colega que ia receber a ligação: ela não chegou a ele.
+  if (ligacao.passadaPor && !EM_CURSO.includes(ligacao.estado))
+    return ESTADOS.PASSAGEM_DESFEITA;
   // Na ligação feita (#3509), duração no fim também é conversa: o aviso de que o cliente atendeu pode ter se perdido.
   const conversaram =
     ligacao.fimProvisorio ||
-    [ESTADOS.EM_LIGACAO, ESTADOS.RECONECTANDO].includes(ligacao.estado) ||
+    [ESTADOS.EM_LIGACAO, ESTADOS.RECONECTANDO, ...CLIENTE_NA_MUSICA].includes(
+      ligacao.estado
+    ) ||
     Boolean(ligacao.saida && data.duration_seconds > 0);
   if (conversaram) {
+    if (data.em_espera) return ESTADOS.DESLIGOU_EM_ESPERA;
     if (motivo === 'media_failed') return ESTADOS.SEM_SOM;
     if (CAIU.includes(motivo)) return ESTADOS.CAIU;
     return ESTADOS.ENCERRADA;
@@ -84,6 +123,24 @@ export const estadoDoFim = (ligacao, data) => {
   if (motivo === 'accepted_elsewhere') return ESTADOS.NO_CELULAR;
   if (RECUSADA.includes(motivo)) return null;
   return ESTADOS.PERDIDA;
+};
+
+// Para onde o cartão volta quando o áudio reconectar. Com o cliente na música, para lá; a página recarregada já volta
+// reconectando, com o destino que o servidor deu (a passagem em curso, #3599).
+export const destinoDaReconexao = ligacao => {
+  if (CLIENTE_NA_MUSICA.includes(ligacao.estado)) return ligacao.estado;
+  if (ligacao.estado === ESTADOS.RECONECTANDO && ligacao.voltaPara)
+    return ligacao.voltaPara;
+  return ligacao.emEsperaDesde ? ESTADOS.EM_ESPERA : ESTADOS.EM_LIGACAO;
+};
+
+// Para onde o cartão vai quando o áudio abre. Na reconexão, a espera ou a passagem que mudou enquanto o áudio abria
+// vale mais que o destino de antes, e o cartão que já saiu de "reconectando" (o colega ficou com a ligação, a ligação
+// acabou) fica onde o aviso o pôs: null.
+export const estadoAoAbrirOAudio = (atual, depois, reconexao = false) => {
+  const reconectando = atual?.estado === ESTADOS.RECONECTANDO;
+  if (reconexao && !reconectando) return null;
+  return reconectando && atual.voltaPara ? atual.voltaPara : depois;
 };
 
 // Só muda o cartão que ainda esperava o fim: os já encerrados ficam como estão.
@@ -104,15 +161,130 @@ export const useLigacoesWahaStore = defineStore('ligacoesWaha', {
       this.ligacoes.unshift(daLigacao(data));
     },
 
-    // A ligação em curso de quem recarregou a página: volta reconectando. A feita pelo atendente (#3509) volta
-    // como feita, com as ações e as mensagens prontas dela.
+    // A ligação em curso de quem recarregou a página: volta reconectando (e para a espera, se o cliente estava nela).
+    // A feita pelo atendente (#3509) volta como feita, com as ações e as mensagens prontas dela. A passagem que ele
+    // começou (#3599) volta com ela: chamando o colega, ou conversando com ele no falar antes.
     retomar(data) {
       this.remover(data.id);
+      const { passagem } = data;
       this.ligacoes.unshift({
         ...daLigacao(data),
         ...(data.direction === 'outbound' && { saida: {} }),
         estado: ESTADOS.RECONECTANDO,
         inicio: data.started_at ? data.started_at * 1000 : Date.now(),
+        ...(passagem && {
+          voltaPara:
+            passagem.fase === 'falando'
+              ? ESTADOS.FALANDO_COM_COLEGA
+              : ESTADOS.PASSANDO,
+          colega: passagem.colega || '',
+          modoPassagem: passagem.modo || 'direto',
+          passagemDesde: passagem.desde ? passagem.desde * 1000 : null,
+        }),
+      });
+    },
+
+    // Os avisos da passagem (voice_call.passagem, #3512), só para quem participa dela.
+    passagem(data) {
+      if (data.tipo === 'chegou') {
+        this.remover(data.id);
+        this.ligacoes.unshift({
+          ...daLigacao(data),
+          passadaPor: data.de_nome || '',
+          modoPassagem: data.modo || 'direto',
+          ultimaMensagem: data.ultima_mensagem || null,
+        });
+        return;
+      }
+      const ligacao = this.ligacoes.find(l => l.id === data.id);
+      if (!ligacao) return;
+      const recebo = Boolean(ligacao.passadaPor);
+      if (data.tipo === 'atendida' && recebo && data.colega) {
+        Object.assign(ligacao, {
+          estado: ESTADOS.POR_COLEGA,
+          colega: data.colega,
+        });
+      } else if (data.tipo === 'falando' && !recebo) {
+        // Reconectando (a página recarregou no meio da passagem, #3599): o cartão vai para lá quando o áudio abrir.
+        Object.assign(ligacao, {
+          ...(ligacao.estado === ESTADOS.RECONECTANDO
+            ? { voltaPara: ESTADOS.FALANDO_COM_COLEGA }
+            : { estado: ESTADOS.FALANDO_COM_COLEGA }),
+          colega: data.colega || ligacao.colega,
+        });
+      } else if (data.tipo === 'passada' && recebo) {
+        // Quem recebeu agora está com a ligação.
+        Object.assign(ligacao, {
+          estado: ESTADOS.EM_LIGACAO,
+          passadaPor: '',
+          emEsperaDesde: null,
+        });
+      } else if (data.tipo === 'passada') {
+        Object.assign(ligacao, {
+          estado: ESTADOS.POR_COLEGA,
+          passada: true,
+          colega: data.colega || ligacao.colega,
+          emEsperaDesde: null,
+        });
+      } else if (data.tipo === 'desfeita') {
+        this.desfeita(ligacao, data);
+      } else if (data.tipo === 'espera') {
+        this.esperaDoMotor(ligacao, data.em_espera_desde, data.mudou_em);
+      }
+    },
+
+    // O motor diz que a espera é outra: a resposta do "pôr em espera" (ou do "voltar para o cliente") se perdeu no
+    // caminho, e o cartão ficou dizendo o contrário do que o cliente ouve. Aviso feito antes da última mudança que o
+    // cartão conhece (a ligação foi lida antes do "pôr em espera", por exemplo) não vale.
+    esperaDoMotor(ligacao, desde, mudouEm = null) {
+      // Sem `mudouEm`, o aviso foi feito com a ligação lida antes de qualquer mudança: é mais velho que qualquer uma.
+      if (
+        ligacao.esperaMudouEm != null &&
+        (mudouEm == null || mudouEm < ligacao.esperaMudouEm)
+      )
+        return;
+      const emEsperaDesde = desde ? desde * 1000 : null;
+      const para = emEsperaDesde ? ESTADOS.EM_ESPERA : ESTADOS.EM_LIGACAO;
+      if (ligacao.estado === ESTADOS.RECONECTANDO) {
+        Object.assign(ligacao, {
+          emEsperaDesde,
+          voltaPara: para,
+          esperaMudouEm: mudouEm ?? ligacao.esperaMudouEm,
+        });
+        return;
+      }
+      const de = emEsperaDesde ? ESTADOS.EM_LIGACAO : ESTADOS.EM_ESPERA;
+      if (ligacao.estado !== de) return;
+      Object.assign(ligacao, {
+        estado: para,
+        emEsperaDesde,
+        esperaMudouEm: mudouEm ?? ligacao.esperaMudouEm,
+        esperaFalhou: false,
+        aguardando: '',
+      });
+    },
+
+    desfeita(ligacao, data) {
+      if (ligacao.passadaPor) {
+        Object.assign(ligacao, {
+          estado: ESTADOS.PASSAGEM_DESFEITA,
+          motivoDesfeita:
+            data.motivo === 'cliente_desligou' ? 'cliente_desligou' : 'voltou',
+        });
+        return;
+      }
+      // Reconectando: o cartão volta para a ligação (não para a música) quando o áudio abrir.
+      const reconectando = ligacao.estado === ESTADOS.RECONECTANDO;
+      if (!reconectando && !CLIENTE_NA_MUSICA.includes(ligacao.estado)) return;
+      Object.assign(ligacao, {
+        ...(reconectando
+          ? { voltaPara: ESTADOS.EM_LIGACAO }
+          : { estado: ESTADOS.EM_LIGACAO }),
+        emEsperaDesde: null,
+        passagemDesde: null,
+        aguardando: '',
+        colega: data.colega || ligacao.colega,
+        avisoDeVolta: AVISO_DE_VOLTA[data.motivo] || '',
       });
     },
 
@@ -143,6 +315,9 @@ export const useLigacoesWahaStore = defineStore('ligacoesWaha', {
         callId: data.call_id,
         conversationId: data.conversation_id,
         estado: ESTADOS.CHAMANDO,
+        // Espera e passar (#3512) valem também na ligação feita.
+        espera: data.espera === true,
+        podePassar: data.pode_passar === true,
       });
     },
 
@@ -212,6 +387,10 @@ export const useLigacoesWahaStore = defineStore('ligacoesWaha', {
           : null);
       Object.assign(ligacao, {
         estado,
+        motivoDesfeita:
+          estado === ESTADOS.PASSAGEM_DESFEITA
+            ? 'cliente_desligou'
+            : ligacao.motivoDesfeita,
         fimProvisorio: false,
         duracaoFinal:
           ligacao.inicio || data.duration_seconds > 0 ? duracao : null,

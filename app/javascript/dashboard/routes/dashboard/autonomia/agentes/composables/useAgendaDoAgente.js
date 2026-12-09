@@ -1,7 +1,6 @@
 import { computed, ref, toValue } from 'vue';
 import { useI18n } from 'vue-i18n';
 import CrmBookingPagesAPI from 'dashboard/api/crmBookingPages';
-import { recebeAgenda as agenteRecebeAgenda } from '../utils/pagina';
 import {
   estadoComLiberacao,
   estadoDaPagina,
@@ -11,9 +10,8 @@ import {
 
 // #1196 / #1253 — a página de agendamento que a IA usa para oferecer horários e marcar. Mesma regra
 // no painel antigo (AgentBookingForm) e na página nova do agente (linha "Marca reuniões" e
-// GavetaAgenda): some quando o agente não recebe a agenda (`booking_available: false`, o Agente de
-// Cotação) e quando a API de páginas responde erro (a conta não tem a agenda nova ou a pessoa não
-// pode ver Agendamento). O id da página é comparado como número: a config pode trazê-lo em texto.
+// GavetaAgenda): some quando a API de páginas responde erro (a conta não tem a agenda nova ou a
+// pessoa não pode ver Agendamento). Todo agente recebe a agenda desde o #3504 e o #3505. O id da página é comparado como número: a config pode trazê-lo em texto.
 export const SEM_PAGINA = '';
 
 export const idDaPagina = valor => {
@@ -32,10 +30,7 @@ export function useAgendaDoAgente(agente) {
   const paginas = ref([]);
   const estado = ref(ESTADO_AGENDA.CARREGANDO);
 
-  const recebeAgenda = computed(() => agenteRecebeAgenda(toValue(agente)));
-  const disponivel = computed(
-    () => recebeAgenda.value && estado.value === ESTADO_AGENDA.PRONTO
-  );
+  const disponivel = computed(() => estado.value === ESTADO_AGENDA.PRONTO);
   const paginaSalva = computed(() =>
     idDaPagina(toValue(agente)?.config?.booking_page_id)
   );
@@ -82,7 +77,6 @@ export function useAgendaDoAgente(agente) {
   };
 
   const carregar = async () => {
-    if (!recebeAgenda.value) return;
     estado.value = ESTADO_AGENDA.CARREGANDO;
     try {
       const { data } = await CrmBookingPagesAPI.get();
@@ -96,7 +90,6 @@ export function useAgendaDoAgente(agente) {
   return {
     paginas,
     estado,
-    recebeAgenda,
     disponivel,
     paginaSalva,
     opcoes,

@@ -113,7 +113,8 @@ const store = useStore();
 const route = useRoute();
 const router = useRouter();
 const podeGerenciar = useCanManage('autonomia_manage');
-// #3518 — alterar as escolhas da Lia é da Cotação (o PATCH pede `insurance_manage`, além do Editar em Agentes).
+// #3518 — alterar as escolhas da Lia é da Cotação: o PATCH pede `insurance_manage` (#3574: só ela, sem o Editar em
+// Agentes).
 const podeAlterarCotacao = useCanManage('insurance_manage');
 
 const idRef = toRef(props, 'agentId');
@@ -1090,7 +1091,6 @@ const tirarPergunta = id => {
           :cotacao="agente.cotacao"
           :nome="nome"
           :pode-gerenciar="permitidas.includes(GAVETA.COTACAO)"
-          :sem-permissao="podeGerenciar && !podeAlterarCotacao"
           @alterar="abrirDaCotacao"
         />
         <AgenteSemana

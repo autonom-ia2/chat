@@ -1,0 +1,22 @@
+# Sonda da CAUDA (só busca): dúvidas reais de cliente cuja resposta só existe DEPOIS do caractere 1.500 de um trecho das
+# condições gerais (nenhum resumo da base traz o fato). Mede o estrago do corte do prompt; não entra na média do
+# gabarito principal.
+perguntas:
+  - pergunta: "e se eu me recusar a fazer o bafometro?"
+    tipo: cauda
+    ancoras: ["em realizar teste de embriaguez (bafômetro) ou exame similar"]
+  - pergunta: "arranharam a pintura do carro, cobre?"
+    tipo: cauda
+    ancoras: ["Danos causados exclusivamente à pintura do veículo segurado"]
+  - pergunta: "acabou a gasolina na estrada, vcs pagam o combustivel?"
+    tipo: cauda
+    ancoras: ["incluindo o custo do combustível, são de responsabilidade do Segurado"]
+  - pergunta: "posso ja mandar consertar o carro antes de vcs liberarem?"
+    tipo: cauda
+    ancoras: ["aguardar autorização expressa da Seguradora para iniciar a reparação"]
+  - pergunta: "tava com mais gente no carro do que cabe, cobre os passageiros?"
+    tipo: cauda
+    ancoras: ["lotação acima de sua capacidade oficial"]
+  - pergunta: "tenho 2 seguros pro mesmo carro, como fica se bater?"
+    tipo: cauda
+    ancoras: ["Na ocorrência de Sinistro contemplado por Coberturas concorrentes"]

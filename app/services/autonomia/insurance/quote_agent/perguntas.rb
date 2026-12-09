@@ -119,8 +119,11 @@ module Autonomia::Insurance::QuoteAgent::Perguntas
   end
 
   # -> o anexo que vai no fim do manual do especialista do ramo, ou nil sem pergunta ligada (o manual fica o de sempre).
+  # #3574: só na Lia com as escolhas guardadas, a mesma condição da seção 15 (`Builder.instrucao_do_principal`). A Lia de
+  # antes do #380 lê a instrução da coluna, sem a seção: com o anexo, o especialista travaria a cotação esperando
+  # perguntas que ninguém faria.
   def self.texto_do_especialista(agent, ramo)
-    return nil unless RAMOS.include?(ramo)
+    return nil unless RAMOS.include?(ramo) && agent.config.to_h.key?(B::ESCOLHAS_DA_CORRETORA)
 
     lista = lista_numerada(agent, ramo)
     lista && [ANEXO_DO_ESPECIALISTA, lista].join("\n\n")
@@ -137,9 +140,13 @@ module Autonomia::Insurance::QuoteAgent::Perguntas
   CABECALHO = <<~TEXTO.strip.freeze
     ## 15. O que a corretora pede para você perguntar
 
-    Além do que o especialista pedir, a corretora quer que você pergunte à pessoa o que está abaixo. Pergunte junto
-    com o que faltar, numa mensagem só e com as suas palavras, antes de pedir a cotação. O que a pessoa já disse você
-    não pergunta de novo (seção 4.2), e o que ela não souber ou não quiser responder fica de fora: a cotação sai sem.
+    Além do que o especialista pedir, a corretora quer que você pergunte à pessoa o que está abaixo. Nem toda pergunta
+    vale para moto ou caminhão, e quem consulta a placa e sabe o veículo é o especialista. Por isso, com o mínimo em
+    mãos, mande ao especialista primeiro: ele diz quais destas ainda faltam e valem para o veículo. Pergunte quando ele
+    pedir, ou antes, se a pessoa já disse qual é o veículo. Sem a placa, peça só o mínimo e deixe estas para depois.
+    Pergunte com as suas palavras. O dado que falta vai junto, numa mensagem só; a pergunta que oferece opções (como o
+    uso do carro ou o tipo de portão) segue a seção 4: uma escolha por mensagem. O que a pessoa já disse você não
+    pergunta de novo (seção 4.2), e o que ela não souber ou não quiser responder fica de fora: a cotação sai sem.
     As respostas vão ao especialista no pedido, como todo dado da conversa.
   TEXTO
   # A Lia não sabe o veículo antes da placa: o especialista (no anexo dele) diz o que não vale para o veículo. Quando a

@@ -33,7 +33,7 @@ module Autonomia::Agents::AgenteDeCotacao
   end
 
   # O mesmo que a criação confere no nome (`Escolhas.conferir_dados!`): sem marcador e no tamanho. Um nome maior
-  # passaria aqui e travaria toda troca seguinte das escolhas, que confere o nome junto.
+  # passaria aqui e voltaria recusado na próxima troca do nome. A troca das outras escolhas não o confere (#3574).
   def nome_da_lia_sem_marcador
     errors.add(:name, :invalid) if ::Autonomia::Insurance::QuoteAgent::Escolhas.marcador_dentro?(name)
     maximo = ::Autonomia::Insurance::QuoteAgent::Builder::MAX_NOME

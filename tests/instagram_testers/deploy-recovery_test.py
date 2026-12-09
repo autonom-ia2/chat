@@ -18,6 +18,8 @@ import unittest
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOWS = [ROOT / '.github/workflows' / f'deploy-{stack}-blue-green.yml'
              for stack in ('hub2you', 'autonomia')]
+# #3530: o env da stack com a ponte de voz ligada (o deploy só espera a ponte da blue com a chave).
+PONTE_LIGADA = 'A=1\nPONTE_DE_VOZ=on\nB=2'
 HELPER = ROOT / 'scripts/deploy/blue-green-recovery.sh'
 
 
@@ -389,7 +391,7 @@ class DeployRecoveryTest(unittest.TestCase):
             'PREVIOUS_TG_PARAMETER': 'previous-tg', 'PREVIOUS_INSTANCE_PARAMETER': 'previous-instance',
             # #1979: congelamento em duas chaves; sem as chaves no SSM falso, a produção está descongelada.
             'DEPLOY_FREEZE_PARAMETER': 'deploy-freeze', 'DEPLOY_FREEZE_RELEASED_PARAMETER': 'deploy-freeze-released',
-            'LISTENER_ARN': 'listener-test', 'ALB_NAME': 'lb-test',
+            'LISTENER_ARN': 'listener-test', 'ALB_NAME': 'lb-test', 'ENV_PARAMETER': 'stack-env',
             'BLUE_TG_ARN': 'tg-blue', 'BLUE_INSTANCE_ID': 'i-blue',
             'GREEN_TG_ARN': 'tg-green', 'GREEN_INSTANCE_ID': 'i-green',
             'GREEN_WORKER_START_ATTEMPTED': 'true',
@@ -1701,7 +1703,7 @@ printf 'shutdown\\n' >> "$REMOTE_LOG"
                 with self.subTest(stack=workflow.name, rollback=rollback):
                     result, state = self.shutdown(workflow, rollback_during_voice_drain=rollback, parameters={
                         'current-tg': 'tg-green', 'current-instance': 'i-green',
-                        'previous-tg': 'tg-blue', 'previous-instance': 'i-blue'})
+                        'previous-tg': 'tg-blue', 'previous-instance': 'i-blue', 'stack-env': PONTE_LIGADA})
                     self.assertEqual(result.returncode, 0, result.stderr)
                     self.assertIn('durante a espera da ponte de voz', result.stdout)
                     self.assertIn('Ponte de voz da blue: Success', result.stdout)
@@ -1731,7 +1733,7 @@ printf 'shutdown\\n' >> "$REMOTE_LOG"
                 with self.subTest(stack=workflow.name, changes=changes):
                     result, state = self.shutdown(workflow, parameters={
                         'current-tg': 'tg-green', 'current-instance': 'i-green',
-                        'previous-tg': 'tg-blue', 'previous-instance': 'i-blue'}, **changes)
+                        'previous-tg': 'tg-blue', 'previous-instance': 'i-blue', 'stack-env': PONTE_LIGADA}, **changes)
                     self.assertEqual(result.returncode, 0, result.stderr)
                     output = result.stdout + result.stderr
                     self.assertIn(f'Erro da AWS ao acompanhar a ponte de voz da blue ({code})', output)
@@ -1749,6 +1751,34 @@ printf 'shutdown\\n' >> "$REMOTE_LOG"
                         self.assertLessEqual(state['time'], 2000 + 290 + 10)
                         self.assertEqual(waited, 10 * 7)
                         self.assertEqual(result.stdout.count('Erro da AWS ao acompanhar'), 1)  # o mesmo erro aparece uma vez
+
+    def test_shutdown_skips_voice_drain_when_the_bridge_key_is_off(self):
+        # #3530: sem PONTE_DE_VOZ=on a ponte nunca subiu na blue. O deploy não chama a blue (o agente SSM dela pode não
+        # responder e seguraria a fila até o prazo). Sem conseguir ler o env, espera, que não corta ligação em curso.
+        # O env traz segredos: nenhuma linha dele vai ao log.
+        for workflow in WORKFLOWS:
+            for env, waits in (('A=segredo-1\nB=2', False), ('A=segredo-1\nPONTE_DE_VOZ=off\nPONTE_DE_VOZ=on-not', False),
+                               (None, True)):
+                with self.subTest(stack=workflow.name, env=env):
+                    parameters = {'current-tg': 'tg-green', 'current-instance': 'i-green',
+                                  'previous-tg': 'tg-blue', 'previous-instance': 'i-blue'}
+                    if env is not None:
+                        parameters['stack-env'] = env
+                    result, state = self.shutdown(workflow, parameters=parameters)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    output = result.stdout + result.stderr
+                    self.assertNotIn('segredo-1', output)
+                    self.assertEqual(state['stopped'], ['i-blue'])
+                    leituras = [call for call in state['calls'] if call[1] == 'get-parameter' and call[call.index('--name')+1] == 'stack-env']
+                    self.assertEqual(len(leituras), 1)
+                    self.assertIn('--with-decryption', leituras[0])
+                    na_blue = [call for call in state['calls'] if call[1] in ('send-command', 'get-command-invocation')]
+                    if waits:
+                        self.assertIn('Não deu para ler o env da stack (erro da AWS: ParameterNotFound)', result.stdout)
+                        self.assertIn('Ponte de voz da blue: Success', result.stdout)
+                    else:
+                        self.assertIn('Ponte de voz desligada', result.stdout)
+                        self.assertEqual(na_blue, [])
 
     def test_shutdown_after_newer_deploy_tolerates_instances_already_handled(self):
         newer = {'listener': 'tg-next', 'targets': {'tg-blue': 'i-blue', 'tg-green': 'i-green', 'tg-next': 'i-next',

@@ -50,9 +50,6 @@ json.contratado(marca&.slice('modelo', 'nome_agente', 'nome_corretora', 'sobre_c
 # #3504 — a Lia: as escolhas da corretora (#3518: a apresentação e o horário da equipe também), para a página base. nil
 # nos demais.
 json.cotacao Autonomia::Insurance::QuoteAgent::Escolhas.para_a_tela(agent)
-# #1196: o agente recebe a agenda da IA (o contratado, de ferramentas fixas, não; a Lia sim, desde o #3504). O PanelTune
-# esconde a escolha da página quando é false.
-json.booking_available Autonomia::Agents::Tools::Native::Agenda.aceita?(agent)
 # Revisor v2: MAPA DE TEMAS + confiança geral + resumo da base (UI de Conhecimento). Seguros de
 # expor (vêm do jsonb `config`, NUNCA de instruction/scaffold). Já estão dentro de `config`; expô-los
 # no topo dá chaves estáveis ao FE.

@@ -4,15 +4,18 @@
 # (`destino`) e o limite opcional da caixa (`limite`). Mesmos códigos do
 # WhatsappCallsController: 409 para "já atendida" e "já terminou", 422 para o motor que não aceitou (e, com
 # `unknown_state`, para o motor que não respondeu a tempo nem disse depois se atendeu).
+# Espera e passagem (#3512) ficam no Concerns::EsperaDaLigacao; a música de espera da caixa, aqui.
 class Api::V1::Accounts::WahaCallsController < Api::V1::Accounts::BaseController
+  include Api::V1::Accounts::Concerns::EsperaDaLigacao
+
   # O `ref` é um uuid do navegador (36 caracteres); maior que isto, a marca do cancelamento não é gravada.
   TAMANHO_DO_REF = 64
 
   before_action :exigir_a_flag
-  before_action :set_call, only: %i[accept reject terminate audio_token agente resumir avisar_admin]
+  before_action :set_call, only: %i[accept reject terminate audio_token agente resumir avisar_admin] + ESPERA_E_PASSAGEM
   before_action :exigir_quem_fez, only: %i[accept reject terminate]
-  before_action :set_inbox, only: %i[chave mudar_chave mudar_limite]
-  before_action :exigir_quem_gerencia_a_caixa, only: %i[mudar_chave mudar_limite]
+  before_action :set_inbox, only: %i[chave mudar_chave mudar_limite musica trocar_musica apagar_musica]
+  before_action :exigir_quem_gerencia_a_caixa, only: %i[mudar_chave mudar_limite trocar_musica apagar_musica]
 
   rescue_from Voice::CallErrors::NotRinging, Voice::CallErrors::CallFailed, with: :render_call_error
   rescue_from Voice::CallErrors::AlreadyAccepted, with: :render_already_accepted
@@ -99,12 +102,12 @@ class Api::V1::Accounts::WahaCallsController < Api::V1::Accounts::BaseController
     render json: { avisado: true }
   end
 
-  # A ligação em curso de quem pediu (a página recarregou no meio dela), ou 204.
+  # A ligação em curso de quem pediu (a página recarregou no meio dela), ou 204. Com a passagem que ele começou (#3599).
   def ativa
     call = Current.account.calls.waha.where(accepted_by_agent_id: Current.user.id, status: 'in_progress').order(:id).last
     return head :no_content if call.nil?
 
-    render json: Waha::Ligacoes::Dados.de(call)
+    render json: Waha::Ligacoes::Dados.da_retomada(call, Current.user)
   end
 
   # Quem vê a caixa lê a chave; só quem gerencia as caixas muda (`pode_mudar`). `motivo` diz por que ainda não dá.
@@ -127,7 +130,33 @@ class Api::V1::Accounts::WahaCallsController < Api::V1::Accounts::BaseController
     render json: { error: 'not_changed' }, status: :unprocessable_entity
   end
 
+  # A música de espera da caixa (#3512): a padrão, ou a própria que quem gerencia a caixa enviou.
+  def musica
+    render json: musica_da_caixa.dados.merge(pode_mudar: policy(@inbox).update?)
+  end
+
+  # `arquivo`: o WAV 16 kHz mono que o navegador preparou; `nome`: o nome do arquivo que a pessoa escolheu.
+  def trocar_musica
+    musica_da_caixa.trocar!(params.require(:arquivo), params[:nome].to_s)
+    render json: musica_da_caixa.dados.merge(pode_mudar: true)
+  rescue Waha::Ligacoes::Musica::Invalida => e
+    render json: { error: e.message }, status: :unprocessable_entity
+  rescue Waha::Ligacoes::Musica::Recusada
+    render json: { error: 'envio' }, status: :unprocessable_entity
+  end
+
+  def apagar_musica
+    musica_da_caixa.voltar_para_padrao!
+    render json: musica_da_caixa.dados.merge(propria: false, nome: nil, duracao_segundos: nil, ouvir_url: nil, pode_mudar: true)
+  rescue Waha::Ligacoes::Musica::Recusada
+    render json: { error: 'envio' }, status: :unprocessable_entity
+  end
+
   private
+
+  def musica_da_caixa
+    @musica_da_caixa ||= Waha::Ligacoes::Musica.new(@inbox)
+  end
 
   def dados_da_chave(pode_mudar:)
     limite = Waha::Ligacoes::Limite.new(@inbox)
@@ -200,8 +229,10 @@ class Api::V1::Accounts::WahaCallsController < Api::V1::Accounts::BaseController
   def render_nao_ligou(erro)
     corpo = { error: erro.motivo }
     corpo.merge!(quem_reconecta) if erro.motivo == 'caixa_desconectada'
-    # Já em ligação: qual, para o cartão levar até ela ("Abrir a ligação").
-    corpo[:outra] = Waha::Ligacoes::Dados.de(erro.ligacao) if erro.ligacao
+    # Já em ligação: qual, para o cartão levar até ela ("Abrir a ligação"), com a passagem que esta pessoa começou.
+    # A outra é sempre de quem pediu (Ligar#outra_em_curso). Current.user não serve: o rescue_from roda depois do
+    # `Current.reset` do handle_with_exception.
+    corpo[:outra] = Waha::Ligacoes::Dados.da_retomada(erro.ligacao, erro.ligacao.accepted_by_agent) if erro.ligacao
     render json: corpo, status: :unprocessable_entity
   end
 

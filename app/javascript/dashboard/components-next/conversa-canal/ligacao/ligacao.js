@@ -7,6 +7,8 @@ import { CRM_AI_INTEGRATION_ID } from 'dashboard/helper/crmAiKey';
 
 export const RESULTADOS = ['missed', 'rejected', 'accepted'];
 
+const naEspera = valor => valor === true || Number.isFinite(valor);
+const segundosDeEspera = valor => (Number.isFinite(valor) ? valor : null);
 // Por que a ligação feita não virou conversa (#3509).
 export const MOTIVOS_DE_SAIDA = [
   'ocupado',
@@ -45,8 +47,16 @@ export const resumoDaLigacao = atributos => {
     duracao: Number.isFinite(resumo.duracao) ? resumo.duracao : null,
     caiu: resumo.caiu === true,
     noCelular: resumo.noCelular === true,
+    // Espera e passagem (#3512): quem passou a ligação; se o cliente desligou na música, ou se ninguém pôde atender e
+    // o painel encerrou. O servidor grava os segundos de espera, ou true quando não sabe quanto foi.
+    passadaPor: resumo.passadaPor || '',
+    desligouNaEspera: naEspera(resumo.emEspera),
+    semNinguem: naEspera(resumo.semNinguem),
+    esperou: segundosDeEspera(resumo.emEspera ?? resumo.semNinguem),
     // Ligação feita pelo atendente (#3509): a linha fica do lado da empresa, com o motivo de não ter falado.
     deSaida: resumo.direcao === 'saida',
+    // Quem ligou: depois de passada a um colega, `agente` é quem ficou com a ligação.
+    feitaPor: resumo.feitaPor || resumo.agente || '',
     // A feita atendida só ganha `ended` no fim (LinhaDeSaida#terminou!): sem ele, ainda estão falando (#3571).
     encerrada: resumo.ended === true,
     motivo: MOTIVOS_DE_SAIDA.includes(resumo.motivo) ? resumo.motivo : '',
