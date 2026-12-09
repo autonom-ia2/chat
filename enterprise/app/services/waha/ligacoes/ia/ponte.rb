@@ -54,7 +54,8 @@ class Waha::Ligacoes::Ia::Ponte
 
   def abrir_sessao
     chave = @ligacao.chave
-    @openai = Conexao.abrir(Sessao.endereco(chave), cabecalhos: Sessao.cabecalhos(chave))
+    # O ApiBaseGuard consulta o DNS (Resolv em Ruby puro): fora do laço, como o resto do Rails.
+    @openai = Conexao.abrir(fora_do_laco { Sessao.endereco(chave) }, cabecalhos: Sessao.cabecalhos(chave))
     @openai.enviar_json(fora_do_laco { @ligacao.sessao })
     @openai.enviar_json(Sessao.falar(fora_do_laco { @ligacao.saudacao }))
   end
