@@ -15,9 +15,45 @@ const props = defineProps({
   disponivel: { type: Boolean, default: true },
   motivo: { type: String, default: '' },
   podeMudar: { type: Boolean, default: true },
+  // Limite de ligações feitas por dia (#3509): opção da própria empresa, desligada por padrão.
+  limiteLigado: { type: Boolean, default: false },
+  // O motor da caixa liga para o cliente ("place" em callsFeatures): sem isso, o limite não tem o que limitar e não aparece.
+  liga: { type: Boolean, default: false },
+  limitePorDia: { type: Number, default: 20 },
+  // Ligações feitas hoje nesta caixa (para mostrar quanto já foi usado).
+  feitasHoje: { type: Number, default: 0 },
+  // Acabou de salvar o número: confirma na hora, sem botão de salvar.
+  limiteSalvo: { type: Boolean, default: false },
+  // O servidor não gravou o limite: o número voltou ao que estava e a pessoa pode tentar de novo.
+  limiteNaoSalvo: { type: Boolean, default: false },
 });
 
-const emit = defineEmits(['alternar', 'tentarDeNovo']);
+const emit = defineEmits([
+  'alternar',
+  'tentarDeNovo',
+  'alternarLimite',
+  'mudarLimite',
+  'tentarSalvarLimite',
+]);
+
+const LIMITE_MINIMO = 1;
+const LIMITE_MAXIMO = 999;
+const limite = computed({
+  get: () => props.limiteLigado,
+  set: () => emit('alternarLimite'),
+});
+const mudarLimite = passo => {
+  const novo = Math.min(
+    LIMITE_MAXIMO,
+    Math.max(LIMITE_MINIMO, props.limitePorDia + passo)
+  );
+  if (novo !== props.limitePorDia) emit('mudarLimite', novo);
+};
+const digitarLimite = evento => {
+  const novo = Number.parseInt(evento.target.value, 10);
+  if (Number.isFinite(novo))
+    emit('mudarLimite', Math.min(LIMITE_MAXIMO, Math.max(LIMITE_MINIMO, novo)));
+};
 
 const TEXTO_DO_MOTIVO = {
   conta_sem_motor_proprio: 'MOTIVO_CONTA_SEM_MOTOR_PROPRIO',
@@ -31,6 +67,16 @@ const trabalhando = computed(() =>
   ['ligando', 'desligando'].includes(props.situacao)
 );
 const travada = computed(() => trabalhando.value || !props.podeMudar);
+// O motor que só atende (sem "place") não promete ligar para o cliente (#3509).
+const subtitulo = computed(() =>
+  props.liga ? tx('SUBTITULO_LIGA') : tx('SUBTITULO')
+);
+const nomeDaChave = computed(() =>
+  props.liga ? tx('CHAVE_LIGA') : tx('CHAVE')
+);
+const textoDaChave = computed(() =>
+  props.liga ? tx('CHAVE_TEXTO_LIGA') : tx('CHAVE_TEXTO')
+);
 const textoDoMotivo = computed(() =>
   tx(TEXTO_DO_MOTIVO[props.motivo] || 'MOTIVO_MOTOR_SEM_LIGACOES')
 );
@@ -78,7 +124,7 @@ const valor = computed({
       <h2 class="mb-0 text-lg font-semibold text-n-slate-12">
         {{ tx('TITULO') }}
       </h2>
-      <p class="mb-0 text-sm text-n-slate-11">{{ tx('SUBTITULO') }}</p>
+      <p class="mb-0 text-sm text-n-slate-11">{{ subtitulo }}</p>
     </div>
 
     <div
@@ -133,9 +179,9 @@ const valor = computed({
       >
         <div class="flex-1 min-w-0 flex flex-col gap-1">
           <span class="text-base font-medium text-n-slate-12">
-            {{ tx('CHAVE') }}
+            {{ nomeDaChave }}
           </span>
-          <span class="text-sm text-n-slate-11">{{ tx('CHAVE_TEXTO') }}</span>
+          <span class="text-sm text-n-slate-11">{{ textoDaChave }}</span>
         </div>
         <span class="pt-1.5 shrink-0 scale-150 origin-top-right">
           <Switch v-model="valor" :disabled="travada" />
@@ -170,6 +216,103 @@ const valor = computed({
     </div>
 
     <div
+      v-if="disponivel && ligado && liga && situacao !== 'erro_leitura'"
+      class="flex flex-col gap-4 p-5 rounded-2xl bg-n-solid-1 outline outline-1 outline-n-weak"
+      data-limite-de-ligacoes
+    >
+      <label
+        class="flex items-start gap-4 min-h-11"
+        :class="podeMudar ? 'cursor-pointer' : 'cursor-not-allowed'"
+      >
+        <div class="flex-1 min-w-0 flex flex-col gap-1">
+          <span class="text-base font-medium text-n-slate-12">
+            {{ tx('LIMITE') }}
+          </span>
+          <span class="text-sm text-n-slate-11">{{ tx('LIMITE_TEXTO') }}</span>
+        </div>
+        <span class="pt-1.5 shrink-0 scale-150 origin-top-right">
+          <Switch v-model="limite" :disabled="!podeMudar" />
+        </span>
+      </label>
+      <div
+        v-if="limiteLigado"
+        class="flex flex-wrap items-center gap-3 pt-4 border-t border-n-weak"
+      >
+        <span class="text-sm text-n-slate-12">{{ tx('LIMITE_ATE') }}</span>
+        <div class="flex items-center gap-1">
+          <NextButton
+            icon="i-ph-minus-bold"
+            slate
+            faded
+            class="!size-11"
+            :aria-label="tx('LIMITE_MENOS')"
+            :disabled="!podeMudar || limitePorDia <= 1"
+            @click="mudarLimite(-1)"
+          />
+          <input
+            :value="limitePorDia"
+            type="number"
+            inputmode="numeric"
+            min="1"
+            max="999"
+            class="!mb-0 !w-20 !h-11 text-center text-base tabular-nums [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+            :aria-label="tx('LIMITE_POR_DIA')"
+            :disabled="!podeMudar"
+            @change="digitarLimite"
+          />
+          <NextButton
+            icon="i-ph-plus-bold"
+            slate
+            faded
+            class="!size-11"
+            :aria-label="tx('LIMITE_MAIS')"
+            :disabled="!podeMudar"
+            @click="mudarLimite(1)"
+          />
+        </div>
+        <span class="text-sm text-n-slate-12">{{ tx('LIMITE_POR_DIA') }}</span>
+        <span
+          v-if="limiteSalvo"
+          class="flex items-center gap-1 text-sm text-n-teal-11"
+          role="status"
+        >
+          <Icon icon="i-ph-check-bold" class="size-4" />
+          {{ tx('LIMITE_SALVO') }}
+        </span>
+        <span class="basis-full text-sm text-n-slate-11">
+          {{
+            t('LIGACAO_NO_PAINEL.CAIXA.LIMITE_HOJE', {
+              feitas: feitasHoje,
+              limite: limitePorDia,
+            })
+          }}
+        </span>
+      </div>
+      <div
+        v-else
+        class="flex items-start gap-2 pt-4 border-t border-n-weak text-sm text-n-slate-11"
+      >
+        <Icon icon="i-ph-infinity-bold" class="size-4 shrink-0 mt-0.5" />
+        <span class="flex-1">{{ tx('SEM_LIMITE') }}</span>
+      </div>
+      <div
+        v-if="limiteNaoSalvo"
+        class="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl bg-n-amber-2 px-3 py-2 text-sm text-n-amber-12 outline outline-1 outline-n-amber-6"
+        role="status"
+      >
+        <Icon icon="i-ph-warning-circle-bold" class="size-4 shrink-0" />
+        <span class="flex-1">{{ tx('LIMITE_NAO_SALVO') }}</span>
+        <NextButton
+          :label="t('LIGACAO_NO_PAINEL.CARTAO.TENTAR_DE_NOVO')"
+          slate
+          faded
+          class="!h-11"
+          @click="emit('tentarSalvarLimite')"
+        />
+      </div>
+    </div>
+
+    <div
       v-if="disponivel && (ligado || situacao === 'ligando')"
       class="flex flex-col gap-3"
     >
@@ -180,6 +323,13 @@ const valor = computed({
         <li class="flex gap-2">
           <Icon icon="i-ph-browser-bold" class="size-4 shrink-0 mt-0.5" />
           {{ tx('DICA_PAINEL') }}
+        </li>
+        <li v-if="liga" class="flex gap-2">
+          <Icon
+            icon="i-ph-phone-outgoing-bold"
+            class="size-4 shrink-0 mt-0.5"
+          />
+          {{ tx('DICA_LIGAR') }}
         </li>
         <li class="flex gap-2">
           <Icon icon="i-ph-headset-bold" class="size-4 shrink-0 mt-0.5" />

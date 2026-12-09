@@ -14,6 +14,7 @@ pt_BR:
       ended: "Ligação atendida e encerrada"
       painel_atendida: "Ligação atendida por %{nome}"
       painel_caiu: "A ligação caiu · %{nome}"
+      painel_feita: "Ligação feita por %{nome}"
     hidden:
       reaction: "Reação registrada na mensagem"
       edit: "Edição registrada na mensagem"
