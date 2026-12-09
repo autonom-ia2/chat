@@ -35,11 +35,14 @@ module Waha::Ligacoes::LinhaDeSaida
     return atualizar!(call, 'outcome' => 'accepted', 'ended' => true, 'duracao' => call.duration_seconds) if conversaram?(call)
 
     outcome = call.end_reason == 'rejected_remote' ? 'rejected' : 'missed'
-    atualizar!(call, 'outcome' => outcome, 'motivo' => MOTIVOS[call.end_reason])
+    # Fim sem motivo conhecido (o motor perdeu a ligação, o áudio não subiu): a linha ainda diz que não houve conversa.
+    atualizar!(call, 'outcome' => outcome, 'motivo' => MOTIVOS.fetch(call.end_reason, MOTIVOS['ringing_timeout']))
   end
 
+  # Houve conversa: o cliente atendeu (`started_at`), ou o motor encerrou como concluída com duração (o aviso de que
+  # ele atendeu pode ter se perdido).
   def conversaram?(call)
-    call.started_at.present?
+    call.started_at.present? || (call.status == 'completed' && call.duration_seconds.to_i.positive?)
   end
 
   def atualizar!(call, mudancas)

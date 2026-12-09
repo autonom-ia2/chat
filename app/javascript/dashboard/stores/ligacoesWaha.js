@@ -61,9 +61,11 @@ const CANCELADA = ['cancelled_here', 'agent_hangup'];
 // O cartão no fim da ligação, pelo motivo que o motor (ou o painel) deu. null = some (recusada).
 export const estadoDoFim = (ligacao, data) => {
   const motivo = data.end_reason;
+  // Na ligação feita (#3509), duração no fim também é conversa: o aviso de que o cliente atendeu pode ter se perdido.
   const conversaram =
     ligacao.fimProvisorio ||
-    [ESTADOS.EM_LIGACAO, ESTADOS.RECONECTANDO].includes(ligacao.estado);
+    [ESTADOS.EM_LIGACAO, ESTADOS.RECONECTANDO].includes(ligacao.estado) ||
+    Boolean(ligacao.saida && data.duration_seconds > 0);
   if (conversaram) {
     if (motivo === 'media_failed') return ESTADOS.SEM_SOM;
     if (CAIU.includes(motivo)) return ESTADOS.CAIU;
@@ -96,11 +98,13 @@ export const useLigacoesWahaStore = defineStore('ligacoesWaha', {
       this.ligacoes.unshift(daLigacao(data));
     },
 
-    // A ligação em curso de quem recarregou a página: volta reconectando.
+    // A ligação em curso de quem recarregou a página: volta reconectando. A feita pelo atendente (#3509) volta
+    // como feita, com as ações e as mensagens prontas dela.
     retomar(data) {
       this.remover(data.id);
       this.ligacoes.unshift({
         ...daLigacao(data),
+        ...(data.direction === 'outbound' && { saida: {} }),
         estado: ESTADOS.RECONECTANDO,
         inicio: data.started_at ? data.started_at * 1000 : Date.now(),
       });
@@ -178,7 +182,8 @@ export const useLigacoesWahaStore = defineStore('ligacoesWaha', {
       Object.assign(ligacao, {
         estado,
         fimProvisorio: false,
-        duracaoFinal: ligacao.inicio ? duracao : null,
+        duracaoFinal:
+          ligacao.inicio || data.duration_seconds > 0 ? duracao : null,
         pequeno: false,
       });
     },

@@ -194,6 +194,19 @@ describe Waha::Ligacoes::Status do
       expect(linha_de_saida.reload.content).to eq('Ligação feita por Marina Alves')
     end
 
+    it 'o aviso de que atendeu se perdeu, mas encerrou com duração: a linha guarda a conversa, não "não atendeu"' do
+      de_saida('completed', 'reason' => 'hangup_remote', 'durationSeconds' => 192)
+
+      expect(resumo).to include('outcome' => 'accepted', 'ended' => true, 'duracao' => 192)
+      expect(resumo).not_to have_key('motivo')
+    end
+
+    it 'fim com motivo que a linha não conhece (o motor perdeu a ligação): a linha ainda diz que não houve conversa' do
+      de_saida('no_answer', 'reason' => 'not_in_engine')
+
+      expect(resumo).to include('outcome' => 'missed', 'motivo' => 'nao_atendeu')
+    end
+
     it 'atendeu e caiu: a linha marca que caiu' do
       de_saida('in_progress')
       de_saida('failed', 'reason' => 'agent_disconnected')

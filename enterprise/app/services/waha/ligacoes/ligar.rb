@@ -89,7 +89,8 @@ class Waha::Ligacoes::Ligar
   end
 
   def outra_em_curso
-    Call.waha.where(accepted_by_agent_id: @agente.id, status: EM_CURSO).where("meta ->> 'ref' IS DISTINCT FROM ?", @ref).last
+    Call.waha.where(accepted_by_agent_id: @agente.id, status: EM_CURSO).where("meta ->> 'ref' IS DISTINCT FROM ?", @ref)
+        .order(:id).last
   end
 
   def chamar_no_motor(tentativa: 1)

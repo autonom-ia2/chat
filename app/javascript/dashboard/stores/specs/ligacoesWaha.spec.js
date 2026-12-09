@@ -246,6 +246,36 @@ describe('ligação feita pelo atendente (#3509)', () => {
     }
   );
 
+  it('encerrada com duração sem o aviso de que atendeu: houve conversa, não "não atendeu"', () => {
+    registrar();
+
+    ligacoes.terminou({
+      id: 90,
+      end_reason: 'hangup_remote',
+      duration_seconds: 65,
+    });
+
+    expect(ligacoes.ligacoes[0]).toMatchObject({
+      estado: ESTADOS.ENCERRADA,
+      duracaoFinal: 65,
+    });
+  });
+
+  it('a página recarregou no meio da ligação feita: volta como feita', () => {
+    ligacoes.retomar({
+      id: 90,
+      call_id: 'M90',
+      direction: 'outbound',
+      started_at: 1700000000,
+      caller: { name: 'Carlos Pereira' },
+    });
+
+    expect(ligacoes.emCurso).toMatchObject({
+      estado: ESTADOS.RECONECTANDO,
+      saida: {},
+    });
+  });
+
   it('atendida e encerrada: como a recebida, com a duração', () => {
     registrar();
     ligacoes.atendida({ id: 90, started_at: 1700000000 }, 5);

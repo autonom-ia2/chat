@@ -94,7 +94,7 @@ RSpec.describe 'WAHA Calls API (#3502)', type: :request do
     get "#{base}/ativa", headers: agent.create_new_auth_token, as: :json
 
     expect(response.parsed_body).to include('id' => call.id, 'call_id' => 'C1', 'provider' => 'waha',
-                                            'conversation_display_id' => conversation.display_id)
+                                            'conversation_display_id' => conversation.display_id, 'direction' => 'inbound')
   end
 
   it 'quem só vê a caixa lê a chave sem poder mudar; mudar é de quem gerencia a caixa' do
