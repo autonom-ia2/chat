@@ -22,6 +22,13 @@ RSpec.describe Autonomia::Agents::LigacoesNaTela do
       expect(described_class.para(agent)).to include('regra' => nil, 'chave_propria' => false, 'voz' => nil)
     end
 
+    it 'diz se o agente atende cliente agora (desligado no topo da página, a ponte não o chama)' do
+      expect(described_class.para(agent)['atende']).to be(true)
+
+      agent.update!(enabled: false)
+      expect(described_class.para(agent)['atende']).to be(false)
+    end
+
     it 'reconhece a chave de IA da conta' do
       stub_request(:get, 'https://api.openai.com/v1/models').to_return(status: 200, body: '{}')
       create(:integrations_hook, account: account, app_id: 'crm_kanban_ai', hook_type: :account,

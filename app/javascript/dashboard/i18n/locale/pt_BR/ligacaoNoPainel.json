@@ -63,12 +63,14 @@
       "PEGUE_O_CELULAR": "Pegue o celular da empresa: a ligação está tocando lá.",
       "PERDIDA": "Perdida",
       "AGENTE_ATENDE_EM": "Se ninguém atender, {nome} atende daqui a {n} toque. | Se ninguém atender, {nome} atende daqui a {n} toques.",
-      "AGENTE_ATENDE_AGORA": "{nome} está atendendo agora.",
+      "AGENTE_ATENDE_AGORA": "{nome} está pegando a ligação.",
       "AGENTE_ATENDEU_TITULO": "{nome} atendeu a ligação",
       "AGENTE_ATENDEU_TEXTO": "Você não precisa fazer nada. Na conversa, dá para acompanhar o que está sendo dito.",
       "DEIXAR_COM": "Deixar com {nome}",
       "AGENTE_NAO_CONSEGUIU": "{nome} não conseguiu atender. Atenda você ou pegue o celular da empresa.",
-      "ATENDER_NO_LUGAR": "Atender no lugar de {nome}"
+      "ATENDER_NO_LUGAR": "Atender no lugar de {nome}",
+      "PEGUE_O_CELULAR_COM_AGENTE": "Pegue o celular da empresa agora. Se ninguém atender em {n} toque, {nome} atende. | Pegue o celular da empresa agora. Se ninguém atender em {n} toques, {nome} atende.",
+      "ACOMPANHAR_NA_CONVERSA": "Acompanhar na conversa"
     },
     "CONVERSA": {
       "ATENDIDA_POR": "Ligação atendida por {nome}",
@@ -85,9 +87,10 @@
       "IA_SEM_CREDITO": "{nome} não atendeu: acabou o crédito na OpenAI",
       "IA_CHAVE_INVALIDA": "{nome} não atendeu: a chave da OpenAI não vale mais",
       "IA_COLOCAR_CHAVE": "Colocar a chave",
-      "IA_POR_CREDITO": "Pôr crédito na OpenAI",
+      "IA_POR_CREDITO": "Colocar crédito na OpenAI",
       "IA_TROCAR_CHAVE": "Trocar a chave",
-      "CLIENTE_SEM_RESPOSTA": "O cliente ficou sem resposta. Escreva para ele aqui embaixo."
+      "CLIENTE_SEM_RESPOSTA": "O cliente ficou sem resposta. Escreva para ele aqui embaixo.",
+      "AO_VIVO_ESPERANDO": "{nome} está conversando com o cliente. O que for dito daqui em diante aparece aqui, e no fim fica o resumo."
     },
     "CAIXA": {
       "ABA": "Ligações",
@@ -148,7 +151,7 @@
       "SEM_CREDITO_TEXTO": "Ponha crédito na conta da OpenAI. O sistema tenta de novo sozinho a cada hora.",
       "ATIVAR": "Ativar o resumo",
       "TROCAR_CHAVE": "Trocar a chave",
-      "POR_CREDITO": "Pôr crédito na OpenAI",
+      "POR_CREDITO": "Colocar crédito na OpenAI",
       "TENTAR_AGORA": "Tentar agora",
       "ATENDENTE_SEM_CHAVE": "O resumo das ligações ainda não foi ativado nesta conta. Peça para {nome} ativar.",
       "ATENDENTE_PROBLEMA": "O resumo está parado por um problema na conta da IA. O sistema já avisou {nome}: quando resolver, o resumo aparece aqui sozinho.",
@@ -186,6 +189,7 @@
     "CHAVE_DA_IA": {
       "VEIO_DA_LIGACAO": "Você veio da ligação com {nome}. Depois de salvar a chave, você volta para ela e o resumo começa sozinho.",
       "VEIO_DE_UMA_LIGACAO": "Você veio de uma ligação. Depois de salvar a chave, você volta para ela e o resumo começa sozinho.",
+      "VEIO_DAS_LIGACOES_DO_AGENTE": "Você veio das ligações de {nome}. Depois de salvar a chave, você volta para lá e {nome} já pode atender.",
       "VEIO_DE_OUTRA_TELA": "Depois de salvar a chave, você volta para a tela de onde veio.",
       "SALVAR_E_VOLTAR_DE_ONDE_VEIO": "Salvar e voltar",
       "VOLTAR_SEM_ATIVAR": "Voltar sem ativar",

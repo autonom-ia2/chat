@@ -1993,11 +1993,13 @@
           "TITULO": "Ligações",
           "ALTERAR_ARIA": "Alterar as ligações",
           "DESLIGADO": "{nome} ainda não atende ligações.",
-          "DESLIGADO_TEXTO": "{nome} pode atender ligações de voz no WhatsApp, com a mesma instrução que usa nas mensagens.",
+          "DESLIGADO_TEXTO": "Quando um cliente ligar e ninguém atender, {nome} atende, conversa e deixa o resumo na conversa. Nenhuma ligação fica sem resposta.",
           "ATIVAR": "Ativar ligações",
           "LIGADO": "{nome} atende as ligações do {canal}.",
           "NAO_ATENDE": "{nome} não atende ligações. Elas tocam só para a equipe.",
           "PARADO": "{nome} não está atendendo ligações agora.",
+          "PARADO_SEM_CREDITO": "{nome} não está atendendo ligações agora: acabou o crédito na OpenAI.",
+          "PARADO_CHAVE_INVALIDA": "{nome} não está atendendo ligações agora: a chave da OpenAI não vale mais.",
           "REGRA": {
             "NEVER": "No horário da equipe, não atende.",
             "NOW": "No horário da equipe, atende na hora.",
@@ -2012,9 +2014,9 @@
           "VOZ_MASCULINA": "Voz masculina.",
           "SEM_CHAVE": {
             "TITULO_ADMIN": "Falta a chave da OpenAI da conta",
-            "TITULO_EQUIPE": "Falta um ajuste que só quem administra a conta faz",
+            "TITULO_EQUIPE": "Falta a chave da OpenAI, que só quem administra a conta coloca",
             "TEXTO_ADMIN": "Sem ela, {nome} não fala ao telefone. Até você colocar, as ligações tocam só para a equipe.",
-            "TEXTO_EQUIPE": "Sem ele, {nome} não fala ao telefone. Peça para quem administra a conta. Até lá, as ligações tocam só para a equipe, e {nome} continua respondendo as mensagens.",
+            "TEXTO_EQUIPE": "Peça para quem administra a conta colocar a chave da OpenAI. Até lá, as ligações tocam só para a equipe, e {nome} continua respondendo as mensagens.",
             "COLOCAR": "Colocar a chave"
           },
           "CANAL": {
@@ -2030,7 +2032,7 @@
           },
           "GAVETA": {
             "TITULO": "Ligações de {nome}",
-            "ATENDER": "Atender ligações",
+            "ATENDER": "{nome} atende ligações",
             "ATENDER_TEXTO": "{nome} atende as ligações de voz do {canal}, com a mesma instrução que usa nas mensagens.",
             "ATENDER_TEXTO_NAO": "As ligações do {canal} tocam só para a equipe. Marque Sim para {nome} atender.",
             "SIM": "Sim",
@@ -2051,8 +2053,8 @@
             "MENOS_UM": "Menos um toque",
             "MAIS_UM": "Mais um toque",
             "SAUDACAO": "O que {nome} fala ao atender",
-            "SAUDACAO_DICA": "Depois disso, {nome} conversa do jeito de sempre.",
-            "SAUDACAO_PADRAO": "Oi! Aqui é {nome}, da {empresa}. Em que posso ajudar?",
+            "SAUDACAO_DICA": "Se ficar em branco, {nome} diz a frase de exemplo. Depois disso, {nome} conversa do jeito de sempre.",
+            "SAUDACAO_PADRAO": "Oi! Aqui é {nome}, de {empresa}. Em que posso ajudar?",
             "SAUDACAO_SEM_EMPRESA": "Oi! Aqui é {nome}. Em que posso ajudar?",
             "VOZ_FEMININA": "Voz feminina",
             "VOZ_MASCULINA": "Voz masculina",
@@ -2061,7 +2063,7 @@
             "VOZ_A_ESCOLHER_TEXTO": "Escolhemos a voz pelo nome {nome} na primeira ligação. Para mudar depois, altere Nome e jeito de falar.",
             "PASSAR": "Quando o cliente pedir uma pessoa, {nome} avisa a equipe. A ligação vai para quem estiver online, na ordem que você escolhe em Atribuição. Se ninguém estiver online, {nome} avisa o cliente que alguém vai retornar, e a conversa fica aberta para a equipe.",
             "ESCOLHER_QUEM": "Escolher quem recebe",
-            "PRIVACIDADE": "Toda ligação fica gravada só aqui no painel, com o que foi dito e um resumo. O cliente não recebe nada disso. O gasto com a OpenAI aparece em Gestão de IA.",
+            "PRIVACIDADE": "Toda ligação fica gravada só aqui no painel, com o que foi dito e um resumo. O cliente não recebe nada disso. Cada minuto de ligação gasta mais crédito da OpenAI do que uma mensagem, e o gasto de cada ligação aparece em Gestão de IA.",
             "SEM_CHAVE": "Você pode deixar tudo pronto agora. {nome} começa a atender assim que a chave for colocada. Até lá, as ligações tocam só para a equipe.",
             "SEM_CHAVE_EQUIPE": "Você pode deixar tudo pronto agora. {nome} começa a atender assim que quem administra a conta fizer esse ajuste. Até lá, as ligações tocam só para a equipe.",
             "SALVAR": "Salvar",
@@ -2069,23 +2071,30 @@
             "ATIVAR": "Ativar ligações",
             "CANCELAR": "Cancelar",
             "SALVANDO": "Salvando…",
-            "SALVO": "Salvo. A linha Ligações já mostra a regra nova.",
-            "SALVO_ATIVADO": "Pronto. {nome} já atende as ligações do {canal}.",
+            "SALVO": "Pronto. {nome} já segue o jeito novo de atender.",
+            "SALVO_ATIVADO": "Pronto. {nome} já atende as ligações do {canal}. Para ouvir, ligue de outro celular para esse WhatsApp e deixe tocar.",
             "ERRO": "Não deu para salvar.",
             "ERRO_GARANTIA": "Nada mudou.",
-            "TENTAR": "Tentar de novo"
+            "TENTAR": "Tentar de novo",
+            "SALVO_ATIVADO_SEM_CHAVE": "Pronto. {nome} começa a atender assim que quem administra a conta colocar a chave da OpenAI."
+          },
+          "AGENTE_DESLIGADO": "O botão \"{nome} atendendo os clientes\", no topo da página, está desligado. Até ligar de novo, as ligações tocam só para a equipe.",
+          "CAIXA": {
+            "VEIO": "Você veio das ligações de {nome}. Ative abaixo e você volta para lá.",
+            "VOLTAR": "Voltar para {nome}",
+            "PRONTO": "Pronto. O WhatsApp já recebe ligações. Agora ative as ligações de {nome}."
           }
         },
         "PARADA": {
-          "LIGADA_SEM_CREDITO": "Ligada, mas parada até o crédito voltar",
-          "LIGADA_CHAVE_INVALIDA": "Ligada, mas parada até trocar a chave",
-          "SEM_CREDITO_TITULO": "{nome} está parada: acabou o crédito na OpenAI",
-          "SEM_CREDITO_TEXTO_ADMIN": "Ela não responde mensagens nem ligações até o crédito voltar. Depois de pôr crédito na sua conta da OpenAI, ela volta a atender sozinha.",
-          "SEM_CREDITO_TEXTO_EQUIPE": "Ela não responde mensagens nem ligações até o crédito voltar. Peça para quem administra a conta pôr crédito na OpenAI.",
-          "CHAVE_INVALIDA_TITULO": "{nome} está parada: a chave da OpenAI não vale mais",
-          "CHAVE_INVALIDA_TEXTO_ADMIN": "A OpenAI recusou a chave da conta. Ela não responde mensagens nem ligações até você trocar por uma chave nova.",
-          "CHAVE_INVALIDA_TEXTO_EQUIPE": "A OpenAI recusou a chave da conta. Peça para quem administra a conta trocar a chave.",
-          "POR_CREDITO_NA_OPENAI": "Pôr crédito na OpenAI",
+          "LIGADA_SEM_CREDITO": "Sem atender até o crédito voltar",
+          "LIGADA_CHAVE_INVALIDA": "Sem atender até trocar a chave",
+          "SEM_CREDITO_TITULO": "Acabou o crédito na OpenAI",
+          "SEM_CREDITO_TEXTO_ADMIN": "{nome} não responde mensagens nem ligações até o crédito voltar. Depois de colocar crédito na sua conta da OpenAI, {nome} volta a atender sem você fazer mais nada. Este aviso some na próxima ligação que {nome} atender, ou em até 6 horas.",
+          "SEM_CREDITO_TEXTO_EQUIPE": "{nome} não responde mensagens nem ligações até o crédito voltar. Peça para quem administra a conta colocar crédito na OpenAI.",
+          "CHAVE_INVALIDA_TITULO": "A chave da OpenAI não vale mais",
+          "CHAVE_INVALIDA_TEXTO_ADMIN": "A OpenAI recusou a chave da conta. {nome} não responde mensagens nem ligações até você trocar por uma chave nova. Depois de trocar, {nome} volta a atender sem você fazer mais nada.",
+          "CHAVE_INVALIDA_TEXTO_EQUIPE": "A OpenAI recusou a chave da conta. {nome} não responde mensagens nem ligações até quem administra a conta trocar a chave.",
+          "POR_CREDITO_NA_OPENAI": "Colocar crédito na OpenAI",
           "TROCAR_A_CHAVE": "Trocar a chave"
         }
       },

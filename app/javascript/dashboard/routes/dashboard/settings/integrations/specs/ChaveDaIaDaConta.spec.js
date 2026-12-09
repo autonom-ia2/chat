@@ -108,12 +108,12 @@ describe('ChaveDaIaDaConta', () => {
     const { wrapper, dispatch } = montar({
       hooks: [{ id: 5, status: true, settings: { api_key: 'sk-velha' } }],
       enabled: true,
-      query: { voltar: '/app/accounts/1/agents/7' },
+      query: { voltar: '/app/accounts/1/agents/7', nome: 'Bia' },
     });
 
     expect(wrapper.find('[data-passos]').exists()).toBe(true);
     expect(wrapper.get('[data-veio-da-ligacao]').text()).toContain(
-      TEXTO.VEIO_DE_OUTRA_TELA
+      'Você veio das ligações de Bia.'
     );
     expect(wrapper.get('[data-salvar-chave]').text()).toContain(
       TEXTO.SALVAR_E_VOLTAR_DE_ONDE_VEIO

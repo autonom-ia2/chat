@@ -63,12 +63,14 @@
       "PEGUE_O_CELULAR": "Pick up the business phone: the call is ringing there.",
       "PERDIDA": "Missed",
       "AGENTE_ATENDE_EM": "If no one answers, {nome} picks up in {n} ring. | If no one answers, {nome} picks up in {n} rings.",
-      "AGENTE_ATENDE_AGORA": "{nome} is picking up now.",
+      "AGENTE_ATENDE_AGORA": "{nome} is picking up the call.",
       "AGENTE_ATENDEU_TITULO": "{nome} answered the call",
       "AGENTE_ATENDEU_TEXTO": "You don't need to do anything. You can follow what is being said in the conversation.",
       "DEIXAR_COM": "Leave it to {nome}",
       "AGENTE_NAO_CONSEGUIU": "{nome} couldn't answer. Answer it yourself or pick up the company phone.",
-      "ATENDER_NO_LUGAR": "Answer instead of {nome}"
+      "ATENDER_NO_LUGAR": "Answer instead of {nome}",
+      "PEGUE_O_CELULAR_COM_AGENTE": "Grab the business phone now. If no one answers within {n} ring, {nome} answers. | Grab the business phone now. If no one answers within {n} rings, {nome} answers.",
+      "ACOMPANHAR_NA_CONVERSA": "Follow in the conversation"
     },
     "CONVERSA": {
       "ATENDIDA_POR": "Call answered by {nome}",
@@ -87,7 +89,8 @@
       "IA_COLOCAR_CHAVE": "Add the key",
       "IA_POR_CREDITO": "Add credit on OpenAI",
       "IA_TROCAR_CHAVE": "Replace the key",
-      "CLIENTE_SEM_RESPOSTA": "The customer got no answer. Write to them below."
+      "CLIENTE_SEM_RESPOSTA": "The customer got no answer. Write to them below.",
+      "AO_VIVO_ESPERANDO": "{nome} is talking to the customer. What is said from now on shows up here, and the summary stays at the end."
     },
     "CAIXA": {
       "ABA": "Calls",
@@ -148,7 +151,7 @@
       "SEM_CREDITO_TEXTO": "Add credit to the OpenAI account. The system tries again on its own every hour.",
       "ATIVAR": "Turn on the summary",
       "TROCAR_CHAVE": "Change the key",
-      "POR_CREDITO": "Add credit at OpenAI",
+      "POR_CREDITO": "Add credit on OpenAI",
       "TENTAR_AGORA": "Try now",
       "ATENDENTE_SEM_CHAVE": "Call summaries are not on in this account yet. Ask {nome} to turn them on.",
       "ATENDENTE_PROBLEMA": "The summary is stopped by a problem with the AI account. The system already told {nome}: once it is fixed, the summary shows up here on its own.",
@@ -186,6 +189,7 @@
     "CHAVE_DA_IA": {
       "VEIO_DA_LIGACAO": "You came from the call with {nome}. After saving the key, you go back to it and the summary starts on its own.",
       "VEIO_DE_UMA_LIGACAO": "You came from a call. After saving the key, you go back to it and the summary starts on its own.",
+      "VEIO_DAS_LIGACOES_DO_AGENTE": "You came from the calls of {nome}. After saving the key, you go back there and {nome} can already answer.",
       "VEIO_DE_OUTRA_TELA": "After saving the key, you go back to the screen you came from.",
       "SALVAR_E_VOLTAR_DE_ONDE_VEIO": "Save and go back",
       "VOLTAR_SEM_ATIVAR": "Go back without turning on",
