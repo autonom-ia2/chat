@@ -56,14 +56,14 @@ module Autonomia
           end
 
           # [document.xml, styles.xml]. O styles.xml (o nível de cada estilo de título) só é lido quando os blocos vão
-          # ser entregues, e com o mesmo teto.
+          # ser entregues.
           def read_document_xml
             with_tempfile do |path|
               Zip::File.open(path) do |zip|
                 entry = zip.find_entry(DOCUMENT_PATH)
                 raise ExtractionError, 'docx_missing_document' if entry.nil?
 
-                [read_entry(entry), (read_entry(zip.find_entry(STYLES_PATH)) if estrutura_ligada?)]
+                [read_entry(entry), (ler_estilos(zip, entry.size) if estrutura_ligada?)]
               end
             end
           end
@@ -71,10 +71,16 @@ module Autonomia
           # Cap pelo tamanho DESCOMPRIMIDO declarado antes de ler (anti zip-bomb): um .docx de poucos KB pode declarar
           # GBs de document.xml.
           def read_entry(entry)
-            return if entry.nil?
             raise ExtractionError, 'docx_too_large' if entry.size > MAX_DECOMPRESSED_BYTES
 
             entry.get_input_stream.read(MAX_DECOMPRESSED_BYTES).to_s.force_encoding('UTF-8')
+          end
+
+          # O styles.xml é opcional: acima do que sobra do teto (o document.xml e ele dividem um só), os títulos saem pelos
+          # nomes internos dos estilos, e o material não falha por isso.
+          def ler_estilos(zip, lido)
+            entry = zip.find_entry(STYLES_PATH)
+            read_entry(entry) if entry && lido + entry.size <= MAX_DECOMPRESSED_BYTES
           end
 
           def ensure_gem!

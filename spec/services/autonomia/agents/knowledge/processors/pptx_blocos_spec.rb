@@ -26,7 +26,8 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Pptx do
   def espacos
     'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" ' \
       'xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" ' \
-      'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"'
+      'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" ' \
+      'xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"'
   end
 
   def paragrafos(*textos)
@@ -124,10 +125,88 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Pptx do
                                         download: montar_pptx('ppt/slides/slide1.xml' => slide(caixa('Planos', reservado: 'title'), caixa('Bronze'))))
       expect(described_class.new(fonte).extract).to eq("Slide 1:\nPlanos\nBronze")
     end
+
+    context 'with the same slide listed many times' do
+      let(:arquivos) do
+        { 'ppt/presentation.xml' => apresentacao(*Array.new(50, 'rId7')),
+          'ppt/_rels/presentation.xml.rels' => relacoes(%w[rId7 slide slides/slide1.xml]),
+          'ppt/slides/slide1.xml' => slide(caixa('Planos', reservado: 'title')) }
+      end
+
+      it 'reads the slide once' do
+        expect(blocos).to eq([{ tipo: :titulo, nivel: 1, texto: 'Planos', pagina: 1 }])
+      end
+    end
+
+    context 'with notes pointing outside the notes folder' do
+      let(:arquivos) do
+        { 'ppt/slides/slide1.xml' => slide(caixa('Planos', reservado: 'title')),
+          'ppt/slides/slide2.xml' => slide(caixa('Contato', reservado: 'title')),
+          'ppt/slides/_rels/slide1.xml.rels' => relacoes(%w[rId2 notesSlide slide2.xml]) }
+      end
+
+      it 'leaves them out' do
+        expect(blocos.count { |bloco| bloco[:texto] == 'Contato' }).to eq(1)
+      end
+    end
+
+    context 'with a shape inside alternate content, a one-row table and the same footer on every slide' do
+      let(:arquivos) do
+        alternativa = "<mc:AlternateContent><mc:Choice Requires=\"x\">#{caixa('Dentro')}</mc:Choice>" \
+                      "<mc:Fallback>#{caixa('Dentro')}</mc:Fallback></mc:AlternateContent>"
+        { 'ppt/slides/slide1.xml' => slide(caixa('Planos', reservado: 'title'), alternativa, tabela(%w[Telefone 0800]),
+                                           caixa('Fone 0800 123', reservado: 'ftr')),
+          'ppt/slides/slide2.xml' => slide(caixa('Contato', reservado: 'title'), caixa('Fone 0800 123', reservado: 'ftr')) }
+      end
+
+      it 'reads the shape once, the row as a paragraph and the footer once' do
+        expect(blocos.reject { |bloco| bloco[:tipo] == :titulo }.pluck(:texto)).to eq(['Dentro', 'Telefone | 0800', 'Fone 0800 123'])
+      end
+    end
+
+    context 'with a rich file' do
+      let(:arquivos) do
+        { 'ppt/presentation.xml' => apresentacao('rId8', 'rId7'),
+          'ppt/_rels/presentation.xml.rels' => relacoes(%w[rId7 slide slides/slide1.xml], %w[rId8 slide slides/slide2.xml]),
+          'ppt/slides/slide1.xml' => slide(caixa('Planos', reservado: 'title'), caixa('Bronze', 'Prata'),
+                                           tabela(%w[Plano Preco], ['Ouro', 'R$ 90']), caixa('7', reservado: 'sldNum')),
+          'ppt/slides/slide2.xml' => slide(caixa('Capa', reservado: 'ctrTitle'), caixa('Rodape', reservado: 'ftr')),
+          'ppt/slides/_rels/slide1.xml.rels' => relacoes(['rId2', 'notesSlide', '../notesSlides/notesSlide1.xml']),
+          'ppt/notesSlides/notesSlide1.xml' => notas('O Ouro cobre esporte radical.') }
+      end
+
+      it 'returns the same text as with the flag off' do
+        ligado = described_class.new(fonte).extract
+        account.disable_features!('rag_corte_por_estrutura')
+        expect(described_class.new(fonte).extract).to eq(ligado)
+      end
+    end
   end
 
   context 'with the flag off' do
     let(:arquivos) { { 'ppt/slides/slide1.xml' => slide(caixa('Planos', reservado: 'title')) } }
+
+    it 'leaves the blocks out' do
+      expect(blocos).to be_nil
+    end
+  end
+
+  context 'with the flag on but the platform guide (system_key)' do
+    let(:agente) { instance_double(Autonomia::Agents::Agent, instrucao_mantida?: false, config: { 'system_key' => 'guia' }) }
+    let(:arquivos) { { 'ppt/slides/slide1.xml' => slide(caixa('Planos', reservado: 'title')) } }
+
+    before { account.enable_features!('rag_corte_por_estrutura') }
+
+    it 'leaves the blocks out' do
+      expect(blocos).to be_nil
+    end
+  end
+
+  context 'with the flag on but no agent (a file sent in the chat)' do
+    let(:agente) { nil }
+    let(:arquivos) { { 'ppt/slides/slide1.xml' => slide(caixa('Planos', reservado: 'title')) } }
+
+    before { account.enable_features!('rag_corte_por_estrutura') }
 
     it 'leaves the blocks out' do
       expect(blocos).to be_nil

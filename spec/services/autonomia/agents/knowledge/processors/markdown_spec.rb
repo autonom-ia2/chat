@@ -87,6 +87,27 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Markdown do
       fonte.file = double('attachment', attached?: true, download: "## Contato\n\nFale com **a gente**.") # rubocop:disable RSpec/VerifiedDoubles
       expect(described_class.new(fonte).extract).to eq("Contato\n\nFale com a gente.")
     end
+
+    context 'with an HTML block' do
+      let(:markdown) { "<table><tr><td>Plano</td><td>Preco</td></tr></table>\n" }
+
+      it 'keeps the words of each element apart' do
+        expect(blocos).to eq([{ tipo: :paragrafo, texto: 'Plano Preco' }])
+      end
+    end
+
+    context 'with a rich file' do
+      let(:markdown) do
+        "# Clinica\n\nTexto com **negrito**, `codigo` e [link](https://x.com).\n\nLeve:\n\n- RG\n- CPF\n  - copia\n\n" \
+          "| Plano | Preco |\n|---|---|\n| Ouro | R$ 90 |\n\n> Citacao\n\n<div><p>Plano</p></div>\n"
+      end
+
+      it 'returns the same text as with the flag off' do
+        ligado = described_class.new(fonte).extract
+        account.disable_features!('rag_corte_por_estrutura')
+        expect(described_class.new(fonte).extract).to eq(ligado)
+      end
+    end
   end
 
   context 'with the flag off' do
@@ -95,6 +116,28 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Markdown do
     it 'leaves the blocks out and returns the text as before', :aggregate_failures do
       expect(described_class.new(fonte).extract).to eq("Clinica\n\nTexto.")
       expect(fonte.blocos).to be_nil
+    end
+  end
+
+  context 'with the flag on but the platform guide (system_key)' do
+    let(:agente) { instance_double(Autonomia::Agents::Agent, instrucao_mantida?: false, config: { 'system_key' => 'guia' }) }
+    let(:markdown) { "# Clinica\n\nTexto." }
+
+    before { account.enable_features!('rag_corte_por_estrutura') }
+
+    it 'leaves the blocks out' do
+      expect(blocos).to be_nil
+    end
+  end
+
+  context 'with the flag on but no agent (a file sent in the chat)' do
+    let(:agente) { nil }
+    let(:markdown) { "# Clinica\n\nTexto." }
+
+    before { account.enable_features!('rag_corte_por_estrutura') }
+
+    it 'leaves the blocks out' do
+      expect(blocos).to be_nil
     end
   end
 end

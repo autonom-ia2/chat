@@ -205,9 +205,42 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Docx do
       end
     end
 
-    it 'returns the same text as before' do
-      fonte.file = double('attachment', attached?: true, download: montar_docx(para('Um') + para('Dois'), nil)) # rubocop:disable RSpec/VerifiedDoubles
-      expect(described_class.new(fonte).extract).to eq("Um\nDois")
+    context 'with a row and a cell inside content controls' do
+      let(:corpo) do
+        "<w:tbl>#{linha_de_cabecalho('Plano', 'Preco')}<w:sdt><w:sdtContent>#{linha('Ouro', 'R$ 90')}</w:sdtContent></w:sdt>" \
+          "<w:tr>#{celula('Prata')}<w:sdt><w:sdtContent>#{celula('R$ 50')}</w:sdtContent></w:sdt></w:tr></w:tbl>"
+      end
+
+      it 'reads them as rows and cells' do
+        expect(blocos.first[:itens]).to eq(['Plano: Ouro | Preco: R$ 90', 'Plano: Prata | Preco: R$ 50'])
+      end
+    end
+
+    context 'with a styles part bigger than what is left of the cap' do
+      let(:estilos) { estilo('Ttulo1', 'heading 1', nivel: 0) + ('<!-- folga -->' * 200) }
+      let(:corpo) { para('Planos', estilo: 'Heading1') + para('Texto.') }
+
+      before { stub_const('Autonomia::Agents::Knowledge::Processors::Docx::MAX_DECOMPRESSED_BYTES', 1500) }
+
+      it 'reads the document without the styles instead of failing' do
+        expect(blocos.first).to eq({ tipo: :titulo, nivel: 1, texto: 'Planos' })
+      end
+    end
+
+    context 'with a rich file' do
+      let(:estilos) { estilo('ListBullet', 'List Bullet', lista: true) }
+      let(:corpo) do
+        para('Planos', estilo: 'Heading1') + para('Leve:') + para('RG', estilo: 'ListBullet') + para('CPF', lista: true) +
+          "<w:tbl>#{linha_de_cabecalho('Plano', 'Preco')}#{linha('Ouro', 'R$ 90')}</w:tbl>" \
+          "<w:tbl>#{linha('Franquia', 'R$ 500')}#{linha('Vidros', 'R$ 200')}</w:tbl>" \
+          '<w:p><w:r><w:t>Fone</w:t><w:tab/><w:t>0800</w:t></w:r></w:p>'
+      end
+
+      it 'returns the same text as with the flag off' do
+        ligado = described_class.new(fonte).extract
+        account.disable_features!('rag_corte_por_estrutura')
+        expect(described_class.new(fonte).extract).to eq(ligado)
+      end
     end
   end
 
@@ -221,6 +254,28 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Docx do
 
   context 'with the flag on but an agent the platform keeps (Lia)' do
     let(:agente) { instance_double(Autonomia::Agents::Agent, instrucao_mantida?: true, config: {}) }
+    let(:corpo) { para('Coberturas', estilo: 'Heading1') + para('Texto.') }
+
+    before { account.enable_features!('rag_corte_por_estrutura') }
+
+    it 'leaves the blocks out' do
+      expect(blocos).to be_nil
+    end
+  end
+
+  context 'with the flag on but the platform guide (system_key)' do
+    let(:agente) { instance_double(Autonomia::Agents::Agent, instrucao_mantida?: false, config: { 'system_key' => 'guia' }) }
+    let(:corpo) { para('Coberturas', estilo: 'Heading1') + para('Texto.') }
+
+    before { account.enable_features!('rag_corte_por_estrutura') }
+
+    it 'leaves the blocks out' do
+      expect(blocos).to be_nil
+    end
+  end
+
+  context 'with the flag on but no agent (a file sent in the chat)' do
+    let(:agente) { nil }
     let(:corpo) { para('Coberturas', estilo: 'Heading1') + para('Texto.') }
 
     before { account.enable_features!('rag_corte_por_estrutura') }

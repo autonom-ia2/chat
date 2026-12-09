@@ -4,7 +4,10 @@
 # - tabela: a primeira linha é o cabeçalho só quando a tabela a marca como tal (`a:tblPr firstRow`, o "Linha de
 #   cabeçalho" do PowerPoint); sem a marca, as fileiras sem rótulo, como no PDF;
 # - as notas do apresentador entram no fim da seção do slide;
-# - número, data e rodapé do slide ficam fora;
+# - número e data do slide ficam fora; o rodapé e o cabeçalho entram uma vez só (o mesmo texto se repete em todo slide,
+#   e o telefone do rodapé não pode sumir da base);
+# - a forma dentro de `mc:AlternateContent` entra pela escolha principal (`mc:Choice`), não pela cópia (`mc:Fallback`);
+# - a tabela de uma linha só é um parágrafo com as células;
 # - a ordem é a da apresentação (`ppt/presentation.xml`, pela lista de slides e as relações), e o número do slide nessa
 #   ordem vai como página de cada bloco. Sem essa lista, a ordem do número do arquivo, como no texto;
 # - o que se lê além dos slides (a apresentação, as relações e as notas) divide um teto só com eles, MAX_DECOMPRESSED_BYTES.
@@ -17,7 +20,9 @@ module Autonomia::Agents::Knowledge::Processors::PptxBlocos
   APRESENTACAO = 'ppt/presentation.xml'.freeze
   RELACOES_DA_APRESENTACAO = 'ppt/_rels/presentation.xml.rels'.freeze
   RESERVADOS_DE_TITULO = %w[title ctrTitle].freeze
-  RESERVADOS_FORA = %w[sldNum dt ftr hdr sldImg].freeze
+  RESERVADOS_FORA = %w[sldNum dt sldImg].freeze
+  RESERVADOS_DE_RODAPE = %w[ftr hdr].freeze
+  PASTA_DAS_NOTAS = 'ppt/notesSlides/'.freeze
   RELACAO_DAS_NOTAS = '/notesSlide'.freeze
   ROTULO_DO_SLIDE = 'Slide'.freeze
 
@@ -25,13 +30,15 @@ module Autonomia::Agents::Knowledge::Processors::PptxBlocos
 
   def blocos_da_apresentacao(zip, slides)
     @lido_alem_dos_slides = slides.sum(&:size)
+    @rodape_visto = Set.new
     ordem_da_apresentacao(zip, slides).each_with_index.flat_map { |entrada, indice| blocos_do_slide(zip, entrada, indice + 1) }
   end
 
   def ordem_da_apresentacao(zip, slides)
     alvos = relacoes(zip.find_entry(RELACOES_DA_APRESENTACAO))
     lista = ler_parte(zip.find_entry(APRESENTACAO))&.xpath('//p:sldIdLst/p:sldId/@r:id', NS_BLOCOS)
-    nomes = lista.to_a.filter_map { |id| alvos[id.value]&.then { |alvo| caminho_no_zip('ppt', alvo) } }
+    # O mesmo slide listado mais de uma vez entra uma vez só: a lista vem do arquivo e não pode multiplicar a leitura.
+    nomes = lista.to_a.filter_map { |id| alvos[id.value]&.then { |alvo| caminho_no_zip('ppt', alvo) } }.uniq.first(slides.size)
     ordenados = nomes.filter_map { |nome| slides.find { |entrada| entrada.name == nome } }
     ordenados.any? ? ordenados : slides
   end
@@ -74,37 +81,47 @@ module Autonomia::Agents::Knowledge::Processors::PptxBlocos
 
     arvore.element_children.flat_map do |forma|
       next formas(forma) if forma.name == 'grpSp'
+      next formas(forma.element_children.find { |escolha| escolha.name == 'Choice' }) if forma.name == 'AlternateContent'
 
       %w[sp graphicFrame].include?(forma.name) ? [forma] : []
     end
   end
 
-  # Número do slide, data, rodapé e cabeçalho não são conteúdo.
+  # Número do slide e data não são conteúdo; o rodapé e o cabeçalho, só na primeira vez que aparecem.
   def paragrafos_da_forma(forma)
-    return [] if RESERVADOS_FORA.include?(reservado(forma))
+    tipo = reservado(forma)
+    return [] if RESERVADOS_FORA.include?(tipo)
 
-    forma.xpath('./p:txBody/a:p', NS_BLOCOS).map { |paragrafo| paragrafo.xpath('.//a:t', NS_BLOCOS).map(&:text).join.strip }
-         .compact_blank
+    paragrafos = forma.xpath('./p:txBody/a:p', NS_BLOCOS).map { |paragrafo| paragrafo.xpath('.//a:t', NS_BLOCOS).map(&:text).join.strip }
+                      .compact_blank
+    return paragrafos unless RESERVADOS_DE_RODAPE.include?(tipo)
+
+    (paragrafos - @rodape_visto.to_a).tap { |novos| @rodape_visto.merge(novos) }
   end
 
   def tabela_do_slide(forma, numero)
     fileiras = forma.xpath('.//a:tbl/a:tr', NS_BLOCOS).map do |fileira|
       fileira.xpath('./a:tc', NS_BLOCOS).map { |celula| celula.xpath('.//a:t', NS_BLOCOS).map(&:text).join(' ').strip }
     end
-    return if fileiras.size < 2
+    return paragrafo_da_fileira(fileiras.first, numero) if fileiras.one?
+    return if fileiras.empty?
 
     de_cabecalho = cabecalho_marcado?(forma) ? 1 : 0
     bloco_de_tabela(fileiras.first(de_cabecalho).first.to_a, fileiras.drop(de_cabecalho), pagina: numero)
+  end
+
+  def paragrafo_da_fileira(celulas, numero)
+    texto = celulas.compact_blank.join(ENTRE_CELULAS)
+    bloco_de_paragrafo(texto, pagina: numero) if texto.present?
   end
 
   def cabecalho_marcado?(forma)
     %w[1 true].include?(forma.at_xpath('.//a:tbl/a:tblPr/@firstRow', NS_BLOCOS)&.value)
   end
 
-  # As notas do apresentador do slide (o espaço reservado do corpo da página de notas).
+  # As notas do apresentador do slide (o espaço reservado do corpo da página de notas), só da pasta das notas.
   def caixas_das_notas(zip, entrada, numero)
-    nome = relacoes(zip.find_entry(relacoes_do(entrada.name)), tipo: RELACAO_DAS_NOTAS).values.first
-    doc = nome && ler_parte(zip.find_entry(caminho_no_zip(File.dirname(entrada.name), nome)))
+    doc = notas_do(zip, entrada)
     return [] if doc.nil?
 
     formas(doc.at_xpath('//p:cSld/p:spTree', NS_BLOCOS)).filter_map do |forma|
@@ -113,6 +130,12 @@ module Autonomia::Agents::Knowledge::Processors::PptxBlocos
       paragrafos = paragrafos_da_forma(forma)
       bloco_de_lista(paragrafos, pagina: numero) if paragrafos.any?
     end
+  end
+
+  def notas_do(zip, entrada)
+    nome = relacoes(zip.find_entry(relacoes_do(entrada.name)), tipo: RELACAO_DAS_NOTAS).values.first
+    caminho = nome && caminho_no_zip(File.dirname(entrada.name), nome)
+    ler_parte(zip.find_entry(caminho)) if caminho&.start_with?(PASTA_DAS_NOTAS)
   end
 
   # { Id => alvo } das relações de uma parte; com `tipo`, só as relações desse tipo.

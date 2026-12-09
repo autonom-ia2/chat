@@ -59,7 +59,7 @@ class Autonomia::Agents::Knowledge::Processors::Markdown < Autonomia::Agents::Kn
   def texto_do_bloco(nodo)
     case nodo.type
     when :code_block then nodo.string_content
-    when :html then Nokogiri::HTML.fragment(nodo.string_content).text
+    when :html then Nokogiri::HTML.fragment(nodo.string_content).xpath('.//text()').map { |pedaco| pedaco.text.strip }.compact_blank.join(' ')
     when :thematic_break then ''
     else inline(nodo)
     end

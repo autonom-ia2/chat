@@ -13,6 +13,8 @@ module Autonomia::Agents::Knowledge::Processors::DocxTabelas
   DESLIGADO = %w[0 false off].freeze
   # `w:tblLook w:val` antigo, em hexadecimal: o bit da primeira linha.
   BIT_DA_PRIMEIRA_LINHA = 0x20
+  # O controle de conteúdo e o XML próprio também embrulham linhas e células.
+  ENVOLTORIOS_DA_TABELA = %w[sdt sdtContent customXml].freeze
 
   private
 
@@ -25,7 +27,7 @@ module Autonomia::Agents::Knowledge::Processors::DocxTabelas
 
   def acrescentar_tabela(blocos, tabela)
     fechar_lista(blocos)
-    fileiras = tabela.xpath('./w:tr', NS_TABELA).to_a
+    fileiras = filhos(tabela, 'tr')
     return if fileiras.empty?
     # A tabela de uma linha só (a moldura que o Word usa para diagramar) é texto: um parágrafo com as células.
     return acrescentar_texto_da_fileira(blocos, fileiras.first) if fileiras.one?
@@ -84,12 +86,21 @@ module Autonomia::Agents::Knowledge::Processors::DocxTabelas
 
   # O texto de cada coluna da grade. Na fileira de dados, a célula mesclada fica na primeira coluna que ela cobre.
   def celulas_da_fileira(fileira, repetir_mescladas: false)
-    fileira.xpath('./w:tc', NS_TABELA).flat_map do |celula|
+    filhos(fileira, 'tc').flat_map do |celula|
       # O parágrafo da caixa de texto dentro de outro parágrafo já sai no texto deste.
       texto = celula.xpath('.//w:p[not(ancestor::w:p)]', NS_TABELA).map { |paragrafo| texto_do(paragrafo) }.compact_blank.join(' ')
       largura = (Integer(celula.at_xpath('./w:tcPr/w:gridSpan/@w:val', NS_TABELA)&.value.to_s, 10, exception: false) || 1)
                 .clamp(1, MAX_COLUNAS)
       repetir_mescladas ? Array.new(largura, texto) : [texto, *Array.new(largura - 1, '')]
+    end
+  end
+
+  # Os filhos com o nome dado, de dentro dos envoltórios também.
+  def filhos(pai, nome)
+    pai.element_children.flat_map do |filho|
+      next filhos(filho, nome) if ENVOLTORIOS_DA_TABELA.include?(filho.name)
+
+      filho.name == nome ? [filho] : []
     end
   end
 end

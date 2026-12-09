@@ -74,10 +74,46 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Json do
       fonte.file = double('attachment', attached?: true, download: { 'loja' => 'Vida' }.to_json) # rubocop:disable RSpec/VerifiedDoubles
       expect(described_class.new(fonte).extract).to eq('loja Vida')
     end
+
+    context 'with a rich file' do
+      let(:dados) do
+        { 'clinica' => { 'nome' => 'Vida', 'telefones' => %w[0800 3333], 'endereco' => { 'rua' => 'A', 'numero' => 1 } },
+          'planos' => [{ 'nome' => 'Ouro', 'precos' => { 'mensal' => 90 } }, { 'nome' => 'Prata', 'vazio' => nil }],
+          'avisos' => ['Sem carencia', %w[Pix Boleto]] }
+      end
+
+      it 'returns the same text as with the flag off' do
+        ligado = described_class.new(fonte).extract
+        account.disable_features!('rag_corte_por_estrutura')
+        expect(described_class.new(fonte).extract).to eq(ligado)
+      end
+    end
   end
 
   context 'with the flag off' do
     let(:dados) { { 'clinica' => { 'nome' => 'Vida' } } }
+
+    it 'leaves the blocks out' do
+      expect(blocos).to be_nil
+    end
+  end
+
+  context 'with the flag on but the platform guide (system_key)' do
+    let(:agente) { instance_double(Autonomia::Agents::Agent, instrucao_mantida?: false, config: { 'system_key' => 'guia' }) }
+    let(:dados) { { 'clinica' => { 'nome' => 'Vida' } } }
+
+    before { account.enable_features!('rag_corte_por_estrutura') }
+
+    it 'leaves the blocks out' do
+      expect(blocos).to be_nil
+    end
+  end
+
+  context 'with the flag on but no agent (a file sent in the chat)' do
+    let(:agente) { nil }
+    let(:dados) { { 'clinica' => { 'nome' => 'Vida' } } }
+
+    before { account.enable_features!('rag_corte_por_estrutura') }
 
     it 'leaves the blocks out' do
       expect(blocos).to be_nil
