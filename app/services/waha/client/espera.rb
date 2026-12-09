@@ -11,8 +11,8 @@ module Waha::Client::Espera
     post("/api/#{session}/c2y/calls/#{URI.encode_www_form_component(call_id)}/resume", nil, **limite)
   end
 
-  # 409 quando o lado extra não está conectado: nada muda no motor. Feita fora do pedido da tela (Waha::Ligacoes::TrocaJob),
-  # com duas tentativas (Waha::Ligacoes::Passagem#trocar).
+  # 409 quando o lado extra não está conectado: nada muda no motor. Feita fora do pedido da tela (PedidoDaPassagemJob ou
+  # o aviso do motor), com duas tentativas (Waha::Ligacoes::Passagem#trocar).
   def c2y_call_handover(session:, call_id:)
     post("/api/#{session}/c2y/calls/#{URI.encode_www_form_component(call_id)}/handover", timeout: 6)
   end

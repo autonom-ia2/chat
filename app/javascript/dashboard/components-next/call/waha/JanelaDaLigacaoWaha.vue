@@ -601,7 +601,8 @@ const voltarParaOCliente = async ligacao => {
         });
       return;
     } catch (erro) {
-      // A ligação acabou: o aviso do servidor diz como.
+      // A ligação acabou, ou havia uma passagem e o cancelamento dela foi para um job (#3599): nos dois casos o aviso
+      // do servidor leva o cartão.
       if (erro?.response?.status === 409) {
         mudar(ligacao, { aguardando: '' });
         return;
