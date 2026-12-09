@@ -38,9 +38,31 @@ const contactName = computed(() => {
   ).replace(/^\+/, '');
 });
 
+// Ligação feita pela caixa WAHA (#3509) que não virou conversa: o motivo, ao lado de quem ligou.
+const MOTIVO_DO_MOTOR = {
+  busy: 'LIGACAO_NO_PAINEL.CONVERSA.MOTIVO_OCUPADO',
+  rejected_remote: 'LIGACAO_NO_PAINEL.CONVERSA.MOTIVO_RECUSADA',
+  ringing_timeout: 'LIGACAO_NO_PAINEL.CONVERSA.MOTIVO_NAO_ATENDEU',
+  unreachable: 'LIGACAO_NO_PAINEL.CONVERSA.MOTIVO_NAO_CHEGOU',
+  cancelled_here: 'LIGACAO_NO_PAINEL.CONVERSA.MOTIVO_CANCELADA',
+  agent_disconnected: 'LIGACAO_NO_PAINEL.CONVERSA.MOTIVO_CAIU',
+  session_stopped: 'LIGACAO_NO_PAINEL.CONVERSA.MOTIVO_CAIU',
+  media_failed: 'LIGACAO_NO_PAINEL.CONVERSA.MOTIVO_CAIU',
+};
+const motivoDaSaida = computed(() => {
+  if (props.call.provider !== 'waha') return '';
+  if (props.call.direction !== VOICE_CALL_DIRECTION.OUTBOUND) return '';
+  const chave = MOTIVO_DO_MOTOR[props.call.endReason];
+  return chave ? t(chave) : '';
+});
+
 const agentActionLabel = computed(() => {
   if (!props.call.agent) return '';
   if (kind.value === CALL_KIND.OUTGOING) return t('CALLS_PAGE.ROW.DIALED_BY');
+  // Ligação feita pela caixa WAHA sem resposta: quem ligou e o motivo (#3509).
+  if (kind.value === CALL_KIND.NO_REPLY && motivoDaSaida.value) {
+    return t('CALLS_PAGE.ROW.DIALED_BY');
+  }
   if (kind.value === CALL_KIND.INCOMING) return t('CALLS_PAGE.ROW.PICKED_BY');
   // Ongoing collapses direction, so resolve dialed-vs-picked from the raw value.
   if (kind.value === CALL_KIND.ONGOING) {
@@ -152,10 +174,33 @@ const conversationRoute = computed(() => ({
           <span class="text-body-main text-n-slate-12 min-w-0 break-words">
             {{ call.agent.name }}
           </span>
+          <span
+            v-if="motivoDaSaida"
+            class="text-body-main text-n-slate-11 min-w-0 break-words"
+          >
+            {{
+              t('LIGACAO_NO_PAINEL.CONVERSA.MOTIVO_AO_LADO', {
+                motivo: motivoDaSaida,
+              })
+            }}
+          </span>
         </template>
-        <span v-else class="text-body-main text-n-slate-10 min-w-0 break-words">
-          {{ resultLabel }}
-        </span>
+        <!-- Sem agente (ou falhou): o resultado e, na ligação feita, o motivo ao lado -->
+        <template v-else>
+          <span class="text-body-main text-n-slate-10 min-w-0 break-words">
+            {{ resultLabel }}
+          </span>
+          <span
+            v-if="motivoDaSaida"
+            class="text-body-main text-n-slate-11 min-w-0 break-words"
+          >
+            {{
+              t('LIGACAO_NO_PAINEL.CONVERSA.MOTIVO_AO_LADO', {
+                motivo: motivoDaSaida,
+              })
+            }}
+          </span>
+        </template>
         <span class="w-px h-3 bg-n-strong shrink-0" />
         <Icon :icon="providerIcon" class="size-4 text-n-slate-11 shrink-0" />
         <span class="text-body-main text-n-slate-11 min-w-0 break-words">
@@ -226,13 +271,34 @@ const conversationRoute = computed(() => ({
                 {{ call.agent.name }}
               </span>
             </span>
+            <span
+              v-if="motivoDaSaida"
+              class="text-body-main truncate text-n-slate-11 min-w-0"
+            >
+              {{
+                t('LIGACAO_NO_PAINEL.CONVERSA.MOTIVO_AO_LADO', {
+                  motivo: motivoDaSaida,
+                })
+              }}
+            </span>
           </div>
-          <span
-            v-else-if="resultLabel"
-            class="text-body-main truncate text-n-slate-10 min-w-0 shrink-[20]"
-          >
-            {{ resultLabel }}
-          </span>
+          <template v-else-if="resultLabel">
+            <span
+              class="text-body-main truncate text-n-slate-10 min-w-0 shrink-[20]"
+            >
+              {{ resultLabel }}
+            </span>
+            <span
+              v-if="motivoDaSaida"
+              class="text-body-main truncate text-n-slate-11 min-w-0"
+            >
+              {{
+                t('LIGACAO_NO_PAINEL.CONVERSA.MOTIVO_AO_LADO', {
+                  motivo: motivoDaSaida,
+                })
+              }}
+            </span>
+          </template>
         </div>
         <AudioPlayer
           v-if="call.recordingUrl"

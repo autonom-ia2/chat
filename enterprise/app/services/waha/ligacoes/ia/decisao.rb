@@ -27,8 +27,10 @@ class Waha::Ligacoes::Ia::Decisao
     nil
   end
 
-  # Público: o AgenteAtendeJob confere de novo, na hora de atender, se ela ainda é quem atende (#3530).
+  # Público: o AgenteAtendeJob confere de novo, na hora de atender, se ela ainda é quem atende (#3530). Só a ligação que
+  # o cliente fez: a que a equipe fez para o cliente (#3509) também nasce `ringing`, e a agente nunca a assume.
   def quem_atende
+    return unless @call.incoming?
     return unless @call.account.feature_enabled?(Autonomia::Agents::LigacoesNaTela::FLAG)
 
     agente = Autonomia::Agents::QuemResponde.agent_inbox(@call.conversation)&.agent

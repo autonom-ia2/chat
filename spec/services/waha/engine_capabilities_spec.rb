@@ -57,6 +57,28 @@ RSpec.describe Waha::EngineCapabilities do
     expect(described_class.signals(engine)).to eq([])
   end
 
+  # #3509: ligar para o cliente vem em `callsFeatures`; a versão continua c2y-calls-1 (trocar desligaria quem atende).
+  it 'answers calls with c2y-calls-1 and places them only with "place" in callsFeatures' do
+    expect(described_class.outgoing_calls?(nil)).to be(false)
+
+    version({ calls: 'c2y-calls-1' })
+    described_class.refresh!(engine)
+    expect(described_class.calls?(engine)).to be(true)
+    expect(described_class.outgoing_calls?(engine)).to be(false)
+
+    version({ calls: 'c2y-calls-1', callsFeatures: %w[place] })
+    described_class.refresh!(engine)
+    expect([described_class.calls?(engine), described_class.outgoing_calls?(engine)]).to eq([true, true])
+
+    version({ calls: 'c2y-calls-1', callsFeatures: 'place' })
+    described_class.refresh!(engine)
+    expect(described_class.outgoing_calls?(engine)).to be(false)
+
+    version({ calls: 'c2y-calls-2', callsFeatures: %w[place] })
+    described_class.refresh!(engine)
+    expect([described_class.calls?(engine), described_class.outgoing_calls?(engine)]).to eq([false, false])
+  end
+
   it 'keeps the previous value while the engine fails, until it expires' do
     version({ rich_native: %w[location], list_reply: true })
     described_class.refresh!(engine)
