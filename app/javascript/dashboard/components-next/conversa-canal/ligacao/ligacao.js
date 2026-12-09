@@ -175,7 +175,11 @@ export const destinoDaChave = (estado, voltar) => {
     rota: {
       name: 'settings_applications_integration',
       params: { integration_id: CRM_AI_INTEGRATION_ID },
-      query: voltar ? { voltar: String(voltar) } : {},
+      query: {
+        ...(voltar ? { voltar: String(voltar) } : {}),
+        // A página da chave diz por que a pessoa está ali (#3508).
+        ...(estado === 'chave_invalida' ? { motivo: estado } : {}),
+      },
     },
   };
 };
@@ -204,4 +208,30 @@ export const linhaDaGravacao = chamada => {
     return { tipo: estado.resumo };
   }
   return null;
+};
+
+// #3508 — a hora de cada ligação na página Ligações no jeito do idioma da conta (13:58 em
+// pt_BR, 1:58 PM em en), sem mexer no relativeDayTimestamp global: hoje, a hora; ontem, o
+// rótulo que a página passa; neste ano, dia e mês; antes, com o ano.
+export const quandoFoiALigacao = (
+  segundos,
+  ontem,
+  idioma,
+  agora = new Date()
+) => {
+  const data = new Date(segundos * 1000);
+  const local = String(idioma || 'en').replace('_', '-');
+  const mesmoDia = (a, b) => a.toDateString() === b.toDateString();
+  if (mesmoDia(data, agora)) {
+    return new Intl.DateTimeFormat(local, {
+      hour: 'numeric',
+      minute: '2-digit',
+    }).format(data);
+  }
+  const vespera = new Date(agora);
+  vespera.setDate(agora.getDate() - 1);
+  if (mesmoDia(data, vespera)) return ontem;
+  const opcoes = { day: 'numeric', month: 'short' };
+  if (data.getFullYear() !== agora.getFullYear()) opcoes.year = 'numeric';
+  return new Intl.DateTimeFormat(local, opcoes).format(data);
 };

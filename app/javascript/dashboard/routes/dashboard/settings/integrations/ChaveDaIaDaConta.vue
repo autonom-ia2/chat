@@ -3,7 +3,9 @@
 // passo da OpenAI fica à vista enquanto a pessoa cria a chave, e o campo fica ao lado (embaixo
 // no celular). Quem chega de uma ligação (?voltar=<conversa>) ou da página Ligações
 // (?voltar=ligacoes) volta para lá depois de salvar, e o resumo começa sozinho no servidor.
-// Com a chave já salva, o mesmo campo troca a chave (o que mais estava salvo vai junto).
+// Com a chave já salva, o mesmo campo troca a chave (o que mais estava salvo vai junto) e, no
+// celular, vem antes do passo a passo: quem veio trocar já tem a chave. Sem chave, "Já tenho a
+// chave" leva direto ao campo. O sino da chave recusada chega com ?motivo=chave_invalida.
 import { computed, ref, useTemplateRef } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
@@ -44,6 +46,8 @@ const mostrarPassos = computed(
     Boolean(voltar.value) ||
     route.query.chave === 'trocar'
 );
+
+const recusada = computed(() => route.query.motivo === 'chave_invalida');
 
 const faixa = computed(() => {
   if (!voltar.value) return '';
@@ -110,6 +114,36 @@ defineExpose({ focar });
 <template>
   <div class="flex flex-col gap-4">
     <div
+      v-if="recusada"
+      class="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 rounded-xl bg-n-amber-2 outline outline-1 outline-n-amber-5"
+      role="status"
+      data-chave-recusada
+    >
+      <Icon icon="i-lucide-key-round" class="size-5 shrink-0 text-n-amber-11" />
+      <p class="flex-1 min-w-[220px] m-0 py-2 text-body-main text-n-slate-12">
+        {{ t('LIGACAO_NO_PAINEL.CHAVE_DA_IA.MOTIVO_RECUSADA') }}
+      </p>
+      <Button
+        :label="t('LIGACAO_NO_PAINEL.CHAVE_DA_IA.IR_PARA_O_CAMPO')"
+        icon="i-lucide-arrow-down"
+        size="sm"
+        class="!h-11"
+        data-ir-para-o-campo
+        @click="focar"
+      />
+    </div>
+
+    <Button
+      v-if="mostrarPassos && !hook"
+      :label="t('LIGACAO_NO_PAINEL.CHAVE_DA_IA.JA_TENHO_A_CHAVE')"
+      icon="i-lucide-arrow-down"
+      variant="outline"
+      class="!h-11 w-full lg:!hidden"
+      data-ja-tenho-a-chave
+      @click="focar"
+    />
+
+    <div
       v-if="faixa"
       class="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 rounded-xl bg-n-teal-2 outline outline-1 outline-n-teal-5"
       data-veio-da-ligacao
@@ -122,6 +156,7 @@ defineExpose({ focar });
         {{ faixa }}
       </p>
       <button
+        v-if="!hook"
         type="button"
         class="min-h-11 px-0 bg-transparent text-body-main font-medium text-n-blue-11"
         data-voltar-sem-ativar
@@ -142,6 +177,7 @@ defineExpose({ focar });
       <section
         ref="painel"
         class="flex flex-col gap-4 p-6 rounded-xl bg-n-card outline outline-1 outline-n-container lg:sticky lg:top-6"
+        :class="{ 'order-first lg:order-none': hook }"
         data-chave-da-ia
       >
         <div class="flex flex-col gap-1">

@@ -30,6 +30,9 @@ export const abrirAvisoDaIaDaConta = async (aviso, { store, router, meta }) => {
   router.push({
     name: 'settings_applications_integration',
     params: { integration_id: CRM_AI_INTEGRATION_ID },
-    query: { chave: 'trocar' },
+    query: {
+      chave: 'trocar',
+      ...(aviso.meta?.estado ? { motivo: aviso.meta.estado } : {}),
+    },
   });
 };

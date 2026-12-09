@@ -13,28 +13,35 @@ const props = defineProps({
 
 const { t } = useI18n();
 
+// #3508: rótulo no singular (é uma ligação só), em chave do fork; escrito por extenso para a trava de i18n.
 const KIND_CONFIG = {
   [CALL_KIND.ONGOING]: {
+    rotulo: () => t('LIGACAO_NO_PAINEL.PAGINA.SELO_EM_ANDAMENTO'),
     icon: 'i-lucide-phone-call',
     class: 'bg-n-teal-3 text-n-teal-11',
   },
   [CALL_KIND.INCOMING]: {
+    rotulo: () => t('LIGACAO_NO_PAINEL.PAGINA.SELO_RECEBIDA'),
     icon: 'i-lucide-phone-incoming',
     class: 'bg-n-slate-3 text-n-slate-11',
   },
   [CALL_KIND.OUTGOING]: {
+    rotulo: () => t('LIGACAO_NO_PAINEL.PAGINA.SELO_FEITA'),
     icon: 'i-lucide-phone-outgoing',
     class: 'bg-n-slate-3 text-n-slate-11',
   },
   [CALL_KIND.MISSED]: {
+    rotulo: () => t('LIGACAO_NO_PAINEL.PAGINA.SELO_PERDIDA'),
     icon: 'i-lucide-phone-missed',
     class: 'bg-n-ruby-3 text-n-ruby-11',
   },
   [CALL_KIND.NO_REPLY]: {
+    rotulo: () => t('LIGACAO_NO_PAINEL.PAGINA.SELO_SEM_RESPOSTA'),
     icon: 'i-lucide-phone-outgoing',
     class: 'bg-n-amber-3 text-n-amber-11',
   },
   [CALL_KIND.FAILED]: {
+    rotulo: () => t('LIGACAO_NO_PAINEL.PAGINA.SELO_FALHOU'),
     icon: 'i-lucide-phone-off',
     class: 'bg-n-ruby-3 text-n-ruby-11',
   },
@@ -49,6 +56,6 @@ const config = computed(() => KIND_CONFIG[props.kind]);
     :class="config.class"
   >
     <Icon :icon="config.icon" class="size-3 flex-shrink-0" />
-    <span>{{ t(`CALLS_PAGE.STATUS.${kind.toUpperCase()}`) }}</span>
+    <span>{{ config.rotulo() }}</span>
   </span>
 </template>

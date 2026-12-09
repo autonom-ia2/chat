@@ -154,7 +154,16 @@
       "MENU": "Calls",
       "TITULO": "Calls",
       "TODAS": "All calls",
-      "TODAS_CONTAGEM": "All calls ({count})"
+      "TODAS_CONTAGEM": "All calls ({count})",
+      "SELO_EM_ANDAMENTO": "Ongoing",
+      "SELO_RECEBIDA": "Incoming",
+      "SELO_FEITA": "Outgoing",
+      "SELO_PERDIDA": "Missed",
+      "SELO_SEM_RESPOSTA": "No reply",
+      "SELO_FALHOU": "Failed",
+      "NINGUEM_ATENDEU": "Nobody answered this call",
+      "NAO_CONECTOU": "This call could not connect",
+      "NENHUMA": "No calls found"
     },
     "CHAVE_DA_IA": {
       "VEIO_DA_LIGACAO": "You came from the call with {nome}. After saving the key, you go back to it and the summary starts on its own.",
@@ -172,7 +181,10 @@
       "NAO_SALVOU": "Could not save right now. Tap Save again in a moment.",
       "TROCAR_TITULO": "Change the key",
       "SUBSTITUI": "The new key replaces the saved one. It starts with sk-.",
-      "EXEMPLO": "sk-..."
+      "EXEMPLO": "sk-...",
+      "MOTIVO_RECUSADA": "OpenAI refused the saved key, so call summaries are paused. Create a new key and paste it in the field.",
+      "IR_PARA_O_CAMPO": "Paste the new key",
+      "JA_TENHO_A_CHAVE": "I already have the key"
     }
   }
 }

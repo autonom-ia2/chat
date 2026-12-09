@@ -73,7 +73,7 @@ const LINK_BILLING =
         :href="LINK_BILLING"
         target="_blank"
         rel="noopener noreferrer"
-        class="text-sm font-medium text-n-blue-text hover:underline"
+        class="inline-flex items-center gap-1 min-h-11 text-sm font-medium text-n-blue-11 underline underline-offset-2"
       >
         {{ t('INTEGRATION_APPS.OPENAI_KEY_GUIDE.LINKS.BILLING') }}
       </a>
@@ -81,7 +81,7 @@ const LINK_BILLING =
         :href="LINK_CHAVES"
         target="_blank"
         rel="noopener noreferrer"
-        class="text-sm font-medium text-n-blue-text hover:underline"
+        class="inline-flex items-center gap-1 min-h-11 text-sm font-medium text-n-blue-11 underline underline-offset-2"
       >
         {{ t('INTEGRATION_APPS.OPENAI_KEY_GUIDE.LINKS.KEYS') }}
       </a>

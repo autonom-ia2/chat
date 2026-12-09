@@ -154,7 +154,16 @@
       "MENU": "Ligações",
       "TITULO": "Ligações",
       "TODAS": "Todas as ligações",
-      "TODAS_CONTAGEM": "Todas as ligações ({count})"
+      "TODAS_CONTAGEM": "Todas as ligações ({count})",
+      "SELO_EM_ANDAMENTO": "Em andamento",
+      "SELO_RECEBIDA": "Recebida",
+      "SELO_FEITA": "Feita",
+      "SELO_PERDIDA": "Perdida",
+      "SELO_SEM_RESPOSTA": "Sem resposta",
+      "SELO_FALHOU": "Não conectou",
+      "NINGUEM_ATENDEU": "Ninguém atendeu esta ligação",
+      "NAO_CONECTOU": "Não deu para conectar esta ligação",
+      "NENHUMA": "Nenhuma ligação encontrada"
     },
     "CHAVE_DA_IA": {
       "VEIO_DA_LIGACAO": "Você veio da ligação com {nome}. Depois de salvar a chave, você volta para ela e o resumo começa sozinho.",
@@ -172,7 +181,10 @@
       "NAO_SALVOU": "Não deu para salvar agora. Toque em Salvar de novo daqui a pouco.",
       "TROCAR_TITULO": "Trocar a chave",
       "SUBSTITUI": "A chave nova substitui a que está salva. Ela começa com sk-.",
-      "EXEMPLO": "sk-..."
+      "EXEMPLO": "sk-...",
+      "MOTIVO_RECUSADA": "A OpenAI recusou a chave salva, e o resumo das ligações está parado. Crie uma chave nova e cole no campo.",
+      "IR_PARA_O_CAMPO": "Colar a chave nova",
+      "JA_TENHO_A_CHAVE": "Já tenho a chave"
     }
   }
 }

@@ -2,7 +2,7 @@
 import { computed } from 'vue';
 import { useRoute } from 'vue-router';
 import { useI18n } from 'vue-i18n';
-import { relativeDayTimestamp } from 'shared/helpers/timeHelper';
+import { quandoFoiALigacao } from 'dashboard/components-next/conversa-canal/ligacao/ligacao';
 import { useExactTimestamp } from 'shared/composables/useExactTimestamp';
 import { getInboxVoiceIcon } from 'dashboard/helper/inbox';
 import Avatar from 'dashboard/components-next/avatar/Avatar.vue';
@@ -24,7 +24,7 @@ const props = defineProps({
 
 const exactTimestamp = useExactTimestamp();
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
 const route = useRoute();
 
 const kind = computed(() => getCallKind(props.call));
@@ -52,11 +52,13 @@ const agentActionLabel = computed(() => {
 });
 
 const resultLabel = computed(() => {
-  if (kind.value === CALL_KIND.MISSED) return t('CALLS_PAGE.ROW.NO_AGENT');
+  if (kind.value === CALL_KIND.MISSED)
+    return t('LIGACAO_NO_PAINEL.PAGINA.NINGUEM_ATENDEU');
   if (kind.value === CALL_KIND.NO_REPLY) {
     return t('CALLS_PAGE.ROW.NO_CONTACT_ANSWER');
   }
-  if (kind.value === CALL_KIND.FAILED) return t('CALLS_PAGE.ROW.FAILED');
+  if (kind.value === CALL_KIND.FAILED)
+    return t('LIGACAO_NO_PAINEL.PAGINA.NAO_CONECTOU');
   if (kind.value === CALL_KIND.ONGOING) {
     return props.call.status === VOICE_CALL_STATUS.RINGING
       ? t('CALLS_PAGE.ROW.RINGING')
@@ -70,7 +72,11 @@ const providerIcon = computed(() =>
 );
 
 const createdAtLabel = computed(() =>
-  relativeDayTimestamp(props.call.createdAt, t('CALLS_PAGE.ROW.YESTERDAY'))
+  quandoFoiALigacao(
+    props.call.createdAt,
+    t('CALLS_PAGE.ROW.YESTERDAY'),
+    locale.value
+  )
 );
 
 const createdAtTooltip = computed(() => exactTimestamp(props.call.createdAt));
@@ -121,7 +127,8 @@ const conversationRoute = computed(() => ({
           />
         </RouterLink>
       </div>
-      <div class="flex items-center gap-1.5 min-w-0">
+      <!-- No celular a linha quebra em vez de cortar o nome de quem atendeu e o da caixa (#3508). -->
+      <div class="flex flex-wrap items-center gap-x-1.5 gap-y-1 min-w-0">
         <template v-if="agentActionLabel">
           <span class="text-label-small text-n-slate-10 shrink-0">
             {{ agentActionLabel }}
@@ -132,16 +139,16 @@ const conversationRoute = computed(() => ({
             :size="20"
             rounded-full
           />
-          <span class="text-body-main truncate text-n-slate-12 min-w-0">
+          <span class="text-body-main text-n-slate-12 min-w-0 break-words">
             {{ call.agent.name }}
           </span>
         </template>
-        <span v-else class="text-body-main truncate text-n-slate-10 min-w-0">
+        <span v-else class="text-body-main text-n-slate-10 min-w-0 break-words">
           {{ resultLabel }}
         </span>
         <span class="w-px h-3 bg-n-strong shrink-0" />
         <Icon :icon="providerIcon" class="size-4 text-n-slate-11 shrink-0" />
-        <span class="text-body-main truncate text-n-slate-11 min-w-0">
+        <span class="text-body-main text-n-slate-11 min-w-0 break-words">
           {{ call.inbox.name }}
         </span>
         <span

@@ -166,7 +166,7 @@ onMounted(async () => {
           class="flex items-center justify-center py-16"
         >
           <span class="text-base text-n-slate-11">
-            {{ t('CALLS_PAGE.EMPTY_STATE') }}
+            {{ t('LIGACAO_NO_PAINEL.PAGINA.NENHUMA') }}
           </span>
         </div>
         <template v-else>

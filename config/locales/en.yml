@@ -441,8 +441,8 @@ en:
       voice_call_missed: 'Missed call · %{inbox_name}'
       ia_da_conta: 'Account AI'
     ia_da_conta:
-      chave_invalida: 'Account AI: the OpenAI key was refused. Call summaries are stopped until the key is changed.'
-      sem_credito: 'Account AI: the OpenAI credit ran out. Call summaries come back on their own once there is credit.'
+      chave_invalida: 'The OpenAI key was refused. Call summaries are stopped until the key is changed.'
+      sem_credito: 'The OpenAI credit ran out. Call summaries come back on their own once there is credit.'
     attachment: 'Attachment'
     no_content: 'No content'
     conversation_audience:

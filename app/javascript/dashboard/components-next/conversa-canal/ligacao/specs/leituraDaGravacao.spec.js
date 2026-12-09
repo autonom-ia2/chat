@@ -1,5 +1,6 @@
 // #3508 — a leitura da gravação e do resumo da ligação, no cartão da conversa e na página Ligações.
 import {
+  quandoFoiALigacao,
   LINK_CREDITO_DA_OPENAI,
   destinoDaChave,
   gravacaoDaLigacao,
@@ -113,7 +114,10 @@ describe('destinoDaChave', () => {
       params: { integration_id: 'crm_kanban_ai' },
       query: { voltar: '42' },
     });
-    expect(destinoDaChave('chave_invalida', null).rota.query).toEqual({});
+    // A chave recusada leva o motivo: a página diz por que a pessoa está ali.
+    expect(destinoDaChave('chave_invalida', null).rota.query).toEqual({
+      motivo: 'chave_invalida',
+    });
   });
 });
 
@@ -156,5 +160,31 @@ describe('página Ligações', () => {
   it('os problemas da chave e a ligação sem gravação não têm linha', () => {
     expect(linhaDaGravacao(pronta({ estado: 'chave_invalida' }))).toBeNull();
     expect(linhaDaGravacao({ recordingUrl: null })).toBeNull();
+  });
+});
+
+describe('quandoFoiALigacao', () => {
+  const agora = new Date(2026, 11, 9, 15, 0);
+  const em = (...partes) => new Date(...partes).getTime() / 1000;
+
+  it('hoje, a hora no jeito do idioma (24 h em pt_BR)', () => {
+    expect(
+      quandoFoiALigacao(em(2026, 11, 9, 13, 58), 'Ontem', 'pt_BR', agora)
+    ).toBe('13:58');
+    expect(
+      quandoFoiALigacao(em(2026, 11, 9, 13, 58), 'Yesterday', 'en', agora)
+    ).toMatch(/1:58/);
+  });
+
+  it('ontem, o rótulo; antes, o dia (e o ano se for de outro ano)', () => {
+    expect(
+      quandoFoiALigacao(em(2026, 11, 8, 9, 0), 'Ontem', 'pt_BR', agora)
+    ).toBe('Ontem');
+    expect(
+      quandoFoiALigacao(em(2026, 10, 3, 9, 0), 'Ontem', 'pt_BR', agora)
+    ).toMatch(/3/);
+    expect(
+      quandoFoiALigacao(em(2025, 10, 3, 9, 0), 'Ontem', 'pt_BR', agora)
+    ).toMatch(/2025/);
   });
 });

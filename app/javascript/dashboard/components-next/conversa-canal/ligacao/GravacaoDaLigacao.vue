@@ -134,6 +134,7 @@ const quemFalou = fala =>
 const TEXTO = 'text-[14px] leading-[20px] text-[#0A0A0A] dark:text-[#FAFAFA]';
 const APOIO = 'text-[13px] leading-[18px] text-[#3B3B3B] dark:text-[#D1D1D1]';
 const VERDE = 'text-[#008069] dark:text-[#21C063]';
+const FALAS_LONGAS = 8;
 const corDeQuemFalou = fala =>
   fala.lado === 'cliente' ? 'text-[#0A0A0A] dark:text-[#FAFAFA]' : VERDE;
 </script>
@@ -339,8 +340,9 @@ const corDeQuemFalou = fala =>
             </span>
           </li>
         </ol>
+        <!-- O segundo "Esconder" só em conversa longa, quando o primeiro já saiu da tela. -->
         <button
-          v-if="aberta"
+          v-if="aberta && estado.falas.length > FALAS_LONGAS"
           type="button"
           class="self-start flex items-center gap-1 min-h-11 -my-2 px-0 text-[14px] font-medium bg-transparent"
           :class="VERDE"
@@ -389,7 +391,7 @@ const corDeQuemFalou = fala =>
               variant="outline"
               color="slate"
               size="sm"
-              class="!h-11"
+              class="!h-11 !bg-n-solid-1 !text-n-slate-12"
               :is-loading="pedindo"
               data-tentar-agora
               @click="tentarDeNovo"
