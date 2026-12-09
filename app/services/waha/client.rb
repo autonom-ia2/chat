@@ -241,8 +241,8 @@ module Waha
       )
       unless response.success?
         error_class = response.code == 404 ? NotFound : Error
-        raise error_class.new("WAHA #{method.upcase} #{path} -> #{error_detail(response, body)}", status: response.code,
-                                                                                                motivo: motivo_do_corpo(response))
+        mensagem = "WAHA #{method.upcase} #{path} -> #{error_detail(response, body)}"
+        raise error_class.new(mensagem, status: response.code, motivo: motivo_do_corpo(response))
       end
 
       response.parsed_response
