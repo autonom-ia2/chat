@@ -616,6 +616,8 @@ cmd_seed() {
 cmd_variaveis() {
   local arquivo=${1:?uso: bin/demo variaveis <slug> <arquivo>} modo dono eu pasta
   [ -f "$arquivo" ] || falha "arquivo não existe: $arquivo"
+  # Link simbólico: as conferências abaixo olhariam o link, não o arquivo para onde ele aponta.
+  [ ! -L "$arquivo" ] || falha "$arquivo é um link simbólico; passe o caminho do arquivo de verdade"
   modo=$(/usr/bin/stat -f '%Lp' "$arquivo") || falha "stat falhou em $arquivo"
   dono=$(/usr/bin/stat -f '%u' "$arquivo") || falha "stat falhou em $arquivo"
   eu=$(/usr/bin/id -u) || falha "id falhou; não sei quem sou"

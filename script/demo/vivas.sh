@@ -1,6 +1,7 @@
 # shellcheck shell=bash
 # Kit de demo (#2965): lista as demos vivas desta máquina, uma por linha: "<slug> <o que está ligado>"
-# (ex.: "2140-kit rails,vite,redis"). Viva = demo registrada (demo.env) com Rails, Vite ou Redis escutando. Só leitura.
+# (ex.: "2140-kit rails,vite,redis"). Viva = demo registrada (demo.env) com Rails, Vite ou Redis escutando, ou com o
+# Sidekiq (demo com o motor WAHA, #3557) de pé: ele não escuta porta, então conta o líder do grupo gravado. Só leitura.
 # O bin/demo manda este arquivo pelo stdin de um bash (ssh, ou neste Mac): consulta a máquina sem deixar pasta nela.
 # Erro do lsof ou do awk, ou porta estranha num demo.env, para tudo: nunca vira "nenhuma demo viva".
 set -euo pipefail
@@ -34,5 +35,10 @@ for estado in "$RAIZ"/*/demo.env; do
     case "$porta" in '' | *[!0-9]*) falha "porta inválida em $estado (${par#*=}='$porta')" ;; esac
     case "$PORTAS" in *" $porta "*) ligado="$ligado,${par%%=*}" ;; esac
   done
+  if [ -f "$pasta/pids/sidekiq.pgid" ]; then
+    pgid=$(/bin/cat "$pasta/pids/sidekiq.pgid") || falha "não li $pasta/pids/sidekiq.pgid"
+    case "$pgid" in '' | *[!0-9]*) falha "pgid inválido em $pasta/pids/sidekiq.pgid ('$pgid')" ;; esac
+    if /bin/ps -p "$pgid" > /dev/null; then ligado="$ligado,sidekiq"; fi
+  fi
   [ -z "$ligado" ] || echo "${pasta##*/} ${ligado#,}"
 done

@@ -126,8 +126,10 @@ banco_existe() {
 # As chaves (SECRET_KEY_BASE e as do Active Record) nunca passam pelo argv, que qualquer usuário vê no `ps`: o
 # bash abaixo lê cada uma do arquivo 0600 em $L/chaves e exporta no próprio ambiente, que o processo herda.
 # Arquivo ausente ou vazio para tudo. O `env` final aceita VAR=valor antes do comando (DEMO_FLAG=... no flag).
-# O arquivo de variáveis da demo ($VARIAVEIS), se existir, entra do mesmo jeito: linha a linha, só nomes de
-# PERMITIDAS (o gravar_variaveis já conferiu; aqui a lista vale de novo para arquivo mexido à mão).
+# O arquivo de variáveis da demo ($VARIAVEIS) entra do mesmo jeito, linha a linha, só com nomes de PERMITIDAS (o
+# gravar_variaveis já conferiu; aqui a lista vale de novo para arquivo mexido à mão). Só no Rails e no Sidekiq, que
+# chamam com COM_VARIAVEIS=$VARIAVEIS: pnpm install (e os scripts das dependências), migrate, seed e prints não
+# recebem o segredo.
 # Rails e Vite sobem por `ruby bin/rails` e `ruby bin/vite`, os binstubs do próprio app (quem chama já está em
 # $SNAP), e não por `bundle exec rails|vite`: o `bundle exec` procura o lançador da gem no bin/ do Ruby
 # compartilhado, e esse lançador pode não existir (M4, 12/11/2026: "bundler: command not found: vite"). O binstub
@@ -164,7 +166,7 @@ demo_env() {
     POSTGRES_HOST="$PG_HOST" POSTGRES_PORT="$PG_PORT" POSTGRES_DATABASE="$DB" \
     POSTGRES_USERNAME="$ROLE" POSTGRES_PASSWORD= \
     REDIS_URL="redis://127.0.0.1:$REDIS_PORT/0" REDIS_PASSWORD= \
-    DEMO_CHAVES="$L/chaves" DEMO_VARIAVEIS="$VARIAVEIS" DEMO_PERMITIDAS="$PERMITIDAS" \
+    DEMO_CHAVES="$L/chaves" DEMO_VARIAVEIS="${COM_VARIAVEIS:-}" DEMO_PERMITIDAS="$PERMITIDAS" \
     FRONTEND_URL="http://localhost:$RAILS_PORT" ENABLE_ACCOUNT_SIGNUP=false \
     VITE_RUBY_PORT="$VITE_PORT" VITE_RUBY_HOST=localhost VITE_RUBY_AUTO_BUILD=false \
     VITE_RUBY_DEV_SERVER_CONNECT_TIMEOUT=2 NODE_OPTIONS=--max-old-space-size=4096 \
@@ -416,14 +418,14 @@ preparar() {
 }
 
 # Processos de longa duração: o subir chama estes por nohup, cada um num grupo de processos próprio.
-_rails() { carregar_estado; cd "$SNAP"; demo_env ruby bin/rails s -p "$RAILS_PORT" -b 127.0.0.1; }
+_rails() { carregar_estado; cd "$SNAP"; COM_VARIAVEIS=$VARIAVEIS demo_env ruby bin/rails s -p "$RAILS_PORT" -b 127.0.0.1; }
 _vite() { carregar_estado; cd "$SNAP"; demo_env ruby bin/vite dev; }
 # Sem `bundle exec sidekiq` pelo mesmo motivo do Rails e do Vite: o lançador da gem pode não estar no bin/ do Ruby
 # compartilhado. O Bundler acha o executável dentro da gem.
 _sidekiq() {
   carregar_estado
   cd "$SNAP"
-  demo_env ruby -rbundler/setup -e 'load Gem.bin_path("sidekiq", "sidekiq")' -- -C config/sidekiq.yml
+  COM_VARIAVEIS=$VARIAVEIS demo_env ruby -rbundler/setup -e 'load Gem.bin_path("sidekiq", "sidekiq")' -- -C config/sidekiq.yml
 }
 
 # Sobe o servidor num grupo de processos novo (setpgrp + exec): o PID lançado é o PGID, e o descer derruba o
@@ -487,6 +489,7 @@ subir() {
 # O Sidekiq só roda na demo com o arquivo de variáveis (demo com o motor WAHA). Sem o arquivo, um Sidekiq que tenha
 # ficado de antes é parado: a demo comum continua sem executar job.
 subir_sidekiq() {
+  SIDEKIQ_NOVO=false
   grupo_da_demo sidekiq
   if [ ! -f "$VARIAVEIS" ]; then
     parar_servico sidekiq || falha "o Sidekiq de antes não parou"
@@ -495,11 +498,13 @@ subir_sidekiq() {
   [ -z "$GRUPO" ] || return 0
   parar_servico sidekiq || falha "o Sidekiq anterior não parou; não subi outro por cima"
   lancar sidekiq "$L/sidekiq.log"
+  SIDEKIQ_NOVO=true
 }
 
 # Sidekiq que morre no boot (config, Redis) não escuta porta: confere que o grupo segue vivo depois de uns segundos.
+# Só o que acabou de subir; o que já estava no ar não faz esperar.
 conferir_sidekiq() {
-  [ -f "$VARIAVEIS" ] || return 0
+  $SIDEKIQ_NOVO || return 0
   sleep "$ESPERA_SIDEKIQ_SEGUNDOS"
   grupo_da_demo sidekiq
   [ -n "$GRUPO" ] || { /usr/bin/tail -20 "$L/sidekiq.log"; falha "o Sidekiq não ficou de pé (log $L/sidekiq.log)"; }
@@ -683,6 +688,7 @@ conferir_variaveis() {
     [ -n "$valor" ] || { echo "linha $n: $nome sem valor" >&2; return 1; }
     case "$valor" in
       \"* | \'*) echo "linha $n: $nome com aspas; escreva o valor sem aspas" >&2; return 1 ;;
+      [[:blank:]]* | *[[:blank:]]) echo "linha $n: $nome com espaço no começo ou no fim do valor" >&2; return 1 ;;
       *$'\r'*) echo "linha $n: $nome com fim de linha do Windows (CRLF); salve o arquivo com LF" >&2; return 1 ;;
     esac
     VISTOS="$VISTOS$nome "
