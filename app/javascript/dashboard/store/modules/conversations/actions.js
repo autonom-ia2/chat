@@ -638,12 +638,10 @@ const actions = {
     if (!chat?.historicoFalhou) return true;
     const { after } = chat.historicoFalhou;
     const carregou = await carregarHistorico({ commit, dispatch }, chat, after);
-    // Mesmo aviso de quem abriu a conversa: a tela vai para o fim, ou até a mensagem do link.
+    // Mesmo aviso de quem abriu a conversa, sem mensagem: a tela vai para o fim ou, com a pele, até a mensagem pedida
+    // que ficou guardada esperando o histórico (a mais recente, se a pessoa escolheu outra nesse meio tempo).
     if (carregou) {
-      emitter.emit(BUS_EVENTS.SCROLL_TO_MESSAGE, {
-        messageId: after,
-        conversationId,
-      });
+      emitter.emit(BUS_EVENTS.SCROLL_TO_MESSAGE, { conversationId });
     }
     return carregou;
   },

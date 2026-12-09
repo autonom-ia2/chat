@@ -163,11 +163,15 @@
       "ENQUETE_AVISO_VARIAS": "You can choose more than one"
     },
     "HISTORICO_QUE_NAO_ABRIU": {
-      "TITULO": "The messages in this conversation didn't open",
+      "TITULO": "The earlier messages in this conversation didn't open",
       "TEXTO": "We're already trying again, no need to do anything.",
-      "TEXTO_PODE_RESPONDER": "We're already trying again, no need to do anything. Meanwhile, you can reply as usual below.",
+      "TEXTO_PODE_RESPONDER": "We're already trying again, no need to do anything. Meanwhile, you can reply below.",
+      "TEXTO_DEMORANDO": "It's been a few minutes and it still hasn't opened. We keep trying. If you need these messages now, contact support.",
+      "TEXTO_DEMORANDO_PODE_RESPONDER": "It's been a few minutes and it still hasn't opened. You can reply below. If you need these messages now, contact support.",
       "TENTAR_AGORA": "Try now",
-      "PROXIMA": "Trying again in {segundos} s",
+      "PROXIMA": "Trying again in {segundos} second | Trying again in {segundos} seconds",
+      "AINDA_NAO": "Still not open. Trying again in {segundos} second | Still not open. Trying again in {segundos} seconds",
+      "AINDA_NAO_CURTO": "Still not open.",
       "TENTANDO": "Opening…"
     },
     "JANELA_FECHADA": {

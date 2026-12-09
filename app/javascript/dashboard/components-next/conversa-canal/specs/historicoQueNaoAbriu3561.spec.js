@@ -88,7 +88,6 @@ describe('histórico que não abriu (#3561): a loja', () => {
     expect(conversa().dataFetched).toBe(true);
     expect(conversa().historicoFalhou).toBeNull();
     expect(emitter.emit).toHaveBeenCalledWith(BUS_EVENTS.SCROLL_TO_MESSAGE, {
-      messageId: undefined,
       conversationId: CONVERSA,
     });
   });
@@ -107,8 +106,8 @@ describe('histórico que não abriu (#3561): a loja', () => {
       ([params]) => params
     );
     expect(pedido).toMatchObject({ after: '90', before: 100 });
+    // Não força a mensagem do primeiro link: a tela vai até a pedida por último, que ela guardou (Codex, #3561).
     expect(emitter.emit).toHaveBeenCalledWith(BUS_EVENTS.SCROLL_TO_MESSAGE, {
-      messageId: '90',
       conversationId: CONVERSA,
     });
   });
@@ -213,10 +212,12 @@ describe('histórico que não abriu (#3561): o aviso', () => {
   it('diz o que houve em palavras simples, com o botão e a próxima tentativa', () => {
     montar({ podeResponder: true });
 
-    expect(wrapper.text()).toContain('As mensagens desta conversa não abriram');
-    expect(wrapper.text()).toContain('dá para responder normalmente');
+    expect(wrapper.text()).toContain(
+      'As mensagens anteriores desta conversa não abriram'
+    );
+    expect(wrapper.text()).toContain('você pode responder aqui embaixo');
     expect(wrapper.find('[data-tentar-agora]').text()).toBe('Tentar agora');
-    expect(proxima()).toBe('Nova tentativa em 5 s');
+    expect(proxima()).toBe('Tentando de novo em 5 segundos');
   });
 
   it('quem só lê não é mandado responder', () => {
@@ -227,22 +228,25 @@ describe('histórico que não abriu (#3561): o aviso', () => {
 
   it('tenta sozinho, com esperas que crescem até um minuto', async () => {
     montar();
+    expect(wrapper.text()).not.toContain('fale com o suporte');
 
     await passar(4);
     expect(tentar).not.toHaveBeenCalled();
-    expect(proxima()).toBe('Nova tentativa em 1 s');
+    expect(proxima()).toBe('Tentando de novo em 1 segundo');
 
     await passar(1);
     expect(tentar).toHaveBeenCalledTimes(1);
     expect(tentar.mock.calls[0][1]).toBe(CONVERSA);
-    expect(proxima()).toBe('Nova tentativa em 10 s');
+    expect(proxima()).toBe('Tentando de novo em 10 segundos');
 
     await passar(10);
     await passar(20);
     await passar(40);
     await passar(60);
     expect(tentar).toHaveBeenCalledTimes(5);
-    expect(proxima()).toBe('Nova tentativa em 60 s');
+    // Uns dois minutos sem abrir: o aviso diz quem resolve, sem prometer que alguém já foi avisado.
+    expect(wrapper.text()).toContain('fale com o suporte');
+    expect(proxima()).toBe('Tentando de novo em 60 segundos');
     await passar(60);
     expect(tentar).toHaveBeenCalledTimes(6);
   });
@@ -264,7 +268,53 @@ describe('histórico que não abriu (#3561): o aviso', () => {
     expect(proxima()).toBe('Tentando abrir…');
     responder(false);
     await flushPromises();
-    expect(proxima()).toBe('Nova tentativa em 10 s');
+    // O toque que não resolveu tem resposta: o botão não parece quebrado.
+    expect(proxima()).toBe('Ainda não abriu. Tentando de novo em 10 segundos');
+    await passar(10);
+    expect(proxima()).toBe('Tentando de novo em 20 segundos');
+  });
+
+  it('demorando, quem pode responder continua sabendo disso, e o "ainda não abriu" não se repete', async () => {
+    montar({ podeResponder: true });
+    const tocar = async () => {
+      await wrapper.find('[data-tentar-agora]').trigger('click');
+      await flushPromises();
+    };
+
+    await tocar();
+    await tocar();
+    await tocar();
+    await tocar();
+
+    expect(wrapper.text()).toContain('Você pode responder aqui embaixo');
+    expect(wrapper.text()).toContain('fale com o suporte');
+    expect(proxima()).toBe('Tentando de novo em 60 segundos');
+  });
+
+  it('o leitor de tela ouve o toque e a falha dele, não a tentativa sozinha de minuto em minuto', async () => {
+    let responder;
+    tentar.mockImplementation(
+      () =>
+        new Promise(resolve => {
+          responder = resolve;
+        })
+    );
+    montar();
+    const anuncio = () =>
+      wrapper.find('[role="status"] .sr-only').exists()
+        ? wrapper.find('[role="status"] .sr-only').text()
+        : '';
+
+    await passar(5);
+    expect(anuncio()).toBe('');
+    responder(false);
+    await flushPromises();
+
+    await wrapper.find('[data-tentar-agora]').trigger('click');
+    expect(anuncio()).toBe('Tentando abrir…');
+    responder(false);
+    await flushPromises();
+    expect(anuncio()).toBe('Ainda não abriu.');
   });
 
   it('carregou: para de tentar', async () => {
