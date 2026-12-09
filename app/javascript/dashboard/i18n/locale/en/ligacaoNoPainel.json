@@ -122,15 +122,25 @@
       "NOME_E_DURACAO": "{nome} · {duracao}",
       "MINUTOS": "{min} min {seg} s",
       "SEGUNDOS": "{seg} s",
-      "FEITA_POR": "Call made by {nome}",
+      "FEITA_POR": "{nome} called",
       "MOTIVO_OCUPADO": "the customer was on another call",
       "MOTIVO_RECUSADA": "the customer declined",
       "MOTIVO_NAO_ATENDEU": "the customer didn't answer",
       "MOTIVO_NAO_CHEGOU": "didn't reach the customer's phone",
       "MOTIVO_CANCELADA": "cancelled before the customer answered",
       "MOTIVO_CAIU": "the call dropped",
-      "CAIU_DEPOIS": "dropped after {duracao}",
-      "MOTIVO_AO_LADO": "· {motivo}"
+      "CAIU_DEPOIS": "Dropped after {duracao}",
+      "MOTIVO_AO_LADO": "· {motivo}",
+      "DETALHE": {
+        "CHAMANDO": "Calling…",
+        "ENCERRADA": "Call ended",
+        "OCUPADO": "The customer was on another call",
+        "RECUSADA": "The customer declined",
+        "NAO_ATENDEU": "The customer didn't answer",
+        "NAO_CHEGOU": "Didn't reach the customer's phone",
+        "CANCELADA": "Cancelled before the customer answered",
+        "CAIU": "The call dropped"
+      }
     },
     "CAIXA": {
       "ABA": "Calls",
