@@ -45,12 +45,10 @@ const config = computed(() => KIND_CONFIG[props.kind]);
 
 <template>
   <span
-    class="inline-flex items-center justify-center w-20 gap-1.5 h-6 px-1 rounded-md text-label-small shrink-0"
+    class="inline-flex items-center justify-center min-w-20 gap-1.5 h-6 px-2 rounded-md text-label-small whitespace-nowrap shrink-0"
     :class="config.class"
   >
     <Icon :icon="config.icon" class="size-3 flex-shrink-0" />
-    <span class="truncate">{{
-      t(`CALLS_PAGE.STATUS.${kind.toUpperCase()}`)
-    }}</span>
+    <span>{{ t(`CALLS_PAGE.STATUS.${kind.toUpperCase()}`) }}</span>
   </span>
 </template>
