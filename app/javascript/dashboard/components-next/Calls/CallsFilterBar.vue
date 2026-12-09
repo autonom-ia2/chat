@@ -154,8 +154,10 @@ const applyMoreFilter = ({ action, value }) => {
       <span v-if="!activity" class="text-heading-3 text-n-slate-11 shrink-0">
         {{
           totalCount === null
-            ? t('CALLS_PAGE.ALL_CALLS')
-            : t('CALLS_PAGE.ALL_CALLS_COUNT', { count: totalCount })
+            ? t('LIGACAO_NO_PAINEL.PAGINA.TODAS')
+            : t('LIGACAO_NO_PAINEL.PAGINA.TODAS_CONTAGEM', {
+                count: totalCount,
+              })
         }}
       </span>
       <Button

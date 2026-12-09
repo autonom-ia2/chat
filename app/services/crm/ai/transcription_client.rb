@@ -8,6 +8,10 @@ module Crm
     class TranscriptionClient
       class Error < StandardError; end
 
+      # #3508: os trechos com tempo (`verbose_json` com `segments`) só existem no whisper-1: os modelos
+      # gpt-4o-*-transcribe devolvem só o texto. Fixo, sem depender de CRM_AI_TRANSCRIBE_MODEL.
+      SEGMENTS_MODEL = 'whisper-1'.freeze
+
       def initialize(credential:)
         @credential = credential
       end
@@ -35,6 +39,16 @@ module Crm
         raise
       ensure
         FileUtils.rm_f(temp_file_path) if temp_file_path.present?
+      end
+
+      # O texto em trechos, com o tempo de cada um (verbose_json), de um arquivo local. A ligação gravada (#3508) usa os
+      # tempos para pôr as falas dos dois lados em ordem. Sem log de conteúdo, como o `transcribe`.
+      def transcribe_segments(path)
+        File.open(path, 'rb') do |file|
+          client.audio.transcribe(
+            parameters: { model: SEGMENTS_MODEL, file: file, temperature: 0.0, language: 'pt', response_format: 'verbose_json' }
+          )
+        end
       end
 
       private
