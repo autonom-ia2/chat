@@ -110,6 +110,7 @@ onBeforeUnmount(parar);
         :pode-reler="false"
         @tirar="tirar"
         @mandar-outro="seletor?.click()"
+        @mandar-novo="seletor?.click()"
       />
     </ul>
     <p v-else-if="materiais" class="m-0 text-sm text-n-slate-11">

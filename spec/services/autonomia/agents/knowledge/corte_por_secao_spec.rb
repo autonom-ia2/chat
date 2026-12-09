@@ -272,4 +272,62 @@ RSpec.describe Autonomia::Agents::Knowledge::CortePorSecao do
       )
     end
   end
+
+  # #1431 (PR 2a, #3536) — DOCX, MD e JSON não têm página: o trecho sai sem páginas, em vez de [nil, nil].
+  context 'with blocks without a page' do
+    let(:lista) { (1..8).map { |n| "Documento numero #{n} que o segurado precisa levar no dia da vistoria do carro." } }
+    let(:blocos) do
+      [{ tipo: :titulo, nivel: 1, texto: 'Documentos' },
+       { tipo: :paragrafo, texto: "Leve:\n#{lista.join("\n")}", itens: ['Leve:', *lista] }]
+    end
+
+    it 'leaves the pages out of the section piece and of the item pieces', :aggregate_failures do
+      trechos = described_class.new(blocos, documento: 'manual').trechos
+
+      expect(trechos.size).to be > 1
+      expect(trechos.pluck(:paginas)).to all(be_nil)
+    end
+  end
+
+  context 'with a budget' do
+    let(:blocos) { (1..20).flat_map { |n| [titulo("Secao #{n}", 1), paragrafo(franquia)] } }
+
+    it 'stops as soon as the pieces pass it' do
+      expect { cortar(blocos, orcamento: 1000) }.to raise_error(described_class::AcimaDoOrcamento)
+    end
+
+    it 'cuts everything when the pieces fit' do
+      expect(cortar(blocos, orcamento: 1_000_000).size).to eq(cortar(blocos).size)
+    end
+
+    # #3536 — antes, a seção inteira (os trechos dela e os de cada fileira) era montada antes de conferir o orçamento.
+    it 'stops at the piece that passes it, without cutting the rest of a long table', :aggregate_failures do
+      fileiras = (1..1000).map { |n| "#{'C' * 120}: valor #{n}" }
+      allow(Autonomia::Agents::Knowledge::Chunker).to receive(:keywords_for).and_call_original
+
+      expect { cortar([titulo('Precos', 1), { tipo: :tabela, texto: fileiras.join("\n"), itens: fileiras, pagina: 1 }], orcamento: 50_000) }
+        .to raise_error(described_class::AcimaDoOrcamento) { |erro| expect(erro.message.to_i).to be <= 50_000 + (described_class::MAXIMO * 2) }
+      expect(Autonomia::Agents::Knowledge::Chunker).to have_received(:keywords_for).at_most(fileiras.size / 10).times
+    end
+  end
+
+  # #3536 — a fileira repetida não pode tirar o trecho da seção da fileira única que vem depois dela.
+  it 'links a row that comes after many repeated rows to the piece that holds it', :aggregate_failures do
+    fileiras = (['Plano: Ouro | Valor: 90,00 | Rede: nacional ampla'] * 160) + ['Plano: Unico | Valor: 1,00 | Rede: so esta']
+    trechos = cortar([titulo('Precos', 1), { tipo: :tabela, texto: fileiras.join("\n"), itens: fileiras, pagina: 1 }])
+    unico = trechos.find { |trecho| trecho[:metadata][:material_type] == 'item' && trecho[:text].include?('Unico') }
+
+    expect(trechos[unico[:metadata][:trecho_da_secao]][:text]).to include(fileiras.last)
+    expect(trechos.select { |trecho| trecho[:text].end_with?(fileiras.first) && trecho[:metadata][:material_type] == 'item' })
+      .to all(satisfy { |item| item[:metadata][:trecho_da_secao].zero? })
+  end
+
+  it 'links every row of a table cut in many pieces to the piece of the section that holds it', :aggregate_failures do
+    fileiras = (1..300).map { |n| "Plano: P#{n} | Valor: #{n},00 | Rede: regional #{n}" }
+    trechos = cortar([titulo('Precos', 1), { tipo: :tabela, texto: fileiras.join("\n"), itens: fileiras, pagina: 1 }])
+    itens = trechos.select { |trecho| trecho[:metadata][:material_type] == 'item' }
+
+    expect(itens.size).to eq(300)
+    expect(itens).to all(satisfy { |item| trechos[item[:metadata][:trecho_da_secao]][:text].include?(item[:text].split("\n\n", 2).last) })
+  end
 end

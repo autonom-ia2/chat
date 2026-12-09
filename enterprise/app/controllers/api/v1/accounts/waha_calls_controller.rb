@@ -1,17 +1,51 @@
 # Ligações de voz da caixa WAHA atendidas pelo painel (#3502): atender, recusar, desligar, senha nova do áudio, a
-# ligação em curso de quem recarregou a página, e a chave da caixa (aba Ligações). Mesmos códigos do
+# ligação em curso de quem recarregou a página, e a chave da caixa (aba Ligações). #3509: ligar para o cliente
+# (`create`; #3564: `desistir`, o cancelamento antes de ligar), se dá para ligar numa conversa ou para um contato
+# (`destino`) e o limite opcional da caixa (`limite`). Mesmos códigos do
 # WhatsappCallsController: 409 para "já atendida" e "já terminou", 422 para o motor que não aceitou (e, com
 # `unknown_state`, para o motor que não respondeu a tempo nem disse depois se atendeu).
 class Api::V1::Accounts::WahaCallsController < Api::V1::Accounts::BaseController
+  # O `ref` é um uuid do navegador (36 caracteres); maior que isto, a marca do cancelamento não é gravada.
+  TAMANHO_DO_REF = 64
+
   before_action :exigir_a_flag
   before_action :set_call, only: %i[accept reject terminate audio_token resumir]
-  before_action :set_inbox, only: %i[chave mudar_chave]
-  before_action :exigir_quem_gerencia_a_caixa, only: :mudar_chave
+  before_action :exigir_quem_fez, only: %i[accept reject terminate]
+  before_action :set_inbox, only: %i[chave mudar_chave mudar_limite]
+  before_action :exigir_quem_gerencia_a_caixa, only: %i[mudar_chave mudar_limite]
 
   rescue_from Voice::CallErrors::NotRinging, Voice::CallErrors::CallFailed, with: :render_call_error
   rescue_from Voice::CallErrors::AlreadyAccepted, with: :render_already_accepted
   rescue_from Voice::CallErrors::CallAlreadyEnded, with: :render_ended
   rescue_from Waha::Ligacoes::Atendimento::EstadoIncerto, with: :render_unknown_state
+  rescue_from Waha::Ligacoes::Ligar::NaoLigou, with: :render_nao_ligou
+
+  # Ligar para o cliente da conversa, pela caixa dela. `ref` (uuid do navegador) evita duas ligações num toque duplo.
+  # `show?` é a regra de operar a conversa (a mesma do botão, canOperateConversation): quem só lê (conversation_view,
+  # que passa por `view?`) é recusado.
+  def create
+    @conversa = Current.account.conversations.find_by!(display_id: params[:conversation_id])
+    authorize @conversa, :show?
+    render json: Waha::Ligacoes::Ligar.new(conversation: @conversa, agent: Current.user, ref: params.require(:ref)).ligar
+  end
+
+  # Cancelou no cartão antes de o servidor ligar (#3564): o pedido em andamento com este `ref` não chama o cliente.
+  # A marca é só das ligações de quem cancelou.
+  def desistir
+    ref = params.require(:ref).to_s
+    return head :unprocessable_entity if ref.length > TAMANHO_DO_REF
+
+    Waha::Ligacoes::Ligar.desistir!(agent: Current.user, ref: ref)
+    head :no_content
+  end
+
+  # Dá para ligar? Pela conversa (botão do topo) ou pelo contato (ficha: a conversa mais recente dele numa caixa que liga).
+  def destino
+    conversa = conversa_do_destino
+    return render json: { pode_ligar: false } if conversa.nil?
+
+    render json: { pode_ligar: true, conversation_id: conversa.display_id, inbox_id: conversa.inbox_id }
+  end
 
   def accept
     render json: { audio_url: atendimento.atender, call: Waha::Ligacoes::Dados.de(@call) }
@@ -22,8 +56,9 @@ class Api::V1::Accounts::WahaCallsController < Api::V1::Accounts::BaseController
     head :ok
   end
 
+  # `sem_resposta`: o cartão da ligação feita desistiu de esperar o cliente (#3509); a conversa diz "não atendeu".
   def terminate
-    atendimento.desligar
+    atendimento.desligar(sem_resposta: ActiveModel::Type::Boolean.new.cast(params[:sem_resposta]) == true)
     head :ok
   end
 
@@ -52,19 +87,42 @@ class Api::V1::Accounts::WahaCallsController < Api::V1::Accounts::BaseController
 
   # Quem vê a caixa lê a chave; só quem gerencia as caixas muda (`pode_mudar`). `motivo` diz por que ainda não dá.
   def chave
-    render json: { disponivel: chave_da_caixa.disponivel?, motivo: chave_da_caixa.motivo, ligada: chave_da_caixa.ligada?,
-                   pode_mudar: policy(@inbox).update? }
+    render json: dados_da_chave(pode_mudar: policy(@inbox).update?)
+  end
+
+  # O limite opcional de ligações feitas por dia (#3509): `limite_por_dia` nulo desliga.
+  def mudar_limite
+    valor = params[:limite_por_dia].presence&.to_i
+    Waha::Ligacoes::Limite.new(@inbox).mudar!(valor)
+    render json: dados_da_chave(pode_mudar: true)
   end
 
   def mudar_chave
     chave_da_caixa.mudar!(ActiveModel::Type::Boolean.new.cast(params[:ligada]) == true)
-    render json: { disponivel: true, motivo: nil, ligada: chave_da_caixa.ligada?, pode_mudar: true }
+    render json: dados_da_chave(pode_mudar: true)
   rescue Waha::Ligacoes::Chave::Recusada => e
     Rails.logger.warn("[waha calls] chave da caixa #{@inbox.id} recusada: #{e.message}")
     render json: { error: 'not_changed' }, status: :unprocessable_entity
   end
 
   private
+
+  def dados_da_chave(pode_mudar:)
+    limite = Waha::Ligacoes::Limite.new(@inbox)
+    { disponivel: chave_da_caixa.disponivel?, motivo: chave_da_caixa.motivo, ligada: chave_da_caixa.ligada?, pode_mudar: pode_mudar,
+      liga: Waha::Ligacoes::Motor.new(@inbox).liga?, limite_por_dia: limite.por_dia, feitas_hoje: limite.feitas_hoje }
+  end
+
+  def conversa_do_destino
+    candidatas = if params[:conversation_id].present?
+                   Current.account.conversations.where(display_id: params[:conversation_id])
+                 else
+                   Current.account.conversations.where(contact_id: params.require(:contact_id)).reorder(last_activity_at: :desc).limit(10)
+                 end
+    candidatas.includes(:inbox, :contact, :contact_inbox).find do |conversa|
+      policy(conversa).show? && Waha::Ligacoes::Ligar.disponivel?(conversa)
+    end
+  end
 
   def atendimento
     @atendimento ||= Waha::Ligacoes::Atendimento.new(call: @call, agent: Current.user)
@@ -82,6 +140,14 @@ class Api::V1::Accounts::WahaCallsController < Api::V1::Accounts::BaseController
   def set_call
     @call = Current.account.calls.waha.find(params[:id])
     authorize @call.conversation, :show?
+  end
+
+  # A ligação feita (#3509) é de quem ligou: só ele, ou o administrador da conta, atende, recusa ou desliga.
+  def exigir_quem_fez
+    return unless @call.outgoing?
+    return if @call.accepted_by_agent_id == Current.user.id || Current.account_user&.administrator?
+
+    raise Pundit::NotAuthorizedError, 'Only the agent who placed the call'
   end
 
   def set_inbox
@@ -106,6 +172,21 @@ class Api::V1::Accounts::WahaCallsController < Api::V1::Accounts::BaseController
 
   def render_unknown_state
     render json: { error: 'unknown_state' }, status: :unprocessable_entity
+  end
+
+  # O cliente não foi chamado. Com a caixa desconectada, diz como esta pessoa reconecta ou a quem pedir (#3326).
+  def render_nao_ligou(erro)
+    corpo = { error: erro.motivo }
+    corpo.merge!(quem_reconecta) if erro.motivo == 'caixa_desconectada'
+    # Já em ligação: qual, para o cartão levar até ela ("Abrir a ligação").
+    corpo[:outra] = Waha::Ligacoes::Dados.de(erro.ligacao) if erro.ligacao
+    render json: corpo, status: :unprocessable_entity
+  end
+
+  def quem_reconecta
+    quem = Waha::Conexoes::QuemReconecta.new(@conversa.inbox)
+    caminho = quem.caminho(Current.user, Current.account_user)
+    { reconnect_via: caminho, ask_names: caminho ? [] : quem.a_quem_pedir, inbox_id: @conversa.inbox_id }
   end
 
   def render_ended

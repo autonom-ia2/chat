@@ -126,7 +126,7 @@ describe('cópia da criação em pt_BR', () => {
       'Fazer ajustes avançados'
     );
     expect(respondida.get('[data-ajustes]').text()).toContain(
-      'Duda fica parado até você ligar.'
+      'Duda só começa a trabalhar quando você ligar.'
     );
     semProibidas(respondida.text());
   });

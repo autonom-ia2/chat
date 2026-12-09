@@ -9,6 +9,7 @@ import MoreActions from './MoreActions.vue';
 import Avatar from 'next/avatar/Avatar.vue';
 import SLACardLabel from './components/SLACardLabel.vue';
 import ConversationCallButton from './ConversationCallButton.vue';
+import BotaoLigarWaha from 'dashboard/components-next/call/waha/BotaoLigarWaha.vue';
 import CrmConversationCardButton from './CrmConversationCardButton.vue';
 import BookingInviteButton from 'dashboard/components-next/Booking/BookingInviteButton.vue';
 import PassarParaButton from 'dashboard/components-next/PassarPara/PassarParaButton.vue';
@@ -230,6 +231,16 @@ const copyConversationId = async () => {
       <BotaoDaLupa :conversa-id="currentChat.id" />
       <template v-if="canOperate">
         <ConversationCallButton :inbox="inbox" :chat="currentChat" />
+        <BotaoLigarWaha
+          v-if="inbox.waha_ligacoes_na_conta"
+          :conversa-id="currentChat.id"
+          :contato-id="currentContact.id"
+          :contato="{
+            nome: nomeNaTela,
+            telefone: currentContact.phone_number || '',
+            avatar: currentContact.thumbnail || '',
+          }"
+        />
         <CrmConversationCardButton :chat="currentChat" />
         <BookingInviteButton :conversation="currentChat" />
         <PassarParaButton :conversation="currentChat" />

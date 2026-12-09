@@ -643,7 +643,7 @@
         "ERRO_GARANTIA": "O que você escreveu continua aqui.",
         "SEM_TEXTO": "Não tem um texto pronto? Conte com suas palavras",
         "EXEMPLO": "Ex.: Você atende os clientes da minha loja. Responda com frases curtas. Se não souber, passe para alguém da equipe.",
-        "CRIADO": "{nome} foi criado. Ele ainda não atende ninguém.",
+        "CRIADO": "Agente {nome} criado. Ainda não atende ninguém.",
         "ABRIR": "Abrir {nome}",
         "SAIR": {
           "TITULO": "Sair sem criar o agente?",
@@ -898,12 +898,12 @@
           "VER_DOCUMENTOS": "Ver os documentos que {nome} pede",
           "VER_FERRAMENTAS": "Ver as ferramentas de {nome}",
           "PERGUNTAS_TITULO": "O que {nome} pergunta",
-          "PERGUNTAS_NOTA": "Ele pergunta uma coisa por vez, nesta ordem. O que uma ferramenta descobre sozinha, como o endereço pelo CEP, ele não pergunta.",
+          "PERGUNTAS_NOTA": "As perguntas vão uma de cada vez, nesta ordem. O que uma ferramenta descobre sozinha, como o endereço pelo CEP, fica de fora das perguntas.",
           "DOCUMENTOS_TITULO": "Documentos que {nome} pede",
-          "DOCUMENTOS_NOTA": "Ele pede depois das perguntas e sempre avisa que cada documento costuma ser pedido e que a seguradora confirma a lista.",
+          "DOCUMENTOS_NOTA": "Os documentos são pedidos depois das perguntas, sempre com o aviso de que cada um costuma ser pedido e de que a seguradora confirma a lista.",
           "PODE_MUDAR": "Você pode tirar, editar e incluir.",
           "FERRAMENTAS_TITULO": "Ferramentas de {nome}",
-          "FERRAMENTAS_NOTA": "{nome} decide sozinho a hora de usar cada ferramenta, pelo sentido da conversa. A frase embaixo de cada uma é a orientação que ele segue.",
+          "FERRAMENTAS_NOTA": "{nome} decide a hora de usar cada ferramenta pelo sentido da conversa. A frase embaixo de cada uma diz quando usar.",
           "FERRAMENTAS_PODE_ALTERAR": "Ela já vem escrita para este seguro, e você pode alterar.",
           "EDITAR": "Editar",
           "EDITAR_SR": "Editar: {item}",
@@ -926,7 +926,7 @@
           "ERRO_AO_MUDAR": "Não consegui guardar a mudança. Tente de novo.",
           "ERRO_JA_COMECOU": "Este agente já começou a atender. Aqui não dá mais para mudar as listas.",
           "BLOCOS": {
-            "NOTA": "Ligue só o que {nome} deve perguntar. Ele pergunta uma coisa por vez. O que uma ferramenta descobre sozinha, como o endereço pelo CEP, ele não pergunta.",
+            "NOTA": "Ligue só o que {nome} deve perguntar. As perguntas vão uma de cada vez. O que uma ferramenta descobre sozinha, como o endereço pelo CEP, fica de fora das perguntas.",
             "LIGADAS": "Perguntas ligadas",
             "RESUMO": "Todo cliente responde: {todos}. Só conforme a resposta: {conforme}.",
             "DO_BLOCO": "Ligadas: {n} de {total}",
@@ -1563,6 +1563,7 @@
           "GRANDE": "Este arquivo passa de 25 MB. Tente um menor.",
           "FOTO_GRANDE": "Esta foto passa de 5 MB. Mande uma menor.",
           "LIMITE": "Já são {n} arquivos e sites. Tire um para mandar outro.",
+          "LIMITE_TROCA": "A base já tem {n} arquivos e sites, o máximo. Para trocar {item}, tire antes um que não serve mais. Até lá, {nome} continua usando {item}.",
           "LENDO": "Lendo…",
           "PRONTO": "Pronto",
           "FALHA_ARQUIVO": "Não consegui ler este arquivo",
@@ -1594,7 +1595,123 @@
           "ATENCAO": "Precisa de você",
           "ATENCAO_TEXTO": "{nome} não usa este material até você mandar outro.",
           "LENDO_FOTO": "Lendo o texto da foto…",
-          "LENDO_PAGINA": "Lendo a página {pagina} de {total}…"
+          "LENDO_PAGINA": "Lendo a página {pagina} de {total}…",
+          "MOTIVO": {
+            "SITE_FECHADO": {
+              "TITULO": "Este site não deixa ler",
+              "TEXTO": "Muitos sites bloqueiam a leitura automática, e {nome} ainda não sabe o que está nele. Abra o site, copie o texto e cole na conversa.",
+              "TEXTO_SEM_CONVERSA": "Muitos sites bloqueiam a leitura automática, e {nome} ainda não sabe o que está nele. Mande um arquivo com o mesmo conteúdo."
+            },
+            "SITE_NAO_EXISTE": {
+              "TITULO": "Esta página não existe",
+              "TEXTO": "Confira se o endereço está certo. Se ele não abrir nem no seu celular, mande um arquivo com o mesmo conteúdo.",
+              "TEXTO_SEM_ENDERECO": "Confira se o endereço está certo: toque em \"Base\" e, neste site, em \"Corrigir o endereço\". Se o site não abrir nem no seu celular, mande um arquivo com o mesmo conteúdo."
+            },
+            "SITE_FORA_DO_AR": {
+              "TITULO": "O site não abriu",
+              "AGENDADO": "Tentei 3 vezes e ele não respondeu. Vou tentar de novo sozinho às {hora}. Se tiver pressa, conte na conversa o que tem nele.",
+              "AGENDADO_SEM_CONVERSA": "Tentei 3 vezes e ele não respondeu. Vou tentar de novo sozinho às {hora}. Se tiver pressa, mande um arquivo com o mesmo conteúdo.",
+              "TEXTO": "Ele não respondeu, e {nome} ainda não sabe o que está nele. Se o site abrir no seu celular, copie o texto e cole na conversa. Se não abrir, mande um arquivo com o mesmo conteúdo.",
+              "TEXTO_SEM_CONVERSA": "Ele não respondeu, e {nome} ainda não sabe o que está nele. Mande um arquivo com o mesmo conteúdo."
+            },
+            "SITE_SEM_TEXTO": {
+              "TITULO": "Não consegui ler este site por aqui",
+              "TEXTO": "Ele não mostra o texto para a leitura automática, e {nome} ainda não sabe o que está nele. Abra o site e copie o texto para a conversa. Se não der para copiar, tire um print da tela e mande como foto.",
+              "TEXTO_SEM_CONVERSA": "Ele não mostra o texto para a leitura automática, e {nome} ainda não sabe o que está nele. Mande um arquivo com o mesmo conteúdo, ou um print da tela como foto."
+            },
+            "SITE_NAO_E_PAGINA": {
+              "TITULO": "Este endereço não é uma página",
+              "TEXTO": "Ele leva a um vídeo, uma foto ou um arquivo para baixar, e {nome} ainda não sabe o que tem nele. Conte na conversa o que importa.",
+              "TEXTO_SEM_CONVERSA": "Ele leva a um vídeo, uma foto ou um arquivo para baixar, e {nome} ainda não sabe o que tem nele. Mande um arquivo com o mesmo conteúdo."
+            },
+            "ARQUIVO_SEM_TEXTO": {
+              "TITULO": "Não deu para ler as letras deste arquivo",
+              "TEXTO": "A foto ou o escaneado saiu escuro ou borrado, e {nome} ainda não sabe o que está nele. Tire outra foto com boa luz e de perto, ou mande o arquivo original."
+            },
+            "ARQUIVO_VAZIO": {
+              "TITULO": "Este arquivo veio em branco",
+              "TEXTO": "Não achei letras nele, e {nome} não vai usar este. Se for o arquivo certo, salve como PDF e mande de novo, ou conte na conversa o que está nele.",
+              "TEXTO_SEM_CONVERSA": "Não achei letras nele, e {nome} não vai usar este. Se for o arquivo certo, salve como PDF e mande de novo."
+            },
+            "GRANDE_DEMAIS": {
+              "TITULO": "Este arquivo é grande demais",
+              "TEXTO": "Não consigo ler um arquivo desse tamanho, e {nome} ainda não sabe o que está nele. Mande um arquivo menor, só com as páginas de preços e regras."
+            },
+            "ARQUIVO_ESTRAGADO": {
+              "TITULO": "Não consegui abrir este arquivo",
+              "TEXTO": "Abra o arquivo no celular ou no computador. Se abrir, salve como PDF e mande de novo. Se não abrir, peça outra cópia a quem mandou."
+            },
+            "ERRO_NOSSO": {
+              "TITULO": "Deu um problema do meu lado",
+              "AGENDADO": "Vou tentar de novo sozinho às {hora}. Não precisa fazer nada. Se tiver pressa, conte na conversa o que tem nele.",
+              "AGENDADO_SEM_CONVERSA": "Vou tentar de novo sozinho às {hora}. Não precisa fazer nada. Se tiver pressa, mande um arquivo com o mesmo conteúdo.",
+              "TEXTO": "Não consegui ler, e {nome} ainda não sabe o que está nele. Conte na conversa o que tem nele.",
+              "TEXTO_SEM_CONVERSA": "Não consegui ler, e {nome} ainda não sabe o que está nele. Mande um arquivo com o mesmo conteúdo."
+            },
+            "IA_SEM_CREDITO": {
+              "TITULO": "Acabou o crédito na OpenAI",
+              "TEXTO": "A OpenAI é quem lê os materiais para {nome}, e o crédito da sua conta lá acabou. Coloque crédito e toque em Ler de novo. Se a conta na OpenAI não é sua, peça a quem a criou para colocar o crédito.",
+              "TEXTO_SEM_RELER": "A OpenAI é quem lê os materiais para {nome}, e o crédito da sua conta lá acabou. Coloque crédito e mande este material de novo. Se a conta na OpenAI não é sua, peça a quem a criou para colocar o crédito.",
+              "TEXTO_AVISAR": "A OpenAI é quem lê os materiais para {nome}, e o crédito de vocês lá acabou. Avise o administrador para colocar crédito e, depois, toque em Ler de novo.",
+              "TEXTO_AVISAR_SEM_RELER": "A OpenAI é quem lê os materiais para {nome}, e o crédito de vocês lá acabou. Avise o administrador para colocar crédito e, depois, mande este material de novo."
+            },
+            "FICOU_A_ANTERIOR": {
+              "TITULO": "Não consegui ler a versão nova",
+              "TEXTO": "{nome} continua usando a versão que já tinha, nada sumiu. Se o conteúdo mudou, conte na conversa o que mudou.",
+              "TEXTO_SEM_CONVERSA": "{nome} continua usando a versão que já tinha, nada sumiu. Se o conteúdo mudou, mande um arquivo com o conteúdo novo."
+            },
+            "REVISAO_INCOMPLETA": {
+              "TITULO": "Li, mas não terminei de conferir",
+              "TEXTO": "Deu um problema do meu lado ao conferir, e {nome} ainda não está usando este. Conte na conversa o que tem nele.",
+              "TEXTO_SEM_CONVERSA": "Deu um problema do meu lado ao conferir, e {nome} ainda não usa este. Toque em Ler de novo.",
+              "AGENDADO": "Vou conferir de novo sozinho às {hora}. Até lá, {nome} ainda não usa este. Não precisa fazer nada. Se tiver pressa, conte na conversa o que tem nele.",
+              "AGENDADO_SEM_CONVERSA": "Vou conferir de novo sozinho às {hora}. Até lá, {nome} ainda não usa este. Não precisa fazer nada.",
+              "TEXTO_SEM_CONVERSA_SEM_RELER": "Deu um problema do meu lado ao conferir, e {nome} ainda não usa este. Mande o mesmo material de novo."
+            },
+            "POUCO_PARA_USAR": {
+              "TITULO": "Li, mas quase nada dá para usar",
+              "TEXTO": "O texto veio pouco ou embaralhado, e {nome} não vai usar este. Mande o arquivo original, de preferência Word ou PDF.",
+              "TEXTO_SITE": "Li o site, mas veio pouco texto ou texto embaralhado, e {nome} não vai usar este. Mande um arquivo com o mesmo conteúdo, ou copie o texto do site e cole na conversa.",
+              "TEXTO_SITE_SEM_CONVERSA": "Li o site, mas veio pouco texto ou texto embaralhado, e {nome} não vai usar este. Mande um arquivo com o mesmo conteúdo."
+            },
+            "COBRE_POUCO": {
+              "TITULO": "Li, mas fala pouco do que o cliente pergunta",
+              "TEXTO": "Dá para ler, mas cobre pouco, e {nome} não vai usar este. Mande um material mais completo ou conte na conversa o que falta.",
+              "TEXTO_SEM_CONVERSA": "Dá para ler, mas cobre pouco, e {nome} não vai usar este. Mande um material mais completo."
+            },
+            "OCR": {
+              "TITULO": "As letras saíram embaralhadas",
+              "TEXTO": "A leitura saiu com muitos erros, como numa página escaneada borrada, e {nome} não vai usar este. Mande o arquivo original, de preferência Word ou PDF."
+            },
+            "FOTO_ILEGIVEL": {
+              "TITULO": "Não deu para entender as letras da foto",
+              "TEXTO": "A foto saiu escura, borrada ou torta, e {nome} não vai usar esta. Tire outra com boa luz, de perto e reta."
+            },
+            "FOTO_ESTRAGADA": {
+              "TITULO": "Não consegui abrir esta foto",
+              "TEXTO": "O arquivo não abriu, e {nome} não vai usar esta. Tire uma foto nova com a câmera do celular e mande."
+            },
+            "TENTANDO": "Não deu desta vez. Tentando de novo…",
+            "AVISO": "Fala pouco de {itens}. Se {nome} precisar saber, conte na conversa.",
+            "AVISO_SEM_CONVERSA": "Fala pouco de {itens}. Se {nome} precisar saber, mande um arquivo com isso.",
+            "O_AGENTE": "o agente",
+            "ACAO": {
+              "CONTAR": "Contar na conversa",
+              "ARQUIVO": "Mandar arquivo",
+              "ENDERECO": "Corrigir o endereço",
+              "LER": "Ler de novo",
+              "FOTO": "Mandar outra foto"
+            },
+            "FALTOU": {
+              "PRECOS": "preço",
+              "PAGAMENTO": "forma de pagamento",
+              "PRAZOS": "prazos",
+              "REGRAS": "regras",
+              "PRODUTOS": "produtos",
+              "HORARIOS": "horário",
+              "CONTATO": "contato"
+            }
+          }
         },
         "ONDE": {
           "TITULO": "Onde e quando {nome} responde",
@@ -2020,8 +2137,9 @@
           "FECHOU": "Pronto. {nome} já sabe o principal. Veja como {nome} responde.",
           "ERRO": "Não consegui responder agora.",
           "ERRO_GARANTIA": "O que você contou está guardado.",
-          "SEM_CREDITO": "A chave da OpenAI da sua conta está sem crédito.",
+          "SEM_CREDITO": "Acabou o crédito na OpenAI.",
           "SEM_CREDITO_GARANTIA": "Coloque crédito na OpenAI e toque em Tentar de novo. O que você contou está guardado.",
+          "SEM_CREDITO_GARANTIA_AVISAR": "Avise o administrador para colocar crédito e, depois, toque em Tentar de novo. O que você contou está guardado.",
           "SEM_CREDITO_LINK": "Colocar crédito na OpenAI",
           "ANEXO_FRASE": "Tem um cardápio, uma tabela ou o seu site? {acao} Não é obrigatório.",
           "ANEXO_ACAO": "Mande aqui.",
@@ -2048,6 +2166,7 @@
           "PRONTO": "Pronto",
           "FILA": "Vou ler assim que começarmos",
           "ATENCAO": "Não consegui ler este arquivo",
+          "ATENCAO_SITE": "Não consegui ler este site",
           "ATENCAO_TEXTO": "Mande outro arquivo ou conte na conversa.",
           "GRANDE": "Este arquivo passa de 25 MB. Tente um menor.",
           "MANDAR_OUTRO": "Mandar outro",
@@ -2059,6 +2178,7 @@
           "TITULO": "Assim seus clientes vão ver",
           "TITULO_COPILOTO": "Assim a equipe vai usar",
           "LEGENDA": "Depois de você contar, {nome} responde do jeito do seu negócio.",
+          "LEGENDA_SEM_NOME": "Depois de você contar, o agente responde do jeito do seu negócio.",
           "COPILOTO": "Dentro de uma conversa, alguém da equipe pede ajuda e {nome} resume, sugere o próximo passo ou rascunha uma resposta. {nome} nunca fala com cliente.",
           "TITULO_AJUDANTE": "Assim os outros agentes vão usar",
           "AJUDANTE": "No meio de uma conversa, o agente principal pergunta a {nome}, recebe a resposta e responde ao cliente. {nome} nunca fala com cliente.",
@@ -2110,7 +2230,7 @@
           },
           "TESTE_OPCIONAL": "Se quiser, teste antes: faça uma pergunta e veja como {nome} responde.",
           "AJUSTES": "Fazer ajustes avançados",
-          "AJUSTES_TEXTO": "{nome} fica parado até você ligar.",
+          "AJUSTES_TEXTO": "{nome} só começa a trabalhar quando você ligar.",
           "AJUSTES_ERRO": "Não deu para abrir os ajustes de {nome} agora. Nada mudou.",
           "TITULO_AJUDANTE": "Teste como se fosse o agente principal",
           "AJUDA_AOS_AGENTES": "{nome} ajuda outros agentes"

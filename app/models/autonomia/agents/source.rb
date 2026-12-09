@@ -134,6 +134,15 @@ module Autonomia
       # o mark_ready! grava o da leitura nova (ou tira o da anterior, se a nova não tem). A falha e a volta à geração anterior
       # mantêm o da anterior, que descreve os trechos que continuam servidos.
       RESUMO_POR_SECAO = 'resumo_por_secao'.freeze
+      # #3532 — o que o cliente costuma perguntar e o material aceito não traz (lista do Revisor, só destes códigos). A tela
+      # monta o aviso "Faltou preço e prazos: conte na conversa." Gravado pelo parecer; sai quando o parecer novo não traz.
+      FALTOU = 'faltou'.freeze
+      # #3532 — a recomendação do Revisor ('aceitar' | 'reenviar'), para o diagnóstico não depender de palpite.
+      RECOMENDACAO = 'recomendacao'.freeze
+      # #3532 — quando o ProcessJob vai ler de novo, sozinho, o material que falhou por motivo passageiro (ISO 8601). Sai em
+      # toda leitura nova (begin_ingestion!).
+      NOVA_LEITURA_EM = 'nova_leitura_em'.freeze
+      ITENS_QUE_FALTAM = %w[precos pagamento prazos regras produtos horarios contato].freeze
       # #1426 — teto da releitura, o mesmo do painel (TETO_DA_RELEITURA_MS em autonomiaSources.js).
       TETO_DA_RELEITURA = 10.minutes
       attr_accessor :paginas_de_fora
@@ -154,8 +163,18 @@ module Autonomia
       # token-guard idêntico ao padrão EmailCampaign#ai_guarded_update: marca processing + novo
       # sync_token; toda escrita posterior (mark_ready!/mark_failed!) só vence se o token ainda for
       # o ativo E o status ainda for processing. Retorna o token p/ o IngestJob/ProcessJob carregarem.
+      # Review final do #3532 — o começo é serializado pela trava da linha, e o parecer anterior sai do banco (relido sob a
+      # trava), nunca do objeto em memória: um início com o objeto velho (carregado ainda `processing`, antes de outra
+      # leitura aceitar) guardaria o `prev_review` antigo, e uma falha desta leitura o restauraria sobre trechos aprovados.
+      # O `lock.find` (e não o `with_lock`) aceita objeto com mudança não gravada, como antes.
       def begin_ingestion!
         token = SecureRandom.hex(16)
+        self.class.transaction { update_columns(self.class.lock.find(id).atributos_da_nova_leitura(token)) }
+        token
+      end
+
+      # Os atributos do começo de uma leitura, a partir do estado gravado (quem chama passa a linha relida sob a trava).
+      def atributos_da_nova_leitura(token)
         # Rebaixa a fonte a NÃO-utilizável até a nova revisão vencer: no re-sync de uma fonte antes
         # 'accepted', o Ingestor recria os KnowledgeEntry (status ready) ANTES do Reviewer rodar, e o
         # Retriever (que exclui needs_review) deixaria o conteúdo re-embebido mas ainda-não-revalidado
@@ -166,7 +185,7 @@ module Autonomia
         # needs_review+failed (e mesmo restaurando só o status, sem review_summary o Retriever perderia
         # a exclusão "fora do negócio" e o Construtor leria contexto em branco). Restaura tudo.
         # #1426 — as páginas de fora da leitura anterior saem já aqui: a leitura nova escreve as dela no fim.
-        base = (metadata || {}).except(PAGINAS_DE_FORA, PROGRESSO)
+        base = (metadata || {}).except(PAGINAS_DE_FORA, PROGRESSO, NOVA_LEITURA_EM)
         # CORRIDA: se a fonte JÁ estava `processing` (um re-sync anterior em curso), os campos de
         # review já estão rebaixados/em branco — NÃO os capture (preservaria lixo). Mantém o
         # prev_review verdadeiro do re-sync anterior. Só captura snapshot fresco quando não-processing.
@@ -179,13 +198,9 @@ module Autonomia
                           'reviewed_at' => reviewed_at&.iso8601 }
                       end
         prev_review = prev_review.merge('legado' => true) if !processing? && legado_sem_parecer?
-        prev_metadata = base.merge('prev_review' => prev_review)
-        update_columns(status: self.class.statuses[:processing], sync_token: token,
-                       error: nil, sync_status: nil, metadata: prev_metadata,
-                       review_status: 'needs_review', quality_score: nil, confidence: nil,
-                       review_summary: nil, review_label: nil, review_reason: nil, reviewed_at: nil,
-                       updated_at: Time.current)
-        token
+        { status: self.class.statuses[:processing], sync_token: token, error: nil, sync_status: nil,
+          metadata: base.merge('prev_review' => prev_review), review_status: 'needs_review', quality_score: nil, confidence: nil,
+          review_summary: nil, review_label: nil, review_reason: nil, reviewed_at: nil, updated_at: Time.current }
       end
 
       # Re-sync que extraiu VAZIO mas a fonte JÁ tinha conhecimento bom: volta EXATAMENTE ao parecer
@@ -214,10 +229,30 @@ module Autonomia
       # lendo): um job superado não escreve. Escreve só a chave do progresso (o resto do metadata fica) e renova o
       # updated_at: material avançando não é material parado. A escrita de fim de leitura tira a chave.
       def anotar_progresso!(pagina:, total:)
-        progresso = { 'pagina' => pagina, 'total' => total }.to_json
-        rows = self.class.where(id: id, sync_token: sync_token, status: self.class.statuses[:processing])
-                   .update_all(["metadata = jsonb_set(metadata, '{#{PROGRESSO}}', ?::jsonb), updated_at = ?", progresso, Time.current])
-        rows.positive?
+        anotar!(PROGRESSO, { 'pagina' => pagina, 'total' => total }, status: :processing, sync_token: sync_token)
+      end
+
+      # #3532 — a falha passageira vai ser tentada de novo (Knowledge::ProcessJob): a tela diz "Tentando de novo…" no lugar
+      # de "Lendo…". Mesma chave e mesma guarda do progresso do OCR, que a escrita de fim de leitura tira.
+      def anotar_tentativa!(tentativa)
+        anotar!(PROGRESSO, { 'tentativa' => tentativa }, status: :processing, sync_token: sync_token)
+      end
+
+      # Anota, no material que acabou de falhar desta leitura (mesmo token), quando vem a nova leitura. true se anotou.
+      def anotar_nova_leitura!(token, quando)
+        anotar!(NOVA_LEITURA_EM, quando.iso8601, status: :failed, sync_token: token)
+      end
+
+      # Anota, no material lido cuja revisão terminou sem parecer (mesmo token), quando vem a nova conferência sozinha.
+      def anotar_nova_conferencia!(token, quando)
+        anotar!(NOVA_LEITURA_EM, quando.iso8601, status: :ready, sync_token: token, review_status: 'needs_review')
+      end
+
+      # A nova leitura (material falho) ou a nova conferência (lido, revisão sem parecer) que ainda vai acontecer sozinha.
+      # nil se não há, se a hora já passou ou se o material já tem parecer.
+      def nova_leitura_em
+        quando = Time.zone.parse((metadata || {})[NOVA_LEITURA_EM].to_s)
+        quando if (failed? || (ready? && review_status == 'needs_review')) && quando&.future?
       end
 
       # #1426 — lendo agora, e não parado: começou há menos que o teto da releitura (o mesmo TETO_DA_RELEITURA_MS do painel,
@@ -269,6 +304,14 @@ module Autonomia
       end
 
       private
+
+      # Grava uma chave do metadata só se o material continua como esperado (mesma leitura, mesmo estado). true se gravou.
+      def anotar!(chave, valor, status:, **onde)
+        rows = self.class.where(id: id, status: self.class.statuses[status], **onde)
+                   .update_all(["metadata = jsonb_set(COALESCE(metadata, '{}'::jsonb), '{#{chave}}', ?::jsonb), updated_at = ?",
+                                valor.to_json, Time.current])
+        rows.positive?
+      end
 
       # Snapshot do parecer anterior (metadata['prev_review'], gravado por begin_ingestion!) mapeado
       # de volta para as colunas de review — fonte ÚNICA de verdade da restauração, usada por

@@ -37,6 +37,8 @@ TETO_USD=0.30 RESPOSTA=1 SAIDA=$TMPDIR/rag_placar/saida script/rag_placar/rodar.
   atualize a lista.
 - **Com e sem a mudança.** `RAG_FLAGS=<flag_em_teste>` liga flags a mais na conta da rodada; sem ela, a rodada
   mede o caminho de hoje. As duas rodadas no mesmo código comparam a mudança contra a main.
+  Os formatos além do PDF (#3536) leem pela estrutura só com `RAG_FLAGS=rag_corte_formatos`, que nasce desligada e
+  ainda não está na lista de produção.
 - **Segmento.** `RAG_SEGMENTO=seguros/corretora` faz o agente nascer com a marca de base desse segmento, como numa
   conta de seguros em produção, e a resposta recebe o bloco do segmento. Sem ela, o agente fica sem base. O segmento
   depende da base, não é flag: nas condições gerais de seguro baixadas por `baixar_reais.sh` (`pdf.pdf`, auto,
@@ -44,6 +46,10 @@ TETO_USD=0.30 RESPOSTA=1 SAIDA=$TMPDIR/rag_placar/saida script/rag_placar/rodar.
   medir o caminho de produção; nas outras bases (json, planilha, site...), rode sem ele.
 - **IA paga.** A ingestão (classificador e embedding) e, com `RESPOSTA=1`, a resposta e o juiz usam a chave da
   OpenAI. Só rode com teto aprovado. `TETO_USD` vale para cada base da rodada.
+- **Chave só pela entrada padrão.** `grep -m1 '^OPENAI_API_KEY=' <segredos> | cut -d= -f2- | ... rodar.sh ...`, no nó
+  que tem o arquivo de segredos ou por pipe ao `maccluster exec`. A rodada grava a chave no banco local de teste e a
+  apaga no fim (com `VACUUM FULL` da tabela), mas o WAL do Postgres de teste guarda a escrita até ser reciclado: a
+  chave só sai de vez do disco com o `dropdb` do banco de teste, ao fim da medida.
 - **Uma rodada por vez.** Duas em paralelo disputam a mesma chave no mesmo banco.
 - **`SAIDA` fora de qualquer repositório.** O detalhe por pergunta carrega o texto do material.
 - **Banco sujo.** Cada rodada deixa contas, trechos e anexos no banco. Antes da suíte de specs, rode `schema` de novo:
