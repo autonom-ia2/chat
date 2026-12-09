@@ -707,10 +707,13 @@ jobs:
           docker run --rm --env-file "$APP_DIR/.env" --env-file "$APP_DIR/instagram-tester.env" --env-file "$APP_DIR/igcoord/redis.env" --add-host ig-coord.internal:host-gateway --add-host ig-proxy.internal:host-gateway -v "$APP_DIR/igcoord/ca.crt:/run/igcoord/ca.crt:ro" "$IMAGE_URI" bundle exec rails db:chatwoot_prepare
           docker run --rm --env-file "$APP_DIR/.env" --env-file "$APP_DIR/instagram-tester.env" --env-file "$APP_DIR/igcoord/redis.env" --add-host ig-coord.internal:host-gateway --add-host ig-proxy.internal:host-gateway -v "$APP_DIR/igcoord/ca.crt:/run/igcoord/ca.crt:ro" "$IMAGE_URI" bundle exec rails runner 'EmailCampaigns::Reputation::ProviderMonitor.new.call; abort("SES provider preflight failed") if EmailCampaigns::Reputation::ProviderGate.protection.present?'
           systemctl restart chatwoot-web.service
+          # O aviso fica fora do ramo do worker: no blue-green o worker liga depois, pelo SSM, e o valor errado passaria calado.
+          if grep -q '^PONTE_DE_VOZ=' "$APP_DIR/.env" && ! grep -qxF PONTE_DE_VOZ=on "$APP_DIR/.env"; then
+            echo 'PONTE_DE_VOZ existe mas não é exatamente "on": a ponte de voz fica desligada' >&2
+          fi
           if [ "$START_WORKER_AFTER_DEPLOY" = "true" ]; then
             systemctl restart chatwoot-worker.service
-            if grep -qxF PONTE_DE_VOZ=on "$APP_DIR/.env"; then systemctl restart --no-block chatwoot-voz.service || true
-            elif grep -q '^PONTE_DE_VOZ=' "$APP_DIR/.env"; then echo 'PONTE_DE_VOZ existe mas não é exatamente "on": a ponte de voz fica desligada' >&2; fi
+            if grep -qxF PONTE_DE_VOZ=on "$APP_DIR/.env"; then systemctl restart --no-block chatwoot-voz.service || true; fi
           else
             systemctl stop chatwoot-worker.service || true
             systemctl stop --no-block chatwoot-voz.service || true
