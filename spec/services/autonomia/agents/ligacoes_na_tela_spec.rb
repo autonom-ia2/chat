@@ -9,8 +9,14 @@ RSpec.describe Autonomia::Agents::LigacoesNaTela do
     expect(described_class.para(agent)).to be_nil
   end
 
-  context 'com a flag' do
-    before { account.enable_features!('agente_de_voz') }
+  it 'não vem sem as ligações do WhatsApp liberadas na conta (a caixa não teria a aba Ligações)' do
+    account.enable_features!('agente_de_voz')
+
+    expect(described_class.para(agent)).to be_nil
+  end
+
+  context 'com as duas flags' do
+    before { account.enable_features!('agente_de_voz', Waha::Ligacoes::Chave::FLAG) }
 
     it 'diz que falta a chave própria quando a conta só teria a da plataforma' do
       expect(described_class.para(agent)).to include('regra' => nil, 'chave_propria' => false, 'voz' => nil)

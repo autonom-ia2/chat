@@ -1,4 +1,5 @@
-# O que a linha e a gaveta "Ligações" da página do agente precisam saber (#3530). nil sem a flag `agente_de_voz`.
+# O que a linha e a gaveta "Ligações" da página do agente precisam saber (#3530). nil sem a flag `agente_de_voz` ou sem a
+# `ligacoes_no_painel`: sem esta, a caixa não tem a aba Ligações, e a linha mandaria a pessoa a um ajuste que não existe.
 #
 # - `regra`: o `config['calls']` completo (Autonomia::Agents::LigacoesDoAgente), ou nil se nunca ativou;
 # - `canal`: a caixa em que o agente atende primeiro e que recebe ligação (a WAHA com "Atender ligações pelo painel"),
@@ -12,7 +13,7 @@ module Autonomia::Agents::LigacoesNaTela
   module_function
 
   def para(agent)
-    return unless agent.account.feature_enabled?(FLAG)
+    return unless agent.account.feature_enabled?(FLAG) && agent.account.feature_enabled?(Waha::Ligacoes::Chave::FLAG)
 
     { 'regra' => agent.ligacoes, 'canal' => canal(agent), 'chave_propria' => chave_propria?(agent.account), 'voz' => voz(agent) }
   end
@@ -28,7 +29,7 @@ module Autonomia::Agents::LigacoesNaTela
   end
 
   def recebe_ligacao?(inbox)
-    inbox.account.feature_enabled?(Waha::Ligacoes::Chave::FLAG) && Waha::Ligacoes::Caixa.ligada?(inbox)
+    Waha::Ligacoes::Caixa.ligada?(inbox)
   end
 
   def voz(agent)

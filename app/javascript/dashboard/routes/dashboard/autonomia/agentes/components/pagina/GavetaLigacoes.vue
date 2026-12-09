@@ -3,6 +3,7 @@ import { computed, ref, useId } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
 import { useAlert } from 'dashboard/composables';
+import { useAccount } from 'dashboard/composables/useAccount';
 import AgenteGaveta from '../AgenteGaveta.vue';
 import AgenteBotao from '../AgenteBotao.vue';
 import AgenteErro from '../AgenteErro.vue';
@@ -54,8 +55,14 @@ const atender = ref(inicial.inbound);
 const noHorario = ref(inicial.answer.business_hours);
 const fora = ref(inicial.answer.outside);
 const toques = ref(toquesValidos(inicial.answer.rings));
+// A saudação sugerida diz o nome da empresa (a conta), não o da caixa ("WhatsApp Vendas Centro").
+const { currentAccount } = useAccount();
+const empresa = currentAccount.value?.name;
 const saudacao = ref(
-  inicial.greeting || t(`${NS}.SAUDACAO_PADRAO`, { nome: props.nome, canal })
+  inicial.greeting ||
+    (empresa
+      ? t(`${NS}.SAUDACAO_PADRAO`, { nome: props.nome, empresa })
+      : t(`${NS}.SAUDACAO_SEM_EMPRESA`, { nome: props.nome }))
 );
 const falhou = ref(false);
 const tituloDoErro = ref('');
@@ -102,11 +109,20 @@ const linkQuemRecebe = computed(
   () => router.resolve({ name: 'crm_handoff_settings_index' }).href
 );
 
-const vaiParaAChave = computed(() => semChave && podeColocarChave.value);
+// Com o "Atender" em Não, não há o que ativar nem chave para ir buscar: só Salvar.
+const vaiParaAChave = computed(
+  () => semChave && podeColocarChave.value && atender.value
+);
 const rotuloSalvar = computed(() => {
   if (vaiParaAChave.value) return t(`${NS}.SALVAR_E_CHAVE`);
-  return t(`${NS}.${primeiraVez ? 'ATIVAR' : 'SALVAR'}`);
+  return t(`${NS}.${primeiraVez && atender.value ? 'ATIVAR' : 'SALVAR'}`);
 });
+const avisoDeSalvo = () => {
+  if (primeiraVez && atender.value) {
+    return t(`${NS}.SALVO_ATIVADO`, { nome: props.nome, canal });
+  }
+  return t(`${NS}.SALVO`);
+};
 
 const regra = () => ({
   ...inicial,
@@ -129,7 +145,7 @@ const salvar = async () => {
       colocarChave();
       return;
     }
-    useAlert(t(`${NS}.SALVO`));
+    useAlert(avisoDeSalvo());
     emit('fechar');
   } catch (falha) {
     tituloDoErro.value = recusaDoServidor(falha)?.mensagem || t(`${NS}.ERRO`);
@@ -149,7 +165,7 @@ const CONTADOR =
   <AgenteGaveta :titulo="t(`${NS}.TITULO`, { nome })" @fechar="emit('fechar')">
     <div class="flex flex-col gap-6">
       <div
-        v-if="semChave"
+        v-if="semChave && atender"
         data-aviso-chave
         class="flex flex-col gap-2 p-4 text-sm rounded-2xl bg-n-amber-2 ring-1 ring-inset ring-n-amber-6 text-n-slate-12"
       >
@@ -165,7 +181,11 @@ const CONTADOR =
           }}
         </p>
         <p class="m-0 text-n-slate-11">
-          {{ t(`${NS}.SEM_CHAVE`, { nome }) }}
+          {{
+            t(`${NS}.${podeColocarChave ? 'SEM_CHAVE' : 'SEM_CHAVE_EQUIPE'}`, {
+              nome,
+            })
+          }}
         </p>
       </div>
 
@@ -179,7 +199,12 @@ const CONTADOR =
               {{ t(`${NS}.ATENDER`) }}
             </h3>
             <p class="m-0 text-sm text-n-slate-11">
-              {{ t(`${NS}.ATENDER_TEXTO`, { nome, canal }) }}
+              {{
+                t(`${NS}.${atender ? 'ATENDER_TEXTO' : 'ATENDER_TEXTO_NAO'}`, {
+                  nome,
+                  canal,
+                })
+              }}
             </p>
           </div>
           <button
@@ -208,6 +233,9 @@ const CONTADOR =
             <h4 class="m-0 text-sm font-semibold text-n-slate-12">
               {{ t(`${NS}.${comHorario ? 'NO_HORARIO' : 'QUANDO_TOCAR'}`) }}
             </h4>
+            <p v-if="!comHorario" class="m-0 text-sm text-n-slate-11">
+              {{ t(`${NS}.SEM_HORARIO_NOTA`) }}
+            </p>
             <EscolhaRadio
               v-model="noHorario"
               :rotulo="t(`${NS}.${comHorario ? 'NO_HORARIO' : 'QUANDO_TOCAR'}`)"
@@ -251,9 +279,6 @@ const CONTADOR =
                 </div>
               </template>
             </EscolhaRadio>
-            <p v-if="!comHorario" class="m-0 text-sm text-n-slate-11">
-              {{ t(`${NS}.SEM_HORARIO_NOTA`) }}
-            </p>
           </div>
           <div v-if="comHorario" class="flex flex-col gap-2">
             <h4 class="m-0 text-sm font-semibold text-n-slate-12">
@@ -351,10 +376,11 @@ const CONTADOR =
         :carregando="salvando"
         @acao="salvar"
       />
-      <div class="flex flex-wrap justify-end gap-2">
+      <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
         <AgenteBotao
           variante="contorno"
           tamanho="lg"
+          class="max-sm:w-full"
           :desabilitado="salvando"
           @click="emit('fechar')"
         >
@@ -364,6 +390,7 @@ const CONTADOR =
           v-if="!falhou"
           data-salvar
           tamanho="lg"
+          class="max-sm:w-full"
           :icone="vaiParaAChave ? 'i-lucide-key-round' : ''"
           :carregando="salvando"
           :rotulo-carregando="t(`${NS}.SALVANDO`)"

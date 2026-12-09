@@ -94,7 +94,8 @@ export function useSalvarLigacoes() {
   return { salvando, salvar };
 }
 
-// Os caminhos para fora da página. A chave volta sozinha para cá depois de colocada (IntegrationHooks lê `voltar`).
+// Os caminhos para fora da página. Os dois voltam sozinhos para cá: depois de colocar a chave (IntegrationHooks) e
+// depois de ligar as ligações na aba da caixa (LigacoesDaCaixa), os dois lendo `voltar`.
 export function useCaminhosDasLigacoes() {
   const router = useRouter();
   const route = useRoute();
@@ -110,6 +111,7 @@ export function useCaminhosDasLigacoes() {
     router.push({
       name: 'settings_inbox_show',
       params: { inboxId, tab: 'ligacoes' },
+      query: { voltar: route.fullPath },
     });
 
   return { colocarChave, abrirCaixa };

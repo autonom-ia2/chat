@@ -2,6 +2,7 @@
 // Aba "Ligações" da caixa WAHA (#3502): lê e muda a chave no servidor. O desenho fica no LigacoesDaCaixaVisual.
 // Quem só vê a caixa lê a chave sem poder mudar; a caixa que ainda não pode ligar diz por quê e quem resolve.
 import { onMounted, ref } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 import Spinner from 'dashboard/components-next/spinner/Spinner.vue';
 import LigacoesWahaAPI from 'dashboard/api/ligacoesWaha';
 import LigacoesDaCaixaVisual from './LigacoesDaCaixaVisual.vue';
@@ -39,12 +40,24 @@ const ler = async () => {
   }
 };
 
+// #3530 — quem veio da linha "Ligações" de um agente (`?voltar=`) volta sozinho para ela assim que a caixa passa a
+// receber ligações. Só caminho do próprio painel.
+const route = useRoute();
+const router = useRouter();
+const voltarSeVeioDeFora = () => {
+  const { voltar } = route.query;
+  if (typeof voltar === 'string' && voltar.startsWith('/app/accounts/')) {
+    router.push(voltar);
+  }
+};
+
 const mudar = async ligar => {
   pedido.value = ligar;
   situacao.value = ligar ? 'ligando' : 'desligando';
   try {
     const { data } = await LigacoesWahaAPI.mudarChave(props.inbox.id, ligar);
     mostrar(data);
+    if (data.ligada) voltarSeVeioDeFora();
   } catch (_) {
     situacao.value = 'erro';
   }

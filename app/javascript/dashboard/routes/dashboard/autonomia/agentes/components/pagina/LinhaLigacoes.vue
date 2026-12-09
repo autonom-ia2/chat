@@ -75,12 +75,17 @@ const BOTAO =
               {{ t(`${NS}.CANAL.WHATSAPP_DESLIGADO`, { canal }) }}
             </p>
             <p class="m-0 text-sm text-n-slate-11">
-              {{ t(`${NS}.CANAL.WHATSAPP_DESLIGADO_TEXTO`, { nome }) }}
+              {{
+                t(
+                  `${NS}.CANAL.${podeConectarCanal ? 'WHATSAPP_DESLIGADO_TEXTO' : 'WHATSAPP_DESLIGADO_EQUIPE'}`,
+                  { nome }
+                )
+              }}
             </p>
           </template>
           <template v-else>
             <p class="m-0 text-sm text-n-slate-12">
-              {{ t(`${NS}.CANAL.SEM_LIGACAO`, { nome }) }}
+              {{ t(`${NS}.CANAL.SEM_LIGACAO`, { canal }) }}
             </p>
             <p class="m-0 text-sm text-n-slate-11">
               {{ t(`${NS}.CANAL.SEM_LIGACAO_TEXTO`, { nome }) }}
@@ -123,7 +128,7 @@ const BOTAO =
           <div
             v-if="estado === 'sem_chave'"
             data-aviso-chave
-            class="flex flex-col gap-1 p-3 mt-2 text-sm rounded-xl bg-n-amber-2 ring-1 ring-inset ring-n-amber-6 text-n-slate-12"
+            class="flex flex-col gap-1 p-3 mt-2 max-sm:-ms-12 text-sm rounded-xl bg-n-amber-2 ring-1 ring-inset ring-n-amber-6 text-n-slate-12"
           >
             <p class="flex items-start gap-1.5 m-0 font-medium">
               <span
@@ -167,7 +172,7 @@ const BOTAO =
           variante="contorno"
           @click="abrirCaixa(ligacoes.canal.id)"
         >
-          {{ t(`${NS}.CANAL.ABRIR_CAIXA`, { canal }) }}
+          {{ t(`${NS}.CANAL.ABRIR_CAIXA`) }}
         </AgenteBotao>
         <AgenteBotao
           v-else-if="!ligacoes.canal.whatsapp"
