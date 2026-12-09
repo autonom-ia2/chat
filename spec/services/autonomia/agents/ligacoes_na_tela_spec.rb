@@ -23,6 +23,7 @@ RSpec.describe Autonomia::Agents::LigacoesNaTela do
     end
 
     it 'reconhece a chave de IA da conta' do
+      stub_request(:get, 'https://api.openai.com/v1/models').to_return(status: 200, body: '{}')
       create(:integrations_hook, account: account, app_id: 'crm_kanban_ai', hook_type: :account,
                                  settings: { 'api_key' => 'chave-de-teste' })
 
