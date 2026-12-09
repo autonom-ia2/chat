@@ -199,10 +199,10 @@ export const useLigacoesWahaStore = defineStore('ligacoesWaha', {
     // caminho, e o cartão ficou dizendo o contrário do que o cliente ouve. Aviso feito antes da última mudança que o
     // cartão conhece (a ligação foi lida antes do "pôr em espera", por exemplo) não vale.
     esperaDoMotor(ligacao, desde, mudouEm = null) {
+      // Sem `mudouEm`, o aviso foi feito com a ligação lida antes de qualquer mudança: é mais velho que qualquer uma.
       if (
-        mudouEm != null &&
         ligacao.esperaMudouEm != null &&
-        mudouEm < ligacao.esperaMudouEm
+        (mudouEm == null || mudouEm < ligacao.esperaMudouEm)
       )
         return;
       const emEsperaDesde = desde ? desde * 1000 : null;

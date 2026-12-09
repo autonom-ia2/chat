@@ -340,6 +340,10 @@ describe('espera e passar para colega (#3512)', () => {
       estado: ESTADOS.EM_ESPERA,
       emEsperaDesde: 1000,
     });
+
+    // Feito antes de qualquer mudança (sem `mudou_em`): também não vale.
+    ligacoes.passagem({ id: 1, tipo: 'espera', em_espera_desde: null });
+    expect(ligacoes.ligacoes[0].estado).toBe(ESTADOS.EM_ESPERA);
   });
 
   it('a ligação feita acabou com o cliente na música: "desligou enquanto esperava"', () => {
