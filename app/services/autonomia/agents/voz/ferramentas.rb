@@ -71,9 +71,12 @@ class Autonomia::Agents::Voz::Ferramentas
   # etapa 6 (#3512).
   def chamar_alguem(argumentos)
     motivo = ler(argumentos)['motivo'].to_s.squish.truncate(200)
-    Autonomia::Agents::Voz::AvisoAEquipe.avisar!(agent: @agent, conversation: @conversation, reason: 'human_requested')
-    Rails.logger.info("[voz] chamou a equipe conv=#{@conversation.id} motivo_chars=#{motivo.length}")
-    { ok: true, aviso: 'A equipe foi avisada. Diga que alguém vai retornar, sem prometer quem nem quando.' }.to_json
+    avisou = Autonomia::Agents::Voz::AvisoAEquipe.avisar!(agent: @agent, conversation: @conversation, reason: 'human_requested')
+    Rails.logger.info("[voz] chamou a equipe conv=#{@conversation.id} avisou=#{avisou} motivo_chars=#{motivo.length}")
+    return { ok: true, aviso: 'A equipe foi avisada. Diga que alguém vai retornar, sem prometer quem nem quando.' }.to_json if avisou
+
+    { ok: false, aviso: 'Não deu para avisar a equipe agora. Diga que o pedido ficou registrado na conversa e ofereça ' \
+                        'seguir ajudando; não prometa retorno.' }.to_json
   end
 
   def consultar_base(argumentos)
