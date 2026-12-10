@@ -812,11 +812,12 @@ RSpec.describe 'WAHA inboxes API', type: :request do
       caixa
       caiu = 1.hour.ago.change(usec: 0)
       get "/api/v1/accounts/#{account.id}/inboxes", headers: admin.create_new_auth_token, as: :json
-      expect(response.parsed_body['payload'].sole).to include('waha_desconectada' => false)
+      expect(response.parsed_body['payload'].sole).to include('waha_desconectada' => false, 'waha_nunca_conectada' => true)
 
       Waha::Conexao.aberta_da(caixa).update!(conectada_em: 2.hours.ago, caiu_em: caiu, confirmada_em: Time.current)
       get "/api/v1/accounts/#{account.id}/inboxes", headers: admin.create_new_auth_token, as: :json
-      expect(response.parsed_body['payload'].sole).to include('waha_desconectada' => true, 'waha_desconectada_desde' => caiu.to_i)
+      expect(response.parsed_body['payload'].sole).to include('waha_desconectada' => true, 'waha_desconectada_desde' => caiu.to_i,
+                                                              'waha_nunca_conectada' => false)
     end
   end
 end

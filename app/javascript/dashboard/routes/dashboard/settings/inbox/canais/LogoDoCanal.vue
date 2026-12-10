@@ -1,0 +1,31 @@
+<script setup>
+// #3614 — o logo do canal como na tela de Agentes: o logo colorido da marca (WhatsApp, Instagram, Gmail…) num quadrado
+// neutro. Canal sem logo de marca (chat do site, API, SMS) leva o símbolo cinza no mesmo quadrado.
+import ChannelIcon from 'dashboard/components-next/icon/ChannelIcon.vue';
+
+defineProps({
+  caixa: { type: Object, required: true },
+  grande: { type: Boolean, default: false },
+  // No fundo escuro do topo da tela, o quadrado é branco para o logo aparecer.
+  noEscuro: { type: Boolean, default: false },
+});
+</script>
+
+<template>
+  <span
+    class="grid shrink-0 place-items-center rounded-xl"
+    :class="[
+      grande ? 'size-14' : 'size-12',
+      noEscuro
+        ? 'bg-white text-n-slate-11'
+        : 'bg-n-alpha-2 text-n-slate-11 ring-1 ring-inset ring-n-weak',
+    ]"
+    aria-hidden="true"
+  >
+    <ChannelIcon
+      :inbox="caixa"
+      use-brand-icon
+      :class="grande ? 'size-8' : 'size-6'"
+    />
+  </span>
+</template>

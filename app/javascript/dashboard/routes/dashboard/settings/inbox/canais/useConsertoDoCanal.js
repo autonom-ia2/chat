@@ -1,0 +1,83 @@
+// #3614 — o que aconteceu com um canal e o passo para resolver, numa frase e num botão. Usado pelo cartão e pelo
+// "Comece por aqui" do topo da tela, para os dois dizerem a mesma coisa.
+// A aba Conexão já mostra o QR (caiu, nunca conectou) e o que fazer com o número bloqueado; o pedido de login mostra o
+// "Entrar de novo" no topo da tela do canal.
+import { computed } from 'vue';
+import { useI18n } from 'vue-i18n';
+import { haQuantoTempo } from './haQuantoTempo';
+import { ESTADOS, plataformaDoLogin } from './estadoDoCanal';
+
+const ACOES = {
+  [ESTADOS.CAIU]: { chave: 'CONECTAR_DE_NOVO', aba: 'connection' },
+  [ESTADOS.NUNCA_CONECTOU]: { chave: 'CONECTAR', aba: 'connection' },
+  [ESTADOS.BLOQUEADO]: { chave: 'VER_O_QUE_FAZER', aba: 'connection' },
+  [ESTADOS.PEDE_LOGIN]: { chave: 'ENTRAR' },
+};
+
+// `alvo` é uma função que devolve { caixa, estado, podeConectar, podeEntrar, agora }.
+export const useConsertoDoCanal = alvo => {
+  const { t, locale } = useI18n();
+
+  const plataforma = computed(() => {
+    const chave = plataformaDoLogin(alvo().caixa);
+    return chave === 'CONTA'
+      ? ''
+      : t(`CANAIS_DE_ATENDIMENTO.PLATAFORMA.${chave}`);
+  });
+
+  const frase = computed(() => {
+    const { caixa, estado, agora } = alvo();
+    const quando = haQuantoTempo(caixa.waha_desconectada_desde, {
+      locale: locale?.value,
+      agora,
+    });
+    const params = { quando, plataforma: plataforma.value };
+    const com = (chave, semQuando) =>
+      t(`CANAIS_DE_ATENDIMENTO.CARTAO.${quando ? chave : semQuando}`, params);
+    switch (estado) {
+      case ESTADOS.CAIU:
+        return com('CAIU', 'CAIU_SEM_QUANDO');
+      case ESTADOS.EM_CONSERTO:
+        return com('EM_CONSERTO', 'EM_CONSERTO_SEM_QUANDO');
+      case ESTADOS.NUNCA_CONECTOU:
+        return t('CANAIS_DE_ATENDIMENTO.CARTAO.NUNCA_CONECTOU');
+      case ESTADOS.BLOQUEADO:
+        return t('CANAIS_DE_ATENDIMENTO.CARTAO.BLOQUEADO');
+      case ESTADOS.PEDE_LOGIN:
+        return plataforma.value
+          ? t('CANAIS_DE_ATENDIMENTO.CARTAO.PEDE_LOGIN', params)
+          : t('CANAIS_DE_ATENDIMENTO.CARTAO.PEDE_LOGIN_CONTA');
+      default:
+        return '';
+    }
+  });
+
+  const acao = computed(() => ACOES[alvo().estado] || null);
+  const temPermissao = computed(() => {
+    const { estado, podeConectar, podeEntrar } = alvo();
+    return estado === ESTADOS.PEDE_LOGIN ? podeEntrar : podeConectar;
+  });
+  const rotulo = computed(() => {
+    if (!acao.value) return '';
+    if (acao.value.chave === 'ENTRAR' && !plataforma.value)
+      return t('CANAIS_DE_ATENDIMENTO.CARTAO.ENTRAR_DE_NOVO');
+    return t(`CANAIS_DE_ATENDIMENTO.CARTAO.${acao.value.chave}`, {
+      plataforma: plataforma.value,
+    });
+  });
+  const destino = computed(() => ({
+    name: 'settings_inbox_show',
+    params: {
+      inboxId: alvo().caixa.id,
+      ...(acao.value?.aba ? { tab: acao.value.aba } : {}),
+    },
+  }));
+  // O que dá para resolver agora, por quem está olhando: null quando não há botão.
+  const conserto = computed(() =>
+    acao.value && temPermissao.value
+      ? { rotulo: rotulo.value, destino: destino.value }
+      : null
+  );
+
+  return { frase, acao, temPermissao, rotulo, destino, conserto };
+};

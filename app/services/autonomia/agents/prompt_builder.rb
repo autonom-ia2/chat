@@ -46,9 +46,10 @@ module Autonomia
       }.freeze
 
       # KB-quality Bloco A (2026-07-03): 800→1500 para o trecho recuperado chegar mais INTEIRO ao LLM
-      # (menos fato cortado no meio). No-op nos chunks atuais de ~600 chars; prepara o Bloco B (chunks
-      # adaptativos maiores). A janela de contexto do modelo acomoda 12 trechos × 1500 com folga.
-      SNIPPET_MAX_CHARS = 1500
+      # (menos fato cortado no meio). #3626: o mesmo teto do corte por seção, que conta o trecho inteiro (caminho, títulos
+      # e corpo): o trecho do corte chega inteiro, e só o trecho lido antes dele, maior, ainda perde o fim. A janela de
+      # contexto do modelo acomoda 12 trechos × 1600 com folga.
+      SNIPPET_MAX_CHARS = ::Autonomia::Agents::Knowledge::CortePorSecao::MAXIMO
 
       # #3570 — o trecho como o modelo o lê: o da base do sistema (contratado e Guia) inteiro, o material do cliente até
       # SNIPPET_MAX_CHARS. A base do sistema é um bloco `### ` por trecho, e o corte em 1.500 escondia a resposta das
