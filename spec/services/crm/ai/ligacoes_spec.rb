@@ -87,7 +87,10 @@ RSpec.describe Crm::Ai::Ligacoes do
       Call.find_by(message_id: Message.maximum(:id)).update!(meta: { 'resumo' => resumo, 'ended_at' => (inicio + 21.minutes).to_i })
       expect(described_class.nova_depois?(account.id, [conversation.id], inicio + 22.minutes)).to be(false)
       expect(described_class.nova_depois?(account.id, [conversation.id], inicio + 30.minutes)).to be(false)
-      expect(described_class.nova_depois?(account.id, [conversation.id], inicio, inicio + 21.minutes)).to be(false)
+      expect(described_class.nova_depois?(account.id, [conversation.id], inicio, inicio + 20.minutes)).to be(false)
+      # O fim gravado tem precisão de segundo: o mesmo segundo conta como dentro.
+      expect(described_class.nova_depois?(account.id, [conversation.id], inicio + 21.minutes + 0.5.seconds)).to be(true)
+      expect(described_class.nova_depois?(account.id, [conversation.id], inicio, inicio + 21.minutes)).to be(true)
     end
   end
 
@@ -192,14 +195,15 @@ RSpec.describe Crm::Ai::Ligacoes do
       expect(described_class.new(card: card).send(:source_message_id)).to eq(linha.id)
     end
 
-    it 'o resumo guardado antes de a ligação ser gravada de novo (o resumo dela chegou) fica velho' do
+    it 'o resumo guardado antes de o resumo da ligação chegar fica velho' do
       linha = ligacao(5)
       resumidor = described_class.new(card: card)
       card.update!(metadata: { 'ai' => { 'summary' => 'antigo', 'summary_generated_at' => 1.minute.ago.iso8601,
                                          'summary_source_message_id' => linha.id } })
       expect(resumidor.send(:cache_fresh?)).to be(true)
 
-      Call.find_by(message_id: linha.id).update!(meta: { 'resumo' => resumo, 'falas' => [] })
+      # O resumo da ligação chega por merge_meta! (Waha::Ligacoes::Resumo), que não toca o updated_at.
+      Call.find_by(message_id: linha.id).merge_meta!('resumo' => resumo.merge('em' => Time.current.to_i))
       expect(resumidor.send(:cache_fresh?)).to be(false)
     end
   end
@@ -270,7 +274,7 @@ RSpec.describe Crm::Ai::Ligacoes do
     it 'a nossa ligação que o cliente não atendeu não esconde a atendida antes dela' do
       mensagem(:incoming, 'quero cotar', 0)
       ligacao(10)
-      ligacao(20, atendida: false, direction: :outgoing)
+      (20..25).each { |minuto| ligacao(minuto, atendida: false, direction: :outgoing) }
 
       expect(turno.customer_waiting).to be(false)
     end

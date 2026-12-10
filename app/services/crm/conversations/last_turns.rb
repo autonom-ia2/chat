@@ -24,7 +24,9 @@
 class Crm::Conversations::LastTurns
   Turn = Struct.new(:last_message_at, :customer_waiting, :waiting_since, keyword_init: true)
   Last = Struct.new(:at, :id)
-  # Quantas ligações recentes de cada conversa olhar: a nossa que o cliente não atendeu não esconde a atendida antes dela.
+  # Quantas ligações recentes de cada conversa olhar. A nossa que nem começou (sem started_at e não completed) nunca é
+  # atendida (Waha::Ligacoes::LinhaDeSaida.conversaram?) e nem entra na conta: as tentativas sem resposta não escondem
+  # a atendida antes delas. Quem decide atendida ou não continua sendo Crm::Ai::Ligacoes.
   MAX_LIGACOES = 5
 
   LATEST_SQL = <<~SQL.squish.freeze
@@ -48,6 +50,7 @@ class Crm::Conversations::LastTurns
         SELECT cl.id AS call_id FROM calls cl JOIN messages m ON m.id = cl.message_id
         WHERE cl.conversation_id = c.id AND cl.account_id = c.account_id AND cl.status IN (:terminal)
           AND m.message_type = :activity AND m.private = FALSE
+          AND NOT (cl.direction = :saida AND cl.started_at IS NULL AND cl.status <> 'completed')
         ORDER BY m.created_at DESC, m.id DESC LIMIT :max_ligacoes
       ) x
     ) lig ON TRUE
@@ -109,7 +112,7 @@ class Crm::Conversations::LastTurns
   def parametros
     { ids: @conversation_ids, incoming: Message.message_types[:incoming], outgoing: Message.message_types[:outgoing],
       failed: Message.statuses[:failed], activity: Message.message_types[:activity], terminal: Crm::Ai::Ligacoes.terminais,
-      max_ligacoes: MAX_LIGACOES }
+      max_ligacoes: MAX_LIGACOES, saida: Crm::Ai::Ligacoes.ativa? ? ::Call.directions[:outgoing] : nil }
   end
 
   # As ligações recentes de cada conversa, lidas de uma vez (com as linhas). Primeiro, a do cliente sem ninguém atender

@@ -51,10 +51,11 @@ module Crm::Ai::PedidoAnterior
     terminadas_ate(lista, anterior)
   end
 
-  # A ligação que ainda corria quando o pedido fechou é da volta, não do pedido anterior (#3637).
+  # A ligação que ainda corria quando o pedido fechou é da volta, não do pedido anterior (#3637). O fim tem precisão de
+  # segundo: a que terminou no mesmo segundo do encerramento fica (a Automação pode fechar o card por causa dela).
   def terminadas_ate(lista, anterior)
     ligacoes = Crm::Ai::Ligacoes::Leitura.new(anterior.account_id).carregar(lista)
-    lista.reject { |message| ligacoes.ligacao?(message) && ligacoes.fim(message) > anterior.closed_at }
+    lista.reject { |message| ligacoes.ligacao?(message) && ligacoes.fim(message).to_i > anterior.closed_at.to_i }
   end
 
   # O pedido anterior começa quando o contato encerrou o pedido de antes dele (qualquer funil); sem nenhum, desde o começo.

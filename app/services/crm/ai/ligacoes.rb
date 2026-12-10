@@ -57,19 +57,32 @@ module Crm::Ai::Ligacoes
     call.incoming? || atendida?(call)
   end
 
-  # Uma ligação do cliente (do_cliente?) terminou depois de `desde` (e até `ate`). O `updated_at` só pré-filtra (o fim
-  # nunca vem depois dele); quem decide é o fim gravado (#fim).
+  # Uma ligação do cliente (do_cliente?) terminou depois de `desde` (e até `ate`). O fim gravado tem precisão de segundo:
+  # no mesmo segundo de `desde` (ou de `ate`), conta como dentro, porque perder a ligação é pior que reavaliar uma vez.
+  # O `updated_at` só pré-filtra: o encerramento grava o fim no mesmo update!, então ele nunca é anterior ao segundo do fim.
   def nova_depois?(account_id, conversation_ids, desde, ate = nil)
     return false unless ativa?
 
     escopo = ::Call.where(account_id: account_id, conversation_id: conversation_ids, status: ::Call::TERMINAL_STATUSES)
-                   .where('calls.updated_at > ?', desde)
+                   .where('calls.updated_at >= ?', desde.change(usec: 0))
     escopo = escopo.where('calls.created_at <= ?', ate) if ate
-    escopo.to_a.any? { |call| do_cliente?(call) && fim(call) > desde && (ate.nil? || fim(call) <= ate) }
+    escopo.to_a.any? { |call| do_cliente?(call) && fim(call).to_i >= desde.to_i && (ate.nil? || fim(call).to_i <= ate.to_i) }
   end
 
-  # O fim que o encerramento grava (meta['ended_at'], Waha::Ligacoes::Fim); sem ele, o começo mais a duração (sem conversa,
-  # o toque). Nunca o `updated_at`, que muda quando o resumo ou a gravação chegam depois.
+  # Uma ligação encerrada da conversa mudou depois de `momento`: regravada (fim, falas, gravação) ou com o resumo pronto.
+  # O resumo chega por Call#merge_meta!, que não toca o `updated_at`; vale a hora gravada nele (em segundos, o mesmo
+  # segundo conta como depois).
+  def mudou_depois?(account_id, conversation_id, momento)
+    return false unless ativa?
+
+    ::Call.where(account_id: account_id, conversation_id: conversation_id, status: ::Call::TERMINAL_STATUSES).to_a.any? do |call|
+      resumo = call.meta.to_h[::Waha::Ligacoes::Resumo::CHAVE]
+      call.updated_at > momento || (resumo.is_a?(Hash) && resumo['em'].to_i >= momento.to_i)
+    end
+  end
+
+  # O fim que o encerramento grava (meta['ended_at'], Waha::Ligacoes::Fim), em segundos; sem ele, o começo mais a duração
+  # (sem conversa, o toque). Nunca o `updated_at`, que muda quando as falas ou a gravação chegam depois.
   def fim(call)
     gravado = call.meta.to_h['ended_at']
     return Time.zone.at(gravado) if gravado.is_a?(Numeric)
