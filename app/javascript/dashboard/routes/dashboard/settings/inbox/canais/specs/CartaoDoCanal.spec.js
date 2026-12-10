@@ -18,7 +18,7 @@ it('encurta o nome longo e guarda o nome inteiro no title', () => {
         id: 9,
         name: NOME,
         channel_type: 'Channel::Whatsapp',
-        phone_number: '+5511937016094',
+        phone_number: '+5511900000001',
       },
       estado: 'funcionando',
       podeApagar: true,
@@ -35,4 +35,7 @@ it('encurta o nome longo e guarda o nome inteiro no title', () => {
   expect(nome.classes()).toContain('truncate');
   expect(nome.attributes('title')).toBe(NOME);
   expect(wrapper.find('[data-mais-opcoes]').exists()).toBe(true);
+  // A seta ">" fica na linha do selo, no rodapé do cartão.
+  const rodape = wrapper.get('[data-selo]').element.parentElement;
+  expect(rodape.querySelector('.i-lucide-chevron-right')).not.toBeNull();
 });
