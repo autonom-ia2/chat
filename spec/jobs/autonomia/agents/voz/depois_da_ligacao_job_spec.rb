@@ -35,6 +35,8 @@ RSpec.describe Autonomia::Agents::Voz::DepoisDaLigacaoJob, type: :job do
   # As saídas públicas do cenário (a resposta de antes da ligação fica de fora).
   def publicas = conversation.messages.reload.where(private: false, message_type: :outgoing).where('messages.id > ?', desde)
 
+  def nota_do_combinado = I18n.t('autonomia.voz.depois_da_ligacao.combinado', combinado: 'a corretora manda a cotação amanhã')
+
   # A opção do dono (LigacoesDoAgente): escrever por conta própria depois da ligação. Desligada por padrão.
   def escreve_depois(valor = true)
     bia.update!(config: bia.config.merge('calls' => { 'inbound' => true, 'escreve_depois' => valor }))
@@ -145,7 +147,7 @@ RSpec.describe Autonomia::Agents::Voz::DepoisDaLigacaoJob, type: :job do
   it 'o que a agente mandou por escrito na ligação não conta como resposta ao que o cliente escreveu' do
     call
     pergunta = escreveu('e o horário de sábado?')
-    create(:message, conversation: conversation, account: account, inbox: inbox, message_type: :outgoing, content: 'Rua A, 10',
+    create(:message, conversation: conversation, account: account, inbox: inbox, message_type: :outgoing, sender: robo, content: 'Rua A, 10',
                      content_attributes: { Autonomia::Agents::Voz::Ferramentas::MARCA_DO_ENVIO => call.id })
 
     rodar
@@ -167,10 +169,10 @@ RSpec.describe Autonomia::Agents::Voz::DepoisDaLigacaoJob, type: :job do
     pergunta = escreveu('qual o valor?')
     evento = depois.new(call)
     evento.pendentes
-    create(:message, conversation: conversation, account: account, inbox: inbox, message_type: :outgoing, content: 'segue o PDF')
+    create(:message, conversation: conversation, account: account, inbox: inbox, message_type: :outgoing, sender: robo, content: 'segue o PDF')
     expect(evento.respondidas?).to be(false)
 
-    create(:message, conversation: conversation, account: account, inbox: inbox, message_type: :outgoing, content: 'R$ 100',
+    create(:message, conversation: conversation, account: account, inbox: inbox, message_type: :outgoing, sender: robo, content: 'R$ 100',
                      content_attributes: { 'autonomia_reply_to_message_id' => pergunta.id })
     expect(evento.respondidas?).to be(true)
   end
@@ -237,7 +239,7 @@ RSpec.describe Autonomia::Agents::Voz::DepoisDaLigacaoJob, type: :job do
       rodar
 
       expect(publicas.count).to eq(1)
-      expect(notas.sole.content).to eq('Combinado na ligação: a corretora manda a cotação amanhã')
+      expect(notas.sole.content).to eq(nota_do_combinado)
       expect(Autonomia::Agents::AgenteSoInforma).to have_received(:fala_comecou!)
         .with(agent: bia, conversation: conversation, reason: 'human_requested', message: nil)
       expect(Autonomia::Agents::AgenteSoInforma).to have_received(:fala_terminou!).with(conversation)
@@ -254,14 +256,14 @@ RSpec.describe Autonomia::Agents::Voz::DepoisDaLigacaoJob, type: :job do
 
       expect(queries_da_lia).to be_empty
       expect(estado).to eq('ja_falou')
-      expect(notas.sole.content).to eq('Combinado na ligação: a corretora manda a cotação amanhã')
+      expect(notas.sole.content).to eq(nota_do_combinado)
     end
 
     it 'a nota que já entrou não sai de novo (o job morreu antes de marcar a equipe)' do
       call
       allow(Autonomia::Agents::Voz::AvisoAEquipe).to receive(:avisar_e_anotar).and_call_original
       create(:message, conversation: conversation, account: account, inbox: inbox, message_type: :outgoing, private: true,
-                       content: 'Combinado na ligação: a corretora manda a cotação amanhã')
+                       content: nota_do_combinado)
       create(:message, conversation: conversation, account: account, inbox: inbox, message_type: :outgoing, content: 'Combinado!',
                        content_attributes: { depois::CHAVE => "ligacao:#{call.id}" })
 
@@ -289,7 +291,7 @@ RSpec.describe Autonomia::Agents::Voz::DepoisDaLigacaoJob, type: :job do
       rodar
 
       expect(publicas).to be_empty
-      expect(notas.sole.content).to eq('Combinado na ligação: a corretora manda a cotação amanhã')
+      expect(notas.sole.content).to eq(nota_do_combinado)
       expect(estado).to eq('nada_a_dizer')
     end
 
@@ -301,7 +303,7 @@ RSpec.describe Autonomia::Agents::Voz::DepoisDaLigacaoJob, type: :job do
 
       expect(publicas.count).to eq(1)
       expect(conversation.reload).to be_bot_handoff_waiting
-      expect(notas.pluck(:content)).to include('Combinado na ligação: a corretora manda a cotação amanhã')
+      expect(notas.pluck(:content)).to include(nota_do_combinado)
     end
   end
 end
