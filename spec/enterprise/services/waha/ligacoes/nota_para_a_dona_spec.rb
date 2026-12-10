@@ -59,6 +59,22 @@ describe Waha::Ligacoes::NotaParaADona do
     expect(notas).to be_empty
   end
 
+  it 'a garantia espera o resumo que ainda vem (sendo feito, ou a gravação chegou) em vez de dizer que ele não ficou pronto' do
+    call.update!(meta: call.meta.merge(Waha::Ligacoes::Resumo::CHAVE => { 'estado' => 'fazendo', 'em' => Time.zone.now.to_i }))
+    expect { Waha::Ligacoes::NotaParaADonaJob.perform_now(call.id) }.to have_enqueued_job(Waha::Ligacoes::NotaParaADonaJob).with(call.id, 1)
+
+    call.update!(meta: call.meta.except(Waha::Ligacoes::Resumo::CHAVE).merge(Waha::Ligacoes::Gravacao::CHAVE => { 'estado' => 'pronta' }))
+    expect { Waha::Ligacoes::NotaParaADonaJob.perform_now(call.id) }.to have_enqueued_job(Waha::Ligacoes::NotaParaADonaJob).with(call.id, 1)
+    expect(notas).to be_empty
+  end
+
+  it 'a garantia escreve sem esperar quando não há resumo a caminho (ligação não gravada)' do
+    call.update!(meta: call.meta.except(Waha::Ligacoes::Resumo::CHAVE).merge(Waha::Ligacoes::Gravacao::CHAVE => { 'estado' => 'nao_gravada' }))
+
+    expect { Waha::Ligacoes::NotaParaADonaJob.perform_now(call.id) }.not_to have_enqueued_job(Waha::Ligacoes::NotaParaADonaJob)
+    expect(notas.last.content).to include('O resumo não ficou pronto')
+  end
+
   it 'a garantia não vira laço: na última volta escreve mesmo com a ligação presa em curso' do
     call.update!(status: 'in_progress')
 

@@ -559,7 +559,7 @@ const segurarAgente = async ligacao => {
     const { data } = await LigacoesWahaAPI.segurarAgente(ligacao.id);
     mudar(ligacao, { agenteAte: data.agente_ate * 1000 });
   } catch (_) {
-    mudar(ligacao, { agenteAte: antes });
+    mudar(ligacao, { segurada: false, agenteAte: antes });
   }
 };
 const segundosDaAgente = ligacao => {

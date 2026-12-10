@@ -38,7 +38,9 @@ class Waha::Ligacoes::Toque
       if dona&.pubsub_token && no_painel?(dona)
         [dona.pubsub_token]
       else
-        [dona&.pubsub_token, *(online.presence || reserva)].compact.uniq
+        # A dona que deixou o status "online" (sem ficar offline sozinha) continua entre os disponíveis da caixa: ela
+        # não conta, senão a lista não fica vazia, a reserva não entra e a ligação toca só no painel fechado dela.
+        [dona&.pubsub_token, *((online - [dona&.pubsub_token]).presence || reserva)].compact.uniq
       end
     end
   end

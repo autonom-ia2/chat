@@ -206,7 +206,7 @@ describe Waha::Ligacoes::Ia::Decisao do
         ate = described_class.new(call).segurar!
 
         expect(ate).to eq(Time.zone.now.to_i + described_class::SEGURA_POR)
-        expect(call.reload.meta).to include(described_class::SEGURA => { 'ate' => ate },
+        expect(call.reload.meta).to include(described_class::SEGURA => { 'ate' => ate, 'desde' => Time.zone.now.to_i },
                                             described_class::PROMESSA => include('ate' => ate))
         expect(call).to have_received(:broadcast_voice_call_event)
           .with('agente_vai_atender', agente: 'Bia', segundos: described_class::SEGURA_POR)

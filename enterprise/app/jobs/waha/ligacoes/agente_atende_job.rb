@@ -17,7 +17,16 @@ class Waha::Ligacoes::AgenteAtendeJob < ApplicationJob
     return unless ainda_e_dela?(call, agent) && audio_ligado?(call)
     return esperar(call, agent) if !agora && segurada?(call)
     return sem_chave(call, agent) if Autonomia::Agents::Voz::Sessao.chave(call.account).nil?
-    return unless primeira_vez?(call)
+
+    pedir(call, agent, agora)
+  end
+
+  private
+
+  def pedir(call, agent, agora)
+    vez = primeira_vez?(call, agora)
+    return esperar(call, agent) if vez == :segurada
+    return unless vez
 
     begin
       Waha::Ligacoes::Ia::Fila.pedir_atendimento(call, agent)
@@ -26,8 +35,6 @@ class Waha::Ligacoes::AgenteAtendeJob < ApplicationJob
       raise
     end
   end
-
-  private
 
   # A ligação ainda toca, é da conta da agente e ninguém da equipe a reservou.
   def ainda_e_dela?(call, agent)
@@ -50,9 +57,12 @@ class Waha::Ligacoes::AgenteAtendeJob < ApplicationJob
     Waha::Ligacoes::Ia::Ligacao.contar_que_nao_atendeu(call, agent, Autonomia::Agents::Voz::Parada::SEM_CHAVE)
   end
 
-  def primeira_vez?(call)
+  # Sob a trava, a marca de "segurada" de novo: o `segurar!` que chegou depois da primeira conferência vale (ele também
+  # confere PEDIDA sob a trava, então um dos dois sempre vê o outro).
+  def primeira_vez?(call, agora)
     call.with_lock do
       next false if call.meta.to_h[PEDIDA]
+      next :segurada if !agora && segurada?(call)
 
       call.update!(meta: (call.meta || {}).merge(PEDIDA => true))
     end

@@ -8,6 +8,8 @@
 class Waha::Ligacoes::NotaParaADona
   MARCA = 'nota_da_dona'.freeze
   GARANTIA = 15.minutes
+  # A gravação chega alguns segundos depois do fim e pede o resumo (Waha::Ligacoes::Gravacao).
+  ESPERA_DA_GRAVACAO = 10.minutes
 
   def self.agendar(call)
     Waha::Ligacoes::NotaParaADonaJob.set(wait: GARANTIA).perform_later(call.id) if call.conversation.assignee_id
@@ -15,6 +17,23 @@ class Waha::Ligacoes::NotaParaADona
 
   def self.escrever(call)
     new(call).escrever
+  end
+
+  # O resumo ainda vem: sendo feito agora, ou a gravação chegou (ou ainda pode chegar) e o resumo não começou. A garantia
+  # espera por ele em vez de escrever "o resumo não ficou pronto" um minuto antes de ele ficar pronto.
+  def self.resumo_a_caminho?(call)
+    estado = Waha::Ligacoes::Resumo.estado(call)
+    return !Waha::Ligacoes::Resumo.preso?(call) if estado == 'fazendo'
+    return false unless estado.nil?
+
+    gravacao = call.meta.to_h.dig(Waha::Ligacoes::Gravacao::CHAVE, 'estado')
+    return false if gravacao == 'nao_gravada'
+
+    gravacao.present? || acabou_ha_pouco?(call)
+  end
+
+  def self.acabou_ha_pouco?(call)
+    call.started_at.present? && call.started_at + call.duration_seconds.to_i.seconds > ESPERA_DA_GRAVACAO.ago
   end
 
   def initialize(call)

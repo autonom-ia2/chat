@@ -55,6 +55,15 @@ describe Waha::Ligacoes::Toque do
     expect([dona, colega, admin].map { |user| tocou_para?(user) }).to all(be(true))
   end
 
+  it 'a dona fora do painel com o status "online" que não cai sozinho: não conta como online, a reserva recebe' do
+    conversation.update!(assignee: dona)
+    AccountUser.find_by(account: account, user: dona).update!(auto_offline: false)
+    OnlineStatusTracker.set_status(account.id, dona.id, 'online')
+    admin = create(:user, account: account, role: :administrator)
+
+    expect([dona, colega, admin].map { |user| tocou_para?(user) }).to all(be(true))
+  end
+
   it 'sem dona: a regra de hoje, os online da caixa' do
     no_painel(colega)
 
