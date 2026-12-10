@@ -87,7 +87,8 @@ export function useCartoes() {
 
   // Canais que precisam da pessoa, com o que já vem na lista de caixas do menu, sem chamada nova (#3614): login pedido de
   // novo (`reauthorization_required`) ou WhatsApp do celular desconectado (`waha_desconectada`). Em conserto
-  // (`engine_issue`) fica de fora: o problema é nosso e a pessoa não tem o que fazer.
+  // (`engine_issue`) fica de fora: o problema é nosso e a pessoa não tem o que fazer. A caixa que nunca se conectou conta
+  // (diferente da faixa da lista de conversas): ela não funciona, e o cartão leva à tela onde se lê o QR.
   const precisaDaPessoa = caixa =>
     caixa.reauthorization_required ||
     (caixa.waha_desconectada && caixa.waha_motivo !== 'engine_issue');
