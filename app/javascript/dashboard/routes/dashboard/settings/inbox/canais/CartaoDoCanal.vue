@@ -131,9 +131,9 @@ const apagar = () => {
             data-endereco
             :title="exibicao.endereco"
           >
-            <template v-for="(parte, n) in partesDoEndereco" :key="n"
-              ><wbr v-if="n" />{{ parte }}</template
-            >
+            {{ partesDoEndereco[0] }}<wbr v-if="partesDoEndereco[1]" />{{
+              partesDoEndereco[1]
+            }}
           </bdi>
         </span>
       </div>
@@ -202,45 +202,48 @@ const apagar = () => {
       </span>
     </p>
 
-    <button
-      v-if="conserto && !emDestaque"
-      type="button"
-      data-resolver
-      :aria-label="
-        $t('CANAIS_DE_ATENDIMENTO.CARTAO.ROTULO_DA_ACAO', {
-          acao: rotulo,
-          nome: exibicao.nome,
-        })
-      "
-      class="relative z-10 inline-flex items-center justify-center w-full gap-2 px-4 text-sm font-semibold transition pointer-events-auto min-h-11 rounded-xl bg-n-solid-1 text-n-blue-11 ring-1 ring-inset ring-n-blue-7 hover:bg-n-blue-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-n-blue-11"
-      @click="resolver"
-    >
-      {{ rotulo }}
-      <span
-        class="i-lucide-arrow-right size-4 rtl:rotate-180"
-        aria-hidden="true"
-      />
-    </button>
-
-    <div class="flex items-center gap-2 mt-auto pointer-events-none">
-      <span
-        :id="`${id}-selo`"
-        class="inline-flex items-center gap-1.5 px-2.5 py-0.5 text-xs font-medium rounded-full w-fit text-n-slate-12"
-        :class="selo.tom"
-        :data-selo="estado"
+    <!-- Botão e selo presos ao pé do cartão: na grade, os botões de conserto ficam na mesma linha. -->
+    <div class="flex flex-col gap-4 mt-auto pointer-events-none">
+      <button
+        v-if="conserto && !emDestaque"
+        type="button"
+        data-resolver
+        :aria-label="
+          $t('CANAIS_DE_ATENDIMENTO.CARTAO.ROTULO_DA_ACAO', {
+            acao: rotulo,
+            nome: exibicao.nome,
+          })
+        "
+        class="relative z-10 inline-flex items-center justify-center w-full gap-2 px-4 text-sm font-semibold transition pointer-events-auto min-h-11 rounded-xl bg-n-solid-1 text-n-blue-11 ring-1 ring-inset ring-n-blue-7 hover:bg-n-blue-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-n-blue-11"
+        @click="resolver"
       >
+        {{ rotulo }}
         <span
-          class="rounded-full size-2"
-          :class="selo.ponto"
+          class="i-lucide-arrow-right size-4 rtl:rotate-180"
           aria-hidden="true"
         />
-        {{ $t(`CANAIS_DE_ATENDIMENTO.SELO.${selo.chave}`) }}
-      </span>
-      <span class="flex-1" />
-      <span
-        class="i-lucide-chevron-right size-5 text-n-slate-10 rtl:rotate-180"
-        aria-hidden="true"
-      />
+      </button>
+
+      <div class="flex items-center gap-2 pointer-events-none">
+        <span
+          :id="`${id}-selo`"
+          class="inline-flex items-center gap-1.5 px-2.5 py-0.5 text-xs font-medium rounded-full w-fit text-n-slate-12"
+          :class="selo.tom"
+          :data-selo="estado"
+        >
+          <span
+            class="rounded-full size-2"
+            :class="selo.ponto"
+            aria-hidden="true"
+          />
+          {{ $t(`CANAIS_DE_ATENDIMENTO.SELO.${selo.chave}`) }}
+        </span>
+        <span class="flex-1" />
+        <span
+          class="i-lucide-chevron-right size-5 text-n-slate-10 rtl:rotate-180"
+          aria-hidden="true"
+        />
+      </div>
     </div>
   </li>
 </template>
