@@ -653,7 +653,12 @@ class Message < ApplicationRecord
     errors.add(:attachments, message: 'exceeded maximum allowed') if attachments.size >= NUMBER_OF_PERMITTED_ATTACHMENTS
   end
 
+  # Fork (upgrade 4.20.3, #3617): o histórico trazido (history_import: coexistência, Waha::Trazidas, a mensagem da
+  # campanha gravada na resposta) é do passado e não mexe nos relógios da conversa, como antes do upstream mover isto
+  # para o before_commit (fora do guarda de execute_after_create_commit_callbacks).
   def set_conversation_activity
+    return if content_attributes['history_import']
+
     conversation.record_message_activity!(self)
   end
 

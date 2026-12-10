@@ -152,6 +152,9 @@ export const useIaDoEmail = ({
   const isGenerating = ref(false);
   const isContentReady = ref(false);
   const generatedContent = ref('');
+  // #3617: como no useCopilotReply do upstream (#16800), a ação cujo texto entrou no editor, para a métrica do envio.
+  const acaoAtual = ref(null);
+  const acceptedAction = ref(null);
   // O texto que a pessoa tinha antes do primeiro pedido (os ajustes partem da sugestão).
   const textoOriginal = ref(null);
   const isActive = computed(() => showEditor.value || isGenerating.value);
@@ -306,6 +309,7 @@ export const useIaDoEmail = ({
   };
 
   const execute = async (acao, texto) => {
+    acaoAtual.value = acao;
     const corpo = semAssinatura(texto ?? rascunho() ?? '');
     const pedido = pedidoDaAcao(acao, corpo);
     const motivo = motivoParaNaoPedir(pedido);
@@ -334,6 +338,7 @@ export const useIaDoEmail = ({
   };
 
   const accept = () => {
+    acceptedAction.value = acaoAtual.value;
     const texto = comAssinatura(generatedContent.value);
     reset();
     return texto;
@@ -350,6 +355,7 @@ export const useIaDoEmail = ({
     isActive,
     isButtonDisabled,
     editorTransitionKey,
+    acceptedAction,
     reset,
     toggleEditor: () => {
       showEditor.value = !showEditor.value;
@@ -374,6 +380,7 @@ const ESTADO = [
   'isActive',
   'isButtonDisabled',
   'editorTransitionKey',
+  'acceptedAction',
 ];
 const ACOES = [
   'toggleEditor',

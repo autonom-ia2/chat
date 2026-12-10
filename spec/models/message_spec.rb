@@ -531,6 +531,19 @@ RSpec.describe Message do
       expect(template.push_event_data[:conversation][:last_message_at]).to eq((newest + 1.hour).to_f)
     end
 
+    # #3617: o histórico trazido é do passado e não move os relógios da conversa (como antes do upgrade 4.20.3).
+    it 'keeps the conversation clocks when a history import message is created' do
+      conversation = message.conversation
+      account = conversation.account
+      now = Time.current.change(usec: 0)
+      create(:message, conversation: conversation, account: account, created_at: now)
+      create(:message, conversation: conversation, account: account, created_at: now - 3.weeks,
+                       content_attributes: { history_import: true })
+
+      expect(conversation.reload.last_activity_at).to eq(now)
+      expect(conversation.last_message_at).to eq(now)
+    end
+
     it 'rolls back the message if its conversation activity cannot be saved' do
       conversation = message.conversation
       allow(conversation).to receive(:record_message_activity!).and_raise(ActiveRecord::StatementInvalid)

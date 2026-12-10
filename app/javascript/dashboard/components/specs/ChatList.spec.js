@@ -60,6 +60,9 @@ const montar = async ({
     'attributes/getConversationAttributes': () => [],
     'accounts/isFeatureEnabledonAccount': () => (_conta, chave) =>
       chaveLigada && chave === FEATURE_FLAGS.LISTA_QUEM_ESPERA,
+    // Upgrade 4.20.3 (#3617): a lista lê as ordenações da conta e espera a conta carregar (upstream #16805).
+    getConversationSortOptions: () => ['last_activity_at_desc'],
+    'accounts/getUIFlags': () => ({ isFetchingItem: false }),
   };
   const store = createStore({ getters });
   store.dispatch = vi.fn(() => Promise.resolve());

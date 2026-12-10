@@ -158,6 +158,16 @@ describe ActionCableListener do
         expect(recipients_for { listener.assignee_changed(event) }).to include(agent.pubsub_token)
       end
 
+      # #3617: quem assume apaga a marca de espera no mesmo save; antes disso a conversa era "sem atendente" para o agente.
+      it 'sends the assignment event when someone takes a conversation a bot handed off' do
+        bot = create(:agent_bot, account: account)
+        conversation.update_columns(assignee_id: nil, assignee_agent_bot_id: bot.id, # rubocop:disable Rails/SkipsModelValidations
+                                    additional_attributes: { 'bot_handoff_waiting_since' => Time.current.iso8601 })
+        event = assignment_change_event(other_agent)
+
+        expect(recipients_for { listener.assignee_changed(event) }).to include(agent.pubsub_token)
+      end
+
       it 'sends events for unassigned conversations' do
         conversation.update!(assignee: nil)
         event = conversation_event(:'conversation.created')

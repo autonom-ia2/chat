@@ -78,6 +78,7 @@ vi.mock('dashboard/composables/useCopilotReply', async () => {
       isActive: ref(false),
       isButtonDisabled: ref(false),
       editorTransitionKey: ref('rich'),
+      acceptedAction: ref(null),
     }),
   };
 });

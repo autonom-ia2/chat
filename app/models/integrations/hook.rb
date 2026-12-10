@@ -220,6 +220,7 @@ class Integrations::Hook < ApplicationRecord
     errors.add(:base, I18n.t('errors.dialogflow.invalid_credentials')) unless configuration.valid_credentials?
     errors.add(:base, I18n.t('errors.dialogflow.invalid_region')) unless configuration.valid_region?
   end
+
   def settings_api_key(value)
     settings_value(value, 'api_key')
   end

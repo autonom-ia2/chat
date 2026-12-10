@@ -2,7 +2,8 @@ class IndexConversationsByNewestMessage < ActiveRecord::Migration[8.0]
   disable_ddl_transaction!
 
   def up
-    criar_valido :conversations, %i[account_id last_message_at display_id], name: 'index_conversations_on_account_newest_message', order: { last_message_at: 'DESC NULLS LAST', display_id: :desc }
+    criar_valido :conversations, %i[account_id last_message_at display_id],
+                 name: 'index_conversations_on_account_newest_message', order: { last_message_at: 'DESC NULLS LAST', display_id: :desc }
   end
 
   def down
@@ -15,7 +16,8 @@ class IndexConversationsByNewestMessage < ActiveRecord::Migration[8.0]
   # passa dos 14 s do statement_timeout do database.yml e dos 5 s do lock_timeout do strong_migrations. Caindo no meio,
   # ficaria um índice inválido que o nome daria por pronto. Por isso: inválido é apagado e refeito; só durante o CREATE/DROP
   # o lock_timeout sobe para 15 min e o statement_timeout fica zerado (como no #2414), e os dois voltam no ensure.
-  def criar_valido(tabela, colunas, nome:, **opcoes)
+  def criar_valido(tabela, colunas, name:, **opcoes)
+    nome = name
     return if valido?(nome) == true
 
     com_espera_longa do

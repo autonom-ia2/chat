@@ -91,12 +91,23 @@ module Enterprise::ActionCableListener
     changes = changes.stringify_keys
     return unless changes.key?('assignee_id') || changes.key?('assignee_agent_bot_id')
 
-    current_assignment(conversation).to_h { |key, value| [key, changes.key?(key.to_s) ? changes[key.to_s].first : value] }
+    previous = current_assignment(conversation).to_h { |key, value| [key, changes.key?(key.to_s) ? changes[key.to_s].first : value] }
+    previous.merge(bot_waiting: previous_bot_waiting(conversation, changes))
   end
 
+  # Quem assume a conversa apaga a marca de espera no mesmo save (ConversationBotHandoff): o estado anterior vem dela (#3617).
+  def previous_bot_waiting(conversation, changes)
+    return conversation.bot_handoff_waiting? unless changes.key?('additional_attributes')
+
+    attributes = Array(changes['additional_attributes']).first
+    attributes.is_a?(Hash) && attributes[ConversationBotHandoff::BOT_HANDOFF_WAITING_SINCE_KEY].present?
+  end
+
+  # Só quem o funil deixa ver a conversa (Crm::Access, #1148): o aviso de revogação e o da menção levam a conversa inteira.
   def custom_role_agents(conversation)
+    members = Crm::Access::Recipients.new(conversation).filter_members(conversation.inbox.inbox_members)
     rows = conversation.account.account_users.agent
-                       .where(user_id: conversation.inbox.inbox_members.select(:user_id))
+                       .where(user_id: members.select(:user_id))
                        .joins(:custom_role, :user)
                        .pluck(:user_id, User.arel_table[:pubsub_token], CustomRole.arel_table[:permissions])
     return [] if rows.empty?
@@ -110,11 +121,15 @@ module Enterprise::ActionCableListener
   def agent_permitted?(agent, assignment)
     permissions = agent[:permissions]
     assigned = assignment[:assignee_id] == agent[:user_id]
-    # conversation_view lê toda conversa das caixas da pessoa (#1800): recebe o tempo real, mesmo sem operar.
-    return true if permissions.include?('conversation_manage') || permissions.include?('conversation_view')
+    return true if reads_every_conversation?(permissions)
     return true if permissions.include?('conversation_unassigned_manage') && (assigned || unassigned?(assignment))
 
     permissions.include?('conversation_participating_manage') && (assigned || agent[:participant])
+  end
+
+  # conversation_view lê toda conversa das caixas da pessoa (#1800): recebe o tempo real, mesmo sem operar.
+  def reads_every_conversation?(permissions)
+    permissions.include?('conversation_manage') || permissions.include?('conversation_view')
   end
 
   def unassigned?(assignment)
