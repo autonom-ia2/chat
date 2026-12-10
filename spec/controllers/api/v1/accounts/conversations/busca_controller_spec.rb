@@ -82,7 +82,7 @@ RSpec.describe 'Busca na conversa', type: :request do
     end
 
     it 'acha pelas falas ao vivo da agente de IA, quando o resumo ainda não guardou as falas' do
-      linha = ligacao_waha('falas_ao_vivo' => [{ 't' => 0, 'lado' => 'cliente', 'texto' => 'Meu boleto venceu' }])
+      linha = ligacao_waha({ 'falas_ao_vivo' => [{ 't' => 0, 'lado' => 'cliente', 'texto' => 'Meu boleto venceu' }] })
 
       buscar('boleto')
 

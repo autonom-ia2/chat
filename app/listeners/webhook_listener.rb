@@ -127,6 +127,12 @@ class WebhookListener < BaseListener
     deliver_crm_webhooks(event)
   end
 
+  # #3637: o resumo da ligação ficou pronto (evento de domínio `ligacao.encerrada_com_resumo`, Call::Eventos). Vira o
+  # webhook opcional `call_summary_ready`, só para o webhook da conta que o marcou (Waha::Ligacoes::WebhookDoResumo).
+  def ligacao_encerrada_com_resumo(event)
+    Waha::Ligacoes::WebhookDoResumo.entregar(event.data[:call])
+  end
+
   private
 
   # Fan-out for CRM outbound webhooks. The Emitter dispatches IDS ONLY (plan B2);

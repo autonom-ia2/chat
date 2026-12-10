@@ -26,8 +26,10 @@ module Waha::Ligacoes::Leitura
     (mensagens + linhas).sort_by { |mensagem| [mensagem.created_at, mensagem.id] }
   end
 
-  # As linhas de ligação visíveis na conversa.
+  # As linhas de ligação visíveis na conversa. Sem o model da ligação (DISABLE_ENTERPRISE), nenhuma.
   def linhas(conversation)
+    return [] unless Message.reflect_on_association(:call)
+
     conversation.messages.where(message_type: :activity, private: false).includes(:call).select { |mensagem| linha?(mensagem) }
   end
 
@@ -82,7 +84,7 @@ module Waha::Ligacoes::Leitura
   end
 
   def duracao(mensagem, call)
-    segundos = mensagem.content_attributes.to_h.dig(SUMMARY_KEY, 'duracao').presence || call&.duration_seconds
+    segundos = mensagem&.content_attributes.to_h.dig(SUMMARY_KEY, 'duracao').presence || call&.duration_seconds
     segundos.to_i if segundos.to_i.positive?
   end
 
