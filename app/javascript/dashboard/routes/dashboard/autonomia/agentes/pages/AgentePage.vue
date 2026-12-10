@@ -1374,6 +1374,8 @@ const tirarPergunta = id => {
         :agente="agente"
         :nome="nome"
         :ligacoes="ligacoes"
+        :pode-mudar="podeMudar"
+        @mudar="mudarDaGaveta"
         @fechar="fechar"
       />
       <GavetaAgenda

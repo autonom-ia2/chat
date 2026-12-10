@@ -55,19 +55,29 @@ module Autonomia::Agents::Knowledge::Processors::PdfParagrafos
   # O texto de cada página, em parágrafos, terminando com a ligação à página seguinte ("\n" continua, "\n\n" fecha).
   def textos_em_paragrafos(pages)
     linhas = pages.map { |page| linhas_da_pagina(page) }
+    textos_das_linhas(linhas, folhas_das_paginas(pages, linhas)) { |indice| "#{pages[indice].text}\n" }
+  end
+
+  # #3535 — o mesmo texto a partir das linhas e da folha de cada página, também as lidas pelo OCR (OcrLinhas). A página sem
+  # linha nenhuma vai ao bloco (no PDF, o `page.text`).
+  def textos_das_linhas(linhas, folhas)
     documento = { normal: espaco_normal(linhas), fonte_do_corpo: fonte_do_corpo(linhas) }
-    paginas = sem_rodape(pages.each_with_index.map { |page, indice| pagina_lida(page, linhas[indice], documento) })
-    pages.each_with_index.map do |page, indice|
-      atual = paginas[indice]
-      next "#{page.text}\n" if atual[:linhas].empty?
+    paginas = sem_rodape(linhas.each_with_index.map { |desta, indice| pagina_lida(desta, folhas[indice], documento) })
+    paginas.each_with_index.map do |atual, indice|
+      next yield(indice) if atual[:linhas].empty?
 
       "#{paragrafos(atual)}#{continua?(atual, paginas[indice + 1]) ? "\n" : "\n\n"}"
     end
   end
 
+  # A folha de cada página que tem linha (a página sem linha não lê a folha).
+  def folhas_das_paginas(pages, linhas)
+    pages.each_with_index.map { |page, indice| linhas[indice].empty? ? nil : folha(page) }
+  end
+
   # A página lida: as linhas, o espaço normal e a fonte do corpo (do documento), o bloco do pé (índices) e o corpo (as linhas fora do pé).
-  def pagina_lida(page, linhas, documento)
-    pagina = documento.merge(linhas: linhas, folha: linhas.empty? ? nil : folha(page))
+  def pagina_lida(linhas, folha, documento)
+    pagina = documento.merge(linhas: linhas, folha: folha)
     pe = pe(pagina)
     pagina.merge(pe: pe, corpo: linhas.reject.with_index { |_, indice| pe.include?(indice) })
   end
@@ -136,8 +146,9 @@ module Autonomia::Agents::Knowledge::Processors::PdfParagrafos
   # Fecha o parágrafo: espaço de parágrafo, outro tamanho de letra, outra fonte quando a linha de cima termina antes da
   # margem direita (título, ou fim de parágrafo), ou o título curto em cima de uma linha de texto comum. Linha cheia até a
   # margem com outra fonte (trecho em negrito no meio do parágrafo) continua.
+  # #3535 — a linha que o OCR marcou `isolada` (OcrLinhas#com_isoladas: o título sem fonte) fica num parágrafo só dela.
   def quebra?(anterior, atual, pagina)
-    separado?(anterior, atual, pagina[:normal]) || !mesmo_tamanho?(anterior, atual) ||
+    anterior[:isolada] || atual[:isolada] || separado?(anterior, atual, pagina[:normal]) || !mesmo_tamanho?(anterior, atual) ||
       (!anterior[:fonte].intersect?(atual[:fonte]) && troca_de_bloco?(anterior, atual, pagina)) ||
       titulo_sobre_o_texto?(anterior, atual, pagina)
   end

@@ -207,6 +207,15 @@ module Autonomia
         ActiveModel::Type::Boolean.new.cast(config.to_h['faq_suggestions']) == true
       end
 
+      # #3606 — ler as anotações internas da equipe (só a versão neutra, NotaParaOAgente) na memória da conversa, na voz
+      # e no texto. DESLIGADA por padrão (decisão do Rodrigo, 10/12): só o `true` explícito liga; ausente/false = a regra
+      # do #1630, nenhuma nota escrita por pessoa vai ao modelo, e a neutralização não roda. A tela vem em PR próprio.
+      NOTAS_DA_EQUIPE = 'notas_da_equipe'.freeze
+
+      def le_notas_da_equipe?
+        ActiveModel::Type::Boolean.new.cast(config.to_h[NOTAS_DA_EQUIPE]) == true
+      end
+
       # C3 (custo): agente declarado SEM base de conhecimento. ATENÇÃO ao default histórico: a
       # AUSÊNCIA da chave `with_knowledge` significa COM base (true) — só o `false` explícito
       # (boolean ou a string 'false', como o jsonb pode guardar) desliga. Usado p/ pular o
@@ -355,7 +364,8 @@ module Autonomia
           recusar_se_modo_manual!
           versionar_aplicacao_do_construtor(autor_id) do
             merged = attrs.dup
-            merged[:config] = config.to_h.merge(attrs[:config] || {}) if attrs.key?(:config)
+            # #3622: a voz que acompanha o nome é decidida aqui, com a origem relida sob a trava.
+            merged[:config] = Autonomia::Agents::VozDoNome.sob_a_trava(config.to_h, attrs[:config]) if attrs.key?(:config)
             update!(merged)
             # #2984 — decidido aqui, sob a trava: uma edição de outra pessoa logo depois não entra na conta.
             @escrita_do_construtor_mudou = saved_changes.except('updated_at').present?

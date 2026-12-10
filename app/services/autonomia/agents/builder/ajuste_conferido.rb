@@ -178,6 +178,9 @@ module Autonomia::Agents::Builder::AjusteConferido
     return false if agent.nil?
 
     attrs = regras_do_ajuste.so_os_pedidos(build_attributes(parsed), mudancas)
+    # #3622: o nome trocado leva a voz junto, na mesma escrita (a versão do ajuste guarda os dois).
+    attrs = Autonomia::Agents::VozDoNome.na_escrita_do_construtor(agent, attrs,
+                                                                  voz_pedida: regras_do_ajuste.campos(mudancas).include?('voice'))
     @truncated_fields &= attrs.keys.map(&:to_s)
     @campos_truncados |= @truncated_fields
     log_truncation
