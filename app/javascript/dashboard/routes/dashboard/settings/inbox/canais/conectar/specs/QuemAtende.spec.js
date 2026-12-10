@@ -1,7 +1,7 @@
 import { mount, flushPromises } from '@vue/test-utils';
 import QuemAtende from '../QuemAtende.vue';
 import InboxMembersAPI from 'dashboard/api/inboxMembers';
-import { CANAL, EU, criarLoja, global } from './apoio';
+import { CANAL, EU, criarLoja, destino, global } from './apoio';
 
 // #3651 — Quem atende: caixas de marcar, quem cria já marcada, e a falha ao salvar fica na tela com as marcações.
 
@@ -125,6 +125,18 @@ describe('QuemAtende', () => {
     expect(replace).toHaveBeenCalled();
   });
 
+  it('salvar falhou e a pessoa desmarcou todo mundo: "Tentar de novo" diz que falta marcar alguém', async () => {
+    InboxMembersAPI.update.mockRejectedValueOnce(new Error('rede'));
+    const wrapper = await montar();
+    await salvar(wrapper);
+    await caixa(wrapper, EU.id).setValue(false);
+    await salvar(wrapper);
+    expect(wrapper.find('[data-ninguem]').text()).toContain(
+      'Marque pelo menos uma pessoa'
+    );
+    expect(InboxMembersAPI.update).toHaveBeenCalledTimes(1);
+  });
+
   it('sem ler o QR Code, a jornada não para: avisa que falta conectar e deixa escolher a equipe', async () => {
     estado.caixas = [{ ...CANAL, waha_nunca_conectada: true }];
     const wrapper = await montar();
@@ -135,9 +147,22 @@ describe('QuemAtende', () => {
     expect(replace).toHaveBeenCalled();
   });
 
-  it('número bloqueado ou conexão em conserto: o aviso não promete que ler o QR Code resolve', async () => {
+  it('número bloqueado: o aviso diz o bloqueio pelo nome e não promete que ler o QR Code resolve', async () => {
     estado.caixas = [
       { ...CANAL, waha_desconectada: true, waha_motivo: 'banned' },
+    ];
+    const wrapper = await montar();
+    const aviso = wrapper.find('[data-conexao="bloqueado"]');
+    expect(aviso.text()).toContain('O WhatsApp bloqueou este número');
+    expect(aviso.text()).not.toContain('QR Code');
+    // O passo "Conectar" não ganha o ✓ enquanto o WhatsApp não conecta.
+    expect(wrapper.findAll('[data-passo="feito"]')).toHaveLength(0);
+    expect(wrapper.findAll('[data-passo="falta"]')).toHaveLength(1);
+  });
+
+  it('conexão em conserto do nosso lado: o aviso não promete que ler o QR Code resolve', async () => {
+    estado.caixas = [
+      { ...CANAL, waha_desconectada: true, waha_motivo: 'engine_issue' },
     ];
     const wrapper = await montar();
     const aviso = wrapper.find('[data-conexao="parada"]');
@@ -176,6 +201,11 @@ describe('QuemAtende', () => {
     buscarEquipe.mockReturnValueOnce(false);
     const wrapper = await montar();
     expect(wrapper.find('[data-nao-buscou]').exists()).toBe(true);
+    // Sem a lista, a jornada não para: dá para escolher depois, e o aviso de escolher a equipe agora sai.
+    expect(destino(wrapper.find('[data-escolher-depois]')).name).toBe(
+      'settings_inboxes_pronto'
+    );
+    expect(wrapper.find('[data-conexao]').exists()).toBe(false);
     await wrapper.find('[data-buscar-de-novo]').trigger('click');
     await flushPromises();
     expect(wrapper.findAll('[data-pessoa]')).toHaveLength(3);

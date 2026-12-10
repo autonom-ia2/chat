@@ -225,11 +225,12 @@ describe('TelaDoQr', () => {
     expect(wrapper.find('[data-qr-code]').exists()).toBe(true);
   });
 
-  it('QR Code vencido: um botão só, sem as saídas do pé', async () => {
+  it('QR Code vencido: um botão principal, e as saídas de quem não vai ler agora continuam no pé', async () => {
     const wrapper = montar({ status: 'failed', isExpired: true });
     expect(tela(wrapper)).toBe('venceu');
     expect(wrapper.text()).toContain('O QR Code venceu');
-    expect(wrapper.find('[data-outras-saidas]').exists()).toBe(false);
+    expect(destino(wrapper.find('[data-ler-depois]'))).toEqual(QUEM_ATENDE);
+    expect(wrapper.find('[data-numero-errado]').exists()).toBe(true);
     await wrapper.find('[data-mostrar-qr]').trigger('click');
     expect(conexao.tapReconnect).toHaveBeenCalled();
   });
@@ -257,6 +258,8 @@ describe('TelaDoQr', () => {
     });
     await flushPromises();
     expect(tela(wrapper)).toBe('outro-numero');
+    // O topo diz o que aconteceu, não "Vamos conectar".
+    expect(wrapper.find('h1').text()).toBe('Outro número conectou');
     expect(replace).not.toHaveBeenCalled();
     const numeros = wrapper.find('[data-os-dois-numeros]').text();
     expect(numeros).toContain('+55 11 90000-0002');
@@ -318,7 +321,7 @@ describe('TelaDoQr', () => {
       { status: 'preparing' },
       'Você não precisa fazer nada agora',
     ],
-    ['nosso-lado', { status: 'engine_issue' }, 'parou por um problema nosso'],
+    ['nosso-lado', { status: 'engine_issue' }, 'O problema é do nosso lado'],
   ])(
     'espera sem nada a fazer (%s): a jornada segue enquanto isso',
     (nome, mudancas, titulo) => {
@@ -329,7 +332,7 @@ describe('TelaDoQr', () => {
     }
   );
 
-  it('número preso em outro canal da conta: abre o outro canal', async () => {
+  it('número preso em outro canal da conta: abre o outro canal ou apaga este', async () => {
     const wrapper = montar({
       status: 'blocked',
       isBlocked: true,
@@ -342,8 +345,12 @@ describe('TelaDoQr', () => {
     );
     await wrapper.find('[data-abrir-outro]').trigger('click');
     expect(conexao.openOther).toHaveBeenCalled();
-    // Quem errou o número ainda pode apagar este canal e recomeçar.
-    expect(wrapper.find('[data-numero-errado]').exists()).toBe(true);
+    // O canal novo não fica sobrando: o próprio aviso deixa apagar, e a jornada pode seguir.
+    await wrapper.find('[data-apagar-este]').trigger('click');
+    expect(wrapper.emitted('apagar')).toHaveLength(1);
+    // Seguir a jornada com este canal não leva a lugar nenhum: o número é do outro canal.
+    expect(wrapper.find('[data-seguir]').exists()).toBe(false);
+    expect(wrapper.find('[data-outras-saidas]').exists()).toBe(false);
   });
 
   it('número preso em outra conta ou em outro sistema: confere de novo ou pede ajuda à equipe', async () => {
@@ -362,7 +369,7 @@ describe('TelaDoQr', () => {
       blockReason: 'outside',
     });
     expect(fora.find('[data-preso="outside"]').text()).toContain(
-      'só a nossa equipe consegue liberar'
+      'só o nosso suporte consegue soltar'
     );
     expect(fora.find('[data-pedir-ajuda]').exists()).toBe(true);
 
@@ -410,6 +417,11 @@ describe('TelaDoQr', () => {
 
     const semAcesso = montar({ lostAccess: true });
     expect(tela(semAcesso)).toBe('sem-acesso');
+    // Sem caminho para os outros passos, o trilho não promete "Passo 1 de 3".
+    expect(semAcesso.find('[data-trilho]').exists()).toBe(false);
+    expect(semAcesso.find('h1').text()).toBe(
+      'Você não pode mais abrir este canal'
+    );
     expect(destino(semAcesso.find('a[data-to]:not([data-voltar])')).name).toBe(
       'settings_inbox_list'
     );
@@ -432,7 +444,27 @@ describe('ConectarPeloQr', () => {
     estado.caixas = [CANAL];
     const wrapper = montar({}, ConectarPeloQr);
     await wrapper.find('[data-numero-errado]').trigger('click');
-    expect(apagar.abrir).toHaveBeenCalledWith(CANAL);
+    // O servidor não disse que este canal está sem conversa: a janela é a completa, com o que vai junto.
+    expect(apagar.abrir).toHaveBeenCalledWith(CANAL, null, {
+      recomecar: false,
+    });
+
+    // Nunca conectou e não tem conversa: a janela curta, de quem só digitou o número errado.
+    const novo = { ...CANAL, waha_nunca_conectada: true };
+    for (const [semConversas, recomecar] of [
+      [true, true],
+      [false, false],
+    ]) {
+      const canal = { ...novo, waha_sem_conversas: semConversas };
+      estado.caixas = [canal];
+      apagar.abrir.mockClear();
+      // eslint-disable-next-line no-await-in-loop
+      await montar({}, ConectarPeloQr)
+        .find('[data-numero-errado]')
+        .trigger('click');
+      expect(apagar.abrir).toHaveBeenCalledWith(canal, null, { recomecar });
+    }
+    estado.caixas = [CANAL];
     await wrapper.find('[data-apagou]').trigger('click');
     expect(replace).toHaveBeenCalledWith({
       name: 'settings_inboxes_page_channel',

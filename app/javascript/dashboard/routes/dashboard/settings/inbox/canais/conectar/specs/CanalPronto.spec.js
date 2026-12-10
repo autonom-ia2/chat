@@ -68,13 +68,35 @@ describe('CanalPronto', () => {
     expect(wrapper.text()).not.toContain('aixa de entrada');
   });
 
+  it('conectado sem ninguém marcado: não diz que está pronto, e o botão principal leva a "Quem atende"', async () => {
+    InboxMembersAPI.show.mockResolvedValue({ data: { payload: [] } });
+    const wrapper = await montar();
+    expect(wrapper.find('h1').text()).toBe(
+      'Quase lá. Falta escolher quem atende'
+    );
+    expect(wrapper.findAll('[data-passo="falta"]')).toHaveLength(1);
+    expect(wrapper.find('[data-sem-equipe]').text()).toContain(
+      'Ninguém da equipe está marcado neste canal'
+    );
+    expect(destino(wrapper.find('[data-escolher-quem-atende]')).name).toBe(
+      'settings_inboxes_quem_atende'
+    );
+    expect(wrapper.find('[data-proximos]').exists()).toBe(true);
+  });
+
   it('sem o QR Code lido: a última etapa não ganha o ✓ e o botão principal volta ao QR Code', async () => {
     estado.caixas = [{ ...CANAL, waha_nunca_conectada: true }];
     const wrapper = await montar();
     expect(wrapper.find('h1').text()).toBe('Quase lá. Falta ler o QR Code');
-    expect(wrapper.findAll('[data-passo="feito"]')).toHaveLength(2);
+    expect(wrapper.text()).toContain('Falta só ler o QR Code.');
+    // "Conectar" ficou para trás sem estar feito: ganha o aviso, não o ✓.
+    expect(wrapper.findAll('[data-passo="feito"]')).toHaveLength(1);
+    expect(wrapper.findAll('[data-passo="falta"]')).toHaveLength(1);
+    expect(wrapper.find('[data-falta-no-celular]').text()).toContain(
+      'Falta: Conectar'
+    );
     expect(wrapper.find('[data-falta-o-qr]').text()).toContain(
-      'toque em Conectar no canal Vendas'
+      'toque em Ler o QR Code agora'
     );
     expect(destino(wrapper.find('[data-ler-agora]')).name).toBe(
       'settings_inboxes_conectar'
@@ -92,15 +114,32 @@ describe('CanalPronto', () => {
     ];
     const wrapper = await montar();
     expect(wrapper.find('h1').text()).toBe(
-      'Quase lá. Falta o WhatsApp conectar'
+      'O WhatsApp deste canal ainda não conectou'
     );
+    // O subtítulo não manda ler o QR Code: diz que aqui ele não resolve.
+    expect(wrapper.text()).toContain('ler o QR Code não resolve');
     expect(wrapper.find('[data-falta-o-qr]').exists()).toBe(false);
     expect(wrapper.find('[data-conexao-parada]').text()).toContain(
-      'Abra a conexão do canal Vendas para ver o que falta'
+      'Toque em Ver o que falta'
     );
     const ver = wrapper.find('[data-ler-agora]');
     expect(ver.text()).toBe('Ver o que falta');
     expect(destino(ver).name).toBe('settings_inboxes_conectar');
+  });
+
+  it('número bloqueado: a tela não diz "quase lá" e o aviso aponta o botão dela', async () => {
+    estado.caixas = [
+      { ...CANAL, waha_desconectada: true, waha_motivo: 'banned' },
+    ];
+    const wrapper = await montar();
+    expect(wrapper.find('h1').text()).toBe('O WhatsApp bloqueou este número');
+    expect(wrapper.text()).toContain(
+      'As mensagens só chegam depois que o bloqueio acabar.'
+    );
+    expect(wrapper.find('[data-conexao-parada]').text()).toContain(
+      'Toque em Ver o que fazer'
+    );
+    expect(wrapper.find('[data-ler-agora]').text()).toBe('Ver o que fazer');
   });
 
   it('se a equipe do canal não carregar, o resumo segue sem a linha de quem atende', async () => {

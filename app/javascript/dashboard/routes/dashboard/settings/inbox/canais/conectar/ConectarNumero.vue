@@ -68,14 +68,19 @@ const temEmailDaEquipe = computed(
 );
 
 const formulario = ref(null);
-const focarNoNumero = async () => {
-  emUso.value = '';
+const CAMPO_DO_NUMERO =
+  '[data-numero-do-telefone] input, input[data-numero-do-telefone]';
+const CAMPO_DO_NOME = '[data-nome-do-canal] input';
+// O campo com problema vem para o meio da tela, com o cursor nele: no celular, o erro do número fica acima do botão.
+const focar = async seletor => {
   await nextTick();
-  formulario.value
-    ?.querySelector(
-      '[data-numero-do-telefone] input, input[data-numero-do-telefone]'
-    )
-    ?.focus();
+  const campo = formulario.value?.querySelector(seletor);
+  campo?.focus();
+  campo?.scrollIntoView?.({ block: 'center' });
+};
+const focarNoNumero = () => {
+  emUso.value = '';
+  return focar(CAMPO_DO_NUMERO);
 };
 
 // O canal que já existe pode estar conectado e em uso: abre nas configurações dele, na aba da conexão.
@@ -92,7 +97,10 @@ const abrirExistente = () =>
 const criar = async () => {
   if (criando.value) return;
   tentou.value = true;
-  if (!telefone.value || faltaONome.value) return;
+  if (!telefone.value || faltaONome.value) {
+    focar(telefone.value ? CAMPO_DO_NOME : CAMPO_DO_NUMERO);
+    return;
+  }
 
   criando.value = true;
   emUso.value = '';
@@ -221,11 +229,7 @@ const MODOS = [
             data-tentar-de-novo
             secundario
             :carregando="criando"
-            :rotulo="
-              emUso === 'other_account'
-                ? tk('REPETIDO.JA_APAGUEI')
-                : tk('REPETIDO.JA_LIBERARAM')
-            "
+            :rotulo="tk('REPETIDO.JA_LIBERARAM')"
             @click="criar"
           />
         </template>
@@ -252,7 +256,7 @@ const MODOS = [
               type="radio"
               name="quem-responde"
               :value="modo.ia"
-              class="mt-1 size-5 shrink-0 accent-n-brand"
+              class="mt-1 border-2 rounded-full appearance-none size-5 shrink-0 border-n-slate-8 bg-n-solid-1 checked:border-[6px] checked:border-n-brand focus:outline-none"
             />
             <span class="flex flex-col min-w-0 gap-0.5">
               <span
@@ -290,10 +294,16 @@ const MODOS = [
           custom-input-class="!h-11"
           :label="tk('NOME.ROTULO')"
           :placeholder="tk('NOME.EXEMPLO')"
-          :message="faltaONome ? tk('NOME.FALTA') : tk('NOME.AJUDA')"
           :message-type="faltaONome ? 'error' : 'info'"
-          wrap-message
         />
+        <p
+          id="conectar-numero-nome-ajuda"
+          :role="faltaONome ? 'alert' : undefined"
+          class="m-0 mt-1.5 text-sm"
+          :class="faltaONome ? 'text-n-ruby-9' : 'text-n-slate-11'"
+        >
+          {{ faltaONome ? tk('NOME.FALTA') : tk('NOME.AJUDA') }}
+        </p>
       </div>
 
       <AvisoDaJornada
@@ -331,8 +341,8 @@ const MODOS = [
         :titulo="tk(`${falha}.TITULO`)"
         :texto="tk(`${falha}.TEXTO`)"
       >
-        <template v-if="falha === 'NAO_CRIOU'" #acoes>
-          <PedirAjudaAEquipe motivo="NAO_CRIOU" :numero="telefone" />
+        <template #acoes>
+          <PedirAjudaAEquipe :motivo="falha" :numero="telefone" />
         </template>
       </AvisoDaJornada>
 

@@ -6,6 +6,7 @@
 import { ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import ApagarCanalDialog from '../ApagarCanalDialog.vue';
+import { ESTADOS, estadoDoCanal } from '../estadoDoCanal';
 import { useCanalDaJornada } from './useCanalDaJornada';
 import SemCanal from './SemCanal.vue';
 import TelaDoQr from './TelaDoQr.vue';
@@ -16,6 +17,14 @@ const { caixa, buscando, falhou, buscarCanais, listaDeCanais } =
   useCanalDaJornada();
 
 const apagarRef = ref(null);
+// O canal que nunca conectou e não tem conversa (`waha_sem_conversas`, dito pelo servidor): a janela de apagar diz só
+// isso, porque quem digitou o número errado não perde nada. Canal antigo, com conversa, abre a janela completa.
+const abrirApagar = () =>
+  apagarRef.value?.abrir(caixa.value, null, {
+    recomecar:
+      estadoDoCanal(caixa.value) === ESTADOS.NUNCA_CONECTOU &&
+      caixa.value.waha_sem_conversas === true,
+  });
 // Apagou o canal vazio: volta para o número, para começar de novo. Até a tela trocar, nada de "canal não achado".
 const recomecando = ref(false);
 const recomecar = () => {
@@ -32,7 +41,7 @@ const recomecar = () => {
     v-if="caixa"
     :key="caixa.id"
     :inbox="caixa"
-    @apagar="apagarRef?.abrir(caixa)"
+    @apagar="abrirApagar"
   />
   <SemCanal
     v-else-if="!recomecando"

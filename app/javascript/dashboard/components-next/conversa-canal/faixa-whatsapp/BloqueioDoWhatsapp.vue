@@ -61,13 +61,16 @@ const quando = computed(() =>
 );
 // O prazo passou e o WhatsApp ainda não liberou: a tela não repete um horário que já foi.
 const venceu = computed(() => Boolean(props.ate) && props.ate <= agora.value);
-const titulo = computed(() =>
-  quando.value && !venceu.value
-    ? t('CONVERSA_CANAL.WHATSAPP_BLOQUEADO.TITULO_ATE', {
+const titulo = computed(() => {
+  if (!quando.value || venceu.value)
+    return t('CONVERSA_CANAL.WHATSAPP_BLOQUEADO.TITULO');
+  // Na jornada (#3651) o topo da tela já diz que o WhatsApp bloqueou: a caixa diz só até quando.
+  return props.noCanal
+    ? tb('ATE', { quando: quando.value })
+    : t('CONVERSA_CANAL.WHATSAPP_BLOQUEADO.TITULO_ATE', {
         quando: quando.value,
-      })
-    : t('CONVERSA_CANAL.WHATSAPP_BLOQUEADO.TITULO')
-);
+      });
+});
 const motivo = computed(() =>
   // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
   CAUSAS[props.causa] ? t(CAUSAS[props.causa]) : ''
@@ -123,12 +126,20 @@ const aQuemPedir = computed(() =>
 <template>
   <div
     data-conexao="bloqueada"
-    class="flex flex-col items-center gap-4 text-center"
-    :class="{ 'px-4 py-8 border rounded-lg border-n-weak': !noCanal }"
+    class="flex flex-col gap-4"
+    :class="
+      noCanal
+        ? 'items-stretch p-4 text-start rounded-2xl ring-1 ring-inset bg-n-ruby-2 ring-n-ruby-6 sm:p-5 [&_.text-sm]:text-base [&_.max-w-md]:max-w-none [&_button]:min-h-12 [&_button]:text-base'
+        : 'items-center text-center px-4 py-8 border rounded-lg border-n-weak'
+    "
   >
     <span class="size-8 text-n-ruby-11 i-lucide-shield-alert" />
     <div class="flex flex-col gap-1">
-      <p role="alert" class="mb-0 text-base font-medium text-n-slate-12">
+      <p
+        role="alert"
+        class="mb-0 text-n-slate-12"
+        :class="noCanal ? 'text-lg font-semibold' : 'text-base font-medium'"
+      >
         {{ titulo }}
       </p>
       <p v-if="motivo" class="max-w-md mb-0 text-sm text-n-slate-11">
@@ -138,7 +149,8 @@ const aQuemPedir = computed(() =>
 
     <ul
       role="status"
-      class="flex flex-col w-full max-w-md gap-3 p-4 mb-0 text-sm leading-6 list-none rounded-lg text-start bg-n-alpha-1 text-n-slate-12"
+      class="flex flex-col w-full max-w-md gap-3 p-4 mb-0 text-sm leading-6 list-none rounded-lg text-start text-n-slate-12"
+      :class="noCanal ? 'bg-n-solid-1' : 'bg-n-alpha-1'"
     >
       <li class="flex gap-3">
         <span
@@ -168,7 +180,8 @@ const aQuemPedir = computed(() =>
     <div
       v-if="podeTrocar && confirmando"
       data-bloqueio="confirmar-outro"
-      class="flex flex-col items-center w-full max-w-md gap-3 p-4 border rounded-lg border-n-blue-7 bg-n-blue-2"
+      class="flex flex-col w-full max-w-md gap-3 p-4 border rounded-lg border-n-blue-7 bg-n-blue-2"
+      :class="noCanal ? 'items-start' : 'items-center'"
     >
       <p class="mb-0 text-sm font-medium text-n-slate-12">
         {{ tb('CONFIRMAR_TITULO') }}
@@ -185,7 +198,10 @@ const aQuemPedir = computed(() =>
             : tb('CONFIRMAR_ANTIGO_SEM_NUMERO')
         }}
       </p>
-      <div class="flex flex-col w-full gap-2 sm:flex-row sm:justify-center">
+      <div
+        class="flex flex-col w-full gap-2 sm:flex-row"
+        :class="{ 'sm:justify-center': !noCanal }"
+      >
         <NextButton
           class="min-h-11"
           icon="i-lucide-qr-code"
@@ -203,7 +219,11 @@ const aQuemPedir = computed(() =>
       </div>
     </div>
 
-    <div v-else class="flex flex-col items-center w-full max-w-md gap-2">
+    <div
+      v-else
+      class="flex flex-col w-full max-w-md gap-2"
+      :class="noCanal ? 'items-start' : 'items-center'"
+    >
       <!-- O login deste número foi descartado: a tela não promete a volta sozinha, e aqui está o caminho de volta a ele. -->
       <NextButton
         v-if="podeVoltarAoAntigo"
@@ -222,7 +242,7 @@ const aQuemPedir = computed(() =>
       <NextButton
         v-if="podeTrocar"
         class="min-h-11"
-        :color="ate && !venceu ? 'slate' : 'blue'"
+        :color="ate && !venceu && !noCanal ? 'slate' : 'blue'"
         :variant="ate && !venceu ? 'outline' : 'solid'"
         icon="i-lucide-smartphone"
         :label="t('CONVERSA_CANAL.WHATSAPP_BLOQUEADO.OUTRO_NUMERO')"

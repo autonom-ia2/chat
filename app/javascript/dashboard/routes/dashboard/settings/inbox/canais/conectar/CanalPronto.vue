@@ -37,40 +37,68 @@ const tk = (chave, valores) =>
 const eu = useMapGetter('getCurrentUser');
 const conexao = computed(() => conexaoDoCanal(caixa.value));
 const conectado = computed(() => conexao.value === 'conectado');
-// Número bloqueado ou conserto do nosso lado: ler o QR Code não resolve, e a tela não manda ler. O botão abre a conexão
-// do canal, que explica o que falta.
-const parada = computed(() => conexao.value === 'parada');
-const tituloDoQueFalta = computed(() =>
-  parada.value ? tk('PARADA.TITULO') : tk('FALTA.TITULO')
-);
+// Número bloqueado pelo WhatsApp ou conserto do nosso lado: ler o QR Code não resolve, e a tela não manda ler. O botão
+// abre a conexão do canal, que explica o que fazer. O bloqueio é dito com o nome dele.
+const bloqueado = computed(() => conexao.value === 'bloqueado');
+const parada = computed(() => bloqueado.value || conexao.value === 'parada');
+// 'FALTA' (ler o QR Code), 'BLOQUEADO' ou 'PARADA': o grupo de textos do que falta para conectar.
+const oQueFalta = computed(() => {
+  if (bloqueado.value) return 'BLOQUEADO';
+  return parada.value ? 'PARADA' : 'FALTA';
+});
+// O número não quebra no meio da linha.
 const numero = computed(() => enderecoDoCanal(caixa.value));
+const numeroInteiro = computed(() =>
+  String(numero.value || '')
+    .replaceAll(' ', '\u00a0')
+    .replaceAll('-', '\u2011')
+);
 
 // Quem atende, como se fala: "Você e Bruno Lima". Se a busca falhar, a linha some: o resto do resumo continua certo.
-const nomes = ref(null);
+// Os nomes são montados na hora de mostrar: no F5 o idioma do painel chega depois desta tela.
+const pessoas = ref(null);
 onMounted(async () => {
   try {
     const { data } = await InboxMembersAPI.show(inboxId.value);
-    const pessoas = data.payload || [];
-    nomes.value = [
-      ...(pessoas.some(pessoa => pessoa.id === eu.value.id)
-        ? [tk('RESUMO.VOCE')]
-        : []),
-      ...pessoas
-        .filter(pessoa => pessoa.id !== eu.value.id)
-        .map(pessoa => pessoa.name),
-    ];
+    pessoas.value = data.payload || [];
   } catch {
-    nomes.value = null;
+    pessoas.value = null;
   }
 });
+// Ninguém marcado (quem veio direto para cá, sem passar por "Quem atende"): a tela não diz que a equipe está escolhida.
+const semEquipe = computed(() => pessoas.value?.length === 0);
 const quemAtende = computed(() => {
-  if (!nomes.value) return '';
-  if (!nomes.value.length) return tk('RESUMO.NINGUEM');
+  if (!pessoas.value) return '';
+  if (semEquipe.value) return tk('RESUMO.NINGUEM');
+  const nomes = [
+    ...(pessoas.value.some(pessoa => pessoa.id === eu.value.id)
+      ? [tk('RESUMO.VOCE')]
+      : []),
+    ...pessoas.value
+      .filter(pessoa => pessoa.id !== eu.value.id)
+      .map(pessoa => pessoa.name),
+  ];
   return new Intl.ListFormat(idiomaDoPainel(locale.value), {
     style: 'long',
     type: 'conjunction',
-  }).format(nomes.value);
+  }).format(nomes);
 });
+
+const titulo = computed(() => {
+  // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
+  if (!conectado.value) return tk(`${oQueFalta.value}.TITULO`);
+  return semEquipe.value ? tk('SEM_EQUIPE.TITULO') : tk('TITULO');
+});
+// O subtítulo diz o mesmo que o título e o trilho: o que falta, uma coisa ou as duas.
+const apoio = computed(() => {
+  if (!conectado.value)
+    return tk(`${oQueFalta.value}.${semEquipe.value ? 'APOIO_DOIS' : 'APOIO'}`);
+  return semEquipe.value ? tk('SEM_EQUIPE.APOIO') : tk('APOIO');
+});
+const pendentes = computed(() => [
+  ...(conectado.value ? [] : [1]),
+  ...(semEquipe.value ? [2] : []),
+]);
 
 const verConversas = computed(() => ({
   name: 'inbox_dashboard',
@@ -111,11 +139,12 @@ const proximos = computed(() => [
   />
   <MolduraDaJornada
     v-else
-    :passo="conectado ? 4 : 3"
-    :titulo="conectado ? tk('TITULO') : tituloDoQueFalta"
+    :passo="conectado && !semEquipe ? 4 : 3"
+    :titulo="titulo"
+    :pendentes="pendentes"
   >
     <template #apoio>
-      <p>{{ conectado ? tk('APOIO') : tk('FALTA.APOIO') }}</p>
+      <p>{{ apoio }}</p>
     </template>
 
     <section
@@ -128,13 +157,21 @@ const proximos = computed(() => [
         :data-falta-o-qr="!parada || undefined"
         :data-conexao-parada="parada || undefined"
         alerta
-        :icone="parada ? 'i-lucide-unplug' : 'i-lucide-qr-code'"
-        :titulo="parada ? tk('PARADA.AVISO_TITULO') : tk('FALTA.AVISO_TITULO')"
-        :texto="
-          parada
-            ? tk('PARADA.AVISO_TEXTO', { nome: caixa.name })
-            : tk('FALTA.AVISO_TEXTO', { nome: caixa.name })
+        :tom="bloqueado ? 'rubi' : 'ambar'"
+        :icone="
+          { FALTA: 'i-lucide-qr-code', PARADA: 'i-lucide-unplug' }[oQueFalta] ||
+          ''
         "
+        :titulo="tk(`${oQueFalta}.AVISO_TITULO`)"
+        :texto="tk(`${oQueFalta}.AVISO_TEXTO`)"
+      />
+      <AvisoDaJornada
+        v-else-if="semEquipe"
+        data-sem-equipe
+        alerta
+        icone="i-lucide-users"
+        :titulo="tk('SEM_EQUIPE.AVISO_TITULO')"
+        :texto="tk('SEM_EQUIPE.AVISO_TEXTO')"
       />
 
       <dl
@@ -169,12 +206,21 @@ const proximos = computed(() => [
       <div class="flex flex-col gap-3 sm:flex-row">
         <template v-if="conectado">
           <BotaoDaJornada
+            v-if="semEquipe"
+            data-escolher-quem-atende
+            icone="i-lucide-users"
+            :para="rotaDoPasso(route, ROTAS.QUEM)"
+            :rotulo="tk('SEM_EQUIPE.ESCOLHER')"
+          />
+          <BotaoDaJornada
             data-ver-conversas
-            seta
+            :secundario="semEquipe"
+            :seta="!semEquipe"
             :para="verConversas"
             :rotulo="tk('VER_CONVERSAS')"
           />
           <BotaoDaJornada
+            v-if="!semEquipe"
             data-outro-canal
             secundario
             icone="i-lucide-plus"
@@ -188,9 +234,18 @@ const proximos = computed(() => [
             :icone="parada ? '' : 'i-lucide-qr-code'"
             :seta="parada"
             :para="rotaDoPasso(route, ROTAS.CONECTAR)"
-            :rotulo="parada ? tk('PARADA.VER') : tk('FALTA.LER_AGORA')"
+            :rotulo="parada ? tk(`${oQueFalta}.VER`) : tk('FALTA.LER_AGORA')"
           />
           <BotaoDaJornada
+            v-if="semEquipe"
+            data-escolher-quem-atende
+            secundario
+            icone="i-lucide-users"
+            :para="rotaDoPasso(route, ROTAS.QUEM)"
+            :rotulo="tk('SEM_EQUIPE.ESCOLHER')"
+          />
+          <BotaoDaJornada
+            v-else
             data-ir-para-canais
             secundario
             :para="listaDeCanais"
@@ -230,7 +285,7 @@ const proximos = computed(() => [
                 {{ tk(`PROXIMOS.${item.chave}.TITULO`) }}
               </span>
               <span class="text-sm leading-relaxed text-n-slate-11">
-                {{ tk(`PROXIMOS.${item.chave}.TEXTO`, { numero }) }}
+                {{ tk(`PROXIMOS.${item.chave}.TEXTO`, { numero: numeroInteiro }) }}
               </span>
             </span>
             <span

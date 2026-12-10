@@ -11,9 +11,13 @@ import LogoDoCanal from '../LogoDoCanal.vue';
 const props = defineProps({
   // O passo em que a pessoa está: 1, 2 ou 3. Com 4, os três estão feitos.
   passo: { type: Number, required: true },
+  // Tela sem caminho para os outros passos (canal apagado, acesso perdido): o trilho não promete "Passo 1 de 3".
+  semTrilho: { type: Boolean, default: false },
   titulo: { type: String, required: true },
   // Antes de o canal existir, o "voltar" leva à escolha do canal; depois, à lista (voltar ao formulário criaria outro).
   voltaParaAEscolha: { type: Boolean, default: false },
+  // Passos que a pessoa pulou e ainda faltam (ex.: seguiu sem ler o QR Code): não ganham o ✓, ganham o aviso.
+  pendentes: { type: Array, default: () => [] },
 });
 
 const { t } = useI18n();
@@ -27,7 +31,8 @@ const passos = computed(() =>
   PASSOS.map((chave, indice) => {
     const numero = indice + 1;
     let estado = '';
-    if (numero < props.passo) estado = 'feito';
+    if (props.pendentes.includes(numero)) estado = 'falta';
+    else if (numero < props.passo) estado = 'feito';
     else if (numero === props.passo) estado = 'agora';
     return {
       numero,
@@ -45,6 +50,18 @@ const passoNoCelular = computed(() => {
         nome: atual.nome,
       })
     : t('CANAIS_DE_ATENDIMENTO.CONECTAR.TRILHO.TUDO_FEITO');
+});
+
+// No celular os passos viram uma linha só: o que ficou para trás aparece numa segunda linha.
+const faltaNoCelular = computed(() => {
+  const nomes = passos.value
+    .filter(passo => passo.estado === 'falta')
+    .map(passo => passo.nome);
+  return nomes.length
+    ? t('CANAIS_DE_ATENDIMENTO.CONECTAR.TRILHO.FALTA_PASSO', {
+        nomes: nomes.join(', '),
+      })
+    : '';
 });
 
 const voltar = computed(() => ({
@@ -83,6 +100,7 @@ onMounted(() => {
       </router-link>
 
       <CanaisHeroi
+        compacto
         :frase="titulo"
         :rotulo="$t('CANAIS_DE_ATENDIMENTO.TIPO.WHATSAPP_CELULAR')"
       >
@@ -92,7 +110,7 @@ onMounted(() => {
         <template v-if="$slots.apoio" #apoio>
           <slot name="apoio" />
         </template>
-        <template #destaque>
+        <template v-if="!semTrilho" #destaque>
           <ol
             data-trilho
             :aria-label="$t('CANAIS_DE_ATENDIMENTO.CONECTAR.TRILHO.NOME')"
@@ -109,6 +127,8 @@ onMounted(() => {
                 class="grid text-sm font-semibold rounded-full shrink-0 place-items-center size-8"
                 :class="{
                   'bg-n-teal-9 text-white': item.estado === 'feito',
+                  'bg-n-amber-9 text-n-slate-12 dark:text-n-slate-1':
+                    item.estado === 'falta',
                   'bg-white text-n-heroi': item.estado === 'agora',
                   'bg-white/10 text-white/75 ring-1 ring-inset ring-white/25':
                     !item.estado,
@@ -117,6 +137,11 @@ onMounted(() => {
                 <span
                   v-if="item.estado === 'feito'"
                   class="i-lucide-check size-4"
+                  aria-hidden="true"
+                />
+                <span
+                  v-else-if="item.estado === 'falta'"
+                  class="i-lucide-triangle-alert size-4"
                   aria-hidden="true"
                 />
                 <template v-else>{{ item.numero }}</template>
@@ -128,6 +153,9 @@ onMounted(() => {
                 {{ item.nome }}
                 <span v-if="item.estado === 'feito'" class="sr-only">
                   {{ $t('CANAIS_DE_ATENDIMENTO.CONECTAR.TRILHO.FEITO') }}
+                </span>
+                <span v-else-if="item.estado === 'falta'" class="sr-only">
+                  {{ $t('CANAIS_DE_ATENDIMENTO.CONECTAR.TRILHO.FALTA') }}
                 </span>
               </span>
               <span
@@ -147,6 +175,17 @@ onMounted(() => {
               aria-hidden="true"
             />
             {{ passoNoCelular }}
+          </p>
+          <p
+            v-if="faltaNoCelular"
+            data-falta-no-celular
+            class="flex items-center gap-2 m-0 mt-1 text-sm font-semibold text-n-amber-9 sm:hidden"
+          >
+            <span
+              class="i-lucide-triangle-alert size-4 shrink-0"
+              aria-hidden="true"
+            />
+            {{ faltaNoCelular }}
           </p>
         </template>
       </CanaisHeroi>

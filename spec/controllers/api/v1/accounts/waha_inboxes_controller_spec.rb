@@ -812,12 +812,19 @@ RSpec.describe 'WAHA inboxes API', type: :request do
       caixa
       caiu = 1.hour.ago.change(usec: 0)
       get "/api/v1/accounts/#{account.id}/inboxes", headers: admin.create_new_auth_token, as: :json
-      expect(response.parsed_body['payload'].sole).to include('waha_desconectada' => false, 'waha_nunca_conectada' => true)
+      expect(response.parsed_body['payload'].sole).to include('waha_desconectada' => false, 'waha_nunca_conectada' => true,
+                                                              'waha_sem_conversas' => true)
+
+      # #3651: com conversa, a jornada de conectar não oferece "apagar e começar de novo" sem dizer o que vai junto.
+      create(:conversation, account: account, inbox: caixa)
+      get "/api/v1/accounts/#{account.id}/inboxes", headers: admin.create_new_auth_token, as: :json
+      expect(response.parsed_body['payload'].sole).to include('waha_sem_conversas' => false)
 
       Waha::Conexao.aberta_da(caixa).update!(conectada_em: 2.hours.ago, caiu_em: caiu, confirmada_em: Time.current)
       get "/api/v1/accounts/#{account.id}/inboxes", headers: admin.create_new_auth_token, as: :json
       expect(response.parsed_body['payload'].sole).to include('waha_desconectada' => true, 'waha_desconectada_desde' => caiu.to_i,
                                                               'waha_nunca_conectada' => false)
+      expect(response.parsed_body['payload'].sole).not_to have_key('waha_sem_conversas')
     end
   end
 end

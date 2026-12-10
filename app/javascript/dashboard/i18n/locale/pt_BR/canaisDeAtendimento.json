@@ -88,6 +88,14 @@
       "CONSERTAR": {
         "TITULO": "Está com problema? Não precisa apagar.",
         "TEXTO": "Resolva por aqui. As conversas continuam neste canal."
+      },
+      "RECOMECAR": {
+        "TITULO": "Apagar o canal {nome} e começar de novo?",
+        "TEXTO": "Este canal ainda não conectou e não tem nenhuma conversa. Nada do seu WhatsApp é apagado. Depois, você digita o número certo.",
+        "CONFIRMAR": "Apagar e começar de novo",
+        "VOLTAR": "Voltar",
+        "SUCESSO": "Canal {nome} apagado. Agora, digite o número certo.",
+        "ERRO": "Não deu para apagar agora. Nada foi apagado. Toque em Apagar e começar de novo para tentar outra vez."
       }
     },
     "CARTAO": {
@@ -280,7 +288,9 @@
         "PRONTO": "Pronto",
         "FEITO": "feito",
         "PASSO": "Passo {n} de 3 · {nome}",
-        "TUDO_FEITO": "Os 3 passos estão feitos"
+        "TUDO_FEITO": "Os 3 passos estão feitos",
+        "FALTA": "falta",
+        "FALTA_PASSO": "Falta: {nomes}"
       },
       "APOIO_CANAL": "Canal {nome}",
       "ABRINDO": "Abrindo o canal…",
@@ -295,7 +305,7 @@
         "BOTAO": "Tentar de novo"
       },
       "AJUDA": {
-        "BOTAO": "Pedir ajuda à equipe",
+        "BOTAO": "Pedir ajuda ao suporte",
         "ASSUNTO": "Ajuda para conectar o WhatsApp do celular na conta {conta}",
         "INTRO": "Olá! Preciso de ajuda para conectar o WhatsApp do celular.",
         "O_QUE": "O que aconteceu: {motivo}.",
@@ -311,7 +321,9 @@
           "NAO_CRIOU": "não consegui criar o canal",
           "NAO_CONECTA": "não consegui conectar o WhatsApp do canal",
           "NAO_CONFERE": "o WhatsApp gravado no canal precisa ser conferido",
-          "QUEM_ATENDE": "não consegui salvar quem atende pelo canal"
+          "QUEM_ATENDE": "não consegui salvar quem atende pelo canal",
+          "SISTEMA_FORA": "o sistema de conexão não respondeu na hora de criar o canal",
+          "EQUIPE_NAO_CARREGOU": "não consegui ver as pessoas da equipe para escolher quem atende"
         }
       },
       "NUMERO": {
@@ -323,7 +335,7 @@
           "ROTULO": "Número do WhatsApp",
           "PAIS": "País do número",
           "AJUDA": "Celular ou fixo, do Brasil ou de outro país. Digite o número inteiro, com o DDD.",
-          "FALTA": "Faltam números. Digite o número inteiro, com o DDD.",
+          "FALTA": "Digite o número do WhatsApp inteiro, com o DDD.",
           "INVALIDO": "Este número não é válido. Confira o país e o DDD. Celular do Brasil tem o 9 na frente."
         },
         "QUEM_RESPONDE": {
@@ -339,34 +351,33 @@
           "EXEMPLO": "Ex.: Vendas, Suporte, Loja Centro",
           "AJUDA": "Só a sua equipe vê este nome.",
           "FALTA": "Dê um nome ao canal para continuar.",
-          "COM_IA": "Com agente de IA, o canal aparece na lista com o próprio número."
+          "COM_IA": "Com agente de IA, o canal leva o número do WhatsApp como nome."
         },
         "CONTINUAR": "Continuar para o QR Code",
         "NAO_LIGADO": {
-          "TITULO": "O WhatsApp do celular ainda não está ligado nesta conta",
-          "TEXTO": "Só a nossa equipe liga. Peça por aqui: a resposta chega no seu e-mail.",
-          "TEXTO_SEM_EMAIL": "Só a nossa equipe liga. Peça pela Central de Ajuda.",
-          "BOTAO": "Pedir para a equipe ligar",
-          "TENTAR": "Já ligaram, tentar de novo"
+          "TITULO": "Sua conta ainda não tem o WhatsApp do celular liberado",
+          "TEXTO": "Só o nosso suporte libera. Toque em Pedir para liberar: abrimos um e-mail pronto, e a resposta chega no seu e-mail.",
+          "TEXTO_SEM_EMAIL": "Só o nosso suporte libera. Toque em Pedir para liberar.",
+          "BOTAO": "Pedir para liberar",
+          "TENTAR": "Já liberaram"
         },
         "SISTEMA_FORA": {
           "TITULO": "Nosso sistema de conexão não respondeu",
-          "TEXTO": "O problema é do nosso lado, não do seu número. O que você digitou continua aqui. Espere um minuto e toque em Continuar de novo."
+          "TEXTO": "O problema é do nosso lado, não do seu número. O que você digitou continua aqui. Toque em Continuar de novo daqui a um minuto. Se não der, peça ajuda ao nosso suporte."
         },
         "NAO_CRIOU": {
           "TITULO": "Não deu para criar o canal agora",
-          "TEXTO": "O que você digitou continua aqui. Toque em Continuar de novo. Se acontecer outra vez, peça ajuda à nossa equipe."
+          "TEXTO": "O que você digitou continua aqui. Toque em Continuar de novo. Se acontecer outra vez, peça ajuda ao nosso suporte."
         },
         "REPETIDO": {
           "ESTA_CONTA_TITULO": "Este número já tem um canal: {nome}",
           "ESTA_CONTA_TEXTO": "Um número só funciona em um canal por vez. Abra o canal {nome} para conectar, ou use outro número.",
           "ABRIR": "Abrir o canal {nome}",
           "OUTRA_CONTA_TITULO": "Este número já está em um canal de outra conta",
-          "OUTRA_CONTA_TEXTO": "A outra conta é sua? Entre nela e apague o canal deste número. As conversas daquele canal são apagadas junto. Depois, volte aqui e toque em Já apaguei, tentar de novo. Não é sua? Peça ajuda à nossa equipe.",
-          "JA_APAGUEI": "Já apaguei, tentar de novo",
-          "OUTRO_SISTEMA_TITULO": "Este número está conectado em outro sistema",
-          "OUTRO_SISTEMA_TEXTO": "Ele está sendo usado fora daqui, e só a nossa equipe consegue liberar. Depois da resposta dela, toque em Já liberaram, tentar de novo.",
-          "JA_LIBERARAM": "Já liberaram, tentar de novo",
+          "OUTRA_CONTA_TEXTO": "Um número só funciona em uma conta por vez. Peça ao nosso suporte para liberar. Depois da resposta, toque em Já liberaram.",
+          "OUTRO_SISTEMA_TITULO": "Este número está ligado em outro programa de atendimento",
+          "OUTRO_SISTEMA_TEXTO": "Só o nosso suporte consegue liberar. Peça por aqui. Depois da resposta, toque em Já liberaram.",
+          "JA_LIBERARAM": "Já liberaram",
           "USAR_OUTRO": "Usar outro número"
         }
       },
@@ -384,21 +395,22 @@
         "PASSO_1": "Pegue o celular do número {numero} e abra o WhatsApp.",
         "PASSO_1_SEM_NUMERO": "Pegue o celular deste WhatsApp e abra o WhatsApp.",
         "PASSO_1_OUTRO": "Pegue o celular do outro número e abra o WhatsApp.",
-        "PASSO_2": "Toque em ⋮ (Android) ou em Configurações (iPhone) e depois em Aparelhos conectados.",
+        "PASSO_2": "No Android, toque nos três pontinhos, no alto. No iPhone, toque em Configurações, embaixo. Depois, toque em Aparelhos conectados.",
         "PASSO_3": "Toque em Conectar um aparelho e aponte o celular para o QR Code.",
         "MESMO_CELULAR": {
           "PERGUNTA": "Este WhatsApp está neste mesmo celular?",
           "TEXTO": "Ele não consegue ler a própria tela.",
           "BOTAO": "Conectar com um código para digitar",
-          "SEM_CODIGO": "Abra esta tela num computador ou em outro celular para ler o QR Code."
+          "SEM_CODIGO": "Para ler o QR Code, entre no painel por um computador, abra Canais de atendimento e toque em Conectar no canal {nome}."
         },
         "MOSTRAR": "Mostrar o QR Code",
         "MOSTRAR_OUTRO": "Mostrar outro QR Code",
         "DESISTIR_OUTRO": "Desistir do outro número",
         "VOLTAR": "Voltar",
         "SEM_CELULAR": {
-          "PERGUNTA": "Sem o celular por perto agora?",
-          "ACAO": "Escolher quem atende e ler o QR Code depois"
+          "PERGUNTA": "Sem o celular agora?",
+          "ACAO": "Continuar e ler o QR Code depois",
+          "PERGUNTA_PRESO": "Quer seguir enquanto isso?"
         },
         "NUMERO_ERRADO": {
           "PERGUNTA": "Digitou o número errado?",
@@ -408,13 +420,17 @@
           "ROTULO": "Código para digitar no WhatsApp",
           "PASSO_1": "No celular do número {numero}, abra o WhatsApp.",
           "PASSO_1_SEM_NUMERO": "No celular deste WhatsApp, abra o WhatsApp.",
-          "PASSO_2": "Toque em ⋮ (Android) ou em Configurações (iPhone), depois em Aparelhos conectados e em Conectar um aparelho.",
+          "PASSO_2": "No Android, toque nos três pontinhos, no alto. No iPhone, toque em Configurações, embaixo. Depois, toque em Aparelhos conectados e em Conectar um aparelho.",
           "PASSO_3": "Toque em Conectar com número de telefone e digite o código acima.",
           "OUTRO": "Gerar outro código",
           "VOLTAR_AO_QR": "Ler o QR Code com outro aparelho",
           "NAO_DEU_TITULO": "Não deu para gerar o código.",
-          "NAO_DEU_CELULAR": "Abra esta tela num computador ou em outro celular e leia o QR Code. O canal continua criado.",
-          "NAO_DEU_COMPUTADOR": "Leia o QR Code com o celular. O canal continua criado."
+          "NAO_DEU_CELULAR": "Para ler o QR Code, entre no painel por um computador, abra Canais de atendimento e toque em Conectar no canal {nome}. O canal continua criado.",
+          "NAO_DEU_COMPUTADOR": "Leia o QR Code com o celular. O canal continua criado.",
+          "COPIAR": "Copiar o código",
+          "COPIADO": "Código copiado",
+          "FICA_AQUI": "O código continua nesta tela: volte aqui quantas vezes precisar. Se gerar outro, o anterior para de valer.",
+          "TENTAR_DE_NOVO": "Tentar o código de novo"
         },
         "VENCEU": {
           "TITULO": "O QR Code venceu",
@@ -431,7 +447,7 @@
         },
         "OUTRO_NUMERO": {
           "TITULO": "Este não é o número do canal",
-          "TEXTO": "Foi de propósito? Não precisa fazer nada. Foi sem querer? Pegue o celular do número {numero} e toque em Conectar o celular certo.",
+          "TEXTO": "Foi de propósito? Toque em Continuar. Foi sem querer? Pegue o celular do número {numero} e toque em Conectar o celular certo.",
           "CONECTADO": "Conectado agora",
           "DO_CANAL": "Número deste canal",
           "CERTO": "Conectar o celular certo",
@@ -454,30 +470,29 @@
         "QR_DEMORANDO": {
           "TITULO": "O QR Code está demorando",
           "COM_CODIGO": "Conecte com um código, sem precisar do QR Code.",
-          "SEM_CODIGO": "Já pedimos outro QR Code sozinhos e ele não chegou. A tela continua tentando."
+          "SEM_CODIGO": "Já pedimos outro QR Code sozinhos e ele não chegou. A tela continua tentando.",
+          "TENTAR": "Tentar o QR Code de novo"
         },
-        "USAR_CODIGO": "Conectar com um código",
+        "USAR_CODIGO": "Conectar com um código para digitar",
         "SISTEMA_FORA": {
-          "TITULO": "Nosso sistema de conexão não respondeu",
-          "TEXTO": "O problema é do nosso lado, não do seu celular. Esta tela tenta de novo sozinha a cada minuto e mostra o QR Code assim que der."
+          "TEXTO": "Não é o seu celular nem o seu número: nosso sistema de conexão não respondeu. Pode seguir: depois, toque em Conectar no canal {nome}, em Canais de atendimento. Se ficar aqui, esta tela tenta de novo sozinha a cada minuto."
         },
         "NAO_DEU": {
-          "TITULO": "Não conseguimos preparar o QR Code",
-          "TEXTO": "A tela continua tentando sozinha a cada minuto. Você não precisa ficar esperando aqui."
+          "TEXTO": "Não conseguimos preparar o QR Code. Pode seguir: depois, toque em Conectar no canal {nome}, em Canais de atendimento. Se ficar aqui, esta tela tenta de novo sozinha a cada minuto."
         },
         "TENTAR_AGORA": "Tentar agora",
-        "ENQUANTO_ISSO": "Escolher quem atende enquanto isso",
+        "ENQUANTO_ISSO": "Continuar para quem atende",
         "SEM_RESPOSTA": {
-          "TITULO": "Não deu para ver a conexão agora",
-          "TEXTO": "Estamos tentando de novo sozinhos. Se quiser, toque no botão para pedir o QR Code."
+          "TITULO": "Não conseguimos falar com o seu WhatsApp agora",
+          "TEXTO": "Estamos tentando de novo sozinhos. Toque no botão para ver o QR Code, ou siga e conecte depois."
         },
         "NOSSO_LADO": {
-          "TITULO": "O WhatsApp deste canal parou por um problema nosso",
-          "TEXTO": "Não é o seu celular nem o seu número. Não precisa ler QR Code: estamos resolvendo, e este canal volta sozinho."
+          "TITULO": "O problema é do nosso lado",
+          "TEXTO": "Não é o seu celular nem o seu número. Estamos resolvendo. Pode seguir: depois, toque em Conectar no canal {nome}, em Canais de atendimento. Se ficar aqui, esta tela muda sozinha quando estiver pronto."
         },
         "PREPARANDO": {
           "TITULO": "Você não precisa fazer nada agora",
-          "TEXTO": "Seu canal já foi criado. Estamos deixando a conexão deste número pronta. Nossa equipe já foi avisada: quando ficar pronto, esta tela mostra o QR Code sozinha, e avisamos nas conversas deste canal."
+          "TEXTO": "Seu canal já foi criado. Estamos deixando a conexão pronta, e o nosso suporte já foi avisado. O WhatsApp do seu celular continua funcionando normal. Pode seguir: depois, toque em Conectar no canal {nome}, em Canais de atendimento. Se ficar aqui, esta tela muda sozinha quando estiver pronto."
         },
         "OUTRA_PESSOA": {
           "COM_NOME": "{nome} está conectando este WhatsApp agora",
@@ -485,24 +500,33 @@
           "TEXTO": "Você não precisa fazer nada. Esta tela mostra quando terminar."
         },
         "SEM_ACESSO": {
-          "TITULO": "Você não tem mais acesso a este canal",
-          "TEXTO": "Ele foi apagado, ou você saiu dele. Quem cuida dos canais na sua empresa pode te dar acesso de novo."
+          "TITULO": "O canal foi apagado ou tiraram o seu acesso",
+          "TEXTO": "Quem cuida dos canais na sua empresa pode liberar de novo."
         },
         "IR_PARA_CANAIS": "Ir para Canais de atendimento",
         "PRESO": {
           "OUTRO_CANAL_TITULO": "Este número já está no canal {outro}",
-          "OUTRO_CANAL_TEXTO": "Um número só funciona em um canal por vez, e as conversas dele chegam no canal {outro}. Conecte por lá.",
-          "OUTRO_CANAL_PEDIR": "Um número só funciona em um canal por vez, e as conversas dele chegam no canal {outro}. Peça a quem cuida dos canais para conectar por lá.",
+          "OUTRO_CANAL_TEXTO": "Um número só funciona em um canal por vez, e este já é do canal {outro}. Use o canal {outro}. Se você criou este canal novo por engano, pode apagar.",
+          "OUTRO_CANAL_PEDIR": "Um número só funciona em um canal por vez, e este já é do canal {outro}. Peça a quem cuida dos canais para ver o canal {outro}. Se você criou este canal novo por engano, pode apagar.",
           "ABRIR": "Abrir o canal {outro}",
           "OUTRA_CONTA_TITULO": "Este número está em um canal de outra conta",
-          "OUTRA_CONTA_TEXTO": "Um número só funciona em um canal por vez. A outra conta é sua? Entre nela e apague o canal deste número. As conversas daquele canal são apagadas junto. Depois, toque em Já apaguei, conferir. Não é sua? Peça ajuda à nossa equipe.",
+          "OUTRA_CONTA_TEXTO": "Um número só funciona em uma conta por vez. Se a outra conta é sua:",
           "JA_APAGUEI": "Já apaguei, conferir",
-          "OUTRO_SISTEMA_TITULO": "Este número está conectado em outro sistema",
-          "OUTRO_SISTEMA_TEXTO": "Ele está sendo usado fora daqui, e só a nossa equipe consegue liberar.",
+          "OUTRO_SISTEMA_TITULO": "Este número está ligado em outro programa de atendimento",
+          "OUTRO_SISTEMA_TEXTO": "Ele não está só no WhatsApp do celular: outro programa também usa este número, e só o nosso suporte consegue soltar.",
           "CONFERE_SOZINHA": "Com esta tela aberta, o QR Code aparece aqui sozinho assim que o número for liberado.",
           "NAO_CONFERE_TITULO": "Não dá para conectar este canal por aqui",
-          "NAO_CONFERE_TEXTO": "O WhatsApp gravado neste canal precisa ser conferido pela nossa equipe."
-        }
+          "NAO_CONFERE_TEXTO": "O WhatsApp gravado neste canal precisa ser conferido pelo nosso suporte.",
+          "APAGAR_ESTE": "Apagar o canal {nome}",
+          "OUTRA_CONTA_PASSO_1": "Entre na outra conta (o nome da empresa fica no alto do menu).",
+          "OUTRA_CONTA_PASSO_2": "Em Canais de atendimento, apague o canal deste número. As conversas dele somem junto.",
+          "OUTRA_CONTA_PASSO_3": "Volte aqui e toque em Já apaguei, conferir.",
+          "OUTRA_CONTA_NAO_E_SUA": "A outra conta não é sua? Peça ajuda ao nosso suporte."
+        },
+        "TITULO_OUTRO_CONECTOU": "Outro número conectou",
+        "TITULO_BLOQUEADO": "O WhatsApp bloqueou este número",
+        "TITULO_SEM_ACESSO": "Você não pode mais abrir este canal",
+        "CONECTOU_AGORA": "Agora, escolha quem atende"
       },
       "BLOQUEIO": {
         "SOZINHA_COM_PRAZO": "Depois, o canal volta sozinho. Não precisa ler QR Code.",
@@ -518,7 +542,8 @@
         "SAIU_SEM_PRAZO": "O número {numero} saiu deste canal e não volta sozinho. Quando o WhatsApp liberar o número, toque em \"Conectar o número antigo de novo\".",
         "SAIU_MEMBRO": "O número {numero} saiu deste canal e não volta sozinho. Peça para {nomes} conectar ele de novo neste canal.",
         "QUEM_GERENCIA": "quem cuida do canal",
-        "SEGUIR": "Continuar e escolher quem atende"
+        "SEGUIR": "Continuar para quem atende",
+        "ATE": "Bloqueado até {quando}"
       },
       "QUEM": {
         "TITULO": "Quem vai atender por este número?",
@@ -528,20 +553,22 @@
         "TITULO_SO_EU": "Por enquanto, você atende por este número",
         "APOIO_SO_EU": "Você é a única pessoa da equipe.",
         "CONECTOU": {
-          "TITULO": "Pronto, o WhatsApp conectou",
+          "TITULO": "O WhatsApp conectou",
           "TEXTO": "As mensagens novas já aparecem aqui. As antigas você traz depois, se quiser."
         },
         "NAO_CONECTOU": {
           "TITULO": "O WhatsApp ainda não está conectado",
           "TEXTO": "Você pode deixar a equipe escolhida agora. Depois é só ler o QR Code.",
-          "TEXTO_PARADA": "Você pode deixar a equipe escolhida agora. No fim, mostramos o que falta para conectar."
+          "TEXTO_PARADA": "Você pode deixar a equipe escolhida agora. No fim, mostramos o que falta para conectar.",
+          "TITULO_BLOQUEADO": "O WhatsApp bloqueou este número",
+          "TEXTO_BLOQUEADO": "Você pode deixar a equipe escolhida agora. No fim, mostramos o que fazer com o bloqueio."
         },
         "MARQUE": "Marque as pessoas",
-        "MARQUE_APOIO": "Seu nome já vem marcado. Quem administra a conta sempre vê tudo.",
+        "MARQUE_APOIO": "Seu nome já vem marcado.",
         "TODAS": "Todas as pessoas da equipe",
         "VOCE": "Você ({nome})",
         "PAPEL": {
-          "ADMIN": "Administra a conta",
+          "ADMIN": "Administra a conta e já vê todas as conversas",
           "ATENDENTE": "Atende"
         },
         "FALTA_ALGUEM": "Falta alguém? Depois de convidar a pessoa para a equipe, marque ela nas configurações deste canal.",
@@ -551,8 +578,9 @@
         "BUSCANDO": "Buscando as pessoas da equipe…",
         "NAO_BUSCOU": {
           "TITULO": "Não deu para buscar as pessoas da equipe",
-          "TEXTO": "O canal continua criado. Toque em Tentar de novo.",
-          "BOTAO": "Tentar de novo"
+          "TEXTO": "O canal continua criado. Toque em Tentar de novo. Se não der, você pode escolher depois ou pedir ajuda ao nosso suporte.",
+          "BOTAO": "Tentar de novo",
+          "DEPOIS": "Escolher depois"
         },
         "NAO_SALVOU": {
           "TITULO": "Não deu para salvar quem atende",
@@ -565,17 +593,20 @@
         "APOIO": "As próximas mensagens dos clientes chegam em Conversas.",
         "FALTA": {
           "TITULO": "Quase lá. Falta ler o QR Code",
-          "APOIO": "O canal está criado e a equipe está escolhida.",
-          "AVISO_TITULO": "Falta um passo: ler o QR Code com o celular",
-          "AVISO_TEXTO": "Enquanto isso, as mensagens não chegam aqui. Quando estiver com o celular, abra Canais de atendimento e toque em Conectar no canal {nome}.",
+          "APOIO": "O canal está criado. Falta só ler o QR Code.",
+          "AVISO_TITULO": "Leia o QR Code com o celular",
+          "AVISO_TEXTO": "Enquanto isso, as mensagens não chegam aqui. Quando estiver com o celular, toque em Ler o QR Code agora.",
           "LER_AGORA": "Ler o QR Code agora",
-          "IR_CANAIS": "Ir para Canais de atendimento"
+          "IR_CANAIS": "Ir para Canais de atendimento",
+          "APOIO_DOIS": "O canal está criado. Faltam dois passos: ler o QR Code e escolher quem atende."
         },
         "PARADA": {
-          "TITULO": "Quase lá. Falta o WhatsApp conectar",
-          "AVISO_TITULO": "O WhatsApp deste canal ainda não está conectado",
-          "AVISO_TEXTO": "Enquanto isso, as mensagens não chegam aqui. Abra a conexão do canal {nome} para ver o que falta.",
-          "VER": "Ver o que falta"
+          "TITULO": "O WhatsApp deste canal ainda não conectou",
+          "AVISO_TITULO": "Enquanto isso, as mensagens não chegam aqui",
+          "AVISO_TEXTO": "Não precisa ler o QR Code. Toque em Ver o que falta: lá diz se é algo com você ou com a gente, e o que fazer.",
+          "VER": "Ver o que falta",
+          "APOIO": "O canal está criado. O WhatsApp ainda não conectou, e ler o QR Code não resolve.",
+          "APOIO_DOIS": "O canal está criado. Falta o WhatsApp conectar e escolher quem atende."
         },
         "RESUMO": {
           "CANAL": "Canal",
@@ -600,6 +631,21 @@
             "TITULO": "Ajustar o canal",
             "TEXTO": "Horário de atendimento, saudação e nome."
           }
+        },
+        "SEM_EQUIPE": {
+          "TITULO": "Quase lá. Falta escolher quem atende",
+          "APOIO": "O WhatsApp está conectado e as mensagens já chegam.",
+          "AVISO_TITULO": "Ninguém da equipe está marcado neste canal",
+          "AVISO_TEXTO": "Enquanto isso, só quem administra a conta vê as conversas dele.",
+          "ESCOLHER": "Escolher quem atende"
+        },
+        "BLOQUEADO": {
+          "TITULO": "O WhatsApp bloqueou este número",
+          "AVISO_TITULO": "Enquanto isso, as mensagens não chegam aqui",
+          "AVISO_TEXTO": "Toque em Ver o que fazer para saber até quando vai o bloqueio e como resolver.",
+          "VER": "Ver o que fazer",
+          "APOIO": "O canal está criado. As mensagens só chegam depois que o bloqueio acabar.",
+          "APOIO_DOIS": "O canal está criado. Falta resolver o bloqueio e escolher quem atende."
         }
       }
     }

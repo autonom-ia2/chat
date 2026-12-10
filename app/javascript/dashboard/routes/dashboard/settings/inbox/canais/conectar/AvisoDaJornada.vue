@@ -1,6 +1,7 @@
 <script setup>
 // #3651 — o aviso das telas de conectar: um quadro com cor, símbolo, título, texto e os botões que resolvem. A cor nunca
 // vem sozinha: o símbolo e o título dizem o que é. `alerta` é para o que interrompe a pessoa; o resto é só situação.
+// No celular o símbolo fica em cima, para o texto e os botões usarem a largura toda. O slot `rodape` vem depois dos botões.
 import { computed } from 'vue';
 
 const props = defineProps({
@@ -43,11 +44,11 @@ const visual = computed(() => TONS[props.tom] || TONS.ambar);
   <div
     data-aviso
     :data-tom="tom"
-    class="flex items-start gap-4 p-4 rounded-2xl ring-1 ring-inset sm:p-5"
+    class="flex flex-col gap-3 p-4 rounded-2xl ring-1 ring-inset sm:flex-row sm:items-start sm:gap-4 sm:p-5"
     :class="visual.quadro"
   >
     <span
-      class="grid shrink-0 place-items-center rounded-xl size-10"
+      class="grid shrink-0 place-items-center rounded-xl size-9 sm:size-10"
       :class="visual.selo"
       aria-hidden="true"
     >
@@ -76,6 +77,7 @@ const visual = computed(() => TONS[props.tom] || TONS.ambar);
       >
         <slot name="acoes" />
       </div>
+      <slot name="rodape" />
     </div>
   </div>
 </template>

@@ -92,8 +92,18 @@ const alternarTodas = () => {
   marcados.value = todas.value ? [] : pessoas.value.map(pessoa => pessoa.id);
 };
 
-// 'conectado', 'falta-qr' ou 'parada' (bloqueio ou conserto: ler o QR Code não resolve, e o aviso não promete isso).
+// 'conectado', 'falta-qr', 'bloqueado' ou 'parada' (nos dois últimos, ler o QR Code não resolve, e o aviso não promete).
 const conexao = computed(() => conexaoDoCanal(caixa.value));
+const AVISO_DA_CONEXAO = {
+  'falta-qr': { icone: 'i-lucide-qr-code', titulo: 'TITULO', texto: 'TEXTO' },
+  bloqueado: {
+    icone: 'i-lucide-shield-alert',
+    titulo: 'TITULO_BLOQUEADO',
+    texto: 'TEXTO_BLOQUEADO',
+  },
+  parada: { icone: 'i-lucide-unplug', titulo: 'TITULO', texto: 'TEXTO_PARADA' },
+};
+const avisoDaConexao = computed(() => AVISO_DA_CONEXAO[conexao.value]);
 const canal = computed(() => nomeEEndereco(caixa.value));
 
 const titulo = computed(() => {
@@ -139,7 +149,12 @@ const salvar = async () => {
     :lista-de-canais="listaDeCanais"
     @tentar="buscarCanais"
   />
-  <MolduraDaJornada v-else :passo="2" :titulo="titulo">
+  <MolduraDaJornada
+    v-else
+    :passo="2"
+    :titulo="titulo"
+    :pendentes="conexao === 'conectado' ? [] : [1]"
+  >
     <template #apoio>
       <p>{{ apoio }}</p>
       <p data-canal-da-jornada>
@@ -159,24 +174,21 @@ const salvar = async () => {
       class="flex flex-col gap-6 p-5 shadow-sm rounded-3xl bg-n-solid-1 ring-1 ring-inset ring-n-weak sm:p-8"
       @submit.prevent="salvar"
     >
+      <!-- Sem a lista de pessoas, o aviso da conexão sai: ele fala em escolher a equipe, e aqui não dá. -->
       <AvisoDaJornada
-        v-if="conexao === 'conectado'"
+        v-if="carga !== 'falhou' && conexao === 'conectado'"
         data-conexao="conectou"
         tom="verde"
         :titulo="tk('CONECTOU.TITULO')"
         :texto="tk('CONECTOU.TEXTO')"
       />
       <AvisoDaJornada
-        v-else
-        :data-conexao="conexao === 'parada' ? 'parada' : 'falta'"
-        tom="azul"
-        :icone="conexao === 'parada' ? 'i-lucide-unplug' : 'i-lucide-qr-code'"
-        :titulo="tk('NAO_CONECTOU.TITULO')"
-        :texto="
-          conexao === 'parada'
-            ? tk('NAO_CONECTOU.TEXTO_PARADA')
-            : tk('NAO_CONECTOU.TEXTO')
-        "
+        v-else-if="carga !== 'falhou'"
+        :data-conexao="conexao === 'falta-qr' ? 'falta' : conexao"
+        :tom="conexao === 'bloqueado' ? 'rubi' : 'azul'"
+        :icone="avisoDaConexao.icone"
+        :titulo="tk(`NAO_CONECTOU.${avisoDaConexao.titulo}`)"
+        :texto="tk(`NAO_CONECTOU.${avisoDaConexao.texto}`)"
       />
 
       <AvisoDaJornada
@@ -200,6 +212,13 @@ const salvar = async () => {
             :rotulo="tk('NAO_BUSCOU.BOTAO')"
             @click="buscarEquipe"
           />
+          <BotaoDaJornada
+            data-escolher-depois
+            secundario
+            :para="rotaDoPasso(route, ROTAS.PRONTO)"
+            :rotulo="tk('NAO_BUSCOU.DEPOIS')"
+          />
+          <PedirAjudaAEquipe motivo="EQUIPE_NAO_CARREGOU" :caixa="caixa" />
         </template>
       </AvisoDaJornada>
 
@@ -261,19 +280,6 @@ const salvar = async () => {
           </li>
         </ul>
 
-        <p
-          v-if="ninguem"
-          role="alert"
-          data-ninguem
-          class="flex items-start gap-2 m-0 text-base font-semibold text-n-ruby-11"
-        >
-          <span
-            class="i-lucide-circle-alert size-5 shrink-0 mt-0.5"
-            aria-hidden="true"
-          />
-          {{ tk('NINGUEM') }}
-        </p>
-
         <p class="m-0 text-base leading-relaxed text-n-slate-11">
           {{ soEu ? tk('SO_EU_DEPOIS') : tk('FALTA_ALGUEM') }}
         </p>
@@ -297,14 +303,33 @@ const salvar = async () => {
           </template>
         </AvisoDaJornada>
 
-        <div v-else class="flex flex-col sm:flex-row">
-          <BotaoDaJornada
-            data-continuar
-            tipo="submit"
-            seta
-            :carregando="salvando"
-            :rotulo="tk('CONTINUAR')"
-          />
+        <!-- Com a equipe grande, o botão acompanha a rolagem: ninguém precisa descer a lista inteira para continuar. -->
+        <div
+          v-if="!naoSalvou || ninguem"
+          data-barra-de-continuar
+          class="sticky bottom-0 z-10 flex flex-col gap-3 py-4 -mb-5 border-t rounded-b-3xl bg-n-solid-1 border-n-weak sm:-mb-8"
+        >
+          <p
+            v-if="ninguem"
+            role="alert"
+            data-ninguem
+            class="flex items-start gap-2 m-0 text-base font-semibold text-n-ruby-11"
+          >
+            <span
+              class="i-lucide-circle-alert size-5 shrink-0 mt-0.5"
+              aria-hidden="true"
+            />
+            {{ tk('NINGUEM') }}
+          </p>
+          <div v-if="!naoSalvou" class="flex flex-col sm:flex-row">
+            <BotaoDaJornada
+              data-continuar
+              tipo="submit"
+              seta
+              :carregando="salvando"
+              :rotulo="tk('CONTINUAR')"
+            />
+          </div>
         </div>
       </template>
     </form>

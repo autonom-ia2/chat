@@ -43,9 +43,13 @@ const itens = computed(() => [
 // Canal com problema que a pessoa pode resolver: o { rotulo, destino } do botão do cartão, ainda reativo.
 const consertoDoCartao = shallowRef(null);
 const conserto = computed(() => unref(consertoDoCartao.value));
-const abrir = (alvo, comConserto = null) => {
+// #3651: `recomecar` é o canal recém-criado, que nunca conectou e não tem conversa (quem digitou o número errado). A
+// janela diz só isso: sem a lista do que vai junto e sem a caixa de marcar, que assustam quem não tem nada a perder.
+const recomecar = ref(false);
+const abrir = (alvo, comConserto = null, opcoes = {}) => {
   caixa.value = alvo;
   consertoDoCartao.value = comConserto;
+  recomecar.value = Boolean(opcoes.recomecar);
   entendi.value = false;
   erro.value = false;
   apagando.value = false;
@@ -70,9 +74,10 @@ const mostraConserto = computed(() => Boolean(conserto.value));
 const mostraTrocarCelular = computed(
   () => doCelular.value && !mostraConserto.value
 );
+const podeApagar = computed(() => entendi.value || recomecar.value);
 
 const apagar = async () => {
-  if (!entendi.value || apagando.value) return;
+  if (!podeApagar.value || apagando.value) return;
   apagando.value = true;
   erro.value = false;
   const { id } = caixa.value;
@@ -80,7 +85,11 @@ const apagar = async () => {
   try {
     await store.dispatch('inboxes/delete', id);
     fechar();
-    useAlert(t('CANAIS_DE_ATENDIMENTO.APAGAR.SUCESSO', { nome: apagado }));
+    useAlert(
+      recomecar.value
+        ? t('CANAIS_DE_ATENDIMENTO.APAGAR.RECOMECAR.SUCESSO', { nome: apagado })
+        : t('CANAIS_DE_ATENDIMENTO.APAGAR.SUCESSO', { nome: apagado })
+    );
     emit('apagou', id);
   } catch {
     erro.value = true;
@@ -98,10 +107,36 @@ const apagar = async () => {
     mobile-margin
     :close-on-outside-click="false"
     :disable-close="apagando"
-    :title="$t('CANAIS_DE_ATENDIMENTO.APAGAR.TITULO', { nome })"
+    :title="
+      recomecar
+        ? $t('CANAIS_DE_ATENDIMENTO.APAGAR.RECOMECAR.TITULO', { nome })
+        : $t('CANAIS_DE_ATENDIMENTO.APAGAR.TITULO', { nome })
+    "
     @confirm="apagar"
   >
-    <div v-if="caixa" class="flex flex-col gap-4" data-apagar-canal>
+    <div
+      v-if="caixa && recomecar"
+      class="flex flex-col gap-4"
+      data-apagar-canal
+      data-recomecar
+    >
+      <p class="mb-0 text-base leading-relaxed text-n-slate-12">
+        {{ $t('CANAIS_DE_ATENDIMENTO.APAGAR.RECOMECAR.TEXTO') }}
+      </p>
+      <p
+        v-if="erro"
+        role="alert"
+        data-erro
+        class="flex items-start gap-2 p-3 mb-0 text-sm rounded-lg bg-n-ruby-2 text-n-ruby-11"
+      >
+        <span
+          class="i-lucide-circle-alert size-4 shrink-0 mt-0.5"
+          aria-hidden="true"
+        />
+        {{ $t('CANAIS_DE_ATENDIMENTO.APAGAR.RECOMECAR.ERRO') }}
+      </p>
+    </div>
+    <div v-else-if="caixa" class="flex flex-col gap-4" data-apagar-canal>
       <div
         v-if="mostraTrocarCelular"
         data-trocar-celular
@@ -220,21 +255,35 @@ const apagar = async () => {
     </div>
 
     <template #footer>
-      <div class="flex flex-col-reverse w-full gap-3 sm:flex-row">
+      <!-- No recomeçar, apagar é o que a pessoa veio fazer: é o botão principal, e fica em cima no celular. -->
+      <div
+        class="flex w-full gap-3 sm:flex-row"
+        :class="recomecar ? 'flex-col' : 'flex-col-reverse'"
+      >
         <Button
           type="submit"
           data-confirmar
           color="ruby"
-          variant="faded"
-          :label="$t('CANAIS_DE_ATENDIMENTO.APAGAR.CONFIRMAR')"
+          :variant="recomecar ? 'solid' : 'faded'"
+          :label="
+            recomecar
+              ? $t('CANAIS_DE_ATENDIMENTO.APAGAR.RECOMECAR.CONFIRMAR')
+              : $t('CANAIS_DE_ATENDIMENTO.APAGAR.CONFIRMAR')
+          "
           :is-loading="apagando"
-          :disabled="!entendi || apagando"
+          :disabled="!podeApagar || apagando"
           class="w-full min-h-11"
         />
         <Button
           type="button"
           data-nao-apagar
-          :label="$t('CANAIS_DE_ATENDIMENTO.APAGAR.NAO_APAGAR')"
+          :color="recomecar ? 'slate' : 'blue'"
+          :variant="recomecar ? 'outline' : 'solid'"
+          :label="
+            recomecar
+              ? $t('CANAIS_DE_ATENDIMENTO.APAGAR.RECOMECAR.VOLTAR')
+              : $t('CANAIS_DE_ATENDIMENTO.APAGAR.NAO_APAGAR')
+          "
           :disabled="apagando"
           class="w-full min-h-11"
           @click="fechar"

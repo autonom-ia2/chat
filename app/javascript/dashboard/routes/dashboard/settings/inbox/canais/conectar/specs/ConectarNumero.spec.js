@@ -121,7 +121,7 @@ describe('ConectarNumero', () => {
     const wrapper = montar();
     await continuar(wrapper);
     expect(wrapper.find('[data-erro-do-telefone]').text()).toContain(
-      'Faltam números'
+      'Digite o número do WhatsApp inteiro'
     );
     expect(wrapper.find('[data-nome-do-canal]').text()).toContain(
       'Dê um nome ao canal'
@@ -168,7 +168,11 @@ describe('ConectarNumero', () => {
 
   it.each([
     ['phone_in_another_account', 'other_account', 'canal de outra conta'],
-    ['phone_in_use_outside', 'outside', 'conectado em outro sistema'],
+    [
+      'phone_in_use_outside',
+      'outside',
+      'ligado em outro programa de atendimento',
+    ],
   ])(
     'número preso (%s): diz onde ele está, pede ajuda com o número escrito e deixa tentar de novo',
     async (codigo, caso, titulo) => {
@@ -201,9 +205,11 @@ describe('ConectarNumero', () => {
     await preencher(wrapper);
     await continuar(wrapper);
     const aviso = wrapper.find('[data-falha="NAO_LIGADO"]');
-    expect(aviso.text()).toContain('ainda não está ligado nesta conta');
+    expect(aviso.text()).toContain(
+      'ainda não tem o WhatsApp do celular liberado'
+    );
     // Sem e-mail da equipe na instalação, não promete resposta por e-mail: leva à Central de Ajuda.
-    expect(aviso.text()).toContain('Central de Ajuda');
+    expect(aviso.text()).not.toContain('e-mail');
     await aviso.find('[data-pedir-ajuda]').trigger('click');
     expect(push).toHaveBeenCalledWith({
       name: 'central_de_ajuda',

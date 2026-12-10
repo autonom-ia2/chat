@@ -3,10 +3,11 @@
 // conecta. A lógica é a mesma da aba Conexão (settingsPage/useConexaoPorQr): o QR Code se renova sozinho, a tela tenta de
 // novo sozinha e sabe por que não conectou. Aqui muda o desenho, a palavra (canal) e o fim: quando o celular lê, a tela
 // avança sozinha para "Quem atende"; quem não pode ler agora segue a jornada e lê depois.
-import { computed, onBeforeUnmount, watch } from 'vue';
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 import { useStore } from 'dashboard/composables/store';
+import { copyTextToClipboard } from 'shared/helpers/clipboard';
 import BloqueioDoWhatsapp from 'dashboard/components-next/conversa-canal/faixa-whatsapp/BloqueioDoWhatsapp.vue';
 import { useConexaoPorQr } from '../../settingsPage/useConexaoPorQr';
 import NumeroComBandeira from '../NumeroComBandeira.vue';
@@ -101,12 +102,19 @@ const tela = computed(() => {
   return 'qr';
 });
 
+// O título do topo diz o mesmo que o miolo: quem já conectou, foi bloqueado ou perdeu o canal não lê "Vamos conectar".
+const TITULOS = {
+  conectou: 'TITULO_CONECTOU',
+  codigo: 'TITULO_CODIGO',
+  preparando: 'TITULO_PREPARANDO',
+  'outro-numero': 'TITULO_OUTRO_CONECTOU',
+  bloqueado: 'TITULO_BLOQUEADO',
+  'sem-acesso': 'TITULO_SEM_ACESSO',
+};
+// "Leia o QR Code" só com o QR Code na tela; nos outros estados o topo não manda ler o que não está lá.
 const titulo = computed(() => {
-  const DO_QR = ['qr', 'esperando', 'qr-demorando', 'venceu', 'nao-conectado'];
-  if (tela.value === 'conectou') return tk('TITULO_CONECTOU');
-  if (tela.value === 'codigo') return tk('TITULO_CODIGO');
-  if (tela.value === 'preparando') return tk('TITULO_PREPARANDO');
-  if (DO_QR.includes(tela.value) || tela.value === 'celular-errado')
+  if (TITULOS[tela.value]) return tk(TITULOS[tela.value]);
+  if (tela.value === 'qr')
     return otherNumber.value ? tk('TITULO_OUTRO_NUMERO') : tk('TITULO');
   return tk('TITULO_GERAL');
 });
@@ -162,23 +170,60 @@ const espera = computed(() => {
   };
 });
 
-// Quem ainda pode ler o QR Code vê, no pé, as duas saídas de quem não vai ler agora.
+// Quem ainda pode ler o QR Code vê, no pé, as duas saídas de quem não vai ler agora. O QR Code que venceu e o celular
+// errado entram: quem deixou vencer pode estar sem o celular, e quem viu "celular errado" pode ter digitado outro número.
 const COM_RODAPE = [
   'qr',
   'codigo',
   'esperando',
   'qr-demorando',
   'nao-conectado',
+  'venceu',
+  'celular-errado',
   'preso',
 ];
-const mostraRodape = computed(
-  () => COM_RODAPE.includes(tela.value) && !isFinishing.value
+// O número já é de outro canal desta conta: o próprio aviso traz as saídas (abrir o outro, apagar este).
+const presoEmOutroCanal = computed(
+  () =>
+    tela.value === 'preso' &&
+    blockReason.value === 'same_account' &&
+    Boolean(otherInbox.value)
 );
+const mostraRodape = computed(
+  () =>
+    COM_RODAPE.includes(tela.value) &&
+    !isFinishing.value &&
+    !presoEmOutroCanal.value
+);
+
+// O bloqueio com prazo que ainda não acabou: a jornada segue, e este é o botão principal. Sem prazo, o principal é
+// "conectar outro número", dentro do aviso.
+const bloqueioComPrazo = computed(
+  () => Boolean(ban.value?.until) && ban.value.until * 1000 > Date.now()
+);
+
+// Quem digita o código no mesmo celular troca de aplicativo: copiar evita decorar.
+const copiou = ref(false);
+const copiarCodigo = async () => {
+  try {
+    await copyTextToClipboard(pairingCode.value);
+    copiou.value = true;
+  } catch {
+    copiou.value = false;
+  }
+};
+watch(pairingCode, () => {
+  copiou.value = false;
+});
 </script>
 
 <template>
-  <MolduraDaJornada :passo="1" :titulo="titulo">
-    <template #apoio>
+  <MolduraDaJornada
+    :passo="1"
+    :titulo="titulo"
+    :sem-trilho="tela === 'sem-acesso'"
+  >
+    <template v-if="tela !== 'sem-acesso'" #apoio>
       <p data-canal-da-jornada>
         {{
           $t('CANAIS_DE_ATENDIMENTO.CONECTAR.APOIO_CANAL', { nome: canal.nome })
@@ -268,7 +313,7 @@ const mostraRodape = computed(
       <AvisoDaJornada
         v-else-if="tela === 'conectou'"
         tom="verde"
-        :titulo="tk('TITULO_CONECTOU')"
+        :titulo="tk('CONECTOU_AGORA')"
       >
         <template #acoes>
           <BotaoDaJornada
@@ -294,10 +339,10 @@ const mostraRodape = computed(
           @trocar="connectOtherNumber"
           @antigo="connectSameNumber"
         />
-        <div class="flex flex-col sm:flex-row sm:justify-center">
+        <div class="flex flex-col sm:flex-row">
           <BotaoDaJornada
             data-seguir
-            secundario
+            :secundario="!bloqueioComPrazo"
             seta
             :para="quemAtende"
             :rotulo="$t('CANAIS_DE_ATENDIMENTO.CONECTAR.BLOQUEIO.SEGUIR')"
@@ -317,8 +362,8 @@ const mostraRodape = computed(
         "
         :texto="
           tela === 'nosso-lado'
-            ? tk('NOSSO_LADO.TEXTO')
-            : tk('PREPARANDO.TEXTO')
+            ? tk('NOSSO_LADO.TEXTO', { nome: canal.nome })
+            : tk('PREPARANDO.TEXTO', { nome: canal.nome })
         "
       >
         <template #acoes>
@@ -357,20 +402,22 @@ const mostraRodape = computed(
       <!-- O nosso sistema não respondeu, ou não deu nem repetindo sozinho: a tela continua tentando a cada minuto. -->
       <AvisoDaJornada
         v-else-if="tela === 'sistema-fora' || tela === 'nao-deu'"
-        :tom="tela === 'sistema-fora' ? 'azul' : 'ambar'"
-        :girando="tela === 'sistema-fora'"
-        :titulo="
-          tela === 'sistema-fora'
-            ? tk('SISTEMA_FORA.TITULO')
-            : tk('NAO_DEU.TITULO')
-        "
+        tom="azul"
+        icone="i-lucide-wrench"
+        :titulo="tk('NOSSO_LADO.TITULO')"
         :texto="
           tela === 'sistema-fora'
-            ? tk('SISTEMA_FORA.TEXTO')
-            : tk('NAO_DEU.TEXTO')
+            ? tk('SISTEMA_FORA.TEXTO', { nome: canal.nome })
+            : tk('NAO_DEU.TEXTO', { nome: canal.nome })
         "
       >
         <template #acoes>
+          <BotaoDaJornada
+            data-seguir
+            seta
+            :para="quemAtende"
+            :rotulo="tk('ENQUANTO_ISSO')"
+          />
           <BotaoDaJornada
             data-tentar-agora
             secundario
@@ -379,19 +426,15 @@ const mostraRodape = computed(
             :rotulo="tk('TENTAR_AGORA')"
             @click="tapReconnect"
           />
-          <BotaoDaJornada
-            data-seguir
-            secundario
-            :para="quemAtende"
-            :rotulo="tk('ENQUANTO_ISSO')"
-          />
         </template>
-        <div
-          class="flex flex-wrap items-center m-0 text-base gap-x-2 text-n-slate-11"
-        >
-          {{ tk('CONTINUA_CRIADO') }}
-          <PedirAjudaAEquipe discreto motivo="NAO_CONECTA" :caixa="inbox" />
-        </div>
+        <template #rodape>
+          <div
+            class="flex flex-wrap items-center m-0 text-base gap-x-2 text-n-slate-11"
+          >
+            {{ tk('CONTINUA_CRIADO') }}
+            <PedirAjudaAEquipe discreto motivo="NAO_CONECTA" :caixa="inbox" />
+          </div>
+        </template>
       </AvisoDaJornada>
 
       <!-- O QR Code foi lido por outro celular, que não ficou conectado. -->
@@ -448,12 +491,20 @@ const mostraRodape = computed(
               : tk('PRESO.OUTRO_CANAL_PEDIR', { outro: otherInbox.name })
           "
         >
-          <template v-if="canOpenOther" #acoes>
+          <template #acoes>
             <BotaoDaJornada
+              v-if="canOpenOther"
               data-abrir-outro
               seta
               :rotulo="tk('PRESO.ABRIR', { outro: otherInbox.name })"
               @click="openOther"
+            />
+            <BotaoDaJornada
+              data-apagar-este
+              :secundario="canOpenOther"
+              icone="i-lucide-trash-2"
+              :rotulo="tk('PRESO.APAGAR_ESTE', { nome: canal.nome })"
+              @click="emit('apagar')"
             />
           </template>
         </AvisoDaJornada>
@@ -464,6 +515,26 @@ const mostraRodape = computed(
           :titulo="tk('PRESO.OUTRA_CONTA_TITULO')"
           :texto="tk('PRESO.OUTRA_CONTA_TEXTO')"
         >
+          <ol class="flex flex-col gap-3 p-0 m-0 list-none" data-passos-preso>
+            <li
+              v-for="n in 3"
+              :key="n"
+              class="flex items-start gap-3 text-base leading-relaxed text-n-slate-12"
+            >
+              <span
+                class="grid text-sm font-semibold rounded-full shrink-0 place-items-center size-7 bg-n-amber-4 text-n-amber-11"
+                aria-hidden="true"
+              >
+                {{ n }}
+              </span>
+              {{ tk(`PRESO.OUTRA_CONTA_PASSO_${n}`) }}
+            </li>
+          </ol>
+          <template #rodape>
+            <p class="m-0 text-base text-n-slate-11">
+              {{ tk('PRESO.OUTRA_CONTA_NAO_E_SUA') }}
+            </p>
+          </template>
           <template #acoes>
             <BotaoDaJornada
               data-ja-apaguei
@@ -558,7 +629,14 @@ const mostraRodape = computed(
             </span>
           </li>
         </ol>
-        <div class="flex flex-col gap-3 sm:flex-row">
+        <p class="m-0 text-base text-n-slate-11">{{ tk('CODIGO.FICA_AQUI') }}</p>
+        <div class="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+          <BotaoDaJornada
+            data-copiar-codigo
+            :icone="copiou ? 'i-lucide-check' : 'i-lucide-copy'"
+            :rotulo="copiou ? tk('CODIGO.COPIADO') : tk('CODIGO.COPIAR')"
+            @click="copiarCodigo"
+          />
           <BotaoDaJornada
             data-outro-codigo
             secundario
@@ -592,17 +670,19 @@ const mostraRodape = computed(
               )
         "
       >
-        <p
-          v-if="codeFailed"
-          role="alert"
-          class="m-0 text-base font-semibold text-n-ruby-11"
-        >
-          {{ tk('CODIGO.NAO_DEU_TITULO') }}
-          <span class="md:hidden">{{ tk('CODIGO.NAO_DEU_CELULAR') }}</span>
-          <span class="hidden md:inline">
-            {{ tk('CODIGO.NAO_DEU_COMPUTADOR') }}
-          </span>
-        </p>
+        <div v-if="codeFailed" role="alert" class="flex flex-col gap-1">
+          <p class="m-0 text-base font-semibold text-n-ruby-11">
+            {{ tk('CODIGO.NAO_DEU_TITULO') }}
+          </p>
+          <p class="m-0 text-base leading-relaxed text-n-slate-12">
+            <span class="md:hidden">
+              {{ tk('CODIGO.NAO_DEU_CELULAR', { nome: canal.nome }) }}
+            </span>
+            <span class="hidden md:inline">
+              {{ tk('CODIGO.NAO_DEU_COMPUTADOR') }}
+            </span>
+          </p>
+        </div>
         <template #acoes>
           <BotaoDaJornada
             v-if="podeUsarCodigo"
@@ -617,7 +697,7 @@ const mostraRodape = computed(
             icone="i-lucide-refresh-cw"
             :secundario="podeUsarCodigo"
             :carregando="isReconnecting"
-            :rotulo="tk('MOSTRAR_OUTRO')"
+            :rotulo="tk('QR_DEMORANDO.TENTAR')"
             @click="tapReconnect"
           />
           <PedirAjudaAEquipe
@@ -648,13 +728,14 @@ const mostraRodape = computed(
             @click="tapReconnect"
           />
         </template>
-        <div
-          v-if="stalled"
-          class="flex flex-wrap items-center m-0 text-base gap-x-2 text-n-slate-11"
-        >
-          {{ tk('CONTINUA_CRIADO') }}
-          <PedirAjudaAEquipe discreto motivo="NAO_CONECTA" :caixa="inbox" />
-        </div>
+        <template v-if="stalled" #rodape>
+          <div
+            class="flex flex-wrap items-center m-0 text-base gap-x-2 text-n-slate-11"
+          >
+            {{ tk('CONTINUA_CRIADO') }}
+            <PedirAjudaAEquipe discreto motivo="NAO_CONECTA" :caixa="inbox" />
+          </div>
+        </template>
       </AvisoDaJornada>
 
       <!-- O QR Code, com os passos ao lado. No celular, o código para digitar vem primeiro: ele não lê a própria tela. -->
@@ -744,20 +825,32 @@ const mostraRodape = computed(
             </strong>
             {{ tk('MESMO_CELULAR.TEXTO') }}
             <template v-if="!podeUsarCodigo && !codeFailed">
-              {{ tk('MESMO_CELULAR.SEM_CODIGO') }}
+              {{ tk('MESMO_CELULAR.SEM_CODIGO', { nome: canal.nome }) }}
             </template>
           </p>
-          <p
-            v-if="codeFailed"
-            role="alert"
-            class="m-0 text-base font-semibold text-n-ruby-11"
-          >
-            {{ tk('CODIGO.NAO_DEU_TITULO') }}
-            <span class="md:hidden">{{ tk('CODIGO.NAO_DEU_CELULAR') }}</span>
-            <span class="hidden md:inline">
-              {{ tk('CODIGO.NAO_DEU_COMPUTADOR') }}
-            </span>
-          </p>
+          <div v-if="codeFailed" role="alert" class="flex flex-col gap-1">
+            <p class="m-0 text-base font-semibold text-n-ruby-11">
+              {{ tk('CODIGO.NAO_DEU_TITULO') }}
+            </p>
+            <p class="m-0 text-base leading-relaxed text-n-slate-12">
+              <span class="md:hidden">
+                {{ tk('CODIGO.NAO_DEU_CELULAR', { nome: canal.nome }) }}
+              </span>
+              <span class="hidden md:inline">
+                {{ tk('CODIGO.NAO_DEU_COMPUTADOR') }}
+              </span>
+            </p>
+          </div>
+          <BotaoDaJornada
+            v-if="codeFailed && canUseCode"
+            data-tentar-codigo
+            secundario
+            class="w-full md:w-auto"
+            icone="i-lucide-rotate-ccw"
+            :carregando="askingCode"
+            :rotulo="tk('CODIGO.TENTAR_DE_NOVO')"
+            @click="requestCode"
+          />
           <template v-if="podeUsarCodigo">
             <BotaoDaJornada
               data-usar-codigo
@@ -790,14 +883,22 @@ const mostraRodape = computed(
           class="flex flex-wrap items-center m-0 text-base gap-x-2 text-n-slate-11"
         >
           <span class="font-semibold text-n-slate-12">
-            {{ tk('SEM_CELULAR.PERGUNTA') }}
+            {{
+              tela === 'preso'
+                ? tk('SEM_CELULAR.PERGUNTA_PRESO')
+                : tk('SEM_CELULAR.PERGUNTA')
+            }}
           </span>
           <router-link
             :to="quemAtende"
             data-ler-depois
             class="inline-flex items-center font-semibold underline rounded-lg min-h-11 text-n-blue-11 underline-offset-4 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
           >
-            {{ tk('SEM_CELULAR.ACAO') }}
+            {{
+              tela === 'preso'
+                ? tk('ENQUANTO_ISSO')
+                : tk('SEM_CELULAR.ACAO')
+            }}
           </router-link>
         </p>
         <p
@@ -809,7 +910,7 @@ const mostraRodape = computed(
           <button
             type="button"
             data-numero-errado
-            class="inline-flex items-center font-semibold underline rounded-lg text-start min-h-11 text-n-blue-11 underline-offset-4 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+            class="inline-flex items-center p-0 font-semibold underline rounded-lg text-start min-h-11 text-n-blue-11 underline-offset-4 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
             @click="emit('apagar')"
           >
             {{ tk('NUMERO_ERRADO.ACAO') }}
