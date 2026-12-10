@@ -55,6 +55,12 @@ class Autonomia::AutomacaoListener < BaseListener
   def crm_meeting_canceled(event) = escuta.enfileirar_evento_do_card(event.data, Events::Types::CRM_MEETING_CANCELED)
   def crm_meeting_outcome_recorded(event) = escuta.enfileirar_evento_do_card(event.data, Events::Types::CRM_MEETING_OUTCOME_RECORDED)
 
+  # #3637: a ligação na conversa (Call::Eventos já despacha uma vez por ligação e por tipo). O nome do evento é o tipo do
+  # gatilho.
+  def ligacao_recebida(event) = ligacao.comecar(event.data[:call], event.name)
+  def ligacao_perdida(event) = ligacao.comecar(event.data[:call], event.name)
+  def ligacao_encerrada_com_resumo(event) = ligacao.comecar(event.data[:call], event.name)
+
   private
 
   # O instante do despacho, em µs, é a marca do evento (Gatilhos): o EventDispatcherJob repete o mesmo valor.
@@ -72,4 +78,5 @@ class Autonomia::AutomacaoListener < BaseListener
   def etiqueta = ::Autonomia::Automacao::EtiquetaMudou
   def falhou = ::Autonomia::Automacao::MensagemQueFalhou
   def cobertura = ::Autonomia::Automacao::Cobertura
+  def ligacao = ::Autonomia::Automacao::Ligacao
 end

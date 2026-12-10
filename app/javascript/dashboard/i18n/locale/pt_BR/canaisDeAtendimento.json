@@ -1,7 +1,127 @@
 {
   "CANAIS_DE_ATENDIMENTO": {
+    "TITULO": "Canais de atendimento",
+    "FRASE": "Por onde seus clientes falam com você.",
+    "ADICIONAR": "Adicionar canal",
+    "MENU": "Canais de atendimento",
+    "COMANDO": "Ir para Canais de atendimento",
+    "SEUS_CANAIS": "Seus canais",
+    "SELO": {
+      "FUNCIONANDO": "Funcionando",
+      "DESCONECTADO": "Desconectado",
+      "NAO_CONECTADO": "Falta conectar",
+      "BLOQUEADO": "Bloqueado",
+      "EM_CONSERTO": "Em conserto",
+      "PEDE_ENTRAR": "Precisa entrar de novo"
+    },
+    "TIPO": {
+      "WHATSAPP_CELULAR": "WhatsApp do celular",
+      "WHATSAPP_OFICIAL": "WhatsApp oficial",
+      "WHATSAPP": "WhatsApp",
+      "INSTAGRAM": "Instagram",
+      "MESSENGER": "Messenger do Facebook",
+      "EMAIL": "E-mail",
+      "SITE": "Chat do site",
+      "TELEGRAM": "Telegram",
+      "LINE": "Line",
+      "SMS": "SMS",
+      "TIKTOK": "TikTok",
+      "X": "X (Twitter)",
+      "API": "Conexão com outro sistema",
+      "LIGACOES": "Ligações",
+      "OUTRO": "Canal"
+    },
+    "PLATAFORMA": {
+      "FACEBOOK": "Facebook",
+      "INSTAGRAM": "Instagram",
+      "TIKTOK": "TikTok",
+      "GMAIL": "Gmail",
+      "OUTLOOK": "Outlook"
+    },
+    "LINHA": {
+      "MAIS_OPCOES": "Mais opções do canal {nome}",
+      "APAGAR": "Apagar canal"
+    },
+    "BUSCA": {
+      "ROTULO": "Procurar canal",
+      "PLACEHOLDER": "Procurar pelo nome ou número",
+      "NADA": "Nenhum canal com “{termo}”.",
+      "LIMPAR": "Limpar busca",
+      "CONTAGEM": "{achados} de {total}"
+    },
+    "VAZIO": {
+      "TEXTO": "Comece pelo WhatsApp: é só ler um QR Code com o celular da empresa.",
+      "BOTAO": "Conectar meu WhatsApp",
+      "SEM_PERMISSAO": "Quem conecta o WhatsApp é quem cuida da conta na sua empresa. Avise essa pessoa.",
+      "OUTRO_CANAL": "Usar outro canal"
+    },
+    "CARREGANDO": "Carregando seus canais",
+    "ERRO_DE_CARGA": {
+      "TEXTO": "Nada foi mexido nos seus canais. Toque em Carregar de novo para ver como eles estão.",
+      "BOTAO": "Carregar de novo",
+      "LISTA_VELHA": "Não conseguimos atualizar agora. O que está nesta tela pode estar desatualizado.",
+      "AJUDA": "Se não abrir de novo, toque em Ajuda, no menu, e fale com a gente.",
+      "TITULO": "Não conseguimos mostrar seus canais agora"
+    },
     "APAGAR": {
-      "SUCESSO": "Canal {nome} apagado. As conversas dele somem do painel em alguns minutos."
+      "SUCESSO": "Canal {nome} apagado. As conversas dele somem do painel em alguns minutos.",
+      "TITULO": "Apagar o canal {nome}?",
+      "TROCAR_CELULAR": {
+        "TITULO": "Vai trocar de celular? Não precisa apagar.",
+        "TEXTO": "Conecte o celular novo neste mesmo canal. As conversas continuam aqui.",
+        "BOTAO": "Conectar outro celular"
+      },
+      "VAI_JUNTO": "Se apagar, vai junto:",
+      "ITENS": {
+        "CONVERSAS": "Todas as conversas deste canal",
+        "CAMPANHAS": "As campanhas que saem por ele",
+        "MODELOS": "Os modelos de mensagem dele",
+        "FUNIL": "O CRM para de usar este canal. O que já está no CRM continua lá"
+      },
+      "FICA": "Os contatos continuam na sua lista",
+      "SEM_VOLTA": "Isto não tem volta.",
+      "ENTENDI": "Entendi que as conversas deste canal vão sumir",
+      "NAO_APAGAR": "Não apagar",
+      "CONFIRMAR": "Apagar canal",
+      "ERRO": "Não deu para apagar agora. Nada foi apagado. Toque em “Apagar canal” para tentar de novo. Se não der de novo, toque em Ajuda, no menu, e fale com a gente.",
+      "MARQUE_PARA_APAGAR": "Marque a caixa acima para poder apagar.",
+      "CONSERTAR": {
+        "TITULO": "Está com problema? Não precisa apagar.",
+        "TEXTO": "Resolva por aqui. As conversas continuam neste canal."
+      }
+    },
+    "CARTAO": {
+      "CAIU": "Caiu {quando}. As mensagens novas não estão chegando.",
+      "CAIU_SEM_QUANDO": "Caiu. As mensagens novas não estão chegando.",
+      "NUNCA_CONECTOU": "Ainda não foi conectado. As mensagens só chegam depois que o celular ler o QR Code.",
+      "BLOQUEADO": "O WhatsApp bloqueou este número. Não dá para receber nem mandar mensagens por ele.",
+      "EM_CONSERTO": "Caiu {quando} e já estamos consertando. Você não precisa fazer nada.",
+      "EM_CONSERTO_SEM_QUANDO": "Estamos consertando a conexão. Você não precisa fazer nada.",
+      "PEDE_LOGIN": "O {plataforma} pediu para entrar de novo nesta conta. Até lá, as mensagens novas não chegam.",
+      "PEDE_LOGIN_CONTA": "Este canal pediu para entrar de novo na conta. Até lá, as mensagens novas não chegam.",
+      "SEM_PERMISSAO": "Peça a quem cuida da conta na sua empresa para resolver.",
+      "CONECTAR_DE_NOVO": "Conectar de novo",
+      "CONECTAR": "Conectar",
+      "VER_O_QUE_FAZER": "Ver o que fazer",
+      "ENTRAR": "Entrar no {plataforma}",
+      "ENTRAR_DE_NOVO": "Entrar de novo",
+      "ROTULO_DA_ACAO": "{acao}: {nome}"
+    },
+    "RESUMO": {
+      "CONSERTANDO": "Além desses, {count} está em conserto pela nossa equipe. | Além desses, {count} estão em conserto pela nossa equipe.",
+      "SEM_PERMISSAO": "Quem resolve é quem cuida da conta na sua empresa. Avise essa pessoa: ela vê este mesmo aviso aqui."
+    },
+    "HEROI": {
+      "PRECISAM": "{count} canal precisa de você | {count} canais precisam de você",
+      "PRECISAM_ATENCAO": "{count} canal precisa de atenção | {count} canais precisam de atenção",
+      "CONSERTANDO": "Estamos consertando {count} canal | Estamos consertando {count} canais",
+      "TUDO_CERTO": "Seu canal está recebendo mensagens | Seus {count} canais estão recebendo mensagens",
+      "OUTROS_RECEBENDO": "O outro canal está funcionando. | Os outros {count} canais estão funcionando.",
+      "NADA_A_FAZER": "Você não precisa fazer nada. Quando voltar, ele aparece aqui como Funcionando. | Você não precisa fazer nada. Quando voltarem, eles aparecem aqui como Funcionando.",
+      "COMECE": "Comece por aqui",
+      "VAZIO_TITULO": "Conecte seu primeiro canal",
+      "VAZIO_SEM_PERMISSAO": "Sua empresa ainda não tem canais",
+      "TUDO_CERTO_APOIO": "Se algum parar, ele aparece aqui no topo com o botão para resolver."
     }
   }
 }

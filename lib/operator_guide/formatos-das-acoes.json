@@ -3884,16 +3884,16 @@
     "controller": "api/v1/accounts/autonomia/automacoes#update",
     "modelo": "Autonomia::Automacao::Definicao",
     "origem": [
-      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:69",
-      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:162",
-      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:171",
-      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:75",
-      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:74",
-      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:247",
+      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:71",
+      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:164",
+      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:173",
+      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:77",
+      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:76",
+      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:249",
+      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:235",
       "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:233",
-      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:231",
-      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:70",
-      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:143"
+      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:72",
+      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:145"
     ],
     "sem_corpo": false
   },
@@ -11943,9 +11943,9 @@
     "controller": "api/v1/accounts/autonomia/automacoes#create",
     "modelo": "Autonomia::Automacao::Definicao",
     "origem": [
-      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:56",
-      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:171",
-      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:59"
+      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:58",
+      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:173",
+      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:61"
     ],
     "sem_corpo": false
   },
@@ -11953,8 +11953,8 @@
     "completo": true,
     "controller": "api/v1/accounts/autonomia/automacoes#desligar",
     "origem": [
-      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:93",
-      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:143"
+      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:95",
+      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:145"
     ],
     "sem_corpo": true
   },
@@ -11993,11 +11993,11 @@
       "leitura crua sem tipo: receita"
     ],
     "origem": [
-      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:112",
-      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:194",
-      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:171",
-      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:113",
-      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:143"
+      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:114",
+      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:196",
+      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:173",
+      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:115",
+      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:145"
     ],
     "sem_corpo": false
   },
@@ -12012,10 +12012,10 @@
     "controller": "api/v1/accounts/autonomia/automacoes#ligar",
     "modelo": "Autonomia::Automacao::Definicao",
     "origem": [
-      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:82",
-      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:86",
-      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:83",
-      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:143"
+      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:84",
+      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:88",
+      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:85",
+      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:145"
     ],
     "sem_corpo": false
   },
@@ -12068,9 +12068,9 @@
       "leitura crua sem tipo: receita"
     ],
     "origem": [
-      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:117",
-      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:194",
-      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:171"
+      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:119",
+      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:196",
+      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:173"
     ],
     "sem_corpo": false
   },
@@ -25308,16 +25308,16 @@
     "controller": "api/v1/accounts/autonomia/automacoes#update",
     "modelo": "Autonomia::Automacao::Definicao",
     "origem": [
-      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:69",
-      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:162",
-      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:171",
-      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:75",
-      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:74",
-      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:247",
+      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:71",
+      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:164",
+      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:173",
+      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:77",
+      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:76",
+      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:249",
+      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:235",
       "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:233",
-      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:231",
-      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:70",
-      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:143"
+      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:72",
+      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:145"
     ],
     "sem_corpo": false
   },

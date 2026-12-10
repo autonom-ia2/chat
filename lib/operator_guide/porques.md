@@ -29,22 +29,32 @@
 ### criar_caixa_de_entrada
 - titulo: Criar caixa de entrada
 - leitura: caixas
-- cobre: settings_inbox_list, settings_inbox_finish, settings_inboxes_add_agents
+- cobre: settings_inbox_finish, settings_inboxes_add_agents
 - rota: settings_inbox_new
 - intent: Como crio uma caixa de entrada?; Onde adiciono um novo canal?; Quero conectar um WhatsApp, email, site ou API.; Como comeco um inbox novo?
-- onde_fica: No menu novo: Configurações > Canais de atendimento > Novo canal. No menu antigo: Configuracoes > Caixas de entrada > Nova caixa
+- onde_fica: Configurações > Canais de atendimento > Adicionar canal. Na conta sem a lista nova (flag canais_de_atendimento desligada), a tela se chama Caixas de Entrada e o botão Adicionar Caixa de Entrada.
 - pre_requisitos: ter credenciais/dados do canal escolhido quando o canal exigir
-- passos: 1. Abra Configuracoes; 2. Entre em Caixas de entrada; 3. Clique em adicionar nova caixa; 4. Escolha o tipo de canal; 5. Preencha os dados e avance para agentes/finalizacao.
-- gotchas: cada canal pede dados diferentes; canais sociais/email podem exigir autorizacao externa; a etapa final pode mostrar webhook, script ou instrucoes de DNS.
+- passos: 1. Abra Configurações; 2. Entre em Canais de atendimento; 3. Clique em Adicionar canal; 4. Escolha o tipo de canal; 5. Preencha os dados e avance para agentes/finalizacao.
+- gotchas: cada canal pede dados diferentes; canais sociais/email podem exigir autorizacao externa; a etapa final pode mostrar webhook, script ou instrucoes de DNS; na lista sem nenhum canal, o botão Conectar meu WhatsApp leva direto ao WhatsApp do celular (QR Code).
+
+### ver_e_consertar_canais
+- titulo: Ver se os canais funcionam e consertar o que caiu
+- leitura: caixas
+- rota: settings_inbox_list
+- intent: Meu WhatsApp está funcionando?; Por que as mensagens não chegam?; Qual canal caiu?; Como reconecto o WhatsApp?; Como apago um canal?; Vou trocar de celular, apago o canal?
+- onde_fica: Configurações > Canais de atendimento
+- pre_requisitos: administrador ou função com Caixas de entrada (ver ou editar); reconectar e apagar pedem editar; entrar de novo no Instagram, Facebook ou e-mail pede integrações
+- passos: 1. Abra Configurações > Canais de atendimento; 2. O topo escuro diz numa frase se os canais estão recebendo mensagens ou quantos precisam de você; 3. Se algo parou, o cartão Comece por aqui, no topo, mostra o canal mais urgente: toque no botão dele (Conectar de novo, Conectar, Ver o que fazer ou Entrar no Instagram); 4. Os outros canais com problema vêm primeiro na lista, cada um com o próprio botão; o selo de cada cartão diz Funcionando, Desconectado, Precisa entrar de novo, Falta conectar, Bloqueado ou Em conserto; 5. Toque no cartão para abrir o canal; para um canal novo, toque em Adicionar canal, no topo.
+- gotchas: com a flag canais_de_atendimento desligada, a tela é a lista antiga (Caixas de Entrada), sem selo nem o topo com a situação; Em conserto é problema do nosso lado, aparece em âmbar e não tem botão; quem não pode resolver nenhum aviso lê no topo que quem resolve é o administrador da conta, e não vê botões; apagar fica no botão Mais opções (⋯) do cartão; num canal com problema, a janela de apagar oferece antes o conserto; diz o que vai junto (conversas, campanhas, modelos e ligação com os funis; os contatos ficam) e pede para marcar Entendi; para trocar de celular não precisa apagar: Conectar outro celular leva à aba Conexão do mesmo canal; a busca só aparece com 9 canais ou mais.
 
 ### editar_configuracoes_da_caixa
 - titulo: Editar configuracoes da caixa
 - leitura: caixas
 - rota: settings_inbox_show
 - intent: Onde altero uma caixa existente?; Como mudo nome, saudacao ou configuracoes do inbox?; Onde vejo as abas de configuracao da caixa?
-- onde_fica: No menu novo: Configurações > Canais de atendimento > abrir o canal. No menu antigo: Configuracoes > Caixas de entrada > selecionar caixa
+- onde_fica: Configurações > Canais de atendimento (Caixas de Entrada na lista antiga) > abrir o canal
 - pre_requisitos: caixa de entrada ja criada
-- passos: 1. Abra Configuracoes; 2. Entre em Caixas de entrada; 3. Selecione a caixa; 4. Use as abas de configuracao; 5. Atualize os campos necessarios e salve.
+- passos: 1. Abra Configurações; 2. Entre em Canais de atendimento; 3. Toque no canal; 4. Use as abas de configuracao; 5. Atualize os campos necessarios e salve.
 - gotchas: a rota usa `:tab?`; abas como `configuration`, `collaborators`, `business-hours` e `inbox-settings` aparecem conforme o tipo de canal.
 
 ### atender_ligacao_pelo_painel
@@ -61,7 +71,7 @@
 - titulo: Gerenciar agentes da caixa
 - rota: settings_inbox_show
 - intent: Como coloco agentes em uma caixa?; Onde removo um agente do inbox?; Por que um agente nao ve uma caixa?; Como ajusto autoatribuicao da caixa?
-- onde_fica: No menu novo: Configurações > Canais de atendimento > abrir o canal. No menu antigo: Configuracoes > Caixas de entrada > selecionar caixa > Colaboradores (aba Usuarios nas contas com a aba Agente de IA por caixa)
+- onde_fica: Configurações > Canais de atendimento (Caixas de Entrada na lista antiga) > abrir o canal > Colaboradores (aba Usuarios nas contas com a aba Agente de IA por caixa)
 - pre_requisitos: caixa criada; agentes convidados/ativos na conta
 - passos: 1. Abra a caixa em Configuracoes; 2. Entre na aba Colaboradores (Usuarios nas contas com a aba Agente de IA por caixa); 3. Marque ou desmarque agentes; 4. Ajuste as opcoes de atribuicao quando necessario; 5. Salve.
 - gotchas: o agente precisa estar ativo na conta; sem estar associado a caixa, ele pode nao receber/visualizar conversas daquele canal.
@@ -80,7 +90,7 @@
 - leitura: horario
 - rota: settings_inbox_show
 - intent: Onde configuro horario comercial?; Como mudo dias e horas de atendimento?; Como configuro disponibilidade da caixa?
-- onde_fica: No menu novo: Configurações > Canais de atendimento > abrir o canal. No menu antigo: Configuracoes > Caixas de entrada > selecionar caixa > Horario de atendimento
+- onde_fica: Configurações > Canais de atendimento (Caixas de Entrada na lista antiga) > abrir o canal > Horario de atendimento
 - pre_requisitos: caixa criada
 - passos: 1. Abra a caixa em Configuracoes; 2. Entre na aba Horario de atendimento; 3. Ligue o horário de atendimento do canal e escreva a mensagem para quem chamar fora do horário; 4. Marque os dias e escolha as horas de abrir e fechar (ou o dia todo); 5. Salve o horário.
 - gotchas: a mensagem de fora do horário segue este horário; nas contas com o horário único (#1619), o agente de IA que atende "só no horário" e os prazos do SLA também usam este horário, no fuso da conta (que se muda em Configurações > Conta, só administrador), e a tela não tem campo de fuso; nas demais contas, a caixa usa o fuso escolhido nesta tela (a caixa herda o fuso da conta ao ser criada, e a tela mostra o fuso salvo, inclusive UTC), e o calendário de caixa do CRM SLA, se existir, vale antes deste horário para a IA e o SLA; sem horário ligado, o agente de IA atende a qualquer hora e o prazo do SLA conta o tempo corrido; cada dia tem uma faixa só, que fecha no máximo às 23:59.
@@ -412,6 +422,15 @@
 - pre_requisitos: automação do editor novo com a mensagem automática ligada na conta; montar, ligar e escolher a versão que fica exigem administrador ou função com Automações em Editar (automation_manage); quem só vê acompanha o resultado; para A que tiver mais compras, o CRM ligado; para ver o valor em R$, ver valores de venda.
 - passos: 1. No passo Mandar mensagem ao cliente, toque em Alterar; 2. Embaixo do texto, ligue Testar duas versões desta mensagem; 3. Escreva o Texto da versão 2 (com o mesmo Pôr um dado) e, se o passo usa modelo para a janela de 24 h fechada, escolha o Modelo da versão 2; 4. Leia o plano em frases e, se quiser, toque em Alterar para escolher qual é a melhor (mais respostas, mais compras ou eu escolho), quanto esperar (2, 4 ou 24 horas) e como dividir (metade cada ou mais na versão 1); 5. Salve o passo e depois Salvar tudo (ou Ligar); 6. No Histórico, acompanhe o cartão Duas versões da mensagem: quantas pessoas receberam cada versão, quantas responderam (de cada 100) e, quando houver, quantas compraram; 7. Para escolher à mão, toque em Ficar com esta no cartão da versão e confirme.
 - gotchas: cada pessoa que passa pelo passo recebe uma das duas, sorteada, e o mesmo registro (conversa, card ou contato) cai sempre na mesma versão; quando cada versão foi mandada 100 vezes, a automação espera o tempo escolhido e passa a mandar a melhor para todo mundo (o sistema confere a cada 15 minutos); resposta conta quando o cliente escreve em até 72 horas depois da mensagem, e compra é o card ganho em até 7 dias; até 15% de diferença, ou menos de 10 respostas (ou compras) somadas nas duas, conta como empate e fica a versão 1; com Eu escolho, depois da espera o cartão pede a escolha e, até alguém escolher, cada pessoa continua recebendo uma das duas; escolher é uma vez só, e se outra pessoa já escolheu a tela avisa e mostra qual foi; mudar o texto ou o modelo de qualquer uma das versões recomeça o teste do zero (mudar só a regra não recomeça); versão 2 vazia ou igual à versão 1 não deixa salvar; tirar o modelo da versão 1 tira o da versão 2; no Histórico, cada vez que a automação rodou diz qual versão a pessoa recebeu; mensagem que pulou (janela fechada, contato que não recebe) não conta para o teste; o Ensaiar mostra a mensagem da versão 1; a janela de 24 h, o limite de mensagens por cliente e o horário de envio valem igual para as duas versões.
+
+### reagir_a_ligacao_na_automacao
+- titulo: Fazer a automação agir quando o cliente liga, quando ninguém atende ou quando o resumo da ligação fica pronto
+- rota: automacoes_livre_editar
+- intent: Como mando uma mensagem para quem ligou e ninguém atendeu?; Dá para a automação agir quando o cliente liga?; Como faço algo quando a ligação termina?; A automação pode usar o resumo da ligação?; Por que a automação de ligação perdida não rodou?; O card do CRM muda depois de uma ligação?
+- onde_fica: Menu lateral > Automacoes > Nova automacao (ou abra uma) > Quando > grupo Ligação
+- pre_requisitos: administrador ou funcao com Automacoes em Editar; o grupo Ligação só aparece com as ligações pelo painel liberadas na conta (aba Ligações da caixa do WhatsApp por QR Code); para Quando o resumo de uma ligação fica pronto, o resumo das ligações ativado (Configurações > Integrações > IA da conta, chave da OpenAI): sem ele o aviso do gatilho fica âmbar e mostra Ativar o resumo para quem pode colocar a chave, ou a quem pedir.
+- passos: 1. Em Quando, toque em Escolher e, no grupo Ligação, escolha Quando o cliente liga, Quando o cliente liga e ninguém atende ou Quando o resumo de uma ligação fica pronto; 2. Em Faca, ponha os passos (por exemplo, Mandar mensagem ao cliente com "Vi que você ligou e não consegui atender, já te retorno"); 3. Use Ensaiar para ver o que ela faria nas conversas que tiveram uma ligação assim; 4. Toque em Ligar.
+- gotchas: as três rodam na conversa da ligação, uma vez por ligação; Quando o cliente liga começa assim que o telefone toca, antes de alguém atender: a mensagem posta nela chega com a ligação ainda tocando, então para retornar quem não foi atendido use Quando o cliente liga e ninguém atende; a não atendida é a que aparece como Ligação perdida na conversa: atendida por uma pessoa da equipe, pela agente de IA ou no celular da empresa não conta, e a recusada no painel conta; o resumo pronto vale para a ligação do cliente e para a feita pela equipe, só acontece quando a ligação tem o que resumir (gravada, ou atendida pela agente de IA) e o resumo das ligações está ativado, e também conta quando o resumo sai depois de Tentar de novo; o resumo que fica pronto mais de um dia depois da ligação (por exemplo, os dos últimos 7 dias refeitos ao colar a chave) não dispara, para o cliente não receber mensagem por uma ligação velha; ligação de vídeo ou de grupo não dispara nada; no Ensaiar, a conversa sem uma ligação daquele tipo aparece como não entraria (por exemplo, Nada: nesta conversa não houve ligação perdida), e as conversas mais recentes podem não ter nenhuma ligação; com o resumo ainda não ativado, Ativar o resumo abre a página da chave noutra aba e, ao voltar para a aba da automação, o aviso some sozinho; a ligação não atendida e o resumo pronto também fazem a IA do CRM reler o card da conversa (como uma mensagem nova faz), se o card estiver aberto e a IA do CRM ligada; a ligação que acabou de tocar não faz o card ser relido, porque ainda não há o que ler.
 
 ### responder_pedido_de_aprovacao
 - titulo: Responder um pedido de aprovacao de uma automacao

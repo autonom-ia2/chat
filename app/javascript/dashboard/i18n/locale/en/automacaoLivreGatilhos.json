@@ -6,6 +6,9 @@
       "CONVERSA_RESOLVIDA": "When a conversation is resolved",
       "MENSAGEM_CRIADA": "When a message arrives",
       "MENSAGEM_FALHOU": "When a message to the client fails",
+      "LIGACAO_RECEBIDA": "When the client calls",
+      "LIGACAO_PERDIDA": "When the client calls and nobody answers",
+      "LIGACAO_ENCERRADA_COM_RESUMO": "When a call summary is ready",
       "CARD_CRIADO": "When a card is created",
       "CARD_ENTROU_NA_ETAPA": "When the card enters a stage",
       "CARD_SAIU_DA_ETAPA": "When the card leaves a stage",
@@ -101,6 +104,7 @@
     },
     "GRUPOS_DO_GATILHO": {
       "CONVERSA": "Conversation and message",
+      "LIGACAO": "Call",
       "CARD": "Pipeline card",
       "REUNIAO": "Meeting",
       "TEMPO": "Time",
@@ -158,6 +162,14 @@
     },
     "GATILHO_DE_COMPRA": {
       "ERRO_FAIXAS": "Couldn't load the purchase groups. Close and open again."
+    },
+    "GATILHO_DE_LIGACAO": {
+      "AVISO_RECEBIDA": "Starts as soon as the phone rings, before anyone answers. A message set here reaches the client while the call is still ringing. To reach those left unanswered, choose When the client calls and nobody answers. Video and group calls do not count.",
+      "AVISO_PERDIDA": "It is the call shown as Missed call in the conversation: the client called and nobody talked to them. A call declined in the panel also counts. It does not count if someone answered, from the team, the AI agent or on the company phone.",
+      "AVISO_COM_RESUMO": "Counts every call that has a summary in the conversation: answered by the team or by the AI agent, incoming or outgoing. A call from more than a day ago does not count, even if its summary comes out now.",
+      "RESUMO_SEM_CHAVE": "This option only works with call summaries turned on. Without them, the automation never starts.",
+      "RESUMO_SEM_CHAVE_EQUIPE": "This option only works with call summaries turned on. Ask {nome} to turn them on.",
+      "RESUMO_NOUTRA_ABA": "We opened the key page in another tab. After pasting the key, come back to this tab: this notice goes away by itself."
     },
     "GATILHO_DE_REUNIAO": {
       "QUALQUER_PAGINA": "Any page",
