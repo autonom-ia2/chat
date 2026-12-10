@@ -8,6 +8,8 @@ defineProps({
   grande: { type: Boolean, default: false },
   // No fundo escuro do topo da tela, o quadrado é branco para o logo aparecer.
   noEscuro: { type: Boolean, default: false },
+  // #3649: o canal sem logo de marca (chat do site, SMS, ligações) pode trazer o próprio símbolo cinza.
+  icone: { type: String, default: '' },
 });
 </script>
 
@@ -22,7 +24,13 @@ defineProps({
     ]"
     aria-hidden="true"
   >
+    <span
+      v-if="icone"
+      :class="[icone, grande ? 'size-8' : 'size-6']"
+      data-icone-do-canal
+    />
     <ChannelIcon
+      v-else
       :inbox="caixa"
       use-brand-icon
       :class="grande ? 'size-8' : 'size-6'"
