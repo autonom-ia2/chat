@@ -50,14 +50,22 @@ class Autonomia::Agents::Knowledge::Processors::Csv < Autonomia::Agents::Knowled
   # O que põe mais registros em tabela: ao lado de outro com o mesmo número de colunas, mais de uma. A vírgula do texto
   # corrido e a vírgula decimal dividem as linhas cada uma de um jeito; o separador de verdade divide a tabela inteira
   # igual. Primeiro na leitura estrita, em que o separador que quebra as aspas (o ";" dentro das aspas de um CSV de
-  # vírgulas) não conta; só se nenhum formar tabela, na tolerante. No empate, o primeiro de SEPARADORES; sem tabela, a
-  # vírgula.
+  # vírgulas) não conta; só se nenhum formar tabela, na tolerante. No empate, o primeiro de SEPARADORES. Sem tabela (o
+  # arquivo de um registro só, "Ouro;90,50"), o que divide o primeiro registro em mais células, com o mesmo desempate; se
+  # nenhum divide, a vírgula.
   def separador(texto)
     [false, true].each do |tolerante|
       pontos = SEPARADORES.map { |separador| em_tabela(texto, separador, tolerante) }
       return SEPARADORES[pontos.index(pontos.max)] if pontos.max.positive?
     end
-    VIRGULA
+    celulas = SEPARADORES.map { |separador| celulas_do_primeiro(texto, separador) }
+    celulas.max > 1 ? SEPARADORES[celulas.index(celulas.max)] : VIRGULA
+  end
+
+  def celulas_do_primeiro(texto, separador)
+    leitor(texto, separador).lazy.reject { |celulas| celulas.compact_blank.empty? }.first.to_a.size
+  rescue CSV::MalformedCSVError
+    0
   end
 
   # Quantos dos primeiros AMOSTRA registros com valor ficam em tabela com esse separador. Cada registro inteiro: a célula

@@ -162,6 +162,24 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Csv do
       end
     end
 
+    context 'with a single record' do
+      let(:bytes) { "Ouro;90,50\n" }
+
+      it 'splits it by the separator that gives more cells, keeping the decimal comma' do
+        expect(ler.first).to eq('Ouro | 90,50')
+      end
+    end
+
+    context 'with a row that is the start of a row of another group' do
+      let(:bytes) { ['Produto;Valor', 'A;90', *(1..9).map { |n| "B#{n};#{n}" }, 'A;9', ''].join("\n") }
+
+      it 'points the item of the row to the group that has the whole row' do
+        trechos = Autonomia::Agents::Knowledge::CortePorSecao.new(ler.last, documento: 'produtos').trechos
+        item = trechos.find { |trecho| trecho.dig(:metadata, :material_type) == 'item' && trecho[:text].end_with?('Produto: A | Valor: 9') }
+        expect(trechos[item.dig(:metadata, :trecho_da_secao)][:text].lines.last).to eq('Produto: A | Valor: 9')
+      end
+    end
+
     context 'with a table of one row, like the label and value of a form' do
       let(:bytes) { "Codigo;Serviço;Unidade\nICO-012;Entrada provisória de energia;UD\n" }
 

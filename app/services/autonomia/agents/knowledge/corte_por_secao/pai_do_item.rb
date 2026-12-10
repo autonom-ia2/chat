@@ -6,6 +6,7 @@
 class Autonomia::Agents::Knowledge::CortePorSecao::PaiDoItem
   # Entre um trecho e outro, para o item não ser achado juntando o fim de um com o começo do seguinte.
   DIVISA = "\u0000".freeze
+  FIM_DE_LINHA = "\n".freeze
 
   # `da_secao`: os trechos da seção, na ordem; `inicio`: o índice, na lista final, do primeiro deles.
   def initialize(da_secao, inicio)
@@ -26,8 +27,24 @@ class Autonomia::Agents::Knowledge::CortePorSecao::PaiDoItem
 
   private
 
+  # #3536 (2b) — primeiro onde o item é a linha inteira: na planilha, a fileira "Produto: A | Valor: 9" também é o começo
+  # de "Produto: A | Valor: 90", de outro grupo. Sem linha inteira em lugar nenhum, a primeira ocorrência, como antes.
   def trecho_com(nucleo)
-    posicao = @texto.byteindex(nucleo)
+    posicao = linha_inteira(nucleo) || @texto.byteindex(nucleo)
     posicao && @fins.bsearch_index { |fim| fim > posicao }
+  end
+
+  def linha_inteira(nucleo)
+    posicao = @texto.byteindex(nucleo)
+    while posicao
+      return posicao if na_divisa?(posicao.zero? ? nil : @texto.byteslice(posicao - 1, 1)) &&
+                        na_divisa?(@texto.byteslice(posicao + nucleo.bytesize, 1).presence)
+
+      posicao = @texto.byteindex(nucleo, posicao + nucleo[0].bytesize)
+    end
+  end
+
+  def na_divisa?(caractere)
+    caractere.nil? || caractere == FIM_DE_LINHA || caractere == DIVISA
   end
 end
