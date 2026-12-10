@@ -70,7 +70,7 @@
       "TITLE": "How to create your OpenAI key",
       "SUBTITLE": "The key is yours and lives in your OpenAI account. It takes about 5 minutes, and you pay them for usage directly.",
       "STEPS": {
-        "ACCOUNT": "Create an account at platform.openai.com. That is the developer platform, not the ChatGPT website.",
+        "ACCOUNT": "Create an account at platform.openai.com. It is a different website from ChatGPT.",
         "BILLING": "Under Billing, add between US$ 5 and US$ 10 with an international card. Without credit the key exists but never answers.",
         "AUTO_RECHARGE": "Leave auto recharge off. You spend only what you added and decide when to top up.",
         "CREATE_KEY": "Create a new key and choose no expiration. A key with an end date stops working on its own, mid conversation.",

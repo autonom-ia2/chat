@@ -29,11 +29,12 @@ const marcarComoLido = async (aviso, store, meta) => {
 const AVISO_DA_LIGACAO = 'ligacao';
 
 export const abrirAvisoDaIaDaConta = async (aviso, { store, router, meta }) => {
-  if (aviso.meta?.origem === AVISO_DA_LIGACAO && aviso.meta?.agente_id) {
+  // A lista de avisos chega com as chaves em camelCase (getFilteredNotificationsV4).
+  if (aviso.meta?.origem === AVISO_DA_LIGACAO && aviso.meta?.agenteId) {
     await marcarComoLido(aviso, store, meta);
     router.push({
       name: 'autonomia_agent_panel',
-      params: { agentId: aviso.meta.agente_id },
+      params: { agentId: aviso.meta.agenteId },
     });
     return;
   }

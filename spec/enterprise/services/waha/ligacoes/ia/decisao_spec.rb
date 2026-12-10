@@ -52,6 +52,31 @@ describe Waha::Ligacoes::Ia::Decisao do
     expect(call.reload.meta[described_class::PROMESSA]).to include('nome' => agent.name)
   end
 
+  it 'toca antes de pôr o atendimento na fila, e o toque já leva a promessa' do
+    regra({ 'business_hours' => 'now' })
+    com_caixa(true)
+    allow(call).to receive(:broadcast_voice_call_event)
+    allow(Autonomia::Agents::Voz::Sessao).to receive(:chave).and_return({ api_key: 'k', source: :hook })
+    na_hora_do_toque = {}
+    tocar = lambda do
+      na_hora_do_toque[:promessa] = call.meta[described_class::PROMESSA]
+      na_hora_do_toque[:jobs] = ActiveJob::Base.queue_adapter.enqueued_jobs.count { |job| job[:job] == Waha::Ligacoes::AgenteAtendeJob }
+    end
+
+    described_class.new(call).agendar(antes_de_atender: tocar)
+
+    expect(na_hora_do_toque).to include(promessa: include('nome' => agent.name), jobs: 0)
+    expect(Waha::Ligacoes::AgenteAtendeJob).to have_been_enqueued.with(call.id, agent.id)
+  end
+
+  it 'sem agente que atenda, a ligação toca do mesmo jeito' do
+    tocou = false
+
+    described_class.new(call).agendar(antes_de_atender: -> { tocou = true })
+
+    expect(tocou).to be(true)
+  end
+
   it 'sem a chave da conta não promete no cartão (o job ainda confere)' do
     regra({ 'business_hours' => 'after_rings', 'rings' => 4 })
     com_caixa(true)

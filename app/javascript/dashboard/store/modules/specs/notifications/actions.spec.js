@@ -72,6 +72,21 @@ describe('#actions', () => {
         [types.SET_NOTIFICATIONS_UI_FLAG, { isUpdating: false }],
       ]);
     });
+    it('o aviso da agente de IA (#3530) marca só ele como lido, não todos', async () => {
+      axios.patch.mockResolvedValue({});
+      axios.post.mockClear();
+      await actions.read(
+        { commit },
+        {
+          id: 9,
+          unreadCount: 2,
+          primaryActorId: 7,
+          primaryActorType: 'Autonomia::Agents::Agent',
+        }
+      );
+      expect(axios.patch).toHaveBeenCalledWith('/api/v1/notifications/9');
+      expect(axios.post).not.toHaveBeenCalled();
+    });
     it('sends correct actions if API is error', async () => {
       axios.post.mockRejectedValue({ message: 'Incorrect header' });
       await expect(actions.read({ commit })).rejects.toThrow(Error);

@@ -37,7 +37,7 @@ describe('abrirAvisoDaIaDaConta', () => {
     await abrirAvisoDaIaDaConta(
       {
         ...aviso,
-        meta: { estado: 'sem_credito', origem: 'ligacao', agente_id: 7 },
+        meta: { estado: 'sem_credito', origem: 'ligacao', agenteId: 7 },
       },
       { store, router, meta }
     );
