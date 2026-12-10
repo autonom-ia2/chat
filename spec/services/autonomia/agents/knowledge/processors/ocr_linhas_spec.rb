@@ -54,11 +54,43 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::OcrLinhas do
       .to eq(['Plano | Consulta | Mensal', 'Basico | R$ 80,00 | R$ 149,00', 'Ouro | R$ 60,00 | R$ 249,00'])
   end
 
-  # Folha escaneada torta: a palavra fica na altura da linha de base dela, naquele ponto.
-  it 'keeps the words of a tilted line in one line' do
-    torta = [{ base: 400, letra: 46, inclinacao: 0.02, palavras: [[300, 'Pastel'], [1300, 'R$'], [1400, '8,00']] }]
+  # Folha escaneada torta: cada linha é medida na borda esquerda da folha, e o preço não cai na fileira de baixo.
+  it 'keeps each row of a tilted sheet in its own line' do
+    tortas = [400, 480].map { |base| { base: base, letra: 46, inclinacao: 0.08, palavras: [[300, 'Pastel'], [1300, 'R$'], [1420, '8,00']] } }
 
-    expect(described_class.da_pagina(hocr_pagina(torta), por_ponto: 1.0)[:linhas].pluck(:texto)).to eq(['Pastel R$ 8,00'])
+    expect(described_class.da_pagina(hocr_pagina(tortas), por_ponto: 1.0)[:linhas].pluck(:texto)).to eq(['Pastel R$ 8,00'] * 2)
+  end
+
+  it 'puts back in its row the price column of a tilted sheet' do
+    colunas = [{ base: 400, letra: 46, inclinacao: 0.03, palavras: [[300, 'Pastel']] },
+               { base: 430, letra: 46, inclinacao: 0.03, palavras: [[1300, 'R$'], [1420, '8,00']] }]
+
+    expect(described_class.da_pagina(hocr_pagina(colunas), por_ponto: 1.0)[:linhas].pluck(:texto)).to eq(['Pastel R$ 8,00'])
+  end
+
+  # No cardápio com uma linha em branco entre os itens, cada item é curto e espaçado: nenhum é título.
+  it 'does not read as titles the short spaced items of a list' do
+    itens = (1..6).map { |numero| "Item #{numero} da casa R$ #{numero}0,00" }.join("\n\n")
+
+    _, blocos = leitura(hocr_de("CARDAPIO DA CASA COM TEXTO LONGO PARA MARGEM E MAIS PALAVRAS AQUI\n\n#{itens}"))
+
+    expect(blocos.pluck(:tipo)).not_to include(:titulo)
+  end
+
+  # O título isolado bem maior que o corpo mantém a letra e fica acima do título do tamanho do corpo.
+  it 'keeps a large isolated title above a body-size isolated title' do
+    corpo = ['O texto do corpo segue por varias linhas com palavras suficientes para a margem',
+             'e continua aqui com mais palavras ate chegar perto da margem direita da folha']
+    roteiro = [['Primeira linha de abertura do documento com palavras ate a margem direita aqui', 46, 80], [corpo[0], 46, 80],
+               [corpo[1], 46, 80], ['SECAO 2', 80, 160], [corpo[0], 46, 160], [corpo[1], 46, 80], ['CLAUSULA 2.1', 46, 140],
+               [corpo[0], 46, 140], [corpo[1], 46, 80]]
+    base = 300
+    linhas = roteiro.map { |texto, letra, espaco| { base: base += espaco, letra: letra, palavras: palavras_em_fila(texto, 300, letra) } }
+
+    _, blocos = leitura(hocr_pagina(linhas))
+
+    expect(blocos.select { |bloco| bloco[:tipo] == :titulo }.map { |bloco| bloco.slice(:texto, :nivel) })
+      .to eq([{ texto: 'SECAO 2', nivel: 1 }, { texto: 'CLAUSULA 2.1', nivel: 2 }])
   end
 
   # A borda da folha vira "|" ou "-" de confiança baixa; a palavra com letra ou algarismo fica, mesmo de confiança baixa.

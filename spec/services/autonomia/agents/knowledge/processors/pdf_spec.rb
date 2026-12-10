@@ -113,6 +113,27 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Pdf do
         expect(rasterizacao).not_to have_received(:pagina)
       end
 
+      it 'tells the owner which image pages were left out when tesseract is missing' do
+        stub_pages([digitada, ' ', ' '], imagens: [1, 2])
+        allow(ocr).to receive(:ler_hocr).and_raise(ocr::Indisponivel, 'tesseract_missing')
+        allow(Rails.logger).to receive(:warn)
+
+        expect(processor.extract).to include(digitada)
+        expect(source).to have_received(:paginas_de_fora=).with(hash_including('ocr_falhou' => [2, 3]))
+        expect(Rails.logger).to have_received(:warn).with(/pdf_ocr_misto_unavailable/)
+      end
+
+      # O bug no OCR da página de imagem vai ao Sentry, mas o PDF digitado continua sendo lido, como antes do misto.
+      it 'sends an unexpected error to the tracker and keeps reading the text pages' do
+        stub_pages([digitada, ' '], imagens: [1])
+        allow(ocr).to receive(:ler_hocr).and_raise(NoMethodError, 'bug')
+        tracker = instance_double(ChatwootExceptionTracker, capture_exception: true)
+        allow(ChatwootExceptionTracker).to receive(:new).and_return(tracker)
+
+        expect(processor.extract).to include(digitada)
+        expect(tracker).to have_received(:capture_exception)
+      end
+
       it 'keeps the text pages and tells the owner when the image page fails' do
         stub_pages([digitada, ' '], imagens: [1])
         allow(rasterizacao).to receive(:pagina).and_raise(rasterizacao::Falhou, 'imagemagick_exit_1')
@@ -342,7 +363,7 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Pdf do
         allow(pdf_ocr).to receive(:agora) { relogio }
         allow(ocr).to receive(:ler_hocr) do
           relogio += described_class::PRAZO_OCR + 1
-          'TEXTO RECONHECIDO VIA OCR DO SCAN'
+          hocr_de('TEXTO RECONHECIDO VIA OCR DO SCAN')
         end
 
         expect(processor.extract).to eq('TEXTO RECONHECIDO VIA OCR DO SCAN')
@@ -495,7 +516,7 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Pdf do
         it 'passes only its own temporary PDF to ImageMagick' do
           File.write(File.join(pasta, 'magick'), "#!/bin/sh\nprintf '%s\\n' \"$@\" > #{pasta}/argv; for u; do :; done; printf png > \"$u\"\n")
           File.chmod(0o755, File.join(pasta, 'magick'))
-          allow(ocr).to receive(:ler_hocr).and_return('TEXTO RECONHECIDO VIA OCR DO SCAN')
+          allow(ocr).to receive(:ler_hocr).and_return(hocr_de('TEXTO RECONHECIDO VIA OCR DO SCAN'))
 
           expect(with_modified_env(PATH: "#{pasta}:/usr/bin:/bin") { processor.extract }).to eq('TEXTO RECONHECIDO VIA OCR DO SCAN')
 

@@ -87,7 +87,9 @@ module Autonomia::Agents::Knowledge::Processors::PdfOcr
   rescue Autonomia::Agents::Knowledge::Ingestor::Superseded
     raise
   rescue StandardError => e
-    raise_inesperada!(e) unless falha_esperada?(e)
+    # O erro inesperado vai ao Sentry, mas não derruba a leitura: as páginas de texto já foram lidas, e o PDF que era lido
+    # antes do OCR do misto continua sendo (no escaneado, sem o OCR não sobra texto, e por isso lá ele sobe).
+    ChatwootExceptionTracker.new(e, account: @source.account).capture_exception unless falha_esperada?(e)
     Rails.logger.warn("[autonomia] pdf_ocr_misto_unavailable: #{e.class}: #{e.message}")
     {}
   end
@@ -95,12 +97,20 @@ module Autonomia::Agents::Knowledge::Processors::PdfOcr
   def ocr_das_imagens(path, imagens)
     candidatas = imagens.first(MAX_PAGINAS_OCR)
     cabem, grandes = candidatas.partition { |page, _| pagina_cabe?(page) }
-    leitura = ler_no_prazo(path, cabem)
+    leitura = ler_no_prazo(path, cabem, total: @paginas_total)
     anotar_ocr(alem: imagens.size - candidatas.size, grandes: numeros(grandes), prazo: leitura[:prazo], falhou: leitura[:falhou])
-    indices = leitura[:lidas].keys
-    linhas, folhas = linhas_do_ocr(leitura[:lidas].values)
-    indices.each_with_index.to_h { |indice, posicao| [indice, { linhas: linhas[posicao], folha: folhas[posicao] }] }
-           .reject { |_, lida| lida[:linhas].empty? }
+    paginas_lidas(leitura[:lidas])
+  rescue Autonomia::Agents::Knowledge::Processors::Ocr::Indisponivel
+    # Sem o tesseract, nenhuma página de imagem é lida: o dono fica sabendo quais ficaram de fora.
+    anotar_ocr(alem: imagens.size - candidatas.size, grandes: [], prazo: [], falhou: numeros(candidatas))
+    raise
+  end
+
+  # { índice => { linhas:, folha: } } das páginas lidas que deram alguma linha.
+  def paginas_lidas(lidas)
+    linhas, folhas = linhas_do_ocr(lidas.values)
+    lidas.keys.each_with_index.to_h { |indice, posicao| [indice, { linhas: linhas[posicao], folha: folhas[posicao] }] }
+         .reject { |_, lida| lida[:linhas].empty? }
   end
 
   # [página, índice] das páginas sem texto que trazem imagem.
@@ -150,15 +160,16 @@ module Autonomia::Agents::Knowledge::Processors::PdfOcr
   end
 
   # Lê as páginas em ordem enquanto houver prazo; as que sobrarem vão para `prazo`. #1427: antes de cada uma, anota no material
-  # "página X de N" (N = as que vão ser lidas, até MAX_PAGINAS_OCR), que a linha do material mostra enquanto lê.
-  def ler_no_prazo(pdf_path, paginas)
+  # "página X de N" (N = as que vão ser lidas, até MAX_PAGINAS_OCR), que a linha do material mostra enquanto lê. No PDF misto
+  # (`total`), X é o número da página no PDF e N o total dele: lê só as páginas de imagem, no meio das outras.
+  def ler_no_prazo(pdf_path, paginas, total: nil)
     limite = Autonomia::Agents::Knowledge::Processors::PdfOcr.agora + PRAZO_OCR
     leitura = { lidas: {}, prazo: [], falhou: [], erro: nil }
     paginas.each_with_index do |(_, index), posicao|
       return leitura.merge(prazo: numeros(paginas.drop(posicao))) unless restante(limite).positive?
 
       conferir_leitura_vigente!
-      anotar_progresso(posicao + 1, paginas.size)
+      total ? anotar_progresso(index + 1, total) : anotar_progresso(posicao + 1, paginas.size)
       leitura = ler_pagina(pdf_path, index, limite, leitura)
     end
     leitura

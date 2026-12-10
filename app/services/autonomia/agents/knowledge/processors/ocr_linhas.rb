@@ -4,7 +4,10 @@
 #
 # Vem do hOCR do tesseract (Ocr.ler_hocr): cada palavra com a caixa dela, e cada linha do tesseract com a linha de base e a
 # altura da letra (x_size). Só posição, nada do texto:
-# - a palavra fica na altura da linha de base da linha dela, naquele ponto (a inclinação da folha escaneada torta entra);
+# - a palavra fica na altura da linha de base da linha dela, levada até a borda esquerda da folha: na folha escaneada torta,
+#   todas as linhas têm a mesma inclinação, e assim a distância entre elas fica a de verdade (medir cada palavra no ponto
+#   dela misturava as palavras de duas linhas vizinhas a partir de ~1,5°) e as colunas da mesma fileira ficam na mesma
+#   altura;
 # - as linhas são remontadas como no PDF: palavras na mesma altura (diferença até MESMA_LINHA da letra), da esquerda para a
 #   direita. Assim a fileira de uma tabela vira uma linha só, mesmo quando o tesseract leu cada coluna como um bloco
 #   separado, e cada palavra é um trecho com a posição dele (a coluna, para o PdfTabelas);
@@ -16,7 +19,8 @@
 # - sem fonte, o título do mesmo tamanho do texto ("CLÁUSULA 2 - DA MATRÍCULA", em negrito no original) só se vê pelo
 #   espaço: a linha curta com espaço maior que ISOLADA espaços normais em cima e embaixo fica `isolada` (`com_isoladas`), e
 #   o PdfParagrafos e o PdfBlocos a leem como título. A primeira e a última linha da página não contam (o rodapé
-#   "Página 2 de 4" tem espaço grande só em cima);
+#   "Página 2 de 4" tem espaço grande só em cima), e o título tem texto de mais de uma linha logo embaixo: no cardápio com
+#   uma linha em branco entre os itens, cada item é curto e espaçado, e nenhum é título;
 # - o risco do tesseract (a borda da folha, a dobra) vira "|", "-" ou "." soltos de confiança baixa: a palavra sem letra
 #   nem algarismo abaixo de CONFIANCA_DO_RUIDO sai. Palavra com letra fica, mesmo de confiança baixa: "escrito." com
 #   confiança 9 ainda é a palavra certa.
@@ -31,6 +35,9 @@ module Autonomia::Agents::Knowledge::Processors::OcrLinhas
   RUIDO_DA_LETRA = 0.2
   # Na página A4 do escaneado da régua: 19 pt entre as linhas do parágrafo, 21 entre os itens, 26 a 29 em volta do título.
   ISOLADA = 1.25
+  # A linha só de maiúsculas tem a letra estimada até ~30% acima do corpo ("CLÁUSULA 4" com 15,8 pt num corpo de 12,5). A
+  # linha isolada até LETRA_DAS_MAIUSCULAS acima fica com a letra do corpo; acima disso é título maior e mantém a letra.
+  LETRA_DAS_MAIUSCULAS = 0.4
   CONFIANCA_DO_RUIDO = 50
 
   module_function
@@ -66,8 +73,8 @@ module Autonomia::Agents::Knowledge::Processors::OcrLinhas
   # de linha é o quartil de baixo dos espaços das linhas do OCR de todas as páginas: o espaço entre itens (21 pt na régua)
   # é quase tão comum quanto o de linha (19 pt), e a mediana caía nele. A linha isolada fica com a letra do corpo: na linha
   # só de maiúsculas a altura que o tesseract estima varia muito ("CLÁUSULA 2" com 12,6 pt e "CLÁUSULA 4" com 15,8, no
-  # mesmo negrito), e os títulos do mesmo nível ficariam em níveis diferentes. O título de letra maior que não está
-  # isolado (o nome no alto da primeira página) fica acima deles.
+  # mesmo negrito), e os títulos do mesmo nível ficariam em níveis diferentes. O título de letra bem maior (acima de
+  # LETRA_DAS_MAIUSCULAS) e o que não está isolado (o nome no alto da primeira página) mantêm a letra e ficam acima deles.
   def com_isoladas(linhas_por_pagina, corpo)
     espacos = linhas_por_pagina.flat_map { |linhas| linhas.each_cons(2).map { |de_cima, de_baixo| de_cima[:y] - de_baixo[:y] } }
                                .select(&:positive?).sort
@@ -81,15 +88,18 @@ module Autonomia::Agents::Knowledge::Processors::OcrLinhas
     margem = linhas.pluck(:direita).max
     linhas.each_with_index.map do |linha, indice|
       cima = linhas[indice - 1] if indice.positive?
-      isolada?(linha, cima, linhas[indice + 1], normal, margem) ? linha.merge(isolada: true, letra: corpo) : linha
+      next linha unless isolada?(linha, cima, linhas[indice + 1, 2], normal, margem)
+
+      linha.merge(isolada: true, letra: linha[:letra] <= corpo * (1 + LETRA_DAS_MAIUSCULAS) ? corpo : linha[:letra])
     end
   end
 
-  # Curta (para antes da margem por mais de duas letras), com linha em cima e embaixo, as duas longe.
-  def isolada?(linha, cima, baixo, normal, margem)
-    return false if cima.nil? || baixo.nil? || linha[:direita] >= margem - (linha[:letra] * 2)
+  # Curta (para antes da margem por mais de duas letras), com linha em cima e embaixo, as duas longe, e texto de mais de
+  # uma linha embaixo (as duas linhas de baixo no espaço normal).
+  def isolada?(linha, cima, (baixo, depois), normal, margem)
+    return false if cima.nil? || depois.nil? || linha[:direita] >= margem - (linha[:letra] * 2)
 
-    cima[:y] - linha[:y] > normal * ISOLADA && linha[:y] - baixo[:y] > normal * ISOLADA
+    cima[:y] - linha[:y] > normal * ISOLADA && linha[:y] - baixo[:y] > normal * ISOLADA && baixo[:y] - depois[:y] <= normal * ISOLADA
   end
 
   # As páginas do PDF misto lidas pelo OCR, na fonte e na letra do corpo das páginas de texto: a letra do corpo do OCR vira a
@@ -119,10 +129,10 @@ module Autonomia::Agents::Knowledge::Processors::OcrLinhas
   def palavra_lida(palavra, altura, por_ponto)
     texto = palavra.text.strip
     linha = palavra.ancestors(LINHAS).first
-    return if texto.empty? || linha.nil? || ruido?(palavra, texto)
+    return if texto.empty? || linha.nil? || caixa(palavra).nil? || caixa(linha).nil? || ruido?(palavra, texto)
 
     x0, _, x1 = caixa(palavra)
-    { x: x0 / por_ponto, fim: x1 / por_ponto, y: (altura - base(linha, x0)) / por_ponto, letra: letra(linha) / por_ponto,
+    { x: x0 / por_ponto, fim: x1 / por_ponto, y: (altura - base(linha, 0)) / por_ponto, letra: letra(linha) / por_ponto,
       texto: texto }
   end
 
@@ -131,8 +141,8 @@ module Autonomia::Agents::Knowledge::Processors::OcrLinhas
       texto.each_char.none? { |caractere| caractere.upcase != caractere.downcase || caractere.between?('0', '9') }
   end
 
-  # A altura da linha de base no ponto x, em pixels de cima para baixo. No hOCR, "baseline inclinação deslocamento" é a
-  # reta a partir do canto de baixo à esquerda da caixa da linha.
+  # A altura da linha de base no ponto x (0: a borda esquerda da folha), em pixels de cima para baixo. No hOCR, "baseline
+  # inclinação deslocamento" é a reta a partir do canto de baixo à esquerda da caixa da linha.
   def base(linha, posicao)
     x0, _, _, y1 = caixa(linha)
     inclinacao, deslocamento = atributos(linha).fetch('baseline', [0, 0]).map(&:to_f)
