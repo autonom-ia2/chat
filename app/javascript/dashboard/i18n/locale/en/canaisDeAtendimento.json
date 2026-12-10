@@ -268,7 +268,7 @@
         "NAO_COPIOU": "Couldn't copy. Write down the address above."
       },
       "CONTA_NAO_CARREGOU": {
-        "TEXTO": "Couldn't load your account right now. Nothing was lost.",
+        "TEXTO": "Couldn't load your account right now. Your data is safe.",
         "BOTAO": "Load again"
       }
     }

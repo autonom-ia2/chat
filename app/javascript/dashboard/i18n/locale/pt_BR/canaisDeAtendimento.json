@@ -268,7 +268,7 @@
         "NAO_COPIOU": "Não deu para copiar. Anote o endereço acima."
       },
       "CONTA_NAO_CARREGOU": {
-        "TEXTO": "Não deu para carregar a sua conta agora. Nada foi perdido.",
+        "TEXTO": "Não deu para carregar a sua conta agora. Seus dados continuam guardados.",
         "BOTAO": "Carregar de novo"
       }
     }
