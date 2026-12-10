@@ -23,6 +23,8 @@ RSpec.describe Crm::Ai::Ligacoes do
       'Ficou combinado: "enviar proposta amanhã".'
   end
 
+  let(:do_cliente_da_ligacao) { 'O cliente quis: "quer cotar seguro auto". Ficou combinado: "enviar proposta amanhã".' }
+
   def mensagem(tipo, texto, minuto, **attrs)
     create(:message, account: account, inbox: inbox, conversation: conversation, message_type: tipo, content: texto,
                      created_at: inicio + minuto.minutes, **attrs)
@@ -177,7 +179,8 @@ RSpec.describe Crm::Ai::Ligacoes do
 
       expect(described_class.classificar(linha)).to have_attributes(autor_tipo: 'ligacao', descartavel?: false)
       expect(described_class.classificar(aviso).autor_tipo).to eq('sistema')
-      expect(Crm::Memoria::Normal.texto_da_mensagem(linha)).to eq(texto_da_ligacao)
+      # A prova da memória é só o que veio do cliente: sem o cabeçalho de quem atendeu.
+      expect(Crm::Memoria::Normal.texto_da_mensagem(linha)).to eq(do_cliente_da_ligacao)
     end
 
     it 'o "sim" repetido depois de uma ligação é resposta, não duplicata' do
@@ -281,6 +284,10 @@ RSpec.describe Crm::Ai::Ligacoes do
 
       ligacao(20)
       expect(turno.customer_waiting).to be(false)
+
+      # A resposta da pessoa não sai da janela por causa das ligações da agente depois dela.
+      (21..27).each { |minuto| ligacao(minuto, atendida: :ia) }
+      expect(turno.customer_waiting).to be(false)
     end
 
     it 'sem passagem pendente, a ligação atendida pela agente de IA responde, como a mensagem dela' do
@@ -314,8 +321,7 @@ RSpec.describe Crm::Ai::Ligacoes do
     it 'quando a resposta é uma ligação, o que vai ao modelo é o que o cliente disse nela' do
       linha = ligacao(0)
 
-      expect(described_class.new(account: account, message: linha).send(:input)[:reply])
-        .to eq('O cliente quis: "quer cotar seguro auto". Ficou combinado: "enviar proposta amanhã".')
+      expect(described_class.new(account: account, message: linha).send(:input)[:reply]).to eq(do_cliente_da_ligacao)
     end
 
     it 'sem resumo, vão só as falas do cliente, nunca a do atendente' do

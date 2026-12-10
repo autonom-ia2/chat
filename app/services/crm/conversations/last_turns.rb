@@ -17,18 +17,19 @@
 # outra conversa do card. A chave espera quando alguma conversa dela espera, desde a pergunta mais antiga que
 # segue sem resposta entre essas conversas. Empate de horário desempata pelo id (ordem de gravação).
 #
-# Ligação (#3637): contam as últimas MAX_LIGACOES ligações encerradas de cada conversa, pela linha delas
-# (Crm::Ai::Ligacoes), numa terceira leitura da mesma consulta. Atendida, é uma resposta nossa (o cliente já foi ouvido);
+# Ligação (#3637): contam as últimas MAX_LIGACOES ligações encerradas de cada conversa depois da última mensagem do
+# cliente, pela linha delas (Crm::Ai::Ligacoes), numa terceira leitura da mesma consulta. Atendida, é uma resposta nossa (o cliente já foi ouvido);
 # feita pelo cliente sem ninguém atender, é a vez dele, como uma mensagem; a nossa que ele não atendeu não muda nada.
 # Conversa sem ligação: igual.
 class Crm::Conversations::LastTurns
   Turn = Struct.new(:last_message_at, :customer_waiting, :waiting_since, keyword_init: true)
   Last = Struct.new(:at, :id)
-  # Quantas ligações recentes de cada conversa olhar. A nossa sem conversa (a mesma regra de
+  # Quantas ligações de cada conversa olhar, só as depois da última mensagem do cliente (as de antes não mudam quem
+  # espera: a última fala dele vem depois delas). A mesma janela da LinhaDoTempo. A nossa sem conversa (a mesma regra de
   # Waha::Ligacoes::LinhaDeSaida.conversaram?: sem started_at e sem completed com duração) nem entra na conta: as
   # tentativas sem resposta não escondem a atendida antes delas. Quem decide atendida ou não continua sendo
   # Crm::Ai::Ligacoes; mudou a regra lá, muda aqui.
-  MAX_LIGACOES = 5
+  MAX_LIGACOES = Autonomia::Agents::LinhaDoTempo::JANELA_DE_LIGACOES
 
   LATEST_SQL = <<~SQL.squish.freeze
     SELECT c.id, (c.additional_attributes ->> '#{ConversationBotHandoff::BOT_HANDOFF_WAITING_SINCE_KEY}') IS NOT NULL AS handoff,
@@ -52,6 +53,7 @@ class Crm::Conversations::LastTurns
         WHERE cl.conversation_id = c.id AND cl.account_id = c.account_id AND cl.status IN (:terminal)
           AND m.message_type = :activity AND m.private = FALSE
           AND (cl.direction <> :saida OR cl.started_at IS NOT NULL OR (cl.status = 'completed' AND cl.duration_seconds > 0))
+          AND (inc.id IS NULL OR (m.created_at, m.id) > (inc.created_at, inc.id))
         ORDER BY m.created_at DESC, m.id DESC LIMIT :max_ligacoes
       ) x
     ) lig ON TRUE
