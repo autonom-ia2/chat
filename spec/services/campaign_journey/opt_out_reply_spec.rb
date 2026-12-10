@@ -287,6 +287,27 @@ RSpec.describe CampaignJourney::OptOutReply do
       expect(described_class.new(texto)).not_to be_applicable
     end
 
+    it 'o resumo longo vai inteiro: o pedido de parar no fim não se perde' do
+      campanha_waha
+      longo = { 'estado' => 'pronto', 'quis' => "#{'a' * 590} parar", 'combinado' => "#{'b' * 590} tirar da lista" }
+      linha = ligacao(resumo: longo)
+      model_answers('sim', 'pedido_explicito_de_parar')
+
+      described_class.new(linha).perform
+
+      expect(client).to have_received(:create) do |args|
+        expect(JSON.parse(args[:input])['reply']).to end_with('tirar da lista".')
+      end
+    end
+
+    it 'o resumo pronto mas vazio não vai ao modelo nem toma a vez do texto' do
+      campanha_waha
+      vazia = ligacao(resumo: { 'estado' => 'pronto', 'quis' => '', 'combinado' => nil }, at: 20.minutes.ago)
+
+      expect(described_class.new(vazia)).not_to be_applicable
+      expect(described_class.new(incoming('SAIR', to: conversa))).to be_applicable
+    end
+
     it 'a ligação sem resumo não conta como primeira resposta: o texto depois dela vai ao modelo' do
       campanha_waha
       ligacao(at: 20.minutes.ago)

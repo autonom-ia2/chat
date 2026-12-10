@@ -15,6 +15,7 @@ module CampaignJourney::LigacaoRecebida
   PRONTO = 'pronto'.freeze
   # `messages.content_attributes` é json gravado como texto (`store ... coder: JSON`): desembrulha antes de ler as chaves.
   ATRIBUTOS = "(messages.content_attributes #>> '{}')::jsonb".freeze
+  COM_CONTEUDO = "btrim(COALESCE(calls.meta -> 'resumo' ->> 'quis', '') || COALESCE(calls.meta -> 'resumo' ->> 'combinado', '')) <> ''".freeze
 
   module_function
 
@@ -40,11 +41,13 @@ module CampaignJourney::LigacaoRecebida
              .where("COALESCE(#{ATRIBUTOS} ->> ?, '') <> 'true'", Waha::RichNative::Inbound::HIDDEN_KEY)
   end
 
-  # Alguma destas linhas tem a ligação com o resumo pronto (Waha::Ligacoes::Resumo).
+  # Alguma destas linhas tem a ligação com o resumo pronto e com conteúdo (Waha::Ligacoes::Resumo): a mesma régua de
+  # `texto_do_resumo`, para o resumo vazio não tomar a vez de primeira resposta sem ter ido ao modelo.
   def com_resumo?(linhas)
     return false unless defined?(Call)
 
-    Call.where(message_id: linhas.reorder(nil).select(:id)).exists?(["calls.meta -> 'resumo' ->> 'estado' = ?", PRONTO])
+    Call.where(message_id: linhas.reorder(nil).select(:id)).where("calls.meta -> 'resumo' ->> 'estado' = ?", PRONTO)
+        .exists?([COM_CONTEUDO])
   end
 
   # O que vai ao modelo no opt-out: o resumo pronto da ligação, no formato que os agentes já leem

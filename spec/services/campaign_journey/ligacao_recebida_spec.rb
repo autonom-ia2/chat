@@ -14,10 +14,10 @@ RSpec.describe CampaignJourney::LigacaoRecebida do
   end
 
   # Como o conector (recebida) e o painel (feita) gravam a linha: escrita interna, senão o ContractGuard tira o resumo.
-  def linha(resumo = {}, escondida: false)
+  # `resumo` e `extras` sempre como hash posicional: o helper não tem keyword (chave string sem chaves vira keyword).
+  def linha(resumo = {}, extras = {})
     atributos = { 'waha_call_summary' => { 'call_id' => SecureRandom.hex(4), 'outcome' => 'missed', 'is_video' => false,
-                                           'at' => Time.current.iso8601 }.merge(resumo) }
-    atributos[Waha::RichNative::Inbound::HIDDEN_KEY] = true if escondida
+                                           'at' => Time.current.iso8601 }.merge(resumo) }.merge(extras)
     mensagem = build(:message, account: account, inbox: inbox, conversation: conversation, message_type: :activity,
                                content: 'Ligação de voz perdida', content_attributes: atributos)
     Waha::RichNative::InternalWrite.mark!(mensagem).save!
@@ -33,7 +33,7 @@ RSpec.describe CampaignJourney::LigacaoRecebida do
       perdida = linha
       atendida = linha('outcome' => 'accepted', 'ended' => true, 'agente' => 'Marina', 'duracao' => 95)
       feita = linha('outcome' => 'accepted', 'direcao' => 'saida', 'agente' => 'Marina', 'feita_por' => 'Marina')
-      escondida = linha({}, escondida: true)
+      escondida = linha({}, Waha::RichNative::Inbound::HIDDEN_KEY => true)
       texto = mensagem(:incoming)
 
       expect([perdida, atendida, feita, escondida, texto].map { |m| described_class.linha?(m) }).to eq([true, true, false, false, false])
@@ -87,6 +87,13 @@ RSpec.describe CampaignJourney::LigacaoRecebida do
       expect(marca).to be_nil
 
       CampaignJourney::ReplyMarker.new(mensagem(:incoming)).perform
+      expect(marca).to include('source_id' => "campaign:whatsapp_api:#{campaign.id}")
+    end
+
+    it 'a marca da ligação não põe o opt-out na fila: quem põe é o resumo pronto (Waha::Ligacoes::ResumoJob)' do
+      recebida = linha
+
+      expect { CampaignJourney::ReplyMarkJob.perform_now(recebida.id) }.not_to have_enqueued_job(CampaignJourney::OptOutReplyJob)
       expect(marca).to include('source_id' => "campaign:whatsapp_api:#{campaign.id}")
     end
 
