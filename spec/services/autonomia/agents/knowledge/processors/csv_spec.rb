@@ -150,7 +150,7 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Csv do
 
       it 'closes the group before it passes the size of a piece' do
         grupos = ler.last.select { |bloco| bloco[:tipo] == :tabela }
-        expect(grupos.map { |grupo| grupo[:texto].length }).to all(be <= Autonomia::Agents::Knowledge::CortePorSecao::MAXIMO)
+        expect(grupos.map { |grupo| grupo[:texto].length }).to all(be <= Autonomia::Agents::Knowledge::Processors::PlanilhaBlocos::MAXIMO_DO_GRUPO)
       end
     end
 

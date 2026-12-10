@@ -21,7 +21,10 @@ module Autonomia::Agents::Knowledge::Processors::PlanilhaBlocos
   # Medido no placar do 2b (docs/audit/2026-12-09-rag-pr2b/placar.md): com a fileira como item, 5 achou tanto quanto 10
   # (melhor na tabela longa) e o grupo que vai ao prompt tem a metade do tamanho.
   LINHAS_POR_TRECHO = 5
-  MAXIMO_DO_GRUPO = Autonomia::Agents::Knowledge::CortePorSecao::MAXIMO
+  # #3626 — o teto do corte conta o trecho inteiro: o grupo deixa ESPACO_DO_CAMINHO para o caminho (documento › aba), e o
+  # corte não o divide. Caminho maior que isso: o corte divide o grupo entre fileiras, e cada parte fica com as linhas do grupo.
+  ESPACO_DO_CAMINHO = 200
+  MAXIMO_DO_GRUPO = Autonomia::Agents::Knowledge::CortePorSecao::MAXIMO - ESPACO_DO_CAMINHO
   ROTULO_DAS_COLUNAS = 'Colunas'.freeze
   ROTULO_DAS_LINHAS = 'linhas'.freeze
   MOEDA = 'R$'.freeze
@@ -178,8 +181,8 @@ module Autonomia::Agents::Knowledge::Processors::PlanilhaBlocos
     "#{ROTULO_DAS_COLUNAS}: #{cabecalho.compact_blank.join(', ')} (#{quantas} #{ROTULO_DAS_LINHAS})"
   end
 
-  # Até LINHAS_POR_TRECHO fileiras por grupo, sem passar do tamanho do trecho (CortePorSecao::MAXIMO): o corte não divide
-  # o grupo, e as linhas dele são as do trecho.
+  # Até LINHAS_POR_TRECHO fileiras por grupo, sem passar de MAXIMO_DO_GRUPO: o corte não divide o grupo, e as linhas dele
+  # são as do trecho.
   def grupos_de_fileiras(cabecalho, fileiras)
     rotuladas = fileiras.filter_map { |numero, celulas| fileira_rotulada(cabecalho, celulas)&.then { |texto| [numero, texto] } }
     grupos = rotuladas.each_with_object([]) do |fileira, lista|

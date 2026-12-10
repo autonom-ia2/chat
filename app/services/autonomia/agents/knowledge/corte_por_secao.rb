@@ -6,7 +6,7 @@
 #   seguinte (a resposta que cruza a divisa cabe inteira num dos dois).
 # - Seção com corpo abaixo de PISO se junta à irmã seguinte (mesmo pai), com o título dela no texto: a definição de duas
 #   linhas não vira trecho sozinha. A que recebe põe o próprio título no começo do trecho da seção (#2786), depois do
-#   corte: o primeiro pedaço pode passar do MAXIMO pelo tamanho desse título, o que não muda nada na busca.
+#   corte, dentro do mesmo teto.
 # - Cada trecho começa pelo caminho (Documento › Seção › Subseção), que vai ao embedding: é ele que faz "franquia" achar
 #   o trecho da seção FRANQUIA. As páginas do trecho vão ao metadado (`paginas_do_trecho`), não ao texto. A chave
 #   `paginas` é outra coisa: a seção de 25 páginas do material grande, que o Ingestor põe (ResumoPorSecao e Revisor
@@ -25,10 +25,17 @@
 #   cobre (`linhas` do bloco) vão ao metadado do trecho, como as páginas.
 # - #3543: no site lido inteiro, cada página é uma seção de topo (título de nível 0) cujos blocos levam o `endereco` dela;
 #   ele vai ao metadado de cada trecho da página, e a página pequena não se junta à seguinte (seria outro endereço).
+# - #3626: o teto vale para o trecho inteiro, com caminho e títulos, e é o que o prompt entrega (CortePorSecao::Teto).
 # Nada aqui lê o texto da pessoa: a estrutura vem do formato.
 class Autonomia::Agents::Knowledge::CortePorSecao
-  # ~400 tokens em português (desenho da F1, docs/audit/2026-11-08-rag-v2-f1/desenho-f1.md).
+  # ~400 tokens em português (desenho da F1, docs/audit/2026-11-08-rag-v2-f1/desenho-f1.md). #3626: o trecho inteiro,
+  # com o caminho e os títulos.
   MAXIMO = 1600
+  # #3626 — a parte do teto que o corpo sempre tem, por mais longo que seja o caminho (960 de 1.600).
+  CORPO_MINIMO = 0.6
+  # O começo do caminho que não coube.
+  CORTADO = '…'.freeze
+  JUNTA_DO_ROTULO = "\n\n".freeze
   # ~60 tokens: abaixo disso a seção se junta à irmã seguinte.
   PISO = 240
   SEPARADOR = ' › '.freeze
@@ -51,6 +58,7 @@ class Autonomia::Agents::Knowledge::CortePorSecao
   class AcimaDoOrcamento < StandardError; end
 
   include Juncao
+  include Teto
 
   # O orçamento para o texto lido com este tamanho: o mesmo no processor (os blocos) e no Ingestor (os trechos).
   def self.orcamento_para(tamanho)
@@ -113,18 +121,23 @@ class Autonomia::Agents::Knowledge::CortePorSecao
   end
 
   def trechos_da(secao)
-    grupos(pedacos(secao.paragrafos)).map do |grupo|
+    rotulo = rotulo_no_teto(rotulo_da(secao, 'secao'))
+    espaco = espaco_do_corpo(rotulo)
+    grupos(pedacos(secao.paragrafos, espaco), espaco).map do |grupo|
       paginas = faixa(grupo.flat_map { |paragrafo| [paragrafo[:pagina], paragrafo[:pagina_fim]] })
-      com_linhas(trecho(secao, grupo.pluck(:texto).join("\n\n"), paginas, 'secao'), grupo)
+      com_linhas(trecho(secao, grupo.pluck(:texto).join("\n\n"), paginas, 'secao', rotulo), grupo)
     end
   end
 
   # O trecho de item começa só pelo título da seção dele: o caminho inteiro, igual em todos os itens, pesava mais que o
   # item curto na busca. O metadado leva o caminho inteiro nos dois.
-  def trecho(secao, corpo, paginas, tipo)
+  def rotulo_da(secao, tipo)
+    tipo == 'item' ? secao.caminho.last : [@documento.presence, *secao.caminho].compact.join(SEPARADOR)
+  end
+
+  def trecho(secao, corpo, paginas, tipo, rotulo)
     caminho = [@documento.presence, *secao.caminho].compact
-    rotulo = tipo == 'item' ? secao.caminho.last : caminho.join(SEPARADOR)
-    { text: gastar!([rotulo.presence, corpo].compact.join("\n\n")), paginas: paginas,
+    { text: gastar!([rotulo.presence, corpo].compact.join(JUNTA_DO_ROTULO)), paginas: paginas,
       metadata: { section_heading: secao.caminho.last, material_type: tipo, char_span: corpo.length,
                   keywords: Autonomia::Agents::Knowledge::Chunker.keywords_for("#{secao.caminho.last} #{corpo}"),
                   caminho: caminho, secao_id: secao.id, **{ endereco: secao.endereco }.compact } }
@@ -139,9 +152,11 @@ class Autonomia::Agents::Knowledge::CortePorSecao
     itens = com_aberturas(juntar_curtos(unidades(secao)))
     return [] if itens.size < 2
 
+    da_secao = espaco_do_corpo(rotulo_no_teto(rotulo_da(secao, 'secao')))
     itens.flat_map do |abertura, item|
-      fatias(item[:texto]).map do |texto|
-        trecho(secao, [abertura, texto].compact.join("\n"), faixa([item[:pagina]]), 'item').merge(nucleo: texto)
+      rotulo, espaco = rotulo_e_espaco_do_item(secao, abertura, da_secao)
+      fatias_do_item(item, secao.paragrafos[item[:paragrafo]], espaco).map do |texto|
+        trecho(secao, [abertura, texto].compact.join("\n"), faixa([item[:pagina]]), 'item', rotulo).merge(nucleo: texto)
       end
     end
   end
@@ -205,54 +220,24 @@ class Autonomia::Agents::Knowledge::CortePorSecao
     !unidade[:fileira] && !unidade[:abertura] && unidade[:texto].length < MINIMO_DO_ITEM
   end
 
-  # Parágrafo maior que o máximo vira vários, cortados no fim de frase (ou no espaço), nunca no meio da palavra. A tabela
-  # divide entre fileiras.
-  def pedacos(paragrafos)
+  # Parágrafo maior que o espaço do corpo vira vários, cortados no fim de frase (ou no espaço), nunca no meio da palavra. A
+  # tabela divide entre fileiras. O título da seção que recebeu a irmã entra antes do corte, para caber no mesmo espaço.
+  def pedacos(paragrafos, espaco)
     paragrafos.flat_map do |paragrafo|
-      textos = paragrafo[:tipo] == :tabela ? partes_da_tabela(paragrafo) : fatias(paragrafo[:texto])
-      textos = ["#{paragrafo[:titulo]}\n#{textos.first}", *textos.drop(1)] if paragrafo[:titulo]
+      textos = paragrafo[:tipo] == :tabela ? partes_da_tabela(paragrafo, espaco) : fatias(com_titulo_na_frente(paragrafo), espaco)
       textos.map { |texto| paragrafo.merge(texto: texto) }
     end
   end
 
-  # A tabela maior que o máximo vira partes de fileiras inteiras (cada fileira já traz o cabeçalho das colunas).
-  def partes_da_tabela(tabela)
-    return [tabela[:texto]] if tabela[:texto].length <= @maximo
-
-    partes = tabela[:itens].each_with_object([[]]) do |fileira, grupos|
-      grupos << [] if grupos.last.any? && grupos.last.sum(&:length) + grupos.last.size + fileira.length > @maximo
-      grupos.last << fileira
-    end
-    partes.map { |fileiras| fileiras.join("\n") }
-  end
-
-  def fatias(texto)
-    resto = texto.strip
-    partes = []
-    while resto.length > @maximo
-      corte = ponto_de_corte(resto)
-      partes << resto[0...corte].strip
-      resto = resto[corte..].strip
-    end
-    partes << resto
-  end
-
-  def ponto_de_corte(texto)
-    janela = texto[0...@maximo]
-    fim_de_frase = janela.rindex(FIM_DE_FRASE)
-    return fim_de_frase + 1 if fim_de_frase&.positive?
-
-    janela.rindex(' ') || @maximo
-  end
-
-  # Grupos de parágrafos até o máximo; o último parágrafo de um grupo abre o seguinte. O `sozinho` é um grupo só dele.
-  def grupos(paragrafos)
+  # Grupos de parágrafos até o espaço do corpo; o último parágrafo de um grupo abre o seguinte. O `sozinho` é um grupo só
+  # dele.
+  def grupos(paragrafos, espaco)
     lista = [[]]
     paragrafos.each do |paragrafo|
       atual = lista.last
-      if atual.any? && (separado?(atual.last, paragrafo) || tamanho(atual + [paragrafo]) > @maximo)
+      if atual.any? && (separado?(atual.last, paragrafo) || tamanho(atual + [paragrafo]) > espaco)
         anterior = atual.last
-        lista << (!separado?(anterior, paragrafo) && tamanho([anterior, paragrafo]) <= @maximo ? [anterior] : [])
+        lista << (!separado?(anterior, paragrafo) && tamanho([anterior, paragrafo]) <= espaco ? [anterior] : [])
       end
       lista.last << paragrafo
     end
