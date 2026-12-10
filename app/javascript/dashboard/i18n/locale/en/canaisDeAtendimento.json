@@ -44,7 +44,7 @@
     },
     "BUSCA": {
       "ROTULO": "Search channel",
-      "PLACEHOLDER": "Search by name, number or address",
+      "PLACEHOLDER": "Search by name or number",
       "NADA": "No channel with “{termo}”.",
       "LIMPAR": "Clear search",
       "CONTAGEM": "{achados} of {total}"
@@ -52,15 +52,15 @@
     "VAZIO": {
       "TEXTO": "Start with WhatsApp: just scan a QR Code with the company phone.",
       "BOTAO": "Connect my WhatsApp",
-      "SEM_PERMISSAO": "You don't have channels yet. Ask the account administrator to connect WhatsApp.",
+      "SEM_PERMISSAO": "Whoever looks after the account at your company connects WhatsApp. Let them know.",
       "OUTRO_CANAL": "Use another channel"
     },
     "CARREGANDO": "Loading your channels",
     "ERRO_DE_CARGA": {
-      "TEXTO": "Nothing changes in them: messages keep arriving.",
+      "TEXTO": "Nothing was changed in your channels. Tap Load again to see how they are.",
       "BOTAO": "Load again",
-      "LISTA_VELHA": "We couldn't refresh right now. What you see below may be out of date.",
-      "AJUDA": "If it keeps happening, tap Help in the menu and talk to us.",
+      "LISTA_VELHA": "We couldn't refresh right now. What's on this screen may be out of date.",
+      "AJUDA": "If it doesn't open again, tap Help in the menu and talk to us.",
       "TITULO": "We couldn't show your channels right now"
     },
     "APAGAR": {
@@ -76,7 +76,7 @@
         "CONVERSAS": "All conversations of this channel",
         "CAMPANHAS": "The campaigns sent through it",
         "MODELOS": "Its message templates",
-        "FUNIL": "CRM pipelines stop using this channel. The cards already there stay"
+        "FUNIL": "The CRM stops using this channel. What is already in the CRM stays there"
       },
       "FICA": "Contacts stay in your list",
       "SEM_VOLTA": "This cannot be undone.",
@@ -99,7 +99,7 @@
       "EM_CONSERTO_SEM_QUANDO": "We are fixing the connection. You don't need to do anything.",
       "PEDE_LOGIN": "{plataforma} asked to sign in again to this account. Until then, new messages don't arrive.",
       "PEDE_LOGIN_CONTA": "This channel asked to sign in again to the account. Until then, new messages don't arrive.",
-      "SEM_PERMISSAO": "Ask the account administrator to fix it.",
+      "SEM_PERMISSAO": "Ask whoever looks after the account at your company to fix it.",
       "CONECTAR_DE_NOVO": "Connect again",
       "CONECTAR": "Connect",
       "VER_O_QUE_FAZER": "See what to do",
@@ -108,8 +108,8 @@
       "ROTULO_DA_ACAO": "{acao}: {nome}"
     },
     "RESUMO": {
-      "CONSERTANDO": "{count} channel being fixed by our team. | {count} channels being fixed by our team.",
-      "SEM_PERMISSAO": "The account administrator at your company fixes these. Show them this screen."
+      "CONSERTANDO": "{count} is being fixed by our team. | {count} are being fixed by our team.",
+      "SEM_PERMISSAO": "Whoever looks after the account at your company fixes these. Let them know: they see this same notice here."
     },
     "HEROI": {
       "PRECISAM": "{count} channel needs you | {count} channels need you",
@@ -117,11 +117,12 @@
       "CONSERTANDO": "We're fixing {count} channel | We're fixing {count} channels",
       "TUDO_CERTO": "Your channel is receiving messages | Your {count} channels are receiving messages",
       "OUTROS_RECEBENDO": "The other one keeps receiving messages normally. | The other {count} keep receiving messages normally.",
-      "NADA_A_FAZER": "You don't need to do anything. We'll show it here when it's back.",
+      "NADA_A_FAZER": "You don't need to do anything. When it's back, it shows here as Working. | You don't need to do anything. When they're back, they show here as Working.",
       "COMECE": "Start here",
       "VAZIO_TITULO": "Connect your first channel",
       "VAZIO_SEM_PERMISSAO": "Your company doesn't have channels yet",
-      "TUDO_CERTO_APOIO": "If one stops, it shows up here at the top with the button to fix it."
+      "TUDO_CERTO_APOIO": "If one stops, it shows up here at the top with the button to fix it.",
+      "DEPOIS_DO_NOME": "· {tipo}"
     }
   }
 }

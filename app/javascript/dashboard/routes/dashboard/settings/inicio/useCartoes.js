@@ -83,6 +83,7 @@ export function useCartoes() {
   // (diferente da faixa da lista de conversas): ela não funciona, e o cartão leva à tela onde se lê o QR.
   const precisaDaPessoa = caixa =>
     caixa.reauthorization_required ||
+    caixa.waha_nunca_conectada ||
     (caixa.waha_desconectada && caixa.waha_motivo !== 'engine_issue');
   const comProblema = () =>
     (store.getters['inboxes/getInboxes'] || []).filter(precisaDaPessoa).length;

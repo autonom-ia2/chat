@@ -33,6 +33,10 @@ describe('estadoDoCanal', () => {
     expect(estadoDoCanal(celular({ waha_desconectada: true }))).toBe(
       ESTADOS.NUNCA_CONECTOU
     );
+    // Criado agora, QR ainda não lido: a queda não foi confirmada, mas ele não está funcionando.
+    expect(estadoDoCanal(celular({ waha_nunca_conectada: true }))).toBe(
+      ESTADOS.NUNCA_CONECTOU
+    );
     expect(
       estadoDoCanal(celular({ waha_desconectada: true, waha_motivo: 'banned' }))
     ).toBe(ESTADOS.BLOQUEADO);

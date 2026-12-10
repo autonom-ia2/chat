@@ -127,7 +127,7 @@ const apagar = () => {
           <bdi
             v-if="exibicao.endereco"
             dir="auto"
-            class="break-words"
+            class="break-words pointer-events-auto select-text"
             data-endereco
             :title="exibicao.endereco"
           >
@@ -167,7 +167,7 @@ const apagar = () => {
           :id="`${id}-menu`"
           ref="menuRef"
           role="menu"
-          class="absolute z-30 p-1 mt-1 border shadow-lg end-0 top-full min-w-[12rem] rounded-xl border-n-weak bg-n-solid-1"
+          class="absolute z-30 p-1 mt-1 border shadow-lg end-0 top-full min-w-[12rem] rounded-xl border-n-weak dark:border-n-slate-6 bg-n-solid-1"
           @keydown.esc.prevent="fechar()"
           @keydown.down.prevent="andar(1)"
           @keydown.up.prevent="andar(-1)"

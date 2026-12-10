@@ -11,6 +11,7 @@ import {
   usePermissionGranted,
 } from 'dashboard/composables/useCanManage';
 import { INTEGRATION_MANAGE_PERMISSION } from 'dashboard/constants/permissions';
+import { INBOX_TYPES } from 'dashboard/helper/inbox';
 import { useAgora } from 'dashboard/components-next/conversa-canal/useAgora';
 import { normalizar } from 'dashboard/helper/normalizarTexto';
 import Button from 'dashboard/components-next/button/Button.vue';
@@ -42,7 +43,16 @@ const uiFlags = useMapGetter('inboxes/getUIFlags');
 // (inbox_view) não tem botão: o cartão diz a quem pedir.
 const podeMexer = useCanManage('inbox_manage');
 const podeConectar = usePermissionGranted('inbox_manage');
-const podeEntrar = usePermissionGranted(INTEGRATION_MANAGE_PERMISSION);
+const podeEntrarPorIntegracao = usePermissionGranted(
+  INTEGRATION_MANAGE_PERMISSION
+);
+const ehAdministrador = usePermissionGranted('administrator');
+// O WhatsApp oficial entra de novo pelo Facebook na tela do canal, e ela só mostra esse botão ao administrador (ela precisa
+// do provider_config, que a API só manda a ele). Para quem tem só integration_manage, o cartão diz a quem pedir.
+const podeEntrarNo = caixa =>
+  caixa?.channel_type === INBOX_TYPES.WHATSAPP
+    ? ehAdministrador.value
+    : podeEntrarPorIntegracao.value;
 
 const falhou = ref(false);
 // A Ajuda só aparece no erro depois da segunda tentativa: na primeira, "Carregar de novo" costuma resolver.
@@ -89,17 +99,19 @@ const contagem = computed(() => {
   };
 });
 // Quem não resolve nenhum aviso lê a quem pedir uma vez só, na faixa; quem resolve parte deles lê no cartão.
-const naoResolveNada = computed(() => !podeConectar.value && !podeEntrar.value);
+const naoResolveNada = computed(
+  () => !podeConectar.value && !podeEntrarPorIntegracao.value
+);
 
 // O canal que mais precisa de quem está olhando e que essa pessoa consegue resolver: vai para o "Comece por aqui".
-const resolvePorAqui = estado =>
-  estado === ESTADOS.PEDE_LOGIN ? podeEntrar.value : podeConectar.value;
+const resolvePorAqui = (caixa, estado) =>
+  estado === ESTADOS.PEDE_LOGIN ? podeEntrarNo(caixa) : podeConectar.value;
 const urgente = computed(() =>
   cartoes.value.find(
-    ({ estado }) =>
+    ({ caixa, estado }) =>
       estado !== ESTADOS.FUNCIONANDO &&
       estado !== ESTADOS.EM_CONSERTO &&
-      resolvePorAqui(estado)
+      resolvePorAqui(caixa, estado)
   )
 );
 
@@ -107,8 +119,9 @@ const urgente = computed(() =>
 const fraseDoTopo = computed(() => {
   const { recebendo, precisam, consertando } = contagem.value;
   if (precisam)
+    // "Precisam de você" só quando há um que a pessoa resolve (o "Comece por aqui"); senão, "precisam de atenção".
     return t(
-      naoResolveNada.value
+      !urgente.value
         ? 'CANAIS_DE_ATENDIMENTO.HEROI.PRECISAM_ATENCAO'
         : 'CANAIS_DE_ATENDIMENTO.HEROI.PRECISAM',
       { count: precisam },
@@ -173,7 +186,9 @@ const pedirApagar = (caixa, conserto) =>
       class="flex flex-col gap-8"
     >
       <span class="sr-only">{{ $t('CANAIS_DE_ATENDIMENTO.CARREGANDO') }}</span>
-      <div class="h-56 rounded-3xl bg-n-alpha-2 motion-safe:animate-pulse" />
+      <div
+        class="h-56 rounded-3xl bg-n-heroi dark:bg-n-heroi-escuro motion-safe:animate-pulse"
+      />
       <ul
         class="grid grid-cols-1 gap-4 p-0 m-0 list-none sm:grid-cols-2 lg:grid-cols-3"
       >
@@ -208,6 +223,17 @@ const pedirApagar = (caixa, conserto) =>
       data-erro-de-carga
       :frase="$t('CANAIS_DE_ATENDIMENTO.ERRO_DE_CARGA.TITULO')"
     >
+      <template v-if="podeMexer" #acao>
+        <button
+          type="button"
+          data-adicionar
+          class="inline-flex items-center gap-2 px-5 text-base font-semibold transition min-h-12 rounded-xl bg-white/10 text-white/90 ring-1 ring-inset ring-white/20 hover:bg-white/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+          @click="adicionar"
+        >
+          <span class="i-lucide-plus size-5" aria-hidden="true" />
+          {{ $t('CANAIS_DE_ATENDIMENTO.ADICIONAR') }}
+        </button>
+      </template>
       <template #apoio>
         <p role="alert">
           {{ $t('CANAIS_DE_ATENDIMENTO.ERRO_DE_CARGA.TEXTO') }}
@@ -281,6 +307,19 @@ const pedirApagar = (caixa, conserto) =>
       <CanaisHeroi :frase="fraseDoTopo" data-resumo>
         <template #apoio>
           <p
+            v-if="contagem.consertando && contagem.precisam"
+            class="m-0"
+            data-resumo-consertando
+          >
+            {{
+              $t(
+                'CANAIS_DE_ATENDIMENTO.RESUMO.CONSERTANDO',
+                { count: contagem.consertando },
+                contagem.consertando
+              )
+            }}
+          </p>
+          <p
             v-if="contagem.precisam && contagem.recebendo"
             class="m-0"
             data-resumo-recebendo
@@ -293,24 +332,17 @@ const pedirApagar = (caixa, conserto) =>
               )
             }}
           </p>
-          <p v-else-if="contagem.consertando && !contagem.precisam" class="m-0">
-            {{ $t('CANAIS_DE_ATENDIMENTO.HEROI.NADA_A_FAZER') }}
-          </p>
-          <p v-else-if="!contagem.precisam" class="m-0">
-            {{ $t('CANAIS_DE_ATENDIMENTO.HEROI.TUDO_CERTO_APOIO') }}
-          </p>
-          <p
-            v-if="contagem.consertando && contagem.precisam"
-            class="m-0"
-            data-resumo-consertando
-          >
+          <p v-if="contagem.consertando && !contagem.precisam" class="m-0">
             {{
               $t(
-                'CANAIS_DE_ATENDIMENTO.RESUMO.CONSERTANDO',
+                'CANAIS_DE_ATENDIMENTO.HEROI.NADA_A_FAZER',
                 { count: contagem.consertando },
                 contagem.consertando
               )
             }}
+          </p>
+          <p v-else-if="!contagem.precisam" class="m-0">
+            {{ $t('CANAIS_DE_ATENDIMENTO.HEROI.TUDO_CERTO_APOIO') }}
           </p>
           <p
             v-if="contagem.precisam && naoResolveNada"
@@ -341,7 +373,7 @@ const pedirApagar = (caixa, conserto) =>
             :caixa="urgente.caixa"
             :estado="urgente.estado"
             :pode-conectar="podeConectar"
-            :pode-entrar="podeEntrar"
+            :pode-entrar="podeEntrarNo(urgente.caixa)"
             :agora="agora"
           />
         </template>
@@ -437,7 +469,7 @@ const pedirApagar = (caixa, conserto) =>
             :estado="item.estado"
             :pode-apagar="podeMexer"
             :pode-conectar="podeConectar"
-            :pode-entrar="podeEntrar"
+            :pode-entrar="podeEntrarNo(item.caixa)"
             :aviso-no-cartao="!naoResolveNada"
             :em-destaque="urgente?.caixa.id === item.caixa.id"
             :agora="agora"

@@ -69,6 +69,13 @@ const OK = {
   waha_provider: true,
   waha_phone_number: '+5511900001111',
 };
+const OFICIAL = {
+  id: 6,
+  name: 'WhatsApp da loja',
+  channel_type: 'Channel::Whatsapp',
+  phone_number: '+5511933334444',
+  reauthorization_required: true,
+};
 const EMAIL = {
   id: 5,
   name: 'Contato',
@@ -160,7 +167,7 @@ describe('CanaisDeAtendimentoPage', () => {
       'Os outros 2 seguem recebendo mensagens normalmente.'
     );
     expect(topo.find('[data-resumo-consertando]').text()).toBe(
-      '1 canal em conserto pela nossa equipe.'
+      '1 está em conserto pela nossa equipe.'
     );
     const ids = wrapper
       .findAll('[data-canal]')
@@ -250,7 +257,7 @@ describe('CanaisDeAtendimentoPage', () => {
     expect(caiu.find('[data-resolver]').exists()).toBe(false);
     expect(wrapper.findAll('[data-sem-permissao]')).toHaveLength(0);
     expect(wrapper.find('[data-sem-permissao-geral]').text()).toBe(
-      'Quem resolve é o administrador da conta na sua empresa. Mostre esta tela para essa pessoa.'
+      'Quem resolve é quem cuida da conta na sua empresa. Avise essa pessoa: ela vê este mesmo aviso aqui.'
     );
     expect(wrapper.find('[data-resumo] h1').text()).toBe(
       '2 canais precisam de atenção'
@@ -351,6 +358,44 @@ describe('CanaisDeAtendimentoPage', () => {
     });
   });
 
+  it('apagar o WhatsApp do celular que caiu oferece conectar de novo, não trocar de celular', async () => {
+    const wrapper = await montar();
+    await wrapper
+      .find(`[data-canal="${CAIU.id}"] [data-mais-opcoes]`)
+      .trigger('click');
+    await wrapper.find('[data-apagar]').trigger('click');
+    const janela = wrapper.find('[data-dialog]');
+    expect(janela.find('[data-trocar-celular]').exists()).toBe(false);
+    expect(janela.find('[data-consertar-em-vez]').text()).toContain(
+      'Está com problema? Não precisa apagar.'
+    );
+    await janela.find('[data-consertar]').trigger('click');
+    expect(push).toHaveBeenLastCalledWith({
+      name: 'settings_inbox_show',
+      params: { inboxId: CAIU.id, tab: 'connection' },
+    });
+  });
+
+  it('WhatsApp oficial pedindo login: o administrador resolve; quem só tem integrações vê a quem pedir', async () => {
+    estado.caixas = [OK, OFICIAL];
+    const admin = await montar();
+    expect(admin.find('[data-comece-por-aqui]').text()).toContain(
+      'Entrar no Facebook'
+    );
+    admin.unmount();
+
+    estado.funcao = 9;
+    estado.permissoes = ['inbox_view', 'integration_manage'];
+    const integracoes = await montar();
+    expect(integracoes.find('[data-resumo] h1').text()).toBe(
+      '1 canal precisa de atenção'
+    );
+    expect(integracoes.find('[data-comece-por-aqui]').exists()).toBe(false);
+    const cartao = integracoes.find(`[data-canal="${OFICIAL.id}"]`);
+    expect(cartao.find('[data-resolver]').exists()).toBe(false);
+    expect(cartao.find('[data-sem-permissao]').exists()).toBe(true);
+  });
+
   it('se apagar falha, diz que nada foi apagado e deixa tentar de novo', async () => {
     estado.apaga = false;
     const wrapper = await montar();
@@ -390,7 +435,7 @@ describe('CanaisDeAtendimentoPage', () => {
     const wrapper = await montar();
     expect(wrapper.find('[data-vazio]').exists()).toBe(false);
     expect(wrapper.find('[data-erro-de-carga]').text()).toContain(
-      'Isso não muda nada neles'
+      'Nada foi mexido nos seus canais'
     );
     expect(wrapper.find('[data-erro-de-carga]').text()).not.toContain('Ajuda');
     await wrapper.find('[data-carregar-de-novo]').trigger('click');

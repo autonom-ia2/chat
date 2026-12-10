@@ -1,5 +1,6 @@
 // #3614 — o estado de cada canal na lista "Canais de atendimento", só com o que a listagem de caixas já traz
-// (`_inbox.json.jbuilder`): `waha_desconectada`, `waha_desconectada_desde`, `waha_motivo` e `reauthorization_required`.
+// (`_inbox.json.jbuilder`): `waha_desconectada`, `waha_desconectada_desde`, `waha_motivo`, `waha_nunca_conectada` e
+// `reauthorization_required`.
 // Sem chamada nova por canal.
 import {
   INBOX_TYPES,
@@ -27,6 +28,8 @@ export const estadoDoCanal = caixa => {
     if (caixa.waha_motivo === 'engine_issue') return ESTADOS.EM_CONSERTO;
     return semDataDeQueda(caixa) ? ESTADOS.NUNCA_CONECTOU : ESTADOS.CAIU;
   }
+  // Criado e ainda sem o QR lido: a queda só se confirma depois de duas conferências, e até lá ele não está funcionando.
+  if (caixa?.waha_nunca_conectada) return ESTADOS.NUNCA_CONECTOU;
   if (caixa?.reauthorization_required) return ESTADOS.PEDE_LOGIN;
   return ESTADOS.FUNCIONANDO;
 };

@@ -63,9 +63,11 @@ const conectarOutroCelular = () =>
     name: 'settings_inbox_show',
     params: { inboxId: caixa.value.id, tab: 'connection' },
   });
-// No WhatsApp do celular o bloco de trocar de celular já leva à aba Conexão, que é o mesmo conserto.
-const mostraConserto = computed(
-  () => Boolean(conserto.value) && !doCelular.value
+// Canal com problema mostra o conserto (o WhatsApp do celular que caiu: "Conectar de novo"); o que funciona e é do
+// celular mostra a saída de quem só vai trocar de aparelho.
+const mostraConserto = computed(() => Boolean(conserto.value));
+const mostraTrocarCelular = computed(
+  () => doCelular.value && !mostraConserto.value
 );
 
 const apagar = async () => {
@@ -99,7 +101,7 @@ const apagar = async () => {
   >
     <div v-if="caixa" class="flex flex-col gap-4" data-apagar-canal>
       <div
-        v-if="doCelular"
+        v-if="mostraTrocarCelular"
         data-trocar-celular
         class="flex flex-col gap-3 p-4 border rounded-xl border-n-blue-5 bg-n-blue-2"
       >

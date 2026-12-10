@@ -44,7 +44,7 @@
     },
     "BUSCA": {
       "ROTULO": "Procurar canal",
-      "PLACEHOLDER": "Procurar pelo nome, número ou endereço",
+      "PLACEHOLDER": "Procurar pelo nome ou número",
       "NADA": "Nenhum canal com “{termo}”.",
       "LIMPAR": "Limpar busca",
       "CONTAGEM": "{achados} de {total}"
@@ -52,15 +52,15 @@
     "VAZIO": {
       "TEXTO": "Comece pelo WhatsApp: é só ler um QR Code com o celular da empresa.",
       "BOTAO": "Conectar meu WhatsApp",
-      "SEM_PERMISSAO": "Você ainda não tem canais. Peça ao administrador da conta para conectar o WhatsApp.",
+      "SEM_PERMISSAO": "Quem conecta o WhatsApp é quem cuida da conta na sua empresa. Avise essa pessoa.",
       "OUTRO_CANAL": "Usar outro canal"
     },
     "CARREGANDO": "Carregando seus canais",
     "ERRO_DE_CARGA": {
-      "TEXTO": "Isso não muda nada neles: as mensagens continuam chegando.",
+      "TEXTO": "Nada foi mexido nos seus canais. Toque em Carregar de novo para ver como eles estão.",
       "BOTAO": "Carregar de novo",
-      "LISTA_VELHA": "Não conseguimos atualizar agora. O que você vê abaixo pode estar desatualizado.",
-      "AJUDA": "Se continuar assim, toque em Ajuda, no menu, e fale com a gente.",
+      "LISTA_VELHA": "Não conseguimos atualizar agora. O que está nesta tela pode estar desatualizado.",
+      "AJUDA": "Se não abrir de novo, toque em Ajuda, no menu, e fale com a gente.",
       "TITULO": "Não conseguimos mostrar seus canais agora"
     },
     "APAGAR": {
@@ -76,7 +76,7 @@
         "CONVERSAS": "Todas as conversas deste canal",
         "CAMPANHAS": "As campanhas que saem por ele",
         "MODELOS": "Os modelos de mensagem dele",
-        "FUNIL": "Os funis do CRM param de usar este canal. Os cards que já estão lá continuam"
+        "FUNIL": "O CRM para de usar este canal. O que já está no CRM continua lá"
       },
       "FICA": "Os contatos continuam na sua lista",
       "SEM_VOLTA": "Isto não tem volta.",
@@ -99,7 +99,7 @@
       "EM_CONSERTO_SEM_QUANDO": "Estamos consertando a conexão. Você não precisa fazer nada.",
       "PEDE_LOGIN": "O {plataforma} pediu para entrar de novo nesta conta. Até lá, as mensagens novas não chegam.",
       "PEDE_LOGIN_CONTA": "Este canal pediu para entrar de novo na conta. Até lá, as mensagens novas não chegam.",
-      "SEM_PERMISSAO": "Peça ao administrador da conta para resolver.",
+      "SEM_PERMISSAO": "Peça a quem cuida da conta na sua empresa para resolver.",
       "CONECTAR_DE_NOVO": "Conectar de novo",
       "CONECTAR": "Conectar",
       "VER_O_QUE_FAZER": "Ver o que fazer",
@@ -108,8 +108,8 @@
       "ROTULO_DA_ACAO": "{acao}: {nome}"
     },
     "RESUMO": {
-      "CONSERTANDO": "{count} canal em conserto pela nossa equipe. | {count} canais em conserto pela nossa equipe.",
-      "SEM_PERMISSAO": "Quem resolve é o administrador da conta na sua empresa. Mostre esta tela para essa pessoa."
+      "CONSERTANDO": "{count} está em conserto pela nossa equipe. | {count} estão em conserto pela nossa equipe.",
+      "SEM_PERMISSAO": "Quem resolve é quem cuida da conta na sua empresa. Avise essa pessoa: ela vê este mesmo aviso aqui."
     },
     "HEROI": {
       "PRECISAM": "{count} canal precisa de você | {count} canais precisam de você",
@@ -117,11 +117,12 @@
       "CONSERTANDO": "Estamos consertando {count} canal | Estamos consertando {count} canais",
       "TUDO_CERTO": "Seu canal está recebendo mensagens | Seus {count} canais estão recebendo mensagens",
       "OUTROS_RECEBENDO": "O outro segue recebendo mensagens normalmente. | Os outros {count} seguem recebendo mensagens normalmente.",
-      "NADA_A_FAZER": "Você não precisa fazer nada. Avisamos aqui quando voltar.",
+      "NADA_A_FAZER": "Você não precisa fazer nada. Quando voltar, ele aparece aqui como Funcionando. | Você não precisa fazer nada. Quando voltarem, eles aparecem aqui como Funcionando.",
       "COMECE": "Comece por aqui",
       "VAZIO_TITULO": "Conecte seu primeiro canal",
       "VAZIO_SEM_PERMISSAO": "Sua empresa ainda não tem canais",
-      "TUDO_CERTO_APOIO": "Se algum parar, ele aparece aqui no topo com o botão para resolver."
+      "TUDO_CERTO_APOIO": "Se algum parar, ele aparece aqui no topo com o botão para resolver.",
+      "DEPOIS_DO_NOME": "· {tipo}"
     }
   }
 }

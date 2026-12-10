@@ -38,7 +38,9 @@ const { frase, conserto } = useConsertoDoCanal(() => props);
         </span>
         <p class="m-0 text-base font-semibold text-white truncate">
           <bdi dir="auto">{{ exibicao.nome }}</bdi>
-          <span class="font-normal text-white/60"> · {{ tipo }}</span>
+          <span class="font-normal text-white/60">
+            {{ $t('CANAIS_DE_ATENDIMENTO.HEROI.DEPOIS_DO_NOME', { tipo }) }}
+          </span>
         </p>
         <p class="m-0 text-sm text-white/75" data-comece-frase>{{ frase }}</p>
       </div>
