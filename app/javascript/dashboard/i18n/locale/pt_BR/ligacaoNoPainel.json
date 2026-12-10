@@ -242,7 +242,15 @@
         "NAO_CHEGOU": "Não chegou ao celular do cliente",
         "CANCELADA": "Cancelada antes de o cliente atender",
         "CAIU": "A ligação caiu"
-      }
+      },
+      "TUDO_O_QUE_FOI_DITO": "Tudo o que foi dito",
+      "VER_MAIS_FALAS": "Ver mais {n} falas",
+      "ESCREVEU_AS": "{nome} escreveu às {hora}",
+      "ALGUEM_ESCREVEU": "Alguém da equipe escreveu às {hora}",
+      "RESUMO_EM_INSTANTES": "O resumo já está sendo feito e aparece aqui.",
+      "VER_O_COMECO": "Ver o começo (mais {n} falas)",
+      "NAO_GRAVADA_COM_FALAS": "O áudio não vai chegar, mas o que foi dito e o resumo ficam aqui.",
+      "ACRESCENTAR_ANOTACAO": "Acrescentar uma anotação"
     },
     "CAIXA": {
       "ABA": "Ligações",
@@ -370,7 +378,12 @@
       "SELO_FALHOU": "Não conectou",
       "NINGUEM_ATENDEU": "Ninguém atendeu esta ligação",
       "NAO_CONECTOU": "Não deu para conectar esta ligação",
-      "NENHUMA": "Nenhuma ligação encontrada"
+      "NENHUMA": "Nenhuma ligação encontrada",
+      "FILTRO_AGENTE_IA": "Atendidas pela agente de IA",
+      "RESUMO_EM_INSTANTES": "O resumo fica pronto em instantes.",
+      "DITO_NA_CONVERSA": "O que foi dito está na conversa.",
+      "IA_NA_LIGACAO_AGORA": "{nome} está na ligação agora.",
+      "FILTRO_AGENTE_IA_CURTO": "Atendidas pela IA"
     },
     "CHAVE_DA_IA": {
       "VEIO_DA_LIGACAO": "Você veio da ligação com {nome}. Depois de salvar a chave, você volta para ela e o resumo começa sozinho.",

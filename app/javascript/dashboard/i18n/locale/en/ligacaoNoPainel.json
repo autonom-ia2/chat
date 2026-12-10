@@ -242,7 +242,15 @@
         "NAO_CHEGOU": "Didn't reach the customer's phone",
         "CANCELADA": "Cancelled before the customer answered",
         "CAIU": "The call dropped"
-      }
+      },
+      "TUDO_O_QUE_FOI_DITO": "Everything that was said",
+      "VER_MAIS_FALAS": "See {n} more lines",
+      "ESCREVEU_AS": "{nome} wrote at {hora}",
+      "ALGUEM_ESCREVEU": "Someone on the team wrote at {hora}",
+      "RESUMO_EM_INSTANTES": "The summary is already being made and shows up here.",
+      "VER_O_COMECO": "See the beginning ({n} more lines)",
+      "NAO_GRAVADA_COM_FALAS": "The audio will not arrive, but what was said and the summary stay here.",
+      "ACRESCENTAR_ANOTACAO": "Add a note"
     },
     "CAIXA": {
       "ABA": "Calls",
@@ -370,7 +378,12 @@
       "SELO_FALHOU": "Failed",
       "NINGUEM_ATENDEU": "Nobody answered this call",
       "NAO_CONECTOU": "This call could not connect",
-      "NENHUMA": "No calls found"
+      "NENHUMA": "No calls found",
+      "FILTRO_AGENTE_IA": "Answered by the AI agent",
+      "RESUMO_EM_INSTANTES": "The summary will be ready in a moment.",
+      "DITO_NA_CONVERSA": "What was said is in the conversation.",
+      "IA_NA_LIGACAO_AGORA": "{nome} is on the call now.",
+      "FILTRO_AGENTE_IA_CURTO": "Answered by AI"
     },
     "CHAVE_DA_IA": {
       "VEIO_DA_LIGACAO": "You came from the call with {nome}. After saving the key, you go back to it and the summary starts on its own.",

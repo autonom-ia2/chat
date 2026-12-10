@@ -151,7 +151,8 @@ const ESPERA_O_FIM = [...AINDA_TOCANDO, ...EM_CURSO];
 
 export const useLigacoesWahaStore = defineStore('ligacoesWaha', {
   // `falas`: o que é dito nas ligações que a agente de IA atendeu (#3530), por `call_id` do motor, para a linha da
-  // ligação na conversa mostrar ao vivo. Some no fim da ligação: o registro completo fica na ligação.
+  // ligação na conversa mostrar ao vivo. Fica depois do fim (#3606, P6): a linha segue mostrando "Tudo o que foi dito"
+  // até a gravação e o resumo chegarem.
   state: () => ({ ligacoes: [], falas: {} }),
 
   getters: {
@@ -370,10 +371,6 @@ export const useLigacoesWahaStore = defineStore('ligacoesWaha', {
     },
 
     terminou(data) {
-      if (this.falas[data.call_id]) {
-        const { [data.call_id]: _fim, ...resto } = this.falas;
-        this.falas = resto;
-      }
       const ligacao = this.ligacoes.find(l => l.id === data.id);
       if (!ligacao) return;
       if (!ESPERA_O_FIM.includes(ligacao.estado) && !ligacao.fimProvisorio)

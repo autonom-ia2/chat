@@ -12,21 +12,24 @@
 // o que está sendo dito. A que a agente ia atender e não pôde diz por quê (sem chave, sem crédito, chave recusada).
 // O que depende do store e da conta (as falas, o caminho para quem administra) fica nos filhos FalasAoVivo e
 // ResolverDaIa, montados só na ligação da agente: a ligação da Cloud e a comum não mudam.
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useMessageContext } from '../../message/provider.js';
 import { MESSAGE_TYPES } from '../../message/constants';
 import { useHoraDaPele } from '../useHoraDaPele';
 import GravacaoDaLigacao from './GravacaoDaLigacao.vue';
+import { useConversaDaTela } from '../conversaDaTela';
 import {
   duracaoPorExtenso,
   gravacaoDaLigacao,
   ligacaoPerdida,
+  respostaDepoisDaLigacao,
   resumoDaLigacao,
   resumoDaLigacaoDaCloud,
 } from './ligacao';
 import FalasAoVivo from './FalasAoVivo.vue';
 import ResolverDaIa from './ResolverDaIa.vue';
+import { useLigacoesWahaStore } from 'dashboard/stores/ligacoesWaha';
 
 const { contentAttributes, createdAt, call, messageType, conversationId } =
   useMessageContext();
@@ -125,9 +128,69 @@ const comAgenteEmCurso = computed(
     !resumo.value.encerrada
 );
 
+// #3606 (P6): terminada, as falas da agente ficam na linha ("Tudo o que foi dito") até a gravação chegar com o resumo e
+// o texto dela; aí a gravação assume e as falas daqui saem (não aparecem duas vezes).
+const gravacaoComFalas = computed(() => {
+  const gravacao = gravacaoDaLigacao(call?.value);
+  return Boolean(
+    gravacao?.guardada && gravacao.resumo === 'pronto' && gravacao.falas.length
+  );
+});
+const falasGuardadas = computed(() =>
+  Array.isArray(call?.value?.falasAoVivo) ? call.value.falasAoVivo : []
+);
+// Com "Ver tudo" aberto, as falas ficam até a pessoa fechar, mesmo que a gravação chegue no meio da leitura.
+const falasAbertas = ref(false);
+const comFalasDaAgente = computed(() => {
+  if (comAgenteEmCurso.value) return true;
+  return Boolean(
+    resumo.value?.agenteIa &&
+      resumo.value.resultado === 'accepted' &&
+      resumo.value.encerrada &&
+      (!gravacaoComFalas.value || falasAbertas.value) &&
+      (falasGuardadas.value.length ||
+        // A loja só é lida aqui, na ligação da agente de IA: o balão das outras ligações não depende dela.
+        useLigacoesWahaStore().falas[resumo.value.callId]?.length)
+  );
+});
+
+// #3606 (P12): a agente não atendeu e o cliente ficou sem resposta, até alguém escrever para ele. Aí a linha diz quem e
+// quando ("Marina escreveu às 14:32"), sem precisar rolar a conversa.
+const conversa = useConversaDaTela();
+const resposta = computed(() =>
+  respostaDepoisDaLigacao(conversa.value?.messages, resumo.value?.quando)
+);
+const horaDaResposta = useHoraDaPele(
+  computed(() => resposta.value?.created_at || null)
+);
+const linhaDaResposta = computed(() => {
+  if (!resposta.value)
+    return t('LIGACAO_NO_PAINEL.CONVERSA.CLIENTE_SEM_RESPOSTA');
+  const nome =
+    resposta.value.sender?.available_name || resposta.value.sender?.name || '';
+  if (!nome)
+    return t('LIGACAO_NO_PAINEL.CONVERSA.ALGUEM_ESCREVEU', {
+      hora: horaDaResposta.value,
+    });
+  return t('LIGACAO_NO_PAINEL.CONVERSA.ESCREVEU_AS', {
+    nome,
+    hora: horaDaResposta.value,
+  });
+});
+
 // A gravação e as falas ao vivo pedem mais espaço; o motivo da IA com o caminho cabe em 320 px sem sair do balão.
+// Encerrada com as falas: a gravação entra entre o resumo e as falas (onde o player vai nascer).
+const gravacaoNasFalas = computed(
+  () => comFalasDaAgente.value && !comAgenteEmCurso.value
+);
+const resumoDasFalas = computed(() => {
+  if (gravacaoComFalas.value) return null;
+  const doServidor = call?.value?.resumo;
+  return doServidor ? { ...doServidor } : null;
+});
+
 const larguraDoBalao = computed(() => {
-  if (comAgenteEmCurso.value || comGravacao.value) return 'w-[360px]';
+  if (comFalasDaAgente.value || comGravacao.value) return 'w-[360px]';
   if (motivoDaIa.value && ligacaoPerdida(resumo.value)) return 'w-[320px]';
   return 'w-[260px]';
 });
@@ -306,10 +369,21 @@ const icone = computed(() => {
 
     <p
       v-if="motivoDaIa && ligacaoPerdida(resumo)"
-      class="m-0 mt-1 ps-[52px] text-[13px] text-[#3B3B3B] dark:text-[#D1D1D1]"
-      data-cliente-sem-resposta
+      class="flex items-center gap-1 m-0 mt-1 ps-[52px] text-[13px]"
+      :class="
+        resposta
+          ? 'text-[#008069] dark:text-[#25D366]'
+          : 'text-[#3B3B3B] dark:text-[#D1D1D1]'
+      "
+      :data-cliente-sem-resposta="resposta ? undefined : ''"
+      :data-alguem-escreveu="resposta ? '' : undefined"
     >
-      {{ t('LIGACAO_NO_PAINEL.CONVERSA.CLIENTE_SEM_RESPOSTA') }}
+      <span
+        v-if="resposta"
+        class="i-ph-check-circle-bold size-4 shrink-0"
+        aria-hidden="true"
+      />
+      {{ linhaDaResposta }}
     </p>
     <ResolverDaIa
       v-if="motivoDaIa && ligacaoPerdida(resumo)"
@@ -317,13 +391,31 @@ const icone = computed(() => {
       :nome="resumo.iaNaoAtendeu.nome"
       :call-id="call?.id || null"
       :avisado="call?.adminAvisado === true"
+      :ja-respondido="Boolean(resposta)"
     />
     <FalasAoVivo
-      v-if="comAgenteEmCurso"
+      v-if="comFalasDaAgente"
+      v-model:aberta="falasAbertas"
       :call-id="resumo.callId"
       :agente="resumo.agente"
-    />
-    <div v-if="comGravacao" class="ps-1">
+      :encerrada="!comAgenteEmCurso"
+      :do-servidor="falasGuardadas"
+      :resumo="resumoDasFalas"
+    >
+      <div
+        v-if="gravacaoNasFalas && comGravacao"
+        class="pb-3 border-b border-[#0A0A0A]/[0.08] dark:border-white/10"
+      >
+        <GravacaoDaLigacao
+          :call="call"
+          :conversation-id="conversationId"
+          :hora="hora"
+          :quem-atendeu="resumo.agente || ''"
+          :com-resumo-das-falas="resumoDasFalas?.estado === 'pronto'"
+        />
+      </div>
+    </FalasAoVivo>
+    <div v-if="comGravacao && !gravacaoNasFalas" class="ps-1">
       <GravacaoDaLigacao
         :call="call"
         :conversation-id="conversationId"

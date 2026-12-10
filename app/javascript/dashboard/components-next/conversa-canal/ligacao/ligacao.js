@@ -178,6 +178,36 @@ export const nomeNaFala = nome => {
   return inteiro.split(' ')[0];
 };
 
+// #3606 (P6) — o que a agente de IA e o cliente disseram: as falas guardadas no servidor (`falas_ao_vivo`, que chegam
+// com a ligação) e as que chegaram a esta aba depois. Uma fala que veio pelos dois caminhos aparece uma vez só.
+export const falasDaAgente = (doServidor, daAba) => {
+  const vistas = new Set();
+  return [...(doServidor || []), ...(daAba || [])].filter(fala => {
+    if (!fala?.texto) return false;
+    const chave = `${fala.lado}|${fala.t}|${fala.texto}`;
+    if (vistas.has(chave)) return false;
+    vistas.add(chave);
+    return true;
+  });
+};
+
+// #3606 (P12) — a primeira mensagem que alguém da empresa mandou ao cliente depois da ligação (`desde`, em segundos):
+// a pessoa, o atendimento automático ou a agente de texto. Nota privada não conta: o cliente não a vê.
+const SAIU_PARA_O_CLIENTE = [1, 'outgoing'];
+export const respostaDepoisDaLigacao = (mensagens, desde) => {
+  if (!desde) return null;
+  return (
+    (mensagens || [])
+      .filter(
+        mensagem =>
+          SAIU_PARA_O_CLIENTE.includes(mensagem.message_type) &&
+          !mensagem.private &&
+          mensagem.created_at >= desde
+      )
+      .sort((a, b) => a.created_at - b.created_at)[0] || null
+  );
+};
+
 // O primeiro nome do cliente para a mensagem pronta ("Oi, Carla!"); vazio quando o contato só tem o número.
 export const primeiroNomeDoCliente = nome => {
   const primeiro = nomeNaFala(nome);
@@ -255,8 +285,28 @@ export const problemaDaChaveNaLista = chamadas => {
 
 // A linha embaixo da ligação na página Ligações. Nada quando não há gravação, e nada nos
 // problemas da chave (a faixa do topo cuida deles).
+// O `status` de exibição da ligação ainda em curso na página Ligações (CallFinder, `display_status`).
+const EM_CURSO_NA_LISTA = ['ringing', 'in-progress'];
 export const linhaDaGravacao = chamada => {
+  // #3606 (P4/P6): a ligação da agente de IA ganha o resumo das falas dela, sem esperar a gravação. Sem a gravação
+  // guardada, a linha nunca fica muda: o resumo, "em instantes" (o servidor marcou "fazendo") ou o caminho para a
+  // conversa, onde está tudo o que foi dito.
+  const resumo = chamada?.resumo;
+  if (chamada?.agenteIa && resumo?.estado === 'pronto' && resumo.quis) {
+    return {
+      tipo: 'pronto',
+      quis: resumo.quis,
+      combinado: resumo.combinado || '',
+    };
+  }
   const estado = gravacaoDaLigacao(chamada);
+  if (chamada?.agenteIa && !estado?.guardada) {
+    if (EM_CURSO_NA_LISTA.includes(chamada.status))
+      return { tipo: 'ia_ao_vivo', nome: chamada.agenteIa.name || '' };
+    return {
+      tipo: resumo?.estado === 'fazendo' ? 'ia_fazendo' : 'ia_na_conversa',
+    };
+  }
   if (!estado) return null;
   if (!estado.guardada) {
     return { tipo: estado.estado, avisada: estado.avisada };

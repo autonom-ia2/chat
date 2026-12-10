@@ -203,7 +203,7 @@ describe('ligações da caixa WAHA no painel (#3502)', () => {
     });
   });
 
-  it('#3530: guarda as falas ao vivo por ligação e solta no fim', () => {
+  it('#3530/#3606: guarda as falas ao vivo por ligação e mantém depois do fim', () => {
     ligacoes.fala({
       id: 1,
       call_id: 'abc',
@@ -226,7 +226,7 @@ describe('ligações da caixa WAHA no painel (#3502)', () => {
 
     ligacoes.terminou({ id: 1, call_id: 'abc', end_reason: 'agent_hangup' });
 
-    expect(ligacoes.falas.abc).toBeUndefined();
+    expect(ligacoes.falas.abc).toHaveLength(2);
   });
 });
 

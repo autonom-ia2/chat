@@ -39,6 +39,9 @@ const props = defineProps({
   hora: { type: String, default: '' },
   // #3530: quem atendeu a ligação (a agente de IA ou a pessoa do painel), o nome que a linha da ligação já traz.
   quemAtendeu: { type: String, default: '' },
+  // #3606 (P6): a ligação da agente de IA já tem o resumo e o que foi dito, feitos das falas. Sem o áudio, nada se
+  // perdeu: o texto diz isso e anotar vira um extra, não o passo principal.
+  comResumoDasFalas: { type: Boolean, default: false },
 });
 
 const { t } = useI18n();
@@ -116,6 +119,8 @@ const parouEm = computed(() =>
 );
 
 const textoSemAudio = computed(() => {
+  if (props.comResumoDasFalas && estado.value.estado === 'nao_gravada')
+    return t('LIGACAO_NO_PAINEL.CONVERSA.NAO_GRAVADA_COM_FALAS');
   const avisadaSufixo = avisada.value ? '_AVISADA' : '';
   if (estado.value.estado === 'atrasada') {
     return t(`LIGACAO_NO_PAINEL.GRAVACAO.ATRASADA_TEXTO${avisadaSufixo}`, {
@@ -208,11 +213,21 @@ const corDeQuemFalou = fala =>
       </div>
       <Button
         v-if="estado.estado !== 'a_caminho'"
-        :label="t('LIGACAO_NO_PAINEL.GRAVACAO.ANOTAR')"
+        :label="
+          comResumoDasFalas
+            ? t('LIGACAO_NO_PAINEL.CONVERSA.ACRESCENTAR_ANOTACAO')
+            : t('LIGACAO_NO_PAINEL.GRAVACAO.ANOTAR')
+        "
         icon="i-lucide-notebook-pen"
         size="sm"
-        :variant="estado.estado === 'atrasada' ? 'outline' : 'solid'"
-        :color="estado.estado === 'atrasada' ? 'slate' : 'blue'"
+        :variant="
+          estado.estado === 'atrasada' || comResumoDasFalas
+            ? 'outline'
+            : 'solid'
+        "
+        :color="
+          estado.estado === 'atrasada' || comResumoDasFalas ? 'slate' : 'blue'
+        "
         class="!h-11 self-start ms-[30px]"
         data-anotar
         @click="anotar"
