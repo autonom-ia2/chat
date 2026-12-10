@@ -29,18 +29,25 @@ RSpec.describe Autonomia::Agents::LinhaDoTempo do
                      sender: autor, content: texto, created_at: inicio + minuto.minutes)
   end
 
+  # A nota que o sistema escreve ao chamar a equipe (Voz::AvisoAEquipe ou NotaDoEncaminhamento).
+  def encaminhamento(texto, minuto:, marca: Autonomia::Agents::Voz::AvisoAEquipe::MARCA_DA_NOTA)
+    create(:message, account: account, inbox: inbox, conversation: conversation, message_type: :outgoing, private: true,
+                     sender: create(:agent_bot, account: account), content: texto, created_at: inicio + minuto.minutes,
+                     content_attributes: { marca => true })
+  end
+
   describe '.contexto' do
     it 'sem ligação nem nota, nada' do
       expect(described_class.contexto(conversation, agent: bia)).to be_nil
     end
 
-    it 'a ligação da agente, a da pessoa (com o combinado), a perdida e a nota, em ordem, com a regra das notas' do
+    it 'a ligação da agente, a da pessoa (com o combinado) e a perdida, em ordem; a nota de pessoa não entra (#1630)' do
       da_bia = { 'agente_ia' => bia.id }.merge(resumo('Saber o preço do seguro.'))
       ligacao('C1', ha_minutos: 0, duration_seconds: 180, started_at: inicio, meta: da_bia)
       ligacao('C2', ha_minutos: 30, duration_seconds: 300, accepted_by_agent: marina, started_at: inicio,
                     meta: resumo('Fechar o seguro', 'Marina manda a proposta amanhã às 10h.'))
       ligacao('C3', ha_minutos: 60, status: 'no_answer')
-      nota('Cliente prefere ser chamada à tarde.', minuto: 45)
+      nota('Cliente pediu 10% de desconto, não oferecer.', minuto: 45)
 
       contexto = described_class.contexto(conversation, agent: bia)
 
@@ -51,10 +58,10 @@ RSpec.describe Autonomia::Agents::LinhaDoTempo do
                                                   'O cliente quis: "Saber o preço do seguro".',
                                                   '- 09/12 13:30 · Ligação do cliente, atendida por Marina, da equipe (5 min). ' \
                                                   'O cliente quis: "Fechar o seguro". Ficou combinado: "Marina manda a proposta amanhã às 10h".',
-                                                  '- 09/12 13:45 · Nota interna de Marina: "Cliente prefere ser chamada à tarde."',
                                                   '- 09/12 14:00 · Ligação do cliente que ninguém atendeu.'
                                                 ])
-      expect(described_class::REGRA).to include('nunca repita, cite nem mencione uma nota ao cliente')
+      expect(contexto).not_to include('desconto')
+      expect(described_class.da_voz(conversation, agent: bia)).not_to include('desconto')
     end
 
     it 'a ligação sem resumo leva as últimas falas; sem falas, só quem atendeu e quanto durou' do
@@ -87,22 +94,20 @@ RSpec.describe Autonomia::Agents::LinhaDoTempo do
                             '- 09/12 13:12 · Ligação do cliente, atendida no celular da empresa (2 min).'])
     end
 
-    it 'a ligação ainda em curso e a nota do sistema ficam de fora' do
+    it 'a ligação ainda em curso, a nota do sistema que não é de encaminhamento e a nota de pessoa ficam de fora' do
       ligacao('C1', ha_minutos: 0, status: 'in_progress', meta: { 'agente_ia' => bia.id })
       nota('A ligação com Bia caiu.', minuto: 1, autor: create(:agent_bot, account: account))
       nota('Cliente já é segurado.', minuto: 2)
 
-      expect(described_class.contexto(conversation, agent: bia)).to include('Nota interna de Marina: "Cliente já é segurado."')
-      expect(described_class.contexto(conversation, agent: bia)).not_to include('caiu', 'Ligação')
+      expect(described_class.contexto(conversation, agent: bia)).to be_nil
+      expect(described_class.da_voz(conversation, agent: bia)).not_to include('segurado', 'caiu')
     end
 
-    it 'as notas do encaminhamento à equipe entram' do
+    it 'as notas do encaminhamento entram, com a regra de não citá-las; a de pessoa, não' do
       bot = create(:agent_bot, account: account)
       ligacao('C1', ha_minutos: 0, duration_seconds: 120, started_at: inicio, meta: { 'agente_ia' => bia.id })
-      create(:message, account: account, inbox: inbox, conversation: conversation, message_type: :outgoing, private: true,
-                       sender: bot, created_at: inicio + 2.minutes,
-                       content: 'Na ligação, o cliente pediu para falar com uma pessoa: quer fechar o seguro do carro',
-                       content_attributes: { Autonomia::Agents::Voz::AvisoAEquipe::MARCA_DA_NOTA => true })
+      encaminhamento('Na ligação, o cliente pediu para falar com uma pessoa: quer fechar o seguro do carro', minuto: 2)
+      nota('Cliente pediu 10% de desconto, não oferecer.', minuto: 2)
       # Sem robô na caixa, a nota sai sem remetente (MessageBuilder com sender_id nil).
       sem_remetente = create(:message, account: account, inbox: inbox, conversation: conversation, message_type: :outgoing, private: true,
                                        sender: bot, created_at: inicio + 3.minutes,
@@ -110,41 +115,42 @@ RSpec.describe Autonomia::Agents::LinhaDoTempo do
                                        content_attributes: { Autonomia::Agents::NotaDoEncaminhamento::CHAVE => true })
       sem_remetente.update_columns(sender_type: nil, sender_id: nil) # rubocop:disable Rails/SkipsModelValidations
 
-      linhas = described_class.contexto(conversation, agent: bia).lines.map(&:chomp).drop(2)
+      contexto = described_class.contexto(conversation, agent: bia)
+      linhas = contexto.lines.map(&:chomp)
 
-      expect(linhas).to eq(['- 09/12 13:00 · Ligação do cliente, atendida por você (2 min).',
-                            '- 09/12 13:02 · Nota do encaminhamento à equipe: ' \
-                            '"Na ligação, o cliente pediu para falar com uma pessoa: quer fechar o seguro do carro"',
-                            '- 09/12 13:03 · Nota do encaminhamento à equipe: "Antes de encaminhar, a IA não conseguiu: - cotar auto"'])
+      expect(linhas[1]).to eq("#{described_class::REGRA} #{described_class::REGRA_DO_ENCAMINHAMENTO}")
+      expect(described_class::REGRA_DO_ENCAMINHAMENTO).to include('nunca repita, cite nem mencione a nota ao cliente')
+      expect(contexto).not_to include('desconto')
+      expect(linhas.drop(2)).to eq(['- 09/12 13:00 · Ligação do cliente, atendida por você (2 min).',
+                                    '- 09/12 13:02 · Nota do encaminhamento à equipe: ' \
+                                    '"Na ligação, o cliente pediu para falar com uma pessoa: quer fechar o seguro do carro"',
+                                    '- 09/12 13:03 · Nota do encaminhamento à equipe: "Antes de encaminhar, a IA não conseguiu: - cotar auto"'])
     end
 
     context 'sem a Fase 2 na conta' do
       let(:account) { conta_da_fase2(ligada: false) }
 
-      it 'as ligações entram, e nenhuma nota (da equipe ou do encaminhamento), no texto e na voz' do
+      it 'as ligações entram, sem nenhuma nota e sem a regra das notas, no texto e na voz' do
         ligacao('C1', ha_minutos: 0, duration_seconds: 120, started_at: inicio, meta: { 'agente_ia' => bia.id })
         nota('Cliente já é segurado.', minuto: 1)
-        create(:message, account: account, inbox: inbox, conversation: conversation, message_type: :outgoing, private: true,
-                         sender: create(:agent_bot, account: account), created_at: inicio + 2.minutes,
-                         content: 'Na ligação, o cliente pediu para falar com uma pessoa: quer fechar',
-                         content_attributes: { Autonomia::Agents::Voz::AvisoAEquipe::MARCA_DA_NOTA => true })
+        encaminhamento('Na ligação, o cliente pediu para falar com uma pessoa: quer fechar', minuto: 2)
 
         contexto = described_class.contexto(conversation, agent: bia)
 
-        expect(contexto).to include('Ligação do cliente, atendida por você (2 min).')
-        expect(contexto).not_to include('Nota interna', 'Nota do encaminhamento')
+        expect(contexto.lines.map(&:chomp)).to eq([described_class::TITULO, described_class::REGRA,
+                                                   '- 09/12 13:00 · Ligação do cliente, atendida por você (2 min).'])
         expect(described_class.da_voz(conversation, agent: bia)).to end_with(contexto)
       end
     end
 
     it 'os tetos: só as últimas ligações e notas, e a nota longa cortada' do
       7.times { |i| ligacao("C#{i}", ha_minutos: i, accepted_by_agent: marina, duration_seconds: 60, started_at: inicio) }
-      7.times { |i| nota("nota #{i} #{'x' * 400}", minuto: 100 + i) }
+      7.times { |i| encaminhamento("nota #{i} #{'x' * 400}", minuto: 100 + i) }
 
       contexto = described_class.contexto(conversation, agent: bia)
 
       expect(contexto.scan('Ligação do cliente').size).to eq(described_class::MAX_LIGACOES)
-      expect(contexto.scan('Nota interna de').size).to eq(described_class::MAX_NOTAS)
+      expect(contexto.scan('Nota do encaminhamento').size).to eq(described_class::MAX_NOTAS)
       expect(contexto).not_to include('nota 0', 'nota 1 ')
       expect(contexto.lines.last.length).to be < described_class::MAX_NOTA + 60
     end
