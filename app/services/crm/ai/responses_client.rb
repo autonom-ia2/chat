@@ -278,7 +278,8 @@ module Crm
       end
 
       # Etiqueta de roteamento de cache da OpenAI: pedidos com a mesma chave tendem ao mesmo backend,
-      # elevando o hit-rate do prefixo estável (instructions). Derivada de feature:account — isola por
+      # elevando o hit-rate do prefixo estável (a instrução; no gpt-6.2-sol, a 1ª mensagem developer, ver
+      # INSTRUCOES_COMO_DEVELOPER). Derivada de feature:account — isola por
       # conta (multi-tenant) p/ uma conta de alto volume não degradar o roteamento das outras. Só
       # metadado de roteamento — NUNCA contém conteúdo/credencial. Ausente quando não há feature
       # (caching automático ≥1024 tok segue valendo, só sem o ganho de roteamento).
