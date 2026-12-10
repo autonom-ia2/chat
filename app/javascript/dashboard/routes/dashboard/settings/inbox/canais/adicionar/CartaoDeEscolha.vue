@@ -137,6 +137,11 @@ const botao = computed(() => props.rotuloDoBotao || t(`${base.value}.BOTAO`));
         </p>
         <AvisoDoEndereco v-if="enderecoDaAjuda" :endereco="enderecoDaAjuda" />
       </div>
+      <!-- Algo a mais embaixo da ação (o WhatsApp oficial abre aqui as outras formas de conectar). Fica acima do link que
+           cobre o cartão, para ser tocável. -->
+      <div v-if="$slots.alem" class="relative z-10 pt-3">
+        <slot name="alem" />
+      </div>
     </div>
   </li>
 </template>

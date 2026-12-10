@@ -164,6 +164,38 @@ describe('AdicionarCanalPage', () => {
     );
   });
 
+  it('o WhatsApp oficial abre as outras formas de conectar, cada uma direto no formulário certo', async () => {
+    const wrapper = await montar();
+    const oficial = wrapper.find('[data-canal-novo="whatsapp"]');
+    const abrir = oficial.find('[data-outro-jeito]');
+    expect(abrir.attributes('aria-expanded')).toBe('false');
+    await abrir.trigger('click');
+    expect(abrir.attributes('aria-expanded')).toBe('true');
+    const formas = oficial.findAll('[data-outra-forma]');
+    expect(formas.map(f => f.text())).toEqual([
+      'Tenho o token da Cloud API',
+      'Meu número está na Twilio',
+    ]);
+    expect(formas.map(f => destino(f))).toEqual([
+      {
+        name: 'settings_inboxes_page_channel',
+        params: { accountId: 7, sub_page: 'whatsapp' },
+        query: { provider: 'whatsapp_manual' },
+      },
+      {
+        name: 'settings_inboxes_page_channel',
+        params: { accountId: 7, sub_page: 'whatsapp' },
+        query: { provider: 'twilio' },
+      },
+    ]);
+    // O do celular não tem outras formas.
+    expect(
+      wrapper
+        .find('[data-canal-novo="whatsapp_api"] [data-outro-jeito]')
+        .exists()
+    ).toBe(false);
+  });
+
   it('com a criação pela Meta bloqueada, o oficial vai ao cadastro manual, sem prometer o Facebook', async () => {
     meta.bloqueada = true;
     const wrapper = await montar();
@@ -172,6 +204,12 @@ describe('AdicionarCanalPage', () => {
     expect(destino(oficial.find('[data-escolher]')).query).toEqual({
       provider: 'whatsapp_manual',
     });
+    // O botão principal já é o cadastro à mão: embaixo, só a Twilio.
+    expect(
+      oficial
+        .findAll('[data-outra-forma]')
+        .map(f => f.attributes('data-outra-forma'))
+    ).toEqual(['twilio']);
   });
 
   it('os quatro de todo dia ficam à vista; os outros, recolhidos até a pessoa abrir', async () => {
@@ -196,15 +234,7 @@ describe('AdicionarCanalPage', () => {
       wrapper
         .findAll('#novo-canal-outros [data-canal-novo]')
         .map(c => c.attributes('data-canal-novo'))
-    ).toEqual([
-      'telegram',
-      'line',
-      'sms',
-      'voice',
-      'whatsapp_call',
-      'whatsapp_provedor',
-      'api',
-    ]);
+    ).toEqual(['telegram', 'line', 'sms', 'voice', 'whatsapp_call', 'api']);
   });
 
   it('canal não liberado não leva a lugar nenhum: pede à equipe por e-mail e mostra o endereço', async () => {

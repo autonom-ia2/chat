@@ -1,4 +1,4 @@
-import { mount } from '@vue/test-utils';
+import { mount, flushPromises } from '@vue/test-utils';
 import { createStore } from 'vuex';
 import EscolhaDoCanalPorta from '../adicionar/EscolhaDoCanalPorta.vue';
 
@@ -21,6 +21,7 @@ vi.mock('dashboard/store', () => ({
   },
 }));
 
+const busca = vi.fn();
 const montar = () =>
   mount(EscolhaDoCanalPorta, {
     global: {
@@ -30,8 +31,10 @@ const montar = () =>
             'accounts/isFeatureEnabledonAccount': getter,
             'accounts/getAccount': conta,
           },
+          actions: { 'accounts/get': busca },
         }),
       ],
+      mocks: { $t: chave => chave },
       stubs: {
         AdicionarCanalPage: { template: '<div data-tela-nova />' },
         ChannelList: { template: '<div data-tela-antiga />' },
@@ -46,9 +49,23 @@ describe('EscolhaDoCanalPorta', () => {
 
   it('antes de a conta chegar (F5), nenhuma das duas: a antiga apagaria o ?oauth_error', () => {
     flag.contaCarregada = false;
+    busca.mockImplementation(() => new Promise(() => {}));
     const wrapper = montar();
+    expect(busca).toHaveBeenCalled();
     expect(wrapper.find('[data-tela-antiga]').exists()).toBe(false);
     expect(wrapper.find('[data-tela-nova]').exists()).toBe(false);
+    expect(wrapper.find('[data-conta-nao-carregou]').exists()).toBe(false);
+  });
+
+  it('se a conta não chega, diz isso e busca de novo, sem tela em branco', async () => {
+    flag.contaCarregada = false;
+    busca.mockReset();
+    busca.mockResolvedValue();
+    const wrapper = montar();
+    await flushPromises();
+    expect(wrapper.find('[data-conta-nao-carregou]').exists()).toBe(true);
+    await wrapper.find('[data-buscar-conta]').trigger('click');
+    expect(busca).toHaveBeenCalledTimes(2);
   });
 
   it('com a flag desligada, a escolha de sempre', () => {

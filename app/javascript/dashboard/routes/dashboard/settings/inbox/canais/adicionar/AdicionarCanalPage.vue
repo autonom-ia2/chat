@@ -74,6 +74,24 @@ const rotuloDoBotao = canal =>
         `CANAIS_DE_ATENDIMENTO.NOVO_CANAL.CANAL.${canal.id.toUpperCase()}.BOTAO`
       );
 
+// O WhatsApp oficial tem outras duas portas, para quem já tem conta: a Cloud API com o token à mão e a Twilio. Saem da
+// tela que perguntava "Meta ou Twilio" direto para o formulário certo. Sem o Facebook (sem o aplicativo ou com a criação
+// pela Meta bloqueada), o botão principal já é o cadastro à mão, e sobra só a Twilio.
+const outroJeitoAberto = ref(false);
+const outrasFormasDoOficial = computed(() => {
+  const formas = [{ id: 'TWILIO', provider: 'twilio' }];
+  if (entraPeloFacebook.value)
+    formas.unshift({ id: 'CLOUD', provider: 'whatsapp_manual' });
+  return formas.map(forma => ({
+    ...forma,
+    destino: {
+      name: 'settings_inboxes_page_channel',
+      params: { accountId: accountId.value, sub_page: 'whatsapp' },
+      query: { provider: forma.provider },
+    },
+  }));
+});
+
 const outrosAbertos = ref(false);
 
 // A volta do login do e-mail (Gmail, Outlook) com erro chega aqui com ?oauth_error. O parâmetro fica no endereço: a
@@ -333,7 +351,58 @@ const enderecoDaAjuda = canal =>
           :endereco-da-ajuda="enderecoDaAjuda(canal)"
           grande
           @pedir-para-liberar="pedirAjuda"
-        />
+        >
+          <template v-if="ehOficial(canal)" #alem>
+            <div class="flex flex-col items-center">
+              <button
+                type="button"
+                data-outro-jeito
+                :aria-expanded="outroJeitoAberto"
+                aria-controls="novo-canal-outro-jeito"
+                class="inline-flex items-center gap-1.5 px-2 text-sm text-center rounded-lg min-h-11 text-n-slate-11 hover:text-n-slate-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+                @click="outroJeitoAberto = !outroJeitoAberto"
+              >
+                {{
+                  entraPeloFacebook
+                    ? $t(
+                        'CANAIS_DE_ATENDIMENTO.NOVO_CANAL.CANAL.WHATSAPP.OUTRO_JEITO.ABRIR'
+                      )
+                    : $t(
+                        'CANAIS_DE_ATENDIMENTO.NOVO_CANAL.CANAL.WHATSAPP.OUTRO_JEITO.ABRIR_SO_TWILIO'
+                      )
+                }}
+                <span
+                  class="transition-transform i-lucide-chevron-down size-4 shrink-0"
+                  :class="{ 'rotate-180': outroJeitoAberto }"
+                  aria-hidden="true"
+                />
+              </button>
+              <ul
+                v-show="outroJeitoAberto"
+                id="novo-canal-outro-jeito"
+                class="flex flex-col w-full gap-2 p-0 m-0 mt-1 list-none"
+              >
+                <li
+                  v-for="forma in outrasFormasDoOficial"
+                  :key="forma.id"
+                  class="flex-1"
+                >
+                  <router-link
+                    :to="forma.destino"
+                    :data-outra-forma="forma.provider"
+                    class="flex items-center justify-center w-full gap-2 px-3 text-sm font-semibold text-center transition min-h-11 rounded-xl bg-n-solid-1 text-n-slate-12 ring-1 ring-inset ring-n-slate-7 hover:bg-n-alpha-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-n-blue-11"
+                  >
+                    {{
+                      $t(
+                        `CANAIS_DE_ATENDIMENTO.NOVO_CANAL.CANAL.WHATSAPP.OUTRO_JEITO.${forma.id}`
+                      )
+                    }}
+                  </router-link>
+                </li>
+              </ul>
+            </div>
+          </template>
+        </CartaoDeEscolha>
       </ul>
     </section>
 

@@ -28,7 +28,8 @@ const CANAIS = [
     chave: 'whatsapp',
     grupo: GRUPOS.WHATSAPP,
     caixa: { channel_type: INBOX_TYPES.WHATSAPP },
-    // Direto ao WhatsApp da Meta: a escolha entre Meta e Twilio fica em "Outros canais".
+    // Direto ao WhatsApp da Meta (cadastro incorporado: coexistência e número novo). A Cloud API à mão e a Twilio abrem
+    // embaixo do botão, em "Conectar de outro jeito".
     query: { provider: 'whatsapp' },
     pontos: [
       { chave: 'MUITA_GENTE', bom: true },
@@ -88,13 +89,6 @@ const CANAIS = [
   },
   {
     chave: 'whatsapp_call',
-    grupo: GRUPOS.OUTROS,
-    caixa: { channel_type: INBOX_TYPES.WHATSAPP },
-  },
-  {
-    // O WhatsApp por outro provedor (Twilio): a tela de sempre, que pergunta Meta ou Twilio.
-    chave: 'whatsapp',
-    id: 'whatsapp_provedor',
     grupo: GRUPOS.OUTROS,
     caixa: { channel_type: INBOX_TYPES.WHATSAPP },
   },

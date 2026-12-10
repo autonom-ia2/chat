@@ -149,7 +149,7 @@
       },
       "OUTROS": {
         "TITULO": "Outros canais",
-        "RESUMO": "Telegram, Line, SMS, ligações, outro WhatsApp e conexão com outro sistema",
+        "RESUMO": "Telegram, Line, SMS, ligações e conexão com outro sistema",
         "MOSTRAR": "Mostrar",
         "ESCONDER": "Esconder"
       },
@@ -173,6 +173,12 @@
             "MUITA_GENTE": "Mais seguro para mandar mensagem para muita gente",
             "META_COBRA": "A Meta cobra algumas mensagens",
             "CONTA_DA_EMPRESA": "Precisa da conta da empresa no Facebook"
+          },
+          "OUTRO_JEITO": {
+            "ABRIR": "Já usa a Cloud API ou a Twilio? Conectar de outro jeito",
+            "ABRIR_SO_TWILIO": "Seu número está na Twilio? Conectar de outro jeito",
+            "CLOUD": "Tenho o token da Cloud API",
+            "TWILIO": "Meu número está na Twilio"
           }
         },
         "INSTAGRAM": {
@@ -225,11 +231,6 @@
           "TEXTO": "Atenda aqui as ligações de voz para o número oficial.",
           "BOTAO": "Receber ligações"
         },
-        "WHATSAPP_PROVEDOR": {
-          "TITULO": "WhatsApp por outro provedor",
-          "TEXTO": "Para quem já tem o número do WhatsApp na Twilio.",
-          "BOTAO": "Escolher o provedor"
-        },
         "API": {
           "TITULO": "Conexão com outro sistema",
           "TEXTO": "Para quem cuida do seu sistema trazer as mensagens dele para cá.",
@@ -265,6 +266,10 @@
         "COPIAR": "Copiar o endereço",
         "COPIADO": "Endereço copiado",
         "NAO_COPIOU": "Não deu para copiar. Anote o endereço acima."
+      },
+      "CONTA_NAO_CARREGOU": {
+        "TEXTO": "Não deu para carregar a sua conta agora. Nada foi perdido.",
+        "BOTAO": "Carregar de novo"
       }
     }
   }

@@ -149,7 +149,7 @@
       },
       "OUTROS": {
         "TITULO": "Other channels",
-        "RESUMO": "Telegram, Line, SMS, calls, another WhatsApp and connection with another system",
+        "RESUMO": "Telegram, Line, SMS, calls and connection with another system",
         "MOSTRAR": "Show",
         "ESCONDER": "Hide"
       },
@@ -173,6 +173,12 @@
             "MUITA_GENTE": "Safer for messaging many people",
             "META_COBRA": "Meta charges for some messages",
             "CONTA_DA_EMPRESA": "Needs the company's Facebook account"
+          },
+          "OUTRO_JEITO": {
+            "ABRIR": "Already use the Cloud API or Twilio? Connect another way",
+            "ABRIR_SO_TWILIO": "Is your number on Twilio? Connect another way",
+            "CLOUD": "I have the Cloud API token",
+            "TWILIO": "My number is on Twilio"
           }
         },
         "INSTAGRAM": {
@@ -225,11 +231,6 @@
           "TEXTO": "Answer voice calls to the official number here.",
           "BOTAO": "Receive calls"
         },
-        "WHATSAPP_PROVEDOR": {
-          "TITULO": "WhatsApp through another provider",
-          "TEXTO": "For those who already have the WhatsApp number on Twilio.",
-          "BOTAO": "Choose the provider"
-        },
         "API": {
           "TITULO": "Connection with another system",
           "TEXTO": "For whoever runs your system to bring its messages here.",
@@ -265,6 +266,10 @@
         "COPIAR": "Copy the address",
         "COPIADO": "Address copied",
         "NAO_COPIOU": "Couldn't copy. Write down the address above."
+      },
+      "CONTA_NAO_CARREGOU": {
+        "TEXTO": "Couldn't load your account right now. Nothing was lost.",
+        "BOTAO": "Load again"
       }
     }
   }
