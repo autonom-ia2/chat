@@ -198,19 +198,20 @@ class Waha::Ligacoes::Ia::Ponte
     Rails.logger.error("[voz] fim da ponte call=#{@call_id} #{e.class}")
   end
 
-  # O cliente desligou: o motor avisa e o StatusJob fecha o registro. Nos outros casos quem desliga é a agente, e só o
-  # fim que este desligar fechou vai para o fim ruim (o registro fechado por outro caminho já teve o seu fim).
+  # O cliente desligou: o motor avisa e o StatusJob fecha o registro. Nos outros casos quem desliga é a agente, e o fim
+  # ruim vale mesmo se o registro fechou por outro caminho no mesmo instante (o cliente desligou a agente muda): o
+  # FimRuim só age uma vez por ligação.
   def desligar_conforme_o_fim
     return if @fim == :cliente
     return @ligacao.desligar(DESLIGOU) if @fim == :despedida && @cliente_falou
 
     motivo = motivo_ruim
-    fechou = case motivo
-             when :sem_audio then @ligacao.nao_falou(CAIU)
-             when :sem_som then @ligacao.desligar(SEM_SOM)
-             else @ligacao.desligar(CAIU)
-             end
-    @ligacao.fim_ruim(motivo) if fechou
+    case motivo
+    when :sem_audio then @ligacao.nao_falou(CAIU)
+    when :sem_som then @ligacao.desligar(SEM_SOM)
+    else @ligacao.desligar(CAIU)
+    end
+    @ligacao.fim_ruim(motivo)
   end
 
   # A despedida sem nada do cliente transcrito desde a saudação é a voz dele que não chegou (#3606 V6). Sem fim marcado,

@@ -63,11 +63,11 @@ describe Waha::Ligacoes::Ia::Ponte do
     expect(ligacao).not_to have_received(:fim_ruim)
   end
 
-  it 'o registro já tinha fechado por outro caminho: nada de mensagem nem aviso repetidos' do
+  it 'o registro fechou por outro caminho no mesmo instante (o cliente desligou a agente muda): o fim ruim vale' do
     allow(ligacao).to receive(:desligar).and_return(false)
 
     terminou(:ia_caiu)
 
-    expect(ligacao).not_to have_received(:fim_ruim)
+    expect(ligacao).to have_received(:fim_ruim).with(:ia_caiu)
   end
 end

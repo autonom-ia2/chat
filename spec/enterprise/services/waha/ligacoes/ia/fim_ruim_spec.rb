@@ -69,7 +69,7 @@ describe Waha::Ligacoes::Ia::FimRuim do
                                                        I18n.t('autonomia.voz.fim_ruim.cliente.caiu')])
   end
 
-  it 'uma vez por ligação: a ponte e a varredura chegando juntas não repetem a mensagem, a nota nem o aviso' do
+  it 'uma vez por ligação: a segunda chamada (a ponte e a varredura) não repete a mensagem, a nota nem o aviso' do
     2.times { described_class.avisar!(call: call, agent: bia, motivo: :ponte_parou) }
 
     expect(publicas.count).to eq(1)
