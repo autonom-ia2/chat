@@ -24,12 +24,14 @@ import { enderecoParaBaixar } from '../midia/enderecoParaBaixar';
 import {
   ANOTAR_LIGACAO,
   PROBLEMAS_DA_CHAVE,
+  RESUMO_SEM_FAZER,
   gravacaoDaLigacao,
   nomeNaFala,
   tempoDaFala,
 } from './ligacao';
 import { useResumoPedido } from './useResumoPedido';
 import ChaveDoResumo from './ChaveDoResumo.vue';
+import ResumoSemFazer from './ResumoSemFazer.vue';
 
 const props = defineProps({
   call: { type: Object, required: true },
@@ -71,6 +73,7 @@ const {
   pedido: resumoPedido,
   pedindo,
   pedidoFalhou,
+  tentou,
   pedir: tentarDeNovo,
 } = useResumoPedido(() => props.call.id, estado);
 const resumo = computed(() =>
@@ -249,43 +252,14 @@ const corDeQuemFalou = fala =>
         />
         <span>{{ t('LIGACAO_NO_PAINEL.GRAVACAO.FAZENDO') }}</span>
       </p>
-      <p
-        v-else-if="resumo === 'nao_deu' || resumo === 'sem_resumo'"
-        class="m-0 flex items-start gap-1.5"
-        :class="APOIO"
-        role="status"
-      >
-        <Icon
-          icon="i-lucide-sparkles"
-          class="size-4 shrink-0 mt-px"
-          :class="VERDE"
-        />
-        <span>
-          <template v-if="pedidoFalhou">
-            {{ t('LIGACAO_NO_PAINEL.GRAVACAO.TENTAR_FALHOU') }}
-          </template>
-          <template v-else-if="resumo === 'sem_resumo'">
-            {{ t('LIGACAO_NO_PAINEL.GRAVACAO.SEM_RESUMO') }}
-          </template>
-          <template v-else>
-            {{ t('LIGACAO_NO_PAINEL.GRAVACAO.NAO_DEU') }}
-          </template>
-          <button
-            type="button"
-            class="inline-flex items-center min-h-11 -my-3 ms-1 px-0 bg-transparent text-[14px] font-medium"
-            :class="VERDE"
-            :disabled="pedindo"
-            data-tentar-de-novo
-            @click="tentarDeNovo"
-          >
-            {{
-              resumo === 'sem_resumo'
-                ? t('LIGACAO_NO_PAINEL.GRAVACAO.RESUMIR')
-                : t('LIGACAO_NO_PAINEL.GRAVACAO.TENTAR_DE_NOVO')
-            }}
-          </button>
-        </span>
-      </p>
+      <ResumoSemFazer
+        v-else-if="RESUMO_SEM_FAZER.includes(resumo)"
+        :resumo="resumo"
+        :pedindo="pedindo"
+        :pedido-falhou="pedidoFalhou"
+        :tentou="tentou"
+        @tentar="tentarDeNovo"
+      />
 
       <!-- 2. Um toque para ouvir, e o Baixar ao lado -->
       <div class="flex items-center gap-1 -mx-1">
@@ -402,31 +376,11 @@ const corDeQuemFalou = fala =>
         v-if="problemaDaChave"
         :resumo="resumo"
         :conversation-id="conversationId"
-      >
-        <template #tentar>
-          <Button
-            v-if="resumo === 'sem_credito'"
-            :label="t('LIGACAO_NO_PAINEL.GRAVACAO.TENTAR_AGORA')"
-            variant="outline"
-            color="slate"
-            size="sm"
-            class="!h-11 !bg-n-solid-1 !text-n-slate-12"
-            :is-loading="pedindo"
-            data-tentar-agora
-            @click="tentarDeNovo"
-          />
-        </template>
-        <template #depois>
-          <p
-            v-if="pedidoFalhou"
-            class="m-0 ms-[30px]"
-            :class="APOIO"
-            role="status"
-          >
-            {{ t('LIGACAO_NO_PAINEL.GRAVACAO.TENTAR_FALHOU') }}
-          </p>
-        </template>
-      </ChaveDoResumo>
+        :pedindo="pedindo"
+        :pedido-falhou="pedidoFalhou"
+        :tentou="tentou"
+        @tentar="tentarDeNovo"
+      />
     </template>
   </div>
 </template>

@@ -246,10 +246,11 @@
       "TUDO_O_QUE_FOI_DITO": "Tudo o que foi dito",
       "VER_MAIS_FALAS": "Ver mais {n} falas",
       "ESCREVEU_AS": "{nome} escreveu às {hora}",
-      "RESUMO_EM_INSTANTES": "O resumo já está sendo feito e aparece aqui.",
       "VER_O_COMECO": "Ver o começo (mais {n} falas)",
       "NAO_GRAVADA_COM_FALAS": "O áudio não vai chegar, mas o que foi dito e o resumo ficam aqui.",
-      "ACRESCENTAR_ANOTACAO": "Acrescentar uma anotação"
+      "ACRESCENTAR_ANOTACAO": "Acrescentar uma anotação",
+      "NAO_DEU_DE_NOVO": "Tentamos de novo e ainda não deu.",
+      "AINDA_SEM_CREDITO": "Tentamos agora e o crédito ainda não chegou. O sistema tenta de novo sozinho a cada hora."
     },
     "CAIXA": {
       "ABA": "Ligações",
@@ -382,7 +383,8 @@
       "RESUMO_EM_INSTANTES": "O resumo fica pronto em instantes.",
       "DITO_NA_CONVERSA": "O que foi dito está na conversa.",
       "IA_NA_LIGACAO_AGORA": "{nome} está na ligação agora.",
-      "FILTRO_AGENTE_IA_CURTO": "Atendidas pela IA"
+      "FILTRO_AGENTE_IA_CURTO": "Atendidas pela IA",
+      "SELO_PASSADA_PELA_IA": "Passada pela IA"
     },
     "CHAVE_DA_IA": {
       "VEIO_DA_LIGACAO": "Você veio da ligação com {nome}. Depois de salvar a chave, você volta para ela e o resumo começa sozinho.",

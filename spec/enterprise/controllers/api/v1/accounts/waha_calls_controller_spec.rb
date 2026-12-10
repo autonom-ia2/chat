@@ -713,6 +713,29 @@ RSpec.describe 'WAHA Calls API (#3502)', type: :request do
     expect(response).to have_http_status(:unauthorized)
   end
 
+  # #3606: a ligação da agente de IA sem gravação se resume pelas falas dela; "Não deu" tem o mesmo "Tentar de novo".
+  it 'pede de novo o resumo das falas da agente de IA na ligação que terminou sem gravação' do
+    call.update!(status: 'completed', meta: { 'agente_ia' => 7, 'falas_ao_vivo' => [{ 'lado' => 'cliente', 'texto' => 'Oi', 't' => 1 }],
+                                              'resumo' => { 'estado' => 'nao_deu' } })
+
+    expect { post "#{base}/#{call.id}/resumir", headers: agent.create_new_auth_token, as: :json }
+      .to have_enqueued_job(Waha::Ligacoes::ResumoJob).with(call.id)
+
+    expect(response).to have_http_status(:accepted)
+    expect(Waha::Ligacoes::Resumo.estado(call.reload)).to eq('fazendo')
+  end
+
+  it 'sem gravação e sem as falas da agente de IA, ou com a ligação em curso, não há o que resumir' do
+    call.update!(status: 'completed', meta: { 'agente_ia' => 7, 'resumo' => { 'estado' => 'nao_deu' } })
+    post "#{base}/#{call.id}/resumir", headers: agent.create_new_auth_token, as: :json
+    expect(response).to have_http_status(:unprocessable_entity)
+
+    call.update!(status: 'in_progress', meta: { 'agente_ia' => 7, 'falas_ao_vivo' => [{ 'lado' => 'cliente', 'texto' => 'Oi', 't' => 1 }] })
+    expect { post "#{base}/#{call.id}/resumir", headers: agent.create_new_auth_token, as: :json }
+      .not_to have_enqueued_job(Waha::Ligacoes::ResumoJob)
+    expect(response).to have_http_status(:unprocessable_entity)
+  end
+
   it 'não começa um segundo resumo: o que está sendo feito agora ou já pronto responde 409' do
     call.update!(status: 'completed', meta: { 'gravacao' => { 'estado' => 'pronta' },
                                               'resumo' => { 'estado' => 'fazendo', 'em' => Time.current.to_i } })

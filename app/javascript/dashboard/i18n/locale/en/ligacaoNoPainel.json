@@ -246,10 +246,11 @@
       "TUDO_O_QUE_FOI_DITO": "Everything that was said",
       "VER_MAIS_FALAS": "See {n} more lines",
       "ESCREVEU_AS": "{nome} wrote at {hora}",
-      "RESUMO_EM_INSTANTES": "The summary is already being made and shows up here.",
       "VER_O_COMECO": "See the beginning ({n} more lines)",
       "NAO_GRAVADA_COM_FALAS": "The audio will not arrive, but what was said and the summary stay here.",
-      "ACRESCENTAR_ANOTACAO": "Add a note"
+      "ACRESCENTAR_ANOTACAO": "Add a note",
+      "NAO_DEU_DE_NOVO": "We tried again and it still didn't work.",
+      "AINDA_SEM_CREDITO": "We just tried and the credit hasn't arrived yet. The system tries again on its own every hour."
     },
     "CAIXA": {
       "ABA": "Calls",
@@ -382,7 +383,8 @@
       "RESUMO_EM_INSTANTES": "The summary will be ready in a moment.",
       "DITO_NA_CONVERSA": "What was said is in the conversation.",
       "IA_NA_LIGACAO_AGORA": "{nome} is on the call now.",
-      "FILTRO_AGENTE_IA_CURTO": "Answered by AI"
+      "FILTRO_AGENTE_IA_CURTO": "Answered by AI",
+      "SELO_PASSADA_PELA_IA": "Passed on by the AI"
     },
     "CHAVE_DA_IA": {
       "VEIO_DA_LIGACAO": "You came from the call with {nome}. After saving the key, you go back to it and the summary starts on its own.",

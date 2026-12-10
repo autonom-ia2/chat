@@ -393,6 +393,7 @@ const icone = computed(() => {
       v-if="comFalasDaAgente"
       v-model:aberta="falasAbertas"
       :call-id="resumo.callId"
+      :ligacao-id="call?.id"
       :agente="resumo.agente"
       :encerrada="!comAgenteEmCurso"
       :do-servidor="falasGuardadas"

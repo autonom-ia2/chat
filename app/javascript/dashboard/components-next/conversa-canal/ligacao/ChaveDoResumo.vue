@@ -1,7 +1,8 @@
 <script setup>
 // O resumo da ligação parou pela chave da OpenAI da conta (sem chave, chave recusada, sem crédito): quem pode resolver
 // vê o que fazer e o botão; quem não pode, o nome de quem resolve. Vale para a gravação (#3508) e para o que a agente
-// de IA disse sem gravação (#3606). O slot recebe o "Tentar agora" de quem sabe pedir o resumo de novo.
+// de IA disse sem gravação (#3606). Sem crédito, "Tentar agora" (a conta pôs crédito e não precisa esperar a próxima
+// tentativa sozinha): quem usa pede pelo useResumoPedido e passa o andamento do pedido.
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
@@ -19,7 +20,12 @@ const props = defineProps({
   // sem_chave | chave_invalida | sem_credito
   resumo: { type: String, required: true },
   conversationId: { type: Number, default: null },
+  pedindo: { type: Boolean, default: false },
+  pedidoFalhou: { type: Boolean, default: false },
+  // O servidor aceitou o "Tentar agora" e o crédito ainda não chegou: diz que tentou.
+  tentou: { type: Boolean, default: false },
 });
+const emit = defineEmits(['tentar']);
 
 const { t } = useI18n();
 const router = useRouter();
@@ -73,9 +79,33 @@ const irParaAChave = () => {
         data-ir-para-a-chave
         @click="irParaAChave"
       />
-      <slot name="tentar" />
+      <Button
+        v-if="resumo === 'sem_credito'"
+        :label="t('LIGACAO_NO_PAINEL.GRAVACAO.TENTAR_AGORA')"
+        variant="outline"
+        color="slate"
+        size="sm"
+        class="!h-11 !bg-n-solid-1 !text-n-slate-12"
+        :is-loading="pedindo"
+        data-tentar-agora
+        @click="emit('tentar')"
+      />
     </div>
-    <slot name="depois" />
+    <p
+      v-if="pedidoFalhou"
+      class="m-0 ms-[30px] text-[13px] leading-[18px] text-[#3B3B3B] dark:text-[#D1D1D1]"
+      role="status"
+    >
+      {{ t('LIGACAO_NO_PAINEL.GRAVACAO.TENTAR_FALHOU') }}
+    </p>
+    <p
+      v-else-if="tentou && resumo === 'sem_credito'"
+      class="m-0 ms-[30px] text-[13px] leading-[18px] text-[#3B3B3B] dark:text-[#D1D1D1]"
+      role="status"
+      data-ainda-sem-credito
+    >
+      {{ t('LIGACAO_NO_PAINEL.CONVERSA.AINDA_SEM_CREDITO') }}
+    </p>
   </div>
   <p
     v-else

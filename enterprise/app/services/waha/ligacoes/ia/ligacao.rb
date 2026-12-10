@@ -103,6 +103,13 @@ class Waha::Ligacoes::Ia::Ligacao
     Autonomia::Agents::Voz::Parada.limpar(@call.account_id)
   end
 
+  # A ligação que a agente de IA atendeu, já terminada, com as falas guardadas (#3606): o resumo sai delas, sem a
+  # gravação. A que ainda está em curso ganharia um resumo do começo, e o fim (Fim.pedir_o_resumo_das_falas) não pediria outro.
+  def self.terminou_com_falas?(call)
+    meta = call.meta.to_h
+    call.terminal? && meta[Waha::Ligacoes::Ia::Atendimento::MARCA].present? && meta[FALAS].present?
+  end
+
   def self.contar_que_nao_atendeu(call, agent, motivo)
     Waha::Ligacoes::LinhaDaConversa.acrescentar!(call.inbox, call.provider_call_id,
                                                  'ia_nao_atendeu' => { 'nome' => agent.name, 'motivo' => motivo, 'agente_id' => agent.id })

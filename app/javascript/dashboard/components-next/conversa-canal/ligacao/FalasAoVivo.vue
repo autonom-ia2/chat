@@ -10,10 +10,19 @@ import { useI18n } from 'vue-i18n';
 import { useLigacoesWahaStore } from 'dashboard/stores/ligacoesWaha';
 import { useConversaDaTela } from '../conversaDaTela';
 import ChaveDoResumo from './ChaveDoResumo.vue';
-import { PROBLEMAS_DA_CHAVE, falasDaAgente, nomeNaFala } from './ligacao';
+import ResumoSemFazer from './ResumoSemFazer.vue';
+import {
+  PROBLEMAS_DA_CHAVE,
+  RESUMO_SEM_FAZER,
+  falasDaAgente,
+  nomeNaFala,
+} from './ligacao';
+import { useResumoPedido } from './useResumoPedido';
 
 const props = defineProps({
   callId: { type: String, default: '' },
+  // O id da ligação no painel, para pedir o resumo de novo.
+  ligacaoId: { type: Number, default: null },
   agente: { type: String, default: '' },
   // A ligação terminou: "Tudo o que foi dito", sem o "ao vivo".
   encerrada: { type: Boolean, default: false },
@@ -54,23 +63,42 @@ const rotuloDoBotao = computed(() => {
     ? t('LIGACAO_NO_PAINEL.CONVERSA.VER_MAIS_FALAS', { n: sobram.value })
     : t('LIGACAO_NO_PAINEL.CONVERSA.VER_O_COMECO', { n: sobram.value });
 });
+// "Tentar de novo" e "Tentar agora": o mesmo pedido da gravação. Logo depois do toque, "fazendo" até o servidor mandar
+// o estado novo do resumo.
+const {
+  pedido,
+  pedindo,
+  pedidoFalhou,
+  tentou,
+  pedir: tentarDeNovo,
+} = useResumoPedido(
+  () => props.ligacaoId,
+  computed(() => ({ resumo: props.resumo?.estado, resumoEm: props.resumo?.em }))
+);
+const estadoDoResumo = computed(() =>
+  pedido.value ? 'fazendo' : props.resumo?.estado
+);
 const resumoPronto = computed(
-  () => props.resumo?.estado === 'pronto' && Boolean(props.resumo.quis)
+  () => estadoDoResumo.value === 'pronto' && Boolean(props.resumo.quis)
 );
 // O servidor marca "fazendo" ao pedir o resumo das falas, no fim da ligação: só então a linha promete. Sem estado,
-// parado pela chave ou "não deu", nada é prometido (o "fazendo" preso vira "não deu" no servidor, #3565).
+// nada é prometido (o "fazendo" preso vira "não deu" no servidor, #3565).
 const fazendoResumo = computed(
-  () => props.encerrada && props.resumo?.estado === 'fazendo'
+  () => props.encerrada && estadoDoResumo.value === 'fazendo'
 );
-// O resumo parou: pela chave da conta, quem resolve e o botão (o mesmo da gravação); "não deu", o aviso, e o que foi
-// dito continua logo abaixo.
+// O resumo parou: pela chave da conta, quem resolve e o botão (o mesmo da gravação); "não deu" ou sem resumo, o aviso
+// com "Tentar de novo" ou "Resumir". O que foi dito continua logo abaixo. Sem o id da ligação, não há como pedir.
 const chaveParada = computed(() =>
-  props.encerrada && PROBLEMAS_DA_CHAVE.includes(props.resumo?.estado)
-    ? props.resumo.estado
+  props.encerrada && PROBLEMAS_DA_CHAVE.includes(estadoDoResumo.value)
+    ? estadoDoResumo.value
     : null
 );
-const resumoNaoDeu = computed(
-  () => props.encerrada && props.resumo?.estado === 'nao_deu'
+const resumoSemFazer = computed(() =>
+  props.encerrada &&
+  props.ligacaoId &&
+  RESUMO_SEM_FAZER.includes(estadoDoResumo.value)
+    ? estadoDoResumo.value
+    : null
 );
 </script>
 
@@ -118,26 +146,27 @@ const resumoNaoDeu = computed(
         class="i-lucide-sparkles size-4 shrink-0 mt-px text-[#008069] dark:text-[#21C063]"
         aria-hidden="true"
       />
-      <span>{{ t('LIGACAO_NO_PAINEL.CONVERSA.RESUMO_EM_INSTANTES') }}</span>
+      <span>{{ t('LIGACAO_NO_PAINEL.GRAVACAO.FAZENDO') }}</span>
     </p>
     <ChaveDoResumo
       v-else-if="chaveParada"
       :resumo="chaveParada"
       :conversation-id="conversationId"
+      :pedindo="pedindo"
+      :pedido-falhou="pedidoFalhou"
+      :tentou="tentou"
       class="mb-1"
+      @tentar="tentarDeNovo"
     />
-    <p
-      v-else-if="resumoNaoDeu"
-      class="m-0 flex items-start gap-1.5 pb-1 text-[13px] leading-[18px] text-[#3B3B3B] dark:text-[#D1D1D1]"
-      role="status"
-      data-resumo-nao-deu
-    >
-      <span
-        class="i-lucide-sparkles size-4 shrink-0 mt-px text-[#8696A0]"
-        aria-hidden="true"
-      />
-      <span>{{ t('LIGACAO_NO_PAINEL.GRAVACAO.NAO_DEU') }}</span>
-    </p>
+    <ResumoSemFazer
+      v-else-if="resumoSemFazer"
+      :resumo="resumoSemFazer"
+      :pedindo="pedindo"
+      :pedido-falhou="pedidoFalhou"
+      :tentou="tentou"
+      class="pb-1"
+      @tentar="tentarDeNovo"
+    />
     <slot />
     <p
       class="flex items-center gap-1.5 m-0 text-[13px] font-medium"

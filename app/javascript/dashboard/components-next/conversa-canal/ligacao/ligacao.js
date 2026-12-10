@@ -134,6 +134,8 @@ export const PROBLEMAS_DA_CHAVE = [
   'chave_invalida',
   'sem_credito',
 ];
+// O resumo que não saiu ("não deu") ou nunca foi feito: "Tentar de novo" ou "Resumir" (ResumoSemFazer).
+export const RESUMO_SEM_FAZER = ['nao_deu', 'sem_resumo'];
 
 // O que o cartão mostra: o estado da gravação e o do resumo. Gravação guardada ainda sem
 // resumo é o resumo começando (o servidor marca "fazendo" logo em seguida).

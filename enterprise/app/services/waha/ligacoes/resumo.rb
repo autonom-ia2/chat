@@ -73,6 +73,11 @@ class Waha::Ligacoes::Resumo
     estado(call) == 'fazendo' && !preso?(call)
   end
 
+  # Dá para pedir o resumo (de novo): a gravação guardada, ou as falas da agente de IA da ligação que já terminou (#3606).
+  def self.pode_refazer?(call)
+    Waha::Ligacoes::Gravacao::GUARDADAS.include?(Waha::Ligacoes::Gravacao.estado(call)) || Waha::Ligacoes::Ia::Ligacao.terminou_com_falas?(call)
+  end
+
   # O `fazendo` que passou da trava: o job morreu no meio ou nunca rodou. Pode ser pedido de novo.
   def self.preso?(call)
     estado(call) == 'fazendo' && em(call) <= TRAVA_TTL.seconds.ago.to_i

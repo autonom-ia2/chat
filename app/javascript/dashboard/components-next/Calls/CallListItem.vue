@@ -57,8 +57,15 @@ const motivoDaSaida = computed(() => {
 });
 
 // #3606 (P4): a ligação que a agente de IA atendeu não tem pessoa da equipe (`agent`): quem atendeu é ela, com o selo.
+// A que ela atendeu e passou para uma pessoa mostra a pessoa, com "Passada pela IA": o filtro "Atendidas pela agente de
+// IA" traz as duas, porque a IA atendeu primeiro.
 const quemAtendeu = computed(() => {
-  if (props.call.agent) return { ...props.call.agent, ia: false };
+  if (props.call.agent)
+    return {
+      ...props.call.agent,
+      ia: false,
+      passadaPelaIa: Boolean(props.call.agenteIa?.name),
+    };
   if (props.call.agenteIa?.name)
     return { name: props.call.agenteIa.name, avatar: '', ia: true };
   return null;
@@ -183,12 +190,16 @@ const conversationRoute = computed(() => ({
             {{ quemAtendeu.name }}
           </span>
           <span
-            v-if="quemAtendeu.ia"
+            v-if="quemAtendeu.ia || quemAtendeu.passadaPelaIa"
             class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-label-small bg-n-teal-3 text-n-teal-11 shrink-0"
             data-selo-agente-ia
           >
             <Icon icon="i-lucide-sparkles" class="size-3" />
-            {{ t('LIGACAO_NO_PAINEL.CONVERSA.SELO_IA') }}
+            {{
+              quemAtendeu.ia
+                ? t('LIGACAO_NO_PAINEL.CONVERSA.SELO_IA')
+                : t('LIGACAO_NO_PAINEL.PAGINA.SELO_PASSADA_PELA_IA')
+            }}
           </span>
           <span
             v-if="motivoDaSaida"
@@ -288,12 +299,16 @@ const conversationRoute = computed(() => ({
               </span>
             </span>
             <span
-              v-if="quemAtendeu.ia"
+              v-if="quemAtendeu.ia || quemAtendeu.passadaPelaIa"
               class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-label-small bg-n-teal-3 text-n-teal-11 shrink-0"
               data-selo-agente-ia
             >
               <Icon icon="i-lucide-sparkles" class="size-3" />
-              {{ t('LIGACAO_NO_PAINEL.CONVERSA.SELO_IA') }}
+              {{
+                quemAtendeu.ia
+                  ? t('LIGACAO_NO_PAINEL.CONVERSA.SELO_IA')
+                  : t('LIGACAO_NO_PAINEL.PAGINA.SELO_PASSADA_PELA_IA')
+              }}
             </span>
             <span
               v-if="motivoDaSaida"

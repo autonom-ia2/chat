@@ -8,19 +8,10 @@ class Waha::Ligacoes::ResumosParadosJob < ApplicationJob
 
   def perform(account_id)
     Call.waha.where(account_id: account_id, created_at: JANELA.ago..).find_each do |call|
-      next unless Waha::Ligacoes::Gravacao::GUARDADAS.include?(Waha::Ligacoes::Gravacao.estado(call)) || falas_da_agente?(call)
+      next unless Waha::Ligacoes::Resumo.pode_refazer?(call)
       next if Waha::Ligacoes::Resumo.feito_ou_fazendo?(call)
 
       Waha::Ligacoes::ResumoJob.perform_later(call.id)
     end
-  end
-
-  private
-
-  # #3606 (P6): a ligação da agente de IA se resume pelas falas dela, sem gravação. Só a que já terminou: a que ainda
-  # está em curso ganharia um resumo do começo, e o fim (Fim.pedir_o_resumo_das_falas) não pediria outro.
-  def falas_da_agente?(call)
-    meta = call.meta.to_h
-    call.terminal? && meta[Waha::Ligacoes::Ia::Atendimento::MARCA].present? && meta[Waha::Ligacoes::Ia::Ligacao::FALAS].present?
   end
 end
