@@ -555,13 +555,18 @@ describe('ReplyBox', () => {
       expect(topPanel(wrapper).mode).toBe(REPLY_EDITOR_MODES.NOTE);
 
       const inserida = vi.fn();
+      const aceito = vi.fn();
       emitter.on(BUS_EVENTS.INSERT_INTO_RICH_EDITOR, inserida);
-      emitter.emit(ESCREVER_PARA_O_CLIENTE, 'Oi! Vi que você ligou.');
+      emitter.emit(ESCREVER_PARA_O_CLIENTE, {
+        texto: 'Oi! Vi que você ligou.',
+        aceito,
+      });
       await flushPromises();
       emitter.off(BUS_EVENTS.INSERT_INTO_RICH_EDITOR, inserida);
 
       expect(topPanel(wrapper).mode).toBe(REPLY_EDITOR_MODES.REPLY);
       expect(inserida).toHaveBeenCalledWith('Oi! Vi que você ligou.');
+      expect(aceito).toHaveBeenCalled();
     });
 
     it('com a resposta ao cliente travada, o texto não vai para a nota', async () => {
@@ -572,12 +577,18 @@ describe('ReplyBox', () => {
       await nextTick();
 
       const inserida = vi.fn();
+      const aceito = vi.fn();
       emitter.on(BUS_EVENTS.INSERT_INTO_RICH_EDITOR, inserida);
-      emitter.emit(ESCREVER_PARA_O_CLIENTE, 'Oi! Vi que você ligou.');
+      emitter.emit(ESCREVER_PARA_O_CLIENTE, {
+        texto: 'Oi! Vi que você ligou.',
+        aceito,
+      });
       await flushPromises();
       emitter.off(BUS_EVENTS.INSERT_INTO_RICH_EDITOR, inserida);
 
       expect(inserida).not.toHaveBeenCalled();
+      // O cartão da ligação continua, com o botão, para tentar de novo depois de atribuir.
+      expect(aceito).not.toHaveBeenCalled();
       expect(wrapper.vm.message).toBe('');
     });
   });

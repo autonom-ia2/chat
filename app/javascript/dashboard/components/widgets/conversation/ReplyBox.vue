@@ -2118,12 +2118,13 @@ export default {
     // #3530: "Escrever para o cliente" (ligação) põe a mensagem pronta em "Responder". Na nota, sai dela antes: a
     // troca carrega o rascunho da resposta no próximo ciclo, e o texto entra depois, sem apagar o que já estava ali.
     // Com a resposta ao cliente travada (a conversa ainda com o atendimento automático), o texto não vai para a nota:
-    // a pessoa lê o passo que falta.
-    escreverParaOCliente(texto) {
+    // a pessoa lê o passo que falta, e quem pediu (o cartão) continua com o botão.
+    escreverParaOCliente({ texto, aceito } = {}) {
       if (!this.canSendPublicReply) {
         useAlert(this.$t('LIGACAO_NO_PAINEL.CONVERSA.RESPOSTA_TRAVADA'));
         return;
       }
+      aceito?.();
       const inserir = () =>
         emitter.emit(BUS_EVENTS.INSERT_INTO_RICH_EDITOR, texto);
       if (!this.isPrivate) {

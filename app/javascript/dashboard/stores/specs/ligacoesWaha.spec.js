@@ -42,7 +42,7 @@ describe('ligações da caixa WAHA no painel (#3502)', () => {
       toque(1, {
         agente: 'Bia',
         agente_ate: 1800000000,
-        tocando_desde: 1799999990,
+        tocando_ha: 10,
       })
     );
     ligacoes.tocou(toque(2));
@@ -51,8 +51,10 @@ describe('ligações da caixa WAHA no painel (#3502)', () => {
       agente: 'Bia',
       agenteAte: 1800000000000,
       // O limite do toque conta de quando ele começou, não de quando a página abriu.
-      chegouEm: 1799999990000,
     });
+    expect(
+      Date.now() - ligacoes.ligacoes.find(l => l.id === 1).chegouEm
+    ).toBeGreaterThanOrEqual(10000);
     expect(ligacoes.ligacoes.find(l => l.id === 2)).toMatchObject({
       agente: '',
       agenteAte: null,

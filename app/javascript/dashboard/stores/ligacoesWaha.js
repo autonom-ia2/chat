@@ -39,8 +39,9 @@ export const daLigacao = data => ({
   },
   estado: ESTADOS.TOCANDO,
   // Quando o toque chegou aqui (ms), para o limite do toque.
-  // Quem abriu a página com a ligação já tocando (#3530) recebe quando ela começou: o limite conta dali.
-  chegouEm: data.tocando_desde ? data.tocando_desde * 1000 : Date.now(),
+  // Quem abriu a página com a ligação já tocando (#3530) recebe há quantos segundos ela toca: o limite conta dali,
+  // sem depender do relógio do computador bater com o do servidor.
+  chegouEm: Date.now() - (data.tocando_ha || 0) * 1000,
   // Quando a conversa começou (ms), para o relógio do cartão.
   inicio: null,
   duracaoFinal: null,

@@ -91,12 +91,11 @@ const rotuloDoAviso = computed(() => {
 // A agente parou: a mensagem não pede para o cliente ligar de novo (ninguém atenderia), pede para ele escrever.
 const escrever = () => {
   const nome = primeiroNomeDoCliente(conversa.value?.meta?.sender?.name);
-  emitter.emit(
-    ESCREVER_PARA_O_CLIENTE,
-    nome
+  emitter.emit(ESCREVER_PARA_O_CLIENTE, {
+    texto: nome
       ? t('LIGACAO_NO_PAINEL.CARTAO.RASCUNHO_PARADA', { nome })
-      : t('LIGACAO_NO_PAINEL.CARTAO.RASCUNHO_PARADA_SEM_NOME')
-  );
+      : t('LIGACAO_NO_PAINEL.CARTAO.RASCUNHO_PARADA_SEM_NOME'),
+  });
 };
 </script>
 

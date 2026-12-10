@@ -211,7 +211,7 @@
       "QUEM_CUIDA_DA_CONTA": "quem cuida da conta",
       "RESPOSTA_TRAVADA": "Esta conversa ainda está com o atendimento automático. Atribua a conversa a você e toque em \"Escrever para o cliente\" de novo.",
       "IA_AVISANDO": "Avisando…",
-      "IA_AVISAMOS": "Avisamos {admin} no sino do painel",
+      "IA_AVISAMOS": "Avisamos {admin} pelo sino",
       "IA_AVISO_FALHOU": "Não deu para avisar {admin} agora. Toque em \"Avisar\" de novo ou fale com {admin} direto.",
       "CLIENTE_SEM_RESPOSTA": "O cliente ficou sem resposta.",
       "AO_VIVO_ESPERANDO": "{nome} está conversando com o cliente. O que for dito daqui em diante aparece aqui, e no fim fica o resumo.",

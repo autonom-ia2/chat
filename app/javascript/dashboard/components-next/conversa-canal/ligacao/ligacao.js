@@ -124,7 +124,8 @@ export const ligacaoDaCloudNoCartao = ({ chamada, enviada, anexos }) => {
 // O botão "Anotar o que foi combinado" pede à caixa de escrever uma nota privada já começada.
 export const ANOTAR_LIGACAO = 'conversaCanal:anotarLigacao';
 // #3530: "Escrever para o cliente" põe a mensagem pronta na caixa de escrever já em "Responder" (saindo da nota
-// privada, se estava nela), para a mensagem não virar nota sem ninguém perceber.
+// privada, se estava nela), para a mensagem não virar nota sem ninguém perceber. Leva `{ texto, aceito }`: `aceito`
+// só é chamado quando o texto entrou (com a resposta travada, quem pediu continua com o botão).
 export const ESCREVER_PARA_O_CLIENTE = 'conversaCanal:escreverParaOCliente';
 
 export const GRAVACAO_GUARDADA = ['pronta', 'parcial'];

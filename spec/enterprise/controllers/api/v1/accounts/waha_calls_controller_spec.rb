@@ -105,7 +105,7 @@ RSpec.describe 'WAHA Calls API (#3502)', type: :request do
     get "#{base}/ativa", params: { tocando: 1 }, headers: agent.create_new_auth_token
 
     expect(response.parsed_body).to include('id' => call.id, 'status' => 'ringing', 'agente' => 'Bia', 'agente_ate' => 1_800_000_000,
-                                            'tocando_desde' => call.created_at.to_i)
+                                            'tocando_ha' => be_between(0, 5))
   end
 
   it 'quem não pode ver a conversa não recebe a ligação que toca, nem os dados do cliente' do

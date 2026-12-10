@@ -757,17 +757,21 @@ const rascunho = ligacao => {
 };
 
 // "Escrever para o cliente": a mensagem pronta já na caixa de escrever da conversa. Nada é enviado.
+// Na conversa aberta, o cartão só sai quando o texto entrou: com a resposta travada, ele fica para tentar de novo.
 const escrever = ligacao => {
   const texto = t(rascunho(ligacao));
   if (naConversa(ligacao)) {
-    emitter.emit(ESCREVER_PARA_O_CLIENTE, texto);
-  } else {
-    store.dispatch('draftMessages/set', {
-      key: `draft-${ligacao.conversationDisplayId}-reply`,
-      message: texto,
+    emitter.emit(ESCREVER_PARA_O_CLIENTE, {
+      texto,
+      aceito: () => ligacoes.remover(ligacao.id),
     });
-    irParaConversa(ligacao);
+    return;
   }
+  store.dispatch('draftMessages/set', {
+    key: `draft-${ligacao.conversationDisplayId}-reply`,
+    message: texto,
+  });
+  irParaConversa(ligacao);
   ligacoes.remover(ligacao.id);
 };
 

@@ -106,9 +106,10 @@ describe('ResolverDaIa', () => {
     });
 
     await wrapper.get('[data-escrever-para-o-cliente]').trigger('click');
-    expect(pedida).toHaveBeenCalledWith(
-      'Oi, Carla! Vi que você ligou e não consegui atender agora. Me conta aqui o que você precisa que eu já te respondo.'
-    );
+    expect(pedida).toHaveBeenCalledWith({
+      texto:
+        'Oi, Carla! Vi que você ligou e não consegui atender agora. Me conta aqui o que você precisa que eu já te respondo.',
+    });
     emitter.off(ESCREVER_PARA_O_CLIENTE, pedida);
   });
 
@@ -120,7 +121,9 @@ describe('ResolverDaIa', () => {
     });
 
     await wrapper.get('[data-escrever-para-o-cliente]').trigger('click');
-    expect(pedida).toHaveBeenCalledWith(TEXTO.CARTAO.RASCUNHO_PARADA_SEM_NOME);
+    expect(pedida).toHaveBeenCalledWith({
+      texto: TEXTO.CARTAO.RASCUNHO_PARADA_SEM_NOME,
+    });
     emitter.off(ESCREVER_PARA_O_CLIENTE, pedida);
   });
 
