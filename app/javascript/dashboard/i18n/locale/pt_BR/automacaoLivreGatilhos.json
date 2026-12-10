@@ -6,6 +6,9 @@
       "CONVERSA_RESOLVIDA": "Quando uma conversa é resolvida",
       "MENSAGEM_CRIADA": "Quando chega uma mensagem",
       "MENSAGEM_FALHOU": "Quando uma mensagem ao cliente falha",
+      "LIGACAO_RECEBIDA": "Quando o cliente liga",
+      "LIGACAO_PERDIDA": "Quando uma ligação do cliente não é atendida",
+      "LIGACAO_ENCERRADA_COM_RESUMO": "Quando uma ligação termina e o resumo fica pronto",
       "CARD_CRIADO": "Quando um card é criado",
       "CARD_ENTROU_NA_ETAPA": "Quando o card entra numa etapa",
       "CARD_SAIU_DA_ETAPA": "Quando o card sai de uma etapa",
@@ -101,6 +104,7 @@
     },
     "GRUPOS_DO_GATILHO": {
       "CONVERSA": "Conversa e mensagem",
+      "LIGACAO": "Ligação",
       "CARD": "Card do funil",
       "REUNIAO": "Reunião",
       "TEMPO": "Tempo",
@@ -158,6 +162,11 @@
     },
     "GATILHO_DE_COMPRA": {
       "ERRO_FAIXAS": "Não consegui carregar os grupos de compra. Feche e abra de novo."
+    },
+    "GATILHO_DE_LIGACAO": {
+      "AVISO_RECEBIDA": "Começa assim que a ligação toca, antes de alguém atender. Vale para toda ligação que o cliente faz.",
+      "AVISO_PERDIDA": "Conta a ligação que acabou sem ninguém falar com o cliente. Se a equipe, a agente de IA ou o celular da empresa atendeu, não conta.",
+      "AVISO_COM_RESUMO": "Só acontece quando a ligação tem resumo: ela precisa estar gravada, e a conta precisa da chave da OpenAI, em Configurações › Integrações."
     },
     "GATILHO_DE_REUNIAO": {
       "QUALQUER_PAGINA": "Qualquer página",

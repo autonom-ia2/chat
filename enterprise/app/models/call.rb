@@ -62,6 +62,8 @@ class Call < ApplicationRecord
   has_one_attached :recording
   # #3508: a gravação (recording_url) e o resumo da ligação WAHA.
   include Waha::Ligacoes::GravacaoDoRegistro
+  # #3637: recebida, perdida e encerrada com resumo, para a Automação e o CRM.
+  include Call::Eventos
 
   # Snapshot the inbox's "Record calls" setting so every leg of a call agrees and a mid-call toggle can't change it.
   before_create { self.recording_enabled = inbox.channel.try(:recording_enabled?) }

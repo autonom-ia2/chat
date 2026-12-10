@@ -103,6 +103,18 @@ const avisoDeTempo = computed(() => {
   return null;
 });
 
+// #3637: os gatilhos da ligação dizem o que conta, e o do resumo, o que ele
+// precisa (a gravação e a chave da OpenAI da conta): sem isso nunca dispara.
+const AVISOS_DA_LIGACAO = {
+  'ligacao.recebida': 'AUTOMACAO_LIVRE.GATILHO_DE_LIGACAO.AVISO_RECEBIDA',
+  'ligacao.perdida': 'AUTOMACAO_LIVRE.GATILHO_DE_LIGACAO.AVISO_PERDIDA',
+  'ligacao.encerrada_com_resumo':
+    'AUTOMACAO_LIVRE.GATILHO_DE_LIGACAO.AVISO_COM_RESUMO',
+};
+const avisoDaLigacao = computed(
+  () => AVISOS_DA_LIGACAO[props.modelValue?.tipo] || null
+);
+
 // Dias: o "parado" conta de 1 dia em diante; o de data aceita 0 (o próprio dia).
 const MAXIMO_DE_DIAS = 365;
 const minimoDeDias = computed(() => (pede('campo') ? 0 : 1));
@@ -563,6 +575,13 @@ const mudar = (nome, valor) => {
       class="px-4 py-3 mb-0 text-sm rounded-xl bg-n-amber-3 text-n-amber-12"
     >
       {{ $t(avisoDeTempo) }}
+    </p>
+    <p
+      v-if="avisoDaLigacao"
+      data-aviso-ligacao
+      class="px-4 py-3 mb-0 text-sm rounded-xl bg-n-amber-3 text-n-amber-12"
+    >
+      {{ $t(avisoDaLigacao) }}
     </p>
   </div>
 </template>

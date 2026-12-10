@@ -98,5 +98,11 @@ module Events::Types
   PROSPECTING_LEAD_UPDATED = 'prospecting.lead.updated'
   # as conversas do período em que o WhatsApp ficou desconectado chegaram (#3326): a lista e a conversa aberta se releem
   WAHA_TRAZIDA_TERMINOU = 'waha.trazida.terminou'
+  # A ligação na conversa (#3637, item 2; Call::Eventos): o cliente ligou, ninguém atendeu, e o resumo da ligação ficou
+  # pronto. Uma vez por ligação e por tipo. Ouvem a Automação livre (gatilhos) e o CRM (reavalia o card); os webhooks não
+  # recebem. Payload: `call`.
+  LIGACAO_RECEBIDA = 'ligacao.recebida'
+  LIGACAO_PERDIDA = 'ligacao.perdida'
+  LIGACAO_ENCERRADA_COM_RESUMO = 'ligacao.encerrada_com_resumo'
   COPILOT_MESSAGE_UPDATED = 'copilot.message.updated'
 end

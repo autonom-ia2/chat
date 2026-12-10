@@ -42,6 +42,8 @@ module Autonomia::Automacao::Gatilhos
     Entrada.new(tipo: 'conversa.resolvida', alvo: 'Conversation', origem: :evento, parametros: []),
     Entrada.new(tipo: 'mensagem.criada', alvo: 'Conversation', origem: :evento, parametros: []),
     Entrada.new(tipo: 'mensagem.falhou', alvo: 'Conversation', origem: :evento, parametros: []),
+    # #3637: a ligação na conversa, recebida, perdida e encerrada com resumo (Autonomia::Automacao::Ligacao).
+    *::Autonomia::Automacao::Ligacao::TIPOS.map { |tipo| Entrada.new(tipo: tipo, alvo: 'Conversation', origem: :evento, parametros: []) },
     # F8.3: mudou quem atende a conversa, a pessoa ou o time (Autonomia::Automacao::TrocaNaConversa).
     Entrada.new(tipo: ::Autonomia::Automacao::TrocaNaConversa::RESPONSAVEL, alvo: 'Conversation', origem: :evento, parametros: []),
     Entrada.new(tipo: ::Autonomia::Automacao::TrocaNaConversa::TIME, alvo: 'Conversation', origem: :evento, parametros: []),

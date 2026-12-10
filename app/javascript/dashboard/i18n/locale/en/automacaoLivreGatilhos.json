@@ -6,6 +6,9 @@
       "CONVERSA_RESOLVIDA": "When a conversation is resolved",
       "MENSAGEM_CRIADA": "When a message arrives",
       "MENSAGEM_FALHOU": "When a message to the client fails",
+      "LIGACAO_RECEBIDA": "When the client calls",
+      "LIGACAO_PERDIDA": "When a client's call goes unanswered",
+      "LIGACAO_ENCERRADA_COM_RESUMO": "When a call ends and its summary is ready",
       "CARD_CRIADO": "When a card is created",
       "CARD_ENTROU_NA_ETAPA": "When the card enters a stage",
       "CARD_SAIU_DA_ETAPA": "When the card leaves a stage",
@@ -101,6 +104,7 @@
     },
     "GRUPOS_DO_GATILHO": {
       "CONVERSA": "Conversation and message",
+      "LIGACAO": "Call",
       "CARD": "Pipeline card",
       "REUNIAO": "Meeting",
       "TEMPO": "Time",
@@ -158,6 +162,11 @@
     },
     "GATILHO_DE_COMPRA": {
       "ERRO_FAIXAS": "Couldn't load the purchase groups. Close and open again."
+    },
+    "GATILHO_DE_LIGACAO": {
+      "AVISO_RECEBIDA": "Starts as soon as the call rings, before anyone answers. Counts every call the client makes.",
+      "AVISO_PERDIDA": "Counts a call that ended without anyone talking to the client. If the team, the AI agent or the company phone answered, it does not count.",
+      "AVISO_COM_RESUMO": "Only happens when the call gets a summary: it must be recorded, and the account needs its OpenAI key, in Settings › Integrations."
     },
     "GATILHO_DE_REUNIAO": {
       "QUALQUER_PAGINA": "Any page",
