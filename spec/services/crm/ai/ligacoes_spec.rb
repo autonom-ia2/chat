@@ -275,6 +275,7 @@ RSpec.describe Crm::Ai::Ligacoes do
       mensagem(:incoming, 'quero cotar', 0)
       ligacao(10)
       (20..25).each { |minuto| ligacao(minuto, atendida: false, direction: :outgoing) }
+      (26..30).each { |minuto| ligacao(minuto, atendida: false, direction: :outgoing, status: 'completed') }
 
       expect(turno.customer_waiting).to be(false)
     end
