@@ -86,7 +86,7 @@ module Autonomia::Agents::VozDoNome
   def sob_a_trava(atual, pedido)
     pedido = pedido.to_h
     sugestao = pedido[SUGESTAO]
-    novo = atual.merge(pedido.except(SUGESTAO))
+    novo = atual.except(SUGESTAO).merge(pedido.except(SUGESTAO))
     return novo unless sugestao.is_a?(Hash)
 
     aplicar(novo, mudanca(novo, sugestao['nome'], sugestao['voz']))
@@ -116,10 +116,10 @@ module Autonomia::Agents::VozDoNome
   end
 
   # O PATCH do agente: a voz que vem pela API é escolha da pessoa e encerra o aviso; `voz_aviso: null` dispensa o aviso.
-  # A origem e o aviso nunca são escritos pela API, e voz que não existe é ignorada.
+  # A origem, o aviso e a sugestão de passagem nunca são escritos pela API, e voz que não existe é ignorada.
   def config_do_pedido(salvo, pedido)
     pedido = pedido.to_h.stringify_keys
-    novo = salvo.merge(pedido.except(VOZ, ORIGEM, AVISO))
+    novo = salvo.merge(pedido.except(VOZ, ORIGEM, AVISO, SUGESTAO))
     novo = novo.except(AVISO) if pedido.key?(AVISO) && pedido[AVISO].nil?
     # Como Config.voice_for lê: sem espaço nas pontas e sem diferença de maiúscula.
     voz = pedido[VOZ].to_s.strip.downcase

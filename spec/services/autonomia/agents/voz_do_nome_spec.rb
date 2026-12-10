@@ -119,7 +119,8 @@ RSpec.describe Autonomia::Agents::VozDoNome do
 
     it 'a API não escreve a origem nem o aviso, e ignora voz que não existe' do
       novo = described_class.config_do_pedido(salvo, 'voz_origem' => 'pessoa', 'voz_aviso' => { 'tipo' => 'trocou' },
-                                                     'voice' => 'robotica', 'tone_extra' => 'x')
+                                                     'voice' => 'robotica', 'tone_extra' => 'x',
+                                                     described_class::SUGESTAO => { 'voz' => 'masculina', 'nome' => 'Victor' })
 
       expect(novo).to eq(salvo.merge('tone_extra' => 'x'))
     end
@@ -141,6 +142,7 @@ RSpec.describe Autonomia::Agents::VozDoNome do
     it 'sem sugestão, é a mescla de sempre' do
       expect(described_class.sob_a_trava({ 'voice' => 'feminina', 'a' => 1 }, { 'a' => 2 })).to eq('voice' => 'feminina', 'a' => 2)
       expect(described_class.sob_a_trava({ 'a' => 1 }, nil)).to eq('a' => 1)
+      expect(described_class.sob_a_trava({ 'a' => 1, described_class::SUGESTAO => { 'voz' => 'masculina' } }, {})).to eq('a' => 1)
     end
   end
 
