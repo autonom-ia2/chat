@@ -394,7 +394,7 @@ RSpec.describe Autonomia::Agents::Knowledge::CortePorSecao do
       expect(corpos.join(' ').split).to eq(corpo.split)
     end
 
-    it 'slices a row longer than the cap, keeping every word', :aggregate_failures do
+    it 'slices a row longer than the cap, keeping every word and the pointer of each piece of item', :aggregate_failures do
       gigante = "Produto: Kit completo | Descricao: #{'peca de reposicao original com garantia ' * 60}| Valor: 9,00"
       fileiras = [gigante, 'Produto: Filtro | Descricao: filtro de ar | Valor: 1,00']
       trechos = cortar([titulo('Precos', 1), { tipo: :tabela, texto: fileiras.join("\n"), itens: fileiras, pagina: 1 }])
@@ -403,6 +403,9 @@ RSpec.describe Autonomia::Agents::Knowledge::CortePorSecao do
       expect(trechos.pluck(:text)).to all(satisfy { |texto| texto.length <= teto })
       expect(de_secao.map { |trecho| trecho[:text].delete_prefix("Condicoes Gerais › Precos\n\n") }.join(' ').split)
         .to eq(fileiras.join(' ').split)
+      expect(trechos.select { |trecho| trecho[:metadata][:material_type] == 'item' }).to all(
+        satisfy { |item| trechos[item[:metadata][:trecho_da_secao]][:text].include?(item[:text].split("\n\n", 2).last) }
+      )
     end
   end
 end

@@ -149,10 +149,10 @@ class Autonomia::Agents::Knowledge::CortePorSecao
     itens = com_aberturas(juntar_curtos(unidades(secao)))
     return [] if itens.size < 2
 
+    da_secao = espaco_do_corpo(rotulo_no_teto(rotulo_da(secao, 'secao')))
     itens.flat_map do |abertura, item|
-      junto = abertura ? abertura.length + 1 : 0
-      rotulo = rotulo_no_teto(rotulo_da(secao, 'item'), junto: junto)
-      fatias(item[:texto], espaco_do_corpo(rotulo, junto: junto)).map do |texto|
+      rotulo, espaco = rotulo_e_espaco_do_item(secao, abertura, da_secao)
+      fatias_do_item(item, secao.paragrafos[item[:paragrafo]], espaco).map do |texto|
         trecho(secao, [abertura, texto].compact.join("\n"), faixa([item[:pagina]]), 'item', rotulo).merge(nucleo: texto)
       end
     end

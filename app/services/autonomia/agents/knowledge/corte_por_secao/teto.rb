@@ -46,6 +46,30 @@ module Autonomia::Agents::Knowledge::CortePorSecao::Teto
     [primeira, *resto].flat_map { |fileira| fatias(fileira, espaco) }
   end
 
+  # O rótulo do item e o espaço do corpo dele: o que sobra do rótulo e da abertura, e nunca mais que o da seção, para os
+  # cortes caírem no mesmo lugar.
+  def rotulo_e_espaco_do_item(secao, abertura, da_secao)
+    junto = abertura ? abertura.length + 1 : 0
+    rotulo = rotulo_no_teto(rotulo_da(secao, 'item'), junto: junto)
+    [rotulo, [da_secao, espaco_do_corpo(rotulo, junto: junto)].min]
+  end
+
+  # Os pedaços do item cortados onde o trecho da seção corta, para o item achar o trecho que o contém (PaiDoItem). O item
+  # que é o parágrafo inteiro, ou a primeira fileira, leva no corte o título da seção que recebeu a irmã, como na seção, e
+  # o tira do primeiro pedaço: o trecho de item já começa por ele.
+  def fatias_do_item(item, paragrafo, espaco)
+    prefixo = titulo_do_corte(item, paragrafo)
+    primeira, *resto = fatias("#{prefixo}#{item[:texto]}", espaco)
+    [primeira.delete_prefix(prefixo), *resto]
+  end
+
+  def titulo_do_corte(item, paragrafo)
+    return '' unless paragrafo[:titulo]
+
+    inteiro = item[:texto] == paragrafo[:texto] || (paragrafo[:tipo] == :tabela && item[:texto] == paragrafo[:itens].first)
+    inteiro ? "#{paragrafo[:titulo]}\n" : ''
+  end
+
   def fatias(texto, espaco)
     resto = texto.strip
     partes = []
