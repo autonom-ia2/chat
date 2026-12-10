@@ -187,6 +187,15 @@ describe('site lido inteiro', () => {
       wrapper.unmount();
     });
 
+    it('shows the name of the continuation in up to two lines, never cut on one', () => {
+      const wrapper = linha(site({ lidas: paginas(14), continua_de: 3 }));
+      const nome = wrapper.get('[title]');
+      expect(nome.text()).toBe(`${S}.SITE_LIDO.NOME_CONTINUACAO`);
+      expect(nome.classes()).toContain('line-clamp-2');
+      expect(nome.classes()).not.toContain('truncate');
+      wrapper.unmount();
+    });
+
     it('while reading a site, counts the pages, not the page of a PDF', () => {
       const lendo = linha(
         {

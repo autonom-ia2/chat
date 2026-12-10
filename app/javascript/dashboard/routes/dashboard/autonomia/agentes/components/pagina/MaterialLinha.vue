@@ -302,9 +302,13 @@ const textoDoAviso = computed(() =>
     ),
   })
 );
-// O endereço que não existe aparece inteiro: é nele que a pessoa acha o erro.
+// O endereço que não existe aparece inteiro: é nele que a pessoa acha o erro. A continuação também (#3543): cortado, o
+// "· mais 14 páginas" some no celular.
 const nomeInteiro = computed(
-  () => props.nomeEmDuasLinhas || props.fonte.motivo === 'site_nao_existe'
+  () =>
+    props.nomeEmDuasLinhas ||
+    props.fonte.motivo === 'site_nao_existe' ||
+    Boolean(lido.value?.continuaDe)
 );
 const AO_AGIR = {
   [ACAO.CONTAR]: () => emit('contar', props.fonte),
