@@ -35,6 +35,8 @@ class AsyncDispatcher < BaseDispatcher
       Crm::MemoriaListener.instance,
       # #1813: o e-mail recebido completa o contato; só enfileira, atrás da flag `contato_pelo_email`.
       Autonomia::ContatoPeloEmailListener.instance,
+      # #3606: a nota interna da equipe é neutralizada para o agente; só enfileira, nas contas com a Fase 2 e os Agentes.
+      Autonomia::NotaParaOAgenteListener.instance,
       # #2212: a IA cuida dos comentários; só enfileira, atrás da flag `meta_ads_comentarios_ia`.
       Crm::MetaAdsComentariosIaListener.instance,
       # #2521: a resposta da pessoa ao privado de um comentário de anúncio liga a conversa ao anúncio; só enfileira.
