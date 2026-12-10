@@ -229,7 +229,7 @@ watch(pairingCode, () => {
           $t('CANAIS_DE_ATENDIMENTO.CONECTAR.APOIO_CANAL', { nome: canal.nome })
         }}
         <template v-if="canal.endereco">
-          <span aria-hidden="true"> · </span>
+          <span aria-hidden="true" class="mx-1 before:content-['·']" />
           <NumeroComBandeira :texto="canal.endereco" />
         </template>
       </p>
@@ -629,7 +629,9 @@ watch(pairingCode, () => {
             </span>
           </li>
         </ol>
-        <p class="m-0 text-base text-n-slate-11">{{ tk('CODIGO.FICA_AQUI') }}</p>
+        <p class="m-0 text-base text-n-slate-11">
+          {{ tk('CODIGO.FICA_AQUI') }}
+        </p>
         <div class="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
           <BotaoDaJornada
             data-copiar-codigo
@@ -895,9 +897,7 @@ watch(pairingCode, () => {
             class="inline-flex items-center font-semibold underline rounded-lg min-h-11 text-n-blue-11 underline-offset-4 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
           >
             {{
-              tela === 'preso'
-                ? tk('ENQUANTO_ISSO')
-                : tk('SEM_CELULAR.ACAO')
+              tela === 'preso' ? tk('ENQUANTO_ISSO') : tk('SEM_CELULAR.ACAO')
             }}
           </router-link>
         </p>

@@ -451,19 +451,17 @@ describe('ConectarPeloQr', () => {
 
     // Nunca conectou e não tem conversa: a janela curta, de quem só digitou o número errado.
     const novo = { ...CANAL, waha_nunca_conectada: true };
-    for (const [semConversas, recomecar] of [
-      [true, true],
-      [false, false],
-    ]) {
+    const numeroErradoNoCanalNovo = async (semConversas, recomecar) => {
       const canal = { ...novo, waha_sem_conversas: semConversas };
       estado.caixas = [canal];
       apagar.abrir.mockClear();
-      // eslint-disable-next-line no-await-in-loop
       await montar({}, ConectarPeloQr)
         .find('[data-numero-errado]')
         .trigger('click');
       expect(apagar.abrir).toHaveBeenCalledWith(canal, null, { recomecar });
-    }
+    };
+    await numeroErradoNoCanalNovo(true, true);
+    await numeroErradoNoCanalNovo(false, false);
     estado.caixas = [CANAL];
     await wrapper.find('[data-apagou]').trigger('click');
     expect(replace).toHaveBeenCalledWith({

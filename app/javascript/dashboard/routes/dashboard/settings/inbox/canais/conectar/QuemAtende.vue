@@ -162,7 +162,7 @@ const salvar = async () => {
           $t('CANAIS_DE_ATENDIMENTO.CONECTAR.APOIO_CANAL', { nome: canal.nome })
         }}
         <template v-if="canal.endereco">
-          <span aria-hidden="true"> · </span>
+          <span aria-hidden="true" class="mx-1 before:content-['·']" />
           <NumeroComBandeira :texto="canal.endereco" />
         </template>
       </p>

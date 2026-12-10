@@ -285,7 +285,9 @@ const proximos = computed(() => [
                 {{ tk(`PROXIMOS.${item.chave}.TITULO`) }}
               </span>
               <span class="text-sm leading-relaxed text-n-slate-11">
-                {{ tk(`PROXIMOS.${item.chave}.TEXTO`, { numero: numeroInteiro }) }}
+                {{
+                  tk(`PROXIMOS.${item.chave}.TEXTO`, { numero: numeroInteiro })
+                }}
               </span>
             </span>
             <span

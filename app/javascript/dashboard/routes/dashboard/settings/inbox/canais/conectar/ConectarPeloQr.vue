@@ -37,12 +37,7 @@ const recomecar = () => {
 </script>
 
 <template>
-  <TelaDoQr
-    v-if="caixa"
-    :key="caixa.id"
-    :inbox="caixa"
-    @apagar="abrirApagar"
-  />
+  <TelaDoQr v-if="caixa" :key="caixa.id" :inbox="caixa" @apagar="abrirApagar" />
   <SemCanal
     v-else-if="!recomecando"
     :passo="1"
