@@ -62,11 +62,6 @@ module Autonomia
         def perform
           parado = parado_antes_da_ia
           return parado if parado
-
-          # PORTA DE ENGAJAMENTO (#284 · Entrega 2a): público-alvo + horário de atuação, avaliada ANTES
-          # da chamada cara de IA. Config vazia -> nil -> segue exatamente como antes.
-          blocked = ::Autonomia::Agents::Operate::EngagementGate.new(agent: @agent, conversation: @conversation).blocked_reason
-          return skip_for_humans(blocked) if blocked
           # #1669: uma pessoa da equipe já respondeu esta mensagem do cliente -> nem chama a IA (não gasta).
           return silencio_por_pessoa('antes_da_ia').tap { evento_da_pessoa } if pessoa_respondeu?
 
@@ -673,7 +668,7 @@ module Autonomia
                                                                  lidas: @delivery&.lidas_no_turno.to_a)
         end
 
-        # As duas guardas baratas antes da IA; nil quando o turno segue.
+        # As guardas baratas antes da IA; nil quando o turno segue.
         def parado_antes_da_ia
           # #3606 C4: o cliente está numa ligação com a agente de voz. A mensagem vai para a voz, e o turno de depois da
           # ligação (Voz::DepoisDaLigacaoJob) responde por escrito o que ficou sem resposta. Sem IA, sem custo.
@@ -683,7 +678,12 @@ module Autonomia
           # Entre o debounce e este ponto um humano pode ter assumido a conversa (ou o agente foi
           # desligado/movido de caixa) — sem esta guarda o custo da geração já teria sido pago à toa.
           # O recheck autoritativo pós-IA (dentro do lock, em classic_deliver/deliver_*) PERMANECE.
-          silencio_por_inelegibilidade unless still_eligible?
+          return silencio_por_inelegibilidade unless still_eligible?
+
+          # PORTA DE ENGAJAMENTO (#284 · Entrega 2a): público-alvo + horário de atuação, avaliada ANTES
+          # da chamada cara de IA. Config vazia -> nil -> segue exatamente como antes.
+          blocked = ::Autonomia::Agents::Operate::EngagementGate.new(agent: @agent, conversation: @conversation).blocked_reason
+          skip_for_humans(blocked) if blocked
         end
 
         # O turno acaba aqui (o ReplyJob solta a marca dele). Quem responde esta mensagem é o turno de depois da ligação, que

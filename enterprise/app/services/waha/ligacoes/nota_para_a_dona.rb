@@ -75,18 +75,19 @@ class Waha::Ligacoes::NotaParaADona
   private
 
   def texto
+    [traduzir('atendeu', agente: agente, cliente: cliente, duracao: duracao), *linhas_do_resumo].join("\n")
+  end
+
+  def linhas_do_resumo
     resumo = @call.meta.to_h[Waha::Ligacoes::Resumo::CHAVE].to_h
-    linhas = [traduzir('atendeu', agente: agente, cliente: cliente, duracao: duracao)]
-    if resumo['estado'] == 'pronto'
-      linhas << traduzir('quis', texto: resumo['quis']) if resumo['quis'].present?
-      linhas << traduzir('combinado', texto: resumo['combinado']) if resumo['combinado'].present?
-    else
-      # Sem o resumo, o combinado que a agente registrou ao encerrar (Voz::Ferramentas::COMBINADO) ainda vai.
-      combinado = @call.meta.to_h[Autonomia::Agents::Voz::Ferramentas::COMBINADO]
-      linhas << traduzir('combinado', texto: combinado) if combinado.present?
-      linhas << traduzir('sem_resumo')
-    end
-    linhas.join("\n")
+    return [linha('quis', resumo['quis']), linha('combinado', resumo['combinado'])].compact if resumo['estado'] == 'pronto'
+
+    # Sem o resumo, o combinado que a agente registrou ao encerrar (Voz::Ferramentas::COMBINADO) ainda vai.
+    [linha('combinado', @call.meta.to_h[Autonomia::Agents::Voz::Ferramentas::COMBINADO]), traduzir('sem_resumo')].compact
+  end
+
+  def linha(chave, texto)
+    traduzir(chave, texto: texto) if texto.present?
   end
 
   def agente
