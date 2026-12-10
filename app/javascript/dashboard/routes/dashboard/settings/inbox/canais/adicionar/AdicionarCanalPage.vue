@@ -78,17 +78,27 @@ const outrosAbertos = ref(false);
 
 // A volta do login do e-mail (Gmail, Outlook) com erro chega aqui com ?oauth_error. O parâmetro fica no endereço: a
 // página de fora troca o componente quando o endereço muda (a chave é o fullPath), e o aviso sumiria junto com ele.
-// `access_denied` é a pessoa que saiu no meio. Os códigos de configuração do aplicativo (AADSTS… da Microsoft,
-// `invalid_client`, `unauthorized_client`) são do lado de lá: tentar de novo falha igual, e a saída é pedir ajuda à equipe.
-// O resto (`token_exchange_failed`, `missing_code`) é falha de passagem: entrar de novo costuma resolver.
-const RECUSAS_DO_APLICATIVO = ['invalid_client', 'unauthorized_client'];
+// `access_denied` e o AADSTS65004 da Microsoft são a pessoa que saiu no meio ou recusou a permissão. Os códigos de
+// configuração do aplicativo (lista abaixo) são do lado de lá: tentar de novo falha igual, e a saída é pedir ajuda à
+// equipe. O resto (`token_exchange_failed`, `missing_code`, senha errada, verificação em duas etapas…) é de passagem:
+// entrar de novo costuma resolver.
+const CANCELAMENTOS = ['access_denied', 'AADSTS65004'];
+const RECUSAS_DO_APLICATIVO = [
+  'invalid_client',
+  'unauthorized_client',
+  'AADSTS50011', // endereço de volta não cadastrado no aplicativo
+  'AADSTS50194', // aplicativo de um locatário só, no endereço /common
+  'AADSTS700016', // aplicativo não encontrado no locatário
+  'AADSTS7000215', // segredo do aplicativo inválido
+  'AADSTS7000222', // segredo do aplicativo vencido
+  'AADSTS90002', // locatário não encontrado
+];
 const codigoDoErro = computed(() => String(route.query.oauth_error || ''));
 const erroDeLogin = computed(() => {
   const codigo = codigoDoErro.value;
   if (!codigo) return '';
-  if (codigo === 'access_denied') return 'CANCELADO';
-  if (codigo.startsWith('AADSTS') || RECUSAS_DO_APLICATIVO.includes(codigo))
-    return 'RECUSADO';
+  if (CANCELAMENTOS.includes(codigo)) return 'CANCELADO';
+  if (RECUSAS_DO_APLICATIVO.includes(codigo)) return 'RECUSADO';
   return 'FALHOU';
 });
 const emailDeNovo = computed(() => catalogo.value.find(c => c.id === 'email'));

@@ -274,6 +274,14 @@ describe('AdicionarCanalPage', () => {
     expect(aviso.find('[data-entrar-de-novo]').exists()).toBe(true);
   });
 
+  it('quem recusou a permissão na Microsoft (AADSTS65004) entra de novo', async () => {
+    rota.query = { oauth_error: 'AADSTS65004' };
+    const wrapper = await montar();
+    const aviso = wrapper.find('[data-erro-de-login]');
+    expect(aviso.attributes('data-erro')).toBe('CANCELADO');
+    expect(aviso.find('[data-entrar-de-novo]').exists()).toBe(true);
+  });
+
   it('login recusado pela Microsoft não manda tentar de novo: pede ajuda à equipe com o código', async () => {
     rota.query = { oauth_error: 'AADSTS50194' };
     estado.endereco = 'ajuda@exemplo.com';

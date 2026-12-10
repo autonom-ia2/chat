@@ -12,19 +12,26 @@ const props = defineProps({
 // '' | 'COPIADO' | 'NAO_COPIOU' (navegador que bloqueia a cópia: o endereço está escrito na frase acima).
 const resultado = ref('');
 let volta;
+let saiu = false;
 const copiar = async () => {
+  let copiou = true;
   try {
     await copyTextToClipboard(props.endereco);
-    resultado.value = 'COPIADO';
   } catch {
-    resultado.value = 'NAO_COPIOU';
+    copiou = false;
   }
+  // A cópia é assíncrona: se a pessoa saiu da tela no meio, não há o que atualizar.
+  if (saiu) return;
+  resultado.value = copiou ? 'COPIADO' : 'NAO_COPIOU';
   clearTimeout(volta);
   volta = setTimeout(() => {
     resultado.value = '';
   }, 3000);
 };
-onBeforeUnmount(() => clearTimeout(volta));
+onBeforeUnmount(() => {
+  saiu = true;
+  clearTimeout(volta);
+});
 </script>
 
 <template>
