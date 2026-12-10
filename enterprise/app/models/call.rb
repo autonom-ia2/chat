@@ -72,6 +72,8 @@ class Call < ApplicationRecord
 
   after_update_commit :cancel_phone_ring, if: :ring_just_ended?
   include Concerns::CallAssignmentHold
+  # #3637: a ligação feita que o cliente atendeu conta como a última interação dele.
+  include Concerns::CallInteracaoDoContato
   # Out-of-order webhooks can create and end a call in the same transaction.
   after_commit :notify_missed_call, on: %i[create update], if: :missed_just_now?
   validates :status, presence: true, inclusion: { in: STATUSES }

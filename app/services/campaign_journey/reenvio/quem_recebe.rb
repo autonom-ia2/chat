@@ -10,7 +10,7 @@
 # "Respondeu" é a regra do CampaignJourney::ReplyMarker — mensagem do cliente na caixa da campanha depois do envio —,
 # sem o teto de 72 h da marca: a segunda pode sair até 7 dias depois, e quem escreveu no quinto dia também respondeu.
 # Conta a marca da campanha (CampaignJourney::ResultReplies) e qualquer mensagem do cliente nas caixas das respostas
-# desde o primeiro envio.
+# desde o primeiro envio. #3637: a ligação que o cliente fez, atendida ou não, também (CampaignJourney::LigacaoRecebida).
 class CampaignJourney::Reenvio::QuemRecebe
   # Os destinatários que receberam, em cada lugar onde o canal os guarda.
   RECEBERAM = {
@@ -71,15 +71,16 @@ class CampaignJourney::Reenvio::QuemRecebe
     CampaignJourney::ResultReplies.new(@campanha.account, CampaignJourney::CampaignMarks.source_id_for(@campanha)).contact_ids
   end
 
-  # Destes contatos, quem mandou mensagem numa caixa das respostas desde o primeiro envio. Sem a ordem padrão da
-  # mensagem (created_at), que o Postgres recusa num SELECT DISTINCT de outra coluna.
+  # Destes contatos, quem mandou mensagem ou ligou numa caixa das respostas desde o primeiro envio. Sem a ordem padrão
+  # da mensagem (created_at), que o Postgres recusa num SELECT DISTINCT de outra coluna.
   def escreveram_depois(ids)
     inicio = destinatarios.minimum(:sent_at)
     caixas = caixas_das_respostas
     return [] if ids.empty? || inicio.nil? || caixas.empty?
 
-    Message.incoming.reorder(nil).where(account_id: @campanha.account_id, inbox_id: caixas).where('messages.created_at >= ?', inicio)
-           .joins(:conversation).where(conversations: { contact_id: ids }).distinct.pluck('conversations.contact_id')
+    desde = Message.reorder(nil).where(account_id: @campanha.account_id, inbox_id: caixas).where('messages.created_at >= ?', inicio)
+    desde.incoming.or(CampaignJourney::LigacaoRecebida.linhas(desde))
+         .joins(:conversation).where(conversations: { contact_id: ids }).distinct.pluck('conversations.contact_id')
   end
 
   # Onde as respostas chegam: a caixa da campanha; no e-mail, a caixa das respostas escolhida, a do domínio ou a caixa
