@@ -164,10 +164,10 @@ describe('CanaisDeAtendimentoPage', () => {
     const topo = wrapper.find('[data-resumo]');
     expect(topo.find('h1').text()).toBe('2 canais precisam de você');
     expect(topo.find('[data-resumo-recebendo]').text()).toBe(
-      'Os outros 2 seguem recebendo mensagens normalmente.'
+      'Os outros 2 canais estão funcionando.'
     );
     expect(topo.find('[data-resumo-consertando]').text()).toBe(
-      '1 está em conserto pela nossa equipe.'
+      'Além desses, 1 está em conserto pela nossa equipe.'
     );
     const ids = wrapper
       .findAll('[data-canal]')

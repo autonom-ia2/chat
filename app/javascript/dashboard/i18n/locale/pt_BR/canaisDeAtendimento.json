@@ -108,7 +108,7 @@
       "ROTULO_DA_ACAO": "{acao}: {nome}"
     },
     "RESUMO": {
-      "CONSERTANDO": "{count} está em conserto pela nossa equipe. | {count} estão em conserto pela nossa equipe.",
+      "CONSERTANDO": "Além desses, {count} está em conserto pela nossa equipe. | Além desses, {count} estão em conserto pela nossa equipe.",
       "SEM_PERMISSAO": "Quem resolve é quem cuida da conta na sua empresa. Avise essa pessoa: ela vê este mesmo aviso aqui."
     },
     "HEROI": {
@@ -116,7 +116,7 @@
       "PRECISAM_ATENCAO": "{count} canal precisa de atenção | {count} canais precisam de atenção",
       "CONSERTANDO": "Estamos consertando {count} canal | Estamos consertando {count} canais",
       "TUDO_CERTO": "Seu canal está recebendo mensagens | Seus {count} canais estão recebendo mensagens",
-      "OUTROS_RECEBENDO": "O outro segue recebendo mensagens normalmente. | Os outros {count} seguem recebendo mensagens normalmente.",
+      "OUTROS_RECEBENDO": "O outro canal está funcionando. | Os outros {count} canais estão funcionando.",
       "NADA_A_FAZER": "Você não precisa fazer nada. Quando voltar, ele aparece aqui como Funcionando. | Você não precisa fazer nada. Quando voltarem, eles aparecem aqui como Funcionando.",
       "COMECE": "Comece por aqui",
       "VAZIO_TITULO": "Conecte seu primeiro canal",

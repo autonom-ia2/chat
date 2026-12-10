@@ -175,7 +175,7 @@ const pedirApagar = (caixa, conserto) =>
 
 <template>
   <div
-    class="flex flex-col w-full max-w-6xl gap-8 px-5 py-8 mx-auto md:px-8 md:py-10"
+    class="flex flex-col w-full max-w-6xl gap-8 px-0 py-8 mx-auto sm:px-5 md:px-8 md:py-10"
     data-canais
   >
     <!-- Carregando: o topo e os cartões em esqueleto, no lugar onde vão aparecer. -->
@@ -187,8 +187,12 @@ const pedirApagar = (caixa, conserto) =>
     >
       <span class="sr-only">{{ $t('CANAIS_DE_ATENDIMENTO.CARREGANDO') }}</span>
       <div
-        class="h-56 rounded-3xl bg-n-heroi dark:bg-n-heroi-escuro motion-safe:animate-pulse"
-      />
+        class="flex flex-col gap-4 p-8 h-56 rounded-3xl bg-n-heroi dark:bg-n-heroi-escuro"
+      >
+        <span class="w-40 h-4 rounded bg-white/10 motion-safe:animate-pulse" />
+        <span class="w-2/3 h-8 rounded bg-white/10 motion-safe:animate-pulse" />
+        <span class="w-1/2 h-4 rounded bg-white/10 motion-safe:animate-pulse" />
+      </div>
       <ul
         class="grid grid-cols-1 gap-4 p-0 m-0 list-none sm:grid-cols-2 lg:grid-cols-3"
       >
@@ -277,11 +281,13 @@ const pedirApagar = (caixa, conserto) =>
         </p>
       </template>
       <template v-if="podeMexer" #destaque>
-        <div class="flex flex-wrap items-center gap-3">
+        <div
+          class="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center"
+        >
           <button
             type="button"
             data-ligar-whatsapp
-            class="inline-flex items-center gap-3 px-5 text-base font-semibold transition bg-white min-h-12 rounded-xl text-n-heroi hover:bg-n-slate-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+            class="inline-flex items-center justify-center w-full gap-2 px-5 text-base font-semibold transition bg-white sm:w-auto whitespace-nowrap min-h-12 rounded-xl text-n-heroi hover:bg-n-slate-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
             @click="conectarWhatsapp"
           >
             <LogoDoCanal
@@ -294,7 +300,7 @@ const pedirApagar = (caixa, conserto) =>
           <button
             type="button"
             data-outro-canal
-            class="px-5 text-base font-medium transition min-h-12 rounded-xl bg-white/10 text-white/90 ring-1 ring-inset ring-white/20 hover:bg-white/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
+            class="w-full px-5 text-base font-medium transition sm:w-auto whitespace-nowrap min-h-12 rounded-xl bg-white/10 text-white/90 ring-1 ring-inset ring-white/20 hover:bg-white/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
             @click="adicionar"
           >
             {{ $t('CANAIS_DE_ATENDIMENTO.VAZIO.OUTRO_CANAL') }}

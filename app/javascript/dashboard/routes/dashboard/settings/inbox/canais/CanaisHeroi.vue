@@ -20,11 +20,12 @@ defineProps({
       aria-hidden="true"
       class="absolute rounded-full pointer-events-none end-32 -bottom-36 size-56 border-[2rem] border-n-blue-7 opacity-10"
     />
+    <!-- No celular, a ação (Adicionar canal) vem depois do destaque: o conserto é o primeiro botão. -->
     <div class="relative flex flex-col gap-6">
-      <div
-        class="flex flex-wrap items-start justify-between gap-5 lg:flex-nowrap"
-      >
-        <div class="flex flex-col max-w-3xl gap-3 min-w-0">
+      <div class="contents lg:flex lg:items-start lg:justify-between lg:gap-5">
+        <div
+          class="flex flex-col order-1 max-w-3xl gap-3 min-w-0 lg:order-none"
+        >
           <span
             class="inline-flex items-center gap-2 text-sm font-semibold text-n-blue-6 dark:text-n-blue-11"
           >
@@ -48,13 +49,15 @@ defineProps({
         </div>
         <div
           v-if="$slots.acao"
-          class="flex flex-wrap gap-3 shrink-0"
+          class="flex flex-wrap order-3 gap-3 shrink-0 lg:order-none"
           data-heroi-acao
         >
           <slot name="acao" />
         </div>
       </div>
-      <slot name="destaque" />
+      <div v-if="$slots.destaque" class="order-2 lg:order-none">
+        <slot name="destaque" />
+      </div>
     </div>
   </section>
 </template>

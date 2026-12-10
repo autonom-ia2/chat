@@ -108,7 +108,7 @@
       "ROTULO_DA_ACAO": "{acao}: {nome}"
     },
     "RESUMO": {
-      "CONSERTANDO": "{count} is being fixed by our team. | {count} are being fixed by our team.",
+      "CONSERTANDO": "Besides these, {count} is being fixed by our team. | Besides these, {count} are being fixed by our team.",
       "SEM_PERMISSAO": "Whoever looks after the account at your company fixes these. Let them know: they see this same notice here."
     },
     "HEROI": {
@@ -116,7 +116,7 @@
       "PRECISAM_ATENCAO": "{count} channel needs attention | {count} channels need attention",
       "CONSERTANDO": "We're fixing {count} channel | We're fixing {count} channels",
       "TUDO_CERTO": "Your channel is receiving messages | Your {count} channels are receiving messages",
-      "OUTROS_RECEBENDO": "The other one keeps receiving messages normally. | The other {count} keep receiving messages normally.",
+      "OUTROS_RECEBENDO": "The other channel is working. | The other {count} channels are working.",
       "NADA_A_FAZER": "You don't need to do anything. When it's back, it shows here as Working. | You don't need to do anything. When they're back, they show here as Working.",
       "COMECE": "Start here",
       "VAZIO_TITULO": "Connect your first channel",
