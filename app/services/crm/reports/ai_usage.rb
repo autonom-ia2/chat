@@ -19,7 +19,7 @@ class Crm::Reports::AiUsage < Crm::Reports::BaseReport
     'Automações' => %w[automacao_decidir automacao_extrair automacao_escrever automacao_resumir automacao_para_cada automacao_testar],
     'Ferramentas prontas' => %w[agente_ferramenta_experimente],
     'Carteira de seguros' => %w[carteira_leitor carteira_palavras],
-    'Ligações com IA' => %w[agente_voz]
+    'Ligações com IA' => %w[agente_voz], 'Notas para o agente' => %w[agente_nota]
   }.freeze
   FEATURE_RESOURCES = RESOURCE_FEATURES.each_with_object({}) do |(resource, features), memo|
     features.each { |feature| memo[feature] = resource }

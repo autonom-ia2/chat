@@ -15,8 +15,9 @@
 #
 # Nota é contexto, marcada como interna, e só entra aqui, no bloco do turno (nunca na pergunta nem no histórico como
 # fala). Regra do #1630 mudada por decisão do Rodrigo em 10/12 (#3606: "é para ele ter tudo o que está acontecendo na
-# conversa com esse cliente"): antes, nota privada nunca ia ao modelo. A regra do bloco (REGRA_DAS_NOTAS) proíbe
-# repetir, citar ou mencionar a nota ao cliente, e só aparece quando há nota.
+# conversa com esse cliente"): antes, nota privada nunca ia ao modelo; agora vai SÓ NEUTRALIZADA, com o fato útil em
+# linguagem neutra (NotaParaOAgente), nunca crua. A regra do bloco (REGRA_DAS_NOTAS) proíbe repetir, citar ou mencionar
+# a nota ao cliente, e só aparece quando há nota. As notas saem de LinhaDoTempo::Notas.
 #
 # O que veio do cliente ou do sistema (o resumo, as falas, a nota) vai entre aspas, como texto JSON: no texto, o bloco
 # segue no item `developer` do turno, e o que alguém disse ali é dado, nunca ordem.
@@ -39,6 +40,7 @@ module Autonomia::Agents::LinhaDoTempo
   MAX_MENSAGENS = 20
   MAX_MENSAGEM = 600
   MAX_LEITURA = 400
+  MAX_NOME = 60
   # A leitura que o leitor de mídia e os agentes guardam no anexo (Crm::Ai::LeitorDeMidia::CHAVE), por tipo.
   LEITURA = { 'audio' => %w[áudio transcribed_text], 'image' => %w[imagem ai_caption], 'file' => %w[arquivo ai_text] }.freeze
   AGENTE = 'agente_ia'.freeze
@@ -58,11 +60,10 @@ module Autonomia::Agents::LinhaDoTempo
 
   module_function
 
-  # O bloco das ligações e das notas, ou nil quando a conversa não tem nenhuma. As notas só com a Fase 2 da conta, a
-  # mesma chave das mensagens da equipe no histórico do texto (Operate::HistoricoDaEquipe): o portão é decidido aqui,
-  # igual para o texto e para a voz.
+  # O bloco das ligações e das notas, ou nil quando a conversa não tem nenhuma. As notas só com a Fase 2 da conta
+  # (LinhaDoTempo::Notas), igual para o texto e para a voz.
   def contexto(conversation, agent:)
-    notas = notas?(conversation) ? notas_da_equipe(conversation) + notas_do_encaminhamento(conversation) : []
+    notas = Notas.itens(conversation)
     itens = ligacoes(conversation, agent) + notas
     return if itens.empty?
 
@@ -76,7 +77,7 @@ module Autonomia::Agents::LinhaDoTempo
   end
 
   def escritas(conversation, agent)
-    nome = conversation.contact&.name.presence
+    nome = nome(conversation.contact&.name)
     linhas = mensagens(conversation, agent)
     return if nome.nil? && linhas.empty?
 
@@ -96,7 +97,7 @@ module Autonomia::Agents::LinhaDoTempo
 
   def autor(mensagem, agent)
     return 'Cliente' if mensagem.incoming?
-    return "#{mensagem.sender.name}, da equipe" if mensagem.sender_type == 'User' && mensagem.sender
+    return "#{nome(mensagem.sender.name)}, da equipe" if mensagem.sender_type == 'User' && mensagem.sender
     return 'Você' if agent && mensagem.content_attributes.to_h.stringify_keys['autonomia_agent_id'].to_i == agent.id
 
     'Atendimento'
@@ -128,7 +129,7 @@ module Autonomia::Agents::LinhaDoTempo
   def nomes_dos_agentes(calls, account_id, agent)
     ids = calls.filter_map { |call| call.meta.to_h[AGENTE].presence&.to_i }.uniq
     nomes = Autonomia::Agents::Agent.where(account_id: account_id, id: ids).pluck(:id, :name).to_h
-    nomes.transform_values { |nome| "#{nome}, agente de atendimento da conta" }.merge(agent ? { agent.id => 'você' } : {})
+    nomes.transform_values { |nome| "#{nome(nome)}, agente de atendimento da conta" }.merge(agent ? { agent.id => 'você' } : {})
   end
 
   def cabeca(call, agentes)
@@ -143,7 +144,7 @@ module Autonomia::Agents::LinhaDoTempo
   def de_saida(call)
     return 'Ligação feita ao cliente, que ele não atendeu.' unless Waha::Ligacoes::LinhaDeSaida.conversaram?(call)
 
-    por = " por #{call.accepted_by_agent.name}, da equipe" if call.accepted_by_agent
+    por = " por #{nome(call.accepted_by_agent.name)}, da equipe" if call.accepted_by_agent
     "Ligação feita ao cliente#{por}#{duracao(call)}#{caiu(call)}."
   end
 
@@ -152,7 +153,7 @@ module Autonomia::Agents::LinhaDoTempo
   # perdida (a que o áudio não abriu, Ia::Atendimento#nao_falou), mesmo que tenha caído depois. A pessoa, do mesmo jeito:
   # quem recusou no painel também fica gravado em `accepted_by_agent` (Atendimento#recusar), e não atendeu.
   def atendente(call, agentes)
-    pessoa = "#{call.accepted_by_agent.name}, da equipe" if call.accepted_by_agent && conversou?(call)
+    pessoa = "#{nome(call.accepted_by_agent.name)}, da equipe" if call.accepted_by_agent && conversou?(call)
     return pessoa unless agente_atendeu?(call)
 
     agente = agentes[call.meta[AGENTE].to_i] || 'outro agente de atendimento da conta'
@@ -215,34 +216,10 @@ module Autonomia::Agents::LinhaDoTempo
     "Últimas falas: #{citado(texto)}"
   end
 
-  # [quando, linha] das notas privadas que uma pessoa da equipe escreveu.
-  def notas_da_equipe(conversation)
-    conversation.messages.where(private: true, sender_type: 'User').where.not(message_type: :activity).includes(:sender)
-                .reorder(created_at: :desc, id: :desc).limit(MAX_NOTAS).to_a.filter_map do |nota|
-      texto = nota.content.to_s.squish.presence
-      quem = nota.sender&.name.presence || 'alguém da equipe'
-      [nota.created_at, "Nota interna da equipe, de #{quem}: #{citado(texto.truncate(MAX_NOTA))}"] if texto
-    end
-  end
-
-  # [quando, linha] das notas que o sistema deixa ao chamar a equipe: o pedido de pessoa na ligação
-  # (Voz::AvisoAEquipe) e o que a IA não conseguiu antes de encaminhar (NotaDoEncaminhamento). O `content_attributes` é
-  # texto serializado: o LIKE é a peneira barata, e a marca exata decide, como em `Tools::NotaInterna.postada?`. As duas
-  # saem em nome do robô da caixa, ou sem remetente quando a caixa não tem robô: a peneira fica só nessas notas.
-  def notas_do_encaminhamento(conversation)
-    marcas = [Autonomia::Agents::Voz::AvisoAEquipe::MARCA_DA_NOTA, Autonomia::Agents::NotaDoEncaminhamento::CHAVE]
-    peneira = Array.new(marcas.size, 'messages.content_attributes::text LIKE ?').join(' OR ')
-    conversation.messages.where(private: true, sender_type: ['AgentBot', nil]).where(peneira, *marcas.map { |marca| "%#{marca}%" })
-                .reorder(created_at: :desc, id: :desc).limit(MAX_NOTAS).to_a.filter_map do |nota|
-      texto = nota.content.to_s.squish.presence
-      next unless texto && marcas.any? { |marca| nota.content_attributes.to_h[marca].present? }
-
-      [nota.created_at, "Nota do encaminhamento à equipe: #{citado(texto.truncate(MAX_NOTA))}"]
-    end
-  end
-
-  def notas?(conversation)
-    Autonomia::Agents::Fase2.ligada?(conversation.account)
+  # O nome de alguém (cliente, pessoa da equipe, agente) numa linha só e curto: vem de cadastro que a própria pessoa
+  # edita, e fica fora das aspas.
+  def nome(texto)
+    texto.to_s.squish.truncate(MAX_NOME).presence
   end
 
   def quando(momento, conversation)

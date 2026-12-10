@@ -149,20 +149,23 @@ RSpec.describe Autonomia::Agents::Operate::AoReceberPassagem, :um_turno do
       expect(linhas.grep(/opcao_tocada/)).to be_empty
     end
 
-    # Regra do #1630 mudada por decisão do Rodrigo em 10/12, #3606: a nota privada vai ao modelo, mas só no contexto do
-    # turno, marcada como nota interna da equipe e com a regra de nunca repeti-la nem citá-la ao cliente. Ela continua
-    # fora do histórico (não é fala de ninguém) e da pergunta. O que a Ana escreveu em público vai, marcado como dela.
-    it 'nota privada entra só no contexto do turno, como nota interna; o que a Ana escreveu em público vai, marcado como dela' do
+    # Regra do #1630 mudada por decisão do Rodrigo em 10/12, #3606: a nota privada vai ao modelo SÓ NEUTRALIZADA (o fato
+    # útil em linguagem neutra, NotaParaOAgente), no contexto do turno, marcada como nota interna da equipe e com a regra
+    # de nunca repeti-la nem citá-la ao cliente. A nota crua nunca vai; a neutra fica fora do histórico (não é fala de
+    # ninguém) e da pergunta. O que a Ana escreveu em público vai, marcado como dela.
+    it 'nota privada só neutralizada e só no contexto do turno, como nota interna; o que a Ana escreveu em público vai' do
       cliente_escreve('Quero cotar o seguro do meu Onix 2022.')
-      ana_escreve('Cliente pediu 10% de desconto, não oferecer', private: true)
+      nota = ana_escreve('Cliente pediu 10% de desconto, não oferecer', private: true)
+      nota_neutralizada!(nota, 'Não oferecer desconto a este cliente.')
       ana_escreve('Vou te passar para nossa especialista.')
       ana_passa!
 
       rodar_turno!
 
-      expect(pedidos.last.values_at(:query, :history).to_s).not_to include('10% de desconto')
-      expect(contexto).to include('Nota interna da equipe, de Ana Souza: "Cliente pediu 10% de desconto, não oferecer"')
-      expect(contexto).to include(Autonomia::Agents::LinhaDoTempo::REGRA_DAS_NOTAS)
+      expect(pedidos.last.values_at(:query, :history, :contexto_do_turno).to_s).not_to include('10% de desconto')
+      expect(pedidos.last.values_at(:query, :history).to_s).not_to include('Não oferecer desconto')
+      expect(contexto).to include('Nota interna da equipe, de Ana Souza: "Não oferecer desconto a este cliente."',
+                                  Autonomia::Agents::LinhaDoTempo::REGRA_DAS_NOTAS)
       expect(pedidos.last.values_at(:query, :history, :contexto_do_turno).to_s).to include('Vou te passar para nossa especialista.')
     end
 
