@@ -41,8 +41,8 @@ RSpec.describe Autonomia::Agents::Operate::Responder do
 
   it 'leva a ligação da pessoa, com o combinado, e a nota interna, com a regra de nunca citá-la' do
     expect(contexto).to include('Ligação do cliente, atendida por Marina, da equipe (4 min).',
-                                'Ficou combinado: Plano ouro a partir de janeiro.',
-                                'Nota interna de Marina: Ela tem pressa.',
+                                'Ficou combinado: "Plano ouro a partir de janeiro".',
+                                'Nota interna de Marina: "Ela tem pressa."',
                                 Autonomia::Agents::LinhaDoTempo::REGRA)
   end
 
@@ -50,7 +50,7 @@ RSpec.describe Autonomia::Agents::Operate::Responder do
     let(:fase2) { false }
 
     it 'leva a ligação, mas não a nota' do
-      expect(contexto).to include('Ficou combinado: Plano ouro a partir de janeiro.')
+      expect(contexto).to include('Ficou combinado: "Plano ouro a partir de janeiro".')
       expect(contexto).not_to include('Ela tem pressa')
     end
   end
