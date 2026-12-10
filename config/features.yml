@@ -1580,3 +1580,28 @@
   display_name: Configurações › lista nova de Canais de atendimento
   enabled: false
   column: feature_flags_ext_3
+# #3543: o site colado na base de um agente é lido inteiro (a página colada e até 19 outras do mesmo site, abaixo do
+# caminho colado, pelo sitemap ou pelos links da página; teto de 20 páginas e ~300 mil caracteres; 1 material, uma seção
+# por página com o `endereco` de cada uma). O robots.txt não limita a leitura (decisão do Rodrigo, 10/12/2026), e a
+# leitura é educada: uma página por vez, com intervalo, User-Agent honesto, e 429/503 com Retry-After respeitados. Ligue
+# junto com a rag_corte_formatos: sem ela, o site vai ao corte de hoje pelo texto, e os trechos ficam sem o `endereco`.
+# Desligada: o link lê só a página colada, como antes. Rollback: desligar a flag na conta; os sites já lidos inteiros
+# continuam com os trechos gravados até serem lidos de novo (aí voltam a uma página só). Sem migration. Nasce desligada; a
+# Orquestração liga conta a conta, com o OK do Rodrigo, depois do placar.
+# Posição 5 da feature_flags_ext_3 (1 << 4 = 16), registrada pela Orquestração: a 4 é da canais_de_atendimento (#3631).
+# Esta fica sempre DEPOIS dela no arquivo.
+- name: rag_site_todo
+  display_name: Agentes › ler o site todo na base
+  enabled: false
+  column: feature_flags_ext_3
+# #3649 Adicionar canal: a escolha do canal (Configurações > Canais de atendimento > Adicionar canal) no desenho da casa.
+# Herói escuro com o canal que falta à conta em "Comece por aqui", o WhatsApp em dois cartões (do celular, com QR Code,
+# e oficial, pela Meta), Instagram, Messenger, e-mail e chat do site em cartões, e os outros canais recolhidos. Os
+# formulários de cada canal não mudam. Desligada: a escolha de sempre, com o trilho de passos. Rollback: desligar a
+# flag. Sem migration. Nasce desligada; a Orquestração liga conta a conta, com o OK do Rodrigo.
+# Posição 6 da feature_flags_ext_3 (1 << 5 = 32), reservada pela Orquestração: a 5 é da rag_site_todo (#3543), e a
+# entrada dela acima é a mesma do PR dela, para os bits não trocarem se este entrar antes.
+- name: adicionar_canal_novo
+  display_name: Configurações › Adicionar canal no desenho novo
+  enabled: false
+  column: feature_flags_ext_3
