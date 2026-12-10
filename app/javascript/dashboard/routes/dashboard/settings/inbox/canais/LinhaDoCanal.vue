@@ -77,18 +77,34 @@ const apagar = () => {
         >
           {{ exibicao.nome }}
         </bdi>
-        <span class="flex items-center min-w-0 gap-1.5 text-sm text-n-slate-11">
+        <span
+          class="flex flex-wrap items-center min-w-0 gap-x-1.5 text-sm text-n-slate-11"
+        >
           <span class="shrink-0" data-tipo>{{ tipo }}</span>
           <template v-if="exibicao.endereco">
-            <span class="i-lucide-dot size-4 shrink-0" aria-hidden="true" />
-            <bdi dir="auto" class="truncate" data-endereco>
+            <span
+              class="hidden sm:block i-lucide-dot size-4 shrink-0"
+              aria-hidden="true"
+            />
+            <bdi
+              dir="auto"
+              class="truncate basis-full sm:basis-auto"
+              data-endereco
+            >
               {{ exibicao.endereco }}
             </bdi>
           </template>
         </span>
+        <span
+          class="inline-flex sm:hidden self-start items-center gap-1.5 px-2.5 py-1 mt-1 text-xs font-semibold rounded-full"
+          :class="selo.tom"
+        >
+          <span class="size-3.5" :class="selo.icone" aria-hidden="true" />
+          {{ $t(`CANAIS_DE_ATENDIMENTO.SELO.${selo.chave}`) }}
+        </span>
       </span>
       <span
-        class="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded-full shrink-0"
+        class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded-full shrink-0"
         :class="selo.tom"
         :data-selo="estado"
       >
@@ -96,7 +112,7 @@ const apagar = () => {
         {{ $t(`CANAIS_DE_ATENDIMENTO.SELO.${selo.chave}`) }}
       </span>
       <span
-        class="i-lucide-chevron-right size-5 shrink-0 text-n-slate-10 rtl:rotate-180"
+        class="hidden sm:block i-lucide-chevron-right size-5 shrink-0 text-n-slate-10 rtl:rotate-180"
         aria-hidden="true"
       />
     </router-link>

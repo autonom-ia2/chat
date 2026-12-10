@@ -61,8 +61,8 @@ export const SELOS = {
     tom: 'bg-n-ruby-3 text-n-ruby-11',
   },
   [ESTADOS.PEDE_LOGIN]: {
-    chave: 'DESCONECTADO',
-    icone: 'i-lucide-circle-x',
+    chave: 'PEDE_ENTRAR',
+    icone: 'i-lucide-log-in',
     tom: 'bg-n-ruby-3 text-n-ruby-11',
   },
   [ESTADOS.NUNCA_CONECTOU]: {

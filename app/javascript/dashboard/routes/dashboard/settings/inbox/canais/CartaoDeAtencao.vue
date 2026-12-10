@@ -7,6 +7,7 @@ import { useRouter } from 'vue-router';
 import Button from 'dashboard/components-next/button/Button.vue';
 import IconeDoCanal from './IconeDoCanal.vue';
 import { ESTADOS, plataformaDoLogin } from './estadoDoCanal';
+import { normalizar } from 'dashboard/helper/normalizarTexto';
 import { haQuantoTempo } from './haQuantoTempo';
 
 const props = defineProps({
@@ -23,33 +24,50 @@ const props = defineProps({
 const { t, locale } = useI18n();
 const router = useRouter();
 
+const chaveDaPlataforma = computed(() => plataformaDoLogin(props.caixa));
 const plataforma = computed(() =>
-  t(`CANAIS_DE_ATENDIMENTO.PLATAFORMA.${plataformaDoLogin(props.caixa)}`)
+  chaveDaPlataforma.value === 'CONTA'
+    ? ''
+    : t(`CANAIS_DE_ATENDIMENTO.PLATAFORMA.${chaveDaPlataforma.value}`)
+);
+
+// "WhatsApp Vendas" já diz que é WhatsApp: não vira "O WhatsApp WhatsApp Vendas".
+const canal = computed(() =>
+  normalizar(props.nome).startsWith('whatsapp')
+    ? props.nome
+    : t('CANAIS_DE_ATENDIMENTO.ATENCAO.WHATSAPP_DE', { nome: props.nome })
+);
+
+const quando = computed(() =>
+  haQuantoTempo(props.caixa.waha_desconectada_desde, {
+    locale: locale?.value,
+    agora: props.agora,
+  })
 );
 
 const texto = computed(() => {
   const nome = props.nome;
+  const params = { nome, canal: canal.value, quando: quando.value };
   switch (props.estado) {
-    case ESTADOS.CAIU: {
-      const quando = haQuantoTempo(props.caixa.waha_desconectada_desde, {
-        locale: locale?.value,
-        agora: props.agora,
-      });
-      return quando
-        ? t('CANAIS_DE_ATENDIMENTO.ATENCAO.CAIU', { nome, quando })
-        : t('CANAIS_DE_ATENDIMENTO.ATENCAO.CAIU_SEM_QUANDO', { nome });
-    }
+    case ESTADOS.CAIU:
+      return quando.value
+        ? t('CANAIS_DE_ATENDIMENTO.ATENCAO.CAIU', params)
+        : t('CANAIS_DE_ATENDIMENTO.ATENCAO.CAIU_SEM_QUANDO', params);
     case ESTADOS.NUNCA_CONECTOU:
-      return t('CANAIS_DE_ATENDIMENTO.ATENCAO.NUNCA_CONECTOU', { nome });
+      return t('CANAIS_DE_ATENDIMENTO.ATENCAO.NUNCA_CONECTOU', params);
     case ESTADOS.BLOQUEADO:
-      return t('CANAIS_DE_ATENDIMENTO.ATENCAO.BLOQUEADO', { nome });
+      return t('CANAIS_DE_ATENDIMENTO.ATENCAO.BLOQUEADO', params);
     case ESTADOS.EM_CONSERTO:
-      return t('CANAIS_DE_ATENDIMENTO.ATENCAO.EM_CONSERTO', { nome });
+      return quando.value
+        ? t('CANAIS_DE_ATENDIMENTO.ATENCAO.EM_CONSERTO_DESDE', params)
+        : t('CANAIS_DE_ATENDIMENTO.ATENCAO.EM_CONSERTO', params);
     default:
-      return t('CANAIS_DE_ATENDIMENTO.ATENCAO.PEDE_LOGIN', {
-        nome,
-        plataforma: plataforma.value,
-      });
+      return plataforma.value
+        ? t('CANAIS_DE_ATENDIMENTO.ATENCAO.PEDE_LOGIN', {
+            nome,
+            plataforma: plataforma.value,
+          })
+        : t('CANAIS_DE_ATENDIMENTO.ATENCAO.PEDE_LOGIN_CONTA', { nome });
   }
 });
 
@@ -67,11 +85,13 @@ const temPermissao = computed(() =>
   props.estado === ESTADOS.PEDE_LOGIN ? props.podeEntrar : props.podeConectar
 );
 
-const rotuloDaAcao = computed(() =>
-  t(`CANAIS_DE_ATENDIMENTO.ATENCAO.${acao.value.chave}`, {
+const rotuloDaAcao = computed(() => {
+  if (acao.value.chave === 'ENTRAR' && !plataforma.value)
+    return t('CANAIS_DE_ATENDIMENTO.ATENCAO.ENTRAR_DE_NOVO');
+  return t(`CANAIS_DE_ATENDIMENTO.ATENCAO.${acao.value.chave}`, {
     plataforma: plataforma.value,
-  })
-);
+  });
+});
 
 const emConserto = computed(() => props.estado === ESTADOS.EM_CONSERTO);
 
@@ -103,7 +123,7 @@ const resolver = () =>
     "
     :data-atencao="estado"
   >
-    <div class="flex items-start flex-1 min-w-0 gap-3">
+    <div class="flex items-center flex-1 min-w-0 gap-3">
       <span class="relative shrink-0">
         <IconeDoCanal :caixa="caixa" />
         <span
@@ -141,8 +161,8 @@ const resolver = () =>
           nome,
         })
       "
-      :color="estado === ESTADOS.BLOQUEADO ? 'slate' : 'ruby'"
-      class="self-stretch min-h-11 sm:self-center shrink-0"
+      :color="estado === ESTADOS.BLOQUEADO ? 'slate' : 'blue'"
+      class="self-stretch min-h-11 sm:self-center sm:min-w-44 shrink-0"
       @click="resolver"
     />
   </li>

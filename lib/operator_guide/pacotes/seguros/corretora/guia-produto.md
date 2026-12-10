@@ -34,7 +34,7 @@ Cada bloco é um fluxo: intent (perguntas), onde fica, rota e gate (do código),
 - cobre: settings_inbox_finish, settings_inboxes_add_agents
 - pre_requisitos: ter credenciais/dados do canal escolhido quando o canal exigir
 - passos: 1. Abra Configurações; 2. Entre em Canais de atendimento; 3. Clique em Adicionar canal; 4. Escolha o tipo de canal; 5. Preencha os dados e avance para agentes/finalizacao.
-- gotchas: cada canal pede dados diferentes; canais sociais/email podem exigir autorizacao externa; a etapa final pode mostrar webhook, script ou instrucoes de DNS; na lista sem nenhum canal, o botão se chama Ligar meu WhatsApp.
+- gotchas: cada canal pede dados diferentes; canais sociais/email podem exigir autorizacao externa; a etapa final pode mostrar webhook, script ou instrucoes de DNS; na lista sem nenhum canal, o botão Conectar meu WhatsApp leva direto ao WhatsApp do celular (QR Code).
 - leitura: caixas
 - nav_target: `settings_inbox_new`
 

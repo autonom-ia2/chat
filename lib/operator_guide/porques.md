@@ -35,7 +35,7 @@
 - onde_fica: Configurações > Canais de atendimento > Adicionar canal. Na conta sem a lista nova (flag canais_de_atendimento desligada), a tela se chama Caixas de Entrada e o botão Adicionar Caixa de Entrada.
 - pre_requisitos: ter credenciais/dados do canal escolhido quando o canal exigir
 - passos: 1. Abra Configurações; 2. Entre em Canais de atendimento; 3. Clique em Adicionar canal; 4. Escolha o tipo de canal; 5. Preencha os dados e avance para agentes/finalizacao.
-- gotchas: cada canal pede dados diferentes; canais sociais/email podem exigir autorizacao externa; a etapa final pode mostrar webhook, script ou instrucoes de DNS; na lista sem nenhum canal, o botão se chama Ligar meu WhatsApp.
+- gotchas: cada canal pede dados diferentes; canais sociais/email podem exigir autorizacao externa; a etapa final pode mostrar webhook, script ou instrucoes de DNS; na lista sem nenhum canal, o botão Conectar meu WhatsApp leva direto ao WhatsApp do celular (QR Code).
 
 ### ver_e_consertar_canais
 - titulo: Ver se os canais funcionam e consertar o que caiu

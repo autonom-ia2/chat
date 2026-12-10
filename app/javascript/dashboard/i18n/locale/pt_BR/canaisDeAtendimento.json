@@ -7,18 +7,22 @@
     "COMANDO": "Ir para Canais de atendimento",
     "ATENCAO": {
       "TITULO": "Precisa da sua atenção",
-      "CAIU": "O WhatsApp {nome} se desconectou {quando}. As mensagens novas não estão chegando aqui.",
-      "CAIU_SEM_QUANDO": "O WhatsApp {nome} se desconectou. As mensagens novas não estão chegando aqui.",
-      "NUNCA_CONECTOU": "O WhatsApp {nome} ainda não foi conectado. As mensagens só chegam aqui depois que você ler o QR Code com o celular.",
+      "CAIU": "O {canal} se desconectou {quando}. As mensagens novas não estão chegando aqui.",
+      "CAIU_SEM_QUANDO": "O {canal} se desconectou. As mensagens novas não estão chegando aqui.",
+      "NUNCA_CONECTOU": "O {canal} ainda não foi conectado. As mensagens só chegam aqui depois que o celular ler o QR Code.",
       "BLOQUEADO": "O WhatsApp bloqueou o número de {nome}. Não dá para receber nem mandar mensagens por ele.",
-      "EM_CONSERTO": "Estamos consertando a conexão de {nome}. Você não precisa fazer nada.",
-      "PEDE_LOGIN": "O {plataforma} pediu para você entrar de novo na conta {nome}. Até lá, as mensagens novas não chegam.",
+      "EM_CONSERTO": "Estamos consertando a conexão do {canal}. Você não precisa fazer nada.",
+      "PEDE_LOGIN": "O {plataforma} pediu para entrar de novo na conta {nome}. Até lá, as mensagens novas não chegam.",
       "SEM_PERMISSAO": "Peça ao administrador da conta para resolver.",
       "CONECTAR_DE_NOVO": "Conectar de novo",
       "CONECTAR": "Conectar",
       "VER_O_QUE_FAZER": "Ver o que fazer",
       "ENTRAR": "Entrar no {plataforma}",
-      "ROTULO_DA_ACAO": "{acao}: {nome}"
+      "ROTULO_DA_ACAO": "{acao}: {nome}",
+      "EM_CONSERTO_DESDE": "Estamos consertando a conexão do {canal}, que caiu {quando}. Você não precisa fazer nada.",
+      "PEDE_LOGIN_CONTA": "Este canal pediu para entrar de novo na conta {nome}. Até lá, as mensagens novas não chegam.",
+      "ENTRAR_DE_NOVO": "Entrar de novo",
+      "WHATSAPP_DE": "WhatsApp {nome}"
     },
     "SEUS_CANAIS": "Seus canais",
     "SELO": {
@@ -26,7 +30,8 @@
       "DESCONECTADO": "Desconectado",
       "NAO_CONECTADO": "Não conectado",
       "BLOQUEADO": "Bloqueado",
-      "EM_CONSERTO": "Em conserto"
+      "EM_CONSERTO": "Em conserto",
+      "PEDE_ENTRAR": "Pede para entrar"
     },
     "TIPO": {
       "WHATSAPP_CELULAR": "WhatsApp do celular",
@@ -50,11 +55,9 @@
       "INSTAGRAM": "Instagram",
       "TIKTOK": "TikTok",
       "GMAIL": "Gmail",
-      "OUTLOOK": "Outlook",
-      "CONTA": "serviço"
+      "OUTLOOK": "Outlook"
     },
     "LINHA": {
-      "ABRIR": "Abrir o canal {nome}",
       "MAIS_OPCOES": "Mais opções do canal {nome}",
       "APAGAR": "Apagar canal"
     },
@@ -65,15 +68,15 @@
       "LIMPAR": "Limpar busca"
     },
     "VAZIO": {
-      "TEXTO": "Você ainda não tem canais. Ligue seu WhatsApp para começar a atender por aqui.",
-      "BOTAO": "Ligar meu WhatsApp",
-      "SEM_PERMISSAO": "Você ainda não tem canais. Peça ao administrador da conta para ligar o WhatsApp."
+      "TEXTO": "Você ainda não tem canais. Conecte seu WhatsApp para começar a atender por aqui.",
+      "BOTAO": "Conectar meu WhatsApp",
+      "SEM_PERMISSAO": "Você ainda não tem canais. Peça ao administrador da conta para conectar o WhatsApp."
     },
     "CARREGANDO": "Carregando seus canais",
     "ERRO_DE_CARGA": {
-      "TEXTO": "Não deu para mostrar seus canais agora. Eles continuam funcionando.",
+      "TEXTO": "Não deu para mostrar seus canais agora. Isso não muda nada neles.",
       "BOTAO": "Carregar de novo",
-      "LISTA_VELHA": "Não deu para atualizar. Esta lista pode estar desatualizada; seus canais continuam funcionando."
+      "LISTA_VELHA": "Não deu para buscar a situação de agora. O que aparece abaixo pode estar velho."
     },
     "APAGAR": {
       "SUCESSO": "Canal {nome} apagado. As conversas dele somem do painel em alguns minutos.",
@@ -95,7 +98,10 @@
       "ENTENDI": "Entendi que as conversas deste canal vão sumir",
       "NAO_APAGAR": "Não apagar",
       "CONFIRMAR": "Apagar canal",
-      "ERRO": "Não deu para apagar agora. Nada foi apagado. Confira sua internet e toque em “Apagar canal” para tentar de novo."
+      "ERRO": "Não deu para apagar agora. Nada foi apagado. Toque em “Apagar canal” para tentar de novo. Se não der de novo, toque em Ajuda, no menu, e fale com a gente."
+    },
+    "CUIDANDO": {
+      "TITULO": "Estamos cuidando"
     }
   }
 }

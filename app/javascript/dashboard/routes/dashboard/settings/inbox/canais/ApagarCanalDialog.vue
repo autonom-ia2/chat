@@ -113,6 +113,7 @@ const apagar = async () => {
           data-conectar-outro
           :label="$t('CANAIS_DE_ATENDIMENTO.APAGAR.TROCAR_CELULAR.BOTAO')"
           icon="i-lucide-qr-code"
+          variant="faded"
           class="self-start min-h-11"
           :disabled="apagando"
           @click="conectarOutroCelular"

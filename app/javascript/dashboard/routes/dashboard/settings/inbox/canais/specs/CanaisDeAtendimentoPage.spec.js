@@ -146,23 +146,36 @@ describe('CanaisDeAtendimentoPage', () => {
     alerta.mockClear();
   });
 
-  it('mostra primeiro o que precisa da pessoa, com texto, e o em conserto por último', async () => {
+  it('mostra primeiro o que precisa da pessoa; o em conserto fica em Estamos cuidando', async () => {
     const wrapper = await montar();
     const secoes = wrapper.findAll('section');
     expect(secoes[0].attributes()).toHaveProperty('data-precisa-atencao');
-    const cartoes = wrapper.findAll('[data-atencao]');
-    expect(cartoes.map(c => c.attributes('data-atencao'))).toEqual([
+    expect(secoes[1].attributes()).toHaveProperty('data-cuidando');
+    const atencao = wrapper.findAll('[data-precisa-atencao] [data-atencao]');
+    expect(atencao.map(c => c.attributes('data-atencao'))).toEqual([
       'caiu',
       'pede_login',
-      'em_conserto',
     ]);
-    expect(cartoes[0].text()).toContain(
+    expect(atencao[0].text()).toContain(
       'O WhatsApp Loja Centro se desconectou há 2 horas.'
     );
-    expect(cartoes[1].text()).toContain(
-      'O Instagram pediu para você entrar de novo na conta loja.oficial.'
+    expect(atencao[1].text()).toContain(
+      'O Instagram pediu para entrar de novo na conta loja.oficial.'
     );
-    expect(cartoes[2].text()).toContain('Você não precisa fazer nada.');
+    const cuidando = wrapper.find('[data-cuidando]');
+    expect(cuidando.text()).toContain('Estamos cuidando');
+    expect(cuidando.text()).toContain(
+      'Estamos consertando a conexão do WhatsApp Suporte. Você não precisa fazer nada.'
+    );
+    expect(cuidando.find('[data-resolver]').exists()).toBe(false);
+  });
+
+  it('canal que já se chama WhatsApp não repete a palavra', async () => {
+    estado.caixas = [{ ...CAIU, name: 'WhatsApp Vendas' }];
+    const wrapper = await montar();
+    expect(wrapper.find('[data-atencao]').text()).toContain(
+      'O WhatsApp Vendas se desconectou'
+    );
   });
 
   it('cada linha tem um selo com texto do estado', async () => {
@@ -172,7 +185,7 @@ describe('CanaisDeAtendimentoPage', () => {
     expect(selo(OK.id)).toBe('Funcionando');
     expect(selo(CAIU.id)).toBe('Desconectado');
     expect(selo(CONSERTO.id)).toBe('Em conserto');
-    expect(selo(INSTAGRAM.id)).toBe('Desconectado');
+    expect(selo(INSTAGRAM.id)).toBe('Pede para entrar');
   });
 
   it('o conserto leva à aba Conexão do WhatsApp e à tela do canal no login; em conserto não tem botão', async () => {
@@ -289,14 +302,17 @@ describe('CanaisDeAtendimentoPage', () => {
     expect(alerta).not.toHaveBeenCalled();
   });
 
-  it('sem canais: uma frase e Ligar meu WhatsApp', async () => {
+  it('sem canais: uma frase e Conectar meu WhatsApp, direto no WhatsApp do celular', async () => {
     estado.caixas = [];
     const wrapper = await montar();
     expect(wrapper.find('[data-vazio]').text()).toContain(
       'Você ainda não tem canais.'
     );
     await wrapper.find('[data-ligar-whatsapp]').trigger('click');
-    expect(push).toHaveBeenCalledWith({ name: 'settings_inbox_new' });
+    expect(push).toHaveBeenCalledWith({
+      name: 'settings_inboxes_page_channel',
+      params: { sub_page: 'whatsapp_api' },
+    });
   });
 
   it('erro ao carregar não parece lista vazia e oferece carregar de novo', async () => {
@@ -305,7 +321,7 @@ describe('CanaisDeAtendimentoPage', () => {
     const wrapper = await montar();
     expect(wrapper.find('[data-vazio]').exists()).toBe(false);
     expect(wrapper.find('[data-erro-de-carga]').text()).toContain(
-      'Eles continuam funcionando.'
+      'Isso não muda nada neles.'
     );
     estado.carrega = true;
     await wrapper.find('[data-carregar-de-novo]').trigger('click');
@@ -318,7 +334,7 @@ describe('CanaisDeAtendimentoPage', () => {
     const wrapper = await montar();
     expect(wrapper.find('[data-seus-canais]').exists()).toBe(true);
     expect(wrapper.find('[data-lista-velha]').text()).toContain(
-      'pode estar desatualizada'
+      'pode estar velho'
     );
     estado.carrega = true;
     await wrapper.find('[data-carregar-de-novo]').trigger('click');

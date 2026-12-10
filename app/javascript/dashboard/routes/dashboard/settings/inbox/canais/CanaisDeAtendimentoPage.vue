@@ -69,9 +69,12 @@ const problemas = computed(() =>
   }))
 );
 
-// Só o que está em conserto (nosso lado): o aviso fica âmbar, sem o vermelho de "algo parou".
-const soConserto = computed(() =>
-  problemas.value.every(({ estado }) => estado === ESTADOS.EM_CONSERTO)
+// O que pede a pessoa fica em "Precisa da sua atenção"; o que está em conserto é nosso e vai para "Estamos cuidando".
+const precisam = computed(() =>
+  problemas.value.filter(({ estado }) => estado !== ESTADOS.EM_CONSERTO)
+);
+const cuidando = computed(() =>
+  problemas.value.filter(({ estado }) => estado === ESTADOS.EM_CONSERTO)
 );
 
 const termo = ref('');
@@ -95,6 +98,12 @@ const semResultado = computed(
 );
 
 const adicionar = () => router.push({ name: 'settings_inbox_new' });
+// Conta sem canal: direto ao WhatsApp do celular (QR Code), sem a escolha entre oito tipos.
+const conectarWhatsapp = () =>
+  router.push({
+    name: 'settings_inboxes_page_channel',
+    params: { sub_page: 'whatsapp_api' },
+  });
 
 const apagarRef = ref(null);
 const pedirApagar = caixa => apagarRef.value?.abrir(caixa);
@@ -118,6 +127,7 @@ const pedirApagar = caixa => apagarRef.value?.abrir(caixa);
         data-adicionar
         icon="i-lucide-plus"
         :label="$t('CANAIS_DE_ATENDIMENTO.ADICIONAR')"
+        :variant="precisam.length ? 'faded' : 'solid'"
         class="self-start min-h-11 sm:self-auto shrink-0"
         @click="adicionar"
       />
@@ -199,7 +209,7 @@ const pedirApagar = caixa => apagarRef.value?.abrir(caixa);
         data-ligar-whatsapp
         :label="$t('CANAIS_DE_ATENDIMENTO.VAZIO.BOTAO')"
         class="min-h-11"
-        @click="adicionar"
+        @click="conectarWhatsapp"
       />
     </section>
 
@@ -208,7 +218,7 @@ const pedirApagar = caixa => apagarRef.value?.abrir(caixa);
       <div
         v-if="falhou"
         data-lista-velha
-        class="flex flex-wrap items-center gap-3 px-4 py-3 rounded-xl bg-n-amber-3 text-n-amber-12"
+        class="flex flex-wrap items-center gap-3 px-4 py-3 mb-6 rounded-xl bg-n-amber-3 text-n-amber-12"
       >
         <span class="i-lucide-cloud-off size-5 shrink-0" aria-hidden="true" />
         <p class="flex-1 mb-0 text-sm min-w-48" role="alert">
@@ -226,7 +236,7 @@ const pedirApagar = caixa => apagarRef.value?.abrir(caixa);
         />
       </div>
       <section
-        v-if="problemas.length"
+        v-if="precisam.length"
         data-precisa-atencao
         aria-labelledby="canais-atencao"
         class="flex flex-col gap-3 mb-8"
@@ -236,15 +246,44 @@ const pedirApagar = caixa => apagarRef.value?.abrir(caixa);
           class="flex items-center gap-2 mb-0 text-base font-semibold text-n-slate-12"
         >
           <span
-            class="i-lucide-triangle-alert size-5"
-            :class="soConserto ? 'text-n-amber-11' : 'text-n-ruby-11'"
+            class="i-lucide-triangle-alert size-5 text-n-ruby-11"
             aria-hidden="true"
           />
           {{ $t('CANAIS_DE_ATENDIMENTO.ATENCAO.TITULO') }}
         </h2>
         <ul class="flex flex-col gap-3 mb-0 list-none ps-0">
           <CartaoDeAtencao
-            v-for="item in problemas"
+            v-for="item in precisam"
+            :key="item.caixa.id"
+            :caixa="item.caixa"
+            :estado="item.estado"
+            :nome="item.nome"
+            :pode-conectar="podeConectar"
+            :pode-entrar="podeEntrar"
+            :agora="agora"
+          />
+        </ul>
+      </section>
+
+      <section
+        v-if="cuidando.length"
+        data-cuidando
+        aria-labelledby="canais-cuidando"
+        class="flex flex-col gap-3 mb-8"
+      >
+        <h2
+          id="canais-cuidando"
+          class="flex items-center gap-2 mb-0 text-base font-semibold text-n-slate-12"
+        >
+          <span
+            class="i-lucide-wrench size-5 text-n-amber-11"
+            aria-hidden="true"
+          />
+          {{ $t('CANAIS_DE_ATENDIMENTO.CUIDANDO.TITULO') }}
+        </h2>
+        <ul class="flex flex-col gap-3 mb-0 list-none ps-0">
+          <CartaoDeAtencao
+            v-for="item in cuidando"
             :key="item.caixa.id"
             :caixa="item.caixa"
             :estado="item.estado"
@@ -282,7 +321,7 @@ const pedirApagar = caixa => apagarRef.value?.abrir(caixa);
               v-model="termo"
               type="search"
               :placeholder="$t('CANAIS_DE_ATENDIMENTO.BUSCA.PLACEHOLDER')"
-              class="w-full !mb-0 text-sm border rounded-lg min-h-11 ps-9 pe-3 border-n-weak bg-n-solid-1 text-n-slate-12 placeholder:text-n-slate-10 focus:outline-n-brand"
+              class="w-full !mb-0 text-sm border rounded-lg min-h-11 !ps-9 pe-3 [&::-webkit-search-cancel-button]:hidden border-n-weak bg-n-solid-1 text-n-slate-12 placeholder:text-n-slate-10 focus:outline-n-brand"
             />
           </label>
         </div>
