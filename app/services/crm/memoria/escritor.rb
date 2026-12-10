@@ -28,7 +28,7 @@ class Crm::Memoria::Escritor
   FONTE_DO_AUTOR = {
     'cliente' => 'cliente', 'desconhecido' => 'cliente', 'pessoa_painel' => 'equipe', 'pessoa_celular' => 'equipe',
     'ia_nossa' => 'ia_nossa', 'follow_up_nosso' => 'ia_nossa', 'robo_externo' => 'ia_nossa', 'sistema' => 'ia_nossa',
-    # #3637: a ligação (o que o cliente quis e o que ficou combinado nela) prova como a fala do cliente.
+    # #3637: a ligação prova como a fala do cliente, só com o que veio dele (#so_o_que_o_cliente_disse).
     'ligacao' => 'cliente'
   }.freeze
   ESTADOS_DE_ASSUNTO = %w[applied accepted kept].freeze
@@ -74,6 +74,8 @@ class Crm::Memoria::Escritor
   def aplicar_op(dados)
     operacao = resolver(dados)
     return contar(:chave_fora_do_catalogo) if operacao.definicao.nil?
+
+    operacao.provas = so_o_que_o_cliente_disse(operacao, dados['op'] == 'invalidar') unless operacao.decisao?
     return contar(:sem_prova) if operacao.provas.empty?
 
     fonte = fonte_de(operacao.provas)
@@ -165,6 +167,18 @@ class Crm::Memoria::Escritor
     grupo = dados['grupo'].to_s
     chave = grupo == 'decisao' ? Crm::Memoria::Catalogo::DECISAO : dados['chave'].to_s
     fato.chave == chave && fato.escopo == GRUPOS.dig(grupo, 1) && (fato.escopo != 'card' || fato.card_id == @card.id)
+  end
+
+  # #3637: da ligação, só o que veio do cliente (o resumo pronto ou as falas dele, Normal.texto_da_mensagem) prova, e o
+  # valor tem de estar nesse texto, qualquer que seja a chave: a pergunta do atendente ("o senhor tem 45 anos?") com o
+  # "sim" do cliente não prova a idade. Para invalidar, basta a ligação ter fala do cliente.
+  def so_o_que_o_cliente_disse(operacao, invalidar)
+    operacao.provas.reject do |message|
+      next false unless origem(message).autor_tipo == 'ligacao'
+
+      textos = [texto(message)]
+      textos.first.blank? || (!invalidar && !Crm::Memoria::Normal.contido?(operacao.valor, textos))
+    end
   end
 
   def provas_de(refs, grupo)

@@ -129,6 +129,10 @@ module Autonomia::Agents::LinhaDoTempo
     [cabeca(call, agentes), resumo(call)].compact.join(' ')
   end
 
+  # Só o que veio do cliente na ligação: o resumo pronto ou, sem ele, só as falas do cliente; nil sem nada. É o que a
+  # memória do CRM aceita como prova (Crm::Memoria::Normal, #3637): a fala do atendente é eco nosso, nunca prova fato.
+  def do_cliente(call) = resumo(call, so_do_cliente: true)
+
   # O nome de cada agente que atendeu uma das ligações, numa consulta só; o próprio agente é "você".
   def nomes_dos_agentes(calls, account_id, agent)
     ids = calls.filter_map { |call| call.meta.to_h[AGENTE].presence&.to_i }.uniq
@@ -190,13 +194,19 @@ module Autonomia::Agents::LinhaDoTempo
   end
 
   # O resumo pronto (Waha::Ligacoes::Resumo) ou, sem ele, as últimas falas guardadas.
-  def resumo(call)
+  def resumo(call, so_do_cliente: false)
     pronto = call.meta.to_h['resumo'].to_h
-    return falas(call) unless pronto['estado'] == 'pronto'
+    return falas(call, so_do_cliente: so_do_cliente) unless pronto['estado'] == 'pronto'
 
     quis = citado(pronto['quis'].to_s.squish.delete_suffix('.'))
     combinado = citado(pronto['combinado'].to_s.squish.delete_suffix('.'))
     [("O cliente quis: #{quis}." if quis), ("Ficou combinado: #{combinado}." if combinado)].compact.join(' ').presence
+  end
+
+  def guardadas(call, so_do_cliente)
+    meta = call.meta.to_h
+    todas = Array(meta['falas']).presence || Array(meta[Waha::Ligacoes::Ia::Ligacao::FALAS])
+    so_do_cliente ? todas.select { |fala| fala['lado'] == 'cliente' } : todas
   end
 
   # O texto de alguém, entre aspas (JSON), ou nil quando vazio.
@@ -206,11 +216,9 @@ module Autonomia::Agents::LinhaDoTempo
   end
 
   # As últimas falas (as guardadas depois da ligação ou, da agente, as ao vivo), cortadas pelo começo: o fim da
-  # ligação é o que ficou combinado.
-  def falas(call)
-    meta = call.meta.to_h
-    guardadas = Array(meta['falas']).presence || Array(meta[Waha::Ligacoes::Ia::Ligacao::FALAS])
-    texto = guardadas.last(MAX_FALAS).filter_map do |fala|
+  # ligação é o que ficou combinado. so_do_cliente: só as do cliente.
+  def falas(call, so_do_cliente: false)
+    texto = guardadas(call, so_do_cliente).last(MAX_FALAS).filter_map do |fala|
       dito = fala['texto'].to_s.squish.presence
       "#{fala['lado'] == 'cliente' ? 'Cliente' : 'Atendente'}: #{dito}" if dito
     end.join(' / ')

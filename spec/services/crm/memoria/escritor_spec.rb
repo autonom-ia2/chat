@@ -108,6 +108,22 @@ RSpec.describe Crm::Memoria::Escritor do
       expect(fato).to have_attributes(chave: 'franquia', fonte: 'cliente', prova_message_ids: [linha.id])
       expect(fato.prova_trecho).to include('Ficou combinado: "proposta amanhã"')
     end
+
+    it 'da ligação da agente de IA sem resumo, só a fala do cliente prova; a pergunta do atendente, nunca' do
+      card
+      linha = mensagem!(conversation, :activity, content: 'Ligação atendida pela agente')
+      falas = [{ 'lado' => 'agente', 'texto' => 'o seu carro é um Onix?' }, { 'lado' => 'cliente', 'texto' => 'sim, e quero franquia reduzida' }]
+      create(:call, account: account, inbox: inbox, conversation: conversation, contact: contact, provider: :waha, status: 'completed',
+                    started_at: 5.minutes.ago, duration_seconds: 120, message: linha, meta: { 'agente_ia' => 1, 'falas' => falas })
+      decidir!(linha, card)
+
+      aplicar([op('pedido', 'modelo_veiculo', 'Onix', ['m1']), op('pedido', 'franquia', 'reduzida', ['m1'])], { 'm1' => linha })
+
+      fato = fatos.sole
+      expect(fato).to have_attributes(chave: 'franquia', fonte: 'cliente', prova_message_ids: [linha.id])
+      expect(fato.prova_trecho).to include('quero franquia reduzida')
+      expect(fato.prova_trecho).not_to include('Onix')
+    end
   end
 
   describe 'isolamento de card (invariante 2) e o valor conferido na prova (A9)' do

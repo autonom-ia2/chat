@@ -12,6 +12,9 @@
 #   os nomes dos agentes, nunca uma por linha.
 # - `nova_depois?`: uma ligação com conversa, ou que o cliente fez, terminou depois de um instante (o "fato novo" das
 #   travas da IA, como a mensagem nova do cliente).
+# - `texto_do_cliente`: só o que veio do cliente (o resumo pronto ou as falas dele), para quem trata o texto como fala
+#   do cliente (a prova da memória, o OptOutClassifier): a fala do atendente é eco nosso.
+# - `por_gente?`: uma pessoa falou com o cliente (LastTurns, com a passagem para pessoa pendente).
 #
 # Conversa sem ligação: o escopo devolve as mesmas mensagens de antes, e a IA lê exatamente o que lia. A ligação que
 # ainda toca, e a que não tem linha na conversa (calls.message_id vazio), ficam de fora.
@@ -98,10 +101,20 @@ module Crm::Ai::Ligacoes
           .to_a.count { |call| atendida?(call) }
   end
 
-  # O texto de uma linha de ligação, ou nil quando a mensagem não é uma (uma leitura só, para quem lê uma mensagem).
-  def texto(message)
+  # Só o que veio do cliente na ligação (LinhaDoTempo.do_cliente), ou nil: a prova da memória do CRM.
+  def texto_do_cliente(message)
     leitura = Leitura.new(message.account_id)
-    leitura.texto(message) if leitura.ligacao?(message)
+    Autonomia::Agents::LinhaDoTempo.do_cliente(leitura.call(message)) if leitura.ligacao?(message)
+  end
+
+  # Uma pessoa falou com o cliente (a régua da LinhaDoTempo): a da equipe atendeu no painel (também a passada pela agente
+  # de IA), alguém atendeu no celular da empresa, ou a equipe ligou e o cliente atendeu. A agente de IA sozinha, não.
+  def por_gente?(call)
+    return false unless atendida?(call)
+    return true if call.end_reason == Autonomia::Agents::LinhaDoTempo::NO_CELULAR
+    return call.meta.to_h[Autonomia::Agents::LinhaDoTempo::AGENTE].blank? if call.outgoing?
+
+    call.accepted_by_agent_id.present?
   end
 
   # A mensagem é a linha de uma ligação encerrada. Só a atividade consulta a ligação.

@@ -81,10 +81,13 @@ class Crm::Ai::OptOutClassifier
     { reply: resposta, previous_message: (@previous_message || previous_outgoing).to_s.first(MAX_TEXT) }
   end
 
-  # #3637: o resumo da ligação que quem chama passou (ResumoJob), inteiro até MAX_RESUMO; senão o texto da mensagem.
-  # Só o resumo: as falas da ligação trazem o atendente, e a fala dele nunca é resposta do cliente.
+  # #3637: o resumo da ligação que quem chama passou (ResumoJob), inteiro até MAX_RESUMO; a linha da ligação, só com o
+  # que veio do cliente nela (a fala do atendente nunca é a resposta dele); senão o texto da mensagem.
   def resposta
-    @reply_text.present? ? @reply_text.first(MAX_RESUMO) : email_autoria.para_ia(@message).first(MAX_TEXT)
+    return @reply_text.first(MAX_RESUMO) if @reply_text.present?
+    return Crm::Ai::Ligacoes.texto_do_cliente(@message).to_s.first(MAX_RESUMO) if Crm::Ai::Ligacoes.linha?(@message)
+
+    email_autoria.para_ia(@message).first(MAX_TEXT)
   end
 
   def previous_outgoing

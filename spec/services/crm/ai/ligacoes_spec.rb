@@ -29,11 +29,13 @@ RSpec.describe Crm::Ai::Ligacoes do
   end
 
   # A linha da ligação na conversa e a Call dela. Atendida: Marina, 4 min, com o resumo. Sem atender: perdida.
+  # atendida: true (Marina, da equipe), :ia (só a agente de IA) ou false.
   def ligacao(minuto, atendida: true, direction: :incoming, meta: { 'resumo' => resumo }, status: nil)
     linha = mensagem(:activity, 'Ligação atendida por Marina', minuto)
     quando = inicio + minuto.minutes
+    meta = meta.merge('agente_ia' => 1) if atendida == :ia
     atributos = if atendida
-                  { status: status || 'completed', started_at: quando, duration_seconds: 240, accepted_by_agent: marina }
+                  { status: status || 'completed', started_at: quando, duration_seconds: 240, accepted_by_agent: (marina unless atendida == :ia) }
                 else
                   { status: status || 'no_answer' }
                 end
@@ -271,6 +273,23 @@ RSpec.describe Crm::Ai::Ligacoes do
       expect(turno.last_message_at).to be_within(1.second).of(inicio + 10.minutes)
     end
 
+    it 'com a passagem para pessoa pendente, só a ligação atendida por gente tira o cliente da espera' do
+      conversation.update!(additional_attributes: { ConversationBotHandoff::BOT_HANDOFF_WAITING_SINCE_KEY => inicio.iso8601 })
+      mensagem(:incoming, 'quero falar com uma pessoa', 0)
+      ligacao(10, atendida: :ia)
+      expect(turno.customer_waiting).to be(true)
+
+      ligacao(20)
+      expect(turno.customer_waiting).to be(false)
+    end
+
+    it 'sem passagem pendente, a ligação atendida pela agente de IA responde, como a mensagem dela' do
+      mensagem(:incoming, 'quero cotar', 0)
+      ligacao(10, atendida: :ia)
+
+      expect(turno.customer_waiting).to be(false)
+    end
+
     it 'a nossa ligação que o cliente não atendeu não esconde a atendida antes dela' do
       mensagem(:incoming, 'quero cotar', 0)
       ligacao(10)
@@ -288,6 +307,22 @@ RSpec.describe Crm::Ai::Ligacoes do
       ligacao(10, atendida: false)
       expect(turno.customer_waiting).to be(true)
       expect(turno.waiting_since).to be_within(1.second).of(inicio + 10.minutes)
+    end
+  end
+
+  describe Crm::Ai::OptOutClassifier do
+    it 'quando a resposta é uma ligação, o que vai ao modelo é o que o cliente disse nela' do
+      linha = ligacao(0)
+
+      expect(described_class.new(account: account, message: linha).send(:input)[:reply])
+        .to eq('O cliente quis: "quer cotar seguro auto". Ficou combinado: "enviar proposta amanhã".')
+    end
+
+    it 'sem resumo, vão só as falas do cliente, nunca a do atendente' do
+      falas = [{ 'lado' => 'agente', 'texto' => 'quer parar de receber nossas mensagens?' }, { 'lado' => 'cliente', 'texto' => 'não, pode mandar' }]
+      linha = ligacao(0, meta: { 'falas' => falas }, atendida: :ia)
+
+      expect(described_class.new(account: account, message: linha).send(:input)[:reply]).to eq('Últimas falas: "Cliente: não, pode mandar"')
     end
   end
 

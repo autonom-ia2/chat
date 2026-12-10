@@ -127,6 +127,8 @@ class Crm::Conversations::LastTurns
     rows.each { |row| com_ligacao(row, calls.fetch(row[:id], [])) }
   end
 
+  # Com a passagem do robô para pessoa pendente, só a ligação atendida por gente responde (Crm::Ai::Ligacoes.por_gente?),
+  # como a mensagem (#reply?): a da agente de IA não tira o cliente da espera por uma pessoa.
   def com_ligacao(row, calls)
     atendidas, sem_conversa = calls.partition { |call| Crm::Ai::Ligacoes.atendida?(call) }
     do_cliente = ultima(sem_conversa.select(&:incoming?))
@@ -134,8 +136,13 @@ class Crm::Conversations::LastTurns
     atendida = ultima(atendidas)
     return if atendida.nil?
 
-    row[:atendeu] = later?(atendida, row[:customer])
+    row[:atendeu] = respondeu?(row, atendidas, atendida)
     row[:ours] = atendida if later?(atendida, row[:ours])
+  end
+
+  def respondeu?(row, atendidas, atendida)
+    resposta = row[:handoff] ? ultima(atendidas.select { |call| Crm::Ai::Ligacoes.por_gente?(call) }) : atendida
+    resposta.present? && later?(resposta, row[:customer])
   end
 
   # A linha mais nova entre essas ligações, como Last (hora e id da mensagem), ou nil.

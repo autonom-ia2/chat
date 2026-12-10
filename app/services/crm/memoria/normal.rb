@@ -32,8 +32,9 @@ module Crm::Memoria::Normal
   # #1807 (flag `email_autoria`): do e-mail recebido, só o que foi escrito nele, sem o histórico citado (o CPF de outra
   # pessoa citado embaixo da resposta do cliente não prova nada sobre ele).
   def texto_da_mensagem(message, autoria: nil)
-    # #3637: a linha da ligação se confere pelo texto que a IA leu dela (Crm::Ai::Ligacoes), não pelo aviso da tela.
-    return Crm::Ai::Ligacoes.texto(message).to_s.squish if Crm::Ai::Ligacoes.linha?(message)
+    # #3637: a linha da ligação se confere só pelo que veio do cliente nela (o resumo pronto ou as falas dele), nunca pela
+    # fala do atendente nem pelo aviso da tela.
+    return Crm::Ai::Ligacoes.texto_do_cliente(message).to_s.squish if Crm::Ai::Ligacoes.linha?(message)
 
     partes = [(autoria || Crm::Email::Autoria.new(message.account)).texto(message)]
     message.attachments.each do |anexo|
