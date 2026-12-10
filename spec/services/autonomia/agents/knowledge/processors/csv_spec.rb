@@ -162,6 +162,17 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Csv do
       end
     end
 
+    context 'with more lines of text, with commas, than lines of table' do
+      let(:bytes) do
+        "Guia do plano\nO seguro cobre incêndio, roubo, danos elétricos e vendaval.\nA vigência é de 12 meses, com renovação automática.\n" \
+          "Plano;Preço\nOuro;R$ 83,90\nPrata;R$ 47,30\n"
+      end
+
+      it 'splits by the separator that makes a table, not by the commas of the text' do
+        expect(fileiras(ler.last)).to eq(['Plano: Ouro | Preço: R$ 83,90', 'Plano: Prata | Preço: R$ 47,30'])
+      end
+    end
+
     context 'with a cell over several lines of the file' do
       let(:bytes) { "Item;Obs;Preço\nBanho;\"um\ndois\ntres\";45,00\nTosa;curta;60,00\n" }
 
