@@ -2,6 +2,9 @@
 // #3614 — um canal na grade, no desenho dos cartões de Agentes. O cartão inteiro abre o canal: o link cobre o cartão por
 // baixo (sem botão dentro dele), e o "⋯" e o botão de conserto ficam por cima, fora do link. Canal com problema diz o
 // que aconteceu e traz o passo para resolver; em conserto é nosso: âmbar, sem botão.
+// O cartão é uma subgrade da grade de fora (grid-rows-subgrid), em três faixas: quem é o canal; o que aconteceu e o botão
+// que resolve; o selo. Assim o texto, o botão e o selo caem na mesma altura em todos os cartões da fileira, mesmo
+// quando um tem o número e o outro não, ou quando uma frase quebra em mais linhas.
 // Teclado do menu no padrão WAI-ARIA: Enter/Espaço/↓ abrem e focam o primeiro item, ↑/↓ andam, Esc fecha e volta o foco.
 import { computed, nextTick, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -91,7 +94,7 @@ const apagar = () => {
 
 <template>
   <li
-    class="relative flex flex-col h-full gap-4 p-5 transition shadow-sm rounded-2xl bg-n-solid-1 ring-1 ring-inset hover:shadow-md focus-within:shadow-md"
+    class="relative grid p-5 transition grid-rows-subgrid row-span-3 gap-y-0 shadow-sm rounded-2xl bg-n-solid-1 ring-1 ring-inset hover:shadow-md focus-within:shadow-md"
     :class="
       comProblema && !emConserto
         ? 'ring-n-ruby-6 hover:ring-n-ruby-8'
@@ -187,23 +190,23 @@ const apagar = () => {
       </OnClickOutside>
     </div>
 
-    <p
-      v-if="comProblema"
-      class="mb-0 text-sm text-n-slate-12 pointer-events-none"
-      data-frase
+    <!-- Faixa do meio: sempre presente (a subgrade conta as faixas pela ordem), vazia no canal que funciona. -->
+    <div
+      class="flex flex-col gap-4 pointer-events-none"
+      :class="{ 'pt-4': comProblema }"
+      data-meio
     >
-      {{ frase }}
-      <span
-        v-if="acao && !temPermissao && avisoNoCartao"
-        data-sem-permissao
-        class="block mt-1 text-n-slate-11"
-      >
-        {{ $t('CANAIS_DE_ATENDIMENTO.CARTAO.SEM_PERMISSAO') }}
-      </span>
-    </p>
+      <p v-if="comProblema" class="mb-0 text-sm text-n-slate-12" data-frase>
+        {{ frase }}
+        <span
+          v-if="acao && !temPermissao && avisoNoCartao"
+          data-sem-permissao
+          class="block mt-1 text-n-slate-11"
+        >
+          {{ $t('CANAIS_DE_ATENDIMENTO.CARTAO.SEM_PERMISSAO') }}
+        </span>
+      </p>
 
-    <!-- Botão e selo presos ao pé do cartão: na grade, os botões de conserto ficam na mesma linha. -->
-    <div class="flex flex-col gap-4 mt-auto pointer-events-none">
       <button
         v-if="conserto && !emDestaque"
         type="button"
@@ -214,7 +217,7 @@ const apagar = () => {
             nome: exibicao.nome,
           })
         "
-        class="relative z-10 inline-flex items-center justify-center w-full gap-2 px-4 text-sm font-semibold transition pointer-events-auto min-h-11 rounded-xl bg-n-solid-1 text-n-blue-11 ring-1 ring-inset ring-n-blue-7 hover:bg-n-blue-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-n-blue-11"
+        class="relative z-10 inline-flex items-center justify-center w-full gap-2 mt-auto px-4 text-sm font-semibold transition pointer-events-auto min-h-11 rounded-xl bg-n-solid-1 text-n-blue-11 ring-1 ring-inset ring-n-blue-7 hover:bg-n-blue-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-n-blue-11"
         @click="resolver"
       >
         {{ rotulo }}
@@ -223,27 +226,27 @@ const apagar = () => {
           aria-hidden="true"
         />
       </button>
+    </div>
 
-      <div class="flex items-center gap-2 pointer-events-none">
+    <div class="flex items-center gap-2 pt-4 pointer-events-none">
+      <span
+        :id="`${id}-selo`"
+        class="inline-flex items-center gap-1.5 px-2.5 py-0.5 text-xs font-medium rounded-full w-fit text-n-slate-12"
+        :class="selo.tom"
+        :data-selo="estado"
+      >
         <span
-          :id="`${id}-selo`"
-          class="inline-flex items-center gap-1.5 px-2.5 py-0.5 text-xs font-medium rounded-full w-fit text-n-slate-12"
-          :class="selo.tom"
-          :data-selo="estado"
-        >
-          <span
-            class="rounded-full size-2"
-            :class="selo.ponto"
-            aria-hidden="true"
-          />
-          {{ $t(`CANAIS_DE_ATENDIMENTO.SELO.${selo.chave}`) }}
-        </span>
-        <span class="flex-1" />
-        <span
-          class="i-lucide-chevron-right size-5 text-n-slate-10 rtl:rotate-180"
+          class="rounded-full size-2"
+          :class="selo.ponto"
           aria-hidden="true"
         />
-      </div>
+        {{ $t(`CANAIS_DE_ATENDIMENTO.SELO.${selo.chave}`) }}
+      </span>
+      <span class="flex-1" />
+      <span
+        class="i-lucide-chevron-right size-5 text-n-slate-10 rtl:rotate-180"
+        aria-hidden="true"
+      />
     </div>
   </li>
 </template>
