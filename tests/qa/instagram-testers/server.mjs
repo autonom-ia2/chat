@@ -1,5 +1,6 @@
 import { createServer } from 'vite';
 import vue from '@vitejs/plugin-vue';
+import yaml from '@rollup/plugin-yaml';
 import postcss from 'postcss';
 import tailwindcss from 'tailwindcss';
 import { fileURLToPath } from 'node:url';
@@ -31,11 +32,9 @@ async function loadOnce(page, locale) {
   const committedMs = elapsed();
   await page.waitForLoadState('domcontentloaded', { timeout: warmUpTimeout });
   const domContentLoadedMs = elapsed();
-  await page.waitForFunction(
-    () => window.instagramQa?.ready === true,
-    null,
-    { timeout: warmUpTimeout }
-  );
+  await page.waitForFunction(() => window.instagramQa?.ready === true, null, {
+    timeout: warmUpTimeout,
+  });
   page.off('request', count);
   return { committedMs, domContentLoadedMs, readyMs: elapsed(), requests };
 }
@@ -127,7 +126,8 @@ export async function startServer() {
     publicDir: resolve(root, 'public'),
     cacheDir: resolve(output, 'vite-cache'),
     resolve: { alias },
-    plugins: [vue()],
+    // Os mesmos plugins do vite.config.ts: a tela importa .yml (featureHelper), como o app de verdade (#3617).
+    plugins: [vue(), yaml()],
     optimizeDeps: { entries: ['tests/qa/instagram-testers/entry.js'] },
     server: {
       host: '127.0.0.1',
