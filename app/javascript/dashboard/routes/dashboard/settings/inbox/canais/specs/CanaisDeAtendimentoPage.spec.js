@@ -3,7 +3,7 @@ import { createStore } from 'vuex';
 import CanaisDeAtendimentoPage from '../CanaisDeAtendimentoPage.vue';
 import ptBR from 'dashboard/i18n/locale/pt_BR/canaisDeAtendimento.json';
 
-// #3614 — a lista nova de Canais de atendimento: o que precisa da pessoa primeiro, o conserto leva ao lugar certo, quem não
+// #3614 — a lista nova de Canais de atendimento: o topo diz a situação e o que fazer primeiro, o conserto leva ao lugar certo, quem não
 // pode mexer vê a quem pedir, e apagar diz o que se perde.
 
 // Os textos de verdade do catálogo pt_BR.
@@ -152,17 +152,15 @@ describe('CanaisDeAtendimentoPage', () => {
     alerta.mockClear();
   });
 
-  it('a faixa resume em uma linha; os canais com problema vêm primeiro, cada um uma vez', async () => {
+  it('o topo diz a situação numa frase; os canais com problema vêm primeiro, cada um uma vez', async () => {
     const wrapper = await montar();
-    const resumo = wrapper.find('[data-resumo]');
-    expect(resumo.find('[data-resumo-recebendo]').text()).toBe(
-      '2 canais recebendo mensagens'
+    const topo = wrapper.find('[data-resumo]');
+    expect(topo.find('h1').text()).toBe('2 canais precisam de você');
+    expect(topo.find('[data-resumo-recebendo]').text()).toBe(
+      'Os outros 2 seguem recebendo mensagens normalmente.'
     );
-    expect(resumo.find('[data-resumo-precisam]').text()).toBe(
-      '2 precisam de você'
-    );
-    expect(resumo.find('[data-resumo-consertando]').text()).toBe(
-      '1 em conserto, por nossa conta'
+    expect(topo.find('[data-resumo-consertando]').text()).toBe(
+      '1 canal em conserto pela nossa equipe.'
     );
     const ids = wrapper
       .findAll('[data-canal]')
@@ -180,13 +178,16 @@ describe('CanaisDeAtendimentoPage', () => {
     );
   });
 
-  it('tudo funcionando: a faixa diz só isso, em verde', async () => {
+  it('tudo funcionando: o topo diz só isso e o Adicionar canal é a ação principal', async () => {
     estado.caixas = [OK, EMAIL];
     const wrapper = await montar();
-    expect(wrapper.find('[data-resumo]').text()).toBe(
-      'Todos os seus canais estão recebendo mensagens'
+    expect(wrapper.find('[data-resumo] h1').text()).toBe(
+      'Seus 2 canais estão recebendo mensagens'
     );
     expect(wrapper.find('[data-atencao]').exists()).toBe(false);
+    expect(wrapper.find('[data-comece-por-aqui]').exists()).toBe(false);
+    await wrapper.find('[data-adicionar]').trigger('click');
+    expect(push).toHaveBeenLastCalledWith({ name: 'settings_inbox_new' });
   });
 
   it('cada linha tem um selo com texto do estado', async () => {
@@ -196,24 +197,49 @@ describe('CanaisDeAtendimentoPage', () => {
     expect(selo(OK.id)).toBe('Funcionando');
     expect(selo(CAIU.id)).toBe('Desconectado');
     expect(selo(CONSERTO.id)).toBe('Em conserto');
-    expect(selo(INSTAGRAM.id)).toBe('Pede para entrar');
+    expect(selo(INSTAGRAM.id)).toBe('Precisa entrar de novo');
   });
 
-  it('o conserto leva à aba Conexão do WhatsApp e à tela do canal no login; em conserto não tem botão', async () => {
+  it('Comece por aqui traz o canal mais urgente; o cartão dele não repete o botão', async () => {
     const wrapper = await montar();
-    const [caiu, login, conserto] = wrapper.findAll('[data-atencao]');
-    await caiu.find('[data-resolver]').trigger('click');
+    const comece = wrapper.find('[data-comece-por-aqui]');
+    expect(comece.text()).toContain('Loja Centro');
+    expect(comece.find('[data-comece-frase]').text()).toBe(
+      'Caiu há 2 horas. As mensagens novas não estão chegando.'
+    );
+    await comece.find('[data-comece-resolver]').trigger('click');
     expect(push).toHaveBeenLastCalledWith({
       name: 'settings_inbox_show',
       params: { inboxId: CAIU.id, tab: 'connection' },
     });
+    expect(
+      wrapper.find(`[data-canal="${CAIU.id}"] [data-resolver]`).exists()
+    ).toBe(false);
+    // Tocar no cartão leva ao mesmo lugar do conserto.
+    expect(
+      JSON.parse(
+        wrapper
+          .find(`[data-canal="${CAIU.id}"] [data-abrir]`)
+          .attributes('data-to')
+      )
+    ).toEqual({
+      name: 'settings_inbox_show',
+      params: { inboxId: CAIU.id, tab: 'connection' },
+    });
+  });
+
+  it('o conserto do cartão leva à tela do canal no login; em conserto não tem botão', async () => {
+    const wrapper = await montar();
+    const login = wrapper.find(`[data-canal="${INSTAGRAM.id}"]`);
     expect(login.find('[data-resolver]').text()).toBe('Entrar no Instagram');
     await login.find('[data-resolver]').trigger('click');
     expect(push).toHaveBeenLastCalledWith({
       name: 'settings_inbox_show',
       params: { inboxId: INSTAGRAM.id },
     });
-    expect(conserto.find('[data-resolver]').exists()).toBe(false);
+    expect(
+      wrapper.find(`[data-canal="${CONSERTO.id}"] [data-resolver]`).exists()
+    ).toBe(false);
   });
 
   it('quem só vê os canais lê a quem pedir uma vez, na faixa, sem botão de conserto, de adicionar ou de apagar', async () => {
@@ -224,9 +250,12 @@ describe('CanaisDeAtendimentoPage', () => {
     expect(caiu.find('[data-resolver]').exists()).toBe(false);
     expect(wrapper.findAll('[data-sem-permissao]')).toHaveLength(0);
     expect(wrapper.find('[data-sem-permissao-geral]').text()).toBe(
-      'Quem resolve estes avisos é o administrador da conta. Avise a ele.'
+      'Quem resolve é o administrador da conta na sua empresa. Mostre esta tela para essa pessoa.'
     );
-    expect(wrapper.find('[data-ligar-outro]').exists()).toBe(false);
+    expect(wrapper.find('[data-resumo] h1').text()).toBe(
+      '2 canais precisam de atenção'
+    );
+    expect(wrapper.find('[data-comece-por-aqui]').exists()).toBe(false);
     expect(wrapper.find('[data-adicionar]').exists()).toBe(false);
     expect(wrapper.find('[data-mais-opcoes]').exists()).toBe(false);
   });
@@ -245,12 +274,6 @@ describe('CanaisDeAtendimentoPage', () => {
       `canal-${OK.id}-nome canal-${OK.id}-tipo canal-${OK.id}-selo`
     );
     expect(cartao.find('[data-nome]').text()).toBe('vendas SP');
-  });
-
-  it('o último cartão leva a ligar outro canal', async () => {
-    const wrapper = await montar();
-    await wrapper.find('[data-ligar-outro]').trigger('click');
-    expect(push).toHaveBeenLastCalledWith({ name: 'settings_inbox_new' });
   });
 
   it('o menu Mais opções abre pelo teclado e Esc fecha', async () => {
@@ -310,6 +333,24 @@ describe('CanaisDeAtendimentoPage', () => {
     expect(wrapper.find(`[data-canal="${EMAIL.id}"]`).exists()).toBe(false);
   });
 
+  it('apagar um canal com problema oferece antes o conserto, que leva à tela do canal', async () => {
+    const wrapper = await montar();
+    await wrapper
+      .find(`[data-canal="${INSTAGRAM.id}"] [data-mais-opcoes]`)
+      .trigger('click');
+    await wrapper.find('[data-apagar]').trigger('click');
+    const janela = wrapper.find('[data-dialog]');
+    expect(janela.find('[data-consertar-em-vez]').text()).toContain(
+      'Está com problema? Não precisa apagar.'
+    );
+    expect(janela.find('[data-marque]').exists()).toBe(true);
+    await janela.find('[data-consertar]').trigger('click');
+    expect(push).toHaveBeenLastCalledWith({
+      name: 'settings_inbox_show',
+      params: { inboxId: INSTAGRAM.id },
+    });
+  });
+
   it('se apagar falha, diz que nada foi apagado e deixa tentar de novo', async () => {
     estado.apaga = false;
     const wrapper = await montar();
@@ -328,12 +369,14 @@ describe('CanaisDeAtendimentoPage', () => {
     expect(alerta).not.toHaveBeenCalled();
   });
 
-  it('sem canais: uma frase e Conectar meu WhatsApp, direto no WhatsApp do celular', async () => {
+  it('sem canais: o topo convida a conectar o WhatsApp, direto no WhatsApp do celular', async () => {
     estado.caixas = [];
     const wrapper = await montar();
-    expect(wrapper.find('[data-vazio]').text()).toContain(
-      'Você ainda não tem canais.'
+    expect(wrapper.find('[data-vazio] h1').text()).toBe(
+      'Conecte seu primeiro canal'
     );
+    await wrapper.find('[data-outro-canal]').trigger('click');
+    expect(push).toHaveBeenLastCalledWith({ name: 'settings_inbox_new' });
     await wrapper.find('[data-ligar-whatsapp]').trigger('click');
     expect(push).toHaveBeenCalledWith({
       name: 'settings_inboxes_page_channel',
@@ -347,7 +390,13 @@ describe('CanaisDeAtendimentoPage', () => {
     const wrapper = await montar();
     expect(wrapper.find('[data-vazio]').exists()).toBe(false);
     expect(wrapper.find('[data-erro-de-carga]').text()).toContain(
-      'Isso não muda nada neles.'
+      'Isso não muda nada neles'
+    );
+    expect(wrapper.find('[data-erro-de-carga]').text()).not.toContain('Ajuda');
+    await wrapper.find('[data-carregar-de-novo]').trigger('click');
+    await flushPromises();
+    expect(wrapper.find('[data-erro-de-carga]').text()).toContain(
+      'toque em Ajuda'
     );
     estado.carrega = true;
     await wrapper.find('[data-carregar-de-novo]').trigger('click');
@@ -360,7 +409,7 @@ describe('CanaisDeAtendimentoPage', () => {
     const wrapper = await montar();
     expect(wrapper.find('[data-seus-canais]').exists()).toBe(true);
     expect(wrapper.find('[data-lista-velha]').text()).toContain(
-      'pode estar velho'
+      'pode estar desatualizado'
     );
     estado.carrega = true;
     await wrapper.find('[data-carregar-de-novo]').trigger('click');

@@ -9,10 +9,10 @@
     "SELO": {
       "FUNCIONANDO": "Working",
       "DESCONECTADO": "Disconnected",
-      "NAO_CONECTADO": "Not connected",
+      "NAO_CONECTADO": "Not connected yet",
       "BLOQUEADO": "Blocked",
       "EM_CONSERTO": "Being fixed",
-      "PEDE_ENTRAR": "Needs sign-in"
+      "PEDE_ENTRAR": "Needs sign-in again"
     },
     "TIPO": {
       "WHATSAPP_CELULAR": "WhatsApp on the phone",
@@ -44,20 +44,24 @@
     },
     "BUSCA": {
       "ROTULO": "Search channel",
-      "PLACEHOLDER": "Search by name or number",
+      "PLACEHOLDER": "Search by name, number or address",
       "NADA": "No channel with “{termo}”.",
-      "LIMPAR": "Clear search"
+      "LIMPAR": "Clear search",
+      "CONTAGEM": "{achados} of {total}"
     },
     "VAZIO": {
-      "TEXTO": "You don't have channels yet. Connect your WhatsApp to start serving customers here.",
+      "TEXTO": "Start with WhatsApp: just scan a QR Code with the company phone.",
       "BOTAO": "Connect my WhatsApp",
-      "SEM_PERMISSAO": "You don't have channels yet. Ask the account administrator to connect WhatsApp."
+      "SEM_PERMISSAO": "You don't have channels yet. Ask the account administrator to connect WhatsApp.",
+      "OUTRO_CANAL": "Use another channel"
     },
     "CARREGANDO": "Loading your channels",
     "ERRO_DE_CARGA": {
-      "TEXTO": "We couldn't show your channels right now. This changes nothing in them. Tap “Load again”. If it fails, tap Help in the menu.",
+      "TEXTO": "Nothing changes in them: messages keep arriving.",
       "BOTAO": "Load again",
-      "LISTA_VELHA": "We couldn't fetch the current status. What you see below may be old."
+      "LISTA_VELHA": "We couldn't refresh right now. What you see below may be out of date.",
+      "AJUDA": "If it keeps happening, tap Help in the menu and talk to us.",
+      "TITULO": "We couldn't show your channels right now"
     },
     "APAGAR": {
       "SUCESSO": "Channel {nome} deleted. Its conversations leave the panel in a few minutes.",
@@ -72,14 +76,19 @@
         "CONVERSAS": "All conversations of this channel",
         "CAMPANHAS": "The campaigns sent through it",
         "MODELOS": "Its message templates",
-        "FUNIL": "Its link to the CRM pipelines"
+        "FUNIL": "CRM pipelines stop using this channel. The cards already there stay"
       },
-      "FICA": "Contacts stay in your list.",
+      "FICA": "Contacts stay in your list",
       "SEM_VOLTA": "This cannot be undone.",
       "ENTENDI": "I understand the conversations of this channel will disappear",
       "NAO_APAGAR": "Don't delete",
       "CONFIRMAR": "Delete channel",
-      "ERRO": "We couldn't delete it now. Nothing was deleted. Tap “Delete channel” to try again. If it fails again, tap Help in the menu and talk to us."
+      "ERRO": "We couldn't delete it now. Nothing was deleted. Tap “Delete channel” to try again. If it fails again, tap Help in the menu and talk to us.",
+      "MARQUE_PARA_APAGAR": "Tick the box above to be able to delete.",
+      "CONSERTAR": {
+        "TITULO": "Having trouble? No need to delete.",
+        "TEXTO": "Fix it here. The conversations stay in this channel."
+      }
     },
     "CARTAO": {
       "CAIU": "Dropped {quando}. New messages are not arriving.",
@@ -99,12 +108,20 @@
       "ROTULO_DA_ACAO": "{acao}: {nome}"
     },
     "RESUMO": {
-      "TUDO_CERTO": "All your channels are receiving messages",
-      "RECEBENDO": "{count} channel receiving messages | {count} channels receiving messages",
-      "PRECISAM": "{count} needs you | {count} need you",
-      "CONSERTANDO": "{count} being fixed, on us | {count} being fixed, on us",
-      "SEM_PERMISSAO": "The account administrator fixes these. Let them know."
+      "CONSERTANDO": "{count} channel being fixed by our team. | {count} channels being fixed by our team.",
+      "SEM_PERMISSAO": "The account administrator at your company fixes these. Show them this screen."
     },
-    "LIGAR_OUTRO": "Add another channel: WhatsApp, Instagram, email or website chat"
+    "HEROI": {
+      "PRECISAM": "{count} channel needs you | {count} channels need you",
+      "PRECISAM_ATENCAO": "{count} channel needs attention | {count} channels need attention",
+      "CONSERTANDO": "We're fixing {count} channel | We're fixing {count} channels",
+      "TUDO_CERTO": "Your channel is receiving messages | Your {count} channels are receiving messages",
+      "OUTROS_RECEBENDO": "The other one keeps receiving messages normally. | The other {count} keep receiving messages normally.",
+      "NADA_A_FAZER": "You don't need to do anything. We'll show it here when it's back.",
+      "COMECE": "Start here",
+      "VAZIO_TITULO": "Connect your first channel",
+      "VAZIO_SEM_PERMISSAO": "Your company doesn't have channels yet",
+      "TUDO_CERTO_APOIO": "If one stops, it shows up here at the top with the button to fix it."
+    }
   }
 }

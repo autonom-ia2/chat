@@ -31,7 +31,7 @@ export const estadoDoCanal = caixa => {
   return ESTADOS.FUNCIONANDO;
 };
 
-// Ordem do "Precisa da sua atenção": primeiro o que a pessoa resolve, por último o que é nosso.
+// Ordem dos cartões com problema no topo da grade: primeiro o que a pessoa resolve, por último o que é nosso.
 const PRIORIDADE = [
   ESTADOS.CAIU,
   ESTADOS.PEDE_LOGIN,
@@ -49,11 +49,11 @@ export const comProblema = caixas =>
     );
 
 // O selo do cartão: texto com um ponto colorido. Nunca só cor.
-const VERMELHO = { tom: 'bg-n-ruby-3 text-n-ruby-11', ponto: 'bg-n-ruby-9' };
+const VERMELHO = { tom: 'bg-n-ruby-3', ponto: 'bg-n-ruby-9' };
 export const SELOS = {
   [ESTADOS.FUNCIONANDO]: {
     chave: 'FUNCIONANDO',
-    tom: 'bg-n-teal-3 text-n-teal-11',
+    tom: 'bg-n-teal-3',
     ponto: 'bg-n-teal-9',
   },
   [ESTADOS.CAIU]: { chave: 'DESCONECTADO', ...VERMELHO },
@@ -62,7 +62,7 @@ export const SELOS = {
   [ESTADOS.BLOQUEADO]: { chave: 'BLOQUEADO', ...VERMELHO },
   [ESTADOS.EM_CONSERTO]: {
     chave: 'EM_CONSERTO',
-    tom: 'bg-n-amber-3 text-n-amber-11',
+    tom: 'bg-n-amber-3',
     ponto: 'bg-n-amber-9',
   },
 };

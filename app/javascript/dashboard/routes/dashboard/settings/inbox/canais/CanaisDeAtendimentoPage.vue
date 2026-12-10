@@ -4,6 +4,7 @@
 // abrir, a lista é pedida de novo para o estado ser o de agora.
 import { computed, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
+import { useI18n } from 'vue-i18n';
 import { useMapGetter, useStore } from 'dashboard/composables/store';
 import {
   useCanManage,
@@ -13,6 +14,9 @@ import { INTEGRATION_MANAGE_PERMISSION } from 'dashboard/constants/permissions';
 import { useAgora } from 'dashboard/components-next/conversa-canal/useAgora';
 import { normalizar } from 'dashboard/helper/normalizarTexto';
 import Button from 'dashboard/components-next/button/Button.vue';
+import LogoDoCanal from './LogoDoCanal.vue';
+import CanaisHeroi from './CanaisHeroi.vue';
+import ComecePorAqui from './ComecePorAqui.vue';
 import CartaoDoCanal from './CartaoDoCanal.vue';
 import ApagarCanalDialog from './ApagarCanalDialog.vue';
 import {
@@ -24,8 +28,9 @@ import {
 
 // A busca só aparece com muitos canais: com poucos, ela é ruído.
 const MINIMO_PARA_BUSCAR = 9;
-const CARTOES_DO_ESQUELETO = 4;
+const CARTOES_DO_ESQUELETO = 3;
 
+const { t } = useI18n();
 const store = useStore();
 const router = useRouter();
 const agora = useAgora();
@@ -40,10 +45,13 @@ const podeConectar = usePermissionGranted('inbox_manage');
 const podeEntrar = usePermissionGranted(INTEGRATION_MANAGE_PERMISSION);
 
 const falhou = ref(false);
+// A Ajuda só aparece no erro depois da segunda tentativa: na primeira, "Carregar de novo" costuma resolver.
+const falhas = ref(0);
 const carregar = async () => {
   falhou.value = false;
   const deu = await store.dispatch('inboxes/get');
   falhou.value = deu === false;
+  falhas.value = falhou.value ? falhas.value + 1 : 0;
 };
 onMounted(carregar);
 
@@ -80,11 +88,44 @@ const contagem = computed(() => {
     precisam: cartoes.value.length - recebendo - consertando,
   };
 });
-const tudoCerto = computed(
-  () => contagem.value.precisam === 0 && contagem.value.consertando === 0
-);
 // Quem não resolve nenhum aviso lê a quem pedir uma vez só, na faixa; quem resolve parte deles lê no cartão.
 const naoResolveNada = computed(() => !podeConectar.value && !podeEntrar.value);
+
+// O canal que mais precisa de quem está olhando e que essa pessoa consegue resolver: vai para o "Comece por aqui".
+const resolvePorAqui = estado =>
+  estado === ESTADOS.PEDE_LOGIN ? podeEntrar.value : podeConectar.value;
+const urgente = computed(() =>
+  cartoes.value.find(
+    ({ estado }) =>
+      estado !== ESTADOS.FUNCIONANDO &&
+      estado !== ESTADOS.EM_CONSERTO &&
+      resolvePorAqui(estado)
+  )
+);
+
+// A frase grande do topo: a situação dos canais, do jeito que a pessoa pergunta ("está tudo funcionando?").
+const fraseDoTopo = computed(() => {
+  const { recebendo, precisam, consertando } = contagem.value;
+  if (precisam)
+    return t(
+      naoResolveNada.value
+        ? 'CANAIS_DE_ATENDIMENTO.HEROI.PRECISAM_ATENCAO'
+        : 'CANAIS_DE_ATENDIMENTO.HEROI.PRECISAM',
+      { count: precisam },
+      precisam
+    );
+  if (consertando)
+    return t(
+      'CANAIS_DE_ATENDIMENTO.HEROI.CONSERTANDO',
+      { count: consertando },
+      consertando
+    );
+  return t(
+    'CANAIS_DE_ATENDIMENTO.HEROI.TUDO_CERTO',
+    { count: recebendo },
+    recebendo
+  );
+});
 
 const termo = ref('');
 const mostraBusca = computed(() => lista.value.length >= MINIMO_PARA_BUSCAR);
@@ -115,128 +156,210 @@ const conectarWhatsapp = () =>
   });
 
 const apagarRef = ref(null);
-const pedirApagar = caixa => apagarRef.value?.abrir(caixa);
+const pedirApagar = (caixa, conserto) =>
+  apagarRef.value?.abrir(caixa, conserto);
 </script>
 
 <template>
-  <div class="w-full max-w-5xl px-4 pb-16 mx-auto sm:px-6" data-canais>
-    <header
-      class="flex flex-col gap-4 pt-8 pb-5 sm:flex-row sm:items-end sm:justify-between"
-    >
-      <div class="flex flex-col gap-1">
-        <h1 class="mb-0 text-2xl font-semibold tracking-tight text-n-slate-12">
-          {{ $t('CANAIS_DE_ATENDIMENTO.TITULO') }}
-        </h1>
-        <p class="mb-0 text-base text-n-slate-11">
-          {{ $t('CANAIS_DE_ATENDIMENTO.FRASE') }}
-        </p>
-      </div>
-      <Button
-        v-if="podeMexer && temCanais"
-        data-adicionar
-        icon="i-ri-add-line"
-        :label="$t('CANAIS_DE_ATENDIMENTO.ADICIONAR')"
-        class="self-start min-h-11 sm:self-auto shrink-0"
-        @click="adicionar"
-      />
-    </header>
-
-    <!-- Carregando -->
-    <section
+  <div
+    class="flex flex-col w-full max-w-6xl gap-8 px-5 py-8 mx-auto md:px-8 md:py-10"
+    data-canais
+  >
+    <!-- Carregando: o topo e os cartões em esqueleto, no lugar onde vão aparecer. -->
+    <div
       v-if="carregando"
       data-carregando
       aria-busy="true"
-      class="flex flex-col gap-4"
+      class="flex flex-col gap-8"
     >
-      <p class="mb-0 text-sm text-n-slate-11" role="status">
-        {{ $t('CANAIS_DE_ATENDIMENTO.CARREGANDO') }}
-      </p>
-      <ul class="grid gap-3 mb-0 list-none ps-0 md:grid-cols-2">
+      <span class="sr-only">{{ $t('CANAIS_DE_ATENDIMENTO.CARREGANDO') }}</span>
+      <div class="h-56 rounded-3xl bg-n-alpha-2 motion-safe:animate-pulse" />
+      <ul
+        class="grid grid-cols-1 gap-4 p-0 m-0 list-none sm:grid-cols-2 lg:grid-cols-3"
+      >
         <li
-          v-for="cartao in CARTOES_DO_ESQUELETO"
-          :key="cartao"
-          class="flex flex-col gap-4 p-4 border rounded-2xl border-n-weak bg-n-solid-1"
+          v-for="n in CARTOES_DO_ESQUELETO"
+          :key="n"
+          class="flex flex-col gap-4 p-5 shadow-sm min-h-40 rounded-2xl bg-n-solid-1 ring-1 ring-inset ring-n-weak"
         >
-          <span class="flex items-center gap-3">
-            <span class="rounded-xl size-11 bg-n-alpha-2 animate-pulse" />
-            <span class="flex flex-col flex-1 gap-2">
-              <span class="w-32 h-4 rounded bg-n-alpha-2 animate-pulse" />
-              <span class="w-48 h-3 rounded bg-n-alpha-2 animate-pulse" />
+          <div class="flex gap-3">
+            <span
+              class="rounded-xl size-12 bg-n-slate-3 motion-safe:animate-pulse"
+            />
+            <span class="flex flex-col flex-1 gap-2 pt-1">
+              <span
+                class="w-2/3 h-3 rounded bg-n-slate-3 motion-safe:animate-pulse"
+              />
+              <span
+                class="w-1/2 h-3 rounded bg-n-slate-3 motion-safe:animate-pulse"
+              />
             </span>
-          </span>
+          </div>
           <span
-            class="w-24 h-6 rounded-full ms-14 bg-n-alpha-2 animate-pulse"
+            class="w-24 h-5 mt-auto rounded-full bg-n-slate-3 motion-safe:animate-pulse"
           />
         </li>
       </ul>
-    </section>
+    </div>
 
-    <!-- Erro ao carregar -->
-    <section
+    <!-- Não deu para carregar: o topo da casa, calmo, sem parecer lista vazia, com o caminho. -->
+    <CanaisHeroi
       v-else-if="erroDeCarga"
       data-erro-de-carga
-      class="flex flex-col items-center gap-4 px-6 py-12 text-center border rounded-2xl border-n-weak bg-n-solid-1"
+      :frase="$t('CANAIS_DE_ATENDIMENTO.ERRO_DE_CARGA.TITULO')"
     >
-      <span
-        class="grid rounded-xl size-11 place-items-center bg-n-amber-3 text-n-amber-11"
-        aria-hidden="true"
-      >
-        <span class="i-ri-cloud-off-line size-6" />
-      </span>
-      <p class="max-w-md mb-0 text-base text-n-slate-12" role="alert">
-        {{ $t('CANAIS_DE_ATENDIMENTO.ERRO_DE_CARGA.TEXTO') }}
-      </p>
-      <Button
-        data-carregar-de-novo
-        icon="i-ri-refresh-line"
-        :label="$t('CANAIS_DE_ATENDIMENTO.ERRO_DE_CARGA.BOTAO')"
-        class="min-h-11"
-        @click="carregar"
-      />
-    </section>
+      <template #apoio>
+        <p role="alert">
+          {{ $t('CANAIS_DE_ATENDIMENTO.ERRO_DE_CARGA.TEXTO') }}
+          <template v-if="falhas > 1">
+            {{ $t('CANAIS_DE_ATENDIMENTO.ERRO_DE_CARGA.AJUDA') }}
+          </template>
+        </p>
+      </template>
+      <template #destaque>
+        <div>
+          <button
+            type="button"
+            data-carregar-de-novo
+            class="inline-flex items-center gap-2 px-5 text-base font-semibold transition bg-white min-h-12 rounded-xl text-n-heroi hover:bg-n-slate-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+            @click="carregar"
+          >
+            <span class="i-lucide-rotate-ccw size-5" aria-hidden="true" />
+            {{ $t('CANAIS_DE_ATENDIMENTO.ERRO_DE_CARGA.BOTAO') }}
+          </button>
+        </div>
+      </template>
+    </CanaisHeroi>
 
-    <!-- Vazio -->
-    <section
+    <!-- Sem canais: o topo convida a conectar o WhatsApp. -->
+    <CanaisHeroi
       v-else-if="!temCanais"
       data-vazio
-      class="flex flex-col items-center gap-4 px-6 py-12 text-center border rounded-2xl border-n-weak bg-n-solid-1"
+      :frase="
+        podeMexer
+          ? $t('CANAIS_DE_ATENDIMENTO.HEROI.VAZIO_TITULO')
+          : $t('CANAIS_DE_ATENDIMENTO.HEROI.VAZIO_SEM_PERMISSAO')
+      "
     >
-      <span
-        class="grid rounded-xl size-14 place-items-center bg-[#25D366] text-white"
-        aria-hidden="true"
-      >
-        <span class="i-ri-whatsapp-fill size-8" />
-      </span>
-      <p class="max-w-sm mb-0 text-base text-n-slate-12">
-        {{
-          podeMexer
-            ? $t('CANAIS_DE_ATENDIMENTO.VAZIO.TEXTO')
-            : $t('CANAIS_DE_ATENDIMENTO.VAZIO.SEM_PERMISSAO')
-        }}
-      </p>
-      <Button
-        v-if="podeMexer"
-        data-ligar-whatsapp
-        :label="$t('CANAIS_DE_ATENDIMENTO.VAZIO.BOTAO')"
-        class="min-h-11"
-        @click="conectarWhatsapp"
-      />
-    </section>
+      <template #apoio>
+        <p class="m-0">
+          {{
+            podeMexer
+              ? $t('CANAIS_DE_ATENDIMENTO.VAZIO.TEXTO')
+              : $t('CANAIS_DE_ATENDIMENTO.VAZIO.SEM_PERMISSAO')
+          }}
+        </p>
+      </template>
+      <template v-if="podeMexer" #destaque>
+        <div class="flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            data-ligar-whatsapp
+            class="inline-flex items-center gap-3 px-5 text-base font-semibold transition bg-white min-h-12 rounded-xl text-n-heroi hover:bg-n-slate-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+            @click="conectarWhatsapp"
+          >
+            <LogoDoCanal
+              :caixa="{ channel_type: 'Channel::Whatsapp' }"
+              no-escuro
+              class="!size-8 !rounded-lg"
+            />
+            {{ $t('CANAIS_DE_ATENDIMENTO.VAZIO.BOTAO') }}
+          </button>
+          <button
+            type="button"
+            data-outro-canal
+            class="px-5 text-base font-medium transition min-h-12 rounded-xl bg-white/10 text-white/90 ring-1 ring-inset ring-white/20 hover:bg-white/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
+            @click="adicionar"
+          >
+            {{ $t('CANAIS_DE_ATENDIMENTO.VAZIO.OUTRO_CANAL') }}
+          </button>
+        </div>
+      </template>
+    </CanaisHeroi>
 
     <template v-else>
-      <!-- A lista na tela é a da última carga: avisa que pode estar velha e dá o caminho. -->
+      <CanaisHeroi :frase="fraseDoTopo" data-resumo>
+        <template #apoio>
+          <p
+            v-if="contagem.precisam && contagem.recebendo"
+            class="m-0"
+            data-resumo-recebendo
+          >
+            {{
+              $t(
+                'CANAIS_DE_ATENDIMENTO.HEROI.OUTROS_RECEBENDO',
+                { count: contagem.recebendo },
+                contagem.recebendo
+              )
+            }}
+          </p>
+          <p v-else-if="contagem.consertando && !contagem.precisam" class="m-0">
+            {{ $t('CANAIS_DE_ATENDIMENTO.HEROI.NADA_A_FAZER') }}
+          </p>
+          <p v-else-if="!contagem.precisam" class="m-0">
+            {{ $t('CANAIS_DE_ATENDIMENTO.HEROI.TUDO_CERTO_APOIO') }}
+          </p>
+          <p
+            v-if="contagem.consertando && contagem.precisam"
+            class="m-0"
+            data-resumo-consertando
+          >
+            {{
+              $t(
+                'CANAIS_DE_ATENDIMENTO.RESUMO.CONSERTANDO',
+                { count: contagem.consertando },
+                contagem.consertando
+              )
+            }}
+          </p>
+          <p
+            v-if="contagem.precisam && naoResolveNada"
+            class="m-0 text-white"
+            data-sem-permissao-geral
+          >
+            {{ $t('CANAIS_DE_ATENDIMENTO.RESUMO.SEM_PERMISSAO') }}
+          </p>
+        </template>
+        <template v-if="podeMexer" #acao>
+          <button
+            type="button"
+            data-adicionar
+            class="inline-flex items-center gap-2 px-5 text-base font-semibold transition min-h-12 rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+            :class="
+              urgente
+                ? 'bg-white/10 text-white/90 ring-1 ring-inset ring-white/20 hover:bg-white/20'
+                : 'bg-white text-n-heroi hover:bg-n-slate-2'
+            "
+            @click="adicionar"
+          >
+            <span class="i-lucide-plus size-5" aria-hidden="true" />
+            {{ $t('CANAIS_DE_ATENDIMENTO.ADICIONAR') }}
+          </button>
+        </template>
+        <template v-if="urgente" #destaque>
+          <ComecePorAqui
+            :caixa="urgente.caixa"
+            :estado="urgente.estado"
+            :pode-conectar="podeConectar"
+            :pode-entrar="podeEntrar"
+            :agora="agora"
+          />
+        </template>
+      </CanaisHeroi>
+
+      <!-- A lista na tela é a da última carga: avisa que pode estar desatualizada e dá o caminho. -->
       <div
         v-if="falhou"
         data-lista-velha
-        class="flex flex-wrap items-center gap-3 px-4 py-2 mb-3 rounded-xl bg-n-amber-3 text-n-amber-12"
+        class="flex flex-wrap items-center gap-3 px-4 py-2 -mt-4 rounded-xl bg-n-amber-3 text-n-amber-12"
       >
-        <span class="i-ri-cloud-off-line size-5 shrink-0" aria-hidden="true" />
+        <span class="i-lucide-cloud-off size-5 shrink-0" aria-hidden="true" />
         <p class="flex-1 mb-0 text-sm min-w-48" role="alert">
           {{ $t('CANAIS_DE_ATENDIMENTO.ERRO_DE_CARGA.LISTA_VELHA') }}
         </p>
         <Button
           data-carregar-de-novo
-          icon="i-ri-refresh-line"
+          icon="i-lucide-rotate-ccw"
           :label="$t('CANAIS_DE_ATENDIMENTO.ERRO_DE_CARGA.BOTAO')"
           size="sm"
           variant="faded"
@@ -246,93 +369,32 @@ const pedirApagar = caixa => apagarRef.value?.abrir(caixa);
         />
       </div>
 
-      <!-- Faixa de resumo: em uma linha, se tudo está recebendo mensagens. -->
-      <div
-        data-resumo
-        class="flex flex-wrap items-center px-4 py-3 mb-6 text-sm rounded-xl bg-n-alpha-1 text-n-slate-12 gap-x-3 gap-y-1"
+      <section
+        data-seus-canais
+        aria-labelledby="canais-seus"
+        class="flex flex-col gap-5"
       >
-        <span
-          v-if="contagem.recebendo"
-          class="inline-flex items-center gap-2"
-          data-resumo-recebendo
-        >
-          <span class="rounded-full size-2 bg-n-teal-9" aria-hidden="true" />
-          {{
-            tudoCerto
-              ? $t('CANAIS_DE_ATENDIMENTO.RESUMO.TUDO_CERTO')
-              : $t(
-                  'CANAIS_DE_ATENDIMENTO.RESUMO.RECEBENDO',
-                  { count: contagem.recebendo },
-                  contagem.recebendo
-                )
-          }}
-        </span>
-        <span
-          v-if="contagem.recebendo && contagem.precisam"
-          class="w-px h-4 bg-n-strong"
-          aria-hidden="true"
-        />
-        <span
-          v-if="contagem.precisam"
-          class="inline-flex items-center gap-2 font-medium"
-          data-resumo-precisam
-        >
-          <span class="rounded-full size-2 bg-n-ruby-9" aria-hidden="true" />
-          {{
-            $t(
-              'CANAIS_DE_ATENDIMENTO.RESUMO.PRECISAM',
-              { count: contagem.precisam },
-              contagem.precisam
-            )
-          }}
-        </span>
-        <span
-          v-if="
-            (contagem.recebendo || contagem.precisam) && contagem.consertando
-          "
-          class="w-px h-4 bg-n-strong"
-          aria-hidden="true"
-        />
-        <span
-          v-if="contagem.consertando"
-          class="inline-flex items-center gap-2"
-          data-resumo-consertando
-        >
-          <span class="rounded-full size-2 bg-n-amber-9" aria-hidden="true" />
-          {{
-            $t(
-              'CANAIS_DE_ATENDIMENTO.RESUMO.CONSERTANDO',
-              { count: contagem.consertando },
-              contagem.consertando
-            )
-          }}
-        </span>
-        <p
-          v-if="contagem.precisam && naoResolveNada"
-          class="w-full mb-0 text-n-slate-11"
-          data-sem-permissao-geral
-        >
-          {{ $t('CANAIS_DE_ATENDIMENTO.RESUMO.SEM_PERMISSAO') }}
-        </p>
-      </div>
-
-      <section data-seus-canais aria-labelledby="canais-seus">
-        <div
-          class="flex flex-col gap-3 mb-3 sm:flex-row sm:items-center sm:justify-between"
-          :class="mostraBusca ? '' : 'sr-only'"
-        >
+        <div class="flex flex-wrap items-end justify-between gap-4">
           <h2
             id="canais-seus"
-            class="mb-0 text-base font-semibold text-n-slate-12"
+            class="m-0 text-2xl font-semibold tracking-tight text-n-slate-12"
           >
             {{ $t('CANAIS_DE_ATENDIMENTO.SEUS_CANAIS') }}
+            <span class="font-normal text-n-slate-10" data-contagem>{{
+              termo.trim() && mostraBusca
+                ? $t('CANAIS_DE_ATENDIMENTO.BUSCA.CONTAGEM', {
+                    achados: filtrada.length,
+                    total: lista.length,
+                  })
+                : lista.length
+            }}</span>
           </h2>
-          <label v-if="mostraBusca" class="relative sm:w-72" data-busca>
+          <label v-if="mostraBusca" class="relative w-full sm:w-80" data-busca>
             <span class="sr-only">
               {{ $t('CANAIS_DE_ATENDIMENTO.BUSCA.ROTULO') }}
             </span>
             <span
-              class="absolute -translate-y-1/2 i-ri-search-line size-4 start-3 top-1/2 text-n-slate-10"
+              class="absolute -translate-y-1/2 i-lucide-search size-4 start-3 top-1/2 text-n-slate-10"
               aria-hidden="true"
             />
             <input
@@ -364,7 +426,10 @@ const pedirApagar = caixa => apagarRef.value?.abrir(caixa);
           />
         </div>
 
-        <ul v-else class="grid gap-3 mb-0 list-none ps-0 md:grid-cols-2">
+        <ul
+          v-else
+          class="grid grid-cols-1 gap-4 p-0 m-0 list-none sm:grid-cols-2 lg:grid-cols-3"
+        >
           <CartaoDoCanal
             v-for="item in filtrada"
             :key="item.caixa.id"
@@ -374,25 +439,10 @@ const pedirApagar = caixa => apagarRef.value?.abrir(caixa);
             :pode-conectar="podeConectar"
             :pode-entrar="podeEntrar"
             :aviso-no-cartao="!naoResolveNada"
+            :em-destaque="urgente?.caixa.id === item.caixa.id"
             :agora="agora"
             @apagar="pedirApagar"
           />
-          <li v-if="podeMexer" class="md:col-span-2">
-            <button
-              type="button"
-              data-ligar-outro
-              class="flex items-center justify-center w-full gap-3 px-4 py-5 text-sm font-medium transition-colors border border-dashed rounded-2xl min-h-11 border-n-strong text-n-slate-11 hover:border-n-brand hover:text-n-slate-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-brand"
-              @click="adicionar"
-            >
-              <span
-                class="grid rounded-lg size-8 place-items-center bg-n-alpha-2"
-                aria-hidden="true"
-              >
-                <span class="i-ri-add-line size-5" />
-              </span>
-              {{ $t('CANAIS_DE_ATENDIMENTO.LIGAR_OUTRO') }}
-            </button>
-          </li>
         </ul>
       </section>
     </template>

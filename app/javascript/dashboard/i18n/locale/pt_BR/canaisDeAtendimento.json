@@ -9,10 +9,10 @@
     "SELO": {
       "FUNCIONANDO": "Funcionando",
       "DESCONECTADO": "Desconectado",
-      "NAO_CONECTADO": "Não conectado",
+      "NAO_CONECTADO": "Falta conectar",
       "BLOQUEADO": "Bloqueado",
       "EM_CONSERTO": "Em conserto",
-      "PEDE_ENTRAR": "Pede para entrar"
+      "PEDE_ENTRAR": "Precisa entrar de novo"
     },
     "TIPO": {
       "WHATSAPP_CELULAR": "WhatsApp do celular",
@@ -44,20 +44,24 @@
     },
     "BUSCA": {
       "ROTULO": "Procurar canal",
-      "PLACEHOLDER": "Procurar pelo nome ou número",
+      "PLACEHOLDER": "Procurar pelo nome, número ou endereço",
       "NADA": "Nenhum canal com “{termo}”.",
-      "LIMPAR": "Limpar busca"
+      "LIMPAR": "Limpar busca",
+      "CONTAGEM": "{achados} de {total}"
     },
     "VAZIO": {
-      "TEXTO": "Você ainda não tem canais. Conecte seu WhatsApp para começar a atender por aqui.",
+      "TEXTO": "Comece pelo WhatsApp: é só ler um QR Code com o celular da empresa.",
       "BOTAO": "Conectar meu WhatsApp",
-      "SEM_PERMISSAO": "Você ainda não tem canais. Peça ao administrador da conta para conectar o WhatsApp."
+      "SEM_PERMISSAO": "Você ainda não tem canais. Peça ao administrador da conta para conectar o WhatsApp.",
+      "OUTRO_CANAL": "Usar outro canal"
     },
     "CARREGANDO": "Carregando seus canais",
     "ERRO_DE_CARGA": {
-      "TEXTO": "Não deu para mostrar seus canais agora. Isso não muda nada neles. Toque em “Carregar de novo”. Se não der, toque em Ajuda, no menu.",
+      "TEXTO": "Isso não muda nada neles: as mensagens continuam chegando.",
       "BOTAO": "Carregar de novo",
-      "LISTA_VELHA": "Não deu para buscar a situação de agora. O que aparece abaixo pode estar velho."
+      "LISTA_VELHA": "Não conseguimos atualizar agora. O que você vê abaixo pode estar desatualizado.",
+      "AJUDA": "Se continuar assim, toque em Ajuda, no menu, e fale com a gente.",
+      "TITULO": "Não conseguimos mostrar seus canais agora"
     },
     "APAGAR": {
       "SUCESSO": "Canal {nome} apagado. As conversas dele somem do painel em alguns minutos.",
@@ -72,14 +76,19 @@
         "CONVERSAS": "Todas as conversas deste canal",
         "CAMPANHAS": "As campanhas que saem por ele",
         "MODELOS": "Os modelos de mensagem dele",
-        "FUNIL": "A ligação dele com os funis do CRM"
+        "FUNIL": "Os funis do CRM param de usar este canal. Os cards que já estão lá continuam"
       },
-      "FICA": "Os contatos continuam na sua lista.",
+      "FICA": "Os contatos continuam na sua lista",
       "SEM_VOLTA": "Isto não tem volta.",
       "ENTENDI": "Entendi que as conversas deste canal vão sumir",
       "NAO_APAGAR": "Não apagar",
       "CONFIRMAR": "Apagar canal",
-      "ERRO": "Não deu para apagar agora. Nada foi apagado. Toque em “Apagar canal” para tentar de novo. Se não der de novo, toque em Ajuda, no menu, e fale com a gente."
+      "ERRO": "Não deu para apagar agora. Nada foi apagado. Toque em “Apagar canal” para tentar de novo. Se não der de novo, toque em Ajuda, no menu, e fale com a gente.",
+      "MARQUE_PARA_APAGAR": "Marque a caixa acima para poder apagar.",
+      "CONSERTAR": {
+        "TITULO": "Está com problema? Não precisa apagar.",
+        "TEXTO": "Resolva por aqui. As conversas continuam neste canal."
+      }
     },
     "CARTAO": {
       "CAIU": "Caiu {quando}. As mensagens novas não estão chegando.",
@@ -99,12 +108,20 @@
       "ROTULO_DA_ACAO": "{acao}: {nome}"
     },
     "RESUMO": {
-      "TUDO_CERTO": "Todos os seus canais estão recebendo mensagens",
-      "RECEBENDO": "{count} canal recebendo mensagens | {count} canais recebendo mensagens",
-      "PRECISAM": "{count} precisa de você | {count} precisam de você",
-      "CONSERTANDO": "{count} em conserto, por nossa conta | {count} em conserto, por nossa conta",
-      "SEM_PERMISSAO": "Quem resolve estes avisos é o administrador da conta. Avise a ele."
+      "CONSERTANDO": "{count} canal em conserto pela nossa equipe. | {count} canais em conserto pela nossa equipe.",
+      "SEM_PERMISSAO": "Quem resolve é o administrador da conta na sua empresa. Mostre esta tela para essa pessoa."
     },
-    "LIGAR_OUTRO": "Ligar outro canal: WhatsApp, Instagram, e-mail ou chat do site"
+    "HEROI": {
+      "PRECISAM": "{count} canal precisa de você | {count} canais precisam de você",
+      "PRECISAM_ATENCAO": "{count} canal precisa de atenção | {count} canais precisam de atenção",
+      "CONSERTANDO": "Estamos consertando {count} canal | Estamos consertando {count} canais",
+      "TUDO_CERTO": "Seu canal está recebendo mensagens | Seus {count} canais estão recebendo mensagens",
+      "OUTROS_RECEBENDO": "O outro segue recebendo mensagens normalmente. | Os outros {count} seguem recebendo mensagens normalmente.",
+      "NADA_A_FAZER": "Você não precisa fazer nada. Avisamos aqui quando voltar.",
+      "COMECE": "Comece por aqui",
+      "VAZIO_TITULO": "Conecte seu primeiro canal",
+      "VAZIO_SEM_PERMISSAO": "Sua empresa ainda não tem canais",
+      "TUDO_CERTO_APOIO": "Se algum parar, ele aparece aqui no topo com o botão para resolver."
+    }
   }
 }

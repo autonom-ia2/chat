@@ -1,8 +1,8 @@
 <script setup>
 // #3614 — apagar um canal diz o que vai junto (app/models/inbox.rb: conversas, campanhas, modelos, ligação com o funil) e,
-// no WhatsApp do celular, oferece antes a saída de quem só vai trocar de celular. "Não apagar" é o principal; apagar pede a
+// no WhatsApp do celular, oferece antes a saída de quem só vai trocar de celular; num canal com problema, o conserto. "Não apagar" é o principal; apagar pede a
 // caixa marcada. Falhou: nada foi apagado, a janela fica aberta e o mesmo botão tenta de novo.
-import { computed, ref } from 'vue';
+import { computed, ref, shallowRef, unref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
 import { useStore } from 'dashboard/composables/store';
@@ -38,8 +38,12 @@ const itens = computed(() => [
   'FUNIL',
 ]);
 
-const abrir = alvo => {
+// Canal com problema que a pessoa pode resolver: o { rotulo, destino } do botão do cartão, ainda reativo.
+const consertoDoCartao = shallowRef(null);
+const conserto = computed(() => unref(consertoDoCartao.value));
+const abrir = (alvo, comConserto = null) => {
   caixa.value = alvo;
+  consertoDoCartao.value = comConserto;
   entendi.value = false;
   erro.value = false;
   apagando.value = false;
@@ -49,15 +53,20 @@ defineExpose({ abrir });
 
 const fechar = () => dialogRef.value?.close();
 
-const conectarOutroCelular = () => {
+const irPara = destino => {
   if (apagando.value) return;
-  const id = caixa.value.id;
   fechar();
-  router.push({
-    name: 'settings_inbox_show',
-    params: { inboxId: id, tab: 'connection' },
-  });
+  router.push(destino);
 };
+const conectarOutroCelular = () =>
+  irPara({
+    name: 'settings_inbox_show',
+    params: { inboxId: caixa.value.id, tab: 'connection' },
+  });
+// No WhatsApp do celular o bloco de trocar de celular já leva à aba Conexão, que é o mesmo conserto.
+const mostraConserto = computed(
+  () => Boolean(conserto.value) && !doCelular.value
+);
 
 const apagar = async () => {
   if (!entendi.value || apagando.value) return;
@@ -120,6 +129,36 @@ const apagar = async () => {
         />
       </div>
 
+      <div
+        v-if="mostraConserto"
+        data-consertar-em-vez
+        class="flex flex-col gap-3 p-4 border rounded-xl border-n-blue-5 bg-n-blue-2"
+      >
+        <div class="flex items-start gap-3">
+          <span
+            class="i-ri-tools-line size-5 shrink-0 text-n-blue-11 mt-0.5"
+            aria-hidden="true"
+          />
+          <div class="flex flex-col gap-1">
+            <p class="mb-0 text-sm font-semibold text-n-slate-12">
+              {{ $t('CANAIS_DE_ATENDIMENTO.APAGAR.CONSERTAR.TITULO') }}
+            </p>
+            <p class="mb-0 text-sm text-n-slate-11">
+              {{ $t('CANAIS_DE_ATENDIMENTO.APAGAR.CONSERTAR.TEXTO') }}
+            </p>
+          </div>
+        </div>
+        <Button
+          type="button"
+          data-consertar
+          :label="conserto.rotulo"
+          variant="faded"
+          class="self-start min-h-11"
+          :disabled="apagando"
+          @click="irPara(conserto.destino)"
+        />
+      </div>
+
       <div class="flex flex-col gap-2">
         <p class="mb-0 text-sm font-semibold text-n-slate-12">
           {{ $t('CANAIS_DE_ATENDIMENTO.APAGAR.VAI_JUNTO') }}
@@ -150,7 +189,7 @@ const apagar = async () => {
       </div>
 
       <label
-        class="flex items-center gap-3 px-3 border rounded-lg cursor-pointer min-h-11 border-n-weak"
+        class="flex items-center gap-3 px-3 border rounded-lg cursor-pointer min-h-11 border-n-strong"
         data-entendi
       >
         <Checkbox v-model="entendi" :disabled="apagando" />
@@ -158,6 +197,9 @@ const apagar = async () => {
           {{ $t('CANAIS_DE_ATENDIMENTO.APAGAR.ENTENDI') }}
         </span>
       </label>
+      <p v-if="!entendi" class="-mt-2 mb-0 text-xs text-n-slate-11" data-marque>
+        {{ $t('CANAIS_DE_ATENDIMENTO.APAGAR.MARQUE_PARA_APAGAR') }}
+      </p>
 
       <p
         v-if="erro"
