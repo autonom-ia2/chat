@@ -1408,6 +1408,9 @@ module Autonomia
         return if agent.nil? # geração substituída (token perdido) ao garantir o agente: no-op
 
         attrs = build_attributes(parsed)
+        # #3622: fora do piloto, o ajuste que troca o nome reavalia a voz pela mesma regra do piloto. A criação não passa
+        # aqui: a voz dela é a que o Construtor escolheu.
+        attrs = Autonomia::Agents::VozDoNome.na_escrita_do_construtor(agent, attrs, voz_pedida: false) unless criacao?
         log_truncation
         aplicada = agent.apply_builder_config!(token, attrs)
         return fechar_ajuste_sem_efeito!(token, parsed, aplicada) if ajuste_sem_efeito?(agent, aplicada)

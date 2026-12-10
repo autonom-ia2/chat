@@ -26,11 +26,26 @@ module Autonomia::Agents::Knowledge::Processors::PdfBlocos
   private
 
   # [{ tipo: :titulo, nivel:, texto:, pagina: } | { tipo: :paragrafo, texto:, pagina: }], na ordem do documento.
-  def blocos_em_paragrafos(pages)
-    linhas = pages.map { |page| linhas_da_pagina(page) }
+  # #3535 — `ocr`: { índice da página => { linhas:, folha: } } das páginas de imagem do PDF misto lidas pelo OCR (OcrLinhas),
+  # que entram no lugar delas, na fonte e na letra do corpo das páginas de texto (OcrLinhas.no_corpo_do_pdf).
+  def blocos_em_paragrafos(pages, ocr = {})
+    linhas = pages.each_with_index.map { |page, indice| ocr.key?(indice) ? [] : linhas_da_pagina(page) }
+    folhas = folhas_das_paginas(pages, linhas)
+    lidas = Autonomia::Agents::Knowledge::Processors::OcrLinhas.no_corpo_do_pdf(
+      ocr.values.pluck(:linhas), fonte: fonte_do_corpo(linhas), letra: letra_do_corpo(linhas)
+    )
+    ocr.keys.zip(lidas).each do |indice, desta|
+      linhas[indice] = desta
+      folhas[indice] = ocr[indice][:folha]
+    end
+    blocos_das_linhas(linhas, folhas)
+  end
+
+  # Os blocos a partir das linhas e da folha de cada página: as do PDF digitado e as lidas pelo OCR (#3535).
+  def blocos_das_linhas(linhas, folhas)
     documento = { normal: espaco_normal(linhas), fonte_do_corpo: fonte_do_corpo(linhas), letra_do_corpo: letra_do_corpo(linhas),
-                  total_de_paginas: @paginas_total || pages.size }
-    paginas = sem_bordas_corridas(sem_rodape(pages.each_with_index.map { |page, indice| pagina_lida(page, linhas[indice], documento) }))
+                  total_de_paginas: @paginas_total || linhas.size }
+    paginas = sem_bordas_corridas(sem_rodape(linhas.each_with_index.map { |desta, indice| pagina_lida(desta, folhas[indice], documento) }))
     com_niveis(blocos_das_paginas(paginas))
   end
 
@@ -87,10 +102,11 @@ module Autonomia::Agents::Knowledge::Processors::PdfBlocos
     grupo.slice_after { |linha| antes_da_margem?(linha, pagina) }.map { |linhas| linhas.pluck(:texto).join("\n") }
   end
 
+  # #3535 — também a linha isolada pelo espaço que o OCR marcou (OcrLinhas#com_isoladas).
   def titulo?(grupo, pagina)
     return false if grupo.size > MAX_LINHAS_DO_TITULO
 
-    letra_maior?(grupo.first, pagina) ||
+    grupo.all? { |linha| linha[:isolada] } || letra_maior?(grupo.first, pagina) ||
       (grupo.all? { |linha| linha[:fonte].exclude?(pagina[:fonte_do_corpo]) } && antes_da_margem?(grupo.last, pagina))
   end
 

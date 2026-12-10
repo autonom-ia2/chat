@@ -36,7 +36,7 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Pdf do
       visto << progresso_no_banco
       bloco.call("/tmp/pagina-#{indice}.png")
     end
-    allow(ocr).to receive(:ler).and_return('TEXTO RECONHECIDO VIA OCR DO SCAN')
+    allow(ocr).to receive(:ler_hocr).and_return(hocr_de('TEXTO RECONHECIDO VIA OCR DO SCAN'))
   end
 
   it 'records page X of N in the database before each page, keeping the rest of the metadata' do

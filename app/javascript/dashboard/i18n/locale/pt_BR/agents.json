@@ -2210,9 +2210,10 @@
             "SAUDACAO_SEM_EMPRESA": "Oi! Aqui é {nome}. Em que posso ajudar?",
             "VOZ_FEMININA": "Voz feminina",
             "VOZ_MASCULINA": "Voz masculina",
-            "VOZ_TEXTO": "A voz combina com o nome {nome}. Para ouvir, salve e ligue de outro celular para o {canal}. Para mudar, altere Nome e jeito de falar.",
+            "VOZ_TEXTO": "A voz combina com o nome {nome}. Para ouvir, salve e ligue de outro celular para o {canal}. Para mudar a voz, toque em {acao}.",
+            "VOZ_TEXTO_ESCOLHIDA": "Você escolheu esta voz para {nome}. Para ouvir, salve e ligue de outro celular para o {canal}. Para mudar a voz, toque em {acao}.",
             "VOZ_A_ESCOLHER": "Voz",
-            "VOZ_A_ESCOLHER_TEXTO": "A voz vai combinar com o nome {nome}. Para ouvir, salve e ligue de outro celular para o {canal}. Para mudar depois, altere Nome e jeito de falar.",
+            "VOZ_A_ESCOLHER_TEXTO": "A voz vai combinar com o nome {nome}. Para ouvir, salve e ligue de outro celular para o {canal}. Para mudar a voz depois, toque em {acao}.",
             "PASSAR": "Se o cliente pedir uma pessoa, {nome} avisa a equipe e diz que alguém vai falar com ele pelo WhatsApp. O pedido fica anotado na conversa.",
             "ESCOLHER_QUEM": "Escolher quem recebe",
             "PRIVACIDADE": "Toda ligação fica gravada só aqui no painel, com o que foi dito e um resumo. O cliente não recebe nada disso. Cada minuto de ligação gasta mais crédito da OpenAI do que uma mensagem, e o gasto de cada ligação aparece em Gestão de IA.",
@@ -2229,7 +2230,11 @@
             "ERRO_GARANTIA": "Nada mudou.",
             "TENTAR": "Tentar de novo",
             "SALVO_ATIVADO_SEM_CHAVE": "Pronto. {nome} começa a atender assim que quem administra a conta colocar a chave da OpenAI.",
-            "SALVO_ATIVADO_AGENTE_PARADO": "Pronto. {nome} vai atender as ligações quando você ligar o botão ao lado do nome, no topo da página. Agora o botão está em \"Parado\"."
+            "SALVO_ATIVADO_AGENTE_PARADO": "Pronto. {nome} vai atender as ligações quando você ligar o botão ao lado do nome, no topo da página. Agora o botão está em \"Parado\".",
+            "VOZ_ACAO": "Mudar conversando",
+            "VOZ_TEXTO_SEM_ACAO": "A voz combina com o nome {nome}. Para ouvir, salve e ligue de outro celular para o {canal}.",
+            "VOZ_TEXTO_ESCOLHIDA_SEM_ACAO": "Você escolheu esta voz para {nome}. Para ouvir, salve e ligue de outro celular para o {canal}.",
+            "VOZ_A_ESCOLHER_TEXTO_SEM_ACAO": "A voz vai combinar com o nome {nome}. Para ouvir, salve e ligue de outro celular para o {canal}."
           },
           "AGENTE_DESLIGADO": "{nome} não está atendendo: o botão ao lado do nome, no topo da página, está em \"Parado\". Ligue esse botão para {nome} voltar a atender as ligações.",
           "CAIXA": {
@@ -2250,6 +2255,26 @@
           "POR_CREDITO_NA_OPENAI": "Colocar crédito na OpenAI",
           "TROCAR_A_CHAVE": "Trocar a chave",
           "QUEM_RESOLVE": "Quem resolve: {nome}"
+        },
+        "VOZ_DO_NOME": {
+          "TITULO_TROCOU": "A voz de {nome} mudou com o nome",
+          "TITULO_PERGUNTAR": "Trocar a voz de {nome}?",
+          "TROCOU": "Agora {nome} fala com voz {voz} nas ligações e nos áudios, para combinar com o nome novo.",
+          "PERGUNTAR": "Hoje {nome} fala com voz {atual}, que você escolheu. Com o nome novo, a voz {voz} combina mais.",
+          "FEMININA": "feminina",
+          "MASCULINA": "masculina",
+          "ENTENDI": "Entendi",
+          "TROCAR": "Usar voz {voz}",
+          "MANTER": "Manter voz {voz}",
+          "VOLTAR": "Voltar para voz {voz}",
+          "TROCADA": "Pronto. Agora {nome} fala com voz {voz}.",
+          "MANTIDA": "Pronto. {nome} continua com voz {voz}.",
+          "ERRO_TITULO": "Não deu para salvar a voz agora.",
+          "ERRO_GARANTIA": "{nome} continua com voz {voz}.",
+          "ERRO_CAMINHO": "Se não der de novo, toque em {acao} e escreva: quero voz {voz} para {nome}.",
+          "TENTAR_DE_NOVO": "Tentar de novo",
+          "MUDAR_CONVERSANDO": "Mudar conversando",
+          "ERRO_ESPERA": "O aviso fica aqui até você escolher."
         }
       },
       "CRIAR": {

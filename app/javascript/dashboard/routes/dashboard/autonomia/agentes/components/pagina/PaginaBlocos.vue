@@ -5,6 +5,7 @@ import { useRouter } from 'vue-router';
 import { useBranding } from 'shared/composables/useBranding';
 import AgenteBotao from '../AgenteBotao.vue';
 import AgendaEstado from './AgendaEstado.vue';
+import AvisoDaVoz from './AvisoDaVoz.vue';
 import ResumoOndeTrabalha from '../onde/ResumoOndeTrabalha.vue';
 import { usePermissoesDaJornada } from '../../composables/usePermissoesDaJornada';
 import { useAgendaDoAgente } from '../../composables/useAgendaDoAgente';
@@ -558,6 +559,16 @@ const horarioDaEquipe = computed(() =>
       <!-- #3530: a linha "Ligações" (LinhaLigacoes), logo depois de onde e quando responde, quando a página a manda. -->
       <slot name="ligacoes" />
 
+      <!-- #3622: a voz mudou com o nome, ou a pergunta se a pessoa quer trocar a voz que escolheu. -->
+      <AvisoDaVoz
+        v-if="podeGerenciar"
+        :agente="agente"
+        :nome="nome"
+        :foco-depois="cotacao ? '' : `${base}-jeito`"
+        :pode-mudar="!manual && !cotacao && !contratado"
+        @mudar="emit('mudar', 'jeito')"
+      />
+
       <div
         v-if="!cotacao"
         data-linha="jeito"
@@ -575,7 +586,8 @@ const horarioDaEquipe = computed(() =>
           <div class="flex flex-col flex-1 min-w-0 gap-1">
             <h3
               :id="`${base}-jeito`"
-              class="m-0 text-sm font-semibold text-n-slate-11"
+              tabindex="-1"
+              class="m-0 text-sm font-semibold rounded text-n-slate-11 focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
             >
               {{ t(`${NS}.BLOCO_JEITO.TITULO`) }}
             </h3>

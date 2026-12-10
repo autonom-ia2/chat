@@ -1,0 +1,7 @@
+{
+  "CANAIS_DE_ATENDIMENTO": {
+    "APAGAR": {
+      "SUCESSO": "Channel {nome} deleted. Its conversations leave the panel in a few minutes."
+    }
+  }
+}

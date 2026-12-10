@@ -14,6 +14,8 @@ const props = defineProps({
     validator: v => ['rubi', 'ambar'].includes(v),
   },
   carregando: { type: Boolean, default: false },
+  // No celular, a ação ocupa a largura toda, como os botões ao lado dela (#3622, aviso da voz).
+  bloco: { type: Boolean, default: false },
 });
 
 const emit = defineEmits(['acao']);
@@ -44,6 +46,7 @@ const ambar = props.tom === 'ambar';
         v-if="acao"
         variante="contorno"
         class="mt-2"
+        :class="{ 'max-sm:w-full': bloco }"
         :icone="iconeAcao"
         :carregando="carregando"
         @click="emit('acao')"

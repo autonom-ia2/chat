@@ -2210,9 +2210,10 @@
             "SAUDACAO_SEM_EMPRESA": "Hi! This is {nome}. How can I help?",
             "VOZ_FEMININA": "Female voice",
             "VOZ_MASCULINA": "Male voice",
-            "VOZ_TEXTO": "The voice matches the name {nome}. To hear it, save and call {canal} from another phone. To change it, edit Name and way of talking.",
+            "VOZ_TEXTO": "The voice matches the name {nome}. To hear it, save and call {canal} from another phone. To change the voice, tap {acao}.",
+            "VOZ_TEXTO_ESCOLHIDA": "You chose this voice for {nome}. To hear it, save and call {canal} from another phone. To change the voice, tap {acao}.",
             "VOZ_A_ESCOLHER": "Voice",
-            "VOZ_A_ESCOLHER_TEXTO": "The voice will match the name {nome}. To hear it, save and call {canal} from another phone. To change it later, edit Name and way of talking.",
+            "VOZ_A_ESCOLHER_TEXTO": "The voice will match the name {nome}. To hear it, save and call {canal} from another phone. To change the voice later, tap {acao}.",
             "PASSAR": "If the customer asks for a person, {nome} lets the team know and says someone will talk to them on WhatsApp. The request is noted in the conversation.",
             "ESCOLHER_QUEM": "Choose who receives",
             "PRIVACIDADE": "Every call is recorded only here in the panel, with what was said and a summary. The customer gets none of it. Each minute of a call uses more OpenAI credit than a message, and the cost of each call shows in AI Management.",
@@ -2229,7 +2230,11 @@
             "ERRO_GARANTIA": "Nothing changed.",
             "TENTAR": "Try again",
             "SALVO_ATIVADO_SEM_CHAVE": "Done. {nome} starts answering as soon as the account admin adds the OpenAI key.",
-            "SALVO_ATIVADO_AGENTE_PARADO": "Done. {nome} will answer calls once you turn on the switch next to the name, at the top of the page. The switch is on \"Stopped\" now."
+            "SALVO_ATIVADO_AGENTE_PARADO": "Done. {nome} will answer calls once you turn on the switch next to the name, at the top of the page. The switch is on \"Stopped\" now.",
+            "VOZ_ACAO": "Change by chatting",
+            "VOZ_TEXTO_SEM_ACAO": "The voice matches the name {nome}. To hear it, save and call {canal} from another phone.",
+            "VOZ_TEXTO_ESCOLHIDA_SEM_ACAO": "You chose this voice for {nome}. To hear it, save and call {canal} from another phone.",
+            "VOZ_A_ESCOLHER_TEXTO_SEM_ACAO": "The voice will match the name {nome}. To hear it, save and call {canal} from another phone."
           },
           "AGENTE_DESLIGADO": "{nome} is not answering: the switch next to the name, at the top of the page, is on \"Stopped\". Turn it on for {nome} to answer calls again.",
           "CAIXA": {
@@ -2250,6 +2255,26 @@
           "POR_CREDITO_NA_OPENAI": "Add credit on OpenAI",
           "TROCAR_A_CHAVE": "Replace the key",
           "QUEM_RESOLVE": "Who fixes it: {nome}"
+        },
+        "VOZ_DO_NOME": {
+          "TITULO_TROCOU": "{nome}'s voice changed with the name",
+          "TITULO_PERGUNTAR": "Change {nome}'s voice?",
+          "TROCOU": "{nome} now speaks with a {voz} voice on calls and audio messages, to match the new name.",
+          "PERGUNTAR": "{nome} speaks with a {atual} voice today, which you chose. With the new name, a {voz} voice fits better.",
+          "FEMININA": "female",
+          "MASCULINA": "male",
+          "ENTENDI": "Got it",
+          "TROCAR": "Use {voz} voice",
+          "MANTER": "Keep {voz} voice",
+          "VOLTAR": "Back to {voz} voice",
+          "TROCADA": "Done. {nome} now speaks with a {voz} voice.",
+          "MANTIDA": "Done. {nome} keeps the {voz} voice.",
+          "ERRO_TITULO": "Couldn't save the voice right now.",
+          "ERRO_GARANTIA": "{nome} still has the {voz} voice.",
+          "ERRO_CAMINHO": "If it fails again, tap {acao} and write: I want a {voz} voice for {nome}.",
+          "TENTAR_DE_NOVO": "Try again",
+          "MUDAR_CONVERSANDO": "Change by chatting",
+          "ERRO_ESPERA": "The notice stays here until you choose."
         }
       },
       "CRIAR": {
