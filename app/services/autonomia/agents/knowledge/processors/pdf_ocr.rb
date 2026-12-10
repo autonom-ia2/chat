@@ -100,8 +100,10 @@ module Autonomia::Agents::Knowledge::Processors::PdfOcr
     leitura = ler_no_prazo(path, cabem, total: @paginas_total)
     anotar_ocr(alem: imagens.size - candidatas.size, grandes: numeros(grandes), prazo: leitura[:prazo], falhou: leitura[:falhou])
     paginas_lidas(leitura[:lidas])
-  rescue Autonomia::Agents::Knowledge::Processors::Ocr::Indisponivel
-    # Sem o tesseract, nenhuma página de imagem é lida: o dono fica sabendo quais ficaram de fora.
+  rescue Autonomia::Agents::Knowledge::Ingestor::Superseded
+    raise
+  rescue StandardError
+    # Sem o tesseract, ou com um bug no meio, nenhuma página de imagem entra: o dono fica sabendo quais ficaram de fora.
     anotar_ocr(alem: imagens.size - candidatas.size, grandes: [], prazo: [], falhou: numeros(candidatas))
     raise
   end

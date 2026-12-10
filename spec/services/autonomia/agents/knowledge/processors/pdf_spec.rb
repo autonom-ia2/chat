@@ -132,6 +132,7 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Pdf do
 
         expect(processor.extract).to include(digitada)
         expect(tracker).to have_received(:capture_exception)
+        expect(source).to have_received(:paginas_de_fora=).with(hash_including('ocr_falhou' => [2]))
       end
 
       it 'keeps the text pages and tells the owner when the image page fails' do
