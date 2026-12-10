@@ -89,7 +89,9 @@ module Autonomia::Agents::Knowledge::Processors::SiteBlocos
     return [em_uma_linha(lista.text)].compact_blank if profundidade > PROFUNDIDADE_MAXIMA
 
     lista.children.flat_map do |item|
-      item.element? && item.name == 'li' ? itens_do_li(item, profundidade) : [em_uma_linha(item.text)].compact_blank
+      next [] unless item.element? || item.text?
+
+      item.name == 'li' ? itens_do_li(item, profundidade) : [em_uma_linha(item.text)].compact_blank
     end
   end
 
@@ -106,9 +108,9 @@ module Autonomia::Agents::Knowledge::Processors::SiteBlocos
   def acrescentar_tabela_do_site(blocos, tabela)
     linhas = tabela.xpath('./tr|./*/tr')
     celulas = linhas.map { |fileira| fileira.xpath('./th|./td').map { |celula| em_uma_linha(celula.text) } }
+    acrescentar_legenda(blocos, tabela)
     return if celulas.flatten.compact_blank.empty?
 
-    acrescentar_legenda(blocos, tabela)
     cabecalho = cabecalho?(linhas.first) ? celulas.shift : []
     bloco = bloco_de_tabela(cabecalho, celulas)
     blocos << bloco if bloco

@@ -34,6 +34,7 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Link do
 
   it 'keeps a word split across two tags whole', :aggregate_failures do
     expect(ler('<p><b>Pal</b><i>avra</i> inteira.</p>').first).to eq('Palavra inteira.')
+    expect(ler('<p>Parcela de R$ <b>1.</b><i>500</i>.</p>').first).to eq('Parcela de R$ 1.500.')
     expect(ler('<pre><b>Fim.</b><i>Outra</i></pre>').first).to eq('Fim.Outra')
   end
 
@@ -108,8 +109,14 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Link do
                             { tipo: :tabela, texto: 'Plano: Ouro', itens: ['Plano: Ouro'] }])
     end
 
-    it 'keeps what a list holds outside its items' do
-      _, blocos = ler('<ul><li>Plano Básico</li><div>Plano Ouro R$ 90</div></ul>')
+    it 'keeps the caption of a table with no values' do
+      _, blocos = ler('<table><caption>Tabela em atualização</caption><tr><td></td></tr></table><p>Fale conosco.</p>')
+
+      expect(blocos).to eq([{ tipo: :paragrafo, texto: 'Tabela em atualização' }, { tipo: :paragrafo, texto: 'Fale conosco.' }])
+    end
+
+    it 'keeps what a list holds outside its items, but not its comments' do
+      _, blocos = ler('<ul><!-- nota interna --><li>Plano Básico</li><div>Plano Ouro R$ 90</div></ul>')
 
       expect(blocos).to eq([{ tipo: :paragrafo, texto: "Plano Básico\nPlano Ouro R$ 90", itens: ['Plano Básico', 'Plano Ouro R$ 90'] }])
     end
