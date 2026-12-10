@@ -5,7 +5,8 @@ import { INBOX_PERMISSIONS } from 'dashboard/constants/permissions.js';
 const ChannelFactory = () => import('./ChannelFactory.vue');
 const SettingsContent = () => import('../Wrapper.vue');
 const SettingsWrapper = () => import('../SettingsWrapper.vue');
-const InboxHome = () => import('./Index.vue');
+// #3614: a porta escolhe a lista nova (flag canais_de_atendimento) ou a de sempre.
+const InboxHome = () => import('./canais/CanaisDeAtendimentoPorta.vue');
 const Settings = () => import('./Settings.vue');
 const InboxChannel = () => import('./InboxChannels.vue');
 const ChannelList = () => import('./ChannelList.vue');

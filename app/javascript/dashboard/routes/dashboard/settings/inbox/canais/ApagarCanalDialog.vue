@@ -1,0 +1,243 @@
+<script setup>
+// #3614 — apagar um canal diz o que vai junto (app/models/inbox.rb: conversas, campanhas, modelos, ligação com o funil) e,
+// no WhatsApp do celular, oferece antes a saída de quem só vai trocar de celular; num canal com problema, o conserto. "Não apagar" é o principal; apagar pede a
+// caixa marcada. Falhou: nada foi apagado, a janela fica aberta e o mesmo botão tenta de novo.
+import { computed, ref, shallowRef, unref } from 'vue';
+import { useI18n } from 'vue-i18n';
+import { useRouter } from 'vue-router';
+import { useStore } from 'dashboard/composables/store';
+import { useAlert } from 'dashboard/composables';
+import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
+import Button from 'dashboard/components-next/button/Button.vue';
+import Checkbox from 'dashboard/components-next/checkbox/Checkbox.vue';
+import { INBOX_TYPES, ehWhatsappDoCelular } from 'dashboard/helper/inbox';
+import { nomeEEndereco } from './estadoDoCanal';
+
+const { t } = useI18n();
+const store = useStore();
+const router = useRouter();
+
+const dialogRef = ref(null);
+const caixa = ref(null);
+const entendi = ref(false);
+const apagando = ref(false);
+const erro = ref(false);
+
+const nome = computed(() =>
+  caixa.value ? nomeEEndereco(caixa.value).nome : ''
+);
+const doCelular = computed(() => ehWhatsappDoCelular(caixa.value));
+// Modelos de mensagem só existem no WhatsApp (os do celular e os da Meta).
+const temModelos = computed(
+  () => doCelular.value || caixa.value?.channel_type === INBOX_TYPES.WHATSAPP
+);
+const itens = computed(() => [
+  'CONVERSAS',
+  'CAMPANHAS',
+  ...(temModelos.value ? ['MODELOS'] : []),
+  'FUNIL',
+]);
+
+// Canal com problema que a pessoa pode resolver: o { rotulo, destino } do botão do cartão, ainda reativo.
+const consertoDoCartao = shallowRef(null);
+const conserto = computed(() => unref(consertoDoCartao.value));
+const abrir = (alvo, comConserto = null) => {
+  caixa.value = alvo;
+  consertoDoCartao.value = comConserto;
+  entendi.value = false;
+  erro.value = false;
+  apagando.value = false;
+  dialogRef.value?.open();
+};
+defineExpose({ abrir });
+
+const fechar = () => dialogRef.value?.close();
+
+const irPara = destino => {
+  if (apagando.value) return;
+  fechar();
+  router.push(destino);
+};
+const conectarOutroCelular = () =>
+  irPara({
+    name: 'settings_inbox_show',
+    params: { inboxId: caixa.value.id, tab: 'connection' },
+  });
+// Canal com problema mostra o conserto (o WhatsApp do celular que caiu: "Conectar de novo"); o que funciona e é do
+// celular mostra a saída de quem só vai trocar de aparelho.
+const mostraConserto = computed(() => Boolean(conserto.value));
+const mostraTrocarCelular = computed(
+  () => doCelular.value && !mostraConserto.value
+);
+
+const apagar = async () => {
+  if (!entendi.value || apagando.value) return;
+  apagando.value = true;
+  erro.value = false;
+  const { id } = caixa.value;
+  const apagado = nome.value;
+  try {
+    await store.dispatch('inboxes/delete', id);
+    fechar();
+    useAlert(t('CANAIS_DE_ATENDIMENTO.APAGAR.SUCESSO', { nome: apagado }));
+  } catch {
+    erro.value = true;
+  } finally {
+    apagando.value = false;
+  }
+};
+</script>
+
+<template>
+  <Dialog
+    ref="dialogRef"
+    type="alert"
+    width="lg"
+    mobile-margin
+    :close-on-outside-click="false"
+    :disable-close="apagando"
+    :title="$t('CANAIS_DE_ATENDIMENTO.APAGAR.TITULO', { nome })"
+    @confirm="apagar"
+  >
+    <div v-if="caixa" class="flex flex-col gap-4" data-apagar-canal>
+      <div
+        v-if="mostraTrocarCelular"
+        data-trocar-celular
+        class="flex flex-col gap-3 p-4 border rounded-xl border-n-blue-5 bg-n-blue-2"
+      >
+        <div class="flex items-start gap-3">
+          <span
+            class="i-lucide-smartphone size-5 shrink-0 text-n-blue-11 mt-0.5"
+            aria-hidden="true"
+          />
+          <div class="flex flex-col gap-1">
+            <p class="mb-0 text-sm font-semibold text-n-slate-12">
+              {{ $t('CANAIS_DE_ATENDIMENTO.APAGAR.TROCAR_CELULAR.TITULO') }}
+            </p>
+            <p class="mb-0 text-sm text-n-slate-11">
+              {{ $t('CANAIS_DE_ATENDIMENTO.APAGAR.TROCAR_CELULAR.TEXTO') }}
+            </p>
+          </div>
+        </div>
+        <Button
+          type="button"
+          data-conectar-outro
+          :label="$t('CANAIS_DE_ATENDIMENTO.APAGAR.TROCAR_CELULAR.BOTAO')"
+          icon="i-lucide-qr-code"
+          variant="faded"
+          class="self-start min-h-11"
+          :disabled="apagando"
+          @click="conectarOutroCelular"
+        />
+      </div>
+
+      <div
+        v-if="mostraConserto"
+        data-consertar-em-vez
+        class="flex flex-col gap-3 p-4 border rounded-xl border-n-blue-5 bg-n-blue-2"
+      >
+        <div class="flex items-start gap-3">
+          <span
+            class="i-ri-tools-line size-5 shrink-0 text-n-blue-11 mt-0.5"
+            aria-hidden="true"
+          />
+          <div class="flex flex-col gap-1">
+            <p class="mb-0 text-sm font-semibold text-n-slate-12">
+              {{ $t('CANAIS_DE_ATENDIMENTO.APAGAR.CONSERTAR.TITULO') }}
+            </p>
+            <p class="mb-0 text-sm text-n-slate-11">
+              {{ $t('CANAIS_DE_ATENDIMENTO.APAGAR.CONSERTAR.TEXTO') }}
+            </p>
+          </div>
+        </div>
+        <Button
+          type="button"
+          data-consertar
+          :label="conserto.rotulo"
+          variant="faded"
+          class="self-start min-h-11"
+          :disabled="apagando"
+          @click="irPara(conserto.destino)"
+        />
+      </div>
+
+      <div class="flex flex-col gap-2">
+        <p class="mb-0 text-sm font-semibold text-n-slate-12">
+          {{ $t('CANAIS_DE_ATENDIMENTO.APAGAR.VAI_JUNTO') }}
+        </p>
+        <ul class="flex flex-col gap-1.5 mb-0 ps-0 list-none" data-vai-junto>
+          <li
+            v-for="item in itens"
+            :key="item"
+            class="flex items-start gap-2 text-sm text-n-slate-11"
+          >
+            <span
+              class="i-lucide-x size-4 shrink-0 text-n-ruby-11 mt-0.5"
+              aria-hidden="true"
+            />
+            {{ $t(`CANAIS_DE_ATENDIMENTO.APAGAR.ITENS.${item}`) }}
+          </li>
+        </ul>
+        <p class="flex items-start gap-2 mb-0 text-sm text-n-slate-11">
+          <span
+            class="i-lucide-check size-4 shrink-0 text-n-teal-11 mt-0.5"
+            aria-hidden="true"
+          />
+          {{ $t('CANAIS_DE_ATENDIMENTO.APAGAR.FICA') }}
+        </p>
+        <p class="mb-0 text-sm font-semibold text-n-ruby-11">
+          {{ $t('CANAIS_DE_ATENDIMENTO.APAGAR.SEM_VOLTA') }}
+        </p>
+      </div>
+
+      <label
+        class="flex items-center gap-3 px-3 border rounded-lg cursor-pointer min-h-11 border-n-strong"
+        data-entendi
+      >
+        <Checkbox v-model="entendi" :disabled="apagando" />
+        <span class="text-sm text-n-slate-12">
+          {{ $t('CANAIS_DE_ATENDIMENTO.APAGAR.ENTENDI') }}
+        </span>
+      </label>
+      <p v-if="!entendi" class="-mt-2 mb-0 text-xs text-n-slate-11" data-marque>
+        {{ $t('CANAIS_DE_ATENDIMENTO.APAGAR.MARQUE_PARA_APAGAR') }}
+      </p>
+
+      <p
+        v-if="erro"
+        role="alert"
+        data-erro
+        class="flex items-start gap-2 p-3 mb-0 text-sm rounded-lg bg-n-ruby-2 text-n-ruby-11"
+      >
+        <span
+          class="i-lucide-circle-alert size-4 shrink-0 mt-0.5"
+          aria-hidden="true"
+        />
+        {{ $t('CANAIS_DE_ATENDIMENTO.APAGAR.ERRO') }}
+      </p>
+    </div>
+
+    <template #footer>
+      <div class="flex flex-col-reverse w-full gap-3 sm:flex-row">
+        <Button
+          type="submit"
+          data-confirmar
+          color="ruby"
+          variant="faded"
+          :label="$t('CANAIS_DE_ATENDIMENTO.APAGAR.CONFIRMAR')"
+          :is-loading="apagando"
+          :disabled="!entendi || apagando"
+          class="w-full min-h-11"
+        />
+        <Button
+          type="button"
+          data-nao-apagar
+          :label="$t('CANAIS_DE_ATENDIMENTO.APAGAR.NAO_APAGAR')"
+          :disabled="apagando"
+          class="w-full min-h-11"
+          @click="fechar"
+        />
+      </div>
+    </template>
+  </Dialog>
+</template>

@@ -72,10 +72,10 @@ RSpec.describe Featurable do
 
   it 'keeps every flag of feature_flags_ext_3 at its recorded position' do
     # #3502: ligacoes_no_painel é a primeira da ext_3; #3530: agente_de_voz, a segunda; #3536: rag_corte_formatos, a terceira;
-    # #3543: rag_site_todo é a 5ª (16) depois da canais_de_atendimento (#3631); até ela entrar, 4ª no arquivo.
+    # #3614: canais_de_atendimento, a quarta; #3543: rag_site_todo, a quinta.
     expect(described_class.feature_flag_mappings_for(described_class::FEATURE_LIST)['feature_flags_ext_3'])
       .to eq({ 1 => :feature_ligacoes_no_painel, 2 => :feature_agente_de_voz, 3 => :feature_rag_corte_formatos,
-               4 => :feature_rag_site_todo })
+               4 => :feature_canais_de_atendimento, 5 => :feature_rag_site_todo })
   end
 
   it 'brings the flags of the upstream 4.19.1 and 4.20.1 turned off' do

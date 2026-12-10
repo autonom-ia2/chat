@@ -395,9 +395,10 @@ RSpec.describe Account do
         feature_agente_seguro_auto_justos: 4_611_686_018_427_387_904
       )
       # ext_3: #3502 ligacoes_no_painel (1), #3530 agente_de_voz (2), #3536 rag_corte_formatos (3, 1 << 2 = 4),
-      # #3543 rag_site_todo: posição 5 (16) depois que a canais_de_atendimento (#3631, a 4) entrar; até lá, 4ª no arquivo (8).
+      # #3614 canais_de_atendimento (4, 1 << 3 = 8); #3543 rag_site_todo (5, 1 << 4 = 16).
       expect(described_class.flag_mapping['feature_flags_ext_3']).to eq(
-        feature_ligacoes_no_painel: 1, feature_agente_de_voz: 2, feature_rag_corte_formatos: 4, feature_rag_site_todo: 8
+        feature_ligacoes_no_painel: 1, feature_agente_de_voz: 2, feature_rag_corte_formatos: 4, feature_canais_de_atendimento: 8,
+        feature_rag_site_todo: 16
       )
     end
 
