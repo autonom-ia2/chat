@@ -564,6 +564,7 @@ const horarioDaEquipe = computed(() =>
         v-if="podeGerenciar && agente.voz?.aviso"
         :agente="agente"
         :nome="nome"
+        :foco-depois="cotacao ? '' : `${base}-jeito`"
       />
 
       <div
@@ -583,7 +584,8 @@ const horarioDaEquipe = computed(() =>
           <div class="flex flex-col flex-1 min-w-0 gap-1">
             <h3
               :id="`${base}-jeito`"
-              class="m-0 text-sm font-semibold text-n-slate-11"
+              tabindex="-1"
+              class="m-0 text-sm font-semibold text-n-slate-11 focus:outline-none"
             >
               {{ t(`${NS}.BLOCO_JEITO.TITULO`) }}
             </h3>

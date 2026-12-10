@@ -1,8 +1,8 @@
 import { mount, flushPromises } from '@vue/test-utils';
 import AvisoDaVoz from '../../components/pagina/AvisoDaVoz.vue';
 
-// #3622 — a voz acompanha o nome. O aviso da página: 'trocou' só informa ("Entendi" tira o aviso); 'perguntar' tem
-// duas saídas, e as duas gravam a escolha da pessoa. Falha: o aviso fica, com "Tentar de novo".
+// #3622 — a voz acompanha o nome. O aviso da página: 'trocou' informa ("Entendi" tira o aviso, "Voltar" desfaz a troca);
+// 'perguntar' tem duas saídas, e as duas gravam a escolha da pessoa. Falha: o aviso fica, com "Tentar de novo".
 const dispatch = vi.fn();
 const alerta = vi.fn();
 vi.mock('dashboard/composables/store', () => ({
@@ -56,6 +56,38 @@ describe('AvisoDaVoz (#3622)', () => {
       config: { voz_aviso: null },
     });
     expect(alerta).not.toHaveBeenCalled();
+  });
+
+  it('voz que mudou com o nome: "Voltar" grava a voz de antes como escolha da pessoa', async () => {
+    const wrapper = montar({
+      genero: 'masculina',
+      origem: 'nome',
+      aviso: { tipo: 'trocou', voz: 'masculina' },
+    });
+
+    expect(wrapper.get('[data-voltar-voz]').text()).toBe(`${NS}.VOLTAR`);
+    await wrapper.get('[data-voltar-voz]').trigger('click');
+    await flushPromises();
+
+    expect(dispatch).toHaveBeenCalledWith('autonomiaAgents/update', {
+      id: 30,
+      config: { voice: 'feminina' },
+    });
+    expect(alerta).toHaveBeenCalledWith(`${NS}.TROCADA`);
+  });
+
+  it('"Entendi" que falha esconde o aviso na tela, sem erro', async () => {
+    dispatch.mockRejectedValueOnce(new Error('rede'));
+    const wrapper = montar({
+      genero: 'masculina',
+      origem: 'nome',
+      aviso: { tipo: 'trocou', voz: 'masculina' },
+    });
+
+    await wrapper.get('[data-entendi-voz]').trigger('click');
+    await flushPromises();
+
+    expect(wrapper.find('[data-linha="voz-do-nome"]').exists()).toBe(false);
   });
 
   it('voz escolhida pela pessoa: pergunta, e trocar grava a voz sugerida', async () => {
@@ -116,5 +148,23 @@ describe('AvisoDaVoz (#3622)', () => {
       config: { voice: 'masculina' },
     });
     expect(wrapper.text()).not.toContain(`${NS}.ERRO_TITULO`);
+  });
+
+  it('na segunda falha seguida, o erro mostra o caminho que sobra', async () => {
+    dispatch.mockRejectedValue(new Error('rede'));
+    const wrapper = montar({
+      genero: 'feminina',
+      origem: 'pessoa',
+      aviso: { tipo: 'perguntar', voz: 'masculina' },
+    });
+
+    await wrapper.get('[data-trocar-voz]').trigger('click');
+    await flushPromises();
+    expect(wrapper.text()).toContain(`${NS}.ERRO_GARANTIA`);
+    expect(wrapper.text()).not.toContain(`${NS}.ERRO_CAMINHO`);
+
+    await wrapper.get('[role="alert"] button').trigger('click');
+    await flushPromises();
+    expect(wrapper.text()).toContain(`${NS}.ERRO_CAMINHO`);
   });
 });

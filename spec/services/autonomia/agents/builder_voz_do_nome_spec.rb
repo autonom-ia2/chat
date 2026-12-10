@@ -79,6 +79,20 @@ RSpec.describe Autonomia::Agents::Builder do
       expect(agent.config['voice']).to eq('masculina')
       expect(Autonomia::Agents::VozDoNome.para_tela(agent)['aviso']).to be_nil
     end
+
+    it 'quando a conferência desfaz a voz pedida, a origem volta junto' do
+      respostas << saida('voice' => 'feminina', 'mudancas' => [mudanca('voice', 'explica', 'Agora fala com voz feminina.')])
+      allow(conferente).to receive(:conferir) do |**kwargs|
+        conferencia_de(kwargs[:mudancas]).then do |conf|
+          conf.merge('itens' => conf['itens'].map { |item| item.merge('pedido_pelo_dono' => false) })
+        end
+      end
+
+      run_turn
+
+      expect(agent.reload.config['voice']).to eq('masculina')
+      expect(agent.config).not_to have_key('voz_origem')
+    end
   end
 
   describe 'fora da Fase 2' do
@@ -101,6 +115,26 @@ RSpec.describe Autonomia::Agents::Builder do
 
       expect(agent.reload.config['voice']).to eq('masculina')
       expect(Autonomia::Agents::VozDoNome).not_to have_received(:avaliar)
+    end
+
+    it 'sem troca de nome, a voz escolhida pela pessoa fica, mesmo que o Construtor devolva outra' do
+      agent.update!(config: agent.config.merge('voz_origem' => 'pessoa'))
+      respostas << saida('greeting' => 'Olá!', 'voice' => 'feminina')
+
+      run_turn
+
+      expect(agent.reload.config).to include('voice' => 'masculina', 'voz_origem' => 'pessoa')
+    end
+
+    it 'sem troca de nome, a voz do nome segue a do Construtor e o aviso antigo sai' do
+      aviso = { 'tipo' => 'trocou', 'voz' => 'masculina', 'nome' => agent.name }
+      agent.update!(config: agent.config.merge('voz_aviso' => aviso))
+      respostas << saida('greeting' => 'Olá!', 'voice' => 'feminina')
+
+      run_turn
+
+      expect(agent.reload.config['voice']).to eq('feminina')
+      expect(Autonomia::Agents::VozDoNome.para_tela(agent)['aviso']).to be_nil
     end
   end
 end

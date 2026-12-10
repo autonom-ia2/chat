@@ -46,14 +46,16 @@ module Autonomia::Agents::VozDoNome
     nome = agent.name.to_s
     return if nome.blank? || nome == nome_antes.to_s
 
-    mudanca = decidir(agent, nome: nome, persona: persona(agent))
-    return if mudanca.nil?
+    sugerida = avaliar(account: agent.account, nome: nome, persona: persona(agent), voz_atual: voz_atual(agent))
+    return if sugerida.nil?
 
     agent.with_lock do
-      # Trocado de novo enquanto o modelo pensava: a troca mais nova faz a dela.
+      # Trocado de novo enquanto o modelo pensava: a troca mais nova faz a dela. A regra da origem roda com o agente
+      # relido pela trava: a pessoa pode ter escolhido a voz nesse meio tempo, e a escolha dela vale.
       next unless agent.name == nome
 
-      agent.update_columns(config: aplicar(agent.config.to_h, mudanca), updated_at: Time.current) # rubocop:disable Rails/SkipsModelValidations
+      config = aplicar(agent.config.to_h, mudanca(agent, nome, sugerida))
+      agent.update_columns(config: config, updated_at: Time.current) # rubocop:disable Rails/SkipsModelValidations
     end
   end
 
@@ -64,14 +66,36 @@ module Autonomia::Agents::VozDoNome
     return attrs.merge(config: config.merge(ORIGEM => PESSOA, AVISO => nil)) if voz_pedida && GENEROS.include?(config[VOZ])
 
     nome = attrs[:name].to_s
-    return attrs if nome.blank? || nome == agent.name
+    return voz_sem_troca_de_nome(agent, attrs, config) if nome.blank? || nome == agent.name
 
     # A voz que o Construtor devolveu junto (fora do piloto ele devolve todos os campos) não vale: quem decide é a regra.
-    sem_a_voz = attrs.merge(config: config.except(VOZ)).tap { |sem| sem.delete(:config) if sem[:config].empty? }
     mudanca = decidir(agent, nome: nome, persona: persona(agent, attrs))
-    return sem_a_voz if mudanca.nil?
+    return sem_a_voz(attrs, config) if mudanca.nil?
 
-    sem_a_voz.merge(config: sem_a_voz[:config].to_h.merge(mudanca))
+    sem_a_voz(attrs, config).then { |sem| sem.merge(config: sem[:config].to_h.merge(mudanca)) }
+  end
+
+  # Fora do piloto o Construtor devolve a voz em todo ajuste, deduzida do nome. Sem troca de nome, a voz escolhida pela
+  # pessoa fica como está; a que veio do nome segue a do Construtor, e o aviso de uma troca anterior sai se ela mudou.
+  # No piloto a lista do ajuste só traz a voz quando ela foi pedida (`voz_pedida`), e nada muda aqui.
+  def voz_sem_troca_de_nome(agent, attrs, config)
+    return attrs unless config.key?(VOZ)
+    return sem_a_voz(attrs, config) if agent.config.to_h[ORIGEM] == PESSOA
+    return attrs if config[VOZ] == voz_atual(agent)
+
+    attrs.merge(config: config.merge(AVISO => nil))
+  end
+
+  def sem_a_voz(attrs, config)
+    attrs.merge(config: config.except(VOZ)).tap { |sem| sem.delete(:config) if sem[:config].empty? }
+  end
+
+  # Voltar a uma versão (Versões e Desfazer): com a voz, volta a origem dela (ausente no retrato = veio do nome), e o
+  # aviso de troca sai, porque o nome e a voz são os da versão. `guardada`: as chaves do config que a versão devolve.
+  def na_volta(atual, guardada)
+    return atual.merge(guardada) unless guardada.key?(VOZ)
+
+    atual.except(ORIGEM, AVISO).merge(guardada)
   end
 
   # O PATCH do agente: a voz que vem pela API é escolha da pessoa e encerra o aviso; `voz_aviso: null` dispensa o aviso.
@@ -97,10 +121,13 @@ module Autonomia::Agents::VozDoNome
 
   # -> o que muda no config (voz e aviso), ou nil quando o modelo não respondeu.
   def decidir(agent, nome:, persona:)
-    atual = voz_atual(agent)
-    sugerida = avaliar(account: agent.account, nome: nome, persona: persona, voz_atual: atual)
-    return if sugerida.nil?
-    return { AVISO => nil } if sugerida == atual
+    sugerida = avaliar(account: agent.account, nome: nome, persona: persona, voz_atual: voz_atual(agent))
+    sugerida && mudanca(agent, nome, sugerida)
+  end
+
+  # A regra da origem sobre a voz que o modelo sugeriu.
+  def mudanca(agent, nome, sugerida)
+    return { AVISO => nil } if sugerida == voz_atual(agent)
     return { AVISO => { 'tipo' => 'perguntar', 'voz' => sugerida, 'nome' => nome } } if agent.config.to_h[ORIGEM] == PESSOA
 
     { VOZ => sugerida, AVISO => { 'tipo' => 'trocou', 'voz' => sugerida, 'nome' => nome } }

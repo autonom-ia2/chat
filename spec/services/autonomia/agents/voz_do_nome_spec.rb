@@ -77,6 +77,18 @@ RSpec.describe Autonomia::Agents::VozDoNome do
       expect(agent.reload.config['voice']).to eq('feminina')
     end
 
+    it 'a escolha da pessoa feita enquanto o modelo pensava vale: a voz não troca e a página pergunta' do
+      allow(described_class).to receive(:avaliar) do
+        Autonomia::Agents::Agent.find(agent.id).update!(config: { 'voice' => 'feminina', 'voz_origem' => 'pessoa' })
+        'masculina'
+      end
+
+      described_class.depois_da_troca!(agent, 'Clara')
+
+      expect(agent.reload.config).to include('voice' => 'feminina', 'voz_origem' => 'pessoa')
+      expect(described_class.para_tela(agent)['aviso']).to eq('tipo' => 'perguntar', 'voz' => 'masculina')
+    end
+
     it 'o aviso de outro nome não aparece na tela' do
       agent.update!(config: { 'voice' => 'masculina', 'voz_aviso' => { 'tipo' => 'trocou', 'voz' => 'masculina', 'nome' => 'Rui' } })
 
@@ -106,6 +118,34 @@ RSpec.describe Autonomia::Agents::VozDoNome do
                                                      'voice' => 'robotica', 'tone_extra' => 'x')
 
       expect(novo).to eq(salvo.merge('tone_extra' => 'x'))
+    end
+  end
+
+  describe '.na_volta' do
+    let(:atual) do
+      { 'voice' => 'masculina', 'voz_origem' => 'pessoa', 'voz_aviso' => { 'tipo' => 'trocou' }, 'calls' => { 'x' => 1 } }
+    end
+
+    it 'a voz volta com a origem da versão, e o aviso sai' do
+      expect(described_class.na_volta(atual, 'voice' => 'feminina')).to eq('voice' => 'feminina', 'calls' => { 'x' => 1 })
+      expect(described_class.na_volta(atual, 'voice' => 'feminina', 'voz_origem' => 'pessoa'))
+        .to eq('voice' => 'feminina', 'voz_origem' => 'pessoa', 'calls' => { 'x' => 1 })
+    end
+
+    it 'sem a voz na volta, a origem e o aviso ficam' do
+      expect(described_class.na_volta(atual, 'guardrails' => [])).to eq(atual.merge('guardrails' => []))
+    end
+  end
+
+  describe 'a origem no retrato da versão' do
+    it 'entra só quando o agente a tem, e o retrato com ela é válido' do
+      expect(agent.send(:retrato_da_versao)['config']).not_to have_key('voz_origem')
+
+      agent.update!(config: agent.config.merge('voz_origem' => 'pessoa'))
+      retrato = agent.send(:retrato_da_versao).as_json
+
+      expect(retrato['config']).to include('voz_origem' => 'pessoa')
+      expect(Autonomia::Agents::RetratoDaVersao.valido?(retrato)).to be(true)
     end
   end
 
