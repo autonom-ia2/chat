@@ -362,4 +362,47 @@ RSpec.describe Autonomia::Agents::Knowledge::CortePorSecao do
     expect(itens.size).to eq(300)
     expect(itens).to all(satisfy { |item| trechos[item[:metadata][:trecho_da_secao]][:text].include?(item[:text].split("\n\n", 2).last) })
   end
+
+  # #3626 — o teto conta o trecho inteiro (caminho, títulos e corpo), e é o mesmo número que o prompt entrega: nada do fim
+  # do trecho some no prompt.
+  context 'with the cap of the whole piece' do
+    let(:teto) { described_class::MAXIMO }
+    let(:clausulas) { (1..9).map { |n| paragrafo("Clausula #{n}. #{'O segurado cumpre a regra desta clausula do contrato. ' * 5}".strip) } }
+
+    it 'is the size the prompt delivers' do
+      expect(Autonomia::Agents::PromptBuilder::SNIPPET_MAX_CHARS).to eq(teto)
+    end
+
+    it 'keeps a section at the limit, with a long path and the title of a joined sibling, within the cap', :aggregate_failures do
+      trechos = cortar([titulo('CONDICOES ESPECIAIS DA COBERTURA DE DANOS ELETRICOS E OUTROS RISCOS', 1),
+                        titulo('Aviso', 2), paragrafo('Leia antes de contratar.'),
+                        titulo('Regras de indenizacao para equipamentos eletronicos da residencia segurada', 2), *clausulas])
+
+      expect(trechos.pluck(:text)).to all(satisfy { |texto| texto.length <= teto })
+      expect(trechos.pluck(:text).join("\n").split.uniq).to include(*clausulas.pluck(:texto).flat_map(&:split).uniq)
+      expect(trechos.find { |trecho| trecho[:text].include?('Clausula 1.') }[:text]).to include("Aviso\nLeia antes de contratar.")
+    end
+
+    it 'cuts the start of an absurd path, never the body', :aggregate_failures do
+      corpo = 'Frase do corpo que fica inteira. ' * 60
+      trechos = cortar([titulo("Titulo #{'muito ' * 600}longo da secao", 1), paragrafo(corpo)])
+      rotulos, corpos = trechos.map { |trecho| trecho[:text].split("\n\n", 2) }.transpose
+
+      expect(trechos.pluck(:text)).to all(satisfy { |texto| texto.length <= teto })
+      expect(rotulos).to all(start_with(described_class::CORTADO).and(end_with('longo da secao')))
+      expect(corpos).to all(satisfy { |texto| texto.length >= 1 })
+      expect(corpos.join(' ').split).to eq(corpo.split)
+    end
+
+    it 'slices a row longer than the cap, keeping every word', :aggregate_failures do
+      gigante = "Produto: Kit completo | Descricao: #{'peca de reposicao original com garantia ' * 60}| Valor: 9,00"
+      fileiras = [gigante, 'Produto: Filtro | Descricao: filtro de ar | Valor: 1,00']
+      trechos = cortar([titulo('Precos', 1), { tipo: :tabela, texto: fileiras.join("\n"), itens: fileiras, pagina: 1 }])
+      de_secao = trechos.select { |trecho| trecho[:metadata][:material_type] == 'secao' }
+
+      expect(trechos.pluck(:text)).to all(satisfy { |texto| texto.length <= teto })
+      expect(de_secao.map { |trecho| trecho[:text].delete_prefix("Condicoes Gerais › Precos\n\n") }.join(' ').split)
+        .to eq(fileiras.join(' ').split)
+    end
+  end
 end
