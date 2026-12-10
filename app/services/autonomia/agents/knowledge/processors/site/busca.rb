@@ -27,17 +27,12 @@ class Autonomia::Agents::Knowledge::Processors::Site::Busca
   end
 
   def pagina(url)
-    resposta = uma_vez(url, TIPOS_DA_PAGINA)
-    if resposta.tipo == :pausa && @pausa.nil? && resposta.segundos.to_i <= ESPERA_CURTA
-      esperar(resposta.segundos.to_i)
-      resposta = uma_vez(url, TIPOS_DA_PAGINA)
-    end
-    pausar(resposta)
+    com_espera_curta(url, TIPOS_DA_PAGINA)
   end
 
   # O texto do sitemap ou do robots.txt; nil quando não abriu (qualquer motivo: sem ele, a leitura segue pelos links).
   def arquivo(url)
-    resposta = pausar(uma_vez(url, TIPOS_DO_SITEMAP))
+    resposta = com_espera_curta(url, TIPOS_DO_SITEMAP)
     resposta.corpo if resposta.tipo == :pagina
   end
 
@@ -47,6 +42,21 @@ class Autonomia::Agents::Knowledge::Processors::Site::Busca
   end
 
   private
+
+  # A pausa curta vale para qualquer pedido (página, sitemap ou robots.txt): espera e pede de novo uma vez. Só a pausa
+  # que continua, a longa ou a sem Retry-After para a busca.
+  def com_espera_curta(url, tipos)
+    resposta = uma_vez(url, tipos)
+    if espera_curta?(resposta)
+      esperar(resposta.segundos)
+      resposta = uma_vez(url, tipos)
+    end
+    pausar(resposta)
+  end
+
+  def espera_curta?(resposta)
+    resposta.tipo == :pausa && @pausa.nil? && resposta.segundos.present? && resposta.segundos <= ESPERA_CURTA
+  end
 
   def pausar(resposta)
     @pausa ||= resposta if resposta.tipo == :pausa

@@ -193,6 +193,30 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Site do
     expect(site['lidas'].pluck('url')).to include("#{raiz}/contato")
   end
 
+  it 'waits a short Retry-After on the sitemap too, and goes on reading the pages' do
+    tentativas = 0
+    sitemap = lambda do
+      tentativas += 1
+      status = tentativas == 1 ? 429 : 404
+      SafeFetch::HttpError.new(status.to_s, status: status, retry_after: '5')
+    end
+    servir(colada_em => colada, "#{raiz}/sitemap.xml" => sitemap, "#{raiz}/planos" => '<p>Planos.</p>')
+
+    _, site = ler
+
+    expect(tentativas).to eq(2)
+    expect(site['lidas'].pluck('url')).to include("#{raiz}/planos")
+  end
+
+  it 'stops at a pause without Retry-After instead of asking again at once' do
+    servir(colada_em => colada, "#{raiz}/contato" => SafeFetch::HttpError.new('503 Service Unavailable', status: 503))
+
+    _, site = ler
+
+    expect(pedidos.count("#{raiz}/contato")).to eq(1)
+    expect(site['caiu'].pluck('url')).to include("#{raiz}/contato")
+  end
+
   context 'when this reading is the retry by itself' do
     let(:metadata) { { 'site' => { 'lidas' => [], 'tentativa_sozinha' => true } } }
 
