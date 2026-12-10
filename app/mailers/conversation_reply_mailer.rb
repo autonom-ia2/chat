@@ -48,7 +48,8 @@ class ConversationReplyMailer < ApplicationMailer
 
     init_conversation_attributes(conversation)
 
-    @messages = @conversation.messages.chat.select(&:conversation_transcriptable?)
+    # #3637: as ligações do WhatsApp entram na ordem do tempo, com quem atendeu, a duração e o resumo (ou as últimas falas).
+    @messages = Waha::Ligacoes::Leitura.mensagens_com_ligacoes(@conversation, @conversation.messages.chat.select(&:conversation_transcriptable?))
 
     Rails.logger.info("Email sent from #{from_email_with_name} \
       to #{to_email} with subject #{@conversation.display_id} \

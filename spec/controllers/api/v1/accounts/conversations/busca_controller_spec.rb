@@ -56,6 +56,69 @@ RSpec.describe 'Busca na conversa', type: :request do
     expect(response.parsed_body['payload'].first['transcribed_text']).to eq('Queria saber do boleto de dezembro')
   end
 
+  describe 'na ligação (#3637)' do
+    # A linha da ligação WAHA, como o conector a cria (escrita interna), com o registro da ligação ligado a ela.
+    def ligacao_waha(meta, quando: Time.current)
+      linha = build(:message, account: account, inbox: inbox, conversation: conversation, message_type: :activity, created_at: quando,
+                              content: 'Ligação atendida por Ana', content_attributes: { 'waha_call_summary' => { 'call_id' => 'C1' } })
+      Waha::RichNative::InternalWrite.mark!(linha).save!
+      create(:call, conversation: conversation, provider: :waha, provider_call_id: 'C1', direction: :outgoing, status: 'completed',
+                    message: linha, meta: meta)
+      linha
+    end
+
+    let(:falas) do
+      { 'falas' => [{ 't' => 0, 'lado' => 'cliente', 'texto' => 'Quero cotar o seguro do carro' },
+                    { 't' => 5, 'lado' => 'atendente', 'texto' => 'Mando a proposta amanhã' }] }
+    end
+
+    it 'acha pelo que se falou, sem acento, e traz o que se falou para a tela mostrar o trecho' do
+      linha = ligacao_waha(falas)
+
+      buscar('proposta amanha')
+
+      expect(ids).to eq([linha.id])
+      expect(response.parsed_body['payload'].first['texto_da_ligacao']).to eq('Quero cotar o seguro do carro · Mando a proposta amanhã')
+    end
+
+    it 'acha pelas falas ao vivo da agente de IA, quando o resumo ainda não guardou as falas' do
+      linha = ligacao_waha('falas_ao_vivo' => [{ 't' => 0, 'lado' => 'cliente', 'texto' => 'Meu boleto venceu' }])
+
+      buscar('boleto')
+
+      expect(ids).to eq([linha.id])
+    end
+
+    it 'não acha pela palavra "cliente" do texto corrido, nem pelo texto da linha' do
+      ligacao_waha(falas).call.update!(transcript: "Cliente: Quero cotar o seguro do carro\nAtendente: Mando a proposta amanhã")
+
+      buscar('cliente')
+      expect(ids).to eq([])
+
+      buscar('atendida')
+      expect(ids).to eq([])
+    end
+
+    it 'acha a ligação do Twilio e do WhatsApp oficial pela transcrição' do
+      voz = mensagem(nil)
+      create(:call, conversation: conversation, message: voz, direction: :outgoing, status: 'completed',
+                    transcript: 'Preciso da segunda via do boleto')
+
+      buscar('segunda via')
+
+      expect(ids).to eq([voz.id])
+      expect(response.parsed_body['payload'].first['texto_da_ligacao']).to eq('Preciso da segunda via do boleto')
+    end
+
+    it 'conversa sem ligação: o resultado é o de antes, sem o texto da ligação' do
+      mensagem('O boleto chegou')
+
+      buscar('boleto')
+
+      expect(response.parsed_body['payload'].sole).to include('content' => 'O boleto chegou', 'texto_da_ligacao' => nil)
+    end
+  end
+
   it 'traz de 20 em 20 e continua a partir da última que veio' do
     achadas = Array.new(21) { |indice| mensagem("boleto #{indice}", quando: (21 - indice).minutes.ago) }
 
