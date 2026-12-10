@@ -3,11 +3,12 @@
 #
 # 1. a equipe é avisada pelo mesmo caminho da ligação que cai (Voz::AvisoAEquipe: Atribuição, passagem ou administradores).
 #    Sem crédito, a IA de Atribuição (a mesma chave da conta) também não leria a conversa: a passagem é direta.
-# 2. a equipe recebe uma nota privada com o motivo e o próximo passo, conforme quem segue com o cliente: se a conversa
-#    continua com a agente, ela escreve ao cliente (o turno de depois, Voz::DepoisDaLigacao, #3606) e a nota diz isso;
-#    se não (sem crédito, ou a conversa passou para a equipe), a nota pede à equipe que chame o cliente por escrito.
-# 3. o turno de depois é pedido (menos sem crédito: a chave sem crédito não escreve). Se a conversa passou para uma
-#    pessoa, ele cala.
+# 2. a equipe recebe uma nota privada com o motivo e o próximo passo, conforme quem segue com o cliente: se o dono ligou
+#    `escreve_depois` (LigacoesDoAgente) e a conversa continua com a agente, ela escreve ao cliente (o turno de depois,
+#    Voz::DepoisDaLigacao, #3606) e a nota diz isso; se não (opção desligada, sem crédito, ou a conversa passou para a
+#    equipe), a nota pede à equipe que chame o cliente por escrito.
+# 3. o turno de depois é pedido (menos sem crédito: a chave sem crédito não escreve). Com a opção desligada ele só
+#    responde o que o cliente escreveu durante a ligação; se a conversa passou para uma pessoa, ele cala.
 #
 # Ao cliente não vai texto nosso (R19 do Rodrigo: o cliente só lê o que o modelo escreveu; guarda em
 # spec/services/autonomia/insurance/receita/sem_texto_fixo_ao_cliente_spec.rb).
@@ -35,10 +36,11 @@ module Waha::Ligacoes::Ia::FimRuim
     Rails.logger.info("[voz] fim ruim call=#{call.id} motivo=#{motivo} avisou=#{avisou} agente_escreve=#{escreve}")
   end
 
-  # A conversa segue com a agente (ninguém da equipe nela) e o canal aceita a resposta automática: o turno de depois vai
-  # escrever ao cliente. A Atribuição pode dar a conversa a alguém antes disso: aí o turno cala, e quem a recebeu segue.
+  # O dono ligou `escreve_depois`, a conversa segue com a agente (ninguém da equipe nela) e o canal aceita a resposta
+  # automática: o turno de depois vai escrever ao cliente. A Atribuição pode dar a conversa a alguém antes disso: aí o
+  # turno cala, e quem a recebeu segue.
   def agente_escreve?(conversa, agent, motivo)
-    return false unless ESCREVE.include?(motivo)
+    return false unless ESCREVE.include?(motivo) && agent.ligacoes&.dig('escreve_depois') == true
 
     vinculo = Autonomia::Agents::Operate.eligible_agent_inbox(conversa.reload)
     vinculo.present? && vinculo.autonomia_agent_id == agent.id && conversa.can_reply_automatically?

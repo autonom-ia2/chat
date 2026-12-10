@@ -65,25 +65,41 @@ class Autonomia::Agents::Voz::DepoisDaLigacaoJob < ApplicationJob
 
   # A equipe chamada quando precisa, e depois o desfecho: o combinado que depende dela (E4), ou o cliente que ficou sem
   # resposta escrita (o agente não pôde falar). Nesta ordem, um job que morre no meio deixa o pedido em aberto, e a
-  # varredura o retoma: a fala já publicada vira 'ja_falou' e a equipe é chamada (EQUIPE impede a segunda vez).
+  # varredura o retoma: a fala já publicada vira 'ja_falou', e a equipe é chamada uma vez (EQUIPE, e a nota que já está
+  # na conversa não sai de novo). A nota que não entrou deixa o pedido em aberto, e a varredura tenta de novo.
   def terminar(depois, desfecho, sem_resposta: false)
-    unless depois.equipe_chamada?
-      if depois.depende_da_equipe?
-        chamar_equipe(depois, 'combinado', combinado: depois.combinado)
-      elsif sem_resposta && depois.pendentes.any?
-        chamar_equipe(depois, 'sem_resposta', agente: depois.agent.name)
-      end
-    end
+    chamada = chamar_a_equipe_se_precisa(depois, sem_resposta)
+    return Rails.logger.warn("[voz] turno de depois: nota da equipe não entrou call=#{depois.call.id}") if chamada == false
+
     depois.marcar!(desfecho)
+  end
+
+  # true/false (a nota entrou ou não), nil quando não precisa chamar.
+  def chamar_a_equipe_se_precisa(depois, sem_resposta)
+    return if depois.equipe_chamada?
+
+    if depois.depende_da_equipe?
+      chamar_equipe(depois, 'combinado', combinado: depois.combinado)
+    elsif sem_resposta && depois.pendentes.any?
+      chamar_equipe(depois, 'sem_resposta', agente: depois.agent.name)
+    end
   end
 
   def chamar_equipe(depois, chave, **valores)
     conversa = depois.conversation
     nota = I18n.with_locale(conversa.account.locale) { I18n.t("autonomia.voz.depois_da_ligacao.#{chave}", **valores) }
+    if depois.anotada?(nota)
+      depois.equipe_chamada!
+      return true
+    end
+
     avisou, anotou = Autonomia::Agents::Voz::AvisoAEquipe.avisar_e_anotar(agent: depois.agent, conversation: conversa,
                                                                           reason: 'human_requested', nota: nota)
-    depois.equipe_chamada!
     Rails.logger.info("[voz] turno de depois chamou a equipe call=#{depois.call.id} motivo=#{chave} avisou=#{avisou} anotou=#{anotou}")
+    return false unless anotou
+
+    depois.equipe_chamada!
+    true
   end
 
   # O vínculo que pode falar AGORA e que é do agente da ligação. nil senão.

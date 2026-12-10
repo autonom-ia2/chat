@@ -66,13 +66,29 @@ describe Waha::Ligacoes::Ia::FimRuim do
   end
 
   describe 'quem segue com o cliente (#3606: o turno de depois)' do
-    it 'a conversa segue com a agente: a nota diz que ela vai escrever ao cliente, e o turno de depois é pedido' do
+    def escreve_depois(valor)
+      bia.update!(config: bia.config.merge('calls' => { 'inbound' => true, 'escreve_depois' => valor }))
+    end
+
+    it 'com a opção escreve_depois e a conversa com a agente: a nota diz que ela vai escrever, e o turno de depois é pedido' do
+      escreve_depois(true)
       allow(Autonomia::Agents::Operate).to receive(:eligible_agent_inbox).and_return(Autonomia::Agents::AgentInbox.find_by(agent: bia))
 
       described_class.avisar!(call: call, agent: bia, motivo: :ia_caiu)
 
       expect(notas.sole.content).to eq([I18n.t('autonomia.voz.fim_ruim.nota.ia_caiu', agente: 'Bia'),
                                         I18n.t('autonomia.voz.fim_ruim.retorno_da_agente', agente: 'Bia')].join(' '))
+      expect(Autonomia::Agents::Voz::DepoisDaLigacao).to have_received(:pedir).with(call)
+      expect(publicas).to be_empty
+    end
+
+    it 'com a opção desligada (o padrão): a nota pede que a equipe chame o cliente; o turno de depois só responde o que ele escreveu' do
+      escreve_depois(false)
+      allow(Autonomia::Agents::Operate).to receive(:eligible_agent_inbox).and_return(Autonomia::Agents::AgentInbox.find_by(agent: bia))
+
+      described_class.avisar!(call: call, agent: bia, motivo: :ia_caiu)
+
+      expect(notas.sole.content).to end_with(I18n.t('autonomia.voz.fim_ruim.retorno'))
       expect(Autonomia::Agents::Voz::DepoisDaLigacao).to have_received(:pedir).with(call)
       expect(publicas).to be_empty
     end

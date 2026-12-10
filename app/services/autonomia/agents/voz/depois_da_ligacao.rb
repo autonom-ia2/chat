@@ -2,9 +2,11 @@
 # com o cliente por escrito, uma vez, com a ligação na memória (LinhaDoTempo).
 #
 # Ele fala quando há o que dizer:
-# - C1: a agente encerrou com um combinado (Voz::Ferramentas::COMBINADO): o combinado vai por escrito, na hora;
-# - C4: o cliente escreveu durante a ligação e ninguém respondeu ainda (o texto segurou, Voz::NaLigacao);
-# - a ligação caiu (Ia::FimRuim, menos sem crédito): o agente chama o cliente para seguir por aqui.
+# - C4, sempre: o cliente escreveu durante a ligação (ou logo antes dela) e ninguém respondeu (o texto segurou,
+#   Voz::NaLigacao). É resposta a algo que o cliente fez;
+# - só com a opção do dono `escreve_depois` (LigacoesDoAgente, desligada por padrão; decisão do Rodrigo, 10/12): o
+#   combinado da agente (Voz::Ferramentas::COMBINADO) vai por escrito, e a ligação que caiu (Ia::FimRuim, menos sem
+#   crédito) vira um convite para seguir por aqui. Desligada, o combinado fica só no resumo e na nota da equipe.
 # Sem nada disso, nada sai. A frase é do modelo (R19): esta classe só conta a ele o que aconteceu (nota_do_sistema).
 #
 # Quem pede: a Ponte no fim bom (Ia::Ligacao#depois) e o FimRuim no fim ruim. Quem garante que o pedido não se perde: o
@@ -93,9 +95,24 @@ class Autonomia::Agents::Voz::DepoisDaLigacao
     meta[Waha::Ligacoes::Ia::FimRuim::MARCA].presence
   end
 
+  # A opção do dono: o agente escreve por conta própria depois da ligação (o combinado, a ligação que caiu).
+  def escreve_depois?
+    agent&.ligacoes&.dig('escreve_depois') == true
+  end
+
+  # O combinado que vai por escrito: só com a opção.
+  def combinado_por_escrito
+    combinado if escreve_depois?
+  end
+
   # Sem crédito, a mesma chave não escreve (o FimRuim já passou a conversa para a equipe).
+  def caiu_sem_credito?
+    caiu.present? && Waha::Ligacoes::Ia::FimRuim::ESCREVE.exclude?(caiu.to_sym)
+  end
+
+  # A ligação caiu e o agente chama o cliente para seguir por escrito: só com a opção.
   def caiu_e_escreve?
-    caiu.present? && Waha::Ligacoes::Ia::FimRuim::ESCREVE.include?(caiu.to_sym)
+    caiu.present? && !caiu_sem_credito? && escreve_depois?
   end
 
   # As mensagens do cliente que ninguém respondeu: as da ligação e as de pouco antes dela (ANTES), até o fim dela (ATE),
@@ -109,19 +126,25 @@ class Autonomia::Agents::Voz::DepoisDaLigacao
     end
   end
 
-  # Alguém (o turno normal do cliente, uma pessoa) respondeu as pendentes depois que este turno as leu: sem combinado e
-  # sem queda, o turno de depois não tem mais o que dizer. Consulta nova, na hora de postar.
+  # Alguém respondeu as pendentes depois que este turno as leu: o turno normal do cliente (a resposta dele marca a
+  # mensagem que respondeu) ou uma pessoa da equipe. Sem combinado e sem queda a mandar, o turno de depois não tem mais o
+  # que dizer. O que o próprio turno manda antes da fala (um PDF, um cartão) não conta. Consulta nova, na hora de postar.
   def respondidas?(conversa = conversation)
-    return false if pendentes.empty? || combinado.present? || caiu_e_escreve?
+    return false if pendentes.empty? || combinado_por_escrito.present? || caiu_e_escreve?
 
     conversa.messages.where(private: false, message_type: :outgoing).where('messages.id > ?', pendentes.last.id)
-            .any? { |message| resposta?(message) && message.content_attributes.to_h[CHAVE].blank? }
+            .any? { |message| message.sender_type == 'User' || message.content_attributes.to_h['autonomia_reply_to_message_id'].present? }
+  end
+
+  # A nota desta ligação já está na conversa (um job que morreu depois de anotar e antes de marcar EQUIPE).
+  def anotada?(nota)
+    conversation.messages.where(private: true, content: nota).where('messages.id > ?', meta[Waha::Ligacoes::Ia::Ligacao::DESDE].to_i).exists?
   end
 
   def tem_o_que_dizer?
-    return false if caiu.present? && !caiu_e_escreve?
+    return false if caiu_sem_credito?
 
-    combinado.present? || pendentes.any? || caiu_e_escreve?
+    pendentes.any? || combinado_por_escrito.present? || caiu_e_escreve?
   end
 
   def mensagem(conversa = conversation)
@@ -139,7 +162,7 @@ class Autonomia::Agents::Voz::DepoisDaLigacao
       'AVISO DO SISTEMA SOBRE A LIGAÇÃO DE VOZ DESTA CONVERSA. Isto não é mensagem da pessoa: é o sistema contando o que ' \
       'aconteceu, para você falar com ela agora, por escrito, na sua voz. O que foi dito na ligação está no contexto.',
       como_terminou,
-      (do_combinado if combinado),
+      (do_combinado if combinado_por_escrito),
       (DAS_PENDENTES if pendentes.any?),
       FECHO
     ].compact.join("\n")
