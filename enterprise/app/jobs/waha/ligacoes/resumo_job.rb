@@ -37,6 +37,7 @@ class Waha::Ligacoes::ResumoJob < ApplicationJob
   def resumir
     @resumo = Waha::Ligacoes::Resumo.new(@call)
     @resumo.perform
+    avisar_a_dona
   rescue Waha::Ligacoes::Resumo::Parou => e
     parar(e.estado)
   rescue *Waha::Ligacoes::Resumo::NAO_DEU => e
@@ -55,7 +56,9 @@ class Waha::Ligacoes::ResumoJob < ApplicationJob
 
       agendar(espera, 'fazendo', @passageiras + 1, @sem_credito)
     when 'sem_credito'
-      return parar(natureza) if @sem_credito >= SEM_CREDITO_TENTATIVAS
+      # Um dia tentando de hora em hora (o que o aviso promete): depois, "Não deu", com "Tentar de novo" na gravação e a
+      # conversa inteira na ligação da agente de IA, em vez de um "sem crédito" que ninguém mais tenta (#3606).
+      return parar('nao_deu') if @sem_credito >= SEM_CREDITO_TENTATIVAS
 
       agendar(SEM_CREDITO_ESPERA, natureza, @passageiras, @sem_credito + 1)
       avisar(natureza)
@@ -73,6 +76,16 @@ class Waha::Ligacoes::ResumoJob < ApplicationJob
   def parar(estado)
     @resumo.marcar!(estado: estado)
     avisar(estado)
+    avisar_a_dona
+  end
+
+  # #3606 C6: a ligação que a agente atendeu para o cliente de uma pessoa da equipe deixa a nota para ela, com o resumo
+  # ou sem ele. A nota que falha não derruba o resumo: a garantia (NotaParaADonaJob) ainda escreve.
+  def avisar_a_dona
+    Waha::Ligacoes::NotaParaADona.escrever(@call)
+  rescue StandardError => e
+    Rails.logger.error("[waha][resumo] nota para a dona call=#{@call.id} erro=#{e.class}")
+    ChatwootExceptionTracker.new(e, account: @call.account).capture_exception
   end
 
   def avisar(estado)

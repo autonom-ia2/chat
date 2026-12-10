@@ -145,3 +145,110 @@ describe('CartaoDaLigacao: a agente de IA (#3530)', () => {
     expect(wrapper.text()).not.toContain('Voice call ·');
   });
 });
+
+describe('CartaoDaLigacao: "Vou atender no celular" segura a agente (#3606, E1)', () => {
+  it('com a agente, o toque pede para segurá-la e o cartão fica até o desfecho, com a saída de atender por aqui', async () => {
+    const wrapper = montar({
+      estado: ESTADOS.TOCANDO,
+      agente: 'Bia',
+      toquesDaAgente: 2,
+    });
+
+    await botao(wrapper, "I'll answer on the phone").trigger('click');
+
+    expect(wrapper.emitted('vouAtenderNoCelular')).toHaveLength(1);
+    expect(botao(wrapper, 'Close')).toBeUndefined();
+    await botao(wrapper, 'Answer right here').trigger('click');
+    expect(wrapper.emitted('atender')).toHaveLength(1);
+  });
+
+  it('conta os segundos que faltam, e o leitor de tela ouve uma frase só', async () => {
+    const wrapper = montar({
+      estado: ESTADOS.TOCANDO,
+      agente: 'Bia',
+      toquesDaAgente: 4,
+      segundosDaAgente: 20,
+    });
+    await botao(wrapper, "I'll answer on the phone").trigger('click');
+    await wrapper.setProps({ segundosDaAgente: 17 });
+
+    expect(wrapper.text()).toContain(
+      "If you don't answer within 17 seconds, Bia answers."
+    );
+    expect(wrapper.find('.sr-only').text()).toBe(
+      "If you don't answer within 20 seconds, Bia answers."
+    );
+  });
+
+  it('sem agente, não pede nada ao servidor e a saída de atender por aqui é o botão principal', async () => {
+    const wrapper = montar({ estado: ESTADOS.TOCANDO });
+
+    await botao(wrapper, "I'll answer on the phone").trigger('click');
+
+    expect(wrapper.emitted('vouAtenderNoCelular')).toBeUndefined();
+    expect(botao(wrapper, 'Close')).toBeUndefined();
+    expect(botao(wrapper, 'Answer right here')).toBeDefined();
+  });
+
+  it('a agente não conseguiu enquanto a pessoa ia ao celular: o cartão diz que agora é com ela', async () => {
+    const wrapper = montar({
+      estado: ESTADOS.TOCANDO,
+      agente: 'Bia',
+      toquesDaAgente: 2,
+    });
+    await botao(wrapper, "I'll answer on the phone").trigger('click');
+    await wrapper.setProps({
+      agente: '',
+      toquesDaAgente: null,
+      agenteFalhou: 'Bia',
+    });
+
+    expect(wrapper.text()).toContain("Bia couldn't answer");
+  });
+
+  it('com a agente já pegando, "Vou atender no celular" some', () => {
+    const wrapper = montar({
+      estado: ESTADOS.TOCANDO,
+      agente: 'Bia',
+      toquesDaAgente: 0,
+    });
+
+    expect(botao(wrapper, "I'll answer on the phone")).toBeUndefined();
+  });
+});
+
+describe('CartaoDaLigacao: o cliente já está com uma pessoa (#3606, C6)', () => {
+  it('a colega vê de quem é o cliente e que pode atender', () => {
+    const wrapper = montar({
+      estado: ESTADOS.TOCANDO,
+      agente: 'Bia',
+      toquesDaAgente: 4,
+      dona: 'Marina',
+    });
+
+    expect(wrapper.text()).toContain("Marina's customer");
+    expect(wrapper.text()).toContain(
+      'You can answer. If no one answers within 4 rings, Bia answers.'
+    );
+  });
+
+  it('a dona vê que o cliente é dela, e depois que a agente atende, que o resumo fica para ela', async () => {
+    const wrapper = montar({
+      estado: ESTADOS.TOCANDO,
+      agente: 'Bia',
+      toquesDaAgente: 4,
+      dona: 'Marina',
+      souDona: true,
+    });
+    expect(wrapper.text()).toContain('This is your customer');
+
+    await wrapper.setProps({
+      estado: ESTADOS.POR_COLEGA,
+      colega: 'Bia',
+      agenteIa: true,
+    });
+    expect(wrapper.text()).toContain(
+      'When the call ends, the summary stays in the conversation for you.'
+    );
+  });
+});

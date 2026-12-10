@@ -117,6 +117,7 @@ class Waha::Ligacoes::Status
 
       passagem = Waha::Ligacoes::Passagem.de(call)
       encerrar!(call)
+      Waha::Ligacoes::Fim.pedir_o_resumo_das_falas(call) # #3606 (P6): o cliente desligou a ligação da agente de IA
       true
     end
     return unless encerrado

@@ -133,4 +133,48 @@ describe Waha::Ligacoes::Ia::SemPonte do
 
     expect(described_class).to have_received(:varrer)
   end
+
+  # #3606 C4: a mensagem que o texto segurou durante a ligação nunca fica sem resposta: o turno de depois que não foi pedido,
+  # ou que ficou parado no pedido (o processo morreu entre o fim e o job), é pedido de novo.
+  describe 'o turno de depois esquecido' do
+    let(:depois) { Autonomia::Agents::Voz::DepoisDaLigacao }
+    let(:base) { { Waha::Ligacoes::Ia::Ligacao::PONTE_FIM => true, Waha::Ligacoes::Ia::Ligacao::DESDE => 1 } }
+
+    before { allow(depois).to receive(:pedir) }
+
+    it 'nunca pedido: pede' do
+      call = encerrada('C7', encerrou_ha: 1.minute, meta: base)
+
+      described_class.varrer
+
+      expect(depois).to have_received(:pedir).with(call)
+    end
+
+    it 'parado no pedido há mais que o prazo: pede de novo' do
+      call = encerrada('C8', encerrou_ha: 5.minutes, meta: base.merge(depois::MARCA => { 'estado' => 'pedido', 'em' => 4.minutes.ago.to_i }))
+
+      described_class.varrer
+
+      expect(depois).to have_received(:pedir).with(call)
+    end
+
+    it 'pedido agora há pouco, ou já com desfecho: não mexe' do
+      encerrada('C9', encerrou_ha: 1.minute, meta: base.merge(depois::MARCA => { 'estado' => 'pedido', 'em' => 10.seconds.ago.to_i }))
+      encerrada('C10', encerrou_ha: 1.minute, meta: base.merge(depois::MARCA => { 'estado' => 'falou', 'em' => 1.minute.ago.to_i }))
+
+      described_class.varrer
+
+      expect(depois).not_to have_received(:pedir)
+    end
+
+    it 'a ligação de antes desta entrega (sem o ponto de partida das mensagens), ou fora da janela: não mexe' do
+      encerrada('C11', encerrou_ha: 1.minute, meta: { Waha::Ligacoes::Ia::Ligacao::PONTE_FIM => true })
+      encerrada('C12', encerrou_ha: 20.minutes, meta: base)
+      encerrada('C13', encerrou_ha: 10.seconds, meta: base)
+
+      described_class.varrer
+
+      expect(depois).not_to have_received(:pedir)
+    end
+  end
 end

@@ -62,7 +62,6 @@
       "RASCUNHO_PERDIDA": "Oi! Vi que você me ligou e não consegui atender. Pode me ligar de novo, ou me dizer aqui como posso ajudar?",
       "RASCUNHO_PARADA": "Oi, {nome}! Vi que você ligou e não consegui atender agora. Me conta aqui o que você precisa que eu já te respondo.",
       "RASCUNHO_PARADA_SEM_NOME": "Oi! Vi que você ligou e não consegui atender agora. Me conta aqui o que você precisa que eu já te respondo.",
-      "PEGUE_O_CELULAR": "Pegue o celular da empresa: a ligação está tocando lá.",
       "PERDIDA": "Perdida",
       "AGENTE_ATENDE_EM": "Se ninguém atender, {nome} atende daqui a {n} toque. | Se ninguém atender, {nome} atende daqui a {n} toques.",
       "AGENTE_ATENDE_AGORA": "{nome} está pegando a ligação.",
@@ -71,7 +70,6 @@
       "PASSAR_PARA": "Passar para {nome}",
       "AGENTE_NAO_CONSEGUIU": "{nome} não conseguiu atender. Atenda você ou pegue o celular da empresa.",
       "ATENDER_NO_LUGAR": "Atender no lugar de {nome}",
-      "PEGUE_O_CELULAR_COM_AGENTE": "Pegue o celular da empresa agora. Se ninguém atender em {n} toque, {nome} atende. | Pegue o celular da empresa agora. Se ninguém atender em {n} toques, {nome} atende.",
       "ACOMPANHAR_NA_CONVERSA": "Acompanhar na conversa",
       "ESPERA": "Espera",
       "PASSAR_PARA_COLEGA": "Passar para colega",
@@ -164,7 +162,16 @@
         "JA_CHAMANDO_TEXTO": "Você está chamando {atual} em outra aba ou aparelho. Quando essa terminar, toque em Tentar de novo.",
         "JA_EM_LIGACAO_SEM_NOME": "Em outra aba ou aparelho. Quando essa terminar, toque em Tentar de novo."
       },
-      "RECUSOU_SELO": "Recusou"
+      "RECUSOU_SELO": "Recusou",
+      "CELULAR_SEGURA_TITULO": "Pegue o celular da empresa",
+      "CELULAR_SEGURA_TEXTO": "Se você não atender em {s} segundo, {nome} atende. | Se você não atender em {s} segundos, {nome} atende.",
+      "ATENDER_AQUI": "Atender por aqui mesmo",
+      "CLIENTE_SEU": "Este cliente é seu",
+      "CLIENTE_DE": "Cliente de {dona}",
+      "AGENTE_ATENDEU_RESUMO_DONA": "Você não precisa fazer nada. Quando a ligação acabar, o resumo fica na conversa para {dona}.",
+      "AGENTE_ATENDEU_RESUMO_SOU_DONA": "Você não precisa fazer nada. Quando a ligação acabar, o resumo fica na conversa para você.",
+      "TOCANDO_LA": "A ligação está tocando lá.",
+      "AGENTE_ATENDE_EM_COLEGA": "Você pode atender. Se ninguém atender em {n} toque, {nome} atende. | Você pode atender. Se ninguém atender em {n} toques, {nome} atende."
     },
     "PASSAR": {
       "TITULO": "Passar para quem?",
@@ -242,7 +249,15 @@
         "NAO_CHEGOU": "Não chegou ao celular do cliente",
         "CANCELADA": "Cancelada antes de o cliente atender",
         "CAIU": "A ligação caiu"
-      }
+      },
+      "TUDO_O_QUE_FOI_DITO": "Tudo o que foi dito",
+      "VER_MAIS_FALAS": "Ver mais {n} falas",
+      "ESCREVEU_AS": "{nome} escreveu às {hora}",
+      "VER_O_COMECO": "Ver o começo (mais {n} falas)",
+      "NAO_GRAVADA_COM_FALAS": "O áudio não vai chegar, mas o que foi dito e o resumo ficam aqui.",
+      "ACRESCENTAR_ANOTACAO": "Acrescentar uma anotação",
+      "NAO_DEU_DE_NOVO": "Tentamos de novo e ainda não deu.",
+      "AINDA_SEM_CREDITO": "Tentamos agora e o crédito ainda não chegou. O sistema tenta de novo sozinho a cada hora."
     },
     "CAIXA": {
       "ABA": "Ligações",
@@ -370,7 +385,13 @@
       "SELO_FALHOU": "Não conectou",
       "NINGUEM_ATENDEU": "Ninguém atendeu esta ligação",
       "NAO_CONECTOU": "Não deu para conectar esta ligação",
-      "NENHUMA": "Nenhuma ligação encontrada"
+      "NENHUMA": "Nenhuma ligação encontrada",
+      "FILTRO_AGENTE_IA": "Atendidas pela agente de IA",
+      "RESUMO_EM_INSTANTES": "O resumo fica pronto em instantes.",
+      "DITO_NA_CONVERSA": "O que foi dito está na conversa.",
+      "IA_NA_LIGACAO_AGORA": "{nome} está na ligação agora.",
+      "FILTRO_AGENTE_IA_CURTO": "Atendidas pela IA",
+      "SELO_PASSADA_PELA_IA": "Passada pela IA"
     },
     "CHAVE_DA_IA": {
       "VEIO_DA_LIGACAO": "Você veio da ligação com {nome}. Depois de salvar a chave, você volta para ela e o resumo começa sozinho.",

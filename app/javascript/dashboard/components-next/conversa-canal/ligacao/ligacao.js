@@ -134,6 +134,8 @@ export const PROBLEMAS_DA_CHAVE = [
   'chave_invalida',
   'sem_credito',
 ];
+// O resumo que não saiu ("não deu") ou nunca foi feito: "Tentar de novo" ou "Resumir" (ResumoSemFazer).
+export const RESUMO_SEM_FAZER = ['nao_deu', 'sem_resumo'];
 
 // O que o cartão mostra: o estado da gravação e o do resumo. Gravação guardada ainda sem
 // resumo é o resumo começando (o servidor marca "fazendo" logo em seguida).
@@ -176,6 +178,40 @@ export const nomeNaFala = nome => {
   const inteiro = String(nome || '').trim();
   if (!inteiro || COMECO_DE_NUMERO.includes(inteiro[0])) return inteiro;
   return inteiro.split(' ')[0];
+};
+
+// #3606 (P6) — o que a agente de IA e o cliente disseram: as falas guardadas no servidor (`falas_ao_vivo`, que chegam
+// com a ligação) e as que chegaram a esta aba depois. Uma fala que veio pelos dois caminhos aparece uma vez só.
+export const falasDaAgente = (doServidor, daAba) => {
+  const vistas = new Set();
+  return [...(doServidor || []), ...(daAba || [])].filter(fala => {
+    if (!fala?.texto) return false;
+    const chave = `${fala.lado}|${fala.t}|${fala.texto}`;
+    if (vistas.has(chave)) return false;
+    vistas.add(chave);
+    return true;
+  });
+};
+
+// #3606 (P12) — a primeira mensagem que alguém da empresa mandou ao cliente depois da ligação (`desde`, em segundos):
+// a pessoa ou a agente de texto, com o nome de quem escreveu. Não contam a nota privada (o cliente não a vê), a mensagem
+// automática sem autor (campanha, automação), nem a que ainda está saindo ou falhou.
+const SAIU_PARA_O_CLIENTE = [1, 'outgoing'];
+const NAO_SAIU = ['progress', 'failed'];
+export const respostaDepoisDaLigacao = (mensagens, desde) => {
+  if (!desde) return null;
+  return (
+    (mensagens || [])
+      .filter(
+        mensagem =>
+          SAIU_PARA_O_CLIENTE.includes(mensagem.message_type) &&
+          !mensagem.private &&
+          !NAO_SAIU.includes(mensagem.status) &&
+          Boolean(mensagem.sender?.available_name || mensagem.sender?.name) &&
+          mensagem.created_at >= desde
+      )
+      .sort((a, b) => a.created_at - b.created_at)[0] || null
+  );
 };
 
 // O primeiro nome do cliente para a mensagem pronta ("Oi, Carla!"); vazio quando o contato só tem o número.
@@ -248,15 +284,43 @@ export const destinoDaChave = (estado, voltar) => {
 // gravada mais recente que parou por ela. A lista vem da mais nova para a mais antiga.
 export const problemaDaChaveNaLista = chamadas => {
   const parada = (chamadas || [])
-    .map(gravacaoDaLigacao)
-    .find(estado => PROBLEMAS_DA_CHAVE.includes(estado?.resumo));
-  return parada?.resumo || null;
+    .map(chamada =>
+      chamada?.agenteIa && !gravacaoDaLigacao(chamada)?.guardada
+        ? chamada.resumo?.estado // #3606: o resumo das falas da agente de IA, sem a gravação
+        : gravacaoDaLigacao(chamada)?.resumo
+    )
+    .find(estado => PROBLEMAS_DA_CHAVE.includes(estado));
+  return parada || null;
 };
 
 // A linha embaixo da ligação na página Ligações. Nada quando não há gravação, e nada nos
 // problemas da chave (a faixa do topo cuida deles).
+// O `status` de exibição da ligação ainda em curso na página Ligações (CallFinder, `display_status`).
+const EM_CURSO_NA_LISTA = ['ringing', 'in-progress'];
 export const linhaDaGravacao = chamada => {
+  // #3606 (P4/P6): a ligação da agente de IA ganha o resumo das falas dela, sem esperar a gravação. Sem a gravação
+  // guardada, a linha nunca fica muda: o resumo, "em instantes" (o servidor marcou "fazendo") ou o caminho para a
+  // conversa, onde está tudo o que foi dito.
+  const resumo = chamada?.resumo;
+  if (chamada?.agenteIa && resumo?.estado === 'pronto' && resumo.quis) {
+    return {
+      tipo: 'pronto',
+      quis: resumo.quis,
+      combinado: resumo.combinado || '',
+    };
+  }
   const estado = gravacaoDaLigacao(chamada);
+  // Só a que ela atendeu e falou: a que o áudio não abriu fecha como perdida e não tem o que mostrar.
+  const falouComOCliente = [...EM_CURSO_NA_LISTA, 'completed'].includes(
+    chamada?.status
+  );
+  if (chamada?.agenteIa && !estado?.guardada && falouComOCliente) {
+    if (EM_CURSO_NA_LISTA.includes(chamada.status))
+      return { tipo: 'ia_ao_vivo', nome: chamada.agenteIa.name || '' };
+    return {
+      tipo: resumo?.estado === 'fazendo' ? 'ia_fazendo' : 'ia_na_conversa',
+    };
+  }
   if (!estado) return null;
   if (!estado.guardada) {
     return { tipo: estado.estado, avisada: estado.avisada };

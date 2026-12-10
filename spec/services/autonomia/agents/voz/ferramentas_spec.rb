@@ -206,4 +206,73 @@ RSpec.describe Autonomia::Agents::Voz::Ferramentas do
     expect(acao).to be_nil
     expect(saida).to eq(Autonomia::Agents::Tools::Recusa.saida('unknown_tool'))
   end
+
+  describe 'mandar por escrito durante a ligação (#3606 C1)' do
+    let(:robo) { create(:agent_bot, account: account) }
+    let(:call) do
+      create(:call, account: account, inbox: inbox, conversation: conversation, provider: :waha, provider_call_id: 'C1',
+                    status: 'in_progress', meta: { 'agente_ia' => agent.id })
+    end
+    let(:ferramentas) { described_class.new(agent: agent, conversation: conversation, call: call) }
+
+    before { Autonomia::Agents::AgentInbox.create!(agent: agent, inbox: inbox, account: account, agent_bot: robo) }
+
+    def escritas = conversation.messages.reload.where(private: false, message_type: :outgoing)
+
+    it 'oferece a ferramenta à voz' do
+      expect(ferramentas.schemas.pluck(:name)).to include('mandar_por_escrito')
+    end
+
+    it 'o texto do modelo sai na conversa em nome do robô-espelho, marcado com a ligação, e a saída diz o que foi' do
+      saida, acao = ferramentas.executar('mandar_por_escrito', '{"texto":"Rua das Flores, 100. Até amanhã às 10h!"}', call_id: 'f1')
+
+      expect(acao).to be_nil
+      expect(JSON.parse(saida)).to include('ok' => true, 'enviado' => 'Rua das Flores, 100. Até amanhã às 10h!')
+      expect(escritas.sole).to have_attributes(content: 'Rua das Flores, 100. Até amanhã às 10h!', sender: robo)
+      expect(escritas.sole.content_attributes).to include(described_class::MARCA_DO_ENVIO => call.id, 'autonomia_agent_id' => agent.id)
+    end
+
+    it 'a mesma chamada ou o mesmo texto na mesma ligação não sai duas vezes (defeito, não uso)' do
+      ferramentas.executar('mandar_por_escrito', '{"texto":"Rua das Flores, 100"}', call_id: 'f1')
+      repetida, = ferramentas.executar('mandar_por_escrito', '{"texto":"outro texto"}', call_id: 'f1')
+      mesmo_texto, = ferramentas.executar('mandar_por_escrito', '{"texto":" rua das flores, 100 "}', call_id: 'f2')
+      ferramentas.executar('mandar_por_escrito', '{"texto":"E o horário é às 10h"}', call_id: 'f3')
+
+      expect(JSON.parse(repetida)).to include('ok' => true, 'ja_mandado' => true)
+      expect(JSON.parse(mesmo_texto)).to include('ja_mandado' => true)
+      expect(escritas.pluck(:content)).to eq(['Rua das Flores, 100', 'E o horário é às 10h'])
+    end
+
+    it 'fora da janela de resposta do canal, nada sai e a agente sabe dizer' do
+      allow(conversation).to receive(:can_reply_automatically?).and_return(false)
+
+      saida, = ferramentas.executar('mandar_por_escrito', '{"texto":"Rua das Flores, 100"}', call_id: 'f1')
+
+      expect(JSON.parse(saida)).to include('ok' => false)
+      expect(escritas).to be_empty
+    end
+
+    it 'texto vazio não sai' do
+      saida, = ferramentas.executar('mandar_por_escrito', '{"texto":"  "}', call_id: 'f1')
+
+      expect(JSON.parse(saida)).to include('ok' => false)
+      expect(escritas).to be_empty
+    end
+
+    it 'encerrar guarda o combinado e se ele depende da equipe, para o turno de depois (#3606 C1/E4)' do
+      saida, acao = ferramentas.executar('encerrar_ligacao', '{"combinado":"a corretora manda a cotação amanhã","depende_da_equipe":true}',
+                                         call_id: 'e1')
+
+      expect([saida, acao]).to eq(['{"ok":true}', :encerrar])
+      expect(call.reload.meta).to include(described_class::COMBINADO => 'a corretora manda a cotação amanhã',
+                                          described_class::DA_EQUIPE => true)
+    end
+
+    it 'encerrar sem combinado não guarda combinado' do
+      ferramentas.executar('encerrar_ligacao', '{"combinado":""}', call_id: 'e1')
+
+      expect(call.reload.meta[described_class::COMBINADO]).to be_nil
+      expect(call.meta[described_class::DA_EQUIPE]).to be(false)
+    end
+  end
 end

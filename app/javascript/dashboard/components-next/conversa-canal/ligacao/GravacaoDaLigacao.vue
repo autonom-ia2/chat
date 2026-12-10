@@ -24,14 +24,14 @@ import { enderecoParaBaixar } from '../midia/enderecoParaBaixar';
 import {
   ANOTAR_LIGACAO,
   PROBLEMAS_DA_CHAVE,
-  TEXTOS_DA_CHAVE,
-  destinoDaChave,
+  RESUMO_SEM_FAZER,
   gravacaoDaLigacao,
-  nomeDeQuemAdministra,
   nomeNaFala,
   tempoDaFala,
 } from './ligacao';
 import { useResumoPedido } from './useResumoPedido';
+import ChaveDoResumo from './ChaveDoResumo.vue';
+import ResumoSemFazer from './ResumoSemFazer.vue';
 
 const props = defineProps({
   call: { type: Object, required: true },
@@ -39,13 +39,13 @@ const props = defineProps({
   hora: { type: String, default: '' },
   // #3530: quem atendeu a ligação (a agente de IA ou a pessoa do painel), o nome que a linha da ligação já traz.
   quemAtendeu: { type: String, default: '' },
+  // #3606 (P6): a ligação da agente de IA já tem o resumo e o que foi dito, feitos das falas. Sem o áudio, nada se
+  // perdeu: o texto diz isso e anotar vira um extra, não o passo principal.
+  comResumoDasFalas: { type: Boolean, default: false },
 });
 
 const { t } = useI18n();
 const router = useRouter();
-// Quem troca a chave da conta: o administrador ou a função com integration_manage.
-const resolveAChave = usePermissionGranted('integration_manage');
-const agentes = useMapGetter('agents/getAgents');
 const veCusto = usePermissionGranted('financial_view');
 const usuario = useMapGetter('getCurrentUser');
 const contaId = useMapGetter('getCurrentAccountId');
@@ -68,16 +68,12 @@ const conversa = useConversaDaTela();
 const estado = computed(() => gravacaoDaLigacao(props.call));
 const marca = computed(() => globalConfig.value?.installationName || '');
 const avisada = computed(() => estado.value.avisada && !!marca.value);
-const quemAdministra = computed(
-  () =>
-    nomeDeQuemAdministra(agentes.value) ||
-    t('LIGACAO_NO_PAINEL.GRAVACAO.QUEM_ADMINISTRA')
-);
 const aberta = ref(false);
 const {
   pedido: resumoPedido,
   pedindo,
   pedidoFalhou,
+  tentou,
   pedir: tentarDeNovo,
 } = useResumoPedido(() => props.call.id, estado);
 const resumo = computed(() =>
@@ -116,6 +112,8 @@ const parouEm = computed(() =>
 );
 
 const textoSemAudio = computed(() => {
+  if (props.comResumoDasFalas && estado.value.estado === 'nao_gravada')
+    return t('LIGACAO_NO_PAINEL.CONVERSA.NAO_GRAVADA_COM_FALAS');
   const avisadaSufixo = avisada.value ? '_AVISADA' : '';
   if (estado.value.estado === 'atrasada') {
     return t(`LIGACAO_NO_PAINEL.GRAVACAO.ATRASADA_TEXTO${avisadaSufixo}`, {
@@ -133,19 +131,11 @@ const TITULOS_SEM_AUDIO = {
   nao_gravada: 'LIGACAO_NO_PAINEL.GRAVACAO.NAO_GRAVADA',
 };
 
-const CHAVE = TEXTOS_DA_CHAVE;
-
 const anotar = () =>
   emitter.emit(
     ANOTAR_LIGACAO,
     t('LIGACAO_NO_PAINEL.GRAVACAO.NOTA', { hora: props.hora })
   );
-
-const irParaAChave = () => {
-  const { link, rota } = destinoDaChave(resumo.value, props.conversationId);
-  if (link) window.open(link, '_blank', 'noopener');
-  else router.push(rota);
-};
 
 const ouvirDe = segundos => {
   player.value?.$el?.scrollIntoView?.({ block: 'nearest' });
@@ -208,11 +198,21 @@ const corDeQuemFalou = fala =>
       </div>
       <Button
         v-if="estado.estado !== 'a_caminho'"
-        :label="t('LIGACAO_NO_PAINEL.GRAVACAO.ANOTAR')"
+        :label="
+          comResumoDasFalas
+            ? t('LIGACAO_NO_PAINEL.CONVERSA.ACRESCENTAR_ANOTACAO')
+            : t('LIGACAO_NO_PAINEL.GRAVACAO.ANOTAR')
+        "
         icon="i-lucide-notebook-pen"
         size="sm"
-        :variant="estado.estado === 'atrasada' ? 'outline' : 'solid'"
-        :color="estado.estado === 'atrasada' ? 'slate' : 'blue'"
+        :variant="
+          estado.estado === 'atrasada' || comResumoDasFalas
+            ? 'outline'
+            : 'solid'
+        "
+        :color="
+          estado.estado === 'atrasada' || comResumoDasFalas ? 'slate' : 'blue'
+        "
         class="!h-11 self-start ms-[30px]"
         data-anotar
         @click="anotar"
@@ -252,43 +252,14 @@ const corDeQuemFalou = fala =>
         />
         <span>{{ t('LIGACAO_NO_PAINEL.GRAVACAO.FAZENDO') }}</span>
       </p>
-      <p
-        v-else-if="resumo === 'nao_deu' || resumo === 'sem_resumo'"
-        class="m-0 flex items-start gap-1.5"
-        :class="APOIO"
-        role="status"
-      >
-        <Icon
-          icon="i-lucide-sparkles"
-          class="size-4 shrink-0 mt-px"
-          :class="VERDE"
-        />
-        <span>
-          <template v-if="pedidoFalhou">
-            {{ t('LIGACAO_NO_PAINEL.GRAVACAO.TENTAR_FALHOU') }}
-          </template>
-          <template v-else-if="resumo === 'sem_resumo'">
-            {{ t('LIGACAO_NO_PAINEL.GRAVACAO.SEM_RESUMO') }}
-          </template>
-          <template v-else>
-            {{ t('LIGACAO_NO_PAINEL.GRAVACAO.NAO_DEU') }}
-          </template>
-          <button
-            type="button"
-            class="inline-flex items-center min-h-11 -my-3 ms-1 px-0 bg-transparent text-[14px] font-medium"
-            :class="VERDE"
-            :disabled="pedindo"
-            data-tentar-de-novo
-            @click="tentarDeNovo"
-          >
-            {{
-              resumo === 'sem_resumo'
-                ? t('LIGACAO_NO_PAINEL.GRAVACAO.RESUMIR')
-                : t('LIGACAO_NO_PAINEL.GRAVACAO.TENTAR_DE_NOVO')
-            }}
-          </button>
-        </span>
-      </p>
+      <ResumoSemFazer
+        v-else-if="RESUMO_SEM_FAZER.includes(resumo)"
+        :resumo="resumo"
+        :pedindo="pedindo"
+        :pedido-falhou="pedidoFalhou"
+        :tentou="tentou"
+        @tentar="tentarDeNovo"
+      />
 
       <!-- 2. Um toque para ouvir, e o Baixar ao lado -->
       <div class="flex items-center gap-1 -mx-1">
@@ -401,80 +372,15 @@ const corDeQuemFalou = fala =>
       </template>
 
       <!-- Sem resumo por causa da chave -->
-      <template v-if="problemaDaChave">
-        <div
-          v-if="resolveAChave"
-          class="flex flex-col gap-3 p-3 rounded-lg bg-[#F0F2F5] dark:bg-white/[0.06]"
-          data-chave-admin
-        >
-          <div class="flex items-start gap-2.5">
-            <Icon
-              :icon="CHAVE[resumo].icone"
-              class="size-5 shrink-0"
-              :class="VERDE"
-            />
-            <div class="min-w-0">
-              <p class="m-0 font-medium" :class="TEXTO">
-                {{ t(CHAVE[resumo].titulo) }}
-              </p>
-              <p class="m-0 mt-0.5" :class="APOIO">
-                {{ t(CHAVE[resumo].texto) }}
-              </p>
-            </div>
-          </div>
-          <div class="flex flex-wrap gap-2 ms-[30px]">
-            <Button
-              :label="t(CHAVE[resumo].botao)"
-              :icon="CHAVE[resumo].iconeDoBotao"
-              size="sm"
-              class="!h-11"
-              data-ir-para-a-chave
-              @click="irParaAChave"
-            />
-            <Button
-              v-if="resumo === 'sem_credito'"
-              :label="t('LIGACAO_NO_PAINEL.GRAVACAO.TENTAR_AGORA')"
-              variant="outline"
-              color="slate"
-              size="sm"
-              class="!h-11 !bg-n-solid-1 !text-n-slate-12"
-              :is-loading="pedindo"
-              data-tentar-agora
-              @click="tentarDeNovo"
-            />
-          </div>
-          <p
-            v-if="pedidoFalhou"
-            class="m-0 ms-[30px]"
-            :class="APOIO"
-            role="status"
-          >
-            {{ t('LIGACAO_NO_PAINEL.GRAVACAO.TENTAR_FALHOU') }}
-          </p>
-        </div>
-        <p
-          v-else
-          class="m-0 flex items-start gap-1.5"
-          :class="APOIO"
-          data-chave-atendente
-        >
-          <Icon
-            icon="i-lucide-sparkles"
-            class="size-4 shrink-0 mt-px text-[#8696A0]"
-          />
-          <span>
-            {{
-              resumo === 'sem_chave'
-                ? t('LIGACAO_NO_PAINEL.GRAVACAO.ATENDENTE_SEM_CHAVE', {
-                    nome: quemAdministra,
-                  })
-                : t('LIGACAO_NO_PAINEL.GRAVACAO.ATENDENTE_PROBLEMA', {
-                    nome: quemAdministra,
-                  })
-            }}
-          </span>
-        </p>
-      </template>
+      <ChaveDoResumo
+        v-if="problemaDaChave"
+        :resumo="resumo"
+        :conversation-id="conversationId"
+        :pedindo="pedindo"
+        :pedido-falhou="pedidoFalhou"
+        :tentou="tentou"
+        @tentar="tentarDeNovo"
+      />
     </template>
   </div>
 </template>

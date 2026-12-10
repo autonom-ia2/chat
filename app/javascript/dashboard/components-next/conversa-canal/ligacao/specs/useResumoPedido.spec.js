@@ -29,6 +29,35 @@ describe('useResumoPedido', () => {
     expect(pedido.value).toBe(false);
   });
 
+  it('o estado que volta igual (mesmo segundo) depois de outro não reacende o "fazendo"', async () => {
+    LigacoesWahaAPI.resumir.mockResolvedValue({});
+    const { gravacao, pedido, pedir } = preparar('sem_credito');
+
+    await pedir();
+    gravacao.value = { resumo: 'fazendo', resumoEm: 100 };
+    gravacao.value = { resumo: 'sem_credito', resumoEm: 100 };
+
+    expect(pedido.value).toBe(false);
+  });
+
+  it('o estado que vai e volta igual durante o pedido também não acende o "fazendo"', async () => {
+    let terminar;
+    LigacoesWahaAPI.resumir.mockReturnValue(
+      new Promise(resolve => {
+        terminar = resolve;
+      })
+    );
+    const { gravacao, pedido, pedir } = preparar('sem_credito');
+
+    const pedindo = pedir();
+    gravacao.value = { resumo: 'fazendo', resumoEm: 100 };
+    gravacao.value = { resumo: 'sem_credito', resumoEm: 100 };
+    terminar({});
+    await pedindo;
+
+    expect(pedido.value).toBe(false);
+  });
+
   it('a resposta que chega antes do fim do pedido também vale', async () => {
     let terminar;
     LigacoesWahaAPI.resumir.mockReturnValue(

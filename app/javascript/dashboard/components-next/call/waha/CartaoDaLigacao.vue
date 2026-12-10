@@ -49,6 +49,12 @@ const props = defineProps({
   // #3530: a agente de IA que atende se ninguém atender ('' = nenhuma) e em quantos toques (0 = já vai atender).
   agente: { type: String, default: '' },
   toquesDaAgente: { type: Number, default: null },
+  // E1 (#3606): "Vou atender no celular" segurou a agente; quantos segundos faltam para ela atender (null = não segurou).
+  segundosDaAgente: { type: Number, default: null },
+  // C6 (#3606): o cliente já está com uma pessoa (a dona da conversa): o cartão diz de quem é o cliente.
+  dona: { type: String, default: '' },
+  // Quem vê o cartão é a própria dona.
+  souDona: { type: Boolean, default: false },
   // Quem atendeu foi a agente de IA: a equipe só acompanha, pela conversa.
   agenteIa: { type: Boolean, default: false },
   // A agente ia atender e não conseguiu: a ligação volta para a pessoa.
@@ -91,6 +97,8 @@ const emit = defineEmits([
   'atender',
   'recusar',
   'atenderNoCelular',
+  // E1 (#3606): tocou "Vou atender no celular" enquanto toca; a agente espera a pessoa pegar o celular.
+  'vouAtenderNoCelular',
   'encerrar',
   'alternarMicrofone',
   'tentarDeNovo',
@@ -192,8 +200,54 @@ const acompanharNaConversa = computed(
 const deitado = computed(() => props.naConversa && tocando.value);
 // Recusar derruba a ligação também no celular: fica escondido atrás de uma confirmação.
 const confirmandoRecusa = ref(false);
-// "Vou atender no celular" não mexe na ligação: só lembra de pegar o celular e fecha o cartão.
+// "Vou atender no celular" não mexe na ligação: lembra de pegar o celular e, com a agente de IA, segura a agente por
+// alguns segundos (E1, #3606). "Atender aqui" volta atrás para quem não achou o celular.
 const indoProCelular = ref(false);
+// A pessoa foi buscar o celular enquanto toca: o cartão espera o desfecho (no celular, a agente atendeu ou perdida) e
+// guarda a saída de atender por aqui. Sem agente é onde ela mais importa: ninguém atende no lugar.
+// Sem a contagem em segundos (o servidor não guardou, ou ela acabou): em toques, a agente pegando, ou só o lembrete.
+const textoDoCelular = () => {
+  if (props.agente && props.toquesDaAgente)
+    return t(
+      'LIGACAO_NO_PAINEL.CARTAO.AGENTE_ATENDE_EM',
+      { nome: props.agente, n: props.toquesDaAgente },
+      props.toquesDaAgente
+    );
+  if (props.agente && props.toquesDaAgente === 0)
+    return tx('AGENTE_ATENDE_AGORA', { nome: props.agente });
+  return tx('TOCANDO_LA');
+};
+const segurando = computed(() => indoProCelular.value && tocando.value);
+const irProCelular = () => {
+  indoProCelular.value = true;
+  if (tocando.value && props.agente) emit('vouAtenderNoCelular');
+};
+// C6 (#3606): com dona, o cartão diz de quem é o cliente e que o resumo fica para ela; para a própria dona, "para você".
+const comDona = computed(() => Boolean(props.dona));
+// A barra da contagem parte cheia do tempo que havia quando a contagem começou (o servidor pode estender).
+const segundosDoInicio = ref(null);
+watch(
+  () => props.segundosDaAgente,
+  segundos => {
+    if (!segundos) segundosDoInicio.value = null;
+    else if (!segundosDoInicio.value || segundos > segundosDoInicio.value)
+      segundosDoInicio.value = segundos;
+  },
+  { immediate: true }
+);
+const larguraDaContagem = computed(() =>
+  Math.round(
+    Math.min(1, (props.segundosDaAgente || 0) / (segundosDoInicio.value || 1)) *
+      100
+  )
+);
+const txDona = chave =>
+  t(
+    `LIGACAO_NO_PAINEL.CARTAO.${chave}${props.souDona ? '_SOU_DONA' : '_DONA'}`,
+    {
+      dona: props.dona,
+    }
+  );
 // "Passar para Bia" fica no lugar de Recusar: com a agente de IA, recusar derrubaria a ligação que ela pode atender.
 // Quem recebe uma passagem de colega (#3512) já está com uma ligação atendida: a agente não entra.
 const mostraDeixarComAgente = computed(
@@ -295,19 +349,68 @@ const aviso = computed(() => {
     const daSaida = avisoDaSaida(e.value, props.saida, props.contato.nome, tx);
     if (daSaida !== undefined) return daSaida;
   }
+  // E1: a agente está segurada; a contagem é em segundos, de quem tocou.
+  if (
+    indoProCelular.value &&
+    tocando.value &&
+    props.agente &&
+    props.segundosDaAgente
+  ) {
+    const valores = { nome: props.agente, s: props.segundosDaAgente };
+    return {
+      tom: 'verde',
+      icone: 'i-ph-device-mobile-bold',
+      titulo: tx('CELULAR_SEGURA_TITULO'),
+      texto: t(
+        'LIGACAO_NO_PAINEL.CARTAO.CELULAR_SEGURA_TEXTO',
+        valores,
+        props.segundosDaAgente
+      ),
+      // O leitor de tela ouve uma vez, com o tempo do começo; a frase que muda a cada segundo fica só na tela.
+      textoLeitor: t(
+        'LIGACAO_NO_PAINEL.CARTAO.CELULAR_SEGURA_TEXTO',
+        { ...valores, s: segundosDoInicio.value },
+        segundosDoInicio.value
+      ),
+      contagem: true,
+    };
+  }
+  // A agente não conseguiu: o aviso âmbar de sempre, para a pessoa saber que agora é com ela.
+  if (indoProCelular.value && tocando.value && props.agenteFalhou)
+    return {
+      tom: 'ambar',
+      icone: 'i-ph-warning-bold',
+      titulo: tx('CELULAR_SEGURA_TITULO'),
+      texto: tx('AGENTE_NAO_CONSEGUIU', { nome: props.agenteFalhou }),
+    };
   if (indoProCelular.value && AINDA_PODE_IR_PRO_CELULAR.includes(e.value))
     return {
       tom: 'verde',
       icone: 'i-ph-device-mobile-bold',
       // Com a agente marcada, a pessoa sabe quanto tempo tem antes de ela atender.
-      titulo:
-        props.agente && props.toquesDaAgente
-          ? t(
-              'LIGACAO_NO_PAINEL.CARTAO.PEGUE_O_CELULAR_COM_AGENTE',
-              { nome: props.agente, n: props.toquesDaAgente },
-              props.toquesDaAgente
-            )
-          : tx('PEGUE_O_CELULAR'),
+      titulo: tx('CELULAR_SEGURA_TITULO'),
+      texto: textoDoCelular(),
+    };
+  if (
+    tocando.value &&
+    props.agente &&
+    props.toquesDaAgente !== null &&
+    comDona.value
+  )
+    return {
+      tom: 'verde',
+      icone: 'i-ph-user-circle-bold',
+      titulo: props.souDona
+        ? tx('CLIENTE_SEU')
+        : tx('CLIENTE_DE', { dona: props.dona }),
+      // A colega só recebe quando a dona está fora do painel: é a ela que cabe atender.
+      texto: props.toquesDaAgente
+        ? t(
+            `LIGACAO_NO_PAINEL.CARTAO.${props.souDona ? 'AGENTE_ATENDE_EM' : 'AGENTE_ATENDE_EM_COLEGA'}`,
+            { nome: props.agente, n: props.toquesDaAgente },
+            props.toquesDaAgente
+          )
+        : tx('AGENTE_ATENDE_AGORA', { nome: props.agente }),
     };
   if (tocando.value && props.agente && props.toquesDaAgente !== null)
     return {
@@ -332,7 +435,9 @@ const aviso = computed(() => {
       tom: 'verde',
       icone: 'i-ph-sparkle-bold',
       titulo: tx('AGENTE_ATENDEU_TITULO', { nome: props.colega }),
-      texto: tx('AGENTE_ATENDEU_TEXTO'),
+      texto: comDona.value
+        ? txDona('AGENTE_ATENDEU_RESUMO')
+        : tx('AGENTE_ATENDEU_TEXTO'),
     };
   if (problemaAoReceber.value)
     return {
@@ -799,8 +904,15 @@ const BOTAO = 'flex-1 !h-11';
       <Icon v-else :icon="aviso.icone" class="size-5 shrink-0 mt-0.5" />
       <div class="min-w-0 flex-1 flex flex-col gap-1">
         <p class="mb-0 text-sm font-semibold">{{ aviso.titulo }}</p>
-        <p v-if="aviso.texto" class="mb-0 text-sm text-n-slate-12">
+        <p
+          v-if="aviso.texto"
+          class="mb-0 text-sm text-n-slate-12"
+          :aria-hidden="aviso.textoLeitor ? 'true' : undefined"
+        >
           {{ aviso.texto }}
+        </p>
+        <p v-if="aviso.textoLeitor" class="sr-only">
+          {{ aviso.textoLeitor }}
         </p>
         <ol
           v-if="aviso.passos"
@@ -819,6 +931,17 @@ const BOTAO = 'flex-1 !h-11';
           <div
             class="h-full bg-n-amber-9 transition-[width] duration-1000 ease-linear"
             :style="{ width: `${Math.round((1 - progressoReconexao) * 100)}%` }"
+          />
+        </div>
+        <!-- E1: o tempo que falta para a agente atender, encolhendo a cada segundo -->
+        <div
+          v-if="aviso.contagem"
+          class="mt-2 h-1.5 rounded-full bg-n-teal-5 overflow-hidden"
+          aria-hidden="true"
+        >
+          <div
+            class="h-full bg-n-teal-9 transition-[width] duration-1000 ease-linear motion-reduce:transition-none"
+            :style="{ width: `${larguraDaContagem}%` }"
           />
         </div>
         <div
@@ -860,15 +983,46 @@ const BOTAO = 'flex-1 !h-11';
     </div>
 
     <!-- Ações: sempre com nome, alvo de 44 px -->
-    <NextButton
+    <!-- E1: com a agente segurada, o cartão fica até o desfecho (no celular, ou ela atendeu) e guarda a saída de
+         atender por aqui; sem agente, Fechar como antes -->
+    <div
       v-else-if="indoProCelular && AINDA_PODE_IR_PRO_CELULAR.includes(e)"
-      :label="tx('FECHAR')"
-      slate
-      faded
-      lg
-      class="!h-11"
-      @click="emit('atenderNoCelular')"
-    />
+      class="flex flex-col gap-2"
+    >
+      <NextButton
+        v-if="segurando"
+        :label="
+          agenteAtendendo
+            ? tx('ATENDER_NO_LUGAR', { nome: agente })
+            : tx('ATENDER_AQUI')
+        "
+        icon="i-ph-phone-fill"
+        slate
+        faded
+        lg
+        class="!h-11"
+        @click="emit('atender')"
+      />
+      <template v-else>
+        <NextButton
+          :label="tx('FECHAR')"
+          slate
+          faded
+          lg
+          class="!h-11"
+          @click="emit('atenderNoCelular')"
+        />
+        <NextButton
+          v-if="tocando && !souQuemRecebe"
+          :label="tx('ATENDER_AQUI')"
+          icon="i-ph-phone-fill"
+          slate
+          link
+          class="!h-11 self-center"
+          @click="emit('atender')"
+        />
+      </template>
+    </div>
 
     <AcoesDaSaida
       v-else-if="acoesDeSaida"
@@ -886,7 +1040,7 @@ const BOTAO = 'flex-1 !h-11';
           acabouSemConversa ||
           CLIENTE_NA_MUSICA.includes(e)) &&
           'flex-col',
-        deitado && 'flex-wrap',
+        (deitado || acompanharNaConversa) && 'flex-wrap',
       ]"
     >
       <template v-if="tocando && souQuemRecebe">
@@ -923,7 +1077,7 @@ const BOTAO = 'flex-1 !h-11';
           faded
           lg
           class="!h-11"
-          :class="deitado && 'flex-1'"
+          :class="deitado && 'flex-auto whitespace-nowrap'"
           @click="emit('atender')"
         />
         <NextButton
@@ -934,18 +1088,20 @@ const BOTAO = 'flex-1 !h-11';
           teal
           lg
           class="!h-11"
-          :class="deitado && 'flex-1'"
+          :class="deitado && 'flex-auto whitespace-nowrap'"
           @click="emit('atender')"
         />
+        <!-- Bia já está pegando: o celular para de tocar; sobra "Atender no lugar de Bia" -->
         <NextButton
+          v-if="!agenteAtendendo"
           :label="tx('ATENDER_NO_CELULAR')"
           icon="i-ph-device-mobile-bold"
           slate
           faded
           lg
           class="!h-11"
-          :class="deitado && 'flex-1'"
-          @click="indoProCelular = true"
+          :class="deitado && 'flex-auto whitespace-nowrap'"
+          @click="irProCelular"
         />
         <!-- Deitado, o "Passar para Bia" (ou Recusar) fica na mesma linha dos outros botões -->
         <template v-if="deitado">
@@ -956,7 +1112,7 @@ const BOTAO = 'flex-1 !h-11';
             teal
             faded
             lg
-            class="!h-11 flex-1"
+            class="!h-11 flex-auto whitespace-nowrap"
             data-deixar-com-agente
             @click="emit('deixarComAgente')"
           />
@@ -966,7 +1122,7 @@ const BOTAO = 'flex-1 !h-11';
             ruby
             faded
             lg
-            class="!h-11 flex-1"
+            class="!h-11 flex-auto whitespace-nowrap"
             @click="confirmandoRecusa = true"
           />
         </template>
@@ -1174,7 +1330,7 @@ const BOTAO = 'flex-1 !h-11';
           icon="i-ph-chat-circle-text-bold"
           blue
           lg
-          class="!h-11"
+          class="!h-11 flex-auto whitespace-nowrap"
           data-acompanhar-na-conversa
           @click="emit('irParaConversa')"
         />
@@ -1183,7 +1339,7 @@ const BOTAO = 'flex-1 !h-11';
           slate
           faded
           lg
-          class="!h-11"
+          class="!h-11 flex-auto whitespace-nowrap"
           @click="emit('fechar')"
         />
       </template>
@@ -1202,7 +1358,7 @@ const BOTAO = 'flex-1 !h-11';
     <!-- Rodapé: ir para a conversa; recusar (tocando) ou diminuir (em ligação) -->
     <div
       v-if="mostraRodape && !deitado"
-      class="flex items-center justify-between gap-2 -mx-1 -mb-1"
+      class="flex flex-wrap items-center justify-between gap-x-2 -mx-1 -mb-1"
     >
       <NextButton
         v-if="mostraIrParaConversa"
@@ -1210,7 +1366,7 @@ const BOTAO = 'flex-1 !h-11';
         icon="i-ph-chat-circle-text-bold"
         slate
         ghost
-        class="!h-11"
+        class="!h-11 whitespace-nowrap"
         @click="emit('irParaConversa')"
       />
       <NextButton
@@ -1219,7 +1375,7 @@ const BOTAO = 'flex-1 !h-11';
         icon="i-lucide-sparkles"
         teal
         ghost
-        class="!h-11 ms-auto"
+        class="!h-11 ms-auto whitespace-nowrap"
         data-deixar-com-agente
         @click="emit('deixarComAgente')"
       />
@@ -1228,7 +1384,7 @@ const BOTAO = 'flex-1 !h-11';
         :label="tx('RECUSAR')"
         ruby
         ghost
-        class="!h-11 ms-auto"
+        class="!h-11 ms-auto whitespace-nowrap"
         @click="confirmandoRecusa = true"
       />
       <NextButton
@@ -1237,7 +1393,7 @@ const BOTAO = 'flex-1 !h-11';
         icon="i-ph-phone-x-bold"
         ruby
         ghost
-        class="!h-11 ms-auto"
+        class="!h-11 ms-auto whitespace-nowrap"
         @click="emit('encerrar')"
       />
       <NextButton
@@ -1246,7 +1402,7 @@ const BOTAO = 'flex-1 !h-11';
         icon="i-ph-caret-down-bold"
         slate
         ghost
-        class="!h-11 ms-auto"
+        class="!h-11 ms-auto whitespace-nowrap"
         @click="emit('diminuir')"
       />
     </div>

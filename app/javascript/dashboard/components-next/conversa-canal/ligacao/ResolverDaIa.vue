@@ -24,6 +24,8 @@ const props = defineProps({
   // O registro da ligação (`call.id`) e se o administrador já foi avisado (`call.adminAvisado`, de qualquer pessoa).
   callId: { type: [Number, String], default: null },
   avisado: { type: Boolean, default: false },
+  // #3606 (P12): alguém já escreveu ao cliente depois da ligação. "Escrever" continua, mas não é mais o urgente.
+  jaRespondido: { type: Boolean, default: false },
 });
 
 const { t } = useI18n();
@@ -106,6 +108,8 @@ const escrever = () => {
       :label="t('LIGACAO_NO_PAINEL.CARTAO.ESCREVER_PARA_O_CLIENTE')"
       icon="i-lucide-message-circle"
       size="sm"
+      :variant="jaRespondido ? 'outline' : 'solid'"
+      :color="jaRespondido ? 'slate' : 'blue'"
       class="!h-11 my-1"
       data-escrever-para-o-cliente
       @click="escrever"

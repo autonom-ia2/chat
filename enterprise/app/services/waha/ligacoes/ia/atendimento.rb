@@ -118,7 +118,7 @@ class Waha::Ligacoes::Ia::Atendimento
       reserva = @call.meta.to_h[RESERVA]
       next false unless @call.status == 'ringing' && (reserva.nil? || reserva[MARCA] == @agent.id)
 
-      @call.update!(status: EM_CURSO, started_at: Time.current, meta: (@call.meta || {}).except(RESERVA).merge(MARCA => @agent.id))
+      @call.update!(status: EM_CURSO, started_at: Time.current, meta: (@call.meta || {}).except(RESERVA).merge(MARCA => @agent.id, **dona))
       marcar_conversa
       @call.broadcast_voice_call_event('accepted', accepted_by_agent_id: nil, accepted_by_agent_name: @agent.name, agente_ia: true)
       true
@@ -126,7 +126,15 @@ class Waha::Ligacoes::Ia::Atendimento
     return false unless confirmou
 
     Waha::Ligacoes::LinhaDaConversa.atualizar!(@call.inbox, @call.provider_call_id, 'answered', 'agente' => @agent.name, 'agente_ia' => true)
+    # #3606 C6: o cliente que já está com uma pessoa da equipe; a nota para ela sai no fim, com ou sem o resumo.
+    Waha::Ligacoes::NotaParaADona.agendar(@call)
     true
+  end
+
+  # A dona da conversa na hora em que a agente atende (#3606 C6): a nota para ela vai para esta pessoa, mesmo que a
+  # conversa passe para outra depois da ligação. Gravada mesmo vazia: sem dona no atendimento, a da promessa não vale.
+  def dona
+    { Waha::Ligacoes::NotaParaADona::DONA => @call.conversation.assignee_id }
   end
 
   def marcar_conversa

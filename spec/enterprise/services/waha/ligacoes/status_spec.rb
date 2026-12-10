@@ -209,6 +209,30 @@ describe Waha::Ligacoes::Status do
         expect(resumo).not_to have_key('em_espera')
       end
 
+      # #3606 (P6): o resumo sai das falas logo depois do fim, sem esperar a gravação.
+      it 'com as falas guardadas, pede o resumo no fim e marca que ele está sendo feito' do
+        call.merge_meta!(Waha::Ligacoes::Ia::Ligacao::FALAS => [{ 'lado' => 'cliente', 'texto' => 'Quero cotar', 't' => 1 }])
+
+        expect { processar('completed', 'reason' => 'hangup_remote', 'durationSeconds' => 75) }
+          .to have_enqueued_job(Waha::Ligacoes::ResumoJob).with(call.id)
+        expect(Waha::Ligacoes::Resumo.estado(call.reload)).to eq('fazendo')
+        expect(call.meta[Waha::Ligacoes::Ia::Ligacao::FALAS]).to be_present
+      end
+
+      it 'sem falas, não pede resumo' do
+        expect { processar('completed', 'reason' => 'hangup_remote', 'durationSeconds' => 75) }
+          .not_to have_enqueued_job(Waha::Ligacoes::ResumoJob)
+        expect(Waha::Ligacoes::Resumo.estado(call.reload)).to be_nil
+      end
+
+      it 'não pede outro quando o resumo já tem estado' do
+        call.merge_meta!(Waha::Ligacoes::Ia::Ligacao::FALAS => [{ 'lado' => 'cliente', 'texto' => 'Oi', 't' => 1 }],
+                         Waha::Ligacoes::Resumo::CHAVE => { 'estado' => 'pronto', 'quis' => 'Cotar' })
+
+        expect { processar('completed', 'reason' => 'hangup_remote', 'durationSeconds' => 75) }
+          .not_to have_enqueued_job(Waha::Ligacoes::ResumoJob)
+      end
+
       it 'não marca espera na linha nem se o motor mandar onHold' do
         processar('completed', 'reason' => 'hangup_remote', 'durationSeconds' => 75, 'onHold' => true, 'heldAt' => 1.minute.ago.to_i)
 
