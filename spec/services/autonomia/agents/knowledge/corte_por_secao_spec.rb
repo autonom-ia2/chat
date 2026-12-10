@@ -183,13 +183,18 @@ RSpec.describe Autonomia::Agents::Knowledge::CortePorSecao do
       expect(de_item.map { |trecho| trecho[:text].split("\n\n", 2).last }).to eq(verbetes.each_slice(2).map { |par| par.join("\n") })
     end
 
-    it 'gives an item crossing two pieces of its section no pointer, so the search keeps the whole item' do
-      longo = "a) #{'O segurado perde o direito se agravar o risco de proposito. ' * 12}".strip
-      blocos = [titulo('2. PERDA DE DIREITOS', 1, 7),
-                { tipo: :paragrafo, texto: [abertura, longo, itens[2]].join("\n"), itens: [abertura, longo, itens[2]], pagina: 7 }]
-      de_item = cortar(blocos, maximo: 500).select { |trecho| trecho[:metadata][:material_type] == 'item' }
+    # #3626 — o item cabe inteiro no próprio trecho e a divisa da seção cai no meio dele. O item maior que o teto é outro
+    # caso: ele é fatiado, e a fatia que cabe num trecho da seção leva o ponteiro.
+    it 'gives an item crossing two pieces of its section no pointer, so the search keeps the whole item', :aggregate_failures do
+      longo = "a) #{'O segurado perde o direito se agravar o risco de proposito. ' * 5}".strip
+      lista = [abertura, itens[2], longo, itens[3], itens[4]]
+      trechos = cortar([titulo('2. PERDA DE DIREITOS', 1, 7), { tipo: :paragrafo, texto: lista.join("\n"), itens: lista, pagina: 7 }],
+                       maximo: 500)
+      de_secao, de_item = trechos.partition { |trecho| trecho[:metadata][:material_type] == 'secao' }
 
       cruza = de_item.find { |trecho| trecho[:text].include?('a) O segurado perde') }
+      expect(cruza[:text]).to end_with(longo)
+      expect(de_secao.pluck(:text)).to all(satisfy { |texto| texto.exclude?(longo) })
       expect(cruza[:metadata]).not_to have_key(:trecho_da_secao)
     end
 
