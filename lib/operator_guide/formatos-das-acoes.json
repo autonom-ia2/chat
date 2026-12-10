@@ -8399,17 +8399,14 @@
     "sem_corpo": false
   },
   "PATCH notifications/:id": {
-    "completo": false,
+    "completo": true,
     "controller": "api/v1/accounts/notifications#update",
     "modelo": "Notification",
-    "motivos": [
-      "params inteiro repassado a NotificationFinder.new"
-    ],
     "origem": [
       "app/controllers/api/v1/accounts/notifications_controller.rb:29",
       "app/controllers/api/v1/accounts/notifications_controller.rb:75"
     ],
-    "sem_corpo": false
+    "sem_corpo": true
   },
   "PATCH onboarding": {
     "campos": {
@@ -21188,12 +21185,9 @@
         "tipo": "data_hora"
       }
     },
-    "completo": false,
+    "completo": true,
     "controller": "api/v1/accounts/notifications#snooze",
     "modelo": "Notification",
-    "motivos": [
-      "params inteiro repassado a NotificationFinder.new"
-    ],
     "origem": [
       "app/controllers/api/v1/accounts/notifications_controller.rb:58",
       "app/controllers/api/v1/accounts/notifications_controller.rb:60",
@@ -21202,17 +21196,14 @@
     "sem_corpo": false
   },
   "POST notifications/:id/unread": {
-    "completo": false,
+    "completo": true,
     "controller": "api/v1/accounts/notifications#unread",
     "modelo": "Notification",
-    "motivos": [
-      "params inteiro repassado a NotificationFinder.new"
-    ],
     "origem": [
       "app/controllers/api/v1/accounts/notifications_controller.rb:34",
       "app/controllers/api/v1/accounts/notifications_controller.rb:75"
     ],
-    "sem_corpo": false
+    "sem_corpo": true
   },
   "POST notifications/destroy_all": {
     "campos": {
@@ -21240,12 +21231,9 @@
         "tipo": "string"
       }
     },
-    "completo": false,
+    "completo": true,
     "controller": "api/v1/accounts/notifications#read_all",
     "modelo": "Notification",
-    "motivos": [
-      "params inteiro repassado a NotificationFinder.new"
-    ],
     "origem": [
       "app/controllers/api/v1/accounts/notifications_controller.rb:17",
       "app/controllers/concerns/ensure_current_account_helper.rb:10",
@@ -29764,17 +29752,14 @@
     "sem_corpo": false
   },
   "PUT notifications/:id": {
-    "completo": false,
+    "completo": true,
     "controller": "api/v1/accounts/notifications#update",
     "modelo": "Notification",
-    "motivos": [
-      "params inteiro repassado a NotificationFinder.new"
-    ],
     "origem": [
       "app/controllers/api/v1/accounts/notifications_controller.rb:29",
       "app/controllers/api/v1/accounts/notifications_controller.rb:75"
     ],
-    "sem_corpo": false
+    "sem_corpo": true
   },
   "PUT onboarding": {
     "campos": {

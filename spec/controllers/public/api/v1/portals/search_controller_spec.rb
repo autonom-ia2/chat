@@ -31,8 +31,12 @@ RSpec.describe 'Public Help Center search', type: :request do
 
       result_labels.each do |count, expected|
         it "renders the Portuguese count for #{count} matching articles" do
-          create_list(:article, count, account: account, portal: portal, author: author, locale: 'pt_BR',
-                                       title: 'matchingcase', content: 'Search count regression')
+          # O slug do fork é "<segundo>-<título>", sem sufixo aleatório (#3119): artigos de mesmo título no mesmo segundo
+          # colidiriam, então cada um leva o seu.
+          Array.new(count) do |indice|
+            create(:article, account: account, portal: portal, author: author, locale: 'pt_BR', slug: "matchingcase-#{indice}",
+                             title: 'matchingcase', content: 'Search count regression')
+          end
 
           get "/hc/#{portal.slug}/pt_BR/search", params: { query: 'matchingcase' }
 

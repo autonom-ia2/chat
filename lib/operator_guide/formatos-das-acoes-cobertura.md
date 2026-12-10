@@ -6,10 +6,10 @@ Gerado por `bundle exec rails autonomia:guia:formatos` a partir do código (#900
 | | Ações |
 |---|---|
 | No catálogo | 789 |
-| Sem corpo | 215 |
-| Com corpo | 574 |
-| Com corpo e formato completo | 476 (82,9%) |
-| Com corpo e formato incompleto | 98 |
+| Sem corpo | 218 |
+| Com corpo | 571 |
+| Com corpo e formato completo | 478 (83,7%) |
+| Com corpo e formato incompleto | 93 |
 
 ## Por dentro dos campos
 
@@ -26,7 +26,7 @@ Uma ação pode ter mais de um motivo.
 |---|---|
 | leitura crua sem tipo | 78 |
 | aceita qualquer campo | 5 |
-| params inteiro repassado | 15 |
+| params inteiro repassado | 10 |
 | lê o corpo cru | 2 |
 | termina em código de fora do repositório | 1 |
 | a rota não tem a action | 2 |
@@ -41,7 +41,6 @@ Uma ação pode ter mais de um motivo.
 - `PATCH crm/pipelines/:id` — leitura crua sem tipo: goal, google_sync, meta_sync, outcome_labels
 - `PATCH crm/pipelines/:pipeline_id/ai_settings` — aceita qualquer campo (permit! em app/controllers/api/v1/accounts/crm/ai_settings_controller.rb:90)
 - `PATCH ctwa_tracked_links/:id` — leitura crua sem tipo: ctwa_tracked_link
-- `PATCH notifications/:id` — params inteiro repassado a NotificationFinder.new
 - `PATCH portals/:id` — leitura crua sem tipo: portal.config.analytics
 - `PATCH relationships/:entity/:id/values` — leitura crua sem tipo: field
 - `PATCH relationships/configuration` — leitura crua sem tipo: configuration
@@ -111,9 +110,6 @@ Uma ação pode ter mais de um motivo.
 - `POST instagram/authorization` — leitura crua sem tipo: purpose (repassada a REAUTH_PURPOSES.[])
 - `POST integrations/hooks/:id/process_event` — leitura crua sem tipo: event (repassada a @hook.process_event)
 - `POST integrations/slack` — leitura crua sem tipo: code (repassada a Integrations::Slack::HookBuilder.new)
-- `POST notifications/:id/snooze` — params inteiro repassado a NotificationFinder.new
-- `POST notifications/:id/unread` — params inteiro repassado a NotificationFinder.new
-- `POST notifications/read_all` — params inteiro repassado a NotificationFinder.new
 - `POST portals` — leitura crua sem tipo: portal.config.analytics
 - `POST portals/:portal_id/articles/reorder` — leitura crua sem tipo: positions_hash (repassada a Article.update_positions)
 - `POST portals/:portal_id/categories/reorder` — leitura crua sem tipo: positions_hash (repassada a Category.update_positions)
@@ -128,7 +124,6 @@ Uma ação pode ter mais de um motivo.
 - `PUT crm/pipelines/:id` — leitura crua sem tipo: goal, google_sync, meta_sync, outcome_labels
 - `PUT crm/pipelines/:pipeline_id/ai_settings` — aceita qualquer campo (permit! em app/controllers/api/v1/accounts/crm/ai_settings_controller.rb:90)
 - `PUT ctwa_tracked_links/:id` — leitura crua sem tipo: ctwa_tracked_link
-- `PUT notifications/:id` — params inteiro repassado a NotificationFinder.new
 - `PUT portals/:id` — leitura crua sem tipo: portal.config.analytics
 - `PUT relationships/configuration` — leitura crua sem tipo: configuration
 
