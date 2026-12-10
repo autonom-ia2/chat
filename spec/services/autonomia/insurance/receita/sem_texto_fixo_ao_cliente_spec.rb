@@ -14,9 +14,17 @@ require 'rails_helper'
 #   outro            o motivo explica por que não é nenhum dos três.
 # E o anexo e a nota têm prova de comportamento no fim do arquivo: a mensagem que o código cria.
 module TextoAoCliente
-  RAIZES = %w[app/services/autonomia app/jobs/autonomia].freeze
+  # #3606: as ligações do WhatsApp (WAHA) entram na guarda; a mensagem fixa que o fim ruim da agente de voz mandava ao
+  # cliente passou por fora dela porque o enterprise não estava aqui.
+  RAIZES = %w[app/services/autonomia app/jobs/autonomia enterprise/app/services/waha/ligacoes enterprise/app/jobs/waha/ligacoes].freeze
 
   PONTOS = {
+    'enterprise/app/services/waha/ligacoes/ia/fim_ruim.rb::Waha::Ligacoes::Ia::FimRuim#deixar_nota' =>
+      { tipo: :nota_privada, motivo: 'a ligação da agente de voz que terminou mal: o motivo e "chame o cliente por escrito", ' \
+                                     'para a equipe (#3606)' },
+    'enterprise/app/services/waha/ligacoes/linha_de_saida.rb::Waha::Ligacoes::LinhaDeSaida#criar!' =>
+      { tipo: :outro, motivo: 'a linha da ligação feita pelo painel (message_type activity): só o painel a mostra, não sai ' \
+                              'para o canal (#3509)' },
     'app/jobs/autonomia/agents/operate/chunked_delivery_job.rb::Autonomia::Agents::Operate::ChunkedDeliveryJob#build_message!' =>
       { tipo: :fala_do_modelo, motivo: 'cada pedaço da resposta do modelo, fatiada para o WhatsApp' },
     'app/services/autonomia/agents/contratados/aviso_da_pausa.rb::Autonomia::Agents::Contratados::AvisoDaPausa#criar' =>
