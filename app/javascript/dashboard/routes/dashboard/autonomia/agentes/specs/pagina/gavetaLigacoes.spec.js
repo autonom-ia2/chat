@@ -1,0 +1,97 @@
+import { ref } from 'vue';
+import { mount, flushPromises } from '@vue/test-utils';
+import GavetaLigacoes from '../../components/pagina/GavetaLigacoes.vue';
+
+// #3530 — a gaveta das ligações sem a chave "atende: Sim/Não": as escolhas de horário dizem tudo. "Não atende" no
+// horário e fora dele grava `inbound: false`; a regra gravada com `inbound: false` abre com "Não atende" marcado.
+const gravar = vi.fn(async () => ({}));
+vi.mock('vue-router', () => ({
+  useRouter: () => ({ resolve: () => ({ href: '/app/quem-recebe' }) }),
+}));
+vi.mock('dashboard/composables', () => ({ useAlert: vi.fn() }));
+vi.mock('dashboard/composables/useAccount', () => ({
+  useAccount: () => ({ currentAccount: ref({ name: 'Vendas Centro' }) }),
+}));
+vi.mock('../../composables/usePermissoesDaJornada', () => ({
+  usePermissoesDaJornada: () => ({
+    podeColocarChave: ref(true),
+    podeEscolherQuemRecebe: ref(true),
+  }),
+}));
+vi.mock('../../composables/useLigacoesDoAgente', async importOriginal => ({
+  ...(await importOriginal()),
+  useCaminhosDasLigacoes: () => ({ colocarChave: vi.fn() }),
+  useSalvarLigacoes: () => ({ salvando: ref(false), salvar: gravar }),
+}));
+
+const LIGACOES = {
+  chave_propria: true,
+  canal: { nome: 'WhatsApp Vendas Centro', com_horario: true },
+};
+
+const montar = regra =>
+  mount(GavetaLigacoes, {
+    props: { agente: { id: 7 }, nome: 'Bia', ligacoes: { ...LIGACOES, regra } },
+    global: {
+      stubs: {
+        AgenteGaveta: {
+          template: '<div><slot /><slot name="rodape" /></div>',
+        },
+        AgenteBotao: {
+          emits: ['click'],
+          template:
+            '<button v-bind="$attrs" @click="$emit(\'click\')"><slot /></button>',
+        },
+      },
+    },
+  });
+
+const marcada = (wrapper, grupo) =>
+  wrapper
+    .findAll('[role="radiogroup"]')
+    [grupo].find('[aria-checked="true"]')
+    .text();
+
+describe('GavetaLigacoes (#3530)', () => {
+  beforeEach(() => gravar.mockClear());
+
+  it('não tem a chave "atende: Sim/Não"; voz, saudação e privacidade estão sempre à vista', () => {
+    const wrapper = montar(null);
+    expect(wrapper.find('[role="switch"]').exists()).toBe(false);
+    expect(wrapper.find('[data-saudacao]').exists()).toBe(true);
+    expect(wrapper.find('[data-voz]').exists()).toBe(true);
+  });
+
+  it('"Não atende" no horário e fora dele grava inbound: false', async () => {
+    const wrapper = montar({
+      inbound: true,
+      answer: { business_hours: 'now', outside: 'now', rings: 4 },
+    });
+    const grupos = wrapper.findAll('[role="radiogroup"]');
+    await grupos[0].findAll('[role="radio"]')[0].trigger('click');
+    await grupos[1].findAll('[role="radio"]')[0].trigger('click');
+    await wrapper.get('[data-salvar]').trigger('click');
+    await flushPromises();
+
+    expect(gravar).toHaveBeenCalledWith(
+      { id: 7 },
+      expect.objectContaining({
+        inbound: false,
+        answer: expect.objectContaining({
+          business_hours: 'never',
+          outside: 'never',
+        }),
+      })
+    );
+  });
+
+  it('a regra antiga com inbound: false abre com "Não atende" marcado nos dois', () => {
+    const wrapper = montar({
+      inbound: false,
+      answer: { business_hours: 'after_rings', outside: 'now', rings: 4 },
+    });
+    const nunca = 'AGENTS.JORNADA.PAGINA.LIGACOES.GAVETA.NEVER_TITULO';
+    expect(marcada(wrapper, 0)).toContain(nunca);
+    expect(marcada(wrapper, 1)).toContain(nunca);
+  });
+});

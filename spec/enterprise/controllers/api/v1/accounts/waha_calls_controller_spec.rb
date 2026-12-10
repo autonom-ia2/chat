@@ -97,6 +97,35 @@ RSpec.describe 'WAHA Calls API (#3502)', type: :request do
                                             'conversation_display_id' => conversation.display_id, 'direction' => 'inbound')
   end
 
+  it 'quem abre a página com a ligação já tocando para ele recebe o toque, com a agente e a hora em que ela atende (#3530)' do
+    get "#{base}/ativa", params: { tocando: 1 }, headers: agent.create_new_auth_token
+    expect(response).to have_http_status(:no_content)
+
+    call.update!(meta: call.meta.merge(Waha::Ligacoes::Ia::Decisao::PROMESSA => { 'nome' => 'Bia', 'ate' => 1_800_000_000 }))
+    get "#{base}/ativa", params: { tocando: 1 }, headers: agent.create_new_auth_token
+
+    expect(response.parsed_body).to include('id' => call.id, 'status' => 'ringing', 'agente' => 'Bia', 'agente_ate' => 1_800_000_000,
+                                            'tocando_ha' => be_between(0, 5))
+  end
+
+  it 'quem não pode ver a conversa não recebe a ligação que toca, nem os dados do cliente' do
+    call
+    allow(ConversationPolicy).to receive(:new).and_return(instance_double(ConversationPolicy, show?: false))
+
+    get "#{base}/ativa", params: { tocando: 1 }, headers: agent.create_new_auth_token
+
+    expect(response).to have_http_status(:no_content)
+  end
+
+  it 'a ligação tocando com alguém da equipe na conversa não toca para outro que abre a página' do
+    call
+    conversation.update!(assignee: colega)
+
+    get "#{base}/ativa", params: { tocando: 1 }, headers: agent.create_new_auth_token
+
+    expect(response).to have_http_status(:no_content)
+  end
+
   it 'quem só vê a caixa lê a chave sem poder mudar; mudar é de quem gerencia a caixa' do
     account.enable_features!('whatsapp_rich_native')
     get "#{base}/chave", params: { inbox_id: inbox.id }, headers: agent.create_new_auth_token, as: :json
@@ -139,6 +168,97 @@ RSpec.describe 'WAHA Calls API (#3502)', type: :request do
 
     expect(response).to have_http_status(:unprocessable_entity)
     expect(channel.reload.additional_attributes['c2y_calls']).to be(true)
+  end
+
+  describe '"Deixar com Bia" (#3530)' do
+    it 'pede à agente de IA da conversa que atenda já' do
+      bia = instance_double(Autonomia::Agents::Agent, id: 99)
+      decisao = instance_double(Waha::Ligacoes::Ia::Decisao, quem_atende: bia, pode_prometer?: true)
+      allow(Waha::Ligacoes::Ia::Decisao).to receive(:new).and_return(decisao)
+
+      expect do
+        post "#{base}/#{call.id}/agente", headers: agent.create_new_auth_token, as: :json
+      end.to have_enqueued_job(Waha::Ligacoes::AgenteAtendeJob).with(call.id, 99)
+      expect(response).to have_http_status(:accepted)
+    end
+
+    it 'sem agente que atenda, responde 422 e a ligação segue tocando' do
+      decisao = instance_double(Waha::Ligacoes::Ia::Decisao, quem_atende: nil, pode_prometer?: true)
+      allow(Waha::Ligacoes::Ia::Decisao).to receive(:new).and_return(decisao)
+
+      post "#{base}/#{call.id}/agente", headers: agent.create_new_auth_token, as: :json
+
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(call.reload.status).to eq('ringing')
+    end
+  end
+
+  # #3530: a agente de IA não pôde atender; quem está na conversa avisa quem administra a conta.
+  describe '"Avisar o administrador" (#3530)' do
+    # Como o conector grava a linha: escrita interna, senão o ContractGuard tira o waha_call_summary na criação.
+    let(:bia) { criar_principal(account, nome: 'Bia') }
+    let(:linha) do
+      resumo = { 'call_id' => 'C1', 'outcome' => 'missed', 'is_video' => false, 'at' => 1,
+                 'ia_nao_atendeu' => { 'nome' => 'Bia', 'motivo' => 'sem_credito', 'agente_id' => bia.id } }
+      mensagem = build(:message, account: account, inbox: inbox, conversation: conversation, message_type: :activity,
+                                 content: 'Ligação', content_attributes: { 'waha_call_summary' => resumo })
+      Waha::RichNative::InternalWrite.mark!(mensagem).save!
+      mensagem
+    end
+    let(:avisos) { Notification.where(notification_type: 'ia_da_conta', primary_actor: bia) }
+
+    before do
+      admin
+      call.update!(message: linha)
+    end
+
+    it 'o primeiro toque avisa os administradores da conta, com quem pediu' do
+      post "#{base}/#{call.id}/avisar_admin", headers: agent.create_new_auth_token, as: :json
+
+      expect(response).to have_http_status(:ok)
+      expect(response.parsed_body).to eq('avisado' => true)
+      expect(avisos.pluck(:user_id)).to eq([admin.id])
+      expect(avisos.first.secondary_actor).to eq(agent)
+      expect(call.reload.meta[Waha::Ligacoes::AvisoAoAdmin::MARCA]).to be_present
+      expect(call.push_event_data).to include(admin_avisado: true)
+    end
+
+    it 'o aviso diz quem parou e por quê, e leva à página da agente (não "um cliente precisa de um humano")' do
+      post "#{base}/#{call.id}/avisar_admin", headers: agent.create_new_auth_token, as: :json
+
+      aviso = avisos.first
+      expect(aviso.meta).to include('estado' => 'sem_credito', 'origem' => 'ligacao', 'agente_id' => bia.id)
+      expect(aviso.push_message_title).to eq('Bia stopped answering calls')
+      expect(aviso.push_message_body).to eq("The AI credit ran out. Tap to open Bia's page and add credit.")
+    end
+
+    it 'o segundo toque, de quem for, responde o mesmo sem avisar de novo' do
+      post "#{base}/#{call.id}/avisar_admin", headers: agent.create_new_auth_token, as: :json
+      post "#{base}/#{call.id}/avisar_admin", headers: colega.create_new_auth_token, as: :json
+
+      expect(response).to have_http_status(:ok)
+      expect(response.parsed_body).to eq('avisado' => true)
+      expect(avisos.count).to eq(1)
+    end
+
+    it 'quem não participa da conversa é recusado e ninguém é avisado' do
+      de_fora = create(:user, account: account, role: :agent)
+
+      post "#{base}/#{call.id}/avisar_admin", headers: de_fora.create_new_auth_token, as: :json
+
+      expect(response).to have_http_status(:unauthorized)
+      expect(avisos.count).to eq(0)
+      expect(call.reload.meta[Waha::Ligacoes::AvisoAoAdmin::MARCA]).to be_nil
+    end
+
+    it 'na ligação em que a agente não ficou parada, não há o que avisar' do
+      linha.update!(content_attributes: { 'waha_call_summary' => { 'call_id' => 'C1', 'outcome' => 'missed', 'is_video' => false, 'at' => 1 } })
+
+      post "#{base}/#{call.id}/avisar_admin", headers: agent.create_new_auth_token, as: :json
+
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(avisos.count).to eq(0)
+    end
   end
 
   describe 'espera e passagem (#3512)' do

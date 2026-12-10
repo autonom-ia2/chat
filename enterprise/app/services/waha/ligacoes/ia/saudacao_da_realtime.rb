@@ -37,14 +37,19 @@ module Waha::Ligacoes::Ia::SaudacaoDaRealtime
 
   def saudacao_pronta(audio, resposta)
     custo(Autonomia::Agents::Voz::Sessao.modelo, resposta.to_h['usage'])
+    return recusou_a_saudacao(resposta.to_h['status_details'].to_h) if resposta.to_h['status'] == 'failed'
     return if resposta.to_h['status'] != 'completed'
 
+    fora_do_laco { @ligacao.saudacao_deu_certo }
     inteiros = audio.bytesize - (audio.bytesize % Waha::Ligacoes::Ia::Audio::BLOCO_DA_DESCIDA)
     Waha::Ligacoes::Ia::Audio.descer(audio.byteslice(0, inteiros))
   end
 
+  # `evento`: o evento `error` da Realtime, ou o `status_details` do response.done que falhou; os dois trazem `error`.
   def recusou_a_saudacao(evento)
     Rails.logger.warn("[voz] OpenAI recusou a saudação call=#{@call_id} code=#{evento.dig('error', 'code')}")
+    motivo = Autonomia::Agents::Voz::Parada.motivo_do_erro(evento['error'])
+    fora_do_laco { @ligacao.nao_pode_atender(motivo) } if motivo
     nil
   end
 end

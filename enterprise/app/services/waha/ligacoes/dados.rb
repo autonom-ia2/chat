@@ -13,7 +13,15 @@ module Waha::Ligacoes::Dados
       started_at: call.started_at&.to_i, accepted_by_agent_id: call.accepted_by_agent_id,
       caller: { name: contato&.name, phone: contato&.phone_number, avatar: contato&.avatar_url },
       passada_por: call.meta.to_h['passada_por']
-    }.merge(Waha::Ligacoes::Espera.dados(call))
+    }.merge(Waha::Ligacoes::Espera.dados(call)).merge(promessa_da_agente(call))
+  end
+
+  # #3530: enquanto toca, a agente de IA que atende se ninguém atender e quando (epoch, s).
+  def promessa_da_agente(call)
+    promessa = call.meta.to_h[Waha::Ligacoes::Ia::Decisao::PROMESSA]
+    return {} unless call.status == 'ringing' && promessa
+
+    { agente: promessa['nome'], agente_ate: promessa['ate'] }
   end
 
   # A ligação em curso de quem recarregou a página (`ativa`), com a passagem que ele começou (#3599): sem ela, o cartão

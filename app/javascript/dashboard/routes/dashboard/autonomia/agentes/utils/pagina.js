@@ -1,5 +1,6 @@
 // #1181 PR3 — regras da página do agente (protótipo T07–T17) que não dependem de tela.
 
+import { ACEITA_MATERIAL, ehMaterial } from 'dashboard/helper/tiposDeMaterial';
 import { estadoDeAtendimento } from './estadoDoAgente';
 
 export const GAVETA = {
@@ -143,10 +144,9 @@ export const MAX_ARQUIVO = 25 * 1024 * 1024;
 export const MAX_FONTES = 30;
 // #3306 — o arquivo do agente que só responde comentários, conferido antes de mandar (bate com CriarAgente::TIPOS). Devolve
 // a chave do texto do erro, ou vazio.
-export const TIPOS_ARQUIVO = ['pdf', 'docx', 'xlsx', 'txt', 'md', 'json'];
-export const ACEITA_ARQUIVO = TIPOS_ARQUIVO.map(tipo => `.${tipo}`).join(',');
+export const ACEITA_ARQUIVO = ACEITA_MATERIAL;
 export const erroDoArquivo = ({ name, size }) => {
-  if (!TIPOS_ARQUIVO.includes(name.split('.').pop().toLowerCase())) {
+  if (!ehMaterial(name)) {
     return 'AGENTS.AGENTE_DO_POST.SABE.MATERIAL.ERRO_ENVIO';
   }
   return size > MAX_ARQUIVO ? 'AGENTS.JORNADA.PAGINA.SABE.GRANDE' : '';

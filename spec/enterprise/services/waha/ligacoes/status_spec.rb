@@ -40,14 +40,16 @@ describe Waha::Ligacoes::Status do
 
   describe 'ringing' do
     it 'pergunta se a agente de IA atende (#3530), além de tocar para a equipe' do
-      decisao = instance_double(Waha::Ligacoes::Ia::Decisao, agendar: nil)
+      decisao = instance_double(Waha::Ligacoes::Ia::Decisao)
+      allow(decisao).to receive(:agendar) { |antes_de_atender:| antes_de_atender.call }
       allow(Waha::Ligacoes::Ia::Decisao).to receive(:new).and_return(decisao)
+      conversation.update!(assignee: agent)
       linha
 
       call = processar('ringing')
 
       expect(Waha::Ligacoes::Ia::Decisao).to have_received(:new).with(call)
-      expect(decisao).to have_received(:agendar)
+      expect(ActionCable.server).to have_received(:broadcast).with(agent.pubsub_token, hash_including(event: 'voice_call.incoming'))
     end
 
     it 'cria a ligação na conversa da linha e faz tocar para quem cuida da conversa' do
@@ -211,6 +213,17 @@ describe Waha::Ligacoes::Status do
         processar('completed', 'reason' => 'hangup_remote', 'durationSeconds' => 75, 'onHold' => true, 'heldAt' => 1.minute.ago.to_i)
 
         expect(ring.reload.content_attributes['waha_call_summary']).not_to have_key('em_espera')
+      end
+
+      it 'o cartão "encerrada" também não diz espera, nem se o motor mandar onHold' do
+        processar('completed', 'reason' => 'hangup_remote', 'durationSeconds' => 75, 'onHold' => true, 'heldAt' => 1.minute.ago.to_i)
+
+        expect(ActionCable.server).to have_received(:broadcast).with(
+          anything, hash_including(event: 'voice_call.ended', data: hash_including(em_espera: false))
+        ).at_least(:once)
+        expect(ActionCable.server).not_to have_received(:broadcast).with(
+          anything, hash_including(event: 'voice_call.ended', data: hash_including(em_espera: true))
+        )
       end
     end
   end

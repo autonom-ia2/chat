@@ -77,10 +77,15 @@ class Waha::Ligacoes::Status
     return fechar_o_que_ja_acabou(call) if terminou_antes?
 
     marcar_conversa(call)
-    Waha::Ligacoes::Toque.new(call).tocar
-    # A agente de IA da caixa atende agora ou depois de N toques, se ninguém da equipe atender antes (#3530).
-    Waha::Ligacoes::Ia::Decisao.new(call).agendar
+    tocar_com_a_agente(call)
     call
+  end
+
+  # A agente de IA da caixa atende agora ou depois de N toques, se ninguém da equipe atender antes (#3530). A decisão vem
+  # antes do toque (o toque já leva quem atende e quando: o cartão nunca abre com "Recusar" numa ligação que ela atende),
+  # e o atendimento dela só entra na fila depois do toque. Sem agente, ou com a decisão falhando, toca do mesmo jeito.
+  def tocar_com_a_agente(call)
+    Waha::Ligacoes::Ia::Decisao.new(call).agendar(antes_de_atender: -> { Waha::Ligacoes::Toque.new(call).tocar })
   end
 
   def em_curso
@@ -130,9 +135,12 @@ class Waha::Ligacoes::Status
     marcar_conversa(call)
   end
 
-  # Quantos segundos o cliente ficou na música, quando desligou em espera; senão nil.
+  # Quantos segundos o cliente ficou na música, quando desligou em espera; senão nil. Nunca na ligação da agente de IA
+  # (#3530): quem põe em espera é quem atendeu, e ela não tem atendente da equipe. O cartão "encerrada" e a linha dizem
+  # o mesmo, mesmo que o motor mande onHold.
   def esperou(call)
     return unless @evento['onHold'] == true
+    return if call.meta.to_h[Waha::Ligacoes::Ia::Atendimento::MARCA]
 
     desde = call.meta.to_h[Waha::Ligacoes::Espera::CHAVE] || @evento['heldAt']
     desde ? [Time.zone.now.to_i - desde.to_i, 0].max : true

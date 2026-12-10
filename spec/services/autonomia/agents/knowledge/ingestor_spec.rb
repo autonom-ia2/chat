@@ -166,6 +166,20 @@ RSpec.describe Autonomia::Agents::Knowledge::Ingestor do
       expect(guincho.metadata['secao_id']).to be_present
     end
 
+    # PR 2b (#3536): as linhas da planilha que o trecho cobre vão ao metadado, como as páginas.
+    context 'with the lines of a spreadsheet' do
+      let(:blocos) do
+        [{ tipo: :titulo, nivel: 1, texto: 'Planos' },
+         { tipo: :tabela, texto: 'Plano: Ouro | Valor: 90', itens: ['Plano: Ouro | Valor: 90'], sozinho: true, linhas: [2, 2] }]
+      end
+
+      it 'keeps them on the piece' do
+        run!
+
+        expect(source.reload.knowledge_entries.sole.metadata).to include('linhas' => [2, 2], 'material_type' => 'secao')
+      end
+    end
+
     # PR 1b: o trecho de item aponta para o chunk_index do trecho da seção; o vetor vazio no meio não pode deslocá-lo, e o
     # "N trechos" do material não conta item.
     context 'with item pieces' do
@@ -224,6 +238,30 @@ RSpec.describe Autonomia::Agents::Knowledge::Ingestor do
         entry = source.reload.knowledge_entries.first
         expect(entry.metadata).not_to have_key('paginas_do_trecho')
         expect(entry.metadata).not_to have_key('paginas')
+      end
+    end
+
+    # #3618 — a página de um site começa o caminho pelo domínio, e não pelo "nome do arquivo" do endereço.
+    context 'with the page of a site' do
+      before do
+        source.update!(source_type: 'link', reference: 'https://www.clinicavida.com.br/', external_link: 'https://www.clinicavida.com.br/')
+        allow(processor).to receive(:tipo_lido).and_return('link')
+      end
+
+      it 'starts the path with the domain', :aggregate_failures do
+        run!
+
+        entry = source.reload.knowledge_entries.order(:chunk_index).first
+        expect(entry.content).to start_with("www.clinicavida.com.br › COBERTURAS\n\n")
+        expect(entry.metadata['caminho']).to eq(['www.clinicavida.com.br', 'COBERTURAS'])
+      end
+
+      it 'keeps the name of the file when the link led to one' do
+        source.update!(reference: 'https://www.clinicavida.com.br/condicoes-gerais.pdf')
+        allow(processor).to receive(:tipo_lido).and_return('pdf')
+        run!
+
+        expect(source.reload.knowledge_entries.order(:chunk_index).first.content).to start_with("condicoes-gerais › COBERTURAS\n\n")
       end
     end
 

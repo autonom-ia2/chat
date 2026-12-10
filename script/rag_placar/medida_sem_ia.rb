@@ -20,6 +20,15 @@ loader = Zeitwerk::Loader.new
 loader.push_dir(File.join(RAIZ, 'app/services'))
 loader.inflector.inflect('json' => 'Json', 'url_guard' => 'UrlGuard')
 loader.setup
+# Sem os modelos: o leitor de site (#3541) lê o teto de arquivo do modelo da fonte.
+Autonomia::Agents.const_set(:Source, Class.new { const_set(:MAX_FILE_BYTES, 25 * 1024 * 1024) })
+
+# RAG_LINHAS_POR_TRECHO=<n>: o mesmo botão do ingerir.rb (#3536).
+if (linhas = ENV['RAG_LINHAS_POR_TRECHO'].presence)
+  planilha = Autonomia::Agents::Knowledge::Processors::PlanilhaBlocos
+  planilha.send(:remove_const, :LINHAS_POR_TRECHO)
+  planilha.const_set(:LINHAS_POR_TRECHO, Integer(linhas))
+end
 
 Conta = Struct.new(:ligada) { def feature_enabled?(_) = ligada }
 Agente = Struct.new(:nome) do

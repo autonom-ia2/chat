@@ -15,7 +15,7 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Xlsx do
     allow(Roo::Spreadsheet).to receive(:open).and_return(book)
     allow(book).to receive(:sheets).and_return(sheets.keys)
     sheets.each do |name, rows|
-      sheet = instance_double(Roo::Excelx, to_a: rows)
+      sheet = instance_double(Roo::Excelx, to_a: rows, last_row: rows.size.nonzero?)
       allow(book).to receive(:sheet).with(name).and_return(sheet)
     end
   end

@@ -143,8 +143,9 @@ RSpec.describe 'Fechamento #2414 · exemplo 7: Black Friday para os clientes ant
   end
 
   # O modelo maior confirma o pedido novo e dá o nome do assunto pela peça que leu na conversa ("vestido", "calça").
+  # A revisão roda no gpt-6.2-sol, que leva a instrução como 1ª mensagem developer (#3582): a conversa é a do usuário.
   def revisao_do_assunto(corpo)
-    conversa = JSON.parse(corpo.dig('input', 0, 'content', 0, 'text'))['conversation']
+    conversa = JSON.parse(corpo['input'].find { |item| item['role'] == 'user' }.dig('content', 0, 'text'))['conversation']
     peca = peca_do_texto(Array(conversa['messages']).last)['peca']
     { 'resposta' => roteiro.fetch('assunto'), 'titulo' => "Black: #{peca}", 'seguro' => true, 'motivo' => 'pedido de uma peça' }
   end

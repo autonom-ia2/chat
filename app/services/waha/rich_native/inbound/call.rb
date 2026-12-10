@@ -30,8 +30,10 @@ module Waha::RichNative::Inbound::Call
   # se foi atendida no celular. Ficam quando um evento do conector reescreve a linha. Espera e passagem (#3512): quem
   # passou a ligação e, quando o cliente desligou na música, quantos segundos ele esperou. A ligação feita pelo
   # atendente (#3509) grava também a direção, quem ligou (`feita_por`: depois de passada, `agente` é o colega) e o
-  # motivo de não ter falado.
-  PAINEL_KEYS = %w[agente duracao caiu no_celular passada_por em_espera sem_ninguem direcao feita_por motivo].freeze
+  # motivo de não ter falado. #3530: `agente_ia` (quem atendeu foi a agente de IA) e `ia_nao_atendeu` ({ nome, motivo }:
+  # a agente ia atender e não pôde, por falta de chave ou de crédito na OpenAI).
+  PAINEL_KEYS = %w[agente duracao caiu no_celular passada_por em_espera sem_ninguem direcao feita_por motivo agente_ia
+                   ia_nao_atendeu].freeze
 
   module_function
 

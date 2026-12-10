@@ -4,6 +4,8 @@ class Waha::Ligacoes::Ia::Ligacao
   Sessao = Autonomia::Agents::Voz::Sessao
   FEATURE = 'agente_voz'.freeze
   FALAS = 'falas_ao_vivo'.freeze
+  # A ponte chegou ao fim da ligação (#3606): sem esta marca no registro encerrado, a ponte morreu antes (SemPonte).
+  PONTE_FIM = 'ponte_fim'.freeze
   # A saudação quando a gaveta não tem uma (a mesma sugestão da tela).
   SAUDACAO = 'Oi! Aqui é %<nome>s, de %<empresa>s. Em que posso ajudar?'.freeze
 
@@ -80,19 +82,36 @@ class Waha::Ligacoes::Ia::Ligacao
     @custo += evento.cost_estimate.to_f if evento
   end
 
-  # O total da ligação, junto do registro (contrato §10). O detalhe fica em Gestão de IA, por agente.
-  def gravar_custo
-    @call.with_lock { @call.update!(meta: (@call.meta || {}).merge('custo_ia' => @custo.round(6))) }
+  # O total da ligação, junto do registro (contrato §10; o detalhe fica em Gestão de IA, por agente), e a marca de que a
+  # ponte chegou ao fim dela.
+  def fechar_na_ponte
+    @call.with_lock { @call.update!(meta: (@call.meta || {}).merge('custo_ia' => @custo.round(6), PONTE_FIM => true)) }
   end
 
   def executar(nome, argumentos, call_id)
     @ferramentas.executar(nome, argumentos, call_id: call_id)
   end
 
-  # A OpenAI caiu no meio: a ligação fecha como "caiu" e a equipe é avisada pelo mesmo caminho do texto
-  # (Voz::AvisoAEquipe: a IA de Atribuição decide quem retorna, #2154, ou a conversa passa para a equipe).
-  def avisar_equipe
-    Autonomia::Agents::Voz::AvisoAEquipe.avisar!(agent: @agent, conversation: @call.conversation, reason: 'ai_unavailable')
+  # A OpenAI recusou a saudação por falta de crédito ou chave inválida (Voz::Parada): a página da agente mostra que ela
+  # está parada, e a linha da ligação na conversa diz por que ela não atendeu. A ligação segue tocando para a equipe.
+  def nao_pode_atender(motivo)
+    Autonomia::Agents::Voz::Parada.marcar(@call.account_id, motivo)
+    self.class.contar_que_nao_atendeu(@call, @agent, motivo)
+  end
+
+  def saudacao_deu_certo
+    Autonomia::Agents::Voz::Parada.limpar(@call.account_id)
+  end
+
+  def self.contar_que_nao_atendeu(call, agent, motivo)
+    Waha::Ligacoes::LinhaDaConversa.acrescentar!(call.inbox, call.provider_call_id,
+                                                 'ia_nao_atendeu' => { 'nome' => agent.name, 'motivo' => motivo, 'agente_id' => agent.id })
+  end
+
+  # A ligação terminou mal (#3606): a equipe recebe a nota com o motivo e o próximo passo (chamar o cliente por escrito)
+  # e é avisada pelo mesmo caminho do texto (Voz::AvisoAEquipe). Ver Ia::FimRuim.
+  def fim_ruim(motivo)
+    Waha::Ligacoes::Ia::FimRuim.avisar!(call: @call, agent: @agent, motivo: motivo)
   end
 
   private

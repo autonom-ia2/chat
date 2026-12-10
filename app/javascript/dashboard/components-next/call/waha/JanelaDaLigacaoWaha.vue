@@ -1,8 +1,10 @@
 <script setup>
 // As ligações de voz das caixas WAHA no painel (#3502): um CartaoDaLigacao por ligação, o toque, o relógio e o
 // áudio (audioDaLigacaoWaha). O cartão só desenha; aqui fica o que cada botão faz.
-// Lugar: no computador, à direita, acima da caixa de escrever; no celular, embaixo enquanto toca e no alto durante a
-// ligação (a caixa de escrever fica livre).
+// Lugar: com a conversa da ligação aberta, o cartão entra na coluna dela, acima da caixa de escrever, e não cobre as
+// mensagens (#3530, lugarDaLigacao.js): na largura da coluna, deitado enquanto toca, e sai depois que a agente de IA
+// atende (o balão da ligação já mostra as falas ao vivo). Fora dela: no computador, à direita, acima da caixa de escrever; no celular,
+// embaixo enquanto toca e no alto durante a ligação (a caixa de escrever fica livre).
 // Espera e passar para colega (#3512): os botões só aparecem com o motor que sabe pôr em espera; a passagem segue os
 // avisos voice_call.passagem (store) e o fechamento do áudio (4409 na troca, 4410 quando o lado extra acaba).
 // Com a chave da caixa desligada, o servidor não manda o toque: a janela fica vazia e o painel segue igual a hoje.
@@ -13,7 +15,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { useStore } from 'vuex';
 import { useWindowSize } from '@vueuse/core';
 import { emitter } from 'shared/helpers/mitt';
-import { BUS_EVENTS } from 'shared/constants/busEvents';
+import { ESCREVER_PARA_O_CLIENTE } from 'dashboard/components-next/conversa-canal/ligacao/ligacao';
 import { conversationUrl, frontendURL } from 'dashboard/helper/URLHelper';
 import { consultaEmLaco } from 'dashboard/helper/consultaEmLaco';
 import LigacoesWahaAPI from 'dashboard/api/ligacoesWaha';
@@ -32,6 +34,7 @@ import {
   useLigacoesWahaStore,
 } from 'dashboard/stores/ligacoesWaha';
 import CartaoDaLigacao from './CartaoDaLigacao.vue';
+import { lugarNaConversa, saiDaConversa } from './lugarDaLigacao';
 import {
   AINDA_TOCANDO,
   CHAMANDO_O_CLIENTE,
@@ -85,12 +88,20 @@ const contaId = computed(() => store.getters.getCurrentAccountId);
 // O relógio dos cartões em ligação.
 const agora = ref(Date.now());
 let relogio = null;
+// Também conta os toques até a agente de IA atender (#3530).
+const precisaDoRelogio = computed(
+  () =>
+    Boolean(ligacoes.emCurso?.inicio) ||
+    ligacoes.ligacoes.some(l => l.agenteAte && AINDA_TOCANDO.includes(l.estado))
+);
 watch(
-  () => ligacoes.emCurso?.inicio,
-  inicio => {
+  precisaDoRelogio,
+  precisa => {
     clearInterval(relogio);
     relogio = null;
-    if (!inicio) return;
+    if (!precisa) return;
+    // O relógio pode ter ficado parado há horas: acerta já, para o primeiro segundo não contar toques do passado.
+    agora.value = Date.now();
     relogio = setInterval(() => {
       agora.value = Date.now();
     }, 1000);
@@ -138,6 +149,10 @@ const ultimaMensagem = ligacao => {
 const naConversa = ligacao =>
   String(route.params.conversation_id || '') ===
   String(ligacao.conversationDisplayId);
+
+// O cartão vai para dentro da conversa aberta quando ela é a da ligação (Teleport; fora dela, flutua no canto).
+const vaiNaConversa = ligacao =>
+  Boolean(lugarNaConversa.value) && naConversa(ligacao);
 
 const emOutraLigacaoCom = ligacao => {
   const emCurso = ligacoes.emCurso;
@@ -511,6 +526,34 @@ const atender = async ligacao => {
   }
 };
 
+// A agente que ainda vale esperar. Passados 40 s da hora marcada sem ela atender (a ponte de voz fora, a OpenAI
+// recusou), o cartão diz que ela não conseguiu e devolve a ligação à pessoa, em vez de dizer para sempre que ela está
+// atendendo. Os 40 s cobrem o caminho inteiro no servidor: a fila do job, abrir a sessão na OpenAI e até 15 s de
+// saudação (Waha::Ligacoes::Ia::Ponte::PRAZO_DA_SAUDACAO). Quando o servidor já sabe que ela não atende, a linha da
+// conversa diz o motivo (ia_nao_atendeu).
+const AGENTE_TOLERANCIA = 40000;
+const agenteValendo = ligacao =>
+  ligacao.agente &&
+  ligacao.agenteAte &&
+  agora.value - ligacao.agenteAte < AGENTE_TOLERANCIA
+    ? ligacao.agente
+    : '';
+const agenteFalhou = ligacao =>
+  ligacao.agente && !agenteValendo(ligacao) ? ligacao.agente : '';
+// Quantos toques de 5 s faltam até a agente de IA atender (null = nenhuma agente vai atender).
+const toquesDaAgente = ligacao => {
+  if (!agenteValendo(ligacao)) return null;
+  return Math.max(0, Math.ceil((ligacao.agenteAte - agora.value) / 5000));
+};
+
+// "Passar para Bia": a agente atende já. Se não der, o cartão segue tocando e a pessoa ainda pode atender.
+const deixarComAgente = ligacao => {
+  mudar(ligacao, { agenteAte: Date.now() });
+  LigacoesWahaAPI.deixarComAgente(ligacao.id).catch(() => {
+    mudar(ligacao, { agenteAte: Date.now() - AGENTE_TOLERANCIA });
+  });
+};
+
 const recusar = ligacao => {
   ligacoes.remover(ligacao.id);
   LigacoesWahaAPI.recusar(ligacao.id).catch(() => {});
@@ -714,17 +757,21 @@ const rascunho = ligacao => {
 };
 
 // "Escrever para o cliente": a mensagem pronta já na caixa de escrever da conversa. Nada é enviado.
+// Na conversa aberta, o cartão só sai quando o texto entrou: com a resposta travada, ele fica para tentar de novo.
 const escrever = ligacao => {
   const texto = t(rascunho(ligacao));
   if (naConversa(ligacao)) {
-    emitter.emit(BUS_EVENTS.INSERT_INTO_RICH_EDITOR, texto);
-  } else {
-    store.dispatch('draftMessages/set', {
-      key: `draft-${ligacao.conversationDisplayId}-reply`,
-      message: texto,
+    emitter.emit(ESCREVER_PARA_O_CLIENTE, {
+      texto,
+      aceito: () => ligacoes.remover(ligacao.id),
     });
-    irParaConversa(ligacao);
+    return;
   }
+  store.dispatch('draftMessages/set', {
+    key: `draft-${ligacao.conversationDisplayId}-reply`,
+    message: texto,
+  });
+  irParaConversa(ligacao);
   ligacoes.remover(ligacao.id);
 };
 
@@ -791,18 +838,42 @@ const naSaida = (ligacao, acao) => {
   ACOES_DA_SAIDA[acao](ligacao);
 };
 
+// Quem abre ou recarrega a página com uma ligação já tocando para ele (#3530): o cartão aparece, com a agente de IA e
+// os toques que faltam, como para quem já estava na tela.
+const buscarOQueToca = async () => {
+  if (!store.getters.getCurrentUserReceivesCalls) return;
+  // Só nas contas com as ligações no painel: nas outras, nenhuma busca a mais ao abrir a página.
+  const comLigacoes = store.getters['accounts/isFeatureEnabledonAccount'](
+    contaId.value,
+    'ligacoes_no_painel'
+  );
+  if (!comLigacoes) return;
+  try {
+    const { data, status } = await LigacoesWahaAPI.ativa({ tocando: true });
+    if (status !== 204 && data?.id) ligacoes.tocou(data);
+  } catch (_) {
+    // Sem a busca, a ligação segue tocando no celular e para quem já estava na tela.
+  }
+};
+
 // A página recarregou no meio da ligação: volta para ela.
 onMounted(async () => {
-  if (!sessionStorage.getItem(MARCA_DA_LIGACAO)) return;
+  if (!sessionStorage.getItem(MARCA_DA_LIGACAO)) {
+    buscarOQueToca();
+    return;
+  }
   try {
     const { data, status } = await LigacoesWahaAPI.ativa();
     if (status === 204 || !data?.id) {
+      // A ligação de antes já acabou: pode haver outra tocando agora.
       sessionStorage.removeItem(MARCA_DA_LIGACAO);
+      buscarOQueToca();
       return;
     }
     await voltarParaALigacao(data);
   } catch (_) {
     sessionStorage.removeItem(MARCA_DA_LIGACAO);
+    buscarOQueToca();
   }
 });
 
@@ -827,56 +898,72 @@ const lugar = computed(() => {
     class="fixed z-50 flex flex-col gap-3"
     :class="lugar"
   >
-    <CartaoDaLigacao
+    <Teleport
       v-for="ligacao in ligacoes.ligacoes"
       :key="ligacao.id"
-      :estado="ligacao.estado"
-      :contato="ligacao.contato"
-      :caixa="ligacao.caixa"
-      :duracao="duracaoDe(ligacao)"
-      :silenciado="ligacao.silenciado"
-      :colega="ligacao.colega"
-      :conversa-id="ligacao.conversationDisplayId"
-      :progresso-reconexao="ligacao.progresso"
-      :pequeno="ligacao.pequeno"
-      :em-outra-ligacao-com="emOutraLigacaoCom(ligacao)"
-      :fone-trocado="ligacao.foneTrocado"
-      :na-conversa="naConversa(ligacao)"
-      :espera="ligacao.espera"
-      :tempo-de-espera="tempoDeEspera(ligacao)"
-      :espera-longa="esperaLonga(ligacao)"
-      :colegas="ligacao.colegas"
-      :modo-passagem="ligacao.modoPassagem"
-      :progresso-passagem="progressoPassagem(ligacao)"
-      :aviso-de-volta="ligacao.avisoDeVolta"
-      :passada-por="ligacao.passadaPor"
-      :ultima-mensagem="ultimaMensagem(ligacao)"
-      :motivo-desfeita="ligacao.motivoDesfeita"
-      :passada="ligacao.passada"
-      :pode-passar="ligacao.podePassar"
-      :aguardando="ligacao.aguardando"
-      :espera-falhou="ligacao.esperaFalhou"
-      :ficou-ocupado="ligacao.ficouOcupado"
-      :saida="ligacao.saida || null"
-      @atender="atender(ligacao)"
-      @tentar-de-novo="atender(ligacao)"
-      @recusar="recusar(ligacao)"
-      @atender-no-celular="ligacoes.remover(ligacao.id)"
-      @encerrar="encerrar(ligacao)"
-      @alternar-microfone="alternarMicrofone(ligacao)"
-      @fechar="ligacoes.remover(ligacao.id)"
-      @escrever="escrever(ligacao)"
-      @ir-para-conversa="irParaConversa(ligacao)"
-      @diminuir="mudar(ligacao, { pequeno: true })"
-      @aumentar="mudar(ligacao, { pequeno: false })"
-      @espera="esperar(ligacao)"
-      @retomar="voltarParaOCliente(ligacao)"
-      @lista="aberta => lista(ligacao, aberta)"
-      @passar="escolha => passar(ligacao, escolha)"
-      @cancelar-passagem="cancelarPassagem(ligacao)"
-      @concluir-passagem="concluirPassagem(ligacao)"
-      @agora-nao="agoraNao(ligacao)"
-      @saida="acao => naSaida(ligacao, acao)"
-    />
+      :to="lugarNaConversa || 'body'"
+      :disabled="!vaiNaConversa(ligacao)"
+    >
+      <!-- Na conversa: na largura da coluna, deitado; some depois que a agente de IA atende (o balão diz). -->
+      <div
+        v-if="!(vaiNaConversa(ligacao) && saiDaConversa(ligacao))"
+        :class="vaiNaConversa(ligacao) && 'w-full px-4 pt-1 pb-2'"
+      >
+        <CartaoDaLigacao
+          :estado="ligacao.estado"
+          :contato="ligacao.contato"
+          :caixa="ligacao.caixa"
+          :duracao="duracaoDe(ligacao)"
+          :silenciado="ligacao.silenciado"
+          :colega="ligacao.colega"
+          :conversa-id="ligacao.conversationDisplayId"
+          :progresso-reconexao="ligacao.progresso"
+          :pequeno="ligacao.pequeno"
+          :em-outra-ligacao-com="emOutraLigacaoCom(ligacao)"
+          :fone-trocado="ligacao.foneTrocado"
+          :na-conversa="naConversa(ligacao)"
+          :espera="ligacao.espera"
+          :tempo-de-espera="tempoDeEspera(ligacao)"
+          :espera-longa="esperaLonga(ligacao)"
+          :colegas="ligacao.colegas"
+          :modo-passagem="ligacao.modoPassagem"
+          :progresso-passagem="progressoPassagem(ligacao)"
+          :aviso-de-volta="ligacao.avisoDeVolta"
+          :passada-por="ligacao.passadaPor"
+          :ultima-mensagem="ultimaMensagem(ligacao)"
+          :motivo-desfeita="ligacao.motivoDesfeita"
+          :passada="ligacao.passada"
+          :pode-passar="ligacao.podePassar"
+          :aguardando="ligacao.aguardando"
+          :espera-falhou="ligacao.esperaFalhou"
+          :ficou-ocupado="ligacao.ficouOcupado"
+          :agente="agenteValendo(ligacao)"
+          :agente-falhou="agenteFalhou(ligacao)"
+          :toques-da-agente="toquesDaAgente(ligacao)"
+          :agente-ia="ligacao.agenteIa"
+          :saida="ligacao.saida || null"
+          @atender="atender(ligacao)"
+          @tentar-de-novo="atender(ligacao)"
+          @recusar="recusar(ligacao)"
+          @deixar-com-agente="deixarComAgente(ligacao)"
+          @atender-no-celular="ligacoes.remover(ligacao.id)"
+          @encerrar="encerrar(ligacao)"
+          @alternar-microfone="alternarMicrofone(ligacao)"
+          @fechar="ligacoes.remover(ligacao.id)"
+          @escrever="escrever(ligacao)"
+          @ir-para-conversa="irParaConversa(ligacao)"
+          @diminuir="mudar(ligacao, { pequeno: true })"
+          @aumentar="mudar(ligacao, { pequeno: false })"
+          @espera="esperar(ligacao)"
+          @retomar="voltarParaOCliente(ligacao)"
+          @lista="aberta => lista(ligacao, aberta)"
+          @passar="escolha => passar(ligacao, escolha)"
+          @cancelar-passagem="cancelarPassagem(ligacao)"
+          @concluir-passagem="concluirPassagem(ligacao)"
+          @agora-nao="agoraNao(ligacao)"
+          @saida="acao => naSaida(ligacao, acao)"
+        />
+      </div>
+    </Teleport>
   </div>
 </template>

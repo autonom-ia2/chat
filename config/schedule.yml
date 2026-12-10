@@ -488,6 +488,13 @@ waha_ligacoes_fim_do_toque_job:
   class: 'Waha::Ligacoes::FimDoToqueJob'
   queue: scheduled_jobs
 
+# A ligação da agente de IA que a ponte de voz não levou até o fim (#3606 V8): a ponte morreu com ela em curso, ou o
+# motor a encerrou por falha. A equipe fica sabendo e chama o cliente por escrito.
+waha_ligacoes_ia_sem_ponte_job:
+  cron: '*/1 * * * *'
+  class: 'Waha::Ligacoes::Ia::SemPonteJob'
+  queue: scheduled_jobs
+
 # "Lido" do e-mail sincronizado com o servidor do cliente (#1870): apaga, em lotes, as linhas sem mudança há mais de 30
 # dias (fora das janelas de leitura e escrita; inclui as que ficaram para trás num recomeço da caixa), às 07:15 UTC.
 conversa_canal_limpar_email_lidos_job:

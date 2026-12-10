@@ -21,8 +21,10 @@ import {
   useSalvarLigacoes,
 } from '../../composables/useLigacoesDoAgente';
 
-// #3530 — a gaveta "Ligações de {nome}" (abre no "Alterar" e no "Ativar ligações" da linha). Grava em
+// #3530 — a gaveta "Como {nome} atende ligações" (abre no "Alterar" e no "Ativar ligações" da linha). Grava em
 // `config.calls`: inbound, answer { business_hours: never|now|after_rings, outside: never|now, rings }, greeting.
+// - Sem chave "atende ligações: Sim/Não": as escolhas de horário dizem tudo. "Não atende" no horário e fora dele
+//   grava `inbound: false` (a regra que nunca atende); a regra antiga gravada com `inbound: false` abre assim.
 // - Primeira vez (sem regra gravada): tudo já vem marcado com o padrão, e o botão diz "Ativar ligações".
 // - Caixa sem horário da equipe: uma regra só, "Quando tocar", que vale a qualquer hora.
 // - Sem a chave da conta: dá para deixar tudo pronto; o administrador salva e vai direto colocar a chave (volta
@@ -51,9 +53,14 @@ const canal = props.ligacoes.canal?.nome || '';
 const comHorario = !!props.ligacoes.canal?.com_horario;
 const semChave = !props.ligacoes.chave_propria;
 
-const atender = ref(inicial.inbound);
-const noHorario = ref(inicial.answer.business_hours);
-const fora = ref(inicial.answer.outside);
+const noHorario = ref(
+  inicial.inbound ? inicial.answer.business_hours : 'never'
+);
+const fora = ref(inicial.inbound ? inicial.answer.outside : 'never');
+// Atende alguma ligação: a caixa sem horário da equipe só tem a regra "Quando tocar".
+const atender = computed(
+  () => noHorario.value !== 'never' || (comHorario && fora.value !== 'never')
+);
 const toques = ref(toquesValidos(inicial.answer.rings));
 // A saudação sugerida (só da primeira vez) diz o nome da empresa (a conta), não o da caixa ("WhatsApp Vendas Centro").
 // Depois, vale o que está gravado, até vazio.
@@ -112,7 +119,7 @@ const linkQuemRecebe = computed(
   () => router.resolve({ name: 'crm_handoff_settings_index' }).href
 );
 
-// Com o "Atender" em Não, não há o que ativar nem chave para ir buscar: só Salvar.
+// "Não atende" no horário e fora dele: não há o que ativar nem chave para ir buscar, só Salvar.
 const vaiParaAChave = computed(
   () => semChave && podeColocarChave.value && atender.value
 );
@@ -162,10 +169,6 @@ const salvar = async () => {
   }
 };
 
-const SWITCH =
-  'relative inline-flex items-center h-7 transition rounded-full w-12 shrink-0';
-const SWITCH_BOLA =
-  'absolute bg-white rounded-full shadow size-5 transition-all';
 const CONTADOR =
   'grid rounded-xl place-items-center size-11 bg-n-solid-1 ring-1 ring-inset ring-n-slate-7 text-n-slate-12 hover:bg-n-slate-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11 disabled:opacity-50';
 </script>
@@ -199,181 +202,141 @@ const CONTADOR =
       </div>
 
       <section class="flex flex-col gap-4" :aria-labelledby="`${base}-atender`">
-        <div class="flex items-start gap-3">
-          <div class="flex flex-col flex-1 min-w-0 gap-1">
-            <h3
-              :id="`${base}-atender`"
-              class="m-0 text-base font-semibold text-n-slate-12"
-            >
-              {{ t(`${NS}.ATENDER`, { nome }) }}
-            </h3>
-            <p class="m-0 text-sm text-n-slate-11">
-              {{
-                t(`${NS}.${atender ? 'ATENDER_TEXTO' : 'ATENDER_TEXTO_NAO'}`, {
-                  nome,
-                  canal,
-                })
-              }}
-            </p>
-          </div>
-          <button
-            type="button"
-            role="switch"
-            data-atender
-            :aria-checked="atender ? 'true' : 'false'"
-            :aria-labelledby="`${base}-atender`"
-            class="inline-flex items-center gap-2 px-1 text-sm font-semibold rounded-xl min-h-11 shrink-0 text-n-slate-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
-            @click="atender = !atender"
-          >
-            <span aria-hidden="true">
-              {{ t(`${NS}.${atender ? 'SIM' : 'NAO'}`) }}
-            </span>
-            <span
-              aria-hidden="true"
-              :class="[SWITCH, atender ? 'bg-n-teal-9' : 'bg-n-slate-7']"
-            >
-              <span :class="[SWITCH_BOLA, atender ? 'start-6' : 'start-1']" />
-            </span>
-          </button>
-        </div>
+        <p :id="`${base}-atender`" class="m-0 text-sm text-n-slate-11">
+          {{ t(`${NS}.ATENDER_TEXTO`, { nome, canal }) }}
+        </p>
 
-        <template v-if="atender">
-          <div class="flex flex-col gap-2">
-            <h4 class="m-0 text-sm font-semibold text-n-slate-12">
-              {{ t(`${NS}.${comHorario ? 'NO_HORARIO' : 'QUANDO_TOCAR'}`) }}
-            </h4>
-            <p v-if="!comHorario" class="m-0 text-sm text-n-slate-11">
-              {{ t(`${NS}.SEM_HORARIO_NOTA`) }}
-            </p>
-            <EscolhaRadio
-              v-model="noHorario"
-              :rotulo="t(`${NS}.${comHorario ? 'NO_HORARIO' : 'QUANDO_TOCAR'}`)"
-              :opcoes="opcoesNoHorario"
-            >
-              <template #depois-after_rings>
-                <div
-                  v-if="noHorario === 'after_rings'"
-                  data-toques
-                  class="flex items-center gap-3 ps-4"
+        <div class="flex flex-col gap-2">
+          <h4 class="m-0 text-sm font-semibold text-n-slate-12">
+            {{ t(`${NS}.${comHorario ? 'NO_HORARIO' : 'QUANDO_TOCAR'}`) }}
+          </h4>
+          <p v-if="!comHorario" class="m-0 text-sm text-n-slate-11">
+            {{ t(`${NS}.SEM_HORARIO_NOTA`) }}
+          </p>
+          <EscolhaRadio
+            v-model="noHorario"
+            :rotulo="t(`${NS}.${comHorario ? 'NO_HORARIO' : 'QUANDO_TOCAR'}`)"
+            :opcoes="opcoesNoHorario"
+          >
+            <template #depois-after_rings>
+              <div
+                v-if="noHorario === 'after_rings'"
+                data-toques
+                class="flex items-center gap-3 ps-4"
+              >
+                <span class="text-sm text-n-slate-12">
+                  {{ t(`${NS}.QUANTOS_TOQUES`) }}
+                </span>
+                <button
+                  type="button"
+                  data-menos
+                  :class="CONTADOR"
+                  :disabled="toques <= MIN_TOQUES"
+                  :aria-label="t(`${NS}.MENOS_UM`)"
+                  @click="toques = toquesValidos(toques - 1)"
                 >
-                  <span class="text-sm text-n-slate-12">
-                    {{ t(`${NS}.QUANTOS_TOQUES`) }}
-                  </span>
-                  <button
-                    type="button"
-                    data-menos
-                    :class="CONTADOR"
-                    :disabled="toques <= MIN_TOQUES"
-                    :aria-label="t(`${NS}.MENOS_UM`)"
-                    @click="toques = toquesValidos(toques - 1)"
-                  >
-                    <span class="i-lucide-minus size-4" aria-hidden="true" />
-                  </button>
-                  <output
-                    class="w-6 text-base font-semibold text-center tabular-nums text-n-slate-12"
-                    aria-live="polite"
-                  >
-                    {{ toques }}
-                  </output>
-                  <button
-                    type="button"
-                    data-mais
-                    :class="CONTADOR"
-                    :disabled="toques >= MAX_TOQUES"
-                    :aria-label="t(`${NS}.MAIS_UM`)"
-                    @click="toques = toquesValidos(toques + 1)"
-                  >
-                    <span class="i-lucide-plus size-4" aria-hidden="true" />
-                  </button>
-                </div>
-              </template>
-            </EscolhaRadio>
-          </div>
-          <div v-if="comHorario" class="flex flex-col gap-2">
-            <h4 class="m-0 text-sm font-semibold text-n-slate-12">
-              {{ t(`${NS}.FORA`) }}
-            </h4>
-            <EscolhaRadio
-              v-model="fora"
-              :rotulo="t(`${NS}.FORA`)"
-              :opcoes="opcoesFora"
-            />
-          </div>
-        </template>
+                  <span class="i-lucide-minus size-4" aria-hidden="true" />
+                </button>
+                <output
+                  class="w-6 text-base font-semibold text-center tabular-nums text-n-slate-12"
+                  aria-live="polite"
+                >
+                  {{ toques }}
+                </output>
+                <button
+                  type="button"
+                  data-mais
+                  :class="CONTADOR"
+                  :disabled="toques >= MAX_TOQUES"
+                  :aria-label="t(`${NS}.MAIS_UM`)"
+                  @click="toques = toquesValidos(toques + 1)"
+                >
+                  <span class="i-lucide-plus size-4" aria-hidden="true" />
+                </button>
+              </div>
+            </template>
+          </EscolhaRadio>
+        </div>
+        <div v-if="comHorario" class="flex flex-col gap-2">
+          <h4 class="m-0 text-sm font-semibold text-n-slate-12">
+            {{ t(`${NS}.FORA`) }}
+          </h4>
+          <EscolhaRadio
+            v-model="fora"
+            :rotulo="t(`${NS}.FORA`)"
+            :opcoes="opcoesFora"
+          />
+        </div>
       </section>
 
-      <template v-if="atender">
-        <hr class="m-0 border-n-weak" />
+      <hr class="m-0 border-n-weak" />
 
-        <section class="flex flex-col gap-2">
-          <label
-            :for="`${base}-saudacao`"
-            class="text-base font-semibold text-n-slate-12"
-          >
-            {{ t(`${NS}.SAUDACAO`, { nome }) }}
-          </label>
-          <textarea
-            :id="`${base}-saudacao`"
-            v-model="saudacao"
-            data-saudacao
-            rows="2"
-            :maxlength="MAX_SAUDACAO"
-            :placeholder="sugestao()"
-            :aria-describedby="`${base}-saudacao-dica`"
-            class="w-full px-3 py-2.5 text-base rounded-xl bg-n-solid-1 ring-1 ring-inset ring-n-slate-7 border-0 !mb-0 text-n-slate-12 resize-none"
-          />
-          <p :id="`${base}-saudacao-dica`" class="m-0 text-sm text-n-slate-11">
-            {{ t(`${NS}.SAUDACAO_DICA`, { nome }) }}
-          </p>
-        </section>
-
-        <section
-          data-voz
-          class="flex items-center gap-3 p-4 rounded-2xl bg-n-alpha-1 ring-1 ring-inset ring-n-weak"
+      <section class="flex flex-col gap-2">
+        <label
+          :for="`${base}-saudacao`"
+          class="text-base font-semibold text-n-slate-12"
         >
-          <span
-            class="grid rounded-full place-items-center size-10 shrink-0 bg-n-teal-3"
-            aria-hidden="true"
-          >
-            <span class="i-lucide-audio-lines size-5 text-n-teal-11" />
-          </span>
-          <div class="flex flex-col flex-1 min-w-0 gap-0.5">
-            <p class="m-0 text-sm font-semibold text-n-slate-12">
-              {{ t(`${NS}.${voz || 'VOZ_A_ESCOLHER'}`) }}
-            </p>
-            <p class="m-0 text-sm text-n-slate-11">
-              {{
-                t(`${NS}.${voz ? 'VOZ_TEXTO' : 'VOZ_A_ESCOLHER_TEXTO'}`, {
-                  nome,
-                })
-              }}
-            </p>
-          </div>
-        </section>
-
-        <div class="flex flex-col gap-1 p-3 text-sm rounded-xl bg-n-blue-2">
-          <p class="m-0 text-n-slate-12">{{ t(`${NS}.PASSAR`, { nome }) }}</p>
-          <a
-            v-if="podeEscolherQuemRecebe"
-            data-quem-recebe
-            :href="linkQuemRecebe"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="inline-flex items-center gap-1 font-medium underline min-h-11 w-fit text-n-blue-11"
-          >
-            {{ t(`${NS}.ESCOLHER_QUEM`) }}
-            <span class="i-lucide-external-link size-4" aria-hidden="true" />
-          </a>
-        </div>
-
-        <p class="flex items-start gap-2 m-0 text-sm text-n-slate-11">
-          <span
-            class="i-lucide-lock size-4 mt-0.5 shrink-0"
-            aria-hidden="true"
-          />
-          {{ t(`${NS}.PRIVACIDADE`) }}
+          {{ t(`${NS}.SAUDACAO`, { nome }) }}
+        </label>
+        <textarea
+          :id="`${base}-saudacao`"
+          v-model="saudacao"
+          data-saudacao
+          rows="2"
+          :maxlength="MAX_SAUDACAO"
+          :placeholder="sugestao()"
+          :aria-describedby="`${base}-saudacao-dica`"
+          class="w-full px-3 py-2.5 text-base rounded-xl bg-n-solid-1 ring-1 ring-inset ring-n-slate-7 border-0 !mb-0 text-n-slate-12 resize-none"
+        />
+        <p :id="`${base}-saudacao-dica`" class="m-0 text-sm text-n-slate-11">
+          {{ t(`${NS}.SAUDACAO_DICA`, { nome }) }}
         </p>
-      </template>
+      </section>
+
+      <section
+        data-voz
+        class="flex items-center gap-3 p-4 rounded-2xl bg-n-alpha-1 ring-1 ring-inset ring-n-weak"
+      >
+        <span
+          class="grid rounded-full place-items-center size-10 shrink-0 bg-n-teal-3"
+          aria-hidden="true"
+        >
+          <span class="i-lucide-audio-lines size-5 text-n-teal-11" />
+        </span>
+        <div class="flex flex-col flex-1 min-w-0 gap-0.5">
+          <p class="m-0 text-sm font-semibold text-n-slate-12">
+            {{ t(`${NS}.${voz || 'VOZ_A_ESCOLHER'}`) }}
+          </p>
+          <p class="m-0 text-sm text-n-slate-11">
+            {{
+              t(`${NS}.${voz ? 'VOZ_TEXTO' : 'VOZ_A_ESCOLHER_TEXTO'}`, {
+                nome,
+                canal,
+              })
+            }}
+          </p>
+        </div>
+      </section>
+
+      <div class="flex flex-col gap-1 p-3 text-sm rounded-xl bg-n-blue-2">
+        <p class="m-0 text-n-slate-12">{{ t(`${NS}.PASSAR`, { nome }) }}</p>
+        <a
+          v-if="podeEscolherQuemRecebe"
+          data-quem-recebe
+          :href="linkQuemRecebe"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="inline-flex items-center gap-1 font-medium underline min-h-11 w-fit text-n-blue-11"
+        >
+          {{ t(`${NS}.ESCOLHER_QUEM`) }}
+          <span class="i-lucide-external-link size-4" aria-hidden="true" />
+        </a>
+      </div>
+
+      <p class="flex items-start gap-2 m-0 text-sm text-n-slate-11">
+        <span class="i-lucide-lock size-4 mt-0.5 shrink-0" aria-hidden="true" />
+        {{ t(`${NS}.PRIVACIDADE`) }}
+      </p>
     </div>
 
     <template #rodape>

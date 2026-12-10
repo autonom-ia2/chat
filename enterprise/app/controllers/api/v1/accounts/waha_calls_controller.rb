@@ -12,7 +12,7 @@ class Api::V1::Accounts::WahaCallsController < Api::V1::Accounts::BaseController
   TAMANHO_DO_REF = 64
 
   before_action :exigir_a_flag
-  before_action :set_call, only: %i[accept reject terminate audio_token resumir] + ESPERA_E_PASSAGEM
+  before_action :set_call, only: %i[accept reject terminate audio_token agente resumir avisar_admin] + ESPERA_E_PASSAGEM
   before_action :exigir_quem_fez, only: %i[accept reject terminate]
   before_action :set_inbox, only: %i[chave mudar_chave mudar_limite musica trocar_musica apagar_musica]
   before_action :exigir_quem_gerencia_a_caixa, only: %i[mudar_chave mudar_limite trocar_musica apagar_musica]
@@ -69,6 +69,17 @@ class Api::V1::Accounts::WahaCallsController < Api::V1::Accounts::BaseController
     render json: { audio_url: atendimento.endereco_do_audio }
   end
 
+  # "Deixar com Bia" (#3530): a agente de IA da conversa atende já, sem esperar os toques. 422 quando não há agente que
+  # atenda esta ligação (desligada, sem "Atender ligações", sem a chave da conta ou parada) ou ela já parou de tocar.
+  def agente
+    decisao = Waha::Ligacoes::Ia::Decisao.new(@call)
+    agente = decisao.quem_atende
+    return render json: { error: 'no_agent' }, status: :unprocessable_entity if agente.nil? || @call.status != 'ringing' || !decisao.pode_prometer?
+
+    Waha::Ligacoes::AgenteAtendeJob.perform_later(@call.id, agente.id)
+    head :accepted
+  end
+
   # #3508: "Tentar de novo" o resumo de uma ligação gravada (desistiu, ou a conta já pôs crédito na OpenAI). O que já
   # tem resumo, ou está sendo feito agora, não começa outro: a conta pagaria duas vezes.
   def resumir
@@ -80,8 +91,23 @@ class Api::V1::Accounts::WahaCallsController < Api::V1::Accounts::BaseController
     head :accepted
   end
 
+  # #3530: a agente de IA não pôde atender (sem a chave da conta, sem crédito, chave recusada) e quem está na conversa
+  # toca "Avisar {admin}": os administradores da conta recebem o pedido. Uma vez por ligação, com a marca no registro:
+  # o segundo toque, de quem for, responde o mesmo sem avisar de novo. 422 na ligação em que a agente não ficou parada.
+  def avisar_admin
+    aviso = Waha::Ligacoes::AvisoAoAdmin.new(@call, Current.user)
+    return render json: { error: 'nothing_to_report' }, status: :unprocessable_entity unless aviso.cabe?
+
+    aviso.avisar!
+    render json: { avisado: true }
+  end
+
   # A ligação em curso de quem pediu (a página recarregou no meio dela), ou 204. Com a passagem que ele começou (#3599).
+  # `tocando=1` (#3530): quem abre ou recarrega a página com uma ligação já tocando para ele recebe o toque, com a agente
+  # de IA e a hora em que ela atende.
   def ativa
+    return tocando_agora if params[:tocando].present?
+
     call = Current.account.calls.waha.where(accepted_by_agent_id: Current.user.id, status: 'in_progress').order(:id).last
     return head :no_content if call.nil?
 
@@ -131,6 +157,11 @@ class Api::V1::Accounts::WahaCallsController < Api::V1::Accounts::BaseController
   end
 
   private
+
+  def tocando_agora
+    call = Waha::Ligacoes::Toque.tocando_para(Current.account, Current.user, pode_ver: ->(conversa) { policy(conversa).show? })
+    call ? render(json: Waha::Ligacoes::Dados.de(call).merge(tocando_ha: (Time.current - call.created_at).to_i)) : head(:no_content)
+  end
 
   def musica_da_caixa
     @musica_da_caixa ||= Waha::Ligacoes::Musica.new(@inbox)

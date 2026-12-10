@@ -15,6 +15,11 @@ class LigacoesWahaAPI extends ApiClient {
     return axios.post(`${this.url}/${id}/reject`);
   }
 
+  // "Deixar com Bia" (#3530): a agente de IA atende já.
+  deixarComAgente(id) {
+    return axios.post(`${this.url}/${id}/agente`);
+  }
+
   // `semResposta` (#3509): o cartão da ligação feita desistiu de esperar o cliente; a conversa diz "não atendeu".
   desligar(id, { semResposta = false } = {}) {
     return axios.post(
@@ -33,8 +38,17 @@ class LigacoesWahaAPI extends ApiClient {
     return axios.post(`${this.url}/${id}/resumir`);
   }
 
-  ativa() {
-    return axios.get(`${this.url}/ativa`);
+  // #3530: a agente de IA não pôde atender; avisa quem administra a conta (uma vez por ligação, o servidor garante).
+  avisarAdmin(id) {
+    return axios.post(`${this.url}/${id}/avisar_admin`);
+  }
+
+  // `tocando`: a ligação que já está tocando para esta pessoa (#3530), em vez da que está em curso.
+  ativa({ tocando = false } = {}) {
+    return axios.get(
+      `${this.url}/ativa`,
+      tocando ? { params: { tocando: 1 } } : {}
+    );
   }
 
   chave(inboxId) {

@@ -5,6 +5,7 @@ import AgenteStatus from '../AgenteStatus.vue';
 import AgenteInterruptor from '../AgenteInterruptor.vue';
 import AgenteBotao from '../AgenteBotao.vue';
 import MaisOpcoes from './MaisOpcoes.vue';
+import ParadaNoHeroi from './ParadaNoHeroi.vue';
 import { ESTADO, TRABALHANDO } from '../../utils/estadoDoAgente';
 
 // #1181 PR3 (protótipo T07, heroT07) — o único bloco navy da página: volta para a lista, foto, nome e
@@ -30,6 +31,8 @@ defineProps({
   rotuloInterruptor: { type: String, default: '' },
   // #3211 — o agente contratado: o rascunho dele mostra "Falta terminar" também para quem gerencia.
   contratado: { type: Boolean, default: false },
+  // #3530 — 'sem_credito' | 'chave_invalida': ligada, mas a OpenAI recusou a chave da conta.
+  parada: { type: String, default: '' },
 });
 
 const emit = defineEmits(['voltarLista', 'alternar', 'acaoPrincipal', 'mais']);
@@ -48,6 +51,11 @@ const textoDaAcao = (acao, passo) => {
   return acao === 'mudar' ? t(`${NS}.MUDAR`) : t(`${NS}.EDITAR_INSTRUCOES`);
 };
 // O estado ligado escrito ao lado do interruptor, quando não é "Atendendo".
+// Chaves por extenso: a trava de i18n confere cada uma.
+const TEXTO_PARADA = {
+  sem_credito: `${NS}.PARADA.LIGADA_SEM_CREDITO`,
+  chave_invalida: `${NS}.PARADA.LIGADA_CHAVE_INVALIDA`,
+};
 const TEXTO_LIGADO = {
   [ESTADO.NA_EQUIPE]: 'NA_EQUIPE',
   [ESTADO.AJUDANDO]: 'AJUDANDO',
@@ -132,11 +140,15 @@ const aoVoltar = evento => {
             </p>
           </div>
         </div>
+        <!-- #3530: parada pela chave da conta, no lugar do interruptor fica um selo que não se aperta (ligar e
+             desligar não resolve e podia pausar a agente); o caminho está no aviso logo abaixo. -->
         <div
           v-if="podeGerenciar && estado !== ESTADO.FALTA_TERMINAR"
-          class="[grid-area:sw] justify-self-start lg:ps-20"
+          class="flex flex-col gap-1 [grid-area:sw] justify-self-start lg:ps-20"
         >
+          <ParadaNoHeroi v-if="TEXTO_PARADA[parada]" :parada="parada" />
           <AgenteInterruptor
+            v-else
             data-interruptor
             :ligado="TRABALHANDO.includes(estado)"
             :texto-ligado="

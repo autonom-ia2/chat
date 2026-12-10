@@ -32,10 +32,11 @@ class Waha::Ligacoes::Ia::Atendimento
     nil
   end
 
-  # A agente desliga (despedida, silêncio do cliente, falha da OpenAI). `motivo` vira o `end_reason`.
+  # A agente desliga (despedida, silêncio do cliente, falha da OpenAI). `motivo` vira o `end_reason`. true quando foi
+  # este desligar que fechou o registro (false: já tinha fechado por outro caminho, como o cliente desligando).
   def desligar(motivo)
-    @call.with_lock do
-      next if @call.terminal?
+    encerrou = @call.with_lock do
+      next false if @call.terminal?
 
       begin
         @motor.encerrar(@call.provider_call_id)
@@ -43,12 +44,15 @@ class Waha::Ligacoes::Ia::Atendimento
         Rails.logger.warn("[voz] motor não desligou #{e.class}")
       end
       Waha::Ligacoes::Fim.encerrar!(@call, 'completed', end_reason: motivo, duration_seconds: duracao)
+      true
     end
     linha_do_fim
+    encerrou
   end
 
   # O áudio não abriu depois de atender: ninguém falou com o cliente. Desliga no motor e fecha como não atendida, com
   # a linha da conversa em "perdida" (o cliente fica com a ligação perdida e a equipe é avisada por quem chamou).
+  # true quando foi este que fechou o registro.
   def nao_falou(motivo)
     encerrou = @call.with_lock do
       next false if @call.terminal?
@@ -62,6 +66,7 @@ class Waha::Ligacoes::Ia::Atendimento
       true
     end
     Waha::Ligacoes::LinhaDaConversa.atualizar!(@call.inbox, @call.provider_call_id, 'missed', {}) if encerrou
+    encerrou
   end
 
   def self.nome_na_linha(call)
@@ -118,8 +123,10 @@ class Waha::Ligacoes::Ia::Atendimento
       @call.broadcast_voice_call_event('accepted', accepted_by_agent_id: nil, accepted_by_agent_name: @agent.name, agente_ia: true)
       true
     end
-    Waha::Ligacoes::LinhaDaConversa.atualizar!(@call.inbox, @call.provider_call_id, 'answered', 'agente' => @agent.name) if confirmou
-    confirmou
+    return false unless confirmou
+
+    Waha::Ligacoes::LinhaDaConversa.atualizar!(@call.inbox, @call.provider_call_id, 'answered', 'agente' => @agent.name, 'agente_ia' => true)
+    true
   end
 
   def marcar_conversa
@@ -131,7 +138,7 @@ class Waha::Ligacoes::Ia::Atendimento
     return unless @call.status == 'completed'
 
     Waha::Ligacoes::LinhaDaConversa.atualizar!(@call.inbox, @call.provider_call_id, 'ended',
-                                               'agente' => @agent.name, 'duracao' => @call.duration_seconds,
+                                               'agente' => @agent.name, 'agente_ia' => true, 'duracao' => @call.duration_seconds,
                                                'caiu' => Waha::Ligacoes::Status::CAIU.include?(@call.end_reason) || nil)
   end
 

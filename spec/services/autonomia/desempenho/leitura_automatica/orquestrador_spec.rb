@@ -171,10 +171,12 @@ RSpec.describe Autonomia::Desempenho::LeituraAutomatica::Orquestrador do
       rodada = rodar
 
       corpo = corpos.first
-      expect(corpo['instructions']).to eq("#{ficha.chave_de_leitura}#{Autonomia::Desempenho::LeituraAutomatica::Leitor::CONVERSA_E_DADO}")
+      # No gpt-6.2-sol a instrução vai como 1ª mensagem developer do input (#3582), e a conversa vem logo depois.
+      instrucao = "#{ficha.chave_de_leitura}#{Autonomia::Desempenho::LeituraAutomatica::Leitor::CONVERSA_E_DADO}"
+      expect(corpo.dig('input', 0)).to eq('role' => 'developer', 'content' => [{ 'type' => 'input_text', 'text' => instrucao }])
       expect(corpo).to include('model' => 'gpt-6.2-sol', 'store' => false, 'prompt_cache_key' => "painel_leitura:#{account.id}:#{ficha.id}",
                                'reasoning' => { 'effort' => 'high' })
-      expect(corpo.dig('input', 0, 'content', 0, 'text')).to start_with("=== CONVERSA #{nova.display_id} |")
+      expect(corpo.dig('input', 1, 'content', 0, 'text')).to start_with("=== CONVERSA #{nova.display_id} |")
       expect(corpo.dig('text', 'format')).to include('type' => 'json_schema', 'strict' => true, 'name' => 'procuras')
       expect(Crm::AiUsageEvent.where(account_id: account.id).pluck(:feature)).to eq(['painel_leitura'])
       expect(rodada.custo_usd).to eq(Crm::AiUsageEvent.where(account_id: account.id).sum(:cost_estimate))
@@ -518,7 +520,7 @@ RSpec.describe Autonomia::Desempenho::LeituraAutomatica::Orquestrador do
       stub_request(:post, url).to_return do |request|
         corpo = JSON.parse(request.body)
         corpos << corpo
-        raise Net::ReadTimeout if corpo.dig('input', 0, 'content', 0, 'text').include?("CONVERSA #{primeira.display_id} ")
+        raise Net::ReadTimeout if corpo.dig('input', 1, 'content', 0, 'text').include?("CONVERSA #{primeira.display_id} ")
 
         { status: 200, body: { id: 'r', output_text: { 'procuras' => [procura('inicio' => '10-21 15:00', 'fim' => '10-21 15:01')] }.to_json,
                                usage: { input_tokens: 1, output_tokens: 1 } }.to_json, headers: { 'Content-Type' => 'application/json' } }

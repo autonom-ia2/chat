@@ -13,6 +13,7 @@ Mede o quanto o agente acha e responde certo em cada formato de material. Roda s
 | `ingerir.rb` | cria conta e agente novos e ingere um material pela pipeline real; imprime o id do agente |
 | `rodar.sh` | grava a chave só no banco local, ingere cada base, roda o placar e apaga a chave no fim |
 | `baixar_reais.sh` | baixa os documentos reais e públicos para fora do repo |
+| `gerar_bases_2b.rb` | gera as bases sintéticas `csv.csv` e `pptx.pptx` (#3536) |
 | `bases/` | as bases sintéticas: empresas fictícias, sem nenhum dado real |
 
 Perguntas e gabaritos: `docs/audit/2026-10-31-rag-v2-f0/gabaritos/`.
@@ -39,6 +40,9 @@ TETO_USD=0.30 RESPOSTA=1 SAIDA=$TMPDIR/rag_placar/saida script/rag_placar/rodar.
   mede o caminho de hoje. As duas rodadas no mesmo código comparam a mudança contra a main.
   Os formatos além do PDF (#3536) leem pela estrutura com `rag_corte_formatos`, que está na lista de produção desde
   09/12/2026: para medir o caminho antigo, rode num commit anterior a ela.
+- **Fileiras por trecho.** `RAG_LINHAS_POR_TRECHO=<n>` muda quantas fileiras da planilha (XLSX e CSV) vão em cada
+  trecho (`PlanilhaBlocos::LINHAS_POR_TRECHO`), para medir o valor sem mudar o código. Vale também no
+  `medida_sem_ia.rb`.
 - **Segmento.** `RAG_SEGMENTO=seguros/corretora` faz o agente nascer com a marca de base desse segmento, como numa
   conta de seguros em produção, e a resposta recebe o bloco do segmento. Sem ela, o agente fica sem base. O segmento
   depende da base, não é flag: nas condições gerais de seguro baixadas por `baixar_reais.sh` (`pdf.pdf`, auto,
@@ -57,7 +61,7 @@ TETO_USD=0.30 RESPOSTA=1 SAIDA=$TMPDIR/rag_placar/saida script/rag_placar/rodar.
 - **Foto.** As fotos vão separadas por vírgula (`foto:bases/foto-1.jpg,bases/foto-2.jpg:...`) e viram materiais do
   mesmo agente.
 - **Medida por formato (09/12/2026).** `script/rag_placar/formatos/gerar.rb <pasta>` grava o mesmo material de seguro
-  fictício (`formatos/conteudo.yml`) em TXT, PDF, DOCX, MD, JSON, PPTX e XLSX; o gabarito é
+  fictício (`formatos/conteudo.yml`) em TXT, PDF, DOCX, MD, JSON, PPTX, XLSX e CSV; o gabarito é
   `docs/audit/2026-12-09-base-conhecimento/gabaritos/formatos.yml`. `MEDIR_COMO_SISTEMA=1` mede cada base pelo
   `medir_base_do_sistema.rb` (continuação com `antes:`, reescrita da busca e corte do prompt, só com a busca híbrida), e
   `RODADAS=2` repete a medida e a resposta (o juiz oscila, #3583). Com `RODADAS`, o `TETO_USD` vale para cada
@@ -65,5 +69,4 @@ TETO_USD=0.30 RESPOSTA=1 SAIDA=$TMPDIR/rag_placar/saida script/rag_placar/rodar.
   entra mais de uma vez (`link+pdf-certo:...`).
 - **Link para arquivo.** `link:http://127.0.0.1:<porta>/<arquivo>:<perguntas>` baixa de verdade de um servidor de teste
   local (SafeFetch e ArquivoDoLink); só a trava de endereço local sai, e só no processo da régua.
-- **PPTX.** A leitura existe, mas o envio pela tela ainda recusa o tipo (2b): a régua grava a fonte sem a validação do
-  tipo e marca o resultado com `pptx_fora_da_tela`.
+- **PPTX e CSV.** Aceitos pela tela desde o 2b (#3536): a régua os grava com a validação de sempre.

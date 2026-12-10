@@ -33,6 +33,59 @@ RSpec.describe Autonomia::Agents::Voz::Ferramentas do
     expect(Notification.where(notification_type: 'conversation_handoff_request').count).to eq(0)
   end
 
+  it 'o que o cliente pediu vira nota privada na conversa, para quem for atender saber para quê (#3530)' do
+    account.enable_features!(Autonomia::Agents::AgenteSoInforma::FLAG)
+    robo = create(:agent_bot, account: account)
+    Autonomia::Agents::AgentInbox.create!(agent: agent, inbox: inbox, account: account, agent_bot: robo)
+    allow(Autonomia::Agents::AgenteSoInforma).to receive(:fala_comecou!)
+    allow(Autonomia::Agents::AgenteSoInforma).to receive(:fala_terminou!).with(conversation).and_return('agendada')
+
+    ferramentas.executar('chamar_alguem_da_equipe', '{"motivo":"quer mudar a data da visita"}', call_id: 'c1')
+
+    nota = conversation.messages.where(private: true).last
+    expect(nota.content).to eq('Na ligação, o cliente pediu para falar com uma pessoa: quer mudar a data da visita')
+    expect(nota.content_attributes).to include(Autonomia::Agents::Voz::AvisoAEquipe::MARCA_DA_NOTA => true)
+    expect(nota.sender).to eq(robo)
+    expect(conversation.messages.where(private: false, message_type: :outgoing)).to be_empty
+  end
+
+  it 'sem motivo, não há nota' do
+    account.enable_features!(Autonomia::Agents::AgenteSoInforma::FLAG)
+    allow(Autonomia::Agents::AgenteSoInforma).to receive(:fala_comecou!)
+    allow(Autonomia::Agents::AgenteSoInforma).to receive(:fala_terminou!).with(conversation).and_return('agendada')
+
+    ferramentas.executar('chamar_alguem_da_equipe', '{}', call_id: 'c1')
+
+    expect(conversation.messages.where(private: true)).to be_empty
+  end
+
+  it 'sem conseguir avisar e sem motivo, não diz que ficou registrado' do
+    allow(Autonomia::Agents::Voz::AvisoAEquipe).to receive(:avisar_quem_cuida).and_return(false)
+
+    saida, = ferramentas.executar('chamar_alguem_da_equipe', '{}', call_id: 'c1')
+
+    expect(JSON.parse(saida)).to include('ok' => false)
+    expect(JSON.parse(saida)['aviso']).not_to include('registrado')
+  end
+
+  it 'sem conseguir avisar, com o motivo anotado, diz que o pedido ficou registrado' do
+    allow(Autonomia::Agents::Voz::AvisoAEquipe).to receive(:avisar_quem_cuida).and_return(false)
+
+    saida, = ferramentas.executar('chamar_alguem_da_equipe', '{"motivo":"quer falar com o gerente"}', call_id: 'c1')
+
+    expect(JSON.parse(saida)['aviso']).to include('ficou registrado na conversa')
+  end
+
+  it 'sem conseguir avisar e com a nota deste pedido falhando, não diz que ficou registrado (mesmo com outra nota recente)' do
+    allow(Autonomia::Agents::Voz::AvisoAEquipe).to receive(:avisar_quem_cuida).and_return(false)
+    ferramentas.executar('chamar_alguem_da_equipe', '{"motivo":"pedido anterior"}', call_id: 'c1')
+    allow(Messages::MessageBuilder).to receive(:new).and_raise(StandardError)
+
+    saida, = ferramentas.executar('chamar_alguem_da_equipe', '{"motivo":"pedido novo"}', call_id: 'c2')
+
+    expect(JSON.parse(saida)['aviso']).not_to include('registrado')
+  end
+
   %w[adiada_pelo_intervalo ja_adiada].each do |desfecho|
     it "a avaliação da Atribuição ficou para o fim do intervalo (#{desfecho}): conta como aviso, sem pedido aos administradores" do
       account.enable_features!(Autonomia::Agents::AgenteSoInforma::FLAG)

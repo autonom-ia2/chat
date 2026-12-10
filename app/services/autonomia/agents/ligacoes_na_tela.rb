@@ -8,23 +8,33 @@
 # - `chave_propria`: a conta tem a chave de IA dela (`crm_kanban_ai`). A voz nunca usa a chave da plataforma;
 # - `voz`: 'feminina' ou 'masculina' quando já escolhida (`config['voice']`); nil = escolhida na primeira ligação;
 # - `atende`: o agente está atendendo cliente agora (`atende_cliente?`). Desligado no topo da página, a ponte não o chama
-#   (Waha::Ligacoes::Ia::Decisao), e a linha não pode dizer que ele atende.
+#   (Waha::Ligacoes::Ia::Decisao), e a linha não pode dizer que ele atende;
+# - `parada`: 'sem_credito' ou 'chave_invalida' quando a OpenAI recusou a última ligação (Voz::Parada), senão nil.
 module Autonomia::Agents::LigacoesNaTela
   FLAG = 'agente_de_voz'.freeze
 
   module_function
 
-  def para(agent)
-    # As ligações do WhatsApp moram no Enterprise (Waha::Ligacoes), como a aba da caixa (_inbox.json.jbuilder).
-    return unless ChatwootApp.enterprise?
-    return unless agent.account.feature_enabled?(FLAG) && agent.account.feature_enabled?(Waha::Ligacoes::Chave::FLAG)
+  # `conta`: o que é da conta (`da_conta`), lido uma vez por resposta. A lista de agentes passa o mesmo para todos.
+  def para(agent, conta: da_conta(agent.account))
+    return if conta.nil?
 
-    { 'regra' => agent.ligacoes, 'canal' => canal(agent), 'chave_propria' => chave_propria?(agent.account), 'voz' => voz(agent),
-      'atende' => agent.atende_cliente? }
+    { 'regra' => agent.ligacoes, 'canal' => canal(agent), 'chave_propria' => conta['chave_propria'], 'voz' => voz(agent),
+      'atende' => agent.atende_cliente?, 'parada' => conta['parada'] }
   end
 
+  # nil sem as flags: nada é lido. Com elas, a chave e a parada da conta (Redis e hook) uma vez.
+  def da_conta(account)
+    # As ligações do WhatsApp moram no Enterprise (Waha::Ligacoes), como a aba da caixa (_inbox.json.jbuilder).
+    return unless ChatwootApp.enterprise?
+    return unless account.feature_enabled?(FLAG) && account.feature_enabled?(Waha::Ligacoes::Chave::FLAG)
+
+    { 'chave_propria' => chave_propria?(account), 'parada' => Autonomia::Agents::Voz::Parada.motivo(account.id) }
+  end
+
+  # Sobre os vínculos já carregados (a lista os traz com `agent_inboxes: { inbox: :channel }`): sem consulta por agente.
   def canal(agent)
-    caixas = agent.agent_inboxes.kept.porta.includes(inbox: :channel).order(:id).map(&:inbox)
+    caixas = portas(agent)
     que_liga = caixas.find { |inbox| recebe_ligacao?(inbox) }
     # Nenhuma liga: a caixa WhatsApp vem primeiro, porque é nela que a pessoa liga as ligações.
     caixa = que_liga || caixas.find { |inbox| inbox.channel.try(:waha_provider?) } || caixas.first
@@ -32,6 +42,13 @@ module Autonomia::Agents::LigacoesNaTela
 
     { 'id' => caixa.id, 'nome' => caixa.name, 'recebe_ligacao' => que_liga.present?,
       'whatsapp' => caixa.channel.try(:waha_provider?) == true, 'com_horario' => caixa.working_hours_enabled? }
+  end
+
+  # A lista já traz caixa e canal; na página (show) o Preloader os carrega de uma vez (e pula o que já veio).
+  def portas(agent)
+    vinculos = agent.agent_inboxes.select { |vinculo| vinculo.deleted_at.nil? && vinculo.porta? }.sort_by(&:id)
+    ActiveRecord::Associations::Preloader.new(records: vinculos, associations: { inbox: :channel }).call
+    vinculos.map(&:inbox)
   end
 
   def recebe_ligacao?(inbox)

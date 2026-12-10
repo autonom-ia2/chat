@@ -1210,6 +1210,7 @@ Rails.application.routes.draw do
                 post :reject
                 post :terminate
                 post :audio_token
+                post :agente
                 post :resumir
                 # #3512: espera com música e passar a ligação para um colega.
                 post :hold
@@ -1221,6 +1222,8 @@ Rails.application.routes.draw do
                 post 'passagem/cancelar', action: :cancelar_passagem
                 post 'passagem/conectou', action: :passagem_conectou
                 post 'passagem/concluir', action: :concluir_passagem
+                # #3530: a agente de IA não pôde atender; quem está na conversa avisa o administrador.
+                post :avisar_admin
               end
               collection do
                 get :ativa

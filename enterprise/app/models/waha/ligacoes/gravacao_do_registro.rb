@@ -21,7 +21,9 @@ module Waha::Ligacoes::GravacaoDoRegistro
 
     dados = meta.to_h
     resumo = Waha::Ligacoes::Resumo.visivel(self)&.except('cadeia')
-    { gravacao: dados['gravacao'], resumo: resumo, falas: dados['falas'] }.compact
+    # #3530: o administrador já foi avisado de que a agente de IA não pôde atender (a linha diz "Avisamos…").
+    admin_avisado = (true if dados[Waha::Ligacoes::AvisoAoAdmin::MARCA].present?)
+    { gravacao: dados['gravacao'], resumo: resumo, falas: dados['falas'], admin_avisado: admin_avisado }.compact
   end
 
   private

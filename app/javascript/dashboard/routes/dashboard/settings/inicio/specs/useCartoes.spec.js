@@ -236,9 +236,35 @@ describe('useCartoes', () => {
     const canais = cartoes.grupos.value.find(g => g.id === 'CANAIS').cartoes[0];
     expect(canais.estado).toEqual({
       tipo: 'erro',
-      texto: 'Precisa reconectar: 1 canal',
+      texto: 'Precisa da sua atenção: 1 canal',
     });
     expect(cartoes.primeiraPendencia.value.id).toBe('CANAIS');
+    listas['inboxes/getInboxes'] = [{ id: 1 }, { id: 2 }];
+  });
+
+  // #3614: o WhatsApp do celular desconectado também pede a pessoa; em conserto, não (o problema é nosso).
+  it('WhatsApp do celular desconectado conta no cartão de canais; em conserto, não', () => {
+    listas['inboxes/getInboxes'] = [
+      { id: 1 },
+      { id: 2, reauthorization_required: true },
+      { id: 3, waha_desconectada: true, waha_desconectada_desde: 1 },
+      { id: 4, waha_desconectada: true, waha_motivo: 'banned' },
+      { id: 5, waha_desconectada: true, waha_motivo: 'engine_issue' },
+    ];
+    const canais = montar().grupos.value.find(g => g.id === 'CANAIS')
+      .cartoes[0];
+    expect(canais.estado).toEqual({
+      tipo: 'erro',
+      texto: 'Precisa da sua atenção: 3 canais',
+    });
+
+    listas['inboxes/getInboxes'] = [
+      { id: 1 },
+      { id: 5, waha_desconectada: true, waha_motivo: 'engine_issue' },
+    ];
+    const soConserto = montar().grupos.value.find(g => g.id === 'CANAIS')
+      .cartoes[0];
+    expect(soConserto.estado.tipo).not.toBe('erro');
     listas['inboxes/getInboxes'] = [{ id: 1 }, { id: 2 }];
   });
 

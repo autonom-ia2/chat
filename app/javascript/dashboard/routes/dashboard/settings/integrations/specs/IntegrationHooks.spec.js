@@ -17,7 +17,7 @@ vi.mock('dashboard/composables/useIntegrationHook', () => ({
 
 const VOLTAR = '/app/accounts/1/agentes/7';
 
-const montar = ({ dispatch, integracoes = [] }) => {
+const montar = ({ dispatch, integracoes = [], query = { voltar: VOLTAR } }) => {
   const getters = reactive({
     'integrations/getUIFlags': { isFetching: false },
     'integrations/getAppIntegrations': integracoes,
@@ -37,12 +37,18 @@ const montar = ({ dispatch, integracoes = [] }) => {
       mocks: {
         $t: key => key,
         $store: store,
-        $route: { query: { voltar: VOLTAR }, params: { accountId: '1' } },
+        $route: { query, params: { accountId: '1' } },
         $router: { push },
       },
       stubs: {
-        SettingsLayout: { template: '<div><slot name="body" /></div>' },
-        BaseSettingsHeader: true,
+        SettingsLayout: {
+          template: '<div><slot name="header" /><slot name="body" /></div>',
+        },
+        BaseSettingsHeader: {
+          name: 'BaseSettingsHeader',
+          props: ['backButtonLabel'],
+          template: '<header />',
+        },
         ChaveDaIaDaConta: true,
         SingleIntegrationHooks: true,
         MultipleIntegrationHooks: true,
@@ -94,5 +100,46 @@ describe('IntegrationHooks (#3530)', () => {
     expect(botoes).toHaveLength(1);
     await botoes[0].trigger('click');
     expect(push).toHaveBeenCalledWith(VOLTAR);
+  });
+
+  it('quem veio de outra tela vê só "Salvar e voltar": o cartão com "Conectar" fica de fora', async () => {
+    integration.value = { id: 'crm_kanban_ai', hooks: [] };
+    const integracoes = [{ id: 'crm_kanban_ai' }];
+    const veio = montar({ dispatch: vi.fn(async () => {}), integracoes });
+    await flushPromises();
+    expect(
+      veio.wrapper.findComponent({ name: 'SingleIntegrationHooks' }).exists()
+    ).toBe(false);
+
+    const direto = montar({
+      dispatch: vi.fn(async () => {}),
+      integracoes,
+      query: {},
+    });
+    await flushPromises();
+    expect(
+      direto.wrapper.findComponent({ name: 'SingleIntegrationHooks' }).exists()
+    ).toBe(true);
+  });
+
+  it('quem veio de outra tela não vê "‹ Integrações": a faixa da chave leva de volta; com um "voltar" que não vale, ele aparece', async () => {
+    integration.value = { id: 'crm_kanban_ai', hooks: [] };
+    const integracoes = [{ id: 'crm_kanban_ai' }];
+    const voltarDe = ({ wrapper }) =>
+      wrapper
+        .findComponent({ name: 'BaseSettingsHeader' })
+        .props('backButtonLabel');
+
+    const veio = montar({ dispatch: vi.fn(async () => {}), integracoes });
+    await flushPromises();
+    expect(voltarDe(veio)).toBe('');
+
+    const invalido = montar({
+      dispatch: vi.fn(async () => {}),
+      integracoes,
+      query: { voltar: 'https://outro-site.example' },
+    });
+    await flushPromises();
+    expect(voltarDe(invalido)).toBe('INTEGRATION_SETTINGS.HEADER');
   });
 });

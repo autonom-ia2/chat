@@ -44,12 +44,15 @@ quando há ligação em andamento.
 ### Se a espera passar do limite
 
 - **Aos 30 min**, as ligações que ainda estiverem em curso são desligadas pela agente. O registro fica "encerrada" com
-  `end_reason = agent_disconnected`, e a equipe é avisada pela IA de Atribuição (motivo `ai_unavailable`), como numa
-  queda da OpenAI. O cliente ouve a ligação cair.
+  `end_reason = agent_disconnected` e passa pelo fim ruim (`Waha::Ligacoes::Ia::FimRuim`, #3606): o cliente ouve a
+  ligação cair, e a equipe recebe uma nota com o motivo ("o serviço de voz parou") e o próximo passo ("chame o cliente
+  por escrito nesta conversa") e é avisada (motivo `ai_unavailable`). Ao cliente não vai texto fixo (R19).
 - **Se a ponte for morta antes de encerrar**, por exemplo quando outro deploy, menos de 30 min depois, termina a
-  instância antiga, ou quando o docker chega ao `SIGKILL`: a ponte não fecha o registro. O cliente para de ouvir a
-  agente e desliga, e o `Waha::Ligacoes::StatusJob` fecha o registro quando o motor avisa o fim. A equipe não recebe o
-  aviso da Atribuição.
+  instância antiga, ou quando o docker chega ao `SIGKILL`: a ponte não fecha o registro, e o sinal de vida da ligação
+  (`voz:ligacao:viva:<id>` no Redis, renovado a cada 5 s, vale 20 s) para de ser renovado. O
+  `Waha::Ligacoes::Ia::SemPonteJob` (a cada minuto) encerra no motor a ligação sem sinal e a leva ao fim ruim. Se o
+  cliente desligar antes, o `StatusJob` fecha o registro, e o mesmo job manda o fim ruim pela falta da marca
+  `ponte_fim` no registro. Entre a morte da ponte e o fim, o cliente fica em silêncio por até ~80 s.
 - **Se a AWS falhar ao acompanhar a ponte** (limite de chamadas, falha passageira), a espera tenta de novo a cada 10 s até
   o prazo, e a blue não para antes. O log mostra só o código do erro (por exemplo `ThrottlingException`), nunca a
   mensagem crua, que traz o ARN de quem chamou (#2032). Se o erro não passar, a blue para no fim do prazo (2.000 s de
@@ -64,8 +67,8 @@ quando há ligação em andamento.
   não terminou a tempo", e a instância para assim mesmo. As ligações que sobraram caem como no item anterior.
 
 - **Se o deploy falhar depois da troca dos workers**, a limpeza dá `stop --no-block` na ponte da green e depois
-  termina a green. Uma ligação que a green pegou nesse intervalo cai sem que a ponte feche o registro. Quem fecha é o
-  `StatusJob`, quando o cliente desliga.
+  termina a green. Uma ligação que a green pegou nesse intervalo cai sem que a ponte feche o registro: quem fecha é o
+  `SemPonteJob` (ou o `StatusJob`, se o cliente desligar antes), e o cliente e a equipe recebem o fim ruim.
 
 ## Rollback
 

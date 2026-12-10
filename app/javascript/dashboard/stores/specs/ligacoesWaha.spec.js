@@ -37,6 +37,30 @@ describe('ligações da caixa WAHA no painel (#3502)', () => {
     });
   });
 
+  it('o toque já traz a agente de IA e a hora em que ela atende (#3530): o cartão não abre com "Recusar"', () => {
+    ligacoes.tocou(
+      toque(1, {
+        agente: 'Bia',
+        agente_ate: 1800000000,
+        tocando_ha: 10,
+      })
+    );
+    ligacoes.tocou(toque(2));
+
+    expect(ligacoes.ligacoes.find(l => l.id === 1)).toMatchObject({
+      agente: 'Bia',
+      agenteAte: 1800000000000,
+      // O limite do toque conta de quando ele começou, não de quando a página abriu.
+    });
+    expect(
+      Date.now() - ligacoes.ligacoes.find(l => l.id === 1).chegouEm
+    ).toBeGreaterThanOrEqual(10000);
+    expect(ligacoes.ligacoes.find(l => l.id === 2)).toMatchObject({
+      agente: '',
+      agenteAte: null,
+    });
+  });
+
   it('um colega atendeu: o cartão que ainda toca diz quem; eu em outra aba: sai do caminho', () => {
     ligacoes.tocou(toque(1));
     ligacoes.tocou(toque(2));
@@ -149,6 +173,60 @@ describe('ligações da caixa WAHA no painel (#3502)', () => {
       estado: ESTADOS.RECONECTANDO,
       inicio: 1700000000000,
     });
+  });
+
+  it('#3530: conta os toques até a agente de IA e mostra quem atendeu quando é ela', () => {
+    ligacoes.tocou(toque(1));
+    const antes = Date.now();
+    ligacoes.agenteVaiAtender({ id: 1, agente: 'Bia', segundos: 10 });
+
+    expect(ligacoes.ligacoes[0].agente).toBe('Bia');
+    expect(ligacoes.ligacoes[0].agenteAte).toBeGreaterThanOrEqual(
+      antes + 10000
+    );
+
+    ligacoes.atendida(
+      {
+        id: 1,
+        accepted_by_agent_id: null,
+        accepted_by_agent_name: 'Bia',
+        agente_ia: true,
+      },
+      7
+    );
+
+    expect(ligacoes.ligacoes[0]).toMatchObject({
+      estado: ESTADOS.POR_COLEGA,
+      colega: 'Bia',
+      agenteIa: true,
+      agenteAte: null,
+    });
+  });
+
+  it('#3530: guarda as falas ao vivo por ligação e solta no fim', () => {
+    ligacoes.fala({
+      id: 1,
+      call_id: 'abc',
+      lado: 'agente',
+      texto: 'Oi!',
+      t: 1,
+    });
+    ligacoes.fala({
+      id: 1,
+      call_id: 'abc',
+      lado: 'cliente',
+      texto: 'Olá',
+      t: 3,
+    });
+
+    expect(ligacoes.falas.abc).toEqual([
+      { lado: 'agente', texto: 'Oi!', t: 1 },
+      { lado: 'cliente', texto: 'Olá', t: 3 },
+    ]);
+
+    ligacoes.terminou({ id: 1, call_id: 'abc', end_reason: 'agent_hangup' });
+
+    expect(ligacoes.falas.abc).toBeUndefined();
   });
 });
 
