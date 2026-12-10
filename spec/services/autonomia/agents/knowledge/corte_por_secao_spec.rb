@@ -362,4 +362,28 @@ RSpec.describe Autonomia::Agents::Knowledge::CortePorSecao do
     expect(itens.size).to eq(300)
     expect(itens).to all(satisfy { |item| trechos[item[:metadata][:trecho_da_secao]][:text].include?(item[:text].split("\n\n", 2).last) })
   end
+
+  # #3543 — no site lido inteiro, cada página é uma seção de topo cujos blocos levam o endereço dela.
+  describe 'site with one section per page' do
+    def pagina(nome, texto, endereco)
+      [{ tipo: :titulo, nivel: 0, texto: nome, endereco: endereco }, { tipo: :paragrafo, texto: texto, endereco: endereco }]
+    end
+
+    it 'puts the address of the page in each passage, and a small page does not join the next one' do
+      blocos = pagina('Planos', 'Bolo de cenoura: R$ 40.', 'https://loja.com.br/planos') +
+               pagina('contato', 'WhatsApp 11 99999-0000.', 'https://loja.com.br/contato')
+
+      trechos = described_class.new(blocos, documento: 'loja.com.br').trechos
+
+      expect(trechos.map { |trecho| trecho.dig(:metadata, :endereco) })
+        .to eq(%w[https://loja.com.br/planos https://loja.com.br/contato])
+      expect(trechos.first[:text]).to eq("loja.com.br › Planos\n\nBolo de cenoura: R$ 40.")
+    end
+
+    it 'gives no address to a document that is not a site' do
+      trechos = described_class.new([{ tipo: :paragrafo, texto: 'Texto.' }], documento: 'manual').trechos
+
+      expect(trechos.first[:metadata]).not_to have_key(:endereco)
+    end
+  end
 end

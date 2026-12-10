@@ -1,6 +1,6 @@
 # Demo do protótipo #3543 (ler as outras páginas do site colado). Só no banco da demo (`bin/demo seed <slug> <este arquivo>`).
 # Conta 1 com Agentes e Fase 2 ligados e a agente Bia (id fixo 3543, para o jornadas.json abrir a página dela) com um site
-# em cada estado da tela. O backend da leitura das subpáginas ainda não existe: o seed grava direto o que ele vai gravar,
+# em cada estado da tela. O seed grava direto o que a leitura do site (Processors::Site) grava, sem ler nada,
 # no formato combinado em app/javascript/dashboard/routes/dashboard/autonomia/agentes/utils/siteLido.js
 # (`metadata.site`). Nenhuma chave de IA; nada é lido de verdade (a demo comum não roda o Sidekiq).
 abort 'só em development' unless Rails.env.development?
@@ -25,22 +25,48 @@ bia.assign_attributes(
 bia.save!
 bia.sources.destroy_all
 
-def pagina(caminho, titulo = nil)
-  { 'titulo' => titulo, 'url' => "https://hub2you.ai#{caminho}" }
+# Cada site com as próprias páginas e os próprios títulos (o <title> de cada uma, como o servidor lê). Página sem título
+# (a de fora, que não foi aberta, e a que não tem <title> nem h1) fica sem: a tela mostra a última parte do endereço como
+# está (ajuste 4 do Rodrigo, 10/12/2026).
+def paginas(dominio, lista)
+  lista.map { |caminho, titulo| { 'titulo' => titulo, 'url' => "https://#{dominio}#{caminho}" } }
 end
 
-TITULOS = ['Hub2You: atendimento com IA no WhatsApp', 'Planos e preços', 'Como funciona', 'Agentes prontos',
-           'Perguntas frequentes', 'Fale com a gente', 'Seguros', 'Imobiliárias', 'Clínicas', 'Cases de clientes',
-           'Integrações', 'Segurança e LGPD', 'Blog', 'Trabalhe conosco', 'Parceiros', 'Termos de uso', 'Privacidade',
-           'Central de ajuda', 'Novidades', 'Sobre nós'].freeze
-CAMINHOS = %w[/ /planos /como-funciona /agentes /faq /contato /seguros /imobiliarias /clinicas /cases /integracoes
-              /seguranca /blog /vagas /parceiros /termos /privacidade /ajuda /novidades /sobre].freeze
-LIDAS = CAMINHOS.zip(TITULOS).map { |caminho, titulo| pagina(caminho, titulo) }.freeze
-# Achadas no sitemap e não abertas: sem título (a tela mostra o caminho).
-DE_FORA = %w[/blog/whatsapp-oficial /blog/ia-no-atendimento /blog/funil-de-vendas /blog/lgpd-no-whatsapp
-             /blog/chatbot-ou-agente /blog/atendimento-24h /blog/case-corretora /blog/case-clinica /blog/precos-de-ia
-             /blog/metricas /blog/whatsapp-business /blog/automacao /blog/vendas-pelo-whatsapp /blog/onboarding]
-          .map { |caminho| pagina(caminho) }.freeze
+HUB2YOU = paginas('hub2you.ai', [
+                    ['/', 'Hub2You: atendimento com IA no WhatsApp'], ['/planos', 'Planos e preços'],
+                    ['/como-funciona', 'Como funciona'], ['/agentes', 'Agentes prontos'], ['/faq', 'Perguntas frequentes'],
+                    ['/contato', 'Fale com a gente'], ['/seguros', 'Para corretoras de seguros'], ['/imobiliarias', 'Para imobiliárias'],
+                    ['/clinicas', 'Para clínicas'], ['/cases', 'Cases de clientes'], ['/integracoes', 'Integrações'],
+                    ['/novidades', nil]
+                  ]).freeze
+CORRETORA = paginas('corretoraexemplo.com.br', [
+                      ['/', 'Corretora Exemplo | Seguros com quem entende'], ['/seguro-auto', 'Seguro auto'],
+                      ['/seguro-residencial', 'Seguro residencial'], ['/seguro-de-vida', 'Seguro de vida'],
+                      ['/seguro-viagem', 'Seguro viagem'], ['/plano-de-saude', 'Plano de saúde'], ['/consorcio', 'Consórcio'],
+                      ['/previdencia', 'Previdência privada'], ['/empresarial', 'Seguro empresarial'], ['/cotacao', 'Cotação online'],
+                      ['/duvidas', 'Dúvidas frequentes'], ['/contato', 'Fale com um corretor'], ['/sobre', 'Quem somos'],
+                      ['/seguradoras', 'Seguradoras parceiras'], ['/sinistro', 'Sinistro: o que fazer'],
+                      ['/depoimentos', 'O que os clientes dizem'], ['/blog', 'Blog da Corretora Exemplo'],
+                      ['/trabalhe-conosco', 'Trabalhe conosco'], ['/privacidade', 'Política de privacidade'], ['/termos', 'Termos de uso']
+                    ]).freeze
+# Achadas no sitemap e não abertas: sem título.
+CORRETORA_DE_FORA = paginas('corretoraexemplo.com.br',
+                            %w[/blog/franquia-do-seguro-auto /blog/carro-reserva /blog/seguro-para-motorista-de-app
+                               /blog/vistoria-previa /blog/bonus-na-renovacao /blog/seguro-de-celular /blog/assistencia-24h
+                               /blog/seguro-fianca /blog/vida-em-grupo /blog/portabilidade-de-plano /blog/carencia-do-plano
+                               /blog/consorcio-ou-financiamento /blog/previdencia-pgbl-ou-vgbl /blog/como-acionar-o-seguro]
+                              .map { |caminho| [caminho, nil] }).freeze
+CLINICA = paginas('clinicaexemplo.com.br', [
+                    ['/', 'Clínica Exemplo | Saúde da família'], ['/especialidades', 'Especialidades'], ['/convenios', 'Convênios aceitos'],
+                    ['/exames', 'Exames'], ['/agendar', 'Agende sua consulta'], ['/medicos', 'Nosso corpo clínico'],
+                    ['/check-up', 'Check-up completo'], ['/vacinas', 'Vacinas'], ['/unidades', 'Unidades e horários'],
+                    ['/duvidas', 'Dúvidas frequentes'], ['/sobre', 'Sobre a clínica']
+                  ]).freeze
+ACADEMIA = paginas('academiaexemplo.com.br', [
+                     ['/', 'Academia Exemplo — treine perto de casa'], ['/modalidades', 'Modalidades'], ['/horarios', 'Horários das aulas'],
+                     ['/personal', 'Personal trainer'], ['/avaliacao', 'Avaliação física'], ['/unidades', 'Nossas unidades'],
+                     ['/aula-experimental', 'Aula experimental grátis'], ['/regulamento', 'Regulamento'], ['/contato', 'Contato']
+                   ]).freeze
 
 ESTADO = Autonomia::Agents::Source.statuses
 def revisado
@@ -64,34 +90,37 @@ site!(bia, 'https://www.lojadamaria.com.br/?utm_source=instagram',
       status: ESTADO[:processing], review_status: 'needs_review', updated_at: 6.hours.from_now)
 
 # 2. Pronto com 12 páginas: "hub2you.ai · 12 páginas" e "Ver as 12 páginas".
-site!(bia, 'https://www.hub2you.ai/planos?utm_source=instagram',
-      metadata: { 'site' => { 'lidas' => LIDAS.first(12), 'total' => 12, 'teto' => 20 } }, **revisado)
+site!(bia, 'https://www.hub2you.ai/?utm_source=instagram',
+      metadata: { 'site' => { 'lidas' => HUB2YOU, 'total' => 12, 'teto' => 20 } }, **revisado)
 
-# 3. Passou do teto: li 20 de 34. Até o backend do #3543, o cartão sai do Material::Problemas pela marca de páginas de fora
-# do PDF (texto_alem_do_teto/paginas_total dão lidas 20 e total 34); a tela troca o texto e a ação pelos do site.
+# 3. Passou do teto: li 20 de 34. O cartão sai do Material::Problemas pela marca de páginas de fora, a mesma do PDF
+# (texto_alem_do_teto/paginas_total dão lidas 20 e total 34), que o Processors::Site grava; a tela troca o texto e a ação.
 site!(bia, 'https://corretoraexemplo.com.br',
-      metadata: { 'site' => { 'lidas' => LIDAS, 'de_fora' => DE_FORA, 'total' => 34, 'teto' => 20 },
+      metadata: { 'site' => { 'lidas' => CORRETORA, 'de_fora' => CORRETORA_DE_FORA, 'total' => 34, 'teto' => 20,
+                              'motivo_de_fora' => 'paginas' },
                   'paginas_de_fora' => { 'texto_alem_do_teto' => 14, 'paginas_total' => 34 } }, **revisado)
 
 # 4. Uma página caiu: sem cartão, o relógio na linha com a hora da nova tentativa (fuso da conta).
 site!(bia, 'https://clinicaexemplo.com.br',
-      metadata: { 'site' => { 'lidas' => LIDAS.first(11), 'caiu' => [pagina('/contato')], 'total' => 12, 'teto' => 20,
+      metadata: { 'site' => { 'lidas' => CLINICA, 'caiu' => paginas('clinicaexemplo.com.br', [['/contato', nil]]),
+                              'total' => 12, 'teto' => 20,
                               'nova_tentativa_em' => 2.hours.from_now.iso8601 } }, **revisado)
 
 # 4b. A nova tentativa também falhou (`desistiu`): a linha perde a promessa e a gaveta mostra o cartão "não abriu de novo",
 # com "Contar na conversa" e "Ler de novo". Fica atrás do cartão do teto ("Pular por agora" mostra este).
 site!(bia, 'https://academiaexemplo.com.br',
-      metadata: { 'site' => { 'lidas' => LIDAS.first(9), 'caiu' => [pagina('/precos', 'Preços e planos')], 'total' => 10,
+      metadata: { 'site' => { 'lidas' => ACADEMIA, 'caiu' => paginas('academiaexemplo.com.br', [['/precos', nil]]), 'total' => 10,
                               'teto' => 20, 'desistiu' => true } }, **revisado)
 
 # 5. Uma página só: "1 página · só achei esta no site", sem cartão.
 site!(bia, 'https://cardapiodojoao.com.br',
-      metadata: { 'site' => { 'lidas' => [pagina('/', 'Cardápio do João')], 'total' => 1, 'teto' => 20,
+      metadata: { 'site' => { 'lidas' => paginas('cardapiodojoao.com.br', [['/', 'Cardápio do João']]), 'total' => 1, 'teto' => 20,
                               'so_achei_esta' => true } }, **revisado)
 
 # 6. Só a página colada (escolhida no "⋯"): o "⋯" oferece "Ler o site todo".
 site!(bia, 'https://imobiliariaexemplo.com.br/alugar',
-      metadata: { 'site' => { 'lidas' => [pagina('/alugar', 'Imóveis para alugar')], 'total' => 12, 'teto' => 20,
+      metadata: { 'site' => { 'lidas' => paginas('imobiliariaexemplo.com.br', [['/alugar', 'Imóveis para alugar']]),
+                              'total' => 12, 'teto' => 20,
                               'so_a_colada' => true } }, **revisado)
 
 # 7. Site fechado: o cartão de hoje com o texto novo do SITE_FECHADO (sem "copie o texto").

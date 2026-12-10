@@ -103,6 +103,17 @@ RSpec.describe Autonomia::Agents::Material::Problemas do
                                              ])
   end
 
+  # #3543 — o site que passou do teto tem o cartão "li 20 de 34"; depois do "Ler as que faltaram", não tem mais.
+  it 'paginas_de_fora: o site, até as páginas de fora virarem outro material' do
+    fora = { 'paginas_de_fora' => { 'texto_alem_do_teto' => 14, 'paginas_total' => 34 } }
+    site = material('https://loja.com.br/', source_type: 'link', metadata: fora)
+
+    expect(do_tipo('paginas_de_fora').first).to include('fontes' => [site.id], 'total' => 34, 'lidas' => 20)
+
+    material('https://loja.com.br/', source_type: 'link', metadata: { 'site' => { 'continua_de' => site.id } })
+    expect(do_tipo('paginas_de_fora')).to eq([])
+  end
+
   it 'fora da Fase 2 ou na Lia: nada', :aggregate_failures do
     material('ficha.pdf', status: :failed, error: 'empty_extraction', trechos: [])
 

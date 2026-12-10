@@ -82,7 +82,7 @@ class SafeFetch::Fetcher
     body_excerpt, truncated = excerpt
     SafeFetch::HttpError.new("#{response.code} #{response.message}",
                              status: response.code.to_i, body_excerpt: body_excerpt,
-                             body_excerpt_truncated: truncated || false)
+                             body_excerpt_truncated: truncated || false, retry_after: response['retry-after'].presence)
   end
 
   # Roda dentro do bloco, ANTES de o ssrf_filter seguir o salto: levantar aqui impede a requisição ao

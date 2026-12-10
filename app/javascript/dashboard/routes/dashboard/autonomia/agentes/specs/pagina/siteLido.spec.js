@@ -37,14 +37,14 @@ describe('siteLido', () => {
     expect(dominioDoSite('não é endereço')).toBe('não é endereço');
   });
 
-  it('names a page by its title, or by the last part of the address in words when it was never opened', () => {
+  it('names a page by its real title, or by the last part of the address as it is', () => {
     expect(nomeDaPagina(pagina('/planos', ' Planos e preços '))).toBe(
       'Planos e preços'
     );
     expect(nomeDaPagina(pagina('/blog/whatsapp-oficial'))).toBe(
-      'Whatsapp oficial'
+      'whatsapp-oficial'
     );
-    expect(nomeDaPagina(pagina('/sobre_n%C3%B3s/'))).toBe('Sobre nós');
+    expect(nomeDaPagina(pagina('/sobre_n%C3%B3s/'))).toBe('sobre_nós');
     expect(nomeDaPagina(pagina('/'))).toBe('hub2you.ai');
   });
 

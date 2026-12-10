@@ -46,26 +46,19 @@ export const dominioDoSite = endereco => {
   }
 };
 
-// A última parte do caminho em palavras: "/blog/whatsapp-oficial" → "Whatsapp oficial".
+// A última parte do caminho como está, sem inventar maiúscula (ajuste 4 do Rodrigo, 10/12/2026):
+// "/blog/whatsapp-oficial" → "whatsapp-oficial". O mesmo nome que o servidor dá à seção da página sem título.
 const ultimaParteDe = url => {
   try {
-    const partes = decodeURIComponent(new URL(url).pathname)
-      .split('/')
-      .filter(Boolean);
-    const palavras = (partes.at(-1) || '')
-      .split('-')
-      .join(' ')
-      .split('_')
-      .join(' ')
-      .trim();
-    return palavras.charAt(0).toLocaleUpperCase() + palavras.slice(1);
+    const partes = new URL(url).pathname.split('/').filter(Boolean);
+    return decodeURIComponent(partes.at(-1) || '');
   } catch {
     return '';
   }
 };
 
-// O nome de uma página na lista: o título que ela tem ou, sem ele (página não aberta), a última parte do endereço em
-// palavras. A página inicial sem título fica com o domínio.
+// O nome de uma página na lista: o título real dela (o <title> ou o h1, que o servidor lê) ou, sem ele, a última parte
+// do endereço como está. A página inicial sem título fica com o domínio.
 export const nomeDaPagina = pagina =>
   (pagina?.titulo || '').trim() ||
   ultimaParteDe(pagina?.url) ||
