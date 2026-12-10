@@ -169,7 +169,8 @@
       "AVISO_COM_RESUMO": "Vale para toda ligação que tem resumo na conversa: a atendida pela equipe ou pela agente de IA, recebida ou feita. Ligação de mais de um dia atrás não conta, mesmo que o resumo saia agora.",
       "RESUMO_SEM_CHAVE": "Esta opção só funciona com o resumo das ligações ativado. Sem ele, a automação nunca começa.",
       "RESUMO_SEM_CHAVE_EQUIPE": "Esta opção só funciona com o resumo das ligações ativado. Peça para {nome} ativar.",
-      "RESUMO_NOUTRA_ABA": "Abrimos a página da chave noutra aba. Depois de colar a chave, volte para esta aba: o aviso some sozinho."
+      "RESUMO_NOUTRA_ABA": "Abrimos a página da chave noutra aba. Cole a chave lá e volte para esta aba: o aviso some sozinho. Fechou aquela aba sem colar a chave? Toque em Abrir a página da chave de novo.",
+      "RESUMO_ABRIR_DE_NOVO": "Abrir a página da chave de novo"
     },
     "GATILHO_DE_REUNIAO": {
       "QUALQUER_PAGINA": "Qualquer página",

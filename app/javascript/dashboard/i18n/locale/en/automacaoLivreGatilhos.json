@@ -169,7 +169,8 @@
       "AVISO_COM_RESUMO": "Counts every call that has a summary in the conversation: answered by the team or by the AI agent, incoming or outgoing. A call from more than a day ago does not count, even if its summary comes out now.",
       "RESUMO_SEM_CHAVE": "This option only works with call summaries turned on. Without them, the automation never starts.",
       "RESUMO_SEM_CHAVE_EQUIPE": "This option only works with call summaries turned on. Ask {nome} to turn them on.",
-      "RESUMO_NOUTRA_ABA": "We opened the key page in another tab. After pasting the key, come back to this tab: this notice goes away by itself."
+      "RESUMO_NOUTRA_ABA": "We opened the key page in another tab. Paste the key there and come back to this tab: this notice goes away by itself. Closed that tab without pasting the key? Tap Open the key page again.",
+      "RESUMO_ABRIR_DE_NOVO": "Open the key page again"
     },
     "GATILHO_DE_REUNIAO": {
       "QUALQUER_PAGINA": "Any page",

@@ -121,6 +121,7 @@ const avisoDeTempo = computed(() => {
 // a ativar o resumo (quem troca a chave) ou diz a quem pedir (os outros). A
 // página da chave abre noutra aba, sem "voltar" (a automação montada fica nesta);
 // quando esta aba volta a aparecer, o editor pergunta de novo e o aviso muda sozinho.
+// Quem fechou a outra aba sem colar a chave abre a página de novo pelo mesmo botão.
 const L = 'AUTOMACAO_LIVRE.GATILHO_DE_LIGACAO';
 const RESUMO_PRONTO = 'ligacao.encerrada_com_resumo';
 const AVISOS_DA_LIGACAO = {
@@ -641,8 +642,12 @@ const mudar = (nome, valor) => {
     >
       <p :id="idAvisoDaLigacao" class="m-0 text-sm">{{ avisoDaLigacao }}</p>
       <Button
-        v-if="resumoSemChave && resolveAChave && !foiAtivar"
-        :label="$t('LIGACAO_NO_PAINEL.GRAVACAO.ATIVAR')"
+        v-if="resumoSemChave && resolveAChave"
+        :label="
+          foiAtivar
+            ? $t('AUTOMACAO_LIVRE.GATILHO_DE_LIGACAO.RESUMO_ABRIR_DE_NOVO')
+            : $t('LIGACAO_NO_PAINEL.GRAVACAO.ATIVAR')
+        "
         icon="i-lucide-key-round"
         size="sm"
         class="!h-11 self-start"

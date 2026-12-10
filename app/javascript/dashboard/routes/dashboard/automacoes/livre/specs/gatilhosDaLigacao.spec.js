@@ -65,6 +65,7 @@ const L = 'AUTOMACAO_LIVRE.GATILHO_DE_LIGACAO';
 describe('gatilhos da ligação', () => {
   beforeEach(() => {
     window.open = abrir;
+    abrir.mockClear();
   });
 
   it('a recebida e a perdida explicam o que conta, sem alarme', () => {
@@ -106,8 +107,10 @@ describe('gatilhos da ligação', () => {
       '_blank',
       'noopener'
     );
-    expect(aviso().text()).toBe(`${L}.RESUMO_NOUTRA_ABA`);
-    expect(wrapper.find('[data-ativar-resumo]').exists()).toBe(false);
+    expect(aviso().find('p').text()).toBe(`${L}.RESUMO_NOUTRA_ABA`);
+    expect(wrapper.find('[data-ativar-resumo]').text()).toBe(
+      `${L}.RESUMO_ABRIR_DE_NOVO`
+    );
 
     document.dispatchEvent(new Event('visibilitychange'));
     await flushPromises();
@@ -115,6 +118,29 @@ describe('gatilhos da ligação', () => {
     expect(passos).toHaveBeenCalled();
     expect(aviso().text()).toBe(`${L}.AVISO_COM_RESUMO`);
     expect(aviso().classes()).not.toContain('bg-n-amber-3');
+    wrapper.unmount();
+  });
+
+  it('quem fechou a outra aba sem colar a chave abre a página de novo pelo mesmo botão', async () => {
+    passos.mockResolvedValue({ data: { resumo_das_ligacoes: 'sem_chave' } });
+    const ouvir = vi.spyOn(document, 'addEventListener');
+    const wrapper = montar('ligacao.encerrada_com_resumo', 'sem_chave');
+    const aviso = () => wrapper.find('[data-aviso-ligacao]');
+
+    await wrapper.find('[data-ativar-resumo]').trigger('click');
+    document.dispatchEvent(new Event('visibilitychange'));
+    await flushPromises();
+
+    expect(aviso().classes()).toContain('bg-n-amber-3');
+    expect(aviso().find('p').text()).toBe(`${L}.RESUMO_NOUTRA_ABA`);
+
+    await wrapper.find('[data-ativar-resumo]').trigger('click');
+
+    expect(abrir).toHaveBeenCalledTimes(2);
+    expect(
+      ouvir.mock.calls.filter(([evento]) => evento === 'visibilitychange')
+    ).toHaveLength(1);
+    ouvir.mockRestore();
     wrapper.unmount();
   });
 
