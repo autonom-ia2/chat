@@ -63,19 +63,32 @@
           "passos": [
             {
               "clicar": "[data-fonte]:has-text(\"hub2you.ai\") [data-ver-paginas]"
+            },
+            {
+              "tecla": "End"
             }
           ],
-          "esperar": "[data-paginas]",
+          "esperar": "[data-fonte]:has-text(\"hub2you.ai\") [data-paginas]",
           "pausa": 1500
         },
         {
           "nome": "pagina-que-caiu-no-relogio",
           "passos": [
             {
-              "clicar": "[data-fonte]:has([data-caiu-texto][data-caiu=\"agendado\"]) [data-ver-paginas]"
+              "clicar": "[data-fonte]:has-text(\"clinicaexemplo.com.br\") [data-ver-paginas]"
             }
           ],
-          "esperar": "[data-caiu-texto][data-caiu=\"agendado\"]",
+          "esperar": "[data-fonte]:has-text(\"clinicaexemplo.com.br\") [data-caiu-texto][data-caiu=\"agendado\"]",
+          "pausa": 1500
+        },
+        {
+          "nome": "site-pediu-pausa-tento-de-novo",
+          "passos": [
+            {
+              "clicar": "[data-fonte]:has-text(\"docesexemplo.com.br\") [data-ver-paginas]"
+            }
+          ],
+          "esperar": "[data-fonte]:has-text(\"docesexemplo.com.br\") [data-caiu-texto]",
           "pausa": 1500
         },
         {

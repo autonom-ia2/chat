@@ -30,7 +30,7 @@ RSpec.describe 'Autonomia sources - site lido inteiro', type: :request do
     colar
 
     expect(response).to have_http_status(:created)
-    expect(response.parsed_body.dig('metadata', 'site')).to eq('lidas' => [])
+    expect(response.parsed_body.dig('payload', 'metadata', 'site')).to eq('lidas' => [])
     expect(Autonomia::Agents::Source.last.metadata['site']).to eq('lidas' => [])
   end
 

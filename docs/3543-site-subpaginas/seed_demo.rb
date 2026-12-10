@@ -106,6 +106,18 @@ site!(bia, 'https://clinicaexemplo.com.br',
                               'total' => 12, 'teto' => 20,
                               'nova_tentativa_em' => 2.hours.from_now.iso8601 } }, **revisado)
 
+# 4a. O site pediu pausa (429 com Retry-After de 10 min): a leitura parou ali, as páginas que faltavam caíram juntas e a
+# nova tentativa vem na hora que o site pediu.
+DOCES = paginas('docesexemplo.com.br', [
+                  ['/', 'Doces Exemplo | Bolos sob encomenda'], ['/cardapio', 'Cardápio'], ['/encomendas', 'Como encomendar'],
+                  ['/entrega', 'Entrega e retirada']
+                ]).freeze
+site!(bia, 'https://docesexemplo.com.br',
+      metadata: { 'site' => { 'lidas' => DOCES,
+                              'caiu' => paginas('docesexemplo.com.br', %w[/festas /kits /perguntas /contato /sobre]
+                                                                          .map { |caminho| [caminho, nil] }),
+                              'total' => 9, 'teto' => 20, 'nova_tentativa_em' => 10.minutes.from_now.iso8601 } }, **revisado)
+
 # 4b. A nova tentativa também falhou (`desistiu`): a linha perde a promessa e a gaveta mostra o cartão "não abriu de novo",
 # com "Contar na conversa" e "Ler de novo". Fica atrás do cartão do teto ("Pular por agora" mostra este).
 site!(bia, 'https://academiaexemplo.com.br',
