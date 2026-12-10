@@ -286,8 +286,13 @@ RSpec.describe Crm::Ai::Ligacoes do
       expect(turno.customer_waiting).to be(false)
 
       # A resposta da pessoa não sai da janela por causa das ligações da agente depois dela, por mais que sejam.
-      (21..(21 + described_class::MAX_LIGACOES)).each { |minuto| ligacao(minuto, atendida: :ia) }
+      (31..(31 + described_class::MAX_LIGACOES)).each { |minuto| ligacao(minuto, atendida: :ia) }
       expect(turno.customer_waiting).to be(false)
+
+      # Nem a ligação do cliente que ninguém atendeu depois da resposta: ela reabre a espera.
+      ligacao(30, atendida: false)
+      expect(turno.customer_waiting).to be(true)
+      expect(turno.waiting_since).to be_within(1.second).of(inicio + 30.minutes)
     end
 
     it 'sem passagem pendente, a ligação atendida pela agente de IA responde, como a mensagem dela' do
