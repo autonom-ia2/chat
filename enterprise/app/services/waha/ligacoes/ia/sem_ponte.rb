@@ -9,6 +9,10 @@
 #    pé, que só viu "a ligação acabou". A FOLGA dá à ponte viva o tempo de ver o fim e marcar (ela espera o motor por até
 #    30 s).
 #
+# 3. Encerrada há pouco com o turno de depois (Voz::DepoisDaLigacao, #3606) nunca pedido ou parado no pedido (o job não
+#    rodou, ou o processo morreu entre o fim e o job): pede de novo. É o que garante que a mensagem que o texto segurou
+#    durante a ligação não fica sem resposta. Só a ligação que guardou o ponto de partida (Ligacao::DESDE).
+#
 # Só a ligação da agente: a de uma pessoa da equipe, ou a que uma pessoa assumiu, não passa pela ponte.
 module Waha::Ligacoes::Ia::SemPonte
   # O primeiro sinal sai logo depois de atender; até lá a ligação não é varrida.
@@ -24,6 +28,23 @@ module Waha::Ligacoes::Ia::SemPonte
     da_agente.where(status: Waha::Ligacoes::Ia::Atendimento::EM_CURSO).where(calls: { started_at: ...PRAZO.ago })
              .find_each { |call| sem_sinal(call) unless Waha::Ligacoes::Ia::SinalDeVida.vivo?(call.id) }
     encerradas_sem_fim.find_each { |call| fim_que_faltou(call) }
+    depois_esquecido.find_each { |call| pedir_depois(call) }
+  end
+
+  def depois_esquecido
+    agora = Time.zone.now.to_i
+    marca = Autonomia::Agents::Voz::DepoisDaLigacao::MARCA
+    parado = agora - Autonomia::Agents::Voz::DepoisDaLigacao::PARADO.to_i
+    da_agente.where(status: Call::TERMINAL_STATUSES)
+             .where("calls.meta ->> '#{Waha::Ligacoes::Ia::Ligacao::DESDE}' IS NOT NULL")
+             .where("(calls.meta ->> 'ended_at')::bigint BETWEEN ? AND ?", agora - JANELA.to_i, agora - FOLGA.to_i)
+             .where("calls.meta -> '#{marca}' IS NULL OR (calls.meta -> '#{marca}' ->> 'estado' = ? " \
+                    "AND (calls.meta -> '#{marca}' ->> 'em')::bigint < ?)", Autonomia::Agents::Voz::DepoisDaLigacao::PEDIDO, parado)
+  end
+
+  def pedir_depois(call)
+    Rails.logger.warn("[voz] sem ponte: turno de depois esquecido call=#{call.id}")
+    Autonomia::Agents::Voz::DepoisDaLigacao.pedir(call)
   end
 
   def da_agente

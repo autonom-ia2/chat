@@ -1,7 +1,7 @@
 require 'rails_helper'
 
 # #3606 — a ligação da agente terminou mal (caiu, sem crédito, sem som, a ponte parou): a equipe recebe uma nota com o
-# motivo e "chame o cliente por escrito", e é avisada. Ao cliente não vai texto nosso (R19: o cliente só lê o que o modelo
+# motivo e quem segue com o cliente, e é avisada. Ao cliente não vai texto nosso (R19: o cliente só lê o que o modelo
 # escreveu).
 describe Waha::Ligacoes::Ia::FimRuim do
   let(:account) { create(:account) }
@@ -18,6 +18,8 @@ describe Waha::Ligacoes::Ia::FimRuim do
   before do
     Autonomia::Agents::AgentInbox.create!(agent: bia, inbox: inbox, account: account, agent_bot: espelho)
     allow(Autonomia::Agents::Voz::AvisoAEquipe).to receive_messages(avisar!: true, passar!: true)
+    allow(Autonomia::Agents::Operate).to receive(:eligible_agent_inbox).and_return(nil)
+    allow(Autonomia::Agents::Voz::DepoisDaLigacao).to receive(:pedir)
   end
 
   def publicas = conversation.messages.where(private: false, message_type: :outgoing)
@@ -61,6 +63,35 @@ describe Waha::Ligacoes::Ia::FimRuim do
 
     expect(notas).to be_empty
     expect(Autonomia::Agents::Voz::AvisoAEquipe).to have_received(:avisar!)
+  end
+
+  describe 'quem segue com o cliente (#3606: o turno de depois)' do
+    it 'a conversa segue com a agente: a nota diz que ela vai escrever ao cliente, e o turno de depois é pedido' do
+      allow(Autonomia::Agents::Operate).to receive(:eligible_agent_inbox).and_return(Autonomia::Agents::AgentInbox.find_by(agent: bia))
+
+      described_class.avisar!(call: call, agent: bia, motivo: :ia_caiu)
+
+      expect(notas.sole.content).to eq([I18n.t('autonomia.voz.fim_ruim.nota.ia_caiu', agente: 'Bia'),
+                                        I18n.t('autonomia.voz.fim_ruim.retorno_da_agente', agente: 'Bia')].join(' '))
+      expect(Autonomia::Agents::Voz::DepoisDaLigacao).to have_received(:pedir).with(call)
+      expect(publicas).to be_empty
+    end
+
+    it 'a conversa passou para a equipe: a nota pede que chamem o cliente, e o turno de depois (que vai calar) é pedido' do
+      described_class.avisar!(call: call, agent: bia, motivo: :motor_sumiu)
+
+      expect(notas.sole.content).to end_with(I18n.t('autonomia.voz.fim_ruim.retorno'))
+      expect(Autonomia::Agents::Voz::DepoisDaLigacao).to have_received(:pedir).with(call)
+    end
+
+    it 'sem crédito: a chave não escreve, o turno de depois nem é pedido' do
+      allow(Autonomia::Agents::Operate).to receive(:eligible_agent_inbox).and_return(Autonomia::Agents::AgentInbox.find_by(agent: bia))
+
+      described_class.avisar!(call: call, agent: bia, motivo: :sem_credito)
+
+      expect(notas.sole.content).to end_with(I18n.t('autonomia.voz.fim_ruim.retorno'))
+      expect(Autonomia::Agents::Voz::DepoisDaLigacao).not_to have_received(:pedir)
+    end
   end
 
   it 'motivo desconhecido é erro de programação, não um fim silencioso' do

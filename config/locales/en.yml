@@ -1171,6 +1171,11 @@ en:
           sem_audio: '%{agente} answered the call, but the audio did not open and the customer was not heard.'
           ponte_parou: 'The call with %{agente} dropped: the voice service stopped mid-conversation.'
         retorno: 'Reach out to the customer in writing in this conversation.'
+        retorno_da_agente: '%{agente} will write to the customer here to carry on the conversation. Keep an eye on it and step in if needed.'
+      # #3606 — the turn after the call: the note to the team when the agreement depends on it (E4) or the customer was left without a written answer.
+      depois_da_ligacao:
+        combinado: 'Agreed on the call: %{combinado}'
+        sem_resposta: 'The customer wrote during the call with %{agente}, and %{agente} could not answer afterwards. Answer this customer here.'
     # #3211 — the ready-made agent hired from the catalog.
     contratados:
       acesso_pendente: 'This agent can only answer after its insurer login is checked. Save the insurer login on the agent page and wait for the check.'

@@ -1,18 +1,23 @@
 # A ligação da agente de IA terminou mal (#3606): caiu, acabou o crédito, a voz do cliente não chegou, o áudio não abriu
 # ou a ponte parou. A equipe nunca fica sem saber, e é sempre nesta ordem:
 #
-# 1. a equipe recebe uma nota privada com o motivo e o próximo passo: chamar o cliente por escrito nesta conversa;
-# 2. a equipe é avisada pelo mesmo caminho da ligação que cai (Voz::AvisoAEquipe: Atribuição, passagem ou administradores).
+# 1. a equipe é avisada pelo mesmo caminho da ligação que cai (Voz::AvisoAEquipe: Atribuição, passagem ou administradores).
 #    Sem crédito, a IA de Atribuição (a mesma chave da conta) também não leria a conversa: a passagem é direta.
+# 2. a equipe recebe uma nota privada com o motivo e o próximo passo, conforme quem segue com o cliente: se a conversa
+#    continua com a agente, ela escreve ao cliente (o turno de depois, Voz::DepoisDaLigacao, #3606) e a nota diz isso;
+#    se não (sem crédito, ou a conversa passou para a equipe), a nota pede à equipe que chame o cliente por escrito.
+# 3. o turno de depois é pedido (menos sem crédito: a chave sem crédito não escreve). Se a conversa passou para uma
+#    pessoa, ele cala.
 #
 # Ao cliente não vai texto nosso (R19 do Rodrigo: o cliente só lê o que o modelo escreveu; guarda em
-# spec/services/autonomia/insurance/receita/sem_texto_fixo_ao_cliente_spec.rb). Quem segue com ele por escrito é o
-# agente de texto, com a memória da ligação, ou a pessoa da equipe.
+# spec/services/autonomia/insurance/receita/sem_texto_fixo_ao_cliente_spec.rb).
 #
 # Uma falha num passo vai ao log e ao rastreador e não impede os outros. Uma vez por ligação: a marca MARCA no registro,
 # tomada sob a trava, segura a ponte e a varredura (SemPonte) de repetirem.
 module Waha::Ligacoes::Ia::FimRuim
   MOTIVOS = %i[sem_credito ia_caiu motor_sumiu sem_som sem_audio ponte_parou].freeze
+  # Os fins em que a agente escreve ao cliente depois (o turno de depois): todos, menos sem crédito.
+  ESCREVE = (MOTIVOS - [:sem_credito]).freeze
   RAZAO = 'ai_unavailable'.freeze
   MARCA = 'fim_ruim'.freeze
 
@@ -23,9 +28,23 @@ module Waha::Ligacoes::Ia::FimRuim
     return Rails.logger.info("[voz] fim ruim já tratado call=#{call.id}") unless marcar(call, motivo)
 
     conversa = call.conversation
-    deixar_nota(conversa, agent, motivo)
     avisou = avisar_equipe(conversa, agent, motivo)
-    Rails.logger.info("[voz] fim ruim call=#{call.id} motivo=#{motivo} avisou=#{avisou}")
+    escreve = agente_escreve?(conversa, agent, motivo)
+    deixar_nota(conversa, agent, motivo, escreve)
+    Autonomia::Agents::Voz::DepoisDaLigacao.pedir(call) if ESCREVE.include?(motivo)
+    Rails.logger.info("[voz] fim ruim call=#{call.id} motivo=#{motivo} avisou=#{avisou} agente_escreve=#{escreve}")
+  end
+
+  # A conversa segue com a agente (ninguém da equipe nela) e o canal aceita a resposta automática: o turno de depois vai
+  # escrever ao cliente. A Atribuição pode dar a conversa a alguém antes disso: aí o turno cala, e quem a recebeu segue.
+  def agente_escreve?(conversa, agent, motivo)
+    return false unless ESCREVE.include?(motivo)
+
+    vinculo = Autonomia::Agents::Operate.eligible_agent_inbox(conversa.reload)
+    vinculo.present? && vinculo.autonomia_agent_id == agent.id && conversa.can_reply_automatically?
+  rescue StandardError => e
+    falhou('quem segue com o cliente', conversa, e)
+    false
   end
 
   def marcar(call, motivo)
@@ -44,8 +63,9 @@ module Waha::Ligacoes::Ia::FimRuim
   end
 
   # A nota sai em nome do espelho da agente na caixa, como as do texto (o painel mostra quem escreveu).
-  def deixar_nota(conversa, agent, motivo)
-    nota = [traduzir(conversa, "nota.#{motivo}", agente: agent.name), traduzir(conversa, 'retorno')].join(' ')
+  def deixar_nota(conversa, agent, motivo, escreve)
+    retorno = escreve ? traduzir(conversa, 'retorno_da_agente', agente: agent.name) : traduzir(conversa, 'retorno')
+    nota = [traduzir(conversa, "nota.#{motivo}", agente: agent.name), retorno].join(' ')
     Messages::MessageBuilder.new(
       nil, conversa,
       ActionController::Parameters.new(content: nota, message_type: 'outgoing', private: true, **autor(conversa, agent))

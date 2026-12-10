@@ -1,0 +1,168 @@
+require 'rails_helper'
+
+# #3606 C1/C4/E4 — quando a ligação com a agente de voz acaba, o agente de texto fala por escrito uma vez, se houver o
+# que dizer: o combinado, o que o cliente escreveu durante a ligação e ficou sem resposta, ou a ligação que caiu. A frase
+# é do modelo (dublado aqui); o sistema só conta o que aconteceu. Sem nada a dizer, nada sai.
+RSpec.describe Autonomia::Agents::Voz::DepoisDaLigacaoJob, type: :job do
+  let(:account) { create(:account, internal_attributes: { 'autonomia_agents_enabled' => true }) }
+  let(:inbox) do
+    create(:channel_api, account: account, additional_attributes: { 'provider' => 'waha', 'session' => 's1', 'c2y_calls' => true }).inbox
+  end
+  let(:conversation) { create(:conversation, account: account, inbox: inbox, assignee: nil) }
+  let(:robo) { create(:agent_bot, account: account) }
+  let(:bia) { criar_principal(account, nome: 'Bia') }
+  let(:desde) { create(:message, conversation: conversation, account: account, inbox: inbox, message_type: :incoming, content: 'oi').id }
+  let(:meta) { {} }
+  let(:call) do
+    create(:call, account: account, inbox: inbox, conversation: conversation, provider: :waha, provider_call_id: 'C1',
+                  status: 'completed', meta: { 'agente_ia' => bia.id, Waha::Ligacoes::Ia::Ligacao::DESDE => desde }.merge(meta))
+  end
+  let(:depois) { Autonomia::Agents::Voz::DepoisDaLigacao }
+  let(:combinado) { Autonomia::Agents::Voz::Ferramentas::COMBINADO }
+
+  around { |example| with_modified_env(AUTONOMIA_AGENTS_ENABLED: 'true') { example.run } }
+
+  before do
+    Autonomia::Agents::AgentInbox.create!(agent: bia, inbox: inbox, account: account, agent_bot: robo)
+    lia_responde('Como combinamos na ligação: a visita fica para amanhã às 10h.')
+  end
+
+  def rodar(*resto) = described_class.new.perform(call.id, *resto)
+  def publicas = conversation.messages.reload.where(private: false, message_type: :outgoing)
+  def notas = conversation.messages.reload.where(private: true)
+  def estado = call.reload.meta.dig(depois::MARCA, 'estado')
+  def reagendados = enqueued_jobs.select { |job| job[:job] == described_class }.map { |job| job[:args] }
+
+  def escreveu(conteudo)
+    create(:message, conversation: conversation, account: account, inbox: inbox, message_type: :incoming, content: conteudo)
+  end
+
+  context 'com o combinado da ligação (C1)' do
+    let(:meta) { { combinado => 'visita amanhã às 10h' } }
+
+    it 'o modelo escreve o combinado, uma mensagem só, marcada com a ligação' do
+      rodar
+
+      expect(publicas.sole.content).to eq('Como combinamos na ligação: a visita fica para amanhã às 10h.')
+      expect(publicas.sole.content_attributes).to include(depois::CHAVE => "ligacao:#{call.id}")
+      expect(queries_da_lia.sole).to include('A ligação com a pessoa terminou agora.', '"visita amanhã às 10h"')
+      expect(estado).to eq('falou')
+    end
+
+    it 'o pedido repetido (a varredura, o job duplicado) não fala de novo' do
+      2.times { rodar }
+
+      expect(publicas.count).to eq(1)
+      expect(queries_da_lia.size).to eq(1)
+    end
+
+    it 'com uma pessoa da equipe dona da conversa, cala' do
+      conversation.update!(assignee: create(:user, account: account, role: :agent))
+
+      rodar
+
+      expect(publicas).to be_empty
+      expect(estado).to eq('inelegivel')
+    end
+  end
+
+  it 'sem combinado, sem mensagem segurada e sem queda: nada sai e o modelo não é chamado' do
+    call
+
+    rodar
+
+    expect(publicas).to be_empty
+    expect(queries_da_lia).to be_empty
+    expect(estado).to eq('nada_a_dizer')
+  end
+
+  it 'o cliente escreveu durante a ligação (C4): o turno responde, já com a mensagem dele, e responde a última' do
+    call
+    ultima = escreveu('mandei a foto do documento')
+
+    rodar
+
+    expect(publicas.sole.content_attributes).to include('autonomia_reply_to_message_id' => ultima.id)
+    expect(queries_da_lia.sole).to include('Durante a ligação a pessoa escreveu aqui')
+  end
+
+  it 'a mensagem que já teve resposta depois dela não conta como segurada' do
+    call
+    escreveu('obrigado')
+    create(:message, conversation: conversation, account: account, inbox: inbox, message_type: :outgoing, content: 'De nada!')
+
+    rodar
+
+    expect(estado).to eq('nada_a_dizer')
+  end
+
+  context 'a ligação caiu' do
+    let(:meta) { { Waha::Ligacoes::Ia::FimRuim::MARCA => 'ia_caiu' } }
+
+    it 'o modelo chama o cliente para seguir por aqui' do
+      rodar
+
+      expect(publicas.count).to eq(1)
+      expect(queries_da_lia.sole).to include('A ligação com a pessoa caiu agora')
+    end
+  end
+
+  context 'acabou o crédito' do
+    let(:meta) { { Waha::Ligacoes::Ia::FimRuim::MARCA => 'sem_credito', combinado => 'visita amanhã' } }
+
+    it 'não escreve: a mesma chave não tem crédito, e a equipe já recebeu a conversa' do
+      rodar
+
+      expect(publicas).to be_empty
+      expect(queries_da_lia).to be_empty
+    end
+  end
+
+  context 'a IA falha' do
+    before { lia_responde(nil) }
+
+    it 'uma nova tentativa, com espera; falhou de novo com o cliente sem resposta, a equipe é chamada com nota' do
+      call
+      escreveu('e o valor?')
+      allow(Autonomia::Agents::Voz::AvisoAEquipe).to receive(:avisar_quem_cuida).and_return(true)
+
+      rodar
+      expect(reagendados).to eq([[call.id, 0, 1]])
+      expect(estado).to eq(depois::PEDIDO)
+
+      rodar(0, 1)
+      expect(publicas).to be_empty
+      expect(estado).to eq('falhou')
+      expect(notas.sole.content).to eq(I18n.t('autonomia.voz.depois_da_ligacao.sem_resposta', agente: 'Bia'))
+    end
+  end
+
+  context 'o combinado depende da equipe (E4)' do
+    let(:meta) { { combinado => 'a corretora manda a cotação amanhã', Autonomia::Agents::Voz::Ferramentas::DA_EQUIPE => true } }
+
+    it 'depois da fala, a Atribuição recebe a conversa com a nota "Combinado na ligação: …" e o aviso da agente' do
+      account.enable_features!(Autonomia::Agents::AgenteSoInforma::FLAG)
+      allow(Autonomia::Agents::AgenteSoInforma).to receive(:fala_comecou!)
+      allow(Autonomia::Agents::AgenteSoInforma).to receive(:fala_terminou!).and_return('agendada')
+
+      rodar
+
+      expect(publicas.count).to eq(1)
+      expect(notas.sole.content).to eq('Combinado na ligação: a corretora manda a cotação amanhã')
+      expect(Autonomia::Agents::AgenteSoInforma).to have_received(:fala_comecou!)
+        .with(agent: bia, conversation: conversation, reason: 'human_requested', message: nil)
+      expect(Autonomia::Agents::AgenteSoInforma).to have_received(:fala_terminou!).with(conversation)
+    end
+
+    it 'sem a flag agente_so_informa, a conversa passa para a equipe e fica esperando uma pessoa' do
+      account.disable_features!(Autonomia::Agents::AgenteSoInforma::FLAG)
+      conversation.update!(status: :pending)
+
+      rodar
+
+      expect(publicas.count).to eq(1)
+      expect(conversation.reload).to be_bot_handoff_waiting
+      expect(notas.pluck(:content)).to include('Combinado na ligação: a corretora manda a cotação amanhã')
+    end
+  end
+end

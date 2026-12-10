@@ -5,7 +5,7 @@ require 'rails_helper'
 # por escrito.
 describe Waha::Ligacoes::Ia::Ponte do
   let(:ponte) { described_class.new('call_id' => 1, 'agent_id' => 2) }
-  let(:ligacao) { instance_double(Waha::Ligacoes::Ia::Ligacao, nao_falou: true, desligar: true, fim_ruim: nil) }
+  let(:ligacao) { instance_double(Waha::Ligacoes::Ia::Ligacao, nao_falou: true, desligar: true, fim_ruim: nil, depois: nil) }
 
   before { ponte.instance_variable_set(:@ligacao, ligacao) }
 
@@ -47,6 +47,7 @@ describe Waha::Ligacoes::Ia::Ponte do
 
     expect(ligacao).to have_received(:desligar).with(described_class::DESLIGOU)
     expect(ligacao).not_to have_received(:fim_ruim)
+    expect(ligacao).to have_received(:depois) # #3606: o combinado e o que o cliente escreveu vão por escrito
   end
 
   it 'despedida sem o cliente ter dito nada desde a saudação: a voz dele não chegou (sem som)' do
@@ -61,6 +62,7 @@ describe Waha::Ligacoes::Ia::Ponte do
 
     expect(ligacao).not_to have_received(:desligar)
     expect(ligacao).not_to have_received(:fim_ruim)
+    expect(ligacao).to have_received(:depois)
   end
 
   it 'o registro fechou por outro caminho no mesmo instante (o cliente desligou a agente muda): o fim ruim vale' do
