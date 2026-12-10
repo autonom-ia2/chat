@@ -223,8 +223,9 @@ const itensDoMenu = computed(() => [
         :data-equipe="naEquipe ? '' : undefined"
         :data-ajuda="ajudante && ajuda ? '' : undefined"
         class="text-sm text-n-slate-12"
-        >{{ linha }}</span
       >
+        {{ linha }}
+      </span>
       <template v-if="atendendo && !interno">
         <span data-onde class="text-sm text-n-slate-12">{{
           ondeELigacoes

@@ -66,6 +66,8 @@ module TextoAoCliente
       { tipo: :anexo_sem_texto, motivo: 'o PDF da cotação de seguro auto da Justos, sem legenda, antes da fala (#3273)' },
     'app/services/autonomia/agents/tools/nota_interna.rb::Autonomia::Agents::Tools::NotaInterna#criar' =>
       { tipo: :nota_privada, motivo: 'a nota da equipe no fecho da cotação' },
+    'app/services/autonomia/agents/voz/aviso_a_equipe.rb::Autonomia::Agents::Voz::AvisoAEquipe#anotar' =>
+      { tipo: :nota_privada, motivo: 'o motivo do pedido de pessoa na ligação, para a equipe (#3530)' },
     'app/services/autonomia/automacao/nota.rb::Autonomia::Automacao::Nota#criar' =>
       { tipo: :nota_privada, motivo: 'o aviso da automação à equipe, com menção, e a parada do anti-laço (#2414 F4)' },
     'app/services/autonomia/automacao/passo_de_email.rb::Autonomia::Automacao::PassoDeEmail#mandar' =>

@@ -42,42 +42,45 @@ const faixa = computed(() => FAIXA_DA_PARADA[props.parada] || null);
 </script>
 
 <template>
-  <div
-    v-if="faixa"
-    data-faixa-parada
-    :data-motivo="parada"
-    role="status"
-    class="flex flex-col gap-3 p-4 rounded-2xl bg-n-ruby-2 ring-1 ring-inset ring-n-ruby-6 sm:flex-row sm:items-center"
-  >
-    <div class="flex items-start flex-1 min-w-0 gap-3">
-      <span
-        class="size-5 mt-0.5 shrink-0 text-n-ruby-11"
-        :class="faixa.icone"
-        aria-hidden="true"
-      />
-      <div class="flex flex-col min-w-0 gap-1 text-sm">
-        <p class="m-0 font-semibold text-n-slate-12">
-          {{ t(faixa.titulo, { nome }) }}
-        </p>
-        <p class="m-0 text-n-slate-11">
-          {{
-            t(podeColocarChave ? faixa.textoAdmin : faixa.textoEquipe, {
-              nome,
-              admin: quemAdministra,
-            })
-          }}
-        </p>
-      </div>
-    </div>
-    <AgenteBotao
-      v-if="podeColocarChave"
-      data-resolver-parada
-      class="shrink-0 max-sm:w-full"
-      :icone="faixa.icone"
-      :icone-direita="faixa.iconeDireita || ''"
-      @click="resolverAChave(parada)"
+  <!-- Raiz sempre presente (vue/no-root-v-if): o que some é o conteúdo. -->
+  <div class="contents">
+    <div
+      v-if="faixa"
+      data-faixa-parada
+      :data-motivo="parada"
+      role="status"
+      class="flex flex-col gap-3 p-4 rounded-2xl bg-n-ruby-2 ring-1 ring-inset ring-n-ruby-6 sm:flex-row sm:items-center"
     >
-      {{ t(faixa.botao) }}
-    </AgenteBotao>
+      <div class="flex items-start flex-1 min-w-0 gap-3">
+        <span
+          class="size-5 mt-0.5 shrink-0 text-n-ruby-11"
+          :class="faixa.icone"
+          aria-hidden="true"
+        />
+        <div class="flex flex-col min-w-0 gap-1 text-sm">
+          <p class="m-0 font-semibold text-n-slate-12">
+            {{ t(faixa.titulo, { nome }) }}
+          </p>
+          <p class="m-0 text-n-slate-11">
+            {{
+              t(podeColocarChave ? faixa.textoAdmin : faixa.textoEquipe, {
+                nome,
+                admin: quemAdministra,
+              })
+            }}
+          </p>
+        </div>
+      </div>
+      <AgenteBotao
+        v-if="podeColocarChave"
+        data-resolver-parada
+        class="shrink-0 max-sm:w-full"
+        :icone="faixa.icone"
+        :icone-direita="faixa.iconeDireita || ''"
+        @click="resolverAChave(parada)"
+      >
+        {{ t(faixa.botao) }}
+      </AgenteBotao>
+    </div>
   </div>
 </template>
