@@ -176,6 +176,9 @@
     },
     {
       "file": "reenvioHorario.json"
+    },
+    {
+      "file": "canaisDeAtendimento.json"
     }
   ],
   "pacotes": {

@@ -181,7 +181,7 @@
         "TEXTO": "O endereço que aparece para quem recebe suas campanhas por e-mail."
       }
     },
-    "RECONECTAR": "Precisa reconectar: 1 canal | Precisa reconectar: {count} canais",
+    "PRECISA_ATENCAO": "Precisa da sua atenção: 1 canal | Precisa da sua atenção: {count} canais",
     "PASSOS_FALTAM": "Falta 1 passo | Faltam {count} passos",
     "TUDO_PRONTO": "Tudo pronto"
   }

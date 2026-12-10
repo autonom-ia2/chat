@@ -85,11 +85,14 @@ export function useCartoes() {
     return Array.isArray(lista) ? lista.length : 0;
   };
 
-  // Caixas que pedem reconexão: já vêm na lista de caixas do menu (`reauthorization_required`), sem chamada nova.
-  const paraReconectar = () =>
-    (store.getters['inboxes/getInboxes'] || []).filter(
-      caixa => caixa.reauthorization_required
-    ).length;
+  // Canais que precisam da pessoa, com o que já vem na lista de caixas do menu, sem chamada nova (#3614): login pedido de
+  // novo (`reauthorization_required`) ou WhatsApp do celular desconectado (`waha_desconectada`). Em conserto
+  // (`engine_issue`) fica de fora: o problema é nosso e a pessoa não tem o que fazer.
+  const precisaDaPessoa = caixa =>
+    caixa.reauthorization_required ||
+    (caixa.waha_desconectada && caixa.waha_motivo !== 'engine_issue');
+  const comProblema = () =>
+    (store.getters['inboxes/getInboxes'] || []).filter(precisaDaPessoa).length;
 
   // Estado do cartão: o que falta (âmbar), erro (vermelho), pronto (verde) ou só um dado (neutro).
   const estadoDe = cartao => {
@@ -107,11 +110,15 @@ export function useCartoes() {
         : { tipo: 'pronto', texto: t('SETTINGS_INICIO.TUDO_PRONTO') };
     }
     const passo = cartao.passo ? passoDe(cartao.passo) : null;
-    const quebradas = cartao.saude ? paraReconectar() : 0;
+    const quebradas = cartao.saude ? comProblema() : 0;
     if (quebradas > 0) {
       return {
         tipo: 'erro',
-        texto: t('SETTINGS_INICIO.RECONECTAR', { count: quebradas }, quebradas),
+        texto: t(
+          'SETTINGS_INICIO.PRECISA_ATENCAO',
+          { count: quebradas },
+          quebradas
+        ),
       };
     }
     if (passo?.status === 'pendente') {

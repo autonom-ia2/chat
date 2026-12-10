@@ -1,0 +1,7 @@
+{
+  "CANAIS_DE_ATENDIMENTO": {
+    "APAGAR": {
+      "SUCESSO": "Canal {nome} apagado. As conversas dele somem do painel em alguns minutos."
+    }
+  }
+}
