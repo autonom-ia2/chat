@@ -121,8 +121,7 @@
       "COMECE": "Comece por aqui",
       "VAZIO_TITULO": "Conecte seu primeiro canal",
       "VAZIO_SEM_PERMISSAO": "Sua empresa ainda não tem canais",
-      "TUDO_CERTO_APOIO": "Se algum parar, ele aparece aqui no topo com o botão para resolver.",
-      "DEPOIS_DO_NOME": "· {tipo}"
+      "TUDO_CERTO_APOIO": "Se algum parar, ele aparece aqui no topo com o botão para resolver."
     }
   }
 }

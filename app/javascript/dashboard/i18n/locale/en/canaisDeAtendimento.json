@@ -121,8 +121,7 @@
       "COMECE": "Start here",
       "VAZIO_TITULO": "Connect your first channel",
       "VAZIO_SEM_PERMISSAO": "Your company doesn't have channels yet",
-      "TUDO_CERTO_APOIO": "If one stops, it shows up here at the top with the button to fix it.",
-      "DEPOIS_DO_NOME": "· {tipo}"
+      "TUDO_CERTO_APOIO": "If one stops, it shows up here at the top with the button to fix it."
     }
   }
 }
