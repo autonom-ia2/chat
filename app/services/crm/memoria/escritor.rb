@@ -27,7 +27,9 @@ class Crm::Memoria::Escritor
   # Quem escreveu -> fonte do fato. Eco nosso (IA, follow-up, robô de fora, sistema) nunca prova fato sobre o mundo.
   FONTE_DO_AUTOR = {
     'cliente' => 'cliente', 'desconhecido' => 'cliente', 'pessoa_painel' => 'equipe', 'pessoa_celular' => 'equipe',
-    'ia_nossa' => 'ia_nossa', 'follow_up_nosso' => 'ia_nossa', 'robo_externo' => 'ia_nossa', 'sistema' => 'ia_nossa'
+    'ia_nossa' => 'ia_nossa', 'follow_up_nosso' => 'ia_nossa', 'robo_externo' => 'ia_nossa', 'sistema' => 'ia_nossa',
+    # #3637: a ligação (o que o cliente quis e o que ficou combinado nela) prova como a fala do cliente.
+    'ligacao' => 'cliente'
   }.freeze
   ESTADOS_DE_ASSUNTO = %w[applied accepted kept].freeze
 

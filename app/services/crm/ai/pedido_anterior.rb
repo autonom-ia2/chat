@@ -35,18 +35,19 @@ module Crm::Ai::PedidoAnterior
   # As últimas mensagens da VIDA do card anterior, na conversa principal e nas vinculadas: do fim do pedido que o contato
   # encerrou antes dele (o que veio antes é de outro assunto) até o encerramento dele (o que veio depois já é a volta, e
   # chega pelo card novo). `fora`: as que já vão em recent_messages (card novo na mesma conversa), para não repetir.
+  # #3637: a ligação encerrada entra como item (Crm::Ai::Ligacoes), no formato do ContextBuilder.
   def mensagens(anterior, fora:)
     conversas = ([anterior.conversation_id] + anterior.card_conversations.pluck(:conversation_id)).compact.uniq
     return [] if conversas.empty?
 
-    Message.where(account_id: anterior.account_id, conversation_id: conversas, private: false)
-           .where.not(message_type: :activity)
-           .where(created_at: inicio_da_vida(anterior)..anterior.closed_at)
-           .where.not(id: fora)
-           .includes(:attachments)
-           .reorder(id: :desc)
-           .limit(MAX_MENSAGENS)
-           .to_a.reverse
+    escopo = Message.where(account_id: anterior.account_id, conversation_id: conversas, private: false)
+    escopo = Crm::Ai::Ligacoes.com_linhas(escopo, anterior.account_id, conversas)
+    escopo.where(created_at: inicio_da_vida(anterior)..anterior.closed_at)
+          .where.not(id: fora)
+          .includes(:attachments)
+          .reorder(id: :desc)
+          .limit(MAX_MENSAGENS)
+          .to_a.reverse
   end
 
   # O pedido anterior começa quando o contato encerrou o pedido de antes dele (qualquer funil); sem nenhum, desde o começo.

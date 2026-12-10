@@ -58,11 +58,10 @@ module Crm
 
       # Most recent non-activity message id; used to invalidate the cache when a
       # new message arrives even if the summary is still within the TTL.
+      # #3637: a linha da ligação encerrada também conta (o resumo passa a citar a ligação, pelo ContextBuilder).
       def source_message_id
-        @source_message_id ||= conversation.messages.sem_importadas
-                                           .where(private: false)
-                                           .where.not(message_type: :activity)
-                                           .maximum(:id)
+        @source_message_id ||= Crm::Ai::Ligacoes.com_linhas(conversation.messages.sem_importadas.where(private: false),
+                                                            conversation.account_id, conversation.id).maximum(:id)
       end
 
       def cache_fresh?

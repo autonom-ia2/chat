@@ -1,0 +1,135 @@
+# A ligação do WhatsApp para a IA do CRM e a da Automação (#3637, item 1; Part of #3475). A ligação entra na conversa
+# como UMA linha de atividade (`waha_call_summary`: a recebida, Waha::RichNative::Inbound::Call; a feita,
+# Waha::Ligacoes::LinhaDeSaida), e o conteúdo fica na `Call` que aponta para ela (calls.message_id): resumo, falas, quem
+# atendeu e quanto durou. Os leitores descartam as atividades de propósito (são ruído de sistema); aqui a linha de cada
+# ligação JÁ ENCERRADA volta a contar como um item da conversa, na ordem do tempo (o id e a hora da linha), com o texto
+# da memória dos agentes (Autonomia::Agents::LinhaDoTempo.linha): quem atendeu, quanto durou, o que o cliente quis e o
+# que ficou combinado; sem resumo, as últimas falas; sem nada, só a linha (estado e duração). Nunca texto vazio.
+#
+# - `com_linhas`: o escopo de mensagens do leitor mais as linhas das ligações encerradas das mesmas conversas, por uma
+#   subconsulta em calls.message_id. Não lê `content_attributes` (JSON gravado como texto, que o `->>` não enxerga).
+# - `Leitura`: a ligação e o texto de cada linha de uma lista já carregada: uma consulta para as ligações e outra para
+#   os nomes dos agentes, nunca uma por linha.
+# - `nova_depois?`: uma ligação com conversa, ou que o cliente fez, terminou depois de um instante (o "fato novo" das
+#   travas da IA, como a mensagem nova do cliente).
+#
+# Conversa sem ligação: o escopo devolve as mesmas mensagens de antes, e a IA lê exatamente o que lia. A ligação que
+# ainda toca, e a que não tem linha na conversa (calls.message_id vazio), ficam de fora.
+#
+# Custo: cada ligação ocupa um item da janela do leitor (no lugar da mensagem mais antiga), com ~150 a ~500 caracteres
+# (~40 a ~130 tokens, até ~250 com as últimas falas); nada é pago aqui, tudo vem do que está guardado.
+module Crm::Ai::Ligacoes
+  # O papel da ligação nos leitores que dizem quem falou (Crm::Ai::ContextBuilder): nem o cliente nem a equipe sozinhos.
+  PAPEL = 'call'.freeze
+
+  module_function
+
+  # O modelo Call (e o has_one :call da mensagem) vem do overlay enterprise.
+  def ativa?
+    Message.reflect_on_association(:call).present?
+  end
+
+  # tipos: nil = tudo menos atividade (o filtro de quase todo leitor); ou os message_type que o leitor lê. O escopo vem
+  # sem includes, limit nem ordem (o `or` exige os dois lados iguais fora do where); quem chama acrescenta depois.
+  def com_linhas(escopo, account_id, conversation_ids, tipos: nil)
+    base = tipos ? escopo.where(message_type: tipos) : escopo.where.not(message_type: :activity)
+    return base unless ativa?
+
+    base.or(escopo.where(message_type: :activity, id: linhas(account_id, conversation_ids)))
+  end
+
+  # Os estados de ligação encerrada, para a consulta em SQL de quem lê a tabela direto (Crm::Conversations::LastTurns).
+  def terminais = (ativa? ? ::Call::TERMINAL_STATUSES : [])
+
+  def linhas(account_id, conversation_ids)
+    ::Call.where(account_id: account_id, conversation_id: conversation_ids, status: ::Call::TERMINAL_STATUSES)
+          .where.not(message_id: nil).select(:message_id)
+  end
+
+  # Houve conversa: o cliente atendeu a ligação feita (Waha::Ligacoes::LinhaDeSaida), ou alguém (pessoa ou agente)
+  # atendeu a recebida (Autonomia::Agents::LinhaDoTempo).
+  def atendida?(call)
+    call.outgoing? ? Waha::Ligacoes::LinhaDeSaida.conversaram?(call) : Autonomia::Agents::LinhaDoTempo.conversou?(call)
+  end
+
+  # O cliente fez a ligação (atendida ou não), ou atendeu a nossa: fato novo, como a mensagem dele.
+  def do_cliente?(call)
+    call.incoming? || atendida?(call)
+  end
+
+  # Uma ligação do cliente (do_cliente?) terminou depois de `desde` (e até `ate`). O fim é o começo mais a duração; sem
+  # conversa, a última gravação do registro.
+  def nova_depois?(account_id, conversation_ids, desde, ate = nil)
+    return false unless ativa?
+
+    escopo = ::Call.where(account_id: account_id, conversation_id: conversation_ids, status: ::Call::TERMINAL_STATUSES)
+                   .where('calls.updated_at > ?', desde)
+    escopo = escopo.where('calls.created_at <= ?', ate) if ate
+    escopo.to_a.any? { |call| do_cliente?(call) && fim(call) > desde && (ate.nil? || fim(call) <= ate) }
+  end
+
+  def fim(call)
+    return call.updated_at unless atendida?(call)
+
+    (call.started_at || call.created_at) + call.duration_seconds.to_i.seconds
+  end
+
+  # Quantas ligações encerradas da conversa tiveram conversa: cada uma é uma troca dos dois lados.
+  def atendidas(account_id, conversation_id)
+    return 0 unless ativa?
+
+    ::Call.where(account_id: account_id, conversation_id: conversation_id, status: ::Call::TERMINAL_STATUSES)
+          .to_a.count { |call| atendida?(call) }
+  end
+
+  # O texto de uma linha de ligação, ou nil quando a mensagem não é uma (uma leitura só, para quem lê uma mensagem).
+  def texto(message)
+    leitura = Leitura.new(message.account_id)
+    leitura.texto(message) if leitura.ligacao?(message)
+  end
+
+  # A mensagem é a linha de uma ligação encerrada. Só a atividade consulta a ligação.
+  def linha?(message)
+    message.activity? && ativa? && ::Call::TERMINAL_STATUSES.include?(message.call&.status)
+  end
+
+  # As ligações das linhas de uma lista de mensagens, lidas de uma vez (`carregar`) e guardadas por id da mensagem.
+  class Leitura
+    def initialize(account_id)
+      @account_id = account_id
+      @calls = {}
+      @agentes = {}
+    end
+
+    # Lê numa consulta as ligações das atividades da lista que ainda não leu (e os nomes dos agentes, noutra).
+    def carregar(messages)
+      faltam = nao_lidas(messages)
+      return self if faltam.empty? || !Crm::Ai::Ligacoes.ativa?
+
+      faltam.each { |id| @calls[id] = nil }
+      calls = ::Call.where(account_id: @account_id, message_id: faltam, status: ::Call::TERMINAL_STATUSES).includes(:accepted_by_agent).to_a
+      @agentes.merge!(Autonomia::Agents::LinhaDoTempo.nomes_dos_agentes(calls, @account_id, nil))
+      calls.each { |call| @calls[call.message_id] = call }
+      self
+    end
+
+    def nao_lidas(messages)
+      messages.select { |message| message.activity? && !@calls.key?(message.id) }.map(&:id)
+    end
+
+    def call(message)
+      return unless message.activity?
+
+      carregar([message]) unless @calls.key?(message.id)
+      @calls[message.id]
+    end
+
+    def ligacao?(message) = call(message).present?
+
+    def texto(message) = Autonomia::Agents::LinhaDoTempo.linha(call(message), @agentes)
+
+    def atendida?(message) = Crm::Ai::Ligacoes.atendida?(call(message))
+
+    def fim(message) = Crm::Ai::Ligacoes.fim(call(message))
+  end
+end

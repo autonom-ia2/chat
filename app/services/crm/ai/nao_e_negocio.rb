@@ -158,9 +158,10 @@ class Crm::Ai::NaoENegocio
       @card.follow_ups.where.not(created_by_id: nil).exists?
   end
 
+  # #3637: a ligação do cliente que terminou depois da leitura também é fato novo (Crm::Ai::Ligacoes.nova_depois?).
   def mensagem_nova?
     Message.where(account_id: @card.account_id, conversation_id: conversas, message_type: :incoming)
-           .exists?(['created_at > ?', @lido_em])
+           .exists?(['created_at > ?', @lido_em]) || Crm::Ai::Ligacoes.nova_depois?(@card.account_id, conversas, @lido_em)
   end
 
   def conversas

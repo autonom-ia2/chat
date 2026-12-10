@@ -214,12 +214,13 @@ class Crm::Ai::FecharCard
   end
 
   # Sem a hora da leitura não há como saber se a decisão ficou velha: conta como mensagem nova.
+  # #3637: a ligação do cliente que terminou depois da leitura também é fato novo (Crm::Ai::Ligacoes.nova_depois?).
   def mensagem_nova?
     return true if @lido_em.blank?
 
     conversas = [@card.conversation_id, *@card.card_conversations.pluck(:conversation_id)].compact.uniq
     Message.where(account_id: @card.account_id, conversation_id: conversas, message_type: :incoming)
-           .exists?(['created_at > ?', @lido_em])
+           .exists?(['created_at > ?', @lido_em]) || Crm::Ai::Ligacoes.nova_depois?(@card.account_id, conversas, @lido_em)
   end
 
   def pessoa_escolheu?

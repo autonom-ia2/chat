@@ -120,7 +120,13 @@ module Autonomia::Agents::LinhaDoTempo
     conversaram, sem_conversa = recentes.partition { |call| conversou?(call) }
     calls = conversaram.first(MAX_LIGACOES) + sem_conversa.first(MAX_SEM_CONVERSA)
     agentes = nomes_dos_agentes(calls, conversation.account_id, agent)
-    calls.map { |call| [call.created_at, [cabeca(call, agentes), resumo(call)].compact.join(' ')] }
+    calls.map { |call| [call.created_at, linha(call, agentes)] }
+  end
+
+  # O texto de uma ligação encerrada: quem ligou ou atendeu, quanto durou e o resumo (ou as últimas falas). Nunca vazio.
+  # Também é o que a IA do CRM e a da Automação leem da ligação (Crm::Ai::Ligacoes, #3637).
+  def linha(call, agentes)
+    [cabeca(call, agentes), resumo(call)].compact.join(' ')
   end
 
   # O nome de cada agente que atendeu uma das ligações, numa consulta só; o próprio agente é "você".
