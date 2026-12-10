@@ -97,19 +97,27 @@ describe('GavetaLigacoes (#3530)', () => {
 });
 
 // #3622 — a voz escolhida pela pessoa não "combina com o nome": a frase diz que foi ela.
+// O i18n vazio dos testes não desenha os slots do I18nT: este mostra a chave e o link.
+const I18N_T = {
+  props: ['keypath'],
+  template: '<p v-bind="$attrs">{{ keypath }}<slot name="acao" /></p>',
+};
+
 describe('GavetaLigacoes e a origem da voz (#3622)', () => {
-  const montarComVoz = origem =>
+  const montarComVoz = (origem, extra = { podeMudar: true }) =>
     mount(GavetaLigacoes, {
       props: {
         agente: { id: 7, voz: { genero: 'feminina', origem, aviso: null } },
         nome: 'Victor',
         ligacoes: { ...LIGACOES, voz: 'feminina', regra: null },
+        ...extra,
       },
       global: {
         stubs: {
           AgenteGaveta: {
             template: '<div><slot /><slot name="rodape" /></div>',
           },
+          I18nT: I18N_T,
         },
       },
     });
@@ -124,6 +132,18 @@ describe('GavetaLigacoes e a origem da voz (#3622)', () => {
   it('voz escolhida pela pessoa: diz que foi ela', () => {
     expect(montarComVoz('pessoa').get('[data-voz]').text()).toContain(
       `${GAVETA}.VOZ_TEXTO_ESCOLHIDA`
+    );
+  });
+
+  it('"Mudar conversando" na frase da voz é link quando a pessoa pode usá-lo', async () => {
+    const wrapper = montarComVoz('nome', { podeMudar: true });
+    await wrapper.get('[data-voz] [data-ir-mudar]').trigger('click');
+    expect(wrapper.emitted('mudar')).toHaveLength(1);
+
+    const semMudar = montarComVoz('nome', { podeMudar: false });
+    expect(semMudar.find('[data-voz] [data-ir-mudar]').exists()).toBe(false);
+    expect(semMudar.get('[data-voz]').text()).toContain(
+      `${GAVETA}.VOZ_TEXTO_SEM_ACAO`
     );
   });
 });

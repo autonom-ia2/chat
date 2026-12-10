@@ -561,10 +561,12 @@ const horarioDaEquipe = computed(() =>
 
       <!-- #3622: a voz mudou com o nome, ou a pergunta se a pessoa quer trocar a voz que escolheu. -->
       <AvisoDaVoz
-        v-if="podeGerenciar && agente.voz?.aviso"
+        v-if="podeGerenciar"
         :agente="agente"
         :nome="nome"
         :foco-depois="cotacao ? '' : `${base}-jeito`"
+        :pode-mudar="!manual && !cotacao && !contratado"
+        @mudar="emit('mudar', 'jeito')"
       />
 
       <div
@@ -585,7 +587,7 @@ const horarioDaEquipe = computed(() =>
             <h3
               :id="`${base}-jeito`"
               tabindex="-1"
-              class="m-0 text-sm font-semibold text-n-slate-11 focus:outline-none"
+              class="m-0 text-sm font-semibold rounded text-n-slate-11 focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
             >
               {{ t(`${NS}.BLOCO_JEITO.TITULO`) }}
             </h3>

@@ -587,6 +587,15 @@ describe('aviso da voz (#3622)', () => {
     expect(wrapper.find('[data-linha="voz-do-nome"]').exists()).toBe(true);
   });
 
+  it('"Mudar conversando" do erro do aviso abre o Mudar a partir do jeito de falar', async () => {
+    const wrapper = await montar({ agente: { voz } });
+    wrapper.findComponent({ name: 'AvisoDaVoz' }).vm.$emit('mudar');
+    expect(wrapper.emitted('mudar')).toEqual([['jeito']]);
+    expect(
+      wrapper.findComponent({ name: 'AvisoDaVoz' }).props('podeMudar')
+    ).toBe(true);
+  });
+
   it('não aparece para quem só vê, nem sem aviso', async () => {
     expect(
       (await montar({ agente: { voz }, podeGerenciar: false }))

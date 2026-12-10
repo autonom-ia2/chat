@@ -19,10 +19,16 @@ const BOTAO = {
     '<button v-bind="$attrs" @click="$emit(\'click\')"><slot /></button>',
 };
 
-const montar = voz =>
+// O i18n vazio dos testes não desenha os slots do I18nT: este mostra a chave e o link.
+const I18N_T = {
+  props: ['keypath'],
+  template: '<p v-bind="$attrs">{{ keypath }}<slot name="acao" /></p>',
+};
+
+const montar = (voz, extra = {}) =>
   mount(AvisoDaVoz, {
-    props: { agente: { id: 30, voz }, nome: 'Victor' },
-    global: { stubs: { AgenteBotao: BOTAO } },
+    props: { agente: { id: 30, voz }, nome: 'Victor', ...extra },
+    global: { stubs: { AgenteBotao: BOTAO, I18nT: I18N_T } },
   });
 
 describe('AvisoDaVoz (#3622)', () => {
@@ -150,21 +156,52 @@ describe('AvisoDaVoz (#3622)', () => {
     expect(wrapper.text()).not.toContain(`${NS}.ERRO_TITULO`);
   });
 
-  it('na segunda falha seguida, o erro mostra o caminho que sobra', async () => {
+  const duasFalhas = async extra => {
     dispatch.mockRejectedValue(new Error('rede'));
-    const wrapper = montar({
-      genero: 'feminina',
-      origem: 'pessoa',
-      aviso: { tipo: 'perguntar', voz: 'masculina' },
-    });
-
+    const wrapper = montar(
+      {
+        genero: 'feminina',
+        origem: 'pessoa',
+        aviso: { tipo: 'perguntar', voz: 'masculina' },
+      },
+      extra
+    );
     await wrapper.get('[data-trocar-voz]').trigger('click');
     await flushPromises();
     expect(wrapper.text()).toContain(`${NS}.ERRO_GARANTIA`);
-    expect(wrapper.text()).not.toContain(`${NS}.ERRO_CAMINHO`);
-
+    expect(wrapper.find('[data-caminho-voz]').exists()).toBe(false);
     await wrapper.get('[role="alert"] button').trigger('click');
     await flushPromises();
-    expect(wrapper.text()).toContain(`${NS}.ERRO_CAMINHO`);
+    return wrapper;
+  };
+
+  it('na segunda falha seguida, o erro leva ao Mudar conversando com o que escrever', async () => {
+    const wrapper = await duasFalhas({ podeMudar: true });
+
+    expect(wrapper.get('[data-caminho-voz]').text()).toContain(
+      `${NS}.ERRO_CAMINHO`
+    );
+    await wrapper.get('[data-ir-mudar]').trigger('click');
+    expect(wrapper.emitted('mudar')).toHaveLength(1);
+  });
+
+  it('sem Mudar conversando (contratado, manual), a segunda falha diz que o aviso espera', async () => {
+    const wrapper = await duasFalhas();
+
+    expect(wrapper.find('[data-ir-mudar]').exists()).toBe(false);
+    expect(wrapper.get('[data-caminho-voz]').text()).toContain(
+      `${NS}.ERRO_ESPERA`
+    );
+  });
+
+  it('o título do aviso vai para a região viva, para o leitor de tela anunciar', () => {
+    const wrapper = montar({
+      genero: 'masculina',
+      origem: 'nome',
+      aviso: { tipo: 'trocou', voz: 'masculina' },
+    });
+    expect(wrapper.get('[aria-live="polite"]').text()).toBe(
+      `${NS}.TITULO_TROCOU`
+    );
   });
 });

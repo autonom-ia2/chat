@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref, useId } from 'vue';
-import { useI18n } from 'vue-i18n';
+import { I18nT, useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
 import { useAlert } from 'dashboard/composables';
 import { useAccount } from 'dashboard/composables/useAccount';
@@ -31,14 +31,17 @@ import {
 //   sozinho para cá depois).
 // - A voz não se escolhe aqui: sai de "Nome e jeito de falar" (config.voice). "Fazer ligações" entra com a etapa 5.
 //   #3622: a voz escolhida pela pessoa (`agente.voz.origem` 'pessoa') não "combina com o nome": a frase diz que foi ela.
+//   "Mudar conversando", na frase da voz, é link (como na nota da gaveta Foto e nome) quando a pessoa pode usá-lo; sem
+//   ele, a frase não fala em mudar a voz.
 // Recusa do servidor ou falha de rede: o aviso no rodapé, com "Tentar de novo"; nada mudou.
 const props = defineProps({
   agente: { type: Object, required: true },
   nome: { type: String, required: true },
   ligacoes: { type: Object, required: true },
+  podeMudar: { type: Boolean, default: false },
 });
 
-const emit = defineEmits(['fechar']);
+const emit = defineEmits(['fechar', 'mudar']);
 
 const { t } = useI18n();
 const router = useRouter();
@@ -116,11 +119,12 @@ const voz = computed(() => {
   if (props.ligacoes.voz === 'feminina') return 'VOZ_FEMININA';
   return null;
 });
+// Sem Mudar conversando (agente manual, contratado ou da cotação), a frase não manda tocar num botão que não existe.
 const textoDaVoz = computed(() => {
-  if (!voz.value) return 'VOZ_A_ESCOLHER_TEXTO';
-  return props.agente.voz?.origem === 'pessoa'
-    ? 'VOZ_TEXTO_ESCOLHIDA'
-    : 'VOZ_TEXTO';
+  let chave = 'VOZ_TEXTO';
+  if (!voz.value) chave = 'VOZ_A_ESCOLHER_TEXTO';
+  else if (props.agente.voz?.origem === 'pessoa') chave = 'VOZ_TEXTO_ESCOLHIDA';
+  return props.podeMudar ? chave : `${chave}_SEM_ACAO`;
 });
 const linkQuemRecebe = computed(
   () => router.resolve({ name: 'crm_handoff_settings_index' }).href
@@ -314,14 +318,26 @@ const CONTADOR =
           <p class="m-0 text-sm font-semibold text-n-slate-12">
             {{ t(`${NS}.${voz || 'VOZ_A_ESCOLHER'}`) }}
           </p>
-          <p class="m-0 text-sm text-n-slate-11">
-            {{
-              t(`${NS}.${textoDaVoz}`, {
-                nome,
-                canal,
-              })
-            }}
-          </p>
+          <I18nT
+            :keypath="`${NS}.${textoDaVoz}`"
+            tag="p"
+            scope="global"
+            class="m-0 text-sm text-n-slate-11"
+          >
+            <template #nome>{{ nome }}</template>
+            <template #canal>{{ canal }}</template>
+            <template v-if="podeMudar" #acao>
+              <!-- Mesmo link em linha da nota da gaveta Foto e nome: a área de toque de 44 px vem do ::after. -->
+              <button
+                data-ir-mudar
+                type="button"
+                class="relative inline p-0 font-semibold align-baseline rounded text-n-blue-11 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11 after:absolute after:inset-x-0 after:-inset-y-3"
+                @click="emit('mudar')"
+              >
+                {{ t(`${NS}.VOZ_ACAO`) }}
+              </button>
+            </template>
+          </I18nT>
         </div>
       </section>
 
