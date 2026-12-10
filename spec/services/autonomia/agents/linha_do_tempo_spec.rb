@@ -4,7 +4,7 @@ require 'rails_helper'
 # por escrito e volta para o agente. O agente de texto e o de voz recebem a mesma linha do tempo (as ligações e as
 # notas da equipe), e a voz também as mensagens escritas com quem escreveu e a leitura das mídias.
 RSpec.describe Autonomia::Agents::LinhaDoTempo do
-  let(:account) { create(:account) }
+  let(:account) { conta_da_fase2 }
   let(:inbox) do
     create(:channel_api, account: account, additional_attributes: { 'provider' => 'waha', 'session' => 's1', 'c2y_calls' => true }).inbox
   end
@@ -87,17 +87,16 @@ RSpec.describe Autonomia::Agents::LinhaDoTempo do
                             '- 09/12 13:12 · Ligação do cliente, atendida no celular da empresa (2 min).'])
     end
 
-    it 'a ligação ainda em curso e a nota do sistema ficam de fora; as notas, também quando pedido' do
+    it 'a ligação ainda em curso e a nota do sistema ficam de fora' do
       ligacao('C1', ha_minutos: 0, status: 'in_progress', meta: { 'agente_ia' => bia.id })
       nota('A ligação com Bia caiu.', minuto: 1, autor: create(:agent_bot, account: account))
       nota('Cliente já é segurado.', minuto: 2)
 
       expect(described_class.contexto(conversation, agent: bia)).to include('Nota interna de Marina: "Cliente já é segurado."')
       expect(described_class.contexto(conversation, agent: bia)).not_to include('caiu', 'Ligação')
-      expect(described_class.contexto(conversation, agent: bia, notas: false)).to be_nil
     end
 
-    it 'as notas do encaminhamento à equipe entram; sem pedir as notas, ficam de fora' do
+    it 'as notas do encaminhamento à equipe entram' do
       bot = create(:agent_bot, account: account)
       ligacao('C1', ha_minutos: 0, duration_seconds: 120, started_at: inicio, meta: { 'agente_ia' => bia.id })
       create(:message, account: account, inbox: inbox, conversation: conversation, message_type: :outgoing, private: true,
@@ -117,7 +116,25 @@ RSpec.describe Autonomia::Agents::LinhaDoTempo do
                             '- 09/12 13:02 · Nota do encaminhamento à equipe: ' \
                             '"Na ligação, o cliente pediu para falar com uma pessoa: quer fechar o seguro do carro"',
                             '- 09/12 13:03 · Nota do encaminhamento à equipe: "Antes de encaminhar, a IA não conseguiu: - cotar auto"'])
-      expect(described_class.contexto(conversation, agent: bia, notas: false)).not_to include('encaminhamento')
+    end
+
+    context 'sem a Fase 2 na conta' do
+      let(:account) { conta_da_fase2(ligada: false) }
+
+      it 'as ligações entram, e nenhuma nota (da equipe ou do encaminhamento), no texto e na voz' do
+        ligacao('C1', ha_minutos: 0, duration_seconds: 120, started_at: inicio, meta: { 'agente_ia' => bia.id })
+        nota('Cliente já é segurado.', minuto: 1)
+        create(:message, account: account, inbox: inbox, conversation: conversation, message_type: :outgoing, private: true,
+                         sender: create(:agent_bot, account: account), created_at: inicio + 2.minutes,
+                         content: 'Na ligação, o cliente pediu para falar com uma pessoa: quer fechar',
+                         content_attributes: { Autonomia::Agents::Voz::AvisoAEquipe::MARCA_DA_NOTA => true })
+
+        contexto = described_class.contexto(conversation, agent: bia)
+
+        expect(contexto).to include('Ligação do cliente, atendida por você (2 min).')
+        expect(contexto).not_to include('Nota interna', 'Nota do encaminhamento')
+        expect(described_class.da_voz(conversation, agent: bia)).to end_with(contexto)
+      end
     end
 
     it 'os tetos: só as últimas ligações e notas, e a nota longa cortada' do

@@ -1018,10 +1018,9 @@ module Autonomia
            ::Autonomia::Agents::HorarioDaEquipe.contexto_do_turno(@agent), contexto_da_linha_do_tempo].compact.join("\n\n").presence
         end
 
-        # As notas internas só com a Fase 2, a mesma chave das mensagens da equipe no histórico (HistoricoDaEquipe).
+        # As notas entram só com a Fase 2: o portão fica na LinhaDoTempo, o mesmo da voz.
         def contexto_da_linha_do_tempo
-          ::Autonomia::Agents::LinhaDoTempo.contexto(@conversation, agent: @agent,
-                                                                    notas: ::Autonomia::Agents::Fase2.ligada?(@conversation.account))
+          ::Autonomia::Agents::LinhaDoTempo.contexto(@conversation, agent: @agent)
         end
 
         def contexto_da_localizacao

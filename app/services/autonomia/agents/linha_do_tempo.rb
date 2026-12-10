@@ -48,10 +48,12 @@ module Autonomia::Agents::LinhaDoTempo
 
   module_function
 
-  # O bloco das ligações e notas, ou nil quando a conversa não tem nenhuma. `notas: false` deixa as notas de fora.
-  def contexto(conversation, agent:, notas: true)
+  # O bloco das ligações e notas, ou nil quando a conversa não tem nenhuma. As notas (da equipe e do encaminhamento) só
+  # com a Fase 2 da conta, a mesma chave das mensagens da equipe no histórico do texto (Operate::HistoricoDaEquipe): o
+  # portão é decidido aqui, igual para o texto e para a voz.
+  def contexto(conversation, agent:)
     itens = ligacoes(conversation, agent)
-    itens += notas_da_equipe(conversation) + notas_do_encaminhamento(conversation) if notas
+    itens += notas_da_equipe(conversation) + notas_do_encaminhamento(conversation) if notas?(conversation)
     return if itens.empty?
 
     [TITULO, REGRA, *itens.sort_by(&:first).map { |item| "- #{quando(item.first, conversation)} · #{item.last}" }].join("\n")
@@ -225,6 +227,10 @@ module Autonomia::Agents::LinhaDoTempo
 
       [nota.created_at, "Nota do encaminhamento à equipe: #{citado(texto.truncate(MAX_NOTA))}"]
     end
+  end
+
+  def notas?(conversation)
+    Autonomia::Agents::Fase2.ligada?(conversation.account)
   end
 
   def quando(momento, conversation)
