@@ -36,7 +36,8 @@ import {
 //   ele, a frase não fala em mudar a voz.
 // - #3606 C1: "Depois da ligação, mandar no WhatsApp o que ficou combinado" (`escreve_depois`), desligada por padrão
 //   (decisão do Rodrigo: opção do dono, não para todo mundo). Só aparece quando o agente atende alguma ligação, no fim
-//   (depois do que vale durante a ligação), junto da nota do cadeado. Fora dela, sempre valem: mandar por escrito quando o cliente pede na ligação e responder no fim o que ele escreveu.
+//   (depois do que vale durante a ligação), junto da nota do cadeado. Fora dela, sempre valem: mandar por escrito
+//   quando o cliente pede na ligação e responder no fim o que ele escreveu.
 // Recusa do servidor ou falha de rede: o aviso no rodapé, com "Tentar de novo"; nada mudou.
 const props = defineProps({
   agente: { type: Object, required: true },
