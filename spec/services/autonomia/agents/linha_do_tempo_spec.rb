@@ -104,9 +104,12 @@ RSpec.describe Autonomia::Agents::LinhaDoTempo do
                        sender: bot, created_at: inicio + 2.minutes,
                        content: 'Na ligação, o cliente pediu para falar com uma pessoa: quer fechar o seguro do carro',
                        content_attributes: { Autonomia::Agents::Voz::AvisoAEquipe::MARCA_DA_NOTA => true })
-      create(:message, account: account, inbox: inbox, conversation: conversation, message_type: :outgoing, private: true,
-                       sender: bot, created_at: inicio + 3.minutes, content: "Antes de encaminhar, a IA não conseguiu:\n- cotar auto",
-                       content_attributes: { Autonomia::Agents::NotaDoEncaminhamento::CHAVE => true })
+      # Sem robô na caixa, a nota sai sem remetente (MessageBuilder com sender_id nil).
+      sem_remetente = create(:message, account: account, inbox: inbox, conversation: conversation, message_type: :outgoing, private: true,
+                                       sender: bot, created_at: inicio + 3.minutes,
+                                       content: "Antes de encaminhar, a IA não conseguiu:\n- cotar auto",
+                                       content_attributes: { Autonomia::Agents::NotaDoEncaminhamento::CHAVE => true })
+      sem_remetente.update_columns(sender_type: nil, sender_id: nil) # rubocop:disable Rails/SkipsModelValidations
 
       linhas = described_class.contexto(conversation, agent: bia).lines.map(&:chomp).drop(2)
 
@@ -133,13 +136,15 @@ RSpec.describe Autonomia::Agents::LinhaDoTempo do
       ligacao('C0', ha_minutos: 0, duration_seconds: 300, accepted_by_agent: marina, started_at: inicio,
                     meta: resumo('Fechar o seguro', 'Marina manda a proposta amanhã às 10h.'))
       ligacao('C1', ha_minutos: 20, status: 'rejected', end_reason: 'agent_rejected', accepted_by_agent: marina)
+      ligacao('C7', ha_minutos: 8, end_reason: 'accepted_elsewhere')
       5.times { |i| ligacao("C#{i + 2}", ha_minutos: 10 + i, status: 'no_answer', end_reason: 'caller_cancelled') }
 
       linhas = described_class.contexto(conversation, agent: bia).lines.map(&:chomp).drop(2)
 
       expect(linhas.first).to eq('- 09/12 13:00 · Ligação do cliente, atendida por Marina, da equipe (5 min). ' \
                                  'O cliente quis: "Fechar o seguro". Ficou combinado: "Marina manda a proposta amanhã às 10h".')
-      expect(linhas.drop(1)).to eq(['- 09/12 13:14 · Ligação do cliente que ninguém atendeu.',
+      expect(linhas.drop(1)).to eq(['- 09/12 13:08 · Ligação do cliente, atendida no celular da empresa.',
+                                    '- 09/12 13:14 · Ligação do cliente que ninguém atendeu.',
                                     '- 09/12 13:20 · Ligação do cliente que ninguém atendeu.'])
     end
 

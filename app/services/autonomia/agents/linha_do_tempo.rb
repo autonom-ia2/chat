@@ -42,8 +42,8 @@ module Autonomia::Agents::LinhaDoTempo
   REGRA = <<~REGRA.squish.freeze
     O que aconteceu fora das mensagens escritas, da mais antiga à mais recente. Use para o cliente não precisar repetir o
     que já disse ou combinou. Nota interna é só para você entender o caso: nunca repita, cite nem mencione uma nota ao
-    cliente. Um encaminhamento à equipe que já aparece aqui já foi feito: só chame a equipe de novo se o cliente pedir
-    agora.
+    cliente. Um pedido de pessoa ou encaminhamento listado aqui é passado: não chame a equipe só por causa dele; chame
+    se o cliente pedir agora.
   REGRA
 
   module_function
@@ -151,8 +151,10 @@ module Autonomia::Agents::LinhaDoTempo
   end
 
   # Alguém falou com o cliente: a ligação começou (ou tem duração, a de antes do `started_at`) e não fechou como perdida
-  # nem recusada.
+  # nem recusada. A atendida no celular da empresa conta mesmo sem início nem duração (Waha::Ligacoes::Status).
   def conversou?(call)
+    return true if call.end_reason == NO_CELULAR
+
     (call.started_at.present? || call.duration_seconds.to_i.positive?) && %w[no_answer rejected].exclude?(call.status)
   end
 
@@ -212,11 +214,11 @@ module Autonomia::Agents::LinhaDoTempo
   # [quando, linha] das notas que o sistema deixa ao chamar a equipe: o pedido de pessoa na ligação
   # (Voz::AvisoAEquipe) e o que a IA não conseguiu antes de encaminhar (NotaDoEncaminhamento). O `content_attributes` é
   # texto serializado: o LIKE é a peneira barata, e a marca exata decide, como em `Tools::NotaInterna.postada?`. As duas
-  # saem sempre em nome do robô da caixa, o que deixa a peneira só nas notas do sistema desta conversa.
+  # saem em nome do robô da caixa, ou sem remetente quando a caixa não tem robô: a peneira fica só nessas notas.
   def notas_do_encaminhamento(conversation)
     marcas = [Autonomia::Agents::Voz::AvisoAEquipe::MARCA_DA_NOTA, Autonomia::Agents::NotaDoEncaminhamento::CHAVE]
     peneira = Array.new(marcas.size, 'messages.content_attributes::text LIKE ?').join(' OR ')
-    conversation.messages.where(private: true, sender_type: 'AgentBot').where(peneira, *marcas.map { |marca| "%#{marca}%" })
+    conversation.messages.where(private: true, sender_type: ['AgentBot', nil]).where(peneira, *marcas.map { |marca| "%#{marca}%" })
                 .reorder(created_at: :desc, id: :desc).limit(MAX_NOTAS).to_a.filter_map do |nota|
       texto = nota.content.to_s.squish.presence
       next unless texto && marcas.any? { |marca| nota.content_attributes.to_h[marca].present? }
