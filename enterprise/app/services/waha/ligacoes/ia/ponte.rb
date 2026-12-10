@@ -7,8 +7,8 @@
 #    interrupção quando o cliente fala por cima. Ferramentas, falas ao vivo e custo: EventosDaRealtime.
 # 4. Fim: o cliente desligou (o motor avisa e o StatusJob fecha o registro) ou a agente se despediu depois de conversar.
 #    Todo outro fim (a OpenAI ou o motor caiu, o crédito acabou, a voz do cliente não chegou, a ponte parou) fecha como
-#    "caiu" e passa pelo fim ruim (#3606, Ia::FimRuim): o cliente recebe no WhatsApp como seguir por escrito e a equipe
-#    fica sabendo o motivo. O áudio do motor que cai volta com senha nova enquanto o motor disser que a ligação segue,
+#    "caiu" e passa pelo fim ruim (#3606, Ia::FimRuim): a equipe fica sabendo o motivo e que precisa chamar o cliente
+#    por escrito. O áudio do motor que cai volta com senha nova enquanto o motor disser que a ligação segue,
 #    por até 30 s. Enquanto a ligação está em curso, a ponte renova o sinal de vida dela (SinalDeVida): se o processo
 #    morrer sem chegar ao fim, a varredura (SemPonte) encerra a ligação.
 #

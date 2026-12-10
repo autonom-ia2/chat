@@ -1,8 +1,8 @@
 require 'rails_helper'
 
 # #3606 V8 — a ligação da agente que a ponte de voz não levou até o fim: a ponte morreu com ela em curso (linha muda),
-# o cliente desligou a linha muda antes da varredura, ou o motor a encerrou por falha com a ponte de pé. Nos três, o
-# cliente recebe como seguir por escrito e a equipe fica sabendo (Ia::FimRuim), uma vez por ligação.
+# o cliente desligou a linha muda antes da varredura, ou o motor a encerrou por falha com a ponte de pé. Nos três, a
+# equipe fica sabendo e chama o cliente por escrito (Ia::FimRuim), uma vez por ligação; ao cliente não vai texto nosso.
 describe Waha::Ligacoes::Ia::SemPonte do
   let(:account) { create(:account) }
   let(:inbox) do
@@ -73,7 +73,22 @@ describe Waha::Ligacoes::Ia::SemPonte do
       expect(Waha::Ligacoes::Ia::FimRuim).not_to have_received(:avisar!)
     end
 
-    it 'duas varreduras seguidas não repetem a mensagem nem o aviso' do
+    it 'de ponta a ponta: nenhuma mensagem pública ao cliente; a nota diz o motivo e para chamar o cliente por escrito' do
+      allow(Waha::Ligacoes::Ia::FimRuim).to receive(:avisar!).and_call_original
+      allow(Autonomia::Agents::Voz::AvisoAEquipe).to receive(:avisar!)
+      Autonomia::Agents::AgentInbox.create!(agent: bia, inbox: inbox, account: account, agent_bot: create(:agent_bot, account: account))
+      da_agente
+
+      described_class.varrer
+
+      conversa = da_agente.conversation
+      expect(conversa.messages.where(private: false, message_type: :outgoing)).to be_empty
+      expect(conversa.messages.where(private: true).sole.content)
+        .to eq("#{I18n.t('autonomia.voz.fim_ruim.nota.ponte_parou', agente: 'Bia')} #{I18n.t('autonomia.voz.fim_ruim.retorno')}")
+      expect(Autonomia::Agents::Voz::AvisoAEquipe).to have_received(:avisar!)
+    end
+
+    it 'duas varreduras seguidas não repetem a nota nem o aviso' do
       da_agente
 
       2.times { described_class.varrer }

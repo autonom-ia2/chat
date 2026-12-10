@@ -1,8 +1,8 @@
 require 'rails_helper'
 
 # #3530 / #3606 — como a ligação da agente termina. A despedida com conversa e o cliente que desliga são o caminho feliz:
-# nada muda. Todo outro fim passa por um ponto só (Ligacao#fim_ruim): o cliente recebe no WhatsApp como seguir por
-# escrito e a equipe fica sabendo o motivo.
+# nada muda. Todo outro fim passa por um ponto só (Ligacao#fim_ruim): a equipe fica sabendo o motivo e chama o cliente
+# por escrito.
 describe Waha::Ligacoes::Ia::Ponte do
   let(:ponte) { described_class.new('call_id' => 1, 'agent_id' => 2) }
   let(:ligacao) { instance_double(Waha::Ligacoes::Ia::Ligacao, nao_falou: true, desligar: true, fim_ruim: nil) }

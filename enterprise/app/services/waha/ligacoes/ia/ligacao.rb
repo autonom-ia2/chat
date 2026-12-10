@@ -92,8 +92,8 @@ class Waha::Ligacoes::Ia::Ligacao
     @ferramentas.executar(nome, argumentos, call_id: call_id)
   end
 
-  # A ligação terminou mal (#3606): o cliente recebe no WhatsApp como seguir por escrito, a equipe recebe a nota com o
-  # motivo e é avisada pelo mesmo caminho do texto (Voz::AvisoAEquipe). Ver Ia::FimRuim.
+  # A ligação terminou mal (#3606): a equipe recebe a nota com o motivo e o próximo passo (chamar o cliente por escrito)
+  # e é avisada pelo mesmo caminho do texto (Voz::AvisoAEquipe). Ver Ia::FimRuim.
   def fim_ruim(motivo)
     Waha::Ligacoes::Ia::FimRuim.avisar!(call: @call, agent: @agent, motivo: motivo)
   end

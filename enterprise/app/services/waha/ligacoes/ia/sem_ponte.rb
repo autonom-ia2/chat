@@ -1,5 +1,5 @@
 # A ligação da agente de IA que a ponte de voz não levou até o fim (#3606 V8). Roda a cada minuto (SemPonteJob). Dois
-# casos, os dois vão para o fim ruim (o cliente recebe como seguir por escrito, a equipe fica sabendo), uma vez por
+# casos, os dois vão para o fim ruim (a equipe fica sabendo e chama o cliente por escrito), uma vez por
 # ligação (a marca do FimRuim):
 #
 # 1. Em curso e sem sinal de vida (SinalDeVida): o processo da ponte morreu (máquina caiu, memória acabou) e o `ensure`

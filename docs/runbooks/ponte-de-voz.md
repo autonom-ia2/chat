@@ -45,8 +45,8 @@ quando há ligação em andamento.
 
 - **Aos 30 min**, as ligações que ainda estiverem em curso são desligadas pela agente. O registro fica "encerrada" com
   `end_reason = agent_disconnected` e passa pelo fim ruim (`Waha::Ligacoes::Ia::FimRuim`, #3606): o cliente ouve a
-  ligação cair e recebe no WhatsApp uma mensagem fixa para seguir por escrito, e a equipe recebe uma nota com o motivo
-  ("o serviço de voz parou") e é avisada (motivo `ai_unavailable`).
+  ligação cair, e a equipe recebe uma nota com o motivo ("o serviço de voz parou") e o próximo passo ("chame o cliente
+  por escrito nesta conversa") e é avisada (motivo `ai_unavailable`). Ao cliente não vai texto fixo (R19).
 - **Se a ponte for morta antes de encerrar**, por exemplo quando outro deploy, menos de 30 min depois, termina a
   instância antiga, ou quando o docker chega ao `SIGKILL`: a ponte não fecha o registro, e o sinal de vida da ligação
   (`voz:ligacao:viva:<id>` no Redis, renovado a cada 5 s, vale 20 s) para de ser renovado. O

@@ -489,7 +489,7 @@ waha_ligacoes_fim_do_toque_job:
   queue: scheduled_jobs
 
 # A ligação da agente de IA que a ponte de voz não levou até o fim (#3606 V8): a ponte morreu com ela em curso, ou o
-# motor a encerrou por falha. O cliente recebe como seguir por escrito e a equipe fica sabendo.
+# motor a encerrou por falha. A equipe fica sabendo e chama o cliente por escrito.
 waha_ligacoes_ia_sem_ponte_job:
   cron: '*/1 * * * *'
   class: 'Waha::Ligacoes::Ia::SemPonteJob'
