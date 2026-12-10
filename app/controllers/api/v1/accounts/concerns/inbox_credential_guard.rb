@@ -68,7 +68,9 @@ module Api::V1::Accounts::Concerns::InboxCredentialGuard
 
   # What the mail server test needs: a blank password stands for the stored one.
   def channel_params_with_stored_secrets
-    stored = SECRET_ATTRS.index_with { |attr| @inbox.channel.try(attr) }.compact
+    # Senha vazia (o padrão da coluna) não é senha guardada: sem isso o teste de SMTP sem login recebia '' e o net-smtp
+    # recusava antes de conectar (#3617).
+    stored = SECRET_ATTRS.index_with { |attr| @inbox.channel.try(attr) }.compact_blank
     stored.merge(channel_update_params.to_h).with_indifferent_access
   end
 
