@@ -140,6 +140,7 @@
       "MENSAGEM_ARIA": "Message from {quem} on {quando}, in the conversation with {contato}",
       "NOTA": "Note",
       "AUDIO": "Audio",
+      "LIGACAO": "Call",
       "VOCE": "You",
       "COMECAR_COM_TELEFONE": "Start a conversation with {telefone}",
       "COMECAR_COM_TELEFONE_AJUDA": "Nobody has this number. The contact is created when you send.",

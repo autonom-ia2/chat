@@ -151,8 +151,11 @@ class Waha::Ligacoes::Resumo
     marcar!(estado: 'pronto', quis: resumo['quis'], combinado: resumo['combinado'].presence)
   end
 
+  # O resumo pronto avisa a Automação e o CRM (#3637, Call::Eventos), uma vez por ligação, também depois de um
+  # "Tentar de novo". Antes do aviso à tela: um erro ali não pode custar o evento (o job não refaz resumo pronto).
   def marcar!(valores)
     @call.merge_meta!(CHAVE => valores.compact.stringify_keys.merge('em' => Time.current.to_i))
+    @call.avisar_resumo_pronto if valores[:estado] == 'pronto'
     @call.message&.send_update_event
   end
 

@@ -62,6 +62,8 @@ class Call < ApplicationRecord
   has_one_attached :recording
   # #3508: a gravação (recording_url) e o resumo da ligação WAHA.
   include Waha::Ligacoes::GravacaoDoRegistro
+  # #3637: recebida, perdida e encerrada com resumo, para a Automação e o CRM.
+  include Call::Eventos
 
   # Snapshot the inbox's "Record calls" setting so every leg of a call agrees and a mid-call toggle can't change it.
   before_create { self.recording_enabled = inbox.channel.try(:recording_enabled?) }
@@ -72,6 +74,8 @@ class Call < ApplicationRecord
 
   after_update_commit :cancel_phone_ring, if: :ring_just_ended?
   include Concerns::CallAssignmentHold
+  # #3637: a ligação feita que o cliente atendeu conta como a última interação dele.
+  include Concerns::CallInteracaoDoContato
   # Out-of-order webhooks can create and end a call in the same transaction.
   after_commit :notify_missed_call, on: %i[create update], if: :missed_just_now?
   validates :status, presence: true, inclusion: { in: STATUSES }

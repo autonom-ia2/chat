@@ -41,13 +41,16 @@ class Webhook < ApplicationRecord
   CRM_WEBHOOK_EVENTS = %w[crm.card.created crm.card.moved crm.card.won crm.card.lost
                           crm.card.resolved crm.card.cancelled crm.card.reopened crm.card.archived].freeze
 
+  # #3637: o resumo da ligação do WhatsApp (Waha::Ligacoes::WebhookDoResumo). Opcional: só vai a quem marcar.
+  LIGACAO_WEBHOOK_EVENTS = %w[call_summary_ready].freeze
+
   # Gated behind Crm::Config.enabled? so CE installs (CRM disabled) never offer
   # dead crm.* subscriptions. Computed at call time so the ENV gate is honored
   # without a constant freeze ordering hazard.
   def self.allowed_webhook_events
-    return CORE_WEBHOOK_EVENTS unless defined?(Crm::Config) && Crm::Config.enabled?
+    return CORE_WEBHOOK_EVENTS + LIGACAO_WEBHOOK_EVENTS unless defined?(Crm::Config) && Crm::Config.enabled?
 
-    CORE_WEBHOOK_EVENTS + CRM_WEBHOOK_EVENTS
+    CORE_WEBHOOK_EVENTS + LIGACAO_WEBHOOK_EVENTS + CRM_WEBHOOK_EVENTS
   end
 
   def inbox_belongs_to_account?

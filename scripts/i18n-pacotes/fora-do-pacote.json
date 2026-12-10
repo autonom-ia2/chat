@@ -67,6 +67,8 @@
     "PROFILE_SETTINGS.FORM.PUSH_NOTIFICATIONS_SECTION.VOICE_CALL_MISSED": "Chamada de voz perdida (upgrade 4.19.1, #3119; voz desligada); não é resultado de venda.",
     "CAPTAIN.CUSTOM_TOOLS.ASSISTANT_TOOLS_BANNER.MODAL_DESCRIPTION": "Nada se perdeu ao separar as ferramentas do Captain por assistente (upgrade 4.19.1, #3119; Captain sem uso); não é resultado de venda.",
     "LIGACAO_NO_PAINEL.CARTAO.SEM_SOM_TITULO": "Ligação sem som no cartão da ligação pelo painel (#3502); não é resultado de venda.",
+    "AUTOMACAO_LIVRE.ENSAIO.FORA.SEM_LIGACAO_PERDIDA": "Ensaio do gatilho da ligação que ninguém atendeu (#3637): a conversa sem ligação perdida; não é resultado de venda.",
+    "AUTOMACAO_LIVRE.GATILHO_DE_LIGACAO.AVISO_PERDIDA": "Aviso do gatilho da ligação que ninguém atendeu, citando o selo Ligação perdida (#3637); não é resultado de venda.",
     "LIGACAO_NO_PAINEL.CARTAO.PERDIDA_TITULO": "Ligação perdida (não atendida) no cartão da ligação pelo painel (#3502); não é resultado de venda.",
     "LIGACAO_NO_PAINEL.CARTAO.PERDIDA": "Selo da ligação perdida (não atendida) no cartão da ligação pelo painel (#3502); não é resultado de venda.",
     "LIGACAO_NO_PAINEL.CAIXA.LIGANDO": "Ligar a chave de ligações não perde mensagem (#3502); não é resultado de venda.",

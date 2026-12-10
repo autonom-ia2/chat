@@ -1,5 +1,6 @@
 # "Respondeu" (#1002, PRD §8.3): a message received from the contact in the same inbox up to 72h
-# after the send. The reply marks its conversation with the campaign that was answered
+# after the send. #3637: a call the contact made (CampaignJourney::LigacaoRecebida), answered or not,
+# is a reply too. The reply marks its conversation with the campaign that was answered
 # (CampaignJourney::CampaignMarks); nothing is written at send time (K2).
 #
 # - WhatsApp Oficial and SMS (#1004): campaign_recipients (Enterprise) of the contact in the inbox.
@@ -46,7 +47,7 @@ class CampaignJourney::ReplyMarker
   end
 
   def markable?
-    @message.incoming? && !@message.private? && @contact.present?
+    CampaignJourney::LigacaoRecebida.resposta?(@message) && @contact.present?
   end
 
   def answered_recipient
