@@ -1577,7 +1577,9 @@
 # junto com a rag_corte_formatos: sem ela, o site vai ao corte de hoje pelo texto, e os trechos ficam sem o `endereco`.
 # Desligada: o link lê só a página colada, como antes. Rollback: desligar a flag na conta; os sites já lidos inteiros
 # continuam com os trechos gravados até serem lidos de novo (aí voltam a uma página só). Sem migration. Nasce desligada; a
-# Orquestração liga conta a conta, com o OK do Rodrigo, depois do placar. Posição 4 da feature_flags_ext_3 (1 << 3 = 8).
+# Orquestração liga conta a conta, com o OK do Rodrigo, depois do placar.
+# Posição 5 da feature_flags_ext_3 (1 << 4 = 16), registrada pela Orquestração: a 4 é da canais_de_atendimento (#3631).
+# Esta fica sempre DEPOIS dela no arquivo.
 - name: rag_site_todo
   display_name: Agentes › ler o site todo na base
   enabled: false
