@@ -133,6 +133,14 @@ const captainEnabled = computed(() => {
   );
 });
 
+// #3614: com a lista nova, o item do menu diz "Canais de atendimento", o mesmo nome da tela.
+const canaisDeAtendimento = computed(() =>
+  isFeatureEnabledonAccount.value(
+    accountId.value,
+    FEATURE_FLAGS.CANAIS_DE_ATENDIMENTO
+  )
+);
+
 const hasConversationUnreadCounts = computed(() => {
   return isFeatureEnabledonAccount.value(
     accountId.value,
@@ -1408,7 +1416,9 @@ const menuItems = computed(() => {
           : []),
         {
           name: 'Settings Inboxes',
-          label: t('SIDEBAR.INBOXES'),
+          label: canaisDeAtendimento.value
+            ? t('CANAIS_DE_ATENDIMENTO.MENU')
+            : t('SIDEBAR.INBOXES'),
           icon: 'i-lucide-inbox',
           activeOn: [
             'settings_inbox_list',

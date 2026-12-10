@@ -1,7 +1,100 @@
 {
   "CANAIS_DE_ATENDIMENTO": {
+    "TITULO": "Canais de atendimento",
+    "FRASE": "Por onde seus clientes falam com você.",
+    "ADICIONAR": "Adicionar canal",
+    "MENU": "Canais de atendimento",
+    "COMANDO": "Ir para Canais de atendimento",
+    "ATENCAO": {
+      "TITULO": "Precisa da sua atenção",
+      "CAIU": "O WhatsApp {nome} se desconectou {quando}. As mensagens novas não estão chegando aqui.",
+      "CAIU_SEM_QUANDO": "O WhatsApp {nome} se desconectou. As mensagens novas não estão chegando aqui.",
+      "NUNCA_CONECTOU": "O WhatsApp {nome} ainda não foi conectado. As mensagens só chegam aqui depois que você ler o QR Code com o celular.",
+      "BLOQUEADO": "O WhatsApp bloqueou o número de {nome}. Não dá para receber nem mandar mensagens por ele.",
+      "EM_CONSERTO": "Estamos consertando a conexão de {nome}. Você não precisa fazer nada.",
+      "PEDE_LOGIN": "O {plataforma} pediu para você entrar de novo na conta {nome}. Até lá, as mensagens novas não chegam.",
+      "SEM_PERMISSAO": "Peça ao administrador da conta para conectar de novo.",
+      "CONECTAR_DE_NOVO": "Conectar de novo",
+      "CONECTAR": "Conectar",
+      "VER_O_QUE_FAZER": "Ver o que fazer",
+      "ENTRAR": "Entrar no {plataforma}",
+      "ROTULO_DA_ACAO": "{acao}: {nome}"
+    },
+    "SEUS_CANAIS": "Seus canais",
+    "SELO": {
+      "FUNCIONANDO": "Funcionando",
+      "DESCONECTADO": "Desconectado",
+      "NAO_CONECTADO": "Não conectado",
+      "BLOQUEADO": "Bloqueado",
+      "EM_CONSERTO": "Em conserto"
+    },
+    "TIPO": {
+      "WHATSAPP_CELULAR": "WhatsApp do celular",
+      "WHATSAPP_OFICIAL": "WhatsApp oficial",
+      "WHATSAPP": "WhatsApp",
+      "INSTAGRAM": "Instagram",
+      "MESSENGER": "Messenger do Facebook",
+      "EMAIL": "E-mail",
+      "SITE": "Chat do site",
+      "TELEGRAM": "Telegram",
+      "LINE": "Line",
+      "SMS": "SMS",
+      "TIKTOK": "TikTok",
+      "X": "X (Twitter)",
+      "API": "Conexão com outro sistema",
+      "LIGACOES": "Ligações",
+      "OUTRO": "Canal"
+    },
+    "PLATAFORMA": {
+      "FACEBOOK": "Facebook",
+      "INSTAGRAM": "Instagram",
+      "TIKTOK": "TikTok",
+      "GMAIL": "Gmail",
+      "OUTLOOK": "Outlook",
+      "CONTA": "serviço"
+    },
+    "LINHA": {
+      "ABRIR": "Abrir o canal {nome}",
+      "MAIS_OPCOES": "Mais opções do canal {nome}",
+      "APAGAR": "Apagar canal"
+    },
+    "BUSCA": {
+      "ROTULO": "Procurar canal",
+      "PLACEHOLDER": "Procurar pelo nome ou número",
+      "NADA": "Nenhum canal com “{termo}”.",
+      "LIMPAR": "Limpar busca"
+    },
+    "VAZIO": {
+      "TEXTO": "Você ainda não tem canais. Ligue seu WhatsApp para começar a atender por aqui.",
+      "BOTAO": "Ligar meu WhatsApp",
+      "SEM_PERMISSAO": "Você ainda não tem canais. Peça ao administrador da conta para ligar o WhatsApp."
+    },
+    "CARREGANDO": "Carregando seus canais",
+    "ERRO_DE_CARGA": {
+      "TEXTO": "Não deu para mostrar seus canais agora. Eles continuam funcionando.",
+      "BOTAO": "Carregar de novo"
+    },
     "APAGAR": {
-      "SUCESSO": "Canal {nome} apagado. As conversas dele somem do painel em alguns minutos."
+      "SUCESSO": "Canal {nome} apagado. As conversas dele somem do painel em alguns minutos.",
+      "TITULO": "Apagar o canal {nome}?",
+      "TROCAR_CELULAR": {
+        "TITULO": "Vai trocar de celular? Não precisa apagar.",
+        "TEXTO": "Conecte o celular novo neste mesmo canal. As conversas continuam aqui.",
+        "BOTAO": "Conectar outro celular"
+      },
+      "VAI_JUNTO": "Se apagar, vai junto:",
+      "ITENS": {
+        "CONVERSAS": "Todas as conversas deste canal",
+        "CAMPANHAS": "As campanhas que saem por ele",
+        "MODELOS": "Os modelos de mensagem dele",
+        "FUNIL": "A ligação dele com os funis do CRM"
+      },
+      "FICA": "Os contatos continuam na sua lista.",
+      "SEM_VOLTA": "Isto não tem volta.",
+      "ENTENDI": "Entendi que as conversas deste canal vão sumir",
+      "NAO_APAGAR": "Não apagar",
+      "CONFIRMAR": "Apagar canal",
+      "ERRO": "Não deu para apagar agora. Nada foi apagado. Confira sua internet e toque em “Apagar canal” para tentar de novo."
     }
   }
 }

@@ -1,7 +1,100 @@
 {
   "CANAIS_DE_ATENDIMENTO": {
+    "TITULO": "Service channels",
+    "FRASE": "Where your customers talk to you.",
+    "ADICIONAR": "Add channel",
+    "MENU": "Service channels",
+    "COMANDO": "Go to Service channels",
+    "ATENCAO": {
+      "TITULO": "Needs your attention",
+      "CAIU": "WhatsApp {nome} disconnected {quando}. New messages are not arriving here.",
+      "CAIU_SEM_QUANDO": "WhatsApp {nome} disconnected. New messages are not arriving here.",
+      "NUNCA_CONECTOU": "WhatsApp {nome} has not been connected yet. Messages only arrive here after you scan the QR Code with the phone.",
+      "BLOQUEADO": "WhatsApp blocked the number of {nome}. You cannot receive or send messages through it.",
+      "EM_CONSERTO": "We are fixing the connection of {nome}. You don't need to do anything.",
+      "PEDE_LOGIN": "{plataforma} asked you to sign in again to the account {nome}. Until then, new messages don't arrive.",
+      "SEM_PERMISSAO": "Ask the account administrator to connect it again.",
+      "CONECTAR_DE_NOVO": "Connect again",
+      "CONECTAR": "Connect",
+      "VER_O_QUE_FAZER": "See what to do",
+      "ENTRAR": "Sign in to {plataforma}",
+      "ROTULO_DA_ACAO": "{acao}: {nome}"
+    },
+    "SEUS_CANAIS": "Your channels",
+    "SELO": {
+      "FUNCIONANDO": "Working",
+      "DESCONECTADO": "Disconnected",
+      "NAO_CONECTADO": "Not connected",
+      "BLOQUEADO": "Blocked",
+      "EM_CONSERTO": "Being fixed"
+    },
+    "TIPO": {
+      "WHATSAPP_CELULAR": "WhatsApp on the phone",
+      "WHATSAPP_OFICIAL": "Official WhatsApp",
+      "WHATSAPP": "WhatsApp",
+      "INSTAGRAM": "Instagram",
+      "MESSENGER": "Facebook Messenger",
+      "EMAIL": "Email",
+      "SITE": "Website chat",
+      "TELEGRAM": "Telegram",
+      "LINE": "Line",
+      "SMS": "SMS",
+      "TIKTOK": "TikTok",
+      "X": "X (Twitter)",
+      "API": "Connection to another system",
+      "LIGACOES": "Calls",
+      "OUTRO": "Channel"
+    },
+    "PLATAFORMA": {
+      "FACEBOOK": "Facebook",
+      "INSTAGRAM": "Instagram",
+      "TIKTOK": "TikTok",
+      "GMAIL": "Gmail",
+      "OUTLOOK": "Outlook",
+      "CONTA": "service"
+    },
+    "LINHA": {
+      "ABRIR": "Open the channel {nome}",
+      "MAIS_OPCOES": "More options for the channel {nome}",
+      "APAGAR": "Delete channel"
+    },
+    "BUSCA": {
+      "ROTULO": "Search channel",
+      "PLACEHOLDER": "Search by name or number",
+      "NADA": "No channel with “{termo}”.",
+      "LIMPAR": "Clear search"
+    },
+    "VAZIO": {
+      "TEXTO": "You don't have channels yet. Connect your WhatsApp to start serving customers here.",
+      "BOTAO": "Connect my WhatsApp",
+      "SEM_PERMISSAO": "You don't have channels yet. Ask the account administrator to connect WhatsApp."
+    },
+    "CARREGANDO": "Loading your channels",
+    "ERRO_DE_CARGA": {
+      "TEXTO": "We couldn't show your channels right now. They keep working.",
+      "BOTAO": "Load again"
+    },
     "APAGAR": {
-      "SUCESSO": "Channel {nome} deleted. Its conversations leave the panel in a few minutes."
+      "SUCESSO": "Channel {nome} deleted. Its conversations leave the panel in a few minutes.",
+      "TITULO": "Delete the channel {nome}?",
+      "TROCAR_CELULAR": {
+        "TITULO": "Changing phones? No need to delete.",
+        "TEXTO": "Connect the new phone to this same channel. The conversations stay here.",
+        "BOTAO": "Connect another phone"
+      },
+      "VAI_JUNTO": "If you delete it, this goes too:",
+      "ITENS": {
+        "CONVERSAS": "All conversations of this channel",
+        "CAMPANHAS": "The campaigns sent through it",
+        "MODELOS": "Its message templates",
+        "FUNIL": "Its link to the CRM pipelines"
+      },
+      "FICA": "Contacts stay in your list.",
+      "SEM_VOLTA": "This cannot be undone.",
+      "ENTENDI": "I understand the conversations of this channel will disappear",
+      "NAO_APAGAR": "Don't delete",
+      "CONFIRMAR": "Delete channel",
+      "ERRO": "We couldn't delete it now. Nothing was deleted. Check your internet and tap “Delete channel” to try again."
     }
   }
 }

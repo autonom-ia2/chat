@@ -29,22 +29,32 @@
 ### criar_caixa_de_entrada
 - titulo: Criar caixa de entrada
 - leitura: caixas
-- cobre: settings_inbox_list, settings_inbox_finish, settings_inboxes_add_agents
+- cobre: settings_inbox_finish, settings_inboxes_add_agents
 - rota: settings_inbox_new
 - intent: Como crio uma caixa de entrada?; Onde adiciono um novo canal?; Quero conectar um WhatsApp, email, site ou API.; Como comeco um inbox novo?
-- onde_fica: No menu novo: Configurações > Canais de atendimento > Novo canal. No menu antigo: Configuracoes > Caixas de entrada > Nova caixa
+- onde_fica: Configurações > Canais de atendimento > Adicionar canal. Na conta sem a lista nova (flag canais_de_atendimento desligada), a tela se chama Caixas de Entrada e o botão Adicionar Caixa de Entrada.
 - pre_requisitos: ter credenciais/dados do canal escolhido quando o canal exigir
-- passos: 1. Abra Configuracoes; 2. Entre em Caixas de entrada; 3. Clique em adicionar nova caixa; 4. Escolha o tipo de canal; 5. Preencha os dados e avance para agentes/finalizacao.
-- gotchas: cada canal pede dados diferentes; canais sociais/email podem exigir autorizacao externa; a etapa final pode mostrar webhook, script ou instrucoes de DNS.
+- passos: 1. Abra Configurações; 2. Entre em Canais de atendimento; 3. Clique em Adicionar canal; 4. Escolha o tipo de canal; 5. Preencha os dados e avance para agentes/finalizacao.
+- gotchas: cada canal pede dados diferentes; canais sociais/email podem exigir autorizacao externa; a etapa final pode mostrar webhook, script ou instrucoes de DNS; na lista sem nenhum canal, o botão se chama Ligar meu WhatsApp.
+
+### ver_e_consertar_canais
+- titulo: Ver se os canais funcionam e consertar o que caiu
+- leitura: caixas
+- rota: settings_inbox_list
+- intent: Meu WhatsApp está funcionando?; Por que as mensagens não chegam?; Qual canal caiu?; Como reconecto o WhatsApp?; Como apago um canal?; Vou trocar de celular, apago o canal?
+- onde_fica: Configurações > Canais de atendimento
+- pre_requisitos: administrador ou função com Caixas de entrada (ver ou editar); reconectar e apagar pedem editar; entrar de novo no Instagram, Facebook ou e-mail pede integrações
+- passos: 1. Abra Configurações > Canais de atendimento; 2. Se aparecer Precisa da sua atenção, toque no botão do cartão do canal (Conectar de novo, Ver o que fazer ou Entrar no Instagram); 3. Em Seus canais, o selo de cada linha diz Funcionando, Desconectado, Não conectado, Bloqueado ou Em conserto; 4. Toque na linha para abrir o canal.
+- gotchas: com a flag canais_de_atendimento desligada, a tela é a lista antiga (Caixas de Entrada), sem selo nem Precisa da sua atenção; Em conserto é problema do nosso lado e não tem botão; quem não pode reconectar vê Peça ao administrador da conta; apagar fica no botão Mais opções (⋯) da linha, diz o que vai junto (conversas, campanhas, modelos e ligação com os funis; os contatos ficam) e pede para marcar Entendi; para trocar de celular não precisa apagar: Conectar outro celular leva à aba Conexão do mesmo canal; a busca só aparece com 9 canais ou mais.
 
 ### editar_configuracoes_da_caixa
 - titulo: Editar configuracoes da caixa
 - leitura: caixas
 - rota: settings_inbox_show
 - intent: Onde altero uma caixa existente?; Como mudo nome, saudacao ou configuracoes do inbox?; Onde vejo as abas de configuracao da caixa?
-- onde_fica: No menu novo: Configurações > Canais de atendimento > abrir o canal. No menu antigo: Configuracoes > Caixas de entrada > selecionar caixa
+- onde_fica: Configurações > Canais de atendimento (Caixas de Entrada na lista antiga) > abrir o canal
 - pre_requisitos: caixa de entrada ja criada
-- passos: 1. Abra Configuracoes; 2. Entre em Caixas de entrada; 3. Selecione a caixa; 4. Use as abas de configuracao; 5. Atualize os campos necessarios e salve.
+- passos: 1. Abra Configurações; 2. Entre em Canais de atendimento; 3. Toque no canal; 4. Use as abas de configuracao; 5. Atualize os campos necessarios e salve.
 - gotchas: a rota usa `:tab?`; abas como `configuration`, `collaborators`, `business-hours` e `inbox-settings` aparecem conforme o tipo de canal.
 
 ### atender_ligacao_pelo_painel
@@ -61,7 +71,7 @@
 - titulo: Gerenciar agentes da caixa
 - rota: settings_inbox_show
 - intent: Como coloco agentes em uma caixa?; Onde removo um agente do inbox?; Por que um agente nao ve uma caixa?; Como ajusto autoatribuicao da caixa?
-- onde_fica: No menu novo: Configurações > Canais de atendimento > abrir o canal. No menu antigo: Configuracoes > Caixas de entrada > selecionar caixa > Colaboradores (aba Usuarios nas contas com a aba Agente de IA por caixa)
+- onde_fica: Configurações > Canais de atendimento (Caixas de Entrada na lista antiga) > abrir o canal > Colaboradores (aba Usuarios nas contas com a aba Agente de IA por caixa)
 - pre_requisitos: caixa criada; agentes convidados/ativos na conta
 - passos: 1. Abra a caixa em Configuracoes; 2. Entre na aba Colaboradores (Usuarios nas contas com a aba Agente de IA por caixa); 3. Marque ou desmarque agentes; 4. Ajuste as opcoes de atribuicao quando necessario; 5. Salve.
 - gotchas: o agente precisa estar ativo na conta; sem estar associado a caixa, ele pode nao receber/visualizar conversas daquele canal.
@@ -80,7 +90,7 @@
 - leitura: horario
 - rota: settings_inbox_show
 - intent: Onde configuro horario comercial?; Como mudo dias e horas de atendimento?; Como configuro disponibilidade da caixa?
-- onde_fica: No menu novo: Configurações > Canais de atendimento > abrir o canal. No menu antigo: Configuracoes > Caixas de entrada > selecionar caixa > Horario de atendimento
+- onde_fica: Configurações > Canais de atendimento (Caixas de Entrada na lista antiga) > abrir o canal > Horario de atendimento
 - pre_requisitos: caixa criada
 - passos: 1. Abra a caixa em Configuracoes; 2. Entre na aba Horario de atendimento; 3. Ligue o horário de atendimento do canal e escreva a mensagem para quem chamar fora do horário; 4. Marque os dias e escolha as horas de abrir e fechar (ou o dia todo); 5. Salve o horário.
 - gotchas: a mensagem de fora do horário segue este horário; nas contas com o horário único (#1619), o agente de IA que atende "só no horário" e os prazos do SLA também usam este horário, no fuso da conta (que se muda em Configurações > Conta, só administrador), e a tela não tem campo de fuso; nas demais contas, a caixa usa o fuso escolhido nesta tela (a caixa herda o fuso da conta ao ser criada, e a tela mostra o fuso salvo, inclusive UTC), e o calendário de caixa do CRM SLA, se existir, vale antes deste horário para a IA e o SLA; sem horário ligado, o agente de IA atende a qualquer hora e o prazo do SLA conta o tempo corrido; cada dia tem uma faixa só, que fecha no máximo às 23:59.
