@@ -34,6 +34,8 @@ RSpec.describe Waha::Ligacoes::ResumosParadosJob do
     da_ia = create(:call, conversation: conversation, provider: :waha, status: 'completed',
                           meta: { 'agente_ia' => 7, 'falas_ao_vivo' => falas, 'resumo' => { 'estado' => 'sem_chave' } })
     create(:call, conversation: conversation, provider: :waha, status: 'completed', meta: { 'agente_ia' => 7 })
+    # Ainda em curso: o resumo sai no fim, com a ligação inteira.
+    create(:call, conversation: conversation, provider: :waha, status: 'in_progress', meta: { 'agente_ia' => 7, 'falas_ao_vivo' => falas })
 
     described_class.perform_now(account.id)
 

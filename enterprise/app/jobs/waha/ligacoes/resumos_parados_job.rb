@@ -17,9 +17,10 @@ class Waha::Ligacoes::ResumosParadosJob < ApplicationJob
 
   private
 
-  # #3606 (P6): a ligação da agente de IA se resume pelas falas dela, sem gravação.
+  # #3606 (P6): a ligação da agente de IA se resume pelas falas dela, sem gravação. Só a que já terminou: a que ainda
+  # está em curso ganharia um resumo do começo, e o fim (Fim.pedir_o_resumo_das_falas) não pediria outro.
   def falas_da_agente?(call)
     meta = call.meta.to_h
-    meta[Waha::Ligacoes::Ia::Atendimento::MARCA].present? && meta[Waha::Ligacoes::Ia::Ligacao::FALAS].present?
+    call.terminal? && meta[Waha::Ligacoes::Ia::Atendimento::MARCA].present? && meta[Waha::Ligacoes::Ia::Ligacao::FALAS].present?
   end
 end
