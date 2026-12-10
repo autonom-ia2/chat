@@ -98,6 +98,7 @@ RSpec.describe Autonomia::Automacao::Ligacao, :automacao_motor do
   it 'o editor sabe se o resumo das ligações está ativo na conta (sem a chave, o gatilho do resumo nunca dispara)' do
     expect(described_class.resumo_na_conta(account)).to eq('sem_chave')
 
+    allow(Integrations::Openai::KeyValidator).to receive(:valid?).and_return(true)
     create(:integrations_hook, account: account, app_id: 'crm_kanban_ai', hook_type: :account, settings: { 'api_key' => 'chave-de-teste' })
 
     expect(described_class.resumo_na_conta(account.reload)).to eq('ativo')
