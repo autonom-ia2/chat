@@ -23,7 +23,13 @@ import {
 import { TETO_DA_RELEITURA_MS } from 'dashboard/store/modules/autonomiaSources';
 import { descritorDe } from '../../constants/contratados';
 import { esperaAteANovaLeitura } from '../../utils/motivoDaFonte';
-import { TETO_DE_PAGINAS, siteLido } from '../../utils/siteLido';
+import {
+  CAIU,
+  TETO_DE_PAGINAS,
+  estadoDoCaiu,
+  nomeDaPagina,
+  siteLido,
+} from '../../utils/siteLido';
 
 // #1181 PR3 (protótipo T09) — "O que {nome} sabe": o resumo, os arquivos e sites (lendo, pronto ou
 // não consegui ler) e, para quem gerencia, mandar arquivo (até 25 MB) ou site, ler de novo, tirar e
@@ -82,9 +88,16 @@ const escreve = computed(() => props.podeGerenciar && !props.somenteLeitura);
 const fontePorId = id => lista.value.find(fonte => fonte.id === id) || null;
 // #3543 — o cartão das páginas de fora de um site lido inteiro leva o site (utils/siteLido.js): o texto e a ação são os
 // do site, não os do PDF. Pedido o "Ler as que faltaram", o cartão sai: o site novo já aparece na lista, lendo.
-// A página que não abriu nem na nova tentativa (`metadata.site.desistiu`) ganha o cartão `site_caiu`, montado aqui:
-// antes disso, ela fica só no relógio da linha.
+// A página que não abriu nem na nova tentativa (`metadata.site.desistiu`, ou o prazo dela passou sem notícia) ganha o
+// cartão `site_caiu`, montado aqui: antes disso, ela fica só no relógio da linha.
 const continuados = ref([]);
+// O relógio da gaveta anda a cada 30 s (o material parado além do teto e a página que não abriu dependem da hora).
+const RELOGIO_DO_PARADO_MS = 30000;
+const relogio = ref(Date.now());
+const relogioDoParado = setInterval(() => {
+  relogio.value = Date.now();
+}, RELOGIO_DO_PARADO_MS);
+onBeforeUnmount(() => clearInterval(relogioDoParado));
 const doServidor = computed(() =>
   (props.conferencias?.problemas.value || []).flatMap(problema => {
     const fonte =
@@ -95,10 +108,11 @@ const doServidor = computed(() =>
     return [{ ...problema, site: lido }];
   })
 );
+// Também quando passou o prazo da nova tentativa sem notícia do servidor (utils/siteLido.js, estadoDoCaiu).
 const sitesQueCairamDeNovo = computed(() =>
   lista.value.flatMap(fonte => {
     const lido = fonte.status === 'ready' && siteLido(fonte);
-    if (!lido?.desistiu || !lido.caiu.length) return [];
+    if (!lido || estadoDoCaiu(lido, relogio.value) !== CAIU.DESISTIU) return [];
     return [
       {
         id: `site-caiu-${fonte.id}`,
@@ -109,9 +123,11 @@ const sitesQueCairamDeNovo = computed(() =>
     ];
   })
 );
+// #3543 (diretor de arte) — o site que não abriu nem na nova tentativa vem antes do cartão do teto: é ele que deixa
+// o agente sem uma parte do site.
 const problemas = computed(() => [
-  ...doServidor.value,
   ...sitesQueCairamDeNovo.value,
+  ...doServidor.value,
 ]);
 // O estado da linha é o da leitura e da revisão. Duplicado, contradição e páginas de fora não reprovam: o material
 // continua em uso e o que pede a pessoa fica no cartão "um problema por vez", não na linha.
@@ -120,12 +136,6 @@ const estadoDe = fonte => (props.fase2 ? estadoDoMaterial(fonte) : '');
 // #1426 — "Lendo…" ou "Revisando…" parado além do teto da releitura (o worker caiu): a linha libera "Ler de novo",
 // para arquivo e foto (o servidor aceita a releitura do que passou do mesmo teto). Só na Fase 2 (estadoDe). O relógio
 // anda a cada 30 s com a gaveta aberta, porque a store já parou de reler.
-const RELOGIO_DO_PARADO_MS = 30000;
-const relogio = ref(Date.now());
-const relogioDoParado = setInterval(() => {
-  relogio.value = Date.now();
-}, RELOGIO_DO_PARADO_MS);
-onBeforeUnmount(() => clearInterval(relogioDoParado));
 const ESTADOS_QUE_PARAM = [ESTADO_MATERIAL.LENDO, ESTADO_MATERIAL.REVISANDO];
 const paradoAlemDoTeto = fonte =>
   ESTADOS_QUE_PARAM.includes(estadoDe(fonte)) &&
@@ -185,8 +195,8 @@ const remover = fonte =>
     sourceId: fonte.id,
   });
 
-// #3543 — no celular o bloco de mandar abre abaixo dos cartões e da lista, fora da tela: a gaveta rola até ele, para a
-// pessoa ver o campo que acabou de pedir.
+// #3543 — o bloco de mandar fica no topo da gaveta; quem abre pelo "Corrigir o endereço" de uma linha lá embaixo volta
+// até ele.
 const mostrarAdicionar = () =>
   blocoAdicionar.value?.scrollIntoView?.({
     block: 'start',
@@ -399,6 +409,9 @@ const dialogoSoAColada = ref(null);
 const outrasPaginas = computed(() =>
   Math.max((siteLido(soAColada.value)?.lidas.length || 1) - 1, 0)
 );
+const tituloDaColada = computed(() =>
+  nomeDaPagina(siteLido(soAColada.value)?.lidas[0])
+);
 const pedirSoAColada = fonte => {
   soAColada.value = fonte;
   dialogoSoAColada.value?.abrir();
@@ -496,6 +509,96 @@ const tudoCerto = computed(
       {{ resumo }}
     </p>
 
+    <!-- #3543 (ajuste 1 do Rodrigo) — o bloco de mandar abre logo abaixo do resumo, antes dos cartões e da lista: no
+         celular ele aparece onde a pessoa já está, sem depender de rolagem. -->
+    <div
+      v-if="escreve && adicionando"
+      ref="blocoAdicionar"
+      data-adicionar
+      class="flex flex-col gap-3 p-4 rounded-2xl bg-n-slate-2 ring-1 ring-inset ring-n-weak"
+    >
+      <AgenteBotao
+        ref="botaoArquivo"
+        data-enviar-arquivo
+        variante="contorno"
+        icone="i-lucide-file-text"
+        bloco
+        :carregando="salvando"
+        @click="escolherArquivo()"
+      >
+        <span class="flex flex-col text-start">
+          <span>{{ t('AGENTS.JORNADA.PAGINA.SABE.ENVIAR_ARQUIVO') }}</span>
+          <span class="text-sm font-normal text-n-slate-11">
+            {{ t('AGENTS.JORNADA.PAGINA.SABE.ENVIAR_ARQUIVO_TEXTO') }}
+          </span>
+        </span>
+      </AgenteBotao>
+      <form class="flex flex-col gap-2" novalidate @submit.prevent="mandarSite">
+        <!-- #3543 (diretor de arte, B6) — o rótulo diz o que colar; o título que o repetia saiu. -->
+        <label
+          :for="`${base}-site`"
+          class="flex items-center gap-2 text-sm font-semibold text-n-slate-12"
+        >
+          <span class="i-lucide-globe size-4" aria-hidden="true" />
+          {{ t('AGENTS.JORNADA.PAGINA.SABE.SITE_ROTULO') }}
+        </label>
+        <div class="flex gap-2">
+          <input
+            :id="`${base}-site`"
+            ref="campoSite"
+            v-model="site"
+            data-site
+            inputmode="url"
+            autocomplete="off"
+            :aria-invalid="erroSite ? 'true' : undefined"
+            :aria-describedby="
+              erroSite
+                ? `${base}-site-dica ${base}-site-erro`
+                : `${base}-site-dica`
+            "
+            class="flex-1 min-w-0 px-3 text-base rounded-xl min-h-11 bg-n-solid-1 ring-1 ring-inset ring-n-slate-7 border-0 !mb-0 text-n-slate-12"
+          />
+          <AgenteBotao type="submit" data-mandar-site :carregando="salvando">
+            {{ t('AGENTS.JORNADA.PAGINA.SABE.SITE_MANDAR') }}
+          </AgenteBotao>
+        </div>
+        <p
+          v-if="erroSite"
+          :id="`${base}-site-erro`"
+          data-erro-site
+          class="m-0 text-sm text-n-ruby-11"
+        >
+          {{ erroSite }}
+        </p>
+        <!-- #3543 — nenhuma escolha antes de mandar: a linha só informa. "Usar só a página que colei" fica no "⋯" do
+             material pronto, depois de ver o que foi lido. -->
+        <p
+          :id="`${base}-site-dica`"
+          data-site-dica
+          class="m-0 text-sm text-n-slate-11"
+        >
+          {{
+            t('AGENTS.JORNADA.PAGINA.SABE.SITE_DICA', { n: TETO_DE_PAGINAS })
+          }}
+        </p>
+      </form>
+    </div>
+    <!-- O aviso de mandar (base cheia, arquivo grande, não deu para salvar) fica colado no bloco de mandar. -->
+    <AgenteErro
+      v-if="falhaSalvar"
+      data-erro-salvar
+      :titulo="t('AGENTS.JORNADA.PAGINA.SABE.ERRO')"
+      :garantia="t('AGENTS.JORNADA.PAGINA.SABE.ERRO_GARANTIA')"
+      :acao="t('AGENTS.JORNADA.COMUM.TENTAR_DE_NOVO')"
+      :carregando="salvando"
+      @acao="salvar(falhaSalvar)"
+    />
+    <AgenteErro
+      v-if="erroArquivo"
+      data-erro-arquivo
+      tom="ambar"
+      :titulo="erroArquivo"
+    />
     <!-- Recebe o foco ao aparecer: é o que o leitor de tela lê, e a pessoa vê onde estava o cartão. -->
     <p
       v-if="avisoDaContinuacao"
@@ -546,79 +649,6 @@ const tudoCerto = computed(
       />
     </template>
 
-    <div
-      v-if="escreve && adicionando"
-      ref="blocoAdicionar"
-      data-adicionar
-      class="flex flex-col gap-3 p-4 rounded-2xl bg-n-slate-2 ring-1 ring-inset ring-n-weak"
-    >
-      <AgenteBotao
-        ref="botaoArquivo"
-        data-enviar-arquivo
-        variante="contorno"
-        icone="i-lucide-file-text"
-        bloco
-        :carregando="salvando"
-        @click="escolherArquivo()"
-      >
-        <span class="flex flex-col text-start">
-          <span>{{ t('AGENTS.JORNADA.PAGINA.SABE.ENVIAR_ARQUIVO') }}</span>
-          <span class="text-xs font-normal text-n-slate-11">
-            {{ t('AGENTS.JORNADA.PAGINA.SABE.ENVIAR_ARQUIVO_TEXTO') }}
-          </span>
-        </span>
-      </AgenteBotao>
-      <form class="flex flex-col gap-2" novalidate @submit.prevent="mandarSite">
-        <span
-          class="flex items-center gap-2 text-sm font-semibold text-n-slate-12"
-        >
-          <span class="i-lucide-globe size-4" aria-hidden="true" />
-          {{ t('AGENTS.JORNADA.PAGINA.SABE.SITE') }}
-        </span>
-        <label :for="`${base}-site`" class="text-sm text-n-slate-11">
-          {{ t('AGENTS.JORNADA.PAGINA.SABE.SITE_ROTULO') }}
-        </label>
-        <div class="flex gap-2">
-          <input
-            :id="`${base}-site`"
-            ref="campoSite"
-            v-model="site"
-            data-site
-            inputmode="url"
-            autocomplete="off"
-            :aria-invalid="erroSite ? 'true' : undefined"
-            :aria-describedby="
-              erroSite
-                ? `${base}-site-dica ${base}-site-erro`
-                : `${base}-site-dica`
-            "
-            class="flex-1 min-w-0 px-3 text-base rounded-xl min-h-11 bg-n-solid-1 ring-1 ring-inset ring-n-slate-7 border-0 !mb-0 text-n-slate-12"
-          />
-          <AgenteBotao type="submit" data-mandar-site :carregando="salvando">
-            {{ t('AGENTS.JORNADA.PAGINA.SABE.SITE_MANDAR') }}
-          </AgenteBotao>
-        </div>
-        <p
-          v-if="erroSite"
-          :id="`${base}-site-erro`"
-          data-erro-site
-          class="m-0 text-sm text-n-ruby-11"
-        >
-          {{ erroSite }}
-        </p>
-        <!-- #3543 — nenhuma escolha antes de mandar: a linha só informa. "Usar só a página que colei" fica no "⋯" do
-             material pronto, depois de ver o que foi lido. -->
-        <p
-          :id="`${base}-site-dica`"
-          data-site-dica
-          class="m-0 text-sm text-n-slate-11"
-        >
-          {{
-            t('AGENTS.JORNADA.PAGINA.SABE.SITE_DICA', { n: TETO_DE_PAGINAS })
-          }}
-        </p>
-      </form>
-    </div>
     <input
       ref="seletor"
       data-seletor
@@ -627,21 +657,6 @@ const tudoCerto = computed(
       @change="aoEscolherArquivo"
     />
 
-    <AgenteErro
-      v-if="falhaSalvar"
-      data-erro-salvar
-      :titulo="t('AGENTS.JORNADA.PAGINA.SABE.ERRO')"
-      :garantia="t('AGENTS.JORNADA.PAGINA.SABE.ERRO_GARANTIA')"
-      :acao="t('AGENTS.JORNADA.COMUM.TENTAR_DE_NOVO')"
-      :carregando="salvando"
-      @acao="salvar(falhaSalvar)"
-    />
-    <AgenteErro
-      v-if="erroArquivo"
-      data-erro-arquivo
-      tom="ambar"
-      :titulo="erroArquivo"
-    />
 
     <AgenteErro
       v-if="erroLer"
@@ -665,6 +680,7 @@ const tudoCerto = computed(
         :relendo="fonte.id in relendo"
         :estado="estadoDe(fonte)"
         :reler-parado="escreve && paradoAlemDoTeto(fonte)"
+        :agora="relogio"
         :pode-gerenciar="escreve"
         :pode-contar="podeContar"
         :mantido="somenteLeitura"
@@ -697,14 +713,20 @@ const tudoCerto = computed(
     />
 
     <template v-if="escreve" #rodape>
+      <!-- #3543 — com o bloco aberto, o rodapé só fecha (e diz isso): "Mandar" mora no próprio bloco. -->
       <AgenteBotao
         data-mandar
         tamanho="lg"
+        :variante="adicionando ? 'contorno' : undefined"
         :icone="adicionando ? 'i-lucide-x' : 'i-lucide-plus'"
         :aria-expanded="adicionando ? 'true' : 'false'"
         @click="alternarAdicionar"
       >
-        {{ t('AGENTS.JORNADA.PAGINA.SABE.MANDAR') }}
+        {{
+          adicionando
+            ? t('AGENTS.JORNADA.COMUM.FECHAR')
+            : t('AGENTS.JORNADA.PAGINA.SABE.MANDAR')
+        }}
       </AgenteBotao>
     </template>
 
@@ -725,7 +747,11 @@ const tudoCerto = computed(
     />
     <DialogoAcao
       ref="dialogoSoAColada"
-      :titulo="t('AGENTS.JORNADA.PAGINA.SABE.SITE_LIDO.SO_A_COLADA_TITULO')"
+      :titulo="
+        t('AGENTS.JORNADA.PAGINA.SABE.SITE_LIDO.SO_A_COLADA_TITULO', {
+          titulo: tituloDaColada,
+        })
+      "
       :texto="
         t(
           'AGENTS.JORNADA.PAGINA.SABE.SITE_LIDO.SO_A_COLADA_TEXTO',

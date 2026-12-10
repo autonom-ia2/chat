@@ -110,19 +110,24 @@ export const contagemNaLinha = site =>
   site && !site.caiu.length ? paginasParaVer(site) : 0;
 
 // A página que não abriu: '' (nenhuma), 'agendado' (a nova tentativa ainda vai acontecer, com hora), 'tentando' (passou
-// da hora e o servidor ainda não disse como foi: a tela não decide sozinha que falhou) ou 'desistiu' (a nova tentativa
-// também falhou: aí, e só aí, vem o cartão).
+// da hora e o servidor ainda não disse como foi) ou 'desistiu' (a nova tentativa também falhou: aí vem o cartão, com as
+// saídas). Passado o PRAZO_DA_NOVA_TENTATIVA_MS da hora sem notícia, a tela trata como 'desistiu': sem isso, a pessoa
+// ficaria num "Estou tentando de novo" sem fim e sem saída. Sem hora marcada, também.
 export const CAIU = {
   AGENDADO: 'agendado',
   TENTANDO: 'tentando',
   DESISTIU: 'desistiu',
 };
-export const estadoDoCaiu = (site, agora = new Date()) => {
+export const PRAZO_DA_NOVA_TENTATIVA_MS = 30 * 60 * 1000;
+export const estadoDoCaiu = (site, agora = Date.now()) => {
   if (!site?.caiu.length) return '';
-  if (site.desistiu) return CAIU.DESISTIU;
-  const adiante =
-    Boolean(site.novaTentativaEm) && new Date(site.novaTentativaEm) > agora;
-  return adiante ? CAIU.AGENDADO : CAIU.TENTANDO;
+  const hora = Date.parse(site.novaTentativaEm || '');
+  if (site.desistiu || Number.isNaN(hora)) return CAIU.DESISTIU;
+  const momento = Number(agora);
+  if (hora > momento) return CAIU.AGENDADO;
+  return momento - hora < PRAZO_DA_NOVA_TENTATIVA_MS
+    ? CAIU.TENTANDO
+    : CAIU.DESISTIU;
 };
 
 // As páginas de fora que o cartão nomeia e quantas sobram ("e mais 9").

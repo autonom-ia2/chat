@@ -128,7 +128,7 @@ describe('siteLido', () => {
     ).toBe('https://loja.com.br/x');
   });
 
-  it('promises the hour while the new try is ahead, never decides by the clock that it failed', () => {
+  it('promises the hour while the new try is ahead, says it is trying for 30 minutes, then gives the ways out', () => {
     const agora = new Date('2026-12-10T15:00:00Z');
     const caida = (extra = {}) =>
       siteLido(
@@ -142,6 +142,12 @@ describe('siteLido', () => {
     expect(estadoDoCaiu(caida(), agora)).toBe(CAIU.AGENDADO);
     expect(estadoDoCaiu(caida(), new Date('2026-12-10T16:00:00Z'))).toBe(
       CAIU.TENTANDO
+    );
+    expect(estadoDoCaiu(caida(), new Date('2026-12-10T16:11:00Z'))).toBe(
+      CAIU.DESISTIU
+    );
+    expect(estadoDoCaiu(caida({ nova_tentativa_em: null }), agora)).toBe(
+      CAIU.DESISTIU
     );
     expect(estadoDoCaiu(caida({ desistiu: true }), agora)).toBe(CAIU.DESISTIU);
     expect(estadoDoCaiu(siteLido(site({ lidas: lidas(11) })), agora)).toBe('');

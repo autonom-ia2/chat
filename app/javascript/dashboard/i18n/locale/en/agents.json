@@ -1571,7 +1571,7 @@
           "SITE_ERRO": "Check the website address. E.g.: www.yourstore.com",
           "GRANDE": "This file is larger than 25 MB. Try a smaller one.",
           "FOTO_GRANDE": "This photo is larger than 5 MB. Send a smaller one.",
-          "LIMITE": "There are already {n} files and websites. Remove one to send another.",
+          "LIMITE": "There are already {n} files and websites. Remove one to send another. Tap ⋯ next to one of them and then Remove.",
           "LIMITE_TROCA": "The base already has {n} files and sites, the maximum. To replace {item}, first take out one that is no longer useful. Until then, {nome} keeps using {item}.",
           "LENDO": "Reading…",
           "PRONTO": "Ready",
@@ -1608,7 +1608,7 @@
           "MOTIVO": {
             "SITE_FECHADO": {
               "TITULO": "This site does not allow reading",
-              "TEXTO": "Many sites block automatic reading, and {nome} still does not know what is on it. Tell in the conversation what matters, like prices, opening hours and how to buy. If the site is yours, ask whoever runs it to allow automatic reading.",
+              "TEXTO": "This site does not let {nome} read it. Tell in the conversation what matters on it, like prices, opening hours and how to buy, or send a file with that.",
               "TEXTO_SEM_CONVERSA": "Many sites block automatic reading, and {nome} still does not know what is on it. Send a file with the same content."
             },
             "SITE_NAO_EXISTE": {
@@ -1732,18 +1732,21 @@
             "LISTA": "Pages {nome} uses",
             "UMA_SO": "1 page · the only one I found on the site",
             "SO_A_COLADA": "Only the page “{titulo}”",
-            "CAIU_AGENDADO": "One page did not open. I'll try again on my own at {hora}. | {caiu} pages did not open. I'll try again on my own at {hora}.",
-            "CAIU": "One page did not open again. | {caiu} pages did not open again.",
+            "CAIU_AGENDADO": "One page did not open. {nome} already uses the other {lidas}. I'll try again on my own at {hora}. You don't need to do anything. | {caiu} pages did not open. {nome} already uses the other {lidas}. I'll try again on my own at {hora}. You don't need to do anything.",
+            "CAIU": "The page “{pagina}” did not open again. | {caiu} pages did not open again.",
             "USAR_SO_A_COLADA": "Use only the page I pasted",
             "LER_O_SITE_TODO": "Read the whole site",
-            "SO_A_COLADA_TITULO": "Use only the page you pasted?",
-            "SO_A_COLADA_TEXTO": "{nome} stops using the other page of this site. | {nome} stops using the other {n} pages of this site.",
-            "SO_A_COLADA_CONFIRMAR": "Use only the one I pasted",
+            "SO_A_COLADA_TITULO": "Use only the page “{titulo}”?",
+            "SO_A_COLADA_TEXTO": "{nome} stops using the other page of this site. To go back, tap ⋯ and then “Read the whole site”. | {nome} stops using the other {n} pages of this site. To go back, tap ⋯ and then “Read the whole site”.",
+            "SO_A_COLADA_CONFIRMAR": "Use only this page",
+            "LER_ESTA_DE_NOVO": "Read this page again",
+            "LENDO_PAGINAS": "Reading… {pagina} of {total} pages",
+            "NAO_ABRIU": "did not open",
             "NOME_CONTINUACAO": "{dominio} · {n} more page | {dominio} · {n} more pages",
             "UMA": "1 page",
             "CAIU_CONTAGEM": "{lidas} of {total} pages",
             "CAIU_TENTANDO": "One page did not open. I'm trying again. | {caiu} pages did not open. I'm trying again.",
-            "LIMITE": "There are already {n} files and sites. Remove one you no longer need to read the missing ones.",
+            "LIMITE": "There are already {n} files and sites. Remove one you no longer need to read the missing ones. Tap ⋯ next to one of them and then Remove.",
             "LENDO_AS_QUE_FALTARAM": "I'm reading the missing one. It shows up in the list as one more site. | I'm reading the {n} missing ones. They show up in the list as one more site."
           }
         },
@@ -2101,7 +2104,7 @@
               "TEXTO": "{agente} already uses the {lidas} I read. The other one was left out because I read up to {teto} pages of each site. | {agente} already uses the {lidas} I read. The other {fora} were left out because I read up to {teto} pages of each site.",
               "TEXTO_TAMANHO": "{agente} already uses the {lidas} I read. The other one was left out because the site has too much text to read at once. | {agente} already uses the {lidas} I read. The other {fora} were left out because the site has too much text to read at once.",
               "LER": "Read the missing ones",
-              "LER_NOTA": "They come in as one more site on the list.",
+              "LER_NOTA": "They show up on the list in a new line, at the bottom.",
               "DE_FORA": "Left out:",
               "E_MAIS": "and {n} more"
             },

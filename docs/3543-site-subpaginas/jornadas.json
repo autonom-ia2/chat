@@ -44,6 +44,14 @@
           "nome": "gaveta-com-o-cartao-do-teto",
           "url": "/app/accounts/{conta}/agents/3543/knowledge",
           "esperar": "[data-um-problema][data-tipo=\"paginas_de_fora\"]",
+          "passos": [
+            {
+              "esperar": "[data-um-problema][data-tipo=\"site_caiu\"]"
+            },
+            {
+              "clicar": "[data-pular]"
+            }
+          ],
           "pausa": 3000
         },
         {
@@ -121,13 +129,13 @@
               "clicar": "[data-fonte]:has([data-so-a-colada]) [aria-haspopup=\"menu\"]"
             },
             {
-              "clicar": "[data-fonte][data-estado=\"falha\"] [aria-haspopup=\"menu\"]"
+              "clicar": "[data-fonte]:has-text(\"sitefechado.com.br\") [aria-haspopup=\"menu\"]"
             },
             {
-              "clicar": "[data-fonte][data-estado=\"falha\"] [aria-haspopup=\"menu\"]"
+              "clicar": "[data-fonte]:has-text(\"sitefechado.com.br\") [aria-haspopup=\"menu\"]"
             }
           ],
-          "esperar": "[data-fonte][data-estado=\"falha\"] [data-problema]",
+          "esperar": "[data-fonte]:has-text(\"sitefechado.com.br\") [data-problema]",
           "pausa": 1500
         }
       ]
@@ -139,14 +147,6 @@
           "nome": "cartao-nao-abriu-de-novo",
           "url": "/app/accounts/{conta}/agents/3543/knowledge",
           "esperar": "[data-um-problema][data-tipo=\"site_caiu\"]",
-          "passos": [
-            {
-              "esperar": "[data-um-problema][data-tipo=\"paginas_de_fora\"]"
-            },
-            {
-              "clicar": "[data-pular]"
-            }
-          ],
           "pausa": 1500
         }
       ]
@@ -176,6 +176,76 @@
             }
           ],
           "esperar": "dialog[open]",
+          "pausa": 1500
+        }
+      ]
+    },
+    {
+      "nome": "endereco-que-nao-existe",
+      "etapas": [
+        {
+          "nome": "linha-com-o-endereco-inteiro",
+          "url": "/app/accounts/{conta}/agents/3543/knowledge",
+          "esperar": "[data-fonte]:has-text(\"hub2you.ai/planoss\") [data-problema]",
+          "passos": [
+            {
+              "esperar": "[data-fonte]:has-text(\"hub2you.ai/planoss\")"
+            },
+            {
+              "clicar": "[data-fonte]:has-text(\"hub2you.ai/planoss\") [data-problema]"
+            }
+          ],
+          "pausa": 1500
+        },
+        {
+          "nome": "corrigir-o-endereco-no-topo",
+          "passos": [
+            {
+              "clicar": "[data-fonte]:has-text(\"hub2you.ai/planoss\") [data-acao=\"endereco\"]"
+            }
+          ],
+          "esperar": "[data-adicionar] [data-site]",
+          "pausa": 1500
+        }
+      ]
+    },
+    {
+      "nome": "continuacao-e-lista-cheia",
+      "etapas": [
+        {
+          "nome": "continuacao-mais-14-paginas",
+          "url": "/app/accounts/{conta}/agents/3544/knowledge",
+          "esperar": "[data-fonte]:has-text(\"mais 14\")",
+          "passos": [
+            {
+              "esperar": "[data-fonte]:has-text(\"mais 14\")"
+            },
+            {
+              "clicar": "[data-fonte]:has-text(\"mais 14\") [data-ver-paginas]"
+            }
+          ],
+          "pausa": 1500
+        },
+        {
+          "nome": "aviso-de-lista-cheia",
+          "passos": [
+            {
+              "clicar": "[data-mandar]"
+            },
+            {
+              "esperar": "[data-site]"
+            },
+            {
+              "preencher": [
+                "[data-site]",
+                "outroexemplo.com.br"
+              ]
+            },
+            {
+              "clicar": "[data-mandar-site]"
+            }
+          ],
+          "esperar": "[data-erro-arquivo]",
           "pausa": 1500
         }
       ]

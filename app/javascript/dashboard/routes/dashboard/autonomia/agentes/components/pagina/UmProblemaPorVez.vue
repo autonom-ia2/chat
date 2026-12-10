@@ -392,7 +392,7 @@ const fonte = computed(() => atual.value?.fontes?.[0]);
           <p
             :id="`ler-nota-${atual.id}`"
             data-ler-nota
-            class="m-0 text-xs text-n-slate-11"
+            class="m-0 text-sm text-n-slate-11"
           >
             {{ t('AGENTS.JORNADA.PAGINA.MATERIAL.PROBLEMA.SITE.LER_NOTA') }}
           </p>

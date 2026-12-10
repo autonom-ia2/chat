@@ -126,15 +126,65 @@ describe('site lido inteiro', () => {
       wrapper.unmount();
     });
 
-    it('past the hour without news from the server, it says it is trying, never that it failed', () => {
+    it('past the hour without news from the server, it says it is trying for 30 minutes, then shows the ways out', async () => {
       const wrapper = linha(
-        caida({ nova_tentativa_em: '2020-01-01T12:00:00Z' })
+        caida({ nova_tentativa_em: '2026-12-10T15:40:00Z' }),
+        { agora: Date.parse('2026-12-10T15:50:00Z'), podeContar: true }
       );
       expect(wrapper.get('[data-caiu-texto]').text()).toBe(
         `${S}.SITE_LIDO.CAIU_TENTANDO`
       );
       expect(wrapper.find('.i-lucide-triangle-alert').exists()).toBe(false);
+      expect(wrapper.find('[data-acoes-do-caiu]').exists()).toBe(false);
+
+      await wrapper.setProps({ agora: Date.parse('2026-12-10T16:11:00Z') });
+      expect(wrapper.get('[data-caiu-texto]').text()).toBe(
+        `${S}.SITE_LIDO.CAIU`
+      );
+      expect(
+        wrapper
+          .findAll('[data-acoes-do-caiu] [data-acao]')
+          .map(acao => acao.attributes('data-acao'))
+      ).toEqual(['contar', 'ler']);
       wrapper.unmount();
+    });
+
+    it('lists the pages that did not open again at the end of "Ver as N páginas", with the alert', async () => {
+      const wrapper = linha(
+        caida({
+          desistiu: true,
+          caiu: [
+            { titulo: 'Contato', url: 'https://hub2you.ai/contato' },
+            { titulo: '', url: 'https://hub2you.ai/festas' },
+          ],
+        })
+      );
+      await wrapper.get('[data-ver-paginas]').trigger('click');
+      const caidas = wrapper.findAll('[data-pagina-caiu]');
+      expect(caidas.map(item => item.get('.truncate').text())).toEqual([
+        'Contato',
+        'festas',
+      ]);
+      expect(caidas[1].get('.sr-only').text()).toBe(`${S}.SITE_LIDO.NAO_ABRIU`);
+      expect(caidas[0].find('.i-lucide-triangle-alert').exists()).toBe(true);
+      wrapper.unmount();
+    });
+
+    it('while reading a site, counts the pages, not the page of a PDF', () => {
+      const lendo = linha(
+        {
+          ...site({ lidas: [] }, { status: 'processing' }),
+          metadata: {
+            site: { lidas: [] },
+            progresso: { pagina: 3, total: 20 },
+          },
+        },
+        { estado: 'lendo' }
+      );
+      expect(lendo.get('[data-estado-texto]').text()).toBe(
+        `${S}.SITE_LIDO.LENDO_PAGINAS`
+      );
+      lendo.unmount();
     });
 
     it('when the new try also failed, the line shows the ways out itself, not only in the "⋯"', async () => {
@@ -177,6 +227,8 @@ describe('site lido inteiro', () => {
       );
       await soEla.get('[aria-haspopup="menu"]').trigger('click');
       expect(itens()).toContain(`${S}.SITE_LIDO.LER_O_SITE_TODO`);
+      expect(itens()).toContain(`${S}.SITE_LIDO.LER_ESTA_DE_NOVO`);
+      expect(itens()).not.toContain(`${S}.LER_DE_NOVO`);
       expect(itens()).not.toContain(`${S}.SITE_LIDO.USAR_SO_A_COLADA`);
       soEla.unmount();
     });
@@ -267,6 +319,42 @@ describe('site lido inteiro', () => {
       expect(no('[data-site]').getAttribute('aria-describedby')).toBe(dica.id);
       expect(no('[data-adicionar] [role="switch"]')).toBeNull();
       expect(no('[data-adicionar] [role="radio"]')).toBeNull();
+      wrapper.unmount();
+    });
+
+    it('opens the field right under the summary, before the cards, and the footer only closes it', async () => {
+      const conferencias = {
+        problemas: ref([]),
+        lido: ref(true),
+        erro: ref(false),
+        ler: vi.fn(),
+        resolver: vi.fn(),
+      };
+      const wrapper = montar(
+        [
+          site({
+            lidas: paginas(11),
+            caiu: [{ titulo: 'Contato', url: 'https://hub2you.ai/contato' }],
+            desistiu: true,
+          }),
+        ],
+        { conferencias }
+      );
+      const mandar = no('[data-mandar]');
+      expect(mandar.textContent.trim()).toBe(`${S}.MANDAR`);
+      mandar.click();
+      await nextTick();
+      const bloco = no('[data-adicionar]');
+      const cartao = no('[data-um-problema]');
+      expect(
+        // eslint-disable-next-line no-bitwise
+        bloco.compareDocumentPosition(cartao) & Node.DOCUMENT_POSITION_FOLLOWING
+      ).toBeTruthy();
+      expect(mandar.textContent.trim()).toBe('AGENTS.JORNADA.COMUM.FECHAR');
+      expect(mandar.getAttribute('aria-expanded')).toBe('true');
+      mandar.click();
+      await nextTick();
+      expect(no('[data-adicionar]')).toBeNull();
       wrapper.unmount();
     });
 

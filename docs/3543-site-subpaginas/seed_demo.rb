@@ -135,8 +135,36 @@ site!(bia, 'https://imobiliariaexemplo.com.br/alugar',
                               'total' => 12, 'teto' => 20,
                               'so_a_colada' => true } }, **revisado)
 
-# 7. Site fechado: o cartão de hoje com o texto novo do SITE_FECHADO (sem "copie o texto").
-site!(bia, 'https://sitefechado.com.br', metadata: {}, status: ESTADO[:failed], error: 'http_error: 403', review_status: nil)
+# 7. Site fechado na primeira leitura: o nome é o domínio (o servidor grava `site.lidas = []` ao criar) e o texto novo do
+# SITE_FECHADO.
+SITE_NOVO = { 'site' => { 'lidas' => [] } }.freeze
+site!(bia, 'https://www.sitefechado.com.br/contato', metadata: SITE_NOVO, status: ESTADO[:failed], error: 'http_error: 403',
+                                                     review_status: nil)
+
+# 8. Endereço que não existe: a linha mostra o endereço inteiro (o erro está no caminho) e "Corrigir o endereço".
+site!(bia, 'https://hub2you.ai/planoss', metadata: SITE_NOVO, status: ESTADO[:failed], error: 'http_error: 404',
+                                         review_status: nil)
+
+# 9. Outra agente, Leo (id fixo 3544), com a base cheia (30 arquivos e sites): mandar mais um mostra o aviso de lista
+# cheia, com o caminho ("Toque em ⋯ ao lado de um deles e em Tirar"). O último criado aparece primeiro: a continuação
+# ("corretoraexemplo.com.br · mais 14 páginas", o "Ler as que faltaram" do site de origem) fica no topo.
+leo = Autonomia::Agents::Agent.find_or_initialize_by(id: 3544)
+leo.assign_attributes(account: conta, name: 'Leo', agent_type: 'support', mode: 'guided', status: 'active', enabled: true,
+                      created_by: john, tone: 'Direto.', instruction: 'Você é o Leo, da Corretora Exemplo.')
+leo.save!
+leo.sources.destroy_all
+28.times do |i|
+  dominio = format('exemplo%02d.com.br', i + 1)
+  site!(leo, "https://#{dominio}", metadata: { 'site' => { 'lidas' => paginas(dominio, [['/', "Exemplo #{i + 1}"]]),
+                                                           'total' => 1, 'teto' => 20, 'so_achei_esta' => true } }, **revisado)
+end
+origem = site!(leo, 'https://corretoraexemplo.com.br',
+               metadata: { 'site' => { 'lidas' => CORRETORA, 'de_fora' => CORRETORA_DE_FORA, 'total' => 34, 'teto' => 20,
+                                       'motivo_de_fora' => 'paginas' } }, **revisado)
+site!(leo, 'https://corretoraexemplo.com.br',
+      metadata: { 'site' => { 'lidas' => CORRETORA_DE_FORA, 'total' => 14, 'teto' => 20, 'continua_de' => origem.id } },
+      **revisado)
 
 puts "agentes=#{Autonomia::Agents::Config.enabled?(conta)} fase2=#{Autonomia::Agents::Fase2.ligada?(conta)} " \
-     "bia=#{bia.id} sites=#{bia.sources.count} problemas=#{Autonomia::Agents::Material::Problemas.new(bia).lista.size}"
+     "bia=#{bia.id} sites=#{bia.sources.count} problemas=#{Autonomia::Agents::Material::Problemas.new(bia).lista.size} " \
+     "leo=#{leo.id} sites_do_leo=#{leo.sources.count}"
