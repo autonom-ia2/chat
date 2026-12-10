@@ -1,3 +1,4 @@
+/* eslint-disable vue/one-component-per-file -- o embrulho do composable e o editor de mentira vivem no teste */
 // #1872 — o ✨ do e-mail com a IA do cliente (copiloto da Autonom.ia), nunca o Captain.
 import { defineComponent, h, nextTick, ref } from 'vue';
 import { flushPromises, mount } from '@vue/test-utils';
