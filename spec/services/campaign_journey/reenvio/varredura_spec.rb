@@ -341,6 +341,37 @@ RSpec.describe CampaignJourney::Reenvio::Varredura, :aggregate_failures do
       expect(publico.campaign_import_rows.pluck(:contact_id)).to eq([pessoa('Bia').id])
     end
 
+    # #3637: quem ligou de volta (atendida ou não) respondeu; a ligação que a equipe fez não é resposta.
+    it 'leaves out who called back after the send, but not who only got a call from the team' do
+      campaign = CampaignJourney::WhatsappApiCampaignCreator.new(
+        account: account, user: user, campaign_import: audience,
+        params: ActionController::Parameters.new(title: 'Vistoria', inbox_id: inbox.id, message_body: 'Oi')
+      ).perform
+      CampaignJourney::Reenvio.guardar!(campaign, reenvio_quem: 'nao_respondeu', reenvio_dias: 7, reenvio_mensagem: { texto: 'De novo' })
+      %w[Ana Bia].each do |nome|
+        campaign.whatsapp_api_campaign_recipients.create!(account: account, inbox: inbox, contact: pessoa(nome), status: :sent,
+                                                          sent_at: 1.hour.ago)
+      end
+      campaign.update!(status: :completed)
+
+      travel 5.days do
+        { 'Ana' => {}, 'Bia' => { 'direcao' => 'saida', 'outcome' => 'accepted' } }.each do |nome, resumo|
+          conversa = create_crm_conversation(account: account, inbox: inbox, contact: pessoa(nome))
+          linha = build(:message, account: account, inbox: inbox, conversation: conversa, message_type: :activity,
+                                  content: 'Ligação', content_attributes: {
+                                    'waha_call_summary' => { 'call_id' => nome, 'outcome' => 'missed', 'at' => Time.current.iso8601 }.merge(resumo)
+                                  })
+          Waha::RichNative::InternalWrite.mark!(linha).save!
+        end
+      end
+      travel 7.days do
+        described_class.rodar
+      end
+
+      publico = CampaignAudienceLink.for_campaign(opcoes_de(campaign).reenvio_campanha).campaign_import
+      expect(publico.campaign_import_rows.pluck(:contact_id)).to eq([pessoa('Bia').id])
+    end
+
     it 'cancels when the first one is cancelled' do
       campaign = CampaignJourney::WhatsappApiCampaignCreator.new(
         account: account, user: user, campaign_import: audience,

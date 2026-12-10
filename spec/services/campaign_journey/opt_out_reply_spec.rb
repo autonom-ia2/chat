@@ -234,4 +234,114 @@ RSpec.describe CampaignJourney::OptOutReply do
       expect(described_class.new(second)).not_to be_applicable
     end
   end
+
+  # #3637: a ligação que o cliente fez passa pelo opt-out só com o resumo pronto, e é o resumo que vai ao modelo.
+  describe 'ligação recebida' do
+    let(:waha) { create_whatsapp_api_inbox(account: account) }
+    let(:conversa) { create(:conversation, account: account, inbox: waha, contact: contact) }
+    let(:resumo_pronto) { { 'estado' => 'pronto', 'quis' => 'Não quer mais receber ofertas', 'combinado' => 'Tirar da lista' } }
+
+    def campanha_waha(at: 1.hour.ago)
+      outgoing(campaign_text, attributes: { 'whatsapp_api_campaign_id' => 9 }, at: at, to: conversa)
+    end
+
+    def ligacao(resumo: nil, at: 10.minutes.ago, direcao: nil)
+      atributos = { 'call_id' => SecureRandom.hex(4), 'outcome' => 'accepted', 'ended' => true, 'at' => at.iso8601,
+                    'direcao' => direcao }.compact
+      linha = build(:message, account: account, inbox: waha, conversation: conversa, message_type: :activity, content: 'Ligação',
+                              content_attributes: { 'waha_call_summary' => atributos }, created_at: at, updated_at: at)
+      Waha::RichNative::InternalWrite.mark!(linha).save!
+      create(:call, conversation: conversa, message: linha, provider: :waha, direction: direcao == 'saida' ? :outgoing : :incoming,
+                    status: 'completed', started_at: at, duration_seconds: 60, meta: resumo ? { 'resumo' => resumo } : {})
+      linha
+    end
+
+    it 'com o resumo pronto, o modelo recebe o resumo como a resposta e o "sim" marca o contato' do
+      campanha_waha
+      linha = ligacao(resumo: resumo_pronto)
+      model_answers('sim', 'pedido_explicito_de_parar')
+
+      described_class.new(linha).perform
+
+      expect(client).to have_received(:create) do |args|
+        expect(JSON.parse(args[:input])).to eq(
+          'reply' => 'Ligação do cliente. O cliente quis: "Não quer mais receber ofertas". Ficou combinado: "Tirar da lista".',
+          'previous_message' => campaign_text
+        )
+      end
+      expect(contact.reload).to be_opted_out
+    end
+
+    it 'sem resumo (ainda fazendo, sem chave, curta demais), a ligação não vai ao modelo' do
+      campanha_waha
+
+      expect(described_class.new(ligacao)).not_to be_applicable
+      expect(described_class.new(ligacao(resumo: { 'estado' => 'fazendo' }))).not_to be_applicable
+    end
+
+    it 'a ligação com resumo é a primeira resposta: o texto depois dela não vai ao modelo' do
+      campanha_waha
+      ligacao(resumo: resumo_pronto, at: 20.minutes.ago)
+      texto = incoming('pode me ligar amanhã?', to: conversa)
+
+      expect(described_class.new(texto)).not_to be_applicable
+    end
+
+    it 'o resumo longo vai inteiro: o pedido de parar no fim não se perde' do
+      campanha_waha
+      longo = { 'estado' => 'pronto', 'quis' => "#{'a' * 590} parar", 'combinado' => "#{'b' * 590} tirar da lista" }
+      linha = ligacao(resumo: longo)
+      model_answers('sim', 'pedido_explicito_de_parar')
+
+      described_class.new(linha).perform
+
+      expect(client).to have_received(:create) do |args|
+        expect(JSON.parse(args[:input])['reply']).to end_with('tirar da lista".')
+      end
+    end
+
+    it 'o resumo pronto mas vazio não vai ao modelo nem toma a vez do texto' do
+      campanha_waha
+      vazia = ligacao(resumo: { 'estado' => 'pronto', 'quis' => ' . ', 'combinado' => nil }, at: 20.minutes.ago)
+
+      expect(described_class.new(vazia)).not_to be_applicable
+      expect(described_class.new(incoming('SAIR', to: conversa))).to be_applicable
+    end
+
+    it 'a ligação sem resumo não conta como primeira resposta: o texto depois dela vai ao modelo' do
+      campanha_waha
+      ligacao(at: 20.minutes.ago)
+      texto = incoming('SAIR', to: conversa)
+
+      expect(described_class.new(texto)).to be_applicable
+    end
+
+    it 'a ligação do WhatsApp Oficial (só diz "ligação") não vai ao modelo nem toma a vez do texto' do
+      campaign_message
+      chamada = conversation.messages.create!(account_id: account.id, inbox_id: inbox.id, message_type: :incoming,
+                                              content_type: :voice_call, content: 'Chamada de voz', sender: contact,
+                                              created_at: 20.minutes.ago, updated_at: 20.minutes.ago)
+
+      expect(described_class.new(chamada)).not_to be_applicable
+      expect(described_class.new(incoming('não quero mais'))).to be_applicable
+    end
+
+    describe '.ligacao_resumida' do
+      around { |example| with_modified_env(CAMPAIGN_JOURNEY_ENABLED: 'true') { example.run } }
+
+      it 'põe o opt-out na fila para a ligação recebida com resumo' do
+        campanha_waha
+        linha = ligacao(resumo: resumo_pronto)
+
+        expect { described_class.ligacao_resumida(linha.call) }.to have_enqueued_job(CampaignJourney::OptOutReplyJob).with(linha.id)
+      end
+
+      it 'a ligação feita pela equipe não passa pelo opt-out' do
+        campanha_waha
+        linha = ligacao(resumo: resumo_pronto, direcao: 'saida')
+
+        expect { described_class.ligacao_resumida(linha.call) }.not_to have_enqueued_job(CampaignJourney::OptOutReplyJob)
+      end
+    end
+  end
 end

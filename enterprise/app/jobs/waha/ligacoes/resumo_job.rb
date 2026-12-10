@@ -21,6 +21,9 @@ class Waha::Ligacoes::ResumoJob < ApplicationJob
     @passageiras = passageiras
     @sem_credito = sem_credito
     travar { resumir if vale?(cadeia) }
+    # #3637: a ligação que o cliente fez, com o resumo pronto, passa pelo opt-out da primeira resposta à campanha. Fora
+    # do `resumir`: uma falha aqui não pode virar "tentar o resumo de novo" e apagar o resumo pronto.
+    CampaignJourney::OptOutReply.ligacao_resumida(@call) if @pronto
   end
 
   private
@@ -37,6 +40,7 @@ class Waha::Ligacoes::ResumoJob < ApplicationJob
   def resumir
     @resumo = Waha::Ligacoes::Resumo.new(@call)
     @resumo.perform
+    @pronto = Waha::Ligacoes::Resumo.estado(@call.reload) == 'pronto'
     avisar_a_dona
   rescue Waha::Ligacoes::Resumo::Parou => e
     parar(e.estado)

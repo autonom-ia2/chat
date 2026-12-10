@@ -1,0 +1,44 @@
+# #3637 item 3: a ligação do WhatsApp conta nas campanhas (10/12/2026)
+
+Part of #3475. Regras decididas pelo Rodrigo em 10/12/2026 (corpo da Issue #3637, seção "Regras das campanhas").
+
+## Antes
+- A ligação na caixa WAHA entra como uma linha de atividade (`waha_call_summary`), e "respondeu" só olhava mensagem
+  `incoming`: quem ligou de volta contava como "não respondeu" e recebia a segunda mensagem.
+- A ligação feita pela equipe não atualizava `contacts.last_activity_at` (a linha não tem o cliente como autor).
+- No WhatsApp Oficial, a ligação recebida (`voice_call`) já era `incoming` e ia ao opt-out com o texto "ligação", sem
+  conteúdo para o modelo avaliar.
+
+## Decisões
+1. **Quem ligou de volta respondeu.** `CampaignJourney::LigacaoRecebida` diz o que é a linha de uma ligação recebida
+   (atendida ou não; a feita pela equipe, `direcao: 'saida'`, e a mensagem escondida do desfecho ficam de fora). Ela
+   passa a valer no `ReplyMarkListener`/`ReplyMarker` (marca da campanha, que alimenta respostas, compras e duas versões)
+   e no reenvio (`Reenvio::QuemRecebe#escreveram_depois`, mesma regra em SQL).
+2. **Opt-out da primeira resposta só com resumo.** O `Waha::Ligacoes::ResumoJob`, com o resumo pronto, chama
+   `CampaignJourney::OptOutReply.ligacao_resumida`; o modelo recebe o resumo no formato da `LinhaDoTempo` (#3627). Sem
+   resumo, a ligação não vai ao modelo e não toma a vez do texto como primeira resposta. A ligação do WhatsApp Oficial
+   (`voice_call`), que não tem resumo, deixa de ir ao modelo. O resumo pronto mas vazio também não vai e não toma a
+   vez. Só o ResumoJob põe a ligação no opt-out (o ReplyMarkJob não), para uma fila atrasada não avaliar a mesma
+   ligação duas vezes; o resumo vai inteiro ao modelo (até 1.500 caracteres, contra 1.000 da mensagem escrita).
+3. **Ligação feita conta como última interação só se o cliente atendeu.** `Concerns::CallInteracaoDoContato` (no `Call`)
+   carimba `last_activity_at` quando a ligação feita ganha o início, ou conclui com duração sem o aviso do início. O
+   início é gravado quando o cliente atende na WAHA (`Waha::Ligacoes::Saida`) e no WhatsApp Oficial
+   (`Whatsapp::IncomingCallService`); a ligação feita pelo Twilio usa o mesmo início, sem conferência própria neste PR.
+   A recebida segue pela linha dela, como antes.
+4. Janela de 24 h do WhatsApp Oficial e melhor horário: sem mudança.
+
+## Fora deste PR
+- Caixa WAHA sem as mensagens ricas: a ligação já chega como mensagem `incoming` de texto e segue como antes (inclusive
+  no opt-out).
+- Corrida rara: o texto que chega depois da ligação e antes do resumo ficar pronto é avaliado como primeira resposta, e a
+  ligação também é avaliada quando o resumo sai (a ligação veio antes). Custa uma chamada a mais ao modelo; não marca
+  ninguém sem pedido.
+- Falha ao pôr o opt-out na fila logo depois do resumo pronto (Redis fora): a nova tentativa do ResumoJob vê o resumo
+  pronto e não repete o aviso, e aquela ligação fica sem avaliação de opt-out. O cliente ainda pode pedir por escrito.
+- Automação (`conversa.cliente_respondeu`, `Autonomia::Automacao::Escuta`) ainda não vê a ligação: é dos itens 1 e 2.
+- Resumo refeito ("Tentar de novo") mais de um dia depois avalia o opt-out de novo (uma chamada a mais ao modelo).
+
+## Validação
+- rubocop 1.75.6 (mesmas versões do Gemfile.lock) nos arquivos alterados: sem ofensas.
+- `node scripts/guide-map/check.mjs`: mapa do Guia em dia.
+- rspec: só na CI (regra do projeto).

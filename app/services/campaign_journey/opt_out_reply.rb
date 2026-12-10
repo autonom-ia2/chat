@@ -14,6 +14,11 @@
 # - Resposta de botão (`content_attributes.selected_option`) não passa por aqui: o botão tem o caminho dele, sem IA.
 # - Mensagem sem texto, contato que já recusou (por qualquer origem) e caixa que não é WhatsApp (oficial ou API) não
 #   chegam ao modelo.
+# - Ligação que o cliente fez (#3637, regra do Rodrigo, 10/12/2026): passa por aqui só com o resumo pronto, e é o resumo
+#   (o que o cliente quis e o que ficou combinado) que vai ao modelo como a resposta. Na caixa WAHA, o resumo fica pronto
+#   minutos depois da ligação: quem chama é Waha::Ligacoes::ResumoJob (`.ligacao_resumida`). Sem resumo (o WhatsApp Oficial
+#   não faz resumo da ligação; sem chave de IA; curta demais), a ligação não vai ao modelo e não conta como primeira
+#   resposta, igual à foto ou ao áudio.
 # - Teto de DAILY_LIMIT mensagens avaliadas por conta por dia (UTC), uma vaga por mensagem. A decisão fica guardada por
 #   mensagem: rodar de novo depois de uma decisão não paga outra chamada.
 # - Custo na Gestão IA pela feature FEATURE. O log leva ids e códigos, nunca o texto do cliente.
@@ -31,6 +36,14 @@ class CampaignJourney::OptOutReply
 
   def self.counter_key(account_id, day = Time.current.utc.to_date)
     "campaign_journey:opt_out_reply:#{account_id}:#{day.strftime('%Y%m%d')}"
+  end
+
+  # A ligação recebida cujo resumo acabou de ficar pronto (Waha::Ligacoes::ResumoJob).
+  def self.ligacao_resumida(call)
+    linha = call.message
+    return if linha.nil? || !call.incoming? || !CampaignJourney::Config.enabled?
+
+    CampaignJourney::OptOutReplyJob.perform_later(linha.id) if new(linha).applicable?
   end
 
   def initialize(message)
@@ -56,8 +69,24 @@ class CampaignJourney::OptOutReply
   private
 
   def candidate?
-    @message.incoming? && !@message.private? && @contact.present? && !@contact.opted_out? &&
-      @message.content.present? && !button_reply? && whatsapp_inbox?
+    @contact.present? && !@contact.opted_out? && whatsapp_inbox? && reply_text.present?
+  end
+
+  # O que vai ao modelo: o texto da mensagem (sem botão nem a mensagem da ligação do WhatsApp Oficial, que só diz
+  # "ligação") ou o resumo pronto da ligação. nil quando não há o que avaliar.
+  def reply_text
+    return @reply_text if defined?(@reply_text)
+
+    @reply_text = ligacao? ? CampaignJourney::LigacaoRecebida.texto_do_resumo(@message) : texto_da_mensagem
+  end
+
+  def texto_da_mensagem
+    @message.content.presence if @message.incoming? && !@message.private? && !button_reply? && !@message.voice_call?
+  end
+
+  def ligacao?
+    @ligacao = CampaignJourney::LigacaoRecebida.linha?(@message) unless defined?(@ligacao)
+    @ligacao
   end
 
   def button_reply?
@@ -84,10 +113,13 @@ class CampaignJourney::OptOutReply
     CAMPAIGN_KEYS.any? { |key| attributes[key].present? }
   end
 
-  # Primeira resposta com texto: foto, áudio ou figurinha antes do texto não contam (não foram ao modelo).
+  # Primeira resposta com texto: foto, áudio, figurinha ou ligação sem resumo antes do texto não contam (não foram ao
+  # modelo). A ligação com resumo pronto conta.
   def first_reply?
-    @conversation.messages.incoming.where(created_at: campaign_message.created_at..@message.created_at)
-                 .where.not(id: @message.id).where.not(content: [nil, '']).none?
+    antes = @conversation.messages.where(created_at: campaign_message.created_at..@message.created_at).where.not(id: @message.id)
+    return false if antes.incoming.where.not(content: [nil, '']).where.not(content_type: :voice_call).exists?
+
+    !CampaignJourney::LigacaoRecebida.com_resumo?(CampaignJourney::LigacaoRecebida.linhas(antes))
   end
 
   # nil quando o teto do dia já foi atingido. A decisão guardada só tem os códigos do schema, nunca o texto.
@@ -97,7 +129,7 @@ class CampaignJourney::OptOutReply
     return unless reserve!
 
     classifier = Crm::Ai::OptOutClassifier.new(account: @message.account, message: @message, feature: FEATURE,
-                                               previous_message: campaign_message.content.to_s)
+                                               previous_message: campaign_message.content.to_s, reply_text: (reply_text if ligacao?))
     result = classifier.perform
     Redis::Alfred.setex(message_key('decision'), result.to_json, CLASSIFICATION_TTL.to_i)
     result
