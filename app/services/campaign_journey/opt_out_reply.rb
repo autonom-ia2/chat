@@ -31,6 +31,8 @@ class CampaignJourney::OptOutReply
   COUNTER_TTL = 2.days
   # Cobre as tentativas do job e o retry padrão do Sidekiq com folga.
   CLASSIFICATION_TTL = 1.day
+  # A vez da primeira resposta fica com a mensagem da campanha enquanto outra resposta ainda pode chegar a ela.
+  VEZ_TTL = WINDOW + 1.day
   CAMPAIGN_KEYS = %w[campaign_id whatsapp_api_campaign_id].freeze
   BUTTON_KEY = 'selected_option'.freeze
 
@@ -55,11 +57,12 @@ class CampaignJourney::OptOutReply
   end
 
   def applicable?
-    candidate? && campaign_message.present? && first_reply?
+    candidate? && campaign_message.present? && first_reply? && !vez_de_outra?
   end
 
   def perform
     return unless applicable?
+    return log(:info, 'outra_resposta_ja_avaliada') unless tomar_a_vez!
 
     result = classify
     return log(:warn, 'limite_diario') if result.nil?
@@ -117,16 +120,31 @@ class CampaignJourney::OptOutReply
 
   # Primeira resposta com texto: foto, áudio, figurinha ou ligação sem resumo antes do texto não contam (não foram ao
   # modelo). A ligação com resumo pronto conta.
-  #
-  # A ligação é avaliada minutos depois, quando o resumo fica pronto: o texto que o cliente mandou nesse meio-tempo já foi
-  # avaliado como a primeira resposta. Por isso, para a ligação, conta também o que veio DEPOIS dela até agora (o texto,
-  # ou outra ligação já resumida): uma resposta só vai ao modelo uma vez.
   def first_reply?
-    fim = ligacao? ? nil : @message.created_at
-    outras = @conversation.messages.where(created_at: campaign_message.created_at..fim).where.not(id: @message.id)
-    return false if outras.incoming.where.not(content: [nil, '']).where.not(content_type: :voice_call).exists?
+    antes = @conversation.messages.where(created_at: campaign_message.created_at..@message.created_at).where.not(id: @message.id)
+    return false if antes.incoming.where.not(content: [nil, '']).where.not(content_type: :voice_call).exists?
 
-    !CampaignJourney::LigacaoRecebida.com_resumo?(CampaignJourney::LigacaoRecebida.linhas(outras))
+    !CampaignJourney::LigacaoRecebida.com_resumo?(CampaignJourney::LigacaoRecebida.linhas(antes))
+  end
+
+  # A vez de ir ao modelo, uma por mensagem da campanha (#3637). A ligação só é avaliada minutos depois, quando o resumo
+  # fica pronto: o texto que o cliente mandou nesse meio-tempo pode já ter ido ao modelo, e a ordem sozinha não resolve
+  # (o texto que vem depois da ligação, avaliado depois do resumo pronto, e a ligação se bloqueariam um ao outro). A
+  # primeira resposta que chega à avaliação fica com a vez, de forma atômica (SET NX); a nova tentativa do mesmo job a
+  # reconhece. As outras não vão ao modelo: uma resposta, uma avaliação, uma chance de opt-out.
+  def tomar_a_vez!
+    return true if Redis::Alfred.set(vez_key, @message.id, nx: true, ex: VEZ_TTL.to_i)
+
+    Redis::Alfred.get(vez_key).to_s == @message.id.to_s
+  end
+
+  def vez_de_outra?
+    dona = Redis::Alfred.get(vez_key)
+    dona.present? && dona.to_s != @message.id.to_s
+  end
+
+  def vez_key
+    "campaign_journey:opt_out_reply:vez:#{campaign_message.id}"
   end
 
   # nil quando o teto do dia já foi atingido. A decisão guardada só tem os códigos do schema, nunca o texto.

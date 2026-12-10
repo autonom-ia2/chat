@@ -351,26 +351,49 @@ RSpec.describe CampaignJourney::OptOutReply do
         expect { described_class.ligacao_resumida(linha.call) }.not_to have_enqueued_job(CampaignJourney::OptOutReplyJob)
       end
 
-      it 'o texto que o cliente mandou antes do resumo ficar pronto já foi a primeira resposta: a ligação não vai ao modelo' do
+      # A vez de ir ao modelo é uma por mensagem da campanha: a primeira resposta avaliada fica com ela.
+      it 'o texto avaliado antes do resumo ficar pronto fica com a vez: a ligação não vai ao modelo' do
         campanha_waha
+        model_answers('nao', 'ambigua')
         linha = ligacao(resumo: { 'estado' => 'fazendo' }, at: 20.minutes.ago)
         texto = incoming('quero saber o preço', at: 10.minutes.ago, to: conversa)
-        expect(described_class.new(texto)).to be_applicable
+        described_class.new(texto).perform
 
         linha.call.update!(meta: { 'resumo' => resumo_pronto })
         linha.reload
-        expect(described_class.new(linha)).not_to be_applicable
         expect { described_class.ligacao_resumida(linha.call) }.not_to have_enqueued_job(CampaignJourney::OptOutReplyJob)
+        described_class.new(linha).perform
+
+        expect(client).to have_received(:create).once
       end
 
-      it 'de duas ligações resumidas, só a primeira que ficou pronta vai ao modelo' do
+      it 'o resumo pronto antes do job do texto rodar: a ligação vai ao modelo, uma vez, e o texto não' do
         campanha_waha
+        model_answers('sim', 'pedido_explicito_de_parar')
+        linha = ligacao(resumo: resumo_pronto, at: 20.minutes.ago)
+        texto = incoming('me tira da lista', at: 10.minutes.ago, to: conversa)
+
+        described_class.new(texto).perform
+        expect(client).not_to have_received(:create)
+
+        described_class.new(linha).perform
+        expect(client).to have_received(:create).once
+        expect(contact.reload).to be_opted_out
+      end
+
+      it 'de duas ligações resumidas, só uma vai ao modelo, a que ficou pronta e foi avaliada primeiro' do
+        campanha_waha
+        model_answers('nao', 'ambigua')
         primeira = ligacao(resumo: { 'estado' => 'fazendo' }, at: 30.minutes.ago)
         segunda = ligacao(resumo: resumo_pronto, at: 15.minutes.ago)
-        expect(described_class.new(segunda)).to be_applicable
+        described_class.new(segunda).perform
 
         primeira.call.update!(meta: { 'resumo' => resumo_pronto })
-        expect(described_class.new(primeira.reload)).not_to be_applicable
+        primeira.reload
+        expect(described_class.new(primeira)).not_to be_applicable
+        described_class.new(primeira).perform
+
+        expect(client).to have_received(:create).once
       end
     end
   end

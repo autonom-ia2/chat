@@ -43,8 +43,10 @@ A revisão do lote achou três pontos, os três reais, consertados sobre a cabe�
    atendida (`message_updated`). Sem painel e sem atender, o cliente segue no reenvio, como antes.
 2. **Resumo refeito dias depois.** `OptOutReply.ligacao_resumida` usa a janela dos eventos da ligação
    (`Call#acabou_ha_pouco?`, `JANELA_DO_RESUMO`, agora público): a ligação velha não vai ao modelo.
-3. **Texto antes do resumo.** Para a ligação, a primeira resposta olha também o que veio depois dela até agora (texto, ou
-   outra ligação já resumida): a mesma resposta não vai duas vezes ao modelo nem dá duas chances de opt-out.
+3. **Texto antes do resumo.** A vez de ir ao modelo é uma por mensagem da campanha: a primeira resposta que chega à
+   avaliação fica com ela, de forma atômica (Redis SET NX, `OptOutReply#tomar_a_vez!`), e as outras não vão ao modelo.
+   Uma primeira versão olhava, para a ligação, o que veio depois dela; o Codex mostrou que o texto e a ligação se
+   bloqueavam um ao outro quando o resumo ficava pronto antes do job do texto rodar, e nenhum ia ao opt-out.
 
 ## Validação
 - rubocop 1.75.6 (mesmas versões do Gemfile.lock) nos arquivos alterados: sem ofensas.
