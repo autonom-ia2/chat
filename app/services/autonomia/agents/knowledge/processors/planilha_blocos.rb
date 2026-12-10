@@ -18,8 +18,9 @@
 module Autonomia::Agents::Knowledge::Processors::PlanilhaBlocos
   include Autonomia::Agents::Knowledge::Processors::Blocos
 
-  # Medido no placar do 2b (docs/audit/2026-12-09-rag-pr2b/placar.md).
-  LINHAS_POR_TRECHO = 10
+  # Medido no placar do 2b (docs/audit/2026-12-09-rag-pr2b/placar.md): com a fileira como item, 5 achou tanto quanto 10
+  # (melhor na tabela longa) e o grupo que vai ao prompt tem a metade do tamanho.
+  LINHAS_POR_TRECHO = 5
   MAXIMO_DO_GRUPO = Autonomia::Agents::Knowledge::CortePorSecao::MAXIMO
   ROTULO_DAS_COLUNAS = 'Colunas'.freeze
   ROTULO_DAS_LINHAS = 'linhas'.freeze
