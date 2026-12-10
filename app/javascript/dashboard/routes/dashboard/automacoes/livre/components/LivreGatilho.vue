@@ -1,12 +1,20 @@
 <script setup>
 import { computed, useId } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useRoute, useRouter } from 'vue-router';
+import { useMapGetter } from 'dashboard/composables/store';
+import { usePermissionGranted } from 'dashboard/composables/useCanManage';
+import Button from 'dashboard/components-next/button/Button.vue';
 import Input from 'dashboard/components-next/input/Input.vue';
 import ChoiceSelect from 'dashboard/components-next/choice-select/ChoiceSelect.vue';
 import LivreDuracao from './LivreDuracao.vue';
 import LivreSelecao from './LivreSelecao.vue';
 import LivreMudanca from './LivreMudanca.vue';
 import { mostraNaFrequencia } from '../recorrente';
+import {
+  destinoDaChave,
+  nomeDeQuemAdministra,
+} from 'dashboard/components-next/conversa-canal/ligacao/ligacao';
 
 // #2499 — o gatilho no "Alterar": o seletor, agrupado quando há mais de um
 // grupo (conversa e mensagem, card do funil), e o que o gatilho escolhido pede
@@ -36,6 +44,9 @@ const props = defineProps({
   escolhas: { type: Object, default: () => ({}) },
   // As escolhas da conta (useOpcoesDaConta): pessoas, etiquetas, atributos.
   opcoes: { type: Object, default: () => ({}) },
+  // #3637: o resumo das ligações na conta ('ativo' ou 'sem_chave'), que o
+  // catálogo manda junto; decide o aviso do gatilho do resumo.
+  resumoDasLigacoes: { type: String, default: null },
 });
 
 const emit = defineEmits(['update:modelValue']);
@@ -45,6 +56,7 @@ const idTipo = useId();
 const idCaixa = useId();
 const idAgenda = useId();
 const idRepetir = useId();
+const idAvisoDaLigacao = useId();
 
 const opcao = item => ({ value: item.tipo, label: t(item.frase) });
 const grupos = computed(() => {
@@ -103,17 +115,42 @@ const avisoDeTempo = computed(() => {
   return null;
 });
 
-// #3637: os gatilhos da ligação dizem o que conta, e o do resumo, o que ele
-// precisa (a gravação e a chave da OpenAI da conta): sem isso nunca dispara.
+// #3637: os gatilhos da ligação dizem o que conta, em cinza (explicação). O do
+// resumo sem a chave da OpenAI da conta nunca dispara: aí o aviso é âmbar e leva
+// a ativar o resumo (quem troca a chave) ou diz a quem pedir (os outros). A
+// página da chave abre noutra aba, para não perder a automação montada.
+const L = 'AUTOMACAO_LIVRE.GATILHO_DE_LIGACAO';
+const RESUMO_PRONTO = 'ligacao.encerrada_com_resumo';
 const AVISOS_DA_LIGACAO = {
-  'ligacao.recebida': 'AUTOMACAO_LIVRE.GATILHO_DE_LIGACAO.AVISO_RECEBIDA',
-  'ligacao.perdida': 'AUTOMACAO_LIVRE.GATILHO_DE_LIGACAO.AVISO_PERDIDA',
-  'ligacao.encerrada_com_resumo':
-    'AUTOMACAO_LIVRE.GATILHO_DE_LIGACAO.AVISO_COM_RESUMO',
+  'ligacao.recebida': `${L}.AVISO_RECEBIDA`,
+  'ligacao.perdida': `${L}.AVISO_PERDIDA`,
+  [RESUMO_PRONTO]: `${L}.AVISO_COM_RESUMO`,
 };
-const avisoDaLigacao = computed(
-  () => AVISOS_DA_LIGACAO[props.modelValue?.tipo] || null
+const route = useRoute();
+const router = useRouter();
+const agentes = useMapGetter('agents/getAgents');
+const resolveAChave = usePermissionGranted('integration_manage');
+const resumoSemChave = computed(
+  () =>
+    props.modelValue?.tipo === RESUMO_PRONTO &&
+    props.resumoDasLigacoes === 'sem_chave'
 );
+const avisoDaLigacao = computed(() => {
+  if (!resumoSemChave.value) {
+    const chave = AVISOS_DA_LIGACAO[props.modelValue?.tipo];
+    return chave ? t(chave) : null;
+  }
+  if (resolveAChave.value) return t(`${L}.RESUMO_SEM_CHAVE`);
+  return t(`${L}.RESUMO_SEM_CHAVE_EQUIPE`, {
+    nome:
+      nomeDeQuemAdministra(agentes.value) ||
+      t('LIGACAO_NO_PAINEL.GRAVACAO.QUEM_ADMINISTRA'),
+  });
+});
+const ativarOResumo = () => {
+  const { rota } = destinoDaChave('sem_chave', route.path);
+  window.open(router.resolve(rota).href, '_blank', 'noopener');
+};
 
 // Dias: o "parado" conta de 1 dia em diante; o de data aceita 0 (o próprio dia).
 const MAXIMO_DE_DIAS = 365;
@@ -314,6 +351,7 @@ const mudar = (nome, valor) => {
         :placeholder="$t('AUTOMACAO_LIVRE.ALTERAR_PAINEL.ESCOLHA')"
         :options="tiposDeGatilho"
         :groups="grupos || []"
+        :described-by="avisoDaLigacao ? idAvisoDaLigacao : undefined"
         @update:model-value="trocarTipo"
       />
     </div>
@@ -576,12 +614,26 @@ const mudar = (nome, valor) => {
     >
       {{ $t(avisoDeTempo) }}
     </p>
-    <p
+    <div
       v-if="avisoDaLigacao"
       data-aviso-ligacao
-      class="px-4 py-3 mb-0 text-sm rounded-xl bg-n-amber-3 text-n-amber-12"
+      role="status"
+      :class="
+        resumoSemChave
+          ? 'flex flex-col gap-3 px-4 py-3 rounded-xl bg-n-amber-3 text-n-amber-12'
+          : 'text-n-slate-11'
+      "
     >
-      {{ $t(avisoDaLigacao) }}
-    </p>
+      <p :id="idAvisoDaLigacao" class="m-0 text-sm">{{ avisoDaLigacao }}</p>
+      <Button
+        v-if="resumoSemChave && resolveAChave"
+        :label="$t('LIGACAO_NO_PAINEL.GRAVACAO.ATIVAR')"
+        icon="i-lucide-key-round"
+        size="sm"
+        class="!h-11 self-start"
+        data-ativar-resumo
+        @click="ativarOResumo"
+      />
+    </div>
   </div>
 </template>

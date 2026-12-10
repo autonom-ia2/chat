@@ -94,4 +94,24 @@ RSpec.describe Autonomia::Automacao::Ligacao, :automacao_motor do
     expect(catalogo.pluck('alvo', 'grupo', 'requer').uniq).to eq([%w[Conversation ligacao ligacoes_no_painel]])
     expect(described_class::TIPOS.map { |tipo| Autonomia::Automacao::Gatilhos.disponivel?(tipo, account) }).to all(be(true))
   end
+
+  it 'o editor sabe se o resumo das ligações está ativo na conta (sem a chave, o gatilho do resumo nunca dispara)' do
+    expect(described_class.resumo_na_conta(account)).to eq('sem_chave')
+
+    create(:integrations_hook, account: account, app_id: 'crm_kanban_ai', hook_type: :account, settings: { 'api_key' => 'chave-de-teste' })
+
+    expect(described_class.resumo_na_conta(account.reload)).to eq('ativo')
+  end
+
+  it 'no ensaio, a conversa sem a ligação do gatilho não entraria, e a com ela entraria', :aggregate_failures do
+    motivo = lambda do |tipo|
+      Autonomia::Automacao::ConversasDoEnsaio.new(gatilho: { 'tipo' => tipo }, conta: account, usuario: admin).motivo(conversa, nil, nil)
+    end
+
+    expect(described_class::TIPOS.map(&motivo)).to all(eq('sem_ligacao'))
+
+    ligacao(status: 'no_answer')
+
+    expect(described_class::TIPOS.map(&motivo)).to eq([nil, nil, 'sem_ligacao'])
+  end
 end

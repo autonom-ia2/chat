@@ -23,16 +23,22 @@ class Autonomia::Automacao::ConversasDoEnsaio
     [mensagem, (mensagem if ::Autonomia::Automacao::MensagemDoGatilho.falhou?(@tipo))]
   end
 
-  # Sem a mensagem que o gatilho pede (no "mensagem criada", G53 no "mensagem que falhou") ou com a resposta automática
-  # de e-mail (a régua da Escuta).
+  # Sem a mensagem que o gatilho pede (no "mensagem criada", G53 no "mensagem que falhou"), sem a ligação dos gatilhos de
+  # ligação (#3637) ou com a resposta automática de e-mail (a régua da Escuta).
   def motivo(conversa, mensagem, _fato)
     faltando = ::Autonomia::Automacao::MensagemDoGatilho.faltando(@tipo, mensagem)
     return faltando if faltando
+    return 'sem_ligacao' if sem_ligacao?(conversa)
 
     'resposta_automatica' if ::Autonomia::Automacao::Escuta.resposta_automatica?(conversa, @tipo, mensagem)
   end
 
   private
+
+  def sem_ligacao?(conversa)
+    ligacao = ::Autonomia::Automacao::Ligacao
+    ligacao.da_ligacao?(@tipo) && !ligacao.na_conversa?(conversa, @tipo)
+  end
 
   def visiveis
     escopo = @etiqueta.present? ? @conta.conversations.tagged_with(@etiqueta, on: :labels) : @conta.conversations

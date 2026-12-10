@@ -7,8 +7,8 @@
       "MENSAGEM_CRIADA": "Quando chega uma mensagem",
       "MENSAGEM_FALHOU": "Quando uma mensagem ao cliente falha",
       "LIGACAO_RECEBIDA": "Quando o cliente liga",
-      "LIGACAO_PERDIDA": "Quando uma ligação do cliente não é atendida",
-      "LIGACAO_ENCERRADA_COM_RESUMO": "Quando uma ligação termina e o resumo fica pronto",
+      "LIGACAO_PERDIDA": "Quando o cliente liga e ninguém atende",
+      "LIGACAO_ENCERRADA_COM_RESUMO": "Quando o resumo de uma ligação fica pronto",
       "CARD_CRIADO": "Quando um card é criado",
       "CARD_ENTROU_NA_ETAPA": "Quando o card entra numa etapa",
       "CARD_SAIU_DA_ETAPA": "Quando o card sai de uma etapa",
@@ -164,9 +164,11 @@
       "ERRO_FAIXAS": "Não consegui carregar os grupos de compra. Feche e abra de novo."
     },
     "GATILHO_DE_LIGACAO": {
-      "AVISO_RECEBIDA": "Começa assim que a ligação toca, antes de alguém atender. Vale para toda ligação que o cliente faz.",
-      "AVISO_PERDIDA": "Conta a ligação que acabou sem ninguém falar com o cliente. Se a equipe, a agente de IA ou o celular da empresa atendeu, não conta.",
-      "AVISO_COM_RESUMO": "Só acontece quando a ligação tem resumo: ela precisa estar gravada, e a conta precisa da chave da OpenAI, em Configurações › Integrações."
+      "AVISO_RECEBIDA": "Começa assim que o telefone toca, antes de alguém atender. Uma mensagem posta aqui chega ao cliente com a ligação ainda tocando. Para falar com quem ficou sem resposta, escolha Quando o cliente liga e ninguém atende. Ligação de vídeo ou de grupo não conta.",
+      "AVISO_PERDIDA": "É a ligação que aparece como Ligação perdida na conversa: o cliente ligou e ninguém falou com ele. Também conta quando alguém recusa a ligação no painel. Não conta se alguém atendeu, pela equipe, pela agente de IA ou no celular da empresa.",
+      "AVISO_COM_RESUMO": "Vale para toda ligação que tem resumo na conversa: a atendida pela equipe ou pela agente de IA, recebida ou feita. O resumo que fica pronto mais de um dia depois da ligação não conta.",
+      "RESUMO_SEM_CHAVE": "Este gatilho só funciona com o resumo das ligações ativado. Sem ele, a automação nunca começa.",
+      "RESUMO_SEM_CHAVE_EQUIPE": "Este gatilho só funciona com o resumo das ligações ativado. Peça para {nome} ativar."
     },
     "GATILHO_DE_REUNIAO": {
       "QUALQUER_PAGINA": "Qualquer página",

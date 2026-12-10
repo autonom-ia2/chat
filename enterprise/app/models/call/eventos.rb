@@ -21,6 +21,10 @@ module Call::Eventos
   extend ActiveSupport::Concern
 
   CHAVE = 'eventos'.freeze
+  # O resumo que fica pronto muito depois da ligação não avisa: colar a chave da OpenAI refaz o resumo dos últimos 7 dias
+  # (Waha::Ligacoes::ResumosParadosJob), e a automação mandaria mensagem ao cliente por uma ligação velha. A marca fica
+  # gravada mesmo assim, e a ligação não avisa nunca mais.
+  JANELA_DO_RESUMO = 1.day
 
   included do
     after_create_commit :avisar_recebida, if: :incoming?
@@ -30,7 +34,10 @@ module Call::Eventos
 
   # O resumo ficou pronto (Waha::Ligacoes::Resumo#marcar!).
   def avisar_resumo_pronto
-    avisar(Events::Types::LIGACAO_ENCERRADA_COM_RESUMO)
+    evento = Events::Types::LIGACAO_ENCERRADA_COM_RESUMO
+    return marcar_evento(evento) unless acabou_ha_pouco?
+
+    avisar(evento)
   end
 
   def perdida?
@@ -41,6 +48,11 @@ module Call::Eventos
 
   def perdida_agora?
     saved_change_to_status? && perdida?
+  end
+
+  def acabou_ha_pouco?
+    fim = meta.to_h['ended_at'].presence&.to_i || updated_at.to_i
+    fim >= JANELA_DO_RESUMO.ago.to_i
   end
 
   def avisar_recebida
@@ -57,13 +69,22 @@ module Call::Eventos
     Rails.logger.error("[ligacao][evento] não avisou evento=#{evento} call=#{id} #{e.class} em #{e.backtrace&.first}")
   end
 
-  # Grava a marca só se ela ainda não existe; true para quem gravou.
+  # Grava a marca só se ela ainda não existe; true para quem gravou. A marca entra também no `meta` em memória: quem
+  # salvar este mesmo objeto depois com `update!(meta: meta.merge(...))` (Atendimento, Passagem, Ia::Ligacao) não a apaga.
   def marcar_evento(evento)
-    marca = { evento => Time.zone.now.to_i }.to_json
-    self.class.where(id: id).where("COALESCE(meta, '{}'::jsonb) #> ARRAY[?, ?]::text[] IS NULL", CHAVE, evento)
-        .update_all([ # rubocop:disable Rails/SkipsModelValidations
-                      "meta = jsonb_set(COALESCE(meta, '{}'::jsonb), ARRAY[?]::text[], " \
-                      "COALESCE(meta -> ?, '{}'::jsonb) || ?::jsonb)", CHAVE, CHAVE, marca
-                    ]) == 1
+    marca = { evento => Time.zone.now.to_i }
+    gravou = self.class.where(id: id).where("COALESCE(meta, '{}'::jsonb) #> ARRAY[?, ?]::text[] IS NULL", CHAVE, evento)
+                 .update_all([ # rubocop:disable Rails/SkipsModelValidations
+                               "meta = jsonb_set(COALESCE(meta, '{}'::jsonb), ARRAY[?]::text[], " \
+                               "COALESCE(meta -> ?, '{}'::jsonb) || ?::jsonb)", CHAVE, CHAVE, marca.to_json
+                             ]) == 1
+    lembrar_marca(marca) if gravou
+    gravou
+  end
+
+  def lembrar_marca(marca)
+    atual = meta.to_h
+    self.meta = atual.merge(CHAVE => atual[CHAVE].to_h.merge(marca))
+    clear_attribute_changes(%i[meta])
   end
 end

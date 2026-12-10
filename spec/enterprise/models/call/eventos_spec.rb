@@ -27,6 +27,14 @@ RSpec.describe Call::Eventos do
       expect(call.reload.meta.dig('eventos', Events::Types::LIGACAO_RECEBIDA)).to be_present
     end
 
+    it 'a marca fica também no objeto: salvar a mesma ligação com o meta dela não a apaga' do
+      call = ligacao
+
+      call.update!(meta: call.meta.to_h.merge('reserva' => 1))
+
+      expect(call.reload.meta.dig('eventos', Events::Types::LIGACAO_RECEBIDA)).to be_present
+    end
+
     it 'não sai na ligação feita pela equipe' do
       call = ligacao(direction: :outgoing)
 
@@ -110,6 +118,16 @@ RSpec.describe Call::Eventos do
 
       resumo.marcar!(estado: 'pronto', quis: 'Cotação do seguro')
       expect(dispatcher).to despachos(Events::Types::LIGACAO_ENCERRADA_COM_RESUMO, call).once
+    end
+
+    it 'não sai no resumo de uma ligação velha (colar a chave refaz 7 dias), e não sai depois', :aggregate_failures do
+      velha = ligacao(status: 'completed', started_at: 3.days.ago, duration_seconds: 90, meta: { 'ended_at' => 3.days.ago.to_i })
+      resumo = Waha::Ligacoes::Resumo.new(velha)
+
+      resumo.marcar!(estado: 'pronto', quis: 'Cotação do seguro')
+
+      expect(dispatcher).not_to despachos(Events::Types::LIGACAO_ENCERRADA_COM_RESUMO, velha)
+      expect(velha.reload.meta.dig('eventos', Events::Types::LIGACAO_ENCERRADA_COM_RESUMO)).to be_present
     end
 
     it 'não sai enquanto o resumo está sendo feito nem quando falta a chave', :aggregate_failures do
