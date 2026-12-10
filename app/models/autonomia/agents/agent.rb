@@ -207,6 +207,15 @@ module Autonomia
         ActiveModel::Type::Boolean.new.cast(config.to_h['faq_suggestions']) == true
       end
 
+      # #3606 — ler as anotações internas da equipe (só a versão neutra, NotaParaOAgente) na memória da conversa, na voz
+      # e no texto. DESLIGADA por padrão (decisão do Rodrigo, 10/12): só o `true` explícito liga; ausente/false = a regra
+      # do #1630, nenhuma nota escrita por pessoa vai ao modelo, e a neutralização não roda. A tela vem em PR próprio.
+      NOTAS_DA_EQUIPE = 'notas_da_equipe'.freeze
+
+      def le_notas_da_equipe?
+        ActiveModel::Type::Boolean.new.cast(config.to_h[NOTAS_DA_EQUIPE]) == true
+      end
+
       # C3 (custo): agente declarado SEM base de conhecimento. ATENÇÃO ao default histórico: a
       # AUSÊNCIA da chave `with_knowledge` significa COM base (true) — só o `false` explícito
       # (boolean ou a string 'false', como o jsonb pode guardar) desliga. Usado p/ pular o

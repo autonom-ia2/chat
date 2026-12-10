@@ -1,8 +1,9 @@
 require 'rails_helper'
 
 # #3606 PR2 — a memória única: a conversa vai do texto para a voz e volta, passa por uma pessoa da equipe por voz ou
-# por escrito e volta para o agente. O agente de texto e o de voz recebem a mesma linha do tempo (as ligações e as
-# notas da equipe, só na versão neutra), e a voz também as mensagens escritas com quem escreveu e a leitura das mídias.
+# por escrito e volta para o agente. O agente de texto e o de voz recebem a mesma linha do tempo (as ligações e, com a
+# opção do agente, as notas da equipe só na versão neutra), e a voz também as mensagens escritas com quem escreveu e a
+# leitura das mídias. As notas do sistema ficam de fora.
 RSpec.describe Autonomia::Agents::LinhaDoTempo do
   let(:account) { conta_da_fase2 }
   let(:inbox) do
@@ -10,7 +11,11 @@ RSpec.describe Autonomia::Agents::LinhaDoTempo do
   end
   let(:contact) { create(:contact, account: account, name: 'Carla') }
   let(:conversation) { create(:conversation, account: account, inbox: inbox, contact: contact) }
-  let(:bia) { criar_principal(account, nome: 'Bia') }
+  # A opção do agente de ler as notas da equipe (desligada por padrão): ligada aqui, desligada no contexto próprio.
+  let(:le_notas) { true }
+  let(:bia) do
+    criar_principal(account, nome: 'Bia', config: { 'with_knowledge' => false, Autonomia::Agents::Agent::NOTAS_DA_EQUIPE => le_notas })
+  end
   let(:marina) { create(:user, account: account, role: :agent, name: 'Marina') }
   let(:inicio) { Time.zone.parse('2026-12-09 13:00:00 UTC') }
   let(:desconto_cru) { 'não dê desconto pra esse cara que tem jeito de burro' }
@@ -33,13 +38,6 @@ RSpec.describe Autonomia::Agents::LinhaDoTempo do
     neutra ? nota_neutralizada!(criada, neutra) : criada
   end
 
-  # A nota que o sistema escreve ao chamar a equipe (Voz::AvisoAEquipe ou NotaDoEncaminhamento).
-  def encaminhamento(texto, minuto:, marca: Autonomia::Agents::Voz::AvisoAEquipe::MARCA_DA_NOTA)
-    create(:message, account: account, inbox: inbox, conversation: conversation, message_type: :outgoing, private: true,
-                     sender: create(:agent_bot, account: account), content: texto, created_at: inicio + minuto.minutes,
-                     content_attributes: { marca => true })
-  end
-
   describe '.contexto' do
     it 'sem ligação nem nota, nada' do
       expect(described_class.contexto(conversation, agent: bia)).to be_nil
@@ -56,7 +54,7 @@ RSpec.describe Autonomia::Agents::LinhaDoTempo do
       contexto = described_class.contexto(conversation, agent: bia)
 
       expect(contexto.lines.map(&:chomp)).to eq([
-                                                  described_class::TITULO,
+                                                  described_class::TITULO_COM_NOTAS,
                                                   "#{described_class::REGRA} #{described_class::REGRA_DAS_NOTAS}",
                                                   '- 09/12 13:00 · Ligação do cliente, atendida por você (3 min). ' \
                                                   'O cliente quis: "Saber o preço do seguro".',
@@ -105,15 +103,18 @@ RSpec.describe Autonomia::Agents::LinhaDoTempo do
                             '- 09/12 13:12 · Ligação do cliente, atendida no celular da empresa (2 min).'])
     end
 
-    it 'a ligação ainda em curso e a nota do sistema que não é de encaminhamento ficam de fora; a nota da equipe entra' do
+    it 'a ligação ainda em curso e as notas do sistema (inclusive o pedido de pessoa) ficam de fora; a da equipe entra' do
       ligacao('C1', ha_minutos: 0, status: 'in_progress', meta: { 'agente_ia' => bia.id })
       nota('A ligação com Bia caiu.', minuto: 1, autor: create(:agent_bot, account: account))
+      create(:message, account: account, inbox: inbox, conversation: conversation, message_type: :outgoing, private: true,
+                       sender: create(:agent_bot, account: account), content: 'Na ligação, o cliente pediu para falar com uma pessoa',
+                       content_attributes: { Autonomia::Agents::Voz::AvisoAEquipe::MARCA_DA_NOTA => true })
       nota('Cliente já é segurado.', minuto: 2, neutra: 'O cliente já é segurado.')
 
       contexto = described_class.contexto(conversation, agent: bia)
 
       expect(contexto).to include('Nota interna da equipe, de Marina: "O cliente já é segurado."')
-      expect(contexto).not_to include('caiu', 'Ligação')
+      expect(contexto).not_to include('caiu', 'Ligação', 'pediu para falar')
     end
 
     it 'na voz, a nota da equipe vai só no bloco das notas, nunca entre as mensagens como fala' do
@@ -127,27 +128,26 @@ RSpec.describe Autonomia::Agents::LinhaDoTempo do
       expect(contexto).not_to include('burro')
     end
 
-    it 'as notas do encaminhamento entram junto com a da equipe, com a regra de não citá-las' do
-      bot = create(:agent_bot, account: account)
-      ligacao('C1', ha_minutos: 0, duration_seconds: 120, started_at: inicio, meta: { 'agente_ia' => bia.id })
-      encaminhamento('Na ligação, o cliente pediu para falar com uma pessoa: quer fechar o seguro do carro', minuto: 2)
-      nota(desconto_cru, minuto: 1, neutra: desconto)
-      # Sem robô na caixa, a nota sai sem remetente (MessageBuilder com sender_id nil).
-      sem_remetente = create(:message, account: account, inbox: inbox, conversation: conversation, message_type: :outgoing, private: true,
-                                       sender: bot, created_at: inicio + 3.minutes,
-                                       content: "Antes de encaminhar, a IA não conseguiu:\n- cotar auto",
-                                       content_attributes: { Autonomia::Agents::NotaDoEncaminhamento::CHAVE => true })
-      sem_remetente.update_columns(sender_type: nil, sender_id: nil) # rubocop:disable Rails/SkipsModelValidations
+    context 'with a opção do agente desligada (o padrão: regra do #1630)' do
+      let(:le_notas) { false }
 
-      contexto = described_class.contexto(conversation, agent: bia)
-      linhas = contexto.lines.map(&:chomp)
+      around { |example| with_modified_env(AUTONOMIA_AGENTS_ENABLED: 'true') { example.run } }
 
-      expect(linhas[1]).to eq("#{described_class::REGRA} #{described_class::REGRA_DAS_NOTAS}")
-      expect(linhas.drop(2)).to eq(['- 09/12 13:00 · Ligação do cliente, atendida por você (2 min).',
-                                    "- 09/12 13:01 · Nota interna da equipe, de Marina: \"#{desconto}\"",
-                                    '- 09/12 13:02 · Nota do encaminhamento à equipe: ' \
-                                    '"Na ligação, o cliente pediu para falar com uma pessoa: quer fechar o seguro do carro"',
-                                    '- 09/12 13:03 · Nota do encaminhamento à equipe: "Antes de encaminhar, a IA não conseguiu: - cotar auto"'])
+      it 'nenhuma nota da equipe entra, nem neutralizada, no texto e na voz, e a neutralização não é enfileirada' do
+        Autonomia::Agents::AgentInbox.create!(agent: bia, inbox: inbox, account: account, agent_bot: create(:agent_bot, account: account))
+        ligacao('C1', ha_minutos: 0, duration_seconds: 120, started_at: inicio, meta: { 'agente_ia' => bia.id })
+        nota(desconto_cru, minuto: 1, neutra: desconto)
+        crua = nota('prefere a tarde', minuto: 2)
+
+        contexto = nil
+        expect { contexto = described_class.contexto(conversation, agent: bia) }
+          .not_to have_enqueued_job(Autonomia::Agents::NotaParaOAgenteJob)
+        expect(contexto.lines.map(&:chomp)).to eq([described_class::TITULO, described_class::REGRA,
+                                                   '- 09/12 13:00 · Ligação do cliente, atendida por você (2 min).'])
+        expect(described_class.da_voz(conversation, agent: bia)).not_to include('desconto', 'tarde')
+        expect(Autonomia::Agents::NotaParaOAgente.serve?(crua)).to be(false)
+        expect(criar_principal(account, nome: 'Zé').le_notas_da_equipe?).to be(false)
+      end
     end
 
     context 'without a Fase 2 na conta' do
@@ -156,7 +156,6 @@ RSpec.describe Autonomia::Agents::LinhaDoTempo do
       it 'as ligações entram, sem nenhuma nota e sem a regra das notas, no texto e na voz' do
         ligacao('C1', ha_minutos: 0, duration_seconds: 120, started_at: inicio, meta: { 'agente_ia' => bia.id })
         nota('Cliente já é segurado.', minuto: 1, neutra: 'O cliente já é segurado.')
-        encaminhamento('Na ligação, o cliente pediu para falar com uma pessoa: quer fechar', minuto: 2)
 
         contexto = described_class.contexto(conversation, agent: bia)
 
@@ -182,6 +181,10 @@ RSpec.describe Autonomia::Agents::LinhaDoTempo do
 
     describe 'a nota da equipe só entra neutralizada' do
       around { |example| with_modified_env(AUTONOMIA_AGENTS_ENABLED: 'true') { example.run } }
+
+      before do
+        Autonomia::Agents::AgentInbox.create!(agent: bia, inbox: inbox, account: account, agent_bot: create(:agent_bot, account: account))
+      end
 
       it 'sem a versão neutra (nota nova ou de antes do deploy) fica de fora e a neutralização é enfileirada, uma vez' do
         crua = nota(desconto_cru, minuto: 1)

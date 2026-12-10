@@ -15,6 +15,7 @@ RSpec.describe Autonomia::Agents::NotaParaOAgenteJob do
   around { |example| with_modified_env(AUTONOMIA_AGENTS_ENABLED: 'true') { example.run } }
 
   before do
+    agente_que_le_notas!(inbox)
     allow(Crm::Ai::CredentialResolver).to receive(:new).and_return(instance_double(Crm::Ai::CredentialResolver, resolve: 'chave'))
     allow(Crm::Ai::ResponsesClient).to receive(:new).and_return(cliente)
   end
@@ -28,6 +29,15 @@ RSpec.describe Autonomia::Agents::NotaParaOAgenteJob do
 
     expect(Autonomia::Agents::NotaParaOAgente.fato(nota.reload)).to eq('O cliente prefere contato à tarde.')
     expect(cliente).to have_received(:create).once
+  end
+
+  it 'a caixa sem agente que lê as notas (a opção desligada, o padrão): não chama o modelo' do
+    allow(cliente).to receive(:create)
+    Autonomia::Agents::Agent.find_each { |agente| agente.update!(config: agente.config.merge(Autonomia::Agents::Agent::NOTAS_DA_EQUIPE => false)) }
+
+    described_class.perform_now(nota.id, origem)
+
+    expect(cliente).not_to have_received(:create)
   end
 
   it 'o job de uma versão que já foi editada não chama o modelo' do

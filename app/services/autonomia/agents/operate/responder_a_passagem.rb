@@ -1,8 +1,8 @@
 # #1630: o RESPONDER no turno da passagem para a IA (Operate::AoReceberPassagem: por uma pessoa, pela Atribuição do CRM
 # ou por outro agente), sem mensagem nova do cliente. É o mesmo turno do atendimento, pelo mesmo `perform` (a mesma
-# instrução, o mesmo histórico público — nota privada só no contexto do turno, como interna (#3606) —, a mesma
-# pergunta, as mesmas limpezas da resposta, a mesma elegibilidade conferida com estado fresco e a mesma postagem sob o
-# lock), com estas diferenças, e cada uma tem motivo:
+# instrução, o mesmo histórico público — nota privada nunca vai ao modelo, salvo a versão neutra com a opção do agente
+# (#3606) —, a mesma pergunta, as mesmas limpezas da resposta, a mesma elegibilidade conferida com estado fresco e a
+# mesma postagem sob o lock), com estas diferenças, e cada uma tem motivo:
 #
 #   1. O contexto do turno diz ao modelo quem acabou de passar a conversa, e ensina o sinal de silêncio: o agente pode
 #      não ter nada útil a dizer (quem atendia já resolveu tudo). O silêncio aqui é decisão.

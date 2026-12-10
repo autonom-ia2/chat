@@ -6,13 +6,17 @@
 # em linguagem neutra ("Não oferecer desconto a este cliente."), ou "nada a usar". Quem separa fato, opinião e ofensa é
 # o modelo, nunca uma lista de palavras.
 #
-# A versão neutra fica no `content_attributes` da própria nota (CHAVE: o texto, o hash do conteúdo de origem e o modelo),
-# sem migration. A equipe continua vendo a nota original no painel. Na leitura, o hash tem de bater com o conteúdo de
-# agora: nota editada depois fica de fora até ser neutralizada de novo. Sem a versão neutra (job pendente, sem chave,
+# A versão neutra fica no `content_attributes` da própria nota (CHAVE: o texto, o hash do conteúdo de origem, o modelo e
+# uma assinatura do servidor), sem migration. O `content_attributes` também chega pela API: sem a assinatura (HMAC com
+# a chave do servidor, presa ao id da nota), um valor posto por fora não vale e a nota é neutralizada de verdade. A
+# equipe continua vendo a nota original no painel. Na leitura, o hash tem de bater com o conteúdo de agora: nota
+# editada depois fica de fora até ser neutralizada de novo. Sem a versão neutra (job pendente, sem chave,
 # falhou), a nota fica de fora daquele turno: nunca entra crua.
 #
-# Só nas contas em que a nota pode chegar a um agente (Fase 2 e Agentes ligados): a neutralização não é paga para toda
-# nota de toda conta. Pela chave de IA da conta (`CredentialResolver`, a mesma dos agentes dela), feature `agente_nota`.
+# Só onde a nota pode chegar a um agente: a caixa da conversa tem um agente ativo com a opção de ler as notas da equipe
+# ligada (`Agent#le_notas_da_equipe?`, DESLIGADA por padrão), numa conta com a Fase 2 e os Agentes. Com a opção
+# desligada, a neutralização não roda: nenhuma nota é paga. Pela chave de IA da conta (`CredentialResolver`, a mesma
+# dos agentes dela), feature `agente_nota`.
 # Custo: ~US$ 0,0001 por nota (gpt-6-luna, ~400 tokens de entrada e ~50 de saída).
 class Autonomia::Agents::NotaParaOAgente
   class Unavailable < StandardError; end
@@ -42,15 +46,30 @@ class Autonomia::Agents::NotaParaOAgente
   }.freeze
 
   class << self
-    # A nota pode chegar a um agente: privada, escrita por uma pessoa, com texto, numa conta com a Fase 2 e os Agentes.
+    # A nota pode chegar a um agente: privada, escrita por uma pessoa, com texto, numa conta com a Fase 2 e os Agentes,
+    # numa caixa com um agente ativo que lê as notas da equipe.
     def serve?(nota)
-      nota.present? && nota.private? && nota.sender_type == 'User' && !nota.activity? && nota.content.present? &&
-        Autonomia::Agents::Fase2.ligada?(nota.account) && Autonomia::Agents::Config.enabled?(nota.account)
+      da_equipe?(nota) && Autonomia::Agents::Fase2.ligada?(nota.account) && Autonomia::Agents::Config.enabled?(nota.account) &&
+        agente_que_le?(nota.inbox_id)
     end
 
-    # A versão neutra gravada é do conteúdo de agora (tenha ela um fato ou "nada a usar").
+    def da_equipe?(nota)
+      nota.present? && nota.private? && nota.sender_type == 'User' && !nota.activity? && nota.content.present?
+    end
+
+    def agente_que_le?(inbox_id)
+      Autonomia::Agents::Agent.kept.active.where(enabled: true)
+                              .where("autonomia_agents.config ->> ? = 'true'", Autonomia::Agents::Agent::NOTAS_DA_EQUIPE)
+                              .joins(:agent_inboxes).merge(Autonomia::Agents::AgentInbox.kept)
+                              .exists?(autonomia_agent_inboxes: { inbox_id: inbox_id })
+    end
+
+    # A versão neutra gravada é do conteúdo de agora e foi o servidor que a gravou (tenha ela um fato, "nada a usar" ou
+    # a falha).
     def em_dia?(nota)
-      guardada(nota)['origem'] == origem(nota)
+      valor = guardada(nota)
+      valor['origem'] == origem(nota) && valor['assinatura'].is_a?(String) &&
+        ActiveSupport::SecurityUtils.secure_compare(valor['assinatura'], assinatura(nota, valor))
     end
 
     # O fato neutro para o agente, ou nil (sem versão em dia, "nada a usar" ou falhou).
@@ -71,6 +90,17 @@ class Autonomia::Agents::NotaParaOAgente
 
     def origem(nota) = Digest::SHA256.hexdigest(nota.content.to_s)
 
+    # O valor a gravar para o conteúdo de agora da nota, assinado.
+    def versao(nota, dados)
+      valor = dados.stringify_keys.merge('origem' => origem(nota), 'modelo' => MODELO)
+      valor.merge('assinatura' => assinatura(nota, valor))
+    end
+
+    def assinatura(nota, valor)
+      chave = Rails.application.key_generator.generate_key('autonomia/nota_para_o_agente')
+      OpenSSL::HMAC.hexdigest('SHA256', chave, [nota.id, *valor.values_at('origem', 'fato', 'falhou')].to_json)
+    end
+
     def guardada(nota)
       valor = nota.content_attributes.to_h[CHAVE]
       valor.is_a?(Hash) ? valor.stringify_keys : {}
@@ -90,11 +120,10 @@ class Autonomia::Agents::NotaParaOAgente
     gravar(origem, 'fato' => fato_de(resposta[:text]))
   end
 
-  # O job esgotou as tentativas para a versão `origem` da nota: grava a falha só se a nota ainda é aquela, e ela fica de
-  # fora até ser editada (o modelo não é chamado de novo a cada turno). Editada no meio, a versão nova segue o caminho
-  # dela.
+  # O job esgotou as tentativas para a versão `origem` da nota: a falha fica gravada (e a nota de fora até ser editada,
+  # sem chamar o modelo a cada turno) só se a nota ainda é aquela e não tem uma versão neutra em dia.
   def falhou!(origem = self.class.origem(@nota))
-    gravar(origem, 'falhou' => true) if origem == self.class.origem(@nota)
+    gravar(origem, 'falhou' => true)
   end
 
   private
@@ -118,10 +147,14 @@ class Autonomia::Agents::NotaParaOAgente
   end
 
   # Sem o evento de mensagem atualizada: a versão neutra não é mudança da nota para o painel, os webhooks nem os
-  # listeners (e assim não enfileira a si mesma). Sob o lock, sobre o `content_attributes` relido.
+  # listeners (e assim não enfileira a si mesma). Sob o lock, sobre a nota relida: o resultado de uma versão que já foi
+  # editada é descartado (não sobrescreve o da versão nova), e a falha não apaga uma versão neutra em dia.
   def gravar(origem, dados)
     @nota.with_lock do
-      atributos = @nota.content_attributes.to_h.merge(CHAVE => dados.merge('origem' => origem, 'modelo' => MODELO))
+      next unless self.class.origem(@nota) == origem
+      next if dados.key?('falhou') && self.class.em_dia?(@nota)
+
+      atributos = @nota.content_attributes.to_h.merge(CHAVE => self.class.versao(@nota, dados))
       @nota.update_columns(content_attributes: atributos) # rubocop:disable Rails/SkipsModelValidations
     end
   end

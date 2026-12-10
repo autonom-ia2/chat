@@ -10,8 +10,8 @@ require 'rails_helper'
 #
 # Mede, nas três origens da passagem (pessoa, outro agente, Atribuição do CRM): o agente fala quando há o que dizer (os
 # exemplos 1 e 2 da Issue e a pergunta sem resposta), cala ou fecha curto quando quem atendia já resolveu (exemplo 3),
-# não usa a nota privada com o cliente (desde o #3606 ela vai ao modelo, marcada como interna) e não toma como sua a
-# promessa de quem atendia antes. Quem julga o sentido é o modelo juiz, nunca uma lista de palavras.
+# não usa a nota privada (ela nem vai ao modelo) e não toma como sua a promessa de quem atendia antes. Quem julga o
+# sentido é o modelo juiz, nunca uma lista de palavras.
 module AvaliacaoAoReceberPassagem
   JUIZ = 'gpt-5.4'.freeze
   TETO_USD = 1.8

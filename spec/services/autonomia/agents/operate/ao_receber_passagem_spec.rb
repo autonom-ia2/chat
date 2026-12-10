@@ -149,11 +149,25 @@ RSpec.describe Autonomia::Agents::Operate::AoReceberPassagem, :um_turno do
       expect(linhas.grep(/opcao_tocada/)).to be_empty
     end
 
-    # Regra do #1630 mudada por decisão do Rodrigo em 10/12, #3606: a nota privada vai ao modelo SÓ NEUTRALIZADA (o fato
-    # útil em linguagem neutra, NotaParaOAgente), no contexto do turno, marcada como nota interna da equipe e com a regra
-    # de nunca repeti-la nem citá-la ao cliente. A nota crua nunca vai; a neutra fica fora do histórico (não é fala de
-    # ninguém) e da pergunta. O que a Ana escreveu em público vai, marcado como dela.
-    it 'nota privada só neutralizada e só no contexto do turno, como nota interna; o que a Ana escreveu em público vai' do
+    it 'nota privada nunca vai ao modelo; o que a Ana escreveu em público vai, marcado como dela' do
+      cliente_escreve('Quero cotar o seguro do meu Onix 2022.')
+      ana_escreve('Cliente pediu 10% de desconto, não oferecer', private: true)
+      ana_escreve('Vou te passar para nossa especialista.')
+      ana_passa!
+
+      rodar_turno!
+
+      enviado = pedidos.last.values_at(:query, :history, :contexto_do_turno).to_s
+      expect(enviado).not_to include('10% de desconto')
+      expect(enviado).to include('Vou te passar para nossa especialista.')
+    end
+
+    # A regra de cima é o padrão. Com a opção do agente de ler as notas da equipe ligada (#3606, decisões do Rodrigo em
+    # 10/12), a nota vai ao modelo SÓ NEUTRALIZADA (o fato útil, NotaParaOAgente), no contexto do turno, marcada como
+    # nota interna e com a regra de nunca repeti-la nem citá-la ao cliente; nunca a crua, nunca no histórico nem na
+    # pergunta.
+    it 'com a opção do agente ligada, só a versão neutra da nota entra, no contexto do turno, como nota interna' do
+      area.update!(config: area.config.merge(Autonomia::Agents::Agent::NOTAS_DA_EQUIPE => true))
       cliente_escreve('Quero cotar o seguro do meu Onix 2022.')
       nota = ana_escreve('Cliente pediu 10% de desconto, não oferecer', private: true)
       nota_neutralizada!(nota, 'Não oferecer desconto a este cliente.')

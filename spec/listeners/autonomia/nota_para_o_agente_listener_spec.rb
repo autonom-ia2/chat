@@ -13,6 +13,8 @@ RSpec.describe Autonomia::NotaParaOAgenteListener do
 
   around { |example| with_modified_env(AUTONOMIA_AGENTS_ENABLED: 'true') { example.run } }
 
+  before { agente_que_le_notas!(inbox) }
+
   def evento(nome, mensagem = nota)
     Events::Base.new(nome, Time.zone.now, message: mensagem)
   end
