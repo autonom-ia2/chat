@@ -79,11 +79,20 @@ module Autonomia
         # como no corte de hoje: é por ela que o ResumoPorSecao agrupa e o Revisor reconhece o material grande.
         def trechos_por_secao(orcamento)
           secoes = @source.respond_to?(:secoes) ? Array(@source.secoes) : []
-          documento = File.basename(@source.reference.to_s, '.*').presence
           CortePorSecao.new(@source.blocos, documento: documento, orcamento: orcamento).trechos.map do |trecho|
             faixa = trecho[:paginas] && secoes.find { |secao| Range.new(*secao['paginas']).cover?(trecho[:paginas].first) }&.dig('paginas')
             { text: trecho[:text], metadata: trecho[:metadata], paginas_do_trecho: trecho[:paginas], paginas: faixa }.compact
           end
+        end
+
+        # O nome do documento no começo do caminho de cada trecho: o do arquivo, sem a extensão. #3618 — a página de um site
+        # (o link que não levou a um arquivo) leva o domínio: o nome do arquivo de "https://hub2you.ai/" seria "hub2you".
+        def documento
+          return File.basename(@source.reference.to_s, '.*').presence unless @tipo_lido == 'link'
+
+          URI.parse(@source.external_link.presence || @source.reference.to_s).host.presence
+        rescue URI::InvalidURIError
+          nil
         end
 
         # #3536 — o corte por seção repete o caminho em cada trecho, o título da coluna em cada fileira, e a fileira de novo

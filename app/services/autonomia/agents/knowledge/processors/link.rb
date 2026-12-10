@@ -6,7 +6,11 @@ module Autonomia
         # que resolve uma vez, REJEITA faixas privadas/loopback/link-local/metadata e CONECTA no IP
         # validado (sem TOCTOU/DNS-rebinding), re-valida cada redirect por hop e faz streaming com
         # teto de bytes (sem bufferizar a página inteira). Extrai o texto visível com Nokogiri.
+        # #3618 (PR 2c, #3536) — com a flag rag_corte_formatos, a página HTML entrega também os blocos da árvore do HTML ao
+        # corte por seção (SiteBlocos); o texto devolvido segue o de antes, agora sem os textos grudados.
         class Link < Base
+          include SiteBlocos
+
           MAX_BYTES = 5_000_000 # teto defensivo p/ páginas gigantes (aplicado durante o streaming)
           # #3541 — o link que leva a um PDF, Word ou planilha tem o teto do envio pela tela, também durante o download.
           MAX_BYTES_DO_ARQUIVO = Autonomia::Agents::Source::MAX_FILE_BYTES
@@ -32,6 +36,8 @@ module Autonomia
           OCIDENTAIS = [Encoding::ISO_8859_1, Encoding::US_ASCII].freeze
           # O navegador procura o <meta charset> só no começo da página (WHATWG: 1024 bytes).
           INICIO_DO_META = 1024
+          # Elemento seguido direto por outro elemento (o comentário entre eles não conta), fora de <pre>.
+          IRMAOS_COLADOS = '//*[not(ancestor-or-self::pre)][following-sibling::node()[not(self::comment())][1][self::*]]'.freeze
 
           # #3541 — `arquivos: false` lê só página, como antes: a ferramenta do Guia (GuiaPagina) lê no meio do atendimento, onde
           # baixar 25 MB e passar OCR num PDF escaneado não cabem no turno.
@@ -109,14 +115,25 @@ module Autonomia
 
           # #3531: doc.text grudava os blocos ("repetitivo.Quem decide é você.Eu começo"). Pela árvore do Nokogiri, a
           # quebra de linha do código-fonte vira espaço (menos em <pre>) e cada bloco vira um parágrafo.
+          # #3618 — os blocos do corte por seção saem da mesma árvore, antes de as marcas do texto entrarem nela.
           def visible_text(html, encoding)
             doc = Nokogiri::HTML(html, nil, encoding)
             doc.search(*NON_CONTENT).remove
             doc.xpath('//text()[not(ancestor::pre)]').each do |node|
               node.content = node.content.tr(SOURCE_WHITESPACE, '    ')
             end
-            mark_blocks(doc)
-            paragraphs(doc.text)
+            doc.css('br').each { |node| node.replace(doc.create_text_node("\n")) }
+            separar_irmaos(doc)
+            texto = paragraphs(mark_blocks(doc.dup).text)
+            entregar_blocos(referencia: texto) { blocos_do_site(doc) }
+            texto
+          end
+
+          # #3618 — dois elementos lado a lado, sem nada entre eles no código (`<b>…esfria.</b><span>A mensagem…</span>`,
+          # o botão seguido do texto), que a folha de estilo costuma mostrar um embaixo do outro: o texto deles grudava
+          # ("esfria.A mensagem", "empresaNão sabe"). Um espaço entre os dois, decidido pela árvore, não pelo texto.
+          def separar_irmaos(doc)
+            doc.xpath(IRMAOS_COLADOS).each { |node| node.add_next_sibling(doc.create_text_node(' ')) }
           end
 
           # #3541 — o corpo chega em bytes (o tempfile do SafeFetch é binário, e o Marcel, ao olhar o tipo, também o deixa
@@ -148,15 +165,15 @@ module Autonomia
             Encoding::UTF_8 if body.dup.force_encoding(Encoding::UTF_8).valid_encoding?
           end
 
-          # <br> vira quebra de linha, as células de uma linha de tabela ficam separadas por " | " e cada bloco ganha uma
-          # linha em branco antes e depois.
+          # As células de uma linha de tabela ficam separadas por " | " e cada bloco ganha uma linha em branco antes e
+          # depois (o <br> já virou quebra de linha).
           def mark_blocks(doc)
-            doc.css('br').each { |node| node.replace(doc.create_text_node("\n")) }
             doc.css('td, th').each { |node| node.add_next_sibling(doc.create_text_node(' | ')) }
             doc.css(BLOCK_TAGS.join(',')).each do |node|
               node.add_previous_sibling(doc.create_text_node("\n\n"))
               node.add_next_sibling(doc.create_text_node("\n\n"))
             end
+            doc
           end
 
           def paragraphs(text)
