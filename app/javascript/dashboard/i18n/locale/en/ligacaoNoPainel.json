@@ -210,7 +210,7 @@
       "IA_AVISAR_ADMIN": "Notify {admin}",
       "QUEM_CUIDA_DA_CONTA": "whoever runs the account",
       "IA_AVISANDO": "Notifying…",
-      "IA_AVISAMOS": "We notified {admin}",
+      "IA_AVISAMOS": "We notified {admin} in the panel's bell",
       "IA_AVISO_FALHOU": "Could not notify {admin} right now. Tap \"Notify\" again or talk to {admin} directly.",
       "CLIENTE_SEM_RESPOSTA": "The customer got no answer.",
       "AO_VIVO_ESPERANDO": "{nome} is talking to the customer. What is said from now on shows up here, and the summary stays at the end.",

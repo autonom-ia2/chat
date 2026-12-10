@@ -38,12 +38,20 @@ describe('ligações da caixa WAHA no painel (#3502)', () => {
   });
 
   it('o toque já traz a agente de IA e a hora em que ela atende (#3530): o cartão não abre com "Recusar"', () => {
-    ligacoes.tocou(toque(1, { agente: 'Bia', agente_ate: 1800000000 }));
+    ligacoes.tocou(
+      toque(1, {
+        agente: 'Bia',
+        agente_ate: 1800000000,
+        tocando_desde: 1799999990,
+      })
+    );
     ligacoes.tocou(toque(2));
 
     expect(ligacoes.ligacoes.find(l => l.id === 1)).toMatchObject({
       agente: 'Bia',
       agenteAte: 1800000000000,
+      // O limite do toque conta de quando ele começou, não de quando a página abriu.
+      chegouEm: 1799999990000,
     });
     expect(ligacoes.ligacoes.find(l => l.id === 2)).toMatchObject({
       agente: '',

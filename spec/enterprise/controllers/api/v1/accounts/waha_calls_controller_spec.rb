@@ -104,7 +104,8 @@ RSpec.describe 'WAHA Calls API (#3502)', type: :request do
     call.update!(meta: call.meta.merge(Waha::Ligacoes::Ia::Decisao::PROMESSA => { 'nome' => 'Bia', 'ate' => 1_800_000_000 }))
     get "#{base}/ativa", params: { tocando: 1 }, headers: agent.create_new_auth_token
 
-    expect(response.parsed_body).to include('id' => call.id, 'status' => 'ringing', 'agente' => 'Bia', 'agente_ate' => 1_800_000_000)
+    expect(response.parsed_body).to include('id' => call.id, 'status' => 'ringing', 'agente' => 'Bia', 'agente_ate' => 1_800_000_000,
+                                            'tocando_desde' => call.created_at.to_i)
   end
 
   it 'a ligação tocando com alguém da equipe na conversa não toca para outro que abre a página' do

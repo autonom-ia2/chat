@@ -861,12 +861,15 @@ onMounted(async () => {
   try {
     const { data, status } = await LigacoesWahaAPI.ativa();
     if (status === 204 || !data?.id) {
+      // A ligação de antes já acabou: pode haver outra tocando agora.
       sessionStorage.removeItem(MARCA_DA_LIGACAO);
+      buscarOQueToca();
       return;
     }
     await voltarParaALigacao(data);
   } catch (_) {
     sessionStorage.removeItem(MARCA_DA_LIGACAO);
+    buscarOQueToca();
   }
 });
 

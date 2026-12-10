@@ -42,8 +42,10 @@ class Waha::Ligacoes::AvisoAoAdmin
     @parada ||= resumo.is_a?(Hash) && resumo['ia_nao_atendeu'].is_a?(Hash) ? resumo['ia_nao_atendeu'] : nil
   end
 
+  # A linha escrita antes de guardar a agente (ou a agente apagada depois): vale a que atenderia esta ligação.
   def agente
-    @agente ||= parada && Autonomia::Agents::Agent.kept.find_by(id: parada['agente_id'], account_id: @call.account_id)
+    @agente ||= parada && (Autonomia::Agents::Agent.kept.find_by(id: parada['agente_id'], account_id: @call.account_id) ||
+                           Waha::Ligacoes::Ia::Decisao.new(@call).quem_atende)
   end
 
   def marcar!
