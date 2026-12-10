@@ -12,22 +12,32 @@ RSpec.describe Autonomia::Agents::NotaParaOAgenteJob do
   end
   let(:cliente) { instance_double(Crm::Ai::ResponsesClient) }
 
-  around do |example|
-    with_modified_env(AUTONOMIA_AGENTS_ENABLED: 'true', CRM_AI_ENABLED: 'true') { example.run }
-  end
+  around { |example| with_modified_env(AUTONOMIA_AGENTS_ENABLED: 'true') { example.run } }
 
   before do
     allow(Crm::Ai::CredentialResolver).to receive(:new).and_return(instance_double(Crm::Ai::CredentialResolver, resolve: 'chave'))
     allow(Crm::Ai::ResponsesClient).to receive(:new).and_return(cliente)
   end
 
+  def origem = Autonomia::Agents::NotaParaOAgente.origem(nota)
+
   it 'neutraliza a nota; já em dia, não chama o modelo de novo' do
     allow(cliente).to receive(:create).and_return(text: { tipo: 'fato', fato: 'O cliente prefere contato à tarde.' }.to_json)
 
-    2.times { described_class.perform_now(nota.id) }
+    2.times { described_class.perform_now(nota.id, origem) }
 
     expect(Autonomia::Agents::NotaParaOAgente.fato(nota.reload)).to eq('O cliente prefere contato à tarde.')
     expect(cliente).to have_received(:create).once
+  end
+
+  it 'o job de uma versão que já foi editada não chama o modelo' do
+    allow(cliente).to receive(:create)
+    velha = origem
+    nota.update!(content: 'prefere de manhã')
+
+    described_class.perform_now(nota.id, velha)
+
+    expect(cliente).not_to have_received(:create)
   end
 
   it 'o provedor falha até esgotar: registra no log e no rastreador e grava a falha, sem entrar a nota' do
@@ -35,7 +45,7 @@ RSpec.describe Autonomia::Agents::NotaParaOAgenteJob do
     rastreador = instance_double(ChatwootExceptionTracker, capture_exception: true)
     allow(ChatwootExceptionTracker).to receive(:new).and_return(rastreador)
 
-    perform_enqueued_jobs { described_class.perform_later(nota.id) }
+    perform_enqueued_jobs { described_class.perform_later(nota.id, origem) }
 
     expect(cliente).to have_received(:create).exactly(3).times
     expect(rastreador).to have_received(:capture_exception)
@@ -47,7 +57,7 @@ RSpec.describe Autonomia::Agents::NotaParaOAgenteJob do
   it 'sem chave de IA na conta: descarta sem gravar nada' do
     allow(Crm::Ai::CredentialResolver).to receive(:new).and_return(instance_double(Crm::Ai::CredentialResolver, resolve: nil))
 
-    expect { described_class.perform_now(nota.id) }.not_to raise_error
+    expect { described_class.perform_now(nota.id, origem) }.not_to raise_error
     expect(nota.reload.content_attributes).not_to have_key(Autonomia::Agents::NotaParaOAgente::CHAVE)
   end
 end

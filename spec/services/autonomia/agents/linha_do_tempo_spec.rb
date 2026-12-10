@@ -187,7 +187,7 @@ RSpec.describe Autonomia::Agents::LinhaDoTempo do
         crua = nota(desconto_cru, minuto: 1)
 
         expect { 2.times { described_class.contexto(conversation, agent: bia) } }
-          .to have_enqueued_job(Autonomia::Agents::NotaParaOAgenteJob).with(crua.id).exactly(:once)
+          .to have_enqueued_job(Autonomia::Agents::NotaParaOAgenteJob).with(crua.id, Autonomia::Agents::NotaParaOAgente.origem(crua)).exactly(:once)
         expect(described_class.contexto(conversation, agent: bia)).to be_nil
       end
 
@@ -205,7 +205,7 @@ RSpec.describe Autonomia::Agents::LinhaDoTempo do
         editada.update!(content: 'prefere de manhã, é chato')
 
         expect { expect(described_class.contexto(conversation, agent: bia)).to be_nil }
-          .to have_enqueued_job(Autonomia::Agents::NotaParaOAgenteJob).with(editada.id)
+          .to have_enqueued_job(Autonomia::Agents::NotaParaOAgenteJob).with(editada.id, Autonomia::Agents::NotaParaOAgente.origem(editada))
       end
     end
 

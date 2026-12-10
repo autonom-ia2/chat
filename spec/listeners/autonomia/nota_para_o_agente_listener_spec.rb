@@ -23,7 +23,7 @@ RSpec.describe Autonomia::NotaParaOAgenteListener do
 
   it 'nota criada ou editada: enfileira; atualizada sem mudar o texto depois de neutralizada: nada' do
     expect { listener.message_created(evento('message.created')) }
-      .to have_enqueued_job(Autonomia::Agents::NotaParaOAgenteJob).with(nota.id)
+      .to have_enqueued_job(Autonomia::Agents::NotaParaOAgenteJob).with(nota.id, kind_of(String))
 
     nota_neutralizada!(nota, 'O cliente prefere contato à tarde.')
     expect { listener.message_updated(evento('message.updated', nota.reload)) }
@@ -31,6 +31,6 @@ RSpec.describe Autonomia::NotaParaOAgenteListener do
 
     nota.update!(content: 'prefere de manhã')
     expect { listener.message_updated(evento('message.updated')) }
-      .to have_enqueued_job(Autonomia::Agents::NotaParaOAgenteJob).with(nota.id)
+      .to have_enqueued_job(Autonomia::Agents::NotaParaOAgenteJob).with(nota.id, kind_of(String))
   end
 end

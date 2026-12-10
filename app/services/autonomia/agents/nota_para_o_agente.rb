@@ -62,9 +62,11 @@ class Autonomia::Agents::NotaParaOAgente
     # deploy) ou editada entra assim, sem backfill em lote.
     def enfileirar(nota)
       return unless serve?(nota) && !em_dia?(nota)
-      return unless Redis::Alfred.set("autonomia:nota_para_o_agente:#{nota.id}:#{origem(nota)}", 1, nx: true, ex: ENFILEIRADA_POR.to_i)
 
-      Autonomia::Agents::NotaParaOAgenteJob.perform_later(nota.id)
+      versao = origem(nota)
+      return unless Redis::Alfred.set("autonomia:nota_para_o_agente:#{nota.id}:#{versao}", 1, nx: true, ex: ENFILEIRADA_POR.to_i)
+
+      Autonomia::Agents::NotaParaOAgenteJob.perform_later(nota.id, versao)
     end
 
     def origem(nota) = Digest::SHA256.hexdigest(nota.content.to_s)
@@ -88,17 +90,17 @@ class Autonomia::Agents::NotaParaOAgente
     gravar(origem, 'fato' => fato_de(resposta[:text]))
   end
 
-  # O job esgotou as tentativas: grava a falha para esta versão da nota, que fica de fora até ser editada (o modelo não
-  # é chamado de novo a cada turno).
-  def falhou!
-    gravar(self.class.origem(@nota), 'falhou' => true)
+  # O job esgotou as tentativas para a versão `origem` da nota: grava a falha só se a nota ainda é aquela, e ela fica de
+  # fora até ser editada (o modelo não é chamado de novo a cada turno). Editada no meio, a versão nova segue o caminho
+  # dela.
+  def falhou!(origem = self.class.origem(@nota))
+    gravar(origem, 'falhou' => true) if origem == self.class.origem(@nota)
   end
 
   private
 
+  # A mesma regra dos agentes da conta: a chave dela (CredentialResolver), sem outro portão.
   def cliente
-    raise Unavailable, 'ai_disabled' unless Crm::Ai::Config.enabled?
-
     credencial = Crm::Ai::CredentialResolver.new(account: @nota.account).resolve
     raise Unavailable, 'sem_credencial' if credencial.blank?
 

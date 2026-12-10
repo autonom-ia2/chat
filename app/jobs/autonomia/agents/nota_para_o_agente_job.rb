@@ -9,19 +9,23 @@ class Autonomia::Agents::NotaParaOAgenteJob < ApplicationJob
   queue_as :low
 
   retry_on Crm::Ai::ResponsesClient::Error, Autonomia::Agents::NotaParaOAgente::InvalidAnswer, wait: 30.seconds, attempts: 3 do |job, erro|
-    nota = Message.find_by(id: job.arguments.first)
-    Rails.logger.error("[autonomia][nota_para_o_agente] desistiu message=#{job.arguments.first} erro=#{erro.class}")
+    message_id, origem = job.arguments
+    nota = Message.find_by(id: message_id)
+    Rails.logger.error("[autonomia][nota_para_o_agente] desistiu message=#{message_id} erro=#{erro.class}")
     ChatwootExceptionTracker.new(erro, account: nota&.account).capture_exception
-    Autonomia::Agents::NotaParaOAgente.new(nota).falhou! if nota
+    Autonomia::Agents::NotaParaOAgente.new(nota).falhou!(origem) if nota && origem
   end
 
   discard_on Autonomia::Agents::NotaParaOAgente::Unavailable do |job, erro|
     Rails.logger.warn("[autonomia][nota_para_o_agente] sem_ia message=#{job.arguments.first} motivo=#{erro.message}")
   end
 
-  def perform(message_id)
+  # `origem`: o hash do conteúdo quando a nota foi enfileirada. Se a nota mudou desde então, este job não serve mais
+  # (a edição enfileirou o dela).
+  def perform(message_id, origem = nil)
     nota = Message.find_by(id: message_id)
     return unless Autonomia::Agents::NotaParaOAgente.serve?(nota) && !Autonomia::Agents::NotaParaOAgente.em_dia?(nota)
+    return if origem && origem != Autonomia::Agents::NotaParaOAgente.origem(nota)
 
     Autonomia::Agents::NotaParaOAgente.new(nota).perform
   end

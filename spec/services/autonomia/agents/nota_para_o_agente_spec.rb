@@ -12,9 +12,7 @@ RSpec.describe Autonomia::Agents::NotaParaOAgente do
   end
   let(:cliente) { instance_double(Crm::Ai::ResponsesClient) }
 
-  around do |example|
-    with_modified_env(AUTONOMIA_AGENTS_ENABLED: 'true', CRM_AI_ENABLED: 'true') { example.run }
-  end
+  around { |example| with_modified_env(AUTONOMIA_AGENTS_ENABLED: 'true') { example.run } }
 
   before do
     allow(Crm::Ai::CredentialResolver).to receive(:new).and_return(instance_double(Crm::Ai::CredentialResolver, resolve: 'chave'))
@@ -87,7 +85,7 @@ RSpec.describe Autonomia::Agents::NotaParaOAgente do
 
     it 'nota sem versão em dia: enfileira uma vez por janela; em dia, não enfileira' do
       expect { 2.times { described_class.enfileirar(nota) } }
-        .to have_enqueued_job(Autonomia::Agents::NotaParaOAgenteJob).with(nota.id).exactly(:once)
+        .to have_enqueued_job(Autonomia::Agents::NotaParaOAgenteJob).with(nota.id, kind_of(String)).exactly(:once)
 
       nota_neutralizada!(nota, 'Não oferecer desconto a este cliente.')
       outra = create(:message, account: account, inbox: inbox, conversation: conversation, message_type: :outgoing,
