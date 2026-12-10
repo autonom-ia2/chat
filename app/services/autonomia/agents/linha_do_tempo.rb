@@ -129,8 +129,9 @@ module Autonomia::Agents::LinhaDoTempo
     [cabeca(call, agentes), resumo(call)].compact.join(' ')
   end
 
-  # Só o que veio do cliente na ligação: o resumo pronto ou, sem ele, só as falas do cliente; nil sem nada. É o que a
-  # memória do CRM aceita como prova (Crm::Memoria::Normal, #3637): a fala do atendente é eco nosso, nunca prova fato.
+  # Só o que veio do cliente na ligação: do resumo pronto, só o que ele quis (o combinado pode trazer a oferta do
+  # atendente: "enviar proposta de R$ 350"); sem resumo, só as falas do cliente; nil sem nada. É o que a memória do CRM
+  # aceita como prova (Crm::Memoria::Normal, #3637): a fala do atendente é eco nosso, nunca prova fato.
   def do_cliente(call) = resumo(call, so_do_cliente: true)
 
   # O nome de cada agente que atendeu uma das ligações, numa consulta só; o próprio agente é "você".
@@ -199,7 +200,7 @@ module Autonomia::Agents::LinhaDoTempo
     return falas(call, so_do_cliente: so_do_cliente) unless pronto['estado'] == 'pronto'
 
     quis = citado(pronto['quis'].to_s.squish.delete_suffix('.'))
-    combinado = citado(pronto['combinado'].to_s.squish.delete_suffix('.'))
+    combinado = citado(pronto['combinado'].to_s.squish.delete_suffix('.')) unless so_do_cliente
     [("O cliente quis: #{quis}." if quis), ("Ficou combinado: #{combinado}." if combinado)].compact.join(' ').presence
   end
 

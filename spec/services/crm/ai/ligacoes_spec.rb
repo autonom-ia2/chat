@@ -23,7 +23,7 @@ RSpec.describe Crm::Ai::Ligacoes do
       'Ficou combinado: "enviar proposta amanhã".'
   end
 
-  let(:do_cliente_da_ligacao) { 'O cliente quis: "quer cotar seguro auto". Ficou combinado: "enviar proposta amanhã".' }
+  let(:do_cliente_da_ligacao) { 'O cliente quis: "quer cotar seguro auto".' }
 
   def mensagem(tipo, texto, minuto, **attrs)
     create(:message, account: account, inbox: inbox, conversation: conversation, message_type: tipo, content: texto,

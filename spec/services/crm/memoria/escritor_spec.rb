@@ -92,7 +92,7 @@ RSpec.describe Crm::Memoria::Escritor do
   end
 
   describe 'ligação (#3637)' do
-    it 'o que ficou combinado numa ligação prova o fato como o cliente; a outra atividade não prova' do
+    it 'o que o cliente quis numa ligação prova o fato como o cliente; o combinado e a outra atividade não provam' do
       card
       linha = mensagem!(conversation, :activity, content: 'Ligação atendida por Ana')
       create(:call, account: account, inbox: inbox, conversation: conversation, contact: contact, provider: :waha, status: 'completed',
@@ -106,7 +106,8 @@ RSpec.describe Crm::Memoria::Escritor do
 
       fato = fatos.sole
       expect(fato).to have_attributes(chave: 'franquia', fonte: 'cliente', prova_message_ids: [linha.id])
-      expect(fato.prova_trecho).to include('Ficou combinado: "proposta amanhã"')
+      expect(fato.prova_trecho).to include('O cliente quis: "seguro auto com franquia reduzida"')
+      expect(fato.prova_trecho).not_to include('Ficou combinado')
     end
 
     it 'da ligação da agente de IA sem resumo, só a fala do cliente prova; a pergunta do atendente, nunca' do
