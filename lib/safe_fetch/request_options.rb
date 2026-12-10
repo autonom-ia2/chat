@@ -59,7 +59,7 @@ class SafeFetch::RequestOptions
   end
 
   def filename
-    @filename ||= decoded_basename.presence || "download-#{Time.current.to_i}-#{SecureRandom.hex(4)}"
+    @filename ||= SafeFetch::DownloadFilename.from(uri).presence ||"download-#{Time.current.to_i}-#{SecureRandom.hex(4)}"
   end
 
   def request_options
@@ -179,19 +179,6 @@ class SafeFetch::RequestOptions
     return value if value.nil? || (value.is_a?(Integer) && value >= 0)
 
     raise ArgumentError, "max_retries must be nil or a non-negative Integer, got #{value.inspect}"
-  end
-
-  # Upstream #16788: the file name of a download comes percent-decoded. A name that does not decode to valid text, or
-  # that carries a control character, keeps the raw form (no regex, #3617).
-  def decoded_basename
-    raw = File.basename(uri.path)
-    decoded = URI.decode_uri_component(raw)
-    decoded.valid_encoding? && decoded.each_char.none? { |char| control_character?(char) } ? decoded : raw
-  end
-
-  def control_character?(char)
-    code = char.ord
-    code < 32 || (127..159).cover?(code)
   end
 
   def parse_and_validate_url!(value)

@@ -1,4 +1,7 @@
 module Enterprise::NotificationFinder
+  # conversation_view lê toda conversa das caixas da pessoa (#1800): a notificação continua aberta (#3617).
+  READ_ALL_PERMISSIONS = %w[conversation_manage conversation_view].freeze
+
   private
 
   def all_conversations_accessible?
@@ -9,8 +12,7 @@ module Enterprise::NotificationFinder
     return super if account_user&.custom_role_id.blank?
 
     permissions = account_user.custom_role&.permissions || []
-    # conversation_view lê toda conversa das caixas da pessoa (#1800): a notificação continua aberta (#3617).
-    return super if permissions.include?('conversation_manage') || permissions.include?('conversation_view')
+    return super if permissions.intersect?(READ_ALL_PERMISSIONS)
 
     permitted = custom_role_conversations(permissions)
     permitted ? super.and(permitted) : super.none

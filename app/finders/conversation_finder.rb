@@ -198,10 +198,14 @@ class ConversationFinder
     ).preload(inbox: :channel, ai_assignee: { avatar_attachment: [:blob] })
   end
 
-  def conversations
-    @conversations = conversations_base_query
+  # As conversas fixadas pela pessoa vêm no topo quando a lista pede (fork).
+  def sorted(query)
     fixadas = ConversaFixada.no_topo(params[:fixadas_primeiro], current_user, current_account)
-    @conversations = Conversations::SortService.apply(@conversations, params[:sort_by], account: current_account, fixadas: fixadas)
+    Conversations::SortService.apply(query, params[:sort_by], account: current_account, fixadas: fixadas)
+  end
+
+  def conversations
+    @conversations = sorted(conversations_base_query)
 
     if params[:updated_within].present?
       @conversations.where('conversations.updated_at > ?', Time.zone.now - params[:updated_within].to_i.seconds)

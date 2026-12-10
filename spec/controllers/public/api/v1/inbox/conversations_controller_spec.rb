@@ -214,14 +214,14 @@ RSpec.describe 'Public Inbox Contact Conversations API', type: :request do
 
     # Conta também as consultas que o cache do pedido respondeu: elas são o trabalho por mensagem que o preload tira. Guarda o
     # nome de cada uma (`User Load`, `AccountUser Load`...) para a falha dizer qual consulta cresceu com as mensagens.
-    def consultas
+    def consultas(&)
       feitas = []
       contar = lambda do |*, dados|
         next if %w[SCHEMA TRANSACTION].include?(dados[:name])
 
         feitas << "#{dados[:name].presence || dados[:sql].to_s.first(60)}#{' (cache)' if dados[:cached]}"
       end
-      ActiveSupport::Notifications.subscribed(contar, 'sql.active_record') { yield }
+      ActiveSupport::Notifications.subscribed(contar, 'sql.active_record', &)
       feitas.tally
     end
 
