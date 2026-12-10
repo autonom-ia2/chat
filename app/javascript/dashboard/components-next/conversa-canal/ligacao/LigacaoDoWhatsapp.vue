@@ -166,14 +166,9 @@ const horaDaResposta = useHoraDaPele(
 const linhaDaResposta = computed(() => {
   if (!resposta.value)
     return t('LIGACAO_NO_PAINEL.CONVERSA.CLIENTE_SEM_RESPOSTA');
-  const nome =
-    resposta.value.sender?.available_name || resposta.value.sender?.name || '';
-  if (!nome)
-    return t('LIGACAO_NO_PAINEL.CONVERSA.ALGUEM_ESCREVEU', {
-      hora: horaDaResposta.value,
-    });
   return t('LIGACAO_NO_PAINEL.CONVERSA.ESCREVEU_AS', {
-    nome,
+    nome:
+      resposta.value.sender.available_name || resposta.value.sender.name || '',
     hora: horaDaResposta.value,
   });
 });
@@ -183,8 +178,9 @@ const linhaDaResposta = computed(() => {
 const gravacaoNasFalas = computed(
   () => comFalasDaAgente.value && !comAgenteEmCurso.value
 );
+// Com a gravação guardada, o resumo (pronto, fazendo ou parado) é dela: aparece uma vez só, no bloco da gravação.
 const resumoDasFalas = computed(() => {
-  if (gravacaoComFalas.value) return null;
+  if (gravacaoDaLigacao(call?.value)?.guardada) return null;
   const doServidor = call?.value?.resumo;
   return doServidor ? { ...doServidor } : null;
 });
@@ -401,6 +397,7 @@ const icone = computed(() => {
       :encerrada="!comAgenteEmCurso"
       :do-servidor="falasGuardadas"
       :resumo="resumoDasFalas"
+      :conversation-id="conversationId"
     >
       <div
         v-if="gravacaoNasFalas && comGravacao"

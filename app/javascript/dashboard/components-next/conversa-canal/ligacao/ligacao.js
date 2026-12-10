@@ -192,8 +192,10 @@ export const falasDaAgente = (doServidor, daAba) => {
 };
 
 // #3606 (P12) — a primeira mensagem que alguém da empresa mandou ao cliente depois da ligação (`desde`, em segundos):
-// a pessoa, o atendimento automático ou a agente de texto. Nota privada não conta: o cliente não a vê.
+// a pessoa ou a agente de texto, com o nome de quem escreveu. Não contam a nota privada (o cliente não a vê), a mensagem
+// automática sem autor (campanha, automação), nem a que ainda está saindo ou falhou.
 const SAIU_PARA_O_CLIENTE = [1, 'outgoing'];
+const NAO_SAIU = ['progress', 'failed'];
 export const respostaDepoisDaLigacao = (mensagens, desde) => {
   if (!desde) return null;
   return (
@@ -202,6 +204,8 @@ export const respostaDepoisDaLigacao = (mensagens, desde) => {
         mensagem =>
           SAIU_PARA_O_CLIENTE.includes(mensagem.message_type) &&
           !mensagem.private &&
+          !NAO_SAIU.includes(mensagem.status) &&
+          Boolean(mensagem.sender?.available_name || mensagem.sender?.name) &&
           mensagem.created_at >= desde
       )
       .sort((a, b) => a.created_at - b.created_at)[0] || null
@@ -278,9 +282,13 @@ export const destinoDaChave = (estado, voltar) => {
 // gravada mais recente que parou por ela. A lista vem da mais nova para a mais antiga.
 export const problemaDaChaveNaLista = chamadas => {
   const parada = (chamadas || [])
-    .map(gravacaoDaLigacao)
-    .find(estado => PROBLEMAS_DA_CHAVE.includes(estado?.resumo));
-  return parada?.resumo || null;
+    .map(chamada =>
+      chamada?.agenteIa && !gravacaoDaLigacao(chamada)?.guardada
+        ? chamada.resumo?.estado // #3606: o resumo das falas da agente de IA, sem a gravação
+        : gravacaoDaLigacao(chamada)?.resumo
+    )
+    .find(estado => PROBLEMAS_DA_CHAVE.includes(estado));
+  return parada || null;
 };
 
 // A linha embaixo da ligação na página Ligações. Nada quando não há gravação, e nada nos
@@ -300,7 +308,11 @@ export const linhaDaGravacao = chamada => {
     };
   }
   const estado = gravacaoDaLigacao(chamada);
-  if (chamada?.agenteIa && !estado?.guardada) {
+  // Só a que ela atendeu e falou: a que o áudio não abriu fecha como perdida e não tem o que mostrar.
+  const falouComOCliente = [...EM_CURSO_NA_LISTA, 'completed'].includes(
+    chamada?.status
+  );
+  if (chamada?.agenteIa && !estado?.guardada && falouComOCliente) {
     if (EM_CURSO_NA_LISTA.includes(chamada.status))
       return { tipo: 'ia_ao_vivo', nome: chamada.agenteIa.name || '' };
     return {

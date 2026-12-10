@@ -9,7 +9,8 @@ import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useLigacoesWahaStore } from 'dashboard/stores/ligacoesWaha';
 import { useConversaDaTela } from '../conversaDaTela';
-import { falasDaAgente, nomeNaFala } from './ligacao';
+import ChaveDoResumo from './ChaveDoResumo.vue';
+import { PROBLEMAS_DA_CHAVE, falasDaAgente, nomeNaFala } from './ligacao';
 
 const props = defineProps({
   callId: { type: String, default: '' },
@@ -20,6 +21,7 @@ const props = defineProps({
   doServidor: { type: Array, default: () => [] },
   // O resumo da ligação ({ estado, quis, combinado }), quando o servidor já o fez das falas.
   resumo: { type: Object, default: null },
+  conversationId: { type: Number, default: null },
 });
 // "Ver tudo" aberto: a linha da ligação segura as falas enquanto a pessoa lê, mesmo que a gravação chegue.
 const aberta = defineModel('aberta', { type: Boolean, default: false });
@@ -59,6 +61,16 @@ const resumoPronto = computed(
 // parado pela chave ou "não deu", nada é prometido (o "fazendo" preso vira "não deu" no servidor, #3565).
 const fazendoResumo = computed(
   () => props.encerrada && props.resumo?.estado === 'fazendo'
+);
+// O resumo parou: pela chave da conta, quem resolve e o botão (o mesmo da gravação); "não deu", o aviso, e o que foi
+// dito continua logo abaixo.
+const chaveParada = computed(() =>
+  props.encerrada && PROBLEMAS_DA_CHAVE.includes(props.resumo?.estado)
+    ? props.resumo.estado
+    : null
+);
+const resumoNaoDeu = computed(
+  () => props.encerrada && props.resumo?.estado === 'nao_deu'
 );
 </script>
 
@@ -107,6 +119,24 @@ const fazendoResumo = computed(
         aria-hidden="true"
       />
       <span>{{ t('LIGACAO_NO_PAINEL.CONVERSA.RESUMO_EM_INSTANTES') }}</span>
+    </p>
+    <ChaveDoResumo
+      v-else-if="chaveParada"
+      :resumo="chaveParada"
+      :conversation-id="conversationId"
+      class="mb-1"
+    />
+    <p
+      v-else-if="resumoNaoDeu"
+      class="m-0 flex items-start gap-1.5 pb-1 text-[13px] leading-[18px] text-[#3B3B3B] dark:text-[#D1D1D1]"
+      role="status"
+      data-resumo-nao-deu
+    >
+      <span
+        class="i-lucide-sparkles size-4 shrink-0 mt-px text-[#8696A0]"
+        aria-hidden="true"
+      />
+      <span>{{ t('LIGACAO_NO_PAINEL.GRAVACAO.NAO_DEU') }}</span>
     </p>
     <slot />
     <p

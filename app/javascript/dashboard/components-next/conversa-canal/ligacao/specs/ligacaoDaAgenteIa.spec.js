@@ -3,6 +3,7 @@
 import {
   falasDaAgente,
   linhaDaGravacao,
+  problemaDaChaveNaLista,
   respostaDepoisDaLigacao,
 } from '../ligacao';
 
@@ -31,6 +32,8 @@ describe('respostaDepoisDaLigacao', () => {
     message_type: 1,
     private: false,
     created_at: 200,
+    status: 'sent',
+    sender: { available_name: 'Marina' },
     ...extras,
   });
 
@@ -48,6 +51,19 @@ describe('respostaDepoisDaLigacao', () => {
     expect(
       respostaDepoisDaLigacao(
         [mensagem({ private: true }), mensagem({ message_type: 0 })],
+        100
+      )
+    ).toBeNull();
+  });
+
+  it('a que falhou, a que ainda está saindo e a automática sem autor não contam', () => {
+    expect(
+      respostaDepoisDaLigacao(
+        [
+          mensagem({ status: 'failed' }),
+          mensagem({ status: 'progress' }),
+          mensagem({ sender: null }),
+        ],
         100
       )
     ).toBeNull();
@@ -92,7 +108,24 @@ describe('linhaDaGravacao da ligação da agente de IA', () => {
     });
   });
 
+  it('a que o áudio não abriu (perdida) não diz que há o que ver na conversa', () => {
+    expect(linhaDaGravacao(daIa({ status: 'no-answer' }))).toBeNull();
+  });
+
   it('a ligação de pessoa sem gravação continua sem linha', () => {
     expect(linhaDaGravacao(daIa({ agenteIa: undefined }))).toBeNull();
+  });
+});
+
+describe('problemaDaChaveNaLista com a ligação da agente de IA', () => {
+  it('o resumo das falas parado pela chave entra na faixa, sem gravação', () => {
+    expect(
+      problemaDaChaveNaLista([
+        { agenteIa: { id: 7, name: 'Bia' }, resumo: { estado: 'sem_credito' } },
+      ])
+    ).toBe('sem_credito');
+    expect(
+      problemaDaChaveNaLista([{ resumo: { estado: 'sem_credito' } }])
+    ).toBeNull();
   });
 });
