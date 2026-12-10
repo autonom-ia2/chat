@@ -18,13 +18,22 @@ class Autonomia::Agents::Voz::DepoisDaLigacao
   PEDIDO = 'pedido'.freeze
   # O pedido que ficou parado mais que isto (o job não rodou ou morreu) é pedido de novo pela varredura.
   PARADO = 2.minutes
+  # A última mensagem da conversa quando a ligação acabou (gravada no primeiro pedido): o que chega depois é do turno
+  # normal do cliente, que já não é segurado. Sem isto, os dois responderiam a mesma mensagem.
+  ATE = 'depois_da_ligacao_ate'.freeze
+  # A mensagem que o cliente mandou pouco antes de ligar: o turno dela (o debounce) pode cair já com a ligação em curso
+  # e ser segurado. Ela conta como pendente se ninguém a respondeu.
+  ANTES = 5.minutes
+  # A equipe já foi chamada pelo turno de depois (E4 ou cliente sem resposta): o retry não chama de novo.
+  EQUIPE = 'depois_da_ligacao_equipe'.freeze
   Ferramentas = Autonomia::Agents::Voz::Ferramentas
 
   attr_reader :call
 
   # Grava o pedido no registro e enfileira o job. Nunca levanta: a falha vai ao log e a varredura pede de novo.
   def self.pedir(call)
-    call.merge_meta!(MARCA => { 'estado' => PEDIDO, 'em' => Time.zone.now.to_i })
+    ate = call.meta.to_h[ATE] || call.conversation.messages.maximum(:id).to_i
+    call.merge_meta!(MARCA => { 'estado' => PEDIDO, 'em' => Time.zone.now.to_i }, ATE => ate)
     Autonomia::Agents::Voz::DepoisDaLigacaoJob.perform_later(call.id)
   rescue StandardError => e
     Rails.logger.error("[voz] turno de depois não foi pedido call=#{call.id} #{e.class}")
@@ -71,6 +80,14 @@ class Autonomia::Agents::Voz::DepoisDaLigacao
     combinado.present? && meta[Ferramentas::DA_EQUIPE] == true
   end
 
+  def equipe_chamada?
+    meta[EQUIPE] == true
+  end
+
+  def equipe_chamada!
+    @call.merge_meta!(EQUIPE => true)
+  end
+
   # O motivo do fim ruim (Ia::FimRuim::MARCA), ou nil quando a ligação terminou bem.
   def caiu
     meta[Waha::Ligacoes::Ia::FimRuim::MARCA].presence
@@ -81,15 +98,24 @@ class Autonomia::Agents::Voz::DepoisDaLigacao
     caiu.present? && Waha::Ligacoes::Ia::FimRuim::ESCREVE.include?(caiu.to_sym)
   end
 
-  # As mensagens do cliente desde que a ligação começou que ninguém respondeu: depois da última delas não há nenhuma
-  # mensagem pública de saída (do agente, da Bia por escrito ou de uma pessoa).
+  # As mensagens do cliente que ninguém respondeu: as da ligação e as de pouco antes dela (ANTES), até o fim dela (ATE),
+  # depois da última resposta pública. O que a agente mandou por escrito na ligação (Ferramentas::MARCA_DO_ENVIO) não é
+  # resposta a elas: era o que ela tinha combinado mandar.
   def pendentes
     @pendentes ||= begin
-      desde = meta[Waha::Ligacoes::Ia::Ligacao::DESDE].to_i
-      publicas = conversation.messages.where(private: false, message_type: %i[incoming outgoing]).where('messages.id > ?', desde)
-      ultima_saida = publicas.where(message_type: :outgoing).maximum(:id).to_i
-      desde.positive? ? publicas.where(message_type: :incoming).where('messages.id > ?', ultima_saida).reorder(:id).to_a : []
+      lista = publicas.where(created_at: (@call.created_at - ANTES)..).reorder(:id).to_a
+      ultima = lista.rindex { |message| resposta?(message) }
+      (ultima ? lista[(ultima + 1)..] : lista).select(&:incoming?)
     end
+  end
+
+  # Alguém (o turno normal do cliente, uma pessoa) respondeu as pendentes depois que este turno as leu: sem combinado e
+  # sem queda, o turno de depois não tem mais o que dizer. Consulta nova, na hora de postar.
+  def respondidas?(conversa = conversation)
+    return false if pendentes.empty? || combinado.present? || caiu_e_escreve?
+
+    conversa.messages.where(private: false, message_type: :outgoing).where('messages.id > ?', pendentes.last.id)
+            .any? { |message| resposta?(message) && message.content_attributes.to_h[CHAVE].blank? }
   end
 
   def tem_o_que_dizer?
@@ -131,6 +157,15 @@ class Autonomia::Agents::Voz::DepoisDaLigacao
 
   def meta
     @call.meta.to_h
+  end
+
+  def publicas
+    escopo = conversation.messages.where(private: false, message_type: %i[incoming outgoing])
+    meta[ATE].present? ? escopo.where('messages.id <= ?', meta[ATE].to_i) : escopo
+  end
+
+  def resposta?(message)
+    message.outgoing? && !message.content_attributes.to_h.key?(Ferramentas::MARCA_DO_ENVIO)
   end
 
   def como_terminou

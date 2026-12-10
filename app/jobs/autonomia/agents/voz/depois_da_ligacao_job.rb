@@ -1,7 +1,8 @@
 # O turno de depois da ligação com a agente de voz (#3606 C1/C4/E4; o que ele diz e quando: Voz::DepoisDaLigacao).
 #
 # A ORDEM:
-#   1. a fala já saiu (outra passada chegou antes): não fala de novo;
+#   1. a fala já saiu (outra passada chegou antes, ou um job morreu depois de falar): não fala de novo, e o E4 que
+#      faltou acontece;
 #   2. nada a dizer (sem combinado, sem mensagem segurada, não caiu): não fala;
 #   3. turno do cliente em curso (uma mensagem que chegou logo depois da ligação): espera, com teto;
 #   4. elegibilidade (o mesmo agente da ligação ainda responde a conversa) e janela de resposta automática do canal:
@@ -40,7 +41,7 @@ class Autonomia::Agents::Voz::DepoisDaLigacaoJob < ApplicationJob
 
   def seguir(depois, adiamentos, tentativa)
     return if depois.encerrado?
-    return depois.marcar!('ja_falou') if depois.publicado?
+    return terminar(depois, 'ja_falou') if depois.publicado?
     return terminar(depois, 'nada_a_dizer') unless depois.tem_o_que_dizer?
     return adiar(depois, adiamentos, tentativa) if turno_do_cliente_em_curso?(depois.conversation, adiamentos)
 
@@ -62,23 +63,27 @@ class Autonomia::Agents::Voz::DepoisDaLigacaoJob < ApplicationJob
     self.class.set(wait: ESPERA_DA_NOVA_TENTATIVA).perform_later(depois.call.id, adiamentos, tentativa + 1)
   end
 
-  # O desfecho, e a equipe chamada quando precisa: o combinado que depende dela (E4), ou o cliente que ficou sem
-  # resposta escrita (o agente não pôde falar). Uma vez por ligação: o desfecho final não é pedido de novo.
+  # A equipe chamada quando precisa, e depois o desfecho: o combinado que depende dela (E4), ou o cliente que ficou sem
+  # resposta escrita (o agente não pôde falar). Nesta ordem, um job que morre no meio deixa o pedido em aberto, e a
+  # varredura o retoma: a fala já publicada vira 'ja_falou' e a equipe é chamada (EQUIPE impede a segunda vez).
   def terminar(depois, desfecho, sem_resposta: false)
-    depois.marcar!(desfecho)
-    if depois.depende_da_equipe?
-      chamar_equipe(depois, 'combinado', combinado: depois.combinado)
-    elsif sem_resposta && depois.pendentes.any?
-      chamar_equipe(depois, 'sem_resposta', agente: depois.agent.name)
+    unless depois.equipe_chamada?
+      if depois.depende_da_equipe?
+        chamar_equipe(depois, 'combinado', combinado: depois.combinado)
+      elsif sem_resposta && depois.pendentes.any?
+        chamar_equipe(depois, 'sem_resposta', agente: depois.agent.name)
+      end
     end
+    depois.marcar!(desfecho)
   end
 
   def chamar_equipe(depois, chave, **valores)
     conversa = depois.conversation
     nota = I18n.with_locale(conversa.account.locale) { I18n.t("autonomia.voz.depois_da_ligacao.#{chave}", **valores) }
-    avisou, = Autonomia::Agents::Voz::AvisoAEquipe.avisar_e_anotar(agent: depois.agent, conversation: conversa,
-                                                                   reason: 'human_requested', nota: nota)
-    Rails.logger.info("[voz] turno de depois chamou a equipe call=#{depois.call.id} motivo=#{chave} avisou=#{avisou}")
+    avisou, anotou = Autonomia::Agents::Voz::AvisoAEquipe.avisar_e_anotar(agent: depois.agent, conversation: conversa,
+                                                                          reason: 'human_requested', nota: nota)
+    depois.equipe_chamada!
+    Rails.logger.info("[voz] turno de depois chamou a equipe call=#{depois.call.id} motivo=#{chave} avisou=#{avisou} anotou=#{anotou}")
   end
 
   # O vínculo que pode falar AGORA e que é do agente da ligação. nil senão.
@@ -94,7 +99,9 @@ class Autonomia::Agents::Voz::DepoisDaLigacaoJob < ApplicationJob
       ::Autonomia::Agents::Operate::FalaEmCurso.ocupada_por_outro?(conversation.id, nil)
   end
 
+  # O pedido renova a hora: a varredura não o toma por parado enquanto ele espera o turno do cliente.
   def adiar(depois, adiamentos, tentativa)
+    depois.marcar!(DepoisDaLigacao::PEDIDO)
     self.class.set(wait: AsyncConfig::PUBLISH_DEFER_SECONDS.seconds).perform_later(depois.call.id, adiamentos + 1, tentativa)
   end
 

@@ -11,7 +11,11 @@ RSpec.describe Autonomia::Agents::Voz::DepoisDaLigacaoJob, type: :job do
   let(:conversation) { create(:conversation, account: account, inbox: inbox, assignee: nil) }
   let(:robo) { create(:agent_bot, account: account) }
   let(:bia) { criar_principal(account, nome: 'Bia') }
-  let(:desde) { create(:message, conversation: conversation, account: account, inbox: inbox, message_type: :incoming, content: 'oi').id }
+  # A última mensagem antes da ligação: a resposta do agente ao "oi" do cliente.
+  let(:desde) do
+    create(:message, conversation: conversation, account: account, inbox: inbox, message_type: :incoming, content: 'oi')
+    create(:message, conversation: conversation, account: account, inbox: inbox, message_type: :outgoing, content: 'Oi! Como posso ajudar?').id
+  end
   let(:meta) { {} }
   let(:call) do
     create(:call, account: account, inbox: inbox, conversation: conversation, provider: :waha, provider_call_id: 'C1',
@@ -96,6 +100,47 @@ RSpec.describe Autonomia::Agents::Voz::DepoisDaLigacaoJob, type: :job do
     expect(estado).to eq('nada_a_dizer')
   end
 
+  context 'o cliente escreveu e ligou logo em seguida' do
+    # O turno da mensagem (o debounce) caiu já com a ligação em curso e foi segurado: ela é anterior ao DESDE.
+    let(:desde) { escreveu('te mandei a foto, vou ligar').id }
+
+    it 'a mensagem segurada é respondida depois da ligação' do
+      rodar
+
+      expect(publicas.sole.content_attributes).to include('autonomia_reply_to_message_id' => desde)
+    end
+  end
+
+  it 'o que a agente mandou por escrito na ligação não conta como resposta ao que o cliente escreveu' do
+    call
+    pergunta = escreveu('e o horário de sábado?')
+    create(:message, conversation: conversation, account: account, inbox: inbox, message_type: :outgoing, content: 'Rua A, 10',
+                     content_attributes: { Autonomia::Agents::Voz::Ferramentas::MARCA_DO_ENVIO => call.id })
+
+    rodar
+
+    expect(publicas.where.not(content: 'Rua A, 10').sole.content_attributes).to include('autonomia_reply_to_message_id' => pergunta.id)
+  end
+
+  it 'a mensagem que chegou depois do fim da ligação é do turno normal do cliente, não deste' do
+    call.update!(meta: call.reload.meta.merge(depois::ATE => conversation.messages.maximum(:id)))
+    escreveu('outra coisa')
+
+    rodar
+
+    expect(estado).to eq('nada_a_dizer')
+  end
+
+  it 'as pendentes respondidas pelo turno normal enquanto este pensava: não posta por cima' do
+    call
+    escreveu('qual o valor?')
+    evento = depois.new(call)
+    evento.pendentes
+    create(:message, conversation: conversation, account: account, inbox: inbox, message_type: :outgoing, content: 'R$ 100')
+
+    expect(evento.respondidas?).to be(true)
+  end
+
   context 'a ligação caiu' do
     let(:meta) { { Waha::Ligacoes::Ia::FimRuim::MARCA => 'ia_caiu' } }
 
@@ -152,6 +197,20 @@ RSpec.describe Autonomia::Agents::Voz::DepoisDaLigacaoJob, type: :job do
       expect(Autonomia::Agents::AgenteSoInforma).to have_received(:fala_comecou!)
         .with(agent: bia, conversation: conversation, reason: 'human_requested', message: nil)
       expect(Autonomia::Agents::AgenteSoInforma).to have_received(:fala_terminou!).with(conversation)
+    end
+
+    it 'o job que morreu depois de falar: a varredura retoma, não fala de novo e chama a equipe uma vez só' do
+      allow(Autonomia::Agents::Voz::AvisoAEquipe).to receive(:avisar_quem_cuida).and_return(true)
+      create(:message, conversation: conversation, account: account, inbox: inbox, message_type: :outgoing, content: 'Combinado!',
+                       content_attributes: { depois::CHAVE => "ligacao:#{call.id}" })
+
+      rodar
+      call.update!(meta: call.reload.meta.merge(depois::MARCA => { 'estado' => depois::PEDIDO }))
+      rodar
+
+      expect(queries_da_lia).to be_empty
+      expect(estado).to eq('ja_falou')
+      expect(notas.sole.content).to eq('Combinado na ligação: a corretora manda a cotação amanhã')
     end
 
     it 'sem a flag agente_so_informa, a conversa passa para a equipe e fica esperando uma pessoa' do

@@ -674,7 +674,8 @@ module Autonomia
                                                                  lidas: @delivery&.lidas_no_turno.to_a)
         end
 
-        # A posse do turno fica: quem responde esta mensagem é o turno de depois da ligação, e não outro settle dela.
+        # O turno acaba aqui (o ReplyJob solta a marca dele). Quem responde esta mensagem é o turno de depois da ligação, que
+        # a acha como pendente (Voz::DepoisDaLigacao#pendentes).
         def silencio_na_ligacao
           registrar_silencio('na_ligacao')
           Result.silenced

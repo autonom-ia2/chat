@@ -34,8 +34,7 @@ class Autonomia::Agents::Voz::Ferramentas
       parameters: { type: 'object', properties: { texto: { type: 'string', description: 'A mensagem, pronta para o cliente ler' } },
                     required: ['texto'], additionalProperties: false } },
     { type: 'function', name: ENCERRAR,
-      description: 'Desliga a ligação. Use só depois de se despedir do cliente. O que ficou combinado vai por escrito para o ' \
-                   'cliente logo depois.',
+      description: 'Desliga a ligação. Use só depois de se despedir do cliente. O combinado fica registrado na conversa.',
       parameters: { type: 'object',
                     properties: { combinado: { type: 'string', description: 'O que ficou combinado, em uma frase (vazio se nada)' },
                                   depende_da_equipe: { type: 'boolean',

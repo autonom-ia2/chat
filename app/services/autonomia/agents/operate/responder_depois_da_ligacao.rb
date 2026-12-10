@@ -1,6 +1,6 @@
 # O TURNO DE DEPOIS DA LIGAÇÃO COM A AGENTE DE VOZ (#3606 C1/C4): o agente de texto fala por escrito com o cliente
 # quando a ligação termina. É o turno de evento (`ResponderAoEvento`: a nota do sistema no lugar da pergunta, uma
-# mensagem só, sem a porta de engajamento, o silêncio como falha que o job trata), com quatro diferenças:
+# mensagem só, sem a porta de engajamento, o silêncio como falha que o job trata), com cinco diferenças:
 #
 #   1. O evento é a ligação (`Voz::DepoisDaLigacao`), sem execução. O contexto de entrega leva a marca dela
 #      (`Delivery#marca_do_evento`) e continua sendo turno de evento: nenhuma ferramenta abre execução nova nele.
@@ -9,6 +9,8 @@
 #   3. A fala grava a marca da ligação (`DepoisDaLigacao::CHAVE`) e responde a última mensagem segurada
 #      (`autonomia_reply_to_message_id`): um turno do cliente para ela que chegue atrasado acha a resposta e não fala.
 #   4. A ligação já está na memória do turno (LinhaDoTempo), com as últimas falas e o combinado.
+#   5. Se o turno normal do cliente respondeu as pendentes enquanto este pensava, e não há combinado nem queda, ele não
+#      posta (`already_replied?`).
 class Autonomia::Agents::Operate::ResponderDepoisDaLigacao < Autonomia::Agents::Operate::ResponderAoEvento
   private
 
@@ -19,6 +21,12 @@ class Autonomia::Agents::Operate::ResponderDepoisDaLigacao < Autonomia::Agents::
 
   def current_turn_incoming
     @evento.pendentes
+  end
+
+  # Na hora de postar: a marca da ligação, ou as pendentes que o turno normal do cliente respondeu enquanto este pensava
+  # (sem combinado e sem queda, não sobra o que dizer). Não posta por cima.
+  def already_replied?
+    super || @evento.respondidas?(@conversation)
   end
 
   def media
