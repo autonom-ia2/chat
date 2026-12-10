@@ -55,10 +55,12 @@ module Autonomia::Agents::Builder::DesfechoDoAjuste
     Autonomia::Agents::Builder::DesfechoDoAjuste.sem_pedido(itens)
   end
 
-  # As colunas e as chaves do config destes campos.
+  # As colunas e as chaves do config destes campos. #3622: o nome desfeito leva junto a voz que a troca dele decidiu, e a
+  # voz desfeita leva junto a origem dela (escolhida pela pessoa ou deduzida do nome).
   def colunas_e_chaves(campos)
-    [campos.flat_map { |campo| regras_do_ajuste::COLUNAS_POR_CAMPO.fetch(campo, []) }.uniq.map(&:to_s),
-     campos.filter_map { |campo| regras_do_ajuste::CHAVES_DA_CONFIG_POR_CAMPO[campo] }]
+    chaves = campos.filter_map { |campo| regras_do_ajuste::CHAVES_DA_CONFIG_POR_CAMPO[campo] }
+    chaves |= %w[voice voz_origem] if campos.intersect?(%w[name voice])
+    [campos.flat_map { |campo| regras_do_ajuste::COLUNAS_POR_CAMPO.fetch(campo, []) }.uniq.map(&:to_s), chaves]
   end
 
   def desfazer!(token, dados, itens)

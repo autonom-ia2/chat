@@ -165,4 +165,16 @@ RSpec.describe Autonomia::Agents::Contratados::DadosDaCorretora do
       expect(agente.reload.config['contratado']).not_to include('perguntas')
     end
   end
+
+  # #3622: a troca do nome do agente reavalia a voz (dublada aqui; o comportamento está no voz_do_nome_spec).
+  it 'passa à reavaliação da voz o nome de antes de cada troca' do
+    agente
+    allow(Autonomia::Agents::VozDoNome).to receive(:depois_da_troca!)
+
+    trocar
+    trocar(nome_agente: 'Rui', nome_corretora: 'Mais Uma Corretora')
+
+    expect(Autonomia::Agents::VozDoNome).to have_received(:depois_da_troca!).with(agente, 'Bia').once
+    expect(Autonomia::Agents::VozDoNome).to have_received(:depois_da_troca!).with(agente, 'Rui').once
+  end
 end
