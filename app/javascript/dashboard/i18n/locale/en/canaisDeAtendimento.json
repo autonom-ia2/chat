@@ -5,25 +5,6 @@
     "ADICIONAR": "Add channel",
     "MENU": "Service channels",
     "COMANDO": "Go to Service channels",
-    "ATENCAO": {
-      "TITULO": "Needs your attention",
-      "CAIU": "{canal} disconnected {quando}. New messages are not arriving here.",
-      "CAIU_SEM_QUANDO": "{canal} disconnected. New messages are not arriving here.",
-      "NUNCA_CONECTOU": "{canal} has not been connected yet. Messages only arrive here after the phone scans the QR Code.",
-      "BLOQUEADO": "WhatsApp blocked the number of {nome}. You cannot receive or send messages through it.",
-      "EM_CONSERTO": "We are fixing the connection of {canal}. You don't need to do anything.",
-      "PEDE_LOGIN": "{plataforma} asked to sign in again to the account {nome}. Until then, new messages don't arrive.",
-      "SEM_PERMISSAO": "Ask the account administrator to fix it.",
-      "CONECTAR_DE_NOVO": "Connect again",
-      "CONECTAR": "Connect",
-      "VER_O_QUE_FAZER": "See what to do",
-      "ENTRAR": "Sign in to {plataforma}",
-      "ROTULO_DA_ACAO": "{acao}: {nome}",
-      "EM_CONSERTO_DESDE": "We are fixing the connection of {canal}, which dropped {quando}. You don't need to do anything.",
-      "PEDE_LOGIN_CONTA": "This channel asked to sign in again to the account {nome}. Until then, new messages don't arrive.",
-      "ENTRAR_DE_NOVO": "Sign in again",
-      "WHATSAPP_DE": "WhatsApp {nome}"
-    },
     "SEUS_CANAIS": "Your channels",
     "SELO": {
       "FUNCIONANDO": "Working",
@@ -74,7 +55,7 @@
     },
     "CARREGANDO": "Loading your channels",
     "ERRO_DE_CARGA": {
-      "TEXTO": "We couldn't show your channels right now. This changes nothing in them.",
+      "TEXTO": "We couldn't show your channels right now. This changes nothing in them. Tap “Load again”. If it fails, tap Help in the menu.",
       "BOTAO": "Load again",
       "LISTA_VELHA": "We couldn't fetch the current status. What you see below may be old."
     },
@@ -100,8 +81,30 @@
       "CONFIRMAR": "Delete channel",
       "ERRO": "We couldn't delete it now. Nothing was deleted. Tap “Delete channel” to try again. If it fails again, tap Help in the menu and talk to us."
     },
-    "CUIDANDO": {
-      "TITULO": "We are on it"
-    }
+    "CARTAO": {
+      "CAIU": "Dropped {quando}. New messages are not arriving.",
+      "CAIU_SEM_QUANDO": "Dropped. New messages are not arriving.",
+      "NUNCA_CONECTOU": "Not connected yet. Messages only arrive after the phone scans the QR Code.",
+      "BLOQUEADO": "WhatsApp blocked this number. You cannot receive or send messages through it.",
+      "EM_CONSERTO": "Dropped {quando} and we are already fixing it. You don't need to do anything.",
+      "EM_CONSERTO_SEM_QUANDO": "We are fixing the connection. You don't need to do anything.",
+      "PEDE_LOGIN": "{plataforma} asked to sign in again to this account. Until then, new messages don't arrive.",
+      "PEDE_LOGIN_CONTA": "This channel asked to sign in again to the account. Until then, new messages don't arrive.",
+      "SEM_PERMISSAO": "Ask the account administrator to fix it.",
+      "CONECTAR_DE_NOVO": "Connect again",
+      "CONECTAR": "Connect",
+      "VER_O_QUE_FAZER": "See what to do",
+      "ENTRAR": "Sign in to {plataforma}",
+      "ENTRAR_DE_NOVO": "Sign in again",
+      "ROTULO_DA_ACAO": "{acao}: {nome}"
+    },
+    "RESUMO": {
+      "TUDO_CERTO": "All your channels are receiving messages",
+      "RECEBENDO": "{count} channel receiving messages | {count} channels receiving messages",
+      "PRECISAM": "{count} needs you | {count} need you",
+      "CONSERTANDO": "{count} being fixed, on us | {count} being fixed, on us",
+      "SEM_PERMISSAO": "The account administrator fixes these. Let them know."
+    },
+    "LIGAR_OUTRO": "Add another channel: WhatsApp, Instagram, email or website chat"
   }
 }

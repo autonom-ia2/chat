@@ -7,9 +7,15 @@ import ptBR from 'dashboard/i18n/locale/pt_BR/canaisDeAtendimento.json';
 // pode mexer vê a quem pedir, e apagar diz o que se perde.
 
 // Os textos de verdade do catálogo pt_BR.
-const traduzir = (chave, valores = {}) => {
-  const texto = chave.split('.').reduce((no, parte) => no?.[parte], ptBR);
-  if (typeof texto !== 'string') return chave;
+// Com o terceiro argumento (quantidade), escolhe a forma "um | vários" como o vue-i18n.
+const traduzir = (chave, valores = {}, quantidade = undefined) => {
+  const achado = chave.split('.').reduce((no, parte) => no?.[parte], ptBR);
+  if (typeof achado !== 'string') return chave;
+  const formas = achado.split(' | ');
+  const texto =
+    quantidade === undefined || formas.length === 1
+      ? achado
+      : formas[quantidade === 1 ? 0 : formas.length - 1];
   return Object.entries(valores).reduce(
     (resultado, [nome, valor]) => resultado.split(`{${nome}}`).join(valor),
     texto
@@ -146,36 +152,41 @@ describe('CanaisDeAtendimentoPage', () => {
     alerta.mockClear();
   });
 
-  it('mostra primeiro o que precisa da pessoa; o em conserto fica em Estamos cuidando', async () => {
+  it('a faixa resume em uma linha; os canais com problema vêm primeiro, cada um uma vez', async () => {
     const wrapper = await montar();
-    const secoes = wrapper.findAll('section');
-    expect(secoes[0].attributes()).toHaveProperty('data-precisa-atencao');
-    expect(secoes[1].attributes()).toHaveProperty('data-cuidando');
-    const atencao = wrapper.findAll('[data-precisa-atencao] [data-atencao]');
-    expect(atencao.map(c => c.attributes('data-atencao'))).toEqual([
-      'caiu',
-      'pede_login',
-    ]);
-    expect(atencao[0].text()).toContain(
-      'O WhatsApp Loja Centro se desconectou há 2 horas.'
+    const resumo = wrapper.find('[data-resumo]');
+    expect(resumo.find('[data-resumo-recebendo]').text()).toBe(
+      '2 canais recebendo mensagens'
     );
-    expect(atencao[1].text()).toContain(
-      'O Instagram pediu para entrar de novo na conta loja.oficial.'
+    expect(resumo.find('[data-resumo-precisam]').text()).toBe(
+      '2 precisam de você'
     );
-    const cuidando = wrapper.find('[data-cuidando]');
-    expect(cuidando.text()).toContain('Estamos cuidando');
-    expect(cuidando.text()).toContain(
-      'Estamos consertando a conexão do WhatsApp Suporte. Você não precisa fazer nada.'
+    expect(resumo.find('[data-resumo-consertando]').text()).toBe(
+      '1 em conserto, por nossa conta'
     );
-    expect(cuidando.find('[data-resolver]').exists()).toBe(false);
+    const ids = wrapper
+      .findAll('[data-canal]')
+      .map(c => c.attributes('data-canal'));
+    expect(ids).toEqual(['2', '4', '3', '1', '5']);
+    const [caiu, login, conserto] = wrapper.findAll('[data-atencao]');
+    expect(caiu.find('[data-frase]').text()).toBe(
+      'Caiu há 2 horas. As mensagens novas não estão chegando.'
+    );
+    expect(login.find('[data-frase]').text()).toBe(
+      'O Instagram pediu para entrar de novo nesta conta. Até lá, as mensagens novas não chegam.'
+    );
+    expect(conserto.find('[data-frase]').text()).toBe(
+      'Estamos consertando a conexão. Você não precisa fazer nada.'
+    );
   });
 
-  it('canal que já se chama WhatsApp não repete a palavra', async () => {
-    estado.caixas = [{ ...CAIU, name: 'WhatsApp Vendas' }];
+  it('tudo funcionando: a faixa diz só isso, em verde', async () => {
+    estado.caixas = [OK, EMAIL];
     const wrapper = await montar();
-    expect(wrapper.find('[data-atencao]').text()).toContain(
-      'O WhatsApp Vendas se desconectou'
+    expect(wrapper.find('[data-resumo]').text()).toBe(
+      'Todos os seus canais estão recebendo mensagens'
     );
+    expect(wrapper.find('[data-atencao]').exists()).toBe(false);
   });
 
   it('cada linha tem um selo com texto do estado', async () => {
@@ -205,26 +216,41 @@ describe('CanaisDeAtendimentoPage', () => {
     expect(conserto.find('[data-resolver]').exists()).toBe(false);
   });
 
-  it('quem só vê os canais lê a quem pedir, sem botão de conserto, de adicionar ou de apagar', async () => {
+  it('quem só vê os canais lê a quem pedir uma vez, na faixa, sem botão de conserto, de adicionar ou de apagar', async () => {
     estado.funcao = 9;
     estado.permissoes = ['inbox_view'];
     const wrapper = await montar();
     const caiu = wrapper.find('[data-atencao="caiu"]');
     expect(caiu.find('[data-resolver]').exists()).toBe(false);
-    expect(caiu.find('[data-sem-permissao]').text()).toBe(
-      'Peça ao administrador da conta para resolver.'
+    expect(wrapper.findAll('[data-sem-permissao]')).toHaveLength(0);
+    expect(wrapper.find('[data-sem-permissao-geral]').text()).toBe(
+      'Quem resolve estes avisos é o administrador da conta. Avise a ele.'
     );
+    expect(wrapper.find('[data-ligar-outro]').exists()).toBe(false);
     expect(wrapper.find('[data-adicionar]').exists()).toBe(false);
     expect(wrapper.find('[data-mais-opcoes]').exists()).toBe(false);
   });
 
-  it('a linha é um link só, sem botão dentro, e o nome aparece como foi escrito', async () => {
+  it('o cartão abre pelo link, sem botão dentro dele, e o nome aparece como foi escrito', async () => {
     estado.caixas = [{ ...OK, name: 'vendas SP' }];
     const wrapper = await montar();
-    const link = wrapper.find('[data-abrir]');
+    const cartao = wrapper.find(`[data-canal="${OK.id}"]`);
+    const link = cartao.find('[data-abrir]');
     expect(link.find('button').exists()).toBe(false);
-    expect(link.find('[data-nome]').text()).toBe('vendas SP');
-    expect(wrapper.find('[data-precisa-atencao]').exists()).toBe(false);
+    expect(JSON.parse(link.attributes('data-to'))).toEqual({
+      name: 'settings_inbox_show',
+      params: { inboxId: OK.id },
+    });
+    expect(link.attributes('aria-labelledby')).toBe(
+      `canal-${OK.id}-nome canal-${OK.id}-tipo canal-${OK.id}-selo`
+    );
+    expect(cartao.find('[data-nome]').text()).toBe('vendas SP');
+  });
+
+  it('o último cartão leva a ligar outro canal', async () => {
+    const wrapper = await montar();
+    await wrapper.find('[data-ligar-outro]').trigger('click');
+    expect(push).toHaveBeenLastCalledWith({ name: 'settings_inbox_new' });
   });
 
   it('o menu Mais opções abre pelo teclado e Esc fecha', async () => {

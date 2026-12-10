@@ -62,10 +62,10 @@ describe('estadoDoCanal', () => {
     ]);
   });
 
-  it('todo selo tem texto e ícone, e em conserto é âmbar', () => {
+  it('todo selo tem texto e ponto colorido, e em conserto é âmbar', () => {
     Object.values(ESTADOS).forEach(estado => {
       expect(SELOS[estado].chave).toBeTruthy();
-      expect(SELOS[estado].icone.startsWith('i-lucide-')).toBe(true);
+      expect(SELOS[estado].ponto.startsWith('bg-n-')).toBe(true);
     });
     expect(SELOS[ESTADOS.FUNCIONANDO].chave).toBe('FUNCIONANDO');
     expect(SELOS[ESTADOS.CAIU].chave).toBe('DESCONECTADO');

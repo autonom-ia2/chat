@@ -5,25 +5,6 @@
     "ADICIONAR": "Adicionar canal",
     "MENU": "Canais de atendimento",
     "COMANDO": "Ir para Canais de atendimento",
-    "ATENCAO": {
-      "TITULO": "Precisa da sua atenção",
-      "CAIU": "O {canal} se desconectou {quando}. As mensagens novas não estão chegando aqui.",
-      "CAIU_SEM_QUANDO": "O {canal} se desconectou. As mensagens novas não estão chegando aqui.",
-      "NUNCA_CONECTOU": "O {canal} ainda não foi conectado. As mensagens só chegam aqui depois que o celular ler o QR Code.",
-      "BLOQUEADO": "O WhatsApp bloqueou o número de {nome}. Não dá para receber nem mandar mensagens por ele.",
-      "EM_CONSERTO": "Estamos consertando a conexão do {canal}. Você não precisa fazer nada.",
-      "PEDE_LOGIN": "O {plataforma} pediu para entrar de novo na conta {nome}. Até lá, as mensagens novas não chegam.",
-      "SEM_PERMISSAO": "Peça ao administrador da conta para resolver.",
-      "CONECTAR_DE_NOVO": "Conectar de novo",
-      "CONECTAR": "Conectar",
-      "VER_O_QUE_FAZER": "Ver o que fazer",
-      "ENTRAR": "Entrar no {plataforma}",
-      "ROTULO_DA_ACAO": "{acao}: {nome}",
-      "EM_CONSERTO_DESDE": "Estamos consertando a conexão do {canal}, que caiu {quando}. Você não precisa fazer nada.",
-      "PEDE_LOGIN_CONTA": "Este canal pediu para entrar de novo na conta {nome}. Até lá, as mensagens novas não chegam.",
-      "ENTRAR_DE_NOVO": "Entrar de novo",
-      "WHATSAPP_DE": "WhatsApp {nome}"
-    },
     "SEUS_CANAIS": "Seus canais",
     "SELO": {
       "FUNCIONANDO": "Funcionando",
@@ -74,7 +55,7 @@
     },
     "CARREGANDO": "Carregando seus canais",
     "ERRO_DE_CARGA": {
-      "TEXTO": "Não deu para mostrar seus canais agora. Isso não muda nada neles.",
+      "TEXTO": "Não deu para mostrar seus canais agora. Isso não muda nada neles. Toque em “Carregar de novo”. Se não der, toque em Ajuda, no menu.",
       "BOTAO": "Carregar de novo",
       "LISTA_VELHA": "Não deu para buscar a situação de agora. O que aparece abaixo pode estar velho."
     },
@@ -100,8 +81,30 @@
       "CONFIRMAR": "Apagar canal",
       "ERRO": "Não deu para apagar agora. Nada foi apagado. Toque em “Apagar canal” para tentar de novo. Se não der de novo, toque em Ajuda, no menu, e fale com a gente."
     },
-    "CUIDANDO": {
-      "TITULO": "Estamos cuidando"
-    }
+    "CARTAO": {
+      "CAIU": "Caiu {quando}. As mensagens novas não estão chegando.",
+      "CAIU_SEM_QUANDO": "Caiu. As mensagens novas não estão chegando.",
+      "NUNCA_CONECTOU": "Ainda não foi conectado. As mensagens só chegam depois que o celular ler o QR Code.",
+      "BLOQUEADO": "O WhatsApp bloqueou este número. Não dá para receber nem mandar mensagens por ele.",
+      "EM_CONSERTO": "Caiu {quando} e já estamos consertando. Você não precisa fazer nada.",
+      "EM_CONSERTO_SEM_QUANDO": "Estamos consertando a conexão. Você não precisa fazer nada.",
+      "PEDE_LOGIN": "O {plataforma} pediu para entrar de novo nesta conta. Até lá, as mensagens novas não chegam.",
+      "PEDE_LOGIN_CONTA": "Este canal pediu para entrar de novo na conta. Até lá, as mensagens novas não chegam.",
+      "SEM_PERMISSAO": "Peça ao administrador da conta para resolver.",
+      "CONECTAR_DE_NOVO": "Conectar de novo",
+      "CONECTAR": "Conectar",
+      "VER_O_QUE_FAZER": "Ver o que fazer",
+      "ENTRAR": "Entrar no {plataforma}",
+      "ENTRAR_DE_NOVO": "Entrar de novo",
+      "ROTULO_DA_ACAO": "{acao}: {nome}"
+    },
+    "RESUMO": {
+      "TUDO_CERTO": "Todos os seus canais estão recebendo mensagens",
+      "RECEBENDO": "{count} canal recebendo mensagens | {count} canais recebendo mensagens",
+      "PRECISAM": "{count} precisa de você | {count} precisam de você",
+      "CONSERTANDO": "{count} em conserto, por nossa conta | {count} em conserto, por nossa conta",
+      "SEM_PERMISSAO": "Quem resolve estes avisos é o administrador da conta. Avise a ele."
+    },
+    "LIGAR_OUTRO": "Ligar outro canal: WhatsApp, Instagram, e-mail ou chat do site"
   }
 }

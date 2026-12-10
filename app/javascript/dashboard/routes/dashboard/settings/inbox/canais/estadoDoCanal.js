@@ -48,37 +48,22 @@ export const comProblema = caixas =>
       (a, b) => PRIORIDADE.indexOf(a.estado) - PRIORIDADE.indexOf(b.estado)
     );
 
-// O selo da linha: texto, ícone e tom. Nunca só cor.
+// O selo do cartão: texto com um ponto colorido. Nunca só cor.
+const VERMELHO = { tom: 'bg-n-ruby-3 text-n-ruby-11', ponto: 'bg-n-ruby-9' };
 export const SELOS = {
   [ESTADOS.FUNCIONANDO]: {
     chave: 'FUNCIONANDO',
-    icone: 'i-lucide-circle-check',
     tom: 'bg-n-teal-3 text-n-teal-11',
+    ponto: 'bg-n-teal-9',
   },
-  [ESTADOS.CAIU]: {
-    chave: 'DESCONECTADO',
-    icone: 'i-lucide-circle-x',
-    tom: 'bg-n-ruby-3 text-n-ruby-11',
-  },
-  [ESTADOS.PEDE_LOGIN]: {
-    chave: 'PEDE_ENTRAR',
-    icone: 'i-lucide-log-in',
-    tom: 'bg-n-ruby-3 text-n-ruby-11',
-  },
-  [ESTADOS.NUNCA_CONECTOU]: {
-    chave: 'NAO_CONECTADO',
-    icone: 'i-lucide-circle-dashed',
-    tom: 'bg-n-ruby-3 text-n-ruby-11',
-  },
-  [ESTADOS.BLOQUEADO]: {
-    chave: 'BLOQUEADO',
-    icone: 'i-lucide-ban',
-    tom: 'bg-n-ruby-3 text-n-ruby-11',
-  },
+  [ESTADOS.CAIU]: { chave: 'DESCONECTADO', ...VERMELHO },
+  [ESTADOS.PEDE_LOGIN]: { chave: 'PEDE_ENTRAR', ...VERMELHO },
+  [ESTADOS.NUNCA_CONECTOU]: { chave: 'NAO_CONECTADO', ...VERMELHO },
+  [ESTADOS.BLOQUEADO]: { chave: 'BLOQUEADO', ...VERMELHO },
   [ESTADOS.EM_CONSERTO]: {
     chave: 'EM_CONSERTO',
-    icone: 'i-lucide-wrench',
     tom: 'bg-n-amber-3 text-n-amber-11',
+    ponto: 'bg-n-amber-9',
   },
 };
 
@@ -128,7 +113,10 @@ export const plataformaDoLogin = caixa => {
 export const enderecoDoCanal = caixa => {
   if (caixa?.channel_type === INBOX_TYPES.API && !ehWhatsappDoCelular(caixa))
     return '';
-  return getInboxIdentifier(caixa) || '';
+  const endereco = getInboxIdentifier(caixa) || '';
+  // O site sem "https://": é o mesmo endereço, e sobra espaço para o que importa.
+  const prefixo = ['https://', 'http://'].find(p => endereco.startsWith(p));
+  return prefixo ? endereco.slice(prefixo.length) : endereco;
 };
 
 // O celular do Brasil sem o nono dígito (55 + DDD + 8) e com ele são o mesmo número.
