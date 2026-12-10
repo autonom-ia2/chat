@@ -501,6 +501,7 @@
     "controller": "api/v1/accounts/calls#index",
     "parametros": [
       "agent_id",
+      "agente_ia",
       "direction",
       "inbox_id",
       "page",
