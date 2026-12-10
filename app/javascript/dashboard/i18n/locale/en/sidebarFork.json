@@ -181,7 +181,7 @@
         "TEXTO": "The address people see on your email campaigns."
       }
     },
-    "RECONECTAR": "Needs reconnecting: 1 channel | Needs reconnecting: {count} channels",
+    "PRECISA_ATENCAO": "Needs your attention: 1 channel | Needs your attention: {count} channels",
     "PASSOS_FALTAM": "1 step left | {count} steps left",
     "TUDO_PRONTO": "All set"
   }
