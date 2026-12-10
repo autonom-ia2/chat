@@ -381,6 +381,25 @@ RSpec.describe CampaignJourney::OptOutReply do
         expect(contact.reload).to be_opted_out
       end
 
+      it 'o texto que falhou no provedor não segura a vez: a ligação anterior, resumida antes da nova tentativa, vai ao modelo' do
+        campanha_waha
+        linha = ligacao(resumo: { 'estado' => 'fazendo' }, at: 20.minutes.ago)
+        texto = incoming('me tira da lista', at: 10.minutes.ago, to: conversa)
+        allow(client).to receive(:create).and_raise(Crm::Ai::ResponsesClient::Error, 'fora')
+        expect { described_class.new(texto).perform }.to raise_error(Crm::Ai::ResponsesClient::Error)
+
+        linha.call.update!(meta: { 'resumo' => resumo_pronto })
+        linha.reload
+        model_answers('sim', 'pedido_explicito_de_parar')
+        expect { described_class.ligacao_resumida(linha.call) }.to have_enqueued_job(CampaignJourney::OptOutReplyJob).with(linha.id)
+        described_class.new(linha).perform
+        expect(contact.reload).to be_opted_out
+
+        # A nova tentativa do texto: já há resposta antes dele, e ele não vai ao modelo.
+        described_class.new(texto).perform
+        expect(client).to have_received(:create).twice
+      end
+
       it 'de duas ligações resumidas, só uma vai ao modelo, a que ficou pronta e foi avaliada primeiro' do
         campanha_waha
         model_answers('nao', 'ambigua')

@@ -33,6 +33,7 @@ class CampaignJourney::OptOutReply
   CLASSIFICATION_TTL = 1.day
   # A vez da primeira resposta fica com a mensagem da campanha enquanto outra resposta ainda pode chegar a ela.
   VEZ_TTL = WINDOW + 1.day
+  AVALIADA = 'avaliada'.freeze
   CAMPAIGN_KEYS = %w[campaign_id whatsapp_api_campaign_id].freeze
   BUTTON_KEY = 'selected_option'.freeze
 
@@ -57,7 +58,7 @@ class CampaignJourney::OptOutReply
   end
 
   def applicable?
-    candidate? && campaign_message.present? && first_reply? && !vez_de_outra?
+    candidate? && campaign_message.present? && first_reply? && !vez_de_outra?(Redis::Alfred.get(vez_key))
   end
 
   def perform
@@ -67,6 +68,7 @@ class CampaignJourney::OptOutReply
     result = classify
     return log(:warn, 'limite_diario') if result.nil?
 
+    marcar_avaliada!
     Contacts::CampaignReplyOptOut.mark!(@contact) if result[:decision] == 'sim'
     log(:info, "decisao=#{result[:decision]} motivo=#{result[:motivo]}")
   end
@@ -129,18 +131,47 @@ class CampaignJourney::OptOutReply
 
   # A vez de ir ao modelo, uma por mensagem da campanha (#3637). A ligação só é avaliada minutos depois, quando o resumo
   # fica pronto: o texto que o cliente mandou nesse meio-tempo pode já ter ido ao modelo, e a ordem sozinha não resolve
-  # (o texto que vem depois da ligação, avaliado depois do resumo pronto, e a ligação se bloqueariam um ao outro). A
-  # primeira resposta que chega à avaliação fica com a vez, de forma atômica (SET NX); a nova tentativa do mesmo job a
-  # reconhece. As outras não vão ao modelo: uma resposta, uma avaliação, uma chance de opt-out.
+  # (o texto que vem depois da ligação, avaliado depois do resumo pronto, e a ligação se bloqueariam um ao outro).
+  # - A resposta que chega à avaliação toma a vez (`<id>`); com a decisão do modelo, a vez fica `<id>:avaliada`.
+  # - A resposta mais antiga toma a vez de uma mais nova que ainda não foi avaliada (o provedor falhou e o job espera a
+  #   nova tentativa): a nova tentativa da mais nova perde no first_reply?, e o pedido de parar da mais antiga não se
+  #   perde. A vez já avaliada, ou de uma resposta mais antiga, não se toma.
+  # - A troca é atômica (WATCH/MULTI); a nova tentativa do mesmo job reconhece a própria vez.
   def tomar_a_vez!
-    return true if Redis::Alfred.set(vez_key, @message.id, nx: true, ex: VEZ_TTL.to_i)
+    Redis::Alfred.with do |conn|
+      conn.watch(vez_key) do
+        dona = conn.get(vez_key)
+        if dona_da_vez(dona) == @message.id || vez_de_outra?(dona)
+          conn.unwatch
+          next dona_da_vez(dona) == @message.id
+        end
 
-    Redis::Alfred.get(vez_key).to_s == @message.id.to_s
+        conn.multi { |transaction| transaction.set(vez_key, @message.id.to_s, ex: VEZ_TTL.to_i) }.present?
+      end
+    end
   end
 
-  def vez_de_outra?
-    dona = Redis::Alfred.get(vez_key)
-    dona.present? && dona.to_s != @message.id.to_s
+  # A vez de outra resposta que esta não pode tomar: já avaliada, ou de uma resposta mais antiga.
+  def vez_de_outra?(dona)
+    id = dona_da_vez(dona)
+    return false if id.nil? || id == @message.id
+
+    dona.to_s.end_with?(":#{AVALIADA}") || id < @message.id
+  end
+
+  def dona_da_vez(dona)
+    dona.to_s.split(':').first.presence&.to_i
+  end
+
+  # Só se a vez ainda é desta resposta: a mais antiga que a tomou no meio da avaliação fica com ela.
+  def marcar_avaliada!
+    Redis::Alfred.with do |conn|
+      conn.watch(vez_key) do
+        next conn.unwatch unless conn.get(vez_key).to_s == @message.id.to_s
+
+        conn.multi { |transaction| transaction.set(vez_key, "#{@message.id}:#{AVALIADA}", ex: VEZ_TTL.to_i) }
+      end
+    end
   end
 
   def vez_key

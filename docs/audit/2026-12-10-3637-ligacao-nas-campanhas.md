@@ -47,6 +47,11 @@ A revisão do lote achou três pontos, os três reais, consertados sobre a cabe�
    avaliação fica com ela, de forma atômica (Redis SET NX, `OptOutReply#tomar_a_vez!`), e as outras não vão ao modelo.
    Uma primeira versão olhava, para a ligação, o que veio depois dela; o Codex mostrou que o texto e a ligação se
    bloqueavam um ao outro quando o resumo ficava pronto antes do job do texto rodar, e nenhum ia ao opt-out.
+   Na rodada seguinte, o Codex e a revisão do lote acharam o mesmo ponto: o texto que tomava a vez e falhava no provedor
+   segurava a vez, e a ligação anterior, resumida antes da nova tentativa, ficava sem avaliação. Agora a resposta mais
+   antiga toma a vez de uma mais nova ainda não avaliada (troca atômica, WATCH/MULTI); a vez avaliada (`<id>:avaliada`)
+   não se toma. Fica aceito: se as duas avaliações correm ao mesmo tempo (a mais nova já no modelo quando a mais antiga
+   toma a vez), as duas vão ao modelo uma vez cada.
 
 ## Validação
 - rubocop 1.75.6 (mesmas versões do Gemfile.lock) nos arquivos alterados: sem ofensas.
