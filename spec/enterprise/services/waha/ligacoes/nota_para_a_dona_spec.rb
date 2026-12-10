@@ -52,6 +52,15 @@ describe Waha::Ligacoes::NotaParaADona do
     expect(notas.last.content).to include('Combinado: Visita quinta às 10h.', 'O resumo não ficou pronto')
   end
 
+  it 'a ligação atendida antes da marca da dona: a dona vem da promessa do toque' do
+    call.update!(meta: call.meta.except(described_class::DONA)
+                           .merge(Waha::Ligacoes::Ia::Decisao::PROMESSA => { 'nome' => 'Bia', 'dona_id' => marina.id }))
+
+    described_class.escrever(call.reload)
+
+    expect(notas.last.content).to include("mention://user/#{marina.id}/")
+  end
+
   it 'a dona que saiu da caixa não recebe a nota (a equipe cuida)' do
     marina
     InboxMember.where(user: marina, inbox: inbox).destroy_all

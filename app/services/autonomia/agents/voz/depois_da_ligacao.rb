@@ -23,6 +23,9 @@ class Autonomia::Agents::Voz::DepoisDaLigacao
   # A última mensagem da conversa quando a ligação acabou (gravada no primeiro pedido): o que chega depois é do turno
   # normal do cliente, que já não é segurado. Sem isto, os dois responderiam a mesma mensagem.
   ATE = 'depois_da_ligacao_ate'.freeze
+  # As respostas do texto levam a marca do que responderam: a mensagem (`autonomia_reply_to_message_id`) ou a passagem
+  # (ResponderAPassagem::CHAVE). O envio da voz, não.
+  RESPOSTAS_DO_TEXTO = ['autonomia_reply_to_message_id', Autonomia::Agents::Operate::ResponderAPassagem::CHAVE].freeze
   # A mensagem que o cliente mandou pouco antes de ligar: o turno dela (o debounce) pode cair já com a ligação em curso
   # e ser segurado. Ela conta como pendente se ninguém a respondeu.
   ANTES = 5.minutes
@@ -134,7 +137,7 @@ class Autonomia::Agents::Voz::DepoisDaLigacao
     return false if pendentes.empty? || combinado_por_escrito.present? || caiu_e_escreve?
 
     conversa.messages.where(private: false, message_type: :outgoing).where('messages.id > ?', pendentes.last.id)
-            .any? { |message| message.sender_type == 'User' || message.content_attributes.to_h['autonomia_reply_to_message_id'].present? }
+            .any? { |message| message.sender_type == 'User' || message.content_attributes.to_h.values_at(*RESPOSTAS_DO_TEXTO).any?(&:present?) }
   end
 
   # A nota desta ligação já está na conversa (um job que morreu depois de anotar e antes de marcar EQUIPE).
@@ -192,12 +195,11 @@ class Autonomia::Agents::Voz::DepoisDaLigacao
     message.outgoing? && !mandada_na_ligacao?(message)
   end
 
-  # O turno do texto que respondeu uma mensagem marca qual (`autonomia_reply_to_message_id`); o envio da voz, não.
   def mandada_na_ligacao?(message)
     atributos = message.content_attributes.to_h
     return true if atributos.key?(Ferramentas::MARCA_DO_ENVIO)
 
-    message.sender_type == 'AgentBot' && atributos['autonomia_reply_to_message_id'].blank? &&
+    message.sender_type == 'AgentBot' && atributos.values_at(*RESPOSTAS_DO_TEXTO).all?(&:blank?) &&
       message.id > meta[Waha::Ligacoes::Ia::Ligacao::DESDE].to_i
   end
 

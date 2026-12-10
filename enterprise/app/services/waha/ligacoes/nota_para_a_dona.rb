@@ -19,8 +19,10 @@ class Waha::Ligacoes::NotaParaADona
 
   # A dona é a de quando a agente atendeu, e não quem está com a conversa agora: depois da ligação a conversa pode ter
   # passado para outra pessoa (o turno de depois da ligação ou a passagem por falha).
+  # A ligação atendida antes desta marca existir tem a dona só na promessa do toque (Ia::Decisao#prometer).
   def self.dona_id(call)
-    call.meta.to_h[DONA]
+    meta = call.meta.to_h
+    meta[DONA] || meta.dig(Waha::Ligacoes::Ia::Decisao::PROMESSA, 'dona_id')
   end
 
   # A dona, se ainda recebe a menção (administradora da conta ou da caixa: Messages::MentionService); nil senão. Sem ela,

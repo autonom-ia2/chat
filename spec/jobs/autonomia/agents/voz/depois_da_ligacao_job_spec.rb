@@ -167,6 +167,18 @@ RSpec.describe Autonomia::Agents::Voz::DepoisDaLigacaoJob, type: :job do
     expect(publicas.where.not(content: 'folheto.pdf').sole.content_attributes).to include('autonomia_reply_to_message_id' => pergunta.id)
   end
 
+  it 'a resposta da passagem que saiu durante a ligação conta como resposta: nada a dizer depois' do
+    call
+    escreveu('pode me passar para o financeiro?')
+    create(:message, conversation: conversation, account: account, inbox: inbox, message_type: :outgoing, sender: robo,
+                     content: 'Já passei para o financeiro.',
+                     content_attributes: { Autonomia::Agents::Operate::ResponderAPassagem::CHAVE => 1 })
+
+    rodar
+
+    expect(estado).to eq('nada_a_dizer')
+  end
+
   it 'a busca na base procura o que o cliente escreveu na ligação, não o aviso do sistema' do
     call
     escreveu('qual o endereço da unidade Centro?')
