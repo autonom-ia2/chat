@@ -122,6 +122,8 @@ export const FEATURE_FLAGS = {
   AUTOMACAO_PASSOS_NOVOS: 'automacao_passos_novos',
   // "Automações deste card" e "desta etapa" no CRM (#2499 F6.3/F6.5): a tela e as três rotas dela.
   AUTOMACAO_NO_CRM: 'automacao_no_crm',
+  // #3614 — a lista nova de Configurações > Canais de atendimento (antes "Caixas de Entrada").
+  CANAIS_DE_ATENDIMENTO: 'canais_de_atendimento',
   CHANNEL_TIKTOK: 'channel_tiktok',
   CHANNEL_VOICE: 'channel_voice',
   MOBILE_VOICE_PUSH: 'mobile_voice_push',

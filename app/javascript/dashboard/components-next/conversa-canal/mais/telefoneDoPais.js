@@ -109,6 +109,22 @@ export const telefoneLegivel = texto => {
   return `+${numero.countryCallingCode} ${semParenteses(numero.formatNational())}`;
 };
 
+// #3614: o WhatsApp guarda o celular antigo do Brasil sem o nono dígito (55 + DDD + 8 números), e a sessão do WhatsApp
+// do celular nasce com esse número. Na tela vai o número que a pessoa conhece, com o 9. Celular do Brasil começa com 6 a
+// 9 depois do DDD; fixo (2 a 5) fica como está.
+const DDI_DO_BRASIL = '55';
+const CELULAR_SEM_O_NONO = 12;
+const INICIO_DE_CELULAR = '6789';
+export const comNonoDigito = texto => {
+  const digitos = soDigitosDoTelefone(texto);
+  const semONono =
+    digitos.length === CELULAR_SEM_O_NONO &&
+    digitos.startsWith(DDI_DO_BRASIL) &&
+    INICIO_DE_CELULAR.includes(digitos[4]);
+  if (!semONono) return texto;
+  return `+${digitos.slice(0, 4)}9${digitos.slice(4)}`;
+};
+
 // O nome é só um telefone ("+55 11 95555-4444", "5511955554444"): o avatar mostra o ícone de
 // pessoa em vez das iniciais ("+5"), que não dizem nada (#2202).
 const SINAIS_DO_TELEFONE = ' +()-.';
@@ -122,6 +138,18 @@ export const nomeEhTelefone = nome => {
       c => (c >= '0' && c <= '9') || SINAIS_DO_TELEFONE.includes(c)
     )
   );
+};
+
+// #3614: o telefone do canal com a bandeira do país e o número como o país escreve, sem o DDI:
+// "+55 11 97654-3210" → { pais: 'BR', numero: '(11) 97654-3210' }. O celular antigo do Brasil ganha antes o nono
+// dígito. O que não é telefone (nome, e-mail, site) ou não é número possível volta como veio, sem país.
+export const telefoneComBandeira = texto => {
+  const original = String(texto || '');
+  const comoVeio = { pais: '', numero: original };
+  if (!nomeEhTelefone(original)) return comoVeio;
+  const numero = parsePhoneNumberFromString(comNonoDigito(original.trim()));
+  if (!numero?.isPossible() || !numero.country) return comoVeio;
+  return { pais: numero.country, numero: numero.formatNational() };
 };
 
 // Nome que é só o número (contato criado pelo telefone, com ou sem "+") vira o telefone legível.

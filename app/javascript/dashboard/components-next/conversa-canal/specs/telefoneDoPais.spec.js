@@ -10,6 +10,7 @@ import {
   nomeOuTelefone,
   nomeEhTelefone,
   nomeDoContatoNaTela,
+  telefoneComBandeira,
 } from '../mais/telefoneDoPais';
 
 describe('telefone do contato com país (#1702)', () => {
@@ -146,5 +147,52 @@ describe('nome do contato na tela (#2255)', () => {
       '+55 11 95555-4444'
     );
     expect(nomeDoContatoNaTela(null)).toBe('');
+  });
+});
+
+describe('telefone do canal com bandeira e sem DDI (#3614)', () => {
+  it('celular do Brasil no formato nacional, com o nono dígito', () => {
+    expect(telefoneComBandeira('+55 11 97654-3210')).toEqual({
+      pais: 'BR',
+      numero: '(11) 97654-3210',
+    });
+    expect(telefoneComBandeira('+555196569128')).toEqual({
+      pais: 'BR',
+      numero: '(51) 99656-9128',
+    });
+  });
+
+  it('fixo do Brasil fica sem o nono dígito', () => {
+    expect(telefoneComBandeira('+55 11 3456-7890')).toEqual({
+      pais: 'BR',
+      numero: '(11) 3456-7890',
+    });
+  });
+
+  it('outro país no formato nacional dele', () => {
+    expect(telefoneComBandeira('+1 213 373 4253')).toEqual({
+      pais: 'US',
+      numero: '(213) 373-4253',
+    });
+    expect(telefoneComBandeira('+44 20 7946 0958')).toEqual({
+      pais: 'GB',
+      numero: '020 7946 0958',
+    });
+  });
+
+  it('o que não é telefone volta como veio, sem bandeira', () => {
+    expect(telefoneComBandeira('loja@ana.com.br')).toEqual({
+      pais: '',
+      numero: 'loja@ana.com.br',
+    });
+    expect(telefoneComBandeira('Loja da Ana')).toEqual({
+      pais: '',
+      numero: 'Loja da Ana',
+    });
+    expect(telefoneComBandeira('+800 1234 5678')).toEqual({
+      pais: '',
+      numero: '+800 1234 5678',
+    });
+    expect(telefoneComBandeira('')).toEqual({ pais: '', numero: '' });
   });
 });
