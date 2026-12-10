@@ -46,7 +46,7 @@ class Autonomia::Agents::Voz::DepoisDaLigacaoJob < ApplicationJob
     return adiar(depois, adiamentos, tentativa) if turno_do_cliente_em_curso?(depois.conversation, adiamentos)
 
     agent_inbox = vinculo(depois)
-    return terminar(depois, 'inelegivel') if agent_inbox.nil?
+    return terminar(depois, 'inelegivel', sem_resposta: true) if agent_inbox.nil?
     return terminar(depois, 'fora_da_janela', sem_resposta: true) unless depois.conversation.can_reply_automatically?
 
     falar(depois, agent_inbox, adiamentos, tentativa)
@@ -90,8 +90,7 @@ class Autonomia::Agents::Voz::DepoisDaLigacaoJob < ApplicationJob
   # #3606 C6: a conversa tinha dona quando o cliente ligou. A nota para ela (Waha::Ligacoes::NotaParaADona) já leva o
   # combinado e a menciona: a conversa fica com ela, sem outra nota nem a passagem para a Atribuição.
   def dona_do_toque?(depois)
-    id = Waha::Ligacoes::NotaParaADona.dona_id(depois.call)
-    id.present? && depois.conversation.account.users.exists?(id: id)
+    Waha::Ligacoes::NotaParaADona.dona(depois.call).present?
   end
 
   def dona_avisada(depois)

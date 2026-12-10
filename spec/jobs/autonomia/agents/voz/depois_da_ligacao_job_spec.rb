@@ -156,6 +156,41 @@ RSpec.describe Autonomia::Agents::Voz::DepoisDaLigacaoJob, type: :job do
     expect(publicas.where.not(content: 'Rua A, 10').sole.content_attributes).to include('autonomia_reply_to_message_id' => pergunta.id)
   end
 
+  it 'o material que uma ferramenta mandou na ligação não conta como resposta à pergunta escrita' do
+    call
+    pergunta = escreveu('quanto custa o plano X?')
+    create(:message, conversation: conversation, account: account, inbox: inbox, message_type: :outgoing, sender: robo,
+                     content: 'folheto.pdf')
+
+    rodar
+
+    expect(publicas.where.not(content: 'folheto.pdf').sole.content_attributes).to include('autonomia_reply_to_message_id' => pergunta.id)
+  end
+
+  it 'a busca na base procura o que o cliente escreveu na ligação, não o aviso do sistema' do
+    call
+    escreveu('qual o endereço da unidade Centro?')
+    allow(Autonomia::Agents::RetrievalQuery).to receive(:new).and_return(instance_double(Autonomia::Agents::RetrievalQuery, call: nil))
+
+    rodar
+
+    expect(Autonomia::Agents::RetrievalQuery).to have_received(:new).with(hash_including(query: 'qual o endereço da unidade Centro?'))
+  end
+
+  it 'o agente não pode mais responder e o cliente ficou sem resposta: a equipe recebe a nota' do
+    call
+    escreveu('qual o endereço?')
+    conversation.update!(assignee: create(:user, account: account, role: :agent))
+    allow(Autonomia::Agents::Voz::AvisoAEquipe).to receive(:avisar_e_anotar).and_return([true, true])
+
+    rodar
+
+    expect(publicas).to be_empty
+    expect(Autonomia::Agents::Voz::AvisoAEquipe).to have_received(:avisar_e_anotar)
+      .with(hash_including(nota: I18n.with_locale(account.locale) { I18n.t('autonomia.voz.depois_da_ligacao.sem_resposta', agente: bia.name) }))
+    expect(estado).to eq('inelegivel')
+  end
+
   it 'a mensagem que chegou depois do fim da ligação é do turno normal do cliente, não deste' do
     call.update!(meta: call.reload.meta.merge(depois::ATE => conversation.messages.maximum(:id)))
     escreveu('outra coisa')
@@ -277,8 +312,9 @@ RSpec.describe Autonomia::Agents::Voz::DepoisDaLigacaoJob, type: :job do
 
     it 'a conversa tinha dona no toque: fica com ela, que recebe só a nota da dona (sem a do combinado)' do
       marina = create(:user, account: account, role: :agent, name: 'Marina')
+      create(:inbox_member, user: marina, inbox: inbox)
       conversation.update!(assignee: marina)
-      call.update!(meta: call.meta.merge(Waha::Ligacoes::Ia::Decisao::PROMESSA => { 'nome' => 'Bia', 'dona_id' => marina.id }))
+      call.update!(meta: call.meta.merge(Waha::Ligacoes::NotaParaADona::DONA => marina.id))
       allow(Autonomia::Agents::Voz::AvisoAEquipe).to receive(:avisar_e_anotar)
 
       rodar

@@ -7,6 +7,8 @@
 # nunca fica sem saber da ligação.
 class Waha::Ligacoes::NotaParaADona
   MARCA = 'nota_da_dona'.freeze
+  # A dona da conversa quando a agente atendeu (Ia::Atendimento#atender).
+  DONA = 'dona_no_toque'.freeze
   GARANTIA = 15.minutes
   # A gravação chega alguns segundos depois do fim e pede o resumo (Waha::Ligacoes::Gravacao).
   ESPERA_DA_GRAVACAO = 10.minutes
@@ -15,10 +17,20 @@ class Waha::Ligacoes::NotaParaADona
     Waha::Ligacoes::NotaParaADonaJob.set(wait: GARANTIA).perform_later(call.id) if dona_id(call)
   end
 
-  # A dona é a do toque, guardada na promessa (Ia::Decisao#prometer), e não quem está com a conversa agora: depois da
-  # ligação a conversa pode ter passado para outra pessoa (o turno de depois da ligação ou a passagem por falha).
+  # A dona é a de quando a agente atendeu, e não quem está com a conversa agora: depois da ligação a conversa pode ter
+  # passado para outra pessoa (o turno de depois da ligação ou a passagem por falha).
   def self.dona_id(call)
-    call.meta.to_h.dig(Waha::Ligacoes::Ia::Decisao::PROMESSA, 'dona_id')
+    call.meta.to_h[DONA]
+  end
+
+  # A dona, se ainda recebe a menção (administradora da conta ou da caixa: Messages::MentionService); nil senão. Sem ela,
+  # quem cuida do que ficou da ligação é a equipe (Voz::DepoisDaLigacaoJob).
+  def self.dona(call)
+    id = dona_id(call)
+    return if id.nil?
+    return unless call.inbox.members.exists?(id: id) || call.account.administrators.exists?(id: id)
+
+    call.account.users.find_by(id: id)
   end
 
   def self.escrever(call)
@@ -46,7 +58,7 @@ class Waha::Ligacoes::NotaParaADona
 
   # true quando escreveu agora; false quando não cabe (sem dona, não foi a agente) ou já escreveu.
   def escrever
-    dona = (id = self.class.dona_id(@call)) && @call.account.users.find_by(id: id)
+    dona = self.class.dona(@call)
     return false if dona.nil? || @call.meta.to_h[Waha::Ligacoes::Ia::Atendimento::MARCA].blank?
 
     @call.with_lock do
@@ -67,6 +79,9 @@ class Waha::Ligacoes::NotaParaADona
       linhas << traduzir('quis', texto: resumo['quis']) if resumo['quis'].present?
       linhas << traduzir('combinado', texto: resumo['combinado']) if resumo['combinado'].present?
     else
+      # Sem o resumo, o combinado que a agente registrou ao encerrar (Voz::Ferramentas::COMBINADO) ainda vai.
+      combinado = @call.meta.to_h[Autonomia::Agents::Voz::Ferramentas::COMBINADO]
+      linhas << traduzir('combinado', texto: combinado) if combinado.present?
       linhas << traduzir('sem_resumo')
     end
     linhas.join("\n")

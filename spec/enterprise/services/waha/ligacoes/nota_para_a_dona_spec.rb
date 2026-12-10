@@ -7,7 +7,7 @@ describe Waha::Ligacoes::NotaParaADona do
   let(:inbox) do
     create(:channel_api, account: account, additional_attributes: { 'provider' => 'waha', 'session' => 's1', 'c2y_calls' => true }).inbox
   end
-  let(:marina) { create(:user, account: account, role: :agent, name: 'Marina') }
+  let(:marina) { create(:user, account: account, role: :agent, name: 'Marina').tap { |user| create(:inbox_member, user: user, inbox: inbox) } }
   let(:contato) { create(:contact, account: account, name: 'Carlos Pereira') }
   let(:conversation) { create(:conversation, inbox: inbox, account: account, contact: contato, assignee: marina) }
   let(:agent) { criar_principal(account, nome: 'Bia') }
@@ -16,7 +16,7 @@ describe Waha::Ligacoes::NotaParaADona do
     create(:call, account: account, inbox: inbox, conversation: conversation, contact: contato, provider: :waha, provider_call_id: 'C1',
                   status: 'completed', duration_seconds: 185,
                   meta: { Waha::Ligacoes::Ia::Atendimento::MARCA => agent.id, Waha::Ligacoes::Resumo::CHAVE => resumo,
-                          Waha::Ligacoes::Ia::Decisao::PROMESSA => { 'nome' => 'Bia', 'dona' => 'Marina', 'dona_id' => marina.id } })
+                          described_class::DONA => marina.id })
   end
   let(:notas) { conversation.messages.where(private: true) }
 
@@ -43,8 +43,25 @@ describe Waha::Ligacoes::NotaParaADona do
     expect(notas.last.content).to include('O resumo não ficou pronto', "mention://user/#{marina.id}/")
   end
 
+  it 'sem o resumo, o combinado que a agente registrou ao encerrar vai na nota' do
+    call.update!(meta: call.meta.merge(Waha::Ligacoes::Resumo::CHAVE => { 'estado' => 'sem_credito' },
+                                       Autonomia::Agents::Voz::Ferramentas::COMBINADO => 'Visita quinta às 10h.'))
+
+    described_class.escrever(call)
+
+    expect(notas.last.content).to include('Combinado: Visita quinta às 10h.', 'O resumo não ficou pronto')
+  end
+
+  it 'a dona que saiu da caixa não recebe a nota (a equipe cuida)' do
+    marina
+    InboxMember.where(user: marina, inbox: inbox).destroy_all
+
+    expect(described_class.escrever(call.reload)).to be(false)
+    expect(notas).to be_empty
+  end
+
   it 'nada sem dona no toque, nem na ligação que uma pessoa da equipe atendeu' do
-    call.update!(meta: call.meta.except(Waha::Ligacoes::Ia::Decisao::PROMESSA))
+    call.update!(meta: call.meta.except(described_class::DONA))
     expect(described_class.escrever(call.reload)).to be(false)
 
     call.update!(meta: call.meta.except(Waha::Ligacoes::Ia::Atendimento::MARCA))

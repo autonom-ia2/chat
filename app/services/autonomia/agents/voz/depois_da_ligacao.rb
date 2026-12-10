@@ -116,8 +116,9 @@ class Autonomia::Agents::Voz::DepoisDaLigacao
   end
 
   # As mensagens do cliente que ninguém respondeu: as da ligação e as de pouco antes dela (ANTES), até o fim dela (ATE),
-  # depois da última resposta pública. O que a agente mandou por escrito na ligação (Ferramentas::MARCA_DO_ENVIO) não é
-  # resposta a elas: era o que ela tinha combinado mandar.
+  # depois da última resposta pública. O que a agente mandou na ligação não é resposta a elas: o texto por escrito
+  # (Ferramentas::MARCA_DO_ENVIO) e o material das ferramentas do dono, que sai pelo robô sem responder mensagem.
+  # Era o que ela tinha combinado mandar; a pergunta escrita continua pendente.
   def pendentes
     @pendentes ||= begin
       lista = publicas.where(created_at: (@call.created_at - ANTES)..).reorder(:id).to_a
@@ -188,7 +189,16 @@ class Autonomia::Agents::Voz::DepoisDaLigacao
   end
 
   def resposta?(message)
-    message.outgoing? && !message.content_attributes.to_h.key?(Ferramentas::MARCA_DO_ENVIO)
+    message.outgoing? && !mandada_na_ligacao?(message)
+  end
+
+  # O turno do texto que respondeu uma mensagem marca qual (`autonomia_reply_to_message_id`); o envio da voz, não.
+  def mandada_na_ligacao?(message)
+    atributos = message.content_attributes.to_h
+    return true if atributos.key?(Ferramentas::MARCA_DO_ENVIO)
+
+    message.sender_type == 'AgentBot' && atributos['autonomia_reply_to_message_id'].blank? &&
+      message.id > meta[Waha::Ligacoes::Ia::Ligacao::DESDE].to_i
   end
 
   def como_terminou

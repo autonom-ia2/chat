@@ -564,7 +564,8 @@ module Autonomia
             agent: @agent,
             query: question,
             history: turns,
-            retrieval_query: ::Autonomia::Agents::RetrievalQuery.new(agent: @agent, query: question, history: historico_da_busca(turns)).call,
+            retrieval_query: ::Autonomia::Agents::RetrievalQuery.new(agent: @agent, query: pergunta_da_busca(question),
+                                                                     history: historico_da_busca(turns)).call,
             images: media.images,
             documents: media.documents,
             trust_instruction: true,
@@ -579,6 +580,11 @@ module Autonomia
         # meio da rajada, e ela nem sempre é a cauda da janela. Sem a P1 (a Lia), a rajada é a cauda e o resultado é o de
         # antes. `history` tem um item por mensagem de `recent_messages`, na mesma ordem (os prepends que reescrevem item
         # contam com o mesmo par).
+        # O que a busca na base procura: a pergunta do turno. O turno de depois da ligação troca pelo que o cliente escreveu.
+        def pergunta_da_busca(question)
+          question
+        end
+
         def historico_da_busca(turns)
           da_rajada = current_turn_incoming.to_set(&:id)
           turns.zip(recent_messages).reject { |_item, message| da_rajada.include?(message&.id) }.map(&:first)

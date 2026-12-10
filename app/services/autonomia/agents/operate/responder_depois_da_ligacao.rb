@@ -38,8 +38,18 @@ class Autonomia::Agents::Operate::ResponderDepoisDaLigacao < Autonomia::Agents::
   end
 
   def query
-    transcritos = media.transcripts.map { |texto| "#{AUDIO_TRANSCRITO}#{texto}" }
     [@evento.nota_do_sistema, *transcritos].join("\n")
+  end
+
+  # A busca na base procura o que o cliente escreveu durante a ligação (e o áudio transcrito), não o aviso do sistema.
+  # Sem mensagem segurada (só o combinado ou a queda), a busca segue com o aviso.
+  def pergunta_da_busca(question)
+    escrito = [*@evento.pendentes.map { |message| message.content.to_s.strip }, *transcritos].compact_blank
+    escrito.any? ? escrito.join("\n") : question
+  end
+
+  def transcritos
+    media.transcripts.map { |texto| "#{AUDIO_TRANSCRITO}#{texto}" }
   end
 
   def post_reply!(text, interacao = nil, cartoes: {})
