@@ -50,7 +50,6 @@ class Crm::Ai::OptOutClassifier
   end
 
   # { decision: 'sim' | 'nao' | 'nao_se_aplica', motivo: <MOTIVOS> }. Sem texto não há o que perguntar ao modelo.
-  # #3637: a resposta pode ser uma ligação (a linha dela): o que o cliente disse vem do resumo ou das falas.
   def perform
     return { decision: 'nao_se_aplica', motivo: 'sem_texto_interpretavel' } if @reply_text.blank? && @message.content.blank?
 
@@ -82,11 +81,10 @@ class Crm::Ai::OptOutClassifier
     { reply: resposta, previous_message: (@previous_message || previous_outgoing).to_s.first(MAX_TEXT) }
   end
 
-  # #3637: o resumo que quem chama passou (ResumoJob), ou a linha da ligação lida pela IA do CRM, inteiros até
-  # MAX_RESUMO; senão o texto da mensagem.
+  # #3637: o resumo da ligação que quem chama passou (ResumoJob), inteiro até MAX_RESUMO; senão o texto da mensagem.
+  # Só o resumo: as falas da ligação trazem o atendente, e a fala dele nunca é resposta do cliente.
   def resposta
-    ligacao = @reply_text.presence || Crm::Ai::Ligacoes.texto(@message)
-    ligacao.present? ? ligacao.first(MAX_RESUMO) : email_autoria.para_ia(@message).first(MAX_TEXT)
+    @reply_text.present? ? @reply_text.first(MAX_RESUMO) : email_autoria.para_ia(@message).first(MAX_TEXT)
   end
 
   def previous_outgoing

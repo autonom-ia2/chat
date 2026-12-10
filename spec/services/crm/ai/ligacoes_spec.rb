@@ -291,14 +291,6 @@ RSpec.describe Crm::Ai::Ligacoes do
     end
   end
 
-  describe Crm::Ai::OptOutClassifier do
-    it 'quando a resposta é uma ligação, o que vai ao modelo é o que o cliente disse nela' do
-      linha = ligacao(0)
-
-      expect(described_class.new(account: account, message: linha).send(:input)[:reply]).to eq(texto_da_ligacao)
-    end
-  end
-
   describe 'travas do fato novo (FecharCard, NaoENegocio, MovimentoDaAutomacao)' do
     before { ligacao(10) }
 
