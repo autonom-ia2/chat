@@ -1011,10 +1011,17 @@ module Autonomia
         # #3281: e, no contratado com cotação guardada nesta conversa, a cotação em andamento (`Contratados.contexto_da_cotacao`).
         # #3505: e, no agente com horário da equipe escolhido, se a equipe está no horário agora ou quando volta
         # (`HorarioDaEquipe.contexto_do_turno`): fica no turno, e não na instrução, para ela não mudar a cada hora.
+        # #3606: e as ligações e as notas da equipe (LinhaDoTempo, a mesma memória da agente de voz).
         def contexto_do_turno_com_passagem
           [contexto_do_turno, contexto_da_passagem, contexto_do_toque, contexto_da_localizacao,
            ::Autonomia::Agents::Contratados.contexto_da_cotacao(@agent, @conversation),
-           ::Autonomia::Agents::HorarioDaEquipe.contexto_do_turno(@agent)].compact.join("\n\n").presence
+           ::Autonomia::Agents::HorarioDaEquipe.contexto_do_turno(@agent), contexto_da_linha_do_tempo].compact.join("\n\n").presence
+        end
+
+        # As notas internas só com a Fase 2, a mesma chave das mensagens da equipe no histórico (HistoricoDaEquipe).
+        def contexto_da_linha_do_tempo
+          ::Autonomia::Agents::LinhaDoTempo.contexto(@conversation, agent: @agent,
+                                                                    notas: ::Autonomia::Agents::Fase2.ligada?(@conversation.account))
         end
 
         def contexto_da_localizacao

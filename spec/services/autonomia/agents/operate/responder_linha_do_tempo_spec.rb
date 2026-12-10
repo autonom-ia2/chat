@@ -1,0 +1,57 @@
+require 'rails_helper'
+
+# #3606 PR2 — o agente de texto recebe no contexto do turno a mesma linha do tempo da agente de voz: a pessoa combinou
+# algo por ligação no painel, e depois o agente, por escrito, sabe o combinado sem o cliente repetir. As notas internas
+# vão só com a Fase 2 (a mesma chave das mensagens da equipe no histórico).
+RSpec.describe Autonomia::Agents::Operate::Responder do
+  let(:fase2) { true }
+  let(:account) { conta_da_fase2(ligada: fase2) }
+  let(:inbox) do
+    create(:channel_whatsapp, account: account, provider: 'whatsapp_cloud', sync_templates: false, validate_provider_config: false).inbox
+  end
+  let(:conversation) { create(:conversation, account: account, inbox: inbox, assignee: nil) }
+  let(:agent_bot) { create(:agent_bot, account: account) }
+  let(:agent) do
+    Autonomia::Agents::Agent.create!(account: account, name: 'Clara', agent_type: 'custom', status: :active,
+                                     enabled: true, instruction: 'Atenda o cliente.', config: {})
+  end
+  let(:agent_inbox) do
+    Autonomia::Agents::AgentInbox.create!(agent: agent, inbox: inbox, account: account, agent_bot: agent_bot)
+  end
+  let(:marina) { create(:user, account: account, role: :agent, name: 'Marina') }
+
+  around do |example|
+    with_modified_env AUTONOMIA_AGENTS_ENABLED: 'true', AI_HUMANIZE_DELIVERY: 'false', AI_AGENT_MEDIA: 'false' do
+      example.run
+    end
+  end
+
+  before do
+    conversation.update!(ai_assignee: agent_bot)
+    create(:call, conversation: conversation, provider: :waha, status: 'completed', accepted_by_agent: marina, duration_seconds: 240,
+                  meta: { 'resumo' => { 'estado' => 'pronto', 'quis' => 'Mudar o plano', 'combinado' => 'Plano ouro a partir de janeiro' } })
+    create(:message, account: account, conversation: conversation, inbox: inbox, message_type: :outgoing, private: true,
+                     sender: marina, content: 'Ela tem pressa.')
+    create(:message, account: account, conversation: conversation, inbox: inbox, message_type: :incoming, content: 'e aí, ficou certo?')
+  end
+
+  def contexto
+    described_class.new(conversation: conversation.reload, agent_inbox: agent_inbox).send(:contexto_do_turno_com_passagem)
+  end
+
+  it 'leva a ligação da pessoa, com o combinado, e a nota interna, com a regra de nunca citá-la' do
+    expect(contexto).to include('Ligação do cliente, atendida por Marina, da equipe (4 min).',
+                                'Ficou combinado: Plano ouro a partir de janeiro.',
+                                'Nota interna de Marina: Ela tem pressa.',
+                                Autonomia::Agents::LinhaDoTempo::REGRA)
+  end
+
+  context 'without a Fase 2' do
+    let(:fase2) { false }
+
+    it 'leva a ligação, mas não a nota' do
+      expect(contexto).to include('Ficou combinado: Plano ouro a partir de janeiro.')
+      expect(contexto).not_to include('Ela tem pressa')
+    end
+  end
+end
