@@ -563,6 +563,23 @@ describe('ReplyBox', () => {
       expect(topPanel(wrapper).mode).toBe(REPLY_EDITOR_MODES.REPLY);
       expect(inserida).toHaveBeenCalledWith('Oi! Vi que você ligou.');
     });
+
+    it('com a resposta ao cliente travada, o texto não vai para a nota', async () => {
+      const { wrapper } = mountWith({
+        inbox: { channel_type: 'Channel::WebWidget' },
+        chat: { can_reply: false, status: 'open' },
+      });
+      await nextTick();
+
+      const inserida = vi.fn();
+      emitter.on(BUS_EVENTS.INSERT_INTO_RICH_EDITOR, inserida);
+      emitter.emit(ESCREVER_PARA_O_CLIENTE, 'Oi! Vi que você ligou.');
+      await flushPromises();
+      emitter.off(BUS_EVENTS.INSERT_INTO_RICH_EDITOR, inserida);
+
+      expect(inserida).not.toHaveBeenCalled();
+      expect(wrapper.vm.message).toBe('');
+    });
   });
 
   it('offers content templates on Twilio WhatsApp when no bot owns the conversation', () => {

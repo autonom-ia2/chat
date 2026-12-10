@@ -18,10 +18,15 @@ class Waha::Ligacoes::Ia::Decisao
     @call = call
   end
 
+  # Se o toque falhar, o atendimento da agente entra na fila do mesmo jeito (e o erro do toque segue): a promessa já
+  # gravada não fica sem ninguém para cumpri-la.
   def agendar(antes_de_atender: nil)
     agente, espera = combinar
-    antes_de_atender&.call
-    atender(agente, espera) if agente
+    begin
+      antes_de_atender&.call
+    ensure
+      atender(agente, espera) if agente
+    end
   end
 
   # A agente que atende esta ligação, ou nil. "Deixar com Bia" no cartão usa para atender já, e a ponte confere de novo

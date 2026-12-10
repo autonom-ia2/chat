@@ -6,9 +6,10 @@ class Waha::Ligacoes::Toque
   VALE = 3.minutes
 
   # A ligação que está tocando agora para esta pessoa, ou nil: quem abre ou recarrega a página no meio do toque (#3530).
-  def self.tocando_para(account, user)
-    account.calls.waha.incoming.where(status: 'ringing', created_at: VALE.ago..).order(id: :desc)
-           .find { |call| Waha::Ligacoes::Caixa.ligada?(call.inbox) && new(call).para?(user) }
+  # `pode_ver` é a regra de quem vê a conversa (a policy), conferida no controller.
+  def self.tocando_para(account, user, pode_ver:)
+    account.calls.waha.incoming.where(status: 'ringing', created_at: VALE.ago..).includes(inbox: :channel).order(id: :desc)
+           .find { |call| Waha::Ligacoes::Caixa.ligada?(call.inbox) && new(call).para?(user) && pode_ver.call(call.conversation) }
   end
 
   def initialize(call)

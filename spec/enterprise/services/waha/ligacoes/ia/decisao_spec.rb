@@ -69,6 +69,14 @@ describe Waha::Ligacoes::Ia::Decisao do
     expect(Waha::Ligacoes::AgenteAtendeJob).to have_been_enqueued.with(call.id, agent.id)
   end
 
+  it 'se o toque falhar, o atendimento da agente entra na fila do mesmo jeito' do
+    regra({ 'business_hours' => 'now' })
+    com_caixa(true)
+
+    expect { described_class.new(call).agendar(antes_de_atender: -> { raise IOError, 'cabo' }) }.to raise_error(IOError)
+    expect(Waha::Ligacoes::AgenteAtendeJob).to have_been_enqueued.with(call.id, agent.id)
+  end
+
   it 'sem agente que atenda, a ligação toca do mesmo jeito' do
     tocou = false
 

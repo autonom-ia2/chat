@@ -108,6 +108,15 @@ RSpec.describe 'WAHA Calls API (#3502)', type: :request do
                                             'tocando_desde' => call.created_at.to_i)
   end
 
+  it 'quem não pode ver a conversa não recebe a ligação que toca, nem os dados do cliente' do
+    call
+    allow(ConversationPolicy).to receive(:new).and_return(instance_double(ConversationPolicy, show?: false))
+
+    get "#{base}/ativa", params: { tocando: 1 }, headers: agent.create_new_auth_token
+
+    expect(response).to have_http_status(:no_content)
+  end
+
   it 'a ligação tocando com alguém da equipe na conversa não toca para outro que abre a página' do
     call
     conversation.update!(assignee: colega)

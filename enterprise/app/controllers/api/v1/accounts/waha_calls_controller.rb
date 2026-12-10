@@ -159,7 +159,7 @@ class Api::V1::Accounts::WahaCallsController < Api::V1::Accounts::BaseController
   private
 
   def tocando_agora
-    call = Waha::Ligacoes::Toque.tocando_para(Current.account, Current.user)
+    call = Waha::Ligacoes::Toque.tocando_para(Current.account, Current.user, pode_ver: ->(conversa) { policy(conversa).show? })
     call ? render(json: Waha::Ligacoes::Dados.de(call).merge(tocando_desde: call.created_at.to_i)) : head(:no_content)
   end
 
