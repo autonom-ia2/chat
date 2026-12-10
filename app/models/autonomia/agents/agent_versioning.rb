@@ -21,9 +21,12 @@ module Autonomia::Agents::AgentVersioning
   # instrução gerada pelo Construtor nunca fica num agente manual, onde a API a mostraria (#1484).
   CAMPOS = %w[name agent_type mode scaffold tone handoff_rule greeting fallback_message starter_questions
               human_card].freeze
-  # As chaves do jsonb `config` que o Construtor escreve, mais a marca de base do segmento (#1429). As demais (topic_map,
-  # model, agenda…) não são versionadas e ficam como estão ao voltar.
-  CHAVES_DA_CONFIG = %w[guardrails voice with_knowledge base].freeze
+  # As chaves do jsonb `config` que o Construtor escreve, mais a marca de base do segmento (#1429) e a origem da voz
+  # (#3622: escolhida pela pessoa ou deduzida do nome). As demais (topic_map, model, agenda…) não são versionadas e ficam
+  # como estão ao voltar.
+  CHAVES_DA_CONFIG = %w[guardrails voice with_knowledge base voz_origem].freeze
+  # Entram no retrato só quando o agente as tem: o retrato de quem não tem fica igual ao das versões de antes delas.
+  CHAVES_SO_SE_EXISTEM = %w[base voz_origem].freeze
   # Guardadas no retrato só para saber se a aplicação mudou algo (`sem_mudanca`); voltar NÃO as devolve.
   # `actuation`: o controller recusa agente interno com canal conectado (`reject_internal_with_channels`), e
   # a volta, que não passa por ele, poderia gravar exatamente esse estado.
@@ -164,7 +167,7 @@ module Autonomia::Agents::AgentVersioning
   def atributos_para_desfazer(versao, colunas, chaves)
     agente = versao.metadata.to_h['agente'].to_h
     atributos = colunas.index_with { |coluna| coluna == 'instruction' ? versao.instruction : agente[coluna] }
-    atributos['config'] = config.to_h.merge(agente['config'].to_h.slice(*chaves)) if chaves.any?
+    atributos['config'] = Autonomia::Agents::VozDoNome.na_volta(config.to_h, agente['config'].to_h.slice(*chaves)) if chaves.any?
     atributos
   end
 
@@ -182,13 +185,12 @@ module Autonomia::Agents::AgentVersioning
     { 'instruction' => instruction.to_s, 'agente' => retrato_da_versao }
   end
 
-  # A marca de base só entra no retrato quando o agente a tem: o retrato de quem não tem fica igual ao das versões de antes
-  # do #1429 (a comparação do Desfazer e de `estado_atual_guardado?` segue valendo para elas).
+  # A marca de base e a origem da voz só entram no retrato quando o agente as tem: o retrato de quem não tem fica igual ao
+  # das versões de antes do #1429 e do #3622 (a comparação do Desfazer e de `estado_atual_guardado?` segue valendo).
   def retrato_da_versao
     atual = config.to_h
-    config_versionada = CHAVES_DA_CONFIG.index_with { |chave| atual[chave] }
-    (CAMPOS + SO_PARA_COMPARAR).index_with { |campo| self[campo] }
-                               .merge('config' => atual.key?('base') ? config_versionada : config_versionada.except('base'))
+    config_versionada = CHAVES_DA_CONFIG.index_with { |chave| atual[chave] }.except(*(CHAVES_SO_SE_EXISTEM - atual.keys))
+    (CAMPOS + SO_PARA_COMPARAR).index_with { |campo| self[campo] }.merge('config' => config_versionada)
   end
 
   def ultima_versao(escopo = instruction_versions)
@@ -240,7 +242,7 @@ module Autonomia::Agents::AgentVersioning
     return retrato_invalido(version) unless Autonomia::Agents::RetratoDaVersao.valido?(agente)
 
     agente.slice(*CAMPOS).merge('instruction' => version.instruction,
-                                'config' => config.to_h.merge(agente['config'].slice(*CHAVES_DA_CONFIG)))
+                                'config' => Autonomia::Agents::VozDoNome.na_volta(config.to_h, agente['config'].slice(*CHAVES_DA_CONFIG)))
   end
 
   # Retrato que não passa na conferência (chave estranha, tipo errado, tipo de agente fora da lista): volta

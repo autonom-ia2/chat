@@ -206,4 +206,15 @@ RSpec.describe Autonomia::Insurance::QuoteAgent::DadosDaCorretora do
       end
     end
   end
+
+  # #3622: a troca do nome da Lia reavalia a voz (dublada aqui; o comportamento está no voz_do_nome_spec).
+  it 'reavalia a voz quando o nome da Lia muda' do
+    lia = criar_lia
+    allow(Autonomia::Agents::VozDoNome).to receive(:depois_da_troca!)
+
+    described_class.new(agent: lia, nome_agente: 'Victor').call
+
+    expect(lia.reload.name).to eq('Victor')
+    expect(Autonomia::Agents::VozDoNome).to have_received(:depois_da_troca!).with(lia, 'Clara')
+  end
 end
