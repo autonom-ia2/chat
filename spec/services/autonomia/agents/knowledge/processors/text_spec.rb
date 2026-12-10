@@ -80,6 +80,18 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Text do
       expect(processor.extract).to eq('Proteção contra roubo.')
     end
 
+    it 'reads a UTF-8 file with the byte order mark as UTF-8 even with zero bytes in it' do
+      stub_bytes("\xEF\xBB\xBF".b + "A,B\n\u0000\u0000C,D\n".b)
+
+      expect(processor.extract).to eq("A,B\n\u0000\u0000C,D\n")
+    end
+
+    it 'does not take zero bytes spread on both sides for UTF-16' do
+      stub_bytes("A\u0000\u0000B\u0000\u0000C\n".b)
+
+      expect(processor.extract).to eq("A\u0000\u0000B\u0000\u0000C\n")
+    end
+
     it 'does not take a UTF-8 file with a stray zero byte for UTF-16' do
       stub_bytes("Proteção contra roubo e furto, cobertura até R$ 50 mil.\u0000\n".b)
 

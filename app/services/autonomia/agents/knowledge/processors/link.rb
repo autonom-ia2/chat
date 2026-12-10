@@ -10,6 +10,7 @@ module Autonomia
         # corte por seção (SiteBlocos); o texto devolvido segue o de antes, agora sem os textos grudados.
         class Link < Base
           include SiteBlocos
+          include IrmaosColados
 
           MAX_BYTES = 5_000_000 # teto defensivo p/ páginas gigantes (aplicado durante o streaming)
           # #3541 — o link que leva a um PDF, Word ou planilha tem o teto do envio pela tela, também durante o download.
@@ -28,16 +29,13 @@ module Autonomia
                                                        application/octet-stream binary/octet-stream application/force-download
                                                        application/x-download application/download]).freeze
           NON_CONTENT = %w[script style noscript template svg iframe nav footer header].freeze
-          BLOCK_TAGS = %w[address article aside blockquote dd details div dl dt figcaption figure form h1 h2 h3 h4 h5 h6
-                          hr li main ol p pre section summary table title tr ul].freeze
+          # BLOCK_TAGS (as tags que viram parágrafo no texto) vem do SiteBlocos, que lê a mesma árvore em blocos.
           # Quebra de linha, tab e espaço não separável (U+00A0) do código-fonte valem um espaço comum (fora de <pre>).
           SOURCE_WHITESPACE = "\r\n\t\u00A0".freeze
           HTML_TYPES = %w[text/html application/xhtml+xml].freeze
           OCIDENTAIS = [Encoding::ISO_8859_1, Encoding::US_ASCII].freeze
           # O navegador procura o <meta charset> só no começo da página (WHATWG: 1024 bytes).
           INICIO_DO_META = 1024
-          # Elemento seguido direto por outro elemento (o comentário entre eles não conta), fora de <pre>.
-          IRMAOS_COLADOS = '//*[not(ancestor-or-self::pre)][following-sibling::node()[not(self::comment())][1][self::*]]'.freeze
 
           # #3541 — `arquivos: false` lê só página, como antes: a ferramenta do Guia (GuiaPagina) lê no meio do atendimento, onde
           # baixar 25 MB e passar OCR num PDF escaneado não cabem no turno.
@@ -123,17 +121,10 @@ module Autonomia
               node.content = node.content.tr(SOURCE_WHITESPACE, '    ')
             end
             doc.css('br').each { |node| node.replace(doc.create_text_node("\n")) }
-            separar_irmaos(doc)
+            separar_irmaos(doc) # #3618 (IrmaosColados)
             texto = paragraphs(mark_blocks(doc.dup).text)
             entregar_blocos(referencia: texto) { blocos_do_site(doc) }
             texto
-          end
-
-          # #3618 — dois elementos lado a lado, sem nada entre eles no código (`<b>…esfria.</b><span>A mensagem…</span>`,
-          # o botão seguido do texto), que a folha de estilo costuma mostrar um embaixo do outro: o texto deles grudava
-          # ("esfria.A mensagem", "empresaNão sabe"). Um espaço entre os dois, decidido pela árvore, não pelo texto.
-          def separar_irmaos(doc)
-            doc.xpath(IRMAOS_COLADOS).each { |node| node.add_next_sibling(doc.create_text_node(' ')) }
           end
 
           # #3541 — o corpo chega em bytes (o tempfile do SafeFetch é binário, e o Marcel, ao olhar o tipo, também o deixa

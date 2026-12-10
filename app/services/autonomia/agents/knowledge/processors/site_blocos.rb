@@ -20,6 +20,11 @@ module Autonomia::Agents::Knowledge::Processors::SiteBlocos
   # Dentro da célula, um destes faz da tabela um esqueleto de página, não uma tabela de dados.
   ESQUELETO = './/h1|.//h2|.//h3|.//h4|.//h5|.//h6|.//ul|.//ol|.//table'.freeze
   PROFUNDIDADE_MAXIMA = 64
+  # As tags que viram parágrafo no texto da página (Link#mark_blocks) e bloco aqui.
+  BLOCK_TAGS = %w[address article aside blockquote dd details div dl dt figcaption figure form h1 h2 h3 h4 h5 h6
+                  hr li main ol p pre section summary table title tr ul].freeze
+  # Mais as partes da tabela e do documento, que aqui também fecham o parágrafo.
+  BLOCOS = (BLOCK_TAGS + %w[td th tbody thead tfoot caption body html head]).to_set.freeze
 
   private
 
@@ -58,7 +63,7 @@ module Autonomia::Agents::Knowledge::Processors::SiteBlocos
   end
 
   def bloco?(nome)
-    self.class::BLOCK_TAGS.include?(nome) || %w[td th tbody thead tfoot body html head].include?(nome)
+    BLOCOS.include?(nome)
   end
 
   def acrescentar_titulo(blocos, elemento)
@@ -78,15 +83,20 @@ module Autonomia::Agents::Knowledge::Processors::SiteBlocos
     blocos << bloco_de_paragrafo(texto) if texto.present?
   end
 
-  # Cada <li> é um item; a lista dentro dele vem logo depois, também item por item.
+  # Cada <li> é um item; a lista dentro dele vem logo depois, também item por item. O que está na lista fora de um <li>
+  # (o link ou o bloco que o construtor de site pôs direto no <ul>) também é item: nada da lista some.
   def itens_do_site(lista, profundidade)
     return [em_uma_linha(lista.text)].compact_blank if profundidade > PROFUNDIDADE_MAXIMA
 
-    lista.xpath('./li').flat_map do |item|
-      dentro = item.xpath('./ul|./ol')
-      proprio = em_uma_linha(item.children.reject { |filho| dentro.include?(filho) }.map(&:text).join)
-      [proprio.presence, *dentro.flat_map { |sublista| itens_do_site(sublista, profundidade + 1) }].compact
+    lista.children.flat_map do |item|
+      item.element? && item.name == 'li' ? itens_do_li(item, profundidade) : [em_uma_linha(item.text)].compact_blank
     end
+  end
+
+  def itens_do_li(item, profundidade)
+    dentro = item.xpath('./ul|./ol')
+    proprio = em_uma_linha(item.children.reject { |filho| dentro.include?(filho) }.map(&:text).join)
+    [proprio.presence, *dentro.flat_map { |sublista| itens_do_site(sublista, profundidade + 1) }].compact
   end
 
   def esqueleto?(tabela)
@@ -98,9 +108,16 @@ module Autonomia::Agents::Knowledge::Processors::SiteBlocos
     celulas = linhas.map { |fileira| fileira.xpath('./th|./td').map { |celula| em_uma_linha(celula.text) } }
     return if celulas.flatten.compact_blank.empty?
 
+    acrescentar_legenda(blocos, tabela)
     cabecalho = cabecalho?(linhas.first) ? celulas.shift : []
     bloco = bloco_de_tabela(cabecalho, celulas)
     blocos << bloco if bloco
+  end
+
+  # A legenda da tabela ("Valores para clientes antigos") é parágrafo logo antes dela.
+  def acrescentar_legenda(blocos, tabela)
+    legenda = em_uma_linha(tabela.xpath('./caption').text)
+    blocos << bloco_de_paragrafo(legenda) if legenda.present?
   end
 
   def cabecalho?(fileira)

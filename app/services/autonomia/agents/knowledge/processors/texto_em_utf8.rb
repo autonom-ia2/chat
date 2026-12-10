@@ -14,6 +14,8 @@ module Autonomia::Agents::Knowledge::Processors::TextoEmUtf8
   # Texto latino em UTF-16 tem um zero a cada dois bytes; um zero solto num arquivo UTF-8 (lixo de cópia) não o torna
   # UTF-16. Abaixo de 1 zero a cada PROPORCAO_DE_ZEROS bytes, segue a leitura de antes.
   PROPORCAO_DE_ZEROS = 8
+  # Os zeros de um lado pelo menos LADO_DOMINANTE vezes os do outro: no UTF-16 de texto latino, o outro lado não tem zero.
+  LADO_DOMINANTE = 4
 
   private
 
@@ -21,10 +23,12 @@ module Autonomia::Agents::Knowledge::Processors::TextoEmUtf8
     bytes = bytes.b
     return utf16(bytes.byteslice(2..), BOM_UTF16[bytes.byteslice(0, 2)]) if BOM_UTF16.key?(bytes.byteslice(0, 2))
 
-    ordem = ordem_utf16(bytes)
-    return utf16(bytes, ordem) if ordem
+    if bytes.start_with?(BOM_UTF8)
+      bytes = bytes.byteslice(BOM_UTF8.bytesize..)
+    elsif (ordem = ordem_utf16(bytes))
+      return utf16(bytes, ordem)
+    end
 
-    bytes = bytes.byteslice(BOM_UTF8.bytesize..) if bytes.start_with?(BOM_UTF8)
     text = bytes.force_encoding(Encoding::UTF_8)
     return text if text.valid_encoding?
 
@@ -35,14 +39,20 @@ module Autonomia::Agents::Knowledge::Processors::TextoEmUtf8
     bytes.force_encoding(ordem).encode(Encoding::UTF_8, invalid: :replace, undef: :replace, replace: '')
   end
 
-  # UTF-16 sem marca: muitos bytes zero, e eles caem mais de um lado (o ímpar no little-endian, o do Windows; o par no
-  # big-endian). Com poucos ou nenhum, nil: segue a leitura de antes.
+  # UTF-16 sem marca: muitos bytes zero, quase todos de um lado só (o ímpar no little-endian, o do Windows; o par no
+  # big-endian). Com poucos zeros, ou espalhados dos dois lados (binário, lixo), nil: segue a leitura de antes.
   def ordem_utf16(bytes)
     amostra = bytes.byteslice(0, AMOSTRA).bytes
-    pares, impares = amostra.each_with_index.select { |byte, _| byte == ZERO }.partition { |_, indice| indice.even? }
-    return if (pares.size + impares.size) * PROPORCAO_DE_ZEROS < amostra.size || amostra.size < 2
+    pares, impares = amostra.each_with_index.select { |byte, _| byte == ZERO }.partition { |_, indice| indice.even? }.map(&:size)
+    return if (pares + impares).zero? || (pares + impares) * PROPORCAO_DE_ZEROS < amostra.size
 
-    impares.size >= pares.size ? Encoding::UTF_16LE : Encoding::UTF_16BE
+    lado_dominante(pares, impares)
+  end
+
+  def lado_dominante(pares, impares)
+    return Encoding::UTF_16LE if impares >= pares * LADO_DOMINANTE
+
+    Encoding::UTF_16BE if pares >= impares * LADO_DOMINANTE
   end
 
   def from_windows1252(line)

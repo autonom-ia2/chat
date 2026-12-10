@@ -32,6 +32,20 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Link do
     expect(texto).to eq('Fale com a equipe pelo WhatsApp.')
   end
 
+  it 'keeps a word split across two tags whole', :aggregate_failures do
+    expect(ler('<p><b>Pal</b><i>avra</i> inteira.</p>').first).to eq('Palavra inteira.')
+    expect(ler('<pre><b>Fim.</b><i>Outra</i></pre>').first).to eq('Fim.Outra')
+  end
+
+  it 'does not take quadratic time on a page with thousands of sibling elements' do
+    html = "<div>#{'<b>Item.</b>' * 20_000}</div>"
+
+    texto = nil
+    # Linear, isto leva frações de segundo; com o XPath quadrático da primeira versão, mais de um minuto.
+    expect(Benchmark.realtime { texto, = ler(html) }).to be < 10
+    expect(texto.split.size).to eq(20_000)
+  end
+
   it 'gives no blocks with the flag off' do
     _, blocos = ler('<h1>Clínica Vida</h1><p>Atendemos de segunda a sexta.</p>')
 
@@ -85,6 +99,19 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Link do
 
       expect(blocos).to eq([{ tipo: :tabela, texto: "Plano: Básico | Preço: R$ 50\nPlano: Ouro | Preço: R$ 90",
                               itens: ['Plano: Básico | Preço: R$ 50', 'Plano: Ouro | Preço: R$ 90'] }])
+    end
+
+    it 'keeps the caption of a table as a paragraph before it' do
+      _, blocos = ler('<table><caption>Valores para clientes antigos</caption><tr><th>Plano</th></tr><tr><td>Ouro</td></tr></table>')
+
+      expect(blocos).to eq([{ tipo: :paragrafo, texto: 'Valores para clientes antigos' },
+                            { tipo: :tabela, texto: 'Plano: Ouro', itens: ['Plano: Ouro'] }])
+    end
+
+    it 'keeps what a list holds outside its items' do
+      _, blocos = ler('<ul><li>Plano Básico</li><div>Plano Ouro R$ 90</div></ul>')
+
+      expect(blocos).to eq([{ tipo: :paragrafo, texto: "Plano Básico\nPlano Ouro R$ 90", itens: ['Plano Básico', 'Plano Ouro R$ 90'] }])
     end
 
     it 'reads a table without a header row as rows of cells' do
