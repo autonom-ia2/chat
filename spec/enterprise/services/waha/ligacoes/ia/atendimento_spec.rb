@@ -28,7 +28,7 @@ describe Waha::Ligacoes::Ia::Atendimento do
     expect(call.reload).to have_attributes(status: 'in_progress', accepted_by_agent_id: nil, started_at: be_present)
     expect(call.meta).to include('agente_ia' => agent.id)
     expect(call.meta).not_to have_key(Waha::Ligacoes::Atendimento::RESERVA)
-    expect(Waha::Ligacoes::LinhaDaConversa).to have_received(:atualizar!).with(inbox, 'C1', 'answered', 'agente' => 'Bia')
+    expect(Waha::Ligacoes::LinhaDaConversa).to have_received(:atualizar!).with(inbox, 'C1', 'answered', 'agente' => 'Bia', 'agente_ia' => true)
   end
 
   it 'desiste em silêncio quando alguém da equipe reservou antes' do

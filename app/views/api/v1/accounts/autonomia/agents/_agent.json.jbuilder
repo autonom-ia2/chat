@@ -82,5 +82,16 @@ json.instruction agent.instruction if agent.manual?
 # instrução (foi finalizado). Usado pelo PanelTest para avisar que um rascunho não-finalizado ainda
 # não reflete o comportamento real. IP OCULTO preservado: expõe presença, não conteúdo.
 json.has_instruction agent.instruction.present?
+# #3530 — a linha e a gaveta "Ligações" da página e, na lista, o "· atende ligações" do cartão: a regra, o canal que
+# recebe ligação e se a conta tem a chave de IA dela. Sem as flags `agente_de_voz` e `ligacoes_no_painel`, não vem (e
+# nada é lido). Com elas, a chave e a parada da conta vêm uma vez por resposta (a lista passa `ligacoes_da_conta`) e as
+# caixas, dos vínculos já carregados.
+conta_ligacoes = if local_assigns.key?(:ligacoes_da_conta)
+                   local_assigns[:ligacoes_da_conta]
+                 else
+                   Autonomia::Agents::LigacoesNaTela.da_conta(agent.account)
+                 end
+ligacoes = Autonomia::Agents::LigacoesNaTela.para(agent, conta: conta_ligacoes) if conta_ligacoes
+json.ligacoes ligacoes if ligacoes
 json.created_at agent.created_at
 json.updated_at agent.updated_at

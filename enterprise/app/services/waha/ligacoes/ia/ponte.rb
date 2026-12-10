@@ -60,10 +60,18 @@ class Waha::Ligacoes::Ia::Ponte
 
   def abrir_sessao
     chave = @ligacao.chave
-    # O ApiBaseGuard consulta o DNS (Resolv em Ruby puro): fora do laço, como o resto do Rails.
-    @openai = Conexao.abrir(fora_do_laco { Sessao.endereco(chave) }, cabecalhos: Sessao.cabecalhos(chave))
+    @openai = abrir_openai(chave)
     @openai.enviar_json(fora_do_laco { @ligacao.sessao })
     @openai.enviar_json(Sessao.falar(fora_do_laco { @ligacao.saudacao }))
+  end
+
+  # A OpenAI recusa a chave revogada ou errada já na abertura do WebSocket (HTTP 401), antes de qualquer evento.
+  # O ApiBaseGuard (dentro de Sessao.endereco) consulta o DNS (Resolv em Ruby puro): fora do laço, como o resto do Rails.
+  def abrir_openai(chave)
+    Conexao.abrir(fora_do_laco { Sessao.endereco(chave) }, cabecalhos: Sessao.cabecalhos(chave))
+  rescue Async::WebSocket::ConnectionError => e
+    fora_do_laco { @ligacao.nao_pode_atender(Autonomia::Agents::Voz::Parada::CHAVE_INVALIDA) } if e.response&.status == 401
+    raise
   end
 
   def abrir_motor

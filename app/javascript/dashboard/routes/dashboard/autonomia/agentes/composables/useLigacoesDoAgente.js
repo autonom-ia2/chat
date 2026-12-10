@@ -3,9 +3,11 @@ import { useRoute, useRouter } from 'vue-router';
 import { useStore } from 'dashboard/composables/store';
 import AutonomiaAgentsAPI from 'dashboard/api/autonomia/agents';
 import { generateMutationTypes } from 'dashboard/store/storeFactory';
+import { destinoDaChave } from 'dashboard/components-next/conversa-canal/ligacao/ligacao';
 
 // #3530 — as ligações de voz do agente: a linha e a gaveta "Ligações" da página do agente.
-//   ler:    agente.ligacoes = { regra, canal: { id, nome, recebe_ligacao, whatsapp, com_horario }, chave_propria, voz }
+//   ler:    agente.ligacoes = { regra, canal: { id, nome, recebe_ligacao, whatsapp, com_horario }, chave_propria, voz,
+//           parada } (`parada`: 'sem_credito' ou 'chave_invalida' quando a OpenAI recusou a última ligação)
 //           (só vem com a flag `agente_de_voz`; `regra` é nil enquanto o agente nunca ativou ligações)
 //   salvar: PATCH do agente com { config: { calls: regra } }; o servidor mescla com o resto do config e confere a regra
 //           (Autonomia::Agents::LigacoesDoAgente).
@@ -30,6 +32,14 @@ export const REGRA_PADRAO = Object.freeze({
 
 export const lerLigacoes = agente => agente?.ligacoes || null;
 
+// A OpenAI recusou a chave da conta na última ligação: a agente está ligada, mas parada (mensagens e ligações).
+export const PARADAS = ['sem_credito', 'chave_invalida'];
+// A parada da página inteira (o topo e a faixa), ou null.
+export const paradaDaAgente = ligacoes =>
+  ligacoes?.chave_propria && PARADAS.includes(ligacoes.parada)
+    ? ligacoes.parada
+    : null;
+
 // A regra para a gaveta: a gravada, ou o padrão da primeira vez.
 export const regraParaEditar = ligacoes => {
   const regra = ligacoes?.regra;
@@ -48,7 +58,8 @@ const nuncaAtende = ligacoes => {
 };
 
 // O estado da linha, na ordem em que a pessoa precisa resolver: sem canal, canal sem ligação, nunca ativou, desligou
-// o atender, o agente desligado no topo da página (`atende: false`), falta a chave da conta, tudo certo.
+// o atender, o agente desligado no topo da página (`atende: false`), falta a chave da conta, a OpenAI recusou a chave
+// (sem crédito ou chave que não vale mais), tudo certo.
 export const estadoDasLigacoes = ligacoes => {
   if (!ligacoes) return null;
   if (!ligacoes.canal) return 'sem_canal';
@@ -57,6 +68,7 @@ export const estadoDasLigacoes = ligacoes => {
   if (!ligacoes.regra.inbound || nuncaAtende(ligacoes)) return 'nao_atende';
   if (ligacoes.atende === false) return 'agente_desligado';
   if (!ligacoes.chave_propria) return 'sem_chave';
+  if (PARADAS.includes(ligacoes.parada)) return ligacoes.parada;
   return 'ligado';
 };
 
@@ -102,8 +114,10 @@ export function useSalvarLigacoes() {
   return { salvando, salvar };
 }
 
-// Os caminhos para fora da página. Os dois voltam sozinhos para cá: depois de colocar a chave (IntegrationHooks) e
-// depois de ligar as ligações na aba da caixa (LigacoesDaCaixa), os dois lendo `voltar`.
+// Os caminhos para fora da página. Os dois voltam sozinhos para cá: depois de salvar a chave (ChaveDaIaDaConta, pelo
+// voltarDaChave) e depois de ligar as ligações na aba da caixa (LigacoesDaCaixa), os dois lendo `voltar`.
+// `resolverAChave(motivo)` é o mesmo caminho das ligações gravadas (#3508): sem crédito abre a cobrança da OpenAI (só lá
+// se põe crédito); chave recusada vai à página da chave, que diz por que a pessoa está ali e volta para cá ao salvar.
 export function useCaminhosDasLigacoes() {
   const router = useRouter();
   const route = useRoute();
@@ -123,5 +137,12 @@ export function useCaminhosDasLigacoes() {
       query: { voltar: route.fullPath, ...(nome ? { nome } : {}) },
     });
 
-  return { colocarChave, abrirCaixa };
+  const resolverAChave = motivo => {
+    const destino = destinoDaChave(motivo, route.fullPath);
+    if (destino.link)
+      window.open(destino.link, '_blank', 'noopener,noreferrer');
+    else router.push(destino.rota);
+  };
+
+  return { colocarChave, abrirCaixa, resolverAChave };
 }

@@ -123,8 +123,10 @@ class Waha::Ligacoes::Ia::Atendimento
       @call.broadcast_voice_call_event('accepted', accepted_by_agent_id: nil, accepted_by_agent_name: @agent.name, agente_ia: true)
       true
     end
-    Waha::Ligacoes::LinhaDaConversa.atualizar!(@call.inbox, @call.provider_call_id, 'answered', 'agente' => @agent.name) if confirmou
-    confirmou
+    return false unless confirmou
+
+    Waha::Ligacoes::LinhaDaConversa.atualizar!(@call.inbox, @call.provider_call_id, 'answered', 'agente' => @agent.name, 'agente_ia' => true)
+    true
   end
 
   def marcar_conversa
@@ -136,7 +138,7 @@ class Waha::Ligacoes::Ia::Atendimento
     return unless @call.status == 'completed'
 
     Waha::Ligacoes::LinhaDaConversa.atualizar!(@call.inbox, @call.provider_call_id, 'ended',
-                                               'agente' => @agent.name, 'duracao' => @call.duration_seconds,
+                                               'agente' => @agent.name, 'agente_ia' => true, 'duracao' => @call.duration_seconds,
                                                'caiu' => Waha::Ligacoes::Status::CAIU.include?(@call.end_reason) || nil)
   end
 

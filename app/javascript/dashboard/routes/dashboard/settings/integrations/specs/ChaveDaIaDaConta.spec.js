@@ -113,7 +113,7 @@ describe('ChaveDaIaDaConta', () => {
 
     expect(wrapper.find('[data-passos]').exists()).toBe(true);
     expect(wrapper.get('[data-veio-da-ligacao]').text()).toContain(
-      'Você veio das ligações de Bia.'
+      'Bia já pode atender as ligações.'
     );
     expect(wrapper.get('[data-salvar-chave]').text()).toContain(
       TEXTO.SALVAR_E_VOLTAR_DE_ONDE_VEIO
@@ -136,6 +136,33 @@ describe('ChaveDaIaDaConta', () => {
       params: { accountId: '1' },
     });
     expect(dispatch['integrations/createHook']).not.toHaveBeenCalled();
+  });
+
+  it('com chave já salva, a faixa ainda tem saída: "Voltar sem trocar a chave" (#3530)', async () => {
+    const { wrapper, dispatch } = montar({
+      hooks: [{ id: 5, status: true, settings: { api_key: 'sk-velha' } }],
+      enabled: true,
+      query: { voltar: '/app/accounts/1/agents/7' },
+    });
+
+    const saida = wrapper.get('[data-voltar-sem-ativar]');
+    expect(saida.text()).toBe(TEXTO.VOLTAR_SEM_TROCAR);
+    await saida.trigger('click');
+
+    expect(push).toHaveBeenCalledWith('/app/accounts/1/agents/7');
+    expect(dispatch['integrations/updateHook']).not.toHaveBeenCalled();
+  });
+
+  it('chave recusada (o registro fica, a IA desligada): a saída continua "Voltar sem ativar"', () => {
+    const { wrapper } = montar({
+      hooks: [{ id: 5, status: true, settings: { api_key: 'sk-velha' } }],
+      enabled: false,
+      query: { voltar: '/app/accounts/1/agents/7', motivo: 'chave_invalida' },
+    });
+
+    expect(wrapper.get('[data-voltar-sem-ativar]').text()).toBe(
+      TEXTO.VOLTAR_SEM_ATIVAR
+    );
   });
 
   it('trocar a chave mantém o endereço já salvo e religa a IA', async () => {

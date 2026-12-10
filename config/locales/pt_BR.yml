@@ -372,9 +372,14 @@ pt_BR:
       conversation_audience_ready: 'Seu público pelas conversas terminou'
       voice_call_missed: 'Chamada perdida · %{inbox_name}'
       ia_da_conta: 'IA da conta'
+      ia_da_conta_ligacao: '%{agente} parou de atender ligações'
     ia_da_conta:
       chave_invalida: 'A OpenAI recusou a chave. O resumo das ligações está parado até trocar a chave.'
       sem_credito: 'Acabou o crédito na OpenAI. O resumo das ligações volta sozinho quando houver crédito.'
+      ligacao:
+        sem_chave: 'Falta a chave da IA da conta. Toque para abrir a página de %{agente} e colocar a chave.'
+        sem_credito: 'Acabou o crédito da IA. Toque para abrir a página de %{agente} e colocar crédito.'
+        chave_invalida: 'A chave da IA não vale mais. Toque para abrir a página de %{agente} e trocar a chave.'
     attachment: 'Anexo'
     no_content: 'Sem conteúdo'
     conversation_audience:

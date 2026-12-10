@@ -46,6 +46,13 @@ const props = defineProps({
   // A pessoa já está na conversa desta ligação: o atalho "Ir para a conversa" some (Recusar
   // e Diminuir ficam).
   naConversa: { type: Boolean, default: false },
+  // #3530: a agente de IA que atende se ninguém atender ('' = nenhuma) e em quantos toques (0 = já vai atender).
+  agente: { type: String, default: '' },
+  toquesDaAgente: { type: Number, default: null },
+  // Quem atendeu foi a agente de IA: a equipe só acompanha, pela conversa.
+  agenteIa: { type: Boolean, default: false },
+  // A agente ia atender e não conseguiu: a ligação volta para a pessoa.
+  agenteFalhou: { type: String, default: '' },
   // Espera e passar para colega (#3512).
   // O motor da caixa sabe pôr em espera (anuncia "hold"): sem isso, os botões Espera e Passar não aparecem.
   espera: { type: Boolean, default: false },
@@ -90,6 +97,7 @@ const emit = defineEmits([
   'fechar',
   'escrever',
   'irParaConversa',
+  'deixarComAgente',
   'diminuir',
   'aumentar',
   'espera',
@@ -155,6 +163,9 @@ const fechaSo = computed(() =>
     ESTADOS.PASSAGEM_DESFEITA,
   ].includes(e.value)
 );
+const comAgenteIa = computed(
+  () => e.value === ESTADOS.POR_COLEGA && props.agenteIa
+);
 const mostraIrParaConversa = computed(
   () =>
     props.conversaId &&
@@ -171,16 +182,41 @@ const acoesDeSaida = computed(
 const chamando = computed(() =>
   props.saida ? textoDeChamando(e.value, props.contato.nome, tx) : ''
 );
-
+// Quem atendeu foi a agente de IA: acompanhar na conversa é o passo principal, e Fechar fica ao lado.
+const acompanharNaConversa = computed(
+  () => comAgenteIa.value && Boolean(props.conversaId) && !props.naConversa
+);
+// Na própria conversa, tocando: o cartão fica deitado na largura da coluna, baixo, para não esconder as mensagens.
+// Uma linha com quem liga e "Tocando", o aviso da agente (se houver) e os botões lado a lado. Depois que a agente de
+// IA atende, o cartão sai da conversa (JanelaDaLigacaoWaha): o balão da ligação, com as falas ao vivo, está ali.
+const deitado = computed(() => props.naConversa && tocando.value);
 // Recusar derruba a ligação também no celular: fica escondido atrás de uma confirmação.
 const confirmandoRecusa = ref(false);
 // "Vou atender no celular" não mexe na ligação: só lembra de pegar o celular e fecha o cartão.
 const indoProCelular = ref(false);
+// "Passar para Bia" fica no lugar de Recusar: com a agente de IA, recusar derrubaria a ligação que ela pode atender.
+// Quem recebe uma passagem de colega (#3512) já está com uma ligação atendida: a agente não entra.
+const mostraDeixarComAgente = computed(
+  () =>
+    tocando.value &&
+    Boolean(props.agente) &&
+    props.toquesDaAgente !== 0 &&
+    !confirmandoRecusa.value &&
+    !souQuemRecebe.value
+);
+// A agente já está atendendo: "Atender" vira a opção de passar na frente dela, sem destaque.
+const agenteAtendendo = computed(
+  () => tocando.value && Boolean(props.agente) && props.toquesDaAgente === 0
+);
 // O rodapé: "Ir para a conversa" depende de onde a pessoa está; Recusar, Encerrar (na espera)
 // e Diminuir, só do estado. Quem recebe uma passagem não recusa (tem "Agora não"), e a lista
 // de colegas aberta esconde o rodapé.
 const mostraRecusar = computed(
-  () => tocando.value && !confirmandoRecusa.value && !souQuemRecebe.value
+  () =>
+    tocando.value &&
+    !props.agente &&
+    !confirmandoRecusa.value &&
+    !souQuemRecebe.value
 );
 const mostraRodape = computed(
   () =>
@@ -188,6 +224,7 @@ const mostraRodape = computed(
     !escolhendo.value &&
     (mostraIrParaConversa.value ||
       mostraRecusar.value ||
+      mostraDeixarComAgente.value ||
       emEspera.value ||
       emLigacao.value)
 );
@@ -262,7 +299,40 @@ const aviso = computed(() => {
     return {
       tom: 'verde',
       icone: 'i-ph-device-mobile-bold',
-      titulo: tx('PEGUE_O_CELULAR'),
+      // Com a agente marcada, a pessoa sabe quanto tempo tem antes de ela atender.
+      titulo:
+        props.agente && props.toquesDaAgente
+          ? t(
+              'LIGACAO_NO_PAINEL.CARTAO.PEGUE_O_CELULAR_COM_AGENTE',
+              { nome: props.agente, n: props.toquesDaAgente },
+              props.toquesDaAgente
+            )
+          : tx('PEGUE_O_CELULAR'),
+    };
+  if (tocando.value && props.agente && props.toquesDaAgente !== null)
+    return {
+      tom: 'verde',
+      icone: 'i-ph-sparkle-bold',
+      titulo: props.toquesDaAgente
+        ? t(
+            'LIGACAO_NO_PAINEL.CARTAO.AGENTE_ATENDE_EM',
+            { nome: props.agente, n: props.toquesDaAgente },
+            props.toquesDaAgente
+          )
+        : tx('AGENTE_ATENDE_AGORA', { nome: props.agente }),
+    };
+  if (tocando.value && props.agenteFalhou)
+    return {
+      tom: 'ambar',
+      icone: 'i-ph-warning-bold',
+      titulo: tx('AGENTE_NAO_CONSEGUIU', { nome: props.agenteFalhou }),
+    };
+  if (comAgenteIa.value)
+    return {
+      tom: 'verde',
+      icone: 'i-ph-sparkle-bold',
+      titulo: tx('AGENTE_ATENDEU_TITULO', { nome: props.colega }),
+      texto: tx('AGENTE_ATENDEU_TEXTO'),
     };
   if (problemaAoReceber.value)
     return {
@@ -553,15 +623,17 @@ const BOTAO = 'flex-1 !h-11';
 
   <div
     v-else
-    class="dark flex flex-col gap-4 p-4 bg-n-call-widget rounded-2xl shadow-xl outline outline-1 outline-n-call-widget-border"
+    class="dark flex flex-col p-4 bg-n-call-widget rounded-2xl shadow-xl outline outline-1 outline-n-call-widget-border"
+    :class="deitado ? 'gap-3' : 'gap-4'"
     role="dialog"
     :aria-label="tx('TIPO')"
+    :data-deitado="deitado ? '' : undefined"
   >
-    <!-- Cabeçalho: de onde vem a ligação e o que está acontecendo -->
-    <div class="flex items-center gap-2 min-w-0">
+    <!-- Cabeçalho: de onde vem a ligação e o que está acontecendo (deitado, o selo vai na linha de quem liga) -->
+    <div v-if="!deitado" class="flex items-center gap-2 min-w-0">
       <Icon icon="i-ri-whatsapp-fill" class="size-4 shrink-0 text-n-teal-10" />
       <span class="text-sm text-n-call-widget-sub-text truncate flex-1 min-w-0">
-        {{ caixa ? `${tx('TIPO')} · ${caixa}` : tx('TIPO') }}
+        {{ caixa || tx('TIPO') }}
       </span>
       <span
         v-if="selo.texto"
@@ -583,7 +655,7 @@ const BOTAO = 'flex-1 !h-11';
       <Avatar
         :src="contato.avatar"
         :name="contato.nome"
-        :size="48"
+        :size="deitado ? 40 : 48"
         rounded-full
       />
       <div class="min-w-0 flex-1">
@@ -599,6 +671,18 @@ const BOTAO = 'flex-1 !h-11';
           {{ contato.telefone }}
         </p>
       </div>
+      <span
+        v-if="deitado"
+        class="flex items-center gap-1.5 text-sm font-medium shrink-0"
+        :class="selo.cor"
+        aria-live="assertive"
+      >
+        <span
+          class="size-2 rounded-full bg-current animate-pulse"
+          aria-hidden="true"
+        />
+        {{ selo.texto }}
+      </span>
     </div>
 
     <!-- Colega recebendo: quem passou e o contexto da conversa -->
@@ -637,7 +721,7 @@ const BOTAO = 'flex-1 !h-11';
     </div>
 
     <p
-      v-else-if="tocando && !indoProCelular"
+      v-else-if="tocando && !indoProCelular && !deitado"
       class="mb-0 text-sm text-n-call-widget-sub-text"
     >
       {{
@@ -704,8 +788,8 @@ const BOTAO = 'flex-1 !h-11';
 
     <div
       v-else-if="aviso"
-      class="flex gap-3 p-3 rounded-xl outline outline-1"
-      :class="TONS[aviso.tom]"
+      class="flex gap-3 rounded-xl outline outline-1"
+      :class="[TONS[aviso.tom], deitado ? 'px-3 py-2.5' : 'p-3']"
       role="status"
     >
       <Spinner
@@ -796,13 +880,14 @@ const BOTAO = 'flex-1 !h-11';
     <div
       v-else-if="!escolhendo"
       class="flex gap-2"
-      :class="
-        (tocando ||
+      :class="[
+        ((tocando && !deitado) ||
           problemaNoMicrofone ||
           acabouSemConversa ||
           CLIENTE_NA_MUSICA.includes(e)) &&
-        'flex-col'
-      "
+          'flex-col',
+        deitado && 'flex-wrap',
+      ]"
     >
       <template v-if="tocando && souQuemRecebe">
         <NextButton
@@ -830,12 +915,26 @@ const BOTAO = 'flex-1 !h-11';
 
       <template v-else-if="tocando">
         <NextButton
+          v-if="agenteAtendendo"
+          ref="atender"
+          :label="tx('ATENDER_NO_LUGAR', { nome: agente })"
+          icon="i-ph-phone-fill"
+          slate
+          faded
+          lg
+          class="!h-11"
+          :class="deitado && 'flex-1'"
+          @click="emit('atender')"
+        />
+        <NextButton
+          v-else
           ref="atender"
           :label="tx('ATENDER')"
           icon="i-ph-phone-fill"
           teal
           lg
           class="!h-11"
+          :class="deitado && 'flex-1'"
           @click="emit('atender')"
         />
         <NextButton
@@ -845,8 +944,32 @@ const BOTAO = 'flex-1 !h-11';
           faded
           lg
           class="!h-11"
+          :class="deitado && 'flex-1'"
           @click="indoProCelular = true"
         />
+        <!-- Deitado, o "Passar para Bia" (ou Recusar) fica na mesma linha dos outros botões -->
+        <template v-if="deitado">
+          <NextButton
+            v-if="mostraDeixarComAgente"
+            :label="tx('PASSAR_PARA', { nome: agente })"
+            icon="i-lucide-sparkles"
+            teal
+            faded
+            lg
+            class="!h-11 flex-1"
+            data-deixar-com-agente
+            @click="emit('deixarComAgente')"
+          />
+          <NextButton
+            v-else-if="mostraRecusar"
+            :label="tx('RECUSAR')"
+            ruby
+            faded
+            lg
+            class="!h-11 flex-1"
+            @click="confirmandoRecusa = true"
+          />
+        </template>
       </template>
 
       <NextButton
@@ -1045,6 +1168,26 @@ const BOTAO = 'flex-1 !h-11';
         />
       </template>
 
+      <template v-else-if="acompanharNaConversa">
+        <NextButton
+          :label="tx('ACOMPANHAR_NA_CONVERSA')"
+          icon="i-ph-chat-circle-text-bold"
+          blue
+          lg
+          class="!h-11"
+          data-acompanhar-na-conversa
+          @click="emit('irParaConversa')"
+        />
+        <NextButton
+          :label="tx('FECHAR')"
+          slate
+          faded
+          lg
+          class="!h-11"
+          @click="emit('fechar')"
+        />
+      </template>
+
       <NextButton
         v-else-if="fechaSo"
         :label="tx('FECHAR')"
@@ -1058,7 +1201,7 @@ const BOTAO = 'flex-1 !h-11';
 
     <!-- Rodapé: ir para a conversa; recusar (tocando) ou diminuir (em ligação) -->
     <div
-      v-if="mostraRodape"
+      v-if="mostraRodape && !deitado"
       class="flex items-center justify-between gap-2 -mx-1 -mb-1"
     >
       <NextButton
@@ -1071,7 +1214,17 @@ const BOTAO = 'flex-1 !h-11';
         @click="emit('irParaConversa')"
       />
       <NextButton
-        v-if="mostraRecusar"
+        v-if="mostraDeixarComAgente"
+        :label="tx('PASSAR_PARA', { nome: agente })"
+        icon="i-lucide-sparkles"
+        teal
+        ghost
+        class="!h-11 ms-auto"
+        data-deixar-com-agente
+        @click="emit('deixarComAgente')"
+      />
+      <NextButton
+        v-else-if="mostraRecusar"
         :label="tx('RECUSAR')"
         ruby
         ghost

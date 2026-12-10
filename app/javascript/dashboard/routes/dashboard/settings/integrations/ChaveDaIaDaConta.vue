@@ -112,6 +112,8 @@ const salvar = async () => {
   }
 };
 
+// A saída da faixa, com ou sem chave salva: sem o "‹ Integrações" no cabeçalho (#3530), é ela que leva de volta. "Sem
+// trocar a chave" só com a IA ligada; a chave recusada ou desligada (o registro fica) ainda é "Voltar sem ativar".
 const voltarSemAtivar = () => router.push(voltar.value.rota);
 
 // O "Conectar" do cartão da integração traz a pessoa para o campo, em vez de abrir um modal.
@@ -159,13 +161,16 @@ defineExpose({ focar });
         {{ faixa }}
       </p>
       <button
-        v-if="!hook"
         type="button"
         class="min-h-11 px-0 bg-transparent text-body-main font-medium text-n-blue-11"
         data-voltar-sem-ativar
         @click="voltarSemAtivar"
       >
-        {{ t('LIGACAO_NO_PAINEL.CHAVE_DA_IA.VOLTAR_SEM_ATIVAR') }}
+        {{
+          hook && !isCrmAiKeyPending(integration)
+            ? t('LIGACAO_NO_PAINEL.CHAVE_DA_IA.VOLTAR_SEM_TROCAR')
+            : t('LIGACAO_NO_PAINEL.CHAVE_DA_IA.VOLTAR_SEM_ATIVAR')
+        }}
       </button>
     </div>
 

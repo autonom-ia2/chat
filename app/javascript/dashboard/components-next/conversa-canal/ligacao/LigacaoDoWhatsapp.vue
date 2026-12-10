@@ -8,6 +8,10 @@
 // A ligação encerrada da Cloud API (voice_call) usa o mesmo cartão; a feita pela
 // empresa fica do lado dela, no verde, e a sem resposta não fica em vermelho (no app,
 // vermelho é a perdida de quem recebe).
+// #3530: a ligação atendida pela agente de IA traz o selo "Agente de IA" e, enquanto as falas chegam (voice_call.fala),
+// o que está sendo dito. A que a agente ia atender e não pôde diz por quê (sem chave, sem crédito, chave recusada).
+// O que depende do store e da conta (as falas, o caminho para quem administra) fica nos filhos FalasAoVivo e
+// ResolverDaIa, montados só na ligação da agente: a ligação da Cloud e a comum não mudam.
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useMessageContext } from '../../message/provider.js';
@@ -21,11 +25,17 @@ import {
   resumoDaLigacao,
   resumoDaLigacaoDaCloud,
 } from './ligacao';
+import FalasAoVivo from './FalasAoVivo.vue';
+import ResolverDaIa from './ResolverDaIa.vue';
 
 const { contentAttributes, createdAt, call, messageType, conversationId } =
   useMessageContext();
 // #3508: com a gravação (ou o aviso dela), o cartão cresce e mostra o player e o resumo embaixo.
 const comGravacao = computed(() => Boolean(gravacaoDaLigacao(call?.value)));
+// Com o player à vista, a duração fica só nele (#3530: não repete "3 min 12 s" no cabeçalho).
+const comPlayer = computed(() =>
+  Boolean(gravacaoDaLigacao(call?.value)?.guardada)
+);
 const { t } = useI18n();
 
 const resumo = computed(
@@ -94,8 +104,40 @@ const MOTIVOS = {
   caiu: 'LIGACAO_NO_PAINEL.CONVERSA.DETALHE.CAIU',
 };
 
+// Chaves por extenso: a trava de i18n confere cada uma.
+const MOTIVO_DA_IA = {
+  sem_chave: 'LIGACAO_NO_PAINEL.CONVERSA.IA_SEM_CHAVE',
+  sem_credito: 'LIGACAO_NO_PAINEL.CONVERSA.IA_SEM_CREDITO',
+  chave_invalida: 'LIGACAO_NO_PAINEL.CONVERSA.IA_CHAVE_INVALIDA',
+};
+const motivoDaIa = computed(() => {
+  const nao = resumo.value?.iaNaoAtendeu;
+  return nao && MOTIVO_DA_IA[nao.motivo]
+    ? t(MOTIVO_DA_IA[nao.motivo], { nome: nao.nome })
+    : '';
+});
+
+// A agente atendeu e a ligação não acabou: FalasAoVivo mostra o que chega a esta aba.
+const comAgenteEmCurso = computed(
+  () =>
+    resumo.value?.agenteIa &&
+    resumo.value.resultado === 'accepted' &&
+    !resumo.value.encerrada
+);
+
+// A gravação e as falas ao vivo pedem mais espaço; o motivo da IA com o caminho cabe em 320 px sem sair do balão.
+const larguraDoBalao = computed(() => {
+  if (comAgenteEmCurso.value || comGravacao.value) return 'w-[360px]';
+  if (motivoDaIa.value && ligacaoPerdida(resumo.value)) return 'w-[320px]';
+  return 'w-[260px]';
+});
+
 const detalhe = computed(() => {
-  const duracao = duracaoPorExtenso(resumo.value.duracao, t);
+  if (motivoDaIa.value && ligacaoPerdida(resumo.value)) return motivoDaIa.value;
+  // Com o player, a duração já está nele (#3530).
+  const duracao = comPlayer.value
+    ? ''
+    : duracaoPorExtenso(resumo.value.duracao, t);
   if (ninguemAtendeu.value) {
     return esperouPorExtenso.value
       ? t('LIGACAO_NO_PAINEL.CONVERSA.NINGUEM_ATENDEU_LINHA', {
@@ -154,6 +196,11 @@ const titulo = computed(() => {
     });
   }
   if (caiu.value) return t('LIGACAO_NO_PAINEL.CONVERSA.CAIU');
+  if (comAgenteEmCurso.value) {
+    return t('LIGACAO_NO_PAINEL.CONVERSA.AGENTE_NA_LIGACAO', {
+      nome: resumo.value.agente,
+    });
+  }
   if (passada.value) {
     return t('LIGACAO_NO_PAINEL.CONVERSA.PASSADA_TITULO', {
       nome: resumo.value.agente,
@@ -190,15 +237,24 @@ const icone = computed(() => {
     class="flex flex-col max-w-full py-2 ps-2 pe-3 rounded-[10px] shadow-[0_1px_0.5px_rgba(11,20,26,0.13)]"
     :class="[
       deSaida ? 'bg-[#D9FDD3] dark:bg-[#144D37]' : 'bg-white dark:bg-[#242626]',
-      comGravacao ? 'w-[360px]' : 'w-[260px]',
+      larguraDoBalao,
     ]"
     role="note"
-    :aria-label="[titulo, detalhe, hora].filter(Boolean).join(', ')"
+    :aria-label="
+      [
+        titulo,
+        resumo.agenteIa ? t('LIGACAO_NO_PAINEL.CONVERSA.SELO_IA') : '',
+        detalhe,
+        hora,
+      ]
+        .filter(Boolean)
+        .join(', ')
+    "
     data-ligacao-do-whatsapp
   >
     <div class="flex items-center gap-3">
       <span
-        class="grid place-content-center size-10 shrink-0 rounded-full"
+        class="relative grid place-content-center size-10 shrink-0 rounded-full"
         :class="
           perdida
             ? 'bg-[#FDE7E9] dark:bg-[#3B1F24] text-[#EA0038] dark:text-[#F15C6D]'
@@ -207,6 +263,10 @@ const icone = computed(() => {
         aria-hidden="true"
       >
         <span class="size-5" :class="icone" />
+        <span
+          v-if="comAgenteEmCurso"
+          class="absolute -top-0.5 -end-0.5 size-3 rounded-full bg-[#25D366] ring-2 ring-white dark:ring-[#242626] motion-safe:animate-pulse"
+        />
       </span>
       <span class="min-w-0" aria-hidden="true">
         <span
@@ -219,6 +279,14 @@ const icone = computed(() => {
           data-titulo-da-ligacao
         >
           {{ titulo }}
+        </span>
+        <span
+          v-if="resumo.agenteIa"
+          class="inline-flex items-center gap-1 mt-0.5 px-1.5 py-0.5 rounded-md text-[12px] font-medium bg-[#25D366]/15 text-[#008069] dark:text-[#25D366]"
+          data-selo-agente-ia
+        >
+          <span class="i-ph-sparkle-bold size-3.5" />
+          {{ t('LIGACAO_NO_PAINEL.CONVERSA.SELO_IA') }}
         </span>
         <span
           v-if="detalhe"
@@ -235,11 +303,32 @@ const icone = computed(() => {
         </span>
       </span>
     </div>
+
+    <p
+      v-if="motivoDaIa && ligacaoPerdida(resumo)"
+      class="m-0 mt-1 ps-[52px] text-[13px] text-[#3B3B3B] dark:text-[#D1D1D1]"
+      data-cliente-sem-resposta
+    >
+      {{ t('LIGACAO_NO_PAINEL.CONVERSA.CLIENTE_SEM_RESPOSTA') }}
+    </p>
+    <ResolverDaIa
+      v-if="motivoDaIa && ligacaoPerdida(resumo)"
+      :motivo="resumo.iaNaoAtendeu.motivo"
+      :nome="resumo.iaNaoAtendeu.nome"
+      :call-id="call?.id || null"
+      :avisado="call?.adminAvisado === true"
+    />
+    <FalasAoVivo
+      v-if="comAgenteEmCurso"
+      :call-id="resumo.callId"
+      :agente="resumo.agente"
+    />
     <div v-if="comGravacao" class="ps-1">
       <GravacaoDaLigacao
         :call="call"
         :conversation-id="conversationId"
         :hora="hora"
+        :quem-atendeu="resumo.agente || ''"
       />
     </div>
   </div>

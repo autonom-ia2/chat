@@ -92,6 +92,22 @@ class Waha::Ligacoes::Ia::Ligacao
     @ferramentas.executar(nome, argumentos, call_id: call_id)
   end
 
+  # A OpenAI recusou a saudação por falta de crédito ou chave inválida (Voz::Parada): a página da agente mostra que ela
+  # está parada, e a linha da ligação na conversa diz por que ela não atendeu. A ligação segue tocando para a equipe.
+  def nao_pode_atender(motivo)
+    Autonomia::Agents::Voz::Parada.marcar(@call.account_id, motivo)
+    self.class.contar_que_nao_atendeu(@call, @agent, motivo)
+  end
+
+  def saudacao_deu_certo
+    Autonomia::Agents::Voz::Parada.limpar(@call.account_id)
+  end
+
+  def self.contar_que_nao_atendeu(call, agent, motivo)
+    Waha::Ligacoes::LinhaDaConversa.acrescentar!(call.inbox, call.provider_call_id,
+                                                 'ia_nao_atendeu' => { 'nome' => agent.name, 'motivo' => motivo, 'agente_id' => agent.id })
+  end
+
   # A ligação terminou mal (#3606): a equipe recebe a nota com o motivo e o próximo passo (chamar o cliente por escrito)
   # e é avisada pelo mesmo caminho do texto (Voz::AvisoAEquipe). Ver Ia::FimRuim.
   def fim_ruim(motivo)

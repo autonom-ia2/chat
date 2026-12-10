@@ -5,43 +5,86 @@
 # usa só a regra do horário. O painel não recebe os toques do WhatsApp: 1 toque = 5 s, contados de agora.
 #
 # Só agenda: o AgenteAtendeJob confere de novo, na hora, se a ligação ainda toca. Nunca levanta: a ligação toca para a
-# equipe como sempre, com ou sem a agente.
+# equipe como sempre, com ou sem a agente. A ordem importa: primeiro decide e guarda a promessa, depois toca
+# (`antes_de_atender`), e só então o atendimento entra na fila. Assim o toque já leva quem atende e quando, e a agente
+# nunca atende uma ligação que o painel ainda não viu tocar.
 class Waha::Ligacoes::Ia::Decisao
   SEGUNDOS_POR_TOQUE = 5
+  # A promessa do cartão ("Bia atende daqui a N toques") guardada na ligação: vai junto no toque e em quem abre a página
+  # com a ligação já tocando (Waha::Ligacoes::Dados). Sem ela, esse cartão mostraria "Recusar" e derrubaria o cliente.
+  PROMESSA = 'agente_vai_atender'.freeze
 
   def initialize(call)
     @call = call
   end
 
-  def agendar
-    agente = quem_atende
-    return if agente.nil?
-
-    espera = espera(agente.ligacoes['answer'])
-    return if espera.nil?
-
-    Waha::Ligacoes::AgenteAtendeJob.set(wait: espera.seconds).perform_later(@call.id, agente.id)
-  rescue StandardError => e
-    Rails.logger.error("[voz] decisão de atender falhou call=#{@call.id} #{e.class}")
-    ChatwootExceptionTracker.new(e, account: @call.account).capture_exception
-    nil
+  # Se o toque falhar, o atendimento da agente entra na fila do mesmo jeito (e o erro do toque segue): a promessa já
+  # gravada não fica sem ninguém para cumpri-la.
+  def agendar(antes_de_atender: nil)
+    agente, espera = combinar
+    begin
+      antes_de_atender&.call
+    ensure
+      atender(agente, espera) if agente
+    end
   end
 
-  # Público: o AgenteAtendeJob confere de novo, na hora de atender, se ela ainda é quem atende (#3530). Só a ligação que
-  # o cliente fez: a que a equipe fez para o cliente (#3509) também nasce `ringing`, e a agente nunca a assume.
+  # A agente que atende esta ligação, ou nil. "Deixar com Bia" no cartão usa para atender já, e a ponte confere de novo
+  # na hora de atender (#3530). Só a ligação que o cliente fez: a que a equipe fez para o cliente (#3509) também nasce
+  # `ringing`, e a agente nunca a assume. Quem fala é decidido como no texto (Operate.authorized_agent_inbox): o
+  # interruptor de Agentes da conta, a lista de números de teste do piloto, a pausa do contratado e o grupo do WhatsApp
+  # valem também na voz. Fora disso, a ligação toca só para a equipe.
   def quem_atende
     return unless @call.incoming?
     return unless @call.account.feature_enabled?(Autonomia::Agents::LigacoesNaTela::FLAG)
 
-    agente = Autonomia::Agents::QuemResponde.agent_inbox(@call.conversation)&.agent
-    agente if atende_ligacoes?(agente)
+    agente = Autonomia::Agents::Operate.authorized_agent_inbox(@call.conversation)&.agent
+    agente if agente&.ligacoes&.dig('inbound')
+  end
+
+  # Sem a chave da conta, ou com a OpenAI recusando, o cartão não promete que ela atende (o job ainda tenta), e "Deixar
+  # com Bia" responde que ela não pode.
+  def pode_prometer?
+    Autonomia::Agents::Voz::Sessao.chave(@call.account).present? && Autonomia::Agents::Voz::Parada.motivo(@call.account_id).nil?
   end
 
   private
 
-  # A agente que atende o cliente e tem as ligações recebidas ligadas.
-  def atende_ligacoes?(agente)
-    agente&.atende_cliente? && agente.ligacoes&.dig('inbound')
+  # Quem atende e em quantos segundos, com a promessa guardada na ligação (se der para prometer); nil se ninguém.
+  def combinar
+    agente = quem_atende
+    espera = agente && espera(agente.ligacoes['answer'])
+    return if espera.nil?
+
+    prometer(agente, espera) if pode_prometer?
+    [agente, espera]
+  rescue StandardError => e
+    registrar(e)
+  end
+
+  def atender(agente, espera)
+    Waha::Ligacoes::AgenteAtendeJob.set(wait: espera.seconds).perform_later(@call.id, agente.id)
+    return if @call.meta.to_h[PROMESSA].blank?
+
+    # O cartão de quem vê a ligação tocar conta os toques que faltam ("Se ninguém atender, Bia atende daqui a 2 toques").
+    @call.broadcast_voice_call_event('agente_vai_atender', agente: agente.name, segundos: espera)
+  rescue StandardError => e
+    registrar(e)
+  end
+
+  # Só enquanto toca: a ligação atendida ou encerrada no meio do caminho não ganha promessa.
+  def prometer(agente, espera)
+    @call.with_lock do
+      next unless @call.status == 'ringing'
+
+      @call.update!(meta: (@call.meta || {}).merge(PROMESSA => { 'nome' => agente.name, 'ate' => Time.zone.now.to_i + espera }))
+    end
+  end
+
+  def registrar(erro)
+    Rails.logger.error("[voz] decisão de atender falhou call=#{@call.id} #{erro.class}")
+    ChatwootExceptionTracker.new(erro, account: @call.account).capture_exception
+    nil
   end
 
   def espera(resposta)

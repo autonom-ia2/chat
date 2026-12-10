@@ -39,7 +39,9 @@ export const daLigacao = data => ({
   },
   estado: ESTADOS.TOCANDO,
   // Quando o toque chegou aqui (ms), para o limite do toque.
-  chegouEm: Date.now(),
+  // Quem abriu a página com a ligação já tocando (#3530) recebe há quantos segundos ela toca: o limite conta dali,
+  // sem depender do relógio do computador bater com o do servidor.
+  chegouEm: Date.now() - (data.tocando_ha || 0) * 1000,
   // Quando a conversa começou (ms), para o relógio do cartão.
   inicio: null,
   duracaoFinal: null,
@@ -73,6 +75,11 @@ export const daLigacao = data => ({
   passadaPor: '',
   ultimaMensagem: null,
   motivoDesfeita: '',
+  // #3530: a agente de IA que atende se ninguém atender (o nome) e quando (ms); e se quem atendeu foi ela. Vêm já no
+  // toque (e em quem abre a página com a ligação tocando): o cartão nunca abre com "Recusar" numa ligação que ela atende.
+  agente: data.agente || '',
+  agenteAte: data.agente_ate ? data.agente_ate * 1000 : null,
+  agenteIa: false,
 });
 
 // A passagem não aconteceu e o cliente voltou para quem passou: a linha do cartão dele.
@@ -143,7 +150,9 @@ export const estadoAoAbrirOAudio = (atual, depois, reconexao = false) => {
 const ESPERA_O_FIM = [...AINDA_TOCANDO, ...EM_CURSO];
 
 export const useLigacoesWahaStore = defineStore('ligacoesWaha', {
-  state: () => ({ ligacoes: [] }),
+  // `falas`: o que é dito nas ligações que a agente de IA atendeu (#3530), por `call_id` do motor, para a linha da
+  // ligação na conversa mostrar ao vivo. Some no fim da ligação: o registro completo fica na ligação.
+  state: () => ({ ligacoes: [], falas: {} }),
 
   getters: {
     emCurso: state => state.ligacoes.find(l => EM_CURSO.includes(l.estado)),
@@ -336,10 +345,35 @@ export const useLigacoesWahaStore = defineStore('ligacoesWaha', {
       Object.assign(ligacao, {
         estado: ESTADOS.POR_COLEGA,
         colega: data.accepted_by_agent_name || '',
+        agenteIa: data.agente_ia === true,
+        agenteAte: null,
       });
     },
 
+    // A agente de IA vai atender esta ligação daqui a `segundos`, se ninguém da equipe atender antes.
+    agenteVaiAtender(data) {
+      const ligacao = this.ligacoes.find(l => l.id === data.id);
+      if (!ligacao || !AINDA_TOCANDO.includes(ligacao.estado)) return;
+      Object.assign(ligacao, {
+        agente: data.agente || '',
+        agenteAte: Date.now() + (data.segundos || 0) * 1000,
+      });
+    },
+
+    fala(data) {
+      if (!data.call_id || !data.texto) return;
+      // As últimas 50 bastam para acompanhar; a conversa inteira fica no registro da ligação.
+      if (!this.falas[data.call_id]) this.falas[data.call_id] = [];
+      const falas = this.falas[data.call_id];
+      falas.push({ lado: data.lado, texto: data.texto, t: data.t });
+      if (falas.length > 50) falas.splice(0, falas.length - 50);
+    },
+
     terminou(data) {
+      if (this.falas[data.call_id]) {
+        const { [data.call_id]: _fim, ...resto } = this.falas;
+        this.falas = resto;
+      }
       const ligacao = this.ligacoes.find(l => l.id === data.id);
       if (!ligacao) return;
       if (!ESPERA_O_FIM.includes(ligacao.estado) && !ligacao.fimProvisorio)

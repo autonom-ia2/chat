@@ -20,6 +20,18 @@ export const MOTIVOS_DE_SAIDA = [
   'caiu',
 ];
 
+// #3530: só a linha em que a agente de IA atendeu, ou ia atender e não pôde ({ nome, motivo }), traz isto. As outras
+// ficam com o resumo de sempre.
+const daAgenteIa = resumo => {
+  const extras = {};
+  if (resumo.agenteIa === true)
+    Object.assign(extras, { agenteIa: true, encerrada: resumo.ended === true });
+  if (resumo.iaNaoAtendeu?.nome) extras.iaNaoAtendeu = resumo.iaNaoAtendeu;
+  if (extras.agenteIa || extras.iaNaoAtendeu)
+    extras.callId = resumo.callId || '';
+  return extras;
+};
+
 export const resumoDaLigacao = atributos => {
   const resumo = atributos?.wahaCallSummary;
   const chamando = resumo?.direcao === 'saida' && resumo.outcome === 'ringing';
@@ -48,6 +60,7 @@ export const resumoDaLigacao = atributos => {
     // A feita atendida só ganha `ended` no fim (LinhaDeSaida#terminou!): sem ele, ainda estão falando (#3571).
     encerrada: resumo.ended === true,
     motivo: MOTIVOS_DE_SAIDA.includes(resumo.motivo) ? resumo.motivo : '',
+    ...daAgenteIa(resumo),
   };
 };
 
@@ -110,6 +123,10 @@ export const ligacaoDaCloudNoCartao = ({ chamada, enviada, anexos }) => {
 // #3508 — a gravação e o resumo da ligação de voz do WhatsApp (o `call` da linha da ligação).
 // O botão "Anotar o que foi combinado" pede à caixa de escrever uma nota privada já começada.
 export const ANOTAR_LIGACAO = 'conversaCanal:anotarLigacao';
+// #3530: "Escrever para o cliente" põe a mensagem pronta na caixa de escrever já em "Responder" (saindo da nota
+// privada, se estava nela), para a mensagem não virar nota sem ninguém perceber. Leva `{ texto, aceito }`: `aceito`
+// só é chamado quando o texto entrou (com a resposta travada, quem pediu continua com o botão).
+export const ESCREVER_PARA_O_CLIENTE = 'conversaCanal:escreverParaOCliente';
 
 export const GRAVACAO_GUARDADA = ['pronta', 'parcial'];
 export const PROBLEMAS_DA_CHAVE = [
@@ -150,6 +167,21 @@ export const tempoDaFala = segundos => {
   const m = Math.floor((total % 3600) / 60);
   const s = String(total % 60).padStart(2, '0');
   return h ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`;
+};
+
+// #3530 — o nome de quem falou nas falas da ligação: o primeiro nome ("Carlos", "Bia"), como numa conversa. O contato
+// salvo só com o número ("+55…", "(11) 9…") fica com o número inteiro (o "+55" sozinho não diria nada). Vazio quando não há nome.
+const COMECO_DE_NUMERO = '+(0123456789';
+export const nomeNaFala = nome => {
+  const inteiro = String(nome || '').trim();
+  if (!inteiro || COMECO_DE_NUMERO.includes(inteiro[0])) return inteiro;
+  return inteiro.split(' ')[0];
+};
+
+// O primeiro nome do cliente para a mensagem pronta ("Oi, Carla!"); vazio quando o contato só tem o número.
+export const primeiroNomeDoCliente = nome => {
+  const primeiro = nomeNaFala(nome);
+  return primeiro && !COMECO_DE_NUMERO.includes(primeiro[0]) ? primeiro : '';
 };
 
 // Quem administra a conta, para o atendente saber a quem pedir.

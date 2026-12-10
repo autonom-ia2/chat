@@ -1,30 +1,56 @@
 # Chegou a hora de a agente de IA atender (#3530, Waha::Ligacoes::Ia::Decisao): confere, na hora, que a ligação ainda
 # toca e que ninguém da equipe está atendendo, e pede à ponte de voz. Sem a chave de IA da própria conta, a agente não
-# atende e a ligação segue tocando para a equipe: a chave da plataforma nunca é usada.
+# atende e a ligação segue tocando para a equipe: a chave da plataforma nunca é usada; a linha da ligação na conversa
+# diz por que ela não atendeu. A agente é pedida uma vez por ligação: "Passar para Bia" no cartão e a hora marcada não
+# abrem duas sessões na OpenAI.
 class Waha::Ligacoes::AgenteAtendeJob < ApplicationJob
   queue_as :high
+
+  PEDIDA = 'agente_ia_pedida'.freeze
 
   def perform(call_id, agent_id)
     call = Call.waha.find_by(id: call_id)
     agent = Autonomia::Agents::Agent.find_by(id: agent_id, account_id: call&.account_id)
-    return if call.nil? || agent.nil? || call.status != 'ringing'
-    return if call.meta.to_h.dig(Waha::Ligacoes::Atendimento::RESERVA, 'ate').to_i > Time.zone.now.to_i
-    return unless pode_atender?(call)
+    return unless ainda_e_dela?(call, agent) && audio_ligado?(call)
+    return sem_chave(call, agent) if Autonomia::Agents::Voz::Sessao.chave(call.account).nil?
+    return unless primeira_vez?(call)
 
-    Waha::Ligacoes::Ia::Fila.pedir_atendimento(call, agent)
+    begin
+      Waha::Ligacoes::Ia::Fila.pedir_atendimento(call, agent)
+    rescue StandardError
+      call.with_lock { call.update!(meta: call.meta.except(PEDIDA)) }
+      raise
+    end
   end
 
   private
 
-  # Sem o segredo do áudio a ponte não ouve nem fala: atender seria derrubar a ligação. Sem a chave própria, a agente
-  # não atende. Nos dois casos a ligação segue tocando para a equipe.
-  def pode_atender?(call)
-    motivo = if !Waha::Ligacoes::TokenDoAudio.configurado? then 'áudio das ligações desligado'
-             elsif Autonomia::Agents::Voz::Sessao.chave(call.account).nil? then 'sem chave própria'
-             end
-    return true if motivo.nil?
+  # A ligação ainda toca, é da conta da agente e ninguém da equipe a reservou.
+  def ainda_e_dela?(call, agent)
+    return false if call.nil? || agent.nil? || call.status != 'ringing'
 
-    Rails.logger.info("[voz] #{motivo}, não atende call=#{call.id}")
+    call.meta.to_h.dig(Waha::Ligacoes::Atendimento::RESERVA, 'ate').to_i <= Time.zone.now.to_i
+  end
+
+  def sem_chave(call, agent)
+    Rails.logger.info("[voz] sem chave própria, não atende call=#{call.id}")
+    Waha::Ligacoes::Ia::Ligacao.contar_que_nao_atendeu(call, agent, Autonomia::Agents::Voz::Parada::SEM_CHAVE)
+  end
+
+  def primeira_vez?(call)
+    call.with_lock do
+      next false if call.meta.to_h[PEDIDA]
+
+      call.update!(meta: (call.meta || {}).merge(PEDIDA => true))
+    end
+  end
+
+  # Sem o segredo do áudio a ponte não ouve nem fala: atender seria derrubar a ligação. A ligação segue tocando para a
+  # equipe (problema da instalação, não da conta: nada a mostrar ao cliente da conta).
+  def audio_ligado?(call)
+    return true if Waha::Ligacoes::TokenDoAudio.configurado?
+
+    Rails.logger.info("[voz] áudio das ligações desligado, não atende call=#{call.id}")
     false
   end
 end
