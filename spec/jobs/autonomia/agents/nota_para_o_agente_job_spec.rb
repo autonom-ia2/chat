@@ -55,7 +55,9 @@ RSpec.describe Autonomia::Agents::NotaParaOAgenteJob do
     rastreador = instance_double(ChatwootExceptionTracker, capture_exception: true)
     allow(ChatwootExceptionTracker).to receive(:new).and_return(rastreador)
 
-    perform_enqueued_jobs { described_class.perform_later(nota.id, origem) }
+    # Só este job: a nota (e a conversa, que enfileira o avatar do contato) é criada antes, fora do bloco.
+    versao = origem
+    perform_enqueued_jobs(only: described_class) { described_class.perform_later(nota.id, versao) }
 
     expect(cliente).to have_received(:create).exactly(3).times
     expect(rastreador).to have_received(:capture_exception)
