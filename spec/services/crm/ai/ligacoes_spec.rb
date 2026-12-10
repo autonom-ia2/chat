@@ -84,6 +84,8 @@ RSpec.describe Crm::Ai::Ligacoes do
 
       ligacao(20)
       expect(described_class.nova_depois?(account.id, [conversation.id], inicio + 22.minutes)).to be(true)
+      Call.find_by(message_id: Message.maximum(:id)).update!(meta: { 'resumo' => resumo, 'ended_at' => (inicio + 21.minutes).to_i })
+      expect(described_class.nova_depois?(account.id, [conversation.id], inicio + 22.minutes)).to be(false)
       expect(described_class.nova_depois?(account.id, [conversation.id], inicio + 30.minutes)).to be(false)
       expect(described_class.nova_depois?(account.id, [conversation.id], inicio, inicio + 21.minutes)).to be(false)
     end
@@ -189,6 +191,17 @@ RSpec.describe Crm::Ai::Ligacoes do
 
       expect(described_class.new(card: card).send(:source_message_id)).to eq(linha.id)
     end
+
+    it 'o resumo guardado antes de a ligação ser gravada de novo (o resumo dela chegou) fica velho' do
+      linha = ligacao(5)
+      resumidor = described_class.new(card: card)
+      card.update!(metadata: { 'ai' => { 'summary' => 'antigo', 'summary_generated_at' => 1.minute.ago.iso8601,
+                                         'summary_source_message_id' => linha.id } })
+      expect(resumidor.send(:cache_fresh?)).to be(true)
+
+      Call.find_by(message_id: linha.id).update!(meta: { 'resumo' => resumo, 'falas' => [] })
+      expect(resumidor.send(:cache_fresh?)).to be(false)
+    end
   end
 
   describe Crm::Ai::PedidoAnterior do
@@ -198,6 +211,13 @@ RSpec.describe Crm::Ai::Ligacoes do
       allow(card).to receive(:closed_at).and_return(inicio + 1.hour)
 
       expect(described_class.mensagens(card, fora: []).map(&:id)).to include(linha.id)
+    end
+
+    it 'a ligação que ainda corria quando o pedido fechou fica de fora' do
+      linha = ligacao(5)
+      allow(card).to receive(:closed_at).and_return(inicio + 7.minutes)
+
+      expect(described_class.mensagens(card, fora: []).map(&:id)).not_to include(linha.id)
     end
   end
 
@@ -245,6 +265,14 @@ RSpec.describe Crm::Ai::Ligacoes do
       ligacao(10)
       expect(turno).to have_attributes(customer_waiting: false)
       expect(turno.last_message_at).to be_within(1.second).of(inicio + 10.minutes)
+    end
+
+    it 'a nossa ligação que o cliente não atendeu não esconde a atendida antes dela' do
+      mensagem(:incoming, 'quero cotar', 0)
+      ligacao(10)
+      ligacao(20, atendida: false, direction: :outgoing)
+
+      expect(turno.customer_waiting).to be(false)
     end
 
     it 'a ligação do cliente que ninguém atendeu é a vez dele' do

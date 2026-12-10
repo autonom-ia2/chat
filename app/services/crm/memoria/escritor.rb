@@ -233,7 +233,8 @@ class Crm::Memoria::Escritor
     Crm::Card.where(id: ligados, created_at: ..momento).where('closed_at IS NULL OR closed_at > ?', momento).pluck(:id)
   end
 
-  def texto(message) = Crm::Memoria::Normal.texto_da_mensagem(message, autoria: email_autoria)
+  # Uma leitura por prova nesta avaliação (a da ligação consulta a ligação, #3637).
+  def texto(message) = ((@textos ||= {})[message.id] ||= Crm::Memoria::Normal.texto_da_mensagem(message, autoria: email_autoria))
 
   def chave_idempotente(operacao, item, valor)
     "aval:#{@pendente['avaliacao_id']}:card:#{@card.id}:#{operacao.dados['op']}:#{operacao.grupo}:#{operacao.definicao.chave}:" \

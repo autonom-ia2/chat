@@ -57,8 +57,8 @@ module Crm::Ai::Ligacoes
     call.incoming? || atendida?(call)
   end
 
-  # Uma ligação do cliente (do_cliente?) terminou depois de `desde` (e até `ate`). O fim é o começo mais a duração; sem
-  # conversa, a última gravação do registro.
+  # Uma ligação do cliente (do_cliente?) terminou depois de `desde` (e até `ate`). O `updated_at` só pré-filtra (o fim
+  # nunca vem depois dele); quem decide é o fim gravado (#fim).
   def nova_depois?(account_id, conversation_ids, desde, ate = nil)
     return false unless ativa?
 
@@ -68,8 +68,11 @@ module Crm::Ai::Ligacoes
     escopo.to_a.any? { |call| do_cliente?(call) && fim(call) > desde && (ate.nil? || fim(call) <= ate) }
   end
 
+  # O fim que o encerramento grava (meta['ended_at'], Waha::Ligacoes::Fim); sem ele, o começo mais a duração (sem conversa,
+  # o toque). Nunca o `updated_at`, que muda quando o resumo ou a gravação chegam depois.
   def fim(call)
-    return call.updated_at unless atendida?(call)
+    gravado = call.meta.to_h['ended_at']
+    return Time.zone.at(gravado) if gravado.is_a?(Numeric)
 
     (call.started_at || call.created_at) + call.duration_seconds.to_i.seconds
   end

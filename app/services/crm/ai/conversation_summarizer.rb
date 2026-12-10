@@ -71,9 +71,18 @@ module Crm
         return false if ai_metadata['summary'].to_s.blank? || generated_at_string.blank?
         return false unless ai_metadata['summary_source_message_id'] == source_message_id
 
-        Time.zone.parse(generated_at_string.to_s) > FRESHNESS_TTL_SECONDS.seconds.ago
+        gerado_em = Time.zone.parse(generated_at_string.to_s)
+        gerado_em > FRESHNESS_TTL_SECONDS.seconds.ago && !ligacao_mudou_depois?(gerado_em)
       rescue ArgumentError, TypeError
         false
+      end
+
+      # #3637: a ligação termina, e o resumo e as falas dela chegam, na mesma linha (o id não muda): a ligação gravada depois
+      # do resumo guardado o deixa velho. Sem ligação, nada muda.
+      def ligacao_mudou_depois?(gerado_em)
+        Crm::Ai::Ligacoes.ativa? &&
+          ::Call.where(account_id: conversation.account_id, conversation_id: conversation.id, status: ::Call::TERMINAL_STATUSES)
+                .exists?(['calls.updated_at > ?', gerado_em])
       end
 
       def cached_result

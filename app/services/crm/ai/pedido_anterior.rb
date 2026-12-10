@@ -42,12 +42,19 @@ module Crm::Ai::PedidoAnterior
 
     escopo = Message.where(account_id: anterior.account_id, conversation_id: conversas, private: false)
     escopo = Crm::Ai::Ligacoes.com_linhas(escopo, anterior.account_id, conversas)
-    escopo.where(created_at: inicio_da_vida(anterior)..anterior.closed_at)
-          .where.not(id: fora)
-          .includes(:attachments)
-          .reorder(id: :desc)
-          .limit(MAX_MENSAGENS)
-          .to_a.reverse
+    lista = escopo.where(created_at: inicio_da_vida(anterior)..anterior.closed_at)
+                  .where.not(id: fora)
+                  .includes(:attachments)
+                  .reorder(id: :desc)
+                  .limit(MAX_MENSAGENS)
+                  .to_a.reverse
+    terminadas_ate(lista, anterior)
+  end
+
+  # A ligação que ainda corria quando o pedido fechou é da volta, não do pedido anterior (#3637).
+  def terminadas_ate(lista, anterior)
+    ligacoes = Crm::Ai::Ligacoes::Leitura.new(anterior.account_id).carregar(lista)
+    lista.reject { |message| ligacoes.ligacao?(message) && ligacoes.fim(message) > anterior.closed_at }
   end
 
   # O pedido anterior começa quando o contato encerrou o pedido de antes dele (qualquer funil); sem nenhum, desde o começo.
