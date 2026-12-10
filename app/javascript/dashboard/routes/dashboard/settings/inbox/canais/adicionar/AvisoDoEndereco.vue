@@ -1,7 +1,7 @@
 <script setup>
 // #3649 — depois de "Pedir ajuda" / "Pedir para liberar": o e-mail pronto pode não abrir (quem usa o Gmail só no navegador
 // não tem programa de e-mail). A frase diz o que fazer e o botão copia o endereço, para a pessoa não ter de redigitá-lo.
-import { ref } from 'vue';
+import { onBeforeUnmount, ref } from 'vue';
 import { copyTextToClipboard } from 'shared/helpers/clipboard';
 
 const props = defineProps({
@@ -24,6 +24,7 @@ const copiar = async () => {
     resultado.value = '';
   }, 3000);
 };
+onBeforeUnmount(() => clearTimeout(volta));
 </script>
 
 <template>

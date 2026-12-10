@@ -33,7 +33,11 @@ const currentUser = useMapGetter('getCurrentUser');
 
 const config = window.chatwootConfig || {};
 const catalogo = computed(() =>
-  catalogoDeCanais({ funcoes: currentAccount.value?.features || {}, config })
+  catalogoDeCanais({
+    funcoes: currentAccount.value?.features || {},
+    config,
+    nomeDaApi: globalConfig.value?.apiChannelName,
+  })
 );
 const doGrupo = grupo => catalogo.value.filter(canal => canal.grupo === grupo);
 const whatsapp = computed(() => doGrupo(GRUPOS.WHATSAPP));
@@ -74,16 +78,19 @@ const outrosAbertos = ref(false);
 
 // A volta do login do e-mail (Gmail, Outlook) com erro chega aqui com ?oauth_error. O parâmetro fica no endereço: a
 // página de fora troca o componente quando o endereço muda (a chave é o fullPath), e o aviso sumiria junto com ele.
-// `access_denied` é a pessoa que saiu no meio: entrar de novo resolve. Qualquer outro código (AADSTS… da Microsoft, por
-// exemplo) é configuração do lado de lá: tentar de novo falha igual, e a saída é pedir ajuda à equipe.
-const codigoDoErro = computed(() => route.query.oauth_error || '');
-const erroDeLogin = computed(() =>
-  !codigoDoErro.value
-    ? ''
-    : codigoDoErro.value === 'access_denied'
-      ? 'CANCELADO'
-      : 'RECUSADO'
-);
+// `access_denied` é a pessoa que saiu no meio. Os códigos de configuração do aplicativo (AADSTS… da Microsoft,
+// `invalid_client`, `unauthorized_client`) são do lado de lá: tentar de novo falha igual, e a saída é pedir ajuda à equipe.
+// O resto (`token_exchange_failed`, `missing_code`) é falha de passagem: entrar de novo costuma resolver.
+const RECUSAS_DO_APLICATIVO = ['invalid_client', 'unauthorized_client'];
+const codigoDoErro = computed(() => String(route.query.oauth_error || ''));
+const erroDeLogin = computed(() => {
+  const codigo = codigoDoErro.value;
+  if (!codigo) return '';
+  if (codigo === 'access_denied') return 'CANCELADO';
+  if (codigo.startsWith('AADSTS') || RECUSAS_DO_APLICATIVO.includes(codigo))
+    return 'RECUSADO';
+  return 'FALHOU';
+});
 const emailDeNovo = computed(() => catalogo.value.find(c => c.id === 'email'));
 
 // Canal não liberado, ou e-mail que a Microsoft/Google recusou: o pedido vai por e-mail à equipe, com a conta e o canal
@@ -100,9 +107,11 @@ const pedirAjuda = canal => {
     });
     return;
   }
-  const nomeDoCanal = t(
-    `CANAIS_DE_ATENDIMENTO.NOVO_CANAL.CANAL.${canal.id.toUpperCase()}.TITULO`
-  );
+  const nomeDoCanal =
+    canal.titulo ||
+    t(
+      `CANAIS_DE_ATENDIMENTO.NOVO_CANAL.CANAL.${canal.id.toUpperCase()}.TITULO`
+    );
   const assunto = t('CANAIS_DE_ATENDIMENTO.NOVO_CANAL.AJUDA.ASSUNTO', {
     canal: nomeDoCanal,
     conta: accountId.value,
@@ -208,7 +217,7 @@ const enderecoDaAjuda = canal =>
               </div>
             </div>
             <router-link
-              v-if="erroDeLogin === 'CANCELADO' && emailDeNovo.liberado"
+              v-if="erroDeLogin !== 'RECUSADO' && emailDeNovo.liberado"
               :to="destino(emailDeNovo)"
               data-entrar-de-novo
               class="inline-flex items-center justify-center gap-2 px-5 text-base font-semibold transition bg-white min-h-12 rounded-xl text-n-heroi shrink-0 hover:bg-n-slate-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
@@ -257,6 +266,7 @@ const enderecoDaAjuda = canal =>
                 </span>
                 <p class="m-0 text-base font-semibold text-white">
                   {{
+                    sugestao.titulo ||
                     $t(
                       `CANAIS_DE_ATENDIMENTO.NOVO_CANAL.CANAL.${sugestao.id.toUpperCase()}.TITULO`
                     )

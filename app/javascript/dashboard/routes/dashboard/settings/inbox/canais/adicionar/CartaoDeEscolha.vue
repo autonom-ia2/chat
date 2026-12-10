@@ -65,7 +65,7 @@ const botao = computed(() => props.rotuloDoBotao || t(`${base.value}.BOTAO`));
           class="m-0 font-semibold text-n-slate-12"
           :class="grande ? 'text-lg' : 'text-base'"
         >
-          {{ $t(`${base}.TITULO`) }}
+          {{ canal.titulo || $t(`${base}.TITULO`) }}
         </h3>
         <p v-if="grande" class="m-0 text-sm text-n-slate-11">
           {{ $t(`${base}.SUB`) }}

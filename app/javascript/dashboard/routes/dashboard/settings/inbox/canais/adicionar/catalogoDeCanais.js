@@ -129,11 +129,17 @@ const liberadoNaConta = (chave, funcoes, config) => {
   }
 };
 
-export const catalogoDeCanais = ({ funcoes = {}, config = {} } = {}) =>
+// `nomeDaApi`: o nome que a instalação dá ao canal API (`apiChannelName`), como na escolha de sempre.
+export const catalogoDeCanais = ({
+  funcoes = {},
+  config = {},
+  nomeDaApi = '',
+} = {}) =>
   CANAIS.filter(canal => !canal.soComApp || config[canal.soComApp]).map(
     canal => ({
       ...canal,
       id: canal.id || canal.chave,
+      titulo: canal.chave === 'api' && nomeDaApi ? nomeDaApi : '',
       liberado: liberadoNaConta(canal.chave, funcoes, config),
     })
   );

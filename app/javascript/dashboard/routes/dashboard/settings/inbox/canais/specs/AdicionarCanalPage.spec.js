@@ -265,6 +265,15 @@ describe('AdicionarCanalPage', () => {
     expect(replace).not.toHaveBeenCalled();
   });
 
+  it('falha de passagem na volta do login (troca do token) deixa entrar de novo, sem culpar a Microsoft', async () => {
+    rota.query = { oauth_error: 'token_exchange_failed' };
+    const wrapper = await montar();
+    const aviso = wrapper.find('[data-erro-de-login]');
+    expect(aviso.attributes('data-erro')).toBe('FALHOU');
+    expect(aviso.text()).not.toContain('Microsoft');
+    expect(aviso.find('[data-entrar-de-novo]').exists()).toBe(true);
+  });
+
   it('login recusado pela Microsoft não manda tentar de novo: pede ajuda à equipe com o código', async () => {
     rota.query = { oauth_error: 'AADSTS50194' };
     estado.endereco = 'ajuda@exemplo.com';
@@ -281,6 +290,16 @@ describe('AdicionarCanalPage', () => {
 });
 
 describe('catalogoDeCanais', () => {
+  it('o canal API leva o nome que a instalação dá a ele', () => {
+    const api = catalogoDeCanais({ nomeDaApi: 'Integração X' }).find(
+      canal => canal.id === 'api'
+    );
+    expect(api.titulo).toBe('Integração X');
+    expect(catalogoDeCanais().find(canal => canal.id === 'api').titulo).toBe(
+      ''
+    );
+  });
+
   it('o TikTok só aparece na instalação que tem o aplicativo dele', () => {
     const ids = config =>
       catalogoDeCanais({ funcoes: TODAS, config }).map(c => c.id);

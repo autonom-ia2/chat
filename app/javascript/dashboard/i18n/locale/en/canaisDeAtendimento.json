@@ -251,6 +251,10 @@
         "RECUSADO": {
           "TITULO": "Google or Microsoft didn't allow the connection",
           "TEXTO": "Nothing was connected. Trying again won't fix it: our team fixes it for you."
+        },
+        "FALHOU": {
+          "TITULO": "The email connection didn't finish",
+          "TEXTO": "Nothing was connected. Sign in again to finish."
         }
       },
       "AJUDA": {

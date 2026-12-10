@@ -251,6 +251,10 @@
         "RECUSADO": {
           "TITULO": "O Google ou a Microsoft não deixou conectar",
           "TEXTO": "Nada foi conectado. Tentar de novo não resolve: a nossa equipe resolve para você."
+        },
+        "FALHOU": {
+          "TITULO": "A conexão com o e-mail não terminou",
+          "TEXTO": "Nada foi conectado. Entre de novo para terminar."
         }
       },
       "AJUDA": {
