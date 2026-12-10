@@ -55,7 +55,9 @@ class Waha::Ligacoes::ResumoJob < ApplicationJob
 
       agendar(espera, 'fazendo', @passageiras + 1, @sem_credito)
     when 'sem_credito'
-      return parar(natureza) if @sem_credito >= SEM_CREDITO_TENTATIVAS
+      # Um dia tentando de hora em hora (o que o aviso promete): depois, "Não deu", com "Tentar de novo" na gravação e a
+      # conversa inteira na ligação da agente de IA, em vez de um "sem crédito" que ninguém mais tenta (#3606).
+      return parar('nao_deu') if @sem_credito >= SEM_CREDITO_TENTATIVAS
 
       agendar(SEM_CREDITO_ESPERA, natureza, @passageiras, @sem_credito + 1)
       avisar(natureza)
