@@ -9,7 +9,7 @@ require 'json'
 
 gabarito, origem, corte = ARGV
 abort 'uso: medida_sem_ia_base_do_sistema.rb <gabarito.yml> <arquivo.md|pasta> [corte]' unless gabarito && origem
-CORTE = Integer(corte || 1500)
+CORTE = Integer(corte || 1600)
 
 def normalizar(texto)
   texto.to_s.unicode_normalize(:nfd).delete('̀-ͯ').downcase.split.join(' ')
