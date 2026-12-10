@@ -24,6 +24,9 @@ const sourceFiles = [
   'vite.config.ts',
   'package.json',
   'pnpm-lock.yaml',
+  // Lidos pela tela através do plugin YAML (featureHelper, markdown), como no app de verdade (#3617).
+  'config/feature_help_urls.yml',
+  'config/markdown_embeds.yml',
 ];
 
 async function treeFiles(root, tree) {

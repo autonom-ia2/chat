@@ -5,18 +5,18 @@ Gerado por `bundle exec rails autonomia:guia:formatos` a partir do código (#900
 
 | | Ações |
 |---|---|
-| No catálogo | 790 |
+| No catálogo | 789 |
 | Sem corpo | 218 |
-| Com corpo | 572 |
-| Com corpo e formato completo | 479 (83,7%) |
+| Com corpo | 571 |
+| Com corpo e formato completo | 478 (83,7%) |
 | Com corpo e formato incompleto | 93 |
 
 ## Por dentro dos campos
 
 | | Total |
 |---|---|
-| Campos aninhados com vocabulário | 23 de 259 |
-| Leituras cruas tipadas | 258 de 354 |
+| Campos aninhados com vocabulário | 23 de 260 |
+| Leituras cruas tipadas | 257 de 352 |
 
 ## Incompletas por motivo
 
@@ -24,9 +24,9 @@ Uma ação pode ter mais de um motivo.
 
 | Motivo | Ações |
 |---|---|
-| leitura crua sem tipo | 79 |
+| leitura crua sem tipo | 78 |
 | aceita qualquer campo | 5 |
-| params inteiro repassado | 9 |
+| params inteiro repassado | 10 |
 | lê o corpo cru | 2 |
 | termina em código de fora do repositório | 1 |
 | a rota não tem a action | 2 |
@@ -63,16 +63,17 @@ Uma ação pode ter mais de um motivo.
 - `POST autonomia/prospecting/leads/discard` — leitura crua sem tipo: reason (repassada a ::Autonomia::Prospecting::LeadDiscard.new)
 - `POST callbacks/facebook_pages` — leitura crua sem tipo: omniauth_token
 - `POST callbacks/reauthorize_page` — leitura crua sem tipo: omniauth_token
-- `POST callbacks/register_facebook_page` — leitura crua sem tipo: inbox_name
+- `POST callbacks/register_facebook_page` — leitura crua sem tipo: inbox_name (repassada a Current.account.inboxes.create!)
 - `POST campaign_journey/recipient_previews` — leitura crua sem tipo: channel (repassada a ::CampaignJourney::RecipientPreview.new), message_body (repassada a ::CampaignJourney::RecipientPreview.new)
 - `POST captain/assistants/:id/playground` — leitura crua sem tipo: playground_config
 - `POST captain/bulk_actions` — leitura crua sem tipo: type (repassada a MODEL_TYPE.include?)
 - `POST captain/tasks/follow_up` — leitura crua sem tipo: follow_up_context, message (repassada a Captain::FollowUpService.new)
 - `POST captain/tasks/rewrite` — leitura crua sem tipo: content (repassada a Captain::RewriteService.new), operation (repassada a Captain::RewriteService.new)
+- `POST contacts/:contact_id/contact_inboxes` — params inteiro repassado a ContactIdentity::Verifier.new
 - `POST contacts/export` — aceita qualquer campo (permit! em app/controllers/api/v1/accounts/contacts_controller.rb:55); leitura crua sem tipo: column_names
 - `POST contacts/filter` — aceita qualquer campo (permit! em app/controllers/api/v1/accounts/contacts_controller.rb:71); params inteiro repassado a ::Contacts::FilterService.new
 - `POST conversa_canal/ditados` — leitura crua sem tipo: audio (repassada a ConversaCanal::Ditado.new)
-- `POST conversations` — params inteiro repassado a ConversationBuilder.new; leitura crua sem tipo: message (repassada a Messages::MessageBuilder.new)
+- `POST conversations` — params inteiro repassado a ConversationBuilder.new; params inteiro repassado a ContactIdentity::Verifier.new; leitura crua sem tipo: message (repassada a Messages::MessageBuilder.new)
 - `POST conversations/:conversation_id/direct_uploads` — termina em código de fora do repositório (super em ActiveStorage::DirectUploadsController)
 - `POST conversations/:conversation_id/messages` — params inteiro repassado a Messages::MessageBuilder.new
 - `POST conversations/:id/toggle_typing_status` — params inteiro repassado a ::Conversations::TypingStatusManager.new; leitura crua sem tipo: typing_status (repassada a Conversations::ChannelTyping::DeliverJob.perform_later)
@@ -118,7 +119,6 @@ Uma ação pode ter mais de um motivo.
 - `POST whatsapp_calls/:id/accept` — leitura crua sem tipo: sdp_answer (repassada a Whatsapp::CallService.new)
 - `POST whatsapp_calls/:id/reject` — leitura crua sem tipo: sdp_answer (repassada a Whatsapp::CallService.new)
 - `POST whatsapp_calls/:id/terminate` — leitura crua sem tipo: sdp_answer (repassada a Whatsapp::CallService.new)
-- `POST whatsapp_calls/:id/upload_recording` — leitura crua sem tipo: recording (repassada a @call.message.attachments.create!)
 - `POST whatsapp_calls/initiate` — leitura crua sem tipo: sdp_offer (repassada a provider_service.initiate_call)
 - `PUT autonomia/insurance/quote_agent` — leitura crua sem tipo: questions
 - `PUT crm/pipelines/:id` — leitura crua sem tipo: goal, google_sync, meta_sync, outcome_labels
@@ -155,7 +155,7 @@ Uma ação pode ter mais de um motivo.
 - `api/v1/accounts/autonomia/prospecting/leads#adopt_owner` owner_name — repassada a ::Autonomia::Prospecting::OwnerAdoption.new
 - `api/v1/accounts/callbacks#facebook_pages` omniauth_token — o código não converte nem compara o valor
 - `api/v1/accounts/callbacks#reauthorize_page` omniauth_token — o código não converte nem compara o valor
-- `api/v1/accounts/callbacks#register_facebook_page` inbox_name — o código não converte nem compara o valor
+- `api/v1/accounts/callbacks#register_facebook_page` inbox_name — repassada a Current.account.inboxes.create!
 - `api/v1/accounts/campaign_journey/recipient_previews#create` channel — repassada a ::CampaignJourney::RecipientPreview.new
 - `api/v1/accounts/campaign_journey/recipient_previews#create` message_body — repassada a ::CampaignJourney::RecipientPreview.new
 - `api/v1/accounts/captain/assistants#playground` playground_config — o código não converte nem compara o valor
@@ -224,7 +224,6 @@ Uma ação pode ter mais de um motivo.
 - `api/v1/accounts/whatsapp_calls#initiate` sdp_offer — repassada a provider_service.initiate_call
 - `api/v1/accounts/whatsapp_calls#reject` sdp_answer — repassada a Whatsapp::CallService.new
 - `api/v1/accounts/whatsapp_calls#terminate` sdp_answer — repassada a Whatsapp::CallService.new
-- `api/v1/accounts/whatsapp_calls#upload_recording` recording — repassada a @call.message.attachments.create!
 
 ## Parâmetros das leituras
 

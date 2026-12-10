@@ -967,11 +967,7 @@
         "PLACEHOLDER": "Enter your website name (e.g. your brokerage name)"
       },
       "WHATSAPP": {
-        "EMBEDDED_SIGNUP": {
-          "ACCESS_REQUEST": {
-            "USE_CASE_PLACEHOLDER": "For example, we are a health plan brokerage and use WhatsApp to send quotes, collect documents and follow up until the plan is implemented."
-          }
-        }
+        "EMBEDDED_SIGNUP": {}
       },
       "WHATSAPP_API": {
         "CHANNEL_NAME": {

@@ -38,13 +38,14 @@ class Attachment < ApplicationRecord
   ].freeze
   ACCEPTABLE_FILE_EXTENSIONS = %w[pfx xml].freeze
   GENERIC_FILE_CONTENT_TYPES = %w[application/octet-stream].freeze
-  INSTAGRAM_STORY_IMAGE_TYPES = %w[story_mention ig_story ig_story_reply].freeze
+  include AttachmentMidiaDoInstagram
   belongs_to :account
   belongs_to :message
   has_one_attached :file
   has_one_attached :relationship_preview
   before_save :set_extension
   validate :acceptable_file
+  validate :file_blob_within_account, if: -> { attachment_changes['file']&.attachable.is_a?(String) }
   validates :external_url, length: { maximum: Limits::URL_LENGTH_LIMIT }
   enum :file_type, { image: 0, audio: 1, video: 2, file: 3, location: 4, fallback: 5, share: 6, story_mention: 7,
                      contact: 8, ig_reel: 9, ig_post: 10, ig_story: 11, embed: 12 }
@@ -139,27 +140,6 @@ class Attachment < ApplicationRecord
     instagram_media_urls(metadata)
   end
 
-  # Instagram incoming media (#2113). Regular Direct photos and videos are served from our stored
-  # copy, since the Meta URL expires; the Meta URL goes along as `external_url`, the origin the
-  # Direct view reads to tell stickers (Giphy) apart. Stories keep the Meta URL: Meta forbids
-  # serving stored story media and asks for a placeholder once the story expires or is deleted.
-  # With the conversa_instagram key off, every Instagram attachment keeps the Meta URL.
-  def instagram_media_urls(metadata)
-    if instagram_story_media? || !account.feature_enabled?('conversa_instagram')
-      metadata.merge(data_url: external_url, thumb_url: external_url)
-    else
-      external_url.present? ? metadata.merge(external_url: external_url) : metadata
-    end
-  end
-
-  # A story mention is retyped to image/video after the download, so the message's image_type is
-  # what still marks it as a story.
-  def instagram_story_media?
-    return true if %w[ig_story story_mention].include?(file_type)
-
-    INSTAGRAM_STORY_IMAGE_TYPES.include?(message.content_attributes&.dig('image_type'))
-  end
-
   def location_metadata
     {
       coordinates_lat: coordinates_lat,
@@ -220,6 +200,10 @@ class Attachment < ApplicationRecord
 
     validate_file_size(file.byte_size)
     validate_file_content_type(file.content_type)
+  end
+
+  def file_blob_within_account
+    errors.add(:file, :invalid) unless AccountBlobFinder.new(account).accessible?(file.blob)
   end
 
   def validate_file_content_type(file_content_type)

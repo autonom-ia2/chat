@@ -181,6 +181,13 @@ RSpec.describe 'Public Inbox Contact Conversations API', type: :request do
       expect(response).to have_http_status(:success)
       expect(response.parsed_body.pluck('id')).to eq([conversation.display_id])
     end
+
+    it 'allows requests with the identifier hash of the contact and no identifier' do
+      get conversations_path, params: { identifier_hash: identifier_hash }
+
+      expect(response).to have_http_status(:success)
+      expect(response.parsed_body.pluck('id')).to eq([conversation.display_id])
+    end
   end
 
   # #3595: o motor do WhatsApp chamava o POST em laço, e cada pedido renderizava a conversa inteira com N+1 (conversa, anexos,
@@ -207,14 +214,14 @@ RSpec.describe 'Public Inbox Contact Conversations API', type: :request do
 
     # Conta também as consultas que o cache do pedido respondeu: elas são o trabalho por mensagem que o preload tira. Guarda o
     # nome de cada uma (`User Load`, `AccountUser Load`...) para a falha dizer qual consulta cresceu com as mensagens.
-    def consultas
+    def consultas(&)
       feitas = []
       contar = lambda do |*, dados|
         next if %w[SCHEMA TRANSACTION].include?(dados[:name])
 
         feitas << "#{dados[:name].presence || dados[:sql].to_s.first(60)}#{' (cache)' if dados[:cached]}"
       end
-      ActiveSupport::Notifications.subscribed(contar, 'sql.active_record') { yield }
+      ActiveSupport::Notifications.subscribed(contar, 'sql.active_record', &)
       feitas.tally
     end
 

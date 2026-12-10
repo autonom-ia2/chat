@@ -14,6 +14,7 @@
 #  first_reply_created_at :datetime
 #  identifier             :string
 #  last_activity_at       :datetime         not null
+#  last_message_at        :datetime
 #  priority               :integer
 #  snoozed_until          :datetime
 #  status                 :integer          default("open"), not null
@@ -40,6 +41,8 @@
 #  index_conversations_on_account_id                    (account_id)
 #  index_conversations_on_account_id_and_display_id     (account_id,display_id) UNIQUE
 #  index_conversations_on_account_id_status_created_at  (account_id,status,created_at)
+#  index_conversations_on_account_newest_message        (account_id,last_message_at DESC NULLS LAST,display_id DESC)
+#  index_conversations_on_account_oldest_message        (account_id,last_message_at,display_id)
 #  index_conversations_on_assignee_id_and_account_id    (assignee_id,account_id)
 #  index_conversations_on_campaign_id                   (campaign_id)
 #  index_conversations_on_contact_id                    (contact_id)
@@ -61,6 +64,7 @@
 class Conversation < ApplicationRecord
   include Labelable
   include LlmFormattable
+  include ConversationMessageActivity
   include AssignmentHandler
   include AutoAssignmentHandler
   include ConversationBotHandoff
@@ -73,6 +77,7 @@ class Conversation < ApplicationRecord
   include PushDataHelper
   include ConversationMuteHelpers
 
+  UNREAD_INCOMING_MESSAGES_LIMIT = 10
   # bot_handoff_waiting_since: a passagem do robô que fica à espera de pessoa só muda essa marca (#1377), e a conversa
   # precisa entrar na hora na aba "Não atribuídas" e na contagem dela.
   CONVERSATION_UPDATED_ADDITIONAL_ATTRIBUTE_KEYS = %w[conversation_language bot_handoff_waiting_since auto_translate_disabled].freeze
@@ -227,7 +232,14 @@ class Conversation < ApplicationRecord
   end
 
   def unread_incoming_messages
-    unread_messages.where(account_id: account_id).incoming.last(10)
+    unread_messages.where(account_id: account_id).incoming.last(UNREAD_INCOMING_MESSAGES_LIMIT)
+  end
+
+  # Conversation lists load this for the whole page through Conversations::MessageSummaryLoader
+  attr_writer :message_summary
+
+  def message_summary
+    @message_summary || Conversations::MessageSummary.new(self)
   end
 
   def cached_label_list_array

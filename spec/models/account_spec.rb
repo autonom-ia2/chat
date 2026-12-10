@@ -394,9 +394,10 @@ RSpec.describe Account do
         # #3273: agente_seguro_auto_justos depois dela, 63 (1 << 62); a ext_2 fica cheia.
         feature_agente_seguro_auto_justos: 4_611_686_018_427_387_904
       )
-      # ext_3: #3502 ligacoes_no_painel (1), #3530 agente_de_voz (2), #3536 rag_corte_formatos (3, 1 << 2 = 4).
+      # ext_3: #3502 ligacoes_no_painel (1), #3530 agente_de_voz (2), #3536 rag_corte_formatos (3, 1 << 2 = 4),
+      # upgrade 4.20.3 (#3617) last_message_sort (4, 1 << 3 = 8; no upstream ela vem na ext_1, cheia no fork).
       expect(described_class.flag_mapping['feature_flags_ext_3']).to eq(
-        feature_ligacoes_no_painel: 1, feature_agente_de_voz: 2, feature_rag_corte_formatos: 4
+        feature_ligacoes_no_painel: 1, feature_agente_de_voz: 2, feature_rag_corte_formatos: 4, feature_last_message_sort: 8
       )
     end
 
@@ -717,7 +718,7 @@ RSpec.describe Account do
 
         expect(prefs[:models]['editor']).to eq('gpt-5.1')
         expect(prefs[:models]['assistant']).to eq('gpt-5.2')
-        expect(prefs[:models]['copilot']).to eq(Llm::Models.default_model_for('copilot'))
+        expect(prefs[:models]['copilot_workflows']).to eq(Llm::Models.default_model_for('copilot_workflows'))
       end
     end
 
@@ -729,7 +730,7 @@ RSpec.describe Account do
 
         expect(prefs[:features]['editor']).to be true
         expect(prefs[:features]['assistant']).to be true
-        expect(prefs[:features]['copilot']).to be false
+        expect(prefs[:features]['copilot_workflows']).to be false
       end
     end
 

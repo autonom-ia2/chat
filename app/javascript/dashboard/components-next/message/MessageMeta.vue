@@ -20,7 +20,7 @@ import { ehEcoDoCelular } from '../conversa-canal/ecoDoCelular';
 
 import { MESSAGE_STATUS, MESSAGE_TYPES } from './constants';
 
-const exactTimestamp = useExactTimestamp();
+const exactTimestamp = useExactTimestamp({ showSeconds: true });
 const { t } = useI18n();
 
 const {

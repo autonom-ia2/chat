@@ -356,8 +356,8 @@
     "controller": "api/v1/accounts/captain/scenarios#destroy",
     "origem": [
       "enterprise/app/controllers/api/v1/accounts/captain/scenarios_controller.rb:20",
-      "enterprise/app/controllers/api/v1/accounts/captain/scenarios_controller.rb:28",
-      "enterprise/app/controllers/api/v1/accounts/captain/scenarios_controller.rb:36"
+      "enterprise/app/controllers/api/v1/accounts/captain/scenarios_controller.rb:38",
+      "enterprise/app/controllers/api/v1/accounts/captain/scenarios_controller.rb:46"
     ],
     "sem_corpo": true
   },
@@ -365,8 +365,8 @@
     "completo": true,
     "controller": "api/v1/accounts/captain/assistants#destroy",
     "origem": [
-      "enterprise/app/controllers/api/v1/accounts/captain/assistants_controller.rb:30",
-      "enterprise/app/controllers/api/v1/accounts/captain/assistants_controller.rb:127"
+      "enterprise/app/controllers/api/v1/accounts/captain/assistants_controller.rb:32",
+      "enterprise/app/controllers/api/v1/accounts/captain/assistants_controller.rb:129"
     ],
     "sem_corpo": true
   },
@@ -540,7 +540,7 @@
     "modelo": "Message",
     "origem": [
       "enterprise/app/controllers/enterprise/api/v1/accounts/conversations/messages_controller.rb:2",
-      "app/controllers/api/v1/accounts/conversations/messages_controller.rb:133",
+      "app/controllers/api/v1/accounts/conversations/messages_controller.rb:135",
       "app/controllers/api/v1/accounts/conversations/base_controller.rb:8"
     ],
     "sem_corpo": false
@@ -1085,8 +1085,8 @@
     "modelo": "Integrations::Hook",
     "origem": [
       "app/controllers/api/v1/accounts/integrations/hooks_controller.rb:29",
-      "app/controllers/api/v1/accounts/integrations/hooks_controller.rb:49",
-      "app/controllers/api/v1/accounts/integrations/hooks_controller.rb:45"
+      "app/controllers/api/v1/accounts/integrations/hooks_controller.rb:51",
+      "app/controllers/api/v1/accounts/integrations/hooks_controller.rb:47"
     ],
     "sem_corpo": false
   },
@@ -1111,7 +1111,7 @@
     "controller": "api/v1/accounts/integrations/shopify#destroy",
     "modelo": "Shopify::CustomApp",
     "origem": [
-      "app/controllers/api/v1/accounts/integrations/shopify_controller.rb:60"
+      "app/controllers/api/v1/accounts/integrations/shopify_controller.rb:55"
     ],
     "sem_corpo": true
   },
@@ -1157,8 +1157,8 @@
     "controller": "api/v1/accounts/notifications#destroy",
     "modelo": "Notification",
     "origem": [
-      "app/controllers/api/v1/accounts/notifications_controller.rb:37",
-      "app/controllers/api/v1/accounts/notifications_controller.rb:72"
+      "app/controllers/api/v1/accounts/notifications_controller.rb:39",
+      "app/controllers/api/v1/accounts/notifications_controller.rb:75"
     ],
     "sem_corpo": true
   },
@@ -4717,9 +4717,9 @@
     "envelope": "scenario",
     "origem": [
       "enterprise/app/controllers/api/v1/accounts/captain/scenarios_controller.rb:16",
-      "enterprise/app/controllers/api/v1/accounts/captain/scenarios_controller.rb:44",
-      "enterprise/app/controllers/api/v1/accounts/captain/scenarios_controller.rb:28",
-      "enterprise/app/controllers/api/v1/accounts/captain/scenarios_controller.rb:36"
+      "enterprise/app/controllers/api/v1/accounts/captain/scenarios_controller.rb:54",
+      "enterprise/app/controllers/api/v1/accounts/captain/scenarios_controller.rb:38",
+      "enterprise/app/controllers/api/v1/accounts/captain/scenarios_controller.rb:46"
     ],
     "sem_corpo": false
   },
@@ -4767,12 +4767,12 @@
     "envelope": "assistant",
     "modelo": "Captain::Assistant",
     "origem": [
-      "enterprise/app/controllers/api/v1/accounts/captain/assistants_controller.rb:16",
-      "enterprise/app/controllers/api/v1/accounts/captain/assistants_controller.rb:143",
-      "enterprise/app/controllers/api/v1/accounts/captain/assistants_controller.rb:159",
+      "enterprise/app/controllers/api/v1/accounts/captain/assistants_controller.rb:18",
+      "enterprise/app/controllers/api/v1/accounts/captain/assistants_controller.rb:145",
+      "enterprise/app/controllers/api/v1/accounts/captain/assistants_controller.rb:161",
+      "enterprise/app/controllers/api/v1/accounts/captain/assistants_controller.rb:151",
       "enterprise/app/controllers/api/v1/accounts/captain/assistants_controller.rb:149",
-      "enterprise/app/controllers/api/v1/accounts/captain/assistants_controller.rb:147",
-      "enterprise/app/controllers/api/v1/accounts/captain/assistants_controller.rb:127"
+      "enterprise/app/controllers/api/v1/accounts/captain/assistants_controller.rb:129"
     ],
     "sem_corpo": false
   },
@@ -4953,7 +4953,7 @@
           "call_announcement": {},
           "conversation_faq_generation": {},
           "conversation_faq_matching": {},
-          "copilot": {},
+          "copilot_workflows": {},
           "document_faq_generation": {},
           "editor": {},
           "help_center_article_generation": {},
@@ -4975,7 +4975,7 @@
           "call_announcement": {},
           "conversation_faq_generation": {},
           "conversation_faq_matching": {},
-          "copilot": {},
+          "copilot_workflows": {},
           "document_faq_generation": {},
           "editor": {},
           "help_center_article_generation": {},
@@ -5052,6 +5052,13 @@
       "company_size": {},
       "conversation_required_attributes": {
         "tipo": "lista"
+      },
+      "copilot": {
+        "campos": {
+          "assistant_id": {},
+          "show_on_home": {}
+        },
+        "tipo": "objeto"
       },
       "domain": {
         "max_caracteres": 100,
@@ -5339,7 +5346,7 @@
     "modelo": "Message",
     "origem": [
       "app/controllers/api/v1/accounts/conversations/messages_controller.rb:26",
-      "app/controllers/api/v1/accounts/conversations/messages_controller.rb:133",
+      "app/controllers/api/v1/accounts/conversations/messages_controller.rb:135",
       "app/controllers/api/v1/accounts/conversations/base_controller.rb:8"
     ],
     "sem_corpo": false
@@ -7517,6 +7524,7 @@
           "display_type": {},
           "language": {},
           "message": {},
+          "response_window_days": {},
           "survey_rules": {
             "campos": {
               "operator": {},
@@ -7642,10 +7650,10 @@
     "origem": [
       "app/controllers/api/v1/accounts/inboxes_controller.rb:54",
       "app/controllers/api/v1/accounts/inboxes_controller.rb:145",
-      "app/controllers/api/v1/accounts/inboxes_controller.rb:243",
-      "enterprise/app/controllers/concerns/whatsapp_calling_actions.rb:33",
-      "app/controllers/api/v1/accounts/inboxes_controller.rb:229",
-      "app/controllers/api/v1/accounts/inboxes_controller.rb:204",
+      "app/controllers/api/v1/accounts/inboxes_controller.rb:239",
+      "enterprise/app/controllers/concerns/whatsapp_calling_actions.rb:50",
+      "app/controllers/api/v1/accounts/inboxes_controller.rb:225",
+      "app/controllers/api/v1/accounts/inboxes_controller.rb:200",
       "app/controllers/api/v1/accounts/inboxes_controller.rb:122",
       "app/controllers/api/v1/accounts/concerns/bandwidth_configuration.rb:17",
       "app/controllers/api/v1/accounts/concerns/bandwidth_configuration.rb:37",
@@ -7760,8 +7768,8 @@
     "modelo": "Integrations::Hook",
     "origem": [
       "app/controllers/api/v1/accounts/integrations/hooks_controller.rb:11",
-      "app/controllers/api/v1/accounts/integrations/hooks_controller.rb:49",
-      "app/controllers/api/v1/accounts/integrations/hooks_controller.rb:45"
+      "app/controllers/api/v1/accounts/integrations/hooks_controller.rb:51",
+      "app/controllers/api/v1/accounts/integrations/hooks_controller.rb:47"
     ],
     "sem_corpo": false
   },
@@ -8395,8 +8403,8 @@
     "controller": "api/v1/accounts/notifications#update",
     "modelo": "Notification",
     "origem": [
-      "app/controllers/api/v1/accounts/notifications_controller.rb:27",
-      "app/controllers/api/v1/accounts/notifications_controller.rb:72"
+      "app/controllers/api/v1/accounts/notifications_controller.rb:29",
+      "app/controllers/api/v1/accounts/notifications_controller.rb:75"
     ],
     "sem_corpo": true
   },
@@ -8524,6 +8532,7 @@
         "tipo": "inteiro"
       },
       "content": {
+        "max_caracteres": 50000,
         "obrigatorio": "condicional",
         "tipo": "string"
       },
@@ -8531,6 +8540,7 @@
         "tipo": "string"
       },
       "draft_content": {
+        "max_caracteres": 50000,
         "tipo": "string"
       },
       "draft_title": {
@@ -13505,8 +13515,8 @@
       "leitura crua sem tipo: omniauth_token"
     ],
     "origem": [
-      "app/controllers/api/v1/accounts/callbacks_controller.rb:33",
-      "app/controllers/api/v1/accounts/callbacks_controller.rb:95"
+      "app/controllers/api/v1/accounts/callbacks_controller.rb:35",
+      "app/controllers/api/v1/accounts/callbacks_controller.rb:116"
     ],
     "sem_corpo": false
   },
@@ -13525,9 +13535,9 @@
       "leitura crua sem tipo: omniauth_token"
     ],
     "origem": [
-      "app/controllers/api/v1/accounts/callbacks_controller.rb:52",
-      "app/controllers/api/v1/accounts/callbacks_controller.rb:95",
-      "app/controllers/api/v1/accounts/callbacks_controller.rb:69"
+      "app/controllers/api/v1/accounts/callbacks_controller.rb:54",
+      "app/controllers/api/v1/accounts/callbacks_controller.rb:116",
+      "app/controllers/api/v1/accounts/callbacks_controller.rb:71"
     ],
     "sem_corpo": false
   },
@@ -13548,14 +13558,15 @@
     "controller": "api/v1/accounts/callbacks#register_facebook_page",
     "modelo": "Inbox",
     "motivos": [
-      "leitura crua sem tipo: inbox_name"
+      "leitura crua sem tipo: inbox_name (repassada a Current.account.inboxes.create!)"
     ],
     "origem": [
-      "app/controllers/api/v1/accounts/callbacks_controller.rb:11",
-      "app/controllers/api/v1/accounts/callbacks_controller.rb:15",
-      "app/controllers/api/v1/accounts/callbacks_controller.rb:14",
       "app/controllers/api/v1/accounts/callbacks_controller.rb:13",
-      "app/controllers/api/v1/accounts/callbacks_controller.rb:12"
+      "app/controllers/api/v1/accounts/callbacks_controller.rb:91",
+      "app/controllers/api/v1/accounts/callbacks_controller.rb:89",
+      "app/controllers/api/v1/accounts/callbacks_controller.rb:88",
+      "app/controllers/api/v1/accounts/callbacks_controller.rb:15",
+      "app/controllers/api/v1/accounts/callbacks_controller.rb:14"
     ],
     "sem_corpo": false
   },
@@ -14130,11 +14141,11 @@
     "envelope": "assistant",
     "modelo": "Captain::Assistant",
     "origem": [
-      "enterprise/app/controllers/api/v1/accounts/captain/assistants_controller.rb:12",
-      "enterprise/app/controllers/api/v1/accounts/captain/assistants_controller.rb:143",
-      "enterprise/app/controllers/api/v1/accounts/captain/assistants_controller.rb:159",
-      "enterprise/app/controllers/api/v1/accounts/captain/assistants_controller.rb:149",
-      "enterprise/app/controllers/api/v1/accounts/captain/assistants_controller.rb:147"
+      "enterprise/app/controllers/api/v1/accounts/captain/assistants_controller.rb:14",
+      "enterprise/app/controllers/api/v1/accounts/captain/assistants_controller.rb:145",
+      "enterprise/app/controllers/api/v1/accounts/captain/assistants_controller.rb:161",
+      "enterprise/app/controllers/api/v1/accounts/captain/assistants_controller.rb:151",
+      "enterprise/app/controllers/api/v1/accounts/captain/assistants_controller.rb:149"
     ],
     "sem_corpo": false
   },
@@ -14178,8 +14189,8 @@
     "envelope": "scenario",
     "origem": [
       "enterprise/app/controllers/api/v1/accounts/captain/scenarios_controller.rb:12",
-      "enterprise/app/controllers/api/v1/accounts/captain/scenarios_controller.rb:44",
-      "enterprise/app/controllers/api/v1/accounts/captain/scenarios_controller.rb:28"
+      "enterprise/app/controllers/api/v1/accounts/captain/scenarios_controller.rb:54",
+      "enterprise/app/controllers/api/v1/accounts/captain/scenarios_controller.rb:38"
     ],
     "sem_corpo": false
   },
@@ -14232,10 +14243,10 @@
       "leitura crua sem tipo: playground_config"
     ],
     "origem": [
-      "enterprise/app/controllers/api/v1/accounts/captain/assistants_controller.rb:35",
-      "enterprise/app/controllers/api/v1/accounts/captain/assistants_controller.rb:167",
-      "enterprise/app/controllers/api/v1/accounts/captain/assistants_controller.rb:182",
-      "enterprise/app/controllers/api/v1/accounts/captain/assistants_controller.rb:127"
+      "enterprise/app/controllers/api/v1/accounts/captain/assistants_controller.rb:37",
+      "enterprise/app/controllers/api/v1/accounts/captain/assistants_controller.rb:169",
+      "enterprise/app/controllers/api/v1/accounts/captain/assistants_controller.rb:184",
+      "enterprise/app/controllers/api/v1/accounts/captain/assistants_controller.rb:129"
     ],
     "sem_corpo": false
   },
@@ -14289,7 +14300,7 @@
     "modelo": "CopilotThread",
     "origem": [
       "enterprise/app/controllers/api/v1/accounts/captain/copilot_threads_controller.rb:16",
-      "enterprise/app/controllers/api/v1/accounts/captain/copilot_threads_controller.rb:92"
+      "enterprise/app/controllers/api/v1/accounts/captain/copilot_threads_controller.rb:100"
     ],
     "sem_corpo": false
   },
@@ -15017,10 +15028,6 @@
       "identifier": {
         "tipo": "string"
       },
-      "identifier_hash": {
-        "tipo": "string",
-        "tipo_pela_leitura": "uso"
-      },
       "inbox_id": {
         "obrigatorio": "pelo_modelo",
         "tipo": "inteiro"
@@ -15030,14 +15037,15 @@
         "tipo": "string"
       }
     },
-    "completo": true,
+    "completo": false,
     "controller": "api/v1/accounts/contacts/contact_inboxes#create",
     "modelo": "ContactInbox",
+    "motivos": [
+      "params inteiro repassado a ContactIdentity::Verifier.new"
+    ],
     "origem": [
       "app/controllers/api/v1/accounts/contacts/contact_inboxes_controller.rb:5",
-      "app/controllers/concerns/hmac_concern.rb:10",
-      "app/controllers/concerns/hmac_concern.rb:21",
-      "app/controllers/concerns/hmac_concern.rb:19",
+      "app/controllers/concerns/hmac_concern.rb:12",
       "app/controllers/api/v1/accounts/contacts/contact_inboxes_controller.rb:9",
       "app/controllers/api/v1/accounts/contacts/base_controller.rb:7",
       "app/controllers/api/v1/accounts/contacts/contact_inboxes_controller.rb:17"
@@ -15255,10 +15263,6 @@
       "identifier": {
         "tipo": "string"
       },
-      "identifier_hash": {
-        "tipo": "string",
-        "tipo_pela_leitura": "uso"
-      },
       "inbox_id": {
         "obrigatorio": "pelo_modelo",
         "tipo": "inteiro"
@@ -15273,6 +15277,7 @@
     "modelo": "Conversation",
     "motivos": [
       "params inteiro repassado a ConversationBuilder.new",
+      "params inteiro repassado a ContactIdentity::Verifier.new",
       "leitura crua sem tipo: message (repassada a Messages::MessageBuilder.new)"
     ],
     "origem": [
@@ -15283,9 +15288,7 @@
       "app/controllers/api/v1/accounts/conversations_controller.rb:214",
       "app/controllers/api/v1/accounts/conversations_controller.rb:212",
       "app/controllers/api/v1/accounts/conversations_controller.rb:224",
-      "app/controllers/concerns/hmac_concern.rb:10",
-      "app/controllers/concerns/hmac_concern.rb:21",
-      "app/controllers/concerns/hmac_concern.rb:19",
+      "app/controllers/concerns/hmac_concern.rb:12",
       "app/controllers/api/v1/accounts/conversations_controller.rb:236"
     ],
     "sem_corpo": false
@@ -15421,7 +15424,7 @@
     ],
     "origem": [
       "app/controllers/concerns/conversations/reabrir_ao_escrever_na_mensagem.rb:15",
-      "app/controllers/api/v1/accounts/conversations/messages_controller.rb:80",
+      "app/controllers/api/v1/accounts/conversations/messages_controller.rb:82",
       "app/controllers/concerns/conversations/reabrir_ao_escrever_na_mensagem.rb:29",
       "app/controllers/concerns/conversations/reabrir_ao_escrever_na_mensagem.rb:28",
       "app/controllers/api/v1/accounts/conversations/base_controller.rb:8"
@@ -15466,7 +15469,7 @@
     "modelo": "Message",
     "origem": [
       "app/controllers/api/v1/accounts/conversations/messages_controller.rb:40",
-      "app/controllers/api/v1/accounts/conversations/messages_controller.rb:133",
+      "app/controllers/api/v1/accounts/conversations/messages_controller.rb:135",
       "app/controllers/api/v1/accounts/conversations/base_controller.rb:8"
     ],
     "sem_corpo": false
@@ -15491,7 +15494,7 @@
     "modelo": "Message",
     "origem": [
       "app/controllers/concerns/conversa_canal/traducao_em_segundo_plano.rb:8",
-      "app/controllers/api/v1/accounts/conversations/messages_controller.rb:133",
+      "app/controllers/api/v1/accounts/conversations/messages_controller.rb:135",
       "app/controllers/api/v1/accounts/conversations/base_controller.rb:8"
     ],
     "sem_corpo": false
@@ -19894,6 +19897,7 @@
           "display_type": {},
           "language": {},
           "message": {},
+          "response_window_days": {},
           "survey_rules": {
             "campos": {
               "operator": {},
@@ -19978,7 +19982,7 @@
     "modelo": "Inbox",
     "origem": [
       "app/controllers/api/v1/accounts/inboxes_controller.rb:39",
-      "app/controllers/api/v1/accounts/inboxes_controller.rb:243",
+      "app/controllers/api/v1/accounts/inboxes_controller.rb:239",
       "enterprise/app/controllers/enterprise/api/v1/accounts/inboxes_controller.rb:91",
       "app/controllers/api/v1/accounts/concerns/bandwidth_configuration.rb:17",
       "app/controllers/api/v1/accounts/concerns/bandwidth_configuration.rb:37",
@@ -20417,7 +20421,7 @@
     "modelo": "Integrations::Hook",
     "origem": [
       "app/controllers/api/v1/accounts/integrations/hooks_controller.rb:7",
-      "app/controllers/api/v1/accounts/integrations/hooks_controller.rb:49"
+      "app/controllers/api/v1/accounts/integrations/hooks_controller.rb:51"
     ],
     "sem_corpo": false
   },
@@ -20457,9 +20461,9 @@
     ],
     "origem": [
       "app/controllers/api/v1/accounts/integrations/hooks_controller.rb:15",
-      "app/controllers/api/v1/accounts/integrations/hooks_controller.rb:49",
+      "app/controllers/api/v1/accounts/integrations/hooks_controller.rb:51",
       "app/controllers/api/v1/accounts/integrations/hooks_controller.rb:16",
-      "app/controllers/api/v1/accounts/integrations/hooks_controller.rb:45"
+      "app/controllers/api/v1/accounts/integrations/hooks_controller.rb:47"
     ],
     "sem_corpo": false
   },
@@ -20547,8 +20551,8 @@
     "controller": "api/v1/accounts/integrations/shopify#auth",
     "modelo": "Shopify::CustomApp",
     "origem": [
-      "app/controllers/api/v1/accounts/integrations/shopify_controller.rb:11",
-      "app/controllers/api/v1/accounts/integrations/shopify_controller.rb:12"
+      "app/controllers/api/v1/accounts/integrations/shopify_controller.rb:10",
+      "app/controllers/api/v1/accounts/integrations/shopify_controller.rb:11"
     ],
     "sem_corpo": false
   },
@@ -21185,9 +21189,9 @@
     "controller": "api/v1/accounts/notifications#snooze",
     "modelo": "Notification",
     "origem": [
-      "app/controllers/api/v1/accounts/notifications_controller.rb:56",
       "app/controllers/api/v1/accounts/notifications_controller.rb:58",
-      "app/controllers/api/v1/accounts/notifications_controller.rb:72"
+      "app/controllers/api/v1/accounts/notifications_controller.rb:60",
+      "app/controllers/api/v1/accounts/notifications_controller.rb:75"
     ],
     "sem_corpo": false
   },
@@ -21196,8 +21200,8 @@
     "controller": "api/v1/accounts/notifications#unread",
     "modelo": "Notification",
     "origem": [
-      "app/controllers/api/v1/accounts/notifications_controller.rb:32",
-      "app/controllers/api/v1/accounts/notifications_controller.rb:72"
+      "app/controllers/api/v1/accounts/notifications_controller.rb:34",
+      "app/controllers/api/v1/accounts/notifications_controller.rb:75"
     ],
     "sem_corpo": true
   },
@@ -21212,8 +21216,8 @@
     "controller": "api/v1/accounts/notifications#destroy_all",
     "modelo": "Notification",
     "origem": [
-      "app/controllers/api/v1/accounts/notifications_controller.rb:42",
-      "app/controllers/api/v1/accounts/notifications_controller.rb:43"
+      "app/controllers/api/v1/accounts/notifications_controller.rb:44",
+      "app/controllers/api/v1/accounts/notifications_controller.rb:45"
     ],
     "sem_corpo": false
   },
@@ -21231,11 +21235,12 @@
     "controller": "api/v1/accounts/notifications#read_all",
     "modelo": "Notification",
     "origem": [
-      "app/controllers/api/v1/accounts/notifications_controller.rb:15",
+      "app/controllers/api/v1/accounts/notifications_controller.rb:17",
       "app/controllers/concerns/ensure_current_account_helper.rb:10",
+      "app/controllers/api/v1/accounts/notifications_controller.rb:71",
+      "app/controllers/api/v1/accounts/notifications_controller.rb:70",
       "app/controllers/api/v1/accounts/notifications_controller.rb:68",
-      "app/controllers/api/v1/accounts/notifications_controller.rb:66",
-      "app/controllers/api/v1/accounts/notifications_controller.rb:65"
+      "app/controllers/api/v1/accounts/notifications_controller.rb:67"
     ],
     "sem_corpo": false
   },
@@ -21377,6 +21382,7 @@
         "tipo": "inteiro"
       },
       "content": {
+        "max_caracteres": 50000,
         "obrigatorio": "condicional",
         "tipo": "string"
       },
@@ -21384,6 +21390,7 @@
         "tipo": "string"
       },
       "draft_content": {
+        "max_caracteres": 50000,
         "tipo": "string"
       },
       "draft_title": {
@@ -22417,18 +22424,6 @@
     ],
     "sem_corpo": false
   },
-  "POST whatsapp/access_request": {
-    "campos": {
-      "use_case": {}
-    },
-    "completo": true,
-    "controller": "api/v1/accounts/whatsapp/access_requests#create",
-    "origem": [
-      "enterprise/app/controllers/api/v1/accounts/whatsapp/access_requests_controller.rb:6",
-      "enterprise/app/controllers/api/v1/accounts/whatsapp/access_requests_controller.rb:9"
-    ],
-    "sem_corpo": false
-  },
   "POST whatsapp/authorization": {
     "campos": {
       "business_id": {},
@@ -22575,9 +22570,9 @@
       "leitura crua sem tipo: sdp_answer (repassada a Whatsapp::CallService.new)"
     ],
     "origem": [
-      "enterprise/app/controllers/api/v1/accounts/whatsapp_calls_controller.rb:19",
-      "enterprise/app/controllers/api/v1/accounts/whatsapp_calls_controller.rb:58",
-      "enterprise/app/controllers/api/v1/accounts/whatsapp_calls_controller.rb:67"
+      "enterprise/app/controllers/api/v1/accounts/whatsapp_calls_controller.rb:18",
+      "enterprise/app/controllers/api/v1/accounts/whatsapp_calls_controller.rb:62",
+      "enterprise/app/controllers/api/v1/accounts/whatsapp_calls_controller.rb:71"
     ],
     "sem_corpo": false
   },
@@ -22591,9 +22586,9 @@
       "leitura crua sem tipo: sdp_answer (repassada a Whatsapp::CallService.new)"
     ],
     "origem": [
-      "enterprise/app/controllers/api/v1/accounts/whatsapp_calls_controller.rb:23",
-      "enterprise/app/controllers/api/v1/accounts/whatsapp_calls_controller.rb:58",
-      "enterprise/app/controllers/api/v1/accounts/whatsapp_calls_controller.rb:67"
+      "enterprise/app/controllers/api/v1/accounts/whatsapp_calls_controller.rb:22",
+      "enterprise/app/controllers/api/v1/accounts/whatsapp_calls_controller.rb:62",
+      "enterprise/app/controllers/api/v1/accounts/whatsapp_calls_controller.rb:71"
     ],
     "sem_corpo": false
   },
@@ -22607,26 +22602,27 @@
       "leitura crua sem tipo: sdp_answer (repassada a Whatsapp::CallService.new)"
     ],
     "origem": [
-      "enterprise/app/controllers/api/v1/accounts/whatsapp_calls_controller.rb:32",
-      "enterprise/app/controllers/api/v1/accounts/whatsapp_calls_controller.rb:58",
-      "enterprise/app/controllers/api/v1/accounts/whatsapp_calls_controller.rb:67"
+      "enterprise/app/controllers/api/v1/accounts/whatsapp_calls_controller.rb:31",
+      "enterprise/app/controllers/api/v1/accounts/whatsapp_calls_controller.rb:62",
+      "enterprise/app/controllers/api/v1/accounts/whatsapp_calls_controller.rb:71"
     ],
     "sem_corpo": false
   },
   "POST whatsapp_calls/:id/upload_recording": {
     "campos": {
-      "recording": {}
+      "recording": {
+        "tipo": "arquivo",
+        "tipo_pela_leitura": "uso"
+      }
     },
-    "completo": false,
+    "completo": true,
     "controller": "api/v1/accounts/whatsapp_calls#upload_recording",
-    "motivos": [
-      "leitura crua sem tipo: recording (repassada a @call.message.attachments.create!)"
-    ],
     "origem": [
-      "enterprise/app/controllers/api/v1/accounts/whatsapp_calls_controller.rb:36",
-      "enterprise/app/controllers/api/v1/accounts/whatsapp_calls_controller.rb:143",
-      "enterprise/app/controllers/api/v1/accounts/whatsapp_calls_controller.rb:67",
-      "enterprise/app/controllers/api/v1/accounts/whatsapp_calls_controller.rb:121"
+      "enterprise/app/controllers/concerns/gravacao_da_ligacao_na_mensagem.rb:7",
+      "enterprise/app/controllers/concerns/gravacao_da_ligacao_na_mensagem.rb:19",
+      "enterprise/app/controllers/api/v1/accounts/whatsapp_calls_controller.rb:141",
+      "enterprise/app/controllers/api/v1/accounts/whatsapp_calls_controller.rb:71",
+      "enterprise/app/controllers/api/v1/accounts/whatsapp_calls_controller.rb:125"
     ],
     "sem_corpo": false
   },
@@ -22652,15 +22648,16 @@
       "leitura crua sem tipo: sdp_offer (repassada a provider_service.initiate_call)"
     ],
     "origem": [
-      "enterprise/app/controllers/api/v1/accounts/whatsapp_calls_controller.rb:40",
-      "enterprise/app/controllers/api/v1/accounts/whatsapp_calls_controller.rb:165",
-      "enterprise/app/controllers/api/v1/accounts/whatsapp_calls_controller.rb:180",
-      "enterprise/app/controllers/api/v1/accounts/whatsapp_calls_controller.rb:152",
-      "enterprise/app/controllers/api/v1/accounts/whatsapp_calls_controller.rb:85",
-      "enterprise/app/controllers/api/v1/accounts/whatsapp_calls_controller.rb:83",
+      "enterprise/app/controllers/api/v1/accounts/whatsapp_calls_controller.rb:44",
+      "enterprise/app/controllers/api/v1/accounts/whatsapp_calls_controller.rb:163",
+      "enterprise/app/controllers/api/v1/accounts/whatsapp_calls_controller.rb:206",
+      "enterprise/app/controllers/api/v1/accounts/whatsapp_calls_controller.rb:178",
+      "enterprise/app/controllers/api/v1/accounts/whatsapp_calls_controller.rb:150",
+      "enterprise/app/controllers/api/v1/accounts/whatsapp_calls_controller.rb:89",
+      "enterprise/app/controllers/api/v1/accounts/whatsapp_calls_controller.rb:87",
+      "enterprise/app/controllers/api/v1/accounts/whatsapp_calls_controller.rb:80",
       "enterprise/app/controllers/api/v1/accounts/whatsapp_calls_controller.rb:76",
-      "enterprise/app/controllers/api/v1/accounts/whatsapp_calls_controller.rb:72",
-      "enterprise/app/controllers/api/v1/accounts/whatsapp_calls_controller.rb:109"
+      "enterprise/app/controllers/api/v1/accounts/whatsapp_calls_controller.rb:113"
     ],
     "sem_corpo": false
   },
@@ -26081,9 +26078,9 @@
     "envelope": "scenario",
     "origem": [
       "enterprise/app/controllers/api/v1/accounts/captain/scenarios_controller.rb:16",
-      "enterprise/app/controllers/api/v1/accounts/captain/scenarios_controller.rb:44",
-      "enterprise/app/controllers/api/v1/accounts/captain/scenarios_controller.rb:28",
-      "enterprise/app/controllers/api/v1/accounts/captain/scenarios_controller.rb:36"
+      "enterprise/app/controllers/api/v1/accounts/captain/scenarios_controller.rb:54",
+      "enterprise/app/controllers/api/v1/accounts/captain/scenarios_controller.rb:38",
+      "enterprise/app/controllers/api/v1/accounts/captain/scenarios_controller.rb:46"
     ],
     "sem_corpo": false
   },
@@ -26131,12 +26128,12 @@
     "envelope": "assistant",
     "modelo": "Captain::Assistant",
     "origem": [
-      "enterprise/app/controllers/api/v1/accounts/captain/assistants_controller.rb:16",
-      "enterprise/app/controllers/api/v1/accounts/captain/assistants_controller.rb:143",
-      "enterprise/app/controllers/api/v1/accounts/captain/assistants_controller.rb:159",
+      "enterprise/app/controllers/api/v1/accounts/captain/assistants_controller.rb:18",
+      "enterprise/app/controllers/api/v1/accounts/captain/assistants_controller.rb:145",
+      "enterprise/app/controllers/api/v1/accounts/captain/assistants_controller.rb:161",
+      "enterprise/app/controllers/api/v1/accounts/captain/assistants_controller.rb:151",
       "enterprise/app/controllers/api/v1/accounts/captain/assistants_controller.rb:149",
-      "enterprise/app/controllers/api/v1/accounts/captain/assistants_controller.rb:147",
-      "enterprise/app/controllers/api/v1/accounts/captain/assistants_controller.rb:127"
+      "enterprise/app/controllers/api/v1/accounts/captain/assistants_controller.rb:129"
     ],
     "sem_corpo": false
   },
@@ -26317,7 +26314,7 @@
           "call_announcement": {},
           "conversation_faq_generation": {},
           "conversation_faq_matching": {},
-          "copilot": {},
+          "copilot_workflows": {},
           "document_faq_generation": {},
           "editor": {},
           "help_center_article_generation": {},
@@ -26339,7 +26336,7 @@
           "call_announcement": {},
           "conversation_faq_generation": {},
           "conversation_faq_matching": {},
-          "copilot": {},
+          "copilot_workflows": {},
           "document_faq_generation": {},
           "editor": {},
           "help_center_article_generation": {},
@@ -26416,6 +26413,13 @@
       "company_size": {},
       "conversation_required_attributes": {
         "tipo": "lista"
+      },
+      "copilot": {
+        "campos": {
+          "assistant_id": {},
+          "show_on_home": {}
+        },
+        "tipo": "objeto"
       },
       "domain": {
         "max_caracteres": 100,
@@ -26638,7 +26642,7 @@
     "modelo": "Message",
     "origem": [
       "app/controllers/api/v1/accounts/conversations/messages_controller.rb:26",
-      "app/controllers/api/v1/accounts/conversations/messages_controller.rb:133",
+      "app/controllers/api/v1/accounts/conversations/messages_controller.rb:135",
       "app/controllers/api/v1/accounts/conversations/base_controller.rb:8"
     ],
     "sem_corpo": false
@@ -28857,6 +28861,7 @@
           "display_type": {},
           "language": {},
           "message": {},
+          "response_window_days": {},
           "survey_rules": {
             "campos": {
               "operator": {},
@@ -28982,10 +28987,10 @@
     "origem": [
       "app/controllers/api/v1/accounts/inboxes_controller.rb:54",
       "app/controllers/api/v1/accounts/inboxes_controller.rb:145",
-      "app/controllers/api/v1/accounts/inboxes_controller.rb:243",
-      "enterprise/app/controllers/concerns/whatsapp_calling_actions.rb:33",
-      "app/controllers/api/v1/accounts/inboxes_controller.rb:229",
-      "app/controllers/api/v1/accounts/inboxes_controller.rb:204",
+      "app/controllers/api/v1/accounts/inboxes_controller.rb:239",
+      "enterprise/app/controllers/concerns/whatsapp_calling_actions.rb:50",
+      "app/controllers/api/v1/accounts/inboxes_controller.rb:225",
+      "app/controllers/api/v1/accounts/inboxes_controller.rb:200",
       "app/controllers/api/v1/accounts/inboxes_controller.rb:122",
       "app/controllers/api/v1/accounts/concerns/bandwidth_configuration.rb:17",
       "app/controllers/api/v1/accounts/concerns/bandwidth_configuration.rb:37",
@@ -29117,8 +29122,8 @@
     "modelo": "Integrations::Hook",
     "origem": [
       "app/controllers/api/v1/accounts/integrations/hooks_controller.rb:11",
-      "app/controllers/api/v1/accounts/integrations/hooks_controller.rb:49",
-      "app/controllers/api/v1/accounts/integrations/hooks_controller.rb:45"
+      "app/controllers/api/v1/accounts/integrations/hooks_controller.rb:51",
+      "app/controllers/api/v1/accounts/integrations/hooks_controller.rb:47"
     ],
     "sem_corpo": false
   },
@@ -29752,8 +29757,8 @@
     "controller": "api/v1/accounts/notifications#update",
     "modelo": "Notification",
     "origem": [
-      "app/controllers/api/v1/accounts/notifications_controller.rb:27",
-      "app/controllers/api/v1/accounts/notifications_controller.rb:72"
+      "app/controllers/api/v1/accounts/notifications_controller.rb:29",
+      "app/controllers/api/v1/accounts/notifications_controller.rb:75"
     ],
     "sem_corpo": true
   },
@@ -29868,6 +29873,7 @@
         "tipo": "inteiro"
       },
       "content": {
+        "max_caracteres": 50000,
         "obrigatorio": "condicional",
         "tipo": "string"
       },
@@ -29875,6 +29881,7 @@
         "tipo": "string"
       },
       "draft_content": {
+        "max_caracteres": 50000,
         "tipo": "string"
       },
       "draft_title": {

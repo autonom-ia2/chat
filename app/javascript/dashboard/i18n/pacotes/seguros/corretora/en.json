@@ -736,11 +736,7 @@
         }
       },
       "WHATSAPP": {
-        "EMBEDDED_SIGNUP": {
-          "ACCESS_REQUEST": {
-            "USE_CASE_PLACEHOLDER": "For example, we are an insurance brokerage and use WhatsApp to send quotes, answer policy questions and follow up on renewals."
-          }
-        }
+        "EMBEDDED_SIGNUP": {}
       },
       "EMAIL_CHANNEL": {
         "EMAIL": {

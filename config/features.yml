@@ -1507,6 +1507,7 @@
   enabled: false
   premium: true
   column: feature_flags_ext_2
+  deprecated: true
 # Upgrade Chatwoot 4.20.1 (#3120): as 2 flags novas do upstream também vêm na feature_flags_ext_1 (posições 16–17, do
 # fork). Aqui ficam na feature_flags_ext_2, posições 59–60, logo depois das da 4.19.1. Sobram 3 posições na ext_2; a
 # próxima flag do fork que não couber vai para a feature_flags_ext_3 (já criada no #3119).
@@ -1568,5 +1569,14 @@
 # dela, para os bits não trocarem se este entrar antes (quem entrar depois mantém uma cópia só).
 - name: rag_corte_formatos
   display_name: Agentes › base lida pela estrutura (DOCX, MD, JSON)
+  enabled: false
+  column: feature_flags_ext_3
+# Upgrade Chatwoot 4.20.3 (#3617): ordenar a lista de conversas pela última mensagem (upstream #16805). O upstream põe
+# a flag na feature_flags_ext_1, que no fork está cheia (63, boot com ArgumentError). Aqui fica na posição 4 da
+# feature_flags_ext_3 (1 << 3 = 8), logo depois da rag_corte_formatos. Nasce DESLIGADA (o upstream liga): as conversas
+# que já existem têm last_message_at vazio até rodar Migration::BackfillConversationLastMessageAtJob na conta; com a
+# flag ligada antes disso, elas iriam para o fim da lista.
+- name: last_message_sort
+  display_name: Sort conversations by last message
   enabled: false
   column: feature_flags_ext_3

@@ -3,7 +3,7 @@ require 'rails_helper'
 RSpec.describe 'Public Articles API', type: :request do
   let!(:account) { create(:account) }
   let(:agent) { create(:user, account: account, role: :agent) }
-  let!(:portal) { create(:portal, slug: 'test-portal', config: { allowed_locales: %w[en es] }, custom_domain: 'www.example.com') }
+  let!(:portal) { create(:portal, slug: 'test-portal', config: { allowed_locales: %w[en es], layout: 'classic' }, custom_domain: 'www.example.com') }
   let!(:category) { create(:category, name: 'category', portal: portal, account_id: account.id, locale: 'en', slug: 'category_slug') }
   let!(:category_2) { create(:category, name: 'category', portal: portal, account_id: account.id, locale: 'es', slug: 'category_slug') }
   let!(:article) do
@@ -34,11 +34,85 @@ RSpec.describe 'Public Articles API', type: :request do
       expect(response).to have_http_status(:success)
     end
 
+    describe 'canonical URL' do
+      %w[classic documentation].each do |layout|
+        context "with the #{layout} layout" do
+          before { portal.update!(config: portal.config.merge('layout' => layout)) }
+
+          it 'uses the public portal article-list route without query parameters' do
+            get "/hc/#{portal.slug}/en/articles.html", params: {
+              theme: 'dark', utm_source: 'newsletter', gclid: 'click', unrelated: 'ignored'
+            }
+
+            expect(response).to have_http_status(:success)
+            page = Nokogiri::HTML5(response.body)
+            canonical_urls = page.css('head link[rel="canonical"]').map { |link| link['href'] }
+            expect(canonical_urls).to eq(["https://www.example.com/hc/#{portal.slug}/en/articles"])
+            content = page.at_css('main').text.squish
+
+            get canonical_urls.first
+
+            expect(response).to have_http_status(:success)
+            expect(Nokogiri::HTML5(response.body).at_css('main').text.squish).to eq(content)
+          end
+
+          it 'points the category article list to the locale article list it duplicates' do
+            path = "/hc/#{portal.slug}/en/categories/#{category.slug}/articles"
+            get "#{path}/", params: {
+              theme: 'dark', utm_source: 'newsletter', gclid: 'click', unrelated: 'ignored'
+            }
+
+            expect(response).to have_http_status(:success)
+            page = Nokogiri::HTML5(response.body)
+            canonical_urls = page.css('head link[rel="canonical"]').map { |link| link['href'] }
+            expect(canonical_urls).to eq(["https://www.example.com/hc/#{portal.slug}/en/articles"])
+            content = page.at_css('main').text.squish
+
+            get canonical_urls.first
+
+            expect(response).to have_http_status(:success)
+            expect(Nokogiri::HTML5(response.body).at_css('main').text.squish).to eq(content)
+          end
+
+          it 'does not canonicalize API-filtered article lists' do
+            get "/hc/#{portal.slug}/en/articles", params: { status: 'draft', sort: 'views', page: 2, per_page: 1 }
+
+            expect(response).to have_http_status(:success)
+            expect(Nokogiri::HTML5(response.body).css('head link[rel="canonical"]')).to be_empty
+          end
+        end
+      end
+
+      it 'omits canonical links when the portal is hidden from search' do
+        portal.update!(config: portal.config.merge('disable_search_indexing' => true))
+
+        get "/hc/#{portal.slug}/en/articles"
+
+        expect(response).to have_http_status(:success)
+        expect(response.headers['X-Robots-Tag']).to eq('noindex')
+        expect(Nokogiri::HTML5(response.body).css('head link[rel="canonical"]')).to be_empty
+      end
+
+      it 'omits canonical links from plain article list embeds' do
+        get "/hc/#{portal.slug}/en/articles", params: { show_plain_layout: true }
+
+        expect(response).to have_http_status(:success)
+        expect(Nokogiri::HTML5(response.body).css('head link[rel="canonical"]')).to be_empty
+      end
+    end
+
     it 'Fetches only the published articles in the portal' do
       get "/hc/#{portal.slug}/#{category_2.locale}/categories/#{category.slug}/articles.json"
       expect(response).to have_http_status(:success)
       response_data = JSON.parse(response.body, symbolize_names: true)[:payload]
       expect(response_data.length).to eq(2)
+    end
+
+    it 'preserves status filtering on the JSON API' do
+      get "/hc/#{portal.slug}/en/articles.json", params: { status: 'draft' }
+
+      expect(response).to have_http_status(:success)
+      expect(response.parsed_body['payload']).to be_empty
     end
 
     it 'get all articles with searched text query' do
@@ -219,6 +293,7 @@ RSpec.describe 'Public Articles API', type: :request do
 
       expect(response).to have_http_status(:success)
       expect(Nokogiri::HTML5(response.body).at_css('img[alt="article image"]')['src']).to eq(image_path)
+      expect(Nokogiri::HTML5(response.body).css('head link[rel="canonical"]')).to be_empty
     end
 
     it 'serves the rendered signed image through the Help Center origin' do
@@ -349,6 +424,7 @@ RSpec.describe 'Public Articles API', type: :request do
 
       expect(response).to have_http_status(:success)
       expect(response.headers['X-Robots-Tag']).to eq('noindex')
+      expect(Nokogiri::HTML5(response.body).css('head link[rel="canonical"]')).to be_empty
     end
 
     it 'sends a noindex header for every article when the portal is hidden' do
@@ -357,6 +433,7 @@ RSpec.describe 'Public Articles API', type: :request do
       get "/hc/#{portal.slug}/articles/#{article.slug}"
 
       expect(response.headers['X-Robots-Tag']).to eq('noindex')
+      expect(Nokogiri::HTML5(response.body).css('head link[rel="canonical"]')).to be_empty
     end
   end
 end

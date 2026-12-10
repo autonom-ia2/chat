@@ -2,6 +2,8 @@ import { mount, flushPromises } from '@vue/test-utils';
 import WhatsappCallingPage from '../WhatsappCallingPage.vue';
 import CallBusinessHours from '../calls/CallBusinessHours.vue';
 import CallAfterCall from '../calls/CallAfterCall.vue';
+import CallSettingsOption from '../calls/CallSettingsOption.vue';
+import SettingsToggleSection from 'dashboard/components-next/Settings/SettingsToggleSection.vue';
 import InboxesAPI from 'dashboard/api/inboxes';
 
 const { dispatch, alert } = vi.hoisted(() => ({
@@ -19,6 +21,7 @@ vi.mock('dashboard/api/inboxes', () => ({
     setInboundCalls: vi.fn(),
     setCallRouting: vi.fn(),
     setCallRecording: vi.fn(),
+    setWhatsappCallbackPermission: vi.fn(),
     enableWhatsappCalling: vi.fn(),
     disableWhatsappCalling: vi.fn(),
     getWhatsappCallHours: vi.fn(),
@@ -59,6 +62,9 @@ const mountPage = (overrides = {}) =>
   });
 
 const saveButton = wrapper => wrapper.findAll('button').at(-1);
+const callingKey = key => `INBOX_MGMT.CALL_SETTINGS.CALLING.${key}`;
+const callingSwitch = wrapper =>
+  wrapper.get(`button[role="switch"][aria-label="${callingKey('WHATSAPP')}"]`);
 
 describe('WhatsappCallingPage', () => {
   beforeEach(() => {
@@ -67,18 +73,68 @@ describe('WhatsappCallingPage', () => {
     dispatch.mockResolvedValue({});
   });
 
+  // Fork (upgrade 4.20.3, #3617): the missed-call message of upstream #16716 stays off this page.
   it('shows no greeting or missed-call message, which WhatsApp calls cannot play', () => {
-    const wrapper = mountPage();
+    const wrapper = mountPage({
+      provider_config: {
+        calling_enabled: true,
+        missed_call_message_enabled: true,
+        missed_call_message: 'Reply here',
+      },
+    });
 
     expect(wrapper.find('#call-greeting-52').exists()).toBe(false);
     expect(wrapper.find('#call-missed-message-52').exists()).toBe(false);
+    expect(wrapper.text()).not.toContain(
+      'INBOX_MGMT.CALL_SETTINGS.UNANSWERED.WHATSAPP_SEND'
+    );
+  });
+
+  it('saves asking callers for permission to call back after the other settings, so they cannot undo it', async () => {
+    const order = [];
+    dispatch.mockImplementation(async () => order.push('updateInbox'));
+    InboxesAPI.setWhatsappCallbackPermission.mockImplementation(async () =>
+      order.push('callbackPermission')
+    );
+    const wrapper = mountPage({
+      provider_config: {
+        calling_enabled: true,
+        callback_permission_enabled: true,
+      },
+    });
+    const option = label =>
+      wrapper
+        .findAllComponents(CallSettingsOption)
+        .find(
+          component =>
+            component.props('label') === `INBOX_MGMT.CALL_SETTINGS.${label}`
+        );
+
+    expect(
+      option('CALLING_CUSTOMERS.CALLBACK_PERMISSION').find('input').element
+        .checked
+    ).toBe(true);
+
+    await option('CALLING_CUSTOMERS.CALLBACK_PERMISSION')
+      .find('input')
+      .setValue(false);
+    // Fork (#3617): the missed-call message is off this page, so the permission message changes provider_config.
+    await wrapper.find('#call-permission-request-52').setValue('Can we call?');
+    await saveButton(wrapper).trigger('click');
+    await flushPromises();
+
+    expect(InboxesAPI.setWhatsappCallbackPermission).toHaveBeenCalledWith(
+      52,
+      false
+    );
+    expect(order.slice(0, 2)).toEqual(['updateInbox', 'callbackPermission']);
   });
 
   it('keeps calling off once turned off, even if refreshing the inbox fails', async () => {
     dispatch.mockRejectedValue(new Error('offline'));
     const wrapper = mountPage();
 
-    await wrapper.findAll('button').at(0).trigger('click');
+    await callingSwitch(wrapper).trigger('click');
     await flushPromises();
 
     expect(alert).toHaveBeenCalledWith('INBOX_MGMT.EDIT.API.SUCCESS_MESSAGE');
@@ -100,6 +156,8 @@ describe('WhatsappCallingPage', () => {
         provider_config: {
           ...inbox.provider_config,
           call_permission_request_body: 'Can we call?',
+          missed_call_message_enabled: false,
+          missed_call_message: null,
         },
       },
     });
@@ -108,7 +166,7 @@ describe('WhatsappCallingPage', () => {
 
   it('turns WhatsApp calling off straight away', async () => {
     const wrapper = mountPage();
-    await wrapper.findAll('button').at(0).trigger('click');
+    await callingSwitch(wrapper).trigger('click');
     await flushPromises();
 
     expect(InboxesAPI.disableWhatsappCalling).toHaveBeenCalledWith(52);
@@ -120,17 +178,51 @@ describe('WhatsappCallingPage', () => {
     });
     const wrapper = mountPage({ provider_config: { calling_enabled: false } });
 
-    await wrapper.find('input[type="checkbox"]').setValue(true);
+    await callingSwitch(wrapper).trigger('click');
     await flushPromises();
 
     expect(alert).toHaveBeenCalledWith('Invalid timezone_id');
+    expect(callingSwitch(wrapper).attributes('aria-checked')).toBe('false');
   });
 
-  it('only offers to turn calling on while it is off', () => {
+  it('keeps the same calling switch when enabled and reveals the incoming-call option', async () => {
     const wrapper = mountPage({ provider_config: { calling_enabled: false } });
+    const callingCard = wrapper.getComponent(SettingsToggleSection);
+    const toggle = callingSwitch(wrapper);
+    const incomingLabel = callingKey('WHATSAPP_ACCEPT_INCOMING');
 
-    expect(wrapper.findAll('input[type="checkbox"]')).toHaveLength(1);
-    expect(wrapper.findAll('button')).toHaveLength(0);
+    expect(toggle.attributes('aria-checked')).toBe('false');
+    expect(callingCard.find('input[type="checkbox"]').exists()).toBe(false);
+
+    await toggle.trigger('click');
+    await flushPromises();
+
+    expect(InboxesAPI.enableWhatsappCalling).toHaveBeenCalledWith(52);
+    expect(callingSwitch(wrapper).element).toBe(toggle.element);
+    expect(toggle.attributes('aria-checked')).toBe('true');
+    expect(callingCard.text()).toContain(incomingLabel);
+    expect(callingCard.find('#call-routing-sequential-52').exists()).toBe(
+      false
+    );
+    expect(wrapper.text()).not.toContain(callingKey('META_ON'));
+  });
+
+  it('saves the incoming-call preference independently of the main calling switch', async () => {
+    const wrapper = mountPage();
+    const incoming = wrapper
+      .findAllComponents(CallSettingsOption)
+      .find(
+        option =>
+          option.props('label') === callingKey('WHATSAPP_ACCEPT_INCOMING')
+      );
+
+    await incoming.get('input').setValue(false);
+    await saveButton(wrapper).trigger('click');
+    await flushPromises();
+
+    expect(InboxesAPI.setInboundCalls).toHaveBeenCalledWith(52, false);
+    expect(InboxesAPI.disableWhatsappCalling).not.toHaveBeenCalled();
+    expect(callingSwitch(wrapper).attributes('aria-checked')).toBe('true');
   });
 
   // Fork (upgrade 4.20.1, #3120): a WhatsApp call rings as on the fork (Inbox#rings_for_calls? is Twilio only), so the

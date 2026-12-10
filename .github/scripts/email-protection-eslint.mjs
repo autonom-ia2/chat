@@ -22,6 +22,11 @@ const DASHBOARD_CATALOG = './app/javascript/dashboard/i18n/locale/en/*.json';
 // or `<app>/i18n/locale/en.json` (widget, survey).
 const STANDALONE_CATALOGS = ['i18n/en.json', 'i18n/locale/en.json'];
 
+// Shared files that only one standalone app renders, checked against that app's catalog (#3617: the widget's CSAT).
+const SHARED_FILES_OF_APP = {
+  widget: ['app/javascript/shared/components/CustomerSatisfaction.vue'],
+};
+
 export function catalogOf(app, root = 'app/javascript') {
   const found = STANDALONE_CATALOGS.find(file =>
     existsSync(`${root}/${app}/${file}`)
@@ -43,7 +48,7 @@ export function localeConfig(apps) {
   return {
     settings: { 'vue-i18n': { localeDir: DASHBOARD_CATALOG } },
     overrides: apps.map(app => ({
-      files: [`app/javascript/${app}/**`],
+      files: [`app/javascript/${app}/**`, ...(SHARED_FILES_OF_APP[app] || [])],
       settings: {
         'vue-i18n': { localeDir: catalogOf(app) },
       },

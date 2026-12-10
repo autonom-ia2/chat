@@ -1,0 +1,32 @@
+require 'rails_helper'
+
+RSpec.describe 'Rack::Attack throttled response', type: :request do
+  let(:env) { { 'REMOTE_ADDR' => '203.0.113.7' } }
+  let(:params) { { email: 'throttled@example.com', password: 'wrong-password' } }
+
+  around do |example|
+    original_store = Rack::Attack.cache.store
+    original_enabled = Rack::Attack.enabled
+    Rack::Attack.cache.store = ActiveSupport::Cache::MemoryStore.new
+    Rack::Attack.enabled = true
+    example.run
+  ensure
+    Rack::Attack.enabled = original_enabled
+    Rack::Attack.cache.store = original_store
+  end
+
+  it 'returns JSON with a Retry-After header once a throttle trips' do
+    travel_to(Time.zone.at(1_699_999_920)) do
+      5.times { post '/auth/sign_in', params: params, env: env }
+      expect(response).not_to have_http_status(:too_many_requests)
+
+      post '/auth/sign_in', params: params, env: env
+    end
+
+    expect(response).to have_http_status(:too_many_requests)
+    expect(response.media_type).to eq('application/json')
+    expect(response.headers['Retry-After']).to eq('180')
+    # O fork mantém o envelope que já existia (código estável para os robôs); o upstream (#16750) manda texto e retry_after.
+    expect(response.parsed_body).to eq('error' => { 'code' => 'rate_limited', 'message' => 'Too many requests. Retry later.' })
+  end
+end

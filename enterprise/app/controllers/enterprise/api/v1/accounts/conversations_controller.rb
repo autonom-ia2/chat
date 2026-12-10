@@ -32,8 +32,4 @@ module Enterprise::Api::V1::Accounts::ConversationsController
     authorize Conversation, :create?
     super
   end
-
-  def copilot_params
-    params.permit(:previous_history, :message, :assistant_id)
-  end
 end

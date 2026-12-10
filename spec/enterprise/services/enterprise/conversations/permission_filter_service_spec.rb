@@ -227,6 +227,17 @@ RSpec.describe Enterprise::Conversations::PermissionFilterService do
         expect(result).not_to include(other_assigned_conversation)
         expect(result).not_to include(other_inbox_conversation)
       end
+
+      # Fork (#3617): a política deixa abrir a conversa de outro em que a pessoa participa; a lista e a busca também a mostram.
+      it 'includes a conversation assigned to someone else where the agent participates' do
+        role = create(:custom_role, account: account, permissions: %w[conversation_participating_manage conversation_unassigned_manage])
+        AccountUser.find_by(user: agent, account: account).update!(custom_role: role)
+        create(:conversation_participant, conversation: another_assigned_conversation, user: agent, account: account)
+
+        result = Conversations::PermissionFilterService.new(account.conversations, agent, account, for_reading: true).perform
+
+        expect(result).to contain_exactly(assigned_conversation, unassigned_conversation, another_assigned_conversation)
+      end
     end
   end
 end

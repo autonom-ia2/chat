@@ -617,6 +617,8 @@ const MENU_DE_SEMPRE = [
       'Settings Labels',
       'Settings Custom Attributes',
       'Settings Agent Bots',
+      // Upgrade 4.20.3 (#3617): Copilot do upstream; o próprio menu o esconde sem o Captain (meta.featureFlag da rota).
+      'Settings Copilot',
       'Settings Macros',
       'Settings Canned Responses',
       'Settings Integrations',

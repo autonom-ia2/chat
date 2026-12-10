@@ -1,4 +1,6 @@
 class SearchService
+  include SearchServiceAcesso
+
   pattr_initialize [:current_user!, :current_account!, :params!, :search_type!]
 
   def account_user
@@ -31,9 +33,9 @@ class SearchService
   end
 
   def filter_conversations
-    visible = funnel_scope.apply(current_account.conversations.where(inbox_id: accessable_inbox_ids))
-    conversations_query = visible.joins('INNER JOIN contacts ON conversations.contact_id = contacts.id')
-                                 .where("cast(conversations.display_id as text) ILIKE :search OR contacts.name ILIKE :search OR contacts.email
+    conversations_query = funnel_visible_conversations
+                          .joins('INNER JOIN contacts ON conversations.contact_id = contacts.id')
+                          .where("cast(conversations.display_id as text) ILIKE :search OR contacts.name ILIKE :search OR contacts.email
                             ILIKE :search OR contacts.phone_number ILIKE :search OR contacts.identifier ILIKE :search", search: "%#{search_query}%")
 
     if current_account.feature_enabled?('advanced_search')
@@ -108,15 +110,26 @@ class SearchService
 
   def message_base_query
     # Fork (upgrade 4.19.1, #3119): the SQL search keeps its calendar window of three months.
-    query = current_account.messages.where('created_at >= ?', 3.months.ago)
+    query = current_account.messages.where('messages.created_at >= ?', 3.months.ago)
     query = query.where(inbox_id: accessable_inbox_ids) unless should_skip_inbox_filtering?
-    query = query.where(conversation_id: funnel_scope.apply(current_account.conversations).select(:id)) if funnel_scope.restricted?
-    query
+    query = query.where(conversation_id: accessible_conversations.select(:id)) if restricted_conversation_access?
+    restrict_messages_to_funnel(query)
   end
 
-  # Acesso por funil (#1148): só restringe quem tem caixa com acesso configurado.
-  def funnel_scope
-    @funnel_scope ||= Crm::Access::ConversationScope.new(user: current_user, account: current_account)
+  def accessible_conversations
+    @accessible_conversations ||= if permission_filter_required?
+                                    readable_conversations
+                                  else
+                                    current_account.conversations
+                                  end
+  end
+
+  def permission_filter_required?
+    !should_skip_inbox_filtering?
+  end
+
+  def restricted_conversation_access?
+    false
   end
 
   def apply_message_filters(query)
