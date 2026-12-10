@@ -200,6 +200,139 @@ RSpec.describe Autonomia::Agents::Voz::Ferramentas do
     expect(ferramentas.executar('consultar_base', '{}', call_id: 'c1')).to eq(['{"trechos":[]}', nil])
   end
 
+  describe 'consultar a base (#3630)' do
+    let(:longo) { "### Cláusula longa\n#{'a' * 2_000} resposta do fim" }
+    let(:call) do
+      create(:call, account: account, inbox: inbox, conversation: conversation, provider: :waha, provider_call_id: 'C3630',
+                    status: 'in_progress', meta: { 'agente_ia' => agent.id })
+    end
+    let(:ferramentas) { described_class.new(agent: agent, conversation: conversation, call: call) }
+    let(:retriever) { instance_double(Autonomia::Agents::Retriever) }
+    let(:do_sistema) { trecho(11, { Autonomia::Agents::Contratados::Base::MARCA_DA_FONTE => true }, distancia: 0.21) }
+    let(:do_cliente) { trecho(12, {}, distancia: 0.4) }
+
+    def trecho(id, metadata, distancia:)
+      source = Autonomia::Agents::Source.new(source_type: 'md', metadata: metadata)
+      Autonomia::Agents::KnowledgeEntry.new(id: id, content: longo, source: source).tap do |entrada|
+        entrada.define_singleton_method(:neighbor_distance) { distancia }
+      end
+    end
+
+    def consultas = call.reload.meta[described_class::CONSULTAS]
+
+    before do
+      allow(Autonomia::Agents::Retriever).to receive(:new).with(agent: agent).and_return(retriever)
+      allow(retriever).to receive(:retrieve).and_return([do_sistema, do_cliente])
+    end
+
+    it 'o trecho da base do sistema chega inteiro e o material do cliente cortado, buscando 5 trechos' do
+      saida, acao = ferramentas.executar('consultar_base', '{"pergunta":"o que cobre o fim da cláusula"}', call_id: 'b1')
+
+      expect(acao).to be_nil
+      expect(JSON.parse(saida)['trechos']).to eq([longo, longo[0, Autonomia::Agents::PromptBuilder::SNIPPET_MAX_CHARS]])
+      expect(JSON.parse(saida)['trechos'].first).to end_with('resposta do fim')
+      expect(retriever).to have_received(:retrieve).with('o que cobre o fim da cláusula', top_k: 5)
+    end
+
+    it 'a ligação guarda a pergunta, os trechos que voltaram e a distância de cada um' do
+      ferramentas.executar('consultar_base', '{"pergunta":"  o que cobre   o fim da cláusula "}', call_id: 'b1')
+
+      expect(consultas.sole).to include('pergunta' => 'o que cobre o fim da cláusula', 'trechos' => [11, 12],
+                                        'distancias' => [0.21, 0.4], 'indisponivel' => false)
+      expect(consultas.sole['em']).to be_a(Integer)
+    end
+
+    it 'grava só a chave das consultas: o combinado e o resto do meta gravados por outro processo ficam' do
+      ferramentas
+      Call.find(call.id).merge_meta!(described_class::COMBINADO => 'a equipe manda a cotação', 'espera_desde' => 123)
+
+      ferramentas.executar('consultar_base', '{"pergunta":"primeira"}', call_id: 'b1')
+
+      expect(call.reload.meta).to include('agente_ia' => agent.id, 'espera_desde' => 123,
+                                          described_class::COMBINADO => 'a equipe manda a cotação')
+      expect(consultas.pluck('pergunta')).to eq(%w[primeira])
+    end
+
+    it 'quem grava o meta sob o lock da ligação depois de uma consulta mantém o rastro' do
+      ferramentas.executar('consultar_base', '{"pergunta":"primeira"}', call_id: 'b1')
+      outro = Call.find(call.id)
+
+      outro.with_lock { outro.update!(meta: outro.meta.to_h.merge('espera_desde' => 123)) }
+
+      expect(consultas.pluck('pergunta')).to eq(%w[primeira])
+      expect(call.meta).to include('espera_desde' => 123)
+    end
+
+    it 'o combinado gravado ao desligar convive com as consultas de antes e de depois' do
+      ferramentas.executar('consultar_base', '{"pergunta":"primeira"}', call_id: 'b1')
+      ferramentas.executar('encerrar_ligacao', '{"combinado":"retorno amanhã","depende_da_equipe":true}', call_id: 'e1')
+      ferramentas.executar('consultar_base', '{"pergunta":"segunda"}', call_id: 'b2')
+
+      expect(call.reload.meta).to include(described_class::COMBINADO => 'retorno amanhã', described_class::DA_EQUIPE => true)
+      expect(consultas.pluck('pergunta')).to eq(%w[primeira segunda])
+    end
+
+    it 'a base fora do ar também fica no rastro' do
+      allow(retriever).to receive(:retrieve).and_raise(Autonomia::Agents::Retriever::RetrievalError)
+
+      saida, = ferramentas.executar('consultar_base', '{"pergunta":"horário"}', call_id: 'b1')
+
+      expect(JSON.parse(saida)).to eq('erro' => 'base_indisponivel')
+      expect(consultas.sole).to include('pergunta' => 'horário', 'trechos' => [], 'indisponivel' => true)
+    end
+
+    it 'o banco falhando ao ler as fontes dos trechos vira base indisponível, com rastro' do
+      sem_fonte_carregada = Autonomia::Agents::KnowledgeEntry.new(id: 13, content: longo, source_id: 999)
+      allow(retriever).to receive(:retrieve).and_return([sem_fonte_carregada])
+      allow(ActiveRecord::Associations::Preloader).to receive(:new).and_raise(ActiveRecord::ConnectionNotEstablished)
+
+      saida, = ferramentas.executar('consultar_base', '{"pergunta":"horário"}', call_id: 'b1')
+
+      expect(JSON.parse(saida)).to eq('erro' => 'base_indisponivel')
+      expect(consultas.sole).to include('pergunta' => 'horário', 'indisponivel' => true)
+    end
+
+    it 'passando de 20 consultas na ligação, as novas não entram no meta' do
+      call.merge_meta!(described_class::CONSULTAS => Array.new(described_class::CONSULTAS_MAX) { |i| { 'pergunta' => "p#{i}" } })
+
+      ferramentas.executar('consultar_base', '{"pergunta":"mais uma"}', call_id: 'b1')
+
+      expect(consultas.size).to eq(described_class::CONSULTAS_MAX)
+      expect(consultas.pluck('pergunta')).not_to include('mais uma')
+    end
+
+    it 'deixa a linha de log do texto, sem a pergunta' do
+      linhas = []
+      allow(Rails.logger).to receive(:info) { |linha| linhas << linha.to_s }
+
+      ferramentas.executar('consultar_base', '{"pergunta":"pergunta da conta de teste"}', call_id: 'b1')
+
+      linha = linhas.find { |texto| texto.include?('autonomia.agents.retrieval') }
+      expect(JSON.parse(linha)).to include('feature' => 'voz', 'agent_id' => agent.id, 'conversation_id' => conversation.id,
+                                           'call_id' => call.id, 'retrieved_snippet_ids' => [11, 12], 'base_indisponivel' => false)
+      expect(linha).not_to include('pergunta da conta de teste')
+    end
+
+    it 'falhar ao gravar o rastro não quebra a consulta: o erro vai para o log' do
+      call
+      allow(Call).to receive(:where).and_raise(ActiveRecord::StatementInvalid, 'falhou')
+      allow(Rails.logger).to receive(:error).and_call_original
+
+      saida, = ferramentas.executar('consultar_base', '{"pergunta":"horário"}', call_id: 'b1')
+
+      expect(JSON.parse(saida)['trechos'].size).to eq(2)
+      expect(Rails.logger).to have_received(:error).with(a_string_including('rastro da base falhou', 'erro=ActiveRecord::StatementInvalid'))
+    end
+
+    it 'fora de uma ligação, só a linha de log' do
+      sem_ligacao = described_class.new(agent: agent, conversation: conversation)
+
+      saida, = sem_ligacao.executar('consultar_base', '{"pergunta":"horário"}', call_id: 'b1')
+
+      expect(JSON.parse(saida)['trechos'].size).to eq(2)
+    end
+  end
+
   it 'ferramenta que o agente não tem é recusada' do
     saida, acao = ferramentas.executar('apagar_tudo', '{}', call_id: 'c1')
 

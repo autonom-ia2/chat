@@ -15,6 +15,13 @@ class Autonomia::Agents::Voz::Ferramentas
   DA_EQUIPE = 'combinado_depende_da_equipe'.freeze
   # A marca da mensagem mandada por escrito durante a ligação: o id da ligação.
   MARCA_DO_ENVIO = 'autonomia_escrito_na_ligacao'.freeze
+  # O rastro das consultas à base na ligação (#3630): no meta da ligação, até CONSULTAS_MAX por ligação.
+  CONSULTAS = 'consultas_da_base'.freeze
+  CONSULTAS_MAX = 20
+  PERGUNTA_MAX = 200
+  # Quanto a gravação do rastro espera o lock da ligação (o fim, a espera e a passagem gravam sob `with_lock`): passou
+  # disso, o rastro fica só no log e a fala segue.
+  ESPERA_DO_LOCK = '300ms'.freeze
 
   DA_VOZ = [
     { type: 'function', name: BASE,
@@ -157,14 +164,63 @@ class Autonomia::Agents::Voz::Ferramentas
     ).perform
   end
 
+  # O trecho chega como no texto (#3630, regra do #3570): o da base do sistema (contratado e Guia) inteiro, o material do
+  # cliente cortado em SNIPPET_MAX_CHARS. Cada consulta deixa rastro na ligação (`deixar_rastro`).
   def consultar_base(argumentos)
     pergunta = ler(argumentos)['pergunta'].to_s.squish
     return { trechos: [] }.to_json if pergunta.blank?
 
     trechos = Autonomia::Agents::Retriever.new(agent: @agent).retrieve(pergunta, top_k: TRECHOS)
-    { trechos: trechos.map { |trecho| trecho.content.to_s[0, Autonomia::Agents::PromptBuilder::SNIPPET_MAX_CHARS] } }.to_json
+    com_as_fontes(trechos)
+    deixar_rastro(pergunta, trechos)
+    { trechos: trechos.map { |trecho| Autonomia::Agents::PromptBuilder.conteudo_do_trecho(trecho) } }.to_json
   rescue Autonomia::Agents::Retriever::RetrievalError
+    deixar_rastro(pergunta, [], indisponivel: true)
     { erro: 'base_indisponivel' }.to_json
+  end
+
+  # O rastro da consulta (#3630), para responder "a resposta estava na base e a voz não achou?": a linha de log do texto
+  # (Answerer#log_retrieval), sem a pergunta, e a consulta na ligação, com a pergunta (a ligação já guarda a transcrição).
+  # Falhar aqui não atrapalha a fala: o erro vai para o log e a consulta segue.
+  def deixar_rastro(pergunta, trechos, indisponivel: false)
+    ids = trechos.map(&:id)
+    Rails.logger.info({ event: 'autonomia.agents.retrieval', feature: 'voz', agent_id: @agent.id, conversation_id: @conversation.id,
+                        call_id: @call&.id, retrieved_snippet_ids: ids, base_indisponivel: indisponivel }.to_json)
+    anotar_na_ligacao('pergunta' => pergunta.truncate(PERGUNTA_MAX), 'trechos' => ids, 'distancias' => distancias(trechos),
+                      'indisponivel' => indisponivel, 'em' => Time.zone.now.to_i)
+  rescue StandardError => e
+    # Classe e causa, sem a mensagem: a do banco traz o SQL, e nele a pergunta.
+    Rails.logger.error("[voz] rastro da base falhou conv=#{@conversation.id} call=#{@call&.id} erro=#{e.class} causa=#{e.cause&.class}")
+  end
+
+  # `conteudo_do_trecho` lê a fonte de cada trecho: uma consulta só para as cinco, com a ligação esperando. Sem a fonte não
+  # se sabe se o trecho vai inteiro: o banco falhando aqui é a base indisponível, como no Retriever.
+  def com_as_fontes(trechos)
+    sem_fonte = trechos.reject { |trecho| trecho.association(:source).loaded? }
+    ActiveRecord::Associations::Preloader.new(records: sem_fonte, associations: :source).call if sem_fonte.any?
+  rescue ActiveRecord::ActiveRecordError => e
+    Rails.logger.error("[voz] fontes da base falharam conv=#{@conversation.id} #{e.class}")
+    raise Autonomia::Agents::Retriever::RetrievalError, 'retrieval_unavailable'
+  end
+
+  # nil no trecho sem distância medida. O que veio do reforço por palavra (Retriever#merge_lexical) traz o patamar fixo
+  # de acerto forte (RETRIEVAL_STRONG_MATCH), não uma distância medida.
+  def distancias(trechos)
+    trechos.map { |trecho| trecho.try(:neighbor_distance)&.to_f&.round(4) }
+  end
+
+  # Acrescenta no banco, sem ler o meta: só a chave das consultas muda, e o que outro processo grava na ligação ao mesmo
+  # tempo (o combinado, a espera, a passagem) fica. Passando de CONSULTAS_MAX, as novas ficam só no log.
+  def anotar_na_ligacao(consulta)
+    return if @call.nil?
+
+    lista = "COALESCE(meta -> '#{CONSULTAS}', '[]'::jsonb)"
+    novo = "jsonb_set(COALESCE(meta, '{}'::jsonb), '{#{CONSULTAS}}', #{lista} || jsonb_build_array(?::jsonb))"
+    escopo = @call.class.where(id: @call.id).where("jsonb_array_length(#{lista}) < ?", CONSULTAS_MAX)
+    @call.class.transaction do
+      @call.class.connection.execute("SET LOCAL lock_timeout = '#{ESPERA_DO_LOCK}'")
+      escopo.update_all(["meta = #{novo}", consulta.to_json]) # rubocop:disable Rails/SkipsModelValidations
+    end
   end
 
   def ler(argumentos)
