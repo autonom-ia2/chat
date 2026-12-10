@@ -71,9 +71,12 @@ class Autonomia::Agents::Knowledge::Processors::Site < Autonomia::Agents::Knowle
 
   def ler_o_site(result)
     corpo = result.tempfile.read
-    raiz = ENDERECOS.normalizar(result.url) || ENDERECOS.normalizar(target_url)
+    base = result.url.presence || target_url
+    raiz = ENDERECOS.normalizar(base)
     doc = Nokogiri::HTML(corpo, nil, codificacao(corpo, result.charset, html: true))
-    links = doc.css('a[href]').pluck('href')
+    # O link relativo se resolve contra o endereço como veio ("/guias/" + "precos" = "/guias/precos"); a raiz já perdeu a
+    # barra do fim.
+    links = doc.css('a[href]').pluck('href').filter_map { |href| ENDERECOS.normalizar(href, base) }
     colada = pagina_de(doc, raiz)
     candidatos = so_a_colada? ? [] : DESCOBERTA.new(@busca, raiz: raiz).candidatos(links)
     montar([colada].compact, candidatos)
@@ -142,6 +145,7 @@ class Autonomia::Agents::Knowledge::Processors::Site < Autonomia::Agents::Knowle
   # { titulo, url, nome, texto, blocos }; nil quando a página não tem texto.
   def pagina_de(doc, endereco)
     titulo = titulo_de(doc)
+    doc.css('title').each(&:remove) # o nome da página já abre a seção dela; no texto, seria um trecho só com ele
     arvore = arvore_da_pagina(doc)
     texto = paragraphs(mark_blocks(arvore.dup).text)
     return if texto.blank?
@@ -201,10 +205,10 @@ class Autonomia::Agents::Knowledge::Processors::Site < Autonomia::Agents::Knowle
     { 'nova_tentativa_em' => (leitura[:pausa] || NOVA_TENTATIVA.to_i).seconds.from_now.iso8601 }
   end
 
-  # O cartão do teto (Material::Problemas, o mesmo do PDF): lidas e total para "li 20 de 34".
+  # O cartão do teto (Material::Problemas, o mesmo do PDF): "li 20 de 34" conta as lidas e as de fora; a que não abriu tem
+  # o seu próprio aviso na tela do site.
   def paginas_de_fora(leitura)
-    total = leitura[:lidas].size + leitura[:de_fora].size + leitura[:caiu].size
-    { 'texto_alem_do_teto' => leitura[:de_fora].size, 'paginas_total' => total }
+    { 'texto_alem_do_teto' => leitura[:de_fora].size, 'paginas_total' => leitura[:lidas].size + leitura[:de_fora].size }
   end
 
   def caracteres(paginas)

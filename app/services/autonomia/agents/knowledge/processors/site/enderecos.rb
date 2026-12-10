@@ -8,8 +8,11 @@ module Autonomia::Agents::Knowledge::Processors::Site::Enderecos
   # A extensão que ainda é página; sem extensão também é. O resto (PDF, imagem, planilha) fica de fora sem ser pedido.
   EXTENSOES_DE_PAGINA = %w[.html .htm .xhtml .php .asp .aspx .jsp .shtml].freeze
 
-  # O endereço sem âncora e sem parâmetros (o utm do Instagram, o "?ref=menu"), com o caminho sem a barra do fim (a raiz
-  # fica "/"). Relativo, contra `base`. nil quando não é uma página http(s).
+  # A página de entrada de uma pasta: "/guias/index.html" é "/guias".
+  INDICES = %w[index.html index.htm index.php].freeze
+
+  # O endereço sem âncora e sem parâmetros (o utm do Instagram, o "?ref=menu"), com o caminho sem a barra do fim e sem o
+  # index.html (a raiz fica "/"). Relativo, contra `base`. nil quando não é uma página http(s).
   def normalizar(endereco, base = nil)
     uri = uri_de(endereco, base)
     return unless uri.is_a?(URI::HTTP) && uri.host.present? && uri.userinfo.blank?
@@ -74,6 +77,8 @@ module Autonomia::Agents::Knowledge::Processors::Site::Enderecos
 
   def caminho_sem_barra(caminho)
     caminho = caminho.presence || BARRA
+    indice = INDICES.find { |nome| caminho.downcase.end_with?("#{BARRA}#{nome}") }
+    caminho = caminho[0...-indice.length] if indice
     caminho = caminho.delete_suffix(BARRA) while caminho.length > 1 && caminho.end_with?(BARRA)
     caminho
   end

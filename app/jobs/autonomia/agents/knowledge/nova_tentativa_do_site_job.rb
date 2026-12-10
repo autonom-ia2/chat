@@ -2,7 +2,9 @@
 # essas páginas, com a mesma educação: se nenhuma abre, marca que desistiu (a tela troca o relógio pelo cartão, com "Contar
 # na conversa" e "Ler de novo") sem reler nada, sem custo e sem tirar o site da busca. Se alguma abre, o site é lido de
 # novo inteiro, marcado como a nova tentativa: o que cair de novo fica com a pessoa.
-# Só age se o material continua pronto daquela leitura: relido, apagado ou falho no meio-tempo, não faz nada.
+# Só age se o material continua pronto daquela leitura: relido, apagado ou falho no meio-tempo, não faz nada. A marca e o
+# começo da releitura vão na mesma trava da linha (como a nova leitura sozinha do IngestJob, #3532): um "Ler de novo" da
+# pessoa no mesmo instante ou já trocou o token (esta não acontece) ou espera esta começar e a substitui.
 class Autonomia::Agents::Knowledge::NovaTentativaDoSiteJob < ApplicationJob
   queue_as :low
 
@@ -16,10 +18,15 @@ class Autonomia::Agents::Knowledge::NovaTentativaDoSiteJob < ApplicationJob
     return if enderecos.empty?
     return source.anotar_site!(token, 'desistiu' => true, 'nova_tentativa_em' => nil) unless alguma_abre?(enderecos)
 
-    Autonomia::Agents::Knowledge::IngestJob.perform_later(source.id) if source.anotar_site!(token, SITE::TENTATIVA_SOZINHA => true)
+    reler(source, token)
   end
 
   private
+
+  def reler(source, token)
+    novo = source.with_lock { source.begin_ingestion! if source.anotar_site!(token, SITE::TENTATIVA_SOZINHA => true) }
+    Autonomia::Agents::Knowledge::ProcessJob.perform_later(source.id, novo) if novo
+  end
 
   def que_cairam(source)
     site = source.metadata.to_h[SITE::CHAVE].to_h

@@ -17,9 +17,9 @@ class Autonomia::Agents::Knowledge::Processors::Site::Descoberta
     @prefixo = ENDERECOS.caminho(raiz)
   end
 
-  # Os endereços na ordem da leitura, sem a página colada.
+  # Os endereços na ordem da leitura, sem a página colada. `links_da_pagina` já vêm absolutos e normalizados (Site).
   def candidatos(links_da_pagina)
-    lista = do_site(enderecos_do_sitemap).presence || do_site(links_da_pagina.map { |href| ENDERECOS.normalizar(href, @raiz) })
+    lista = do_site(enderecos_do_sitemap).presence || do_site(links_da_pagina)
     ENDERECOS.ordem(lista)
   end
 

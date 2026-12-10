@@ -24,7 +24,7 @@ RSpec.describe Autonomia::Agents::Knowledge::NovaTentativaDoSiteJob do
   it 'gives up when the page still does not open, without reading the site again' do
     responde(:caiu)
 
-    expect { described_class.perform_now(source.id, 'leitura-1') }.not_to have_enqueued_job(Autonomia::Agents::Knowledge::IngestJob)
+    expect { described_class.perform_now(source.id, 'leitura-1') }.not_to have_enqueued_job(Autonomia::Agents::Knowledge::ProcessJob)
 
     site = source.reload.metadata['site']
     expect(site).to include('desistiu' => true, 'nova_tentativa_em' => nil, 'caiu' => caiu)
@@ -34,9 +34,13 @@ RSpec.describe Autonomia::Agents::Knowledge::NovaTentativaDoSiteJob do
   it 'reads the whole site again, marked as the retry, when the page opens now' do
     responde(:pagina)
 
-    expect { described_class.perform_now(source.id, 'leitura-1') }
-      .to have_enqueued_job(Autonomia::Agents::Knowledge::IngestJob).with(source.id)
-    expect(source.reload.metadata.dig('site', 'tentativa_sozinha')).to be(true)
+    described_class.perform_now(source.id, 'leitura-1')
+
+    source.reload
+    expect(source).to be_processing
+    expect(source.sync_token).not_to eq('leitura-1')
+    expect(source.metadata.dig('site', 'tentativa_sozinha')).to be(true)
+    expect(Autonomia::Agents::Knowledge::ProcessJob).to have_been_enqueued.with(source.id, source.sync_token)
   end
 
   it 'does nothing when the site was read again in the meantime' do

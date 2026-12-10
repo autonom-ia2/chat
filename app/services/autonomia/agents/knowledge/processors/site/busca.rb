@@ -3,7 +3,8 @@
 # - uma página por vez, com INTERVALO entre um pedido e outro;
 # - User-Agent honesto, o mesmo da página colada (Link::USER_AGENT), que não se passa por navegador;
 # - 429 e 503 são o site pedindo pausa: com Retry-After curto (até ESPERA_CURTA), espera e tenta de novo uma vez; mais
-#   longo, ou sem ele, a leitura para ali (Site), e o Retry-After vira a hora da nova tentativa;
+#   longo, ou sem ele, a leitura para ali (Site), e o Retry-After vira a hora da nova tentativa. Depois da pausa, esta busca
+#   não pede mais nada ao site (nem o sitemap, nem o robots.txt): toda resposta seguinte é a mesma pausa;
 # - toda página passa pelo SafeFetch (guarda de rede interna a cada salto, teto de bytes, prazo) e não segue
 #   redirecionamento para outro host.
 # A resposta é só o que a leitura precisa saber: :pagina (com o corpo), :ignorar (não é página do site: 404, 410, outro
@@ -27,15 +28,16 @@ class Autonomia::Agents::Knowledge::Processors::Site::Busca
 
   def pagina(url)
     resposta = uma_vez(url, TIPOS_DA_PAGINA)
-    return resposta unless resposta.tipo == :pausa && resposta.segundos.to_i <= ESPERA_CURTA
-
-    esperar(resposta.segundos.to_i)
-    uma_vez(url, TIPOS_DA_PAGINA)
+    if resposta.tipo == :pausa && @pausa.nil? && resposta.segundos.to_i <= ESPERA_CURTA
+      esperar(resposta.segundos.to_i)
+      resposta = uma_vez(url, TIPOS_DA_PAGINA)
+    end
+    pausar(resposta)
   end
 
   # O texto do sitemap ou do robots.txt; nil quando não abriu (qualquer motivo: sem ele, a leitura segue pelos links).
   def arquivo(url)
-    resposta = uma_vez(url, TIPOS_DO_SITEMAP)
+    resposta = pausar(uma_vez(url, TIPOS_DO_SITEMAP))
     resposta.corpo if resposta.tipo == :pagina
   end
 
@@ -46,7 +48,14 @@ class Autonomia::Agents::Knowledge::Processors::Site::Busca
 
   private
 
+  def pausar(resposta)
+    @pausa ||= resposta if resposta.tipo == :pausa
+    resposta
+  end
+
   def uma_vez(url, tipos)
+    return @pausa if @pausa
+
     esperar(INTERVALO) if @ja_pediu
     @ja_pediu = true
     buscar(url, tipos)

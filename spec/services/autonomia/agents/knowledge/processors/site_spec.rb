@@ -92,6 +92,30 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Site do
     expect(pedidos).not_to include("#{raiz}/precos")
   end
 
+  it 'resolves a relative link against the pasted folder, and the folder index.html is the folder itself' do
+    source.update!(reference: "#{raiz}/guias/", external_link: "#{raiz}/guias/")
+    servir("#{raiz}/guias/" => '<title>Guias</title><a href="precos">Preços</a><a href="index.html">Início</a><p>Guias.</p>',
+           "#{raiz}/guias/precos" => '<title>Preços</title><p>R$ 40.</p>')
+
+    _, site = ler
+
+    expect(site['lidas'].pluck('url')).to eq(["#{raiz}/guias", "#{raiz}/guias/precos"])
+    expect(pedidos).not_to include("#{raiz}/guias/index.html")
+  end
+
+  it 'asks nothing more of the site after it asks for a long pause, not even the robots.txt' do
+    servir(colada_em => colada,
+           "#{raiz}/sitemap.xml" => SafeFetch::HttpError.new('429 Too Many Requests', status: 429, retry_after: '600'))
+
+    freeze_time do
+      _, site = ler
+
+      expect(pedidos).to eq([colada_em, "#{raiz}/sitemap.xml"])
+      expect(site['caiu'].pluck('url')).to eq(["#{raiz}/contato", "#{raiz}/planos"])
+      expect(site['nova_tentativa_em']).to eq(10.minutes.from_now.iso8601)
+    end
+  end
+
   it 'reads one page at a time, saying who it is and refusing a redirect to another host' do
     servir(colada_em => colada, "#{raiz}/planos" => '<p>Planos.</p>',
            "#{raiz}/contato" => SafeFetch::CrossOriginRedirectError.new)
@@ -235,6 +259,8 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Site do
       expect(titulos.map { |bloco| [bloco[:texto], bloco[:endereco]] })
         .to eq([['Loja da Maria', "#{raiz}/"], ['contato', "#{raiz}/contato"], ['Planos', "#{raiz}/planos"]])
       expect(source.blocos).to all(include(:endereco))
+      # O <title> é o nome da seção, não vira um trecho só com ele.
+      expect(source.blocos.reject { |bloco| bloco[:tipo] == :titulo }.pluck(:texto)).not_to include('Planos', 'Loja da Maria')
     end
   end
 end
