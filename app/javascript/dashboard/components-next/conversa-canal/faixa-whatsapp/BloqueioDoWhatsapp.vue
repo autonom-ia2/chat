@@ -20,6 +20,8 @@ const props = defineProps({
   podeTrocar: { type: Boolean, default: false },
   aQuem: { type: Array, default: () => [] },
   trocando: { type: Boolean, default: false },
+  // #3651: na jornada de conectar o canal, a tela diz "canal" onde a aba Conexão diz "caixa", e o quadro de fora é dela.
+  noCanal: { type: Boolean, default: false },
 });
 
 // `antigo`: o login deste número já foi descartado; quem gerencia lê o QR Code com ele de novo, quando o bloqueio acabar.
@@ -30,6 +32,16 @@ const fuso = useFusoDaConta();
 // Em segundos, de minuto em minuto.
 const agora = useAgora();
 const confirmando = ref(false);
+
+// As frases que citam a caixa têm a versão do canal em CANAIS_DE_ATENDIMENTO.CONECTAR.BLOQUEIO, com as mesmas chaves.
+const tb = (chave, valores) =>
+  // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
+  t(
+    props.noCanal
+      ? `CANAIS_DE_ATENDIMENTO.CONECTAR.BLOQUEIO.${chave}`
+      : `CONVERSA_CANAL.WHATSAPP_BLOQUEADO.${chave}`,
+    valores
+  );
 
 const CAUSAS = {
   too_many_people: 'CONVERSA_CANAL.WHATSAPP_BLOQUEADO.CAUSA.MUITA_GENTE',
@@ -63,23 +75,23 @@ const motivo = computed(() =>
 const nomes = computed(() =>
   props.aQuem.length
     ? props.aQuem.join(t('CONVERSA_CANAL.WHATSAPP_CAIU.FAIXA.OU'))
-    : t('CONVERSA_CANAL.WHATSAPP_BLOQUEADO.QUEM_GERENCIA')
+    : tb('QUEM_GERENCIA')
 );
 // O número saiu da caixa (o login dele foi descartado): a tela diz o caminho de volta, e quem não pode conectar vê a quem pedir.
 const saiu = () => {
   const numero =
     props.numero || t('CONVERSA_CANAL.WHATSAPP_BLOQUEADO.NUMERO_ANTIGO');
   if (!props.podeTrocar)
-    return t('CONVERSA_CANAL.WHATSAPP_BLOQUEADO.SAIU_MEMBRO', {
+    return tb('SAIU_MEMBRO', {
       numero,
       nomes: nomes.value,
     });
   return props.ate
-    ? t('CONVERSA_CANAL.WHATSAPP_BLOQUEADO.SAIU_COM_PRAZO', {
+    ? tb('SAIU_COM_PRAZO', {
         numero,
         quando: quando.value,
       })
-    : t('CONVERSA_CANAL.WHATSAPP_BLOQUEADO.SAIU_SEM_PRAZO', { numero });
+    : tb('SAIU_SEM_PRAZO', { numero });
 };
 // Enquanto o prazo dura, o celular bloqueado não lê QR Code: no fim dele, a tela volta sozinha ao QR Code de sempre.
 const podeVoltarAoAntigo = computed(
@@ -88,12 +100,10 @@ const podeVoltarAoAntigo = computed(
 const depois = computed(() => {
   if (props.liberado) return saiu();
   if (venceu.value)
-    return t('CONVERSA_CANAL.WHATSAPP_BLOQUEADO.VENCEU', {
+    return tb('VENCEU', {
       quando: quando.value,
     });
-  return props.ate
-    ? t('CONVERSA_CANAL.WHATSAPP_BLOQUEADO.SOZINHA_COM_PRAZO')
-    : t('CONVERSA_CANAL.WHATSAPP_BLOQUEADO.SOZINHA_SEM_PRAZO');
+  return props.ate ? tb('SOZINHA_COM_PRAZO') : tb('SOZINHA_SEM_PRAZO');
 });
 // Quem gerencia costuma ter o celular; o membro, nem sempre.
 const analise = computed(() =>
@@ -105,15 +115,16 @@ const analise = computed(() =>
 );
 const aQuemPedir = computed(() =>
   props.aQuem.length
-    ? t('CONVERSA_CANAL.WHATSAPP_BLOQUEADO.PECA_PARA', { nomes: nomes.value })
-    : t('CONVERSA_CANAL.WHATSAPP_BLOQUEADO.PECA_AO_ADMIN')
+    ? tb('PECA_PARA', { nomes: nomes.value })
+    : tb('PECA_AO_ADMIN')
 );
 </script>
 
 <template>
   <div
     data-conexao="bloqueada"
-    class="flex flex-col items-center gap-4 px-4 py-8 text-center border rounded-lg border-n-weak"
+    class="flex flex-col items-center gap-4 text-center"
+    :class="{ 'px-4 py-8 border rounded-lg border-n-weak': !noCanal }"
   >
     <span class="size-8 text-n-ruby-11 i-lucide-shield-alert" />
     <div class="flex flex-col gap-1">
@@ -160,18 +171,18 @@ const aQuemPedir = computed(() =>
       class="flex flex-col items-center w-full max-w-md gap-3 p-4 border rounded-lg border-n-blue-7 bg-n-blue-2"
     >
       <p class="mb-0 text-sm font-medium text-n-slate-12">
-        {{ t('CONVERSA_CANAL.WHATSAPP_BLOQUEADO.CONFIRMAR_TITULO') }}
+        {{ tb('CONFIRMAR_TITULO') }}
       </p>
       <p class="mb-0 text-sm text-n-slate-12 text-start">
-        {{ t('CONVERSA_CANAL.WHATSAPP_BLOQUEADO.CONFIRMAR_AJUDA') }}
+        {{ tb('CONFIRMAR_AJUDA') }}
       </p>
       <p class="mb-0 text-sm font-medium text-n-slate-12 text-start">
         {{
           numero
-            ? t('CONVERSA_CANAL.WHATSAPP_BLOQUEADO.CONFIRMAR_ANTIGO', {
+            ? tb('CONFIRMAR_ANTIGO', {
                 numero,
               })
-            : t('CONVERSA_CANAL.WHATSAPP_BLOQUEADO.CONFIRMAR_ANTIGO_SEM_NUMERO')
+            : tb('CONFIRMAR_ANTIGO_SEM_NUMERO')
         }}
       </p>
       <div class="flex flex-col w-full gap-2 sm:flex-row sm:justify-center">

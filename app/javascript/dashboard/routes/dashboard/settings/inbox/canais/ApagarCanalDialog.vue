@@ -13,6 +13,8 @@ import Checkbox from 'dashboard/components-next/checkbox/Checkbox.vue';
 import { INBOX_TYPES, ehWhatsappDoCelular } from 'dashboard/helper/inbox';
 import { nomeEEndereco } from './estadoDoCanal';
 
+// #3651: quem apaga o canal no meio da jornada de conectar volta para o começo dela.
+const emit = defineEmits(['apagou']);
 const { t } = useI18n();
 const store = useStore();
 const router = useRouter();
@@ -50,7 +52,6 @@ const abrir = (alvo, comConserto = null) => {
   dialogRef.value?.open();
 };
 defineExpose({ abrir });
-
 const fechar = () => dialogRef.value?.close();
 
 const irPara = destino => {
@@ -80,6 +81,7 @@ const apagar = async () => {
     await store.dispatch('inboxes/delete', id);
     fechar();
     useAlert(t('CANAIS_DE_ATENDIMENTO.APAGAR.SUCESSO', { nome: apagado }));
+    emit('apagou', id);
   } catch {
     erro.value = true;
   } finally {

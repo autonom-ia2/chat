@@ -5,6 +5,7 @@
 defineProps({
   frase: { type: String, required: true },
   // #3649: o nome pequeno em cima da frase. Na lista é "Canais de atendimento"; em Adicionar canal, o nome dessa tela.
+  // #3651: nas telas de conectar, o tipo do canal (WhatsApp do celular), com o logo dele no slot `logo`.
   rotulo: { type: String, default: '' },
 });
 </script>
@@ -28,10 +29,17 @@ defineProps({
         <div
           class="flex flex-col order-1 max-w-3xl gap-3 min-w-0 lg:order-none"
         >
+          <!-- #3651: nas telas de conectar, o logo do canal vem no lugar do símbolo, junto do nome dele. -->
           <span
-            class="inline-flex items-center gap-2 text-sm font-semibold text-n-blue-6 dark:text-n-blue-11"
+            class="inline-flex items-center text-sm font-semibold text-n-blue-6 dark:text-n-blue-11"
+            :class="$slots.logo ? 'gap-3' : 'gap-2'"
           >
-            <span class="i-lucide-messages-square size-4" aria-hidden="true" />
+            <slot name="logo">
+              <span
+                class="i-lucide-messages-square size-4"
+                aria-hidden="true"
+              />
+            </slot>
             {{ rotulo || $t('CANAIS_DE_ATENDIMENTO.TITULO') }}
           </span>
           <h1

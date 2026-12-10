@@ -271,6 +271,323 @@
         "TEXTO": "Couldn't load your account right now. Your data is safe.",
         "BOTAO": "Load again"
       }
+    },
+    "CONECTAR": {
+      "TRILHO": {
+        "NOME": "Steps to connect",
+        "CONECTAR": "Connect",
+        "QUEM": "Who answers",
+        "PRONTO": "Done",
+        "FEITO": "done",
+        "PASSO": "Step {n} of 3 · {nome}",
+        "TUDO_FEITO": "All 3 steps are done"
+      },
+      "APOIO_CANAL": "Channel {nome}",
+      "ABRINDO": "Opening the channel…",
+      "NAO_ACHOU": {
+        "TITULO": "We couldn't find this channel",
+        "TEXTO": "It may have been deleted. Your other channels are still on the list.",
+        "BOTAO": "Go to Service channels"
+      },
+      "AJUDA": {
+        "BOTAO": "Ask our team for help",
+        "ASSUNTO": "Help connecting WhatsApp from the phone on account {conta}",
+        "INTRO": "Hi! I need help connecting WhatsApp from the phone.",
+        "O_QUE": "What happened: {motivo}.",
+        "CONTA": "Account: {nome} (number {conta})",
+        "CANAL": "Channel: {nome} (number {id})",
+        "SEM_CANAL": "Channel: not created yet",
+        "NUMERO": "WhatsApp number: {numero}",
+        "QUEM": "Requested by {quem}.",
+        "MOTIVO": {
+          "NAO_LIGADO": "WhatsApp from the phone is not turned on for this account yet",
+          "OUTRA_CONTA": "the number is already in a channel of another account",
+          "OUTRO_SISTEMA": "the number is connected to another system",
+          "NAO_CRIOU": "I couldn't create the channel",
+          "NAO_CONECTA": "I couldn't connect the channel's WhatsApp",
+          "NAO_CONFERE": "the WhatsApp saved on the channel needs to be checked",
+          "QUEM_ATENDE": "I couldn't save who answers on the channel"
+        }
+      },
+      "NUMERO": {
+        "TITULO": "Let's connect your WhatsApp",
+        "APOIO": "It takes about two minutes. At the end you scan a QR code with the phone.",
+        "PERGUNTA": "Which number will serve your customers?",
+        "PERGUNTA_APOIO": "It's the number already on the WhatsApp of your phone. It keeps working on the phone as usual.",
+        "TELEFONE": {
+          "ROTULO": "WhatsApp number",
+          "PAIS": "Country of the number",
+          "AJUDA": "Mobile or landline, from Brazil or another country. Type the full number, with the area code.",
+          "FALTA": "Some digits are missing. Type the full number, with the area code.",
+          "INVALIDO": "This number is not valid. Check the country and the area code. Mobile numbers in Brazil start with 9."
+        },
+        "QUEM_RESPONDE": {
+          "ROTULO": "Who replies to conversations on this number?",
+          "PESSOAS": "People on the team",
+          "PESSOAS_TEXTO": "You read and reply to each conversation.",
+          "IA": "AI agent",
+          "IA_TEXTO": "An AI agent replies on this number.",
+          "AJUDA": "You can change this later."
+        },
+        "NOME": {
+          "ROTULO": "What this channel will be called in here",
+          "EXEMPLO": "E.g. Sales, Support, Downtown Store",
+          "AJUDA": "Only your team sees this name.",
+          "FALTA": "Give the channel a name to continue.",
+          "COM_IA": "With an AI agent, the channel shows on the list with its own number."
+        },
+        "CONTINUAR": "Continue to the QR code",
+        "NAO_LIGADO": {
+          "TITULO": "WhatsApp from the phone is not turned on for this account yet",
+          "TEXTO": "Only our team can turn it on. Ask here: the reply arrives in your email.",
+          "TEXTO_SEM_EMAIL": "Only our team can turn it on. Ask through the Help Center.",
+          "BOTAO": "Ask the team to turn it on"
+        },
+        "SISTEMA_FORA": {
+          "TITULO": "Our connection system did not respond",
+          "TEXTO": "The problem is on our side, not with your number. What you typed is still here. Wait a minute and tap Continue again."
+        },
+        "NAO_CRIOU": {
+          "TITULO": "We couldn't create the channel right now",
+          "TEXTO": "What you typed is still here. Tap Continue again. If it happens again, ask our team for help."
+        },
+        "REPETIDO": {
+          "ESTA_CONTA_TITULO": "This number already has a channel: {nome}",
+          "ESTA_CONTA_TEXTO": "A number only works in one channel at a time. Open the channel {nome} to connect, or use another number.",
+          "ABRIR": "Open the channel {nome}",
+          "OUTRA_CONTA_TITULO": "This number is already in a channel of another account",
+          "OUTRA_CONTA_TEXTO": "Is the other account yours? Sign in to it and delete this number's channel. The conversations of that channel are deleted with it. Then come back here and tap I deleted it, try again. Not yours? Ask our team for help.",
+          "JA_APAGUEI": "I deleted it, try again",
+          "OUTRO_SISTEMA_TITULO": "This number is connected to another system",
+          "OUTRO_SISTEMA_TEXTO": "It is being used outside of here, and only our team can release it. After their reply, tap It was released, try again.",
+          "JA_LIBERARAM": "It was released, try again",
+          "USAR_OUTRO": "Use another number"
+        }
+      },
+      "QR": {
+        "TITULO": "Now scan the QR code with the phone",
+        "TITULO_OUTRO_NUMERO": "Now scan the QR code with the other phone",
+        "TITULO_CODIGO": "Type this code on WhatsApp",
+        "TITULO_PREPARANDO": "We are getting your WhatsApp ready",
+        "TITULO_GERAL": "Let's connect your WhatsApp",
+        "TITULO_CONECTOU": "Done, WhatsApp is connected",
+        "IMAGEM": "QR code to scan with WhatsApp on the phone",
+        "TEMPO": "Time to scan: about {tempo}",
+        "DICA": "Scan it with WhatsApp itself, not with the phone's camera.",
+        "PASSO_1": "Take the phone of the number {numero} and open WhatsApp.",
+        "PASSO_1_SEM_NUMERO": "Take the phone of this WhatsApp and open WhatsApp.",
+        "PASSO_1_OUTRO": "Take the phone of the other number and open WhatsApp.",
+        "PASSO_2": "Tap ⋮ (Android) or Settings (iPhone) and then Linked devices.",
+        "PASSO_3": "Tap Link a device and point the phone at the QR code.",
+        "MESMO_CELULAR": {
+          "PERGUNTA": "Is this WhatsApp on this same phone?",
+          "TEXTO": "It can't scan its own screen.",
+          "BOTAO": "Connect with a code to type",
+          "SEM_CODIGO": "Open this screen on a computer or another phone to scan the QR code."
+        },
+        "MOSTRAR": "Show the QR code",
+        "MOSTRAR_OUTRO": "Show another QR code",
+        "DESISTIR_OUTRO": "Give up on the other number",
+        "VOLTAR": "Back",
+        "SEM_CELULAR": {
+          "PERGUNTA": "Don't have the phone with you right now?",
+          "ACAO": "Choose who answers and scan the QR code later"
+        },
+        "NUMERO_ERRADO": {
+          "PERGUNTA": "Typed the wrong number?",
+          "ACAO": "Delete this channel and start over"
+        },
+        "CODIGO": {
+          "ROTULO": "Code to type on WhatsApp",
+          "PASSO_1": "On the phone of the number {numero}, open WhatsApp.",
+          "PASSO_1_SEM_NUMERO": "On the phone of this WhatsApp, open WhatsApp.",
+          "PASSO_2": "Tap ⋮ (Android) or Settings (iPhone), then Linked devices and Link a device.",
+          "PASSO_3": "Tap Link with phone number and type the code above.",
+          "OUTRO": "Generate another code",
+          "VOLTAR_AO_QR": "Scan the QR code with another device",
+          "NAO_DEU_TITULO": "We couldn't generate the code",
+          "NAO_DEU_CELULAR": "Open this screen on a computer or another phone and scan the QR code. The channel is still created.",
+          "NAO_DEU_COMPUTADOR": "Scan the QR code with the phone. The channel is still created."
+        },
+        "VENCEU": {
+          "TITULO": "The QR code expired",
+          "TEXTO": "The time to scan is over. Keep WhatsApp open on Linked devices on the phone and tap the button.",
+          "SELO": "Expired"
+        },
+        "NAO_CONECTADO": {
+          "TITULO": "WhatsApp is not connected yet",
+          "TEXTO": "Keep WhatsApp open on Linked devices on the phone and tap the button."
+        },
+        "ERRADO": {
+          "TITULO": "The QR code was scanned by the wrong phone",
+          "TEXTO": "That phone was not connected here, and its WhatsApp keeps working as usual. Take the phone of the number {numero} and tap the button."
+        },
+        "OUTRO_NUMERO": {
+          "TITULO": "This is not the channel's number",
+          "TEXTO": "Was it on purpose? You don't need to do anything. Was it by mistake? Take the phone of the number {numero} and tap Connect the right phone.",
+          "CONECTADO": "Connected now",
+          "DO_CANAL": "This channel's number",
+          "CERTO": "Connect the right phone",
+          "DE_PROPOSITO": "It was on purpose. Continue",
+          "NAO_DEU": "We couldn't prepare the QR code. The screen keeps trying on its own every minute."
+        },
+        "VERIFICANDO": "Checking the connection",
+        "PREPARANDO_QR": {
+          "TITULO": "Preparing the QR code",
+          "TEXTO": "It takes a few seconds. Keep WhatsApp open on Linked devices on the phone.",
+          "DEMORA": "We already restarted on our own and it is not ready yet. The screen keeps trying."
+        },
+        "CONECTANDO": {
+          "TITULO": "Connecting",
+          "TEXTO": "It takes a few seconds. Keep WhatsApp open on the phone.",
+          "DEMORA": "It is taking longer than usual. Keep WhatsApp open on the phone. We already restarted once on our own."
+        },
+        "RECOMECAR": "Restart the connection",
+        "CONTINUA_CRIADO": "The channel is still created.",
+        "QR_DEMORANDO": {
+          "TITULO": "The QR code is taking a while",
+          "COM_CODIGO": "Connect with a code, without the QR code.",
+          "SEM_CODIGO": "We already asked for another QR code on our own and it did not arrive. The screen keeps trying."
+        },
+        "USAR_CODIGO": "Connect with a code",
+        "SISTEMA_FORA": {
+          "TITULO": "Our connection system did not respond",
+          "TEXTO": "The problem is on our side, not with your phone. This screen tries again on its own every minute and shows the QR code as soon as it can."
+        },
+        "NAO_DEU": {
+          "TITULO": "We couldn't prepare the QR code",
+          "TEXTO": "The screen keeps trying on its own every minute. You don't need to wait here."
+        },
+        "TENTAR_AGORA": "Try now",
+        "ENQUANTO_ISSO": "Choose who answers in the meantime",
+        "SEM_RESPOSTA": {
+          "TITULO": "We couldn't see the connection right now",
+          "TEXTO": "We are trying again on our own. If you prefer, tap the button to ask for the QR code."
+        },
+        "NOSSO_LADO": {
+          "TITULO": "This channel's WhatsApp stopped because of a problem on our side",
+          "TEXTO": "It is not your phone or your number. No need to scan a QR code: we are fixing it, and this channel comes back on its own."
+        },
+        "PREPARANDO": {
+          "TITULO": "You don't need to do anything right now",
+          "TEXTO": "Your channel is already created. We are getting this number's connection ready. Our team has been notified: when it is ready, this screen shows the QR code on its own, and we let you know in this channel's conversations."
+        },
+        "OUTRA_PESSOA": {
+          "COM_NOME": "{nome} is connecting this WhatsApp right now",
+          "SEM_NOME": "Someone else is connecting this WhatsApp right now",
+          "TEXTO": "You don't need to do anything. This screen shows when it is finished."
+        },
+        "SEM_ACESSO": {
+          "TITULO": "You no longer have access to this channel",
+          "TEXTO": "It was deleted, or you left it. Whoever manages the channels at your company can give you access again."
+        },
+        "IR_PARA_CANAIS": "Go to Service channels",
+        "PRESO": {
+          "OUTRO_CANAL_TITULO": "This number is already in the channel {outro}",
+          "OUTRO_CANAL_TEXTO": "A number only works in one channel at a time, and its conversations arrive in the channel {outro}. Connect from there.",
+          "OUTRO_CANAL_PEDIR": "A number only works in one channel at a time, and its conversations arrive in the channel {outro}. Ask whoever manages the channels to connect from there.",
+          "ABRIR": "Open the channel {outro}",
+          "OUTRA_CONTA_TITULO": "This number is in a channel of another account",
+          "OUTRA_CONTA_TEXTO": "A number only works in one channel at a time. Is the other account yours? Sign in to it and delete this number's channel. The conversations of that channel are deleted with it. Then tap I deleted it, check. Not yours? Ask our team for help.",
+          "JA_APAGUEI": "I deleted it, check",
+          "OUTRO_SISTEMA_TITULO": "This number is connected to another system",
+          "OUTRO_SISTEMA_TEXTO": "It is being used outside of here, and only our team can release it.",
+          "CONFERE_SOZINHA": "With this screen open, the QR code shows up here on its own as soon as the number is released.",
+          "NAO_CONFERE_TITULO": "This channel can't be connected from here",
+          "NAO_CONFERE_TEXTO": "The WhatsApp saved on this channel needs to be checked by our team."
+        }
+      },
+      "BLOQUEIO": {
+        "SOZINHA_COM_PRAZO": "After that, the channel comes back on its own. No need to scan a QR code.",
+        "SOZINHA_SEM_PRAZO": "No need to scan a QR code. When WhatsApp releases it, the channel comes back on its own.",
+        "VENCEU": "WhatsApp said the block would end {quando}. We are already checking whether it was released. The channel comes back on its own.",
+        "PECA_PARA": "Ask {nomes} to connect another number to this channel.",
+        "PECA_AO_ADMIN": "Ask whoever manages the channel to connect another number to it.",
+        "CONFIRMAR_TITULO": "Connect another number to this channel?",
+        "CONFIRMAR_AJUDA": "You will scan a QR code with WhatsApp on the other phone. From then on, this channel sends and receives messages through the new number, and customers will see that number.",
+        "CONFIRMAR_ANTIGO": "When you tap \"Yes\", the number {numero} leaves this channel. When the block ends, it does not come back on its own, even if you give up on the other number. To go back to it, connect it again on this screen.",
+        "CONFIRMAR_ANTIGO_SEM_NUMERO": "When you tap \"Yes\", the old number leaves this channel. When the block ends, it does not come back on its own, even if you give up on the other number. To go back to it, connect it again on this screen.",
+        "SAIU_COM_PRAZO": "The number {numero} left this channel and does not come back on its own. When the block ends, {quando}, this screen shows the QR code to connect it again.",
+        "SAIU_SEM_PRAZO": "The number {numero} left this channel and does not come back on its own. When WhatsApp releases the number, tap \"Connect the old number again\".",
+        "SAIU_MEMBRO": "The number {numero} left this channel and does not come back on its own. Ask {nomes} to connect it again to this channel.",
+        "QUEM_GERENCIA": "whoever manages the channel",
+        "SEGUIR": "Continue and choose who answers"
+      },
+      "QUEM": {
+        "TITULO": "Who will answer on this number?",
+        "APOIO": "Only the people you check see and reply to this WhatsApp's conversations.",
+        "TITULO_IA": "Who on the team follows the conversations?",
+        "APOIO_IA": "The AI agent replies. The people you check here see this number's conversations and can step in.",
+        "TITULO_SO_EU": "For now, you answer on this number",
+        "APOIO_SO_EU": "You are the only person on the team.",
+        "CONECTOU": {
+          "TITULO": "Done, WhatsApp is connected",
+          "TEXTO": "New messages already show up here. You can bring the old ones later, if you want."
+        },
+        "NAO_CONECTOU": {
+          "TITULO": "WhatsApp is not connected yet",
+          "TEXTO": "You can choose the team now. After that, just scan the QR code."
+        },
+        "MARQUE": "Check the people",
+        "MARQUE_APOIO": "Your name is already checked. Whoever manages the account always sees everything.",
+        "TODAS": "Everyone on the team",
+        "VOCE": "You ({nome})",
+        "PAPEL": {
+          "ADMIN": "Manages the account",
+          "ATENDENTE": "Answers"
+        },
+        "FALTA_ALGUEM": "Someone missing? After inviting the person to the team, check them in this channel's settings.",
+        "SO_EU_DEPOIS": "When there are more people on the team, check who answers in this channel's settings.",
+        "CONTINUAR": "Continue",
+        "NINGUEM": "Check at least one person to continue.",
+        "BUSCANDO": "Loading the people on the team…",
+        "NAO_BUSCOU": {
+          "TITULO": "We couldn't load the people on the team",
+          "TEXTO": "The channel is still created. Tap Try again.",
+          "BOTAO": "Try again"
+        },
+        "NAO_SALVOU": {
+          "TITULO": "We couldn't save who answers",
+          "TEXTO": "Your choices are still here. Tap Try again.",
+          "BOTAO": "Try again"
+        }
+      },
+      "PRONTO": {
+        "TITULO": "Done. Your WhatsApp now answers from here",
+        "APOIO": "The next messages from customers arrive in Conversations.",
+        "FALTA": {
+          "TITULO": "Almost there. The QR code still needs to be scanned",
+          "APOIO": "The channel is created and the team is chosen.",
+          "AVISO_TITULO": "One step left: scan the QR code with the phone",
+          "AVISO_TEXTO": "Until then, messages do not arrive here. When you have the phone, open Service channels and tap Connect on the channel {nome}.",
+          "LER_AGORA": "Scan the QR code now",
+          "IR_CANAIS": "Go to Service channels"
+        },
+        "RESUMO": {
+          "CANAL": "Channel",
+          "NUMERO": "Number",
+          "QUEM": "Who answers",
+          "VOCE": "You",
+          "NINGUEM": "Nobody checked yet"
+        },
+        "VER_CONVERSAS": "See the conversations",
+        "OUTRO_CANAL": "Add another channel",
+        "SE_QUISER": "If you want, you can already",
+        "PROXIMOS": {
+          "TESTE": {
+            "TITULO": "Run a test",
+            "TEXTO": "From another phone, send a \"hi\" to {numero} and watch it arrive in Conversations."
+          },
+          "ANTIGAS": {
+            "TITULO": "Bring the old conversations",
+            "TEXTO": "Choose what comes from the phone to here."
+          },
+          "AJUSTAR": {
+            "TITULO": "Adjust the channel",
+            "TEXTO": "Business hours, greeting and name."
+          }
+        }
+      }
     }
   }
 }

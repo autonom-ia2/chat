@@ -1607,3 +1607,13 @@
   display_name: Configurações › Adicionar canal no desenho novo
   enabled: false
   column: feature_flags_ext_3
+# #3651 Conectar o WhatsApp: os passos depois da escolha do canal, para o WhatsApp do celular, na moldura "Conectar ›
+# Quem atende › Pronto" do desenho da casa. O número e o QR Code (ou o código para digitar) numa tela só, com saída em
+# cada caminho que não conecta; quem atende em caixas de marcar; e o resumo no fim. Desligada: o formulário, a aba
+# Conexão e as telas de agentes e de conclusão de sempre. Rollback: desligar a flag. Sem migration. Nasce desligada; a
+# Orquestração liga conta a conta, com o OK do Rodrigo.
+# Posição 7 da feature_flags_ext_3 (1 << 6 = 64).
+- name: conectar_whatsapp_novo
+  display_name: Configurações › Conectar o WhatsApp no desenho novo
+  enabled: false
+  column: feature_flags_ext_3

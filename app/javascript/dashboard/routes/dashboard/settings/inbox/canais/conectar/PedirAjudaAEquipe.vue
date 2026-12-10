@@ -1,0 +1,115 @@
+<script setup>
+// #3651 — "Pedir ajuda à equipe": o mesmo botão em toda a jornada de conectar, com o mecanismo do Adicionar canal
+// (#3649). Abre o e-mail pronto, com a conta, o canal, o número e o que aconteceu já escritos; como o e-mail pode não
+// abrir, o endereço aparece em seguida, com o botão de copiar. Sem endereço na instalação, leva à Central de Ajuda.
+import { computed, ref } from 'vue';
+import { useI18n } from 'vue-i18n';
+import { useRoute, useRouter } from 'vue-router';
+import { useMapGetter } from 'dashboard/composables/store';
+import { soDigitosDoTelefone } from 'dashboard/components-next/conversa-canal/mais/telefoneDoPais';
+import AvisoDoEndereco from '../adicionar/AvisoDoEndereco.vue';
+import { abrirEmail } from '../adicionar/abrirEmail';
+import BotaoDaJornada from './BotaoDaJornada.vue';
+
+const props = defineProps({
+  // Chave em CANAIS_DE_ATENDIMENTO.CONECTAR.AJUDA.MOTIVO: o que aconteceu, para a equipe não precisar perguntar.
+  motivo: { type: String, required: true },
+  // O canal, quando já existe.
+  caixa: { type: Object, default: null },
+  numero: { type: String, default: '' },
+  rotulo: { type: String, default: '' },
+  // Um link discreto no pé do quadro, em vez de botão.
+  discreto: { type: Boolean, default: false },
+  principal: { type: Boolean, default: false },
+});
+
+const { t } = useI18n();
+const route = useRoute();
+const router = useRouter();
+const globalConfig = useMapGetter('globalConfig/get');
+const currentUser = useMapGetter('getCurrentUser');
+const getAccount = useMapGetter('accounts/getAccount');
+
+const endereco = computed(
+  () => globalConfig.value?.whatsappConnectionHelpEmail?.trim() || ''
+);
+const pediu = ref(false);
+
+const pedir = () => {
+  const conta = route.params.accountId;
+  if (!endereco.value) {
+    router.push({ name: 'central_de_ajuda', params: { accountId: conta } });
+    return;
+  }
+  const digitos = soDigitosDoTelefone(
+    props.numero || props.caixa?.waha_phone_number || ''
+  );
+  const linhas = [
+    t('CANAIS_DE_ATENDIMENTO.CONECTAR.AJUDA.INTRO'),
+    '',
+    t('CANAIS_DE_ATENDIMENTO.CONECTAR.AJUDA.O_QUE', {
+      // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
+      motivo: t(`CANAIS_DE_ATENDIMENTO.CONECTAR.AJUDA.MOTIVO.${props.motivo}`),
+    }),
+    t('CANAIS_DE_ATENDIMENTO.CONECTAR.AJUDA.CONTA', {
+      nome: getAccount.value(Number(conta))?.name || '',
+      conta,
+    }),
+    props.caixa
+      ? t('CANAIS_DE_ATENDIMENTO.CONECTAR.AJUDA.CANAL', {
+          nome: props.caixa.name,
+          id: props.caixa.id,
+        })
+      : t('CANAIS_DE_ATENDIMENTO.CONECTAR.AJUDA.SEM_CANAL'),
+    ...(digitos
+      ? [
+          t('CANAIS_DE_ATENDIMENTO.CONECTAR.AJUDA.NUMERO', {
+            numero: `+${digitos}`,
+          }),
+        ]
+      : []),
+    t('CANAIS_DE_ATENDIMENTO.CONECTAR.AJUDA.QUEM', {
+      quem: currentUser.value?.available_name || currentUser.value?.name || '',
+    }),
+  ];
+  const assunto = t('CANAIS_DE_ATENDIMENTO.CONECTAR.AJUDA.ASSUNTO', { conta });
+  // O "+" do número e as quebras de linha só chegam inteiros codificados.
+  abrirEmail(
+    `mailto:${endereco.value}?subject=${encodeURIComponent(assunto)}&body=${encodeURIComponent(linhas.join('\r\n'))}`
+  );
+  pediu.value = true;
+};
+
+const texto = computed(
+  () => props.rotulo || t('CANAIS_DE_ATENDIMENTO.CONECTAR.AJUDA.BOTAO')
+);
+</script>
+
+<template>
+  <div
+    data-pedir-ajuda-a-equipe
+    class="flex flex-col items-start gap-3"
+    :class="{ 'w-full sm:w-auto': !discreto }"
+  >
+    <button
+      v-if="discreto"
+      type="button"
+      data-pedir-ajuda
+      class="inline-flex items-center gap-1.5 px-1 text-base font-semibold underline rounded-lg min-h-11 text-n-blue-11 underline-offset-4 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+      @click="pedir"
+    >
+      <span class="i-lucide-life-buoy size-4 shrink-0" aria-hidden="true" />
+      {{ texto }}
+    </button>
+    <BotaoDaJornada
+      v-else
+      data-pedir-ajuda
+      class="w-full sm:w-auto"
+      icone="i-lucide-life-buoy"
+      :secundario="!principal"
+      :rotulo="texto"
+      @click="pedir"
+    />
+    <AvisoDoEndereco v-if="pediu" :endereco="endereco" />
+  </div>
+</template>

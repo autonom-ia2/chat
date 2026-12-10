@@ -126,6 +126,8 @@ export const FEATURE_FLAGS = {
   CANAIS_DE_ATENDIMENTO: 'canais_de_atendimento',
   // #3649 — Adicionar canal (a escolha do canal) no desenho da casa.
   ADICIONAR_CANAL_NOVO: 'adicionar_canal_novo',
+  // #3651 — os passos depois da escolha (Conectar › Quem atende › Pronto), para o WhatsApp do celular.
+  CONECTAR_WHATSAPP_NOVO: 'conectar_whatsapp_novo',
   CHANNEL_TIKTOK: 'channel_tiktok',
   CHANNEL_VOICE: 'channel_voice',
   MOBILE_VOICE_PUSH: 'mobile_voice_push',
