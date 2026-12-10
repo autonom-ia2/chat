@@ -84,5 +84,24 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Xlsx do
       expect(da_tabela[:metadata]).to include(linhas: [3, 4], material_type: 'secao')
       expect(trechos.map { |trecho| trecho.dig(:metadata, :material_type) }).to all(eq('secao'))
     end
+
+    context 'with two tables apart by an empty row' do
+      let(:planilha) do
+        Axlsx::Package.new.tap do |pacote|
+          pacote.workbook.add_worksheet(name: 'Tabelas') do |aba|
+            aba.add_row(%w[Plano Valor])
+            aba.add_row(['Ouro', 90])
+            aba.add_row([])
+            aba.add_row(%w[Cidade Prazo])
+            aba.add_row(['Centro', 3])
+          end
+        end.to_stream.read
+      end
+
+      it 'keeps each table under its own titles (the empty row is not in the file)' do
+        fileiras = ler.last.select { |bloco| bloco[:tipo] == :tabela }.flat_map { |bloco| bloco[:itens] }
+        expect(fileiras).to eq(['Plano: Ouro | Valor: 90', 'Cidade: Centro | Prazo: 3'])
+      end
+    end
   end
 end

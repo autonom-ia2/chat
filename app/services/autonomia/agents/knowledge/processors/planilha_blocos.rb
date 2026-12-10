@@ -1,9 +1,11 @@
 # #1431 (F1, PR 2b #3536) — os blocos da planilha (XLSX e CSV) para o corte por seção, pela posição das células:
 # - cada aba vira uma seção com o nome dela (o CSV, que tem uma só, fica sob o nome do documento);
 # - dentro da aba, uma tabela é uma sequência de linhas com duas células ou mais; a linha vazia e a linha de uma célula
-#   só (o título "PREFEITURA…", "ADMINISTRAÇÃO LOCAL DA OBRA") separam uma tabela da outra;
+#   só (o título "PREFEITURA…", "ADMINISTRAÇÃO LOCAL DA OBRA") separam uma tabela da outra, mas a de uma célula no meio
+#   da tabela, à direita da primeira coluna ("Sob consulta" na coluna do preço), é fileira dela;
 # - a primeira linha da tabela é o cabeçalho quando há linha embaixo e nenhuma célula dela é número; a tabela sem
-#   cabeçalho próprio continua com o cabeçalho da anterior da mesma aba (a planilha que pula uma linha no meio);
+#   cabeçalho próprio e sem título acima continua com o cabeçalho da anterior da mesma aba (a planilha que pula uma linha
+#   no meio);
 # - a linha de uma célula só logo antes do cabeçalho é o título da tabela (subseção); as outras, e a tabela sem cabeçalho
 #   quando a aba ainda não teve um ("Data base: | ABRIL/2022"), são texto da seção;
 # - cada fileira sai "Coluna: valor | Coluna: valor", e a célula vazia fica fora sem desalinhar as outras colunas;
@@ -20,6 +22,7 @@ module Autonomia::Agents::Knowledge::Processors::PlanilhaBlocos
   ROTULO_DAS_COLUNAS = 'Colunas'.freeze
   ROTULO_DA_LINHA = 'linha'.freeze
   ROTULO_DAS_LINHAS = 'linhas'.freeze
+  MOEDA = 'R$'.freeze
   # A linha de uma célula só; `numero` é o da linha na planilha.
   Solta = Struct.new(:numero, :texto)
   # Linhas seguidas com duas células ou mais, cada uma [número, células].
@@ -61,30 +64,57 @@ module Autonomia::Agents::Knowledge::Processors::PlanilhaBlocos
     aba[:blocos].concat(blocos_da_tabela(cabecalho, fileiras, proprio: proprio.present?))
   end
 
-  # O cabeçalho próprio, que passa a ser o da aba; sem ele, o da tabela anterior da aba, se as fileiras cabem nele.
+  # O cabeçalho próprio, que passa a ser o da aba; sem ele, o da tabela anterior da aba, se as fileiras cabem nele e não
+  # há título no meio (o título abre outra tabela: "Estoque" depois da lista de preços não leva a coluna "Valor").
   def cabecalho_das(aba, fileiras, proprio)
     return aba[:cabecalho] = proprio if proprio
 
-    aba[:cabecalho] if cabe_no_cabecalho?(fileiras, aba[:cabecalho])
+    aba[:cabecalho] if aba[:soltas].empty? && cabe_no_cabecalho?(fileiras, aba[:cabecalho])
   end
 
   # A aba em pedaços, na ordem: Solta para a linha de uma célula só e Fileiras para as linhas seguidas com duas células
-  # ou mais. A linha vazia só separa, e a linha que só tem um número também: sem rótulo nenhum, ele não diz o que é (é o
-  # "0" que a fórmula deixa em cada linha vazia de um formulário de custos, repetido centenas de vezes).
+  # ou mais. Fora da tabela, a linha vazia só separa, e a linha que só tem um número também: sem rótulo nenhum, ele não
+  # diz o que é (é o "0" que a fórmula deixa em cada linha vazia de um formulário de custos, repetido centenas de vezes).
   def pedacos_da_aba(linhas)
     pedacos = []
     seguidas = false
-    linhas.each do |numero, celulas|
+    linhas.each_with_index do |(numero, celulas), indice|
       cheias = celulas.compact_blank
-      seguidas = false if cheias.size < 2
-      next if separadora?(cheias)
-      next pedacos << Solta.new(numero, cheias.first) if cheias.one?
-
-      pedacos << Fileiras.new([]) unless seguidas
-      pedacos.last.linhas << [numero, celulas]
-      seguidas = true
+      fileira = cheias.size > 1 || (seguidas && no_meio_da_tabela?(cheias, celulas, linhas, indice))
+      if fileira
+        pedacos << Fileiras.new([]) unless seguidas
+        pedacos.last.linhas << [numero, celulas]
+      elsif !separadora?(cheias)
+        pedacos << Solta.new(numero, cheias.first)
+      end
+      seguidas = fileira
     end
     pedacos
+  end
+
+  # A linha de uma célula só, logo depois de uma fileira, ainda é da tabela quando outra fileira vem antes da próxima
+  # linha vazia e a célula está à direita da primeira coluna dela ("Sob consulta" na coluna do preço). Na primeira coluna
+  # é o título da tabela seguinte, colado entre duas ("ADMINISTRAÇÃO LOCAL DA OBRA", "COMPOSIÇÃO DE CUSTOS…" na planilha
+  # real), e a de um número só continua separando (os "0" dos formulários).
+  def no_meio_da_tabela?(cheias, celulas, linhas, indice)
+    return false unless cheias.one? && !numero?(cheias.first)
+
+    seguinte = fileira_adiante(linhas, indice)
+    !seguinte.nil? && primeira_coluna(celulas) > primeira_coluna(seguinte)
+  end
+
+  def primeira_coluna(celulas)
+    celulas.index(&:present?)
+  end
+
+  # As células da próxima linha com duas ou mais, se ela vem antes de uma linha vazia.
+  def fileira_adiante(linhas, indice)
+    (indice + 1...linhas.size).each do |proxima|
+      celulas = linhas[proxima].last
+      cheias = celulas.compact_blank.size
+      return(cheias > 1 ? celulas : nil) unless cheias == 1
+    end
+    nil
   end
 
   def separadora?(cheias)
@@ -110,9 +140,12 @@ module Autonomia::Agents::Knowledge::Processors::PlanilhaBlocos
     fileiras.all? { |_, celulas| celulas.each_index.all? { |coluna| celulas[coluna].blank? || cabecalho[coluna].present? } }
   end
 
-  # Número como a planilha o mostra: "79.9", "1500", "15%", "79,9".
+  # Número como a planilha o mostra: "79.9", "1500", "15%", "79,9", "1.500,00", "R$ 45,00". Com vírgula, o ponto é o
+  # do milhar.
   def numero?(celula)
-    !Float(celula.delete_suffix('%').tr(',', '.'), exception: false).nil?
+    texto = celula.delete_prefix(MOEDA).strip.delete_suffix('%')
+    texto = texto.delete('.').tr(',', '.') if texto.include?(',')
+    !Float(texto, exception: false).nil?
   end
 
   def linhas_soltas(soltas)

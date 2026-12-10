@@ -67,15 +67,22 @@ module Autonomia
           end
 
           # [[aba, [[número da linha, [texto de cada célula]], ...]], ...]: a célula na coluna dela (pad_cells), a vazia ''.
+          # O Roo não devolve a linha vazia (ela não existe no arquivo): o pulo no número vira uma linha vazia, que separa
+          # uma tabela da outra.
           def abas(book)
-            book.sheets.map do |sheet|
-              linhas = []
-              book.each_row_streaming(sheet: sheet, pad_cells: true) do |celulas|
-                numero = celulas.compact.first&.coordinate&.row
-                linhas << [numero, celulas.map { |celula| texto_da_celula(celula) }] if numero
-              end
-              [sheet.to_s.strip, linhas]
+            book.sheets.map { |sheet| [sheet.to_s.strip, linhas_da_aba(book, sheet)] }
+          end
+
+          def linhas_da_aba(book, sheet)
+            linhas = []
+            book.each_row_streaming(sheet: sheet, pad_cells: true) do |celulas|
+              numero = celulas.compact.first&.coordinate&.row
+              next unless numero
+
+              linhas << [numero - 1, []] if linhas.any? && numero > linhas.last.first + 1
+              linhas << [numero, celulas.map { |celula| texto_da_celula(celula) }]
             end
+            linhas
           end
 
           def texto_da_celula(celula)

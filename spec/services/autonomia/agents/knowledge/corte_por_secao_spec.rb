@@ -312,6 +312,13 @@ RSpec.describe Autonomia::Agents::Knowledge::CortePorSecao do
     it 'leaves the lines out of a piece that has none' do
       expect(cortar([titulo('Planos', 1), paragrafo(franquia)]).first[:metadata]).not_to have_key(:linhas)
     end
+
+    it 'does not join a small table into the next one, where it would lose its own title' do
+      varejo = { tipo: :tabela, texto: 'Produto: A | Valor: 10', itens: ['Produto: A | Valor: 10'], sozinho: true, sem_item: true, linhas: [2, 2] }
+      atacado = { tipo: :tabela, texto: 'Produto: A | Valor: 8', itens: ['Produto: A | Valor: 8'], sozinho: true, sem_item: true, linhas: [5, 5] }
+      trechos = cortar([titulo('Precos', 1), titulo('Varejo', 2), varejo, titulo('Atacado', 2), atacado])
+      expect(trechos.find { |trecho| trecho[:text].include?('Valor: 10') }[:metadata][:caminho]).to eq(['Condicoes Gerais', 'Precos', 'Varejo'])
+    end
   end
 
   context 'with a budget' do

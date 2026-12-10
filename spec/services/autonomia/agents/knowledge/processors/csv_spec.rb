@@ -154,6 +154,64 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Csv do
       end
     end
 
+    context 'with a semicolon inside the quotes of a comma file' do
+      let(:bytes) { "Produto,Descricao,Valor\nA,\"um;dois\",10\nB,\"tres;quatro\",20\n" }
+
+      it 'splits by the comma, that splits every line' do
+        expect(fileiras(ler.last)).to eq(['Produto: A | Descricao: um;dois | Valor: 10', 'Produto: B | Descricao: tres;quatro | Valor: 20'])
+      end
+    end
+
+    context 'with a cell over several lines of the file' do
+      let(:bytes) { "Item;Obs;Preço\nBanho;\"um\ndois\ntres\";45,00\nTosa;curta;60,00\n" }
+
+      it 'keeps the lines of the file, as the text editor shows them', :aggregate_failures do
+        expect(fileiras(ler.last)).to eq(['Item: Banho | Obs: um dois tres | Preço: 45,00', 'Item: Tosa | Obs: curta | Preço: 60,00'])
+        expect(ler.last.find { |bloco| bloco[:tipo] == :tabela }[:linhas]).to eq([2, 5])
+      end
+    end
+
+    context 'with Windows and common line ends mixed' do
+      let(:bytes) { "Plano;Valor\nOuro;90\r\nPrata;60\r\n" }
+
+      it 'reads every line' do
+        expect(fileiras(ler.last)).to eq(['Plano: Ouro | Valor: 90', 'Plano: Prata | Valor: 60'])
+      end
+    end
+
+    context 'with numbers in the Brazilian way in the first line' do
+      let(:bytes) { "Ouro;1.500,00\nPrata;R$ 2.500,00\n" }
+
+      it 'does not take the first line as the titles of the columns' do
+        expect(ler.last).to eq([{ tipo: :paragrafo, texto: "Ouro | 1.500,00\nPrata | R$ 2.500,00", linhas: [1, 2], sem_item: true }])
+      end
+    end
+
+    context 'with a value alone in its column in the middle of the table' do
+      let(:bytes) { "Plano;Valor\nOuro;90\n;Sob consulta\nPrata;60\n" }
+
+      it 'keeps it in the table, under its column' do
+        expect(fileiras(ler.last)).to eq(['Plano: Ouro | Valor: 90', 'Valor: Sob consulta', 'Plano: Prata | Valor: 60'])
+      end
+    end
+
+    context 'with a title glued between two tables' do
+      let(:bytes) { "Plano;Valor\nOuro;90\nServiços\nNome;Prazo\nBanho;3\nTosa;4\n" }
+
+      it 'makes it the title of the table below', :aggregate_failures do
+        expect(ler.last).to include(tipo: :titulo, nivel: 2, texto: 'Serviços')
+        expect(fileiras(ler.last)).to eq(['Plano: Ouro | Valor: 90', 'Nome: Banho | Prazo: 3', 'Nome: Tosa | Prazo: 4'])
+      end
+    end
+
+    context 'with a title above a table that has no titles of its own' do
+      let(:bytes) { "Plano,Valor\nOuro,90\n\nEstoque\nOuro,5\nPrata,6\n" }
+
+      it 'does not give it the titles of the table above' do
+        expect(fileiras(ler.last)).to eq(['Plano: Ouro | Valor: 90'])
+      end
+    end
+
     context 'with a malformed file' do
       let(:bytes) { "Plano,Valor\n\"Ouro,90\nPrata\"x,60\n" }
 
