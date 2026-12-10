@@ -134,13 +134,13 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Csv do
     end
 
     context 'with many lines' do
-      let(:linhas) { (1..25).map { |n| "Plano #{n},#{n}0" } }
+      let(:linhas) { (1..12).map { |n| "Plano #{n},#{n}0" } }
       let(:bytes) { (['Plano,Valor'] + linhas).join("\n") }
 
       it 'groups them, each group a piece of its own with the lines it covers', :aggregate_failures do
         grupos = ler.last.select { |bloco| bloco[:tipo] == :tabela }
-        expect(grupos.map { |grupo| grupo[:itens].size }).to eq([10, 10, 5])
-        expect(grupos.pluck(:linhas)).to eq([[2, 11], [12, 21], [22, 26]])
+        expect(grupos.map { |grupo| grupo[:itens].size }).to eq([5, 5, 2])
+        expect(grupos.pluck(:linhas)).to eq([[2, 6], [7, 11], [12, 13]])
         expect(grupos.pluck(:sozinho)).to all(be(true))
       end
     end

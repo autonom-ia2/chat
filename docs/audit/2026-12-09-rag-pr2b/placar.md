@@ -1,11 +1,13 @@
 # PR 2b (#3536) — placar com IA, 09/12/2026
 
 **Resposta curta.** Com a flag `rag_corte_formatos` (a de produção), a busca acha melhor em planilha, CSV e PowerPoint
-e não piora a tabela longa; a resposta empata com o corte antigo nas perguntas medidas. O preço é o prompt: o trecho da
+e não piora a tabela longa; na resposta, com grupos de 5, a xlsx empata (22/22) e a tabela longa erra 1 de 17 que
+o corte antigo acertava (a mobilização da escavadeira). O preço é o prompt: o trecho da
 planilha passa a ter o tamanho do trecho de PDF, e a resposta sobre planilha custa mais que no corte antigo, que
 mandava pedaços curtos. Por isso os grupos ficaram em 5 fileiras, não 10.
 
-Gasto real desta frente: **US$ 2,37** do teto de US$ 3 (`crm_ai_usage_events` do banco de teste `chatwoot_test_1431`).
+Gasto real desta frente: **US$ 2,90** do teto de US$ 3 (`crm_ai_usage_events` do banco de teste `chatwoot_test_1431`):
+US$ 2,37 na primeira medida e US$ 0,53 na resposta com grupos de 5, em 10/12.
 
 ## Como foi medido
 
@@ -51,8 +53,26 @@ Gasto real desta frente: **US$ 2,37** do teto de US$ 3 (`crm_ai_usage_events` do
 - **Custo:** com grupos de 10, a resposta sobre planilha custou o dobro (xlsx) a 2,6 vezes (tabela longa) da desligada.
   O prompt leva até 12 trechos de até 1.500 caracteres (`PromptBuilder::SNIPPET_MAX_CHARS`); o grupo de 10 fileiras
   chega perto disso, como um trecho de PDF, e o pedaço do corte antigo tinha ~100 caracteres. Com grupos de 5 o trecho
-  cai pela metade. **A resposta com grupos de 5 não foi medida** (o gasto chegou a US$ 2,37 do limite de parada de
-  US$ 2,50); a busca com 5 foi.
+  cai pela metade. A resposta com grupos de 5 está na seção seguinte.
+
+## Resposta com grupos de 5 + fileira como item (o que vai para produção), 10/12
+
+As mesmas perguntas da tabela de cima, na mesma ordem, em duas partes por base (o medidor reserva US$ 0,10 para a
+próxima resposta e para antes do teto). Ficaram de fora, pelo orçamento, as 2 últimas da xlsx e a última da tabela
+longa.
+
+| base | certas (juiz) | custo por resposta | grupos de 10 | flag desligada |
+|---|---|---|---|---|
+| xlsx | **22/22** | **US$ 0,0117** (4.770 tokens de entrada) | 24/24; US$ 0,013 | 24/24; US$ 0,0066 |
+| tabela longa | **16/17** | **US$ 0,0138** (5.530 tokens de entrada) | 17/18; US$ 0,018 | 18/18; US$ 0,0069 |
+
+- Tabela longa, o erro é o mesmo dos grupos de 10: a mobilização da escavadeira (MOB-001) não vem; a hora vem certa.
+- **Custo do prompt:** com grupos de 5 a resposta sobre planilha custa 1,8 vez (xlsx) e 2 vezes (tabela longa) a da
+  flag desligada: US$ 5 a US$ 7 a mais a cada mil respostas sobre planilha, no modelo do placar.
+- **Custo dos trechos:** a tabela longa passa de 591 para 1.707 entradas (651 de grupo e 1.056 de fileira, 359 mil
+  caracteres). No embedding de produção (`text-embedding-3-small`, `AUTONOMIA_EMBEDDING_MODEL` não definida), são
+  ~100 mil tokens, cerca de US$ 0,002 por material, contra ~US$ 0,001 antes (estimado pelo tamanho do texto); uma vez por leitura do material. O que
+  cresce é o número de linhas e vetores no banco, cerca de 3 vezes nessa planilha.
 
 ## Placar dos formatos (#3607), 1 rodada, grupos de 10 + item
 
