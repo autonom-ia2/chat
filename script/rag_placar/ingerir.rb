@@ -2,7 +2,7 @@
 # classificador e embedding), e imprime o id do agente. A IA paga é da chave gravada pelo rodar.sh.
 #   script/rag_placar/ambiente.sh runner script/rag_placar/ingerir.rb <tipo> <arquivo> [<arquivo>...]
 # Cada arquivo vira um material do mesmo agente (as 5 fotos da base de foto, por exemplo).
-# <tipo> é o source_type do material (pdf, xlsx, docx, json, txt, md, foto) ou link. No link, a página vem do arquivo
+# <tipo> é o source_type do material (pdf, xlsx, csv, docx, pptx, json, txt, md, foto) ou link. No link, a página vem do arquivo
 # HTML local: o download real passa pela trava anti-SSRF, que recusa endereço local; a leitura do HTML é a do processor.
 abort 'Só em teste' unless Rails.env.test?
 
@@ -22,6 +22,14 @@ end
 if (segmento = ENV['RAG_SEGMENTO'].presence)
   texto = Autonomia::Segmentos::Bloco.for_segmento(segmento) || abort("segmento sem texto: #{segmento}")
   base = { 'segmento' => segmento, 'versao' => Autonomia::Segmentos::Bloco.versao(segmento), 'texto' => texto }
+end
+
+# RAG_LINHAS_POR_TRECHO=<n> (#3536): quantas fileiras da planilha (XLSX e CSV) vão em cada trecho, para medir o valor de
+# PlanilhaBlocos::LINHAS_POR_TRECHO sem mudar o código.
+if (linhas = ENV['RAG_LINHAS_POR_TRECHO'].presence)
+  planilha = Autonomia::Agents::Knowledge::Processors::PlanilhaBlocos
+  planilha.send(:remove_const, :LINHAS_POR_TRECHO)
+  planilha.const_set(:LINHAS_POR_TRECHO, Integer(linhas))
 end
 
 conta = Account.create!(name: "Placar #{tipo} #{Time.current.to_i}")

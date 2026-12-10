@@ -1,0 +1,163 @@
+# #1431 (F1, PR 2b #3536) — os blocos da planilha (XLSX e CSV) para o corte por seção, pela posição das células:
+# - cada aba vira uma seção com o nome dela (o CSV, que tem uma só, fica sob o nome do documento);
+# - dentro da aba, uma tabela é uma sequência de linhas com duas células ou mais; a linha vazia e a linha de uma célula
+#   só (o título "PREFEITURA…", "ADMINISTRAÇÃO LOCAL DA OBRA") separam uma tabela da outra;
+# - a primeira linha da tabela é o cabeçalho quando há linha embaixo e nenhuma célula dela é número; a tabela sem
+#   cabeçalho próprio continua com o cabeçalho da anterior da mesma aba (a planilha que pula uma linha no meio);
+# - a linha de uma célula só logo antes do cabeçalho é o título da tabela (subseção); as outras, e a tabela sem cabeçalho
+#   quando a aba ainda não teve um ("Data base: | ABRIL/2022"), são texto da seção;
+# - cada fileira sai "Coluna: valor | Coluna: valor", e a célula vazia fica fora sem desalinhar as outras colunas;
+# - a tabela com cabeçalho começa pelo retrato dela (as colunas e quantas linhas tem), um trecho só, e as fileiras vão em
+#   grupos de LINHAS_POR_TRECHO: cada grupo é um trecho só (`sozinho`), com as linhas da planilha que cobre (`linhas`);
+#   nada da planilha vira trecho de item (`sem_item`): a planilha de 2.900 linhas não vira 2.900 trechos a mais.
+# Nada aqui lê o que a pessoa escreveu: só se a célula tem valor, se é número e onde está.
+module Autonomia::Agents::Knowledge::Processors::PlanilhaBlocos
+  include Autonomia::Agents::Knowledge::Processors::Blocos
+
+  # Medido no placar do 2b (docs/audit/2026-12-09-rag-pr2b/placar.md).
+  LINHAS_POR_TRECHO = 10
+  MAXIMO_DO_GRUPO = Autonomia::Agents::Knowledge::CortePorSecao::MAXIMO
+  ROTULO_DAS_COLUNAS = 'Colunas'.freeze
+  ROTULO_DA_LINHA = 'linha'.freeze
+  ROTULO_DAS_LINHAS = 'linhas'.freeze
+  # A linha de uma célula só; `numero` é o da linha na planilha.
+  Solta = Struct.new(:numero, :texto)
+  # Linhas seguidas com duas células ou mais, cada uma [número, células].
+  Fileiras = Struct.new(:linhas)
+
+  private
+
+  # `abas`: [[nome ou nil, [[número da linha, [texto de cada célula]], ...]], ...]. A célula vazia é ''.
+  def blocos_da_planilha(abas)
+    abas.flat_map do |nome, linhas|
+      corpo = blocos_da_aba(linhas)
+      next [] if corpo.empty?
+
+      nome.present? ? [bloco_de_titulo(1, nome), *corpo] : corpo
+    end
+  end
+
+  # `aba`: os blocos até aqui, as linhas soltas ainda sem lugar e o último cabeçalho da aba.
+  def blocos_da_aba(linhas)
+    aba = { blocos: [], soltas: [], cabecalho: nil }
+    pedacos_da_aba(linhas).each do |pedaco|
+      next aba[:soltas] << pedaco if pedaco.is_a?(Solta)
+
+      blocos_das_fileiras(aba, pedaco.linhas)
+    end
+    aba[:blocos] + linhas_soltas(aba[:soltas])
+  end
+
+  # As fileiras sob o cabeçalho delas, com a linha solta logo acima como título; sem cabeçalho, viram texto.
+  def blocos_das_fileiras(aba, fileiras)
+    proprio = cabecalho_proprio(fileiras)
+    cabecalho = cabecalho_das(aba, fileiras, proprio)
+    titulo = aba[:soltas].pop if cabecalho
+    aba[:blocos].concat(linhas_soltas(aba[:soltas]))
+    aba[:soltas] = []
+    aba[:blocos] << bloco_de_titulo(2, titulo.texto) if titulo
+    return aba[:blocos] << paragrafo_das_fileiras(fileiras) if cabecalho.nil?
+
+    aba[:blocos].concat(blocos_da_tabela(cabecalho, fileiras, proprio: proprio.present?))
+  end
+
+  # O cabeçalho próprio, que passa a ser o da aba; sem ele, o da tabela anterior da aba, se as fileiras cabem nele.
+  def cabecalho_das(aba, fileiras, proprio)
+    return aba[:cabecalho] = proprio if proprio
+
+    aba[:cabecalho] if cabe_no_cabecalho?(fileiras, aba[:cabecalho])
+  end
+
+  # A aba em pedaços, na ordem: Solta para a linha de uma célula só e Fileiras para as linhas seguidas com duas células
+  # ou mais. A linha vazia só separa, e a linha que só tem um número também: sem rótulo nenhum, ele não diz o que é (é o
+  # "0" que a fórmula deixa em cada linha vazia de um formulário de custos, repetido centenas de vezes).
+  def pedacos_da_aba(linhas)
+    pedacos = []
+    seguidas = false
+    linhas.each do |numero, celulas|
+      cheias = celulas.compact_blank
+      seguidas = false if cheias.size < 2
+      next if separadora?(cheias)
+      next pedacos << Solta.new(numero, cheias.first) if cheias.one?
+
+      pedacos << Fileiras.new([]) unless seguidas
+      pedacos.last.linhas << [numero, celulas]
+      seguidas = true
+    end
+    pedacos
+  end
+
+  def separadora?(cheias)
+    cheias.empty? || (cheias.one? && numero?(cheias.first))
+  end
+
+  # O cabeçalho da tabela: a primeira fileira, se há fileira embaixo, nenhuma célula dela é número e nenhum título de
+  # coluna passa do teto (Blocos::MAXIMO_DO_TITULO_DA_COLUNA: o título longo é conteúdo).
+  def cabecalho_proprio(fileiras)
+    return if fileiras.size < 2
+
+    celulas = fileiras.first.last
+    return if celulas.any? { |celula| numero?(celula) || celula.length > MAXIMO_DO_TITULO_DA_COLUNA }
+
+    celulas
+  end
+
+  # A tabela sem cabeçalho próprio continua a anterior só se cada valor dela cai numa coluna que tem título: a linha de
+  # outro formato (o "F - Transporte | km | Código…" de um formulário) não ganha os títulos de outra tabela.
+  def cabe_no_cabecalho?(fileiras, cabecalho)
+    return false if cabecalho.nil?
+
+    fileiras.all? { |_, celulas| celulas.each_index.all? { |coluna| celulas[coluna].blank? || cabecalho[coluna].present? } }
+  end
+
+  # Número como a planilha o mostra: "79.9", "1500", "15%", "79,9".
+  def numero?(celula)
+    !Float(celula.delete_suffix('%').tr(',', '.'), exception: false).nil?
+  end
+
+  def linhas_soltas(soltas)
+    soltas.map { |solta| bloco_de_paragrafo(solta.texto, linhas: [solta.numero, solta.numero]).merge(sem_item: true) }
+  end
+
+  def paragrafo_das_fileiras(fileiras)
+    texto = fileiras.map { |_, celulas| celulas.compact_blank.join(ENTRE_CELULAS) }.join("\n")
+    bloco_de_paragrafo(texto, linhas: [fileiras.first.first, fileiras.last.first]).merge(sem_item: true)
+  end
+
+  # A tabela com cabeçalho próprio (a primeira fileira) abre com o retrato dela; a que continua a anterior, não.
+  def blocos_da_tabela(cabecalho, fileiras, proprio:)
+    fileiras = fileiras.drop(1) if proprio
+    return [] if fileiras.empty?
+
+    grupos = grupos_de_fileiras(cabecalho, fileiras)
+    return grupos unless proprio
+
+    retrato = bloco_de_paragrafo(retrato_da_tabela(cabecalho, fileiras.size), linhas: [fileiras.first.first, fileiras.last.first])
+    [retrato.merge(sozinho: true, sem_item: true), *grupos]
+  end
+
+  def retrato_da_tabela(cabecalho, quantas)
+    "#{ROTULO_DAS_COLUNAS}: #{cabecalho.compact_blank.join(', ')} (#{quantas} #{quantas == 1 ? ROTULO_DA_LINHA : ROTULO_DAS_LINHAS})"
+  end
+
+  # Até LINHAS_POR_TRECHO fileiras por grupo, sem passar do tamanho do trecho (CortePorSecao::MAXIMO): o corte não divide
+  # o grupo, e as linhas dele são as do trecho.
+  def grupos_de_fileiras(cabecalho, fileiras)
+    rotuladas = fileiras.filter_map { |numero, celulas| fileira_rotulada(cabecalho, celulas)&.then { |texto| [numero, texto] } }
+    grupos = rotuladas.each_with_object([]) do |fileira, lista|
+      cabe_no_grupo?(lista.last, fileira) ? lista.last << fileira : lista << [fileira]
+    end
+    grupos.map { |grupo| bloco_do_grupo(grupo) }
+  end
+
+  def cabe_no_grupo?(grupo, fileira)
+    return false if grupo.nil? || grupo.size >= LINHAS_POR_TRECHO
+
+    grupo.sum { |_, texto| texto.length + 1 } + fileira.last.length <= MAXIMO_DO_GRUPO
+  end
+
+  def bloco_do_grupo(grupo)
+    itens = grupo.map(&:last)
+    { tipo: :tabela, texto: itens.join("\n"), itens: itens, sozinho: true, sem_item: true, linhas: [grupo.first.first, grupo.last.first] }
+  end
+end

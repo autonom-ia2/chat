@@ -166,6 +166,20 @@ RSpec.describe Autonomia::Agents::Knowledge::Ingestor do
       expect(guincho.metadata['secao_id']).to be_present
     end
 
+    # PR 2b (#3536): as linhas da planilha que o trecho cobre vão ao metadado, como as páginas.
+    context 'with the lines of a spreadsheet' do
+      let(:blocos) do
+        [{ tipo: :titulo, nivel: 1, texto: 'Planos' },
+         { tipo: :tabela, texto: 'Plano: Ouro | Valor: 90', itens: ['Plano: Ouro | Valor: 90'], sozinho: true, linhas: [2, 2] }]
+      end
+
+      it 'keeps them on the piece' do
+        run!
+
+        expect(source.reload.knowledge_entries.sole.metadata).to include('linhas' => [2, 2], 'material_type' => 'secao')
+      end
+    end
+
     # PR 1b: o trecho de item aponta para o chunk_index do trecho da seção; o vetor vazio no meio não pode deslocá-lo, e o
     # "N trechos" do material não conta item.
     context 'with item pieces' do

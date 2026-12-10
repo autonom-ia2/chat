@@ -13,6 +13,7 @@ Mede o quanto o agente acha e responde certo em cada formato de material. Roda s
 | `ingerir.rb` | cria conta e agente novos e ingere um material pela pipeline real; imprime o id do agente |
 | `rodar.sh` | grava a chave só no banco local, ingere cada base, roda o placar e apaga a chave no fim |
 | `baixar_reais.sh` | baixa os documentos reais e públicos para fora do repo |
+| `gerar_bases_2b.rb` | gera as bases sintéticas `csv.csv` e `pptx.pptx` (#3536) |
 | `bases/` | as bases sintéticas: empresas fictícias, sem nenhum dado real |
 
 Perguntas e gabaritos: `docs/audit/2026-10-31-rag-v2-f0/gabaritos/`.
@@ -37,8 +38,12 @@ TETO_USD=0.30 RESPOSTA=1 SAIDA=$TMPDIR/rag_placar/saida script/rag_placar/rodar.
   atualize a lista.
 - **Com e sem a mudança.** `RAG_FLAGS=<flag_em_teste>` liga flags a mais na conta da rodada; sem ela, a rodada
   mede o caminho de hoje. As duas rodadas no mesmo código comparam a mudança contra a main.
-  Os formatos além do PDF (#3536) leem pela estrutura só com `RAG_FLAGS=rag_corte_formatos`, que nasce desligada e
-  ainda não está na lista de produção.
+  Os formatos além do PDF (#3536) leem pela estrutura só com `RAG_FLAGS=rag_corte_formatos`. A flag está ligada em
+  todas as contas desde 09/12/2026, mas fica fora da lista de produção enquanto os formatos do #3536 forem medidos
+  com e sem ela: a rodada sem `RAG_FLAGS` mede a leitura de antes.
+- **Fileiras por trecho.** `RAG_LINHAS_POR_TRECHO=<n>` muda quantas fileiras da planilha (XLSX e CSV) vão em cada
+  trecho (`PlanilhaBlocos::LINHAS_POR_TRECHO`), para medir o valor sem mudar o código. Vale também no
+  `medida_sem_ia.rb`.
 - **Segmento.** `RAG_SEGMENTO=seguros/corretora` faz o agente nascer com a marca de base desse segmento, como numa
   conta de seguros em produção, e a resposta recebe o bloco do segmento. Sem ela, o agente fica sem base. O segmento
   depende da base, não é flag: nas condições gerais de seguro baixadas por `baixar_reais.sh` (`pdf.pdf`, auto,

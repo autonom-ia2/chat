@@ -40,7 +40,7 @@ module Autonomia
             @arquivos = arquivos
           end
 
-          # #3541 — o arquivo a que o link levou ('pdf', 'docx', 'xlsx'); a página segue 'link'.
+          # #3541 — o arquivo a que o link levou ('pdf', 'docx', 'xlsx', 'pptx'); a página segue 'link'.
           def tipo_lido
             @tipo_do_arquivo || super
           end

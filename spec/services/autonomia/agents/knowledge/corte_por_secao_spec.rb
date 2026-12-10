@@ -289,6 +289,31 @@ RSpec.describe Autonomia::Agents::Knowledge::CortePorSecao do
     end
   end
 
+  # PR 2b (#3536) — o grupo de fileiras da planilha é um trecho só, com as linhas dele, e nada da planilha vira item.
+  context 'with spreadsheet blocks' do
+    let(:fileiras) { (1..4).map { |n| "Plano: Plano #{n} | Valor: #{n}0 | Cobertura: #{'nacional ' * 20}" } }
+    let(:grupos) do
+      fileiras.each_slice(2).with_index.map do |par, indice|
+        { tipo: :tabela, texto: par.join("\n"), itens: par, sozinho: true, sem_item: true, linhas: [2 + (indice * 2), 3 + (indice * 2)] }
+      end
+    end
+    let(:solta) { { tipo: :paragrafo, texto: 'TABELA DE PRECOS - ABRIL/2026', linhas: [1, 1], sem_item: true } }
+    let(:trechos) { cortar([titulo('Planos', 1), solta, *grupos]) }
+
+    it 'makes each group a piece of its own, never joined with the next one', :aggregate_failures do
+      expect(trechos.map { |trecho| trecho[:text].split("\n\n", 2).last }).to eq([solta[:texto], *grupos.pluck(:texto)])
+      expect(trechos.pluck(:metadata).pluck(:material_type)).to all(eq('secao'))
+    end
+
+    it 'keeps the spreadsheet lines of each piece' do
+      expect(trechos.map { |trecho| trecho[:metadata][:linhas] }).to eq([[1, 1], [2, 3], [4, 5]])
+    end
+
+    it 'leaves the lines out of a piece that has none' do
+      expect(cortar([titulo('Planos', 1), paragrafo(franquia)]).first[:metadata]).not_to have_key(:linhas)
+    end
+  end
+
   context 'with a budget' do
     let(:blocos) { (1..20).flat_map { |n| [titulo("Secao #{n}", 1), paragrafo(franquia)] } }
 
