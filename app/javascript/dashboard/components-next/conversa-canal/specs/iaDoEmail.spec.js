@@ -328,6 +328,19 @@ describe('pedir, aceitar e descartar', () => {
     expect(ia.isActive.value).toBe(false);
   });
 
+  // #3617: a ação cujo texto entrou no editor vai para a métrica do envio, como no useCopilotReply (#16800).
+  it('aceitar guarda a ação usada (acceptedAction)', async () => {
+    estado.api.runText.mockReturnValue(
+      resposta({ text: 'Melhor', available: true })
+    );
+    const ia = usar();
+    await ia.execute('improve', 'texto meu');
+    expect(ia.acceptedAction.value).toBeNull();
+    ia.setContentReady();
+    ia.accept();
+    expect(ia.acceptedAction.value).toBe('improve');
+  });
+
   it('sem texto, avisa para escrever antes', async () => {
     const ia = usar({ rascunho: () => '   ' });
     await ia.execute('improve');

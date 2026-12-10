@@ -1,5 +1,7 @@
 require 'rails_helper'
 
+# Fork (#3617): a gravação do WhatsApp oficial fica no anexo da mensagem (Concerns::GravacaoDaLigacaoNaMensagem); o job do
+# upstream que a move para a ligação não mexe em nada até os leitores de IA do fork lerem `call.recording`.
 RSpec.describe Migration::MoveWhatsappCallRecordingsToCallsJob, type: :job do
   let(:account) { create(:account) }
   let(:channel) do
@@ -13,48 +15,23 @@ RSpec.describe Migration::MoveWhatsappCallRecordingsToCallsJob, type: :job do
                                 file: fixture_file_upload(Rails.root.join('spec/assets/sample.ogg'), 'audio/ogg'))
   end
 
-  it 'moves the recording and its transcript from the message onto the WhatsApp call without copying the file' do
+  it 'leaves the recording and its transcript on the message of a WhatsApp call' do
     call = create(:call, conversation: conversation, provider: :whatsapp, message: message)
     attachment = attach_audio('transcribed_text' => 'hello from whatsapp')
-    blob = attachment.file.blob
 
-    described_class.perform_now
+    expect { described_class.perform_now }.not_to have_enqueued_job(Voice::CallTranscriptionJob)
 
-    call.reload
-    expect(call.recording.blob).to eq(blob)
-    expect(call.transcript).to eq('hello from whatsapp')
-    expect(message.attachments.reload).to be_empty
-    expect(ActiveStorage::Blob.exists?(blob.id)).to be(true)
+    expect(call.reload.recording).not_to be_attached
+    expect(call.transcript).to be_nil
+    expect(message.attachments.reload).to contain_exactly(attachment)
+    expect(attachment.reload.meta['transcribed_text']).to eq('hello from whatsapp')
   end
 
-  it 'moves a recording that was never transcribed and queues its transcription' do
-    call = create(:call, conversation: conversation, provider: :whatsapp, message: message)
+  it 'does not queue a transcription for a recording that was never transcribed' do
+    create(:call, conversation: conversation, provider: :whatsapp, message: message)
     attach_audio
 
-    expect { described_class.perform_now }.to have_enqueued_job(Voice::CallTranscriptionJob).with(call.id)
-    expect(call.reload.recording).to be_attached
-    expect(call.transcript).to be_nil
-  end
-
-  it 'does not queue transcription for a recording that already has a transcript' do
-    create(:call, conversation: conversation, provider: :whatsapp, message: message)
-    attach_audio('transcribed_text' => 'hello from whatsapp')
-
     expect { described_class.perform_now }.not_to have_enqueued_job(Voice::CallTranscriptionJob)
-  end
-
-  it 'leaves a call that already has a recording unchanged' do
-    call = create(:call, conversation: conversation, provider: :whatsapp, message: message, transcript: 'new transcript')
-    call.recording.attach(io: Rails.root.join('spec/assets/sample.ogg').open, filename: 'recording.ogg', content_type: 'audio/ogg')
-    recording_blob = call.recording.blob
-    attach_audio('transcribed_text' => 'legacy transcript')
-
-    expect { described_class.perform_now }.not_to have_enqueued_job(Voice::CallTranscriptionJob)
-
-    call.reload
-    expect(call.recording.blob).to eq(recording_blob)
-    expect(call.transcript).to eq('new transcript')
-    expect(ActiveStorage::Attachment.where(record: call, name: 'recording').count).to eq(1)
     expect(message.attachments.reload.count).to eq(1)
   end
 

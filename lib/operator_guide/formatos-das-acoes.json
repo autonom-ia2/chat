@@ -22618,7 +22618,8 @@
     "completo": true,
     "controller": "api/v1/accounts/whatsapp_calls#upload_recording",
     "origem": [
-      "enterprise/app/controllers/api/v1/accounts/whatsapp_calls_controller.rb:35",
+      "enterprise/app/controllers/concerns/gravacao_da_ligacao_na_mensagem.rb:7",
+      "enterprise/app/controllers/concerns/gravacao_da_ligacao_na_mensagem.rb:19",
       "enterprise/app/controllers/api/v1/accounts/whatsapp_calls_controller.rb:141",
       "enterprise/app/controllers/api/v1/accounts/whatsapp_calls_controller.rb:71",
       "enterprise/app/controllers/api/v1/accounts/whatsapp_calls_controller.rb:125"

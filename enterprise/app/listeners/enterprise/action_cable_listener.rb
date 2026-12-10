@@ -22,7 +22,7 @@ module Enterprise::ActionCableListener
     return if tokens.empty?
 
     conversation, account = extract_conversation_and_account(event)
-    broadcast(account, tokens, ASSIGNEE_CHANGED, conversation.push_event_data.merge(automatic_assignment: automatic_assignment?(event)))
+    broadcast(account, tokens, ASSIGNEE_CHANGED, conversation.push_event_data)
   end
 
   def message_created(event)

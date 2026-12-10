@@ -1,6 +1,7 @@
 # WhatsApp call recordings used to be stored as an audio attachment on the call's message. They now live on the
 # call, as Twilio's do. This moves the existing ones without copying the file, and brings the transcript along.
 class Migration::MoveWhatsappCallRecordingsToCallsJob < ApplicationJob
+  prepend Migration::GravacaoFicaNaMensagem # Fork (#3617)
   queue_as :async_database_migration
 
   def perform

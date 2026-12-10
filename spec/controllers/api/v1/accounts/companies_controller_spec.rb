@@ -7,20 +7,21 @@ RSpec.describe 'Companies API', type: :request do
   before { account.enable_features!(:companies) }
 
   describe 'GET /api/v1/accounts/:account_id/companies/:company_id/conversations' do
-    it 'applies last message ordering within the company' do
-      account.enable_features!(:last_message_sort)
+    # Fork (upgrade 4.19.1): as 20 mais recentes pela última atividade, sem páginas e sem a ordem pedida, como as telas
+    # do CRM esperam. O exemplo do upstream (ordem por última mensagem) passava por coincidência (#3617).
+    it 'returns the 20 most recent conversations by last activity, ignoring the requested order' do
       admin = create(:user, account: account, role: :administrator)
       company = create(:company, account: account)
       contact = create(:contact, account: account, company: company)
-      empty = create(:conversation, account: account, contact: contact)
-      latest = create(:conversation, account: account, contact: contact)
-      create(:message, account: account, conversation: latest)
+      conversas = Array.new(21) { create(:conversation, account: account, contact: contact) }
+      conversas.each_with_index { |conversa, dias| conversa.update!(last_activity_at: dias.days.ago) }
       create(:conversation, account: account)
 
       get "/api/v1/accounts/#{account.id}/companies/#{company.id}/conversations",
-          params: { sort_by: 'last_message_at_asc' }, headers: admin.create_new_auth_token
+          params: { sort_by: 'last_message_at_asc', page: 2 }, headers: admin.create_new_auth_token
+
       expect(response).to have_http_status(:success)
-      expect(response.parsed_body.fetch('payload').pluck('id')).to eq([latest.display_id, empty.display_id])
+      expect(response.parsed_body.fetch('payload').pluck('id')).to eq(conversas.first(20).map(&:display_id))
     end
   end
 

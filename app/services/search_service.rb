@@ -36,8 +36,7 @@ class SearchService
     conversations_query = funnel_visible_conversations
                           .joins('INNER JOIN contacts ON conversations.contact_id = contacts.id')
                           .where("cast(conversations.display_id as text) ILIKE :search OR contacts.name ILIKE :search OR contacts.email
-                            ILIKE :search OR contacts.phone_number ILIKE :search OR contacts.identifier ILIKE :search
-                            OR conversations.additional_attributes->>'mail_subject' ILIKE :search", search: "%#{search_query}%")
+                            ILIKE :search OR contacts.phone_number ILIKE :search OR contacts.identifier ILIKE :search", search: "%#{search_query}%")
 
     if current_account.feature_enabled?('advanced_search')
       conversations_query = apply_time_filter(conversations_query,

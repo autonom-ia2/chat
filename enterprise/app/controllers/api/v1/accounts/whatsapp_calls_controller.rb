@@ -231,3 +231,7 @@ class Api::V1::Accounts::WhatsappCallsController < Api::V1::Accounts::BaseContro
     render json: { error: I18n.t('errors.whatsapp.calls.already_accepted') }, status: :conflict
   end
 end
+
+# Fork (#3617): a gravação do WhatsApp oficial continua no anexo da mensagem. No fim do arquivo para não mexer nas linhas
+# que o Guia cita (formatos-das-acoes.json).
+Api::V1::Accounts::WhatsappCallsController.prepend(Concerns::GravacaoDaLigacaoNaMensagem)
