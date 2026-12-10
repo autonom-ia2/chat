@@ -1,7 +1,8 @@
 # A NOTA INTERNA QUE A FERRAMENTA DEIXA PARA A EQUIPE NO FECHO DA EXECUÇÃO (chat#612, 23/09/2026).
 #
 # O texto vem da ferramenta (`Native::Base#nota_da_equipe`) e é para quem atende: vai como mensagem PRIVADA, que o
-# cliente não recebe e que nenhum modelo lê (o histórico da Lia e o do CRM são só de mensagens públicas).
+# cliente não recebe. Nenhum modelo a lê: o histórico da Lia e o do CRM são só de mensagens públicas, e a memória da
+# conversa (LinhaDoTempo, #3606) lê só as notas escritas por pessoas e as do encaminhamento.
 #
 # UMA NOTA POR EXECUÇÃO: a mensagem carrega o id da execução (`CHAVE`), e a conferência é feita sob o lock da
 # conversa. O retry do motor e o varredor não a duplicam. Uma nota posterior ao fecho (o desfecho do PDF tardio,

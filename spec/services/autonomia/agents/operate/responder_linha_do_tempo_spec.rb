@@ -1,8 +1,8 @@
 require 'rails_helper'
 
 # #3606 PR2 — o agente de texto recebe no contexto do turno a mesma linha do tempo da agente de voz: a pessoa combinou
-# algo por ligação no painel, e depois o agente, por escrito, sabe o combinado sem o cliente repetir. A nota do
-# encaminhamento vai só com a Fase 2; a nota privada de uma pessoa nunca vai ao modelo (#1630).
+# algo por ligação no painel, e depois o agente, por escrito, sabe o combinado sem o cliente repetir. As notas (da equipe e
+# do encaminhamento) vão só com a Fase 2, marcadas como internas (regra do #1630 mudada pelo Rodrigo em 10/12, #3606).
 RSpec.describe Autonomia::Agents::Operate::Responder do
   let(:fase2) { true }
   let(:account) { conta_da_fase2(ligada: fase2) }
@@ -43,12 +43,12 @@ RSpec.describe Autonomia::Agents::Operate::Responder do
     described_class.new(conversation: conversation.reload, agent_inbox: agent_inbox).send(:contexto_do_turno_com_passagem)
   end
 
-  it 'leva a ligação da pessoa, com o combinado, e a nota do encaminhamento com a regra; a nota da Marina, não' do
+  it 'leva a ligação da pessoa, com o combinado, a nota da Marina e a do encaminhamento, com a regra das notas' do
     expect(contexto).to include('Ligação do cliente, atendida por Marina, da equipe (4 min).',
                                 'Ficou combinado: "Plano ouro a partir de janeiro".',
+                                'Nota interna da equipe, de Marina: "Ela tem pressa."',
                                 'Nota do encaminhamento à equipe: "Na ligação, o cliente pediu para falar com uma pessoa: mudar o plano"',
-                                Autonomia::Agents::LinhaDoTempo::REGRA_DO_ENCAMINHAMENTO)
-    expect(contexto).not_to include('Ela tem pressa')
+                                Autonomia::Agents::LinhaDoTempo::REGRA_DAS_NOTAS)
   end
 
   context 'without a Fase 2' do
@@ -56,7 +56,7 @@ RSpec.describe Autonomia::Agents::Operate::Responder do
 
     it 'leva a ligação, mas nenhuma nota' do
       expect(contexto).to include('Ficou combinado: "Plano ouro a partir de janeiro".')
-      expect(contexto).not_to include('Ela tem pressa', 'Nota do encaminhamento', 'Nota do encaminhamento é só')
+      expect(contexto).not_to include('Ela tem pressa', 'Nota do encaminhamento', Autonomia::Agents::LinhaDoTempo::REGRA_DAS_NOTAS)
     end
   end
 end
