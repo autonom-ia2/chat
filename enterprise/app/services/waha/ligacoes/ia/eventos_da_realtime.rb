@@ -57,8 +57,10 @@ module Waha::Ligacoes::Ia::EventosDaRealtime
     fala('agente', evento['transcript'])
   end
 
+  # A detecção de voz da OpenAI ouviu o cliente: o áudio dele chega (#3606 V6, "sem som" é nunca ter ouvido).
   def comecou_a_falar(_evento)
     @cliente_falando = true
+    @cliente_falou = true
     cliente_falou(interrompe: true)
   end
 
@@ -87,9 +89,7 @@ module Waha::Ligacoes::Ia::EventosDaRealtime
     [erro.to_h['code'], erro.to_h['type']].compact.map(&:to_s).intersect?(Crm::Ai::ResponsesClient::Error::SEM_CREDITO)
   end
 
-  # Só fala transcrita conta como "o cliente falou": ruído que a detecção de voz pegou vem vazio.
   def ouviu(evento)
-    @cliente_falou = true if evento['transcript'].present?
     fala('cliente', evento['transcript'])
     custo(Autonomia::Agents::Voz::Sessao::TRANSCRICAO, evento['usage'])
   end

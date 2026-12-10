@@ -4,6 +4,8 @@ class Waha::Ligacoes::Ia::Ligacao
   Sessao = Autonomia::Agents::Voz::Sessao
   FEATURE = 'agente_voz'.freeze
   FALAS = 'falas_ao_vivo'.freeze
+  # A ponte chegou ao fim da ligação (#3606): sem esta marca no registro encerrado, a ponte morreu antes (SemPonte).
+  PONTE_FIM = 'ponte_fim'.freeze
   # A saudação quando a gaveta não tem uma (a mesma sugestão da tela).
   SAUDACAO = 'Oi! Aqui é %<nome>s, de %<empresa>s. Em que posso ajudar?'.freeze
 
@@ -80,9 +82,10 @@ class Waha::Ligacoes::Ia::Ligacao
     @custo += evento.cost_estimate.to_f if evento
   end
 
-  # O total da ligação, junto do registro (contrato §10). O detalhe fica em Gestão de IA, por agente.
-  def gravar_custo
-    @call.with_lock { @call.update!(meta: (@call.meta || {}).merge('custo_ia' => @custo.round(6))) }
+  # O total da ligação, junto do registro (contrato §10; o detalhe fica em Gestão de IA, por agente), e a marca de que a
+  # ponte chegou ao fim dela.
+  def fechar_na_ponte
+    @call.with_lock { @call.update!(meta: (@call.meta || {}).merge('custo_ia' => @custo.round(6), PONTE_FIM => true)) }
   end
 
   def executar(nome, argumentos, call_id)

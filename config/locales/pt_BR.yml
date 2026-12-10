@@ -2290,7 +2290,7 @@ pt_BR:
           sem_audio: '%{agente} atendeu a ligação, mas o áudio não abriu e o cliente não foi ouvido.'
           ponte_parou: 'A ligação com %{agente} caiu: o serviço de voz parou no meio da conversa.'
         retorno:
-          escrito: 'O cliente recebeu uma mensagem para seguir por escrito nesta conversa.'
+          escrito: 'Mandamos ao cliente uma mensagem para seguir por escrito nesta conversa.'
           sem_retorno: 'Não deu para escrever ao cliente agora: ligue de volta ou responda assim que ele escrever.'
     # #3211 — o agente pronto contratado do catálogo.
     contratados:

@@ -59,11 +59,23 @@ describe Waha::Ligacoes::Ia::FimRuim do
   end
 
   it 'a mensagem ao cliente segue o motivo: sem som diz que a voz não chegou; as outras, que a ligação caiu' do
+    outra = create(:call, account: account, inbox: inbox, conversation: conversation, provider: :waha, provider_call_id: 'C2',
+                          status: 'completed')
+
     described_class.avisar!(call: call, agent: bia, motivo: :sem_som)
-    described_class.avisar!(call: call, agent: bia, motivo: :ia_caiu)
+    described_class.avisar!(call: outra, agent: bia, motivo: :ia_caiu)
 
     expect(publicas.order(:id).pluck(:content)).to eq([I18n.t('autonomia.voz.fim_ruim.cliente.sem_som'),
                                                        I18n.t('autonomia.voz.fim_ruim.cliente.caiu')])
+  end
+
+  it 'uma vez por ligação: a ponte e a varredura chegando juntas não repetem a mensagem, a nota nem o aviso' do
+    2.times { described_class.avisar!(call: call, agent: bia, motivo: :ponte_parou) }
+
+    expect(publicas.count).to eq(1)
+    expect(notas.count).to eq(1)
+    expect(Autonomia::Agents::Voz::AvisoAEquipe).to have_received(:avisar!).once
+    expect(call.reload.meta['fim_ruim']).to eq('ponte_parou')
   end
 
   it 'fora da janela do canal: o cliente não recebe nada, e a nota diz à equipe que ele ficou sem retorno' do

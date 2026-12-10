@@ -46,7 +46,7 @@ class Waha::Ligacoes::Ia::Ponte
     return if saudacao.nil? || !fora_do_laco { @ligacao.atender }
 
     @atendida_em = relogio
-    fora_do_laco { SinalDeVida.renovar(@call_id) }
+    renovar_sinal
     @motor = abrir_motor_ou_marcar
     @saida.acrescentar_pcm(saudacao)
     conversar
@@ -164,16 +164,19 @@ class Waha::Ligacoes::Ia::Ponte
     nil
   end
 
-  # O Redis que falha uma vez não derruba a ligação: o sinal vale VALE segundos, e a próxima volta tenta de novo.
   def manter_vivo
     loop do
       sleep SinalDeVida::A_CADA
-      begin
-        fora_do_laco { SinalDeVida.renovar(@call_id) }
-      rescue StandardError => e
-        Rails.logger.warn("[voz] sinal de vida não renovou call=#{@call_id} #{e.class}")
-      end
+      renovar_sinal
     end
+  end
+
+  # O Redis que falha uma vez não derruba a ligação: o sinal vale VALE segundos, a próxima volta tenta de novo, e a
+  # varredura só olha a ligação atendida há mais que SemPonte::PRAZO.
+  def renovar_sinal
+    fora_do_laco { SinalDeVida.renovar(@call_id) }
+  rescue StandardError => e
+    Rails.logger.warn("[voz] sinal de vida não renovou call=#{@call_id} #{e.class}")
   end
 
   def terminar(motivo)
@@ -188,7 +191,7 @@ class Waha::Ligacoes::Ia::Ponte
 
     fora_do_laco do
       desligar_conforme_o_fim
-      @ligacao.gravar_custo
+      @ligacao.fechar_na_ponte
       SinalDeVida.apagar(@call_id)
     end
   rescue StandardError => e

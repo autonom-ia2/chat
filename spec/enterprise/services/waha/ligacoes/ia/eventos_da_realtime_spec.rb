@@ -128,15 +128,13 @@ describe Waha::Ligacoes::Ia::EventosDaRealtime do
     expect(Rails.logger).to have_received(:warn).with(include('item_truncate_invalid'))
   end
 
-  # #3606 V6 — "sem som" é a ligação em que nada do cliente foi transcrito: a ponte guarda se ele falou.
-  it 'a fala do cliente transcrita marca que ele falou; a transcrição vazia (ruído) não marca' do
-    allow(ponte).to receive(:fala)
-    allow(ponte).to receive(:custo)
-
-    ponte.send(:tratar, { 'type' => 'conversation.item.input_audio_transcription.completed', 'transcript' => '  ' })
+  # #3606 V6 — "sem som" é a ligação em que a detecção de voz nunca ouviu o cliente. A transcrição não decide: ela pode
+  # falhar ou atrasar numa ligação em que o cliente falou o tempo todo.
+  it 'a detecção de voz ouviu o cliente: a ponte guarda que ele falou, mesmo sem transcrição' do
     expect(ponte.estado(:@cliente_falou)).to be_falsey
 
-    ponte.send(:tratar, { 'type' => 'conversation.item.input_audio_transcription.completed', 'transcript' => 'Alô?' })
+    ponte.send(:tratar, { 'type' => 'input_audio_buffer.speech_started' })
+
     expect(ponte.estado(:@cliente_falou)).to be(true)
   end
 end

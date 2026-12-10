@@ -1171,7 +1171,7 @@ en:
           sem_audio: '%{agente} answered the call, but the audio did not open and the customer was not heard.'
           ponte_parou: 'The call with %{agente} dropped: the voice service stopped mid-conversation.'
         retorno:
-          escrito: 'The customer got a message to carry on in writing in this conversation.'
+          escrito: 'We sent the customer a message to carry on in writing in this conversation.'
           sem_retorno: 'The customer could not be messaged now: call them back or answer as soon as they write.'
     # #3211 — the ready-made agent hired from the catalog.
     contratados:

@@ -7,18 +7,20 @@
 # 3. a equipe é avisada pelo mesmo caminho da ligação que cai (Voz::AvisoAEquipe: Atribuição, passagem ou administradores).
 #    Sem crédito, a IA de Atribuição (a mesma chave da conta) também não leria a conversa: a passagem é direta.
 #
-# Uma falha num passo vai ao log e ao rastreador e não impede os outros. Quem chama garante uma vez por ligação: só
-# quem fechou o registro chega aqui (Ponte#desligar_conforme_o_fim, SemPonte).
+# Uma falha num passo vai ao log e ao rastreador e não impede os outros. Uma vez por ligação: a marca MARCA no registro,
+# tomada sob a trava, segura a ponte e a varredura (SemPonte) de repetirem.
 module Waha::Ligacoes::Ia::FimRuim
   MOTIVOS = %i[sem_credito ia_caiu motor_sumiu sem_som sem_audio ponte_parou].freeze
   # A mensagem ao cliente por motivo; os outros dizem que a ligação caiu.
   AO_CLIENTE = { sem_som: 'sem_som', sem_audio: 'sem_audio' }.freeze
   RAZAO = 'ai_unavailable'.freeze
+  MARCA = 'fim_ruim'.freeze
 
   module_function
 
   def avisar!(call:, agent:, motivo:)
     raise ArgumentError, "motivo do fim ruim desconhecido: #{motivo}" unless MOTIVOS.include?(motivo)
+    return Rails.logger.info("[voz] fim ruim já tratado call=#{call.id}") unless marcar(call, motivo)
 
     conversa = call.conversation
     remetente = autor(conversa, agent)
@@ -26,6 +28,15 @@ module Waha::Ligacoes::Ia::FimRuim
     deixar_nota(conversa, remetente, agent, motivo, escreveu)
     avisou = avisar_equipe(conversa, agent, motivo)
     Rails.logger.info("[voz] fim ruim call=#{call.id} motivo=#{motivo} escreveu=#{escreveu} avisou=#{avisou}")
+  end
+
+  def marcar(call, motivo)
+    call.with_lock do
+      next false if call.meta.to_h[MARCA]
+
+      call.update!(meta: (call.meta || {}).merge(MARCA => motivo.to_s))
+      true
+    end
   end
 
   def avisar_equipe(conversa, agent, motivo)
