@@ -241,6 +241,30 @@ RSpec.describe Autonomia::Agents::Knowledge::Ingestor do
       end
     end
 
+    # #3618 — a página de um site começa o caminho pelo domínio, e não pelo "nome do arquivo" do endereço.
+    context 'with the page of a site' do
+      before do
+        source.update!(source_type: 'link', reference: 'https://www.clinicavida.com.br/', external_link: 'https://www.clinicavida.com.br/')
+        allow(processor).to receive(:tipo_lido).and_return('link')
+      end
+
+      it 'starts the path with the domain', :aggregate_failures do
+        run!
+
+        entry = source.reload.knowledge_entries.order(:chunk_index).first
+        expect(entry.content).to start_with("www.clinicavida.com.br › COBERTURAS\n\n")
+        expect(entry.metadata['caminho']).to eq(['www.clinicavida.com.br', 'COBERTURAS'])
+      end
+
+      it 'keeps the name of the file when the link led to one' do
+        source.update!(reference: 'https://www.clinicavida.com.br/condicoes-gerais.pdf')
+        allow(processor).to receive(:tipo_lido).and_return('pdf')
+        run!
+
+        expect(source.reload.knowledge_entries.order(:chunk_index).first.content).to start_with("condicoes-gerais › COBERTURAS\n\n")
+      end
+    end
+
     # O caminho se repete em cada trecho, o título da coluna em cada fileira, e a fileira de novo como trecho de item: o
     # arquivo de fora não multiplica o texto além do orçamento. O piso é zerado para medir com material pequeno.
     context 'with a budget for the cut by section' do

@@ -20,7 +20,7 @@ if link_local
   Autonomia::Agents::Knowledge::UrlGuard.prepend(Module.new { define_method(:validate!) { true } })
 elsif tipo == 'link'
   pagina = File.read(caminhos.first)
-  Autonomia::Agents::Knowledge::Processors::Link.prepend(Module.new { define_method(:extract) { visible_text(pagina) } })
+  Autonomia::Agents::Knowledge::Processors::Link.prepend(Module.new { define_method(:extract) { visible_text(pagina, 'UTF-8') } })
 end
 
 # RAG_SEGMENTO=seguros/corretora (#2801): o agente nasce com a marca de base desse segmento, como na conta de seguros em
