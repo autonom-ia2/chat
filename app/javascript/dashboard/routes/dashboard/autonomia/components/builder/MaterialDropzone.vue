@@ -2,6 +2,10 @@
 import { ref, computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useFileDrop } from '../../composables/useFileDrop';
+import {
+  ACEITA_MATERIAL,
+  TIPOS_DE_MATERIAL,
+} from 'dashboard/helper/tiposDeMaterial';
 
 // Drag-and-drop tile for one materials group (saber|enviar). Drop files onto it
 // or click to open the native picker. Validates extensions and emits the valid
@@ -28,13 +32,10 @@ const emit = defineEmits(['files']);
 
 const { t } = useI18n();
 
-const ACCEPTED = ['pdf', 'docx', 'xlsx', 'txt', 'md', 'json'];
-const ACCEPT_ATTR = ACCEPTED.map(ext => `.${ext}`).join(',');
-
 const fileInput = ref(null);
 
 const onValidFiles = files => emit('files', files);
-const { isDragging, bind, filterValid } = useFileDrop(onValidFiles, ACCEPTED);
+const { isDragging, bind, filterValid } = useFileDrop(onValidFiles);
 
 const openPicker = () => {
   if (props.disabled) return;
@@ -55,7 +56,7 @@ const onKeydown = event => {
   }
 };
 
-const formatsHint = computed(() => ACCEPTED.join(', ').toUpperCase());
+const formatsHint = computed(() => TIPOS_DE_MATERIAL.join(', ').toUpperCase());
 
 // Announce which group (saber|enviar) this dropzone feeds so the picker is
 // unambiguous to screen readers when both tabs are present.
@@ -108,7 +109,7 @@ const dropLabel = computed(() => {
       type="file"
       multiple
       class="hidden"
-      :accept="ACCEPT_ATTR"
+      :accept="ACEITA_MATERIAL"
       :disabled="disabled"
       @change="onPicked"
     />

@@ -101,7 +101,7 @@
       "ATTACH": {
         "LABEL": "Attach file",
         "KNOWLEDGE": "For it to know",
-        "KNOWLEDGE_HINT": "Becomes the agent's knowledge (PDF, DOCX, XLSX, TXT, JSON, image)",
+        "KNOWLEDGE_HINT": "Becomes the agent's knowledge (PDF, DOCX, XLSX, CSV, PPTX, TXT, JSON, image)",
         "MEDIA": "For it to send",
         "MEDIA_HINT": "Material the agent sends to the customer",
         "ATTACHED": "File attached to the agent.",
@@ -267,7 +267,7 @@
       "LINK_PLACEHOLDER": "https://example.com/page",
       "FILE_PLACEHOLDER": "No file selected",
       "CHOOSE_FILE": "Choose file",
-      "FORMATS_HINT": "PDF, TXT, MD, JSON and links work well. XLSX and DOCX are in beta and may extract less content.",
+      "FORMATS_HINT": "PDF, Word, Excel, CSV, PowerPoint, TXT, MD, JSON and links.",
       "BETA": "beta",
       "REMOVE": "Remove",
       "RESYNC": "Re-sync",
@@ -361,7 +361,7 @@
       "BLOCKED_RESEND": "Some material needs your attention before continuing.",
       "BLOCKED_REVIEWING": "Reviewing your materials… this only takes a moment.",
       "BLOCKED_EMPTY": "Add a material or use 'Skip' if Iris doesn't need a knowledge base.",
-      "FAILED_REASON": "We couldn't read this file. Check that it's under 25MB, not password-protected and in a supported format (PDF, DOCX, XLSX, TXT, MD, JSON), then upload it again.",
+      "FAILED_REASON": "We couldn't read this file. Check that it's under 25MB, not password-protected and in a supported format (PDF, DOCX, XLSX, CSV, PPTX, TXT, MD, JSON), then upload it again.",
       "STEP_PROMPT": "Can I use your materials so Iris can learn? Attach files or skip this step."
     },
     "CHANNELS": {
@@ -3437,10 +3437,10 @@
         "MATERIAL": {
           "ANEXAR": "Attach for me to read",
           "TEXTO": "A file with what applies only to this post or ad (size chart, delivery time, rules). I read it only to reply to its comments.",
-          "TIPOS": "PDF, Word, Excel, text or JSON.",
+          "TIPOS": "PDF, Word, Excel, CSV, PowerPoint, text or JSON.",
           "VAZIO": "No file just for this post yet.",
           "ENVIANDO": "Sending…",
-          "ERRO_ENVIO": "I couldn't receive the file. Try another one in PDF, Word, Excel or text.",
+          "ERRO_ENVIO": "I couldn't receive the file. Try another one in PDF, Word, Excel, CSV, PowerPoint or text.",
           "SEM_AGENTE": "With no agent on the inbox, nobody reads the file. Create an agent first.",
           "ERRO_TIRAR": "I couldn't remove the file. Try again.",
           "ERRO_LISTA": "I can't see this post's files right now.",

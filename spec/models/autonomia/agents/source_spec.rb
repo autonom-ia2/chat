@@ -82,6 +82,25 @@ RSpec.describe Autonomia::Agents::Source do
 
   # #1426 — a foto da criação é material da base: tipo próprio, com anexo de imagem. Imagem continua recusada nos outros
   # tipos (um "pdf" que é foto não passa).
+  # #1431 (PR 2b, #3536) — a planilha em CSV e a apresentação em PowerPoint entram na base. O CSV salvo no Windows chega
+  # como application/vnd.ms-excel.
+  describe 'csv and pptx' do
+    def com_anexo(source_type, content_type)
+      source = described_class.new(account: account, agent: agent, source_type: source_type, reference: 'x')
+      source.file.attach(io: StringIO.new('bytes'), filename: 'x', content_type: content_type, identify: false)
+      source
+    end
+
+    it 'accepts a csv, from any system', :aggregate_failures do
+      expect(com_anexo('csv', 'text/csv')).to be_valid
+      expect(com_anexo('csv', 'application/vnd.ms-excel')).to be_valid
+    end
+
+    it 'accepts a presentation' do
+      expect(com_anexo('pptx', 'application/vnd.openxmlformats-officedocument.presentationml.presentation')).to be_valid
+    end
+  end
+
   describe 'foto' do
     def com_anexo(source_type, content_type)
       source = described_class.new(account: account, agent: agent, source_type: source_type, reference: 'x')

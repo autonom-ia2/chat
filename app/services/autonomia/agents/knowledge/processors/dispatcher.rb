@@ -13,6 +13,7 @@ module Autonomia
             'json' => Json,
             'pdf'  => Pdf,
             'xlsx' => Xlsx,
+            'csv'  => Csv,
             'docx' => Docx,
             'pptx' => Pptx,
             'foto' => Foto

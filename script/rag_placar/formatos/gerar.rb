@@ -1,4 +1,4 @@
-# Medida por formato (09/12/2026) — grava o conteudo.yml em cada formato de material, com a estrutura que cada programa
+# Medida por formato (09/12/2026) — grava o conteudo.yml em cada formato de material (o CSV desde o 2b, #3536), com a estrutura que cada programa
 # de verdade grava: título e subtítulo, lista e tabela com linha de cabeçalho. TXT e PDF são o controle.
 #   bundle exec ruby script/rag_placar/formatos/gerar.rb <pasta de saída>
 # Usa só gems do bundle (prawn, prawn-table, caxlsx, rubyzip). Sem rede, sem IA.
@@ -8,6 +8,7 @@ require 'bundler/setup'
 require 'yaml'
 require 'json'
 require 'cgi'
+require 'csv'
 require 'fileutils'
 require 'zip'
 require 'prawn'
@@ -237,6 +238,26 @@ def xlsx
   pacote.serialize(File.join(SAIDA, 'formatos.xlsx'))
 end
 
+# ---- CSV: o "CSV UTF-8" do Excel em português (#3536) — uma aba só, ponto e vírgula, marca de ordem; o título de cada
+# seção numa linha, a tabela com cabeçalho e uma linha vazia entre as seções ----
+def csv
+  linhas = [[CONTEUDO['titulo']], []]
+  secoes.each do |secao|
+    linhas << [secao['titulo']]
+    secao['blocos'].each do |bloco|
+      if bloco['tabela']
+        linhas << bloco['tabela']['cabecalho']
+        linhas.concat(bloco['tabela']['linhas'])
+      else
+        Array(bloco['paragrafo'] || bloco['lista']).each { |texto| linhas << [texto] }
+      end
+    end
+    linhas << []
+  end
+  tabela = CSV.generate(col_sep: ';') { |saida| linhas.each { |linha| saida << linha } }
+  File.write(File.join(SAIDA, 'formatos.csv'), "\uFEFF#{tabela}")
+end
+
 # ---- PDF (controle): título maior, subtítulo em negrito, lista com marcador, tabela com cabeçalho em negrito ----
 def pdf
   Prawn::Document.generate(File.join(SAIDA, 'formatos.pdf'), page_size: 'A4', margin: 56) do |doc|
@@ -262,7 +283,7 @@ def pdf
   end
 end
 
-%i[txt md json docx pptx xlsx pdf].each do |formato|
+%i[txt md json docx pptx xlsx csv pdf].each do |formato|
   send(formato)
   puts "#{formato}: #{File.size(File.join(SAIDA, "formatos.#{formato}"))} bytes"
 end

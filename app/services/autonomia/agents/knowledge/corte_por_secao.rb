@@ -19,6 +19,10 @@
 #   definição) entra no seguinte, e a abertura mais recente da seção, a linha que termina em dois-pontos ("estarão
 #   excluídas da cobertura:"), vai junto de cada item seguinte do mesmo parágrafo, para o item não perder o sentido. A tabela entra no trecho
 #   da seção com as fileiras já com o cabeçalho de cada coluna, e a maior que o máximo divide entre fileiras.
+# - PR 2b (#3536): o bloco `sozinho` (o grupo de fileiras da planilha) é um trecho só, sem juntar com o vizinho nem abrir o
+#   seguinte, e cada fileira dele vira trecho de item que devolve o grupo; o bloco `sem_item` (o retrato da tabela e as
+#   linhas soltas da planilha) não vira trecho de item. As linhas da planilha que o trecho
+#   cobre (`linhas` do bloco) vão ao metadado do trecho, como as páginas.
 # Nada aqui lê o texto da pessoa: a estrutura vem do formato.
 class Autonomia::Agents::Knowledge::CortePorSecao
   # ~400 tokens em português (desenho da F1, docs/audit/2026-11-08-rag-v2-f1/desenho-f1.md).
@@ -108,7 +112,7 @@ class Autonomia::Agents::Knowledge::CortePorSecao
   def trechos_da(secao)
     grupos(pedacos(secao.paragrafos)).map do |grupo|
       paginas = faixa(grupo.flat_map { |paragrafo| [paragrafo[:pagina], paragrafo[:pagina_fim]] })
-      trecho(secao, grupo.pluck(:texto).join("\n\n"), paginas, 'secao')
+      com_linhas(trecho(secao, grupo.pluck(:texto).join("\n\n"), paginas, 'secao'), grupo)
     end
   end
 
@@ -121,6 +125,11 @@ class Autonomia::Agents::Knowledge::CortePorSecao
       metadata: { section_heading: secao.caminho.last, material_type: tipo, char_span: corpo.length,
                   keywords: Autonomia::Agents::Knowledge::Chunker.keywords_for("#{secao.caminho.last} #{corpo}"),
                   caminho: caminho, secao_id: secao.id } }
+  end
+
+  def com_linhas(trecho, grupo)
+    linhas = faixa(grupo.flat_map { |paragrafo| Array(paragrafo[:linhas]) })
+    linhas ? trecho.merge(metadata: trecho[:metadata].merge(linhas: linhas)) : trecho
   end
 
   def trechos_dos_itens(secao)
@@ -152,16 +161,21 @@ class Autonomia::Agents::Knowledge::CortePorSecao
   end
 
   # Os itens da seção, na ordem: a fileira da tabela sempre; o item do parágrafo só na seção longa. Parágrafo sem itens
-  # marcados é um item só.
+  # marcados é um item só. O bloco `sem_item` fica de fora.
   def unidades(secao)
     longa = tamanho(secao.paragrafos) > ITENS_ACIMA
-    secao.paragrafos.each_with_index.flat_map do |paragrafo, indice|
+    com_itens(secao.paragrafos).flat_map do |paragrafo, indice|
       base = { pagina: paragrafo[:pagina], paragrafo: indice }
       next paragrafo[:itens].map { |texto| base.merge(texto: texto, fileira: true) } if paragrafo[:tipo] == :tabela
       next [] unless longa
 
       (paragrafo[:itens] || [paragrafo[:texto]]).map { |texto| base.merge(texto: texto, abertura: abertura?(texto)) }
     end
+  end
+
+  # Os parágrafos que podem ter item, com o índice de cada um na seção.
+  def com_itens(paragrafos)
+    paragrafos.each_with_index.reject { |paragrafo, _| paragrafo[:sem_item] }
   end
 
   def abertura?(texto)
@@ -228,18 +242,22 @@ class Autonomia::Agents::Knowledge::CortePorSecao
     janela.rindex(' ') || @maximo
   end
 
-  # Grupos de parágrafos até o máximo; o último parágrafo de um grupo abre o seguinte.
+  # Grupos de parágrafos até o máximo; o último parágrafo de um grupo abre o seguinte. O `sozinho` é um grupo só dele.
   def grupos(paragrafos)
     lista = [[]]
     paragrafos.each do |paragrafo|
       atual = lista.last
-      if atual.any? && tamanho(atual + [paragrafo]) > @maximo
+      if atual.any? && (separado?(atual.last, paragrafo) || tamanho(atual + [paragrafo]) > @maximo)
         anterior = atual.last
-        lista << (tamanho([anterior, paragrafo]) <= @maximo ? [anterior] : [])
+        lista << (!separado?(anterior, paragrafo) && tamanho([anterior, paragrafo]) <= @maximo ? [anterior] : [])
       end
       lista.last << paragrafo
     end
     lista
+  end
+
+  def separado?(anterior, paragrafo)
+    anterior[:sozinho] || paragrafo[:sozinho]
   end
 
   def tamanho(grupo)

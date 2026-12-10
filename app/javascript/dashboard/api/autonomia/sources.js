@@ -1,17 +1,19 @@
 /* global axios */
 import ApiClient from '../ApiClient';
+import {
+  TIPOS_DE_MATERIAL,
+  extensaoDe,
+} from 'dashboard/helper/tiposDeMaterial';
 
 // Knowledge sources (RAG) for a given agent. The backend requires the params
 // to be wrapped under `source` (`params.require(:source)`) with a valid
-// `source_type` (link | pdf | xlsx | docx | json | txt | md). File uploads go
+// `source_type` (link or one of TIPOS_DE_MATERIAL). File uploads go
 // as a top-level multipart `file` alongside the wrapped `source[...]` keys.
-const FILE_SOURCE_TYPES = ['pdf', 'xlsx', 'docx', 'json', 'txt', 'md'];
-
 // Infers the backend source_type from a file name extension, defaulting to
 // `txt` for unknown/plain content (the backend re-validates the attachment).
 const inferFileSourceType = name => {
-  const ext = (name || '').split('.').pop()?.toLowerCase();
-  return FILE_SOURCE_TYPES.includes(ext) ? ext : 'txt';
+  const ext = extensaoDe(name);
+  return TIPOS_DE_MATERIAL.includes(ext) ? ext : 'txt';
 };
 
 class AutonomiaSourcesAPI extends ApiClient {

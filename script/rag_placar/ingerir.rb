@@ -2,13 +2,11 @@
 # classificador e embedding), e imprime o id do agente. A IA paga é da chave gravada pelo rodar.sh.
 #   script/rag_placar/ambiente.sh runner script/rag_placar/ingerir.rb <tipo> <arquivo> [<arquivo>...]
 # Cada arquivo vira um material do mesmo agente (as 5 fotos da base de foto, por exemplo).
-# <tipo> é o source_type do material (pdf, xlsx, docx, pptx, json, txt, md, foto) ou link. No link, a página vem do arquivo
+# <tipo> é o source_type do material (pdf, xlsx, csv, docx, pptx, json, txt, md, foto) ou link. No link, a página vem do arquivo
 # HTML local: o download real passa pela trava anti-SSRF, que recusa endereço local; a leitura do HTML é a do processor.
 # Link para arquivo (#3541, medida por formato de 09/12): `link` com um endereço http://127.0.0.1:<porta>/... de um
 # servidor de teste local baixa de verdade, pelo SafeFetch e pelo ArquivoDoLink; só a trava de endereço local sai, e só
 # neste processo de teste.
-# PPTX: a leitura existe (Processors::Pptx), mas o envio pela tela ainda recusa (`Source::SOURCE_TYPES`, 2b). A régua o
-# grava sem a validação do tipo, para medir a leitura antes do 2b; o resultado sai com `pptx_fora_da_tela: true`.
 abort 'Só em teste' unless Rails.env.test?
 
 tipo, *caminhos = ARGV
@@ -31,6 +29,14 @@ end
 if (segmento = ENV['RAG_SEGMENTO'].presence)
   texto = Autonomia::Segmentos::Bloco.for_segmento(segmento) || abort("segmento sem texto: #{segmento}")
   base = { 'segmento' => segmento, 'versao' => Autonomia::Segmentos::Bloco.versao(segmento), 'texto' => texto }
+end
+
+# RAG_LINHAS_POR_TRECHO=<n> (#3536): quantas fileiras da planilha (XLSX e CSV) vão em cada trecho, para medir o valor de
+# PlanilhaBlocos::LINHAS_POR_TRECHO sem mudar o código.
+if (linhas = ENV['RAG_LINHAS_POR_TRECHO'].presence)
+  planilha = Autonomia::Agents::Knowledge::Processors::PlanilhaBlocos
+  planilha.send(:remove_const, :LINHAS_POR_TRECHO)
+  planilha.const_set(:LINHAS_POR_TRECHO, Integer(linhas))
 end
 
 conta = Account.create!(name: "Placar #{tipo} #{Time.current.to_i}")
@@ -63,11 +69,11 @@ trechos = caminhos.sum do |caminho|
   fonte = Autonomia::Agents::Source.new(account: conta, agent: agente, source_type: tipo, reference: referencia,
                                         status: :pending, metadata: {})
   fonte.file.attach(io: File.open(caminho, 'rb'), filename: File.basename(caminho)) unless tipo == 'link'
-  fonte.save!(validate: tipo != 'pptx')
+  fonte.save!
   token = fonte.begin_ingestion!
   gravados = Autonomia::Agents::Knowledge::Ingestor.new(source: fonte, token: token).perform
   fonte.assign_attributes(status: :ready, review_status: 'accepted', reviewed_at: Time.current, sync_token: nil)
-  fonte.save!(validate: tipo != 'pptx')
+  fonte.save!
   gravados
 end
 
@@ -77,5 +83,4 @@ tamanhos = entradas.map { |conteudo, _| conteudo.to_s.size }
 puts({ agente: agente.id, tipo: tipo, materiais: caminhos.size, trechos: trechos, entradas: entradas.size,
        de_item: entradas.count { |_, meta| meta['material_type'] == 'item' },
        por_secao: entradas.count { |_, meta| meta['caminho'].present? }, maior_trecho: tamanhos.max,
-       trecho_medio: tamanhos.empty? ? nil : tamanhos.sum / tamanhos.size,
-       pptx_fora_da_tela: tipo == 'pptx' || nil }.compact.to_json)
+       trecho_medio: tamanhos.empty? ? nil : tamanhos.sum / tamanhos.size }.compact.to_json)
