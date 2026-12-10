@@ -117,13 +117,23 @@ RSpec.describe 'WAHA Calls API (#3502)', type: :request do
     expect(response).to have_http_status(:no_content)
   end
 
-  it 'a ligação tocando com alguém da equipe na conversa não toca para outro que abre a página' do
+  it 'a ligação tocando com alguém da equipe na conversa, com o painel aberto, não toca para outro que abre a página' do
+    call
+    conversation.update!(assignee: colega)
+    OnlineStatusTracker.update_presence(account.id, 'User', colega.id)
+
+    get "#{base}/ativa", params: { tocando: 1 }, headers: agent.create_new_auth_token
+
+    expect(response).to have_http_status(:no_content)
+  end
+
+  it 'a dona da conversa fora do painel: a ligação toca também para quem abre a página (#3601)' do
     call
     conversation.update!(assignee: colega)
 
     get "#{base}/ativa", params: { tocando: 1 }, headers: agent.create_new_auth_token
 
-    expect(response).to have_http_status(:no_content)
+    expect(response.parsed_body).to include('id' => call.id, 'status' => 'ringing')
   end
 
   it 'quem só vê a caixa lê a chave sem poder mudar; mudar é de quem gerencia a caixa' do
@@ -178,7 +188,7 @@ RSpec.describe 'WAHA Calls API (#3502)', type: :request do
 
       expect do
         post "#{base}/#{call.id}/agente", headers: agent.create_new_auth_token, as: :json
-      end.to have_enqueued_job(Waha::Ligacoes::AgenteAtendeJob).with(call.id, 99)
+      end.to have_enqueued_job(Waha::Ligacoes::AgenteAtendeJob).with(call.id, 99, agora: true)
       expect(response).to have_http_status(:accepted)
     end
 
@@ -190,6 +200,25 @@ RSpec.describe 'WAHA Calls API (#3502)', type: :request do
 
       expect(response).to have_http_status(:unprocessable_entity)
       expect(call.reload.status).to eq('ringing')
+    end
+  end
+
+  describe '"Vou atender no celular" (#3606, E1)' do
+    it 'segura a agente e devolve a hora em que ela atende' do
+      freeze_time do
+        post "#{base}/#{call.id}/segurar_agente", headers: agent.create_new_auth_token, as: :json
+
+        expect(response).to have_http_status(:ok)
+        expect(response.parsed_body).to eq('agente_ate' => Time.zone.now.to_i + Waha::Ligacoes::Ia::Decisao::SEGURA_POR)
+      end
+    end
+
+    it 'a ligação que parou de tocar responde 409' do
+      call.update!(status: 'no_answer')
+
+      post "#{base}/#{call.id}/segurar_agente", headers: agent.create_new_auth_token, as: :json
+
+      expect(response).to have_http_status(:conflict)
     end
   end
 

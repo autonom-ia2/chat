@@ -62,7 +62,6 @@
       "RASCUNHO_PERDIDA": "Oi! Vi que você me ligou e não consegui atender. Pode me ligar de novo, ou me dizer aqui como posso ajudar?",
       "RASCUNHO_PARADA": "Oi, {nome}! Vi que você ligou e não consegui atender agora. Me conta aqui o que você precisa que eu já te respondo.",
       "RASCUNHO_PARADA_SEM_NOME": "Oi! Vi que você ligou e não consegui atender agora. Me conta aqui o que você precisa que eu já te respondo.",
-      "PEGUE_O_CELULAR": "Pegue o celular da empresa: a ligação está tocando lá.",
       "PERDIDA": "Perdida",
       "AGENTE_ATENDE_EM": "Se ninguém atender, {nome} atende daqui a {n} toque. | Se ninguém atender, {nome} atende daqui a {n} toques.",
       "AGENTE_ATENDE_AGORA": "{nome} está pegando a ligação.",
@@ -71,7 +70,6 @@
       "PASSAR_PARA": "Passar para {nome}",
       "AGENTE_NAO_CONSEGUIU": "{nome} não conseguiu atender. Atenda você ou pegue o celular da empresa.",
       "ATENDER_NO_LUGAR": "Atender no lugar de {nome}",
-      "PEGUE_O_CELULAR_COM_AGENTE": "Pegue o celular da empresa agora. Se ninguém atender em {n} toque, {nome} atende. | Pegue o celular da empresa agora. Se ninguém atender em {n} toques, {nome} atende.",
       "ACOMPANHAR_NA_CONVERSA": "Acompanhar na conversa",
       "ESPERA": "Espera",
       "PASSAR_PARA_COLEGA": "Passar para colega",
@@ -164,7 +162,16 @@
         "JA_CHAMANDO_TEXTO": "Você está chamando {atual} em outra aba ou aparelho. Quando essa terminar, toque em Tentar de novo.",
         "JA_EM_LIGACAO_SEM_NOME": "Em outra aba ou aparelho. Quando essa terminar, toque em Tentar de novo."
       },
-      "RECUSOU_SELO": "Recusou"
+      "RECUSOU_SELO": "Recusou",
+      "CELULAR_SEGURA_TITULO": "Pegue o celular da empresa",
+      "CELULAR_SEGURA_TEXTO": "Se você não atender em {s} segundo, {nome} atende. | Se você não atender em {s} segundos, {nome} atende.",
+      "ATENDER_AQUI": "Atender por aqui mesmo",
+      "CLIENTE_SEU": "Este cliente é seu",
+      "CLIENTE_DE": "Cliente de {dona}",
+      "AGENTE_ATENDEU_RESUMO_DONA": "Você não precisa fazer nada. Quando a ligação acabar, o resumo fica na conversa para {dona}.",
+      "AGENTE_ATENDEU_RESUMO_SOU_DONA": "Você não precisa fazer nada. Quando a ligação acabar, o resumo fica na conversa para você.",
+      "TOCANDO_LA": "A ligação está tocando lá.",
+      "AGENTE_ATENDE_EM_COLEGA": "Você pode atender. Se ninguém atender em {n} toque, {nome} atende. | Você pode atender. Se ninguém atender em {n} toques, {nome} atende."
     },
     "PASSAR": {
       "TITULO": "Passar para quem?",

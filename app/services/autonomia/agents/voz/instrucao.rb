@@ -33,7 +33,8 @@ class Autonomia::Agents::Voz::Instrucao < Autonomia::Agents::PromptBuilder
 
   def self.para(agent:, conversation:)
     memoria = Autonomia::Agents::LinhaDoTempo.da_voz(conversation, agent: agent)
-    [new(agent: agent, query: '').instructions, memoria, BLOCO].compact_blank.join("\n\n")
+    dona = Autonomia::Agents::Voz::ConversaComDona.bloco(conversation)
+    [new(agent: agent, query: '').instructions, memoria, dona, BLOCO].compact_blank.join("\n\n")
   end
 
   # O formato da resposta escrita (JSON) não serve na voz: no lugar dele, de onde vêm os fatos. O jeito de falar ao

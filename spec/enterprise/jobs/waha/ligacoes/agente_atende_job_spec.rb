@@ -67,4 +67,34 @@ describe Waha::Ligacoes::AgenteAtendeJob do
 
     expect(Waha::Ligacoes::Ia::Fila).not_to have_received(:pedir_atendimento)
   end
+
+  # E1 (#3606): "Vou atender no celular" segurou a agente.
+  it 'segurada, volta para a fila na hora nova em vez de atender' do
+    ate = 15.seconds.from_now.to_i
+    call.update!(meta: { Waha::Ligacoes::Ia::Decisao::SEGURA => { 'ate' => ate } })
+
+    expect { described_class.perform_now(call.id, agent.id) }
+      .to have_enqueued_job(described_class).with(call.id, agent.id).at(Time.zone.at(ate))
+    expect(Waha::Ligacoes::Ia::Fila).not_to have_received(:pedir_atendimento)
+  end
+
+  it 'segurada no meio do caminho (entre a primeira conferência e a trava): espera do mesmo jeito' do
+    ate = 15.seconds.from_now.to_i
+    allow(Autonomia::Agents::Voz::Sessao).to receive(:chave) do
+      Call.find(call.id).update!(meta: { Waha::Ligacoes::Ia::Decisao::SEGURA => { 'ate' => ate } })
+      { api_key: 'k', source: :hook }
+    end
+
+    expect { described_class.perform_now(call.id, agent.id) }
+      .to have_enqueued_job(described_class).with(call.id, agent.id).at(Time.zone.at(ate))
+    expect(Waha::Ligacoes::Ia::Fila).not_to have_received(:pedir_atendimento)
+    expect(call.reload.meta).not_to have_key(described_class::PEDIDA)
+  end
+
+  it '"Passar para Bia" (agora) atende mesmo segurada: a pessoa escolheu a agente' do
+    call.update!(meta: { Waha::Ligacoes::Ia::Decisao::SEGURA => { 'ate' => 15.seconds.from_now.to_i } })
+    described_class.perform_now(call.id, agent.id, agora: true)
+
+    expect(Waha::Ligacoes::Ia::Fila).to have_received(:pedir_atendimento).with(call, agent)
+  end
 end

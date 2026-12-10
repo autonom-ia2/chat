@@ -2290,6 +2290,16 @@ pt_BR:
           sem_audio: '%{agente} atendeu a ligação, mas o áudio não abriu e o cliente não foi ouvido.'
           ponte_parou: 'A ligação com %{agente} caiu: o serviço de voz parou no meio da conversa.'
         retorno: 'Chame o cliente por escrito nesta conversa.'
+      # #3606 C6 — a agente atendeu o cliente de uma pessoa da equipe: a nota com menção para a dona.
+      nota_para_a_dona:
+        atendeu: '%{agente} atendeu a ligação de %{cliente} (%{duracao}).'
+        quis: 'O cliente quis: %{texto}'
+        combinado: 'Combinado: %{texto}'
+        sem_resumo: 'O resumo não ficou pronto. Para saber o que o cliente quis, chame o cliente por escrito nesta conversa.'
+        segundos: '%{n} s'
+        minutos: '%{n} min'
+        agente: 'A agente'
+        cliente: 'o cliente'
     # #3211 — o agente pronto contratado do catálogo.
     contratados:
       acesso_pendente: "Este agente só atende depois que o login da seguradora for conferido. Cadastre o login da seguradora na página do agente e espere a conferência."

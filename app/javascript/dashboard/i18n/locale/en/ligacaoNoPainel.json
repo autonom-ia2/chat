@@ -62,7 +62,6 @@
       "RASCUNHO_PERDIDA": "Hi! I saw you called and couldn't pick up. Could you call me again, or tell me here how I can help?",
       "RASCUNHO_PARADA": "Hi, {nome}! I saw you called and couldn't pick up just now. Tell me here what you need and I'll get right back to you.",
       "RASCUNHO_PARADA_SEM_NOME": "Hi! I saw you called and couldn't pick up just now. Tell me here what you need and I'll get right back to you.",
-      "PEGUE_O_CELULAR": "Pick up the business phone: the call is ringing there.",
       "PERDIDA": "Missed",
       "AGENTE_ATENDE_EM": "If no one answers, {nome} picks up in {n} ring. | If no one answers, {nome} picks up in {n} rings.",
       "AGENTE_ATENDE_AGORA": "{nome} is picking up the call.",
@@ -71,7 +70,6 @@
       "PASSAR_PARA": "Hand over to {nome}",
       "AGENTE_NAO_CONSEGUIU": "{nome} couldn't answer. Answer it yourself or pick up the company phone.",
       "ATENDER_NO_LUGAR": "Answer instead of {nome}",
-      "PEGUE_O_CELULAR_COM_AGENTE": "Grab the business phone now. If no one answers within {n} ring, {nome} answers. | Grab the business phone now. If no one answers within {n} rings, {nome} answers.",
       "ACOMPANHAR_NA_CONVERSA": "Follow in the conversation",
       "ESPERA": "Hold",
       "PASSAR_PARA_COLEGA": "Pass to a teammate",
@@ -164,7 +162,16 @@
         "JA_CHAMANDO_TEXTO": "You're calling {atual} in another tab or device. When that one ends, tap Try again.",
         "JA_EM_LIGACAO_SEM_NOME": "In another tab or device. When that one ends, tap Try again."
       },
-      "RECUSOU_SELO": "Declined"
+      "RECUSOU_SELO": "Declined",
+      "CELULAR_SEGURA_TITULO": "Grab the business phone",
+      "CELULAR_SEGURA_TEXTO": "If you don't answer within {s} second, {nome} answers. | If you don't answer within {s} seconds, {nome} answers.",
+      "ATENDER_AQUI": "Answer right here",
+      "CLIENTE_SEU": "This is your customer",
+      "CLIENTE_DE": "{dona}'s customer",
+      "AGENTE_ATENDEU_RESUMO_DONA": "You don't need to do anything. When the call ends, the summary stays in the conversation for {dona}.",
+      "AGENTE_ATENDEU_RESUMO_SOU_DONA": "You don't need to do anything. When the call ends, the summary stays in the conversation for you.",
+      "TOCANDO_LA": "The call is ringing there.",
+      "AGENTE_ATENDE_EM_COLEGA": "You can answer. If no one answers within {n} ring, {nome} answers. | You can answer. If no one answers within {n} rings, {nome} answers."
     },
     "PASSAR": {
       "TITULO": "Pass to whom?",

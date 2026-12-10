@@ -22309,6 +22309,15 @@
     ],
     "sem_corpo": false
   },
+  "POST waha_calls/:id/segurar_agente": {
+    "completo": true,
+    "controller": "api/v1/accounts/waha_calls#segurar_agente",
+    "origem": [
+      "enterprise/app/controllers/api/v1/accounts/waha_calls_controller.rb:85",
+      "enterprise/app/controllers/api/v1/accounts/waha_calls_controller.rb:210"
+    ],
+    "sem_corpo": true
+  },
   "POST waha_inboxes": {
     "campos": {
       "ai_agent": {},

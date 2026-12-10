@@ -169,4 +169,71 @@ describe Waha::Ligacoes::Ia::Decisao do
       expect(described_class.new(call).quem_atende).to eq(agent)
     end
   end
+
+  describe 'C6 (#3606): o cliente já está com uma pessoa' do
+    let(:marina) { create(:user, account: account, role: :agent, name: 'Marina', display_name: 'Marina') }
+
+    before do
+      regra({ 'business_hours' => 'after_rings', 'rings' => 4 })
+      com_caixa(true)
+      conversation.update!(assignee: marina)
+      allow(call).to receive(:broadcast_voice_call_event)
+      allow(Autonomia::Agents::Voz::Sessao).to receive(:chave).and_return({ api_key: 'k', source: :hook })
+    end
+
+    it 'a agente segue a regra da caixa, e a promessa leva o nome da dona para o cartão' do
+      freeze_time do
+        expect { described_class.new(call).agendar }
+          .to have_enqueued_job(Waha::Ligacoes::AgenteAtendeJob).with(call.id, agent.id).at(20.seconds.from_now)
+      end
+      expect(call.reload.meta[described_class::PROMESSA]).to include('dona' => 'Marina')
+      expect(call).to have_received(:broadcast_voice_call_event).with('agente_vai_atender', agente: agent.name, segundos: 20, dona: 'Marina')
+    end
+
+    it '"não atende" continua não atendendo' do
+      regra({ 'business_hours' => 'never' })
+
+      expect { described_class.new(call).agendar }.not_to have_enqueued_job(Waha::Ligacoes::AgenteAtendeJob)
+    end
+  end
+
+  describe 'E1 (#3606): "Vou atender no celular" segura a agente' do
+    it 'empurra a hora da promessa para daqui a SEGURA_POR segundos e avisa os cartões' do
+      call.update!(meta: { described_class::PROMESSA => { 'nome' => 'Bia', 'ate' => Time.zone.now.to_i + 5 } })
+      allow(call).to receive(:broadcast_voice_call_event)
+
+      freeze_time do
+        ate = described_class.new(call).segurar!
+
+        expect(ate).to eq(Time.zone.now.to_i + described_class::SEGURA_POR)
+        expect(call.reload.meta).to include(described_class::SEGURA => { 'ate' => ate, 'desde' => Time.zone.now.to_i },
+                                            described_class::PROMESSA => include('ate' => ate))
+        expect(call).to have_received(:broadcast_voice_call_event)
+          .with('agente_vai_atender', agente: 'Bia', segundos: described_class::SEGURA_POR)
+      end
+    end
+
+    it 'nunca encurta a espera que já estava marcada' do
+      depois = Time.zone.now.to_i + 60
+      call.update!(meta: { described_class::PROMESSA => { 'nome' => 'Bia', 'ate' => depois } })
+
+      expect(described_class.new(call).segurar!).to eq(depois)
+    end
+
+    it 'vários toques não empurram a agente para sempre: no máximo SEGURA_ATE depois do primeiro' do
+      inicio = Time.zone.now
+      travel_to(inicio) { described_class.new(call).segurar! }
+      ultima = travel_to(inicio + 50.seconds) { described_class.new(call.reload).segurar! }
+
+      expect(ultima).to eq(inicio.to_i + described_class::SEGURA_ATE)
+    end
+
+    it 'não segura a ligação que parou de tocar nem a que a agente já foi chamada a atender' do
+      call.update!(meta: { Waha::Ligacoes::AgenteAtendeJob::PEDIDA => true })
+      expect(described_class.new(call).segurar!).to be_nil
+
+      call.update!(status: 'no_answer', meta: {})
+      expect(described_class.new(call).segurar!).to be_nil
+    end
+  end
 end
