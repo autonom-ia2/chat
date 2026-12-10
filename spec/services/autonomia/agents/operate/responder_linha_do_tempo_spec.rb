@@ -29,6 +29,7 @@ RSpec.describe Autonomia::Agents::Operate::Responder do
   before do
     conversation.update!(ai_assignee: agent_bot)
     create(:call, conversation: conversation, provider: :waha, status: 'completed', accepted_by_agent: marina, duration_seconds: 240,
+                  started_at: Time.current,
                   meta: { 'resumo' => { 'estado' => 'pronto', 'quis' => 'Mudar o plano', 'combinado' => 'Plano ouro a partir de janeiro' } })
     create(:message, account: account, conversation: conversation, inbox: inbox, message_type: :outgoing, private: true,
                      sender: marina, content: 'Ela tem pressa.')

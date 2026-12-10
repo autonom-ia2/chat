@@ -1,7 +1,8 @@
 # A NOTA DA EQUIPE NO ENCAMINHAMENTO (conversa 7057, 24/09/2026): quando a Lia passa a conversa para uma pessoa, o que
 # as ferramentas não conseguiram fazer nos últimos minutos vira uma mensagem PRIVADA, que o cliente não recebe e que
-# nenhum modelo lê. É o par da nota de quem ficou sem proposta (`Tools::NotaInterna`), para o caso em que nem houve
-# cotação: a busca que não respondeu, a conferência que recusou.
+# só entra no modelo como contexto, na memória da conversa (LinhaDoTempo, #3606), nunca para ser citada ao cliente. É o
+# par da nota de quem ficou sem proposta (`Tools::NotaInterna`), para o caso em que nem houve cotação: a busca que não
+# respondeu, a conferência que recusou.
 #
 # O texto é o ramo que a pessoa pediu e a IA não cota, quando houve (conversa 7150), e a frase de `Recusa::MOTIVOS` de
 # cada código, com a contagem. Uma vez por encaminhamento: a lista é

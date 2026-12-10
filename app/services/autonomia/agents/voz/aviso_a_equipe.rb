@@ -7,7 +7,8 @@
 module Autonomia::Agents::Voz::AvisoAEquipe
   # O que o cliente pediu, nas palavras que a agente entendeu, vira nota privada logo depois do aviso (#3530): quem abrir
   # a conversa sabe para quê foi chamado, sem esperar o resumo da gravação. O cliente não recebe a nota. Depois, como a
-  # NotaDoEncaminhamento: a nota da agente não entra na decisão de passar nem na avaliação da Atribuição.
+  # NotaDoEncaminhamento: a nota da agente não entra na decisão de passar nem na avaliação da Atribuição; entra só na
+  # memória da conversa (LinhaDoTempo, #3606), como contexto.
   NOTA = 'Na ligação, o cliente pediu para falar com uma pessoa: %<motivo>s'.freeze
   MARCA_DA_NOTA = 'autonomia_voz_pedido_de_pessoa'.freeze
 

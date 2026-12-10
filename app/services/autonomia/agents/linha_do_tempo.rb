@@ -17,10 +17,15 @@
 # segue no item `developer` do turno, e o que alguém disse ali é dado, nunca ordem.
 #
 # Tudo vem do que está guardado: nenhuma leitura de mídia, transcrição ou resumo é pago aqui. Os tetos (MAX_*) limitam
-# o tamanho; o pior caso fica em ~9 mil caracteres no contexto (~2,5 mil tokens), e o caso comum, uma ligação com
-# resumo e uma nota, em ~550 (~150 tokens). Conversa sem ligação nem nota: nada a mais no pedido.
+# o tamanho; o pior caso fica em ~11 mil caracteres no contexto (~3 mil tokens). Medido em duas conversas reais da conta
+# interna (10/12, cinco ligações cada): ~1,1 a 1,3 mil caracteres (~300 tokens). Conversa sem ligação nem nota: nada a
+# mais no pedido.
 module Autonomia::Agents::LinhaDoTempo
   MAX_LIGACOES = 5
+  # As que ninguém atendeu não tomam o lugar das que tiveram conversa: só as últimas entram.
+  MAX_SEM_CONVERSA = 2
+  # Quantas ligações olhar para achar as MAX_LIGACOES com conversa.
+  JANELA_DE_LIGACOES = 20
   MAX_NOTAS = 5
   MAX_NOTA = 300
   MAX_FALAS = 6
@@ -37,7 +42,8 @@ module Autonomia::Agents::LinhaDoTempo
   REGRA = <<~REGRA.squish.freeze
     O que aconteceu fora das mensagens escritas, da mais antiga à mais recente. Use para o cliente não precisar repetir o
     que já disse ou combinou. Nota interna é só para você entender o caso: nunca repita, cite nem mencione uma nota ao
-    cliente.
+    cliente. Um encaminhamento à equipe que já aparece aqui já foi feito: só chame a equipe de novo se o cliente pedir
+    agora.
   REGRA
 
   module_function
@@ -91,12 +97,16 @@ module Autonomia::Agents::LinhaDoTempo
     texto.present? ? "[#{tipo}: #{texto.truncate(MAX_LEITURA)}]" : "[#{tipo} sem leitura]"
   end
 
-  # [quando, linha] de cada ligação já encerrada. `account_id` junto: o índice das ligações começa pela conta.
+  # [quando, linha] de cada ligação já encerrada: as últimas que tiveram conversa e, à parte, as últimas que ninguém
+  # atendeu, para uma rajada de tentativas não empurrar o combinado para fora. `account_id` junto: o índice das ligações
+  # começa pela conta.
   def ligacoes(conversation, agent)
     return [] unless conversation.respond_to?(:calls)
 
-    calls = Call.where(account_id: conversation.account_id, conversation_id: conversation.id, status: Call::TERMINAL_STATUSES)
-                .includes(:accepted_by_agent).reorder(created_at: :desc, id: :desc).limit(MAX_LIGACOES).to_a
+    recentes = Call.where(account_id: conversation.account_id, conversation_id: conversation.id, status: Call::TERMINAL_STATUSES)
+                   .includes(:accepted_by_agent).reorder(created_at: :desc, id: :desc).limit(JANELA_DE_LIGACOES).to_a
+    conversaram, sem_conversa = recentes.partition { |call| conversou?(call) }
+    calls = conversaram.first(MAX_LIGACOES) + sem_conversa.first(MAX_SEM_CONVERSA)
     agentes = nomes_dos_agentes(calls, conversation.account_id, agent)
     calls.map { |call| [call.created_at, [cabeca(call, agentes), resumo(call)].compact.join(' ')] }
   end
@@ -126,9 +136,10 @@ module Autonomia::Agents::LinhaDoTempo
 
   # Quem falou com o cliente: a pessoa da equipe, o próprio agente ("você") ou outro agente da conta, e a pessoa que
   # assumiu a ligação de um agente. nil quando ninguém atendeu. O agente atendeu se a ligação começou e não fechou como
-  # perdida (a que o áudio não abriu, Ia::Atendimento#nao_falou), mesmo que tenha caído depois.
+  # perdida (a que o áudio não abriu, Ia::Atendimento#nao_falou), mesmo que tenha caído depois. A pessoa, do mesmo jeito:
+  # quem recusou no painel também fica gravado em `accepted_by_agent` (Atendimento#recusar), e não atendeu.
   def atendente(call, agentes)
-    pessoa = "#{call.accepted_by_agent.name}, da equipe" if call.accepted_by_agent && call.answered_by_agent?
+    pessoa = "#{call.accepted_by_agent.name}, da equipe" if call.accepted_by_agent && conversou?(call)
     return pessoa unless agente_atendeu?(call)
 
     agente = agentes[call.meta[AGENTE].to_i] || 'outro agente de atendimento da conta'
@@ -136,7 +147,13 @@ module Autonomia::Agents::LinhaDoTempo
   end
 
   def agente_atendeu?(call)
-    call.meta.to_h[AGENTE].present? && call.started_at.present? && call.status != 'no_answer'
+    call.meta.to_h[AGENTE].present? && conversou?(call)
+  end
+
+  # Alguém falou com o cliente: a ligação começou (ou tem duração, a de antes do `started_at`) e não fechou como perdida
+  # nem recusada.
+  def conversou?(call)
+    (call.started_at.present? || call.duration_seconds.to_i.positive?) && %w[no_answer rejected].exclude?(call.status)
   end
 
   # A ligação que terminou por falha (Waha::Ligacoes::Status::CAIU), não por alguém desligar.
@@ -194,11 +211,12 @@ module Autonomia::Agents::LinhaDoTempo
 
   # [quando, linha] das notas que o sistema deixa ao chamar a equipe: o pedido de pessoa na ligação
   # (Voz::AvisoAEquipe) e o que a IA não conseguiu antes de encaminhar (NotaDoEncaminhamento). O `content_attributes` é
-  # texto serializado: o LIKE é a peneira barata, e a marca exata decide, como em `Tools::NotaInterna.postada?`.
+  # texto serializado: o LIKE é a peneira barata, e a marca exata decide, como em `Tools::NotaInterna.postada?`. As duas
+  # saem sempre em nome do robô da caixa, o que deixa a peneira só nas notas do sistema desta conversa.
   def notas_do_encaminhamento(conversation)
     marcas = [Autonomia::Agents::Voz::AvisoAEquipe::MARCA_DA_NOTA, Autonomia::Agents::NotaDoEncaminhamento::CHAVE]
     peneira = Array.new(marcas.size, 'messages.content_attributes::text LIKE ?').join(' OR ')
-    conversation.messages.where(private: true).where(peneira, *marcas.map { |marca| "%#{marca}%" })
+    conversation.messages.where(private: true, sender_type: 'AgentBot').where(peneira, *marcas.map { |marca| "%#{marca}%" })
                 .reorder(created_at: :desc, id: :desc).limit(MAX_NOTAS).to_a.filter_map do |nota|
       texto = nota.content.to_s.squish.presence
       next unless texto && marcas.any? { |marca| nota.content_attributes.to_h[marca].present? }

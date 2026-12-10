@@ -37,7 +37,7 @@ RSpec.describe Autonomia::Agents::LinhaDoTempo do
     it 'a ligação da agente, a da pessoa (com o combinado), a perdida e a nota, em ordem, com a regra das notas' do
       da_bia = { 'agente_ia' => bia.id }.merge(resumo('Saber o preço do seguro.'))
       ligacao('C1', ha_minutos: 0, duration_seconds: 180, started_at: inicio, meta: da_bia)
-      ligacao('C2', ha_minutos: 30, duration_seconds: 300, accepted_by_agent: marina,
+      ligacao('C2', ha_minutos: 30, duration_seconds: 300, accepted_by_agent: marina, started_at: inicio,
                     meta: resumo('Fechar o seguro', 'Marina manda a proposta amanhã às 10h.'))
       ligacao('C3', ha_minutos: 60, status: 'no_answer')
       nota('Cliente prefere ser chamada à tarde.', minuto: 45)
@@ -60,7 +60,7 @@ RSpec.describe Autonomia::Agents::LinhaDoTempo do
     it 'a ligação sem resumo leva as últimas falas; sem falas, só quem atendeu e quanto durou' do
       falas = (1..8).map { |i| { 'lado' => i.odd? ? 'cliente' : 'agente', 'texto' => "fala #{i}", 't' => i } }
       ligacao('C1', ha_minutos: 0, duration_seconds: 40, started_at: inicio, meta: { 'agente_ia' => bia.id, 'falas_ao_vivo' => falas })
-      ligacao('C2', ha_minutos: 10, duration_seconds: 120, accepted_by_agent: marina)
+      ligacao('C2', ha_minutos: 10, duration_seconds: 120, accepted_by_agent: marina, started_at: inicio)
 
       linhas = described_class.contexto(conversation, agent: bia).lines.map(&:chomp)
 
@@ -118,7 +118,7 @@ RSpec.describe Autonomia::Agents::LinhaDoTempo do
     end
 
     it 'os tetos: só as últimas ligações e notas, e a nota longa cortada' do
-      7.times { |i| ligacao("C#{i}", ha_minutos: i, accepted_by_agent: marina, duration_seconds: 60) }
+      7.times { |i| ligacao("C#{i}", ha_minutos: i, accepted_by_agent: marina, duration_seconds: 60, started_at: inicio) }
       7.times { |i| nota("nota #{i} #{'x' * 400}", minuto: 100 + i) }
 
       contexto = described_class.contexto(conversation, agent: bia)
@@ -127,6 +127,20 @@ RSpec.describe Autonomia::Agents::LinhaDoTempo do
       expect(contexto.scan('Nota interna de').size).to eq(described_class::MAX_NOTAS)
       expect(contexto).not_to include('nota 0', 'nota 1 ')
       expect(contexto.lines.last.length).to be < described_class::MAX_NOTA + 60
+    end
+
+    it 'a ligação que a pessoa recusou não vira atendida, e as tentativas sem resposta não empurram o combinado para fora' do
+      ligacao('C0', ha_minutos: 0, duration_seconds: 300, accepted_by_agent: marina, started_at: inicio,
+                    meta: resumo('Fechar o seguro', 'Marina manda a proposta amanhã às 10h.'))
+      ligacao('C1', ha_minutos: 20, status: 'rejected', end_reason: 'agent_rejected', accepted_by_agent: marina)
+      5.times { |i| ligacao("C#{i + 2}", ha_minutos: 10 + i, status: 'no_answer', end_reason: 'caller_cancelled') }
+
+      linhas = described_class.contexto(conversation, agent: bia).lines.map(&:chomp).drop(2)
+
+      expect(linhas.first).to eq('- 09/12 13:00 · Ligação do cliente, atendida por Marina, da equipe (5 min). ' \
+                                 'O cliente quis: "Fechar o seguro". Ficou combinado: "Marina manda a proposta amanhã às 10h".')
+      expect(linhas.drop(1)).to eq(['- 09/12 13:14 · Ligação do cliente que ninguém atendeu.',
+                                    '- 09/12 13:20 · Ligação do cliente que ninguém atendeu.'])
     end
 
     it 'a ligação da agente que caiu, a que ela passou para a pessoa e a em que o áudio não abriu' do
