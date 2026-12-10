@@ -22,6 +22,7 @@ class Autonomia::Agents::Contratados::DadosDaCorretora
     marca = Autonomia::Agents::Contratados.marca(@agent)
     valores = Autonomia::Agents::Contratados::Contratar.conferir!(account: @agent.account, modelo: marca['modelo'],
                                                                   nomes: !sem_nomes?, **@dados)
+    nome_antes = @agent.name
     # Relida sob a trava: a versão da base, gravada à parte (`Base.semear!`), não pode voltar à que foi lida antes.
     @agent.with_lock do
       raise Recusado, 'indisponivel' if @agent.deleted? || !@agent.contratado?
@@ -30,6 +31,8 @@ class Autonomia::Agents::Contratados::DadosDaCorretora
       @agent.update!(name: nova['nome_agente'],
                      config: @agent.config.to_h.merge(Autonomia::Agents::Contratados::MARCA => nova))
     end
+    # #3622: a voz acompanha o nome do agente (fora da trava: é uma chamada ao modelo).
+    Autonomia::Agents::VozDoNome.depois_da_troca!(@agent, nome_antes)
     @agent
   end
 

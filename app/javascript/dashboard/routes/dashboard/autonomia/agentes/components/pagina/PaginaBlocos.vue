@@ -5,6 +5,7 @@ import { useRouter } from 'vue-router';
 import { useBranding } from 'shared/composables/useBranding';
 import AgenteBotao from '../AgenteBotao.vue';
 import AgendaEstado from './AgendaEstado.vue';
+import AvisoDaVoz from './AvisoDaVoz.vue';
 import ResumoOndeTrabalha from '../onde/ResumoOndeTrabalha.vue';
 import { usePermissoesDaJornada } from '../../composables/usePermissoesDaJornada';
 import { useAgendaDoAgente } from '../../composables/useAgendaDoAgente';
@@ -557,6 +558,13 @@ const horarioDaEquipe = computed(() =>
 
       <!-- #3530: a linha "Ligações" (LinhaLigacoes), logo depois de onde e quando responde, quando a página a manda. -->
       <slot name="ligacoes" />
+
+      <!-- #3622: a voz mudou com o nome, ou a pergunta se a pessoa quer trocar a voz que escolheu. -->
+      <AvisoDaVoz
+        v-if="podeGerenciar && agente.voz?.aviso"
+        :agente="agente"
+        :nome="nome"
+      />
 
       <div
         v-if="!cotacao"

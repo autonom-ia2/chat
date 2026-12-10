@@ -25,7 +25,10 @@ vi.mock('dashboard/composables/store', async () => {
       },
     }),
   };
-  return { useMapGetter: nome => computed(() => getters[nome]) };
+  return {
+    useMapGetter: nome => computed(() => getters[nome]),
+    useStore: () => ({ dispatch: vi.fn() }),
+  };
 });
 vi.mock('vue-router', () => ({
   useRouter: () => ({ resolve: rota => ({ href: `/app/${rota.name}` }) }),
@@ -568,5 +571,32 @@ describe('PaginaBlocos · a Lia (cotação)', () => {
   it('other agents have no official base line', async () => {
     const wrapper = await montar();
     expect(wrapper.find('[data-linha="base-oficial"]').exists()).toBe(false);
+  });
+});
+
+// #3622 — o aviso da voz que mudou com o nome aparece no resumo só para quem gerencia (quem pode responder a ele).
+describe('aviso da voz (#3622)', () => {
+  const voz = {
+    genero: 'masculina',
+    origem: 'nome',
+    aviso: { tipo: 'trocou', voz: 'masculina' },
+  };
+
+  it('aparece para quem gerencia', async () => {
+    const wrapper = await montar({ agente: { voz } });
+    expect(wrapper.find('[data-linha="voz-do-nome"]').exists()).toBe(true);
+  });
+
+  it('não aparece para quem só vê, nem sem aviso', async () => {
+    expect(
+      (await montar({ agente: { voz }, podeGerenciar: false }))
+        .find('[data-linha="voz-do-nome"]')
+        .exists()
+    ).toBe(false);
+    expect(
+      (await montar({ agente: { voz: { ...voz, aviso: null } } }))
+        .find('[data-linha="voz-do-nome"]')
+        .exists()
+    ).toBe(false);
   });
 });

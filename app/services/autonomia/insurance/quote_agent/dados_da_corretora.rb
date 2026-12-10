@@ -20,6 +20,7 @@ class Autonomia::Insurance::QuoteAgent::DadosDaCorretora
   # -> o agente, com o nome e as escolhas novas. Sob a trava do agente: duas gavetas salvando juntas não apagam uma o
   # que a outra gravou (cada uma manda só o assunto dela).
   def call
+    nome_antes = @agent.name
     @agent.with_lock do
       guardado = Escolhas.da_lia(@agent) || {}
       valores = Escolhas.conferir_dados!(account: @agent.account, **com_o_guardado(guardado), ja_aceitos: ja_aceitos)
@@ -27,6 +28,8 @@ class Autonomia::Insurance::QuoteAgent::DadosDaCorretora
       novo[:name] = valores['nome_agente'] unless @dados[:nome_agente].nil?
       @agent.update!(novo)
     end
+    # #3622: a voz acompanha o nome da Lia (fora da trava: é uma chamada ao modelo).
+    ::Autonomia::Agents::VozDoNome.depois_da_troca!(@agent, nome_antes)
     @agent
   end
 

@@ -93,5 +93,8 @@ conta_ligacoes = if local_assigns.key?(:ligacoes_da_conta)
                  end
 ligacoes = Autonomia::Agents::LigacoesNaTela.para(agent, conta: conta_ligacoes) if conta_ligacoes
 json.ligacoes ligacoes if ligacoes
+# #3622 — a voz do agente: o gênero gravado, de onde veio ('nome' ou 'pessoa') e o aviso da troca de nome ({ tipo:
+# 'trocou' | 'perguntar', voz }), que a página mostra no bloco "Nome e jeito de falar".
+json.voz Autonomia::Agents::VozDoNome.para_tela(agent)
 json.created_at agent.created_at
 json.updated_at agent.updated_at

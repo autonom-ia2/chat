@@ -1,0 +1,120 @@
+import { mount, flushPromises } from '@vue/test-utils';
+import AvisoDaVoz from '../../components/pagina/AvisoDaVoz.vue';
+
+// #3622 — a voz acompanha o nome. O aviso da página: 'trocou' só informa ("Entendi" tira o aviso); 'perguntar' tem
+// duas saídas, e as duas gravam a escolha da pessoa. Falha: o aviso fica, com "Tentar de novo".
+const dispatch = vi.fn();
+const alerta = vi.fn();
+vi.mock('dashboard/composables/store', () => ({
+  useStore: () => ({ dispatch }),
+}));
+vi.mock('dashboard/composables', () => ({ useAlert: (...a) => alerta(...a) }));
+
+const NS = 'AGENTS.JORNADA.PAGINA.VOZ_DO_NOME';
+
+const BOTAO = {
+  props: ['carregando'],
+  emits: ['click'],
+  template:
+    '<button v-bind="$attrs" @click="$emit(\'click\')"><slot /></button>',
+};
+
+const montar = voz =>
+  mount(AvisoDaVoz, {
+    props: { agente: { id: 30, voz }, nome: 'Victor' },
+    global: { stubs: { AgenteBotao: BOTAO } },
+  });
+
+describe('AvisoDaVoz (#3622)', () => {
+  beforeEach(() => {
+    dispatch.mockReset();
+    dispatch.mockResolvedValue({});
+    alerta.mockReset();
+  });
+
+  it('sem aviso, não mostra nada', () => {
+    const wrapper = montar({ genero: 'feminina', origem: 'nome', aviso: null });
+    expect(wrapper.find('[data-linha="voz-do-nome"]').exists()).toBe(false);
+  });
+
+  it('voz que mudou com o nome: informa, e "Entendi" só tira o aviso', async () => {
+    const wrapper = montar({
+      genero: 'masculina',
+      origem: 'nome',
+      aviso: { tipo: 'trocou', voz: 'masculina' },
+    });
+
+    expect(wrapper.text()).toContain(`${NS}.TITULO_TROCOU`);
+    expect(wrapper.get('[data-texto-voz]').text()).toBe(`${NS}.TROCOU`);
+    expect(wrapper.find('[data-trocar-voz]').exists()).toBe(false);
+
+    await wrapper.get('[data-entendi-voz]').trigger('click');
+    await flushPromises();
+
+    expect(dispatch).toHaveBeenCalledWith('autonomiaAgents/update', {
+      id: 30,
+      config: { voz_aviso: null },
+    });
+    expect(alerta).not.toHaveBeenCalled();
+  });
+
+  it('voz escolhida pela pessoa: pergunta, e trocar grava a voz sugerida', async () => {
+    const wrapper = montar({
+      genero: 'feminina',
+      origem: 'pessoa',
+      aviso: { tipo: 'perguntar', voz: 'masculina' },
+    });
+
+    expect(wrapper.get('[data-texto-voz]').text()).toBe(`${NS}.PERGUNTAR`);
+    await wrapper.get('[data-trocar-voz]').trigger('click');
+    await flushPromises();
+
+    expect(dispatch).toHaveBeenCalledWith('autonomiaAgents/update', {
+      id: 30,
+      config: { voice: 'masculina' },
+    });
+    expect(alerta).toHaveBeenCalledWith(`${NS}.TROCADA`);
+  });
+
+  it('manter grava a voz de hoje como escolha da pessoa', async () => {
+    const wrapper = montar({
+      genero: 'feminina',
+      origem: 'pessoa',
+      aviso: { tipo: 'perguntar', voz: 'masculina' },
+    });
+
+    await wrapper.get('[data-manter-voz]').trigger('click');
+    await flushPromises();
+
+    expect(dispatch).toHaveBeenCalledWith('autonomiaAgents/update', {
+      id: 30,
+      config: { voice: 'feminina' },
+    });
+  });
+
+  it('falha ao gravar: o aviso fica, com o erro e "Tentar de novo", que repete a mesma escolha', async () => {
+    dispatch.mockRejectedValueOnce(new Error('rede'));
+    const wrapper = montar({
+      genero: 'feminina',
+      origem: 'pessoa',
+      aviso: { tipo: 'perguntar', voz: 'masculina' },
+    });
+
+    await wrapper.get('[data-trocar-voz]').trigger('click');
+    await flushPromises();
+
+    expect(wrapper.find('[data-linha="voz-do-nome"]').exists()).toBe(true);
+    expect(wrapper.text()).toContain(`${NS}.ERRO_TITULO`);
+    expect(alerta).not.toHaveBeenCalled();
+
+    await wrapper.get('[role="alert"] button').trigger('click');
+    await flushPromises();
+
+    expect(dispatch).toHaveBeenCalledTimes(2);
+    expect(dispatch).toHaveBeenLastCalledWith('autonomiaAgents/update', {
+      id: 30,
+      config: { voice: 'masculina' },
+    });
+    expect(wrapper.text()).not.toContain(`${NS}.ERRO_TITULO`);
+  });
+});

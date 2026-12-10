@@ -95,3 +95,35 @@ describe('GavetaLigacoes (#3530)', () => {
     expect(marcada(wrapper, 1)).toContain(nunca);
   });
 });
+
+// #3622 — a voz escolhida pela pessoa não "combina com o nome": a frase diz que foi ela.
+describe('GavetaLigacoes e a origem da voz (#3622)', () => {
+  const montarComVoz = origem =>
+    mount(GavetaLigacoes, {
+      props: {
+        agente: { id: 7, voz: { genero: 'feminina', origem, aviso: null } },
+        nome: 'Victor',
+        ligacoes: { ...LIGACOES, voz: 'feminina', regra: null },
+      },
+      global: {
+        stubs: {
+          AgenteGaveta: {
+            template: '<div><slot /><slot name="rodape" /></div>',
+          },
+        },
+      },
+    });
+  const GAVETA = 'AGENTS.JORNADA.PAGINA.LIGACOES.GAVETA';
+
+  it('voz que veio do nome: diz que combina com o nome', () => {
+    const texto = montarComVoz('nome').get('[data-voz]').text();
+    expect(texto).toContain(`${GAVETA}.VOZ_TEXTO`);
+    expect(texto).not.toContain('VOZ_TEXTO_ESCOLHIDA');
+  });
+
+  it('voz escolhida pela pessoa: diz que foi ela', () => {
+    expect(montarComVoz('pessoa').get('[data-voz]').text()).toContain(
+      `${GAVETA}.VOZ_TEXTO_ESCOLHIDA`
+    );
+  });
+});

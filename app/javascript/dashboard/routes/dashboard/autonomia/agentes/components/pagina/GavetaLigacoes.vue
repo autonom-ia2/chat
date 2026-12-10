@@ -30,6 +30,7 @@ import {
 // - Sem a chave da conta: dá para deixar tudo pronto; o administrador salva e vai direto colocar a chave (volta
 //   sozinho para cá depois).
 // - A voz não se escolhe aqui: sai de "Nome e jeito de falar" (config.voice). "Fazer ligações" entra com a etapa 5.
+//   #3622: a voz escolhida pela pessoa (`agente.voz.origem` 'pessoa') não "combina com o nome": a frase diz que foi ela.
 // Recusa do servidor ou falha de rede: o aviso no rodapé, com "Tentar de novo"; nada mudou.
 const props = defineProps({
   agente: { type: Object, required: true },
@@ -114,6 +115,12 @@ const voz = computed(() => {
   if (props.ligacoes.voz === 'masculina') return 'VOZ_MASCULINA';
   if (props.ligacoes.voz === 'feminina') return 'VOZ_FEMININA';
   return null;
+});
+const textoDaVoz = computed(() => {
+  if (!voz.value) return 'VOZ_A_ESCOLHER_TEXTO';
+  return props.agente.voz?.origem === 'pessoa'
+    ? 'VOZ_TEXTO_ESCOLHIDA'
+    : 'VOZ_TEXTO';
 });
 const linkQuemRecebe = computed(
   () => router.resolve({ name: 'crm_handoff_settings_index' }).href
@@ -309,7 +316,7 @@ const CONTADOR =
           </p>
           <p class="m-0 text-sm text-n-slate-11">
             {{
-              t(`${NS}.${voz ? 'VOZ_TEXTO' : 'VOZ_A_ESCOLHER_TEXTO'}`, {
+              t(`${NS}.${textoDaVoz}`, {
                 nome,
                 canal,
               })
