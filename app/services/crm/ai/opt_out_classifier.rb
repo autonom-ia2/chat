@@ -45,6 +45,7 @@ class Crm::Ai::OptOutClassifier
   end
 
   # { decision: 'sim' | 'nao' | 'nao_se_aplica', motivo: <MOTIVOS> }. Sem texto não há o que perguntar ao modelo.
+  # #3637: a resposta pode ser uma ligação (a linha dela): o que o cliente disse vem do resumo ou das falas.
   def perform
     return { decision: 'nao_se_aplica', motivo: 'sem_texto_interpretavel' } if @message.content.blank?
 
@@ -73,7 +74,8 @@ class Crm::Ai::OptOutClassifier
   def email_autoria = (@email_autoria ||= Crm::Email::Autoria.new(@account))
 
   def input
-    { reply: email_autoria.para_ia(@message).first(MAX_TEXT), previous_message: (@previous_message || previous_outgoing).to_s.first(MAX_TEXT) }
+    { reply: (Crm::Ai::Ligacoes.texto(@message) || email_autoria.para_ia(@message)).first(MAX_TEXT),
+      previous_message: (@previous_message || previous_outgoing).to_s.first(MAX_TEXT) }
   end
 
   def previous_outgoing

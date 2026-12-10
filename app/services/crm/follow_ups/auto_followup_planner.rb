@@ -79,10 +79,12 @@ module Crm
       # agente. "Agente" = mensagens outgoing (humano OU IA/bot); ignora notas privadas, eventos de
       # sistema (activity) e templates automáticos — só conta troca real com o cliente. Usa os scopes
       # do enum (WHERE message_type = 0/1), sem depender de como group(:message_type) chaveia.
+      # #3637: cada ligação atendida é uma troca dos dois lados (uma do cliente e uma nossa).
       def sufficient_two_way_exchange?(conversation)
         non_private = conversation.messages.sem_importadas.where(private: false)
-        non_private.incoming.count >= MIN_CONTACT_MESSAGES &&
-          non_private.outgoing.count >= MIN_AGENT_MESSAGES
+        ligacoes = Crm::Ai::Ligacoes.atendidas(conversation.account_id, conversation.id)
+        non_private.incoming.count + ligacoes >= MIN_CONTACT_MESSAGES &&
+          non_private.outgoing.count + ligacoes >= MIN_AGENT_MESSAGES
       end
 
       # GUARDA: NÃO inicia a cadência genérica de auto-followup se o card tem um RETORNO POR DATA
@@ -228,16 +230,17 @@ module Crm
       # 'customer' when the conversation's most recent non-activity message is
       # inbound (they asked, we went silent); 'agent' when it is outgoing/template
       # (we asked, they went silent). Drives the composer stall-type prompt.
+      # #3637: a ligação encerrada também conta; a que o cliente fez sem ninguém atender é 'customer', as outras 'agent'.
       def last_message_role(conversation)
-        last = conversation.messages.sem_importadas
-                           .where(message_type: [Message.message_types[:incoming],
-                                                  Message.message_types[:outgoing],
-                                                  Message.message_types[:template]])
-                           .reorder(id: :desc)
-                           .first
+        last = Crm::Ai::Ligacoes.com_linhas(conversation.messages.sem_importadas, conversation.account_id, conversation.id,
+                                            tipos: %i[incoming outgoing template])
+                                .reorder(id: :desc)
+                                .first
         return 'customer' if last.nil?
+        return last.incoming? ? 'customer' : 'agent' unless last.activity?
 
-        last.incoming? ? 'customer' : 'agent'
+        call = last.call
+        call.incoming? && !Crm::Ai::Ligacoes.atendida?(call) ? 'customer' : 'agent'
       end
 
       # The first send interval drives BOTH the radar (eligibility) and touch #1's

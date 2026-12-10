@@ -9,10 +9,15 @@ class Crm::Ai::FatosDaConversa::Rotulo
 
   def de(mensagem, autor_recebido)
     quem = mensagem.incoming? ? autor_recebido : Crm::Ai::FatosDaConversa::ROTULOS.fetch(papel(mensagem))
-    "[#{mensagem.created_at.in_time_zone(fuso).strftime('%H:%M')}] #{quem}"
+    "[#{hora(mensagem)}] #{quem}"
   end
 
+  # A ligação (#3637, Crm::Ai::Ligacoes): a hora e "Phone call"; o texto da linha diz quem ligou e quem atendeu.
+  def da_ligacao(mensagem) = "[#{hora(mensagem)}] Phone call"
+
   private
+
+  def hora(mensagem) = mensagem.created_at.in_time_zone(fuso).strftime('%H:%M')
 
   def papel(mensagem)
     @robos ||= Crm::Ai::PapelDaMensagem.robos_da_conta(mensagem.account_id)

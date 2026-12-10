@@ -27,7 +27,9 @@ class Crm::Memoria::Escritor
   # Quem escreveu -> fonte do fato. Eco nosso (IA, follow-up, robô de fora, sistema) nunca prova fato sobre o mundo.
   FONTE_DO_AUTOR = {
     'cliente' => 'cliente', 'desconhecido' => 'cliente', 'pessoa_painel' => 'equipe', 'pessoa_celular' => 'equipe',
-    'ia_nossa' => 'ia_nossa', 'follow_up_nosso' => 'ia_nossa', 'robo_externo' => 'ia_nossa', 'sistema' => 'ia_nossa'
+    'ia_nossa' => 'ia_nossa', 'follow_up_nosso' => 'ia_nossa', 'robo_externo' => 'ia_nossa', 'sistema' => 'ia_nossa',
+    # #3637: a ligação (o que o cliente quis e o que ficou combinado nela) prova como a fala do cliente.
+    'ligacao' => 'cliente'
   }.freeze
   ESTADOS_DE_ASSUNTO = %w[applied accepted kept].freeze
 
@@ -231,7 +233,8 @@ class Crm::Memoria::Escritor
     Crm::Card.where(id: ligados, created_at: ..momento).where('closed_at IS NULL OR closed_at > ?', momento).pluck(:id)
   end
 
-  def texto(message) = Crm::Memoria::Normal.texto_da_mensagem(message, autoria: email_autoria)
+  # Uma leitura por prova nesta avaliação (a da ligação consulta a ligação, #3637).
+  def texto(message) = ((@textos ||= {})[message.id] ||= Crm::Memoria::Normal.texto_da_mensagem(message, autoria: email_autoria))
 
   def chave_idempotente(operacao, item, valor)
     "aval:#{@pendente['avaliacao_id']}:card:#{@card.id}:#{operacao.dados['op']}:#{operacao.grupo}:#{operacao.definicao.chave}:" \

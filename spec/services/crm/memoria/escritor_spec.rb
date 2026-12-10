@@ -91,6 +91,25 @@ RSpec.describe Crm::Memoria::Escritor do
     end
   end
 
+  describe 'ligação (#3637)' do
+    it 'o que ficou combinado numa ligação prova o fato como o cliente; a outra atividade não prova' do
+      card
+      linha = mensagem!(conversation, :activity, content: 'Ligação atendida por Ana')
+      create(:call, account: account, inbox: inbox, conversation: conversation, contact: contact, provider: :waha, status: 'completed',
+                    started_at: 5.minutes.ago, duration_seconds: 240, accepted_by_agent: ana, message: linha,
+                    meta: { 'resumo' => { 'estado' => 'pronto', 'quis' => 'seguro auto com franquia reduzida', 'combinado' => 'proposta amanhã' } })
+      aviso = mensagem!(conversation, :activity, content: 'Conversa atribuída a Ana')
+      decidir!(linha, card)
+      decidir!(aviso, card)
+
+      aplicar([op('pedido', 'franquia', 'reduzida', ['m1']), op('pedido', 'modelo_veiculo', 'Onix', ['m2'])], { 'm1' => linha, 'm2' => aviso })
+
+      fato = fatos.sole
+      expect(fato).to have_attributes(chave: 'franquia', fonte: 'cliente', prova_message_ids: [linha.id])
+      expect(fato.prova_trecho).to include('Ficou combinado: "proposta amanhã"')
+    end
+  end
+
   describe 'isolamento de card (invariante 2) e o valor conferido na prova (A9)' do
     it 'CANARIO: a placa dita no card A não vira fato do card B (vira sugestão)' do
       card_a = create_card(pipeline: suporte, title: 'Auto A')

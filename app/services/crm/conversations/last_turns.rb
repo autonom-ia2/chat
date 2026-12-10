@@ -16,13 +16,24 @@
 # A conta é por conversa: o cliente que pergunta no WhatsApp continua esperando mesmo que a gente mande e-mail em
 # outra conversa do card. A chave espera quando alguma conversa dela espera, desde a pergunta mais antiga que
 # segue sem resposta entre essas conversas. Empate de horário desempata pelo id (ordem de gravação).
+#
+# Ligação (#3637): contam as últimas MAX_LIGACOES ligações encerradas de cada conversa, pela linha delas
+# (Crm::Ai::Ligacoes), numa terceira leitura da mesma consulta. Atendida, é uma resposta nossa (o cliente já foi ouvido);
+# feita pelo cliente sem ninguém atender, é a vez dele, como uma mensagem; a nossa que ele não atendeu não muda nada.
+# Conversa sem ligação: igual.
 class Crm::Conversations::LastTurns
   Turn = Struct.new(:last_message_at, :customer_waiting, :waiting_since, keyword_init: true)
   Last = Struct.new(:at, :id)
+  # Quantas ligações recentes de cada conversa olhar. A nossa sem conversa (a mesma regra de
+  # Waha::Ligacoes::LinhaDeSaida.conversaram?: sem started_at e sem completed com duração) nem entra na conta: as
+  # tentativas sem resposta não escondem a atendida antes delas. Quem decide atendida ou não continua sendo
+  # Crm::Ai::Ligacoes; mudou a regra lá, muda aqui.
+  MAX_LIGACOES = 5
 
   LATEST_SQL = <<~SQL.squish.freeze
     SELECT c.id, (c.additional_attributes ->> '#{ConversationBotHandoff::BOT_HANDOFF_WAITING_SINCE_KEY}') IS NOT NULL AS handoff,
-           inc.created_at AS customer_at, inc.id AS customer_id, ours.created_at AS ours_at, ours.id AS ours_id
+           inc.created_at AS customer_at, inc.id AS customer_id, ours.created_at AS ours_at, ours.id AS ours_id,
+           lig.call_ids
     FROM conversations c
     LEFT JOIN LATERAL (
       SELECT m.created_at, m.id FROM messages m
@@ -35,6 +46,15 @@ class Crm::Conversations::LastTurns
         AND m.status IS DISTINCT FROM :failed
       ORDER BY m.created_at DESC, m.id DESC LIMIT 1
     ) ours ON TRUE
+    LEFT JOIN LATERAL (
+      SELECT string_agg(x.call_id::text, ',') AS call_ids FROM (
+        SELECT cl.id AS call_id FROM calls cl JOIN messages m ON m.id = cl.message_id
+        WHERE cl.conversation_id = c.id AND cl.account_id = c.account_id AND cl.status IN (:terminal)
+          AND m.message_type = :activity AND m.private = FALSE
+          AND (cl.direction <> :saida OR cl.started_at IS NOT NULL OR (cl.status = 'completed' AND cl.duration_seconds > 0))
+        ORDER BY m.created_at DESC, m.id DESC LIMIT :max_ligacoes
+      ) x
+    ) lig ON TRUE
     WHERE c.id IN (:ids)
   SQL
 
@@ -64,8 +84,10 @@ class Crm::Conversations::LastTurns
   # (LIMIT 1 por conversa). Consulta 2, só para as conversas em que saímos depois do cliente: essas saídas, para
   # saber se alguma é resposta de verdade.
   def per_conversation
-    rows = latest_rows
-    replied = replied_conversation_ids(rows.select { |row| row[:ours] && later?(row[:ours], row[:customer]) })
+    rows = com_ligacoes(latest_rows)
+    atendeu, por_mensagem = rows.partition { |row| row[:atendeu] }
+    replied = replied_conversation_ids(por_mensagem.select { |row| row[:ours] && later?(row[:ours], row[:customer]) }) |
+              atendeu.to_set { |row| row[:id] }
 
     rows.to_h { |row| [row[:id], conversation_turn(row, replied.include?(row[:id]))] }
   end
@@ -80,14 +102,45 @@ class Crm::Conversations::LastTurns
   end
 
   def latest_rows
-    sql = ActiveRecord::Base.sanitize_sql_array(
-      [LATEST_SQL, { ids: @conversation_ids, incoming: Message.message_types[:incoming],
-                     outgoing: Message.message_types[:outgoing], failed: Message.statuses[:failed] }]
-    )
+    sql = ActiveRecord::Base.sanitize_sql_array([LATEST_SQL, parametros])
     Conversation.connection.select_all(sql).map do |r|
       { id: r['id'], handoff: ActiveModel::Type::Boolean.new.cast(r['handoff']) == true,
-        customer: last(r['customer_at'], r['customer_id']), ours: last(r['ours_at'], r['ours_id']) }
+        customer: last(r['customer_at'], r['customer_id']), ours: last(r['ours_at'], r['ours_id']),
+        call_ids: r['call_ids'].to_s.split(',').map(&:to_i) }
     end
+  end
+
+  def parametros
+    { ids: @conversation_ids, incoming: Message.message_types[:incoming], outgoing: Message.message_types[:outgoing],
+      failed: Message.statuses[:failed], activity: Message.message_types[:activity], terminal: Crm::Ai::Ligacoes.terminais,
+      max_ligacoes: MAX_LIGACOES, saida: Crm::Ai::Ligacoes.ativa? ? ::Call.directions[:outgoing] : nil }
+  end
+
+  # As ligações recentes de cada conversa, lidas de uma vez (com as linhas). Primeiro, a do cliente sem ninguém atender
+  # vira a última fala dele, se for mais nova; depois, a atendida mais nova que essa fala responde o cliente, e conta
+  # como a nossa última, se for mais nova.
+  def com_ligacoes(rows)
+    ids = rows.flat_map { |row| row[:call_ids] }
+    return rows if ids.empty? || !Crm::Ai::Ligacoes.ativa?
+
+    calls = ::Call.where(id: ids).includes(:message).to_a.group_by(&:conversation_id)
+    rows.each { |row| com_ligacao(row, calls.fetch(row[:id], [])) }
+  end
+
+  def com_ligacao(row, calls)
+    atendidas, sem_conversa = calls.partition { |call| Crm::Ai::Ligacoes.atendida?(call) }
+    do_cliente = ultima(sem_conversa.select(&:incoming?))
+    row[:customer] = do_cliente if do_cliente && later?(do_cliente, row[:customer])
+    atendida = ultima(atendidas)
+    return if atendida.nil?
+
+    row[:atendeu] = later?(atendida, row[:customer])
+    row[:ours] = atendida if later?(atendida, row[:ours])
+  end
+
+  # A linha mais nova entre essas ligações, como Last (hora e id da mensagem), ou nil.
+  def ultima(calls)
+    calls.map { |call| Last.new(call.message.created_at, call.message.id) }.max_by { |linha| [linha.at, linha.id] }
   end
 
   def last(at, id)
