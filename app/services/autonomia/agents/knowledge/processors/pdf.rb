@@ -54,9 +54,11 @@ module Autonomia
               text = textos.join
               next ocr_fallback(text, path, paginas) if @ocr && text.strip.length < OCR_MIN_CHARS
 
+              ocr = ocr_do_misto(path, paginas, textos)
+              textos = com_textos_do_ocr(textos, ocr)
               registrar_secoes(textos)
-              registrar_blocos(paginas)
-              text
+              registrar_blocos(paginas, ocr)
+              textos.join
             end
             registrar_paginas_de_fora
             texto
@@ -105,9 +107,17 @@ module Autonomia
 
           # #1431 (F1) — com a flag rag_corte_por_estrutura, os blocos do PDF (PdfBlocos) para o corte por seção, pela porta
           # comum (Base#entregar_blocos: o material da base que já sai em parágrafos; a Lia fica como está). PDF escaneado
-          # (OCR) não chega aqui (#3535).
-          def registrar_blocos(paginas)
-            entregar_blocos(flag: FLAG_DO_PDF) { blocos_em_paragrafos(paginas) }
+          # (OCR) entrega os blocos no PdfOcr (#3535); a página de imagem do PDF misto, lida pelo OCR, entra aqui no lugar dela.
+          def registrar_blocos(paginas, ocr)
+            entregar_blocos(flag: FLAG_DO_PDF) { blocos_em_paragrafos(paginas, ocr) }
+          end
+
+          # #3535 — o texto da página de imagem do PDF misto, lida pelo OCR, no lugar do texto vazio dela.
+          def com_textos_do_ocr(textos, ocr)
+            ocr.reduce(textos) do |lidos, (indice, lida)|
+              texto = textos_das_linhas([lida[:linhas]], [lida[:folha]]) { '' }.first
+              lidos.dup.tap { |novos| novos[indice] = texto }
+            end
           end
 
           # O que ficou de fora desta leitura vai para o log e para o material (Source#paginas_de_fora, gravado pelo

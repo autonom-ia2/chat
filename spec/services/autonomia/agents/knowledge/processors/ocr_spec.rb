@@ -47,6 +47,23 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Ocr do
     expect(saida.strip).to eq('/tmp/foto.png|stdout|-l|por')
   end
 
+  # #3535 — a mesma leitura, com a posição de cada palavra (hOCR), e um teto de saída maior (o hOCR é ~10x o texto).
+  it 'asks tesseract for the hOCR with the positions' do
+    tesseract_falso('echo "$1|$2|$3|$4|$5"')
+
+    saida = com_path("#{pasta}:/usr/bin:/bin") { described_class.ler_hocr('/tmp/foto.png') }
+
+    expect(saida.strip).to eq('/tmp/foto.png|stdout|-l|por|hocr')
+  end
+
+  it 'reads an hOCR above the ceiling of the plain text' do
+    tesseract_falso("head -c #{described_class::TETO_DA_SAIDA + 1000} /dev/zero")
+
+    saida = com_path("#{pasta}:/usr/bin:/bin") { described_class.ler_hocr('/tmp/foto.png') }
+
+    expect(saida.bytesize).to eq(described_class::TETO_DA_SAIDA + 1000)
+  end
+
   it 'stops tesseract after the time limit, leaves no process behind and fails only this file (Q4)' do
     marca = File.join(pasta, 'pid')
     tesseract_falso("echo $$ > #{marca}; exec sleep 30")
