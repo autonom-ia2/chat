@@ -2,8 +2,9 @@ require 'rails_helper'
 
 # #1431 (PR 2b, #3536) — com a flag rag_corte_formatos, a planilha da base é lida pela posição das células
 # (PlanilhaBlocos): cada aba é uma seção, a linha de uma célula só logo acima da tabela é o título dela, a tabela abre
-# com o retrato (colunas e quantas linhas) e cada fileira sai "Coluna: valor", com o valor como a planilha o guarda: o
-# número sem o ruído do ponto flutuante, a porcentagem com "%" e a data no formato daqui. O texto devolvido é o de antes.
+# com o retrato (colunas e quantas linhas), cada fileira sai "Coluna: valor" e é também trecho de item que devolve o
+# grupo, com o valor como a planilha o guarda: o número sem o ruído do ponto flutuante, a porcentagem com "%" e a data
+# no formato daqui. O texto devolvido é o de antes.
 # Arquivo .xlsx de verdade, montado em memória.
 RSpec.describe Autonomia::Agents::Knowledge::Processors::Xlsx do
   let(:account) { create(:account) }
@@ -65,7 +66,7 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Xlsx do
     it 'labels every value with its column, as the spreadsheet shows it' do
       tabela = ler.last.find { |bloco| bloco[:tipo] == :tabela }
       expect(tabela).to eq(
-        tipo: :tabela, sozinho: true, sem_item: true, linhas: [3, 4],
+        tipo: :tabela, sozinho: true, linhas: [3, 4],
         texto: "Plano: Ouro | Mensalidade: 0.3 | Reajuste: 15% | Vigência: 31/01/2026\n" \
                'Plano: Prata | Mensalidade: 1500 | Reajuste: 10% | Vigência: 28/02/2026',
         itens: ['Plano: Ouro | Mensalidade: 0.3 | Reajuste: 15% | Vigência: 31/01/2026',
@@ -77,12 +78,15 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Xlsx do
       expect(ler.last.last).to eq(tipo: :paragrafo, texto: 'Atendimento em todo o Brasil', linhas: [1, 1], sem_item: true)
     end
 
-    it 'cuts each group of rows into one piece, with the lines of the spreadsheet it covers', :aggregate_failures do
+    it 'cuts each group of rows into one piece, and each row into a piece of item that brings the group back', :aggregate_failures do
       trechos = Autonomia::Agents::Knowledge::CortePorSecao.new(ler.last, documento: 'planos').trechos
-      da_tabela = trechos.find { |trecho| trecho[:text].include?('Plano: Ouro') }
-      expect(da_tabela[:text]).to include('Plano: Prata')
-      expect(da_tabela[:metadata]).to include(linhas: [3, 4], material_type: 'secao')
-      expect(trechos.map { |trecho| trecho.dig(:metadata, :material_type) }).to all(eq('secao'))
+      grupo = trechos.index { |trecho| trecho.dig(:metadata, :material_type) == 'secao' && trecho[:text].include?('Plano: Ouro') }
+      expect(trechos[grupo][:text]).to include('Plano: Prata')
+      expect(trechos[grupo][:metadata]).to include(linhas: [3, 4])
+      itens = trechos.select { |trecho| trecho.dig(:metadata, :material_type) == 'item' }
+      expect(itens.map { |item| item[:text].lines.last }).to eq(['Plano: Ouro | Mensalidade: 0.3 | Reajuste: 15% | Vigência: 31/01/2026',
+                                                                 'Plano: Prata | Mensalidade: 1500 | Reajuste: 10% | Vigência: 28/02/2026'])
+      expect(itens.map { |item| item.dig(:metadata, :trecho_da_secao) }).to eq([grupo, grupo])
     end
 
     context 'with two tables apart by an empty row' do

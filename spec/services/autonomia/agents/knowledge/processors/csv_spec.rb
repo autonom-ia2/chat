@@ -162,6 +162,16 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Csv do
       end
     end
 
+    context 'with a table of one row, like the label and value of a form' do
+      let(:bytes) { "Codigo;Serviço;Unidade\nICO-012;Entrada provisória de energia;UD\n" }
+
+      it 'gives it no picture of the table: the row says it all' do
+        expect(ler.last).to eq([{ tipo: :tabela, texto: 'Codigo: ICO-012 | Serviço: Entrada provisória de energia | Unidade: UD',
+                                  itens: ['Codigo: ICO-012 | Serviço: Entrada provisória de energia | Unidade: UD'],
+                                  sozinho: true, linhas: [2, 2] }])
+      end
+    end
+
     context 'with more lines of text, with commas, than lines of table' do
       let(:bytes) do
         "Guia do plano\nO seguro cobre incêndio, roubo, danos elétricos e vendaval.\nA vigência é de 12 meses, com renovação automática.\n" \

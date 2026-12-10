@@ -20,7 +20,8 @@
 #   excluídas da cobertura:"), vai junto de cada item seguinte do mesmo parágrafo, para o item não perder o sentido. A tabela entra no trecho
 #   da seção com as fileiras já com o cabeçalho de cada coluna, e a maior que o máximo divide entre fileiras.
 # - PR 2b (#3536): o bloco `sozinho` (o grupo de fileiras da planilha) é um trecho só, sem juntar com o vizinho nem abrir o
-#   seguinte; o bloco `sem_item` (tudo o que vem da planilha) não vira trecho de item. As linhas da planilha que o trecho
+#   seguinte, e cada fileira dele vira trecho de item que devolve o grupo; o bloco `sem_item` (o retrato da tabela e as
+#   linhas soltas da planilha) não vira trecho de item. As linhas da planilha que o trecho
 #   cobre (`linhas` do bloco) vão ao metadado do trecho, como as páginas.
 # Nada aqui lê o texto da pessoa: a estrutura vem do formato.
 class Autonomia::Agents::Knowledge::CortePorSecao

@@ -9,9 +9,11 @@
 # - a linha de uma célula só logo antes do cabeçalho é o título da tabela (subseção); as outras, e a tabela sem cabeçalho
 #   quando a aba ainda não teve um ("Data base: | ABRIL/2022"), são texto da seção;
 # - cada fileira sai "Coluna: valor | Coluna: valor", e a célula vazia fica fora sem desalinhar as outras colunas;
-# - a tabela com cabeçalho começa pelo retrato dela (as colunas e quantas linhas tem), um trecho só, e as fileiras vão em
-#   grupos de LINHAS_POR_TRECHO: cada grupo é um trecho só (`sozinho`), com as linhas da planilha que cobre (`linhas`);
-#   nada da planilha vira trecho de item (`sem_item`): a planilha de 2.900 linhas não vira 2.900 trechos a mais.
+# - a tabela com cabeçalho e duas fileiras ou mais começa pelo retrato dela (as colunas e quantas linhas tem), um trecho
+#   só, e as fileiras vão em grupos de LINHAS_POR_TRECHO: cada grupo é um trecho só (`sozinho`), com as linhas da planilha
+#   que cobre (`linhas`). Cada fileira do grupo também é trecho de item: a busca acha a fileira do item perguntado e
+#   devolve o grupo dela (SecoesDosItens). Só o grupo inteiro, na tabela longa, ficava longe da pergunta sobre um item
+#   (placar do 2b). O resto da planilha (o retrato, as linhas soltas) não vira item (`sem_item`).
 # Nada aqui lê o que a pessoa escreveu: só se a célula tem valor, se é número e onde está.
 module Autonomia::Agents::Knowledge::Processors::PlanilhaBlocos
   include Autonomia::Agents::Knowledge::Processors::Blocos
@@ -20,7 +22,6 @@ module Autonomia::Agents::Knowledge::Processors::PlanilhaBlocos
   LINHAS_POR_TRECHO = 10
   MAXIMO_DO_GRUPO = Autonomia::Agents::Knowledge::CortePorSecao::MAXIMO
   ROTULO_DAS_COLUNAS = 'Colunas'.freeze
-  ROTULO_DA_LINHA = 'linha'.freeze
   ROTULO_DAS_LINHAS = 'linhas'.freeze
   MOEDA = 'R$'.freeze
   # A linha de uma célula só; `numero` é o da linha na planilha.
@@ -157,20 +158,23 @@ module Autonomia::Agents::Knowledge::Processors::PlanilhaBlocos
     bloco_de_paragrafo(texto, linhas: [fileiras.first.first, fileiras.last.first]).merge(sem_item: true)
   end
 
-  # A tabela com cabeçalho próprio (a primeira fileira) abre com o retrato dela; a que continua a anterior, não.
+  # A tabela com cabeçalho próprio (a primeira fileira) e duas fileiras ou mais abre com o retrato dela; a que continua a
+  # anterior, não. A de uma fileira só também não: o retrato não diz nada que a fileira não diga, e nos formulários da
+  # planilha real ("Codigo | Serviço : | <nome do item> | Unidade:" sobre uma linha) o nome do item sem o preço disputava
+  # a busca com a fileira da tabela de preços.
   def blocos_da_tabela(cabecalho, fileiras, proprio:)
     fileiras = fileiras.drop(1) if proprio
     return [] if fileiras.empty?
 
     grupos = grupos_de_fileiras(cabecalho, fileiras)
-    return grupos unless proprio
+    return grupos unless proprio && fileiras.size > 1
 
     retrato = bloco_de_paragrafo(retrato_da_tabela(cabecalho, fileiras.size), linhas: [fileiras.first.first, fileiras.last.first])
     [retrato.merge(sozinho: true, sem_item: true), *grupos]
   end
 
   def retrato_da_tabela(cabecalho, quantas)
-    "#{ROTULO_DAS_COLUNAS}: #{cabecalho.compact_blank.join(', ')} (#{quantas} #{quantas == 1 ? ROTULO_DA_LINHA : ROTULO_DAS_LINHAS})"
+    "#{ROTULO_DAS_COLUNAS}: #{cabecalho.compact_blank.join(', ')} (#{quantas} #{ROTULO_DAS_LINHAS})"
   end
 
   # Até LINHAS_POR_TRECHO fileiras por grupo, sem passar do tamanho do trecho (CortePorSecao::MAXIMO): o corte não divide
@@ -191,6 +195,6 @@ module Autonomia::Agents::Knowledge::Processors::PlanilhaBlocos
 
   def bloco_do_grupo(grupo)
     itens = grupo.map(&:last)
-    { tipo: :tabela, texto: itens.join("\n"), itens: itens, sozinho: true, sem_item: true, linhas: [grupo.first.first, grupo.last.first] }
+    { tipo: :tabela, texto: itens.join("\n"), itens: itens, sozinho: true, linhas: [grupo.first.first, grupo.last.first] }
   end
 end
