@@ -7,6 +7,7 @@ import { useAccount } from 'dashboard/composables/useAccount';
 import AgenteGaveta from '../AgenteGaveta.vue';
 import AgenteBotao from '../AgenteBotao.vue';
 import AgenteErro from '../AgenteErro.vue';
+import EscolhaMarcar from '../EscolhaMarcar.vue';
 import EscolhaRadio from '../EscolhaRadio.vue';
 import { usePermissoesDaJornada } from '../../composables/usePermissoesDaJornada';
 import { recusaDoServidor } from '../../composables/useDadosDoAtendimento';
@@ -33,6 +34,9 @@ import {
 //   #3622: a voz escolhida pela pessoa (`agente.voz.origem` 'pessoa') não "combina com o nome": a frase diz que foi ela.
 //   "Mudar conversando", na frase da voz, é link (como na nota da gaveta Foto e nome) quando a pessoa pode usá-lo; sem
 //   ele, a frase não fala em mudar a voz.
+// - #3606 C1: "Depois da ligação, mandar no WhatsApp o que ficou combinado" (`escreve_depois`), desligada por padrão
+//   (decisão do Rodrigo: opção do dono, não para todo mundo). Só aparece quando o agente atende alguma ligação, no fim
+//   (depois do que vale durante a ligação), junto da nota do cadeado. Fora dela, sempre valem: mandar por escrito quando o cliente pede na ligação e responder no fim o que ele escreveu.
 // Recusa do servidor ou falha de rede: o aviso no rodapé, com "Tentar de novo"; nada mudou.
 const props = defineProps({
   agente: { type: Object, required: true },
@@ -78,6 +82,21 @@ const sugestao = () => {
 const saudacao = ref(
   primeiraVez ? inicial.greeting || sugestao() : inicial.greeting
 );
+const escreveDepois = ref(inicial.escreve_depois === true);
+const ESCREVE = 'escreve';
+const marcadosDepois = computed({
+  get: () => (escreveDepois.value ? [ESCREVE] : []),
+  set: valores => {
+    escreveDepois.value = valores.includes(ESCREVE);
+  },
+});
+const opcoesDepois = computed(() => [
+  {
+    valor: ESCREVE,
+    titulo: t(`${NS}.ESCREVE_DEPOIS_TITULO`),
+    texto: t(`${NS}.ESCREVE_DEPOIS_TEXTO`, { nome: props.nome }),
+  },
+]);
 const falhou = ref(false);
 const tituloDoErro = ref('');
 
@@ -160,6 +179,7 @@ const regra = () => ({
     outside: fora.value,
     rings: toques.value,
   },
+  escreve_depois: escreveDepois.value,
   greeting: saudacao.value.trim(),
 });
 
@@ -355,6 +375,29 @@ const CONTADOR =
           <span class="i-lucide-external-link size-4" aria-hidden="true" />
         </a>
       </div>
+
+      <section
+        v-if="atender"
+        data-escreve-depois
+        class="flex flex-col gap-2"
+        :aria-labelledby="`${base}-depois`"
+      >
+        <h4
+          :id="`${base}-depois`"
+          class="m-0 text-base font-semibold text-n-slate-12"
+        >
+          {{ t(`${NS}.DEPOIS_TITULO`) }}
+        </h4>
+        <EscolhaMarcar
+          v-model="marcadosDepois"
+          :rotulo="t(`${NS}.DEPOIS_ROTULO`, { nome })"
+          :descricao="`${base}-depois-dica`"
+          :opcoes="opcoesDepois"
+        />
+        <p :id="`${base}-depois-dica`" class="m-0 text-sm text-n-slate-11">
+          {{ t(`${NS}.DEPOIS_DICA`, { nome }) }}
+        </p>
+      </section>
 
       <p class="flex items-start gap-2 m-0 text-sm text-n-slate-11">
         <span class="i-lucide-lock size-4 mt-0.5 shrink-0" aria-hidden="true" />

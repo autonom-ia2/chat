@@ -60,6 +60,7 @@ describe('useLigacoesDoAgente', () => {
     expect(regraParaEditar({ regra: null })).toEqual({
       inbound: true,
       outbound: false,
+      escreve_depois: false,
       greeting: '',
       answer: { business_hours: 'after_rings', outside: 'now', rings: 4 },
     });

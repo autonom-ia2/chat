@@ -10,6 +10,8 @@ const props = defineProps({
   rotulo: { type: String, required: true },
   opcoes: { type: Array, required: true },
   modelValue: { type: Array, default: () => [] },
+  // id do texto que explica a escolha, fora dos cartões: entra no aria-describedby de cada cartão.
+  descricao: { type: String, default: '' },
 });
 
 const emit = defineEmits(['update:modelValue']);
@@ -28,6 +30,11 @@ const escolher = opcao => {
 };
 
 const idDoMotivo = opcao => `${base}-${opcao.valor}`;
+// No cartão (não no grupo): o leitor de tela lê a descrição ao focar a caixa.
+const descritaPor = opcao =>
+  [props.descricao, opcao.desabilitada && opcao.motivo ? idDoMotivo(opcao) : '']
+    .filter(Boolean)
+    .join(' ') || undefined;
 
 const classeDaOpcao = opcao => {
   if (marcado(opcao)) return 'ring-2 ring-n-blue-11 bg-n-blue-2';
@@ -47,9 +54,7 @@ const classeDaOpcao = opcao => {
       :data-opcao="opcao.valor"
       :aria-checked="marcado(opcao) ? 'true' : 'false'"
       :aria-disabled="opcao.desabilitada ? 'true' : undefined"
-      :aria-describedby="
-        opcao.desabilitada && opcao.motivo ? idDoMotivo(opcao) : undefined
-      "
+      :aria-describedby="descritaPor(opcao)"
       class="flex items-start w-full gap-3 px-4 py-3 text-start transition rounded-xl min-h-11 ring-1 ring-inset focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-n-blue-11"
       :class="[
         classeDaOpcao(opcao),
@@ -66,7 +71,7 @@ const classeDaOpcao = opcao => {
       >
         <span
           v-if="marcado(opcao)"
-          class="i-lucide-check size-3.5 text-white"
+          class="i-lucide-check size-3.5 text-white dark:text-n-slate-1"
         />
       </span>
       <span class="flex flex-col gap-0.5 grow min-w-0">
