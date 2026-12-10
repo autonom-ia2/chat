@@ -24,11 +24,11 @@ import { TETO_DA_RELEITURA_MS } from 'dashboard/store/modules/autonomiaSources';
 import { descritorDe } from '../../constants/contratados';
 import { esperaAteANovaLeitura } from '../../utils/motivoDaFonte';
 import {
-  CAIU,
   TETO_DE_PAGINAS,
-  estadoDoCaiu,
+  continuadosNaLista,
   nomeDaPagina,
   siteLido,
+  sitesQueCairamDeNovo,
 } from '../../utils/siteLido';
 
 // #1181 PR3 (protótipo T09) — "O que {nome} sabe": o resumo, os arquivos e sites (lendo, pronto ou
@@ -109,27 +109,15 @@ const doServidor = computed(() =>
     return [{ ...problema, site: lido }];
   })
 );
-// Também quando passou o prazo da nova tentativa sem notícia do servidor (utils/siteLido.js, estadoDoCaiu).
-const sitesQueCairamDeNovo = computed(() =>
-  lista.value.flatMap(fonte => {
-    const lido = fonte.status === 'ready' && siteLido(fonte);
-    if (!lido || estadoDoCaiu(lido, relogio.value) !== CAIU.DESISTIU) return [];
-    return [
-      {
-        id: `site-caiu-${fonte.id}`,
-        tipo: 'site_caiu',
-        fontes: [fonte.id],
-        site: lido,
-      },
-    ];
-  })
+// Também quando passou o prazo da nova tentativa sem notícia do servidor (utils/siteLido.js). A página do agente conta
+// com a mesma função.
+const caidosDeNovo = computed(() =>
+  sitesQueCairamDeNovo(lista.value, relogio.value)
 );
+const comContinuacao = computed(() => continuadosNaLista(lista.value));
 // #3543 (diretor de arte) — o site que não abriu nem na nova tentativa vem antes do cartão do teto: é ele que deixa
 // o agente sem uma parte do site.
-const problemas = computed(() => [
-  ...sitesQueCairamDeNovo.value,
-  ...doServidor.value,
-]);
+const problemas = computed(() => [...caidosDeNovo.value, ...doServidor.value]);
 // O estado da linha é o da leitura e da revisão. Duplicado, contradição e páginas de fora não reprovam: o material
 // continua em uso e o que pede a pessoa fica no cartão "um problema por vez", não na linha.
 const estadoDe = fonte => (props.fase2 ? estadoDoMaterial(fonte) : '');
@@ -704,6 +692,7 @@ const tudoCerto = computed(
         :estado="estadoDe(fonte)"
         :reler-parado="escreve && paradoAlemDoTeto(fonte)"
         :agora="relogio"
+        :continuado="comContinuacao.has(fonte.id)"
         :pode-gerenciar="escreve"
         :pode-contar="podeContar"
         :mantido="somenteLeitura"

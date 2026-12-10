@@ -64,6 +64,8 @@ const props = defineProps({
   // #3543 — o relógio de quem usa (ms), para a página que não abriu passar de "vou tentar às 15:40" a "tentando" e, sem
   // notícia no prazo, às saídas, com a gaveta aberta. Sem ele, a hora de agora.
   agora: { type: Number, default: null },
+  // #3543 — a continuação deste site ("Ler as que faltaram") já está na lista: a linha conta só as lidas.
+  continuado: { type: Boolean, default: false },
 });
 
 const emit = defineEmits([
@@ -136,7 +138,7 @@ const contagemDoSite = computed(
 );
 const paginasNaLinha = computed(() => {
   if (!contagem.value) return '';
-  return lido.value.total > contagem.value
+  return lido.value.total > contagem.value && !props.continuado
     ? t('AGENTS.JORNADA.PAGINA.SABE.SITE_LIDO.CAIU_CONTAGEM', {
         lidas: contagem.value,
         total: lido.value.total,
@@ -582,7 +584,7 @@ const escolher = chave => AO_ESCOLHER[chave]();
             v-for="(titulo, i) in caidasNaLista"
             :key="`caiu-${i}`"
             data-pagina-caiu
-            class="flex items-start min-w-0 gap-2 text-sm text-n-slate-12"
+            class="relative flex items-start min-w-0 gap-2 text-sm text-n-slate-12"
           >
             <span
               aria-hidden="true"

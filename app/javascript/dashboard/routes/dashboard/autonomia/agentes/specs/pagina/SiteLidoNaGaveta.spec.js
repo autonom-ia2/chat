@@ -187,6 +187,17 @@ describe('site lido inteiro', () => {
       wrapper.unmount();
     });
 
+    it('once the continuation is on the list, the origin counts only the pages read', () => {
+      const origem = linha(
+        site({ lidas: paginas(20), de_fora: paginas(14), total: 34 }),
+        { continuado: true }
+      );
+      expect(origem.get('[data-estado-texto]').text()).toBe(
+        `${S}.SITE_LIDO.PRONTO_COM_PAGINAS`
+      );
+      origem.unmount();
+    });
+
     it('shows the name of the continuation in up to two lines, never cut on one', () => {
       const wrapper = linha(site({ lidas: paginas(14), continua_de: 3 }));
       const nome = wrapper.get('[title]');

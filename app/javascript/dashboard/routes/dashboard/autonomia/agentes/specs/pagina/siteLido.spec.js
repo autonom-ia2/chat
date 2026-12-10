@@ -8,7 +8,9 @@ import {
   paginasParaVer,
   podeLerOSiteTodo,
   podeUsarSoAColada,
+  continuadosNaLista,
   siteLido,
+  sitesQueCairamDeNovo,
 } from '../../utils/siteLido';
 import { nomeDaFonte } from '../../utils/pagina';
 
@@ -151,6 +153,33 @@ describe('siteLido', () => {
     );
     expect(estadoDoCaiu(caida({ desistiu: true }), agora)).toBe(CAIU.DESISTIU);
     expect(estadoDoCaiu(siteLido(site({ lidas: lidas(11) })), agora)).toBe('');
+  });
+
+  it('builds the card of each ready site whose page did not open again, the same for the drawer and the page', () => {
+    const caida = site({
+      lidas: lidas(3),
+      caiu: lidas(1),
+      nova_tentativa_em: '2026-12-10T15:40:00Z',
+    });
+    expect(
+      sitesQueCairamDeNovo([caida], Date.parse('2026-12-10T15:50:00Z'))
+    ).toEqual([]);
+    expect(
+      sitesQueCairamDeNovo([caida], Date.parse('2026-12-10T16:11:00Z')).map(
+        cartao => [cartao.id, cartao.tipo, cartao.fontes]
+      )
+    ).toEqual([['site-caiu-9', 'site_caiu', [9]]]);
+    expect(
+      sitesQueCairamDeNovo([{ ...caida, status: 'processing' }], Date.now())
+    ).toEqual([]);
+  });
+
+  it('knows which sites already have their continuation on the list', () => {
+    const fontes = [
+      site({ lidas: lidas(20) }),
+      site({ continua_de: 9 }, { id: 10 }),
+    ];
+    expect([...continuadosNaLista(fontes)]).toEqual([9]);
   });
 
   it('names up to five pages left out and counts the rest', () => {

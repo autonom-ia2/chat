@@ -130,6 +130,33 @@ export const estadoDoCaiu = (site, agora = Date.now()) => {
     : CAIU.DESISTIU;
 };
 
+// O cartão `site_caiu` de cada site pronto cuja página não abriu nem na nova tentativa (ou cujo prazo passou sem notícia):
+// a tela monta, o servidor não manda. Uma função só para a gaveta (os cartões) e a página ("N coisas precisam de você"),
+// para as duas contarem igual.
+export const sitesQueCairamDeNovo = (fontes, agora = Date.now()) =>
+  (fontes || []).flatMap(fonte => {
+    const lido = fonte.status === 'ready' && siteLido(fonte);
+    if (!lido || estadoDoCaiu(lido, agora) !== CAIU.DESISTIU) return [];
+    return [
+      {
+        id: `site-caiu-${fonte.id}`,
+        tipo: 'site_caiu',
+        fontes: [fonte.id],
+        site: lido,
+      },
+    ];
+  });
+
+// Os sites que já têm a continuação ("Ler as que faltaram") na lista: a linha deles conta só as lidas ("20 páginas"), sem
+// o "20 de 34", porque o resto já está sendo lido na linha nova.
+export const continuadosNaLista = fontes =>
+  new Set(
+    (fontes || []).flatMap(fonte => {
+      const origem = siteLido(fonte)?.continuaDe;
+      return origem ? [origem] : [];
+    })
+  );
+
 // As páginas de fora que o cartão nomeia e quantas sobram ("e mais 9").
 export const deForaNoCartao = (site, max = MAX_DE_FORA_NO_CARTAO) => {
   const deFora = site?.deFora || [];

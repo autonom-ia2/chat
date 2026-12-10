@@ -1570,7 +1570,7 @@
           "SITE_ERRO": "Confira o endereço do site. Ex.: www.sualoja.com.br",
           "GRANDE": "Este arquivo passa de 25 MB. Tente um menor.",
           "FOTO_GRANDE": "Esta foto passa de 5 MB. Mande uma menor.",
-          "LIMITE": "Já são {n} arquivos e sites. Tire um para mandar outro. Toque em ⋯ ao lado de um deles e em Tirar.",
+          "LIMITE": "Já são {n} arquivos e sites, o máximo. Para mandar este, toque em ⋯ ao lado de um que não serve mais e em Tirar. Depois toque em Mandar.",
           "LIMITE_TROCA": "A base já tem {n} arquivos e sites, o máximo. Para trocar {item}, tire antes um que não serve mais. Até lá, {nome} continua usando {item}.",
           "LENDO": "Lendo…",
           "PRONTO": "Pronto",
@@ -1607,7 +1607,7 @@
           "MOTIVO": {
             "SITE_FECHADO": {
               "TITULO": "Este site não deixa ler",
-              "TEXTO": "Este site não deixa {nome} ler. Conte na conversa o que importa nele, como preços, horários e como comprar, ou mande um arquivo com isso.",
+              "TEXTO": "Conte na conversa o que importa nele, como preços, horários e como comprar, ou mande um arquivo com isso.",
               "TEXTO_SEM_CONVERSA": "Muitos sites bloqueiam a leitura automática, e {nome} ainda não sabe o que está nele. Mande um arquivo com o mesmo conteúdo."
             },
             "SITE_NAO_EXISTE": {
@@ -1746,8 +1746,8 @@
             "UMA": "1 página",
             "CAIU_CONTAGEM": "{lidas} de {total} páginas",
             "CAIU_TENTANDO": "Uma página não abriu. Estou tentando de novo. | {caiu} páginas não abriram. Estou tentando de novo.",
-            "LIMITE": "Já são {n} arquivos e sites. Tire um que não serve mais para ler as que faltaram. Toque em ⋯ ao lado de um deles e em Tirar.",
-            "LENDO_AS_QUE_FALTARAM": "Estou lendo a que faltou. Ela aparece na lista como mais um site. | Estou lendo as {n} que faltaram. Elas aparecem na lista como mais um site."
+            "LIMITE": "Já são {n} arquivos e sites, o máximo. Para ler as que faltaram, toque em ⋯ ao lado de um que não serve mais e em Tirar. Depois toque em Ler as que faltaram.",
+            "LENDO_AS_QUE_FALTARAM": "Estou lendo a que faltou. Ela aparece numa linha nova, no começo da lista. | Estou lendo as {n} que faltaram. Elas aparecem numa linha nova, no começo da lista."
           }
         },
         "ONDE": {
@@ -2104,7 +2104,7 @@
               "TEXTO": "{agente} já usa as {lidas} que li. A outra ficou de fora porque leio até {teto} páginas de cada site. | {agente} já usa as {lidas} que li. As outras {fora} ficaram de fora porque leio até {teto} páginas de cada site.",
               "TEXTO_TAMANHO": "{agente} já usa as {lidas} que li. A outra ficou de fora porque o site tem texto demais para ler de uma vez. | {agente} já usa as {lidas} que li. As outras {fora} ficaram de fora porque o site tem texto demais para ler de uma vez.",
               "LER": "Ler as que faltaram",
-              "LER_NOTA": "Elas aparecem na lista numa linha nova, embaixo.",
+              "LER_NOTA": "Elas aparecem numa linha nova, no começo da lista.",
               "DE_FORA": "Ficaram de fora:",
               "E_MAIS": "e mais {n}"
             },

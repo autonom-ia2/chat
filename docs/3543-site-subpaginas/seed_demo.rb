@@ -49,13 +49,21 @@ CORRETORA = paginas('corretoraexemplo.com.br', [
                       ['/depoimentos', 'O que os clientes dizem'], ['/blog', 'Blog da Corretora Exemplo'],
                       ['/trabalhe-conosco', 'Trabalhe conosco'], ['/privacidade', 'Política de privacidade'], ['/termos', 'Termos de uso']
                     ]).freeze
-# Achadas no sitemap e não abertas: sem título.
-CORRETORA_DE_FORA = paginas('corretoraexemplo.com.br',
-                            %w[/blog/franquia-do-seguro-auto /blog/carro-reserva /blog/seguro-para-motorista-de-app
-                               /blog/vistoria-previa /blog/bonus-na-renovacao /blog/seguro-de-celular /blog/assistencia-24h
-                               /blog/seguro-fianca /blog/vida-em-grupo /blog/portabilidade-de-plano /blog/carencia-do-plano
-                               /blog/consorcio-ou-financiamento /blog/previdencia-pgbl-ou-vgbl /blog/como-acionar-o-seguro]
-                              .map { |caminho| [caminho, nil] }).freeze
+# Achadas no sitemap e não abertas: sem título. Lidas depois, na continuação ("Ler as que faltaram"), ganham o título real.
+CORRETORA_DE_FORA_LIDAS = paginas('corretoraexemplo.com.br', [
+                                    ['/blog/franquia-do-seguro-auto', 'Franquia do seguro auto'],
+                                    ['/blog/carro-reserva', 'Carro reserva: quando você tem direito'],
+                                    ['/blog/seguro-para-motorista-de-app', 'Seguro para motorista de aplicativo'],
+                                    ['/blog/vistoria-previa', 'Vistoria prévia'], ['/blog/bonus-na-renovacao', 'Bônus na renovação'],
+                                    ['/blog/seguro-de-celular', 'Seguro de celular'], ['/blog/assistencia-24h', 'Assistência 24 horas'],
+                                    ['/blog/seguro-fianca', 'Seguro fiança'], ['/blog/vida-em-grupo', 'Seguro de vida em grupo'],
+                                    ['/blog/portabilidade-de-plano', 'Portabilidade de plano de saúde'],
+                                    ['/blog/carencia-do-plano', 'Carência do plano de saúde'],
+                                    ['/blog/consorcio-ou-financiamento', 'Consórcio ou financiamento?'],
+                                    ['/blog/previdencia-pgbl-ou-vgbl', 'Previdência: PGBL ou VGBL?'],
+                                    ['/blog/como-acionar-o-seguro', 'Como acionar o seguro']
+                                  ]).freeze
+CORRETORA_DE_FORA = CORRETORA_DE_FORA_LIDAS.map { |pagina| pagina.merge('titulo' => nil) }.freeze
 CLINICA = paginas('clinicaexemplo.com.br', [
                     ['/', 'Clínica Exemplo | Saúde da família'], ['/especialidades', 'Especialidades'], ['/convenios', 'Convênios aceitos'],
                     ['/exames', 'Exames'], ['/agendar', 'Agende sua consulta'], ['/medicos', 'Nosso corpo clínico'],
@@ -162,7 +170,7 @@ origem = site!(leo, 'https://corretoraexemplo.com.br',
                metadata: { 'site' => { 'lidas' => CORRETORA, 'de_fora' => CORRETORA_DE_FORA, 'total' => 34, 'teto' => 20,
                                        'motivo_de_fora' => 'paginas' } }, **revisado)
 site!(leo, 'https://corretoraexemplo.com.br',
-      metadata: { 'site' => { 'lidas' => CORRETORA_DE_FORA, 'total' => 14, 'teto' => 20, 'continua_de' => origem.id } },
+      metadata: { 'site' => { 'lidas' => CORRETORA_DE_FORA_LIDAS, 'total' => 14, 'teto' => 20, 'continua_de' => origem.id } },
       **revisado)
 
 puts "agentes=#{Autonomia::Agents::Config.enabled?(conta)} fase2=#{Autonomia::Agents::Fase2.ligada?(conta)} " \
