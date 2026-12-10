@@ -17,7 +17,7 @@ class ConversationDrop < BaseDrop
     @obj.try(:recent_messages).map do |message|
       {
         'sender' => message_sender_name(message.sender),
-        'content' => render_message_content(transform_user_mention_content(Waha::QuemFalouNoGrupo.texto(message))),
+        'content' => render_notification_content(Waha::QuemFalouNoGrupo.texto(message)),
         'attachments' => message.attachments.map(&:file_url)
       }
     end

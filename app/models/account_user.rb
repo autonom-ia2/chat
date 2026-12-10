@@ -53,6 +53,7 @@ class AccountUser < ApplicationRecord
   after_destroy :apagar_o_que_o_guia_guardou
   after_destroy :desafixar_conversas
   after_destroy :remove_oauth_access
+  after_destroy_commit :close_account_streams
   after_save :update_presence_in_redis, if: :saved_change_to_availability?
   after_commit :invalidate_filtered_unread_count_visibility, on: [:create, :destroy]
   after_update_commit :invalidate_filtered_unread_count_visibility_update, if: :filtered_unread_count_visibility_changed?
@@ -120,6 +121,10 @@ class AccountUser < ApplicationRecord
   # Quem sai da conta não deixa conversa fixada nela (#3363): se voltar um dia, começa sem nenhuma.
   def desafixar_conversas
     ::ConversaFixada.where(account_id: account_id, user_id: user_id).delete_all
+  end
+
+  def close_account_streams
+    ActionCable.server.broadcast(RoomChannel.account_user_stream(account_id, user_id), { event: 'account_user.removed' })
   end
 
   def update_presence_in_redis

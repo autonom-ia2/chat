@@ -89,6 +89,9 @@ const buildStore = ({
   isMetaMessageSendingDisabled = false,
   features = [],
   globalConfig = {},
+  uiSettings = {},
+  signature = '',
+  lastEmail = null,
 }) =>
   createStore({
     state: {
@@ -119,9 +122,9 @@ const buildStore = ({
       getSelectedChat: s => s.chat,
       getCurrentUser: () => ({ id: 7, name: 'Agent', accounts: [] }),
       getCurrentAccountId: s => s.conta,
-      getMessageSignature: () => '',
-      getUISettings: () => ({}),
-      getLastEmailInSelectedChat: () => null,
+      getMessageSignature: () => signature,
+      getUISettings: () => uiSettings,
+      getLastEmailInSelectedChat: () => lastEmail,
       'globalConfig/get': () => globalConfig,
       'globalConfig/isMetaMessageSendingDisabled': () =>
         isMetaMessageSendingDisabled,
@@ -153,6 +156,9 @@ const mountWith = ({
   attachTo,
   features,
   globalConfig,
+  uiSettings,
+  signature,
+  lastEmail,
 }) => {
   const store = buildStore({
     inbox,
@@ -163,6 +169,9 @@ const mountWith = ({
     isMetaMessageSendingDisabled,
     features,
     globalConfig,
+    uiSettings,
+    signature,
+    lastEmail,
   });
   const wrapper = shallowMount(ReplyBox, {
     global: {
@@ -667,6 +676,63 @@ describe('ReplyBox CRM subject', () => {
       conversationId: 1,
       message: 'Segue a proposta',
       contentAttributes: { in_reply_to: 3, crm_card_id: 5 },
+    });
+  });
+
+  describe('email quote flag', () => {
+    const EMAIL_INBOX = {
+      channel_type: 'Channel::Email',
+      email: 'support@acme.inc',
+    };
+    const LAST_EMAIL = {
+      id: 5,
+      message_type: 0,
+      content: 'Where is my order?',
+      created_at: 1700000000,
+      content_attributes: { email: { from: ['priya@example.com'] } },
+    };
+    // Fork: the quote follows the inbox's "include the thread" switch (UI setting), not upstream's remove button.
+    const mountEmail = ({ quoted = true } = {}) =>
+      mountWith({
+        inbox: EMAIL_INBOX,
+        chat: REPLIABLE,
+        lastEmail: LAST_EMAIL,
+        uiSettings: { channel_email_quoted_reply_enabled: quoted },
+      });
+
+    it('flags a reply that ends with the appended thread', () => {
+      const { wrapper } = mountEmail();
+
+      const payload = wrapper.vm.getMessagePayload('It ships today.');
+
+      expect(payload.message).toContain('> Where is my order?');
+      expect(payload.contentAttributes).toEqual({ email_quote_appended: true });
+      wrapper.unmount();
+    });
+
+    it('marks the reply as unquoted when the agent removed the thread', () => {
+      const { wrapper } = mountEmail({ quoted: false });
+
+      const payload = wrapper.vm.getMessagePayload('It ships today.');
+
+      expect(payload.message).toBe('It ships today.');
+      expect(payload.contentAttributes).toEqual({
+        email_quote_appended: false,
+      });
+      wrapper.unmount();
+    });
+
+    it('sends no flag on a private note', async () => {
+      const { wrapper } = mountEmail();
+      wrapper
+        .findComponent({ name: 'ReplyTopPanel' })
+        .vm.$emit('setReplyMode', REPLY_EDITOR_MODES.NOTE);
+      await nextTick();
+
+      const payload = wrapper.vm.getMessagePayload('Internal note');
+
+      expect(payload.contentAttributes).toBeUndefined();
+      wrapper.unmount();
     });
   });
 });

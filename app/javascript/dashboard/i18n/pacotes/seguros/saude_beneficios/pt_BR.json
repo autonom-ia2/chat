@@ -967,11 +967,7 @@
         "PLACEHOLDER": "Informe o nome do seu site (ex.: o nome da sua corretora)"
       },
       "WHATSAPP": {
-        "EMBEDDED_SIGNUP": {
-          "ACCESS_REQUEST": {
-            "USE_CASE_PLACEHOLDER": "Por exemplo: somos uma corretora de planos de saúde e usamos o WhatsApp para mandar cotações, pedir a documentação e acompanhar a implantação."
-          }
-        }
+        "EMBEDDED_SIGNUP": {}
       },
       "WHATSAPP_API": {
         "CHANNEL_NAME": {

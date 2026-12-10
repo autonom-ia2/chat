@@ -136,4 +136,8 @@ class InboxPolicy < ApplicationPolicy
   def inbox_manage?
     @account_user.permission_granted?('inbox_manage')
   end
+
+  def set_whatsapp_callback_permission?
+    @account_user.administrator?
+  end
 end

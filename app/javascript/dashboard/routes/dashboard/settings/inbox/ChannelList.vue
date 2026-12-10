@@ -101,12 +101,16 @@ const channelList = computed(() => {
     });
   }
 
-  channels.push({
-    key: 'voice',
-    title: t('INBOX_MGMT.ADD.AUTH.CHANNEL.VOICE.TITLE'),
-    description: t('INBOX_MGMT.ADD.AUTH.CHANNEL.VOICE.DESCRIPTION'),
-    icon: 'i-woot-voice',
-  });
+  // Fork (upgrade 4.20.3, #3617): upstream #16781 trocou o "Em breve" do cartão de Voz por um cartão apagado que só
+  // explica, no hover, que a Voz não está ligada: um beco sem saída. Sem a Voz ligada na conta, o cartão nem aparece.
+  if (enabledFeatures.value.channel_voice) {
+    channels.push({
+      key: 'voice',
+      title: t('INBOX_MGMT.ADD.AUTH.CHANNEL.VOICE.TITLE'),
+      description: t('INBOX_MGMT.ADD.AUTH.CHANNEL.VOICE.DESCRIPTION'),
+      icon: 'i-woot-voice',
+    });
+  }
 
   channels.push({
     key: 'whatsapp_call',

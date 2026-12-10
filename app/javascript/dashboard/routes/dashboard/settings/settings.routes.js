@@ -64,6 +64,7 @@ import conversationWorkflow from './conversationWorkflow/conversationWorkflow.ro
 import captain from './captain/captain.routes';
 import prospecting from './prospecting/prospecting.routes';
 import booking from './booking/booking.routes';
+import copilot from './copilot/copilot.routes';
 import data from './data/data.routes';
 import {
   routes as inicioRoutes,
@@ -114,5 +115,6 @@ export default {
     ...prospecting.routes,
     ...booking.routes,
     ...inicioRoutes,
+    ...copilot.routes,
   ],
 };
