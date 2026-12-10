@@ -8,14 +8,14 @@ Gerado por `bundle exec rails autonomia:guia:formatos` a partir do código (#900
 | No catálogo | 789 |
 | Sem corpo | 215 |
 | Com corpo | 574 |
-| Com corpo e formato completo | 474 (82,6%) |
-| Com corpo e formato incompleto | 100 |
+| Com corpo e formato completo | 476 (82,9%) |
+| Com corpo e formato incompleto | 98 |
 
 ## Por dentro dos campos
 
 | | Total |
 |---|---|
-| Campos aninhados com vocabulário | 23 de 259 |
+| Campos aninhados com vocabulário | 23 de 260 |
 | Leituras cruas tipadas | 257 de 352 |
 
 ## Incompletas por motivo
@@ -28,7 +28,6 @@ Uma ação pode ter mais de um motivo.
 | aceita qualquer campo | 5 |
 | params inteiro repassado | 15 |
 | lê o corpo cru | 2 |
-| permit com valor calculado | 2 |
 | termina em código de fora do repositório | 1 |
 | a rota não tem a action | 2 |
 
@@ -37,7 +36,6 @@ Uma ação pode ter mais de um motivo.
 - `DELETE assignment_policies/:assignment_policy_id/inboxes/:id` — a rota não tem a action no controller: a chamada dá erro
 - `DELETE inboxes/:inbox_id/conference` — leitura crua sem tipo: call_sid
 - `PATCH autonomia/insurance/quote_agent` — leitura crua sem tipo: questions
-- `PATCH conta` — permit com valor calculado que não deu para resolver
 - `PATCH crm/meta_ads_connection/ads/:ad_id/budget` — leitura crua sem tipo: amount (repassada a ::Crm::MetaAds::Creation::Budget.new(@connection).change!), end_time (repassada a ::Crm::MetaAds::Creation::Budget.new(@connection).change!)
 - `PATCH crm/meta_ads_connection/ads/:ad_id/facebook_comments/:comment_id` — leitura crua sem tipo: hidden (repassada a comments.hide!)
 - `PATCH crm/pipelines/:id` — leitura crua sem tipo: goal, google_sync, meta_sync, outcome_labels
@@ -127,7 +125,6 @@ Uma ação pode ter mais de um motivo.
 - `POST whatsapp_calls/:id/terminate` — leitura crua sem tipo: sdp_answer (repassada a Whatsapp::CallService.new)
 - `POST whatsapp_calls/initiate` — leitura crua sem tipo: sdp_offer (repassada a provider_service.initiate_call)
 - `PUT autonomia/insurance/quote_agent` — leitura crua sem tipo: questions
-- `PUT conta` — permit com valor calculado que não deu para resolver
 - `PUT crm/pipelines/:id` — leitura crua sem tipo: goal, google_sync, meta_sync, outcome_labels
 - `PUT crm/pipelines/:pipeline_id/ai_settings` — aceita qualquer campo (permit! em app/controllers/api/v1/accounts/crm/ai_settings_controller.rb:90)
 - `PUT ctwa_tracked_links/:id` — leitura crua sem tipo: ctwa_tracked_link

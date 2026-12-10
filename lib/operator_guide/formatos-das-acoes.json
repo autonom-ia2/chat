@@ -5043,7 +5043,23 @@
   },
   "PATCH conta": {
     "campos": {
+      "audio_transcriptions": {},
+      "auto_resolve_after": {},
+      "auto_resolve_ignore_waiting": {},
+      "auto_resolve_label": {},
+      "auto_resolve_message": {},
+      "auto_translate": {},
       "company_size": {},
+      "conversation_required_attributes": {
+        "tipo": "lista"
+      },
+      "copilot": {
+        "campos": {
+          "assistant_id": {},
+          "show_on_home": {}
+        },
+        "tipo": "objeto"
+      },
       "domain": {
         "max_caracteres": 100,
         "tipo": "string"
@@ -5106,15 +5122,13 @@
         "tipo": "string"
       },
       "timezone": {},
+      "translation_provider": {},
       "user_role": {},
       "website": {}
     },
-    "completo": false,
+    "completo": true,
     "controller": "api/v1/accounts#update",
     "modelo": "Account",
-    "motivos": [
-      "permit com valor calculado que não deu para resolver"
-    ],
     "origem": [
       "app/controllers/api/v1/accounts_controller.rb:55",
       "app/controllers/api/v1/accounts_controller.rb:148",
@@ -26401,7 +26415,23 @@
   },
   "PUT conta": {
     "campos": {
+      "audio_transcriptions": {},
+      "auto_resolve_after": {},
+      "auto_resolve_ignore_waiting": {},
+      "auto_resolve_label": {},
+      "auto_resolve_message": {},
+      "auto_translate": {},
       "company_size": {},
+      "conversation_required_attributes": {
+        "tipo": "lista"
+      },
+      "copilot": {
+        "campos": {
+          "assistant_id": {},
+          "show_on_home": {}
+        },
+        "tipo": "objeto"
+      },
       "domain": {
         "max_caracteres": 100,
         "tipo": "string"
@@ -26464,15 +26494,13 @@
         "tipo": "string"
       },
       "timezone": {},
+      "translation_provider": {},
       "user_role": {},
       "website": {}
     },
-    "completo": false,
+    "completo": true,
     "controller": "api/v1/accounts#update",
     "modelo": "Account",
-    "motivos": [
-      "permit com valor calculado que não deu para resolver"
-    ],
     "origem": [
       "app/controllers/api/v1/accounts_controller.rb:55",
       "app/controllers/api/v1/accounts_controller.rb:148",

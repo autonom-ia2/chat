@@ -22,6 +22,19 @@ module Autonomia::Guide::Formatos::Construtor
     atribuicoes(definicao.body, ultima.name).any? { |valor| permit_na_cadeia?(valor) }
   end
 
+  # O método devolve o que o `super` devolveu, só com `merge` por cima:
+  #
+  #   def settings_params; permitted = super; ...; permitted.merge(copilot: ...); end
+  #
+  # O `merge` troca valor, não tira campo; a lista de campos é a do `super`.
+  def retoca_o_super?(definicao)
+    node = ultima_expressao(definicao.body)
+    node = node.receiver while node.is_a?(Prism::CallNode) && node.name == :merge
+    return false unless node.is_a?(Prism::LocalVariableReadNode)
+
+    atribuicoes(definicao.body, node.name).any? { |valor| valor.is_a?(Prism::SuperNode) || valor.is_a?(Prism::ForwardingSuperNode) }
+  end
+
   def ultima_expressao(corpo)
     corpo = corpo.statements if corpo.is_a?(Prism::BeginNode)
     corpo.is_a?(Prism::StatementsNode) ? corpo.body.last : corpo
