@@ -117,8 +117,9 @@ RSpec.describe Waha::Ligacoes::Leitura do
       allow(mailer).to receive(:smtp_config_set_or_development?).and_return(true)
     end
 
+    # Só monta o e-mail (fora de spec/mailers a entrega iria ao sendmail).
     def email
-      ConversationReplyMailer.conversation_transcript(conversation, 'cliente@example.com').deliver_now.decoded
+      ConversationReplyMailer.conversation_transcript(conversation, 'cliente@example.com').message.decoded
     end
 
     it 'traz a ligação com o resumo, entre as mensagens' do
