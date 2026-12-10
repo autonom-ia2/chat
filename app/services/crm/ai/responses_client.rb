@@ -71,6 +71,12 @@ module Crm
       # especialista de cotação, chat#585, que não pode ter rodada cortada pelo relógio).
       MAX_SEGUNDOS_DE_FERRAMENTA = 180
 
+      # Modelos que põem o `instructions` do topo DEPOIS do `input` (#3582). Neles a instrução fica fora do cache de
+      # prompt e é cobrada cheia em toda chamada; como 1ª mensagem `developer` do input, a mesma instrução entra no cache
+      # (guia de prompt caching da OpenAI, "How prefix matching works"). Provado na chamada real em 10/12/2026, com a
+      # instrução da Universal: 0 tokens lidos do cache com `instructions`, 18.169 de 18.172 como `developer`.
+      INSTRUCOES_COMO_DEVELOPER = %w[gpt-6.2-sol].freeze
+
       # feature/account/pipeline são OPCIONAIS e só servem à telemetria de consumo (Gestão IA):
       # quando ambos feature+account estão presentes, cada chamada bem-sucedida grava 1 evento de uso
       # (só metadados — nunca prompt/resposta). Sem eles, comportamento idêntico ao anterior.
@@ -254,11 +260,21 @@ module Crm
           input: normalize_input(input),
           reasoning: { effort: reasoning_effort }
         }
+        instrucoes_como_developer!(body) if INSTRUCOES_COMO_DEVELOPER.include?(model)
         key = prompt_cache_key
         body[:prompt_cache_key] = key if key.present?
         body[:text] = structured_text_format(schema) if schema.present?
         body[:tools] = tools if tools.present?
         body
+      end
+
+      # Ver INSTRUCOES_COMO_DEVELOPER. A instrução vira a 1ª mensagem do input, antes de tudo, e o corpo deixa de levar
+      # `instructions`: o resto do pedido (modelo, raciocínio, formato, ferramentas) fica igual.
+      def instrucoes_como_developer!(body)
+        instrucoes = body.delete(:instructions)
+        return if instrucoes.blank?
+
+        body[:input] = [{ role: 'developer', content: [{ type: 'input_text', text: instrucoes }] }] + body[:input]
       end
 
       # Etiqueta de roteamento de cache da OpenAI: pedidos com a mesma chave tendem ao mesmo backend,
