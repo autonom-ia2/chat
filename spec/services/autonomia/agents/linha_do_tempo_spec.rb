@@ -97,6 +97,26 @@ RSpec.describe Autonomia::Agents::LinhaDoTempo do
       expect(described_class.contexto(conversation, agent: bia, notas: false)).to be_nil
     end
 
+    it 'as notas do encaminhamento à equipe entram; sem pedir as notas, ficam de fora' do
+      bot = create(:agent_bot, account: account)
+      ligacao('C1', ha_minutos: 0, duration_seconds: 120, started_at: inicio, meta: { 'agente_ia' => bia.id })
+      create(:message, account: account, inbox: inbox, conversation: conversation, message_type: :outgoing, private: true,
+                       sender: bot, created_at: inicio + 2.minutes,
+                       content: 'Na ligação, o cliente pediu para falar com uma pessoa: quer fechar o seguro do carro',
+                       content_attributes: { Autonomia::Agents::Voz::AvisoAEquipe::MARCA_DA_NOTA => true })
+      create(:message, account: account, inbox: inbox, conversation: conversation, message_type: :outgoing, private: true,
+                       sender: bot, created_at: inicio + 3.minutes, content: "Antes de encaminhar, a IA não conseguiu:\n- cotar auto",
+                       content_attributes: { Autonomia::Agents::NotaDoEncaminhamento::CHAVE => true })
+
+      linhas = described_class.contexto(conversation, agent: bia).lines.map(&:chomp).drop(2)
+
+      expect(linhas).to eq(['- 09/12 13:00 · Ligação do cliente, atendida por você (2 min).',
+                            '- 09/12 13:02 · Nota do encaminhamento à equipe: ' \
+                            '"Na ligação, o cliente pediu para falar com uma pessoa: quer fechar o seguro do carro"',
+                            '- 09/12 13:03 · Nota do encaminhamento à equipe: "Antes de encaminhar, a IA não conseguiu: - cotar auto"'])
+      expect(described_class.contexto(conversation, agent: bia, notas: false)).not_to include('encaminhamento')
+    end
+
     it 'os tetos: só as últimas ligações e notas, e a nota longa cortada' do
       7.times { |i| ligacao("C#{i}", ha_minutos: i, accepted_by_agent: marina, duration_seconds: 60) }
       7.times { |i| nota("nota #{i} #{'x' * 400}", minuto: 100 + i) }

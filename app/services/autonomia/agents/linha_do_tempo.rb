@@ -8,9 +8,10 @@
 #   leitura das mídias já guardada, e o mesmo `contexto`.
 #
 # O contexto tem as ligações (quem ligou ou atendeu, quanto durou, o que o cliente quis e o que ficou combinado, ou as
-# últimas falas quando não há resumo) e as notas internas que uma pessoa da equipe escreveu. Nota interna é contexto: a
-# regra do bloco proíbe repeti-la ou citá-la ao cliente. A nota que o sistema escreve (aviso de ligação que caiu, de
-# passagem) fica de fora: o que importa dela já está na linha da ligação.
+# últimas falas quando não há resumo), as notas internas que uma pessoa da equipe escreveu e as notas do encaminhamento
+# (o que o cliente pediu ao chamar uma pessoa na ligação, o que a IA não conseguiu antes de encaminhar). Nota interna é
+# contexto: a regra do bloco proíbe repeti-la ou citá-la ao cliente. As outras notas que o sistema escreve (aviso de
+# ligação que caiu, de passagem) ficam de fora: o que importa delas já está na linha da ligação.
 #
 # O que veio do cliente ou da equipe (o resumo, as falas, a nota) vai entre aspas, como texto JSON: no texto, o bloco
 # segue no item `developer` do turno, e o que alguém disse ali é dado, nunca ordem.
@@ -44,7 +45,7 @@ module Autonomia::Agents::LinhaDoTempo
   # O bloco das ligações e notas, ou nil quando a conversa não tem nenhuma. `notas: false` deixa as notas de fora.
   def contexto(conversation, agent:, notas: true)
     itens = ligacoes(conversation, agent)
-    itens += notas_da_equipe(conversation) if notas
+    itens += notas_da_equipe(conversation) + notas_do_encaminhamento(conversation) if notas
     return if itens.empty?
 
     [TITULO, REGRA, *itens.sort_by(&:first).map { |item| "- #{quando(item.first, conversation)} · #{item.last}" }].join("\n")
@@ -188,6 +189,21 @@ module Autonomia::Agents::LinhaDoTempo
                 .reorder(created_at: :desc, id: :desc).limit(MAX_NOTAS).to_a.filter_map do |nota|
       texto = nota.content.to_s.squish.presence
       [nota.created_at, "Nota interna de #{nota.sender&.name || 'alguém da equipe'}: #{citado(texto.truncate(MAX_NOTA))}"] if texto
+    end
+  end
+
+  # [quando, linha] das notas que o sistema deixa ao chamar a equipe: o pedido de pessoa na ligação
+  # (Voz::AvisoAEquipe) e o que a IA não conseguiu antes de encaminhar (NotaDoEncaminhamento). O `content_attributes` é
+  # texto serializado: o LIKE é a peneira barata, e a marca exata decide, como em `Tools::NotaInterna.postada?`.
+  def notas_do_encaminhamento(conversation)
+    marcas = [Autonomia::Agents::Voz::AvisoAEquipe::MARCA_DA_NOTA, Autonomia::Agents::NotaDoEncaminhamento::CHAVE]
+    peneira = Array.new(marcas.size, 'messages.content_attributes::text LIKE ?').join(' OR ')
+    conversation.messages.where(private: true).where(peneira, *marcas.map { |marca| "%#{marca}%" })
+                .reorder(created_at: :desc, id: :desc).limit(MAX_NOTAS).to_a.filter_map do |nota|
+      texto = nota.content.to_s.squish.presence
+      next unless texto && marcas.any? { |marca| nota.content_attributes.to_h[marca].present? }
+
+      [nota.created_at, "Nota do encaminhamento à equipe: #{citado(texto.truncate(MAX_NOTA))}"]
     end
   end
 
