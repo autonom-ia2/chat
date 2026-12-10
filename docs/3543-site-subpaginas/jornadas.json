@@ -1,0 +1,174 @@
+{
+  "pasta": "docs/3543-site-subpaginas/prints",
+  "conta": 1,
+  "larguras": [
+    1440,
+    390
+  ],
+  "temas": [
+    "light"
+  ],
+  "jornadas": [
+    {
+      "nome": "colar-o-site",
+      "etapas": [
+        {
+          "nome": "campo-com-a-linha",
+          "url": "/app/accounts/{conta}/agents/3543/knowledge",
+          "esperar": "[data-fonte]",
+          "passos": [
+            {
+              "esperar": "[data-mandar]"
+            },
+            {
+              "clicar": "[data-mandar]"
+            },
+            {
+              "esperar": "[data-site-dica]"
+            },
+            {
+              "preencher": [
+                "[data-site]",
+                "hub2you.ai/planos"
+              ]
+            }
+          ],
+          "pausa": 2000
+        }
+      ]
+    },
+    {
+      "nome": "estados-do-site",
+      "etapas": [
+        {
+          "nome": "gaveta-com-o-cartao-do-teto",
+          "url": "/app/accounts/{conta}/agents/3543/knowledge",
+          "esperar": "[data-um-problema][data-tipo=\"paginas_de_fora\"]",
+          "pausa": 3000
+        },
+        {
+          "nome": "lendo-e-pronto",
+          "passos": [
+            {
+              "clicar": "[data-fonte]:has([data-ver-paginas]) [aria-haspopup=\"menu\"]"
+            },
+            {
+              "tecla": "Escape"
+            }
+          ],
+          "pausa": 1500
+        },
+        {
+          "nome": "ver-as-12-paginas",
+          "passos": [
+            {
+              "clicar": "[data-ver-paginas]"
+            }
+          ],
+          "esperar": "[data-paginas]",
+          "pausa": 1500
+        },
+        {
+          "nome": "pagina-que-caiu-no-relogio",
+          "passos": [
+            {
+              "clicar": "[data-fonte]:has([data-caiu]) [aria-haspopup=\"menu\"]"
+            },
+            {
+              "tecla": "Escape"
+            }
+          ],
+          "esperar": "[data-caiu]",
+          "pausa": 1500
+        },
+        {
+          "nome": "uma-pagina-so",
+          "passos": [
+            {
+              "clicar": "[data-fonte]:has([data-uma-so]) [aria-haspopup=\"menu\"]"
+            },
+            {
+              "tecla": "Escape"
+            }
+          ],
+          "esperar": "[data-uma-so]",
+          "pausa": 1500
+        },
+        {
+          "nome": "so-a-colada-com-ler-o-site-todo",
+          "passos": [
+            {
+              "clicar": "[data-fonte]:has([data-so-a-colada]) [aria-haspopup=\"menu\"]"
+            }
+          ],
+          "esperar": "[role=\"menuitem\"]",
+          "pausa": 1500
+        },
+        {
+          "nome": "site-fechado",
+          "passos": [
+            {
+              "tecla": "Escape"
+            },
+            {
+              "clicar": "[data-fonte][data-estado=\"falha\"] [aria-haspopup=\"menu\"]"
+            },
+            {
+              "tecla": "Escape"
+            }
+          ],
+          "esperar": "[data-fonte][data-estado=\"falha\"] [data-problema]",
+          "pausa": 1500
+        }
+      ]
+    },
+    {
+      "nome": "pagina-que-nao-abriu-de-novo",
+      "etapas": [
+        {
+          "nome": "cartao-nao-abriu-de-novo",
+          "url": "/app/accounts/{conta}/agents/3543/knowledge",
+          "esperar": "[data-um-problema][data-tipo=\"site_caiu\"]",
+          "passos": [
+            {
+              "esperar": "[data-um-problema][data-tipo=\"paginas_de_fora\"]"
+            },
+            {
+              "clicar": "[data-pular]"
+            }
+          ],
+          "pausa": 1500
+        }
+      ]
+    },
+    {
+      "nome": "usar-so-a-colada",
+      "etapas": [
+        {
+          "nome": "menu-do-site-pronto",
+          "url": "/app/accounts/{conta}/agents/3543/knowledge",
+          "esperar": "[data-ver-paginas]",
+          "passos": [
+            {
+              "esperar": "[data-ver-paginas]"
+            },
+            {
+              "clicar": "[data-fonte]:has([data-ver-paginas]) [aria-haspopup=\"menu\"]"
+            }
+          ],
+          "pausa": 1500
+        },
+        {
+          "nome": "dialogo-de-confirmacao",
+          "passos": [
+            {
+              "clicar": "[role=\"menuitem\"]:has-text(\"Usar só a página que colei\")"
+            }
+          ],
+          "esperar": "dialog[open]",
+          "pausa": 1500
+        }
+      ]
+    }
+  ]
+}

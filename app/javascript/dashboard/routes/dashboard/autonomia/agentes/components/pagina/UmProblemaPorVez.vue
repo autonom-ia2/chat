@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import AgenteBotao from '../AgenteBotao.vue';
 import EscolhaRadio from '../EscolhaRadio.vue';
+import { deForaNoCartao, nomeDaPagina } from '../../utils/siteLido';
 
 // #1426 (tema 4b) — "um problema por vez" (mockup aprovado em 19/10): o que as conferências acharam no
 // material, um cartão de cada vez, com "1 de N", uma explicação simples e no máximo duas saídas. Nada trava: "Pular por
@@ -11,6 +12,11 @@ import EscolhaRadio from '../EscolhaRadio.vue';
 // mesmo caminho do "Tirar" da gaveta, com a mesma confirmação.
 // Tipos (Material::Problemas): vazio, ocr (leitura ruim), sem_cabecalho (tabela sem títulos), duplicado, contradicao e
 // paginas_de_fora (o material vale com o que foi lido).
+// #3543 — páginas de fora de um site lido inteiro: a gaveta põe o site no problema (`site`, de utils/siteLido.js). O
+// cartão diz quantas li, nomeia as que ficaram de fora (até 5 e "e mais N") e a saída é o sistema ler o resto sozinho
+// ("Ler as que faltaram"), nunca pedir um endereço que a pessoa não conhece. O teto de tamanho também é "li X de N".
+// `site_caiu` (montado pela gaveta quando o servidor diz que a nova tentativa também falhou): a página que não abriu de
+// novo, com "Contar na conversa" e "Ler de novo". Antes disso, a página que caiu fica só no relógio da linha.
 const props = defineProps({
   problemas: { type: Array, required: true },
   nome: { type: String, required: true },
@@ -23,6 +29,8 @@ const emit = defineEmits([
   'resolver',
   'mandarOutro',
   'mandarNovo',
+  'lerAsQueFaltaram',
+  'lerDeNovo',
   'tirar',
   'corrigir',
 ]);
@@ -137,9 +145,48 @@ const TEXTOS = {
       t('AGENTS.JORNADA.PAGINA.MATERIAL.PROBLEMA.PAGINAS.TEXTO_SEM_TOTAL', d),
   },
 };
+const TIPOS_DO_SITE = ['paginas_de_fora', 'site_caiu'];
+const site = computed(() =>
+  TIPOS_DO_SITE.includes(atual.value?.tipo) ? atual.value.site || null : null
+);
+const caiuDeNovo = computed(() => atual.value?.tipo === 'site_caiu');
+const deFora = computed(() => deForaNoCartao(site.value));
+// Chaves estáticas, como as de cima. "As outras 14" e "a outra" (plural pelo número de fora).
+const TEXTOS_DO_SITE = {
+  titulo: d => t('AGENTS.JORNADA.PAGINA.MATERIAL.PROBLEMA.SITE.TITULO', d),
+  paginas: d =>
+    t('AGENTS.JORNADA.PAGINA.MATERIAL.PROBLEMA.SITE.TEXTO', d, d.fora),
+  tamanho: d =>
+    t('AGENTS.JORNADA.PAGINA.MATERIAL.PROBLEMA.SITE.TEXTO_TAMANHO', d, d.fora),
+  caiuTitulo: d =>
+    t('AGENTS.JORNADA.PAGINA.MATERIAL.PROBLEMA.SITE_CAIU.TITULO', d, d.caiu),
+  caiuTexto: d =>
+    t('AGENTS.JORNADA.PAGINA.MATERIAL.PROBLEMA.SITE_CAIU.TEXTO', d, d.caiu),
+};
+const dadosDoSite = computed(() => ({
+  site: site.value.dominio,
+  agente: props.nome,
+  lidas: site.value.lidas.length,
+  total: site.value.total,
+  fora: site.value.deFora.length,
+  teto: site.value.teto,
+  caiu: site.value.caiu.length,
+  pagina: nomeDaPagina(site.value.caiu[0]),
+}));
 const textos = computed(() => TEXTOS[`${chave.value}${sufixo.value}`]);
-const titulo = computed(() => textos.value.titulo(dados.value));
-const texto = computed(() => textos.value.texto(dados.value));
+const titulo = computed(() => {
+  if (!site.value) return textos.value.titulo(dados.value);
+  return caiuDeNovo.value
+    ? TEXTOS_DO_SITE.caiuTitulo(dadosDoSite.value)
+    : TEXTOS_DO_SITE.titulo(dadosDoSite.value);
+});
+const texto = computed(() => {
+  if (!site.value) return textos.value.texto(dados.value);
+  if (caiuDeNovo.value) return TEXTOS_DO_SITE.caiuTexto(dadosDoSite.value);
+  return site.value.peloTamanho
+    ? TEXTOS_DO_SITE.tamanho(dadosDoSite.value)
+    : TEXTOS_DO_SITE.paginas(dadosDoSite.value);
+});
 const MANDAR = {
   VAZIO: () => t('AGENTS.JORNADA.PAGINA.MATERIAL.PROBLEMA.VAZIO.MANDAR'),
   OCR: () => t('AGENTS.JORNADA.PAGINA.MATERIAL.PROBLEMA.OCR.MANDAR'),
@@ -207,6 +254,46 @@ const fonte = computed(() => atual.value?.fontes?.[0]);
           {{ celula }}
         </li>
       </ul>
+
+      <div
+        v-if="site && !caiuDeNovo && deFora.nomes.length"
+        class="flex flex-col gap-1"
+      >
+        <p
+          :id="`de-fora-${atual.id}`"
+          class="m-0 text-xs font-semibold text-n-slate-11"
+        >
+          {{ t('AGENTS.JORNADA.PAGINA.MATERIAL.PROBLEMA.SITE.DE_FORA') }}
+        </p>
+        <ul
+          data-de-fora
+          :aria-labelledby="`de-fora-${atual.id}`"
+          class="flex flex-col gap-1 p-0 m-0 list-none"
+        >
+          <li
+            v-for="(pagina, i) in deFora.nomes"
+            :key="i"
+            class="flex items-start min-w-0 gap-2 text-sm text-n-slate-12"
+          >
+            <span
+              class="i-lucide-file size-4 shrink-0 mt-0.5 text-n-slate-11"
+              aria-hidden="true"
+            />
+            <span class="truncate">{{ pagina }}</span>
+          </li>
+          <li
+            v-if="deFora.mais"
+            data-de-fora-mais
+            class="text-sm text-n-slate-11 ps-6"
+          >
+            {{
+              t('AGENTS.JORNADA.PAGINA.MATERIAL.PROBLEMA.SITE.E_MAIS', {
+                n: deFora.mais,
+              })
+            }}
+          </li>
+        </ul>
+      </div>
 
       <EscolhaRadio
         v-if="atual.tipo === 'contradicao' && podeGerenciar"
@@ -279,6 +366,37 @@ const fonte = computed(() => atual.value?.fontes?.[0]);
             }}
           </AgenteBotao>
         </template>
+        <template v-else-if="caiuDeNovo">
+          <AgenteBotao data-acao="contar" @click="emit('corrigir')">
+            {{ t('AGENTS.JORNADA.PAGINA.SABE.MOTIVO.ACAO.CONTAR') }}
+          </AgenteBotao>
+          <AgenteBotao
+            data-acao="ler"
+            variante="contorno"
+            icone="i-lucide-rotate-cw"
+            @click="emit('lerDeNovo', fonte)"
+          >
+            {{ t('AGENTS.JORNADA.PAGINA.SABE.LER_DE_NOVO') }}
+          </AgenteBotao>
+        </template>
+        <div v-else-if="site" class="flex flex-col items-start gap-1">
+          <AgenteBotao
+            data-acao="ler-as-que-faltaram"
+            icone="i-lucide-globe"
+            :aria-describedby="`ler-nota-${atual.id}`"
+            :carregando="salvando"
+            @click="emit('lerAsQueFaltaram', fonte, atual.id)"
+          >
+            {{ t('AGENTS.JORNADA.PAGINA.MATERIAL.PROBLEMA.SITE.LER') }}
+          </AgenteBotao>
+          <p
+            :id="`ler-nota-${atual.id}`"
+            data-ler-nota
+            class="m-0 text-xs text-n-slate-11"
+          >
+            {{ t('AGENTS.JORNADA.PAGINA.MATERIAL.PROBLEMA.SITE.LER_NOTA') }}
+          </p>
+        </div>
         <AgenteBotao
           v-else-if="atual.tipo === 'paginas_de_fora'"
           data-acao="mandar-novo"
@@ -298,7 +416,9 @@ const fonte = computed(() => atual.value?.fontes?.[0]);
       </div>
 
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <p data-continua class="m-0 text-xs text-n-slate-11">
+        <!-- No site, o texto do cartão já diz o que {agente} usa: o rodapé repetiria. -->
+        <span v-if="site" aria-hidden="true" />
+        <p v-else data-continua class="m-0 text-xs text-n-slate-11">
           {{
             atual.aviso
               ? t('AGENTS.JORNADA.PAGINA.MATERIAL.PROBLEMA.CONTINUA_AVISO', {

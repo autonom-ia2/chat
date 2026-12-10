@@ -2,6 +2,7 @@
 
 import { ACEITA_MATERIAL, ehMaterial } from 'dashboard/helper/tiposDeMaterial';
 import { estadoDeAtendimento } from './estadoDoAgente';
+import { nomeDoSiteLido } from './siteLido';
 
 export const GAVETA = {
   TESTAR: 'testar',
@@ -186,8 +187,10 @@ export const estadoDaFonte = fonte => {
 
 export const ehSite = fonte => fonte?.source_type === 'link';
 
+// #3543 — o site lido inteiro é chamado pelo domínio ("hub2you.ai"), sem https:// nem ?utm=; o site de antes, pelo
+// endereço colado.
 export const nomeDaFonte = fonte =>
-  fonte?.reference || fonte?.external_link || '';
+  nomeDoSiteLido(fonte) || fonte?.reference || fonte?.external_link || '';
 
 // Frase de cada versão da instrução (DECISOES.md item 6): só o que a API tem.
 // #1428 — criar e ajustar conversando dizem o mesmo. As versões 'base' (o estado de antes da primeira

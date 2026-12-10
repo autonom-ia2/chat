@@ -1608,7 +1608,7 @@
           "MOTIVO": {
             "SITE_FECHADO": {
               "TITULO": "Este site não deixa ler",
-              "TEXTO": "Muitos sites bloqueiam a leitura automática, e {nome} ainda não sabe o que está nele. Abra o site, copie o texto e cole na conversa.",
+              "TEXTO": "Muitos sites bloqueiam a leitura automática, e {nome} ainda não sabe o que está nele. Conte na conversa o que importa, como preços, horários e como comprar. Se o site é seu, peça a quem cuida dele para liberar a leitura automática.",
               "TEXTO_SEM_CONVERSA": "Muitos sites bloqueiam a leitura automática, e {nome} ainda não sabe o que está nele. Mande um arquivo com o mesmo conteúdo."
             },
             "SITE_NAO_EXISTE": {
@@ -1723,6 +1723,27 @@
               "HORARIOS": "horário",
               "CONTATO": "contato"
             }
+          },
+          "SITE_DICA": "Vou ler o site todo, até {n} páginas.",
+          "SITE_LIDO": {
+            "NOME": "{dominio} · {n} página | {dominio} · {n} páginas",
+            "VER": "Ver as {n} páginas",
+            "LISTA": "Páginas que {nome} usa",
+            "UMA_SO": "1 página · só achei esta no site",
+            "SO_A_COLADA": "Só a página “{titulo}”",
+            "CAIU_AGENDADO": "Uma página não abriu. Vou tentar de novo sozinho às {hora}. | {caiu} páginas não abriram. Vou tentar de novo sozinho às {hora}.",
+            "CAIU": "Uma página não abriu. | {caiu} páginas não abriram.",
+            "USAR_SO_A_COLADA": "Usar só a página que colei",
+            "LER_O_SITE_TODO": "Ler o site todo",
+            "SO_A_COLADA_TITULO": "Usar só a página que você colou?",
+            "SO_A_COLADA_TEXTO": "{nome} deixa de usar a outra página deste site. | {nome} deixa de usar as outras {n} páginas deste site.",
+            "SO_A_COLADA_CONFIRMAR": "Usar só a que colei",
+            "NOME_CONTINUACAO": "{dominio} · mais {n} página | {dominio} · mais {n} páginas",
+            "UMA": "1 página",
+            "CAIU_CONTAGEM": "{lidas} de {total} páginas",
+            "CAIU_TENTANDO": "Uma página não abriu. Estou tentando de novo. | {caiu} páginas não abriram. Estou tentando de novo.",
+            "LIMITE": "Já são {n} arquivos e sites. Tire um que não serve mais para ler as que faltaram.",
+            "LENDO_AS_QUE_FALTARAM": "Estou lendo a que faltou. Ela aparece na lista como mais um site. | Estou lendo as {n} que faltaram. Elas aparecem na lista como mais um site."
           }
         },
         "ONDE": {
@@ -2073,6 +2094,19 @@
                 "TEMPO": "a leitura levou mais tempo do que o permitido",
                 "FALHA": "algumas páginas não puderam ser lidas"
               }
+            },
+            "SITE": {
+              "TITULO": "Li {lidas} das {total} páginas de {site}",
+              "TEXTO": "{agente} já usa as {lidas} que li. A outra ficou de fora porque leio até {teto} páginas de cada site. | {agente} já usa as {lidas} que li. As outras {fora} ficaram de fora porque leio até {teto} páginas de cada site.",
+              "TEXTO_TAMANHO": "{agente} já usa as {lidas} que li. A outra ficou de fora porque o site tem texto demais para ler de uma vez. | {agente} já usa as {lidas} que li. As outras {fora} ficaram de fora porque o site tem texto demais para ler de uma vez.",
+              "LER": "Ler as que faltaram",
+              "LER_NOTA": "Elas entram como mais um site na lista.",
+              "DE_FORA": "Ficaram de fora:",
+              "E_MAIS": "e mais {n}"
+            },
+            "SITE_CAIU": {
+              "TITULO": "A página “{pagina}” não abriu de novo | {caiu} páginas não abriram de novo",
+              "TEXTO": "{agente} já usa as outras {lidas}. Se o que está nela importa, conte na conversa. | {agente} já usa as outras {lidas}. Se o que está nelas importa, conte na conversa."
             }
           },
           "TUDO_CERTO": "Tudo certo. {nome} usa todo o material com seus clientes."

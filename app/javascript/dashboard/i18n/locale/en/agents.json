@@ -1608,7 +1608,7 @@
           "MOTIVO": {
             "SITE_FECHADO": {
               "TITULO": "This site does not allow reading",
-              "TEXTO": "Many sites block automatic reading, and {nome} still does not know what is on it. Open the site, copy the text and paste it in the conversation.",
+              "TEXTO": "Many sites block automatic reading, and {nome} still does not know what is on it. Tell in the conversation what matters, like prices, opening hours and how to buy. If the site is yours, ask whoever runs it to allow automatic reading.",
               "TEXTO_SEM_CONVERSA": "Many sites block automatic reading, and {nome} still does not know what is on it. Send a file with the same content."
             },
             "SITE_NAO_EXISTE": {
@@ -1723,6 +1723,27 @@
               "HORARIOS": "opening hours",
               "CONTATO": "contact"
             }
+          },
+          "SITE_DICA": "I'll read the whole site, up to {n} pages.",
+          "SITE_LIDO": {
+            "NOME": "{dominio} · {n} page | {dominio} · {n} pages",
+            "VER": "See the {n} pages",
+            "LISTA": "Pages {nome} uses",
+            "UMA_SO": "1 page · the only one I found on the site",
+            "SO_A_COLADA": "Only the page “{titulo}”",
+            "CAIU_AGENDADO": "One page did not open. I'll try again on my own at {hora}. | {caiu} pages did not open. I'll try again on my own at {hora}.",
+            "CAIU": "One page did not open. | {caiu} pages did not open.",
+            "USAR_SO_A_COLADA": "Use only the page I pasted",
+            "LER_O_SITE_TODO": "Read the whole site",
+            "SO_A_COLADA_TITULO": "Use only the page you pasted?",
+            "SO_A_COLADA_TEXTO": "{nome} stops using the other page of this site. | {nome} stops using the other {n} pages of this site.",
+            "SO_A_COLADA_CONFIRMAR": "Use only the one I pasted",
+            "NOME_CONTINUACAO": "{dominio} · {n} more page | {dominio} · {n} more pages",
+            "UMA": "1 page",
+            "CAIU_CONTAGEM": "{lidas} of {total} pages",
+            "CAIU_TENTANDO": "One page did not open. I'm trying again. | {caiu} pages did not open. I'm trying again.",
+            "LIMITE": "There are already {n} files and sites. Remove one you no longer need to read the missing ones.",
+            "LENDO_AS_QUE_FALTARAM": "I'm reading the missing one. It shows up in the list as one more site. | I'm reading the {n} missing ones. They show up in the list as one more site."
           }
         },
         "ONDE": {
@@ -2073,6 +2094,19 @@
                 "TEMPO": "the reading took longer than allowed",
                 "FALHA": "some pages could not be read"
               }
+            },
+            "SITE": {
+              "TITULO": "I read {lidas} of the {total} pages of {site}",
+              "TEXTO": "{agente} already uses the {lidas} I read. The other one was left out because I read up to {teto} pages of each site. | {agente} already uses the {lidas} I read. The other {fora} were left out because I read up to {teto} pages of each site.",
+              "TEXTO_TAMANHO": "{agente} already uses the {lidas} I read. The other one was left out because the site has too much text to read at once. | {agente} already uses the {lidas} I read. The other {fora} were left out because the site has too much text to read at once.",
+              "LER": "Read the missing ones",
+              "LER_NOTA": "They come in as one more site on the list.",
+              "DE_FORA": "Left out:",
+              "E_MAIS": "and {n} more"
+            },
+            "SITE_CAIU": {
+              "TITULO": "The page “{pagina}” did not open again | {caiu} pages did not open again",
+              "TEXTO": "{agente} already uses the other {lidas}. If what is on it matters, tell it in the conversation. | {agente} already uses the other {lidas}. If what is on them matters, tell it in the conversation."
             }
           },
           "TUDO_CERTO": "All good. {nome} uses all the material with your customers."

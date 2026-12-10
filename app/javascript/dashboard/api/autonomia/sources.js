@@ -55,6 +55,8 @@ class AutonomiaSourcesAPI extends ApiClient {
         reference: descriptor.url,
         external_link: descriptor.url,
         ...(descriptor.kind && { kind: descriptor.kind }),
+        // #3543 — "Ler as que faltaram": um site novo só com as páginas que ficaram de fora deste (utils/siteLido.js).
+        ...(descriptor.continuaDe && { continua_de: descriptor.continuaDe }),
       },
     });
   }
@@ -63,8 +65,11 @@ class AutonomiaSourcesAPI extends ApiClient {
     return axios.delete(`${this.url}/${agentId}/sources/${sourceId}`);
   }
 
-  resync(agentId, sourceId) {
-    return axios.post(`${this.url}/${agentId}/sources/${sourceId}/resync`);
+  // #3543 — `soAColada` (só site): true lê só a página colada ("Usar só a página que colei"); false volta ao site todo.
+  resync(agentId, sourceId, { soAColada } = {}) {
+    const endpoint = `${this.url}/${agentId}/sources/${sourceId}/resync`;
+    if (soAColada === undefined) return axios.post(endpoint);
+    return axios.post(endpoint, { so_a_colada: soAColada });
   }
 }
 

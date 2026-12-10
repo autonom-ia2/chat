@@ -1,5 +1,5 @@
 <script setup>
-import { computed } from 'vue';
+import { computed, ref, useId } from 'vue';
 import { useI18n } from 'vue-i18n';
 import AgenteMenuMais from '../AgenteMenuMais.vue';
 import AgenteBotao from '../AgenteBotao.vue';
@@ -16,6 +16,16 @@ import {
   problemaDaFonte,
   tentandoDeNovo,
 } from '../../utils/motivoDaFonte';
+import {
+  CAIU,
+  contagemNoNome,
+  estadoDoCaiu,
+  nomeDaPagina,
+  paginasParaVer,
+  podeLerOSiteTodo,
+  podeUsarSoAColada,
+  siteLido,
+} from '../../utils/siteLido';
 import { useFusoDaConta } from '../../composables/useFusoDaConta';
 import { usePodeColocarCredito } from '../../composables/usePodeColocarCredito';
 
@@ -61,6 +71,9 @@ const emit = defineEmits([
   'corrigirEndereco',
   // O aviso do "Pronto" (fala pouco de preço…): mandar um arquivo A MAIS, sem tirar o material bom.
   'mandarNovo',
+  // #3543 — site lido inteiro: ficar só com a página colada (quem usa confirma antes) e voltar ao site todo.
+  'usarSoAColada',
+  'lerOSiteTodo',
 ]);
 
 const { t, locale } = useI18n();
@@ -93,7 +106,89 @@ const ICONE_DO_ESTADO = {
   atencao: 'i-lucide-hand',
   falha: 'i-lucide-triangle-alert',
 };
-const nome = computed(() => nomeDaFonte(props.fonte));
+const idioma = computed(() => String(locale.value).replace('_', '-'));
+// #3543 — o site lido inteiro (utils/siteLido.js): o nome é o domínio e quantas páginas ("hub2you.ai · 12 páginas"),
+// "Ver as 12 páginas" abre os títulos, e a página que não abriu fica no relógio da linha, não num cartão: quem tenta de
+// novo é o sistema (o cartão só vem quando o servidor diz que a nova tentativa também falhou). Site de antes do #3543
+// (sem `metadata.site`) segue como era.
+const lido = computed(() => siteLido(props.fonte));
+const siteProntoNaLinha = computed(
+  () => Boolean(lido.value) && estado.value === 'pronto'
+);
+const contagem = computed(() => contagemNoNome(lido.value));
+const nome = computed(() => {
+  if (lido.value?.continuaDe && lido.value.lidas.length) {
+    const n = lido.value.lidas.length;
+    return t(
+      'AGENTS.JORNADA.PAGINA.SABE.SITE_LIDO.NOME_CONTINUACAO',
+      { dominio: lido.value.dominio, n },
+      n
+    );
+  }
+  return contagem.value
+    ? t(
+        'AGENTS.JORNADA.PAGINA.SABE.SITE_LIDO.NOME',
+        { dominio: lido.value.dominio, n: contagem.value },
+        contagem.value
+      )
+    : nomeDaFonte(props.fonte);
+});
+// "Ver as 12 páginas": só os títulos das lidas, sem endereço.
+const listaId = `paginas-${useId()}`;
+const paginasAbertas = ref(false);
+const paraVer = computed(() => paginasParaVer(lido.value));
+const titulos = computed(() => (lido.value?.lidas || []).map(nomeDaPagina));
+const tituloDaColada = computed(() => titulos.value[0] || '');
+// Página que não abriu: a linha diz "11 de 12 páginas" com o relógio, e embaixo, na largura toda, "Uma página não abriu.
+// Vou tentar de novo sozinho às 15:40." Passada a hora sem notícia do servidor, "Estou tentando de novo." (a tela não
+// decide sozinha que falhou). Se a nova tentativa falhou, o cartão da gaveta traz as saídas.
+const caiu = computed(() =>
+  siteProntoNaLinha.value ? estadoDoCaiu(lido.value) : ''
+);
+const contagemDoCaiu = computed(() =>
+  t('AGENTS.JORNADA.PAGINA.SABE.SITE_LIDO.CAIU_CONTAGEM', {
+    lidas: lido.value.lidas.length,
+    total: lido.value.total,
+  })
+);
+const TEXTO_DO_CAIU = {
+  [CAIU.AGENDADO]: d =>
+    t('AGENTS.JORNADA.PAGINA.SABE.SITE_LIDO.CAIU_AGENDADO', d, d.caiu),
+  [CAIU.TENTANDO]: d =>
+    t('AGENTS.JORNADA.PAGINA.SABE.SITE_LIDO.CAIU_TENTANDO', d, d.caiu),
+  [CAIU.DESISTIU]: d =>
+    t('AGENTS.JORNADA.PAGINA.SABE.SITE_LIDO.CAIU', d, d.caiu),
+};
+const textoDoCaiu = computed(() =>
+  TEXTO_DO_CAIU[caiu.value]({
+    caiu: lido.value.caiu.length,
+    hora: horaDaNovaLeitura(
+      { nova_leitura_em: lido.value.novaTentativaEm },
+      { fuso: fuso.value, idioma: idioma.value }
+    ),
+  })
+);
+// Uma página só, sem dizer por quê (nem "só achei esta", nem "só a colada"): ao menos a contagem.
+const umaPagina = computed(
+  () =>
+    lido.value?.lidas.length === 1 &&
+    !lido.value.soAcheiEsta &&
+    !lido.value.soAColada &&
+    !caiu.value
+);
+// O que vai embaixo do nome do site pronto: a página que não abriu, "Ver as 12 páginas", "Só a página “Planos”", "só
+// achei esta" ou "1 página".
+const detalheDoSite = computed(
+  () =>
+    siteProntoNaLinha.value &&
+    Boolean(
+      caiu.value ||
+        paraVer.value ||
+        lido.value.soAColada ||
+        lido.value.soAcheiEsta ||
+        umaPagina.value
+    )
+);
 
 // #3532 — o motivo que o servidor manda (Material::Motivo) diz o que houve e o passo, com as ações que existem aqui.
 // Sem motivo conhecido (material de antes, problema da própria criação), fica o texto de antes.
@@ -115,7 +210,6 @@ const aviso = computed(() =>
       })
     : null
 );
-const idioma = computed(() => String(locale.value).replace('_', '-'));
 const textoDoMotivo = computed(() =>
   t(motivo.value.texto, {
     nome: props.nomeAgente,
@@ -166,10 +260,31 @@ const textoDoProblema = computed(() => {
   );
 });
 
+const opcoesDoSite = computed(() => {
+  if (!siteProntoNaLinha.value || !props.podeReler) return [];
+  if (podeUsarSoAColada(lido.value)) {
+    return [
+      {
+        chave: 'so-a-colada',
+        texto: t('AGENTS.JORNADA.PAGINA.SABE.SITE_LIDO.USAR_SO_A_COLADA'),
+      },
+    ];
+  }
+  return podeLerOSiteTodo(lido.value)
+    ? [
+        {
+          chave: 'site-todo',
+          texto: t('AGENTS.JORNADA.PAGINA.SABE.SITE_LIDO.LER_O_SITE_TODO'),
+        },
+      ]
+    : [];
+});
+
 const itens = computed(() => [
   ...((site.value && props.podeReler) || props.relerParado
     ? [{ chave: 'ler', texto: t('AGENTS.JORNADA.PAGINA.SABE.LER_DE_NOVO') }]
     : []),
+  ...opcoesDoSite.value,
   {
     chave: 'tirar',
     texto: t('AGENTS.JORNADA.PAGINA.SABE.TIRAR'),
@@ -177,10 +292,13 @@ const itens = computed(() => [
   },
 ]);
 
-const escolher = chave => {
-  if (chave === 'ler') emit('lerDeNovo', props.fonte);
-  else emit('tirar', props.fonte);
+const AO_ESCOLHER = {
+  ler: () => emit('lerDeNovo', props.fonte),
+  'so-a-colada': () => emit('usarSoAColada', props.fonte),
+  'site-todo': () => emit('lerOSiteTodo', props.fonte),
+  tirar: () => emit('tirar', props.fonte),
 };
+const escolher = chave => AO_ESCOLHER[chave]();
 </script>
 
 <template>
@@ -212,7 +330,24 @@ const escolher = chave => {
         <!-- #1369 — o estado é anunciado quando muda (Lendo…, Pronto); o aria-busy fica no "⋯", fora
              da região viva, para não segurar o anúncio. -->
         <span
-          v-if="!motivo"
+          v-if="!motivo && caiu"
+          data-estado-texto
+          data-caiu
+          role="status"
+          aria-live="polite"
+          class="inline-flex items-center gap-1 text-xs text-n-slate-11"
+        >
+          <span
+            aria-hidden="true"
+            class="size-3.5 shrink-0 text-n-amber-11"
+            :class="
+              caiu === 'desistiu' ? 'i-lucide-triangle-alert' : 'i-lucide-clock'
+            "
+          />
+          {{ contagemDoCaiu }}
+        </span>
+        <span
+          v-else-if="!motivo"
           data-estado-texto
           role="status"
           aria-live="polite"
@@ -276,6 +411,85 @@ const escolher = chave => {
         :aria-busy="relendo ? 'true' : undefined"
         @escolher="escolher"
       />
+    </div>
+    <div
+      v-if="detalheDoSite"
+      data-site-lido
+      class="flex flex-col items-start gap-1 ps-[3.25rem]"
+    >
+      <p
+        v-if="caiu"
+        data-caiu-texto
+        :data-caiu="caiu"
+        class="m-0 text-sm text-n-slate-12"
+      >
+        {{ textoDoCaiu }}
+      </p>
+      <template v-if="paraVer">
+        <button
+          type="button"
+          data-ver-paginas
+          :aria-expanded="paginasAbertas ? 'true' : 'false'"
+          :aria-controls="listaId"
+          class="inline-flex items-center gap-1 px-1 -ms-1 text-sm font-semibold rounded-lg min-h-11 text-n-blue-11 hover:bg-n-alpha-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+          @click="paginasAbertas = !paginasAbertas"
+        >
+          <span
+            aria-hidden="true"
+            class="size-4 transition-transform i-lucide-chevron-down motion-reduce:transition-none"
+            :class="{ 'rotate-180': paginasAbertas }"
+          />
+          {{ t('AGENTS.JORNADA.PAGINA.SABE.SITE_LIDO.VER', { n: paraVer }) }}
+        </button>
+        <ul
+          v-show="paginasAbertas"
+          :id="listaId"
+          data-paginas
+          :aria-label="
+            t('AGENTS.JORNADA.PAGINA.SABE.SITE_LIDO.LISTA', {
+              nome: nomeAgente,
+            })
+          "
+          class="flex flex-col w-full min-w-0 gap-1 p-0 pb-1 m-0 list-none"
+        >
+          <li
+            v-for="(titulo, i) in titulos"
+            :key="i"
+            class="flex items-start min-w-0 gap-2 text-sm text-n-slate-12"
+          >
+            <span
+              aria-hidden="true"
+              class="i-lucide-file-text size-4 shrink-0 mt-0.5 text-n-slate-11"
+            />
+            <span class="min-w-0 truncate">{{ titulo }}</span>
+          </li>
+        </ul>
+      </template>
+      <p
+        v-else-if="lido.soAColada"
+        data-so-a-colada
+        class="w-full min-w-0 m-0 text-xs truncate text-n-slate-11"
+      >
+        {{
+          t('AGENTS.JORNADA.PAGINA.SABE.SITE_LIDO.SO_A_COLADA', {
+            titulo: tituloDaColada,
+          })
+        }}
+      </p>
+      <p
+        v-else-if="lido.soAcheiEsta"
+        data-uma-so
+        class="m-0 text-xs text-n-slate-11"
+      >
+        {{ t('AGENTS.JORNADA.PAGINA.SABE.SITE_LIDO.UMA_SO') }}
+      </p>
+      <p
+        v-else-if="umaPagina"
+        data-uma-pagina
+        class="m-0 text-xs text-n-slate-11"
+      >
+        {{ t('AGENTS.JORNADA.PAGINA.SABE.SITE_LIDO.UMA') }}
+      </p>
     </div>
     <div v-if="motivo" class="flex flex-col items-start gap-1">
       <p
