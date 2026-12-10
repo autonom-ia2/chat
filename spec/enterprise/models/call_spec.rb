@@ -152,6 +152,18 @@ RSpec.describe Call do
         expect(linha.reload.push_event_data[:call][:id]).to eq(call.id)
       end
 
+      # #3606 (P6): quem abre a conversa no meio ou depois da ligação da agente de IA vê o que foi dito.
+      it 'carries what the AI agent and the customer said' do
+        falas = [{ 'lado' => 'agente', 'texto' => 'Oi! Aqui é a Bia.', 't' => 1 }, { 'lado' => 'cliente', 'texto' => 'Oi', 't' => 3 }]
+        call.update!(meta: { Waha::Ligacoes::Ia::Atendimento::MARCA => 7, Waha::Ligacoes::Ia::Ligacao::FALAS => falas })
+
+        expect(call.push_event_data[:falas_ao_vivo]).to eq(falas)
+      end
+
+      it 'leaves the live lines out of a call without them' do
+        expect(call.push_event_data).not_to have_key(:falas_ao_vivo)
+      end
+
       # A linha da ligação feita pelo atendente (Waha::Ligacoes::LinhaDeSaida): o mesmo resumo, com `direcao: 'saida'`.
       it 'renders the line of a call made from the panel, which carries this outgoing call (#3509)' do
         feita = create(:call, account: account, inbox: inbox, conversation: conversation, contact: contact, provider: :waha,

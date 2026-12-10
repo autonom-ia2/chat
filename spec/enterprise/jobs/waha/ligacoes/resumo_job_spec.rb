@@ -69,6 +69,8 @@ RSpec.describe Waha::Ligacoes::ResumoJob do
 
     expect { described_class.perform_now(call.id, 0, 1) }.not_to change(Notification, :count)
     expect { described_class.perform_now(call.id, 0, described_class::SEM_CREDITO_TENTATIVAS) }.not_to have_enqueued_job(described_class)
+    # Depois de um dia, não fica "sem crédito" para sempre: "Não deu", com o caminho de tentar de novo (#3606).
+    expect(estado).to eq('nao_deu')
   end
 
   it 'chave recusada: para e avisa, sem tentar de novo' do

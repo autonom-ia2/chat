@@ -78,3 +78,42 @@ describe('CallListItem: o motivo da ligação feita (#3509)', () => {
     ).toBe(0);
   });
 });
+
+// #3606 — a ligação da agente de IA na lista: ela sozinha leva o nome e o selo; a que ela passou para uma pessoa leva a
+// pessoa e "Passada pela IA" (as duas entram no filtro "Atendidas pela agente de IA").
+describe('CallListItem: a ligação da agente de IA (#3606)', () => {
+  const PAGINA = ptBR.LIGACAO_NO_PAINEL.PAGINA;
+  const recebida = {
+    direction: 'inbound',
+    status: 'completed',
+    endReason: null,
+  };
+
+  it('atendida só pela IA: o nome dela e o selo', () => {
+    const wrapper = montar({
+      ...recebida,
+      agent: null,
+      agenteIa: { id: 7, name: 'Bia' },
+    });
+
+    expect(wrapper.text()).toContain('Bia');
+    expect(wrapper.findAll('[data-selo-agente-ia]').map(s => s.text())).toEqual(
+      [CONVERSA.SELO_IA, CONVERSA.SELO_IA]
+    );
+  });
+
+  it('passada pela IA para uma pessoa: a pessoa, com "Passada pela IA"', () => {
+    const wrapper = montar({ ...recebida, agenteIa: { id: 7, name: 'Bia' } });
+
+    expect(wrapper.text()).toContain('Marina Alves');
+    expect(wrapper.findAll('[data-selo-agente-ia]').map(s => s.text())).toEqual(
+      [PAGINA.SELO_PASSADA_PELA_IA, PAGINA.SELO_PASSADA_PELA_IA]
+    );
+  });
+
+  it('atendida só por pessoa: sem selo', () => {
+    const wrapper = montar(recebida);
+
+    expect(wrapper.find('[data-selo-agente-ia]').exists()).toBe(false);
+  });
+});

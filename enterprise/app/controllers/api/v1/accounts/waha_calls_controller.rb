@@ -80,10 +80,10 @@ class Api::V1::Accounts::WahaCallsController < Api::V1::Accounts::BaseController
     head :accepted
   end
 
-  # #3508: "Tentar de novo" o resumo de uma ligação gravada (desistiu, ou a conta já pôs crédito na OpenAI). O que já
+  # #3508: "Tentar de novo" o resumo da ligação gravada ou, sem gravação, das falas da agente de IA (#3606). O que já
   # tem resumo, ou está sendo feito agora, não começa outro: a conta pagaria duas vezes.
   def resumir
-    return head :unprocessable_entity unless Waha::Ligacoes::Gravacao::GUARDADAS.include?(Waha::Ligacoes::Gravacao.estado(@call))
+    return head :unprocessable_entity unless Waha::Ligacoes::Resumo.pode_refazer?(@call)
     return head :conflict if Waha::Ligacoes::Resumo.feito_ou_fazendo?(@call)
 
     Waha::Ligacoes::Resumo.new(@call).marcar!(estado: 'fazendo')

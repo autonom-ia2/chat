@@ -56,8 +56,23 @@ const motivoDaSaida = computed(() => {
   return chave ? t(chave) : '';
 });
 
+// #3606 (P4): a ligação que a agente de IA atendeu não tem pessoa da equipe (`agent`): quem atendeu é ela, com o selo.
+// A que ela atendeu e passou para uma pessoa mostra a pessoa, com "Passada pela IA": o filtro "Atendidas pela agente de
+// IA" traz as duas, porque a IA atendeu primeiro.
+const quemAtendeu = computed(() => {
+  if (props.call.agent)
+    return {
+      ...props.call.agent,
+      ia: false,
+      passadaPelaIa: Boolean(props.call.agenteIa?.name),
+    };
+  if (props.call.agenteIa?.name)
+    return { name: props.call.agenteIa.name, avatar: '', ia: true };
+  return null;
+});
+
 const agentActionLabel = computed(() => {
-  if (!props.call.agent) return '';
+  if (!quemAtendeu.value) return '';
   if (kind.value === CALL_KIND.OUTGOING) return t('CALLS_PAGE.ROW.DIALED_BY');
   // Ligação feita pela caixa WAHA sem resposta: quem ligou e o motivo (#3509).
   if (kind.value === CALL_KIND.NO_REPLY && motivoDaSaida.value) {
@@ -166,13 +181,25 @@ const conversationRoute = computed(() => ({
             {{ agentActionLabel }}
           </span>
           <Avatar
-            :src="call.agent.avatar"
-            :name="call.agent.name"
+            :src="quemAtendeu.avatar"
+            :name="quemAtendeu.name"
             :size="20"
             rounded-full
           />
           <span class="text-body-main text-n-slate-12 min-w-0 break-words">
-            {{ call.agent.name }}
+            {{ quemAtendeu.name }}
+          </span>
+          <span
+            v-if="quemAtendeu.ia || quemAtendeu.passadaPelaIa"
+            class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-label-small bg-n-teal-3 text-n-teal-11 shrink-0"
+            data-selo-agente-ia
+          >
+            <Icon icon="i-lucide-sparkles" class="size-3" />
+            {{
+              quemAtendeu.ia
+                ? t('LIGACAO_NO_PAINEL.CONVERSA.SELO_IA')
+                : t('LIGACAO_NO_PAINEL.PAGINA.SELO_PASSADA_PELA_IA')
+            }}
           </span>
           <span
             v-if="motivoDaSaida"
@@ -256,20 +283,32 @@ const conversationRoute = computed(() => ({
             </span>
             <span class="flex items-center gap-1.5 min-w-16 shrink-[20]">
               <Avatar
-                :src="call.agent.avatar"
-                :name="call.agent.name"
+                :src="quemAtendeu.avatar"
+                :name="quemAtendeu.name"
                 :size="20"
                 rounded-full
               />
               <span
                 v-tooltip.top="{
-                  content: call.agent.name,
+                  content: quemAtendeu.name,
                   delay: { show: 500, hide: 0 },
                 }"
                 class="text-body-main truncate text-n-slate-12 min-w-0"
               >
-                {{ call.agent.name }}
+                {{ quemAtendeu.name }}
               </span>
+            </span>
+            <span
+              v-if="quemAtendeu.ia || quemAtendeu.passadaPelaIa"
+              class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-label-small bg-n-teal-3 text-n-teal-11 shrink-0"
+              data-selo-agente-ia
+            >
+              <Icon icon="i-lucide-sparkles" class="size-3" />
+              {{
+                quemAtendeu.ia
+                  ? t('LIGACAO_NO_PAINEL.CONVERSA.SELO_IA')
+                  : t('LIGACAO_NO_PAINEL.PAGINA.SELO_PASSADA_PELA_IA')
+              }}
             </span>
             <span
               v-if="motivoDaSaida"

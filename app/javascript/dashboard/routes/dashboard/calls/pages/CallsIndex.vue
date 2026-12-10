@@ -50,6 +50,11 @@ const isVoiceEnabled = computed(
     ) && voiceInboxes.value.length > 0
 );
 
+// #3606 (P4): com a agente de voz ligada na conta, o filtro das ligações que ela atendeu fica à vista.
+const comAgenteIa = computed(() =>
+  isFeatureEnabledonAccount.value(accountId.value, FEATURE_FLAGS.AGENTE_DE_VOZ)
+);
+
 const calls = computed(() => callHistoryStore.records);
 // #3508: o resumo das ligações parado pela chave da OpenAI da conta vira uma faixa só, no topo.
 const problemaDaChave = computed(() => problemaDaChaveNaLista(calls.value));
@@ -149,6 +154,7 @@ onMounted(async () => {
         :agents="agents"
         :inboxes="voiceInboxes"
         :show-assignee="isAdmin"
+        :com-agente-ia="comAgenteIa"
       />
       <FaixaDoResumo
         v-if="problemaDaChave && !isFetching"

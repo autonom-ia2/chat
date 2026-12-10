@@ -27,6 +27,11 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
+  // #3606 (P4): a conta tem agente de voz: "Atendidas pela agente de IA" fica à mão, ao lado de "Perdidas".
+  comAgenteIa: {
+    type: Boolean,
+    default: false,
+  },
 });
 
 const activity = defineModel('activity', { type: String, default: null });
@@ -41,9 +46,9 @@ const ACTIVITY_ICONS = {
   incoming: 'i-lucide-phone-incoming',
   outgoing: 'i-lucide-phone-outgoing',
   in_progress: 'i-lucide-phone-call',
+  agente_ia: 'i-lucide-sparkles',
 };
 
-const BASE_ACTIVITIES = ['missed', 'no_reply'];
 const OTHER_ACTIVITIES = ['incoming', 'outgoing', 'in_progress'];
 
 // A single open-menu identifier keeps the three dropdowns mutually exclusive:
@@ -61,15 +66,23 @@ const closeOnOutside = name => {
   if (openMenu.value === name) openMenu.value = null;
 };
 
-const activityLabel = value => t(`CALLS_PAGE.FILTERS.${value.toUpperCase()}`);
+const activityLabel = value =>
+  value === 'agente_ia'
+    ? t('LIGACAO_NO_PAINEL.PAGINA.FILTRO_AGENTE_IA')
+    : t(`CALLS_PAGE.FILTERS.${value.toUpperCase()}`);
 
 const activeChipLabel = computed(() => {
   const label = activityLabel(activity.value);
   return props.totalCount === null ? label : `${label} (${props.totalCount})`;
 });
 
+const baseActivities = computed(() =>
+  props.comAgenteIa
+    ? ['missed', 'no_reply', 'agente_ia']
+    : ['missed', 'no_reply']
+);
 const inactiveChips = computed(() =>
-  BASE_ACTIVITIES.filter(value => value !== activity.value)
+  baseActivities.value.filter(value => value !== activity.value)
 );
 
 const otherActivityItems = computed(() =>
@@ -180,10 +193,18 @@ const applyMoreFilter = ({ action, value }) => {
         color="slate"
         size="sm"
         :icon="ACTIVITY_ICONS[chip]"
-        :label="activityLabel(chip)"
         class="shrink-0 text-n-slate-11 !h-7 !px-2"
         @click="setActivity(chip)"
-      />
+      >
+        <!-- #3606: no celular, o filtro da agente cabe na linha dos outros. -->
+        <template v-if="chip === 'agente_ia'">
+          <span class="sm:hidden">
+            {{ t('LIGACAO_NO_PAINEL.PAGINA.FILTRO_AGENTE_IA_CURTO') }}
+          </span>
+          <span class="hidden sm:inline">{{ activityLabel(chip) }}</span>
+        </template>
+        <template v-else>{{ activityLabel(chip) }}</template>
+      </Button>
       <OnClickOutside
         class="relative shrink-0"
         @trigger="closeOnOutside('activity')"

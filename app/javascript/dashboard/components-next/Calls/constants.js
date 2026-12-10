@@ -60,4 +60,6 @@ export const CALL_ACTIVITY_PARAMS = {
   incoming: { direction: VOICE_CALL_DIRECTION.INBOUND },
   outgoing: { direction: VOICE_CALL_DIRECTION.OUTBOUND },
   in_progress: { status: VOICE_CALL_STATUS.IN_PROGRESS },
+  // #3606 (P4): atendidas pela agente de IA (CallFinder#filter_by_agente_ia).
+  agente_ia: { agente_ia: true },
 };
