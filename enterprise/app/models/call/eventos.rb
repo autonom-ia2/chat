@@ -11,7 +11,8 @@
 #   Também quando fica pronto depois de um "Tentar de novo".
 #
 # Uma vez por ligação e por tipo: a marca fica em `meta['eventos']`, gravada por uma escrita condicional antes do
-# despacho; quem chega depois (o resumo refeito, o commit repetido) não despacha de novo. A Automação ainda tem a marca
+# despacho; quem chega depois (o resumo refeito, o commit repetido) não despacha de novo. O despacho que falha devolve a
+# marca. A Automação ainda tem a marca
 # dela (`<tipo>:<id da ligação>`), que não deixa a mesma automação começar duas vezes pelo mesmo fato.
 #
 # Os ganchos ficam aqui (depois do commit) e no Resumo#marcar!, fora do fim da ligação (Waha::Ligacoes::Fim e Status):
@@ -63,8 +64,16 @@ module Call::Eventos
     avisar(Events::Types::LIGACAO_PERDIDA)
   end
 
+  # O despacho que falha (a fila fora do ar) devolve a marca: o próximo que chegar (o resumo refeito) avisa de novo.
   def avisar(evento)
-    Rails.configuration.dispatcher.dispatch(evento, Time.zone.now, call: self) if marcar_evento(evento)
+    return unless marcar_evento(evento)
+
+    begin
+      Rails.configuration.dispatcher.dispatch(evento, Time.zone.now, call: self)
+    rescue StandardError
+      desmarcar_evento(evento)
+      raise
+    end
   rescue StandardError => e
     Rails.logger.error("[ligacao][evento] não avisou evento=#{evento} call=#{id} #{e.class} em #{e.backtrace&.first}")
   end
@@ -80,6 +89,13 @@ module Call::Eventos
                              ]) == 1
     lembrar_marca(marca) if gravou
     gravou
+  end
+
+  def desmarcar_evento(evento)
+    self.class.where(id: id).update_all(['meta = meta #- ARRAY[?, ?]::text[]', CHAVE, evento]) # rubocop:disable Rails/SkipsModelValidations
+    atual = meta.to_h
+    self.meta = atual.merge(CHAVE => atual[CHAVE].to_h.except(evento))
+    clear_attribute_changes(%i[meta])
   end
 
   def lembrar_marca(marca)

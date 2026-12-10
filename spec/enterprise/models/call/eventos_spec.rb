@@ -145,5 +145,23 @@ RSpec.describe Call::Eventos do
 
     expect { call.update!(status: 'no_answer') }.not_to raise_error
     expect(call.reload.status).to eq('no_answer')
+    expect(call.meta.dig('eventos', Events::Types::LIGACAO_PERDIDA)).to be_nil
+  end
+
+  it 'o resumo cujo aviso falhou avisa quando fica pronto de novo' do
+    call = ligacao(direction: :outgoing, status: 'completed', started_at: 2.minutes.ago, duration_seconds: 90)
+    resumo = Waha::Ligacoes::Resumo.new(call)
+    evento = Events::Types::LIGACAO_ENCERRADA_COM_RESUMO
+    chamadas = 0
+    allow(dispatcher).to receive(:dispatch).with(evento, anything, anything) do
+      chamadas += 1
+      raise StandardError if chamadas == 1
+    end
+
+    resumo.marcar!(estado: 'pronto', quis: 'Cotação')
+    resumo.marcar!(estado: 'pronto', quis: 'Cotação')
+
+    expect(chamadas).to eq(2)
+    expect(call.reload.meta.dig('eventos', evento)).to be_present
   end
 end

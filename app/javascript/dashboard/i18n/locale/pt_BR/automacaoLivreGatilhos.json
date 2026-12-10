@@ -166,9 +166,10 @@
     "GATILHO_DE_LIGACAO": {
       "AVISO_RECEBIDA": "Começa assim que o telefone toca, antes de alguém atender. Uma mensagem posta aqui chega ao cliente com a ligação ainda tocando. Para falar com quem ficou sem resposta, escolha Quando o cliente liga e ninguém atende. Ligação de vídeo ou de grupo não conta.",
       "AVISO_PERDIDA": "É a ligação que aparece como Ligação perdida na conversa: o cliente ligou e ninguém falou com ele. Também conta quando alguém recusa a ligação no painel. Não conta se alguém atendeu, pela equipe, pela agente de IA ou no celular da empresa.",
-      "AVISO_COM_RESUMO": "Vale para toda ligação que tem resumo na conversa: a atendida pela equipe ou pela agente de IA, recebida ou feita. O resumo que fica pronto mais de um dia depois da ligação não conta.",
-      "RESUMO_SEM_CHAVE": "Este gatilho só funciona com o resumo das ligações ativado. Sem ele, a automação nunca começa.",
-      "RESUMO_SEM_CHAVE_EQUIPE": "Este gatilho só funciona com o resumo das ligações ativado. Peça para {nome} ativar."
+      "AVISO_COM_RESUMO": "Vale para toda ligação que tem resumo na conversa: a atendida pela equipe ou pela agente de IA, recebida ou feita. Ligação de mais de um dia atrás não conta, mesmo que o resumo saia agora.",
+      "RESUMO_SEM_CHAVE": "Esta opção só funciona com o resumo das ligações ativado. Sem ele, a automação nunca começa.",
+      "RESUMO_SEM_CHAVE_EQUIPE": "Esta opção só funciona com o resumo das ligações ativado. Peça para {nome} ativar.",
+      "RESUMO_NOUTRA_ABA": "Abrimos a página da chave noutra aba. Depois de colar a chave, volte para esta aba: o aviso some sozinho."
     },
     "GATILHO_DE_REUNIAO": {
       "QUALQUER_PAGINA": "Qualquer página",

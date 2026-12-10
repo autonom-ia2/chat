@@ -108,10 +108,10 @@ RSpec.describe Autonomia::Automacao::Ligacao, :automacao_motor do
       Autonomia::Automacao::ConversasDoEnsaio.new(gatilho: { 'tipo' => tipo }, conta: account, usuario: admin).motivo(conversa, nil, nil)
     end
 
-    expect(described_class::TIPOS.map(&motivo)).to all(eq('sem_ligacao'))
+    expect(described_class::TIPOS.map(&motivo)).to eq(%w[sem_ligacao_recebida sem_ligacao_perdida sem_ligacao_com_resumo])
 
     ligacao(status: 'no_answer')
 
-    expect(described_class::TIPOS.map(&motivo)).to eq([nil, nil, 'sem_ligacao'])
+    expect(described_class::TIPOS.map(&motivo)).to eq([nil, nil, 'sem_ligacao_com_resumo'])
   end
 end

@@ -12,6 +12,8 @@ module Autonomia::Automacao::Ligacao
   PERDIDA = Events::Types::LIGACAO_PERDIDA
   COM_RESUMO = Events::Types::LIGACAO_ENCERRADA_COM_RESUMO
   TIPOS = [RECEBIDA, PERDIDA, COM_RESUMO].freeze
+  # O "não entraria" do ensaio na conversa sem a ligação do gatilho, um texto por gatilho.
+  FORA_DO_ENSAIO = { RECEBIDA => 'sem_ligacao_recebida', PERDIDA => 'sem_ligacao_perdida', COM_RESUMO => 'sem_ligacao_com_resumo' }.freeze
   # A flag das ligações pelo painel (Waha::Ligacoes::Chave::FLAG, no overlay).
   FLAG = 'ligacoes_no_painel'.freeze
   GRUPO = 'ligacao'.freeze

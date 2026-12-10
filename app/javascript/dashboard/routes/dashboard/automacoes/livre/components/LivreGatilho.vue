@@ -1,10 +1,11 @@
 <script setup>
-import { computed, useId } from 'vue';
+import { computed, onBeforeUnmount, ref, useId } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { useRoute, useRouter } from 'vue-router';
+import { useRouter } from 'vue-router';
 import { useMapGetter } from 'dashboard/composables/store';
 import { usePermissionGranted } from 'dashboard/composables/useCanManage';
 import Button from 'dashboard/components-next/button/Button.vue';
+import AutomacoesAPI from 'dashboard/api/autonomia/automacoes';
 import Input from 'dashboard/components-next/input/Input.vue';
 import ChoiceSelect from 'dashboard/components-next/choice-select/ChoiceSelect.vue';
 import LivreDuracao from './LivreDuracao.vue';
@@ -118,7 +119,8 @@ const avisoDeTempo = computed(() => {
 // #3637: os gatilhos da ligação dizem o que conta, em cinza (explicação). O do
 // resumo sem a chave da OpenAI da conta nunca dispara: aí o aviso é âmbar e leva
 // a ativar o resumo (quem troca a chave) ou diz a quem pedir (os outros). A
-// página da chave abre noutra aba, para não perder a automação montada.
+// página da chave abre noutra aba, sem "voltar" (a automação montada fica nesta);
+// quando esta aba volta a aparecer, o editor pergunta de novo e o aviso muda sozinho.
 const L = 'AUTOMACAO_LIVRE.GATILHO_DE_LIGACAO';
 const RESUMO_PRONTO = 'ligacao.encerrada_com_resumo';
 const AVISOS_DA_LIGACAO = {
@@ -126,20 +128,22 @@ const AVISOS_DA_LIGACAO = {
   'ligacao.perdida': `${L}.AVISO_PERDIDA`,
   [RESUMO_PRONTO]: `${L}.AVISO_COM_RESUMO`,
 };
-const route = useRoute();
 const router = useRouter();
 const agentes = useMapGetter('agents/getAgents');
 const resolveAChave = usePermissionGranted('integration_manage');
+const resumoRelido = ref(null);
+const foiAtivar = ref(false);
 const resumoSemChave = computed(
   () =>
     props.modelValue?.tipo === RESUMO_PRONTO &&
-    props.resumoDasLigacoes === 'sem_chave'
+    (resumoRelido.value || props.resumoDasLigacoes) === 'sem_chave'
 );
 const avisoDaLigacao = computed(() => {
   if (!resumoSemChave.value) {
     const chave = AVISOS_DA_LIGACAO[props.modelValue?.tipo];
     return chave ? t(chave) : null;
   }
+  if (foiAtivar.value) return t(`${L}.RESUMO_NOUTRA_ABA`);
   if (resolveAChave.value) return t(`${L}.RESUMO_SEM_CHAVE`);
   return t(`${L}.RESUMO_SEM_CHAVE_EQUIPE`, {
     nome:
@@ -147,10 +151,21 @@ const avisoDaLigacao = computed(() => {
       t('LIGACAO_NO_PAINEL.GRAVACAO.QUEM_ADMINISTRA'),
   });
 });
-const ativarOResumo = () => {
-  const { rota } = destinoDaChave('sem_chave', route.path);
-  window.open(router.resolve(rota).href, '_blank', 'noopener');
+const reler = () => {
+  if (document.visibilityState !== 'visible') return;
+  AutomacoesAPI.passos()
+    .then(({ data }) => {
+      resumoRelido.value = data.resumo_das_ligacoes;
+    })
+    .catch(() => {});
 };
+const ativarOResumo = () => {
+  const { rota } = destinoDaChave('sem_chave');
+  window.open(router.resolve(rota).href, '_blank', 'noopener');
+  if (!foiAtivar.value) document.addEventListener('visibilitychange', reler);
+  foiAtivar.value = true;
+};
+onBeforeUnmount(() => document.removeEventListener('visibilitychange', reler));
 
 // Dias: o "parado" conta de 1 dia em diante; o de data aceita 0 (o próprio dia).
 const MAXIMO_DE_DIAS = 365;
@@ -617,7 +632,7 @@ const mudar = (nome, valor) => {
     <div
       v-if="avisoDaLigacao"
       data-aviso-ligacao
-      role="status"
+      :role="resumoSemChave ? 'status' : undefined"
       :class="
         resumoSemChave
           ? 'flex flex-col gap-3 px-4 py-3 rounded-xl bg-n-amber-3 text-n-amber-12'
@@ -626,7 +641,7 @@ const mudar = (nome, valor) => {
     >
       <p :id="idAvisoDaLigacao" class="m-0 text-sm">{{ avisoDaLigacao }}</p>
       <Button
-        v-if="resumoSemChave && resolveAChave"
+        v-if="resumoSemChave && resolveAChave && !foiAtivar"
         :label="$t('LIGACAO_NO_PAINEL.GRAVACAO.ATIVAR')"
         icon="i-lucide-key-round"
         size="sm"

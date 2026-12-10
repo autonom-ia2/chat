@@ -1,4 +1,4 @@
-import { mount } from '@vue/test-utils';
+import { flushPromises, mount } from '@vue/test-utils';
 import { createStore } from 'vuex';
 import LivreGatilho from '../components/LivreGatilho.vue';
 
@@ -14,12 +14,15 @@ vi.mock('vue-i18n', () => ({
 
 const abrir = vi.fn();
 vi.mock('vue-router', () => ({
-  useRoute: () => ({ path: '/app/accounts/1/automacoes/livre/9' }),
   useRouter: () => ({
     resolve: rota => ({
-      href: `/rota/${rota.name}?voltar=${rota.query.voltar}`,
+      href: `/rota/${rota.name}?${new URLSearchParams(rota.query)}`,
     }),
   }),
+}));
+const passos = vi.fn();
+vi.mock('dashboard/api/autonomia/automacoes', () => ({
+  default: { passos: (...args) => passos(...args) },
 }));
 
 const GATILHOS = [
@@ -88,20 +91,31 @@ describe('gatilhos da ligação', () => {
     expect(wrapper.find('[data-ativar-resumo]').exists()).toBe(false);
   });
 
-  it('o resumo sem a chave avisa e leva quem pode à página da chave, noutra aba', async () => {
+  it('o resumo sem a chave avisa e leva quem pode à página da chave, noutra aba; ao voltar, o aviso some', async () => {
+    passos.mockResolvedValue({ data: { resumo_das_ligacoes: 'ativo' } });
     const wrapper = montar('ligacao.encerrada_com_resumo', 'sem_chave');
-    const aviso = wrapper.find('[data-aviso-ligacao]');
+    const aviso = () => wrapper.find('[data-aviso-ligacao]');
 
-    expect(aviso.classes()).toContain('bg-n-amber-3');
-    expect(aviso.text()).toContain(`${L}.RESUMO_SEM_CHAVE`);
+    expect(aviso().classes()).toContain('bg-n-amber-3');
+    expect(aviso().text()).toContain(`${L}.RESUMO_SEM_CHAVE`);
 
     await wrapper.find('[data-ativar-resumo]').trigger('click');
 
     expect(abrir).toHaveBeenCalledWith(
-      '/rota/settings_applications_integration?voltar=/app/accounts/1/automacoes/livre/9',
+      '/rota/settings_applications_integration?',
       '_blank',
       'noopener'
     );
+    expect(aviso().text()).toBe(`${L}.RESUMO_NOUTRA_ABA`);
+    expect(wrapper.find('[data-ativar-resumo]').exists()).toBe(false);
+
+    document.dispatchEvent(new Event('visibilitychange'));
+    await flushPromises();
+
+    expect(passos).toHaveBeenCalled();
+    expect(aviso().text()).toBe(`${L}.AVISO_COM_RESUMO`);
+    expect(aviso().classes()).not.toContain('bg-n-amber-3');
+    wrapper.unmount();
   });
 
   it('quem não pode colocar a chave sabe a quem pedir, sem botão', () => {

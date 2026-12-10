@@ -28,7 +28,7 @@ class Autonomia::Automacao::ConversasDoEnsaio
   def motivo(conversa, mensagem, _fato)
     faltando = ::Autonomia::Automacao::MensagemDoGatilho.faltando(@tipo, mensagem)
     return faltando if faltando
-    return 'sem_ligacao' if sem_ligacao?(conversa)
+    return ::Autonomia::Automacao::Ligacao::FORA_DO_ENSAIO[@tipo] if sem_ligacao?(conversa)
 
     'resposta_automatica' if ::Autonomia::Automacao::Escuta.resposta_automatica?(conversa, @tipo, mensagem)
   end
