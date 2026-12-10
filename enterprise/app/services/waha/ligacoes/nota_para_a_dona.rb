@@ -19,17 +19,15 @@ class Waha::Ligacoes::NotaParaADona
     new(call).escrever
   end
 
-  # O resumo ainda vem: sendo feito agora, ou a gravação chegou (ou ainda pode chegar) e o resumo não começou. A garantia
-  # espera por ele em vez de escrever "o resumo não ficou pronto" um minuto antes de ele ficar pronto.
+  # O resumo ainda vem: sendo feito agora, ou a ligação gravada acabou há pouco e ele ainda não começou. A garantia espera
+  # por ele em vez de escrever "o resumo não ficou pronto" um minuto antes de ele ficar pronto. O resumo que não começou
+  # até ESPERA_DA_GRAVACAO depois do fim se perdeu: a garantia escreve sem ele.
   def self.resumo_a_caminho?(call)
     estado = Waha::Ligacoes::Resumo.estado(call)
     return !Waha::Ligacoes::Resumo.preso?(call) if estado == 'fazendo'
-    return false unless estado.nil?
+    return false if estado.present? || Waha::Ligacoes::Gravacao.estado(call) == 'nao_gravada'
 
-    gravacao = call.meta.to_h.dig(Waha::Ligacoes::Gravacao::CHAVE, 'estado')
-    return false if gravacao == 'nao_gravada'
-
-    gravacao.present? || acabou_ha_pouco?(call)
+    acabou_ha_pouco?(call)
   end
 
   def self.acabou_ha_pouco?(call)
