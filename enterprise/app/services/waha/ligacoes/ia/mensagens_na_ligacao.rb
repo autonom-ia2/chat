@@ -1,5 +1,5 @@
 # O cliente escreve no WhatsApp durante a ligação com a agente (#3606 C4): a Ponte olha a conversa a cada A_CADA
-# segundos e põe cada mensagem nova na conversa da Realtime (Voz::ChegouNaLigacao: a leitura guardada, ou a imagem crua
+# segundos e entrega cada mensagem nova ao motor de voz (Voz::ChegouNaLigacao: a leitura guardada, ou a imagem crua
 # quando não há leitura). O agente de texto segura a resposta enquanto isso (Voz::NaLigacao).
 #
 # Por que olhar e não esperar um evento: nenhum evento de mensagem criada chega à ponte hoje (a ActionCable é por pessoa
@@ -22,9 +22,9 @@ module Waha::Ligacoes::Ia::MensagensNaLigacao
       itens = mensagens_novas
       next if itens.empty?
 
-      itens.each { |item| enviar_ia(type: 'conversation.item.create', item: item) }
+      para_a_voz { |voz| voz.chegou(itens) }
       Rails.logger.info("[voz] chegou na ligação call=#{@call_id} itens=#{itens.size}")
-      enviar_ia(Autonomia::Agents::Voz::Sessao.orientar(CHEGOU)) if todos_calados?
+      para_a_voz { |voz| voz.orientar(CHEGOU) } if todos_calados?
     end
   end
 

@@ -36,11 +36,12 @@ class Waha::Ligacoes::Ia::Ligacao
     @custo = 0.0
   end
 
+  # O que o motor de voz precisa para configurar a sessão: quem fala, a instrução e as ferramentas.
   def sessao
     @vista = @call.conversation.messages.maximum(:id).to_i
     @call.merge_meta!(DESDE => @vista)
     instrucoes = Autonomia::Agents::Voz::Instrucao.para(agent: @agent, conversation: @call.conversation)
-    Sessao.configurar(agent: @agent, instrucoes: instrucoes, ferramentas: @ferramentas.schemas)
+    { agent: @agent, instrucoes: instrucoes, ferramentas: @ferramentas.schemas }
   end
 
   def saudacao
