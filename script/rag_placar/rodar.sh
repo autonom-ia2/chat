@@ -30,7 +30,11 @@ GRAVAR='c = InstallationConfig.find_or_initialize_by(name: %q(CAPTAIN_OPEN_AI_AP
 "$AMBIENTE" runner "CHAVE = \$stdin.read.strip; abort(%q(chave vazia no stdin)) if CHAVE.empty?; $GRAVAR"
 
 for base in "$@"; do
-  IFS=: read -r tipo arquivos perguntas <<<"$base"
+  # tipo até o primeiro ":", perguntas depois do último: o arquivo pode ser um endereço (http://127.0.0.1:porta/...).
+  tipo=${base%%:*}
+  resto=${base#*:}
+  perguntas=${resto##*:}
+  arquivos=${resto%:*}
   IFS=, read -r -a lista <<<"$arquivos"
   # Base do sistema (linha de base de 09/12): `guia:<guia-produto.md>:<perguntas>` e `contratado/<modelo>::<perguntas>`
   # semeiam pelo caminho real de produção (semear_base_do_sistema.rb) e medem com o corte do prompt e com e sem a busca
@@ -41,7 +45,21 @@ for base in "$@"; do
     AGENTE=$agente PERGUNTAS=$perguntas SAIDA="$SAIDA/${tipo//\//-}" "$AMBIENTE" runner script/rag_placar/medir_base_do_sistema.rb
     continue
   fi
-  agente=$("$AMBIENTE" runner script/rag_placar/ingerir.rb "$tipo" "${lista[@]}" | tail -1 | ruby -rjson -e 'puts JSON.parse($stdin.read)["agente"]')
-  echo "== $tipo (${#lista[@]} arquivo(s)) agente=$agente"
-  AGENTES=$agente PERGUNTAS=$perguntas SAIDA="$SAIDA/$tipo" "$AMBIENTE" rake autonomia:rag:placar
+  # Medida por formato (09/12): `link+pdf-certo:...` dá um rótulo à base (o mesmo tipo com vários arquivos ou endereços);
+  # o material é ingerido como `link`.
+  rotulo=${tipo//+/-}
+  tipo=${tipo%%+*}
+  ingestao=$("$AMBIENTE" runner script/rag_placar/ingerir.rb "$tipo" "${lista[@]}" | tail -1)
+  agente=$(ruby -rjson -e 'puts JSON.parse(ARGV[0])["agente"]' "$ingestao")
+  echo "== $rotulo (${#lista[@]} arquivo(s)) $ingestao"
+  # MEDIR_COMO_SISTEMA=1: mede pelo medir_base_do_sistema.rb (continuação com `antes:`, reescrita da busca e o corte do
+  # prompt, como no atendimento), só com a busca híbrida, e repete a resposta RODADAS vezes (o juiz oscila, #3583).
+  if [ "${MEDIR_COMO_SISTEMA:-}" = 1 ]; then
+    for rodada in $(seq 1 "${RODADAS:-1}"); do
+      AGENTE=$agente PERGUNTAS=$perguntas VARIANTES=hibrida SAIDA="$SAIDA/$rotulo/r$rodada" \
+        "$AMBIENTE" runner script/rag_placar/medir_base_do_sistema.rb
+    done
+    continue
+  fi
+  AGENTES=$agente PERGUNTAS=$perguntas SAIDA="$SAIDA/$rotulo" "$AMBIENTE" rake autonomia:rag:placar
 done

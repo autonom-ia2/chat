@@ -101,7 +101,7 @@
       "ATTACH": {
         "LABEL": "Anexar arquivo",
         "KNOWLEDGE": "Para ela saber",
-        "KNOWLEDGE_HINT": "Vira conhecimento do agente (PDF, DOCX, XLSX, TXT, JSON, imagem)",
+        "KNOWLEDGE_HINT": "Vira conhecimento do agente (PDF, DOCX, XLSX, CSV, PPTX, TXT, JSON, imagem)",
         "MEDIA": "Para ela enviar",
         "MEDIA_HINT": "Material que o agente envia ao cliente",
         "ATTACHED": "Arquivo anexado ao agente.",
@@ -267,7 +267,7 @@
       "LINK_PLACEHOLDER": "https://exemplo.com/pagina",
       "FILE_PLACEHOLDER": "Nenhum arquivo selecionado",
       "CHOOSE_FILE": "Escolher arquivo",
-      "FORMATS_HINT": "PDF, TXT, MD, JSON e links funcionam bem. XLSX e DOCX estão em beta e podem extrair menos conteúdo.",
+      "FORMATS_HINT": "PDF, Word, Excel, CSV, PowerPoint, TXT, MD, JSON e links.",
       "BETA": "beta",
       "REMOVE": "Remover",
       "RESYNC": "Sincronizar novamente",
@@ -361,7 +361,7 @@
       "BLOCKED_RESEND": "Algum material precisa da sua atenção antes de continuar.",
       "BLOCKED_REVIEWING": "Revisando seus materiais… leva só um instante.",
       "BLOCKED_EMPTY": "Adicione um material ou use 'Pular' se a Iris não precisa de base.",
-      "FAILED_REASON": "Não conseguimos ler este arquivo. Verifique se tem menos de 25MB, não está protegido por senha e usa um formato suportado (PDF, DOCX, XLSX, TXT, MD, JSON) e envie de novo.",
+      "FAILED_REASON": "Não conseguimos ler este arquivo. Verifique se tem menos de 25MB, não está protegido por senha e usa um formato suportado (PDF, DOCX, XLSX, CSV, PPTX, TXT, MD, JSON) e envie de novo.",
       "STEP_PROMPT": "Posso usar seus materiais para a Iris aprender? Anexe arquivos ou pule esta etapa."
     },
     "CHANNELS": {
@@ -3449,10 +3449,10 @@
         "MATERIAL": {
           "ANEXAR": "Anexar para eu ler",
           "TEXTO": "Um arquivo com o que só vale para este post ou anúncio (tabela de tamanhos, prazo, regulamento). Eu leio só para responder os comentários dele.",
-          "TIPOS": "PDF, Word, Excel, texto ou JSON.",
+          "TIPOS": "PDF, Word, Excel, CSV, PowerPoint, texto ou JSON.",
           "VAZIO": "Nenhum arquivo só deste post ainda.",
           "ENVIANDO": "Enviando…",
-          "ERRO_ENVIO": "Não consegui receber o arquivo. Tente outro em PDF, Word, Excel ou texto.",
+          "ERRO_ENVIO": "Não consegui receber o arquivo. Tente outro em PDF, Word, Excel, CSV, PowerPoint ou texto.",
           "SEM_AGENTE": "Sem agente na caixa, ninguém lê o arquivo. Crie um agente primeiro.",
           "ERRO_TIRAR": "Não consegui tirar o arquivo. Tente de novo.",
           "ERRO_LISTA": "Não consegui ver os arquivos deste post agora.",

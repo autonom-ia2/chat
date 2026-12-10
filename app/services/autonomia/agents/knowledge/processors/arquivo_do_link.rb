@@ -9,7 +9,9 @@ class Autonomia::Agents::Knowledge::Processors::ArquivoDoLink < SimpleDelegator
   TIPOS = {
     'application/pdf' => 'pdf',
     'application/vnd.openxmlformats-officedocument.wordprocessingml.document' => 'docx',
-    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' => 'xlsx'
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' => 'xlsx',
+    # #3536 (PR 2b) — a apresentação passa a ser material da base, pela tela e pelo link.
+    'application/vnd.openxmlformats-officedocument.presentationml.presentation' => 'pptx'
   }.freeze
 
   # O arquivo do link, no formato que os processadores leem de `@source.file`.
@@ -23,7 +25,7 @@ class Autonomia::Agents::Knowledge::Processors::ArquivoDoLink < SimpleDelegator
     end
   end
 
-  # 'pdf', 'docx', 'xlsx' ou nil (página, vídeo, zip comum, qualquer outra coisa).
+  # 'pdf', 'docx', 'xlsx', 'pptx' ou nil (página, vídeo, zip comum, qualquer outra coisa).
   def self.tipo(io)
     io.rewind
     TIPOS[Marcel::MimeType.for(io).to_s]

@@ -57,8 +57,10 @@ module Waha::Ligacoes::Ia::EventosDaRealtime
     fala('agente', evento['transcript'])
   end
 
+  # A detecção de voz da OpenAI ouviu o cliente: o áudio dele chega (#3606 V6, "sem som" é nunca ter ouvido).
   def comecou_a_falar(_evento)
     @cliente_falando = true
+    @cliente_falou = true
     cliente_falou(interrompe: true)
   end
 
@@ -75,8 +77,16 @@ module Waha::Ligacoes::Ia::EventosDaRealtime
     resposta_pronta(evento['response'].to_h)
   end
 
+  # O crédito da chave acabou no meio da ligação (#3606 V1/P3): a agente ficaria muda até o cliente desistir. Termina
+  # como "sem crédito", e o fim ruim leva o cliente para o WhatsApp e avisa a equipe. Os outros erros (um truncate fora
+  # de hora, por exemplo) não param a conversa.
   def errou(evento)
     Rails.logger.warn("[voz] OpenAI call=#{@call_id} code=#{evento.dig('error', 'code')}")
+    terminar(:sem_credito) if sem_credito?(evento['error'])
+  end
+
+  def sem_credito?(erro)
+    [erro.to_h['code'], erro.to_h['type']].compact.map(&:to_s).intersect?(Crm::Ai::ResponsesClient::Error::SEM_CREDITO)
   end
 
   def ouviu(evento)
@@ -99,6 +109,8 @@ module Waha::Ligacoes::Ia::EventosDaRealtime
 
   def resposta_pronta(resposta)
     custo(Autonomia::Agents::Voz::Sessao.modelo, resposta['usage'])
+    return terminar(:sem_credito) if resposta['status'] == 'failed' && sem_credito?(resposta.dig('status_details', 'error'))
+
     falou = @falou_na_resposta
     @falou_na_resposta = false
     # Só a resposta da despedida (marcada em Sessao.orientar) encerra: completa ou recusada no meio (failed,

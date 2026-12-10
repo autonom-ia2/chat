@@ -1160,6 +1160,17 @@ en:
     teste:
       foto_animada: 'Send a still photo. An animated photo cannot be read.'
       foto_muitas: 'Send up to %{max} photos per question.'
+    # #3606 — the AI agent's call ended badly: the private note to the team (no text of ours goes to the customer, R19).
+    voz:
+      fim_ruim:
+        nota:
+          sem_credito: "The call with %{agente} dropped: the account's AI key ran out of credit. Until there is credit, the AI does not answer calls or messages. Answer this customer here and add credit to the OpenAI account."
+          ia_caiu: 'The call with %{agente} dropped: the connection to the AI dropped mid-conversation.'
+          motor_sumiu: 'The call with %{agente} dropped: the connection to WhatsApp dropped mid-conversation.'
+          sem_som: "The call with %{agente} ended without sound: the customer's voice did not come through."
+          sem_audio: '%{agente} answered the call, but the audio did not open and the customer was not heard.'
+          ponte_parou: 'The call with %{agente} dropped: the voice service stopped mid-conversation.'
+        retorno: 'Reach out to the customer in writing in this conversation.'
     # #3211 — the ready-made agent hired from the catalog.
     contratados:
       acesso_pendente: 'This agent can only answer after its insurer login is checked. Save the insurer login on the agent page and wait for the check.'

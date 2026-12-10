@@ -17,8 +17,11 @@ module Autonomia::Agents::Knowledge::CortePorSecao::Juncao
     end
   end
 
+  # A seção com bloco `sozinho` (a tabela da planilha) não se junta: cada grupo dela é um trecho só, e na irmã ficaria sob o
+  # caminho dela, sem o título da própria tabela (#3536).
   def pequena?(secao)
-    secao.paragrafos.sum { |paragrafo| paragrafo[:texto].length } < self.class::PISO
+    secao.paragrafos.none? { |paragrafo| paragrafo[:sozinho] } &&
+      secao.paragrafos.sum { |paragrafo| paragrafo[:texto].length } < self.class::PISO
   end
 
   def irmas?(secao, seguinte)

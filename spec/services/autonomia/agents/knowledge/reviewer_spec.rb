@@ -42,6 +42,30 @@ RSpec.describe Autonomia::Agents::Knowledge::Reviewer do
       expect(agent.knowledge_confidence.to_f).to eq(0.9)
     end
 
+    # #3536 — a base semeada do contratado nasce aceita, sem nota, com 480 trechos (Universal): na média, a confiança do
+    # material de 88 com 60 trechos caía de 0,88 para 0,10.
+    it 'leaves the base the system seeds out of the confidence' do
+      Autonomia::Agents::Source.create!(account: account, agent: agent, source_type: 'txt', status: :ready,
+                                        review_status: 'accepted', quality_score: 88, metadata: { 'chunk_count' => 60 })
+      Autonomia::Agents::Source.create!(account: account, agent: agent, source_type: 'md', status: :ready, review_status: 'accepted',
+                                        metadata: { Autonomia::Agents::Contratados::Base::MARCA_DA_FONTE => true,
+                                                    'chunk_count' => 480 })
+      Autonomia::Agents::Source.create!(account: account, agent: agent, source_type: 'md', status: :ready, review_status: 'accepted',
+                                        metadata: { 'guide_scope' => 'product', 'chunk_count' => 315 })
+
+      described_class.recompute_overall!(agent)
+
+      expect(agent.reload.knowledge_confidence.to_f).to eq(0.88)
+    end
+
+    it 'gives no confidence to an agent that has only the seeded base' do
+      seeded = Autonomia::Agents::Source.new(review_status: 'accepted',
+                                             metadata: { Autonomia::Agents::Contratados::Base::MARCA_DA_FONTE => true,
+                                                         'chunk_count' => 480 })
+
+      expect(described_class.overall_confidence([seeded])).to eq(0)
+    end
+
     it 'excludes failed sources that were never accepted' do
       # Arrange — primeira ingestão falhou: previous_review_attributes restaura como needs_review
       # (nunca-revisada não é promovida) e a fonte não pode alimentar o agregado.

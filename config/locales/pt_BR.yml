@@ -2279,6 +2279,17 @@ pt_BR:
     teste:
       foto_animada: "Mande uma foto parada. Foto animada não dá para ler."
       foto_muitas: "Mande até %{max} fotos por pergunta."
+    # #3606 — a ligação da agente de IA terminou mal: a nota privada à equipe (ao cliente não vai texto nosso, R19).
+    voz:
+      fim_ruim:
+        nota:
+          sem_credito: 'A ligação com %{agente} caiu: acabou o crédito da chave de IA da conta. Enquanto não houver crédito, a IA não atende ligações nem mensagens. Responda este cliente por aqui e ponha crédito na conta da OpenAI.'
+          ia_caiu: 'A ligação com %{agente} caiu: a conexão com a IA caiu no meio da conversa.'
+          motor_sumiu: 'A ligação com %{agente} caiu: a conexão com o WhatsApp caiu no meio da conversa.'
+          sem_som: 'A ligação com %{agente} terminou sem som: a voz do cliente não chegou.'
+          sem_audio: '%{agente} atendeu a ligação, mas o áudio não abriu e o cliente não foi ouvido.'
+          ponte_parou: 'A ligação com %{agente} caiu: o serviço de voz parou no meio da conversa.'
+        retorno: 'Chame o cliente por escrito nesta conversa.'
     # #3211 — o agente pronto contratado do catálogo.
     contratados:
       acesso_pendente: "Este agente só atende depois que o login da seguradora for conferido. Cadastre o login da seguradora na página do agente e espere a conferência."

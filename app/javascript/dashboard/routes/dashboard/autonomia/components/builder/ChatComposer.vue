@@ -6,6 +6,7 @@ import { useAlert } from 'dashboard/composables';
 import Spinner from 'dashboard/components-next/spinner/Spinner.vue';
 import { useAutoGrowTextarea } from '../../composables/useAutoGrowTextarea.js';
 import { useFileDrop } from '../../composables/useFileDrop.js';
+import { TIPOS_DE_MATERIAL } from 'dashboard/helper/tiposDeMaterial';
 
 // The chat input, reused by the Builder, the Test sandbox and Tune.
 //
@@ -65,13 +66,12 @@ const emit = defineEmits(['send', 'attach']);
 
 const { t } = useI18n();
 
-// Extensions the backend ingests as knowledge. Mirrors MaterialDropzone and the
-// Source model allowlist. Reused as the allowlist for `useFileDrop.filterValid`.
-const ACCEPTED = ['pdf', 'docx', 'xlsx', 'txt', 'md', 'json'];
 // Image extensions read inline by the model (NOT knowledge). Mirrors the BE
 // allowlist (EmailCampaigns::Ai::Generator::IMAGE_TYPES).
 const IMAGE_EXT = ['png', 'jpg', 'jpeg', 'gif', 'webp'];
-const ACCEPT_ATTR = [...ACCEPTED, ...IMAGE_EXT].map(ext => `.${ext}`).join(',');
+const ACCEPT_ATTR = [...TIPOS_DE_MATERIAL, ...IMAGE_EXT]
+  .map(ext => `.${ext}`)
+  .join(',');
 
 // Image limits — single source of truth on the FE, mirrored by the BE.
 const MAX_IMAGES = 4;
@@ -86,7 +86,7 @@ const pendingImages = ref([]);
 const { resize } = useAutoGrowTextarea(textareaRef, draft);
 // Reuse the dropzone's extension filter for the native picker so attaching docs
 // by click validates the same way as drag-and-drop.
-const { filterValid } = useFileDrop(() => {}, ACCEPTED);
+const { filterValid } = useFileDrop(() => {});
 
 const extOf = name => (name.split('.').pop() || '').toLowerCase();
 const isImageFile = file => IMAGE_EXT.includes(extOf(file.name || ''));

@@ -44,7 +44,7 @@ module Autonomia
 
       scope :for_kept_agents, -> { joins(:agent).merge(Autonomia::Agents::Agent.kept) }
 
-      # Arquivo enviado (pdf/xlsx/docx/json/txt/md). Em fontes do tipo `link` não há anexo.
+      # Arquivo enviado (pdf/xlsx/csv/docx/pptx/json/txt/md). Em fontes do tipo `link` não há anexo.
       # O controller faz file.attach(...) e os Processors leem via @source.file.
       has_one_attached :file
 
@@ -99,18 +99,8 @@ module Autonomia
       # limite (pipeline distinto). Aplicado no SourcesController#create e refletido no dropzone do FE.
       MAX_KNOWLEDGE_SOURCES = 30
 
-      # #1426 — `foto`: a foto mandada na criação, lida por OCR (Processors::Foto) e revisada como os outros.
-      FOTO = 'foto'.freeze
-      SOURCE_TYPES = (%w[link pdf xlsx docx json txt md] + [FOTO]).freeze
-      # Teto de tamanho do ANEXO comprimido (defesa contra upload gigante / zip-bomb). O cap do
-      # tamanho DESCOMPRIMIDO de docx/xlsx é aplicado no processor.
-      MAX_FILE_BYTES = 25.megabytes
-      ALLOWED_CONTENT_TYPES = %w[
-        application/pdf
-        application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
-        application/vnd.openxmlformats-officedocument.wordprocessingml.document
-        application/json text/plain text/markdown text/x-markdown application/octet-stream
-      ].freeze
+      # Os formatos aceitos e o teto do anexo (FOTO, SOURCE_TYPES, MAX_FILE_BYTES, ALLOWED_CONTENT_TYPES).
+      include Formatos
 
       validates :source_type, inclusion: { in: SOURCE_TYPES }
       # Validação branda dos campos de revisão: aceita nil (fontes antigas / ainda não revisadas) mas

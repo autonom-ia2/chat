@@ -287,12 +287,16 @@ module Autonomia
         # CONTRATO DE ESCALA: grava em 0..1 (não 0..100). O FE (PanelKnowledge/BuilderMaterials/
         # AgentBuilderPage) lê knowledge_confidence como fração: multiplica por 100 p/ a barra e
         # compara `>= 0.7` p/ a cor. Gravar 0..100 fazia a barra cravar em 100% e a cor sempre verde.
+        # #3536 — a base que o sistema semeia (contratado, Guia) não passa pelo Revisor: nasce aceita sem nota e entraria
+        # como 0, com o peso dos trechos dela (480 na Universal). Fica fora da média; só ela, a confiança é 0, como sem fonte.
         def self.overall_confidence(accepted_sources)
           return 0 if accepted_sources.empty?
 
           weighted = 0
           total_weight = 0
           accepted_sources.each do |s|
+            next if Autonomia::Agents::BaseDoSistema.da_fonte?(s)
+
             score = s.quality_score.to_i
             weight = [s.metadata.to_h['chunk_count'].to_i, 1].max
             weighted += score * weight

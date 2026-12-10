@@ -5,9 +5,12 @@
 # 2. Atende no motor (a reserva do Ia::Atendimento: quem da equipe atendeu antes vence) e abre o áudio.
 # 3. Conversa: o áudio do cliente sobe para a OpenAI (16 → 24 kHz); a fala da agente desce para o motor (Saida), com
 #    interrupção quando o cliente fala por cima. Ferramentas, falas ao vivo e custo: EventosDaRealtime.
-# 4. Fim: o cliente desligou (o motor avisa e o StatusJob fecha o registro), a agente se despediu, o cliente ficou em
-#    silêncio, ou a OpenAI caiu (a ligação fecha como "caiu" e a equipe é avisada). O áudio do motor que cai volta com
-#    senha nova enquanto o motor disser que a ligação segue, por até 30 s.
+# 4. Fim: o cliente desligou (o motor avisa e o StatusJob fecha o registro) ou a agente se despediu depois de conversar.
+#    Todo outro fim (a OpenAI ou o motor caiu, o crédito acabou, a voz do cliente não chegou, a ponte parou) fecha como
+#    "caiu" e passa pelo fim ruim (#3606, Ia::FimRuim): a equipe fica sabendo o motivo e que precisa chamar o cliente
+#    por escrito. O áudio do motor que cai volta com senha nova enquanto o motor disser que a ligação segue,
+#    por até 30 s. Enquanto a ligação está em curso, a ponte renova o sinal de vida dela (SinalDeVida): se o processo
+#    morrer sem chegar ao fim, a varredura (SemPonte) encerra a ligação.
 #
 # Tudo que toca o Rails sai do laço para uma thread (`fora_do_laco`): as conexões do ActiveRecord são por thread, e
 # duas fibras na mesma thread disputariam a mesma conexão.
@@ -22,6 +25,9 @@ class Waha::Ligacoes::Ia::Ponte
   # Como sai o registro quando quem desliga é a agente (o mesmo vocabulário do atendente, Atendimento#desligar).
   DESLIGOU = 'agent_hangup'.freeze
   CAIU = 'agent_disconnected'.freeze
+  # A voz do cliente não chegou (#3606 V6): a linha da conversa mostra a ligação como caída (Status::CAIU).
+  SEM_SOM = 'media_failed'.freeze
+  SinalDeVida = Waha::Ligacoes::Ia::SinalDeVida
 
   def initialize(pedido)
     @call_id = pedido['call_id']
@@ -40,6 +46,7 @@ class Waha::Ligacoes::Ia::Ponte
     return if saudacao.nil? || !fora_do_laco { @ligacao.atender }
 
     @atendida_em = relogio
+    renovar_sinal
     @motor = abrir_motor_ou_marcar
     @saida.acrescentar_pcm(saudacao)
     conversar
@@ -86,7 +93,7 @@ class Waha::Ligacoes::Ia::Ponte
     fala('agente', @fala_da_saudacao)
     @acabou = Async::Notification.new
     tarefa = Async::Task.current
-    @filhas = %i[tocar ouvir_motor vigiar_silencio ouvir_openai].map { |parte| em_paralelo(tarefa, parte) }
+    @filhas = %i[tocar ouvir_motor vigiar_silencio ouvir_openai manter_vivo].map { |parte| em_paralelo(tarefa, parte) }
     @acabou.wait unless @fim
   ensure
     Array(@filhas).each(&:stop)
@@ -165,6 +172,21 @@ class Waha::Ligacoes::Ia::Ponte
     nil
   end
 
+  def manter_vivo
+    loop do
+      sleep SinalDeVida::A_CADA
+      renovar_sinal
+    end
+  end
+
+  # O Redis que falha uma vez não derruba a ligação: o sinal vale VALE segundos, a próxima volta tenta de novo, e a
+  # varredura só olha a ligação atendida há mais que SemPonte::PRAZO.
+  def renovar_sinal
+    fora_do_laco { SinalDeVida.renovar(@call_id) }
+  rescue StandardError => e
+    Rails.logger.warn("[voz] sinal de vida não renovou call=#{@call_id} #{e.class}")
+  end
+
   def terminar(motivo)
     @fim ||= motivo
     @acabou&.signal
@@ -177,19 +199,35 @@ class Waha::Ligacoes::Ia::Ponte
 
     fora_do_laco do
       desligar_conforme_o_fim
-      @ligacao.gravar_custo
+      @ligacao.fechar_na_ponte
+      SinalDeVida.apagar(@call_id)
     end
   rescue StandardError => e
     Rails.logger.error("[voz] fim da ponte call=#{@call_id} #{e.class}")
   end
 
-  # O cliente desligou: o motor avisa e o StatusJob fecha o registro. Nos outros casos quem desliga é a agente.
+  # O cliente desligou: o motor avisa e o StatusJob fecha o registro. Nos outros casos quem desliga é a agente, e o fim
+  # ruim vale mesmo se o registro fechou por outro caminho no mesmo instante (o cliente desligou a agente muda): o
+  # FimRuim só age uma vez por ligação.
   def desligar_conforme_o_fim
     return if @fim == :cliente
-    return @ligacao.desligar(DESLIGOU) if @fim == :despedida
+    return @ligacao.desligar(DESLIGOU) if @fim == :despedida && @cliente_falou
 
-    @fim == :sem_audio ? @ligacao.nao_falou(CAIU) : @ligacao.desligar(CAIU)
-    @ligacao.avisar_equipe
+    motivo = motivo_ruim
+    case motivo
+    when :sem_audio then @ligacao.nao_falou(CAIU)
+    when :sem_som then @ligacao.desligar(SEM_SOM)
+    else @ligacao.desligar(CAIU)
+    end
+    @ligacao.fim_ruim(motivo)
+  end
+
+  # A despedida sem nada do cliente transcrito desde a saudação é a voz dele que não chegou (#3606 V6). Sem fim marcado,
+  # a tarefa parou de fora (o deploy passou da drenagem) ou um erro inesperado subiu: a ponte parou.
+  def motivo_ruim
+    return :sem_som if @fim == :despedida
+
+    @fim || :ponte_parou
   end
 
   def fora_do_laco(&)
