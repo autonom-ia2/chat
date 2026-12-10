@@ -213,15 +213,20 @@ const alternarAdicionar = async () => {
   botaoArquivo.value?.$el?.focus({ preventScroll: true });
 };
 
-// O aviso de mandar fica no topo; a linha que o causou pode estar lá embaixo.
-watch([falhaSalvar, erroArquivo], async ([falha, erro]) => {
-  if (!falha && !erro) return;
-  await nextTick();
-  avisoDeMandar.value?.scrollIntoView?.({
-    block: 'nearest',
-    behavior: 'smooth',
-  });
-});
+// O aviso de mandar fica no topo; a linha que o causou pode estar lá embaixo. `sync`: o mesmo aviso repetido (apagado e
+// reposto no mesmo clique) também rola.
+watch(
+  [falhaSalvar, erroArquivo],
+  async ([falha, erro]) => {
+    if (!falha && !erro) return;
+    await nextTick();
+    avisoDeMandar.value?.scrollIntoView?.({
+      block: 'nearest',
+      behavior: 'smooth',
+    });
+  },
+  { flush: 'sync' }
+);
 
 // Ao substituir, o antigo só sai depois de o novo subir; se o novo entrou e o antigo não saiu, "Tentar de novo" só tira
 // o antigo (criar de novo duplicaria o material e contaria duas vezes no limite). #3532 — com a base cheia, o servidor

@@ -126,6 +126,14 @@ const siteProntoNaLinha = computed(
   () => Boolean(lido.value) && estado.value === 'pronto'
 );
 const contagem = computed(() => contagemNaLinha(lido.value));
+// #3543 (diretor de arte, B4) — a contagem do site ("Pronto · 20 de 34 páginas", "Lendo… 3 de 20 páginas") em text-sm;
+// a linha de status dos outros materiais fica como está.
+const contagemDoSite = computed(
+  () =>
+    Boolean(lido.value) &&
+    ((estado.value === 'pronto' && Boolean(contagem.value)) ||
+      Boolean(progresso.value))
+);
 const paginasNaLinha = computed(() => {
   if (!contagem.value) return '';
   return lido.value.total > contagem.value
@@ -410,7 +418,7 @@ const escolher = chave => AO_ESCOLHER[chave]();
           data-caiu
           role="status"
           aria-live="polite"
-          class="inline-flex items-center gap-1 text-xs text-n-slate-11"
+          class="inline-flex items-center gap-1 text-sm text-n-slate-11"
         >
           <span
             aria-hidden="true"
@@ -426,8 +434,10 @@ const escolher = chave => AO_ESCOLHER[chave]();
           data-estado-texto
           role="status"
           aria-live="polite"
-          class="inline-flex items-center gap-1 text-xs"
+          class="inline-flex items-center gap-1"
           :class="{
+            'text-sm': contagemDoSite,
+            'text-xs': !contagemDoSite,
             'text-n-slate-11': girando,
             'text-n-teal-11': estado === 'pronto',
             'text-n-amber-11': amarelo,
@@ -517,6 +527,7 @@ const escolher = chave => AO_ESCOLHER[chave]();
           :key="acao"
           :data-acao="acao"
           :variante="posicao === 0 ? 'contorno' : 'fantasma'"
+          :class="{ '-ms-4': posicao > 0 }"
           :icone="acao === ACAO.LER ? 'i-lucide-rotate-cw' : ''"
           @click="agir(acao)"
         >
@@ -636,6 +647,7 @@ const escolher = chave => AO_ESCOLHER[chave]();
           :variante="
             posicao === 0 && !motivo.agendado ? 'contorno' : 'fantasma'
           "
+          :class="{ '-ms-4': posicao > 0 || motivo.agendado }"
           :icone="acao === 'ler' ? 'i-lucide-rotate-cw' : ''"
           @click="agir(acao)"
         >
