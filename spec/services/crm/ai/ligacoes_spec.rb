@@ -285,8 +285,8 @@ RSpec.describe Crm::Ai::Ligacoes do
       ligacao(20)
       expect(turno.customer_waiting).to be(false)
 
-      # A resposta da pessoa não sai da janela por causa das ligações da agente depois dela.
-      (21..27).each { |minuto| ligacao(minuto, atendida: :ia) }
+      # A resposta da pessoa não sai da janela por causa das ligações da agente depois dela, por mais que sejam.
+      (21..(21 + described_class::MAX_LIGACOES)).each { |minuto| ligacao(minuto, atendida: :ia) }
       expect(turno.customer_waiting).to be(false)
     end
 

@@ -30,11 +30,29 @@ class Crm::Conversations::LastTurns
   # tentativas sem resposta não escondem a atendida antes delas. Quem decide atendida ou não continua sendo
   # Crm::Ai::Ligacoes; mudou a regra lá, muda aqui.
   MAX_LIGACOES = Autonomia::Agents::LinhaDoTempo::JANELA_DE_LIGACOES
+  # A última ligação atendida por gente depois da fala do cliente, fora da janela (Crm::Ai::Ligacoes.por_gente?, que
+  # continua decidindo em Ruby): com a passagem para pessoa pendente, as da agente de IA depois dela não a empurram para
+  # fora. Mudou a regra lá, muda aqui.
+  POR_GENTE_SQL = <<~SQL.squish.freeze
+    (cl.end_reason = :no_celular
+     OR (cl.direction <> :saida AND cl.accepted_by_agent_id IS NOT NULL
+         AND (cl.started_at IS NOT NULL OR cl.duration_seconds > 0) AND cl.status NOT IN ('no_answer', 'rejected'))
+     OR (cl.direction = :saida AND NULLIF(cl.meta ->> :agente_ia, '') IS NULL
+         AND (cl.started_at IS NOT NULL OR (cl.status = 'completed' AND cl.duration_seconds > 0))))
+  SQL
+  # As ligações da conversa que podem mudar quem espera: encerradas, com a linha pública, depois da última mensagem do
+  # cliente (as de antes não mudam nada: a última fala dele vem depois delas).
+  LIGACOES_SQL = <<~SQL.squish.freeze
+    FROM calls cl JOIN messages m ON m.id = cl.message_id
+    WHERE cl.conversation_id = c.id AND cl.account_id = c.account_id AND cl.status IN (:terminal)
+      AND m.message_type = :activity AND m.private = FALSE
+      AND (inc.id IS NULL OR (m.created_at, m.id) > (inc.created_at, inc.id))
+  SQL
 
   LATEST_SQL = <<~SQL.squish.freeze
     SELECT c.id, (c.additional_attributes ->> '#{ConversationBotHandoff::BOT_HANDOFF_WAITING_SINCE_KEY}') IS NOT NULL AS handoff,
            inc.created_at AS customer_at, inc.id AS customer_id, ours.created_at AS ours_at, ours.id AS ours_id,
-           lig.call_ids
+           lig.call_ids, gente.call_id AS gente_call_id
     FROM conversations c
     LEFT JOIN LATERAL (
       SELECT m.created_at, m.id FROM messages m
@@ -49,14 +67,15 @@ class Crm::Conversations::LastTurns
     ) ours ON TRUE
     LEFT JOIN LATERAL (
       SELECT string_agg(x.call_id::text, ',') AS call_ids FROM (
-        SELECT cl.id AS call_id FROM calls cl JOIN messages m ON m.id = cl.message_id
-        WHERE cl.conversation_id = c.id AND cl.account_id = c.account_id AND cl.status IN (:terminal)
-          AND m.message_type = :activity AND m.private = FALSE
+        SELECT cl.id AS call_id #{LIGACOES_SQL}
           AND (cl.direction <> :saida OR cl.started_at IS NOT NULL OR (cl.status = 'completed' AND cl.duration_seconds > 0))
-          AND (inc.id IS NULL OR (m.created_at, m.id) > (inc.created_at, inc.id))
         ORDER BY m.created_at DESC, m.id DESC LIMIT :max_ligacoes
       ) x
     ) lig ON TRUE
+    LEFT JOIN LATERAL (
+      SELECT cl.id AS call_id #{LIGACOES_SQL} AND #{POR_GENTE_SQL}
+      ORDER BY m.created_at DESC, m.id DESC LIMIT 1
+    ) gente ON TRUE
     WHERE c.id IN (:ids)
   SQL
 
@@ -108,14 +127,15 @@ class Crm::Conversations::LastTurns
     Conversation.connection.select_all(sql).map do |r|
       { id: r['id'], handoff: ActiveModel::Type::Boolean.new.cast(r['handoff']) == true,
         customer: last(r['customer_at'], r['customer_id']), ours: last(r['ours_at'], r['ours_id']),
-        call_ids: r['call_ids'].to_s.split(',').map(&:to_i) }
+        call_ids: (r['call_ids'].to_s.split(',').map(&:to_i) + [r['gente_call_id']&.to_i]).compact.uniq }
     end
   end
 
   def parametros
     { ids: @conversation_ids, incoming: Message.message_types[:incoming], outgoing: Message.message_types[:outgoing],
       failed: Message.statuses[:failed], activity: Message.message_types[:activity], terminal: Crm::Ai::Ligacoes.terminais,
-      max_ligacoes: MAX_LIGACOES, saida: Crm::Ai::Ligacoes.ativa? ? ::Call.directions[:outgoing] : nil }
+      max_ligacoes: MAX_LIGACOES, saida: Crm::Ai::Ligacoes.ativa? ? ::Call.directions[:outgoing] : nil,
+      no_celular: Autonomia::Agents::LinhaDoTempo::NO_CELULAR, agente_ia: Autonomia::Agents::LinhaDoTempo::AGENTE }
   end
 
   # As ligações recentes de cada conversa, lidas de uma vez (com as linhas). Primeiro, a do cliente sem ninguém atender
