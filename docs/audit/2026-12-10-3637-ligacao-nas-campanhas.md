@@ -11,7 +11,7 @@ Part of #3475. Regras decididas pelo Rodrigo em 10/12/2026 (corpo da Issue #3637
 
 ## Decisões
 1. **Quem ligou de volta respondeu.** `CampaignJourney::LigacaoRecebida` diz o que é a linha de uma ligação recebida
-   (atendida ou não; a feita pela equipe, `direcao: 'saida'`, e a mensagem escondida do desfecho ficam de fora). Ela
+   (atendida, ou perdida com o painel acompanhando; a feita pela equipe, `direcao: 'saida'`, e a mensagem escondida do desfecho ficam de fora). Ela
    passa a valer no `ReplyMarkListener`/`ReplyMarker` (marca da campanha, que alimenta respostas, compras e duas versões)
    e no reenvio (`Reenvio::QuemRecebe#escreveram_depois`, mesma regra em SQL).
 2. **Opt-out da primeira resposta só com resumo.** O `Waha::Ligacoes::ResumoJob`, com o resumo pronto, chama
@@ -30,13 +30,21 @@ Part of #3475. Regras decididas pelo Rodrigo em 10/12/2026 (corpo da Issue #3637
 ## Fora deste PR
 - Caixa WAHA sem as mensagens ricas: a ligação já chega como mensagem `incoming` de texto e segue como antes (inclusive
   no opt-out).
-- Corrida rara: o texto que chega depois da ligação e antes do resumo ficar pronto é avaliado como primeira resposta, e a
-  ligação também é avaliada quando o resumo sai (a ligação veio antes). Custa uma chamada a mais ao modelo; não marca
-  ninguém sem pedido.
 - Falha ao pôr o opt-out na fila logo depois do resumo pronto (Redis fora): a nova tentativa do ResumoJob vê o resumo
   pronto e não repete o aviso, e aquela ligação fica sem avaliação de opt-out. O cliente ainda pode pedir por escrito.
 - Automação (`conversa.cliente_respondeu`, `Autonomia::Automacao::Escuta`) ainda não vê a ligação: é dos itens 1 e 2.
-- Resumo refeito ("Tentar de novo") mais de um dia depois avalia o opt-out de novo (uma chamada a mais ao modelo).
+
+## Revisão da junção do lote 2 (#3648)
+A revisão do lote achou três pontos, os três reais, consertados sobre a cabeça do lote (`Call::Eventos` só existe lá):
+1. **Perdida sem ninguém saber.** Na caixa sem `ligacoes_no_painel` (e na ligação de vídeo) não há registro `Call`, nem
+   evento "perdida", nem aviso: a ligação perdida tirava o cliente do reenvio sem ninguém ficar sabendo. Agora a perdida só
+   conta com o registro da ligação (`LigacaoRecebida.conta?`/`.respostas`); a atendida conta sempre. Como a linha nasce
+   tocando, antes do registro, a marca sai também pelo evento `ligacao.recebida` (`Call::Eventos`) e pela linha que vira
+   atendida (`message_updated`). Sem painel e sem atender, o cliente segue no reenvio, como antes.
+2. **Resumo refeito dias depois.** `OptOutReply.ligacao_resumida` usa a janela dos eventos da ligação
+   (`Call#acabou_ha_pouco?`, `JANELA_DO_RESUMO`, agora público): a ligação velha não vai ao modelo.
+3. **Texto antes do resumo.** Para a ligação, a primeira resposta olha também o que veio depois dela até agora (texto, ou
+   outra ligação já resumida): a mesma resposta não vai duas vezes ao modelo nem dá duas chances de opt-out.
 
 ## Validação
 - rubocop 1.75.6 (mesmas versões do Gemfile.lock) nos arquivos alterados: sem ofensas.

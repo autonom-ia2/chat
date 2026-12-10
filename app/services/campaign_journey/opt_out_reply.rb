@@ -38,10 +38,12 @@ class CampaignJourney::OptOutReply
     "campaign_journey:opt_out_reply:#{account_id}:#{day.strftime('%Y%m%d')}"
   end
 
-  # A ligação recebida cujo resumo acabou de ficar pronto (Waha::Ligacoes::ResumoJob).
+  # A ligação recebida cujo resumo acabou de ficar pronto (Waha::Ligacoes::ResumoJob). O resumo refeito muito depois
+  # (a chave da OpenAI salva refaz os últimos 7 dias) não avalia a ligação velha: a mesma janela dos eventos da ligação
+  # (Call::Eventos#acabou_ha_pouco?).
   def self.ligacao_resumida(call)
     linha = call.message
-    return if linha.nil? || !call.incoming? || !CampaignJourney::Config.enabled?
+    return if linha.nil? || !call.incoming? || !call.acabou_ha_pouco? || !CampaignJourney::Config.enabled?
 
     CampaignJourney::OptOutReplyJob.perform_later(linha.id) if new(linha).applicable?
   end
@@ -115,11 +117,16 @@ class CampaignJourney::OptOutReply
 
   # Primeira resposta com texto: foto, áudio, figurinha ou ligação sem resumo antes do texto não contam (não foram ao
   # modelo). A ligação com resumo pronto conta.
+  #
+  # A ligação é avaliada minutos depois, quando o resumo fica pronto: o texto que o cliente mandou nesse meio-tempo já foi
+  # avaliado como a primeira resposta. Por isso, para a ligação, conta também o que veio DEPOIS dela até agora (o texto,
+  # ou outra ligação já resumida): uma resposta só vai ao modelo uma vez.
   def first_reply?
-    antes = @conversation.messages.where(created_at: campaign_message.created_at..@message.created_at).where.not(id: @message.id)
-    return false if antes.incoming.where.not(content: [nil, '']).where.not(content_type: :voice_call).exists?
+    fim = ligacao? ? nil : @message.created_at
+    outras = @conversation.messages.where(created_at: campaign_message.created_at..fim).where.not(id: @message.id)
+    return false if outras.incoming.where.not(content: [nil, '']).where.not(content_type: :voice_call).exists?
 
-    !CampaignJourney::LigacaoRecebida.com_resumo?(CampaignJourney::LigacaoRecebida.linhas(antes))
+    !CampaignJourney::LigacaoRecebida.com_resumo?(CampaignJourney::LigacaoRecebida.linhas(outras))
   end
 
   # nil quando o teto do dia já foi atingido. A decisão guardada só tem os códigos do schema, nunca o texto.

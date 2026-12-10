@@ -342,6 +342,36 @@ RSpec.describe CampaignJourney::OptOutReply do
 
         expect { described_class.ligacao_resumida(linha.call) }.not_to have_enqueued_job(CampaignJourney::OptOutReplyJob)
       end
+
+      it 'o resumo refeito dias depois (fora da janela dos eventos da ligação) não avalia a ligação velha' do
+        campanha_waha(at: 3.days.ago)
+        linha = ligacao(resumo: resumo_pronto, at: 2.days.ago)
+        linha.call.update!(meta: linha.call.meta.merge('ended_at' => 2.days.ago.to_i))
+
+        expect { described_class.ligacao_resumida(linha.call) }.not_to have_enqueued_job(CampaignJourney::OptOutReplyJob)
+      end
+
+      it 'o texto que o cliente mandou antes do resumo ficar pronto já foi a primeira resposta: a ligação não vai ao modelo' do
+        campanha_waha
+        linha = ligacao(resumo: { 'estado' => 'fazendo' }, at: 20.minutes.ago)
+        texto = incoming('quero saber o preço', at: 10.minutes.ago, to: conversa)
+        expect(described_class.new(texto)).to be_applicable
+
+        linha.call.update!(meta: { 'resumo' => resumo_pronto })
+        linha.reload
+        expect(described_class.new(linha)).not_to be_applicable
+        expect { described_class.ligacao_resumida(linha.call) }.not_to have_enqueued_job(CampaignJourney::OptOutReplyJob)
+      end
+
+      it 'de duas ligações resumidas, só a primeira que ficou pronta vai ao modelo' do
+        campanha_waha
+        primeira = ligacao(resumo: { 'estado' => 'fazendo' }, at: 30.minutes.ago)
+        segunda = ligacao(resumo: resumo_pronto, at: 15.minutes.ago)
+        expect(described_class.new(segunda)).to be_applicable
+
+        primeira.call.update!(meta: { 'resumo' => resumo_pronto })
+        expect(described_class.new(primeira.reload)).not_to be_applicable
+      end
     end
   end
 end

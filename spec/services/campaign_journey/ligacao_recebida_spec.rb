@@ -1,7 +1,7 @@
 require 'rails_helper'
 
-# #3637 (item 3): a ligação que o cliente fez depois da campanha, atendida ou não, é resposta. A feita pela equipe não é,
-# e a conversa sem ligação continua igual.
+# #3637 (item 3): a ligação que o cliente fez depois da campanha é resposta: atendida, ou perdida com o painel acompanhando
+# (o registro Call existe). A perdida que ninguém viu e a feita pela equipe não são, e a conversa sem ligação continua igual.
 RSpec.describe CampaignJourney::LigacaoRecebida do
   let(:account) { create(:account) }
   let(:user) { create(:user, account: account) }
@@ -24,6 +24,12 @@ RSpec.describe CampaignJourney::LigacaoRecebida do
     mensagem
   end
 
+  # O painel acompanhou a ligação (`ligacoes_no_painel`): o registro dela existe, ligado à linha.
+  def no_painel(linha)
+    create(:call, conversation: conversation, message: linha, provider: :waha, status: 'no_answer')
+    linha
+  end
+
   def mensagem(tipo, conteudo = 'Tenho interesse')
     create(:message, account: account, inbox: inbox, conversation: conversation, message_type: tipo, content: conteudo)
   end
@@ -40,14 +46,24 @@ RSpec.describe CampaignJourney::LigacaoRecebida do
       expect(described_class.linhas(conversation.messages).pluck(:id)).to contain_exactly(perdida.id, atendida.id)
     end
 
-    it 'resposta: a mensagem recebida e a linha da recebida; a enviada e a nota privada não' do
+    it 'resposta: a mensagem recebida e a linha da recebida que conta; a enviada e a nota privada não' do
       nota = create(:message, account: account, inbox: inbox, conversation: conversation, message_type: :outgoing,
                               private: true, content: 'nota')
 
       expect(described_class.resposta?(mensagem(:incoming))).to be(true)
-      expect(described_class.resposta?(linha)).to be(true)
+      expect(described_class.resposta?(no_painel(linha))).to be(true)
       expect(described_class.resposta?(mensagem(:outgoing))).to be(false)
       expect(described_class.resposta?(nota)).to be(false)
+    end
+
+    it 'a perdida só conta com o painel; a atendida conta sempre; a feita pela equipe nunca' do
+      sem_painel = linha
+      com_painel = no_painel(linha)
+      atendida = linha('outcome' => 'accepted', 'ended' => true)
+      feita = no_painel(linha('direcao' => 'saida', 'outcome' => 'accepted'))
+
+      expect([sem_painel, com_painel, atendida, feita].map { |m| described_class.conta?(m) }).to eq([false, true, true, false])
+      expect(described_class.respostas(conversation.messages).pluck(:id)).to contain_exactly(com_painel.id, atendida.id)
     end
   end
 
@@ -65,10 +81,15 @@ RSpec.describe CampaignJourney::LigacaoRecebida do
       conversation.reload.additional_attributes['campaign']
     end
 
-    it 'a ligação perdida do cliente depois do envio marca a conversa com a campanha' do
-      CampaignJourney::ReplyMarker.new(linha).perform
+    it 'a ligação perdida do cliente depois do envio, com o painel, marca a conversa com a campanha' do
+      CampaignJourney::ReplyMarker.new(no_painel(linha)).perform
 
       expect(marca).to include('source_id' => "campaign:whatsapp_api:#{campaign.id}")
+    end
+
+    it 'a perdida que ninguém viu (caixa sem o painel) não marca: o cliente segue no reenvio, como antes' do
+      expect(CampaignJourney::ReplyMarker.new(linha).perform).to be(false)
+      expect(marca).to be_nil
     end
 
     it 'a ligação atendida também' do
@@ -103,15 +124,45 @@ RSpec.describe CampaignJourney::LigacaoRecebida do
       expect(marca).to include('source_id' => "campaign:whatsapp_api:#{campaign.id}")
     end
 
-    it 'o aviso da linha (listener) põe a marca na fila só para a ligação recebida' do
+    it 'o aviso da linha (listener) põe a marca na fila só para a ligação recebida que conta' do
       listener = CampaignJourney::ReplyMarkListener.instance
       evento = ->(m) { Events::Base.new(Events::Types::MESSAGE_CREATED, Time.zone.now, message: m) }
-      recebida = linha
-      feita = linha('direcao' => 'saida')
+      atendida = linha('outcome' => 'accepted')
+      tocando = linha('outcome' => 'ringing')
+      feita = linha('direcao' => 'saida', 'outcome' => 'accepted')
 
-      expect { listener.message_created(evento.call(recebida)) }
-        .to have_enqueued_job(CampaignJourney::ReplyMarkJob).with(recebida.id)
+      expect { listener.message_created(evento.call(atendida)) }
+        .to have_enqueued_job(CampaignJourney::ReplyMarkJob).with(atendida.id)
+      expect { listener.message_created(evento.call(tocando)) }.not_to have_enqueued_job(CampaignJourney::ReplyMarkJob)
       expect { listener.message_created(evento.call(feita)) }.not_to have_enqueued_job(CampaignJourney::ReplyMarkJob)
+    end
+
+    it 'a linha que nasce tocando conta quando o painel cria o registro, ou quando vira atendida no celular' do
+      listener = CampaignJourney::ReplyMarkListener.instance
+      com_painel = linha('outcome' => 'ringing')
+      call = no_painel(com_painel).call
+      sem_painel = linha('outcome' => 'ringing')
+      feita = no_painel(linha('direcao' => 'saida', 'outcome' => 'ringing')).call
+
+      expect { listener.ligacao_recebida(Events::Base.new(Events::Types::LIGACAO_RECEBIDA, Time.zone.now, call: call)) }
+        .to have_enqueued_job(CampaignJourney::ReplyMarkJob).with(com_painel.id)
+      expect { listener.ligacao_recebida(Events::Base.new(Events::Types::LIGACAO_RECEBIDA, Time.zone.now, call: feita)) }
+        .not_to have_enqueued_job(CampaignJourney::ReplyMarkJob)
+
+      atualizada = lambda do |m|
+        Events::Base.new(Events::Types::MESSAGE_UPDATED, Time.zone.now, message: m, previous_changes: m.previous_changes)
+      end
+      sem_painel.update!(content: 'Ligação de voz perdida')
+      expect { listener.message_updated(atualizada.call(sem_painel)) }.not_to have_enqueued_job(CampaignJourney::ReplyMarkJob)
+
+      Waha::RichNative::InternalWrite.mark!(sem_painel)
+      sem_painel.update!(content_attributes: sem_painel.content_attributes.merge(
+        'waha_call_summary' => sem_painel.content_attributes['waha_call_summary'].merge('outcome' => 'accepted')
+      ))
+      expect { listener.message_updated(atualizada.call(sem_painel)) }
+        .to have_enqueued_job(CampaignJourney::ReplyMarkJob).with(sem_painel.id)
+      CampaignJourney::ReplyMarkJob.perform_now(sem_painel.id)
+      expect(marca).to include('source_id' => "campaign:whatsapp_api:#{campaign.id}")
     end
   end
 end

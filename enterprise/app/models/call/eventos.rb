@@ -45,15 +45,17 @@ module Call::Eventos
     incoming? && terminal? && !Autonomia::Agents::LinhaDoTempo.conversou?(self)
   end
 
+  # A ligação acabou dentro da JANELA_DO_RESUMO. Também a régua do opt-out da campanha pela ligação (#3637,
+  # CampaignJourney::OptOutReply.ligacao_resumida): o resumo refeito dias depois não avalia uma ligação velha.
+  def acabou_ha_pouco?
+    fim = meta.to_h['ended_at'].presence&.to_i || updated_at.to_i
+    fim >= JANELA_DO_RESUMO.ago.to_i
+  end
+
   private
 
   def perdida_agora?
     saved_change_to_status? && perdida?
-  end
-
-  def acabou_ha_pouco?
-    fim = meta.to_h['ended_at'].presence&.to_i || updated_at.to_i
-    fim >= JANELA_DO_RESUMO.ago.to_i
   end
 
   def avisar_recebida

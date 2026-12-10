@@ -10,7 +10,8 @@
 # "Respondeu" é a regra do CampaignJourney::ReplyMarker — mensagem do cliente na caixa da campanha depois do envio —,
 # sem o teto de 72 h da marca: a segunda pode sair até 7 dias depois, e quem escreveu no quinto dia também respondeu.
 # Conta a marca da campanha (CampaignJourney::ResultReplies) e qualquer mensagem do cliente nas caixas das respostas
-# desde o primeiro envio. #3637: a ligação que o cliente fez, atendida ou não, também (CampaignJourney::LigacaoRecebida).
+# desde o primeiro envio. #3637: a ligação que o cliente fez também, atendida ou, sem atender, acompanhada pelo painel
+# (CampaignJourney::LigacaoRecebida.respostas).
 class CampaignJourney::Reenvio::QuemRecebe
   # Os destinatários que receberam, em cada lugar onde o canal os guarda.
   RECEBERAM = {
@@ -79,7 +80,7 @@ class CampaignJourney::Reenvio::QuemRecebe
     return [] if ids.empty? || inicio.nil? || caixas.empty?
 
     desde = Message.reorder(nil).where(account_id: @campanha.account_id, inbox_id: caixas).where('messages.created_at >= ?', inicio)
-    desde.incoming.or(CampaignJourney::LigacaoRecebida.linhas(desde))
+    desde.incoming.or(CampaignJourney::LigacaoRecebida.respostas(desde))
          .joins(:conversation).where(conversations: { contact_id: ids }).distinct.pluck('conversations.contact_id')
   end
 
