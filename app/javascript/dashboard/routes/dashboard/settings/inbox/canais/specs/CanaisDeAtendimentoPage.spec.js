@@ -283,6 +283,15 @@ describe('CanaisDeAtendimentoPage', () => {
     expect(cartao.find('[data-nome]').text()).toBe('vendas SP');
   });
 
+  it('o número do canal aparece com a bandeira e sem o DDI; o leitor de tela ouve o país', async () => {
+    estado.caixas = [{ ...OK, name: '5511900001111' }];
+    const wrapper = await montar();
+    const nome = wrapper.find(`[data-canal="${OK.id}"] [data-nome]`);
+    expect(nome.find('[data-pais="BR"]').exists()).toBe(true);
+    expect(nome.find('[data-nome-do-pais]').text()).toBe('Brasil');
+    expect(nome.text()).toBe('Brasil (11) 90000-1111');
+  });
+
   it('o menu Mais opções abre pelo teclado e Esc fecha', async () => {
     const wrapper = await montar();
     const botao = wrapper.find(`[data-canal="${OK.id}"] [data-mais-opcoes]`);
