@@ -79,10 +79,24 @@ class Autonomia::Agents::Voz::DepoisDaLigacaoJob < ApplicationJob
     return if depois.equipe_chamada?
 
     if depois.depende_da_equipe?
+      return dona_avisada(depois) if dona_do_toque?(depois)
+
       chamar_equipe(depois, 'combinado', combinado: depois.combinado)
     elsif sem_resposta && depois.pendentes.any?
       chamar_equipe(depois, 'sem_resposta', agente: depois.agent.name)
     end
+  end
+
+  # #3606 C6: a conversa tinha dona quando o cliente ligou. A nota para ela (Waha::Ligacoes::NotaParaADona) já leva o
+  # combinado e a menciona: a conversa fica com ela, sem outra nota nem a passagem para a Atribuição.
+  def dona_do_toque?(depois)
+    id = Waha::Ligacoes::NotaParaADona.dona_id(depois.call)
+    id.present? && depois.conversation.account.users.exists?(id: id)
+  end
+
+  def dona_avisada(depois)
+    depois.equipe_chamada!
+    true
   end
 
   def chamar_equipe(depois, chave, **valores)

@@ -21,7 +21,7 @@ RSpec.describe Autonomia::Agents::LigacoesDoAgente do
   end
 
   it 'tira chave estranha e os espaços sobrando da saudação' do
-    gravar('inbound' => true, 'voz' => 'x', 'greeting' => "  Oi!   Aqui é a Bia.  ",
+    gravar('inbound' => true, 'voz' => 'x', 'greeting' => '  Oi!   Aqui é a Bia.  ',
            'answer' => { 'business_hours' => 'after_rings', 'rings' => 6, 'x' => 1 })
 
     expect(agent.config['calls']).to eq('inbound' => true, 'greeting' => 'Oi! Aqui é a Bia.',
@@ -56,7 +56,7 @@ RSpec.describe Autonomia::Agents::LigacoesDoAgente do
   end
 
   it 'não confere as ligações quando salva outra coisa' do
-    agent.update_columns(config: agent.config.merge('calls' => { 'answer' => { 'rings' => 99 } }))
+    agent.update_columns(config: agent.config.merge('calls' => { 'answer' => { 'rings' => 99 } })) # rubocop:disable Rails/SkipsModelValidations
 
     expect { agent.reload.update!(config: agent.config.merge('handoff_strategy' => 'team')) }.not_to raise_error
   end

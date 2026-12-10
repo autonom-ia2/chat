@@ -38,9 +38,10 @@ RSpec.describe Autonomia::Agents::Voz::DepoisDaLigacaoJob, type: :job do
   def nota_do_combinado = I18n.t('autonomia.voz.depois_da_ligacao.combinado', combinado: 'a corretora manda a cotação amanhã')
 
   # A opção do dono (LigacoesDoAgente): escrever por conta própria depois da ligação. Desligada por padrão.
-  def escreve_depois(valor = true)
+  def escreve_depois(valor: true)
     bia.update!(config: bia.config.merge('calls' => { 'inbound' => true, 'escreve_depois' => valor }))
   end
+
   def notas = conversation.messages.reload.where(private: true)
   def estado = call.reload.meta.dig(depois::MARCA, 'estado')
   def reagendados = enqueued_jobs.select { |job| job[:job] == described_class }.map { |job| job[:args] }
@@ -49,7 +50,7 @@ RSpec.describe Autonomia::Agents::Voz::DepoisDaLigacaoJob, type: :job do
     create(:message, conversation: conversation, account: account, inbox: inbox, message_type: :incoming, content: conteudo)
   end
 
-  context 'com o combinado da ligação (C1) e a opção escreve_depois ligada' do
+  describe 'com o combinado da ligação (C1) e a opção escreve_depois ligada' do
     let(:meta) { { combinado => 'visita amanhã às 10h' } }
 
     before { escreve_depois }
@@ -80,7 +81,7 @@ RSpec.describe Autonomia::Agents::Voz::DepoisDaLigacaoJob, type: :job do
     end
   end
 
-  context 'com o combinado e a opção escreve_depois desligada (o padrão)' do
+  describe 'com o combinado e a opção escreve_depois desligada (o padrão)' do
     let(:meta) { { combinado => 'visita amanhã às 10h' } }
 
     it 'nada vai ao cliente: o combinado fica só no resumo e na nota' do
@@ -133,7 +134,7 @@ RSpec.describe Autonomia::Agents::Voz::DepoisDaLigacaoJob, type: :job do
     expect(estado).to eq('nada_a_dizer')
   end
 
-  context 'o cliente escreveu e ligou logo em seguida' do
+  describe 'o cliente escreveu e ligou logo em seguida' do
     # O turno da mensagem (o debounce) caiu já com a ligação em curso e foi segurado: ela é anterior ao DESDE.
     let(:desde) { escreveu('te mandei a foto, vou ligar').id }
 
@@ -177,7 +178,7 @@ RSpec.describe Autonomia::Agents::Voz::DepoisDaLigacaoJob, type: :job do
     expect(evento.respondidas?).to be(true)
   end
 
-  context 'a ligação caiu' do
+  describe 'a ligação caiu' do
     let(:meta) { { Waha::Ligacoes::Ia::FimRuim::MARCA => 'ia_caiu' } }
 
     it 'com a opção escreve_depois, o modelo chama o cliente para seguir por aqui' do
@@ -196,7 +197,7 @@ RSpec.describe Autonomia::Agents::Voz::DepoisDaLigacaoJob, type: :job do
     end
   end
 
-  context 'acabou o crédito' do
+  describe 'acabou o crédito' do
     let(:meta) { { Waha::Ligacoes::Ia::FimRuim::MARCA => 'sem_credito', combinado => 'visita amanhã' } }
 
     it 'não escreve: a mesma chave não tem crédito, e a equipe já recebeu a conversa' do
@@ -207,7 +208,7 @@ RSpec.describe Autonomia::Agents::Voz::DepoisDaLigacaoJob, type: :job do
     end
   end
 
-  context 'a IA falha' do
+  describe 'a IA falha' do
     before { lia_responde(nil) }
 
     it 'uma nova tentativa, com espera; falhou de novo com o cliente sem resposta, a equipe é chamada com nota' do
@@ -226,7 +227,7 @@ RSpec.describe Autonomia::Agents::Voz::DepoisDaLigacaoJob, type: :job do
     end
   end
 
-  context 'o combinado depende da equipe (E4)' do
+  describe 'o combinado depende da equipe (E4)' do
     let(:meta) { { combinado => 'a corretora manda a cotação amanhã', Autonomia::Agents::Voz::Ferramentas::DA_EQUIPE => true } }
 
     before { escreve_depois }
@@ -274,6 +275,19 @@ RSpec.describe Autonomia::Agents::Voz::DepoisDaLigacaoJob, type: :job do
       expect(estado).to eq('ja_falou')
     end
 
+    it 'a conversa tinha dona no toque: fica com ela, que recebe só a nota da dona (sem a do combinado)' do
+      marina = create(:user, account: account, role: :agent, name: 'Marina')
+      conversation.update!(assignee: marina)
+      call.update!(meta: call.meta.merge(Waha::Ligacoes::Ia::Decisao::PROMESSA => { 'nome' => 'Bia', 'dona_id' => marina.id }))
+      allow(Autonomia::Agents::Voz::AvisoAEquipe).to receive(:avisar_e_anotar)
+
+      rodar
+
+      expect(Autonomia::Agents::Voz::AvisoAEquipe).not_to have_received(:avisar_e_anotar)
+      expect(notas).to be_empty
+      expect(conversation.reload.assignee).to eq(marina)
+    end
+
     it 'a nota que não entrou deixa o pedido em aberto, para a varredura tentar de novo' do
       allow(Autonomia::Agents::Voz::AvisoAEquipe).to receive(:avisar_e_anotar).and_return([true, false])
       call.update!(meta: call.reload.meta.merge(depois::MARCA => { 'estado' => depois::PEDIDO }))
@@ -285,7 +299,7 @@ RSpec.describe Autonomia::Agents::Voz::DepoisDaLigacaoJob, type: :job do
     end
 
     it 'com a opção desligada, o combinado não vai ao cliente, mas a equipe recebe a nota' do
-      escreve_depois(false)
+      escreve_depois(valor: false)
       allow(Autonomia::Agents::Voz::AvisoAEquipe).to receive(:avisar_quem_cuida).and_return(true)
 
       rodar

@@ -110,7 +110,7 @@ const naConversa = computed(() => ({
           <b class="font-medium">{{ t('LIGACAO_NO_PAINEL.GRAVACAO.QUIS') }}</b>
           {{ linha.quis }}
           <template v-if="linha.combinado">
-            ·
+            <span aria-hidden="true" class="before:content-['·']" />
             <b class="font-medium">{{
               t('LIGACAO_NO_PAINEL.GRAVACAO.COMBINADO')
             }}</b>

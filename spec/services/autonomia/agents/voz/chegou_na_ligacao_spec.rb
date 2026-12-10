@@ -44,8 +44,8 @@ RSpec.describe Autonomia::Agents::Voz::ChegouNaLigacao do
   it 'a imagem sem descrição vai crua, como input_image' do
     msg = anexar(mensagem, :image)
     lido = Autonomia::Agents::Operate::MessageMedia::Result.new(images: ['data:image/png;base64,AAA'], transcripts: [], documents: [])
-    allow(Autonomia::Agents::Operate::MessageMedia).to receive(:new).and_return(instance_double(Autonomia::Agents::Operate::MessageMedia,
-                                                                                                 extract: lido))
+    media = instance_double(Autonomia::Agents::Operate::MessageMedia, extract: lido)
+    allow(Autonomia::Agents::Operate::MessageMedia).to receive(:new).and_return(media)
 
     itens = described_class.itens(msg, agent: agent)
 
@@ -56,8 +56,8 @@ RSpec.describe Autonomia::Agents::Voz::ChegouNaLigacao do
   it 'o áudio sem transcrição é transcrito pelo leitor do texto (que guarda no anexo)' do
     msg = anexar(mensagem, :audio)
     lido = Autonomia::Agents::Operate::MessageMedia::Result.new(images: [], transcripts: ['quero mudar o horário'], documents: [])
-    allow(Autonomia::Agents::Operate::MessageMedia).to receive(:new).and_return(instance_double(Autonomia::Agents::Operate::MessageMedia,
-                                                                                                 extract: lido))
+    media = instance_double(Autonomia::Agents::Operate::MessageMedia, extract: lido)
+    allow(Autonomia::Agents::Operate::MessageMedia).to receive(:new).and_return(media)
 
     expect(texto_do_aviso(described_class.itens(msg, agent: agent))).to include('[áudio: quero mudar o horário]')
   end

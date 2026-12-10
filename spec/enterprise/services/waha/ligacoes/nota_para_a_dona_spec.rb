@@ -15,7 +15,8 @@ describe Waha::Ligacoes::NotaParaADona do
   let(:call) do
     create(:call, account: account, inbox: inbox, conversation: conversation, contact: contato, provider: :waha, provider_call_id: 'C1',
                   status: 'completed', duration_seconds: 185,
-                  meta: { Waha::Ligacoes::Ia::Atendimento::MARCA => agent.id, Waha::Ligacoes::Resumo::CHAVE => resumo })
+                  meta: { Waha::Ligacoes::Ia::Atendimento::MARCA => agent.id, Waha::Ligacoes::Resumo::CHAVE => resumo,
+                          Waha::Ligacoes::Ia::Decisao::PROMESSA => { 'nome' => 'Bia', 'dona' => 'Marina', 'dona_id' => marina.id } })
   end
   let(:notas) { conversation.messages.where(private: true) }
 
@@ -42,14 +43,23 @@ describe Waha::Ligacoes::NotaParaADona do
     expect(notas.last.content).to include('O resumo não ficou pronto', "mention://user/#{marina.id}/")
   end
 
-  it 'nada sem dona, nem na ligação que uma pessoa da equipe atendeu' do
-    conversation.update!(assignee: nil)
+  it 'nada sem dona no toque, nem na ligação que uma pessoa da equipe atendeu' do
+    call.update!(meta: call.meta.except(Waha::Ligacoes::Ia::Decisao::PROMESSA))
     expect(described_class.escrever(call.reload)).to be(false)
 
-    conversation.update!(assignee: marina)
-    call.update!(meta: {})
+    call.update!(meta: call.meta.except(Waha::Ligacoes::Ia::Atendimento::MARCA))
     expect(described_class.escrever(call.reload)).to be(false)
     expect(notas).to be_empty
+  end
+
+  it 'a conversa passou para outra pessoa depois da ligação: a nota vai para a dona do toque' do
+    ana = create(:user, account: account, role: :agent, name: 'Ana')
+    conversation.update!(assignee: ana)
+
+    described_class.escrever(call.reload)
+
+    expect(notas.last.content).to include("mention://user/#{marina.id}/")
+    expect(notas.last.content).not_to include("mention://user/#{ana.id}/")
   end
 
   it 'a garantia espera a ligação que ainda segue' do

@@ -12,7 +12,13 @@ class Waha::Ligacoes::NotaParaADona
   ESPERA_DA_GRAVACAO = 10.minutes
 
   def self.agendar(call)
-    Waha::Ligacoes::NotaParaADonaJob.set(wait: GARANTIA).perform_later(call.id) if call.conversation.assignee_id
+    Waha::Ligacoes::NotaParaADonaJob.set(wait: GARANTIA).perform_later(call.id) if dona_id(call)
+  end
+
+  # A dona é a do toque, guardada na promessa (Ia::Decisao#prometer), e não quem está com a conversa agora: depois da
+  # ligação a conversa pode ter passado para outra pessoa (o turno de depois da ligação ou a passagem por falha).
+  def self.dona_id(call)
+    call.meta.to_h.dig(Waha::Ligacoes::Ia::Decisao::PROMESSA, 'dona_id')
   end
 
   def self.escrever(call)
@@ -40,7 +46,7 @@ class Waha::Ligacoes::NotaParaADona
 
   # true quando escreveu agora; false quando não cabe (sem dona, não foi a agente) ou já escreveu.
   def escrever
-    dona = @call.conversation.assignee
+    dona = (id = self.class.dona_id(@call)) && @call.account.users.find_by(id: id)
     return false if dona.nil? || @call.meta.to_h[Waha::Ligacoes::Ia::Atendimento::MARCA].blank?
 
     @call.with_lock do

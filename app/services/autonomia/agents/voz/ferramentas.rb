@@ -125,8 +125,7 @@ class Autonomia::Agents::Voz::Ferramentas
     return { ok: false, aviso: SEM_JANELA }.to_json unless @conversation.can_reply_automatically?
 
     postar_escrito(texto)
-    @escritos[call_id.to_s] = @escritos[texto.squish.downcase] = true
-    Rails.logger.info("[voz] mandou por escrito conv=#{@conversation.id} chars=#{texto.length}")
+    marcar_escrito(texto, call_id)
     { ok: true, enviado: texto }.to_json
   rescue StandardError => e
     Rails.logger.error("[voz] mandar por escrito falhou conv=#{@conversation.id} #{e.class}")
@@ -136,6 +135,11 @@ class Autonomia::Agents::Voz::Ferramentas
   JA_MANDADO = 'Isso já foi mandado nesta ligação. Não mande de novo.'.freeze
   SEM_JANELA = 'Não dá para mandar por escrito nesta conversa agora. Diga isso ao cliente com calma e siga pela ligação.'.freeze
   NAO_SAIU = 'A mensagem não saiu. Diga ao cliente que não conseguiu mandar agora e siga pela ligação.'.freeze
+
+  def marcar_escrito(texto, call_id)
+    @escritos[call_id.to_s] = @escritos[texto.squish.downcase] = true
+    Rails.logger.info("[voz] mandou por escrito conv=#{@conversation.id} chars=#{texto.length}")
+  end
 
   def ja_mandado?(texto, call_id)
     @escritos.key?(call_id.to_s) || @escritos.key?(texto.squish.downcase)
