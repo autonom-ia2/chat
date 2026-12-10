@@ -188,7 +188,7 @@ RSpec.describe 'WAHA Calls API (#3502)', type: :request do
 
       expect do
         post "#{base}/#{call.id}/agente", headers: agent.create_new_auth_token, as: :json
-      end.to have_enqueued_job(Waha::Ligacoes::AgenteAtendeJob).with(call.id, 99, true)
+      end.to have_enqueued_job(Waha::Ligacoes::AgenteAtendeJob).with(call.id, 99, agora: true)
       expect(response).to have_http_status(:accepted)
     end
 

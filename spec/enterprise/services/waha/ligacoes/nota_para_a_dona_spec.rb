@@ -24,7 +24,7 @@ describe Waha::Ligacoes::NotaParaADona do
 
     nota = notas.last
     expect(nota.content).to include('Bia atendeu a ligação de Carlos Pereira (3 min).', 'O cliente quis: Visitar o apartamento.',
-                                     'Combinado: Visita quinta às 10h.', "mention://user/#{marina.id}/")
+                                    'Combinado: Visita quinta às 10h.', "mention://user/#{marina.id}/")
     expect(nota.content_attributes).to include(described_class::MARCA => call.id)
   end
 

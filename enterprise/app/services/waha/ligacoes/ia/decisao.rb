@@ -65,7 +65,7 @@ class Waha::Ligacoes::Ia::Decisao
 
       agora = Time.zone.now.to_i
       desde = meta.dig(SEGURA, 'desde') || agora
-      hora = [[agora + SEGURA_POR, desde + SEGURA_ATE].min, meta.dig(SEGURA, 'ate').to_i, meta.dig(PROMESSA, 'ate').to_i].max
+      hora = nova_hora(meta, agora, desde)
       novo = meta.merge(SEGURA => { 'ate' => hora, 'desde' => desde })
       novo[PROMESSA] = meta[PROMESSA].merge('ate' => hora) if meta[PROMESSA]
       @call.update!(meta: novo)
@@ -76,6 +76,11 @@ class Waha::Ligacoes::Ia::Decisao
   end
 
   private
+
+  # SEGURA_POR a partir de agora, até SEGURA_ATE depois do primeiro toque, e nunca antes da hora já marcada.
+  def nova_hora(meta, agora, desde)
+    [[agora + SEGURA_POR, desde + SEGURA_ATE].min, meta.dig(SEGURA, 'ate').to_i, meta.dig(PROMESSA, 'ate').to_i].max
+  end
 
   def avisar_a_nova_hora
     promessa = @call.meta.to_h[PROMESSA]

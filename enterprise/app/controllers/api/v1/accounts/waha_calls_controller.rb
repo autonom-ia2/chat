@@ -76,7 +76,7 @@ class Api::V1::Accounts::WahaCallsController < Api::V1::Accounts::BaseController
     agente = decisao.quem_atende
     return render json: { error: 'no_agent' }, status: :unprocessable_entity if agente.nil? || @call.status != 'ringing' || !decisao.pode_prometer?
 
-    Waha::Ligacoes::AgenteAtendeJob.perform_later(@call.id, agente.id, true)
+    Waha::Ligacoes::AgenteAtendeJob.perform_later(@call.id, agente.id, agora: true)
     head :accepted
   end
 
@@ -239,9 +239,7 @@ class Api::V1::Accounts::WahaCallsController < Api::V1::Accounts::BaseController
     render json: { error: 'already_accepted', accepted_by_agent_name: nome }, status: :conflict
   end
 
-  def render_unknown_state
-    render json: { error: 'unknown_state' }, status: :unprocessable_entity
-  end
+  def render_unknown_state = render(json: { error: 'unknown_state' }, status: :unprocessable_entity)
 
   # O cliente não foi chamado. Com a caixa desconectada, diz como esta pessoa reconecta ou a quem pedir (#3326).
   def render_nao_ligou(erro)
@@ -260,7 +258,5 @@ class Api::V1::Accounts::WahaCallsController < Api::V1::Accounts::BaseController
     { reconnect_via: caminho, ask_names: caminho ? [] : quem.a_quem_pedir, inbox_id: @conversa.inbox_id }
   end
 
-  def render_ended
-    render json: { error: 'already_ended' }, status: :conflict
-  end
+  def render_ended = render(json: { error: 'already_ended' }, status: :conflict)
 end

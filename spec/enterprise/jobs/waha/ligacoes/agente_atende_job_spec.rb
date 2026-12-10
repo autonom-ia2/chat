@@ -93,7 +93,7 @@ describe Waha::Ligacoes::AgenteAtendeJob do
 
   it '"Passar para Bia" (agora) atende mesmo segurada: a pessoa escolheu a agente' do
     call.update!(meta: { Waha::Ligacoes::Ia::Decisao::SEGURA => { 'ate' => 15.seconds.from_now.to_i } })
-    described_class.perform_now(call.id, agent.id, true)
+    described_class.perform_now(call.id, agent.id, agora: true)
 
     expect(Waha::Ligacoes::Ia::Fila).to have_received(:pedir_atendimento).with(call, agent)
   end

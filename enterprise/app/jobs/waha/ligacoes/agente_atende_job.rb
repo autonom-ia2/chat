@@ -11,7 +11,7 @@ class Waha::Ligacoes::AgenteAtendeJob < ApplicationJob
 
   PEDIDA = 'agente_ia_pedida'.freeze
 
-  def perform(call_id, agent_id, agora = false)
+  def perform(call_id, agent_id, agora: false)
     call = Call.waha.find_by(id: call_id)
     agent = Autonomia::Agents::Agent.find_by(id: agent_id, account_id: call&.account_id)
     return unless ainda_e_dela?(call, agent) && audio_ligado?(call)
