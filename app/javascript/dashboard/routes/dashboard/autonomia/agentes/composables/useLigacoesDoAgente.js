@@ -27,6 +27,8 @@ export const REGRA_PADRAO = Object.freeze({
     rings: 4,
   }),
   outbound: false,
+  // #3606 C1: depois da ligação, mandar no WhatsApp o combinado (opção do dono, desligada por padrão).
+  escreve_depois: false,
   greeting: '',
 });
 

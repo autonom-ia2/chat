@@ -5,6 +5,8 @@
 #                   'outside' => 'never'|'now',
 #                   'rings' => 2..8 },               # toques de 5 s antes de atender (after_rings)
 #     'outbound' => true|false,                      # "Fazer ligações" (a tela só mostra com a ligação de saída, #3524)
+#     'escreve_depois' => true|false,                # depois da ligação, mandar no WhatsApp o combinado e, se ela cair,
+#                                                    # chamar o cliente para seguir por escrito (#3606 C1; o dono liga)
 #     'greeting' => texto }                          # o que o agente fala ao atender, até MAX_SAUDACAO
 #
 # A regra de ligação é separada do horário de resposta das mensagens (`response_window`, contrato v1.1). "No horário"
@@ -24,6 +26,7 @@ module Autonomia::Agents::LigacoesDoAgente
     'inbound' => true,
     'answer' => { 'business_hours' => 'after_rings', 'outside' => 'now', 'rings' => 4 },
     'outbound' => false,
+    'escreve_depois' => false,
     'greeting' => ''
   }.freeze
 
@@ -76,7 +79,7 @@ module Autonomia::Agents::LigacoesDoAgente
   end
 
   def booleanos?(bruto)
-    bruto.values_at('inbound', 'outbound').all? { |valor| valor.nil? || [true, false].include?(valor) }
+    bruto.values_at('inbound', 'outbound', 'escreve_depois').all? { |valor| valor.nil? || [true, false].include?(valor) }
   end
 
   def resposta_valida?(resposta)

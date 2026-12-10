@@ -20,7 +20,7 @@ module TextoAoCliente
 
   PONTOS = {
     'enterprise/app/services/waha/ligacoes/ia/fim_ruim.rb::Waha::Ligacoes::Ia::FimRuim#deixar_nota' =>
-      { tipo: :nota_privada, motivo: 'a ligação da agente de voz que terminou mal: o motivo e "chame o cliente por escrito", ' \
+      { tipo: :nota_privada, motivo: 'a ligação da agente de voz que terminou mal: o motivo e quem segue com o cliente, ' \
                                      'para a equipe (#3606)' },
     'enterprise/app/services/waha/ligacoes/linha_de_saida.rb::Waha::Ligacoes::LinhaDeSaida#criar!' =>
       { tipo: :outro, motivo: 'a linha da ligação feita pelo painel (message_type activity): só o painel a mostra, não sai ' \
@@ -58,6 +58,11 @@ module TextoAoCliente
       { tipo: :fala_do_modelo, motivo: 'a resposta do modelo no turno aberto pela passagem de uma pessoa (#1630)' },
     'app/services/autonomia/agents/operate/responder_ao_evento.rb::Autonomia::Agents::Operate::ResponderAoEvento#post_reply!' =>
       { tipo: :fala_do_modelo, motivo: 'a resposta do modelo no turno acionado por um evento da cotação' },
+    'app/services/autonomia/agents/operate/responder_depois_da_ligacao.rb::' \
+    'Autonomia::Agents::Operate::ResponderDepoisDaLigacao#post_reply!' =>
+      { tipo: :fala_do_modelo, motivo: 'a resposta do modelo no turno de depois da ligação com a agente de voz (#3606)' },
+    'app/services/autonomia/agents/voz/ferramentas.rb::Autonomia::Agents::Voz::Ferramentas#postar_escrito' =>
+      { tipo: :fala_do_modelo, motivo: 'o texto que o modelo da voz mandou por escrito durante a ligação (#3606)' },
     'app/services/autonomia/agents/operate/responder_ao_evento_da_viagem.rb::' \
     'Autonomia::Agents::Operate::ResponderAoEventoDaViagem#post_reply!' =>
       { tipo: :fala_do_modelo, motivo: 'a resposta do modelo no turno acionado pelo aviso de pagamento do seguro viagem (#3246b)' },
@@ -75,7 +80,8 @@ module TextoAoCliente
     'app/services/autonomia/agents/tools/nota_interna.rb::Autonomia::Agents::Tools::NotaInterna#criar' =>
       { tipo: :nota_privada, motivo: 'a nota da equipe no fecho da cotação' },
     'app/services/autonomia/agents/voz/aviso_a_equipe.rb::Autonomia::Agents::Voz::AvisoAEquipe#anotar' =>
-      { tipo: :nota_privada, motivo: 'o motivo do pedido de pessoa na ligação, para a equipe (#3530)' },
+      { tipo: :nota_privada, motivo: 'o motivo do pedido de pessoa na ligação, o combinado que depende da equipe e o cliente ' \
+                                     'sem resposta depois da ligação, para a equipe (#3530, #3606)' },
     'app/services/autonomia/automacao/nota.rb::Autonomia::Automacao::Nota#criar' =>
       { tipo: :nota_privada, motivo: 'o aviso da automação à equipe, com menção, e a parada do anti-laço (#2414 F4)' },
     'app/services/autonomia/automacao/passo_de_email.rb::Autonomia::Automacao::PassoDeEmail#mandar' =>
