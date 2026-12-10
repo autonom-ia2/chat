@@ -15,6 +15,15 @@ en:
       painel_atendida: "Call answered by %{nome}"
       painel_caiu: "The call dropped · %{nome}"
       painel_feita: "Call placed by %{nome}"
+      leitura:
+        ligacao: "Call"
+        quis: "The customer wanted: %{texto}"
+        combinado: "Agreed: %{texto}"
+        ultimas_falas: "Last lines of the call:"
+        cliente: "Customer"
+        atendente: "Agent"
+        menos_de_um_minuto: "under 1 min"
+        minutos: "%{minutos} min"
     hidden:
       reaction: "Reaction saved on the message"
       edit: "Edit saved on the message"

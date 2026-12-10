@@ -1104,7 +1104,8 @@
         "AUDIO": "Audio from {nome}",
         "SUA_MENSAGEM": "Your message",
         "SEU_AUDIO": "Your audio",
-        "NOTA": "Private note"
+        "NOTA": "Private note",
+        "LIGACAO": "Call"
       },
       "VOLTAR_AOS_RESULTADOS": "Back to the results for “{texto}”"
     },
