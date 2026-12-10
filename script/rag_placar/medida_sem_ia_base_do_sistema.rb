@@ -1,6 +1,6 @@
 # Linha de base da base de conhecimento (09/12/2026) — medida SEM IA, sem Rails e sem banco: para cada pergunta do
 # gabarito, os trechos da base que contêm a âncora (o mesmo corte da semeadura: um trecho por bloco `### `), o tamanho
-# deles, onde a âncora termina e se ela sobrevive ao corte do prompt (`PromptBuilder::SNIPPET_MAX_CHARS`, 1.500).
+# deles, onde a âncora termina e se ela sobrevive ao corte do prompt (`PromptBuilder::SNIPPET_MAX_CHARS`, 1.600 desde o #3626).
 #   ruby script/rag_placar/medida_sem_ia_base_do_sistema.rb <gabarito.yml> <arquivo.md|pasta com .md> [corte]
 # Imprime uma linha por pergunta e o resumo. Âncora comparada como no placar (`PlacarDaBase.contem_ancora?`): sem
 # maiúscula, sem acento e com os espaços juntos.
@@ -9,7 +9,7 @@ require 'json'
 
 gabarito, origem, corte = ARGV
 abort 'uso: medida_sem_ia_base_do_sistema.rb <gabarito.yml> <arquivo.md|pasta> [corte]' unless gabarito && origem
-CORTE = Integer(corte || 1500)
+CORTE = Integer(corte || 1600)
 
 def normalizar(texto)
   texto.to_s.unicode_normalize(:nfd).delete('̀-ͯ').downcase.split.join(' ')
