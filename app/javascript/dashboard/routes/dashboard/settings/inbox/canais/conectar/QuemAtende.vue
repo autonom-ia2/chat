@@ -11,7 +11,8 @@ import InboxMembersAPI from 'dashboard/api/inboxMembers';
 import Avatar from 'dashboard/components-next/avatar/Avatar.vue';
 import Checkbox from 'dashboard/components-next/checkbox/Checkbox.vue';
 import NumeroComBandeira from '../NumeroComBandeira.vue';
-import { ESTADOS, estadoDoCanal, nomeEEndereco } from '../estadoDoCanal';
+import { nomeEEndereco } from '../estadoDoCanal';
+import { conexaoDoCanal } from './conexaoDoCanal';
 import { useCanalDaJornada } from './useCanalDaJornada';
 import MolduraDaJornada from './MolduraDaJornada.vue';
 import AvisoDaJornada from './AvisoDaJornada.vue';
@@ -24,7 +25,8 @@ const { t } = useI18n();
 const route = useRoute();
 const router = useRouter();
 const store = useStore();
-const { inboxId, comIa, caixa, buscando, listaDeCanais } = useCanalDaJornada();
+const { inboxId, comIa, caixa, buscando, falhou, buscarCanais, listaDeCanais } =
+  useCanalDaJornada();
 
 // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
 const tk = (chave, valores) =>
@@ -90,9 +92,8 @@ const alternarTodas = () => {
   marcados.value = todas.value ? [] : pessoas.value.map(pessoa => pessoa.id);
 };
 
-const conectado = computed(
-  () => estadoDoCanal(caixa.value) === ESTADOS.FUNCIONANDO
-);
+// 'conectado', 'falta-qr' ou 'parada' (bloqueio ou conserto: ler o QR Code não resolve, e o aviso não promete isso).
+const conexao = computed(() => conexaoDoCanal(caixa.value));
 const canal = computed(() => nomeEEndereco(caixa.value));
 
 const titulo = computed(() => {
@@ -134,7 +135,9 @@ const salvar = async () => {
     :passo="2"
     :titulo="tk('TITULO')"
     :buscando="buscando"
+    :falhou="falhou"
     :lista-de-canais="listaDeCanais"
+    @tentar="buscarCanais"
   />
   <MolduraDaJornada v-else :passo="2" :titulo="titulo">
     <template #apoio>
@@ -157,7 +160,7 @@ const salvar = async () => {
       @submit.prevent="salvar"
     >
       <AvisoDaJornada
-        v-if="conectado"
+        v-if="conexao === 'conectado'"
         data-conexao="conectou"
         tom="verde"
         :titulo="tk('CONECTOU.TITULO')"
@@ -165,11 +168,15 @@ const salvar = async () => {
       />
       <AvisoDaJornada
         v-else
-        data-conexao="falta"
+        :data-conexao="conexao === 'parada' ? 'parada' : 'falta'"
         tom="azul"
-        icone="i-lucide-qr-code"
+        :icone="conexao === 'parada' ? 'i-lucide-unplug' : 'i-lucide-qr-code'"
         :titulo="tk('NAO_CONECTOU.TITULO')"
-        :texto="tk('NAO_CONECTOU.TEXTO')"
+        :texto="
+          conexao === 'parada'
+            ? tk('NAO_CONECTOU.TEXTO_PARADA')
+            : tk('NAO_CONECTOU.TEXTO')
+        "
       />
 
       <AvisoDaJornada

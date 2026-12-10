@@ -3,13 +3,12 @@
 // conecta. A lógica é a mesma da aba Conexão (settingsPage/useConexaoPorQr): o QR Code se renova sozinho, a tela tenta de
 // novo sozinha e sabe por que não conectou. Aqui muda o desenho, a palavra (canal) e o fim: quando o celular lê, a tela
 // avança sozinha para "Quem atende"; quem não pode ler agora segue a jornada e lê depois.
-import { computed, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 import { useStore } from 'dashboard/composables/store';
 import BloqueioDoWhatsapp from 'dashboard/components-next/conversa-canal/faixa-whatsapp/BloqueioDoWhatsapp.vue';
 import { useConexaoPorQr } from '../../settingsPage/useConexaoPorQr';
-import ApagarCanalDialog from '../ApagarCanalDialog.vue';
 import NumeroComBandeira from '../NumeroComBandeira.vue';
 import { nomeEEndereco } from '../estadoDoCanal';
 import MolduraDaJornada from './MolduraDaJornada.vue';
@@ -22,6 +21,9 @@ const props = defineProps({
   // O canal. Com o nome `inbox`, como a conexão espera.
   inbox: { type: Object, required: true },
 });
+// `apagar`: quem digitou o número errado apaga o canal vazio. Quem abre o diálogo é a rota (ConectarPeloQr), que continua
+// na tela depois de o canal sair da lista.
+const emit = defineEmits(['apagar']);
 
 const { t } = useI18n();
 const route = useRoute();
@@ -117,13 +119,19 @@ const listaDeCanais = computed(() => ({
   params: { accountId: route.params.accountId },
 }));
 
-// O celular leu: a lista de canais fica em dia (o selo "Falta conectar" sai) e a jornada segue sozinha.
+// O celular leu: a lista de canais fica em dia (o selo "Falta conectar" sai) e a jornada segue sozinha. Quem saiu da
+// tela enquanto a lista chegava não é puxado de volta.
+let naTela = true;
+onBeforeUnmount(() => {
+  naTela = false;
+});
 watch(
   tela,
   async agora => {
     if (agora !== 'conectou') return;
+    const destino = quemAtende.value;
     await store.dispatch('inboxes/get');
-    router.replace(quemAtende.value);
+    if (naTela) router.replace(destino);
   },
   { immediate: true }
 );
@@ -166,15 +174,6 @@ const COM_RODAPE = [
 const mostraRodape = computed(
   () => COM_RODAPE.includes(tela.value) && !isFinishing.value
 );
-
-const apagarRef = ref(null);
-const apagarCanal = () => apagarRef.value?.abrir(props.inbox);
-// Apagou o canal vazio: volta para o número, para começar de novo.
-const recomecar = () =>
-  router.replace({
-    name: 'settings_inboxes_page_channel',
-    params: { accountId: route.params.accountId, sub_page: 'whatsapp_api' },
-  });
 </script>
 
 <template>
@@ -265,12 +264,21 @@ const recomecar = () =>
         </div>
       </template>
 
-      <!-- O celular leu: a tela segue sozinha para "Quem atende". -->
+      <!-- O celular leu: a tela segue sozinha para "Quem atende". O botão é a reserva, se a lista demorar a chegar. -->
       <AvisoDaJornada
         v-else-if="tela === 'conectou'"
         tom="verde"
         :titulo="tk('TITULO_CONECTOU')"
-      />
+      >
+        <template #acoes>
+          <BotaoDaJornada
+            data-seguir
+            seta
+            :para="quemAtende"
+            :rotulo="tk('CONTINUAR')"
+          />
+        </template>
+      </AvisoDaJornada>
 
       <!-- O WhatsApp bloqueou o número. QR Code não resolve: o aviso de bloqueio de sempre, e a jornada pode seguir. -->
       <template v-else-if="tela === 'bloqueado'">
@@ -324,7 +332,7 @@ const recomecar = () =>
         </template>
       </AvisoDaJornada>
 
-      <!-- Outra pessoa da equipe já está conectando este canal: esta tela acompanha, sem botão. -->
+      <!-- Outra pessoa da equipe já está conectando este canal: esta tela acompanha, e a jornada pode seguir. -->
       <AvisoDaJornada
         v-else-if="tela === 'outra-pessoa'"
         tom="azul"
@@ -335,7 +343,16 @@ const recomecar = () =>
             : tk('OUTRA_PESSOA.SEM_NOME')
         "
         :texto="tk('OUTRA_PESSOA.TEXTO')"
-      />
+      >
+        <template #acoes>
+          <BotaoDaJornada
+            data-seguir
+            secundario
+            :para="quemAtende"
+            :rotulo="tk('ENQUANTO_ISSO')"
+          />
+        </template>
+      </AvisoDaJornada>
 
       <!-- O nosso sistema não respondeu, ou não deu nem repetindo sozinho: a tela continua tentando a cada minuto. -->
       <AvisoDaJornada
@@ -580,7 +597,7 @@ const recomecar = () =>
           role="alert"
           class="m-0 text-base font-semibold text-n-ruby-11"
         >
-          {{ tk('CODIGO.NAO_DEU_TITULO') }}.
+          {{ tk('CODIGO.NAO_DEU_TITULO') }}
           <span class="md:hidden">{{ tk('CODIGO.NAO_DEU_CELULAR') }}</span>
           <span class="hidden md:inline">
             {{ tk('CODIGO.NAO_DEU_COMPUTADOR') }}
@@ -735,7 +752,7 @@ const recomecar = () =>
             role="alert"
             class="m-0 text-base font-semibold text-n-ruby-11"
           >
-            {{ tk('CODIGO.NAO_DEU_TITULO') }}.
+            {{ tk('CODIGO.NAO_DEU_TITULO') }}
             <span class="md:hidden">{{ tk('CODIGO.NAO_DEU_CELULAR') }}</span>
             <span class="hidden md:inline">
               {{ tk('CODIGO.NAO_DEU_COMPUTADOR') }}
@@ -791,16 +808,14 @@ const recomecar = () =>
           </span>
           <button
             type="button"
-            data-apagar-canal
+            data-numero-errado
             class="inline-flex items-center font-semibold underline rounded-lg text-start min-h-11 text-n-blue-11 underline-offset-4 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
-            @click="apagarCanal"
+            @click="emit('apagar')"
           >
             {{ tk('NUMERO_ERRADO.ACAO') }}
           </button>
         </p>
       </div>
     </section>
-
-    <ApagarCanalDialog ref="apagarRef" @apagou="recomecar" />
   </MolduraDaJornada>
 </template>

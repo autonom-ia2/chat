@@ -86,6 +86,23 @@ describe('CanalPronto', () => {
     expect(wrapper.find('[data-proximos]').exists()).toBe(false);
   });
 
+  it('número bloqueado ou conexão em conserto: não manda ler o QR Code, leva à conexão do canal', async () => {
+    estado.caixas = [
+      { ...CANAL, waha_desconectada: true, waha_motivo: 'engine_issue' },
+    ];
+    const wrapper = await montar();
+    expect(wrapper.find('h1').text()).toBe(
+      'Quase lá. Falta o WhatsApp conectar'
+    );
+    expect(wrapper.find('[data-falta-o-qr]').exists()).toBe(false);
+    expect(wrapper.find('[data-conexao-parada]').text()).toContain(
+      'Abra a conexão do canal Vendas para ver o que falta'
+    );
+    const ver = wrapper.find('[data-ler-agora]');
+    expect(ver.text()).toBe('Ver o que falta');
+    expect(destino(ver).name).toBe('settings_inboxes_conectar');
+  });
+
   it('se a equipe do canal não carregar, o resumo segue sem a linha de quem atende', async () => {
     InboxMembersAPI.show.mockRejectedValue(new Error('rede'));
     const wrapper = await montar();

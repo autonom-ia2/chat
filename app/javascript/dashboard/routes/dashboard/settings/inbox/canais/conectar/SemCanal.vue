@@ -1,6 +1,6 @@
 <script setup>
-// #3651 — as telas da jornada antes de o canal chegar: buscando (F5) ou não achado (apagado, endereço antigo). Sem tela
-// em branco: quem cai aqui sem canal tem o caminho de volta para a lista.
+// #3651 — as telas da jornada antes de o canal chegar: buscando (F5), a busca que falhou (tenta de novo) ou não achado
+// (apagado, endereço antigo). Sem tela em branco: quem cai aqui sem canal tem o caminho de volta para a lista.
 import MolduraDaJornada from './MolduraDaJornada.vue';
 import AvisoDaJornada from './AvisoDaJornada.vue';
 import BotaoDaJornada from './BotaoDaJornada.vue';
@@ -9,8 +9,10 @@ defineProps({
   passo: { type: Number, required: true },
   titulo: { type: String, required: true },
   buscando: { type: Boolean, default: false },
+  falhou: { type: Boolean, default: false },
   listaDeCanais: { type: Object, required: true },
 });
+defineEmits(['tentar']);
 </script>
 
 <template>
@@ -22,6 +24,28 @@ defineProps({
       girando
       :titulo="$t('CANAIS_DE_ATENDIMENTO.CONECTAR.ABRINDO')"
     />
+    <AvisoDaJornada
+      v-else-if="falhou"
+      data-canal-nao-abriu
+      alerta
+      icone="i-lucide-cloud-off"
+      :titulo="$t('CANAIS_DE_ATENDIMENTO.CONECTAR.NAO_ABRIU.TITULO')"
+      :texto="$t('CANAIS_DE_ATENDIMENTO.CONECTAR.NAO_ABRIU.TEXTO')"
+    >
+      <template #acoes>
+        <BotaoDaJornada
+          data-abrir-de-novo
+          icone="i-lucide-refresh-cw"
+          :rotulo="$t('CANAIS_DE_ATENDIMENTO.CONECTAR.NAO_ABRIU.BOTAO')"
+          @click="$emit('tentar')"
+        />
+        <BotaoDaJornada
+          secundario
+          :para="listaDeCanais"
+          :rotulo="$t('CANAIS_DE_ATENDIMENTO.CONECTAR.NAO_ACHOU.BOTAO')"
+        />
+      </template>
+    </AvisoDaJornada>
     <AvisoDaJornada
       v-else
       data-canal-nao-achado

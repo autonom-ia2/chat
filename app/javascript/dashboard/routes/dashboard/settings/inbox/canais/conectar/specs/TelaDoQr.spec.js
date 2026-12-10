@@ -1,7 +1,9 @@
 import { mount, flushPromises } from '@vue/test-utils';
-import { ref } from 'vue';
+import { createStore } from 'vuex';
+import { nextTick, ref } from 'vue';
 import TelaDoQr from '../TelaDoQr.vue';
 import ConectarPeloQr from '../ConectarPeloQr.vue';
+import ApagarCanalDialogDeVerdade from '../../ApagarCanalDialog.vue';
 import { CANAL, criarLoja, destino, global } from './apoio';
 
 // #3651 — Conectar, parte 2: o QR Code dentro da jornada. A lógica da conexão é a da aba Conexão (testada em
@@ -173,16 +175,30 @@ describe('TelaDoQr', () => {
     expect(replace.mock.calls[0][0].query).toEqual({ ia: '1' });
   });
 
-  it('no pé, as duas saídas de quem não vai ler agora: seguir a jornada ou apagar o canal e recomeçar', async () => {
+  it('no pé, as duas saídas de quem não vai ler agora: seguir a jornada ou pedir para apagar o canal', async () => {
     const wrapper = montar();
     expect(destino(wrapper.find('[data-ler-depois]'))).toEqual(QUEM_ATENDE);
-    await wrapper.find('[data-apagar-canal]').trigger('click');
-    expect(apagar.abrir).toHaveBeenCalledWith(CANAL);
-    await wrapper.find('[data-apagou]').trigger('click');
-    expect(replace).toHaveBeenCalledWith({
-      name: 'settings_inboxes_page_channel',
-      params: { accountId: '7', sub_page: 'whatsapp_api' },
-    });
+    await wrapper.find('[data-numero-errado]').trigger('click');
+    expect(wrapper.emitted('apagar')).toHaveLength(1);
+  });
+
+  it('quem sai da tela enquanto a lista de canais chega não é puxado para Quem atende', async () => {
+    let chegou;
+    buscarCanais.mockImplementationOnce(
+      () =>
+        new Promise(resolve => {
+          chegou = resolve;
+        })
+    );
+    const wrapper = montar();
+    conexao.connected.value = true;
+    await nextTick();
+    // O botão é a reserva de quem espera a lista.
+    expect(destino(wrapper.find('[data-seguir]'))).toEqual(QUEM_ATENDE);
+    wrapper.unmount();
+    chegou(true);
+    await flushPromises();
+    expect(replace).not.toHaveBeenCalled();
   });
 
   it('quem está no próprio celular do número conecta com um código para digitar', async () => {
@@ -327,7 +343,7 @@ describe('TelaDoQr', () => {
     await wrapper.find('[data-abrir-outro]').trigger('click');
     expect(conexao.openOther).toHaveBeenCalled();
     // Quem errou o número ainda pode apagar este canal e recomeçar.
-    expect(wrapper.find('[data-apagar-canal]').exists()).toBe(true);
+    expect(wrapper.find('[data-numero-errado]').exists()).toBe(true);
   });
 
   it('número preso em outra conta ou em outro sistema: confere de novo ou pede ajuda à equipe', async () => {
@@ -390,6 +406,7 @@ describe('TelaDoQr', () => {
     expect(outraPessoa.text()).toContain(
       'Bruno está conectando este WhatsApp agora'
     );
+    expect(destino(outraPessoa.find('[data-seguir]'))).toEqual(QUEM_ATENDE);
 
     const semAcesso = montar({ lostAccess: true });
     expect(tela(semAcesso)).toBe('sem-acesso');
@@ -409,6 +426,83 @@ describe('ConectarPeloQr', () => {
   it('com o canal em mãos, mostra a tela do QR Code', () => {
     estado.caixas = [CANAL];
     expect(tela(montar({}, ConectarPeloQr))).toBe('qr');
+  });
+
+  it('"Digitou o número errado?" abre o diálogo de apagar; apagou, volta para o número', async () => {
+    estado.caixas = [CANAL];
+    const wrapper = montar({}, ConectarPeloQr);
+    await wrapper.find('[data-numero-errado]').trigger('click');
+    expect(apagar.abrir).toHaveBeenCalledWith(CANAL);
+    await wrapper.find('[data-apagou]').trigger('click');
+    expect(replace).toHaveBeenCalledWith({
+      name: 'settings_inboxes_page_channel',
+      params: { accountId: '7', sub_page: 'whatsapp_api' },
+    });
+  });
+
+  it('com o diálogo de verdade: o canal sai da lista, a tela do QR Code some e a pessoa volta para o número mesmo assim', async () => {
+    novaConexao();
+    const loja = createStore({
+      state: { caixas: [CANAL] },
+      getters: {
+        'accounts/isFeatureEnabledonAccount': () => () => true,
+        'accounts/getAccount': () => () => ({ id: 7, features: {} }),
+        'inboxes/getInbox': state => id =>
+          state.caixas.find(caixa => caixa.id === Number(id)) || {},
+        'globalConfig/get': () => ({}),
+        getCurrentUser: () => ({ id: 1, name: 'Ana' }),
+      },
+      mutations: {
+        apagar: (state, id) => {
+          state.caixas = state.caixas.filter(caixa => caixa.id !== id);
+        },
+      },
+      actions: {
+        'inboxes/get': () => true,
+        'inboxes/delete': ({ commit }, id) => commit('apagar', id),
+      },
+    });
+    const wrapper = mount(ConectarPeloQr, {
+      global: global(loja, {
+        ApagarCanalDialog: ApagarCanalDialogDeVerdade,
+        BloqueioDoWhatsapp,
+        Dialog: {
+          emits: ['confirm'],
+          setup(_, { expose }) {
+            expose({ open: () => {}, close: () => {} });
+          },
+          template:
+            '<div><slot /><button data-confirmar-apagar @click="$emit(\'confirm\')" /></div>',
+        },
+      }),
+    });
+    await wrapper.find('[data-numero-errado]').trigger('click');
+    await wrapper
+      .find('div[data-apagar-canal] input[type="checkbox"]')
+      .setValue(true);
+    await wrapper.find('[data-confirmar-apagar]').trigger('click');
+    await flushPromises();
+    expect(wrapper.find('[data-tela-do-qr]').exists()).toBe(false);
+    expect(replace).toHaveBeenCalledWith({
+      name: 'settings_inboxes_page_channel',
+      params: { accountId: '7', sub_page: 'whatsapp_api' },
+    });
+    // Enquanto a tela troca, nada de "Não achamos este canal".
+    expect(wrapper.find('[data-canal-nao-achado]').exists()).toBe(false);
+  });
+
+  it('no F5, a busca dos canais falhou: diz isso e tenta de novo, sem chamar de "canal não achado"', async () => {
+    estado.caixas = [];
+    buscarCanais.mockReturnValueOnce(false);
+    const wrapper = montar({}, ConectarPeloQr);
+    await flushPromises();
+    expect(wrapper.find('[data-canal-nao-achado]').exists()).toBe(false);
+    const aviso = wrapper.find('[data-canal-nao-abriu]');
+    expect(aviso.text()).toContain('Não deu para abrir o canal agora');
+    await aviso.find('[data-abrir-de-novo]').trigger('click');
+    await flushPromises();
+    expect(buscarCanais).toHaveBeenCalledTimes(2);
+    expect(wrapper.find('[data-canal-nao-achado]').exists()).toBe(true);
   });
 
   it('no F5 busca os canais; canal que não existe mais tem o caminho de volta para a lista', async () => {

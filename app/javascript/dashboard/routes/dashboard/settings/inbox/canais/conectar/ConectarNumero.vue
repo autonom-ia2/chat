@@ -314,6 +314,13 @@ const MODOS = [
             :rotulo="tk('NAO_LIGADO.BOTAO')"
             principal
           />
+          <BotaoDaJornada
+            data-tentar-de-novo
+            secundario
+            :carregando="criando"
+            :rotulo="tk('NAO_LIGADO.TENTAR')"
+            @click="criar"
+          />
         </template>
       </AvisoDaJornada>
       <AvisoDaJornada

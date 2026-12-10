@@ -289,6 +289,11 @@
         "TEXTO": "Ele pode ter sido apagado. Os seus outros canais continuam na lista.",
         "BOTAO": "Ir para Canais de atendimento"
       },
+      "NAO_ABRIU": {
+        "TITULO": "Não deu para abrir o canal agora",
+        "TEXTO": "Pode ser a internet. O canal continua criado. Toque em Tentar de novo.",
+        "BOTAO": "Tentar de novo"
+      },
       "AJUDA": {
         "BOTAO": "Pedir ajuda à equipe",
         "ASSUNTO": "Ajuda para conectar o WhatsApp do celular na conta {conta}",
@@ -341,7 +346,8 @@
           "TITULO": "O WhatsApp do celular ainda não está ligado nesta conta",
           "TEXTO": "Só a nossa equipe liga. Peça por aqui: a resposta chega no seu e-mail.",
           "TEXTO_SEM_EMAIL": "Só a nossa equipe liga. Peça pela Central de Ajuda.",
-          "BOTAO": "Pedir para a equipe ligar"
+          "BOTAO": "Pedir para a equipe ligar",
+          "TENTAR": "Já ligaram, tentar de novo"
         },
         "SISTEMA_FORA": {
           "TITULO": "Nosso sistema de conexão não respondeu",
@@ -371,6 +377,7 @@
         "TITULO_PREPARANDO": "Estamos preparando o seu WhatsApp",
         "TITULO_GERAL": "Vamos conectar o seu WhatsApp",
         "TITULO_CONECTOU": "Pronto, o WhatsApp conectou",
+        "CONTINUAR": "Continuar",
         "IMAGEM": "QR Code para ler com o WhatsApp do celular",
         "TEMPO": "Tempo para ler: cerca de {tempo}",
         "DICA": "Leia pelo próprio WhatsApp, não pela câmera do celular.",
@@ -405,7 +412,7 @@
           "PASSO_3": "Toque em Conectar com número de telefone e digite o código acima.",
           "OUTRO": "Gerar outro código",
           "VOLTAR_AO_QR": "Ler o QR Code com outro aparelho",
-          "NAO_DEU_TITULO": "Não deu para gerar o código",
+          "NAO_DEU_TITULO": "Não deu para gerar o código.",
           "NAO_DEU_CELULAR": "Abra esta tela num computador ou em outro celular e leia o QR Code. O canal continua criado.",
           "NAO_DEU_COMPUTADOR": "Leia o QR Code com o celular. O canal continua criado."
         },
@@ -526,7 +533,8 @@
         },
         "NAO_CONECTOU": {
           "TITULO": "O WhatsApp ainda não está conectado",
-          "TEXTO": "Você pode deixar a equipe escolhida agora. Depois é só ler o QR Code."
+          "TEXTO": "Você pode deixar a equipe escolhida agora. Depois é só ler o QR Code.",
+          "TEXTO_PARADA": "Você pode deixar a equipe escolhida agora. No fim, mostramos o que falta para conectar."
         },
         "MARQUE": "Marque as pessoas",
         "MARQUE_APOIO": "Seu nome já vem marcado. Quem administra a conta sempre vê tudo.",
@@ -562,6 +570,12 @@
           "AVISO_TEXTO": "Enquanto isso, as mensagens não chegam aqui. Quando estiver com o celular, abra Canais de atendimento e toque em Conectar no canal {nome}.",
           "LER_AGORA": "Ler o QR Code agora",
           "IR_CANAIS": "Ir para Canais de atendimento"
+        },
+        "PARADA": {
+          "TITULO": "Quase lá. Falta o WhatsApp conectar",
+          "AVISO_TITULO": "O WhatsApp deste canal ainda não está conectado",
+          "AVISO_TEXTO": "Enquanto isso, as mensagens não chegam aqui. Abra a conexão do canal {nome} para ver o que falta.",
+          "VER": "Ver o que falta"
         },
         "RESUMO": {
           "CANAL": "Canal",

@@ -289,6 +289,11 @@
         "TEXTO": "It may have been deleted. Your other channels are still on the list.",
         "BOTAO": "Go to Service channels"
       },
+      "NAO_ABRIU": {
+        "TITULO": "We couldn't open the channel right now",
+        "TEXTO": "It may be the internet. The channel is still created. Tap Try again.",
+        "BOTAO": "Try again"
+      },
       "AJUDA": {
         "BOTAO": "Ask our team for help",
         "ASSUNTO": "Help connecting WhatsApp from the phone on account {conta}",
@@ -341,7 +346,8 @@
           "TITULO": "WhatsApp from the phone is not turned on for this account yet",
           "TEXTO": "Only our team can turn it on. Ask here: the reply arrives in your email.",
           "TEXTO_SEM_EMAIL": "Only our team can turn it on. Ask through the Help Center.",
-          "BOTAO": "Ask the team to turn it on"
+          "BOTAO": "Ask the team to turn it on",
+          "TENTAR": "It is on now, try again"
         },
         "SISTEMA_FORA": {
           "TITULO": "Our connection system did not respond",
@@ -371,6 +377,7 @@
         "TITULO_PREPARANDO": "We are getting your WhatsApp ready",
         "TITULO_GERAL": "Let's connect your WhatsApp",
         "TITULO_CONECTOU": "Done, WhatsApp is connected",
+        "CONTINUAR": "Continue",
         "IMAGEM": "QR code to scan with WhatsApp on the phone",
         "TEMPO": "Time to scan: about {tempo}",
         "DICA": "Scan it with WhatsApp itself, not with the phone's camera.",
@@ -405,7 +412,7 @@
           "PASSO_3": "Tap Link with phone number and type the code above.",
           "OUTRO": "Generate another code",
           "VOLTAR_AO_QR": "Scan the QR code with another device",
-          "NAO_DEU_TITULO": "We couldn't generate the code",
+          "NAO_DEU_TITULO": "We couldn't generate the code.",
           "NAO_DEU_CELULAR": "Open this screen on a computer or another phone and scan the QR code. The channel is still created.",
           "NAO_DEU_COMPUTADOR": "Scan the QR code with the phone. The channel is still created."
         },
@@ -526,7 +533,8 @@
         },
         "NAO_CONECTOU": {
           "TITULO": "WhatsApp is not connected yet",
-          "TEXTO": "You can choose the team now. After that, just scan the QR code."
+          "TEXTO": "You can choose the team now. After that, just scan the QR code.",
+          "TEXTO_PARADA": "You can choose the team now. At the end, we show what is missing to connect."
         },
         "MARQUE": "Check the people",
         "MARQUE_APOIO": "Your name is already checked. Whoever manages the account always sees everything.",
@@ -562,6 +570,12 @@
           "AVISO_TEXTO": "Until then, messages do not arrive here. When you have the phone, open Service channels and tap Connect on the channel {nome}.",
           "LER_AGORA": "Scan the QR code now",
           "IR_CANAIS": "Go to Service channels"
+        },
+        "PARADA": {
+          "TITULO": "Almost there. WhatsApp still needs to connect",
+          "AVISO_TITULO": "This channel's WhatsApp is not connected yet",
+          "AVISO_TEXTO": "Until then, messages do not arrive here. Open the connection of the channel {nome} to see what is missing.",
+          "VER": "See what is missing"
         },
         "RESUMO": {
           "CANAL": "Channel",

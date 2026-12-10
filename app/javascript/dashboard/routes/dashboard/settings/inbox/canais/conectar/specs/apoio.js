@@ -47,6 +47,7 @@ export const criarLoja = (estado, acoes = {}) =>
     actions: {
       'inboxes/get': () => true,
       'agents/get': () => true,
+      'accounts/get': () => {},
       ...acoes,
     },
   });

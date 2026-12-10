@@ -39,10 +39,10 @@ const CampoDeTelefone = {
 };
 
 const estado = { flag: true, endereco: '' };
-const montar = (componente = ConectarNumero) =>
+const montar = (componente = ConectarNumero, acoes = {}) =>
   mount(componente, {
     attachTo: document.body,
-    global: global(criarLoja(estado), {
+    global: global(criarLoja(estado, acoes), {
       CampoDeTelefone,
       WhatsappApi: { template: '<div data-formulario-antigo />' },
     }),
@@ -209,6 +209,11 @@ describe('ConectarNumero', () => {
       name: 'central_de_ajuda',
       params: { accountId: '7' },
     });
+    // Depois que a equipe liga, o mesmo número tenta de novo sem precisar mexer no campo.
+    WahaInboxAPI.create.mockResolvedValue({ data: { id: 42 } });
+    await aviso.find('[data-tentar-de-novo]').trigger('click');
+    await flushPromises();
+    expect(replace).toHaveBeenCalled();
   });
 
   it.each([
@@ -248,10 +253,17 @@ describe('WhatsappDoCelularPorta', () => {
     expect(antiga.find('[data-conectar-numero]').exists()).toBe(false);
   });
 
-  it('antes de a conta chegar (F5), nenhum dos dois', () => {
+  it('antes de a conta chegar (F5), nenhum dos dois; se ela não chega, diz isso e busca de novo', async () => {
     estado.contaCarregada = false;
-    const wrapper = montar(WhatsappDoCelularPorta);
+    const buscarConta = vi.fn();
+    const wrapper = montar(WhatsappDoCelularPorta, {
+      'accounts/get': buscarConta,
+    });
     expect(wrapper.find('[data-formulario-antigo]').exists()).toBe(false);
     expect(wrapper.find('[data-conectar-numero]').exists()).toBe(false);
+    expect(wrapper.find('[data-conta-nao-carregou]').exists()).toBe(false);
+    await flushPromises();
+    await wrapper.find('[data-buscar-conta]').trigger('click');
+    expect(buscarConta).toHaveBeenCalledTimes(2);
   });
 });

@@ -9,7 +9,8 @@ import { useMapGetter } from 'dashboard/composables/store';
 import InboxMembersAPI from 'dashboard/api/inboxMembers';
 import { idiomaDoPainel } from 'dashboard/components-next/conversa-canal/dataDaConversa';
 import NumeroComBandeira from '../NumeroComBandeira.vue';
-import { ESTADOS, estadoDoCanal, enderecoDoCanal } from '../estadoDoCanal';
+import { enderecoDoCanal } from '../estadoDoCanal';
+import { conexaoDoCanal } from './conexaoDoCanal';
 import { useCanalDaJornada } from './useCanalDaJornada';
 import MolduraDaJornada from './MolduraDaJornada.vue';
 import AvisoDaJornada from './AvisoDaJornada.vue';
@@ -19,16 +20,28 @@ import { ROTAS, rotaDoPasso } from './jornada';
 
 const { t, locale } = useI18n();
 const route = useRoute();
-const { accountId, inboxId, caixa, buscando, listaDeCanais } =
-  useCanalDaJornada();
+const {
+  accountId,
+  inboxId,
+  caixa,
+  buscando,
+  falhou,
+  buscarCanais,
+  listaDeCanais,
+} = useCanalDaJornada();
 
 // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
 const tk = (chave, valores) =>
   t(`CANAIS_DE_ATENDIMENTO.CONECTAR.PRONTO.${chave}`, valores);
 
 const eu = useMapGetter('getCurrentUser');
-const conectado = computed(
-  () => estadoDoCanal(caixa.value) === ESTADOS.FUNCIONANDO
+const conexao = computed(() => conexaoDoCanal(caixa.value));
+const conectado = computed(() => conexao.value === 'conectado');
+// Número bloqueado ou conserto do nosso lado: ler o QR Code não resolve, e a tela não manda ler. O botão abre a conexão
+// do canal, que explica o que falta.
+const parada = computed(() => conexao.value === 'parada');
+const tituloDoQueFalta = computed(() =>
+  parada.value ? tk('PARADA.TITULO') : tk('FALTA.TITULO')
 );
 const numero = computed(() => enderecoDoCanal(caixa.value));
 
@@ -92,12 +105,14 @@ const proximos = computed(() => [
     :passo="3"
     :titulo="tk('TITULO')"
     :buscando="buscando"
+    :falhou="falhou"
     :lista-de-canais="listaDeCanais"
+    @tentar="buscarCanais"
   />
   <MolduraDaJornada
     v-else
     :passo="conectado ? 4 : 3"
-    :titulo="conectado ? tk('TITULO') : tk('FALTA.TITULO')"
+    :titulo="conectado ? tk('TITULO') : tituloDoQueFalta"
   >
     <template #apoio>
       <p>{{ conectado ? tk('APOIO') : tk('FALTA.APOIO') }}</p>
@@ -110,11 +125,16 @@ const proximos = computed(() => [
     >
       <AvisoDaJornada
         v-if="!conectado"
-        data-falta-o-qr
+        :data-falta-o-qr="!parada || undefined"
+        :data-conexao-parada="parada || undefined"
         alerta
-        icone="i-lucide-qr-code"
-        :titulo="tk('FALTA.AVISO_TITULO')"
-        :texto="tk('FALTA.AVISO_TEXTO', { nome: caixa.name })"
+        :icone="parada ? 'i-lucide-unplug' : 'i-lucide-qr-code'"
+        :titulo="parada ? tk('PARADA.AVISO_TITULO') : tk('FALTA.AVISO_TITULO')"
+        :texto="
+          parada
+            ? tk('PARADA.AVISO_TEXTO', { nome: caixa.name })
+            : tk('FALTA.AVISO_TEXTO', { nome: caixa.name })
+        "
       />
 
       <dl
@@ -165,9 +185,10 @@ const proximos = computed(() => [
         <template v-else>
           <BotaoDaJornada
             data-ler-agora
-            icone="i-lucide-qr-code"
+            :icone="parada ? '' : 'i-lucide-qr-code'"
+            :seta="parada"
             :para="rotaDoPasso(route, ROTAS.CONECTAR)"
-            :rotulo="tk('FALTA.LER_AGORA')"
+            :rotulo="parada ? tk('PARADA.VER') : tk('FALTA.LER_AGORA')"
           />
           <BotaoDaJornada
             data-ir-para-canais

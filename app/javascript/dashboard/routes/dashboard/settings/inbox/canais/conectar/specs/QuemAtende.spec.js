@@ -135,6 +135,16 @@ describe('QuemAtende', () => {
     expect(replace).toHaveBeenCalled();
   });
 
+  it('número bloqueado ou conexão em conserto: o aviso não promete que ler o QR Code resolve', async () => {
+    estado.caixas = [
+      { ...CANAL, waha_desconectada: true, waha_motivo: 'banned' },
+    ];
+    const wrapper = await montar();
+    const aviso = wrapper.find('[data-conexao="parada"]');
+    expect(aviso.text()).toContain('mostramos o que falta para conectar');
+    expect(aviso.text()).not.toContain('QR Code');
+  });
+
   it('equipe de uma pessoa: não finge uma escolha', async () => {
     estado.equipe = [EU];
     const wrapper = await montar();

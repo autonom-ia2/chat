@@ -21,9 +21,12 @@ export const useCanalDaJornada = () => {
     return achada?.id ? achada : null;
   });
   const buscando = ref(!caixa.value);
+  // A busca falhou (a internet, o servidor): não é "canal não achado", e a tela deixa tentar de novo.
+  const falhou = ref(false);
   const buscarCanais = async () => {
     buscando.value = true;
-    await store.dispatch('inboxes/get');
+    falhou.value = false;
+    falhou.value = (await store.dispatch('inboxes/get')) === false;
     buscando.value = false;
   };
   onMounted(() => {
@@ -52,6 +55,7 @@ export const useCanalDaJornada = () => {
     comIa,
     caixa,
     buscando,
+    falhou,
     buscarCanais,
     listaDeCanais,
   };
