@@ -11,8 +11,10 @@ import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
 import { OnClickOutside } from '@vueuse/components';
 import LogoDoCanal from './LogoDoCanal.vue';
+import NumeroComBandeira from './NumeroComBandeira.vue';
 import { useConsertoDoCanal } from './useConsertoDoCanal';
 import { ESTADOS, SELOS, nomeEEndereco, tipoDoCanal } from './estadoDoCanal';
+import { telefoneComBandeira } from 'dashboard/components-next/conversa-canal/mais/telefoneDoPais';
 
 const props = defineProps({
   caixa: { type: Object, required: true },
@@ -53,7 +55,10 @@ const destinoDoCartao = computed(() =>
     ? conserto.value.destino
     : { name: 'settings_inbox_show', params: { inboxId: props.caixa.id } }
 );
-// O e-mail quebra depois do @, nunca no meio do nome.
+// O telefone vai com a bandeira e sem o DDI; o e-mail quebra depois do @, nunca no meio do nome.
+const enderecoEhTelefone = computed(
+  () => !!telefoneComBandeira(exibicao.value.endereco).pais
+);
 const partesDoEndereco = computed(() => {
   const endereco = exibicao.value.endereco || '';
   const arroba = endereco.indexOf('@');
@@ -120,7 +125,7 @@ const apagar = () => {
           :title="exibicao.nome"
           data-nome
         >
-          {{ exibicao.nome }}
+          <NumeroComBandeira :texto="exibicao.nome" />
         </bdi>
         <span
           :id="`${id}-tipo`"
@@ -134,9 +139,15 @@ const apagar = () => {
             data-endereco
             :title="exibicao.endereco"
           >
-            {{ partesDoEndereco[0] }}<wbr v-if="partesDoEndereco[1]" />{{
-              partesDoEndereco[1]
-            }}
+            <NumeroComBandeira
+              v-if="enderecoEhTelefone"
+              :texto="exibicao.endereco"
+            />
+            <template v-else>
+              {{ partesDoEndereco[0] }}<wbr v-if="partesDoEndereco[1]" />{{
+                partesDoEndereco[1]
+              }}
+            </template>
           </bdi>
         </span>
       </div>

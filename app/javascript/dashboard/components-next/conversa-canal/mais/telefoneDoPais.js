@@ -140,6 +140,18 @@ export const nomeEhTelefone = nome => {
   );
 };
 
+// #3614: o telefone do canal com a bandeira do país e o número como o país escreve, sem o DDI:
+// "+55 11 97654-3210" → { pais: 'BR', numero: '(11) 97654-3210' }. O celular antigo do Brasil ganha antes o nono
+// dígito. O que não é telefone (nome, e-mail, site) ou não é número possível volta como veio, sem país.
+export const telefoneComBandeira = texto => {
+  const original = String(texto || '');
+  const comoVeio = { pais: '', numero: original };
+  if (!nomeEhTelefone(original)) return comoVeio;
+  const numero = parsePhoneNumberFromString(comNonoDigito(original.trim()));
+  if (!numero?.isPossible() || !numero.country) return comoVeio;
+  return { pais: numero.country, numero: numero.formatNational() };
+};
+
 // Nome que é só o número (contato criado pelo telefone, com ou sem "+") vira o telefone legível.
 export const nomeOuTelefone = (nome, telefone) => {
   const mesmoNumero =

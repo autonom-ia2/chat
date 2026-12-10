@@ -5,6 +5,7 @@ import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
 import LogoDoCanal from './LogoDoCanal.vue';
+import NumeroComBandeira from './NumeroComBandeira.vue';
 import { useConsertoDoCanal } from './useConsertoDoCanal';
 import { nomeEEndereco, tipoDoCanal } from './estadoDoCanal';
 
@@ -37,7 +38,7 @@ const { frase, conserto } = useConsertoDoCanal(() => props);
           {{ $t('CANAIS_DE_ATENDIMENTO.HEROI.COMECE') }}
         </span>
         <p class="m-0 text-base font-semibold text-white truncate">
-          <bdi dir="auto">{{ exibicao.nome }}</bdi>
+          <bdi dir="auto"><NumeroComBandeira :texto="exibicao.nome" /></bdi>
         </p>
         <p class="m-0 text-sm text-white/60 truncate" data-comece-tipo>
           {{ tipo }}
