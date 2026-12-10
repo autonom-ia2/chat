@@ -34,6 +34,7 @@ class CampaignJourney::OptOutReply
   # A vez da primeira resposta fica com a mensagem da campanha enquanto outra resposta ainda pode chegar a ela.
   VEZ_TTL = WINDOW + 1.day
   AVALIADA = 'avaliada'.freeze
+  VEZ_TENTATIVAS = 3
   CAMPAIGN_KEYS = %w[campaign_id whatsapp_api_campaign_id].freeze
   BUTTON_KEY = 'selected_option'.freeze
 
@@ -136,8 +137,18 @@ class CampaignJourney::OptOutReply
   # - A resposta mais antiga toma a vez de uma mais nova que ainda não foi avaliada (o provedor falhou e o job espera a
   #   nova tentativa): a nova tentativa da mais nova perde no first_reply?, e o pedido de parar da mais antiga não se
   #   perde. A vez já avaliada, ou de uma resposta mais antiga, não se toma.
-  # - A troca é atômica (WATCH/MULTI); a nova tentativa do mesmo job reconhece a própria vez.
+  # - A troca é atômica (WATCH/MULTI); a nova tentativa do mesmo job reconhece a própria vez. Se outra resposta gravou a
+  #   vez entre a leitura e a gravação (o EXEC volta nil), lê de novo e decide outra vez.
   def tomar_a_vez!
+    VEZ_TENTATIVAS.times do
+      tomou = tentar_tomar_a_vez
+      return tomou unless tomou.nil?
+    end
+    false
+  end
+
+  # true ou false quando decidiu; nil quando a vez mudou no meio.
+  def tentar_tomar_a_vez
     Redis::Alfred.with do |conn|
       conn.watch(vez_key) do
         dona = conn.get(vez_key)
@@ -146,7 +157,7 @@ class CampaignJourney::OptOutReply
           next dona_da_vez(dona) == @message.id
         end
 
-        conn.multi { |transaction| transaction.set(vez_key, @message.id.to_s, ex: VEZ_TTL.to_i) }.present?
+        conn.multi { |transaction| transaction.set(vez_key, @message.id.to_s, ex: VEZ_TTL.to_i) }.present? || nil
       end
     end
   end

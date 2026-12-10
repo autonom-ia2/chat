@@ -400,6 +400,29 @@ RSpec.describe CampaignJourney::OptOutReply do
         expect(client).to have_received(:create).twice
       end
 
+      # O MockRedis dos testes não aborta o EXEC: a disputa é simulada pela primeira tentativa, que volta nil depois que o
+      # texto mais novo gravou a vez entre a leitura e a gravação.
+      it 'a vez gravada por outra resposta no meio da troca: lê de novo e a ligação mais antiga fica com ela' do
+        campanha_waha
+        linha = ligacao(resumo: resumo_pronto, at: 20.minutes.ago)
+        texto = incoming('me tira da lista', at: 10.minutes.ago, to: conversa)
+        model_answers('sim', 'pedido_explicito_de_parar')
+        avaliacao = described_class.new(linha)
+        disputou = false
+        allow(avaliacao).to receive(:tentar_tomar_a_vez).and_wrap_original do |original|
+          next original.call if disputou
+
+          disputou = true
+          Redis::Alfred.set(avaliacao.send(:vez_key), texto.id.to_s)
+          nil
+        end
+
+        avaliacao.perform
+
+        expect(client).to have_received(:create).once
+        expect(contact.reload).to be_opted_out
+      end
+
       it 'de duas ligações resumidas, só uma vai ao modelo, a que ficou pronta e foi avaliada primeiro' do
         campanha_waha
         model_answers('nao', 'ambigua')

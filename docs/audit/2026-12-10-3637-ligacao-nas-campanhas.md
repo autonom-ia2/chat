@@ -51,7 +51,8 @@ A revisão do lote achou três pontos, os três reais, consertados sobre a cabe�
    segurava a vez, e a ligação anterior, resumida antes da nova tentativa, ficava sem avaliação. Agora a resposta mais
    antiga toma a vez de uma mais nova ainda não avaliada (troca atômica, WATCH/MULTI); a vez avaliada (`<id>:avaliada`)
    não se toma. Fica aceito: se as duas avaliações correm ao mesmo tempo (a mais nova já no modelo quando a mais antiga
-   toma a vez), as duas vão ao modelo uma vez cada.
+   toma a vez), as duas vão ao modelo uma vez cada. A terceira rodada do Codex mostrou que o EXEC abortado (outra resposta gravou
+   a vez entre a leitura e a gravação) encerrava o job sem decidir: agora lê de novo e decide (até 3 vezes).
 
 ## Validação
 - rubocop 1.75.6 (mesmas versões do Gemfile.lock) nos arquivos alterados: sem ofensas.
