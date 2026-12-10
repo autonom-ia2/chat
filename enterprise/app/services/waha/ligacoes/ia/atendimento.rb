@@ -132,9 +132,9 @@ class Waha::Ligacoes::Ia::Atendimento
   end
 
   # A dona da conversa na hora em que a agente atende (#3606 C6): a nota para ela vai para esta pessoa, mesmo que a
-  # conversa passe para outra depois da ligação.
+  # conversa passe para outra depois da ligação. Gravada mesmo vazia: sem dona no atendimento, a da promessa não vale.
   def dona
-    { Waha::Ligacoes::NotaParaADona::DONA => @call.conversation.assignee_id }.compact
+    { Waha::Ligacoes::NotaParaADona::DONA => @call.conversation.assignee_id }
   end
 
   def marcar_conversa

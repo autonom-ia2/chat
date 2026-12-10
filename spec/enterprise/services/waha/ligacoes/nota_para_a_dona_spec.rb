@@ -61,6 +61,13 @@ describe Waha::Ligacoes::NotaParaADona do
     expect(notas.last.content).to include("mention://user/#{marina.id}/")
   end
 
+  it 'sem dona quando a agente atendeu, a dona da promessa não vale' do
+    call.update!(meta: call.meta.merge(described_class::DONA => nil,
+                                       Waha::Ligacoes::Ia::Decisao::PROMESSA => { 'nome' => 'Bia', 'dona_id' => marina.id }))
+
+    expect(described_class.escrever(call.reload)).to be(false)
+  end
+
   it 'a dona que saiu da caixa não recebe a nota (a equipe cuida)' do
     marina
     InboxMember.where(user: marina, inbox: inbox).destroy_all

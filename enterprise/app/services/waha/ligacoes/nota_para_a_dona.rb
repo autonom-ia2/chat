@@ -22,7 +22,7 @@ class Waha::Ligacoes::NotaParaADona
   # A ligação atendida antes desta marca existir tem a dona só na promessa do toque (Ia::Decisao#prometer).
   def self.dona_id(call)
     meta = call.meta.to_h
-    meta[DONA] || meta.dig(Waha::Ligacoes::Ia::Decisao::PROMESSA, 'dona_id')
+    meta.key?(DONA) ? meta[DONA] : meta.dig(Waha::Ligacoes::Ia::Decisao::PROMESSA, 'dona_id')
   end
 
   # A dona, se ainda recebe a menção (administradora da conta ou da caixa: Messages::MentionService); nil senão. Sem ela,
