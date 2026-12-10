@@ -108,7 +108,11 @@ export const tipoDoCanal = caixa => {
 
 // Onde a pessoa entra de novo quando o canal pede login. Chave em CANAIS_DE_ATENDIMENTO.PLATAFORMA.
 export const plataformaDoLogin = caixa => {
-  if (caixa?.provider === 'google') return 'GMAIL';
+  // O Gmail antigo, ligado por IMAP, também entra pelo Google (como no Settings.vue).
+  const gmailAntigo = ['imap.gmail.com', 'imap.google.com'].includes(
+    caixa?.imap_address
+  );
+  if (caixa?.provider === 'google' || gmailAntigo) return 'GMAIL';
   if (caixa?.provider === 'microsoft') return 'OUTLOOK';
   const porCanal = {
     [INBOX_TYPES.INSTAGRAM]: 'INSTAGRAM',

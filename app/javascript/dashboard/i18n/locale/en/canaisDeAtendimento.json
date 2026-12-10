@@ -13,7 +13,7 @@
       "BLOQUEADO": "WhatsApp blocked the number of {nome}. You cannot receive or send messages through it.",
       "EM_CONSERTO": "We are fixing the connection of {nome}. You don't need to do anything.",
       "PEDE_LOGIN": "{plataforma} asked you to sign in again to the account {nome}. Until then, new messages don't arrive.",
-      "SEM_PERMISSAO": "Ask the account administrator to connect it again.",
+      "SEM_PERMISSAO": "Ask the account administrator to fix it.",
       "CONECTAR_DE_NOVO": "Connect again",
       "CONECTAR": "Connect",
       "VER_O_QUE_FAZER": "See what to do",
@@ -72,7 +72,8 @@
     "CARREGANDO": "Loading your channels",
     "ERRO_DE_CARGA": {
       "TEXTO": "We couldn't show your channels right now. They keep working.",
-      "BOTAO": "Load again"
+      "BOTAO": "Load again",
+      "LISTA_VELHA": "We couldn't refresh. This list may be out of date; your channels keep working."
     },
     "APAGAR": {
       "SUCESSO": "Channel {nome} deleted. Its conversations leave the panel in a few minutes.",

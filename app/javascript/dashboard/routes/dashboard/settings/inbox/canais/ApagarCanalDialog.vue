@@ -50,6 +50,7 @@ defineExpose({ abrir });
 const fechar = () => dialogRef.value?.close();
 
 const conectarOutroCelular = () => {
+  if (apagando.value) return;
   const id = caixa.value.id;
   fechar();
   router.push({
@@ -113,6 +114,7 @@ const apagar = async () => {
           :label="$t('CANAIS_DE_ATENDIMENTO.APAGAR.TROCAR_CELULAR.BOTAO')"
           icon="i-lucide-qr-code"
           class="self-start min-h-11"
+          :disabled="apagando"
           @click="conectarOutroCelular"
         />
       </div>

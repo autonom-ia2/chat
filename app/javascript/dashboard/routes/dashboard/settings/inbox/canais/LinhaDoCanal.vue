@@ -80,7 +80,7 @@ const apagar = () => {
         <span class="flex items-center min-w-0 gap-1.5 text-sm text-n-slate-11">
           <span class="shrink-0" data-tipo>{{ tipo }}</span>
           <template v-if="exibicao.endereco">
-            <span aria-hidden="true">·</span>
+            <span class="i-lucide-dot size-4 shrink-0" aria-hidden="true" />
             <bdi dir="auto" class="truncate" data-endereco>
               {{ exibicao.endereco }}
             </bdi>

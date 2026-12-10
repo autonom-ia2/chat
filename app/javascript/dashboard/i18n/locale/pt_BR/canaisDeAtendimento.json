@@ -13,7 +13,7 @@
       "BLOQUEADO": "O WhatsApp bloqueou o número de {nome}. Não dá para receber nem mandar mensagens por ele.",
       "EM_CONSERTO": "Estamos consertando a conexão de {nome}. Você não precisa fazer nada.",
       "PEDE_LOGIN": "O {plataforma} pediu para você entrar de novo na conta {nome}. Até lá, as mensagens novas não chegam.",
-      "SEM_PERMISSAO": "Peça ao administrador da conta para conectar de novo.",
+      "SEM_PERMISSAO": "Peça ao administrador da conta para resolver.",
       "CONECTAR_DE_NOVO": "Conectar de novo",
       "CONECTAR": "Conectar",
       "VER_O_QUE_FAZER": "Ver o que fazer",
@@ -72,7 +72,8 @@
     "CARREGANDO": "Carregando seus canais",
     "ERRO_DE_CARGA": {
       "TEXTO": "Não deu para mostrar seus canais agora. Eles continuam funcionando.",
-      "BOTAO": "Carregar de novo"
+      "BOTAO": "Carregar de novo",
+      "LISTA_VELHA": "Não deu para atualizar. Esta lista pode estar desatualizada; seus canais continuam funcionando."
     },
     "APAGAR": {
       "SUCESSO": "Canal {nome} apagado. As conversas dele somem do painel em alguns minutos.",

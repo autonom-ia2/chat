@@ -6,6 +6,7 @@ import { useOnboardingTrail } from 'dashboard/composables/useOnboardingTrail';
 import { useMenuPublicado } from 'dashboard/components-next/sidebar/fork/menuPublicado';
 import { FILHOS_CONHECIDOS } from 'dashboard/components-next/sidebar/forkSidebarMenu';
 import { GRUPOS_DE_CARTOES } from './cartoes';
+import { normalizar } from 'dashboard/helper/normalizarTexto';
 import {
   basicoDaTrilhaConcluido,
   passosPendentes,
@@ -22,17 +23,8 @@ const CONTAGENS = {
   etiquetas: 'labels/getLabels',
 };
 
-// Sem acento e sem maiúscula, para "horario" achar "Horários". Comparação por `includes`, sem regex.
-const LETRA_COM_ACENTO_DE = 0x300;
-const LETRA_COM_ACENTO_ATE = 0x36f;
-export const normalizar = texto =>
-  [...(texto || '').normalize('NFD').toLocaleLowerCase('pt-BR')]
-    .filter(letra => {
-      const codigo = letra.charCodeAt(0);
-      return codigo < LETRA_COM_ACENTO_DE || codigo > LETRA_COM_ACENTO_ATE;
-    })
-    .join('')
-    .trim();
+// Sem acento e sem maiúscula (#3614: em helper, para a lista de canais usar sem carregar os cartões).
+export { normalizar };
 
 // O que a instalação precisa ter ligado para a tela do cartão abrir (o beforeEnter da rota confere o mesmo).
 const EXIGENCIAS = {

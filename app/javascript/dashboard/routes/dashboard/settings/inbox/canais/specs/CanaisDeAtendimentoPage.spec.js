@@ -199,7 +199,7 @@ describe('CanaisDeAtendimentoPage', () => {
     const caiu = wrapper.find('[data-atencao="caiu"]');
     expect(caiu.find('[data-resolver]').exists()).toBe(false);
     expect(caiu.find('[data-sem-permissao]').text()).toBe(
-      'Peça ao administrador da conta para conectar de novo.'
+      'Peça ao administrador da conta para resolver.'
     );
     expect(wrapper.find('[data-adicionar]').exists()).toBe(false);
     expect(wrapper.find('[data-mais-opcoes]').exists()).toBe(false);
@@ -311,6 +311,19 @@ describe('CanaisDeAtendimentoPage', () => {
     await wrapper.find('[data-carregar-de-novo]').trigger('click');
     await flushPromises();
     expect(wrapper.find('[data-erro-de-carga]').exists()).toBe(false);
+  });
+
+  it('atualizar falha com a lista na tela: avisa que pode estar velha e deixa carregar de novo', async () => {
+    estado.carrega = false;
+    const wrapper = await montar();
+    expect(wrapper.find('[data-seus-canais]').exists()).toBe(true);
+    expect(wrapper.find('[data-lista-velha]').text()).toContain(
+      'pode estar desatualizada'
+    );
+    estado.carrega = true;
+    await wrapper.find('[data-carregar-de-novo]').trigger('click');
+    await flushPromises();
+    expect(wrapper.find('[data-lista-velha]').exists()).toBe(false);
   });
 
   it('a busca só aparece com 9 canais; sem resultado oferece Limpar busca', async () => {

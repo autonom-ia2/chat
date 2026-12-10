@@ -10,12 +10,17 @@ import {
 } from 'dashboard/composables/useCanManage';
 import { INTEGRATION_MANAGE_PERMISSION } from 'dashboard/constants/permissions';
 import { useAgora } from 'dashboard/components-next/conversa-canal/useAgora';
-import { normalizar } from '../../inicio/useCartoes';
+import { normalizar } from 'dashboard/helper/normalizarTexto';
 import Button from 'dashboard/components-next/button/Button.vue';
 import CartaoDeAtencao from './CartaoDeAtencao.vue';
 import LinhaDoCanal from './LinhaDoCanal.vue';
 import ApagarCanalDialog from './ApagarCanalDialog.vue';
-import { comProblema, estadoDoCanal, nomeEEndereco } from './estadoDoCanal';
+import {
+  ESTADOS,
+  comProblema,
+  estadoDoCanal,
+  nomeEEndereco,
+} from './estadoDoCanal';
 
 // A busca só aparece com muitos canais: com poucos, ela é ruído.
 const MINIMO_PARA_BUSCAR = 9;
@@ -62,6 +67,11 @@ const problemas = computed(() =>
     estado,
     nome: nomeEEndereco(caixa).nome,
   }))
+);
+
+// Só o que está em conserto (nosso lado): o aviso fica âmbar, sem o vermelho de "algo parou".
+const soConserto = computed(() =>
+  problemas.value.every(({ estado }) => estado === ESTADOS.EM_CONSERTO)
 );
 
 const termo = ref('');
@@ -194,6 +204,27 @@ const pedirApagar = caixa => apagarRef.value?.abrir(caixa);
     </section>
 
     <template v-else>
+      <!-- A lista na tela é a da última carga: avisa que pode estar velha e dá o caminho. -->
+      <div
+        v-if="falhou"
+        data-lista-velha
+        class="flex flex-wrap items-center gap-3 px-4 py-3 rounded-xl bg-n-amber-3 text-n-amber-12"
+      >
+        <span class="i-lucide-cloud-off size-5 shrink-0" aria-hidden="true" />
+        <p class="flex-1 mb-0 text-sm min-w-48" role="alert">
+          {{ $t('CANAIS_DE_ATENDIMENTO.ERRO_DE_CARGA.LISTA_VELHA') }}
+        </p>
+        <Button
+          data-carregar-de-novo
+          icon="i-lucide-refresh-cw"
+          :label="$t('CANAIS_DE_ATENDIMENTO.ERRO_DE_CARGA.BOTAO')"
+          size="sm"
+          variant="faded"
+          color="amber"
+          class="min-h-11"
+          @click="carregar"
+        />
+      </div>
       <section
         v-if="problemas.length"
         data-precisa-atencao
@@ -205,7 +236,8 @@ const pedirApagar = caixa => apagarRef.value?.abrir(caixa);
           class="flex items-center gap-2 mb-0 text-base font-semibold text-n-slate-12"
         >
           <span
-            class="i-lucide-triangle-alert size-5 text-n-ruby-11"
+            class="i-lucide-triangle-alert size-5"
+            :class="soConserto ? 'text-n-amber-11' : 'text-n-ruby-11'"
             aria-hidden="true"
           />
           {{ $t('CANAIS_DE_ATENDIMENTO.ATENCAO.TITULO') }}
