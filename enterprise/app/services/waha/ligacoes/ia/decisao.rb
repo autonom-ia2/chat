@@ -13,6 +13,11 @@ class Waha::Ligacoes::Ia::Decisao
   # A promessa do cartão ("Bia atende daqui a N toques") guardada na ligação: vai junto no toque e em quem abre a página
   # com a ligação já tocando (Waha::Ligacoes::Dados). Sem ela, esse cartão mostraria "Recusar" e derrubaria o cliente.
   PROMESSA = 'agente_vai_atender'.freeze
+  # E1 (#3606): "Vou atender no celular" segura a agente este tempo a partir do toque, para a pessoa pegar o celular.
+  # Vários toques não a empurram para sempre: no máximo SEGURA_ATE depois do primeiro.
+  SEGURA = 'agente_segura'.freeze
+  SEGURA_POR = 20
+  SEGURA_ATE = 60
 
   def initialize(call)
     @call = call
@@ -48,7 +53,37 @@ class Waha::Ligacoes::Ia::Decisao
     Autonomia::Agents::Voz::Sessao.chave(@call.account).present? && Autonomia::Agents::Voz::Parada.motivo(@call.account_id).nil?
   end
 
+  # "Vou atender no celular" (E1): a agente só atende depois de SEGURA_POR segundos a partir de agora, até SEGURA_ATE depois
+  # do primeiro toque, e nunca antes do que a caixa já tinha marcado. Vale também sem promessa (a agente sem chave ainda
+  # tenta): o AgenteAtendeJob confere a marca.
+  # Devolve a hora (epoch, s) em que a agente atende, ou nil se a ligação já parou de tocar.
+  def segurar!
+    ate = @call.with_lock do
+      meta = @call.meta.to_h
+      # Já tocando, e a agente ainda não foi chamada: depois disso, segurar não desfaz o atendimento dela.
+      next unless @call.status == 'ringing' && meta[Waha::Ligacoes::AgenteAtendeJob::PEDIDA].blank?
+
+      agora = Time.zone.now.to_i
+      desde = meta.dig(SEGURA, 'desde') || agora
+      hora = [[agora + SEGURA_POR, desde + SEGURA_ATE].min, meta.dig(SEGURA, 'ate').to_i, meta.dig(PROMESSA, 'ate').to_i].max
+      novo = meta.merge(SEGURA => { 'ate' => hora, 'desde' => desde })
+      novo[PROMESSA] = meta[PROMESSA].merge('ate' => hora) if meta[PROMESSA]
+      @call.update!(meta: novo)
+      hora
+    end
+    avisar_a_nova_hora if ate
+    ate
+  end
+
   private
+
+  def avisar_a_nova_hora
+    promessa = @call.meta.to_h[PROMESSA]
+    return if promessa.blank?
+
+    @call.broadcast_voice_call_event('agente_vai_atender', agente: promessa['nome'], segundos: promessa['ate'] - Time.zone.now.to_i,
+                                                           **{ dona: promessa['dona'] }.compact)
+  end
 
   # Quem atende e em quantos segundos, com a promessa guardada na ligação (se der para prometer); nil se ninguém.
   def combinar
@@ -67,7 +102,7 @@ class Waha::Ligacoes::Ia::Decisao
     return if @call.meta.to_h[PROMESSA].blank?
 
     # O cartão de quem vê a ligação tocar conta os toques que faltam ("Se ninguém atender, Bia atende daqui a 2 toques").
-    @call.broadcast_voice_call_event('agente_vai_atender', agente: agente.name, segundos: espera)
+    @call.broadcast_voice_call_event('agente_vai_atender', agente: agente.name, segundos: espera, **{ dona: dona&.available_name }.compact)
   rescue StandardError => e
     registrar(e)
   end
@@ -77,7 +112,8 @@ class Waha::Ligacoes::Ia::Decisao
     @call.with_lock do
       next unless @call.status == 'ringing'
 
-      @call.update!(meta: (@call.meta || {}).merge(PROMESSA => { 'nome' => agente.name, 'ate' => Time.zone.now.to_i + espera }))
+      promessa = { 'nome' => agente.name, 'ate' => Time.zone.now.to_i + espera, 'dona' => dona&.available_name, 'dona_id' => dona&.id }.compact
+      @call.update!(meta: (@call.meta || {}).merge(PROMESSA => promessa))
     end
   end
 
@@ -93,6 +129,12 @@ class Waha::Ligacoes::Ia::Decisao
     when 'now' then 0
     when 'after_rings' then resposta['rings'].to_i * SEGUNDOS_POR_TOQUE
     end
+  end
+
+  # C6 (#3606): a pessoa dona da conversa. A ligação toca para ela antes (Waha::Ligacoes::Toque); a agente segue a regra
+  # da caixa, e o cartão diz de quem é o cliente.
+  def dona
+    @call.conversation.assignee
   end
 
   # Sem horário da equipe na caixa (nil), vale a regra do horário.

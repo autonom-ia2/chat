@@ -34,7 +34,8 @@ class Autonomia::Agents::Voz::Instrucao < Autonomia::Agents::PromptBuilder
   MAX_MENSAGENS = 20
 
   def self.para(agent:, conversation:)
-    [new(agent: agent, query: '').instructions, conversa(conversation), BLOCO].compact_blank.join("\n\n")
+    dona = Autonomia::Agents::Voz::ConversaComDona.bloco(conversation)
+    [new(agent: agent, query: '').instructions, conversa(conversation), dona, BLOCO].compact_blank.join("\n\n")
   end
 
   def self.conversa(conversation)

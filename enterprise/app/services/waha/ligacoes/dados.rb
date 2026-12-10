@@ -16,12 +16,13 @@ module Waha::Ligacoes::Dados
     }.merge(Waha::Ligacoes::Espera.dados(call)).merge(promessa_da_agente(call))
   end
 
-  # #3530: enquanto toca, a agente de IA que atende se ninguém atender e quando (epoch, s).
+  # #3530: enquanto toca, a agente de IA que atende se ninguém atender e quando (epoch, s). C6 (#3606): com a dona da
+  # conversa, o nome dela (o cartão diz "se a Marina não atender…").
   def promessa_da_agente(call)
     promessa = call.meta.to_h[Waha::Ligacoes::Ia::Decisao::PROMESSA]
     return {} unless call.status == 'ringing' && promessa
 
-    { agente: promessa['nome'], agente_ate: promessa['ate'] }
+    { agente: promessa['nome'], agente_ate: promessa['ate'], agente_dona: promessa['dona'], agente_dona_id: promessa['dona_id'] }.compact
   end
 
   # A ligação em curso de quem recarregou a página (`ativa`), com a passagem que ele começou (#3599): sem ela, o cartão

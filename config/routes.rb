@@ -1211,6 +1211,7 @@ Rails.application.routes.draw do
                 post :terminate
                 post :audio_token
                 post :agente
+                post :segurar_agente
                 post :resumir
                 # #3512: espera com música e passar a ligação para um colega.
                 post :hold

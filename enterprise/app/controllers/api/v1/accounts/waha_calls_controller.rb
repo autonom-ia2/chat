@@ -12,7 +12,7 @@ class Api::V1::Accounts::WahaCallsController < Api::V1::Accounts::BaseController
   TAMANHO_DO_REF = 64
 
   before_action :exigir_a_flag
-  before_action :set_call, only: %i[accept reject terminate audio_token agente resumir avisar_admin] + ESPERA_E_PASSAGEM
+  before_action :set_call, only: %i[accept reject terminate audio_token agente segurar_agente resumir avisar_admin] + ESPERA_E_PASSAGEM
   before_action :exigir_quem_fez, only: %i[accept reject terminate]
   before_action :set_inbox, only: %i[chave mudar_chave mudar_limite musica trocar_musica apagar_musica]
   before_action :exigir_quem_gerencia_a_caixa, only: %i[mudar_chave mudar_limite trocar_musica apagar_musica]
@@ -76,8 +76,17 @@ class Api::V1::Accounts::WahaCallsController < Api::V1::Accounts::BaseController
     agente = decisao.quem_atende
     return render json: { error: 'no_agent' }, status: :unprocessable_entity if agente.nil? || @call.status != 'ringing' || !decisao.pode_prometer?
 
-    Waha::Ligacoes::AgenteAtendeJob.perform_later(@call.id, agente.id)
+    Waha::Ligacoes::AgenteAtendeJob.perform_later(@call.id, agente.id, true)
     head :accepted
+  end
+
+  # "Vou atender no celular" (#3606, E1): a agente de IA espera a pessoa pegar o celular. `agente_ate` (epoch, s) é a
+  # hora em que ela atende, para o cartão contar. 409 quando a ligação já parou de tocar ou a agente já foi chamada.
+  def segurar_agente
+    ate = Waha::Ligacoes::Ia::Decisao.new(@call).segurar!
+    return render json: { error: 'not_ringing' }, status: :conflict if ate.nil?
+
+    render json: { agente_ate: ate }
   end
 
   # #3508: "Tentar de novo" o resumo de uma ligação gravada (desistiu, ou a conta já pôs crédito na OpenAI). O que já

@@ -1,0 +1,68 @@
+# C6 (#3606): a agente de IA atendeu a ligação de um cliente que já está com uma pessoa da equipe (a dona da conversa).
+# A dona recebe uma nota privada que a menciona (sino, push e e-mail pela preferência dela: Autonomia::Automacao::Nota),
+# com o que o cliente quis e o que ficou combinado (Waha::Ligacoes::Resumo). O cliente nunca vê a nota.
+#
+# Uma por ligação, escrita sob a trava da linha junto com a marca. Sai quando o resumo fica pronto ou para (ResumoJob).
+# A garantia (NotaParaADonaJob, GARANTIA depois de a agente atender) escreve sem o resumo se nada saiu até lá: a dona
+# nunca fica sem saber da ligação.
+class Waha::Ligacoes::NotaParaADona
+  MARCA = 'nota_da_dona'.freeze
+  GARANTIA = 15.minutes
+
+  def self.agendar(call)
+    Waha::Ligacoes::NotaParaADonaJob.set(wait: GARANTIA).perform_later(call.id) if call.conversation.assignee_id
+  end
+
+  def self.escrever(call)
+    new(call).escrever
+  end
+
+  def initialize(call)
+    @call = call
+  end
+
+  # true quando escreveu agora; false quando não cabe (sem dona, não foi a agente) ou já escreveu.
+  def escrever
+    dona = @call.conversation.assignee
+    return false if dona.nil? || @call.meta.to_h[Waha::Ligacoes::Ia::Atendimento::MARCA].blank?
+
+    @call.with_lock do
+      next false if @call.meta.to_h[MARCA]
+
+      Autonomia::Automacao::Nota.criar(conversa: @call.conversation, texto: texto, pessoas: [dona], marca: { MARCA => @call.id })
+      @call.update!(meta: @call.meta.merge(MARCA => Time.zone.now.to_i))
+      true
+    end
+  end
+
+  private
+
+  def texto
+    resumo = @call.meta.to_h[Waha::Ligacoes::Resumo::CHAVE].to_h
+    linhas = [traduzir('atendeu', agente: agente, cliente: cliente, duracao: duracao)]
+    if resumo['estado'] == 'pronto'
+      linhas << traduzir('quis', texto: resumo['quis']) if resumo['quis'].present?
+      linhas << traduzir('combinado', texto: resumo['combinado']) if resumo['combinado'].present?
+    else
+      linhas << traduzir('sem_resumo')
+    end
+    linhas.join("\n")
+  end
+
+  def agente
+    Autonomia::Agents::Agent.find_by(id: @call.meta.to_h[Waha::Ligacoes::Ia::Atendimento::MARCA])&.name || traduzir('agente')
+  end
+
+  def cliente
+    @call.contact&.name.presence || traduzir('cliente')
+  end
+
+  def duracao
+    segundos = @call.duration_seconds.to_i
+    segundos < 60 ? traduzir('segundos', n: segundos) : traduzir('minutos', n: (segundos / 60.0).round)
+  end
+
+  def traduzir(chave, **valores)
+    I18n.with_locale(@call.account.locale) { I18n.t("autonomia.voz.nota_para_a_dona.#{chave}", **valores) }
+  end
+end

@@ -3,15 +3,19 @@
 # atende e a ligação segue tocando para a equipe: a chave da plataforma nunca é usada; a linha da ligação na conversa
 # diz por que ela não atendeu. A agente é pedida uma vez por ligação: "Passar para Bia" no cartão e a hora marcada não
 # abrem duas sessões na OpenAI.
+#
+# E1 (#3606): "Vou atender no celular" segura a agente (Decisao#segurar!). Na hora marcada, se a marca ainda vale, o job
+# volta para a fila na nova hora em vez de atender. "Passar para Bia" (`agora`) não espera: a pessoa escolheu a agente.
 class Waha::Ligacoes::AgenteAtendeJob < ApplicationJob
   queue_as :high
 
   PEDIDA = 'agente_ia_pedida'.freeze
 
-  def perform(call_id, agent_id)
+  def perform(call_id, agent_id, agora = false)
     call = Call.waha.find_by(id: call_id)
     agent = Autonomia::Agents::Agent.find_by(id: agent_id, account_id: call&.account_id)
     return unless ainda_e_dela?(call, agent) && audio_ligado?(call)
+    return esperar(call, agent) if !agora && segurada?(call)
     return sem_chave(call, agent) if Autonomia::Agents::Voz::Sessao.chave(call.account).nil?
     return unless primeira_vez?(call)
 
@@ -30,6 +34,15 @@ class Waha::Ligacoes::AgenteAtendeJob < ApplicationJob
     return false if call.nil? || agent.nil? || call.status != 'ringing'
 
     call.meta.to_h.dig(Waha::Ligacoes::Atendimento::RESERVA, 'ate').to_i <= Time.zone.now.to_i
+  end
+
+  def segurada?(call)
+    call.meta.to_h.dig(Waha::Ligacoes::Ia::Decisao::SEGURA, 'ate').to_i > Time.zone.now.to_i
+  end
+
+  def esperar(call, agent)
+    ate = call.meta.to_h.dig(Waha::Ligacoes::Ia::Decisao::SEGURA, 'ate').to_i
+    self.class.set(wait_until: Time.zone.at(ate)).perform_later(call.id, agent.id)
   end
 
   def sem_chave(call, agent)

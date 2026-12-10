@@ -546,6 +546,30 @@ const toquesDaAgente = ligacao => {
   return Math.max(0, Math.ceil((ligacao.agenteAte - agora.value) / 5000));
 };
 
+// E1 (#3606): "Vou atender no celular" segura a agente 20 s (o servidor põe o teto de 60 s). A conta aparece no cartão
+// só depois de segurar; antes, ele segue contando em toques.
+const SEGURA_MS = 20000;
+const segurarAgente = async ligacao => {
+  const antes = ligacao.agenteAte;
+  mudar(ligacao, {
+    segurada: true,
+    agenteAte: Math.max(antes || 0, Date.now() + SEGURA_MS),
+  });
+  try {
+    const { data } = await LigacoesWahaAPI.segurarAgente(ligacao.id);
+    mudar(ligacao, { agenteAte: data.agente_ate * 1000 });
+  } catch (_) {
+    mudar(ligacao, { agenteAte: antes });
+  }
+};
+const segundosDaAgente = ligacao => {
+  if (!ligacao.segurada || !agenteValendo(ligacao)) return null;
+  return Math.max(0, Math.ceil((ligacao.agenteAte - agora.value) / 1000));
+};
+// C6 (#3606): a conversa já tem dona, e quem vê o cartão pode ser ela.
+const souDona = ligacao =>
+  Boolean(ligacao.donaId) && ligacao.donaId === store.getters.getCurrentUserID;
+
 // "Passar para Bia": a agente atende já. Se não der, o cartão segue tocando e a pessoa ainda pode atender.
 const deixarComAgente = ligacao => {
   mudar(ligacao, { agenteAte: Date.now() });
@@ -940,6 +964,9 @@ const lugar = computed(() => {
           :agente="agenteValendo(ligacao)"
           :agente-falhou="agenteFalhou(ligacao)"
           :toques-da-agente="toquesDaAgente(ligacao)"
+          :segundos-da-agente="segundosDaAgente(ligacao)"
+          :dona="ligacao.dona"
+          :sou-dona="souDona(ligacao)"
           :agente-ia="ligacao.agenteIa"
           :saida="ligacao.saida || null"
           @atender="atender(ligacao)"
@@ -947,6 +974,7 @@ const lugar = computed(() => {
           @recusar="recusar(ligacao)"
           @deixar-com-agente="deixarComAgente(ligacao)"
           @atender-no-celular="ligacoes.remover(ligacao.id)"
+          @vou-atender-no-celular="segurarAgente(ligacao)"
           @encerrar="encerrar(ligacao)"
           @alternar-microfone="alternarMicrofone(ligacao)"
           @fechar="ligacoes.remover(ligacao.id)"

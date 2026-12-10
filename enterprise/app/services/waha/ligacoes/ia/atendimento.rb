@@ -126,6 +126,8 @@ class Waha::Ligacoes::Ia::Atendimento
     return false unless confirmou
 
     Waha::Ligacoes::LinhaDaConversa.atualizar!(@call.inbox, @call.provider_call_id, 'answered', 'agente' => @agent.name, 'agente_ia' => true)
+    # #3606 C6: o cliente que já está com uma pessoa da equipe; a nota para ela sai no fim, com ou sem o resumo.
+    Waha::Ligacoes::NotaParaADona.agendar(@call)
     true
   end
 

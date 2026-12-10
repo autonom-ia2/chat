@@ -80,6 +80,8 @@ export const daLigacao = data => ({
   agente: data.agente || '',
   agenteAte: data.agente_ate ? data.agente_ate * 1000 : null,
   agenteIa: false,
+  dona: data.agente_dona || '',
+  donaId: data.agente_dona_id || null,
 });
 
 // A passagem não aconteceu e o cliente voltou para quem passou: a linha do cartão dele.
@@ -357,6 +359,7 @@ export const useLigacoesWahaStore = defineStore('ligacoesWaha', {
       Object.assign(ligacao, {
         agente: data.agente || '',
         agenteAte: Date.now() + (data.segundos || 0) * 1000,
+        dona: data.dona ?? ligacao.dona,
       });
     },
 

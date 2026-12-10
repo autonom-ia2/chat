@@ -1,6 +1,10 @@
 # Faz tocar no painel a ligação que chegou na caixa WAHA (#3502). Mesma regra do Whatsapp::IncomingCallService: quem
 # cuida da conversa; sem ninguém, os atendentes online da caixa; sem ninguém online, os da caixa e os administradores.
 # Quem o funil esconde não recebe (Crm::Access::Recipients, #1148).
+#
+# A dona da conversa (#3601, C6 da #3606): com o painel aberto agora (presença real, OnlineStatusTracker, não o status
+# que ela escolheu), a ligação toca só para ela. Fora do painel, toca para ela e para quem a regra de sem dona alcança:
+# sem isso a ligação não tocava em tela nenhuma.
 class Waha::Ligacoes::Toque
   # O motor desiste do toque em 3 min: o que toca há mais tempo que isso já não é toque.
   VALE = 3.minutes
@@ -29,10 +33,18 @@ class Waha::Ligacoes::Toque
   private
 
   def canais
-    token = @call.conversation.assignee&.pubsub_token
-    return [token] if token
+    @canais ||= begin
+      dona = @call.conversation.assignee
+      if dona&.pubsub_token && no_painel?(dona)
+        [dona.pubsub_token]
+      else
+        [dona&.pubsub_token, *(online.presence || reserva)].compact.uniq
+      end
+    end
+  end
 
-    online.presence || reserva
+  def no_painel?(user)
+    OnlineStatusTracker.get_presence(@call.account_id, 'User', user.id).present?
   end
 
   def online

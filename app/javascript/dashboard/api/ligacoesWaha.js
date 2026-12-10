@@ -20,6 +20,11 @@ class LigacoesWahaAPI extends ApiClient {
     return axios.post(`${this.url}/${id}/agente`);
   }
 
+  // "Vou atender no celular" (#3606, E1): a agente de IA espera a pessoa pegar o celular. Devolve `agente_ate` (epoch, s).
+  segurarAgente(id) {
+    return axios.post(`${this.url}/${id}/segurar_agente`);
+  }
+
   // `semResposta` (#3509): o cartão da ligação feita desistiu de esperar o cliente; a conversa diz "não atendeu".
   desligar(id, { semResposta = false } = {}) {
     return axios.post(
