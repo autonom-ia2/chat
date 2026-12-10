@@ -591,6 +591,31 @@ describe('ReplyBox', () => {
       expect(aceito).not.toHaveBeenCalled();
       expect(wrapper.vm.message).toBe('');
     });
+
+    it('gravando um áudio, o texto não some: o áudio fica e o cartão também', async () => {
+      const { wrapper } = mountWith({
+        inbox: { channel_type: 'Channel::WebWidget' },
+        chat: { can_reply: true, status: 'open' },
+      });
+      await nextTick();
+      wrapper.vm.showAudioRecorder = true;
+      wrapper.vm.isRecordingAudio = true;
+      await nextTick();
+
+      const inserida = vi.fn();
+      const aceito = vi.fn();
+      emitter.on(BUS_EVENTS.INSERT_INTO_RICH_EDITOR, inserida);
+      emitter.emit(ESCREVER_PARA_O_CLIENTE, {
+        texto: 'Oi! Vi que você ligou.',
+        aceito,
+      });
+      await flushPromises();
+      emitter.off(BUS_EVENTS.INSERT_INTO_RICH_EDITOR, inserida);
+
+      expect(inserida).not.toHaveBeenCalled();
+      expect(aceito).not.toHaveBeenCalled();
+      expect(wrapper.vm.isRecordingAudio).toBe(true);
+    });
   });
 
   it('offers content templates on Twilio WhatsApp when no bot owns the conversation', () => {

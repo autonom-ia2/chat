@@ -209,6 +209,7 @@
       "IA_SO_ADMIN_TROCA": "Só {admin} pode trocar a chave da IA. Depois disso, {nome} volta a atender as ligações sem ninguém precisar fazer mais nada.",
       "IA_AVISAR_ADMIN": "Avisar {admin}",
       "QUEM_CUIDA_DA_CONTA": "quem cuida da conta",
+      "GRAVANDO_AUDIO": "Você está gravando um áudio. Envie ou descarte o áudio e toque em \"Escrever para o cliente\" de novo.",
       "RESPOSTA_TRAVADA": "Esta conversa ainda está com o atendimento automático. Atribua a conversa a você e toque em \"Escrever para o cliente\" de novo.",
       "IA_AVISANDO": "Avisando…",
       "IA_AVISAMOS": "Avisamos {admin} pelo sino",

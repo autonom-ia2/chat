@@ -2124,6 +2124,11 @@ export default {
         useAlert(this.$t('LIGACAO_NO_PAINEL.CONVERSA.RESPOSTA_TRAVADA'));
         return;
       }
+      // Gravando um áudio, a caixa de escrever não está na tela: o áudio não é descartado e o cartão fica.
+      if (this.showAudioRecorderEditor) {
+        useAlert(this.$t('LIGACAO_NO_PAINEL.CONVERSA.GRAVANDO_AUDIO'));
+        return;
+      }
       aceito?.();
       const inserir = () =>
         emitter.emit(BUS_EVENTS.INSERT_INTO_RICH_EDITOR, texto);

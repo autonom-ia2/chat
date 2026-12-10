@@ -209,6 +209,7 @@
       "IA_SO_ADMIN_TROCA": "Only {admin} can replace the AI key. After that, {nome} goes back to answering calls on their own.",
       "IA_AVISAR_ADMIN": "Notify {admin}",
       "QUEM_CUIDA_DA_CONTA": "whoever runs the account",
+      "GRAVANDO_AUDIO": "You are recording an audio message. Send or discard it and tap \"Write to the customer\" again.",
       "RESPOSTA_TRAVADA": "This conversation is still with the automatic service. Assign it to yourself and tap \"Write to the customer\" again.",
       "IA_AVISANDO": "Notifying…",
       "IA_AVISAMOS": "We notified {admin} through the bell",
