@@ -1,6 +1,6 @@
 import {
   CAIU,
-  contagemNoNome,
+  contagemNaLinha,
   deForaNoCartao,
   dominioDoSite,
   estadoDoCaiu,
@@ -102,18 +102,18 @@ describe('siteLido', () => {
     ).toBe(false);
   });
 
-  it('counts in the name only more than one page, and not when only the pasted one is used', () => {
-    expect(contagemNoNome(siteLido(site({ lidas: lidas(12) })))).toBe(12);
-    expect(contagemNoNome(siteLido(site({ lidas: lidas(1) })))).toBe(0);
+  it('counts in the status line only more than one page, and not when only the pasted one is used', () => {
+    expect(contagemNaLinha(siteLido(site({ lidas: lidas(12) })))).toBe(12);
+    expect(contagemNaLinha(siteLido(site({ lidas: lidas(1) })))).toBe(0);
     expect(
-      contagemNoNome(siteLido(site({ lidas: lidas(1), so_a_colada: true })))
+      contagemNaLinha(siteLido(site({ lidas: lidas(1), so_a_colada: true })))
     ).toBe(0);
-    expect(contagemNoNome(null)).toBe(0);
+    expect(contagemNaLinha(null)).toBe(0);
   });
 
-  it('with a page that did not open, the name has no count but the pages can still be seen', () => {
+  it('with a page that did not open, the Pronto has no count but the pages can still be seen', () => {
     const lido = siteLido(site({ lidas: lidas(11), caiu: lidas(1) }));
-    expect(contagemNoNome(lido)).toBe(0);
+    expect(contagemNaLinha(lido)).toBe(0);
     expect(paginasParaVer(lido)).toBe(11);
   });
 

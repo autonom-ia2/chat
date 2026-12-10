@@ -74,6 +74,7 @@ const campoSite = ref(null);
 const tirando = ref(null);
 const dialogoTirar = ref(null);
 const botaoArquivo = ref(null);
+const blocoAdicionar = ref(null);
 
 const lista = computed(() => props.fontes || []);
 // Quem pode mudar o material: quem gerencia, fora da base só para ler.
@@ -184,12 +185,21 @@ const remover = fonte =>
     sourceId: fonte.id,
   });
 
+// #3543 — no celular o bloco de mandar abre abaixo dos cartões e da lista, fora da tela: a gaveta rola até ele, para a
+// pessoa ver o campo que acabou de pedir.
+const mostrarAdicionar = () =>
+  blocoAdicionar.value?.scrollIntoView?.({
+    block: 'start',
+    behavior: 'smooth',
+  });
+
 const alternarAdicionar = async () => {
   adicionando.value = !adicionando.value;
   siteASubstituir.value = null;
   if (!adicionando.value) return;
   await nextTick();
-  botaoArquivo.value?.$el?.focus();
+  mostrarAdicionar();
+  botaoArquivo.value?.$el?.focus({ preventScroll: true });
 };
 
 // Ao substituir, o antigo só sai depois de o novo subir; se o novo entrou e o antigo não saiu, "Tentar de novo" só tira
@@ -281,7 +291,8 @@ const corrigirEndereco = async fonte => {
   erroSite.value = '';
   adicionando.value = true;
   await nextTick();
-  campoSite.value?.focus();
+  mostrarAdicionar();
+  campoSite.value?.focus({ preventScroll: true });
 };
 
 // #1369 — "Ler de novo": a API aceita o pedido (202) e devolve o site como estava ("Pronto" ou
@@ -537,6 +548,7 @@ const tudoCerto = computed(
 
     <div
       v-if="escreve && adicionando"
+      ref="blocoAdicionar"
       data-adicionar
       class="flex flex-col gap-3 p-4 rounded-2xl bg-n-slate-2 ring-1 ring-inset ring-n-weak"
     >

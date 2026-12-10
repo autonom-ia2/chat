@@ -72,7 +72,10 @@ describe('site lido inteiro', () => {
   describe('a linha do material', () => {
     it('opens the titles of the pages read, with aria-expanded', async () => {
       const wrapper = linha(site({ lidas: paginas(12), total: 12 }));
-      expect(wrapper.get('[title]').text()).toBe(`${S}.SITE_LIDO.NOME`);
+      expect(wrapper.get('[title]').text()).toBe('hub2you.ai');
+      expect(wrapper.get('[data-estado-texto]').text()).toBe(
+        `${S}.SITE_LIDO.PRONTO_COM_PAGINAS`
+      );
       const ver = wrapper.get('[data-ver-paginas]');
       expect(ver.attributes('aria-expanded')).toBe('false');
       expect(wrapper.get('[data-paginas]').isVisible()).toBe(false);
@@ -132,6 +135,30 @@ describe('site lido inteiro', () => {
       );
       expect(wrapper.find('.i-lucide-triangle-alert').exists()).toBe(false);
       wrapper.unmount();
+    });
+
+    it('when the new try also failed, the line shows the ways out itself, not only in the "⋯"', async () => {
+      const wrapper = linha(caida({ desistiu: true }), { podeContar: true });
+      expect(wrapper.get('[data-caiu-texto]').text()).toBe(
+        `${S}.SITE_LIDO.CAIU`
+      );
+      const acoes = wrapper.findAll('[data-acoes-do-caiu] [data-acao]');
+      expect(acoes.map(acao => acao.attributes('data-acao'))).toEqual([
+        'contar',
+        'ler',
+      ]);
+      await acoes[0].trigger('click');
+      expect(wrapper.emitted('contar')).toHaveLength(1);
+      await acoes[1].trigger('click');
+      expect(wrapper.emitted('lerDeNovo')).toHaveLength(1);
+      wrapper.unmount();
+
+      const semGerenciar = linha(caida({ desistiu: true }), {
+        podeContar: true,
+        podeGerenciar: false,
+      });
+      expect(semGerenciar.find('[data-acoes-do-caiu]').exists()).toBe(false);
+      semGerenciar.unmount();
     });
 
     it('the "⋯" offers only the pasted page, and the whole site to go back', async () => {

@@ -53,7 +53,7 @@
               "clicar": "[data-fonte]:has([data-ver-paginas]) [aria-haspopup=\"menu\"]"
             },
             {
-              "tecla": "Escape"
+              "clicar": "[data-fonte]:has([data-ver-paginas]) [aria-haspopup=\"menu\"]"
             }
           ],
           "pausa": 1500
@@ -62,7 +62,7 @@
           "nome": "ver-as-12-paginas",
           "passos": [
             {
-              "clicar": "[data-ver-paginas]"
+              "clicar": "[data-fonte]:has-text(\"hub2you.ai\") [data-ver-paginas]"
             }
           ],
           "esperar": "[data-paginas]",
@@ -72,13 +72,10 @@
           "nome": "pagina-que-caiu-no-relogio",
           "passos": [
             {
-              "clicar": "[data-fonte]:has([data-caiu]) [aria-haspopup=\"menu\"]"
-            },
-            {
-              "tecla": "Escape"
+              "clicar": "[data-fonte]:has([data-caiu-texto][data-caiu=\"agendado\"]) [data-ver-paginas]"
             }
           ],
-          "esperar": "[data-caiu]",
+          "esperar": "[data-caiu-texto][data-caiu=\"agendado\"]",
           "pausa": 1500
         },
         {
@@ -88,7 +85,7 @@
               "clicar": "[data-fonte]:has([data-uma-so]) [aria-haspopup=\"menu\"]"
             },
             {
-              "tecla": "Escape"
+              "clicar": "[data-fonte]:has([data-uma-so]) [aria-haspopup=\"menu\"]"
             }
           ],
           "esperar": "[data-uma-so]",
@@ -108,13 +105,13 @@
           "nome": "site-fechado",
           "passos": [
             {
-              "tecla": "Escape"
+              "clicar": "[data-fonte]:has([data-so-a-colada]) [aria-haspopup=\"menu\"]"
             },
             {
               "clicar": "[data-fonte][data-estado=\"falha\"] [aria-haspopup=\"menu\"]"
             },
             {
-              "tecla": "Escape"
+              "clicar": "[data-fonte][data-estado=\"falha\"] [aria-haspopup=\"menu\"]"
             }
           ],
           "esperar": "[data-fonte][data-estado=\"falha\"] [data-problema]",

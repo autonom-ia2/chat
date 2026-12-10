@@ -104,16 +104,16 @@ export const siteLido = fonte => {
   };
 };
 
-// O nome curto do material: o domínio. A linha soma a contagem ("hub2you.ai · 12 páginas").
+// O nome curto do material: o domínio. A contagem fica na linha de status ("Pronto · 20 de 34 páginas").
 export const nomeDoSiteLido = fonte => siteLido(fonte)?.dominio || '';
 
 // Quantas páginas lidas dá para abrir em "Ver as N páginas": mais de uma, e a pessoa não ficou só com a colada.
 export const paginasParaVer = site =>
   site && !site.soAColada && site.lidas.length > 1 ? site.lidas.length : 0;
 
-// Quantas páginas o nome conta ("hub2you.ai · 12 páginas"). Com página que não abriu, o nome fica só com o domínio: a
-// contagem "11 de 12" já está na linha, e o número não se repete três vezes.
-export const contagemNoNome = site =>
+// Quantas páginas a linha de status conta ao lado do "Pronto" ("Pronto · 20 de 34 páginas"). Com página que não abriu,
+// a linha já diz "11 de 12 páginas" no relógio, e o número não se repete.
+export const contagemNaLinha = site =>
   site && !site.caiu.length ? paginasParaVer(site) : 0;
 
 // A página que não abriu: '' (nenhuma), 'agendado' (a nova tentativa ainda vai acontecer, com hora), 'tentando' (passou

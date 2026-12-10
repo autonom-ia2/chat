@@ -18,7 +18,7 @@ import {
 } from '../../utils/motivoDaFonte';
 import {
   CAIU,
-  contagemNoNome,
+  contagemNaLinha,
   estadoDoCaiu,
   nomeDaPagina,
   paginasParaVer,
@@ -107,7 +107,8 @@ const ICONE_DO_ESTADO = {
   falha: 'i-lucide-triangle-alert',
 };
 const idioma = computed(() => String(locale.value).replace('_', '-'));
-// #3543 — o site lido inteiro (utils/siteLido.js): o nome é o domínio e quantas páginas ("hub2you.ai · 12 páginas"),
+// #3543 — o site lido inteiro (utils/siteLido.js): o nome é o domínio, a linha de status conta as páginas ("Pronto · 20
+// de 34 páginas", um formato só),
 // "Ver as 12 páginas" abre os títulos, e a página que não abriu fica no relógio da linha, não num cartão: quem tenta de
 // novo é o sistema (o cartão só vem quando o servidor diz que a nova tentativa também falhou). Site de antes do #3543
 // (sem `metadata.site`) segue como era.
@@ -115,7 +116,20 @@ const lido = computed(() => siteLido(props.fonte));
 const siteProntoNaLinha = computed(
   () => Boolean(lido.value) && estado.value === 'pronto'
 );
-const contagem = computed(() => contagemNoNome(lido.value));
+const contagem = computed(() => contagemNaLinha(lido.value));
+const paginasNaLinha = computed(() => {
+  if (!contagem.value) return '';
+  return lido.value.total > contagem.value
+    ? t('AGENTS.JORNADA.PAGINA.SABE.SITE_LIDO.CAIU_CONTAGEM', {
+        lidas: contagem.value,
+        total: lido.value.total,
+      })
+    : t(
+        'AGENTS.JORNADA.PAGINA.SABE.SITE_LIDO.PAGINAS',
+        { n: contagem.value },
+        contagem.value
+      );
+});
 const nome = computed(() => {
   if (lido.value?.continuaDe && lido.value.lidas.length) {
     const n = lido.value.lidas.length;
@@ -125,13 +139,7 @@ const nome = computed(() => {
       n
     );
   }
-  return contagem.value
-    ? t(
-        'AGENTS.JORNADA.PAGINA.SABE.SITE_LIDO.NOME',
-        { dominio: lido.value.dominio, n: contagem.value },
-        contagem.value
-      )
-    : nomeDaFonte(props.fonte);
+  return nomeDaFonte(props.fonte);
 });
 // "Ver as 12 páginas": só os títulos das lidas, sem endereço.
 const listaId = `paginas-${useId()}`;
@@ -159,6 +167,16 @@ const TEXTO_DO_CAIU = {
   [CAIU.DESISTIU]: d =>
     t('AGENTS.JORNADA.PAGINA.SABE.SITE_LIDO.CAIU', d, d.caiu),
 };
+// #3543 — a nova tentativa também falhou: a linha mostra as saídas ali mesmo (as do cartão da gaveta), para não depender
+// do menu "…".
+const acoesDoCaiu = computed(() =>
+  caiu.value === CAIU.DESISTIU && props.podeGerenciar
+    ? [
+        ...(props.podeContar ? [ACAO.CONTAR] : []),
+        ...(props.podeReler ? [ACAO.LER] : []),
+      ]
+    : []
+);
 const textoDoCaiu = computed(() =>
   TEXTO_DO_CAIU[caiu.value]({
     caiu: lido.value.caiu.length,
@@ -388,6 +406,13 @@ const escolher = chave => AO_ESCOLHER[chave]();
           <template v-else-if="estado === 'atencao'">
             {{ t('AGENTS.JORNADA.PAGINA.SABE.ATENCAO') }}
           </template>
+          <template v-else-if="estado === 'pronto' && paginasNaLinha">
+            {{
+              t('AGENTS.JORNADA.PAGINA.SABE.SITE_LIDO.PRONTO_COM_PAGINAS', {
+                paginas: paginasNaLinha,
+              })
+            }}
+          </template>
           <template v-else-if="estado === 'pronto'">
             {{ t('AGENTS.JORNADA.PAGINA.SABE.PRONTO') }}
           </template>
@@ -425,6 +450,22 @@ const escolher = chave => AO_ESCOLHER[chave]();
       >
         {{ textoDoCaiu }}
       </p>
+      <div
+        v-if="acoesDoCaiu.length"
+        data-acoes-do-caiu
+        class="flex flex-wrap items-center gap-x-4 gap-y-1"
+      >
+        <AgenteBotao
+          v-for="(acao, posicao) in acoesDoCaiu"
+          :key="acao"
+          :data-acao="acao"
+          :variante="posicao === 0 ? 'contorno' : 'fantasma'"
+          :icone="acao === ACAO.LER ? 'i-lucide-rotate-cw' : ''"
+          @click="agir(acao)"
+        >
+          {{ t(ROTULO_DA_ACAO[acao]) }}
+        </AgenteBotao>
+      </div>
       <template v-if="paraVer">
         <button
           type="button"
