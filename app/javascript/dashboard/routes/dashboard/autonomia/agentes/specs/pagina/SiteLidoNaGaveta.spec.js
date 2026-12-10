@@ -170,6 +170,23 @@ describe('site lido inteiro', () => {
       wrapper.unmount();
     });
 
+    it('with only the pasted page read, the pages that did not open again still get the list', async () => {
+      const wrapper = linha(
+        site({
+          lidas: paginas(1),
+          caiu: [
+            { titulo: '', url: 'https://hub2you.ai/festas' },
+            { titulo: '', url: 'https://hub2you.ai/kits' },
+          ],
+          total: 3,
+          desistiu: true,
+        })
+      );
+      await wrapper.get('[data-ver-paginas]').trigger('click');
+      expect(wrapper.findAll('[data-pagina-caiu]')).toHaveLength(2);
+      wrapper.unmount();
+    });
+
     it('while reading a site, counts the pages, not the page of a PDF', () => {
       const lendo = linha(
         {

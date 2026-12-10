@@ -81,6 +81,7 @@ const tirando = ref(null);
 const dialogoTirar = ref(null);
 const botaoArquivo = ref(null);
 const blocoAdicionar = ref(null);
+const avisoDeMandar = ref(null);
 
 const lista = computed(() => props.fontes || []);
 // Quem pode mudar o material: quem gerencia, fora da base só para ler.
@@ -211,6 +212,16 @@ const alternarAdicionar = async () => {
   mostrarAdicionar();
   botaoArquivo.value?.$el?.focus({ preventScroll: true });
 };
+
+// O aviso de mandar fica no topo; a linha que o causou pode estar lá embaixo.
+watch([falhaSalvar, erroArquivo], async ([falha, erro]) => {
+  if (!falha && !erro) return;
+  await nextTick();
+  avisoDeMandar.value?.scrollIntoView?.({
+    block: 'nearest',
+    behavior: 'smooth',
+  });
+});
 
 // Ao substituir, o antigo só sai depois de o novo subir; se o novo entrou e o antigo não saiu, "Tentar de novo" só tira
 // o antigo (criar de novo duplicaria o material e contaria duas vezes no limite). #3532 — com a base cheia, o servidor
@@ -409,11 +420,11 @@ const dialogoSoAColada = ref(null);
 const outrasPaginas = computed(() =>
   Math.max((siteLido(soAColada.value)?.lidas.length || 1) - 1, 0)
 );
-const tituloDaColada = computed(() =>
-  nomeDaPagina(siteLido(soAColada.value)?.lidas[0])
-);
+// Guardado ao abrir: ao fechar, `soAColada` volta a null antes do fim da animação, e o título ficaria vazio.
+const tituloDaColada = ref('');
 const pedirSoAColada = fonte => {
   soAColada.value = fonte;
+  tituloDaColada.value = nomeDaPagina(siteLido(fonte)?.lidas[0]);
   dialogoSoAColada.value?.abrir();
 };
 const usarSoAColada = () => relerSite(soAColada.value, { soAColada: true });
@@ -583,22 +594,30 @@ const tudoCerto = computed(
         </p>
       </form>
     </div>
-    <!-- O aviso de mandar (base cheia, arquivo grande, não deu para salvar) fica colado no bloco de mandar. -->
-    <AgenteErro
-      v-if="falhaSalvar"
-      data-erro-salvar
-      :titulo="t('AGENTS.JORNADA.PAGINA.SABE.ERRO')"
-      :garantia="t('AGENTS.JORNADA.PAGINA.SABE.ERRO_GARANTIA')"
-      :acao="t('AGENTS.JORNADA.COMUM.TENTAR_DE_NOVO')"
-      :carregando="salvando"
-      @acao="salvar(falhaSalvar)"
-    />
-    <AgenteErro
-      v-if="erroArquivo"
-      data-erro-arquivo
-      tom="ambar"
-      :titulo="erroArquivo"
-    />
+    <!-- O aviso de mandar (base cheia, arquivo grande, não deu para salvar) fica colado no bloco de mandar e, ao aparecer,
+         a gaveta rola até ele: quem tocou numa linha lá embaixo vê o aviso. -->
+    <div
+      v-if="falhaSalvar || erroArquivo"
+      ref="avisoDeMandar"
+      data-aviso-de-mandar
+      class="flex flex-col gap-3"
+    >
+      <AgenteErro
+        v-if="falhaSalvar"
+        data-erro-salvar
+        :titulo="t('AGENTS.JORNADA.PAGINA.SABE.ERRO')"
+        :garantia="t('AGENTS.JORNADA.PAGINA.SABE.ERRO_GARANTIA')"
+        :acao="t('AGENTS.JORNADA.COMUM.TENTAR_DE_NOVO')"
+        :carregando="salvando"
+        @acao="salvar(falhaSalvar)"
+      />
+      <AgenteErro
+        v-if="erroArquivo"
+        data-erro-arquivo
+        tom="ambar"
+        :titulo="erroArquivo"
+      />
+    </div>
     <!-- Recebe o foco ao aparecer: é o que o leitor de tela lê, e a pessoa vê onde estava o cartão. -->
     <p
       v-if="avisoDaContinuacao"
@@ -656,7 +675,6 @@ const tudoCerto = computed(
       class="hidden"
       @change="aoEscolherArquivo"
     />
-
 
     <AgenteErro
       v-if="erroLer"

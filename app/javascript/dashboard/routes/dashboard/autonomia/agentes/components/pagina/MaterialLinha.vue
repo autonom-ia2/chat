@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref, useId } from 'vue';
+import { computed, onBeforeUnmount, ref, useId, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import AgenteMenuMais from '../AgenteMenuMais.vue';
 import AgenteBotao from '../AgenteBotao.vue';
@@ -163,14 +163,37 @@ const tituloDaColada = computed(() => titulos.value[0] || '');
 // Página que não abriu: a linha diz "11 de 12 páginas" com o relógio, e embaixo, na largura toda, "Uma página não abriu.
 // Vou tentar de novo sozinho às 15:40." Passada a hora sem notícia do servidor, "Estou tentando de novo." (a tela não
 // decide sozinha que falhou). Se a nova tentativa falhou, o cartão da gaveta traz as saídas.
+// Sem o relógio de quem usa (`agora`), a linha com página que não abriu anda no próprio, a cada 30 s.
+const RELOGIO_DA_LINHA_MS = 30000;
+const relogioDaLinha = ref(Date.now());
+let relogioLocal = null;
+watch(
+  () => props.agora === null && Boolean(lido.value?.caiu.length),
+  precisa => {
+    clearInterval(relogioLocal);
+    relogioLocal = precisa
+      ? setInterval(() => {
+          relogioDaLinha.value = Date.now();
+        }, RELOGIO_DA_LINHA_MS)
+      : null;
+  },
+  { immediate: true }
+);
+onBeforeUnmount(() => clearInterval(relogioLocal));
 const caiu = computed(() =>
   siteProntoNaLinha.value
-    ? estadoDoCaiu(lido.value, props.agora ?? Date.now())
+    ? estadoDoCaiu(lido.value, props.agora ?? relogioDaLinha.value)
     : ''
 );
-// A nova tentativa também falhou: as que não abriram entram no fim de "Ver as N páginas", com o alerta.
+// A nova tentativa também falhou: as que não abriram entram no fim de "Ver as N páginas", com o alerta, e contam no N
+// (com uma página lida só, é por elas que a lista aparece).
 const caidasNaLista = computed(() =>
   caiu.value === CAIU.DESISTIU ? lido.value.caiu.map(nomeDaPagina) : []
+);
+const paginasDoVer = computed(() =>
+  caidasNaLista.value.length
+    ? lido.value.lidas.length + caidasNaLista.value.length
+    : paraVer.value
 );
 const contagemDoCaiu = computed(() =>
   t('AGENTS.JORNADA.PAGINA.SABE.SITE_LIDO.CAIU_CONTAGEM', {
@@ -199,8 +222,12 @@ const acoesDoCaiu = computed(() =>
 const textoDoCaiu = computed(() =>
   TEXTO_DO_CAIU[caiu.value]({
     caiu: lido.value.caiu.length,
-    nome: props.nomeAgente,
-    lidas: lido.value.lidas.length,
+    // "Bia já usa as outras 4" ou, com só a colada lida, "Bia já usa a página que você colou".
+    usa: t(
+      'AGENTS.JORNADA.PAGINA.SABE.SITE_LIDO.JA_USA',
+      { nome: props.nomeAgente, lidas: lido.value.lidas.length },
+      lido.value.lidas.length
+    ),
     pagina: nomeDaPagina(lido.value.caiu[0]),
     hora: horaDaNovaLeitura(
       { nova_leitura_em: lido.value.novaTentativaEm },
@@ -223,7 +250,7 @@ const detalheDoSite = computed(
     siteProntoNaLinha.value &&
     Boolean(
       caiu.value ||
-        paraVer.value ||
+        paginasDoVer.value ||
         lido.value.soAColada ||
         lido.value.soAcheiEsta ||
         umaPagina.value
@@ -496,7 +523,7 @@ const escolher = chave => AO_ESCOLHER[chave]();
           {{ t(ROTULO_DA_ACAO[acao]) }}
         </AgenteBotao>
       </div>
-      <template v-if="paraVer">
+      <template v-if="paginasDoVer">
         <button
           type="button"
           data-ver-paginas
@@ -510,7 +537,9 @@ const escolher = chave => AO_ESCOLHER[chave]();
             class="size-4 transition-transform i-lucide-chevron-down motion-reduce:transition-none"
             :class="{ 'rotate-180': paginasAbertas }"
           />
-          {{ t('AGENTS.JORNADA.PAGINA.SABE.SITE_LIDO.VER', { n: paraVer }) }}
+          {{
+            t('AGENTS.JORNADA.PAGINA.SABE.SITE_LIDO.VER', { n: paginasDoVer })
+          }}
         </button>
         <ul
           v-show="paginasAbertas"
