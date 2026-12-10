@@ -11,7 +11,8 @@
 #
 # Caminhos de troca de nome: o PATCH do agente (gaveta "Foto e nome"), os dados do contratado e os da Lia chamam
 # `depois_da_troca!`; o "Mudar conversando" decide a voz DENTRO da escrita do Construtor (`na_escrita_do_construtor`),
-# para a versão do ajuste guardar o nome e a voz juntos e o Desfazer voltar os dois.
+# para a versão do ajuste guardar o nome e a voz juntos e o Desfazer voltar os dois. Nos dois, a regra da origem roda
+# sob a trava, com o config relido: a pessoa pode ter escolhido a voz enquanto o modelo pensava, e a escolha dela vale.
 module Autonomia::Agents::VozDoNome
   FEATURE = 'agente_voz_do_nome'.freeze
   MODELO = Crm::Ai::Config::MODEL_CLASSIFY
@@ -23,6 +24,8 @@ module Autonomia::Agents::VozDoNome
   ORIGEM = 'voz_origem'.freeze
   AVISO = 'voz_aviso'.freeze
   PESSOA = 'pessoa'.freeze
+  # Só de passagem, entre a chamada ao modelo e a escrita do Construtor (`sob_a_trava`); nunca é gravada.
+  SUGESTAO = 'voz_sugerida_pelo_nome'.freeze
 
   # Texto lido pelo modelo: sem travessão e sem crase.
   INSTRUCAO = <<~TXT.freeze
@@ -54,7 +57,8 @@ module Autonomia::Agents::VozDoNome
       # relido pela trava: a pessoa pode ter escolhido a voz nesse meio tempo, e a escolha dela vale.
       next unless agent.name == nome
 
-      config = aplicar(agent.config.to_h, mudanca(agent, nome, sugerida))
+      config = agent.config.to_h
+      config = aplicar(config, mudanca(config, nome, sugerida))
       agent.update_columns(config: config, updated_at: Time.current) # rubocop:disable Rails/SkipsModelValidations
     end
   end
@@ -68,11 +72,24 @@ module Autonomia::Agents::VozDoNome
     nome = attrs[:name].to_s
     return voz_sem_troca_de_nome(agent, attrs, config) if nome.blank? || nome == agent.name
 
-    # A voz que o Construtor devolveu junto (fora do piloto ele devolve todos os campos) não vale: quem decide é a regra.
-    mudanca = decidir(agent, nome: nome, persona: persona(agent, attrs))
-    return sem_a_voz(attrs, config) if mudanca.nil?
+    # A voz que o Construtor devolveu junto (fora do piloto ele devolve todos os campos) não vale: quem decide é a regra,
+    # sob a trava da escrita (`sob_a_trava`). Daqui segue só a sugestão do modelo.
+    sugerida = avaliar(account: agent.account, nome: nome, persona: persona(agent, attrs), voz_atual: voz_atual(agent))
+    sem = sem_a_voz(attrs, config)
+    return sem if sugerida.nil?
 
-    sem_a_voz(attrs, config).then { |sem| sem.merge(config: sem[:config].to_h.merge(mudanca)) }
+    sem.merge(config: sem[:config].to_h.merge(SUGESTAO => { 'voz' => sugerida, 'nome' => nome }))
+  end
+
+  # A escrita do Construtor (Agent#apply_builder_attributes!), sob a trava: o config pedido sobre o relido, e a sugestão
+  # do modelo vira a mudança da regra da origem com a voz e a origem de agora.
+  def sob_a_trava(atual, pedido)
+    pedido = pedido.to_h
+    sugestao = pedido[SUGESTAO]
+    novo = atual.merge(pedido.except(SUGESTAO))
+    return novo unless sugestao.is_a?(Hash)
+
+    aplicar(novo, mudanca(novo, sugestao['nome'], sugestao['voz']))
   end
 
   # Fora do piloto o Construtor devolve a voz em todo ajuste, deduzida do nome. Sem troca de nome, a voz escolhida pela
@@ -104,9 +121,11 @@ module Autonomia::Agents::VozDoNome
     pedido = pedido.to_h.stringify_keys
     novo = salvo.merge(pedido.except(VOZ, ORIGEM, AVISO))
     novo = novo.except(AVISO) if pedido.key?(AVISO) && pedido[AVISO].nil?
-    return novo unless pedido.key?(VOZ) && GENEROS.include?(pedido[VOZ].to_s)
+    # Como Config.voice_for lê: sem espaço nas pontas e sem diferença de maiúscula.
+    voz = pedido[VOZ].to_s.strip.downcase
+    return novo unless pedido.key?(VOZ) && GENEROS.include?(voz)
 
-    novo.merge(VOZ => pedido[VOZ].to_s, ORIGEM => PESSOA).except(AVISO)
+    novo.merge(VOZ => voz, ORIGEM => PESSOA).except(AVISO)
   end
 
   # O que a página lê (`voz` no JSON do agente): o gênero gravado (nil = nenhum, toca a padrão), a origem e o aviso do
@@ -119,16 +138,10 @@ module Autonomia::Agents::VozDoNome
       'aviso' => aviso&.slice('tipo', 'voz') }
   end
 
-  # -> o que muda no config (voz e aviso), ou nil quando o modelo não respondeu.
-  def decidir(agent, nome:, persona:)
-    sugerida = avaliar(account: agent.account, nome: nome, persona: persona, voz_atual: voz_atual(agent))
-    sugerida && mudanca(agent, nome, sugerida)
-  end
-
-  # A regra da origem sobre a voz que o modelo sugeriu.
-  def mudanca(agent, nome, sugerida)
-    return { AVISO => nil } if sugerida == voz_atual(agent)
-    return { AVISO => { 'tipo' => 'perguntar', 'voz' => sugerida, 'nome' => nome } } if agent.config.to_h[ORIGEM] == PESSOA
+  # A regra da origem sobre a voz que o modelo sugeriu, com o config de agora (relido sob a trava).
+  def mudanca(config, nome, sugerida)
+    return { AVISO => nil } if sugerida == voz_do_config(config)
+    return { AVISO => { 'tipo' => 'perguntar', 'voz' => sugerida, 'nome' => nome } } if config[ORIGEM] == PESSOA
 
     { VOZ => sugerida, AVISO => { 'tipo' => 'trocou', 'voz' => sugerida, 'nome' => nome } }
   end
@@ -160,8 +173,11 @@ module Autonomia::Agents::VozDoNome
   end
 
   def voz_atual(agent)
-    voz = agent.config.to_h[VOZ]
-    GENEROS.include?(voz) ? voz : PADRAO
+    voz_do_config(agent.config.to_h)
+  end
+
+  def voz_do_config(config)
+    GENEROS.include?(config[VOZ]) ? config[VOZ] : PADRAO
   end
 
   def aplicar(config, mudanca)

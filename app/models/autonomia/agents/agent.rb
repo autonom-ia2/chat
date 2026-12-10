@@ -355,7 +355,8 @@ module Autonomia
           recusar_se_modo_manual!
           versionar_aplicacao_do_construtor(autor_id) do
             merged = attrs.dup
-            merged[:config] = config.to_h.merge(attrs[:config] || {}) if attrs.key?(:config)
+            # #3622: a voz que acompanha o nome é decidida aqui, com a origem relida sob a trava.
+            merged[:config] = Autonomia::Agents::VozDoNome.sob_a_trava(config.to_h, attrs[:config]) if attrs.key?(:config)
             update!(merged)
             # #2984 — decidido aqui, sob a trava: uma edição de outra pessoa logo depois não entra na conta.
             @escrita_do_construtor_mudou = saved_changes.except('updated_at').present?

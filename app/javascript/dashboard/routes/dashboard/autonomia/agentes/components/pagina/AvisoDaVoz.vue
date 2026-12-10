@@ -119,11 +119,14 @@ const tentarDeNovo = () => {
   gravar(qual, config, pronto);
 };
 
-// Um aviso novo (outra troca de nome) aparece de novo, mesmo que o anterior tenha sido escondido na tela.
+// Um aviso novo (outra troca de nome) aparece de novo, mesmo que o anterior tenha sido escondido na tela, e começa sem
+// erro. Comparado pelo conteúdo: o store traz outro objeto a cada leitura do agente, com o mesmo aviso.
+const chaveDoAviso = a => (a ? `${a.tipo}:${a.voz}` : '');
 watch(
-  () => props.agente.voz?.aviso,
-  async (novo, antes) => {
-    if (novo && antes && novo !== antes) escondido.value = false;
+  () => chaveDoAviso(props.agente.voz?.aviso),
+  async novo => {
+    escondido.value = false;
+    falhas.value = 0;
     if (!novo) return;
     await nextTick();
     linha.value?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });

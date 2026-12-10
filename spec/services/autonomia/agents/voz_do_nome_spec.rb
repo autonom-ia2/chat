@@ -105,6 +105,10 @@ RSpec.describe Autonomia::Agents::VozDoNome do
       expect(novo).to eq('voice' => 'masculina', 'voz_origem' => 'pessoa')
     end
 
+    it 'lê a voz como o Config.voice_for: sem espaço nas pontas e sem diferença de maiúscula' do
+      expect(described_class.config_do_pedido(salvo, 'voice' => ' Masculina ')).to eq('voice' => 'masculina', 'voz_origem' => 'pessoa')
+    end
+
     it 'manter a mesma voz também vira escolha da pessoa' do
       expect(described_class.config_do_pedido(salvo, 'voice' => 'feminina')).to eq('voice' => 'feminina', 'voz_origem' => 'pessoa')
     end
@@ -118,6 +122,25 @@ RSpec.describe Autonomia::Agents::VozDoNome do
                                                      'voice' => 'robotica', 'tone_extra' => 'x')
 
       expect(novo).to eq(salvo.merge('tone_extra' => 'x'))
+    end
+  end
+
+  describe '.sob_a_trava' do
+    let(:sugestao) { { described_class::SUGESTAO => { 'voz' => 'masculina', 'nome' => 'Victor' }, 'tone_extra' => 'x' } }
+
+    it 'decide a sugestão do modelo com a origem relida, e a sugestão não fica gravada' do
+      expect(described_class.sob_a_trava({ 'voice' => 'feminina', 'voz_origem' => 'pessoa' }, sugestao)).to eq(
+        'voice' => 'feminina', 'voz_origem' => 'pessoa', 'tone_extra' => 'x',
+        'voz_aviso' => { 'tipo' => 'perguntar', 'voz' => 'masculina', 'nome' => 'Victor' }
+      )
+      expect(described_class.sob_a_trava({ 'voice' => 'feminina' }, sugestao)).to eq(
+        'voice' => 'masculina', 'tone_extra' => 'x', 'voz_aviso' => { 'tipo' => 'trocou', 'voz' => 'masculina', 'nome' => 'Victor' }
+      )
+    end
+
+    it 'sem sugestão, é a mescla de sempre' do
+      expect(described_class.sob_a_trava({ 'voice' => 'feminina', 'a' => 1 }, { 'a' => 2 })).to eq('voice' => 'feminina', 'a' => 2)
+      expect(described_class.sob_a_trava({ 'a' => 1 }, nil)).to eq('a' => 1)
     end
   end
 

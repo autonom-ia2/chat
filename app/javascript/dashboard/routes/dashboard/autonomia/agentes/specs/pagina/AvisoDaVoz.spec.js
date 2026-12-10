@@ -96,6 +96,40 @@ describe('AvisoDaVoz (#3622)', () => {
     expect(wrapper.find('[data-linha="voz-do-nome"]').exists()).toBe(false);
   });
 
+  it('o mesmo aviso relido não desfaz o "Entendi" escondido; um aviso novo aparece', async () => {
+    dispatch.mockRejectedValueOnce(new Error('rede'));
+    const trocou = { tipo: 'trocou', voz: 'masculina' };
+    const wrapper = montar({
+      genero: 'masculina',
+      origem: 'nome',
+      aviso: trocou,
+    });
+    await wrapper.get('[data-entendi-voz]').trigger('click');
+    await flushPromises();
+
+    const agente = voz => ({ id: 30, voz });
+    await wrapper.setProps({
+      agente: agente({
+        genero: 'masculina',
+        origem: 'nome',
+        aviso: { ...trocou },
+      }),
+    });
+    expect(wrapper.find('[data-linha="voz-do-nome"]').exists()).toBe(false);
+
+    await wrapper.setProps({
+      agente: agente({ genero: 'masculina', origem: 'nome', aviso: null }),
+    });
+    await wrapper.setProps({
+      agente: agente({
+        genero: 'feminina',
+        origem: 'nome',
+        aviso: { tipo: 'trocou', voz: 'feminina' },
+      }),
+    });
+    expect(wrapper.find('[data-linha="voz-do-nome"]').exists()).toBe(true);
+  });
+
   it('voz escolhida pela pessoa: pergunta, e trocar grava a voz sugerida', async () => {
     const wrapper = montar({
       genero: 'feminina',

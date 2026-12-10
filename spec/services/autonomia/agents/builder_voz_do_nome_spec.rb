@@ -57,6 +57,22 @@ RSpec.describe Autonomia::Agents::Builder do
       expect(Autonomia::Agents::VozDoNome).not_to have_received(:avaliar)
     end
 
+    it 'a escolha da pessoa feita enquanto o modelo pensava vale: a voz não troca e a página pergunta' do
+      allow(Autonomia::Agents::VozDoNome).to receive(:avaliar) do
+        escolhido = Autonomia::Agents::Agent.find(agent.id)
+        escolhido.update!(config: escolhido.config.merge('voz_origem' => 'pessoa'))
+        'feminina'
+      end
+      respostas << saida('name' => 'Clara', 'mudancas' => [mudanca('name', fala)])
+
+      run_turn
+
+      expect(agent.reload.name).to eq('Clara')
+      expect(agent.config).to include('voice' => 'masculina', 'voz_origem' => 'pessoa')
+      expect(agent.config).not_to have_key(Autonomia::Agents::VozDoNome::SUGESTAO)
+      expect(Autonomia::Agents::VozDoNome.para_tela(agent)['aviso']).to eq('tipo' => 'perguntar', 'voz' => 'feminina')
+    end
+
     it 'o ajuste sem troca de nome não chama o modelo da voz' do
       respostas << saida('tone' => 'direto', 'mudancas' => [mudanca('tone')])
 
