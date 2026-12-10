@@ -302,7 +302,7 @@ RSpec.describe CampaignJourney::OptOutReply do
 
     it 'o resumo pronto mas vazio não vai ao modelo nem toma a vez do texto' do
       campanha_waha
-      vazia = ligacao(resumo: { 'estado' => 'pronto', 'quis' => '', 'combinado' => nil }, at: 20.minutes.ago)
+      vazia = ligacao(resumo: { 'estado' => 'pronto', 'quis' => ' . ', 'combinado' => nil }, at: 20.minutes.ago)
 
       expect(described_class.new(vazia)).not_to be_applicable
       expect(described_class.new(incoming('SAIR', to: conversa))).to be_applicable

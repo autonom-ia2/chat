@@ -15,7 +15,6 @@ module CampaignJourney::LigacaoRecebida
   PRONTO = 'pronto'.freeze
   # `messages.content_attributes` é json gravado como texto (`store ... coder: JSON`): desembrulha antes de ler as chaves.
   ATRIBUTOS = "(messages.content_attributes #>> '{}')::jsonb".freeze
-  COM_CONTEUDO = "btrim(COALESCE(calls.meta -> 'resumo' ->> 'quis', '') || COALESCE(calls.meta -> 'resumo' ->> 'combinado', '')) <> ''".freeze
 
   module_function
 
@@ -41,22 +40,27 @@ module CampaignJourney::LigacaoRecebida
              .where("COALESCE(#{ATRIBUTOS} ->> ?, '') <> 'true'", Waha::RichNative::Inbound::HIDDEN_KEY)
   end
 
-  # Alguma destas linhas tem a ligação com o resumo pronto e com conteúdo (Waha::Ligacoes::Resumo): a mesma régua de
-  # `texto_do_resumo`, para o resumo vazio não tomar a vez de primeira resposta sem ter ido ao modelo.
+  # Alguma destas linhas tem a ligação com o resumo que iria ao modelo (`resumo_da_ligacao`): o resumo pronto mas vazio
+  # não toma a vez de primeira resposta sem ter ido ao modelo. A régua é a mesma, em Ruby, sobre as poucas ligações
+  # prontas da janela.
   def com_resumo?(linhas)
     return false unless defined?(Call)
 
     Call.where(message_id: linhas.reorder(nil).select(:id)).where("calls.meta -> 'resumo' ->> 'estado' = ?", PRONTO)
-        .exists?([COM_CONTEUDO])
+        .any? { |call| resumo_da_ligacao(call).present? }
   end
 
-  # O que vai ao modelo no opt-out: o resumo pronto da ligação, no formato que os agentes já leem
-  # (Autonomia::Agents::LinhaDoTempo). nil sem resumo pronto.
+  # O que vai ao modelo no opt-out: o resumo pronto da ligação. nil sem resumo pronto ou com ele vazio.
   def texto_do_resumo(message)
     call = message.try(:call)
-    return if call.nil? || call.meta.to_h.dig('resumo', 'estado') != PRONTO
-
-    resumo = Autonomia::Agents::LinhaDoTempo.resumo(call)
+    resumo = resumo_da_ligacao(call) if call
     "Ligação do cliente. #{resumo}" if resumo.present?
+  end
+
+  # O resumo pronto no formato que os agentes já leem (Autonomia::Agents::LinhaDoTempo), ou nil.
+  def resumo_da_ligacao(call)
+    return if call.meta.to_h.dig('resumo', 'estado') != PRONTO
+
+    Autonomia::Agents::LinhaDoTempo.resumo(call)
   end
 end

@@ -91,7 +91,13 @@ RSpec.describe CampaignJourney::LigacaoRecebida do
     end
 
     it 'a marca da ligação não põe o opt-out na fila: quem põe é o resumo pronto (Waha::Ligacoes::ResumoJob)' do
+      conversation.messages.create!(account_id: account.id, inbox_id: inbox.id, message_type: :outgoing, content: 'Oferta',
+                                    additional_attributes: { 'whatsapp_api_campaign_id' => campaign.id }, created_at: 1.hour.ago)
       recebida = linha
+      create(:call, conversation: conversation, message: recebida, provider: :waha, status: 'completed', started_at: Time.current,
+                    meta: { 'resumo' => { 'estado' => 'pronto', 'quis' => 'Parar de receber', 'combinado' => '' } })
+      # A ligação é elegível: sem a regra do ReplyMarkJob, ela iria ao opt-out por ali também.
+      expect(CampaignJourney::OptOutReply.new(recebida.reload)).to be_applicable
 
       expect { CampaignJourney::ReplyMarkJob.perform_now(recebida.id) }.not_to have_enqueued_job(CampaignJourney::OptOutReplyJob)
       expect(marca).to include('source_id' => "campaign:whatsapp_api:#{campaign.id}")
