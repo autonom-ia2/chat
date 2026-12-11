@@ -185,5 +185,4 @@ RSpec.describe Autonomia::Insurance::Connection do
       expect(connection.reload.insurers_pending_auth).to be_nil
     end
   end
-
 end
