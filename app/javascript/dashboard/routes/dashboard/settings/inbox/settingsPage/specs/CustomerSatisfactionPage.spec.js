@@ -3,6 +3,8 @@ import { shallowMount, flushPromises } from '@vue/test-utils';
 import CustomerSatisfactionPage from '../CustomerSatisfactionPage.vue';
 import Input from 'dashboard/components-next/input/Input.vue';
 import ComboBox from 'dashboard/components-next/combobox/ComboBox.vue';
+import Editor from 'dashboard/components-next/Editor/Editor.vue';
+import NextButton from 'dashboard/components-next/button/Button.vue';
 
 // #3669 PR 0: a new survey starts in the panel's language; a survey that is already set up keeps its own text,
 // language and Meta template.
@@ -54,7 +56,18 @@ describe('CustomerSatisfactionPage defaults', () => {
     dispatch.mockResolvedValue({ template_exists: false });
   });
 
-  it('keeps the text, language and Meta template of a survey already set up', async () => {
+  it('keeps the text, language and Meta template of a survey already set up, also when saved', async () => {
+    dispatch.mockImplementation(async action =>
+      action === 'inboxes/getCSATTemplateStatus'
+        ? {
+            template_exists: true,
+            template_name: 'csat_7',
+            template_id: 'tpl_1',
+            status: 'APPROVED',
+            template: { language: 'en' },
+          }
+        : {}
+    );
     const wrapper = mountPage({
       csat_survey_enabled: true,
       csat_config: {
@@ -68,6 +81,27 @@ describe('CustomerSatisfactionPage defaults', () => {
 
     expect(buttonText(wrapper)).toBe('Please rate us');
     expect(templateLanguage(wrapper)).toBe('en');
+    expect(wrapper.findComponent(Editor).props('modelValue')).toBe(
+      'How did we do?'
+    );
+
+    const save = wrapper
+      .findAllComponents(NextButton)
+      .find(button => button.attributes('type') === 'submit');
+    await save.trigger('click');
+    await flushPromises();
+
+    const actions = dispatch.mock.calls.map(([action]) => action);
+    expect(actions).not.toContain('inboxes/createCSATTemplate');
+    const [, payload] = dispatch.mock.calls.find(
+      ([action]) => action === 'inboxes/updateInbox'
+    );
+    expect(payload.csat_config).toMatchObject({
+      message: 'How did we do?',
+      button_text: 'Please rate us',
+      language: 'en',
+      template: { name: 'csat_7', language: 'en', status: 'APPROVED' },
+    });
   });
 
   it('keeps the Meta template language when an older survey saved no language', async () => {
