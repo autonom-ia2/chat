@@ -230,7 +230,7 @@ describe Waha::Ligacoes::Ia::MensagensNaLigacao do
 
       voltas(2)
 
-      expect(voz).to have_received(:chegou).with([contexto(format(leitura::CHEGANDO, o_que: 'um arquivo'))])
+      expect(voz).to have_received(:chegou).with([contexto(format(leitura::CHEGANDO, o_que: 'um arquivo'))]).twice
       expect(voz).not_to have_received(:orientar).with(format(leitura::CHEGOU, o_que: 'um arquivo'))
       expect(voz).to have_received(:orientar).with(leitura::ESPERA[0], lembrete: true).once
     end
